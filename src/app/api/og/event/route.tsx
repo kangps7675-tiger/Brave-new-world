@@ -71,26 +71,10 @@ export async function GET(request: NextRequest) {
 
   const font = await loadFont(new URL("/og/NotoSansKR-600.woff", request.url).toString());
 
-  // 글꼴을 못 받으면 한글이 네모로 나온다 — 그럴 바엔 기본 브랜드 카드를 준다.
+  // 글꼴을 못 받으면 한글이 네모로 나온다 — 그럴 바엔 기본 브랜드 카드로 보낸다.
+  // (여기서 또 fetch 하지 않고 302 로 넘긴다: 실패한 경로를 다시 타지 않게)
   if (!font) {
-    try {
-      const fallback = await fetch(new URL("/brand/og-1200x630.png", request.url).toString());
-      if (fallback.ok) {
-        const body = await fallback.arrayBuffer();
-        return new Response(body, {
-          headers: {
-            "Content-Type": "image/png",
-            "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
-          },
-        });
-      }
-    } catch {
-      /* 아래 최소 응답으로 */
-    }
-    return new Response(lang === "en" ? "Card unavailable" : "카드를 만들 수 없습니다", {
-      status: 503,
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-    });
+    return Response.redirect(new URL("/brand/og-1200x630.png", request.url).toString(), 302);
   }
 
   const metaLine = [place, stamp].filter(Boolean).join(" · ");
