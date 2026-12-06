@@ -1,4 +1,5 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
@@ -18,6 +19,10 @@ export type EventCallout = {
   meta: string;
   /** 출처 라벨: Liveuamap · UKMTO · 내 케이스 */
   source: string;
+  /** 사건 시각(ms). 지도 콜아웃에 시각을 적기 위해 둔다. 모르면 없다. */
+  at?: number;
+  /** 확인 상태(확인·유력·자료 없음). 지도에서 고른 것과 자동 콜아웃 모두 같은 배지를 단다. */
+  status?: FlashVerdict;
 };
 
 export const CALLOUT_BODY_MAX = 170;
@@ -56,6 +61,7 @@ export function calloutFromLiveua(ev: LiveuamapEvent, lang: LabelLanguage): Even
     body: clipCalloutText(peeled.body && peeled.body !== peeled.title ? peeled.body : ""),
     meta: Number.isFinite(at) ? calloutAgeLabel(at, lang) : "",
     source: "Liveuamap",
+    at: Number.isFinite(at) ? at : undefined,
   };
 }
 
@@ -69,6 +75,7 @@ export function calloutFromStackItem(item: StackItem, lang: LabelLanguage): Even
     title: clipCalloutText(item.title, 70),
     body: clipCalloutText(item.detail ?? ""),
     meta: [calloutAgeLabel(item.at, lang), item.place].filter(Boolean).join(" · "),
+    at: Number.isFinite(item.at) ? item.at : undefined,
     source:
       item.sourceLabel ??
       (item.source === "ukmto" ? "UKMTO" : item.source === "nga" ? "NGA" : item.source === "newfeeds" ? "NewFeeds" : item.source === "rss" ? "RSS" : en ? "My case" : "내 케이스"),

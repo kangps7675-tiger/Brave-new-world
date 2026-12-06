@@ -165,6 +165,8 @@ export interface UseGlobeMapGlobePropsParams {
   liveuaStrikesMapData: unknown[];
   eventCallout: unknown;
   onDismissEventCallout: () => void;
+  /** 속보 콜아웃을 눌렀을 때 — 그 사건의 양피지 사건 파일을 연다 */
+  onOpenEventCallout: (id: string) => void;
   onLiveuaStrikeClick: (item: unknown) => void;
   flashNeonData: unknown[];
   onFlashNeonClick: (id: string) => void;
@@ -266,6 +268,7 @@ export function useGlobeMapGlobeProps(
     liveuaStrikesMapData,
     eventCallout,
     onDismissEventCallout,
+    onOpenEventCallout,
     onLiveuaStrikeClick,
     flashNeonData,
     onFlashNeonClick,
@@ -378,6 +381,8 @@ export function useGlobeMapGlobeProps(
     onFlashNeonClick,
     eventCallout,
     onDismissEventCallout,
+    onOpenEventCallout,
+    labelLanguage,
     firmsLat: (fire: FirmsFireGlobePoint) => fire.lat,
     firmsLng: (fire: FirmsFireGlobePoint) => fire.lng,
     firmsCause: (fire: FirmsFireGlobePoint) => fire.soundKind,

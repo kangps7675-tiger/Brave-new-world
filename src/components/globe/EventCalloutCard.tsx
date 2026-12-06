@@ -1,73 +1,122 @@
 "use client";
 
 import type { EventCallout } from "@/lib/eventCallout";
+import type { FlashVerdict } from "@/lib/news/flashVerdict";
 
 type Props = {
   callout: EventCallout;
   onClose: () => void;
+  /** 콜아웃 본문을 누르면 그 사건의 양피지 사건 파일을 연다 */
+  onOpen?: () => void;
+  en?: boolean;
 };
 
+const STATUS: Record<FlashVerdict, { ko: string; en: string; bg: string; fg: string }> = {
+  confirmed: { ko: "확인", en: "Confirmed", bg: "#1F4630", fg: "#F2EFE6" },
+  likely: { ko: "유력", en: "Likely", bg: "#8A5A12", fg: "#FBF3E2" },
+  nodata: { ko: "자료 없음", en: "No data", bg: "#6B6459", fg: "#F2EFE6" },
+};
+
+function utcHHMM(at: number | undefined): string {
+  if (at == null || !Number.isFinite(at)) return "";
+  return `${new Date(at).toISOString().slice(11, 16)} UTC`;
+}
+
 /**
- * 일반 지도(MapLibre) 사건 콜아웃 — Marker 안에 들어가 좌표에 꼬리 끝이 닿는다.
- * 살짝 기울인 카드 + 겹겹의 그림자 + 바닥에 닿는 링으로 입체감을 준다.
+ * 지도 위 속보 콜아웃 — 지구본에서 점을 누르면 그 좌표에 붙는 첫 단계.
+ *
+ * 한 줄 제목·확인 상태·시각만 보여 주고, 누르면 양피지 사건 파일(2단계)이 열린다.
+ * 종이(양피지)로 만들어 옆의 사건 파일과 같은 물건으로 읽히게 한다.
  */
-export function EventCalloutCard({ callout, onClose }: Props) {
+export function EventCalloutCard({ callout, onClose, onOpen, en = false }: Props) {
+  const status = callout.status ? STATUS[callout.status] : null;
+  const when = utcHHMM(callout.at);
   return (
     <div
-      className="pointer-events-auto relative flex w-[300px] flex-col items-center font-sans"
-      style={{ perspective: "700px", transform: "translateY(-2px)" }}
+      className="pointer-events-auto relative flex w-[min(19rem,84vw)] flex-col items-center font-sans"
       role="dialog"
       aria-label={callout.title}
+      data-event-callout
     >
       <div
-        className="relative w-full rounded-xl border border-orange-300/70 text-left text-slate-100"
+        className="relative w-full rounded-sm text-left"
         style={{
-          background: "linear-gradient(180deg, #1f2b44 0%, #0d1424 100%)",
-          transform: "rotateX(14deg)",
-          transformOrigin: "50% 100%",
-          boxShadow:
-            "0 1px 0 rgba(255,255,255,0.22) inset, 0 2px 4px rgba(0,0,0,0.5), 0 10px 18px rgba(0,0,0,0.55), 0 22px 40px rgba(0,0,0,0.45)",
+          background: "#F5EFE4",
+          color: "#141310",
+          border: "1px solid #C9BCA4",
+          boxShadow: "0 1px 0 rgba(255,255,255,0.7) inset, 0 6px 16px rgba(0,0,0,0.45), 0 18px 32px rgba(0,0,0,0.35)",
         }}
       >
-        <span
-          aria-hidden
-          className="absolute bottom-3 left-0 top-3 w-[3px] rounded-r bg-orange-400"
-        />
+        <span aria-hidden className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r" style={{ background: status?.bg ?? "#8A7A5C" }} />
         <button
           type="button"
-          aria-label="닫기"
+          onClick={onOpen}
+          disabled={!onOpen}
+          className="block w-full px-3 py-2 pr-8 text-left disabled:cursor-default"
+          aria-label={en ? "Open the parchment case file" : "양피지 사건 파일 열기"}
+        >
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: "#5B4F3D" }}>
+              {callout.source}
+            </span>
+            {when ? (
+              <span className="font-mono text-micro tabular-nums" style={{ color: "#5B4F3D" }}>
+                · {when}
+              </span>
+            ) : null}
+            {status ? (
+              <span className="rounded-sm px-1.5 py-0.5 text-micro font-semibold" style={{ background: status.bg, color: status.fg }} data-callout-status={callout.status}>
+                {en ? status.en : status.ko}
+              </span>
+            ) : null}
+            <span className="ml-auto font-mono text-micro tabular-nums" style={{ color: "#5B4F3D" }}>
+              {callout.meta}
+            </span>
+          </span>
+          <span className="mt-1 block text-caption font-semibold leading-snug" style={{ color: "#141310" }}>
+            {callout.title}
+          </span>
+          {callout.body ? (
+            <span className="mt-1 line-clamp-2 block text-micro leading-relaxed" style={{ color: "#3A3327" }}>
+              {callout.body}
+            </span>
+          ) : null}
+          {onOpen ? (
+            <span className="mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5" style={{ borderColor: "#DDD4C3" }}>
+              <span className="text-micro font-semibold" style={{ color: "#141310" }}>
+                {en ? "Open the parchment case file →" : "양피지 사건 파일 열기 →"}
+              </span>
+              <span className="font-mono text-micro" style={{ color: "#5B4F3D" }} aria-hidden>
+                ⤢
+              </span>
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          aria-label={en ? "Close" : "닫기"}
           onClick={onClose}
-          className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-sm leading-none text-slate-200 hover:bg-white/20"
+          className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full text-sm leading-none"
+          style={{ color: "#3A3327", background: "rgba(20,19,16,0.06)" }}
         >
           ×
         </button>
-        <div className="px-3.5 py-3 pr-8">
-          <p className="text-[11.5px] font-semibold text-orange-300">
-            {callout.meta || callout.source}
-          </p>
-          <p className="mt-0.5 text-[14.5px] font-bold leading-snug text-slate-50">{callout.title}</p>
-          {callout.body ? (
-            <p className="mt-1.5 text-[12.5px] leading-[1.45] text-slate-300">{callout.body}</p>
-          ) : null}
-          <p className="mt-1.5 text-[10.5px] text-slate-400/80">{callout.source}</p>
-        </div>
       </div>
-      {/* 꼬리 — 좌표 방향 */}
+      {/* 꼬리 — 사건 좌표 방향 */}
       <div
         aria-hidden
-        className="-mt-px h-0 w-0"
+        className="h-0 w-0"
         style={{
-          borderLeft: "9px solid transparent",
-          borderRight: "9px solid transparent",
-          borderTop: "16px solid #0d1424",
-          filter: "drop-shadow(0 6px 5px rgba(0,0,0,0.5))",
+          borderLeft: "8px solid transparent",
+          borderRight: "8px solid transparent",
+          borderTop: "12px solid #C9BCA4",
+          filter: "drop-shadow(0 4px 3px rgba(0,0,0,0.45))",
         }}
       />
-      {/* 바닥에 닿는 링 */}
       <div
         aria-hidden
-        className="mt-0.5 h-3 w-3 rounded-full border-2 border-white/90 bg-orange-400"
-        style={{ boxShadow: "0 0 0 4px rgba(251,146,60,0.28), 0 0 14px rgba(251,146,60,0.7)" }}
+        className="mt-0.5 h-2.5 w-2.5 rounded-full border-2"
+        style={{ borderColor: "#F5EFE4", background: status?.bg ?? "#8A7A5C" }}
       />
     </div>
   );
