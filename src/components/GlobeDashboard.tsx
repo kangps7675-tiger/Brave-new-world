@@ -144,6 +144,10 @@ import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { BranchDesk } from "@/components/globe/BranchDesk";
 import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
 import { MobileLiveFeed } from "@/components/MobileLiveFeed";
+import { MobileEventFeed } from "@/components/globe/MobileEventFeed";
+import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
+import { useMobileFeedViewport } from "@/hooks/useMobileFeedViewport";
+import type { MobileFeedPane } from "@/lib/mobileFeed/feedModel";
 import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import {
@@ -718,6 +722,11 @@ export function GlobeDashboard({
   const isCompactUi = useCompactUi();
   // 폰: 지구본을 mount하지 않고 텍스트/알림 뷰만. 태블릿/데스크톱만 3D 지구본.
   const isPhoneUi = usePhoneUi();
+  /** 768px 미만 — 첫 화면을 지구본 대신 사건 카드 피드로 (폰은 MobileHomeView의 첫 탭) */
+  const isMobileFeedViewport = useMobileFeedViewport();
+  const [mobileFeedPane, setMobileFeedPane] = useState<MobileFeedPane>("feed");
+  /** 사건 파일의 「지도에서 보기」가 가리킬 사건 */
+  const [mobileFeedFocusId, setMobileFeedFocusId] = useState<string | null>(null);
   const deviceProfile = useDeviceProfile();
   const isTabletUi = deviceProfile === "tablet";
   const isDesktopWideUi = deviceProfile === "desktop-wide";
@@ -5981,6 +5990,28 @@ export function GlobeDashboard({
       unifiedFlyTo(picked.lat, picked.lng, 0.5);
     }
   };
+
+  /**
+   * 모바일 사건 카드 피드 — 카드를 누르면 지구본 위 점을 거치지 않고 그 사건의 양피지 사건 파일이 바로 열린다.
+   * (지구본이 열리지 않는 폰에서도 같은 길을 쓴다)
+   */
+  const openMobileFeedItem = (id: string) => {
+    setMobileFeedFocusId(id);
+    selectDeskItem(id);
+  };
+
+  /** 사건 파일의 「지도에서 보기」 — 폰은 2D 위치 지도, 좁은 창은 지구본 칸으로 넘긴다 */
+  const goToLocationFromDossier = (item: StackItem) => {
+    unifiedFlyTo(item.lat, item.lng, 0.5);
+    if (!isMobileFeedViewport) return;
+    setMobileFeedFocusId(item.id);
+    setMobileFeedPane("map");
+    // 좁은 창에서는 지구본이 드러나야 하므로 사건 파일을 접는다. 폰은 접힌 알약으로 남는다.
+    if (!isPhoneUi) {
+      setStackParchmentId(null);
+      setFrontParchmentIndex(null);
+    }
+  };
   /**
    * 지도에서 사건을 고른다 — 1단계: 그 좌표로 이동하고 속보 콜아웃을 띄운다.
    * 2단계는 콜아웃을 누르는 것(`openDossierFromCallout`)이고, 그때 양피지 사건 파일이 열린다.
@@ -6113,6 +6144,40 @@ export function GlobeDashboard({
     handleGlobeClick,
     selectedAxisPathId: selectedAxisLink?.pathId ?? null,
   });
+
+  /**
+   * 모바일 사건 카드 피드 노드 — 폰 첫 화면(MobileHomeView 첫 탭)과 768px 미만 지구본 위가 같은 것을 쓴다.
+   * 폰은 3D 지구본을 마운트하지 않는 설계(DESIGN.md 「모바일 전략」)이므로 지도 칸은 2D 위치 지도다.
+   */
+  const mobileFeedFocus =
+    liveDeskItems.find((i) => i.id === mobileFeedFocusId) ??
+    liveDeskItems.find((i) => Number.isFinite(i.lat) && Number.isFinite(i.lng)) ??
+    liveDeskItems[0] ??
+    null;
+  const mobileEventFeedNode = isMobileFeedViewport ? (
+    <MobileEventFeed
+      lang={labelLanguage}
+      items={liveDeskItems}
+      newsPool={deskNewsPool}
+      pane={mobileFeedPane}
+      onPaneChange={setMobileFeedPane}
+      surface={isPhoneUi ? "map" : "globe"}
+      mapNode={
+        isPhoneUi && mobileFeedFocus ? (
+          <IncidentMiniMap
+            item={mobileFeedFocus}
+            others={liveDeskItems}
+            lang={labelLanguage === "en" ? "en" : "ko"}
+            kindLabel={labelLanguage === "en" ? "Event" : "사건"}
+            heightClass="h-full"
+            interactive
+          />
+        ) : null
+      }
+      onOpen={openMobileFeedItem}
+      className={isPhoneUi ? "-mx-3" : undefined}
+    />
+  ) : null;
 
   return (
     <LocaleProvider lang={labelLanguage}>
@@ -6391,13 +6456,15 @@ export function GlobeDashboard({
               labelLanguage={labelLanguage}
               onLabelLanguageChange={setLabelLanguage}
               liveFeed={
-                <MobileLiveFeed
-                  lang={labelLanguage}
-                  items={liveDeskItems}
-                  shipIds={liveDeskShipIds}
-                  newsPool={deskNewsPool}
-                  newsRefs={vesselNewsPool}
-                />
+                mobileEventFeedNode ?? (
+                  <MobileLiveFeed
+                    lang={labelLanguage}
+                    items={liveDeskItems}
+                    shipIds={liveDeskShipIds}
+                    newsPool={deskNewsPool}
+                    newsRefs={vesselNewsPool}
+                  />
+                )
               }
               warFlows={
                 viewerMode === "conflict" ? (
@@ -6426,6 +6493,7 @@ export function GlobeDashboard({
           containerBackgroundColor={globeTextures.backgroundColor}
           {...mapGlobeProps}
         />
+
 
 
         {!isPhoneUi && incidentSpace ? (
@@ -6699,9 +6767,7 @@ export function GlobeDashboard({
             aircraft={milAircraft}
             posts={telegramAlerts}
             front={liveuaControlGeoJson}
-            onGoToLocation={(it) => {
-              unifiedFlyTo(it.lat, it.lng, 0.5);
-            }}
+            onGoToLocation={goToLocationFromDossier}
           />
         ) : null}
 
@@ -6859,6 +6925,15 @@ export function GlobeDashboard({
             </div>
           );
         })()}
+
+        {/* 768px 미만 — 지구본 위에 사건 카드 피드를 덮는다(지구본은 아래에 그대로 살아 있고,
+            같은 층의 지도 장식보다 나중에 그려져 위에 온다). 「지구본」 알약을 누르면 이 장이 걷힌다.
+            폰은 3D 지구본을 마운트하지 않으므로 MobileHomeView 첫 탭이 이 피드다. */}
+        {isMobileFeedViewport && !isPhoneUi ? (
+          <div className={`absolute inset-0 ${zc("mapControl")}`} data-mobile-feed-host>
+            {mobileEventFeedNode}
+          </div>
+        ) : null}
       </section>
         </div>
 
