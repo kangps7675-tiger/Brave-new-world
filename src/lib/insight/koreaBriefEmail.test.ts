@@ -8,6 +8,7 @@ import { EXPORT_CONTROL_CARD, cardEvidence } from "./koreaCard";
 import { renderKoreaCardEmail, type EmailRef } from "./koreaCardEmail";
 
 const NOW = Date.parse("2026-12-07T01:00:00Z");
+const NOW_DATE = new Date(NOW).toISOString().slice(0, 10);
 const hAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
 const resolve = (id: string): EmailRef | null => {
   const e = linkEntry(id);
@@ -26,28 +27,29 @@ describe("한국 시사점 브리핑 메일", () => {
     expect(renderKoreaBriefEmail(buildKoreaBrief({ news: [], docs: [], now: NOW }), opts)).toBeNull();
   });
 
-  it("모든 기사·문서에 원문 보기 링크가 있고, 과거 문서는 과거 근거 표시와 날짜가 붙는다", () => {
+  it("최신 24시간 안의 기사·문서에만 원문 보기 링크를 달고, 옛 문서는 메일에 싣지 않는다", () => {
     const brief = buildKoreaBrief({
       news: [n({ imageUrl: "https://img.test/a.jpg" }), n({ id: "n2", title: "Second", link: "https://news.test/n2", theater: "china-taiwan" })],
       docs: [d({ fileAvailable: true, fileRendered: true }), d({ id: "d2", url: "https://gov.test/d2", publishedAt: "2025-03-01T00:00:00Z", title: "Old Taiwan statement taiwan" })],
       now: NOW,
     });
     const mail = renderKoreaBriefEmail(brief, opts)!;
-    for (const link of ["https://news.test/n1", "https://news.test/n2", "https://gov.test/d1", "https://gov.test/d2"]) {
+    for (const link of ["https://news.test/n1", "https://news.test/n2", "https://gov.test/d1"]) {
       expect(mail.html, link).toContain(`href="${link}"`);
       expect(mail.html, link).toContain("원문 보기 ↗");
       expect(mail.text, link).toContain(link);
     }
-    expect(mail.html).toContain("원문 보기 ↗");
-    expect(mail.html).toContain("과거 근거");
-    expect(mail.html).toContain("2025-03-01");
+    // 옛 문서(2025-03-01)는 오늘 메일이 아니다 — 카드도, 링크도, 「과거 근거」 표시도 남기지 않는다
+    expect(mail.html).not.toContain("https://gov.test/d2");
+    expect(mail.text).not.toContain("https://gov.test/d2");
+    expect(mail.html).not.toContain("과거 근거");
     expect(mail.html).toContain('src="https://site.test/api/official-docs/image/d1"');
     expect(mail.html).toContain('src="https://img.test/a.jpg"');
   });
 
   it("새 소식이 없는 전선은 없다고 적고 시사점을 싣지 않는다", () => {
     const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [], now: NOW }), opts)!;
-    expect(mail.text).toContain("최근 72시간 안에 새 소식이 없습니다");
+    expect(mail.text).toContain("최근 24시간 안에 새 소식이 없습니다");
     expect(mail.text).toContain("호르무즈와 한국의 에너지");
     expect(mail.text).not.toContain("북러 밀착과 한국의 안보 비용");
   });
@@ -99,34 +101,40 @@ describe("한국 시사점 브리핑 메일", () => {
     expect(mail.html).toContain("원문 보기 ↗");
   });
 
-  it("관보 .txt 주소는 연방관보 공식 화면으로 바꾸고, 원래 텍스트 아카이브와 SUMMARY를 같이 보여 준다", () => {
+  it("오늘 사건에 맞는 지난 관보는 싣고(관보 화면으로 올려서), 상관없는 관보는 싣지 않는다", () => {
+    // 오늘 대만해협 소식이 있어야 그 분야의 중국 관보가 「배경」으로 실린다
+    const cn = n({ id: "cn1", title: "China tightens export checks on chips", link: "https://news.test/cn1", theater: "china-taiwan", pubDate: hAgo(2) });
     const fr = d({
       id: "fr1",
       issuerId: "us",
       url: "https://www.govinfo.gov/content/pkg/FR-2025-09-02/html/2025-16735.txt",
       publishedAt: "2025-09-02T00:00:00Z",
       title: "VEU revocation for Samsung and SK hynix China fabs",
-      summary: "SUMMARY: The Bureau of Industry and Security removes validated end-user authorization for three China-based semiconductor facilities.",
+      summary: "SUMMARY: The Bureau of Industry and Security removes validated end-user authorization.",
     });
-    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [fr], now: NOW }), opts)!;
+    const unrelated = d({ id: "fr2", url: "https://www.federalregister.gov/d/2025-99999", publishedAt: hAgo(4), title: "Pacific fisheries observer program", agency: "NOAA" });
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({}), cn], docs: [fr, unrelated], now: NOW }), opts)!;
+
+    // 관보는 이름을 밝혀 싣고, 원문 .txt 대신 사람이 읽는 관보 화면으로 올린다
     expect(mail.html).toContain('href="https://www.federalregister.gov/d/2025-16735"');
     expect(mail.html).toContain("관보 원문 열기 ↗");
-    expect(mail.html).toContain("정부 원문 아카이브(텍스트) ↗");
     expect(mail.html).toContain("관보 PDF 열기 ↗");
-    expect(mail.html).toContain("https://www.govinfo.gov/content/pkg/FR-2025-09-02/pdf/2025-16735.pdf");
-    expect(mail.html).toContain("validated end-user authorization");
-    expect(mail.html).toContain("원문 파일 대신 정식 문서 화면으로 연결합니다");
-    expect(mail.text).toContain("https://www.federalregister.gov/d/2025-16735");
-    expect(mail.text).toContain("정부 원문 아카이브(텍스트) ↗");
+    expect(mail.html).toContain("정부 원문 아카이브(텍스트) ↗");
+    expect(mail.text).toContain("[정부 관보]");
+    // 오늘 사건과 상관없는 관보는 붙이지 않는다
+    expect(mail.html).not.toContain("2025-99999");
+    expect(mail.text).not.toContain("2025-99999");
   });
 
-  it("문서 번호가 없는 관보 텍스트 아카이브는 그대로 두되 이름을 밝힌다", () => {
+  it("문서 번호가 없는 관보 텍스트 아카이브도 이름을 밝혀 싣는다(오늘 사건에 맞을 때)", () => {
+    const cn = n({ id: "cn2", title: "Taiwan Strait patrols continue", link: "https://news.test/cn2", theater: "china-taiwan", pubDate: hAgo(1) });
     const raw = d({
       id: "raw1",
       url: "https://www.govinfo.gov/content/pkg/CRPT-118hrpt1/html/CRPT-118hrpt1.txt",
-      title: "Committee report (plain text)",
+      title: "Committee report on China trade (plain text)",
+      publishedAt: "2025-06-01T00:00:00Z",
     });
-    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [raw], now: NOW }), opts)!;
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [cn], docs: [raw], now: NOW }), opts)!;
     expect(mail.html).toContain("정부 원문 아카이브(텍스트) ↗");
     expect(mail.html).toContain("CRPT-118hrpt1.txt");
   });
@@ -174,30 +182,31 @@ describe("원문 1차 자료", () => {
           issuerId: "us",
           kind: "press-release",
           url: "https://www.federalregister.gov/d/2025-16735",
-          publishedAt: "2026-12-05T00:00:00Z",
+          publishedAt: hAgo(6),
           title: "Federal Register notice on export controls",
           agency: "BIS",
         }),
-        d({ id: "st1", issuerId: "us", url: "https://www.state.gov/statement-korea", publishedAt: "2026-12-04T00:00:00Z", title: "Statement on the ROK", agency: "State" }),
+        d({ id: "st1", issuerId: "us", url: "https://www.state.gov/statement-korea", publishedAt: hAgo(5), title: "Statement on the ROK", agency: "State" }),
       ],
       now: NOW,
     });
     const mail = renderKoreaBriefEmail(brief, {
       ...opts,
       primarySources: [
-        { url: "https://www.csis.org/analysis/hormuz", title: "CSIS analysis", publisher: "CSIS", date: "2026-12-03", section: "중동" },
-        { url: "https://www.whitehouse.gov/fact-sheet/export", title: "Fact Sheet: Export controls", publisher: "백악관", date: "2026-12-02" },
+        { url: "https://www.csis.org/analysis/hormuz", title: "CSIS analysis", publisher: "CSIS", date: NOW_DATE, section: "중동" },
+        { url: "https://www.whitehouse.gov/fact-sheet/export", title: "Fact Sheet: Export controls", publisher: "백악관", date: NOW_DATE },
       ],
     })!;
 
     expect(mail.html).toContain("원문 1차 자료");
     expect(mail.html).toContain('id="sec-sources"');
     expect(mail.html).toContain('href="#sec-sources"');
-    expect(mail.text).toContain("[정부 관보] 1건");
+    // 관보 갈래는 메일에서 빼고, 발표문·팩트시트·연구기관만 남는다
+    expect(mail.text).not.toContain("[정부 관보]");
     expect(mail.text).toContain("[각국 정부 공식 발표문]");
     expect(mail.text).toContain("[팩트시트 · 백서] 1건");
     expect(mail.text).toContain("[싱크탱크 보고서] 1건");
-    expect(mail.text).toContain("https://www.federalregister.gov/d/2025-16735");
+    expect(mail.text).not.toContain("https://www.federalregister.gov/d/2025-16735");
     expect(mail.text).toContain("https://www.csis.org/analysis/hormuz");
     expect(mail.html).toContain('href="https://www.csis.org/analysis/hormuz"');
     expect(mail.html).toContain("cv-srcLink");

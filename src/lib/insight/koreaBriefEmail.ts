@@ -4,6 +4,7 @@ import { esc, evidenceBlock, linkCard, linkCardGrid, type LinkCardInput } from "
 import { a } from "../emailTheme";
 import { gazetteLinkLabel, gazetteLinkNote, normalizeGazetteUrl } from "../gazetteUrl";
 import { collectPrimarySources, countPrimarySources, renderPrimarySourceGroups, type PrimarySourceInput } from "./primarySources";
+import { briefForEmail, emailRelevance, primarySourcesForEmail } from "./briefForEmail";
 
 /**
  * 「한국 시사점 브리핑」을 메일 본문(텍스트·HTML)으로 만든다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -19,6 +20,8 @@ export type BriefEmailOpts = {
   resolve: (id: string) => EmailRef | null;
   /** 링크 주소 → 대표 사진(og:image 등). 기사·문서·출처 카드에 사진이 없을 때 채운다 */
   images?: Record<string, string>;
+  /** 메일을 만드는 시각 — 최신 24시간 문턱과 「몇 시간 전」의 기준. 비우면 brief.generatedAt */
+  now?: number;
   /** 경제·산업 카드(수출통제 등). headline은 요약 칸에 한 줄로 들어갈 핵심 문장(카드 본문에서 가져온 것만) */
   economy?: { id: string; title: string; headline: string; /** 분야 대표 사진(기사 사진) */ hero?: { imageUrl: string; caption: string }; /** 번호를 받아 만드는 함수도 된다(제목줄에 요약 칸과 같은 번호를 붙일 때) */ body: Block | ((num: number, heroHtml: string) => Block) }[];
   /**
@@ -174,7 +177,7 @@ function sectionBlock(s: BriefSection, num: number, opts: BriefEmailOpts): Block
     html.push(h.html);
   }
   if (s.news.length === 0) {
-    const q = "최근 72시간 안에 새 소식이 없습니다. 옛 기사로 채우지 않았습니다.";
+    const q = "최근 24시간 안에 새 소식이 없습니다. 옛 기사로 채우지 않았습니다.";
     text.push(q);
     html.push(`<p ${a("quiet")}>${q}</p>`);
   }
@@ -221,7 +224,7 @@ function docSource(section: string, d: BriefDoc): PrimarySourceInput {
 
 /** 한 줄 요약 — 새 소식이 있으면 가장 새로운 기사 제목과 시사점 제목, 없으면 없다고 적는다 */
 function sectionSummary(s: BriefSection): string {
-  if (s.news.length === 0) return "최근 72시간 새 소식 없음";
+  if (s.news.length === 0) return "최근 24시간 새 소식 없음";
   return `새 소식 ${s.news.length}건 — ${s.news[0].title}${s.implication ? ` ▸ 한국에는: ${s.implication.title}` : ""}`;
 }
 
@@ -244,8 +247,17 @@ function summaryBlock(rows: Row[]): Block {
   };
 }
 
-/** 전선별 뉴스·경제 카드·외교 문서·한국 시사점을 두괄식(결론 → 본문 → 근거)으로 만든 메일 구역. 보여 줄 것이 전혀 없으면 null */
-export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): Block | null {
+/**
+ * 전선별 뉴스·경제 카드·외교 문서·한국 시사점을 두괄식(결론 → 본문 → 근거)으로 만든 메일 구역. 보여 줄 것이 전혀 없으면 null.
+ *
+ * 메일에는 화면보다 좁은 규칙이 있다(자세한 이유는 `briefForEmail`):
+ *  - 기사·일반 문서는 최신 24시간 안의 것만 — 어제 메일과 같은 기사를 다시 싣지 않는다.
+ *  - 관보·근거법령은 날짜로 자르지 않는다. 다만 오늘 사건(살아 있는 분야·오늘 기사와 겹치는 낱말)에 맞을 때만 싣는다.
+ */
+export function renderKoreaBriefEmail(input: KoreaBrief, opts: BriefEmailOpts): Block | null {
+  const now = opts.now ?? input.generatedAt;
+  const brief = briefForEmail(input, now);
+  const emailSources = primarySourcesForEmail(opts.primarySources ?? [], now, emailRelevance(brief));
   const economy = opts.economy ?? [];
   const images = opts.images ?? {};
   const hasAny = economy.length > 0 || brief.sections.some((s) => s.active) || brief.diplomacy.docs.length > 0;
@@ -266,7 +278,7 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
   const sourceGroups = collectPrimarySources([
     ...brief.sections.flatMap((s) => s.docs.map((d) => docSource(s.title, d))),
     ...brief.diplomacy.docs.map((d) => docSource("외교·공식 문서", d)),
-    ...(opts.primarySources ?? []),
+    ...emailSources,
   ]);
   const sourceCount = countPrimarySources(sourceGroups);
   const sourceRow = sourceGroups.length
@@ -285,7 +297,7 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
   const text: string[] = [];
   const html: string[] = [
     `<a id="top" name="top" style="display:block;height:0;line-height:0;font-size:0"></a>`,
-    `<h2 ${a("h2")}>한국 시사점 브리핑</h2><p ${a("note")}>우리의 해석 · 검수 전 · 뉴스는 72시간 안의 것만, 공식 문서는 과거 사례도 날짜와 함께</p>`,
+    `<h2 ${a("h2")}>한국 시사점 브리핑</h2><p ${a("note")}>우리의 해석 · 검수 전 · 뉴스는 최근 24시간, 법령·관보는 오늘 사건에 맞는 배경만</p>`,
   ];
 
   const sum = summaryBlock(rows);

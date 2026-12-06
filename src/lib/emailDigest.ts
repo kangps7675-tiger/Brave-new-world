@@ -2,13 +2,17 @@ import { formatUtcFull, parseTime } from "./provenance";
 import { EMAIL_CSS, a } from "./emailTheme";
 
 /**
- * 이메일 다이제스트 — 순수 함수만 둔다 (워커·테스트 공용, 앱 별칭(@/) import 금지).
- * 구독자에게는 "새 피격 사건"과 "보도 기준 전쟁위험 보험료"를 하루 한 번 보낸다.
- * 하루 발송 시각은 워커 크론 `EMAIL_DIGEST_CRON` (01:00 UTC = 한국시간 10:00).
+ * 이메일 — 순수 함수만 둔다 (워커·테스트 공용, 앱 별칭(@/) import 금지).
+ *
+ * 하루 한 번 가는 메일은 두 갈래다.
+ *  - 매일 아침 브리핑: 한국 시사점 브리핑(`insight/koreaBriefMail`)을 본문으로 보낸다 — 기본값.
+ *  - 해상 요약: 브리핑을 만들지 못한 날(원천 실패·새 소식 없음)의 대체 본문. 아래 buildDigest.
+ * 확인 메일·해지 링크도 여기서 만든다.
+ * 하루 발송 시각은 워커 크론 `EMAIL_DIGEST_CRON` (22:00 UTC = 한국시간 다음날 07:00).
  */
 
-/** wrangler.ingest.toml 의 세 번째 크론과 같아야 한다. 01:00 UTC = 한국시간 10:00. */
-export const EMAIL_DIGEST_CRON = "0 1 * * *";
+/** wrangler.ingest.toml 의 세 번째 크론과 같아야 한다. 22:00 UTC = 한국시간 다음날 07:00 (아침 브리핑). */
+export const EMAIL_DIGEST_CRON = "0 22 * * *";
 
 export type DigestLang = "ko" | "en";
 
@@ -197,25 +201,74 @@ export function emailActionUrl(
   return url.toString();
 }
 
-/** 더블 옵트인 확인 메일. 이 링크를 누르기 전에는 다이제스트를 보내지 않는다. */
+/**
+ * 더블 옵트인 확인 메일. 이 링크를 누르기 전에는 브리핑을 보내지 않는다.
+ *
+ * 메일 프로그램이 <style>·외부 CSS·스크립트를 막으므로 모양은 전부 emailTheme의 이름 붙은 스타일(인라인)로 만들고,
+ * 버튼은 표 안의 <a>로 둔다(버튼 이미지·자바스크립트 없이도 눌린다). 버튼이 안 보이는 프로그램을 위해 맨주소도 함께 적는다.
+ * 다크 모드는 EMAIL_CSS의 class 규칙이 맡고, 인라인 기본 모양은 미색 종이·짙은 잉크다.
+ */
 export function buildConfirmMail(
-  input: { confirmUrl: string },
+  input: { confirmUrl: string; publicBase?: string },
   lang: DigestLang,
 ): { subject: string; text: string; html: string } {
   const ko = lang === "ko";
   const subject = ko
-    ? "[conflict-view] 이메일 수신을 확인해 주세요"
-    : "[conflict-view] Confirm your email";
+    ? "[conflict-view] 매일 아침 브리핑 — 구독 확인해 주세요"
+    : "[conflict-view] Your daily briefing — confirm your email";
+  const title = ko ? "매일 아침, 브리핑 한 통" : "One briefing, every morning";
   const lead = ko
-    ? "선박 피격 사건과 보도 기준 전쟁위험 보험료를 하루 한 번 보내 드립니다. 아래 링크를 누르면 구독이 시작됩니다. 링크를 누르기 전에는 메일이 가지 않습니다."
-    : "We send new ship incidents and reported war-risk figures once a day. Open the link below to start. Nothing is sent until you confirm.";
+    ? "아래 버튼을 누르면 구독이 시작됩니다. 링크를 누르기 전에는 메일이 가지 않습니다."
+    : "Press the button below to start. Nothing is sent until you confirm.";
+  const items = ko
+    ? [
+        "전선별 새 소식 — 러시아·우크라이나, 중동, 대만해협·중국, 한반도·일본",
+        "공식 문서 원문 — 관보·정부 발표문·팩트시트·싱크탱크 보고서로 바로 가는 링크",
+        "한국에 미치는 시사점 — 얻는 것과 잃을 것, 지켜볼 신호",
+      ]
+    : [
+        "What changed on each front — Ukraine, the Middle East, the Taiwan Strait, Korea and Japan",
+        "Primary documents — links straight to gazettes, official statements, fact sheets and think-tank reports",
+        "What it means for Korea — what it gains, what it risks, and the signals to watch",
+      ];
+  const boxTitle = ko ? "한 통에 담기는 것" : "What lands in one email";
+  const linkLabel = ko ? "매일 아침 브리핑 구독 확인하기" : "Confirm my daily briefing";
+  const buttonHint = ko
+    ? "버튼이 보이지 않으면 아래 주소를 복사해 브라우저에 붙여 넣으세요."
+    : "If the button does not show, copy the address below into your browser.";
   const ignore = ko
-    ? "신청하지 않으셨다면 이 메일을 무시하세요."
-    : "If you did not ask for this, ignore this message.";
-  const linkLabel = ko ? "구독 확인" : "Confirm subscription";
+    ? "링크를 누르기 전에는 메일이 가지 않습니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요."
+    : "Nothing is sent until you open the link. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.";
+  const when = ko ? "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다" : "Every morning (KST) · one email a day, no more";
+  const foot = ko
+    ? "conflict-view · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다."
+    : "conflict-view · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.";
+
+  const rows = items
+    .map((t, i) => `<div ${a("sumRow")}><span ${a("num")}>${i + 1}</span>${escapeHtml(t)}</div>`)
+    .join("");
+  const listText = items.map((t, i) => `${i + 1}. ${t}`).join("\n");
+
+  const html =
+    EMAIL_CSS +
+    `<div ${a("page")}><div ${a("frame")}>` +
+    `<div ${a("pre")}>${escapeHtml(ko ? "버튼 한 번이면 매일 아침 브리핑이 시작됩니다. 확인 전에는 메일이 가지 않습니다." : "One press starts your morning briefing. Nothing is sent until you confirm.")}</div>` +
+    `<div ${a("band")}>conflict-view<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
+    `<div ${a("body")}>` +
+    `<h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
+    `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td ${a("sumBox")}><div ${a("sumTitle")}>${escapeHtml(boxTitle)}</div>${rows}</td></tr></table>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}><a href="${escapeHtml(input.confirmUrl)}" ${a("cta")}>${escapeHtml(linkLabel)} →</a></td></tr></table>` +
+    `<p ${a("ctaSub")}>${escapeHtml(buttonHint)}</p>` +
+    `<p ${a("plainUrl")}>${escapeHtml(input.confirmUrl)}</p>` +
+    `<p ${a("note")}>${escapeHtml(ignore)}</p>` +
+    `<p ${a("quiet")}>${escapeHtml(when)}</p>` +
+    `<p ${a("foot")}>${escapeHtml(foot)}</p>` +
+    `</div></div></div>`;
+
   return {
     subject,
-    text: `${lead}\n\n${linkLabel}: ${input.confirmUrl}\n\n${ignore}`,
-    html: `<div style="font-family:-apple-system,Segoe UI,Pretendard,sans-serif;max-width:560px;margin:auto;color:#111"><p>${escapeHtml(lead)}</p><p><a href="${escapeHtml(input.confirmUrl)}">${linkLabel}</a></p><p style="color:#888;font-size:12px">${escapeHtml(ignore)}</p></div>`,
+    text: [title, "", lead, "", boxTitle, listText, "", `${linkLabel}: ${input.confirmUrl}`, "", buttonHint, "", ignore, "", when, "", foot].join("\n"),
+    html,
   };
 }

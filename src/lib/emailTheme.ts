@@ -65,6 +65,17 @@ export const S = {
   bandDate: css({ float: "right", color: C.mute, "letter-spacing": ".08em", "text-transform": "none" }),
   body: css({ padding: "8px 18px 16px", "font-size": "14px", "line-height": "1.6" }),
   // 제목·글
+  // 받은편지함 목록에 뜨는 미리보기 한 줄 — 본문 맨 앞에 두되 화면에는 보이지 않게 감춘다
+  pre: css({ display: "none", "max-height": "0", "max-width": "0", overflow: "hidden", opacity: 0, "mso-hide": "all", "font-size": "1px", "line-height": "1px", color: C.paper }),
+  // 확인 메일처럼 짧은 편지의 큰 제목
+  mailTitle: css({ "font-family": FONT_SERIF, "font-size": "24px", "font-weight": 400, "line-height": "1.32", "letter-spacing": "-.01em", margin: "4px 0 10px", color: C.ink }),
+  mailLead: css({ margin: "0 0 14px", "font-size": "14px", "line-height": "1.7", color: C.sub }),
+  // 누르는 버튼 — 좁은 화면에서도 손가락에 닿는 크기(44px 이상)로, 잉크 바탕에 종이색 글자
+  ctaWrap: css({ padding: "18px 0 4px", "text-align": "center" }),
+  cta: css({ display: "inline-block", background: C.ink, color: C.headInk, border: `1px solid ${C.ink}`, "border-radius": "6px", padding: "14px 24px", "font-family": FONT, "font-size": "15px", "font-weight": 700, "line-height": "1.3", "letter-spacing": "-.01em", "text-decoration": "none" }),
+  ctaSub: css({ margin: "12px 0 4px", "text-align": "center", "font-size": "11.5px", "line-height": "1.6", color: C.mute }),
+  // 버튼이 안 눌리는 메일 프로그램을 위한 맨주소 — 복사해 붙일 수 있게 고정폭·줄바꿈
+  plainUrl: css({ margin: "0 0 4px", padding: "8px 10px", background: C.sand, border: `1px solid ${C.line}`, "border-radius": "3px", "font-family": FONT_MONO, "font-size": "11px", "line-height": "1.5", color: C.ink, "word-break": "break-all" }),
   h2: css({ "font-family": FONT_SERIF, "font-size": "19px", "font-weight": 400, "line-height": "1.3", "letter-spacing": "-.01em", margin: "24px 0 6px", "border-bottom": `1px solid ${C.rule}`, "padding-bottom": "5px" }),
   h2sub: css({ "font-family": FONT, "font-size": "11.5px", "font-weight": 400, color: C.mute, "letter-spacing": 0 }),
   h3: css({ "font-family": FONT_SERIF, "font-size": "15px", "font-weight": 400, margin: "16px 0 4px" }),
@@ -145,7 +156,11 @@ export const EMAIL_CSS = `<style>
 .cv-frame{background:#1e1b15!important;border-color:#3b3529!important;color:#f0e9d9!important}
 .cv-sumBox,.cv-imp,.cv-badge{background:#272218!important;border-color:#403a2c!important}
 .cv-gain,.cv-risk,.cv-ev,.cv-card{background:#1e1b15!important;border-color:#3b3529!important}
-.cv-cardLink,.cv-cardTitle,.cv-sumLink,.cv-h2,.cv-h3,.cv-impTitle,.cv-tradeTitle{color:#f0e9d9!important}
+.cv-cardLink,.cv-cardTitle,.cv-sumLink,.cv-h2,.cv-h3,.cv-impTitle,.cv-tradeTitle,.cv-mailTitle{color:#f0e9d9!important}
+.cv-cta{background:#f0e9d9!important;border-color:#f0e9d9!important;color:#141310!important}
+.cv-pre{color:#16140f!important}
+.cv-ctaSub,.cv-mailLead,.cv-plainUrl{color:#b6ad99!important}
+.cv-plainUrl{background:#272218!important;border-color:#403a2c!important}
 .cv-cardDesc,.cv-cardExcerpt,.cv-cardMeta,.cv-cardDomain,.cv-lead,.cv-evLabel,.cv-where,.cv-note,.cv-quiet{color:#b6ad99!important}
 .cv-cardCta,.cv-docAltLink,.cv-topLink,.cv-srcLink{color:#d8c39a!important}
 .cv-srcGroup{color:#a9a392!important;border-top-color:#3b3529!important}

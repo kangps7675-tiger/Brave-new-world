@@ -1,0 +1,386 @@
+import { describe, expect, it } from "vitest";
+import {
+  runDailyBriefing,
+  type DispatchDb,
+  type DispatchStmt,
+  type OutgoingMail,
+} from "./dailyBriefingDispatch";
+import type { NewsStreamItem } from "@/lib/news/types";
+
+/**
+ * 하루 한 번 발송의 순서를 가짜 D1·가짜 Resend로 끝까지 돌린다.
+ * 여기서 보는 것: 하루 두 번 나가지 않는가 · 브리핑이 본문인가 · 못 만들면 해상 요약인가 ·
+ * 빈 날은 보내지 않는가 · 구독자마다 해지 링크와 헤더가 붙는가.
+ */
+
+const NOW = Date.parse("2026-12-07T22:00:00Z"); // 2026-12-08 07:00 KST
+const iso = (ms: number) => new Date(ms).toISOString();
+
+type Sub = { email: string; lang: string; status: string; unsub_token: string };
+const TOKEN_KO = "a".repeat(64);
+const TOKEN_EN = "b".repeat(64);
+
+class FakeDb implements DispatchDb {
+  runs = new Map<string, { window_date: string; started_at: string; finished_at: string | null; error?: string | null }>();
+  subs: Sub[];
+  quotes: Record<string, unknown>[] = [];
+  ukmto: Record<string, unknown>[] = [];
+  nga: Record<string, unknown>[] = [];
+
+  constructor(subs: Sub[]) {
+    this.subs = subs;
+  }
+
+  prepare(sql: string): DispatchStmt {
+    return new FakeStmt(this, sql.replace(/\s+/g, " ").trim());
+  }
+
+  run(sql: string, args: unknown[]): number {
+    if (sql.startsWith("INSERT INTO email_digest_runs")) {
+      const key = String(args[0]);
+      if (this.runs.has(key)) return 0;
+      this.runs.set(key, { window_date: key, started_at: String(args[1]), finished_at: null });
+      return 1;
+    }
+    if (sql.startsWith("DELETE FROM email_digest_runs")) {
+      return this.runs.delete(String(args[0])) ? 1 : 0;
+    }
+    const row = this.runs.get(String(args[args.length - 1]));
+    if (sql.includes("'gave-up'")) {
+      if (!row) return 0;
+      row.finished_at = String(args[0]);
+      row.error = "gave-up";
+      return 1;
+    }
+    if (sql.includes("SET started_at")) {
+      if (!row) return 0;
+      row.started_at = String(args[0]);
+      row.error = null;
+      return 1;
+    }
+    if (sql.includes("SET finished_at = ?1, incident_count")) {
+      if (!row) return 0;
+      row.finished_at = args[0] === null ? null : String(args[0]);
+      row.error = (args[5] as string | null) ?? null;
+      return 1;
+    }
+    throw new Error(`unhandled run: ${sql}`);
+  }
+
+  first(sql: string, args: unknown[]): Record<string, unknown> | null {
+    if (sql.includes("FROM email_digest_runs")) return this.runs.get(String(args[0])) ?? null;
+    throw new Error(`unhandled first: ${sql}`);
+  }
+
+  all(sql: string): Record<string, unknown>[] {
+    if (sql.includes("FROM email_subscribers")) return this.subs.filter((s) => s.status === "active");
+    if (sql.includes("FROM ukmto_incidents")) return this.ukmto;
+    if (sql.includes("FROM navarea_features")) return this.nga;
+    if (sql.includes("FROM war_risk_quotes")) return this.quotes;
+    throw new Error(`unhandled all: ${sql}`);
+  }
+}
+
+class FakeStmt implements DispatchStmt {
+  private args: unknown[] = [];
+  constructor(private db: FakeDb, private sql: string) {}
+  bind(...values: unknown[]): DispatchStmt {
+    this.args = values;
+    return this;
+  }
+  async first<T>(): Promise<T | null> {
+    return this.db.first(this.sql, this.args) as T | null;
+  }
+  async all<T>(): Promise<{ results?: T[] }> {
+    return { results: this.db.all(this.sql) as T[] };
+  }
+  async run(): Promise<{ meta?: { changes?: number } }> {
+    return { meta: { changes: this.db.run(this.sql, this.args) } };
+  }
+}
+
+const news = (o: Partial<NewsStreamItem> = {}): NewsStreamItem => ({
+  id: "n1",
+  title: "Tanker traffic halted near Hormuz",
+  link: "https://news.test/n1",
+  source: "Reuters",
+  pubDate: iso(NOW - 2 * 3_600_000),
+  theater: "middle-east",
+  trustTier: 1,
+  ...o,
+});
+
+const briefFeeds = () => ({
+  "news-stream": {
+    fetchedAt: iso(NOW),
+    hero: null,
+    verified: [news()],
+    stateMedia: [],
+    stats: { total: 1, tier1: 1, tier2: 0, tier3: 0, theaters: {} },
+  },
+  "official-docs": {
+    docs: [
+      {
+        id: "d1",
+        issuerId: "us",
+        kind: "factsheet",
+        title: "Fact sheet on Korea and Japan",
+        url: "https://www.state.gov/fact-sheet-korea",
+        publishedAt: iso(NOW - 20 * 3_600_000),
+        summary: "Summary",
+        tags: "",
+        feed: "f",
+        agency: "State",
+      },
+    ],
+  },
+});
+
+/** 사이트의 두 읽기 API만 흉내 낸다. 그 밖의 주소로 가면 테스트가 실패한다 */
+function feedFetch(ok: boolean): typeof fetch {
+  const payload = briefFeeds();
+  return (async (input: RequestInfo | URL) => {
+    if (!ok) throw new Error("feed down");
+    const url = new URL(String(input));
+    const body = url.pathname.includes("official-docs") ? payload["official-docs"] : payload["news-stream"];
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }) as unknown as typeof fetch;
+}
+
+function recorder() {
+  const sent: OutgoingMail[] = [];
+  const send = async (mail: OutgoingMail) => {
+    sent.push(mail);
+    return { ok: true };
+  };
+  return { sent, send };
+}
+
+const quoteRow = {
+  region: "hormuz",
+  rate_pct: 0.7,
+  rate_high_pct: null,
+  rate_prev_pct: 0.5,
+  direction: "up",
+  outlet: "gCaptain",
+  headline: "War-risk premiums rise",
+  url: "https://news.test/quote",
+  published_at: iso(NOW - 2 * 3_600_000),
+  ingested_at: iso(NOW - 3_600_000),
+};
+
+const baseOptions = (db: FakeDb, send: (m: OutgoingMail) => Promise<{ ok: boolean }>, fetchImpl: typeof fetch) => ({
+  db,
+  publicBase: "https://site.test",
+  canSend: true,
+  send,
+  fetchImpl,
+  now: NOW,
+});
+
+describe("하루 한 번 발송", () => {
+  it("매일 아침 브리핑을 한 번 보내고, 같은 날 두 번째는 보내지 않는다", async () => {
+    const db = new FakeDb([
+      { email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO },
+    ]);
+    const { sent, send } = recorder();
+
+    const first = await runDailyBriefing(baseOptions(db, send, feedFetch(true)));
+    expect(first.mode).toBe("brief");
+    expect(first.reason).toBe("sent");
+    expect(first.dateKey).toBe("2026-12-08");
+    expect(first.news).toBe(1);
+    expect(first.sent).toBe(1);
+    expect(sent).toHaveLength(1);
+
+    const mail = sent[0]!;
+    expect(mail.to).toBe("ko@test.com");
+    expect(mail.subject).toContain("매일 브리핑");
+    expect(mail.html).toContain("한국 시사점 브리핑");
+    expect(mail.text).toContain("수신 해지: https://site.test/email/unsubscribe?token=" + TOKEN_KO);
+    expect(mail.headers["List-Unsubscribe"]).toBe(`<https://site.test/email/unsubscribe?token=${TOKEN_KO}>`);
+    expect(mail.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(mail.idempotencyKey).toBe(`straitdesk-daily-2026-12-08-${mail.idempotencyKey.split("-").pop()}`);
+    expect(mail.idempotencyKey).toContain("2026-12-08");
+
+    // 같은 날 다시 — 실행 기록이 잠금이라 아무것도 나가지 않는다
+    const second = await runDailyBriefing(baseOptions(db, send, feedFetch(true)));
+    expect(second.skipped).toBe(true);
+    expect(second.reason).toBe("already-sent");
+    expect(sent).toHaveLength(1);
+    expect(db.runs.get("2026-12-08")?.finished_at).toBeTruthy();
+  });
+
+  it("원천이 죽으면 해상 요약으로 대신하고, 그날 한 번으로 끝낸다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    db.quotes = [quoteRow];
+    const { sent, send } = recorder();
+
+    const result = await runDailyBriefing(baseOptions(db, send, feedFetch(false)));
+    expect(result.mode).toBe("maritime");
+    expect(result.reason).toBe("sent-maritime-fallback");
+    expect(result.briefError).toContain("feed down");
+    expect(result.sent).toBe(1);
+    expect(sent[0]!.html).toContain("전쟁위험 보험료");
+    expect(sent[0]!.html).toContain("수신 해지");
+  });
+
+  it("브리핑도 해상 요약도 없으면 빈 메일을 보내지 않는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const emptyFeeds = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs") ? { docs: [] } : { verified: [], stateMedia: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, emptyFeeds));
+    expect(result.reason).toBe("empty");
+    expect(result.sent).toBe(0);
+    expect(sent).toHaveLength(0);
+    expect(db.runs.get("2026-12-08")?.finished_at).toBeTruthy();
+
+    const again = await runDailyBriefing(baseOptions(db, send, emptyFeeds));
+    expect(again.reason).toBe("already-sent");
+  });
+
+  it("30시간 전 기사만 있으면 오늘 메일로 다시 싣지 않는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const staleFeeds = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs")
+        ? {
+            docs: [
+              {
+                id: "d-old",
+                issuerId: "us",
+                kind: "statement",
+                title: "Yesterday statement on Korea",
+                url: "https://www.state.gov/yesterday",
+                publishedAt: iso(NOW - 30 * 3_600_000),
+                summary: "",
+                tags: "",
+                feed: "f",
+                agency: "State",
+              },
+            ],
+          }
+        : { verified: [news({ id: "old", title: "Yesterday item", link: "https://news.test/old", pubDate: iso(NOW - 30 * 3_600_000) })], stateMedia: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, staleFeeds));
+    expect(result.reason).toBe("empty");
+    expect(result.sent).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("오늘 것과 어제 것이 섞여 오면 오늘 것만 싣는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const mixedFeeds = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs")
+        ? { docs: [] }
+        : {
+            verified: [
+              news({ id: "fresh", title: "Fresh item", link: "https://news.test/fresh", pubDate: iso(NOW - 2 * 3_600_000) }),
+              news({ id: "old", title: "Yesterday item", link: "https://news.test/old", pubDate: iso(NOW - 30 * 3_600_000) }),
+            ],
+            stateMedia: [],
+          };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, mixedFeeds));
+    expect(result.mode).toBe("brief");
+    expect(result.news).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).toContain("https://news.test/fresh");
+    expect(sent[0]!.html).not.toContain("https://news.test/old");
+    expect(sent[0]!.subject).toContain("새 소식 1건");
+  });
+
+  it("오늘 사건에 맞는 지난 관보는 배경으로 실어 보낸다(상관없는 관보는 빼고)", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const withGazette = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs")
+        ? {
+            docs: [
+              {
+                id: "fr-iran",
+                issuerId: "us",
+                kind: "press-release",
+                title: "Iran petroleum and shipping sanctions",
+                url: "https://www.federalregister.gov/d/2024-11111",
+                publishedAt: "2024-05-01T00:00:00Z",
+                summary: "Office of Foreign Assets Control notice.",
+                tags: "sanctions",
+                feed: "f",
+                agency: "OFAC",
+              },
+            ],
+          }
+        : { verified: [news()], stateMedia: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, withGazette));
+    expect(result.mode).toBe("brief");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).toContain("https://www.federalregister.gov/d/2024-11111");
+    expect(sent[0]!.html).toContain("정부 관보");
+    expect(sent[0]!.text).toContain("[정부 관보]");
+  });
+
+  it("Resend 키가 없으면 기록도 남기지 않고 건너뛴다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing({ ...baseOptions(db, send, feedFetch(true)), canSend: false });
+    expect(result.skipped).toBe(true);
+    expect(result.reason).toBe("not_configured");
+    expect(sent).toHaveLength(0);
+    expect(db.runs.size).toBe(0);
+  });
+
+  it("영어 구독자는 브리핑 대신 해상 요약을 받고, 같은 실행에서 각자 한 통씩 간다", async () => {
+    const db = new FakeDb([
+      { email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO },
+      { email: "en@test.com", lang: "en", status: "active", unsub_token: TOKEN_EN },
+      { email: "gone@test.com", lang: "ko", status: "unsubscribed", unsub_token: "c".repeat(64) },
+    ]);
+    db.quotes = [quoteRow];
+    const { sent, send } = recorder();
+
+    const result = await runDailyBriefing(baseOptions(db, send, feedFetch(true)));
+    expect(result.recipients).toBe(2);
+    expect(result.sent).toBe(2);
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    expect(byTo.get("ko@test.com")!.subject).toContain("매일 브리핑");
+    expect(byTo.get("en@test.com")!.subject).toContain("war-risk");
+    expect(byTo.get("en@test.com")!.html).toContain(`token=${TOKEN_EN}`);
+    expect(byTo.has("gone@test.com")).toBe(false);
+  });
+
+  it("브리핑을 받은 날에는 해상 요약 표를 읽지 않는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { send } = recorder();
+    const reads: string[] = [];
+    const spyDb = new Proxy(db, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (sql: string) => {
+            if (/ukmto_incidents|navarea_features|war_risk_quotes/.test(sql)) reads.push(sql);
+            return target.prepare(sql);
+          };
+        }
+        return Reflect.get(target, prop);
+      },
+    }) as FakeDb;
+    await runDailyBriefing({ ...baseOptions(db, send, feedFetch(true)), db: spyDb });
+    expect(reads).toHaveLength(0);
+  });
+});

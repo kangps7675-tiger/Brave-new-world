@@ -1,13 +1,15 @@
 /**
  * 이메일 구독 — 접수, 확인, 해지, 하루 한 번 발송 (Resend).
  * 키(RESEND_API_KEY)와 보내는 주소(EMAIL_FROM)가 없으면 보내지 않는다.
+ *
+ * 하루 한 번 가는 메일은 「매일 아침 브리핑」(한국 시사점 브리핑 본문)이다. 사이트의 읽기 API에서 화면과 같은
+ * 뉴스·공식 문서를 받아 만들고, 만들지 못한 날(원천 실패·새 소식 없음)에만 해상 요약(buildDigest)으로 대신한다.
+ * 같은 한국시간 날짜에는 한 번만 나간다(email_digest_runs의 날짜 키가 잠금이다).
  */
 import type { IngestEnv } from "./env";
 import {
   EMAIL_DIGEST_CRON,
   buildConfirmMail,
-  buildDigest,
-  digestWindow,
   emailActionUrl,
   escapeHtml,
   isValidEmail,
@@ -15,13 +17,11 @@ import {
   randomToken,
   type DigestLang,
 } from "../../../src/lib/emailDigest";
+import { C, EMAIL_CSS, FONT, a } from "../../../src/lib/emailTheme";
 import {
-  pickDigestIncidents,
-  pickDigestQuotes,
-  type NgaDigestRow,
-  type QuoteDigestRow,
-  type UkmtoDigestRow,
-} from "../../../src/lib/emailDigestPick";
+  runDailyBriefing,
+  type DispatchDb,
+} from "../../../src/lib/insight/dailyBriefingDispatch";
 
 export { EMAIL_DIGEST_CRON };
 
@@ -58,11 +58,18 @@ export type DigestRunResult = {
   skipped: boolean;
   reason?: string;
   dateKey?: string;
+  /** 이번 발송의 본문: 매일 아침 브리핑(brief) 또는 대체 해상 요약(maritime) */
+  mode?: "brief" | "maritime";
+  /** 브리핑에 실린 새 소식·공식 문서 수 */
+  news?: number;
+  docs?: number;
   incidents?: number;
   quotes?: number;
   recipients?: number;
   sent?: number;
   failed?: number;
+  /** 브리핑 원천을 못 받았을 때의 이유(해상 요약으로 대신 나갔다는 뜻) */
+  briefError?: string;
 };
 
 function digestEnabled(env: IngestEnv): boolean {
@@ -90,8 +97,31 @@ async function emailKey(email: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
-function htmlPage(title: string, body: string): Response {
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>${escapeHtml(title)}</title></head><body style="margin:0;background:#120e08;color:#f6e7c1;font-family:sans-serif"><main style="max-width:32rem;margin:4rem auto;padding:0 1.25rem"><h1 style="font-size:1.25rem">${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p></main></body></html>`;
+/**
+ * 확인·해지 결과를 워커 주소에서 바로 열었을 때 보여 주는 쪽지.
+ * 사이트의 /email/done 과 같은 미색 종이·짙은 잉크를 쓰고, 좁은 화면과 다크 모드도 따라간다.
+ */
+function htmlPage(title: string, body: string, lang: DigestLang = "ko", homeUrl?: string): Response {
+  const ko = lang === "ko";
+  const home = homeUrl
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}><a href="${escapeHtml(homeUrl)}" ${a("cta")}>${ko ? "지구본 열기" : "Open the globe"} →</a></td></tr></table>`
+    : "";
+  const foot = ko
+    ? "conflict-view · 하루 한 번만 보냅니다. 메일 맨 아래 「수신 해지」 한 번으로 언제든 그칠 수 있습니다."
+    : "conflict-view · one email a day. One click on “Unsubscribe” in any email stops it.";
+  const html =
+    `<!doctype html><html lang="${ko ? "ko" : "en"}"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">` +
+    `<meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} · conflict-view</title>` +
+    `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#16140f!important}}</style></head>` +
+    `<body style="margin:0;background:${C.page};font-family:${FONT}">` +
+    `<main style="max-width:34rem;margin:0 auto;padding:28px 16px 56px">` +
+    `<div ${a("frame")}>` +
+    `<div ${a("band")}>conflict-view<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
+    `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1><p ${a("mailLead")}>${escapeHtml(body)}</p>${home}</div>` +
+    `</div><p ${a("foot")}>${escapeHtml(foot)}</p>` +
+    `</main></body></html>`;
   return new Response(html, {
     headers: {
       "content-type": "text/html; charset=utf-8",
@@ -274,16 +304,16 @@ export async function unsubscribeEmail(
 
 const COPY = {
   confirmed: {
-    ko: ["구독이 확인되었습니다", "새 피격 사건과 보도 기준 전쟁위험 보험료를 하루 한 번 보내 드립니다."],
-    en: ["Subscription confirmed", "New ship incidents and reported war-risk figures go out once a day."],
+    ko: ["구독이 확인되었습니다", "내일 아침 7시(한국시간)부터 매일 브리핑이 도착합니다. 전선별 새 소식과 공식 문서 원문, 한국 시사점을 한 통에 담습니다. 언제든 메일 아래 「수신 해지」 한 번으로 그칠 수 있습니다."],
+    en: ["You're subscribed", "Your first daily briefing arrives tomorrow at 7 a.m. KST: what changed on each front, primary documents, and what it means for Korea. One click on “Unsubscribe” stops it at any time."],
   },
   unsubscribed: {
-    ko: ["수신을 해지했습니다", "더 이상 메일이 가지 않습니다."],
-    en: ["Unsubscribed", "You will not receive further messages."],
+    ko: ["수신을 해지했습니다", "더 이상 메일이 가지 않습니다. 다시 받으려면 같은 주소로 신청하고 확인 버튼을 누르면 됩니다."],
+    en: ["Unsubscribed", "No further emails will be sent. To start again, subscribe with the same address and press the confirmation button."],
   },
   invalid: {
     ko: ["링크가 유효하지 않습니다", "이미 확인했거나 주소가 바뀌었을 수 있습니다."],
-    en: ["This link is not valid", "It may already have been used."],
+    en: ["This link is not valid", "It may already have been used, or the address may have changed."],
   },
 } as const;
 
@@ -291,6 +321,7 @@ function actionResponse(
   request: Request,
   url: URL,
   result: { state: keyof typeof COPY; lang: DigestLang },
+  env: IngestEnv,
 ): Response {
   const wantJson =
     url.searchParams.get("format") === "json" ||
@@ -299,276 +330,45 @@ function actionResponse(
     return json({ ok: result.state !== "invalid", state: result.state });
   }
   const [title, body] = COPY[result.state][result.lang];
-  return htmlPage(title, body);
+  return htmlPage(title, body, result.lang, publicBase(env) ?? undefined);
 }
 
-async function loadIncidents(
-  db: D1Database,
-  window: { startMs: number; endMs: number },
-  lang: DigestLang,
-) {
-  const since = new Date(window.startMs - 3_600_000).toISOString();
-  const uk = await db
-    .prepare(
-      `SELECT id, incident_type_name, place, region, vessel_name, vessel_type,
-              utc_date_of_incident, utc_date_created, first_seen_at, lat, lng
-       FROM ukmto_incidents
-       WHERE first_seen_at IS NOT NULL AND first_seen_at >= ?1
-       ORDER BY first_seen_at DESC
-       LIMIT 80`,
-    )
-    .bind(since)
-    .all<{
-      id: string;
-      incident_type_name: string;
-      place: string | null;
-      region: string | null;
-      vessel_name: string | null;
-      vessel_type: string | null;
-      utc_date_of_incident: string | null;
-      utc_date_created: string | null;
-      first_seen_at: string | null;
-      lat: number;
-      lng: number;
-    }>();
-  const nga = await db
-    .prepare(
-      `SELECT id, description, warning_date, lat, lng
-       FROM navarea_features
-       WHERE source = 'nga' AND warning_date >= ?1
-       ORDER BY warning_date DESC
-       LIMIT 200`,
-    )
-    .bind(since)
-    .all<{
-      id: string;
-      description: string;
-      warning_date: string;
-      lat: number | null;
-      lng: number | null;
-    }>();
-  const ukmto: UkmtoDigestRow[] = (uk.results ?? []).map((r) => ({
-    id: r.id,
-    incidentTypeName: r.incident_type_name,
-    place: r.place,
-    region: r.region,
-    vesselName: r.vessel_name,
-    vesselType: r.vessel_type,
-    utcDateOfIncident: r.utc_date_of_incident,
-    utcDateCreated: r.utc_date_created,
-    firstSeenAt: r.first_seen_at,
-    lat: r.lat,
-    lng: r.lng,
-  }));
-  const ngaRows: NgaDigestRow[] = (nga.results ?? []).map((r) => ({
-    id: r.id,
-    description: r.description,
-    warningDate: r.warning_date,
-    lat: r.lat,
-    lng: r.lng,
-  }));
-  return pickDigestIncidents(ukmto, ngaRows, window, lang);
+function briefEnabled(env: IngestEnv): boolean {
+  const flag = (env.EMAIL_BRIEF_ENABLED ?? "true").trim().toLowerCase();
+  return flag !== "false" && flag !== "0" && flag !== "off";
 }
 
-async function loadQuotes(db: D1Database, window: { startMs: number; endMs: number }) {
-  const since = new Date(window.startMs).toISOString();
-  const until = new Date(window.endMs).toISOString();
-  const rows = await db
-    .prepare(
-      `SELECT region, rate_pct, rate_high_pct, rate_prev_pct, direction, outlet, headline, url,
-              published_at, ingested_at
-       FROM war_risk_quotes
-       WHERE ingested_at >= ?1 AND ingested_at < ?2 AND rate_pct IS NOT NULL`,
-    )
-    .bind(since, until)
-    .all<{
-      region: string;
-      rate_pct: number | null;
-      rate_high_pct: number | null;
-      rate_prev_pct: number | null;
-      direction: string | null;
-      outlet: string | null;
-      headline: string;
-      url: string;
-      published_at: string | null;
-      ingested_at: string | null;
-    }>();
-  const mapped: QuoteDigestRow[] = (rows.results ?? []).map((r) => ({
-    region: r.region,
-    ratePct: r.rate_pct,
-    rateHighPct: r.rate_high_pct,
-    ratePrevPct: r.rate_prev_pct,
-    direction: r.direction,
-    outlet: r.outlet,
-    headline: r.headline,
-    url: r.url,
-    publishedAt: r.published_at,
-    ingestedAt: r.ingested_at,
-  }));
-  return pickDigestQuotes(mapped, window);
-}
-
+/**
+ * 하루 한 번의 발송 — 실제 순서는 `src/lib/insight/dailyBriefingDispatch.ts`가 갖고 있다.
+ * 여기서는 워커의 D1·Resend를 그 순서에 끼워 넣기만 한다(같은 순서를 화면·테스트에서도 쓸 수 있게).
+ */
 export async function runDailyEmailDigest(
   env: IngestEnv,
-  opts: { force?: boolean; now?: number; retryOnly?: boolean } = {},
+  opts: { force?: boolean; now?: number; retryOnly?: boolean; fetchImpl?: typeof fetch } = {},
 ): Promise<DigestRunResult> {
-  if (!digestEnabled(env)) return { skipped: true, reason: "disabled" };
-  const now = opts.now ?? Date.now();
-  const window = digestWindow(now);
-  if (opts.retryOnly) {
-    const existing = await env.DB.prepare(
-      `SELECT window_date, started_at, finished_at FROM email_digest_runs WHERE window_date = ?1`,
-    )
-      .bind(window.dateKey)
-      .first<RunRow>();
-    if (!existing || existing.finished_at) return { skipped: true, reason: "nothing-to-retry" };
-  }
-  if (!mailConfigured(env)) return { skipped: true, reason: "not_configured", dateKey: window.dateKey };
   const base = publicBase(env);
-  if (!base) return { skipped: true, reason: "no_public_base", dateKey: window.dateKey };
-
-  if (opts.force) {
-    await env.DB.prepare(`DELETE FROM email_digest_runs WHERE window_date = ?1`).bind(window.dateKey).run();
-  }
-
-  const nowIso = new Date(now).toISOString();
-  const claim = await env.DB.prepare(
-    `INSERT INTO email_digest_runs (window_date, started_at) VALUES (?1, ?2)
-     ON CONFLICT(window_date) DO NOTHING`,
-  )
-    .bind(window.dateKey, nowIso)
-    .run();
-  const claimed = ((claim.meta as { changes?: number } | undefined)?.changes ?? 0) > 0;
-  if (!claimed) {
-    const existing = await env.DB.prepare(
-      `SELECT window_date, started_at, finished_at FROM email_digest_runs WHERE window_date = ?1`,
-    )
-      .bind(window.dateKey)
-      .first<RunRow>();
-    if (!existing) return { skipped: true, reason: "claim-failed", dateKey: window.dateKey };
-    if (existing.finished_at) return { skipped: true, reason: "already-sent", dateKey: window.dateKey };
-    const started = Date.parse(existing.started_at);
-    if (Number.isFinite(started) && now - started < RETRY_GAP_MS) {
-      return { skipped: true, reason: "in-progress", dateKey: window.dateKey };
-    }
-    if (Number.isFinite(started) && now - started > GIVE_UP_MS) {
-      await env.DB.prepare(
-        `UPDATE email_digest_runs SET finished_at = ?1, error = 'gave-up' WHERE window_date = ?2 AND finished_at IS NULL`,
-      )
-        .bind(nowIso, window.dateKey)
-        .run();
-      return { skipped: true, reason: "gave-up", dateKey: window.dateKey };
-    }
-    await env.DB.prepare(
-      `UPDATE email_digest_runs SET started_at = ?1, error = NULL WHERE window_date = ?2 AND finished_at IS NULL`,
-    )
-      .bind(nowIso, window.dateKey)
-      .run();
-  }
-
-  const finish = async (patch: {
-    incidents: number;
-    quotes: number;
-    recipients: number;
-    sent: number;
-    error: string | null;
-    done: boolean;
-  }) => {
-    await env.DB.prepare(
-      `UPDATE email_digest_runs
-       SET finished_at = ?1, incident_count = ?2, quote_count = ?3,
-           recipient_count = ?4, sent = ?5, error = ?6
-       WHERE window_date = ?7`,
-    )
-      .bind(
-        patch.done ? new Date().toISOString() : null,
-        patch.incidents,
-        patch.quotes,
-        patch.recipients,
-        patch.sent,
-        patch.error,
-        window.dateKey,
-      )
-      .run();
-  };
-
-  try {
-    const [koIncidents, enIncidents, quotes] = await Promise.all([
-      loadIncidents(env.DB, window, "ko"),
-      loadIncidents(env.DB, window, "en"),
-      loadQuotes(env.DB, window),
-    ]);
-    const subs = await env.DB.prepare(
-      `SELECT email, lang, status, unsub_token FROM email_subscribers WHERE status = 'active'`,
-    ).all<SubRow>();
-    const recipients = subs.results ?? [];
-    const incidentCount = Math.max(koIncidents.length, enIncidents.length);
-    if (incidentCount === 0 && quotes.length === 0) {
-      await finish({ incidents: 0, quotes: 0, recipients: recipients.length, sent: 0, error: null, done: true });
-      return { skipped: false, reason: "empty", dateKey: window.dateKey, incidents: 0, quotes: 0, recipients: recipients.length, sent: 0, failed: 0 };
-    }
-    if (recipients.length === 0) {
-      await finish({ incidents: incidentCount, quotes: quotes.length, recipients: 0, sent: 0, error: null, done: true });
-      return { skipped: false, reason: "no-recipients", dateKey: window.dateKey, incidents: incidentCount, quotes: quotes.length, recipients: 0, sent: 0, failed: 0 };
-    }
-
-    let sent = 0;
-    let failed = 0;
-    let lastError: string | null = null;
-    for (const sub of recipients) {
-      const lang = langOf(sub.lang);
-      const unsub = emailActionUrl(base, "unsubscribe", sub.unsub_token);
-      const mail = buildDigest(
-        {
-          incidents: lang === "en" ? enIncidents : koIncidents,
-          quotes,
-          unsubscribeUrl: unsub,
-          now,
-        },
-        lang,
-      );
-      if (!mail) continue;
-      const result = await sendMail(env, {
-        to: sub.email,
+  return runDailyBriefing({
+    db: env.DB as unknown as DispatchDb,
+    publicBase: base ?? "",
+    canSend: mailConfigured(env),
+    digestEnabled: digestEnabled(env),
+    briefEnabled: briefEnabled(env),
+    feedBase: env.EMAIL_BRIEF_FEED_BASE?.trim() || undefined,
+    send: (mail) =>
+      sendMail(env, {
+        to: mail.to,
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
-        headers: {
-          "List-Unsubscribe": `<${unsub}>`,
-          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-        },
-        idempotencyKey: `straitdesk-digest-${window.dateKey}-${await emailKey(sub.email)}`,
-      });
-      if (result.ok) sent += 1;
-      else {
-        failed += 1;
-        lastError = result.error ?? "send_failed";
-      }
-    }
-    const done = failed === 0;
-    await finish({
-      incidents: incidentCount,
-      quotes: quotes.length,
-      recipients: recipients.length,
-      sent,
-      error: lastError,
-      done,
-    });
-    return {
-      skipped: false,
-      dateKey: window.dateKey,
-      incidents: incidentCount,
-      quotes: quotes.length,
-      recipients: recipients.length,
-      sent,
-      failed,
-      reason: done ? "sent" : "partial",
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "digest failed";
-    await finish({ incidents: 0, quotes: 0, recipients: 0, sent: 0, error: message.slice(0, 300), done: false });
-    return { skipped: false, reason: "error", dateKey: window.dateKey, failed: 1 };
-  }
+        headers: mail.headers,
+        idempotencyKey: mail.idempotencyKey,
+      }),
+    now: opts.now,
+    force: opts.force,
+    retryOnly: opts.retryOnly,
+    fetchImpl: opts.fetchImpl,
+    log: (message) => console.warn(`[email-digest] ${message}`),
+  });
 }
 
 export async function handleEmailRequest(
@@ -609,18 +409,18 @@ export async function handleEmailRequest(
   if (url.pathname === "/email/confirm" && request.method === "GET") {
     try {
       const result = await confirmEmail(env.DB, url.searchParams.get("token") ?? "");
-      return actionResponse(request, url, result);
+      return actionResponse(request, url, result, env);
     } catch {
-      return actionResponse(request, url, { state: "invalid", lang: "ko" });
+      return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
     }
   }
 
   if (url.pathname === "/email/unsubscribe" && (request.method === "GET" || request.method === "POST")) {
     try {
       const result = await unsubscribeEmail(env.DB, url.searchParams.get("token") ?? "");
-      return actionResponse(request, url, result);
+      return actionResponse(request, url, result, env);
     } catch {
-      return actionResponse(request, url, { state: "invalid", lang: "ko" });
+      return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
     }
   }
 

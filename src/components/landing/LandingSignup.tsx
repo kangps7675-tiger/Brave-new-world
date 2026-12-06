@@ -51,12 +51,12 @@ export function LandingSignup() {
       className="relative flex min-w-0 flex-[1_1_380px] flex-col gap-[18px] rounded-xl border border-white/12 bg-[#0a141f] p-8"
     >
       <div>
-        <h3 className="m-0 text-xl font-semibold text-white">{pick(lang, "매일 한 번, 메일로 받기", "Once a day, by email")}</h3>
+        <h3 className="m-0 text-xl font-semibold text-white">{pick(lang, "매일 아침, 브리핑 한 통", "One briefing, every morning")}</h3>
         <p className="mt-2 text-[15px] leading-relaxed text-[#a3b3bf]">
           {pick(
             lang,
-            "전선에서 새로 확인된 공격을 하루 한 번 보내 드려요.",
-            "Once a day: newly confirmed attacks on the fronts.",
+            "전선별 새 소식과 공식 문서 원문, 한국 시사점을 매일 아침 7시에 한 통으로 보내 드려요.",
+            "Front-by-front news, primary documents and what it means for Korea — one email at 7 a.m. KST.",
           )}
         </p>
       </div>
@@ -105,7 +105,7 @@ export function LandingSignup() {
         disabled={phase === "sending"}
         className="h-[54px] rounded-md border border-white/25 bg-transparent text-[17px] font-semibold text-white hover:border-white/60 disabled:opacity-60"
       >
-        {phase === "sending" ? pick(lang, "보내는 중…", "Sending…") : pick(lang, "메일 받기", "Get the email")}
+        {phase === "sending" ? pick(lang, "보내는 중…", "Sending…") : pick(lang, "매일 아침 브리핑 받기", "Get the daily briefing")}
       </button>
       <p aria-live="polite" className="m-0 min-h-[1.25rem] text-sm leading-relaxed">
         {phase === "sent" && (

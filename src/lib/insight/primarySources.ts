@@ -194,12 +194,14 @@ function titleOf(input: PrimarySourceInput, url: URL): string {
 /**
  * 1차 자료를 갈래별로 모은다. 빈 갈래는 담지 않고, 갈래 순서는 PRIMARY_SOURCE_ORDER를 따른다.
  * 같은 (정규화) 주소는 처음 나온 하나만 남긴다 — 전선 본문과 외교 칸에 같은 문서가 있어도 한 번만.
+ * `excludeGroups`는 메일처럼 갈래를 빼야 할 때 쓴다(예: 브리핑 메일은 관보·근거법령을 싣지 않는다).
  */
 export function collectPrimarySources(
   items: readonly PrimarySourceInput[],
-  options: { maxPerGroup?: number } = {},
+  options: { maxPerGroup?: number; excludeGroups?: readonly PrimarySourceGroupId[] } = {},
 ): PrimarySourceGroup[] {
   const maxPerGroup = options.maxPerGroup ?? MAX_PER_GROUP;
+  const excluded = new Set(options.excludeGroups ?? []);
   const seen = new Set<string>();
   const buckets = new Map<PrimarySourceGroupId, PrimarySourceItem[]>();
 
@@ -209,7 +211,7 @@ export function collectPrimarySources(
     const key = canonicalSourceUrl(input.url);
     if (seen.has(key)) continue;
     const group = classifyPrimarySource(input);
-    if (!group) continue;
+    if (!group || excluded.has(group)) continue;
     seen.add(key);
     const bucket = buckets.get(group) ?? [];
     bucket.push({
