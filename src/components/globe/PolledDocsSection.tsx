@@ -5,6 +5,7 @@ import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
 import { groupBySide, splitRivalSides, type PolledDocMatch } from "@/lib/officialDocs/matchPolled";
 import { localizedDoc } from "@/lib/officialDocs/translate";
+import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 
 export const TOPIC_KO: Record<string, string> = {
   semiconductor: "반도체", "ai-compute": "AI 연산", "defense-industry": "방산", "export-control": "수출통제", sanctions: "제재",
@@ -86,7 +87,7 @@ export function OriginalLinks({ doc, en }: { doc: PolledDocMatch["doc"]; en: boo
   );
 }
 
-export function DocItem({ match, en }: { match: PolledDocMatch; en: boolean }) {
+export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: boolean; onOpen?: (doc: PolledDoc) => void }) {
   const { doc, reasons } = match;
   const issuer = en ? issuerNameEn(doc.issuerId) : issuerNameKo(doc.issuerId);
   const kind = en ? doc.kind.replace("-", " ") : (KIND_KO[doc.kind as DocKind] ?? doc.kind);
@@ -111,6 +112,16 @@ export function DocItem({ match, en }: { match: PolledDocMatch; en: boolean }) {
       </p>
       {shown.summary ? <p className="mt-0.5 line-clamp-2 text-micro leading-snug text-[#5c4020]">{shown.summary}</p> : null}
       {shown.original ? <p className="mt-0.5 text-micro text-[#5c4020]/70">{en ? "Original: " : "원문 제목: "}{shown.original}</p> : null}
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={() => onOpen(doc)}
+          className="mt-1 rounded-sm border border-[#6b4a22]/50 bg-[#efe0bc] px-2 py-0.5 text-micro font-semibold text-[#3d2a12] hover:bg-[#e8d6a8]"
+          data-doc-open
+        >
+          {en ? "Open the document and what is bundled with it →" : "원문과 묶인 자료 한 번에 보기 →"}
+        </button>
+      ) : null}
       <OriginalLinks doc={doc} en={en} />
       <p className="mt-0.5 text-micro text-[#5c4020]">
         {doc.agency ? `${issuer} · ${doc.agency}` : issuer} · {kind} · {doc.publishedAt ?? ""}
@@ -128,7 +139,7 @@ export function DocItem({ match, en }: { match: PolledDocMatch; en: boolean }) {
  * 문서를 낸 나라가 둘 이상이면 나라별로 묶어 "당사국별 공식 입장"으로 나란히 보여 준다. 어느 쪽 말이 맞는지는 가리지 않는다 —
  * 각자 이렇게 말했다는 것만 있는 그대로 놓는다.
  */
-export function PolledDocsSection({ matches, en }: { matches: readonly PolledDocMatch[]; en: boolean }) {
+export function PolledDocsSection({ matches, en, onOpen }: { matches: readonly PolledDocMatch[]; en: boolean; onOpen?: (doc: PolledDoc) => void }) {
   if (matches.length === 0) return null;
   const groups = groupBySide(matches);
   const { pair, rest } = splitRivalSides(groups);
@@ -139,7 +150,7 @@ export function PolledDocsSection({ matches, en }: { matches: readonly PolledDoc
       {showName ? <p className="px-0.5 text-micro font-semibold text-[#5c4020]">{sideName(g.issuerId)}</p> : null}
       <ul className="mt-0.5 grid gap-1">
         {g.matches.map((m) => (
-          <DocItem key={m.doc.id} match={m} en={en} />
+          <DocItem key={m.doc.id} match={m} en={en} onOpen={onOpen} />
         ))}
       </ul>
     </div>
