@@ -147,6 +147,7 @@ export function LandingContent({ renderEnter = defaultEnter }: { renderEnter?: (
             <a href="#ask" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navAsk}</a>
             <a href="#who" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navWho}</a>
             <a href="#trust" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navTrust}</a>
+            <a href="/korea" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navKorea}</a>
             <LandingLanguageNav />
             {renderEnter("nav")}
           </div>

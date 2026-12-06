@@ -68,6 +68,17 @@ export function KoreaInsightCard({ card, defaultOpen = false }: { card: KoreaCar
       </summary>
       <div className="space-y-2.5 px-2.5 pb-2.5">
         <p className="text-micro leading-relaxed text-[#5c4020]">{card.lead}</p>
+        {defaultOpen ? null : (
+          <a
+            href="/korea"
+            target="_blank"
+            rel="noopener"
+            data-korea-full-link
+            className="inline-block text-micro font-semibold text-[#244a2d] underline underline-offset-2"
+          >
+            한국 시점 브리핑 전체 보기 ↗
+          </a>
+        )}
 
         <section data-card-section="exposure">
           <p className="text-micro font-semibold text-[#3d2a12]">1. 한국이 얼마나 걸려 있나</p>
