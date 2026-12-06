@@ -79,6 +79,10 @@ export const S = {
   tradeGain: css({ margin: "2px 0", "font-size": "12px", color: C.gain }),
   tradeRisk: css({ margin: "2px 0", "font-size": "12px", color: C.loss }),
   where: css({ color: C.sub, "font-size": "12px" }),
+  // 분야 대표 사진
+  hero: css({ margin: "8px 0 10px", "border-radius": "8px", overflow: "hidden", background: C.sand }),
+  heroImg: css({ display: "block", width: "100%", height: "200px", "object-fit": "cover", border: 0, background: "#e9e4d2" }),
+  heroCap: css({ padding: "5px 10px", "font-size": "11px", color: "#777777", "line-height": 1.4 }),
   // 링크 미리보기 카드
   card: css({ "border-collapse": "separate", border: `1px solid ${C.line}`, "border-radius": "8px", overflow: "hidden", margin: "8px 0", background: C.sand }),
   cardImgCell: css({ padding: 0, "line-height": 0 }),
@@ -127,6 +131,7 @@ export const EMAIL_CSS = `<style>
 .cv-frame{border-radius:0!important;border-left:0!important;border-right:0!important}
 .cv-body{padding:6px 12px 14px!important}
 .cv-cell{display:block!important;width:100%!important;padding:0!important}
+.cv-heroImg{height:150px!important}
 }
 </style>`;
 

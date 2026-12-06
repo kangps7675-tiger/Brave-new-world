@@ -98,3 +98,20 @@ describe("미리보기 사진 채우기", () => {
     expect(mail.html).toContain(images["https://news.test/n1"]);
   });
 });
+
+describe("길이 상한과 분야 대표 사진", () => {
+  const many = Array.from({ length: 5 }, (_, i) => n({ id: `m${i}`, title: `Item ${i}`, link: `https://news.test/m${i}`, imageUrl: `https://img.test/m${i}.jpg`, pubDate: hAgo(1 + i) }));
+  it("분야마다 기사는 3건까지, 첫 사진 기사는 대표 사진으로 올라가고 카드에는 같은 사진을 또 싣지 않는다", () => {
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: many, docs: [], now: NOW }), opts)!;
+    expect(mail.html).toContain("https://news.test/m0");
+    expect(mail.html).toContain("https://news.test/m2");
+    expect(mail.html).not.toContain("https://news.test/m3");
+    expect((mail.html.match(/https:\/\/img\.test\/m0\.jpg/g) ?? []).length).toBe(1);
+    expect(mail.html).toContain("cv-heroImg");
+  });
+  it("분야 본문에 이미 실은 공식 문서는 외교 섹션에서 되풀이하지 않는다", () => {
+    const brief = buildKoreaBrief({ news: [n({})], docs: [d({})], now: NOW });
+    const mail = renderKoreaBriefEmail(brief, opts)!;
+    expect((mail.html.match(/https:\/\/gov\.test\/d1/g) ?? []).length).toBeLessThanOrEqual(2);
+  });
+});

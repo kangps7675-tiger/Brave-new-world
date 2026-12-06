@@ -36,10 +36,11 @@ export function renderKoreaCardEmail(
   card: KoreaCard,
   resolve: (id: string) => EmailRef | null,
   evidence: EmailEvidence,
-  photos: { articles?: readonly CardPhoto[]; docs?: readonly CardPhoto[]; /** 출처 주소 → 대표 사진(og:image) */ images?: Record<string, string>; /** 요약 칸·책갈피와 맞춘 분야 번호 */ number?: number } = {},
+  photos: { articles?: readonly CardPhoto[]; docs?: readonly CardPhoto[]; /** 출처 주소 → 대표 사진(og:image) */ images?: Record<string, string>; /** 요약 칸·책갈피와 맞춘 분야 번호 */ number?: number; /** 메일 길이를 줄인 요약본(사실·신호 문장 일부와 사진 칸을 뺀다) */ compact?: boolean; /** 제목줄 바로 아래에 넣을 분야 대표 사진 조각 */ heroHtml?: string } = {},
 ): { text: string; html: string } {
   const text: string[] = [];
   const html: string[] = [];
+  const compact = photos.compact === true;
 
   const label = (s: Sentence): string =>
     s.tag === "판단" ? `판단 · 확신도 ${s.confidence}` : s.tag;
@@ -70,23 +71,24 @@ export function renderKoreaCardEmail(
     html.push(`<h3 ${a("h3")}>${esc(t)}</h3>`);
   };
 
-  text.push(`■ 한국 시점 · ${card.title}`, "(우리의 해석 · 검수 전)", card.lead);
+  text.push(`■ 한국 시점 · ${card.title}`, "(우리의 해석 · 검수 전)", ...(compact ? [] : [card.lead]));
   html.push(
     `<h2 ${a("h2")}>${photos.number ? `<span ${a("num")}>${photos.number}</span>` : ""}한국 시점 · ${esc(card.title)}</h2>`,
     `<p ${a("note")}>우리의 해석 · 검수 전</p>`,
-    `<p ${a("lead")}>${esc(card.lead)}</p>`,
+    photos.heroHtml ?? "",
+    ...(compact ? [] : [`<p ${a("lead")}>${esc(card.lead)}</p>`]),
   );
 
-  const docGrid = photoGrid("공식 문서 원문(첫 화면)", "우리가 받아 찍어 둔 원문 화면입니다. 가공하지 않았습니다.", photos.docs ?? []);
+  const docGrid = compact ? null : photoGrid("공식 문서 원문(첫 화면)", "우리가 받아 찍어 둔 원문 화면입니다. 가공하지 않았습니다.", photos.docs ?? []);
   if (docGrid) {
     text.push("", docGrid.text);
     html.push(docGrid.html);
   }
 
   head("1. 한국이 얼마나 걸려 있나");
-  card.exposure.forEach(line);
+  card.exposure.slice(0, compact ? 2 : undefined).forEach(line);
   head("2. 최근 한국 기업에 직접 닿은 일");
-  card.recent.forEach(line);
+  card.recent.slice(0, compact ? 2 : undefined).forEach(line);
   head("3. 한국이 얻을 수 있는 것과 잃을 수 있는 것");
   for (const t of card.tradeoffs) {
     text.push(`· ${t.title}`);
@@ -99,14 +101,14 @@ export function renderKoreaCardEmail(
     line(t.risk);
   }
   head("4. 이 카드가 깔고 있는 가정");
-  card.assumptions.forEach(line);
+  card.assumptions.slice(0, compact ? 1 : undefined).forEach(line);
   head("5. 앞으로 지켜볼 신호");
-  for (const g of card.signals) {
+  for (const g of card.signals.slice(0, compact ? 2 : undefined)) {
     text.push(`- ${g.text} (확인처: ${g.where})`);
     html.push(`<p ${a("line")}>${esc(g.text)} <span ${a("where")}>확인처: ${esc(g.where)}</span></p>`);
   }
 
-  const artGrid = photoGrid(
+  const artGrid = compact ? null : photoGrid(
     "관련 기사 사진",
     "각 기사의 대표 사진입니다. 이 사건의 현장 사진으로 확인된 것이 아니며, 권리는 각 매체에 있습니다.",
     photos.articles ?? [],
@@ -117,7 +119,7 @@ export function renderKoreaCardEmail(
   }
 
   const srcGrid = linkCardGrid(
-    usedRefs.map<LinkCardInput>((r) => ({
+    usedRefs.slice(0, compact ? 4 : undefined).map<LinkCardInput>((r) => ({
       href: r.url,
       imageUrl: photos.images?.[r.url],
       title: r.label ?? r.sourceName,
@@ -134,7 +136,8 @@ export function renderKoreaCardEmail(
   const foot =
     `근거 ${evidence.total}건 — 공식 출처 ${evidence.verified}건, 보도·민간 자료 ${evidence.secondary}건` +
     (evidence.oldestRetrievedAt ? `. 가장 오래된 확인일 ${evidence.oldestRetrievedAt}` : "") +
-    ". 값에 없는 내용은 쓰지 않았고, 확인하지 못한 것은 그렇다고 적었습니다. 정책을 권하는 글이 아닙니다.";
+    ". 값에 없는 내용은 쓰지 않았고, 확인하지 못한 것은 그렇다고 적었습니다. 정책을 권하는 글이 아닙니다." +
+    (compact ? " 메일 길이 때문에 사실·신호 문장 일부를 줄였습니다." : "");
   text.push("", foot);
   html.push(`<p ${a("foot")}>${esc(foot)}</p>`);
 
