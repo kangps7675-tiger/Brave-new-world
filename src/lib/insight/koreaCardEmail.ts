@@ -1,6 +1,7 @@
 import type { KoreaCard, Sentence } from "./koreaCard";
 import type { CardPhoto } from "./koreaCardPhotos";
-import { esc, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
+import { esc, evidenceBlock, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
+import { C, S, a } from "../emailTheme";
 
 /**
  * 한국 시점 인사이트 카드를 메일 본문(텍스트·HTML)으로 바꾼다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -13,7 +14,7 @@ export type EmailRef = { confidence: "verified" | "secondary"; sourceName: strin
 
 export type EmailEvidence = { total: number; verified: number; secondary: number; oldestRetrievedAt: string | null };
 
-const TAG_COLOR: Record<Sentence["tag"], string> = { 사실: "#244a2d", 판단: "#6b4408", 가정: "#5c4020" };
+const TAG_COLOR: Record<Sentence["tag"], string> = { 사실: C.gain, 판단: C.warn, 가정: "#5c4020" };
 
 /** 사진 칸. 메일 프로그램이 CSS 그리드를 못 읽어서 표(table)로 두 칸씩 놓는다. 사진마다 출처 캡션과 링크가 붙는다. */
 function photoGrid(title: string, note: string, list: readonly CardPhoto[]): { text: string; html: string } | null {
@@ -21,13 +22,13 @@ function photoGrid(title: string, note: string, list: readonly CardPhoto[]): { t
   if (items.length === 0) return null;
   const cells = items.map((p) => {
     const c = linkCard({ href: p.href, title: p.caption, imageUrl: p.imageUrl, imageHeight: 120 });
-    return c ? `<td width="50%" valign="top" style="padding:0 4px">${c.html}</td>` : "";
+    return c ? `<td width="50%" valign="top" ${a("cell")}>${c.html}</td>` : "";
   });
   const rows: string[] = [];
   for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] ?? '<td width="50%"></td>'}</tr>`);
   return {
     text: [`[${title}]`, ...items.map((p) => `- ${p.caption} ${p.href}`), note].join("\n"),
-    html: `<h3 style="font-size:14px;margin:16px 0 2px">${esc(title)}</h3><p style="margin:0 0 4px;font-size:11px;color:#888">${esc(note)}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows.join("")}</table>`,
+    html: `<h3 ${a("h3")}>${esc(title)}</h3><p ${a("note")}>${esc(note)}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" ${a("grid")}>${rows.join("")}</table>`,
   };
 }
 
@@ -35,7 +36,7 @@ export function renderKoreaCardEmail(
   card: KoreaCard,
   resolve: (id: string) => EmailRef | null,
   evidence: EmailEvidence,
-  photos: { articles?: readonly CardPhoto[]; docs?: readonly CardPhoto[]; /** 출처 주소 → 대표 사진(og:image) */ images?: Record<string, string> } = {},
+  photos: { articles?: readonly CardPhoto[]; docs?: readonly CardPhoto[]; /** 출처 주소 → 대표 사진(og:image) */ images?: Record<string, string>; /** 요약 칸·책갈피와 맞춘 분야 번호 */ number?: number } = {},
 ): { text: string; html: string } {
   const text: string[] = [];
   const html: string[] = [];
@@ -61,19 +62,19 @@ export function renderKoreaCardEmail(
     noteRefs(s);
     text.push(`- (${label(s)}) ${s.text}${refsText(s)}`);
     html.push(
-      `<p style="margin:6px 0;line-height:1.5"><span style="font-size:12px;font-weight:600;color:${TAG_COLOR[s.tag]}">${esc(label(s))}</span> ${esc(s.text)}</p>`,
+      `<p ${a("line")}><span class="cv-tag" style="${S.tag};color:${TAG_COLOR[s.tag]}">${esc(label(s))}</span> ${esc(s.text)}</p>`,
     );
   };
   const head = (t: string) => {
     text.push("", t);
-    html.push(`<h3 style="font-size:14px;margin:16px 0 4px">${esc(t)}</h3>`);
+    html.push(`<h3 ${a("h3")}>${esc(t)}</h3>`);
   };
 
   text.push(`■ 한국 시점 · ${card.title}`, "(우리의 해석 · 검수 전)", card.lead);
   html.push(
-    `<h2 style="font-size:16px;margin:18px 0 2px">한국 시점 · ${esc(card.title)}</h2>`,
-    `<p style="color:#8a5a12;font-size:12px;margin:0 0 6px">우리의 해석 · 검수 전</p>`,
-    `<p style="color:#555;font-size:13px;line-height:1.5">${esc(card.lead)}</p>`,
+    `<h2 ${a("h2")}>${photos.number ? `<span ${a("num")}>${photos.number}</span>` : ""}한국 시점 · ${esc(card.title)}</h2>`,
+    `<p ${a("note")}>우리의 해석 · 검수 전</p>`,
+    `<p ${a("lead")}>${esc(card.lead)}</p>`,
   );
 
   const docGrid = photoGrid("공식 문서 원문(첫 화면)", "우리가 받아 찍어 둔 원문 화면입니다. 가공하지 않았습니다.", photos.docs ?? []);
@@ -89,12 +90,12 @@ export function renderKoreaCardEmail(
   head("3. 한국이 얻을 수 있는 것과 잃을 수 있는 것");
   for (const t of card.tradeoffs) {
     text.push(`· ${t.title}`);
-    html.push(`<p style="margin:10px 0 2px;font-weight:600;font-size:13px">${esc(t.title)}</p>`);
+    html.push(`<p ${a("tradeTitle")}>${esc(t.title)}</p>`);
     text.push("  얻을 수 있는 것");
-    html.push(`<p style="margin:2px 0;font-size:12px;color:#244a2d">얻을 수 있는 것</p>`);
+    html.push(`<p ${a("tradeGain")}>얻을 수 있는 것</p>`);
     line(t.gain);
     text.push("  잃을 수 있는 것");
-    html.push(`<p style="margin:2px 0;font-size:12px;color:#8a2a1a">잃을 수 있는 것</p>`);
+    html.push(`<p ${a("tradeRisk")}>잃을 수 있는 것</p>`);
     line(t.risk);
   }
   head("4. 이 카드가 깔고 있는 가정");
@@ -102,7 +103,7 @@ export function renderKoreaCardEmail(
   head("5. 앞으로 지켜볼 신호");
   for (const g of card.signals) {
     text.push(`- ${g.text} (확인처: ${g.where})`);
-    html.push(`<p style="margin:6px 0;line-height:1.5">${esc(g.text)} <span style="color:#666;font-size:12px">확인처: ${esc(g.where)}</span></p>`);
+    html.push(`<p ${a("line")}>${esc(g.text)} <span ${a("where")}>확인처: ${esc(g.where)}</span></p>`);
   }
 
   const artGrid = photoGrid(
@@ -124,16 +125,18 @@ export function renderKoreaCardEmail(
       badge: r.confidence === "verified" ? "공식 출처" : "보도",
       meta: `확인 ${r.retrievedAt}`,
     })),
-    "근거 출처",
   );
-  if (srcGrid) html.push(srcGrid.html);
+  if (srcGrid) {
+    const ev = evidenceBlock("근거 출처 · 눌러서 원문 확인", srcGrid);
+    html.push(ev.html);
+  }
 
   const foot =
     `근거 ${evidence.total}건 — 공식 출처 ${evidence.verified}건, 보도·민간 자료 ${evidence.secondary}건` +
     (evidence.oldestRetrievedAt ? `. 가장 오래된 확인일 ${evidence.oldestRetrievedAt}` : "") +
     ". 값에 없는 내용은 쓰지 않았고, 확인하지 못한 것은 그렇다고 적었습니다. 정책을 권하는 글이 아닙니다.";
   text.push("", foot);
-  html.push(`<p style="color:#888;font-size:12px;line-height:1.5;border-top:1px solid #ddd;padding-top:6px">${esc(foot)}</p>`);
+  html.push(`<p ${a("foot")}>${esc(foot)}</p>`);
 
   return { text: text.join("\n"), html: html.join("") };
 }

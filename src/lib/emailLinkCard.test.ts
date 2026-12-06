@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkCard, linkCardGrid } from "./emailLinkCard";
+import { evidenceBlock, linkCard, linkCardGrid } from "./emailLinkCard";
 
 describe("메일 링크 미리보기 카드", () => {
   it("사진·도메인·제목·원문 보기가 들어가고 카드 전체가 링크다", () => {
@@ -17,6 +17,7 @@ describe("메일 링크 미리보기 카드", () => {
   });
   it("격자는 유효한 카드만 담고 없으면 null", () => {
     expect(linkCardGrid([{ href: "ftp://x", title: "t" }])).toBeNull();
-    expect(linkCardGrid([{ href: "https://a.test/", title: "t" }], "근거")!.html).toContain("근거");
+    expect(linkCardGrid([{ href: "https://a.test/", title: "t" }])!.html).toContain("cv-cell");
+    expect(evidenceBlock("근거 출처", linkCard({ href: "https://a.test/", title: "t" })!).html).toContain("근거 출처");
   });
 });

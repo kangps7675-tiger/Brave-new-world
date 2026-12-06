@@ -69,14 +69,14 @@ describe("한국 시사점 브리핑 메일", () => {
 
   it("맨 위에 분야별 한 줄 요약과 책갈피가 먼저 오고, 경제 카드도 같은 메일에 들어간다", () => {
     const ev = cardEvidence(EXPORT_CONTROL_CARD, NOW);
-    const body = renderKoreaCardEmail(EXPORT_CONTROL_CARD, resolve, { total: ev.entries.length, verified: ev.verified, secondary: ev.secondary, oldestRetrievedAt: ev.oldestRetrievedAt });
+    const body = (num: number) => renderKoreaCardEmail(EXPORT_CONTROL_CARD, resolve, { total: ev.entries.length, verified: ev.verified, secondary: ev.secondary, oldestRetrievedAt: ev.oldestRetrievedAt }, { number: num });
     const brief = buildKoreaBrief({ news: [n({})], docs: [], now: NOW });
     const mail = renderKoreaBriefEmail(brief, {
       ...opts,
       economy: [{ id: EXPORT_CONTROL_CARD.id, title: "수출통제·제재", headline: EXPORT_CONTROL_CARD.exposure[0].text, body }],
     })!;
-    expect(mail.text.indexOf("한눈에 보기")).toBeLessThan(mail.text.indexOf("■ 경제"));
-    expect(mail.text.indexOf("한눈에 보기")).toBeLessThan(mail.text.indexOf("■ 중동"));
+    expect(mail.text.indexOf("한눈에 보기")).toBeLessThan(mail.text.indexOf("■ 1. 경제"));
+    expect(mail.text.indexOf("한눈에 보기")).toBeLessThan(mail.text.indexOf("■ 3. 중동"));
     expect(mail.text).toContain("1. 경제 · 수출통제·제재");
     for (const id of [EXPORT_CONTROL_CARD.id, "middle-east", "diplomacy"]) {
       expect(mail.html).toContain(`href="#sec-${id}"`);

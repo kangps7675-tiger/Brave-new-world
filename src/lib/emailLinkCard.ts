@@ -1,8 +1,10 @@
 /**
  * 메일 안의 링크를 SNS 링크 미리보기처럼 보이게 하는 카드 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
  * 위에 대표 사진, 아래에 주소(도메인)·제목·한 줄 설명·확인 등급이 붙고, 카드 어디를 눌러도 원문으로 간다.
- * 메일 프로그램이 CSS를 거의 못 읽으므로 표(table)와 인라인 스타일만 쓴다. 사진은 https 주소만 쓰고, 못 불러오면 글만 남는다.
+ * 메일 프로그램이 CSS를 거의 못 읽으므로 표(table)와 인라인 스타일만 쓰고, 스타일은 emailTheme에서만 가져온다.
+ * 사진은 https 주소만 쓰고, 못 불러오면 글만 남는다.
  */
+import { S, a } from "./emailTheme";
 
 export type LinkCardInput = {
   href: string;
@@ -39,37 +41,44 @@ const isHttps = (u?: string): u is string => typeof u === "string" && /^https:\/
 export function linkCard(c: LinkCardInput): { html: string; text: string } | null {
   if (!isHttp(c.href) || !c.title.trim()) return null;
   const domain = c.domain ?? domainOf(c.href);
+  const h = c.imageHeight ?? 170;
+  const href = esc(c.href);
   const img = isHttps(c.imageUrl)
-    ? `<tr><td style="padding:0;line-height:0"><a href="${esc(c.href)}" style="display:block"><img src="${esc(c.imageUrl)}" alt="" width="520" height="${c.imageHeight ?? 170}" style="display:block;width:100%;height:${c.imageHeight ?? 170}px;object-fit:cover;object-position:top;border:0;background:#e9e4d2"></a></td></tr>`
+    ? `<tr><td ${a("cardImgCell")}><a href="${href}" style="display:block"><img src="${esc(c.imageUrl)}" alt="" width="520" height="${h}" class="cv-cardImg" style="${S.cardImg};height:${h}px"></a></td></tr>`
     : "";
-  const badge = c.badge
-    ? `<span style="display:inline-block;margin-right:6px;padding:0 6px;border-radius:3px;background:#e4ecf4;color:#1f4e79;font-size:11px;font-weight:700">${esc(c.badge)}</span>`
-    : "";
+  const badge = c.badge ? `<span ${a("badge")}>${esc(c.badge)}</span>` : "";
   const html =
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border:1px solid #d9d2bd;border-radius:8px;overflow:hidden;margin:8px 0;background:#f7f5ee">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" ${a("card")}>` +
     img +
-    `<tr><td style="padding:8px 10px"><a href="${esc(c.href)}" style="display:block;text-decoration:none;color:#111">` +
-    `<div style="font-size:11px;letter-spacing:.03em;color:#777;text-transform:uppercase">${badge}${esc(domain)}</div>` +
-    `<div style="font-size:14px;font-weight:700;line-height:1.4;margin-top:2px;color:#111">${esc(c.title)}</div>` +
-    (c.desc ? `<div style="font-size:12px;line-height:1.45;color:#555;margin-top:2px">${esc(c.desc)}</div>` : "") +
-    (c.meta ? `<div style="font-size:12px;color:#666;margin-top:3px">${esc(c.meta)}</div>` : "") +
-    `<div style="font-size:12px;color:#1f4e79;font-weight:600;margin-top:4px">원문 보기 ↗</div>` +
+    `<tr><td ${a("cardBody")}><a href="${href}" ${a("cardLink")}>` +
+    `<div ${a("cardDomain")}>${badge}${esc(domain)}</div>` +
+    `<div ${a("cardTitle")}>${esc(c.title)}</div>` +
+    (c.desc ? `<div ${a("cardDesc")}>${esc(c.desc)}</div>` : "") +
+    (c.meta ? `<div ${a("cardMeta")}>${esc(c.meta)}</div>` : "") +
+    `<div ${a("cardCta")}>원문 보기 ↗</div>` +
     `</a></td></tr></table>`;
   const text = `- ${c.badge ? `[${c.badge}] ` : ""}${c.title}${c.meta ? ` (${c.meta})` : ""}\n  ${domain} — ${c.href}`;
   return { html, text };
 }
 
-/** 작은 카드 여러 장을 두 칸 표로 놓는다(출처 목록용, 사진 주소가 있으면 위에 붙는다). 카드가 없으면 null */
-export function linkCardGrid(cards: (LinkCardInput)[], heading?: string): { html: string; text: string } | null {
-  const made = cards.map((c) => ({ c, card: linkCard({ imageHeight: 100, ...c }) })).filter((x) => x.card);
+/** 작은 카드 여러 장을 두 칸 표로 놓는다(출처 목록용, 사진 주소가 있으면 위에 붙는다). 카드가 없으면 null.
+ *  좁은 화면에서는 EMAIL_CSS가 한 칸으로 쌓는다. */
+export function linkCardGrid(cards: LinkCardInput[]): { html: string; text: string } | null {
+  const made = cards.map((c) => linkCard({ imageHeight: 100, ...c })).filter((x): x is { html: string; text: string } => Boolean(x));
   if (made.length === 0) return null;
-  const cells = made.map((x) => `<td width="50%" valign="top" style="padding:0 4px">${x.card!.html}</td>`);
+  const cells = made.map((m) => `<td width="50%" valign="top" ${a("cell")}>${m.html}</td>`);
   const rows: string[] = [];
-  for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] ?? '<td width="50%"></td>'}</tr>`);
+  for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] ?? `<td width="50%" ${a("cell")}></td>`}</tr>`);
   return {
-    html:
-      (heading ? `<div style="font-size:12px;font-weight:700;color:#555;margin:8px 0 0">${esc(heading)}</div>` : "") +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows.join("")}</table>`,
-    text: (heading ? `${heading}\n` : "") + made.map((x) => x.card!.text).join("\n"),
+    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" ${a("grid")}>${rows.join("")}</table>`,
+    text: made.map((m) => m.text).join("\n"),
+  };
+}
+
+/** 3층(근거) 상자 — 출처 카드 묶음에 점선 테두리와 작은 라벨을 씌운다 */
+export function evidenceBlock(label: string, inner: { html: string; text: string }): { html: string; text: string } {
+  return {
+    html: `<div ${a("ev")}><div ${a("evLabel")}>${esc(label)}</div>${inner.html}</div>`,
+    text: `${label}\n${inner.text}`,
   };
 }

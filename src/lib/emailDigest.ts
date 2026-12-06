@@ -1,4 +1,5 @@
 import { formatUtcFull, parseTime } from "./provenance";
+import { EMAIL_CSS, a } from "./emailTheme";
 
 /**
  * 이메일 다이제스트 — 순수 함수만 둔다 (워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -110,12 +111,12 @@ export function buildDigest(
 
   if (shownIncidents.length > 0) {
     textParts.push(ko ? "■ 새 선박 피격·보안 사건" : "■ New ship incidents");
-    htmlParts.push(`<h2 style="font-size:16px;margin:18px 0 6px">${ko ? "새 선박 피격·보안 사건" : "New ship incidents"}</h2>`);
+    htmlParts.push(`<h2 ${a("h2")}>${ko ? "새 선박 피격·보안 사건" : "New ship incidents"}</h2>`);
     for (const i of shownIncidents) {
       const times = timeLine(i, lang);
       textParts.push(`- ${i.title}${i.place ? ` (${i.place})` : ""}\n  ${times}`);
       htmlParts.push(
-        `<p style="margin:8px 0"><strong>${escapeHtml(i.title)}</strong>${i.place ? ` <span style="color:#555">(${escapeHtml(i.place)})</span>` : ""}<br><span style="color:#666;font-size:13px">${escapeHtml(times)}</span></p>`,
+        `<p ${a("line")}><strong>${escapeHtml(i.title)}</strong>${i.place ? ` <span ${a("where")}>(${escapeHtml(i.place)})</span>` : ""}<br><span ${a("where")}>${escapeHtml(times)}</span></p>`,
       );
     }
   }
@@ -123,7 +124,7 @@ export function buildDigest(
   if (shownQuotes.length > 0) {
     textParts.push("", ko ? "■ 전쟁위험 보험료 (보도 기준, 선가 대비)" : "■ War-risk premium (as reported, % of hull value)");
     htmlParts.push(
-      `<h2 style="font-size:16px;margin:18px 0 6px">${ko ? "전쟁위험 보험료 (보도 기준, 선가 대비)" : "War-risk premium (as reported, % of hull value)"}</h2>`,
+      `<h2 ${a("h2")}>${ko ? "전쟁위험 보험료 (보도 기준, 선가 대비)" : "War-risk premium (as reported, % of hull value)"}</h2>`,
     );
     for (const q of shownQuotes) {
       const label = REGION_LABEL[q.region]?.[lang] ?? q.region;
@@ -132,14 +133,14 @@ export function buildDigest(
       const meta = `${q.outlet ?? "news"}${when != null ? ` · ${formatUtcFull(when, lang)}` : ""}`;
       textParts.push(`- ${label}: ${prev}${fmtRate(q)}  (${meta})\n  ${q.url}`);
       htmlParts.push(
-        `<p style="margin:8px 0"><strong>${escapeHtml(label)}</strong>: ${escapeHtml(prev + fmtRate(q))}<br><a href="${escapeHtml(q.url)}" style="color:#555;font-size:13px">${escapeHtml(meta)}</a></p>`,
+        `<p ${a("line")}><strong>${escapeHtml(label)}</strong>: ${escapeHtml(prev + fmtRate(q))}<br><a href="${escapeHtml(q.url)}" ${a("where")}>${escapeHtml(meta)}</a></p>`,
       );
     }
     const disclaimer = ko
       ? "시세가 아니라 기사에 실린 수치입니다. 실제 견적은 선박·선주·국적·브로커마다 다릅니다."
       : "Figures quoted in news reports, not a live market price. Actual quotes vary by vessel, owner, flag and broker.";
     textParts.push(disclaimer);
-    htmlParts.push(`<p style="color:#888;font-size:12px">${escapeHtml(disclaimer)}</p>`);
+    htmlParts.push(`<p ${a("foot")}>${escapeHtml(disclaimer)}</p>`);
   }
 
   for (const sec of input.sections ?? []) {
@@ -153,13 +154,13 @@ export function buildDigest(
   const unsub = ko ? "수신 해지" : "Unsubscribe";
   textParts.push("", footer, `${unsub}: ${input.unsubscribeUrl}`);
   htmlParts.push(
-    `<hr style="border:none;border-top:1px solid #ddd;margin:20px 0"><p style="color:#888;font-size:12px">${escapeHtml(footer)}<br><a href="${escapeHtml(input.unsubscribeUrl)}">${unsub}</a></p>`,
+    `<hr ${a("hr")}><p ${a("foot")}>${escapeHtml(footer)}<br><a href="${escapeHtml(input.unsubscribeUrl)}">${unsub}</a></p>`,
   );
 
   return {
     subject,
     text: textParts.join("\n"),
-    html: `<div style="background:#f4f1e8;padding:16px 8px"><div style="font-family:-apple-system,Segoe UI,Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:600px;margin:auto;color:#111;background:#fff;border:1px solid #e3dcc8;border-radius:6px;overflow:hidden"><div style="background:#2a1c0a;color:#efe0bc;padding:12px 18px;font-size:13px;letter-spacing:.04em">conflict-view<span style="float:right;color:#bba77a">${escapeHtml(dateStr)}</span></div><div style="padding:6px 18px 14px;font-size:14px;line-height:1.55">${htmlParts.join("")}</div></div></div>`,
+    html: `${EMAIL_CSS}<div ${a("page")}><div ${a("frame")}><div ${a("band")}>conflict-view<span ${a("bandDate")}>${escapeHtml(dateStr)}</span></div><div ${a("body")}>${htmlParts.join("")}</div></div></div>`,
   };
 }
 
