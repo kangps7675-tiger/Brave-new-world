@@ -1714,6 +1714,7 @@ export function GlobeDashboard({
     showMissileSiloFields,
     showResources,
     showNuclearSites,
+    showNuclearStockpiles,
     showInternetExchanges,
     showRefugeeCamps,
     showUcdpEvents: _showUcdpEventsPref,
@@ -2070,6 +2071,7 @@ export function GlobeDashboard({
   const setShowMissileSiloFields = (v: boolean) => togglePref("showMissileSiloFields", v);
   const setShowResources = (v: boolean) => togglePref("showResources", v);
   const setShowNuclearSites = (v: boolean) => togglePref("showNuclearSites", v);
+  const setShowNuclearStockpiles = (v: boolean) => togglePref("showNuclearStockpiles", v);
   const setShowInternetExchanges = (v: boolean) => togglePref("showInternetExchanges", v);
   const setShowRefugeeCamps = (v: boolean) => togglePref("showRefugeeCamps", v);
   /** UCDP 레이어 제거 — 토글·로드 모두 무시 */
@@ -4217,6 +4219,7 @@ export function GlobeDashboard({
     hoveredPolygon,
     hoveredPath,
     showNuclearSites,
+    showNuclearStockpiles,
     mapZoom,
     ukraineSettlements,
     viinaDisplay,
@@ -4791,6 +4794,8 @@ export function GlobeDashboard({
     showNuclearSites,
     setShowResources,
     setShowNuclearSites,
+    showNuclearStockpiles,
+    setShowNuclearStockpiles,
     isEconomyViewer,
     isLiveViewer,
     showUsDfcSupplyChain,

@@ -17,11 +17,34 @@ const PROMISED = [
   "showConflictEvents", // 깜빡이는 점 — 방금 들어온 속보
   "showUkraineControl", // 붉은 면 + 불꽃(같은 스위치)
   "showFirmsFires", // 불꽃 — 타격 위성 감지
-  "showAxisNetwork", // 빛나는 선
-  "showUsCarriers", // 항공모함
-  "showMilitaryActivity", // 군용기
+  "showUkraineStrikesOnRussia", // 우→러 타격 보도
   "showUkmtoIncidents", // 해운 연재 — 피습 경보
   "showNavareaWarnings", // 해운 연재 — 항행경보
+] as const;
+
+/**
+ * 첫 화면에서 내린 배경·참조 레이어 (#502) — 지우지 않고 기본 OFF.
+ * 레이어 서랍에서 그대로 켤 수 있다.
+ */
+const DEMOTED_BACKGROUND = [
+  "showUsCarriers", // 항모 전단
+  "showMilitaryActivity", // 군용기
+  "showAxisNetwork", // 축 관계망
+  "showMilitaryBases",
+  "showRokMilitaryBases",
+  "showJapanMilitaryBases",
+  "showTaiwanMilitaryBases",
+  "showPhilippinesMilitaryBases",
+  "showAustraliaMilitaryBases",
+  "showEasternNatoMilitaryBases",
+  "showMissileSilos", // PLARF 사일로
+  "showStrategicMissileBases", // RVSN 전략자세
+  "showNuclearStockpiles", // 핵탄두 보유량
+  "showGeoEconBlocs",
+  "showSanctionsEvasionCorridors",
+  "showSesChip",
+  "showIslandChains",
+  "showReefWatch",
 ] as const;
 
 describe("속보 중심 첫 화면 (랜딩 약속)", () => {
@@ -35,6 +58,11 @@ describe("속보 중심 첫 화면 (랜딩 약속)", () => {
     for (const k of PROMISED) expect(layers[k], k).toBe(true);
     for (const k of FIRST_SCREEN_BREAKING_OFF) expect(layers[k], k).toBe(false);
     expect(ui.defaultIntelTab).toBe("news");
+  });
+
+  it("첫 화면에 배경·참조 레이어(기지·전략자세·항모·핵탄두)를 올리지 않는다 (#502)", () => {
+    const { layers } = mergeViewPackages([BREAKING_VIEWER_PACKAGE]);
+    for (const k of DEMOTED_BACKGROUND) expect(layers[k], k).toBe(false);
   });
 
   it("다른 패키지와 겹치면 그 패키지가 켠 레이어는 끄지 않는다", () => {
@@ -72,5 +100,23 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     for (const k of FIRST_SCREEN_BREAKING_OFF) expect(v[k], k).toBe(false);
     // 기본값 객체 자체는 그대로 (재방문자 저장값 병합 기준)
     expect(DEFAULT_LAYER_PREFS.showAis).toBe(true);
+  });
+
+  it("첫 방문 기본 레이어에는 배경·참조 레이어가 하나도 없다 (#502)", async () => {
+    const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
+    const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
+    for (const k of DEMOTED_BACKGROUND) expect(v[k], k).toBe(false);
+    // 켜져 있는 것은 사건·해운·영토 레이어뿐 — 지도 백과 레이어 수 제한
+    const on = Object.entries(v).filter(([key, value]) => key !== "labelLanguage" && value === true);
+    expect(on.length).toBeLessThanOrEqual(24);
+  });
+
+  it("재방문자 병합 기준(DEFAULT_LAYER_PREFS)은 건드리지 않는다", async () => {
+    const { DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
+    // 저장값은 DEFAULT 위에 덮어쓰므로, 재방문자가 항모·기지를 켜 두었다면 그 선택은 살아 있다
+    expect(DEFAULT_LAYER_PREFS.showUsCarriers).toBe(true);
+    expect(DEFAULT_LAYER_PREFS.showMilitaryBases).toBe(true);
+    // 새로 추가된 배경 레이어는 저장값이 없으므로 기본 OFF 로 채워진다
+    expect(DEFAULT_LAYER_PREFS.showNuclearStockpiles).toBe(false);
   });
 });

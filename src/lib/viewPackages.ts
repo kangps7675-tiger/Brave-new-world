@@ -340,6 +340,7 @@ export const LAYER_PREF_LABELS: Partial<Record<BooleanLayerKey, string>> = {
   showCriticalNodes: "핵심 인프라 노드",
   showPorts: "항구",
   showFirmsFires: "위성 화재 감지",
+  showNuclearStockpiles: "핵탄두 보유량",
   showArmsEmbargo: "무기 금수 국가",
 };
 

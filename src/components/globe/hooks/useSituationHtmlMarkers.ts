@@ -75,6 +75,8 @@ export interface SituationHtmlMarkersParams {
   hoveredPath: TransportPath | null;
 
   showNuclearSites: boolean;
+  /** 핵탄두 보유량(OWID) — 배경 참조 레이어, 기본 OFF (#502) */
+  showNuclearStockpiles?: boolean;
 
   mapZoom: number;
   ukraineSettlements: UkraineSettlement[];
@@ -121,6 +123,7 @@ export function useSituationHtmlMarkers(
     hoveredPolygon,
     hoveredPath,
     showNuclearSites,
+    showNuclearStockpiles = false,
     mapZoom,
     ukraineSettlements,
     viinaDisplay,
@@ -232,13 +235,15 @@ export function useSituationHtmlMarkers(
   const visibleCasualtySkullMarkers = useMemo<CasualtySkullHtmlMarker[]>(() => [], []);
 
   /**
-   * OWID 핵탄두 보유량 — 각국 좌표 위 ICBM 아이콘 + 탄두 수 (지정학 뷰 자동 표시).
+   * OWID 핵탄두 보유량 — 각국 좌표 위 ICBM 아이콘 + 탄두 수.
+   * 배경 참조 레이어라 기본 OFF (#502) — 레이어 서랍에서 켜야 나온다.
    */
   const safecastReadings = useSafecastNearNuclear(
     showNuclearSites && !isEconomyViewer && !isHistoryViewer,
   );
 
   const nuclearStockpileMarkers = useMemo<NuclearStockpileHtmlMarker[]>(() => {
+    if (!showNuclearStockpiles) return [];
     if (isEconomyViewer || isHistoryViewer || isMaritimeView) return [];
     const casualtyPts = casualtySkullMarkers.map((m) => ({ lat: m.lat, lng: m.lng }));
     const MIN_SEP_DEG = 2.1; // 마커 간 최소 간격(°)
@@ -297,7 +302,7 @@ export function useSituationHtmlMarkers(
         year: seed.year,
       };
     });
-  }, [casualtySkullMarkers, isEconomyViewer, isHistoryViewer, isMaritimeView]);
+  }, [casualtySkullMarkers, isEconomyViewer, isHistoryViewer, isMaritimeView, showNuclearStockpiles]);
 
   const safecastGaugesGeoJson = useMemo(() => {
     if (!showNuclearSites || isEconomyViewer || isHistoryViewer) {

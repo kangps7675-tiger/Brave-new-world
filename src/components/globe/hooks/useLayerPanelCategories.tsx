@@ -197,8 +197,11 @@ export type UseLayerPanelCategoriesArgs = {
   togglePref: (key: keyof LayerPrefs, v: boolean) => void;
   showResources: boolean;
   showNuclearSites: boolean;
+  /** 핵탄두 보유량(OWID 국가별 탄두 수) — 배경 참조 레이어 */
+  showNuclearStockpiles: boolean;
   setShowResources: (v: boolean) => void;
   setShowNuclearSites: (v: boolean) => void;
+  setShowNuclearStockpiles: (v: boolean) => void;
   isEconomyViewer: boolean;
   /** 항적 모드 — ADS-B·AIS·GPSJam 홈 */
   isLiveViewer?: boolean;
@@ -493,8 +496,10 @@ export function useLayerPanelCategories({
   togglePref,
   showResources,
   showNuclearSites,
+  showNuclearStockpiles,
   setShowResources,
   setShowNuclearSites,
+  setShowNuclearStockpiles,
   isEconomyViewer,
   isLiveViewer = false,
   showUsDfcSupplyChain,
@@ -2025,6 +2030,18 @@ export function useLayerPanelCategories({
             ],
           },
           {
+            /** 국가별 탄두 수 — 사건이 아니라 배경 지표라 기본 OFF (#502) */
+            id: "nuclear-stockpiles",
+            label: "핵탄두 보유량",
+            detail: showNuclearStockpiles
+              ? "핵보유국 아이콘 · OWID 탄두 수"
+              : "꺼짐 · 국가별 탄두 수 (지도 백과)",
+            checked: layerPrefs.showNuclearStockpiles,
+            onChange: setShowNuclearStockpiles,
+            accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
             id: "military-air",
             label: "군사 항공기",
             detail: showMilitaryActivity ? "표시" : "꺼짐",
@@ -2086,8 +2103,8 @@ export function useLayerPanelCategories({
             id: "allied-blocs",
             label: "진영 블록 (NATO·AUKUS·QUAD·CRINK·양자동맹)",
             detail: layerPrefs.showAlliedBlocs
-              ? "국가별 진영 소속 음영 (조약·통칭 기반, 한국·일본·필리핀·태국·카타르·바레인 포함) — 기본 켜짐"
-              : "꺼짐",
+              ? "국가별 진영 소속 음영 (조약·통칭 기반, 한국·일본·필리핀·태국·카타르·바레인 포함)"
+              : "꺼짐 · NATO·AUKUS·QUAD·CRINK 국가 음영",
             checked: layerPrefs.showAlliedBlocs,
             onChange: setShowAlliedBlocs,
             accent: "blue",
