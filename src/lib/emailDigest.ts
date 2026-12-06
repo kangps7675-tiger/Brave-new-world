@@ -159,7 +159,7 @@ export function buildDigest(
   return {
     subject,
     text: textParts.join("\n"),
-    html: `<div style="font-family:-apple-system,Segoe UI,Pretendard,sans-serif;max-width:560px;margin:auto;color:#111">${htmlParts.join("")}</div>`,
+    html: `<div style="background:#f4f1e8;padding:16px 8px"><div style="font-family:-apple-system,Segoe UI,Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:600px;margin:auto;color:#111;background:#fff;border:1px solid #e3dcc8;border-radius:6px;overflow:hidden"><div style="background:#2a1c0a;color:#efe0bc;padding:12px 18px;font-size:13px;letter-spacing:.04em">conflict-view<span style="float:right;color:#bba77a">${escapeHtml(dateStr)}</span></div><div style="padding:6px 18px 14px;font-size:14px;line-height:1.55">${htmlParts.join("")}</div></div></div>`,
   };
 }
 

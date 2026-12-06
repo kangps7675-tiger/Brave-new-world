@@ -1,4 +1,5 @@
 import type { KoreaCard, Sentence } from "./koreaCard";
+import type { CardPhoto } from "./koreaCardPhotos";
 
 /**
  * 한국 시점 인사이트 카드를 메일 본문(텍스트·HTML)으로 바꾼다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -17,10 +18,27 @@ function esc(s: string): string {
 
 const TAG_COLOR: Record<Sentence["tag"], string> = { 사실: "#244a2d", 판단: "#6b4408", 가정: "#5c4020" };
 
+/** 사진 칸. 메일 프로그램이 CSS 그리드를 못 읽어서 표(table)로 두 칸씩 놓는다. 사진마다 출처 캡션과 링크가 붙는다. */
+function photoGrid(title: string, note: string, list: readonly CardPhoto[]): { text: string; html: string } | null {
+  const items = list.filter((p) => /^https:\/\//i.test(p.imageUrl));
+  if (items.length === 0) return null;
+  const cells = items.map(
+    (p) =>
+      `<td width="50%" valign="top" style="padding:4px"><a href="${esc(p.href)}"><img src="${esc(p.imageUrl)}" alt="" width="260" style="display:block;width:100%;max-width:260px;height:150px;object-fit:cover;border-radius:4px;background:#222"></a><div style="font-size:11px;line-height:1.4;color:#666;margin-top:3px">${esc(p.caption)}</div></td>`,
+  );
+  const rows: string[] = [];
+  for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] ?? '<td width="50%"></td>'}</tr>`);
+  return {
+    text: [`[${title}]`, ...items.map((p) => `- ${p.caption} ${p.href}`), note].join("\n"),
+    html: `<h3 style="font-size:14px;margin:16px 0 2px">${esc(title)}</h3><p style="margin:0 0 4px;font-size:11px;color:#888">${esc(note)}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows.join("")}</table>`,
+  };
+}
+
 export function renderKoreaCardEmail(
   card: KoreaCard,
   resolve: (id: string) => EmailRef | null,
   evidence: EmailEvidence,
+  photos: { articles?: readonly CardPhoto[]; docs?: readonly CardPhoto[] } = {},
 ): { text: string; html: string } {
   const text: string[] = [];
   const html: string[] = [];
@@ -63,6 +81,12 @@ export function renderKoreaCardEmail(
     `<p style="color:#555;font-size:13px;line-height:1.5">${esc(card.lead)}</p>`,
   );
 
+  const docGrid = photoGrid("공식 문서 원문(첫 화면)", "우리가 받아 찍어 둔 원문 화면입니다. 가공하지 않았습니다.", photos.docs ?? []);
+  if (docGrid) {
+    text.push("", docGrid.text);
+    html.push(docGrid.html);
+  }
+
   head("1. 한국이 얼마나 걸려 있나");
   card.exposure.forEach(line);
   head("2. 최근 한국 기업에 직접 닿은 일");
@@ -84,6 +108,16 @@ export function renderKoreaCardEmail(
   for (const g of card.signals) {
     text.push(`- ${g.text} (확인처: ${g.where})`);
     html.push(`<p style="margin:6px 0;line-height:1.5">${esc(g.text)} <span style="color:#666;font-size:12px">확인처: ${esc(g.where)}</span></p>`);
+  }
+
+  const artGrid = photoGrid(
+    "관련 기사 사진",
+    "각 기사의 대표 사진입니다. 이 사건의 현장 사진으로 확인된 것이 아니며, 권리는 각 매체에 있습니다.",
+    photos.articles ?? [],
+  );
+  if (artGrid) {
+    text.push("", artGrid.text);
+    html.push(artGrid.html);
   }
 
   const foot =

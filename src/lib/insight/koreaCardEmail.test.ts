@@ -56,3 +56,55 @@ describe("다이제스트에 구역 덧붙이기", () => {
     expect(m.html).toContain("SECTION-HTML");
   });
 });
+
+import { pickArticlePhotos, pickDocPhotos } from "./koreaCardPhotos";
+
+describe("카드 사진", () => {
+  const now = Date.parse("2026-12-06T01:00:00Z");
+  const row = (title: string, img: string | undefined, pub = "2026-12-05T10:00:00Z", link = `https://n.test/${title.length}${img}`) => ({
+    title, link, source: "매체", pubDate: pub, imageUrl: img,
+  });
+
+  it("주제에 맞는 최근 기사의 사진만, 같은 사진은 한 번만 고른다", () => {
+    const out = pickArticlePhotos(
+      [
+        row("반도체 수출통제 강화", "https://i.test/1.jpg"),
+        row("반도체 수출통제 후속", "https://i.test/1.jpg"),
+        row("반도체 수출통제 사진 없음", undefined),
+        row("프로야구 결과", "https://i.test/2.jpg"),
+        row("반도체 수출통제 오래된 기사", "https://i.test/3.jpg", "2026-11-01T00:00:00Z"),
+        row("반도체 수출통제 http 사진", "http://i.test/4.jpg"),
+      ],
+      EXPORT_CONTROL_CARD.topic,
+      now,
+    );
+    expect(out.map((p) => p.imageUrl)).toEqual(["https://i.test/1.jpg"]);
+    expect(out[0]!.caption).toContain("매체");
+  });
+
+  it("원문 사진은 찍어 둔(웹페이지로 된) 문서만, 우리 주소로 만든다", () => {
+    const out = pickDocPhotos(
+      [
+        { id: "a1", title: "Export controls fact sheet", url: "https://gov.test/a1", fileAvailable: true, fileRendered: true },
+        { id: "a2", title: "Export controls PDF", url: "https://gov.test/a2", fileAvailable: true, fileRendered: false },
+        { id: "a3", title: "Export controls other country", url: "https://gov.test/a3", fileAvailable: false, fileRendered: true },
+      ],
+      EXPORT_CONTROL_CARD.topic,
+      "https://site.test/",
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]!.imageUrl).toBe("https://site.test/api/official-docs/image/a1");
+  });
+
+  it("메일에는 사진 칸이 출처 캡션·링크와 함께 들어가고, 사진이 없으면 칸이 없다", () => {
+    const withPhotos = renderKoreaCardEmail(EXPORT_CONTROL_CARD, resolve, evidence, {
+      articles: [{ imageUrl: "https://i.test/1.jpg", href: "https://n.test/a", caption: "매체: 제목" }],
+      docs: [{ imageUrl: "https://site.test/api/official-docs/image/a1", href: "https://gov.test/a1", caption: "문서" }],
+    });
+    expect(withPhotos.html).toContain('src="https://i.test/1.jpg"');
+    expect(withPhotos.html).toContain("관련 기사 사진");
+    expect(withPhotos.html).toContain("공식 문서 원문(첫 화면)");
+    const none = renderKoreaCardEmail(EXPORT_CONTROL_CARD, resolve, evidence);
+    expect(none.html).not.toContain("<img");
+  });
+});
