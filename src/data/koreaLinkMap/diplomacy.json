@@ -66,18 +66,58 @@
   "channel": "diplomacy",
   "labelKo": "FTA별 발효일",
   "labelEn": "FTA entry-into-force dates",
-  "value": null,
+  "value": {
+   "Chile": "2004-04-01",
+   "Singapore (FTA)": "2006-03-02",
+   "EFTA": "2006-09-01",
+   "ASEAN": "goods 2007-06-01; services 2009-05-01; investment 2009-09-01",
+   "India (CEPA)": "2010-01-01",
+   "EU": "provisional 2011-07-01; full 2015-12-13",
+   "Peru": "2011-08-01",
+   "United States": "2012-03-15 (revised version 2019-01-01)",
+   "Turkiye": "framework and goods 2013-05-01; services and investment 2018-08-01",
+   "Australia": "2014-12-12",
+   "Canada": "2015-01-01",
+   "China": "2015-12-20",
+   "New Zealand": "2015-12-20",
+   "Vietnam": "2015-12-20",
+   "Colombia": "2016-07-15",
+   "UK": "2021-01-01",
+   "Central America": "2021-03-01",
+   "RCEP (Korea)": "2022-02-01",
+   "Cambodia": "2022-12-01",
+   "Indonesia (CEPA)": "2023-01-01",
+   "Israel": "2023-01-01",
+   "Philippines": "2024-12-31",
+   "UAE (CEPA)": "2026-05-01 (date agreed by both sides per MOTIR 2026-04-03 reference; actual entry into force reported in news headlines, official notice not opened)",
+   "Singapore (DPA)": null
+  },
   "unit": "dates",
-  "asOf": "n/a",
-  "note": "Not available on the portal page opened; not filled from memory.",
+  "asOf": "2026-12-06 (sources opened); UAE agreed date from 2026-04-03",
+  "note": "Most dates come from the Wikipedia table (secondary) and were not each checked against the official text. Officially seen this session: Chile 2004-04-01 (MOFA press release 2004-02-25), Cambodia 2022-12-01 (MOTIR document footnote), UAE 2026-05-01 as the date both sides agreed (MOTIR). Singapore DPA date not found. Wikipedia lists Central America and UK in an odd order; dates as given by the page.",
   "sources": [
    {
-    "name": "MOTIR FTA portal (fta.motir.go.kr) main page",
-    "url": "https://fta.motir.go.kr/ftamain/",
+    "name": "Wikipedia: Free trade agreements of South Korea (secondary, full table)",
+    "url": "https://en.wikipedia.org/wiki/Free_trade_agreements_of_South_Korea",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "MOFA ROK press release (Korea-Chile FTA effective 2004-04-01)",
+    "url": "https://www.mofa.go.kr/eng/brd/m_5676/view.do?seq=296350",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "MOTIR document citing Korea-Cambodia FTA entry into force 2022.12.1",
+    "url": "https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/79e3d2af92e80db9daa06dab4a802a9c",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "MOTIR reference: Korea-UAE CEPA early entry into force (5.1) agreed",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/171693/view",
     "retrievedAt": "2026-12-06"
    }
   ],
-  "confidence": "unverified",
+  "confidence": "secondary",
   "refreshDays": 90
  },
  {
@@ -104,12 +144,22 @@
   "channel": "diplomacy",
   "labelKo": "RCEP 가입/발효 상태",
   "labelEn": "RCEP status for Korea",
-  "value": null,
-  "unit": "status",
-  "asOf": "n/a",
-  "note": "Search results surfaced RCEP articles but none was opened; Korea Times 2022 headline suggests in force for Korea in Feb 2022 but this was not verified.",
-  "sources": [],
-  "confidence": "unverified",
+  "value": {
+   "party": true,
+   "entryIntoForceForKorea": "2022-02-01",
+   "firstGroupEntryIntoForce": "2022-01-01"
+  },
+  "unit": "object",
+  "asOf": "2022-02-01",
+  "note": "ASEAN Secretariat page states the agreement 'will also enter into force on 1 February 2022 for the Republic of Korea'. Wikipedia FTA table also lists RCEP 1 Feb 2022. No 2026 status page was opened, so 'still in force' is not independently checked; no withdrawal was seen.",
+  "sources": [
+   {
+    "name": "ASEAN Secretariat: RCEP Agreement enters into force",
+    "url": "https://asean.org/rcep-agreement-enters-into-force/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
   "refreshDays": 180
  },
  {
@@ -140,23 +190,57 @@
   "channel": "diplomacy",
   "labelKo": "G20/OECD/APEC/WTO 회원 여부",
   "labelEn": "G20, OECD, APEC, WTO membership",
-  "value": null,
+  "value": {
+   "G20": {
+    "member": true,
+    "note": "listed among G20 members; G20 founded 1999; Korea in 1999 inaugural finance ministers/central bank governors participant list"
+   },
+   "OECD": {
+    "member": true,
+    "joinYear": 1996,
+    "note": "29th member country"
+   },
+   "APEC": {
+    "member": true,
+    "joined": "1989-11-06/07"
+   },
+   "WTO": {
+    "member": true,
+    "since": "1995-01-01",
+    "gattSince": "1967-04-14"
+   }
+  },
   "unit": "membership",
-  "asOf": "n/a",
-  "note": "WTO, OECD and UN pages opened failed to return membership data; not filled from memory. Context: Korea Times reports a Korea-US-Japan FM meeting on the sidelines of a G20 meeting in Atlanta on 2026-10-30, which shows Korea participates in G20 ministerials but is not a membership source.",
+  "asOf": "pages retrieved 2026-12-06 (WTO stored copy dated 2026-10-22; OECD 2026-12-05)",
+  "note": "All four taken from the organisations' own pages. G20 join year is not stated on g20.org; the 1999 communique participant list (hosted by the G20 Research Group at U of Toronto, a university archive of the official text) includes Korea's finance minister and central bank governor. g20.org page itself contains an inconsistent 'since 2008' phrase.",
   "sources": [
    {
-    "name": "OECD members page (opened, no dates)",
-    "url": "https://www.oecd.org/en/about/members-partners.html",
+    "name": "WTO member information: Korea",
+    "url": "https://www.wto.org/english/thewto_e/countries_e/korea_republic_e.htm",
     "retrievedAt": "2026-12-06"
    },
    {
-    "name": "WTO members page (opened, no list)",
-    "url": "https://www.wto.org/english/thewto_e/whatis_e/tif_e/org6_e.htm",
+    "name": "OECD: Korea country page",
+    "url": "https://www.oecd.org/country/korea/",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "APEC: our members",
+    "url": "https://apec.org/who-we-are/our-members",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "g20.org: G20 members",
+    "url": "https://g20.org/?p=8260",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "G20 Research Group archive: 1999 communique and participant list",
+    "url": "https://g20.utoronto.ca/1999/1999communique.htm",
     "retrievedAt": "2026-12-06"
    }
   ],
-  "confidence": "unverified",
+  "confidence": "verified",
   "refreshDays": 365
  },
  {
@@ -164,12 +248,28 @@
   "channel": "diplomacy",
   "labelKo": "ASEAN+3 참여",
   "labelEn": "ASEAN+3 participation",
-  "value": null,
+  "value": {
+   "participates": true,
+   "latestSummit": "2026-11-17 Manila, President Lee attended and spoke",
+   "ministerial": "27th ASEAN Plus Three Foreign Ministers' Meeting, 2026-07-23, Manila (chair: Philippines)",
+   "joinYear": null
+  },
   "unit": "status",
-  "asOf": "n/a",
-  "note": "A Korea Center news headline mentions Lee attending ASEAN+3 and East Asia Summit, but the article was not opened.",
-  "sources": [],
-  "confidence": "unverified",
+  "asOf": "2026-11-17",
+  "note": "Participation in the Nov 2026 summit is from Korea Times (secondary). The ASEAN chairs statement of the FM meeting confirms the meeting but refers only to 'Plus Three countries' without naming Korea. Join year not stated in opened sources (Korea Times says Lee cited a 1999 Manila trilateral leaders' meeting and a 30th anniversary next year).",
+  "sources": [
+   {
+    "name": "Korea Times",
+    "url": "https://www.koreatimes.co.kr/foreignaffairs/20261117/lee-urges-stronger-asean3-role-as-regional-shocks-spread",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "ASEAN: Chairs Statement 27th APT Foreign Ministers Meeting",
+    "url": "https://asean.org/wp-content/uploads/2026/07/FINAL-Chairs-Statement-of-the-27th-ASEAN-Plus-Three-Foreign-Ministers-Meeting.pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
   "refreshDays": 365
  },
  {
@@ -530,12 +630,42 @@
   "channel": "diplomacy",
   "labelKo": "한러 교역·해운·항공 조치",
   "labelEn": "Korea-Russia trade, shipping, flights",
-  "value": null,
+  "value": {
+   "tradeTurnoverUSDbn": {
+    "2022": 21.145,
+    "2025": 10.939,
+    "attribution": "Russian ambassador to Seoul via TASS (2026-04-08), citing local customs data"
+   },
+   "koreanExportsToRussiaUSDbn": {
+    "2021": 10,
+    "2025": 4,
+    "attribution": "Korea Times 2026-10-08"
+   },
+   "exportControls": "strategic items banned; case-by-case authorization for 1,402 non-strategic items with possible military use; commercial petroleum products not currently controlled",
+   "directFlights": "suspended since Feb 2022; resumption talks reported, no positive progress per Russian ambassador (April 2026 report)",
+   "shipping": null
+  },
   "unit": "status",
-  "asOf": "n/a",
-  "note": "No figures or sanction details verified; no ship-link information found.",
-  "sources": [],
-  "confidence": "unverified",
+  "asOf": "2026-10-08",
+  "note": "All from news; Korean customs/ministry source pages not opened. Korea Times reports a Guardian claim of 176,000+ tons of petroleum products loaded at Korean ports for Russia's Far East in July-August 2026, which the Korean foreign ministry said was not confirmed in customs data. No ship-link or port-call data found, so shipping stays null.",
+  "sources": [
+   {
+    "name": "TASS interview with Russian ambassador",
+    "url": "https://tass.com/economy/2113879/amp",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Korea Times",
+    "url": "https://www.koreatimes.co.kr/foreignaffairs/20261008/korea-says-no-confirmed-fuel-exports-to-russia-vows-strict-enforcement-of-export-controls",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Twig24 (Korean news)",
+    "url": "https://www.twig24.com/news/2026/04/08/20260408500211",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
   "refreshDays": 60
  },
  {
@@ -572,18 +702,21 @@
   "channel": "diplomacy",
   "labelKo": "남북 연락채널 현황",
   "labelEn": "Inter-Korean communication channels status",
-  "value": null,
+  "value": {
+   "militaryHotline": "not working as of 2026-10-24; Defense Ministry formally proposed military-authority talks to restore military communication lines and prevent border clashes; North did not respond to a similar proposal the previous year",
+   "liaisonOffice": null
+  },
   "unit": "status",
-  "asOf": "n/a",
-  "note": "Article opened states relations were fully severed when the government took office (June 2025) but says nothing on hotline status now.",
+  "asOf": "2026-10-24",
+  "note": "Single news report (Kookmin/kbmaeil) summarised; liaison office and Panmunjom channel status not found in opened sources. A Money Today 2026-05 article (already cited elsewhere) said relations were fully severed at start of government.",
   "sources": [
    {
-    "name": "Money Today",
-    "url": "https://www.mt.co.kr/politics/2026/05/18/2026051810345863917",
+    "name": "kbmaeil.com",
+    "url": "https://kbmaeil.com/article/20261023500164",
     "retrievedAt": "2026-12-06"
    }
   ],
-  "confidence": "unverified",
+  "confidence": "secondary",
   "refreshDays": 30
  },
  {
@@ -591,18 +724,18 @@
   "channel": "diplomacy",
   "labelKo": "수교국 수",
   "labelEn": "Countries with diplomatic relations",
-  "value": null,
+  "value": 194,
   "unit": "countries",
-  "asOf": "n/a",
-  "note": "MOFA pages failed (robots) or lacked the figure.",
+  "asOf": "page last updated 2026-07-16 (figure undated)",
+  "note": "e-나라지표 (government indicator portal, data from MOFA) states 수교현황은 남한 194개. The page gives no year for the 194 figure. MOFA's own site could not be opened (robots).",
   "sources": [
    {
-    "name": "MOFA ROK",
-    "url": "https://www.mofa.go.kr/eng/wpge/m_5474/contents.do",
+    "name": "e-나라지표: 수교국/미수교국 현황",
+    "url": "https://www.index.go.kr/unify/idx-info.do?idxCd=1677",
     "retrievedAt": "2026-12-06"
    }
   ],
-  "confidence": "unverified",
+  "confidence": "verified",
   "refreshDays": 180
  },
  {
@@ -610,12 +743,22 @@
   "channel": "diplomacy",
   "labelKo": "재외공관(대사관) 수",
   "labelEn": "Number of embassies",
-  "value": null,
+  "value": {
+   "residentEmbassies": 123,
+   "totalOverseasMissions": 174,
+   "countriesWithRelationsOnPage": 194
+  },
   "unit": "missions",
-  "asOf": "n/a",
-  "note": "Not obtained.",
-  "sources": [],
-  "confidence": "unverified",
+  "asOf": "2026-07",
+  "note": "Page text: '수교국 194개중 63%정도의 국가(123개국)에 상주대사관을 설치' and total 174 overseas missions as of July 2026. The breakdown of the 174 (embassies vs consulates vs permanent missions) was not read, so do not equate 174 with embassies.",
+  "sources": [
+   {
+    "name": "e-나라지표: 재외공관 규모/분포",
+    "url": "https://www.index.go.kr/unify/idx-info.do?idxCd=1676",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
   "refreshDays": 180
  },
  {
@@ -652,12 +795,37 @@
   "channel": "diplomacy",
   "labelKo": "한중일 정상회의 현황",
   "labelEn": "Korea-China-Japan trilateral summit status",
-  "value": null,
+  "value": {
+   "lastHeld": "9th summit, May 2024, Seoul",
+   "next": "no date set; Japan is chair; 10th summit described as delayed indefinitely, not officially cancelled",
+   "background": "Japan proposed a January 2026 summit in Japan; China refused per Kyodo (reported 2025-11-22) after PM Takaichi's Taiwan remarks; trilateral culture ministers' meeting in Macau postponed by China; as of 2026-01-02 timing unresolved"
+  },
   "unit": "status",
-  "asOf": "n/a",
-  "note": "Search did not return an opened source on the next/last trilateral summit.",
-  "sources": [],
-  "confidence": "unverified",
+  "asOf": "2026-08-13",
+  "note": "Latest source is East Asia Forum (Aug 2026). Korea Times AFP item of 2026-12-03 on the planned Jan 2027 Korea-Japan summit does not mention the trilateral. The Kyunghyang article text as summarised said the last summit was in Seoul in 'May 2025', which conflicts with East Asia Forum (May 2024); May 2024 is used. Nothing after Aug 2026 confirmed.",
+  "sources": [
+   {
+    "name": "East Asia Forum",
+    "url": "https://eastasiaforum.org/2026/08/13/northeast-asias-trilateral-framework-has-hollowed-out/",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Kyunghyang Shinmun (citing Kyodo)",
+    "url": "https://www.khan.co.kr/article/202511221739001/",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "The Focus (news.tf.co.kr), 2026-01-02",
+    "url": "https://news.tf.co.kr/read/ptoday/2278218.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Korea Times (AFP), 2026-12-03",
+    "url": "https://www.koreatimes.co.kr/foreignaffairs/20261203/japan-to-host-south-korean-president-in-january-tokyo",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
   "refreshDays": 90
  },
  {
@@ -672,5 +840,28 @@
   "sources": [],
   "confidence": "unverified",
   "refreshDays": 180
+ },
+ {
+  "id": "diplomacy.cn.hallyu_ban_status",
+  "channel": "diplomacy",
+  "labelKo": "한한령 해제 여부",
+  "labelEn": "Hallyu ban (limit on Korean content in China) status",
+  "value": {
+   "officiallyLifted": false,
+   "development": "In Korea-China FTA services/investment talks China agreed, per Korea's trade ministry, to most-favored-nation treatment for Korean games and films and non-discrimination in online game/film pre-screening",
+   "outlook": "Article expects the ban to move toward lifting; calls the commitment a first signal"
+  },
+  "unit": "status",
+  "asOf": "2026-11-18",
+  "note": "Kyunghyang Weekly summary; the ministry release and the FTA text were not opened. China has never published the ban as an official measure, so 'lifted' has no formal document to check.",
+  "sources": [
+   {
+    "name": "Kyunghyang Weekly",
+    "url": "https://weekly.khan.co.kr/article/202611182153001",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
  }
 ]
