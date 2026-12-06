@@ -1,5 +1,6 @@
 import type { KoreaCard, Sentence } from "./koreaCard";
 import type { CardPhoto } from "./koreaCardPhotos";
+import { esc, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
 
 /**
  * 한국 시점 인사이트 카드를 메일 본문(텍스트·HTML)으로 바꾼다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -8,13 +9,9 @@ import type { CardPhoto } from "./koreaCardPhotos";
  * 한국어만 지원한다(영문 카드가 없다).
  */
 
-export type EmailRef = { confidence: "verified" | "secondary"; sourceName: string; url: string; retrievedAt: string };
+export type EmailRef = { confidence: "verified" | "secondary"; sourceName: string; url: string; retrievedAt: string; /** 근거 항목의 이름(카드 제목) */ label?: string };
 
 export type EmailEvidence = { total: number; verified: number; secondary: number; oldestRetrievedAt: string | null };
-
-function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 
 const TAG_COLOR: Record<Sentence["tag"], string> = { 사실: "#244a2d", 판단: "#6b4408", 가정: "#5c4020" };
 
@@ -22,10 +19,10 @@ const TAG_COLOR: Record<Sentence["tag"], string> = { 사실: "#244a2d", 판단: 
 function photoGrid(title: string, note: string, list: readonly CardPhoto[]): { text: string; html: string } | null {
   const items = list.filter((p) => /^https:\/\//i.test(p.imageUrl));
   if (items.length === 0) return null;
-  const cells = items.map(
-    (p) =>
-      `<td width="50%" valign="top" style="padding:4px"><a href="${esc(p.href)}"><img src="${esc(p.imageUrl)}" alt="" width="260" style="display:block;width:100%;max-width:260px;height:150px;object-fit:cover;border-radius:4px;background:#222"></a><div style="font-size:11px;line-height:1.4;color:#666;margin-top:3px">${esc(p.caption)}</div></td>`,
-  );
+  const cells = items.map((p) => {
+    const c = linkCard({ href: p.href, title: p.caption, imageUrl: p.imageUrl, imageHeight: 120 });
+    return c ? `<td width="50%" valign="top" style="padding:0 4px">${c.html}</td>` : "";
+  });
   const rows: string[] = [];
   for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] ?? '<td width="50%"></td>'}</tr>`);
   return {
@@ -51,22 +48,20 @@ export function renderKoreaCardEmail(
     const parts = s.refs.map((id) => resolve(id)).filter((r): r is EmailRef => Boolean(r));
     return parts.map((r) => ` [${r.confidence === "verified" ? "공식" : "보도"}: ${r.url}]`).join("");
   };
-  const refsHtml = (s: Sentence): string => {
-    if (!("refs" in s)) return "";
-    return s.refs
-      .map((id) => resolve(id))
-      .filter((r): r is EmailRef => Boolean(r))
-      .map(
-        (r) =>
-          ` <a href="${esc(r.url)}" style="color:#666;font-size:12px" title="${esc(r.sourceName)} · 확인 ${esc(r.retrievedAt)}">[${r.confidence === "verified" ? "공식" : "보도"}]</a>`,
-      )
-      .join("");
+  const usedRefs: EmailRef[] = [];
+  const noteRefs = (x: Sentence) => {
+    if (!("refs" in x)) return;
+    for (const id of x.refs) {
+      const r = resolve(id);
+      if (r && !usedRefs.some((u) => u.url === r.url)) usedRefs.push(r);
+    }
   };
 
   const line = (s: Sentence) => {
+    noteRefs(s);
     text.push(`- (${label(s)}) ${s.text}${refsText(s)}`);
     html.push(
-      `<p style="margin:6px 0;line-height:1.5"><span style="font-size:12px;font-weight:600;color:${TAG_COLOR[s.tag]}">${esc(label(s))}</span> ${esc(s.text)}${refsHtml(s)}</p>`,
+      `<p style="margin:6px 0;line-height:1.5"><span style="font-size:12px;font-weight:600;color:${TAG_COLOR[s.tag]}">${esc(label(s))}</span> ${esc(s.text)}</p>`,
     );
   };
   const head = (t: string) => {
@@ -119,6 +114,18 @@ export function renderKoreaCardEmail(
     text.push("", artGrid.text);
     html.push(artGrid.html);
   }
+
+  const srcGrid = linkCardGrid(
+    usedRefs.map<LinkCardInput>((r) => ({
+      href: r.url,
+      title: r.label ?? r.sourceName,
+      desc: r.label ? r.sourceName : undefined,
+      badge: r.confidence === "verified" ? "공식 출처" : "보도",
+      meta: `확인 ${r.retrievedAt}`,
+    })),
+    "근거 출처",
+  );
+  if (srcGrid) html.push(srcGrid.html);
 
   const foot =
     `근거 ${evidence.total}건 — 공식 출처 ${evidence.verified}건, 보도·민간 자료 ${evidence.secondary}건` +

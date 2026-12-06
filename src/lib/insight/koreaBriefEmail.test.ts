@@ -33,7 +33,8 @@ describe("한국 시사점 브리핑 메일", () => {
     });
     const mail = renderKoreaBriefEmail(brief, opts)!;
     for (const link of ["https://news.test/n1", "https://news.test/n2", "https://gov.test/d1", "https://gov.test/d2"]) {
-      expect(mail.html, link).toContain(`href="${link}" style="display:inline-block`);
+      expect(mail.html, link).toContain(`href="${link}"`);
+      expect(mail.html, link).toContain("원문 보기 ↗");
       expect(mail.text, link).toContain(link);
     }
     expect(mail.html).toContain("원문 보기 ↗");

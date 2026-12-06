@@ -1,10 +1,11 @@
 import type { BriefDoc, BriefNews, BriefSection, Implication, KoreaBrief } from "./koreaBrief";
 import type { EmailRef } from "./koreaCardEmail";
+import { esc, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
 
 /**
  * 「한국 시사점 브리핑」을 메일 본문(텍스트·HTML)으로 만든다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
  * 전선별 최근 뉴스(사진 썸네일 포함)와 외교·공식 문서(과거 근거 포함)에 한국 시사점을 묶는다.
- * 메일은 스크립트·외부 CSS가 막혀서 표(table)와 인라인 스타일로만 짠다. 모든 기사·문서에는 「원문 보기」 단추 링크가 붙는다.
+ * 메일은 스크립트·외부 CSS가 막혀서 표(table)와 인라인 스타일로만 짠다. 모든 기사·문서·출처는 SNS 링크 미리보기 같은 카드(사진·도메인·제목·원문 보기)로 나가고 카드 전체가 링크다.
  * 새 소식이 없는 전선은 없다고 적고 시사점을 싣지 않는다. 한국어만 지원한다.
  */
 
@@ -14,54 +15,54 @@ export type BriefEmailOpts = {
   resolve: (id: string) => EmailRef | null;
 };
 
-function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 const httpsUrl = (u?: string): u is string => typeof u === "string" && /^https:\/\//i.test(u);
 const absUrl = (base: string, path?: string) => (path ? `${base.replace(/\/+$/, "")}${path}` : undefined);
 
-const BTN =
-  "display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:14px;background:#1f4e79;color:#ffffff;font-size:12px;font-weight:600;text-decoration:none";
-const BTN_GHOST =
-  "display:inline-block;margin:6px 6px 0 0;padding:5px 11px;border-radius:14px;border:1px solid #1f4e79;color:#1f4e79;font-size:12px;font-weight:600;text-decoration:none";
-
+/** 기사 하나 — SNS 링크 미리보기처럼 사진·도메인·제목·원문 보기를 한 카드로 */
 function newsRow(n: BriefNews): { text: string; html: string } {
-  const thumb = httpsUrl(n.imageUrl)
-    ? `<td width="104" valign="top" style="padding:0 10px 0 0"><a href="${esc(n.link)}"><img src="${esc(n.imageUrl)}" alt="" width="94" height="66" style="display:block;width:94px;height:66px;object-fit:cover;border-radius:4px;background:#222"></a></td>`
-    : "";
-  return {
-    text: `- ${n.title} (${n.source} · ${n.age})\n  원문 보기: ${n.link}`,
-    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 10px"><tr>${thumb}<td valign="top"><div style="font-size:14px;font-weight:600;line-height:1.4">${esc(n.title)}</div><div style="font-size:12px;color:#666;margin-top:2px">${esc(n.source)} · <span style="color:#1f5b3a;font-weight:600">${esc(n.age)}</span></div><a href="${esc(n.link)}" style="${BTN}">원문 보기 ↗</a></td></tr></table>`,
-  };
+  const c = linkCard({ href: n.link, title: n.title, imageUrl: n.imageUrl, meta: `${n.source} · ${n.age}`, badge: "보도" });
+  if (!c) return { text: `- ${n.title} (${n.source} · ${n.age})`, html: "" };
+  return c;
 }
 
 function docRow(d: BriefDoc, base: string): { text: string; html: string } {
   const photo = absUrl(base, d.photoUrl);
   const file = absUrl(base, d.fileUrl);
   const when = d.past ? `${d.date} · 과거 근거 · ${d.age}` : `${d.date} · ${d.age}`;
+  const main = linkCard({ href: d.link, title: d.title, imageUrl: photo, badge: "공식 문서", meta: `${d.issuer} · ${when}`, imageHeight: 150 });
+  const kept = file && httpsUrl(file) ? linkCard({ href: file, title: "우리가 보관한 원본", badge: "보관본", desc: d.title }) : null;
   return {
-    text: `- [공식 문서] ${d.title} (${d.issuer} · ${when})\n  발행처 원문 보기: ${d.link}${file ? `\n  우리가 보관한 원본: ${file}` : ""}`,
-    html: `<div style="margin:0 0 12px;padding:8px;border:1px solid #e3dcc8;border-radius:6px">${
-      photo && httpsUrl(photo)
-        ? `<a href="${esc(d.link)}"><img src="${esc(photo)}" alt="" width="520" style="display:block;width:100%;max-width:520px;max-height:150px;object-fit:cover;object-position:top;border-radius:4px;margin-bottom:6px;background:#fff"></a>`
-        : ""
-    }<div style="font-size:14px;font-weight:600;line-height:1.4">${esc(d.title)}</div><div style="font-size:12px;color:#666;margin-top:2px">공식 문서 · ${esc(d.issuer)} · ${esc(d.date)} · <span style="${d.past ? "color:#8a5a12;font-weight:600" : "color:#1f5b3a;font-weight:600"}">${d.past ? `과거 근거 · ${esc(d.age)}` : esc(d.age)}</span></div><a href="${esc(d.link)}" style="${BTN}">발행처 원문 보기 ↗</a>${
-      file && /^https:\/\//i.test(file) ? `<a href="${esc(file)}" style="${BTN_GHOST}">우리가 보관한 원본 ↗</a>` : ""
-    }</div>`,
+    text: `${main?.text ?? `- [공식 문서] ${d.title} (${d.issuer} · ${when})`}${kept ? `\n${kept.text}` : ""}`,
+    html: `${main?.html ?? ""}${kept ? kept.html : ""}`,
   };
 }
 
-function refLinks(ids: string[], resolve: BriefEmailOpts["resolve"]) {
-  const rs = ids.map((id) => resolve(id)).filter((r): r is EmailRef => Boolean(r));
-  return {
-    text: rs.map((r) => ` [${r.confidence === "verified" ? "공식" : "보도"}: ${r.url}]`).join(""),
-    html: rs
-      .map(
-        (r) =>
-          ` <a href="${esc(r.url)}" style="color:#1f4e79;font-size:12px" title="${esc(r.sourceName)} · 확인 ${esc(r.retrievedAt)}">[${r.confidence === "verified" ? "공식" : "보도"} ↗]</a>`,
-      )
-      .join(""),
-  };
+/** 텍스트판에서 문장 끝에 붙이는 출처 주소 */
+function refText(ids: string[], resolve: BriefEmailOpts["resolve"]): string {
+  return ids
+    .map((id) => resolve(id))
+    .filter((r): r is EmailRef => Boolean(r))
+    .map((r) => ` [${r.confidence === "verified" ? "공식" : "보도"}: ${r.url}]`)
+    .join("");
+}
+
+/** 시사점이 기댄 출처를 카드로 모은다(주소 중복 제거). 순서는 처음 인용된 순서 */
+function refCards(ids: string[], resolve: BriefEmailOpts["resolve"]): { text: string; html: string } | null {
+  const seen = new Set<string>();
+  const cards: LinkCardInput[] = [];
+  for (const id of ids) {
+    const r = resolve(id);
+    if (!r || seen.has(r.url)) continue;
+    seen.add(r.url);
+    cards.push({
+      href: r.url,
+      title: r.label ?? r.sourceName,
+      desc: r.label ? r.sourceName : undefined,
+      badge: r.confidence === "verified" ? "공식 출처" : "보도",
+      meta: `확인 ${r.retrievedAt}`,
+    });
+  }
+  return linkCardGrid(cards, "근거 출처");
 }
 
 function implication(imp: Implication, resolve: BriefEmailOpts["resolve"]): { text: string; html: string } {
@@ -70,19 +71,23 @@ function implication(imp: Implication, resolve: BriefEmailOpts["resolve"]): { te
     `<div style="margin:8px 0 14px;padding:10px 12px;background:#f1eddc;border-radius:8px"><div style="font-size:14px;font-weight:700;margin-bottom:4px">한국에 미치는 시사점 · ${esc(imp.title)}</div>`,
   ];
   for (const f of imp.facts) {
-    const r = refLinks(f.refs, resolve);
-    text.push(`  (사실) ${f.text}${r.text}`);
-    html.push(`<p style="margin:5px 0;font-size:13px;line-height:1.5"><span style="font-size:11px;font-weight:700;color:#1f5b3a">사실</span> ${esc(f.text)}${r.html}</p>`);
+    text.push(`  (사실) ${f.text}${refText(f.refs, resolve)}`);
+    html.push(`<p style="margin:5px 0;font-size:13px;line-height:1.5"><span style="font-size:11px;font-weight:700;color:#1f5b3a">사실</span> ${esc(f.text)}</p>`);
   }
   for (const [label, color, s] of [["얻을 수 있는 것", "#1f5b3a", imp.gain], ["잃을 수 있는 것", "#9a2f1d", imp.risk]] as const) {
-    const r = refLinks(s.refs, resolve);
-    text.push(`  ${label}`, `  (판단 · 확신도 ${s.confidence}) ${s.text}${r.text}`);
+    text.push(`  ${label}`, `  (판단 · 확신도 ${s.confidence}) ${s.text}${refText(s.refs, resolve)}`);
     html.push(
-      `<div style="margin:6px 0;padding:6px 10px;background:#fff;border-left:3px solid ${color};border-radius:4px"><div style="font-size:11px;font-weight:700;color:${color}">${label}</div><div style="font-size:13px;line-height:1.5"><span style="font-size:11px;font-weight:700;color:#8a5a12">판단 · 확신도 ${s.confidence}</span> ${esc(s.text)}${r.html}</div></div>`,
+      `<div style="margin:6px 0;padding:6px 10px;background:#fff;border-left:3px solid ${color};border-radius:4px"><div style="font-size:11px;font-weight:700;color:${color}">${label}</div><div style="font-size:13px;line-height:1.5"><span style="font-size:11px;font-weight:700;color:#8a5a12">판단 · 확신도 ${s.confidence}</span> ${esc(s.text)}</div></div>`,
     );
   }
   text.push(`  지켜볼 신호: ${imp.watch}`);
-  html.push(`<p style="margin:6px 0 0;font-size:12px;color:#444"><strong>지켜볼 신호</strong> · ${esc(imp.watch)}</p></div>`);
+  html.push(`<p style="margin:6px 0 0;font-size:12px;color:#444"><strong>지켜볼 신호</strong> · ${esc(imp.watch)}</p>`);
+  const cards = refCards([...imp.facts.flatMap((f) => f.refs), ...imp.gain.refs, ...imp.risk.refs], resolve);
+  if (cards) {
+    text.push(`  ${cards.text.replace(/\n/g, "\n  ")}`);
+    html.push(cards.html);
+  }
+  html.push(`</div>`);
   return { text: text.join("\n"), html: html.join("") };
 }
 
