@@ -1,5 +1,6 @@
 import { esc } from "../emailLinkCard";
 import { EMAIL_CSS, a } from "../emailTheme";
+import { briefForEmail } from "./briefForEmail";
 import type { KoreaBrief } from "./koreaBrief";
 import { renderKoreaBriefEmail, type BriefEmailOpts } from "./koreaBriefEmail";
 
@@ -10,7 +11,8 @@ import { renderKoreaBriefEmail, type BriefEmailOpts } from "./koreaBriefEmail";
  * 지키는 것
  *  - 모든 메일에 수신 해지 링크를 넣는다(한 번에 끝나는 링크, 목록에서만 눌러도 되는 List-Unsubscribe는 보내는 쪽이 헤더로 단다).
  *  - 보여 줄 것이 없으면 메일을 만들지 않는다(null). 빈 메일을 보내지 않는다.
- *  - 제목·날짜는 한국시간 아침 기준이다. 같은 날 두 번 만들어도 같은 제목이 나온다(실행마다 달라지지 않게).
+ *  - 최신 24시간 안에 난 기사·문서만 싣고, 관보·근거법령은 뺀다(`briefForEmail`) — 제목의 건수도 줄인 뒤에 센다.
+ *  - 제목·날짜는 한국시간 아침 기준이다. 같은 날 두 번 만들어도 같은 제목이 나간다(실행마다 달라지지 않게).
  */
 
 export type BriefMailInput = BriefEmailOpts & {
@@ -58,18 +60,20 @@ function preheaderOf(brief: KoreaBrief): string {
 /** 브리핑 본문 + 머리띠 + 발판을 한 메일로 묶는다. 실을 내용이 없으면 null. */
 export function buildBriefMail(input: BriefMailInput): { subject: string; text: string; html: string } | null {
   const now = input.now ?? input.brief.generatedAt ?? Date.now();
-  const body = renderKoreaBriefEmail(input.brief, input);
+  // 메일은 오늘 것만 — 줄인 뒤에 제목·미리보기·본문을 모두 같은 기준으로 만든다
+  const brief = briefForEmail(input.brief, now);
+  const body = renderKoreaBriefEmail(brief, { ...input, now });
   if (!body) return null;
 
   const date = koreaDateLabel(now);
   const web = input.webUrl ?? `${input.publicBase.replace(/\/+$/, "")}/korea`;
-  const subject = subjectOf(input.brief, now);
+  const subject = subjectOf(brief, now);
 
   const footLine = "매일 아침 한 번, 구독하신 분께만 보냅니다. 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다.";
   const html =
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
-    `<div ${a("pre")}>${esc(preheaderOf(input.brief))}</div>` +
+    `<div ${a("pre")}>${esc(preheaderOf(brief))}</div>` +
     `<div ${a("band")}>conflict-view<span ${a("bandDate")}>매일 아침 브리핑 · ${esc(date)}</span></div>` +
     `<div ${a("body")}>${body.html}` +
     `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +

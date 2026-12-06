@@ -244,6 +244,64 @@ describe("하루 한 번 발송", () => {
     expect(again.reason).toBe("already-sent");
   });
 
+  it("30시간 전 기사만 있으면 오늘 메일로 다시 싣지 않는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const staleFeeds = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs")
+        ? {
+            docs: [
+              {
+                id: "d-old",
+                issuerId: "us",
+                kind: "statement",
+                title: "Yesterday statement on Korea",
+                url: "https://www.state.gov/yesterday",
+                publishedAt: iso(NOW - 30 * 3_600_000),
+                summary: "",
+                tags: "",
+                feed: "f",
+                agency: "State",
+              },
+            ],
+          }
+        : { verified: [news({ id: "old", title: "Yesterday item", link: "https://news.test/old", pubDate: iso(NOW - 30 * 3_600_000) })], stateMedia: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, staleFeeds));
+    expect(result.reason).toBe("empty");
+    expect(result.sent).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("오늘 것과 어제 것이 섞여 오면 오늘 것만 싣는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const mixedFeeds = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs")
+        ? { docs: [] }
+        : {
+            verified: [
+              news({ id: "fresh", title: "Fresh item", link: "https://news.test/fresh", pubDate: iso(NOW - 2 * 3_600_000) }),
+              news({ id: "old", title: "Yesterday item", link: "https://news.test/old", pubDate: iso(NOW - 30 * 3_600_000) }),
+            ],
+            stateMedia: [],
+          };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, mixedFeeds));
+    expect(result.mode).toBe("brief");
+    expect(result.news).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).toContain("https://news.test/fresh");
+    expect(sent[0]!.html).not.toContain("https://news.test/old");
+    expect(sent[0]!.subject).toContain("새 소식 1건");
+  });
+
   it("Resend 키가 없으면 기록도 남기지 않고 건너뛴다", async () => {
     const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
     const { sent, send } = recorder();

@@ -92,7 +92,7 @@ describe("매일 아침 브리핑 메일", () => {
           url: "https://www.csis.org/analysis/korea-deterrence",
           title: "Korea deterrence in 2026",
           publisher: "CSIS",
-          date: "2026-12-01",
+          date: "2026-12-08",
           kind: "report",
         },
       ],
@@ -103,6 +103,60 @@ describe("매일 아침 브리핑 메일", () => {
     expect(mail.html).toContain("싱크탱크 보고서");
     expect(mail.html).toContain("https://www.csis.org/analysis/korea-deterrence");
     expect(mail.text).toContain("https://www.csis.org/analysis/korea-deterrence");
+  });
+
+  it("30시간 전 기사·문서는 오늘 메일에서 빼고, 24시간 안의 것만 센다", () => {
+    const brief = buildKoreaBrief({
+      news: [
+        news({ id: "fresh", title: "Fresh item", link: "https://news.test/fresh", pubDate: hAgo(2) }),
+        news({ id: "old", title: "Yesterday item", link: "https://news.test/old", pubDate: hAgo(30) }),
+      ],
+      docs: [doc({ url: "https://www.state.gov/old-statement", publishedAt: hAgo(30), title: "Old statement on Korea" })],
+      now: NOW,
+    });
+    const mail = buildBriefMail({
+      ...base,
+      brief,
+      unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc",
+      now: NOW,
+    })!;
+    expect(mail.html).toContain("https://news.test/fresh");
+    expect(mail.html).not.toContain("https://news.test/old");
+    expect(mail.html).not.toContain("https://www.state.gov/old-statement");
+    expect(mail.subject).toContain("새 소식 1건");
+  });
+
+  it("오늘 새 소식이 없으면 어제 기사로 채우지 않고 메일을 만들지 않는다", () => {
+    const brief = buildKoreaBrief({
+      news: [news({ pubDate: hAgo(30), title: "Yesterday item", link: "https://news.test/old" })],
+      docs: [doc({ publishedAt: hAgo(40) })],
+      now: NOW,
+    });
+    expect(brief.sections.some((s) => s.active)).toBe(true);
+    expect(buildBriefMail({ ...base, brief, unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc", now: NOW })).toBeNull();
+  });
+
+  it("관보·근거법령 링크는 본문에도 1차 자료에도 들어가지 않는다", () => {
+    const brief = buildKoreaBrief({
+      news: [news()],
+      docs: [doc({ url: "https://www.federalregister.gov/d/2026-12345", publishedAt: hAgo(3), title: "Export control rule" })],
+      now: NOW,
+    });
+    const mail = buildBriefMail({
+      ...base,
+      brief,
+      primarySources: [
+        { url: "https://www.federalregister.gov/d/2026-54321", title: "Rule", date: "2026-12-08" },
+        { url: "https://www.csis.org/analysis/hormuz", title: "CSIS analysis", date: "2026-12-08" },
+      ],
+      unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc",
+      now: NOW,
+    })!;
+    for (const bad of ["federalregister.gov", "정부 관보", "관보"]) {
+      expect(mail.html, bad).not.toContain(bad);
+      expect(mail.text, bad).not.toContain(bad);
+    }
+    expect(mail.html).toContain("https://www.csis.org/analysis/hormuz");
   });
 
   it("구독자마다 다른 해지 링크를 넣는다", () => {

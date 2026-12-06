@@ -12,6 +12,7 @@ import {
   type QuoteDigestRow,
   type UkmtoDigestRow,
 } from "../emailDigestPick";
+import { briefForEmail } from "./briefForEmail";
 import { buildBriefFromFeeds, docsFromPayload, newsFromPayload, primarySourcesFromDocs } from "./briefFeeds";
 import { resolveBriefRef } from "./briefEmailResolve";
 import type { KoreaBrief } from "./koreaBrief";
@@ -128,12 +129,13 @@ async function loadDailyBrief(
   try {
     const [newsRaw, docsRaw] = await Promise.all([
       fetchJson(`${base}/api/news-stream?lang=ko`, fetchImpl),
-      fetchJson(`${base}/api/official-docs?days=30`, fetchImpl),
+      // 메일은 최신 24시간만 싣는다 — 하루치만 받아 오고, 정확한 24시간 문턱은 briefForEmail이 다시 긋는다.
+      fetchJson(`${base}/api/official-docs?days=1`, fetchImpl),
     ]);
     const news = newsFromPayload(newsRaw);
     const docs = docsFromPayload(docsRaw);
     const brief = buildBriefFromFeeds({ news, docs, now });
-    return { brief, primarySources: primarySourcesFromDocs(docs, now), error: null };
+    return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: 1, max: 12 }), error: null };
   } catch (error) {
     return {
       brief: null,
@@ -342,7 +344,10 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
         : await loadDailyBrief(options.feedBase ? trimBase(options.feedBase) : base, now, fetchImpl);
     if (loaded.error) log(`brief unavailable: ${loaded.error}`);
 
-    const briefCounts = loaded.brief ? countBriefItems(loaded.brief) : { news: 0, docs: 0, sections: 0 };
+    // 제목·기록에 남기는 건수는 메일에 실제로 실릴 것(최신 24시간·관보 제외)만 센 것이다
+    const briefCounts = loaded.brief
+      ? countBriefItems(briefForEmail(loaded.brief, now))
+      : { news: 0, docs: 0, sections: 0 };
     // 실을 내용이 있는지 먼저 확인한다 — 빈 브리핑으로 발송을 시작하지 않는다.
     const probe = loaded.brief
       ? buildBriefMail({
