@@ -94,22 +94,32 @@ export const FIRST_SCREEN_MARITIME_OFF: BooleanLayerKey[] = [
 ];
 
 /**
- * 속보 중심 첫 화면 — 신규 방문자가 처음 보는 지구본 (2026-11-11).
+ * 속보 중심 첫 화면 — 신규 방문자가 처음 보는 지구본 (2026-11-11 → 2026-12-07 다이어트).
  *
- * 랜딩이 약속하는 것과 1:1: 속보가 찍힌 자리(전장 속보 핀·타격 불꽃) + 붉은 면(전쟁 중인 땅)
- * + 빛나는 선(누가 누구를 돕나) + 항공모함·군용기. 해운은 첫 연재 주제라 해상 피습·항행경보는 같이 켠다.
- * 선박 AIS는 무거워서 끈다(레이어 서랍에서 켠다). 판정·근거가 없는 지도 백과 레이어는 켜지 않는다.
+ * **지구본 기본 레이어 다이어트 (#502)**
+ *
+ * 첫 화면은 "지금 벌어지는 일"만 남긴다. 사건이 찍힌 자리(전장 속보 핀·타격 불꽃·해상 피습)와
+ * 그 사건을 읽는 데 필요한 최소 맥락(붉은 면 = 누가 어디를 쥐고 있나)만 켠다.
+ *
+ * 배경·참조 레이어(전 세계 군사기지, 전략미사일·사일로, 항모 전단, 진영 음영, 제재 회랑,
+ * 축 관계망, 도련선, 남중국해 암초)는 **지우는 게 아니라 기본 OFF**로 내린다.
+ * 전부 레이어 서랍에서 그대로 켤 수 있고, 저장된 사용자 선택은 건드리지 않는다.
+ *
+ * 왜: 첫 방문 지구본이 백과지도처럼 보이면 정작 속보 핀이 배경에 묻힌다.
+ * 30초 안에 "어디서 터졌나"를 읽게 하는 것이 이 화면의 일이다.
  */
 export const FIRST_SCREEN_BREAKING_ON: Partial<Record<BooleanLayerKey, boolean>> = {
+  // 해상 사건 1차 출처 — 첫 연재 주제
   showUkmtoIncidents: true,
   showNavareaWarnings: true,
-  showUsCarriers: true,
-  showMilitaryActivity: true,
-  showUkraineControl: true,
-  showUkraineStrikesOnRussia: true,
-  showAxisNetwork: true,
-  showFirmsFires: true,
+  // 사건이 찍힌 자리 — 깜빡이는 점 · 불꽃
   showConflictEvents: true,
+  showFirmsFires: true,
+  // 우→러 타격 보도(발사·요격이 아니라 실제 피격)
+  showUkraineStrikesOnRussia: true,
+  // 붉은 면 — 사건을 읽는 최소 맥락
+  showUkraineControl: true,
+  // 전장 필터 — 속보 핀이 어느 전장인지
   showConflictTheaterIran: true,
   showConflictTheaterLebanon: true,
   showConflictTheaterSyria: true,
@@ -120,16 +130,45 @@ export const FIRST_SCREEN_BREAKING_ON: Partial<Record<BooleanLayerKey, boolean>>
   showConflictTheaterKorea: true,
 };
 
-/** 속보 첫 화면에서 끄는 기본값 — 속보를 가리는 잡음. 지우는 게 아니라 서랍에서 켠다. */
+/**
+ * 속보 첫 화면에서 끄는 기본값 — 속보를 가리는 배경·참조 레이어.
+ *
+ * 지우는 게 아니다. 레이어 서랍(군사·안보 / 운송·통신 / 분쟁·영토)에서 그대로 켤 수 있다.
+ * (2026-12-07 #502: 전 세계 기지·전략자세·항모 전단·진영 음영을 여기로 내렸다.)
+ */
 export const FIRST_SCREEN_BREAKING_OFF: BooleanLayerKey[] = [
+  // 항적(무거움 · 사건과 무관한 움직임)
   "showAis",
   "showAisMilitary",
   "showAisCommercial",
-  "showMilitaryBases",
-  "showAlliedBlocs",
   "showAirTraffic",
+  "showMilitaryActivity",
+  "showUsCarriers",
+  // 기지·전략자세 — 지도 백과 레이어
+  "showMilitaryBases",
+  "showRokMilitaryBases",
+  "showJapanMilitaryBases",
+  "showTaiwanMilitaryBases",
+  "showPhilippinesMilitaryBases",
+  "showAustraliaMilitaryBases",
+  "showEasternNatoMilitaryBases",
+  "showMissileSilos",
+  "showStrategicMissileBases",
+  "showMissileTestSites",
+  "showMissileSiloFields",
+  "showNuclearStockpiles",
+  // 진영·회랑·축 — 참조 오버레이
+  "showAlliedBlocs",
+  "showGeoEconBlocs",
+  "showAxisNetwork",
+  "showIslandChains",
+  "showSanctionsEvasionCorridors",
+  "showSesChip",
+  "showGscpiGauge",
+  // 잡음 (속보와 무관한 피드·무거운 조회)
   "showGdeltWar",
   "showTelegramOsint",
   "showTzevaAdom",
   "showNeptun",
+  "showReefWatch",
 ];

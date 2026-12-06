@@ -109,6 +109,12 @@ export type LayerPrefs = {
   showMissileSiloFields: boolean;
   showResources: boolean;
   showNuclearSites: boolean;
+  /**
+   * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
+   * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
+   * 레이어 서랍 「군사 · 안보」에서 켠다. (#502)
+   */
+  showNuclearStockpiles: boolean;
   showInternetExchanges: boolean;
   showRefugeeCamps: boolean;
   showUcdpEvents: boolean;
@@ -360,6 +366,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showMissileSiloFields: false,
   showResources: false,
   showNuclearSites: false,
+  /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
+  showNuclearStockpiles: false,
   showInternetExchanges: false,
   showRefugeeCamps: false,
   showUcdpEvents: false,
