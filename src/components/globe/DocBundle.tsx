@@ -2,13 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
+import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
 import { OriginalLinks, PolledDocsSection } from "@/components/globe/PolledDocsSection";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
-import { bundleCount, bundleForDoc } from "@/lib/officialDocs/bundle";
+import { koreaCardFor } from "@/lib/insight/koreaCard";
+import { bundleCount, bundleForDoc, docBundleText } from "@/lib/officialDocs/bundle";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -48,6 +50,7 @@ export function DocBundle({
     [doc, newsPool, analysisItems, polled],
   );
   const total = bundleCount(bundle);
+  const koreaCard = en ? null : koreaCardFor(docBundleText(doc));
   const shown = localizedDoc(doc, en);
   const summary = shown.summary || doc.summary;
   const summaryIsOriginal = !shown.summary && Boolean(doc.summary);
@@ -106,6 +109,9 @@ export function DocBundle({
             : "자동 수집이며 검수 전입니다. 사실로 확인된 것이 아니라 그 기관이 이렇게 말했다는 기록입니다."}
         </p>
       </article>
+
+      {/* 1-2. 원문 위에 얹은 우리의 해석(한국 시점). 원문이 먼저, 이 카드는 접힌 채로 시작 */}
+      {koreaCard ? <KoreaInsightCard card={koreaCard} /> : null}
 
       {/* 2. 이 원문과 한 묶음인 자료 */}
       <div className="rounded-sm bg-[#6b4a22]/10 px-2 py-1" data-doc-bundle-head>
