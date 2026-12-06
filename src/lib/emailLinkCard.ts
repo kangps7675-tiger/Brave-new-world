@@ -18,6 +18,10 @@ export type LinkCardInput = {
   badge?: string;
   /** "1시간 전 · 예시통신"처럼 한 줄 부가 정보 */
   meta?: string;
+  /** 카드 맨 아래 링크 이름. 기본 "원문 보기 ↗". 관보 텍스트 아카이브는 "정부 원문 아카이브(텍스트) ↗"로 바꿔 건다 */
+  cta?: string;
+  /** 관보 문서의 SUMMARY처럼, 원문에 들어가기 전에 읽을 한두 문장 */
+  excerpt?: string;
   /** 사진 높이(px). 기본 170 */
   imageHeight?: number;
 };
@@ -54,10 +58,11 @@ export function linkCard(c: LinkCardInput): { html: string; text: string } | nul
     `<div ${a("cardDomain")}>${badge}${esc(domain)}</div>` +
     `<div ${a("cardTitle")}>${esc(c.title)}</div>` +
     (c.desc ? `<div ${a("cardDesc")}>${esc(c.desc)}</div>` : "") +
+    (c.excerpt ? `<div ${a("cardExcerpt")}>${esc(c.excerpt)}</div>` : "") +
     (c.meta ? `<div ${a("cardMeta")}>${esc(c.meta)}</div>` : "") +
-    `<div ${a("cardCta")}>원문 보기 ↗</div>` +
+    `<div ${a("cardCta")}>${esc(c.cta ?? "원문 보기 ↗")}</div>` +
     `</a></td></tr></table>`;
-  const text = `- ${c.badge ? `[${c.badge}] ` : ""}${c.title}${c.meta ? ` (${c.meta})` : ""}\n  ${domain} — ${c.href}`;
+  const text = `- ${c.badge ? `[${c.badge}] ` : ""}${c.title}${c.meta ? ` (${c.meta})` : ""}\n  ${domain} — ${c.href}${c.excerpt ? `\n  ${c.excerpt}` : ""}`;
   return { html, text };
 }
 

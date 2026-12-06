@@ -1,7 +1,8 @@
 import type { KoreaCard, Sentence } from "./koreaCard";
 import type { CardPhoto } from "./koreaCardPhotos";
 import { esc, evidenceBlock, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
-import { C, S, a } from "../emailTheme";
+import { a, type StyleName } from "../emailTheme";
+import { gazetteLinkLabel, normalizeGazetteUrl } from "../gazetteUrl";
 
 /**
  * 한국 시점 인사이트 카드를 메일 본문(텍스트·HTML)으로 바꾼다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -14,7 +15,7 @@ export type EmailRef = { confidence: "verified" | "secondary"; sourceName: strin
 
 export type EmailEvidence = { total: number; verified: number; secondary: number; oldestRetrievedAt: string | null };
 
-const TAG_COLOR: Record<Sentence["tag"], string> = { 사실: C.gain, 판단: C.warn, 가정: "#5c4020" };
+const TAG_STYLE: Record<Sentence["tag"], StyleName> = { 사실: "tagFact", 판단: "tagJudge", 가정: "tagAssum" };
 
 /** 사진 칸. 메일 프로그램이 CSS 그리드를 못 읽어서 표(table)로 두 칸씩 놓는다. 사진마다 출처 캡션과 링크가 붙는다. */
 function photoGrid(title: string, note: string, list: readonly CardPhoto[]): { text: string; html: string } | null {
@@ -63,7 +64,7 @@ export function renderKoreaCardEmail(
     noteRefs(s);
     text.push(`- (${label(s)}) ${s.text}${refsText(s)}`);
     html.push(
-      `<p ${a("line")}><span class="cv-tag" style="${S.tag};color:${TAG_COLOR[s.tag]}">${esc(label(s))}</span> ${esc(s.text)}</p>`,
+      `<p ${a("line")}><span ${a(TAG_STYLE[s.tag])}>${esc(label(s))}</span> ${esc(s.text)}</p>`,
     );
   };
   const head = (t: string) => {
@@ -119,14 +120,19 @@ export function renderKoreaCardEmail(
   }
 
   const srcGrid = linkCardGrid(
-    usedRefs.slice(0, compact ? 4 : undefined).map<LinkCardInput>((r) => ({
-      href: r.url,
-      imageUrl: photos.images?.[r.url],
-      title: r.label ?? r.sourceName,
-      desc: r.label ? r.sourceName : undefined,
-      badge: r.confidence === "verified" ? "공식 출처" : "보도",
-      meta: `확인 ${r.retrievedAt}`,
-    })),
+    usedRefs.slice(0, compact ? 4 : undefined).map<LinkCardInput>((r) => {
+      // 관보 원문(.txt·.htm)은 화면과 같은 규칙(gazetteUrl)으로 정식 문서 화면에 건다
+      const g = normalizeGazetteUrl(r.url);
+      return {
+        href: g?.href ?? r.url,
+        imageUrl: photos.images?.[r.url],
+        title: r.label ?? r.sourceName,
+        desc: r.label ? r.sourceName : undefined,
+        badge: g?.textArchive ? "보관본" : r.confidence === "verified" ? "공식 출처" : "보도",
+        meta: `확인 ${r.retrievedAt}`,
+        cta: g ? gazetteLinkLabel(g, false) : undefined,
+      };
+    }),
   );
   if (srcGrid) {
     const ev = evidenceBlock("근거 출처 · 눌러서 원문 확인", srcGrid);

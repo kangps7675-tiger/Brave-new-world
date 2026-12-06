@@ -84,6 +84,52 @@ describe("한국 시사점 브리핑 메일", () => {
     }
     expect(mail.html.indexOf("먼저 결론만")).toBeLessThan(mail.html.indexOf("한국 시점 ·"));
   });
+
+  it("미색 종이·짙은 잉크와 사실/판단 태그, 지켜볼 신호 라벨로 나간다", () => {
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [], now: NOW }), opts)!;
+    expect(mail.html).toContain("background:#f5efe4");
+    expect(mail.html).toContain("#141310");
+    expect(mail.html).toContain("cv-tagFact");
+    expect(mail.html).toContain("cv-tagJudge");
+    expect(mail.html).toContain("판단 · 확신도");
+    expect(mail.html).toContain("cv-watchLabel");
+    expect(mail.html).toContain("cv-chip");
+    expect(mail.html).toContain("먼저 결론만 — 분야별 한 줄");
+    expect(mail.html).toContain("근거 출처 · 눌러서 원문 확인");
+    expect(mail.html).toContain("원문 보기 ↗");
+  });
+
+  it("관보 .txt 주소는 연방관보 공식 화면으로 바꾸고, 원래 텍스트 아카이브와 SUMMARY를 같이 보여 준다", () => {
+    const fr = d({
+      id: "fr1",
+      issuerId: "us",
+      url: "https://www.govinfo.gov/content/pkg/FR-2025-09-02/html/2025-16735.txt",
+      publishedAt: "2025-09-02T00:00:00Z",
+      title: "VEU revocation for Samsung and SK hynix China fabs",
+      summary: "SUMMARY: The Bureau of Industry and Security removes validated end-user authorization for three China-based semiconductor facilities.",
+    });
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [fr], now: NOW }), opts)!;
+    expect(mail.html).toContain('href="https://www.federalregister.gov/d/2025-16735"');
+    expect(mail.html).toContain("관보 원문 열기 ↗");
+    expect(mail.html).toContain("정부 원문 아카이브(텍스트) ↗");
+    expect(mail.html).toContain("관보 PDF 열기 ↗");
+    expect(mail.html).toContain("https://www.govinfo.gov/content/pkg/FR-2025-09-02/pdf/2025-16735.pdf");
+    expect(mail.html).toContain("validated end-user authorization");
+    expect(mail.html).toContain("원문 파일 대신 정식 문서 화면으로 연결합니다");
+    expect(mail.text).toContain("https://www.federalregister.gov/d/2025-16735");
+    expect(mail.text).toContain("정부 원문 아카이브(텍스트) ↗");
+  });
+
+  it("문서 번호가 없는 관보 텍스트 아카이브는 그대로 두되 이름을 밝힌다", () => {
+    const raw = d({
+      id: "raw1",
+      url: "https://www.govinfo.gov/content/pkg/CRPT-118hrpt1/html/CRPT-118hrpt1.txt",
+      title: "Committee report (plain text)",
+    });
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [raw], now: NOW }), opts)!;
+    expect(mail.html).toContain("정부 원문 아카이브(텍스트) ↗");
+    expect(mail.html).toContain("CRPT-118hrpt1.txt");
+  });
 });
 
 describe("미리보기 사진 채우기", () => {
