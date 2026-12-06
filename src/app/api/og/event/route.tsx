@@ -11,9 +11,14 @@ import { ImageResponse } from "next/og";
  *
  * 양피지(#F5EFE4) 위 진한 잉크(#141310) — 사건 파일과 같은 종이를 쓴다.
  * 글꼴은 한글 전체(자모·11,172자)를 담은 서브셋 WOFF 한 벌을 `public/og/`에서 읽는다.
+ *
+ * 런타임은 **nodejs**다. 배포가 Cloudflare Workers(OpenNext)인데 그쪽은 edge 런타임을
+ * 지원하지 않고(`edge-runtime` 을 빈 모듈로 치환), 대신 `@vercel/og` 를 Workers용으로
+ * 패치해 준다(`@opennextjs/cloudflare` 의 `patchVercelOgLibrary`). Vercel·로컬에서는
+ * 같은 코드가 기본 경로로 돈다.
  */
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PARCHMENT = "#F5EFE4";
