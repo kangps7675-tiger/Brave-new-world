@@ -515,7 +515,8 @@ export function LandingContent({ renderEnter = defaultEnter }: { renderEnter?: (
 
       <MegaMarquee reverse />
 
-      {/* CTA */}
+      {/* CTA — 지도·양피지 사건 파일의 `브리핑 메일 받기` 링크가 이 앵커로 온다 */}
+      <span id="email-signup" aria-hidden className="block h-0 scroll-mt-24" />
       <section id="join" className="border-t border-white/10 bg-[#081019]">
         <div className={`${WRAP} flex flex-wrap items-start gap-12 pb-24 pt-20`}>
           <div className="min-w-0 flex-[1_1_420px]">

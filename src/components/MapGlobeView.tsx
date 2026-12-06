@@ -235,6 +235,10 @@ export interface MapGlobeViewProps {
   showCityLabels?: boolean;
   /** Ultra-Lite: 3D 건물·야간불빛 OFF, 지형 exaggeration 하향 */
   ultraLite?: boolean;
+  /** 화면 언어 — 지도 위 콜아웃 같은 DOM 텍스트 */
+  labelLanguage?: "ko" | "en";
+  /** 속보 콜아웃을 누르면 그 사건의 양피지 사건 파일을 연다 */
+  onOpenEventCallout?: (id: string) => void;
   [key: string]: unknown;
 }
 
@@ -293,6 +297,16 @@ const TERRITORY_LINE_WIDTH = ["interpolate", ["linear"], ["zoom"], 3, 1.2, 8, 1.
 const SMALL_DOT_ANGULAR_RADIUS = 0.0003;
 /** 공항·항구는 그보다도 작게 — 최소 반지름 1.2px, 줌인 때도 천천히 커진다 (mapGlobeLayers의 TINY_DOT_ANGULAR_RADIUS_MAX 미만이어야 한다) */
 const PORT_AIRPORT_ANGULAR_RADIUS = 0.00012;
+/**
+ * 사건 마커의 눌림 반경(px). 보이는 점은 3~5px라 정확히 맞히기 어렵다.
+ * 상자(±22px)로 후보를 넓게 잡고, 실제 거리 24px 안의 가장 가까운 점을 연다(손가락 끝 ~44px).
+ */
+const FLASH_HIT_BOX_PX = 22;
+const FLASH_HIT_MAX_PX = 24;
+/** 항구·시설 같은 일반 지점은 그보다 조금 좁게 — 지도가 점으로 가득한 곳에서 오탭을 줄인다 */
+const POINT_HIT_BOX_PX = 12;
+const POINT_HIT_MAX_PX = 14;
+
 const SMALL_DOT_KINDS: ReadonlySet<string> = new Set(["military-base", "airport", "port"]);
 const TINY_DOT_KINDS: ReadonlySet<string> = new Set(["airport", "port"]);
 
@@ -792,8 +806,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (showIslandChains && !base.includes("island-chains-bases")) {
       base.push("island-chains-bases");
     }
-    // 속보 점의 눌림 영역(보이지 않는 큰 원). 점 자체는 3~5px라 손가락·마우스로 맞추기 어렵다.
+    // 속보 점·불꽃의 눌림 영역(보이지 않는 큰 원). 점 자체는 3~5px라 손가락·마우스로 맞추기 어렵다.
     if (!base.includes("flash-neon-hit")) base.push("flash-neon-hit");
+    if (!base.includes("liveua-strikes-hit")) base.push("liveua-strikes-hit");
     return base;
   }, [props.interactiveLayerIds, showIslandChains]);
 
@@ -1170,6 +1185,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       type: "FeatureCollection" as const,
       features: flashNeonData.map((p, index) => ({
         type: "Feature" as const,
+        // feature-state(호버 고리)가 이 id로 점을 찾는다
+        id: index,
         properties: { index, color: p.color, fresh: p.fresh, selected: p.selected },
         geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
       })),
@@ -1180,6 +1197,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const onLiveuaStrikeClick = props.onLiveuaStrikeClick as ((item: LiveuaStrikeMapItem) => void) | undefined;
   const eventCallout = (props.eventCallout as EventCallout | null | undefined) ?? null;
   const onDismissEventCallout = props.onDismissEventCallout as (() => void) | undefined;
+  const onOpenEventCallout = props.onOpenEventCallout as ((id: string) => void) | undefined;
+  const uiLang: "ko" | "en" = props.labelLanguage === "en" ? "en" : "ko";
 
   const firmsGeoJson = useMemo(() => {
     const a = accessorsRef.current;
@@ -1790,7 +1809,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (layerId === "firms-flame") {
         return firmsFiresData[index] ?? null;
       }
-      if (layerId === "liveua-strikes") {
+      if (layerId === "liveua-strikes" || layerId === "liveua-strikes-hit") {
         return liveuaStrikesData[index] ?? null;
       }
       if (layerId === "flash-neon" || layerId === "flash-neon-hit") {
@@ -1820,6 +1839,46 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     ],
   );
 
+  /**
+   * 화면 픽셀에서 가장 가까운 마커를 찾는다 — 정확히 누르지 못한 탭을 살린다.
+   * 상자(±boxPx)는 후보를 넓게 잡고, 실제 거리(maxPx)로 다시 거른다(상자 모서리는 대각으로 멀다).
+   */
+  const nearestMarker = useCallback(
+    (
+      point: { x: number; y: number },
+      layers: string[],
+      boxPx: number,
+      maxPx: number,
+      pointOf: (layer: string, index: number) => { lat: number; lng: number } | null,
+    ): { layer: string; index: number } | null => {
+      const map = mapRef.current?.getMap();
+      if (!map) return null;
+      let best: { layer: string; index: number; d: number } | null = null;
+      for (const layer of layers) {
+        if (!map.getLayer(layer)) continue;
+        const rows = map.queryRenderedFeatures(
+          [
+            [point.x - boxPx, point.y - boxPx],
+            [point.x + boxPx, point.y + boxPx],
+          ],
+          { layers: [layer] },
+        );
+        for (const f of rows) {
+          const index = Number(f.properties?.index);
+          if (!Number.isFinite(index)) continue;
+          const geo = pointOf(layer, index);
+          if (!geo) continue;
+          const px = map.project([geo.lng, geo.lat]);
+          const d = Math.hypot(px.x - point.x, px.y - point.y);
+          if (d > maxPx) continue;
+          if (!best || d < best.d) best = { layer, index, d };
+        }
+      }
+      return best ? { layer: best.layer, index: best.index } : null;
+    },
+    [],
+  );
+
   const handleMapClick = useCallback(
     (event: {
       lngLat: { lat: number; lng: number };
@@ -1829,41 +1888,67 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const features = event.features ?? [];
 
       /**
-       * 속보 네온 점은 반지름이 3~5px라 정확히 그 픽셀을 눌러야만 잡힌다 — 빗나가면 면(국가) 클릭으로 처리돼
-       * 속보 창이 안 열렸다. 정확히 맞은 점·항공기·선박 등이 없으면, 주변 12px 안의 네온 중 가장 가까운 것을 연다.
+       * 지도 위 사건 점은 보이는 점이 3~5px라, 그 픽셀을 정확히 눌러야만 잡히면 사실상 누를 수 없다.
+       * 그래서 (1) 정확히 맞은 점을 먼저 열고, (2) 못 맞혔으면 화면에서 ±22px 안의 점을 찾아 연다.
+       * 속보 점은 배경의 기지·항공기·선박 점보다 우선한다 — 가까운 배경 점이 탭을 먹으면
+       * "눌렀는데 지도만 확대되고 아무것도 안 열리는" 증상이 그대로 남는다.
        */
-      const flashHit = features.find((f) => f.layer?.id === "flash-neon" || f.layer?.id === "flash-neon-hit");
+      const flashExact = features.find((f) => f.layer?.id === "flash-neon" || f.layer?.id === "flash-neon-hit");
+      if (flashExact && onFlashNeonClick) {
+        const dot = flashNeonData[Number(flashExact.properties?.index)];
+        if (dot) {
+          onFlashNeonClick(dot.id);
+          return;
+        }
+      }
+      if (event.point && onFlashNeonClick) {
+        const near = nearestMarker(event.point, ["flash-neon-hit", "flash-neon"], FLASH_HIT_BOX_PX, FLASH_HIT_MAX_PX, (_l, i) => flashNeonData[i] ?? null);
+        if (near) {
+          onFlashNeonClick(flashNeonData[near.index]!.id);
+          return;
+        }
+      }
+
+      // 불꽃(타격)도 같은 규칙 — 정확히 맞았거나 ±22px 안이면 연다.
+      const strikeExact = features.find((f) => f.layer?.id === "liveua-strikes" || f.layer?.id === "liveua-strikes-hit");
+      if (strikeExact) {
+        const item = liveuaStrikesData[Number(strikeExact.properties?.index)];
+        if (item) {
+          onLiveuaStrikeClick?.(item);
+          return;
+        }
+      }
+      if (event.point) {
+        const near = nearestMarker(event.point, ["liveua-strikes-hit"], FLASH_HIT_BOX_PX, FLASH_HIT_MAX_PX + 4, (_l, i) => liveuaStrikesData[i] ?? null);
+        if (near) {
+          onLiveuaStrikeClick?.(liveuaStrikesData[near.index]!);
+          return;
+        }
+      }
+
       // 선·고리·면은 넓게 깔려 있어 점 근처를 눌러도 같이 잡힌다. 그런 것들은 "정확히 맞았다"로 치지 않는다.
       const preciseHit = features.some((f) => {
         const id = f.layer?.id;
         if (id == null) return false;
         if (id === "map-polygons-fill" || id.endsWith("-countries-fill") || id.endsWith("-fill")) return false;
         if (id.startsWith("map-paths") || id.startsWith("map-rings")) return false;
-        if (id.startsWith("flash-neon")) return false;
+        if (id.startsWith("flash-neon") || id.startsWith("liveua-strikes")) return false;
         return true;
       });
-      if (!flashHit && !preciseHit && event.point && onFlashNeonClick) {
-        const map = mapRef.current?.getMap();
-        if (map?.getLayer("flash-neon-hit")) {
-          const { x, y } = event.point;
-          const near = map.queryRenderedFeatures(
-            [
-              [x - 8, y - 8],
-              [x + 8, y + 8],
-            ],
-            { layers: ["flash-neon-hit"] },
-          );
-          let best: { index: number; d: number } | null = null;
-          for (const f of near) {
-            const index = Number(f.properties?.index);
-            const pt = flashNeonData[index];
-            if (!pt) continue;
-            const px = map.project([pt.lng, pt.lat]);
-            const d = Math.hypot(px.x - x, px.y - y);
-            if (!best || d < best.d) best = { index, d };
-          }
-          if (best) {
-            onFlashNeonClick(flashNeonData[best.index].id);
+      // 사건 지점(항구·시설·불꽃)도 12px 안이면 연다. 다른 점이 정확히 맞았으면 그쪽이 우선이다.
+      if (!preciseHit && event.point && onPointClick) {
+        const near = nearestMarker(event.point, ["map-points", "firms-flame"], POINT_HIT_BOX_PX, POINT_HIT_MAX_PX, (layer, i) => {
+          const row = (layer === "map-points" ? pointsData[i] : firmsFiresData[i]) as
+            | { lat?: unknown; lng?: unknown }
+            | undefined;
+          return row && Number.isFinite(row.lat) && Number.isFinite(row.lng)
+            ? { lat: row.lat as number, lng: row.lng as number }
+            : null;
+        });
+        if (near) {
+          const item = resolveFeature(near.layer, near.index);
+          if (item) {
+            onPointClick(item);
             return;
           }
         }
@@ -1889,7 +1974,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         if (layerId == null || index == null) continue;
         const item = resolveFeature(layerId, Number(index));
         if (!item) continue;
-        if (layerId === "liveua-strikes") {
+        if (layerId === "liveua-strikes" || layerId === "liveua-strikes-hit") {
           onLiveuaStrikeClick?.(item as LiveuaStrikeMapItem);
           return;
         }
@@ -1927,17 +2012,45 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       onGlobeClick?.({ lat: event.lngLat.lat, lng: event.lngLat.lng });
     },
     [
+      firmsFiresData,
       flashNeonData,
       hoveredIslandBaseId,
+      liveuaStrikesData,
+      nearestMarker,
       onAisSymbolClick,
       onFlashNeonClick,
       onGlobeClick,
+      onLiveuaStrikeClick,
       onPathClick,
       onPointClick,
       onPolygonClick,
+      pointsData,
       resolveFeature,
     ],
   );
+
+  /** 호버 고리 — 지금 마우스가 올라가 있는 속보 점 하나만 켠다(feature-state) */
+  const hoveredFlashIdx = useRef<number | null>(null);
+  const setFlashHover = useCallback((next: number | null) => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    if (hoveredFlashIdx.current === next) return;
+    try {
+      if (!map.getSource("flash-neon-source")) {
+        hoveredFlashIdx.current = null;
+        return;
+      }
+      if (hoveredFlashIdx.current != null) {
+        map.setFeatureState({ source: "flash-neon-source", id: hoveredFlashIdx.current }, { hover: false });
+      }
+      if (next != null) {
+        map.setFeatureState({ source: "flash-neon-source", id: next }, { hover: true });
+      }
+    } catch {
+      /* 스타일이 바뀌는 중이면 다음 이동에서 다시 시도한다 */
+    }
+    hoveredFlashIdx.current = next;
+  }, []);
 
   const handleMapMouseMove = useCallback(
     (event: {
@@ -1953,7 +2066,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       }
 
       const features = event.features ?? [];
-      setOverFlashDot(features.some((f) => f.layer?.id === "flash-neon-hit" || f.layer?.id === "flash-neon"));
+      const flashFeature = features.find((f) => f.layer?.id === "flash-neon-hit" || f.layer?.id === "flash-neon");
+      const flashIndex = flashFeature ? Number(flashFeature.properties?.index) : Number.NaN;
+      setFlashHover(Number.isFinite(flashIndex) ? flashIndex : null);
+      // 누를 수 있는 점 위에서는 커서를 손가락으로 — 누르기 전에 알려 준다
+      setOverFlashDot(
+        features.some(
+          (f) =>
+            f.layer?.id === "flash-neon-hit" ||
+            f.layer?.id === "flash-neon" ||
+            f.layer?.id === "liveua-strikes-hit" ||
+            f.layer?.id === "liveua-strikes",
+        ),
+      );
       let baseHit: string | null = null;
       for (const feature of features) {
         if (feature.layer?.id === "island-chains-bases") {
@@ -2073,6 +2198,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
   const handleMapMouseLeave = useCallback(() => {
     onGlobeMouseMoveRef.current?.(null);
+    setFlashHover(null);
+    setOverFlashDot(false);
     setHoveredIslandBaseId(null);
     onPointHover?.(null);
     onPathHover?.(null);
@@ -2081,7 +2208,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     onAisSymbolHover?.(null);
     setHoveredPathGroupId(null);
     setHoveredAxisLinkGroupId(null);
-  }, [onAircraftHover, onAisSymbolHover, onPathHover, onPointHover, onPolygonHover]);
+  }, [onAircraftHover, onAisSymbolHover, onPathHover, onPointHover, onPolygonHover, setFlashHover]);
 
   useEffect(() => {
     if (!mapLoaded || firmsFiresData.length === 0) return;
@@ -3747,14 +3874,27 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {flashNeonGeoJson.features.length > 0 ? (
           <Source id="flash-neon-source" type="geojson" data={flashNeonGeoJson}>
             {/* 속보 지점 네온 — 범주 색 후광 + 밝은 점. 최근 6시간(fresh)은 크고 밝게 깜빡이고, 오래된 건 작고 흐리게 남는다. */}
-            {/* 눌림 영역 — 투명하지만 눌림 판정은 받는다. 반지름 14px(손가락 끝 크기). 다른 레이어 아래에 두어 모양엔 영향이 없다. */}
+            {/* 눌림 영역 — 투명하지만 눌림 판정은 받는다. 반지름 20px(지름 40px, 손가락 끝보다 크게).
+                시각 점은 3~5px라 정확히 맞히기 어려워서, 보이는 점보다 넉넉한 판정 영역을 둔다. */}
             <Layer
               id="flash-neon-hit"
               type="circle"
               paint={{
                 "circle-color": "#000000",
-                "circle-radius": 14,
+                "circle-radius": 20,
                 "circle-opacity": 0,
+                "circle-pitch-alignment": "viewport",
+              }}
+            />
+            {/* 호버 고리 — 누를 수 있다는 것을 클릭 전에 보여 준다 (feature-state) */}
+            <Layer
+              id="flash-neon-hover"
+              type="circle"
+              paint={{
+                "circle-color": "rgba(0,0,0,0)",
+                "circle-radius": 19,
+                "circle-stroke-color": "rgba(255,255,255,0.92)",
+                "circle-stroke-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.2, 0],
                 "circle-pitch-alignment": "viewport",
               }}
             />
@@ -3827,6 +3967,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
             />
             {/* 시설 피격 표시 — 불꽃 아래 하얀 고리. 일반 공습과 한눈에 구분된다 */}
+            {/* 불꽃의 눌림 영역 — 불꽃 아이콘은 좌표 위쪽에 떠 있어(translate -6~-10px) 판정 원도 같이 올린다 */}
+            <Layer
+              id="liveua-strikes-hit"
+              type="circle"
+              paint={{
+                "circle-color": "#000000",
+                "circle-radius": 20,
+                "circle-opacity": 0,
+                "circle-translate": ["interpolate", ["linear"], ["zoom"], 1.5, ["literal", [0, -6]], 10, ["literal", [0, -10]]],
+                "circle-translate-anchor": "viewport",
+                "circle-pitch-alignment": "viewport",
+              }}
+            />
             <Layer
               id="liveua-strikes-facility-ring"
               type="circle"
@@ -3883,7 +4036,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             offset={[0, 6]}
             style={{ zIndex: 20 }}
           >
-            <EventCalloutCard callout={eventCallout} onClose={() => onDismissEventCallout?.()} />
+            <EventCalloutCard
+              callout={eventCallout}
+              en={uiLang === "en"}
+              onClose={() => onDismissEventCallout?.()}
+              onOpen={onOpenEventCallout ? () => onOpenEventCallout(eventCallout.id) : undefined}
+            />
           </Marker>
         ) : null}
 

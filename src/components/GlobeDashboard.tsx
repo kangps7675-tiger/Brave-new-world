@@ -134,6 +134,7 @@ import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { flightFiguresOf, missileRangeForText, missileRangeGeoJson } from "@/lib/missileRange";
 import { useJmodLaunches } from "@/hooks/useJmodLaunches";
 import { jmodReportForFlash } from "@/lib/jmodLaunch";
@@ -2363,7 +2364,10 @@ export function GlobeDashboard({
   const [eventCallout, setEventCallout] = useState<EventCallout | null>(null);
   const openEventCallout = useCallback(
     (c: EventCallout) => {
-      setEventCallout(c);
+      // 지도 콜아웃에도 사건 파일과 같은 확인 상태 배지를 단다(독립 매체 수 판정).
+      const row = liveDeskItems.find((x) => x.id === c.id);
+      const decorated = row ? { ...c, status: flashVerdictFor(row, deskNewsPool).info.verdict } : c;
+      setEventCallout(decorated);
       if (labelLanguage === "en") return;
       // 영어 원문이면 한글로 번역해 같은 콜아웃에 덮어쓴다 (그 사이 다른 콜아웃으로 바뀌었으면 버린다)
       const patch = (key: "title" | "body") => {
@@ -2377,7 +2381,7 @@ export function GlobeDashboard({
       patch("title");
       patch("body");
     },
-    [labelLanguage],
+    [deskNewsPool, labelLanguage, liveDeskItems],
   );
   const dismissEventCallout = useCallback(() => setEventCallout(null), []);
 
@@ -5972,6 +5976,28 @@ export function GlobeDashboard({
       unifiedFlyTo(picked.lat, picked.lng, 0.5);
     }
   };
+  /**
+   * 지도에서 사건을 고른다 — 1단계: 그 좌표로 이동하고 속보 콜아웃을 띄운다.
+   * 2단계는 콜아웃을 누르는 것(`openDossierFromCallout`)이고, 그때 양피지 사건 파일이 열린다.
+   * 지도 위 점이 바로 전체 창을 덮지 않게 해서, 누른 것이 무엇이고 무엇이 열릴지 먼저 보여 준다.
+   */
+  const previewOnMap = (id: string) => {
+    const picked = liveDeskItems.find((x) => x.id === id) ?? strikeStackItems.find((x) => x.id === id);
+    if (!picked) return;
+    markLiveuaRead(id);
+    if (Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
+      unifiedFlyTo(picked.lat, picked.lng, 0.5);
+    }
+    openEventCallout(calloutFromStackItem(picked, labelLanguage));
+  };
+
+  /** 2단계: 콜아웃을 눌렀을 때 그 사건의 양피지 사건 파일을 연다 */
+  const openDossierFromCallout = (id: string) => {
+    dismissEventCallout();
+    if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
+    else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
+  };
+
   /** 지도 위 속보 지점(네온). 열려 있는 사건은 흰 고리로 표시 */
   const flashNeonData = useMemo(
     () =>
@@ -6016,14 +6042,15 @@ export function GlobeDashboard({
     liveuaStrikesMapData,
     eventCallout,
     onDismissEventCallout: dismissEventCallout,
+    onOpenEventCallout: openDossierFromCallout,
     onLiveuaStrikeClick: (item: unknown) => {
       const id = (item as StrikeFlame).id;
-      // 속보창에 같은 사건이 있으면 좌측 양피지로, 없으면 기존 큰 양피지로
-      if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
+      // 지도에서는 먼저 콜아웃(1단계). 사건 파일에 없는 불꽃만 기존 큰 양피지로 연다.
+      if (liveDeskItems.some((x) => x.id === id) || strikeStackItems.some((x) => x.id === id)) previewOnMap(id);
       else setStrikeParchmentId(id);
     },
     flashNeonData,
-    onFlashNeonClick: selectDeskItem,
+    onFlashNeonClick: previewOnMap,
     viewState,
     basemapTone,
     firmsCombatFireIds,

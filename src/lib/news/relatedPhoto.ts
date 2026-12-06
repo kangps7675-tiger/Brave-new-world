@@ -11,7 +11,18 @@ export type RelatedPhoto = {
   articleUrl: string;
   outlet: string;
   articleTitle: string;
+  /** 기사 발행 시각(ms). 모르면 null — 사건 시각을 대신 쓰지 않는다 */
+  articleAt: number | null;
 };
+
+/** RSS 항목의 대표 사진. 피드마다 필드 이름이 달라 imageUrl·mediaUrl·thumbnailUrl을 모두 본다. */
+export function articleImageOf(item: NewsStreamItem): string | null {
+  const loose = item as NewsStreamItem & { mediaUrl?: string | null; thumbnailUrl?: string | null };
+  for (const raw of [item.imageUrl, loose.mediaUrl, loose.thumbnailUrl]) {
+    if (raw && /^https?:\/\//i.test(raw)) return raw;
+  }
+  return null;
+}
 
 const STOP = new Set([
   "the", "and", "for", "with", "from", "that", "this", "has", "have", "was", "were", "are", "its",
@@ -42,7 +53,7 @@ export function findRelatedPhoto(
   if (want.size === 0) return null;
   let best: { score: number; item: NewsStreamItem } | null = null;
   for (const item of pool) {
-    if (!item.imageUrl || !/^https?:\/\//i.test(item.imageUrl)) continue;
+    if (!articleImageOf(item)) continue;
     if (!item.link || !/^https?:\/\//i.test(item.link)) continue;
     const at = Date.parse(item.pubDate);
     if (Number.isFinite(at) && Math.abs(at - event.at) > WINDOW_MS) continue;
@@ -54,10 +65,12 @@ export function findRelatedPhoto(
   }
   if (!best) return null;
   const { item } = best;
+  const publishedAt = Date.parse(item.pubDate);
   return {
-    imageUrl: item.imageUrl!,
+    imageUrl: articleImageOf(item)!,
     articleUrl: item.link,
     outlet: item.publisher || item.source,
     articleTitle: item.title,
+    articleAt: Number.isFinite(publishedAt) ? publishedAt : null,
   };
 }
