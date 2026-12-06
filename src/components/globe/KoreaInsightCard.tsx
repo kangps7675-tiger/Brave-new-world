@@ -58,10 +58,10 @@ function Line({ s, confidence }: { s: Sentence; confidence?: Confidence }) {
  * 사실·판단·가정을 문장마다 표시하고, 판단에는 확신도를, 사실에는 출처(공식/보도)를 단다.
  * 접힌 채로 시작한다 — 원문이 먼저이고, 이 카드는 원문 위에 얹은 우리의 해석이다.
  */
-export function KoreaInsightCard({ card }: { card: KoreaCard }) {
+export function KoreaInsightCard({ card, defaultOpen = false }: { card: KoreaCard; defaultOpen?: boolean }) {
   const ev = useMemo(() => cardEvidence(card, Date.now()), [card]);
   return (
-    <details className="rounded-sm border border-[#2f5d3a]/40 bg-[#f4f1e2] text-[#2a1c0a]" data-korea-card={card.id}>
+    <details open={defaultOpen || undefined} className="rounded-sm border border-[#2f5d3a]/40 bg-[#f4f1e2] text-[#2a1c0a]" data-korea-card={card.id}>
       <summary className="cursor-pointer select-none px-2.5 py-1.5 text-meta font-semibold text-[#244a2d]">
         한국 시점 · {card.title}
         <span className="ml-1.5 rounded-sm bg-[#8a5a12]/18 px-1 text-micro font-normal text-[#6b4408]">우리의 해석 · 검수 전</span>

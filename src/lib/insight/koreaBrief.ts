@@ -14,6 +14,13 @@ import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSen
  *   시사점은 그 전선에 최근 소식이 있을 때만 보인다.
  */
 
+/** 내부 검색용 글자(haystack)를 떼고 화면에 줄 문서만 남긴다 */
+function stripHaystack<T extends { haystack: string }>(d: T): Omit<T, "haystack"> {
+  const out: Partial<T> = { ...d };
+  delete out.haystack;
+  return out as Omit<T, "haystack">;
+}
+
 export const FRESH_NEWS_MS = 72 * 3_600_000;
 /** 이보다 오래된 공식 문서는 「과거 근거」로 표시한다(빼지는 않는다) */
 export const RECENT_DOC_MS = 14 * 86_400_000;
@@ -421,7 +428,7 @@ export function buildKoreaBrief(input: {
       title: def.title,
       subtitle: def.subtitle,
       news,
-      docs: docs.map(({ haystack: _h, ...d }) => d),
+      docs: docs.map(stripHaystack),
       active,
       implication,
       evidence: implication ? evidenceForRefs(implicationRefs(implication), now) : null,
@@ -432,7 +439,7 @@ export function buildKoreaBrief(input: {
   const diplomacyDocs = allDocs
     .sort((a, b) => b.at - a.at)
     .slice(0, 8)
-    .map(({ haystack: _h, ...d }) => d);
+    .map(stripHaystack);
   const dipImpl = diplomacyDocs.length > 0 ? IMPLICATIONS.diplomacy : null;
 
   const activeIds = new Set(sections.filter((s) => s.active).map((s) => s.id));

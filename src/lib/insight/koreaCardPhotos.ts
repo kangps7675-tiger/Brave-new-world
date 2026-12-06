@@ -19,7 +19,7 @@ export function pickArticlePhotos(
   const windowMs = (opts.windowDays ?? 3) * 86_400_000;
   const rows = news
     .map((n) => ({ n, at: Date.parse(n.pubDate) }))
-    .filter(({ n, at }) => Number.isFinite(at) && now - at <= windowMs && at <= now + 3_600_000)
+    .filter(({ at }) => Number.isFinite(at) && now - at <= windowMs && at <= now + 3_600_000)
     .filter(({ n }) => n.imageUrl && /^https:\/\//i.test(n.imageUrl) && /^https?:\/\//i.test(n.link) && topic.test(n.title))
     .sort((a, b) => b.at - a.at);
   const seen = new Set<string>();
