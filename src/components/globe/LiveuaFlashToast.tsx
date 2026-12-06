@@ -1,48 +1,40 @@
 "use client";
 
-import { useTr } from "@/hooks/useTr";
-import { useEffect } from "react";
+import type { EventCallout } from "@/lib/eventCallout";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { peelUrlsFromText } from "@/lib/liveuamap/peelTitleUrls";
-import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import { zc } from "@/lib/uiStack";
-
-const VISIBLE_MS = 5_000;
 
 type Props = {
   lang: LabelLanguage;
-  event: LiveuamapEvent | null;
+  /** 새 속보 한 건. 없으면 아무것도 그리지 않는다 */
+  event: EventCallout | null;
+  /** 누르면 바로 닫힌다(자동으로 닫는 시간은 useBreakingCallout이 센다) */
   onDismiss: () => void;
 };
 
+/**
+ * 작은 화면용 새 속보 알림 — 지구본 위 콜아웃(300px)이 화면을 너무 가려서 아래쪽 띠로 보인다.
+ * 한 번에 하나만 뜨고, 눌러서 닫는다.
+ */
 export function LiveuaFlashToast({ lang, event, onDismiss }: Props) {
-  useEffect(() => {
-    if (!event) return;
-    const id = window.setTimeout(onDismiss, VISIBLE_MS);
-    return () => window.clearTimeout(id);
-  }, [event?.id, onDismiss, event]);
-
-  const trRaw = event ? event.titleKo?.trim() || event.title : null;
-  const tr = useTr([trRaw ? peelUrlsFromText(trRaw).text || trRaw : null], lang);
   if (!event) return null;
-
-  const raw =
-    lang === "ko" ? event.titleKo?.trim() || event.title : event.title;
-  const title = tr(peelUrlsFromText(raw).text || raw);
-
   return (
-    <div
-      className={`pointer-events-auto fixed right-3 ${zc("toast")} max-w-[min(20rem,72vw)] rounded-sm border border-amber-700/40 bg-[#1a140c]/92 px-3 py-2 shadow-lg backdrop-blur-sm`}
-      style={{
-        top: "calc(var(--hover-nav-height, 4.5rem) + 0.5rem)",
-      }}
+    <button
+      type="button"
+      onClick={onDismiss}
+      className={`pointer-events-auto fixed inset-x-3 ${zc("toast")} rounded-sm border border-amber-700/40 bg-[#1a140c]/94 px-3 py-2 text-left shadow-lg backdrop-blur-sm`}
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
       role="status"
       aria-live="polite"
+      aria-label={lang === "en" ? "Dismiss breaking alert" : "속보 알림 닫기"}
+      data-breaking-toast
     >
       <p className="text-micro uppercase tracking-wide text-amber-200/70">
-        {lang === "en" ? "Frontline flash" : "전선 속보"}
+        {lang === "en" ? "Breaking" : "새 속보"}
+        {event.meta ? ` · ${event.meta}` : ""}
       </p>
-      <p className="mt-0.5 line-clamp-2 text-meta text-amber-50">{title}</p>
-    </div>
+      <p className="mt-0.5 line-clamp-2 text-meta text-amber-50">{event.title}</p>
+      <p className="mt-0.5 text-micro text-amber-200/55">{lang === "en" ? "Tap to dismiss" : "눌러서 닫기"}</p>
+    </button>
   );
 }

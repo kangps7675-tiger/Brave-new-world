@@ -130,6 +130,8 @@ import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
 import { FeedDrawer } from "@/components/globe/FeedDrawer";
 import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
+import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
+import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { flightFiguresOf, missileRangeForText, missileRangeGeoJson } from "@/lib/missileRange";
@@ -2378,6 +2380,17 @@ export function GlobeDashboard({
     [labelLanguage],
   );
   const dismissEventCallout = useCallback(() => setEventCallout(null), []);
+
+  /** 새 속보(중요도 기준 이상)가 들어오면 그 위치에 콜아웃을 자동으로 띄운다. 작은 화면은 아래 토스트 */
+  const breaking = useBreakingCallout({
+    liveua: liveuaEvents,
+    ships: incidentStackItems,
+    lang: labelLanguage,
+    currentCalloutId: eventCallout?.id ?? null,
+    openCallout: openEventCallout,
+    closeCallout: dismissEventCallout,
+    phone: isPhoneUi,
+  });
 
   /** 선박 사건 스택 → 큰 양피지 */
   const [stackParchmentId, setStackParchmentId] = useState<string | null>(null);
@@ -6545,6 +6558,8 @@ export function GlobeDashboard({
             lang={labelLanguage}
             vesselsOn={showAis}
             aircraftOn={showAirTraffic || showGpsInterference}
+            breakingOn={breaking.enabled}
+            onBreakingChange={breaking.setEnabled}
             onVesselsChange={(next) => togglePref("showAis", next)}
             onAircraftChange={(next) => {
               // 민항기는 GPS 재밍·공항과 한 묶음
@@ -6556,6 +6571,7 @@ export function GlobeDashboard({
           {isPhoneUi ? null : (
             <SeaRegionPanel lang={labelLanguage} vessels={aisVessels} onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.2)} />
           )}
+          <LiveuaFlashToast lang={labelLanguage} event={breaking.toast} onDismiss={breaking.dismissToast} />
           <EventDock
             compact={isPhoneUi}
             lang={labelLanguage}
