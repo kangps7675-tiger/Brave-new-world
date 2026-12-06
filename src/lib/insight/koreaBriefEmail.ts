@@ -3,6 +3,7 @@ import type { EmailRef } from "./koreaCardEmail";
 import { esc, evidenceBlock, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
 import { a } from "../emailTheme";
 import { gazetteLinkLabel, gazetteLinkNote, normalizeGazetteUrl } from "../gazetteUrl";
+import { collectPrimarySources, countPrimarySources, renderPrimarySourceGroups, type PrimarySourceInput } from "./primarySources";
 
 /**
  * 「한국 시사점 브리핑」을 메일 본문(텍스트·HTML)으로 만든다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -20,6 +21,11 @@ export type BriefEmailOpts = {
   images?: Record<string, string>;
   /** 경제·산업 카드(수출통제 등). headline은 요약 칸에 한 줄로 들어갈 핵심 문장(카드 본문에서 가져온 것만) */
   economy?: { id: string; title: string; headline: string; /** 분야 대표 사진(기사 사진) */ hero?: { imageUrl: string; caption: string }; /** 번호를 받아 만드는 함수도 된다(제목줄에 요약 칸과 같은 번호를 붙일 때) */ body: Block | ((num: number, heroHtml: string) => Block) }[];
+  /**
+   * 본문 문서 말고 따로 모은 1차 자료(싱크탱크 보고서·팩트시트 PDF 등).
+   * 관보·정부 발표문은 브리핑에 실린 공식 문서에서 자동으로 모으므로 여기 넣지 않아도 된다.
+   */
+  primarySources?: PrimarySourceInput[];
 };
 
 /** 메일 길이 상한 — Gmail은 약 102KB에서 메일을 자르므로 분야마다 줄여 싣는다 */
@@ -191,6 +197,26 @@ function sectionBlock(s: BriefSection, num: number, opts: BriefEmailOpts): Block
   return { text: text.join("\n"), html: html.join("") };
 }
 
+// ──────── 원문 1차 자료 ────────
+
+const SOURCE_PREAMBLE = "보도 기사는 빼고, 직접 눌러 확인할 수 있는 1차 문헌만 모았습니다.";
+
+/**
+ * 브리핑에 실린 공식 문서를 「원문 1차 자료」 입력으로 바꾼다.
+ * 관보 문서는 사람이 읽는 화면으로 올린 주소를 싣고(gazetteUrl), 종류(kind)를 함께 넘겨 갈래를 가른다.
+ */
+function docSource(section: string, d: BriefDoc): PrimarySourceInput {
+  const g = normalizeGazetteUrl(d.link);
+  return {
+    url: g?.href ?? d.link,
+    title: d.title,
+    publisher: d.issuer,
+    date: d.date,
+    section,
+    kind: g ? "gazette" : d.kind,
+  };
+}
+
 // ───────── 1층: 결론 ─────────
 
 /** 한 줄 요약 — 새 소식이 있으면 가장 새로운 기사 제목과 시사점 제목, 없으면 없다고 적는다 */
@@ -235,6 +261,25 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
       line: brief.diplomacy.docs.length ? `공식 문서 ${brief.diplomacy.docs.length}건 — ${brief.diplomacy.docs[0].title}` : "받아 둔 공식 문서 없음",
     },
   ];
+
+  // 원문 1차 자료 — 본문에 실린 공식 문서와, 따로 모아 넘긴 연구기관 보고서·팩트시트를 갈래별로 한곳에 모은다.
+  const sourceGroups = collectPrimarySources([
+    ...brief.sections.flatMap((s) => s.docs.map((d) => docSource(s.title, d))),
+    ...brief.diplomacy.docs.map((d) => docSource("외교·공식 문서", d)),
+    ...(opts.primarySources ?? []),
+  ]);
+  const sourceCount = countPrimarySources(sourceGroups);
+  const sourceRow = sourceGroups.length
+    ? [
+        {
+          id: "sources",
+          label: "원문 1차 자료",
+          short: "원문",
+          line: `${sourceCount}건 — ${sourceGroups.map((g) => g.label).join(" / ")}`,
+        },
+      ]
+    : [];
+  rows.push(...sourceRow);
   const numOf = (id: string) => rows.findIndex((r) => r.id === id) + 1;
 
   const text: string[] = [];
@@ -289,6 +334,20 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
     html.push(i.html);
   }
   html.push(toTop);
+
+  if (sourceGroups.length > 0) {
+    const snum = numOf("sources");
+    text.push("", `■ ${snum}. 원문 1차 자료`);
+    html.push(anchor("sources"), sectionHead(snum, "원문 1차 자료", "관보·정부 발표문·팩트시트·싱크탱크 보고서"));
+    text.push(SOURCE_PREAMBLE);
+    html.push(`<p ${a("note")}>${SOURCE_PREAMBLE}</p>`);
+    const block = renderPrimarySourceGroups(sourceGroups);
+    if (block) {
+      text.push(block.text);
+      html.push(block.html);
+    }
+    html.push(toTop);
+  }
 
   const foot = `시사점은 우리의 해석이며 검수 전입니다. 사실은 출처 링크가 달린 것만 적고, 확인하지 못한 것은 그렇다고 적었습니다. 기사 사진은 그 기사의 대표 사진이며 현장 사진으로 확인된 것이 아닙니다. 오래돼서 뺀 기사 ${brief.droppedStale}건. 정책을 권하는 글이 아닙니다.`;
   text.push("", foot);
