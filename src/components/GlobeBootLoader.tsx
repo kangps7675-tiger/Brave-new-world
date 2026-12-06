@@ -11,7 +11,12 @@ import {
   waitingGlobeCrawlBonus,
 } from "@/lib/bootLoadingProgress";
 import { GlobeLoadingScreen } from "@/components/GlobeLoadingScreen";
-import { LandingCurtain, shouldShowLandingCurtain } from "@/components/landing/LandingCurtain";
+import { LandingCurtain } from "@/components/landing/LandingCurtain";
+import {
+  landingCurtainDecision,
+  markGlobeVisited,
+  type LandingCurtainDecision,
+} from "@/lib/landingCurtainPolicy";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UnsupportedBrowserNotice } from "@/components/UnsupportedBrowserNotice";
 import { detectWebglSupport, type WebglSupport } from "@/lib/webglSupport";
@@ -67,15 +72,23 @@ export function GlobeBootLoader({
   /**
    * 로딩 창 대신 랜딩 막(LandingCurtain)을 띄운다. 지구본은 그 아래에서 그대로 부팅하고,
    * 준비가 끝나도 막은 사람이 "지구본 보기"를 누를 때까지 남는다.
-   * localStorage를 읽으므로 마운트 후에 정한다 — 그 전 한 프레임은 같은 바탕색만 칠한다.
+   * localStorage·URL을 읽으므로 마운트 후에 정한다 — 그 전 한 프레임은 같은 바탕색만 칠한다.
+   *
+   * 공유 링크로 왔거나 이미 지구본에 들어와 본 브라우저면 막을 건너뛰고 바로 지구본을 보여 준다
+   * (`landingCurtainDecision`). 건너뛴 방문도 "지구본을 봤다"로 남겨 다음 평범한 방문에서는 막이 없다.
    */
   const [curtainMode, setCurtainMode] = useState<boolean | null>(null);
   const curtainModeRef = useRef(false);
   const [globeBootDone, setGlobeBootDone] = useState(false);
   useEffect(() => {
-    const on = !needsPickerRef.current && shouldShowLandingCurtain();
-    curtainModeRef.current = on;
-    setCurtainMode(on);
+    const decision: LandingCurtainDecision = needsPickerRef.current
+      ? { show: false, reason: "landing-off" }
+      : landingCurtainDecision();
+    if (decision.reason === "shared-link" || decision.reason === "returning") {
+      markGlobeVisited();
+    }
+    curtainModeRef.current = decision.show;
+    setCurtainMode(decision.show);
   }, []);
 
   const [Dashboard, setDashboard] = useState<DashboardComponent | null>(null);
@@ -333,7 +346,11 @@ export function GlobeBootLoader({
         <LandingCurtain
           progress={displayProgress}
           ready={globeBootDone}
-          onLifted={() => setOverlayVisible(false)}
+          onLifted={() => {
+            // 막을 걷었다 = 지구본에 들어갔다 — 다음 방문부터는 같은 막을 다시 세우지 않는다.
+            markGlobeVisited();
+            setOverlayVisible(false);
+          }}
         />
       ) : null}
       {showLoadingOverlay && curtainMode === false ? (
