@@ -176,6 +176,7 @@
 .itemTitle { margin: 0; font-size: 0.93rem; font-weight: 600; line-height: 1.4; }
 .itemMeta { margin: 2px 0 0; font-size: 0.78rem; color: var(--muted); }
 .fresh { color: var(--fact); font-weight: 600; }
+.pastTag { padding: 0 6px; border-radius: 4px; background: var(--chip); color: var(--judge); font-weight: 600; }
 .cta {
   display: inline-flex;
   align-items: center;

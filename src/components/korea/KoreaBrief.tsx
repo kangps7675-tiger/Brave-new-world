@@ -74,7 +74,8 @@ function DocItem({ d }: { d: BriefDoc }) {
         ) : null}
         <p className={styles.itemTitle}>{d.title}</p>
         <p className={styles.itemMeta}>
-          공식 문서 · {d.issuer} · <span className={styles.fresh}>{d.age}</span>
+          공식 문서 · {d.issuer} · {d.date} ·{" "}
+          {d.past ? <span className={styles.pastTag}>과거 근거 · {d.age}</span> : <span className={styles.fresh}>{d.age}</span>}
         </p>
         <SourceCta href={d.link} label="발행처 원문 보기" />
         {d.fileUrl ? <SourceCta href={d.fileUrl} label="우리가 보관한 원본" ghost /> : null}
@@ -174,7 +175,7 @@ function Section({ s }: { s: BriefSection }) {
           )}
           {s.docs.length > 0 ? (
             <>
-              <h3 className={styles.h3} style={{ marginTop: 14 }}>관련 공식 문서(최근 14일)</h3>
+              <h3 className={styles.h3} style={{ marginTop: 14 }}>관련 공식 문서(과거 사례 포함)</h3>
               <ul className={styles.list}>{s.docs.map((d) => <DocItem key={d.id} d={d} />)}</ul>
             </>
           ) : null}
@@ -207,7 +208,7 @@ export function KoreaBrief() {
             <h1 className={styles.title}>한국 시사점 브리핑</h1>
             <p className={styles.lead}>
               각 전선과 국제분쟁 뉴스, 외교 문서를 모아 한국에 무엇이 달라지는지를 함께 읽습니다. 모든 항목에는 확인할 수 있는 원문 링크가 붙어 있고,
-              뉴스는 72시간·공식 문서는 14일 안의 것만 보여 줍니다.
+              뉴스는 72시간 안의 것만 보이고, 관보·공식 문서는 연관 근거라서 과거 사례도 날짜와 함께 보여 줍니다.
             </p>
           </div>
           <div className={styles.status}>
@@ -246,7 +247,7 @@ export function KoreaBrief() {
               외교·공식 문서
             </span>
             <span className={styles.pillMeta}>
-              {brief.diplomacy.docs.length ? `문서 ${brief.diplomacy.docs.length}건 · ${brief.diplomacy.docs[0]!.age}` : "최근 14일 새 문서 없음"}
+              {brief.diplomacy.docs.length ? `문서 ${brief.diplomacy.docs.length}건 · 최신 ${brief.diplomacy.docs[0]!.age}` : "받아 둔 문서 없음"}
             </span>
           </a>
         </nav>
@@ -262,14 +263,14 @@ export function KoreaBrief() {
         <section id="diplomacy" className={styles.section} data-brief-section="diplomacy">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>외교·공식 문서</h2>
-            <span className={styles.sectionSub}>공동성명·회담 요약·성명 (최근 14일)</span>
+            <span className={styles.sectionSub}>공동성명·회담 요약·성명 (최근 것 먼저, 과거 사례 포함)</span>
           </div>
           <div className={styles.cols}>
             <div>
               {brief.diplomacy.docs.length > 0 ? (
                 <ul className={styles.list}>{brief.diplomacy.docs.map((d) => <DocItem key={d.id} d={d} />)}</ul>
               ) : (
-                <p className={styles.quiet} data-brief-quiet>최근 14일 안에 새 공식 문서가 없습니다. 옛 문서로 채우지 않았습니다.</p>
+                <p className={styles.quiet} data-brief-quiet>받아 둔 공식 문서가 없습니다.</p>
               )}
             </div>
             <div>
@@ -284,7 +285,7 @@ export function KoreaBrief() {
 
         <p className={styles.footer}>
           이 화면의 시사점은 우리의 해석이며 검수 전입니다. 사실은 출처 링크가 달린 것만 적고, 확인하지 못한 것은 그렇다고 적었습니다. 기사 사진은 그 기사의 대표 사진이며
-          현장 사진으로 확인된 것이 아닙니다. 오래돼서 뺀 기사·문서 {brief.droppedStale}건. 정책을 권하는 글이 아닙니다.
+          현장 사진으로 확인된 것이 아닙니다. 오래돼서 뺀 기사 {brief.droppedStale}건(공식 문서는 과거 근거로 남겼습니다). 정책을 권하는 글이 아닙니다.
         </p>
       </div>
     </main>

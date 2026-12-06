@@ -3,7 +3,7 @@ import { isUsableForCard, linkEntry } from "@/data/koreaLinkMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { PRESCRIPTIVE } from "./koreaCard";
-import { FRESH_DOC_MS, FRESH_NEWS_MS, IMPLICATIONS, ageLabel, buildKoreaBrief, implicationRefs } from "./koreaBrief";
+import { FRESH_NEWS_MS, RECENT_DOC_MS, IMPLICATIONS, ageLabel, buildKoreaBrief, implicationRefs } from "./koreaBrief";
 
 const NOW = Date.parse("2026-12-06T12:00:00Z");
 const hAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
@@ -39,9 +39,11 @@ describe("최신성", () => {
     expect(ageLabel(NOW - 20 * 60_000, NOW)).toBe("20분 전");
     expect(ageLabel(NOW - 5 * 3_600_000, NOW)).toBe("5시간 전");
     expect(ageLabel(NOW - 3 * 86_400_000, NOW)).toBe("3일 전");
+    expect(ageLabel(NOW - 200 * 86_400_000, NOW)).toBe("6개월 전");
+    expect(ageLabel(NOW - 800 * 86_400_000, NOW)).toBe("2년 전");
   });
 
-  it("72시간·14일보다 오래된 기사·문서는 뺀다", () => {
+  it("72시간보다 오래된 기사는 빼고, 오래된 공식 문서는 빼지 않고 과거 근거로 표시한다", () => {
     const b = buildKoreaBrief({
       news: [
         news({ id: "fresh", title: "fresh one" }),
@@ -49,15 +51,18 @@ describe("최신성", () => {
       ],
       docs: [
         doc({ id: "newdoc" }),
-        doc({ id: "olddoc", url: "https://gov.test/old", publishedAt: new Date(NOW - FRESH_DOC_MS - 86_400_000).toISOString() }),
+        doc({ id: "olddoc", url: "https://gov.test/old", publishedAt: new Date(NOW - RECENT_DOC_MS - 86_400_000).toISOString() }),
       ],
       now: NOW,
     });
     const ids = b.sections.flatMap((s) => s.news.map((n) => n.id));
     expect(ids).toEqual(["fresh"]);
     const docIds = [...new Set([...b.sections.flatMap((s) => s.docs), ...b.diplomacy.docs].map((d) => d.id))];
-    expect(docIds).toEqual(["newdoc"]);
-    expect(b.droppedStale).toBe(2);
+    expect(docIds.sort()).toEqual(["newdoc", "olddoc"]);
+    const all = [...b.sections.flatMap((s) => s.docs), ...b.diplomacy.docs];
+    expect(all.find((d) => d.id === "olddoc")!.past).toBe(true);
+    expect(all.find((d) => d.id === "newdoc")!.past).toBe(false);
+    expect(b.droppedStale).toBe(1);
     expect(b.newestAt).toBe(Math.max(NOW - 2 * 3_600_000, NOW - 24 * 3_600_000));
   });
 

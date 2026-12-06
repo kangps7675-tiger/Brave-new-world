@@ -6,7 +6,8 @@ import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSen
  * 「한국 시사점 브리핑」 — 각 전선·국제분쟁 뉴스와 외교 문서를 한 화면에 모아, 한국에 미치는 지정학적 시사점을 같이 읽게 한다.
  *
  * 지키는 규칙
- * - 최신성: 뉴스는 72시간, 공식 문서는 14일 안의 것만 보인다. 그보다 오래된 것은 빼고, 새 소식이 없는 전선은 "없다"고 적는다(옛 기사로 채우지 않는다).
+ * - 최신성: 뉴스는 72시간 안의 것만 보인다. 그보다 오래된 기사는 빼고, 새 소식이 없는 전선은 "없다"고 적는다(옛 기사로 채우지 않는다).
+ *   공식 문서(관보·성명)는 연관 근거라서 과거 사례도 보인다. 다만 14일보다 오래된 것은 「과거 근거」로 표시하고 날짜를 적으며, 최근 것이 먼저 나온다.
  *   항목마다 몇 시간·며칠 전인지를 단다.
  * - 확인처: 링크(원문 주소)가 없는 기사·문서는 싣지 않는다. 화면은 모든 항목에 「원문 보기」 링크를 단다.
  * - 시사점은 한국 연결 지도의 항목을 근거로 한 우리의 판단이다. 얻는 것과 잃는 것을 쌍으로 쓰고, 정책을 권하지 않는다.
@@ -14,7 +15,8 @@ import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSen
  */
 
 export const FRESH_NEWS_MS = 72 * 3_600_000;
-export const FRESH_DOC_MS = 14 * 86_400_000;
+/** 이보다 오래된 공식 문서는 「과거 근거」로 표시한다(빼지는 않는다) */
+export const RECENT_DOC_MS = 14 * 86_400_000;
 
 export type BriefSectionId = "ukraine" | "middle-east" | "china-taiwan" | "korea-japan";
 
@@ -70,6 +72,10 @@ export type BriefDoc = {
   link: string;
   at: number;
   age: string;
+  /** 발행일(YYYY-MM-DD) */
+  date: string;
+  /** 14일보다 오래된 과거 근거인가 */
+  past: boolean;
   /** 우리가 찍어 둔 원문 첫 화면(웹페이지로 된 문서, 보여 줘도 되는 발행처) */
   photoUrl?: string;
   /** 우리가 보관한 원본 파일 */
@@ -92,7 +98,7 @@ export type BriefSection = {
   subtitle: string;
   news: BriefNews[];
   docs: BriefDoc[];
-  /** 최근 72시간(뉴스)·14일(문서) 안에 새 소식이 있는가 */
+  /** 최근 72시간 뉴스나 문서가 있는가(과거 근거 문서만 있어도 시사점의 근거로 보인다) */
   active: boolean;
   /** 새 소식이 있을 때만 */
   implication: Implication | null;
@@ -118,7 +124,10 @@ export function ageLabel(at: number, now: number): string {
   if (min < 60) return `${min}분 전`;
   const h = Math.floor(min / 60);
   if (h < 48) return `${h}시간 전`;
-  return `${Math.floor(h / 24)}일 전`;
+  const d = Math.floor(h / 24);
+  if (d < 60) return `${d}일 전`;
+  if (d < 730) return `${Math.floor(d / 30)}개월 전`;
+  return `${Math.floor(d / 365)}년 전`;
 }
 
 function httpUrl(u: unknown): u is string {
@@ -363,10 +372,6 @@ export function buildKoreaBrief(input: {
     if (!httpUrl(d.url) || !(d.titleKo || d.title)?.trim() || !d.publishedAt) return null;
     const at = Date.parse(d.publishedAt);
     if (!Number.isFinite(at)) return null;
-    if (now - at > FRESH_DOC_MS) {
-      dropped += 1;
-      return null;
-    }
     if (at - now > 86_400_000) return null;
     return {
       id: d.id,
@@ -376,6 +381,8 @@ export function buildKoreaBrief(input: {
       link: d.url,
       at,
       age: ageLabel(at, now),
+      date: new Date(at).toISOString().slice(0, 10),
+      past: now - at > RECENT_DOC_MS,
       photoUrl: d.fileAvailable && d.fileRendered ? `/api/official-docs/image/${d.id}` : undefined,
       fileUrl: d.fileAvailable ? `/api/official-docs/file/${d.id}` : undefined,
       haystack: `${d.title} ${d.titleEn ?? ""} ${d.summary ?? ""} ${d.tags ?? ""}`,
@@ -405,7 +412,7 @@ export function buildKoreaBrief(input: {
     const docs = allDocs
       .filter((d) => !usedDocs.has(d.id) && def.docTopic.test(d.haystack))
       .sort((a, b) => b.at - a.at)
-      .slice(0, 2);
+      .slice(0, 3);
     for (const d of docs) usedDocs.add(d.id);
     const active = news.length > 0 || docs.length > 0;
     const implication = active ? IMPLICATIONS[def.id] : null;
