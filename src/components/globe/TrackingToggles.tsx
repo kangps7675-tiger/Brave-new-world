@@ -8,6 +8,9 @@ type Props = {
   aircraftOn: boolean;
   onVesselsChange: (next: boolean) => void;
   onAircraftChange: (next: boolean) => void;
+  /** 새 속보가 오면 지구본에 자동으로 알림을 띄울지 */
+  breakingOn?: boolean;
+  onBreakingChange?: (next: boolean) => void;
 };
 
 /** 지정학 지도 우상단 — 선박(AIS)·항공기(ADS-B) 위치 추적 켜고 끄기. */
@@ -17,6 +20,8 @@ export function TrackingToggles({
   aircraftOn,
   onVesselsChange,
   onAircraftChange,
+  breakingOn,
+  onBreakingChange,
 }: Props) {
   const en = lang === "en";
   const row =
@@ -46,6 +51,17 @@ export function TrackingToggles({
         />
         {en ? "Aircraft" : "항공기"}
       </label>
+      {onBreakingChange ? (
+        <label className={row}>
+          <input
+            type="checkbox"
+            className={box}
+            checked={breakingOn ?? true}
+            onChange={(e) => onBreakingChange(e.target.checked)}
+          />
+          {en ? "Breaking alerts" : "속보 알림"}
+        </label>
+      ) : null}
     </div>
   );
 }
