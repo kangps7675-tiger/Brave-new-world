@@ -158,6 +158,64 @@ describe("길이 상한과 분야 대표 사진", () => {
   it("분야 본문에 이미 실은 공식 문서는 외교 섹션에서 되풀이하지 않는다", () => {
     const brief = buildKoreaBrief({ news: [n({})], docs: [d({})], now: NOW });
     const mail = renderKoreaBriefEmail(brief, opts)!;
-    expect((mail.html.match(/https:\/\/gov\.test\/d1/g) ?? []).length).toBeLessThanOrEqual(2);
+    // 「원문 1차 자료」 색인은 일부러 같은 원문을 한 번 더 모은다 — 본문 안에서만 되풀이를 막는다
+    const bodyOnly = mail.html.slice(0, mail.html.indexOf('id="sec-sources"'));
+    expect((bodyOnly.match(/https:\/\/gov\.test\/d1/g) ?? []).length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("원문 1차 자료", () => {
+  it("관보·정부 발표문·연구기관을 갈래로 묶어 한곳에 모으고, 없는 갈래는 그리지 않는다", () => {
+    const brief = buildKoreaBrief({
+      news: [n({})],
+      docs: [
+        d({
+          id: "fr1",
+          issuerId: "us",
+          kind: "press-release",
+          url: "https://www.federalregister.gov/d/2025-16735",
+          publishedAt: "2026-12-05T00:00:00Z",
+          title: "Federal Register notice on export controls",
+          agency: "BIS",
+        }),
+        d({ id: "st1", issuerId: "us", url: "https://www.state.gov/statement-korea", publishedAt: "2026-12-04T00:00:00Z", title: "Statement on the ROK", agency: "State" }),
+      ],
+      now: NOW,
+    });
+    const mail = renderKoreaBriefEmail(brief, {
+      ...opts,
+      primarySources: [
+        { url: "https://www.csis.org/analysis/hormuz", title: "CSIS analysis", publisher: "CSIS", date: "2026-12-03", section: "중동" },
+        { url: "https://www.whitehouse.gov/fact-sheet/export", title: "Fact Sheet: Export controls", publisher: "백악관", date: "2026-12-02" },
+      ],
+    })!;
+
+    expect(mail.html).toContain("원문 1차 자료");
+    expect(mail.html).toContain('id="sec-sources"');
+    expect(mail.html).toContain('href="#sec-sources"');
+    expect(mail.text).toContain("[정부 관보] 1건");
+    expect(mail.text).toContain("[각국 정부 공식 발표문]");
+    expect(mail.text).toContain("[팩트시트 · 백서] 1건");
+    expect(mail.text).toContain("[싱크탱크 보고서] 1건");
+    expect(mail.text).toContain("https://www.federalregister.gov/d/2025-16735");
+    expect(mail.text).toContain("https://www.csis.org/analysis/hormuz");
+    expect(mail.html).toContain('href="https://www.csis.org/analysis/hormuz"');
+    expect(mail.html).toContain("cv-srcLink");
+    expect(mail.html).toContain("보도 기사는 빼고");
+  });
+
+  it("1차 자료가 없으면 원문 칸을 만들지 않는다 — 빈 제목만 남기지 않는다", () => {
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [], now: NOW }), opts)!;
+    expect(mail.html).not.toContain("원문 1차 자료");
+    expect(mail.html).not.toContain('id="sec-sources"');
+    expect(mail.text).not.toContain("[정부 관보]");
+  });
+
+  it("보도 기사 주소는 1차 자료 칸에 들어가지 않는다", () => {
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [], now: NOW }), {
+      ...opts,
+      primarySources: [{ url: "https://www.reuters.com/world/exclusive", title: "Exclusive: ships rerouted", publisher: "Reuters" }],
+    })!;
+    expect(mail.html).not.toContain("reuters.com");
   });
 });

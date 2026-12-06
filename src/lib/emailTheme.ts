@@ -125,6 +125,11 @@ export const S = {
   // 3층: 근거
   ev: css({ margin: "12px 0 0", padding: "9px 10px 4px", background: C.paper, border: `1px solid ${C.line}`, "border-radius": "3px" }),
   evLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, color: C.mute, margin: "0 0 4px", "letter-spacing": ".09em" }),
+  // 원문 1차 자료 — 갈래 제목과 줄 목록(카드 아님). 위 본문의 문서 카드와 겉모습이 겹치지 않게 줄로만 쓴다
+  srcGroup: css({ "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".1em", color: C.mute, margin: "14px 0 5px", "border-top": `1px solid ${C.line}`, "padding-top": "8px" }),
+  srcRow: css({ margin: "0 0 6px", "font-size": "13px", "line-height": "1.45" }),
+  srcLink: css({ color: C.ink, "text-decoration": "underline", "text-decoration-color": C.line, "text-underline-offset": "2px" }),
+  srcMeta: css({ color: C.mute, "font-size": "11px", "font-family": FONT_MONO, "letter-spacing": ".02em" }),
   docAlt: css({ margin: "2px 0 8px", "font-size": "11px" }),
   docAltLink: css({ color: C.mute, "font-family": FONT_MONO, "font-size": "10.5px", "letter-spacing": ".02em" }),
   foot: css({ color: C.mute, "font-size": "11.5px", "line-height": "1.6", "border-top": `1px solid ${C.line}`, "padding-top": "8px", margin: "16px 0 0" }),
@@ -142,7 +147,9 @@ export const EMAIL_CSS = `<style>
 .cv-gain,.cv-risk,.cv-ev,.cv-card{background:#1e1b15!important;border-color:#3b3529!important}
 .cv-cardLink,.cv-cardTitle,.cv-sumLink,.cv-h2,.cv-h3,.cv-impTitle,.cv-tradeTitle{color:#f0e9d9!important}
 .cv-cardDesc,.cv-cardExcerpt,.cv-cardMeta,.cv-cardDomain,.cv-lead,.cv-evLabel,.cv-where,.cv-note,.cv-quiet{color:#b6ad99!important}
-.cv-cardCta,.cv-docAltLink,.cv-topLink{color:#d8c39a!important}
+.cv-cardCta,.cv-docAltLink,.cv-topLink,.cv-srcLink{color:#d8c39a!important}
+.cv-srcGroup{color:#a9a392!important;border-top-color:#3b3529!important}
+.cv-srcMeta{color:#b6ad99!important}
 .cv-num{border-color:#f0e9d9!important;color:#f0e9d9!important}
 .cv-chip{border-color:#4a4334!important;background:#1e1b15!important;color:#cfc7b3!important}
 .cv-tagFact,.cv-gainLabel,.cv-tradeGain{color:#7fd1a0!important}
