@@ -4,7 +4,8 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { buildKoreaBrief } from "./koreaBrief";
 import { renderKoreaBriefEmail } from "./koreaBriefEmail";
-import type { EmailRef } from "./koreaCardEmail";
+import { EXPORT_CONTROL_CARD, cardEvidence } from "./koreaCard";
+import { renderKoreaCardEmail, type EmailRef } from "./koreaCardEmail";
 
 const NOW = Date.parse("2026-12-07T01:00:00Z");
 const hAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
@@ -64,5 +65,23 @@ describe("한국 시사점 브리핑 메일", () => {
     const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [], now: NOW }), opts)!;
     expect(mail.text).toMatch(/\(사실\) .*\[(공식|보도): https?:\/\//);
     expect(mail.text).toMatch(/\(판단 · 확신도 (높음|중간|낮음)\)/);
+  });
+
+  it("맨 위에 분야별 한 줄 요약과 책갈피가 먼저 오고, 경제 카드도 같은 메일에 들어간다", () => {
+    const ev = cardEvidence(EXPORT_CONTROL_CARD, NOW);
+    const body = renderKoreaCardEmail(EXPORT_CONTROL_CARD, resolve, { total: ev.entries.length, verified: ev.verified, secondary: ev.secondary, oldestRetrievedAt: ev.oldestRetrievedAt });
+    const brief = buildKoreaBrief({ news: [n({})], docs: [], now: NOW });
+    const mail = renderKoreaBriefEmail(brief, {
+      ...opts,
+      economy: [{ id: EXPORT_CONTROL_CARD.id, title: "수출통제·제재", headline: EXPORT_CONTROL_CARD.exposure[0].text, body }],
+    })!;
+    expect(mail.text.indexOf("한눈에 보기")).toBeLessThan(mail.text.indexOf("■ 경제"));
+    expect(mail.text.indexOf("한눈에 보기")).toBeLessThan(mail.text.indexOf("■ 중동"));
+    expect(mail.text).toContain("1. 경제 · 수출통제·제재");
+    for (const id of [EXPORT_CONTROL_CARD.id, "middle-east", "diplomacy"]) {
+      expect(mail.html).toContain(`href="#sec-${id}"`);
+      expect(mail.html).toContain(`id="sec-${id}"`);
+    }
+    expect(mail.html.indexOf("먼저 결론만")).toBeLessThan(mail.html.indexOf("한국 시점 ·"));
   });
 });

@@ -13,7 +13,13 @@ export type BriefEmailOpts = {
   /** 우리 사이트 주소 — 보관 원본·원문 첫 화면 사진의 절대 주소를 만든다 */
   publicBase: string;
   resolve: (id: string) => EmailRef | null;
+  /** 경제·산업 카드(수출통제 등). headline은 요약 칸에 한 줄로 들어갈 핵심 문장(카드 본문에서 가져온 것만) */
+  economy?: { id: string; title: string; headline: string; body: { text: string; html: string } }[];
 };
+
+const NAV_COLOR = "#1f4e79";
+const anchor = (id: string) => `<a id="sec-${id}" name="sec-${id}" style="display:block;height:0;line-height:0;font-size:0"></a>`;
+const toTop = `<p style="margin:6px 0 0;text-align:right;font-size:11px"><a href="#top" style="color:#777;text-decoration:none">↑ 맨 위 요약으로</a></p>`;
 
 const httpsUrl = (u?: string): u is string => typeof u === "string" && /^https:\/\//i.test(u);
 const absUrl = (base: string, path?: string) => (path ? `${base.replace(/\/+$/, "")}${path}` : undefined);
@@ -119,15 +125,62 @@ function sectionBlock(s: BriefSection, opts: BriefEmailOpts): { text: string; ht
   return { text: text.join("\n"), html: html.join("") };
 }
 
-/** 전선별 뉴스·외교 문서·한국 시사점 구역 하나(메일 다이제스트의 sections에 넣는다). 보여 줄 것이 전혀 없으면 null */
+/** 한 줄 요약 — 새 소식이 있으면 가장 새로운 기사 제목과 시사점 제목, 없으면 없다고 적는다 */
+function sectionSummary(s: BriefSection): string {
+  if (s.news.length === 0) return "최근 72시간 새 소식 없음";
+  const head = s.news[0].title;
+  return `새 소식 ${s.news.length}건 — ${head}${s.implication ? ` ▸ 한국에는: ${s.implication.title}` : ""}`;
+}
+
+/** 전선별 뉴스·경제 카드·외교 문서·한국 시사점을 두괄식으로(맨 위 요약 + 책갈피, 이어서 분야별 본문) 만든 메일 구역. 보여 줄 것이 전혀 없으면 null */
 export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): { text: string; html: string } | null {
-  const hasAny = brief.sections.some((s) => s.active) || brief.diplomacy.docs.length > 0;
+  const economy = opts.economy ?? [];
+  const hasAny = economy.length > 0 || brief.sections.some((s) => s.active) || brief.diplomacy.docs.length > 0;
   if (!hasAny) return null;
-  const text: string[] = ["■■ 한국 시사점 브리핑 (전선·국제분쟁·외교)"];
-  const html: string[] = [
-    `<h2 style="font-size:18px;margin:22px 0 2px">한국 시사점 브리핑</h2><p style="margin:0 0 4px;font-size:12px;color:#8a5a12">우리의 해석 · 검수 전 · 뉴스는 72시간 안의 것만, 공식 문서는 과거 사례도 날짜와 함께</p>`,
+
+  type Row = { id: string; label: string; line: string };
+  const rows: Row[] = [
+    ...economy.map((e) => ({ id: e.id, label: `경제 · ${e.title}`, line: e.headline })),
+    ...brief.sections.map((s) => ({ id: s.id, label: s.title, line: sectionSummary(s) })),
+    {
+      id: "diplomacy",
+      label: "외교·공식 문서",
+      line: brief.diplomacy.docs.length ? `공식 문서 ${brief.diplomacy.docs.length}건 — ${brief.diplomacy.docs[0].title}` : "받아 둔 공식 문서 없음",
+    },
   ];
 
+  const text: string[] = ["■■ 한국 시사점 브리핑 — 한눈에 보기"];
+  const html: string[] = [
+    `<a id="top" name="top" style="display:block;height:0;line-height:0;font-size:0"></a>`,
+    `<h2 style="font-size:18px;margin:22px 0 2px">한국 시사점 브리핑</h2><p style="margin:0 0 8px;font-size:12px;color:#8a5a12">우리의 해석 · 검수 전 · 뉴스는 72시간 안의 것만, 공식 문서는 과거 사례도 날짜와 함께</p>`,
+  ];
+
+  // 1) 두괄식 요약 — 분야마다 한 줄
+  html.push(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#f1eddc;border-radius:8px"><tr><td style="padding:10px 12px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">먼저 결론만 — 분야별 한 줄</div>`);
+  rows.forEach((r, i) => {
+    text.push(`${i + 1}. ${r.label}: ${r.line}`);
+    html.push(
+      `<div style="margin:0 0 6px;font-size:13px;line-height:1.5"><a href="#sec-${esc(r.id)}" style="color:#111;text-decoration:none"><strong>${i + 1}. ${esc(r.label)}</strong> · ${esc(r.line)}</a></div>`,
+    );
+  });
+  html.push(`</td></tr></table>`);
+
+  // 2) 책갈피 — 눌러서 분야로 이동(일부 메일 프로그램은 메일 안 이동을 막는다)
+  text.push("", "분야별 본문: " + rows.map((r, i) => `${i + 1} ${r.label}`).join(" / "));
+  html.push(
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:10px 0 0"><tr>${rows
+      .map(
+        (r, i) =>
+          `<td style="padding:0 4px 4px 0"><a href="#sec-${esc(r.id)}" style="display:inline-block;padding:4px 10px;border-radius:12px;background:${NAV_COLOR};color:#fff;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap">${i + 1} ${esc(r.label.replace(/^경제 · .*/, "경제").replace(/ 전선$/, ""))}</a></td>`,
+      )
+      .join("")}</tr></table>`,
+  );
+
+  // 3) 분야별 본문
+  for (const e of economy) {
+    text.push("", `■ 경제 · ${e.title}`, e.body.text);
+    html.push(anchor(e.id), e.body.html, toTop);
+  }
   if (brief.cross) {
     const c = implication(brief.cross.implication, opts.resolve);
     text.push("", c.text);
@@ -136,11 +189,11 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
   for (const s of brief.sections) {
     const b = sectionBlock(s, opts);
     text.push("", b.text);
-    html.push(b.html);
+    html.push(anchor(s.id), b.html, toTop);
   }
 
   text.push("", "■ 외교·공식 문서");
-  html.push(`<h2 style="font-size:16px;margin:20px 0 4px;border-bottom:2px solid #2a1c0a;padding-bottom:3px">외교·공식 문서 <span style="font-size:12px;font-weight:400;color:#777">최근 것 먼저, 과거 사례 포함</span></h2>`);
+  html.push(anchor("diplomacy"), `<h2 style="font-size:16px;margin:20px 0 4px;border-bottom:2px solid #2a1c0a;padding-bottom:3px">외교·공식 문서 <span style="font-size:12px;font-weight:400;color:#777">최근 것 먼저, 과거 사례 포함</span></h2>`);
   if (brief.diplomacy.docs.length === 0) {
     text.push("받아 둔 공식 문서가 없습니다.");
     html.push(`<p style="margin:6px 0;font-size:13px;color:#777">받아 둔 공식 문서가 없습니다.</p>`);
@@ -155,6 +208,7 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
     text.push(i.text);
     html.push(i.html);
   }
+  html.push(toTop);
 
   const foot = `시사점은 우리의 해석이며 검수 전입니다. 사실은 출처 링크가 달린 것만 적고, 확인하지 못한 것은 그렇다고 적었습니다. 기사 사진은 그 기사의 대표 사진이며 현장 사진으로 확인된 것이 아닙니다. 오래돼서 뺀 기사 ${brief.droppedStale}건. 정책을 권하는 글이 아닙니다.`;
   text.push("", foot);
