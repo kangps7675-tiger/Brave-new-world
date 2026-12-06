@@ -338,29 +338,64 @@ export function DecodeText({ text, className = "", delay = 0 }: { text: string; 
   );
 }
 
-/** 화면에 들어오면 0부터 목표 숫자까지 올라간다 */
+/**
+ * 화면에 들어오면 0부터 목표 숫자까지 올라간다.
+ *
+ * 숫자는 처음부터 목표값으로 그린다. 관측이 늦거나(막 안쪽 스크롤·프레임 밀림) 화면 읽기 도구가
+ * 먼저 읽거나, 스크롤 없이 화면이 바뀌어도 "0가지" 같은 숫자가 남지 않게 하기 위해서다.
+ * 화면에 들어온 것이 확인되면 그때 0부터 다시 올린다. 관측이 오지 않으면 2.5초 뒤 직접 한 번 더 본다.
+ */
 export function CountUp({ to, suffix = "" }: { to: number; suffix?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [v, setV] = useState(to);
+  const startedRef = useRef(false);
   useEffect(() => {
     const el = ref.current;
-    if (!el || prefersReducedMotion() || typeof IntersectionObserver === "undefined") return;
-    setV(0);
+    if (!el) return;
+    startedRef.current = false;
+    setV(to);
+    if (prefersReducedMotion() || typeof IntersectionObserver === "undefined") return;
+
     let raf = 0;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e?.isIntersecting) return;
-      io.disconnect();
-      const start = performance.now();
+    let io: IntersectionObserver | null = null;
+    let timer = 0;
+
+    const start = () => {
+      if (startedRef.current) return;
+      startedRef.current = true;
+      if (timer) window.clearTimeout(timer);
+      io?.disconnect();
+      setV(0);
+      const t0 = performance.now();
       const tick = (now: number) => {
-        const t = Math.min(1, (now - start) / 1200);
+        const t = Math.min(1, (now - t0) / 1200);
         setV(Math.round(to * (1 - (1 - t) ** 3)));
         if (t < 1) raf = requestAnimationFrame(tick);
+        else setV(to);
       };
       raf = requestAnimationFrame(tick);
-    });
+    };
+
+    io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) start();
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0 },
+    );
     io.observe(el);
+
+    // 관측이 끝내 오지 않아도, 화면에 보이고 있으면 목표값으로 올려 준다
+    timer = window.setTimeout(() => {
+      if (startedRef.current) return;
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight || 0;
+      if (r.top < vh && r.bottom > 0) start();
+      else setV(to);
+    }, 2500);
+
     return () => {
-      io.disconnect();
+      if (timer) window.clearTimeout(timer);
+      io?.disconnect();
       cancelAnimationFrame(raf);
     };
   }, [to]);

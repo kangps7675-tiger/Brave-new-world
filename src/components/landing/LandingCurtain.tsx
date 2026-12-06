@@ -22,7 +22,10 @@ import { publishLandingLanguage, readLandingLanguageChoice, useLandingLanguage }
  * 지구본이 GPU를 쓰는 순간에 셰이더를 하나 더 띄우면 저사양 기기에서 끊긴다.
  */
 
-const LIFT_MS = 4600;
+/**
+ * 안개가 걷히는 시간. 누르고 나서 지구본이 드러나기까지 1초 안쪽이어야 "눌렀더니 열렸다"로 읽힌다.
+ */
+const LIFT_MS = 1000;
 const REDUCED_LIFT_MS = 250;
 const FOG_W = 260;
 

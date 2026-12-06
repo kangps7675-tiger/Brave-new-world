@@ -223,12 +223,16 @@ export function StraitRail({ cards, heading }: { cards: StraitCard[]; heading: R
 }
 
 /**
- * 가끔 RGB가 갈라지는 글리치 — 제목 위에 한 겹 얹는다. 화면 읽기 프로그램에는 숨긴다.
+ * 가끔 RGB가 갈라지는 글리치 — 제목 위에 한 겹 얹는다.
+ * 글리치 겹(::before·::after)은 장식이므로 화면 읽기 프로그램에서 숨기고, 문장은 한 번만 준다.
  */
 export function Glitch({ text, className = "" }: { text: string; className?: string }) {
   return (
-    <span className={`landing-glitch relative inline-block ${className}`} data-text={text}>
-      {text}
+    <span className={`relative inline-block ${className}`}>
+      <span aria-hidden="true" className="landing-glitch" data-text={text}>
+        {text}
+      </span>
+      <span className="landing-sr-only">{text}</span>
     </span>
   );
 }
