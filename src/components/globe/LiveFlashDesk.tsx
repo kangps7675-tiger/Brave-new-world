@@ -434,7 +434,7 @@ ev?.videoUrl ? (
           </span>
         </header>
         {openThread ? <DiplomacyThreadView thread={openThread} en={en} onBack={() => setThreadId(null)} /> : null}
-        {openDoc ? <NewDocView doc={openDoc} en={en} onBack={() => setDocId(null)} /> : null}
+        {openDoc ? <NewDocView doc={openDoc} en={en} newsPool={newsPool} onBack={() => setDocId(null)} /> : null}
         <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3${openThread || openDoc ? " hidden" : ""}`}>
           <div className="flex flex-wrap items-center gap-2" data-flash-verdict={verdictShown.verdict}>
             <span

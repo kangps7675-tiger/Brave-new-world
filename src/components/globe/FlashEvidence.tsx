@@ -5,12 +5,13 @@ import { OfficialDocCard } from "@/components/globe/OfficialDocCard";
 import { SipriArmsRecord } from "@/components/globe/SipriArmsRecord";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
 import { PolledDocsSection } from "@/components/globe/PolledDocsSection";
+import { DocBundle } from "@/components/globe/DocBundle";
 import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { analysisForFlash } from "@/lib/analysis/match";
 import { articlesForFlash, docsForFlash } from "@/lib/officialDocs/match";
-import { polledDocsForFlash } from "@/lib/officialDocs/matchPolled";
+import { polledDocsForFlash, type PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { useAutoMissileRanges } from "@/hooks/useAutoMissileRanges";
 import { useJmodLaunches } from "@/hooks/useJmodLaunches";
 import { jmodReportForFlash } from "@/lib/jmodLaunch";
@@ -55,6 +56,8 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
     }
   };
 
+  // 자동 수집 공식 문서 카드를 누르면 같은 자리에서 그 원문과 연관 자료 묶음으로 바뀐다
+  const [openDoc, setOpenDoc] = useState<PolledDoc | null>(null);
   const docs = docsForFlash(text, OFFICIAL_DOCS);
   const articles = articlesForFlash(text, at, newsPool, ownUrl);
   const autoRanges = useAutoMissileRanges();
@@ -84,7 +87,9 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
   ].filter(Boolean);
 
   const officialN = docs.length + polledMatches.length;
-  const officialBody = (
+  const officialBody = openDoc ? (
+    <DocBundle doc={openDoc} en={en} newsPool={newsPool} onBack={() => setOpenDoc(null)} backLabel={en ? "← Back to this flash's documents" : "← 이 속보의 공식 문서 목록"} />
+  ) : (
     <>
       {docs.length > 0 ? (
         <section>
@@ -152,7 +157,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
           </div>
         </section>
       ) : null}
-      <PolledDocsSection matches={polledMatches} en={en} />
+      <PolledDocsSection matches={polledMatches} en={en} onOpen={setOpenDoc} />
     </>
   );
 

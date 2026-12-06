@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { OriginalLinks } from "@/components/globe/PolledDocsSection";
+import { DocBundle } from "@/components/globe/DocBundle";
+import type { NewsStreamItem } from "@/lib/news/types";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
@@ -79,63 +80,21 @@ export function NewDocsNavGroup({
   );
 }
 
-/** 문서 하나: 제목·요약·원문으로 가는 길. 우리가 보관한 PDF가 있으면(열람이 허용된 나라만) 그 자리에서 펼쳐 읽는다. */
-export function NewDocView({ doc, en, onBack }: { doc: PolledDoc; en: boolean; onBack: () => void }) {
-  const shown = localizedDoc(doc, en);
-  // 해당 언어 번역이 아직 없으면 원문 요약을 그대로 보여 주고, 원문이라고 밝힌다
-  const summary = shown.summary || doc.summary;
-  const summaryIsOriginal = !shown.summary && Boolean(doc.summary);
+/** 신규 공식 문서 하나. 원문 화면과, 그 원문과 같은 사안으로 묶인 기사·분석·다른 공식 문서를 한 묶음으로 보여 준다. */
+export function NewDocView({
+  doc,
+  en,
+  newsPool,
+  onBack,
+}: {
+  doc: PolledDoc;
+  en: boolean;
+  newsPool: readonly NewsStreamItem[];
+  onBack: () => void;
+}) {
   return (
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3" data-new-doc-view>
-      <button
-        type="button"
-        onClick={onBack}
-        className="rounded-sm border border-[#6b4a22]/40 bg-[#efe0bc]/95 px-2.5 py-0.5 text-micro text-[#3d2a12] hover:bg-[#e8d6a8] sm:hidden"
-      >
-        {en ? "← Back to flashes" : "← 속보로 돌아가기"}
-      </button>
-      <div>
-        <p className="text-micro font-semibold text-[#5c4020]">
-          {issuerLabel(doc.issuerId, en)}
-          {doc.agency ? ` · ${doc.agency}` : ""} · {kindLabel(doc.kind, en)} · {doc.publishedAt ?? ""}
-        </p>
-        <h2 className="mt-0.5 text-base font-semibold leading-snug">{shown.title}</h2>
-        {shown.original ? <p className="mt-0.5 text-micro text-[#5c4020]/70">{en ? "Original: " : "원문 제목: "}{shown.original}</p> : null}
-        <p className="mt-1 text-micro leading-snug text-[#5c4020]/80">
-          {en
-            ? "Collected automatically from the issuer's site. Not reviewed, and not a verified fact: it is what this body said."
-            : "발행 기관 사이트에서 자동으로 모았습니다. 검수 전이며 사실로 확인된 것이 아니라 그 기관이 이렇게 말했다는 기록입니다."}
-        </p>
-      </div>
-      {summary ? (
-        <section className="rounded-sm border border-[#6b4a22]/25 bg-[#f7edd4]/70 px-2 py-1.5">
-          <p className="text-micro font-semibold text-[#5c4020]">
-            {en ? "Summary" : "요약"}
-            {summaryIsOriginal ? <span className="ml-1 font-normal text-[#5c4020]/70">{en ? "(original wording, no translation yet)" : "(원문 그대로 · 번역 준비 중)"}</span> : null}
-          </p>
-          <p className="mt-0.5 whitespace-pre-wrap text-micro leading-snug">{summary}</p>
-        </section>
-      ) : (
-        <p className="rounded-sm border border-dashed border-[#6b4a22]/40 px-2 py-1 text-micro text-[#5c4020]/80">
-          {en ? "The feed gave no summary for this document. Read the original." : "이 문서는 발행처 피드에 요약이 없습니다. 원문을 보세요."}
-        </p>
-      )}
-      <OriginalLinks doc={doc} en={en} />
-      {doc.fileAvailable ? (
-        <iframe
-          title={shown.title}
-          src={`/api/official-docs/file/${doc.id}`}
-          loading="lazy"
-          className="h-[60vh] w-full rounded-sm border border-[#6b4a22]/30 bg-white"
-          data-new-doc-pdf
-        />
-      ) : (
-        <p className="rounded-sm border border-dashed border-[#6b4a22]/40 px-2 py-1 text-micro leading-snug text-[#5c4020]/80" data-new-doc-nocapture>
-          {en
-            ? "No saved copy of the original page can be shown here yet. Use the original link above."
-            : "원문 화면을 여기서 보여 줄 수 있는 보관본이 아직 없습니다. 위의 원문 링크로 보세요."}
-        </p>
-      )}
+    <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3" data-new-doc-view>
+      <DocBundle key={doc.id} doc={doc} en={en} newsPool={newsPool} onBack={onBack} backLabel={en ? "← Back to flashes" : "← 속보로 돌아가기"} />
     </div>
   );
 }
