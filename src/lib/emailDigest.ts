@@ -40,6 +40,11 @@ export type DigestInput = {
   unsubscribeUrl: string;
   /** 지금 시각 (테스트용) */
   now?: number;
+  /**
+   * 사건·보험료 뒤에 덧붙일 구역(예: 한국 시점 인사이트 카드). 이 구역만 있어서는 메일을 보내지 않는다.
+   * ※ 구독 동의 문구가 가리키는 내용(피격 사건·전쟁위험 보험료)을 넘어서는 구역은 동의 문구를 고치기 전에는 워커에서 넘기지 않는다.
+   */
+  sections?: { text: string; html: string }[];
 };
 
 const REGION_LABEL: Record<string, { ko: string; en: string }> = {
@@ -135,6 +140,11 @@ export function buildDigest(
       : "Figures quoted in news reports, not a live market price. Actual quotes vary by vessel, owner, flag and broker.";
     textParts.push(disclaimer);
     htmlParts.push(`<p style="color:#888;font-size:12px">${escapeHtml(disclaimer)}</p>`);
+  }
+
+  for (const sec of input.sections ?? []) {
+    textParts.push("", sec.text);
+    htmlParts.push(sec.html);
   }
 
   const footer = ko
