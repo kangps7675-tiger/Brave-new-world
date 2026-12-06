@@ -14,6 +14,25 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import type { NewsStreamItem } from "@/lib/news/types";
 
+/** 웹페이지로 된 공식 문서를 우리가 찍어 둔 첫 화면 사진. 없으면(예전 문서 등) 자리를 비운다. */
+function DocPagePhoto({ id, alt }: { id: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <a href={`/api/official-docs/image/${id}`} target="_blank" rel="noopener noreferrer" className="mt-2 block" data-doc-page-photo>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`/api/official-docs/image/${id}`}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="max-h-80 w-full rounded-sm border border-[#6b4a22]/25 bg-white object-cover object-top"
+      />
+      <span className="mt-0.5 block text-micro text-[#5c4020]/70">원문 화면을 찍은 사진(첫 장면) · 눌러서 크게 보기</span>
+    </a>
+  );
+}
+
 const KIND_EN: Record<string, string> = {
   "joint-statement": "Joint statement",
   treaty: "Treaty",
@@ -77,6 +96,7 @@ export function DocBundle({
         </p>
         <h3 className="mt-2 font-serif text-base font-semibold leading-snug">{shown.title}</h3>
         {shown.original ? <p className="mt-0.5 text-micro text-[#5c4020]/70">{en ? "Original title: " : "원문 제목: "}{shown.original}</p> : null}
+        {doc.fileAvailable && doc.fileRendered ? <DocPagePhoto id={doc.id} alt={shown.title} /> : null}
         {doc.fileAvailable ? (
           <iframe
             title={shown.title}

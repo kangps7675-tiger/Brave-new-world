@@ -20,7 +20,7 @@ import { rareTagsOf } from "../../../src/lib/news/eventScenarios";
 import { canFetchArticle } from "../../../src/lib/news/robotsTxt";
 import puppeteer from "@cloudflare/puppeteer";
 import { isShownKind } from "../../../src/lib/officialDocs/newDocs";
-import { FILE_MAX_BYTES, RENDERED_FILE_TYPE, archiveSaveUrl, archiveUrlOf, fileKeyOf, isPdfBytes, isPdfUrl, pdfLinksOf, renderAllowed, sha256Hex } from "../../../src/lib/officialDocs/capture";
+import { FILE_MAX_BYTES, RENDERED_FILE_TYPE, archiveSaveUrl, archiveUrlOf, fileKeyOf, imageKeyOf, isPdfBytes, isPdfUrl, pdfLinksOf, renderAllowed, sha256Hex } from "../../../src/lib/officialDocs/capture";
 
 const UA = "Mozilla/5.0 (compatible; StraitDesk-Ingest/1.0; official-docs monitor)";
 const RETENTION_DAYS = 180;
@@ -165,15 +165,24 @@ async function translatePending(db: D1Database, vars: Record<string, string | un
 }
 
 /** 문서 웹페이지를 화면 그대로(기관 로고·머리글 포함) PDF로 찍는다. 실패하면 null. */
-async function renderPagePdf(browser: Fetcher, url: string): Promise<ArrayBuffer | null> {
+async function renderPagePdf(browser: Fetcher, url: string): Promise<{ pdf: ArrayBuffer; png: ArrayBuffer | null } | null> {
   const b = await puppeteer.launch(browser);
   try {
     const page = await b.newPage();
     await page.setUserAgent(CAPTURE_UA);
+    await page.setViewport({ width: 1100, height: 1500 });
     await page.emulateMediaType("screen");
     await page.goto(url, { waitUntil: "networkidle0", timeout: 30_000 });
     const pdf = await page.pdf({ format: "A4", printBackground: true });
-    return pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
+    // 같은 화면의 첫 장면 사진(메일·카드에 사진으로 보여 주려는 것). 실패해도 PDF 보관은 계속한다.
+    let png: ArrayBuffer | null = null;
+    try {
+      const shot = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: 1100, height: 1500 } });
+      png = shot.buffer.slice(shot.byteOffset, shot.byteOffset + shot.byteLength) as ArrayBuffer;
+    } catch {
+      png = null;
+    }
+    return { pdf: pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer, png };
   } catch {
     return null;
   } finally {
@@ -219,6 +228,7 @@ async function capturePending(env: IngestEnv): Promise<number> {
   let done = 0;
   for (const row of rows) {
     let rendered = false;
+    let pagePng: ArrayBuffer | null = null;
     try {
       // robots.txt가 막은 주소·경로는 받지 않는다(프로젝트 저작권 점검 O-3과 같은 규칙). 확인을 못 한 경우도 보수적으로 막힌 것으로 본다.
       if (!(await canFetchArticle(row.url, CAPTURE_UA))) {
@@ -242,12 +252,13 @@ async function capturePending(env: IngestEnv): Promise<number> {
             await fail(row.id, true);
             continue;
           }
-          const pdf = await renderPagePdf(env.BROWSER, page.url);
-          if (!pdf || !isPdfBytes(pdf)) {
+          const shot = await renderPagePdf(env.BROWSER, page.url);
+          if (!shot || !isPdfBytes(shot.pdf)) {
             await retry(row.id);
             continue;
           }
-          bytes = pdf;
+          bytes = shot.pdf;
+          pagePng = shot.png;
           rendered = true;
         } else {
           fileUrl = links[0];
@@ -275,6 +286,9 @@ async function capturePending(env: IngestEnv): Promise<number> {
       const sha = await sha256Hex(bytes);
       const key = fileKeyOf(row.id, sha);
       await bucket.put(key, bytes, { httpMetadata: { contentType: "application/pdf" }, customMetadata: { docId: row.id, sourceUrl: fileUrl, sha256: sha, ...(rendered ? { rendered: "1" } : {}) } });
+      if (pagePng && pagePng.byteLength > 0 && pagePng.byteLength <= FILE_MAX_BYTES) {
+        await bucket.put(imageKeyOf(key), pagePng, { httpMetadata: { contentType: "image/png" }, customMetadata: { docId: row.id, sourceUrl: fileUrl, sha256: sha } }).catch(() => undefined);
+      }
       await env.DB
         .prepare(
           `UPDATE official_doc_feed SET file_key = ?2, file_type = ?7, file_bytes = ?3, file_sha256 = ?4,

@@ -96,6 +96,11 @@ export function fileKeyOf(docId: string, sha256: string): string {
   return `official-docs/${docId}/${sha256.slice(0, 16)}.pdf`;
 }
 
+/** 웹페이지를 찍어 만든 문서의 첫 화면 사진(PNG) 보관 키. PDF 키와 같은 이름에 확장자만 다르다. */
+export function imageKeyOf(fileKey: string): string {
+  return fileKey.replace(/\.pdf$/i, ".png");
+}
+
 /** 웹 아카이브 "Save Page Now" 응답에서 보관본 주소를 읽는다. 읽을 수 없으면 null. */
 export function archiveUrlOf(headers: { get(name: string): string | null }, finalUrl: string): string | null {
   const loc = headers.get("content-location");
