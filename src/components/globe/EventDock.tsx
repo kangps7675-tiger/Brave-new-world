@@ -10,7 +10,7 @@ import { classifyRegionalPosture, type RegionalPosture } from "@/lib/liveuamap/r
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import { useTr } from "@/hooks/useTr";
-import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
+import { findRelatedPhotos } from "@/lib/news/relatedPhoto";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { ShipIncidentCard } from "@/components/globe/ShipIncidentCard";
 import { IncidentVesselPanel } from "@/components/globe/IncidentVesselPanel";
@@ -239,15 +239,16 @@ function EventBody({
     event.sourceUrl,
   );
   const own = event.imageUrls?.length ? event.imageUrls : event.imageUrl ? [event.imageUrl] : [];
-  const related = useMemo(
+  const relatedAll = useMemo(
     () =>
       own.length === 0
-        ? findRelatedPhoto({ text: `${event.title} ${event.body ?? ""}`, at: Date.parse(event.publishedAt) }, newsPool)
-        : null,
+        ? findRelatedPhotos({ text: `${event.title} ${event.body ?? ""}`, at: Date.parse(event.publishedAt) }, newsPool)
+        : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [event.id, own.length, newsPool],
   );
-  const photos = own.length > 0 ? own : related ? [related.imageUrl] : [];
+  const related = relatedAll[0] ?? null;
+  const photos = own.length > 0 ? own : relatedAll.map((r) => r.imageUrl);
   const basisRaw =
     entry.kind === "strike" ? (entry.strike.facilityName ? [] : entry.strike.evidence) : entry.posture.evidence;
   const tr = useTr([peeled.title, peeled.body, related?.articleTitle, ...basisRaw], en ? "en" : "ko");
@@ -286,6 +287,11 @@ function EventBody({
           <a href={related.articleUrl} target="_blank" rel="noopener noreferrer" className="underline">
             {related.outlet}: {tr(related.articleTitle)}
           </a>
+          {relatedAll.length > 1
+            ? en
+              ? ` and ${relatedAll.length - 1} more: ${relatedAll.slice(1).map((r) => r.outlet).join(", ")}`
+              : ` 외 ${relatedAll.length - 1}곳(${relatedAll.slice(1).map((r) => r.outlet).join(", ")})`
+            : ""}
           {en ? " (may not be from the scene)" : " (현장 사진이 아닐 수 있음)"}
         </p>
       ) : null}
