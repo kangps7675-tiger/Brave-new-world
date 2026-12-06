@@ -33,6 +33,7 @@ import { mediaFromPhotos, mediaFromVideo, type MediaSlot } from "@/lib/dossier/m
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
+import { EventShareBar } from "@/components/globe/EventShareBar";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -934,6 +935,24 @@ export function ParchmentDossier({
           <span className="ml-auto text-micro" style={{ color: MUTED }}>
             {en ? "Open sources only · rights stay with the publisher." : "공개 출처만 사용 · 권리는 원 발행처에 있습니다."}
           </span>
+        </div>
+        {/* 공유 — 이 사건의 고유 링크와 인용 묶음. 근거 줄 아래에 두어 판정·시각과 붙어 있게 한다. */}
+        <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: RULE }}>
+          <EventShareBar
+            en={en}
+            eventId={item.id}
+            title={tr(item.title)}
+            at={Number.isFinite(item.at) ? item.at : null}
+            verdict={verdict.info.verdict}
+            independentCount={verdict.info.independentCount}
+            sourceNames={verdict.info.sources}
+            place={item.place}
+            originLabel={stackSourceName(item)}
+            originUrl={item.url ?? item.liveua?.sourceUrl ?? null}
+            articles={verdict.articles}
+            docs={verdict.docs}
+            tone="paper"
+          />
         </div>
         {/* 보조 CTA — 사건 파일의 주인공은 근거다. 메일 신청은 각주처럼 한 줄만 둔다. */}
         <p className="mt-1.5 border-t pt-1.5" style={{ borderColor: RULE }}>
