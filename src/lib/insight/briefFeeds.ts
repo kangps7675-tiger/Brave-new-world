@@ -1,6 +1,6 @@
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
-import { buildKoreaBrief, type KoreaBrief } from "./koreaBrief";
+import { BRIEF_SECTIONS, buildKoreaBrief, type KoreaBrief } from "./koreaBrief";
 import type { PrimarySourceInput } from "./primarySources";
 
 /**
@@ -68,11 +68,15 @@ export function primarySourcesFromDocs(
     .sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""));
   const out: PrimarySourceInput[] = [];
   for (const d of fresh) {
+    const title = d.titleKo?.trim() || d.title;
+    // 어느 분야 문서인지 — 관보·법령을 「오늘 사건에 맞는 배경」으로만 싣는 판단에 쓴다(맞는 분야가 없으면 비운다)
+    const section = BRIEF_SECTIONS.find((def) => def.docTopic.test(`${d.title} ${d.titleEn ?? ""} ${d.summary} ${d.tags}`))?.title;
     out.push({
       url: d.url,
-      title: d.titleKo?.trim() || d.title,
+      title,
       publisher: d.agency || d.issuerId,
       date: (d.publishedAt ?? "").slice(0, 10),
+      section,
       kind: d.kind,
     });
     if (out.length >= max) break;

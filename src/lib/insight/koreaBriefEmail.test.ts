@@ -101,28 +101,42 @@ describe("한국 시사점 브리핑 메일", () => {
     expect(mail.html).toContain("원문 보기 ↗");
   });
 
-  it("관보·근거법령 문서는 메일에 싣지 않는다 — 본문·1차 자료 어디에도 링크가 없다", () => {
+  it("오늘 사건에 맞는 지난 관보는 싣고(관보 화면으로 올려서), 상관없는 관보는 싣지 않는다", () => {
+    // 오늘 대만해협 소식이 있어야 그 분야의 중국 관보가 「배경」으로 실린다
+    const cn = n({ id: "cn1", title: "China tightens export checks on chips", link: "https://news.test/cn1", theater: "china-taiwan", pubDate: hAgo(2) });
     const fr = d({
       id: "fr1",
       issuerId: "us",
       url: "https://www.govinfo.gov/content/pkg/FR-2025-09-02/html/2025-16735.txt",
-      publishedAt: hAgo(5),
+      publishedAt: "2025-09-02T00:00:00Z",
       title: "VEU revocation for Samsung and SK hynix China fabs",
       summary: "SUMMARY: The Bureau of Industry and Security removes validated end-user authorization.",
     });
-    const gwanbo = d({ id: "gb1", url: "https://www.gwanbo.go.kr/view.do?id=1", publishedAt: hAgo(3), title: "관보 제2026-12호" });
-    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [fr, gwanbo], now: NOW }), {
-      ...opts,
-      // 부르는 쪽이 1차 자료로 넘겨도 관보는 걸러진다
-      primarySources: [{ url: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32025R0001", title: "Regulation 2025/1", publisher: "EU", date: NOW_DATE }],
-    })!;
-    for (const bad of ["federalregister.gov", "govinfo.gov", "gwanbo.go.kr", "eur-lex.europa.eu", "관보 원문 열기", "관보 PDF 열기", "[정부 관보]"]) {
-      expect(mail.html, bad).not.toContain(bad);
-      expect(mail.text, bad).not.toContain(bad);
-    }
-    // 관보만 있던 외교 칸은 문서가 없으니 「없음」으로 적고, 다른 새 소식은 그대로 남는다
-    expect(mail.text).toContain("https://news.test/n1");
-    expect(mail.text).toContain("받아 둔 공식 문서가 없습니다");
+    const unrelated = d({ id: "fr2", url: "https://www.federalregister.gov/d/2025-99999", publishedAt: hAgo(4), title: "Pacific fisheries observer program", agency: "NOAA" });
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({}), cn], docs: [fr, unrelated], now: NOW }), opts)!;
+
+    // 관보는 이름을 밝혀 싣고, 원문 .txt 대신 사람이 읽는 관보 화면으로 올린다
+    expect(mail.html).toContain('href="https://www.federalregister.gov/d/2025-16735"');
+    expect(mail.html).toContain("관보 원문 열기 ↗");
+    expect(mail.html).toContain("관보 PDF 열기 ↗");
+    expect(mail.html).toContain("정부 원문 아카이브(텍스트) ↗");
+    expect(mail.text).toContain("[정부 관보]");
+    // 오늘 사건과 상관없는 관보는 붙이지 않는다
+    expect(mail.html).not.toContain("2025-99999");
+    expect(mail.text).not.toContain("2025-99999");
+  });
+
+  it("문서 번호가 없는 관보 텍스트 아카이브도 이름을 밝혀 싣는다(오늘 사건에 맞을 때)", () => {
+    const cn = n({ id: "cn2", title: "Taiwan Strait patrols continue", link: "https://news.test/cn2", theater: "china-taiwan", pubDate: hAgo(1) });
+    const raw = d({
+      id: "raw1",
+      url: "https://www.govinfo.gov/content/pkg/CRPT-118hrpt1/html/CRPT-118hrpt1.txt",
+      title: "Committee report on China trade (plain text)",
+      publishedAt: "2025-06-01T00:00:00Z",
+    });
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [cn], docs: [raw], now: NOW }), opts)!;
+    expect(mail.html).toContain("정부 원문 아카이브(텍스트) ↗");
+    expect(mail.html).toContain("CRPT-118hrpt1.txt");
   });
 });
 

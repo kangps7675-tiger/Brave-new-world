@@ -129,13 +129,13 @@ async function loadDailyBrief(
   try {
     const [newsRaw, docsRaw] = await Promise.all([
       fetchJson(`${base}/api/news-stream?lang=ko`, fetchImpl),
-      // 메일은 최신 24시간만 싣는다 — 하루치만 받아 오고, 정확한 24시간 문턱은 briefForEmail이 다시 긋는다.
-      fetchJson(`${base}/api/official-docs?days=1`, fetchImpl),
+      // 소식은 24시간만 싣지만, 관보·근거법령은 오늘 사건의 배경으로 과거 문서도 쓴다 — 석 달치를 받아 온다.
+      fetchJson(`${base}/api/official-docs?days=90`, fetchImpl),
     ]);
     const news = newsFromPayload(newsRaw);
     const docs = docsFromPayload(docsRaw);
     const brief = buildBriefFromFeeds({ news, docs, now });
-    return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: 1, max: 12 }), error: null };
+    return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: 90, max: 40 }), error: null };
   } catch (error) {
     return {
       brief: null,

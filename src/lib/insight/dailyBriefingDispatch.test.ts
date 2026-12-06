@@ -302,6 +302,40 @@ describe("하루 한 번 발송", () => {
     expect(sent[0]!.subject).toContain("새 소식 1건");
   });
 
+  it("오늘 사건에 맞는 지난 관보는 배경으로 실어 보낸다(상관없는 관보는 빼고)", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const withGazette = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs")
+        ? {
+            docs: [
+              {
+                id: "fr-iran",
+                issuerId: "us",
+                kind: "press-release",
+                title: "Iran petroleum and shipping sanctions",
+                url: "https://www.federalregister.gov/d/2024-11111",
+                publishedAt: "2024-05-01T00:00:00Z",
+                summary: "Office of Foreign Assets Control notice.",
+                tags: "sanctions",
+                feed: "f",
+                agency: "OFAC",
+              },
+            ],
+          }
+        : { verified: [news()], stateMedia: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, withGazette));
+    expect(result.mode).toBe("brief");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).toContain("https://www.federalregister.gov/d/2024-11111");
+    expect(sent[0]!.html).toContain("정부 관보");
+    expect(sent[0]!.text).toContain("[정부 관보]");
+  });
+
   it("Resend 키가 없으면 기록도 남기지 않고 건너뛴다", async () => {
     const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
     const { sent, send } = recorder();

@@ -136,26 +136,40 @@ describe("매일 아침 브리핑 메일", () => {
     expect(buildBriefMail({ ...base, brief, unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc", now: NOW })).toBeNull();
   });
 
-  it("관보·근거법령 링크는 본문에도 1차 자료에도 들어가지 않는다", () => {
+  it("오늘 사건에 맞는 지난 관보·법령은 배경으로 싣고, 상관없는 관보는 붙이지 않는다", () => {
     const brief = buildKoreaBrief({
-      news: [news()],
-      docs: [doc({ url: "https://www.federalregister.gov/d/2026-12345", publishedAt: hAgo(3), title: "Export control rule" })],
+      news: [news()], // 호르무즈·중동이 오늘 살아 있는 분야
+      docs: [
+        doc({
+          url: "https://www.federalregister.gov/d/2024-11111",
+          publishedAt: "2024-05-01T00:00:00Z",
+          title: "Iran petroleum and shipping sanctions",
+          agency: "OFAC",
+        }),
+        doc({ url: "https://www.federalregister.gov/d/2026-99999", publishedAt: hAgo(3), title: "Pacific fisheries observer program", agency: "NOAA" }),
+      ],
       now: NOW,
     });
     const mail = buildBriefMail({
       ...base,
       brief,
       primarySources: [
-        { url: "https://www.federalregister.gov/d/2026-54321", title: "Rule", date: "2026-12-08" },
+        { url: "https://www.federalregister.gov/d/2024-22222", title: "Iran sanctions general license", publisher: "OFAC", date: "2024-05-01" },
+        { url: "https://www.federalregister.gov/d/2024-33333", title: "Fisheries notice", publisher: "NOAA", date: "2024-05-01" },
         { url: "https://www.csis.org/analysis/hormuz", title: "CSIS analysis", date: "2026-12-08" },
       ],
       unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc",
       now: NOW,
     })!;
-    for (const bad of ["federalregister.gov", "정부 관보", "관보"]) {
-      expect(mail.html, bad).not.toContain(bad);
-      expect(mail.text, bad).not.toContain(bad);
-    }
+
+    // 오래됐지만 오늘 호르무즈 사건의 배경인 관보 — 본문과 1차 자료에 실린다
+    expect(mail.html).toContain("2024-11111");
+    expect(mail.text).toContain("[정부 관보]");
+    expect(mail.html).toContain("2024-22222");
+    // 상관없는 관보는 본문에도 1차 자료에도 없다
+    expect(mail.html).not.toContain("2026-99999");
+    expect(mail.html).not.toContain("2024-33333");
+    // 오늘 자료는 그대로
     expect(mail.html).toContain("https://www.csis.org/analysis/hormuz");
   });
 
