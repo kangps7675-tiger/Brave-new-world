@@ -1,0 +1,578 @@
+[
+ {
+  "id": "sanctions.veu.revocation",
+  "channel": "sanctions",
+  "labelKo": "중국 내 삼성·SK하이닉스 공장 VEU 철회",
+  "labelEn": "BIS revocation of VEU for Samsung China Semiconductor, SK hynix Semiconductor (China) and Intel Semiconductor (Dalian)",
+  "value": {
+   "ruleDate": "2025-09-02",
+   "effectiveDate": "2025-12-31",
+   "entities": [
+    "Samsung China Semiconductor Co. Ltd",
+    "SK hynix Semiconductor (China) Ltd",
+    "Intel Semiconductor (Dalian) Ltd"
+   ],
+   "frCitation": "90 FR 42321"
+  },
+  "unit": "object",
+  "asOf": "effective 2025-12-31",
+  "note": "Final rule removes the three entities from the VEU list; BIS estimates ~1,000 additional license applications per year. The 120-day notice period was not stated on the page opened.",
+  "sources": [
+   {
+    "name": "Federal Register / GovInfo, FR 2025-16735 (BIS final rule, 2 Sep 2025)",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2025-09-02/html/2025-16735.htm",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 180
+ },
+ {
+  "id": "sanctions.veu.annual_license_2026",
+  "channel": "sanctions",
+  "labelKo": "2026년 연간 장비 반입 라이선스",
+  "labelEn": "US annual licenses for chip-tool shipments to Samsung/SK hynix China fabs (calendar 2026)",
+  "value": "Reported approved 2025-12-30 for CY2026, renewable annually; maintenance/operation, not expansion; EUV-class tools remain off-limits",
+  "unit": "text",
+  "asOf": "CY2026 (reported 2025-12-30)",
+  "note": "Based on unnamed sources via Reuters; no BIS/Commerce document was opened confirming terms. Sites: Samsung Xi'an NAND, SK hynix Wuxi DRAM and Dalian NAND.",
+  "sources": [
+   {
+    "name": "Tom's Hardware, US grants Samsung and SK hynix 2026 licenses (30 Dec 2025, citing Reuters)",
+    "url": "https://www.tomshardware.com/tech-industry/us-grants-samsung-and-sk-hynix-2026-licenses-for-chipmaking-tool-shipments-to-china",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "sanctions.veu.status_2027",
+  "channel": "sanctions",
+  "labelKo": "2027년 라이선스 상태",
+  "labelEn": "Status of 2027 licenses for Korean China fabs",
+  "value": "As of 2026-10-15 (Reuters via Asia Times) no 2027 authorization had been issued to SK hynix; Samsung status not reported; outcome after that date not verified",
+  "unit": "text",
+  "asOf": "2026-10-15",
+  "note": "Dec 2026 status not verified; the article also says firms may be asked for US investment pledges, which is the author's claim.",
+  "sources": [
+   {
+    "name": "Asia Times, SK hynix needs a Trump 2027 deal (Oct 2026)",
+    "url": "https://asiatimes.com/2026/10/sk-hynix-needs-a-trump-2027-deal-to-expand-its-dalian-nand-fab/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 14
+ },
+ {
+  "id": "sanctions.chips.samsung_award",
+  "channel": "sanctions",
+  "labelKo": "삼성 CHIPS Act 보조금",
+  "labelEn": "Samsung CHIPS Act direct funding award",
+  "value": {
+   "amountUSD": 4745000000,
+   "announced": "2024-12-20",
+   "plannedInvestmentUSD": "over 37 billion",
+   "sites": "Taylor TX (2 logic fabs + R&D fab), Austin expansion",
+   "preliminaryMemo": "2024-04-15"
+  },
+  "unit": "object",
+  "asOf": "2024-12-20",
+  "note": "Announced as 'up to' $4.745B, paid on milestones. Specific guardrail terms were not detailed on the page opened.",
+  "sources": [
+   {
+    "name": "NIST/Commerce press release, CHIPS award to Samsung",
+    "url": "https://www.nist.gov/news-events/news/2024/12/biden-harris-administration-announces-chips-incentives-award-samsung",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 180
+ },
+ {
+  "id": "sanctions.chips.skhynix_award",
+  "channel": "sanctions",
+  "labelKo": "SK하이닉스 CHIPS Act 보조금",
+  "labelEn": "SK hynix CHIPS Act direct funding award and loan",
+  "value": {
+   "directFundingUSD": 458000000,
+   "loanUSD": 500000000,
+   "announced": "2024-12-19",
+   "investmentUSD": 3870000000,
+   "site": "West Lafayette, Indiana"
+  },
+  "unit": "object",
+  "asOf": "2024-12-19",
+  "note": "Both figures are 'up to'. Guardrail conditions not detailed on the page opened.",
+  "sources": [
+   {
+    "name": "NIST/Commerce press release, CHIPS award to SK hynix",
+    "url": "https://www.nist.gov/news-events/news/2024/12/biden-harris-administration-announces-chips-incentives-award-sk-hynix",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 180
+ },
+ {
+  "id": "sanctions.chips.renegotiation",
+  "channel": "sanctions",
+  "labelKo": "CHIPS 보조금 재협상·지분 요구 논의",
+  "labelEn": "Trump administration CHIPS award renegotiation / equity-for-subsidy talk",
+  "value": "Lutnick said on ~2025-08-19/20 the US would take equity in return for Intel's award; reports of extending this to Samsung, Micron, TSMC were unconfirmed; no outcome for Samsung/SK hynix verified",
+  "unit": "text",
+  "asOf": "2025-08-21 (report date)",
+  "note": "Korea Times page attributes no direct Samsung statement to Lutnick. Whether Samsung's award was modified by Dec 2026 is unverified.",
+  "sources": [
+   {
+    "name": "Korea Times, equity-for-subsidy plan for Samsung faces feasibility doubts",
+    "url": "https://www.koreatimes.co.kr/amp/business/tech-science/20250821/us-equity-for-subsidy-plan-for-samsung-faces-feasibility-doubts",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "sanctions.aichip.diffusion_rescission",
+  "channel": "sanctions",
+  "labelKo": "AI 확산 규칙 폐기",
+  "labelEn": "BIS rescission of the AI Diffusion Rule",
+  "value": {
+   "ruleIssued": "2025-01-15",
+   "originalComplianceDate": "2025-05-15",
+   "rescissionAnnounced": "2025-05-13",
+   "replacement": "BIS said a replacement would come later"
+  },
+  "unit": "object",
+  "asOf": "2025-05-13",
+  "note": "Press release states no replacement defined at that time; whether a replacement was issued by Dec 2026 not checked.",
+  "sources": [
+   {
+    "name": "BIS press release on rescission",
+    "url": "https://www.bis.gov/press-release/department-commerce-rescinds-biden-era-artificial-intelligence-diffusion-rule-strengthens-chip-related",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 90
+ },
+ {
+  "id": "sanctions.aichip.china_h200_rule",
+  "channel": "sanctions",
+  "labelKo": "중국 대상 H200급 칩 수출 심사 완화",
+  "labelEn": "BIS Jan 2026 rule: case-by-case review for H200-class chips to China",
+  "value": {
+   "announced": "2026-01-13",
+   "effective": "2026-01-15",
+   "reviewPolicy": "case-by-case (from presumption of denial) for chips under TPP 21,000 and DRAM bandwidth under 6,500 GB/s",
+   "cap": "aggregate China/Macau shipments not above 50% of US-customer volume",
+   "tariff": "25% Section 232 on same chips imported for re-export"
+  },
+  "unit": "object",
+  "asOf": "effective 2026-01-15",
+  "note": "From a law-firm summary, not the Federal Register text. Relevance to Korea is indirect (HBM/memory supply chain); no Korea-specific provision verified.",
+  "sources": [
+   {
+    "name": "Willkie Farr & Gallagher alert, Jan 2026",
+    "url": "https://www.willkie.com/publications/2026/01/bis-paves-the-way-for-chip-exports-to-china-while-privileging-domestic-investment",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 60
+ },
+ {
+  "id": "sanctions.korea.legal_basis",
+  "channel": "sanctions",
+  "labelKo": "한국 전략물자 수출통제 법적 근거",
+  "labelEn": "Korea strategic-items export control: legal basis and agencies",
+  "value": {
+   "law": "Foreign Trade Act (Art. 53 criminal penalties) with Public Notice on Export and Import of Strategic Items",
+   "agencies": {
+    "MOTIE": "primary authority",
+    "KOSTI": "dual-use items",
+    "NSSC": "nuclear dual-use",
+    "DAPA": "military end-use"
+   }
+  },
+  "unit": "object",
+  "asOf": "Chambers 2025 edition",
+  "note": "From a law-firm practice guide, not the statute. Note: ministry name MOTIE may have been reorganized; not checked.",
+  "sources": [
+   {
+    "name": "Chambers Sanctions 2025 South Korea",
+    "url": "https://practiceguides.chambers.com/practice-guides/sanctions-2025/south-korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "sanctions.korea.unilateral_basis",
+  "channel": "sanctions",
+  "labelKo": "독자 수출통제 근거 신설",
+  "labelEn": "July 2024 Enforcement Decree amendment enabling autonomous export controls",
+  "value": "July 2024 amendment of Foreign Trade Act Enforcement Decree gave legal basis for independent unilateral controls; no designations made as of the guide's date",
+  "unit": "text",
+  "asOf": "July 2024",
+  "note": "Exact date and later use not verified.",
+  "sources": [
+   {
+    "name": "Chambers Sanctions 2025 South Korea",
+    "url": "https://practiceguides.chambers.com/practice-guides/sanctions-2025/south-korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "sanctions.korea.wassenaar",
+  "channel": "sanctions",
+  "labelKo": "바세나르 체제 참가",
+  "labelEn": "Korea listed as Wassenaar Arrangement participating state",
+  "value": true,
+  "unit": "boolean",
+  "asOf": "page retrieved 2026-12-06",
+  "note": "Official participating-states page lists Republic of Korea (42 states). Year Korea joined not verified.",
+  "sources": [
+   {
+    "name": "Wassenaar Arrangement participating states",
+    "url": "https://www.wassenaar.org/participating-states/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "sanctions.korea.russia_controls_start",
+  "channel": "sanctions",
+  "labelKo": "대러 수출통제 개시",
+  "labelEn": "Korea's export controls on Russia: start",
+  "value": {
+   "decision": "2022-02-28",
+   "belarus": "2022-03-06"
+  },
+  "unit": "object",
+  "asOf": "2022-02-28",
+  "note": "MOFA release confirms the 28 Feb 2022 decision and 6 Mar Belarus follow-on; measures' content not described on that page.",
+  "sources": [
+   {
+    "name": "MOFA Korea release",
+    "url": "https://www.mofa.go.kr/eng/brd/m_5676/view.do?seq=322011",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "sanctions.korea.russia_situational_list",
+  "channel": "sanctions",
+  "labelKo": "대러 상황허가 품목 확대",
+  "labelEn": "Korea Russia/Belarus situational-license item expansions",
+  "value": {
+   "2024-02-24": 682,
+   "2024-09-09": 243,
+   "totalAfter": 1402,
+   "unit": "HS-based items"
+  },
+  "unit": "object",
+  "asOf": "effective 2024-09-09",
+  "note": "Law-firm guide figures; the arithmetic of 1,402 total was stated by the source, not computed. Later expansions not checked.",
+  "sources": [
+   {
+    "name": "Chambers Sanctions 2025 South Korea",
+    "url": "https://practiceguides.chambers.com/practice-guides/sanctions-2025/south-korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "sanctions.un.dprk_resolutions",
+  "channel": "sanctions",
+  "labelKo": "유엔 대북 제재 결의",
+  "labelEn": "UN Security Council DPRK sanctions resolutions",
+  "value": [
+   "1718 (2006)",
+   "1874 (2009)",
+   "2087 (2013)",
+   "2094 (2013)",
+   "2270 (2016)",
+   "2321 (2016)",
+   "2356 (2017)",
+   "2371 (2017)",
+   "2375 (2017)",
+   "2397 (2017)"
+  ],
+  "unit": "list",
+  "asOf": "as listed 2026-12-06",
+  "note": "Also cited in the Mar 2024 draft: 2664 (2022) for humanitarian carve-out. 2356 is cited only for designations.",
+  "sources": [
+   {
+    "name": "UN Security Council 1718 Committee page",
+    "url": "https://main.un.org/securitycouncil/en/sanctions/1718",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "sanctions.un.panel_end",
+  "channel": "sanctions",
+  "labelKo": "유엔 전문가패널 종료",
+  "labelEn": "End of UN 1718 Panel of Experts",
+  "value": {
+   "mandateEnded": "2024-04-30",
+   "vetoMonthDay": "March 28 (2024)",
+   "vote": "13 in favour, 1 against (Russia), 1 abstention (China)",
+   "established": "Res. 1874 (2009)"
+  },
+  "unit": "object",
+  "asOf": "2024-04-30",
+  "note": "1718 Committee itself remains. UN press page does not state the date; veto date comes from 38 North's reference to 'March 28'.",
+  "sources": [
+   {
+    "name": "UN Security Council 1718 Committee page",
+    "url": "https://main.un.org/securitycouncil/en/sanctions/1718",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "UN press release SC/15648",
+    "url": "https://press.un.org/en/2024/sc15648.doc.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "38 North, UN Panel of Experts: The Final Act",
+    "url": "https://www.38north.org/2024/04/un-panel-of-experts-the-final-act/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "sanctions.korea.autonomous_nk_rounds",
+  "channel": "sanctions",
+  "labelKo": "대북 독자제재 지정",
+  "labelEn": "Korea autonomous North Korea designation rounds",
+  "value": [
+   "2024-04-02",
+   "2024-05-24",
+   "2024-07-01",
+   "2024-07-18",
+   "2024-12-19",
+   "2025-04-10"
+  ],
+  "unit": "list",
+  "asOf": "through 2025-04-10",
+  "note": "Dates only, from a law-firm guide; individual/entity counts and any designations after Apr 2025 were not found. 2024-12-26: announced intent to sanction overseas DPRK IT workers.",
+  "sources": [
+   {
+    "name": "Chambers Sanctions 2025 South Korea",
+    "url": "https://practiceguides.chambers.com/practice-guides/sanctions-2025/south-korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "sanctions.korea.autonomous_nk_total",
+  "channel": "sanctions",
+  "labelKo": "대북 독자제재 누적 수",
+  "labelEn": "Cumulative count of Korea's autonomous DPRK designations",
+  "value": null,
+  "unit": "count",
+  "asOf": "n/a",
+  "note": "No official cumulative count found; MOFA list not opened.",
+  "sources": [
+   {
+    "name": "Chambers Sanctions 2025 South Korea",
+    "url": "https://practiceguides.chambers.com/practice-guides/sanctions-2025/south-korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 30
+ },
+ {
+  "id": "sanctions.russia.us_designation_korean_national",
+  "channel": "sanctions",
+  "labelKo": "미국 대러 제재 한국인 지정",
+  "labelEn": "OFAC designation of a Korean national for AK Microtech procurement",
+  "value": {
+   "date": "2023-12-12",
+   "target": "South Korean national surnamed Lee",
+   "role": "procurement agent for Russia's AK Microtech"
+  },
+  "unit": "object",
+  "asOf": "2023-12-12",
+  "note": "From Korea Times, not the OFAC notice. Only secondary-sanctions touch on a Korean found; no Korean company-level US/EU designation found in this session.",
+  "sources": [
+   {
+    "name": "Korea Times, 13 Dec 2023",
+    "url": "https://www.koreatimes.co.kr/amp/foreignaffairs/20231213/s-korean-national-included-in-latest-us-sanctions-against-russias-war-efforts",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "sanctions.russia.eu_secondary_korea",
+  "channel": "sanctions",
+  "labelKo": "EU 제재 패키지 중 한국 기업 포함",
+  "labelEn": "EU packages naming Korean firms",
+  "value": null,
+  "unit": "n/a",
+  "asOf": "n/a",
+  "note": "Not searched on EUR-Lex; unverified.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 90
+ },
+ {
+  "id": "sanctions.china.hanwha_countermeasures",
+  "channel": "sanctions",
+  "labelKo": "중국의 한화오션 미국 자회사 제재",
+  "labelEn": "China countermeasures on five US subsidiaries of Hanwha Ocean",
+  "value": {
+   "imposed": "2025-10-14",
+   "announcedPage": "2025-10-16",
+   "suspended": "2025-11-10 for one year",
+   "entities": [
+    "Hanwha Shipping LLC",
+    "Hanwha Philly Shipyard Inc.",
+    "Hanwha Ocean USA International LLC",
+    "Hanwha Shipping Holdings LLC",
+    "HS USA Holdings Corp"
+   ]
+  },
+  "unit": "object",
+  "asOf": "suspended to ~2026-11-10",
+  "note": "MOFCOM page says transactions with them were prohibited. The suspension lapse/extension after 2026-11-10 was not verified. Not an unreliable-entity-list action as far as opened sources say.",
+  "sources": [
+   {
+    "name": "MOFCOM spokesperson remarks (Oct 2025)",
+    "url": "https://english.mofcom.gov.cn/News/SpokesmansRemarks/art/2025/art_2cddc339e4ed426c93b3bbb6543d9d2e.html",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "People's Daily, suspension (10 Nov 2025)",
+    "url": "https://en.people.cn/n3/2025/1110/c90000-20388636.html",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "sanctions.china.rare_earth_suspension",
+  "channel": "sanctions",
+  "labelKo": "중국 희토류·핵심광물 통제 유예",
+  "labelEn": "China suspension of Oct 2025 critical-minerals export-control announcements",
+  "value": {
+   "announcements": "55, 56, 57, 58, 61, 62 (2025)",
+   "firstSuspension": "2025-11-07 to 2026-11-10",
+   "extension": "2026-11-11 to 2027-01-10"
+  },
+  "unit": "object",
+  "asOf": "to 2027-01-10",
+  "note": "Extension per Thomson Reuters regulatory note (Nov 2026). Effect on Korean firms specifically not verified.",
+  "sources": [
+   {
+    "name": "Pillsbury summary",
+    "url": "https://pillsburylaw.com/en/news-and-insights/china-suspends-export-controls-certain-critical-minerals-related-items.html",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Thomson Reuters ONESOURCE regulatory insights, Nov 2026",
+    "url": "https://www.thomsonreuters.com/en-us/help/onesource-global-trade/regulatory-insights/2026/november-9th/china-extends-rare-earth-export-controls-2027",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "sanctions.china.ga_ge_graphite",
+  "channel": "sanctions",
+  "labelKo": "갈륨·게르마늄·흑연 대미 통제",
+  "labelEn": "China gallium/germanium/antimony/graphite measures (Announcement 46 of 2024)",
+  "value": {
+   "article2Suspended": "2025-11-09 to 2026-11-27",
+   "article1": "ban on dual-use exports to US military end users stays"
+  },
+  "unit": "object",
+  "asOf": "to 2026-11-27",
+  "note": "Targets US; Korea-specific impact and original Dec 2024 text not opened. Post-Nov 2026 status not verified.",
+  "sources": [
+   {
+    "name": "Pillsbury summary",
+    "url": "https://pillsburylaw.com/en/news-and-insights/china-suspends-export-controls-certain-critical-minerals-related-items.html",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "sanctions.china.korea_impact_minerals",
+  "channel": "sanctions",
+  "labelKo": "중국 광물 통제의 한국 기업 영향",
+  "labelEn": "Quantified effect of China mineral controls on Korean firms",
+  "value": null,
+  "unit": "n/a",
+  "asOf": "n/a",
+  "note": "No Korea-specific impact data found in opened sources.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 60
+ },
+ {
+  "id": "sanctions.us.outbound_coins",
+  "channel": "sanctions",
+  "labelKo": "미국 해외투자 제한(COINS법)",
+  "labelEn": "US outbound investment: COINS Act in FY2026 NDAA",
+  "value": {
+   "signed": "2025-12-18",
+   "appliesTo": "US persons",
+   "countries": "China incl. HK/Macau, Cuba, Iran, North Korea, Russia, Venezuela (Maduro regime)",
+   "implementingRegsDue": "within 450 days (~Mar 2027)",
+   "existingProgramEffective": "2025-01-02"
+  },
+  "unit": "object",
+  "asOf": "2025-12-18",
+  "note": "Applies to US persons, not Korean investors directly; Korean exposure is via US-person co-investors/LPs. January 2, 2025 date appears in search titles only.",
+  "sources": [
+   {
+    "name": "Baker McKenzie Sanctions News",
+    "url": "https://foreigninvestment.bakermckenzie.com/2026/01/19/president-trump-signs-coins-act-codifying-and-expanding-outbound-investment-regulations/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "sanctions.us.affiliates_rule",
+  "channel": "sanctions",
+  "labelKo": "BIS 50% 계열사 규칙",
+  "labelEn": "BIS affiliates (50%) rule affecting Korean subsidiaries",
+  "value": null,
+  "unit": "n/a",
+  "asOf": "n/a",
+  "note": "Not searched.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 60
+ }
+]

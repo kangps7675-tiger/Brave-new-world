@@ -1,0 +1,676 @@
+[
+ {
+  "id": "diplomacy.fta.in_force_count",
+  "channel": "diplomacy",
+  "labelKo": "발효 중 FTA 수 (포털 게재 항목)",
+  "labelEn": "FTA entries listed as in force on MOTIR portal",
+  "value": 23,
+  "unit": "entries",
+  "asOf": "page as retrieved 2026-12-06",
+  "note": "Portal lists 23 entries under 'in force' covering 22 partner countries/blocs plus a separate Singapore digital partnership agreement; counting convention (e.g. 'N FTAs with M countries') is not stated on the page.",
+  "sources": [
+   {
+    "name": "MOTIR FTA portal (fta.motir.go.kr) main page",
+    "url": "https://fta.motir.go.kr/ftamain/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.fta.partners_in_force",
+  "channel": "diplomacy",
+  "labelKo": "발효 중 FTA 상대국/권역",
+  "labelEn": "FTA partners in force",
+  "value": [
+   "Chile",
+   "Singapore (FTA)",
+   "EFTA",
+   "ASEAN",
+   "India (CEPA)",
+   "Peru",
+   "United States",
+   "Turkiye",
+   "Australia",
+   "Canada",
+   "EU",
+   "China",
+   "New Zealand",
+   "Vietnam",
+   "Colombia",
+   "UK",
+   "Central America",
+   "Israel",
+   "Cambodia",
+   "Indonesia (CEPA)",
+   "Singapore (DPA)",
+   "Philippines",
+   "UAE (CEPA)"
+  ],
+  "unit": "list",
+  "asOf": "page as retrieved 2026-12-06",
+  "note": "Names only; the portal main page gives no entry-into-force dates. RCEP and the Korea-Ecuador/other pending deals do not appear in this list as captured.",
+  "sources": [
+   {
+    "name": "MOTIR FTA portal (fta.motir.go.kr) main page",
+    "url": "https://fta.motir.go.kr/ftamain/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.fta.entry_into_force_dates",
+  "channel": "diplomacy",
+  "labelKo": "FTA별 발효일",
+  "labelEn": "FTA entry-into-force dates",
+  "value": null,
+  "unit": "dates",
+  "asOf": "n/a",
+  "note": "Not available on the portal page opened; not filled from memory.",
+  "sources": [
+   {
+    "name": "MOTIR FTA portal (fta.motir.go.kr) main page",
+    "url": "https://fta.motir.go.kr/ftamain/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.fta.trade_coverage_share",
+  "channel": "diplomacy",
+  "labelKo": "FTA 교역 비중(공식 발표)",
+  "labelEn": "Share of trade covered by FTAs (official)",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "No official figure found in sources opened.",
+  "sources": [
+   {
+    "name": "MOTIR FTA portal (fta.motir.go.kr) main page",
+    "url": "https://fta.motir.go.kr/ftamain/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.rcep.status",
+  "channel": "diplomacy",
+  "labelKo": "RCEP 가입/발효 상태",
+  "labelEn": "RCEP status for Korea",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "Search results surfaced RCEP articles but none was opened; Korea Times 2022 headline suggests in force for Korea in Feb 2022 but this was not verified.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "diplomacy.cptpp.status",
+  "channel": "diplomacy",
+  "labelKo": "CPTPP 가입 신청 상태",
+  "labelEn": "CPTPP application status",
+  "value": {
+   "applied": false,
+   "decision": "President Lee ordered no application this year",
+   "decisionDate": "2026-10-08"
+  },
+  "unit": "object",
+  "asOf": "2026-10-08",
+  "note": "Korea Times reports the order followed a 6 Oct Cabinet discussion and farm/fishery sector opposition; Korea has not applied as of that report. Secondary source only.",
+  "sources": [
+   {
+    "name": "Korea Times",
+    "url": "https://www.koreatimes.co.kr/southkorea/20261008/lee-orders-korea-not-to-apply-for-cptpp-membership-this-year",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 60
+ },
+ {
+  "id": "diplomacy.multilateral.g20_oecd_apec_wto",
+  "channel": "diplomacy",
+  "labelKo": "G20/OECD/APEC/WTO 회원 여부",
+  "labelEn": "G20, OECD, APEC, WTO membership",
+  "value": null,
+  "unit": "membership",
+  "asOf": "n/a",
+  "note": "WTO, OECD and UN pages opened failed to return membership data; not filled from memory. Context: Korea Times reports a Korea-US-Japan FM meeting on the sidelines of a G20 meeting in Atlanta on 2026-10-30, which shows Korea participates in G20 ministerials but is not a membership source.",
+  "sources": [
+   {
+    "name": "OECD members page (opened, no dates)",
+    "url": "https://www.oecd.org/en/about/members-partners.html",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "WTO members page (opened, no list)",
+    "url": "https://www.wto.org/english/thewto_e/whatis_e/tif_e/org6_e.htm",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "diplomacy.multilateral.asean_plus3",
+  "channel": "diplomacy",
+  "labelKo": "ASEAN+3 참여",
+  "labelEn": "ASEAN+3 participation",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "A Korea Center news headline mentions Lee attending ASEAN+3 and East Asia Summit, but the article was not opened.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "diplomacy.asean.partnership_level",
+  "channel": "diplomacy",
+  "labelKo": "ASEAN 대화관계 수준",
+  "labelEn": "ASEAN-ROK partnership level",
+  "value": {
+   "level": "Comprehensive Strategic Partnership",
+   "dialogueRelationsSince": "1989-11-02"
+  },
+  "unit": "object",
+  "asOf": "page as retrieved 2026-12-06",
+  "note": "ASEAN site lists a 2026 joint statement establishing the CSP (upgrade from 2010 Strategic Partnership); exact date of the statement not given on the page.",
+  "sources": [
+   {
+    "name": "ASEAN Secretariat: ASEAN-ROK",
+    "url": "https://asean.org/republic-of-korea/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 180
+ },
+ {
+  "id": "diplomacy.unsc.term_2024_2025",
+  "channel": "diplomacy",
+  "labelKo": "유엔 안보리 비상임이사국 임기(2024-25)",
+  "labelEn": "UN Security Council non-permanent term",
+  "value": {
+   "ended": true,
+   "endMonth": "2025-12"
+  },
+  "unit": "object",
+  "asOf": "2026-01",
+  "note": "UN News says Korea's term ended December 2025; Korea is not among the 2026 members (Bahrain, Colombia, DRC, Latvia, Liberia joined). Start year not stated in the page.",
+  "sources": [
+   {
+    "name": "UN News: Security Council new faces (Jan 2026)",
+    "url": "https://news.un.org/en/story/2026/01/1166697",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "diplomacy.un.dues_share",
+  "channel": "diplomacy",
+  "labelKo": "유엔 정규예산 분담률",
+  "labelEn": "UN regular budget assessment share",
+  "value": 2.349,
+  "unit": "%",
+  "asOf": "scale for 2025-2027",
+  "note": "Per GA resolution 79/249 as reported from a stored copy of the document.",
+  "sources": [
+   {
+    "name": "UN GA resolution A/RES/79/249",
+    "url": "https://digitallibrary.un.org/record/4071844/files/A_RES_79_249-EN.pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "diplomacy.nato.ip4",
+  "channel": "diplomacy",
+  "labelKo": "NATO 인태 4개 파트너(IP4) 참여",
+  "labelEn": "NATO Indo-Pacific partner (IP4) participation",
+  "value": {
+   "ip4Member": true,
+   "summitsAttended": [
+    "2022 Madrid",
+    "2023 Vilnius",
+    "2024 Washington"
+   ],
+   "itpp": "2023-07",
+   "natoMission": "2022-11",
+   "militaryStaffTalks": "2026-06-24"
+  },
+  "unit": "object",
+  "asOf": "NATO page updated 2026-07-01",
+  "note": "NATO page lists no 2025 summit attendance; not stated either way.",
+  "sources": [
+   {
+    "name": "NATO: Relations with the Republic of Korea",
+    "url": "https://www.nato.int/en/what-we-do/partnerships-and-cooperation/relations-with-the-republic-of-korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 180
+ },
+ {
+  "id": "diplomacy.multilateral.ipef_quad_aukus",
+  "channel": "diplomacy",
+  "labelKo": "IPEF·쿼드·오커스 필러2 입장",
+  "labelEn": "IPEF participation; Quad and AUKUS Pillar II position",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "Search returned only 2024 reporting that Korea discussed AUKUS Pillar II cooperation; nothing opened for 2026 status.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "diplomacy.us.jfs_2025",
+  "channel": "diplomacy",
+  "labelKo": "한미 공동팩트시트",
+  "labelEn": "Korea-US Joint Fact Sheet on Trump-Lee meeting",
+  "value": {
+   "date": "2025-11-13",
+   "title": "Joint Fact Sheet on President Donald J. Trump's Meeting with President Lee Jae Myung",
+   "headlines": [
+    "Korea investment: $150B shipbuilding + $200B additional via planned MOU, with annual USD funding cap of $20B",
+    "US tariff on Korean goods set at higher of KORUS/MFN or 15%; Section 232 autos/parts/timber capped at 15%; pharma no higher than 15%",
+    "Korea plans defense spending at 3.5% of GDP and $25B US equipment purchases by 2030; $33B support for USFK",
+    "US approves Korea building nuclear-powered attack submarines"
+   ]
+  },
+  "unit": "object",
+  "asOf": "2025-11-13",
+  "note": "Headline summary from White House page; page metadata shows publication 2025-11-14.",
+  "sources": [
+   {
+    "name": "White House Joint Fact Sheet",
+    "url": "https://www.whitehouse.gov/fact-sheets/2025/11/joint-fact-sheet-on-president-donald-j-trumps-meeting-with-president-lee-jae-myung/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.us.latest_summit_2026",
+  "channel": "diplomacy",
+  "labelKo": "한미 최근 정상회담(2026)",
+  "labelEn": "Latest Korea-US summit",
+  "value": {
+   "date": "2026-09-22",
+   "venue": "New York, UNGA sidelines",
+   "jointDocument": "none reported",
+   "topics": "strategic investment progress; wartime OPCON transfer; nuclear-sub fuel, enrichment/reprocessing and shipbuilding talks; restart of NK-US dialogue"
+  },
+  "unit": "object",
+  "asOf": "2026-09-22",
+  "note": "Roughly 30-minute meeting at a Trump-hosted reception. Article does not mention a joint statement. Search results also hint at a July 2026 contact and a later one; not opened, so 'latest' is as of sources opened.",
+  "sources": [
+   {
+    "name": "Asia Economy (English)",
+    "url": "https://view.asiae.co.kr/en/article/2026092400520806306",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "diplomacy.us.vice_fm_2026_05",
+  "channel": "diplomacy",
+  "labelKo": "한미 외교차관 협의",
+  "labelEn": "Korea-US Vice Foreign Ministers' meeting",
+  "value": {
+   "date": "2026-05-20",
+   "summary": "Alliance called linchpin; investment consultations proceeding; kick-off meeting planned; Hormuz navigation and critical minerals discussed"
+  },
+  "unit": "object",
+  "asOf": "2026-05-21 release",
+  "note": "MOFA readout; refers to the Joint Fact Sheet without reproducing it.",
+  "sources": [
+   {
+    "name": "MOFA ROK press release",
+    "url": "https://www.mofa.go.kr/eng/brd/m_5676/view.do?seq=323332",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.cn.latest_summit",
+  "channel": "diplomacy",
+  "labelKo": "한중 최근 정상회담",
+  "labelEn": "Latest Korea-China summit",
+  "value": {
+   "date": "2026-11-18",
+   "venue": "Shenzhen",
+   "prior": [
+    "2025-11 Gyeongju",
+    "2026-01 Beijing"
+   ],
+   "documentsSigned": "none mentioned",
+   "items": [
+    "pandas to Korea",
+    "phased film co-production and content exchange",
+    "continue entry/exit facilitation; exchanges aim to recover 13 million (2016 level)",
+    "services and investment FTA negotiations concluded (referred to as basis)",
+    "Yellow Sea, Korean nationals' rights, independence sites raised",
+    "35th anniversary of ties in 2027"
+   ]
+  },
+  "unit": "object",
+  "asOf": "2026-11-18",
+  "note": "35-minute meeting; third Lee-Xi summit. Korea.kr is a government portal summary, not the joint text.",
+  "sources": [
+   {
+    "name": "Korea.kr (government news portal)",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976000",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "diplomacy.cn.visa_measures",
+  "channel": "diplomacy",
+  "labelKo": "중국 무비자 조치",
+  "labelEn": "China visa-free entry for Koreans",
+  "value": {
+   "extendedThrough": "2028-12-31",
+   "maxStayDays": 30,
+   "announced": "2026-12-01",
+   "countriesCovered": 49
+  },
+  "unit": "object",
+  "asOf": "2026-12-01",
+  "note": "Announced by Chinese MFA spokesperson. Page does not report a reciprocal Korean visa-free measure for Chinese visitors. Secondary source.",
+  "sources": [
+   {
+    "name": "Korea Times",
+    "url": "https://www.koreatimes.co.kr/foreignaffairs/20261201/china-extends-visa-free-entry-for-s-korean-visitors-through-2028",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "diplomacy.cn.trade_measures",
+  "channel": "diplomacy",
+  "labelKo": "한중 무역 조치",
+  "labelEn": "Korea-China trade measures",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "Only a reference to concluded FTA services/investment talks found; no tariff or export-control measures verified. Hallyu-ban easing not confirmed.",
+  "sources": [
+   {
+    "name": "Korea.kr",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148976000",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 60
+ },
+ {
+  "id": "diplomacy.jp.latest_summit",
+  "channel": "diplomacy",
+  "labelKo": "한일 최근 정상회담",
+  "labelEn": "Latest Korea-Japan summit",
+  "value": {
+   "date": "2026-11-17",
+   "venue": "Manila (ASEAN-related summits sidelines)",
+   "documentsSigned": "none reported",
+   "agreed": [
+    "cooperation on supply chains and energy security amid Middle East energy crisis",
+    "strategic communication on Northeast Asia",
+    "next shuttle meeting in Japan, January 2027"
+   ],
+   "openIssues": "Lee referred to 'difficult issues' without naming them"
+  },
+  "unit": "object",
+  "asOf": "2026-11-17",
+  "note": "Prior meetings: Nara Jan 2026; Andong 2026-05-19.",
+  "sources": [
+   {
+    "name": "Korea.kr",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148975934",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "diplomacy.jp.andong_summit_2026_05",
+  "channel": "diplomacy",
+  "labelKo": "한일 안동 정상회담",
+  "labelEn": "Korea-Japan summit in Andong",
+  "value": {
+   "date": "2026-05-19",
+   "documents": "Memorandum of Cooperation on Countering Organized Fraud signed",
+   "topics": [
+    "Hormuz navigation",
+    "energy stockpiling and LNG/crude swaps",
+    "critical minerals",
+    "AI/economic security",
+    "first vice-ministerial security dialogue",
+    "DPRK nuclear/missiles and abductions"
+   ]
+  },
+  "unit": "object",
+  "asOf": "2026-05-19",
+  "note": "Japanese government's provisional translation of PM remarks only; Korean-side text not opened. Abductions issue listed as unresolved on Japan's side.",
+  "sources": [
+   {
+    "name": "Japan PMO (kantei)",
+    "url": "https://japan.kantei.go.jp/105/actions/202605/19korea2.html",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.jp.open_issues",
+  "channel": "diplomacy",
+  "labelKo": "한일 현안(공식 문서상)",
+  "labelEn": "Korea-Japan open issues in official statements",
+  "value": null,
+  "unit": "issues",
+  "asOf": "n/a",
+  "note": "No named bilateral disputes (history, Dokdo, Fukushima etc.) appear in the pages opened; do not infer.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.ru.status",
+  "channel": "diplomacy",
+  "labelKo": "한러 관계 현황",
+  "labelEn": "Korea-Russia relations status",
+  "value": {
+   "statement": "Russian Deputy FM Rudenko says Moscow would welcome Korean normalization steps, blames Korea's sanctions participation",
+   "date": "2026-10-20",
+   "directFlights": "not resumed; Rudenko: too early to say",
+   "diplomaticRank": "not stated"
+  },
+  "unit": "object",
+  "asOf": "2026-10-20",
+  "note": "Reported by Seoul Shinmun citing Russian statements; one-sided view. Trade figures and Korean-side measures not obtained. Korea Times 2026-10-08 headline on strict export-control enforcement to Russia was not opened.",
+  "sources": [
+   {
+    "name": "Seoul Shinmun",
+    "url": "https://m.seoul.co.kr/news/international/2026/10/20/20261020500329",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "diplomacy.ru.trade_shipping",
+  "channel": "diplomacy",
+  "labelKo": "한러 교역·해운·항공 조치",
+  "labelEn": "Korea-Russia trade, shipping, flights",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "No figures or sanction details verified; no ship-link information found.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 60
+ },
+ {
+  "id": "diplomacy.kp.policy_line",
+  "channel": "diplomacy",
+  "labelKo": "현 정부 대북정책 기조",
+  "labelEn": "Government North Korea policy lines",
+  "value": {
+   "goal": "peaceful coexistence (replacing deterrence/pressure)",
+   "framing": "'peaceful two states', accepts DPRK system, no absorption",
+   "denuclearization": "'END' strategy (halt, reduce, dismantle)",
+   "measures": [
+    "stopped leafleting and loudspeakers",
+    "NK human rights report halted",
+    "unification ministry staffing restored to 600",
+    "inter-Korean cooperation fund about 1.1 trillion won"
+   ]
+  },
+  "unit": "object",
+  "asOf": "2026-05-18",
+  "note": "From press coverage of the 2026 Unification White Paper; the white paper itself was not opened.",
+  "sources": [
+   {
+    "name": "Money Today",
+    "url": "https://www.mt.co.kr/politics/2026/05/18/2026051810345863917",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.kp.channels_status",
+  "channel": "diplomacy",
+  "labelKo": "남북 연락채널 현황",
+  "labelEn": "Inter-Korean communication channels status",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "Article opened states relations were fully severed when the government took office (June 2025) but says nothing on hotline status now.",
+  "sources": [
+   {
+    "name": "Money Today",
+    "url": "https://www.mt.co.kr/politics/2026/05/18/2026051810345863917",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 30
+ },
+ {
+  "id": "diplomacy.network.diplomatic_relations",
+  "channel": "diplomacy",
+  "labelKo": "수교국 수",
+  "labelEn": "Countries with diplomatic relations",
+  "value": null,
+  "unit": "countries",
+  "asOf": "n/a",
+  "note": "MOFA pages failed (robots) or lacked the figure.",
+  "sources": [
+   {
+    "name": "MOFA ROK",
+    "url": "https://www.mofa.go.kr/eng/wpge/m_5474/contents.do",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "diplomacy.network.embassies",
+  "channel": "diplomacy",
+  "labelKo": "재외공관(대사관) 수",
+  "labelEn": "Number of embassies",
+  "value": null,
+  "unit": "missions",
+  "asOf": "n/a",
+  "note": "Not obtained.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "diplomacy.tri.kus_japan_fm",
+  "channel": "diplomacy",
+  "labelKo": "한미일 외교장관회의",
+  "labelEn": "Korea-US-Japan foreign ministers meeting",
+  "value": {
+   "date": "2026-10-30",
+   "venue": "Atlanta, G20 sidelines",
+   "participants": "Cho Hyun, Rubio, Motegi",
+   "headlines": [
+    "complete denuclearization of NK and UNSC resolutions",
+    "MSMT sanctions monitoring praised",
+    "Taiwan Strait stability",
+    "memorandum on Trilateral Arctic Pacific Partnership"
+   ]
+  },
+  "unit": "object",
+  "asOf": "2026-10-30",
+  "note": "Secondary report. Trilateral FM meeting in Manila on 2026-07-22 also appeared in search (UPI/State Dept) but was not opened.",
+  "sources": [
+   {
+    "name": "Korea Times",
+    "url": "https://www.koreatimes.co.kr/foreignaffairs/20261031/s-korean-us-japanese-fms-reaffirm-resolute-commitment-to-complete-denuclearization-of-nk",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 60
+ },
+ {
+  "id": "diplomacy.tri.cjk_summit",
+  "channel": "diplomacy",
+  "labelKo": "한중일 정상회의 현황",
+  "labelEn": "Korea-China-Japan trilateral summit status",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "Search did not return an opened source on the next/last trilateral summit.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 90
+ },
+ {
+  "id": "diplomacy.tri.kus_japan_australia",
+  "channel": "diplomacy",
+  "labelKo": "한미일호 등 소다자",
+  "labelEn": "Korea-US-Japan-Australia minilateral",
+  "value": null,
+  "unit": "status",
+  "asOf": "n/a",
+  "note": "Not researched in sources opened.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ }
+]
