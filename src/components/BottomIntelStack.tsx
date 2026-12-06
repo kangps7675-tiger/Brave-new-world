@@ -1,6 +1,6 @@
 "use client";
 
-import { flashVerdictBasis, flashVerdictLabel, flashVerdictNote } from "@/lib/news/flashVerdict";
+import { flashVerdictBasis, flashVerdictLabel, flashVerdictNote, flashVerdictTitle } from "@/lib/news/flashVerdict";
 import {
   createContext,
   forwardRef,
@@ -257,9 +257,11 @@ const HERO_STATUS_LABELS: Record<
   HeroBreakingItem["heroStatus"],
   { ko: string; en: string }
 > = {
-  confirmed: { ko: "확인됨", en: "Confirmed" },
+  // 판정(확인·유력·자료 없음)이 없는 옛 스냅샷의 대체 표기 — 같은 단어를 쓴다.
+  // heroStatus 의 unverified 는 "독립 보도 없이 국영·당사자 발표뿐"이라는 뜻이라 자료 없음과 같은 칸이다.
+  confirmed: { ko: "확인", en: "Confirmed" },
   breaking: { ko: "속보", en: "Breaking" },
-  unverified: { ko: "미확인", en: "Unverified" },
+  unverified: { ko: "자료 없음", en: "No source" },
 };
 
 const ECONOMY_HERO_STATUS_LABELS: Record<
@@ -268,7 +270,7 @@ const ECONOMY_HERO_STATUS_LABELS: Record<
 > = {
   confirmed: { ko: "시장 반영", en: "Priced in" },
   breaking: { ko: "속보", en: "Breaking" },
-  unverified: { ko: "미확인", en: "Unverified" },
+  unverified: { ko: "자료 없음", en: "No source" },
 };
 
 function heroStatusLabel(
@@ -699,7 +701,7 @@ function HeroHeadlineBanner({
           <span
             title={
               !economy && hero.verdict
-                ? flashVerdictBasis(hero.verdict, lang === "en" ? "en" : "ko")
+                ? flashVerdictTitle(hero.verdict, lang === "en" ? "en" : "ko")
                 : undefined
             }
             className={`shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold uppercase tracking-wide ${heroBadgeClass(hero.heroStatus, economy)}`}

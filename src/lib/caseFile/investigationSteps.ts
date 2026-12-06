@@ -41,7 +41,7 @@ export const INVESTIGATION_STEPS: Array<{
     id: "split",
     ko: "가르기",
     en: "Split",
-    hintKo: "확인됨 / 못 함",
+    hintKo: "확인 / 확인 못함",
     hintEn: "Confirmed / not",
   },
 ];

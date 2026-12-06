@@ -156,11 +156,117 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
 const LABELS: Record<FlashVerdict, { ko: string; en: string }> = {
   confirmed: { ko: "확인", en: "Confirmed" },
   likely: { ko: "유력", en: "Likely" },
-  nodata: { ko: "자료 없음", en: "No source" },
+  nodata: { ko: "자료 없음", en: "No data" },
+};
+
+/**
+ * 세 칸을 한자리에 둔다. 화면은 언제나 이 순서(확인 → 유력 → 자료 없음)로 늘어놓는다.
+ * 범례·필터·툴팁이 이 배열을 돌면 세 칸을 빠뜨리지 않는다.
+ */
+export const FLASH_VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "nodata"] as const;
+
+/**
+ * 판정의 결 — 색을 고를 때 쓰는 이름.
+ * 확인은 초록(ok), 유력은 호박(warn), 자료 없음은 회색(muted).
+ * 배지·양피지 칩·범례가 모두 이 대응을 따른다 (색만 보고 판정을 읽지 않게, 색과 단어를 함께 쓴다).
+ */
+export type FlashVerdictTone = "ok" | "warn" | "muted";
+
+export const FLASH_VERDICT_TONE: Record<FlashVerdict, FlashVerdictTone> = {
+  confirmed: "ok",
+  likely: "warn",
+  nodata: "muted",
+};
+
+/** 양피지 칩 잉크 — 사건 파일·지도 콜아웃이 같은 색을 쓴다 */
+export const FLASH_VERDICT_INK: Record<
+  FlashVerdict,
+  { bg: string; fg: string; dot: string }
+> = {
+  confirmed: { bg: "#1F4630", fg: "#F2EFE6", dot: "#2F7A50" },
+  likely: { bg: "#8A5A12", fg: "#FBF3E2", dot: "#B87A1E" },
+  nodata: { bg: "#6B6459", fg: "#F2EFE6", dot: "#8A8275" },
 };
 
 export function flashVerdictLabel(verdict: FlashVerdict, lang: "ko" | "en"): string {
   return LABELS[verdict][lang];
+}
+
+/**
+ * 한 줄 뜻 — 이 칸이 무엇을 세었는지 말한다. 툴팁·범례가 쓴다.
+ * '얼마나 진실인가'가 아니라 '독립 매체 몇 곳이 받쳐 주나'라는 것을 문장 안에서 다시 말한다.
+ */
+export function flashVerdictHint(verdict: FlashVerdict, lang: "ko" | "en"): string {
+  if (lang === "en") {
+    switch (verdict) {
+      case "confirmed":
+        return "Two or more independent outlets reported it, at least one tier-1.";
+      case "likely":
+        return "One independent outlet so far, not yet backed by another.";
+      case "nodata":
+        return "No independent report — state or party statements only.";
+    }
+  }
+  switch (verdict) {
+    case "confirmed":
+      return "서로 다른 독립 매체 2곳 이상이 보도했고, 그 중 하나는 1등급입니다.";
+    case "likely":
+      return "독립 매체 1곳만 보도했습니다. 다른 곳이 아직 받쳐 주지 않습니다.";
+    case "nodata":
+      return "독립 보도가 없습니다. 국영·당사자 발표뿐입니다.";
+  }
+}
+
+/**
+ * 범례에 한 줄로 늘어놓는 짧은 규칙 — "몇 곳이 받쳐 주나"만 남긴다.
+ * 자세한 문장은 flashVerdictHint(툴팁)가 맡는다.
+ */
+export function flashVerdictRule(verdict: FlashVerdict, lang: "ko" | "en"): string {
+  if (lang === "en") {
+    switch (verdict) {
+      case "confirmed":
+        return "2+ independent outlets, one tier-1";
+      case "likely":
+        return "1 independent outlet";
+      case "nodata":
+        return "no independent report";
+    }
+  }
+  switch (verdict) {
+    case "confirmed":
+      return "독립 2곳 이상(1등급 포함)";
+    case "likely":
+      return "독립 1곳";
+    case "nodata":
+      return "독립 보도 없음";
+  }
+}
+
+/**
+ * 범례 한 벌 — 세 칸의 이름·짧은 규칙·결을 같은 순서로 돌려준다.
+ * 화면은 이 배열을 그대로 그려서, 판정 이름과 설명이 화면마다 달라지지 않게 한다.
+ */
+export function flashVerdictLegend(
+  lang: "ko" | "en",
+): ReadonlyArray<{
+  verdict: FlashVerdict;
+  label: string;
+  rule: string;
+  hint: string;
+  tone: FlashVerdictTone;
+}> {
+  return FLASH_VERDICTS.map((verdict) => ({
+    verdict,
+    label: flashVerdictLabel(verdict, lang),
+    rule: flashVerdictRule(verdict, lang),
+    hint: flashVerdictHint(verdict, lang),
+    tone: FLASH_VERDICT_TONE[verdict],
+  }));
+}
+
+/** 배지 툴팁 — 이름과 뜻, 그리고 지금 근거(매체 수·이름). */
+export function flashVerdictTitle(info: FlashVerdictInfo, lang: "ko" | "en"): string {
+  return `${flashVerdictLabel(info.verdict, lang)} — ${flashVerdictHint(info.verdict, lang)} ${flashVerdictBasis(info, lang)}`;
 }
 
 /** 도장 옆에 늘 붙이는 주의 문구. 이 칸이 무엇을 센 것인지 말한다. */

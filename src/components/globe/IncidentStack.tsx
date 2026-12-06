@@ -16,6 +16,8 @@ import type { AisVessel } from "@/data/geoTypes";
 import { useTr } from "@/hooks/useTr";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import { provenanceLines } from "@/lib/provenance";
+import { VERDICT_LABEL as CASE_VERDICT_LABEL } from "@/lib/caseFile/verdict";
+import type { Verdict } from "@/lib/caseFile/types";
 import {
   DESK_HAIRLINE,
   DESK_LABEL,
@@ -51,12 +53,17 @@ type Props = {
   compact?: boolean;
 };
 
-const VERDICT_LABEL = {
-  confirmed: { ko: "확인됨", en: "Confirmed" },
-  partial: { ko: "일부 확인", en: "Partly confirmed" },
-  unconfirmed: { ko: "확인 못 함", en: "Unconfirmed" },
-  refuted: { ko: "반박됨", en: "Refuted" },
-} as const;
+const VERDICT_EN: Record<Verdict, string> = {
+  confirmed: "Confirmed",
+  partial: "Partly confirmed",
+  unconfirmed: "Unconfirmed",
+  refuted: "Refuted",
+};
+
+/** 한국어는 사건 파일(VERDICT_LABEL)과 같은 말을 쓴다 — 화면마다 표기가 갈리지 않게 */
+function verdictText(v: Verdict, en: boolean): string {
+  return en ? VERDICT_EN[v] : CASE_VERDICT_LABEL[v];
+}
 
 function timeLabel(at: number, en: boolean): string {
   const d = new Date(at);
@@ -240,9 +247,7 @@ export function IncidentStack({
                           {it.source === "case" ? (
                             <span className="rounded-sm bg-rose-500/25 px-1 text-rose-100">
                               {en ? "My case" : "내 케이스"}
-                              {it.verdict
-                                ? ` · ${en ? VERDICT_LABEL[it.verdict].en : VERDICT_LABEL[it.verdict].ko}`
-                                : ""}
+                              {it.verdict ? ` · ${verdictText(it.verdict, en)}` : ""}
                             </span>
                           ) : null}
                           {isRead ? (

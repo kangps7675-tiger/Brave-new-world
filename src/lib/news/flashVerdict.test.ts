@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   computeFlashVerdict,
+  FLASH_VERDICT_INK,
+  FLASH_VERDICT_TONE,
+  FLASH_VERDICTS,
   flashVerdictBasis,
+  flashVerdictHint,
   flashVerdictLabel,
+  flashVerdictLegend,
   flashVerdictNote,
+  flashVerdictRule,
+  flashVerdictTitle,
 } from "@/lib/news/flashVerdict";
 
 const item = (
@@ -155,5 +162,51 @@ describe("라벨·근거", () => {
   it("주의 문구는 사실 판정이 아니라고 말한다", () => {
     expect(flashVerdictNote("ko")).toContain("판정은 아닙니다");
     expect(flashVerdictNote("en")).toContain("does not rule on whether it is true");
+  });
+
+  it("영어 이름도 한 벌만 쓴다 — 자료 없음은 No data", () => {
+    expect(flashVerdictLabel("confirmed", "en")).toBe("Confirmed");
+    expect(flashVerdictLabel("likely", "en")).toBe("Likely");
+    expect(flashVerdictLabel("nodata", "en")).toBe("No data");
+  });
+});
+
+describe("범례·툴팁", () => {
+  it("세 칸을 언제나 확인 → 유력 → 자료 없음 순서로 돌려준다", () => {
+    expect(FLASH_VERDICTS).toEqual(["confirmed", "likely", "nodata"]);
+    const legend = flashVerdictLegend("ko");
+    expect(legend.map((t) => t.label)).toEqual(["확인", "유력", "자료 없음"]);
+    expect(legend.map((t) => t.verdict)).toEqual(["confirmed", "likely", "nodata"]);
+  });
+
+  it("한 줄 뜻은 독립 매체를 몇 곳 셌는지로 말한다", () => {
+    expect(flashVerdictHint("confirmed", "ko")).toContain("2곳 이상");
+    expect(flashVerdictHint("likely", "ko")).toContain("1곳");
+    expect(flashVerdictHint("nodata", "ko")).toContain("독립 보도가 없습니다");
+    expect(flashVerdictHint("confirmed", "en")).toContain("Two or more independent outlets");
+  });
+
+  it("범례의 짧은 규칙은 세 칸을 한눈에 가른다", () => {
+    expect(flashVerdictRule("confirmed", "ko")).toBe("독립 2곳 이상(1등급 포함)");
+    expect(flashVerdictRule("likely", "ko")).toBe("독립 1곳");
+    expect(flashVerdictRule("nodata", "ko")).toBe("독립 보도 없음");
+    expect(flashVerdictLegend("ko").map((t) => t.rule)).toEqual([
+      "독립 2곳 이상(1등급 포함)",
+      "독립 1곳",
+      "독립 보도 없음",
+    ]);
+  });
+
+  it("결(색)은 확인 초록 · 유력 호박 · 자료 없음 회색으로 고정한다", () => {
+    expect(FLASH_VERDICT_TONE).toEqual({ confirmed: "ok", likely: "warn", nodata: "muted" });
+    expect(Object.keys(FLASH_VERDICT_INK)).toEqual(["confirmed", "likely", "nodata"]);
+  });
+
+  it("배지 툴팁은 이름·뜻·지금 근거를 한 줄에 담는다", () => {
+    const info = computeFlashVerdict([item("Reuters", 1), item("BBC", 1)]);
+    const title = flashVerdictTitle(info, "ko");
+    expect(title).toMatch(/^확인 — /);
+    expect(title).toContain("2곳");
+    expect(title).toContain("Reuters");
   });
 });

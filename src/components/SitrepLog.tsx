@@ -26,8 +26,8 @@ function verificationPlain(raw: string | null | undefined, en: boolean): string 
   if (!raw) return en ? "unknown" : "미상";
   const key = raw.trim().toLowerCase();
   const map: Record<string, { ko: string; en: string }> = {
-    confirmed: { ko: "확인됨", en: "confirmed" },
-    verified: { ko: "확인됨", en: "confirmed" },
+    confirmed: { ko: "확인", en: "confirmed" },
+    verified: { ko: "확인", en: "confirmed" },
     likely: { ko: "가능성 높음", en: "likely" },
     possible: { ko: "가능", en: "possible" },
     suspected: { ko: "의심", en: "suspected" },

@@ -3,6 +3,7 @@
  * @see docs/retention-markets-roadmap.md
  */
 
+import { flashVerdictLabel } from "@/lib/news/flashVerdict";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { theaterAssetNote, theaterAssetSymbols } from "@/lib/theaterAssets";
 import type { HeroBreakingItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
@@ -72,17 +73,19 @@ export function buildTodayBriefingFromHero(
   const theaterName = THEATER_LABELS[lang][hero.theater];
   const symbols = theaterAssetSymbols(hero.theater).join(" · ");
   const status =
-    hero.heroStatus === "confirmed"
-      ? lang === "en"
-        ? "Confirmed signal"
-        : "확인 신호"
-      : hero.heroStatus === "unverified"
+    hero.verdict != null
+      ? flashVerdictLabel(hero.verdict.verdict, lang)
+      : hero.heroStatus === "confirmed"
         ? lang === "en"
-          ? "Unverified — cross-check map"
-          : "미확인 — 지도 교차 확인"
-        : lang === "en"
-          ? "Breaking"
-          : "속보";
+          ? "Confirmed"
+          : "확인"
+        : hero.heroStatus === "unverified"
+          ? lang === "en"
+            ? "No data — cross-check map"
+            : "자료 없음 — 지도 교차 확인"
+          : lang === "en"
+            ? "Breaking"
+            : "속보";
 
   const line1 =
     lang === "en"

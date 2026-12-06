@@ -405,7 +405,7 @@ export function trackLimitsText(
   const covering = result.gaps.find((g) => g.coversIncident);
   if (covering) {
     parts.push(
-      `사건 시각이 신호 끊김 구간(${covering.minutes}분, ${covering.fromIso.slice(11, 16)}–${covering.toIso.slice(11, 16)} UTC) 안 — 그 시각 위치는 확인 못 함`,
+      `사건 시각이 신호 끊김 구간(${covering.minutes}분, ${covering.fromIso.slice(11, 16)}–${covering.toIso.slice(11, 16)} UTC) 안 — 그 시각 위치는 확인 못함`,
     );
   } else if (result.gaps.length) {
     parts.push(`조회 구간 안 신호 끊김 ${result.gaps.length}회 (최장 ${Math.max(...result.gaps.map((g) => g.minutes))}분)`);

@@ -52,7 +52,7 @@ export function InvestigateChrome({ children }: { children: React.ReactNode }) {
           <li>
             {pick(
               lang,
-              "· 자동 결과는 대부분 「확인 못 함」에서 시작합니다.",
+              "· 자동 결과는 대부분 「확인 못함」에서 시작합니다.",
               "· An automatic result usually starts as “not confirmed”.",
             )}
           </li>
