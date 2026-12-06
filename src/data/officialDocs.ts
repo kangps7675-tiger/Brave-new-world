@@ -111,6 +111,8 @@ export type OfficialDocMeta = {
   relatedTags: string[];
   /** 원문 페이지의 대표 이미지(있을 때만). 권리는 발행 기관에 있다. */
   imageUrl?: string;
+  /** 발행처가 준 초록(SUMMARY). 없으면 비워 둔다 — 우리가 쓰지 않는다. */
+  summary?: string;
   /** 문서에서 가져온 이용 조건 메모 */
   terms: string;
 };

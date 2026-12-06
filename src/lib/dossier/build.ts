@@ -20,6 +20,7 @@ import {
 import type { RelatedArticle } from "@/lib/officialDocs/match";
 import { issuerById, type DocKind, type OfficialDocMeta } from "@/data/officialDocs";
 import type { RelatedReport } from "@/lib/crossCheck/relatedReports";
+import { gazetteLinkLabel, gazetteLinkNote, normalizeGazetteUrl } from "@/lib/gazetteUrl";
 
 const PREVIEW_EXCERPT_MAX = 220;
 
@@ -49,6 +50,8 @@ export type DossierRow = {
   note: string;
   href: string | null;
   hrefLabel: string;
+  /** 같은 문서의 관보 PDF — 링크가 정식 문서 화면일 때 함께 건다 */
+  pdfHref: string | null;
   preview: DossierPreview;
   /** 받아 둔 원문 앞부분. 없으면 null */
   body: string | null;
@@ -110,6 +113,8 @@ export function buildDossierRows(args: {
   return shown.map((slot, i) => {
     const status = dossierStatus(slot.result);
     const article = slot.href ? articles.find((a) => a.url === slot.href) : undefined;
+    // 관보 원문 파일이면 정식 문서 화면으로 올리고, 올릴 수 없으면 "아카이브"라고 부른다
+    const link = slot.href ? linkFields(slot.href, en) : null;
     return {
       id: slot.id,
       n: String(i + 1).padStart(2, "0"),
@@ -119,8 +124,11 @@ export function buildDossierRows(args: {
       statusLabel: en ? DOSSIER_STATUS_LABEL[status].en : DOSSIER_STATUS_LABEL[status].ko,
       result: slot.result,
       note: note(slot, en),
-      href: slot.href,
-      hrefLabel: slot.kind === "pdf" ? (en ? "Open PDF ↗" : "PDF 열기 ↗") : en ? "Open original ↗" : "원문 열기 ↗",
+      href: link?.href ?? null,
+      hrefLabel:
+        link?.linkLabel ??
+        (slot.kind === "pdf" ? (en ? "Open PDF ↗" : "PDF 열기 ↗") : en ? "Open original ↗" : "원문 열기 ↗"),
+      pdfHref: link?.pdfHref ?? null,
       preview: {
         outlet: article?.source ?? outletOf(slot),
         title: article?.title ?? null,
@@ -164,6 +172,14 @@ export type DossierDocRow = {
   href: string;
   kindLabel: string;
   note: string | null;
+  /** 관보 문서가 준 초록(SUMMARY) — 카드 안 외부 링크 위에 그대로 놓는다. 없으면 null */
+  summaryExcerpt?: string | null;
+  /** 링크 이름을 원문 형식에 맞춰 바꿔야 할 때(관보 원문·텍스트 아카이브 등) */
+  linkLabel?: string | null;
+  /** 링크 아래 한 줄 — 서식이 없는 이유, 왜 다른 주소인지 */
+  linkNote?: string | null;
+  /** 같은 문서의 관보 PDF — 링크가 문서 화면일 때 함께 건다 */
+  pdfHref?: string | null;
 };
 
 function issuerNames(doc: OfficialDocMeta, en: boolean): string {
@@ -175,14 +191,35 @@ function issuerNames(doc: OfficialDocMeta, en: boolean): string {
 }
 
 function docRow(doc: OfficialDocMeta, en: boolean, note: string | null): DossierDocRow {
+  const link = linkFields(doc.sourceUrl, en);
   return {
     id: doc.id,
     title: doc.title,
     issuer: issuerNames(doc, en),
     date: doc.publishedAt,
-    href: doc.sourceUrl,
     kindLabel: en ? DOC_KIND_LABEL[doc.kind].en : DOC_KIND_LABEL[doc.kind].ko,
     note,
+    ...link,
+    summaryExcerpt: doc.summary ? clip(doc.summary, 240) : null,
+  };
+}
+
+/**
+ * 원문 주소를 화면에 걸 수 있는 형태로 바꾼다.
+ * 관보·정부 원문(.txt·.htm)이면 정식 문서 화면으로 올리고,
+ * 올릴 수 없는 텍스트 원문은 "아카이브"로 부르게 한다. 그 밖의 주소는 그대로 둔다.
+ */
+function linkFields(
+  href: string,
+  en: boolean,
+): { href: string; linkLabel: string | null; linkNote: string | null; pdfHref: string | null } {
+  const gazette = normalizeGazetteUrl(href);
+  if (!gazette) return { href, linkLabel: null, linkNote: null, pdfHref: null };
+  return {
+    href: gazette.href,
+    linkLabel: gazetteLinkLabel(gazette, en),
+    linkNote: gazetteLinkNote(gazette, en),
+    pdfHref: gazette.pdfUrl && gazette.pdfUrl !== gazette.href ? gazette.pdfUrl : null,
   };
 }
 
@@ -230,9 +267,10 @@ export function buildDossierVault(args: {
       title: slot.id === "report" ? item.title : en ? "PDF referenced by this check" : "대조 칸이 가리킨 PDF",
       issuer: outletOf(slot),
       date: "",
-      href: slot.href,
       kindLabel: en ? "PDF" : "PDF",
       note: en ? "Linked from this check's original." : "이 대조 칸의 원문에서 연결됩니다.",
+      ...linkFields(slot.href, en),
+      summaryExcerpt: clip(slot.body, 240),
     });
   }
   for (const report of reports) {
@@ -241,9 +279,9 @@ export function buildDossierVault(args: {
       title: report.matched ? (en ? "Incident note (PDF)" : "이 사건을 다룬 보고(PDF)") : report.sourceName,
       issuer: report.sourceName,
       date: "",
-      href: report.href,
       kindLabel: report.kind === "pdf" ? "PDF" : en ? "Web" : "웹",
       note: en ? report.noteEn : report.noteKo,
+      ...linkFields(report.href, en),
     });
   }
   for (const doc of docs) {
