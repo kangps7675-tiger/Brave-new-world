@@ -1,0 +1,866 @@
+[
+ {
+  "id": "energy.dep.self_sufficiency.2024",
+  "channel": "energy",
+  "labelKo": "에너지 자급률(국내생산/총에너지공급)",
+  "labelEn": "Energy self-sufficiency (domestic production / total energy supply)",
+  "value": 22.1,
+  "unit": "%",
+  "asOf": "2024",
+  "note": "Reported as IEA/KEEI data via a news article; implied import dependence about 77.9% is my arithmetic, not a published figure. Excluding nuclear, self-sufficiency is 4.6%; 79% of domestic production is nuclear.",
+  "sources": [
+   {
+    "name": "Asia Economy (citing IEA/KEEI)",
+    "url": "https://view.asiae.co.kr/article/2026041310381569714",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.dep.official_import_dependence",
+  "channel": "energy",
+  "labelKo": "에너지 해외의존도(공식 통계)",
+  "labelEn": "Official energy import dependence ratio (KEEI/MOTIE)",
+  "value": null,
+  "unit": "%",
+  "asOf": "2024",
+  "note": "Official KEEI/MOTIE figure not found in any opened page; the MOTIE release opened did not contain it. Commonly cited as 'over 90%' only in a think-tank op-ed (not used as a value).",
+  "sources": [
+   {
+    "name": "Asan Institute op-ed 2026-04-07",
+    "url": "https://asaninst.org/data/file/s1_3/384743494b878df5ef1e458ff8d14113_QCwHuBFJ_14d643977865c14d81def1d5ef62f1fb805ea853.pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.dep.by_fuel",
+  "channel": "energy",
+  "labelKo": "연료별 수입의존도(석유·LNG·석탄·우라늄)",
+  "labelEn": "Import dependence by fuel (oil, LNG, coal, uranium)",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "No opened source gave per-fuel import dependence. Qualitatively all four are almost entirely imported (not stated numerically in opened sources).",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.supply.primary_mix.2024",
+  "channel": "energy",
+  "labelKo": "1차에너지 소비(2024)",
+  "labelEn": "Primary energy consumption by fuel",
+  "value": {
+   "coal": 68.0,
+   "oil": 121.3,
+   "gas": 61.1,
+   "nuclear": 40.2,
+   "renewables_other_est": 18.8
+  },
+  "unit": "million toe",
+  "asOf": "2024",
+  "note": "MOTIE release on 2024 supply and demand; renewables/other is an estimate. Fetched via a stored-copy tool dated 2026-10-27.",
+  "sources": [
+   {
+    "name": "MOTIE press release 2025-05-09, 2024 energy supply-demand",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/170507/view",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.crude.me_share.annual",
+  "channel": "energy",
+  "labelKo": "원유 도입 중 중동 비중(연간)",
+  "labelEn": "Middle East share of crude imports, annual",
+  "value": {
+   "2016": 85,
+   "2017": 81,
+   "2018": 73,
+   "2019": 70,
+   "2023": 72,
+   "2024": 71,
+   "2025": 69
+  },
+  "unit": "% (by import value per article)",
+  "asOf": "2016-2025",
+  "note": "Newsis cites 'trade statistics' without naming the agency, and basis is import value. Not volume. 2025 is stated as 'about 69%'.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-05 (trade statistics)",
+    "url": "https://www.newsis.com/view/NISX20260305_0003536031",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "energy.crude.me_share.2025_volume",
+  "channel": "energy",
+  "labelKo": "중동산 원유 비중 2025(물량)",
+  "labelEn": "Middle East share of crude imports 2025 (volume)",
+  "value": 69.1,
+  "unit": "% of barrels",
+  "asOf": "2025",
+  "note": "710.9 of 1,028.44 million barrels per KNOC Petronet as cited by news. Differs slightly from the value-based 'about 69%'.",
+  "sources": [
+   {
+    "name": "Seoul Shinmun 2026-07-13 (KNOC Petronet)",
+    "url": "https://m.seoul.co.kr/news/2026/07/13/20260713500262",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Newsis 2026-07-08 (KNOC)",
+    "url": "https://mobile.newsis.com/view/NISX20260708_0003700477",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "energy.crude.me_share.2026_ytd",
+  "channel": "energy",
+  "labelKo": "중동산 원유 비중 2026 누적",
+  "labelEn": "Middle East share of crude imports, 2026 year to date",
+  "value": {
+   "Jan-May": 62.8,
+   "Jan-Aug": 61.8
+  },
+  "unit": "% of barrels",
+  "asOf": "2026-01 to 2026-08",
+  "note": "Jan-Aug 61.8% is described as lowest since 1986. Drop reflects the 2026 Hormuz crisis and US crude substitution.",
+  "sources": [
+   {
+    "name": "Newsis 2026-07-08 (KNOC)",
+    "url": "https://mobile.newsis.com/view/NISX20260708_0003700477",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Newstomato (KNOC, Korea Petroleum Association)",
+    "url": "https://www.newstomato.com/readnews.aspx?no=1315639",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "energy.crude.by_origin.2026_ytd",
+  "channel": "energy",
+  "labelKo": "원유 국가·지역별 비중 2026.1-8",
+  "labelEn": "Crude imports by origin, Jan-Aug 2026",
+  "value": {
+   "Saudi Arabia": 29.9,
+   "United States": 20.12,
+   "Americas total": 26.7,
+   "Asia": 5.9,
+   "Africa": 5.6
+  },
+  "unit": "% of barrels",
+  "asOf": "2026-01 to 2026-08",
+  "note": "Iraq, Kuwait, UAE shares not given in the opened page. Cited agencies: KNOC and Korea Petroleum Association.",
+  "sources": [
+   {
+    "name": "Newstomato (KNOC, Korea Petroleum Association)",
+    "url": "https://www.newstomato.com/readnews.aspx?no=1315639",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "energy.crude.top_origins.2025",
+  "channel": "energy",
+  "labelKo": "2025년 원유 도입 상위 5개국",
+  "labelEn": "Top five crude suppliers 2025 (ranking only)",
+  "value": [
+   "Saudi Arabia",
+   "United States",
+   "UAE",
+   "Iraq",
+   "Kuwait"
+  ],
+  "unit": "rank order",
+  "asOf": "2025",
+  "note": "Ranking only; per-country percentages for the latest full year were not found in opened sources.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-05 (trade statistics)",
+    "url": "https://www.newsis.com/view/NISX20260305_0003536031",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "energy.crude.by_origin.2025_full",
+  "channel": "energy",
+  "labelKo": "2025 원유 국가별 비중",
+  "labelEn": "Crude imports by origin country, full-year 2025 (per-country %)",
+  "value": null,
+  "unit": "%",
+  "asOf": "2025",
+  "note": "Per-country shares for Saudi, Iraq, Kuwait, UAE, US not available from an opened source for full-year 2025.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "energy.crude.hormuz_share",
+  "channel": "energy",
+  "labelKo": "원유 중 호르무즈 통과 비중",
+  "labelEn": "Share of Korea's crude imports transiting Hormuz",
+  "value": ">70",
+  "unit": "%",
+  "asOf": "2026 statement",
+  "note": "Defense Ministry said over 70% of Korea's crude passes Hormuz (reported by a newspaper, no underlying dataset seen). An Asan Institute author says 'most' of the ~70% Middle East crude passes Hormuz without a number.",
+  "sources": [
+   {
+    "name": "Digital Daily 2026-11-05 (Defense Ministry statement)",
+    "url": "https://m.ddaily.co.kr/page/view/2026110513221995264",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Asan Institute op-ed 2026-04-07",
+    "url": "https://asaninst.org/data/file/s1_3/384743494b878df5ef1e458ff8d14113_QCwHuBFJ_14d643977865c14d81def1d5ef62f1fb805ea853.pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "energy.lng.total.2025",
+  "channel": "energy",
+  "labelKo": "LNG 수입량 2025",
+  "labelEn": "Korea LNG imports 2025",
+  "value": 46.72,
+  "unit": "million tonnes",
+  "asOf": "2025",
+  "note": "Record; +1% y/y. Trade-press source (MEES), not an official table.",
+  "sources": [
+   {
+    "name": "MEES 2026-01-23",
+    "url": "https://www.mees.com/2026/1/23/news-in-brief/korea-imports-record-lng-for-2025-but-mena-share-down/bdccb3f0-f880-11f0-b03b-9b3be55c6f8a",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.lng.australia.2025",
+  "channel": "energy",
+  "labelKo": "호주산 LNG 2025",
+  "labelEn": "LNG from Australia 2025",
+  "value": {
+   "mt": 14.68,
+   "share_pct": 31.4
+  },
+  "unit": "million tonnes / %",
+  "asOf": "2025",
+  "note": "Top supplier, record; +29% y/y.",
+  "sources": [
+   {
+    "name": "MEES 2026-01-23",
+    "url": "https://www.mees.com/2026/1/23/news-in-brief/korea-imports-record-lng-for-2025-but-mena-share-down/bdccb3f0-f880-11f0-b03b-9b3be55c6f8a",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.lng.qatar.2025",
+  "channel": "energy",
+  "labelKo": "카타르산 LNG 2025",
+  "labelEn": "LNG from Qatar 2025",
+  "value": {
+   "mt": 6.97,
+   "share_pct_computed": 14.9,
+   "share_pct_kogas_via_newsis": 14
+  },
+  "unit": "million tonnes / %",
+  "asOf": "2025",
+  "note": "6.97 Mt is MEES; 14.9% is my division by 46.72 Mt; Newsis cites KOGAS at 14%. Qatar volume down 22%, a 16-year low. Qatari cargoes transit Hormuz.",
+  "sources": [
+   {
+    "name": "MEES 2026-01-23",
+    "url": "https://www.mees.com/2026/1/23/news-in-brief/korea-imports-record-lng-for-2025-but-mena-share-down/bdccb3f0-f880-11f0-b03b-9b3be55c6f8a",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Newsis 2026-03-26 (KOGAS)",
+    "url": "https://mobile.newsis.com/view/NISX20260326_0003565496",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.lng.me_share",
+  "channel": "energy",
+  "labelKo": "중동산 LNG 비중",
+  "labelEn": "Middle East share of LNG imports",
+  "value": {
+   "2024": "about one-third",
+   "end-2025": "under 20"
+  },
+  "unit": "%",
+  "asOf": "2024-2025",
+  "note": "From a news article citing KOGAS. Exact percentages not given.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-26 (KOGAS)",
+    "url": "https://mobile.newsis.com/view/NISX20260326_0003565496",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "energy.lng.other_origins.2025",
+  "channel": "energy",
+  "labelKo": "미국·말레이시아·오만 등 LNG 비중",
+  "labelEn": "LNG from US, Malaysia, Oman, others 2025",
+  "value": null,
+  "unit": "%",
+  "asOf": "2025",
+  "note": "Not obtainable from opened pages (MEES page truncated). Newsis notes a 2025 US LNG contract of about 3.3 Mt/yr only.",
+  "sources": [
+   {
+    "name": "MEES 2026-01-23",
+    "url": "https://www.mees.com/2026/1/23/news-in-brief/korea-imports-record-lng-for-2025-but-mena-share-down/bdccb3f0-f880-11f0-b03b-9b3be55c6f8a",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.lng.hormuz_share",
+  "channel": "energy",
+  "labelKo": "LNG 중 호르무즈 통과 비중",
+  "labelEn": "Share of Korea's LNG transiting Hormuz",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "No Korea-specific figure found. Qatar's share is the only Hormuz-linked origin evidenced; Oman origin does not necessarily transit Hormuz.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "energy.uranium.supplier_countries",
+  "channel": "energy",
+  "labelKo": "원전 우라늄 구매국",
+  "labelEn": "Countries from which KHNP buys enriched uranium",
+  "value": [
+   "France",
+   "Russia",
+   "UK",
+   "China",
+   "US (added 2025 via Centrus)"
+  ],
+  "unit": "list",
+  "asOf": "as of 2025-02",
+  "note": "Per newspaper report; previously four countries, with the US added by the Centrus contract. Shares not given.",
+  "sources": [
+   {
+    "name": "Hankyung 2025-02-05",
+    "url": "https://www.hankyung.com/article/2025020557141",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.uranium.centrus_contract",
+  "channel": "energy",
+  "labelKo": "한수원-센트러스 농축우라늄 계약",
+  "labelEn": "KHNP-Centrus enriched uranium contract",
+  "value": {
+   "signed": "2025-02-04",
+   "term": "10 years",
+   "deliveries": "2031-2040",
+   "type": "sole-source"
+  },
+  "unit": "contract",
+  "asOf": "2025",
+  "note": "HALEU-capable US producer; deliveries are years away so not a current supply source.",
+  "sources": [
+   {
+    "name": "Hankyung 2025-02-05",
+    "url": "https://www.hankyung.com/article/2025020557141",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.uranium.conversion_enrichment_russia_share",
+  "channel": "energy",
+  "labelKo": "전환·농축 의존도, 러시아 노출",
+  "labelEn": "Conversion/enrichment dependence and Russia share",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "Russia is named as a supplier country, but no share, SWU volume or conversion split was found in opened sources (one KNS PDF returned unreadable).",
+  "sources": [
+   {
+    "name": "Hankyung 2025-02-05",
+    "url": "https://www.hankyung.com/article/2025020557141",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.spr.volume_capacity",
+  "channel": "energy",
+  "labelKo": "전략비축유 규모",
+  "labelEn": "Government strategic crude reserve volume and capacity",
+  "value": {
+   "stored_mbbl": 100,
+   "capacity_mbbl": 146,
+   "bases": 9,
+   "holder": "KNOC"
+  },
+  "unit": "million barrels",
+  "asOf": "2026-02 end",
+  "note": "Holder is KNOC. Stored volume approximate per news citing KNOC; a July 2026 article states a 146 million barrel reserve.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-09 (KNOC)",
+    "url": "https://www.newsis.com/view/NISX20260309_0003539907",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "energy.spr.days_cover",
+  "channel": "energy",
+  "labelKo": "비축유 일수",
+  "labelEn": "Petroleum stock days of cover",
+  "value": {
+   "government_days": 120,
+   "incl_private_days": 206,
+   "iea_benchmark_days": 90
+  },
+  "unit": "days",
+  "asOf": "2026-02 end",
+  "note": "Basis (net imports) not stated in the article. A think-tank op-ed says about 90 days for the strategic reserve, which conflicts; treat 120/206 as KNOC-reported and unaudited.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-09 (KNOC)",
+    "url": "https://www.newsis.com/view/NISX20260309_0003539907",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Asan Institute op-ed 2026-04-07",
+    "url": "https://asaninst.org/data/file/s1_3/384743494b878df5ef1e458ff8d14113_QCwHuBFJ_14d643977865c14d81def1d5ef62f1fb805ea853.pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "energy.trade.port_throughput.2024",
+  "channel": "energy",
+  "labelKo": "전국 항만 물동량(2024)",
+  "labelEn": "National port cargo throughput 2024",
+  "value": {
+   "total_mt": 1585.62,
+   "import_export_mt": 1022.69
+  },
+  "unit": "million tonnes",
+  "asOf": "2024",
+  "note": "Official e-Nara Indicator from the Ministry of Oceans and Fisheries (PORT-MIS). Page also says ports handle 'over 90%' of export/import volume, no year given.",
+  "sources": [
+   {
+    "name": "e-Nara Indicators (MOF PORT-MIS)",
+    "url": "https://www.index.go.kr/unify/idx-info.do?idxCd=1265",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.trade.seaborne_share",
+  "channel": "energy",
+  "labelKo": "해상 수송 비중(물량·금액)",
+  "labelEn": "Seaborne share of Korean trade (volume and value)",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "No official volume/value share was found in opened pages. The widely quoted '99.7%' figure was seen only in search-result titles, not opened.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.chokepoints.korea_share",
+  "channel": "energy",
+  "labelKo": "주요 해협 통항 중 한국 비중",
+  "labelEn": "Korean share of traffic through Malacca/Hormuz/Bab el-Mandeb/Taiwan/Korea Strait",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "No quantified Korean share from an opened reputable source. EIA chokepoints page fetched returned only navigation text.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.fleet.korean_owned",
+  "channel": "energy",
+  "labelKo": "한국 선대 규모",
+  "labelEn": "Korean-owned fleet size",
+  "value": null,
+  "unit": "vessels/DWT",
+  "asOf": "n/a",
+  "note": "Only fetch attempted (e-Nara 1262) errored; no concrete number verified.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.hormuz.traffic_drop.2026-03",
+  "channel": "energy",
+  "labelKo": "호르무즈 통항량 급감",
+  "labelEn": "Hormuz traffic drop, early March 2026",
+  "value": 80,
+  "unit": "% below normal",
+  "asOf": "2026-03-02",
+  "note": "Per Korea Maritime Promotion Corporation report (as reported by Newsis). NYT cited elsewhere for under one-third of normal transits on 2026-02-28.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-04",
+    "url": "https://www.newsis.com/view/NISX20260304_0003534526",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Seoul Shinmun 2026-03-02",
+    "url": "https://www.seoul.co.kr/news/economy/2026/03/02/20260302005004",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "energy.freight.vlcc.2026-03",
+  "channel": "energy",
+  "labelKo": "VLCC 운임 급등",
+  "labelEn": "VLCC Middle East-China freight",
+  "value": 3.3,
+  "unit": "x increase",
+  "asOf": "2026-02-13 to 2026-03-03",
+  "note": "About 230% rise in 19 days per the Maritime Promotion Corporation report via Newsis.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-04",
+    "url": "https://www.newsis.com/view/NISX20260304_0003534526",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "energy.freight.scfi.2026-03",
+  "channel": "energy",
+  "labelKo": "SCFI 변동",
+  "labelEn": "SCFI container freight index",
+  "value": {
+   "2026-02-27": 1333.11,
+   "2026-03-27": 1826.77,
+   "change_pct": 37
+  },
+  "unit": "index points",
+  "asOf": "2026-02-27 to 2026-03-27",
+  "note": "Newsis attributes the data to the Ministry of Trade, Industry and Energy; I did not open the ministry document.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-30",
+    "url": "https://mobile.newsis.com/view/NISX20260330_0003568735",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "energy.insurance.war_risk_premium.2026",
+  "channel": "energy",
+  "labelKo": "선박보험료 상승",
+  "labelEn": "Korean ship insurance premium rise after war onset",
+  "value": {
+   "min_pct": 200,
+   "max_pct": 1000,
+   "contracts_renewed": 26
+  },
+  "unit": "% increase",
+  "asOf": "2026-03",
+  "note": "From Rep. Kang Min-guk's office citing FSS data, via Newsis; one firm's premium went from about 50 to 580 million won.",
+  "sources": [
+   {
+    "name": "Newsis 2026-03-30",
+    "url": "https://mobile.newsis.com/view/NISX20260330_0003568735",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "energy.incident.hmm_namu.2026-05",
+  "channel": "energy",
+  "labelKo": "HMM NAMU 피격",
+  "labelEn": "HMM NAMU explosion near Hormuz",
+  "value": {
+   "date": "2026-05-04",
+   "crew": 24,
+   "korean_crew": 6,
+   "injuries": 0
+  },
+  "unit": "event",
+  "asOf": "2026-05-04",
+  "note": "First Korean ship damaged since the Iran war began; cause was under investigation.",
+  "sources": [
+   {
+    "name": "Newsis 2026-05-05",
+    "url": "https://www.newsis.com/view/NISX20260505_0003617309",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.gov.mof_advisory.2026-03",
+  "channel": "energy",
+  "labelKo": "해수부 운항 자제 권고",
+  "labelEn": "MOF advisory to avoid Hormuz",
+  "value": {
+   "date": "2026-03-02",
+   "action": "advised shipping lines to refrain from sailing near Hormuz"
+  },
+  "unit": "event",
+  "asOf": "2026-03-02",
+  "note": "Newspaper report; formal end date not stated.",
+  "sources": [
+   {
+    "name": "Seoul Shinmun 2026-03-02",
+    "url": "https://www.seoul.co.kr/news/economy/2026/03/02/20260302005004",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.gov.cheonghae_expansion.2026-11",
+  "channel": "energy",
+  "labelKo": "청해부대 작전구역 확대",
+  "labelEn": "Cheonghae unit operating-area expansion",
+  "value": {
+   "plan_date": "2026-11-05",
+   "force_now": "one 4,400t destroyer + one helicopter",
+   "added": "P-8A, EOD teams, unmanned MCM; +75 personnel (to up to 395)",
+   "extension_until": "2027-12-31",
+   "status": "consent bill pending National Assembly",
+   "excludes": "Gulf of Oman, Hormuz mine clearance needs separate bill"
+  },
+  "unit": "event",
+  "asOf": "2026-11-05",
+  "note": "Per one newspaper report; earlier (May) reporting said Hormuz deployment was unlikely. Verify bill outcome before use.",
+  "sources": [
+   {
+    "name": "Digital Daily 2026-11-05 (Defense Ministry statement)",
+    "url": "https://m.ddaily.co.kr/page/view/2026110513221995264",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Newsis 2026-05-05",
+    "url": "https://www.newsis.com/view/NISX20260505_0003617309",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "energy.gov.me_crude_target",
+  "channel": "energy",
+  "labelKo": "중동산 비중 50% 이하 목표",
+  "labelEn": "Government target for Middle East crude share",
+  "value": {
+   "target_pct": "50 or below",
+   "horizon": "medium to long term",
+   "fund": "Industrial Resource Security Fund planned, about 20 million bbl added to reserve"
+  },
+  "unit": "%",
+  "asOf": "2026-07",
+  "note": "Unnamed MOTIE official; fund size not set.",
+  "sources": [
+   {
+    "name": "Seoul Shinmun 2026-07-13 (KNOC Petronet)",
+    "url": "https://m.seoul.co.kr/news/2026/07/13/20260713500262",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Newsis 2026-07-08 (KNOC)",
+    "url": "https://mobile.newsis.com/view/NISX20260708_0003700477",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "energy.redsea.freight.2023-12",
+  "channel": "energy",
+  "labelKo": "홍해 사태 부산발 운임",
+  "labelEn": "Busan container freight, Red Sea crisis",
+  "value": {
+   "to_US_East": {
+    "2023-11-17": 2398,
+    "2023-12-28": 3041
+   },
+   "to_Europe": {
+    "2023-11-17": 1199,
+    "2023-12-28": 2495
+   }
+  },
+  "unit": "USD per 40ft",
+  "asOf": "2023-11-17 to 2023-12-28",
+  "note": "MOTIE press release 2024-01-03: export volumes unaffected so far; some energy cargoes via Suez rerouted to the Cape.",
+  "sources": [
+   {
+    "name": "MOTIE press release 2024-01-03",
+    "url": "https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/6b876fdfb6890c3c9083390bfa1b4c76",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.redsea.gov_response.2024-01",
+  "channel": "energy",
+  "labelKo": "홍해 대응(해수부)",
+  "labelEn": "MOF Red Sea response, Jan 2024",
+  "value": {
+   "extra_HMM_ships": "one 11,000 TEU (N. Europe) + three 4,000-6,000 TEU (Mediterranean)",
+   "period": "mid-Jan to early Feb 2024"
+  },
+  "unit": "event",
+  "asOf": "2024-01-12",
+  "note": "Official government news release via korea.kr.",
+  "sources": [
+   {
+    "name": "korea.kr 2024-01-12",
+    "url": "https://m.korea.kr/news/policyNewsView.do?newsId=148924729",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.power.nuclear_share.2024",
+  "channel": "energy",
+  "labelKo": "원전 발전 비중",
+  "labelEn": "Nuclear share of generation",
+  "value": 31.7,
+  "unit": "%",
+  "asOf": "2024",
+  "note": "MOTIE release: 188.8 TWh.",
+  "sources": [
+   {
+    "name": "MOTIE press release 2025-05-09, 2024 energy supply-demand",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/170507/view",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.power.renewables_share.2024",
+  "channel": "energy",
+  "labelKo": "신재생 발전 비중",
+  "labelEn": "Renewables share of generation",
+  "value": 10.6,
+  "unit": "%",
+  "asOf": "2024",
+  "note": "MOTIE release: 63.2 TWh; first time above 10%.",
+  "sources": [
+   {
+    "name": "MOTIE press release 2025-05-09, 2024 energy supply-demand",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/170507/view",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.power.coal_lng_share.2024",
+  "channel": "energy",
+  "labelKo": "석탄·LNG 발전 비중",
+  "labelEn": "Coal and LNG share of generation",
+  "value": null,
+  "unit": "%",
+  "asOf": "2024",
+  "note": "MOTIE release shows coal and gas both at 167.2 TWh / 28.1%, which looks like an error; another official indicator (Ministry of Data and Statistics) gives coal 35.3% for 2024. Unresolved conflict.",
+  "sources": [
+   {
+    "name": "MOTIE press release 2025-05-09, 2024 energy supply-demand",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/170507/view",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "e-Nara/National Indicators coal share",
+    "url": "https://www.index.go.kr/unify/idx-info.do?idxCd=4292",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 365
+ },
+ {
+  "id": "energy.power.mix.2025",
+  "channel": "energy",
+  "labelKo": "2025 발전 믹스",
+  "labelEn": "Generation mix 2025",
+  "value": null,
+  "unit": "%",
+  "asOf": "2025",
+  "note": "No usable 2025 figures found; one article's figures (nuclear 17%, renewables 22.7%) look wrong for Korea and were discarded.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 365
+ }
+]

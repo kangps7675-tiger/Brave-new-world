@@ -45,6 +45,8 @@ export type RelatedArticle = {
   label: string | null;
   /** 본문 요약(통신사 표기를 찾는 데만 쓴다. 화면에 싣지 않는다) */
   summary?: string;
+  /** RSS가 준 기사 대표 사진(그 기사의 사진이며 이 사건 현장 사진으로 확인된 것이 아니다) */
+  imageUrl?: string;
 };
 
 /** 같은 사건을 다룬 최근 기사. 매체 등급을 같이 준다. 속보 자체와 같은 주소는 뺀다. */
@@ -70,6 +72,7 @@ export function articlesForFlash(
       tier: row.trustTier,
       label: describeMedia(row.source, row.link).label,
       summary: row.summary,
+      imageUrl: row.imageUrl && /^https?:\/\//i.test(row.imageUrl) ? row.imageUrl : undefined,
     });
   }
   return out.sort((a, b) => a.tier - b.tier || b.at - a.at).slice(0, MAX_ARTICLES);

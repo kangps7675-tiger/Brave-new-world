@@ -1,0 +1,716 @@
+[
+ {
+  "id": "security.mdt.dates",
+  "channel": "security",
+  "labelKo": "한미상호방위조약 서명·발효일",
+  "labelEn": "US-ROK Mutual Defense Treaty signing and entry into force",
+  "value": {
+   "signed": "1953-10-01",
+   "entryIntoForce": "1954-11-17"
+  },
+  "unit": "date",
+  "asOf": "1954-11-17",
+  "note": "Signed in Washington; ratifications exchanged 1954-11-17 per the treaty text's footnotes. Text hosted by Yale Avalon (archive), not a government site.",
+  "sources": [
+   {
+    "name": "Yale Avalon Project - US-ROK Mutual Defense Treaty text",
+    "url": "https://avalon.law.yale.edu/20th_century/kor001.asp",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 3650
+ },
+ {
+  "id": "security.mdt.art3",
+  "channel": "security",
+  "labelKo": "상호방위조약 제3조 공동위험 대응 조항",
+  "labelEn": "MDT Article III mutual-danger provision (summary)",
+  "value": "Each party would act to meet the common danger in accordance with its constitutional processes if the other is attacked in the Pacific area within territory under its administrative control; US Senate understanding limits obligation to external armed attack.",
+  "unit": "text",
+  "asOf": "1953-10-01",
+  "note": "Paraphrase only; the clause is a consult/constitutional-process commitment, not automatic intervention.",
+  "sources": [
+   {
+    "name": "Yale Avalon Project - US-ROK Mutual Defense Treaty text",
+    "url": "https://avalon.law.yale.edu/20th_century/kor001.asp",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 3650
+ },
+ {
+  "id": "security.sma.12th.2026",
+  "channel": "security",
+  "labelKo": "제12차 방위비분담특별협정 2026년 분담금",
+  "labelEn": "12th SMA: Korea's 2026 contribution",
+  "value": {
+   "period": "2026-2030",
+   "y2026_krw_tn": 1.5192,
+   "y2025_krw_tn": 1.4028,
+   "yoy_pct": 8.3
+  },
+  "unit": "trillion KRW",
+  "asOf": "2026",
+  "note": "Reported contribution is about US$1.14 billion. Figure from Korea Herald; no MND/MOFA primary document opened.",
+  "sources": [
+   {
+    "name": "Korea Herald - Allies restore use of South Korean inflation rate to adjust defense contributions",
+    "url": "https://www.koreaherald.com/article/3486962",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.sma.12th.mechanism",
+  "channel": "security",
+  "labelKo": "SMA 연간 인상 방식",
+  "labelEn": "12th SMA annual increase mechanism",
+  "value": "From 2027-2030 each year's amount is the prior year's total adjusted by Korea's CPI increase from two years earlier; annual growth capped at 5%. Replaces the defense-budget-growth link used in the 11th SMA.",
+  "unit": "text",
+  "asOf": "2024-10-04 (agreement announced)",
+  "note": "As reported by Korea Herald at initialing stage; confirm against final signed text.",
+  "sources": [
+   {
+    "name": "Korea Herald - Allies restore use of South Korean inflation rate to adjust defense contributions",
+    "url": "https://www.koreaherald.com/article/3486962",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.sma.12th.signed",
+  "channel": "security",
+  "labelKo": "제12차 SMA 서명",
+  "labelEn": "12th SMA signing",
+  "value": {
+   "signed": "2024-11-04",
+   "signedBy": "FM Cho Tae-yul and US Ambassador Philip Goldberg",
+   "initialed": "2024-10-03"
+  },
+  "unit": "date",
+  "asOf": "2024-11-04",
+  "note": "Korea Times said it would be submitted to the National Assembly for ratification; ratification/entry-into-force status was not verified in this session.",
+  "sources": [
+   {
+    "name": "Korea Times - SMA signed Nov 4 2024",
+    "url": "https://www.koreatimes.co.kr/www/nation/2024/11/120_385658.html",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Korea Herald - Allies restore use of South Korean inflation rate to adjust defense contributions",
+    "url": "https://www.koreaherald.com/article/3486962",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "security.sma.renegotiation.2026",
+  "channel": "security",
+  "labelKo": "SMA 재협상 동향(2026.12 기준)",
+  "labelEn": "SMA renegotiation news as of Dec 2026",
+  "value": null,
+  "unit": "text",
+  "asOf": "2026-12-06",
+  "note": "No source opened in this session confirmed any 2026 renegotiation demand or talks. Search results hinted at US pressure but were not opened.",
+  "sources": [
+   {
+    "name": "Korea Times - SMA signed Nov 4 2024",
+    "url": "https://www.koreatimes.co.kr/www/nation/2024/11/120_385658.html",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 30
+ },
+ {
+  "id": "security.usfk.authorized",
+  "channel": "security",
+  "labelKo": "주한미군 병력 규모(통상 인용치)",
+  "labelEn": "USFK troop level commonly cited",
+  "value": 28500,
+  "unit": "troops",
+  "asOf": "2026-04-30",
+  "note": "Figure cited by Korea Times; it is the conventional authorized level, not an actual headcount.",
+  "sources": [
+   {
+    "name": "Korea Times - USFK drawdown not under discussion (2026-04-30)",
+    "url": "https://www.koreatimes.co.kr/southkorea/defense/20260430/usfk-troop-drawdown-not-under-discussion-between-s-korea-us-defense-ministry?amp=1",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "security.usfk.assigned",
+  "channel": "security",
+  "labelKo": "주한미군 실제 배치 인원(DMDC)",
+  "labelEn": "US active-duty personnel assigned to Korea (DMDC)",
+  "value": 22332,
+  "unit": "personnel",
+  "asOf": "2026-09-30",
+  "note": "Korea Herald analysis of Pentagon DMDC data; lowest since 2008 per article. Prior points: 23,766 (Jun 2025), 29,683 (Dec 2013). DMDC primary page not opened; excludes some rotational forces.",
+  "sources": [
+   {
+    "name": "Korea Herald - Pentagon data shows assigned personnel in Korea at 18-year low",
+    "url": "https://www.koreaherald.com/article/10954245",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "security.usfk.changes",
+  "channel": "security",
+  "labelKo": "주한미군 감축 발표 여부",
+  "labelEn": "Announced USFK changes",
+  "value": {
+   "officialAnnouncement": null,
+   "koreanMndStatement": "No discussions at all about reducing USFK (2026-04-30)"
+  },
+  "unit": "text",
+  "asOf": "2026-04-30",
+  "note": "No announced reduction found; Seoul MND denies discussions while article says drawdown possibility remains amid US alliance 'modernization'. No later source opened for Nov-Dec 2026.",
+  "sources": [
+   {
+    "name": "Korea Times - USFK drawdown not under discussion (2026-04-30)",
+    "url": "https://www.koreatimes.co.kr/southkorea/defense/20260430/usfk-troop-drawdown-not-under-discussion-between-s-korea-us-defense-ministry?amp=1",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "security.opcon.status",
+  "channel": "security",
+  "labelKo": "전시작전통제권 전환 현황",
+  "labelEn": "Wartime OPCON transition status",
+  "value": {
+   "status": "No final decision; 58th-cycle SCM postponed to early 2027",
+   "nextStep": "Defense ministers (Kang Shin-chul, Hegseth) to meet in Washington in December 2026",
+   "US stance": "conditions-based, wary of politically driven handover"
+  },
+  "unit": "text",
+  "asOf": "2026-10-29",
+  "note": "Korea Times summary. FOC verification status not stated on the page.",
+  "sources": [
+   {
+    "name": "Korea Times - Korea seeks top-down approach with US for breakthrough in OPCON transfer (2026-10-29)",
+    "url": "https://www.koreatimes.co.kr/southkorea/defense/20261029/korea-seeks-top-down-approach-with-us-for-breakthrough-in-opcon-transfer",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "security.opcon.target",
+  "channel": "security",
+  "labelKo": "전작권 전환 목표 시점(한국 측)",
+  "labelEn": "Seoul's stated OPCON transfer target",
+  "value": {
+   "target": "Before end of Lee Jae Myung's term (2030)"
+  },
+  "unit": "text",
+  "asOf": "2026-10-29",
+  "note": "Stated Korean aim, not an agreed bilateral date. Both sides only agreed to pursue a 'timely' transfer.",
+  "sources": [
+   {
+    "name": "Korea Times - Korea seeks top-down approach with US for breakthrough in OPCON transfer (2026-10-29)",
+    "url": "https://www.koreatimes.co.kr/southkorea/defense/20261029/korea-seeks-top-down-approach-with-us-for-breakthrough-in-opcon-transfer",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "security.gsomia.status",
+  "channel": "security",
+  "labelKo": "한일 GSOMIA 현재 상태",
+  "labelEn": "Korea-Japan GSOMIA current status",
+  "value": null,
+  "unit": "text",
+  "asOf": "2026-12-06",
+  "note": "Could not verify 2026 status. Only a 2023 report (Seoul to normalise the pact, 2023-03-18) was opened; no 2026 source found.",
+  "sources": [
+   {
+    "name": "Cambodianess/AFP-type report - Seoul moves to normalise GSOMIA (2023-03-18)",
+    "url": "https://cambodianess.com/article/south-korea-moves-to-normalise-military-pact-with-japan",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 90
+ },
+ {
+  "id": "security.gsomia.normalization2023",
+  "channel": "security",
+  "labelKo": "GSOMIA 정상화 선언(2023)",
+  "labelEn": "GSOMIA normalization announcement 2023",
+  "value": {
+   "date": "2023-03-18",
+   "detail": "MND said Seoul would fully implement the pact and asked MOFA to take measures to normalise it"
+  },
+  "unit": "text",
+  "asOf": "2023-03-18",
+  "note": "Background to the 2019 conditional-extension episode; says nothing about subsequent years.",
+  "sources": [
+   {
+    "name": "Cambodianess/AFP-type report - Seoul moves to normalise GSOMIA (2023-03-18)",
+    "url": "https://cambodianess.com/article/south-korea-moves-to-normalise-military-pact-with-japan",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.trilateral.campdavid",
+  "channel": "security",
+  "labelKo": "캠프데이비드 한미일 문서(2023.8)",
+  "labelEn": "Camp David trilateral documents (Aug 2023)",
+  "value": {
+   "documents": [
+    "Spirit of Camp David",
+    "Camp David Principles",
+    "Commitment to Consult"
+   ],
+   "annualExercises": true,
+   "missileWarning": "Real-time sharing system with Hawaii JOC as hub (no deadline on page)",
+   "cybercrimeWorkingGroup": true
+  },
+  "unit": "text",
+  "asOf": "2023-08",
+  "note": "Contents from Asia Economy; official White House text not opened.",
+  "sources": [
+   {
+    "name": "Asia Economy - Camp David summit outcomes (2023-08)",
+    "url": "https://view.asiae.co.kr/en/article/2023081905181484676",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.trilateral.tscf",
+  "channel": "security",
+  "labelKo": "한미일 안보협력체계 협력각서(2024.7)",
+  "labelEn": "Trilateral Security Cooperation Framework MOC (Jul 2024)",
+  "value": {
+   "date": "2024-07-28",
+   "place": "Tokyo MOD",
+   "content": [
+    "institutionalized policy consultation",
+    "North Korean missile-warning data sharing with real-time system",
+    "regular multi-year exercises incl. Freedom Edge",
+    "defense exchanges"
+   ]
+  },
+  "unit": "text",
+  "asOf": "2024-07-28",
+  "note": "Secondary report; official MND/US DoD text not opened.",
+  "sources": [
+   {
+    "name": "Asia Economy - Korea-US-Japan Security Cooperation Framework (2024-07-28)",
+    "url": "https://view.asiae.co.kr/en/article/2024072814084407012",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.unsc.resolutions",
+  "channel": "security",
+  "labelKo": "대북 안보리 결의 목록",
+  "labelEn": "UNSC resolutions on North Korea (sanctions-related)",
+  "value": {
+   "1718": 2006,
+   "1874": 2009,
+   "2087": 2013,
+   "2094": 2013,
+   "2270": 2016,
+   "2321": 2016,
+   "2356": 2017,
+   "2371": 2017,
+   "2375": 2017,
+   "2397": 2017,
+   "2664": 2022
+  },
+  "unit": "resolution number: year",
+  "asOf": "2022",
+  "note": "Not exhaustive of all DPRK resolutions. 2664 (2022) is a general humanitarian-exemption resolution cited in the PoE draft. Years for 1874/2087/2094 from Wikipedia; others from UN press release (years inferred as 2017 for 2356/2371/2375/2397 from the cited list).",
+  "sources": [
+   {
+    "name": "UN Press SC/15648 - Council fails to extend DPRK Panel of Experts",
+    "url": "https://press.un.org/en/2024/sc15648.doc.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Wikipedia - UN Security Council Sanctions Committee on North Korea",
+    "url": "https://en.wikipedia.org/wiki/UN_Security_Council_Sanctions_Committee_on_North_Korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.unsc.poe.end",
+  "channel": "security",
+  "labelKo": "대북제재 전문가패널 종료",
+  "labelEn": "Panel of Experts ended",
+  "value": {
+   "vote": "13 for, 1 against (Russia veto), 1 abstention (China)",
+   "month": "March 2024",
+   "mandateExpired": "2024-04-30"
+  },
+  "unit": "text",
+  "asOf": "2024-04-30",
+  "note": "Sanctions measures themselves remain; only the monitoring panel lapsed. Exact vote date not on the UN page opened (March per Council presidency).",
+  "sources": [
+   {
+    "name": "UN Press SC/15648 - Council fails to extend DPRK Panel of Experts",
+    "url": "https://press.un.org/en/2024/sc15648.doc.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Wikipedia - UN Security Council Sanctions Committee on North Korea",
+    "url": "https://en.wikipedia.org/wiki/UN_Security_Council_Sanctions_Committee_on_North_Korea",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.msmt.first",
+  "channel": "security",
+  "labelKo": "다국적제재감시팀(MSMT) 1차 보고서",
+  "labelEn": "MSMT first report on DPRK-Russia military cooperation",
+  "value": {
+   "date": "2025-05-29",
+   "members": [
+    "Australia",
+    "Canada",
+    "France",
+    "Germany",
+    "Italy",
+    "Japan",
+    "Netherlands",
+    "New Zealand",
+    "ROK",
+    "UK",
+    "US"
+   ]
+  },
+  "unit": "text",
+  "asOf": "2025-05-29",
+  "note": "Joint statement says report focuses on arms transfers and Russian training of DPRK troops; no numbers on that page.",
+  "sources": [
+   {
+    "name": "Government of the Netherlands - MSMT joint statement on first report (2025-05-29)",
+    "url": "https://www.government.nl/ministries/ministry-of-foreign-affairs/documents/diplomatic-statements/2025/05/29/joint-statement-of-the-msmt-on-the-first-report-covering-dprk-russia-military-cooperation",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 180
+ },
+ {
+  "id": "security.msmt.labour",
+  "channel": "security",
+  "labelKo": "MSMT 해외노동자 보고서",
+  "labelEn": "MSMT report on DPRK overseas labour",
+  "value": {
+   "date": "2026-09-17",
+   "laborersEstimate": "35,600-101,280",
+   "revenue2025_usd": "450-800 million",
+   "statement": "urges UNSC to re-establish Panel of Experts"
+  },
+  "unit": "text",
+  "asOf": "2026-09-17",
+  "note": "Estimates are MSMT's own wide ranges.",
+  "sources": [
+   {
+    "name": "Government of the Netherlands - MSMT joint statement (2026-09-17)",
+    "url": "https://www.government.nl/documents/2026/09/17/joint-statement-of-the-multilateral-sanctions-monitoring-team",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 180
+ },
+ {
+  "id": "security.nkru.treaty",
+  "channel": "security",
+  "labelKo": "북러 포괄적 전략동반자 조약",
+  "labelEn": "DPRK-Russia Comprehensive Strategic Partnership Treaty",
+  "value": {
+   "signed": "2024-06-19",
+   "place": "Pyongyang",
+   "russiaRatified": "2024-11-06",
+   "dprkRatifiedDecree": "2024-11-11",
+   "article4": "Each party shall immediately provide military and other assistance if the other is in a state of war due to armed invasion, consistent with UN Charter Art. 51 (as reported)"
+  },
+  "unit": "text",
+  "asOf": "2024-11-12",
+  "note": "Article text as reported by Arms Control Today and Al Jazeera, not from the Kremlin/KCNA text. Date of entry into force (exchange of instruments) not verified.",
+  "sources": [
+   {
+    "name": "Arms Control Today - North Korea, Russia Strengthen Military Ties (Jul/Aug 2024)",
+    "url": "https://www.armscontrol.org/act/2024-07/news/north-korea-russia-strengthen-military-ties",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Al Jazeera - North Korea ratifies landmark mutual defence treaty with Russia (2024-11-12)",
+    "url": "https://www.aljazeera.com/news/2024/11/12/north-korea-ratifies-landmark-mutual-defence-treaty-with-russia",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.nkru.troops",
+  "channel": "security",
+  "labelKo": "북한군 러시아 파병",
+  "labelEn": "Reported DPRK troops sent to Russia",
+  "value": {
+   "kursk_combat": 10000,
+   "engineers": 1000,
+   "killedOrWounded": 6000,
+   "earlierEstimate_2024-11": "at least 11,000"
+  },
+  "unit": "troops",
+  "asOf": "2026-02",
+  "note": "Yonhap citing South Korean intelligence (agency not named on page); 2024 figure from Al Jazeera citing ROK/US/Ukrainian intelligence. Secondary media reports.",
+  "sources": [
+   {
+    "name": "Ukrainska Pravda/Yonhap - About 6,000 North Korean troops killed or wounded (2026-02-13)",
+    "url": "https://www.pravda.com.ua/eng/news/2026/02/13/8020822",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Al Jazeera - North Korea ratifies landmark mutual defence treaty with Russia (2024-11-12)",
+    "url": "https://www.aljazeera.com/news/2024/11/12/north-korea-ratifies-landmark-mutual-defence-treaty-with-russia",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 60
+ },
+ {
+  "id": "security.nkru.arms",
+  "channel": "security",
+  "labelKo": "북한 대러 무기 이전 수치",
+  "labelEn": "Verified DPRK arms transfers to Russia (quantities)",
+  "value": null,
+  "unit": "text",
+  "asOf": "2026-12-06",
+  "note": "MSMT May 2025 statement confirms arms transfers were a focus but gives no quantities; the full report PDF was not opened.",
+  "sources": [
+   {
+    "name": "Government of the Netherlands - MSMT joint statement on first report (2025-05-29)",
+    "url": "https://www.government.nl/ministries/ministry-of-foreign-affairs/documents/diplomatic-statements/2025/05/29/joint-statement-of-the-msmt-on-the-first-report-covering-dprk-russia-military-cooperation",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 90
+ },
+ {
+  "id": "security.nk.missiles.events",
+  "channel": "security",
+  "labelKo": "북한 탄도미사일 발사 횟수(발사 건수)",
+  "labelEn": "DPRK ballistic missile launch events per year",
+  "value": {
+   "2022": 38,
+   "2023": 18,
+   "2024": 12,
+   "2025": 6,
+   "2026YTD": 16,
+   "2026YTD_through": "2026-10-12"
+  },
+  "unit": "launch events",
+  "asOf": "2026-10-12",
+  "note": "2022-2025 from Asia Economy citing unnamed 'military authorities' (Sep 2026); 2026 from Korea Times. Counting is by launch event; JCS attribution unconfirmed. Differs from per-missile counts.",
+  "sources": [
+   {
+    "name": "Asia Economy - North Korea Increases Ballistic Missile Launches This Year (2026-09-15)",
+    "url": "https://view.asiae.co.kr/en/article/2026091508221424444",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Korea Times - NK missile launch coverage (2026-10-20)",
+    "url": "https://www.koreatimes.co.kr/path/A2026102010480005576",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "security.nk.missiles.permissile",
+  "channel": "security",
+  "labelKo": "북한 탄도미사일 발사 횟수(발수 기준, 대안 집계)",
+  "labelEn": "DPRK ballistic missile launches, alternative missile-count series",
+  "value": {
+   "2022": 69,
+   "2023": 31,
+   "2024": 41,
+   "2025": 15
+  },
+  "unit": "missiles",
+  "asOf": "2025",
+  "note": "38 North tally, 'reportedly', source unnamed. Not comparable with the event series; do not mix in one chart.",
+  "sources": [
+   {
+    "name": "38 North - New Missiles But Fewer Launches (2026-01)",
+    "url": "https://www.38north.org/2026/01/new-missiles-but-fewer-launches-a-missile-sub-reveal-and-a-nuclear-armed-air-force/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "security.nk.missiles.japanmod",
+  "channel": "security",
+  "labelKo": "일본 방위성 북한 발사 집계",
+  "labelEn": "Japan MOD DPRK launch table 2022-2026",
+  "value": null,
+  "unit": "launches",
+  "asOf": "2026-05",
+  "note": "Japan MOD CSV (Fig I-3-4-4, data to end-May 2026) was opened but cell mapping was ambiguous, so no yearly totals were taken.",
+  "sources": [
+   {
+    "name": "Japan MOD Defense White Paper 2026 - Fig I-3-4-4 (CSV)",
+    "url": "https://www.mod.go.jp/j/press/wp/wp2026/backdata/zuhyo01030404.csv",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "security.nk.nuclear.test",
+  "channel": "security",
+  "labelKo": "북한 마지막 핵실험",
+  "labelEn": "Latest DPRK nuclear test",
+  "value": {
+   "date": "2017-09",
+   "count": "sixth (largest)"
+  },
+  "unit": "text",
+  "asOf": "2026-01",
+  "note": "Arms Control Center fact sheet says most recent test was September 2017; no source opened confirms absence of a test through Dec 2026.",
+  "sources": [
+   {
+    "name": "Arms Control Center - North Korean Missile Test Activity Fact Sheet (Jan 2026)",
+    "url": "https://armscontrolcenter.org/wp-content/uploads/2023/11/North-Korean-Missile-Test-Activity-Fact-Sheet-January-2026-Edit.pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "security.kr.defense.budget.2026",
+  "channel": "security",
+  "labelKo": "2026년 국방예산·GDP 비중",
+  "labelEn": "ROK defense budget 2026 and share of GDP",
+  "value": {
+   "krw_billion": 65864,
+   "gdpShare_pct": 2.37
+  },
+  "unit": "billion KRW; % of GDP",
+  "asOf": "2026",
+  "note": "From MND English page (fetched via stored copy; row label unit inconsistent but table header KRW). Not reconciled with 2027 article's implied ~67.7tn base (likely supplementary/definition difference).",
+  "sources": [
+   {
+    "name": "ROK MND - Status of the defense budget over the last 5 years",
+    "url": "https://mnd.go.kr/mndEN/373/subview.do",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "security.kr.defense.budget.2027",
+  "channel": "security",
+  "labelKo": "2027년 국방예산(국회 통과)",
+  "labelEn": "ROK 2027 defense budget (Assembly-passed)",
+  "value": {
+   "krw_tn": 72.6,
+   "yoy_pct": 7.3,
+   "initialProposalIncrease_pct": 8.2
+  },
+  "unit": "trillion KRW",
+  "asOf": "2026-12-03",
+  "note": "JoongAng Daily; says Assembly passed the budget the same week after a 621.8bn won cut. GDP share not given.",
+  "sources": [
+   {
+    "name": "JoongAng Daily - Defense budget for 2027 at record 72.6 trillion won (2026-12-03)",
+    "url": "https://www.koreajoongangdaily.com/korea/defense-budget-for-2027-at-record-726-trillion-won-eye-on-opcon-transfer/13004263",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 90
+ },
+ {
+  "id": "security.cn.yellowsea",
+  "channel": "security",
+  "labelKo": "서해 구조물(한중 PMZ)",
+  "labelEn": "Chinese structures in Yellow Sea PMZ",
+  "value": {
+   "structures": 3,
+   "detail": "1 management platform + 2 aquaculture structures (Shenlan 1, 2)",
+   "jan2026": "MOFA confirmed China to relocate the management platform (2026-01-28); Shenlan structures still contested"
+  },
+  "unit": "text",
+  "asOf": "2026-01-28",
+  "note": "AMTI (CSIS) for structure count, Asia News Network for relocation; China says they are aquaculture facilities. MOFA primary not opened.",
+  "sources": [
+   {
+    "name": "CSIS AMTI - Chinese platforms in the Yellow Sea's South Korea-China PMZ (2025-06-23)",
+    "url": "https://amti.csis.org/chinese-platforms-in-the-yellow-seas-south-korea-china-pmz/",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Asia News Network - China to relocate structure in West Sea provisional waters, Seoul says",
+    "url": "https://asianews.network/china-to-relocate-structure-in-west-sea-provisional-waters-seoul-says/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 60
+ },
+ {
+  "id": "security.cn.adiz",
+  "channel": "security",
+  "labelKo": "중국 방공식별구역(KADIZ) 진입",
+  "labelEn": "China ADIZ incursion documented incidents",
+  "value": null,
+  "unit": "text",
+  "asOf": "2026-12-06",
+  "note": "Not researched with a source in this session; no JCS figures obtained.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 90
+ }
+]

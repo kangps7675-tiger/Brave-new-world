@@ -2,13 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
+import { ArticleThumb } from "@/components/globe/ArticleThumb";
+import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
 import { OriginalLinks, PolledDocsSection } from "@/components/globe/PolledDocsSection";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
-import { bundleCount, bundleForDoc } from "@/lib/officialDocs/bundle";
+import { koreaCardFor } from "@/lib/insight/koreaCard";
+import { bundleCount, bundleForDoc, docBundleText } from "@/lib/officialDocs/bundle";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -48,6 +51,7 @@ export function DocBundle({
     [doc, newsPool, analysisItems, polled],
   );
   const total = bundleCount(bundle);
+  const koreaCard = en ? null : koreaCardFor(docBundleText(doc));
   const shown = localizedDoc(doc, en);
   const summary = shown.summary || doc.summary;
   const summaryIsOriginal = !shown.summary && Boolean(doc.summary);
@@ -107,6 +111,9 @@ export function DocBundle({
         </p>
       </article>
 
+      {/* 1-2. 원문 위에 얹은 우리의 해석(한국 시점). 원문이 먼저, 이 카드는 접힌 채로 시작 */}
+      {koreaCard ? <KoreaInsightCard card={koreaCard} /> : null}
+
       {/* 2. 이 원문과 한 묶음인 자료 */}
       <div className="rounded-sm bg-[#6b4a22]/10 px-2 py-1" data-doc-bundle-head>
         <p className="text-meta font-semibold text-[#3d2a12]">
@@ -137,7 +144,9 @@ export function DocBundle({
           <p className="px-0.5 text-micro font-semibold text-[#5c4020]">{en ? "Press reports on the same matter" : "같은 사안을 다룬 언론 기사"}</p>
           <ul className="mt-1 grid gap-1">
             {bundle.articles.map((row) => (
-              <li key={row.url} className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
+              <li key={row.url} className="flex gap-2 rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
+                <ArticleThumb src={row.imageUrl} href={row.url} />
+                <div className="min-w-0 flex-1">
                 <p className="text-micro leading-snug">
                   <a href={row.url} target="_blank" rel="noopener noreferrer" className="underline">{row.title}</a>
                 </p>
@@ -145,6 +154,7 @@ export function DocBundle({
                   {row.source}
                   {row.label ? <span className="ml-1 rounded-sm bg-[#6b4a22]/15 px-1">{row.label}</span> : null}
                 </p>
+                              </div>
               </li>
             ))}
           </ul>
