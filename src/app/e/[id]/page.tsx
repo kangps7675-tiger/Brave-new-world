@@ -194,13 +194,17 @@ export default async function EventPermalinkPage({ params }: PageProps) {
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="font-mono text-micro uppercase tracking-[0.18em]"
+            className="min-w-0 truncate font-mono text-micro uppercase tracking-[0.18em]"
             style={{ color: MUTED }}
           >
             {brandName("ko")} · 사건 파일
           </Link>
-          <Link href={globeHref} className="text-micro font-semibold underline underline-offset-2" style={{ color: MUTED }}>
-            지구본 열기 →
+          <Link
+            href={globeHref}
+            className="shrink-0 whitespace-nowrap text-micro font-semibold underline underline-offset-2"
+            style={{ color: MUTED }}
+          >
+            지구본에서 이 사건 보기 →
           </Link>
         </div>
 
@@ -288,7 +292,7 @@ export default async function EventPermalinkPage({ params }: PageProps) {
             className="inline-flex items-center rounded-sm border px-3 py-1.5 text-meta font-semibold"
             style={{ borderColor: INK, color: INK }}
           >
-            지구본 열기 →
+            지구본에서 이 사건 보기 →
           </Link>
           {originSource ? (
             <a
@@ -302,6 +306,10 @@ export default async function EventPermalinkPage({ params }: PageProps) {
             </a>
           ) : null}
         </div>
+        <p className="mt-2 text-micro leading-relaxed" style={{ color: MUTED }}>
+          「지구본에서 이 사건 보기」를 누르면 지구본이 그 사건으로 날아가 이 사건 파일을 바로
+          엽니다. 기록이 지난 사건은 지구본에 남아 있지 않을 수 있습니다.
+        </p>
 
         <footer className="mt-10 border-t pt-4 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
           <p>{BRAND_MOTIF.ko} · {brandName("ko")}</p>

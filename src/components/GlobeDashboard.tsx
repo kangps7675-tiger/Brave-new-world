@@ -60,6 +60,7 @@ import {
 } from "@/lib/analyticsEvents";
 import { DashboardOverlayHost } from "@/components/globe/DashboardOverlayHost";
 import { useSceneDeeplink } from "@/components/globe/hooks/useSceneDeeplink";
+import { useEventDeeplink } from "@/components/globe/hooks/useEventDeeplink";
 import { useAmbientSoundSelectors } from "@/components/globe/hooks/useAmbientSoundSelectors";
 import { useMaritimeAlertBriefs } from "@/components/globe/hooks/useMaritimeAlertBriefs";
 import { useLayerPanelCategories } from "@/components/globe/hooks/useLayerPanelCategories";
@@ -162,6 +163,7 @@ import { parseTime } from "@/lib/provenance";
 import { ngaSecurityStackItems } from "@/lib/incidentStack/ngaSecurity";
 import { parseNavareaApiPayload } from "@/lib/navareaHatch";
 import { calloutFromStackItem, type EventCallout } from "@/lib/eventCallout";
+import { findStackItemForEventId } from "@/lib/eventDeeplink";
 import { isMostlyEnglish, translateTextToKorean } from "@/lib/koreanTranslate";
 import { ObserveScopeMask } from "@/components/globe/ObserveScopeMask";
 import { IntelSourceDrill } from "@/components/globe/IntelSourceDrill";
@@ -1309,6 +1311,19 @@ export function GlobeDashboard({
   const liveDeskItems = useMemo(
     () => mergeStackItems([incidentStackItems, frontNewsItems, flashRssItems], INCIDENT_STACK_MAX * 2),
     [incidentStackItems, frontNewsItems, flashRssItems],
+  );
+  /**
+   * `?event={id}`로 연 사건이 최신 100건 상한 밖일 때 그 한 건.
+   * 공유 링크는 몇 시간 전 사건일 수 있는데, 속보창 목록은 최신순으로 잘려 있어서
+   * 그대로 두면 양피지 사건 파일이 열릴 자리가 없다. 열 때만 목록에 끼워 넣고 닫으면 뺀다.
+   */
+  const [pinnedDeskItem, setPinnedDeskItem] = useState<StackItem | null>(null);
+  const deskItems = useMemo(
+    () =>
+      pinnedDeskItem && !liveDeskItems.some((i) => i.id === pinnedDeskItem.id)
+        ? [pinnedDeskItem, ...liveDeskItems]
+        : liveDeskItems,
+    [liveDeskItems, pinnedDeskItem],
   );
   const deskNewsPool = useMemo(
     () => [
@@ -5985,7 +6000,7 @@ export function GlobeDashboard({
     setStackSelectedId(id);
     markLiveuaRead(id);
     // 누를 때마다 그 지역으로 — 다른 속보를 누르기 전까지 거기 머문다
-    const picked = liveDeskItems.find((x) => x.id === id);
+    const picked = deskItems.find((x) => x.id === id);
     if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
       unifiedFlyTo(picked.lat, picked.lng, 0.5);
     }
@@ -6033,6 +6048,39 @@ export function GlobeDashboard({
     if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
     else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
   };
+
+  /**
+   * `?event={id}` — `/e/[id]`의 「지구본에서 이 사건 보기 →」가 데려오는 사건.
+   * 속보 목록에 있으면 그대로, 상한(최신 100건) 밖이면 원본 속보에서 같은 모양으로 만들어 끼워 넣는다.
+   */
+  const resolveDeskItemForEvent = (eventId: string): StackItem | null => {
+    const inDesk = findStackItemForEventId(eventId, deskItems);
+    if (inDesk) return inDesk;
+    const ev = liveuaEvents.find((e) => e.id === eventId);
+    if (ev) return stackItemFromLiveua(ev, layerPrefs.labelLanguage !== "en");
+    return findStackItemForEventId(eventId, myCaseStackItems);
+  };
+  /**
+   * 공유 링크의 사건을 연다 — 폰·좁은 화면은 사건 카드를 누른 것과 같은 길(openMobileFeedItem),
+   * 그 밖은 속보 목록에서 누른 것과 같은 길(selectDeskItem). 지도 이동·읽음 표시는 두 길이 이미 한다.
+   */
+  const openDeskItemFromEventLink = (item: StackItem) => {
+    const inList = liveDeskItems.some((i) => i.id === item.id);
+    if (!inList) setPinnedDeskItem(item);
+    if (isMobileFeedViewport) openMobileFeedItem(item.id);
+    else selectDeskItem(item.id);
+    // 목록 상한 밖에서 끼워 넣은 건은 selectDeskItem이 목록에서 못 찾아 지도를 옮기지 못한다 — 여기서 옮긴다
+    if (!inList && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+      unifiedFlyTo(item.lat, item.lng, 0.5);
+    }
+  };
+  useEventDeeplink({
+    ready: globeReady || isPhoneUi,
+    loading: isLoading,
+    failed: Boolean(loadError),
+    resolve: resolveDeskItemForEvent,
+    open: openDeskItemFromEventLink,
+  });
 
   /** 지도 위 속보 지점(네온). 열려 있는 사건은 흰 고리로 표시 */
   const flashNeonData = useMemo(
@@ -6754,13 +6802,14 @@ export function GlobeDashboard({
             collapseOnAction={isPhoneUi}
             newsPool={deskNewsPool}
             lang={labelLanguage}
-            items={liveDeskItems}
+            items={deskItems}
             shipIds={liveDeskShipIds}
             selectedId={deskOpenId}
             onSelect={selectDeskItem}
             onClose={() => {
               setStackParchmentId(null);
               setFrontParchmentIndex(null);
+              setPinnedDeskItem(null);
             }}
             vessels={aisVessels}
             fires={firmsFires}
