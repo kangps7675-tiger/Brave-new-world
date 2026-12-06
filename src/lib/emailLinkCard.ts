@@ -59,9 +59,9 @@ export function linkCard(c: LinkCardInput): { html: string; text: string } | nul
   return { html, text };
 }
 
-/** 사진 없는 작은 카드 여러 장을 두 칸 표로 놓는다(출처 목록용). 카드가 없으면 null */
+/** 작은 카드 여러 장을 두 칸 표로 놓는다(출처 목록용, 사진 주소가 있으면 위에 붙는다). 카드가 없으면 null */
 export function linkCardGrid(cards: (LinkCardInput)[], heading?: string): { html: string; text: string } | null {
-  const made = cards.map((c) => ({ c, card: linkCard({ ...c, imageUrl: undefined }) })).filter((x) => x.card);
+  const made = cards.map((c) => ({ c, card: linkCard({ imageHeight: 100, ...c }) })).filter((x) => x.card);
   if (made.length === 0) return null;
   const cells = made.map((x) => `<td width="50%" valign="top" style="padding:0 4px">${x.card!.html}</td>`);
   const rows: string[] = [];

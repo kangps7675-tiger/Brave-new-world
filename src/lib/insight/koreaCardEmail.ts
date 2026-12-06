@@ -35,7 +35,7 @@ export function renderKoreaCardEmail(
   card: KoreaCard,
   resolve: (id: string) => EmailRef | null,
   evidence: EmailEvidence,
-  photos: { articles?: readonly CardPhoto[]; docs?: readonly CardPhoto[] } = {},
+  photos: { articles?: readonly CardPhoto[]; docs?: readonly CardPhoto[]; /** 출처 주소 → 대표 사진(og:image) */ images?: Record<string, string> } = {},
 ): { text: string; html: string } {
   const text: string[] = [];
   const html: string[] = [];
@@ -118,6 +118,7 @@ export function renderKoreaCardEmail(
   const srcGrid = linkCardGrid(
     usedRefs.map<LinkCardInput>((r) => ({
       href: r.url,
+      imageUrl: photos.images?.[r.url],
       title: r.label ?? r.sourceName,
       desc: r.label ? r.sourceName : undefined,
       badge: r.confidence === "verified" ? "공식 출처" : "보도",
@@ -136,3 +137,4 @@ export function renderKoreaCardEmail(
 
   return { text: text.join("\n"), html: html.join("") };
 }
+

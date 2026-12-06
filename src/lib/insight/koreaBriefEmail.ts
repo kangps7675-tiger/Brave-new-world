@@ -14,6 +14,8 @@ export type BriefEmailOpts = {
   publicBase: string;
   resolve: (id: string) => EmailRef | null;
   /** 경제·산업 카드(수출통제 등). headline은 요약 칸에 한 줄로 들어갈 핵심 문장(카드 본문에서 가져온 것만) */
+  /** 링크 주소 → 대표 사진(og:image 등). 기사·문서·출처 카드에 사진이 없을 때 채운다 */
+  images?: Record<string, string>;
   economy?: { id: string; title: string; headline: string; body: { text: string; html: string } }[];
 };
 
@@ -25,14 +27,14 @@ const httpsUrl = (u?: string): u is string => typeof u === "string" && /^https:\
 const absUrl = (base: string, path?: string) => (path ? `${base.replace(/\/+$/, "")}${path}` : undefined);
 
 /** 기사 하나 — SNS 링크 미리보기처럼 사진·도메인·제목·원문 보기를 한 카드로 */
-function newsRow(n: BriefNews): { text: string; html: string } {
-  const c = linkCard({ href: n.link, title: n.title, imageUrl: n.imageUrl, meta: `${n.source} · ${n.age}`, badge: "보도" });
+function newsRow(n: BriefNews, images: Record<string, string> = {}): { text: string; html: string } {
+  const c = linkCard({ href: n.link, title: n.title, imageUrl: n.imageUrl ?? images[n.link], meta: `${n.source} · ${n.age}`, badge: "보도" });
   if (!c) return { text: `- ${n.title} (${n.source} · ${n.age})`, html: "" };
   return c;
 }
 
-function docRow(d: BriefDoc, base: string): { text: string; html: string } {
-  const photo = absUrl(base, d.photoUrl);
+function docRow(d: BriefDoc, base: string, images: Record<string, string> = {}): { text: string; html: string } {
+  const photo = absUrl(base, d.photoUrl) ?? images[d.link];
   const file = absUrl(base, d.fileUrl);
   const when = d.past ? `${d.date} · 과거 근거 · ${d.age}` : `${d.date} · ${d.age}`;
   const main = linkCard({ href: d.link, title: d.title, imageUrl: photo, badge: "공식 문서", meta: `${d.issuer} · ${when}`, imageHeight: 150 });
@@ -53,7 +55,7 @@ function refText(ids: string[], resolve: BriefEmailOpts["resolve"]): string {
 }
 
 /** 시사점이 기댄 출처를 카드로 모은다(주소 중복 제거). 순서는 처음 인용된 순서 */
-function refCards(ids: string[], resolve: BriefEmailOpts["resolve"]): { text: string; html: string } | null {
+function refCards(ids: string[], resolve: BriefEmailOpts["resolve"], images: Record<string, string> = {}): { text: string; html: string } | null {
   const seen = new Set<string>();
   const cards: LinkCardInput[] = [];
   for (const id of ids) {
@@ -62,6 +64,7 @@ function refCards(ids: string[], resolve: BriefEmailOpts["resolve"]): { text: st
     seen.add(r.url);
     cards.push({
       href: r.url,
+      imageUrl: images[r.url],
       title: r.label ?? r.sourceName,
       desc: r.label ? r.sourceName : undefined,
       badge: r.confidence === "verified" ? "공식 출처" : "보도",
@@ -71,7 +74,7 @@ function refCards(ids: string[], resolve: BriefEmailOpts["resolve"]): { text: st
   return linkCardGrid(cards, "근거 출처");
 }
 
-function implication(imp: Implication, resolve: BriefEmailOpts["resolve"]): { text: string; html: string } {
+function implication(imp: Implication, resolve: BriefEmailOpts["resolve"], images: Record<string, string> = {}): { text: string; html: string } {
   const text: string[] = [`  ▶ 한국에 미치는 시사점 · ${imp.title}`];
   const html: string[] = [
     `<div style="margin:8px 0 14px;padding:10px 12px;background:#f1eddc;border-radius:8px"><div style="font-size:14px;font-weight:700;margin-bottom:4px">한국에 미치는 시사점 · ${esc(imp.title)}</div>`,
@@ -88,7 +91,7 @@ function implication(imp: Implication, resolve: BriefEmailOpts["resolve"]): { te
   }
   text.push(`  지켜볼 신호: ${imp.watch}`);
   html.push(`<p style="margin:6px 0 0;font-size:12px;color:#444"><strong>지켜볼 신호</strong> · ${esc(imp.watch)}</p>`);
-  const cards = refCards([...imp.facts.flatMap((f) => f.refs), ...imp.gain.refs, ...imp.risk.refs], resolve);
+  const cards = refCards([...imp.facts.flatMap((f) => f.refs), ...imp.gain.refs, ...imp.risk.refs], resolve, images);
   if (cards) {
     text.push(`  ${cards.text.replace(/\n/g, "\n  ")}`);
     html.push(cards.html);
@@ -108,17 +111,17 @@ function sectionBlock(s: BriefSection, opts: BriefEmailOpts): { text: string; ht
     html.push(`<p style="margin:6px 0;font-size:13px;color:#777">${q}</p>`);
   }
   for (const n of s.news) {
-    const r = newsRow(n);
+    const r = newsRow(n, opts.images);
     text.push(r.text);
     html.push(r.html);
   }
   for (const d of s.docs) {
-    const r = docRow(d, opts.publicBase);
+    const r = docRow(d, opts.publicBase, opts.images);
     text.push(r.text);
     html.push(r.html);
   }
   if (s.implication) {
-    const i = implication(s.implication, opts.resolve);
+    const i = implication(s.implication, opts.resolve, opts.images);
     text.push(i.text);
     html.push(i.html);
   }
@@ -182,7 +185,7 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
     html.push(anchor(e.id), e.body.html, toTop);
   }
   if (brief.cross) {
-    const c = implication(brief.cross.implication, opts.resolve);
+    const c = implication(brief.cross.implication, opts.resolve, opts.images);
     text.push("", c.text);
     html.push(c.html);
   }
@@ -199,12 +202,12 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
     html.push(`<p style="margin:6px 0;font-size:13px;color:#777">받아 둔 공식 문서가 없습니다.</p>`);
   }
   for (const d of brief.diplomacy.docs.slice(0, 5)) {
-    const r = docRow(d, opts.publicBase);
+    const r = docRow(d, opts.publicBase, opts.images);
     text.push(r.text);
     html.push(r.html);
   }
   if (brief.diplomacy.implication) {
-    const i = implication(brief.diplomacy.implication, opts.resolve);
+    const i = implication(brief.diplomacy.implication, opts.resolve, opts.images);
     text.push(i.text);
     html.push(i.html);
   }
@@ -214,4 +217,21 @@ export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): 
   text.push("", foot);
   html.push(`<p style="color:#888;font-size:12px;line-height:1.5;border-top:1px solid #ddd;padding-top:6px">${esc(foot)}</p>`);
   return { text: text.join("\n"), html: html.join("") };
+}
+
+/** 미리보기 사진이 아직 없는 링크 주소들 — 호출하는 쪽이 fetchOgImages로 채워 opts.images에 넘긴다 */
+export function linksNeedingImages(brief: KoreaBrief, opts: Pick<BriefEmailOpts, "resolve">): string[] {
+  const urls: string[] = [];
+  for (const s of brief.sections) {
+    for (const n of s.news) if (!n.imageUrl) urls.push(n.link);
+    for (const d of s.docs) if (!d.photoUrl) urls.push(d.link);
+  }
+  for (const d of brief.diplomacy.docs.slice(0, 5)) if (!d.photoUrl) urls.push(d.link);
+  const imps = [brief.cross?.implication, ...brief.sections.map((s) => s.implication), brief.diplomacy.implication].filter((x): x is Implication => Boolean(x));
+  for (const imp of imps)
+    for (const id of [...imp.facts.flatMap((f) => f.refs), ...imp.gain.refs, ...imp.risk.refs]) {
+      const r = opts.resolve(id);
+      if (r) urls.push(r.url);
+    }
+  return [...new Set(urls)];
 }

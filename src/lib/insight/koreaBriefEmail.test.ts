@@ -3,7 +3,7 @@ import { linkEntry } from "@/data/koreaLinkMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { buildKoreaBrief } from "./koreaBrief";
-import { renderKoreaBriefEmail } from "./koreaBriefEmail";
+import { linksNeedingImages, renderKoreaBriefEmail } from "./koreaBriefEmail";
 import { EXPORT_CONTROL_CARD, cardEvidence } from "./koreaCard";
 import { renderKoreaCardEmail, type EmailRef } from "./koreaCardEmail";
 
@@ -83,5 +83,18 @@ describe("한국 시사점 브리핑 메일", () => {
       expect(mail.html).toContain(`id="sec-${id}"`);
     }
     expect(mail.html.indexOf("먼저 결론만")).toBeLessThan(mail.html.indexOf("한국 시점 ·"));
+  });
+});
+
+describe("미리보기 사진 채우기", () => {
+  it("기사·문서·출처 카드에 사진이 없으면 images의 대표 사진이 들어가고, 필요한 주소를 알려 준다", () => {
+    const brief = buildKoreaBrief({ news: [n({})], docs: [d({})], now: NOW });
+    const need = linksNeedingImages(brief, opts);
+    expect(need).toContain("https://news.test/n1");
+    expect(need.length).toBeGreaterThan(2);
+    const images = Object.fromEntries(need.map((u, i) => [u, `https://img.test/${i}.jpg`]));
+    const mail = renderKoreaBriefEmail(brief, { ...opts, images })!;
+    expect((mail.html.match(/<img /g) ?? []).length).toBeGreaterThanOrEqual(need.length);
+    expect(mail.html).toContain(images["https://news.test/n1"]);
   });
 });
