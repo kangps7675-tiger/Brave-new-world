@@ -10,7 +10,7 @@ import { hasStackLocation, stackSourceName, type StackItem } from "@/lib/inciden
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
-import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
+import { findRelatedPhotos } from "@/lib/news/relatedPhoto";
 import { newsAboutVessel, type NewsRef } from "@/lib/news/vesselNews";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
@@ -190,18 +190,19 @@ function FeedDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
 
-  const related = useMemo(
+  const relatedAll = useMemo(
     () =>
       own.length === 0
-        ? findRelatedPhoto(
+        ? findRelatedPhotos(
             { text: `${item.title} ${ev?.title ?? ""} ${ev?.body ?? ""} ${item.detail ?? ""}`, at: item.at },
             newsPool,
           )
-        : null,
+        : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item.id, own.length, newsPool],
   );
-  const photos = own.length > 0 ? own : related ? [related.imageUrl] : shipPhotos;
+  const related = relatedAll.length > 0 ? relatedAll[Math.min(photoIdx, relatedAll.length - 1)]! : null;
+  const photos = own.length > 0 ? own : relatedAll.length > 0 ? relatedAll.map((r) => r.imageUrl) : shipPhotos;
 
   const peeled = ev
     ? splitLiveuaTitleBody(
