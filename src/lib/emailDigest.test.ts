@@ -92,12 +92,41 @@ describe("이메일 다이제스트", () => {
     expect(d.text).not.toContain("시세가 아니라");
   });
 
-  it("하루 창은 직전 24시간이고 날짜 키는 한국시간이다", () => {
-    expect(EMAIL_DIGEST_CRON).toBe("0 1 * * *");
+  it("확인 메일은 미색 종이·짙은 잉크와 누를 수 있는 버튼, 맨주소·플레인 텍스트를 함께 준다", () => {
+    const mail = (lang: "ko" | "en") =>
+      buildConfirmMail({ confirmUrl: "https://w.example/email/confirm?token=abc" }, lang);
+    for (const lang of ["ko", "en"] as const) {
+      const d = mail(lang);
+      // 테마 토큰(미색 종이·잉크·괘선)을 그대로 쓴다 — 날것의 <a> 한 줄이 아니다
+      expect(d.html).toContain("#f5efe4");
+      expect(d.html).toContain("#141310");
+      expect(d.html).toContain("#ddd4c3");
+      // 버튼은 <a>로 만들고, 좁은 화면·다크 모드 규칙을 같이 넣는다
+      expect(d.html).toMatch(/<a href="https:\/\/w\.example\/email\/confirm\?token=abc"[^>]*class="cv-cta"/);
+      expect(d.html).toContain("@media (prefers-color-scheme: dark)");
+      expect(d.html).toContain("@media only screen and (max-width:480px)");
+      // 버튼이 안 보여도 갈 수 있게 맨주소가 본문과 텍스트판에 그대로 있다
+      expect(d.html).toContain("cv-plainUrl");
+      expect(d.text).toContain("https://w.example/email/confirm?token=abc");
+      // 언제든 해지
+      expect(d.html).toContain("cv-plainUrl");
+    }
+    // 무엇을 구독하는지(매일 아침)·언제든 해지·하루 한 통
+    expect(mail("ko").text).toContain("매일 아침");
+    expect(mail("ko").text).toContain("하루 한 통");
+    expect(mail("en").text).toContain("one email a day");
+    expect(mail("ko").html).toContain("매일 아침 브리핑 구독 확인하기");
+    expect(mail("en").html).toContain("Confirm my daily briefing");
+  });
+
+  it("하루 창은 직전 24시간이고 날짜 키는 한국시간, 발송은 아침 7시(한국시간)다", () => {
+    expect(EMAIL_DIGEST_CRON).toBe("0 22 * * *");
     const morning = digestWindow(Date.parse("2026-10-18T01:00:00Z"));
     expect(morning.dateKey).toBe("2026-10-18");
     expect(morning.endMs - morning.startMs).toBe(24 * 3_600_000);
     expect(digestWindow(Date.parse("2026-10-18T16:00:00Z")).dateKey).toBe("2026-10-19");
+    // 22:00 UTC = 다음날 07:00 KST — 그날 아침 한 번의 발송 키가 다음날 날짜로 잡힌다
+    expect(digestWindow(Date.parse("2026-12-07T22:00:00Z")).dateKey).toBe("2026-12-08");
   });
 
   it("확인 링크를 공개 주소 아래에 만든다", () => {

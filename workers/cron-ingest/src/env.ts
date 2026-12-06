@@ -206,6 +206,13 @@ export type IngestEnv = {
   EMAIL_PUBLIC_BASE?: string;
   /** "false"/"0"/"off"면 하루 다이제스트를 보내지 않는다. 구독 접수·확인은 그대로다. */
   EMAIL_DIGEST_ENABLED?: string;
+  /**
+   * 매일 아침 브리핑의 재료(뉴스·공식 문서)를 받아 올 사이트 주소. 비우면 EMAIL_PUBLIC_BASE를 쓴다.
+   * 예: https://conflict-view.vercel.app — `/api/news-stream`, `/api/official-docs` 두 주소만 부른다.
+   */
+  EMAIL_BRIEF_FEED_BASE?: string;
+  /** "false"/"0"/"off"면 브리핑 본문을 만들지 않고 해상 요약만 보낸다(원천 장애 때의 비상 스위치). */
+  EMAIL_BRIEF_ENABLED?: string;
   /** "false"/"0"/"off"면 NOAA GFS-Wave 해상 기상 수집 끔. 기본 켜짐 */
   MARINE_WEATHER_INGEST_ENABLED?: string;
   /** 한 틱(10분)에 처리할 GFS-Wave 파일 수 (기본 2, 최대 13). 사이클 하나 = 13개 파일 */

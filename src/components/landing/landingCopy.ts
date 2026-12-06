@@ -248,8 +248,8 @@ export function landingCopy(lang: LabelLanguage) {
         tag: t("휴대폰 · 알림", "Phone"),
         title: t("휴대폰은 지구본 없이 알림 목록으로", "On a phone, a list of alerts instead of the globe"),
         body: t(
-          "작은 화면에서는 전장별로 묶은 알림·속보 목록이 열립니다. 하루 한 번 \"상황이 바뀌었다\"는 푸시를 받을 수 있고, 변화가 없는 날은 보내지 않아요.",
-          "A small screen opens alerts grouped by theater. You can get one push a day when the picture has changed. Quiet days send nothing.",
+          "작은 화면에서는 전장별로 묶은 알림·속보 목록이 열립니다. 하루 한 번 \"상황이 바뀌었다\"는 푸시를 받을 수 있고, 변화가 없는 날은 보내지 않아요. 메일은 매일 아침 브리핑 한 통입니다.",
+          "A small screen opens alerts grouped by theater. You can get one push a day when the picture has changed. Quiet days send nothing. Email is one morning briefing.",
         ),
       },
     ],
@@ -319,10 +319,10 @@ export function landingCopy(lang: LabelLanguage) {
         href: "/investigate",
       },
       {
-        title: t("하루 한 번 메일", "One email a day"),
+        title: t("매일 아침 브리핑 메일", "A daily morning briefing"),
         body: t(
-          "전선에서 새로 확인된 공격을 매일 한 번 메일로 받습니다. 확인 링크를 눌러야 발송이 시작돼요.",
-          "Newly confirmed attacks on the fronts, once a day. Mail starts only after you open the confirmation link.",
+          "전선별 새 소식과 공식 문서 원문, 한국 시사점을 매일 아침 7시에 한 통으로 받습니다. 확인 링크를 눌러야 발송이 시작돼요.",
+          "Front-by-front news, primary documents and what it means for Korea, one email at 7 a.m. KST. Mail starts only after you open the confirmation link.",
         ),
         where: t("이 페이지 맨 아래", "Bottom of this page"),
       },
