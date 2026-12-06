@@ -197,9 +197,9 @@ export type CardEvidence = {
   stale: LinkEntry[];
 };
 
-/** 카드가 기댄 근거의 현황. 카드 아래에 그대로 보여 준다 */
-export function cardEvidence(card: KoreaCard, now: number): CardEvidence {
-  const entries = cardRefs(card)
+/** 근거 id 묶음의 현황(확인 등급 개수·가장 오래된 확인일·확인 주기를 넘긴 것) */
+export function evidenceForRefs(refs: readonly string[], now: number): CardEvidence {
+  const entries = [...new Set(refs)]
     .map((id) => linkEntry(id))
     .filter((e): e is LinkEntry => Boolean(e) && isUsableForCard(e as LinkEntry));
   const dates = entries.flatMap((e) => e.sources.map((s) => s.retrievedAt)).sort();
@@ -210,6 +210,11 @@ export function cardEvidence(card: KoreaCard, now: number): CardEvidence {
     oldestRetrievedAt: dates[0] ?? null,
     stale: entries.filter((e) => isStale(e, now)),
   };
+}
+
+/** 카드가 기댄 근거의 현황. 카드 아래에 그대로 보여 준다 */
+export function cardEvidence(card: KoreaCard, now: number): CardEvidence {
+  return evidenceForRefs(cardRefs(card), now);
 }
 
 /** 정책 처방처럼 읽히는 어미. 카드 문장에 쓰지 않는다 */

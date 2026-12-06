@@ -1,0 +1,290 @@
+import type { BriefDoc, BriefNews, BriefSection, Implication, KoreaBrief } from "./koreaBrief";
+import type { EmailRef } from "./koreaCardEmail";
+import { esc, evidenceBlock, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
+import { a } from "../emailTheme";
+
+/**
+ * 「한국 시사점 브리핑」을 메일 본문(텍스트·HTML)으로 만든다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
+ *
+ * 층 구조: 1층 결론(맨 위 한 줄 요약 + 책갈피) → 2층 본문(분야별 소식 카드와 한국 시사점) → 3층 근거(출처 카드, 점선 상자).
+ * 모든 모양은 emailTheme의 이름 붙은 스타일로만 만든다. 모든 기사·문서·출처는 SNS 링크 미리보기 같은 카드로 나가고 카드 전체가 링크다.
+ * 새 소식이 없는 전선은 없다고 적고 시사점을 싣지 않는다. 한국어만 지원한다.
+ */
+
+export type BriefEmailOpts = {
+  /** 우리 사이트 주소 — 보관 원본·원문 첫 화면 사진의 절대 주소를 만든다 */
+  publicBase: string;
+  resolve: (id: string) => EmailRef | null;
+  /** 링크 주소 → 대표 사진(og:image 등). 기사·문서·출처 카드에 사진이 없을 때 채운다 */
+  images?: Record<string, string>;
+  /** 경제·산업 카드(수출통제 등). headline은 요약 칸에 한 줄로 들어갈 핵심 문장(카드 본문에서 가져온 것만) */
+  economy?: { id: string; title: string; headline: string; /** 분야 대표 사진(기사 사진) */ hero?: { imageUrl: string; caption: string }; /** 번호를 받아 만드는 함수도 된다(제목줄에 요약 칸과 같은 번호를 붙일 때) */ body: Block | ((num: number, heroHtml: string) => Block) }[];
+};
+
+/** 메일 길이 상한 — Gmail은 약 102KB에서 메일을 자르므로 분야마다 줄여 싣는다 */
+export const MAIL_MAX = { news: 3, docsPerSection: 2, docsDiplomacy: 3, facts: 2 } as const;
+
+type Block = { text: string; html: string };
+type Images = Record<string, string>;
+
+const httpsUrl = (u?: string): u is string => typeof u === "string" && /^https:\/\//i.test(u);
+const absUrl = (base: string, path?: string) => (path ? `${base.replace(/\/+$/, "")}${path}` : undefined);
+
+const anchor = (id: string) => `<a id="sec-${esc(id)}" name="sec-${esc(id)}" style="display:block;height:0;line-height:0;font-size:0"></a>`;
+const toTop = `<p ${a("top")}><a href="#top" ${a("topLink")}>↑ 맨 위 요약으로</a></p>`;
+
+/** 분야 대표 사진 — 링크가 아니라 사진과 출처 캡션만(누르면 아래 기사 카드가 원문으로 간다). 기사 사진이지 현장 사진으로 확인된 것은 아니다. */
+function hero(img: string | undefined, caption: string): Block {
+  if (!httpsUrl(img)) return { text: "", html: "" };
+  return {
+    text: `[대표 사진] ${caption}`,
+    html: `<div ${a("hero")}><img src="${esc(img)}" alt="" width="564" ${a("heroImg")}><div ${a("heroCap")}>${esc(caption)}</div></div>`,
+  };
+}
+
+/** 분야 제목줄 — 요약 칸·책갈피의 번호와 같은 번호가 붙는다 */
+function sectionHead(num: number, title: string, subtitle: string): string {
+  return `<h2 ${a("h2")}><span ${a("num")}>${num}</span>${esc(title)} <span ${a("h2sub")}>${esc(subtitle)}</span></h2>`;
+}
+
+// ───────── 2층: 본문 ─────────
+
+/** 기사 하나 — 사진·도메인·제목·원문 보기를 한 카드로 */
+function newsRow(n: BriefNews, images: Images, withImage = true): Block {
+  return (
+    linkCard({ href: n.link, title: n.title, imageUrl: withImage ? (n.imageUrl ?? images[n.link]) : undefined, meta: `${n.source} · ${n.age}`, badge: "보도" }) ?? {
+      text: `- ${n.title} (${n.source} · ${n.age})`,
+      html: "",
+    }
+  );
+}
+
+function docRow(d: BriefDoc, base: string, images: Images): Block {
+  const photo = absUrl(base, d.photoUrl) ?? images[d.link];
+  const file = absUrl(base, d.fileUrl);
+  const when = d.past ? `${d.date} · 과거 근거 · ${d.age}` : `${d.date} · ${d.age}`;
+  const main = linkCard({ href: d.link, title: d.title, imageUrl: photo, badge: "공식 문서", meta: `${d.issuer} · ${when}`, imageHeight: 150 });
+  const kept = httpsUrl(file) ? linkCard({ href: file, title: "우리가 보관한 원본", badge: "보관본", desc: d.title }) : null;
+  return {
+    text: `${main?.text ?? `- [공식 문서] ${d.title} (${d.issuer} · ${when})`}${kept ? `\n${kept.text}` : ""}`,
+    html: `${main?.html ?? ""}${kept?.html ?? ""}`,
+  };
+}
+
+/** 텍스트판에서 문장 끝에 붙이는 출처 주소 */
+function refText(ids: string[], resolve: BriefEmailOpts["resolve"]): string {
+  return ids
+    .map((id) => resolve(id))
+    .filter((r): r is EmailRef => Boolean(r))
+    .map((r) => ` [${r.confidence === "verified" ? "공식" : "보도"}: ${r.url}]`)
+    .join("");
+}
+
+// ───────── 3층: 근거 ─────────
+
+/** 시사점이 기댄 출처를 카드로 모은다(주소 중복 제거, 처음 인용된 순서) */
+function sourceBlock(ids: string[], resolve: BriefEmailOpts["resolve"], images: Images): Block | null {
+  const seen = new Set<string>();
+  const cards: LinkCardInput[] = [];
+  for (const id of ids) {
+    const r = resolve(id);
+    if (!r || seen.has(r.url)) continue;
+    seen.add(r.url);
+    cards.push({
+      href: r.url,
+      imageUrl: images[r.url],
+      title: r.label ?? r.sourceName,
+      desc: r.label ? r.sourceName : undefined,
+      badge: r.confidence === "verified" ? "공식 출처" : "보도",
+      meta: `확인 ${r.retrievedAt}`,
+    });
+  }
+  const grid = linkCardGrid(cards);
+  return grid ? evidenceBlock("근거 출처 · 눌러서 원문 확인", grid) : null;
+}
+
+function implication(imp: Implication, resolve: BriefEmailOpts["resolve"], images: Images): Block {
+  const text: string[] = [`  ▶ 한국에 미치는 시사점 · ${imp.title}`];
+  const html: string[] = [`<div ${a("imp")}><div ${a("impTitle")}>한국에 미치는 시사점 · ${esc(imp.title)}</div>`];
+  for (const f of imp.facts.slice(0, MAIL_MAX.facts)) {
+    text.push(`  (사실) ${f.text}${refText(f.refs, resolve)}`);
+    html.push(`<p ${a("impFact")}><span ${a("tagFact")}>사실</span> ${esc(f.text)}</p>`);
+  }
+  for (const [label, box, tag, s] of [
+    ["얻을 수 있는 것", "gain", "gainLabel", imp.gain],
+    ["잃을 수 있는 것", "risk", "riskLabel", imp.risk],
+  ] as const) {
+    text.push(`  ${label}`, `  (판단 · 확신도 ${s.confidence}) ${s.text}${refText(s.refs, resolve)}`);
+    html.push(
+      `<div ${a(box)}><div ${a(tag)}>${label}</div><div ${a("judge")}><span ${a("tagJudge")}>판단 · 확신도 ${s.confidence}</span> ${esc(s.text)}</div></div>`,
+    );
+  }
+  text.push(`  지켜볼 신호: ${imp.watch}`);
+  html.push(`<p ${a("watch")}><strong>지켜볼 신호</strong> · ${esc(imp.watch)}</p>`);
+  const src = sourceBlock([...imp.facts.slice(0, MAIL_MAX.facts).flatMap((f) => f.refs), ...imp.gain.refs, ...imp.risk.refs], resolve, images);
+  if (src) {
+    text.push(`  ${src.text.replace(/\n/g, "\n  ")}`);
+    html.push(src.html);
+  }
+  html.push(`</div>`);
+  return { text: text.join("\n"), html: html.join("") };
+}
+
+function sectionBlock(s: BriefSection, num: number, opts: BriefEmailOpts): Block {
+  const images = opts.images ?? {};
+  const text: string[] = [`■ ${num}. ${s.title} — ${s.subtitle}`];
+  const html: string[] = [anchor(s.id), sectionHead(num, s.title, s.subtitle)];
+  const news = s.news.slice(0, MAIL_MAX.news);
+  // 대표 사진은 사진이 있는 첫 기사에서 가져오고, 그 기사 카드에는 같은 사진을 또 싣지 않는다
+  const heroIdx = news.findIndex((n) => httpsUrl(n.imageUrl ?? images[n.link]));
+  if (heroIdx >= 0) {
+    const n = news[heroIdx];
+    const h = hero(n.imageUrl ?? images[n.link], `${n.source} · ${n.title}`);
+    text.push(h.text);
+    html.push(h.html);
+  }
+  if (s.news.length === 0) {
+    const q = "최근 72시간 안에 새 소식이 없습니다. 옛 기사로 채우지 않았습니다.";
+    text.push(q);
+    html.push(`<p ${a("quiet")}>${q}</p>`);
+  }
+  news.forEach((n, i) => {
+    const r = newsRow(n, images, i !== heroIdx);
+    text.push(r.text);
+    html.push(r.html);
+  });
+  for (const d of s.docs.slice(0, MAIL_MAX.docsPerSection)) {
+    const r = docRow(d, opts.publicBase, images);
+    text.push(r.text);
+    html.push(r.html);
+  }
+  if (s.implication) {
+    const i = implication(s.implication, opts.resolve, images);
+    text.push(i.text);
+    html.push(i.html);
+  }
+  html.push(toTop);
+  return { text: text.join("\n"), html: html.join("") };
+}
+
+// ───────── 1층: 결론 ─────────
+
+/** 한 줄 요약 — 새 소식이 있으면 가장 새로운 기사 제목과 시사점 제목, 없으면 없다고 적는다 */
+function sectionSummary(s: BriefSection): string {
+  if (s.news.length === 0) return "최근 72시간 새 소식 없음";
+  return `새 소식 ${s.news.length}건 — ${s.news[0].title}${s.implication ? ` ▸ 한국에는: ${s.implication.title}` : ""}`;
+}
+
+type Row = { id: string; label: string; short: string; line: string };
+
+function summaryBlock(rows: Row[]): Block {
+  const text = ["■■ 한국 시사점 브리핑 — 한눈에 보기", ...rows.map((r, i) => `${i + 1}. ${r.label}: ${r.line}`)];
+  text.push("", "분야별 본문: " + rows.map((r, i) => `${i + 1} ${r.label}`).join(" / "));
+  const lines = rows
+    .map((r, i) => `<div ${a("sumRow")}><a href="#sec-${esc(r.id)}" ${a("sumLink")}><span ${a("num")}>${i + 1}</span><strong>${esc(r.label)}</strong> · ${esc(r.line)}</a></div>`)
+    .join("");
+  const chips = rows
+    .map((r, i) => `<a href="#sec-${esc(r.id)}" ${a("chip")}>${i + 1} ${esc(r.short)}</a>`)
+    .join("");
+  return {
+    text: text.join("\n"),
+    html:
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td ${a("sumBox")}><div ${a("sumTitle")}>먼저 결론만 — 분야별 한 줄</div>${lines}</td></tr></table>` +
+      `<div ${a("chips")}>${chips}</div>`,
+  };
+}
+
+/** 전선별 뉴스·경제 카드·외교 문서·한국 시사점을 두괄식(결론 → 본문 → 근거)으로 만든 메일 구역. 보여 줄 것이 전혀 없으면 null */
+export function renderKoreaBriefEmail(brief: KoreaBrief, opts: BriefEmailOpts): Block | null {
+  const economy = opts.economy ?? [];
+  const images = opts.images ?? {};
+  const hasAny = economy.length > 0 || brief.sections.some((s) => s.active) || brief.diplomacy.docs.length > 0;
+  if (!hasAny) return null;
+
+  const rows: Row[] = [
+    ...economy.map((e) => ({ id: e.id, label: `경제 · ${e.title}`, short: "경제", line: e.headline })),
+    ...brief.sections.map((s) => ({ id: s.id, label: s.title, short: s.title.replace(/ 전선$/, ""), line: sectionSummary(s) })),
+    {
+      id: "diplomacy",
+      label: "외교·공식 문서",
+      short: "외교·공식 문서",
+      line: brief.diplomacy.docs.length ? `공식 문서 ${brief.diplomacy.docs.length}건 — ${brief.diplomacy.docs[0].title}` : "받아 둔 공식 문서 없음",
+    },
+  ];
+  const numOf = (id: string) => rows.findIndex((r) => r.id === id) + 1;
+
+  const text: string[] = [];
+  const html: string[] = [
+    `<a id="top" name="top" style="display:block;height:0;line-height:0;font-size:0"></a>`,
+    `<h2 ${a("h2")}>한국 시사점 브리핑</h2><p ${a("note")}>우리의 해석 · 검수 전 · 뉴스는 72시간 안의 것만, 공식 문서는 과거 사례도 날짜와 함께</p>`,
+  ];
+
+  const sum = summaryBlock(rows);
+  text.push(sum.text);
+  html.push(sum.html);
+
+  for (const e of economy) {
+    const num = numOf(e.id);
+    const h = e.hero ? hero(e.hero.imageUrl, e.hero.caption) : { text: "", html: "" };
+    const body = typeof e.body === "function" ? e.body(num, h.html) : e.body;
+    text.push("", `■ ${num}. 경제 · ${e.title}`, ...(h.text ? [h.text] : []), body.text);
+    html.push(anchor(e.id), typeof e.body === "function" ? "" : h.html, body.html, toTop);
+  }
+  if (brief.cross) {
+    const c = implication(brief.cross.implication, opts.resolve, images);
+    text.push("", c.text);
+    html.push(c.html);
+  }
+  for (const s of brief.sections) {
+    const b = sectionBlock(s, numOf(s.id), opts);
+    text.push("", b.text);
+    html.push(b.html);
+  }
+
+  const dnum = numOf("diplomacy");
+  text.push("", `■ ${dnum}. 외교·공식 문서`);
+  html.push(anchor("diplomacy"), sectionHead(dnum, "외교·공식 문서", "최근 것 먼저, 과거 사례 포함"));
+  if (brief.diplomacy.docs.length === 0) {
+    text.push("받아 둔 공식 문서가 없습니다.");
+    html.push(`<p ${a("quiet")}>받아 둔 공식 문서가 없습니다.</p>`);
+  }
+  const shown = new Set(brief.sections.flatMap((s) => s.docs.slice(0, MAIL_MAX.docsPerSection).map((d) => d.id)));
+  const dipDocs = brief.diplomacy.docs.filter((d) => !shown.has(d.id)).slice(0, MAIL_MAX.docsDiplomacy);
+  if (dipDocs.length === 0 && brief.diplomacy.docs.length > 0) {
+    text.push("공식 문서는 위 분야별 본문에 실었습니다.");
+    html.push(`<p ${a("quiet")}>공식 문서는 위 분야별 본문에 실었습니다.</p>`);
+  }
+  for (const d of dipDocs) {
+    const r = docRow(d, opts.publicBase, images);
+    text.push(r.text);
+    html.push(r.html);
+  }
+  if (brief.diplomacy.implication) {
+    const i = implication(brief.diplomacy.implication, opts.resolve, images);
+    text.push(i.text);
+    html.push(i.html);
+  }
+  html.push(toTop);
+
+  const foot = `시사점은 우리의 해석이며 검수 전입니다. 사실은 출처 링크가 달린 것만 적고, 확인하지 못한 것은 그렇다고 적었습니다. 기사 사진은 그 기사의 대표 사진이며 현장 사진으로 확인된 것이 아닙니다. 오래돼서 뺀 기사 ${brief.droppedStale}건. 정책을 권하는 글이 아닙니다.`;
+  text.push("", foot);
+  html.push(`<p ${a("foot")}>${esc(foot)}</p>`);
+  return { text: text.join("\n"), html: html.join("") };
+}
+
+/** 미리보기 사진이 아직 없는 링크 주소들 — 호출하는 쪽이 fetchOgImages로 채워 opts.images에 넘긴다 */
+export function linksNeedingImages(brief: KoreaBrief, opts: Pick<BriefEmailOpts, "resolve">): string[] {
+  const urls: string[] = [];
+  for (const s of brief.sections) {
+    for (const n of s.news.slice(0, MAIL_MAX.news)) if (!n.imageUrl) urls.push(n.link);
+    for (const d of s.docs.slice(0, MAIL_MAX.docsPerSection)) if (!d.photoUrl) urls.push(d.link);
+  }
+  for (const d of brief.diplomacy.docs.slice(0, MAIL_MAX.docsDiplomacy + 4)) if (!d.photoUrl) urls.push(d.link);
+  const imps = [brief.cross?.implication, ...brief.sections.map((s) => s.implication), brief.diplomacy.implication].filter((x): x is Implication => Boolean(x));
+  for (const imp of imps)
+    for (const id of [...imp.facts.slice(0, MAIL_MAX.facts).flatMap((f) => f.refs), ...imp.gain.refs, ...imp.risk.refs]) {
+      const r = opts.resolve(id);
+      if (r) urls.push(r.url);
+    }
+  return [...new Set(urls)];
+}
