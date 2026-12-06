@@ -9,29 +9,50 @@
  *   1층 결론  — 맨 위 요약 상자와 책갈피
  *   2층 본문  — 분야별 소식 카드와 한국 시사점
  *   3층 근거  — 출처 카드·근거 현황·면책(작고 흐리게, 눌러서 원문 확인)
+ *
+ * 색은 화면의 공개 검증 카드와 같은 미색 종이·짙은 잉크(--paper #F5EFE4 / --ink #141310)를 따른다.
+ * 제목은 명조(serif), 번호·표·태그는 고정폭(mono) — 관보·사건 파일 같은 인상을 주되, 없는 글꼴은 시스템 글꼴로 떨어진다.
  */
 
 export const C = {
-  ink: "#111111",
-  sub: "#555555",
-  mute: "#888888",
-  line: "#d9d2bd",
+  /** 짙은 잉크 — 본문·제목 */
+  ink: "#141310",
+  /** 보조 잉크 */
+  sub: "#3a362e",
+  /** 흐린 잉크 — 날짜·면책 */
+  mute: "#665e50",
+  /** 미색 종이 위의 실선 */
+  line: "#ddd4c3",
+  /** 굵은 괘선 — 제목 밑줄 */
   rule: "#2a1c0a",
-  paper: "#ffffff",
+  /** 종이(본문 바탕) */
+  paper: "#f5efe4",
+  /** 살짝 밝은 모래색 — 카드·사진 바탕 */
   sand: "#f7f5ee",
-  tint: "#f1eddc",
-  page: "#f4f1e8",
-  brand: "#1f4e79",
-  brandSoft: "#e4ecf4",
-  gain: "#1f5b3a",
-  loss: "#9a2f1d",
-  warn: "#8a5a12",
-  head: "#2a1c0a",
-  headInk: "#efe0bc",
-  headMute: "#bba77a",
+  /** 요약 상자 바탕 */
+  tint: "#efe7d6",
+  /** 메일 바깥 바탕 */
+  page: "#ece4d3",
+  /** 링크·강조 — 파랑 대신 잉크 */
+  brand: "#2a1c0a",
+  brandSoft: "#e6ddc8",
+  /** 사실·얻을 것 */
+  gain: "#1f6b52",
+  /** 잃을 것 */
+  loss: "#8c3a24",
+  /** 판단·주의 */
+  warn: "#94620b",
+  /** 머리띠(제호) */
+  head: "#141310",
+  headInk: "#f5efe4",
+  headMute: "#b3a992",
 } as const;
 
 export const FONT = "-apple-system,Segoe UI,Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+/** 제목용 명조 — 없으면 시스템 명조/고딕으로 떨어진다 */
+export const FONT_SERIF = "Georgia,'Nanum Myeongjo','Batang','Apple SD Gothic Neo','Malgun Gothic',serif";
+/** 번호·태그·표 라벨용 고정폭 */
+export const FONT_MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,'D2Coding','Courier New',monospace";
 
 const css = (o: Record<string, string | number>) => Object.entries(o).map(([k, v]) => `${k}:${v}`).join(";");
 
@@ -39,69 +60,75 @@ const css = (o: Record<string, string | number>) => Object.entries(o).map(([k, v
 export const S = {
   // 바깥 틀
   page: css({ background: C.page, padding: "16px 8px" }),
-  frame: css({ "font-family": FONT, "max-width": "600px", margin: "auto", color: C.ink, background: C.paper, border: `1px solid ${C.line}`, "border-radius": "6px", overflow: "hidden" }),
-  band: css({ background: C.head, color: C.headInk, padding: "12px 18px", "font-size": "13px", "letter-spacing": ".04em" }),
-  bandDate: css({ float: "right", color: C.headMute }),
-  body: css({ padding: "6px 18px 14px", "font-size": "14px", "line-height": "1.55" }),
+  frame: css({ "font-family": FONT, "max-width": "600px", margin: "auto", color: C.ink, background: C.paper, border: `1px solid ${C.line}`, "border-radius": "4px", overflow: "hidden" }),
+  band: css({ background: C.paper, color: C.ink, padding: "13px 18px 10px", "border-bottom": `2px solid ${C.ink}`, "font-family": FONT_MONO, "font-size": "12px", "letter-spacing": ".22em", "text-transform": "uppercase" }),
+  bandDate: css({ float: "right", color: C.mute, "letter-spacing": ".08em", "text-transform": "none" }),
+  body: css({ padding: "8px 18px 16px", "font-size": "14px", "line-height": "1.6" }),
   // 제목·글
-  h2: css({ "font-size": "16px", margin: "22px 0 4px", "border-bottom": `2px solid ${C.rule}`, "padding-bottom": "3px" }),
-  h2sub: css({ "font-size": "12px", "font-weight": 400, color: C.mute }),
-  h3: css({ "font-size": "14px", margin: "16px 0 4px" }),
-  lead: css({ color: C.sub, "font-size": "13px", "line-height": "1.5" }),
-  note: css({ margin: "0 0 6px", "font-size": "12px", color: C.warn }),
-  quiet: css({ margin: "6px 0", "font-size": "13px", color: C.mute }),
-  top: css({ margin: "6px 0 0", "text-align": "right", "font-size": "11px" }),
-  topLink: css({ color: C.mute, "text-decoration": "none" }),
+  h2: css({ "font-family": FONT_SERIF, "font-size": "19px", "font-weight": 400, "line-height": "1.3", "letter-spacing": "-.01em", margin: "24px 0 6px", "border-bottom": `1px solid ${C.rule}`, "padding-bottom": "5px" }),
+  h2sub: css({ "font-family": FONT, "font-size": "11.5px", "font-weight": 400, color: C.mute, "letter-spacing": 0 }),
+  h3: css({ "font-family": FONT_SERIF, "font-size": "15px", "font-weight": 400, margin: "16px 0 4px" }),
+  lead: css({ color: C.sub, "font-size": "13px", "line-height": "1.55" }),
+  note: css({ margin: "0 0 10px", "font-size": "11.5px", "line-height": "1.5", color: C.mute, "letter-spacing": ".01em" }),
+  quiet: css({ margin: "8px 0", "font-size": "13px", color: C.sub, "border-left": `2px solid ${C.line}`, "padding-left": "9px" }),
+  top: css({ margin: "10px 0 0", "text-align": "right", "font-size": "10.5px" }),
+  topLink: css({ color: C.mute, "text-decoration": "none", "font-family": FONT_MONO, "letter-spacing": ".04em" }),
   // 1층: 결론
-  sumBox: css({ background: C.tint, "border-radius": "8px", padding: "10px 12px" }),
-  sumTitle: css({ "font-size": "13px", "font-weight": 700, margin: "0 0 6px" }),
-  sumRow: css({ margin: "0 0 6px", "font-size": "13px", "line-height": "1.5" }),
+  sumBox: css({ background: C.tint, border: `1px solid ${C.line}`, "border-radius": "4px", padding: "12px 13px" }),
+  sumTitle: css({ "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".13em", color: C.mute, margin: "0 0 8px" }),
+  sumRow: css({ margin: "0 0 7px", "font-size": "13.5px", "line-height": "1.5", color: C.ink }),
   sumLink: css({ color: C.ink, "text-decoration": "none" }),
-  chips: css({ margin: "10px 0 0", "line-height": "2.1" }),
-  chip: css({ display: "inline-block", margin: "0 4px 0 0", padding: "4px 10px", "border-radius": "12px", background: C.brand, color: "#ffffff", "font-size": "12px", "font-weight": 600, "text-decoration": "none", "white-space": "nowrap" }),
-  num: css({ display: "inline-block", "min-width": "18px", "text-align": "center", "border-radius": "9px", background: C.head, color: C.headInk, "font-size": "12px", "font-weight": 700, "margin-right": "6px", padding: "0 4px" }),
+  chips: css({ margin: "10px 0 0", "line-height": 2 }),
+  chip: css({ display: "inline-block", margin: "0 4px 3px 0", padding: "3px 9px", border: `1px solid ${C.line}`, "border-radius": "2px", background: C.paper, color: C.sub, "font-family": FONT_MONO, "font-size": "11px", "letter-spacing": ".03em", "text-decoration": "none", "white-space": "nowrap" }),
+  num: css({ display: "inline-block", "min-width": "20px", "text-align": "center", border: `1px solid ${C.ink}`, color: C.ink, "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "margin-right": "7px", padding: "0 4px", "border-radius": "2px", "vertical-align": "1px" }),
   // 2층: 본문 — 시사점
-  imp: css({ margin: "8px 0 14px", padding: "10px 12px", background: C.tint, "border-radius": "8px" }),
-  impTitle: css({ "font-size": "14px", "font-weight": 700, margin: "0 0 4px" }),
-  impFact: css({ margin: "5px 0", "font-size": "13px", "line-height": "1.5" }),
-  tagFact: css({ "font-size": "11px", "font-weight": 700, color: C.gain }),
-  tagJudge: css({ "font-size": "11px", "font-weight": 700, color: C.warn }),
-  gain: css({ margin: "6px 0", padding: "6px 10px", background: C.paper, "border-left": `3px solid ${C.gain}`, "border-radius": "4px" }),
-  risk: css({ margin: "6px 0", padding: "6px 10px", background: C.paper, "border-left": `3px solid ${C.loss}`, "border-radius": "4px" }),
-  gainLabel: css({ "font-size": "11px", "font-weight": 700, color: C.gain }),
-  riskLabel: css({ "font-size": "11px", "font-weight": 700, color: C.loss }),
-  judge: css({ "font-size": "13px", "line-height": "1.5" }),
-  watch: css({ margin: "6px 0 0", "font-size": "12px", color: "#444444" }),
+  imp: css({ margin: "10px 0 16px", padding: "12px 13px", background: C.tint, border: `1px solid ${C.line}`, "border-radius": "4px" }),
+  impTitle: css({ "font-family": FONT_SERIF, "font-size": "14.5px", "font-weight": 400, margin: "0 0 6px" }),
+  impFact: css({ margin: "6px 0", "font-size": "13px", "line-height": "1.55" }),
+  // 문장 앞에 붙는 인식론 태그 — 사실 / 판단·확신도 / 가정
+  tagFact: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.gain}`, color: C.gain, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  tagJudge: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.warn}`, color: C.warn, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  tagAssum: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.mute}`, color: C.mute, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  gain: css({ margin: "6px 0", padding: "7px 10px", background: C.sand, "border-left": `3px solid ${C.gain}`, "border-radius": "2px" }),
+  risk: css({ margin: "6px 0", padding: "7px 10px", background: C.sand, "border-left": `3px solid ${C.loss}`, "border-radius": "2px" }),
+  gainLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".09em", color: C.gain, margin: "0 0 2px" }),
+  riskLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".09em", color: C.loss, margin: "0 0 2px" }),
+  judge: css({ "font-size": "13px", "line-height": "1.55" }),
+  watch: css({ margin: "8px 0 0", "font-size": "12.5px", "line-height": "1.55", color: C.sub }),
+  watchLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.ink, "border-bottom": `1px solid ${C.ink}`, "padding-bottom": "1px", "margin-right": "4px" }),
   // 2층: 본문 — 인사이트 카드 문장
-  line: css({ margin: "6px 0", "line-height": "1.5" }),
-  tag: css({ "font-size": "12px", "font-weight": 600 }),
-  tradeTitle: css({ margin: "10px 0 2px", "font-weight": 600, "font-size": "13px" }),
-  tradeGain: css({ margin: "2px 0", "font-size": "12px", color: C.gain }),
-  tradeRisk: css({ margin: "2px 0", "font-size": "12px", color: C.loss }),
-  where: css({ color: C.sub, "font-size": "12px" }),
+  line: css({ margin: "6px 0", "line-height": "1.55" }),
+  tag: css({ display: "inline-block", "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  tradeTitle: css({ margin: "10px 0 2px", "font-weight": 600, "font-size": "13px", color: C.ink }),
+  tradeGain: css({ margin: "4px 0 0", "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.gain }),
+  tradeRisk: css({ margin: "4px 0 0", "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.loss }),
+  where: css({ color: C.mute, "font-size": "12px" }),
   // 분야 대표 사진
-  hero: css({ margin: "8px 0 10px", "border-radius": "8px", overflow: "hidden", background: C.sand }),
-  heroImg: css({ display: "block", width: "100%", height: "200px", "object-fit": "cover", border: 0, background: "#e9e4d2" }),
-  heroCap: css({ padding: "5px 10px", "font-size": "11px", color: "#777777", "line-height": 1.4 }),
+  hero: css({ margin: "8px 0 10px", "border": `1px solid ${C.line}`, overflow: "hidden", background: C.sand }),
+  heroImg: css({ display: "block", width: "100%", height: "200px", "object-fit": "cover", border: 0, background: "#e9e2d0" }),
+  heroCap: css({ padding: "5px 10px", "font-size": "10.5px", color: C.mute, "line-height": 1.4, "font-family": FONT_MONO }),
   // 링크 미리보기 카드
-  card: css({ "border-collapse": "separate", border: `1px solid ${C.line}`, "border-radius": "8px", overflow: "hidden", margin: "8px 0", background: C.sand }),
+  card: css({ "border-collapse": "separate", border: `1px solid ${C.line}`, "border-radius": "3px", overflow: "hidden", margin: "8px 0", background: C.paper }),
   cardImgCell: css({ padding: 0, "line-height": 0 }),
-  cardImg: css({ display: "block", width: "100%", "object-fit": "cover", "object-position": "top", border: 0, background: "#e9e4d2" }),
-  cardBody: css({ padding: "8px 10px" }),
+  cardImg: css({ display: "block", width: "100%", "object-fit": "cover", "object-position": "top", border: 0, background: "#e9e2d0" }),
+  cardBody: css({ padding: "9px 11px" }),
   cardLink: css({ display: "block", "text-decoration": "none", color: C.ink }),
-  cardDomain: css({ "font-size": "11px", "letter-spacing": ".03em", color: "#777777", "text-transform": "uppercase" }),
-  cardTitle: css({ "font-size": "14px", "font-weight": 700, "line-height": 1.4, margin: "2px 0 0", color: C.ink }),
-  cardDesc: css({ "font-size": "12px", "line-height": 1.45, color: C.sub, margin: "2px 0 0" }),
-  cardMeta: css({ "font-size": "12px", color: "#666666", margin: "3px 0 0" }),
-  cardCta: css({ "font-size": "12px", color: C.brand, "font-weight": 600, margin: "4px 0 0" }),
-  badge: css({ display: "inline-block", margin: "0 6px 0 0", padding: "0 6px", "border-radius": "3px", background: C.brandSoft, color: C.brand, "font-size": "11px", "font-weight": 700, "text-transform": "none", "letter-spacing": 0 }),
+  cardDomain: css({ "font-family": FONT_MONO, "font-size": "10.5px", "letter-spacing": ".03em", color: C.mute }),
+  cardTitle: css({ "font-family": FONT_SERIF, "font-size": "15px", "font-weight": 400, "line-height": "1.4", margin: "3px 0 0", color: C.ink }),
+  cardDesc: css({ "font-size": "12px", "line-height": "1.5", color: C.sub, margin: "3px 0 0" }),
+  cardExcerpt: css({ "font-size": "12px", "line-height": "1.5", color: C.sub, margin: "5px 0 0", "border-left": `2px solid ${C.line}`, "padding-left": "8px" }),
+  cardMeta: css({ "font-family": FONT_MONO, "font-size": "10.5px", color: C.mute, margin: "4px 0 0", "letter-spacing": ".02em" }),
+  cardCta: css({ "font-family": FONT_MONO, "font-size": "11px", "letter-spacing": ".03em", color: C.brand, "font-weight": 700, margin: "6px 0 0" }),
+  badge: css({ display: "inline-block", margin: "0 6px 0 0", padding: "0 5px", "border": `1px solid ${C.line}`, "border-radius": "2px", background: C.tint, color: C.sub, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".03em" }),
   grid: css({ "border-collapse": "collapse" }),
   cell: css({ padding: "0 4px" }),
   // 3층: 근거
-  ev: css({ margin: "10px 0 0", padding: "6px 8px 2px", background: C.paper, border: `1px dashed ${C.line}`, "border-radius": "8px" }),
-  evLabel: css({ "font-size": "11px", "font-weight": 700, color: C.sub, margin: "2px 0 0", "letter-spacing": ".03em" }),
-  foot: css({ color: C.mute, "font-size": "12px", "line-height": 1.5, "border-top": "1px solid #dddddd", "padding-top": "6px" }),
-  hr: css({ border: "none", "border-top": "1px solid #dddddd", margin: "20px 0" }),
+  ev: css({ margin: "12px 0 0", padding: "9px 10px 4px", background: C.paper, border: `1px solid ${C.line}`, "border-radius": "3px" }),
+  evLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, color: C.mute, margin: "0 0 4px", "letter-spacing": ".09em" }),
+  docAlt: css({ margin: "2px 0 8px", "font-size": "11px" }),
+  docAltLink: css({ color: C.mute, "font-family": FONT_MONO, "font-size": "10.5px", "letter-spacing": ".02em" }),
+  foot: css({ color: C.mute, "font-size": "11.5px", "line-height": "1.6", "border-top": `1px solid ${C.line}`, "padding-top": "8px", margin: "16px 0 0" }),
+  hr: css({ border: "none", "border-top": `1px solid ${C.line}`, margin: "20px 0" }),
 } as const;
 
 export type StyleName = keyof typeof S;
@@ -109,27 +136,29 @@ export type StyleName = keyof typeof S;
 /** 메일 맨 앞에 한 번만 넣는 보조 CSS — 다크 모드와 좁은 화면. 안 읽는 프로그램에서는 인라인 기본 모양이 그대로 쓰인다 */
 export const EMAIL_CSS = `<style>
 @media (prefers-color-scheme: dark){
-.cv-page{background:#1a1712!important}
-.cv-frame{background:#23201a!important;border-color:#3a352a!important;color:#ece7d8!important}
-.cv-sumBox,.cv-imp{background:#2e2a20!important}
-.cv-gain,.cv-risk,.cv-ev{background:#23201a!important}
-.cv-card{background:#2a261d!important;border-color:#3a352a!important}
-.cv-cardLink,.cv-cardTitle,.cv-sumLink{color:#ece7d8!important}
-.cv-cardDesc,.cv-cardMeta,.cv-cardDomain,.cv-lead,.cv-evLabel,.cv-where{color:#b9b3a1!important}
-.cv-cardCta{color:#8fb8e0!important}
-.cv-num{background:#ece7d8!important;color:#23201a!important}
+.cv-page{background:#16140f!important}
+.cv-frame{background:#1e1b15!important;border-color:#3b3529!important;color:#f0e9d9!important}
+.cv-sumBox,.cv-imp,.cv-badge{background:#272218!important;border-color:#403a2c!important}
+.cv-gain,.cv-risk,.cv-ev,.cv-card{background:#1e1b15!important;border-color:#3b3529!important}
+.cv-cardLink,.cv-cardTitle,.cv-sumLink,.cv-h2,.cv-h3,.cv-impTitle,.cv-tradeTitle{color:#f0e9d9!important}
+.cv-cardDesc,.cv-cardExcerpt,.cv-cardMeta,.cv-cardDomain,.cv-lead,.cv-evLabel,.cv-where,.cv-note,.cv-quiet{color:#b6ad99!important}
+.cv-cardCta,.cv-docAltLink,.cv-topLink{color:#d8c39a!important}
+.cv-num{border-color:#f0e9d9!important;color:#f0e9d9!important}
+.cv-chip{border-color:#4a4334!important;background:#1e1b15!important;color:#cfc7b3!important}
 .cv-tagFact,.cv-gainLabel,.cv-tradeGain{color:#7fd1a0!important}
-.cv-tagJudge,.cv-note{color:#e0b36a!important}
-.cv-riskLabel,.cv-tradeRisk{color:#f08a76!important}
-.cv-foot,.cv-quiet,.cv-topLink,.cv-h2sub{color:#a9a392!important}
-.cv-watch,.cv-impFact,.cv-judge{color:#ece7d8!important}
-.cv-badge{background:#2f3f52!important;color:#bcd6f0!important}
-.cv-h2{border-bottom-color:#ece7d8!important}
+.cv-tagJudge,.cv-tradeRisk{color:#e0b36a!important}
+.cv-tagAssum{color:#b6ad99!important}
+.cv-watchLabel{color:#f0e9d9!important;border-bottom-color:#f0e9d9!important}
+.cv-riskLabel{color:#f08a76!important}
+.cv-foot,.cv-quiet,.cv-h2sub,.cv-heroCap{color:#a9a392!important}
+.cv-watch,.cv-impFact,.cv-judge{color:#f0e9d9!important}
+.cv-h2,.cv-h3,.cv-foot{border-bottom-color:#f0e9d9!important;border-top-color:#3b3529!important}
+.cv-hero{border-color:#3b3529!important}
 }
 @media only screen and (max-width:480px){
 .cv-page{padding:0!important}
 .cv-frame{border-radius:0!important;border-left:0!important;border-right:0!important}
-.cv-body{padding:6px 12px 14px!important}
+.cv-body{padding:8px 12px 16px!important}
 .cv-cell{display:block!important;width:100%!important;padding:0!important}
 .cv-heroImg{height:150px!important}
 }

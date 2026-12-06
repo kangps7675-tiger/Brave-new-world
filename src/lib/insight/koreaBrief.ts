@@ -83,6 +83,8 @@ export type BriefDoc = {
   date: string;
   /** 14일보다 오래된 과거 근거인가 */
   past: boolean;
+  /** 원문성 요약(관보 SUMMARY 등). 메일에서 링크를 누르기 전에 한두 문장으로 맥락을 준다 */
+  summaryExcerpt?: string;
   /** 우리가 찍어 둔 원문 첫 화면(웹페이지로 된 문서, 보여 줘도 되는 발행처) */
   photoUrl?: string;
   /** 우리가 보관한 원본 파일 */
@@ -390,6 +392,7 @@ export function buildKoreaBrief(input: {
       age: ageLabel(at, now),
       date: new Date(at).toISOString().slice(0, 10),
       past: now - at > RECENT_DOC_MS,
+      summaryExcerpt: d.summary?.trim() ? d.summary.trim().slice(0, 400) : undefined,
       photoUrl: d.fileAvailable && d.fileRendered ? `/api/official-docs/image/${d.id}` : undefined,
       fileUrl: d.fileAvailable ? `/api/official-docs/file/${d.id}` : undefined,
       haystack: `${d.title} ${d.titleEn ?? ""} ${d.summary ?? ""} ${d.tags ?? ""}`,

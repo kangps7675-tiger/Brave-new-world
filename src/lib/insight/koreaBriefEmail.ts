@@ -2,6 +2,7 @@ import type { BriefDoc, BriefNews, BriefSection, Implication, KoreaBrief } from 
 import type { EmailRef } from "./koreaCardEmail";
 import { esc, evidenceBlock, linkCard, linkCardGrid, type LinkCardInput } from "../emailLinkCard";
 import { a } from "../emailTheme";
+import { gazetteLinkLabel, gazetteLinkNote, normalizeGazetteUrl } from "../gazetteUrl";
 
 /**
  * 「한국 시사점 브리핑」을 메일 본문(텍스트·HTML)으로 만든다 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -63,11 +64,32 @@ function docRow(d: BriefDoc, base: string, images: Images): Block {
   const photo = absUrl(base, d.photoUrl) ?? images[d.link];
   const file = absUrl(base, d.fileUrl);
   const when = d.past ? `${d.date} · 과거 근거 · ${d.age}` : `${d.date} · ${d.age}`;
-  const main = linkCard({ href: d.link, title: d.title, imageUrl: photo, badge: "공식 문서", meta: `${d.issuer} · ${when}`, imageHeight: 150 });
+  // 관보 문서는 서식 없는 .txt 원문 대신 사람이 읽는 공식 화면으로 걸고, 원래 텍스트 아카이브는 이름을 밝혀 따로 적는다.
+  // 정규화는 화면(양피지 사건 파일)과 같은 모듈(gazetteUrl)을 쓴다 — 관보로 부르는 기준과 문구가 한 곳에서만 나온다.
+  const g = normalizeGazetteUrl(d.link);
+  const main = linkCard({
+    href: g?.href ?? d.link,
+    title: d.title,
+    imageUrl: photo,
+    badge: g?.textArchive ? "보관본" : "공식 문서",
+    excerpt: d.summaryExcerpt,
+    cta: g ? gazetteLinkLabel(g, false) : undefined,
+    meta: `${d.issuer} · ${when}`,
+    imageHeight: 150,
+  });
   const kept = httpsUrl(file) ? linkCard({ href: file, title: "우리가 보관한 원본", badge: "보관본", desc: d.title }) : null;
+  const alt = [
+    g && g.upgraded && g.format === "text" ? { href: g.sourceUrl, label: gazetteLinkLabel({ ...g, textArchive: true, official: true, href: g.sourceUrl }, false) } : null,
+    g && g.pdfUrl && g.href !== g.pdfUrl ? { href: g.pdfUrl, label: "관보 PDF 열기 ↗" } : null,
+  ].filter((x): x is { href: string; label: string } => Boolean(x));
+  const note = g ? gazetteLinkNote(g, false) : null;
   return {
-    text: `${main?.text ?? `- [공식 문서] ${d.title} (${d.issuer} · ${when})`}${kept ? `\n${kept.text}` : ""}`,
-    html: `${main?.html ?? ""}${kept?.html ?? ""}`,
+    text: `${main?.text ?? `- [공식 문서] ${d.title} (${d.issuer} · ${when})`}${alt.map((x) => `\n  ${x.label} ${x.href}`).join("")}${kept ? `\n${kept.text}` : ""}`,
+    html:
+      `${main?.html ?? ""}` +
+      (note && g?.upgraded ? `<p ${a("docAlt")}>${esc(note)}</p>` : "") +
+      (alt.length ? `<p ${a("docAlt")}>${alt.map((x) => `<a href="${esc(x.href)}" ${a("docAltLink")}>${esc(x.label)}</a>`).join(" ")}</p>` : "") +
+      `${kept?.html ?? ""}`,
   };
 }
 
@@ -90,13 +112,15 @@ function sourceBlock(ids: string[], resolve: BriefEmailOpts["resolve"], images: 
     const r = resolve(id);
     if (!r || seen.has(r.url)) continue;
     seen.add(r.url);
+    const g = normalizeGazetteUrl(r.url);
     cards.push({
-      href: r.url,
+      href: g?.href ?? r.url,
       imageUrl: images[r.url],
       title: r.label ?? r.sourceName,
       desc: r.label ? r.sourceName : undefined,
-      badge: r.confidence === "verified" ? "공식 출처" : "보도",
+      badge: g?.textArchive ? "보관본" : r.confidence === "verified" ? "공식 출처" : "보도",
       meta: `확인 ${r.retrievedAt}`,
+      cta: g ? gazetteLinkLabel(g, false) : undefined,
     });
   }
   const grid = linkCardGrid(cards);
@@ -120,7 +144,7 @@ function implication(imp: Implication, resolve: BriefEmailOpts["resolve"], image
     );
   }
   text.push(`  지켜볼 신호: ${imp.watch}`);
-  html.push(`<p ${a("watch")}><strong>지켜볼 신호</strong> · ${esc(imp.watch)}</p>`);
+  html.push(`<p ${a("watch")}><span ${a("watchLabel")}>지켜볼 신호</span> ${esc(imp.watch)}</p>`);
   const src = sourceBlock([...imp.facts.slice(0, MAIL_MAX.facts).flatMap((f) => f.refs), ...imp.gain.refs, ...imp.risk.refs], resolve, images);
   if (src) {
     text.push(`  ${src.text.replace(/\n/g, "\n  ")}`);
