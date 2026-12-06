@@ -76,8 +76,13 @@ export const EXPORT_CONTROL_CARD: KoreaCard = {
     },
     {
       tag: "사실",
-      text: "2026년 10월 15일 기준으로 SK하이닉스에는 2027년분 허가가 아직 나오지 않았다는 보도가 있었다. 그 뒤 상황은 확인하지 못했다.",
+      text: "2026년 11월 4일 보도 기준으로 SK하이닉스(솔리다임)는 다롄 낸드 공장의 2027년 별도 허가를 미국과 협의 중이고, 미국 상무부 차관은 증설·고도화용 장비는 허용하지 않겠다는 입장이라고 전해진다. 상무부가 허가를 공식 거절한 것은 아니며, 삼성의 2027년 상황은 보도되지 않았고 11월 4일 이후는 확인하지 못했다.",
       refs: ["sanctions.veu.status_2027"],
+    },
+    {
+      tag: "사실",
+      text: "미국 칩스법 보조금에는 받은 뒤 10년 동안 우려국에서 반도체 생산능력을 크게 늘리는 거래를 금지하는 조건이 붙고, 어기면 보조금 전액을 환수할 수 있다.",
+      refs: ["sanctions.chips.guardrails"],
     },
     {
       tag: "사실",
@@ -121,8 +126,8 @@ export const EXPORT_CONTROL_CARD: KoreaCard = {
       },
       risk: {
         tag: "판단",
-        text: "보조금은 '최대' 금액을 단계별로 받는 구조라서, 규칙이 바뀌거나 재협상(2025년 8월 지분 요구 논의 보도)이 현실이 되면 받는 몫이 줄 수 있다.",
-        refs: ["sanctions.chips.samsung_award", "sanctions.chips.renegotiation"],
+        text: "보조금은 '최대' 금액을 단계별로 받고 중국 증설 금지 조건이 10년 붙는 구조라서, 규칙이 바뀌거나 재협상(2025년 8월 지분 요구 논의 보도)이 현실이 되면 받는 몫이 줄 수 있다.",
+        refs: ["sanctions.chips.samsung_award", "sanctions.chips.guardrails", "sanctions.chips.renegotiation"],
         confidence: "낮음",
       },
     },
@@ -148,7 +153,7 @@ export const EXPORT_CONTROL_CARD: KoreaCard = {
   ],
   signals: [
     {
-      text: "BIS가 삼성·SK하이닉스에 2027년분 연간 허가를 내주는지. 2026년분이 12월 30일에 났다는 보도에 비추면 올해 말이 첫 갈림길이다.",
+      text: "BIS가 삼성·SK하이닉스에 2027년분 허가를 내주는지, 내준다면 유지용에 한정되는지. 2026년분이 12월 30일에 났다는 보도에 비추면 올해 말이 첫 갈림길이다.",
       where: "로이터 등 보도, 미국 상무부 공지",
     },
     { text: "중국 상무부가 2027년 1월 10일 전에 희토류·핵심광물 통제 유예를 또 늘리는지.", where: "중국 상무부 공고" },

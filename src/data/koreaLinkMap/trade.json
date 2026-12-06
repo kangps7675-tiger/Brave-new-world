@@ -730,40 +730,51 @@
   "labelKo": "현행 대미 관세 체제(2026-12 기준)",
   "labelEn": "US tariff regime on Korea as of Dec 2026",
   "value": {
-   "ieepaReciprocal": "대법원 위헌 판결로 무효화(2026-02, CIT 환급 명령 3월)",
-   "section122": "10% 글로벌 관세 2026-02-24~07-24 (만료)",
-   "section301ForcedLabor": "12.5% 2026-07-24 발효, MFN 합산 상한 12.5%, 232 품목 제외",
-   "section301Overcapacity": "2026-11-25 USTR 발표: 한국 합산 15% 상한 유지 예정, 25% 인상 여지 남김, 발효 2027-01 이후 예상(미확정)",
-   "section232Chips": "2026-01-14 일부 첨단 컴퓨팅 칩 25%, 한국 직접 대상 아님",
-   "section232Semis": "한국 대상 반도체 232 틀 2026-08-28 기준 미확정"
+   "autosParts232": "15% combined, retroactive to 2025-11-01 (official FR text)",
+   "reciprocalEO14257_2025": "15% combined from 2025-11-14 per FR; later status (court ruling Feb 2026) NOT verified this session",
+   "metals232": "Proclamation 11032 effective 2026-06-08: Korea clause gives 15% combined for products with column 1 rate under 15%; Annex I-C scope not verified",
+   "section301ForcedLabor": "USTR 2026-07-23 text groups Korea in a '10 or 12.5 percent, net of MFN' line; 12.5% for Korea and 2026-07-24 effective date come from secondary reports; 232 articles excluded per USTR fact sheet",
+   "section301ExcessCapacityProposed": "up to 15% net of MFN and existing 301, proposed 2026-11-25; comments 2027-01-05, hearing 2027-01-25",
+   "section122": "10% global tariff 2026-02-24 to 2026-07-24 (secondary, not verified)",
+   "section232Chips": "2026-01-14 some advanced computing chips 25% (secondary, not verified); Korea-specific semiconductor 232 framework unconfirmed"
   },
   "unit": "mixed",
   "asOf": "2026-12-06 기준",
-  "note": "여러 2차 보도를 종합. 자동차·철강 등 232 품목의 현재 한국 세율은 열람 출처에서 확인 못함(합의상 자동차 15%).",
+  "note": "구성 항목별 근거가 다름: 자동차 15%, 금속 232 한국 조항, 과잉생산 301 제안은 공식 본문 확인(별도 verified 항목 참조). IEEPA 무효화·122조·232 반도체·301 강제노동 한국 세율/발효일은 이번에도 2차 출처 의존이라 전체 신뢰도는 secondary.",
   "sources": [
    {
-    "name": "EY Tax News 2026-07-24",
+    "name": "Federal Register 90 FR 55964 (2025-12-04) Implementing Certain Tariff-Related Elements of the U.S.-Korea Strategic Trade and Investment Deal",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2025-12-04/html/2025-21940.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Federal Register 91 FR 34085 Proclamation 11032 (2026-06-04) Further Adjusting the Tariff Regimes for Imports of Aluminum, Steel, and Copper",
+    "url": "https://www.federalregister.gov/documents/2026/06/04/2026-11314/further-adjusting-the-tariff-regimes-for-imports-of-aluminum-steel-and-copper-into-the-united-states",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "USTR press release 2026-11-25: determinations and proposed actions in 14 Section 301 structural excess capacity investigations",
+    "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-makes-determinations-and-proposes-actions-14-section-301-investigations-relating-structural",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "USTR press release 2026-07-23 forced labor Section 301 action",
+    "url": "https://www.ustr.gov/about/policy-offices/press-office/press-releases/2026/july/ustr-takes-action-forced-labor-section-301-investigations",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "USTR fact sheet July 2026 forced labor Section 301",
+    "url": "https://www.ustr.gov/about/policy-offices/press-office/fact-sheets/2026/july/fact-sheet-ustr-section-301-action-response-failure-60-economies-ban-imports-produced-forced-labor",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "EY Tax News 2026-07-24 (secondary)",
     "url": "https://taxnews.ey.com/news/2026-1603-ustr-takes-final-action-imposing-tariffs-on-60-trading-partners-as-section-122-tariffs-expire",
     "retrievedAt": "2026-12-06"
    },
    {
-    "name": "헤럴드경제 301조 12.5%",
-    "url": "https://mbiz.heraldcorp.com/article/10819011",
-    "retrievedAt": "2026-12-06"
-   },
-   {
-    "name": "더팩트 과잉생산 관세 2026-11-26",
-    "url": "https://news.tf.co.kr/read/world/2393498.htm",
-    "retrievedAt": "2026-12-06"
-   },
-   {
-    "name": "KEIA Q1 2026 Ledger",
+    "name": "KEIA Q1 2026 Ledger (secondary)",
     "url": "https://keia.org/analysis/q1-2026-u-s-korea-trade-investment-and-diplomacy-ledger/",
-    "retrievedAt": "2026-12-06"
-   },
-   {
-    "name": "아주 2026-08-28",
-    "url": "https://m.ajupress.com/view/20260828093040391",
     "retrievedAt": "2026-12-06"
    }
   ],
@@ -779,26 +790,33 @@
    "frameworkDate": "2025-07-30",
    "summitDetailsDate": "2025-10-29",
    "generalTariff": "25%→15%",
-   "autos": "25%→15% (최종 합의)",
-   "pharmaWood": "MFN 대우",
-   "exempt": "항공기 부품·제네릭·미국 미생산 천연자원",
+   "autos": "25%→15%, applies from 2025-11-01 (official FR)",
+   "reciprocalEffective": "2025-11-14 (official FR)",
+   "fedRegPublished": "2025-12-04",
+   "pharmaWood": "lumber 15% (FR); pharma MFN per Korea Times",
+   "exempt": "civil aircraft and parts (FR); generics and unavailable natural resources per Korea Times",
    "investmentTotalUsdBn": 350,
    "cashUsdBn": 200,
    "cashAnnualCapUsdBn": 20,
    "shipbuildingUsdBn": 150
   },
   "unit": "USD bn / %",
-  "asOf": "2025-10-29",
-  "note": "발효일은 열람 기사에 없음. 2026-01-26 트럼프가 국회 비준 지연 이유로 25% 인상 위협(뉴시스 2026-02-13), 이행 여부 미확인.",
+  "asOf": "2025-12-04",
+  "note": "관세 발효일은 관보·산업통상부 자료로 확인(자동차 11-01, 그 외 11-14 소급, 관보 12-04). 투자 규모(350/200/20/150)는 Korea Times 보도로, 이번 세션에 공식 문서 미확인. 2026-01 트럼프의 25% 인상 위협 이행 여부 미확인.",
   "sources": [
    {
-    "name": "Korea Times 2025-10-29",
-    "url": "https://www.koreatimes.co.kr/foreignaffairs/20251029/korea-us-finalize-trade-deal",
+    "name": "Federal Register 90 FR 55964 (2025-12-04) Implementing Certain Tariff-Related Elements of the U.S.-Korea Strategic Trade and Investment Deal",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2025-12-04/html/2025-21940.htm",
     "retrievedAt": "2026-12-06"
    },
    {
-    "name": "뉴시스 2026-02-13",
-    "url": "https://www.newsis.com/view/NISX20260213_0003515155",
+    "name": "MOTIR 참고자료: 자동차·부품, 항공기·부품, 목재 제품 등 美 관세 인하 확정 (2025-12-04)",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/171298/view",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Korea Times 2025-10-29",
+    "url": "https://www.koreatimes.co.kr/foreignaffairs/20251029/korea-us-finalize-trade-deal",
     "retrievedAt": "2026-12-06"
    }
   ],
@@ -919,5 +937,229 @@
   ],
   "confidence": "secondary",
   "refreshDays": 30
+ },
+ {
+  "id": "trade.us.tariff.fr2025_korea_implementation",
+  "channel": "trade",
+  "labelKo": "한미 합의 관세 인하 이행 관보 고시(자동차 15%·상호관세 15%·목재·항공기)",
+  "labelEn": "Federal Register implementation of US-Korea deal tariff cuts (autos, reciprocal, lumber, aircraft)",
+  "value": {
+   "publishedFR": "2025-12-04",
+   "citation": "90 FR 55964-55970, Doc. 2025-21940",
+   "issuer": "Commerce ITA and USTR",
+   "autosAndParts": {
+    "authority": "Section 232 (Proclamation 10908)",
+    "combinedRatePct": 15,
+    "appliesFrom": "2025-11-01 (retroactive)",
+    "note": "column 1 rate under 15% is topped up to a combined 15%"
+   },
+   "reciprocalEO14257": {
+    "combinedRatePct": 15,
+    "appliesFrom": "2025-11-14 (retroactive)",
+    "note": "goods at or above 15% MFN get zero reciprocal add-on"
+   },
+   "timberLumber": {
+    "authority": "Section 232 (Proclamation 10976)",
+    "combinedRatePct": 15,
+    "appliesFrom": "2025-11-14"
+   },
+   "civilAircraftParts": {
+    "treatment": "not subject to listed tariffs",
+    "appliesFrom": "2025-11-14"
+   },
+   "pickupTrucksPct_perMOTIR": 25,
+   "rawLogsLumberPct_perMOTIR": 10,
+   "noticeEffective": "2025-12-04"
+  },
+  "unit": "% / dates",
+  "asOf": "2025-12-04",
+  "note": "공식 관보 본문(govinfo)과 산업통상부 보도자료 본문 확인. 이후 2026-02 IEEPA 관련 대법원 판결 등으로 상호관세 부분이 어떻게 바뀌었는지는 이 항목이 다루지 않음(기존 secondary 항목 참조, 이번 세션 미검증). 픽업트럭 25%·원목 10%는 MOTIR 본문 인용.",
+  "sources": [
+   {
+    "name": "Federal Register 90 FR 55964 (2025-12-04) Implementing Certain Tariff-Related Elements of the U.S.-Korea Strategic Trade and Investment Deal",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2025-12-04/html/2025-21940.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "MOTIR 참고자료: 자동차·부품, 항공기·부품, 목재 제품 등 美 관세 인하 확정 (2025-12-04)",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/171298/view",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.us.section232.metals.korea_2026",
+  "channel": "trade",
+  "labelKo": "철강·알루미늄·구리 232조 개편(대통령 포고 11032) 중 한국 처리",
+  "labelEn": "Section 232 steel/aluminum/copper regime (Proclamation 11032) treatment of Korea",
+  "value": {
+   "proclamation": "11032 (2026-06-01), 91 FR 34085 published 2026-06-04",
+   "effective": "on or after 2026-06-08 12:01 a.m. EDT",
+   "tempStructureThrough": "2027-12-31",
+   "annexIC_default": "25% unless a lower rate applies (text of cl. 2)",
+   "koreaClause2b": "Korea listed with Argentina, Ecuador, El Salvador, Guatemala, Japan, Liechtenstein, Switzerland, Taiwan, UK, EU members: products with column 1 rate under 15% get combined column 1 + 232 rate of 15%; at or above 15% the additional 232 rate is zero",
+   "usSmeltedContentRate": "10% for derivatives composed entirely of US-smelted/cast aluminum or US-melted/poured steel (threshold 85%)"
+  },
+  "unit": "% / dates",
+  "asOf": "2026-06-08 effective",
+  "note": "포고문 본문(Federal Register) 확인. 단 부속서(Annex I-C 품목 목록)는 페이지에 이미지로만 있어 열람 못함: 한국산 철강 기본 제품(mill articles)에 15% 합산 규정이 적용되는지, 기존 50%가 유지되는지는 확인 못함. 2028-01-01 이후 요율은 본 항목에서 확인 못함. 자동차 232는 별도 항목 참조.",
+  "sources": [
+   {
+    "name": "Federal Register 91 FR 34085 Proclamation 11032 (2026-06-04) Further Adjusting the Tariff Regimes for Imports of Aluminum, Steel, and Copper",
+    "url": "https://www.federalregister.gov/documents/2026/06/04/2026-11314/further-adjusting-the-tariff-regimes-for-imports-of-aluminum-steel-and-copper-into-the-united-states",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.us.section301.excess_capacity.korea_2026",
+  "channel": "trade",
+  "labelKo": "301조 구조적 과잉생산 조사: 한국 판정·제안 조치(2026-11-25)",
+  "labelEn": "Section 301 structural excess capacity: Korea determination and proposed action (2026-11-25)",
+  "value": {
+   "investigationInitiated": "2026-03-11",
+   "fedRegInitiation": "2026-03-17",
+   "determinationRelease": "2026-11-25",
+   "sectorsNamed": [
+    "automotive",
+    "semiconductor",
+    "petrochemicals"
+   ],
+   "proposedAction": "tariffs on all Korean goods of up to 15 percent, net of MFN rates and existing Section 301 tariffs, with exemptions for certain goods",
+   "capPct": 15,
+   "accountsFor": "other Section 301/232 duties, consultations, and commitments in the Korea Strategic Trade and Investment Deal",
+   "commentsDue": "2027-01-05",
+   "hearing": "2027-01-25",
+   "effectiveDate": "not stated on USTR page"
+  },
+  "unit": "%",
+  "asOf": "2026-11-25",
+  "note": "제안(proposed) 단계이며 확정 관세가 아님. 발효일은 USTR 페이지에 없음(기존 '2027-01 이후 예상'은 뉴스 기반). 한국 언론의 '25% 인상 위협'은 이번 USTR 본문에서 확인되지 않았음: USTR 본문은 최대 15%.",
+  "sources": [
+   {
+    "name": "USTR press release 2026-11-25: determinations and proposed actions in 14 Section 301 structural excess capacity investigations",
+    "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-makes-determinations-and-proposes-actions-14-section-301-investigations-relating-structural",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Federal Register 91 FR (2026-03-17) Initiation of Section 301 Investigations: structural excess capacity",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2026-03-17/html/2026-05214.htm",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.minerals.china_dependence.motie2023",
+  "channel": "trade",
+  "labelKo": "핵심광물 대중 수입의존도(산업부 집계 인용, 지난해=추정 2023)",
+  "labelEn": "China import dependence by mineral (MOTIE figures quoted by press, year inferred 2023)",
+  "value": {
+   "rareEarths5types": 61.2,
+   "rareEarths5types_2018": 49.5,
+   "graphite": 79.3,
+   "lithium": 59.3,
+   "silicon": 50.0,
+   "tungsten": 68.7,
+   "vanadium": 78.1,
+   "magnesium": 80.5,
+   "antimony": 73.3,
+   "bismuth": 67.3,
+   "cobalt": "no figure (said not rising)",
+   "key33MineralsChinaImportsUsdBn": 9.3,
+   "key33China2020UsdBn": 3.3,
+   "key33ChinaDependencePct": 21.6,
+   "key33ChinaDependence2020Pct": 12.7
+  },
+  "unit": "% of imports",
+  "asOf": "2023 (기사의 '지난해', 연도 미명시 → 추정)",
+  "note": "2024-05-01 기사가 산업통상자원부 집계를 인용. 기준연도는 기사 날짜로 추정한 값이라 확정 아님. 기존 News1(2025-11) 수치(흑연 98·리튬 81·희토 80)와 크게 다름: 측정 방식(광종 범위/단계)이나 연도 차이로 추정되나 확인 못함. 니켈·코발트 수치 없음. 정부 원문 표(산업부/KOMIR/관세청) 직접 열람은 못함.",
+  "sources": [
+   {
+    "name": "다음뉴스 2024-05-01 핵심광물 탈중국 희토류 수입 3년새 3배",
+    "url": "https://v.daum.net/v/20240501173914515",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.export.shares.2024",
+  "channel": "trade",
+  "labelKo": "2024년 지역별 수출 규모·비중",
+  "labelEn": "Korea exports by region 2024 (values and shares)",
+  "value": {
+   "totalUsdMn": 683764,
+   "China": {
+    "usdMn": 133026,
+    "yoyPct": 6.6,
+    "sharePctComputed": 19.5
+   },
+   "US": {
+    "usdMn": 127791,
+    "yoyPct": 10.5,
+    "sharePctComputed": 18.7
+   },
+   "ASEAN": {
+    "usdMn": 114014,
+    "yoyPct": 4.5,
+    "sharePctComputed": 16.7
+   },
+   "Vietnam": {
+    "usdMn": 58331,
+    "yoyPct": 9.1,
+    "sharePctComputed": 8.5
+   },
+   "EU27": {
+    "usdMn": 68081,
+    "yoyPct": -0.2,
+    "sharePctComputed": 10.0
+   },
+   "Japan": {
+    "usdMn": 29594,
+    "yoyPct": 2.0,
+    "sharePctComputed": 4.3
+   },
+   "LatinAmerica": {
+    "usdMn": 29024,
+    "yoyPct": 17.8,
+    "sharePctComputed": 4.2
+   },
+   "India": {
+    "usdMn": 18705,
+    "yoyPct": 4.2,
+    "sharePctComputed": 2.7
+   },
+   "MiddleEast": {
+    "usdMn": 19697,
+    "yoyPct": 4.8,
+    "sharePctComputed": 2.9
+   },
+   "CIS": {
+    "usdMn": 11609,
+    "yoyPct": -8.9,
+    "sharePctComputed": 1.7
+   },
+   "HongKong_Jan1_Dec25_usdMn": 33852,
+   "Russia_Jan1_Dec25_usdMn": 4522
+  },
+  "unit": "USD mn / %",
+  "asOf": "2024",
+  "note": "산업통상자원부 2025-01-01 보도자료(관세청 잠정치) 표 확인. 점유율은 표 총액 683,764백만달러 대비 계산값(derived). 홍콩·러시아는 12/25 누계. 2025 연간 대비 비교용. 참고: 2025 항목의 미국 비중 17.3% 대 2024 계산 18.7%.",
+  "sources": [
+   {
+    "name": "MOTIR 2024년 연간 및 12월 수출입 동향 (2025-01-01)",
+    "url": "https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/b14cae210e96255ca12455f4e804a287/9a9db098b587ee18b321c826f3707a49",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
  }
 ]
