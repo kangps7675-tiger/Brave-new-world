@@ -7,7 +7,7 @@ import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
-import { findRelatedPhotos } from "@/lib/news/relatedPhoto";
+import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { AisVessel, FirmsFire, MilitaryAircraft } from "@/data/geoTypes";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
@@ -174,18 +174,17 @@ export function LiveFlashDesk({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
-  const relatedAll = useMemo(
+  const related = useMemo(
     () =>
       item && own.length === 0
-        ? findRelatedPhotos(
+        ? findRelatedPhoto(
             { text: `${item.title} ${item.liveua?.title ?? ""} ${item.liveua?.body ?? ""} ${item.detail ?? ""}`, at: item.at },
             newsPool,
           )
-        : [],
+        : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item?.id, own.length, newsPool],
   );
-  const related = relatedAll.length > 0 ? relatedAll[Math.min(photoIdx, relatedAll.length - 1)]! : null;
   const translated = useLocalizedTextMap(
     item && !item.liveua && item.detail ? [{ key: item.id, text: item.detail }] : [],
     en ? "en" : "ko",
@@ -236,7 +235,7 @@ export function LiveFlashDesk({
     body = (translated.get(item.id) ?? item.detail ?? "").trim();
     title = tr(title);
   }
-  const photos = own.length > 0 ? own : relatedAll.length > 0 ? relatedAll.map((r) => r.imageUrl) : shipPhotos;
+  const photos = own.length > 0 ? own : related ? [related.imageUrl] : shipPhotos;
   // 원 보도의 사진이 아닌 것은 사진 위에 직접 적는다. 캡션만으로는 현장 사진으로 읽히기 쉽다.
   const photoNotice =
     own.length === 0 && photos.length > 0

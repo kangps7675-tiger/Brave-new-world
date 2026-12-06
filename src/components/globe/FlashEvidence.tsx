@@ -10,7 +10,6 @@ import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { analysisForFlash } from "@/lib/analysis/match";
-import { ArticleThumb } from "@/components/globe/ArticleThumb";
 import { articlesForFlash, docsForFlash } from "@/lib/officialDocs/match";
 import { polledDocsForFlash, type PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { useAutoMissileRanges } from "@/hooks/useAutoMissileRanges";
@@ -168,9 +167,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
         <p className="px-0.5 text-micro font-semibold text-[#5c4020]">{en ? "Related press reports" : "관련 언론 기사"}</p>
         <ul className="mt-1 grid gap-1">
           {articles.map((row) => (
-            <li key={row.url} className="flex gap-2 rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
-              <ArticleThumb src={row.imageUrl} href={row.url} />
-              <div className="min-w-0 flex-1">
+            <li key={row.url} className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
               <p className="text-micro leading-snug">
                 {row.url ? (
                   <a href={row.url} target="_blank" rel="noopener noreferrer" className="underline">
@@ -186,7 +183,6 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
                   <span className="ml-1 rounded-sm bg-[#6b4a22]/15 px-1">{row.label ?? (en ? "Party outlet" : "당사자 매체")}</span>
                 ) : null}
               </p>
-              </div>
             </li>
           ))}
         </ul>
