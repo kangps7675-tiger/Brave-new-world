@@ -479,6 +479,15 @@ export function LayerPanelHost({
             </span>
           </a>
         ) : null}
+        {!isEconomyViewer && !isHistoryViewer ? (
+          <a href="/korea" target="_blank" rel="noopener noreferrer" data-testid="layer-panel-korea-brief-link"
+            className="mt-3 block rounded-lg border border-emerald-400/30 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-200 hover:bg-emerald-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">
+            {labelLanguage === "en" ? "What it means for Korea · front-line & diplomacy briefing (Korean) ↗" : "한국에 미치는 영향 · 전선·외교 뉴스 브리핑 ↗"}
+            <span className="mt-1 block text-meta text-slate-400">
+              {labelLanguage === "en" ? "Recent news and official documents with sources — opens in a new tab" : "최근 뉴스·공식 문서와 출처 링크 — 새 탭에서 열기"}
+            </span>
+          </a>
+        ) : null}
         <AdvancedLayerDrawer
           enabled={hasPresets}
           label={labelLanguage === "en" ? "Pick layers yourself (advanced)" : "직접 고르기 (고급)"}
