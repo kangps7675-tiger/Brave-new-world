@@ -123,11 +123,44 @@ function StatusChip({ status, label }: { status: DossierStatus; label: string })
   );
 }
 
+function VaultDocLink({ doc, en }: { doc: DossierDocRow; en: boolean }) {
+  const fallback = doc.kindLabel === "PDF" ? (en ? "Open PDF ↗" : "PDF 열기 ↗") : en ? "Open original ↗" : "원문 열기 ↗";
+  return (
+    <div className="mt-1" data-dossier-doc-link>
+      <a
+        href={doc.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center rounded-sm border px-2 py-0.5 text-micro font-semibold"
+        style={{ borderColor: INK, color: INK }}
+      >
+        {doc.linkLabel ?? fallback}
+      </a>
+      {doc.pdfHref ? (
+        <a
+          href={doc.pdfHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ml-2 text-micro font-semibold underline decoration-1 underline-offset-2"
+          style={{ color: MUTED }}
+        >
+          {en ? "PDF ↗" : "PDF 열기 ↗"}
+        </a>
+      ) : null}
+      {doc.linkNote ? (
+        <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
+          {doc.linkNote}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolean }) {
   return (
     <ul className="divide-y" style={{ borderColor: RULE }}>
       {rows.map((doc) => (
-        <li key={doc.id} className="py-2 first:pt-0" style={{ borderColor: RULE }}>
+        <li key={doc.id} className="py-2 first:pt-0" style={{ borderColor: RULE }} data-dossier-doc>
           <p className="text-micro font-mono tabular-nums" style={{ color: MUTED }}>
             {[doc.issuer, doc.date, doc.kindLabel].filter(Boolean).join(" · ")}
           </p>
@@ -139,15 +172,13 @@ function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolea
               {doc.note}
             </p>
           ) : null}
-          <a
-            href={doc.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1 inline-block text-micro font-semibold underline decoration-1 underline-offset-2"
-            style={{ color: INK }}
-          >
-            {doc.kindLabel === "PDF" ? (en ? "Open PDF ↗" : "PDF 열기 ↗") : en ? "Open original ↗" : "원문 열기 ↗"}
-          </a>
+          {/* 발행처가 준 초록 — 외부로 나가기 전에 종이 위에서 먼저 읽힌다 */}
+          {doc.summaryExcerpt ? (
+            <p className="mt-1 border-l-2 pl-2 text-micro leading-relaxed" style={{ borderColor: "#8A7A5C", color: "#3A3327" }} data-dossier-doc-summary>
+              {doc.summaryExcerpt}
+            </p>
+          ) : null}
+          <VaultDocLink doc={doc} en={en} />
         </li>
       ))}
     </ul>
@@ -623,6 +654,17 @@ export function ParchmentDossier({
                         style={{ borderColor: INK, color: INK }}
                       >
                         {row.hrefLabel}
+                      </a>
+                    ) : null}
+                    {row.pdfHref ? (
+                      <a
+                        href={row.pdfHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-micro font-semibold underline decoration-1 underline-offset-2"
+                        style={{ color: MUTED }}
+                      >
+                        {en ? "PDF ↗" : "PDF 열기 ↗"}
                       </a>
                     ) : null}
                     {row.href ? (

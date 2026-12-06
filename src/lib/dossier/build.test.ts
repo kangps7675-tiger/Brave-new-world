@@ -271,3 +271,45 @@ describe("media", () => {
     expect(mediaFromPhotos(["data:image/png;base64,xx"])).toBeNull();
   });
 });
+
+describe("관보 원문 링크", () => {
+  const frDoc: OfficialDocMeta = {
+    id: "fr-1",
+    issuerIds: ["us"],
+    kind: "press-release",
+    weight: "unilateral",
+    title: "Rule on advanced computing export controls",
+    publishedAt: "2025-08-15",
+    sourceUrl: "https://www.govinfo.gov/content/pkg/FR-2025-08-15/txt/2025-16735.txt",
+    fetchedAt: "2025-08-16",
+    sha256: "z",
+    language: "en",
+    relatedTags: [],
+    terms: "",
+    summary: "SUMMARY: This rule adds controls on advanced computing items.",
+  };
+
+  it("govinfo 원문(.txt)은 정식 문서 화면으로 올리고 PDF를 함께 건다", () => {
+    const rows = buildDossierRows({ item, slots: [], en: false });
+    const vault = buildDossierVault({ item, slots: [], rows, docs: [frDoc], en: false });
+    const row = vault.filings.find((d) => d.id === "fr-1")!;
+    expect(row.href).toBe("https://www.federalregister.gov/d/2025-16735");
+    expect(row.linkLabel).toBe("관보 원문 열기 ↗");
+    expect(row.pdfHref).toBe("https://www.govinfo.gov/content/pkg/FR-2025-08-15/pdf/2025-16735.pdf");
+    expect(row.summaryExcerpt).toContain("advanced computing");
+  });
+
+  it("올릴 수 없는 텍스트 원문은 아카이브라고 부른다", () => {
+    const txt = slot({ href: "https://www.whitehouse.gov/wp-content/uploads/notes.txt", kind: "web" });
+    const rows = buildDossierRows({ item, slots: [txt], en: false });
+    expect(rows[0]!.href).toBe("https://www.whitehouse.gov/wp-content/uploads/notes.txt");
+    expect(rows[0]!.hrefLabel).toBe("정부 원문 아카이브(텍스트) ↗");
+  });
+
+  it("관보가 아닌 주소는 그대로 둔다", () => {
+    const rows = buildDossierRows({ item, slots: [report], en: false });
+    expect(rows[0]!.href).toBe("https://example.com/report");
+    expect(rows[0]!.hrefLabel).toBe("원문 열기 ↗");
+    expect(rows[0]!.pdfHref).toBeNull();
+  });
+});
