@@ -129,7 +129,7 @@ export const OSINT_AXIS: OsintAxisCopy = {
       en: "Telegram raw text is never fed into AI summary prompts — human-readable panel only.",
     },
     {
-      ko: "여러 OSINT 채널 + Tier1 확인 보도가 겹칠 때만 ‘확인됨’ 쪽으로 승격합니다.",
+      ko: "여러 OSINT 채널 + Tier1 확인 보도가 겹칠 때만 ‘확인’ 쪽으로 승격합니다.",
       en: "Only multi-channel OSINT plus Tier 1 confirmation moves a story toward ‘confirmed’.",
     },
   ],

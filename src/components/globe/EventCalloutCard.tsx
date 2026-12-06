@@ -1,7 +1,12 @@
 "use client";
 
 import type { EventCallout } from "@/lib/eventCallout";
-import type { FlashVerdict } from "@/lib/news/flashVerdict";
+import {
+  FLASH_VERDICT_INK,
+  flashVerdictHint,
+  flashVerdictLabel,
+  type FlashVerdict,
+} from "@/lib/news/flashVerdict";
 
 type Props = {
   callout: EventCallout;
@@ -11,11 +16,16 @@ type Props = {
   en?: boolean;
 };
 
-const STATUS: Record<FlashVerdict, { ko: string; en: string; bg: string; fg: string }> = {
-  confirmed: { ko: "확인", en: "Confirmed", bg: "#1F4630", fg: "#F2EFE6" },
-  likely: { ko: "유력", en: "Likely", bg: "#8A5A12", fg: "#FBF3E2" },
-  nodata: { ko: "자료 없음", en: "No data", bg: "#6B6459", fg: "#F2EFE6" },
-};
+/** 판정 이름·색은 flashVerdict 한 곳에서 가져온다 — 사건 파일의 칩과 같은 색이어야 한다 */
+function statusOf(verdict: FlashVerdict, en: boolean): { label: string; bg: string; fg: string; hint: string } {
+  const ink = FLASH_VERDICT_INK[verdict];
+  return {
+    label: flashVerdictLabel(verdict, en ? "en" : "ko"),
+    bg: ink.bg,
+    fg: ink.fg,
+    hint: flashVerdictHint(verdict, en ? "en" : "ko"),
+  };
+}
 
 function utcHHMM(at: number | undefined): string {
   if (at == null || !Number.isFinite(at)) return "";
@@ -29,7 +39,7 @@ function utcHHMM(at: number | undefined): string {
  * 종이(양피지)로 만들어 옆의 사건 파일과 같은 물건으로 읽히게 한다.
  */
 export function EventCalloutCard({ callout, onClose, onOpen, en = false }: Props) {
-  const status = callout.status ? STATUS[callout.status] : null;
+  const status = callout.status ? statusOf(callout.status, en) : null;
   const when = utcHHMM(callout.at);
   return (
     <div
@@ -65,8 +75,8 @@ export function EventCalloutCard({ callout, onClose, onOpen, en = false }: Props
               </span>
             ) : null}
             {status ? (
-              <span className="rounded-sm px-1.5 py-0.5 text-micro font-semibold" style={{ background: status.bg, color: status.fg }} data-callout-status={callout.status}>
-                {en ? status.en : status.ko}
+              <span className="rounded-sm px-1.5 py-0.5 text-micro font-semibold" style={{ background: status.bg, color: status.fg }} data-callout-status={callout.status} title={status.hint}>
+                {status.label}
               </span>
             ) : null}
             <span className="ml-auto font-mono text-micro tabular-nums" style={{ color: "#5B4F3D" }}>

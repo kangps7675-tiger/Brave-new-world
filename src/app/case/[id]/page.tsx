@@ -12,7 +12,7 @@ import {
 } from "@/lib/caseFile/procedureChecklists";
 import { evidenceSourceKind } from "@/lib/caseFile/sourceKind";
 import { getCaseFile } from "@/lib/caseFile/store";
-import { effectiveClaimVerdict, explainCaseVerdict } from "@/lib/caseFile/verdict";
+import { effectiveClaimVerdict, explainCaseVerdict, VERDICT_LABEL as VERDICT_KO } from "@/lib/caseFile/verdict";
 import type { ClaimKind, Verdict } from "@/lib/caseFile/types";
 import { absoluteUrl } from "@/lib/siteUrl";
 
@@ -26,13 +26,6 @@ const CLAIM_KO: Record<ClaimKind, string> = {
   damage: "피해",
   means: "수단",
   actor: "주체",
-};
-
-const VERDICT_KO: Record<Verdict, string> = {
-  confirmed: "확인됨",
-  partial: "일부 확인",
-  unconfirmed: "확인 못 함",
-  refuted: "반박됨",
 };
 
 const ROLE_KO: Record<string, string> = {
@@ -171,7 +164,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
           <p className="mt-4 rounded-md border border-amber-400/25 bg-amber-950/30 px-3 py-2 text-sm leading-relaxed text-amber-100/90">
             자동으로 뽑은 초안입니다. 열점·공습·위성 같은{" "}
             <strong className="font-medium">지도 근거는 아직 없습니다</strong>.
-            그래서 전체가 「확인 못 함」인 경우가 많습니다.
+            그래서 전체가 「확인 못함」인 경우가 많습니다.
           </p>
         ) : null}
 
@@ -411,7 +404,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
         <footer className="mt-10 border-t border-white/10 pt-6 text-sm text-slate-500">
           <p>
             {brandName("ko")}의 자동 결과는 기사 텍스트에서 뽑은 초안입니다.
-            확인됨으로 바뀌려면 관측 모드에서 지도 근거가 붙어야 합니다.
+            확인으로 바뀌려면 관측 모드에서 지도 근거가 붙어야 합니다.
           </p>
           <p className="mt-3">
             <Link

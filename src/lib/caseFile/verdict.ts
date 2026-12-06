@@ -10,7 +10,7 @@ import {
 /**
  * 세부 주장 판정 (규칙).
  * - 반박 근거가 있으면 반박 우선
- * - 확인됨: 뒷받침 강 1개, 또는 서로 다른 종류(source kind)의 중 2개 이상
+ * - 확인: 뒷받침 강 1개, 또는 서로 다른 종류(source kind)의 중 2개 이상
  * - 일부 확인: 뒷받침은 있으나 위 기준 미달
  * - 확인 못함: 뒷받침 없음 (맥락만 있어도 확인 못함)
  * - context 역할은 판정에 넣지 않음
@@ -43,7 +43,7 @@ export function effectiveClaimVerdict(claim: Claim): Verdict {
 /**
  * 전체 판정 — 장소·시간·사건 발생만 사용. 수단·주체·피해는 제외.
  * - 반박됨: 핵심 중 하나라도 반박
- * - 확인됨: 핵심이 모두 확인됨
+ * - 확인: 핵심이 모두 확인
  * - 일부 확인: 핵심 중 하나 이상 확인 또는 일부 확인
  * - 확인 못함: 그 외
  */
@@ -114,11 +114,11 @@ export function explainCaseVerdict(caseFile: CaseFile): VerdictExplanation {
       );
     } else if (v === "unconfirmed") {
       whatWouldChange.push(
-        `${labelKind(c.kind)}에 강 근거 1개, 또는 서로 다른 종류 중 근거 2개가 있으면 확인됨`,
+        `${labelKind(c.kind)}에 강 근거 1개, 또는 서로 다른 종류 중 근거 2개가 있으면 확인`,
       );
     } else if (v === "partial") {
       whatWouldChange.push(
-        `${labelKind(c.kind)}에 강 근거를 추가하거나 다른 종류 중 근거를 한 개 더 붙이면 확인됨`,
+        `${labelKind(c.kind)}에 강 근거를 추가하거나 다른 종류 중 근거를 한 개 더 붙이면 확인`,
       );
     }
   }
@@ -167,19 +167,20 @@ function labelKind(kind: Claim["kind"]): string {
   }
 }
 
-function labelVerdict(v: Verdict): string {
-  switch (v) {
-    case "confirmed":
-      return "확인됨";
-    case "partial":
-      return "일부 확인";
-    case "unconfirmed":
-      return "확인 못함";
-    case "refuted":
-      return "반박됨";
-    default:
-      return v;
-  }
+/**
+ * 사건 파일의 네 칸 이름 — 화면(사건 페이지·사건 스택)이 모두 이 표를 쓴다.
+ * 「확인」은 속보 판정(flashVerdict)과 같은 단어다. 부정·부분은 앞에 말을 붙여 구분한다.
+ * (화면마다 「확인됨」·「확인 못 함」처럼 갈리던 표기를 여기서 닫는다)
+ */
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  confirmed: "확인",
+  partial: "일부 확인",
+  unconfirmed: "확인 못함",
+  refuted: "반박됨",
+};
+
+export function labelVerdict(v: Verdict): string {
+  return VERDICT_LABEL[v];
 }
 
 /** 테스트·조립 편의 */

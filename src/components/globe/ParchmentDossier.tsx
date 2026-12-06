@@ -11,7 +11,14 @@ import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { useCheckSlots } from "@/components/globe/hooks/useCheckSlots";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
-import { flashVerdictBasis, flashVerdictLabel, flashVerdictNote } from "@/lib/news/flashVerdict";
+import {
+  FLASH_VERDICT_INK,
+  flashVerdictBasis,
+  flashVerdictHint,
+  flashVerdictLabel,
+  flashVerdictLegend,
+  flashVerdictNote,
+} from "@/lib/news/flashVerdict";
 import {
   buildDossierRows,
   buildDossierVault,
@@ -21,6 +28,7 @@ import {
   type DossierRow,
 } from "@/lib/dossier/build";
 import type { DossierStatus } from "@/lib/crossCheck/slotCopy";
+import { DOSSIER_STATUS_LABEL } from "@/lib/crossCheck/slotCopy";
 import { mediaFromPhotos, mediaFromVideo, type MediaSlot } from "@/lib/dossier/media";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
@@ -41,9 +49,9 @@ const RULE = "#DDD4C3";
 type TabId = "filings" | "statements" | "research" | "sequence";
 
 const STATUS_STYLE: Record<DossierStatus, { bg: string; fg: string; dot: string }> = {
-  confirmed: { bg: "#1F4630", fg: "#F2EFE6", dot: "#2F7A50" },
-  likely: { bg: "#8A5A12", fg: "#FBF3E2", dot: "#B87A1E" },
-  nodata: { bg: "#6B6459", fg: "#F2EFE6", dot: "#8A8275" },
+  confirmed: FLASH_VERDICT_INK.confirmed,
+  likely: FLASH_VERDICT_INK.likely,
+  nodata: FLASH_VERDICT_INK.nodata,
   conflict: { bg: "#8E2A20", fg: "#FBEDE9", dot: "#B8443A" },
 };
 
@@ -109,13 +117,14 @@ function ago(at: number, now: number, en: boolean): string {
   return en ? `${Math.round(h / 24)}d ago` : `${Math.round(h / 24)}일 전`;
 }
 
-function StatusChip({ status, label }: { status: DossierStatus; label: string }) {
+function StatusChip({ status, label, hint }: { status: DossierStatus; label: string; hint?: string }) {
   const s = STATUS_STYLE[status];
   return (
     <span
       className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-micro font-semibold"
       style={{ background: s.bg, color: s.fg }}
       data-dossier-status={status}
+      title={hint}
     >
       <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: s.fg, opacity: 0.85 }} />
       {label}
@@ -258,6 +267,8 @@ export function ParchmentDossier({
   onGoToLocation,
   nav = null,
 }: ParchmentDossierProps) {
+  /** 판정 이름·설명·색은 한 곳(flashVerdict)만 따른다 */
+  const lang: "ko" | "en" = en ? "en" : "ko";
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -399,22 +410,32 @@ export function ParchmentDossier({
         {/* 상태 요약 — 판정 배지가 아니라 칸별 결과의 합계다 */}
         <section aria-label={en ? "What this file holds" : "이 파일이 가진 근거"} data-dossier-summary>
           <div className="flex flex-wrap items-center gap-1.5">
-            <StatusChip status={verdict.info.verdict === "confirmed" ? "confirmed" : verdict.info.verdict === "likely" ? "likely" : "nodata"} label={flashVerdictLabel(verdict.info.verdict, en ? "en" : "ko")} />
+            <StatusChip
+              status={
+                verdict.info.verdict === "confirmed"
+                  ? "confirmed"
+                  : verdict.info.verdict === "likely"
+                    ? "likely"
+                    : "nodata"
+              }
+              label={flashVerdictLabel(verdict.info.verdict, en ? "en" : "ko")}
+              hint={flashVerdictHint(verdict.info.verdict, en ? "en" : "ko")}
+            />
             <span className="text-micro tabular-nums" style={{ color: MUTED }}>
               {en ? "Checks" : "대조"} {counts.total}
             </span>
             <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              · {en ? "Confirmed" : "확인"} {counts.confirmed}
+              · {DOSSIER_STATUS_LABEL.confirmed[lang]} {counts.confirmed}
             </span>
             <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              · {en ? "Likely" : "유력"} {counts.likely}
+              · {DOSSIER_STATUS_LABEL.likely[lang]} {counts.likely}
             </span>
             <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              · {en ? "No data" : "자료 없음"} {counts.nodata}
+              · {DOSSIER_STATUS_LABEL.nodata[lang]} {counts.nodata}
             </span>
             {counts.conflict > 0 ? (
               <span className="text-micro tabular-nums" style={{ color: "#8E2A20" }}>
-                · {en ? "Conflicts" : "어긋남"} {counts.conflict}
+                · {DOSSIER_STATUS_LABEL.conflict[lang]} {counts.conflict}
               </span>
             ) : null}
             {verdict.docCount > 0 ? (
@@ -426,6 +447,17 @@ export function ParchmentDossier({
           <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
             {flashVerdictBasis(verdict.info, en ? "en" : "ko")}
           </p>
+          {/* 범례 — 세 칸이 각각 무엇을 세었는지. 단어와 규칙을 함께 둔다 */}
+          <ul className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5" aria-label={en ? "Legend" : "판정 범례"}>
+            {flashVerdictLegend(lang).map((tier) => (
+              <li key={tier.verdict} className="text-micro leading-relaxed" style={{ color: MUTED }} title={tier.hint}>
+                <span className="font-semibold" style={{ color: INK }}>
+                  {tier.label}
+                </span>{" "}
+                — {tier.rule}
+              </li>
+            ))}
+          </ul>
           <p className="text-micro leading-relaxed" style={{ color: MUTED, opacity: 0.8 }}>
             {flashVerdictNote(en ? "en" : "ko")}
           </p>

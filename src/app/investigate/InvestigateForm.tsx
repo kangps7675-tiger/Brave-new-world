@@ -159,7 +159,7 @@ export function InvestigateForm() {
           <>
             {brandName("ko")}는 기사를 사실로 단정하지 않습니다. 장소·시각을 뽑고,
             지도 근거가 있으면 확인·일부 확인으로 나눕니다. 근거가 없으면{" "}
-            <strong className="font-medium text-slate-300">확인 못 함</strong>으로
+            <strong className="font-medium text-slate-300">확인 못함</strong>으로
             남깁니다.
           </>
         )}

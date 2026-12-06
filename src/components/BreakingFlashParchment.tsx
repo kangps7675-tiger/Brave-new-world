@@ -9,14 +9,16 @@ import type { BreakingFlashBriefing } from "@/lib/news/breakingFlash";
 import { t } from "@/lib/uiStrings";
 import {
   flashVerdictBasis,
+  flashVerdictHint,
   flashVerdictLabel,
   flashVerdictNote,
   type FlashVerdict,
 } from "@/lib/news/flashVerdict";
 
 const VERDICT_CHIP: Record<FlashVerdict, string> = {
+  // 결(FLASH_VERDICT_TONE)을 따른다 — 확인 초록 · 유력 호박 · 자료 없음 돌색
   confirmed: "border-emerald-800/50 bg-emerald-700/10 text-emerald-950",
-  likely: "border-sky-800/50 bg-sky-700/10 text-sky-950",
+  likely: "border-amber-800/50 bg-amber-700/10 text-amber-950",
   nodata: "border-stone-700/50 bg-stone-600/10 text-stone-900",
 };
 
@@ -94,7 +96,7 @@ export function BreakingFlashParchment({
               <>
                 <span
                   className={`rounded-sm border px-2 py-0.5 text-micro font-semibold ${VERDICT_CHIP[briefing.verdict.verdict]}`}
-                  title={flashVerdictNote(lang === "en" ? "en" : "ko")}
+                  title={`${flashVerdictHint(briefing.verdict.verdict, lang === "en" ? "en" : "ko")} ${flashVerdictNote(lang === "en" ? "en" : "ko")}`}
                 >
                   {flashVerdictLabel(briefing.verdict.verdict, lang === "en" ? "en" : "ko")}
                 </span>
