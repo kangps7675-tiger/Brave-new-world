@@ -11,7 +11,9 @@ import { LandingContent, type EnterPlace } from "@/components/landing/LandingCon
 import { publishLandingLanguage, readLandingLanguageChoice, useLandingLanguage } from "@/lib/landingLanguage";
 
 /**
- * 첫 화면 — 로딩 창 자리에 랜딩을 덮는다. 처음 온 사람뿐 아니라 매번 보인다:
+ * 첫 화면 — 로딩 창 자리에 랜딩을 덮는다. 처음 온 사람에게는 한 번 읽히고,
+ * 공유 링크로 온 사람·이미 들어와 본 사람에게는 덮지 않는다(판단은
+ * `@/lib/landingCurtainPolicy`).
  * 지구본만 봐서는 반짝이는 게 무슨 뜻인지 모르고 닫아 버리기 때문이다(2026-10-20 결정).
  *
  * 지구본(GlobeDashboard)은 이 막 아래에서 평소처럼 부팅한다. 사람이 랜딩을 읽는 동안
@@ -28,19 +30,6 @@ import { publishLandingLanguage, readLandingLanguageChoice, useLandingLanguage }
 const LIFT_MS = 1000;
 const REDUCED_LIFT_MS = 250;
 const FOG_W = 260;
-
-/**
- * 랜딩을 띄울지. 기본은 항상 띄운다. 공유된 장면 링크(?scene=1)도 마찬가지 — 링크를 받은 사람이
- * 가장 이 서비스를 모르는 사람이다. ?landing=0 은 개발·점검용으로만 끈다.
- */
-export function shouldShowLandingCurtain(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return new URLSearchParams(window.location.search).get("landing") !== "0";
-  } catch {
-    return true;
-  }
-}
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

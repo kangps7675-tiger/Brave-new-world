@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vitest";
+import {
+  GLOBE_VISITED_KEY,
+  decideLandingCurtain,
+  hasDeepLinkHash,
+  hasSharedLinkParams,
+  isDeepLinkPath,
+  isSharedDeepLink,
+  landingCurtainDecision,
+  markGlobeVisited,
+  readGlobeVisited,
+  type LandingCurtainInput,
+  type WebStorageLike,
+} from "@/lib/landingCurtainPolicy";
+
+const firstVisit = (overrides: Partial<LandingCurtainInput> = {}): LandingCurtainInput => ({
+  pathname: "/",
+  search: "",
+  hash: "",
+  returningVisitor: false,
+  ...overrides,
+});
+
+/** localStorage 대역 — Map 하나. */
+function fakeStorage(initial: Record<string, string> = {}): WebStorageLike & { dump: () => Record<string, string> } {
+  const map = new Map<string, string>(Object.entries(initial));
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+    dump: () => Object.fromEntries(map),
+  };
+}
+
+describe("landingCurtainPolicy — 첫 방문", () => {
+  it("평범한 `/` 첫 방문에는 랜딩 막을 띄운다", () => {
+    const decision = decideLandingCurtain(firstVisit());
+    expect(decision).toEqual({ show: true, reason: "first-visit" });
+  });
+
+  it("쿼리·해시가 비어 있으면 딥링크가 아니다", () => {
+    expect(hasSharedLinkParams("")).toBe(false);
+    expect(hasSharedLinkParams("?")).toBe(false);
+    expect(hasDeepLinkHash("")).toBe(false);
+    expect(hasDeepLinkHash("#")).toBe(false);
+    expect(hasDeepLinkHash("#top")).toBe(false);
+  });
+});
+
+describe("landingCurtainPolicy — 재방문자", () => {
+  it("지구본에 들어가 본 브라우저면 띄우지 않는다", () => {
+    expect(decideLandingCurtain(firstVisit({ returningVisitor: true }))).toEqual({
+      show: false,
+      reason: "returning",
+    });
+  });
+
+  it("재방문 표시는 저장소에 '1'로 남고, 없으면 첫 방문이다", () => {
+    const storage = fakeStorage();
+    expect(readGlobeVisited(storage)).toBe(false);
+    markGlobeVisited(storage);
+    expect(storage.dump()[GLOBE_VISITED_KEY]).toBe("1");
+    expect(readGlobeVisited(storage)).toBe(true);
+  });
+
+  it("저장소가 없거나 막혀 있으면 첫 방문으로 본다 (throw 없음)", () => {
+    expect(readGlobeVisited(null)).toBe(false);
+    const broken: WebStorageLike = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(readGlobeVisited(broken)).toBe(false);
+    expect(() => markGlobeVisited(broken)).not.toThrow();
+    expect(() => markGlobeVisited(null)).not.toThrow();
+  });
+});
+
+describe("landingCurtainPolicy — 공유·딥링크", () => {
+  it("장면 링크(?scene=1&mode=…&lat=…&lng=…)는 막을 건너뛴다", () => {
+    const decision = decideLandingCurtain(
+      firstVisit({ search: "?scene=1&mode=conflict&lat=12.61&lng=43.35&alt=1.2&layers=showWarZones" }),
+    );
+    expect(decision).toEqual({ show: false, reason: "shared-link" });
+  });
+
+  it.each(["event", "case", "strike", "lat", "lng", "alt", "layers", "asOf", "mode", "scene"])(
+    "`?%s=` 파라미터 하나만 있어도 공유 링크로 본다",
+    (key) => {
+      expect(hasSharedLinkParams(`?${key}=1`)).toBe(true);
+      expect(decideLandingCurtain(firstVisit({ search: `?${key}=1` })).reason).toBe("shared-link");
+    },
+  );
+
+  it("관계없는 파라미터는 공유 링크가 아니다", () => {
+    expect(hasSharedLinkParams("?utm_source=kakao&ref=friend")).toBe(false);
+    expect(decideLandingCurtain(firstVisit({ search: "?utm_source=kakao" }))).toEqual({
+      show: true,
+      reason: "first-visit",
+    });
+  });
+
+  it("해시 이동(#case-…)은 딥링크로 본다", () => {
+    expect(hasDeepLinkHash("#case-hormuz-2026")).toBe(true);
+    expect(decideLandingCurtain(firstVisit({ hash: "#case-hormuz-2026" }))).toEqual({
+      show: false,
+      reason: "shared-link",
+    });
+  });
+
+  it("짧은 공유 경로 /e/… 도 딥링크다", () => {
+    expect(isDeepLinkPath("/e/9f2c")).toBe(true);
+    expect(isDeepLinkPath("/case/abc")).toBe(true);
+    expect(isDeepLinkPath("/")).toBe(false);
+    expect(decideLandingCurtain(firstVisit({ pathname: "/e/9f2c" }))).toEqual({
+      show: false,
+      reason: "shared-link",
+    });
+  });
+
+  it("경로·쿼리·해시 중 하나만 걸려도 공유 링크다", () => {
+    expect(isSharedDeepLink({ pathname: "/", search: "", hash: "#x" })).toBe(true);
+    expect(isSharedDeepLink({ pathname: "/", search: "?event=a", hash: "" })).toBe(true);
+    expect(isSharedDeepLink({ pathname: "/", search: "", hash: "" })).toBe(false);
+  });
+});
+
+describe("landingCurtainPolicy — 스위치와 /landing", () => {
+  it("?landing=0 은 개발·점검용으로 막을 끈다", () => {
+    expect(decideLandingCurtain(firstVisit({ search: "?landing=0" }))).toEqual({
+      show: false,
+      reason: "landing-off",
+    });
+  });
+
+  it("?landing=1 은 재방문·딥링크보다 우선해 막을 다시 띄운다", () => {
+    expect(decideLandingCurtain(firstVisit({ search: "?landing=1", returningVisitor: true }))).toEqual({
+      show: true,
+      reason: "forced",
+    });
+    expect(decideLandingCurtain(firstVisit({ search: "?landing=1&scene=1&lat=1&lng=2" })).reason).toBe(
+      "forced",
+    );
+  });
+
+  it("/landing 독립 랜딩은 이 정책이 건드리지 않는다", () => {
+    expect(decideLandingCurtain(firstVisit({ pathname: "/landing" }))).toEqual({
+      show: false,
+      reason: "landing-page",
+    });
+    // 쿼리·해시·재방문 여부와 무관하게 그대로 랜딩이다.
+    expect(decideLandingCurtain(firstVisit({ pathname: "/landing", search: "?scene=1" })).reason).toBe(
+      "landing-page",
+    );
+    expect(
+      decideLandingCurtain(firstVisit({ pathname: "/landing", hash: "#faq", returningVisitor: true })).reason,
+    ).toBe("landing-page");
+  });
+});
+
+describe("landingCurtainPolicy — SSR·hydration 안전", () => {
+  it("window가 없는 곳(SSR·node)에서는 막을 그리지 않고 던지지 않는다", () => {
+    expect(typeof window).toBe("undefined");
+    expect(() => landingCurtainDecision()).not.toThrow();
+    expect(landingCurtainDecision()).toEqual({ show: false, reason: "first-visit" });
+  });
+
+  it("순수 판정은 window·localStorage를 읽지 않는다", () => {
+    // node 환경에서 window가 없는데도 결정이 나온다 = DOM 접근 없음
+    expect(decideLandingCurtain(firstVisit())).toEqual({ show: true, reason: "first-visit" });
+    expect(readGlobeVisited()).toBe(false);
+  });
+
+  it("기형 쿼리 문자열에도 던지지 않는다", () => {
+    expect(() => decideLandingCurtain(firstVisit({ search: "????&&==&%zz" }))).not.toThrow();
+  });
+});
