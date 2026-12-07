@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
     system: buildDossierClaimsSystem(),
     user: buildDossierClaimsUser(facts),
     model: getAnthropicModel(),
-    maxTokens: 1200,
+    maxTokens: 1600,
   });
 
   if (!result.ok) {

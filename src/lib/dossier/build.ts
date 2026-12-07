@@ -338,15 +338,15 @@ export function nextChecks(slots: readonly CheckSlot[], en: boolean): string[] {
       continue;
     }
     if (slot.result === "thin") {
-      push(en ? "Only one original — waiting on another outlet" : "원문 1곳뿐 — 다른 매체 보도 대기");
+      push(en ? "One original only. Waiting on another outlet." : "원문 1곳뿐. 다른 매체 보도를 기다립니다.");
       continue;
     }
     if (slot.result === "conflict") {
-      push(en ? "Values disagree — recheck which original is right" : "값이 어긋남 — 어느 원문이 맞는지 재확인");
+      push(en ? "Values disagree. Check which original is right." : "값이 어긋납니다. 어느 원문이 맞는지 다시 확인합니다.");
       continue;
     }
     if (slot.id === "report" && !slot.body) {
-      push(en ? "Original text not stored — open the link" : "원문 전문을 받아 두지 않음 — 링크에서 확인");
+      push(en ? "Original text not stored. Open the link." : "원문 전문을 받아 두지 않았습니다. 링크에서 확인하세요.");
     }
   }
   if (out.length === 0) {
@@ -357,7 +357,7 @@ export function nextChecks(slots: readonly CheckSlot[], en: boolean): string[] {
 
 /** 머리말의 좌표 — 소수 둘째 자리까지, 방향은 N/S·E/W */
 export function coordLabel(lat: number, lng: number): string {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "—";
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "";
   const ns = lat >= 0 ? "N" : "S";
   const ew = lng >= 0 ? "E" : "W";
   return `${Math.abs(lat).toFixed(2)}°${ns} ${Math.abs(lng).toFixed(2)}°${ew}`;

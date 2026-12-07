@@ -393,6 +393,7 @@ export function LiveFlashDesk({
             posts={posts}
             front={front}
             nearby={nearby}
+            pool={sorted}
             onSelect={onSelect}
             onBack={onBackToInbox}
             onClose={onBackToInbox}

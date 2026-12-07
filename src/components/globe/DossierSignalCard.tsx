@@ -33,14 +33,14 @@ const RULE_ROW = "#E8E0D1";
 const ALERT_INK = "#8E2A20";
 
 function utcShort(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "";
   const at = Date.parse(iso);
-  if (!Number.isFinite(at)) return "—";
+  if (!Number.isFinite(at)) return "";
   return `${new Date(at).toISOString().slice(5, 16).replace("T", " ")} UTC`;
 }
 
 function epochShort(at: number | null): string {
-  if (at == null || !Number.isFinite(at)) return "—";
+  if (at == null || !Number.isFinite(at)) return "";
   return `${new Date(at).toISOString().slice(5, 16).replace("T", " ")} UTC`;
 }
 
@@ -172,7 +172,7 @@ export function DossierSignalCard({
               </p>
               <p className="mt-0.5 text-micro leading-snug" style={{ color: BODY }}>
                 {en
-                  ? "IODA reports a signal, not a cause — and not a confirmed blackout."
+                  ? "IODA reports a signal, not a cause. It is not a confirmed blackout."
                   : "IODA가 이상 신호를 냈다는 뜻입니다. 원인이나 단절 확정은 아닙니다."}
                 {" "}
                 <a
@@ -193,8 +193,8 @@ export function DossierSignalCard({
       {signals.matched ? (
         <p className="mt-2 border-t pt-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: FAINT, opacity: 0.9 }}>
           {en
-            ? "Signals are other observations at the same place and time — not a cause, not a verdict."
-            : "신호는 같은 자리·같은 때에 다른 관측이 있었다는 뜻입니다 — 원인도, 판정도 아닙니다."}
+            ? "Signals are other observations at the same place and time. They are not a cause and not a verdict."
+            : "신호는 같은 자리·같은 때에 다른 관측이 있었다는 뜻입니다. 원인도, 판정도 아닙니다."}
           {signals.heat
             ? en
               ? " FIRMS heat can be any fire."

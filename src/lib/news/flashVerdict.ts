@@ -204,7 +204,7 @@ export function flashVerdictHint(verdict: FlashVerdict, lang: "ko" | "en"): stri
       case "likely":
         return "One independent outlet so far, not yet backed by another.";
       case "nodata":
-        return "No independent report — state or party statements only.";
+        return "No independent report. State or party statements only.";
     }
   }
   switch (verdict) {
@@ -266,7 +266,7 @@ export function flashVerdictLegend(
 
 /** 배지 툴팁 — 이름과 뜻, 그리고 지금 근거(매체 수·이름). */
 export function flashVerdictTitle(info: FlashVerdictInfo, lang: "ko" | "en"): string {
-  return `${flashVerdictLabel(info.verdict, lang)} — ${flashVerdictHint(info.verdict, lang)} ${flashVerdictBasis(info, lang)}`;
+  return `${flashVerdictLabel(info.verdict, lang)} · ${flashVerdictHint(info.verdict, lang)} ${flashVerdictBasis(info, lang)}`;
 }
 
 /** 도장 옆에 늘 붙이는 주의 문구. 이 칸이 무엇을 센 것인지 말한다. */

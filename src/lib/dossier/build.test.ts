@@ -127,13 +127,13 @@ describe("dossierCounts", () => {
 describe("nextChecks", () => {
   it("아직 뒤지지 않은 칸과 기록 없는 칸을 구분한다", () => {
     const lines = nextChecks([report, witnessQuiet], false);
-    expect(lines).toContain("원문 1곳뿐 — 다른 매체 보도 대기");
+    expect(lines).toContain("원문 1곳뿐. 다른 매체 보도를 기다립니다.");
     expect(lines).toContain("아직 대조 안 함 · 관측 · 경보·열·항적");
   });
 
   it("어긋난 값을 다음 확인 지점으로 올린다", () => {
     const conflict = slot({ id: "witness", result: "conflict", sourceName: "ais", sensor: "ais", href: null, kind: null, looked: true });
-    expect(nextChecks([conflict], false)).toContain("값이 어긋남 — 어느 원문이 맞는지 재확인");
+    expect(nextChecks([conflict], false)).toContain("값이 어긋납니다. 어느 원문이 맞는지 다시 확인합니다.");
   });
 });
 
@@ -241,7 +241,7 @@ describe("coordLabel", () => {
   it("방향을 붙여 소수 둘째 자리로 적는다", () => {
     expect(coordLabel(27.1834, 56.2812)).toBe("27.18°N 56.28°E");
     expect(coordLabel(-33.9, -70.6)).toBe("33.90°S 70.60°W");
-    expect(coordLabel(Number.NaN, 0)).toBe("—");
+    expect(coordLabel(Number.NaN, 0)).toBe("");
   });
 });
 

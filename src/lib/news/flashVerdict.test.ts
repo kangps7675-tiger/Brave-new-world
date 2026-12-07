@@ -205,7 +205,9 @@ describe("범례·툴팁", () => {
   it("배지 툴팁은 이름·뜻·지금 근거를 한 줄에 담는다", () => {
     const info = computeFlashVerdict([item("Reuters", 1), item("BBC", 1)]);
     const title = flashVerdictTitle(info, "ko");
-    expect(title).toMatch(/^확인 — /);
+    expect(title).toMatch(/^확인 · /);
+    // 화면 문구에는 엠대시를 쓰지 않는다
+    expect(title).not.toContain("—");
     expect(title).toContain("2곳");
     expect(title).toContain("Reuters");
   });

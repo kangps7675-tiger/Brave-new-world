@@ -15,11 +15,13 @@
 import type { StackItem } from "@/lib/incidentStack/build";
 import { stackSourceName } from "@/lib/incidentStack/build";
 import type { OfficialDocMeta } from "@/data/officialDocs";
-import type { RelatedArticle } from "@/lib/officialDocs/match";
+import { ACTOR_OF_ISSUER, type RelatedArticle } from "@/lib/officialDocs/match";
 import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import type { DossierSignalSet } from "@/lib/dossierSignals";
 import { FIRMS_RADIUS_KM, NAVAREA_RADIUS_KM } from "@/lib/dossierSignals";
 import { issuerNames } from "@/lib/dossier/build";
+import { actorsOf } from "@/lib/news/eventScenarios";
+import { ACTOR_LABELS, dossierEventText } from "@/lib/dossierContext";
 
 /* ── 구조 ─────────────────────────────────────────────────────── */
 
@@ -85,12 +87,45 @@ export type ClaimMatrix = {
   rows: ClaimMatrixRow[];
   nextChecks: ClaimNextCheck[];
   conclusion: ClaimConclusion;
+  /** 당사자별 의중과 다음 움직임 — 없으면 빈 배열(그 칸을 그리지 않는다) */
+  actors: ClaimActor[];
+};
+
+/**
+ * 한 당사자의 두 문장이 무엇에 기대고 있는가.
+ *  - official: 당사자 자신의 발표나 공식 문서에 적혀 있다
+ *  - reported: 언론 보도로 전해졌다
+ *  - inference: 공개 자료를 우리가 읽은 해석이다(발표에 없는 동기를 단정하지 않는다)
+ *  - none: 이유를 밝힌 자료가 아직 없다
+ */
+export type ClaimActorBasis = "official" | "reported" | "inference" | "none";
+
+export const CLAIM_ACTOR_BASISES: readonly ClaimActorBasis[] = ["official", "reported", "inference", "none"];
+
+export const CLAIM_ACTOR_BASIS_LABEL: Record<ClaimActorBasis, { ko: string; en: string }> = {
+  official: { ko: "당사자 발표", en: "Their own statement" },
+  reported: { ko: "보도", en: "Press report" },
+  inference: { ko: "우리 해석", en: "Our reading" },
+  none: { ko: "자료 없음", en: "No material" },
+};
+
+/** 사건에서 행동한 한 당사자(국가·기관·무장단체) */
+export type ClaimActor = {
+  name: string;
+  /** 왜 지금 이 행동을 했는지 */
+  why: string;
+  /** 최근 움직임과 다음으로 노리는 선 */
+  moves: string;
+  basis: ClaimActorBasis;
 };
 
 export const CLAIM_ROWS_MIN = 3;
 export const CLAIM_ROWS_MAX = 6;
 export const CLAIM_NEXT_MIN = 1;
 export const CLAIM_NEXT_MAX = 3;
+/** 당사자 칸은 둘에서 셋. 하나면 "동향"이라 부를 수 없고, 넷을 넘으면 표가 아니라 기사가 된다. */
+export const CLAIM_ACTORS_MIN = 2;
+export const CLAIM_ACTORS_MAX = 3;
 
 /** 글자 수 상한 — 프롬프트·화면·캐시가 같은 값을 쓴다. */
 export const CLAIM_TEXT_MAX = {
@@ -103,6 +138,9 @@ export const CLAIM_TEXT_MAX = {
   nextTarget: 90,
   nextStatus: 40,
   conclusion: 420,
+  actorName: 40,
+  actorWhy: 220,
+  actorMoves: 200,
 } as const;
 
 /* ── 도우미 ───────────────────────────────────────────────────── */
@@ -112,11 +150,37 @@ function clean(text: string | null | undefined, max: number): string {
     // 모델이 마크다운 강조·링크를 섞어 보내면 글자로 남는다 — 표에는 글자만 놓는다
     .replace(/\*\*|__|`/g, "")
     .replace(/\[([^\]]*)\]\((?:[^)]*)\)/g, "$1")
+    // 엠대시로 문장을 끊는 습관은 받지 않는다. 쉼표로 바꿔 종이 위 문장으로 만든다.
+    .replace(/\s*[—–]\s*/g, ", ")
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (!t) return "";
   return t.length <= max ? t : `${t.slice(0, max - 1).trim()}…`;
+}
+
+/**
+ * AI 문체 표식 — 화면·프롬프트·검사가 같은 목록을 본다.
+ *  - em-dash: 문장 중간을 —로 끊었다
+ *  - hedge-tag: (추정)처럼 괄호로 판단을 뒤에 붙였다
+ *  - contrast-template: "A가 아니라 B다" 꼴 대구
+ */
+export type AiStyleHit = "em-dash" | "hedge-tag" | "contrast-template";
+
+const AI_STYLE_RULES: Array<{ hit: AiStyleHit; re: RegExp }> = [
+  { hit: "em-dash", re: /[—–]/ },
+  { hit: "hedge-tag", re: /\((?:추정|추측|전\s*망|예상|관\s*측|inference|speculation|estimated?)\)/i },
+  {
+    hit: "contrast-template",
+    re: /(?:이|가|는|은)\s*아니라\s[^.!?。]{1,40}(?:이다|입니다|것이다|[가-힣]다)|\bnot\s+(?:a|an|the)?\s*\w+\s+but\b|\brather than\b/i,
+  },
+];
+
+/** 글에 섞인 AI 문체 표식. 비어 있으면 그 문장은 그대로 쓸 수 있다. */
+export function aiStyleHits(text: string): AiStyleHit[] {
+  const hits: AiStyleHit[] = [];
+  for (const rule of AI_STYLE_RULES) if (rule.re.test(text)) hits.push(rule.hit);
+  return hits;
 }
 
 function noData(lang: "ko" | "en", rest: string): string {
@@ -221,7 +285,7 @@ function officialRow(args: RuleClaimMatrixArgs & { officialDocs?: readonly Offic
     return row;
   }
   const first = docs[0];
-  const named = `${issuerNames(first, lang === "en")} — ${clean(first.title, 90)}${
+  const named = `${issuerNames(first, lang === "en")}, ${clean(first.title, 90)}${
     first.publishedAt ? ` (${clean(first.publishedAt, 20)})` : ""
   }`;
   const more = docs.length > 1 ? (lang === "en" ? ` +${docs.length - 1} more` : ` 외 ${docs.length - 1}건`) : "";
@@ -310,7 +374,7 @@ function sensorsRow(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimMatrixRo
     }
     row.summary =
       lang === "en"
-        ? `${bits.join("; ")}. Observations at the same place and time — not a cause.`
+        ? `${bits.join("; ")}. These are observations at the same place and time, not a cause.`
         : `${bits.join(" · ")}. 같은 자리·같은 때의 관측일 뿐, 원인은 아니다.`;
     return row;
   }
@@ -369,6 +433,72 @@ function movementRow(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimMatrixR
       : "항행경보·공역 통제 자료를 받지 못했다.",
   );
   return row;
+}
+
+/**
+ * 규칙 기반 당사자 칸 — 클로드 응답이 오기 전과 실패했을 때 이 칸을 채운다.
+ *
+ * 규칙은 의중을 읽지 않는다. 받아 둔 자료에서 "이 당사자가 직접 한 말"과 "아직 없는 것"만 적는다.
+ * 없는 동기를 추정하지 않는 것이 이 폴백의 목적이다. 해석은 클로드 응답(actors)이 맡는다.
+ */
+function buildRuleActors(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimActor[] {
+  const ids = actorsOf(dossierEventText(args.item)).slice(0, CLAIM_ACTORS_MAX);
+  const docs = args.officialDocs ?? [];
+  const articles = args.articles ?? [];
+  const out: ClaimActor[] = [];
+
+  for (const id of ids) {
+    const name = ACTOR_LABELS[id] ? (lang === "en" ? ACTOR_LABELS[id].en : ACTOR_LABELS[id].ko) : id;
+    const doc = docs.find((row) => row.issuerIds.some((issuer) => ACTOR_OF_ISSUER[issuer] === id));
+    if (doc) {
+      const detail = doc.summary ? clean(doc.summary, 150) : clean(doc.title, 120);
+      out.push({
+        name,
+        why:
+          lang === "en"
+            ? `This side put its position in an official document. What it says: ${detail}`
+            : `공식 문서에서 이 사건을 다뤘습니다. 문서가 밝힌 것: ${detail}`,
+        moves:
+          lang === "en"
+            ? `Later statements and updated documents from ${name} are the next checkpoint.`
+            : `${name}의 후속 발표와 문서 갱신이 다음 확인 지점입니다.`,
+        basis: "official",
+      });
+      continue;
+    }
+
+    const party = articles.find((row) => row.tier === 3 && actorsOf(row.title).includes(id));
+    if (party) {
+      out.push({
+        name,
+        why:
+          lang === "en"
+            ? `Its own outlet carried the event. Headline: ${clean(party.title, 110)}`
+            : `당사자 매체가 이 사건을 보도했습니다. 제목: ${clean(party.title, 110)}`,
+        moves:
+          lang === "en"
+            ? `The official text behind ${name}'s report is the next checkpoint.`
+            : `${name} 정부가 낸 발표 원문이 다음 확인 지점입니다.`,
+        basis: "reported",
+      });
+      continue;
+    }
+
+    out.push({
+      name,
+      why:
+        lang === "en"
+          ? "Nothing public explains the move yet."
+          : "이유를 밝힌 발표나 문서가 아직 없습니다.",
+      moves:
+        lang === "en"
+          ? `A statement from ${name}'s government or military is the next checkpoint.`
+          : `${name} 정부·군 발표가 다음 확인 지점입니다.`,
+      basis: "none",
+    });
+  }
+
+  return out;
 }
 
 function nextChecks(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimNextCheck[] {
@@ -446,7 +576,7 @@ function conclusionOf(rows: readonly ClaimMatrixRow[], lang: "ko" | "en"): Claim
         : "확인 칸은 1차 공식 기록이나 독립 매체 두 곳이 받쳐 준 것이다.",
     );
     if (noDataCount > 0) {
-      bits.push("빈 칸은 '없다'가 아니라 '아직 찾지 못했다'는 뜻이다.");
+      bits.push("빈 칸은 아직 찾지 못했다는 뜻이다.");
     }
   }
   return {
@@ -481,6 +611,7 @@ export function buildRuleBasedClaimMatrix(args: RuleClaimMatrixArgs): ClaimMatri
     rows,
     nextChecks: nextChecks(args, lang),
     conclusion: conclusionOf(rows, lang),
+    actors: buildRuleActors(args, lang),
   };
 }
 
@@ -702,6 +833,32 @@ function parseStatus(value: unknown): ClaimRowStatus | null {
   return value === "confirmed" || value === "likely" || value === "no_data" ? value : null;
 }
 
+function parseBasis(value: unknown): ClaimActorBasis {
+  // 기준을 밝히지 않은 문장은 해석으로 본다. 발표에 없는 동기를 확인된 것으로 올리지 않는다.
+  return value === "official" || value === "reported" || value === "inference" || value === "none" ? value : "inference";
+}
+
+/**
+ * 모델이 돌려준 actors → 당사자 칸.
+ * 형식이 어긋난 항목만 버리고 표는 남긴다(당사자 칸 하나 때문에 표 전체를 버리지 않는다).
+ * 괄호 꼬리표("(추정)")가 붙은 문장은 버린다. 추정은 basis로만 밝힌다.
+ */
+function parseActors(raw: unknown): ClaimActor[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ClaimActor[] = [];
+  for (const item of raw.slice(0, CLAIM_ACTORS_MAX)) {
+    const row = asRecord(item);
+    if (!row) continue;
+    const name = str(row.name, CLAIM_TEXT_MAX.actorName);
+    const why = str(row.why, CLAIM_TEXT_MAX.actorWhy);
+    const moves = str(row.moves, CLAIM_TEXT_MAX.actorMoves);
+    if (!name || !why || !moves) continue;
+    if (aiStyleHits(`${why} ${moves}`).includes("hedge-tag")) continue;
+    out.push({ name, why, moves, basis: parseBasis(row.basis) });
+  }
+  return out;
+}
+
 /**
  * 모델이 돌려준 JSON → 표. 형식이 어긋나면 null(호출부는 규칙 표를 유지한다).
  * 결론의 세 숫자는 모델 값을 믿지 않고 행에서 다시 센다.
@@ -750,7 +907,14 @@ export function parseClaimMatrix(raw: unknown): ClaimMatrix | null {
   const summary = conclusionRow ? str(conclusionRow.summary, CLAIM_TEXT_MAX.conclusion) : "";
   if (!summary) return null;
   // 상투어가 섞이면 형식 오류로 본다 — 규칙 표가 더 건조하고 정확하다
-  const spoken = [claim, context, summary, ...rows.map((r) => `${r.claim} ${r.summary}`)].join(" ");
+  const actors = parseActors(body.actors);
+  const spoken = [
+    claim,
+    context,
+    summary,
+    ...rows.map((r) => `${r.claim} ${r.summary}`),
+    ...actors.map((a) => `${a.why} ${a.moves}`),
+  ].join(" ");
   if (containsStockPhrase(spoken)) return null;
   const counts = claimRowCounts(rows);
 
@@ -758,6 +922,7 @@ export function parseClaimMatrix(raw: unknown): ClaimMatrix | null {
     targetClaim: { claim, context },
     rows,
     nextChecks,
+    actors,
     conclusion: {
       confirmedCount: counts.confirmedCount,
       likelyCount: counts.likelyCount,
@@ -796,26 +961,26 @@ export type ClaimMatrixSource = "claude" | "cache" | "rule-fallback" | "loading"
 
 /** 머리말 오른쪽의 아주 작은 표기 — "Claude" / "규칙". 그 이상은 각주가 맡는다. */
 export function claimMatrixSourceTag(source: ClaimMatrixSource, lang: "ko" | "en"): string {
-  if (source === "loading") return lang === "en" ? "Claude…" : "Claude…";
-  if (source === "claude" || source === "cache") return "Claude";
-  return lang === "en" ? "rule" : "규칙";
+  if (source === "loading") return lang === "en" ? "summarising…" : "정리 중…";
+  if (source === "claude" || source === "cache") return lang === "en" ? "summarised" : "자동 정리";
+  return lang === "en" ? "basic" : "기본 정리";
 }
 
 /** 표 아래 각주 — 이 표가 어디서 왔는지 한 줄로만. */
 export function claimMatrixFootnote(source: ClaimMatrixSource, lang: "ko" | "en"): string {
   if (source === "loading") {
     return lang === "en"
-      ? "Claude is splitting the issues. The rule table is shown for now."
-      : "Claude가 쟁점을 나누는 중이다. 지금은 규칙 표.";
+      ? "Still sorting the issues. A basic table stands in for now."
+      : "쟁점을 나누는 중입니다. 지금은 기본 표입니다.";
   }
   if (source === "claude" || source === "cache") {
     return lang === "en"
-      ? "Split by Claude from the material in the request only."
-      : "Claude가 요청에 담긴 자료만으로 나눴다.";
+      ? "Sorted from the material in this file. Nothing was added."
+      : "이 파일에 모인 자료만으로 정리했습니다. 없는 자료는 더하지 않았습니다.";
   }
   return lang === "en"
-    ? "Split by rule from the material we hold."
-    : "받아 둔 자료만으로 규칙이 나눴다.";
+    ? "Filled from the material we hold, without outside material."
+    : "받아 둔 자료만으로 기본 틀을 채웠습니다.";
 }
 
 /** AI 티 나는 상투어 — 모델 응답에 하나라도 있으면 그 응답을 버리고 규칙 표를 쓴다. */
@@ -834,6 +999,8 @@ const STOCK_PHRASES: readonly string[] = [
   "시사하는 바가",
   "짐작됩니다",
   "짐작된다",
+  "(추정)",
+  "(추측)",
   "it appears",
   "it seems",
   "warrants attention",

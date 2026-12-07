@@ -47,6 +47,7 @@ import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
+import { DossierContextSection } from "@/components/globe/DossierContextSection";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
 import {
   ClaimConclusionBlock,
@@ -67,7 +68,7 @@ import { BRAND_NAME } from "@/lib/brand";
  * 카니우 공개 검증 카드(`conflict-view/card-sample/card.html`)의 에디토리얼 레이아웃을 그대로 옮긴다.
  * 위에서부터: 마스트헤드 → 분류·지역·날짜 → 큰 세리프 제목 → 좌표·시각 한 줄 → 얇은 구분선
  * → 검증 대상 주장 → 01~06 쟁점 표 → 같은 날의 확인 순서 → 다음 확인 지점 → 근거 결론
- * → 번호 출처 각주(①②③).
+ * → 당사자 의중·동향 → 연관 사건 → 연관 공식 문서 → 번호 출처 각주(①②③).
  *
  * 무거운 둥근 상자·이중 테두리를 쓰지 않는다. 칸은 얇은 가로선(`#DDD4C3`·`#E8E0D1`)과
  * 넉넉한 여백으로만 나누고, 사진·지도·주변 신호는 본문 리듬을 끊지 않도록 오른쪽 보조 칸에 둔다.
@@ -135,6 +136,8 @@ export type ParchmentDossierProps = {
   front?: FrontMap;
   /** 같은 지역 최근 사건 */
   nearby?: readonly StackItem[];
+  /** 대시보드가 들고 있는 사건 전체 — 연관 사건을 전선·지명·당사자로 넓게 찾을 때 쓴다 */
+  pool?: readonly StackItem[];
   onSelect?: (id: string) => void;
   onClose: () => void;
   /** 수신함(목록)으로 돌아가기 — 있으면 머리말 왼쪽에 「← 목록」 버튼이 붙는다 */
@@ -148,13 +151,13 @@ export type ParchmentDossierProps = {
   nav?: { index: number; total: number; onPrev: () => void; onNext: () => void } | null;
 };
 
-function utcStamp(at: number | null | undefined): string {
-  if (at == null || !Number.isFinite(at)) return "—";
+function utcStamp(at: number | null | undefined, en = false): string {
+  if (at == null || !Number.isFinite(at)) return en ? "time unknown" : "시각 없음";
   return `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
 function shortStamp(at: number | null | undefined): string {
-  if (at == null || !Number.isFinite(at)) return "—";
+  if (at == null || !Number.isFinite(at)) return "";
   return new Date(at).toISOString().slice(5, 16).replace("T", " ");
 }
 
@@ -421,7 +424,7 @@ function RowPreview({ row, en }: { row: DossierRow; en: boolean }) {
         </p>
       ) : (
         <p className="mt-0.5 text-micro" style={{ color: FAINT }}>
-          {en ? "No headline or excerpt received yet — open the original." : "제목·발췌는 아직 받아오지 않았습니다 — 원문에서 확인하세요."}
+          {en ? "No headline or excerpt received yet. Open the original." : "제목·발췌는 아직 받아오지 않았습니다. 원문에서 확인하세요."}
         </p>
       )}
       <p className="mt-1 text-micro" style={{ color: FAINT }}>
@@ -505,8 +508,8 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
       ) : (
         <p className="mt-1.5 border-y py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
           {en
-            ? "Daily true-colour imagery starts in 2000 — this event predates it."
-            : "일별 트루컬러 영상은 2000년부터 있습니다 — 이 사건은 그보다 앞섭니다."}
+            ? "Daily true-colour imagery starts in 2000. This event predates it."
+            : "일별 트루컬러 영상은 2000년부터 있습니다. 이 사건은 그보다 앞섭니다."}
         </p>
       )}
 
@@ -525,7 +528,7 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
           {en ? "Sentinel-2 at 10 m · Copernicus Browser ↗" : "센티널-2 · 10m 확대해 보기 ↗"}
         </a>
         <span style={{ color: FAINT }}>
-          {en ? "high resolution, checked by hand — not a verdict" : "고해상도 직접 확인용 · 판정 아님"}
+          {en ? "high resolution, checked by hand, not a verdict" : "고해상도 직접 확인용 · 판정 아님"}
         </span>
       </p>
       <p className="mt-0.5 text-micro leading-relaxed" style={{ color: FAINT }}>
@@ -555,6 +558,7 @@ export function ParchmentDossier({
   posts,
   front,
   nearby = [],
+  pool = [],
   onSelect,
   onClose,
   onBack,
@@ -745,7 +749,7 @@ export function ParchmentDossier({
             </>
           ) : null}
           <span className="font-mono text-micro tabular-nums" style={{ color: MUTED }}>
-            {`${catLabel} ${utcStamp(item.at)}`}
+            {`${catLabel} ${utcStamp(item.at, en)}`}
           </span>
           <span aria-hidden style={{ color: RULE }}>
             |
@@ -817,7 +821,7 @@ export function ParchmentDossier({
                 : ""
             }
           >
-            {/* 주 칸 — 보고서 본문: 주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 출처 각주 */}
+            {/* 주 칸 — 보고서 본문: 주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서 → 출처 각주 */}
             <div className="min-w-0">
               <ClaimTargetBand en={en} claim={claim.shown.targetClaim.claim} context={claim.shown.targetClaim.context} />
 
@@ -830,6 +834,16 @@ export function ParchmentDossier({
                 <ClaimConclusionBlock en={en} conclusion={claim.shown.conclusion} lang={claim.lang} />
               </div>
 
+              {/* 심층 맥락 — 결론을 읽은 다음에 오는 세 흐름: 당사자 의중·동향 → 연관 사건 → 연관 공식 문서 */}
+              <DossierContextSection
+                en={en}
+                item={item}
+                actors={claim.shown.actors}
+                pool={pool}
+                nearby={nearby}
+                onSelect={onSelect}
+              />
+
               {/* 출처 각주 — ①… 번호로 표의 근거를 종이 아래에 모아 둔다 */}
               <section
                 aria-label={en ? "Sources read directly" : "직접 열어 확인한 출처"}
@@ -838,7 +852,7 @@ export function ParchmentDossier({
               >
                 <div className="flex items-baseline justify-between gap-2 border-t pt-2.5" style={{ borderColor: RULE }}>
                   <h3 className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
-                    {en ? "Sources · read directly" : "출처 — 직접 열어 확인한 공개 자료"}
+                    {en ? "Sources · read directly" : "출처 · 직접 열어 확인한 공개 자료"}
                   </h3>
                   <span className="font-mono text-micro tabular-nums" style={{ color: FAINT }}>
                     {en ? `${counts.total} row(s)` : `${counts.total}칸`}
@@ -980,31 +994,6 @@ export function ParchmentDossier({
                 <EventScenarioBoard variant="accordion" lang={lang} items={newsPool} />
               </div>
 
-              {nearby.length > 0 && onSelect ? (
-                <section aria-label={en ? "Nearby, last 7 days" : "같은 지역 최근 사건"} data-dossier-nearby className="mt-5">
-                  <p
-                    className="border-t pt-2.5 font-mono text-micro uppercase tracking-[0.13em]"
-                    style={{ borderColor: RULE, color: FAINT }}
-                  >
-                    {en ? "Nearby, last 7 days" : "같은 지역 최근 사건"}
-                  </p>
-                  <ul>
-                    {nearby.map((row) => (
-                      <li key={row.id} className="border-b" style={{ borderColor: RULE_ROW }}>
-                        <button type="button" onClick={() => onSelect(row.id)} className="w-full py-1.5 text-left">
-                          <span className="flex items-baseline gap-1.5 font-mono text-micro" style={{ color: FAINT }}>
-                            <span className="tabular-nums">{shortStamp(row.at)}</span>
-                            <span>· {row.place}</span>
-                          </span>
-                          <span className="mt-0.5 line-clamp-2 block text-micro leading-snug" style={{ color: INK }}>
-                            {tr(row.title)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
 
               {/* 판정 범례 — 표 밑에 작은 각주로. 단어와 규칙을 함께 둔다 */}
               <section aria-label={en ? "Legend" : "판정 범례"} className="mt-5 border-t pt-2" style={{ borderColor: RULE }}>
@@ -1014,7 +1003,7 @@ export function ParchmentDossier({
                       <span className="font-semibold" style={{ color: INK }}>
                         {tier.label}
                       </span>{" "}
-                      — {tier.rule}
+                      · {tier.rule}
                     </li>
                   ))}
                 </ul>
@@ -1064,7 +1053,7 @@ export function ParchmentDossier({
                     )}
                     <figcaption className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
                       <span className="font-semibold">{en ? "Video linked by the original post" : "원 게시물이 링크한 영상"}</span>
-                      {` · ${stackSourceName(item)} · ${utcStamp(item.at)}`}
+                      {` · ${stackSourceName(item)} · ${utcStamp(item.at, en)}`}
                       {video.kind === "youtube" ? (en ? " · opens on YouTube" : " · YouTube에서 열림") : ""}
                       <span className="mt-0.5 block" style={{ color: ALERT_INK }}>
                         {en ? "Not verified as footage of this site." : "이 장소에서 찍힌 영상인지 확인되지 않았습니다."}
@@ -1113,7 +1102,7 @@ export function ParchmentDossier({
                         ) : null}
                         <p className="mt-0.5 text-micro leading-snug" style={{ color: FAINT }}>
                           {en
-                            ? "Linked preview only — the image stays with its publisher."
+                            ? "Linked preview only. The image stays with its publisher."
                             : "원문으로 가는 미리보기입니다. 사진은 발행처에 있습니다."}
                         </p>
                       </div>
@@ -1198,7 +1187,7 @@ export function ParchmentDossier({
                   style={{ borderColor: RULE, color: FAINT }}
                 >
                   <span>{en ? "Where it happened" : "사건 발생 위치"}</span>
-                  <span style={{ opacity: 0.75 }}>{placeLine || "—"}</span>
+                  <span style={{ opacity: 0.75 }}>{placeLine || (en ? "location not given" : "위치 없음")}</span>
                 </figcaption>
                 <div className="mt-2">
                   <IncidentMiniMap
