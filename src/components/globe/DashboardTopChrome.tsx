@@ -19,6 +19,7 @@ import { t } from "@/lib/uiStrings";
 import { brandName } from "@/lib/brand";
 import { zc } from "@/lib/uiStack";
 import { ImmersionDigitalClock } from "@/components/ImmersionDigitalClock";
+import { ExitLinks } from "@/components/nav/ExitLinks";
 
 export interface DashboardTopChromeProps {
   intelSheetOpen: boolean;
@@ -141,7 +142,7 @@ export function DashboardTopChrome({
     viewerMode === "economy" && !isCompactUi && !isTabletUi;
 
   const stripBtn =
-    "rounded-full border border-sky-200/30 bg-transparent px-2.5 py-0.5 text-meta font-medium tracking-wide text-sky-50/90 shadow-none backdrop-blur-none transition hover:border-sky-100/50 hover:bg-sky-400/10";
+    "whitespace-nowrap rounded-full border border-sky-200/30 bg-transparent px-2.5 py-0.5 text-meta font-medium tracking-wide text-sky-50/90 shadow-none backdrop-blur-none transition hover:border-sky-100/50 hover:bg-sky-400/10";
 
   const showBriefing =
     LAB_UI &&
@@ -246,6 +247,10 @@ export function DashboardTopChrome({
           <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-transparent py-0">
             {/* LTR: 보조 도구(좌) → 시계(우, 지표 옆) */}
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-1.5">
+              {/* 다른 화면으로 나가는 출구 — 지구본에서 한국 시사점·소개로 갈 길이 없었다.
+                  좁은 폭에서도 먼저 보이도록 도구보다 앞에 둔다. */}
+              <ExitLinks screen="globe" lang={labelLanguage} linkClassName={stripBtn} />
+              <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-sky-200/25" />
               {showBriefing ? (
                 <button
                   type="button"

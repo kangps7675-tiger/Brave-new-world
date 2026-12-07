@@ -51,6 +51,35 @@
   gap: 12px;
   margin-bottom: 16px;
 }
+
+/* 상단 출구 — 양피지 톤을 깨지 않게 선 없이 글자만, 좁은 화면에서는 줄바꿈 허용 */
+.exitNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+}
+.exitLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 0;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 1px solid transparent;
+}
+.exitLink:hover {
+  color: var(--accent);
+  border-bottom-color: currentColor;
+}
+.exitLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
 .title {
   margin: 0;
   font-size: 1.6rem;
