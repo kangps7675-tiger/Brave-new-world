@@ -1571,6 +1571,21 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote:
       "IODA 데이터의 상업 이용 조건(CAIDA 이용약관) 확인 전. ioda.inetintel.cc.gatech.edu 약관을 확인한 뒤에 유료 티어 노출 여부를 올릴 것.",
   },
+  {
+    layerId: "notam-airspace-alerts",
+    source: "FAA Temporary Flight Restrictions (TFR) · FAA NAS Status",
+    url: "/api/notam",
+    cadence: "Client poll · server cache 120s · TFR polygon cache 30min",
+    attribution: "FAA — tfr.faa.gov · nasstatus.faa.gov",
+    notes:
+      "미국 FAA 공역 경보만. **전 세계 NOTAM이 아니다.** FAA NOTAM 전체 API(external-api.faa.gov/notamapi)는 키가 필요해(키 없이 401) 붙이지 못했고, 키 없이 열려 있는 두 소스를 쓴다 — ① TFR 목록(tfr.faa.gov/tfrapi/getTfrList)과 GeoServer WFS 폴리곤(V_TFR_LOC): 임시비행제한의 유형(HAZARDS·SECURITY·VIP·SPECIAL 등)·장소·주·발효/만료 날짜(날짜 단위). ② NAS Status(nasstatus.faa.gov): 공항 폐쇄·Ground Stop만, 운영 지연 프로그램은 버린다. 폐쇄 사유 원문에서 NOTAM 번호와 UTC 유효기간을 뽑아 분 단위로 표시한다. 만료된 경보는 응답에서 빼고 개수만 counts.expiredDropped 에 남긴다. 소스가 죽으면 마지막 성공 응답을 degraded·stale 로 1시간까지 재사용하고, 한쪽만 죽으면 다른 쪽은 그대로 보여 준다.",
+    status: "shipped",
+    ingest: "live-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(FAA) 공개 데이터 — 미 정부 저작물, 퍼블릭 도메인(17 U.S.C. §105). 출처(FAA)를 표기하고 FAA가 보증한다는 식으로 쓰지 말 것.",
+  },
 ];
 
 /** OFAC·UN 제재 명단 빌드 요약 — UI·양피지·레이어 패널 공통 */
