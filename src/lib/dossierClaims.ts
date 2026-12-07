@@ -488,8 +488,8 @@ function buildRuleActors(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimAct
       name,
       why:
         lang === "en"
-          ? "Nothing public explains the move yet. No statement or document from this side."
-          : "이유를 밝힌 발표나 문서가 아직 없습니다. 이 당사자가 낸 자료가 없습니다.",
+          ? "Nothing public explains the move yet."
+          : "이유를 밝힌 발표나 문서가 아직 없습니다.",
       moves:
         lang === "en"
           ? `A statement from ${name}'s government or military is the next checkpoint.`
