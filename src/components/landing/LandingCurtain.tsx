@@ -244,6 +244,16 @@ export function LandingCurtain({
                 {label(place)}
               </button>
             )}
+            renderCaseOpen={(className, children) => (
+              <button
+                type="button"
+                onClick={requestLift}
+                aria-busy={!ready}
+                className={`${className} cursor-pointer border-0 font-[inherit] tabular-nums`}
+              >
+                {ready || lifting ? children : queued ? copy.curtainSoon(pct) : copy.curtainPrep(pct)}
+              </button>
+            )}
           />
         </div>
       </div>
