@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { AisVessel, FirmsFire, MilitaryAircraft } from "@/data/geoTypes";
+import type { AisVessel, CountryFeature, FirmsFire, MilitaryAircraft } from "@/data/geoTypes";
+import type { NavareaFeaturePoint } from "@/lib/navareaHatch";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
@@ -34,6 +35,7 @@ import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
+import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 
 /**
@@ -86,6 +88,10 @@ export type ParchmentDossierProps = {
   photoArticleUrl?: string | null;
   vessels?: readonly AisVessel[] | null;
   fires?: readonly FirmsFire[] | null;
+  /** 이미 지구본이 받아 둔 NAVAREA in-force 경보 — 사건 옆 신호 칸이 쓴다 */
+  navarea?: readonly NavareaFeaturePoint[] | null;
+  /** 화면에 떠 있는 국가 폴리곤 — 사건 좌표가 속한 나라(IODA 연결)를 여기서 찾는다 */
+  countries?: readonly CountryFeature[] | null;
   aircraft?: readonly MilitaryAircraft[] | null;
   posts?: readonly TelegramAlert[] | null;
   front?: FrontMap;
@@ -361,6 +367,8 @@ export function ParchmentDossier({
   photoArticleUrl = null,
   vessels,
   fires,
+  navarea,
+  countries,
   aircraft,
   posts,
   front,
@@ -566,6 +574,9 @@ export function ParchmentDossier({
             {flashVerdictNote(en ? "en" : "ko")}
           </p>
         </section>
+
+        {/* 이 사건 주변 신호 — 열원·항행경보·IODA. 같은 자리·같은 때의 다른 관측만 둔다 */}
+        <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} />
 
         {/* 사진·영상 칸 */}
         <section aria-label={en ? "Media" : "사진·영상"} data-dossier-media>

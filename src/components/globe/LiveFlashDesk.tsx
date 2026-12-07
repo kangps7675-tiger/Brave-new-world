@@ -6,7 +6,8 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
 import type { NewsStreamItem } from "@/lib/news/types";
-import type { AisVessel, FirmsFire, MilitaryAircraft } from "@/data/geoTypes";
+import type { AisVessel, CountryFeature, FirmsFire, MilitaryAircraft } from "@/data/geoTypes";
+import type { NavareaFeaturePoint } from "@/lib/navareaHatch";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import { useTr } from "@/hooks/useTr";
 import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
@@ -74,6 +75,10 @@ type Props = {
   /** 받아 둔 선박 위치. 선박 사건의 둘째 칸이 이걸로 맞음·어긋남을 찍는다. */
   vessels?: readonly AisVessel[] | null;
   fires?: readonly FirmsFire[] | null;
+  /** 지구본이 이미 받아 둔 NAVAREA in-force 경보 — 사건 파일의 주변 신호 칸 */
+  navarea?: readonly NavareaFeaturePoint[] | null;
+  /** 뷰포트 국가 폴리곤 — 사건 좌표가 속한 나라를 찾는 데 쓴다 */
+  countries?: readonly CountryFeature[] | null;
   aircraft?: readonly MilitaryAircraft[] | null;
   posts?: readonly TelegramAlert[] | null;
   front?: FrontMap;
@@ -101,6 +106,8 @@ export function LiveFlashDesk({
   newsPool = [],
   vessels,
   fires,
+  navarea,
+  countries,
   aircraft,
   posts,
   front,
@@ -325,6 +332,8 @@ export function LiveFlashDesk({
             photoArticleUrl={photoArticleUrl}
             vessels={vessels}
             fires={fires}
+            navarea={navarea}
+            countries={countries}
             aircraft={aircraft}
             posts={posts}
             front={front}

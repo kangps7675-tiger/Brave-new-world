@@ -6813,6 +6813,8 @@ export function GlobeDashboard({
             }}
             vessels={aisVessels}
             fires={firmsFires}
+            navarea={navareaFeatures}
+            countries={viewportCountries}
             aircraft={milAircraft}
             posts={telegramAlerts}
             front={liveuaControlGeoJson}
