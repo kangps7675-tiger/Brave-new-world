@@ -104,6 +104,10 @@ export type ParchmentDossierProps = {
   nearby?: readonly StackItem[];
   onSelect?: (id: string) => void;
   onClose: () => void;
+  /** 수신함(목록)으로 돌아가기 — 있으면 머리말 왼쪽에 「← 목록」 버튼이 붙는다 */
+  onBack?: () => void;
+  /** 화면을 가득 채우는 브리핑 모드 — 넓은 2단, 큰 사진·사건 지도 */
+  wide?: boolean;
   /** 폰: 창을 접고 지도를 보여 준다 */
   onMinimize?: () => void;
   onGoToLocation?: () => void;
@@ -384,6 +388,8 @@ export function ParchmentDossier({
   nearby = [],
   onSelect,
   onClose,
+  onBack,
+  wide = false,
   onMinimize,
   onGoToLocation,
   nav = null,
@@ -466,14 +472,29 @@ export function ParchmentDossier({
       className="flex h-full min-h-0 flex-col"
       style={{ background: "#F5EFE4", color: INK }}
       data-parchment-dossier
+      data-parchment-wide={wide ? "1" : undefined}
       aria-label={en ? "Parchment case file" : "양피지 사건 파일"}
     >
       {/* 머리말 */}
-      <header className="shrink-0 border-b px-4 pb-2.5 pt-3" style={{ borderColor: RULE }}>
+      <header className={`shrink-0 border-b ${wide ? "px-4 pb-3 pt-3 sm:px-6" : "px-4 pb-2.5 pt-3"}`} style={{ borderColor: RULE }}>
         <div className="flex items-start justify-between gap-2">
-          <p className="font-mono text-micro uppercase tracking-[0.18em]" style={{ color: MUTED }}>
-            {en ? "CASE FILE" : "사건 파일"} · {catLabel} · {stackSourceName(item)}
-          </p>
+          <div className="flex min-w-0 items-center gap-2">
+            {onBack ? (
+              <button
+                type="button"
+                onClick={onBack}
+                className="flex shrink-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-micro font-semibold"
+                style={{ borderColor: RULE, color: INK }}
+                aria-label={en ? "Back to the inbox" : "목록으로 돌아가기"}
+              >
+                <span aria-hidden>←</span>
+                {en ? "Inbox" : "목록"}
+              </button>
+            ) : null}
+            <p className="truncate font-mono text-micro uppercase tracking-[0.18em]" style={{ color: MUTED }}>
+              {en ? "CASE FILE" : "사건 파일"} · {catLabel} · {stackSourceName(item)}
+            </p>
+          </div>
           <span className="flex shrink-0 items-center gap-1">
             {nav && nav.total > 1 ? (
               <>
@@ -524,7 +545,7 @@ export function ParchmentDossier({
             </button>
           </span>
         </div>
-        <h2 className="mt-1 font-parchment text-lg font-semibold leading-snug" style={{ color: INK }}>
+        <h2 className={`mt-1 font-parchment font-semibold leading-snug ${wide ? "text-lg sm:text-2xl" : "text-lg"}`} style={{ color: INK }}>
           {tr(item.title)}
         </h2>
         <p className="mt-1 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
@@ -533,7 +554,15 @@ export function ParchmentDossier({
         </p>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+      <div
+        className={
+          wide
+            ? "min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4 lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-start lg:gap-x-7 lg:space-y-0"
+            : "min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+        }
+      >
+        {/* 왼쪽(넓은 창) — 판정·대조·주변 신호·타임라인. 좁은 창에서는 한 줄로 흐른다. */}
+        <div className={wide ? "min-w-0 space-y-4" : "min-w-0 space-y-3"}>
         {/* 상태 요약 — 판정 배지가 아니라 칸별 결과의 합계다 */}
         <section aria-label={en ? "What this file holds" : "이 파일이 가진 근거"} data-dossier-summary>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -598,6 +627,10 @@ export function ParchmentDossier({
 
         {/* 전파 타임라인 — 최초 발신 → 외신 → 공식 발표. 시각이 모자라면 카드째 사라진다 */}
         <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
+        </div>
+
+        {/* 오른쪽(넓은 창) — 사진·영상, 위성 전/후, 출처별 증거, 위치 지도, 원문 보관함 */}
+        <div className={wide ? "min-w-0 space-y-4" : "min-w-0 space-y-3"}>
 
         {/* 사진·영상 칸 */}
         <section aria-label={en ? "Media" : "사진·영상"} data-dossier-media>
@@ -679,7 +712,7 @@ export function ParchmentDossier({
                   loading="lazy"
                   referrerPolicy="no-referrer"
                   onError={() => setFailedPhoto(shownPhoto)}
-                  className="max-h-64 w-full rounded-sm object-contain"
+                  className={`${wide ? "max-h-[32rem]" : "max-h-64"} w-full rounded-sm object-contain`}
                   style={{ background: "#E4DACA" }}
                 />
                 <p className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
@@ -871,7 +904,7 @@ export function ParchmentDossier({
         </section>
 
         {/* 위치 미니맵 */}
-        <IncidentMiniMap item={item} others={[...nearby]} lang={en ? "en" : "ko"} kindLabel={catLabel} heightClass="h-32" />
+        <IncidentMiniMap item={item} others={[...nearby]} lang={en ? "en" : "ko"} kindLabel={catLabel} heightClass={wide ? "h-64 sm:h-80" : "h-32"} />
 
         {/* 원문 보관함 */}
         <section aria-label={en ? "Document vault" : "원문 보관함"} data-dossier-vault>
@@ -1034,9 +1067,10 @@ export function ParchmentDossier({
             </ul>
           </section>
         ) : null}
+        </div>
       </div>
 
-      <footer className="shrink-0 border-t px-4 py-2" style={{ borderColor: RULE }}>
+      <footer className={`shrink-0 border-t py-2 ${wide ? "px-4 sm:px-6" : "px-4"}`} style={{ borderColor: RULE }}>
         <div className="flex flex-wrap items-center gap-2">
           {onGoToLocation && Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
             <button

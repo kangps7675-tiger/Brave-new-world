@@ -49,8 +49,11 @@ export function EventCalloutCard({ callout, onClose, onOpen, onHoverChange, en =
       role="dialog"
       aria-label={callout.title}
       data-event-callout
-      onMouseEnter={() => onHoverChange?.(true)}
-      onMouseLeave={() => onHoverChange?.(false)}
+      onPointerEnter={() => onHoverChange?.(true)}
+      onPointerLeave={() => onHoverChange?.(false)}
+      // 키보드로 콜아웃 안 버튼에 초점이 가 있는 동안에도 닫히지 않게 한다
+      onFocusCapture={() => onHoverChange?.(true)}
+      onBlurCapture={() => onHoverChange?.(false)}
     >
       <div
         className="relative w-full rounded-sm text-left"
@@ -67,7 +70,7 @@ export function EventCalloutCard({ callout, onClose, onOpen, onHoverChange, en =
           onClick={onOpen}
           disabled={!onOpen}
           className="block w-full px-3 py-2 pr-8 text-left disabled:cursor-default"
-          aria-label={en ? "Open the parchment case file" : "양피지 사건 파일 열기"}
+          aria-label={en ? "Open the evidence dossier" : "1차 근거 검증표 열기"}
         >
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: "#5B4F3D" }}>
@@ -98,7 +101,7 @@ export function EventCalloutCard({ callout, onClose, onOpen, onHoverChange, en =
           {onOpen ? (
             <span className="mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5" style={{ borderColor: "#DDD4C3" }}>
               <span className="text-micro font-semibold" style={{ color: "#141310" }}>
-                {en ? "Open the parchment case file →" : "양피지 사건 파일 열기 →"}
+                {en ? "Open dossier →" : "1차 근거 검증표 열기 →"}
               </span>
               <span className="font-mono text-micro" style={{ color: "#5B4F3D" }} aria-hidden>
                 ⤢
