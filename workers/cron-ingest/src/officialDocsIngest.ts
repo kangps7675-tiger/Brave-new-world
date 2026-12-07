@@ -34,8 +34,12 @@ const KEEP_FOREVER_KINDS = ["treaty"] as const;
 const DETAIL_DATE_MAX_PER_RUN = 20;
 /** 한 번 실행에서 번역할 문서 수(문서당 호출 2~4번) — 워커의 하위 요청 한도 안에서 */
 const TRANSLATE_MAX_PER_RUN = 20;
-/** 번역을 이만큼 시도해도 안 되면 포기한다(막힌 문장 때문에 대기열이 멈추지 않게) */
-const TRANSLATE_MAX_TRIES = 3;
+/**
+ * 번역을 이만큼 시도해도 안 되면 포기한다(막힌 문장 때문에 대기열이 멈추지 않게).
+ * 2026-12-08: gtx만 남아 있던 때 막힌 문서(`translate_tries` 3)가 다시 시도되도록 5로 올렸다.
+ * 공급자 목록에 Anthropic(`ANTHROPIC_API_KEY`)이 붙어서, 그 전에 막힌 문서도 이제는 채워진다.
+ */
+const TRANSLATE_MAX_TRIES = 5;
 const TRANSLATE_UA = "ConflictViewBot/1.0 (official-docs title translation)";
 /** 원본 파일·보관본은 이 일수 안에 나온 문서만 받는다(옛 문서를 한꺼번에 긁지 않는다) */
 const CAPTURE_WINDOW_DAYS = 21;

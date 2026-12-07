@@ -4,12 +4,17 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  * 서버 번역 공급자. 공식 API 키가 있으면 그것을 먼저 쓰고, 없거나 실패하면 다음 순서로 넘어간다.
  *   1) DeepL        — DEEPL_API_KEY       (키가 `:fx`로 끝나면 무료 요금제 주소)
  *   2) Google Cloud — GOOGLE_TRANSLATE_API_KEY (Cloud Translation v2, 공식 API)
- *   3) 비공식 gtx   — 키가 둘 다 없을 때만. 약관상 불안하고 막히면 원문이 그대로 나온다.
+ *   3) Anthropic    — ANTHROPIC_API_KEY   (워커·서버에 이미 있는 키. 값이 드는 호출이라 공식 번역 키 뒤에 둔다)
+ *   4) 비공식 gtx   — 위 셋이 없거나 실패했을 때의 마지막 수단. 약관상 불안하고 막히면 원문이 그대로 나온다.
+ *
+ * 2026-12-08 확인: DeepL·Google 키가 없는 배포에서는 gtx만 남는데, 워커(Cloudflare)에서 gtx가 막혀
+ * 공식 문서 제목 번역이 통째로 비어 있었다(`translate_tries`만 오르고 `title_ko`가 빈 상태).
+ * 그 자리를 이미 등록된 Anthropic 키로 메운다.
  *
  * 각 함수는 실패하면 null을 돌려준다(원문을 돌려주지 않는다). 그래야 다음 공급자로 넘어갈 수 있다.
  */
 
-export type TranslateProvider = "deepl" | "google-cloud" | "gtx";
+export type TranslateProvider = "deepl" | "google-cloud" | "anthropic" | "gtx";
 
 export type TranslateResult = { text: string; provider: TranslateProvider };
 
@@ -19,6 +24,7 @@ export function configuredProviders(env: Env = process.env): TranslateProvider[]
   const out: TranslateProvider[] = [];
   if (env.DEEPL_API_KEY?.trim()) out.push("deepl");
   if (env.GOOGLE_TRANSLATE_API_KEY?.trim()) out.push("google-cloud");
+  if (env.ANTHROPIC_API_KEY?.trim()) out.push("anthropic");
   out.push("gtx");
   return out;
 }
@@ -68,6 +74,67 @@ async function viaGoogleCloud(
   };
   const out = data.data?.translations?.[0]?.translatedText;
   return typeof out === "string" && out.trim() ? out.trim() : null;
+}
+
+/** Anthropic Messages API 주소 — 메일 언어판 번역(`briefLocale.ts`)과 같은 주소를 쓴다 */
+export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
+/** 키 발급 후 ANTHROPIC_MODEL 로 덮어쓰기 — 워커·서버의 다른 LLM 경로와 같은 기본값 */
+export const DEFAULT_TRANSLATE_MODEL = "claude-sonnet-4-6";
+
+const ANTHROPIC_SYSTEM =
+  "너는 각국 정부·국제기구 공식 문서의 제목과 요약을 번역한다. " +
+  "원문에 없는 내용을 더하거나 빼지 않는다. 기관명·지명은 그 언어에서 널리 쓰는 표기를 쓴다. " +
+  "문장을 엠대시로 끊지 않고, 번역문만 출력한다. 따옴표·설명·머리말을 붙이지 않는다.";
+
+/** 모델이 붙이는 따옴표·머리말을 걷어 낸다 — 제목 칸에 그대로 들어가기 때문 */
+export function cleanTranslatedText(raw: string): string {
+  let out = raw.trim();
+  out = out.replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/, "").trim();
+  out = out.replace(/^(번역|translation|translated text)\s*[:：]\s*/i, "").trim();
+  if (out.length > 1 && /^["'“”‘’].*["'“”‘’]$/.test(out)) out = out.slice(1, -1).trim();
+  return out;
+}
+
+async function viaAnthropic(
+  text: string,
+  target: LabelLanguage,
+  env: Env,
+  fetchImpl: typeof fetch,
+): Promise<string | null> {
+  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) return null;
+  const model = env.ANTHROPIC_MODEL?.trim() || DEFAULT_TRANSLATE_MODEL;
+  const want = target === "ko" ? "한국어" : "영어";
+  const res = await fetchImpl(ANTHROPIC_MESSAGES_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 600,
+      temperature: 0,
+      system: ANTHROPIC_SYSTEM,
+      messages: [
+        {
+          role: "user",
+          content: `다음 문장을 ${want}로 번역해라. 원문:\n${text}`,
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(10_000),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { content?: Array<{ type?: string; text?: unknown }> };
+  const raw = (data.content ?? [])
+    .filter((block) => block.type === "text" && typeof block.text === "string")
+    .map((block) => String(block.text))
+    .join("\n");
+  const out = cleanTranslatedText(raw);
+  return out || null;
 }
 
 async function viaGtx(
@@ -124,6 +191,8 @@ export async function translateWithProviders(
         out = await viaDeepl(text, target, env.DEEPL_API_KEY!.trim(), fetchImpl);
       } else if (provider === "google-cloud") {
         out = await viaGoogleCloud(text, target, env.GOOGLE_TRANSLATE_API_KEY!.trim(), fetchImpl);
+      } else if (provider === "anthropic") {
+        out = await viaAnthropic(text, target, env, fetchImpl);
       } else {
         out = await viaGtx(text, target, opts.userAgent, fetchImpl);
       }
