@@ -31,6 +31,16 @@ export function isLlmDailyLampEnabled(): boolean {
 }
 
 /**
+ * 사건 파일 쟁점 분해 — 서버 키 전용(유저 BYOK 미사용).
+ * LLM_DOSSIER_CLAIMS_ENABLED=false 로 끌 수 있고, 키가 없으면 규칙 표로 응답한다.
+ */
+export function isLlmDossierClaimsEnabled(): boolean {
+  if (isApiStubMode()) return false;
+  if (process.env.LLM_DOSSIER_CLAIMS_ENABLED === "false") return false;
+  return Boolean(getServerAnthropicApiKey());
+}
+
+/**
  * 「왜 중요?」 키 없는 유저용 짧은 서버 해설.
  * LLM_WHY_MATTERS_SERVER=false 로 끌 수 있음.
  */

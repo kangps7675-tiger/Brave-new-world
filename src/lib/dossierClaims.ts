@@ -1,0 +1,848 @@
+/**
+ * 양피지 사건 파일 — 카니우 공개 검증 카드 형식의 쟁점별 검증표.
+ *
+ * 한 사건을 「검증 대상 주장 → 01~06 쟁점 → 다음 확인 지점 → 근거 결론」으로 나눈다.
+ * 이 파일은 두 가지를 만든다.
+ *  1. 규칙 기반 표(`buildRuleBasedClaimMatrix`) — 받아 둔 자료만으로 즉시. 자료가 없는 축은
+ *     지우지 않고 `no_data` 빈 칸으로 남긴다.
+ *  2. Claude 응답 검증(`parseClaimMatrix`) — 모델이 돌려준 JSON을 그대로 믿지 않고
+ *     행 수·번호·상태·길이를 다시 세고, 결론의 숫자는 행에서 다시 계산한다.
+ *
+ * 원칙: 없는 것을 만들지 않는다. 요청에 없는 출처·수치·기관은 표에 들어오지 못한다.
+ * 이 파일은 순수 함수만 둔다(네트워크·React·Next 의존 없음).
+ */
+
+import type { StackItem } from "@/lib/incidentStack/build";
+import { stackSourceName } from "@/lib/incidentStack/build";
+import type { OfficialDocMeta } from "@/data/officialDocs";
+import type { RelatedArticle } from "@/lib/officialDocs/match";
+import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
+import type { DossierSignalSet } from "@/lib/dossierSignals";
+import { FIRMS_RADIUS_KM, NAVAREA_RADIUS_KM } from "@/lib/dossierSignals";
+import { issuerNames } from "@/lib/dossier/build";
+
+/* ── 구조 ─────────────────────────────────────────────────────── */
+
+/**
+ * 한 칸의 상태. 카드의 세 단어를 그대로 쓴다.
+ *  - confirmed: 1차·공식 출처가 직접 확인
+ *  - likely:    단일 매체·정황·간접 관측뿐
+ *  - no_data:   공개 자료에서 찾지 못함 (없다는 뜻이 아니라 아직 못 찾았다는 뜻)
+ */
+export type ClaimRowStatus = "confirmed" | "likely" | "no_data";
+
+export const CLAIM_ROW_STATUSES: readonly ClaimRowStatus[] = ["confirmed", "likely", "no_data"];
+
+export const CLAIM_ROW_STATUS_LABEL: Record<ClaimRowStatus, { ko: string; en: string }> = {
+  confirmed: { ko: "확인", en: "Confirmed" },
+  likely: { ko: "유력", en: "Likely" },
+  no_data: { ko: "자료 없음", en: "No data" },
+};
+
+/** 자료가 0건인 칸에 쓰는 한 줄 — 빈 칸을 숨기지 않고 이 문장으로 남긴다. */
+export const NO_DATA_PREFIX = { ko: "자료 없음 · ", en: "No data · " } as const;
+/** 원문 보관함 탭이 비었을 때의 기준 문장. */
+export const NO_DATA_OFFICIAL_LINE = {
+  ko: "자료 없음 · 현재 수집된 공식 자료 없음",
+  en: "No data · no official material collected yet",
+} as const;
+
+export type ClaimMatrixRow = {
+  /** "01" … "06" — 카드의 행 번호 */
+  n: string;
+  /** 그 행이 확인하는 쟁점 한 줄 */
+  claim: string;
+  /** 어떤 종류의 출처로 확인하는가 */
+  sourceType: string;
+  status: ClaimRowStatus;
+  /** 무엇을 보여주나 — 자료가 없으면 "자료 없음 · …"으로 시작한다 */
+  summary: string;
+};
+
+export type ClaimNextCheck = {
+  /** 확인할 것 */
+  label: string;
+  /** 어디서/무엇으로 */
+  target: string;
+  /** 지금 상태 — "아직 없음" / "직접 확인" 등 */
+  statusText: string;
+};
+
+export type ClaimConclusion = {
+  confirmedCount: number;
+  likelyCount: number;
+  noDataCount: number;
+  summary: string;
+};
+
+export type ClaimMatrix = {
+  targetClaim: {
+    /** 검증 대상 주장 한 줄 */
+    claim: string;
+    /** 짧은 맥락 — 이 표가 무엇을 어떻게 나눴는지 */
+    context: string;
+  };
+  rows: ClaimMatrixRow[];
+  nextChecks: ClaimNextCheck[];
+  conclusion: ClaimConclusion;
+};
+
+export const CLAIM_ROWS_MIN = 3;
+export const CLAIM_ROWS_MAX = 6;
+export const CLAIM_NEXT_MIN = 1;
+export const CLAIM_NEXT_MAX = 3;
+
+/** 글자 수 상한 — 프롬프트·화면·캐시가 같은 값을 쓴다. */
+export const CLAIM_TEXT_MAX = {
+  claim: 160,
+  context: 300,
+  rowClaim: 90,
+  sourceType: 46,
+  rowSummary: 340,
+  nextLabel: 60,
+  nextTarget: 90,
+  nextStatus: 40,
+  conclusion: 420,
+} as const;
+
+/* ── 도우미 ───────────────────────────────────────────────────── */
+
+function clean(text: string | null | undefined, max: number): string {
+  const t = (text ?? "")
+    // 모델이 마크다운 강조·링크를 섞어 보내면 글자로 남는다 — 표에는 글자만 놓는다
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\[([^\]]*)\]\((?:[^)]*)\)/g, "$1")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!t) return "";
+  return t.length <= max ? t : `${t.slice(0, max - 1).trim()}…`;
+}
+
+function noData(lang: "ko" | "en", rest: string): string {
+  return `${NO_DATA_PREFIX[lang]}${rest}`;
+}
+
+/** 출처가 쓴 첫 문장 — 카드의 「검증 대상 주장」 한 줄. */
+export function targetClaimText(item: StackItem): string {
+  const raw =
+    item.liveua?.bodyKo?.trim() ||
+    item.liveua?.body?.trim() ||
+    item.detail?.trim() ||
+    item.title;
+  const flat = raw.replace(/\s+/g, " ").trim();
+  const m = /^(.{12,160}?[.!?。])(?:\s|$)/.exec(flat);
+  return clean(m ? m[1] : flat, CLAIM_TEXT_MAX.claim);
+}
+
+function kmText(km: number, lang: "ko" | "en"): string {
+  const rounded = km < 10 ? Math.round(km * 10) / 10 : Math.round(km);
+  return lang === "en" ? `${rounded} km` : `${rounded}km`;
+}
+
+/* ── 규칙 기반 표 ─────────────────────────────────────────────── */
+
+export type RuleClaimMatrixArgs = {
+  item: StackItem;
+  /** 판정(독립 매체 수)과 같은 사건 기사 목록 */
+  verdict: Pick<FlashVerdictInfo, "verdict" | "independentCount" | "sources" | "partyOnly">;
+  /** 같은 사건을 다룬 기사 — 당사자(tier 3) 기사를 가르는 데 쓴다 */
+  articles?: readonly RelatedArticle[];
+  /** 이 사건과 맞는 정부 1차 문서 */
+  officialDocs?: readonly OfficialDocMeta[];
+  /** 지구본이 이미 받아 둔 주변 신호 — 없으면 null */
+  dossierSignals?: DossierSignalSet | null;
+  en: boolean;
+};
+
+/** 기본 축 다섯 — 카드의 01~05. Claude가 6번째를 더하거나 문장을 다듬는다. */
+export const RULE_CLAIM_AXES = {
+  cross: { ko: "사건 교차 보도", en: "Cross-reporting" },
+  official: { ko: "공식 발표·관보", en: "Official statements · gazettes" },
+  parties: { ko: "당사자·반대 측 입장", en: "Both sides' positions" },
+  sensors: { ko: "물리·센서 신호 (FIRMS·IODA)", en: "Physical · sensor signals (FIRMS · IODA)" },
+  movement: { ko: "항행·공역 통제", en: "Navigation · airspace restrictions" },
+} as const;
+
+function crossRow(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimMatrixRow {
+  const { verdict } = args;
+  const n = verdict.independentCount;
+  const sources = verdict.sources.slice(0, 4).join(" · ");
+  let status: ClaimRowStatus;
+  let summary: string;
+  if (verdict.verdict === "confirmed" && n >= 2) {
+    status = "confirmed";
+    summary =
+      lang === "en"
+        ? `${n} independent outlets carried the same event${sources ? ` (${sources})` : ""}.`
+        : `독립 매체 ${n}곳이 같은 사건을 보도했다${sources ? ` (${sources})` : ""}.`;
+  } else if (verdict.verdict === "likely" || n >= 1) {
+    status = "likely";
+    summary =
+      lang === "en"
+        ? `Only ${sources || "one outlet"} carried it. No second independent outlet backs it.`
+        : `${sources || "한 매체"}만 보도했다. 다른 독립 매체가 받쳐 주지 않는다.`;
+  } else {
+    status = "no_data";
+    const tail = verdict.partyOnly
+      ? lang === "en"
+        ? " Only a party or state outlet has spoken."
+        : " 당사자·국영 발표만 있다."
+      : "";
+    summary = noData(lang, lang === "en"
+      ? `no independent coverage found yet.${tail}`
+      : `독립 매체 보도를 찾지 못했다.${tail}`);
+  }
+  return {
+    n: "01",
+    claim: RULE_CLAIM_AXES.cross[lang],
+    sourceType: lang === "en" ? "Cross-reporting · independent outlets" : "교차 보도 · 독립 매체",
+    status,
+    summary,
+  };
+}
+
+function officialRow(args: RuleClaimMatrixArgs & { officialDocs?: readonly OfficialDocMeta[] }, lang: "ko" | "en"): ClaimMatrixRow {
+  const docs = args.officialDocs ?? [];
+  const row: ClaimMatrixRow = {
+    n: "02",
+    claim: RULE_CLAIM_AXES.official[lang],
+    sourceType: lang === "en" ? "Official document · gazette · PDF" : "공식 문서 · 관보 · PDF",
+    status: "no_data",
+    summary: "",
+  };
+  if (docs.length === 0) {
+    row.summary = noData(
+      lang,
+      lang === "en"
+        ? "no gazette, statement or PDF we hold matches this event."
+        : "현재 수집된 공식 관보·정부 발표가 없다.",
+    );
+    return row;
+  }
+  const first = docs[0];
+  const named = `${issuerNames(first, lang === "en")} — ${clean(first.title, 90)}${
+    first.publishedAt ? ` (${clean(first.publishedAt, 20)})` : ""
+  }`;
+  const more = docs.length > 1 ? (lang === "en" ? ` +${docs.length - 1} more` : ` 외 ${docs.length - 1}건`) : "";
+  // 발언·논평만 있으면 문서가 확인한 것으로 올리지 않는다
+  const firm = docs.some((d) => d.weight !== "remarks");
+  row.status = firm ? "confirmed" : "likely";
+  row.summary =
+    lang === "en"
+      ? `${docs.length} official document(s) collected: ${named}${more}.`
+      : `공식 문서 ${docs.length}건을 받아 뒀다: ${named}${more}.`;
+  return row;
+}
+
+function partiesRow(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimMatrixRow {
+  const articles = args.articles ?? [];
+  const party = articles.filter((a) => a.tier === 3);
+  const other = articles.filter((a) => a.tier !== 3);
+  const row: ClaimMatrixRow = {
+    n: "03",
+    claim: RULE_CLAIM_AXES.parties[lang],
+    sourceType: lang === "en" ? "Statements · party outlets" : "당사자 발표 · 국영 매체",
+    status: "no_data",
+    summary: "",
+  };
+  if (party.length > 0 && other.length > 0) {
+    row.status = "likely";
+    row.summary =
+      lang === "en"
+        ? `Both sides appear in coverage (${party.length} party / ${other.length} other). Neither side's full official text is collected.`
+        : `양측 발언이 보도에 나온다(당사자 ${party.length}건 / 그 밖 ${other.length}건). 어느 쪽도 공식 전문은 없다.`;
+  } else if (party.length > 0) {
+    row.summary = noData(
+      lang,
+      lang === "en"
+        ? "only a party or state outlet has spoken; no opposing side's position is collected."
+        : "발신·당사자 측 보도만 있다. 반대 측 공식 입장은 없다.",
+    );
+  } else if (other.length > 0) {
+    row.summary = noData(
+      lang,
+      lang === "en"
+        ? "no statement from the party itself; only reporters' accounts are collected."
+        : "매체 보도만 있다. 당사자 측 공식 발표가 없다.",
+    );
+  } else {
+    row.summary = noData(
+      lang,
+      lang === "en"
+        ? "no official position from either side is collected."
+        : "어느 쪽의 공식 입장도 없다.",
+    );
+  }
+  return row;
+}
+
+function sensorsRow(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimMatrixRow {
+  const signals = args.dossierSignals ?? null;
+  const row: ClaimMatrixRow = {
+    n: "04",
+    claim: RULE_CLAIM_AXES.sensors[lang],
+    sourceType: lang === "en" ? "Satellite · network telemetry" : "위성 · 네트워크 관측",
+    status: "no_data",
+    summary: "",
+  };
+  const loaded = signals?.loaded;
+  if (!signals || (!loaded?.fires && !loaded?.outages)) {
+    row.summary = noData(
+      lang,
+      lang === "en" ? "fire and network signal data has not loaded yet." : "화재·네트워크 신호 자료를 받지 못했다.",
+    );
+    return row;
+  }
+  if (signals.matched && (signals.heat || signals.outages.length > 0)) {
+    row.status = "likely";
+    const bits: string[] = [];
+    if (signals.heat) {
+      bits.push(
+        lang === "en"
+          ? `${signals.heat.count} heat detection(s) within ${signals.heat.radiusKm} km, nearest ${kmText(signals.heat.nearestKm, lang)}`
+          : `반경 ${signals.heat.radiusKm}km 내 위성 열원 ${signals.heat.count}건(가장 가까운 ${kmText(signals.heat.nearestKm, lang)})`,
+      );
+    }
+    if (signals.outages.length > 0) {
+      const names = signals.outages.slice(0, 2).map((o) => o.countryLabel).join(", ");
+      bits.push(lang === "en" ? `${signals.outages.length} IODA signal(s) (${names})` : `IODA 장애 신호 ${signals.outages.length}건(${names})`);
+    }
+    row.summary =
+      lang === "en"
+        ? `${bits.join("; ")}. Observations at the same place and time — not a cause.`
+        : `${bits.join(" · ")}. 같은 자리·같은 때의 관측일 뿐, 원인은 아니다.`;
+    return row;
+  }
+  const emptyBits: string[] = [];
+  if (loaded.fires) {
+    emptyBits.push(lang === "en" ? `0 heat detections within ${FIRMS_RADIUS_KM} km` : `반경 ${FIRMS_RADIUS_KM}km 내 열원 0건`);
+  }
+  if (loaded.outages) {
+    emptyBits.push(lang === "en" ? "0 IODA outage signals" : "IODA 장애 신호 0건");
+  }
+  row.summary = noData(
+    lang,
+    lang === "en"
+      ? `${emptyBits.join("; ")}. No matching observation.`
+      : `${emptyBits.join(" · ")}. 겹치는 관측이 없다.`,
+  );
+  return row;
+}
+
+function movementRow(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimMatrixRow {
+  const signals = args.dossierSignals ?? null;
+  const row: ClaimMatrixRow = {
+    n: "05",
+    claim: RULE_CLAIM_AXES.movement[lang],
+    sourceType: lang === "en" ? "NAVAREA · airspace notices" : "항행경보 · 공역 통제",
+    status: "no_data",
+    summary: "",
+  };
+  if (signals && signals.navarea.length > 0) {
+    row.status = "likely";
+    const nearest = signals.navarea[0];
+    const where = nearest.inside
+      ? lang === "en"
+        ? "inside the warning area"
+        : "경보 면 안"
+      : kmText(nearest.km, lang);
+    row.summary =
+      lang === "en"
+        ? `${signals.navarea.length} navigational warning(s) in force nearby (${where}${nearest.date ? `, ${nearest.date}` : ""}). That it is in force now says nothing about the cause.`
+        : `주변에 발효 중인 항행경보 ${signals.navarea.length}건(${where}${nearest.date ? `, ${nearest.date}` : ""}). 발효 중이라는 사실이 원인을 말하지는 않는다.`;
+    return row;
+  }
+  if (signals?.loaded.navarea) {
+    row.summary = noData(
+      lang,
+      lang === "en"
+        ? `no navigational warning in force within ${NAVAREA_RADIUS_KM} km. No airspace (NOTAM) notice is attached to this file.`
+        : `반경 ${NAVAREA_RADIUS_KM}km 안에 발효 중인 항행경보가 없다. 공역(NOTAM) 통제 자료도 이 파일에 붙어 있지 않다.`,
+    );
+    return row;
+  }
+  row.summary = noData(
+    lang,
+    lang === "en"
+      ? "navigation and airspace restriction data has not loaded yet."
+      : "항행경보·공역 통제 자료를 받지 못했다.",
+  );
+  return row;
+}
+
+function nextChecks(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimNextCheck[] {
+  const { verdict } = args;
+  const docs = args.officialDocs ?? [];
+  const signals = args.dossierSignals ?? null;
+  const out: ClaimNextCheck[] = [];
+  const notYet = lang === "en" ? "not collected" : "아직 없음";
+  if (docs.length === 0) {
+    out.push({
+      label: lang === "en" ? "Official statement · gazette" : "공식 발표·관보",
+      target: lang === "en" ? "issuing government · body" : "발행 정부·기관 원문",
+      statusText: notYet,
+    });
+  }
+  if (!signals?.matched) {
+    out.push({
+      label: lang === "en" ? "On-site sensors · satellites" : "현장 센서·위성",
+      target: lang === "en" ? `FIRMS heat · SAR change within ${FIRMS_RADIUS_KM} km` : `반경 ${FIRMS_RADIUS_KM}km FIRMS 열원 · SAR 변화`,
+      statusText: notYet,
+    });
+  }
+  if (verdict.independentCount < 2) {
+    out.push({
+      label: lang === "en" ? "A second independent outlet" : "독립 매체 추가 보도",
+      target: lang === "en" ? "another outlet on the same event" : "같은 사건을 다룬 다른 매체",
+      statusText: notYet,
+    });
+  }
+  if (verdict.partyOnly) {
+    out.push({
+      label: lang === "en" ? "The opposing side's position" : "반대 측 입장",
+      target: lang === "en" ? "party statement · official text" : "당사자·상대 측 공식 전문",
+      statusText: notYet,
+    });
+  }
+  if (out.length === 0) {
+    out.push({
+      label: lang === "en" ? "The source post itself" : "출처 게시물 원문",
+      target: stackSourceName(args.item),
+      statusText: lang === "en" ? "check directly" : "직접 확인",
+    });
+  }
+  return out.slice(0, CLAIM_NEXT_MAX);
+}
+
+export function claimRowCounts(rows: readonly ClaimMatrixRow[]): Omit<ClaimConclusion, "summary"> {
+  let confirmedCount = 0;
+  let likelyCount = 0;
+  let noDataCount = 0;
+  for (const row of rows) {
+    if (row.status === "confirmed") confirmedCount += 1;
+    else if (row.status === "likely") likelyCount += 1;
+    else noDataCount += 1;
+  }
+  return { confirmedCount, likelyCount, noDataCount };
+}
+
+function conclusionOf(rows: readonly ClaimMatrixRow[], lang: "ko" | "en"): ClaimConclusion {
+  const { confirmedCount, likelyCount, noDataCount } = claimRowCounts(rows);
+  const bits: string[] = [];
+  if (lang === "en") {
+    bits.push(
+      confirmedCount === 0
+        ? "No row is confirmed. No first-hand official record and no independent cross-report."
+        : "Confirmed rows rest on a first-hand official record or two independent outlets.",
+    );
+    if (noDataCount > 0) {
+      bits.push("An empty cell means we have not found it, not that it does not exist.");
+    }
+  } else {
+    bits.push(
+      confirmedCount === 0
+        ? "확인 0칸. 1차 공식 기록도, 독립 매체 교차 보도도 없다."
+        : "확인 칸은 1차 공식 기록이나 독립 매체 두 곳이 받쳐 준 것이다.",
+    );
+    if (noDataCount > 0) {
+      bits.push("빈 칸은 '없다'가 아니라 '아직 찾지 못했다'는 뜻이다.");
+    }
+  }
+  return {
+    confirmedCount,
+    likelyCount,
+    noDataCount,
+    summary: clean(bits.join(" "), CLAIM_TEXT_MAX.conclusion),
+  };
+}
+
+/**
+ * 규칙 기반 쟁점 표 — 네트워크 없이 지금 바로.
+ * 다섯 축을 항상 만들고, 자료가 없는 축도 `no_data` 빈 칸으로 남긴다.
+ */
+export function buildRuleBasedClaimMatrix(args: RuleClaimMatrixArgs): ClaimMatrix {
+  const lang: "ko" | "en" = args.en ? "en" : "ko";
+  const rows: ClaimMatrixRow[] = [
+    crossRow(args, lang),
+    officialRow(args, lang),
+    partiesRow(args, lang),
+    sensorsRow(args, lang),
+    movementRow(args, lang),
+  ];
+  return {
+    targetClaim: {
+      claim: targetClaimText(args.item),
+      context:
+        lang === "en"
+          ? "Shortened from the source's own sentence. Each row is a check state built only from the material we hold."
+          : "출처가 쓴 문장을 줄였다. 각 줄은 받아 둔 자료만으로 매긴 확인 상태다.",
+    },
+    rows,
+    nextChecks: nextChecks(args, lang),
+    conclusion: conclusionOf(rows, lang),
+  };
+}
+
+/* ── API 요청 · 응답 ──────────────────────────────────────────── */
+
+export type ClaimFacts = {
+  eventId: string;
+  lang: "ko" | "en";
+  title: string;
+  claim: string;
+  context: string;
+  place: string;
+  at: number | null;
+  articles: { source: string; title: string; at: number | null; tier: 1 | 2 | 3; label: string | null }[];
+  docs: { issuer: string; title: string; date: string; kind: string; summary: string | null }[];
+  signals: {
+    heat: { count: number; nearestKm: number; nearestAt: number | null; radiusKm: number } | null;
+    navarea: { date: string; description: string; km: number }[];
+    ioda: { country: string; severity: string; lastSeen: string }[];
+    loaded: { fires: boolean; navarea: boolean; outages: boolean };
+  } | null;
+  /** 규칙 표의 축 — 모델이 같은 순서를 지키도록 함께 보낸다 */
+  axes: { n: string; claim: string; sourceType: string; status: ClaimRowStatus }[];
+};
+
+export type ClaimMatrixResponse = {
+  ok: boolean;
+  /** claude = 새로 분해 · cache = 서버 캐시 · rule-fallback = 규칙 표 유지 */
+  source: "claude" | "cache" | "rule-fallback";
+  /** fallback 이유(짧은 코드만) */
+  reason?: string;
+  matrix: ClaimMatrix | null;
+  model?: string;
+};
+
+const MAX_ARTICLES = 8;
+const MAX_DOCS = 6;
+const MAX_SIGNALS = 3;
+
+function str(value: unknown, max: number): string {
+  return typeof value === "string" ? clean(value, max) : "";
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** 화면이 보낸 자료를 API가 받을 수 있는 모양으로 — 여분 필드는 버리고 길이를 자른다. */
+export function buildClaimFacts(args: {
+  item: StackItem;
+  verdict: Pick<FlashVerdictInfo, "verdict" | "independentCount" | "sources" | "partyOnly">;
+  articles?: readonly RelatedArticle[];
+  officialDocs?: readonly OfficialDocMeta[];
+  dossierSignals?: DossierSignalSet | null;
+  en: boolean;
+  claim: string;
+  context: string;
+  axes: readonly ClaimMatrixRow[];
+}): ClaimFacts {
+  const lang: "ko" | "en" = args.en ? "en" : "ko";
+  const signals = args.dossierSignals ?? null;
+  return {
+    eventId: args.item.id,
+    lang,
+    title: clean(args.item.title, 200),
+    claim: clean(args.claim, CLAIM_TEXT_MAX.claim),
+    context: clean(args.context, CLAIM_TEXT_MAX.context),
+    place: clean(args.item.place, 120),
+    at: Number.isFinite(args.item.at) ? args.item.at : null,
+    articles: (args.articles ?? []).slice(0, MAX_ARTICLES).map((a) => ({
+      source: clean(a.source, 60),
+      title: clean(a.title, 160),
+      at: Number.isFinite(a.at) ? a.at : null,
+      tier: a.tier,
+      label: a.label ? clean(a.label, 40) : null,
+    })),
+    docs: (args.officialDocs ?? []).slice(0, MAX_DOCS).map((d) => ({
+      issuer: clean(issuerNames(d, lang === "en"), 80),
+      title: clean(d.title, 140),
+      date: clean(d.publishedAt, 20),
+      kind: clean(d.kind, 30),
+      summary: d.summary ? clean(d.summary, 220) : null,
+    })),
+    signals: signals
+      ? {
+          heat: signals.heat
+            ? {
+                count: signals.heat.count,
+                nearestKm: signals.heat.nearestKm,
+                nearestAt: signals.heat.nearestAt,
+                radiusKm: signals.heat.radiusKm,
+              }
+            : null,
+          navarea: signals.navarea.slice(0, MAX_SIGNALS).map((w) => ({
+            date: clean(w.date, 20),
+            description: clean(w.description, 160),
+            km: w.km,
+          })),
+          ioda: signals.outages.slice(0, MAX_SIGNALS).map((o) => ({
+            country: clean(o.countryLabel, 40),
+            severity: clean(o.severity, 20),
+            lastSeen: clean(o.lastSeenTime, 30),
+          })),
+          loaded: { ...signals.loaded },
+        }
+      : null,
+    axes: args.axes.slice(0, CLAIM_ROWS_MAX).map((r) => ({
+      n: r.n,
+      claim: clean(r.claim, CLAIM_TEXT_MAX.rowClaim),
+      sourceType: clean(r.sourceType, CLAIM_TEXT_MAX.sourceType),
+      status: r.status,
+    })),
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** API가 받은 본문을 검증한다. `eventId`·`claim`이 없으면 null. */
+export function sanitizeClaimFacts(body: unknown): ClaimFacts | null {
+  const row = asRecord(body);
+  if (!row) return null;
+  const eventId = str(row.eventId, 120);
+  const claim = str(row.claim, CLAIM_TEXT_MAX.claim);
+  if (!eventId || !claim) return null;
+  const lang = row.lang === "en" ? "en" : "ko";
+  const signalsRow = asRecord(row.signals);
+  const heatRow = signalsRow ? asRecord(signalsRow.heat) : null;
+  const loadedRow = signalsRow ? asRecord(signalsRow.loaded) : null;
+  const articles = Array.isArray(row.articles) ? row.articles : [];
+  const docs = Array.isArray(row.docs) ? row.docs : [];
+  const axes = Array.isArray(row.axes) ? row.axes : [];
+  const sig = (key: string) => {
+    const list = signalsRow && Array.isArray(signalsRow[key]) ? (signalsRow[key] as unknown[]) : [];
+    return list;
+  };
+  return {
+    eventId,
+    lang,
+    title: str(row.title, 200),
+    claim,
+    context: str(row.context, CLAIM_TEXT_MAX.context),
+    place: str(row.place, 120),
+    at: num(row.at),
+    articles: articles.slice(0, MAX_ARTICLES).flatMap((a) => {
+      const r = asRecord(a);
+      const source = r ? str(r.source, 60) : "";
+      const title = r ? str(r.title, 160) : "";
+      if (!source && !title) return [];
+      const tierRaw = r ? r.tier : 1;
+      const tier: 1 | 2 | 3 = tierRaw === 3 ? 3 : tierRaw === 2 ? 2 : 1;
+      return [{ source, title, at: r ? num(r.at) : null, tier, label: r ? str(r.label, 40) || null : null }];
+    }),
+    docs: docs.slice(0, MAX_DOCS).flatMap((d) => {
+      const r = asRecord(d);
+      const title = r ? str(r.title, 140) : "";
+      if (!title) return [];
+      return [
+        {
+          issuer: r ? str(r.issuer, 80) : "",
+          title,
+          date: r ? str(r.date, 20) : "",
+          kind: r ? str(r.kind, 30) : "",
+          summary: r ? str(r.summary, 220) || null : null,
+        },
+      ];
+    }),
+    signals: signalsRow
+      ? {
+          heat: heatRow
+            ? {
+                count: Math.max(0, Math.min(99, num(heatRow.count) ?? 0)),
+                nearestKm: Math.max(0, num(heatRow.nearestKm) ?? 0),
+                nearestAt: num(heatRow.nearestAt),
+                radiusKm: Math.max(1, Math.min(500, num(heatRow.radiusKm) ?? FIRMS_RADIUS_KM)),
+              }
+            : null,
+          navarea: sig("navarea").slice(0, MAX_SIGNALS).flatMap((w) => {
+            const r = asRecord(w);
+            if (!r) return [];
+            return [{ date: str(r.date, 20), description: str(r.description, 160), km: Math.max(0, num(r.km) ?? 0) }];
+          }),
+          ioda: sig("ioda").slice(0, MAX_SIGNALS).flatMap((o) => {
+            const r = asRecord(o);
+            if (!r) return [];
+            return [{ country: str(r.country, 40), severity: str(r.severity, 20), lastSeen: str(r.lastSeen, 30) }];
+          }),
+          loaded: {
+            fires: Boolean(loadedRow?.fires),
+            navarea: Boolean(loadedRow?.navarea),
+            outages: Boolean(loadedRow?.outages),
+          },
+        }
+      : null,
+    axes: axes.slice(0, CLAIM_ROWS_MAX).flatMap((a) => {
+      const r = asRecord(a);
+      const claimText = r ? str(r.claim, CLAIM_TEXT_MAX.rowClaim) : "";
+      if (!claimText) return [];
+      const statusRaw = r?.status;
+      const status: ClaimRowStatus =
+        statusRaw === "confirmed" || statusRaw === "likely" || statusRaw === "no_data" ? statusRaw : "no_data";
+      return [
+        {
+          n: r ? str(r.n, 2) || "01" : "01",
+          claim: claimText,
+          sourceType: r ? str(r.sourceType, CLAIM_TEXT_MAX.sourceType) : "",
+          status,
+        },
+      ];
+    }),
+  };
+}
+
+function parseStatus(value: unknown): ClaimRowStatus | null {
+  return value === "confirmed" || value === "likely" || value === "no_data" ? value : null;
+}
+
+/**
+ * 모델이 돌려준 JSON → 표. 형식이 어긋나면 null(호출부는 규칙 표를 유지한다).
+ * 결론의 세 숫자는 모델 값을 믿지 않고 행에서 다시 센다.
+ */
+export function parseClaimMatrix(raw: unknown): ClaimMatrix | null {
+  const body = asRecord(raw);
+  if (!body) return null;
+  const target = asRecord(body.targetClaim);
+  const claim = target ? str(target.claim, CLAIM_TEXT_MAX.claim) : "";
+  if (!claim) return null;
+  const context = target ? str(target.context, CLAIM_TEXT_MAX.context) : "";
+
+  const rawRows = Array.isArray(body.rows) ? body.rows : [];
+  if (rawRows.length < CLAIM_ROWS_MIN || rawRows.length > CLAIM_ROWS_MAX) return null;
+  const rows: ClaimMatrixRow[] = [];
+  const seen = new Set<string>();
+  for (const item of rawRows) {
+    const r = asRecord(item);
+    if (!r) return null;
+    const n = str(r.n, 2);
+    if (!/^\d{2}$/.test(n) || seen.has(n)) return null;
+    seen.add(n);
+    const rowClaim = str(r.claim, CLAIM_TEXT_MAX.rowClaim);
+    const sourceType = str(r.sourceType, CLAIM_TEXT_MAX.sourceType);
+    const status = parseStatus(r.status);
+    const summary = str(r.summary, CLAIM_TEXT_MAX.rowSummary);
+    if (!rowClaim || !sourceType || !status || !summary) return null;
+    rows.push({ n, claim: rowClaim, sourceType, status, summary });
+  }
+  rows.sort((a, b) => a.n.localeCompare(b.n));
+
+  const rawChecks = Array.isArray(body.nextChecks) ? body.nextChecks : [];
+  if (rawChecks.length < CLAIM_NEXT_MIN || rawChecks.length > CLAIM_NEXT_MAX) return null;
+  const nextChecks: ClaimNextCheck[] = [];
+  for (const item of rawChecks) {
+    const r = asRecord(item);
+    if (!r) return null;
+    const label = str(r.label, CLAIM_TEXT_MAX.nextLabel);
+    const targetText = str(r.target, CLAIM_TEXT_MAX.nextTarget);
+    const statusText = str(r.statusText, CLAIM_TEXT_MAX.nextStatus);
+    if (!label || !targetText || !statusText) return null;
+    nextChecks.push({ label, target: targetText, statusText });
+  }
+
+  const conclusionRow = asRecord(body.conclusion);
+  const summary = conclusionRow ? str(conclusionRow.summary, CLAIM_TEXT_MAX.conclusion) : "";
+  if (!summary) return null;
+  // 상투어가 섞이면 형식 오류로 본다 — 규칙 표가 더 건조하고 정확하다
+  const spoken = [claim, context, summary, ...rows.map((r) => `${r.claim} ${r.summary}`)].join(" ");
+  if (containsStockPhrase(spoken)) return null;
+  const counts = claimRowCounts(rows);
+
+  return {
+    targetClaim: { claim, context },
+    rows,
+    nextChecks,
+    conclusion: {
+      confirmedCount: counts.confirmedCount,
+      likelyCount: counts.likelyCount,
+      noDataCount: counts.noDataCount,
+      summary,
+    },
+  };
+}
+
+/** 모델 응답에서 JSON 블록만 꺼낸다(코드펜스·앞뒤 설명 허용). */
+export function extractJsonBlock(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
+  const body = fenced ? fenced[1] : trimmed;
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  return body.slice(start, end + 1);
+}
+
+/** 모델 텍스트 → 검증된 표. 파싱·형식 오류는 모두 null. */
+export function parseClaimMatrixText(text: string): ClaimMatrix | null {
+  const block = extractJsonBlock(text);
+  if (!block) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(block);
+  } catch {
+    return null;
+  }
+  return parseClaimMatrix(raw);
+}
+
+export type ClaimMatrixSource = "claude" | "cache" | "rule-fallback" | "loading";
+
+/** 머리말 오른쪽의 아주 작은 표기 — "Claude" / "규칙". 그 이상은 각주가 맡는다. */
+export function claimMatrixSourceTag(source: ClaimMatrixSource, lang: "ko" | "en"): string {
+  if (source === "loading") return lang === "en" ? "Claude…" : "Claude…";
+  if (source === "claude" || source === "cache") return "Claude";
+  return lang === "en" ? "rule" : "규칙";
+}
+
+/** 표 아래 각주 — 이 표가 어디서 왔는지 한 줄로만. */
+export function claimMatrixFootnote(source: ClaimMatrixSource, lang: "ko" | "en"): string {
+  if (source === "loading") {
+    return lang === "en"
+      ? "Claude is splitting the issues. The rule table is shown for now."
+      : "Claude가 쟁점을 나누는 중이다. 지금은 규칙 표.";
+  }
+  if (source === "claude" || source === "cache") {
+    return lang === "en"
+      ? "Split by Claude from the material in the request only."
+      : "Claude가 요청에 담긴 자료만으로 나눴다.";
+  }
+  return lang === "en"
+    ? "Split by rule from the material we hold."
+    : "받아 둔 자료만으로 규칙이 나눴다.";
+}
+
+/** AI 티 나는 상투어 — 모델 응답에 하나라도 있으면 그 응답을 버리고 규칙 표를 쓴다. */
+const STOCK_PHRASES: readonly string[] = [
+  "로 보입니다",
+  "로 보인다",
+  "일 가능성이",
+  "가 주목됩니다",
+  "주목할 만",
+  "주목된다",
+  "할 필요가 있",
+  "종합적으로 보면",
+  "다양한 시각",
+  "확인해 볼 필요",
+  "확인해볼 필요",
+  "시사하는 바가",
+  "짐작됩니다",
+  "짐작된다",
+  "it appears",
+  "it seems",
+  "warrants attention",
+  "worth noting",
+  "various perspectives",
+  "needs to be verified",
+  "it is important to note",
+];
+
+export function containsStockPhrase(text: string): boolean {
+  const lower = text.toLowerCase();
+  return STOCK_PHRASES.some((phrase) => lower.includes(phrase.toLowerCase()));
+}

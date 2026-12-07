@@ -11,6 +11,7 @@ import {
   navSignalText,
   signalsEmptyLine,
   signalsSummaryLine,
+  type DossierSignalSet,
   type IodaSignal,
 } from "@/lib/dossierSignals";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
@@ -52,13 +53,23 @@ export type DossierSignalCardProps = {
   fires?: readonly FirmsFire[] | null;
   navarea?: readonly NavareaFeaturePoint[] | null;
   countries?: readonly CountryFeature[] | null;
+  /** 부모가 이미 만든 신호 묶음 — 쟁점 표와 같은 계산을 두 번 하지 않는다 */
+  signals?: DossierSignalSet | null;
 };
 
-export function DossierSignalCard({ en, item, fires, navarea, countries }: DossierSignalCardProps) {
+export function DossierSignalCard({
+  en,
+  item,
+  fires,
+  navarea,
+  countries,
+  signals: preset = null,
+}: DossierSignalCardProps) {
   const outages = useIodaOutages();
 
   const signals = useMemo(
     () =>
+      preset ??
       buildDossierSignals({
         item,
         fires,
@@ -68,7 +79,7 @@ export function DossierSignalCard({ en, item, fires, navarea, countries }: Dossi
         lang: en ? "en" : "ko",
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [item.id, item.lat, item.lng, item.at, fires, navarea, outages, countries, en],
+    [preset, item.id, item.lat, item.lng, item.at, fires, navarea, outages, countries, en],
   );
 
   const anyLoaded = signals.loaded.fires || signals.loaded.navarea || signals.loaded.outages;

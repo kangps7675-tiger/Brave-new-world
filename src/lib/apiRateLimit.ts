@@ -30,6 +30,8 @@ export const RATE_PRESETS = {
   crossStrait: { key: "cross-strait", limit: 20, windowMs: 60_000 },
   shipMovements: { key: "ship-movements", limit: 60, windowMs: 60_000 },
   worldStats: { key: "world-stats", limit: 60, windowMs: 60_000 },
+  /** 사건 파일 쟁점 분해 — 서버 캐시(6시간)가 1차 방어, 이 한도는 남용 방지용 */
+  dossierClaims: { key: "dossier-claims", limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export function clientIpFromRequest(request: Request): string {
