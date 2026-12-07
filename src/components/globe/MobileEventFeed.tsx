@@ -123,6 +123,83 @@ function FeedCard({
   );
 }
 
+function HeroCard({
+  row,
+  title,
+  now,
+  en,
+  onOpen,
+}: {
+  row: MobileFeedRow;
+  title: string;
+  now: number;
+  en: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const sourceText =
+    row.sourceCount > 0
+      ? en
+        ? `${row.sourceCount} source${row.sourceCount > 1 ? "s" : ""}`
+        : `출처 ${row.sourceCount}곳`
+      : en
+        ? "No independent source"
+        : "출처 없음";
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(row.id)}
+      data-mobile-feed-hero
+      data-mobile-feed-id={row.id}
+      className="w-full rounded-sm border-2 px-3 pb-3 pt-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none"
+      style={{ borderColor: INK, background: "#FBF6EA", color: INK }}
+      aria-label={en ? `Open this case file first: ${title}` : `먼저 볼 사건 파일 열기: ${title}`}
+    >
+      <span className="flex items-center gap-1.5">
+        <span className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+          {en ? "Start here" : "먼저 볼 사건"}
+        </span>
+        <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
+          {mobileFeedUtcStamp(row.at)}
+        </span>
+      </span>
+      <span className="mt-1.5 flex items-center gap-1.5">
+        <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
+        <span className="min-w-0 truncate text-micro" style={{ color: MUTED }}>
+          {row.place}
+        </span>
+        <span aria-hidden className="shrink-0 text-micro" style={{ color: MUTED }}>
+          ·
+        </span>
+        <span className="shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
+          {ago(row.at, now, en)}
+        </span>
+      </span>
+      <span className="mt-1.5 block font-sans text-body font-bold leading-snug tracking-[-0.01em]">
+        {title}
+      </span>
+      {row.summary ? (
+        <span className="mt-1 block line-clamp-3 font-parchment text-meta leading-relaxed" style={{ color: "#3A3327" }}>
+          {row.summary}
+        </span>
+      ) : null}
+      <span className="mt-2 flex items-center gap-1.5 text-micro" style={{ color: MUTED }}>
+        <span className="tabular-nums">{sourceText}</span>
+        {row.docCount > 0 ? (
+          <>
+            <span aria-hidden>·</span>
+            <span className="tabular-nums">
+              {en ? `${row.docCount} document${row.docCount > 1 ? "s" : ""}` : `문서 ${row.docCount}건`}
+            </span>
+          </>
+        ) : null}
+        <span className="ml-auto font-semibold" style={{ color: INK }}>
+          {en ? "Open case file →" : "사건 파일 열기 →"}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export type MobileEventFeedProps = {
   lang: LabelLanguage;
   /** 최신순으로 합친 사건 (선박 + 전선 + 속보) — 정렬은 이 컴포넌트가 한다 */
@@ -138,6 +215,10 @@ export type MobileEventFeedProps = {
   mapNode?: ReactNode;
   /** 카드를 눌렀을 때 — 양피지 사건 파일을 연다 */
   onOpen: (id: string) => void;
+  /** 피드/지도 전환 알약을 그릴지. 폰 앱 탭이 있으면 끈다 */
+  showPaneToggle?: boolean;
+  /** 맨 위 한 장을 오늘 대표 사건으로 크게 그린다 */
+  featureFirst?: boolean;
   className?: string;
 };
 
@@ -160,6 +241,8 @@ export function MobileEventFeed({
   surface = "globe",
   mapNode = null,
   onOpen,
+  showPaneToggle = true,
+  featureFirst = false,
   className = "",
 }: MobileEventFeedProps) {
   const en = lang === "en";
@@ -244,7 +327,7 @@ export function MobileEventFeed({
           <div
             role="group"
             aria-label={en ? "Switch between feed and map" : "피드와 지도 전환"}
-            className="ml-auto flex shrink-0 items-center rounded-full border p-0.5"
+            className={`ml-auto flex shrink-0 items-center rounded-full border p-0.5 ${showPaneToggle ? "" : "hidden"}`}
             style={{ borderColor: INK, background: overMap ? PAPER : PAPER_RAIL }}
           >
             <button
@@ -298,13 +381,24 @@ export function MobileEventFeed({
               </p>
             </div>
           ) : (
-            <ul className="space-y-2">
-              {shown.map((row) => (
-                <li key={row.id}>
-                  <FeedCard row={row} title={tr(row.title)} now={now} en={en} onOpen={onOpen} />
-                </li>
-              ))}
-            </ul>
+            <>
+              {featureFirst && shown[0] ? (
+                <HeroCard
+                  row={shown[0]}
+                  title={tr(shown[0].title)}
+                  now={now}
+                  en={en}
+                  onOpen={onOpen}
+                />
+              ) : null}
+              <ul className={`space-y-2 ${featureFirst && shown[0] ? "mt-2" : ""}`}>
+                {(featureFirst ? shown.slice(1) : shown).map((row) => (
+                  <li key={row.id}>
+                    <FeedCard row={row} title={tr(row.title)} now={now} en={en} onOpen={onOpen} />
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           <p className="mt-2 px-0.5 text-micro leading-relaxed" style={{ color: MUTED }}>
             {en

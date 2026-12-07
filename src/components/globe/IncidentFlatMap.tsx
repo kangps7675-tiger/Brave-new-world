@@ -18,6 +18,8 @@ type Props = {
   callout?: { title: string; subtitle?: string };
   /** 같은 지도에 흐리게 찍는 다른 최근 사건 */
   dots?: Array<{ id: string; lat: number; lng: number }>;
+  /** 점을 눌렀을 때 — 주면 점이 누를 수 있는 단추가 된다(폰 사건 지도) */
+  onDotClick?: (id: string) => void;
   /** 근처 해협·감시 시설 라벨 */
   places?: NearbyPlace[];
   /** 지도 안에서도 휠 줌을 쓸 때(전체 화면 지도) */
@@ -36,6 +38,7 @@ export default function IncidentFlatMap({
   ariaLabel,
   callout,
   dots = [],
+  onDotClick,
   places = [],
   interactive = false,
 }: Props) {
@@ -58,7 +61,19 @@ export default function IncidentFlatMap({
     >
       {dots.map((d) => (
         <Marker key={d.id} latitude={d.lat} longitude={d.lng} anchor="center">
-          <span className="block h-2 w-2 rounded-full bg-red-400/45 ring-1 ring-white/30" aria-hidden />
+          {onDotClick ? (
+            <button
+              type="button"
+              onClick={() => onDotClick(d.id)}
+              aria-label={`${ariaLabel}: ${d.id}`}
+              data-incident-dot={d.id}
+              className="flex h-7 w-7 items-center justify-center rounded-full"
+            >
+              <span className="block h-2.5 w-2.5 rounded-full bg-red-400/70 ring-1 ring-white/40" />
+            </button>
+          ) : (
+            <span className="block h-2 w-2 rounded-full bg-red-400/45 ring-1 ring-white/30" aria-hidden />
+          )}
         </Marker>
       ))}
       {places.map((p) => (
