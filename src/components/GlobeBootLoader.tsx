@@ -74,8 +74,8 @@ export function GlobeBootLoader({
    * 준비가 끝나도 막은 사람이 "지구본 보기"를 누를 때까지 남는다.
    * localStorage·URL을 읽으므로 마운트 후에 정한다 — 그 전 한 프레임은 같은 바탕색만 칠한다.
    *
-   * 공유 링크로 왔거나 이미 지구본에 들어와 본 브라우저면 막을 건너뛰고 바로 지구본을 보여 준다
-   * (`landingCurtainDecision`). 건너뛴 방문도 "지구본을 봤다"로 남겨 다음 평범한 방문에서는 막이 없다.
+   * 공유 링크로 왔으면 막을 건너뛰고 바로 지구본을 보여 준다(`landingCurtainDecision`).
+   * 재방문자에게도 막을 띄운다(2026-12-07) — 재접속하면 소개부터 본다.
    */
   const [curtainMode, setCurtainMode] = useState<boolean | null>(null);
   const curtainModeRef = useRef(false);

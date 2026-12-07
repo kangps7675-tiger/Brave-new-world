@@ -2479,8 +2479,13 @@ export function GlobeDashboard({
   /**
    * 속보 수신함(목록)만 열어 둔 상태. 사건 파일에서 「목록으로」를 누르면 사건 선택은 풀고
    * 수신함은 남긴다 — 지구본 옆에 목록이 그대로 보이게.
+   *
+   * 데스크톱은 처음부터 열어 둔다(2026-12-07 결정) — 랜딩 막이 걷히면 지구본 옆에 지금 오는
+   * 속보가 바로 보인다. 폰은 화면을 가리지 않도록 닫힌 채로 시작한다.
    */
-  const [deskInboxOpen, setDeskInboxOpen] = useState(false);
+  const [deskInboxOpen, setDeskInboxOpen] = useState(() => !isPhoneUi);
+  /** 헤더 ×로 직접 닫았는가 — 새 속보가 들어와도 사용자가 닫은 창을 다시 세우지 않는다 */
+  const deskInboxDismissedRef = useRef(false);
 
   /** 촛불(공습 불꽃)을 누르면 사건 설명이 큰 양피지로 */
   const [strikeParchmentId, setStrikeParchmentId] = useState<string | null>(null);
@@ -2548,7 +2553,8 @@ export function GlobeDashboard({
     if (busy) return;
     for (const i of fresh) seen.add(i.id);
     // 새 피격은 화면을 빼앗지 않는다 — 오른쪽 수신함에 카드로 쌓이게 하고, 누르면 브리핑이 열린다.
-    setDeskInboxOpen(true);
+    // (사용자가 ×로 직접 닫았으면 다시 열지 않는다)
+    if (!deskInboxDismissedRef.current) setDeskInboxOpen(true);
   }, [
     breakingFlash,
     frontParchmentIndex,
@@ -6054,6 +6060,7 @@ export function GlobeDashboard({
   const selectDeskItem = (id: string) => {
     setStackParchmentId(id);
     setFrontParchmentIndex(null);
+    deskInboxDismissedRef.current = false;
     setDeskInboxOpen(true);
     setStackSelectedId(id);
     markLiveuaRead(id);
@@ -6955,6 +6962,7 @@ export function GlobeDashboard({
               setStackParchmentId(null);
               setFrontParchmentIndex(null);
               setPinnedDeskItem(null);
+              deskInboxDismissedRef.current = true;
               setDeskInboxOpen(false);
             }}
             vessels={aisVessels}

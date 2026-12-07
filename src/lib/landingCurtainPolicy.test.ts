@@ -49,9 +49,9 @@ describe("landingCurtainPolicy — 첫 방문", () => {
 });
 
 describe("landingCurtainPolicy — 재방문자", () => {
-  it("지구본에 들어가 본 브라우저면 띄우지 않는다", () => {
+  it("재접속해도(지구본에 들어가 본 브라우저여도) 랜딩 막을 띄운다", () => {
     expect(decideLandingCurtain(firstVisit({ returningVisitor: true }))).toEqual({
-      show: false,
+      show: true,
       reason: "returning",
     });
   });
@@ -126,6 +126,16 @@ describe("landingCurtainPolicy — 공유·딥링크", () => {
     expect(isSharedDeepLink({ pathname: "/", search: "", hash: "#x" })).toBe(true);
     expect(isSharedDeepLink({ pathname: "/", search: "?event=a", hash: "" })).toBe(true);
     expect(isSharedDeepLink({ pathname: "/", search: "", hash: "" })).toBe(false);
+  });
+
+  it("재방문자라도 공유·딥링크로 들어오면 막을 건너뛴다", () => {
+    expect(decideLandingCurtain(firstVisit({ search: "?event=abc123", returningVisitor: true }))).toEqual({
+      show: false,
+      reason: "shared-link",
+    });
+    expect(decideLandingCurtain(firstVisit({ pathname: "/e/9f2c", returningVisitor: true })).reason).toBe(
+      "shared-link",
+    );
   });
 });
 

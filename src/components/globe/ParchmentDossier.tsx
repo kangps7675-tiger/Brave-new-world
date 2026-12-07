@@ -29,7 +29,6 @@ import {
   type DossierRow,
 } from "@/lib/dossier/build";
 import type { DossierStatus } from "@/lib/crossCheck/slotCopy";
-import { DOSSIER_STATUS_LABEL } from "@/lib/crossCheck/slotCopy";
 import { mediaFromPhotos, mediaFromVideo, type MediaSlot } from "@/lib/dossier/media";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
@@ -37,32 +36,56 @@ import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
-import { DossierClaimMatrix } from "@/components/globe/DossierClaimMatrix";
+import {
+  ClaimConclusionBlock,
+  ClaimMatrixTable,
+  ClaimNextChecks,
+  ClaimTargetBand,
+  useClaimMatrix,
+} from "@/components/globe/DossierClaimMatrix";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { buildDossierSignals } from "@/lib/dossierSignals";
 import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
+import { BRAND_NAME } from "@/lib/brand";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
  *
- * 위에서부터: 머리말(제목·좌표·시각·상태) → 사진·영상 칸 → 대조표(확인한 것/출처 유형/상태/무엇을 보여주나)
- * → 원문 보관함 탭. 없는 문서·사진·시각은 비워 두고 "아직 없음"이라고 적는다.
+ * 카니우 공개 검증 카드(`conflict-view/card-sample/card.html`)의 에디토리얼 레이아웃을 그대로 옮긴다.
+ * 위에서부터: 마스트헤드 → 분류·지역·날짜 → 큰 세리프 제목 → 좌표·시각 한 줄 → 얇은 구분선
+ * → 검증 대상 주장 → 01~06 쟁점 표 → 같은 날의 확인 순서 → 다음 확인 지점 → 근거 결론
+ * → 번호 출처 각주(①②③).
+ *
+ * 무거운 둥근 상자·이중 테두리를 쓰지 않는다. 칸은 얇은 가로선(`#DDD4C3`·`#E8E0D1`)과
+ * 넉넉한 여백으로만 나누고, 사진·지도·주변 신호는 본문 리듬을 끊지 않도록 오른쪽 보조 칸에 둔다.
+ * 없는 문서·사진·시각은 비워 두고 "아직 없음"이라고 적는다.
  * 값은 `lib/dossier/build`가 만들고, 이 파일은 종이 위에 놓기만 한다.
  */
 
 const INK = "#141310";
+const BODY = "#3A362E";
 const MUTED = "#5B4F3D";
+const FAINT = "#665E50";
 const RULE = "#DDD4C3";
+const RULE_ROW = "#E8E0D1";
+const PAPER = "#F5EFE4";
+const ALERT_INK = "#8E2A20";
 
 type TabId = "filings" | "statements" | "research" | "sequence";
 
-const STATUS_STYLE: Record<DossierStatus, { bg: string; fg: string; dot: string }> = {
-  confirmed: FLASH_VERDICT_INK.confirmed,
-  likely: FLASH_VERDICT_INK.likely,
-  nodata: FLASH_VERDICT_INK.nodata,
-  conflict: { bg: "#8E2A20", fg: "#FBEDE9", dot: "#B8443A" },
+const STATUS_INK: Record<DossierStatus, { fg: string }> = {
+  confirmed: { fg: FLASH_VERDICT_INK.confirmed.dot },
+  likely: { fg: FLASH_VERDICT_INK.likely.dot },
+  nodata: { fg: FLASH_VERDICT_INK.nodata.dot },
+  conflict: { fg: "#B8443A" },
 };
+
+/** 각주 번호 — ①…⑳, 넘으면 (21) 꼴로 떨어진다 */
+const CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳".split("");
+function circled(n: number): string {
+  return CIRCLED[n - 1] ?? `(${n})`;
+}
 
 export type ParchmentDossierProps = {
   en: boolean;
@@ -125,6 +148,11 @@ function shortStamp(at: number | null | undefined): string {
   return new Date(at).toISOString().slice(5, 16).replace("T", " ");
 }
 
+function dayStamp(at: number | null | undefined): string {
+  if (at == null || !Number.isFinite(at)) return "";
+  return new Date(at).toISOString().slice(0, 10);
+}
+
 function ago(at: number, now: number, en: boolean): string {
   const m = Math.max(0, Math.round((now - at) / 60_000));
   if (m < 1) return en ? "just now" : "방금";
@@ -134,16 +162,44 @@ function ago(at: number, now: number, en: boolean): string {
   return en ? `${Math.round(h / 24)}d ago` : `${Math.round(h / 24)}일 전`;
 }
 
+/** 카드의 오른쪽 위 작은 버튼 — 상자 없이 글자만 */
+function IconButton({
+  label,
+  onClick,
+  children,
+  disabled,
+  className = "",
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className={`flex h-6 min-w-6 items-center justify-center px-1 font-mono text-micro leading-none disabled:opacity-30 ${className}`}
+      style={{ color: MUTED }}
+    >
+      {children}
+    </button>
+  );
+}
+
 function StatusChip({ status, label, hint }: { status: DossierStatus; label: string; hint?: string }) {
-  const s = STATUS_STYLE[status];
+  const s = STATUS_INK[status];
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-micro font-semibold"
-      style={{ background: s.bg, color: s.fg }}
+      className="inline-flex shrink-0 items-center gap-1.5 font-mono text-micro font-semibold leading-snug"
+      style={{ color: s.fg }}
       data-dossier-status={status}
       title={hint}
     >
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: s.fg, opacity: 0.85 }} />
+      <span aria-hidden className="h-[7px] w-[7px]" style={{ background: s.fg }} />
       {label}
     </span>
   );
@@ -152,13 +208,13 @@ function StatusChip({ status, label, hint }: { status: DossierStatus; label: str
 function VaultDocLink({ doc, en }: { doc: DossierDocRow; en: boolean }) {
   const fallback = doc.kindLabel === "PDF" ? (en ? "Open PDF ↗" : "PDF 열기 ↗") : en ? "Open original ↗" : "원문 열기 ↗";
   return (
-    <div className="mt-1" data-dossier-doc-link>
+    <div className="mt-1 flex flex-wrap items-baseline gap-x-3" data-dossier-doc-link>
       <a
         href={doc.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center rounded-sm border px-2 py-0.5 text-micro font-semibold"
-        style={{ borderColor: INK, color: INK }}
+        className="text-micro font-semibold underline decoration-1 underline-offset-2"
+        style={{ color: INK }}
       >
         {doc.linkLabel ?? fallback}
       </a>
@@ -167,14 +223,14 @@ function VaultDocLink({ doc, en }: { doc: DossierDocRow; en: boolean }) {
           href={doc.pdfHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-2 text-micro font-semibold underline decoration-1 underline-offset-2"
+          className="text-micro font-semibold underline decoration-1 underline-offset-2"
           style={{ color: MUTED }}
         >
           {en ? "PDF ↗" : "PDF 열기 ↗"}
         </a>
       ) : null}
       {doc.linkNote ? (
-        <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
+        <p className="w-full text-micro leading-snug" style={{ color: FAINT }}>
           {doc.linkNote}
         </p>
       ) : null}
@@ -184,10 +240,10 @@ function VaultDocLink({ doc, en }: { doc: DossierDocRow; en: boolean }) {
 
 function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolean }) {
   return (
-    <ul className="divide-y" style={{ borderColor: RULE }}>
+    <ul>
       {rows.map((doc) => (
-        <li key={doc.id} className="py-2 first:pt-0" style={{ borderColor: RULE }} data-dossier-doc>
-          <p className="text-micro font-mono tabular-nums" style={{ color: MUTED }}>
+        <li key={doc.id} className="border-b py-2 first:pt-0" style={{ borderColor: RULE_ROW }} data-dossier-doc>
+          <p className="font-mono text-micro tabular-nums leading-snug" style={{ color: FAINT }}>
             {[doc.issuer, doc.date, doc.kindLabel].filter(Boolean).join(" · ")}
           </p>
           <p className="mt-0.5 text-meta font-semibold leading-snug" style={{ color: INK }}>
@@ -200,7 +256,11 @@ function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolea
           ) : null}
           {/* 발행처가 준 초록 — 외부로 나가기 전에 종이 위에서 먼저 읽힌다 */}
           {doc.summaryExcerpt ? (
-            <p className="mt-1 border-l-2 pl-2 text-micro leading-relaxed" style={{ borderColor: "#8A7A5C", color: "#3A3327" }} data-dossier-doc-summary>
+            <p
+              className="mt-1 border-l-2 pl-2 text-micro leading-relaxed"
+              style={{ borderColor: RULE, color: BODY }}
+              data-dossier-doc-summary
+            >
               {doc.summaryExcerpt}
             </p>
           ) : null}
@@ -213,7 +273,7 @@ function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolea
 
 function EmptyVault({ en, title, note }: { en: boolean; title: string; note: string }) {
   return (
-    <div className="rounded-sm border border-dashed px-3 py-4" style={{ borderColor: RULE }} data-dossier-vault-empty>
+    <div className="border-y py-3" style={{ borderColor: RULE }} data-dossier-vault-empty>
       <p className="text-meta font-semibold" style={{ color: INK }}>
         {title}
       </p>
@@ -221,10 +281,10 @@ function EmptyVault({ en, title, note }: { en: boolean; title: string; note: str
       <p className="mt-1 text-micro font-semibold" lang={en ? "en" : "ko"} style={{ color: MUTED }}>
         {en ? NO_DATA_OFFICIAL_LINE.en : NO_DATA_OFFICIAL_LINE.ko}
       </p>
-      <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+      <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
         {note}
       </p>
-      <p className="mt-1 text-micro" style={{ color: MUTED }}>
+      <p className="mt-1 text-micro" style={{ color: FAINT }}>
         {en ? "We do not show a document we have not received." : "받아 두지 않은 문서를 있는 것처럼 보여 주지 않습니다."}
       </p>
     </div>
@@ -234,24 +294,24 @@ function EmptyVault({ en, title, note }: { en: boolean; title: string; note: str
 function RowPreview({ row, en }: { row: DossierRow; en: boolean }) {
   const p = row.preview;
   return (
-    <div className="mt-1.5 rounded-sm border px-2 py-1.5" style={{ borderColor: RULE, background: "#EFE7D8" }} data-dossier-preview>
-      <p className="text-micro font-mono tabular-nums" style={{ color: MUTED }}>
+    <div className="mt-1 border-l-2 pl-2.5" style={{ borderColor: RULE }} data-dossier-preview>
+      <p className="font-mono text-micro tabular-nums leading-snug" style={{ color: FAINT }}>
         {p.outlet}
         {p.at != null ? ` · ${shortStamp(p.at)}` : ""}
       </p>
-      <p className="mt-0.5 text-meta font-semibold leading-snug" style={{ color: INK }}>
+      <p className="mt-0.5 text-micro font-semibold leading-snug" style={{ color: INK }}>
         {p.title ?? row.claim}
       </p>
       {p.excerpt ? (
-        <p className="mt-0.5 line-clamp-3 text-micro leading-relaxed" style={{ color: MUTED }}>
+        <p className="mt-0.5 line-clamp-3 text-micro leading-relaxed" style={{ color: BODY }}>
           {p.excerpt}
         </p>
       ) : (
-        <p className="mt-0.5 text-micro" style={{ color: MUTED }}>
+        <p className="mt-0.5 text-micro" style={{ color: FAINT }}>
           {en ? "No headline or excerpt received yet — open the original." : "제목·발췌는 아직 받아오지 않았습니다 — 원문에서 확인하세요."}
         </p>
       )}
-      <p className="mt-1 text-micro" style={{ color: MUTED }}>
+      <p className="mt-1 text-micro" style={{ color: FAINT }}>
         {p.title
           ? en
             ? "Headline and excerpt from the linked original."
@@ -288,20 +348,20 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
 
   return (
     <section aria-label={en ? "Satellite view, before and after" : "위성 관측 (전 / 후 비교)"} data-dossier-satellite>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+      <div className="flex items-baseline justify-between gap-2 border-t pt-2.5" style={{ borderColor: RULE }}>
+        <h3 className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
           {en ? "Satellite · before / after" : "위성 관측 · 전 / 후"}
         </h3>
-        <span className="text-micro" style={{ color: MUTED }}>
+        <span className="font-mono text-micro" style={{ color: FAINT }}>
           {en ? "250–500 m" : "250–500m"}
         </span>
       </div>
 
       {snap.dailyTrueColorAvailable ? (
-        <div className="mt-1 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-3">
           {frames.map((frame) => (
             <figure key={frame.key}>
-              <div className="overflow-hidden rounded-sm border" style={{ borderColor: RULE, background: "#E4DACA" }}>
+              <div className="overflow-hidden" style={{ background: "#E4DACA" }}>
                 {failed[frame.key] ? (
                   <div className="flex aspect-square items-center justify-center px-2" data-dossier-satellite-missing>
                     <span className="text-center text-micro leading-snug" style={{ color: MUTED }}>
@@ -312,11 +372,7 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={frame.url}
-                    alt={
-                      en
-                        ? `${frame.label} satellite image, ${frame.date}`
-                        : `${frame.label} 위성 영상 ${frame.date}`
-                    }
+                    alt={en ? `${frame.label} satellite image, ${frame.date}` : `${frame.label} 위성 영상 ${frame.date}`}
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     onError={() => setFailed((cur) => ({ ...cur, [frame.key]: true }))}
@@ -324,7 +380,7 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
                   />
                 )}
               </div>
-              <figcaption className="mt-1 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
+              <figcaption className="mt-1 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
                 <span className="font-semibold" style={{ color: INK }}>
                   {frame.label}
                 </span>
@@ -334,14 +390,14 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
           ))}
         </div>
       ) : (
-        <p className="mt-1 rounded-sm border border-dashed px-2 py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
+        <p className="mt-1.5 border-y py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
           {en
             ? "Daily true-colour imagery starts in 2000 — this event predates it."
             : "일별 트루컬러 영상은 2000년부터 있습니다 — 이 사건은 그보다 앞섭니다."}
         </p>
       )}
 
-      <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+      <p className="mt-1.5 text-micro leading-relaxed" style={{ color: FAINT }}>
         {satelliteLimits(en ? "en" : "ko")}
       </p>
 
@@ -355,11 +411,11 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
         >
           {en ? "Sentinel-2 at 10 m · Copernicus Browser ↗" : "센티널-2 · 10m 확대해 보기 ↗"}
         </a>
-        <span style={{ color: MUTED }}>
+        <span style={{ color: FAINT }}>
           {en ? "high resolution, checked by hand — not a verdict" : "고해상도 직접 확인용 · 판정 아님"}
         </span>
       </p>
-      <p className="mt-0.5 text-micro leading-relaxed" style={{ color: MUTED }}>
+      <p className="mt-0.5 text-micro leading-relaxed" style={{ color: FAINT }}>
         {snap.attribution} · {snap.copernicusAttribution}
       </p>
     </section>
@@ -433,10 +489,10 @@ export function ParchmentDossier({
     [item.id, slots, rows, reports, verdict.docs, verdict.articles, en],
   );
   const counts = dossierCounts(rows);
+  const claim = useClaimMatrix({ en, item, verdict, signals });
 
   const [tab, setTab] = useState<TabId>(vault.filings.length > 0 ? "filings" : "sequence");
   const [openRow, setOpenRow] = useState<string | null>(null);
-  const [hoverRow, setHoverRow] = useState<string | null>(null);
   const [photoIdx, setPhotoIdx] = useState(0);
   // 외부 이미지가 막히면(핫링크 차단·404) 사진 칸을 접는다 — 깨진 아이콘을 남기지 않는다.
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
@@ -466,618 +522,658 @@ export function ParchmentDossier({
           ? "Event file"
           : "사건 파일";
   const shownPhoto = ownPhotos[Math.min(photoIdx, Math.max(0, ownPhotos.length - 1))];
+  const verdictStatus: DossierStatus =
+    verdict.info.verdict === "confirmed" ? "confirmed" : verdict.info.verdict === "likely" ? "likely" : "nodata";
+  const placeLine = item.place && !/^[a-z-]+$/.test(item.place) ? item.place : "";
 
   return (
     <article
       className="flex h-full min-h-0 flex-col"
-      style={{ background: "#F5EFE4", color: INK }}
+      style={{ background: PAPER, color: INK }}
       data-parchment-dossier
       data-parchment-wide={wide ? "1" : undefined}
       aria-label={en ? "Parchment case file" : "양피지 사건 파일"}
     >
-      {/* 머리말 */}
-      <header className={`shrink-0 border-b ${wide ? "px-4 pb-3 pt-3 sm:px-6" : "px-4 pb-2.5 pt-3"}`} style={{ borderColor: RULE }}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+      {/* 머리말 — 마스트헤드 · 분류/지역/날짜 · 큰 세리프 제목 · 좌표·시각 한 줄 */}
+      <header className={`shrink-0 ${wide ? "px-4 pt-3 sm:px-8 sm:pt-4" : "px-4 pt-3"}`}>
+        <div className="flex items-baseline justify-between gap-2 border-b pb-1.5" style={{ borderColor: "rgba(20,19,16,0.55)" }}>
+          <div className="flex min-w-0 items-baseline gap-2">
             {onBack ? (
               <button
                 type="button"
                 onClick={onBack}
-                className="flex shrink-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-micro font-semibold"
-                style={{ borderColor: RULE, color: INK }}
+                className="mb-0.5 flex shrink-0 items-center gap-1 font-mono text-micro font-semibold"
+                style={{ color: MUTED }}
                 aria-label={en ? "Back to the inbox" : "목록으로 돌아가기"}
               >
                 <span aria-hidden>←</span>
                 {en ? "Inbox" : "목록"}
               </button>
             ) : null}
-            <p className="truncate font-mono text-micro uppercase tracking-[0.18em]" style={{ color: MUTED }}>
-              {en ? "CASE FILE" : "사건 파일"} · {catLabel} · {stackSourceName(item)}
+            <p className="truncate font-mono text-micro uppercase leading-none tracking-[0.22em]" style={{ color: INK }}>
+              {BRAND_NAME[lang].toUpperCase()}
             </p>
           </div>
-          <span className="flex shrink-0 items-center gap-1">
+          <span className="flex shrink-0 items-baseline gap-1">
+            <span className="hidden font-mono text-micro uppercase tracking-[0.08em] sm:inline" style={{ color: FAINT }}>
+              {`${catLabel} · ${stackSourceName(item)}`}
+            </span>
             {nav && nav.total > 1 ? (
               <>
-                <button
-                  type="button"
-                  onClick={nav.onPrev}
-                  disabled={nav.index <= 0}
-                  className="h-6 w-6 rounded-sm border text-micro disabled:opacity-35"
-                  style={{ borderColor: RULE, color: INK }}
-                  aria-label={en ? "Newer event" : "더 최신 사건"}
-                >
+                <IconButton label={en ? "Newer event" : "더 최신 사건"} onClick={nav.onPrev} disabled={nav.index <= 0}>
                   ‹
-                </button>
-                <span className="text-micro tabular-nums" style={{ color: MUTED }}>
+                </IconButton>
+                <span className="font-mono text-micro tabular-nums" style={{ color: FAINT }}>
                   {nav.index + 1}/{nav.total}
                 </span>
-                <button
-                  type="button"
+                <IconButton
+                  label={en ? "Older event" : "이전 사건"}
                   onClick={nav.onNext}
                   disabled={nav.index >= nav.total - 1}
-                  className="h-6 w-6 rounded-sm border text-micro disabled:opacity-35"
-                  style={{ borderColor: RULE, color: INK }}
-                  aria-label={en ? "Older event" : "이전 사건"}
                 >
                   ›
-                </button>
+                </IconButton>
               </>
             ) : null}
             {onMinimize ? (
-              <button
-                type="button"
-                onClick={onMinimize}
-                className="h-6 w-6 rounded-sm border text-micro sm:hidden"
-                style={{ borderColor: RULE, color: INK }}
-                aria-label={en ? "Minimize" : "접기"}
-              >
+              <IconButton label={en ? "Minimize" : "접기"} onClick={onMinimize} className="sm:hidden">
                 ▾
-              </button>
+              </IconButton>
             ) : null}
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-6 w-6 rounded-sm border text-micro"
-              style={{ borderColor: RULE, color: INK }}
-              aria-label={en ? "Close case file" : "사건 파일 닫기"}
-            >
+            <IconButton label={en ? "Close case file" : "사건 파일 닫기"} onClick={onClose}>
               ×
-            </button>
+            </IconButton>
           </span>
         </div>
-        <h2 className={`mt-1 font-parchment font-semibold leading-snug ${wide ? "text-lg sm:text-2xl" : "text-lg"}`} style={{ color: INK }}>
+
+        <p className="mt-3 font-mono text-micro uppercase leading-snug tracking-[0.17em]" style={{ color: FAINT }}>
+          {[catLabel, placeLine, dayStamp(item.at)].filter(Boolean).join(" · ")}
+        </p>
+        <h2
+          className={`mt-1.5 font-parchment font-normal leading-[1.16] tracking-[-0.012em] ${
+            wide ? "text-[25px] sm:text-[32px]" : "text-[22px]"
+          }`}
+          style={{ color: INK }}
+        >
           {tr(item.title)}
         </h2>
-        <p className="mt-1 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
-          {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? `${coordLabel(item.lat, item.lng)} · ` : ""}
-          {utcStamp(item.at)} · {ago(item.at, now, en)}
-        </p>
-      </header>
-
-      <div
-        className={
-          wide
-            ? "min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4 lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-start lg:gap-x-7 lg:space-y-0"
-            : "min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
-        }
-      >
-        {/* 왼쪽(넓은 창) — 판정·대조·주변 신호·타임라인. 좁은 창에서는 한 줄로 흐른다. */}
-        <div className={wide ? "min-w-0 space-y-4" : "min-w-0 space-y-3"}>
-        {/* 상태 요약 — 판정 배지가 아니라 칸별 결과의 합계다 */}
-        <section aria-label={en ? "What this file holds" : "이 파일이 가진 근거"} data-dossier-summary>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <StatusChip
-              status={
-                verdict.info.verdict === "confirmed"
-                  ? "confirmed"
-                  : verdict.info.verdict === "likely"
-                    ? "likely"
-                    : "nodata"
-              }
-              label={flashVerdictLabel(verdict.info.verdict, en ? "en" : "ko")}
-              hint={flashVerdictHint(verdict.info.verdict, en ? "en" : "ko")}
-            />
-            <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              {en ? "Checks" : "대조"} {counts.total}
-            </span>
-            <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              · {DOSSIER_STATUS_LABEL.confirmed[lang]} {counts.confirmed}
-            </span>
-            <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              · {DOSSIER_STATUS_LABEL.likely[lang]} {counts.likely}
-            </span>
-            <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              · {DOSSIER_STATUS_LABEL.nodata[lang]} {counts.nodata}
-            </span>
-            {counts.conflict > 0 ? (
-              <span className="text-micro tabular-nums" style={{ color: "#8E2A20" }}>
-                · {DOSSIER_STATUS_LABEL.conflict[lang]} {counts.conflict}
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta" style={{ color: BODY }}>
+          {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
+            <>
+              <span className="font-mono text-micro tabular-nums" style={{ color: MUTED }}>
+                {coordLabel(item.lat, item.lng)}
               </span>
-            ) : null}
-            {verdict.docCount > 0 ? (
-              <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-                · {en ? `${verdict.docCount} official doc(s)` : `정부 문서 ${verdict.docCount}건`}
+              <span aria-hidden style={{ color: RULE }}>
+                |
               </span>
-            ) : null}
-          </div>
-          <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
-            {flashVerdictBasis(verdict.info, en ? "en" : "ko")}
-          </p>
-          {/* 범례 — 세 칸이 각각 무엇을 세었는지. 단어와 규칙을 함께 둔다 */}
-          <ul className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5" aria-label={en ? "Legend" : "판정 범례"}>
-            {flashVerdictLegend(lang).map((tier) => (
-              <li key={tier.verdict} className="text-micro leading-relaxed" style={{ color: MUTED }} title={tier.hint}>
-                <span className="font-semibold" style={{ color: INK }}>
-                  {tier.label}
-                </span>{" "}
-                — {tier.rule}
-              </li>
-            ))}
-          </ul>
-          <p className="text-micro leading-relaxed" style={{ color: MUTED, opacity: 0.8 }}>
-            {flashVerdictNote(en ? "en" : "ko")}
-          </p>
-        </section>
-
-        {/* 쟁점별 검증표 — 카니우 공개 검증 카드 형식. 처음엔 규칙 표, Claude 응답이 오면 교체된다. */}
-        <DossierClaimMatrix en={en} item={item} verdict={verdict} signals={signals} />
-
-        {/* 이 사건 주변 신호 — 열원·항행경보·IODA. 같은 자리·같은 때의 다른 관측만 둔다 */}
-        <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} signals={signals} />
-
-        {/* 전파 타임라인 — 최초 발신 → 외신 → 공식 발표. 시각이 모자라면 카드째 사라진다 */}
-        <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
+            </>
+          ) : null}
+          <span className="font-mono text-micro tabular-nums" style={{ color: MUTED }}>
+            {`${catLabel} ${utcStamp(item.at)}`}
+          </span>
+          <span aria-hidden style={{ color: RULE }}>
+            |
+          </span>
+          <span className="font-mono text-micro tabular-nums" style={{ color: MUTED }}>
+            {`${en ? "checked" : "최근 확인"} ${utcStamp(now)}`}
+          </span>
+          <span className="text-micro" style={{ color: FAINT }}>
+            · {ago(item.at, now, en)}
+          </span>
         </div>
 
-        {/* 오른쪽(넓은 창) — 사진·영상, 위성 전/후, 출처별 증거, 위치 지도, 원문 보관함 */}
-        <div className={wide ? "min-w-0 space-y-4" : "min-w-0 space-y-3"}>
+        {/* 판정 한 줄 — 화면의 판정 이름과 근거 문장. 범례는 아래 각주로 내린다 */}
+        <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 border-t pt-2" style={{ borderColor: RULE }}>
+          <StatusChip
+            status={verdictStatus}
+            label={flashVerdictLabel(verdict.info.verdict, lang)}
+            hint={flashVerdictHint(verdict.info.verdict, lang)}
+          />
+          <p className="min-w-0 flex-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+            {flashVerdictBasis(verdict.info, lang)}
+          </p>
+        </div>
+      </header>
 
-        {/* 사진·영상 칸 */}
-        <section aria-label={en ? "Media" : "사진·영상"} data-dossier-media>
-          {video ? (
-            <div>
-              {video.kind === "youtube" ? (
-                <a href={video.external} target="_blank" rel="noopener noreferrer" className="relative block">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={video.poster ?? ""} alt="" className="aspect-video w-full rounded-sm object-cover" style={{ background: "#E4DACA" }} />
-                  <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
-                    <span className="rounded-full px-3 py-1.5 text-micro font-semibold" style={{ background: "rgba(20,19,16,0.78)", color: "#F5EFE4" }}>
-                      ▶ YouTube
-                    </span>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={`pb-4 ${wide ? "px-4 pt-1 sm:px-8" : "px-4 pt-1"}`}>
+          <div
+            className={
+              wide
+                ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
+                : ""
+            }
+          >
+            {/* 주 칸 — 보고서 본문: 주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 출처 각주 */}
+            <div className="min-w-0">
+              <ClaimTargetBand en={en} claim={claim.shown.targetClaim.claim} context={claim.shown.targetClaim.context} />
+
+              <ClaimMatrixTable en={en} matrix={claim.shown} lang={claim.lang} source={claim.state} />
+
+              <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
+
+              <div className="mt-4">
+                <ClaimNextChecks en={en} nextChecks={claim.shown.nextChecks} />
+                <ClaimConclusionBlock en={en} conclusion={claim.shown.conclusion} lang={claim.lang} />
+              </div>
+
+              {/* 출처 각주 — ①… 번호로 표의 근거를 종이 아래에 모아 둔다 */}
+              <section
+                aria-label={en ? "Sources read directly" : "직접 열어 확인한 출처"}
+                data-dossier-checks
+                className="mt-5"
+              >
+                <div className="flex items-baseline justify-between gap-2 border-t pt-2.5" style={{ borderColor: RULE }}>
+                  <h3 className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+                    {en ? "Sources · read directly" : "출처 — 직접 열어 확인한 공개 자료"}
+                  </h3>
+                  <span className="font-mono text-micro tabular-nums" style={{ color: FAINT }}>
+                    {en ? `${counts.total} row(s)` : `${counts.total}칸`}
                   </span>
-                </a>
-              ) : (
-                <video className="aspect-video w-full rounded-sm object-contain" src={video.url} poster={video.poster ?? undefined} controls muted playsInline preload="metadata" />
-              )}
-              <p className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
-                <span className="font-semibold">{en ? "Video linked by the original post" : "원 게시물이 링크한 영상"}</span>
-                {` · ${stackSourceName(item)} · ${utcStamp(item.at)}`}
-                {video.kind === "youtube" ? (en ? " · opens on YouTube" : " · YouTube에서 열림") : ""}
-              </p>
-              <p className="text-micro" style={{ color: "#8E2A20" }}>
-                {en ? "Not verified as footage of this site." : "이 장소에서 찍힌 영상인지 확인되지 않았습니다."}
-              </p>
-            </div>
-          ) : photo && shownPhoto && failedPhoto !== shownPhoto ? (
-            photoKind === "article" ? (
-              /* 기사 사진 — 다시 올리지 않는다. 원 주소 썸네일 + 매체·시각 + 원문 링크만 둔다. */
-              <div className="flex gap-2 rounded-sm border p-2" style={{ borderColor: RULE }} data-dossier-article-photo>
-                <a
-                  href={photoArticleUrl ?? undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block w-28 shrink-0"
-                  aria-label={en ? "Open the article" : "기사 원문 열기"}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={shownPhoto}
-                    alt=""
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={() => setFailedPhoto(shownPhoto)}
-                    className="aspect-video w-28 rounded-sm border object-cover"
-                    style={{ borderColor: RULE, background: "#E4DACA" }}
-                  />
-                </a>
-                <div className="min-w-0">
-                  <p className="text-micro font-semibold leading-snug" style={{ color: "#8E2A20" }}>
-                    {en ? "Article image · not verified as on-site" : "기사 참고 사진 · 현장 직접 확인 아님"}
-                  </p>
-                  <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
-                    {photoCredit ?? stackSourceName(item)} · {utcStamp(photoAt ?? item.at)}
-                  </p>
-                  {photoArticleUrl ? (
-                    <a
-                      href={photoArticleUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-0.5 inline-block text-micro font-semibold underline decoration-1 underline-offset-2"
-                      style={{ color: INK }}
-                    >
-                      {en ? "Open article ↗" : "원문 보기 ↗"}
-                    </a>
-                  ) : null}
-                  <p className="mt-0.5 text-micro" style={{ color: MUTED }}>
-                    {en ? "Linked preview only — the image stays with its publisher." : "원문으로 가는 미리보기입니다. 사진은 발행처에 있습니다."}
-                  </p>
                 </div>
-              </div>
-            ) : (
-              <div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={shownPhoto}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  onError={() => setFailedPhoto(shownPhoto)}
-                  className={`${wide ? "max-h-[32rem]" : "max-h-64"} w-full rounded-sm object-contain`}
-                  style={{ background: "#E4DACA" }}
-                />
-                <p className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
-                  <span className="font-semibold">{en ? "Photo" : "사진"}</span>
-                  {` · ${photoCredit ?? stackSourceName(item)} · ${utcStamp(photoAt ?? item.at)}`}
-                </p>
-                {photoWarning ? (
-                  <p className="text-micro" style={{ color: "#8E2A20" }}>
-                    {photoWarning}
+                {rows.length === 0 ? (
+                  <p className="border-b py-2 text-micro" style={{ borderColor: RULE, color: MUTED }}>
+                    {en
+                      ? "No address we can open is attached to this event yet."
+                      : "이 사건에 열 수 있는 원문 주소가 아직 없습니다."}
                   </p>
-                ) : (
-                  <p className="text-micro" style={{ color: "#8E2A20" }}>
-                    {en ? "Posted with the original; not verified as on-scene." : "원 게시물에 붙은 사진입니다. 현장 촬영으로 확인되지 않았습니다."}
-                  </p>
-                )}
-                {ownPhotos.length > 1 ? (
-                  <div className="mt-1 flex gap-1 overflow-x-auto">
-                    {ownPhotos.map((src, i) => (
-                      <button
-                        key={src}
-                        type="button"
-                        onClick={() => {
-                          setPhotoIdx(i);
-                          setFailedPhoto(null);
-                        }}
-                        aria-label={en ? `Photo ${i + 1}` : `사진 ${i + 1}`}
-                        aria-current={i === photoIdx}
-                        className="shrink-0 rounded-sm"
-                        style={{ outline: i === photoIdx ? `2px solid ${INK}` : "none", outlineOffset: 1 }}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={src} alt="" className="h-10 w-14 rounded-sm object-cover" />
-                      </button>
-                    ))}
-                  </div>
                 ) : null}
-              </div>
-            )
-          ) : (
-            <div className="rounded-sm border border-dashed px-3 py-2" style={{ borderColor: RULE }}>
-              <p className="text-micro" style={{ color: MUTED }}>
-                {photoKind === "article" && ownPhotos.length > 0
-                  ? en
-                    ? "The article image could not be loaded here."
-                    : "기사 사진을 이 화면에서 불러오지 못했습니다."
-                  : en
-                    ? "No photo or video attached to the original."
-                    : "원 게시물에 붙은 사진·영상이 없습니다."}
-              </p>
-              {photoKind === "article" && photoArticleUrl ? (
-                <a
-                  href={photoArticleUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-0.5 inline-block text-micro font-semibold underline decoration-1 underline-offset-2"
-                  style={{ color: INK }}
-                >
-                  {en ? "Open article ↗" : "원문 보기 ↗"}
-                </a>
-              ) : null}
-            </div>
-          )}
-        </section>
+                <ul className="sm:columns-2 sm:gap-x-8">
+                  {rows.map((row, i) => {
+                    const expanded = openRow === row.id;
+                    return (
+                      <li
+                        key={row.id}
+                        className="break-inside-avoid border-b py-2"
+                        style={{ borderColor: RULE_ROW }}
+                        data-dossier-row={row.id}
+                      >
+                        <div className="flex gap-2">
+                          <span aria-hidden className="shrink-0 font-mono text-micro leading-[1.6]" style={{ color: FAINT }}>
+                            {circled(i + 1)}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-mono text-micro leading-[1.6]" style={{ color: MUTED }}>
+                              <span className="font-semibold" style={{ color: INK }}>
+                                {row.preview.outlet || row.sourceType}
+                              </span>
+                              <span style={{ color: FAINT }}>
+                                {" · "}
+                                {shortStamp(row.preview.at ?? item.at)}
+                                {" · "}
+                                {row.sourceType}
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-micro font-semibold leading-snug" style={{ color: INK }}>
+                              {tr(row.claim)}
+                            </p>
+                            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro leading-snug">
+                              <StatusChip status={row.status} label={row.statusLabel} />
+                              <span className="min-w-0 text-micro leading-relaxed" style={{ color: BODY }}>
+                                {row.note}
+                              </span>
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                              {row.href ? (
+                                <a
+                                  href={row.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-micro font-semibold underline decoration-1 underline-offset-2"
+                                  style={{ color: INK }}
+                                >
+                                  {row.hrefLabel}
+                                </a>
+                              ) : null}
+                              {row.pdfHref ? (
+                                <a
+                                  href={row.pdfHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-micro font-semibold underline decoration-1 underline-offset-2"
+                                  style={{ color: MUTED }}
+                                >
+                                  {en ? "PDF ↗" : "PDF 열기 ↗"}
+                                </a>
+                              ) : null}
+                              {row.href ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenRow((cur) => (cur === row.id ? null : row.id))}
+                                  aria-expanded={expanded}
+                                  aria-controls={`dossier-preview-${row.id}`}
+                                  className="text-micro underline decoration-1 underline-offset-2"
+                                  style={{ color: MUTED }}
+                                >
+                                  {expanded ? (en ? "Hide preview" : "미리보기 접기") : en ? "URL preview" : "주소 미리보기"}
+                                </button>
+                              ) : (
+                                <span className="text-micro" style={{ color: FAINT }}>
+                                  {en ? "No address to open" : "열 주소 없음"}
+                                </span>
+                              )}
+                              {row.body && !expanded ? (
+                                <span className="text-micro" style={{ color: FAINT }}>
+                                  {en ? "Original excerpt kept" : "원문 앞부분 보관됨"}
+                                </span>
+                              ) : null}
+                            </div>
+                            {expanded && row.href ? (
+                              <div id={`dossier-preview-${row.id}`}>
+                                <RowPreview row={row} en={en} />
+                                {row.body ? (
+                                  <p
+                                    className="mt-1 max-h-40 overflow-y-auto whitespace-pre-line text-micro leading-relaxed"
+                                    style={{ color: BODY }}
+                                  >
+                                    {row.body}
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
 
-        {/* 위성 관측 — 사건 전/후. 사진·영상 칸 바로 뒤에 두어 그림이 한자리에 모이게 한다. */}
-        <SatelliteBeforeAfter item={item} en={en} />
-
-        {/* 출처별 증거 — 쟁점 표가 항목을 나누고, 이 표는 그 항목의 원문 링크를 연다 */}
-        <section aria-label={en ? "Evidence by source" : "출처별 증거"} data-dossier-checks>
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-              {en ? "Evidence by source · open the original" : "출처별 증거 · 원문 열기"}
-            </h3>
-            <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-              {en ? `${counts.total} row(s)` : `${counts.total}칸`}
-            </span>
-          </div>
-          <div className="mt-1 hidden gap-x-3 border-y px-1 py-1 text-micro font-semibold sm:grid sm:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_auto_minmax(0,1.5fr)]" style={{ borderColor: RULE, color: MUTED }}>
-            <span>{en ? "Checked" : "확인한 것"}</span>
-            <span>{en ? "Source type" : "출처 유형"}</span>
-            <span>{en ? "Status" : "상태"}</span>
-            <span>{en ? "What it shows" : "무엇을 보여주나"}</span>
-          </div>
-          {rows.length === 0 ? (
-            <p className="border-b px-1 py-2 text-micro" style={{ borderColor: RULE, color: MUTED }}>
-              {en
-                ? "No address we can open is attached to this event yet."
-                : "이 사건에 열 수 있는 원문 주소가 아직 없습니다."}
-            </p>
-          ) : null}
-          <ul>
-            {rows.map((row, i) => {
-              const expanded = openRow === row.id;
-              const previewing = expanded || hoverRow === row.id;
-              return (
-                <li
-                  key={row.id}
-                  className="border-b px-1 py-2"
+              {/* 원문 보관함 — 탭 밑줄만. 상자 없이 문서 목록 */}
+              <section aria-label={en ? "Document vault" : "원문 보관함"} data-dossier-vault className="mt-5">
+                <div
+                  role="tablist"
+                  aria-label={en ? "Document vault" : "원문 보관함"}
+                  className="flex flex-wrap gap-x-4 gap-y-1 border-b"
                   style={{ borderColor: RULE }}
-                  onPointerEnter={() => setHoverRow(row.id)}
-                  onPointerLeave={() => setHoverRow((cur) => (cur === row.id ? null : cur))}
-                  data-dossier-row={row.id}
                 >
-                  <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_auto_minmax(0,1.5fr)]">
-                    <div className="min-w-0">
-                      <span className="mr-1 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
-                        {row.n}
-                      </span>
-                      <span className="text-meta font-semibold leading-snug" style={{ color: INK }}>
-                        {tr(row.claim)}
-                      </span>
-                    </div>
-                    <div className="text-micro leading-snug" style={{ color: MUTED }}>
-                      {row.sourceType}
-                    </div>
-                    <div>
-                      <StatusChip status={row.status} label={row.statusLabel} />
-                    </div>
-                    <div className="text-micro leading-relaxed" style={{ color: "#3A3327" }}>
-                      {row.note}
-                    </div>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {row.href ? (
-                      <a
-                        href={row.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center rounded-sm border px-2 py-0.5 text-micro font-semibold"
-                        style={{ borderColor: INK, color: INK }}
-                      >
-                        {row.hrefLabel}
-                      </a>
-                    ) : null}
-                    {row.pdfHref ? (
-                      <a
-                        href={row.pdfHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-micro font-semibold underline decoration-1 underline-offset-2"
-                        style={{ color: MUTED }}
-                      >
-                        {en ? "PDF ↗" : "PDF 열기 ↗"}
-                      </a>
-                    ) : null}
-                    {row.href ? (
+                  {tabs.map((t) => {
+                    const on = tab === t.id;
+                    return (
                       <button
+                        key={t.id}
                         type="button"
-                        onClick={() => setOpenRow((cur) => (cur === row.id ? null : row.id))}
-                        aria-expanded={expanded}
-                        aria-controls={`dossier-preview-${row.id}`}
-                        className="text-micro underline decoration-1 underline-offset-2"
-                        style={{ color: MUTED }}
+                        role="tab"
+                        id={`dossier-tab-${t.id}`}
+                        aria-selected={on}
+                        aria-controls={`dossier-panel-${t.id}`}
+                        tabIndex={on ? 0 : -1}
+                        onClick={() => setTab(t.id)}
+                        className="-mb-px border-b-2 pb-1.5 font-mono text-micro uppercase tracking-[0.08em]"
+                        style={{
+                          borderColor: on ? INK : "transparent",
+                          color: on ? INK : FAINT,
+                          fontWeight: on ? 700 : 500,
+                        }}
                       >
-                        {previewing && expanded
-                          ? en
-                            ? "Hide preview"
-                            : "미리보기 접기"
-                          : en
-                            ? "URL preview"
-                            : "주소 미리보기"}
+                        {t.label}
+                        <span className="ml-1 tabular-nums" style={{ opacity: 0.65 }}>
+                          {t.count}
+                        </span>
                       </button>
+                    );
+                  })}
+                </div>
+                <div role="tabpanel" id={`dossier-panel-${tab}`} aria-labelledby={`dossier-tab-${tab}`} className="pt-2.5">
+                  {tab === "filings" ? (
+                    vault.filings.length > 0 ? (
+                      <VaultDocList rows={vault.filings} en={en} />
                     ) : (
-                      <span className="text-micro" style={{ color: MUTED }}>
-                        {en ? "No address to open" : "열 주소 없음"}
-                      </span>
-                    )}
-                    {row.body && !previewing ? (
-                      <span className="text-micro" style={{ color: MUTED }}>
-                        {en ? "Original excerpt kept" : "원문 앞부분 보관됨"}
-                      </span>
-                    ) : null}
-                  </div>
-                  {previewing && (expanded || row.href) ? (
-                    <div id={`dossier-preview-${row.id}`}>
-                      <RowPreview row={row} en={en} />
-                      {row.body && expanded ? (
-                        <p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-line text-micro leading-relaxed" style={{ color: "#3A3327" }}>
-                          {row.body}
+                      <EmptyVault
+                        en={en}
+                        title={en ? "No document uploaded yet" : "아직 올라온 원문 없음"}
+                        note={
+                          en
+                            ? "No gazette or PDF we hold is attached to this event yet."
+                            : "이 사건에 붙은 정부 관보·PDF를 아직 받아 두지 않았습니다."
+                        }
+                      />
+                    )
+                  ) : null}
+                  {tab === "statements" ? (
+                    vault.statements.length > 0 ? (
+                      <VaultDocList rows={vault.statements} en={en} />
+                    ) : (
+                      <EmptyVault
+                        en={en}
+                        title={en ? "No statement matched" : "공식 발표문 없음"}
+                        note={
+                          en
+                            ? "None of the government statements we hold matches this event."
+                            : "받아 둔 정부 발표문 중 이 사건과 맞는 문서가 없습니다."
+                        }
+                      />
+                    )
+                  ) : null}
+                  {tab === "research" ? (
+                    <EmptyVault
+                      en={en}
+                      title={en ? "Think-tank reports: not connected yet" : "싱크탱크 보고서 · 준비 중"}
+                      note={
+                        en
+                          ? "There is no report collection path for this yet. This tab stays empty until there is."
+                          : "싱크탱크 보고서를 모으는 경로를 아직 붙이지 않았습니다. 붙기 전까지 이 탭은 비어 있습니다."
+                      }
+                    />
+                  ) : null}
+                  {tab === "sequence" ? (
+                    <div className="space-y-4">
+                      <div>
+                        <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+                          {en ? "Order of checks" : "확인 순서"}
                         </p>
+                        <ol className="mt-1">
+                          {vault.sequence.map((row) => (
+                            <li
+                              key={`${row.kind}:${row.label}:${row.at ?? "na"}`}
+                              className="flex gap-2 border-b py-1 text-micro leading-snug last:border-b-0"
+                              style={{ borderColor: RULE_ROW }}
+                            >
+                              <span className="shrink-0 font-mono tabular-nums" style={{ color: FAINT }}>
+                                {shortStamp(row.at)}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="font-semibold" style={{ color: INK }}>
+                                  {row.source}
+                                </span>
+                                <span style={{ color: MUTED }}> · {row.label}</span>
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                      <div>
+                        <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+                          {en ? "Next checks" : "다음 확인 지점"}
+                        </p>
+                        <ul className="mt-1 space-y-0.5">
+                          {vault.nextChecks.map((line) => (
+                            <li key={line} className="text-micro leading-snug" style={{ color: BODY }}>
+                              · {line}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      {verdict.articles.length > 0 ? (
+                        <div>
+                          <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+                            {en ? "Reports on this event" : "같은 사건을 다룬 보도"}
+                          </p>
+                          <ul className="mt-1 space-y-1">
+                            {verdict.articles.map((a) => (
+                              <li key={a.url} className="text-micro leading-snug">
+                                <a
+                                  href={a.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline decoration-1 underline-offset-2"
+                                  style={{ color: INK }}
+                                >
+                                  {a.source}
+                                </a>
+                                <span style={{ color: MUTED }}>
+                                  {" "}
+                                  · {shortStamp(a.at)} · {a.title}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
-                  {i === rows.length - 1 ? null : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        {/* 위치 미니맵 */}
-        <IncidentMiniMap item={item} others={[...nearby]} lang={en ? "en" : "ko"} kindLabel={catLabel} heightClass={wide ? "h-64 sm:h-80" : "h-32"} />
-
-        {/* 원문 보관함 */}
-        <section aria-label={en ? "Document vault" : "원문 보관함"} data-dossier-vault>
-          <div role="tablist" aria-label={en ? "Document vault" : "원문 보관함"} className="flex flex-wrap gap-1 border-b pb-1" style={{ borderColor: RULE }}>
-            {tabs.map((t) => {
-              const on = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  id={`dossier-tab-${t.id}`}
-                  aria-selected={on}
-                  aria-controls={`dossier-panel-${t.id}`}
-                  tabIndex={on ? 0 : -1}
-                  onClick={() => setTab(t.id)}
-                  className="rounded-sm border px-2 py-0.5 text-micro"
-                  style={{
-                    borderColor: on ? INK : RULE,
-                    background: on ? "#EBE2D0" : "transparent",
-                    color: on ? INK : MUTED,
-                    fontWeight: on ? 700 : 500,
-                  }}
-                >
-                  {t.label}
-                  <span className="ml-1 tabular-nums" style={{ opacity: 0.65 }}>
-                    {t.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div role="tabpanel" id={`dossier-panel-${tab}`} aria-labelledby={`dossier-tab-${tab}`} className="pt-2">
-            {tab === "filings" ? (
-              vault.filings.length > 0 ? (
-                <VaultDocList rows={vault.filings} en={en} />
-              ) : (
-                <EmptyVault
-                  en={en}
-                  title={en ? "No document uploaded yet" : "아직 올라온 원문 없음"}
-                  note={
-                    en
-                      ? "No gazette or PDF we hold is attached to this event yet."
-                      : "이 사건에 붙은 정부 관보·PDF를 아직 받아 두지 않았습니다."
-                  }
-                />
-              )
-            ) : null}
-            {tab === "statements" ? (
-              vault.statements.length > 0 ? (
-                <VaultDocList rows={vault.statements} en={en} />
-              ) : (
-                <EmptyVault
-                  en={en}
-                  title={en ? "No statement matched" : "공식 발표문 없음"}
-                  note={
-                    en
-                      ? "None of the government statements we hold matches this event."
-                      : "받아 둔 정부 발표문 중 이 사건과 맞는 문서가 없습니다."
-                  }
-                />
-              )
-            ) : null}
-            {tab === "research" ? (
-              <EmptyVault
-                en={en}
-                title={en ? "Think-tank reports: not connected yet" : "싱크탱크 보고서 · 준비 중"}
-                note={
-                  en
-                    ? "There is no report collection path for this yet. This tab stays empty until there is."
-                    : "싱크탱크 보고서를 모으는 경로를 아직 붙이지 않았습니다. 붙기 전까지 이 탭은 비어 있습니다."
-                }
-              />
-            ) : null}
-            {tab === "sequence" ? (
-              <div className="space-y-3">
-                <div>
-                  <p className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-                    {en ? "Order of checks" : "확인 순서"}
-                  </p>
-                  <ol className="mt-1 space-y-1">
-                    {vault.sequence.map((row) => (
-                      <li key={`${row.kind}:${row.label}:${row.at ?? "na"}`} className="flex gap-2 text-micro leading-snug">
-                        <span className="shrink-0 font-mono tabular-nums" style={{ color: MUTED }}>
-                          {shortStamp(row.at)}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="font-semibold" style={{ color: INK }}>
-                            {row.source}
-                          </span>
-                          <span style={{ color: MUTED }}> · {row.label}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
                 </div>
-                <div>
-                  <p className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-                    {en ? "Next checks" : "다음 확인 지점"}
+              </section>
+
+              <div className="mt-5">
+                <EventScenarioBoard variant="accordion" lang={lang} items={newsPool} />
+              </div>
+
+              {nearby.length > 0 && onSelect ? (
+                <section aria-label={en ? "Nearby, last 7 days" : "같은 지역 최근 사건"} data-dossier-nearby className="mt-5">
+                  <p
+                    className="border-t pt-2.5 font-mono text-micro uppercase tracking-[0.13em]"
+                    style={{ borderColor: RULE, color: FAINT }}
+                  >
+                    {en ? "Nearby, last 7 days" : "같은 지역 최근 사건"}
                   </p>
-                  <ul className="mt-1 space-y-0.5">
-                    {vault.nextChecks.map((line) => (
-                      <li key={line} className="text-micro leading-snug" style={{ color: "#3A3327" }}>
-                        · {line}
+                  <ul>
+                    {nearby.map((row) => (
+                      <li key={row.id} className="border-b" style={{ borderColor: RULE_ROW }}>
+                        <button type="button" onClick={() => onSelect(row.id)} className="w-full py-1.5 text-left">
+                          <span className="flex items-baseline gap-1.5 font-mono text-micro" style={{ color: FAINT }}>
+                            <span className="tabular-nums">{shortStamp(row.at)}</span>
+                            <span>· {row.place}</span>
+                          </span>
+                          <span className="mt-0.5 line-clamp-2 block text-micro leading-snug" style={{ color: INK }}>
+                            {tr(row.title)}
+                          </span>
+                        </button>
                       </li>
                     ))}
                   </ul>
-                </div>
-                {verdict.articles.length > 0 ? (
-                  <div>
-                    <p className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-                      {en ? "Reports on this event" : "같은 사건을 다룬 보도"}
-                    </p>
-                    <ul className="mt-1 space-y-1">
-                      {verdict.articles.map((a) => (
-                        <li key={a.url} className="text-micro leading-snug">
-                          <a href={a.url} target="_blank" rel="noopener noreferrer" className="underline decoration-1 underline-offset-2" style={{ color: INK }}>
-                            {a.source}
-                          </a>
-                          <span style={{ color: MUTED }}>
-                            {" "}
-                            · {shortStamp(a.at)} · {a.title}
+                </section>
+              ) : null}
+
+              {/* 판정 범례 — 표 밑에 작은 각주로. 단어와 규칙을 함께 둔다 */}
+              <section aria-label={en ? "Legend" : "판정 범례"} className="mt-5 border-t pt-2" style={{ borderColor: RULE }}>
+                <ul className="flex flex-wrap gap-x-4 gap-y-0.5">
+                  {flashVerdictLegend(lang).map((tier) => (
+                    <li key={tier.verdict} className="text-micro leading-relaxed" style={{ color: FAINT }} title={tier.hint}>
+                      <span className="font-semibold" style={{ color: INK }}>
+                        {tier.label}
+                      </span>{" "}
+                      — {tier.rule}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT, opacity: 0.85 }}>
+                  {flashVerdictNote(lang)}
+                </p>
+                <p className="mt-1 text-micro leading-snug" style={{ color: FAINT, opacity: 0.72 }} data-claim-matrix-footnote>
+                  {claim.footnote}
+                </p>
+              </section>
+            </div>
+
+            {/* 보조 칸 — 자료 사진·위성·지도·주변 신호. 본문 리듬을 끊지 않게 오른쪽(좁으면 아래)에 모은다 */}
+            <aside className="mt-6 min-w-0 space-y-5 lg:mt-6">
+              {/* 사진·영상 */}
+              <section aria-label={en ? "Media" : "사진·영상"} data-dossier-media>
+                {video ? (
+                  <figure>
+                    {video.kind === "youtube" ? (
+                      <a href={video.external} target="_blank" rel="noopener noreferrer" className="relative block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={video.poster ?? ""}
+                          alt=""
+                          className="aspect-video w-full object-cover"
+                          style={{ background: "#E4DACA" }}
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
+                          <span
+                            className="px-3 py-1.5 font-mono text-micro font-semibold"
+                            style={{ background: "rgba(20,19,16,0.78)", color: PAPER }}
+                          >
+                            ▶ YouTube
                           </span>
-                        </li>
-                      ))}
-                    </ul>
+                        </span>
+                      </a>
+                    ) : (
+                      <video
+                        className="aspect-video w-full object-contain"
+                        src={video.url}
+                        poster={video.poster ?? undefined}
+                        controls
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
+                    )}
+                    <figcaption className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
+                      <span className="font-semibold">{en ? "Video linked by the original post" : "원 게시물이 링크한 영상"}</span>
+                      {` · ${stackSourceName(item)} · ${utcStamp(item.at)}`}
+                      {video.kind === "youtube" ? (en ? " · opens on YouTube" : " · YouTube에서 열림") : ""}
+                      <span className="mt-0.5 block" style={{ color: ALERT_INK }}>
+                        {en ? "Not verified as footage of this site." : "이 장소에서 찍힌 영상인지 확인되지 않았습니다."}
+                      </span>
+                    </figcaption>
+                  </figure>
+                ) : photo && shownPhoto && failedPhoto !== shownPhoto ? (
+                  photoKind === "article" ? (
+                    /* 기사 사진 — 다시 올리지 않는다. 원 주소 썸네일 + 매체·시각 + 원문 링크만 둔다. */
+                    <div className="flex gap-3" data-dossier-article-photo>
+                      <a
+                        href={photoArticleUrl ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block w-28 shrink-0"
+                        aria-label={en ? "Open the article" : "기사 원문 열기"}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={shownPhoto}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => setFailedPhoto(shownPhoto)}
+                          className="aspect-video w-28 object-cover"
+                          style={{ background: "#E4DACA" }}
+                        />
+                      </a>
+                      <div className="min-w-0">
+                        <p className="text-micro font-semibold leading-snug" style={{ color: ALERT_INK }}>
+                          {en ? "Article image · not verified as on-site" : "기사 참고 사진 · 현장 직접 확인 아님"}
+                        </p>
+                        <p className="mt-0.5 font-mono text-micro leading-snug" style={{ color: FAINT }}>
+                          {photoCredit ?? stackSourceName(item)} · {utcStamp(photoAt ?? item.at)}
+                        </p>
+                        {photoArticleUrl ? (
+                          <a
+                            href={photoArticleUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-block text-micro font-semibold underline decoration-1 underline-offset-2"
+                            style={{ color: INK }}
+                          >
+                            {en ? "Open article ↗" : "원문 보기 ↗"}
+                          </a>
+                        ) : null}
+                        <p className="mt-0.5 text-micro leading-snug" style={{ color: FAINT }}>
+                          {en
+                            ? "Linked preview only — the image stays with its publisher."
+                            : "원문으로 가는 미리보기입니다. 사진은 발행처에 있습니다."}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <figure>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={shownPhoto}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedPhoto(shownPhoto)}
+                        className={`${wide ? "max-h-[30rem]" : "max-h-64"} w-full object-contain`}
+                        style={{ background: "#E4DACA" }}
+                      />
+                      <figcaption className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
+                        <span className="font-semibold">{en ? "Photo" : "사진"}</span>
+                        {` · ${photoCredit ?? stackSourceName(item)} · ${utcStamp(photoAt ?? item.at)}`}
+                        <span className="mt-0.5 block" style={{ color: ALERT_INK }}>
+                          {photoWarning ??
+                            (en
+                              ? "Posted with the original; not verified as on-scene."
+                              : "원 게시물에 붙은 사진입니다. 현장 촬영으로 확인되지 않았습니다.")}
+                        </span>
+                      </figcaption>
+                      {ownPhotos.length > 1 ? (
+                        <div className="mt-1.5 flex gap-1 overflow-x-auto">
+                          {ownPhotos.map((src, i) => (
+                            <button
+                              key={src}
+                              type="button"
+                              onClick={() => {
+                                setPhotoIdx(i);
+                                setFailedPhoto(null);
+                              }}
+                              aria-label={en ? `Photo ${i + 1}` : `사진 ${i + 1}`}
+                              aria-current={i === photoIdx}
+                              className="shrink-0"
+                              style={{ outline: i === photoIdx ? `2px solid ${INK}` : "none", outlineOffset: 1 }}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={src} alt="" className="h-10 w-14 object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </figure>
+                  )
+                ) : (
+                  <div className="border-y py-2" style={{ borderColor: RULE }}>
+                    <p className="text-micro" style={{ color: FAINT }}>
+                      {photoKind === "article" && ownPhotos.length > 0
+                        ? en
+                          ? "The article image could not be loaded here."
+                          : "기사 사진을 이 화면에서 불러오지 못했습니다."
+                        : en
+                          ? "No photo or video attached to the original."
+                          : "원 게시물에 붙은 사진·영상이 없습니다."}
+                    </p>
+                    {photoKind === "article" && photoArticleUrl ? (
+                      <a
+                        href={photoArticleUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-block text-micro font-semibold underline decoration-1 underline-offset-2"
+                        style={{ color: INK }}
+                      >
+                        {en ? "Open article ↗" : "원문 보기 ↗"}
+                      </a>
+                    ) : null}
                   </div>
-                ) : null}
-              </div>
-            ) : null}
+                )}
+              </section>
+
+              <SatelliteBeforeAfter item={item} en={en} />
+
+              {/* 사건 발생 지도 — 본문 아래 보조 칸의 한 그림. 좌표가 없으면 그리지 않는다 */}
+              <figure data-dossier-map>
+                <figcaption
+                  className="flex items-baseline justify-between gap-2 border-t pt-2.5 font-mono text-micro uppercase tracking-[0.13em]"
+                  style={{ borderColor: RULE, color: FAINT }}
+                >
+                  <span>{en ? "Where it happened" : "사건 발생 위치"}</span>
+                  <span style={{ opacity: 0.75 }}>{placeLine || "—"}</span>
+                </figcaption>
+                <div className="mt-2">
+                  <IncidentMiniMap
+                    item={item}
+                    others={[...nearby]}
+                    lang={lang}
+                    kindLabel={catLabel}
+                    heightClass={wide ? "h-56" : "h-32"}
+                  />
+                </div>
+              </figure>
+
+              <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} signals={signals} />
+            </aside>
           </div>
-        </section>
-
-        <EventScenarioBoard variant="accordion" lang={en ? "en" : "ko"} items={newsPool} />
-
-        {nearby.length > 0 && onSelect ? (
-          <section aria-label={en ? "Nearby, last 7 days" : "같은 지역 최근 사건"} data-dossier-nearby>
-            <p className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-              {en ? "Nearby, last 7 days" : "같은 지역 최근 사건"}
-            </p>
-            <ul className="mt-1 space-y-1">
-              {nearby.map((row) => (
-                <li key={row.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(row.id)}
-                    className="w-full rounded-sm border px-2 py-1 text-left"
-                    style={{ borderColor: RULE }}
-                  >
-                    <span className="flex items-center gap-1 text-micro" style={{ color: MUTED }}>
-                      <span className="font-mono tabular-nums">{shortStamp(row.at)}</span>
-                      <span>· {row.place}</span>
-                    </span>
-                    <span className="mt-0.5 line-clamp-2 block text-micro leading-snug" style={{ color: INK }}>
-                      {tr(row.title)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
         </div>
       </div>
 
-      <footer className={`shrink-0 border-t py-2 ${wide ? "px-4 sm:px-6" : "px-4"}`} style={{ borderColor: RULE }}>
-        <div className="flex flex-wrap items-center gap-2">
+      <footer className={`shrink-0 border-t py-2 ${wide ? "px-4 sm:px-8" : "px-4"}`} style={{ borderColor: RULE }}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {onGoToLocation && Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
             <button
               type="button"
               onClick={onGoToLocation}
-              className="rounded-sm border px-2 py-0.5 text-micro font-semibold"
-              style={{ borderColor: INK, color: INK }}
+              className="text-micro font-semibold underline decoration-1 underline-offset-2"
+              style={{ color: INK }}
             >
               {en ? "Focus map" : "지도에서 보기"}
             </button>
@@ -1086,12 +1182,14 @@ export function ParchmentDossier({
             href={item.url || item.liveua?.sourceUrl || "#"}
             target="_blank"
             rel="noopener noreferrer"
-            className={`rounded-sm border px-2 py-0.5 text-micro font-semibold ${item.url || item.liveua?.sourceUrl ? "" : "pointer-events-none opacity-40"}`}
-            style={{ borderColor: INK, color: INK }}
+            className={`text-micro font-semibold underline decoration-1 underline-offset-2 ${
+              item.url || item.liveua?.sourceUrl ? "" : "pointer-events-none opacity-40"
+            }`}
+            style={{ color: INK }}
           >
             {en ? "Source post ↗" : "출처 게시물 ↗"}
           </a>
-          <span className="ml-auto text-micro" style={{ color: MUTED }}>
+          <span className="ml-auto font-mono text-micro" style={{ color: FAINT }}>
             {en ? "Open sources only · rights stay with the publisher." : "공개 출처만 사용 · 권리는 원 발행처에 있습니다."}
           </span>
         </div>
@@ -1115,11 +1213,7 @@ export function ParchmentDossier({
         </div>
         {/* 보조 CTA — 사건 파일의 주인공은 근거다. 메일 신청은 각주처럼 한 줄만 둔다. */}
         <p className="mt-1.5 border-t pt-1.5" style={{ borderColor: RULE }}>
-          <a
-            href="/landing#email-signup"
-            className="text-micro underline decoration-1 underline-offset-2"
-            style={{ color: MUTED }}
-          >
+          <a href="/landing#email-signup" className="text-micro underline decoration-1 underline-offset-2" style={{ color: MUTED }}>
             {en ? "Get this daily briefing by email →" : "매일 아침 브리핑 메일로 받기 →"}
           </a>
         </p>

@@ -14,11 +14,12 @@ import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
 import { NewDocView, NewDocsNavGroup, useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
 import { DiplomacyNavGroup, DiplomacyThreadView, useDiplomacyThreads } from "@/components/globe/DiplomacyThreads";
 import { nearbyItems } from "@/lib/flashNeon";
-import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
+import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/relatedPhoto";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
+import { BRAND_NAME } from "@/lib/brand";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -37,16 +38,27 @@ export function deskCategory(item: StackItem, isShip: boolean): DeskCategory {
 
 export const DESK_CATEGORY_ORDER: readonly DeskCategory[] = ["strike", "flash", "ship", "charge", "exercise", "closure", "posture", "front"];
 
-const CAT_LABEL: Record<DeskCategory, { ko: string; en: string; cls: string }> = {
-  flash: { ko: "속보", en: "Flash", cls: "bg-red-500/30 text-red-100" },
-  ship: { ko: "선박", en: "Ship", cls: "bg-orange-500/25 text-orange-100" },
-  strike: { ko: "타격", en: "Strike", cls: "bg-rose-500/30 text-rose-100" },
-  charge: { ko: "기소", en: "Charge", cls: "bg-violet-500/25 text-violet-100" },
-  exercise: { ko: "훈련", en: "Exercise", cls: "bg-teal-500/25 text-teal-100" },
-  closure: { ko: "폐쇄·항의", en: "Closure", cls: "bg-yellow-500/25 text-yellow-100" },
-  posture: { ko: "정세", en: "Posture", cls: "bg-sky-500/25 text-sky-100" },
-  front: { ko: "전선", en: "Front", cls: "bg-amber-500/25 text-amber-100" },
+/** 분류 이름과 색 — 수신함에서는 이름표가 아니라 작은 색 점과 글자만 쓴다 */
+const CAT_LABEL: Record<DeskCategory, { ko: string; en: string; ink: string }> = {
+  flash: { ko: "속보", en: "Flash", ink: "#B8443A" },
+  ship: { ko: "선박", en: "Ship", ink: "#A9631B" },
+  strike: { ko: "타격", en: "Strike", ink: "#8E2A20" },
+  charge: { ko: "기소", en: "Charge", ink: "#6B4A8E" },
+  exercise: { ko: "훈련", en: "Exercise", ink: "#1F6B62" },
+  closure: { ko: "폐쇄·항의", en: "Closure", ink: "#8A6A12" },
+  posture: { ko: "정세", en: "Posture", ink: "#2E5A78" },
+  front: { ko: "전선", en: "Front", ink: "#8A6A3F" },
 };
+
+/** 종이와 잉크 — 사건 파일(ParchmentDossier)과 같은 팔레트 */
+const PAPER = "#F5EFE4";
+const INK = "#141310";
+const BODY = "#3A362E";
+const MUTED = "#5B4F3D";
+const FAINT = "#665E50";
+const RULE = "#DDD4C3";
+const RULE_ROW = "#E8E0D1";
+const ALERT_INK = "#8E2A20";
 
 /** 이 시간 안에 들어온 속보에 NEW 표시를 단다 (지나면 저절로 사라진다) */
 const NEW_WINDOW_MS = 30 * 60_000;
@@ -67,6 +79,15 @@ function photosOf(item: StackItem): string[] {
   const ev = item.liveua;
   return ev?.imageUrls?.length ? ev.imageUrls : ev?.imageUrl ? [ev.imageUrl] : [];
 }
+
+/** 카드에 한 줄로 보여 줄 요약 — 원문 본문에서 주소만 걷어 낸다 */
+function summaryOf(item: StackItem, en: boolean): string {
+  const ev = item.liveua;
+  const raw = (en ? ev?.body || item.detail : ev?.bodyKo?.trim() || ev?.body || item.detail) ?? "";
+  return raw.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
+}
+
+type CardPhoto = { url: string; kind: "own" | "article" | "vessel"; outlet?: string | null };
 
 type Props = {
   lang: LabelLanguage;
@@ -104,8 +125,9 @@ type Props = {
  *
  * 두 상태로 나뉜다.
  *  - 수신함(사건 미선택): 지구본 오른쪽에 게임 수신함처럼 사건 카드가 위에서 아래로 쌓이는 목록.
- *  - 브리핑(사건 선택): 화면을 가득 채우는 양피지 사건 파일 — 사진·영상, 사건 위치 미니맵,
- *    위성 전/후, 쟁점별 검증표, 주변 신호, 전파 타임라인, 원문 보관함이 넓은 2단으로 펼쳐진다.
+ *    제목은 두꺼운 고딕, 요약은 명조 — 한 카드 안에서 성격이 갈린다. 사진은 왼쪽 작은 칸,
+ *    없으면 칸 자체를 지운다(빈 회색 상자를 두지 않는다). 카드 사이는 얇은 가로선 하나뿐이다.
+ *  - 브리핑(사건 선택): 화면을 가득 채우는 양피지 사건 파일 — 카니우 카드 형식의 표·타임라인·각주.
  *
  * 사건 파일의 「목록으로」나 닫기(Escape)를 누르면 다시 수신함+지구본으로 돌아온다.
  */
@@ -149,6 +171,46 @@ export function LiveFlashDesk({
 
   const idx = selectedId == null ? -1 : sorted.findIndex((i) => i.id === selectedId);
   const item = idx >= 0 ? sorted[idx] : undefined;
+
+  /**
+   * 카드 사진 — 원 게시물 사진이 있으면 그것, 없으면 같은 사건을 다룬 RSS 기사 사진.
+   * 기사 사진은 발행처와 `기사 참고 사진` 표기를 함께 달고, 원 주소를 그대로 참조만 한다.
+   * 둘 다 없으면 사진 칸을 아예 그리지 않는다.
+   */
+  const relatedById = useMemo(() => {
+    const out = new Map<string, RelatedPhoto>();
+    if (newsPool.length === 0) return out;
+    for (const it of sorted) {
+      if (photosOf(it).length > 0) continue;
+      const found = findRelatedPhoto(
+        { text: `${it.title} ${it.liveua?.title ?? ""} ${it.liveua?.body ?? ""} ${it.detail ?? ""}`, at: it.at },
+        newsPool,
+      );
+      if (found) out.set(it.id, found);
+    }
+    return out;
+  }, [sorted, newsPool]);
+
+  /** 원격 이미지가 막히면(핫링크 차단·404) 그 카드의 사진 칸만 접는다 */
+  const [brokenThumbs, setBrokenThumbs] = useState<ReadonlySet<string>>(() => new Set());
+  const markBroken = (src: string) =>
+    setBrokenThumbs((cur) => {
+      const next = new Set(cur);
+      next.add(src);
+      return next;
+    });
+
+  const photoFor = (it: StackItem): CardPhoto | null => {
+    const own = photosOf(it)[0];
+    if (own) return { url: own, kind: "own" };
+    // RSS 속보는 사건 id가 기사 id 그대로다 — 같은 기사의 대표 사진을 먼저 쓴다.
+    const direct = newsPool.find((n) => n.id === it.id);
+    const directImage = direct ? articleImageOf(direct) : null;
+    if (direct && directImage) return { url: directImage, kind: "article", outlet: direct.publisher || direct.source };
+    const rel = relatedById.get(it.id);
+    if (rel) return { url: rel.imageUrl, kind: "article", outlet: rel.outlet };
+    return null;
+  };
 
   /**
    * 새 카드가 들어온 순간을 잡아 도착 모션을 건다.
@@ -339,7 +401,8 @@ export function LiveFlashDesk({
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className={`pointer-events-auto fixed inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-md border border-[#6b4a22]/60 bg-[#f3e6c8] px-3 py-2 text-left text-micro font-semibold text-[#2a1c0a] shadow-2xl sm:left-auto sm:right-3 sm:w-80 ${zc("alert")}`}
+        className={`pointer-events-auto fixed inset-x-2 bottom-2 flex items-center justify-between gap-2 border px-3 py-2 text-left text-micro font-semibold text-[#141310] shadow-2xl sm:left-auto sm:right-3 sm:w-80 ${zc("alert")}`}
+        style={{ borderColor: RULE, background: PAPER }}
         aria-label={en ? "Open case file" : "사건 파일 열기"}
       >
         <span className="min-w-0 truncate">
@@ -355,56 +418,62 @@ export function LiveFlashDesk({
     <>
       {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다. */}
       <aside
-        className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden rounded-t-lg border border-[#6b4a22]/55 bg-[#F5EFE4] text-[#141310] shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 sm:rounded-md ${narrow ? "sm:w-[19rem]" : "sm:w-[22rem]"} ${item ? "invisible" : ""} ${zc("alert")}`}
+        className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] text-[#141310] shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 ${narrow ? "sm:w-[20rem]" : "sm:w-[23rem]"} ${item ? "invisible" : ""} ${zc("alert")}`}
         aria-hidden={item ? true : undefined}
         aria-label={en ? "Live flash desk" : "실시간 속보 데스크"}
         data-live-flash-desk
       >
-        <header className="flex shrink-0 items-center gap-2 border-b border-[#6b4a22]/30 bg-[#E9DFCC] px-3 py-2">
+        <header className="flex shrink-0 items-baseline gap-2 border-b px-3 py-2" style={{ borderColor: "rgba(20,19,16,0.55)" }}>
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-rose-600" aria-hidden />
-          <p className="text-meta font-bold leading-none">{en ? "Live flashes" : "실시간 속보"}</p>
-          <span className="rounded-sm bg-[#2a1c0a] px-1.5 py-0.5 text-micro font-semibold tabular-nums text-[#F1E8D6]">
+          <p className="shrink-0 font-mono text-micro uppercase leading-none tracking-[0.18em]">{BRAND_NAME[en ? "en" : "ko"].toUpperCase()}</p>
+          <p className="truncate text-micro font-bold leading-none">{en ? "Live flashes" : "실시간 속보"}</p>
+          <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
             {sorted.length}
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label={en ? "Close the desk" : "속보 데스크 닫기"}
-            className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border border-[#6b4a22]/40 text-caption leading-none hover:bg-[#DCD2C0]"
+            className="flex h-6 w-6 shrink-0 items-center justify-center text-caption leading-none"
+            style={{ color: MUTED }}
           >
             ×
           </button>
         </header>
 
         {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
-        <p className="flex shrink-0 items-start gap-1.5 border-b border-[#6b4a22]/25 bg-[#F3EAD8] px-3 py-1.5 text-micro leading-snug text-[#4A3A22]">
-          <span aria-hidden className="mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#8A7A5C]" />
+        <p className="flex shrink-0 items-start gap-1.5 border-b px-3 py-1.5 text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
+          <span aria-hidden className="mt-[4px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
           <span className="min-w-0 flex-1">
-            {en ? "Click any event to open its primary-source dossier" : "사건을 누르면 1차 근거 검증표가 열립니다"}
+            {en ? "Tap an event to open its primary-source dossier" : "사건을 누르면 1차 근거 검증표가 열립니다"}
           </span>
           {newCount > 0 ? (
-            <span className="shrink-0 rounded-full bg-rose-600 px-1.5 py-0.5 text-micro font-bold tabular-nums text-white">
+            <span className="shrink-0 font-mono text-micro font-bold tabular-nums" style={{ color: ALERT_INK }}>
               {en ? `NEW ${newCount}` : `새 속보 ${newCount}`}
             </span>
           ) : null}
         </p>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1" aria-label={en ? "Latest flashes" : "최신 속보 목록"}>
+        <div className="min-h-0 flex-1 overflow-y-auto" aria-label={en ? "Latest flashes" : "최신 속보 목록"}>
           {groups.map((g) => (
-            <div key={g.cat} className="mt-2 first:mt-0">
-              <p className="sticky top-0 z-10 flex items-center gap-1.5 bg-[#EFE5D2] px-1 py-1 text-micro font-semibold">
-                <span className={`rounded-sm px-1 ${CAT_LABEL[g.cat].cls}`} style={{ background: "#2a1c0a" }}>
-                  {en ? CAT_LABEL[g.cat].en : CAT_LABEL[g.cat].ko}
-                </span>
-                <span className="tabular-nums text-[#5c4020]/75">{g.items.length}</span>
+            <div key={g.cat}>
+              <p
+                className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b bg-[#F5EFE4] px-3 py-1 font-mono text-micro uppercase tracking-[0.12em]"
+                style={{ borderColor: RULE, color: FAINT }}
+              >
+                <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: CAT_LABEL[g.cat].ink }} />
+                <span style={{ color: INK }}>{en ? CAT_LABEL[g.cat].en : CAT_LABEL[g.cat].ko}</span>
+                <span className="tabular-nums">{g.items.length}</span>
               </p>
-              <div className="mt-1 space-y-1.5">
+              <div>
                 {g.items.map((it) => {
                   const c = g.cat;
-                  const thumb = photosOf(it)[0];
                   const fresh = now - it.at <= NEW_WINDOW_MS;
                   const delay = arriveDelay.get(it.id);
                   const on = it.id === item?.id;
+                  const card = photoFor(it);
+                  const thumbOk = card && !brokenThumbs.has(card.url);
+                  const summary = summaryOf(it, en);
                   return (
                     <button
                       key={it.id}
@@ -412,45 +481,73 @@ export function LiveFlashDesk({
                       onClick={() => onSelect(it.id)}
                       aria-current={on}
                       data-flash-card
-                      className={`relative flex w-full gap-2.5 rounded-sm border p-2 text-left transition-colors ${
+                      className={`group relative flex w-full gap-2.5 border-b py-2.5 pl-3 pr-3 text-left transition-colors ${
                         delay != null ? "flash-card-arrive" : ""
-                      } ${
-                        on
-                          ? "border-[#6b4a22] bg-[#FCF7EC] shadow-[inset_3px_0_0_#6b4a22]"
-                          : fresh
-                            ? "border-rose-400/70 bg-[#FBF6EA] hover:border-[#8a6a3f] hover:bg-[#F7EFDD]"
-                            : "border-[#C9BCA4] bg-[#FBF6EA] hover:border-[#8a6a3f] hover:bg-[#F7EFDD]"
-                      }`}
-                      style={delay != null ? { animationDelay: `${delay}ms` } : undefined}
+                      } ${on ? "bg-[#FBF6EA]" : "hover:bg-[#FBF6EA]"}`}
+                      style={{
+                        borderColor: RULE_ROW,
+                        boxShadow: on ? `inset 2px 0 0 ${INK}` : fresh ? `inset 2px 0 0 ${ALERT_INK}` : undefined,
+                        animationDelay: delay != null ? `${delay}ms` : undefined,
+                      }}
                     >
-                      {thumb ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={thumb}
-                          alt=""
-                          className="h-14 w-14 shrink-0 rounded-sm border object-cover"
-                          style={{ borderColor: "#C9BCA4", background: "#DCD2C0" }}
-                        />
-                      ) : (
-                        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-sm border border-[#C9BCA4] bg-[#DCD2C0] px-1 text-center text-micro leading-tight text-[#5c4020]/70">
-                          {en ? "No photo" : "사진 없음"}
+                      {thumbOk ? (
+                        <span className="relative shrink-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={card.url}
+                            alt=""
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={() => markBroken(card.url)}
+                            title={
+                              card.kind === "article"
+                                ? en
+                                  ? `Article image · ${card.outlet ?? "publisher"} · not verified as on-site`
+                                  : `기사 참고 사진 · ${card.outlet ?? "발행처"} · 현장 직접 확인 아님`
+                                : undefined
+                            }
+                            className="h-16 w-[5.5rem] object-cover"
+                            style={{ background: "#E4DACA" }}
+                          />
+                          {card.kind === "article" ? (
+                            <span
+                              className="absolute bottom-0 left-0 px-1 font-mono text-micro leading-[1.4]"
+                              style={{ background: "rgba(245,239,228,0.92)", color: MUTED }}
+                            >
+                              {en ? "article" : "기사"}
+                            </span>
+                          ) : null}
                         </span>
-                      )}
+                      ) : null}
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1 text-micro">
-                          <span className={`rounded-sm px-1 ${CAT_LABEL[c].cls}`} style={{ background: "#2a1c0a" }}>
+                        <span className="flex items-baseline gap-1.5 font-mono text-micro leading-none">
+                          <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                             {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                           </span>
+                          {it.sourceLabel ? (
+                            <span className="min-w-0 truncate" style={{ color: FAINT }}>
+                              · {it.sourceLabel}
+                            </span>
+                          ) : null}
                           {fresh ? (
-                            <span className="rounded-sm bg-rose-600 px-1 text-micro font-bold leading-tight text-white">
+                            <span className="shrink-0 font-mono text-micro font-bold" style={{ color: ALERT_INK }}>
                               NEW
                             </span>
                           ) : null}
-                          <span className="ml-auto shrink-0 tabular-nums text-[#5c4020]/80">{ago(it.at, now, en)}</span>
+                          <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
+                            {ago(it.at, now, en)}
+                          </span>
                         </span>
-                        <span className="mt-1 line-clamp-2 block text-caption font-semibold leading-snug text-[#141310]">
-                          {tr(it.title)}
+                        {/* 제목 — 두꺼운 고딕 */}
+                        <span className="mt-1 block font-sans text-caption font-bold leading-[1.32] tracking-[-0.01em] text-[#141310]">
+                          <span className="line-clamp-2">{tr(it.title)}</span>
                         </span>
+                        {/* 요약 — 명조 중간 */}
+                        {summary ? (
+                          <span className="mt-1 block font-parchment text-micro font-medium leading-[1.55]" style={{ color: BODY }}>
+                            <span className="line-clamp-2">{summary}</span>
+                          </span>
+                        ) : null}
                       </span>
                     </button>
                   );
@@ -458,8 +555,10 @@ export function LiveFlashDesk({
               </div>
             </div>
           ))}
-          <NewDocsNavGroup docs={newDocs} en={en} selectedId={openDoc?.id ?? null} onSelect={selectDoc} />
-          <DiplomacyNavGroup threads={diplomacyThreads} en={en} selectedId={openThread?.id ?? null} onSelect={selectThread} />
+          <div className="px-3 pb-3">
+            <NewDocsNavGroup docs={newDocs} en={en} selectedId={openDoc?.id ?? null} onSelect={selectDoc} />
+            <DiplomacyNavGroup threads={diplomacyThreads} en={en} selectedId={openThread?.id ?? null} onSelect={selectThread} />
+          </div>
         </div>
       </aside>
 
@@ -474,7 +573,7 @@ export function LiveFlashDesk({
           aria-label={en ? "Event briefing" : "사건 브리핑"}
           data-desk-briefing
         >
-          <div className="mx-auto flex h-full min-h-0 w-full max-w-[96rem] flex-col overflow-hidden border border-[#6b4a22]/60 bg-[#F5EFE4] shadow-2xl sm:rounded-md">
+          <div className="mx-auto flex h-full min-h-0 w-full max-w-[96rem] flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] shadow-2xl">
             {dossier}
           </div>
         </div>

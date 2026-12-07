@@ -11,9 +11,8 @@ import { LandingContent, type EnterPlace } from "@/components/landing/LandingCon
 import { publishLandingLanguage, readLandingLanguageChoice, useLandingLanguage } from "@/lib/landingLanguage";
 
 /**
- * 첫 화면 — 로딩 창 자리에 랜딩을 덮는다. 처음 온 사람에게는 한 번 읽히고,
- * 공유 링크로 온 사람·이미 들어와 본 사람에게는 덮지 않는다(판단은
- * `@/lib/landingCurtainPolicy`).
+ * 첫 화면 — 로딩 창 자리에 랜딩을 덮는다. 첫 방문이든 재방문이든 매번 보인다(2026-12-07).
+ * 공유 링크로 온 사람에게만 덮지 않는다(판단은 `@/lib/landingCurtainPolicy`).
  * 지구본만 봐서는 반짝이는 게 무슨 뜻인지 모르고 닫아 버리기 때문이다(2026-10-20 결정).
  *
  * 지구본(GlobeDashboard)은 이 막 아래에서 평소처럼 부팅한다. 사람이 랜딩을 읽는 동안

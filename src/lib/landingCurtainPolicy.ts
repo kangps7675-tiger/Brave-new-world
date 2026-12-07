@@ -1,28 +1,22 @@
 /**
  * 랜딩 막(LandingCurtain)을 띄울지 정하는 정책 — 순수 함수로 분리해 테스트한다.
  *
- * ── 왜 바꾸나 ──────────────────────────────────────────────────────
- * 예전 규칙은 "처음이든 매번이든 무조건 띄운다"였다(2026-10-20 결정). 지구본만
- * 보면 반짝이는 게 무슨 뜻인지 모르니 한 번은 읽게 하자는 뜻이었는데, 그 "한 번"이
- * 매번이 되면서 두 사람에게 값을 치르게 했다:
+ * ── 지금 규칙 (2026-12-07) ─────────────────────────────────────────
+ * 첫 화면 랜딩은 **매번** 띄운다. 재접속해도 같은 소개를 다시 보여 준다(필성 님 요청).
+ * #504에서 넣었던 "재방문자는 막을 건너뛴다"를 걷었다 — 브라우저가 기억하는지와
+ * 무관하게, 평범한 `/`로 오면 소개가 먼저다.
  *
- *  1. **공유 링크로 온 사람** — 카카오톡으로 장면(?scene=1&lat=…)이나 사건 파일
- *     링크를 받아 눌렀는데, 보려던 장면 대신 소개 페이지가 먼저 덮인다. 보내 준
- *     사람이 이미 "이걸 봐"라고 말한 뒤라 설명이 한 번 더 필요 없다.
- *  2. **다시 온 사람** — 어제 지구본을 봤고 브라우저도 기억하는데, 새 탭마다
- *     같은 막을 다시 걷어야 한다.
+ * 다만 **공유·딥링크로 온 사람**에게는 막을 세우지 않는다. 받은 링크가 가리키는
+ * 장면·사건이 소개 페이지보다 먼저다.
  *
- * ── 규칙 ─────────────────────────────────────────────────────────
  *  - `?landing=0`            → 띄우지 않음 (개발·점검용 스위치, 그대로 유지)
  *  - `?landing=1`            → 반드시 띄움 (첫 방문 화면을 다시 보고 싶을 때의 문)
  *  - `/landing`              → 이 판단을 쓰지 않음 (독립 랜딩은 그 자체가 랜딩)
  *  - 공유·딥링크             → 띄우지 않음
- *  - 재방문(GLOBE_VISITED_KEY) → 띄우지 않음
- *  - 그 밖의 첫 방문 `/`      → 띄움
+ *  - 그 밖의 `/` 방문        → 띄움 (첫 방문이든 재방문이든)
  *
- * 재방문 표시는 "지구본에 들어갔다"는 사실 하나로만 남긴다 — 막을 걷었거나,
- * 공유 링크로 막을 건너뛰고 바로 지구본을 봤거나. 그래서 다음에 평범한 `/`로
- * 오면 소개는 이미 본 것으로 친다.
+ * 재방문 표시(`GLOBE_VISITED_KEY`)는 지구본에 들어갔다는 기록으로만 남긴다 —
+ * 지금은 막 표시를 가르지 않는다(정책 판정에서 빼 둔다).
  *
  * SSR 안전: 이 모듈은 window·localStorage에 닿지 않는다. 실제 값은
  * `landingCurtainDecision()`이 마운트 뒤에 읽고, 그 전에는 아무것도 그리지 않는다
@@ -69,8 +63,8 @@ export type LandingCurtainInput = {
   pathname: string;
   search: string;
   hash: string;
-  /** 이 브라우저가 지구본에 들어간 적 있는가 (GLOBE_VISITED_KEY) */
-  returningVisitor: boolean;
+  /** 이 브라우저가 지구본에 들어간 적 있는가 (GLOBE_VISITED_KEY) — 지금은 막 표시를 가르지 않는다 */
+  returningVisitor?: boolean;
 };
 
 /** getItem/setItem만 있으면 된다 — 테스트에서 Map을 감싼 가짜 저장소를 넣는다. */
@@ -159,7 +153,8 @@ export function decideLandingCurtain(input: LandingCurtainInput): LandingCurtain
   if (flag === "1") return { show: true, reason: "forced" };
 
   if (isSharedDeepLink(input)) return { show: false, reason: "shared-link" };
-  if (input.returningVisitor) return { show: false, reason: "returning" };
+  // 재방문자에게도 막을 띄운다 (2026-12-07) — 이유만 따로 남기고 표시는 같다.
+  if (input.returningVisitor) return { show: true, reason: "returning" };
   return { show: true, reason: "first-visit" };
 }
 
