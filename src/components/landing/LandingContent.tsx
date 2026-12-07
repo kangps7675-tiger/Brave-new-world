@@ -16,6 +16,7 @@ import {
 } from "@/components/landing/LandingMotion";
 import { Grain, Magnetic, MegaMarquee, StraitRail } from "@/components/landing/LandingHip";
 import { LandingFrontPage } from "@/components/landing/LandingFrontPage";
+import { LandingLiveCaseCard } from "@/components/landing/LandingLiveCaseCard";
 import { ExtraEdition } from "@/components/landing/LandingExtra";
 import { LandingSignup } from "@/components/landing/LandingSignup";
 import { LandingLanguageNav } from "@/components/landing/LandingLanguageNav";
@@ -122,7 +123,17 @@ const READ_CARDS: { title: string; body: string; mark: ReactNode }[] = [
   },
 ];
 
-export function LandingContent({ renderEnter = defaultEnter }: { renderEnter?: (place: EnterPlace) => ReactNode }) {
+export function LandingContent({
+  renderEnter = defaultEnter,
+  renderCaseOpen,
+}: {
+  renderEnter?: (place: EnterPlace) => ReactNode;
+  /**
+   * 「오늘의 대표 사건」 카드의 첫 버튼. 첫 화면 막(커튼)에서는 같은 자리에서
+   * 막을 걷어야 하므로 버튼을 부모가 갈아 끼운다. 없으면 지구본 링크.
+   */
+  renderCaseOpen?: (className: string, children: ReactNode) => ReactNode;
+}) {
   const lang = useLandingLanguage();
   const copy = landingCopy(lang);
   useEffect(() => {
@@ -166,7 +177,7 @@ export function LandingContent({ renderEnter = defaultEnter }: { renderEnter?: (
       {/* HERO */}
       <section id="top" className="relative overflow-hidden">
         <HeroBackdrop />
-        <div className={`${WRAP} relative flex flex-wrap items-center gap-x-12 gap-y-10 pb-20 pt-14`}>
+        <div className={`${WRAP} relative flex flex-wrap items-center gap-x-12 gap-y-10 pb-16 pt-10 sm:pb-20 sm:pt-14`}>
         <div className="min-w-0 flex-[1.1_1_480px]">
           <p className={EYEBROW}>{copy.heroEyebrow}</p>
           <h1 className="mb-0 mt-5 uppercase text-[clamp(38px,4.6vw,64px)] font-bold leading-[1.14] tracking-[-0.035em] text-white">
@@ -193,6 +204,8 @@ export function LandingContent({ renderEnter = defaultEnter }: { renderEnter?: (
               {copy.heroRead}
             </a>
           </div>
+          {/* 오늘 실제로 교차검증이 끝난 사건 한 장 — 지구본 로딩을 기다리지 않고 바로 읽는다 */}
+          <LandingLiveCaseCard renderOpen={renderCaseOpen} />
           <p className={`mt-4 text-sm ${MUTED}`}>{copy.heroBeta}</p>
         </div>
 
