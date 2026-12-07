@@ -56,6 +56,8 @@ describe("POST /api/official-docs/brief", () => {
   beforeEach(async () => {
     vi.resetModules();
     callClaudeMessages.mockReset();
+    const cache = await import("@/lib/officialDocs/briefCache");
+    cache.resetDocBriefCacheForTests();
     const stub = await import("@/lib/apiStubMode");
     vi.mocked(stub.isApiStubMode).mockReturnValue(false);
     process.env.ANTHROPIC_API_KEY = "sk-ant-test-key";

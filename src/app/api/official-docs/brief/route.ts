@@ -16,46 +16,13 @@ import {
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import { buildDocBriefSystem, buildDocBriefUser } from "@/lib/llm/docBriefPrompt";
-import {
-  parseDocBriefText,
-  sanitizeBriefRequest,
-  type DocBrief,
-  type DocBriefResponse,
-} from "@/lib/officialDocs/docBrief";
+import { parseDocBriefText, sanitizeBriefRequest, type DocBriefResponse } from "@/lib/officialDocs/docBrief";
+import { briefCacheKey, getCachedBrief, setCachedBrief } from "@/lib/officialDocs/briefCache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 같은 문서를 다시 열어도 12시간은 같은 칸이 되게 해 중복 과금을 막는다 */
-const CACHE_TTL_MS = 12 * 60 * 60_000;
-const CACHE_MAX = 300;
 const MAX_BODY_BYTES = 32 * 1024;
-
-type CacheRow = { at: number; brief: DocBrief; model: string };
-
-/** Map 삽입 순서를 LRU로 쓴다. */
-const briefCache = new Map<string, CacheRow>();
-
-function cacheGet(key: string): CacheRow | null {
-  const row = briefCache.get(key);
-  if (!row) return null;
-  if (Date.now() - row.at >= CACHE_TTL_MS) {
-    briefCache.delete(key);
-    return null;
-  }
-  briefCache.delete(key);
-  briefCache.set(key, row);
-  return row;
-}
-
-function cacheSet(key: string, brief: DocBrief, model: string): void {
-  briefCache.set(key, { at: Date.now(), brief, model });
-  while (briefCache.size > CACHE_MAX) {
-    const oldest = briefCache.keys().next().value;
-    if (oldest == null) break;
-    briefCache.delete(oldest);
-  }
-}
 
 function noStore(body: DocBriefResponse, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -91,8 +58,8 @@ export async function POST(request: NextRequest) {
 
   if (isApiStubMode()) return ruleFallback("stub");
 
-  const key = `${lang}|${input.sourceId}`;
-  const cached = cacheGet(key);
+  const key = briefCacheKey(lang, input.sourceId);
+  const cached = getCachedBrief(key);
   if (cached) {
     return noStore({ ok: true, source: "cache", brief: cached.brief, model: cached.model });
   }
@@ -122,11 +89,6 @@ export async function POST(request: NextRequest) {
   const brief = parseDocBriefText(result.text);
   if (!brief) return ruleFallback("invalid-response");
 
-  cacheSet(key, brief, result.model);
+  setCachedBrief(key, brief, result.model);
   return noStore({ ok: true, source: "claude", brief, model: result.model });
-}
-
-/** vitest 전용 */
-export function __resetDocBriefCacheForTests(): void {
-  briefCache.clear();
 }
