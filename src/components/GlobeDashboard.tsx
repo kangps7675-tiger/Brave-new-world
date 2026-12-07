@@ -570,8 +570,11 @@ const DAILY_RANK_PANEL_KEY = "cv-daily-rank-panel-open";
 /**
  * 마커에서 마우스가 벗어난 뒤 호버 미리보기 콜아웃을 닫기까지의 유예(ms).
  * 0이면 옆 마커로 옮겨 갈 때 콜아웃이 깜빡이고, 너무 길면 마우스를 내려도 남아 있다.
+ * 콜아웃은 마커 위에 붙어 있어 마커→콜아웃 사이를 지나는 동안 마우스가 잠깐 빈 지도를
+ * 지난다. 그 몇백 ms에 닫히면 콜아웃 안의 버튼을 누를 수 없다. 손이 닿을 만큼(1.2초) 두되,
+ * 콜아웃 위에 머무는 동안에는 타이머를 멈춘다.
  */
-const HOVER_CALLOUT_CLOSE_MS = 450;
+const HOVER_CALLOUT_CLOSE_MS = 1200;
 
 
 export function GlobeDashboard({
@@ -2394,10 +2397,18 @@ export function GlobeDashboard({
     setPromotingItemId,
   });
 
+  /** 호버 미리보기 콜아웃의 수명 — 콜아웃이 바뀌거나 닫힐 때 같이 초기화한다 */
+  const hoverPreviewIdRef = useRef<string | null>(null);
+  const hoverPreviewTimerRef = useRef<number | null>(null);
+  /** 마우스(또는 키보드 초점)가 지금 콜아웃 안에 있는지 — 있는 동안에는 절대 닫지 않는다 */
+  const hoverCalloutHeldRef = useRef(false);
+
   /** 양피지를 닫은 뒤 사건 좌표에 남는 콜아웃 */
   const [eventCallout, setEventCallout] = useState<EventCallout | null>(null);
   const openEventCallout = useCallback(
     (c: EventCallout) => {
+      // 새 콜아웃은 이전 카드의 호버 상태를 물려받지 않는다
+      hoverCalloutHeldRef.current = false;
       // 지도 콜아웃에도 사건 파일과 같은 확인 상태 배지를 단다(독립 매체 수 판정).
       const row = liveDeskItems.find((x) => x.id === c.id);
       const decorated = row ? { ...c, status: flashVerdictFor(row, deskNewsPool).info.verdict } : c;
@@ -2417,14 +2428,16 @@ export function GlobeDashboard({
     },
     [deskNewsPool, labelLanguage, liveDeskItems],
   );
-  const dismissEventCallout = useCallback(() => setEventCallout(null), []);
+  const dismissEventCallout = useCallback(() => {
+    hoverCalloutHeldRef.current = false;
+    hoverPreviewIdRef.current = null;
+    setEventCallout(null);
+  }, []);
 
   /**
    * 마커 호버 미리보기 콜아웃 — 마커를 벗어나면 잠시 뒤 스스로 닫힌다.
    * 그 사이 콜아웃 위로 마우스가 옮겨 가면(콜아웃을 누르러 가는 길) 닫기를 미룬다.
    */
-  const hoverPreviewIdRef = useRef<string | null>(null);
-  const hoverPreviewTimerRef = useRef<number | null>(null);
   const cancelHoverPreviewClose = useCallback(() => {
     if (hoverPreviewTimerRef.current != null) {
       window.clearTimeout(hoverPreviewTimerRef.current);
@@ -2432,9 +2445,15 @@ export function GlobeDashboard({
     }
   }, []);
   const scheduleHoverPreviewClose = useCallback(() => {
+    // 마커에서 손을 떼고 콜아웃 위로 옮겨 간 경우 — 유예를 걸지 않는다.
+    // 콜아웃을 벗어났을 때(onEventCalloutHover(false)) 새로 건다.
+    if (hoverCalloutHeldRef.current) return;
+    if (hoverPreviewIdRef.current == null) return;
     cancelHoverPreviewClose();
     hoverPreviewTimerRef.current = window.setTimeout(() => {
       hoverPreviewTimerRef.current = null;
+      // 타이머가 도는 사이 콜아웃 안으로 들어왔으면 그대로 둔다
+      if (hoverCalloutHeldRef.current) return;
       const id = hoverPreviewIdRef.current;
       hoverPreviewIdRef.current = null;
       if (id == null) return;
@@ -2457,6 +2476,11 @@ export function GlobeDashboard({
 
   /** 선박 사건 스택 → 큰 양피지 */
   const [stackParchmentId, setStackParchmentId] = useState<string | null>(null);
+  /**
+   * 속보 수신함(목록)만 열어 둔 상태. 사건 파일에서 「목록으로」를 누르면 사건 선택은 풀고
+   * 수신함은 남긴다 — 지구본 옆에 목록이 그대로 보이게.
+   */
+  const [deskInboxOpen, setDeskInboxOpen] = useState(false);
 
   /** 촛불(공습 불꽃)을 누르면 사건 설명이 큰 양피지로 */
   const [strikeParchmentId, setStrikeParchmentId] = useState<string | null>(null);
@@ -2523,8 +2547,8 @@ export function GlobeDashboard({
     }
     if (busy) return;
     for (const i of fresh) seen.add(i.id);
-    setStackSelectedId(newest.id);
-    setStackParchmentId(newest.id);
+    // 새 피격은 화면을 빼앗지 않는다 — 오른쪽 수신함에 카드로 쌓이게 하고, 누르면 브리핑이 열린다.
+    setDeskInboxOpen(true);
   }, [
     breakingFlash,
     frontParchmentIndex,
@@ -6030,6 +6054,7 @@ export function GlobeDashboard({
   const selectDeskItem = (id: string) => {
     setStackParchmentId(id);
     setFrontParchmentIndex(null);
+    setDeskInboxOpen(true);
     setStackSelectedId(id);
     markLiveuaRead(id);
     // 누를 때마다 그 지역으로 — 다른 속보를 누르기 전까지 거기 머문다
@@ -6058,6 +6083,7 @@ export function GlobeDashboard({
     if (!isPhoneUi) {
       setStackParchmentId(null);
       setFrontParchmentIndex(null);
+      setDeskInboxOpen(true);
     }
   };
   /**
@@ -6233,8 +6259,9 @@ export function GlobeDashboard({
     onOpenEventCallout: openDossierFromCallout,
     // 콜아웃 위로 마우스가 올라가면 닫기를 미룬다 — 호버 미리보기를 눌러 사건 파일로 갈 수 있게
     onEventCalloutHover: (hovering: boolean) => {
+      hoverCalloutHeldRef.current = hovering;
       if (hovering) cancelHoverPreviewClose();
-      else if (hoverPreviewIdRef.current != null) scheduleHoverPreviewClose();
+      else scheduleHoverPreviewClose();
     },
     // 클릭은 콜아웃 단계를 건너뛰고 곧바로 양피지 사건 파일을 연다. 사건 파일에 없는 불꽃만 기존 큰 양피지로.
     onLiveuaStrikeClick: (item: unknown) => {
@@ -6800,8 +6827,8 @@ export function GlobeDashboard({
         <div
           className={`pointer-events-none fixed ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "right-3 flex flex-col gap-2"} ${zc("mapControl")} ${
             isPhoneUi ? "" : "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none"
-          } ${!isPhoneUi && deskOpenId != null ? "translate-x-[calc(100%+1.5rem)] opacity-0 [&_*]:!pointer-events-none" : ""}`}
-          aria-hidden={!isPhoneUi && deskOpenId != null ? true : undefined}
+          } ${!isPhoneUi && (deskOpenId != null || deskInboxOpen) ? "translate-x-[calc(100%+1.5rem)] opacity-0 [&_*]:!pointer-events-none" : ""}`}
+          aria-hidden={!isPhoneUi && (deskOpenId != null || deskInboxOpen) ? true : undefined}
           style={
             isPhoneUi
               ? {
@@ -6909,7 +6936,7 @@ export function GlobeDashboard({
             })()
           : null}
 
-        {!landingCurtainActive && deskOpenId != null ? (
+        {!landingCurtainActive && (deskOpenId != null || deskInboxOpen) ? (
           <LiveFlashDesk
             collapseOnAction={isPhoneUi}
             newsPool={deskNewsPool}
@@ -6918,10 +6945,17 @@ export function GlobeDashboard({
             shipIds={liveDeskShipIds}
             selectedId={deskOpenId}
             onSelect={selectDeskItem}
+            // 사건 파일의 「목록으로」 — 사건 선택만 풀고 수신함은 남긴다
+            onBackToInbox={() => {
+              setStackParchmentId(null);
+              setFrontParchmentIndex(null);
+              setDeskInboxOpen(true);
+            }}
             onClose={() => {
               setStackParchmentId(null);
               setFrontParchmentIndex(null);
               setPinnedDeskItem(null);
+              setDeskInboxOpen(false);
             }}
             vessels={aisVessels}
             fires={firmsFires}
