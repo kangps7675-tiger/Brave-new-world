@@ -34,6 +34,7 @@ import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
+import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -241,6 +242,108 @@ function RowPreview({ row, en }: { row: DossierRow; en: boolean }) {
             : "주소만 확인된 칸입니다. 본문은 원문에 있습니다."}
       </p>
     </div>
+  );
+}
+
+/**
+ * 위성 관측 — 사건 전/후 공개 위성사진.
+ *
+ * NASA GIBS Worldview Snapshots(퍼블릭 도메인, 키 없음)의 하루 한 장 트루컬러를
+ * 같은 상자·같은 크기로 두 장 놓는다. 250–500m라 큰 변화만 보이므로 그 한계를 그림 옆에
+ * 그대로 적고, 10m 확대는 Copernicus Browser로 넘긴다. 그 날 장면이 없거나 막히면
+ * 깨진 아이콘 대신 "이 날짜 영상이 없습니다"를 남긴다 — 없는 것을 있는 듯 그리지 않는다.
+ * 좌표가 없거나 시각을 읽을 수 없는 사건은 이 칸 자체를 열지 않는다.
+ */
+function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
+  const snap = useMemo(
+    () => buildSatelliteSnapshots({ lat: item.lat, lng: item.lng, occurredAt: item.at }),
+    [item.lat, item.lng, item.at],
+  );
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  if (!snap.ok) return null;
+
+  const frames = [
+    { key: "before", label: en ? "Before" : "전", date: snap.beforeDate, url: snap.beforeUrl },
+    { key: "after", label: en ? "After" : "후", date: snap.afterDate, url: snap.afterUrl },
+  ];
+
+  return (
+    <section aria-label={en ? "Satellite view, before and after" : "위성 관측 (전 / 후 비교)"} data-dossier-satellite>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+          {en ? "Satellite · before / after" : "위성 관측 · 전 / 후"}
+        </h3>
+        <span className="text-micro" style={{ color: MUTED }}>
+          {en ? "250–500 m" : "250–500m"}
+        </span>
+      </div>
+
+      {snap.dailyTrueColorAvailable ? (
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          {frames.map((frame) => (
+            <figure key={frame.key}>
+              <div className="overflow-hidden rounded-sm border" style={{ borderColor: RULE, background: "#E4DACA" }}>
+                {failed[frame.key] ? (
+                  <div className="flex aspect-square items-center justify-center px-2" data-dossier-satellite-missing>
+                    <span className="text-center text-micro leading-snug" style={{ color: MUTED }}>
+                      {en ? "No image for this day." : "이 날짜 영상이 없습니다."}
+                    </span>
+                  </div>
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={frame.url}
+                    alt={
+                      en
+                        ? `${frame.label} satellite image, ${frame.date}`
+                        : `${frame.label} 위성 영상 ${frame.date}`
+                    }
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailed((cur) => ({ ...cur, [frame.key]: true }))}
+                    className="aspect-square w-full object-contain"
+                  />
+                )}
+              </div>
+              <figcaption className="mt-1 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
+                <span className="font-semibold" style={{ color: INK }}>
+                  {frame.label}
+                </span>
+                {` · ${frame.date}`}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-1 rounded-sm border border-dashed px-2 py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
+          {en
+            ? "Daily true-colour imagery starts in 2000 — this event predates it."
+            : "일별 트루컬러 영상은 2000년부터 있습니다 — 이 사건은 그보다 앞섭니다."}
+        </p>
+      )}
+
+      <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+        {satelliteLimits(en ? "en" : "ko")}
+      </p>
+
+      <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-micro">
+        <a
+          href={snap.copernicusUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold underline decoration-1 underline-offset-2"
+          style={{ color: INK }}
+        >
+          {en ? "Sentinel-2 at 10 m · Copernicus Browser ↗" : "센티널-2 · 10m 확대해 보기 ↗"}
+        </a>
+        <span style={{ color: MUTED }}>
+          {en ? "high resolution, checked by hand — not a verdict" : "고해상도 직접 확인용 · 판정 아님"}
+        </span>
+      </p>
+      <p className="mt-0.5 text-micro leading-relaxed" style={{ color: MUTED }}>
+        {snap.attribution} · {snap.copernicusAttribution}
+      </p>
+    </section>
   );
 }
 
@@ -608,6 +711,9 @@ export function ParchmentDossier({
             </div>
           )}
         </section>
+
+        {/* 위성 관측 — 사건 전/후. 사진·영상 칸 바로 뒤에 두어 그림이 한자리에 모이게 한다. */}
+        <SatelliteBeforeAfter item={item} en={en} />
 
         {/* 확인할 문장 — 출처가 쓴 그대로 */}
         <section aria-label={en ? "The claim being checked" : "확인 대상 주장"} data-dossier-claim>
