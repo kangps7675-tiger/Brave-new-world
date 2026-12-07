@@ -6869,10 +6869,6 @@ export function GlobeDashboard({
                 }
           }
         >
-          {/* 내 나라에 닿는 것 — 우측 컨트롤 맨 위에서 나라 하나를 펼친다 */}
-          {!landingCurtainActive && deskOpenId == null ? (
-            <CountryImpactPanel lang={labelLanguage} onFocus={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)} />
-          ) : null}
           {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다 */}
           {!landingCurtainActive && !(deskInboxOpen && deskOpenId == null) ? (
             <DeskInboxToggle
@@ -6955,6 +6951,11 @@ export function GlobeDashboard({
 
 
 
+
+        {/* 내 나라에 닿는 것 — 오른쪽 컨트롤 묶음 밖에 둔다. 묶음은 상단 바·수신함에 가려 클릭이 막힌다 */}
+        {!landingCurtainActive && deskOpenId == null ? (
+          <CountryImpactPanel lang={labelLanguage} onFocus={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)} />
+        ) : null}
 
         {strikeParchmentId != null
           ? (() => {

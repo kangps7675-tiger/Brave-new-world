@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCountryBriefData } from "@/hooks/useCountryBriefData";
 import { usePhoneUi } from "@/hooks/usePhoneUi";
@@ -32,12 +32,23 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
   const [mounted, setMounted] = useState(false);
   /** 방문자가 직접 고른 뒤에는 서버가 알려 준 나라로 덮어쓰지 않는다 */
   const [pickedByUser, setPickedByUser] = useState(false);
+  /** 창을 닫을 때 지구본을 옮길 자리 — 나라를 고를 때마다 지구본을 날리면 창 뒤에서 화면이 버벅인다 */
+  const pendingFocusRef = useRef<{ lat: number; lng: number; altitude: number } | null>(null);
   const [country, setCountry] = useState<CountryCode>(() => {
     if (typeof navigator === "undefined") return lang === "en" ? "US" : "KR";
     const languages = navigator.languages?.length ? [...navigator.languages] : [navigator.language];
     return resolveInitialCountry({ languages, lang });
   });
   const { brief, loading, failed } = useCountryBriefData(country, lang, open);
+
+  /** 창을 닫으면서, 고른 나라가 있으면 지구본을 그 나라로 옮긴다.
+   *  나라를 고를 때마다 지구본을 날리면 창 뒤에서 화면이 버벅이므로 닫을 때 한 번만 옮긴다. */
+  const close = useCallback(() => {
+    setOpen(false);
+    const focus = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    if (focus) onFocus?.(focus.lat, focus.lng, focus.altitude);
+  }, [onFocus]);
 
   useEffect(() => setMounted(true), []);
 
@@ -62,11 +73,11 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, close]);
 
   if (!open) {
     return (
@@ -74,7 +85,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         type="button"
         onClick={() => setOpen(true)}
         data-country-impact-open
-        className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-500/10"
+        className={`pointer-events-auto fixed bottom-[7.5rem] left-3 flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-500/10 ${zc("mapControl")}`}
         aria-label={en ? "Open what reaches your country" : "내 나라에 닿는 것 열기"}
       >
         <span aria-hidden className="text-amber-200/70">
@@ -93,8 +104,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
   const pick = (code: CountryCode) => {
     setPickedByUser(true);
     setCountry(code);
-    const focus = COUNTRY_PROFILE_BY_CODE[code].focus;
-    onFocus?.(focus.lat, focus.lng, focus.altitude);
+    pendingFocusRef.current = COUNTRY_PROFILE_BY_CODE[code].focus;
   };
 
   // 지구본 컨트롤 묶음은 사건 파일이 열리면 통째로 밀려난다. 이 칸은 그 영향을 받지 않도록 body에 붙인다.
@@ -102,7 +112,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
     <>
       <div
         className={`pointer-events-auto fixed inset-0 bg-black/35 backdrop-blur-[1px] ${zc("panelScrim")}`}
-        onClick={() => setOpen(false)}
+        onClick={close}
         aria-hidden
       />
       <aside
@@ -126,7 +136,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
           <button
             type="button"
             autoFocus
-            onClick={() => setOpen(false)}
+            onClick={close}
             aria-label={en ? "Close" : "닫기"}
             className="rounded px-2 text-amber-100/80 hover:bg-amber-500/20"
           >
