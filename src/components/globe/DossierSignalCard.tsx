@@ -177,26 +177,24 @@ export function DossierSignalCard({ en, item, fires, navarea, countries }: Dossi
         </ul>
       ) : null}
 
-      <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED, opacity: 0.85 }}>
-        {signals.matched ? (
-          <>
-            {en
-              ? "Signals are other observations at the same place and time — not a cause, not a verdict."
-              : "신호는 같은 자리·같은 때에 다른 관측이 있었다는 뜻입니다 — 원인도, 판정도 아닙니다."}
-            {signals.heat
-              ? en
-                ? " FIRMS heat can be any fire."
-                : " FIRMS 열원은 화재일 수도 있습니다."
-              : ""}
-            {signals.navarea.length > 0
-              ? en
-                ? " NAVAREA warnings are in force now, not necessarily new."
-                : " 항행경보는 지금 발효 중인 것이지 새로 난 것만은 아닙니다."
-              : ""}
-            {signals.outages.length > 0 ? ` ${IODA_ATTRIBUTION}.` : ""}
-          </>
-        ) : null}
-      </p>
+      {signals.matched ? (
+        <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED, opacity: 0.85 }}>
+          {en
+            ? "Signals are other observations at the same place and time — not a cause, not a verdict."
+            : "신호는 같은 자리·같은 때에 다른 관측이 있었다는 뜻입니다 — 원인도, 판정도 아닙니다."}
+          {signals.heat
+            ? en
+              ? " FIRMS heat can be any fire."
+              : " FIRMS 열원은 화재일 수도 있습니다."
+            : ""}
+          {signals.navarea.length > 0
+            ? en
+              ? " NAVAREA warnings are in force now, not necessarily new."
+              : " 항행경보는 지금 발효 중인 것이지 새로 난 것만은 아닙니다."
+            : ""}
+          {signals.outages.length > 0 ? ` ${IODA_ATTRIBUTION}.` : ""}
+        </p>
+      ) : null}
     </section>
   );
 }
