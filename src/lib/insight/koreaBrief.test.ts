@@ -3,7 +3,7 @@ import { isUsableForCard, linkEntry } from "@/data/koreaLinkMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { PRESCRIPTIVE } from "./koreaCard";
-import { FRESH_NEWS_MS, RECENT_DOC_MS, IMPLICATIONS, ageLabel, buildKoreaBrief, implicationRefs } from "./koreaBrief";
+import { FRESH_NEWS_MS, NEWS_PER_SECTION, RECENT_DOC_MS, IMPLICATIONS, ageLabel, buildKoreaBrief, implicationRefs } from "./koreaBrief";
 
 const NOW = Date.parse("2026-12-06T12:00:00Z");
 const hAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
@@ -100,13 +100,13 @@ describe("확인처 링크", () => {
     for (const x of all) expect(/^https?:\/\//.test(x.link)).toBe(true);
   });
 
-  it("같은 제목·같은 주소는 한 번만, 한 전선에 5건까지", () => {
-    const rows = Array.from({ length: 8 }, (_, i) => news({ id: `n${i}`, title: `distinct headline ${i}`, link: `https://news.test/${i}`, pubDate: hAgo(i + 1) }));
+  it("같은 제목·같은 주소는 한 번만, 한 전선에 10건까지", () => {
+    const rows = Array.from({ length: 14 }, (_, i) => news({ id: `n${i}`, title: `distinct headline ${i}`, link: `https://news.test/${i}`, pubDate: hAgo(i + 1) }));
     rows.push(news({ id: "dup", title: "Distinct   Headline 0!", link: "https://news.test/dup", pubDate: hAgo(0.5) }));
     const b = buildKoreaBrief({ news: rows, docs: [], now: NOW });
     const mid = b.sections.find((s) => s.id === "middle-east")!;
-    expect(mid.news).toHaveLength(5);
-    expect(new Set(mid.news.map((n) => n.title.toLowerCase().replace(/[^a-z0-9]/g, ""))).size).toBe(5);
+    expect(mid.news).toHaveLength(NEWS_PER_SECTION);
+    expect(new Set(mid.news.map((n) => n.title.toLowerCase().replace(/[^a-z0-9]/g, ""))).size).toBe(NEWS_PER_SECTION);
   });
 
   it("문서는 찍어 둔 첫 화면·보관 원본이 있을 때만 그 주소를 단다", () => {

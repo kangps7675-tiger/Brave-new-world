@@ -189,5 +189,11 @@ export const EMAIL_CSS = `<style>
 /** EMAIL_CSS가 실제로 잡는 이름만 class를 붙인다(용량 절약 — Gmail은 약 102KB에서 메일을 자른다) */
 const CLASSED = new Set([...EMAIL_CSS.matchAll(/\.cv-([A-Za-z0-9]+)/g)].map((m) => m[1]));
 
+/** Gmail이 메일 본문을 자르는 약 102KB보다 조금 아래 — 이 선을 넘으면 뒤에서부터 근거를 덜어 낸다 */
+export const MAIL_BYTES_MAX = 96_000;
+
+/** 메일 본문의 UTF-8 바이트 수(글자 수가 아니다 — 한글은 한 글자가 3바이트다) */
+export const mailBytes = (html: string): number => new TextEncoder().encode(html).length;
+
 /** 인라인 스타일을 붙이고, 보조 CSS가 잡는 이름이면 class도 같이 붙인다: a("card") → class="cv-card" style="…" */
 export const a = (name: StyleName): string => (CLASSED.has(name) ? `class="cv-${name}" style="${S[name]}"` : `style="${S[name]}"`);

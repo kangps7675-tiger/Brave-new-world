@@ -516,7 +516,8 @@ export type ClaimMatrixResponse = {
   model?: string;
 };
 
-const MAX_ARTICLES = 8;
+/** 사건 파일의 근거 보도 상한(`match.ts`의 MAX_ARTICLES=12와 같은 수) — 쟁점 표가 근거를 넓게 받는다 */
+const MAX_ARTICLES = 12;
 const MAX_DOCS = 6;
 const MAX_SIGNALS = 3;
 

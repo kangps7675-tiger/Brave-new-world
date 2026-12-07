@@ -29,8 +29,32 @@ export type GlobalBriefEmailOpts = {
   now?: number;
 };
 
-/** 한국 판과 같은 길이 상한(Gmail 102KB) */
-const MAX = { news: 3, docs: 3, diplomacy: 4 } as const;
+/**
+ * 한국 판과 같은 길이 상한(Gmail 102KB) — 근거 기사를 예전 3건에서 10건으로 넓혔다.
+ * 카드 한 장은 인라인 스타일 때문에 1KB가 넘으므로 앞쪽 몇 건만 카드로, 나머지는 한 줄 링크로 싣는다(한국 판과 같은 규칙).
+ */
+export type GlobalMailLimits = {
+  news: number;
+  docs: number;
+  diplomacy: number;
+  fullCards: number;
+  fullDocCards: number;
+  fullDipCards: number;
+  photos: number;
+};
+
+export const GLOBAL_MAX: GlobalMailLimits = { news: 10, docs: 5, diplomacy: 8, fullCards: 4, fullDocCards: 2, fullDipCards: 3, photos: 2 };
+
+/** 길이가 넘칠 때 차례로 줄여 보는 단계 — 앞의 근거는 남고 뒤의 것부터 줄어든다(한국 판과 같은 방식) */
+export const GLOBAL_FIT: readonly GlobalMailLimits[] = [
+  GLOBAL_MAX,
+  { ...GLOBAL_MAX, news: 8, docs: 4, diplomacy: 6, fullCards: 3, fullDipCards: 2 },
+  { ...GLOBAL_MAX, news: 6, docs: 3, diplomacy: 5, fullCards: 3, fullDipCards: 2 },
+  { ...GLOBAL_MAX, news: 4, docs: 2, diplomacy: 3, fullCards: 3, fullDocCards: 1, fullDipCards: 1 },
+  { ...GLOBAL_MAX, news: 3, docs: 2, diplomacy: 3, fullCards: 2, fullDocCards: 1, fullDipCards: 1 },
+];
+
+const MAX = GLOBAL_MAX;
 
 /** 분야 이름의 영어 판 — 한국어 제목을 옮기지 않고, 같은 분야를 영어로 부른다 */
 export const SECTION_EN: Record<BriefSectionId, { title: string; subtitle: string; short: string }> = {
@@ -84,6 +108,14 @@ function sectionHead(num: number, title: string, subtitle: string): string {
   return `<h2 ${a("h2")}><span ${a("num")}>${num}</span>${esc(title)} <span ${a("h2sub")}>${esc(subtitle)}</span></h2>`;
 }
 
+/** 카드 대신 한 줄 — 근거 기사 수는 넓히되 메일이 Gmail에서 잘리지 않게 */
+function tailRow(href: string, title: string, meta: string): Block {
+  return {
+    text: `- ${title} (${meta}) ${href}`,
+    html: `<p ${a("line")}><a href="${esc(href)}" ${a("sumLink")}>${esc(title)}</a> <span ${a("where")}>· ${esc(meta)}</span></p>`,
+  };
+}
+
 /** 기사 하나 — 사진·도메인·제목·원문 열기를 한 카드로. 제목은 원문 언어 그대로다 */
 function newsRow(n: BriefNews, images: Record<string, string>, now: number, withImage = true): Block {
   const meta = `${n.source} · ${ageEn(n.at, now)}`;
@@ -102,7 +134,8 @@ function newsRow(n: BriefNews, images: Record<string, string>, now: number, with
 function docRow(d: BriefDoc, base: string, images: Record<string, string>, now: number): Block {
   const photo = absUrl(base, d.photoUrl) ?? images[d.link];
   const file = absUrl(base, d.fileUrl);
-  const when = `${d.date} · ${ageEn(d.at, now)}`;
+  // 몇 해 전 조약·관보는 「배경(background)」으로 이름을 밝혀 오늘 문서와 섞이지 않게 한다
+  const when = `${d.date} · ${d.past ? "background · " : ""}${ageEn(d.at, now)}`;
   const g = normalizeGazetteUrl(d.link);
   const main = linkCard({
     href: g?.href ?? d.link,
@@ -128,9 +161,9 @@ function docRow(d: BriefDoc, base: string, images: Record<string, string>, now: 
 }
 
 /** 한 분야의 기록을 글로벌 시점에서 한 상자로 요약한다 — 새로 지어낸 판단 없이, 이 파일에 있는 사실만 */
-function globalRead(s: BriefSection, labels: { title: string; short: string }, now: number): Block | null {
-  const news = s.news.slice(0, MAX.news);
-  const docs = s.docs.slice(0, MAX.docs);
+function globalRead(s: BriefSection, labels: { title: string; short: string }, now: number, limits: GlobalMailLimits): Block | null {
+  const news = s.news.slice(0, limits.news);
+  const docs = s.docs.slice(0, limits.docs);
   if (news.length === 0 && docs.length === 0) return null;
   const sources = new Set(news.map((n) => n.source)).size;
   const newest = [...news].sort((x, y) => y.at - x.at)[0];
@@ -166,12 +199,12 @@ function globalRead(s: BriefSection, labels: { title: string; short: string }, n
   return { text: lines.map((l) => `  ${l}`).join("\n"), html: html.join("") };
 }
 
-function sectionBlock(s: BriefSection, num: number, opts: GlobalBriefEmailOpts, now: number): Block {
+function sectionBlock(s: BriefSection, num: number, opts: GlobalBriefEmailOpts, now: number, limits: GlobalMailLimits): Block {
   const images = opts.images ?? {};
   const labels = SECTION_EN[s.id];
   const text: string[] = [`■ ${num}. ${labels.title} — ${labels.subtitle}`];
   const html: string[] = [anchor(s.id), sectionHead(num, labels.title, labels.subtitle)];
-  const news = s.news.slice(0, MAX.news);
+  const news = s.news.slice(0, limits.news);
   const heroIdx = news.findIndex((n) => httpsUrl(n.imageUrl ?? images[n.link]));
   if (heroIdx >= 0) {
     const n = news[heroIdx]!;
@@ -185,16 +218,17 @@ function sectionBlock(s: BriefSection, num: number, opts: GlobalBriefEmailOpts, 
     html.push(`<p ${a("quiet")}>${esc(quiet)}</p>`);
   }
   news.forEach((n, i) => {
-    const row = newsRow(n, images, now, i !== heroIdx);
+    const row = i < limits.fullCards ? newsRow(n, images, now, i !== heroIdx && i < limits.photos) : tailRow(n.link, n.title, `${n.source} · ${ageEn(n.at, now)}`);
     text.push(row.text);
     html.push(row.html);
   });
-  for (const d of s.docs.slice(0, MAX.docs)) {
-    const row = docRow(d, opts.publicBase, images, now);
+  s.docs.slice(0, limits.docs).forEach((d, i) => {
+    const when = `${d.issuer} · ${d.past ? "background · " : ""}${d.date}`;
+    const row = i < limits.fullDocCards ? docRow(d, opts.publicBase, images, now) : tailRow(d.link, d.title, when);
     text.push(row.text);
     html.push(row.html);
-  }
-  const read = globalRead(s, labels, now);
+  });
+  const read = globalRead(s, labels, now, limits);
   if (read) {
     text.push(read.text);
     html.push(read.html);
@@ -236,7 +270,7 @@ function sectionLine(s: BriefSection, now: number): string {
  * 글로벌 영어 브리핑 본문(텍스트·HTML). 실을 내용이 없으면 null — 빈 메일을 보내지 않는다.
  * 들어오는 브리핑은 영어로 세운 것(buildKoreaBrief lang:"en")이어야 기사 제목이 영어로 나온다.
  */
-export function renderGlobalBriefEmail(input: KoreaBrief, opts: GlobalBriefEmailOpts): Block | null {
+export function renderGlobalBriefEmail(input: KoreaBrief, opts: GlobalBriefEmailOpts, limits: GlobalMailLimits = MAX): Block | null {
   const now = opts.now ?? input.generatedAt;
   const brief = briefForEmail(input, now);
   const active = brief.sections.filter((s) => s.active || s.news.length > 0 || s.docs.length > 0);
@@ -275,7 +309,7 @@ export function renderGlobalBriefEmail(input: KoreaBrief, opts: GlobalBriefEmail
   html.push(sum.html);
 
   for (const s of active) {
-    const b = sectionBlock(s, numOf(s.id), opts, now);
+    const b = sectionBlock(s, numOf(s.id), opts, now, limits);
     text.push("", b.text);
     html.push(b.html);
   }
@@ -283,8 +317,8 @@ export function renderGlobalBriefEmail(input: KoreaBrief, opts: GlobalBriefEmail
   const dnum = numOf("documents");
   text.push("", `■ ${dnum}. Official documents`);
   html.push(anchor("documents"), sectionHead(dnum, "Official documents", "Recent first, background included"));
-  const shown = new Set(active.flatMap((s) => s.docs.slice(0, MAX.docs).map((d) => d.id)));
-  const dipDocs = brief.diplomacy.docs.filter((d) => !shown.has(d.id)).slice(0, MAX.diplomacy);
+  const shown = new Set(active.flatMap((s) => s.docs.slice(0, limits.docs).map((d) => d.id)));
+  const dipDocs = brief.diplomacy.docs.filter((d) => !shown.has(d.id)).slice(0, limits.diplomacy);
   if (brief.diplomacy.docs.length === 0) {
     const quiet = "No official documents on file.";
     text.push(quiet);
@@ -294,11 +328,12 @@ export function renderGlobalBriefEmail(input: KoreaBrief, opts: GlobalBriefEmail
     text.push(quiet);
     html.push(`<p ${a("quiet")}>${esc(quiet)}</p>`);
   }
-  for (const d of dipDocs) {
-    const row = docRow(d, opts.publicBase, opts.images ?? {}, now);
+  dipDocs.forEach((d, i) => {
+    const when = `${d.issuer} · ${d.past ? "background · " : ""}${d.date}`;
+    const row = i < limits.fullDipCards ? docRow(d, opts.publicBase, opts.images ?? {}, now) : tailRow(d.link, d.title, when);
     text.push(row.text);
     html.push(row.html);
-  }
+  });
   html.push(toTop);
 
   const foot =

@@ -14,6 +14,7 @@ import {
   type UkmtoDigestRow,
 } from "../emailDigestPick";
 import { briefForEmail } from "./briefForEmail";
+import { mergeDocLists, recentDocsQuery, standingDocsQuery, STANDING_DOC_DAYS } from "../officialDocs/docWindows";
 import {
   buildLocalePlan,
   renderLocaleBriefMail,
@@ -139,6 +140,9 @@ async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs = 15_00
   return res.json();
 }
 
+/** 오늘 소식·최근 문서를 받는 창(일). 메일의 「새 소식」은 24시간이지만, 최근 며칠 문서까지 함께 본다 */
+export const BRIEF_DOC_DAYS = 90;
+
 /**
  * 사이트의 읽기 API에서 화면과 같은 뉴스·공식 문서를 받아 브리핑을 세운다.
  * 원천이 죽어 있으면 error만 남기고 brief=null — 부르는 쪽이 해상 요약으로 대신한다(메일을 통째로 건너뛰지 않는다).
@@ -151,15 +155,18 @@ async function loadDailyBrief(
   lang: DigestLang = "ko",
 ): Promise<BriefLoad> {
   try {
-    const [newsRaw, docsRaw] = await Promise.all([
+    const [newsRaw, docsRaw, standingRaw] = await Promise.all([
       fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl),
       // 소식은 24시간만 싣지만, 관보·근거법령은 오늘 사건의 배경으로 과거 문서도 쓴다 — 석 달치를 받아 온다.
-      fetchJson(`${base}/api/official-docs?days=90`, fetchImpl),
+      fetchJson(`${base}${recentDocsQuery(BRIEF_DOC_DAYS)}`, fetchImpl),
+      // 몇 해 전 조약·협정은 석 달 창 밖에 있다 — 갈래를 좁혀 10년 창에서 따로 받는다(실패해도 계속).
+      fetchJson(`${base}${standingDocsQuery()}`, fetchImpl).catch(() => ({ docs: [] })),
     ]);
     const news = newsFromPayload(newsRaw);
-    const docs = docsFromPayload(docsRaw);
+    const docs = mergeDocLists(docsFromPayload(docsRaw), docsFromPayload(standingRaw));
     const brief = buildBriefFromFeeds({ news, docs, now, lang });
-    return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: 90, max: 40 }), error: null };
+    // 1차 자료 목록도 10년 창으로 — 오래된 조약은 briefForEmail의 강한 관련성 판정을 통과할 때만 남는다
+    return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: STANDING_DOC_DAYS, max: 40 }), error: null };
   } catch (error) {
     return {
       brief: null,

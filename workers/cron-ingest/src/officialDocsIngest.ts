@@ -24,6 +24,11 @@ import { FILE_MAX_BYTES, RENDERED_FILE_TYPE, archiveSaveUrl, archiveUrlOf, fileK
 
 const UA = "Mozilla/5.0 (compatible; StraitDesk-Ingest/1.0; official-docs monitor)";
 const RETENTION_DAYS = 180;
+/**
+ * 오래 보관하는 갈래 — 조약·협정은 몇 해 전에 서 있는 규범이라 오늘 사건의 배경으로 다시 읽힌다(메일·사건 파일의 「과거 근거」).
+ * 일반 성명·보도자료는 저장 공간을 지키려고 180일이 지나면 지우지만, 조약은 지우지 않는다.
+ */
+const KEEP_FOREVER_KINDS = ["treaty"] as const;
 /** 상세 페이지로 연도를 확정하는 일본 외무성 항목: 새로 보는 것만, 한 번에 이 개수까지 */
 const DETAIL_DATE_MAX_PER_RUN = 20;
 /** 한 번 실행에서 번역할 문서 수(문서당 호출 2~4번) — 워커의 하위 요청 한도 안에서 */
@@ -402,7 +407,11 @@ export async function fetchAndUpsertOfficialDocs(env: IngestEnv): Promise<{
     await capturePending(env).catch(() => 0);
     await archivePending(env).catch(() => 0);
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000).toISOString();
-    await env.DB.prepare(`DELETE FROM official_doc_feed WHERE ingested_at < ?1`).bind(cutoff).run();
+    await env.DB.prepare(
+      `DELETE FROM official_doc_feed WHERE ingested_at < ?1 AND kind NOT IN (${KEEP_FOREVER_KINDS.map((_, i) => `?${i + 2}`).join(", ")})`,
+    )
+      .bind(cutoff, ...KEEP_FOREVER_KINDS)
+      .run();
   } catch (e) {
     errors.push(e instanceof Error ? `official_doc_feed upsert: ${e.message}` : "official_doc_feed upsert failed (run migration 0042?)");
   }

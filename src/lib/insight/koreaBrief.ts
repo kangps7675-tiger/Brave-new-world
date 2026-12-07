@@ -1,4 +1,5 @@
 import type { NewsStreamItem, NewsTheater } from "@/lib/news/types";
+import { rareTagsOf } from "@/lib/news/eventScenarios";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSentence } from "./koreaCard";
 
@@ -7,7 +8,8 @@ import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSen
  *
  * 지키는 규칙
  * - 최신성: 뉴스는 72시간 안의 것만 보인다. 그보다 오래된 기사는 빼고, 새 소식이 없는 전선은 "없다"고 적는다(옛 기사로 채우지 않는다).
- *   공식 문서(관보·성명)는 연관 근거라서 과거 사례도 보인다. 다만 14일보다 오래된 것은 「과거 근거」로 표시하고 날짜를 적으며, 최근 것이 먼저 나온다.
+ *   공식 문서(관보·성명·조약)는 연관 근거라서 과거 사례도 보인다. 다만 14일보다 오래된 것은 「과거 근거」로 표시하고 날짜를 적으며, 최근 것이 먼저 나온다.
+ *   몇 해 전 조약·협정도 오늘 기사와 드문 지명이 겹치면 전선마다 한두 자리를 얻는다(최근 문서에만 밀리지 않게).
  *   항목마다 몇 시간·며칠 전인지를 단다.
  * - 확인처: 링크(원문 주소)가 없는 기사·문서는 싣지 않는다. 화면은 모든 항목에 「원문 보기」 링크를 단다.
  * - 시사점은 한국 연결 지도의 항목을 근거로 한 우리의 판단이다. 얻는 것과 잃는 것을 쌍으로 쓰고, 정책을 권하지 않는다.
@@ -24,6 +26,13 @@ function stripHaystack<T extends { haystack: string }>(d: T): Omit<T, "haystack"
 export const FRESH_NEWS_MS = 72 * 3_600_000;
 /** 이보다 오래된 공식 문서는 「과거 근거」로 표시한다(빼지는 않는다) */
 export const RECENT_DOC_MS = 14 * 86_400_000;
+/** 한 전선에 보여 주는 새 소식 수 — 화면·메일이 같은 재료를 쓴다(메일은 그중 더 좁게 골라 싣는다) */
+export const NEWS_PER_SECTION = 10;
+/** 한 전선에 보여 주는 공식 문서 수와, 그중 오래된 「과거 근거」에 내주는 자리 */
+export const DOCS_PER_SECTION = 5;
+export const PAST_DOC_SLOTS = 2;
+/** 외교·공식 문서 칸에 모아 보이는 문서 수 */
+export const DIPLOMACY_DOCS = 12;
 
 export type BriefSectionId = "ukraine" | "middle-east" | "china-taiwan" | "korea-japan";
 
@@ -83,6 +92,8 @@ export type BriefDoc = {
   date: string;
   /** 14일보다 오래된 과거 근거인가 */
   past: boolean;
+  /** 오늘 이 전선 기사와 겹친 드문 지명 수 — 과거 문서를 고를 때 쓴 값(0이면 단서가 없다) */
+  tie?: number;
   /** 원문성 요약(관보 SUMMARY 등). 메일에서 링크를 누르기 전에 한두 문장으로 맥락을 준다 */
   summaryExcerpt?: string;
   /** 우리가 찍어 둔 원문 첫 화면(웹페이지로 된 문서, 보여 줘도 되는 발행처) */
@@ -145,6 +156,15 @@ function httpUrl(u: unknown): u is string {
 
 function normTitle(t: string): string {
   return t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 40);
+}
+
+/** 오늘 이 전선 기사와 겹치는 드문 지명(호르무즈·가자 등) 수 — 과거 문서를 고를 때 쓴다 */
+export function placeTie(text: string, newsText: string): number {
+  if (!newsText) return 0;
+  const mine = rareTagsOf(text);
+  if (mine.length === 0) return 0;
+  const theirs = new Set(rareTagsOf(newsText));
+  return mine.filter((tag) => theirs.has(tag)).length;
 }
 
 export const IMPLICATIONS: Record<BriefSectionId | "diplomacy" | "cross", Implication> = {
@@ -415,6 +435,26 @@ export function buildKoreaBrief(input: {
   const allDocs = input.docs.map(freshDoc).filter((d): d is BriefDoc & { haystack: string } => d !== null);
   const usedDocs = new Set<string>();
 
+  /**
+   * 한 전선의 공식 문서 고르기 — 최근 것 먼저, 그 뒤에 오늘 이 전선 기사와 드문 지명이 겹치는 과거 문서.
+   * 최근 문서가 많은 날 몇 해 전 조약이 영이 밀려나지 않도록 과거 자리를 따로 띄어 둔다.
+   */
+  const pickDocs = (
+    candidates: Array<BriefDoc & { haystack: string }>,
+    newsText: string,
+  ): Array<BriefDoc & { haystack: string }> => {
+    const tied = candidates.map((d) => ({ ...d, tie: placeTie(d.haystack, newsText) }));
+    const past = tied
+      .filter((d) => d.past)
+      .sort((a, b) => b.tie - a.tie || b.at - a.at)
+      .slice(0, PAST_DOC_SLOTS);
+    const recent = tied
+      .filter((d) => !d.past)
+      .sort((a, b) => b.at - a.at)
+      .slice(0, Math.max(0, DOCS_PER_SECTION - past.length));
+    return [...recent, ...past].sort((a, b) => b.at - a.at);
+  };
+
   const sections: BriefSection[] = BRIEF_SECTIONS.map((def) => {
     const seen = new Set<string>();
     const news: BriefNews[] = [];
@@ -428,12 +468,13 @@ export function buildKoreaBrief(input: {
       seen.add(key);
       seen.add(n.link);
       news.push(n);
-      if (news.length >= 5) break;
+      if (news.length >= NEWS_PER_SECTION) break;
     }
-    const docs = allDocs
-      .filter((d) => !usedDocs.has(d.id) && def.docTopic.test(d.haystack))
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 3);
+    const newsText = news.map((n) => `${n.title} ${n.summary ?? ""}`).join(" ");
+    const docs = pickDocs(
+      allDocs.filter((d) => !usedDocs.has(d.id) && def.docTopic.test(d.haystack)),
+      newsText,
+    );
     for (const d of docs) usedDocs.add(d.id);
     const active = news.length > 0 || docs.length > 0;
     const implication = active ? IMPLICATIONS[def.id] : null;
@@ -452,7 +493,7 @@ export function buildKoreaBrief(input: {
   // 외교·공식 문서 칸은 최근 문서를 전부 모아 보인다(전선 칸에 이미 올라간 문서도 여기서 다시 찾을 수 있게)
   const diplomacyDocs = allDocs
     .sort((a, b) => b.at - a.at)
-    .slice(0, 8)
+    .slice(0, DIPLOMACY_DOCS)
     .map(stripHaystack);
   const dipImpl = diplomacyDocs.length > 0 ? IMPLICATIONS.diplomacy : null;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OfficialDocMeta } from "@/data/officialDocs";
-import { articlesForFlash, docsForFlash } from "@/lib/officialDocs/match";
+import { MAX_ARTICLES, articlesForFlash, docsForFlash } from "@/lib/officialDocs/match";
 import type { NewsStreamItem } from "@/lib/news/types";
 
 const doc = (id: string, tags: string[], at = "2026-11-01"): OfficialDocMeta => ({
@@ -47,5 +47,22 @@ describe("속보에 붙는 관련 기사", () => {
     expect(out.map((r) => r.url)).toEqual(["https://b.com/2", "https://a.com/1"]);
     expect(out[1].tier).toBe(3);
     expect(out[0].label).toBeNull();
+  });
+});
+
+describe("속보에 붙는 관련 기사 — 넓힌 상한", () => {
+  const now = Date.parse("2026-11-12T00:00:00Z");
+  it("같은 사건 기사는 최대 12건까지 모은다(판정과 화면이 같은 목록을 쓴다)", () => {
+    const pool = Array.from({ length: 20 }, (_, i) => ({
+      title: `Hormuz tanker seizure report ${i}`,
+      link: `https://a.com/${i}`,
+      pubDate: new Date(now - (i + 1) * 600_000).toISOString(),
+      source: "S",
+      publisher: `Outlet ${i}`,
+      trustTier: 1 as const,
+    })) as NewsStreamItem[];
+    const out = articlesForFlash("Tanker seized in Hormuz", now, pool);
+    expect(out).toHaveLength(MAX_ARTICLES);
+    expect(MAX_ARTICLES).toBe(12);
   });
 });

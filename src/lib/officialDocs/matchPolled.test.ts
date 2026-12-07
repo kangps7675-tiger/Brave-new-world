@@ -114,3 +114,56 @@ describe("polledDocsForFlash", () => {
     });
   });
 });
+
+describe("서 있는 규범 — 몇 해 전 조약·관보", () => {
+  it("조약은 14일 창 밖이어도 오늘 사건과 희귀 지명이 겹치면 붙는다", () => {
+    const treaty = doc({
+      id: "t1",
+      issuerId: "ir",
+      kind: "treaty",
+      url: "https://treaties.un.org/doc/hormuz",
+      title: "Transit agreement for the Strait of Hormuz",
+      publishedAt: "2017-03-04",
+    });
+    const rows = polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [treaty]);
+    expect(rows.map((r) => r.doc.id)).toEqual(["t1"]);
+  });
+
+  it("나라 이름 하나만 겹치는 몇 해 전 조약은 붙이지 않는다", () => {
+    const treaty = doc({
+      id: "t2",
+      issuerId: "ir",
+      kind: "treaty",
+      url: "https://treaties.un.org/doc/iran",
+      title: "Iran friendship agreement",
+      publishedAt: "2019-01-01",
+    });
+    expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [treaty])).toEqual([]);
+  });
+
+  it("관보 원문 호스트는 종류가 무엇이든 서 있는 규범으로 보고, 판정은 예전과 같은 단서를 요구한다", () => {
+    const oldGazette = doc({
+      id: "g1",
+      issuerId: "us",
+      kind: "press-release",
+      url: "https://www.federalregister.gov/d/2016-10001",
+      title: "Iran petroleum sanctions: shipping sector",
+      publishedAt: "2017-05-02",
+    });
+    // 고유한 낱말 두 개(petroleum·sanctions)가 겹친다
+    const rows = polledDocsForFlash("New Iran sanctions on petroleum shipments", AT, [oldGazette]);
+    expect(rows.map((r) => r.doc.id)).toEqual(["g1"]);
+  });
+
+  it("10년을 넘은 조약은 되살리지 않는다", () => {
+    const ancient = doc({
+      id: "t3",
+      issuerId: "ir",
+      kind: "treaty",
+      url: "https://treaties.un.org/doc/old",
+      title: "Hormuz transit agreement",
+      publishedAt: "2010-03-04",
+    });
+    expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [ancient])).toEqual([]);
+  });
+});

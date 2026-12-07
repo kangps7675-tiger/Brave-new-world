@@ -4,7 +4,11 @@ import { actorsOf, rareTagsOf, sameEventText } from "@/lib/news/eventScenarios";
 import type { NewsStreamItem } from "@/lib/news/types";
 
 const MAX_DOCS = 3;
-const MAX_ARTICLES = 4;
+/**
+ * 속보 하나에 붙이는 「같은 사건을 다룬 기사」 수 — 사건 파일에서 근거 보도를 넓게 보여 준다(최대 12건).
+ * 판정(확인·유력·자료 없음)은 이 목록 전부를 세는 규칙 그대로다: 보이는 12건과 배지의 숫자가 어긋나지 않게 한 상한으로 통일한다.
+ */
+export const MAX_ARTICLES = 12;
 const ARTICLE_WINDOW_MS = 72 * 3_600_000;
 
 /** 문서를 낸 곳 → 사건 글에서 읽히는 당사자 id */
