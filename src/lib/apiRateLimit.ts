@@ -19,6 +19,7 @@ export const RATE_PRESETS = {
   freight: { key: "freight", limit: 30, windowMs: 60_000 },
   radar: { key: "radar", limit: 20, windowMs: 60_000 },
   internetOutages: { key: "internet-outages", limit: 20, windowMs: 60_000 },
+  notam: { key: "notam", limit: 20, windowMs: 60_000 },
   stock: { key: "stock", limit: 40, windowMs: 60_000 },
   /** 초단위 선물 SPIKE 폴링 (~1req/s) */
   stockFuturesLive: { key: "stock-futures-live", limit: 120, windowMs: 60_000 },
