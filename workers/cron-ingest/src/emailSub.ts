@@ -17,7 +17,16 @@ import {
   randomToken,
   type DigestLang,
 } from "../../../src/lib/emailDigest";
-import { detectEmailGeo, resolveBriefEdition, type BriefEdition } from "../../../src/lib/emailGeo";
+import {
+  EMAIL_LANGS,
+  LANG_NATIVE,
+  detectEmailGeo,
+  langOptionLabel,
+  normalizeEmailLang,
+  resolveBriefEdition,
+  type BriefEdition,
+  type EmailLang,
+} from "../../../src/lib/emailGeo";
 import { C, EMAIL_CSS, FONT, a } from "../../../src/lib/emailTheme";
 import {
   runDailyBriefing,
@@ -71,6 +80,8 @@ export type DigestRunResult = {
   recipients?: number;
   sent?: number;
   failed?: number;
+  /** 번역해 보낸 언어별 수 — 예: { ja: 2 } */
+  locales?: Record<string, number>;
   /** 브리핑 원천을 못 받았을 때의 이유(해상 요약으로 대신 나갔다는 뜻) */
   briefError?: string;
 };
@@ -91,8 +102,11 @@ function publicBase(env: IngestEnv, request?: Request): string | null {
   return null;
 }
 
+/** 확인·해지 쪽지의 문구 언어 — 한국어 판만 한국어, 나머지(번역 대상 포함)는 영어 쪽지로 안내한다 */
 function langOf(raw: unknown): DigestLang {
-  return raw === "en" ? "en" : "ko";
+  const lang = normalizeEmailLang(raw);
+  if (!lang) return "ko";
+  return lang === "ko" ? "ko" : "en";
 }
 
 async function emailKey(email: string): Promise<string> {
@@ -242,9 +256,10 @@ export async function subscribeEmail(
   const changed = (res.meta as { changes?: number } | undefined)?.changes ?? 0;
   if (changed === 0) return { status: 200, body: { ok: true, edition: geo.edition } };
 
+  // 확인 메일은 두 언어로만 있다 — 한국어 판만 한국어, 나머지(번역 대상 포함)는 영어로 보낸다
   const mail = buildConfirmMail(
     { confirmUrl: emailActionUrl(base, "confirm", confirmToken) },
-    geo.lang,
+    geo.lang === "ko" ? "ko" : "en",
   );
   const sent = await sendMail(env, {
     to: email,
@@ -281,10 +296,11 @@ async function rowByToken(
 export async function confirmEmail(
   db: D1Database,
   token: string,
-): Promise<{ state: "confirmed" | "invalid"; lang: DigestLang; unsubToken?: string }> {
+): Promise<{ state: "confirmed" | "invalid"; lang: DigestLang; emailLang?: EmailLang; unsubToken?: string }> {
   const row = await rowByToken(db, "confirm_token", token);
   if (!row || row.status === "unsubscribed") return { state: "invalid", lang: "ko" };
   const lang = langOf(row.lang);
+  const emailLang = normalizeEmailLang(row.lang) ?? "ko";
   await db
     .prepare(
       `UPDATE email_subscribers
@@ -293,7 +309,7 @@ export async function confirmEmail(
     )
     .bind(new Date().toISOString(), token)
     .run();
-  return { state: "confirmed", lang, unsubToken: row.unsub_token };
+  return { state: "confirmed", lang, emailLang, unsubToken: row.unsub_token };
 }
 
 export async function unsubscribeEmail(
@@ -324,26 +340,39 @@ export async function changeEmailPrefs(
   db: D1Database,
   token: string,
   lang: unknown,
-): Promise<{ state: "saved" | "invalid"; lang: DigestLang; edition?: BriefEdition }> {
+): Promise<{ state: "saved" | "invalid"; lang: DigestLang; emailLang?: EmailLang; edition?: BriefEdition }> {
   const row = await rowByToken(db, "unsub_token", token);
   if (!row) return { state: "invalid", lang: "ko" };
-  const next = langOf(lang);
+  const next = normalizeEmailLang(lang);
+  if (!next) return { state: "invalid", lang: "ko" };
   await db.prepare(`UPDATE email_subscribers SET lang = ?1 WHERE unsub_token = ?2`).bind(next, token).run();
-  return { state: "saved", lang: next, edition: resolveBriefEdition(row.country ?? "", next) };
+  return { state: "saved", lang: langOf(next), emailLang: next, edition: resolveBriefEdition(row.country ?? "", next) };
 }
 
-/** 두 판을 나란히 보여 주고, 지금 판에는 표시만 한다 — 한 번 누르면 다음 메일부터 바뀐다 */
-function prefsPanel(origin: string, token: string, current: DigestLang): string {
-  const href = (set: DigestLang) =>
-    escapeHtml(`${origin}/email/prefs?token=${encodeURIComponent(token)}&set=${set}`);
-  const row = (set: DigestLang, label: string) =>
+/**
+ * 받으실 언어를 보여 주고, 지금 언어에는 표시만 한다 — 한 번 누르면 다음 메일부터 바뀐다.
+ * 한국어·English는 두 줄로, 나머지 번역 언어는 칩으로 늘어놓는다(한 화면에 다 들어간다).
+ */
+function prefsPanel(origin: string, token: string, current: EmailLang): string {
+  const href = (set: EmailLang) =>
+    escapeHtml(`${origin}/email/prefs?token=${encodeURIComponent(token)}&set=${encodeURIComponent(set)}`);
+  const row = (set: EmailLang) =>
     current === set
-      ? `<div ${a("sumRow")}><strong>${escapeHtml(label)}</strong> · ${set === "ko" ? "지금 받는 판" : "current"}</div>`
-      : `<div ${a("sumRow")}><a href="${href(set)}" ${a("sumLink")}>${escapeHtml(label)}</a> · ${set === "ko" ? "바꾸기" : "switch"}</div>`;
+      ? `<div ${a("sumRow")}><strong>${escapeHtml(langOptionLabel(set))}</strong> · 지금 받는 언어 · current</div>`
+      : `<div ${a("sumRow")}><a href="${href(set)}" ${a("sumLink")}>${escapeHtml(langOptionLabel(set))}</a></div>`;
+  const chips = EMAIL_LANGS.filter((lang) => lang !== "ko" && lang !== "en")
+    .map((lang) =>
+      current === lang
+        ? `<span ${a("chip")}><strong>${escapeHtml(LANG_NATIVE[lang])}</strong></span>`
+        : `<a href="${href(lang)}" ${a("chip")}>${escapeHtml(LANG_NATIVE[lang])}</a>`,
+    )
+    .join("");
   return (
-    `<div ${a("sumBox")}><div ${a("sumTitle")}>받으실 브리핑 판 · Your edition</div>` +
-    row("ko", "한국어 · KR 브리핑") +
-    row("en", "English · Global briefing") +
+    `<div ${a("sumBox")}><div ${a("sumTitle")}>받으실 브리핑 언어 · Your briefing language</div>` +
+    row("ko") +
+    row("en") +
+    `<div ${a("chips")}>${chips}</div>` +
+    `<p ${a("note")}>한국어는 한국 시사점이 담긴 KR 브리핑, English는 글로벌 브리핑입니다. 그 밖의 언어는 글로벌 브리핑을 그 언어로 번역해 보냅니다.</p>` +
     `</div>`
   );
 }
@@ -362,19 +391,19 @@ const COPY = {
     en: ["This link is not valid", "It may already have been used, or the address may have changed."],
   },
   prefs: {
-    ko: ["받으실 브리핑 판", "지금 받는 판이 표시되어 있습니다. 다른 판을 누르면 다음 메일부터 바뀝니다. 해지는 그대로 메일 맨 아래 링크로 하실 수 있습니다."],
-    en: ["Your briefing edition", "Your current edition is marked. Press the other one and the next email switches. Unsubscribing stays one click at the bottom of every email."],
+    ko: ["받으실 브리핑 언어", "지금 받는 언어가 표시되어 있습니다. 다른 언어를 누르면 다음 메일부터 그 언어로 옵니다. 해지는 그대로 메일 맨 아래 링크로 하실 수 있습니다."],
+    en: ["Your briefing language", "Your current language is marked. Press another and the next email arrives in it. Unsubscribing stays one click at the bottom of every email."],
   },
   prefsSaved: {
-    ko: ["판을 바꿨습니다", "다음 메일부터 고른 판으로 옵니다. 언제든 같은 링크에서 다시 바꿀 수 있습니다."],
-    en: ["Edition changed", "The next email arrives in the edition you chose. You can change it again from the same link at any time."],
+    ko: ["언어를 바꿨습니다", "다음 메일부터 고른 언어로 옵니다. 언제든 같은 링크에서 다시 바꿀 수 있습니다."],
+    en: ["Language changed", "The next email arrives in the language you chose. You can change it again from the same link at any time."],
   },
 } as const;
 
 function actionResponse(
   request: Request,
   url: URL,
-  result: { state: keyof typeof COPY; lang: DigestLang; unsubToken?: string },
+  result: { state: keyof typeof COPY; lang: DigestLang; emailLang?: EmailLang; unsubToken?: string },
   env: IngestEnv,
 ): Response {
   const wantJson =
@@ -386,7 +415,9 @@ function actionResponse(
   const [title, body] = COPY[result.state][result.lang];
   // 확인 직후 — 마음에 안 드는 판이면 여기서 바로 바꿀 수 있게 두 판을 함께 보여 준다.
   const extra =
-    result.state === "confirmed" && result.unsubToken ? prefsPanel(url.origin, result.unsubToken, result.lang) : "";
+    result.state === "confirmed" && result.unsubToken
+      ? prefsPanel(url.origin, result.unsubToken, result.emailLang ?? "ko")
+      : "";
   return htmlPage(title, body, result.lang, publicBase(env) ?? undefined, extra);
 }
 
@@ -411,6 +442,11 @@ export async function runDailyEmailDigest(
     digestEnabled: digestEnabled(env),
     briefEnabled: briefEnabled(env),
     feedBase: env.EMAIL_BRIEF_FEED_BASE?.trim() || undefined,
+    translation: {
+      apiKey: env.ANTHROPIC_API_KEY?.trim() || null,
+      model: env.ANTHROPIC_MODEL?.trim() || undefined,
+      enabled: (env.EMAIL_LOCALE_TRANSLATION_ENABLED ?? "true").trim().toLowerCase() !== "false",
+    },
     send: (mail) =>
       sendMail(env, {
         to: mail.to,
@@ -488,14 +524,24 @@ export async function handleEmailRequest(
     const token = url.searchParams.get("token") ?? "";
     const set = url.searchParams.get("set");
     try {
-      if (set === "ko" || set === "en") {
+      if (set && normalizeEmailLang(set)) {
         const result = await changeEmailPrefs(env.DB, token, set);
         if (result.state === "invalid") return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
-        return actionResponse(request, url, { state: "prefsSaved", lang: result.lang, unsubToken: token }, env);
+        return actionResponse(
+          request,
+          url,
+          { state: "prefsSaved", lang: result.lang, emailLang: result.emailLang, unsubToken: token },
+          env,
+        );
       }
       const row = await rowByToken(env.DB, "unsub_token", token);
       if (!row) return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
-      return actionResponse(request, url, { state: "prefs", lang: langOf(row.lang), unsubToken: token }, env);
+      return actionResponse(
+        request,
+        url,
+        { state: "prefs", lang: langOf(row.lang), emailLang: normalizeEmailLang(row.lang) ?? "ko", unsubToken: token },
+        env,
+      );
     } catch {
       return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
     }

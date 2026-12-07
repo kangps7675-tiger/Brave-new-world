@@ -5,7 +5,7 @@ import {
   emailActionUrl,
   type DigestLang,
 } from "../emailDigest";
-import { resolveBriefEdition } from "../emailGeo";
+import { needsTranslation, resolveBriefEdition, resolveBriefLang, type EmailLang } from "../emailGeo";
 import {
   pickDigestIncidents,
   pickDigestQuotes,
@@ -14,6 +14,12 @@ import {
   type UkmtoDigestRow,
 } from "../emailDigestPick";
 import { briefForEmail } from "./briefForEmail";
+import {
+  buildLocalePlan,
+  renderLocaleBriefMail,
+  translateLocalePlan,
+  type LocalePlan,
+} from "./briefLocale";
 import { buildBriefFromFeeds, docsFromPayload, newsFromPayload, primarySourcesFromDocs } from "./briefFeeds";
 import { resolveBriefRef } from "./briefEmailResolve";
 import { buildGlobalBriefMail, countGlobalBriefItems } from "./globalBriefMail";
@@ -25,9 +31,11 @@ import type { PrimarySourceInput } from "./primarySources";
  * 하루 한 번 가는 메일의 발송 순서 — 접수·확인·해지와 분리해 여기서만 정한다.
  *
  * 1. 같은 한국시간 날짜의 실행 기록을 먼저 잡는다(email_digest_runs). 화면·워커가 같이 돌아도 하루 한 번.
- * 2. 구독자를 판(edition)으로 가른다 — `kr`(한국 시점 한국어)과 `global-en`(글로벌 영어). 판은 구독자가 저장한
- *    국가·언어로 정해진다(`resolveBriefEdition`) — 감지는 접수할 때 끝내고, 발송은 저장된 값만 본다.
+ * 2. 구독자를 판(edition)으로 가른다 — `kr`(한국 시점 한국어)과 `global-en`(글로벌 영어 원문). 판과 언어는 구독자가
+ *    저장한 국가·언어로 정해진다(`resolveBriefEdition`·`resolveBriefLang`) — 감지는 접수할 때 끝내고, 발송은 저장된 값만 본다.
  * 3. 판마다 사이트의 읽기 API에서 화면과 같은 뉴스·공식 문서를 받아 브리핑을 만든다(한국어 판·영어 판 각각).
+ *    글로벌 판 구독자가 영어 밖의 언어를 골랐으면, 그 **언어별로 딱 한 번** 번역해(같은 날 같은 언어 구독자가 나눠 쓴다)
+ *    그 언어로 렌더링한다. 구독자가 없는 언어는 부르지 않고(비용 0원), 키가 없거나 실패하면 영어 원문으로 보낸다.
  * 4. 못 만들면(원천 장애·새 소식 없음) 해상 요약으로 대신하고, 그것도 없으면 빈 메일을 보내지 않는다.
  * 5. 구독자마다 다른 해지 링크와 List-Unsubscribe 헤더를 달고, 같은 날짜·같은 주소에는 한 번만 보낸다.
  *
@@ -73,6 +81,11 @@ export type DispatchOptions = {
   retryOnly?: boolean;
   briefEnabled?: boolean;
   digestEnabled?: boolean;
+  /**
+   * 언어별 번역 — 서버 Anthropic 키. 없으면 비영어 구독자는 글로벌 영어 판 그대로 받는다(발송은 계속된다).
+   * `enabled: false`는 번역을 끄는 스위치(비용 점검용).
+   */
+  translation?: { apiKey?: string | null; model?: string; enabled?: boolean };
   fetchImpl?: typeof fetch;
   log?: (message: string) => void;
 };
@@ -81,8 +94,10 @@ export type DailyDispatchResult = {
   skipped: boolean;
   reason?: string;
   dateKey?: string;
-  /** 판별 발송 수 — kr = 한국 시점 한국어, globalEn = 글로벌 영어 */
+  /** 판별 발송 수 — kr = 한국 시점 한국어, globalEn = 글로벌 판(영어 원문 + 번역 포함) */
   editions?: { kr: number; globalEn: number };
+  /** 번역해 보낸 언어별 수 — 예: { ja: 2, de: 1 }. 번역이 없던 날은 비어 있다 */
+  locales?: Record<string, number>;
   /** 이번 발송의 본문: 매일 아침 브리핑(brief) 또는 대체 해상 요약(maritime) */
   mode?: "brief" | "maritime";
   /** 브리핑에 실린 새 소식·공식 문서 수(한국어 판 기준, 글로벌 판만 있으면 그 판 기준) */
@@ -106,7 +121,8 @@ type BriefLoad = {
   error: string | null;
 };
 
-const langOf = (raw: unknown): DigestLang => (raw === "en" ? "en" : "ko");
+/** 대체 해상 요약은 두 언어만 있다 — 한국 판은 ko, 그 밖(번역 대상 포함)은 en */
+const digestLangOf = (sub: SubRow): DigestLang => (resolveBriefLang(sub.country, sub.lang) === "ko" ? "ko" : "en");
 const trimBase = (base: string) => base.replace(/\/+$/, "");
 
 async function emailKey(email: string): Promise<string> {
@@ -394,6 +410,26 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     const useKr = koProbe !== null;
     const useGlobal = globalProbe !== null;
 
+    // 2-1) 언어별 번역 — 글로벌 판 구독자 중 영어 밖의 언어를 고른 사람이 있는 언어만, 언어당 한 번.
+    //      구독자가 없는 언어는 여기 목록에 없으므로 부르지 않는다(비용 0원). 실패한 언어는 영어 원문으로 간다.
+    const translation = options.translation;
+    const apiKey = translation?.enabled === false ? null : translation?.apiKey?.trim() || null;
+    const localePlans = new Map<EmailLang, LocalePlan>();
+    if (useGlobal && globalLoaded.brief && apiKey) {
+      const wanted = new Set<EmailLang>();
+      for (const sub of globalRecipients) {
+        const lang = resolveBriefLang(sub.country, sub.lang);
+        if (needsTranslation(lang)) wanted.add(lang);
+      }
+      for (const lang of wanted) {
+        const plan = buildLocalePlan(globalLoaded.brief, now, lang);
+        if (!plan) continue;
+        const translated = await translateLocalePlan(plan, { apiKey, model: translation?.model, fetchImpl });
+        if (translated) localePlans.set(lang, translated);
+        else log(`locale translation unavailable (${lang}) — sending English`);
+      }
+    }
+
     // 3) 대체 본문 — 그 판의 브리핑을 못 만든 구독자가 있을 때만 해상 요약을 읽는다.
     const needKrFallback = krRecipients.length > 0 && !useKr;
     const needGlobalFallback = globalRecipients.length > 0 && !useGlobal;
@@ -448,13 +484,16 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     let failed = 0;
     let lastError: string | null = null;
     const editions = { kr: 0, globalEn: 0 };
+    const locales: Record<string, number> = {};
     for (const sub of recipients) {
-      const lang = langOf(sub.lang);
+      const digestLang = digestLangOf(sub);
       const edition = resolveBriefEdition(sub.country, sub.lang);
+      const subLang = resolveBriefLang(sub.country, sub.lang);
       const unsub = emailActionUrl(base, "unsubscribe", sub.unsub_token);
       let mail: { subject: string; text: string; html: string } | null = null;
       // 이 구독자에게 실제로 나간 본문 — 판별 건수는 메일 제목이 아니라 이 값으로 센다
       let sentAs: "kr" | "global-en" | "maritime" = "maritime";
+      let sentLang: EmailLang | null = null;
       if (edition === "kr" && useKr && koLoaded.brief) {
         // 한국 판 — 기존 한국 시점 양피지 브리핑 그대로
         mail = buildBriefMail({
@@ -467,20 +506,28 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
         });
         if (mail) sentAs = "kr";
       } else if (edition === "global-en" && useGlobal && globalLoaded.brief) {
-        // 글로벌 영어 판 — 같은 24시간, 영어 라벨·원문 제목·글로벌 시점 요약
-        mail = buildGlobalBriefMail({
-          brief: globalLoaded.brief,
-          publicBase: base,
-          unsubscribeUrl: unsub,
-          now,
-        });
+        // 그 언어로 번역해 둔 판이 있으면 그것으로 — 같은 날 같은 언어는 한 번만 번역한 본문을 나눠 쓴다
+        const plan = localePlans.get(subLang);
+        if (plan) {
+          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now });
+          if (mail) sentLang = subLang;
+        }
+        if (!mail) {
+          // 글로벌 영어 판 — 같은 24시간, 영어 라벨·원문 제목·글로벌 시점 요약
+          mail = buildGlobalBriefMail({
+            brief: globalLoaded.brief,
+            publicBase: base,
+            unsubscribeUrl: unsub,
+            now,
+          });
+        }
         if (mail) sentAs = "global-en";
       }
       // 그 판의 브리핑을 못 만든 날·렌더 실패 → 해상 요약(있을 때만)
       if (!mail) {
         mail = buildDigest(
-          { incidents: lang === "en" ? enIncidents : koIncidents, quotes, unsubscribeUrl: unsub, now },
-          lang,
+          { incidents: digestLang === "en" ? enIncidents : koIncidents, quotes, unsubscribeUrl: unsub, now },
+          digestLang,
         );
       }
       if (!mail) continue;
@@ -498,8 +545,10 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       });
       if (result.ok) {
         sent += 1;
-        if (sentAs === "global-en") editions.globalEn += 1;
-        else if (sentAs === "kr") editions.kr += 1;
+        if (sentAs === "global-en") {
+          editions.globalEn += 1;
+          if (sentLang) locales[sentLang] = (locales[sentLang] ?? 0) + 1;
+        } else if (sentAs === "kr") editions.kr += 1;
       } else {
         failed += 1;
         lastError = result.error ?? "send_failed";
@@ -519,6 +568,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       dateKey: window.dateKey,
       mode: anyBrief ? "brief" : "maritime",
       editions,
+      locales: Object.keys(locales).length > 0 ? locales : undefined,
       news: counts.news,
       docs: counts.docs,
       incidents: incidentCount,

@@ -139,6 +139,7 @@ export const newsStreamSnapshots = sqliteTable(
     /** e.g. conflict-watch:ko | default:en */
     cacheKey: text("cache_key").primaryKey(),
     packages: text("packages"),
+    /** 브리핑 언어 — `ko`(KR 브리핑)·`en`(글로벌 영어) 또는 번역 언어(ja·de·fr·es·pt·it·zh-TW·zh-CN·ar·tr·vi·th·id·pl·uk·nl·sv·ru·he·fa). `src/lib/emailGeo.ts` */
     lang: text("lang").notNull().default("ko"),
     /** JSON: NewsStreamPayload */
     payloadJson: text("payload_json").notNull(),
@@ -443,6 +444,7 @@ export const videoNewsSnapshots = sqliteTable(
     /** e.g. video:defense:ko | video:economy:en */
     cacheKey: text("cache_key").primaryKey(),
     topic: text("topic").notNull(),
+    /** 브리핑 언어 — `ko`(KR 브리핑)·`en`(글로벌 영어) 또는 번역 언어(ja·de·fr·es·pt·it·zh-TW·zh-CN·ar·tr·vi·th·id·pl·uk·nl·sv·ru·he·fa). `src/lib/emailGeo.ts` */
     lang: text("lang").notNull().default("ko"),
     packages: text("packages"),
     /** JSON: VideoNewsPayload */
@@ -1401,12 +1403,14 @@ export const vesselIdentity = sqliteTable(
 /**
  * 이메일 다이제스트 구독 — 확인 메일 전 pending (`drizzle/0034_email_subscribers.sql`).
  * 발송: workers/cron-ingest/src/emailSub.ts. 주소는 소문자.
- * 국가·언어는 브리핑 판(kr | global-en)을 가른다 — `src/lib/emailGeo.ts`.
+ * 국가·언어는 브리핑 판(kr | global-en)과 발송 언어를 가른다 — `src/lib/emailGeo.ts`.
+ * 글로벌 판은 영어 원문이고, `en`이 아닌 언어 구독자에게는 언어당 하루 한 번 번역해 보낸다(`src/lib/insight/briefLocale.ts`).
  */
 export const emailSubscribers = sqliteTable(
   "email_subscribers",
   {
     email: text("email").primaryKey(),
+    /** 브리핑 언어 — `ko`(KR 브리핑)·`en`(글로벌 영어) 또는 번역 언어(ja·de·fr·es·pt·it·zh-TW·zh-CN·ar·tr·vi·th·id·pl·uk·nl·sv·ru·he·fa). `src/lib/emailGeo.ts` */
     lang: text("lang").notNull().default("ko"),
     /** 접속 국가 ISO 3166-1 alpha-2 대문자 두 글자. 모르면 빈 문자열(`drizzle/0046`) */
     country: text("country").notNull().default(""),

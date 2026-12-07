@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  EMAIL_LANGS,
+  browserLang,
+  countryToLang,
   defaultEmailLang,
   detectCountry,
   detectEmailGeo,
   editionLabel,
+  langOptionLabel,
   normalizeCountry,
+  normalizeEmailLang,
   prefersKorean,
   resolveBriefEdition,
+  resolveBriefLang,
 } from "./emailGeo";
 
 /**
@@ -71,7 +77,8 @@ describe("기본 언어", () => {
   it("국가를 모르면 브라우저 언어를 따르고, 그것도 모르면 한국어가 기본이다", () => {
     expect(defaultEmailLang(null, "ko-KR,ko;q=0.9")).toBe("ko");
     expect(defaultEmailLang(null, "en-US,en;q=0.9")).toBe("en");
-    expect(defaultEmailLang(null, "fr-FR,fr;q=0.9,en;q=0.5")).toBe("en");
+    expect(defaultEmailLang(null, "fr-FR,fr;q=0.9,en;q=0.5")).toBe("fr");
+    expect(defaultEmailLang(null, "ja-JP,ja;q=0.9,en;q=0.6")).toBe("ja");
     expect(defaultEmailLang(null, null)).toBe("ko");
   });
 
@@ -126,7 +133,7 @@ describe("요청 하나의 국가·언어·판", () => {
     ).toMatchObject({ country: "KR", lang: "ko", edition: "kr", source: "detected" });
     expect(
       detectEmailGeo(headers({ "cf-ipcountry": "DE", "accept-language": "de-DE,de;q=0.9" })),
-    ).toMatchObject({ country: "DE", lang: "en", edition: "global-en", source: "detected" });
+    ).toMatchObject({ country: "DE", lang: "de", edition: "global-en", source: "detected" });
     expect(detectEmailGeo(headers({}))).toMatchObject({ country: null, lang: "ko", edition: "kr" });
   });
 
@@ -136,10 +143,101 @@ describe("요청 하나의 국가·언어·판", () => {
   });
 });
 
+describe("국가 → 언어", () => {
+  it("그 나라에서 가장 널리 읽는 언어로 옮긴다", () => {
+    expect(countryToLang("JP")).toBe("ja");
+    expect(countryToLang("DE")).toBe("de");
+    expect(countryToLang("AT")).toBe("de");
+    expect(countryToLang("FR")).toBe("fr");
+    expect(countryToLang("ES")).toBe("es");
+    expect(countryToLang("MX")).toBe("es");
+    expect(countryToLang("BR")).toBe("pt");
+    expect(countryToLang("PT")).toBe("pt");
+    expect(countryToLang("IT")).toBe("it");
+    expect(countryToLang("TW")).toBe("zh-TW");
+    expect(countryToLang("HK")).toBe("zh-TW");
+    expect(countryToLang("CN")).toBe("zh-CN");
+    expect(countryToLang("SA")).toBe("ar");
+    expect(countryToLang("AE")).toBe("ar");
+    expect(countryToLang("TR")).toBe("tr");
+    expect(countryToLang("VN")).toBe("vi");
+    expect(countryToLang("TH")).toBe("th");
+    expect(countryToLang("ID")).toBe("id");
+    expect(countryToLang("PL")).toBe("pl");
+    expect(countryToLang("UA")).toBe("uk");
+    expect(countryToLang("NL")).toBe("nl");
+    expect(countryToLang("SE")).toBe("sv");
+    expect(countryToLang("RU")).toBe("ru");
+    expect(countryToLang("IL")).toBe("he");
+    expect(countryToLang("IR")).toBe("fa");
+  });
+
+  it("영어권과 모르는 나라는 영어다", () => {
+    expect(countryToLang("US")).toBe("en");
+    expect(countryToLang("GB")).toBe("en");
+    expect(countryToLang("AU")).toBe("en");
+    expect(countryToLang("MY")).toBe("en");
+    expect(countryToLang("GE")).toBe("en");
+    expect(countryToLang("KR")).toBe("ko");
+    expect(countryToLang("")).toBe("en");
+    expect(countryToLang(null)).toBe("en");
+  });
+
+  it("매핑한 모든 언어가 선택 목록에 있다", () => {
+    for (const lang of EMAIL_LANGS) expect(EMAIL_LANGS).toContain(lang);
+    expect(EMAIL_LANGS).toContain(countryToLang("JP"));
+    expect(new Set(EMAIL_LANGS).size).toBe(EMAIL_LANGS.length);
+  });
+});
+
+describe("언어 코드 정리", () => {
+  it("지원 언어 코드와 지역이 붙은 태그를 받는다", () => {
+    expect(normalizeEmailLang("ja")).toBe("ja");
+    expect(normalizeEmailLang("pt-BR")).toBe("pt");
+    expect(normalizeEmailLang("en-US")).toBe("en");
+    expect(normalizeEmailLang("zh-tw")).toBe("zh-TW");
+    expect(normalizeEmailLang("zh-Hant")).toBe("zh-TW");
+    expect(normalizeEmailLang("zh")).toBe("zh-CN");
+    expect(normalizeEmailLang("ko")).toBe("ko");
+    expect(normalizeEmailLang("jp")).toBeNull();
+    expect(normalizeEmailLang("tlh")).toBeNull();
+    expect(normalizeEmailLang("")).toBeNull();
+    expect(normalizeEmailLang(undefined)).toBeNull();
+  });
+
+  it("브라우저가 앞세우는 지원 언어를 고르고, 모르는 언어는 건너뛴다", () => {
+    expect(browserLang("de-DE,de;q=0.9,en;q=0.6")).toBe("de");
+    expect(browserLang("th-TH,th;q=0.9")).toBe("th");
+    expect(browserLang("cs-CZ,cs;q=0.9,en;q=0.5")).toBe("en");
+    expect(browserLang("zh-HK,zh;q=0.9")).toBe("zh-TW");
+    expect(browserLang("en-US,de;q=0.4")).toBe("en");
+    expect(browserLang(null)).toBeNull();
+  });
+});
+
+describe("구독자가 받을 언어", () => {
+  it("고른 언어가 국가보다 먼저다", () => {
+    expect(resolveBriefLang("KR", "ja")).toBe("ja");
+    expect(resolveBriefLang("US", "ko")).toBe("ko");
+    expect(resolveBriefLang("US", "de")).toBe("de");
+  });
+
+  it("언어를 모르는 옛 행은 국가의 언어를 받는다", () => {
+    expect(resolveBriefLang("JP", null)).toBe("ja");
+    expect(resolveBriefLang("DE", "")).toBe("de");
+    expect(resolveBriefLang("KR", null)).toBe("ko");
+    expect(resolveBriefLang(null, null)).toBe("ko");
+    expect(resolveBriefLang("US", undefined)).toBe("en");
+  });
+});
+
 describe("판 이름", () => {
   it("화면에 보일 짧은 이름을 준다", () => {
     expect(editionLabel("kr", "ko")).toContain("KR");
     expect(editionLabel("global-en", "ko")).toContain("English");
     expect(editionLabel("global-en", "en")).toBe("English · Global briefing");
+    expect(editionLabel("global-en", "ja")).toContain("日本語");
+    expect(langOptionLabel("ko")).toContain("KR");
+    expect(langOptionLabel("de")).toContain("Deutsch");
   });
 });

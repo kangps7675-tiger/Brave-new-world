@@ -4,31 +4,35 @@ import { useEffect, useState, type FormEvent } from "react";
 import { pick } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { EMAIL_CONSENT } from "@/lib/emailConsent";
+import { EMAIL_LANGS, LANG_NATIVE, langOptionLabel, normalizeEmailLang, type EmailLang } from "@/lib/emailGeo";
 
 /**
  * 랜딩 하단 메일 신청. 기존 `/api/email/subscribe`(하루 한 번 메일, 확인 링크 이중 동의)를 그대로 쓴다.
  * `company` 칸은 봇 걸러내기용 숨은 칸이다 — 실제 회사명 입력으로 쓰지 말 것.
  *
- * 브리핑은 두 판이다(한국어 KR · English 글로벌). 접속 국가·브라우저 언어로 서버가 기본 판을 정해 주고
+ * 브리핑은 두 판이다(한국어 KR · 글로벌). 접속 국가·브라우저 언어로 서버가 기본 언어를 정해 주고
  * (`GET /api/email/subscribe`), 여기서 작게 보여 준 뒤 원하면 바꾸게 한다 — 바꾼 값이 있으면 그것을 보낸다.
+ * 글로벌 판은 영어가 원문이고, 그 밖의 언어를 고르면 같은 브리핑을 그 언어로 번역해 보낸다.
  */
 export function LandingSignup() {
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<"idle" | "sending" | "sent" | "invalid" | "down" | "consent">("idle");
   const lang = useLandingLanguage();
   const copy = EMAIL_CONSENT[lang];
-  /** 서버가 감지한 판 — 첫 그림 전에는 비운다 */
-  const [detected, setDetected] = useState<{ country: string | null; edition: "kr" | "global-en" } | null>(null);
-  /** 유저가 직접 고른 판(없으면 감지값) */
-  const [picked, setPicked] = useState<"kr" | "global-en" | null>(null);
+  /** 서버가 감지한 국가·언어 — 첫 그림 전에는 비운다 */
+  const [detected, setDetected] = useState<{ country: string | null; lang: EmailLang } | null>(null);
+  /** 유저가 직접 고른 언어(없으면 감지값) */
+  const [picked, setPicked] = useState<EmailLang | null>(null);
 
   useEffect(() => {
     let alive = true;
     fetch("/api/email/subscribe", { headers: { accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : null))
-      .then((json: { country?: string | null; edition?: "kr" | "global-en" } | null) => {
-        if (!alive || !json || (json.edition !== "kr" && json.edition !== "global-en")) return;
-        setDetected({ country: json.country ?? null, edition: json.edition });
+      .then((json: { country?: string | null; lang?: string } | null) => {
+        if (!alive || !json) return;
+        const detectedLang = normalizeEmailLang(json.lang);
+        if (!detectedLang) return;
+        setDetected({ country: json.country ?? null, lang: detectedLang });
       })
       .catch(() => {
         // 감지를 못 해도 신청은 된다 — 화면 언어를 기본값으로 쓴다
@@ -38,7 +42,7 @@ export function LandingSignup() {
     };
   }, []);
 
-  const edition: "kr" | "global-en" = picked ?? detected?.edition ?? (lang === "en" ? "global-en" : "kr");
+  const emailLang: EmailLang = picked ?? detected?.lang ?? (lang === "en" ? "en" : "ko");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,7 +59,7 @@ export function LandingSignup() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: String(data.get("email") ?? ""),
-          lang: edition === "global-en" ? "en" : "ko",
+          lang: emailLang,
           country: detected?.country ?? undefined,
           company: String(data.get("company") ?? ""),
           consent: true,
@@ -81,30 +85,40 @@ export function LandingSignup() {
         <p className="mt-2 text-[15px] leading-relaxed text-[#a3b3bf]">
           {pick(
             lang,
-            "전선별 새 소식과 공식 문서 원문, 한국 시사점을 매일 아침 7시에 한 통으로 보내 드려요.",
-            "Front-by-front news, primary documents and what it means for Korea — one email at 7 a.m. KST.",
+            "전선별 새 소식과 공식 문서 원문을 매일 아침 7시에 한 통으로, 고른 언어로 보내 드려요. 한국어 판에는 한국 시사점이 붙습니다.",
+            "Front-by-front news and the primary documents behind it, one email at 7 a.m. KST, in the language you choose.",
           )}
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption text-[#8796a3]">
-          <span>
-            {pick(lang, "받으실 판", "Your edition")}{" "}
-            <strong className="font-semibold text-[#d7e0e6]">
-              {edition === "global-en"
-                ? pick(lang, "English · 글로벌 브리핑", "English · Global briefing")
-                : pick(lang, "한국어 · KR 브리핑", "Korean · KR briefing")}
-            </strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setPicked(edition === "global-en" ? "kr" : "global-en")}
-            className="m-0 cursor-pointer border-0 bg-transparent p-0 text-caption text-[#5eead4] underline underline-offset-2"
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption text-[#8796a3]">
+          <label htmlFor="landing-email-lang" className="text-caption text-[#8796a3]">
+            {pick(lang, "받으실 언어", "Your language")}
+          </label>
+          <select
+            id="landing-email-lang"
+            value={emailLang}
+            onChange={(e) => {
+              const next = normalizeEmailLang(e.target.value);
+              if (next) setPicked(next);
+            }}
+            className="h-9 cursor-pointer rounded-md border border-white/25 bg-[#05080d] px-2 text-caption text-[#d7e0e6] outline-none focus:border-[#5eead4]"
           >
-            {edition === "global-en"
-              ? pick(lang, "한국어로 바꾸기", "Switch to Korean")
-              : pick(lang, "English로 바꾸기", "Switch to English")}
-          </button>
+            {EMAIL_LANGS.map((code) => (
+              <option key={code} value={code}>
+                {langOptionLabel(code)}
+              </option>
+            ))}
+          </select>
+          {emailLang !== "ko" && emailLang !== "en" && (
+            <span className="text-[#d7e0e6]">
+              {pick(
+                lang,
+                `글로벌 브리핑을 ${LANG_NATIVE[emailLang]}로 번역해 보냅니다`,
+                `The global briefing, translated into ${LANG_NATIVE[emailLang]}`,
+              )}
+            </span>
+          )}
         </div>
         {detected?.country && (
           <p className="m-0 text-caption leading-relaxed text-[#6b7b88]">
