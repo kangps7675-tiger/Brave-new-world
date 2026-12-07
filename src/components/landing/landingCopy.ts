@@ -17,7 +17,7 @@ export function landingCopy(lang: LabelLanguage) {
     navAsk: t("무엇을 알려 주나", "What it shows"),
     navWho: t("누가 쓰나", "Who it's for"),
     navTrust: t("믿을 수 있나", "Can you trust it"),
-    navKorea: t("한국 시점(베타)", "Korea view (beta)"),
+    // 한국 시사점 링크의 문구는 화면마다 같은 이름을 쓰도록 src/lib/navExits.ts 에 있다.
     openGlobe: t("지구본 열기", "Open the globe"),
     sections: [
       { id: "top", label: t("처음", "Top") },

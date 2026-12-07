@@ -12,6 +12,8 @@ import {
 import type { CardEvidence } from "@/lib/insight/koreaCard";
 import { EXPORT_CONTROL_CARD } from "@/lib/insight/koreaCard";
 import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
+import { ExitLinks } from "@/components/nav/ExitLinks";
+import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { RipplePanel } from "./RipplePanel";
 import { useKoreaBriefData } from "./useKoreaBriefData";
 import styles from "./KoreaBrief.module.css";
@@ -236,6 +238,10 @@ export function KoreaBrief() {
   return (
     <main className={styles.page}>
       <div className={styles.wrap}>
+        {/* 이 화면은 어디서 와도 스스로 나갈 문이 없었다 — 지구본과 소개로 가는 출구를 먼저 둔다 */}
+        <nav className={styles.exitNav} aria-label={NAV_EXIT_GROUP_LABEL.korea.ko}>
+          <ExitLinks screen="korea" lang="ko" linkClassName={styles.exitLink} />
+        </nav>
         <header className={styles.header}>
           <div>
             <h1 className={styles.title}>한국 시사점 브리핑</h1>

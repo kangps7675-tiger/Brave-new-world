@@ -20,6 +20,7 @@ import { ExtraEdition } from "@/components/landing/LandingExtra";
 import { LandingSignup } from "@/components/landing/LandingSignup";
 import { LandingLanguageNav } from "@/components/landing/LandingLanguageNav";
 import { LandingOpenLink } from "@/components/landing/LandingOpenLink";
+import { ExitLinks } from "@/components/nav/ExitLinks";
 import { landingCopy } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { BRAND_NAME } from "@/lib/brand";
@@ -147,7 +148,12 @@ export function LandingContent({ renderEnter = defaultEnter }: { renderEnter?: (
             <a href="#ask" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navAsk}</a>
             <a href="#who" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navWho}</a>
             <a href="#trust" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navTrust}</a>
-            <a href="/korea" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navKorea}</a>
+            {/* 폰에서도 보이는 한국 시사점 출구 — 전에는 `hidden md:inline` 이라 390px에서 사라졌다 */}
+            <ExitLinks
+              screen="landing"
+              lang={lang}
+              linkClassName="whitespace-nowrap py-2 text-[#c9d5dd] no-underline hover:text-white"
+            />
             <LandingLanguageNav />
             {renderEnter("nav")}
           </div>
