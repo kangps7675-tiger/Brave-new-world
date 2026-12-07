@@ -9,6 +9,7 @@ import type { DocCandidate } from "@/lib/officialDocs/feed";
  * 수집이 조용히 멈추지 않게 호출한 쪽이 0건을 실패로 기록한다.
  *
  * 읽지 못하는 곳: 인도 MEA(목록이 자바스크립트로 뜬다), 중국(대변인 브리핑만 있다). 러시아 외교부는 Atom 피드가 있어 officialFeeds.json에 있다.
+ * IMO는 RSS 주소를 안내하지만 그 주소가 죽어 있어(2026-12-07 "Page not found") 보도브리핑 목록을 직접 읽는다.
  */
 
 const MONTHS: Record<string, string> = {
@@ -260,6 +261,37 @@ function japanKantei(html: string, pageUrl: string, issuerId: IssuerId): DocCand
 /** 링크 하나의 글자에서 태그를 걷어 낸 제목 */
 function anchorText(raw: string): string {
   return clean(raw);
+}
+
+/**
+ * IMO 보도브리핑 첫 화면(/en/MediaCentre/PressBriefings/Pages/Default.aspx). 카드 하나가
+ * `<div class="card shadow">` 안에 `<span class="badge …">25 November 2026</span>`(날짜),
+ * `<h3 class="card-title"><a href="…/xxx.aspx">제목</a></h3>`, `<p class="card-text">한 줄 요약</p>` 순서다
+ * (2026-12-07 실제 페이지 확인). 최신 8건씩 보이고 `default.aspx?page=N`으로 더 볼 수 있다.
+ *
+ * IMO는 자사 RSS 목록(imo.org/en/about/pages/rss.aspx)에서 "RSS for IMO Press Briefings"를 안내하지만,
+ * 그 주소(/en/pages/pressbriefingsrss.aspx)는 지금 "Page not found"(200 HTML)이고 예전 주소는 500 "Coming Soon"을
+ * 돌려준다 — 2026-12-07 확인. 그래서 목록 페이지를 직접 읽는다.
+ */
+function imoPressBriefings(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const seen = new Set<string>();
+  for (const card of html.split(/<div\s+class="card shadow"/i).slice(1)) {
+    const link = /<h3[^>]*class="card-title"[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(card);
+    if (!link) continue;
+    const url = absolute(link[1], pageUrl);
+    const title = clean(link[2]);
+    if (!url || !title || seen.has(url)) continue;
+    seen.add(url);
+    const d = /class="badge[^"]*"[^>]*>\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/i.exec(card);
+    const month = d ? MONTHS[d[2].toLowerCase()] : undefined;
+    const summary = /class="card-text"[^>]*>([\s\S]*?)<\/p>/i.exec(card);
+    out.push({
+      ...candidate(issuerId, title, url, d && month ? `${d[3]}-${month}-${pad(d[1])}` : null),
+      summary: summary ? clean(summary[1]).slice(0, 280) : "",
+    });
+  }
+  return out;
 }
 
 /**
@@ -524,6 +556,7 @@ const READERS: Array<[RegExp, (html: string, pageUrl: string, issuerId: IssuerId
   [/(^|\.)mofa\.gov\.qa$/i, qatarMofa],
   [/(^|\.)mfa\.gov\.ua$/i, ukraineMfa],
   [/(^|\.)gov\.pl$/i, polandGov],
+  [/(^|\.)imo\.org$/i, imoPressBriefings],
 ];
 
 /** 이 주소의 목록 페이지를 읽는 함수가 있는가 */

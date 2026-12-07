@@ -1556,6 +1556,21 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote:
       "Curated citations + GDELT public data (citation required). LiveUAMap/Yahoo histories are not ingested.",
   },
+  {
+    layerId: "internet-outages",
+    source: "IODA (Georgia Tech Internet Outage Detection & Analysis)",
+    url: "/api/internet-outages",
+    cadence: "Client poll · server cache 120s · upstream window 7d",
+    attribution: "IODA · CAIDA/Georgia Tech https://ioda.inetintel.cc.gatech.edu/",
+    notes:
+      "국가 단위 인터넷 장애 신호. IODA가 BGP·ping-slash24·merit-nt·gtr 시계열에서 자동 생성한 alert(critical·warning)를 7일 창으로 받아, 정상 표본을 버리고 나라별로 묶어 보여 준다. 장애의 원인·규모를 단정하지 않고 'IODA가 신호를 냈다'까지만 말한다. 상류가 죽으면 마지막 성공 응답을 degraded로 표시해 1시간까지 재사용한다.",
+    status: "shipped",
+    ingest: "live-api",
+    dataLicense: "unknown",
+    commercialUse: "unknown",
+    commercialNote:
+      "IODA 데이터의 상업 이용 조건(CAIDA 이용약관) 확인 전. ioda.inetintel.cc.gatech.edu 약관을 확인한 뒤에 유료 티어 노출 여부를 올릴 것.",
+  },
 ];
 
 /** OFAC·UN 제재 명단 빌드 요약 — UI·양피지·레이어 패널 공통 */

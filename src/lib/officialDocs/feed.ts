@@ -100,5 +100,10 @@ export function worthKeeping(row: DocCandidate): boolean {
   if (row.issuerId === "pl" && /(^|\.)gov\.pl\/web\/(diplomacy|national-defence)\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
   // 대만: 국방부(중국 군 활동 일일 발표·보도자료)와 총통부는 속보 근거로 직접적이라 모두 남긴다(외교부는 기존 규칙)
   if (row.issuerId === "tw" && /(^|\.)(mnd\.gov\.tw|president\.gov\.tw)\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
+  // 유엔 프레스(press.un.org)의 안보리 회의 보도와 사무총장 성명은 기구의 공식 기록이라 모두 남긴다.
+  // 제목이 대개 보도문 모양이라 분류기가 press-release로 떨어뜨리는데, 그걸 버리면 안보리 기록이 통째로 사라진다.
+  if (row.issuerId === "un" && /(^|\.)(press\.un\.org|news\.un\.org)\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
+  // IMO 보도브리핑(이사회 결정·성명·조사 발표)도 기구의 공식 입장이라 모두 남긴다.
+  if (row.issuerId === "imo" && /(^|\.)imo\.org\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
   return row.kind !== "remarks" && row.kind !== "press-release";
 }
