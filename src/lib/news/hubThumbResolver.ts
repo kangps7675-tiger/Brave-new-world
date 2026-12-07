@@ -9,6 +9,7 @@
  */
 
 import { crinkPlaceById } from "@/data/crinkPlaceGazetteer";
+import { GIBS_SNAPSHOT_ENDPOINT, bboxAround, toUtcDay } from "@/lib/satelliteSnapshot";
 
 export type ThumbCategory =
   | "missile"
@@ -48,23 +49,75 @@ export function categoryThumbUrl(category: ThumbCategory): string {
   return `/thumbs/categories/${category}.svg`;
 }
 
-/** NASA GIBS snapshot — public domain, no key */
-export function nasaGibsSnapshotUrl(lat: number, lng: number, size = 512): string {
-  const delta = 0.35;
-  const bbox = [lng - delta, lat - delta, lng + delta, lat + delta].join(",");
-  const params = new URLSearchParams({
-    REQUEST: "GetMap",
-    LAYERS: "VIIRS_SNPP_CorrectedReflectance_TrueColor",
-    CRS: "EPSG:4326",
-    TIME: "default",
-    WRAP: "DAY",
-    BBOX: bbox,
-    FORMAT: "image/jpeg",
-    WIDTH: String(size),
-    HEIGHT: String(size),
-    AUTOSCALE: "TRUE",
-  });
-  return `https://wvs.earthdata.nasa.gov/api/v1/snapshot?${params.toString()}`;
+/** hub 카드 한 장에 담는 반경(km) — 도시 하나와 그 주변이 들어오는 크기 */
+export const HUB_THUMB_HALF_SPAN_KM = 40;
+
+/**
+ * GIBS 일별 트루컬러는 관측 뒤 몇 시간 지나야 올라온다.
+ * 오늘(UTC) 날짜를 요청하면 아직 장면이 없어 새까만 JPEG가 온다 — 하루 앞선 날을 쓴다.
+ */
+export const HUB_GIBS_DAY_LAG = 1;
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 허브 카드에 쓰는 일별 트루컬러 레이어.
+ * SNPP VIIRS는 GIBS에 장면이 비는 구간이 있다(2026-12-07 확인: 2026-11-03 이후 없음).
+ * 후속 위성 NOAA-20 VIIRS를 쓴다 — 같은 일별 트루컬러 상품이고 퍼블릭 도메인이다.
+ */
+export const HUB_GIBS_LAYER = "VIIRS_NOAA20_CorrectedReflectance_TrueColor";
+const HUB_GIBS_LAYER_FALLBACK = "MODIS_Terra_CorrectedReflectance_TrueColor";
+/** NOAA-20 VIIRS 트루컬러가 GIBS에 있는 첫날 */
+const NOAA20_FIRST_DAY = "2018-01-01";
+
+function hubGibsLayer(day: string): string {
+  return day >= NOAA20_FIRST_DAY ? HUB_GIBS_LAYER : HUB_GIBS_LAYER_FALLBACK;
+}
+
+/** 카드 배지에 들어가는 짧은 출처 표기 (GIBS_ATTRIBUTION은 배지에 길다) */
+const GIBS_CREDIT = "NASA GIBS · Worldview Snapshots";
+
+/** 허브 썸네일에 쓸 UTC 날짜(YYYY-MM-DD). 기본은 하루 전 */
+export function hubSnapshotDay(now: number | Date = Date.now()): string {
+  const ms = now instanceof Date ? now.getTime() : now;
+  const base = Number.isFinite(ms) ? ms : Date.now();
+  return toUtcDay(base - HUB_GIBS_DAY_LAG * 86_400_000);
+}
+
+/**
+ * NASA GIBS Worldview Snapshots 한 장 — 퍼블릭 도메인, 키 없음.
+ *
+ * 실제 API(wvs.earthdata.nasa.gov/api/v1/snapshot)가 받는 것은 `REQUEST=GetSnapshot` 뿐이다.
+ * `GetMap`을 보내면 HTTP 200에 본문이 XML `OperationNotSupported`로 돌아온다(이미지 아님).
+ *
+ * - `TIME`은 `default`를 받지 않는다(`InvalidParameterValue`). YYYY-MM-DD 한 날짜여야 한다.
+ * - `BBOX`는 WMS 관례(minx,miny,maxx,maxy)가 아니라 **minLat,minLon,maxLat,maxLon** 순서다.
+ *   경도·위도를 바꿔 보내면 엉뚱한 지점이 찍히거나(경도<90) 아예 빈 장이 온다(경도>90).
+ *   (NASA 예제: `BBOX=50.0986,-127.6736,56.6041,-119.3484`)
+ */
+export function nasaGibsSnapshotUrl(
+  lat: number,
+  lng: number,
+  size = 512,
+  day: string = hubSnapshotDay(),
+): string {
+  const date = DAY_RE.test(day) ? day : hubSnapshotDay();
+  const [west, south, east, north] = bboxAround(lat, lng, HUB_THUMB_HALF_SPAN_KM);
+  const bbox = [south, west, north, east].map((n) => n.toFixed(4)).join(",");
+  const px = Math.round(Number.isFinite(size) && size > 0 ? size : 512);
+  const query = [
+    "REQUEST=GetSnapshot",
+    `LAYERS=${hubGibsLayer(date)}`,
+    "CRS=EPSG:4326",
+    `TIME=${date}`,
+    "WRAP=DAY",
+    `BBOX=${bbox}`,
+    "FORMAT=image/jpeg",
+    `WIDTH=${px}`,
+    `HEIGHT=${px}`,
+    "AUTOSCALE=TRUE",
+  ].join("&");
+  return `${GIBS_SNAPSHOT_ENDPOINT}?${query}`;
 }
 
 export function globeBakeUrl(placeId: string, dataCdn?: string | null): string {
@@ -110,13 +163,13 @@ export function resolveHubThumbSync(input: ResolveHubThumbInput): HubThumbResult
 
   const lat = input.lat;
   const lng = input.lng;
-  const placeId = input.placeId ?? (lat != null && lng != null ? null : null);
+  const placeId = input.placeId ?? null;
 
   if (typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng)) {
     // 지구본 bake가 있으면 우선할 수도 있으나 — 위성 최신본이 더 유의미. bake는 위성 실패 시.
     return {
       imageUrl: nasaGibsSnapshotUrl(lat, lng),
-      thumbCredit: "NASA GIBS / VIIRS",
+      thumbCredit: GIBS_CREDIT,
       kind: "nasa-gibs",
     };
   }
@@ -126,7 +179,7 @@ export function resolveHubThumbSync(input: ResolveHubThumbInput): HubThumbResult
     if (place) {
       return {
         imageUrl: nasaGibsSnapshotUrl(place.lat, place.lng),
-        thumbCredit: "NASA GIBS / VIIRS",
+        thumbCredit: GIBS_CREDIT,
         kind: "nasa-gibs",
       };
     }
