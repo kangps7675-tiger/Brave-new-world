@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import type { StackItem } from "@/lib/incidentStack/build";
-import { stackSourceName } from "@/lib/incidentStack/build";
 import { CLAIM_ACTOR_BASIS_LABEL, type ClaimActor } from "@/lib/dossierClaims";
 import { buildRelatedDocs, buildRelatedEvents } from "@/lib/dossierContext";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
@@ -27,11 +26,6 @@ const MUTED = "#5B4F3D";
 const FAINT = "#665E50";
 const RULE = "#DDD4C3";
 const RULE_ROW = "#E8E0D1";
-
-function shortStamp(at: number): string {
-  if (!Number.isFinite(at)) return "";
-  return new Date(at).toISOString().slice(5, 16).replace("T", " ");
-}
 
 function Heading({ label, count }: { label: string; count?: number }) {
   return (
@@ -85,8 +79,8 @@ function ActorsBlock({ actors, en }: { actors: readonly ClaimActor[]; en: boolea
       </ul>
       <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
         {en
-          ? "Intent is written as a reading of public material, and the tag says what each sentence rests on. We do not fill a motive the record does not show."
-          : "의중은 공개 자료를 읽은 문장이고, 옆의 표시가 그 문장이 무엇에 기대는지 밝힙니다. 기록에 없는 동기를 채우지 않습니다."}
+          ? "Intent is a reading of public material. The tag beside each name says what the sentence rests on. We do not fill a motive the record does not show."
+          : "의중은 공개 자료를 읽은 문장입니다. 이름 옆 표시가 그 문장의 근거입니다. 기록에 없는 동기는 채우지 않습니다."}
       </p>
     </section>
   );
@@ -113,16 +107,11 @@ function RelatedEventsBlock({
         {events.map((row) => {
           const body = (
             <>
-              <span className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-micro leading-snug" style={{ color: FAINT }}>
-                <span className="tabular-nums">{shortStamp(row.item.at)}</span>
-                <span aria-hidden>·</span>
-                <span>{row.reason[lang]}</span>
+              <span className="block font-mono text-micro leading-snug" style={{ color: FAINT }}>
+                {row.reason[lang]}
               </span>
               <span className="mt-0.5 line-clamp-2 block text-micro leading-snug" style={{ color: INK }}>
                 {tr(row.item.title)}
-              </span>
-              <span className="mt-0.5 block font-mono text-micro" style={{ color: FAINT }}>
-                {stackSourceName(row.item)} · {row.item.place}
               </span>
             </>
           );
@@ -152,7 +141,7 @@ function RelatedDocsBlock({ docs, en }: { docs: ReturnType<typeof buildRelatedDo
         {docs.map((doc) => (
           <li key={doc.id} className="border-b py-2 first:pt-1" style={{ borderColor: RULE_ROW }} data-dossier-related-doc>
             <p className="font-mono text-micro tabular-nums leading-snug" style={{ color: FAINT }}>
-              {[doc.issuer, doc.date, doc.kindLabel, doc.reviewed ? (en ? "reviewed" : "사람 확인") : null]
+              {[doc.issuer, doc.date, doc.kindLabel, doc.reviewed ? (en ? "checked by hand" : "직접 확인") : null]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -195,8 +184,8 @@ function RelatedDocsBlock({ docs, en }: { docs: ReturnType<typeof buildRelatedDo
       </ul>
       <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
         {en
-          ? "A document is listed only when we can name what it shares with this event. Country alone is not enough."
-          : "이 사건과 맞물린 단서를 말할 수 있는 문서만 올립니다. 나라 이름 하나로는 붙이지 않습니다."}
+          ? "Only documents with a named link to this event are listed. A country name alone is not a link."
+          : "이 사건과 이어진 단서를 말할 수 있는 문서만 올립니다. 나라 이름 하나로는 붙이지 않습니다."}
       </p>
     </section>
   );

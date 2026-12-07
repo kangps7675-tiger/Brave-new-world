@@ -456,12 +456,12 @@ function buildRuleActors(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimAct
         name,
         why:
           lang === "en"
-            ? `Its own document on the event: ${detail}`
-            : `당사자 문서에 적힌 것: ${detail}`,
+            ? `This side put its position in an official document. What it says: ${detail}`
+            : `공식 문서에서 이 사건을 다뤘습니다. 문서가 밝힌 것: ${detail}`,
         moves:
           lang === "en"
-            ? `Next: later statements and updated documents from ${name}`
-            : `다음 확인: ${name}의 후속 발표와 문서 갱신`,
+            ? `Later statements and updated documents from ${name} are the next checkpoint.`
+            : `${name}의 후속 발표와 문서 갱신이 다음 확인 지점입니다.`,
         basis: "official",
       });
       continue;
@@ -473,12 +473,12 @@ function buildRuleActors(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimAct
         name,
         why:
           lang === "en"
-            ? `Carried by its own outlet: ${clean(party.title, 110)}`
-            : `당사자 매체가 전한 말: ${clean(party.title, 110)}`,
+            ? `Its own outlet carried the event. Headline: ${clean(party.title, 110)}`
+            : `당사자 매체가 이 사건을 보도했습니다. 제목: ${clean(party.title, 110)}`,
         moves:
           lang === "en"
-            ? `Next: the official text behind ${name}'s report`
-            : `다음 확인: ${name} 정부가 낸 발표 원문`,
+            ? `The official text behind ${name}'s report is the next checkpoint.`
+            : `${name} 정부가 낸 발표 원문이 다음 확인 지점입니다.`,
         basis: "reported",
       });
       continue;
@@ -488,12 +488,12 @@ function buildRuleActors(args: RuleClaimMatrixArgs, lang: "ko" | "en"): ClaimAct
       name,
       why:
         lang === "en"
-          ? "No statement or document from this side explains the move yet."
-          : "이 행동의 이유를 밝힌 당사자 발표나 공식 문서가 아직 없다.",
+          ? "Nothing public explains the move yet. No statement or document from this side."
+          : "이유를 밝힌 발표나 문서가 아직 없습니다. 이 당사자가 낸 자료가 없습니다.",
       moves:
         lang === "en"
-          ? `Next: a statement from ${name}'s government or military`
-          : `다음 확인: ${name} 정부·군 발표`,
+          ? `A statement from ${name}'s government or military is the next checkpoint.`
+          : `${name} 정부·군 발표가 다음 확인 지점입니다.`,
       basis: "none",
     });
   }
@@ -961,26 +961,26 @@ export type ClaimMatrixSource = "claude" | "cache" | "rule-fallback" | "loading"
 
 /** 머리말 오른쪽의 아주 작은 표기 — "Claude" / "규칙". 그 이상은 각주가 맡는다. */
 export function claimMatrixSourceTag(source: ClaimMatrixSource, lang: "ko" | "en"): string {
-  if (source === "loading") return lang === "en" ? "Claude…" : "Claude…";
-  if (source === "claude" || source === "cache") return "Claude";
-  return lang === "en" ? "rule" : "규칙";
+  if (source === "loading") return lang === "en" ? "summarising…" : "정리 중…";
+  if (source === "claude" || source === "cache") return lang === "en" ? "summarised" : "자동 정리";
+  return lang === "en" ? "basic" : "기본 정리";
 }
 
 /** 표 아래 각주 — 이 표가 어디서 왔는지 한 줄로만. */
 export function claimMatrixFootnote(source: ClaimMatrixSource, lang: "ko" | "en"): string {
   if (source === "loading") {
     return lang === "en"
-      ? "Claude is splitting the issues. The rule table is shown for now."
-      : "Claude가 쟁점을 나누는 중이다. 지금은 규칙 표.";
+      ? "Still sorting the issues. A basic table stands in for now."
+      : "쟁점을 나누는 중입니다. 지금은 기본 표입니다.";
   }
   if (source === "claude" || source === "cache") {
     return lang === "en"
-      ? "Split by Claude from the material in the request only."
-      : "Claude가 요청에 담긴 자료만으로 나눴다.";
+      ? "Sorted from the material in this file. Nothing was added."
+      : "이 파일에 모인 자료만으로 정리했습니다. 없는 자료는 더하지 않았습니다.";
   }
   return lang === "en"
-    ? "Split by rule from the material we hold."
-    : "받아 둔 자료만으로 규칙이 나눴다.";
+    ? "Filled from the material we hold, without outside material."
+    : "받아 둔 자료만으로 기본 틀을 채웠습니다.";
 }
 
 /** AI 티 나는 상투어 — 모델 응답에 하나라도 있으면 그 응답을 버리고 규칙 표를 쓴다. */

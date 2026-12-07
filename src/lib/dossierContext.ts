@@ -264,7 +264,7 @@ function kindLabel(kind: string, en: boolean): string {
   return KIND_KO[kind as DocKind] ?? kind;
 }
 
-/** 승인 목록 문서를 붙인 이유 — docsForFlash와 같은 세 조건만 쓴다 */
+/** 승인 목록 문서를 붙인 이유. docsForFlash와 같은 세 조건만 쓴다. */
 function approvedWhy(doc: OfficialDocMeta, text: string, en: boolean): { ko: string; en: string } | null {
   const lower = text.toLowerCase();
   const tags = new Set(rareTagsOf(text));
@@ -273,15 +273,15 @@ function approvedWhy(doc: OfficialDocMeta, text: string, en: boolean): { ko: str
     const nameKo = tagLabel(tag, false);
     const nameEn = tagLabel(tag, true);
     return {
-      ko: `같은 지명(${nameKo})이 문서 태그에 있습니다.`,
-      en: `The same place name (${nameEn}) is on the document.`,
+      ko: `같은 지명(${nameKo})으로 잇습니다.`,
+      en: `Linked by the same place name (${nameEn}).`,
     };
   }
   const phrase = doc.keywords?.find((word) => word.trim() && lower.includes(word.toLowerCase()));
   if (phrase) {
     return {
-      ko: `사건 글에 "${phrase}"가 그대로 나옵니다.`,
-      en: `The event text contains the words "${phrase}".`,
+      ko: `같은 말("${phrase}")이 나와 잇습니다.`,
+      en: `Linked by the words "${phrase}" in the event text.`,
     };
   }
   const sides = doc.issuerIds.map((id) => ACTOR_OF_ISSUER[id]).filter((id): id is string => Boolean(id));
@@ -289,13 +289,14 @@ function approvedWhy(doc: OfficialDocMeta, text: string, en: boolean): { ko: str
   if (doc.issuerIds.length >= 2 && sides.length === doc.issuerIds.length && sides.every((id) => actors.has(id))) {
     const names = doc.issuerIds.map((id) => (en ? issuerNameEn(id) : issuerNameKo(id))).join(", ");
     return {
-      ko: `문서를 낸 ${names}가 모두 이 사건 글의 당사자입니다.`,
-      en: `Every issuer (${names}) is named in the event text.`,
+      ko: `문서를 낸 ${names}가 모두 당사자라 잇습니다.`,
+      en: `Linked because every issuer (${names}) is a party to this event.`,
     };
   }
   return null;
 }
 
+/** 수집 문서를 붙인 이유. 단서를 앞세우고, 붙인 사실은 한 문장으로 끝낸다. */
 function polledWhy(match: PolledDocMatch, en: boolean): { ko: string; en: string } {
   const { reasons } = match;
   const bits: string[] = [];
@@ -311,14 +312,14 @@ function polledWhy(match: PolledDocMatch, en: boolean): { ko: string; en: string
     bits.push(en ? `same subject (${names})` : `같은 주제(${names})`);
   }
   if (reasons.terms.length > 0) {
-    bits.push(en ? `shared words: ${reasons.terms.join(", ")}` : `제목에 겹치는 낱말: ${reasons.terms.join(", ")}`);
+    bits.push(en ? `shared words (${reasons.terms.join(", ")})` : `겹치는 낱말(${reasons.terms.join(", ")})`);
   }
-  if (reasons.actor) bits.push(en ? "the issuer is a party to this event" : "문서를 낸 나라가 이 사건의 당사자");
-  if (reasons.rival) bits.push(en ? "the other party named in the report" : "속보에 나온 상대 당사국");
-  const list = bits.join(en ? "; " : " · ");
+  if (reasons.actor) bits.push(en ? "the issuer is a party" : "문서를 낸 나라가 당사자");
+  if (reasons.rival) bits.push(en ? "the other party's document" : "상대 당사국의 문서");
+  const list = bits.join(en ? ", " : ", ");
   return {
-    ko: `이 사건 글과 맞물린 단서: ${list}.`,
-    en: `What connects it to this event: ${list}.`,
+    ko: `${list}로 잇습니다.`,
+    en: `Linked by ${list}.`,
   };
 }
 

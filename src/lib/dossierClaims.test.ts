@@ -294,13 +294,14 @@ describe("buildRuleBasedClaimMatrix", () => {
 
 describe("표 출처 표기", () => {
   it("머리말 태그는 짧고, 각주는 한 줄로만 말한다", () => {
-    expect(claimMatrixSourceTag("claude", "ko")).toBe("Claude");
-    expect(claimMatrixSourceTag("rule-fallback", "ko")).toBe("규칙");
-    expect(claimMatrixSourceTag("rule-fallback", "en")).toBe("rule");
-    expect(claimMatrixFootnote("claude", "ko")).toContain("Claude");
-    expect(claimMatrixFootnote("rule-fallback", "ko")).toContain("규칙");
-    expect(claimMatrixFootnote("claude", "en")).toContain("Claude");
-    expect(claimMatrixFootnote("loading", "ko")).toContain("규칙 표");
+    expect(claimMatrixSourceTag("claude", "ko")).toBe("자동 정리");
+    expect(claimMatrixSourceTag("rule-fallback", "ko")).toBe("기본 정리");
+    expect(claimMatrixSourceTag("rule-fallback", "en")).toBe("basic");
+    expect(claimMatrixSourceTag("loading", "ko")).toBe("정리 중…");
+    expect(claimMatrixFootnote("claude", "ko")).toContain("정리했습니다");
+    expect(claimMatrixFootnote("rule-fallback", "ko")).toContain("기본 틀");
+    expect(claimMatrixFootnote("claude", "en")).toContain("Sorted");
+    expect(claimMatrixFootnote("loading", "ko")).toContain("기본 표");
   });
 });
 
@@ -442,7 +443,7 @@ describe("규칙 폴백의 당사자 칸", () => {
     expect(matrix.actors).toHaveLength(1);
     expect(matrix.actors[0].name).toBe("러시아");
     expect(matrix.actors[0].basis).toBe("none");
-    expect(matrix.actors[0].why).toContain("아직 없다");
+    expect(matrix.actors[0].why).toContain("아직 없습니다");
     expect(matrix.actors[0].moves).toContain("다음 확인");
   });
 
@@ -563,6 +564,31 @@ describe("AI 문체 표식", () => {
         ...matrix.actors.map((a) => `${a.name} ${a.why} ${a.moves}`),
       ].join(" ");
       expect(aiStyleHits(text)).toEqual([]);
+    }
+  });
+
+  it("화면에 나가는 문장에는 부품 이름·개발자 용어가 없다", () => {
+    const matrix = ruleMatrix({ docs: [doc()], articles: [article(), article({ tier: 3 })] });
+    const texts = [
+      claimMatrixSourceTag("claude", "ko"),
+      claimMatrixSourceTag("rule-fallback", "ko"),
+      claimMatrixFootnote("claude", "ko"),
+      claimMatrixFootnote("rule-fallback", "ko"),
+      claimMatrixFootnote("loading", "ko"),
+      ...matrix.actors.map((a) => `${a.why} ${a.moves}`),
+      ...matrix.nextChecks.map((c) => `${c.label} ${c.target}`),
+    ].join(" ");
+    expect(texts).not.toMatch(/Claude|OpenAI|API|JSON|ParchmentDossier|LiveFlashDesk|official-doc/i);
+  });
+
+  it("당사자 동향 문장은 화면 라벨과 겹치는 말로 시작하지 않는다", () => {
+    // 화면이 "다음 선 · "을 앞에 붙이므로 문장 자체가 "다음 확인:"으로 시작하면 같은 말이 두 번 나온다
+    for (const en of [false, true]) {
+      const matrix = ruleMatrix({ en });
+      for (const actor of matrix.actors) {
+        expect(actor.moves.startsWith("다음 확인")).toBe(false);
+        expect(actor.moves.startsWith("Next:")).toBe(false);
+      }
     }
   });
 

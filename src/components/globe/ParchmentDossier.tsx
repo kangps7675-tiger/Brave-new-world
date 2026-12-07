@@ -142,13 +142,13 @@ export type ParchmentDossierProps = {
   nav?: { index: number; total: number; onPrev: () => void; onNext: () => void } | null;
 };
 
-function utcStamp(at: number | null | undefined): string {
-  if (at == null || !Number.isFinite(at)) return "—";
+function utcStamp(at: number | null | undefined, en = false): string {
+  if (at == null || !Number.isFinite(at)) return en ? "time unknown" : "시각 없음";
   return `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
 function shortStamp(at: number | null | undefined): string {
-  if (at == null || !Number.isFinite(at)) return "—";
+  if (at == null || !Number.isFinite(at)) return "";
   return new Date(at).toISOString().slice(5, 16).replace("T", " ");
 }
 
@@ -617,7 +617,7 @@ export function ParchmentDossier({
             </>
           ) : null}
           <span className="font-mono text-micro tabular-nums" style={{ color: MUTED }}>
-            {`${catLabel} ${utcStamp(item.at)}`}
+            {`${catLabel} ${utcStamp(item.at, en)}`}
           </span>
           <span aria-hidden style={{ color: RULE }}>
             |
@@ -1043,7 +1043,7 @@ export function ParchmentDossier({
                     )}
                     <figcaption className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
                       <span className="font-semibold">{en ? "Video linked by the original post" : "원 게시물이 링크한 영상"}</span>
-                      {` · ${stackSourceName(item)} · ${utcStamp(item.at)}`}
+                      {` · ${stackSourceName(item)} · ${utcStamp(item.at, en)}`}
                       {video.kind === "youtube" ? (en ? " · opens on YouTube" : " · YouTube에서 열림") : ""}
                       <span className="mt-0.5 block" style={{ color: ALERT_INK }}>
                         {en ? "Not verified as footage of this site." : "이 장소에서 찍힌 영상인지 확인되지 않았습니다."}
@@ -1177,7 +1177,7 @@ export function ParchmentDossier({
                   style={{ borderColor: RULE, color: FAINT }}
                 >
                   <span>{en ? "Where it happened" : "사건 발생 위치"}</span>
-                  <span style={{ opacity: 0.75 }}>{placeLine || "—"}</span>
+                  <span style={{ opacity: 0.75 }}>{placeLine || (en ? "location not given" : "위치 없음")}</span>
                 </figcaption>
                 <div className="mt-2">
                   <IncidentMiniMap

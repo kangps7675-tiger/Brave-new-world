@@ -33,14 +33,14 @@ const RULE_ROW = "#E8E0D1";
 const ALERT_INK = "#8E2A20";
 
 function utcShort(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "";
   const at = Date.parse(iso);
-  if (!Number.isFinite(at)) return "—";
+  if (!Number.isFinite(at)) return "";
   return `${new Date(at).toISOString().slice(5, 16).replace("T", " ")} UTC`;
 }
 
 function epochShort(at: number | null): string {
-  if (at == null || !Number.isFinite(at)) return "—";
+  if (at == null || !Number.isFinite(at)) return "";
   return `${new Date(at).toISOString().slice(5, 16).replace("T", " ")} UTC`;
 }
 
