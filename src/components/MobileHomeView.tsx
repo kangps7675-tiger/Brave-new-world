@@ -10,7 +10,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
-import { NewDocView } from "@/components/globe/NewDocsDesk";
+import { DocBundle } from "@/components/globe/DocBundle";
 import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
 import { MobileMapTab } from "@/components/mobile/MobileMapTab";
 import { MobileCountryTab } from "@/components/mobile/MobileCountryTab";
@@ -213,7 +213,16 @@ export function MobileHomeView({
           backLabel={en ? "More" : "더보기"}
           onBack={() => setSub(null)}
         >
-          <NewDocView doc={openDoc} en={en} newsPool={newsPool} onBack={() => setSub(null)} />
+          <div className="h-full overflow-y-auto px-3 py-3">
+            <DocBundle
+              key={openDoc.id}
+              doc={openDoc}
+              en={en}
+              newsPool={newsPool}
+              onBack={() => setSub(null)}
+              backLabel={en ? "← Back to More" : "← 더보기로 돌아가기"}
+            />
+          </div>
         </MobileSubScreen>
       ) : null}
     </div>
