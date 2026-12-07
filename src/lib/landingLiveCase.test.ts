@@ -7,6 +7,7 @@ import {
   kstDateKey,
   landingCaseFor,
   pickLandingCase,
+  stripDateline,
   stripMarkup,
 } from "@/lib/landingLiveCase";
 
@@ -192,6 +193,22 @@ describe("stripMarkup / coreLine", () => {
   it("요약이 없으면 null이다", () => {
     expect(coreLine(undefined, "ko")).toBeNull();
     expect(coreLine("   ", "ko")).toBeNull();
+  });
+
+  it("기자·발신지 머리표를 떼고 사건부터 읽힌다", () => {
+    // 실제 RSS 요약에서 흔한 모양 (연합뉴스)
+    expect(stripDateline("(워싱턴=연합뉴스) 박성민 특파원 = 오는 14일 정상회의가 열립니다.")).toBe(
+      "오는 14일 정상회의가 열립니다.",
+    );
+    expect(stripDateline("김철수 기자 = 전날 밤 폭발이 있었습니다.")).toBe("전날 밤 폭발이 있었습니다.");
+    expect(stripDateline("WASHINGTON (Reuters) - NATO ministers met on Monday.")).toBe(
+      "NATO ministers met on Monday.",
+    );
+    expect(coreLine("(서울=연합뉴스) 박성민 특파원 = 오는 14일 정상회의가 열립니다.", "ko")).toBe(
+      "오는 14일 정상회의가 열립니다.",
+    );
+    // 머리표가 없으면 건드리지 않는다
+    expect(stripDateline("오는 14일 정상회의가 열립니다.")).toBe("오는 14일 정상회의가 열립니다.");
   });
 });
 

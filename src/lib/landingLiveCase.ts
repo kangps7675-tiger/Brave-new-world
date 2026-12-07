@@ -105,12 +105,33 @@ function cutAtWord(text: string, max: number): string {
 }
 
 /**
+ * 원문 요약 앞에 붙는 발신지·기자 표기.
+ * RSS 요약은 `(워싱턴=연합뉴스) 박성민 특파원 = …` 처럼 시작하는 경우가 많은데,
+ * 카드의 「핵심 한 줄」에 기자 이름과 발신지가 먼저 나오면 사건이 읽히지 않는다.
+ * 제목은 그대로 두고, 우리가 줄여 쓰는 요약에서만 이 머리표를 뗀다.
+ */
+const DATELINE_PATTERNS: readonly RegExp[] = [
+  // (워싱턴=연합뉴스) 박성민 특파원 =
+  /^\([^)]{1,40}\)\s*(?:[가-힣]{2,5}\s*(?:특파원|기자)\s*)?[=:]\s*/,
+  // 박성민 기자 =
+  /^[가-힣]{2,5}\s*(?:특파원|기자)\s*=\s*/,
+  // WASHINGTON (Reuters) -
+  /^[A-Z][A-Z0-9 ,.'’\-]{1,40}\((?:Reuters|AP|AFP|dpa|Kyodo|Yonhap)\)\s*[-–—]\s*/,
+];
+
+export function stripDateline(text: string): string {
+  let out = text;
+  for (const re of DATELINE_PATTERNS) out = out.replace(re, "");
+  return out.trim();
+}
+
+/**
  * 원문 요약을 카드의 「핵심 한 줄」로 줄인다.
  * 첫 문장이 짧으면 그대로, 길면 단어 경계에서 자르고 말줄임표를 붙인다.
  * 요약이 없으면 null — 빈칸을 지어내지 않는다.
  */
 export function coreLine(raw: string | null | undefined, lang: LabelLanguage): string | null {
-  const clean = normalizeDashes(stripMarkup(raw));
+  const clean = normalizeDashes(stripDateline(stripMarkup(raw)));
   if (!clean) return null;
   const max = lang === "en" ? MAX_LINE_EN : MAX_LINE_KO;
   // 문장이 두 개 이상이면 첫 문장만 쓴다. 마침표 뒤에 공백이 오는 경우만 문장 경계로 본다
