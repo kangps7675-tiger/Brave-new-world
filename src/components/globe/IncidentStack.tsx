@@ -47,6 +47,8 @@ type Props = {
   onMarkAllRead?: () => void;
   /** 지도 이동은 이 버튼을 눌렀을 때만 */
   onGoToLocation: (item: StackItem) => void;
+  /** 이 사건을 수신함(보고서함)의 풀스크린 사건 파일로 연다 — 닫으면 수신함으로 돌아간다 */
+  onOpenDossier?: (id: string) => void;
   /** 후보 선박 패널에서 배를 누르면 — 지도에서 그 배를 선택하고 날아간다 */
   onFocusVessel?: (vessel: AisVessel) => void;
   /** 모바일: 처음엔 접힌 채로 하단에 둔다 */
@@ -89,6 +91,7 @@ export function IncidentStack({
   onSelect,
   onMarkAllRead,
   onGoToLocation,
+  onOpenDossier,
   onFocusVessel,
   compact = false,
 }: Props) {
@@ -264,6 +267,7 @@ export function IncidentStack({
                         en={en}
                         item={it}
                         onGoToLocation={onGoToLocation}
+                        onOpenDossier={onOpenDossier}
                         onClose={() => onSelect(null)}
                       />
                     ) : null}
@@ -283,11 +287,13 @@ function IncidentCard({
   en,
   item,
   onGoToLocation,
+  onOpenDossier,
   onClose,
 }: {
   en: boolean;
   item: StackItem;
   onGoToLocation: (item: StackItem) => void;
+  onOpenDossier?: (id: string) => void;
   onClose: () => void;
 }) {
   const ev = item.liveua;
@@ -357,6 +363,16 @@ function IncidentCard({
         {en ? " · approximate location" : " · 위치는 근사치"}
       </p>
       <div className="flex flex-wrap gap-1.5">
+        {onOpenDossier ? (
+          <button
+            type="button"
+            className={`${btn} font-semibold`}
+            onClick={() => onOpenDossier(item.id)}
+            data-open-dossier
+          >
+            {en ? "Open dossier →" : "보고서함에서 보기 →"}
+          </button>
+        ) : null}
         <button type="button" className={btn} onClick={() => onGoToLocation(item)}>
           {en ? "Go to location" : "위치로 가기"}
         </button>
