@@ -74,6 +74,20 @@ function timeOf(date: string | null | undefined): number | null {
 }
 
 /**
+ * 매체 이름이 주소 그대로 들어오는 피드가 있다(예: `https://houseofsaud.com/`).
+ * 목록에서 주소를 매체처럼 읽히게 두지 않고 호스트만 남긴다.
+ */
+function outletName(source: string): string {
+  const raw = source.trim();
+  if (!/^https?:\/\//i.test(raw)) return raw;
+  try {
+    return new URL(raw).host.replace(/^www\./i, "");
+  } catch {
+    return raw;
+  }
+}
+
+/**
  * 같은 사건 보도를 문서 행 모양으로 바꾼다.
  * 발표일시는 날짜만 있는 문서와 달리 시분까지 적는다 — 보도는 시각이 판단을 가르기 때문이다.
  */
@@ -84,7 +98,7 @@ function pressRow(article: RelatedArticle, en: boolean, supports: string | null)
   return {
     id: `press:${article.url}`,
     title: article.title,
-    issuer: article.source,
+    issuer: outletName(article.source),
     date: stamp(article.at),
     href: article.url,
     kindLabel: label ? `${kind} · ${label}` : kind,

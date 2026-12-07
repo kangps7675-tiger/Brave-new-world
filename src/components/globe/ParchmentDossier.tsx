@@ -295,16 +295,29 @@ function VaultDocList({
   );
 }
 
-function EmptyVault({ en, title, note }: { en: boolean; title: string; note: string }) {
+function EmptyVault({
+  en,
+  title,
+  note,
+  showNoDataLine = true,
+}: {
+  en: boolean;
+  title: string;
+  note: string;
+  /** 공식 문서 칸이 아닐 때(생크탱크 등)는 "현재 수집된 공식 자료 없음" 줄을 빼고 그 묶음 사정만 적는다 */
+  showNoDataLine?: boolean;
+}) {
   return (
     <div className="border-y py-3" style={{ borderColor: RULE }} data-dossier-vault-empty>
       <p className="text-meta font-semibold" style={{ color: INK }}>
         {title}
       </p>
       {/* 자료 0건 칸은 숨기지 않는다 — 이 줄이 그 자리를 지킨다 */}
-      <p className="mt-1 text-micro font-semibold" lang={en ? "en" : "ko"} style={{ color: MUTED }}>
-        {en ? NO_DATA_OFFICIAL_LINE.en : NO_DATA_OFFICIAL_LINE.ko}
-      </p>
+      {showNoDataLine ? (
+        <p className="mt-1 text-micro font-semibold" lang={en ? "en" : "ko"} style={{ color: MUTED }}>
+          {en ? NO_DATA_OFFICIAL_LINE.en : NO_DATA_OFFICIAL_LINE.ko}
+        </p>
+      ) : null}
       <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
         {note}
       </p>
@@ -361,7 +374,12 @@ function EvidenceGroupBlock({ group, en }: { group: EvidenceGroup; en: boolean }
         </span>
       </div>
       {group.rows.length === 0 ? (
-        <EmptyVault en={en} title={emptyTitle} note={emptyNote} />
+        <EmptyVault
+          en={en}
+          title={emptyTitle}
+          note={emptyNote}
+          showNoDataLine={group.tier !== "research"}
+        />
       ) : (
         <VaultDocList rows={shown} en={en} />
       )}
@@ -956,42 +974,6 @@ export function ParchmentDossier({
                 {evidence.map((group) => (
                   <EvidenceGroupBlock key={group.tier} group={group} en={en} />
                 ))}
-              </section>
-
-              {/* 확인 순서·다음 지점 — 근거 목록 뒤에 이 사건을 어떻게 확인했는지 */}
-              <section aria-label={en ? "Check order · next" : "확인 순서·다음 지점"} data-dossier-sequence className="mt-5">
-                <p className="border-t pt-2.5 font-mono text-micro uppercase tracking-[0.13em]" style={{ borderColor: RULE, color: FAINT }}>
-                  {en ? "Order of checks" : "확인 순서"}
-                </p>
-                <ol className="mt-1">
-                  {vault.sequence.map((row) => (
-                    <li
-                      key={`${row.kind}:${row.label}:${row.at ?? "na"}`}
-                      className="flex gap-2 border-b py-1 text-micro leading-snug last:border-b-0"
-                      style={{ borderColor: RULE_ROW }}
-                    >
-                      <span className="shrink-0 font-mono tabular-nums" style={{ color: FAINT }}>
-                        {shortStamp(row.at)}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="font-semibold" style={{ color: INK }}>
-                          {row.source}
-                        </span>
-                        <span style={{ color: MUTED }}> · {row.label}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-3 font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
-                  {en ? "Next checks" : "다음 확인 지점"}
-                </p>
-                <ul className="mt-1 space-y-0.5">
-                  {vault.nextChecks.map((line) => (
-                    <li key={line} className="text-micro leading-snug" style={{ color: BODY }}>
-                      · {line}
-                    </li>
-                  ))}
-                </ul>
               </section>
 
               <div className="mt-5">

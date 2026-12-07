@@ -202,6 +202,15 @@ describe("buildDossierEvidence", () => {
     expect(groups[2]!.rows[0]!.date).toBe("2026-12-06 00:00 UTC");
   });
 
+  it("매체 이름이 주소로 들어오면 호스트만 남긴다", () => {
+    const groups = buildDossierEvidence({
+      vault: vault(),
+      articles: [article({ url: "https://news.example/1", source: "https://houseofsaud.com/" })],
+      en: false,
+    });
+    expect(groups[1]!.rows[0]!.issuer).toBe("houseofsaud.com");
+  });
+
   it("총계와 「더 보기」 기준은 화면이 그대로 쓴다", () => {
     const many = Array.from({ length: 12 }, (_, i) => article({ url: `https://press.example/${i}` }));
     const groups = buildDossierEvidence({ vault: vault(), articles: many, en: false });
