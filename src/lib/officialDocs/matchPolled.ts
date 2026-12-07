@@ -43,6 +43,8 @@ export type PolledDoc = {
   fileFetchedAt?: string;
   /** 웹 아카이브(archive.org) 보관본 주소 */
   archiveUrl?: string;
+  /** 발행 기관이 올린 원문 PDF 주소(0047 이후). `url`(원문 페이지)과 다른 칸이고, 없으면 빈 문자열 */
+  pdfUrl?: string;
 };
 
 export type PolledDocMatch = {
@@ -61,15 +63,15 @@ const MIN_SCORE_RIVAL = 2;
 const BEFORE_MS = 14 * 86_400_000;
 const AFTER_MS = 3 * 86_400_000;
 /**
- * 세상에 서 있는 규범(조약·협정·관보)은 몇 해 전 문서가 오늘 사건의 배경이 된다 — 최대 10년까지 본다.
+ * 세상에 서 있는 규범(조약·협정·관보)은 몇 해 전 문서가 오늘 사건의 배경이 된다 — 나이로 자르지 않는다.
  * 다만 나라 이름 하나로는 붙이지 않는다: 희귀 지명이 겹치거나, 고유한 낱말이 둘 이상 겹치거나,
  * 주제 + 낱말이 함께 겹칠 때만 오래된 문서를 붙인다(`strongStandingMatch`).
+ * (유엔해양법협약 1982, 몽트뢰 협약 1936, 한미상호방위조약 1953처럼 몇십 년 전 조약이 오늘 사건의 근거가 된다.)
  */
-const STANDING_BEFORE_MS = 3650 * 86_400_000;
 /** 이 주소의 문서는 날짜와 상관없이 「서 있는 규범」으로 본다(관보·법령 원문) */
 const STANDING_HOST = /(^|\.)(federalregister\.gov|govinfo\.gov|eur-lex\.europa\.eu|gwanbo\.go\.kr|legislation\.gov\.uk|gesetze-im-internet\.de|legifrance\.gouv\.fr|law\.go\.kr)$/i;
 
-/** 조약·협정이거나 관보·법령 원문인가 — 날짜 창을 10년으로 넓히는 대상 */
+/** 조약·협정이거나 관보·법령 원문인가 — 오늘 사건과의 관련만 따지고 나이로 자르지 않는 대상 */
 export function isStandingDoc(doc: Pick<PolledDoc, "kind" | "url">): boolean {
   if (doc.kind === "treaty") return true;
   try {
@@ -138,7 +140,7 @@ export function polledDocsForFlash(
     if (!Number.isFinite(published) || published > at + AFTER_MS) continue;
     // 조약·관보는 몇 해 전 것이어도 오늘 사건의 배경이다 — 날짜로 먼저 자르지 않고 아래에서 강한 단서를 따진다
     const standing = isStandingDoc(doc);
-    if (published < at - (standing ? STANDING_BEFORE_MS : BEFORE_MS)) continue;
+    if (!standing && published < at - BEFORE_MS) continue;
 
     const samePlaces = placeTagsOf(doc.tags).filter((t) => places.has(t));
     const sameTopics = topicTagsOf(doc.tags).filter((t) => t !== "geopolitics" && flashTopics.has(t));

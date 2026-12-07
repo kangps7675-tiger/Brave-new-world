@@ -8,13 +8,13 @@
 import index from "./officialDocs.index.json";
 
 /**
- * 문서를 낸 곳. 나라는 ISO 3166-1 alpha-2 소문자("us", "kr"…), 기구는 "nato"·"eu"·"un"·"iaea"·"imo".
+ * 문서를 낸 곳. 나라는 ISO 3166-1 alpha-2 소문자("us", "kr"…), 기구는 "nato"·"eu"·"un"·"iaea"·"imo"·"icrc".
  * 전 세계 어느 정부든 쓸 수 있다. 아래 ISSUERS는 피드 주소를 미리 알고 있는 곳의 목록일 뿐이다.
  */
 export type IssuerId = string;
 
 export function isValidIssuerId(id: string): boolean {
-  return /^[a-z]{2}$/.test(id) || id === "nato" || id === "eu" || id === "un" || id === "iaea" || id === "imo";
+  return /^[a-z]{2}$/.test(id) || id === "nato" || id === "eu" || id === "un" || id === "iaea" || id === "imo" || id === "icrc";
 }
 
 /** 1차 범위(피드·이름을 미리 정리해 둔 곳) */

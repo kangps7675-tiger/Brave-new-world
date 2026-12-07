@@ -40,6 +40,8 @@ export function OriginalLinks({ doc, en }: { doc: PolledDocMatch["doc"]; en: boo
   const others: Array<{ href: string; label: string }> = [];
   if (doc.fileAvailable) others.push({ href: doc.url, label: en ? "Publisher's page" : "발행 기관 페이지" });
   if (doc.archiveUrl) others.push({ href: doc.archiveUrl, label: en ? "Web Archive snapshot" : "웹 아카이브 보관본" });
+  // 발행 기관이 올린 원문 PDF(0047의 pdf_url) — 우리 보관본이 없을 때도 문서 자체로 바로 갈 수 있게 한다
+  const pdfHref = doc.pdfUrl && doc.pdfUrl !== doc.url ? doc.pdfUrl : "";
   const kb = doc.fileBytes ? `${Math.max(1, Math.round(doc.fileBytes / 1024))} KB` : "";
   const hasMore = others.length > 0 || doc.fileSha256;
   return (
@@ -48,6 +50,14 @@ export function OriginalLinks({ doc, en }: { doc: PolledDocMatch["doc"]; en: boo
         <a href={primary.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
           {primary.label}
         </a>
+        {pdfHref ? (
+          <>
+            {" · "}
+            <a href={pdfHref} target="_blank" rel="noopener noreferrer" className="underline">
+              {en ? "Original PDF" : "원문 PDF"}
+            </a>
+          </>
+        ) : null}
       </p>
       {hasMore ? (
         <details className="mt-0.5 text-micro text-[#5c4020]/80">

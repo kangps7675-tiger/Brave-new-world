@@ -6,7 +6,8 @@ import { isApiStubMode } from "@/lib/apiStubMode";
 import { isValidIssuerId } from "@/data/officialDocs";
 import { buildFeedStatus } from "@/lib/officialDocs/health";
 import { fileDisplayAllowed, isRenderedFileType } from "@/lib/officialDocs/capture";
-import { DEFAULT_DOC_ROWS, MAX_DOC_DAYS, MAX_DOC_ROWS } from "@/lib/officialDocs/docWindows";
+import { CURATED_DOC_FEED } from "@/lib/officialDocs/curatedDocs";
+import { DEFAULT_DOC_ROWS, MAX_DOC_DAYS, MAX_DOC_ROWS, STANDING_DOC_KIND_LIST } from "@/lib/officialDocs/docWindows";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,10 @@ function kindsParam(raw: string | null): string[] | null {
  *
  * `days`는 최대 10년(3650일)까지 — 오래된 조약·관보를 오늘 사건의 배경으로 찾을 때 쓴다.
  * `kinds`로 갈래를 좁히면 10년 창에서도 드문 문서(조약 등)가 최근 문서 더미에 밀리지 않는다.
+ *
+ * `standing=1`은 「서 있는 규범」(조약·공동성명)을 **나이 제한 없이** 받는다. 유엔해양법협약(1982)·몽트뢰 협약(1936)·
+ * 한미상호방위조약(1953)처럼 몇십 년 전에 맺어졌어도 오늘 사건의 배경이 되는 문서가 있어서다. `kinds`를 주지 않으면
+ * 조약·공동성명으로 좁힌다(창이 없으면 최근 문서 더미에 섞여 사라진다).
  */
 /** 내부 칸(R2 키·시도 횟수)은 빼고, 원본 파일을 열 수 있는지(우리 서버에서 직접 보여 줘도 되는 나라인지)만 알려 준다 */
 function publicDoc(row: Record<string, unknown>): Record<string, unknown> {
@@ -52,7 +57,8 @@ export async function GET(request: Request) {
   const issuerRaw = url.searchParams.get("issuer");
   const issuer = issuerRaw && isValidIssuerId(issuerRaw) ? issuerRaw : null;
   const days = Math.min(MAX_DOC_DAYS, Math.max(1, Number(url.searchParams.get("days")) || 30));
-  const kinds = kindsParam(url.searchParams.get("kinds"));
+  const standing = url.searchParams.get("standing") === "1";
+  const kinds = kindsParam(url.searchParams.get("kinds")) ?? (standing ? [...STANDING_DOC_KIND_LIST] : null);
   const maxRows = Math.min(MAX_DOC_ROWS, Math.max(1, Number(url.searchParams.get("limit")) || DEFAULT_DOC_ROWS));
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
@@ -86,26 +92,46 @@ export async function GET(request: Request) {
 
   try {
     const db = await getDb();
-    const filters = [gte(officialDocFeed.publishedAt, since)];
+    // 서 있는 규범(standing=1)은 나이로 자르지 않는다 — 몇십 년 전 조약도 오늘 사건의 배경이다
+    const filters = standing ? [] : [gte(officialDocFeed.publishedAt, since)];
     if (issuer) filters.push(eq(officialDocFeed.issuerId, issuer));
     if (kinds) filters.push(inArray(officialDocFeed.kind, kinds));
-    const where = and(...filters);
-    let rows: Array<Record<string, unknown>>;
-    try {
-      rows = await db.select().from(officialDocFeed).where(where).orderBy(desc(officialDocFeed.publishedAt)).limit(maxRows);
-    } catch (e) {
-      console.error("[official-docs] 전체 칸 조회 실패, 옛 칸으로 재시도:", e instanceof Error ? e.message : e);
-      // 0044(번역 칸) 마이그레이션 전이면 옛 칸만 읽는다 — 번역이 없어도 문서 목록은 계속 나와야 한다
-      rows = await db
-        .select({
-          id: officialDocFeed.id, issuerId: officialDocFeed.issuerId, kind: officialDocFeed.kind, weight: officialDocFeed.weight,
-          title: officialDocFeed.title, url: officialDocFeed.url, publishedAt: officialDocFeed.publishedAt, summary: officialDocFeed.summary,
-          tags: officialDocFeed.tags, feed: officialDocFeed.feed, agency: officialDocFeed.agency, ingestedAt: officialDocFeed.ingestedAt,
-        })
-        .from(officialDocFeed)
-        .where(where)
-        .orderBy(desc(officialDocFeed.publishedAt))
-        .limit(maxRows);
+    const where = filters.length > 0 ? and(...filters) : undefined;
+
+    /** 전체 칸을 읽다 실패하면(0044 이전 DB) 옛 칸만 읽는다 — 번역이 없어도 문서 목록은 계속 나와야 한다 */
+    const selectRows = async (cond: ReturnType<typeof and>, limit: number): Promise<Array<Record<string, unknown>>> => {
+      try {
+        return await db.select().from(officialDocFeed).where(cond).orderBy(desc(officialDocFeed.publishedAt)).limit(limit);
+      } catch (e) {
+        console.error("[official-docs] 전체 칸 조회 실패, 옛 칸으로 재시도:", e instanceof Error ? e.message : e);
+        return await db
+          .select({
+            id: officialDocFeed.id, issuerId: officialDocFeed.issuerId, kind: officialDocFeed.kind, weight: officialDocFeed.weight,
+            title: officialDocFeed.title, url: officialDocFeed.url, publishedAt: officialDocFeed.publishedAt, summary: officialDocFeed.summary,
+            tags: officialDocFeed.tags, feed: officialDocFeed.feed, agency: officialDocFeed.agency, ingestedAt: officialDocFeed.ingestedAt,
+          })
+          .from(officialDocFeed)
+          .where(cond)
+          .orderBy(desc(officialDocFeed.publishedAt))
+          .limit(limit);
+      }
+    };
+
+    let rows = await selectRows(where, maxRows);
+    if (standing) {
+      /**
+       * 손으로 고른 과거 조약(0047)은 날짜순 상한(maxRows)에 밀려 빠지지 않게 따로 더한다.
+       * 조약은 해마다 쌓이는데 상한을 넘으면 가장 오래된 문서(유엔해양법협약·몽트뢰 협약…)부터 사라지기 때문이다.
+       * 걸러 낸 갈래·발행처(issuer·kinds)는 이 목록에도 그대로 적용한다.
+       */
+      const curatedFilters = [eq(officialDocFeed.feed, CURATED_DOC_FEED)];
+      if (issuer) curatedFilters.push(eq(officialDocFeed.issuerId, issuer));
+      if (kinds) curatedFilters.push(inArray(officialDocFeed.kind, kinds));
+      const curated = await selectRows(and(...curatedFilters), MAX_DOC_ROWS);
+      const seen = new Set(rows.map((r) => String(r.id)));
+      rows = [...rows, ...curated.filter((r) => !seen.has(String(r.id)))].sort((a, b) =>
+        String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? "")),
+      );
     }
     return NextResponse.json(
       { docs: rows.map(publicDoc), fetchedAt: new Date().toISOString() },

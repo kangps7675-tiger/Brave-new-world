@@ -20,6 +20,7 @@ import { rareTagsOf } from "../../../src/lib/news/eventScenarios";
 import { canFetchArticle } from "../../../src/lib/news/robotsTxt";
 import puppeteer from "@cloudflare/puppeteer";
 import { isShownKind } from "../../../src/lib/officialDocs/newDocs";
+import { CURATED_DOC_FEED } from "../../../src/lib/officialDocs/curatedDocs";
 import { FILE_MAX_BYTES, RENDERED_FILE_TYPE, archiveSaveUrl, archiveUrlOf, fileKeyOf, isPdfBytes, isPdfUrl, pdfLinksOf, renderAllowed, sha256Hex } from "../../../src/lib/officialDocs/capture";
 
 const UA = "Mozilla/5.0 (compatible; StraitDesk-Ingest/1.0; official-docs monitor)";
@@ -407,10 +408,11 @@ export async function fetchAndUpsertOfficialDocs(env: IngestEnv): Promise<{
     await capturePending(env).catch(() => 0);
     await archivePending(env).catch(() => 0);
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000).toISOString();
+    // 손으로 고른 과거 조약·팩트시트(0047)는 수집분이 아니라 지우지 않는다 — 몇 해 지나도 「과거 근거」로 다시 읽힌다
     await env.DB.prepare(
-      `DELETE FROM official_doc_feed WHERE ingested_at < ?1 AND kind NOT IN (${KEEP_FOREVER_KINDS.map((_, i) => `?${i + 2}`).join(", ")})`,
+      `DELETE FROM official_doc_feed WHERE ingested_at < ?1 AND kind NOT IN (${KEEP_FOREVER_KINDS.map((_, i) => `?${i + 2}`).join(", ")}) AND feed <> ?${KEEP_FOREVER_KINDS.length + 2}`,
     )
-      .bind(cutoff, ...KEEP_FOREVER_KINDS)
+      .bind(cutoff, ...KEEP_FOREVER_KINDS, CURATED_DOC_FEED)
       .run();
   } catch (e) {
     errors.push(e instanceof Error ? `official_doc_feed upsert: ${e.message}` : "official_doc_feed upsert failed (run migration 0042?)");

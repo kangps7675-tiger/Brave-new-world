@@ -155,14 +155,27 @@ describe("서 있는 규범 — 몇 해 전 조약·관보", () => {
     expect(rows.map((r) => r.doc.id)).toEqual(["g1"]);
   });
 
-  it("10년을 넘은 조약은 되살리지 않는다", () => {
+  it("10년을 넘은 조약도 드문 지명이 겹치면 오늘 사건의 배경으로 붙는다 — 나이로 자르지 않는다", () => {
     const ancient = doc({
       id: "t3",
       issuerId: "ir",
       kind: "treaty",
       url: "https://treaties.un.org/doc/old",
       title: "Hormuz transit agreement",
+      tags: "hormuz",
       publishedAt: "2010-03-04",
+    });
+    expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [ancient]).map((r) => r.doc.id)).toEqual(["t3"]);
+  });
+
+  it("아주 오래된 조약이라도 나라 이름 하나만으로는 붙이지 않는다", () => {
+    const ancient = doc({
+      id: "t4",
+      issuerId: "ir",
+      kind: "treaty",
+      url: "https://treaties.un.org/doc/ancient",
+      title: "Iran friendship agreement",
+      publishedAt: "1936-07-20",
     });
     expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [ancient])).toEqual([]);
   });

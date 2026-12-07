@@ -118,6 +118,8 @@
     "docs:health": "tsx scripts/check-source-health.ts",
     "docs:sample": "tsx scripts/sample-doc-matches.ts",
     "docs:grab": "tsx scripts/grab-official-pages.ts",
+    "docs:curated:sql": "tsx scripts/seed/build-curated-docs-migration.ts",
+    "docs:curated:verify": "tsx scripts/verify-curated-docs.ts",
     "icow:draft": "node scripts/fetch-territorial-claims.js",
     "peeringdb:fetch": "node scripts/fetch-peeringdb-ix.js",
     "sanctions:build": "node scripts/build-sanctions-entities.js",
