@@ -147,6 +147,36 @@ function feedFetch(ok: boolean): typeof fetch {
   }) as unknown as typeof fetch;
 }
 
+
+/**
+ * 사이트 읽기 API와 Anthropic 번역을 함께 흉내 낸다.
+ * 번역 호출은 세어 두고, 번역문은 `ja:`/`de:` 접두사를 붙여 원문과 구분한다.
+ */
+function localeFetch(options: { lang?: string; fail?: boolean } = {}) {
+  const calls: { language: string; count: number }[] = [];
+  const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith("https://api.anthropic.com")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        messages?: { content?: string }[];
+      };
+      const user = JSON.parse(body.messages?.[0]?.content ?? "{}") as { language?: string; strings?: string[] };
+      calls.push({ language: user.language ?? "", count: user.strings?.length ?? 0 });
+      if (options.fail) return new Response("upstream error", { status: 500 });
+      const prefix = options.lang ?? "ja";
+      const strings = (user.strings ?? []).map((s) => `${prefix}:${s}`);
+      return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ strings }) }] }), {
+        status: 200,
+      });
+    }
+    const payload = briefFeeds();
+    const parsed = new URL(url);
+    const body = parsed.pathname.includes("official-docs") ? payload["official-docs"] : payload["news-stream"];
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }) as unknown as typeof fetch;
+  return { calls, fetchImpl: impl };
+}
+
 function recorder() {
   const sent: OutgoingMail[] = [];
   const send = async (mail: OutgoingMail) => {
@@ -444,5 +474,101 @@ describe("하루 한 번 발송", () => {
     }) as FakeDb;
     await runDailyBriefing({ ...baseOptions(db, send, feedFetch(true)), db: spyDb });
     expect(reads).toHaveLength(0);
+  });
+
+  it("일본어 구독자는 같은 실행에서 일본어 브리핑을 받고, 번역은 언어당 한 번만 부른다", async () => {
+    const db = new FakeDb([
+      { email: "ja1@test.com", lang: "ja", country: "JP", status: "active", unsub_token: "d".repeat(64) },
+      { email: "ja2@test.com", lang: "ja", country: "JP", status: "active", unsub_token: "e".repeat(64) },
+      { email: "en@test.com", lang: "en", country: "US", status: "active", unsub_token: TOKEN_EN },
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+    ]);
+    const { sent, send } = recorder();
+    const { calls, fetchImpl } = localeFetch({ lang: "ja" });
+
+    const result = await runDailyBriefing({
+      ...baseOptions(db, send, fetchImpl),
+      translation: { apiKey: "sk-test" },
+    });
+
+    // 구독자 2명이 같은 일본어 본문을 나눠 쓴다 — 호출은 한 번
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.language).toBe("Japanese");
+    expect(result.sent).toBe(4);
+    expect(result.editions).toEqual({ kr: 1, globalEn: 3 });
+    expect(result.locales).toEqual({ ja: 2 });
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    expect(byTo.get("ja1@test.com")!.html).toContain("ja:Global briefing");
+    expect(byTo.get("ja1@test.com")!.subject).toContain("ja:Global briefing");
+    expect(byTo.get("ja1@test.com")!.html).toContain("ja:Middle East");
+    expect(byTo.get("ja2@test.com")!.html).toContain("ja:Global briefing");
+    // 영어·한국어 구독자는 번역을 쓰지 않는다
+    expect(byTo.get("en@test.com")!.subject).toContain("Global briefing");
+    expect(byTo.get("en@test.com")!.html).toContain("Tanker traffic halted near Hormuz");
+    expect(byTo.get("ko@test.com")!.subject).toContain("매일 브리핑");
+    expect(byTo.get("ja1@test.com")!.html).toContain(`token=${"d".repeat(64)}`);
+  });
+
+  it("번역할 언어 구독자가 없으면 Anthropic을 부르지 않는다(비용 0원)", async () => {
+    const db = new FakeDb([
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+      { email: "en@test.com", lang: "en", country: "US", status: "active", unsub_token: TOKEN_EN },
+    ]);
+    const { sent, send } = recorder();
+    const { calls, fetchImpl } = localeFetch();
+    const result = await runDailyBriefing({
+      ...baseOptions(db, send, fetchImpl),
+      translation: { apiKey: "sk-test" },
+    });
+    expect(calls).toHaveLength(0);
+    expect(result.locales).toBeUndefined();
+    expect(sent).toHaveLength(2);
+  });
+
+  it("키가 없으면 번역을 부르지 않고 영어 글로벌 판을 보낸다", async () => {
+    const db = new FakeDb([
+      { email: "de@test.com", lang: "de", country: "DE", status: "active", unsub_token: TOKEN_EN },
+    ]);
+    const { sent, send } = recorder();
+    const { calls, fetchImpl } = localeFetch({ lang: "de" });
+    const result = await runDailyBriefing({ ...baseOptions(db, send, fetchImpl), translation: { apiKey: null } });
+    expect(calls).toHaveLength(0);
+    expect(result.sent).toBe(1);
+    expect(sent[0]!.subject).toContain("Global briefing");
+    expect(sent[0]!.html).not.toContain("de:Global briefing");
+  });
+
+  it("번역 호출이 실패해도 발송은 영어 원문으로 끝난다", async () => {
+    const db = new FakeDb([
+      { email: "th@test.com", lang: "th", country: "TH", status: "active", unsub_token: TOKEN_EN },
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+    ]);
+    const { sent, send } = recorder();
+    const { calls, fetchImpl } = localeFetch({ fail: true });
+    const result = await runDailyBriefing({
+      ...baseOptions(db, send, fetchImpl),
+      translation: { apiKey: "sk-test" },
+    });
+    expect(calls).toHaveLength(1);
+    expect(result.sent).toBe(2);
+    expect(result.failed).toBe(0);
+    expect(result.reason).toBe("sent");
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    expect(byTo.get("th@test.com")!.subject).toContain("Global briefing");
+    expect(byTo.get("th@test.com")!.html).toContain("Tanker traffic halted near Hormuz");
+  });
+
+  it("번역을 끄면(스위치) 구독자가 있어도 부르지 않는다", async () => {
+    const db = new FakeDb([
+      { email: "de@test.com", lang: "de", country: "DE", status: "active", unsub_token: TOKEN_EN },
+    ]);
+    const { sent, send } = recorder();
+    const { calls, fetchImpl } = localeFetch({ lang: "de" });
+    await runDailyBriefing({
+      ...baseOptions(db, send, fetchImpl),
+      translation: { apiKey: "sk-test", enabled: false },
+    });
+    expect(calls).toHaveLength(0);
+    expect(sent[0]!.subject).toContain("Global briefing");
   });
 });

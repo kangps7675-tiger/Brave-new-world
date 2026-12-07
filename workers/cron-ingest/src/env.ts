@@ -213,6 +213,17 @@ export type IngestEnv = {
   EMAIL_BRIEF_FEED_BASE?: string;
   /** "false"/"0"/"off"면 브리핑 본문을 만들지 않고 해상 요약만 보낸다(원천 장애 때의 비상 스위치). */
   EMAIL_BRIEF_ENABLED?: string;
+  /**
+   * 언어별 브리핑 번역에 쓰는 서버 Anthropic 키 — `npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.ingest.toml`.
+   * 비어 있으면 비영어 구독자는 글로벌 영어 판을 그대로 받는다(발송은 그대로 나간다).
+   */
+  ANTHROPIC_API_KEY?: string;
+  /** 번역 모델 — 비우면 claude-sonnet-4-6 */
+  ANTHROPIC_MODEL?: string;
+  /**
+   * "false"/"0"/"off"면 언어별 번역을 끈다(비용 점검용). 구독자가 있는 언어만 하루 한 번 부르는 것이 기본이다.
+   */
+  EMAIL_LOCALE_TRANSLATION_ENABLED?: string;
   /** "false"/"0"/"off"면 NOAA GFS-Wave 해상 기상 수집 끔. 기본 켜짐 */
   MARINE_WEATHER_INGEST_ENABLED?: string;
   /** 한 틱(10분)에 처리할 GFS-Wave 파일 수 (기본 2, 최대 13). 사이클 하나 = 13개 파일 */
