@@ -1,0 +1,159 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const callClaudeMessages = vi.fn();
+
+vi.mock("@/lib/apiRateLimit", () => ({
+  RATE_PRESETS: { officialDocBrief: { key: "official-doc-brief", limit: 30, windowMs: 60_000 } },
+  checkIpRateLimit: () => ({ ok: true, remaining: 29, resetAt: 0 }),
+  rateLimitJsonResponse: () => new Response(JSON.stringify({ error: "rate_limited" }), { status: 429 }),
+}));
+
+vi.mock("@/lib/apiStubMode", () => ({
+  isApiStubMode: vi.fn(() => false),
+}));
+
+vi.mock("@/lib/llm/claudeMessages", () => ({
+  callClaudeMessages: (...args: unknown[]) => callClaudeMessages(...args),
+}));
+
+const VALID_BRIEF = {
+  what: "미국과 영국이 낸 공동성명이다. 발행일은 2026년 12월 6일이고 국무부 대변인이 냈다.",
+  points: ["상선 공격 중단을 요구했다.", "다음 분기 호위 약속을 적었다.", "새 훈련 일자는 밝히지 않았다."],
+  outlook: "호위 약속이 실제 함정 배치로 이어지는지가 다음 관찰점이다. 상대 당국의 공식 반응은 아직 자료가 없다.",
+  watch: ["호위 함정 배치", "상대 당국의 공식 반응"],
+};
+
+function body(over: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    lang: "ko",
+    input: {
+      sourceId: "us:fr-2026-12-06-1",
+      title: "홍해 해양 안보 공동성명",
+      issuerId: "us",
+      issuerName: "미국",
+      kind: "joint-statement",
+      publishedAt: "2026-12-06T12:00:00Z",
+      agency: "국무부 대변인실",
+      summary: "미국과 영국은 모든 당사국에 상선 공격을 멈추라고 요구했다.",
+      tags: "red-sea,topic:defense-industry",
+      ...over,
+    },
+  });
+}
+
+async function post(payload: string): Promise<{ status: number; json: Record<string, unknown> }> {
+  const { POST } = await import("./route");
+  const request = new Request("http://localhost/api/official-docs/brief", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload,
+  });
+  const response = await POST(request as never);
+  return { status: response.status, json: (await response.json()) as Record<string, unknown> };
+}
+
+describe("POST /api/official-docs/brief", () => {
+  beforeEach(async () => {
+    vi.resetModules();
+    callClaudeMessages.mockReset();
+    const cache = await import("@/lib/officialDocs/briefCache");
+    cache.resetDocBriefCacheForTests();
+    const stub = await import("@/lib/apiStubMode");
+    vi.mocked(stub.isApiStubMode).mockReturnValue(false);
+    process.env.ANTHROPIC_API_KEY = "sk-ant-test-key";
+    delete process.env.LLM_DOC_BRIEF_ENABLED;
+  });
+
+  afterEach(() => {
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.LLM_DOC_BRIEF_ENABLED;
+    vi.restoreAllMocks();
+  });
+
+  it("문서 id·제목이 없으면 400", async () => {
+    const res = await post(JSON.stringify({ lang: "ko", input: { sourceId: "us:1" } }));
+    expect(res.status).toBe(400);
+    expect(res.json.reason).toBe("missing-fields");
+  });
+
+  it("서버 키가 없으면 Claude를 부르지 않고 rule-fallback", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    vi.resetModules();
+    const res = await post(body());
+    expect(res.status).toBe(200);
+    expect(res.json.source).toBe("rule-fallback");
+    expect(res.json.reason).toBe("no-server-key");
+    expect(res.json.brief).toBeNull();
+    expect(callClaudeMessages).not.toHaveBeenCalled();
+  });
+
+  it("스텁 모드에서도 rule-fallback", async () => {
+    const stub = await import("@/lib/apiStubMode");
+    vi.mocked(stub.isApiStubMode).mockReturnValue(true);
+    const res = await post(body());
+    expect(res.json.source).toBe("rule-fallback");
+    expect(res.json.reason).toBe("stub");
+    expect(callClaudeMessages).not.toHaveBeenCalled();
+  });
+
+  it("정상 응답은 세 칸으로 돌려주고, 같은 문서·언어는 캐시에서 꺼낸다", async () => {
+    callClaudeMessages.mockResolvedValue({
+      ok: true,
+      text: JSON.stringify(VALID_BRIEF),
+      model: "claude-sonnet-test",
+    });
+    const first = await post(body());
+    expect(first.json.source).toBe("claude");
+    const brief = first.json.brief as { points: unknown[]; outlook: string };
+    expect(brief.points).toHaveLength(3);
+    expect(brief.outlook.length).toBeGreaterThan(20);
+
+    const second = await post(body());
+    expect(second.json.source).toBe("cache");
+    expect(callClaudeMessages).toHaveBeenCalledTimes(1);
+
+    // 언어가 다르면 다른 캐시 키 — 같은 문서라도 다시 부른다
+    const english = await post(JSON.stringify({ lang: "en", input: JSON.parse(body()).input }));
+    expect(english.json.source).toBe("claude");
+    expect(callClaudeMessages).toHaveBeenCalledTimes(2);
+  });
+
+  it("모델이 형식 밖 JSON을 주면 rule-fallback", async () => {
+    callClaudeMessages.mockResolvedValue({
+      ok: true,
+      text: JSON.stringify({ what: "문서" }),
+      model: "claude-sonnet-test",
+    });
+    const res = await post(body({ sourceId: "us:junk" }));
+    expect(res.json.source).toBe("rule-fallback");
+    expect(res.json.reason).toBe("invalid-response");
+    expect(res.json.brief).toBeNull();
+  });
+
+  it("응답의 엠대시는 저장 전에 걷어 낸다", async () => {
+    callClaudeMessages.mockResolvedValue({
+      ok: true,
+      text: JSON.stringify({
+        ...VALID_BRIEF,
+        outlook: "호위 약속이 배치로 이어질지가 관찰점이다 — 상대 반응은 아직 없다.",
+      }),
+      model: "claude-sonnet-test",
+    });
+    const res = await post(body({ sourceId: "us:dash" }));
+    const brief = res.json.brief as { outlook: string };
+    expect(brief.outlook).not.toMatch(/[\u2014\u2013]/);
+  });
+
+  it("업스트림 오류도 rule-fallback", async () => {
+    callClaudeMessages.mockResolvedValue({ ok: false, status: 429, error: "busy", rateLimited: true });
+    const res = await post(body({ sourceId: "us:busy" }));
+    expect(res.json.source).toBe("rule-fallback");
+    expect(res.json.reason).toBe("upstream-rate-limited");
+  });
+
+  it("본문이 JSON이 아니면 400", async () => {
+    const res = await post("not json");
+    expect(res.status).toBe(400);
+    expect(res.json.reason).toBe("invalid-json");
+  });
+});

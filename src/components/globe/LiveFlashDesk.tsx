@@ -11,8 +11,13 @@ import type { NavareaFeaturePoint } from "@/lib/navareaHatch";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import { useTr } from "@/hooks/useTr";
 import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
-import { NewDocView, NewDocsNavGroup, useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
-import { DiplomacyNavGroup, DiplomacyThreadView, useDiplomacyThreads } from "@/components/globe/DiplomacyThreads";
+import { NewDocsNavGroup, useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
+import { DiplomacyNavGroup, DiplomacyThreadView, threadTitle, useDiplomacyThreads } from "@/components/globe/DiplomacyThreads";
+import { DocOriginalBlock, DocOriginalReader, OurReadingSection } from "@/components/globe/DocOriginalReader";
+import { DeskFullscreenSheet } from "@/components/globe/DeskFullscreenSheet";
+import { OfficialDocBriefPanel } from "@/components/globe/OfficialDocBriefPanel";
+import { briefInputOfThread, briefKindLabel } from "@/lib/officialDocs/docBrief";
+import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { nearbyItems } from "@/lib/flashNeon";
 import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/relatedPhoto";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
@@ -312,6 +317,8 @@ export function LiveFlashDesk({
   }, [item?.id]);
   const openThread = diplomacyThreads.find((t) => t.id === threadId) ?? null;
   const openDoc = newDocs.find((d) => d.id === docId) ?? null;
+  const threadLeadDoc = openThread?.docs[openThread.docs.length - 1] ?? null;
+  const threadLeadHasText = Boolean(threadLeadDoc?.summary?.trim());
   const selectThread = (id: string) => {
     setDocId(null);
     setThreadId(id);
@@ -320,6 +327,11 @@ export function LiveFlashDesk({
     setThreadId(null);
     setDocId(id);
   };
+  /** 전체 화면 창의 브리핑 입력. 가닥 id가 그대로 캐시 키가 된다. */
+  const threadBriefInput = useMemo(
+    () => (openThread ? briefInputOfThread(openThread, en) : null),
+    [openThread, en],
+  );
 
   const tr = useTr(
     [
@@ -357,20 +369,6 @@ export function LiveFlashDesk({
         const photoKind: "original" | "article" | "vessel" = own.length > 0 ? "original" : related ? "article" : "vessel";
         const photoArticleUrl = own.length === 0 && related ? related.articleUrl : null;
         const nearby = nearbyItems(item, sorted, now);
-        if (openThread) {
-          return (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <DiplomacyThreadView thread={openThread} en={en} onBack={() => setThreadId(null)} />
-            </div>
-          );
-        }
-        if (openDoc) {
-          return (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <NewDocView doc={openDoc} en={en} newsPool={newsPool} onBack={() => setDocId(null)} />
-            </div>
-          );
-        }
         return (
           <ParchmentDossier
             key={item.id}
@@ -621,6 +619,68 @@ export function LiveFlashDesk({
           </div>
         </div>
       </aside>
+
+      {/*
+        신규 공식 문서 — 목록 카드를 누르면 좁은 사이드 창이 아니라 화면을 덮는 양피지 창에서 읽는다.
+        맨 위 세 칸(문서 내용·핵심 요약·향후 파장)이 먼저 열리고, 그 아래에 원문과 묶인 자료가 이어진다.
+      */}
+      {openDoc ? (
+        <DeskFullscreenSheet
+          open
+          onClose={() => setDocId(null)}
+          eyebrow={en ? "New official document" : "신규 공식 문서"}
+          title={openDoc.title}
+          meta={[
+            en ? issuerNameEn(openDoc.issuerId) : issuerNameKo(openDoc.issuerId),
+            briefKindLabel(openDoc.kind, en),
+            openDoc.publishedAt ? openDoc.publishedAt.slice(0, 10) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          en={en}
+          testId="doc"
+        >
+          <div className="space-y-4">
+            <div className="mx-auto w-full max-w-[60rem]">
+              <DocOriginalReader key={openDoc.id} doc={openDoc} en={en} newsPool={newsPool} />
+            </div>
+          </div>
+        </DeskFullscreenSheet>
+      ) : null}
+
+      {/*
+        외교·협상 가닥 — 어느 성명이 어떤 자리에서 나온 것인지 큰 화면에서 시간순으로 본다.
+        맨 위 세 칸은 가장 최근 성명을 본문으로 하고, 가닥에 묶인 다른 성명을 맥락으로 붙인다.
+      */}
+      {openThread ? (
+        <DeskFullscreenSheet
+          open
+          onClose={() => setThreadId(null)}
+          eyebrow={en ? "Diplomacy thread" : "외교·협상"}
+          title={threadTitle(openThread, en)}
+          meta={`${openThread.firstAt} ~ ${openThread.lastAt} · ${
+            en ? `${openThread.docs.length} statements` : `성명·발표 ${openThread.docs.length}건`
+          }`}
+          en={en}
+          testId="thread"
+        >
+          <div className="mx-auto w-full max-w-[60rem] space-y-4">
+            {threadLeadDoc ? <DocOriginalBlock doc={threadLeadDoc} en={en} /> : null}
+            <OurReadingSection en={en}>
+              {threadBriefInput && threadLeadHasText ? (
+                <OfficialDocBriefPanel input={threadBriefInput} en={en} />
+              ) : (
+                <p className="text-micro leading-snug" style={{ color: MUTED }}>
+                  {en
+                    ? "No statement text was collected for this thread, so no reading was written."
+                    : "이 가닥에서 수집된 성명 본문이 없어 우리 정리를 만들지 않았습니다."}
+                </p>
+              )}
+            </OurReadingSection>
+            <DiplomacyThreadView thread={openThread} en={en} onBack={() => setThreadId(null)} embedded />
+          </div>
+        </DeskFullscreenSheet>
+      ) : null}
 
       {/* 브리핑 — 사건을 누르면 화면을 가득 채우는 양피지 사건 파일 */}
       {item ? (
