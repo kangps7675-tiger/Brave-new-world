@@ -6,6 +6,9 @@
  *
  *  1. NASA GIBS Worldview Snapshots — MODIS/VIIRS 트루컬러 하루 한 장.
  *     퍼블릭 도메인이고 API 키가 없다. 해상도는 250–500m.
+ *     GetSnapshot은 WMS가 아니라서 BBOX를 `minLat,minLon,maxLat,maxLon`(위도 우선)으로 받고,
+ *     `REQUEST=GetMap`·`TIME=default`는 받지 않는다. 그래서 상자는 [서,남,동,북]으로 다루고
+ *     URL을 만드는 `gibsSnapshotUrl()`에서만 순서를 바꾼다.
  *  2. Copernicus Browser 바로가기 — Sentinel-2 L2A(10m)를 사람이 직접 확대해 보는 링크.
  *
  * 날짜는 UTC 하루 단위로 자른다. GIBS는 하루 한 장이라 사건 시각이 조금 달라도 같은 장면이고,
@@ -15,10 +18,14 @@
 
 /** NASA GIBS Worldview Snapshots 엔드포인트 (REQUEST=GetSnapshot 만 받는다) */
 export const GIBS_SNAPSHOT_ENDPOINT = "https://wvs.earthdata.nasa.gov/api/v1/snapshot";
-export const GIBS_LAYER_VIIRS = "VIIRS_SNPP_CorrectedReflectance_TrueColor";
+/**
+ * NOAA-20 VIIRS 트루컬러. SNPP(`VIIRS_SNPP_*`)는 2026-11-03 이후 GIBS에 장면이 없어
+ * 최근 사건이 검은 장으로 나왔다. NOAA-20은 같은 일별 상품이고 2026-12-06 장면까지 정상이다.
+ */
+export const GIBS_LAYER_VIIRS_NOAA20 = "VIIRS_NOAA20_CorrectedReflectance_TrueColor";
 export const GIBS_LAYER_MODIS = "MODIS_Terra_CorrectedReflectance_TrueColor";
-/** VIIRS SNPP 트루컬러가 있는 첫날 — 그 전에는 MODIS로 떨어진다 */
-export const VIIRS_FIRST_DAY = "2012-01-25";
+/** NOAA-20 VIIRS 트루컬러가 있는 첫날 — 그 전(2000-02-24 이후)에는 MODIS로 떨어진다 */
+export const VIIRS_NOAA20_FIRST_DAY = "2018-01-01";
 /** MODIS 트루컬러가 있는 첫날 — 그 전 날짜에는 일별 트루컬러가 아예 없다 */
 export const MODIS_FIRST_DAY = "2000-02-24";
 
@@ -47,7 +54,10 @@ export type SatelliteSnapshots =
       ok: true;
       lat: number;
       lng: number;
-      /** [서, 남, 동, 북] — 두 장면이 같은 상자를 쓴다 */
+      /**
+       * [서, 남, 동, 북] — 두 장면이 같은 상자를 쓴다.
+       * GIBS에 넘길 때는 `gibsSnapshotUrl()`이 위도 우선으로 바꾼다.
+       */
       bbox: SatelliteBbox;
       /** YYYY-MM-DD (UTC) */
       beforeDate: string;
@@ -115,6 +125,9 @@ export function addUtcDays(day: string, days: number): string {
  * 경도 폭은 위도에 따라 줄어든다(같은 km를 같은 각도로 볼 수 없으므로).
  * 날짜변경선을 넘는 지점은 상자를 180도에서 자른다 — 넘어간 쪽을 잘라 그리는 것보다
  * 경계에 붙여 그리는 편이 "본 곳"을 속이지 않는다.
+ *
+ * 반환은 사람이 읽는 순서 [서, 남, 동, 북] 그대로다. GIBS Worldview Snapshots의 BBOX는
+ * 위도 우선이라, 순서를 바꾸는 일은 URL을 조립하는 `gibsSnapshotUrl()` 한 곳에서만 한다.
  */
 export function bboxAround(
   lat: number,
@@ -134,9 +147,9 @@ export function bboxAround(
   return [round4(west), round4(south), round4(east), round4(north)];
 }
 
-/** 그 날짜에 트루컬러가 있는 레이어 — VIIRS가 생기기 전은 MODIS */
+/** 그 날짜에 트루컬러가 있는 레이어 — NOAA-20 VIIRS가 생기기 전은 MODIS */
 export function trueColorLayerForDay(day: string): string {
-  return day >= VIIRS_FIRST_DAY ? GIBS_LAYER_VIIRS : GIBS_LAYER_MODIS;
+  return day >= VIIRS_NOAA20_FIRST_DAY ? GIBS_LAYER_VIIRS_NOAA20 : GIBS_LAYER_MODIS;
 }
 
 /** 두 날짜 모두 일별 트루컬러가 있는 시기인가 */
@@ -146,7 +159,12 @@ export function hasDailyTrueColor(day: string): boolean {
 
 /**
  * GIBS Worldview Snapshots 한 장.
- * REQUEST는 `GetSnapshot`이어야 한다 — `GetMap`을 보내면 XML 오류가 온다.
+ *
+ * - `REQUEST`는 `GetSnapshot`이어야 한다 — `GetMap`을 보내면 XML 오류가 온다.
+ * - `BBOX`는 `minLat,minLon,maxLat,maxLon`(위도 우선)이다. WMS 관례(`minx,miny,maxx,maxy`)로
+ *   보내면 경도가 위도 자리에 들어가 엉뚱한 지점이 찍히고, 경도 90을 넘는 지점(타이베이 등)은
+ *   빈 장이 온다. 받는 쪽(`bboxAround`)은 [서,남,동,북]이므로 여기서 재배열한다.
+ * - `TIME`은 실제 날짜(YYYY-MM-DD)다 — `default`는 InvalidParameterValue다.
  */
 export function gibsSnapshotUrl(args: {
   date: string;
@@ -156,7 +174,9 @@ export function gibsSnapshotUrl(args: {
 }): string {
   const layer = args.layer ?? trueColorLayerForDay(args.date);
   const size = args.size && Number.isFinite(args.size) && args.size > 0 ? Math.round(args.size) : SNAPSHOT_PX;
-  const bbox = args.bbox.map((n) => Number(n.toFixed(4))).join(",");
+  const [west, south, east, north] = args.bbox;
+  // 위도 우선: minLat,minLon,maxLat,maxLon (WVS GetSnapshot 규격, WMS 아님)
+  const bbox = [south, west, north, east].map((n) => Number(n.toFixed(4))).join(",");
   const query = [
     "REQUEST=GetSnapshot",
     `LAYERS=${layer}`,

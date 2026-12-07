@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   BEFORE_DAYS,
   GIBS_LAYER_MODIS,
-  GIBS_LAYER_VIIRS,
+  GIBS_LAYER_VIIRS_NOAA20,
   SNAPSHOT_HALF_SPAN_KM,
+  VIIRS_NOAA20_FIRST_DAY,
   addUtcDays,
   bboxAround,
   buildSatelliteSnapshots,
@@ -16,6 +17,11 @@ import {
 } from "@/lib/satelliteSnapshot";
 
 const NOW = Date.parse("2026-12-07T08:27:25.000Z");
+
+/** [서,남,동,북] → WVS GetSnapshot의 BBOX 값(위도 우선 minLat,minLon,maxLat,maxLon) */
+function wvsBbox([west, south, east, north]: [number, number, number, number]): string {
+  return [south, west, north, east].join(",");
+}
 
 describe("bboxAround", () => {
   it("사건 지점을 가운데 두고 남북으로 일정한 km 를 잡는다", () => {
@@ -40,6 +46,14 @@ describe("bboxAround", () => {
     expect(east).toBeLessThanOrEqual(180);
     expect(west).toBeLessThan(180);
     expect(east).toBeGreaterThan(west);
+  });
+
+  it("상자는 [서, 남, 동, 북] 순서로 돌려준다 (GIBS에 넣을 때 URL 쪽에서 위도 우선으로 바꾼다)", () => {
+    const [west, south, east, north] = bboxAround(48.5, 37.5, 15);
+    expect(west).toBeLessThan(east);
+    expect(south).toBeLessThan(north);
+    expect(west).toBeCloseTo(37.5, 0);
+    expect(south).toBeCloseTo(48.5, 0);
   });
 
   it("극점에서도 폭이 0이 되거나 위도가 90을 넘지 않는다", () => {
@@ -166,9 +180,10 @@ describe("GIBS 스냅샷 URL", () => {
     const url = gibsSnapshotUrl({ date: "2026-12-06", bbox, size: 512 });
     expect(url.startsWith("https://wvs.earthdata.nasa.gov/api/v1/snapshot?")).toBe(true);
     expect(url).toContain("REQUEST=GetSnapshot");
-    expect(url).toContain("LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor");
+    expect(url).toContain("LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor");
     expect(url).toContain("TIME=2026-12-06");
-    expect(url).toContain("BBOX=36.65,48.35,37.35,48.65");
+    // WVS는 위도 우선이다 — BBOX=[south, west, north, east]
+    expect(url).toContain("BBOX=48.35,36.65,48.65,37.35");
     expect(url).toContain("CRS=EPSG:4326");
     expect(url).toContain("FORMAT=image/jpeg");
     expect(url).toContain("WIDTH=512");
@@ -177,24 +192,50 @@ describe("GIBS 스냅샷 URL", () => {
     expect(url).not.toContain("REQUEST=GetMap");
   });
 
-  it("VIIRS 이전 날짜는 MODIS 로 떨어진다", () => {
+  it("BBOX 를 WMS 순서(경도 우선)로 보내지 않는다", () => {
+    // 타이베이 — 경도 121.5를 위도 자리에 넣으면 90을 넘어 빈 장이 온다
+    const bbox = bboxAround(25.03, 121.56, 15);
+    const url = gibsSnapshotUrl({ date: "2026-12-06", bbox });
+    const value = url.match(/BBOX=([^&]+)/)?.[1] ?? "";
+    const nums = value.split(",").map(Number);
+    expect(nums).toHaveLength(4);
+    // minLat,minLon,maxLat,maxLon — 위도 자리(1·3번째)는 반드시 90 이하
+    expect(Math.abs(nums[0])).toBeLessThanOrEqual(90);
+    expect(Math.abs(nums[2])).toBeLessThanOrEqual(90);
+    expect(nums[0]).toBeCloseTo(25.03, 0);
+    expect(nums[1]).toBeCloseTo(121.56, 0);
+    expect(nums[0]).toBeLessThan(nums[2]);
+    // 경도 우선(WMS)으로 나가면 이 문자열이 된다 — 절대 아니어야 한다
+    expect(value).not.toBe(bbox.join(","));
+  });
+
+  it("2018-01-01 이전은 MODIS, 이후는 NOAA-20 VIIRS 로 떨어진다", () => {
+    expect(VIIRS_NOAA20_FIRST_DAY).toBe("2018-01-01");
     expect(trueColorLayerForDay("2011-12-31")).toBe(GIBS_LAYER_MODIS);
-    expect(trueColorLayerForDay("2012-01-25")).toBe(GIBS_LAYER_VIIRS);
-    expect(trueColorLayerForDay("2026-12-06")).toBe(GIBS_LAYER_VIIRS);
-    const url = gibsSnapshotUrl({ date: "2005-06-01", bbox: [0, 0, 1, 1] });
-    expect(url).toContain(`LAYERS=${GIBS_LAYER_MODIS}`);
+    expect(trueColorLayerForDay("2012-01-25")).toBe(GIBS_LAYER_MODIS);
+    expect(trueColorLayerForDay("2005-06-01")).toBe(GIBS_LAYER_MODIS);
+    expect(trueColorLayerForDay("2017-12-31")).toBe(GIBS_LAYER_MODIS);
+    expect(trueColorLayerForDay("2018-01-01")).toBe(GIBS_LAYER_VIIRS_NOAA20);
+    // SNPP VIIRS 는 2026-11-03 이후 GIBS 에 장면이 없다 — SNPP 레이어는 쓰지 않는다
+    expect(trueColorLayerForDay("2026-12-06")).toBe(GIBS_LAYER_VIIRS_NOAA20);
+    const oldUrl = gibsSnapshotUrl({ date: "2005-06-01", bbox: [0, 0, 1, 1] });
+    expect(oldUrl).toContain(`LAYERS=${GIBS_LAYER_MODIS}`);
+    const recentUrl = gibsSnapshotUrl({ date: "2026-12-06", bbox: [0, 0, 1, 1] });
+    expect(recentUrl).toContain(`LAYERS=${GIBS_LAYER_VIIRS_NOAA20}`);
+    expect(recentUrl).not.toContain("VIIRS_SNPP_");
   });
 
   it("전·후 두 장은 같은 bbox·크기, 다른 날짜를 쓴다", () => {
     const s = buildSatelliteSnapshots({ lat: 48.5, lng: 37.5, occurredAt: "2026-12-06T00:00:00Z", now: NOW });
     expect(s.ok).toBe(true);
     if (!s.ok) return;
-    const box = `BBOX=${s.bbox.join(",")}`;
+    const box = `BBOX=${wvsBbox(s.bbox)}`;
     expect(s.beforeUrl).toContain(box);
     expect(s.afterUrl).toContain(box);
     expect(s.beforeUrl).toContain(`TIME=${s.beforeDate}`);
     expect(s.afterUrl).toContain(`TIME=${s.afterDate}`);
     expect(s.beforeUrl).not.toBe(s.afterUrl);
+    expect(s.afterLayer).toBe(GIBS_LAYER_VIIRS_NOAA20);
   });
 });
 
