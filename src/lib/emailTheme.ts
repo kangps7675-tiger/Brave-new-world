@@ -11,7 +11,8 @@
  *   3층 근거  — 출처 카드·근거 현황·면책(작고 흐리게, 눌러서 원문 확인)
  *
  * 색은 화면의 공개 검증 카드와 같은 미색 종이·짙은 잉크(--paper #F5EFE4 / --ink #141310)를 따른다.
- * 제목은 명조(serif), 번호·표·태그는 고정폭(mono) — 관보·사건 파일 같은 인상을 주되, 없는 글꼴은 시스템 글꼴로 떨어진다.
+ * 글꼴은 두 갈래만 쓴다 — 본문(문단·목록·표·라벨·메타·푸터)은 산세리프, 메인 마스트헤드와 주요 섹션 큰 제목·짧은 인용문만 명조(serif).
+ * 메일 프로그램은 웹폰트를 막으므로 기기에 있는 글꼴로 떨어지게 하고, 복사해 붙이는 맨주소만 고정폭(mono)으로 둔다.
  */
 
 export const C = {
@@ -48,10 +49,17 @@ export const C = {
   headMute: "#b3a992",
 } as const;
 
-export const FONT = "-apple-system,Segoe UI,Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
-/** 제목용 명조 — 없으면 시스템 명조/고딕으로 떨어진다 */
-export const FONT_SERIF = "Georgia,'Nanum Myeongjo','Batang','Apple SD Gothic Neo','Malgun Gothic',serif";
-/** 번호·태그·표 라벨용 고정폭 */
+/**
+ * 본문용 산세리프 — Apple 기기는 시스템 글꼴과 Apple SD Gothic Neo, Windows는 맑은 고딕,
+ * 안드로이드·리눅스는 Noto Sans KR로 떨어진다(웹폰트는 메일 프로그램이 막는다).
+ */
+export const FONT = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Arial,sans-serif";
+/**
+ * 큰 제목·짧은 인용문용 명조 — 라틴 글자는 Georgia, 한글은 AppleMyungjo(macOS·iOS)·바탕(Windows)·Noto Serif KR(안드로이드).
+ * 명조가 없는 곳에서 고딕으로 새지 않게 산세리프 대체 글꼴은 넣지 않고 generic serif로 끝낸다.
+ */
+export const FONT_SERIF = "Georgia,'AppleMyungjo','Batang','Noto Serif KR',serif";
+/** 복사해 붙이는 맨주소용 고정폭 — 본문 글꼴로는 쓰지 않는다 */
 export const FONT_MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,'D2Coding','Courier New',monospace";
 
 const css = (o: Record<string, string | number>) => Object.entries(o).map(([k, v]) => `${k}:${v}`).join(";");
@@ -61,9 +69,10 @@ export const S = {
   // 바깥 틀
   page: css({ background: C.page, padding: "16px 8px" }),
   frame: css({ "font-family": FONT, "max-width": "600px", margin: "auto", color: C.ink, background: C.paper, border: `1px solid ${C.line}`, "border-radius": "4px", overflow: "hidden" }),
-  band: css({ background: C.paper, color: C.ink, padding: "13px 18px 10px", "border-bottom": `2px solid ${C.ink}`, "font-family": FONT_MONO, "font-size": "12px", "letter-spacing": ".22em", "text-transform": "uppercase" }),
+  band: css({ background: C.paper, color: C.ink, padding: "13px 18px 10px", "border-bottom": `2px solid ${C.ink}`, "font-size": "12px", "letter-spacing": ".22em", "text-transform": "uppercase" }),
   bandDate: css({ float: "right", color: C.mute, "letter-spacing": ".08em", "text-transform": "none" }),
-  body: css({ padding: "8px 18px 16px", "font-size": "14px", "line-height": "1.6" }),
+  // 본문 칸에도 글꼴을 한 번 더 박는다 — 바깥 틀 스타일을 메일 프로그램이 걷어 가도 본문은 산세리프로 남는다
+  body: css({ padding: "8px 18px 16px", "font-family": FONT, "font-size": "14px", "line-height": "1.6" }),
   // 제목·글
   // 받은편지함 목록에 뜨는 미리보기 한 줄 — 본문 맨 앞에 두되 화면에는 보이지 않게 감춘다
   pre: css({ display: "none", "max-height": "0", "max-width": "0", overflow: "hidden", opacity: 0, "mso-hide": "all", "font-size": "1px", "line-height": "1px", color: C.paper }),
@@ -78,71 +87,73 @@ export const S = {
   plainUrl: css({ margin: "0 0 4px", padding: "8px 10px", background: C.sand, border: `1px solid ${C.line}`, "border-radius": "3px", "font-family": FONT_MONO, "font-size": "11px", "line-height": "1.5", color: C.ink, "word-break": "break-all" }),
   h2: css({ "font-family": FONT_SERIF, "font-size": "19px", "font-weight": 400, "line-height": "1.3", "letter-spacing": "-.01em", margin: "24px 0 6px", "border-bottom": `1px solid ${C.rule}`, "padding-bottom": "5px" }),
   h2sub: css({ "font-family": FONT, "font-size": "11.5px", "font-weight": 400, color: C.mute, "letter-spacing": 0 }),
-  h3: css({ "font-family": FONT_SERIF, "font-size": "15px", "font-weight": 400, margin: "16px 0 4px" }),
+  h3: css({ "font-size": "15px", "font-weight": 600, margin: "16px 0 4px" }),
   lead: css({ color: C.sub, "font-size": "13px", "line-height": "1.55" }),
   note: css({ margin: "0 0 10px", "font-size": "11.5px", "line-height": "1.5", color: C.mute, "letter-spacing": ".01em" }),
   quiet: css({ margin: "8px 0", "font-size": "13px", color: C.sub, "border-left": `2px solid ${C.line}`, "padding-left": "9px" }),
   top: css({ margin: "10px 0 0", "text-align": "right", "font-size": "10.5px" }),
-  topLink: css({ color: C.mute, "text-decoration": "none", "font-family": FONT_MONO, "letter-spacing": ".04em" }),
+  topLink: css({ color: C.mute, "text-decoration": "none", "letter-spacing": ".04em" }),
   // 1층: 결론
   sumBox: css({ background: C.tint, border: `1px solid ${C.line}`, "border-radius": "4px", padding: "12px 13px" }),
-  sumTitle: css({ "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".13em", color: C.mute, margin: "0 0 8px" }),
+  sumTitle: css({ "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".13em", color: C.mute, margin: "0 0 8px" }),
   sumRow: css({ margin: "0 0 7px", "font-size": "13.5px", "line-height": "1.5", color: C.ink }),
   sumLink: css({ color: C.ink, "text-decoration": "none" }),
   chips: css({ margin: "10px 0 0", "line-height": 2 }),
-  chip: css({ display: "inline-block", margin: "0 4px 3px 0", padding: "3px 9px", border: `1px solid ${C.line}`, "border-radius": "2px", background: C.paper, color: C.sub, "font-family": FONT_MONO, "font-size": "11px", "letter-spacing": ".03em", "text-decoration": "none", "white-space": "nowrap" }),
-  num: css({ display: "inline-block", "min-width": "20px", "text-align": "center", border: `1px solid ${C.ink}`, color: C.ink, "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "margin-right": "7px", padding: "0 4px", "border-radius": "2px", "vertical-align": "1px" }),
+  chip: css({ display: "inline-block", margin: "0 4px 3px 0", padding: "3px 9px", border: `1px solid ${C.line}`, "border-radius": "2px", background: C.paper, color: C.sub, "font-size": "11px", "letter-spacing": ".03em", "text-decoration": "none", "white-space": "nowrap" }),
+  num: css({ display: "inline-block", "min-width": "20px", "text-align": "center", border: `1px solid ${C.ink}`, color: C.ink, "font-family": FONT, "font-size": "10.5px", "font-weight": 700, "margin-right": "7px", padding: "0 4px", "border-radius": "2px", "vertical-align": "1px" }),
   // 2층: 본문 — 시사점
   imp: css({ margin: "10px 0 16px", padding: "12px 13px", background: C.tint, border: `1px solid ${C.line}`, "border-radius": "4px" }),
-  impTitle: css({ "font-family": FONT_SERIF, "font-size": "14.5px", "font-weight": 400, margin: "0 0 6px" }),
+  impTitle: css({ "font-size": "14.5px", "font-weight": 600, margin: "0 0 6px" }),
   impFact: css({ margin: "6px 0", "font-size": "13px", "line-height": "1.55" }),
   // 문장 앞에 붙는 인식론 태그 — 사실 / 판단·확신도 / 가정
-  tagFact: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.gain}`, color: C.gain, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
-  tagJudge: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.warn}`, color: C.warn, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
-  tagAssum: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.mute}`, color: C.mute, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  tagFact: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.gain}`, color: C.gain, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  tagJudge: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.warn}`, color: C.warn, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  tagAssum: css({ display: "inline-block", padding: "1px 5px", border: `1px solid ${C.mute}`, color: C.mute, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "border-radius": "2px", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
   gain: css({ margin: "6px 0", padding: "7px 10px", background: C.sand, "border-left": `3px solid ${C.gain}`, "border-radius": "2px" }),
   risk: css({ margin: "6px 0", padding: "7px 10px", background: C.sand, "border-left": `3px solid ${C.loss}`, "border-radius": "2px" }),
-  gainLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".09em", color: C.gain, margin: "0 0 2px" }),
-  riskLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".09em", color: C.loss, margin: "0 0 2px" }),
+  gainLabel: css({ "font-size": "10px", "font-weight": 700, "letter-spacing": ".09em", color: C.gain, margin: "0 0 2px" }),
+  riskLabel: css({ "font-size": "10px", "font-weight": 700, "letter-spacing": ".09em", color: C.loss, margin: "0 0 2px" }),
   judge: css({ "font-size": "13px", "line-height": "1.55" }),
   watch: css({ margin: "8px 0 0", "font-size": "12.5px", "line-height": "1.55", color: C.sub }),
-  watchLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.ink, "border-bottom": `1px solid ${C.ink}`, "padding-bottom": "1px", "margin-right": "4px" }),
+  watchLabel: css({ "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.ink, "border-bottom": `1px solid ${C.ink}`, "padding-bottom": "1px", "margin-right": "4px" }),
   // 2층: 본문 — 인사이트 카드 문장
   line: css({ margin: "6px 0", "line-height": "1.55" }),
-  tag: css({ display: "inline-block", "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
+  tag: css({ display: "inline-block", "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em", "margin-right": "4px", "white-space": "nowrap", "vertical-align": "1px" }),
   tradeTitle: css({ margin: "10px 0 2px", "font-weight": 600, "font-size": "13px", color: C.ink }),
-  tradeGain: css({ margin: "4px 0 0", "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.gain }),
-  tradeRisk: css({ margin: "4px 0 0", "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.loss }),
+  tradeGain: css({ margin: "4px 0 0", "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.gain }),
+  tradeRisk: css({ margin: "4px 0 0", "font-size": "10px", "font-weight": 700, "letter-spacing": ".08em", color: C.loss }),
   where: css({ color: C.mute, "font-size": "12px" }),
   // 분야 대표 사진
   hero: css({ margin: "8px 0 10px", "border": `1px solid ${C.line}`, overflow: "hidden", background: C.sand }),
   heroImg: css({ display: "block", width: "100%", height: "200px", "object-fit": "cover", border: 0, background: "#e9e2d0" }),
-  heroCap: css({ padding: "5px 10px", "font-size": "10.5px", color: C.mute, "line-height": 1.4, "font-family": FONT_MONO }),
+  heroCap: css({ padding: "5px 10px", "font-size": "10.5px", color: C.mute, "line-height": 1.4 }),
   // 링크 미리보기 카드
   card: css({ "border-collapse": "separate", border: `1px solid ${C.line}`, "border-radius": "3px", overflow: "hidden", margin: "8px 0", background: C.paper }),
   cardImgCell: css({ padding: 0, "line-height": 0 }),
   cardImg: css({ display: "block", width: "100%", "object-fit": "cover", "object-position": "top", border: 0, background: "#e9e2d0" }),
   cardBody: css({ padding: "9px 11px" }),
   cardLink: css({ display: "block", "text-decoration": "none", color: C.ink }),
-  cardDomain: css({ "font-family": FONT_MONO, "font-size": "10.5px", "letter-spacing": ".03em", color: C.mute }),
-  cardTitle: css({ "font-family": FONT_SERIF, "font-size": "15px", "font-weight": 400, "line-height": "1.4", margin: "3px 0 0", color: C.ink }),
+  cardDomain: css({ "font-size": "10.5px", "letter-spacing": ".03em", color: C.mute }),
+  // 카드 제목은 본문 크기(15px)의 작은 제목이라 산세리프 굵게 — 명조는 마스트헤드·섹션 큰 제목·인용문에만
+  cardTitle: css({ "font-size": "15px", "font-weight": 600, "line-height": "1.4", margin: "3px 0 0", color: C.ink }),
   cardDesc: css({ "font-size": "12px", "line-height": "1.5", color: C.sub, margin: "3px 0 0" }),
-  cardExcerpt: css({ "font-size": "12px", "line-height": "1.5", color: C.sub, margin: "5px 0 0", "border-left": `2px solid ${C.line}`, "padding-left": "8px" }),
-  cardMeta: css({ "font-family": FONT_MONO, "font-size": "10.5px", color: C.mute, margin: "4px 0 0", "letter-spacing": ".02em" }),
-  cardCta: css({ "font-family": FONT_MONO, "font-size": "11px", "letter-spacing": ".03em", color: C.brand, "font-weight": 700, margin: "6px 0 0" }),
-  badge: css({ display: "inline-block", margin: "0 6px 0 0", padding: "0 5px", "border": `1px solid ${C.line}`, "border-radius": "2px", background: C.tint, color: C.sub, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".03em" }),
+  // 원문에서 그대로 옮긴 짧은 인용문 — 본문과 결이 다르게 명조로 둔다
+  cardExcerpt: css({ "font-family": FONT_SERIF, "font-size": "12.5px", "line-height": "1.6", color: C.sub, margin: "5px 0 0", "border-left": `2px solid ${C.line}`, "padding-left": "8px" }),
+  cardMeta: css({ "font-size": "10.5px", color: C.mute, margin: "4px 0 0", "letter-spacing": ".02em" }),
+  cardCta: css({ "font-size": "11px", "letter-spacing": ".03em", color: C.brand, "font-weight": 700, margin: "6px 0 0" }),
+  badge: css({ display: "inline-block", margin: "0 6px 0 0", padding: "0 5px", "border": `1px solid ${C.line}`, "border-radius": "2px", background: C.tint, color: C.sub, "font-size": "10px", "font-weight": 700, "letter-spacing": ".03em" }),
   grid: css({ "border-collapse": "collapse" }),
   cell: css({ padding: "0 4px" }),
   // 3층: 근거
   ev: css({ margin: "12px 0 0", padding: "9px 10px 4px", background: C.paper, border: `1px solid ${C.line}`, "border-radius": "3px" }),
-  evLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, color: C.mute, margin: "0 0 4px", "letter-spacing": ".09em" }),
+  evLabel: css({ "font-size": "10px", "font-weight": 700, color: C.mute, margin: "0 0 4px", "letter-spacing": ".09em" }),
   // 원문 1차 자료 — 갈래 제목과 줄 목록(카드 아님). 위 본문의 문서 카드와 겉모습이 겹치지 않게 줄로만 쓴다
-  srcGroup: css({ "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".1em", color: C.mute, margin: "14px 0 5px", "border-top": `1px solid ${C.line}`, "padding-top": "8px" }),
+  srcGroup: css({ "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".1em", color: C.mute, margin: "14px 0 5px", "border-top": `1px solid ${C.line}`, "padding-top": "8px" }),
   srcRow: css({ margin: "0 0 6px", "font-size": "13px", "line-height": "1.45" }),
   srcLink: css({ color: C.ink, "text-decoration": "underline", "text-decoration-color": C.line, "text-underline-offset": "2px" }),
-  srcMeta: css({ color: C.mute, "font-size": "11px", "font-family": FONT_MONO, "letter-spacing": ".02em" }),
+  srcMeta: css({ color: C.mute, "font-size": "11px", "letter-spacing": ".02em" }),
   docAlt: css({ margin: "2px 0 8px", "font-size": "11px" }),
-  docAltLink: css({ color: C.mute, "font-family": FONT_MONO, "font-size": "10.5px", "letter-spacing": ".02em" }),
+  docAltLink: css({ color: C.mute, "font-size": "10.5px", "letter-spacing": ".02em" }),
   foot: css({ color: C.mute, "font-size": "11.5px", "line-height": "1.6", "border-top": `1px solid ${C.line}`, "padding-top": "8px", margin: "16px 0 0" }),
   hr: css({ border: "none", "border-top": `1px solid ${C.line}`, margin: "20px 0" }),
 } as const;
