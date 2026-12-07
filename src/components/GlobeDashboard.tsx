@@ -537,11 +537,13 @@ import { useDailyLampPipeline } from "@/components/globe/hooks/useDailyLampPipel
 import { useLiveuaObserveFeed } from "@/components/globe/hooks/useLiveuaObserveFeed";
 import { useMyCaseStackItems } from "@/components/globe/hooks/useMyCaseStackItems";
 import {
+  hasStackLocation,
   INCIDENT_STACK_MAX,
   mergeStackItems,
   splitShipAndFront,
   stackItemFromFlashHero,
   stackItemFromLiveua,
+  stackItemFromNewsItem,
   stackItemFromUkmto,
   type StackItem,
 } from "@/lib/incidentStack/build";
@@ -564,6 +566,12 @@ export type { GlobeDashboardProps } from "@/components/globe/types";
 
 /** 좌하단 일일 랭킹·WTI·예측 패널 접기 선호 (텔레그램 패널 가림 방지) */
 const DAILY_RANK_PANEL_KEY = "cv-daily-rank-panel-open";
+
+/**
+ * 마커에서 마우스가 벗어난 뒤 호버 미리보기 콜아웃을 닫기까지의 유예(ms).
+ * 0이면 옆 마커로 옮겨 갈 때 콜아웃이 깜빡이고, 너무 길면 마우스를 내려도 남아 있다.
+ */
+const HOVER_CALLOUT_CLOSE_MS = 450;
 
 
 export function GlobeDashboard({
@@ -2410,6 +2418,31 @@ export function GlobeDashboard({
     [deskNewsPool, labelLanguage, liveDeskItems],
   );
   const dismissEventCallout = useCallback(() => setEventCallout(null), []);
+
+  /**
+   * 마커 호버 미리보기 콜아웃 — 마커를 벗어나면 잠시 뒤 스스로 닫힌다.
+   * 그 사이 콜아웃 위로 마우스가 옮겨 가면(콜아웃을 누르러 가는 길) 닫기를 미룬다.
+   */
+  const hoverPreviewIdRef = useRef<string | null>(null);
+  const hoverPreviewTimerRef = useRef<number | null>(null);
+  const cancelHoverPreviewClose = useCallback(() => {
+    if (hoverPreviewTimerRef.current != null) {
+      window.clearTimeout(hoverPreviewTimerRef.current);
+      hoverPreviewTimerRef.current = null;
+    }
+  }, []);
+  const scheduleHoverPreviewClose = useCallback(() => {
+    cancelHoverPreviewClose();
+    hoverPreviewTimerRef.current = window.setTimeout(() => {
+      hoverPreviewTimerRef.current = null;
+      const id = hoverPreviewIdRef.current;
+      hoverPreviewIdRef.current = null;
+      if (id == null) return;
+      // 그사이 다른 콜아웃(새 속보·다른 마커)으로 바뀌었으면 건드리지 않는다
+      setEventCallout((prev) => (prev && prev.id === id ? null : prev));
+    }, HOVER_CALLOUT_CLOSE_MS);
+  }, [cancelHoverPreviewClose]);
+  useEffect(() => () => cancelHoverPreviewClose(), [cancelHoverPreviewClose]);
 
   /** 새 속보(중요도 기준 이상)가 들어오면 그 위치에 콜아웃을 자동으로 띄운다. 작은 화면은 아래 토스트 */
   const breaking = useBreakingCallout({
@@ -6028,26 +6061,97 @@ export function GlobeDashboard({
     }
   };
   /**
-   * 지도에서 사건을 고른다 — 1단계: 그 좌표로 이동하고 속보 콜아웃을 띄운다.
-   * 2단계는 콜아웃을 누르는 것(`openDossierFromCallout`)이고, 그때 양피지 사건 파일이 열린다.
-   * 지도 위 점이 바로 전체 창을 덮지 않게 해서, 누른 것이 무엇이고 무엇이 열릴지 먼저 보여 준다.
+   * 지도 마커 클릭 — 콜아웃 단계를 건너뛰고 그 사건의 양피지 사건 파일을 바로 연다.
+   * 무엇이 열릴지는 마커에 마우스를 올릴 때 띄우는 미리보기 콜아웃(`previewOnHover`)이 먼저 알려 준다.
    */
-  const previewOnMap = (id: string) => {
-    const picked = liveDeskItems.find((x) => x.id === id) ?? strikeStackItems.find((x) => x.id === id);
-    if (!picked) return;
-    markLiveuaRead(id);
-    if (Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
-      unifiedFlyTo(picked.lat, picked.lng, 0.5);
-    }
-    openEventCallout(calloutFromStackItem(picked, labelLanguage));
-  };
-
-  /** 2단계: 콜아웃을 눌렀을 때 그 사건의 양피지 사건 파일을 연다 */
-  const openDossierFromCallout = (id: string) => {
+  const openDossierFromMarker = (id: string) => {
+    cancelHoverPreviewClose();
+    hoverPreviewIdRef.current = null;
     dismissEventCallout();
+    markLiveuaRead(id);
     if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
     else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
   };
+
+  /**
+   * 마커 호버 미리보기 — 마우스를 올리면 그 자리에 작은 콜아웃만 띄운다(카메라는 움직이지 않는다).
+   * 벗어나면 잠시 뒤 스스로 닫히고, 콜아웃 위로 마우스가 올라가면 닫기를 미룬다(콜아웃을 누르러 갈 수 있게).
+   * 이미 양피지 사건 파일이 열려 있으면 방해하지 않는다.
+   */
+  const previewOnHover = useCallback(
+    (id: string | null) => {
+      if (id == null) {
+        scheduleHoverPreviewClose();
+        return;
+      }
+      cancelHoverPreviewClose();
+      if (stackParchmentId != null || strikeParchmentId != null || frontParchmentIndex != null) return;
+      if (hoverPreviewIdRef.current === id) return;
+      const picked = liveDeskItems.find((x) => x.id === id) ?? strikeStackItems.find((x) => x.id === id);
+      if (!picked || !hasStackLocation(picked)) return;
+      hoverPreviewIdRef.current = id;
+      openEventCallout(calloutFromStackItem(picked, labelLanguage));
+    },
+    [
+      cancelHoverPreviewClose,
+      frontParchmentIndex,
+      labelLanguage,
+      liveDeskItems,
+      openEventCallout,
+      scheduleHoverPreviewClose,
+      stackParchmentId,
+      strikeParchmentId,
+      strikeStackItems,
+    ],
+  );
+
+  /** 콜아웃을 눌렀을 때 그 사건의 양피지 사건 파일을 연다 */
+  const openDossierFromCallout = (id: string) => {
+    cancelHoverPreviewClose();
+    hoverPreviewIdRef.current = null;
+    dismissEventCallout();
+    markLiveuaRead(id);
+    if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
+    else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
+  };
+
+  /**
+   * 하단 뉴스 창에서 기사를 골랐을 때 — 외부 원문으로 나가지 않고 그 사건의 양피지 사건 파일을 연다.
+   * 이미 속보 목록에 있는 기사는 그 ID로 바로 열고, 없는 RSS 기사는 제목·요약·출처·시각·원문 URL로
+   * 즉석 사건을 만들어 목록에 끼워 넣는다(원문은 사건 파일 안의 원문 링크로 연다).
+   */
+  const openNewsDossier = useCallback(
+    (article: NewsStreamItem) => {
+      const ko = labelLanguage !== "en";
+      const point = resolveNewsCoords(article);
+      const built = stackItemFromNewsItem(article, ko, point ?? undefined);
+      if (!built) return;
+      dismissLayerPanel(true);
+      setIntelSheetOpen(false);
+      setSelected(null);
+      setFrontParchmentIndex(null);
+      dismissEventCallout();
+      cancelHoverPreviewClose();
+      hoverPreviewIdRef.current = null;
+      const existing = liveDeskItems.find((x) => x.id === built.id);
+      const targetId = existing?.id ?? built.id;
+      if (!existing) setPinnedDeskItem(built);
+      if (isMobileFeedViewport) openMobileFeedItem(targetId);
+      else selectDeskItem(targetId);
+      // 목록 상한 밖에서 끼워 넣은 건은 selectDeskItem이 목록에서 못 찾아 지도를 옮기지 못한다 — 여기서 옮긴다
+      if (!existing && hasStackLocation(built)) unifiedFlyTo(built.lat, built.lng, 0.5);
+    },
+    [
+      cancelHoverPreviewClose,
+      dismissEventCallout,
+      dismissLayerPanel,
+      isMobileFeedViewport,
+      labelLanguage,
+      liveDeskItems,
+      openMobileFeedItem,
+      selectDeskItem,
+    ],
+  );
 
   /**
    * `?event={id}` — `/e/[id]`의 「지구본에서 이 사건 보기 →」가 데려오는 사건.
@@ -6127,14 +6231,22 @@ export function GlobeDashboard({
     eventCallout,
     onDismissEventCallout: dismissEventCallout,
     onOpenEventCallout: openDossierFromCallout,
+    // 콜아웃 위로 마우스가 올라가면 닫기를 미룬다 — 호버 미리보기를 눌러 사건 파일로 갈 수 있게
+    onEventCalloutHover: (hovering: boolean) => {
+      if (hovering) cancelHoverPreviewClose();
+      else if (hoverPreviewIdRef.current != null) scheduleHoverPreviewClose();
+    },
+    // 클릭은 콜아웃 단계를 건너뛰고 곧바로 양피지 사건 파일을 연다. 사건 파일에 없는 불꽃만 기존 큰 양피지로.
     onLiveuaStrikeClick: (item: unknown) => {
       const id = (item as StrikeFlame).id;
-      // 지도에서는 먼저 콜아웃(1단계). 사건 파일에 없는 불꽃만 기존 큰 양피지로 연다.
-      if (liveDeskItems.some((x) => x.id === id) || strikeStackItems.some((x) => x.id === id)) previewOnMap(id);
-      else setStrikeParchmentId(id);
+      openDossierFromMarker(id);
+    },
+    onLiveuaStrikeHover: (item: unknown | null) => {
+      previewOnHover(item ? (item as StrikeFlame).id : null);
     },
     flashNeonData,
-    onFlashNeonClick: previewOnMap,
+    onFlashNeonClick: openDossierFromMarker,
+    onFlashNeonHover: previewOnHover,
     viewState,
     basemapTone,
     firmsCombatFireIds,
@@ -6996,6 +7108,7 @@ export function GlobeDashboard({
           onOpen={() => setIntelSheetOpen(true)}
           onFlyToMap={handleIntelFlyTo}
           onOpenNewsInsight={handleOpenNewsInsight}
+          onOpenNewsDossier={openNewsDossier}
           showTelegram={isConflictViewer}
           telegramAlerts={telegramAlerts}
           telegramLive={telegramLive}

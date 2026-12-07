@@ -13,6 +13,8 @@ type Props = {
   onClose: () => void;
   /** 콜아웃 본문을 누르면 그 사건의 양피지 사건 파일을 연다 */
   onOpen?: () => void;
+  /** 마우스가 콜아웃 위에 올라와 있는지 — 마커 호버 미리보기가 누르러 가는 동안 닫히지 않게 한다 */
+  onHoverChange?: (hovering: boolean) => void;
   en?: boolean;
 };
 
@@ -38,7 +40,7 @@ function utcHHMM(at: number | undefined): string {
  * 한 줄 제목·확인 상태·시각만 보여 주고, 누르면 양피지 사건 파일(2단계)이 열린다.
  * 종이(양피지)로 만들어 옆의 사건 파일과 같은 물건으로 읽히게 한다.
  */
-export function EventCalloutCard({ callout, onClose, onOpen, en = false }: Props) {
+export function EventCalloutCard({ callout, onClose, onOpen, onHoverChange, en = false }: Props) {
   const status = callout.status ? statusOf(callout.status, en) : null;
   const when = utcHHMM(callout.at);
   return (
@@ -47,6 +49,8 @@ export function EventCalloutCard({ callout, onClose, onOpen, en = false }: Props
       role="dialog"
       aria-label={callout.title}
       data-event-callout
+      onMouseEnter={() => onHoverChange?.(true)}
+      onMouseLeave={() => onHoverChange?.(false)}
     >
       <div
         className="relative w-full rounded-sm text-left"

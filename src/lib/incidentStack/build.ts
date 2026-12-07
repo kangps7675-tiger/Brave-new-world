@@ -1,7 +1,7 @@
 import { peelUrlsFromText } from "@/lib/liveuamap/peelTitleUrls";
 import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
-import type { HeroBreakingItem } from "@/lib/news/types";
+import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
 import { parseTime, type ProvenanceTimes } from "@/lib/provenance";
 import { localizeUkmtoIncidentType, localizeUkmtoPlaceText } from "@/lib/ukmtoHatch";
 import {
@@ -86,30 +86,46 @@ export function hasStackLocation(item: Pick<StackItem, "lat" | "lng">): boolean 
 }
 
 /**
+ * 뉴스 한 건(RSS·속보 목록의 기사) → 사건 파일 한 건.
+ *
+ * 하단 뉴스 창에서 기사를 누르면 외부 원문으로 나가는 대신 이 모양으로 양피지 사건 파일을 연다.
+ * 좌표를 아는 기사만 지도 핀을 찍고, 모르면 NaN으로 두어 지도 이동만 생략한다(사건 파일은 열린다).
+ * 원문은 사건 파일 안의 URL·`원문 열기`로 그대로 열 수 있다.
+ */
+export function stackItemFromNewsItem(
+  n: NewsStreamItem,
+  ko: boolean,
+  point?: { lat?: number; lng?: number } | null,
+): StackItem | null {
+  const at = Date.parse(n.pubDate);
+  if (!Number.isFinite(at)) return null;
+  const raw = (ko ? n.titleKo?.trim() : "") || n.title;
+  if (!raw?.trim()) return null;
+  const lat = point && Number.isFinite(point.lat) ? (point.lat as number) : Number.NaN;
+  const lng = point && Number.isFinite(point.lng) ? (point.lng as number) : Number.NaN;
+  return {
+    id: n.id,
+    source: "rss",
+    at,
+    title: peelUrlsFromText(raw).text || raw,
+    place: n.theater,
+    lat,
+    lng,
+    sea: seaForPoint(lat, lng),
+    detail: (ko ? n.bodyKo?.trim() : "") || n.summary || null,
+    sourceLabel: n.publisher || n.source,
+    url: n.link,
+    times: { publishedAt: at },
+  };
+}
+
+/**
  * RSS 신속속보 → 스택 한 건. 좌표를 모르면 NaN으로 두고 지도 핀만 생략한다(속보창에는 들어간다).
  * liveuamap 출신 히어로는 이미 liveua 항목으로 들어오므로 중복을 피해 null.
  */
 export function stackItemFromFlashHero(h: HeroBreakingItem, ko: boolean): StackItem | null {
   if (h.flashSource === "liveuamap") return null;
-  const at = Date.parse(h.pubDate);
-  if (!Number.isFinite(at)) return null;
-  const raw = (ko ? h.titleKo?.trim() : "") || h.title;
-  const lat = typeof h.lat === "number" && Number.isFinite(h.lat) ? h.lat : Number.NaN;
-  const lng = typeof h.lng === "number" && Number.isFinite(h.lng) ? h.lng : Number.NaN;
-  return {
-    id: h.id,
-    source: "rss",
-    at,
-    title: peelUrlsFromText(raw).text || raw,
-    place: h.theater,
-    lat,
-    lng,
-    sea: seaForPoint(lat, lng),
-    detail: (ko ? h.bodyKo?.trim() : "") || h.summary || null,
-    sourceLabel: h.publisher || h.source,
-    url: h.link,
-    times: { publishedAt: at },
-  };
+  return stackItemFromNewsItem(h, ko, { lat: h.lat, lng: h.lng });
 }
 
 /** 속보 텍스트에서 읽은 선박명·선종 — 확실하지 않으면 비운다 */

@@ -239,6 +239,12 @@ export interface MapGlobeViewProps {
   labelLanguage?: "ko" | "en";
   /** 속보 콜아웃을 누르면 그 사건의 양피지 사건 파일을 연다 */
   onOpenEventCallout?: (id: string) => void;
+  /** 콜아웃 위에 마우스가 올라가 있는지 — 호버 미리보기가 콜아웃을 누르러 가는 동안 닫히지 않게 */
+  onEventCalloutHover?: (hovering: boolean) => void;
+  /** 속보 마커 호버 — 그 사건의 작은 콜아웃 미리보기(id). 마커를 벗어나면 null */
+  onFlashNeonHover?: (id: string | null) => void;
+  /** 타격 마커 호버 — 미리보기. 마커를 벗어나면 null */
+  onLiveuaStrikeHover?: (item: LiveuaStrikeMapItem | null) => void;
   [key: string]: unknown;
 }
 
@@ -1195,6 +1201,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   );
   const onFlashNeonClick = props.onFlashNeonClick as ((id: string) => void) | undefined;
   const onLiveuaStrikeClick = props.onLiveuaStrikeClick as ((item: LiveuaStrikeMapItem) => void) | undefined;
+  const onFlashNeonHover = props.onFlashNeonHover as ((id: string | null) => void) | undefined;
+  const onLiveuaStrikeHover = props.onLiveuaStrikeHover as
+    | ((item: LiveuaStrikeMapItem | null) => void)
+    | undefined;
+  const onEventCalloutHover = props.onEventCalloutHover as ((hovering: boolean) => void) | undefined;
   const eventCallout = (props.eventCallout as EventCallout | null | undefined) ?? null;
   const onDismissEventCallout = props.onDismissEventCallout as (() => void) | undefined;
   const onOpenEventCallout = props.onOpenEventCallout as ((id: string) => void) | undefined;
@@ -2031,6 +2042,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
   /** 호버 고리 — 지금 마우스가 올라가 있는 속보 점 하나만 켠다(feature-state) */
   const hoveredFlashIdx = useRef<number | null>(null);
+  /** 호버 미리보기 중복 호출 방지 — 같은 마커에 머무는 동안에는 한 번만 알린다 */
+  const hoveredNeonIdRef = useRef<string | null>(null);
+  const hoveredStrikeIdRef = useRef<string | null>(null);
   const setFlashHover = useCallback((next: number | null) => {
     const map = mapRef.current?.getMap();
     if (!map) return;
@@ -2070,6 +2084,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const flashIndex = flashFeature ? Number(flashFeature.properties?.index) : Number.NaN;
       setFlashHover(Number.isFinite(flashIndex) ? flashIndex : null);
       // 누를 수 있는 점 위에서는 커서를 손가락으로 — 누르기 전에 알려 준다
+      const strikeFeature = features.find(
+        (f) => f.layer?.id === "liveua-strikes-hit" || f.layer?.id === "liveua-strikes",
+      );
       setOverFlashDot(
         features.some(
           (f) =>
@@ -2079,6 +2096,25 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             f.layer?.id === "liveua-strikes",
         ),
       );
+      // 호버 미리보기 — 마커 위에 올리면 그 사건의 작은 콜아웃을 띄우고, 벗어나면 null로 닫는다.
+      // 타격 마커가 위에 있으면 그것이 우선(점이 겹칠 때 작은 쪽을 먼저 보여 준다).
+      const strikeHover = strikeFeature
+        ? (liveuaStrikesData[Number(strikeFeature.properties?.index)] ?? null)
+        : null;
+      const neonHover = strikeHover
+        ? null
+        : flashFeature
+          ? (flashNeonData[Number(flashFeature.properties?.index)]?.id ?? null)
+          : null;
+      if (hoveredNeonIdRef.current !== neonHover) {
+        hoveredNeonIdRef.current = neonHover;
+        onFlashNeonHover?.(neonHover);
+      }
+      const strikeHoverId = strikeHover?.id ?? null;
+      if (hoveredStrikeIdRef.current !== strikeHoverId) {
+        hoveredStrikeIdRef.current = strikeHoverId;
+        onLiveuaStrikeHover?.(strikeHover);
+      }
       let baseHit: string | null = null;
       for (const feature of features) {
         if (feature.layer?.id === "island-chains-bases") {
@@ -2193,7 +2229,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       setHoveredPathGroupId(null);
       setHoveredAxisLinkGroupId(null);
     },
-    [onAircraftHover, onAisSymbolHover, onPathHover, onPointHover, onPolygonHover, resolveFeature],
+    [
+      flashNeonData,
+      liveuaStrikesData,
+      onAircraftHover,
+      onAisSymbolHover,
+      onFlashNeonHover,
+      onLiveuaStrikeHover,
+      onPathHover,
+      onPointHover,
+      onPolygonHover,
+      resolveFeature,
+    ],
   );
 
   const handleMapMouseLeave = useCallback(() => {
@@ -2201,6 +2248,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     setFlashHover(null);
     setOverFlashDot(false);
     setHoveredIslandBaseId(null);
+    // 호버 미리보기 콜아웃도 함께 닫는다
+    if (hoveredNeonIdRef.current != null) {
+      hoveredNeonIdRef.current = null;
+      onFlashNeonHover?.(null);
+    }
+    if (hoveredStrikeIdRef.current != null) {
+      hoveredStrikeIdRef.current = null;
+      onLiveuaStrikeHover?.(null);
+    }
     onPointHover?.(null);
     onPathHover?.(null);
     onPolygonHover?.(null);
@@ -2208,7 +2264,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     onAisSymbolHover?.(null);
     setHoveredPathGroupId(null);
     setHoveredAxisLinkGroupId(null);
-  }, [onAircraftHover, onAisSymbolHover, onPathHover, onPointHover, onPolygonHover, setFlashHover]);
+  }, [
+    onAircraftHover,
+    onAisSymbolHover,
+    onFlashNeonHover,
+    onLiveuaStrikeHover,
+    onPathHover,
+    onPointHover,
+    onPolygonHover,
+    setFlashHover,
+  ]);
 
   useEffect(() => {
     if (!mapLoaded || firmsFiresData.length === 0) return;
@@ -4041,6 +4106,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               en={uiLang === "en"}
               onClose={() => onDismissEventCallout?.()}
               onOpen={onOpenEventCallout ? () => onOpenEventCallout(eventCallout.id) : undefined}
+              onHoverChange={onEventCalloutHover}
             />
           </Marker>
         ) : null}

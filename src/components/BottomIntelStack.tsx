@@ -1655,6 +1655,8 @@ type IntelNewsSheetProps = {
   onFlyToMap?: (target: MapFlyTarget) => void;
   /** 뉴스 인사이트 우측 패널 */
   onOpenNewsInsight?: (item: NewsStreamItem) => void;
+  /** 뉴스 항목·검색 결과를 눌렀을 때 — 외부 원문 대신 그 사건의 양피지 사건 파일을 연다 */
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
   showTelegram?: boolean;
   telegramAlerts?: TelegramAlert[];
   telegramLive?: boolean;
@@ -1692,6 +1694,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       onOpen,
       onFlyToMap,
       onOpenNewsInsight,
+      onOpenNewsDossier,
       showTelegram = false,
       telegramAlerts = [],
       telegramLive = false,
@@ -2167,7 +2170,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                 results={newsSearchResults}
                 onSelect={(result) => {
                   const item = newsById.get(result.id);
-                  if (item?.link) window.open(item.link, "_blank", "noopener,noreferrer");
+                  if (!item) return;
+                  // 외부 원문 대신 그 사건의 양피지 사건 파일을 연다(원문은 사건 파일 안에서)
+                  if (onOpenNewsDossier) {
+                    onOpenNewsDossier(item);
+                    return;
+                  }
+                  if (item.link) window.open(item.link, "_blank", "noopener,noreferrer");
                 }}
                 tone="emerald"
               />
@@ -2327,6 +2336,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                     onFlyToTheater={preferEconomyNews ? undefined : onFlyToMap ? flyToTheater : undefined}
                     onFlyToMap={preferEconomyNews ? onFlyToMap : undefined}
                     onOpenNewsInsight={onOpenNewsInsight}
+                    onOpenNewsDossier={onOpenNewsDossier}
                   />
                   <TierSection
                     label={
@@ -2355,6 +2365,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                     onFlyToTheater={preferEconomyNews ? undefined : onFlyToMap ? flyToTheater : undefined}
                     onFlyToMap={preferEconomyNews ? onFlyToMap : undefined}
                     onOpenNewsInsight={onOpenNewsInsight}
+                    onOpenNewsDossier={onOpenNewsDossier}
                   />
                   {showTier3 && (preferEconomyNews ? displayTier3 : tier3Items).length > 0 ? (
                     <TierSection
@@ -2385,6 +2396,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                       onFlyToTheater={preferEconomyNews ? undefined : onFlyToMap ? flyToTheater : undefined}
                       onFlyToMap={preferEconomyNews ? onFlyToMap : undefined}
                       onOpenNewsInsight={onOpenNewsInsight}
+                      onOpenNewsDossier={onOpenNewsDossier}
                     />
                   ) : null}
                   {(preferEconomyNews ? displayTier1 : tier1Items).length === 0 &&
@@ -2478,6 +2490,7 @@ function TierSection({
   onFlyToTheater,
   onFlyToMap,
   onOpenNewsInsight,
+  onOpenNewsDossier,
 }: {
   tier: 1 | 2 | 3;
   label: string;
@@ -2490,6 +2503,7 @@ function TierSection({
   onFlyToTheater?: (theater: NewsTheater) => void;
   onFlyToMap?: (target: MapFlyTarget) => void;
   onOpenNewsInsight?: (item: NewsStreamItem) => void;
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
 }) {
   if (items.length === 0) return null;
 
@@ -2529,6 +2543,7 @@ function TierSection({
             onFlyToTheater={onFlyToTheater}
             onFlyToMap={onFlyToMap}
             onOpenNewsInsight={onOpenNewsInsight}
+            onOpenNewsDossier={onOpenNewsDossier}
           />
         ))}
       </ul>
@@ -2544,6 +2559,7 @@ function NewsRow({
   onFlyToTheater,
   onFlyToMap,
   onOpenNewsInsight,
+  onOpenNewsDossier,
 }: {
   item: NewsStreamItem;
   marker?: string;
@@ -2552,6 +2568,7 @@ function NewsRow({
   onFlyToTheater?: (theater: NewsTheater) => void;
   onFlyToMap?: (target: MapFlyTarget) => void;
   onOpenNewsInsight?: (item: NewsStreamItem) => void;
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
 }) {
   const { lang } = useLocale();
   const { localizedTitle, localizedSummary } = useNewsStreamContext();
@@ -2622,6 +2639,15 @@ function NewsRow({
         href={item.link}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={(e) => {
+          // 사건 파일을 여는 길이 있으면 외부 원문으로 나가지 않고 그 사건의 양피지 사건 파일을 연다.
+          // 새 탭·새 창(가운데 클릭·Ctrl/⌘/Shift 클릭)은 원하는 사람을 위해 원문 그대로 둔다.
+          if (!onOpenNewsDossier) return;
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          onOpenNewsDossier(item);
+        }}
+        title={onOpenNewsDossier ? (lang === "en" ? "Open the case file" : "양피지 사건 파일 열기") : undefined}
         className={`flex gap-3 px-4 py-3 pr-24 transition hover:bg-white/5 ${tier3 ? "hover:bg-amber-400/5" : ""}`}
       >
         {item.imageUrl ? (
