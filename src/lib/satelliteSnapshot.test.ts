@@ -1,0 +1,234 @@
+import { describe, expect, it } from "vitest";
+import {
+  BEFORE_DAYS,
+  GIBS_LAYER_MODIS,
+  GIBS_LAYER_VIIRS,
+  SNAPSHOT_HALF_SPAN_KM,
+  addUtcDays,
+  bboxAround,
+  buildSatelliteSnapshots,
+  copernicusBrowserUrl,
+  copernicusZoom,
+  gibsSnapshotUrl,
+  hasDailyTrueColor,
+  toUtcDay,
+  trueColorLayerForDay,
+} from "@/lib/satelliteSnapshot";
+
+const NOW = Date.parse("2026-12-07T08:27:25.000Z");
+
+describe("bboxAround", () => {
+  it("사건 지점을 가운데 두고 남북으로 일정한 km 를 잡는다", () => {
+    const [west, south, east, north] = bboxAround(35, 129, 15);
+    expect(south).toBeCloseTo(35 - 15 / 110.574, 4);
+    expect(north).toBeCloseTo(35 + 15 / 110.574, 4);
+    expect((west + east) / 2).toBeCloseTo(129, 4);
+    expect(west).toBeLessThan(east);
+    expect(south).toBeLessThan(north);
+  });
+
+  it("경도 폭은 위도가 높을수록 넓어진다 (같은 km 를 담으려면)", () => {
+    const equator = bboxAround(0, 0, 15);
+    const polar = bboxAround(70, 0, 15);
+    const equatorWidth = equator[2] - equator[0];
+    const polarWidth = polar[2] - polar[0];
+    expect(polarWidth).toBeGreaterThan(equatorWidth * 2);
+  });
+
+  it("날짜변경선을 넘으면 상자를 180도에서 자른다", () => {
+    const [west, , east] = bboxAround(0, 179.9, 15);
+    expect(east).toBeLessThanOrEqual(180);
+    expect(west).toBeLessThan(180);
+    expect(east).toBeGreaterThan(west);
+  });
+
+  it("극점에서도 폭이 0이 되거나 위도가 90을 넘지 않는다", () => {
+    const [west, south, east, north] = bboxAround(89.95, 0, 15);
+    expect(west).toBe(-180);
+    expect(east).toBe(180);
+    expect(north).toBeLessThanOrEqual(89.9);
+    expect(south).toBeLessThanOrEqual(north);
+  });
+
+  it("값이 없는 반경은 기본값으로 돌아간다", () => {
+    expect(bboxAround(35, 129, Number.NaN)).toEqual(bboxAround(35, 129, SNAPSHOT_HALF_SPAN_KM));
+    expect(bboxAround(35, 129, -5)).toEqual(bboxAround(35, 129, SNAPSHOT_HALF_SPAN_KM));
+  });
+});
+
+describe("날짜 계산", () => {
+  it("UTC 날짜로 자른다 — 한국 시각 07시는 전날 UTC다", () => {
+    expect(toUtcDay(Date.parse("2026-12-07T07:00:00+09:00"))).toBe("2026-12-06");
+  });
+
+  it("일수 더하기는 월·연 경계를 넘는다", () => {
+    expect(addUtcDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addUtcDays("2027-03-01", -1)).toBe("2027-02-28");
+    expect(addUtcDays("2026-12-07", -BEFORE_DAYS)).toBe("2026-12-05");
+  });
+});
+
+describe("buildSatelliteSnapshots", () => {
+  it("전은 사건일 −2일, 후는 사건일이다", () => {
+    const s = buildSatelliteSnapshots({
+      lat: 48.5,
+      lng: 37.5,
+      occurredAt: "2026-12-06T21:10:00.000Z",
+      now: NOW,
+    });
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(s.afterDate).toBe("2026-12-06");
+    expect(s.beforeDate).toBe(addUtcDays("2026-12-06", -BEFORE_DAYS));
+    expect(s.bbox).toHaveLength(4);
+    expect(s.dailyTrueColorAvailable).toBe(true);
+  });
+
+  it("사건일이 오늘보다 뒤면 오늘에서 멈춘다 (미래 장면 없음)", () => {
+    const s = buildSatelliteSnapshots({
+      lat: 33.3,
+      lng: 44.4,
+      occurredAt: "2027-03-01T00:00:00.000Z",
+      now: NOW,
+    });
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(s.afterDate).toBe("2026-12-07");
+    expect(s.beforeDate).toBe("2026-12-05");
+    expect(Date.parse(`${s.afterDate}T00:00:00.000Z`)).toBeLessThanOrEqual(
+      Date.parse("2026-12-07T00:00:00.000Z"),
+    );
+  });
+
+  it("오늘 사건이면 전은 이틀 전, 후는 오늘이다 (둘은 겹치지 않는다)", () => {
+    const s = buildSatelliteSnapshots({ lat: 35, lng: 129, occurredAt: NOW, now: NOW });
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(s.afterDate).toBe("2026-12-07");
+    expect(s.beforeDate).toBe("2026-12-05");
+    expect(s.beforeDate < s.afterDate).toBe(true);
+  });
+
+  it("epoch ms 와 Date 입력도 같은 결과를 준다", () => {
+    const ms = Date.parse("2026-11-20T12:00:00.000Z");
+    const a = buildSatelliteSnapshots({ lat: 10, lng: 20, occurredAt: ms, now: NOW });
+    const b = buildSatelliteSnapshots({ lat: 10, lng: 20, occurredAt: new Date(ms), now: NOW });
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toMatchObject({ ok: true });
+    if (!a.ok || !b.ok) return;
+    expect(a.afterUrl).toBe(b.afterUrl);
+    expect(a.beforeDate).toBe(b.beforeDate);
+  });
+
+  it("좌표가 없거나 범위를 벗어나면 ok:false 다", () => {
+    const bad = [
+      { lat: Number.NaN, lng: 129 },
+      { lat: 35, lng: Number.POSITIVE_INFINITY },
+      { lat: 91, lng: 129 },
+      { lat: 35, lng: 181 },
+    ];
+    for (const coords of bad) {
+      expect(buildSatelliteSnapshots({ ...coords, occurredAt: NOW, now: NOW })).toEqual({
+        ok: false,
+        reason: "invalid-coordinates",
+      });
+    }
+  });
+
+  it("시각을 읽을 수 없으면 ok:false 다", () => {
+    expect(buildSatelliteSnapshots({ lat: 35, lng: 129, occurredAt: "not-a-date", now: NOW })).toEqual({
+      ok: false,
+      reason: "invalid-time",
+    });
+    expect(buildSatelliteSnapshots({ lat: 35, lng: 129, occurredAt: Number.NaN, now: NOW })).toEqual({
+      ok: false,
+      reason: "invalid-time",
+    });
+  });
+
+  it("2000년 이전 사건은 일별 트루컬러가 없다고 표시한다", () => {
+    const s = buildSatelliteSnapshots({
+      lat: 44.8,
+      lng: 20.5,
+      occurredAt: "1999-03-24T00:00:00.000Z",
+      now: NOW,
+    });
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(s.dailyTrueColorAvailable).toBe(false);
+    expect(hasDailyTrueColor(s.afterDate)).toBe(false);
+  });
+});
+
+describe("GIBS 스냅샷 URL", () => {
+  it("GetSnapshot · 레이어 · 날짜 · bbox · 크기를 담는다", () => {
+    const bbox: [number, number, number, number] = [36.65, 48.35, 37.35, 48.65];
+    const url = gibsSnapshotUrl({ date: "2026-12-06", bbox, size: 512 });
+    expect(url.startsWith("https://wvs.earthdata.nasa.gov/api/v1/snapshot?")).toBe(true);
+    expect(url).toContain("REQUEST=GetSnapshot");
+    expect(url).toContain("LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor");
+    expect(url).toContain("TIME=2026-12-06");
+    expect(url).toContain("BBOX=36.65,48.35,37.35,48.65");
+    expect(url).toContain("CRS=EPSG:4326");
+    expect(url).toContain("FORMAT=image/jpeg");
+    expect(url).toContain("WIDTH=512");
+    expect(url).toContain("HEIGHT=512");
+    // GetMap 은 Worldview Snapshots 가 받지 않는다 (XML 오류가 온다)
+    expect(url).not.toContain("REQUEST=GetMap");
+  });
+
+  it("VIIRS 이전 날짜는 MODIS 로 떨어진다", () => {
+    expect(trueColorLayerForDay("2011-12-31")).toBe(GIBS_LAYER_MODIS);
+    expect(trueColorLayerForDay("2012-01-25")).toBe(GIBS_LAYER_VIIRS);
+    expect(trueColorLayerForDay("2026-12-06")).toBe(GIBS_LAYER_VIIRS);
+    const url = gibsSnapshotUrl({ date: "2005-06-01", bbox: [0, 0, 1, 1] });
+    expect(url).toContain(`LAYERS=${GIBS_LAYER_MODIS}`);
+  });
+
+  it("전·후 두 장은 같은 bbox·크기, 다른 날짜를 쓴다", () => {
+    const s = buildSatelliteSnapshots({ lat: 48.5, lng: 37.5, occurredAt: "2026-12-06T00:00:00Z", now: NOW });
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    const box = `BBOX=${s.bbox.join(",")}`;
+    expect(s.beforeUrl).toContain(box);
+    expect(s.afterUrl).toContain(box);
+    expect(s.beforeUrl).toContain(`TIME=${s.beforeDate}`);
+    expect(s.afterUrl).toContain(`TIME=${s.afterDate}`);
+    expect(s.beforeUrl).not.toBe(s.afterUrl);
+  });
+});
+
+describe("Copernicus Browser 링크", () => {
+  it("좌표·데이터셋·전후 날짜 범위를 담고 visualizationUrl 은 넣지 않는다", () => {
+    const url = copernicusBrowserUrl({
+      lat: 48.5,
+      lng: 37.5,
+      beforeDate: "2026-12-04",
+      afterDate: "2026-12-06",
+    });
+    expect(url.startsWith("https://browser.dataspace.copernicus.eu/?")).toBe(true);
+    expect(url).toContain("lat=48.50000");
+    expect(url).toContain("lng=37.50000");
+    expect(url).toContain("datasetId=S2_L2A_CDAS");
+    expect(url).toContain("layerId=1_TRUE_COLOR");
+    expect(url).toContain("fromTime=2026-12-04T00%3A00%3A00.000Z");
+    expect(url).toContain("toTime=2026-12-06T23%3A59%3A59.999Z");
+    // Browser 는 dateMode 값의 공백을 그대로 읽는다 — "+"가 아니라 %20
+    expect(url).toContain("dateMode=TIME%20RANGE");
+    expect(url).not.toContain("visualizationUrl");
+    expect(url).toMatch(/zoom=\d+/);
+  });
+
+  it("줌은 상자를 한 화면에 담는 값으로 계산한다", () => {
+    expect(copernicusZoom(35, 15)).toBe(11);
+    // 웹 메르카토르는 고위도에서 픽셀당 실제 거리가 짧다 — 같은 km 를 담으려면 줌이 내려간다
+    expect(copernicusZoom(70, 15)).toBeLessThan(copernicusZoom(0, 15));
+    expect(copernicusZoom(35, 0.1)).toBeGreaterThan(copernicusZoom(35, 200));
+    expect(copernicusZoom(35, 200)).toBeGreaterThanOrEqual(5);
+  });
+
+  it("서경 좌표도 그대로 넘긴다", () => {
+    const url = copernicusBrowserUrl({ lat: 40.7, lng: -74.0, beforeDate: "2026-12-05", afterDate: "2026-12-07" });
+    expect(url).toContain("lng=-74.00000");
+  });
+});
