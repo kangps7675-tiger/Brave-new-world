@@ -36,6 +36,7 @@ import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
+import { DossierTimeline } from "@/components/globe/DossierTimeline";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 
 /**
@@ -577,6 +578,9 @@ export function ParchmentDossier({
 
         {/* 이 사건 주변 신호 — 열원·항행경보·IODA. 같은 자리·같은 때의 다른 관측만 둔다 */}
         <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} />
+
+        {/* 전파 타임라인 — 최초 발신 → 외신 → 공식 발표. 시각이 모자라면 카드째 사라진다 */}
+        <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
 
         {/* 사진·영상 칸 */}
         <section aria-label={en ? "Media" : "사진·영상"} data-dossier-media>

@@ -182,7 +182,7 @@ export type DossierDocRow = {
   pdfHref?: string | null;
 };
 
-function issuerNames(doc: OfficialDocMeta, en: boolean): string {
+export function issuerNames(doc: OfficialDocMeta, en: boolean): string {
   const names = doc.issuerIds.map((id) => {
     const row = issuerById(id);
     return row ? (en ? row.nameEn : row.nameKo) : id.toUpperCase();
