@@ -6,15 +6,11 @@ import { isApiStubMode } from "@/lib/apiStubMode";
 import { isValidIssuerId } from "@/data/officialDocs";
 import { buildFeedStatus } from "@/lib/officialDocs/health";
 import { fileDisplayAllowed, isRenderedFileType } from "@/lib/officialDocs/capture";
+import { DEFAULT_DOC_ROWS, MAX_DOC_DAYS, MAX_DOC_ROWS } from "@/lib/officialDocs/docWindows";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 조회 창의 위쪽 한계 — 10년. 조약·협정·근거법령은 몇 년 전에 서 있는 규범이라 오늘 사건의 배경으로 쓰인다 */
-export const MAX_DOC_DAYS = 3650;
-/** 한 응답의 최대 행 수. 조약처럼 드문 갈래를 오래 훑을 때 늘려 부를 수 있다 */
-export const MAX_DOC_ROWS = 400;
-const DEFAULT_DOC_ROWS = 150;
 /** 갈래(kind) 이름 — `gazette`는 관보 원문을 가리키는 우리 쪽 이름(법령 문서) */
 const DOC_KINDS = new Set([
   "factsheet", "joint-statement", "readout", "statement", "press-release", "remarks", "treaty", "gazette",

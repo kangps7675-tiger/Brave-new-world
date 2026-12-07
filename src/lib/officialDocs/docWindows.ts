@@ -12,6 +12,12 @@ import type { PolledDoc } from "./matchPolled";
 
 /** 최근 문서 창의 위쪽 — 오래된 조약·관보를 배경으로 찾는 10년 창 */
 export const STANDING_DOC_DAYS = 3650;
+
+/** `/api/official-docs`가 받는 조회 창의 위쪽 한계(일) — 10년. 라우트 파일은 상수를 export할 수 없어 여기 둔다 */
+export const MAX_DOC_DAYS = STANDING_DOC_DAYS;
+/** 한 응답의 최대 행 수. 조약처럼 드문 갈래를 오래 훑을 때 늘려 부를 수 있다 */
+export const MAX_DOC_ROWS = 400;
+export const DEFAULT_DOC_ROWS = 150;
 /** 서 있는 규범으로 보는 갈래 */
 export const STANDING_DOC_KINDS = "treaty,joint-statement";
 
