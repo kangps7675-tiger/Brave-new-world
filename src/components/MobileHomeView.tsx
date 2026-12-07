@@ -138,6 +138,15 @@ export function MobileHomeView({
         <h1 className="min-w-0 truncate text-caption font-bold" style={{ color: INK }}>
           {mobileAppTabTitle(tab, en)}
         </h1>
+        <button
+          type="button"
+          onClick={() => onLabelLanguageChange(en ? "ko" : "en")}
+          aria-label={en ? "한국어로 전환" : "Switch to English"}
+          className="tap-target ml-auto shrink-0 rounded-sm border px-2 text-micro font-semibold"
+          style={{ borderColor: RULE, color: INK }}
+        >
+          {en ? "한국어" : "EN"}
+        </button>
       </header>
 
       <div className="relative min-h-0 flex-1">
