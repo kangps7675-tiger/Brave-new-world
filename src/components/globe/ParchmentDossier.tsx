@@ -37,6 +37,10 @@ import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
+import { DossierClaimMatrix } from "@/components/globe/DossierClaimMatrix";
+import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
+import { buildDossierSignals } from "@/lib/dossierSignals";
+import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 
 /**
@@ -205,9 +209,13 @@ function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolea
 
 function EmptyVault({ en, title, note }: { en: boolean; title: string; note: string }) {
   return (
-    <div className="rounded-sm border border-dashed px-3 py-4" style={{ borderColor: RULE }}>
+    <div className="rounded-sm border border-dashed px-3 py-4" style={{ borderColor: RULE }} data-dossier-vault-empty>
       <p className="text-meta font-semibold" style={{ color: INK }}>
         {title}
+      </p>
+      {/* 자료 0건 칸은 숨기지 않는다 — 이 줄이 그 자리를 지킨다 */}
+      <p className="mt-1 text-micro font-semibold" lang={en ? "en" : "ko"} style={{ color: MUTED }}>
+        {en ? NO_DATA_OFFICIAL_LINE.en : NO_DATA_OFFICIAL_LINE.ko}
       </p>
       <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
         {note}
@@ -401,6 +409,13 @@ export function ParchmentDossier({
     front,
   });
   const verdict = useMemo(() => flashVerdictFor(item, newsPool, docs), [item, newsPool, docs]);
+  // 주변 신호는 여기서 한 번만 계산해 신호 칸과 쟁점 표가 같이 쓴다
+  const outages = useIodaOutages();
+  const signals = useMemo(
+    () => buildDossierSignals({ item, fires, navarea, outages, countries, lang }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.lat, item.lng, item.at, fires, navarea, outages, countries, lang],
+  );
   const rows = useMemo(
     () => buildDossierRows({ item, slots, articles: verdict.articles, en }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -431,8 +446,7 @@ export function ParchmentDossier({
     { id: "sequence", label: en ? "Check order · next" : "확인 순서·다음 지점", count: vault.sequence.length },
   ];
 
-  const claimQuote = item.liveua?.bodyKo?.trim() || item.liveua?.body?.trim() || item.detail?.trim() || item.title;
-  const tr = useTr([item.title, claimQuote], en ? "en" : "ko");
+  const tr = useTr([item.title], en ? "en" : "ko");
   const catLabel =
     place === "ship"
       ? en
@@ -576,8 +590,11 @@ export function ParchmentDossier({
           </p>
         </section>
 
+        {/* 쟁점별 검증표 — 카니우 공개 검증 카드 형식. 처음엔 규칙 표, Claude 응답이 오면 교체된다. */}
+        <DossierClaimMatrix en={en} item={item} verdict={verdict} signals={signals} />
+
         {/* 이 사건 주변 신호 — 열원·항행경보·IODA. 같은 자리·같은 때의 다른 관측만 둔다 */}
-        <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} />
+        <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} signals={signals} />
 
         {/* 전파 타임라인 — 최초 발신 → 외신 → 공식 발표. 시각이 모자라면 카드째 사라진다 */}
         <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
@@ -730,24 +747,11 @@ export function ParchmentDossier({
         {/* 위성 관측 — 사건 전/후. 사진·영상 칸 바로 뒤에 두어 그림이 한자리에 모이게 한다. */}
         <SatelliteBeforeAfter item={item} en={en} />
 
-        {/* 확인할 문장 — 출처가 쓴 그대로 */}
-        <section aria-label={en ? "The claim being checked" : "확인 대상 주장"} data-dossier-claim>
-          <p className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-            {en ? "Claim under check" : "확인 대상 주장"}
-          </p>
-          <blockquote className="mt-1 border-l-2 pl-2.5 text-caption leading-relaxed" style={{ borderColor: "#8A7A5C", color: INK }}>
-            {item.liveua?.bodyKo?.trim() || item.liveua?.body?.trim() || item.detail?.trim() ? tr(claimQuote) : tr(item.title)}
-          </blockquote>
-          <p className="mt-1 text-micro" style={{ color: MUTED }}>
-            {en ? "As published by the source, shortened." : "출처가 쓴 문장을 줄여 옮겼습니다. 판정이 아닙니다."}
-          </p>
-        </section>
-
-        {/* 대조표 */}
-        <section aria-label={en ? "Cross-check table" : "대조표"} data-dossier-checks>
+        {/* 출처별 증거 — 쟁점 표가 항목을 나누고, 이 표는 그 항목의 원문 링크를 연다 */}
+        <section aria-label={en ? "Evidence by source" : "출처별 증거"} data-dossier-checks>
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-              {en ? "What we checked" : "확인한 것"}
+              {en ? "Evidence by source · open the original" : "출처별 증거 · 원문 열기"}
             </h3>
             <span className="text-micro tabular-nums" style={{ color: MUTED }}>
               {en ? `${counts.total} row(s)` : `${counts.total}칸`}

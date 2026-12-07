@@ -1,0 +1,137 @@
+/**
+ * POST /api/dossier-claims — 사건 하나를 카니우 카드 형식의 쟁점 표로 나눈다.
+ *
+ * - 서버 키(ANTHROPIC_API_KEY)만 쓴다. 유저 BYOK 헤더는 받지 않는다(과금 경로 혼용 금지).
+ * - 같은 eventId + 언어는 6시간 서버 캐시에 두어 중복 과금을 막는다(프로세스 수명 LRU).
+ * - 키 없음·스텁·타임아웃·형식 오류는 모두 `rule-fallback` — 화면은 규칙 표를 그대로 유지한다.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/apiRateLimit";
+import { isApiStubMode } from "@/lib/apiStubMode";
+import {
+  getAnthropicModel,
+  getServerAnthropicApiKey,
+  isLlmDossierClaimsEnabled,
+} from "@/lib/llm/anthropicEnv";
+import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import {
+  buildDossierClaimsSystem,
+  buildDossierClaimsUser,
+} from "@/lib/llm/dossierClaimsPrompt";
+import {
+  parseClaimMatrixText,
+  sanitizeClaimFacts,
+  type ClaimMatrix,
+  type ClaimMatrixResponse,
+} from "@/lib/dossierClaims";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** 같은 사건을 다시 열어도 6시간은 같은 표 — 중복 과금 방지 */
+const CACHE_TTL_MS = 6 * 60 * 60_000;
+const CACHE_MAX = 200;
+const MAX_BODY_BYTES = 64 * 1024;
+
+type CacheRow = { at: number; matrix: ClaimMatrix; model: string };
+
+/** Map 삽입 순서를 LRU로 쓴다 — 오래된 것부터 버린다. */
+const matrixCache = new Map<string, CacheRow>();
+
+function cacheKeyOf(lang: "ko" | "en", eventId: string): string {
+  return `${lang}|${eventId}`;
+}
+
+function cacheGet(key: string): CacheRow | null {
+  const row = matrixCache.get(key);
+  if (!row) return null;
+  if (Date.now() - row.at >= CACHE_TTL_MS) {
+    matrixCache.delete(key);
+    return null;
+  }
+  // 최근 사용으로 올린다
+  matrixCache.delete(key);
+  matrixCache.set(key, row);
+  return row;
+}
+
+function cacheSet(key: string, matrix: ClaimMatrix, model: string): void {
+  matrixCache.set(key, { at: Date.now(), matrix, model });
+  while (matrixCache.size > CACHE_MAX) {
+    const oldest = matrixCache.keys().next().value;
+    if (oldest == null) break;
+    matrixCache.delete(oldest);
+  }
+}
+
+function noStore(body: ClaimMatrixResponse, status = 200): NextResponse {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+function ruleFallback(reason: string): NextResponse {
+  return noStore({ ok: true, source: "rule-fallback", reason, matrix: null });
+}
+
+export async function POST(request: NextRequest) {
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return noStore({ ok: false, source: "rule-fallback", reason: "body-too-large", matrix: null }, 413);
+  }
+
+  const limited = checkIpRateLimit(request, RATE_PRESETS.dossierClaims);
+  if (!limited.ok) {
+    return rateLimitJsonResponse(limited, "Too many dossier claim requests");
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return noStore({ ok: false, source: "rule-fallback", reason: "invalid-json", matrix: null }, 400);
+  }
+
+  const facts = sanitizeClaimFacts(body);
+  if (!facts) {
+    return noStore({ ok: false, source: "rule-fallback", reason: "missing-fields", matrix: null }, 400);
+  }
+
+  if (isApiStubMode()) return ruleFallback("stub");
+
+  const key = cacheKeyOf(facts.lang, facts.eventId);
+  const cached = cacheGet(key);
+  if (cached) {
+    return noStore({ ok: true, source: "cache", matrix: cached.matrix, model: cached.model });
+  }
+
+  const apiKey = getServerAnthropicApiKey();
+  if (!apiKey) return ruleFallback("no-server-key");
+  if (!isLlmDossierClaimsEnabled()) return ruleFallback("disabled");
+
+  const result = await callClaudeMessages({
+    apiKey,
+    system: buildDossierClaimsSystem(),
+    user: buildDossierClaimsUser(facts),
+    model: getAnthropicModel(),
+    maxTokens: 1200,
+  });
+
+  if (!result.ok) {
+    return ruleFallback(
+      result.rateLimited
+        ? "upstream-rate-limited"
+        : result.insufficientFunds
+          ? "upstream-billing"
+          : "upstream-error",
+    );
+  }
+
+  const matrix = parseClaimMatrixText(result.text);
+  if (!matrix) return ruleFallback("invalid-response");
+
+  cacheSet(key, matrix, result.model);
+  return noStore({ ok: true, source: "claude", matrix, model: result.model });
+}
