@@ -352,8 +352,15 @@ export function buildKoreaBrief(input: {
   news: readonly NewsStreamItem[];
   docs: readonly PolledDoc[];
   now: number;
+  /**
+   * 제목·요약을 어느 언어로 고를까. 기본 `ko`(화면·한국 판 메일).
+   * `en`은 글로벌 영어 판 메일이 쓴다 — 원문 제목(`title`)과 영문 번역(`titleEn`·`summaryEn`)을 먼저 쓴다.
+   * 분야 이름·시사점 같은 우리 문장은 번역하지 않는다(글로벌 판은 영어 라벨을 따로 갖는다).
+   */
+  lang?: "ko" | "en";
 }): KoreaBrief {
   const { now } = input;
+  const en = input.lang === "en";
   let dropped = 0;
 
   const freshNews = (n: NewsStreamItem): BriefNews | null => {
@@ -365,26 +372,30 @@ export function buildKoreaBrief(input: {
       return null;
     }
     if (at - now > 3_600_000) return null;
+    const title = en ? n.title.trim() || n.titleKo?.trim() || "" : n.titleKo?.trim() || n.title.trim();
+    const summary = en ? n.summary?.trim() || n.bodyKo?.trim() : n.bodyKo?.trim() || n.summary?.trim();
     return {
       id: n.id,
-      title: (n.titleKo?.trim() || n.title).trim(),
+      title,
       source: (n.publisher || n.source).trim(),
       link: n.link,
       at,
       age: ageLabel(at, now),
       imageUrl: httpUrl(n.imageUrl) ? n.imageUrl : undefined,
-      summary: (n.bodyKo?.trim() || n.summary?.trim() || undefined),
+      summary: summary || undefined,
     };
   };
 
   const freshDoc = (d: PolledDoc): (BriefDoc & { haystack: string }) | null => {
-    if (!httpUrl(d.url) || !(d.titleKo || d.title)?.trim() || !d.publishedAt) return null;
+    if (!httpUrl(d.url) || !(d.titleKo || d.titleEn || d.title)?.trim() || !d.publishedAt) return null;
     const at = Date.parse(d.publishedAt);
     if (!Number.isFinite(at)) return null;
     if (at - now > 86_400_000) return null;
+    const title = en ? d.titleEn?.trim() || d.title.trim() : d.titleKo?.trim() || d.title.trim();
+    const excerpt = en ? d.summaryEn?.trim() || d.summary?.trim() : d.summary?.trim();
     return {
       id: d.id,
-      title: (d.titleKo?.trim() || d.title).trim(),
+      title,
       issuer: d.agency || d.issuerId,
       kind: d.kind,
       link: d.url,
@@ -392,10 +403,10 @@ export function buildKoreaBrief(input: {
       age: ageLabel(at, now),
       date: new Date(at).toISOString().slice(0, 10),
       past: now - at > RECENT_DOC_MS,
-      summaryExcerpt: d.summary?.trim() ? d.summary.trim().slice(0, 400) : undefined,
+      summaryExcerpt: excerpt ? excerpt.slice(0, 400) : undefined,
       photoUrl: d.fileAvailable && d.fileRendered ? `/api/official-docs/image/${d.id}` : undefined,
       fileUrl: d.fileAvailable ? `/api/official-docs/file/${d.id}` : undefined,
-      haystack: `${d.title} ${d.titleEn ?? ""} ${d.summary ?? ""} ${d.tags ?? ""}`,
+      haystack: `${d.title} ${d.titleEn ?? ""} ${d.summary} ${d.tags ?? ""}`,
     };
   };
 

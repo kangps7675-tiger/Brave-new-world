@@ -1401,12 +1401,15 @@ export const vesselIdentity = sqliteTable(
 /**
  * 이메일 다이제스트 구독 — 확인 메일 전 pending (`drizzle/0034_email_subscribers.sql`).
  * 발송: workers/cron-ingest/src/emailSub.ts. 주소는 소문자.
+ * 국가·언어는 브리핑 판(kr | global-en)을 가른다 — `src/lib/emailGeo.ts`.
  */
 export const emailSubscribers = sqliteTable(
   "email_subscribers",
   {
     email: text("email").primaryKey(),
     lang: text("lang").notNull().default("ko"),
+    /** 접속 국가 ISO 3166-1 alpha-2 대문자 두 글자. 모르면 빈 문자열(`drizzle/0046`) */
+    country: text("country").notNull().default(""),
     /** pending | active | unsubscribed */
     status: text("status").notNull().default("pending"),
     confirmToken: text("confirm_token"),

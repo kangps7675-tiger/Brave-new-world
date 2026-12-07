@@ -229,7 +229,7 @@ export function buildConfirmMail(
     : [
         "What changed on each front — Ukraine, the Middle East, the Taiwan Strait, Korea and Japan",
         "Primary documents — links straight to gazettes, official statements, fact sheets and think-tank reports",
-        "What it means for Korea — what it gains, what it risks, and the signals to watch",
+        "No Korea-specific judgment in this edition — the last 24 hours and the sources behind it",
       ];
   const boxTitle = ko ? "한 통에 담기는 것" : "What lands in one email";
   const linkLabel = ko ? "매일 아침 브리핑 구독 확인하기" : "Confirm my daily briefing";
@@ -239,7 +239,7 @@ export function buildConfirmMail(
   const ignore = ko
     ? "링크를 누르기 전에는 메일이 가지 않습니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요."
     : "Nothing is sent until you open the link. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.";
-  const when = ko ? "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다" : "Every morning (KST) · one email a day, no more";
+  const when = ko ? "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다" : "Every morning at 07:00 KST (22:00 UTC the day before) · one email a day, no more";
   const foot = ko
     ? "conflict-view · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다."
     : "conflict-view · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.";
