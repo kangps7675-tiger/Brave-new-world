@@ -17,6 +17,7 @@ import {
   randomToken,
   type DigestLang,
 } from "../../../src/lib/emailDigest";
+import { detectEmailGeo, resolveBriefEdition, type BriefEdition } from "../../../src/lib/emailGeo";
 import { C, EMAIL_CSS, FONT, a } from "../../../src/lib/emailTheme";
 import {
   runDailyBriefing,
@@ -44,6 +45,8 @@ function safeEqual(a: string, b: string): boolean {
 type SubRow = {
   email: string;
   lang: string;
+  /** 접속 국가(ISO alpha-2). 모르는 옛 행은 빈 문자열 */
+  country?: string | null;
   status: string;
   unsub_token: string;
 };
@@ -100,8 +103,15 @@ async function emailKey(email: string): Promise<string> {
 /**
  * 확인·해지 결과를 워커 주소에서 바로 열었을 때 보여 주는 쪽지.
  * 사이트의 /email/done 과 같은 미색 종이·짙은 잉크를 쓰고, 좁은 화면과 다크 모드도 따라간다.
+ * `extraHtml`은 부르는 쪽이 만든 작은 덧붙임(브리핑 판을 바꾸는 링크 등) — 이미 이스케이프된 HTML만 넘긴다.
  */
-function htmlPage(title: string, body: string, lang: DigestLang = "ko", homeUrl?: string): Response {
+function htmlPage(
+  title: string,
+  body: string,
+  lang: DigestLang = "ko",
+  homeUrl?: string,
+  extraHtml = "",
+): Response {
   const ko = lang === "ko";
   const home = homeUrl
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}><a href="${escapeHtml(homeUrl)}" ${a("cta")}>${ko ? "지구본 열기" : "Open the globe"} →</a></td></tr></table>`
@@ -119,7 +129,7 @@ function htmlPage(title: string, body: string, lang: DigestLang = "ko", homeUrl?
     `<main style="max-width:34rem;margin:0 auto;padding:28px 16px 56px">` +
     `<div ${a("frame")}>` +
     `<div ${a("band")}>conflict-view<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
-    `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1><p ${a("mailLead")}>${escapeHtml(body)}</p>${home}</div>` +
+    `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1><p ${a("mailLead")}>${escapeHtml(body)}</p>${extraHtml}${home}</div>` +
     `</div><p ${a("foot")}>${escapeHtml(foot)}</p>` +
     `</main></body></html>`;
   return new Response(html, {
@@ -188,9 +198,9 @@ async function hourlyCapReached(db: D1Database, now: number): Promise<boolean> {
 /** 새 주소·해지된 주소는 확인 메일을 보낸다. 이미 구독 중이거나 30분 안이면 보내지 않는다. */
 export async function subscribeEmail(
   env: IngestEnv,
-  input: { email: string; lang: DigestLang; company?: string; consent?: boolean },
+  input: { email: string; lang?: unknown; country?: unknown; company?: string; consent?: boolean },
   request: Request,
-): Promise<{ status: number; body: { ok: boolean; error?: string } }> {
+): Promise<{ status: number; body: { ok: boolean; error?: string; edition?: string } }> {
   if (typeof input.company === "string" && input.company.trim() !== "") {
     return { status: 200, body: { ok: true } };
   }
@@ -201,19 +211,23 @@ export async function subscribeEmail(
   const base = publicBase(env, request);
   if (!base) return { status: 503, body: { ok: false, error: "not_configured" } };
 
+  // 국가·언어는 화면이 고른 값이 먼저, 없으면 이 요청의 헤더(CF-IPCountry·Accept-Language)로 감지한다.
+  const geo = detectEmailGeo(request.headers, { country: input.country, lang: input.lang });
+
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  if (await hourlyCapReached(env.DB, now)) return { status: 200, body: { ok: true } };
+  if (await hourlyCapReached(env.DB, now)) return { status: 200, body: { ok: true, edition: geo.edition } };
 
   const confirmToken = randomToken();
   const unsubToken = randomToken();
   const cooldown = new Date(now - CONFIRM_COOLDOWN_MS).toISOString();
   const res = await env.DB.prepare(
     `INSERT INTO email_subscribers (
-       email, lang, status, confirm_token, unsub_token, created_at, confirm_sent_at, consent_at
-     ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?5, ?5)
+       email, lang, country, status, confirm_token, unsub_token, created_at, confirm_sent_at, consent_at
+     ) VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?6, ?6)
      ON CONFLICT(email) DO UPDATE SET
        lang = excluded.lang,
+       country = excluded.country,
        status = 'pending',
        confirm_token = excluded.confirm_token,
        unsub_token = excluded.unsub_token,
@@ -221,16 +235,16 @@ export async function subscribeEmail(
        consent_at = excluded.consent_at,
        unsubscribed_at = NULL
      WHERE email_subscribers.status != 'active'
-       AND (email_subscribers.confirm_sent_at IS NULL OR email_subscribers.confirm_sent_at <= ?6)`,
+       AND (email_subscribers.confirm_sent_at IS NULL OR email_subscribers.confirm_sent_at <= ?7)`,
   )
-    .bind(email, input.lang, confirmToken, unsubToken, nowIso, cooldown)
+    .bind(email, geo.lang, geo.country ?? "", confirmToken, unsubToken, nowIso, cooldown)
     .run();
   const changed = (res.meta as { changes?: number } | undefined)?.changes ?? 0;
-  if (changed === 0) return { status: 200, body: { ok: true } };
+  if (changed === 0) return { status: 200, body: { ok: true, edition: geo.edition } };
 
   const mail = buildConfirmMail(
     { confirmUrl: emailActionUrl(base, "confirm", confirmToken) },
-    input.lang,
+    geo.lang,
   );
   const sent = await sendMail(env, {
     to: email,
@@ -247,7 +261,7 @@ export async function subscribeEmail(
       .run();
     return { status: 502, body: { ok: false, error: "send_failed" } };
   }
-  return { status: 200, body: { ok: true } };
+  return { status: 200, body: { ok: true, edition: geo.edition } };
 }
 
 async function rowByToken(
@@ -258,7 +272,7 @@ async function rowByToken(
   if (!TOKEN_RE.test(token)) return null;
   return db
     .prepare(
-      `SELECT email, lang, status, unsub_token FROM email_subscribers WHERE ${column} = ?1`,
+      `SELECT email, lang, country, status, unsub_token FROM email_subscribers WHERE ${column} = ?1`,
     )
     .bind(token)
     .first<SubRow>();
@@ -267,7 +281,7 @@ async function rowByToken(
 export async function confirmEmail(
   db: D1Database,
   token: string,
-): Promise<{ state: "confirmed" | "invalid"; lang: DigestLang }> {
+): Promise<{ state: "confirmed" | "invalid"; lang: DigestLang; unsubToken?: string }> {
   const row = await rowByToken(db, "confirm_token", token);
   if (!row || row.status === "unsubscribed") return { state: "invalid", lang: "ko" };
   const lang = langOf(row.lang);
@@ -279,7 +293,7 @@ export async function confirmEmail(
     )
     .bind(new Date().toISOString(), token)
     .run();
-  return { state: "confirmed", lang };
+  return { state: "confirmed", lang, unsubToken: row.unsub_token };
 }
 
 export async function unsubscribeEmail(
@@ -302,10 +316,42 @@ export async function unsubscribeEmail(
   return { state: "unsubscribed", lang };
 }
 
+/**
+ * 브리핑 판(한국어·글로벌 영어)을 바꾼다 — 확인 뒤에도 쓸 수 있도록 해지 토큰을 열쇠로 쓴다(확인 토큰은 확인하며 사라진다).
+ * 바꾸는 것은 언어뿐이다. 국가는 접수할 때 감지한 기록이라 그대로 둔다(다음 신청 때 다시 잡힌다).
+ */
+export async function changeEmailPrefs(
+  db: D1Database,
+  token: string,
+  lang: unknown,
+): Promise<{ state: "saved" | "invalid"; lang: DigestLang; edition?: BriefEdition }> {
+  const row = await rowByToken(db, "unsub_token", token);
+  if (!row) return { state: "invalid", lang: "ko" };
+  const next = langOf(lang);
+  await db.prepare(`UPDATE email_subscribers SET lang = ?1 WHERE unsub_token = ?2`).bind(next, token).run();
+  return { state: "saved", lang: next, edition: resolveBriefEdition(row.country ?? "", next) };
+}
+
+/** 두 판을 나란히 보여 주고, 지금 판에는 표시만 한다 — 한 번 누르면 다음 메일부터 바뀐다 */
+function prefsPanel(origin: string, token: string, current: DigestLang): string {
+  const href = (set: DigestLang) =>
+    escapeHtml(`${origin}/email/prefs?token=${encodeURIComponent(token)}&set=${set}`);
+  const row = (set: DigestLang, label: string) =>
+    current === set
+      ? `<div ${a("sumRow")}><strong>${escapeHtml(label)}</strong> · ${set === "ko" ? "지금 받는 판" : "current"}</div>`
+      : `<div ${a("sumRow")}><a href="${href(set)}" ${a("sumLink")}>${escapeHtml(label)}</a> · ${set === "ko" ? "바꾸기" : "switch"}</div>`;
+  return (
+    `<div ${a("sumBox")}><div ${a("sumTitle")}>받으실 브리핑 판 · Your edition</div>` +
+    row("ko", "한국어 · KR 브리핑") +
+    row("en", "English · Global briefing") +
+    `</div>`
+  );
+}
+
 const COPY = {
   confirmed: {
     ko: ["구독이 확인되었습니다", "내일 아침 7시(한국시간)부터 매일 브리핑이 도착합니다. 전선별 새 소식과 공식 문서 원문, 한국 시사점을 한 통에 담습니다. 언제든 메일 아래 「수신 해지」 한 번으로 그칠 수 있습니다."],
-    en: ["You're subscribed", "Your first daily briefing arrives tomorrow at 7 a.m. KST: what changed on each front, primary documents, and what it means for Korea. One click on “Unsubscribe” stops it at any time."],
+    en: ["You're subscribed", "Your first daily briefing arrives tomorrow at 07:00 KST (22:00 UTC): what changed on each front in the last 24 hours, with the primary documents behind it. This is the global English edition — the Korean edition adds what it means for Korea. One click on “Unsubscribe” stops it at any time."],
   },
   unsubscribed: {
     ko: ["수신을 해지했습니다", "더 이상 메일이 가지 않습니다. 다시 받으려면 같은 주소로 신청하고 확인 버튼을 누르면 됩니다."],
@@ -315,12 +361,20 @@ const COPY = {
     ko: ["링크가 유효하지 않습니다", "이미 확인했거나 주소가 바뀌었을 수 있습니다."],
     en: ["This link is not valid", "It may already have been used, or the address may have changed."],
   },
+  prefs: {
+    ko: ["받으실 브리핑 판", "지금 받는 판이 표시되어 있습니다. 다른 판을 누르면 다음 메일부터 바뀝니다. 해지는 그대로 메일 맨 아래 링크로 하실 수 있습니다."],
+    en: ["Your briefing edition", "Your current edition is marked. Press the other one and the next email switches. Unsubscribing stays one click at the bottom of every email."],
+  },
+  prefsSaved: {
+    ko: ["판을 바꿨습니다", "다음 메일부터 고른 판으로 옵니다. 언제든 같은 링크에서 다시 바꿀 수 있습니다."],
+    en: ["Edition changed", "The next email arrives in the edition you chose. You can change it again from the same link at any time."],
+  },
 } as const;
 
 function actionResponse(
   request: Request,
   url: URL,
-  result: { state: keyof typeof COPY; lang: DigestLang },
+  result: { state: keyof typeof COPY; lang: DigestLang; unsubToken?: string },
   env: IngestEnv,
 ): Response {
   const wantJson =
@@ -330,7 +384,10 @@ function actionResponse(
     return json({ ok: result.state !== "invalid", state: result.state });
   }
   const [title, body] = COPY[result.state][result.lang];
-  return htmlPage(title, body, result.lang, publicBase(env) ?? undefined);
+  // 확인 직후 — 마음에 안 드는 판이면 여기서 바로 바꿀 수 있게 두 판을 함께 보여 준다.
+  const extra =
+    result.state === "confirmed" && result.unsubToken ? prefsPanel(url.origin, result.unsubToken, result.lang) : "";
+  return htmlPage(title, body, result.lang, publicBase(env) ?? undefined, extra);
 }
 
 function briefEnabled(env: IngestEnv): boolean {
@@ -383,6 +440,7 @@ export async function handleEmailRequest(
       const body = (await request.json()) as {
         email?: unknown;
         lang?: unknown;
+        country?: unknown;
         company?: unknown;
         consent?: unknown;
       };
@@ -390,7 +448,9 @@ export async function handleEmailRequest(
         env,
         {
           email: typeof body.email === "string" ? body.email : "",
-          lang: langOf(body.lang),
+          // 고른 값이 없으면 undefined로 넘긴다 — 워커는 이 요청의 헤더로 감지한다.
+          lang: body.lang,
+          country: body.country,
           company: typeof body.company === "string" ? body.company : "",
           consent: body.consent === true,
         },
@@ -419,6 +479,23 @@ export async function handleEmailRequest(
     try {
       const result = await unsubscribeEmail(env.DB, url.searchParams.get("token") ?? "");
       return actionResponse(request, url, result, env);
+    } catch {
+      return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
+    }
+  }
+
+  if (url.pathname === "/email/prefs" && (request.method === "GET" || request.method === "POST")) {
+    const token = url.searchParams.get("token") ?? "";
+    const set = url.searchParams.get("set");
+    try {
+      if (set === "ko" || set === "en") {
+        const result = await changeEmailPrefs(env.DB, token, set);
+        if (result.state === "invalid") return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
+        return actionResponse(request, url, { state: "prefsSaved", lang: result.lang, unsubToken: token }, env);
+      }
+      const row = await rowByToken(env.DB, "unsub_token", token);
+      if (!row) return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
+      return actionResponse(request, url, { state: "prefs", lang: langOf(row.lang), unsubToken: token }, env);
     } catch {
       return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
     }

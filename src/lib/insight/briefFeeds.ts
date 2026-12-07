@@ -89,6 +89,8 @@ export function buildBriefFromFeeds(input: {
   news: readonly NewsStreamItem[];
   docs: readonly PolledDoc[];
   now: number;
+  /** `en`이면 기사·문서 제목을 영어로 고른다(글로벌 판 메일) */
+  lang?: "ko" | "en";
 }): KoreaBrief {
-  return buildKoreaBrief({ news: input.news, docs: input.docs, now: input.now });
+  return buildKoreaBrief({ news: input.news, docs: input.docs, now: input.now, lang: input.lang });
 }

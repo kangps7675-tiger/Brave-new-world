@@ -1,15 +1,36 @@
 import { NextResponse } from "next/server";
 import { isValidEmail, normalizeEmail } from "@/lib/emailDigest";
+import { detectEmailGeo } from "@/lib/emailGeo";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** POST /api/email/subscribe — 화면 신청을 ingest 워커로 넘긴다. */
+/**
+ * GET /api/email/subscribe — 이 요청의 접속 국가·언어·판을 돌려준다(저장하지 않는다).
+ * 구독 폼이 "한국어 · KR 브리핑"처럼 감지된 판을 작게 보여 주고, 바꾸는 데 쓴다.
+ */
+export async function GET(request: Request) {
+  const geo = detectEmailGeo(request.headers);
+  return NextResponse.json(
+    { ok: true, country: geo.country, lang: geo.lang, edition: geo.edition, source: geo.source },
+    { headers: { "cache-control": "no-store" } },
+  );
+}
+
+type SubscribeBody = {
+  email?: unknown;
+  lang?: unknown;
+  country?: unknown;
+  company?: unknown;
+  consent?: unknown;
+};
+
+/** POST /api/email/subscribe — 화면 신청을 ingest 워커로 넘긴다. 국가·언어는 헤더로 감지하고, 고른 값이 있으면 그것을 쓴다. */
 export async function POST(request: Request) {
-  let body: { email?: unknown; lang?: unknown; company?: unknown; consent?: unknown };
+  let body: SubscribeBody;
   try {
-    body = (await request.json()) as { email?: unknown; lang?: unknown; company?: unknown; consent?: unknown };
+    body = (await request.json()) as SubscribeBody;
   } catch {
     return NextResponse.json({ ok: false, error: "invalid body" }, { status: 400 });
   }
@@ -27,13 +48,16 @@ export async function POST(request: Request) {
   if (!base) {
     return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
   }
+  // 폼에서 고른 국가·언어가 있으면 그것이 먼저, 없으면 이 요청의 헤더(CF-IPCountry·Accept-Language)로 감지한다.
+  const geo = detectEmailGeo(request.headers, { country: body.country, lang: body.lang });
   try {
     const res = await fetch(`${base}/email/subscribe`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         email: normalizeEmail(email),
-        lang: body.lang === "en" ? "en" : "ko",
+        lang: geo.lang,
+        country: geo.country ?? "",
         consent: true,
       }),
       signal: AbortSignal.timeout(10000),
@@ -43,7 +67,7 @@ export async function POST(request: Request) {
       error?: string;
     };
     return NextResponse.json(
-      { ok: Boolean(json.ok), error: json.error },
+      { ok: Boolean(json.ok), error: json.error, edition: geo.edition, lang: geo.lang, country: geo.country },
       { status: res.ok ? 200 : res.status },
     );
   } catch {

@@ -16,7 +16,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 const NOW = Date.parse("2026-12-07T22:00:00Z"); // 2026-12-08 07:00 KST
 const iso = (ms: number) => new Date(ms).toISOString();
 
-type Sub = { email: string; lang: string; status: string; unsub_token: string };
+type Sub = { email: string; lang: string; status: string; unsub_token: string; country?: string | null };
 const TOKEN_KO = "a".repeat(64);
 const TOKEN_EN = "b".repeat(64);
 
@@ -346,11 +346,11 @@ describe("하루 한 번 발송", () => {
     expect(db.runs.size).toBe(0);
   });
 
-  it("영어 구독자는 브리핑 대신 해상 요약을 받고, 같은 실행에서 각자 한 통씩 간다", async () => {
+  it("판별로 다른 메일 — 한국 구독자는 한국 판, 영어 구독자는 글로벌 영어 판을 같은 실행에서 한 통씩 받는다", async () => {
     const db = new FakeDb([
-      { email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO },
-      { email: "en@test.com", lang: "en", status: "active", unsub_token: TOKEN_EN },
-      { email: "gone@test.com", lang: "ko", status: "unsubscribed", unsub_token: "c".repeat(64) },
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+      { email: "en@test.com", lang: "en", country: "US", status: "active", unsub_token: TOKEN_EN },
+      { email: "gone@test.com", lang: "ko", country: "KR", status: "unsubscribed", unsub_token: "c".repeat(64) },
     ]);
     db.quotes = [quoteRow];
     const { sent, send } = recorder();
@@ -358,11 +358,73 @@ describe("하루 한 번 발송", () => {
     const result = await runDailyBriefing(baseOptions(db, send, feedFetch(true)));
     expect(result.recipients).toBe(2);
     expect(result.sent).toBe(2);
+    expect(result.editions).toEqual({ kr: 1, globalEn: 1 });
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    expect(byTo.get("ko@test.com")!.subject).toContain("매일 브리핑");
+    expect(byTo.get("ko@test.com")!.html).toContain("한국 시사점 브리핑");
+    expect(byTo.get("en@test.com")!.subject).toContain("Global briefing");
+    expect(byTo.get("en@test.com")!.html).toContain("Global briefing");
+    expect(byTo.get("en@test.com")!.html).toContain("Tanker traffic halted near Hormuz");
+    expect(byTo.get("en@test.com")!.html).not.toContain("한국 시사점 브리핑");
+    expect(byTo.get("en@test.com")!.html).toContain(`token=${TOKEN_EN}`);
+    expect(byTo.has("gone@test.com")).toBe(false);
+  });
+
+  it("언어를 고른 구독자의 판이 국가보다 먼저다 — 한국 접속이라도 영어를 골랐으면 글로벌 판", async () => {
+    const db = new FakeDb([
+      { email: "kr-en@test.com", lang: "en", country: "KR", status: "active", unsub_token: TOKEN_KO },
+      { email: "us-ko@test.com", lang: "ko", country: "US", status: "active", unsub_token: TOKEN_EN },
+    ]);
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing(baseOptions(db, send, feedFetch(true)));
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    expect(result.editions).toEqual({ kr: 1, globalEn: 1 });
+    expect(byTo.get("kr-en@test.com")!.subject).toContain("Global briefing");
+    expect(byTo.get("us-ko@test.com")!.subject).toContain("매일 브리핑");
+  });
+
+  it("국가·언어가 없는 옛 구독자는 지금처럼 한국 판을 받는다", async () => {
+    const db = new FakeDb([{ email: "old@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing(baseOptions(db, send, feedFetch(true)));
+    expect(result.editions).toEqual({ kr: 1, globalEn: 0 });
+    expect(sent[0]!.subject).toContain("매일 브리핑");
+  });
+
+  it("글로벌 판을 못 만들면 그 판 구독자만 해상 요약을 받는다(한국 판 구독자는 브리핑 그대로)", async () => {
+    const db = new FakeDb([
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+      { email: "en@test.com", lang: "en", country: "US", status: "active", unsub_token: TOKEN_EN },
+    ]);
+    db.quotes = [quoteRow];
+    const { sent, send } = recorder();
+    // 영어 뉴스 스냅샷만 죽인다 — 한국 판은 그대로 만들어진다
+    const englishDown = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/api/news-stream") && url.searchParams.get("lang") === "en") throw new Error("english feed down");
+      const payload = briefFeeds();
+      const body = url.pathname.includes("official-docs") ? payload["official-docs"] : payload["news-stream"];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, englishDown));
+    expect(result.sent).toBe(2);
+    expect(result.editions).toEqual({ kr: 1, globalEn: 0 });
     const byTo = new Map(sent.map((m) => [m.to, m]));
     expect(byTo.get("ko@test.com")!.subject).toContain("매일 브리핑");
     expect(byTo.get("en@test.com")!.subject).toContain("war-risk");
-    expect(byTo.get("en@test.com")!.html).toContain(`token=${TOKEN_EN}`);
-    expect(byTo.has("gone@test.com")).toBe(false);
+    expect(result.briefError).toContain("english feed down");
+  });
+
+  it("영어 구독자도 오늘 소식이 없으면 빈 글로벌 메일을 보내지 않는다", async () => {
+    const db = new FakeDb([{ email: "en@test.com", lang: "en", country: "US", status: "active", unsub_token: TOKEN_EN }]);
+    const { sent, send } = recorder();
+    const emptyFeeds = (async () => new Response(JSON.stringify({ verified: [], stateMedia: [], docs: [] }), { status: 200 })) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, emptyFeeds));
+    expect(result.reason).toBe("empty");
+    expect(result.sent).toBe(0);
+    expect(sent).toHaveLength(0);
   });
 
   it("브리핑을 받은 날에는 해상 요약 표를 읽지 않는다", async () => {

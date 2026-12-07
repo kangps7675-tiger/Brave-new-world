@@ -5,6 +5,7 @@ import {
   emailActionUrl,
   type DigestLang,
 } from "../emailDigest";
+import { resolveBriefEdition } from "../emailGeo";
 import {
   pickDigestIncidents,
   pickDigestQuotes,
@@ -15,6 +16,7 @@ import {
 import { briefForEmail } from "./briefForEmail";
 import { buildBriefFromFeeds, docsFromPayload, newsFromPayload, primarySourcesFromDocs } from "./briefFeeds";
 import { resolveBriefRef } from "./briefEmailResolve";
+import { buildGlobalBriefMail, countGlobalBriefItems } from "./globalBriefMail";
 import type { KoreaBrief } from "./koreaBrief";
 import { buildBriefMail, countBriefItems } from "./koreaBriefMail";
 import type { PrimarySourceInput } from "./primarySources";
@@ -23,9 +25,11 @@ import type { PrimarySourceInput } from "./primarySources";
  * 하루 한 번 가는 메일의 발송 순서 — 접수·확인·해지와 분리해 여기서만 정한다.
  *
  * 1. 같은 한국시간 날짜의 실행 기록을 먼저 잡는다(email_digest_runs). 화면·워커가 같이 돌아도 하루 한 번.
- * 2. 사이트의 읽기 API에서 화면과 같은 뉴스·공식 문서를 받아 「매일 아침 브리핑」을 만든다.
- * 3. 못 만들면(원천 장애·새 소식 없음) 해상 요약으로 대신하고, 그것도 없으면 빈 메일을 보내지 않는다.
- * 4. 구독자마다 다른 해지 링크와 List-Unsubscribe 헤더를 달고, 같은 날짜·같은 주소에는 한 번만 보낸다.
+ * 2. 구독자를 판(edition)으로 가른다 — `kr`(한국 시점 한국어)과 `global-en`(글로벌 영어). 판은 구독자가 저장한
+ *    국가·언어로 정해진다(`resolveBriefEdition`) — 감지는 접수할 때 끝내고, 발송은 저장된 값만 본다.
+ * 3. 판마다 사이트의 읽기 API에서 화면과 같은 뉴스·공식 문서를 받아 브리핑을 만든다(한국어 판·영어 판 각각).
+ * 4. 못 만들면(원천 장애·새 소식 없음) 해상 요약으로 대신하고, 그것도 없으면 빈 메일을 보내지 않는다.
+ * 5. 구독자마다 다른 해지 링크와 List-Unsubscribe 헤더를 달고, 같은 날짜·같은 주소에는 한 번만 보낸다.
  *
  * D1·Resend·fetch는 부르는 쪽이 넣는다(워커는 실제 서비스, 테스트는 가짜) — 이 파일은 그 셋만 쓰는 순수한 순서다.
  */
@@ -77,9 +81,11 @@ export type DailyDispatchResult = {
   skipped: boolean;
   reason?: string;
   dateKey?: string;
+  /** 판별 발송 수 — kr = 한국 시점 한국어, globalEn = 글로벌 영어 */
+  editions?: { kr: number; globalEn: number };
   /** 이번 발송의 본문: 매일 아침 브리핑(brief) 또는 대체 해상 요약(maritime) */
   mode?: "brief" | "maritime";
-  /** 브리핑에 실린 새 소식·공식 문서 수 */
+  /** 브리핑에 실린 새 소식·공식 문서 수(한국어 판 기준, 글로벌 판만 있으면 그 판 기준) */
   news?: number;
   docs?: number;
   incidents?: number;
@@ -91,7 +97,7 @@ export type DailyDispatchResult = {
   briefError?: string;
 };
 
-type SubRow = { email: string; lang: string; status: string; unsub_token: string };
+type SubRow = { email: string; lang: string; status: string; unsub_token: string; country?: string | null };
 type RunRow = { window_date: string; started_at: string; finished_at: string | null };
 
 type BriefLoad = {
@@ -120,21 +126,23 @@ async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs = 15_00
 /**
  * 사이트의 읽기 API에서 화면과 같은 뉴스·공식 문서를 받아 브리핑을 세운다.
  * 원천이 죽어 있으면 error만 남기고 brief=null — 부르는 쪽이 해상 요약으로 대신한다(메일을 통째로 건너뛰지 않는다).
+ * `lang`은 어느 판의 재료인가 — `en`이면 영어 뉴스 스냅샷(`?lang=en`)을 받아 기사·문서 제목을 영어로 고른다.
  */
 async function loadDailyBrief(
   base: string,
   now: number,
   fetchImpl: typeof fetch,
+  lang: DigestLang = "ko",
 ): Promise<BriefLoad> {
   try {
     const [newsRaw, docsRaw] = await Promise.all([
-      fetchJson(`${base}/api/news-stream?lang=ko`, fetchImpl),
+      fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl),
       // 소식은 24시간만 싣지만, 관보·근거법령은 오늘 사건의 배경으로 과거 문서도 쓴다 — 석 달치를 받아 온다.
       fetchJson(`${base}/api/official-docs?days=90`, fetchImpl),
     ]);
     const news = newsFromPayload(newsRaw);
     const docs = docsFromPayload(docsRaw);
-    const brief = buildBriefFromFeeds({ news, docs, now });
+    const brief = buildBriefFromFeeds({ news, docs, now, lang });
     return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: 90, max: 40 }), error: null };
   } catch (error) {
     return {
@@ -337,58 +345,81 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
   };
 
   try {
-    // 1) 오늘의 브리핑 — 화면(/korea)과 같은 재료로 만든 한국어 본문. 영어 구독자는 해상 요약을 받는다(브리핑 빌더는 한국어만).
-    const loaded: BriefLoad =
-      options.briefEnabled === false
-        ? { brief: null, primarySources: [], error: "brief_disabled" }
-        : await loadDailyBrief(options.feedBase ? trimBase(options.feedBase) : base, now, fetchImpl);
-    if (loaded.error) log(`brief unavailable: ${loaded.error}`);
+    // 1) 구독자와 판 — 저장된 국가·언어로만 가른다. 감지(헤더)는 접수할 때 이미 끝났다.
+    const subs = await db
+      .prepare(`SELECT email, lang, status, unsub_token, country FROM email_subscribers WHERE status = 'active'`)
+      .all<SubRow>();
+    const recipients = subs.results ?? [];
+    const krRecipients = recipients.filter((sub) => resolveBriefEdition(sub.country, sub.lang) === "kr");
+    const globalRecipients = recipients.filter((sub) => resolveBriefEdition(sub.country, sub.lang) === "global-en");
+
+    // 2) 판별 브리핑 — 화면(/korea)과 같은 재료. 글로벌 판은 영어 뉴스 스냅샷(?lang=en)으로 세운다.
+    const koLoaded: BriefLoad =
+      options.briefEnabled === false || (krRecipients.length === 0 && recipients.length > 0)
+        ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
+        : await loadDailyBrief(options.feedBase ? trimBase(options.feedBase) : base, now, fetchImpl, "ko");
+    const globalLoaded: BriefLoad =
+      options.briefEnabled === false || globalRecipients.length === 0
+        ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
+        : await loadDailyBrief(options.feedBase ? trimBase(options.feedBase) : base, now, fetchImpl, "en");
+    for (const [name, load] of [["kr", koLoaded], ["global-en", globalLoaded]] as const) {
+      if (load.error) log(`brief unavailable (${name}): ${load.error}`);
+    }
 
     // 제목·기록에 남기는 건수는 메일에 실제로 실릴 것(최신 24시간·관보 제외)만 센 것이다
-    const briefCounts = loaded.brief
-      ? countBriefItems(briefForEmail(loaded.brief, now))
-      : { news: 0, docs: 0, sections: 0 };
+    const koCounts = koLoaded.brief ? countBriefItems(briefForEmail(koLoaded.brief, now)) : { news: 0, docs: 0 };
+    const globalCounts = globalLoaded.brief
+      ? countGlobalBriefItems(briefForEmail(globalLoaded.brief, now))
+      : { news: 0, docs: 0 };
+    const counts = koLoaded.brief ? koCounts : globalCounts;
     // 실을 내용이 있는지 먼저 확인한다 — 빈 브리핑으로 발송을 시작하지 않는다.
-    const probe = loaded.brief
+    const koProbe = koLoaded.brief
       ? buildBriefMail({
-          brief: loaded.brief,
+          brief: koLoaded.brief,
           publicBase: base,
           resolve: resolveBriefRef,
-          primarySources: loaded.primarySources,
+          primarySources: koLoaded.primarySources,
           unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
           now,
         })
       : null;
-    const useBrief = probe !== null;
+    const globalProbe = globalLoaded.brief
+      ? buildGlobalBriefMail({
+          brief: globalLoaded.brief,
+          publicBase: base,
+          unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
+          now,
+        })
+      : null;
+    const useKr = koProbe !== null;
+    const useGlobal = globalProbe !== null;
 
-    const subs = await db
-      .prepare(`SELECT email, lang, status, unsub_token FROM email_subscribers WHERE status = 'active'`)
-      .all<SubRow>();
-    const recipients = subs.results ?? [];
-
-    // 2) 대체 본문 — 브리핑을 못 만든 날, 또는 영어 구독자가 있을 때만 해상 요약을 만든다.
-    //    (브리핑 빌더는 한국어만이라 영어 구독자의 하루 한 통은 해상 요약이 맡는다. 둘 다 있는 날에도 같은 날 한 통씩.)
-    const hasEnglish = recipients.some((sub) => langOf(sub.lang) === "en");
+    // 3) 대체 본문 — 그 판의 브리핑을 못 만든 구독자가 있을 때만 해상 요약을 읽는다.
+    const needKrFallback = krRecipients.length > 0 && !useKr;
+    const needGlobalFallback = globalRecipients.length > 0 && !useGlobal;
     let koIncidents: Awaited<ReturnType<typeof loadIncidents>> = [];
     let enIncidents: Awaited<ReturnType<typeof loadIncidents>> = [];
     let quotes: Awaited<ReturnType<typeof loadQuotes>> = [];
-    if (!useBrief || hasEnglish) {
+    if (needKrFallback || needGlobalFallback) {
       [koIncidents, enIncidents, quotes] = await Promise.all([
-        loadIncidents(db, window, "ko"),
-        loadIncidents(db, window, "en"),
+        needKrFallback ? loadIncidents(db, window, "ko") : Promise.resolve([]),
+        needGlobalFallback ? loadIncidents(db, window, "en") : Promise.resolve([]),
         loadQuotes(db, window),
       ]);
     }
     const incidentCount = Math.max(koIncidents.length, enIncidents.length);
+    const fallbackEmpty = incidentCount === 0 && quotes.length === 0;
+    const anyBrief = useKr || useGlobal;
+    const lastBriefError = koLoaded.error ?? globalLoaded.error ?? null;
 
-    if (!useBrief && incidentCount === 0 && quotes.length === 0) {
-      await finish({ incidents: 0, quotes: 0, recipients: recipients.length, sent: 0, error: loaded.error, done: true });
+    if (!anyBrief && fallbackEmpty) {
+      await finish({ incidents: 0, quotes: 0, recipients: recipients.length, sent: 0, error: lastBriefError, done: true });
       return {
         skipped: false,
-        reason: loaded.error ? "brief_unavailable" : "empty",
+        reason: lastBriefError ? "brief_unavailable" : "empty",
         dateKey: window.dateKey,
         mode: "maritime",
-        briefError: loaded.error ?? undefined,
+        briefError: lastBriefError ?? undefined,
         incidents: 0,
         quotes: 0,
         recipients: recipients.length,
@@ -397,14 +428,14 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       };
     }
     if (recipients.length === 0) {
-      await finish({ incidents: incidentCount, quotes: quotes.length, recipients: 0, sent: 0, error: loaded.error, done: true });
+      await finish({ incidents: incidentCount, quotes: quotes.length, recipients: 0, sent: 0, error: lastBriefError, done: true });
       return {
         skipped: false,
         reason: "no-recipients",
         dateKey: window.dateKey,
-        mode: useBrief ? "brief" : "maritime",
-        news: briefCounts.news,
-        docs: briefCounts.docs,
+        mode: anyBrief ? "brief" : "maritime",
+        news: counts.news,
+        docs: counts.docs,
         incidents: incidentCount,
         quotes: quotes.length,
         recipients: 0,
@@ -416,21 +447,36 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     let sent = 0;
     let failed = 0;
     let lastError: string | null = null;
+    const editions = { kr: 0, globalEn: 0 };
     for (const sub of recipients) {
       const lang = langOf(sub.lang);
+      const edition = resolveBriefEdition(sub.country, sub.lang);
       const unsub = emailActionUrl(base, "unsubscribe", sub.unsub_token);
       let mail: { subject: string; text: string; html: string } | null = null;
-      if (useBrief && lang === "ko" && loaded.brief) {
+      // 이 구독자에게 실제로 나간 본문 — 판별 건수는 메일 제목이 아니라 이 값으로 센다
+      let sentAs: "kr" | "global-en" | "maritime" = "maritime";
+      if (edition === "kr" && useKr && koLoaded.brief) {
+        // 한국 판 — 기존 한국 시점 양피지 브리핑 그대로
         mail = buildBriefMail({
-          brief: loaded.brief,
+          brief: koLoaded.brief,
           publicBase: base,
           resolve: resolveBriefRef,
-          primarySources: loaded.primarySources,
+          primarySources: koLoaded.primarySources,
           unsubscribeUrl: unsub,
           now,
         });
+        if (mail) sentAs = "kr";
+      } else if (edition === "global-en" && useGlobal && globalLoaded.brief) {
+        // 글로벌 영어 판 — 같은 24시간, 영어 라벨·원문 제목·글로벌 시점 요약
+        mail = buildGlobalBriefMail({
+          brief: globalLoaded.brief,
+          publicBase: base,
+          unsubscribeUrl: unsub,
+          now,
+        });
+        if (mail) sentAs = "global-en";
       }
-      // 영어 구독자·브리핑 대체일·브리핑 렌더 실패 → 해상 요약(있을 때만)
+      // 그 판의 브리핑을 못 만든 날·렌더 실패 → 해상 요약(있을 때만)
       if (!mail) {
         mail = buildDigest(
           { incidents: lang === "en" ? enIncidents : koIncidents, quotes, unsubscribeUrl: unsub, now },
@@ -450,8 +496,11 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
         // 같은 날짜·같은 주소로는 한 번만. 브리핑과 대체 본문이 같은 키를 쓴다(하루 한 통).
         idempotencyKey: `straitdesk-daily-${window.dateKey}-${await emailKey(sub.email)}`,
       });
-      if (result.ok) sent += 1;
-      else {
+      if (result.ok) {
+        sent += 1;
+        if (sentAs === "global-en") editions.globalEn += 1;
+        else if (sentAs === "kr") editions.kr += 1;
+      } else {
         failed += 1;
         lastError = result.error ?? "send_failed";
       }
@@ -462,22 +511,23 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       quotes: quotes.length,
       recipients: recipients.length,
       sent,
-      error: lastError ?? loaded.error,
+      error: lastError ?? lastBriefError,
       done,
     });
     return {
       skipped: false,
       dateKey: window.dateKey,
-      mode: useBrief ? "brief" : "maritime",
-      news: briefCounts.news,
-      docs: briefCounts.docs,
+      mode: anyBrief ? "brief" : "maritime",
+      editions,
+      news: counts.news,
+      docs: counts.docs,
       incidents: incidentCount,
       quotes: quotes.length,
       recipients: recipients.length,
       sent,
       failed,
-      reason: !done ? "partial" : useBrief ? "sent" : "sent-maritime-fallback",
-      briefError: loaded.error ?? undefined,
+      reason: !done ? "partial" : anyBrief ? "sent" : "sent-maritime-fallback",
+      briefError: lastBriefError ?? undefined,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "digest failed";

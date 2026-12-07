@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { pick } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { EMAIL_CONSENT } from "@/lib/emailConsent";
@@ -8,12 +8,37 @@ import { EMAIL_CONSENT } from "@/lib/emailConsent";
 /**
  * 랜딩 하단 메일 신청. 기존 `/api/email/subscribe`(하루 한 번 메일, 확인 링크 이중 동의)를 그대로 쓴다.
  * `company` 칸은 봇 걸러내기용 숨은 칸이다 — 실제 회사명 입력으로 쓰지 말 것.
+ *
+ * 브리핑은 두 판이다(한국어 KR · English 글로벌). 접속 국가·브라우저 언어로 서버가 기본 판을 정해 주고
+ * (`GET /api/email/subscribe`), 여기서 작게 보여 준 뒤 원하면 바꾸게 한다 — 바꾼 값이 있으면 그것을 보낸다.
  */
 export function LandingSignup() {
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<"idle" | "sending" | "sent" | "invalid" | "down" | "consent">("idle");
   const lang = useLandingLanguage();
   const copy = EMAIL_CONSENT[lang];
+  /** 서버가 감지한 판 — 첫 그림 전에는 비운다 */
+  const [detected, setDetected] = useState<{ country: string | null; edition: "kr" | "global-en" } | null>(null);
+  /** 유저가 직접 고른 판(없으면 감지값) */
+  const [picked, setPicked] = useState<"kr" | "global-en" | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/email/subscribe", { headers: { accept: "application/json" } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { country?: string | null; edition?: "kr" | "global-en" } | null) => {
+        if (!alive || !json || (json.edition !== "kr" && json.edition !== "global-en")) return;
+        setDetected({ country: json.country ?? null, edition: json.edition });
+      })
+      .catch(() => {
+        // 감지를 못 해도 신청은 된다 — 화면 언어를 기본값으로 쓴다
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const edition: "kr" | "global-en" = picked ?? detected?.edition ?? (lang === "en" ? "global-en" : "kr");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,7 +55,8 @@ export function LandingSignup() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: String(data.get("email") ?? ""),
-          lang,
+          lang: edition === "global-en" ? "en" : "ko",
+          country: detected?.country ?? undefined,
           company: String(data.get("company") ?? ""),
           consent: true,
         }),
@@ -61,6 +87,34 @@ export function LandingSignup() {
         </p>
       </div>
       <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption text-[#8796a3]">
+          <span>
+            {pick(lang, "받으실 판", "Your edition")}{" "}
+            <strong className="font-semibold text-[#d7e0e6]">
+              {edition === "global-en"
+                ? pick(lang, "English · 글로벌 브리핑", "English · Global briefing")
+                : pick(lang, "한국어 · KR 브리핑", "Korean · KR briefing")}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPicked(edition === "global-en" ? "kr" : "global-en")}
+            className="m-0 cursor-pointer border-0 bg-transparent p-0 text-caption text-[#5eead4] underline underline-offset-2"
+          >
+            {edition === "global-en"
+              ? pick(lang, "한국어로 바꾸기", "Switch to Korean")
+              : pick(lang, "English로 바꾸기", "Switch to English")}
+          </button>
+        </div>
+        {detected?.country && (
+          <p className="m-0 text-caption leading-relaxed text-[#6b7b88]">
+            {pick(
+              lang,
+              `접속 국가 ${detected.country} 기준으로 골랐습니다. 언제든 메일 맨 아래에서 바꿀 수 있어요.`,
+              `Chosen from your connection country (${detected.country}). You can change it at the bottom of any email.`,
+            )}
+          </p>
+        )}
         <label htmlFor="landing-email" className="text-[15px] font-semibold text-white">
           {pick(lang, "업무용 이메일", "Work email")}
         </label>
