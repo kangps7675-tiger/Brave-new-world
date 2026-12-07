@@ -10,6 +10,7 @@ import {
   stackItemFromCase,
   stackItemFromFlashHero,
   stackItemFromLiveua,
+  stackItemFromNewsItem,
   stackItemFromUkmto,
   stackTier,
   type StackItem,
@@ -283,5 +284,53 @@ describe("RSS 신속속보 → 속보창 한 건", () => {
 
   it("liveua는 field 층", () => {
     expect(stackTier({ source: "liveua" })).toBe("field");
+  });
+});
+
+describe("하단 뉴스 기사 → 사건 파일 한 건", () => {
+  const news = (over: Record<string, unknown>) =>
+    ({
+      id: "feed-9",
+      title: "Missile strike reported near port",
+      titleKo: "항구 인근 미사일 타격 보도",
+      link: "https://example.com/news/9",
+      source: "Reuters",
+      publisher: "Reuters",
+      pubDate: "2026-12-07T01:20:00Z",
+      theater: "middle-east",
+      trustTier: 1,
+      summary: "Port area hit, no casualty report yet",
+      bodyKo: "항만 일대 피격. 사상자 보고는 아직 없음",
+      ...over,
+    }) as never;
+
+  it("제목·요약·출처·시각·원문 URL을 그대로 사건 파일의 재료로 옮긴다", () => {
+    const it = stackItemFromNewsItem(news({}), true)!;
+    expect(it.id).toBe("feed-9");
+    expect(it.source).toBe("rss");
+    expect(stackTier(it)).toBe("flash");
+    expect(it.title).toBe("항구 인근 미사일 타격 보도");
+    expect(it.detail).toBe("항만 일대 피격. 사상자 보고는 아직 없음");
+    expect(it.sourceLabel).toBe("Reuters");
+    expect(it.url).toBe("https://example.com/news/9");
+    expect(it.at).toBe(Date.parse("2026-12-07T01:20:00Z"));
+  });
+
+  it("좌표를 모르면 NaN — 지도 핀만 빠지고 사건 파일은 열린다", () => {
+    const it = stackItemFromNewsItem(news({}), false)!;
+    expect(hasStackLocation(it)).toBe(false);
+    expect(it.sea).toBeNull();
+    expect(it.title).toBe("Missile strike reported near port");
+  });
+
+  it("좌표를 알면 해역 분류까지 된다", () => {
+    const it = stackItemFromNewsItem(news({}), true, { lat: 26.5, lng: 56.3 })!;
+    expect(hasStackLocation(it)).toBe(true);
+    expect(it.sea).toBe("hormuz");
+  });
+
+  it("시각이 깨졌거나 제목이 빈 건은 건너뛴다", () => {
+    expect(stackItemFromNewsItem(news({ pubDate: "nope" }), true)).toBeNull();
+    expect(stackItemFromNewsItem(news({ title: "  ", titleKo: "" }), true)).toBeNull();
   });
 });

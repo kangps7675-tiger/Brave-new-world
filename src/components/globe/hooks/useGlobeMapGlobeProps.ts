@@ -168,6 +168,12 @@ export interface UseGlobeMapGlobePropsParams {
   /** 속보 콜아웃을 눌렀을 때 — 그 사건의 양피지 사건 파일을 연다 */
   onOpenEventCallout: (id: string) => void;
   onLiveuaStrikeClick: (item: unknown) => void;
+  /** 마커 호버 미리보기 — 그 사건의 작은 콜아웃(id). 벗어나면 null */
+  onFlashNeonHover?: (id: string | null) => void;
+  /** 타격 마커 호버 미리보기. 벗어나면 null */
+  onLiveuaStrikeHover?: (item: unknown | null) => void;
+  /** 콜아웃 위에 마우스가 올라가 있는지 — 호버 미리보기 자동 닫기 유예 */
+  onEventCalloutHover?: (hovering: boolean) => void;
   flashNeonData: unknown[];
   onFlashNeonClick: (id: string) => void;
   viewState: ViewState;
@@ -270,6 +276,9 @@ export function useGlobeMapGlobeProps(
     onDismissEventCallout,
     onOpenEventCallout,
     onLiveuaStrikeClick,
+    onFlashNeonHover,
+    onLiveuaStrikeHover,
+    onEventCalloutHover,
     flashNeonData,
     onFlashNeonClick,
     viewState,
@@ -377,6 +386,9 @@ export function useGlobeMapGlobeProps(
     firmsFiresData: historyOn ? [] : firmsDisplayPoints,
     liveuaStrikesData: historyOn ? [] : liveuaStrikesMapData,
     onLiveuaStrikeClick,
+    onFlashNeonHover,
+    onLiveuaStrikeHover,
+    onEventCalloutHover,
     flashNeonData: historyOn ? [] : flashNeonData,
     onFlashNeonClick,
     eventCallout,
