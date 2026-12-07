@@ -1361,6 +1361,11 @@ export const officialDocFeed = sqliteTable(
     /** 웹 아카이브(archive.org) 보관본 주소 — 시각이 찍힌 제3자 사본 */
     archiveUrl: text("archive_url").notNull().default(""),
     archiveTries: integer("archive_tries").notNull().default(0),
+    /**
+     * 발행 기관이 올린 원문 PDF 주소(`drizzle/0047`). `url`(원문 페이지)과 다른 칸이다. 빈 문자열이면 PDF가 없다.
+     * 0045의 file_source_url은 우리가 R2에 보관한 파일의 출처라 뜻이 다르다.
+     */
+    pdfUrl: text("pdf_url").notNull().default(""),
     ingestedAt: text("ingested_at").notNull(),
   },
   (t) => ({
