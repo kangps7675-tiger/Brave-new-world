@@ -8,6 +8,7 @@ import { buildFeedStatus } from "@/lib/officialDocs/health";
 import { fileDisplayAllowed, isRenderedFileType } from "@/lib/officialDocs/capture";
 import { CURATED_DOC_FEED } from "@/lib/officialDocs/curatedDocs";
 import { DEFAULT_DOC_ROWS, MAX_DOC_DAYS, MAX_DOC_ROWS, STANDING_DOC_KIND_LIST } from "@/lib/officialDocs/docWindows";
+import { serverDocTranslator, translateTitlesOnRead } from "@/lib/officialDocs/translateOnRead";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -133,6 +134,18 @@ export async function GET(request: Request) {
         String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? "")),
       );
     }
+    /**
+     * 아직 제목 번역이 없는 문서(워커가 손대기 전 새 문서, 또는 gtx가 막혀 비어 있던 문서)는
+     * 제목만 그 자리에서 채운다. 워커가 요약까지 채우는 본 경로이고, 이건 화면이 영어 제목으로 남지 않게 하는
+     * 보조 경로다. 키가 없으면 아무것도 하지 않고 원문 제목을 그대로 둔다.
+     */
+    rows = await translateTitlesOnRead(rows, {
+      translator: serverDocTranslator(),
+      save: async (id, t) => {
+        await db.update(officialDocFeed).set({ titleKo: t.titleKo, titleEn: t.titleEn }).where(eq(officialDocFeed.id, id));
+      },
+      log: (message) => console.warn(`[official-docs] ${message}`),
+    });
     return NextResponse.json(
       { docs: rows.map(publicDoc), fetchedAt: new Date().toISOString() },
       { headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=1800" } },

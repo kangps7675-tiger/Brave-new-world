@@ -1,7 +1,9 @@
 import { safeJsonLd } from "@/lib/svgSafe";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ExitLinks } from "@/components/nav/ExitLinks";
 import { CHOKEPOINTS, FLOW_SOURCE, chokepointSceneHref } from "@/data/chokepoints";
+import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { absoluteUrl } from "@/lib/siteUrl";
 import { KoOnly } from "@/components/i18n/Tx";
 
@@ -52,6 +54,22 @@ export default function ChokepointsIndex() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
+
+      {/* 검색으로 들어오는 문 — 지구본·한국 시사점·소개로 나가는 길을 헤더 위에 분명히 둔다 */}
+      <nav
+        aria-label={NAV_EXIT_GROUP_LABEL.chokepoints.en}
+        className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40"
+      >
+        <Link href="/" className="underline underline-offset-4 hover:text-white/70">
+          Globe
+        </Link>
+        <span aria-hidden="true" className="mx-1 h-3 w-px bg-white/15" />
+        <ExitLinks
+          screen="chokepoints"
+          lang="en"
+          linkClassName="underline underline-offset-4 hover:text-white/70"
+        />
+      </nav>
 
       <header>
         <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
