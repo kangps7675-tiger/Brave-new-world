@@ -136,6 +136,7 @@ import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
+import { CountryImpactPanel } from "@/components/globe/CountryImpactPanel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { flightFiguresOf, missileRangeForText, missileRangeGeoJson } from "@/lib/missileRange";
 import { useJmodLaunches } from "@/hooks/useJmodLaunches";
@@ -6868,6 +6869,10 @@ export function GlobeDashboard({
                 }
           }
         >
+          {/* 내 나라에 닿는 것 — 우측 컨트롤 맨 위에서 나라 하나를 펼친다 */}
+          {!landingCurtainActive && deskOpenId == null ? (
+            <CountryImpactPanel lang={labelLanguage} onFocus={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)} />
+          ) : null}
           {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다 */}
           {!landingCurtainActive && !(deskInboxOpen && deskOpenId == null) ? (
             <DeskInboxToggle
