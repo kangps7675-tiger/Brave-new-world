@@ -26,8 +26,10 @@ import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 
 const INK = "#141310";
 const MUTED = "#5B4F3D";
+const BODY = "#3A362E";
+const FAINT = "#665E50";
 const RULE = "#DDD4C3";
-const ROW_BG = "#EFE7D8";
+const RULE_ROW = "#E8E0D1";
 const ALERT_INK = "#8E2A20";
 
 function utcShort(iso: string | null | undefined): string {
@@ -92,17 +94,17 @@ export function DossierSignalCard({
 
   return (
     <section aria-label={en ? "Signals around this event" : "이 사건 주변 신호"} data-dossier-signals>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+      <div className="flex items-baseline justify-between gap-2 border-t pt-2.5" style={{ borderColor: RULE }}>
+        <h3 className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
           {en ? "Signals around this event" : "이 사건 주변 신호"}
         </h3>
-        <span className="text-micro" style={{ color: MUTED }}>
+        <span className="font-mono text-micro uppercase tracking-[0.08em]" style={{ color: FAINT }}>
           FIRMS · NAVAREA · IODA
         </span>
       </div>
 
       <p
-        className="mt-1 text-meta font-semibold leading-snug"
+        className="mt-1.5 text-meta leading-snug"
         style={{ color: signals.matched ? INK : MUTED, fontWeight: signals.matched ? 600 : 400 }}
         data-dossier-signals-summary
       >
@@ -110,16 +112,16 @@ export function DossierSignalCard({
       </p>
 
       {signals.matched ? (
-        <ul className="mt-1 space-y-1">
+        <ul className="mt-1.5">
           {signals.heat ? (
-            <li className="rounded-sm border px-2 py-1" style={{ borderColor: RULE, background: ROW_BG }} data-dossier-signal="heat">
-              <p className="text-micro font-semibold" style={{ color: INK }}>
+            <li className="border-b py-2" style={{ borderColor: RULE_ROW }} data-dossier-signal="heat">
+              <p className="text-meta font-semibold leading-snug" style={{ color: INK }}>
                 {en ? "Heat detections · FIRMS" : "위성 열원 · FIRMS"}
               </p>
-              <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
+              <p className="mt-0.5 text-micro leading-snug" style={{ color: BODY }}>
                 {signals.heat.count} · {heatDetailText(signals.heat, en ? "en" : "ko")}
               </p>
-              <p className="text-micro leading-snug" style={{ color: MUTED }}>
+              <p className="font-mono text-micro leading-snug" style={{ color: FAINT }}>
                 {en ? "nearest seen " : "가장 가까운 관측 "}
                 {epochShort(signals.heat.nearestAt)}
                 {signals.heat.items[0]?.satellite ? ` · ${signals.heat.items[0].satellite}` : ""}
@@ -130,19 +132,19 @@ export function DossierSignalCard({
           {signals.navarea.map((warn) => (
             <li
               key={warn.id}
-              className="rounded-sm border px-2 py-1"
-              style={{ borderColor: RULE, background: ROW_BG }}
+              className="border-b py-2"
+              style={{ borderColor: RULE_ROW }}
               data-dossier-signal="navarea"
             >
-              <p className="text-micro font-semibold" style={{ color: INK }}>
+              <p className="text-meta font-semibold leading-snug" style={{ color: INK }}>
                 {en ? "Navigational warning" : "항행경보"}
                 {warn.region ? ` · NAVAREA ${warn.region}` : " · NAVAREA"}
                 {warn.areaHint ? ` · ${warn.areaHint}` : ""}
               </p>
-              <p className="mt-0.5 line-clamp-2 text-micro leading-snug" style={{ color: MUTED }}>
+              <p className="mt-0.5 line-clamp-2 text-micro leading-snug" style={{ color: BODY }}>
                 {warn.description}
               </p>
-              <p className="text-micro" style={{ color: MUTED }}>
+              <p className="font-mono text-micro leading-snug" style={{ color: FAINT }}>
                 {warn.date ? `${warn.date} · ` : ""}
                 {navSignalText(warn, en ? "en" : "ko")}
               </p>
@@ -152,23 +154,23 @@ export function DossierSignalCard({
           {signals.outages.map((alert) => (
             <li
               key={alert.id}
-              className="rounded-sm border px-2 py-1"
-              style={{ borderColor: RULE, background: ROW_BG }}
+              className="border-b py-2"
+              style={{ borderColor: RULE_ROW }}
               data-dossier-signal="ioda"
             >
-              <p className="text-micro font-semibold" style={{ color: INK }}>
+              <p className="text-meta font-semibold leading-snug" style={{ color: INK }}>
                 {en ? "IODA outage signal" : "IODA 장애 신호"}
                 {` · ${alert.countryLabel}`}
-                <span style={{ color: alert.severity === "critical" ? ALERT_INK : MUTED }}>
+                <span style={{ color: alert.severity === "critical" ? ALERT_INK : FAINT }}>
                   {` · ${severityLabel(alert, en)}`}
                 </span>
               </p>
-              <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
+              <p className="mt-0.5 font-mono text-micro leading-snug" style={{ color: FAINT }}>
                 {en ? "last seen " : "마지막 감지 "}
                 {utcShort(alert.lastSeenTime)}
                 {alert.sources.length > 0 ? ` · ${alert.sources.join(", ")}` : ""}
               </p>
-              <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
+              <p className="mt-0.5 text-micro leading-snug" style={{ color: BODY }}>
                 {en
                   ? "IODA reports a signal, not a cause — and not a confirmed blackout."
                   : "IODA가 이상 신호를 냈다는 뜻입니다. 원인이나 단절 확정은 아닙니다."}
@@ -189,7 +191,7 @@ export function DossierSignalCard({
       ) : null}
 
       {signals.matched ? (
-        <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED, opacity: 0.85 }}>
+        <p className="mt-2 border-t pt-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: FAINT, opacity: 0.9 }}>
           {en
             ? "Signals are other observations at the same place and time — not a cause, not a verdict."
             : "신호는 같은 자리·같은 때에 다른 관측이 있었다는 뜻입니다 — 원인도, 판정도 아닙니다."}
