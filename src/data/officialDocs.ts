@@ -8,18 +8,18 @@
 import index from "./officialDocs.index.json";
 
 /**
- * 문서를 낸 곳. 나라는 ISO 3166-1 alpha-2 소문자("us", "kr"…), 기구는 "nato"·"eu"·"un"·"iaea".
+ * 문서를 낸 곳. 나라는 ISO 3166-1 alpha-2 소문자("us", "kr"…), 기구는 "nato"·"eu"·"un"·"iaea"·"imo".
  * 전 세계 어느 정부든 쓸 수 있다. 아래 ISSUERS는 피드 주소를 미리 알고 있는 곳의 목록일 뿐이다.
  */
 export type IssuerId = string;
 
 export function isValidIssuerId(id: string): boolean {
-  return /^[a-z]{2}$/.test(id) || id === "nato" || id === "eu" || id === "un" || id === "iaea";
+  return /^[a-z]{2}$/.test(id) || id === "nato" || id === "eu" || id === "un" || id === "iaea" || id === "imo";
 }
 
 /** 1차 범위(피드·이름을 미리 정리해 둔 곳) */
 export const ISSUER_IDS: readonly IssuerId[] = [
-  "us", "cn", "ru", "jp", "kr", "tw", "in", "ir", "tr", "ua", "au", "gb", "fr", "de", "it", "il", "sa", "pl", "pk", "qa", "lv", "fi", "md", "nato", "eu", "un", "iaea",
+  "us", "cn", "ru", "jp", "kr", "tw", "in", "ir", "tr", "ua", "au", "gb", "fr", "de", "it", "il", "sa", "pl", "pk", "qa", "lv", "fi", "md", "nato", "eu", "un", "iaea", "imo",
 ];
 
 export type OfficialFeed = {
@@ -46,7 +46,7 @@ function issuer(id: IssuerId, kind: Issuer["kind"], nameKo: string, nameEn: stri
   return { id, kind, nameKo, nameEn, feeds, terms: UNCHECKED };
 }
 
-/** 1차 범위: 지정학 플레이어 19개국 + 나토·EU·유엔·IAEA. 피드가 비어 있는 곳은 수동으로 넣는다. */
+/** 1차 범위: 지정학 플레이어 19개국 + 나토·EU·유엔·IAEA·IMO. 피드가 비어 있는 곳은 수동으로 넣는다. */
 export const ISSUERS: readonly Issuer[] = [
   issuer("us", "country", "미국", "United States"),
   issuer("cn", "country", "중국", "China"),
@@ -79,6 +79,7 @@ export const ISSUERS: readonly Issuer[] = [
   ]),
   issuer("un", "organization", "유엔", "United Nations"),
   issuer("iaea", "organization", "IAEA", "International Atomic Energy Agency"),
+  issuer("imo", "organization", "국제해사기구", "International Maritime Organization"),
 ];
 
 export type DocKind = "factsheet" | "joint-statement" | "readout" | "statement" | "press-release" | "remarks" | "treaty";

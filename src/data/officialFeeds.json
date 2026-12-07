@@ -117,6 +117,11 @@
     "label": "유엔 뉴스"
   },
   {
+    "issuerId": "un",
+    "url": "https://press.un.org/en/rss.xml",
+    "label": "유엔 프레스 — 안보리 회의·보도자료(영문, UN Meetings Coverage)"
+  },
+  {
     "issuerId": "iaea",
     "url": "https://www.iaea.org/feeds/topnews",
     "label": "IAEA 주요 소식"

@@ -275,3 +275,46 @@ describe("중국 상무부 영문 대변인 발표(API 응답)", () => {
     expect(parseListPage(html, api, "cn")).toHaveLength(2);
   });
 });
+
+describe("IMO 보도브리핑 목록", () => {
+  // 2026-12-07 실제 페이지에서 가져온 카드 모양(이미지 카드 포함)
+  const imo = `<div class="col-md-6 mb-4 mb-md-6">
+  <div class="card shadow">
+    <div class="card-media-top embed-responsive embed-responsive-21by9">
+      <img class="embed-responsive-item" src="https://wwwcdn.imo.org/a.jpg" alt="image">
+      <div class="card-img-overlay"><span class="badge badge-primary badge-sm">25 November 2026</span></div>
+    </div>
+    <div class="card-body">
+      <h3 class="card-title"><a href="/en/MediaCentre/PressBriefings/pages/Tackling-fraudulent-registries-together.aspx">Tackling fraudulent registries together</a></h3>
+      <p class="card-text"> IMO Secretary-General highlights need to identify suspicious activity and combat fraud. </p>
+    </div>
+  </div>
+</div>
+<div class="col-md-6 mb-4 mb-md-6">
+  <div class="card shadow">
+    <div class="card-body">
+      <h3 class="card-title"><a href="/en/MediaCentre/PressBriefings/Pages/IMO-Council-urges-stronger-protection-of-seafarers.aspx">IMO Council urges stronger protection of seafarers amid threats to global shipping</a></h3>
+      <p class="card-text"> Council condemns attacks on merchant shipping in the Red Sea and Black Sea. </p>
+    </div>
+  </div>
+</div>`;
+
+  it("카드마다 제목·주소·날짜·요약을 읽는다", () => {
+    const page = "https://www.imo.org/en/MediaCentre/PressBriefings/Pages/Default.aspx";
+    expect(hasListPageReader(page)).toBe(true);
+    const rows = parseListPage(imo, page, "imo");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      url: "https://www.imo.org/en/MediaCentre/PressBriefings/pages/Tackling-fraudulent-registries-together.aspx",
+      title: "Tackling fraudulent registries together",
+      publishedAt: "2026-11-25",
+    });
+    expect(rows[0].summary).toContain("IMO Secretary-General");
+    // 날짜 배지가 없는 카드는 날짜를 지어내지 않는다
+    expect(rows[1].publishedAt).toBeNull();
+  });
+
+  it("imo.org 목록 페이지 읽기를 등록해 두었다", () => {
+    expect(hasListPageReader("https://www.imo.org/en/MediaCentre/PressBriefings/Pages/Default.aspx")).toBe(true);
+  });
+});

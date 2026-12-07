@@ -122,6 +122,8 @@ describe("layerPrefGate — 사각지대 감시", () => {
     "deepstate-ukraine-occupied",
     "liveuamap-frontline-events",
     "liveuamap-control-polygons",
+    // API 전용 레이어 — LayerPrefs 불리언이 없다(지구본 토글이 아니라 /api/internet-outages 를 부르는 쪽이 소비한다).
+    "internet-outages",
   ]);
 
   it("상업 불가 레이어는 매핑되거나 예외 목록에 있어야 한다", () => {
