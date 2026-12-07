@@ -24,6 +24,7 @@ import { fetchAisVessels } from "./ais";
 import { spreadByGrid } from "./aisSpread";
 import { buildAisZoneCrossings } from "./aisZones";
 import { fetchAdsbAircraft } from "./adsb";
+import { runAdsbxDensify } from "./adsbxDensify";
 import { fetchFirmsForTheaters } from "./firms";
 import { fetchGdeltTensionPoints } from "./gdeltExport";
 import { fetchTelegramAlerts } from "./telegram";
