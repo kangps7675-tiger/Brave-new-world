@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { pick } from "@/components/landing/landingCopy";
+import { ExitLinks } from "@/components/nav/ExitLinks";
 import { useLandingLanguage } from "@/lib/landingLanguage";
+import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
 export function InvestigateChrome({ children }: { children: React.ReactNode }) {
@@ -18,6 +20,17 @@ export function InvestigateChrome({ children }: { children: React.ReactNode }) {
           {BRAND_NAME[lang]}
         </Link>
         <p className="mt-2 max-w-[36ch] text-sm text-slate-400">{BRAND_TAGLINE[lang]}</p>
+        {/* 기사 확인은 지구본으로만 나갈 수 있었다 — 한국 시사점·소개로도 나가게 한다 */}
+        <nav
+          aria-label={NAV_EXIT_GROUP_LABEL.investigate[lang]}
+          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400"
+        >
+          <ExitLinks
+            screen="investigate"
+            lang={lang}
+            linkClassName="underline underline-offset-4 hover:text-slate-200"
+          />
+        </nav>
       </header>
       <section className="flex flex-1 flex-col">
         <h1

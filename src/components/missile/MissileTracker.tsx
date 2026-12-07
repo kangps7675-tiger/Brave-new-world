@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MISSILE_EVENTS } from "@/data/missileReports";
 import { NkMissileArcGraphic } from "@/components/missile/NkMissileArcGraphic";
+import { ExitLinks } from "@/components/nav/ExitLinks";
+import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { AGENCY_COLOR, AGENCY_LABEL, MISSILE_AGENCIES, illustrationEndpoints, type MissileAgency, type MissileReport, type MissileArticleCandidate } from "@/lib/missileTrack";
 import {
   buildNkMissileHistoryCards,
@@ -106,7 +108,14 @@ export function MissileTracker() {
 
   return <main className={styles.page}>
     <header className={styles.header}>
-      <div><Link href="/" className={styles.back}>← 세계 지도</Link><p className={styles.eyebrow}>PUBLIC REPORTS / DPRK</p><h1>북한 미사일 발표 추적</h1><p>한국 합참 · 일본 방위성 · 미 펜타곤의 발표를 나란히 봅니다.</p></div>
+      <div>
+        <nav className={styles.exits} aria-label={NAV_EXIT_GROUP_LABEL.missile.ko}>
+          <Link href="/" className={styles.back}>← 세계 지도</Link>
+          <span aria-hidden="true" className={styles.exitDivider} />
+          <ExitLinks screen="missile" lang="ko" linkClassName={styles.back} />
+        </nav>
+        <p className={styles.eyebrow}>PUBLIC REPORTS / DPRK</p><h1>북한 미사일 발표 추적</h1><p>한국 합참 · 일본 방위성 · 미 펜타곤의 발표를 나란히 봅니다.</p>
+      </div>
       <span className={styles.badge}>공개 발표 기반 · 과거 사건 재구성</span>
     </header>
     <div className={styles.layout}>

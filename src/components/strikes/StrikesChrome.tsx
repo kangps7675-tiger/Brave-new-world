@@ -2,19 +2,30 @@
 
 import Link from "next/link";
 import { pick } from "@/components/landing/landingCopy";
+import { ExitLinks } from "@/components/nav/ExitLinks";
 import { useLandingLanguage } from "@/lib/landingLanguage";
+import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 
 export function StrikesChrome({ children }: { children: React.ReactNode }) {
   const lang = useLandingLanguage();
   return (
     <div className="doc-surface">
       <main className="mx-auto min-h-screen max-w-3xl px-4 py-12 text-white/80 sm:px-5">
-        <nav className="mb-8 text-xs text-white/40">
+        <nav
+          aria-label={NAV_EXIT_GROUP_LABEL.strikes[lang]}
+          className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40"
+        >
           <Link href="/" className="underline underline-offset-4 hover:text-white/70">
             {pick(lang, "지구본", "Globe")}
           </Link>
-          <span className="mx-2">/</span>
+          <span aria-hidden="true">/</span>
           <span>{pick(lang, "피격 확인", "Strike check")}</span>
+          <span aria-hidden="true" className="mx-1 h-3 w-px bg-white/15" />
+          <ExitLinks
+            screen="strikes"
+            lang={lang}
+            linkClassName="underline underline-offset-4 hover:text-white/70"
+          />
         </nav>
         <header>
           <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
