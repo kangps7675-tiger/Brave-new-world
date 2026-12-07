@@ -24,6 +24,8 @@ export type BriefMailInput = BriefEmailOpts & {
   /** 같은 브리핑을 화면에서 보는 주소. 없으면 publicBase/korea */
   webUrl?: string;
   now?: number;
+  /** 브리핑 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협). 순서 그대로 본문과 발판 사이에 들어간다 */
+  sections?: { text: string; html: string }[];
 };
 
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"] as const;
@@ -70,12 +72,13 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
   const subject = subjectOf(brief, now);
 
   const footLine = "매일 아침 한 번, 구독하신 분께만 보냅니다. 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다.";
+  const extraHtml = (input.sections ?? []).map((s) => s.html).join("");
   const wrap = (body: { text: string; html: string }) =>
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheaderOf(brief))}</div>` +
     `<div ${a("band")}>conflict-view<span ${a("bandDate")}>매일 아침 브리핑 · ${esc(date)}</span></div>` +
-    `<div ${a("body")}>${body.html}` +
+    `<div ${a("body")}>${body.html}${extraHtml}` +
     `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
     `<a href="${esc(web)}">웹에서 보기</a> · <a href="${esc(input.unsubscribeUrl)}">수신 해지 (한 번에)</a></p>` +
     `</div></div></div>`;
@@ -93,8 +96,10 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
     }
   }
 
+  const extraText = (input.sections ?? []).map((s) => s.text).join("\n\n");
   const text = [
     body.text,
+    ...(extraText ? ["", extraText] : []),
     "",
     footLine,
     `웹에서 보기: ${web}`,

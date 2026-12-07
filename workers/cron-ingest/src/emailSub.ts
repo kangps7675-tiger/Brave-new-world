@@ -77,6 +77,8 @@ export type DigestRunResult = {
   docs?: number;
   incidents?: number;
   quotes?: number;
+  /** 메일 맨 아래 「오늘의 주요 해협」 칸에 실린 새 사건 수 */
+  straits?: number;
   recipients?: number;
   sent?: number;
   failed?: number;

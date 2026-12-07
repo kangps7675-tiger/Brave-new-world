@@ -25,8 +25,24 @@ import { buildBriefFromFeeds, docsFromPayload, newsFromPayload, primarySourcesFr
 import { resolveBriefRef } from "./briefEmailResolve";
 import { buildGlobalBriefMail, countGlobalBriefItems } from "./globalBriefMail";
 import type { KoreaBrief } from "./koreaBrief";
-import { buildBriefMail, countBriefItems } from "./koreaBriefMail";
+import { buildBriefMail, countBriefItems, koreaDateLabel } from "./koreaBriefMail";
 import type { PrimarySourceInput } from "./primarySources";
+import {
+  buildStraitWatch,
+  hasStraitContent,
+  isStraitRegion,
+  renderStraitWatchSection,
+  straitSubjectTail,
+  type NgaRow,
+  type StraitIncidentRow,
+  type StraitQuoteRow,
+  type StraitWatch,
+} from "./straitWatch";
+import { needsCountrySection, renderCountryImpactSection } from "./countryBriefMail";
+import type { CountryBrief, CountryCode } from "../countryBrief/types";
+import { COUNTRY_CODES } from "../countryBrief/types";
+import { normalizeCountry } from "../emailGeo";
+import { formatUtcFull } from "../provenance";
 
 /**
  * 하루 한 번 가는 메일의 발송 순서 — 접수·확인·해지와 분리해 여기서만 정한다.
@@ -106,6 +122,8 @@ export type DailyDispatchResult = {
   docs?: number;
   incidents?: number;
   quotes?: number;
+  /** 메일 맨 아래 「오늘의 주요 해협」 칸에 실린 새 사건 수(0이어도 칸은 나간다) */
+  straits?: number;
   recipients?: number;
   sent?: number;
   failed?: number;
@@ -131,13 +149,28 @@ async function emailKey(email: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
-async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs = 15_000): Promise<unknown> {
-  const res = await fetchImpl(url, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) throw new Error(`feed ${res.status} ${new URL(url).pathname}`);
-  return res.json();
+async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs = 15_000, attempts = 3): Promise<unknown> {
+  let last: unknown = null;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      const res = await fetchImpl(url, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      // 4xx는 다시 불러도 같은 답이다 — 5xx·네트워크 실패만 다시 시도한다
+      if (!res.ok) {
+        const error = new Error(`feed ${res.status} ${new URL(url).pathname}`);
+        if (res.status < 500) throw error;
+        last = error;
+      } else {
+        return res.json();
+      }
+    } catch (error) {
+      last = error;
+    }
+    if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 500 * (i + 1)));
+  }
+  throw last instanceof Error ? last : new Error("feed failed");
 }
 
 /** 오늘 소식·최근 문서를 받는 창(일). 메일의 「새 소식」은 24시간이지만, 최근 며칠 문서까지 함께 본다 */
@@ -154,26 +187,29 @@ async function loadDailyBrief(
   fetchImpl: typeof fetch,
   lang: DigestLang = "ko",
 ): Promise<BriefLoad> {
-  try {
-    const [newsRaw, docsRaw, standingRaw] = await Promise.all([
-      fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl),
-      // 소식은 24시간만 싣지만, 관보·근거법령은 오늘 사건의 배경으로 과거 문서도 쓴다 — 석 달치를 받아 온다.
-      fetchJson(`${base}${recentDocsQuery(BRIEF_DOC_DAYS)}`, fetchImpl),
-      // 몇 해 전 조약·협정은 석 달 창 밖에 있다 — 갈래를 좁혀 10년 창에서 따로 받는다(실패해도 계속).
-      fetchJson(`${base}${standingDocsQuery()}`, fetchImpl).catch(() => ({ docs: [] })),
-    ]);
-    const news = newsFromPayload(newsRaw);
-    const docs = mergeDocLists(docsFromPayload(docsRaw), docsFromPayload(standingRaw));
-    const brief = buildBriefFromFeeds({ news, docs, now, lang });
-    // 1차 자료 목록도 10년 창으로 — 오래된 조약은 briefForEmail의 강한 관련성 판정을 통과할 때만 남는다
-    return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: STANDING_DOC_DAYS, max: 40 }), error: null };
-  } catch (error) {
-    return {
-      brief: null,
-      primarySources: [],
-      error: (error instanceof Error ? error.message : "brief feed failed").slice(0, 180),
-    };
+  // 사이트 읽기 API가 잠깐 식었거나 5xx를 돌려주는 날이 있다 — 한 번 더 본다.
+  // 하루 한 번 가는 메일이라 여기서 포기하면 그날 본문은 해상 요약으로 떨어진다.
+  let lastError = "brief feed failed";
+  for (let round = 0; round < 2; round += 1) {
+    try {
+      const [newsRaw, docsRaw, standingRaw] = await Promise.all([
+        fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl),
+        // 소식은 24시간만 싣지만, 관보·근거법령은 오늘 사건의 배경으로 과거 문서도 쓴다 — 석 달치를 받아 온다.
+        fetchJson(`${base}${recentDocsQuery(BRIEF_DOC_DAYS)}`, fetchImpl),
+        // 몇 해 전 조약·협정은 석 달 창 밖에 있다 — 갈래를 좁혀 10년 창에서 따로 받는다(실패해도 계속).
+        fetchJson(`${base}${standingDocsQuery()}`, fetchImpl).catch(() => ({ docs: [] })),
+      ]);
+      const news = newsFromPayload(newsRaw);
+      const docs = mergeDocLists(docsFromPayload(docsRaw), docsFromPayload(standingRaw));
+      const brief = buildBriefFromFeeds({ news, docs, now, lang });
+      // 1차 자료 목록도 10년 창으로 — 오래된 조약은 briefForEmail의 강한 관련성 판정을 통과할 때만 남는다
+      return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: STANDING_DOC_DAYS, max: 40 }), error: null };
+    } catch (error) {
+      lastError = (error instanceof Error ? error.message : "brief feed failed").slice(0, 180);
+      if (round === 0) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
   }
+  return { brief: null, primarySources: [], error: lastError };
 }
 
 async function loadIncidents(
@@ -280,6 +316,154 @@ async function loadQuotes(db: DispatchDb, window: { startMs: number; endMs: numb
     ingestedAt: r.ingested_at,
   }));
   return pickDigestQuotes(mapped, window);
+}
+
+/** 보험료 보도를 돌아보는 창(일) — 오늘 보도가 없는 해역도 "마지막으로 알려진 값"을 적을 수 있게 넉넉히 본다 */
+const QUOTE_LOOKBACK_DAYS = 14;
+
+/**
+ * 하단 「오늘의 주요 해협」 칸의 재료 — 세 해역의 사건·보험료만 D1에서 읽는다.
+ * 표를 못 읽어도 메일은 나가야 하므로 실패는 빈 값으로 삼킨다(그날은 "기록 없음"으로 적힌다).
+ */
+async function loadStraitWatch(
+  db: DispatchDb,
+  window: { startMs: number; endMs: number },
+  now: number,
+): Promise<StraitWatch> {
+  const since = new Date(window.startMs - 3_600_000).toISOString();
+  const quoteSince = new Date(now - QUOTE_LOOKBACK_DAYS * 86_400_000).toISOString();
+  const empty = (): StraitWatch => buildStraitWatch({ ukmto: [], nga: [], quotes: [], window, now });
+  try {
+    const [uk, ngaRaw, quoteRows] = await Promise.all([
+      db
+        .prepare(
+          `SELECT id, incident_number, incident_type_name, place, region, vessel_name, vessel_type,
+                  vessel_under_pirate_control, crew_held, detail,
+                  utc_date_of_incident, first_seen_at, lat, lng
+           FROM ukmto_incidents
+           WHERE first_seen_at IS NOT NULL AND first_seen_at >= ?1
+           ORDER BY first_seen_at DESC
+           LIMIT 120`,
+        )
+        .bind(since)
+        .all<{
+          id: string;
+          incident_number: number | null;
+          incident_type_name: string;
+          place: string | null;
+          region: string | null;
+          vessel_name: string | null;
+          vessel_type: string | null;
+          vessel_under_pirate_control: number | null;
+          crew_held: number | null;
+          detail: string | null;
+          utc_date_of_incident: string | null;
+          first_seen_at: string | null;
+          lat: number;
+          lng: number;
+        }>(),
+      db
+        .prepare(
+          `SELECT id, description, warning_date, lat, lng
+           FROM navarea_features
+           WHERE source = 'nga' AND warning_date >= ?1
+           ORDER BY warning_date DESC
+           LIMIT 200`,
+        )
+        .bind(since)
+        .all<{ id: string; description: string; warning_date: string; lat: number | null; lng: number | null }>(),
+      db
+        .prepare(
+          `SELECT region, rate_pct, rate_high_pct, rate_prev_pct, direction, outlet, headline, url, published_at
+           FROM war_risk_quotes
+           WHERE region IN ('hormuz', 'red-sea', 'black-sea') AND rate_pct IS NOT NULL AND ingested_at >= ?1
+           ORDER BY published_at DESC
+           LIMIT 200`,
+        )
+        .bind(quoteSince)
+        .all<{
+          region: string;
+          rate_pct: number | null;
+          rate_high_pct: number | null;
+          rate_prev_pct: number | null;
+          direction: string | null;
+          outlet: string | null;
+          headline: string;
+          url: string;
+          published_at: string | null;
+        }>(),
+    ]);
+
+    const ukmto: StraitIncidentRow[] = (uk.results ?? []).map((r) => ({
+      id: r.id,
+      incidentNumber: r.incident_number,
+      incidentTypeName: r.incident_type_name,
+      place: r.place,
+      region: r.region,
+      vesselName: r.vessel_name,
+      vesselType: r.vessel_type,
+      underPirateControl: Boolean(r.vessel_under_pirate_control),
+      crewHeld: r.crew_held,
+      detail: r.detail,
+      occurredAt: r.utc_date_of_incident,
+      firstSeenAt: r.first_seen_at,
+      lat: r.lat,
+      lng: r.lng,
+    }));
+    const nga: NgaRow[] = (ngaRaw.results ?? []).map((r) => ({
+      id: r.id,
+      description: r.description,
+      warningDate: r.warning_date,
+      lat: r.lat,
+      lng: r.lng,
+    }));
+    const quotes: StraitQuoteRow[] = (quoteRows.results ?? []).map((r) => ({
+      region: r.region,
+      ratePct: r.rate_pct,
+      rateHighPct: r.rate_high_pct,
+      ratePrevPct: r.rate_prev_pct,
+      direction: r.direction,
+      outlet: r.outlet,
+      headline: r.headline,
+      url: r.url,
+      publishedAt: r.published_at,
+    }));
+    return buildStraitWatch({ ukmto, nga, quotes, window, now });
+  } catch {
+    return empty();
+  }
+}
+
+/** 구독자의 나라 — 저장된 국가가 먼저, 옛 행은 고른 언어로 짐작한다(영어·한국어는 짐작하지 않는다) */
+const LANG_TO_BRIEF_COUNTRY: Record<string, CountryCode> = {
+  ja: "JP",
+  "zh-TW": "TW",
+  "zh-CN": "CN",
+  ru: "RU",
+  de: "DE",
+};
+
+function subscriberCountry(sub: SubRow): CountryCode | null {
+  const code = normalizeCountry(sub.country);
+  if (code && (COUNTRY_CODES as readonly string[]).includes(code)) return code as CountryCode;
+  const lang = typeof sub.lang === "string" ? sub.lang.trim() : "";
+  return LANG_TO_BRIEF_COUNTRY[lang] ?? null;
+}
+
+/** 나라별 시사점 — 지구본·웹이 쓰는 같은 API(`/api/country-brief`)에서 받는다. 실패하면 그 칸만 빠진다. */
+async function loadCountryBrief(
+  base: string,
+  country: CountryCode,
+  lang: DigestLang,
+  fetchImpl: typeof fetch,
+): Promise<CountryBrief | null> {
+  try {
+    const raw = await fetchJson(`${base}/api/country-brief?country=${country}&lang=${lang}`, fetchImpl, 12_000, 2);
+    const brief = raw as CountryBrief;
+    return Array.isArray(brief?.axes) ? brief : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 하루 한 번의 발송을 끝까지 진행한다. 같은 날짜에 두 번 불러도 두 번째는 아무것도 보내지 않는다. */
@@ -451,11 +635,62 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       ]);
     }
     const incidentCount = Math.max(koIncidents.length, enIncidents.length);
-    const fallbackEmpty = incidentCount === 0 && quotes.length === 0;
     const anyBrief = useKr || useGlobal;
     const lastBriefError = koLoaded.error ?? globalLoaded.error ?? null;
 
-    if (!anyBrief && fallbackEmpty) {
+    // 3-1) 메일 맨 아래 「오늘의 주요 해협」 칸 — 브리핑을 받는 날에도 늘 싣는다.
+    //      새 사건이 0건인 날에도 현황 한 줄이 나가도록 표는 매일 읽는다(세 번의 조회).
+    const straitWatch = recipients.length > 0 ? await loadStraitWatch(db, window, now) : null;
+    const straitSections = new Map<DigestLang, { text: string; html: string }>();
+    const straitSectionFor = (lang: DigestLang) => {
+      if (!straitWatch) return null;
+      const hit = straitSections.get(lang);
+      if (hit) return hit;
+      const made = renderStraitWatchSection(straitWatch, { lang, publicBase: base });
+      straitSections.set(lang, made);
+      return made;
+    };
+
+    // 3-2) 나라별 시사점 — 지구본·웹이 쓰는 같은 API. 구독자가 있는 (나라, 언어)만 부른다.
+    //      못 받으면 그 칸만 빠지고 메일은 그대로 나간다.
+    const siteBase = options.feedBase ? trimBase(options.feedBase) : base;
+    const countryBriefs = new Map<string, CountryBrief | null>();
+    const countryKeys = new Set<string>();
+    for (const sub of recipients) {
+      const code = subscriberCountry(sub);
+      if (!needsCountrySection(code)) continue;
+      const lang: DigestLang = resolveBriefEdition(sub.country, sub.lang) === "kr" ? "ko" : "en";
+      countryKeys.add(`${code}:${lang}`);
+    }
+    if (countryKeys.size > 0) {
+      await Promise.all(
+        [...countryKeys].map(async (key) => {
+          const [code, lang] = key.split(":") as [CountryCode, DigestLang];
+          const brief = await loadCountryBrief(siteBase, code, lang, fetchImpl);
+          if (!brief) log(`country brief unavailable (${key})`);
+          countryBriefs.set(key, brief);
+        }),
+      );
+    }
+
+    const sectionsFor = (sub: SubRow, briefLang: DigestLang): { text: string; html: string }[] => {
+      const lang: DigestLang = briefLang === "ko" ? "ko" : "en";
+      const out: { text: string; html: string }[] = [];
+      const code = subscriberCountry(sub);
+      if (needsCountrySection(code)) {
+        const brief = countryBriefs.get(`${code}:${lang}`);
+        const section = brief ? renderCountryImpactSection(brief, { lang, publicBase: base }) : null;
+        if (section) out.push(section);
+      }
+      const strait = straitSectionFor(lang);
+      if (strait) out.push(strait);
+      return out;
+    };
+
+    const fallbackEmpty = incidentCount === 0 && quotes.length === 0;
+    const straitHasContent = straitWatch ? hasStraitContent(straitWatch) : false;
+
+    if (!anyBrief && fallbackEmpty && !straitHasContent) {
       await finish({ incidents: 0, quotes: 0, recipients: recipients.length, sent: 0, error: lastBriefError, done: true });
       return {
         skipped: false,
@@ -497,6 +732,8 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       const edition = resolveBriefEdition(sub.country, sub.lang);
       const subLang = resolveBriefLang(sub.country, sub.lang);
       const unsub = emailActionUrl(base, "unsubscribe", sub.unsub_token);
+      // 내 나라 시사점(있으면) + 오늘의 해협 — 브리핑 본문 뒤에 붙는다
+      const sections = sectionsFor(sub, edition === "kr" ? "ko" : "en");
       let mail: { subject: string; text: string; html: string } | null = null;
       // 이 구독자에게 실제로 나간 본문 — 판별 건수는 메일 제목이 아니라 이 값으로 센다
       let sentAs: "kr" | "global-en" | "maritime" = "maritime";
@@ -510,13 +747,14 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           primarySources: koLoaded.primarySources,
           unsubscribeUrl: unsub,
           now,
+          sections,
         });
         if (mail) sentAs = "kr";
       } else if (edition === "global-en" && useGlobal && globalLoaded.brief) {
         // 그 언어로 번역해 둔 판이 있으면 그것으로 — 같은 날 같은 언어는 한 번만 번역한 본문을 나눠 쓴다
         const plan = localePlans.get(subLang);
         if (plan) {
-          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now });
+          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now, sections });
           if (mail) sentLang = subLang;
         }
         if (!mail) {
@@ -526,14 +764,31 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
             publicBase: base,
             unsubscribeUrl: unsub,
             now,
+            sections,
           });
         }
         if (mail) sentAs = "global-en";
       }
-      // 그 판의 브리핑을 못 만든 날·렌더 실패 → 해상 요약(있을 때만)
+      // 그 판의 브리핑을 못 만든 날·렌더 실패 → 해상 요약(있을 때만).
+      // 세 해역은 아래 상세 칸이 맡으므로 목록에서는 빼 두 번 싣지 않고, 남는 것이 없으면 해협 칸만으로 한 통을 만든다.
       if (!mail) {
+        const otherIncidents = (digestLang === "en" ? enIncidents : koIncidents).filter((i) => !isStraitRegion(i.region));
+        const otherQuotes = quotes.filter((q) => !isStraitRegion(q.region));
+        const straitOnly = otherIncidents.length === 0 && otherQuotes.length === 0 && straitHasContent && straitWatch;
         mail = buildDigest(
-          { incidents: digestLang === "en" ? enIncidents : koIncidents, quotes, unsubscribeUrl: unsub, now },
+          {
+            incidents: otherIncidents,
+            quotes: otherQuotes,
+            unsubscribeUrl: unsub,
+            now,
+            sections,
+            allowSectionsOnly: sections.length > 0,
+            subject: straitOnly
+              ? digestLang === "ko"
+                ? `[conflict-view] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
+                : `[conflict-view] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
+              : undefined,
+          },
           digestLang,
         );
       }
@@ -580,6 +835,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       docs: counts.docs,
       incidents: incidentCount,
       quotes: quotes.length,
+      straits: straitWatch?.incidentCount ?? 0,
       recipients: recipients.length,
       sent,
       failed,

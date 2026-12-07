@@ -22,6 +22,8 @@ export type GlobalBriefMailInput = GlobalBriefEmailOpts & {
   /** 같은 브리핑을 화면에서 보는 주소. 없으면 publicBase의 지구본 */
   webUrl?: string;
   now?: number;
+  /** 브리핑 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협). 순서 그대로 본문과 발판 사이에 들어간다 */
+  sections?: { text: string; html: string }[];
 };
 
 /** 메일에 실제로 실린 새 소식·공식 문서 수(제목과 미리보기 줄에 쓴다) */
@@ -68,12 +70,13 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
 
   const footLine =
     "One email a day, to subscribers only. For reference only — not investment or navigation advice.";
+  const extraHtml = (input.sections ?? []).map((s) => s.html).join("");
   const wrap = (body: { text: string; html: string }) =>
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheaderOf(brief))}</div>` +
     `<div ${a("band")}>conflict-view<span ${a("bandDate")}>Global briefing · ${esc(date)}</span></div>` +
-    `<div ${a("body")}>${body.html}` +
+    `<div ${a("body")}>${body.html}${extraHtml}` +
     `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
     `<a href="${esc(web)}">Open the globe</a> · <a href="${esc(input.unsubscribeUrl)}">Unsubscribe (one click)</a></p>` +
     `</div></div></div>`;
@@ -91,7 +94,8 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
     }
   }
 
-  const text = [body.text, "", footLine, `Open the globe: ${web}`, `Unsubscribe: ${input.unsubscribeUrl}`].join("\n");
+  const extraText = (input.sections ?? []).map((s) => s.text).join("\n\n");
+  const text = [body.text, ...(extraText ? ["", extraText] : []), "", footLine, `Open the globe: ${web}`, `Unsubscribe: ${input.unsubscribeUrl}`].join("\n");
 
   return { subject, text, html };
 }
