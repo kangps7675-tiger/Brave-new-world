@@ -181,7 +181,8 @@ export function useClaimMatrix({ en, item, verdict, signals = null }: UseClaimMa
     };
   }, [factsKey]);
 
-  const shown = matrix ?? rule;
+  // 당사자 칸을 비워 보낸 응답은 규칙 폴백의 당사자를 그대로 쓴다 — 그 칸만 사라지는 것을 막는다
+  const shown = matrix ? { ...matrix, actors: matrix.actors.length > 0 ? matrix.actors : rule.actors } : rule;
   const source = state === "loading" ? "loading" : state === "claude" ? "claude" : "rule-fallback";
   return {
     shown,

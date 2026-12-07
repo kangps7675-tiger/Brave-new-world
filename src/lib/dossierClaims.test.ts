@@ -5,8 +5,11 @@ import type { RelatedArticle } from "@/lib/officialDocs/match";
 import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import type { DossierSignalSet } from "@/lib/dossierSignals";
 import {
+  aiStyleHits,
   buildClaimFacts,
   buildRuleBasedClaimMatrix,
+  CLAIM_ACTORS_MAX,
+  CLAIM_ACTOR_BASIS_LABEL,
   claimRowCounts,
   parseClaimMatrix,
   parseClaimMatrixText,
@@ -19,6 +22,7 @@ import {
   type ClaimMatrixRow,
   type ClaimRowStatus,
 } from "@/lib/dossierClaims";
+import { buildDossierClaimsSystem } from "@/lib/llm/dossierClaimsPrompt";
 
 /* ── 고정 자료 ─────────────────────────────────────────────────── */
 
@@ -412,5 +416,162 @@ describe("sanitizeClaimFacts / buildClaimFacts", () => {
     expect(facts.axes.map((a) => a.n)).toEqual(["01", "02", "03", "04", "05"]);
     expect(facts.docs[0].title.length).toBeGreaterThan(0);
     expect(facts.signals?.loaded.fires).toBe(true);
+  });
+});
+
+/* ── 당사자 의중 · 동향 ──────────────────────────────────────── */
+
+/** parseClaimMatrix가 받아들이는 최소 응답 — actors만 바꿔 가며 시험한다 */
+function responseWith(actors: unknown): unknown {
+  return {
+    targetClaim: { claim: "러시아 미사일이 카니우 댐을 파괴했다.", context: "출처 문장을 줄였다." },
+    rows: [
+      { n: "01", claim: "교차 보도", sourceType: "독립 매체", status: "likely", summary: "한 매체만 보도했다." },
+      { n: "02", claim: "공식 발표", sourceType: "관보", status: "no_data", summary: "자료 없음 · 공식 문서가 없다." },
+      { n: "03", claim: "당사자 입장", sourceType: "국영 매체", status: "no_data", summary: "자료 없음 · 반대 측 입장이 없다." },
+    ],
+    nextChecks: [{ label: "공식 발표", target: "러시아 국방부", statusText: "아직 없음" }],
+    actors,
+    conclusion: { summary: "확인 0칸, 유력 1칸, 자료 없음 2칸." },
+  };
+}
+
+describe("규칙 폴백의 당사자 칸", () => {
+  it("글에서 당사자를 읽고, 이유를 밝힌 자료가 없으면 그렇게 적는다", () => {
+    const matrix = ruleMatrix();
+    expect(matrix.actors).toHaveLength(1);
+    expect(matrix.actors[0].name).toBe("러시아");
+    expect(matrix.actors[0].basis).toBe("none");
+    expect(matrix.actors[0].why).toContain("아직 없다");
+    expect(matrix.actors[0].moves).toContain("다음 확인");
+  });
+
+  it("당사자가 낸 문서가 있으면 official로 올린다", () => {
+    const matrix = ruleMatrix({ docs: [doc({ issuerIds: ["ru"], summary: "러시아는 인프라 시설을 겨냥했다고 밝혔다." })] });
+    expect(matrix.actors[0].basis).toBe("official");
+    expect(matrix.actors[0].why).toContain("인프라");
+  });
+
+  it("당사자 매체 보도만 있으면 reported로 둔다", () => {
+    const matrix = ruleMatrix({ articles: [article({ tier: 3, title: "러시아, 드니프로강 댐 공격" })] });
+    expect(matrix.actors[0].basis).toBe("reported");
+    expect(matrix.actors[0].why).toContain("당사자 매체");
+  });
+
+  it("영어 화면에서는 이름과 문장을 영어로 쓴다", () => {
+    const matrix = ruleMatrix({ en: true });
+    expect(matrix.actors[0].name).toBe("Russia");
+    expect(CLAIM_ACTOR_BASIS_LABEL[matrix.actors[0].basis].en.length).toBeGreaterThan(0);
+  });
+
+  it("글에서 당사자를 못 읽으면 빈 배열을 돌려준다", () => {
+    const quiet = { ...ITEM, title: "Dam damaged overnight", liveua: undefined, detail: null } as unknown as StackItem;
+    const matrix = buildRuleBasedClaimMatrix({
+      item: quiet,
+      verdict: verdictOf(),
+      articles: [],
+      officialDocs: [],
+      dossierSignals: EMPTY_SIGNALS,
+      en: false,
+    });
+    expect(matrix.actors).toEqual([]);
+  });
+});
+
+describe("parseClaimMatrix의 당사자 칸", () => {
+  it("actors를 읽고 기준을 그대로 둔다", () => {
+    const matrix = parseClaimMatrix(
+      responseWith([
+        { name: "러시아 국방부", why: "댐을 군사 목표로 봤다고 밝혔다.", moves: "다음 발표에서 피해 시설을 밝힐지 지켜본다.", basis: "official" },
+        { name: "우크라이나 대통령실", why: "복구와 서방 지원을 요구할 것으로 읽힙니다.", moves: "긴급 복구 발표가 예상된다.", basis: "inference" },
+      ]),
+    );
+    expect(matrix).not.toBeNull();
+    expect(matrix!.actors).toHaveLength(2);
+    expect(matrix!.actors[0].basis).toBe("official");
+    expect(matrix!.actors[1].basis).toBe("inference");
+  });
+
+  it("기준을 밝히지 않은 문장은 해석으로 둔다", () => {
+    const matrix = parseClaimMatrix(
+      responseWith([{ name: "러시아", why: "보복 성격으로 읽힙니다.", moves: "추가 타격 가능성을 본다." }]),
+    );
+    expect(matrix!.actors[0].basis).toBe("inference");
+  });
+
+  it("당사자는 최대 세 명까지만 받는다", () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({
+      name: `당사자 ${i}`,
+      why: "자료에 적힌 이유가 있다.",
+      moves: "다음 발표를 지켜본다.",
+      basis: "reported",
+    }));
+    const matrix = parseClaimMatrix(responseWith(rows));
+    expect(matrix!.actors).toHaveLength(CLAIM_ACTORS_MAX);
+  });
+
+  it("(추정) 꼬리표가 붙은 당사자 문장은 버리고 나머지는 남긴다", () => {
+    const matrix = parseClaimMatrix(
+      responseWith([
+        { name: "러시아", why: "보복 성격이다(추정).", moves: "추가 타격을 준비한다.", basis: "inference" },
+        { name: "우크라이나", why: "복구를 요구했다.", moves: "서방 지원을 요청한다.", basis: "official" },
+      ]),
+    );
+    expect(matrix!.actors).toHaveLength(1);
+    expect(matrix!.actors[0].name).toBe("우크라이나");
+  });
+
+  it("엠대시는 쉼표로 바꿔 저장한다", () => {
+    const matrix = parseClaimMatrix(
+      responseWith([{ name: "러시아", why: "댐 파괴는 보복의 일부로 읽힙니다 — 발표에는 이유가 없다.", moves: "추가 타격.", basis: "inference" }]),
+    );
+    expect(matrix!.actors[0].why).not.toContain("—");
+    expect(matrix!.actors[0].why).toContain(",");
+  });
+
+  it("actors가 없으면 빈 배열로 두고 표는 살린다", () => {
+    const matrix = parseClaimMatrix(responseWith(undefined));
+    expect(matrix).not.toBeNull();
+    expect(matrix!.actors).toEqual([]);
+  });
+});
+
+/* ── AI 문체 ─────────────────────────────────────────────────── */
+
+describe("AI 문체 표식", () => {
+  it("엠대시, 괄호 꼬리표, 인위적 대구를 잡는다", () => {
+    expect(aiStyleHits("발표는 짧았다 — 이유는 없었다.")).toContain("em-dash");
+    expect(aiStyleHits("보복 성격이다(추정).")).toContain("hedge-tag");
+    expect(aiStyleHits("원인이 아니라 결과다.")).toContain("contrast-template");
+    expect(aiStyleHits("주의를 기울일 필요가 있다")).not.toContain("em-dash");
+    expect(aiStyleHits("러시아가 댐을 파괴했다. 우크라이나는 복구를 요청했다.")).toEqual([]);
+  });
+
+  it("규칙 표와 당사자 칸 문장에는 문체 표식이 없다", () => {
+    const matrices = [
+      ruleMatrix(),
+      ruleMatrix({ en: true }),
+      ruleMatrix({ docs: [doc()], articles: [article(), article({ tier: 3 })] }),
+    ];
+    for (const matrix of matrices) {
+      const text = [
+        matrix.targetClaim.claim,
+        matrix.targetClaim.context,
+        matrix.conclusion.summary,
+        ...matrix.rows.map((r) => `${r.claim} ${r.summary}`),
+        ...matrix.nextChecks.map((c) => `${c.label} ${c.target} ${c.statusText}`),
+        ...matrix.actors.map((a) => `${a.name} ${a.why} ${a.moves}`),
+      ].join(" ");
+      expect(aiStyleHits(text)).toEqual([]);
+    }
+  });
+
+  it("프롬프트가 문체 규칙 네 가지와 당사자 규칙을 담고, 스스로는 엠대시를 쓰지 않는다", () => {
+    const prompt = buildDossierClaimsSystem();
+    expect(prompt).toContain("엠대시");
+    expect(prompt).toContain("(추정)");
+    expect(prompt).toContain("actors");
+    expect(prompt).toContain("inference");
+    expect(prompt).not.toContain("—");
   });
 });

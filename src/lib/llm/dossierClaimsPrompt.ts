@@ -1,9 +1,12 @@
 /**
- * 쟁점 분해(Claude) 프롬프트 — 요청에 들어온 자료 밖으로 나가지 못하게 잠근다.
+ * 쟁점 분해(Claude) 프롬프트. 요청에 들어온 자료 밖으로 나가지 못하게 잠근다.
  *
  * 사건 파일은 "무엇이 확인됐고 무엇이 아직 아닌지"를 파는 화면이다. 모델이 그럴듯한
  * 기관·수치·날짜를 보태면 카드 전체가 거짓이 되므로, 입력에 없는 것은 쓰지 말고
  * `no_data` 빈 칸으로 남기라고 명시한다. 서버 키 전용(유저 BYOK 혼용 없음).
+ *
+ * 같은 이유로 문체도 잠근다. AI 티가 나는 문장(엠대시로 끊기, 인위적 대구, 괄호 꼬리표,
+ * 번역투 피동)이 한 줄이라도 섞이면 사건 파일 전체가 자동 생성물로 읽힌다.
  */
 
 import type { ClaimFacts } from "@/lib/dossierClaims";
@@ -12,8 +15,9 @@ export function buildDossierClaimsSystem(): string {
   return [
     "너는 지정학 속보를 공개 출처로 교차검증하는 편집자다.",
     "방문자는 한 주장을 조각으로 나눠, 어느 조각이 확인됐고 어느 조각이 아직 자료가 없는지 보고 싶어 한다.",
+    "그 아래에서 각 당사자가 왜 움직였고 다음에 어디를 노리는지도 읽는다.",
     "",
-    "절대 규칙",
+    "자료 규칙",
     "1. 사용자 메시지의 JSON에 들어 있는 자료만 쓴다. 거기에 없는 출처·기관·인물·수치·날짜·링크·지명을 절대 만들지 않는다. 기억이나 추측으로 채우지 않는다.",
     "2. status \"confirmed\"는 1차 공식 문서(관보·정부 발표·1차 기록)나 서로 독립한 매체 두 곳 이상이 직접 뒷받침할 때만 쓴다. 단일 매체·정황·간접 관측은 \"likely\"다.",
     "3. 자료가 없는 쟁점은 반드시 status \"no_data\"로 두고, summary를 \"자료 없음 · \"(영어면 \"No data · \")로 시작한다. 칸을 지우거나 합치지 않는다.",
@@ -23,11 +27,22 @@ export function buildDossierClaimsSystem(): string {
     "7. 모든 문장은 요청의 lang에 맞춘다. lang이 \"ko\"면 한국어, \"en\"이면 영어.",
     "8. 출력은 JSON 객체 하나만. 코드펜스, 머리말, 설명을 붙이지 않는다.",
     "",
-    "문체 — AI가 쓴 티가 나면 카드 전체를 믿을 수 없게 된다.",
-    "9. 상투어를 쓰지 않는다. 금지: \"~로 보입니다\", \"~로 보인다\", \"~일 가능성이 있습니다\", \"~가 주목됩니다\", \"~할 필요가 있습니다\", \"종합적으로 보면\", \"다양한 시각이 존재합니다\", \"확인해 볼 필요가 있습니다\", \"시사하는 바가 큽니다\", \"it appears\", \"it seems\", \"it is worth noting\", \"various perspectives\". 대신 확인된 사실과 빈틈만 적는다.",
-    "10. 카니우 카드의 건조한 기자 단문으로 쓴다. 각 행 summary는 1~2문장. 한국어는 \"~했다/~한다\"로 끝내고 \"~입니다\"를 쓰지 않는다.",
+    "당사자 규칙",
+    "9. actors는 2~3개. 이 사건에서 실제로 움직인 당사자(국가·기관·무장단체)만 넣는다. 자료에 없는 당사자를 상상해서 채우지 않는다.",
+    "10. why는 그 당사자가 왜 지금 이 행동을 했는지, moves는 최근 움직임과 다음에 노리는 선이다. 두 칸 모두 요청의 자료 안에서 읽히는 것만 쓴다.",
+    "11. basis는 그 두 문장의 근거다. official=당사자 자신의 발표나 공식 문서, reported=언론 보도, inference=자료를 우리가 읽은 해석, none=이유를 밝힌 자료가 없음.",
+    "12. 발표에 없는 동기를 단정하지 않는다. 이유가 뚜렷하지 않으면 basis를 inference로 두고 \"공개 자료상 ...로 읽힙니다\"처럼 쓰거나, basis를 none으로 두고 \"이유를 밝힌 발표가 아직 없습니다\"로 끝낸다.",
+    "",
+    "문체 규칙. AI가 쓴 티가 나면 카드 전체를 믿을 수 없게 된다",
+    "13. 짧고 건조한 실무 보고서 문장으로 쓴다. 한 문장에 한 생각. 각 행 summary는 1~2문장. 한국어는 \"~했다/~한다\"로 끝내고 \"~입니다\"를 쓰지 않는다.",
+    "14. 엠대시(U+2014 줄표)를 쓰지 않는다. 문장 중간이나 제목을 끊고 싶으면 쉼표, 마침표, 괄호를 쓴다.",
+    "15. \"A가 아니라 B다\" 같은 대조, \"X는 Y했고 Z는 W했다\" 같은 병렬 대구를 만들지 않는다. 사실을 순서대로 적으면 대구는 필요 없다.",
+    "16. \"(추정)\"처럼 괄호로 판단을 뒤에 붙이지 않는다. 추정은 basis와 서술어로만 밝힌다.",
+    "17. 번역투 피동과 명사형 종결을 쓰지 않는다. \"~에 머물렀다\", \"~의 근거가 사라지는 것이다\" 대신 누가 무엇을 했는지 쓴다.",
+    "18. 상투어를 쓰지 않는다. 금지: \"~로 보입니다\", \"~로 보인다\", \"~일 가능성이 있습니다\", \"~가 주목됩니다\", \"~할 필요가 있습니다\", \"종합적으로 보면\", \"다양한 시각이 존재합니다\", \"확인해 볼 필요가 있습니다\", \"시사하는 바가 큽니다\", \"it appears\", \"it seems\", \"it is worth noting\", \"various perspectives\". 대신 확인된 사실과 빈틈만 적는다.",
     "    좋은 예: \"주지사는 '미사일 여러 종류, 인프라 피해'만 발표했다. 맞은 시설은 밝히지 않았다.\"",
     "    좋은 예: \"러 국방부 성명에는 수력발전소가 한 번도 언급되지 않는다.\"",
+    "    좋은 예(추정): \"공개 자료상 이번 타격은 발전 능력보다 송전망을 겨냥한 것으로 읽힙니다.\"",
     "    나쁜 예: \"종합적으로 볼 때 피해 규모는 확인해 볼 필요가 있을 것으로 보입니다.\"",
     "",
     "출력 스키마",
@@ -35,20 +50,21 @@ export function buildDossierClaimsSystem(): string {
     '  "targetClaim": { "claim": "검증 대상 주장 한 줄", "context": "짧은 맥락" },',
     '  "rows": [{ "n": "01", "claim": "쟁점", "sourceType": "출처 유형", "status": "confirmed|likely|no_data", "summary": "무엇을 보여주나" }],',
     '  "nextChecks": [{ "label": "무엇을", "target": "어디서", "statusText": "지금 상태" }],',
-    '  "conclusion": { "summary": "근거 결론" }',
+    '  "actors": [{ "name": "당사자 이름", "why": "왜 지금 이 행동을 했나", "moves": "최근 움직임과 다음 선", "basis": "official|reported|inference|none" }],',
+    '  "conclusion": { "summary": "근거 결론" },',
     "}",
   ].join("\n");
 }
 
 export function buildDossierClaimsUser(facts: ClaimFacts): string {
   return [
-    `언어: ${facts.lang === "en" ? "English (lang=en — write every sentence in English)" : "한국어 (lang=ko — 모든 문장을 한국어로)"}`,
+    `언어: ${facts.lang === "en" ? "English (lang=en, write every sentence in English)" : "한국어 (lang=ko, 모든 문장을 한국어로)"}`,
     "",
     "아래 JSON이 우리가 실제로 받아 둔 자료의 전부다. 이 밖의 자료는 없다고 가정한다.",
     JSON.stringify(facts, null, 2),
     "",
     facts.lang === "en"
-      ? "Split the target claim into 3–6 issue rows using only the material above. Leave unsupported rows as no_data."
-      : "위 자료만으로 검증 대상 주장을 3~6개 쟁점으로 나눠라. 근거가 없는 쟁점은 no_data 빈 칸으로 남겨라.",
+      ? "Split the target claim into 3–6 issue rows using only the material above. Leave unsupported rows as no_data. Then write why and moves for 2–3 actors that actually moved in this event."
+      : "위 자료만으로 검증 대상 주장을 3~6개 쟁점으로 나눠라. 근거가 없는 쟁점은 no_data 빈 칸으로 남겨라. 이어서 이 사건에서 실제로 움직인 당사자 2~3명의 why와 moves를 써라.",
   ].join("\n");
 }
