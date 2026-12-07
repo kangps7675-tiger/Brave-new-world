@@ -76,11 +76,6 @@ function ruleFallback(reason: string): NextResponse {
   return noStore({ ok: true, source: "rule-fallback", reason, matrix: null });
 }
 
-/** vitest 전용 — 캐시를 비운다 */
-export function __resetDossierClaimsCacheForTests(): void {
-  matrixCache.clear();
-}
-
 export async function POST(request: NextRequest) {
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
