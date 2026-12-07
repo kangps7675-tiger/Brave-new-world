@@ -307,7 +307,13 @@ export function buildDossierVault(args: {
     })),
   ];
   sequence.sort((a, b) => (a.at ?? Number.MAX_SAFE_INTEGER) - (b.at ?? Number.MAX_SAFE_INTEGER));
-  const sequenceShown = sequence.slice(0, 8);
+  // 사건 순서의 자리 — 속보와 공식 발표는 기사를 넓혀도 빠지지 않게 먼저 넣고, 기사로 남는 자리를 채웁니다
+  const SEQUENCE_MAX = 10;
+  const anchors = sequence.filter((e) => e.kind !== "report");
+  const reportsInOrder = sequence.filter((e) => e.kind === "report");
+  const sequenceShown = [...anchors, ...reportsInOrder]
+    .slice(0, SEQUENCE_MAX)
+    .sort((a, b) => (a.at ?? Number.MAX_SAFE_INTEGER) - (b.at ?? Number.MAX_SAFE_INTEGER));
 
   return { filings, statements, research: [], sequence: sequenceShown, nextChecks: nextChecks(slots, en) };
 }

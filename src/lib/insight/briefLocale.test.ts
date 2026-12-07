@@ -233,3 +233,45 @@ describe("언어별 메일", () => {
     expect(mail!.html).not.toContain('dir="rtl"');
   });
 });
+
+describe("번역 묶음 — 긴 계획도 응답이 잘리지 않게", () => {
+  it("문자열이 많으면 나눠 보내고, 순서대로 이어 붙여 원래 자리에 되돌린다", async () => {
+    const p = plan();
+    // 묶음이 실제로 나뉘도록 요청마다 정해진 길이의 응답을 준다(응답은 묶음 길이와 같아야 한다)
+    const calls: number[] = [];
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { messages: { content: string }[] };
+      const payload = JSON.parse(body.messages[0]!.content) as { strings: string[] };
+      calls.push(payload.strings.length);
+      const strings = payload.strings.map((s) => `X:${s}`.slice(0, 400));
+      return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ strings }) }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    // 80개 상한을 넘기는 계획을 만든다: 라벨은 그대로, 전선을 여러 번 반복해 문자열을 늘린다
+    const many = { ...p, strings: Array.from({ length: 190 }, (_, i) => `string number ${i}`) } as typeof p;
+    const slots = Array.from({ length: 190 }, () => ({ t: "label", key: "band" }) as const);
+    const wide = { ...many, slots: [...slots] };
+
+    const out = await translateLocalePlan(wide, { apiKey: "sk-test", fetchImpl });
+    expect(out).not.toBeNull();
+    expect(calls.length).toBeGreaterThan(1);
+    expect(calls.reduce((a, b) => a + b, 0)).toBe(190);
+    expect(out!.strings[0]).toBe("X:string number 0");
+    expect(out!.strings[189]).toBe("X:string number 189");
+  });
+
+  it("어느 묶음이든 응답 길이가 어긋나면 통째로 null(반쯤 번역된 메일을 보내지 않는다)", async () => {
+    const p = plan();
+    const wide = { ...p, strings: Array.from({ length: 190 }, (_, i) => `s${i}`), slots: [] } as unknown as typeof p;
+    let n = 0;
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      n += 1;
+      const body = JSON.parse(String(init?.body ?? "{}")) as { messages: { content: string }[] };
+      const payload = JSON.parse(body.messages[0]!.content) as { strings: string[] };
+      // 두 번째 묶음부터 한 개를 빼고 돌려준다
+      const strings = payload.strings.slice(0, n === 1 ? undefined : payload.strings.length - 1);
+      return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ strings }) }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await translateLocalePlan(wide, { apiKey: "sk-test", fetchImpl })).toBeNull();
+  });
+});

@@ -2,7 +2,8 @@ import { esc } from "../emailLinkCard";
 import { EMAIL_CSS, a } from "../emailTheme";
 import { briefForEmail } from "./briefForEmail";
 import type { KoreaBrief } from "./koreaBrief";
-import { globalDateLabel, renderGlobalBriefEmail, type GlobalBriefEmailOpts } from "./globalBriefEmail";
+import { GLOBAL_FIT, globalDateLabel, renderGlobalBriefEmail, type GlobalBriefEmailOpts } from "./globalBriefEmail";
+import { MAIL_BYTES_MAX, mailBytes } from "../emailTheme";
 
 /**
  * 「글로벌 브리핑」 메일 한 통 — 본문은 renderGlobalBriefEmail이고, 여기서는 그 위에
@@ -60,8 +61,6 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
   const now = input.now ?? input.brief.generatedAt ?? Date.now();
   // 메일은 오늘 것만 — 줄인 뒤에 제목·미리보기·본문을 모두 같은 기준으로 만든다
   const brief = briefForEmail(input.brief, now);
-  const body = renderGlobalBriefEmail(brief, { ...input, now });
-  if (!body) return null;
 
   const date = globalDateLabel(now);
   const web = input.webUrl ?? `${input.publicBase.replace(/\/+$/, "")}/`;
@@ -69,7 +68,7 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
 
   const footLine =
     "One email a day, to subscribers only. For reference only — not investment or navigation advice.";
-  const html =
+  const wrap = (body: { text: string; html: string }) =>
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheaderOf(brief))}</div>` +
@@ -78,6 +77,19 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
     `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
     `<a href="${esc(web)}">Open the globe</a> · <a href="${esc(input.unsubscribeUrl)}">Unsubscribe (one click)</a></p>` +
     `</div></div></div>`;
+
+  // Gmail은 약 102KB에서 메일을 자른다 — 근거가 많은 날은 뒤에서부터 덜어 내며 한도 안에 맞춘다(한국 판과 같은 방식)
+  let body = renderGlobalBriefEmail(brief, { ...input, now });
+  if (!body) return null;
+  let html = wrap(body);
+  for (const limits of GLOBAL_FIT.slice(1)) {
+    if (mailBytes(html) <= MAIL_BYTES_MAX) break;
+    const next = renderGlobalBriefEmail(brief, { ...input, now }, limits);
+    if (next) {
+      body = next;
+      html = wrap(body);
+    }
+  }
 
   const text = [body.text, "", footLine, `Open the globe: ${web}`, `Unsubscribe: ${input.unsubscribeUrl}`].join("\n");
 

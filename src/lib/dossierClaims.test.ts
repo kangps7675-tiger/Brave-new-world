@@ -390,7 +390,7 @@ describe("sanitizeClaimFacts / buildClaimFacts", () => {
     const facts = sanitizeClaimFacts(body);
     expect(facts).not.toBeNull();
     expect(facts!.lang).toBe("en");
-    expect(facts!.articles.length).toBeLessThanOrEqual(8);
+    expect(facts!.articles.length).toBeLessThanOrEqual(12);
     expect(Object.keys(facts!)).not.toContain("evil");
   });
 

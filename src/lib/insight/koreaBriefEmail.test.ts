@@ -3,7 +3,8 @@ import { linkEntry } from "@/data/koreaLinkMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { buildKoreaBrief } from "./koreaBrief";
-import { linksNeedingImages, renderKoreaBriefEmail } from "./koreaBriefEmail";
+import { MAIL_BYTES_MAX, MAIL_MAX, linksNeedingImages, mailBytes, renderKoreaBriefEmail } from "./koreaBriefEmail";
+import { buildBriefMail } from "./koreaBriefMail";
 import { EXPORT_CONTROL_CARD, cardEvidence } from "./koreaCard";
 import { renderKoreaCardEmail, type EmailRef } from "./koreaCardEmail";
 
@@ -154,12 +155,12 @@ describe("미리보기 사진 채우기", () => {
 });
 
 describe("길이 상한과 분야 대표 사진", () => {
-  const many = Array.from({ length: 5 }, (_, i) => n({ id: `m${i}`, title: `Item ${i}`, link: `https://news.test/m${i}`, imageUrl: `https://img.test/m${i}.jpg`, pubDate: hAgo(1 + i) }));
-  it("분야마다 기사는 3건까지, 첫 사진 기사는 대표 사진으로 올라가고 카드에는 같은 사진을 또 싣지 않는다", () => {
+  const many = Array.from({ length: 12 }, (_, i) => n({ id: `m${i}`, title: `Item ${i}`, link: `https://news.test/m${i}`, imageUrl: `https://img.test/m${i}.jpg`, pubDate: hAgo(1 + i) }));
+  it("분야마다 기사는 8건까지 — 근거를 넓히되 한 분야가 메일을 다 차지하지는 않는다", () => {
     const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: many, docs: [], now: NOW }), opts)!;
     expect(mail.html).toContain("https://news.test/m0");
-    expect(mail.html).toContain("https://news.test/m2");
-    expect(mail.html).not.toContain("https://news.test/m3");
+    expect(mail.html).toContain(`https://news.test/m${MAIL_MAX.news - 1}`);
+    expect(mail.html).not.toContain(`https://news.test/m${MAIL_MAX.news}`);
     expect((mail.html.match(/https:\/\/img\.test\/m0\.jpg/g) ?? []).length).toBe(1);
     expect(mail.html).toContain("cv-heroImg");
   });
@@ -226,5 +227,95 @@ describe("원문 1차 자료", () => {
       primarySources: [{ url: "https://www.reuters.com/world/exclusive", title: "Exclusive: ships rerouted", publisher: "Reuters" }],
     })!;
     expect(mail.html).not.toContain("reuters.com");
+  });
+});
+
+describe("가장 큰 메일도 Gmail 한도 안", () => {
+  // 보통 날: 한 분야에 10건, 사진도 있는 기사
+  const light = () => {
+    const rows: NewsStreamItem[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      rows.push(
+        n({
+          id: `world-${i}`,
+          title: `Headline ${i} on the ceasefire talks`,
+          link: `https://news.test/world/${i}`,
+          theater: "middle-east",
+          imageUrl: i === 0 ? "https://img.test/world/0.jpg" : undefined,
+          pubDate: hAgo(i + 1),
+        }),
+      );
+    }
+    return rows;
+  };
+
+  const heavy = () => {
+    const theaters: NewsStreamItem["theater"][] = ["russia-ukraine", "middle-east", "china-taiwan", "korea"];
+    const rows: NewsStreamItem[] = [];
+    for (const theater of theaters) {
+      for (let i = 0; i < 10; i += 1) {
+        rows.push(
+          n({
+            id: `${theater}-${i}`,
+            title: `Long headline ${i} — missile strike on the port city damages grain terminals and a power substation`,
+            link: `https://news.test/${theater}/${i}`,
+            theater,
+            imageUrl: `https://img.test/${theater}/${i}.jpg`,
+            summary: "A summary sentence that a mail card does not print but the pool carries. ".repeat(3),
+            pubDate: hAgo(i + 1),
+          }),
+        );
+      }
+    }
+    const docs: PolledDoc[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      docs.push(
+        d({
+          id: `gaz-${i}`,
+          kind: "treaty",
+          url: `https://www.federalregister.gov/d/${i}`,
+          title: `Treaty ${i} on Hormuz transit and Iran sanctions relief`,
+          publishedAt: i % 2 ? hAgo(2) : new Date(NOW - (i + 2) * 365 * 86_400_000).toISOString(),
+          summary: "SUMMARY: the parties agree on transit and inspection procedures. ".repeat(5),
+          tags: "hormuz,iran",
+        }),
+      );
+    }
+    return buildKoreaBrief({ news: rows, docs, now: NOW });
+  };
+
+  it("기사를 10건씩 실어도 Gmail이 자르는 102KB를 넘지 않는다", () => {
+    // 실제 발송은 buildBriefMail을 지난다 — 넘치면 뒤에서부터 덜어 내는 단계(MAIL_FIT)가 여기서 돈다
+    const mail = buildBriefMail({ brief: heavy(), publicBase: "https://site.test", resolve, unsubscribeUrl: "https://site.test/unsub" })!;
+    expect(mailBytes(mail.html)).toBeLessThan(MAIL_BYTES_MAX + 1);
+    expect(mailBytes(mail.html)).toBeLessThan(102_400);
+    expect(mail.html).toContain("수신 해지"); // 끝의 해지 링크가 잘리지 않는다
+  });
+
+  it("보통 날에는 분야마다 기사 10건이 그대로 실린다(카드 4 + 한 줄 링크 6)", () => {
+    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: light(), docs: [], now: NOW }), opts)!;
+    expect(mail.html).toContain("https://news.test/world/9");
+    expect(mail.html).toContain("https://news.test/world/0");
+  });
+
+  it("몇 해 전 조약은 「과거 근거 · N년 전」으로 적고, 최근 문서와 섞이지 않는다", () => {
+    const brief = buildKoreaBrief({
+      news: [n({ id: "hz", title: "Iran seizes tanker near Hormuz", link: "https://news.test/hz", pubDate: hAgo(2) })],
+      docs: [
+        d({
+          id: "old-treaty",
+          issuerId: "ir",
+          kind: "treaty",
+          url: "https://www.un.org/hormuz-agreement",
+          title: "Hormuz transit agreement",
+          publishedAt: new Date(NOW - 8 * 365 * 86_400_000).toISOString(),
+        }),
+      ],
+      now: NOW,
+    });
+    const mail = renderKoreaBriefEmail(brief, opts)!;
+    expect(mail.html).toContain("과거 근거");
+    expect(mail.html).toContain("8년 전");
+    expect(mail.text).toContain("과거 근거");
   });
 });

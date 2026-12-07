@@ -2,7 +2,8 @@ import { esc } from "../emailLinkCard";
 import { EMAIL_CSS, a } from "../emailTheme";
 import { briefForEmail } from "./briefForEmail";
 import type { KoreaBrief } from "./koreaBrief";
-import { renderKoreaBriefEmail, type BriefEmailOpts } from "./koreaBriefEmail";
+import { MAIL_FIT, renderKoreaBriefEmail, type BriefEmailOpts } from "./koreaBriefEmail";
+import { MAIL_BYTES_MAX, mailBytes } from "../emailTheme";
 
 /**
  * 「매일 아침 브리핑」 메일 한 통 — 본문은 한국 시사점 브리핑(koreaBriefEmail)이고, 여기서는 그 위에
@@ -13,6 +14,7 @@ import { renderKoreaBriefEmail, type BriefEmailOpts } from "./koreaBriefEmail";
  *  - 보여 줄 것이 없으면 메일을 만들지 않는다(null). 빈 메일을 보내지 않는다.
  *  - 최신 24시간 안에 난 기사·문서만 싣고, 관보·근거법령은 뺀다(`briefForEmail`) — 제목의 건수도 줄인 뒤에 센다.
  *  - 제목·날짜는 한국시간 아침 기준이다. 같은 날 두 번 만들어도 같은 제목이 나간다(실행마다 달라지지 않게).
+ *  - 본문이 Gmail의 102KB를 넘으면 앞의 근거를 남기고 뒤에서부터 덜어 내며 한도 안에 맞춘다(MAIL_FIT).
  */
 
 export type BriefMailInput = BriefEmailOpts & {
@@ -62,15 +64,13 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
   const now = input.now ?? input.brief.generatedAt ?? Date.now();
   // 메일은 오늘 것만 — 줄인 뒤에 제목·미리보기·본문을 모두 같은 기준으로 만든다
   const brief = briefForEmail(input.brief, now);
-  const body = renderKoreaBriefEmail(brief, { ...input, now });
-  if (!body) return null;
 
   const date = koreaDateLabel(now);
   const web = input.webUrl ?? `${input.publicBase.replace(/\/+$/, "")}/korea`;
   const subject = subjectOf(brief, now);
 
   const footLine = "매일 아침 한 번, 구독하신 분께만 보냅니다. 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다.";
-  const html =
+  const wrap = (body: { text: string; html: string }) =>
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheaderOf(brief))}</div>` +
@@ -79,6 +79,19 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
     `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
     `<a href="${esc(web)}">웹에서 보기</a> · <a href="${esc(input.unsubscribeUrl)}">수신 해지 (한 번에)</a></p>` +
     `</div></div></div>`;
+
+  // Gmail은 약 102KB에서 메일을 자른다. 근거가 많은 날은 앞의 기사·문서를 남기고 뒤에서부터 덜어 내며 한도 안에 맞춘다.
+  let body = renderKoreaBriefEmail(brief, { ...input, now });
+  if (!body) return null;
+  let html = wrap(body);
+  for (const limits of MAIL_FIT.slice(1)) {
+    if (mailBytes(html) <= MAIL_BYTES_MAX) break;
+    const next = renderKoreaBriefEmail(brief, { ...input, now }, limits);
+    if (next) {
+      body = next;
+      html = wrap(body);
+    }
+  }
 
   const text = [
     body.text,

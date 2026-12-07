@@ -16,12 +16,38 @@
 
 import { LANG_ENGLISH_NAME, RTL_LANGS, localeTag, needsTranslation, type EmailLang } from "../emailGeo";
 import { esc, linkCard } from "../emailLinkCard";
-import { EMAIL_CSS, a } from "../emailTheme";
+import { EMAIL_CSS, MAIL_BYTES_MAX, a, mailBytes } from "../emailTheme";
 import { briefForEmail } from "./briefForEmail";
 import type { BriefDoc, BriefNews, BriefSectionId, KoreaBrief } from "./koreaBrief";
 
-/** 한국 판·영어 판과 같은 길이 상한(Gmail 102KB) */
-const MAX = { news: 3, docs: 3, diplomacy: 4 } as const;
+/** 한국 판·영어 판과 같은 길이 상한(Gmail 102KB) — 앞쪽 몇 건만 카드로, 나머지는 한 줄 링크(같은 규칙) */
+const MAX = { news: 10, docs: 5, diplomacy: 8, fullCards: 4, fullDocCards: 2, fullDipCards: 3 } as const;
+
+/** 길이가 넘칠 때 차례로 줄여 보는 단계 — 번역문이 원문보다 길어도 Gmail에서 잘리지 않게 */
+const FIT: readonly { news: number; docs: number; diplomacy: number }[] = [
+  MAX,
+  { news: 8, docs: 4, diplomacy: 6 },
+  { news: 6, docs: 3, diplomacy: 5 },
+  { news: 4, docs: 2, diplomacy: 3 },
+  { news: 3, docs: 2, diplomacy: 3 },
+];
+
+/** 계획을 그대로 두고 실을 항목만 줄인 사본 — 이미 번역이 끝난 뒤라 strings·slots는 다시 쓰지 않는다 */
+function trimPlan(plan: LocalePlan, limits: { news: number; docs: number; diplomacy: number }): LocalePlan {
+  return {
+    ...plan,
+    fronts: plan.fronts.map((f) => ({ ...f, news: f.news.slice(0, limits.news), docs: f.docs.slice(0, limits.docs) })),
+    diploDocs: plan.diploDocs.slice(0, limits.diplomacy),
+  };
+}
+
+/**
+ * 번역을 한 번에 보내는 글자·문자열 상한.
+ * 근거 기사를 넓히면 제목·요약 문자열이 200개를 넘어 한 요청의 응답이 잘릴 수 있다(잘리면 그 언어는 영어로 돌아간다).
+ * 언어당 호출은 여러 번이 되지만, 구독자가 있는 언어는 하루 한 번만 번역하는 규칙은 그대로다(이 함수는 언어당 한 번 불린다).
+ */
+const TRANSLATE_CHUNK_CHARS = 6000;
+const TRANSLATE_CHUNK_STRINGS = 80;
 
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 
@@ -305,9 +331,9 @@ export function applyLocaleStrings(plan: LocalePlan, translated: unknown): Local
 }
 
 /** 번역 프롬프트 — 건조한 통신사 데스크 문체. AI 티 나는 말투·설명·덧붙임을 넣지 않게 한다 */
-export function buildLocalePrompt(plan: LocalePlan): { system: string; user: string } {
-  const language = LANG_ENGLISH_NAME[plan.lang];
-  const system = [
+export function localePromptSystem(lang: EmailLang): string {
+  const language = LANG_ENGLISH_NAME[lang];
+  return [
     `You translate a daily geopolitical news briefing into ${language} for subscribers of conflict-view, a service that cross-checks breaking news against primary sources.`,
     "Write like a wire-service desk editor: plain, dry, factual news-briefing prose in the target language. No marketing adjectives, no exclamation marks, no calls to action you were not given, no editorialising, no added explanation, no apologies or notes about being a translation.",
     "Keep every number, date, URL and organisation name exactly as given. Keep outlet and agency names (Reuters, AP, UKMTO, NATO, Federal Register) untranslated unless the target language has a long-standing conventional form; use the form a local newspaper would print for country and place names.",
@@ -315,18 +341,39 @@ export function buildLocalePrompt(plan: LocalePlan): { system: string; user: str
     "The strings are in the order they appear in the email. Translate each one and return them in the same order with the same count — never merge, split, drop or reorder.",
     'Return only JSON: {"strings": ["...", "..."]} with exactly one string per input string.',
   ].join("\n");
+}
 
-  const user = JSON.stringify(
-    {
-      language,
-      locale: localeTag(plan.lang),
-      count: plan.strings.length,
-      strings: plan.strings,
-    },
+/** 번역 요청 본문 — 문자열 묶음 하나 */
+export function localePromptUser(lang: EmailLang, strings: readonly string[]): string {
+  return JSON.stringify(
+    { language: LANG_ENGLISH_NAME[lang], locale: localeTag(lang), count: strings.length, strings },
     null,
     0,
   );
-  return { system, user };
+}
+
+/** 번역 프롬프트 한 벌 — 계획 전체(테스트·검사용) */
+export function buildLocalePrompt(plan: LocalePlan): { system: string; user: string } {
+  return { system: localePromptSystem(plan.lang), user: localePromptUser(plan.lang, plan.strings) };
+}
+
+/** 계획의 문자열을 응답이 잘리지 않을 크기로 나눈다 — 순서는 그대로다 */
+export function localeChunks(strings: readonly string[]): string[][] {
+  const chunks: string[][] = [];
+  let cur: string[] = [];
+  let chars = 0;
+  for (const s of strings) {
+    const next = cur.length + 1;
+    if (cur.length > 0 && (next > TRANSLATE_CHUNK_STRINGS || chars + s.length > TRANSLATE_CHUNK_CHARS)) {
+      chunks.push(cur);
+      cur = [];
+      chars = 0;
+    }
+    cur.push(s);
+    chars += s.length;
+  }
+  if (cur.length > 0) chunks.push(cur);
+  return chunks;
 }
 
 export type LocaleTranslateOptions = {
@@ -353,7 +400,8 @@ export function parseLocaleTranslation(raw: string): unknown[] | null {
 
 /**
  * 계획 하나를 구독자 언어로 번역한다 — **언어당 한 번**만 부르는 것은 이 함수를 부르는 쪽의 책임이다.
- * 키가 없거나 호출·파싱이 실패하면 null을 돌려준다(발송은 영어 원문으로 계속된다).
+ * 문자열이 많으면(근거 기사를 넓힌 날) 응답이 잘리지 않게 여러 묶음으로 나눠 보내고, 순서대로 이어 붙인다.
+ * 한 묶음이라도 실패하면 null을 돌려준다(반쯤 번역된 메일을 보내지 않고 영어 원문으로 간다).
  */
 export async function translateLocalePlan(
   plan: LocalePlan,
@@ -363,37 +411,46 @@ export async function translateLocalePlan(
   const apiKey = options.apiKey?.trim();
   if (!apiKey) return null;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const { system, user } = buildLocalePrompt(plan);
-  const maxTokens = Math.min(8000, Math.max(1500, Math.ceil(user.length / 2)));
+  const system = localePromptSystem(plan.lang);
+  const translated: string[] = [];
 
-  try {
-    const res = await fetchImpl(ANTHROPIC_MESSAGES_URL, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: options.model?.trim() || DEFAULT_LOCALE_MODEL,
-        max_tokens: maxTokens,
-        temperature: 0,
-        system,
-        messages: [{ role: "user", content: user }],
-      }),
-      signal: AbortSignal.timeout(options.timeoutMs ?? 45_000),
-    });
-    if (!res.ok) return null;
-    const payload = (await res.json()) as { content?: { type?: string; text?: string }[] };
-    const text = (payload.content ?? [])
-      .filter((block) => block.type === "text" && typeof block.text === "string")
-      .map((block) => block.text as string)
-      .join("\n");
-    if (!text.trim()) return null;
-    return applyLocaleStrings(plan, parseLocaleTranslation(text));
-  } catch {
-    return null;
+  for (const chunk of localeChunks(plan.strings)) {
+    const user = localePromptUser(plan.lang, chunk);
+    // 응답 길이는 묶음 길이에 맞추고, 그래도 모자라면 이 묶음은 실패로 본다(잘린 JSON을 반으로 쓰지 않는다)
+    const maxTokens = Math.min(8000, Math.max(1500, Math.ceil(user.length / 2)));
+    try {
+      const res = await fetchImpl(ANTHROPIC_MESSAGES_URL, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: options.model?.trim() || DEFAULT_LOCALE_MODEL,
+          max_tokens: maxTokens,
+          temperature: 0,
+          system,
+          messages: [{ role: "user", content: user }],
+        }),
+        signal: AbortSignal.timeout(options.timeoutMs ?? 45_000),
+      });
+      if (!res.ok) return null;
+      const payload = (await res.json()) as { content?: { type?: string; text?: string }[] };
+      const text = (payload.content ?? [])
+        .filter((block) => block.type === "text" && typeof block.text === "string")
+        .map((block) => block.text as string)
+        .join("\n");
+      if (!text.trim()) return null;
+      const parsed = parseLocaleTranslation(text);
+      if (!parsed || parsed.length !== chunk.length) return null;
+      translated.push(...parsed.map((s) => String(s)));
+    } catch {
+      return null;
+    }
   }
+
+  return applyLocaleStrings(plan, translated);
 }
 
 type Block = { text: string; html: string };
@@ -430,6 +487,14 @@ function newsRow(
     cta: labels.openOriginal,
   });
   return card ?? { text: `- ${title} (${meta})`, html: "" };
+}
+
+/** 카드 대신 한 줄 — 근거 기사 수는 넓히되 메일이 Gmail에서 잘리지 않게 */
+function tailRow(href: string, title: string, meta: string): Block {
+  return {
+    text: `- ${title} (${meta}) ${href}`,
+    html: `<p ${a("line")}><a href="${esc(href)}" ${a("sumLink")}>${esc(title)}</a> <span ${a("where")}>· ${esc(meta)}</span></p>`,
+  };
 }
 
 function docRow(
@@ -480,15 +545,21 @@ function frontSection(plan: LocalePlan, front: LocalePlanFront, num: number, pub
     html.push(`<p ${a("quiet")}>${esc(labels.quietFront)}</p>`);
   }
   front.news.forEach((n, i) => {
-    const row = newsRow(n.item, n.title, labels, now, i === heroIdx);
+    const row =
+      i < MAX.fullCards
+        ? newsRow(n.item, n.title, labels, now, i === heroIdx || i >= 2)
+        : tailRow(n.item.link, n.title, `${n.item.source} · ${ageEn(n.item.at, now)}`);
     text.push(row.text);
     if (row.html) html.push(row.html);
   });
-  for (const doc of front.docs) {
-    const row = docRow(doc.item, doc.title, doc.excerpt, labels, publicBase);
+  front.docs.forEach((doc, i) => {
+    const row =
+      i < MAX.fullDocCards
+        ? docRow(doc.item, doc.title, doc.excerpt, labels, publicBase)
+        : tailRow(doc.item.link, doc.title, `${doc.item.issuer} · ${doc.item.date}`);
     text.push(row.text);
     html.push(row.html);
-  }
+  });
   if (front.read.length > 0) {
     text.push(`  Global read · ${front.title}`);
     html.push(`<div ${a("imp")}><div ${a("impTitle")}>${esc(front.title)}</div>`);
@@ -523,6 +594,18 @@ export type LocaleMailInput = {
  * 실을 것이 없으면 null(빈 메일을 보내지 않는다).
  */
 export function renderLocaleBriefMail(
+  input: LocaleMailInput,
+): { subject: string; text: string; html: string } | null {
+  // 번역문이 원문보다 길어 Gmail 한도(102KB)에 닿으면 뒤에서부터 항목을 덜어 내며 다시 그린다
+  let out = renderLocaleBriefMailOnce(input);
+  for (const limits of FIT.slice(1)) {
+    if (!out || mailBytes(out.html) <= MAIL_BYTES_MAX) break;
+    out = renderLocaleBriefMailOnce({ ...input, plan: trimPlan(input.plan, limits) });
+  }
+  return out;
+}
+
+function renderLocaleBriefMailOnce(
   input: LocaleMailInput,
 ): { subject: string; text: string; html: string } | null {
   const { plan } = input;
@@ -598,11 +681,14 @@ export function renderLocaleBriefMail(
     text.push(labels.quietNoDocs);
     html.push(`<p ${a("quiet")}>${esc(labels.quietNoDocs)}</p>`);
   }
-  for (const doc of plan.diploDocs) {
-    const row = docRow(doc.item, doc.title, doc.excerpt, labels, base);
+  plan.diploDocs.forEach((doc, i) => {
+    const row =
+      i < MAX.fullDipCards
+        ? docRow(doc.item, doc.title, doc.excerpt, labels, base)
+        : tailRow(doc.item.link, doc.title, `${doc.item.issuer} · ${doc.item.date}`);
     text.push(row.text);
     html.push(row.html);
-  }
+  });
   html.push(`<p ${a("top")}><a href="#top" ${a("topLink")}>${esc(labels.backTop)}</a></p>`);
 
   text.push("", labels.foot, `${labels.openGlobe}: ${web}`, `${labels.unsubscribe}: ${input.unsubscribeUrl}`);

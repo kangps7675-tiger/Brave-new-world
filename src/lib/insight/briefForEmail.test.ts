@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildKoreaBrief } from "./koreaBrief";
-import { briefForEmail, isLegalBasisDoc, EMAIL_FRESH_MS, primarySourcesForEmail, emailRelevance } from "./briefForEmail";
+import { briefForEmail, isLegalBasisDoc, isPastDoc, MAIL_DOC_SLOTS, EMAIL_FRESH_MS, primarySourcesForEmail, emailRelevance } from "./briefForEmail";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 
@@ -84,6 +84,8 @@ describe("메일용 브리핑 — 관보·근거법령은 오늘 사건에 맞�
     expect(isLegalBasisDoc({ link: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32025R0001" })).toBe(true);
     expect(isLegalBasisDoc({ link: "https://www.gwanbo.go.kr/view.do?id=1" })).toBe(true);
     expect(isLegalBasisDoc({ link: "https://example.org/a", kind: "gazette" })).toBe(true);
+    // 갈래가 조약이면 호스트와 상관없이 서 있는 규범이다
+    expect(isLegalBasisDoc({ link: "https://treaties.un.org/doc/x", kind: "treaty", title: "Convention on the Law of the Sea" })).toBe(true);
     expect(isLegalBasisDoc({ link: "https://example.org/b", title: "시행령 개정안" })).toBe(true);
     expect(isLegalBasisDoc({ link: "https://www.state.gov/statement-korea", title: "Statement on the ROK" })).toBe(false);
   });
@@ -165,5 +167,103 @@ describe("메일용 브리핑 — 관보·근거법령은 오늘 사건에 맞�
       "https://www.csis.org/analysis/hormuz",
       "https://www.federalregister.gov/d/2024-00001",
     ]);
+  });
+});
+
+describe("메일용 브리핑 — 몇 해 전 조약·법령도 오늘 사건의 배경이면", () => {
+  const yearsAgo = (y: number) => new Date(NOW - y * 365 * 86_400_000).toISOString();
+
+  it("10년 전 조약도 오늘 사건의 분야·낱말에 맞으면 「과거 근거」로 실리고, 나이를 그대로 적는다", () => {
+    const brief = buildKoreaBrief({
+      news: [news({ id: "hormuz", title: "Iran seizes tanker near Hormuz", pubDate: hAgo(2) })],
+      docs: [
+        doc({
+          id: "old-treaty",
+          issuerId: "ir",
+          kind: "treaty",
+          url: "https://www.un.org/Depts/los/convention_agreements/texts/unclos/part7.htm",
+          publishedAt: yearsAgo(8),
+          title: "Iran and Hormuz transit agreement",
+          summary: "Agreement on transit through the Strait of Hormuz and Iran's territorial sea",
+        }),
+      ],
+      now: NOW,
+    });
+    const mail = briefForEmail(brief, NOW);
+    const found = mail.sections.flatMap((s) => s.docs).find((d) => d.id === "old-treaty");
+    expect(found).toBeDefined();
+    expect(found!.past).toBe(true);
+    expect(found!.age).toBe("8년 전");
+  });
+
+  it("오늘 사건과 상관없는 몇 해 전 조약은 싣지 않는다", () => {
+    const brief = buildKoreaBrief({
+      news: [news({ id: "hormuz", title: "Iran seizes tanker near Hormuz", pubDate: hAgo(2) })],
+      docs: [
+        doc({
+          id: "old-korea",
+          issuerId: "kr",
+          kind: "treaty",
+          url: "https://www.law.go.kr/조약/남극조약",
+          publishedAt: yearsAgo(6),
+          title: "남극 조약 이행에 관한 법률",
+          summary: "남극 활동의 허가와 환경 보호",
+        }),
+      ],
+      now: NOW,
+    });
+    const mail = briefForEmail(brief, NOW);
+    const docs = mail.sections.flatMap((s) => s.docs).concat(mail.diplomacy.docs);
+    expect(docs.map((d) => d.id)).not.toContain("old-korea");
+  });
+
+  it("최근 법령 문서가 아무리 많아도 과거 자리는 오늘 사건과 가장 강하게 맞물린 문서가 차지한다", () => {
+    const recentLegal = Array.from({ length: 6 }, (_, i) =>
+      doc({
+        id: `fr-${i}`,
+        issuerId: "us",
+        kind: "press-release",
+        url: `https://www.federalregister.gov/d/${i}`,
+        publishedAt: hAgo(5 + i),
+        title: `Iran sanctions notice ${i}`,
+        summary: "Iran petroleum shipping",
+        agency: "OFAC",
+      }),
+    );
+    const oldTied = doc({
+      id: "old-hormuz",
+      issuerId: "ir",
+      kind: "treaty",
+      url: "https://www.un.org/hormuz",
+      publishedAt: yearsAgo(5),
+      title: "Hormuz transit agreement",
+      summary: "Iran and Oman on transit through the Strait of Hormuz",
+    });
+    const oldLoose = doc({
+      id: "old-iran",
+      issuerId: "ir",
+      kind: "treaty",
+      url: "https://www.un.org/iran",
+      publishedAt: yearsAgo(3),
+      title: "Iran friendship treaty",
+      summary: "General relations",
+    });
+    const brief = buildKoreaBrief({
+      news: [news({ id: "hormuz", title: "Iran seizes tanker near Hormuz", pubDate: hAgo(2) })],
+      docs: [...recentLegal, oldTied, oldLoose],
+      now: NOW,
+    });
+    const mail = briefForEmail(brief, NOW);
+    const mid = mail.sections.find((s) => s.id === "middle-east")!;
+    // 과거 문서는 한 자리 → 드문 지명(호르무즈)이 겹친 5년 전 조약이 들어가고, 나라 이름만 맞은 3년 전 조약은 빠진다
+    expect(mid.docs.map((d) => d.id)).toContain("old-hormuz");
+    expect(mid.docs.map((d) => d.id)).not.toContain("old-iran");
+    expect(mid.docs.filter((d) => isPastDoc(d, NOW))).toHaveLength(1);
+    expect(mid.docs.length).toBeLessThanOrEqual(MAIL_DOC_SLOTS.section + 1);
+  });
+
+  it("이름은 그대로: 1년 안쪽 문서는 과거 자리를 쓰지 않는다", () => {
+    expect(isPastDoc({ at: NOW - 300 * 86_400_000 }, NOW)).toBe(false);
+    expect(isPastDoc({ at: NOW - 400 * 86_400_000 }, NOW)).toBe(true);
   });
 });

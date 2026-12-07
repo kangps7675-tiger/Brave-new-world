@@ -60,6 +60,34 @@ const MIN_SCORE = 3;
 const MIN_SCORE_RIVAL = 2;
 const BEFORE_MS = 14 * 86_400_000;
 const AFTER_MS = 3 * 86_400_000;
+/**
+ * 세상에 서 있는 규범(조약·협정·관보)은 몇 해 전 문서가 오늘 사건의 배경이 된다 — 최대 10년까지 본다.
+ * 다만 나라 이름 하나로는 붙이지 않는다: 희귀 지명이 겹치거나, 고유한 낱말이 둘 이상 겹치거나,
+ * 주제 + 낱말이 함께 겹칠 때만 오래된 문서를 붙인다(`strongStandingMatch`).
+ */
+const STANDING_BEFORE_MS = 3650 * 86_400_000;
+/** 이 주소의 문서는 날짜와 상관없이 「서 있는 규범」으로 본다(관보·법령 원문) */
+const STANDING_HOST = /(^|\.)(federalregister\.gov|govinfo\.gov|eur-lex\.europa\.eu|gwanbo\.go\.kr|legislation\.gov\.uk|gesetze-im-internet\.de|legifrance\.gouv\.fr|law\.go\.kr)$/i;
+
+/** 조약·협정이거나 관보·법령 원문인가 — 날짜 창을 10년으로 넓히는 대상 */
+export function isStandingDoc(doc: Pick<PolledDoc, "kind" | "url">): boolean {
+  if (doc.kind === "treaty") return true;
+  try {
+    return STANDING_HOST.test(new URL(doc.url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 오래된 문서를 붙일 만큼 오늘 사건과 강하게 맞물리는가.
+ * 나라 이름 하나(actor)나 주제 하나(topic)로는 부족하다 — 희귀 지명, 또는 고유한 낱말 둘 이상, 또는 주제+낱말.
+ */
+function strongStandingMatch(m: { places: string[]; topics: string[]; terms: string[] }): boolean {
+  if (m.places.length > 0) return true;
+  if (m.terms.length >= 2) return true;
+  return m.topics.length > 0 && m.terms.length > 0;
+}
 
 /** 어느 문서 제목에나 나오는 말·나라 이름은 "같은 단어"로 세지 않는다 */
 const STOP = new Set(
@@ -107,7 +135,10 @@ export function polledDocsForFlash(
   for (const doc of docs) {
     if (opts.excludeUrls?.has(doc.url)) continue;
     const published = doc.publishedAt ? Date.parse(doc.publishedAt) : NaN;
-    if (!Number.isFinite(published) || published < at - BEFORE_MS || published > at + AFTER_MS) continue;
+    if (!Number.isFinite(published) || published > at + AFTER_MS) continue;
+    // 조약·관보는 몇 해 전 것이어도 오늘 사건의 배경이다 — 날짜로 먼저 자르지 않고 아래에서 강한 단서를 따진다
+    const standing = isStandingDoc(doc);
+    if (published < at - (standing ? STANDING_BEFORE_MS : BEFORE_MS)) continue;
 
     const samePlaces = placeTagsOf(doc.tags).filter((t) => places.has(t));
     const sameTopics = topicTagsOf(doc.tags).filter((t) => t !== "geopolitics" && flashTopics.has(t));
@@ -122,8 +153,14 @@ export function polledDocsForFlash(
     if (actor) score += 1;
     score += Math.min(sameTerms.length, 2);
     const rival = score < MIN_SCORE && score >= MIN_SCORE_RIVAL && actor && rivalIssuers.has(doc.issuerId);
-    if (score < MIN_SCORE && !rival) continue;
-    out.push({ doc, score, reasons: { places: samePlaces, topics: sameTopics, terms: sameTerms.slice(0, 3), actor, ...(rival ? { rival: true } : {}) } });
+    const reasons = { places: samePlaces, topics: sameTopics, terms: sameTerms.slice(0, 3), actor };
+    const oldStanding = standing && published < at - BEFORE_MS;
+    // 몇 해 전 규범은 오늘 사건과 「강하게」 맞물릴 때만: 예전 문턱(점수 3)을 넘거나,
+    // 희귀 지명이 겹치거나 고유한 낱말이 둘 이상 겹칠 때. 나라 이름 하나로는 붙이지 않는다.
+    if (oldStanding) {
+      if (!(rival || strongStandingMatch(reasons) || score >= MIN_SCORE)) continue;
+    } else if (score < MIN_SCORE && !rival) continue;
+    out.push({ doc, score, reasons: { ...reasons, ...(rival ? { rival: true } : {}) } });
   }
   out.sort((a, b) => b.score - a.score || (b.doc.publishedAt ?? "").localeCompare(a.doc.publishedAt ?? ""));
   const perSide = new Map<string, number>();

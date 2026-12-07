@@ -1,4 +1,5 @@
 import { evidenceForRefs } from "./koreaCard";
+import { rareTagsOf } from "@/lib/news/eventScenarios";
 import {
   BRIEF_SECTIONS,
   IMPLICATIONS,
@@ -17,14 +18,24 @@ import { classifyPrimarySource, type PrimarySourceInput } from "./primarySources
  *     같은 기사가 사흘 내내 다시 실린다. 기사는 `at`(발행 시각)이 24시간 안일 때만 남기고, 남는 소식이 없으면
  *     메일 자체를 만들지 않는다(옛 기사로 채우지 않는다).
  *  2) 관보·근거법령은 **오늘 사건에 맞을 때만** 싣고, 날짜로는 자르지 않는다. 제재 법령·조약·관보는 어제 나온 것이
- *     아니라 몇 달 전에 서 있는 규범인 경우가 많다 — 오늘의 사건을 읽는 배경이면 오래된 문서도 싣는다.
+ *     아니라 몇 달·몇 해 전에 서 있는 규범인 경우가 많다 — 오늘의 사건을 읽는 배경이면 오래된 문서도 싣는다.
  *     다만 오늘 새 소식과 상관없는 관보를 습관처럼 붙이지 않는다: 오늘 살아 있는 분야(새 소식·새 문서가 있는 분야)에
  *     주제로 맞은 문서이거나, 오늘 기사와 같은 낱말(사건·나라·기관)을 가진 문서만 남긴다.
+ *     **몇 해 전 조약·법령도 같은 문턱을 지난다** — 갈래가 법령·관보이고(관보 호스트·조약·시행령…), 오늘 살아 있는
+ *     분야의 주제에 맞거나 오늘 기사와 낱말이 겹쳐야 한다(아무 옛 문서를 붙이지 않는다). 다만 최근 문서가 많은 날
+ *     10년 전 조약이 영이 밀려나지 않도록 분야마다 과거 자리를 하나씩 떼어 두고, 그 자리는 오늘 사건과 가장 강하게
+ *     맞물린 문서(드문 지명 > 고유한 낱말 > 나라·주제)가 차지한다. 표시는 「과거 근거 · N년 전」이다.
  *
  * 분야가 비면 시사점도 뺀다(화면과 같은 규칙) — 새 소식 없이 「한국에는 이렇다」만 남기지 않는다.
  */
 
 export const EMAIL_FRESH_MS = 24 * 3_600_000;
+
+/** 1년보다 오래된 조약·법령은 「과거 근거 · N년 전」 배경 — 오늘 사건과 아주 강하게 맞을 때만 싣는다 */
+export const PAST_DOC_MS = 365 * 86_400_000;
+
+/** 한 분야·외교 칸에 싣는 공식 문서 수와, 그중 과거 문서에 내주는 자리(최근 문서에 밀리지 않게) */
+export const MAIL_DOC_SLOTS = { section: 4, sectionPast: 1, diplomacy: 10, diplomacyPast: 2 } as const;
 
 /** 앞으로 조금 미래로 찍힌 발행 시각(시계 오차)은 오늘 것으로 본다 */
 const FUTURE_SLACK_MS = 3_600_000;
@@ -58,14 +69,18 @@ function hostOf(url: string): string {
   }
 }
 
-/** 관보·근거법령 문서인가 — 메일에서는 「오늘 사건에 맞을 때만」 싣는다(날짜 제한 없음) */
+/**
+ * 관보·근거법령 문서인가 — 메일에서는 「오늘 사건에 맞을 때만」 싣는다(날짜 제한 없음).
+ * 갈래가 `gazette`(관보)이거나 `treaty`(조약·협정)면 그 자체로 서 있는 규범이다 — 몇 해 전에 맺은 조약도 오늘 사건의 배경이 된다.
+ */
 export function isLegalBasisDoc(doc: {
   link: string;
   kind?: string;
   title?: string;
   issuer?: string;
 }): boolean {
-  if ((doc.kind ?? "").trim().toLowerCase() === "gazette") return true;
+  const kind = (doc.kind ?? "").trim().toLowerCase();
+  if (kind === "gazette" || kind === "treaty") return true;
   const host = hostOf(doc.link);
   if (host && LEGAL_BASIS_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return true;
   return LEGAL_BASIS_TEXT.test(`${doc.title ?? ""} ${doc.issuer ?? ""}`);
@@ -102,6 +117,58 @@ export function sharesWordWith(text: string, freshText: string): boolean {
   if (!freshText) return false;
   const hay = freshText.toLowerCase();
   return tokensOf(text).some((t) => hay.includes(t));
+}
+
+/** 오늘 기사와 같은 드문 지명(지역·분쟁 이름)을 가졌는가 — 나라 이름보다 훨씬 좁은 단서 */
+export function sharesPlaceWith(text: string, freshText: string): boolean {
+  if (!freshText) return false;
+  const fresh = new Set(rareTagsOf(freshText));
+  if (fresh.size === 0) return false;
+  return rareTagsOf(text).some((t) => fresh.has(t));
+}
+
+/** 1년보다 오래된 문서인가 — 메일에서는 「N년 전」 배경으로 부른다 */
+export function isPastDoc(d: Pick<BriefDoc, "at">, now: number): boolean {
+  return Number.isFinite(d.at) && now - d.at > PAST_DOC_MS;
+}
+
+/**
+ * 과거 문서가 오늘 사건과 얼마나 강하게 맞물리는가 — 과거 자리를 누가 차지할지 정하는 순서다.
+ * 드문 지명이 겹치면 가장 세고(가자·호르무즈처럼 좁은 단서), 고유한 낱말이 겹치면 그다음, 나라·주제만 맞으면 가장 약하다.
+ * 세다고 해서 대상을 넓히지는 않는다 — 문턱은 기존 판정(법령 문서 + 오늘 살아 있는 분야의 주제·낱말) 그대로다.
+ */
+export function pastTieScore(
+  d: Pick<BriefDoc, "title" | "issuer" | "at" | "summaryExcerpt"> & { tie?: number },
+  freshText: string,
+): number {
+  let score = 0;
+  // 오늘 전선 기사와 드문 지명이 겹친 문서는 koreaBrief가 미리 표시해 둔다
+  if ((d.tie ?? 0) > 0 || sharesPlaceWith(docText(d), freshText)) score += 2;
+  if (sharesWordWith(docText(d), freshText)) score += 1;
+  return score;
+}
+
+/**
+ * 최근 것 먼저, 그 뒤에 오늘 사건과 강하게 맞는 과거 문서를 남긴다.
+ * 과거 자리를 따로 떼어 두지 않으면, 최근 문서가 많은 날 10년 전 조약은 영이 자리를 얻지 못한다.
+ * 그 자리는 오늘 사건과 가장 강하게 맞물린 문서가 차지한다(같은 세기면 최근 것).
+ */
+function splitDocsByAge<T extends Pick<BriefDoc, "at" | "title" | "issuer" | "summaryExcerpt"> & { tie?: number }>(
+  matched: readonly T[],
+  now: number,
+  freshText: string,
+  max: number,
+  pastSlots: number,
+): T[] {
+  const past = matched
+    .filter((d) => isPastDoc(d, now))
+    .sort((a, b) => pastTieScore(b, freshText) - pastTieScore(a, freshText) || b.at - a.at)
+    .slice(0, pastSlots);
+  const recent = matched
+    .filter((d) => !past.includes(d))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, max - past.length);
+  return [...recent, ...past];
 }
 
 export type EmailRelevance = {
@@ -149,9 +216,11 @@ export function briefForEmail(brief: KoreaBrief, now: number = brief.generatedAt
 
   const sections = prepared.map(({ section, news, freshDocs, legalDocs }) => {
     // 관보·근거법령: 오늘이 살아 있는 분야에서 주제로 맞았거나, 오늘 기사와 낱말이 겹칠 때만(날짜 제한 없음)
-    const legal = legalDocs.filter(
+    const matched = legalDocs.filter(
       (d) => (liveIds.includes(section.id) && matchesLiveTopic(docText(d), [section.id])) || sharesWordWith(docText(d), freshText),
     );
+    // 최근 문서 먼저, 오늘 사건과 강하게 맞는 몇 해 전 조약·법령에는 자리를 하나 남긴다
+    const legal = splitDocsByAge(matched, now, freshText, MAIL_DOC_SLOTS.section, MAIL_DOC_SLOTS.sectionPast);
     const docs = [...freshDocs, ...legal].sort((a, b) => b.at - a.at);
     const active = news.length > 0 || docs.length > 0;
     const implication = active ? IMPLICATIONS[section.id] : null;
@@ -171,10 +240,17 @@ export function briefForEmail(brief: KoreaBrief, now: number = brief.generatedAt
     if (!keep) dropped += 1;
     return keep;
   });
-  const diplomacyLegal = brief.diplomacy.docs.filter(
+  const diplomacyMatched = brief.diplomacy.docs.filter(
     (d) => isLegalBasisDoc(d) && (matchesLiveTopic(docText(d), liveIds) || sharesWordWith(docText(d), freshText)),
   );
-  const diplomacyDocs = [...diplomacyFresh, ...diplomacyLegal].sort((a, b) => b.at - a.at).slice(0, 8);
+  const diplomacyLegal = splitDocsByAge(
+    diplomacyMatched,
+    now,
+    freshText,
+    MAIL_DOC_SLOTS.diplomacy,
+    MAIL_DOC_SLOTS.diplomacyPast,
+  );
+  const diplomacyDocs = [...diplomacyFresh, ...diplomacyLegal].sort((a, b) => b.at - a.at);
   const diplomacyImplication = diplomacyDocs.length > 0 ? IMPLICATIONS.diplomacy : null;
 
   const activeIds = new Set(sections.filter((s) => s.active).map((s) => s.id));
