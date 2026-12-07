@@ -28,6 +28,17 @@ import {
   type DossierDocRow,
   type DossierRow,
 } from "@/lib/dossier/build";
+import {
+  buildDossierEvidence,
+  countEvidence,
+  EVIDENCE_PAGE_SIZE,
+  EVIDENCE_TIER_LABEL,
+  type EvidenceGroup,
+} from "@/lib/dossier/evidence";
+import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { useAnalysisItems } from "@/hooks/useAnalysisItems";
+import { polledDocsForFlash } from "@/lib/officialDocs/matchPolled";
+import { analysisForFlash } from "@/lib/analysis/match";
 import type { DossierStatus } from "@/lib/crossCheck/slotCopy";
 import { mediaFromPhotos, mediaFromVideo, type MediaSlot } from "@/lib/dossier/media";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
@@ -72,8 +83,6 @@ const RULE = "#DDD4C3";
 const RULE_ROW = "#E8E0D1";
 const PAPER = "#F5EFE4";
 const ALERT_INK = "#8E2A20";
-
-type TabId = "filings" | "statements" | "research" | "sequence";
 
 const STATUS_INK: Record<DossierStatus, { fg: string }> = {
   confirmed: { fg: FLASH_VERDICT_INK.confirmed.dot },
@@ -239,7 +248,13 @@ function VaultDocLink({ doc, en }: { doc: DossierDocRow; en: boolean }) {
   );
 }
 
-function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolean }) {
+function VaultDocList({
+  rows,
+  en,
+}: {
+  rows: readonly (DossierDocRow & { supports?: string | null })[];
+  en: boolean;
+}) {
   return (
     <ul>
       {rows.map((doc) => (
@@ -253,6 +268,14 @@ function VaultDocList({ rows, en }: { rows: readonly DossierDocRow[]; en: boolea
           {doc.note ? (
             <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
               {doc.note}
+            </p>
+          ) : null}
+          {/* 이 근거가 보고서의 어느 판단에 붙었는지 — 대조표 행에서 찾은 것만 적는다 */}
+          {doc.supports ? (
+            <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }} data-dossier-evidence-supports>
+              <span className="font-semibold">{en ? "Supports" : "뒷받침"}</span>
+              {" → "}
+              {doc.supports}
             </p>
           ) : null}
           {/* 발행처가 준 초록 — 외부로 나가기 전에 종이 위에서 먼저 읽힌다 */}
@@ -288,6 +311,77 @@ function EmptyVault({ en, title, note }: { en: boolean; title: string; note: str
       <p className="mt-1 text-micro" style={{ color: FAINT }}>
         {en ? "We do not show a document we have not received." : "받아 두지 않은 문서를 있는 것처럼 보여 주지 않습니다."}
       </p>
+    </div>
+  );
+}
+
+/**
+ * 하단 「연관 근거」 한 묶음.
+ * 기본은 펼쳐 둔다 — 근거는 접어 두면 없다. 10건이 넘으면 「더 보기」로 나누고,
+ * 빈 묶음은 지우지 않고 그 자리에서 “없다”고 적는다.
+ */
+function EvidenceGroupBlock({ group, en }: { group: EvidenceGroup; en: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const label = en ? EVIDENCE_TIER_LABEL[group.tier].en : EVIDENCE_TIER_LABEL[group.tier].ko;
+  const hiddenCount = Math.max(0, group.total - EVIDENCE_PAGE_SIZE);
+  const shown = expanded ? group.rows : group.rows.slice(0, EVIDENCE_PAGE_SIZE);
+  const emptyTitle =
+    group.tier === "primary"
+      ? en
+        ? "No first-party announcement matched"
+        : "1차 발표 없음"
+      : group.tier === "press"
+        ? en
+          ? "No matching press coverage"
+          : "같은 사건 보도 없음"
+        : en
+          ? "No think-tank analysis matched"
+          : "싱크탱크 분석 없음";
+  const emptyNote =
+    group.tier === "primary"
+      ? en
+        ? "None of the government, military or international-body documents we hold matches this event."
+        : "받아 둔 정부·군·국제기구 문서 중 이 사건과 맞는 것이 없습니다."
+      : group.tier === "press"
+        ? en
+          ? "No article within 72 hours was tied to this event. We do not attach an unrelated one."
+          : "72시간 안에서 이 사건으로 묶인 기사가 없습니다. 다른 사건 기사를 붙이지 않습니다."
+        : en
+          ? "None of the think-tank pieces we collect matches this event yet."
+          : "받아 둔 싱크탱크 분석 글 중 이 사건과 맞는 것이 아직 없습니다.";
+
+  return (
+    <div className="mt-3" data-dossier-evidence-group={group.tier}>
+      <div className="flex items-baseline justify-between gap-2 border-b pb-1" style={{ borderColor: RULE_ROW }}>
+        <h4 className="min-w-0 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: INK }}>
+          {label}
+        </h4>
+        <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
+          {group.total}
+        </span>
+      </div>
+      {group.rows.length === 0 ? (
+        <EmptyVault en={en} title={emptyTitle} note={emptyNote} />
+      ) : (
+        <VaultDocList rows={shown} en={en} />
+      )}
+      {hiddenCount > 0 ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="mt-1 border px-2 py-0.5 text-micro font-semibold"
+          style={{ borderColor: RULE, color: INK }}
+        >
+          {expanded
+            ? en
+              ? "Show less"
+              : "접기"
+            : en
+              ? `Show ${hiddenCount} more`
+              : `더 보기 ${hiddenCount}건`}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -494,8 +588,35 @@ export function ParchmentDossier({
   );
   const counts = dossierCounts(rows);
   const claim = useClaimMatrix({ en, item, verdict, signals });
+  // 하단 연관 근거 — 받아 둔 공식 문서·자동 수집 문서·같은 사건 보도·싱크탱크 분석을 한 목록으로 편다.
+  // 계산과 매칭은 이미 있는 문(flashVerdictFor·polledDocsForFlash·analysisForFlash)을 그대로 쓴다.
+  const polled = usePolledOfficialDocs();
+  const analysisItems = useAnalysisItems();
+  const polledMatches = useMemo(
+    () =>
+      polledDocsForFlash(verdict.text, item.at, polled, {
+        excludeUrls: new Set(verdict.docs.map((d) => d.sourceUrl)),
+      }),
+    [verdict.text, item.at, polled, verdict.docs],
+  );
+  const analysisMatches = useMemo(
+    () => analysisForFlash(verdict.text, item.at, analysisItems),
+    [verdict.text, item.at, analysisItems],
+  );
+  const evidence = useMemo(
+    () =>
+      buildDossierEvidence({
+        vault,
+        articles: verdict.articles,
+        rows,
+        polledDocs: polledMatches,
+        analyses: analysisMatches,
+        en,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, vault, verdict.articles, rows, polledMatches, analysisMatches, en],
+  );
 
-  const [tab, setTab] = useState<TabId>(vault.filings.length > 0 ? "filings" : "sequence");
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [photoIdx, setPhotoIdx] = useState(0);
   // 외부 이미지가 막히면(핫링크 차단·404) 사진 칸을 접는다 — 깨진 아이콘을 남기지 않는다.
@@ -504,13 +625,6 @@ export function ParchmentDossier({
   const ownPhotos = photos.filter((src) => /^https?:\/\//i.test(src));
   const video = item.liveua?.videoUrl ? mediaFromVideo(item.liveua.videoUrl, ownPhotos[0] ?? null) : null;
   const photo: MediaSlot | null = ownPhotos.length > 0 ? mediaFromPhotos(ownPhotos) : null;
-
-  const tabs: { id: TabId; label: string; count: number }[] = [
-    { id: "filings", label: en ? "Gazette · PDF" : "정부 관보·PDF", count: vault.filings.length },
-    { id: "statements", label: en ? "Statements · factsheets" : "공식 발표·팩트시트", count: vault.statements.length },
-    { id: "research", label: en ? "Think-tank reports" : "싱크탱크 보고서", count: vault.research.length },
-    { id: "sequence", label: en ? "Check order · next" : "확인 순서·다음 지점", count: vault.sequence.length },
-  ];
 
   const tr = useTr([item.title], en ? "en" : "ko");
   const catLabel =
@@ -820,150 +934,64 @@ export function ParchmentDossier({
                 </ul>
               </section>
 
-              {/* 원문 보관함 — 탭 밑줄만. 상자 없이 문서 목록 */}
-              <section aria-label={en ? "Document vault" : "원문 보관함"} data-dossier-vault className="mt-5">
-                <div
-                  role="tablist"
-                  aria-label={en ? "Document vault" : "원문 보관함"}
-                  className="flex flex-wrap gap-x-4 gap-y-1 border-b"
-                  style={{ borderColor: RULE }}
-                >
-                  {tabs.map((t) => {
-                    const on = tab === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="tab"
-                        id={`dossier-tab-${t.id}`}
-                        aria-selected={on}
-                        aria-controls={`dossier-panel-${t.id}`}
-                        tabIndex={on ? 0 : -1}
-                        onClick={() => setTab(t.id)}
-                        className="-mb-px border-b-2 pb-1.5 font-mono text-micro uppercase tracking-[0.08em]"
-                        style={{
-                          borderColor: on ? INK : "transparent",
-                          color: on ? INK : FAINT,
-                          fontWeight: on ? 700 : 500,
-                        }}
-                      >
-                        {t.label}
-                        <span className="ml-1 tabular-nums" style={{ opacity: 0.65 }}>
-                          {t.count}
+              {/* 연관 근거 — 사건 파일 하단. 1차 발표 → 주요 매체 → 싱크탱크 순, 기본 펼침 */}
+              <section
+                aria-label={en ? "Related sources" : "연관 근거"}
+                data-dossier-evidence
+                className="mt-5"
+              >
+                <div className="flex items-baseline justify-between gap-2 border-t pt-2.5" style={{ borderColor: RULE }}>
+                  <h3 className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+                    {en ? "Related sources · what backs this file" : "연관 근거 — 이 사건에 붙은 공개 자료"}
+                  </h3>
+                  <span className="font-mono text-micro tabular-nums" style={{ color: FAINT }}>
+                    {en ? `${countEvidence(evidence)} item(s)` : `${countEvidence(evidence)}건`}
+                  </span>
+                </div>
+                <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
+                  {en
+                    ? "Primary announcements first, then press, then think tanks. Only what we hold is listed; an empty group says so."
+                    : "1차 발표 → 주요 매체 → 싱크탱크 순으로 놓았습니다. 받아 둔 것만 싣고, 빈 묶음은 그렇다고 적습니다."}
+                </p>
+                {evidence.map((group) => (
+                  <EvidenceGroupBlock key={group.tier} group={group} en={en} />
+                ))}
+              </section>
+
+              {/* 확인 순서·다음 지점 — 근거 목록 뒤에 이 사건을 어떻게 확인했는지 */}
+              <section aria-label={en ? "Check order · next" : "확인 순서·다음 지점"} data-dossier-sequence className="mt-5">
+                <p className="border-t pt-2.5 font-mono text-micro uppercase tracking-[0.13em]" style={{ borderColor: RULE, color: FAINT }}>
+                  {en ? "Order of checks" : "확인 순서"}
+                </p>
+                <ol className="mt-1">
+                  {vault.sequence.map((row) => (
+                    <li
+                      key={`${row.kind}:${row.label}:${row.at ?? "na"}`}
+                      className="flex gap-2 border-b py-1 text-micro leading-snug last:border-b-0"
+                      style={{ borderColor: RULE_ROW }}
+                    >
+                      <span className="shrink-0 font-mono tabular-nums" style={{ color: FAINT }}>
+                        {shortStamp(row.at)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="font-semibold" style={{ color: INK }}>
+                          {row.source}
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div role="tabpanel" id={`dossier-panel-${tab}`} aria-labelledby={`dossier-tab-${tab}`} className="pt-2.5">
-                  {tab === "filings" ? (
-                    vault.filings.length > 0 ? (
-                      <VaultDocList rows={vault.filings} en={en} />
-                    ) : (
-                      <EmptyVault
-                        en={en}
-                        title={en ? "No document uploaded yet" : "아직 올라온 원문 없음"}
-                        note={
-                          en
-                            ? "No gazette or PDF we hold is attached to this event yet."
-                            : "이 사건에 붙은 정부 관보·PDF를 아직 받아 두지 않았습니다."
-                        }
-                      />
-                    )
-                  ) : null}
-                  {tab === "statements" ? (
-                    vault.statements.length > 0 ? (
-                      <VaultDocList rows={vault.statements} en={en} />
-                    ) : (
-                      <EmptyVault
-                        en={en}
-                        title={en ? "No statement matched" : "공식 발표문 없음"}
-                        note={
-                          en
-                            ? "None of the government statements we hold matches this event."
-                            : "받아 둔 정부 발표문 중 이 사건과 맞는 문서가 없습니다."
-                        }
-                      />
-                    )
-                  ) : null}
-                  {tab === "research" ? (
-                    <EmptyVault
-                      en={en}
-                      title={en ? "Think-tank reports: not connected yet" : "싱크탱크 보고서 · 준비 중"}
-                      note={
-                        en
-                          ? "There is no report collection path for this yet. This tab stays empty until there is."
-                          : "싱크탱크 보고서를 모으는 경로를 아직 붙이지 않았습니다. 붙기 전까지 이 탭은 비어 있습니다."
-                      }
-                    />
-                  ) : null}
-                  {tab === "sequence" ? (
-                    <div className="space-y-4">
-                      <div>
-                        <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
-                          {en ? "Order of checks" : "확인 순서"}
-                        </p>
-                        <ol className="mt-1">
-                          {vault.sequence.map((row) => (
-                            <li
-                              key={`${row.kind}:${row.label}:${row.at ?? "na"}`}
-                              className="flex gap-2 border-b py-1 text-micro leading-snug last:border-b-0"
-                              style={{ borderColor: RULE_ROW }}
-                            >
-                              <span className="shrink-0 font-mono tabular-nums" style={{ color: FAINT }}>
-                                {shortStamp(row.at)}
-                              </span>
-                              <span className="min-w-0">
-                                <span className="font-semibold" style={{ color: INK }}>
-                                  {row.source}
-                                </span>
-                                <span style={{ color: MUTED }}> · {row.label}</span>
-                              </span>
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                      <div>
-                        <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
-                          {en ? "Next checks" : "다음 확인 지점"}
-                        </p>
-                        <ul className="mt-1 space-y-0.5">
-                          {vault.nextChecks.map((line) => (
-                            <li key={line} className="text-micro leading-snug" style={{ color: BODY }}>
-                              · {line}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                      {verdict.articles.length > 0 ? (
-                        <div>
-                          <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
-                            {en ? "Reports on this event" : "같은 사건을 다룬 보도"}
-                          </p>
-                          <ul className="mt-1 space-y-1">
-                            {verdict.articles.map((a) => (
-                              <li key={a.url} className="text-micro leading-snug">
-                                <a
-                                  href={a.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="underline decoration-1 underline-offset-2"
-                                  style={{ color: INK }}
-                                >
-                                  {a.source}
-                                </a>
-                                <span style={{ color: MUTED }}>
-                                  {" "}
-                                  · {shortStamp(a.at)} · {a.title}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
+                        <span style={{ color: MUTED }}> · {row.label}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-3 font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+                  {en ? "Next checks" : "다음 확인 지점"}
+                </p>
+                <ul className="mt-1 space-y-0.5">
+                  {vault.nextChecks.map((line) => (
+                    <li key={line} className="text-micro leading-snug" style={{ color: BODY }}>
+                      · {line}
+                    </li>
+                  ))}
+                </ul>
               </section>
 
               <div className="mt-5">

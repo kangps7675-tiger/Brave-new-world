@@ -17,6 +17,7 @@ import { nearbyItems } from "@/lib/flashNeon";
 import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/relatedPhoto";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
+import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
@@ -494,22 +495,28 @@ export function LiveFlashDesk({
                   const thumbOk = card && !brokenThumbs.has(card.url);
                   const summary = summaryOf(it, en);
                   const flip = flips.get(it.id) ?? null;
+                  // 카드 본문 → 앱 안 사건 파일, 오른쪽 작은 ↗ → 원문(기자·연구자용).
+                  // 둘을 한 버튼에 넣을 수 없어(버튼 안 링크 금지) 카드만 감싸는 상자를 둔다.
+                  const original = deskCardOriginalUrl(it);
                   return (
-                    <button
+                    <div
                       key={it.id}
-                      type="button"
-                      onClick={() => onSelect(it.id)}
-                      aria-current={on}
-                      data-flash-card
-                      className={`group relative flex w-full gap-2.5 border-b py-2.5 pl-3 pr-3 text-left transition-colors ${
-                        delay != null ? "flash-card-arrive" : ""
-                      } ${on ? "bg-[#FBF6EA]" : "hover:bg-[#FBF6EA]"}`}
-                      style={{
-                        borderColor: RULE_ROW,
-                        boxShadow: on ? `inset 2px 0 0 ${INK}` : fresh ? `inset 2px 0 0 ${ALERT_INK}` : undefined,
-                        animationDelay: delay != null ? `${delay}ms` : undefined,
-                      }}
+                      className="group flex items-stretch border-b"
+                      style={{ borderColor: RULE_ROW }}
                     >
+                      <button
+                        type="button"
+                        onClick={() => onSelect(it.id)}
+                        aria-current={on}
+                        data-flash-card
+                        className={`flex min-w-0 flex-1 gap-2.5 py-2.5 pl-3 pr-1.5 text-left transition-colors ${
+                          delay != null ? "flash-card-arrive" : ""
+                        } ${on ? "bg-[#FBF6EA]" : "hover:bg-[#FBF6EA]"}`}
+                        style={{
+                          boxShadow: on ? `inset 2px 0 0 ${INK}` : fresh ? `inset 2px 0 0 ${ALERT_INK}` : undefined,
+                          animationDelay: delay != null ? `${delay}ms` : undefined,
+                        }}
+                      >
                       {thumbOk ? (
                         <span className="relative shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -585,7 +592,23 @@ export function LiveFlashDesk({
                           </span>
                         ) : null}
                       </span>
-                    </button>
+                      </button>
+                      {original ? (
+                        <div className="flex items-start pr-1.5 pt-2.5">
+                          <a
+                            href={original}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={en ? "Open the original in a new tab" : "원문을 새 탭으로 열기"}
+                            title={en ? "Original source" : "원문"}
+                            className="flex h-5 w-5 items-center justify-center border font-mono text-micro leading-none transition-colors"
+                            style={{ borderColor: RULE, color: MUTED }}
+                          >
+                            <span aria-hidden>↗</span>
+                          </a>
+                        </div>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>
