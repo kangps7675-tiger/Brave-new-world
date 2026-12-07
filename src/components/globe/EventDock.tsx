@@ -67,6 +67,8 @@ type Props = {
   liveuaEvents: LiveuamapEvent[];
   onGoToLocation: (lat: number, lng: number) => void;
   onFocusVessel: (vessel: AisVessel) => void;
+  /** 이 사건을 수신함(보고서함)의 풀스크린 사건 파일로 연다 — 닫으면 수신함으로 돌아간다 */
+  onOpenDossier?: (id: string) => void;
   newsPool?: readonly NewsStreamItem[];
   /** 폰: 가로 전체 폭 + 접힌 배너로 시작해 화면을 덜 가린다 */
   compact?: boolean;
@@ -79,7 +81,7 @@ type Props = {
  * - 예민한 지역의 외교 움직임·공격적 언사 → 정세 상세(걸린 표현 포함)
  * 닫으면 그 건은 사라지고 다시 뜨지 않는다(브라우저에 기억). 접속 시 3시간 넘은 건 띄우지 않는다.
  */
-export function EventDock({ lang, shipItems, liveuaEvents, onGoToLocation, onFocusVessel, newsPool = [], compact = false }: Props) {
+export function EventDock({ lang, shipItems, liveuaEvents, onGoToLocation, onFocusVessel, onOpenDossier, newsPool = [], compact = false }: Props) {
   const en = lang === "en";
   const [dismissed, setDismissed] = useState<Set<string> | null>(null);
   const [cursor, setCursor] = useState(0);
@@ -187,7 +189,17 @@ export function EventDock({ lang, shipItems, liveuaEvents, onGoToLocation, onFoc
       )}
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#6b4a22]/30 px-2.5 py-1.5">
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          {onOpenDossier ? (
+            <button
+              type="button"
+              className={`${btn} font-semibold`}
+              onClick={() => onOpenDossier(cur.id)}
+              data-open-dossier
+            >
+              {en ? "Open dossier →" : "보고서함에서 보기 →"}
+            </button>
+          ) : null}
           <button
             type="button"
             className={btn}

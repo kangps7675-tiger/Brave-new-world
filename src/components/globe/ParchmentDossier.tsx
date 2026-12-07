@@ -34,6 +34,7 @@ import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
+import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
 import {
@@ -471,6 +472,9 @@ export function ParchmentDossier({
     front,
   });
   const verdict = useMemo(() => flashVerdictFor(item, newsPool, docs), [item, newsPool, docs]);
+  // 판정 변경 — 이 사건의 마지막으로 본 판정과 달라졌을 때만 머리말에 배지가 붙는다
+  const flips = useVerdictFlips([{ id: item.id, verdict: verdict.info.verdict }]);
+  const flip = flips.get(item.id) ?? null;
   // 주변 신호는 여기서 한 번만 계산해 신호 칸과 쟁점 표가 같이 쓴다
   const outages = useIodaOutages();
   const signals = useMemo(
@@ -629,9 +633,46 @@ export function ParchmentDossier({
             label={flashVerdictLabel(verdict.info.verdict, lang)}
             hint={flashVerdictHint(verdict.info.verdict, lang)}
           />
+          {flip ? (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 font-mono text-micro font-bold leading-none"
+              style={{ borderColor: "#C08A80", color: ALERT_INK, background: "#F3E3DF" }}
+              title={
+                en
+                  ? "New official documents or cross-coverage changed the verdict"
+                  : "새 공식 문서·교차 보도가 붙어 판정이 달라졌습니다"
+              }
+              data-verdict-flip
+            >
+              <span aria-hidden>↕</span>
+              {en
+                ? `Flipped: ${flashVerdictLabel(flip.from, lang)} → ${flashVerdictLabel(flip.to, lang)}`
+                : `판정 변경: ${flashVerdictLabel(flip.from, lang)} → ${flashVerdictLabel(flip.to, lang)}`}
+            </span>
+          ) : null}
           <p className="min-w-0 flex-1 text-micro leading-relaxed" style={{ color: MUTED }}>
             {flashVerdictBasis(verdict.info, lang)}
           </p>
+        </div>
+
+        {/* 공유·카드 저장 — 사건을 퍼뜨리는 일이 머리말에서 원클릭으로 되도록 */}
+        <div className="mt-2 border-t pt-2" style={{ borderColor: RULE }}>
+          <EventShareBar
+            primary
+            en={en}
+            eventId={item.id}
+            title={tr(item.title)}
+            at={Number.isFinite(item.at) ? item.at : null}
+            verdict={verdict.info.verdict}
+            independentCount={verdict.info.independentCount}
+            sourceNames={verdict.info.sources}
+            place={item.place}
+            originLabel={stackSourceName(item)}
+            originUrl={item.url ?? item.liveua?.sourceUrl ?? null}
+            articles={verdict.articles}
+            docs={verdict.docs}
+            tone="paper"
+          />
         </div>
       </header>
 

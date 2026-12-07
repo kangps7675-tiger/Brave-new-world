@@ -17,6 +17,9 @@ import { nearbyItems } from "@/lib/flashNeon";
 import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/relatedPhoto";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
+import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
+import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { BRAND_NAME } from "@/lib/brand";
@@ -171,6 +174,22 @@ export function LiveFlashDesk({
 
   const idx = selectedId == null ? -1 : sorted.findIndex((i) => i.id === selectedId);
   const item = idx >= 0 ? sorted[idx] : undefined;
+
+  /**
+   * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
+   * (목록이 갱신될 때만 다시 돌고, 판정 변경 배지도 이 결과에서 나온다)
+   */
+  const verdictById = useMemo(() => {
+    const out = new Map<string, FlashVerdict>();
+    for (const it of sorted) out.set(it.id, flashVerdictFor(it, newsPool).info.verdict);
+    return out;
+  }, [sorted, newsPool]);
+  const flips = useVerdictFlips(
+    useMemo(
+      () => sorted.map((it) => ({ id: it.id, verdict: verdictById.get(it.id) ?? "nodata" })),
+      [sorted, verdictById],
+    ),
+  );
 
   /**
    * 카드 사진 — 원 게시물 사진이 있으면 그것, 없으면 같은 사건을 다룬 RSS 기사 사진.
@@ -474,6 +493,7 @@ export function LiveFlashDesk({
                   const card = photoFor(it);
                   const thumbOk = card && !brokenThumbs.has(card.url);
                   const summary = summaryOf(it, en);
+                  const flip = flips.get(it.id) ?? null;
                   return (
                     <button
                       key={it.id}
@@ -532,6 +552,22 @@ export function LiveFlashDesk({
                           {fresh ? (
                             <span className="shrink-0 font-mono text-micro font-bold" style={{ color: ALERT_INK }}>
                               NEW
+                            </span>
+                          ) : null}
+                          {flip ? (
+                            <span
+                              className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                              style={{ borderColor: "#C08A80", color: ALERT_INK, background: "#F3E3DF" }}
+                              title={
+                                en
+                                  ? "New documents or cross-coverage changed the verdict"
+                                  : "새 공식 문서·교차 보도로 판정이 달라졌습니다"
+                              }
+                              data-verdict-flip
+                            >
+                              <span aria-hidden>↕ </span>
+                              {en ? "Flipped " : "판정 변경 "}
+                              {flashVerdictLabel(flip.from, en ? "en" : "ko")}→{flashVerdictLabel(flip.to, en ? "en" : "ko")}
                             </span>
                           ) : null}
                           <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: FAINT }}>

@@ -135,6 +135,7 @@ import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { flightFiguresOf, missileRangeForText, missileRangeGeoJson } from "@/lib/missileRange";
 import { useJmodLaunches } from "@/hooks/useJmodLaunches";
@@ -1366,6 +1367,21 @@ export function GlobeDashboard({
     [deskNewsPool, liveuaEvents],
   );
   const liveDeskShipIds = useMemo(() => new Set(incidentStackItems.map((i) => i.id)), [incidentStackItems]);
+  /**
+   * 수신함 재열기 버튼의 「새 속보」 수 — 최근 30분에 들어온 사건.
+   * 시계는 마운트 뒤에만 돌린다(서버 렌더와 숫자가 어긋나지 않게).
+   */
+  const [deskClock, setDeskClock] = useState(0);
+  useEffect(() => {
+    const tick = () => setDeskClock(Date.now());
+    tick();
+    const t = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const deskFreshCount = useMemo(
+    () => (deskClock > 0 ? deskItems.filter((i) => deskClock - i.at <= 30 * 60_000).length : 0),
+    [deskClock, deskItems],
+  );
   /** 체크박스·카테고리 토글 = 유저 의도 → 전장 soft-apply가 덮지 않게 고정 */
   const togglePref = useCallback(
     ((key, value) => {
@@ -6831,11 +6847,15 @@ export function GlobeDashboard({
           </div>
         ) : null}
 
+        {/*
+          우측 지도 컨트롤 — 수신함이 열려 있을 때는 숨기지 않고 수신함 폭만큼 왼쪽으로 비켜 준다.
+          (풀스크린 사건 파일이 열릴 때만 기존처럼 화면 밖으로 물러난다)
+        */}
         <div
-          className={`pointer-events-none fixed ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "right-3 flex flex-col gap-2"} ${zc("mapControl")} ${
+          className={`pointer-events-none fixed ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : `right-3 flex flex-col gap-2 ${!landingCurtainActive && deskInboxOpen && deskOpenId == null ? "max-lg:translate-x-[calc(100%+1.5rem)] max-lg:opacity-0 max-lg:[&_*]:!pointer-events-none lg:-translate-x-[23.75rem]" : ""}`} ${zc("mapControl")} ${
             isPhoneUi ? "" : "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none"
-          } ${!isPhoneUi && (deskOpenId != null || deskInboxOpen) ? "translate-x-[calc(100%+1.5rem)] opacity-0 [&_*]:!pointer-events-none" : ""}`}
-          aria-hidden={!isPhoneUi && (deskOpenId != null || deskInboxOpen) ? true : undefined}
+          } ${!isPhoneUi && deskOpenId != null ? "translate-x-[calc(100%+1.5rem)] opacity-0 [&_*]:!pointer-events-none" : ""}`}
+          aria-hidden={!isPhoneUi && deskOpenId != null ? true : undefined}
           style={
             isPhoneUi
               ? {
@@ -6848,6 +6868,20 @@ export function GlobeDashboard({
                 }
           }
         >
+          {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다 */}
+          {!landingCurtainActive && !(deskInboxOpen && deskOpenId == null) ? (
+            <DeskInboxToggle
+              lang={labelLanguage}
+              total={deskItems.length}
+              fresh={deskFreshCount}
+              onOpen={() => {
+                deskInboxDismissedRef.current = false;
+                setStackParchmentId(null);
+                setFrontParchmentIndex(null);
+                setDeskInboxOpen(true);
+              }}
+            />
+          ) : null}
           <TrackingToggles
             lang={labelLanguage}
             vesselsOn={showAis}
@@ -6874,6 +6908,7 @@ export function GlobeDashboard({
             newsPool={deskNewsPool}
             onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.5)}
             onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
+            onOpenDossier={(id) => selectDeskItem(id)}
           />
           <IncidentStack
             compact
@@ -6895,6 +6930,7 @@ export function GlobeDashboard({
             }}
             onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
             onMarkAllRead={markAllLiveuaRead}
+            onOpenDossier={(id) => selectDeskItem(id)}
             onGoToLocation={(it) => {
               unifiedFlyTo(it.lat, it.lng, 0.5);
             }}

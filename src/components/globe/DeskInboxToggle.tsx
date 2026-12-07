@@ -1,0 +1,58 @@
+"use client";
+
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import { DESK_NUM } from "@/components/globe/desk/DeskPanel";
+
+type Props = {
+  lang: LabelLanguage;
+  /** 수신함에 쌓인 사건 수 */
+  total: number;
+  /** 그중 아직 열지 않은(또는 새로 들어온) 사건 수 — 0이면 숫자 배지를 달지 않는다 */
+  fresh: number;
+  onOpen: () => void;
+};
+
+/**
+ * 수신함 재열기 버튼 — ×로 닫아도 우측 컨트롤 스택 맨 위에 남는다.
+ *
+ * 수신함이 열려 있을 때는 스스로 사라진다(같은 일을 하는 버튼 두 개를 두지 않는다).
+ * 새 사건 수는 빨간 숫자로, 전체 수는 흐린 숫자로 — 닫아 둔 동안에도 무엇이 쌓이는지 보인다.
+ */
+export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
+  const en = lang === "en";
+  const label = en ? "Flashes · vessels inbox" : "속보·선박 수신함";
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-500/10"
+      aria-label={
+        en
+          ? `Open the flash and vessel inbox${total > 0 ? `, ${total} items` : ""}`
+          : `속보·선박 수신함 열기${total > 0 ? `, ${total}건` : ""}`
+      }
+      data-desk-inbox-toggle
+    >
+      <span aria-hidden className="text-amber-200/70">
+        ▤
+      </span>
+      <span className="font-mono text-micro font-semibold uppercase tracking-[0.1em] text-amber-100/85">
+        {label}
+      </span>
+      {fresh > 0 ? (
+        <span
+          className={`${DESK_NUM} rounded-sm bg-rose-600 px-1 text-micro font-bold text-white`}
+          aria-hidden
+        >
+          {fresh}
+        </span>
+      ) : null}
+      <span className={`${DESK_NUM} text-micro text-amber-200/55`} aria-hidden>
+        {total}
+      </span>
+      <span aria-hidden className="text-amber-200/60">
+        ›
+      </span>
+    </button>
+  );
+}
