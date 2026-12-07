@@ -69,6 +69,8 @@ export function DiplomacyNavGroup({
             t.id === selectedId ? "border-[#6b4a22] bg-[#f7edd4]" : "border-[#6b4a22]/25 bg-[#efe0bc]/70 hover:bg-[#f3e6c8]"
           }`}
           aria-pressed={t.id === selectedId}
+          aria-haspopup="dialog"
+          title={en ? "Open this thread full screen" : "전체 화면으로 열기"}
         >
           <span className="block font-semibold">{threadTitle(t, en)}</span>
           <span className="block text-[#5c4020]/80">
@@ -83,19 +85,34 @@ export function DiplomacyNavGroup({
 }
 
 /** 가닥 하나: 누가 언제 무슨 말을 했는지 시간순으로. 어느 쪽이 맞는지는 가리지 않는다. */
-export function DiplomacyThreadView({ thread, en, onBack }: { thread: DiplomacyThread; en: boolean; onBack: () => void }) {
+export function DiplomacyThreadView({
+  thread,
+  en,
+  onBack,
+  embedded = false,
+}: {
+  thread: DiplomacyThread;
+  en: boolean;
+  onBack: () => void;
+  /** 전체 화면 창 안에 넣을 때. 창이 이미 제목을 보여 주므로 제목과 뒤로가기를 겹치지 않게 숨긴다. */
+  embedded?: boolean;
+}) {
   const silent = thread.silent.map((a) => actorLabel(a, en));
   return (
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3" data-diplomacy-thread>
-      <button
-        type="button"
-        onClick={onBack}
-        className="rounded-sm border border-[#6b4a22]/40 bg-[#efe0bc]/95 px-2.5 py-0.5 text-micro text-[#3d2a12] hover:bg-[#e8d6a8] sm:hidden"
-      >
-        {en ? "← Back to flashes" : "← 속보로 돌아가기"}
-      </button>
+    <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto ${embedded ? "" : "px-3 py-3"}`} data-diplomacy-thread>
+      {embedded ? null : (
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-sm border border-[#6b4a22]/40 bg-[#efe0bc]/95 px-2.5 py-0.5 text-micro text-[#3d2a12] hover:bg-[#e8d6a8] sm:hidden"
+        >
+          {en ? "← Back to flashes" : "← 속보로 돌아가기"}
+        </button>
+      )}
       <div>
-        <h2 className="text-base font-semibold leading-snug">{threadTitle(thread, en)}</h2>
+        {embedded ? null : (
+          <h2 className="text-base font-semibold leading-snug">{threadTitle(thread, en)}</h2>
+        )}
         <p className="mt-0.5 text-micro text-[#5c4020]">
           {thread.firstAt} ~ {thread.lastAt}
           {thread.topics.length > 0 ? ` · ${thread.topics.map((x) => topicLabel(x, en)).join(", ")}` : ""}

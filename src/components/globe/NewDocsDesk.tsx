@@ -66,6 +66,8 @@ export function NewDocsNavGroup({
               d.id === selectedId ? "border-[#6b4a22] bg-[#f7edd4]" : "border-[#6b4a22]/25 bg-[#efe0bc]/70 hover:bg-[#f3e6c8]"
             }`}
             aria-pressed={d.id === selectedId}
+            aria-haspopup="dialog"
+            title={en ? "Open this document full screen" : "전체 화면으로 열기"}
           >
             <span className="flex items-center gap-1 text-[#5c4020]/80">
               {issuerLabel(d.issuerId, en)} · {kindLabel(d.kind, en)}

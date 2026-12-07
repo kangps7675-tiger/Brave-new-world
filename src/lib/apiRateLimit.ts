@@ -32,6 +32,8 @@ export const RATE_PRESETS = {
   worldStats: { key: "world-stats", limit: 60, windowMs: 60_000 },
   /** 사건 파일 쟁점 분해 — 서버 캐시(6시간)가 1차 방어, 이 한도는 남용 방지용 */
   dossierClaims: { key: "dossier-claims", limit: 30, windowMs: 60_000 },
+  /** 공식 문서 브리핑 — 서버 캐시(12시간)가 1차 방어, 이 한도는 남용 방지용 */
+  officialDocBrief: { key: "official-doc-brief", limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export function clientIpFromRequest(request: Request): string {

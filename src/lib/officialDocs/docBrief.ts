@@ -1,0 +1,317 @@
+/**
+ * 공식 문서·성명 한 건을 큰 화면에서 읽을 때 쓰는 세 칸: 문서의 성격, 핵심 요약, 향후 파장.
+ *
+ * 원칙
+ *  - 서버 LLM(ANTHROPIC_API_KEY)이 원문 제목·요약·메타데이터만 보고 쓴다. 없는 기관·수치·날짜를 만들지 않는다.
+ *  - 키가 없거나 호출이 실패해도 화면이 비지 않도록, 같은 자료로 만드는 규칙 기반 폴백을 항상 함께 돌려준다.
+ *  - 결과 문장은 `scrubAiTells`를 거친다. 엠대시로 문장을 끊지 않고, "(추정)" 꼬리표를 남기지 않는다.
+ */
+
+import type { DocKind } from "@/data/officialDocs";
+import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
+import { KIND_KO } from "@/lib/officialDocs/classify";
+import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
+import type { DiplomacyThread } from "@/lib/officialDocs/threads";
+import { actorLabel } from "@/lib/officialDocs/threads";
+import { localizedDoc } from "@/lib/officialDocs/translate";
+
+export type DocBriefLang = "ko" | "en";
+
+export type DocBrief = {
+  /** 문서의 성격: 누가 어떤 형식으로 냈는지 */
+  what: string;
+  /** 핵심 요약 3~4줄 */
+  points: string[];
+  /** 향후 파장과 다음에 볼 지점 */
+  outlook: string;
+  /** 이어서 확인할 것 1~3개 */
+  watch: string[];
+};
+
+/** LLM과 폴백이 함께 쓰는 입력. 화면은 문서 또는 외교 가닥에서 이 모양으로 만든다. */
+export type DocBriefInput = {
+  /** 문서 id 또는 가닥 id. 캐시 키로 쓴다. */
+  sourceId: string;
+  title: string;
+  issuerId: string;
+  issuerName: string;
+  kind: string;
+  publishedAt: string | null;
+  agency?: string;
+  summary: string;
+  tags?: string;
+  /** 같은 가닥에 묶인 다른 문서 제목 */
+  relatedTitles?: string[];
+  /** 이 문서가 나온 맥락. 가닥의 당사자와 기간처럼 자료에 있는 것만 적는다. */
+  context?: string;
+};
+
+export type DocBriefSource = "claude" | "cache" | "rule-fallback";
+
+export type DocBriefResponse = {
+  ok: boolean;
+  source: DocBriefSource;
+  reason?: string;
+  brief: DocBrief | null;
+  model?: string;
+};
+
+const KIND_EN: Record<string, string> = {
+  "joint-statement": "Joint statement",
+  treaty: "Treaty",
+  factsheet: "Fact sheet",
+  readout: "Readout",
+  statement: "Statement",
+  "press-release": "Press release",
+  remarks: "Remarks",
+};
+
+export function briefKindLabel(kind: string, en: boolean): string {
+  return en ? (KIND_EN[kind] ?? kind.replace("-", " ")) : (KIND_KO[kind as DocKind] ?? kind);
+}
+
+/** 문서 하나를 브리핑 입력으로. 화면 언어의 제목·요약을 쓰고, 번역이 없으면 원문 요약을 넘긴다. */
+export function briefInputOfDoc(doc: PolledDoc, en: boolean): DocBriefInput {
+  const shown = localizedDoc(doc, en);
+  const summary = shown.summary || doc.summary || "";
+  return {
+    sourceId: doc.id,
+    title: shown.title || doc.title,
+    issuerId: doc.issuerId,
+    issuerName: en ? issuerNameEn(doc.issuerId) : issuerNameKo(doc.issuerId),
+    kind: doc.kind,
+    publishedAt: doc.publishedAt,
+    agency: doc.agency || undefined,
+    summary,
+    tags: doc.tags || undefined,
+  };
+}
+
+/** 외교·협상 가닥 하나를 브리핑 입력으로. 가장 최근 성명을 본문으로 삼고 가닥 맥락을 덧붙인다. */
+export function briefInputOfThread(thread: DiplomacyThread, en: boolean): DocBriefInput {
+  const lead = thread.docs[thread.docs.length - 1];
+  const base: DocBriefInput = lead
+    ? briefInputOfDoc(lead, en)
+    : {
+        sourceId: thread.id,
+        title: thread.id,
+        issuerId: "",
+        issuerName: "",
+        kind: "statement",
+        publishedAt: null,
+        summary: "",
+      };
+  const actors = thread.actors.map((a) => actorLabel(a, en)).join(", ");
+  const related = thread.docs.slice(-4).map((d) => localizedDoc(d, en).title).filter(Boolean);
+  const context = en
+    ? `Thread: ${actors || "actors not read"}. ${thread.docs.length} official documents collected between ${thread.firstAt} and ${thread.lastAt}.`
+    : `가닥: ${actors || "당사자를 읽지 못함"}. ${thread.firstAt}부터 ${thread.lastAt}까지 공식 문서 ${thread.docs.length}건이 묶여 있다.`;
+  return {
+    ...base,
+    sourceId: thread.id,
+    relatedTitles: related,
+    context,
+  };
+}
+
+function cleanText(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+export function trimTo(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** 문장 단위로 자른다. 마침표가 없는 글은 통째로 한 문장으로 본다. */
+export function sentencesOf(text: string): string[] {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (!flat) return [];
+  const out = flat.match(/[^.!?。]+[.!?。]?/g) ?? [flat];
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+/** topic: 태그만 화면 언어로. 지명 태그는 그대로 둔다. */
+function topicLabelsOf(tags: string | undefined, en: boolean): string[] {
+  if (!tags) return [];
+  const map: Record<string, string> = {
+    semiconductor: en ? "semiconductors" : "반도체",
+    "ai-compute": en ? "AI compute" : "AI 연산",
+    "defense-industry": en ? "defense industry" : "방산",
+    "export-control": en ? "export controls" : "수출통제",
+    sanctions: en ? "sanctions" : "제재",
+    "investment-screening": en ? "investment screening" : "투자심사",
+    "critical-minerals": en ? "critical minerals" : "핵심광물",
+    "tech-supply-chain": en ? "tech supply chain" : "기술 공급망",
+    "biotech-quantum": en ? "biotech and quantum" : "바이오·양자",
+  };
+  return tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t.startsWith("topic:"))
+    .map((t) => t.slice(6))
+    .map((t) => map[t] ?? t)
+    .slice(0, 4);
+}
+
+/**
+ * 규칙 기반 폴백. 자료에 있는 것만 적는다.
+ * 요약이 없으면 없다고 적고, 전망은 "이 문서만으로는 판단할 수 없다"까지만 말한다.
+ */
+export function fallbackDocBrief(input: DocBriefInput, en: boolean): DocBrief {
+  const kind = briefKindLabel(input.kind, en);
+  const date = input.publishedAt ? input.publishedAt.slice(0, 10) : en ? "date not given" : "날짜 없음";
+  const agency = input.agency && input.agency !== input.issuerName ? input.agency : "";
+  const issuer = input.issuerName || (en ? "issuer not read" : "발행처를 읽지 못함");
+
+  const what = en
+    ? `${issuer}, ${kind}. Published ${date}${agency ? `, issued by ${agency}` : ""}. Title as published: "${trimTo(input.title, 180)}".`
+    : `${issuer}의 ${kind}. 발행일 ${date}${agency ? `, 담당 ${agency}` : ""}. 공개된 제목은 "${trimTo(input.title, 180)}"이다.`;
+
+  const summary = input.summary.trim();
+  const points = summary
+    ? (() => {
+        const picked = sentencesOf(summary).slice(0, 4).map((s) => trimTo(s, 220));
+        return picked.length > 0 ? picked : [trimTo(summary, 220)];
+      })()
+    : [
+        en
+          ? "The issuer's feed carried no summary and we hold no saved copy of the text. Read the original from the link below."
+          : "발행처 피드에 본문 요약이 없고 저장본도 없습니다. 아래 원문 링크에서 확인해야 합니다.",
+      ];
+
+  const topics = topicLabelsOf(input.tags, en);
+  const base = en
+    ? "One document does not settle how the other side will answer or what it will do next. Official responses, press reports and analysis on the same matter are collected into this view as they arrive."
+    : "이 문서 하나로 상대 당국이 어떻게 답할지, 어떤 조치를 할지 판단할 수는 없습니다. 같은 사안의 공식 발표와 보도, 분석이 들어오는 대로 이 화면에 함께 묶입니다.";
+  const topicLine = topics.length > 0 ? (en ? ` Topics in play: ${topics.join(", ")}.` : ` 지금 걸린 주제는 ${topics.join(", ")}입니다.`) : "";
+  const outlook = `${base}${topicLine}`;
+
+  const watch = en
+    ? [
+        "Official response from the other party or from international bodies",
+        "Follow-up official documents on the same matter",
+        "Implementation steps confirmed in press reports",
+      ]
+    : ["상대 당국과 국제기구의 공식 반응", "같은 사안의 후속 공식 문서", "보도에서 확인되는 이행 조치"];
+
+  return { what, points, outlook, watch };
+}
+
+const AI_TELL_TOKENS = [
+  /\(\s*추정\s*\)/g,
+  /\(\s*추정됨\s*\)/g,
+  /\(\s*예상\s*\)/g,
+  /\(\s*사료\s*\)/g,
+  /\(\s*likely\s*\)/gi,
+  /\(\s*presumed\s*\)/gi,
+  /\(\s*estimated\s*\)/gi,
+];
+
+/**
+ * AI 문체를 걷어 낸다.
+ *  - 엠대시(U+2014)·엔대시(U+2013)로 문장을 끊지 않는다. 쉼표로 바꾼다.
+ *  - "(추정)" 같은 괄호 꼬리표를 지운다.
+ *  - 줄머리 기호와 겹친 쉼표를 정리한다.
+ * "A가 아니라 B다" 대조투와 번역투 피동은 프롬프트에서 금지하고, 여기서는 잡히는 표면만 고친다.
+ */
+export function scrubAiTells(text: string): string {
+  let out = text.replace(/\r/g, " ");
+  for (const re of AI_TELL_TOKENS) out = out.replace(re, "");
+  out = out.replace(/\s*[\u2014\u2013]\s*/g, ", ");
+  out = out.replace(/[,]{2,}/g, ",");
+  out = out.replace(/,\s*([.!?。])/g, "$1");
+  out = out.replace(/,\s*,/g, ",");
+  out = out.replace(/^[\s\-•·]+/gm, "");
+  out = out.replace(/[ \t]{2,}/g, " ");
+  out = out.replace(/\s+([.!?。])/g, "$1");
+  out = out.replace(/\s+,/g, ",");
+  return out.trim();
+}
+
+const MAX_WHAT = 600;
+const MAX_OUTLOOK = 900;
+const MAX_POINT = 240;
+const MAX_WATCH = 200;
+
+/** 모델이 준 JSON을 화면이 쓸 수 있는 모양으로 다듬는다. 세 칸이 다 차지 않으면 null. */
+export function normalizeDocBrief(value: unknown): DocBrief | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const what = typeof row.what === "string" ? trimTo(scrubAiTells(row.what), MAX_WHAT) : "";
+  const outlook = typeof row.outlook === "string" ? trimTo(scrubAiTells(row.outlook), MAX_OUTLOOK) : "";
+  const points = Array.isArray(row.points)
+    ? row.points
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => trimTo(scrubAiTells(x), MAX_POINT))
+        .filter(Boolean)
+        .slice(0, 4)
+    : [];
+  const watch = Array.isArray(row.watch)
+    ? row.watch
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => trimTo(scrubAiTells(x), MAX_WATCH))
+        .filter(Boolean)
+        .slice(0, 3)
+    : [];
+  if (!what || points.length === 0 || !outlook) return null;
+  return { what, points, outlook, watch };
+}
+
+/** 모델 응답 텍스트(코드펜스가 섞일 수 있다)에서 JSON 객체 하나를 꺼낸다. */
+export function parseDocBriefText(text: string): DocBrief | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    return normalizeDocBrief(JSON.parse(text.slice(start, end + 1)));
+  } catch {
+    return null;
+  }
+}
+
+/** 라우트로 들어온 본문을 잠근다. 길이와 모양만 보고, 내용은 공개 자료라 그대로 쓴다. */
+export function sanitizeBriefRequest(value: unknown): { lang: DocBriefLang; input: DocBriefInput } | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const lang: DocBriefLang = row.lang === "en" ? "en" : "ko";
+  const rawInput = row.input;
+  if (!rawInput || typeof rawInput !== "object") return null;
+  const doc = rawInput as Record<string, unknown>;
+
+  const sourceId = cleanText(doc.sourceId, 120);
+  const title = cleanText(doc.title, 400);
+  const issuerId = cleanText(doc.issuerId, 12);
+  if (!sourceId || !title) return null;
+
+  const relatedTitles = Array.isArray(doc.relatedTitles)
+    ? doc.relatedTitles
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => cleanText(x, 200))
+        .filter(Boolean)
+        .slice(0, 6)
+    : [];
+
+  return {
+    lang,
+    input: {
+      sourceId,
+      title,
+      issuerId,
+      issuerName: cleanText(doc.issuerName, 120),
+      kind: cleanText(doc.kind, 40) || "statement",
+      publishedAt: cleanText(doc.publishedAt, 40) || null,
+      agency: cleanText(doc.agency, 160) || undefined,
+      summary: cleanText(doc.summary, 4000),
+      tags: cleanText(doc.tags, 400) || undefined,
+      relatedTitles: relatedTitles.length > 0 ? relatedTitles : undefined,
+      context: cleanText(doc.context, 800) || undefined,
+    },
+  };
+}
