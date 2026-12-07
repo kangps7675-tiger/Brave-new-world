@@ -55,8 +55,8 @@ function defaultEnter(place: EnterPlace) {
 
 const READ_CARDS: { title: string; body: string; mark: ReactNode }[] = [
   {
-    title: "배 — 공격받은 배와 항공모함",
-    body: "해상 피습 경보가 난 자리에 배 표시가 뜨고, 주변 배들의 위치 신호도 같이 보입니다. 이름이 붙은 큰 배는 항공모함이에요.",
+    title: "배 — 피격당한 배와 항공모함",
+    body: "상선이 피격·위협받았다는 해상 경보(UKMTO)가 난 자리에 배 표시가 뜨고, 주변 배들의 위치 신호(AIS)와 군함도 함께 보입니다. 이름이 붙은 큰 배는 항공모함이에요.",
     mark: (
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
         <circle cx="20" cy="20" r="15" fill="none" stroke="#f87171" strokeWidth="1.6" strokeDasharray="3 3" />
@@ -65,8 +65,8 @@ const READ_CARDS: { title: string; body: string; mark: ReactNode }[] = [
     ),
   },
   {
-    title: "불꽃 — 드론·미사일이 떨어진 곳",
-    body: "발사나 요격이 아니라 실제로 맞았다고 보도된 곳만 켭니다. 항구, 정유소, 군 시설이 그 대상입니다.",
+    title: "불꽃 — 위성이 잡은 열원",
+    body: "인공위성이 10분 단위로 찍은 뜨거운 점(FIRMS)입니다. 포격·산불·공장 화재가 같은 점으로 보여 무엇이 탔는지는 말하지 않고, 시설을 맞혔다는 보도가 있으면 시설 이름을 함께 붙입니다.",
     mark: (
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
         <circle cx="20" cy="22" r="16" fill="#ff6a00" fillOpacity="0.25" />

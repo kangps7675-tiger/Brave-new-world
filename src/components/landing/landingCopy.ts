@@ -45,8 +45,8 @@ export function landingCopy(lang: LabelLanguage) {
     ),
     heroRead: t("화면 읽는 법 먼저 보기", "How to read the screen"),
     heroBeta: t("베타 기간에는 가입 없이 바로 볼 수 있어요.", "During beta you can look without signing up."),
-    threatEyebrow: t("전선에서 지금 쓰이는 것", "What the fronts are using"),
-    threatTitle: t("드론, 미사일, 기뢰가 전선에서 쓰입니다.", "Drones, missiles, and mines are in use on the fronts."),
+    threatEyebrow: t("지금 확인할 수 있는 것", "What the desk can check right now"),
+    threatTitle: t("상선 피격, 위성 열원, 공식 관보를 한 화면에서 봅니다.", "Ship attacks, satellite heat, and official documents, side by side."),
     stats: [
       { n: 3, s: t("가지", "labels"), label: t("소식마다 붙는 확인 상태(확인·유력·자료 없음)", "Status on every alert (confirmed, likely, no data)") },
       { n: 8, s: t("종", "sources"), label: t("서로 맞춰 보는 공개 출처", "Public sources checked against each other") },
@@ -106,17 +106,17 @@ export function landingCopy(lang: LabelLanguage) {
     readTitle2: t("색과 모양 몇 개만 알면 됩니다.", "A few colors and shapes are all you need."),
     read: [
       {
-        title: t("표시는 공격이 보고된 자리", "A mark is where an attack was reported"),
+        title: t("배 — 피격당한 배와 항공모함", "A ship is one reported attacked or threatened"),
         body: t(
-          "공격이 보고된 자리에 표시가 뜨고, 그 근처에서 움직이는 군함도 같이 보입니다. 이름이 붙은 큰 배는 항공모함이에요.",
-          "A mark appears where an attack was reported, with warships moving nearby. A large named ship is a carrier.",
+          "상선이 피격·위협받았다는 해상 경보(UKMTO)가 난 자리에 배 표시가 뜨고, 주변 선박 위치(AIS)와 군함도 함께 보입니다. 이름이 붙은 큰 배는 항공모함이에요.",
+          "A ship mark stands where a merchant ship was reported attacked or threatened (UKMTO), with nearby vessel positions (AIS) and warships. A large named ship is a carrier.",
         ),
       },
       {
-        title: t("불꽃은 드론·미사일이 떨어진 곳", "Flames are where a drone or missile landed"),
+        title: t("불꽃은 위성이 잡은 열원", "A flame is heat a satellite picked up"),
         body: t(
-          "발사나 요격이 아니라 실제로 맞았다고 보도된 곳만 켭니다. 항구, 정유소, 군 시설이 그 대상입니다.",
-          "Only places reported as actually hit, not launches or intercepts. Ports, refineries, and military sites.",
+          "인공위성이 10분 단위로 찍은 뜨거운 점(FIRMS)입니다. 포격·산불·공장 화재가 같은 점으로 보여 무엇이 탔는지는 말하지 않아요. 항구·정유소처럼 시설을 맞혔다는 보도가 있으면 시설 이름을 함께 붙입니다.",
+          "Heat picked up by satellite, refreshed about every ten minutes (FIRMS). Shelling, wildfires, and factory fires all look the same, so the dot does not say what burned. When a report says a port or refinery was hit, the facility name is attached.",
         ),
       },
       {
@@ -149,8 +149,8 @@ export function landingCopy(lang: LabelLanguage) {
       },
     ],
     readFoot: t(
-      "지구본 위 무엇이든 누르면 설명 창이 열립니다. 위쪽 「묻기」에 \"홍해\", \"호르무즈\", \"대만\"처럼 적으면 그 전선으로 날아가요.",
-      "Tap anything on the globe and an explanation opens. Type “Red Sea”, “Hormuz”, or “Taiwan” in Ask and the globe flies to that front.",
+      "지구본 위 표시에 마우스를 올리면 콜아웃으로 먼저 미리 보고, 누르면 그 사건의 양피지 사건 파일이 열립니다. 위쪽 「묻기」에 \"홍해\", \"호르무즈\", \"대만\"처럼 적으면 그 전선으로 날아가요.",
+      "Hover a mark on the globe for a quick callout; click it and that event’s parchment case file opens. Type “Red Sea”, “Hormuz”, or “Taiwan” in Ask and the globe flies to that front.",
     ),
     breakingEyebrow: t("속보 기능", "Alert tools"),
     breakingTitle: t(
@@ -163,15 +163,15 @@ export function landingCopy(lang: LabelLanguage) {
     ),
     breakingKinds: [
       {
-        tag: t("타격 · 군사", "Strikes"),
-        title: t("드론·미사일이 실제로 떨어진 소식", "Drones and missiles that actually landed"),
+        tag: t("해상 피격", "Ship attacks"),
+        title: t("상선이 피격·위협받았다는 경보", "A merchant ship reported attacked or threatened"),
         body: t(
-          "발사 경고나 주장이 아니라, 떨어졌다는 보도가 확인된 것만 타격 속보로 올려요. 항구·에너지 시설·군 시설이 맞았는지가 핵심입니다.",
-          "Not a launch warning or a claim. A strike alert is a report that something landed. What matters is whether a port, an energy site, or a military site was hit.",
+          "UKMTO에 올라온 상선 피격·위협 경보를 그 배와 해역 위치에 붙입니다. 어떤 배가 어디서 습격당했는지, 주변 선박 위치(AIS)와 군함, 항행경보를 한 화면에 놓고, 위성이 같은 무렵에 잡은 열원이 있으면 함께 표시합니다.",
+          "UKMTO reports of a merchant ship attacked or threatened are pinned to the vessel and its waters: which ship, where, beside nearby vessel positions (AIS), warships, and navigation warnings — with any satellite heat detected around the same time.",
         ),
         flow: t(
-          "예) 항구 인근 타격 → 그 전선의 브리프를 엽니다",
-          "Example: a hit near a port → open that front’s brief",
+          "예) 홍해 상선 피격 경보 → 그 배의 사건 파일과 주변 선박",
+          "Example: a ship attacked in the Red Sea → that vessel’s case file and nearby ships",
         ),
       },
       {
@@ -205,11 +205,19 @@ export function landingCopy(lang: LabelLanguage) {
     ),
     breaking: [
       {
-        tag: t("새 속보", "New"),
-        title: t("중요한 새 속보는 양피지로 펼쳐집니다", "An important new alert opens as a parchment"),
+        tag: t("수신함", "The tray"),
+        title: t("새 속보는 오른쪽 수신함에 쌓입니다", "New flashes stack in the tray on the right"),
         body: t(
-          "접속한 뒤에 새로 나온 중요 속보(또는 10분 안에 나온 것)만 한 번씩 띄워요. 같은 속보가 계속 뜨지 않고, 20초 뒤엔 저절로 넘어갑니다. 다른 안내가 떠 있으면 끝날 때까지 기다렸다 나와요.",
-          "Only an important alert that arrives after you open the desk, or within the last 10 minutes, is shown once. It does not repeat, and it steps aside after 20 seconds. If another notice is up, it waits.",
+          "지구본 오른쪽 실시간 속보 수신함에 새 소식이 위에서부터 쌓입니다. 타격·선박·정세·훈련처럼 종류별로 묶이고, 30분 안에 들어온 소식에는 NEW 표시가 붙어요. 지구본을 가리지 않고 옆에 붙어 있으며, 연 카드는 읽음으로 바뀌고 사건 파일 위의 3/12 같은 표시로 목록을 넘겨 볼 수 있습니다.",
+          "New items land at the top of the Live flashes tray beside the globe, grouped by kind: strikes, ships, posture, exercises. Anything from the last 30 minutes is marked NEW. The tray sits beside the globe, not over it; opened items are marked read, and a 3/12 counter steps through the list.",
+        ),
+      },
+      {
+        tag: t("급한 속보", "Urgent"),
+        title: t("정말 급한 속보만 양피지로 한 번 펼쳐집니다", "Only a genuinely urgent alert opens as a parchment — once"),
+        body: t(
+          "접속한 뒤 새로 나온 급한 속보(또는 10분 안에 나온 것)만 한 번씩 펼쳐요. 같은 속보가 다시 뜨지 않고, 20초 뒤엔 저절로 접힙니다. 다른 안내가 떠 있으면 끝날 때까지 기다렸다 나오고, 나머지 소식은 수신함에 조용히 쌓입니다.",
+          "Only an urgent alert that arrives after you open the desk, or within the last 10 minutes, opens once. It does not repeat and closes itself after 20 seconds. If another notice is up, it waits; everything else stacks quietly in the tray.",
         ),
       },
       {
@@ -221,19 +229,11 @@ export function landingCopy(lang: LabelLanguage) {
         ),
       },
       {
-        tag: t("전선 경보", "On a front"),
-        title: t("공격이 보고되면 \"그 전선으로 갈까요?\" 하고 묻습니다", "When an attack is reported, it asks: fly to that front?"),
+        tag: t("지도에서 읽기", "On the map"),
+        title: t("마커에 올리면 콜아웃, 누르면 사건 파일", "Hover for a callout, click for the case file"),
         body: t(
-          "미사일·군사훈련처럼 그 전선과 직결된 경보가 새로 나오면 물어봐요. 「예」를 누르면 그곳으로 날아가 브리프를 엽니다. 접속 때 이미 있던 옛 경보는 띄우지 않아요.",
-          "A new warning tied to missiles or exercises on that front asks first. Yes flies there and opens the brief. Warnings that were already there when you arrived are not popped up.",
-        ),
-      },
-      {
-        tag: t("속보함", "The tray"),
-        title: t("읽은 속보와 안 읽은 속보가 구분됩니다", "Read and unread alerts stay distinct"),
-        body: t(
-          "지도 화면의 속보 서랍에 쌓이고, 읽은 건 표시되며 「안 연 속보 N」으로 남은 개수가 보여요. 하나씩 넘겨 볼 땐 「3 / 12」처럼 위치가 나오고, 속보 근처의 송유관·가스관이 잠깐 같이 표시됩니다.",
-          "They stack in the alert tray. Read ones are marked, and the count of unopened alerts stays visible. Stepping through them shows a position such as 3 / 12, and nearby oil and gas lines appear briefly.",
+          "지도 위 속보·피격 마커에 마우스를 올리면 카메라는 그대로 두고, 제목·출처·확인 상태만 담은 작은 콜아웃이 그 자리에 뜹니다. 마커나 콜아웃을 누르면 화면을 가득 채우는 양피지 사건 파일이 열려요. 1차 근거 대조표와 쟁점별 검증, 위성 전/후 사진, 원문 보관함까지 한 장에서 봅니다. 콜아웃으로 마우스를 옮기는 동안은 닫히지 않습니다.",
+          "Hover an alert or strike marker and a small callout opens in place — title, source, and status only, with the camera staying put. Click the marker or the callout and a full-screen parchment case file opens: the primary-source check table, issue-by-issue verification, before/after satellite images, and the source archive. The callout waits while you move the mouse onto it.",
         ),
       },
       {
@@ -254,8 +254,8 @@ export function landingCopy(lang: LabelLanguage) {
       },
     ],
     breakingLimit: t(
-      "아직 없는 것. 모든 정세 속보에 「어느 전선에 닿는가」 판정이 자동으로 붙는 건 아닙니다. 위치 태그와 전선별 묶음까지가 지금 범위예요. 속보 하나하나를 휴대폰으로 즉시 보내 주는 푸시는 아직 없습니다. 지금은 하루 한 번의 상황 변화 푸시와 하루 한 번의 메일이 전부예요. 화면에 안 보이는 속보가 있으면 「N건 더 있음」으로 표시해, 조용하다고 끝난 것으로 오해하지 않게 합니다.",
-      "Not yet. Not every political alert is automatically tagged with the front it touches. Location tags and grouping by front are the current range. There is no instant push for each alert. What exists is one daily “the picture changed” push and one daily email. If alerts are off-screen, the desk says more are waiting, so quiet does not look like over.",
+      "아직 없는 것. 모든 정세 속보에 「어느 전선에 닿는가」 판정이 자동으로 붙는 건 아닙니다. 위치 태그와 전선별 묶음까지가 지금 범위예요. 속보 하나하나를 휴대폰으로 즉시 보내 주는 푸시는 아직 없습니다. 지금은 하루 한 번의 상황 변화 푸시와 하루 한 번의 메일이 전부예요. 수신함 머리에는 지금 쌓인 속보 개수가 숫자로 남아, 조용하다고 끝난 것으로 오해하지 않게 합니다.",
+      "Not yet. Not every political alert is automatically tagged with the front it touches. Location tags and grouping by front are the current range. There is no instant push for each alert. What exists is one daily “the picture changed” push and one daily email. The tray header keeps a count of what has stacked up, so quiet does not look like over.",
     ),
     featuresEyebrow: t("상세 기능", "More tools"),
     featuresTitle: t("핵심 화면 말고도, 이런 기능이 있어요.", "Beyond the main screen, these tools are there."),
@@ -269,10 +269,10 @@ export function landingCopy(lang: LabelLanguage) {
         where: t("지구본 아래 「뉴스」 버튼", "News button under the globe"),
       },
       {
-        title: t("전선 속보 목록", "Front-line alerts"),
+        title: t("전선 속보 수신함", "Front-line alert tray"),
         body: t(
-          "그 전선의 공격 보고가 오른쪽에 쌓입니다. 새 소식이 들어오면 큰 창으로 먼저 알려 드려요.",
-          "Attack reports for that front stack on the right. A new item opens in a large window first.",
+          "그 전선에서 보고된 사건이 오른쪽 수신함에 종류별로 쌓입니다. 카드를 누르면 1차 근거 사건 파일이 열리고, 정말 급한 소식만 양피지로 한 번 먼저 펼쳐져요.",
+          "Events reported on that front stack in the tray on the right, grouped by kind. Click a card for its primary-source case file; only a genuinely urgent item opens once as a parchment first.",
         ),
         where: t("지구본 오른쪽", "Right side of the globe"),
       },
@@ -340,7 +340,7 @@ export function landingCopy(lang: LabelLanguage) {
     devicesTitle2: t("휴대폰에서는 목록으로.", "On a phone, a list."),
     deskTitle: t("데스크톱: 주로 쓰는 화면", "Desktop: the main screen"),
     desk: [
-      t("3D 지구본 위에 전선·비행기·불꽃·경보를 모두 겹쳐 봅니다.", "Fronts, aircraft, flames, and alerts stacked on the 3D globe."),
+      t("3D 지구본 위에 전선, 군용기, 위성 열원, 속보를 모두 겹쳐 봅니다.", "Fronts, aircraft, satellite heat, and alerts stacked on the 3D globe."),
       t("전선 속보, 국가 중대 일정, 뉴스 창을 옆에 띄워 두고 함께 봅니다.", "Front-line alerts, major dates, and the news pane stay open beside it."),
       t("넓은 화면에서 전선 하나를 끝까지 따라가며 읽는 데 맞춰져 있어요.", "A wide screen is for following one front all the way through."),
     ],
