@@ -12,6 +12,7 @@ import {
   mobileMoreLinkLabel,
   mobileMoreLinkNote,
 } from "@/lib/mobileApp/tabs";
+import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
 
 const INK = "#141310";
 const BODY = "#3A3327";
@@ -119,6 +120,8 @@ export function MobileMoreTab({
 
   return (
     <div className="h-full overflow-y-auto pb-5" data-mobile-more-tab>
+      <MobileEmailSignup en={en} />
+
       <section className="border-b" style={{ borderColor: RULE }}>
         <div className="flex items-baseline gap-2 px-3 pb-1 pt-2.5">
           <h2 className="text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>

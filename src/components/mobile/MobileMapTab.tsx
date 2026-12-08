@@ -1,13 +1,20 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { mobileFeedPlace } from "@/lib/mobileFeed/feedModel";
 import { nearbyPlaces } from "@/lib/nearbyContext";
 import { mobileAppEmptyText } from "@/lib/mobileApp/tabs";
+import {
+  FRONT_CHIPS,
+  frontChip,
+  frontChipNear,
+  type FrontChipId,
+} from "@/lib/mobileApp/frontChips";
+import { haptic } from "@/lib/mobileApp/haptics";
 
-const IncidentFlatMap = dynamic(() => import("@/components/globe/IncidentFlatMap"), {
+const MobileFrontMap = dynamic(() => import("@/components/mobile/MobileFrontMap"), {
   ssr: false,
   loading: () => <div className="h-full w-full bg-[#0b1724]" />,
 });
@@ -19,6 +26,9 @@ const RULE = "#DDD4C3";
 
 /** 지도에 한 번에 올릴 점 수 — 폰에서 마커가 서로 겹치지 않을 만큼만 */
 const MAX_POINTS = 120;
+
+/** 이 시간 안에 들어온 사건은 깜빡이는 점으로 그린다 */
+const FRESH_MS = 6 * 60 * 60 * 1000;
 
 function utcStamp(at: number): string {
   if (!Number.isFinite(at)) return "";
@@ -45,8 +55,21 @@ export type MobileMapTabProps = {
 /**
  * 폰 사건 지도 — 최근 사건 점을 지도에 찍고, 점을 누르면 그 사건 파일이 열린다.
  * 3D 지구본은 폰에서 열지 않는다. 여기는 MapLibre 2D 한 장이다.
+ *
+ * 위쪽 전선 칩(호르무즈·홍해·흑해·한반도·우크라이나)을 누르면 지도가 그 해역으로
+ * 미끄러져 간다. 손가락으로 축소·이동하던 사람이 한 번에 돌아올 수 있게,
+ * 6시간 안에 들어온 점은 옅게 깜빡여 "지금 벌어지는 일"을 눈으로 먼저 잡게 한다.
  */
 export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTabProps) {
+  /** 지금 보고 있는 전선 — null이면 사건 파일이 정한 가운데 사건을 본다 */
+  const [chip, setChip] = useState<FrontChipId | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+
   const points = useMemo(
     () =>
       items
@@ -62,9 +85,32 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
     [points, focusId],
   );
 
+  /** 칩을 눌렀을 때 가운데로 놓을 점 — 그 전선에서 가장 최근 사건 */
+  const chipFocus = useMemo(() => {
+    if (!chip) return null;
+    return points.find((p) => frontChipNear(p.lat, p.lng, 1200) === chip) ?? null;
+  }, [chip, points]);
+
+  const active = chip ? frontChip(chip) : null;
+  /** 지도가 바라볼 자리 — 전선을 골랐으면 그 해역, 아니면 가운데 사건 */
+  const camera = active ? { lat: active.lat, lng: active.lng, zoom: active.zoom } : null;
+
   const dots = useMemo(
-    () => points.filter((p) => p.id !== focus?.id).map((p) => ({ id: p.id, lat: p.lat, lng: p.lng })),
-    [points, focus?.id],
+    () =>
+      points
+        .filter((p) => p.id !== focus?.id)
+        .map((p) => ({
+          id: p.id,
+          lat: p.lat,
+          lng: p.lng,
+          fresh: Number.isFinite(p.at) && now - p.at < FRESH_MS && now >= p.at,
+        })),
+    [points, focus?.id, now],
+  );
+
+  const freshCount = useMemo(
+    () => points.filter((p) => Number.isFinite(p.at) && now - p.at < FRESH_MS && now >= p.at).length,
+    [points, now],
   );
 
   const places = useMemo(
@@ -87,20 +133,56 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
     );
   }
 
+  /** 아래 카드에서 여는 사건 — 전선을 보고 있으면 그 전선의 최근 사건, 아니면 가운데 사건 */
+  const cardItem = active ? (chipFocus ?? focus) : focus;
+
   return (
     <div className="flex h-full min-h-0 flex-col" data-mobile-map-tab>
-      <div className="shrink-0 border-b px-3 py-1.5" style={{ borderColor: RULE }}>
-        <p className="text-micro" style={{ color: MUTED }}>
-          {en
-            ? `${points.length} events on this map. Tap a dot to open its case file.`
-            : `이 지도에 사건 ${points.length}건. 점을 누르면 그 사건 파일이 열립니다.`}
+      <div className="shrink-0 border-b px-3 pb-1.5 pt-1.5" style={{ borderColor: RULE }}>
+        <div
+          role="group"
+          aria-label={en ? "Jump to a front" : "전선으로 바로 가기"}
+          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5"
+        >
+          {FRONT_CHIPS.map((front) => {
+            const on = chip === front.id;
+            return (
+              <button
+                key={front.id}
+                type="button"
+                onClick={() => {
+                  haptic("front");
+                  setChip(on ? null : front.id);
+                }}
+                aria-pressed={on}
+                data-mobile-front-chip={front.id}
+                className="shrink-0 rounded-full border px-2.5 py-1 text-micro font-semibold transition-colors motion-reduce:transition-none"
+                style={{
+                  borderColor: on ? INK : RULE,
+                  background: on ? INK : "transparent",
+                  color: on ? PAPER : INK,
+                }}
+              >
+                {en ? front.labelEn : front.labelKo}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1 text-micro" style={{ color: MUTED }}>
+          {active
+            ? en
+              ? `Looking at ${active.labelEn}. Tap the chip again to go back.`
+              : `${active.labelKo} 쪽을 보고 있습니다. 칩을 한 번 더 누르면 돌아갑니다.`
+            : en
+              ? `${points.length} events. ${freshCount > 0 ? `${freshCount} in the last 6 hours blink.` : "Tap a dot to open its case file."}`
+              : `사건 ${points.length}건. ${freshCount > 0 ? `최근 6시간 ${freshCount}건이 깜빡입니다.` : "점을 누르면 그 사건 파일이 열립니다."}`}
         </p>
       </div>
       <div className="relative min-h-0 flex-1">
-        <IncidentFlatMap
-          lat={focus.lat}
-          lng={focus.lng}
-          zoom={focusId ? 4.2 : 2.4}
+        <MobileFrontMap
+          lat={camera ? camera.lat : focus.lat}
+          lng={camera ? camera.lng : focus.lng}
+          zoom={camera ? camera.zoom : focusId ? 4.2 : 2.4}
           interactive
           ariaLabel={en ? "Event map" : "사건 지도"}
           callout={{
@@ -111,23 +193,38 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
           places={places}
           onDotClick={onOpen}
         />
-        <button
-          type="button"
-          onClick={() => onOpen(focus.id)}
-          className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 text-left shadow-lg"
-          style={{ borderColor: INK, background: "rgba(245,239,228,0.96)", color: INK }}
-          data-mobile-map-focus
-        >
-          <span className="block text-micro font-semibold" style={{ color: MUTED }}>
-            {en ? "In the middle" : "가운데 사건"}
-          </span>
-          <span className="mt-0.5 block line-clamp-2 text-meta font-semibold leading-snug">
-            {focus.title}
-          </span>
-          <span className="mt-0.5 block text-micro" style={{ color: MUTED }}>
-            {en ? "Open case file →" : "사건 파일 열기 →"}
-          </span>
-        </button>
+        {active && !chipFocus ? (
+          <p
+            className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 text-center text-micro"
+            style={{ borderColor: RULE, background: "rgba(245,239,228,0.94)", color: MUTED }}
+          >
+            {en ? "No recent event on this front." : "이 전선에는 최근 사건이 없습니다."}
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onOpen(cardItem.id)}
+            className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 text-left shadow-lg"
+            style={{ borderColor: INK, background: "rgba(245,239,228,0.96)", color: INK }}
+            data-mobile-map-focus
+          >
+            <span className="block text-micro font-semibold" style={{ color: MUTED }}>
+              {active && chipFocus
+                ? en
+                  ? `Newest on ${active.labelEn}`
+                  : `${active.labelKo} 최근 사건`
+                : en
+                  ? "In the middle"
+                  : "가운데 사건"}
+            </span>
+            <span className="mt-0.5 block line-clamp-2 text-meta font-semibold leading-snug">
+              {cardItem.title}
+            </span>
+            <span className="mt-0.5 block text-micro" style={{ color: MUTED }}>
+              {en ? "Open case file →" : "사건 파일 열기 →"}
+            </span>
+          </button>
+        )}
       </div>
       <p className="shrink-0 px-3 py-1.5 text-micro" style={{ color: MUTED, background: PAPER }}>
         {en
