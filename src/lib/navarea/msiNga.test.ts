@@ -7,6 +7,7 @@ import {
   fetchNavWarn,
   fetchNavWarnMemos,
   fetchPorts,
+  looksLikePortalHtml,
   memoAsOfIso,
   parseDailyMemo,
 } from "./msiNga";
@@ -175,6 +176,51 @@ NAVAREA IV 100/26.
       fetchNavWarnMemos(["HYDROPAC"], { ...ONCE, now: Date.parse("2026-10-18T00:00:00Z") }),
     ).rejects.toThrow(/WAF rejected/);
   });
+  it("목록은 살아 있는데 원문 다운로드가 막히면 그 시리즈만 점검 원문으로 받는다", async () => {
+    // 2026-12-08 실제 상황: /api/media는 캐시된 목록을 주는데 /api/download가 점검 페이지를 준다
+    const requested: string[] = [];
+    const f = vi.fn(async (url: string) => {
+      requested.push(url);
+      if (url.includes("/api/media"))
+        return jsonRes([{ s3Key: "k", filenameBase: "DailyMemPAC", lastModified: "2026-10-17T00:00:00Z" }]);
+      if (url.includes("/api/download")) return htmlRes(503);
+      if (url.includes("/apology_objects/DailyMemPAC.txt")) return textRes(MEMO);
+      return htmlRes(503);
+    });
+    vi.stubGlobal("fetch", f);
+    const { warnings, files, via } = await fetchNavWarnMemos(["HYDROPAC"], {
+      ...ONCE,
+      now: Date.parse("2026-10-18T00:00:00Z"),
+    });
+    expect(via).toBe("maintenance");
+    expect(warnings).toHaveLength(2);
+    expect(files.HYDROPAC).toMatchObject({ via: "apology", warnings: 2 });
+    expect(requested.some((u) => u.includes("apology_objects"))).toBe(true);
+  });
+
+  it("점검 원문 한 파일이 막혀도 나머지 해역은 살린다", async () => {
+    const f = vi.fn(async (url: string) => {
+      if (url.includes("/api/media")) return htmlRes(503);
+      if (url.includes("DailyMemPAC")) return htmlRes(503); // 이 파일만 막힘
+      return textRes(MEMO.replace(/HYDROPAC/g, "HYDROLANT"));
+    });
+    vi.stubGlobal("fetch", f);
+    const { warnings, files, via } = await fetchNavWarnMemos(["HYDROPAC", "HYDROLANT"], {
+      ...ONCE,
+      now: Date.parse("2026-10-18T00:00:00Z"),
+    });
+    expect(via).toBe("maintenance");
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(files.HYDROLANT?.via).toBe("apology");
+    expect(files.HYDROPAC?.error).toMatch(/NGA text fetch failed/);
+  });
+
+  it("점검 페이지 HTML을 원문으로 착각하지 않는다", () => {
+    expect(looksLikePortalHtml("<!DOCTYPE html><html>…MSI IS CURRENTLY UNDER MAINTENANCE…</html>")).toBe(true);
+    expect(looksLikePortalHtml('<a href="apology_objects/DailyMemIV.txt">NAVAREA IV</a>')).toBe(true);
+    expect(looksLikePortalHtml("HYDROPAC WARNINGS IN FORCE AS OF 170600Z OCT 26")).toBe(false);
+  });
+
 });
 
 describe("NGA MSI 수집기", () => {
@@ -224,11 +270,9 @@ describe("NGA MSI 수집기", () => {
   it("한꺼번에 돌릴 때 하나가 실패해도 나머지는 진행한다", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(htmlRes(200)) // navWarn 차단
-        .mockResolvedValueOnce(htmlRes(200)) // apology fallback도 차단
-        .mockResolvedValueOnce(jsonRes({ modu: [{ name: "RIG A", latitude: 1, longitude: 2 }] })),
+      vi.fn(async (url: string) =>
+        url.includes("modu") ? jsonRes({ modu: [{ name: "RIG A", latitude: 1, longitude: 2 }] }) : htmlRes(200),
+      ),
     );
     const { data, errors } = await fetchMsi(["navWarn", "modu"], ONCE);
     expect(errors.navWarn).toMatch(/WAF rejected/);
