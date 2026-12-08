@@ -4,35 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatUtcFull, parseTime } from "@/lib/provenance";
 import { DESK_HAIRLINE, DESK_NUM, DESK_PANEL, DeskPanelHeader } from "@/components/globe/desk/DeskPanel";
+import {
+  formatWarRiskRate as fmtRate,
+  latestPerRegion as latestRegionQuotes,
+  WAR_RISK_REGION_LABEL as REGION_LABEL,
+  type WarRiskQuote as Quote,
+} from "@/lib/warRiskQuotes";
 
 /**
  * 선박 사건 옆 한 칸 — "보도 기준" 전쟁위험 보험료, 해역별 최신 한 건.
  * 시세가 아니다: 기사에 실린 수치이고 실제 견적은 선박·선주·브로커마다 다르다.
  * 이 안내 문구는 빼지 않는다 (시세처럼 보이면 오보).
  */
-
-type Quote = {
-  id: string;
-  region: string;
-  ratePct: number | null;
-  rateHighPct: number | null;
-  ratePrevPct: number | null;
-  usdPerVoyage: number | null;
-  direction: "up" | "down" | "flat" | null;
-  confidence: "strong" | "medium";
-  headline: string;
-  url: string;
-  outlet: string | null;
-  publishedAt: string | null;
-};
-
-const REGION_LABEL: Record<string, { ko: string; en: string }> = {
-  hormuz: { ko: "호르무즈", en: "Hormuz" },
-  "red-sea": { ko: "홍해·아덴만", en: "Red Sea / Aden" },
-  "black-sea": { ko: "흑해", en: "Black Sea" },
-  "taiwan-strait": { ko: "대만해협", en: "Taiwan Strait" },
-  malacca: { ko: "말라카", en: "Malacca" },
-};
 
 const ARROW: Record<string, string> = { up: "▲", down: "▼", flat: "■" };
 const ARROW_CLASS: Record<string, string> = {
@@ -41,29 +24,7 @@ const ARROW_CLASS: Record<string, string> = {
   flat: "text-slate-300",
 };
 
-/** 해역별로 수치가 있는 가장 최근 기사 한 건 (강한 근거 우선, 같은 날이면 강한 쪽). */
-export function latestPerRegion(quotes: Quote[]): Quote[] {
-  const by = new Map<string, Quote>();
-  for (const q of quotes) {
-    if (q.ratePct === null || !REGION_LABEL[q.region]) continue;
-    const cur = by.get(q.region);
-    if (!cur) {
-      by.set(q.region, q);
-      continue;
-    }
-    const tq = parseTime(q.publishedAt) ?? 0;
-    const tc = parseTime(cur.publishedAt) ?? 0;
-    const betterConf = q.confidence === "strong" && cur.confidence !== "strong";
-    if (tq > tc || (tq === tc && betterConf)) by.set(q.region, q);
-  }
-  return [...by.values()].sort(
-    (a, b) => (parseTime(b.publishedAt) ?? 0) - (parseTime(a.publishedAt) ?? 0),
-  );
-}
-
-function fmtRate(q: Pick<Quote, "ratePct" | "rateHighPct">): string {
-  return q.rateHighPct !== null ? `${q.ratePct}–${q.rateHighPct}%` : `${q.ratePct}%`;
-}
+const latestPerRegion = latestRegionQuotes;
 
 export function WarRiskStrip({ lang, compact = false }: { lang: LabelLanguage; compact?: boolean }) {
   const en = lang === "en";

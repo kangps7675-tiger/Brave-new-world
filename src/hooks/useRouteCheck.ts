@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { checkRoute, type NavWarning, type RouteBrief, type RouteIncident } from "@/lib/routeCheck";
+import {
+  checkRoute,
+  type NavWarning,
+  type RouteBrief,
+  type RouteIncident,
+  type RoutePort,
+} from "@/lib/routeCheck";
 
 type Coords = unknown;
 type LL = readonly [number, number];
@@ -17,7 +23,15 @@ function flatten(c: Coords, out: LL[]): void {
 
 type NavFeature = {
   geometry?: { coordinates?: Coords };
-  properties?: { id: string; areaHint?: string; description?: string; date?: string | null; radiusNm?: number | null; lat?: number | null; lng?: number | null };
+  properties?: {
+    id: string;
+    areaHint?: string;
+    description?: string;
+    date?: string | null;
+    radiusNm?: number | null;
+    lat?: number | null;
+    lng?: number | null;
+  };
 };
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -29,11 +43,23 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
-/** 출발·도착 항구를 고르면 UKMTO(최근 200건)와 항행경보를 받아 항로를 확인한다. */
-export function useRouteCheck(fromId: string, toId: string) {
-  const [state, setState] = useState<{ loading: boolean; brief: RouteBrief | null }>({ loading: false, brief: null });
+/**
+ * 두 항구를 고르면 UKMTO(최근 200건)와 항행경보를 받아 전 세계 해상 항로를 세우고,
+ * 구간별 위험도·대안 항로(희망봉·순다·북극)를 함께 계산한다.
+ * 항행경보가 7일 넘게 갱신되지 않았으면 위험 점수에서 빼고 참고로만 남긴다.
+ */
+export function useRouteCheck(from: RoutePort | null, to: RoutePort | null) {
+  const [state, setState] = useState<{ loading: boolean; brief: RouteBrief | null }>({
+    loading: false,
+    brief: null,
+  });
+
   useEffect(() => {
-    if (!fromId || !toId || fromId === toId) {
+    if (!from || !to) {
+      setState({ loading: false, brief: null });
+      return;
+    }
+    if (from.id === to.id && !from.custom && !to.custom) {
       setState({ loading: false, brief: null });
       return;
     }
@@ -50,13 +76,28 @@ export function useRouteCheck(fromId: string, toId: string) {
         flatten(f.geometry?.coordinates, pts);
         const p = f.properties;
         if (pts.length === 0 && p?.lat != null && p?.lng != null) pts.push([p.lat, p.lng]);
-        return { id: p?.id ?? "", areaHint: p?.areaHint ?? "", description: p?.description ?? "", date: p?.date ?? null, points: pts, radiusNm: p?.radiusNm ?? null };
+        return {
+          id: p?.id ?? "",
+          areaHint: p?.areaHint ?? "",
+          description: p?.description ?? "",
+          date: p?.date ?? null,
+          points: pts,
+          radiusNm: p?.radiusNm ?? null,
+        };
       });
-      setState({ loading: false, brief: checkRoute(fromId, toId, { incidents: uk?.incidents ?? [], warnings }) });
+      setState({
+        loading: false,
+        brief: checkRoute(from, to, {
+          incidents: uk?.incidents ?? [],
+          warnings,
+          month: new Date().getMonth() + 1,
+        }),
+      });
     })();
     return () => {
       alive = false;
     };
-  }, [fromId, toId]);
+  }, [from, to]);
+
   return state;
 }

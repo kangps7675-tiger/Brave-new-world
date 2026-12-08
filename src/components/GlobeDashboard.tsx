@@ -128,6 +128,7 @@ import { LANDING_LANG_EVENT, readLandingLanguageChoice } from "@/lib/landingLang
 import { IncidentStack } from "@/components/globe/IncidentStack";
 import { EventDock } from "@/components/globe/EventDock";
 import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
+import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { FeedDrawer } from "@/components/globe/FeedDrawer";
 import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
@@ -589,6 +590,7 @@ export function GlobeDashboard({
   const globeRef = useRef<MapGlobeMethods>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const intelStackRef = useRef<BottomIntelStackHandle>(null);
+  const routeStripOpen = useRouteStripOpen();
   /** P3-1: BottomIntel 청크 — idle 또는 시트 오픈 시에만 마운트 */
   const [intelChunkReady, setIntelChunkReady] = useState(false);
   const lastGlobeClickAt = useRef(0);
@@ -7205,6 +7207,7 @@ export function GlobeDashboard({
         <IntelNewsSheet
           ref={intelStackRef}
           open={intelSheetOpen && !showLeftPanel && !selected}
+          suppressed={routeStripOpen}
           onClose={() => setIntelSheetOpen(false)}
           onOpen={() => setIntelSheetOpen(true)}
           onFlyToMap={handleIntelFlyTo}

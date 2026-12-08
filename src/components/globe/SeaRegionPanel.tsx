@@ -8,6 +8,7 @@ import { useSeaBrief } from "@/hooks/useSeaBrief";
 import { parseFleetInput } from "@/lib/myFleet";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { SEA_REGIONS, SEA_REGION_VIEW, type SeaRegion, type SeaStance, type SeaTrend } from "@/lib/seaBrief";
+import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { zc } from "@/lib/uiStack";
 import { WAR_RISK_REGION_LABEL_KO } from "@/lib/warRisk/regionGeo";
 
@@ -43,6 +44,7 @@ type Props = {
 /** 해역을 고르면 최근 피격·보험료·파고를 묶어 「지나가도 되나」를 한 장으로 답한다. */
 export function SeaRegionPanel({ lang, onGoToLocation, vessels = [] }: Props) {
   const en = lang === "en";
+  const stripOpen = useRouteStripOpen();
   const [open, setOpen] = useState(false);
   const [region, setRegion] = useState<SeaRegion>("hormuz");
   const { loading, brief } = useSeaBrief(region, open, lang);
@@ -143,7 +145,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [] }: Props) {
   const st = brief ? STANCE[brief.stance] : null;
   return (
     <aside
-      className={`pointer-events-auto fixed bottom-16 left-3 flex max-h-[70vh] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-sky-300/25 bg-[#071422]/95 text-sky-50 shadow-2xl backdrop-blur ${zc("panel")}`}
+      className={`pointer-events-auto fixed ${stripOpen ? "bottom-[11.5rem]" : "bottom-16"} left-3 flex max-h-[70vh] transition-[bottom] duration-300 motion-reduce:transition-none w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-sky-300/25 bg-[#071422]/95 text-sky-50 shadow-2xl backdrop-blur ${zc("panel")}`}
       aria-label={en ? "Sea region check" : "해역 판단"}
       data-sea-region-panel
     >

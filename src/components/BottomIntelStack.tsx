@@ -1650,6 +1650,8 @@ function IntelSheetTabBar({
 
 type IntelNewsSheetProps = {
   open: boolean;
+  /** 다른 하단 패널(항로 위험도 스트립)이 열려 있는 동안 이 시트를 아래로 물린다 */
+  suppressed?: boolean;
   onClose: () => void;
   onOpen?: () => void;
   onFlyToMap?: (target: MapFlyTarget) => void;
@@ -1690,6 +1692,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
   function IntelNewsSheet(
     {
       open,
+      suppressed = false,
       onClose,
       onOpen,
       onFlyToMap,
@@ -2026,11 +2029,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         role="dialog"
         aria-modal="false"
         aria-label={preferEconomyNews ? t("intelSheetEconomyNews") : t("intelSheetNews")}
-        aria-hidden={!open}
+        aria-hidden={!open || suppressed}
         style={
-          open && sheetDragY > 0
-            ? { transform: `translateY(${sheetDragY}px)` }
-            : undefined
+          suppressed
+            ? { transform: "translateY(110%)", pointerEvents: "none" }
+            : open && sheetDragY > 0
+              ? { transform: `translateY(${sheetDragY}px)` }
+              : undefined
         }
       >
         <div
