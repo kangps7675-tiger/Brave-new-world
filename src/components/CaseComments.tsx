@@ -439,8 +439,8 @@ export function CaseComments({ caseId, en }: Props) {
 
       <p className="mt-2 text-micro leading-snug" style={{ color: FAINT, opacity: 0.8 }}>
         {en
-          ? "This is a reader thread on top of the evidence, not a verdict. Keep it to what you can show."
-          : "근거 위에 얹는 독자 토론입니다. 판정이 아니라, 보여 줄 수 있는 것만 적어 주세요."}
+          ? "Not a verdict — just readers talking about the evidence. Stick to what you can show."
+          : "판정이 아니라, 읽은 사람끼리 이야기하는 자리입니다. 보여 줄 수 있는 것만 적어 주세요."}
       </p>
     </section>
   );
