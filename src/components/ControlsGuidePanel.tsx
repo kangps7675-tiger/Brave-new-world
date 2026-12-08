@@ -98,7 +98,7 @@ export function ControlsGuidePanel({ open, lang, onClose }: Props) {
                           {i > 0 ? (
                             <span className="text-[10px] text-sky-200/45">+</span>
                           ) : null}
-                          <KeyCap label={k} />
+                          <KeyCap label={en && k === "입력창" ? "Text field" : k} />
                         </span>
                       ))}
                     </div>

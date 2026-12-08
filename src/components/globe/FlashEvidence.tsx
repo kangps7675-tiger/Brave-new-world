@@ -179,8 +179,8 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
               </p>
               <p className="mt-0.5 text-micro text-[#5c4020]">
                 {row.source}
-                {row.label || row.tier === 3 ? (
-                  <span className="ml-1 rounded-sm bg-[#6b4a22]/15 px-1">{row.label ?? (en ? "Party outlet" : "당사자 매체")}</span>
+                {(en ? row.labelEn : row.label) || row.tier === 3 ? (
+                  <span className="ml-1 rounded-sm bg-[#6b4a22]/15 px-1">{(en ? row.labelEn : row.label) ?? (en ? "Party outlet" : "당사자 매체")}</span>
                 ) : null}
               </p>
             </li>

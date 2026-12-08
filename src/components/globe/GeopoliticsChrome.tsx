@@ -389,7 +389,8 @@ export function GeopoliticsMapChrome({
       !intelSheetOpen &&
       theaterFocusConfig ? (
         <TheaterDetailCta
-          label={theaterFocusConfig.ctaLabel}
+          label={labelLanguage === "en" ? theaterFocusConfig.ctaLabelEn : theaterFocusConfig.ctaLabel}
+          hint={t("theaterCtaHint", labelLanguage)}
           onClick={onTheaterDetailClick}
         />
       ) : null}

@@ -2843,6 +2843,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                           : "",
                         // 톤이 바뀌면 팔레트가 달라지므로 DOM을 다시 만들어야 함
                         basemapMode,
+                        // 마커 문구는 만들 때의 언어로 굳는다. 언어가 바뀌면 DOM을 다시 만든다.
+                        uiLang,
                       ].join("|");
                       if (node.dataset.markerSig === sig && node.childElementCount > 0) return;
                       node.replaceChildren();
@@ -2856,7 +2858,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               })
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [htmlElementsData, htmlElement, mapBearingDeg, basemapMode]);
+  }, [htmlElementsData, htmlElement, mapBearingDeg, basemapMode, uiLang]);
 
   /** entryOrbitCamera 와 동일 — 맵 마운트·configureGlobe 사이 카메라 점프 방지 */
   const initialCamera = globeViewToMapLibre(entryOrbitCamera());

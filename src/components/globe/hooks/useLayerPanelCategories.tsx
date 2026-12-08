@@ -988,7 +988,9 @@ export function useLayerPanelCategories({
                         ? `${threat} · ${newfeedsAttacks.length}건`
                         : `공격 지점 ${newfeedsAttacks.length}건`;
                     })()
-              : "꺼짐 · 이란 국영·공식 매체 · 빨간 점",
+              : labelLanguage === "en"
+                ? "Off · Iranian state/official media · red dots"
+                : "꺼짐 · 이란 국영·공식 매체 · 빨간 점",
             checked: layerPrefs.showNewfeedsIranAttacks,
             onChange: setShowNewfeedsIranAttacks,
             accent: "orange",
@@ -1472,7 +1474,9 @@ export function useLayerPanelCategories({
                         ? `${threat} · ${newfeedsAttacks.length}건`
                         : `공격 지점 ${newfeedsAttacks.length}건 · 유가 민감`;
                     })()
-              : "꺼짐 · 유가 민감 · 이란 국영·공식 · 빨간 점",
+              : labelLanguage === "en"
+                ? "Off · oil-sensitive · Iranian state/official · red dots"
+                : "꺼짐 · 유가 민감 · 이란 국영·공식 · 빨간 점",
             checked: layerPrefs.showNewfeedsIranAttacks,
             onChange: setShowNewfeedsIranAttacks,
             accent: "orange",
