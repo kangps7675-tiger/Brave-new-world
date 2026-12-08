@@ -39,15 +39,17 @@ type Props = {
   onGoToLocation: (lat: number, lng: number) => void;
   /** 「내 배」를 MMSI·선명으로 맞춰 볼 AIS 선박 */
   vessels?: readonly AisVessel[];
+  /** 우측 도크 안 — 띄우는 버튼·고정 좌표 없이 내용만 그린다 */
+  embedded?: boolean;
 };
 
 /** 해역을 고르면 최근 피격·보험료·파고를 묶어 「지나가도 되나」를 한 장으로 답한다. */
-export function SeaRegionPanel({ lang, onGoToLocation, vessels = [] }: Props) {
+export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = false }: Props) {
   const en = lang === "en";
   const stripOpen = useRouteStripOpen();
   const [open, setOpen] = useState(false);
   const [region, setRegion] = useState<SeaRegion>("hormuz");
-  const { loading, brief } = useSeaBrief(region, open, lang);
+  const { loading, brief } = useSeaBrief(region, open || embedded, lang);
   const { fleet, setFleet, statuses, alerts } = useFleetWatch(vessels);
   const [fleetText, setFleetText] = useState("");
   const [notifPerm, setNotifPerm] = useState<string>(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
@@ -129,6 +131,79 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [] }: Props) {
     </div>
   );
 
+  const st = brief ? STANCE[brief.stance] : null;
+
+  const regionNav = (
+    <nav className="flex flex-wrap gap-1 border-b border-sky-300/15 px-2 py-1.5">
+      {SEA_REGIONS.map((r) => (
+        <button
+          key={r}
+          type="button"
+          onClick={() => pick(r)}
+          aria-current={r === region}
+          className={`rounded-sm px-2 py-1 text-micro ${r === region ? "bg-sky-500/35 font-semibold" : "bg-sky-950/40 hover:bg-sky-500/15"}`}
+        >
+          {en ? LABEL_EN[r] : WAR_RISK_REGION_LABEL_KO[r]}
+        </button>
+      ))}
+    </nav>
+  );
+
+  const seaBody = (
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
+      {loading && !brief ? <p className="text-meta text-sky-100/70">{en ? "Loading…" : "불러오는 중…"}</p> : null}
+      {brief && st ? (
+        <>
+          <div className="flex items-center gap-2">
+            <span className={`rounded-sm px-2 py-1 text-caption font-bold ${st.cls}`}>{en ? st.en : st.ko}</span>
+            <span className="text-meta text-sky-100/80">{en ? TREND[brief.trend].en : TREND[brief.trend].ko}</span>
+          </div>
+          {brief.anchorages.length > 0 ? (
+            <ul className="space-y-0.5 text-meta text-sky-50/95">
+              {brief.anchorages.map((a) => (
+                <li key={a.nameKo}>
+                  {en ? a.nameEn : a.nameKo} · {a.n}
+                  {en ? "" : "건"}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <ul className="list-disc space-y-1 pl-4 text-meta leading-snug text-sky-50/95">
+            {brief.reasons.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+            {brief.premium?.url ? (
+              <li>
+                <a href={brief.premium.url} target="_blank" rel="noreferrer" className="underline decoration-sky-300/50">
+                  {en ? "Premium source" : "보험료 출처 보기"}
+                </a>
+              </li>
+            ) : null}
+          </ul>
+          <div>
+            <p className="mb-1 text-micro font-semibold text-sky-200/80">{en ? "What this cannot tell you" : "이 판단이 말해 주지 못하는 것"}</p>
+            <ul className="list-disc space-y-0.5 pl-4 text-micro leading-snug text-sky-100/65">
+              {brief.limits.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+        </>
+      ) : null}
+      <RouteCheckBlock lang={lang} onShowRoute={onGoToLocation} />
+      {fleetBlock}
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="flex w-full flex-col" aria-label={en ? "Sea region check" : "해역 판단"} data-sea-region-panel>
+        {regionNav}
+        {seaBody}
+      </div>
+    );
+  }
+
   if (!open) {
     return (
       <button
@@ -142,7 +217,6 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [] }: Props) {
     );
   }
 
-  const st = brief ? STANCE[brief.stance] : null;
   return (
     <aside
       className={`pointer-events-auto fixed ${stripOpen ? "bottom-[11.5rem]" : "bottom-16"} left-3 flex max-h-[70vh] transition-[bottom] duration-300 motion-reduce:transition-none w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-sky-300/25 bg-[#071422]/95 text-sky-50 shadow-2xl backdrop-blur ${zc("panel")}`}
@@ -155,62 +229,8 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [] }: Props) {
           ×
         </button>
       </header>
-      <nav className="flex flex-wrap gap-1 border-b border-sky-300/15 px-2 py-1.5">
-        {SEA_REGIONS.map((r) => (
-          <button
-            key={r}
-            type="button"
-            onClick={() => pick(r)}
-            aria-current={r === region}
-            className={`rounded-sm px-2 py-1 text-micro ${r === region ? "bg-sky-500/35 font-semibold" : "bg-sky-950/40 hover:bg-sky-500/15"}`}
-          >
-            {en ? LABEL_EN[r] : WAR_RISK_REGION_LABEL_KO[r]}
-          </button>
-        ))}
-      </nav>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
-        {loading && !brief ? <p className="text-meta text-sky-100/70">{en ? "Loading…" : "불러오는 중…"}</p> : null}
-        {brief && st ? (
-          <>
-            <div className="flex items-center gap-2">
-              <span className={`rounded-sm px-2 py-1 text-caption font-bold ${st.cls}`}>{en ? st.en : st.ko}</span>
-              <span className="text-meta text-sky-100/80">{en ? TREND[brief.trend].en : TREND[brief.trend].ko}</span>
-            </div>
-            {brief.anchorages.length > 0 ? (
-              <ul className="space-y-0.5 text-meta text-sky-50/95">
-                {brief.anchorages.map((a) => (
-                  <li key={a.nameKo}>
-                    {en ? a.nameEn : a.nameKo} · {a.n}
-                    {en ? "" : "건"}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <ul className="list-disc space-y-1 pl-4 text-meta leading-snug text-sky-50/95">
-              {brief.reasons.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-              {brief.premium?.url ? (
-                <li>
-                  <a href={brief.premium.url} target="_blank" rel="noreferrer" className="underline decoration-sky-300/50">
-                    {en ? "Premium source" : "보험료 출처 보기"}
-                  </a>
-                </li>
-              ) : null}
-            </ul>
-            <div>
-              <p className="mb-1 text-micro font-semibold text-sky-200/80">{en ? "What this cannot tell you" : "이 판단이 말해 주지 못하는 것"}</p>
-              <ul className="list-disc space-y-0.5 pl-4 text-micro leading-snug text-sky-100/65">
-                {brief.limits.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </div>
-          </>
-        ) : null}
-        <RouteCheckBlock lang={lang} onShowRoute={onGoToLocation} />
-        {fleetBlock}
-      </div>
+      {regionNav}
+      {seaBody}
     </aside>
   );
 }

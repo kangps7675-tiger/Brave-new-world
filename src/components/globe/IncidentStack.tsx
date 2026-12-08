@@ -53,6 +53,8 @@ type Props = {
   onFocusVessel?: (vessel: AisVessel) => void;
   /** 모바일: 처음엔 접힌 채로 하단에 둔다 */
   compact?: boolean;
+  /** 우측 도크 안 — 이름표(제목 줄)는 도크가 들고, 여기서는 내용만 그린다 */
+  embedded?: boolean;
 };
 
 const VERDICT_EN: Record<Verdict, string> = {
@@ -94,9 +96,10 @@ export function IncidentStack({
   onOpenDossier,
   onFocusVessel,
   compact = false,
+  embedded = false,
 }: Props) {
   const en = lang === "en";
-  const [collapsed, setCollapsed] = useState(compact);
+  const [collapsed, setCollapsed] = useState(embedded ? false : compact);
   const [sea, setSea] = useState<StackSea | null>("hormuz");
 
   const presentSeas = useMemo(
@@ -125,32 +128,36 @@ export function IncidentStack({
 
   return (
     <section
-      className={`${DESK_PANEL} flex w-[min(20rem,84vw)] flex-col`}
+      className={
+        embedded ? "flex w-full flex-col" : `${DESK_PANEL} flex w-[min(20rem,84vw)] flex-col`
+      }
       aria-label={en ? "Vessel incident stack" : "선박 사건 스택"}
       data-incident-stack
     >
-      <button
-        type="button"
-        className={`flex w-full items-center justify-between gap-2 bg-amber-500/[0.06] px-2 py-1 text-left transition hover:bg-amber-500/10 ${
-          collapsed ? "" : `border-b ${DESK_HAIRLINE}`
-        }`}
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed((v) => !v)}
-      >
-        <span className={`flex items-center gap-1.5 ${DESK_LABEL}`}>
-          <LiveDot on={items.length > 0} />
-          {en ? "Vessel incidents" : "선박 사건"}
-        </span>
-        <span className={`flex items-center gap-1.5 ${DESK_NUM} text-micro text-amber-200/70`}>
-          {unreadCount > 0 ? (
-            <span className="rounded-sm bg-amber-500 px-1 text-micro font-semibold text-black">
-              {unreadCount}
-            </span>
-          ) : null}
-          {items.length}
-          <span aria-hidden>{collapsed ? "▴" : "▾"}</span>
-        </span>
-      </button>
+      {embedded ? null : (
+        <button
+          type="button"
+          className={`flex w-full items-center justify-between gap-2 bg-amber-500/[0.06] px-2 py-1 text-left transition hover:bg-amber-500/10 ${
+            collapsed ? "" : `border-b ${DESK_HAIRLINE}`
+          }`}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((v) => !v)}
+        >
+          <span className={`flex items-center gap-1.5 ${DESK_LABEL}`}>
+            <LiveDot on={items.length > 0} />
+            {en ? "Vessel incidents" : "선박 사건"}
+          </span>
+          <span className={`flex items-center gap-1.5 ${DESK_NUM} text-micro text-amber-200/70`}>
+            {unreadCount > 0 ? (
+              <span className="rounded-sm bg-amber-500 px-1 text-micro font-semibold text-black">
+                {unreadCount}
+              </span>
+            ) : null}
+            {items.length}
+            <span aria-hidden>{collapsed ? "▴" : "▾"}</span>
+          </span>
+        </button>
+      )}
 
       {collapsed ? null : (
         <>
@@ -208,7 +215,7 @@ export function IncidentStack({
             </p>
           ) : (
             <ul
-              className={`intel-scroll-y ${compact ? "max-h-[45vh]" : "max-h-[min(60vh,30rem)]"} overflow-y-auto font-sans ${en ? "font-en" : ""}`}
+              className={`intel-scroll-y ${compact ? "max-h-[45vh]" : embedded ? "max-h-[min(48vh,26rem)]" : "max-h-[min(60vh,30rem)]"} overflow-y-auto font-sans ${en ? "font-en" : ""}`}
             >
               {groups.flatMap((g) => [
                 g.name ? (

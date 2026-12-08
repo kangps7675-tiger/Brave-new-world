@@ -31,6 +31,8 @@ type Props = {
   counts?: Partial<Record<FeedTabId, number>>;
   /** 펼쳐진 서랍의 내용 */
   renderTab: (id: FeedTabId) => ReactNode;
+  /** 우측 도크 안 — 이름표는 도크가 들고, 여기서는 전선 속보 내용만 그린다 */
+  embedded?: boolean;
 };
 
 /**
@@ -43,6 +45,7 @@ export function FeedDrawer({
   signatures,
   counts,
   renderTab,
+  embedded = false,
 }: Props) {
   const en = lang === "en";
   const [openTab, setOpenTab] = useState<FeedTabId | null>(null);
@@ -53,7 +56,8 @@ export function FeedDrawer({
   }, []);
 
   const tabs = FEED_TABS;
-  const activeTab = openTab;
+  /** 도크 안에서는 펼친 상태로 시작한다 — 칸을 여는 것 자체가 펼치기다 */
+  const activeTab = embedded ? tabs[0].id : openTab;
 
   /** 열려 있는 서랍은 보고 있는 중이니 새 내용이 와도 점을 찍지 않는다 */
   const activeSig = activeTab ? signatures[activeTab] ?? null : null;
@@ -66,6 +70,18 @@ export function FeedDrawer({
       return next;
     });
   }, [activeTab, activeSig]);
+
+  if (embedded) {
+    return (
+      <div
+        className="intel-scroll-y max-h-[min(52vh,28rem)] overflow-y-auto"
+        aria-label={en ? "Feeds" : "피드 서랍"}
+        data-feed-drawer
+      >
+        {renderTab(tabs[0].id)}
+      </div>
+    );
+  }
 
   return (
     <section

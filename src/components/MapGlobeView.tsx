@@ -2752,7 +2752,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   displayKind === "casualty-skull"
                     ? ([0, 30] as [number, number])
                     : displayKind === "situation-callout"
-                      ? ([-12, -42] as [number, number])
+                      ? ([-8, -16] as [number, number])
                       : displayKind === "news-stream-neon" ||
                           displayKind === "ukraine-gdelt-neon" ||
                           displayKind === "telegram-neon"
