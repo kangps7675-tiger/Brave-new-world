@@ -1414,12 +1414,13 @@ function EconomyGenreChipBar({
 
 function FlyToMapButton({
   onClick,
-  label = "지도보러가기",
+  label,
 }: {
   onClick: () => void;
   label?: string;
 }) {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
+  const buttonLabel = label ?? (lang === "en" ? "View on map" : "지도보러가기");
   return (
     <HoverHint
       placement="top"
@@ -1435,7 +1436,7 @@ function FlyToMapButton({
         }}
         className="shrink-0 rounded-lg border border-sky-400/25 bg-sky-950/40 px-2 py-1 text-micro font-medium text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-900/50"
       >
-        {label}
+        {buttonLabel}
       </button>
     </HoverHint>
   );
@@ -2113,7 +2114,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                     onClick={onOpenTrust}
                     className="text-micro font-medium text-sky-200/80 underline-offset-2 transition hover:text-sky-100 hover:underline"
                   >
-                    등급이란?
+                    {lang === "en" ? "What are tiers?" : "등급이란?"}
                   </button>
                 ) : null}
                 <HoverHint
@@ -2289,14 +2290,12 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                       if (!target) return null;
                       return (
                         <FlyToMapButton
-                          label="지도보러가기"
                           onClick={() => onFlyToMap(target)}
                         />
                       );
                     }
                     return (
                       <FlyToMapButton
-                        label="지도보러가기"
                         onClick={() => flyToTheater(hero!.theater)}
                       />
                     );

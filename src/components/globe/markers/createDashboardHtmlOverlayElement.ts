@@ -168,7 +168,10 @@ export function createDashboardHtmlOverlayElement(
         onHover: deps.setHoveredCarrier,
         onClick: deps.handleCarrierSelect,
       },
-      { labelOffsetY: deps.usCarrierLabelOffsets.get(item.id) ?? 0 },
+      {
+        labelOffsetY: deps.usCarrierLabelOffsets.get(item.id) ?? 0,
+        lang: deps.labelLanguage === "en" ? "en" : "ko",
+      },
     );
   }
   if (item.displayKind === "recon-sat-html") {

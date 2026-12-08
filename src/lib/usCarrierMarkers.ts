@@ -1,5 +1,9 @@
 import type { UsCarrier } from "@/data/usCarriers";
-import { US_CARRIER_STATUS_COLORS, US_CARRIER_STATUS_LABELS } from "@/data/usCarriers";
+import {
+  US_CARRIER_STATUS_COLORS,
+  US_CARRIER_STATUS_LABELS,
+  US_CARRIER_STATUS_LABELS_EN,
+} from "@/data/usCarriers";
 import { CARRIER_MARKER_ICON_SIZE } from "@/data/usCarrierDeckSilhouette";
 import { AIS_WARSHIP_POINT } from "@/lib/aisVesselClass";
 import { isLightTone } from "@/lib/basemapTone";
@@ -46,8 +50,9 @@ export function createUsCarrierBadge(
     onHover: (carrier: UsCarrier | null) => void;
     onClick: (carrier: UsCarrier) => void;
   },
-  options?: { labelOffsetY?: number },
+  options?: { labelOffsetY?: number; lang?: "ko" | "en" },
 ): HTMLElement {
+  const en = options?.lang === "en";
   const color = US_CARRIER_STATUS_COLORS[carrier.status];
   const deployed = isOperationalCarrier(carrier);
   const stackOffsetY = options?.labelOffsetY ?? 0;
@@ -70,7 +75,7 @@ export function createUsCarrierBadge(
     .join(" ");
   inner.setAttribute("role", "img");
   inner.setAttribute("aria-label", `${carrier.name} (${carrier.hull})`);
-  inner.title = `${carrier.name} · ${carrier.hull}\n${US_CARRIER_STATUS_LABELS[carrier.status]} · ${carrier.location}`;
+  inner.title = `${carrier.name} · ${carrier.hull}\n${(en ? US_CARRIER_STATUS_LABELS_EN : US_CARRIER_STATUS_LABELS)[carrier.status]} · ${en ? carrier.location.replace(/^AIS 실시간/, "Live AIS") : carrier.location}`;
 
   inner.style.display = "flex";
   inner.style.flexDirection = "column";
@@ -103,7 +108,7 @@ export function createUsCarrierBadge(
 
   const statusBadge = deployed ? document.createElement("span") : null;
   if (statusBadge) {
-    statusBadge.textContent = "작전중";
+    statusBadge.textContent = en ? "On ops" : "작전중";
     statusBadge.className = "carrier-status-badge";
     statusBadge.style.display = "block";
     statusBadge.style.marginTop = "1px";

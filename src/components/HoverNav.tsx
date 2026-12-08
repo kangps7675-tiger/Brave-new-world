@@ -8,6 +8,9 @@ import {
   selectionForArms,
   selectionForClaim,
   selectionForHubNetwork,
+  hubLabelOf,
+  allyLabelOf,
+  claimTextOf,
   selectionForDisputesOverview,
   type HubDefinition,
 } from "@/data/hubNav";
@@ -21,6 +24,7 @@ import {
 } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { HUB_CLAIMS_HEADING, HUB_NETWORK_DESC, HUB_NETWORK_SUFFIX } from "@/data/hubNavEn";
 import { t } from "@/lib/uiStrings";
 import { getViewerChrome } from "@/lib/viewerChrome";
 import type { ViewerMode } from "@/lib/viewPackages";
@@ -313,7 +317,11 @@ export function HoverNav({
                   setOpenHubId(null);
                 }
               }}
-              placeholder={chrome.searchPlaceholder}
+              placeholder={
+                labelLanguage === "en" && chrome.searchPlaceholder === "지명 · 국가 · 분쟁 · 기사"
+                  ? "Place · country · conflict · article"
+                  : chrome.searchPlaceholder
+              }
               autoComplete="off"
               spellCheck={false}
               className={`min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:opacity-35 sm:text-sm ${
@@ -368,9 +376,9 @@ export function HoverNav({
               <>
                 <button
                   type="button"
-                  aria-label="영토분쟁 아카이브"
-                  title="영토분쟁"
-                  onClick={() => handleHubNavigate(selectionForDisputesOverview())}
+                  aria-label={labelLanguage === "en" ? "Territorial disputes archive" : "영토분쟁 아카이브"}
+                  title={labelLanguage === "en" ? "Territorial disputes" : "영토분쟁"}
+                  onClick={() => handleHubNavigate(selectionForDisputesOverview(labelLanguage))}
                   className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-rose-300/30 bg-rose-500/15 px-1.5 text-meta font-medium text-rose-50 transition hover:border-rose-200/45 hover:bg-rose-500/25 sm:text-xs"
                 >
                   <span className="hidden xs:inline sm:inline">
@@ -402,8 +410,8 @@ export function HoverNav({
                 <button
                   type="button"
                   aria-expanded={hubMenuOpen}
-                  aria-label="허브 메뉴"
-                  title="허브"
+                  aria-label={labelLanguage === "en" ? "Hub menu" : "허브 메뉴"}
+                  title={labelLanguage === "en" ? "Hubs" : "허브"}
                   onClick={() => {
                     setHubMenuOpen((v) => !v);
                     setOpenHubId(null);
@@ -812,7 +820,7 @@ function HubDropdown({
             style={{ background: hub.color }}
             aria-hidden
           />
-          <span className="truncate font-medium">{hub.label}</span>
+          <span className="truncate font-medium">{hubLabelOf(hub, labelLanguage)}</span>
         </span>
         <ChevronDown className={`shrink-0 opacity-50 transition ${open ? "rotate-180" : ""}`} />
       </button>
@@ -825,11 +833,11 @@ function HubDropdown({
         <div className="space-y-0.5 rounded-xl border border-sky-200/10 bg-[#0c1a30]/75 py-1.5 pl-2 pr-1.5">
           <button
             type="button"
-            onClick={() => onNavigate(selectionForHubNetwork(hub))}
+            onClick={() => onNavigate(selectionForHubNetwork(hub, labelLanguage))}
             className="w-full rounded-lg px-2.5 py-2 text-left text-xs text-sky-50 transition hover:bg-sky-400/10"
           >
-            <span className="font-medium">{hub.label} · 국경 · 우군 관계망</span>
-            <span className="mt-0.5 block text-micro leading-4 text-sky-100/45">{hub.description}</span>
+            <span className="font-medium">{hubLabelOf(hub, labelLanguage)} · {HUB_NETWORK_SUFFIX[labelLanguage]}</span>
+            <span className="mt-0.5 block text-micro leading-4 text-sky-100/45">{HUB_NETWORK_DESC[labelLanguage]}</span>
           </button>
 
           <p className="mt-1.5 px-2 text-micro uppercase tracking-[0.18em] text-sky-200/45">
@@ -840,27 +848,27 @@ function HubDropdown({
               <button
                 key={ally.code}
                 type="button"
-                onClick={() => onNavigate(selectionForAlly(hub, ally))}
+                onClick={() => onNavigate(selectionForAlly(hub, ally, labelLanguage))}
                 className="block w-full rounded-md px-2.5 py-1.5 text-left text-meta text-sky-100/90 transition hover:bg-white/5"
               >
-                {ally.nameKo}
+                {allyLabelOf(ally, labelLanguage)}
               </button>
             ))}
           </div>
 
           <p className="mt-1.5 px-2 text-micro uppercase tracking-[0.18em] text-sky-200/45">
-            영유권 주장 및 영향
+            {HUB_CLAIMS_HEADING[labelLanguage]}
           </p>
           <div className="mt-0.5 space-y-0.5">
             {hub.claims.map((claim) => (
               <button
                 key={claim.id}
                 type="button"
-                onClick={() => onNavigate(selectionForClaim(hub, claim))}
+                onClick={() => onNavigate(selectionForClaim(hub, claim, labelLanguage))}
                 className="block w-full rounded-md px-2.5 py-1.5 text-left text-meta transition hover:bg-white/5"
               >
-                <span className="text-sky-50/95">{claim.label}</span>
-                <span className="mt-0.5 block text-micro leading-4 text-sky-100/40">{claim.description}</span>
+                <span className="text-sky-50/95">{claimTextOf(claim, labelLanguage).label}</span>
+                <span className="mt-0.5 block text-micro leading-4 text-sky-100/40">{claimTextOf(claim, labelLanguage).description}</span>
               </button>
             ))}
           </div>
@@ -869,7 +877,7 @@ function HubDropdown({
             {SIPRI_ARMS_LENS_ENABLED ? (
               <button
                 type="button"
-                onClick={() => onNavigate(selectionForArms(hub))}
+                onClick={() => onNavigate(selectionForArms(hub, labelLanguage))}
                 className="rounded-md px-2.5 py-2 text-left text-meta text-orange-100/90 transition hover:bg-orange-400/10"
               >
                 무기거래 (SIPRI)
@@ -877,7 +885,7 @@ function HubDropdown({
             ) : null}
             <button
               type="button"
-              onClick={() => onNavigate(selectionForDisputesOverview())}
+              onClick={() => onNavigate(selectionForDisputesOverview(labelLanguage))}
               className="rounded-md px-2.5 py-2 text-left text-meta text-rose-100/90 transition hover:bg-rose-400/10"
             >
               영토분쟁 아카이브

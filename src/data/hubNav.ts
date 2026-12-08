@@ -6,6 +6,8 @@ import {
 } from "@/data/axisNetwork";
 import type { NavSelection, NavSubItem, RegionBBox } from "@/data/navRegions";
 import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import { CLAIM_EN, HUB_LABEL_EN, HUB_NETWORK_DESC } from "@/data/hubNavEn";
 
 export type HubFocusMode =
   | "network"
@@ -325,14 +327,30 @@ export function parseHubNavId(id: string): {
   return { hubId: null, focusMode: null };
 }
 
-export function selectionForHubNetwork(hub: HubDefinition): NavSelection {
+export function hubLabelOf(hub: HubDefinition, lang: LabelLanguage = "ko"): string {
+  return lang === "en" ? (HUB_LABEL_EN[hub.id] ?? hub.label) : hub.label;
+}
+
+export function allyLabelOf(ally: HubAlly, lang: LabelLanguage = "ko"): string {
+  return lang === "en" ? ally.nameEn : ally.nameKo;
+}
+
+export function claimTextOf(
+  claim: HubClaim,
+  lang: LabelLanguage = "ko",
+): { label: string; description: string } {
+  const en = lang === "en" ? CLAIM_EN[claim.id] : undefined;
+  return en ?? { label: claim.label, description: claim.description };
+}
+
+export function selectionForHubNetwork(hub: HubDefinition, lang: LabelLanguage = "ko"): NavSelection {
   return {
     id: hub.id,
-    label: hub.label,
+    label: hubLabelOf(hub, lang),
     lat: hub.lat,
     lng: hub.lng,
     altitude: hub.altitude,
-    description: hub.description,
+    description: lang === "en" ? HUB_NETWORK_DESC.en : hub.description,
     bbox: hub.bbox,
     actorCountries: [hub.iso, ...hub.allies.map((a) => a.code)],
     groupId: "axis-hubs",
@@ -341,14 +359,17 @@ export function selectionForHubNetwork(hub: HubDefinition): NavSelection {
   };
 }
 
-export function selectionForAlly(hub: HubDefinition, ally: HubAlly): NavSelection {
+export function selectionForAlly(hub: HubDefinition, ally: HubAlly, lang: LabelLanguage = "ko"): NavSelection {
   return {
     id: `ally-${hub.hubId.toLowerCase()}-${ally.code.toLowerCase()}`,
-    label: ally.nameKo,
+    label: allyLabelOf(ally, lang),
     lat: ally.lat,
     lng: ally.lng,
     altitude: 1.1,
-    description: `${hub.label} 우군 · ${ally.nameKo}`,
+    description:
+      lang === "en"
+        ? `${hubLabelOf(hub, lang)} ally · ${ally.nameEn}`
+        : `${hub.label} 우군 · ${ally.nameKo}`,
     bbox: {
       minLat: Math.min(hub.lat, ally.lat) - 8,
       maxLat: Math.max(hub.lat, ally.lat) + 8,
@@ -357,46 +378,47 @@ export function selectionForAlly(hub: HubDefinition, ally: HubAlly): NavSelectio
     },
     actorCountries: [hub.iso, ally.code],
     groupId: "axis-hubs",
-    parentLabel: hub.label,
+    parentLabel: hubLabelOf(hub, lang),
     hubId: hub.hubId,
     focusMode: "ally",
     allyCode: ally.code,
   };
 }
 
-export function selectionForClaim(hub: HubDefinition, claim: HubClaim): NavSelection {
+export function selectionForClaim(hub: HubDefinition, claim: HubClaim, lang: LabelLanguage = "ko"): NavSelection {
+  const text = claimTextOf(claim, lang);
   return {
     id: claim.id,
-    label: claim.label,
+    label: text.label,
     lat: claim.lat,
     lng: claim.lng,
     altitude: claim.altitude,
-    description: claim.description,
+    description: text.description,
     bbox: claim.bbox,
     actorCountries: [hub.iso],
     groupId: "axis-hubs",
-    parentLabel: hub.label,
+    parentLabel: hubLabelOf(hub, lang),
     hubId: hub.hubId,
     focusMode: "claim",
     claimId: claim.id,
   };
 }
 
-export function selectionForArms(hub: HubDefinition): NavSelection {
+export function selectionForArms(hub: HubDefinition, lang: LabelLanguage = "ko"): NavSelection {
   if (!SIPRI_ARMS_LENS_ENABLED) {
-    return selectionForHubNetwork(hub);
+    return selectionForHubNetwork(hub, lang);
   }
   return {
     id: `hub-${hub.hubId.toLowerCase()}-arms`,
-    label: `${hub.label} · 무기거래`,
+    label: lang === "en" ? `${hubLabelOf(hub, lang)} · arms trade` : `${hub.label} · 무기거래`,
     lat: hub.lat,
     lng: hub.lng,
     altitude: hub.altitude,
-    description: "SIPRI 재래식 무기 이전 (축 관련)",
+    description: lang === "en" ? "SIPRI conventional arms transfers (axis-related)" : "SIPRI 재래식 무기 이전 (축 관련)",
     bbox: hub.bbox,
     actorCountries: [hub.iso, ...hub.allies.map((a) => a.code)],
     groupId: "axis-hubs",
-    parentLabel: hub.label,
+    parentLabel: hubLabelOf(hub, lang),
     hubId: hub.hubId,
     focusMode: "arms",
   };
@@ -435,15 +457,17 @@ export function selectionForRegimeOverview(): NavSelection {
 }
 
 /** 상단 nav의 영토분쟁 통합 진입점 — 진영 내부 + 국경·화약고 포괄 아카이브 */
-export function selectionForDisputesOverview(): NavSelection {
+export function selectionForDisputesOverview(lang: LabelLanguage = "ko"): NavSelection {
   return {
     id: "territorial-disputes-overview",
-    label: "영토분쟁",
+    label: lang === "en" ? "Territorial disputes" : "영토분쟁",
     lat: 20,
     lng: 70,
     altitude: 2.3,
     description:
-      "진영 내부 충돌·국경 화약고·오늘날 핫스팟을 하나의 포괄 아카이브로",
+      lang === "en"
+        ? "Intra-bloc conflicts, border flashpoints and today's hotspots in one archive"
+        : "진영 내부 충돌·국경 화약고·오늘날 핫스팟을 하나의 포괄 아카이브로",
     bbox: { minLat: -20, maxLat: 70, minLng: -20, maxLng: 145 },
     groupId: "axis-hubs",
     focusMode: "disputes",
