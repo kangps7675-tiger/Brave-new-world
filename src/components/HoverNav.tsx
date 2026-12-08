@@ -888,7 +888,7 @@ function HubDropdown({
               onClick={() => onNavigate(selectionForDisputesOverview(labelLanguage))}
               className="rounded-md px-2.5 py-2 text-left text-meta text-rose-100/90 transition hover:bg-rose-400/10"
             >
-              영토분쟁 아카이브
+              {labelLanguage === "en" ? "Territorial disputes archive" : "영토분쟁 아카이브"}
             </button>
           </div>
         </div>

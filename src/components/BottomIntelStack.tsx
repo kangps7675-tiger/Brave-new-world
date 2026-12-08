@@ -2632,12 +2632,10 @@ function NewsRow({
           ) : null}
           {showEconomyFly && economyFly ? (
             <FlyToMapButton
-              label="지도보러가기"
               onClick={() => onFlyToMap?.(economyFly)}
             />
           ) : showConflictFly ? (
             <FlyToMapButton
-              label="지도보러가기"
               onClick={() => onFlyToTheater?.(item.theater)}
             />
           ) : null}
