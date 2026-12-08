@@ -1478,3 +1478,32 @@ export const marineWeather = sqliteTable(
 );
 
 export type MarineWeatherDbRow = typeof marineWeather.$inferSelect;
+
+/**
+ * 사안 하단 토론 — 댓글·답글 (`drizzle/0048_case_comments.sql`).
+ * 답글은 parent_id 한 단계만. 지운 글은 행을 지우지 않고 deleted_at만 채운다.
+ * 브라우저 토큰·접속 IP는 원문 대신 해시만 남긴다.
+ */
+export const caseComments = sqliteTable(
+  "case_comments",
+  {
+    id: text("id").primaryKey(),
+    caseId: text("case_id").notNull(),
+    parentId: text("parent_id"),
+    nickname: text("nickname").notNull(),
+    body: text("body").notNull(),
+    clientTokenHash: text("client_token_hash").notNull(),
+    clientIpHash: text("client_ip_hash").notNull(),
+    createdAt: text("created_at").notNull(),
+    deletedAt: text("deleted_at"),
+  },
+  (t) => ({
+    caseIdx: index("idx_case_comments_case").on(t.caseId, t.createdAt),
+    parentIdx: index("idx_case_comments_parent").on(t.parentId, t.createdAt),
+    tokenIdx: index("idx_case_comments_token").on(t.clientTokenHash, t.createdAt),
+    ipIdx: index("idx_case_comments_ip").on(t.clientIpHash, t.createdAt),
+  }),
+);
+
+export type CaseCommentDbRow = typeof caseComments.$inferSelect;
+export type NewCaseCommentDbRow = typeof caseComments.$inferInsert;
