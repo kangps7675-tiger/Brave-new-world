@@ -127,6 +127,7 @@ import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { LANDING_LANG_EVENT, readLandingLanguageChoice } from "@/lib/landingLanguage";
 import { IncidentStack } from "@/components/globe/IncidentStack";
 import { EventDock } from "@/components/globe/EventDock";
+import { RightDock } from "@/components/globe/RightDock";
 import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
 import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { FeedDrawer } from "@/components/globe/FeedDrawer";
@@ -578,6 +579,14 @@ const DAILY_RANK_PANEL_KEY = "cv-daily-rank-panel-open";
  * 콜아웃 위에 머무는 동안에는 타이머를 멈춘다.
  */
 const HOVER_CALLOUT_CLOSE_MS = 1200;
+
+/**
+ * 우측 도크(위치 추적·도크)가 시작하는 높이.
+ * 상단 바(검색·시계)의 실제 높이와 우상단 지표 칩이 재어 둔 하단 중 더 낮은 쪽 아래에서 시작한다.
+ * 예전엔 `--mode-index-chip-bottom`만 봐서, 칩이 숨겨져 0px이 되면 시계 위로 올라탔다(2026-12-08).
+ */
+const CHROME_DOCK_TOP =
+  "calc(max(var(--hover-nav-base-height, 0px), var(--mode-index-chip-bottom, 0px), 3.25rem) + 0.5rem)";
 
 
 export function GlobeDashboard({
@@ -3446,6 +3455,16 @@ export function GlobeDashboard({
     layerLodTierRef.current = nextTier;
     return globeLodFromTier(nextTier, labelLanguage === "en" ? "en" : "ko");
   }, [layerAltitude, labelLanguage]);
+
+  /**
+   * 지도 위 상황 콜아웃 — 줌아웃 기본 화면에서는 이름표만 두고,
+   * 지도를 지역 단위로 당기면 설명까지 펼친다(globals.css).
+   * 마커 DOM을 다시 만들지 않도록 documentElement에 표시만 바꿔 둔다.
+   */
+  useEffect(() => {
+    const detail = globeLod.tier !== "global" && globeLod.tier !== "continent";
+    document.documentElement.dataset.calloutDetail = detail ? "on" : "off";
+  }, [globeLod.tier]);
 
   const {
     polygons: gpsJamPolygons,
@@ -6864,6 +6883,8 @@ export function GlobeDashboard({
         {/*
           우측 지도 컨트롤 — 수신함이 열려 있을 때는 숨기지 않고 수신함 폭만큼 왼쪽으로 비켜 준다.
           (풀스크린 사건 파일이 열릴 때만 기존처럼 화면 밖으로 물러난다)
+          위쪽은 상단 바(검색·시계) 아래에서 시작한다 — 예전엔 --mode-index-chip-bottom이 0일 때
+          0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
         */}
         <div
           className={`pointer-events-none fixed ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : `right-3 flex flex-col gap-2 ${!landingCurtainActive && deskInboxOpen && deskOpenId == null ? "max-lg:translate-x-[calc(100%+1.5rem)] max-lg:opacity-0 max-lg:[&_*]:!pointer-events-none lg:-translate-x-[23.75rem]" : ""}`} ${zc("mapControl")} ${
@@ -6877,8 +6898,8 @@ export function GlobeDashboard({
                   maxHeight: "calc(100dvh - 5rem)",
                 }
               : {
-                  top: "calc(var(--mode-index-chip-bottom, 4rem) + 0.75rem)",
-                  maxHeight: "calc(100vh - var(--mode-index-chip-bottom, 4rem) - 1.5rem)",
+                  top: CHROME_DOCK_TOP,
+                  bottom: "0.75rem",
                 }
           }
         >
@@ -6896,6 +6917,10 @@ export function GlobeDashboard({
               }}
             />
           ) : null}
+          {/*
+            위치 추적 — 시계 아래에서 시작한다(도크 시작선). 예전엔 상단 바 위로 올라타
+            로컬 시각 숫자를 가림(2026-12-08).
+          */}
           <TrackingToggles
             lang={labelLanguage}
             vesselsOn={showAis}
@@ -6910,55 +6935,121 @@ export function GlobeDashboard({
               togglePref("showAirports", next);
             }}
           />
-          {isPhoneUi ? null : (
-            <SeaRegionPanel lang={labelLanguage} vessels={aisVessels} onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.2)} />
-          )}
-          <LiveuaFlashToast lang={labelLanguage} event={breaking.toast} onDismiss={breaking.dismissToast} />
-          <EventDock
-            compact={isPhoneUi}
-            lang={labelLanguage}
-            shipItems={incidentStackItems}
-            liveuaEvents={liveuaEvents}
-            newsPool={deskNewsPool}
-            onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.5)}
-            onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
-            onOpenDossier={(id) => selectDeskItem(id)}
-          />
-          <IncidentStack
-            compact
-            lang={labelLanguage}
-            items={incidentStackItems}
-            readIds={liveuaReadIds}
-            unreadCount={stackUnread}
-            selectedId={stackSelectedId}
-            onSelect={(id) => {
-              setStackSelectedId(id);
-              const picked = incidentStackItems.find((x) => x.id === id);
-              if (picked?.source === "liveua") markLiveuaRead(picked.id);
-              // 한 건을 누르면 큰 양피지로 (일반 속보와 같은 방식)
-              if (picked) setStackParchmentId(picked.id);
-              // 사건을 누르면 바로 그 좌표로 — 지도 이동 버튼을 따로 누르지 않아도 된다
-              if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
-                unifiedFlyTo(picked.lat, picked.lng, 0.5);
-              }
-            }}
-            onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
-            onMarkAllRead={markAllLiveuaRead}
-            onOpenDossier={(id) => selectDeskItem(id)}
-            onGoToLocation={(it) => {
-              unifiedFlyTo(it.lat, it.lng, 0.5);
-            }}
-          />
-          <WarRiskStrip lang={labelLanguage} compact={isPhoneUi} />
-          {feedDrawerActive ? (
-            <FeedDrawer
+          {/* 사건이 뜨면 한 장만 크게 — 도크와 같은 기둥에 두되 높이를 다투지 않게 위에 둔다 */}
+          <div className="min-h-0 overflow-y-auto">
+            <EventDock
+              compact={isPhoneUi}
               lang={labelLanguage}
-              signatures={feedSignatures}
-              counts={feedCounts}
-              renderTab={renderFeedTab}
+              shipItems={incidentStackItems}
+              liveuaEvents={liveuaEvents}
+              newsPool={deskNewsPool}
+              onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.5)}
+              onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
+              onOpenDossier={(id) => selectDeskItem(id)}
             />
-          ) : null}
+          </div>
+          {/*
+            우측 도크 — 선박 사건·전쟁위험 보험료·해역 판단·전선 속보를 한 상자에 묶는다.
+            예전엔 네 위젯이 저마다 fixed로 떠서 서로 글자를 가렸다(2026-12-08).
+            이름표는 늘 보이고, 펼쳐지는 칸은 한 번에 하나.
+          */}
+          <RightDock
+            lang={labelLanguage}
+            compact={isPhoneUi}
+            entries={[
+              {
+                id: "stack",
+                label: labelLanguage === "en" ? "Ships" : "선박 사건",
+                title:
+                  labelLanguage === "en"
+                    ? `Vessel incidents · ${incidentStackItems.length}`
+                    : `선박 사건 · ${incidentStackItems.length}건`,
+                count: stackUnread > 0 ? stackUnread : incidentStackItems.length,
+                content: (
+                  <IncidentStack
+                    embedded
+                    lang={labelLanguage}
+                    items={incidentStackItems}
+                    readIds={liveuaReadIds}
+                    unreadCount={stackUnread}
+                    selectedId={stackSelectedId}
+                    onSelect={(id) => {
+                      setStackSelectedId(id);
+                      const picked = incidentStackItems.find((x) => x.id === id);
+                      if (picked?.source === "liveua") markLiveuaRead(picked.id);
+                      // 한 건을 누르면 큰 양피지로 (일반 속보와 같은 방식)
+                      if (picked) setStackParchmentId(picked.id);
+                      // 사건을 누르면 바로 그 좌표로 — 지도 이동 버튼을 따로 누르지 않아도 된다
+                      if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
+                        unifiedFlyTo(picked.lat, picked.lng, 0.5);
+                      }
+                    }}
+                    onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
+                    onMarkAllRead={markAllLiveuaRead}
+                    onOpenDossier={(id) => selectDeskItem(id)}
+                    onGoToLocation={(it) => {
+                      unifiedFlyTo(it.lat, it.lng, 0.5);
+                    }}
+                  />
+                ),
+              },
+              {
+                id: "war-risk",
+                label: labelLanguage === "en" ? "Insurance" : "보험료",
+                title:
+                  labelLanguage === "en"
+                    ? "War-risk premium · as reported"
+                    : "전쟁위험 보험료 · 보도 기준",
+                content: <WarRiskStrip lang={labelLanguage} compact={isPhoneUi} flush />,
+              },
+              ...(isPhoneUi
+                ? []
+                : [
+                    {
+                      id: "sea",
+                      label: labelLanguage === "en" ? "Sea check" : "해역 판단",
+                      title:
+                        labelLanguage === "en"
+                          ? "Is this sea passable now?"
+                          : "이 바다, 지금 지나다닐 만한가",
+                      content: (
+                        <SeaRegionPanel
+                          embedded
+                          lang={labelLanguage}
+                          vessels={aisVessels}
+                          onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.2)}
+                        />
+                      ),
+                    },
+                  ]),
+              ...(feedDrawerActive
+                ? [
+                    {
+                      id: "front",
+                      label: labelLanguage === "en" ? "Front news" : "전선 속보",
+                      title: labelLanguage === "en" ? "Front-line feed" : "전선 속보 피드",
+                      count: feedCounts.front ?? 0,
+                      content: (
+                        <FeedDrawer
+                          embedded
+                          lang={labelLanguage}
+                          signatures={feedSignatures}
+                          counts={feedCounts}
+                          renderTab={renderFeedTab}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
+
+        {/*
+          새 속보 토스트 — 화면 기준 fixed라 변형(translate)이 걸린 도크 컬럼 안에 두면
+          컬럼 폭 기준으로 작아진다. 도크 밖으로 뺐다.
+        */}
+        <LiveuaFlashToast lang={labelLanguage} event={breaking.toast} onDismiss={breaking.dismissToast} />
 
 
 

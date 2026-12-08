@@ -6,7 +6,7 @@ import { airportSvg, portSvg } from "@/lib/infraStaticMarkers";
 import { SITUATION_CALLOUT_ACCENT } from "@/data/situationCalloutTypes";
 import { createWarCasualtyOverlayElement } from "@/lib/warCasualtyOverlay";
 import { createNuclearStockpileElement } from "@/lib/nuclearStockpiles";
-import { docLang, escapeHtml } from "@/components/globe/formatters";
+import { docLang } from "@/components/globe/formatters";
 import type {
   CasualtySkullHtmlMarker,
   NewsInsightCalloutMarker,
@@ -157,14 +157,9 @@ export function createSituationCalloutBadge(callout: SituationCalloutMarker): HT
 
   const el = document.createElement("div");
   el.className = "situation-callout";
-  el.style.maxWidth = "200px";
-  el.style.padding = "6px 8px";
-  el.style.borderRadius = "4px";
-  el.style.border = `1px solid ${accent.border}`;
-  el.style.background = accent.bg;
-  el.style.color = "#e2e8f0";
-  el.style.fontSize = "11px";
-  el.style.lineHeight = "1.35";
+  el.style.display = "flex";
+  el.style.flexDirection = "column";
+  el.style.alignItems = "center";
   // Marker.offset이 위로 띄움 — CSS는 앵커만 맞춤 (사망자·네온과 한 덩어리로 안 보이게)
   el.style.transform = "translate(-50%, -100%)";
   el.style.opacity = "1";
@@ -172,10 +167,74 @@ export function createSituationCalloutBadge(callout: SituationCalloutMarker): HT
   el.style.userSelect = "none";
   el.style.cursor = "default";
   el.style.zIndex = "4";
-  el.style.boxShadow = "0 4px 14px rgba(0,0,0,0.35)";
-  el.innerHTML = `<div style="font-weight:700;color:${accent.title};margin-bottom:2px">${escapeHtml(
-    callout.title,
-  )}</div><div style="opacity:0.92">${escapeHtml(callout.body)}</div>`;
+
+  /*
+   * 작은 이름표(칩) 하나. 기본 줌에서는 설명을 펼치지 않는다 —
+   * 큰 상자가 여러 개 지도 위에 동시에 열려 마커를 가리던 문제(2026-12-08).
+   * 설명은 마우스를 올리거나 지도를 일정 이상 당겼을 때만 펼쳐진다(globals.css).
+   * 이 칩만 pointer-events:auto — 휠 줌·드래그는 그대로 지도로 간다.
+   */
+  const chip = document.createElement("div");
+  chip.className = "situation-callout__chip";
+  chip.style.cssText = [
+    "display:flex",
+    "align-items:center",
+    "gap:4px",
+    "max-width:190px",
+    "padding:1px 7px",
+    "border-radius:999px",
+    `border:1px solid ${accent.border}`,
+    `background:${accent.bg}`,
+    `color:${accent.title}`,
+    "font-size:10.5px",
+    "font-weight:600",
+    "line-height:1.5",
+    "box-shadow:0 2px 8px rgba(0,0,0,0.4)",
+    "backdrop-filter:blur(2px)",
+    "pointer-events:auto",
+  ].join(";");
+
+  const dot = document.createElement("span");
+  dot.style.cssText = [
+    "width:5px",
+    "height:5px",
+    "border-radius:999px",
+    "flex:0 0 auto",
+    `background:${accent.title}`,
+  ].join(";");
+
+  const label = document.createElement("span");
+  label.style.cssText =
+    "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0.01em";
+  label.textContent = callout.title;
+
+  chip.appendChild(dot);
+  chip.appendChild(label);
+
+  // 설명 말풍선 — 접힌 채로 DOM에 두고 CSS로만 편다 (마커 DOM 재생성 없이)
+  const body = document.createElement("div");
+  body.className = "situation-callout__body";
+  body.style.cssText = [
+    "position:absolute",
+    "bottom:calc(100% + 5px)",
+    "left:50%",
+    "transform:translateX(-50%)",
+    "width:200px",
+    "max-width:200px",
+    "padding:6px 8px",
+    "border-radius:4px",
+    `border:1px solid ${accent.border}`,
+    `background:${accent.bg}`,
+    "color:#e2e8f0",
+    "font-size:11px",
+    "line-height:1.35",
+    "box-shadow:0 6px 16px rgba(0,0,0,0.45)",
+    "pointer-events:none",
+  ].join(";");
+  body.textContent = callout.body;
+
+  el.appendChild(chip);
+  el.appendChild(body);
   return el;
 }
 

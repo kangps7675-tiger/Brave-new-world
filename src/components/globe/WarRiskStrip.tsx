@@ -26,7 +26,16 @@ const ARROW_CLASS: Record<string, string> = {
 
 const latestPerRegion = latestRegionQuotes;
 
-export function WarRiskStrip({ lang, compact = false }: { lang: LabelLanguage; compact?: boolean }) {
+export function WarRiskStrip({
+  lang,
+  compact = false,
+  flush = false,
+}: {
+  lang: LabelLanguage;
+  compact?: boolean;
+  /** 우측 도크 안 — 테두리·배경은 도크 것이므로 카드 틀을 벗긴다 */
+  flush?: boolean;
+}) {
   const en = lang === "en";
   const [quotes, setQuotes] = useState<Quote[] | null>(null);
 
@@ -52,7 +61,9 @@ export function WarRiskStrip({ lang, compact = false }: { lang: LabelLanguage; c
   return (
     <section
       aria-label={en ? "War-risk insurance as reported" : "보도 기준 전쟁위험 보험료"}
-      className={`${DESK_PANEL} w-[min(20rem,84vw)] self-end ${compact ? "text-micro" : ""}`}
+      className={`${
+        flush ? "w-full" : `${DESK_PANEL} w-[min(20rem,84vw)] self-end`
+      } ${compact ? "text-micro" : ""}`}
     >
       <DeskPanelHeader
         label={en ? "War-risk premium · reported" : "전쟁위험 보험료 · 보도 기준"}

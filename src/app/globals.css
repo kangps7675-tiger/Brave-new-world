@@ -1254,8 +1254,22 @@ main[data-ui-lang="en"]
     drop-shadow(0 1px 2px rgba(15, 23, 42, 0.35));
 }
 
+/*
+ * 지도 위 상황 콜아웃 — 기본은 작은 이름표(칩)만 둔다.
+ * 지도를 일정 이상 당겼거나(html[data-callout-detail="on"]) 이름표에 마우스를 올렸을 때만
+ * 설명이 펼쳐진다. 줌아웃 기본 화면에서 큰 설명 상자 여럿이 마커를 덮던 문제(2026-12-08).
+ */
+.situation-callout__body {
+  display: none;
+}
+
+html[data-callout-detail="on"] .situation-callout__body,
+.situation-callout:hover .situation-callout__body {
+  display: block;
+}
+
 /* 지도 위 HTML 콜아웃·핀 — 인텔 짓푸른 패널 유지 (밝은 지도에서도 흰 글자) */
-[data-basemap-tone="light"] .situation-callout,
+[data-basemap-tone="light"] .situation-callout__body,
 [data-basemap-tone="light"] .ua-callout,
 [data-basemap-tone="light"] .friction-episode-pin,
 [data-basemap-tone="light"] .friction-stage-callout,
