@@ -104,6 +104,8 @@ export type DispatchOptions = {
    */
   translation?: { apiKey?: string | null; model?: string; enabled?: boolean };
   fetchImpl?: typeof fetch;
+  /** 다시 부를 때 쉬는 시간(ms). 기본 500 — 시험에서 0으로 두면 기다리지 않는다 */
+  retryDelayMs?: number;
   log?: (message: string) => void;
 };
 
@@ -149,7 +151,13 @@ async function emailKey(email: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
-async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs = 15_000, attempts = 3): Promise<unknown> {
+async function fetchJson(
+  url: string,
+  fetchImpl: typeof fetch,
+  timeoutMs = 15_000,
+  attempts = 3,
+  retryDelayMs = 500,
+): Promise<unknown> {
   let last: unknown = null;
   for (let i = 0; i < attempts; i += 1) {
     try {
@@ -168,7 +176,9 @@ async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs = 15_00
     } catch (error) {
       last = error;
     }
-    if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 500 * (i + 1)));
+    if (i < attempts - 1 && retryDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs * (i + 1)));
+    }
   }
   throw last instanceof Error ? last : new Error("feed failed");
 }
@@ -186,6 +196,7 @@ async function loadDailyBrief(
   now: number,
   fetchImpl: typeof fetch,
   lang: DigestLang = "ko",
+  retryDelayMs = 500,
 ): Promise<BriefLoad> {
   // 사이트 읽기 API가 잠깐 식었거나 5xx를 돌려주는 날이 있다 — 한 번 더 본다.
   // 하루 한 번 가는 메일이라 여기서 포기하면 그날 본문은 해상 요약으로 떨어진다.
@@ -193,11 +204,11 @@ async function loadDailyBrief(
   for (let round = 0; round < 2; round += 1) {
     try {
       const [newsRaw, docsRaw, standingRaw] = await Promise.all([
-        fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl),
+        fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl, 15_000, 3, retryDelayMs),
         // 소식은 24시간만 싣지만, 관보·근거법령은 오늘 사건의 배경으로 과거 문서도 쓴다 — 석 달치를 받아 온다.
-        fetchJson(`${base}${recentDocsQuery(BRIEF_DOC_DAYS)}`, fetchImpl),
+        fetchJson(`${base}${recentDocsQuery(BRIEF_DOC_DAYS)}`, fetchImpl, 15_000, 3, retryDelayMs),
         // 몇 해 전 조약·협정은 석 달 창 밖에 있다 — 갈래를 좁혀 10년 창에서 따로 받는다(실패해도 계속).
-        fetchJson(`${base}${standingDocsQuery()}`, fetchImpl).catch(() => ({ docs: [] })),
+        fetchJson(`${base}${standingDocsQuery()}`, fetchImpl, 15_000, 3, retryDelayMs).catch(() => ({ docs: [] })),
       ]);
       const news = newsFromPayload(newsRaw);
       const docs = mergeDocLists(docsFromPayload(docsRaw), docsFromPayload(standingRaw));
@@ -206,7 +217,7 @@ async function loadDailyBrief(
       return { brief, primarySources: primarySourcesFromDocs(docs, now, { days: STANDING_DOC_DAYS, max: 40 }), error: null };
     } catch (error) {
       lastError = (error instanceof Error ? error.message : "brief feed failed").slice(0, 180);
-      if (round === 0) await new Promise((resolve) => setTimeout(resolve, 2_000));
+      if (round === 0 && retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs * 4));
     }
   }
   return { brief: null, primarySources: [], error: lastError };
@@ -456,9 +467,10 @@ async function loadCountryBrief(
   country: CountryCode,
   lang: DigestLang,
   fetchImpl: typeof fetch,
+  retryDelayMs = 500,
 ): Promise<CountryBrief | null> {
   try {
-    const raw = await fetchJson(`${base}/api/country-brief?country=${country}&lang=${lang}`, fetchImpl, 12_000, 2);
+    const raw = await fetchJson(`${base}/api/country-brief?country=${country}&lang=${lang}`, fetchImpl, 12_000, 2, retryDelayMs);
     const brief = raw as CountryBrief;
     return Array.isArray(brief?.axes) ? brief : null;
   } catch {
@@ -477,6 +489,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
 
   const now = options.now ?? Date.now();
   const fetchImpl = options.fetchImpl ?? fetch;
+  const retryDelayMs = options.retryDelayMs ?? 500;
   const window = digestWindow(now);
 
   if (options.retryOnly) {
@@ -564,11 +577,23 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     const koLoaded: BriefLoad =
       options.briefEnabled === false || (krRecipients.length === 0 && recipients.length > 0)
         ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
-        : await loadDailyBrief(options.feedBase ? trimBase(options.feedBase) : base, now, fetchImpl, "ko");
+        : await loadDailyBrief(
+            options.feedBase ? trimBase(options.feedBase) : base,
+            now,
+            fetchImpl,
+            "ko",
+            retryDelayMs,
+          );
     const globalLoaded: BriefLoad =
       options.briefEnabled === false || globalRecipients.length === 0
         ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
-        : await loadDailyBrief(options.feedBase ? trimBase(options.feedBase) : base, now, fetchImpl, "en");
+        : await loadDailyBrief(
+            options.feedBase ? trimBase(options.feedBase) : base,
+            now,
+            fetchImpl,
+            "en",
+            retryDelayMs,
+          );
     for (const [name, load] of [["kr", koLoaded], ["global-en", globalLoaded]] as const) {
       if (load.error) log(`brief unavailable (${name}): ${load.error}`);
     }
@@ -666,7 +691,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       await Promise.all(
         [...countryKeys].map(async (key) => {
           const [code, lang] = key.split(":") as [CountryCode, DigestLang];
-          const brief = await loadCountryBrief(siteBase, code, lang, fetchImpl);
+          const brief = await loadCountryBrief(siteBase, code, lang, fetchImpl, retryDelayMs);
           if (!brief) log(`country brief unavailable (${key})`);
           countryBriefs.set(key, brief);
         }),

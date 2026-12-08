@@ -206,6 +206,8 @@ const baseOptions = (db: FakeDb, send: (m: OutgoingMail) => Promise<{ ok: boolea
   send,
   fetchImpl,
   now: NOW,
+  // 다시 부르는 대기 시간은 시험에서 0 — 실제 발송은 0.5초부터 시작한다
+  retryDelayMs: 0,
 });
 
 describe("하루 한 번 발송", () => {
