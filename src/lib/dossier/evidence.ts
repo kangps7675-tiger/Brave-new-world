@@ -15,6 +15,7 @@ import type { AnalysisMatch } from "@/lib/analysis/match";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
+import { EVENT_FAMILY_LABELS } from "@/lib/officialDocs/relevance";
 import type { DocKind } from "@/data/officialDocs";
 
 export type EvidenceTier = "primary" | "press" | "research";
@@ -128,6 +129,7 @@ function polledRow(match: PolledDocMatch, en: boolean, supports: string | null):
   const kind = KIND_KO[doc.kind as DocKind] ?? doc.kind;
   const why = [
     ...reasons.places,
+    ...reasons.families.map((id) => (en ? EVENT_FAMILY_LABELS[id].en : EVENT_FAMILY_LABELS[id].ko)),
     ...reasons.terms,
     ...(reasons.actor ? [en ? "the issuing side is named in the report" : "속보에 나온 당사국이 낸 문서"] : []),
   ].filter(Boolean);

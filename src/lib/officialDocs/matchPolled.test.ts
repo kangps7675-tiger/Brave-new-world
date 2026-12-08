@@ -12,14 +12,29 @@ function doc(over: Partial<PolledDoc>): PolledDoc {
 }
 
 describe("polledDocsForFlash", () => {
-  it("같은 희귀 지명이면 그 하나로 붙는다", () => {
-    const rows = polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [doc({ tags: "hormuz", title: "Statement on maritime security" })]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].reasons.places).toContain("hormuz");
+  it("같은 희귀 지명 태그 하나로는 붙지 않는다", () => {
+    // 지명만 같고 무슨 일인지 겹치지 않는 문서 — 오늘 사건을 설명하지 않는다
+    const rows = polledDocsForFlash(
+      "Tanker attacked near the Strait of Hormuz",
+      AT,
+      [doc({ tags: "hormuz", title: "Statement on maritime security" })],
+    );
+    expect(rows).toEqual([]);
   });
 
-  it("주제 하나만 같으면 안 붙고, 당사자까지 같으면(주제+당사자+단어) 붙는다", () => {
-    const only = doc({ issuerId: "cn", tags: "topic:export-control", title: "Entity List additions" });
+  it("지명 태그에 같은 사안 유형(공격·나포)이 겹치면 붙고, 그 이유를 남긴다", () => {
+    const rows = polledDocsForFlash(
+      "Tanker attacked near the Strait of Hormuz",
+      AT,
+      [doc({ tags: "hormuz", title: "Statement on the tanker attack at sea" })],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].reasons.places).toContain("hormuz");
+    expect(rows[0].reasons.families).toEqual(expect.arrayContaining(["attack"]));
+  });
+
+  it("주제 하나만 같으면 안 붙고, 당사자·고유 낱말이 함께 겹쳐야 붙는다", () => {
+    const only = doc({ issuerId: "cn", tags: "topic:export-control", title: "Public meeting notice" });
     expect(polledDocsForFlash("New export control rules announced", AT, [only])).toEqual([]);
     const strong = doc({ issuerId: "us", tags: "topic:sanctions", title: "Sanctions on Rosneft shipping network", url: "https://example.gov/y" });
     const rows = polledDocsForFlash("US imposes sanctions on Rosneft shipping network, Russia says", AT, [strong]);
@@ -41,7 +56,9 @@ describe("polledDocsForFlash", () => {
   });
 
   it("이미 승인 문서로 보이는 주소는 제외하고, 한 나라에서는 2건만 점수순으로", () => {
-    const rows = [1, 2, 3, 4].map((i) => doc({ id: String(i), url: `https://example.gov/${i}`, tags: "hormuz", publishedAt: `2026-11-0${i + 4}` }));
+    const rows = [1, 2, 3, 4].map((i) =>
+      doc({ id: String(i), url: `https://example.gov/${i}`, tags: "hormuz", title: "Statement on the tanker attack", publishedAt: `2026-11-0${i + 4}` }),
+    );
     const out = polledDocsForFlash("Attack near Hormuz", AT, rows, { excludeUrls: new Set(["https://example.gov/4"]) });
     expect(out.map((r) => r.doc.id)).toEqual(["3", "2"]);
   });
@@ -65,8 +82,10 @@ describe("polledDocsForFlash", () => {
   });
 
   it("한 나라가 자리를 독차지하지 않아 당사국 양쪽이 같이 붙고, 나라별로 묶인다", () => {
-    const us = [1, 2, 3].map((i) => doc({ id: `us${i}`, issuerId: "us", url: `https://us.gov/${i}`, tags: "hormuz", publishedAt: `2026-11-0${i + 5}` }));
-    const cn = doc({ id: "cn1", issuerId: "cn", url: "https://cn.gov/1", tags: "hormuz", publishedAt: "2026-11-05" });
+    const us = [1, 2, 3].map((i) =>
+      doc({ id: `us${i}`, issuerId: "us", url: `https://us.gov/${i}`, tags: "hormuz", title: "Statement on the tanker attack", publishedAt: `2026-11-0${i + 5}` }),
+    );
+    const cn = doc({ id: "cn1", issuerId: "cn", url: "https://cn.gov/1", tags: "hormuz", title: "Statement on the tanker attack", publishedAt: "2026-11-05" });
     const out = polledDocsForFlash("Attack near Hormuz", AT, [...us, cn]);
     expect(out.map((r) => r.doc.id)).toEqual(["us3", "us2", "cn1"]);
     const groups = groupBySide(out);
@@ -77,7 +96,7 @@ describe("polledDocsForFlash", () => {
   describe("맞서는 당사국 쌍", () => {
     const flash = "US adds Chinese firms to export control entity list, China vows countermeasures";
     // 당사자(1) + 겹치는 단어 하나(1) = 2점. 평소엔 안 붙지만 두 맞수가 함께 나온 속보에서는 붙는다.
-    const cnReply = (over: Partial<PolledDoc> = {}) => doc({ id: "cn1", issuerId: "cn", url: "https://cn.gov/1", title: "Spokesperson on countermeasures against unilateral bullying", ...over });
+    const cnReply = (over: Partial<PolledDoc> = {}) => doc({ id: "cn1", issuerId: "cn", url: "https://cn.gov/1", title: "Spokesperson on regional stability", ...over });
     const usList = (i: number) => doc({ id: `us${i}`, issuerId: "us", url: `https://us.gov/${i}`, tags: "topic:export-control", title: `Entity list additions ${i} export control`, publishedAt: `2026-11-1${i}` });
 
     it("두 맞수가 함께 나온 속보에서는 상대 쪽 반응 문서가 낮은 기준으로도 붙고 표시가 남는다", () => {
@@ -91,7 +110,7 @@ describe("polledDocsForFlash", () => {
     });
 
     it("맞수가 아닌 나라 문서는 느슨하게 받지 않는다", () => {
-      const de = doc({ id: "de1", issuerId: "de", url: "https://de.gov/1", title: "Spokesperson on countermeasures against unilateral bullying" });
+      const de = doc({ id: "de1", issuerId: "de", url: "https://de.gov/1", title: "Spokesperson on regional stability" });
       expect(polledDocsForFlash(flash, AT, [de])).toEqual([]);
     });
 
@@ -103,9 +122,9 @@ describe("polledDocsForFlash", () => {
     it("splitRivalSides는 맞서는 쌍을 쌍에 적힌 순서(미국→중국)대로 왼쪽·오른쪽에 놓고 나머지를 따로 둔다", () => {
       const eu = doc({ id: "eu1", issuerId: "eu", url: "https://eu.gov/1", tags: "hormuz" });
       const groups = groupBySide([
-        { doc: cnReply(), score: 5, reasons: { places: [], topics: [], terms: [], actor: true } },
-        { doc: eu, score: 4, reasons: { places: [], topics: [], terms: [], actor: false } },
-        { doc: usList(1), score: 4, reasons: { places: [], topics: [], terms: [], actor: true } },
+        { doc: cnReply(), score: 5, reasons: { places: [], topics: [], terms: [], families: [], actor: true } },
+        { doc: eu, score: 4, reasons: { places: [], topics: [], terms: [], families: [], actor: false } },
+        { doc: usList(1), score: 4, reasons: { places: [], topics: [], terms: [], families: [], actor: true } },
       ]);
       const { pair, rest } = splitRivalSides(groups);
       expect(pair?.map((g) => g.issuerId)).toEqual(["us", "cn"]);
@@ -116,32 +135,37 @@ describe("polledDocsForFlash", () => {
 });
 
 describe("서 있는 규범 — 몇 해 전 조약·관보", () => {
-  it("조약은 14일 창 밖이어도 오늘 사건과 희귀 지명이 겹치면 붙는다", () => {
+  it("몇 해 전 조약이라도 지명 태그 하나로는 사건을 설명하지 못하면 붙지 않는다", () => {
     const treaty = doc({
       id: "t1",
       issuerId: "ir",
       kind: "treaty",
       url: "https://treaties.un.org/doc/hormuz",
-      title: "Transit agreement for the Strait of Hormuz",
+      title: "Hormuz transit agreement",
+      tags: "hormuz",
       publishedAt: "2017-03-04",
     });
-    const rows = polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [treaty]);
-    expect(rows.map((r) => r.doc.id)).toEqual(["t1"]);
+    // 해협에서 해상 사건이 난 것이 아니면 통항 조약은 오늘 사건의 배경이 아니다
+    expect(polledDocsForFlash("Iran opens a customs office near the Strait of Hormuz", AT, [treaty])).toEqual([]);
+    expect(polledDocsForFlash("Tanker seized near the Strait of Hormuz", AT, [treaty]).map((r) => r.doc.id)).toEqual(["t1"]);
   });
 
-  it("나라 이름 하나만 겹치는 몇 해 전 조약은 붙이지 않는다", () => {
+  it("몇 해 전 조약도 같은 사안 유형(통항·봉쇄)까지 겹치면 오늘 사건의 배경으로 붙는다", () => {
     const treaty = doc({
       id: "t2",
       issuerId: "ir",
       kind: "treaty",
-      url: "https://treaties.un.org/doc/iran",
-      title: "Iran friendship agreement",
-      publishedAt: "2019-01-01",
+      url: "https://treaties.un.org/doc/transit",
+      title: "Transit passage through straits: legal basis",
+      tags: "hormuz",
+      publishedAt: "1982-12-10",
     });
-    expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [treaty])).toEqual([]);
+    const rows = polledDocsForFlash("Iran threatens to shut the Strait of Hormuz to shipping", AT, [treaty]);
+    expect(rows.map((r) => r.doc.id)).toEqual(["t2"]);
+    expect(rows[0].reasons.families).toContain("passage");
   });
 
-  it("관보 원문 호스트는 종류가 무엇이든 서 있는 규범으로 보고, 판정은 예전과 같은 단서를 요구한다", () => {
+  it("관보 원문 호스트는 종류가 무엇이든 서 있는 규범으로 보고, 고유 낱말·사안 유형은 그대로 요구한다", () => {
     const oldGazette = doc({
       id: "g1",
       issuerId: "us",
@@ -150,22 +174,9 @@ describe("서 있는 규범 — 몇 해 전 조약·관보", () => {
       title: "Iran petroleum sanctions: shipping sector",
       publishedAt: "2017-05-02",
     });
-    // 고유한 낱말 두 개(petroleum·sanctions)가 겹친다
+    // 고유한 낱말(petroleum)과 사안 유형(제재)이 함께 겹친다
     const rows = polledDocsForFlash("New Iran sanctions on petroleum shipments", AT, [oldGazette]);
     expect(rows.map((r) => r.doc.id)).toEqual(["g1"]);
-  });
-
-  it("10년을 넘은 조약도 드문 지명이 겹치면 오늘 사건의 배경으로 붙는다 — 나이로 자르지 않는다", () => {
-    const ancient = doc({
-      id: "t3",
-      issuerId: "ir",
-      kind: "treaty",
-      url: "https://treaties.un.org/doc/old",
-      title: "Hormuz transit agreement",
-      tags: "hormuz",
-      publishedAt: "2010-03-04",
-    });
-    expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [ancient]).map((r) => r.doc.id)).toEqual(["t3"]);
   });
 
   it("아주 오래된 조약이라도 나라 이름 하나만으로는 붙이지 않는다", () => {

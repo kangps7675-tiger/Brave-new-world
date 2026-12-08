@@ -4,6 +4,7 @@ import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
 import { groupBySide, splitRivalSides, type PolledDocMatch } from "@/lib/officialDocs/matchPolled";
+import { EVENT_FAMILY_LABELS } from "@/lib/officialDocs/relevance";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 
@@ -103,6 +104,7 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
   const kind = en ? doc.kind.replace("-", " ") : (KIND_KO[doc.kind as DocKind] ?? doc.kind);
   const why = [
     ...reasons.places,
+    ...reasons.families.map((id) => (en ? EVENT_FAMILY_LABELS[id].en : EVENT_FAMILY_LABELS[id].ko)),
     ...reasons.topics.map((t) => (en ? TOPIC_EN[t] : TOPIC_KO[t]) ?? t),
     ...reasons.terms,
     ...(reasons.rival ? [en ? "other party named in the report" : "속보에 나온 상대 당사국"] : []),

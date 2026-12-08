@@ -10,12 +10,18 @@ function doc(over: Partial<PolledDoc>): PolledDoc {
 }
 
 describe("bundleForDoc", () => {
-  it("같은 희귀 지명의 다른 공식 문서를 묶고 자기 자신은 뺀다", () => {
-    const self = doc({});
+  it("같은 지명에 같은 사안 유형까지 겹치는 공식 문서를 묶고 자기 자신은 뺀다", () => {
+    const self = doc({ title: "Statement on Hormuz transit restrictions" });
     const other = doc({ id: "b", issuerId: "gb", url: "https://y.gov/b", title: "UK note on Hormuz transit", tags: "hormuz" });
     const b = bundleForDoc(self, { news: [], analysis: [], polled: [self, other] });
     expect(b.docs.map((m) => m.doc.id)).toEqual(["b"]);
     expect(bundleCount(b)).toBe(1);
+  });
+
+  it("지명 태그만 같은 다른 문서는 묶지 않는다", () => {
+    const self = doc({ title: "Statement on Hormuz shipping security" });
+    const other = doc({ id: "b", issuerId: "gb", url: "https://y.gov/b", title: "UK note on Hormuz shipping security", tags: "hormuz" });
+    expect(bundleForDoc(self, { news: [], analysis: [], polled: [self, other] }).docs).toEqual([]);
   });
 
   it("날짜가 없는 문서는 묶을 수 없어 빈 묶음이다", () => {

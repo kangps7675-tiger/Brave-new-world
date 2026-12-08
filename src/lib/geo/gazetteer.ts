@@ -55,6 +55,36 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
   e("tel aviv", ["텔아비브"], "텔아비브", "Tel Aviv", 32.0853, 34.7818, "iran"),
   e("jerusalem", ["예루살렘"], "예루살렘", "Jerusalem", 31.7683, 35.2137, "iran"),
   e("red sea", ["홍해"], "홍해", "Red Sea", 20.0, 38.5, "iran", "region"),
+  e(
+    "bab",
+    ["bab el-mandeb", "bab el mandeb", "bab-el-mandeb", "바브엘만데브", "바브 엘 만데브", "バブ・エル・マンデブ", "曼德海峡", "Баб-эль-Мандеб", "باب المندب"],
+    "바브엘만데브",
+    "Bab el-Mandeb",
+    12.5833,
+    43.3333,
+    "iran",
+    "region",
+  ),
+  e(
+    "gulf of aden",
+    ["아덴만", "gulf of aden", "アデン湾", "亚丁湾", "Аденский залив"],
+    "아덴만",
+    "Gulf of Aden",
+    12.5,
+    47.5,
+    "iran",
+    "region",
+  ),
+  e(
+    "gaza",
+    ["가자", "gaza strip", "가자지구", "ガザ", "加沙", "сектор газа", "غزة"],
+    "가자",
+    "Gaza",
+    31.5017,
+    34.4668,
+    "iran",
+  ),
+  e("rafah", ["라파", "ラファ", "拉法", "Рафах"], "라파", "Rafah", 31.2968, 34.2455, "iran"),
   e("yemen", ["예멘"], "예멘", "Yemen", 15.5527, 48.5164, "iran", "country"),
   e("saudi arabia", ["사우디아라비아", "saudi"], "사우디아라비아", "Saudi Arabia", 23.8859, 45.0792, "iran", "country"),
   e("bahrain", ["바레인"], "바레인", "Bahrain", 26.0667, 50.5577, "iran", "country"),
@@ -116,7 +146,17 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
   e("tuapse", ["투압세"], "투압세", "Tuapse", 44.1053, 39.0803, "ukraine"),
 
   // —— 대만·동아시아 (중국 전장 시드 재사용) ——
-  e("taiwan", ["대만", "taiwan strait", "대만 해협"], "대만", "Taiwan", 23.6978, 120.9605, "taiwan", "country"),
+  e("taiwan", ["대만"], "대만", "Taiwan", 23.6978, 120.9605, "taiwan", "country"),
+  e(
+    "taiwan strait",
+    ["taiwan strait", "대만해협", "대만 해협", "台湾海峡", "台灣海峽", "Тайваньский пролив", "タイワン海峡"],
+    "대만해협",
+    "Taiwan Strait",
+    24.5,
+    119.5,
+    "taiwan",
+    "region",
+  ),
   e("taipei", ["타이베이"], "타이베이", "Taipei", 25.033, 121.5654, "taiwan"),
   e("kaohsiung", ["가오슝"], "가오슝", "Kaohsiung", 22.6273, 120.3014, "taiwan"),
   e("kinmen", ["진먼"], "진먼", "Kinmen", 24.432, 118.317, "taiwan"),
@@ -296,3 +336,22 @@ export const PLACE_TITLE_PHRASE_KO: [RegExp, string][] = GAZETTEER.flatMap((entr
 export function gazetteerById(id: string): GazetteerEntry | undefined {
   return GAZETTEER.find((entry) => entry.id === id);
 }
+
+/**
+ * 해역·해협처럼 "지명 하나가 곳 사건의 자리"가 되는 곳.
+ * 도시가 아니어도 속보 본문에서 이 이름이 보이면 그 자리를 속보 위치로 쓴다.
+ * 나라 이름(중심 좌표)은 여기에 넣지 않는다 — 나라 하나로 지도 핀을 찍으면 사건 자리가 아니다.
+ */
+export const MARITIME_PLACE_IDS: ReadonlySet<string> = new Set([
+  "hormuz",
+  "bab",
+  "gulf of aden",
+  "red sea",
+  "persian gulf",
+  "gulf of oman",
+  "black sea",
+  "baltic",
+  "taiwan strait",
+  "bashi",
+  "south china sea",
+]);

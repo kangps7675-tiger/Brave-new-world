@@ -17,6 +17,7 @@ import { classifyMediaTier } from "@/lib/news/mediaTiers";
 import { fetchNewfeedsIranNewsItems } from "@/lib/news/newfeedsIranNews";
 import { isIranRelatedBreakingText } from "@/lib/news/breakingFlashNarrative";
 import { fetchRssFeed } from "@/lib/news/rssParser";
+import { resolveRssFlashPlace } from "@/lib/news/rssFlashPlace";
 import type {
   HeroBreakingItem,
   HeroStatus,
@@ -281,6 +282,26 @@ function buildFlashHeroes(
   return out;
 }
 
+/**
+ * 속보 후보에 사건 자리 좌표를 붙인다 — RSS에는 좌표가 없다.
+ *
+ * 제목·요약에 도시나 해협·해역 이름이 있으면 그 자리를 쓰고, 나라 이름만 있으면 붙이지 않는다(중심 좌표는 사건 자리가 아니다).
+ * 이 좌표가 있어야 사건 파일의 위성 열원·항행경보·지도 핀이 이 사건에 붙는다.
+ * 이미 좌표가 있는 건(라이브유에이맵 등)은 그대로 둔다.
+ */
+export function withFlashPlace(h: HeroBreakingItem | null): HeroBreakingItem | null {
+  if (!h) return h;
+  if (typeof h.lat === "number" && typeof h.lng === "number" && Number.isFinite(h.lat) && Number.isFinite(h.lng)) {
+    return h;
+  }
+  const place = resolveRssFlashPlace(
+    [h.title, h.titleKo ?? ""].filter(Boolean).join("\n"),
+    [h.summary ?? "", h.imageCaption ?? "", h.bodyKo ?? ""].filter(Boolean).join("\n"),
+    h.theater,
+  );
+  return place ? { ...h, lat: place.lat, lng: place.lng } : h;
+}
+
 function sortByRecency(items: NewsStreamItem[]): NewsStreamItem[] {
   const now = Date.now();
   return [...items].sort((a, b) => {
@@ -339,8 +360,8 @@ export async function buildNewsStream(
     );
   }
   const heroPool = heroCandidates.length > 0 ? heroCandidates : enriched.slice(0, 40);
-  const hero = pickHero(heroPool);
-  const flashHeroes = buildFlashHeroes(heroPool, hero);
+  const hero = withFlashPlace(pickHero(heroPool));
+  const flashHeroes = buildFlashHeroes(heroPool, hero).map(withFlashPlace).filter((h): h is HeroBreakingItem => h !== null);
 
   const theaters = {} as Record<NewsTheater, number>;
   for (const item of enriched) {

@@ -9,24 +9,33 @@ const doc = (id: string, tags: string[], at = "2026-11-01"): OfficialDocMeta => 
 });
 
 describe("속보에 붙는 근거 문서", () => {
+  const AT = Date.parse("2026-11-12T00:00:00Z");
   it("희귀 지명이 겹칠 때만 붙이고 나라 이름만으로는 안 붙인다", () => {
     const docs = [doc("a", ["hormuz"]), doc("b", ["gaza"])];
-    expect(docsForFlash("Tanker attacked near the Strait of Hormuz", docs).map((d) => d.id)).toEqual(["a"]);
-    expect(docsForFlash("United States announces new sanctions", docs)).toEqual([]);
+    expect(docsForFlash("Tanker attacked near the Strait of Hormuz", docs, AT).map((d) => d.id)).toEqual(["a"]);
+    expect(docsForFlash("United States announces new sanctions", docs, AT)).toEqual([]);
+  });
+  it("몇 해 전 문서는 지명 태그 하나로 붙지 않고, 같은 사안 유형까지 겹쳐야 붙는다", () => {
+    const old = doc("old", ["hormuz"], "2019-05-01");
+    expect(docsForFlash("Tanker attacked near the Strait of Hormuz", [old], AT)).toEqual([]);
+    const onSubject = { ...doc("subject", ["hormuz"], "1982-12-10"), title: "Transit passage through straits" };
+    expect(docsForFlash("Iran threatens to shut the Strait of Hormuz to shipping", [onSubject], AT).map((d) => d.id)).toEqual([
+      "subject",
+    ]);
   });
   it("keywords 구절이 글에 있으면 붙는다", () => {
     const d = { ...doc("start", []), keywords: ["new start"] };
-    expect(docsForFlash("Russia and the New START treaty: what next", [d]).map((x) => x.id)).toEqual(["start"]);
-    expect(docsForFlash("Unrelated story", [d])).toEqual([]);
+    expect(docsForFlash("Russia and the New START treaty: what next", [d], AT).map((x) => x.id)).toEqual(["start"]);
+    expect(docsForFlash("Unrelated story", [d], AT)).toEqual([]);
   });
   it("둘 이상이 낸 문서는 낸 당사자가 모두 글에 나올 때만 붙는다", () => {
     const joint = { ...doc("joint", []), issuerIds: ["us", "ru"] };
-    expect(docsForFlash("Russia and the United States trade accusations", [joint]).map((x) => x.id)).toEqual(["joint"]);
-    expect(docsForFlash("Russia strikes Kharkiv", [joint])).toEqual([]);
+    expect(docsForFlash("Russia and the United States trade accusations", [joint], AT).map((x) => x.id)).toEqual(["joint"]);
+    expect(docsForFlash("Russia strikes Kharkiv", [joint], AT)).toEqual([]);
   });
   it("최신 문서부터 최대 3건", () => {
     const docs = [1, 2, 3, 4].map((n) => doc(`d${n}`, ["gaza"], `2026-11-0${n}`));
-    expect(docsForFlash("Strike in Gaza", docs).map((d) => d.id)).toEqual(["d4", "d3", "d2"]);
+    expect(docsForFlash("Strike in Gaza", docs, AT).map((d) => d.id)).toEqual(["d4", "d3", "d2"]);
   });
 });
 
