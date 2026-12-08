@@ -135,7 +135,7 @@ describe("polledDocsForFlash", () => {
 });
 
 describe("서 있는 규범 — 몇 해 전 조약·관보", () => {
-  it("몇 해 전 조약이라도 지명 태그 하나로는 붙지 않는다", () => {
+  it("몇 해 전 조약이라도 지명 태그 하나로는 사건을 설명하지 못하면 붙지 않는다", () => {
     const treaty = doc({
       id: "t1",
       issuerId: "ir",
@@ -145,7 +145,9 @@ describe("서 있는 규범 — 몇 해 전 조약·관보", () => {
       tags: "hormuz",
       publishedAt: "2017-03-04",
     });
-    expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [treaty])).toEqual([]);
+    // 해협에서 해상 사건이 난 것이 아니면 통항 조약은 오늘 사건의 배경이 아니다
+    expect(polledDocsForFlash("Iran opens a customs office near the Strait of Hormuz", AT, [treaty])).toEqual([]);
+    expect(polledDocsForFlash("Tanker seized near the Strait of Hormuz", AT, [treaty]).map((r) => r.doc.id)).toEqual(["t1"]);
   });
 
   it("몇 해 전 조약도 같은 사안 유형(통항·봉쇄)까지 겹치면 오늘 사건의 배경으로 붙는다", () => {

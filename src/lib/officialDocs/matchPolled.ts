@@ -3,6 +3,7 @@ import { topicsOf } from "@/lib/officialDocs/federalRegister";
 import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import { activeRivalPairs, rivalPairOf } from "@/lib/officialDocs/rivals";
 import {
+  eventFamilies,
   sharedDistinctiveTerms,
   sharedEventFamilies,
   type EventFamily,
@@ -102,20 +103,22 @@ export function isStandingDoc(doc: Pick<PolledDoc, "kind" | "url">): boolean {
   }
 }
 
+/** 해상 사건의 유형 — 해협·해역 문서가 오늘 사건의 배경이 되는 자리 */
+const MARITIME_FAMILIES = new Set<EventFamily>(["attack", "seizure", "passage"]);
+
 /**
  * 오래된 문서를 붙일 만큼 오늘 사건과 강하게 맞물리는가.
- * 나라 이름 하나(actor)나 주제 하나(topic), 지명 하나(place)로는 부족하다 — 고유한 낱말이나 사안 유형이
- * 함께 겹쳐야 한다.
+ * 나라 이름 하나(actor)나 주제 하나(topic)로는 부족하다.
+ *  - 해협·해역 문서(지명 태그)라면 그 곳에서 해상 사건(공격·나포·통항)이 있었다는 것까지 미뤄야 한다
+ *  - 그 밖에는 고유 낱말 둘 이상, 또는 주제+낱말
  */
-function strongStandingMatch(m: {
-  places: string[];
-  topics: string[];
-  terms: string[];
-  families: EventFamily[];
-}): boolean {
+function strongStandingMatch(
+  m: { places: string[]; topics: string[]; terms: string[]; families: EventFamily[] },
+  flashFamilies: readonly EventFamily[],
+): boolean {
+  if (m.places.length > 0 && flashFamilies.some((id) => MARITIME_FAMILIES.has(id))) return true;
   const substantive = m.terms.length > 0 || m.families.length > 0;
   if (!substantive) return false;
-  if (m.places.length > 0) return true;
   if (m.terms.length >= 2) return true;
   return m.topics.length > 0 && m.terms.length > 0;
 }
@@ -173,6 +176,7 @@ export function polledDocsForFlash(
     // 영어가 아닌 제목은 영어 번역과 요약의 단어로도 맞춰 본다
     const sameTerms = sharedDistinctiveTerms(text, docTitleText(doc));
     const families = sharedEventFamilies(text, docTitleText(doc));
+    const flashFamilies = eventFamilies(text);
 
     let score = 0;
     if (samePlaces.length > 0) score += 2;
@@ -191,7 +195,8 @@ export function polledDocsForFlash(
 
     if (oldStanding) {
       // 몇 해 전 규범은 오늘 사건과 「강하게」 맞물릴 때만
-      if (score < MIN_SCORE_STANDING || !strongStandingMatch(reasons)) continue;
+      const strong = strongStandingMatch(reasons, flashFamilies);
+      if (!strong && !(score >= MIN_SCORE_STANDING && substantive)) continue;
     } else if (score < MIN_SCORE && !rival) continue;
     else if (!substantive && !rival) continue;
 
