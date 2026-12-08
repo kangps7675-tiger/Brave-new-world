@@ -50,7 +50,7 @@ function polled(over: Partial<PolledDoc> = {}): PolledDoc {
     issuerId: "ir",
     kind: "statement",
     weight: "unilateral",
-    title: "Statement on the Strait of Hormuz",
+    title: "Statement on the tanker attack in the Strait of Hormuz",
     url: "https://example.org/p1",
     publishedAt: "2026-12-04",
     summary: "",
@@ -99,6 +99,15 @@ describe("buildRelatedEvents", () => {
     const pool = [
       item,
       event({ id: "evt-far", at: EVENT_AT - 2 * 86_400_000, place: "시베리아", lat: 62, lng: 100, title: "Russia tests a missile" }),
+    ];
+    expect(buildRelatedEvents({ item, pool })).toHaveLength(0);
+  });
+
+  it("같은 전장 분류(middle-east)만 겹치는 사건은 붙이지 않는다", () => {
+    const item = event({ place: "middle-east", sea: null, liveua: undefined, detail: null, title: "Tanker seized off the coast" });
+    const pool = [
+      item,
+      event({ id: "evt-theater", at: EVENT_AT - 6 * 3_600_000, place: "middle-east", sea: null, lat: 31.5, lng: 34.5, title: "Aid convoy reaches a camp" }),
     ];
     expect(buildRelatedEvents({ item, pool })).toHaveLength(0);
   });
@@ -160,9 +169,9 @@ describe("buildRelatedDocs", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("수집 문서는 같은 지명·주제 단서로 붙고, 그 단서를 이유로 쓴다", () => {
+  it("수집 문서는 같은 지명·사안 유형 단서로 붙고, 그 단서를 이유로 쓴다", () => {
     const item = event({
-      title: "Iran warns shipping near the Strait of Hormuz",
+      title: "Iran warns shipping near the Strait of Hormuz after a tanker attack",
       liveua: undefined,
       detail: null,
       lat: 26.5,
@@ -173,6 +182,15 @@ describe("buildRelatedDocs", () => {
     expect(rows[0].reviewed).toBe(false);
     expect(rows[0].why.ko).toContain("같은 지명");
     expect(rows[0].issuer).toBe("이란");
+  });
+
+  it("지명 태그만 같은 수집 문서는 붙이지 않는다", () => {
+    const item = event({ title: "Iran warns shipping near the Strait of Hormuz", liveua: undefined, detail: null });
+    const rows = buildRelatedDocs({
+      item,
+      polled: [polled({ title: "Statement on the Strait of Hormuz", summary: "" })],
+    });
+    expect(rows).toEqual([]);
   });
 
   it("문서는 최대 네 건까지만 돌려준다", () => {

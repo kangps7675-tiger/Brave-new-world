@@ -58,7 +58,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
 
   // 자동 수집 공식 문서 카드를 누르면 같은 자리에서 그 원문과 연관 자료 묶음으로 바뀐다
   const [openDoc, setOpenDoc] = useState<PolledDoc | null>(null);
-  const docs = docsForFlash(text, OFFICIAL_DOCS);
+  const docs = docsForFlash(text, OFFICIAL_DOCS, at);
   const articles = articlesForFlash(text, at, newsPool, ownUrl);
   const autoRanges = useAutoMissileRanges();
   const missile = missileRangeForText(text, autoRanges);

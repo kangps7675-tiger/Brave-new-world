@@ -164,7 +164,7 @@ describe("buildDossierEvidence", () => {
             agency: "a",
           },
           score: 4,
-          reasons: { places: ["redsea"], topics: [], terms: [], actor: true },
+          reasons: { places: ["redsea"], topics: [], terms: [], families: [], actor: true },
         },
       ],
       rows: [row("report", "홍해 상선 피격", "https://state.gov/p1")],

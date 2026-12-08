@@ -105,13 +105,18 @@ export type UseClaimMatrixArgs = {
   verdict: FlashVerdictBundle;
   /** 지구본이 이미 받아 둔 주변 신호(FIRMS·NAVAREA·IODA) — 없으면 null */
   signals?: DossierSignalSet | null;
+  /**
+   * 표를 열지 않을 때 false. 단신 카드는 6칸 표를 그리지 않으므로 서버(Claude)를 부르지 않는다.
+   * 훅은 그대로 돌리고, 요청만 건너뛴다(규칙 표가 그대로 남는다).
+   */
+  enabled?: boolean;
 };
 
 /**
  * 쟁점 표의 값 — 규칙 표를 먼저 만들고, 서버(Claude) 응답이 오면 바꾼다.
  * 표를 그리는 화면이 나뉘어도 같은 요청을 두 번 하지 않도록 훅 하나로 모았다.
  */
-export function useClaimMatrix({ en, item, verdict, signals = null }: UseClaimMatrixArgs): ClaimMatrixState {
+export function useClaimMatrix({ en, item, verdict, signals = null, enabled = true }: UseClaimMatrixArgs): ClaimMatrixState {
   const lang: "ko" | "en" = en ? "en" : "ko";
 
   const rule = useMemo(
@@ -163,9 +168,14 @@ export function useClaimMatrix({ en, item, verdict, signals = null }: UseClaimMa
   const factsRef = useRef(facts);
   factsRef.current = facts;
   const [matrix, setMatrix] = useState<ClaimMatrix | null>(null);
-  const [state, setState] = useState<"loading" | "claude" | "rule">("loading");
+  const [state, setState] = useState<"loading" | "claude" | "rule">(enabled ? "loading" : "rule");
 
   useEffect(() => {
+    if (!enabled) {
+      setMatrix(null);
+      setState("rule");
+      return;
+    }
     let alive = true;
     loadMatrix(factsKey, JSON.stringify(factsRef.current)).then((payload) => {
       if (!alive) return;
@@ -179,7 +189,7 @@ export function useClaimMatrix({ en, item, verdict, signals = null }: UseClaimMa
     return () => {
       alive = false;
     };
-  }, [factsKey]);
+  }, [factsKey, enabled]);
 
   // 당사자 칸을 비워 보낸 응답은 규칙 폴백의 당사자를 그대로 쓴다 — 그 칸만 사라지는 것을 막는다
   const shown = matrix ? { ...matrix, actors: matrix.actors.length > 0 ? matrix.actors : rule.actors } : rule;

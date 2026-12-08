@@ -171,7 +171,7 @@ export function DiplomacyThreadView({
               {doc.publishedAt} · {en ? issuerNameEn(doc.issuerId) : issuerNameKo(doc.issuerId)}
             </p>
             <ul className="mt-0.5 grid gap-1">
-              <DocItem match={{ doc, score: 0, reasons: { places: [], topics: [], terms: [], actor: false } }} en={en} />
+              <DocItem match={{ doc, score: 0, reasons: { places: [], topics: [], terms: [], families: [], actor: false } }} en={en} />
             </ul>
           </li>
         ))}

@@ -31,7 +31,7 @@ export function flashVerdictFor(
 ): FlashVerdictBundle {
   const text = `${item.title} ${item.liveua?.title ?? ""} ${item.liveua?.body ?? ""} ${item.detail ?? ""}`;
   const articles = articlesForFlash(text, item.at, newsPool, item.liveua?.sourceUrl);
-  const matchedDocs = docsForFlash(text, docs);
+  const matchedDocs = docsForFlash(text, docs, item.at);
   const docCount = matchedDocs.length;
   const info = computeFlashVerdict(
     articles.map((row) => ({

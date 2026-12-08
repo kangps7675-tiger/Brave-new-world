@@ -2587,7 +2587,11 @@ function NewsRow({
   const displayTitle = localizedTitle(item);
   const displaySummary = localizedSummary(item);
   const mediaLabel = describeMedia(item.source, item.link).label;
-  const evidenceDocs = docsForFlash(`${item.title} ${item.summary ?? ""}`, OFFICIAL_DOCS);
+  const evidenceDocs = docsForFlash(
+    `${item.title} ${item.summary ?? ""}`,
+    OFFICIAL_DOCS,
+    Number.isFinite(Date.parse(item.pubDate)) ? Date.parse(item.pubDate) : null,
+  );
   const [docsOpen, setDocsOpen] = useState(false);
   const genre =
     economyMode && item.econGenre

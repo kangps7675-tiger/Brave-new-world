@@ -19,6 +19,7 @@ import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import { distanceKm, NEARBY_KM } from "@/lib/flashNeon";
 import { ACTOR_OF_ISSUER, docsForFlash } from "@/lib/officialDocs/match";
 import { polledDocsForFlash, type PolledDoc, type PolledDocMatch } from "@/lib/officialDocs/matchPolled";
+import { EVENT_FAMILY_LABELS, sharedEventFamilies } from "@/lib/officialDocs/relevance";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
@@ -112,6 +113,8 @@ export const RELATED_EVENT_WINDOW_MS = 7 * DAY_MS;
 export const RELATED_EVENT_MAX = 4;
 /** 이 점수를 못 넘으면 붙이지 않는다. 나라 이름 하나(1점)로는 붙지 않는다. */
 const RELATED_EVENT_MIN_SCORE = 3;
+/** 전장 id(middle-east 같은 소문자·하이픈) — 지명이 아니라 분류다. 같은 전장만으로는 붙이지 않는다 */
+const THEATER_SLUG = /^[a-z-]+$/;
 
 export type RelatedEvent = {
   item: StackItem;
@@ -166,14 +169,20 @@ export function buildRelatedEvents(args: {
     const text = dossierEventText(row);
     const sharedTags = rareTagsOf(text).filter((tag) => baseTags.has(tag));
     const sharedActors = actorsOf(text).filter((actor) => baseActors.has(actor));
-    const samePlace = Boolean(item.place && row.place && item.place === row.place);
+    const samePlace = Boolean(item.place && row.place && item.place === row.place && !THEATER_SLUG.test(item.place));
+    const sameTheater = Boolean(item.place && row.place && item.place === row.place && THEATER_SLUG.test(item.place));
     const sameSea = Boolean(item.sea && row.sea && item.sea === row.sea);
     const coords = [item.lat, item.lng, row.lat, row.lng];
     const km = coords.every((v) => Number.isFinite(v)) ? distanceKm(item, row) : null;
     const near = km != null && km <= NEARBY_KM;
 
+    // 이름 있는 단서가 하나는 있어야 나란히 놓는다. 같은 전장 분류나 나라 이름만으로는 붙이지 않는다.
+    const namedTie = samePlace || sameSea || sharedTags.length > 0 || near;
+    if (!namedTie) continue;
+
     let score = 0;
     if (samePlace) score += 3;
+    if (sameTheater) score += 1;
     if (sameSea) score += 3;
     score += Math.min(sharedTags.length, 2) * 2;
     score += Math.min(sharedActors.length, 2);
@@ -186,6 +195,7 @@ export function buildRelatedEvents(args: {
       score,
       reason: reasonOf({
         samePlace,
+        sameTheater,
         sea: sameSea ? item.sea : null,
         sharedTags,
         sharedActors,
@@ -203,6 +213,8 @@ export function buildRelatedEvents(args: {
 
 function reasonOf(args: {
   samePlace: boolean;
+  /** 같은 전장 분류(middle-east 같은 id)인가 — 지명이 아니라 배경 */
+  sameTheater: boolean;
   /** 같은 해역이면 그 해역, 아니면 null */
   sea: StackItem["sea"] | null;
   sharedTags: readonly string[];
@@ -232,6 +244,7 @@ function reasonOf(args: {
       return en ? `same party, ${names}` : `같은 당사자, ${names}`;
     }
     if (args.km != null) return en ? `${kmText(args.km, en)} from the scene` : `사건 자리에서 ${kmText(args.km, en)}`;
+    if (args.sameTheater) return en ? "same theater" : "같은 전장";
     return en ? "same hours" : "같은 시간대";
   })();
   return { ko: `${primary} · ${gap}`, en: `${primary} · ${gap}` };
@@ -264,7 +277,10 @@ function kindLabel(kind: string, en: boolean): string {
   return KIND_KO[kind as DocKind] ?? kind;
 }
 
-/** 승인 목록 문서를 붙인 이유. docsForFlash와 같은 세 조건만 쓴다. */
+/**
+ * 승인 목록 문서를 붙인 이유. `docsForFlash`가 통과시킨 조건 중 하나를 그대로 적는다.
+ * 조건: keywords 구절 · 둘 이상 당사자의 문서 · 지명 태그(가까운 날 또는 같은 사안 유형).
+ */
 function approvedWhy(doc: OfficialDocMeta, text: string, en: boolean): { ko: string; en: string } | null {
   const lower = text.toLowerCase();
   const tags = new Set(rareTagsOf(text));
@@ -293,6 +309,17 @@ function approvedWhy(doc: OfficialDocMeta, text: string, en: boolean): { ko: str
       en: `Linked because every issuer (${names}) is a party to this event.`,
     };
   }
+  const families = sharedEventFamilies(text, `${doc.title} ${(doc.keywords ?? []).join(" ")}`);
+  if (families.length > 0) {
+    const names = families
+      .slice(0, 2)
+      .map((id) => (en ? EVENT_FAMILY_LABELS[id].en : EVENT_FAMILY_LABELS[id].ko))
+      .join(", ");
+    return {
+      ko: `같은 사안(${names})을 다룬 문서라 잇습니다.`,
+      en: `Linked by the same kind of event (${names}).`,
+    };
+  }
   return null;
 }
 
@@ -303,6 +330,13 @@ function polledWhy(match: PolledDocMatch, en: boolean): { ko: string; en: string
   if (reasons.places.length > 0) {
     const names = reasons.places.slice(0, 2).map((id) => tagLabel(id, en)).join(", ");
     bits.push(en ? `same place name (${names})` : `같은 지명(${names})`);
+  }
+  if (reasons.families.length > 0) {
+    const names = reasons.families
+      .slice(0, 2)
+      .map((id) => (en ? EVENT_FAMILY_LABELS[id].en : EVENT_FAMILY_LABELS[id].ko))
+      .join(", ");
+    bits.push(en ? `same kind of event (${names})` : `같은 사안(${names})`);
   }
   if (reasons.topics.length > 0) {
     const names = reasons.topics
@@ -349,7 +383,7 @@ export function buildRelatedDocs(args: {
     out.push(doc);
   };
 
-  for (const doc of docsForFlash(text, args.approved ?? [])) {
+  for (const doc of docsForFlash(text, args.approved ?? [], Number.isFinite(at) ? at : null)) {
     const why = approvedWhy(doc, text, en);
     if (!why) continue;
     push({

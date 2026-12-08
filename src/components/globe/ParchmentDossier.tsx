@@ -48,6 +48,8 @@ import { EventShareBar } from "@/components/globe/EventShareBar";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
+import { DossierFlashBrief } from "@/components/globe/DossierFlashBrief";
+import { dossierDepthFor } from "@/lib/dossier/depth";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
 import {
   ClaimConclusionBlock,
@@ -609,7 +611,6 @@ export function ParchmentDossier({
     [item.id, slots, rows, reports, verdict.docs, verdict.articles, en],
   );
   const counts = dossierCounts(rows);
-  const claim = useClaimMatrix({ en, item, verdict, signals });
   // 하단 연관 근거 — 받아 둔 공식 문서·자동 수집 문서·같은 사건 보도·싱크탱크 분석을 한 목록으로 편다.
   // 계산과 매칭은 이미 있는 문(flashVerdictFor·polledDocsForFlash·analysisForFlash)을 그대로 쓴다.
   const polled = usePolledOfficialDocs();
@@ -621,6 +622,22 @@ export function ParchmentDossier({
       }),
     [verdict.text, item.at, polled, verdict.docs],
   );
+  // 단신이면 6칸 검증표를 열지 않는다 — 표를 채우려고 없는 근거를 끌어오지 않는다.
+  // 갈래는 `lib/dossier/depth`가 정하고, 화면은 그 결과만 따른다.
+  const depth = useMemo(
+    () =>
+      dossierDepthFor({
+        item,
+        verdict: verdict.info,
+        officialDocs: verdict.docs,
+        collectedDocs: polledMatches.filter((m) => m.doc.weight !== "remarks").length,
+        signals,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, verdict.info, verdict.docs, polledMatches, signals],
+  );
+  const isFlash = depth.depth === "flash";
+  const claim = useClaimMatrix({ en, item, verdict, signals, enabled: !isFlash });
   const analysisMatches = useMemo(
     () => analysisForFlash(verdict.text, item.at, analysisItems),
     [verdict.text, item.at, analysisItems],
@@ -821,28 +838,35 @@ export function ParchmentDossier({
                 : ""
             }
           >
-            {/* 주 칸 — 보고서 본문: 주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서 → 출처 각주 */}
+            {/* 주 칸 — 굵직한 사안은 보고서 본문(주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서),
+                단신은 핵심 한 줄과 원문 출처만. 아래 출처 각주는 둘 다 쓴다 */}
             <div className="min-w-0">
-              <ClaimTargetBand en={en} claim={claim.shown.targetClaim.claim} context={claim.shown.targetClaim.context} />
+              {isFlash ? (
+                <DossierFlashBrief en={en} item={item} verdict={verdict.info} why={depth.why} />
+              ) : (
+                <>
+                  <ClaimTargetBand en={en} claim={claim.shown.targetClaim.claim} context={claim.shown.targetClaim.context} />
 
-              <ClaimMatrixTable en={en} matrix={claim.shown} lang={claim.lang} source={claim.state} />
+                  <ClaimMatrixTable en={en} matrix={claim.shown} lang={claim.lang} source={claim.state} />
 
-              <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
+                  <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
 
-              <div className="mt-4">
-                <ClaimNextChecks en={en} nextChecks={claim.shown.nextChecks} />
-                <ClaimConclusionBlock en={en} conclusion={claim.shown.conclusion} lang={claim.lang} />
-              </div>
+                  <div className="mt-4">
+                    <ClaimNextChecks en={en} nextChecks={claim.shown.nextChecks} />
+                    <ClaimConclusionBlock en={en} conclusion={claim.shown.conclusion} lang={claim.lang} />
+                  </div>
 
-              {/* 심층 맥락 — 결론을 읽은 다음에 오는 세 흐름: 당사자 의중·동향 → 연관 사건 → 연관 공식 문서 */}
-              <DossierContextSection
-                en={en}
-                item={item}
-                actors={claim.shown.actors}
-                pool={pool}
-                nearby={nearby}
-                onSelect={onSelect}
-              />
+                  {/* 심층 맥락 — 결론을 읽은 다음에 오는 세 흐름: 당사자 의중·동향 → 연관 사건 → 연관 공식 문서 */}
+                  <DossierContextSection
+                    en={en}
+                    item={item}
+                    actors={claim.shown.actors}
+                    pool={pool}
+                    nearby={nearby}
+                    onSelect={onSelect}
+                  />
+                </>
+              )}
 
               {/* 출처 각주 — ①… 번호로 표의 근거를 종이 아래에 모아 둔다 */}
               <section
@@ -966,12 +990,13 @@ export function ParchmentDossier({
                 </ul>
               </section>
 
-              {/* 연관 근거 — 사건 파일 하단. 1차 발표 → 주요 매체 → 싱크탱크 순, 기본 펼침 */}
-              <section
-                aria-label={en ? "Related sources" : "연관 근거"}
-                data-dossier-evidence
-                className="mt-5"
-              >
+              {/* 연관 근거 — 사건 파일 하단. 1차 발표 → 주요 매체 → 싱크탱크 순, 기본 펼침. 단신에는 달지 않는다 */}
+              {isFlash ? null : (
+                <section
+                  aria-label={en ? "Related sources" : "연관 근거"}
+                  data-dossier-evidence
+                  className="mt-5"
+                >
                 <div className="flex items-baseline justify-between gap-2 border-t pt-2.5" style={{ borderColor: RULE }}>
                   <h3 className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
                     {en ? "Related sources · what backs this file" : "연관 근거 — 이 사건에 붙은 공개 자료"}
@@ -988,11 +1013,14 @@ export function ParchmentDossier({
                 {evidence.map((group) => (
                   <EvidenceGroupBlock key={group.tier} group={group} en={en} />
                 ))}
-              </section>
+                </section>
+              )}
 
-              <div className="mt-5">
-                <EventScenarioBoard variant="accordion" lang={lang} items={newsPool} />
-              </div>
+              {isFlash ? null : (
+                <div className="mt-5">
+                  <EventScenarioBoard variant="accordion" lang={lang} items={newsPool} />
+                </div>
+              )}
 
 
               {/* 판정 범례 — 표 밑에 작은 각주로. 단어와 규칙을 함께 둔다 */}
@@ -1200,7 +1228,10 @@ export function ParchmentDossier({
                 </div>
               </figure>
 
-              <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} signals={signals} />
+              {/* 주변 신호 — 단신에는 달지 않는다. 좌표·경보·열원이 없으면 빈칸만 늘어난다 */}
+              {isFlash ? null : (
+                <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} signals={signals} />
+              )}
             </aside>
           </div>
         </div>

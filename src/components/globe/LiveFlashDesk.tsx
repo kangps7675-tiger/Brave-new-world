@@ -464,7 +464,7 @@ export function LiveFlashDesk({
         <p className="flex shrink-0 items-start gap-1.5 border-b px-3 py-1.5 text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
           <span aria-hidden className="mt-[4px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
           <span className="min-w-0 flex-1">
-            {en ? "Tap an event to open its primary-source dossier" : "사건을 누르면 1차 근거 검증표가 열립니다"}
+            {en ? "Tap an event for its sources. A big event opens the full cross-check." : "사건을 누르면 근거가 열립니다. 굵직한 사안은 검증표로 넓게 봅니다."}
           </span>
           {newCount > 0 ? (
             <span className="shrink-0 font-mono text-micro font-bold tabular-nums" style={{ color: ALERT_INK }}>

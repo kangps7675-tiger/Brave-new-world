@@ -2,17 +2,27 @@ import { ACTOR_OF_ISSUER } from "@/lib/officialDocs/match";
 import { topicsOf } from "@/lib/officialDocs/federalRegister";
 import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import { activeRivalPairs, rivalPairOf } from "@/lib/officialDocs/rivals";
+import {
+  sharedDistinctiveTerms,
+  sharedEventFamilies,
+  type EventFamily,
+} from "@/lib/officialDocs/relevance";
 
 /**
  * 워커가 자동으로 모은 공식 문서(`/api/official-docs`)를 속보에 붙이는 규칙.
  * 사람이 승인한 문서(OFFICIAL_DOCS)와 달리 검수 전이라, 잡음을 줄이려고 "한 가지 단서만으로는" 붙이지 않는다.
  *
- * 점수(합계 3 이상이어야 붙는다):
- *  - 속보와 문서에 같은 희귀 지명(hormuz·gaza 등)이 읽힌다 → 3 (지명은 드물어서 그 하나로 충분하다)
- *  - 같은 주제(반도체·제재·수출통제·방산…)가 걸린다 → 1 (주제는 흔해서 혼자서는 모자란다. "지정학" 일반 주제는 제외)
+ * 점수(합계 3 이상이면서 교차 조건을 넘어야 붙는다):
+ *  - 속보와 문서에 같은 희귀 지명(hormuz·gaza 등)이 읽힌다 → 2
+ *  - 같은 사안 유형이 겹친다(공격·나포·통항·제재·핵·회담…) → 2
+ *  - 같은 주제(반도체·제재·수출통제·방산…)가 걸린다 → 1
  *  - 문서를 낸 나라가 속보에 당사자로 나온다 → 1
- *  - 제목에 같은 고유한 단어(회사·품목·조약 이름 등)가 1개 → 1, 2개 이상 → 2
+ *  - 제목·요약의 같은 고유 낱말(회사·품목·조약 이름 등) 1개 → 1, 2개 이상 → 2
+ *  - 발행일이 속보 7일 안 → 1 (몇 해 전 규범에는 주지 않는다)
  *  - 발행일이 속보 14일 전 ~ 3일 후 범위 밖이면 점수와 상관없이 뺀다
+ *
+ * 교차 조건: 고유 낱말이나 사안 유형이 하나라도 겹쳐야 한다. 지명·주제·나라만 겹친 문서는 붙이지 않는다 —
+ * 그것만으로 붙이면 딴 날 다른 사안의 성명이나 몇십 년 전 조약이 근거 자리에 앉는다.
  *
  * 고를 때는 점수순으로 보되 한 나라(issuerId)에서 2건까지만 담아, 당사국이 둘 이상이면 양쪽 입장이 같이 보이게 한다(최대 4건).
  */
@@ -51,25 +61,36 @@ export type PolledDocMatch = {
   doc: PolledDoc;
   score: number;
   /** 왜 붙었는지(화면에 그대로 보여 준다) */
-  reasons: { places: string[]; topics: string[]; terms: string[]; actor: boolean; rival?: boolean };
+  reasons: {
+    places: string[];
+    topics: string[];
+    terms: string[];
+    families: EventFamily[];
+    actor: boolean;
+    rival?: boolean;
+  };
 };
 
 /** 한 속보에 붙이는 문서 수. 한 나라(기관)가 자리를 독차지하지 않도록 나라별로도 상한을 둔다 */
 const MAX_DOCS = 4;
 const MAX_PER_SIDE = 2;
 const MIN_SCORE = 3;
+/** 몇 해 전 규범도 같은 교차 조건은 넘어야 한다 — 지명 하나(2점)로는 붙지 않는다 */
+const MIN_SCORE_STANDING = 3;
 /** 속보에 맞서는 두 당사국이 모두 나왔을 때, 그 두 나라가 낸 문서에만 적용하는 낮은 기준(당사자 1 + 겹치는 단서 하나) */
 const MIN_SCORE_RIVAL = 2;
 const BEFORE_MS = 14 * 86_400_000;
 const AFTER_MS = 3 * 86_400_000;
+/** 이 안에 낸 문서는 오늘 사안과 같은 시기로 본다 */
+const RECENT_MS = 7 * 86_400_000;
 /**
  * 세상에 서 있는 규범(조약·협정·관보)은 몇 해 전 문서가 오늘 사건의 배경이 된다 — 나이로 자르지 않는다.
- * 다만 나라 이름 하나로는 붙이지 않는다: 희귀 지명이 겹치거나, 고유한 낱말이 둘 이상 겹치거나,
- * 주제 + 낱말이 함께 겹칠 때만 오래된 문서를 붙인다(`strongStandingMatch`).
+ * 다만 지명 하나로는 붙이지 않는다: 고유한 낱말이나 사안 유형이 함께 겹쳐야 오래된 문서를 붙인다(`strongStandingMatch`).
  * (유엔해양법협약 1982, 몽트뢰 협약 1936, 한미상호방위조약 1953처럼 몇십 년 전 조약이 오늘 사건의 근거가 된다.)
  */
 /** 이 주소의 문서는 날짜와 상관없이 「서 있는 규범」으로 본다(관보·법령 원문) */
-const STANDING_HOST = /(^|\.)(federalregister\.gov|govinfo\.gov|eur-lex\.europa\.eu|gwanbo\.go\.kr|legislation\.gov\.uk|gesetze-im-internet\.de|legifrance\.gouv\.fr|law\.go\.kr)$/i;
+const STANDING_HOST =
+  /(^|\.)(federalregister\.gov|govinfo\.gov|eur-lex\.europa\.eu|gwanbo\.go\.kr|legislation\.gov\.uk|gesetze-im-internet\.de|legifrance\.gouv\.fr|law\.go\.kr)$/i;
 
 /** 조약·협정이거나 관보·법령 원문인가 — 오늘 사건과의 관련만 따지고 나이로 자르지 않는 대상 */
 export function isStandingDoc(doc: Pick<PolledDoc, "kind" | "url">): boolean {
@@ -83,40 +104,44 @@ export function isStandingDoc(doc: Pick<PolledDoc, "kind" | "url">): boolean {
 
 /**
  * 오래된 문서를 붙일 만큼 오늘 사건과 강하게 맞물리는가.
- * 나라 이름 하나(actor)나 주제 하나(topic)로는 부족하다 — 희귀 지명, 또는 고유한 낱말 둘 이상, 또는 주제+낱말.
+ * 나라 이름 하나(actor)나 주제 하나(topic), 지명 하나(place)로는 부족하다 — 고유한 낱말이나 사안 유형이
+ * 함께 겹쳐야 한다.
  */
-function strongStandingMatch(m: { places: string[]; topics: string[]; terms: string[] }): boolean {
+function strongStandingMatch(m: {
+  places: string[];
+  topics: string[];
+  terms: string[];
+  families: EventFamily[];
+}): boolean {
+  const substantive = m.terms.length > 0 || m.families.length > 0;
+  if (!substantive) return false;
   if (m.places.length > 0) return true;
   if (m.terms.length >= 2) return true;
   return m.topics.length > 0 && m.terms.length > 0;
 }
 
-/** 어느 문서 제목에나 나오는 말·나라 이름은 "같은 단어"로 세지 않는다 */
-const STOP = new Set(
-  (
-    "statement joint declaration communique readout factsheet fact sheet press release remarks meeting talks " +
-    "united states state states american department secretary president minister ministry foreign affairs office " +
-    "government federal national international general council committee regarding concerning following between " +
-    "about after before their there which would should could where these those other under against during " +
-    "russia russian china chinese iran iranian israel israeli ukraine ukrainian korea korean japan japanese " +
-    "india indian france french germany german turkey turkish britain british european union nato " +
-    "rule rules notice final proposed order orders action actions request comment comments agency program " +
-    "announces announced says said new first second third week month year today"
-  ).split(/\s+/),
-);
-
-function termsOf(text: string): Set<string> {
-  const out = new Set<string>();
-  for (const m of text.toLowerCase().matchAll(/[a-z][a-z-]{4,}/g)) if (!STOP.has(m[0])) out.add(m[0]);
-  return out;
-}
-
+/**
+ * 뉴스를 모으는 쪽에서 문서 태그를 어떤 순서로 두든 같은 자리를 읽는다.
+ * 태그 칸에는 희귀 지명 id와 `topic:<id>`가 쉼표로 들어 있다.
+ */
 function placeTagsOf(tags: string): string[] {
-  return tags.split(",").map((t) => t.trim()).filter((t) => t && !t.startsWith("topic:"));
+  return tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t && !t.startsWith("topic:"));
 }
 
 function topicTagsOf(tags: string): string[] {
-  return tags.split(",").map((t) => t.trim()).filter((t) => t.startsWith("topic:")).map((t) => t.slice(6));
+  return tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t.startsWith("topic:"))
+    .map((t) => t.slice(6));
+}
+
+/** 문서 쪽 글 — 제목과 영어 제목. 요약은 발행처가 쓴 배경글이라 사안 유형을 읽는 데 쓰지 않는다 */
+function docTitleText(doc: PolledDoc): string {
+  return [doc.title, doc.titleEn ?? ""].filter(Boolean).join(" ");
 }
 
 export function polledDocsForFlash(
@@ -129,7 +154,6 @@ export function polledDocsForFlash(
   const places = new Set(rareTagsOf(text));
   const actors = new Set(actorsOf(text));
   const flashTopics = new Set(topicsOf(text, "").filter((t) => t !== "geopolitics"));
-  const flashTerms = termsOf(text);
   // 속보에 서로 맞서는 두 나라가 함께 나오면, 그 두 나라의 문서는 상대 입장으로서 약간 느슨하게 받는다
   const rivalIssuers = new Set(activeRivalPairs(actors).flat());
 
@@ -140,28 +164,37 @@ export function polledDocsForFlash(
     if (!Number.isFinite(published) || published > at + AFTER_MS) continue;
     // 조약·관보는 몇 해 전 것이어도 오늘 사건의 배경이다 — 날짜로 먼저 자르지 않고 아래에서 강한 단서를 따진다
     const standing = isStandingDoc(doc);
+    const oldStanding = standing && published < at - BEFORE_MS;
     if (!standing && published < at - BEFORE_MS) continue;
 
     const samePlaces = placeTagsOf(doc.tags).filter((t) => places.has(t));
     const sameTopics = topicTagsOf(doc.tags).filter((t) => t !== "geopolitics" && flashTopics.has(t));
     const actor = actors.has(ACTOR_OF_ISSUER[doc.issuerId] ?? "");
-    // 영어가 아닌 제목은 영어 번역의 단어로도 맞춰 본다
-    const docTerms = termsOf(`${doc.title} ${doc.titleEn ?? ""}`);
-    const sameTerms = [...docTerms].filter((t) => flashTerms.has(t));
+    // 영어가 아닌 제목은 영어 번역과 요약의 단어로도 맞춰 본다
+    const sameTerms = sharedDistinctiveTerms(text, docTitleText(doc));
+    const families = sharedEventFamilies(text, docTitleText(doc));
 
     let score = 0;
-    if (samePlaces.length > 0) score += 3;
+    if (samePlaces.length > 0) score += 2;
     if (sameTopics.length > 0) score += 1;
     if (actor) score += 1;
     score += Math.min(sameTerms.length, 2);
-    const rival = score < MIN_SCORE && score >= MIN_SCORE_RIVAL && actor && rivalIssuers.has(doc.issuerId);
-    const reasons = { places: samePlaces, topics: sameTopics, terms: sameTerms.slice(0, 3), actor };
-    const oldStanding = standing && published < at - BEFORE_MS;
-    // 몇 해 전 규범은 오늘 사건과 「강하게」 맞물릴 때만: 예전 문턱(점수 3)을 넘거나,
-    // 희귀 지명이 겹치거나 고유한 낱말이 둘 이상 겹칠 때. 나라 이름 하나로는 붙이지 않는다.
+    if (families.length > 0) score += 2;
+    const recent = !oldStanding && published >= at - RECENT_MS;
+    if (recent) score += 1;
+
+    // 고유 낱말이나 사안 유형이 겹쳐야 붙는다 — 지명·주제·나라만으로는 붙지 않는다
+    const substantive = sameTerms.length > 0 || families.length > 0;
+    const rival =
+      score >= MIN_SCORE_RIVAL && score < MIN_SCORE && actor && rivalIssuers.has(doc.issuerId);
+    const reasons = { places: samePlaces, topics: sameTopics, terms: sameTerms.slice(0, 3), families, actor };
+
     if (oldStanding) {
-      if (!(rival || strongStandingMatch(reasons) || score >= MIN_SCORE)) continue;
+      // 몇 해 전 규범은 오늘 사건과 「강하게」 맞물릴 때만
+      if (score < MIN_SCORE_STANDING || !strongStandingMatch(reasons)) continue;
     } else if (score < MIN_SCORE && !rival) continue;
+    else if (!substantive && !rival) continue;
+
     out.push({ doc, score, reasons: { ...reasons, ...(rival ? { rival: true } : {}) } });
   }
   out.sort((a, b) => b.score - a.score || (b.doc.publishedAt ?? "").localeCompare(a.doc.publishedAt ?? ""));
