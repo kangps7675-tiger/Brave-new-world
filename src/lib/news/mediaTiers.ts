@@ -1,4 +1,4 @@
-import { issuerNameKo } from "@/lib/countryName";
+import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { mediaByHost, type MediaOwnership } from "@/lib/news/mediaRegistry";
 import { officialSiteFromHost } from "@/lib/officialSites";
 import type { MediaTrustTier } from "@/lib/news/types";
@@ -245,6 +245,21 @@ export type MediaProfile = {
   countryCode: string | null;
   /** 화면에 붙일 짧은 말. 예: "러시아 국영", "미국 정부 발표". 알 수 없으면 null. */
   label: string | null;
+  /** label의 영어판. */
+  labelEn: string | null;
+};
+
+const OWNERSHIP_EN: Record<NonNullable<MediaProfile["ownership"]>, string> = {
+  wire: "Wire service",
+  independent: "Independent",
+  public: "Public broadcaster",
+  state: "State-run",
+  party: "Party/militia-affiliated",
+  osint: "OSINT",
+  "think-tank": "Think tank",
+  government: "Government primary source",
+  military: "Military primary source",
+  organization: "Organization primary source",
 };
 
 const OWNERSHIP_KO: Record<NonNullable<MediaProfile["ownership"]>, string> = {
@@ -268,12 +283,12 @@ export function describeMedia(source: string, link = ""): MediaProfile {
   if (official) {
     const name = issuerNameKo(official.issuerId);
     const label = official.kind === "organization" ? `${name} ${OWNERSHIP_KO.organization}` : `${name} ${OWNERSHIP_KO[official.kind]}`;
-    return { tier, ownership: official.kind, countryCode: official.kind === "organization" ? null : official.issuerId, label };
+    return { tier, ownership: official.kind, countryCode: official.kind === "organization" ? null : official.issuerId, label, labelEn: `${issuerNameEn(official.issuerId)} ${OWNERSHIP_EN[official.kind]}` };
   }
   const registered = mediaByHost(host);
   if (registered) {
     const prefix = registered.country && (registered.ownership === "state" || registered.ownership === "party") ? `${issuerNameKo(registered.country)} ` : "";
-    return { tier, ownership: registered.ownership, countryCode: registered.country, label: `${prefix}${OWNERSHIP_KO[registered.ownership]}` };
+    return { tier, ownership: registered.ownership, countryCode: registered.country, label: `${prefix}${OWNERSHIP_KO[registered.ownership]}`, labelEn: `${registered.country && (registered.ownership === "state" || registered.ownership === "party") ? `${issuerNameEn(registered.country)} ` : ""}${OWNERSHIP_EN[registered.ownership]}` };
   }
-  return { tier, ownership: null, countryCode: null, label: null };
+  return { tier, ownership: null, countryCode: null, label: null, labelEn: null };
 }

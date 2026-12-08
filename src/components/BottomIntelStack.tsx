@@ -2590,7 +2590,8 @@ function NewsRow({
           : "속보";
   const displayTitle = localizedTitle(item);
   const displaySummary = localizedSummary(item);
-  const mediaLabel = describeMedia(item.source, item.link).label;
+  const mediaProfile = describeMedia(item.source, item.link);
+  const mediaLabel = lang === "en" ? mediaProfile.labelEn : mediaProfile.label;
   const evidenceDocs = docsForFlash(
     `${item.title} ${item.summary ?? ""}`,
     OFFICIAL_DOCS,

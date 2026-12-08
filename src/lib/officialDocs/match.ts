@@ -62,6 +62,7 @@ export type RelatedArticle = {
   tier: 1 | 2 | 3;
   /** "러시아 국영", "미국 정부 발표"처럼 매체의 성격. 알 수 없으면 null. */
   label: string | null;
+  labelEn?: string | null;
   /** 본문 요약(통신사 표기를 찾는 데만 쓴다. 화면에 싣지 않는다) */
   summary?: string;
 };
@@ -88,6 +89,7 @@ export function articlesForFlash(
       at: rowAt,
       tier: row.trustTier,
       label: describeMedia(row.source, row.link).label,
+      labelEn: describeMedia(row.source, row.link).labelEn,
       summary: row.summary,
     });
   }
