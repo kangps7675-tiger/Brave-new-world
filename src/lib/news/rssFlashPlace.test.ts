@@ -65,7 +65,7 @@ describe("resolveRssFlashPlace", () => {
   });
 
   it("reads the Taiwan Strait as its own place, not as the island", () => {
-    const place = resolveRssFlashPlace("Chinese warships cross the Taiwan Strait", "", "taiwan");
+    const place = resolveRssFlashPlace("Chinese warships cross the Taiwan Strait", "", "china-taiwan");
     expect(place?.precision).toBe("region");
     expect(place?.lat).toBeCloseTo(24.5, 1);
     expect(place?.lng).toBeCloseTo(119.5, 1);
