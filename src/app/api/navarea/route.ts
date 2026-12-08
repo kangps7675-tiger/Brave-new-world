@@ -37,8 +37,7 @@ export async function GET(request: Request) {
           .orderBy(desc(navareaFeatures.warningDate))
           .limit(LIMIT);
 
-    const features = rows.map((row) => {
-      let geometry: GeoJSON.Geometry;
+    const features = rows.map((row) => {      let geometry: GeoJSON.Geometry;
       try {
         geometry = JSON.parse(row.geojson) as GeoJSON.Geometry;
       } catch {
@@ -62,11 +61,20 @@ export async function GET(request: Request) {
       };
     });
 
+    // 지금 응답한 시각(fetchedAt)과 자료가 실제로 언제 것인지(dataAsOf)를 나눈다.
+    // 수집이 밀리면 fetchedAt은 계속 최신이라 화면이 최신인 줄 알 수 있다.
+    const dataAsOf = rows.reduce<string | null>((latest, row) => {
+      const d = row.warningDate;
+      if (!d) return latest;
+      return !latest || d > latest ? d : latest;
+    }, null);
+
     return NextResponse.json(
       {
         type: "FeatureCollection",
         features,
         fetchedAt: new Date().toISOString(),
+        dataAsOf,
       },
       { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } },
     );

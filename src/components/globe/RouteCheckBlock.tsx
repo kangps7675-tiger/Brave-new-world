@@ -99,8 +99,9 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
 
   useEffect(() => {
     setRouteStripOpen(stripOpen && Boolean(brief));
-    return () => setRouteStripOpen(false);
   }, [stripOpen, brief]);
+
+  useEffect(() => () => setRouteStripOpen(false), []);
 
   // 항로가 잡히면 보험료(보도 기준)와 운임 지표를 함께 받아 온다
   useEffect(() => {
