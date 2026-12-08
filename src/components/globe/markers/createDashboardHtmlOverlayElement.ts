@@ -363,7 +363,7 @@ export function createDashboardHtmlOverlayElement(
     );
   }
   if (item.displayKind === "situation-callout") {
-    return createSituationCalloutBadge(item);
+    return createSituationCalloutBadge(item, deps.labelLanguage === "en" ? "en" : "ko");
   }
   if (item.displayKind === "strategic-posture") {
     return createStrategicPostureElement(item, deps.labelLanguage === "en" ? "en" : "ko");

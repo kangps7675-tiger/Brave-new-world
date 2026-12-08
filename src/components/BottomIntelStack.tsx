@@ -1527,7 +1527,7 @@ function IntelSheetTabBar({
               : "text-sky-100/65 hover:bg-white/5 hover:text-sky-50"
           }`}
         >
-          뉴스
+          {t("hoverSheetNews")}
           {newsCount > 0 ? (
             <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
           ) : null}

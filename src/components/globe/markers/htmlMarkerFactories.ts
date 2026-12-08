@@ -3,6 +3,7 @@ import { isUsMilitaryOperator } from "@/lib/osmFrontlineBases";
 import { getZoomOutScale } from "@/lib/zoomScale";
 import { staticMarkerPalette } from "@/lib/staticGlobe";
 import { airportSvg, portSvg } from "@/lib/infraStaticMarkers";
+import { SITUATION_CALLOUT_EN } from "@/data/situationCalloutEn";
 import { SITUATION_CALLOUT_ACCENT } from "@/data/situationCalloutTypes";
 import { createWarCasualtyOverlayElement } from "@/lib/warCasualtyOverlay";
 import { createNuclearStockpileElement } from "@/lib/nuclearStockpiles";
@@ -152,7 +153,11 @@ export function createAirportPortBadge(
   return el;
 }
 
-export function createSituationCalloutBadge(callout: SituationCalloutMarker): HTMLElement {
+export function createSituationCalloutBadge(
+  callout: SituationCalloutMarker,
+  lang: "ko" | "en" = "ko",
+): HTMLElement {
+  const en = lang === "en" ? SITUATION_CALLOUT_EN[callout.id] : undefined;
   const accent = SITUATION_CALLOUT_ACCENT[callout.side];
 
   const el = document.createElement("div");
@@ -206,7 +211,7 @@ export function createSituationCalloutBadge(callout: SituationCalloutMarker): HT
   const label = document.createElement("span");
   label.style.cssText =
     "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0.01em";
-  label.textContent = callout.title;
+  label.textContent = en?.title ?? callout.title;
 
   chip.appendChild(dot);
   chip.appendChild(label);
@@ -231,7 +236,7 @@ export function createSituationCalloutBadge(callout: SituationCalloutMarker): HT
     "box-shadow:0 6px 16px rgba(0,0,0,0.45)",
     "pointer-events:none",
   ].join(";");
-  body.textContent = callout.body;
+  body.textContent = en?.body ?? callout.body;
 
   el.appendChild(chip);
   el.appendChild(body);
