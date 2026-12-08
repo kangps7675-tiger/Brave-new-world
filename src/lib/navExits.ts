@@ -6,10 +6,10 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  *
  * 2026-12-08에 확인한 막힌 동선:
  *  - `/korea` 로 들어가면 지구본으로도 랜딩으로도 나가는 링크가 없어 브라우저 뒤로 가기뿐이었다.
- *  - 지구본 상단 스트립에는 한국 시사점·소개로 가는 출구가 아예 없었다(랜딩 막을 한 번 닫으면 소개로 돌아갈 길이 없음).
+ *  - 지구본 상단 스트립에는 한국 시사점·랜딩으로 가는 출구가 아예 없었다(랜딩 막을 한 번 닫으면 돌아갈 길이 없음).
  *  - 랜딩 상단의 한국 링크는 `hidden md:inline` 이라 390px 폰에서 보이지 않았다.
  *  - 보조 페이지(피격 확인·미사일 추적·초크포인트·기사 확인)는 지구본으로만 돌아갈 수 있어,
- *    검색으로 들어온 사람이 한국 시사점·소개로 건너갈 길이 없었다.
+ *    검색으로 들어온 사람이 한국 시사점·랜딩으로 건너갈 길이 없었다.
  *
  * 화면마다 버튼 생김새는 달라도 목적지는 같으므로, 주소와 이름을 여기 한 곳에 두고
  * 각 화면이 같은 것을 쓴다. 화면을 추가할 때도 이 표만 고치면 된다.
@@ -32,24 +32,50 @@ export type NavExitLink = {
   target: NavExitTarget;
   href: string;
   label: Record<LabelLanguage, string>;
+  /**
+   * `exit` — 앱 화면 밖(랜딩)으로 나가는 문. 화면마다 버튼 생김새가 달라도
+   * 이 문만은 눈에 띄게 그리려고 표시를 따로 단다.
+   */
+  kind?: "exit";
   /** 글자 앞에 붙는 화살표(←). 화면 읽기 도구에는 읽히지 않게 aria-hidden으로 그린다. */
   arrow?: "start";
 };
 
-/** 보조 페이지에서 공통으로 쓰는 두 출구 — 한국 시사점과 소개로 나가는 링크 */
+/**
+ * 랜딩(`/landing`)으로 나가는 문의 이름.
+ *
+ * 2026-12-08 사용자 지적: 지구본에서 랜딩으로 나가는 버튼이 `소개`라서 무엇을 하는 버튼인지
+ * 알 수 없다("그러면 몰라. 나가기 버튼으로 바꿔"). 앱 화면에서 보면 랜딩은 옆 화면이 아니라
+ * 밖이고, 누르면 지금 보던 지도·브리핑을 떠난다. 그래서 지구본·한국 시사점·폰 화면이
+ * 모두 같은 이름 `나가기`를 쓴다. 랜딩 자체가 무엇인지는 그 페이지가 첫 줄에서 설명한다.
+ */
+export const LANDING_EXIT_LABEL: Record<LabelLanguage, string> = { ko: "나가기", en: "Exit" };
+
+/** 랜딩으로 나가는 링크 한 벌 — 화면마다 생김새만 다르고 주소·이름은 같다 */
+function landingExit(arrow?: "start"): NavExitLink {
+  return {
+    target: "landing",
+    href: "/landing",
+    label: LANDING_EXIT_LABEL,
+    kind: "exit",
+    ...(arrow ? { arrow } : {}),
+  };
+}
+
+/** 보조 페이지에서 공통으로 쓰는 두 출구 — 한국 시사점과 랜딩으로 나가는 링크 */
 const KOREA_AND_ABOUT: NavExitLink[] = [
   { target: "korea", href: "/korea", label: { ko: "한국 시사점", en: "Korea brief" } },
-  { target: "landing", href: "/landing", label: { ko: "소개", en: "About" } },
+  landingExit(),
 ];
 
 export const NAV_EXIT_LINKS: Record<NavExitScreen, NavExitLink[]> = {
   globe: [
     { target: "korea", href: "/korea", label: { ko: "한국 시사점", en: "Korea brief" } },
-    { target: "landing", href: "/landing", label: { ko: "소개", en: "About" } },
+    landingExit("start"),
   ],
   korea: [
     { target: "globe", href: "/", label: { ko: "지구본", en: "Globe" }, arrow: "start" },
-    { target: "landing", href: "/landing", label: { ko: "소개 · 구독", en: "About · Subscribe" } },
+    landingExit(),
   ],
   landing: [
     { target: "korea", href: "/korea", label: { ko: "한국 시사점", en: "Korea brief" } },

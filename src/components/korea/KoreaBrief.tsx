@@ -238,7 +238,7 @@ export function KoreaBrief() {
   return (
     <main className={styles.page}>
       <div className={styles.wrap}>
-        {/* 이 화면은 어디서 와도 스스로 나갈 문이 없었다 — 지구본과 소개로 가는 출구를 먼저 둔다 */}
+        {/* 이 화면은 어디서 와도 스스로 나갈 문이 없었다 — 지구본과 랜딩(나가기)으로 가는 출구를 먼저 둔다 */}
         <nav className={styles.exitNav} aria-label={NAV_EXIT_GROUP_LABEL.korea.ko}>
           <ExitLinks screen="korea" lang="ko" linkClassName={styles.exitLink} />
         </nav>

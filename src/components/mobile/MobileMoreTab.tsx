@@ -8,6 +8,7 @@ import type { DocKind } from "@/data/officialDocs";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import {
+  MOBILE_EXIT_LINK,
   MOBILE_MORE_LINKS,
   mobileMoreLinkLabel,
   mobileMoreLinkNote,
@@ -54,12 +55,15 @@ function RowButton({
   onClick,
   href,
   right,
+  exit = false,
 }: {
   title: string;
   note?: string;
   onClick?: () => void;
   href?: string;
   right?: string;
+  /** 앱 밖(랜딩)으로 나가는 문 — 화살표를 왼쪽으로 두고 누른 곳을 표시한다 */
+  exit?: boolean;
 }) {
   const inner = (
     <>
@@ -79,14 +83,20 @@ function RowButton({
         </span>
       ) : null}
       <span aria-hidden className="shrink-0 text-caption" style={{ color: MUTED }}>
-        →
+        {exit ? "←" : "→"}
       </span>
     </>
   );
   const cls = "flex w-full items-center gap-2 px-3 py-2.5 text-left";
   if (href) {
     return (
-      <Link href={href} className={cls} style={{ color: INK }}>
+      <Link
+        href={href}
+        className={cls}
+        style={{ color: INK }}
+        data-nav-exit={exit ? "landing" : undefined}
+        data-nav-exit-from={exit ? "mobile-more" : undefined}
+      >
         {inner}
       </Link>
     );
@@ -101,7 +111,8 @@ function RowButton({
 /**
  * 더보기 칸 — 폰에서도 데스크톱의 나머지 화면으로 갈 수 있는 입구.
  * 새 공식 문서·성명을 먼저 놓고, 증시·물류와 전선 상황판은 앱 안에서 열며,
- * 나머지 다섯 화면(해협·타격·미사일·기사 확인·소개)은 그 페이지로 보낸다.
+ * 나머지 네 화면(해협·타격·미사일·기사 확인)은 그 페이지로 보낸다.
+ * 맨 아래에는 랜딩(`/landing`)으로 나가는 「나가기」를 따로 둔다.
  */
 export function MobileMoreTab({
   en,
@@ -227,6 +238,23 @@ export function MobileMoreTab({
               />
             </li>
           ))}
+        </ul>
+      </section>
+
+      {/* 앱 밖으로 나가는 문 — 랜딩. 다른 화면 바로가기와 섞이지 않게 따로 놓는다. */}
+      <section className="mt-2" data-mobile-exit-section>
+        <h2 className="px-3 pb-1 text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+          {en ? "Outside the app" : "앱 밖"}
+        </h2>
+        <ul className="divide-y border-y" style={{ borderColor: RULE }}>
+          <li>
+            <RowButton
+              title={mobileMoreLinkLabel(MOBILE_EXIT_LINK, en)}
+              note={mobileMoreLinkNote(MOBILE_EXIT_LINK, en)}
+              href={MOBILE_EXIT_LINK.href}
+              exit
+            />
+          </li>
         </ul>
       </section>
 

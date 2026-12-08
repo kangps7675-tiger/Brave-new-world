@@ -55,7 +55,7 @@ export default function ChokepointsIndex() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
-      {/* 검색으로 들어오는 문 — 지구본·한국 시사점·소개로 나가는 길을 헤더 위에 분명히 둔다 */}
+      {/* 검색으로 들어오는 문 — 지구본·한국 시사점·나가기로 나가는 길을 헤더 위에 분명히 둔다 */}
       <nav
         aria-label={NAV_EXIT_GROUP_LABEL.chokepoints.en}
         className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40"
