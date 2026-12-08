@@ -27,6 +27,8 @@ export type WatchMap = Record<string, WatchEntry>;
 /** 달라진 것 한 건 */
 export type WatchChange = {
   id: string;
+  /** 사건 제목 — 알림 줄에 그대로 쓴다 */
+  title?: string;
   kind: "verdict" | "docs";
   /** 달라지기 전 */
   from: FlashVerdict;
@@ -34,6 +36,8 @@ export type WatchChange = {
   to: FlashVerdict;
   /** 새로 붙은 공식 문서 수 */
   newDocs: number;
+  /** 지금 상태 — 확인했다고 표시할 때 그대로 적는다 */
+  now: WatchSnapshot;
 };
 
 const VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "nodata"];
@@ -138,7 +142,7 @@ export function watchChangeKind(
 /** 지금 사건 목록과 견줘 달라진 별표만 추린다 */
 export function watchChanges(
   map: WatchMap,
-  rows: readonly ({ id: string } & WatchSnapshot)[],
+  rows: readonly ({ id: string; title?: string } & WatchSnapshot)[],
 ): WatchChange[] {
   const out: WatchChange[] = [];
   for (const row of rows) {
@@ -148,10 +152,12 @@ export function watchChanges(
     if (kind === "none") continue;
     out.push({
       id: row.id,
+      title: row.title,
       kind,
       from: entry.verdict,
       to: row.verdict,
       newDocs: Math.max(0, row.docCount - entry.docCount),
+      now: { verdict: row.verdict, docCount: row.docCount },
     });
   }
   return out;

@@ -67,6 +67,15 @@ describe("지켜보기 별표", () => {
     expect(watchChanges(acked, [{ id: "case-1", verdict: "confirmed", docCount: 2 }])).toEqual([]);
   });
 
+  it("알림 줄에 쓸 제목과 지금 상태를 함께 준다", () => {
+    const map = toggleWatch({}, "case-1", { verdict: "likely", docCount: 0 }, NOW);
+    const [change] = watchChanges(map, [
+      { id: "case-1", title: "호르무즈 통항 중단", verdict: "confirmed", docCount: 1 },
+    ]);
+    expect(change.title).toBe("호르무즈 통항 중단");
+    expect(change.now).toEqual({ verdict: "confirmed", docCount: 1 });
+  });
+
   it("별표에 없는 사건을 확인해도 목록은 그대로다", () => {
     const map: WatchMap = {};
     expect(acknowledgeWatch(map, "case-9", { verdict: "confirmed", docCount: 1 })).toBe(map);

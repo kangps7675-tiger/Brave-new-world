@@ -231,12 +231,9 @@ export function MobileTodayCards({
           type="button"
           onClick={() => {
             const first = changes[0];
-            const row = rows.find((r) => r.id === first.id);
             haptic("tap");
-            if (row) {
-              onAcknowledge(first.id, { verdict: row.verdict, docCount: row.docCount });
-              onOpen(first.id);
-            }
+            onAcknowledge(first.id, first.now);
+            onOpen(first.id);
           }}
           className="mx-3 mt-1.5 flex w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-sm border px-2 py-1.5 text-left"
           style={{ borderColor: "#8A5A12", background: "#FBF3E2", color: INK }}
@@ -249,7 +246,6 @@ export function MobileTodayCards({
             {changes
               .slice(0, 2)
               .map((c) => {
-                const row = rows.find((r) => r.id === c.id);
                 const kind =
                   c.kind === "verdict"
                     ? en
@@ -258,7 +254,7 @@ export function MobileTodayCards({
                     : en
                       ? `new document ${c.newDocs}`
                       : `새 문서 ${c.newDocs}`;
-                return `${row?.title ?? c.id} · ${kind}`;
+                return `${c.title ?? c.id} · ${kind}`;
               })
               .join(" / ")}
           </span>

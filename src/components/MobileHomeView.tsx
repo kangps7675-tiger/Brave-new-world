@@ -92,13 +92,13 @@ export function MobileHomeView({
   const watchApi = useWatchlist();
 
   /** 오늘 핵심 3장 — 사건 피드와 같은 규칙으로 확인 상태를 센다 */
-  const todayRows = useMemo<MobileFeedRow[]>(() => {
+  const feedRows = useMemo<MobileFeedRow[]>(() => {
     const newest = mapItems
       .filter((item) => Number.isFinite(item.at))
       .slice()
       .sort((a, b) => b.at - a.at)
       .slice(0, 20);
-    const rows: MobileFeedRow[] = newest.map((item) => {
+    return newest.map((item) => {
       const verdict = flashVerdictFor(item, newsPool);
       return mobileFeedRowFrom(
         item,
@@ -108,17 +108,23 @@ export function MobileHomeView({
         en,
       );
     });
-    return pickTodayCards(rows, 3);
   }, [mapItems, newsPool, en]);
 
-  /** 별표 단 사건 중 판정이 바뀌거나 공식 문서가 붙은 것 */
+  const todayRows = useMemo(() => pickTodayCards(feedRows, 3), [feedRows]);
+
+  /** 별표 단 사건 중 판정이 바뀌거나 공식 문서가 붙은 것 — 3장에 든 사건만 보지 않는다 */
   const watchAlerts = useMemo(
     () =>
       watchChanges(
         watchApi.watch,
-        todayRows.map((row) => ({ id: row.id, verdict: row.verdict, docCount: row.docCount })),
+        feedRows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          verdict: row.verdict,
+          docCount: row.docCount,
+        })),
       ),
-    [watchApi.watch, todayRows],
+    [watchApi.watch, feedRows],
   );
 
   const openDoc = useMemo(() => {
