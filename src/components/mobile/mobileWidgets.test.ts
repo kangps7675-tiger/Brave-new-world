@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
+import { MobilePredictCard } from "@/components/mobile/MobilePredictCard";
+import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
+import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
+import type { MobileFeedRow } from "@/lib/mobileFeed/feedModel";
+
+const row: MobileFeedRow = {
+  id: "a",
+  title: "호르무즈 통항 중단",
+  place: "호르무즈",
+  at: Date.now(),
+  lat: 26.6,
+  lng: 56.3,
+  verdict: "confirmed",
+  sourceCount: 2,
+  docCount: 1,
+  summary: "나포.",
+};
+
+describe("모바일 위젯 렌더 스모크", () => {
+  it("오늘 3장", () => {
+    const html = renderToString(
+      createElement(MobileTodayCards, {
+        rows: [row],
+        en: false,
+        onOpen: () => {},
+        watch: {},
+        onToggleWatch: () => {},
+        changes: [],
+        onAcknowledge: () => {},
+        onOpenMail: () => {},
+      }),
+    );
+    expect(html).toContain("오늘 핵심 3장");
+  });
+
+  it("예측 카드는 물음이 없으면 아무것도 그리지 않는다", () => {
+    const html = renderToString(createElement(MobilePredictCard, { en: false }));
+    expect(html).toBe("");
+  });
+
+  it("탭 배지", () => {
+    const html = renderToString(
+      createElement(MobileAppTabBar, { tab: "events", onTabChange: () => {}, en: false, eventsBadge: 2 }),
+    );
+    expect(html).toContain("data-mobile-events-badge");
+  });
+
+  it("메일 신청 칸", () => {
+    const html = renderToString(createElement(MobileEmailSignup, { en: false }));
+    expect(html).toContain("아침 브리핑 메일");
+  });
+});

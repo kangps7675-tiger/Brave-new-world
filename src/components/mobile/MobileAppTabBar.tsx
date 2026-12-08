@@ -63,13 +63,21 @@ export type MobileAppTabBarProps = {
   en: boolean;
   /** 더보기 칸에 붙는 숫자 — 새 공식 문서 수. 0이면 안 붙인다 */
   moreBadge?: number;
+  /** 사건 칸에 붙는 숫자 — 별표 단 사건 중 판정이 바뀌거나 문서가 붙은 수 */
+  eventsBadge?: number;
 };
 
 /**
  * 폰 화면 하단에 늘 붙는 네 칸 탭.
  * 홈 인디케이터가 있는 기기에서 마지막 칸이 잘리지 않도록 safe-area 여백을 스스로 갖는다.
  */
-export function MobileAppTabBar({ tab, onTabChange, en, moreBadge = 0 }: MobileAppTabBarProps) {
+export function MobileAppTabBar({
+  tab,
+  onTabChange,
+  en,
+  moreBadge = 0,
+  eventsBadge = 0,
+}: MobileAppTabBarProps) {
   return (
     <nav
       aria-label={en ? "Main tabs" : "주요 탭"}
@@ -103,6 +111,15 @@ export function MobileAppTabBar({ tab, onTabChange, en, moreBadge = 0 }: MobileA
                       style={{ background: "#B8443A", color: PAPER }}
                     >
                       {moreBadge > 9 ? "9+" : moreBadge}
+                    </span>
+                  ) : null}
+                  {id === "events" && eventsBadge > 0 ? (
+                    <span
+                      className="absolute -right-2 -top-1 rounded-full px-1 text-micro font-bold leading-4 tabular-nums"
+                      style={{ background: "#8A5A12", color: PAPER }}
+                      data-mobile-events-badge
+                    >
+                      {eventsBadge > 9 ? "9+" : eventsBadge}
                     </span>
                   ) : null}
                 </span>

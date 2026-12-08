@@ -17,6 +17,13 @@ import { MobileCountryTab } from "@/components/mobile/MobileCountryTab";
 import { MobileMarketDesk } from "@/components/mobile/MobileMarketDesk";
 import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMoreTab";
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
+import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
+import { MobilePredictCard } from "@/components/mobile/MobilePredictCard";
+import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
+import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { pickTodayCards } from "@/lib/mobileApp/todayCards";
+import { watchChanges } from "@/lib/mobileApp/watchlist";
+import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import {
   mobileAppEmptyText,
   mobileAppTabTitle,
@@ -82,6 +89,38 @@ export function MobileHomeView({
   }, [tab]);
 
   const newDocs = useNewOfficialDocs();
+  const watchApi = useWatchlist();
+
+  /** 오늘 핵심 3장 — 사건 피드와 같은 규칙으로 확인 상태를 센다 */
+  const todayRows = useMemo<MobileFeedRow[]>(() => {
+    const newest = mapItems
+      .filter((item) => Number.isFinite(item.at))
+      .slice()
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 20);
+    const rows: MobileFeedRow[] = newest.map((item) => {
+      const verdict = flashVerdictFor(item, newsPool);
+      return mobileFeedRowFrom(
+        item,
+        verdict.info.verdict,
+        verdict.info.independentCount,
+        verdict.docCount,
+        en,
+      );
+    });
+    return pickTodayCards(rows, 3);
+  }, [mapItems, newsPool, en]);
+
+  /** 별표 단 사건 중 판정이 바뀌거나 공식 문서가 붙은 것 */
+  const watchAlerts = useMemo(
+    () =>
+      watchChanges(
+        watchApi.watch,
+        todayRows.map((row) => ({ id: row.id, verdict: row.verdict, docCount: row.docCount })),
+      ),
+    [watchApi.watch, todayRows],
+  );
+
   const openDoc = useMemo(() => {
     if (!sub || !sub.startsWith("doc:")) return null;
     const id = sub.slice(4);
@@ -151,14 +190,29 @@ export function MobileHomeView({
 
       <div className="relative min-h-0 flex-1">
         {tab === "events" ? (
-          eventFeed ?? (
-            <div className="flex h-full flex-col items-center justify-center gap-1 px-6 text-center">
-              <p className="text-caption font-semibold">{emptyEvents.title}</p>
-              <p className="text-micro leading-relaxed" style={{ color: MUTED }}>
-                {emptyEvents.note}
-              </p>
+          <div className="flex h-full min-h-0 flex-col" data-mobile-events-tab>
+            <MobileTodayCards
+              rows={todayRows}
+              en={en}
+              onOpen={onOpenCase}
+              watch={watchApi.watch}
+              onToggleWatch={watchApi.toggle}
+              changes={watchAlerts}
+              onAcknowledge={watchApi.acknowledge}
+              onOpenMail={() => onTabChange("more")}
+            />
+            <MobilePredictCard en={en} />
+            <div className="min-h-0 flex-1">
+              {eventFeed ?? (
+                <div className="flex h-full flex-col items-center justify-center gap-1 px-6 text-center">
+                  <p className="text-caption font-semibold">{emptyEvents.title}</p>
+                  <p className="text-micro leading-relaxed" style={{ color: MUTED }}>
+                    {emptyEvents.note}
+                  </p>
+                </div>
+              )}
             </div>
-          )
+          </div>
         ) : null}
 
         {tab === "map" ? (
@@ -183,6 +237,7 @@ export function MobileHomeView({
         onTabChange={onTabChange}
         en={en}
         moreBadge={newDocs.length}
+        eventsBadge={watchAlerts.length}
       />
 
       {sub === "markets" ? (

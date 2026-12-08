@@ -20,6 +20,8 @@ import {
   type MobileFeedPane,
   type MobileFeedRow,
 } from "@/lib/mobileFeed/feedModel";
+import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
+import { haptic } from "@/lib/mobileApp/haptics";
 
 const INK = "#141310";
 const MUTED = "#5B4F3D";
@@ -59,18 +61,61 @@ function StatusBadge({ verdict, count, en }: { verdict: FlashVerdict; count: num
   );
 }
 
+/** 별표(지켜보기) 단추 — 카드를 여는 단추와 겹치지 않게 카드 위에 따로 얹는다 */
+function WatchStar({
+  id,
+  watched,
+  en,
+  onToggle,
+}: {
+  id: string;
+  watched: boolean;
+  en: boolean;
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(id)}
+      aria-pressed={watched}
+      aria-label={
+        watched
+          ? en
+            ? "Stop watching this case"
+            : "이 사건 지켜보기 그만두기"
+          : en
+            ? "Watch this case"
+            : "이 사건 지켜보기"
+      }
+      data-mobile-feed-watch={id}
+      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-sm border text-caption"
+      style={{
+        borderColor: watched ? INK : RULE,
+        background: watched ? INK : "rgba(245,239,228,0.9)",
+        color: watched ? PAPER : MUTED,
+      }}
+    >
+      {watched ? "★" : "☆"}
+    </button>
+  );
+}
+
 function FeedCard({
   row,
   title,
   now,
   en,
   onOpen,
+  watched = false,
+  onToggleWatch,
 }: {
   row: MobileFeedRow;
   title: string;
   now: number;
   en: boolean;
   onOpen: (id: string) => void;
+  watched?: boolean;
+  onToggleWatch?: (id: string) => void;
 }) {
   const sourceText =
     row.sourceCount > 0
@@ -81,15 +126,16 @@ function FeedCard({
         ? "No independent source"
         : "출처 없음";
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(row.id)}
-      data-mobile-feed-card
-      data-mobile-feed-id={row.id}
-      className="w-full rounded-sm border px-3 py-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none"
-      style={{ borderColor: RULE, background: "#F7F2E7", color: INK }}
-      aria-label={en ? `Open case file: ${title}` : `사건 파일 열기: ${title}`}
-    >
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => onOpen(row.id)}
+        data-mobile-feed-card
+        data-mobile-feed-id={row.id}
+        className={`w-full rounded-sm border px-3 py-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
+        style={{ borderColor: RULE, background: "#F7F2E7", color: INK }}
+        aria-label={en ? `Open case file: ${title}` : `사건 파일 열기: ${title}`}
+      >
       <span className="flex items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
         <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
@@ -119,7 +165,11 @@ function FeedCard({
           {en ? "Case file →" : "사건 파일 →"}
         </span>
       </span>
-    </button>
+      </button>
+      {onToggleWatch ? (
+        <WatchStar id={row.id} watched={watched} en={en} onToggle={onToggleWatch} />
+      ) : null}
+    </div>
   );
 }
 
@@ -129,12 +179,16 @@ function HeroCard({
   now,
   en,
   onOpen,
+  watched = false,
+  onToggleWatch,
 }: {
   row: MobileFeedRow;
   title: string;
   now: number;
   en: boolean;
   onOpen: (id: string) => void;
+  watched?: boolean;
+  onToggleWatch?: (id: string) => void;
 }) {
   const sourceText =
     row.sourceCount > 0
@@ -145,15 +199,16 @@ function HeroCard({
         ? "No independent source"
         : "출처 없음";
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(row.id)}
-      data-mobile-feed-hero
-      data-mobile-feed-id={row.id}
-      className="w-full rounded-sm border-2 px-3 pb-3 pt-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none"
-      style={{ borderColor: INK, background: "#FBF6EA", color: INK }}
-      aria-label={en ? `Open this case file first: ${title}` : `먼저 볼 사건 파일 열기: ${title}`}
-    >
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => onOpen(row.id)}
+        data-mobile-feed-hero
+        data-mobile-feed-id={row.id}
+        className={`w-full rounded-sm border-2 px-3 pb-3 pt-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
+        style={{ borderColor: INK, background: "#FBF6EA", color: INK }}
+        aria-label={en ? `Open this case file first: ${title}` : `먼저 볼 사건 파일 열기: ${title}`}
+      >
       <span className="flex items-center gap-1.5">
         <span className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
           {en ? "Start here" : "먼저 볼 사건"}
@@ -196,7 +251,11 @@ function HeroCard({
           {en ? "Open case file →" : "사건 파일 열기 →"}
         </span>
       </span>
-    </button>
+      </button>
+      {onToggleWatch ? (
+        <WatchStar id={row.id} watched={watched} en={en} onToggle={onToggleWatch} />
+      ) : null}
+    </div>
   );
 }
 
@@ -219,6 +278,9 @@ export type MobileEventFeedProps = {
   showPaneToggle?: boolean;
   /** 맨 위 한 장을 오늘 대표 사건으로 크게 그린다 */
   featureFirst?: boolean;
+  /** 카드마다 별표(지켜보기)를 얹는다. 없으면 예전과 똑같이 그린다 */
+  isWatched?: (id: string) => boolean;
+  onToggleWatch?: (id: string) => void;
   className?: string;
 };
 
@@ -243,11 +305,14 @@ export function MobileEventFeed({
   onOpen,
   showPaneToggle = true,
   featureFirst = false,
+  isWatched,
+  onToggleWatch,
   className = "",
 }: MobileEventFeedProps) {
   const en = lang === "en";
   const [filter, setFilter] = useState<MobileFeedFilter>("all");
   const [now, setNow] = useState(() => Date.now());
+  const watchApi = useWatchlist();
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(t);
@@ -274,6 +339,16 @@ export function MobileEventFeed({
 
   const counts = useMemo(() => mobileFeedCounts(rows), [rows]);
   const shown = useMemo(() => visibleMobileFeedRows(rows, filter), [rows, filter]);
+
+  /** 카드의 별표 — 별표를 달 때의 판정·문서 수를 함께 적어 둔다 */
+  const toggleWatchRow = (id: string) => {
+    const row = rows.find((r) => r.id === id);
+    if (!row) return;
+    haptic("watch");
+    watchApi.toggle(id, { verdict: row.verdict, docCount: row.docCount });
+  };
+  const watchedFn = isWatched ?? watchApi.isWatched;
+  const toggleFn = onToggleWatch ?? toggleWatchRow;
   const tr = useTr(
     shown.map((r) => r.title),
     lang,
@@ -389,12 +464,22 @@ export function MobileEventFeed({
                   now={now}
                   en={en}
                   onOpen={onOpen}
+                  watched={watchedFn(shown[0].id)}
+                  onToggleWatch={toggleFn}
                 />
               ) : null}
               <ul className={`space-y-2 ${featureFirst && shown[0] ? "mt-2" : ""}`}>
                 {(featureFirst ? shown.slice(1) : shown).map((row) => (
                   <li key={row.id}>
-                    <FeedCard row={row} title={tr(row.title)} now={now} en={en} onOpen={onOpen} />
+                    <FeedCard
+                      row={row}
+                      title={tr(row.title)}
+                      now={now}
+                      en={en}
+                      onOpen={onOpen}
+                      watched={watchedFn(row.id)}
+                      onToggleWatch={toggleFn}
+                    />
                   </li>
                 ))}
               </ul>
