@@ -584,9 +584,10 @@ const HOVER_CALLOUT_CLOSE_MS = 1200;
  * 우측 도크(위치 추적·도크)가 시작하는 높이.
  * 상단 바(검색·시계)의 실제 높이와 우상단 지표 칩이 재어 둔 하단 중 더 낮은 쪽 아래에서 시작한다.
  * 예전엔 `--mode-index-chip-bottom`만 봐서, 칩이 숨겨져 0px이 되면 시계 위로 올라탔다(2026-12-08).
+ * 좌은 화면(compact)에서는 우상단 미니 버튼 줄(알림·신뢰도·출처)도 비켜 줘야 한다.
  */
-const CHROME_DOCK_TOP =
-  "calc(max(var(--hover-nav-base-height, 0px), var(--mode-index-chip-bottom, 0px), 3.25rem) + 0.5rem)";
+const CHROME_DOCK_TOP = (compact: boolean) =>
+  `calc(max(var(--hover-nav-base-height, 0px), var(--mode-index-chip-bottom, 0px), ${compact ? "13rem" : "3.25rem"}) + 0.5rem)`;
 
 
 export function GlobeDashboard({
@@ -6898,7 +6899,7 @@ export function GlobeDashboard({
                   maxHeight: "calc(100dvh - 5rem)",
                 }
               : {
-                  top: CHROME_DOCK_TOP,
+                  top: CHROME_DOCK_TOP(isCompactUi),
                   bottom: "0.75rem",
                 }
           }
