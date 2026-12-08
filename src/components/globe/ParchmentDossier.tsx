@@ -8,6 +8,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { stackSourceName } from "@/lib/incidentStack/build";
 import type { CheckPlace } from "@/lib/crossCheck/incidentSlots";
+import { isCaseId } from "@/lib/caseCommentRules";
 import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { useCheckSlots } from "@/components/globe/hooks/useCheckSlots";
@@ -45,6 +46,7 @@ import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { EventShareBar } from "@/components/globe/EventShareBar";
+import { CaseComments } from "@/components/CaseComments";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
@@ -1014,6 +1016,9 @@ export function ParchmentDossier({
                   {claim.footnote}
                 </p>
               </section>
+
+              {/* 종이 아래 독자 토론 — 근거 다음, 각주 끝에 붙인다. 빠른 속보(flash)에는 달지 않는다. */}
+              {checkable && isCaseId(item.id) ? <CaseComments caseId={item.id} en={en} /> : null}
             </div>
 
             {/* 보조 칸 — 자료 사진·위성·지도·주변 신호. 본문 리듬을 끊지 않게 오른쪽(좁으면 아래)에 모은다 */}
