@@ -16,6 +16,7 @@ import {
   type DigestQuote,
 } from "./emailDigest";
 import { parseTime } from "./provenance";
+import { warRiskRegionAt } from "./warRisk/regionGeo";
 
 const OVERLAP_MS = 72 * 3_600_000;
 const OVERLAP_NM = 40;
@@ -167,6 +168,7 @@ export function pickDigestIncidents(
       lng: u.lng,
       title,
       place: placeKo(placeRaw, lang),
+      region: warRiskRegionAt(u.lat, u.lng),
       occurredAt: u.utcDateOfIncident,
       publishedAt: u.utcDateCreated,
       firstSeenAt: u.firstSeenAt,
@@ -198,6 +200,7 @@ export function pickDigestIncidents(
             ? `Security incident · ${name}`
             : "Security incident",
       place: ngaAreaLabel(text),
+      region: warRiskRegionAt(n.lat, n.lng),
       occurredAt: n.warningDate,
       publishedAt: n.warningDate,
       firstSeenAt: null,
@@ -206,10 +209,11 @@ export function pickDigestIncidents(
 
   return omitNgaNearUkmto(pointed)
     .sort((a, b) => b.at - a.at)
-    .map(({ source, title, place, occurredAt, publishedAt, firstSeenAt }) => ({
+    .map(({ source, title, place, region, occurredAt, publishedAt, firstSeenAt }) => ({
       source,
       title,
       place,
+      region,
       occurredAt,
       publishedAt,
       firstSeenAt,

@@ -24,6 +24,8 @@ export type DigestIncident = {
   occurredAt?: string | null;
   publishedAt?: string | null;
   firstSeenAt?: string | null;
+  /** 좌표로 가른 해역 id (war_risk_quotes.region 과 같은 값) — 세 해협 상세 칸과 겹치지 않게 가르는 데 쓴다 */
+  region?: string | null;
 };
 
 export type DigestQuote = {
@@ -50,6 +52,13 @@ export type DigestInput = {
    * ※ 구독 동의 문구가 가리키는 내용(피격 사건·전쟁위험 보험료)을 넘어서는 구역은 동의 문구를 고치기 전에는 워커에서 넘기지 않는다.
    */
   sections?: { text: string; html: string }[];
+  /**
+   * 제목·머리말을 바꿔 단다. 브리핑을 못 받은 날 「오늘의 해협」 칸만으로 한 통을 만들 때 쓴다.
+   * 없으면 지금처럼 사건·보험료 건수로 짓는다.
+   */
+  subject?: string;
+  /** 사건·보험료 표가 비어도 sections만 있으면 보낸다(하단 해협 칸만 있는 날) */
+  allowSectionsOnly?: boolean;
 };
 
 const REGION_LABEL: Record<string, { ko: string; en: string }> = {
@@ -101,14 +110,18 @@ export function buildDigest(
   const { incidents, quotes } = input;
   const shownIncidents = incidents.slice(0, 15);
   const shownQuotes = quotes.slice(0, 6);
-  if (shownIncidents.length === 0 && shownQuotes.length === 0) return null;
+  if (shownIncidents.length === 0 && shownQuotes.length === 0) {
+    if (!(input.allowSectionsOnly && (input.sections?.length ?? 0) > 0)) return null;
+  }
   const ko = lang === "ko";
   const now = input.now ?? Date.now();
   const dateStr = formatUtcFull(now, lang).slice(0, 10);
 
-  const subject = ko
-    ? `[conflict-view] 선박 피격 ${shownIncidents.length}건 · 전쟁위험 보험료 ${shownQuotes.length}곳 — ${dateStr}`
-    : `[conflict-view] ${shownIncidents.length} ship incident(s) · ${shownQuotes.length} war-risk figure(s) — ${dateStr}`;
+  const subject =
+    input.subject ??
+    (ko
+      ? `[conflict-view] 선박 피격 ${shownIncidents.length}건 · 전쟁위험 보험료 ${shownQuotes.length}곳 — ${dateStr}`
+      : `[conflict-view] ${shownIncidents.length} ship incident(s) · ${shownQuotes.length} war-risk figure(s) — ${dateStr}`);
 
   const textParts: string[] = [];
   const htmlParts: string[] = [];

@@ -587,6 +587,8 @@ export type LocaleMailInput = {
   unsubscribeUrl: string;
   /** 화면에서 같은 브리핑을 보는 주소. 없으면 publicBase의 첫 화면 */
   webUrl?: string;
+  /** 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협) — 이 칸들은 영어 라벨로 나간다(원문 소스가 영어다) */
+  sections?: { text: string; html: string }[];
 };
 
 /**
@@ -690,6 +692,12 @@ function renderLocaleBriefMailOnce(
     html.push(row.html);
   });
   html.push(`<p ${a("top")}><a href="#top" ${a("topLink")}>${esc(labels.backTop)}</a></p>`);
+
+  // 브리핑 본문 뒤, 발판 앞 — 내 나라 시사점과 오늘의 해협 칸이 여기 들어간다
+  for (const section of input.sections ?? []) {
+    text.push("", section.text);
+    html.push(section.html);
+  }
 
   text.push("", labels.foot, `${labels.openGlobe}: ${web}`, `${labels.unsubscribe}: ${input.unsubscribeUrl}`);
   html.push(`<p ${a("foot")}>${esc(labels.foot)}</p>`);

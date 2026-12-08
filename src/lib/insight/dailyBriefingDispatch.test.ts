@@ -206,6 +206,8 @@ const baseOptions = (db: FakeDb, send: (m: OutgoingMail) => Promise<{ ok: boolea
   send,
   fetchImpl,
   now: NOW,
+  // 다시 부르는 대기 시간은 시험에서 0 — 실제 발송은 0.5초부터 시작한다
+  retryDelayMs: 0,
 });
 
 describe("하루 한 번 발송", () => {
@@ -442,7 +444,10 @@ describe("하루 한 번 발송", () => {
     expect(result.editions).toEqual({ kr: 1, globalEn: 0 });
     const byTo = new Map(sent.map((m) => [m.to, m]));
     expect(byTo.get("ko@test.com")!.subject).toContain("매일 브리핑");
-    expect(byTo.get("en@test.com")!.subject).toContain("war-risk");
+    // 세 해협은 아래 상세 칸이 맡는다 — 보험료가 세 해협 것이면 그 칸만으로 한 통이 나간다
+    expect(byTo.get("en@test.com")!.subject).toContain("3 chokepoints");
+    expect(byTo.get("en@test.com")!.html).toContain("Chokepoints today");
+    expect(byTo.get("en@test.com")!.html).toContain("War-risk premium");
     expect(result.briefError).toContain("english feed down");
   });
 
@@ -457,7 +462,7 @@ describe("하루 한 번 발송", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("브리핑을 받은 날에는 해상 요약 표를 읽지 않는다", async () => {
+  it("브리핑을 받은 날에도 해저 표는 세 해협 칸 때문에 한 번씩만 읽는다(해상 요약 표는 읽지 않는다)", async () => {
     const db = new FakeDb([{ email: "ko@test.com", lang: "ko", status: "active", unsub_token: TOKEN_KO }]);
     const { send } = recorder();
     const reads: string[] = [];
@@ -472,8 +477,147 @@ describe("하루 한 번 발송", () => {
         return Reflect.get(target, prop);
       },
     }) as FakeDb;
-    await runDailyBriefing({ ...baseOptions(db, send, feedFetch(true)), db: spyDb });
-    expect(reads).toHaveLength(0);
+    const result = await runDailyBriefing({ ...baseOptions(db, send, feedFetch(true)), db: spyDb });
+    // UKMTO · NGA · 보험료 세 번 — 매일 아침 메일 맨 아래 칸의 재료다. 해상 요약(pickDigest*)은 부르지 않는다
+    expect(reads).toHaveLength(3);
+    expect(result.mode).toBe("brief");
+  });
+
+  it("나라별 시사점 — 일본 구독자는 같은 메일에 자기 나라 칸을 받고, 한국 구독자는 본문이 그 몫이다", async () => {
+    const db = new FakeDb([
+      { email: "jp@test.com", lang: "ja", country: "JP", status: "active", unsub_token: TOKEN_EN },
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+    ]);
+    const { sent, send } = recorder();
+    const countryBrief = (country: string, name: string) => ({
+      country,
+      countryName: name,
+      lang: "en",
+      generatedAt: NOW,
+      newestAt: NOW - 3_600_000,
+      axes: [
+        {
+          id: "energy",
+          title: "Energy imports",
+          why: "Most crude passes Hormuz.",
+          watch: "Watch the tanker routes.",
+          risk: "",
+          news: [
+            {
+              id: "n1",
+              title: "Refiners resume Hormuz transits",
+              source: "NHK",
+              link: "https://news.test/jp1",
+              at: NOW - 3_600_000,
+              age: "1 hour ago",
+              why: "",
+            },
+          ],
+          docs: [],
+          newsCount: 1,
+          docCount: 0,
+          active: true,
+        },
+      ],
+      ownDocs: { shown: 0, available: 0, note: null },
+      headline: "3 reports reach Japan right now.",
+      focus: { lat: 36, lng: 138, altitude: 2 },
+      droppedStale: 0,
+      engine: "profile",
+    });
+    const withCountry = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/country-brief") {
+        const code = url.searchParams.get("country") ?? "US";
+        return new Response(JSON.stringify(countryBrief(code, code === "JP" ? "Japan" : code)), { status: 200 });
+      }
+      const payload = briefFeeds();
+      const body = url.pathname.includes("official-docs") ? payload["official-docs"] : payload["news-stream"];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, withCountry));
+    expect(result.sent).toBe(2);
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    expect(byTo.get("jp@test.com")!.html).toContain("What reaches Japan");
+    expect(byTo.get("jp@test.com")!.html).toContain("https://news.test/jp1");
+    // 한국 구독자는 본문이 한국 시사점이라 같은 칸을 또 싣지 않는다
+    expect(byTo.get("ko@test.com")!.html).not.toContain("내 나라에 닿는 것");
+  });
+
+  it("세 해역에 새 피격이 없어도 메일 맨 아래 해협 칸은 늘 나간다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    db.quotes = [quoteRow];
+
+    const result = await runDailyBriefing(baseOptions(db, send, feedFetch(true)));
+    expect(result.mode).toBe("brief");
+    expect(result.straits).toBe(0);
+    const html = sent[0]!.html;
+    expect(html).toContain("오늘의 주요 해협 · 선박 피격");
+    expect(html).toContain("세 해역 새 피격 0건");
+    // 보험료는 세 해협 칸이 맡는다 — 해역 지도 링크까지 함께
+    expect(html).toContain("https://site.test/chokepoints/strait-of-hormuz");
+    expect(sent[0]!.text).toContain("오늘의 주요 해협");
+  });
+
+  it("브리핑 API가 한 번 비틀거려도 다시 불러 메일을 만든다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    let calls = 0;
+    const flaky = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/news-stream") {
+        calls += 1;
+        if (calls === 1) return new Response("upstream down", { status: 503 });
+      }
+      const payload = briefFeeds();
+      const body = url.pathname.includes("official-docs") ? payload["official-docs"] : payload["news-stream"];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, flaky));
+    expect(result.mode).toBe("brief");
+    expect(result.briefError).toBeUndefined();
+    expect(calls).toBeGreaterThan(1);
+    expect(sent[0]!.subject).toContain("매일 브리핑");
+  });
+
+  it("브리핑이 죽어도 자기 나라 칸과 해협 칸이 있으면 한 통으로 나간다", async () => {
+    const db = new FakeDb([{ email: "jp@test.com", lang: "ja", country: "JP", status: "active", unsub_token: TOKEN_EN }]);
+    db.ukmto = [
+      {
+        id: "u1",
+        incident_number: 130,
+        incident_type_name: "Attack",
+        place: "Strait of Hormuz",
+        region: "Persian Gulf",
+        vessel_name: "MV SEA JASMINE",
+        vessel_type: "tanker",
+        vessel_under_pirate_control: 0,
+        crew_held: null,
+        detail: "Vessel struck by a projectile; fire in the engine room.",
+        utc_date_of_incident: iso(NOW - 3 * 3_600_000),
+        utc_date_created: iso(NOW - 2 * 3_600_000),
+        first_seen_at: iso(NOW - 2 * 3_600_000),
+        lat: 26.57,
+        lng: 56.25,
+      },
+    ];
+    const { sent, send } = recorder();
+    const down = (async () => {
+      throw new Error("site down");
+    }) as unknown as typeof fetch;
+
+    const result = await runDailyBriefing(baseOptions(db, send, down));
+    expect(result.mode).toBe("maritime");
+    expect(result.sent).toBe(1);
+    expect(result.straits).toBe(1);
+    const html = sent[0]!.html;
+    expect(html).toContain("Chokepoints today");
+    expect(html).toContain("MV SEA JASMINE");
+    expect(html).toContain("UKMTO 0130");
+    expect(sent[0]!.subject).toContain("1 ship attack");
   });
 
   it("일본어 구독자는 같은 실행에서 일본어 브리핑을 받고, 번역은 언어당 한 번만 부른다", async () => {
