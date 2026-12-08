@@ -20,7 +20,7 @@ export function InvestigateChrome({ children }: { children: React.ReactNode }) {
           {BRAND_NAME[lang]}
         </Link>
         <p className="mt-2 max-w-[36ch] text-sm text-slate-400">{BRAND_TAGLINE[lang]}</p>
-        {/* 기사 확인은 지구본으로만 나갈 수 있었다 — 한국 시사점·소개로도 나가게 한다 */}
+        {/* 기사 확인은 지구본으로만 나갈 수 있었다 — 한국 시사점·나가기로도 나가게 한다 */}
         <nav
           aria-label={NAV_EXIT_GROUP_LABEL.investigate[lang]}
           className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400"

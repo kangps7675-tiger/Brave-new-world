@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MOBILE_APP_TABS,
+  MOBILE_EXIT_LINK,
   MOBILE_MORE_LINKS,
   isMobileAppTab,
   mobileAppEmptyText,
@@ -47,13 +48,12 @@ describe("모바일 앱 탭", () => {
 });
 
 describe("더보기 바로가기", () => {
-  it("해협 · 타격 · 미사일 · 기사 확인 · 소개 순서로 다섯 개다", () => {
+  it("해협 · 타격 · 미사일 · 기사 확인 네 개다", () => {
     expect(MOBILE_MORE_LINKS.map((l) => l.id)).toEqual([
       "chokepoints",
       "strikes",
       "missile",
       "investigate",
-      "landing",
     ]);
   });
 
@@ -73,6 +73,19 @@ describe("더보기 바로가기", () => {
       expect(mobileMoreLinkNote(link, false).trim().length).toBeGreaterThan(0);
       expect(mobileMoreLinkNote(link, true).trim().length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("앱 밖으로 나가는 문", () => {
+  it("랜딩으로 가고 이름은 지구본과 같은 「나가기」다", () => {
+    expect(MOBILE_EXIT_LINK.href).toBe("/landing");
+    expect(mobileMoreLinkLabel(MOBILE_EXIT_LINK, false)).toBe("나가기");
+    expect(mobileMoreLinkLabel(MOBILE_EXIT_LINK, true)).toBe("Exit");
+    expect(mobileMoreLinkNote(MOBILE_EXIT_LINK, false)).toContain("나갑니다");
+  });
+
+  it("다른 화면 바로가기와 같은 목적지를 두 번 그리지 않는다", () => {
+    expect(MOBILE_MORE_LINKS.map((l) => l.href)).not.toContain(MOBILE_EXIT_LINK.href);
   });
 });
 

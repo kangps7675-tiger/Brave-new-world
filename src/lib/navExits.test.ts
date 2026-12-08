@@ -37,17 +37,31 @@ const readDocScreen = (screen: string) => readFileSync(docScreenSource[screen].f
 const hrefsOf = (screen: NavExitScreen) => NAV_EXIT_LINKS[screen].map((l) => l.href);
 
 describe("navExits — 화면별 출구 목록", () => {
-  it("지구본에서는 한국 시사점(/korea)과 소개(/landing)로 나간다", () => {
+  it("지구본에서는 한국 시사점(/korea)과 나가기(/landing)로 나간다", () => {
     expect(hrefsOf("globe")).toEqual(["/korea", "/landing"]);
   });
 
-  it("한국 시사점 브리핑에서는 지구본(/)과 소개(/landing)로 나간다", () => {
+  it("한국 시사점 브리핑에서는 지구본(/)과 나가기(/landing)로 나간다", () => {
     expect(hrefsOf("korea")).toEqual(["/", "/landing"]);
   });
 
   it("랜딩에서는 한국 시사점(/korea)으로 간다 — 지구본은 '지구본 열기' 버튼이 맡는다", () => {
     expect(hrefsOf("landing")).toContain("/korea");
     expect(screenSource.landing).toContain('renderEnter("nav")');
+  });
+
+  it("랜딩으로 나가는 문은 어느 화면에서든 「나가기」다 — 2026-12-08 사용자 지시", () => {
+    for (const screen of ALL_SCREENS) {
+      const exit = NAV_EXIT_LINKS[screen].find((link) => link.target === "landing");
+      if (!exit) continue;
+      expect(exit.kind).toBe("exit");
+      expect(exitLabel(exit, "ko")).toBe("나가기");
+      expect(exitLabel(exit, "en")).toBe("Exit");
+    }
+  });
+
+  it("랜딩 안에서는 랜딩으로 나가는 문을 두지 않는다", () => {
+    expect(NAV_EXIT_LINKS.landing.some((link) => link.target === "landing")).toBe(false);
   });
 
   it("같은 화면 안에서 같은 목적지를 두 번 그리지 않는다", () => {
@@ -80,19 +94,34 @@ describe("ExitLinks — 실제로 링크로 그려진다", () => {
     expect(html).toContain('data-nav-exit="globe"');
     expect(html).toContain('data-nav-exit="landing"');
     expect(html).toContain("지구본");
-    expect(html).toContain("소개 · 구독");
+    expect(html).toContain("나가기");
     expect(html).toContain('aria-hidden="true"');
   });
 
-  it("지구본: 영어 설정이면 Korea brief / About 이다", () => {
+  it("지구본: 랜딩으로 나가는 문은 화살표와 exit 표시를 달고, 영어 설정이면 Korea brief / Exit 이다", () => {
     const html = renderToStaticMarkup(
       createElement(ExitLinks, { screen: "globe", lang: "en", linkClassName: "strip" }),
     );
     expect(html).toContain('href="/korea"');
     expect(html).toContain('href="/landing"');
     expect(html).toContain("Korea brief");
-    expect(html).toContain("About");
+    expect(html).toContain("Exit");
+    expect(html).toContain('data-nav-exit-kind="exit"');
     expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("나가기 버튼은 도구 버튼 클래스 대신 출구 전용 클래스로 그린다 — 겹치는 속성이 없게", () => {
+    const html = renderToStaticMarkup(
+      createElement(ExitLinks, {
+        screen: "globe",
+        lang: "ko",
+        linkClassName: "strip",
+        exitLinkClassName: "strip-exit",
+      }),
+    );
+    expect(html).toContain('class="strip"');
+    expect(html).toContain('class="strip-exit"');
+    expect(html).not.toContain('class="strip strip-exit"');
   });
 
   it("랜딩: 폰 폭에서도 한국 시사점 링크를 숨기는 클래스가 없다", () => {
@@ -117,7 +146,7 @@ describe("세 화면이 같은 출구 부품을 쓴다", () => {
   });
 });
 
-describe("보조 페이지도 한국 시사점·소개로 나간다", () => {
+describe("보조 페이지도 한국 시사점·나가기로 나간다", () => {
   it.each(DOC_SCREENS)("%s 화면은 /korea 와 /landing 으로 나간다", (screen: NavExitScreen) => {
     expect(hrefsOf(screen)).toEqual(["/korea", "/landing"]);
   });
@@ -136,19 +165,37 @@ describe("보조 페이지도 한국 시사점·소개로 나간다", () => {
       );
       expect(html).toContain('href="/korea"');
       expect(html).toContain("Korea brief");
-      expect(html).toContain("About");
+      expect(html).toContain("Exit");
       expect(html).not.toMatch(/[가-힣]/);
     }
   });
 
-  it("피격 확인 화면은 한국어 설정에서 한국 시사점·소개를 그린다", () => {
+  it("피격 확인 화면은 한국어 설정에서 한국 시사점·나가기를 그린다", () => {
     const html = renderToStaticMarkup(
       createElement(ExitLinks, { screen: "strikes", lang: "ko", linkClassName: "exit" }),
     );
     expect(html).toContain('href="/korea"');
     expect(html).toContain('href="/landing"');
     expect(html).toContain("한국 시사점");
-    expect(html).toContain("소개");
+    expect(html).toContain("나가기");
     expect(html).toContain('data-nav-exit-from="strikes"');
+  });
+});
+
+describe("폰 화면도 랜딩으로 나간다", () => {
+  const mobileHome = readFileSync("src/components/MobileHomeView.tsx", "utf8");
+  const mobileMore = readFileSync("src/components/mobile/MobileMoreTab.tsx", "utf8");
+
+  it("상단 헤더에 나가기 링크를 둔다", () => {
+    expect(mobileHome).toContain("MOBILE_EXIT_LINK");
+    expect(mobileHome).toContain('data-nav-exit="landing"');
+    expect(mobileHome).toContain('data-nav-exit-from="mobile-header"');
+    expect(mobileHome).toContain("← ");
+  });
+
+  it("더보기에도 앱 밖으로 나가는 나가기 항목을 따로 둔다", () => {
+    expect(mobileMore).toContain("MOBILE_EXIT_LINK");
+    expect(mobileMore).toContain("data-mobile-exit-section");
+    expect(mobileMore).toContain('data-nav-exit={exit ? "landing" : undefined}');
   });
 });

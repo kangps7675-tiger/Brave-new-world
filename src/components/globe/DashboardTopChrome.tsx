@@ -144,6 +144,14 @@ export function DashboardTopChrome({
   const stripBtn =
     "whitespace-nowrap rounded-full border border-sky-200/30 bg-transparent px-2.5 py-0.5 text-meta font-medium tracking-wide text-sky-50/90 shadow-none backdrop-blur-none transition hover:border-sky-100/50 hover:bg-sky-400/10";
 
+  /**
+   * 랜딩으로 나가는 「나가기」 버튼 — 옆의 도구(올릴 것·장면으로 들어가기)와 같은 모양이면
+   * 무엇을 하는 버튼인지 알 수 없다는 지적(2026-12-08)에 따라 테두리를 밝히고 바탕을 살짝 칠한다.
+   * stripBtn과 겹치는 속성(border·bg·text 색)을 덮어써야 해서 조합하지 않고 통째로 따로 쓴다.
+   */
+  const stripExitBtn =
+    "whitespace-nowrap rounded-full border border-sky-100/60 bg-sky-400/15 px-2.5 py-0.5 text-meta font-semibold tracking-wide text-sky-50 shadow-none backdrop-blur-none transition hover:border-sky-50/80 hover:bg-sky-400/25";
+
   const showBriefing =
     LAB_UI &&
     Boolean(onToggleMacroBriefing) &&
@@ -247,9 +255,15 @@ export function DashboardTopChrome({
           <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-transparent py-0">
             {/* LTR: 보조 도구(좌) → 시계(우, 지표 옆) */}
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-1.5">
-              {/* 다른 화면으로 나가는 출구 — 지구본에서 한국 시사점·소개로 갈 길이 없었다.
-                  좁은 폭에서도 먼저 보이도록 도구보다 앞에 둔다. */}
-              <ExitLinks screen="globe" lang={labelLanguage} linkClassName={stripBtn} />
+              {/* 다른 화면으로 나가는 출구 — 지구본에서 한국 시사점·랜딩으로 갈 길이 없었다.
+                  좁은 폭에서도 먼저 보이도록 도구보다 앞에 둔다. 랜딩으로 나가는 문은
+                  도구 버튼과 헷갈리지 않게 다른 테두리·바탕으로 그린다. */}
+              <ExitLinks
+                screen="globe"
+                lang={labelLanguage}
+                linkClassName={stripBtn}
+                exitLinkClassName={stripExitBtn}
+              />
               <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-sky-200/25" />
               {showBriefing ? (
                 <button
