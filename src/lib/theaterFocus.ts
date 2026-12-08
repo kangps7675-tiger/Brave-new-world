@@ -17,6 +17,7 @@ export type TheaterFocusConfig = {
   telegramRegion: TelegramAlertRegion | "all";
   detailSelection: NavSelection;
   ctaLabel: string;
+  ctaLabelEn: string;
   enableUkraineLayers: boolean;
 };
 
@@ -29,6 +30,17 @@ const CTA_BY_THEATER: Partial<Record<NewsTheater, string>> = {
   "southeast-asia": "동남아·남중국해 전선을 자세히 보려면 이 버튼을 누르세요",
   "south-america": "남미 긴장·전선을 자세히 보려면 이 버튼을 누르세요",
   africa: "아프리카 전선을 자세히 보려면 이 버튼을 누르세요",
+};
+
+const CTA_EN_BY_THEATER: Partial<Record<NewsTheater, string>> = {
+  "russia-ukraine": "Press here to see the front line in detail",
+  "middle-east": "Press here to see the Middle East front in detail",
+  "china-taiwan": "Press here to see the Taiwan Strait and South China Sea in detail",
+  korea: "Press here to see the DMZ and Korean Peninsula in detail",
+  japan: "Press here to see the Senkaku, Okinawa and Indo-Pacific in detail",
+  "southeast-asia": "Press here to see Southeast Asia and the South China Sea in detail",
+  "south-america": "Press here to see South American tensions in detail",
+  africa: "Press here to see Africa's conflict zones in detail",
 };
 
 /** nav id → NavSelection (허브·주장·기존 전장 모두) */
@@ -113,6 +125,9 @@ export function theaterFocusFromNav(selection: NavSelection): TheaterFocusConfig
     ctaLabel:
       CTA_BY_THEATER[newsTheater] ??
       `${selection.label} 지역을 자세히 보려면 이 버튼을 누르세요`,
+    ctaLabelEn:
+      CTA_EN_BY_THEATER[newsTheater] ??
+      `Press here to see ${selection.label} in detail`,
     enableUkraineLayers: newsTheater === "russia-ukraine",
   };
 }

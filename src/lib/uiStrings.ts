@@ -248,6 +248,8 @@ const UI = {
   sceneCardDismiss: { ko: "오늘의 브리핑 보기", en: "See today's briefing" },
   /** 레이어 패널 탭 (P1-3) */
   layerTabLayers: { ko: "지도에 올릴 것", en: "What to show" },
+  layerTabMain: { ko: "레이어 · 전선", en: "Layers · Front lines" },
+  theaterCtaHint: { ko: "클릭하면 해당 전장 구역으로 확대됩니다", en: "Click to zoom into this theater" },
   layerTabSettings: { ko: "화면 설정", en: "Display" },
   layerTabData: { ko: "데이터·출처", en: "Sources" },
   /** 레이어 패널 — 심화 카테고리(지도 바탕·항적 등) */

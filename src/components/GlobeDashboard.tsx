@@ -7595,7 +7595,9 @@ export function GlobeDashboard({
               ? t("layerTabSettings", labelLanguage)
               : leftPanelTab === "data"
                 ? t("layerTabData", labelLanguage)
-                : viewerChromePreset.layerPanelTitle
+                : viewerChromePreset.layerPanelTitle === "레이어 · 전선"
+                  ? t("layerTabMain", labelLanguage)
+                  : viewerChromePreset.layerPanelTitle
           }
           onClose={closeLeftPanel}
           onLangDraftChange={handlePanelLangDraft}

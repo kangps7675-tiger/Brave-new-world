@@ -213,6 +213,16 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
 
 /** 상세 문구 한글 → EN (긴 구문 우선) */
 const DETAIL_KO_TO_EN: Array<[RegExp, string]> = [
+  [/사건 (\d+)건/g, "$1 events"],
+  [/교차 보도 묶음/g, "cross-reported clusters"],
+  [/검은 원 빗금/g, "black hatched circles"],
+  [/훈련·낙하지·케이블/g, "exercises · drop zones · cables"],
+  [/중·러·이·북 허브·관계선/g, "CN·RU·IR·KP hubs · ties"],
+  [/파이프라인·터미널/g, "pipelines · terminals"],
+  [/공시 기반 훈련 구역/g, "notified exercise areas"],
+  [/전장 열감지/g, "Battlefield thermal"],
+  [/폭격추정/g, "est. strikes"],
+  [/전 전장 공격·교전 보도/g, "attack & combat reports, all theaters"],
   [/주요 도시/g, "major cities"],
   [/노선/g, "routes"],
   [/서버 설정 꺼짐 \(NEPTUN_ENABLED\)/g, "Server setting off (NEPTUN_ENABLED)"],
