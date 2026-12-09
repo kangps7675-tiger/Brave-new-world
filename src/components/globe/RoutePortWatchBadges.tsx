@@ -19,10 +19,10 @@ type Props = {
   className?: string;
 };
 
-function Arrow({ pct }: { pct: number }) {
-  if (pct > 1) return <span className="text-emerald-300">▲</span>;
-  if (pct < -1) return <span className="text-rose-300">▼</span>;
-  return <span className="text-sky-100/60">■</span>;
+function Badge({ pct }: { pct: number }) {
+  if (pct > 1) return <span className="text-emerald-300">▲ {pct}%</span>;
+  if (pct < -1) return <span className="text-rose-300">▼ {Math.abs(pct)}%</span>;
+  return <span className="text-sky-100/60">■ {Math.abs(pct)}%</span>;
 }
 
 /**
@@ -61,7 +61,7 @@ export function RoutePortWatchBadges({ lang, nodeIds, transits, latestDate, load
                 : `${name}: 최근 7일 하루 평균 ${Math.round(stress.recentAvg)}척, 30일 평균 ${Math.round(stress.baselineAvg)}척 (관측 ${stress.latestDate ?? "미상"})`
             }
           >
-            {name} <Arrow pct={pct} /> {pct > 0 ? `+${pct}` : pct}%
+            {name} <Badge pct={pct} />
           </span>
         );
       })}
