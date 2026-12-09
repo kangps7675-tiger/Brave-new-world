@@ -46,7 +46,7 @@ export function SipriArmsRecord({ text, en }: { text: string; en: boolean }) {
       <p className="px-0.5 text-micro font-semibold text-[#5c4020]">
         {en ? "Arms transfer record (background)" : "무기 이전 기록 (배경)"}
       </p>
-      <div className="mt-1 rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1.5 text-micro leading-snug">
+      <div className="mt-1 rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1.5 text-micro text-[#2a1c0a] leading-snug">
         {data.pairs.length === 0 ? (
           <p>
             {en
@@ -69,7 +69,7 @@ export function SipriArmsRecord({ text, en }: { text: string; en: boolean }) {
           {en
             ? "Yearly delivery records, so this cannot confirm a specific report. TIV is a volume index, not a price. "
             : "연 단위 인도 기록이라 이 속보를 확인해 주지는 못합니다. TIV는 가격이 아니라 규모 지표입니다. "}
-          <a href={SIPRI_URL} target="_blank" rel="noopener noreferrer" className="underline">
+          <a href={SIPRI_URL} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50">
             SIPRI Arms Transfers Database © SIPRI
           </a>
         </p>

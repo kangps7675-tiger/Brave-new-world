@@ -60,7 +60,7 @@ export function DocBundle({
   const back = () => (trail.length > 1 ? setTrail(trail.slice(0, -1)) : onBack());
 
   return (
-    <div className="space-y-3" data-doc-bundle data-doc-id={doc.id}>
+    <div className="space-y-3 text-[#2a1c0a]" data-doc-bundle data-doc-id={doc.id}>
       <button
         type="button"
         onClick={back}
@@ -158,7 +158,7 @@ export function DocBundle({
             {bundle.articles.map((row) => (
               <li key={row.url} className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
                 <p className="text-micro leading-snug">
-                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="underline">{row.title}</a>
+                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">{row.title}</a>
                 </p>
                 <p className="mt-0.5 text-micro text-[#5c4020]">
                   {row.source}

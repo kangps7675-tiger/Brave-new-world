@@ -52,11 +52,11 @@ export function OriginalLinks({ doc, en }: { doc: PolledDocMatch["doc"]; en: boo
               : en ? "Read the original (PDF)" : "원문 보기 (PDF)"}
           </a>
           {" · "}
-          <a href={links.savedFile} target="_blank" rel="noopener noreferrer" className="underline">{en ? "Open in a new tab" : "새 탭에서 열기"}</a>
+          <a href={links.savedFile} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">{en ? "Open in a new tab" : "새 탭에서 열기"}</a>
           {links.publisherPdf ? (
             <>
               {" · "}
-              <a href={links.publisherPdf} target="_blank" rel="noopener noreferrer" className="underline">
+              <a href={links.publisherPdf} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                 {en ? "Publisher's PDF" : "발행처 원문 PDF"}
               </a>
             </>
@@ -86,7 +86,7 @@ export function OriginalLinks({ doc, en }: { doc: PolledDocMatch["doc"]; en: boo
           <summary className="cursor-pointer select-none">{en ? "Other copies · archive info" : "다른 보관본 · 보관 정보"}</summary>
           <p className="mt-0.5 flex flex-wrap gap-x-2">
             {others.map((l) => (
-              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="underline">
+              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                 {l.label}
               </a>
             ))}
@@ -110,7 +110,7 @@ export function OriginalLinks({ doc, en }: { doc: PolledDocMatch["doc"]; en: boo
       ) : null}
       {doc.fileAvailable && doc.issuerId === "gb" ? (
         <p className="mt-0.5 text-micro text-[#5c4020]/70">
-          <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer" className="underline">
+          <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
             Contains public sector information licensed under the Open Government Licence v3.0.
           </a>
         </p>
@@ -135,7 +135,7 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
     <li className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
       <p className="text-micro leading-snug">
         {doc.url ? (
-          <a href={doc.url} target="_blank" rel="noopener noreferrer" className="underline">
+          <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
             {shown.title}
           </a>
         ) : (
@@ -189,7 +189,7 @@ export function PolledDocsSection({ matches, en, onOpen }: { matches: readonly P
     </div>
   );
   return (
-    <section data-polled-docs data-sides={groups.length} data-rival={pair ? `${pair[0].issuerId}-${pair[1].issuerId}` : undefined}>
+    <section className="text-[#2a1c0a]" data-polled-docs data-sides={groups.length} data-rival={pair ? `${pair[0].issuerId}-${pair[1].issuerId}` : undefined}>
       <p className="px-0.5 text-micro font-semibold text-[#5c4020]">
         {pair
           ? en ? "Each side's official statements" : "양측의 공식 입장"
