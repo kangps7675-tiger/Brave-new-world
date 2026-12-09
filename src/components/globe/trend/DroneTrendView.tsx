@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { DESK_HAIRLINE, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { TrendBarChart, type BarDatum } from "@/components/globe/trend/TrendBarChart";
-import { kstHourLabel, type DroneHour, type DroneWarPayload, type WarPoint } from "@/lib/droneWarStats";
+import type { DroneHour, DroneWarPayload, WarPoint } from "@/lib/droneWarStats";
 
 export type DroneTrendPayload = {
   war: DroneWarPayload | null;
@@ -15,6 +15,16 @@ export type DroneTrendPayload = {
 
 function num(n: number): string {
   return n.toLocaleString("ko-KR");
+}
+
+/** UTC 정시 → 한국 시각 표기 (예: "12/09 15시"). 화면에서만 쓰는 작은 함수라 여기 둔다. */
+function kstHourLabel(hour: string): string {
+  const ms = Date.parse(hour);
+  if (!Number.isFinite(ms)) return hour;
+  const kst = new Date(ms + 9 * 3_600_000);
+  const mm = String(kst.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(kst.getUTCDate()).padStart(2, "0");
+  return `${mm}/${dd} ${String(kst.getUTCHours()).padStart(2, "0")}시`;
 }
 
 type WarMode = "launch" | "kill";
