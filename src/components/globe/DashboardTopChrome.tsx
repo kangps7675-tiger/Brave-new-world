@@ -271,9 +271,9 @@ export function DashboardTopChrome({
                 className={stripBtn}
                 data-nav-exit="leadership"
                 data-nav-exit-from="globe"
-                aria-label={labelLanguage === "en" ? "Open the leadership org chart" : "주요국 조직도 열기"}
+                aria-label={labelLanguage === "en" ? "Open the org chart and people watch" : "조직도·인물 동향 열기"}
               >
-                {labelLanguage === "en" ? "Leaders" : "주요국 조직도"}
+                {labelLanguage === "en" ? "Chart · people" : "조직도·인물 동향"}
               </Link>
               <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-sky-200/25" />
               {showBriefing ? (

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { pick } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
+import { GLOBE_ENTER_HREF } from "@/lib/navExits";
 
 const INK = "#141310";
 const LINE = "#DDD4C3";
@@ -100,7 +101,7 @@ export function EmailDoneCopy({ result }: { result?: string }) {
       ) : null}
       <div className="mt-7 flex flex-wrap gap-2">
         <Link
-          href="/"
+          href={GLOBE_ENTER_HREF}
           className="inline-flex items-center rounded-sm border px-3.5 py-2 text-meta font-semibold"
           style={{ borderColor: INK, background: INK, color: "#F5EFE4" }}
         >

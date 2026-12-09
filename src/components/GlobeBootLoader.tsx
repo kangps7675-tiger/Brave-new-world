@@ -84,7 +84,7 @@ export function GlobeBootLoader({
     const decision: LandingCurtainDecision = needsPickerRef.current
       ? { show: false, reason: "landing-off" }
       : landingCurtainDecision();
-    if (decision.reason === "shared-link" || decision.reason === "returning") {
+    if (decision.reason === "shared-link" || decision.reason === "returning" || decision.reason === "direct-entry") {
       markGlobeVisited();
     }
     curtainModeRef.current = decision.show;

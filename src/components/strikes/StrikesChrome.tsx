@@ -4,7 +4,7 @@ import Link from "next/link";
 import { pick } from "@/components/landing/landingCopy";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { useLandingLanguage } from "@/lib/landingLanguage";
-import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
+import { GLOBE_ENTER_HREF, NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 
 export function StrikesChrome({ children }: { children: React.ReactNode }) {
   const lang = useLandingLanguage();
@@ -15,7 +15,7 @@ export function StrikesChrome({ children }: { children: React.ReactNode }) {
           aria-label={NAV_EXIT_GROUP_LABEL.strikes[lang]}
           className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40"
         >
-          <Link href="/" className="underline underline-offset-4 hover:text-white/70">
+          <Link href={GLOBE_ENTER_HREF} className="underline underline-offset-4 hover:text-white/70">
             {pick(lang, "지구본", "Globe")}
           </Link>
           <span aria-hidden="true">/</span>

@@ -139,6 +139,36 @@ describe("landingCurtainPolicy — 공유·딥링크", () => {
   });
 });
 
+describe("landingCurtainPolicy — 지구본 버튼으로 돌아온 경우", () => {
+  it("보조 페이지의 지구본 버튼(?enter=1)은 소개 막을 건너뛰고 지도를 바로 연다", () => {
+    expect(decideLandingCurtain(firstVisit({ search: "?enter=1" }))).toEqual({
+      show: false,
+      reason: "direct-entry",
+    });
+  });
+
+  it("재방문자·다른 쿼리가 섮여도 들어오겠다는 표식이 있으면 막을 세우지 않는다", () => {
+    expect(decideLandingCurtain(firstVisit({ search: "?enter=1", returningVisitor: true })).reason).toBe(
+      "direct-entry",
+    );
+    expect(decideLandingCurtain(firstVisit({ search: "?enter=1&utm_source=kakao" })).reason).toBe(
+      "direct-entry",
+    );
+  });
+
+  it("다시 소개를 보고 싶으면 ?landing=1 이 이긴다", () => {
+    expect(decideLandingCurtain(firstVisit({ search: "?enter=1&landing=1" }))).toEqual({
+      show: true,
+      reason: "forced",
+    });
+  });
+
+  it("표식 없는 / 는 예전처럼 소개부터 보여 준다", () => {
+    expect(decideLandingCurtain(firstVisit({ search: "?enter=0" })).reason).toBe("first-visit");
+    expect(decideLandingCurtain(firstVisit({ search: "?enter=true" })).reason).toBe("first-visit");
+  });
+});
+
 describe("landingCurtainPolicy — 스위치와 /landing", () => {
   it("?landing=0 은 개발·점검용으로 막을 끈다", () => {
     expect(decideLandingCurtain(firstVisit({ search: "?landing=0" }))).toEqual({

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { CHOKEPOINTS, FLOW_SOURCE, chokepointSceneHref } from "@/data/chokepoints";
-import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
+import { GLOBE_ENTER_HREF, NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { absoluteUrl } from "@/lib/siteUrl";
 import { KoOnly } from "@/components/i18n/Tx";
 
@@ -60,7 +60,7 @@ export default function ChokepointsIndex() {
         aria-label={NAV_EXIT_GROUP_LABEL.chokepoints.en}
         className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40"
       >
-        <Link href="/" className="underline underline-offset-4 hover:text-white/70">
+        <Link href={GLOBE_ENTER_HREF} className="underline underline-offset-4 hover:text-white/70">
           Globe
         </Link>
         <span aria-hidden="true" className="mx-1 h-3 w-px bg-white/15" />
@@ -140,7 +140,7 @@ export default function ChokepointsIndex() {
           . Where the EIA publishes no figure, we leave it blank rather than estimate one.
         </p>
         <p className="mt-3">
-          <Link href="/" className="underline underline-offset-4 hover:text-white/70">
+          <Link href={GLOBE_ENTER_HREF} className="underline underline-offset-4 hover:text-white/70">
             Open the globe →
           </Link>
         </p>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { pick } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
+import { GLOBE_ENTER_HREF } from "@/lib/navExits";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { flashVerdictLabel } from "@/lib/news/flashVerdict";
 import type { NewsStreamPayload } from "@/lib/news/types";
@@ -74,7 +75,7 @@ export function LandingCaseCardView({
   const openButton = renderOpen ? (
     renderOpen(PRIMARY_CLASS, <>{openLabel}</>)
   ) : (
-    <Link href="/" className={PRIMARY_CLASS}>
+    <Link href={GLOBE_ENTER_HREF} className={PRIMARY_CLASS}>
       {openLabel}
     </Link>
   );

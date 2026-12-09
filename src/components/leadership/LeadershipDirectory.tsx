@@ -15,7 +15,7 @@ import {
   type LeaderBadge,
 } from "@/lib/leadership/trends";
 import type { CountryId, Leader, LeaderMentions, LeadershipFeedItem, RegionId } from "@/lib/leadership/types";
-import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
+import { NAV_EXIT_GROUP_LABEL, GLOBE_ENTER_HREF } from "@/lib/navExits";
 import { publishLandingLanguage, useLandingLanguage } from "@/lib/landingLanguage";
 import { recentDocsQuery } from "@/lib/officialDocs/docWindows";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
@@ -98,6 +98,18 @@ function nameOf(leader: Leader, lang: "ko" | "en"): string {
   return leader.vacant ? pick(lang, "공석", "Vacant") : lang === "ko" ? leader.nameKo : leader.nameEn;
 }
 
+/** 인물 칸을 바로 열 주소의 `leader` 값. 모르는 값이면 null */
+function leaderIdFromLocation(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const id = new URLSearchParams(window.location.search).get("leader");
+    if (!id) return null;
+    return LEADERS.some((l) => l.id === id) || EXPERT_VOICES.some((e) => e.id === id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function LeadershipDirectory() {
   const lang = useLandingLanguage();
   const [region, setRegion] = useState<RegionId | "all">("all");
@@ -141,6 +153,35 @@ export function LeadershipDirectory() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
+
+  /**
+   * `?leader=trump` — 하단 뉴스 창의 인물 뱃지와 인사 교체 줄이 이 주소로 들어온다.
+   * 그 사람의 칸을 바로 열고, 아래 조직도도 그 나라로 맞춰 둔다.
+   */
+  useEffect(() => {
+    const id = leaderIdFromLocation();
+    if (!id) return;
+    const leader = LEADERS.find((l) => l.id === id);
+    if (leader) {
+      setRegion("all");
+      setCountry(leader.country);
+    }
+    setSelected(id);
+  }, []);
+
+  /** 칸을 닫으면 주소에 남은 `leader`도 지운다 — 새로고침해도 다시 열리지 않게 */
+  const closePanel = useCallback(() => {
+    setSelected(null);
+    if (typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has("leader")) return;
+      url.searchParams.delete("leader");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // 주소를 읽지 못해도 칸은 닿는다
+    }
+  }, []);
 
   const items = useMemo<LeadershipFeedItem[]>(
     () => [...newsToFeedItems(news, lang), ...docsToFeedItems(docs, lang)],
@@ -219,7 +260,7 @@ export function LeadershipDirectory() {
     <main className={styles.page} data-leadership-page>
       <div className={styles.wrap}>
         <nav aria-label={NAV_EXIT_GROUP_LABEL.leadership[lang]} className={styles.topbar}>
-          <Link href="/" className={styles.crumbLink}>
+          <Link href={GLOBE_ENTER_HREF} className={styles.crumbLink}>
             {pick(lang, "지구본", "Globe")}
           </Link>
           <span aria-hidden="true" className={styles.slash}>
@@ -252,7 +293,7 @@ export function LeadershipDirectory() {
         <header className={styles.hero}>
           <p className={styles.kicker}>{pick(lang, "인물 동향", "People watch")}</p>
           <h1 className={styles.title}>
-            {pick(lang, "주요국 안보·외교 조직도", "Security and diplomacy, who holds what")}
+            {pick(lang, "주요국 조직도 · 인물 동향", "Org chart · people watch")}
           </h1>
           <p className={styles.lede}>
             {pick(
@@ -612,7 +653,7 @@ export function LeadershipDirectory() {
           leader={selectedLeader}
           expert={selectedExpert}
           mentions={selectedMentions}
-          onClose={() => setSelected(null)}
+          onClose={closePanel}
         />
       ) : null}
     </main>

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { MISSILE_EVENTS } from "@/data/missileReports";
 import { NkMissileArcGraphic } from "@/components/missile/NkMissileArcGraphic";
 import { ExitLinks } from "@/components/nav/ExitLinks";
-import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
+import { GLOBE_ENTER_HREF, NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { AGENCY_COLOR, AGENCY_LABEL, MISSILE_AGENCIES, illustrationEndpoints, type MissileAgency, type MissileReport, type MissileArticleCandidate } from "@/lib/missileTrack";
 import {
   buildNkMissileHistoryCards,
@@ -110,7 +110,7 @@ export function MissileTracker() {
     <header className={styles.header}>
       <div>
         <nav className={styles.exits} aria-label={NAV_EXIT_GROUP_LABEL.missile.ko}>
-          <Link href="/" className={styles.back}>← 세계 지도</Link>
+          <Link href={GLOBE_ENTER_HREF} className={styles.back}>← 세계 지도</Link>
           <span aria-hidden="true" className={styles.exitDivider} />
           <ExitLinks screen="missile" lang="ko" linkClassName={styles.back} />
         </nav>

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GLOBE_ENTER_HREF } from "@/lib/navExits";
 import { EventShareBar } from "@/components/globe/EventShareBar";
 import { brandName, BRAND_MOTIF } from "@/lib/brand";
 import { flashVerdictLabel, flashVerdictNote } from "@/lib/news/flashVerdict";
@@ -105,7 +106,7 @@ function NotFoundCard({ id }: { id: string }) {
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           <Link
-            href="/"
+            href={GLOBE_ENTER_HREF}
             className="inline-flex items-center rounded-sm border px-3 py-1.5 text-meta font-semibold"
             style={{ borderColor: INK, color: INK }}
           >
@@ -193,7 +194,7 @@ export default async function EventPermalinkPage({ params }: PageProps) {
       <div className="mx-auto max-w-2xl">
         <div className="flex items-center justify-between gap-3">
           <Link
-            href="/"
+            href={GLOBE_ENTER_HREF}
             className="min-w-0 truncate font-mono text-micro uppercase tracking-[0.18em]"
             style={{ color: MUTED }}
           >

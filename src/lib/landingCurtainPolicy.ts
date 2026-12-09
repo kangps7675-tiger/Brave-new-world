@@ -11,6 +11,7 @@
  *
  *  - `?landing=0`            → 띄우지 않음 (개발·점검용 스위치, 그대로 유지)
  *  - `?landing=1`            → 반드시 띄움 (첫 방문 화면을 다시 보고 싶을 때의 문)
+ *  - `?enter=1`              → 띄우지 않음 (보조 페이지의 `지구본` 버튼이 다는 표식)
  *  - `/landing`              → 이 판단을 쓰지 않음 (독립 랜딩은 그 자체가 랜딩)
  *  - 공유·딥링크             → 띄우지 않음
  *  - 그 밖의 `/` 방문        → 띄움 (첫 방문이든 재방문이든)
@@ -50,6 +51,7 @@ export type LandingCurtainReason =
   | "first-visit"
   | "returning"
   | "shared-link"
+  | "direct-entry"
   | "landing-page"
   | "landing-off"
   | "forced";
@@ -151,6 +153,9 @@ export function decideLandingCurtain(input: LandingCurtainInput): LandingCurtain
   if (flag === "0") return { show: false, reason: "landing-off" };
   // 다시 보고 싶을 때의 문 — 재방문·딥링크보다 우선한다.
   if (flag === "1") return { show: true, reason: "forced" };
+
+  // 보조 페이지에서 `지구본`을 눌러 온 사람 — 소개가 아니라 지도가 목적지다.
+  if (params?.get("enter") === "1") return { show: false, reason: "direct-entry" };
 
   if (isSharedDeepLink(input)) return { show: false, reason: "shared-link" };
   // 재방문자에게도 막을 띄운다 (2026-12-07) — 이유만 따로 남기고 표시는 같다.

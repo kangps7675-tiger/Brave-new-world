@@ -52,6 +52,16 @@ export type NavExitLink = {
  */
 export const LANDING_EXIT_LABEL: Record<LabelLanguage, string> = { ko: "나가기", en: "Exit" };
 
+/**
+ * `지구본` 버튼이 가리키는 주소.
+ *
+ * 2026-12-09 사용자 지적: 조직도·한국 시사점 같은 보조 페이지에서 `지구본`을 누르면
+ * `/`의 소개 막(LandingCurtain)이 다시 덮여 `나가기`로 간 화면처럼 보였다.
+ * 지구본으로 돌아가려고 누른 버튼이면 소개부터 볼 이유가 없다. `enter=1`을 붙여
+ * 막을 건너뛰고 지도가 바로 열리게 한다. `나가기`(`/landing`)는 그대로 소개로 간다.
+ */
+export const GLOBE_ENTER_HREF = "/?enter=1";
+
 /** 랜딩으로 나가는 링크 한 벌 — 화면마다 생김새만 다르고 주소·이름은 같다 */
 function landingExit(arrow?: "start"): NavExitLink {
   return {
@@ -75,7 +85,7 @@ export const NAV_EXIT_LINKS: Record<NavExitScreen, NavExitLink[]> = {
     landingExit("start"),
   ],
   korea: [
-    { target: "globe", href: "/", label: { ko: "지구본", en: "Globe" }, arrow: "start" },
+    { target: "globe", href: GLOBE_ENTER_HREF, label: { ko: "지구본", en: "Globe" }, arrow: "start" },
     landingExit(),
   ],
   landing: [

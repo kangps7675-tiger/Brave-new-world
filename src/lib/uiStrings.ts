@@ -890,6 +890,13 @@ const UI = {
   itemsCount: { ko: "건", en: " items" },
   economyCount: { ko: "경제", en: "economy" },
   intelSheetNews: { ko: "Tier별 뉴스 · 분석", en: "Tier news · analysis" },
+  intelSheetPeople: { ko: "인물 동향 · 조직도", en: "People · org chart" },
+  intelSheetPeopleTab: { ko: "인물 동향", en: "People" },
+  hoverSheetPeople: { ko: "인물 동향", en: "People watch" },
+  hoverSheetPeopleHint: {
+    ko: "속보 제목에 이름이 나온 조직도 인물과 최근 인사 교체. 이름을 누르면 그 사람의 칸이 열립니다.",
+    en: "Leaders named in flash headlines, plus recent personnel changes. Open a name for the person's file.",
+  },
   intelSheetTelegram: { ko: "텔레그램 OSINT · 절반", en: "Telegram OSINT · half" },
   intelSheetTelegramVideo: {
     ko: "텔레그램 영상 · 전선 미디어",
