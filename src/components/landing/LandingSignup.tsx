@@ -191,7 +191,7 @@ export function LandingSignup() {
       <div id="deep-report" className="flex scroll-mt-24 flex-col gap-2 rounded-lg border border-[#f5c451]/30 bg-[#f5c451]/[0.04] p-4" data-deep-report-signup>
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="m-0 text-[16px] font-semibold text-white">{pick(lang, "심층 보고서도 받아 보기", "Also get in-depth reports")}</h4>
-          <span className="rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-micro font-semibold text-[#f5c451]">{pick(lang, "준비 중", "In preparation")}</span>
+          <span className="rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-micro font-semibold text-[#f5c451]">{pick(lang, "신청 접수 중", "Sign-ups open")}</span>
         </div>
         <p className="m-0 text-caption leading-relaxed text-[#a3b3bf]">
           {pick(
