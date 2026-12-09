@@ -383,8 +383,8 @@ export function LeadershipDirectory() {
               <p className={styles.hint}>
                 {pick(
                   lang,
-                  "행정부·외교부·국방부·정보부처 네 칸으로 나눴습니다. 위에 있는 사람이 아래 사람을 지휘합니다.",
-                  "Four columns: executive, foreign affairs, defense, intelligence. Lines of command run downward.",
+                  "행정부·외교부·국방부·정보부처 네 칸으로 나눴습니다. 윗줄에 국가원수와 정부 수반, 아래로 갈수록 실무 부처입니다.",
+                  "Four columns: executive, foreign affairs, defense, intelligence. Heads of state and government sit at the top of each column, ministries below.",
                 )}
               </p>
             </div>
