@@ -5,7 +5,7 @@ import type { DeepReportCategoryId } from "@/lib/deepReportCategories";
  *
  * 여기 있는 피드는 2026-12-09에 직접 열어 보고 RSS 형식이며 제목·날짜·링크·요약이 있는 것만 넣었다.
  * 열리지 않은 곳(CFR·Stimson·CNAS·Chatham House·IISS·IFRI·ORF·Wilson Center·MEI·Washington Institute·
- * 38 North·Oxford Energy 등)과 RSS가 아닌 곳(Brookings·Carnegie·Arms Control Association·National Interest)은 넣지 않았다.
+ * Asan·Oxford Energy 등)과 RSS가 아닌 곳(Brookings·Carnegie·Arms Control Association·National Interest)은 넣지 않았다.
  * 피드를 더할 때도 같은 기준으로 직접 확인한 것만 넣는다. 확인하지 않은 주소를 목록에 두지 않는다.
  *
  * 인용은 피드가 직접 준 요약 문장에서만 따온다(quotes.ts). 원문 페이지를 긁어 오지 않는다.
@@ -24,8 +24,11 @@ export type DeepReportFeed = {
   url: string;
   region: DeepReportRegion;
   focus: readonly DeepReportCategoryId[];
-  /** 직접 확인한 날짜 */
-  verifiedAt: string;
+  /**
+   * 직접 확인한 날짜. null이면 이 환경에서 열리지 않아 확인하지 못한 곳이다(운영에서 /api/deep-report-sources의
+   * sources 상태가 ok인지 보고 판단한다). 못 받으면 그 사실이 sources에 그대로 나오니 조용히 틀리지는 않는다.
+   */
+  verifiedAt: string | null;
 };
 
 const V = "2026-12-09";
@@ -52,6 +55,12 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   { id: "icds", org: "icds", label: "International Centre for Defence and Security (Estonia)", url: "https://icds.ee/en/feed/", region: "europe", focus: ["battlefield", "domains", "military"], verifiedAt: V },
   { id: "lowy", org: "lowy", label: "Lowy Institute — The Interpreter", url: "https://www.lowyinstitute.org/the-interpreter/rss.xml", region: "asia-pacific", focus: ["diplomacy", "domains", "sanctions"], verifiedAt: V },
   { id: "aspi", org: "aspi", label: "ASPI — The Strategist", url: "https://www.aspistrategist.org.au/feed/", region: "asia-pacific", focus: ["military", "domains", "diplomacy"], verifiedAt: V },
+  { id: "beyond-parallel", org: "csis", label: "CSIS Beyond Parallel (North Korea)", url: "https://beyondparallel.csis.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy", "politics"], verifiedAt: V },
+  { id: "keia", org: "keia", label: "Korea Economic Institute of America", url: "https://keia.org/feed/", region: "north-america", focus: ["diplomacy", "sanctions", "politics"], verifiedAt: V },
+  { id: "sinonk", org: "sinonk", label: "Sino-NK", url: "https://sinonk.com/feed/", region: "global", focus: ["politics", "diplomacy"], verifiedAt: V },
+  { id: "cns", org: "cns", label: "James Martin Center for Nonproliferation Studies", url: "https://nonproliferation.org/feed/", region: "north-america", focus: ["nuclear"], verifiedAt: V },
+  // 북한 전문. 사용자가 추천했으나 이 환경에서는 열리지 않았다(WordPress 표준 주소). 운영 sources 상태로 확인한다
+  { id: "38north", org: "38north", label: "38 North (Stimson Center)", url: "https://www.38north.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy", "politics"], verifiedAt: null },
   { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
 ];
 

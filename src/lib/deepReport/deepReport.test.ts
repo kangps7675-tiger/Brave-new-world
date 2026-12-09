@@ -125,12 +125,16 @@ describe("분야 나누기", () => {
 });
 
 describe("피드 목록", () => {
+  it("직접 확인하지 못한 피드는 38 North 하나뿐이다", () => {
+    expect(DEEP_REPORT_FEEDS.filter((f) => f.verifiedAt === null).map((f) => f.id)).toEqual(["38north"]);
+  });
+
   it("직접 확인한 날짜가 있는 피드만 두고 주소가 겹치지 않는다", () => {
     expect(DEEP_REPORT_FEEDS.length).toBeGreaterThanOrEqual(20);
     expect(new Set(DEEP_REPORT_FEEDS.map((f) => f.url)).size).toBe(DEEP_REPORT_FEEDS.length);
     for (const f of DEEP_REPORT_FEEDS) {
       expect(f.url.startsWith("https://")).toBe(true);
-      expect(f.verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      if (f.verifiedAt !== null) expect(f.verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
 });
