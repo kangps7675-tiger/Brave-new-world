@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useDockExpanded } from "@/components/globe/dockExpandContext";
 
 export type ChartSeries = {
   key: string;
@@ -42,13 +43,15 @@ function fmt(v: number, digits: number): string {
 export function TrendChart({
   labels,
   series,
-  height = 88,
+  height: heightProp,
   unit,
   digits = 1,
   ariaLabel,
   emptyText,
   missingText = "집계 없음",
 }: Props) {
+  const expanded = useDockExpanded();
+  const height = heightProp ?? (expanded ? 240 : 88);
   const [hover, setHover] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 

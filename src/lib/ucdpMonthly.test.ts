@@ -169,6 +169,12 @@ describe("aggregateGedMonthly", () => {
     ]);
   });
 
+  it("달마다 국가 순위를 따로 준다", () => {
+    const out = aggregateGedMonthly({ events, months, coveredMonths: covered });
+    expect(out.countriesByMonth["2026-09"]).toEqual([{ country: "Sudan", events: 1, deaths: 2 }]);
+    expect(out.countriesByMonth["2026-10"][0]).toEqual({ country: "Sudan", events: 1, deaths: 40 });
+  });
+
   it("같은 사건 id가 두 번 와도 한 번만 센다", () => {
     const out = aggregateGedMonthly({
       events: [...events, { ...events[0] }],

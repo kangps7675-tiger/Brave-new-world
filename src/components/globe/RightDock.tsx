@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { DESK_HAIRLINE, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { DockExpandedContext } from "@/components/globe/dockExpandContext";
 
 export type RightDockEntry = {
   id: string;
-  /** 이름표 — 네 칸이 한 줄에 들어가도록 짧게 쓴다 */
+  /** 이름표 — 다섯 칸이 한 줄에 들어가도록 짧게 쓴다 */
   label: string;
   /** 온전한 이름. 툴팁과 스크린리더가 이걸 읽는다 */
   title?: string;
@@ -23,16 +25,56 @@ type Props = {
 };
 
 /**
- * 우측 도크 — 선박 사건·전쟁위험 보험료·해역 판단·전선 속보가
+ * 우측 도크 — 선박 사건·전쟁위험 보험료·충돌 추세·해역 판단·전선 속보가
  * 저마다 `fixed`로 떠서 서로 겹치던 것을 한 상자로 묶는다.
  *
  * 이름표 줄은 늘 보이고, 펼쳐진 칸은 한 번에 하나다.
- * 한 칸을 열면 다른 칸은 접혀서 지구본 위에 두 겹으로 쌓이지 않는다.
+ * 펼친 칸 오른쪽 위의 ⤢를 누르면 같은 칸이 화면 가운데 큰 창으로 커진다.
+ * 칸의 내용은 한 번만 만들어 두고 자리만 옮기므로, 크게 키워도 불러 둔 자료와
+ * 고른 달·탭이 그대로 남는다.
  */
 export function RightDock({ lang, entries, compact = false }: Props) {
   const en = lang === "en";
   const [openId, setOpenId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const active = entries.find((entry) => entry.id === openId) ?? null;
+
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const inlineSlotRef = useRef<HTMLDivElement | null>(null);
+  const bigSlotRef = useRef<HTMLDivElement | null>(null);
+  if (hostRef.current == null && typeof document !== "undefined") {
+    const el = document.createElement("div");
+    el.className = "min-h-0";
+    hostRef.current = el;
+  }
+
+  const isExpanded = expanded && active != null;
+
+  // 내용이 담긴 상자를 작은 자리와 큰 자리 사이로 옮긴다 (다시 만들지 않는다)
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const slot = isExpanded ? bigSlotRef.current : inlineSlotRef.current;
+    if (slot && host.parentElement !== slot) slot.appendChild(host);
+  });
+
+  useEffect(() => {
+    if (!isExpanded) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isExpanded]);
+
+  const select = (id: string) => {
+    if (id === openId) {
+      setOpenId(null);
+      setExpanded(false);
+    } else {
+      setOpenId(id);
+    }
+  };
 
   return (
     <section
@@ -63,7 +105,7 @@ export function RightDock({ lang, entries, compact = false }: Props) {
                   ? "bg-amber-500/20 text-amber-50"
                   : "bg-amber-500/[0.04] text-amber-200/70 hover:bg-amber-500/10 hover:text-amber-50"
               }`}
-              onClick={() => setOpenId(on ? null : entry.id)}
+              onClick={() => select(entry.id)}
             >
               <span className="truncate">{entry.label}</span>
               {typeof entry.count === "number" && entry.count > 0 ? (
@@ -83,14 +125,73 @@ export function RightDock({ lang, entries, compact = false }: Props) {
           id={`right-dock-panel-${active.id}`}
           role="tabpanel"
           aria-labelledby={`right-dock-tab-${active.id}`}
-          className={`intel-scroll-y min-h-0 flex-1 overflow-y-auto border-t ${DESK_HAIRLINE} ${
-            compact ? "max-h-[45dvh]" : ""
-          }`}
+          className={`min-h-0 flex-1 border-t ${DESK_HAIRLINE}`}
           data-right-dock-panel={active.id}
         >
-          {active.content}
+          <div className="flex justify-end border-b border-amber-600/15 bg-amber-500/[0.03] px-1.5 py-0.5">
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              aria-label={en ? "Enlarge this panel" : "이 칸을 크게 보기"}
+              title={en ? "Enlarge" : "크게 보기"}
+              className="font-mono text-micro text-amber-200/70 hover:text-amber-50"
+              data-dock-expand
+            >
+              {en ? "Enlarge ⤢" : "크게 보기 ⤢"}
+            </button>
+          </div>
+          <div
+            ref={inlineSlotRef}
+            className={`intel-scroll-y min-h-0 overflow-y-auto ${compact ? "max-h-[42dvh]" : ""}`}
+          />
         </div>
       ) : null}
+
+      {active && hostRef.current
+        ? createPortal(
+            <DockExpandedContext.Provider value={isExpanded}>{active.content}</DockExpandedContext.Provider>,
+            hostRef.current,
+          )
+        : null}
+
+      {isExpanded && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[600] flex items-stretch justify-center bg-black/65 p-2 backdrop-blur-[2px] sm:p-6"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setExpanded(false);
+              }}
+              data-dock-expanded
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={active?.title ?? active?.label}
+                className="flex min-h-0 w-full max-w-[64rem] flex-col overflow-hidden rounded-[3px] border border-amber-600/40 bg-[#0d0a06] shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-amber-600/25 bg-amber-500/10 px-3 py-1.5">
+                  <span className="font-mono text-caption font-semibold text-amber-50">
+                    {active?.title ?? active?.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(false)}
+                    className="border border-amber-500/40 px-2 py-0.5 font-mono text-micro text-amber-100 hover:bg-amber-500/20"
+                    data-dock-collapse
+                  >
+                    {en ? "Close ✕  (Esc)" : "닫기 ✕  (Esc)"}
+                  </button>
+                </div>
+                <div
+                  ref={bigSlotRef}
+                  className="intel-scroll-y min-h-0 flex-1 overflow-y-auto"
+                  style={{ zoom: compact ? 1.1 : 1.3 }}
+                />
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </section>
   );
 }
