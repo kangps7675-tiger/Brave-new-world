@@ -74,7 +74,7 @@ describe("인물 정밀 보고서", () => {
       now,
     });
     expect(dossier.contrast.status).toBe("statement-only");
-    expect(dossier.unverified.some((row) => row.ko.includes("잡히지 않았다"))).toBe(true);
+    expect(dossier.unverified.some((row) => row.ko.includes("대조할 움직임이 없다"))).toBe(true);
   });
 
   it("동향을 못 받으면 미확인에 그 사실을 적는다", () => {

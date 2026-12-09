@@ -226,7 +226,9 @@ export function PersonPanel({
                       </ul>
                     ) : (
                       <p className={styles.contrastEmpty}>
-                        {pick(lang, "최근 30일 안에 이 나라가 얽힌 군사·해상 움직임이 자료에 없다.", "No military or maritime movement tied to this country in the last 30 days.")}
+                        {signalState === "failed"
+                          ? pick(lang, "군사·해상 동향을 받지 못해 확인하지 못했다.", "Military and maritime feeds did not load.")
+                          : pick(lang, "최근 30일 안에 이 나라가 얽힌 군사·해상 움직임이 자료에 없다.", "No military or maritime movement tied to this country in the last 30 days.")}
                       </p>
                     )}
                   </div>

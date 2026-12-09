@@ -400,8 +400,8 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
     unverified.push(
       tracked
         ? {
-            ko: `최근 ${CONTRAST_DAYS}일 안에 이 나라가 얽힌 군사·해상 움직임이 자료에 잡히지 않았다.`,
-            en: `No military or maritime movement tied to this country in the last ${CONTRAST_DAYS} days in the feeds we track.`,
+            ko: `이 나라의 군사·해상 움직임이 잡히지 않아 말과 대조할 움직임이 없다(${CONTRAST_DAYS}일 기준).`,
+            en: `No movement tied to this country showed up in the feeds we track, so there is nothing to set against the words (${CONTRAST_DAYS} days).`,
           }
         : {
             ko: "이 나라를 다루는 군사·해상 자료가 아직 사이트에 없다. 움직임은 대조하지 못했다.",
