@@ -58,7 +58,7 @@ export function parseFeedDate(raw: string): string {
 const MAX_EXCERPT_CHARS = 3000;
 
 /** 요약 끝에 붙는 "더 읽기"·"~ appeared first on" 같은 군더더기 문장 */
-const BOILERPLATE = /(appeared first on|the post .{0,200}appeared|read more|continue reading|click here|subscribe|\[…\]|\[&#8230;\])/i;
+const BOILERPLATE = /(data cut-?off|methodology|appeared first on|the post .{0,200}appeared|read more|continue reading|click here|subscribe|\[…\]|\[&#8230;\])/i;
 
 /** 요약에서 군더더기를 걷어 낸 글. 이 글이 인용의 유일한 출처다 */
 export function cleanExcerpt(raw: string): string {

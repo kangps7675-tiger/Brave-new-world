@@ -134,8 +134,8 @@ describe("분야 나누기", () => {
 });
 
 describe("피드 목록", () => {
-  it("직접 확인하지 못한 피드는 38 North와 ISW 둘뿐이다", () => {
-    expect(DEEP_REPORT_FEEDS.filter((f) => f.verifiedAt === null).map((f) => f.id).sort()).toEqual(["38north", "isw"]);
+  it("직접 확인하지 못한 피드는 38 North·아산·ISW 셋뿐이다", () => {
+    expect(DEEP_REPORT_FEEDS.filter((f) => f.verifiedAt === null).map((f) => f.id).sort()).toEqual(["38north", "asan", "isw"]);
   });
 
   it("직접 확인한 날짜가 있는 피드만 두고 주소가 겹치지 않는다", () => {

@@ -4,7 +4,8 @@ import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { normalizeDeepCategories, type DeepReportCategoryId } from "@/lib/deepReportCategories";
 import { classifyItem } from "@/lib/deepReport/classify";
 import { clusterItems, type Cluster } from "@/lib/deepReport/cluster";
-import { parseFeed, type FeedItem } from "@/lib/deepReport/feed";
+import { cleanExcerpt, parseFeed, type FeedItem } from "@/lib/deepReport/feed";
+import { parseArticleMeta, parseListing, toFeedItem } from "@/lib/deepReport/html";
 import { extractQuotes, toCitation, verifyQuote, type Citation } from "@/lib/deepReport/quotes";
 import { DEEP_REPORT_FEEDS } from "@/lib/deepReport/sources";
 
@@ -46,17 +47,48 @@ let rawItems: FeedItem[] = [];
 
 let cache: { at: number; payload: Payload } | null = null;
 
-async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ rows: Row[]; raw: FeedItem[]; status: SourceStatus }> {
+const ARTICLE_CONCURRENCY = 3;
+
+async function fetchText(url: string): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(feed.url, {
-      headers: { Accept: "application/rss+xml, application/xml, text/xml", "User-Agent": USER_AGENT },
+    const res = await fetch(url, {
+      headers: { Accept: "text/html,application/xhtml+xml,application/rss+xml,application/xml", "User-Agent": USER_AGENT },
       signal: controller.signal,
       cache: "no-store",
     });
     if (!res.ok) throw new Error(`http_${res.status}`);
-    const items = parseFeed(await res.text(), feed);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** RSS가 없는 사이트 — 목록 페이지에서 글을 찾고, 글마다 머리말의 요약만 읽는다 */
+async function loadHtmlFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<FeedItem[]> {
+  const spec = feed.html!;
+  const listing = parseListing(await fetchText(spec.listUrl), spec.listUrl, spec.linkPattern).slice(0, spec.max ?? 6);
+  const items: FeedItem[] = [];
+  for (let i = 0; i < listing.length; i += ARTICLE_CONCURRENCY) {
+    const chunk = listing.slice(i, i + ARTICLE_CONCURRENCY);
+    const built = await Promise.all(
+      chunk.map(async (entry) => {
+        // 글 하나가 안 열려도 나머지는 쓴다. 요약 없이 헤드라인만 남긴다
+        const meta = await fetchText(entry.url).then(parseArticleMeta).catch(() => null);
+        const item = toFeedItem(feed, entry, meta);
+        if (item) item.excerpt = cleanExcerpt(item.excerpt).slice(0, 3000);
+        return item;
+      }),
+    );
+    items.push(...built.filter((x): x is FeedItem => x !== null));
+  }
+  return items;
+}
+
+async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ rows: Row[]; raw: FeedItem[]; status: SourceStatus }> {
+  try {
+    const items = feed.html ? await loadHtmlFeed(feed) : parseFeed(await fetchText(feed.url), feed);
     const rows: Row[] = items.map((item) => ({
       id: item.id,
       source: item.source,
@@ -73,8 +105,6 @@ async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ row
     const message = error instanceof Error ? error.message : "unknown";
     logApiRoute("/api/deep-report-sources", "error", "feed_failed", { feed: feed.id, message });
     return { rows: [], raw: [], status: { id: feed.id, ok: false, count: 0, error: message } };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

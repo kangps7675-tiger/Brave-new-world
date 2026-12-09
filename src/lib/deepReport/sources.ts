@@ -1,4 +1,5 @@
 import type { DeepReportCategoryId } from "@/lib/deepReportCategories";
+import type { HtmlSource } from "./html";
 
 /**
  * 심층 보고서의 인용 근거로 쓰는 싱크탱크·연구기관 RSS 목록.
@@ -21,7 +22,10 @@ export type DeepReportFeed = {
   /** 기관 하나는 하나의 id를 쓴다(피드가 둘이어도 같은 id). 한 보고서가 한 기관을 두 번 세지 않게 한다(CSIS의 ChinaPower·Beyond Parallel, FDD의 Long War Journal처럼 한 기관의 프로그램 피드는 같은 org를 쓴다) */
   org: string;
   label: string;
+  /** RSS 주소. html이 있으면 최신 글 목록 페이지 주소다 */
   url: string;
+  /** RSS가 없는 사이트 — 목록 페이지에서 글 주소를 읽는다(html.ts) */
+  html?: HtmlSource;
   region: DeepReportRegion;
   focus: readonly DeepReportCategoryId[];
   /**
@@ -76,6 +80,11 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   // ISW — 우크라이나·러시아 전선과 이란 상황의 일일 평가. 첫 화면 주소로는 열 수 없었으나 iswresearch.org는 Blogger 사이트이고
   // Blogger는 /feeds/posts/default?alt=rss 로 RSS를 준다. 이 환경에서 열리지 않아 확인하지 못했으니 운영 sources 상태로 판단한다
   { id: "isw", org: "isw", label: "Institute for the Study of War", url: "https://www.iswresearch.org/feeds/posts/default?alt=rss", region: "north-america", focus: ["battlefield", "military"], verifiedAt: null },
+  // RSS가 없는 사이트 — 최신 글 목록 페이지에서 읽는다. Critical Threats의 글 주소는 /analysis/<제목-날짜> 형태임을 확인했다
+  // (Iran Update, Russian Offensive Campaign Assessment 등 ISW 자매 일일 평가). 페이지 머리말의 요약이 사이트 공통 군더더기이면 인용으로 세지 않는다.
+  { id: "criticalthreats", org: "criticalthreats", label: "Critical Threats Project (AEI)", url: "https://www.criticalthreats.org/", html: { listUrl: "https://www.criticalthreats.org/", linkPattern: "^/analysis/[a-z0-9-]+$" }, region: "north-america", focus: ["battlefield", "military", "politics"], verifiedAt: V },
+  // 아산정책연구원 — 글 주소 형태를 확인하지 못해 추정한 패턴이다(WordPress /contents/<slug>/). 맞지 않으면 sources에 0건으로 드러난다
+  { id: "asan", org: "asan", label: "Asan Institute for Policy Studies", url: "https://en.asaninst.org/", html: { listUrl: "https://en.asaninst.org/", linkPattern: "^/contents/(?!category/)[a-z0-9-]+/?$" }, region: "asia-pacific", focus: ["diplomacy", "nuclear", "military", "politics"], verifiedAt: null },
   // 북한 전문. 사용자가 추천했으나 이 환경에서는 열리지 않았다(WordPress 표준 주소). 운영 sources 상태로 확인한다
   { id: "38north", org: "38north", label: "38 North (Stimson Center)", url: "https://www.38north.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy", "politics"], verifiedAt: null },
   { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
