@@ -25,7 +25,8 @@ export type NavExitScreen =
   | "missile"
   | "chokepoints"
   | "chokepoint"
-  | "investigate";
+  | "investigate"
+  | "leadership";
 export type NavExitTarget = "globe" | "korea" | "landing";
 
 export type NavExitLink = {
@@ -87,6 +88,7 @@ export const NAV_EXIT_LINKS: Record<NavExitScreen, NavExitLink[]> = {
   chokepoints: KOREA_AND_ABOUT,
   chokepoint: KOREA_AND_ABOUT,
   investigate: KOREA_AND_ABOUT,
+  leadership: KOREA_AND_ABOUT,
 };
 
 /** 출구 링크 묶음의 이름 — 화면 읽기 도구가 "다른 화면" 묶음으로 읽는다. */
@@ -99,6 +101,7 @@ export const NAV_EXIT_GROUP_LABEL: Record<NavExitScreen, Record<LabelLanguage, s
   chokepoints: { ko: "다른 화면", en: "Other screens" },
   chokepoint: { ko: "다른 화면", en: "Other screens" },
   investigate: { ko: "다른 화면", en: "Other screens" },
+  leadership: { ko: "다른 화면", en: "Other screens" },
 };
 
 export function exitLabel(link: NavExitLink, lang: LabelLanguage): string {
