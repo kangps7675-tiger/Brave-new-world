@@ -47,6 +47,8 @@ export type PolledDoc = {
   summaryEn?: string;
   /** 원본 파일(PDF) 보관(0045 이후). fileAvailable = 우리 서버에서 직접 열어 보여 줘도 되는 나라의 문서이고 파일이 있다 */
   fileAvailable?: boolean;
+  /** 파일이 우리 보관소(R2)에 있는가 — 이용 조건 확인 전 나라라 fileAvailable=false여도 true일 수 있다(README용 안내에 쓰인다) */
+  fileSaved?: boolean;
   /** true면 기관이 올린 파일이 아니라 우리가 웹페이지를 PDF로 찍은 사본 */
   fileRendered?: boolean;
   fileBytes?: number;

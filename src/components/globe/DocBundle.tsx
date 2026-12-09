@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
+import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
 import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
 import { OriginalLinks, PolledDocsSection } from "@/components/globe/PolledDocsSection";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
@@ -80,13 +81,25 @@ export function DocBundle({
         <h3 className="mt-2 font-serif text-base font-semibold leading-snug">{shown.title}</h3>
         {shown.original ? <p className="mt-0.5 text-micro text-[#5c4020]/70">{en ? "Original title: " : "원문 제목: "}{shown.original}</p> : null}
         {doc.fileAvailable ? (
-          <iframe
-            title={shown.title}
-            src={`/api/official-docs/file/${doc.id}`}
-            loading="lazy"
-            className="mt-2 h-[58vh] w-full rounded-sm border border-[#6b4a22]/25 bg-white"
-            data-doc-capture
-          />
+          <DocPdfFrame doc={doc} title={shown.title} en={en} />
+        ) : doc.fileSaved ? (
+          <div className="mt-2" data-doc-text>
+            <p className="rounded-sm border border-dashed border-[#6b4a22]/40 px-2 py-1 text-micro leading-snug text-[#5c4020]">
+              {en
+                ? "We keep a saved copy of this document. This issuer's terms for showing the file on our site are not confirmed yet, so the original opens on their page below."
+                : "이 문서의 사본은 우리가 보관하고 있습니다. 이 발행처의 파일을 우리 사이트에 그대로 띄우는 것은 이용 조건 확인 전이라, 원문은 아래에서 발행처 페이지로 엽니다."}
+            </p>
+            {summary ? (
+              <>
+                <p className="mt-1.5 whitespace-pre-wrap font-serif text-meta leading-relaxed">{summary}</p>
+                <p className="mt-1.5 text-micro text-[#5c4020]/75">
+                  {en
+                    ? "This is the summary the issuer's feed gave, not the full text."
+                    : "발행처 피드가 준 요약이며 전문이 아닙니다."}
+                </p>
+              </>
+            ) : null}
+          </div>
         ) : summary ? (
           <div className="mt-2" data-doc-text>
             <p className="whitespace-pre-wrap font-serif text-meta leading-relaxed">{summary}</p>
@@ -99,7 +112,7 @@ export function DocBundle({
           </div>
         ) : (
           <p className="mt-2 rounded-sm border border-dashed border-[#6b4a22]/40 px-2 py-1 text-micro text-[#5c4020]/80" data-doc-text>
-            {en ? "The feed gave no text for this document and we have no saved copy. Use the original link." : "발행처 피드에 본문 요약이 없고 저장본도 없습니다. 원문 링크로 확인하세요."}
+            {en ? "The feed carried no text for this document and we hold no saved copy. Use the original link." : "발행처 피드에 본문 요약이 없고 보관한 사본도 없습니다. 원문 링크에서 확인하세요."}
           </p>
         )}
         <OriginalLinks doc={doc} en={en} />

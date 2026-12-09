@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
 import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
+import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
 import { OfficialDocBriefPanel } from "@/components/globe/OfficialDocBriefPanel";
 import { OriginalLinks, PolledDocsSection } from "@/components/globe/PolledDocsSection";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
@@ -54,7 +55,7 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
   const body = (doc.summary ?? "").trim();
   const translationBody = ((en ? doc.summaryEn : doc.summaryKo) ?? "").trim();
   const showTranslatedBody = translationBody.length > 0 && translationBody !== body;
-  const hasBody = body.length > 0 || Boolean(doc.fileAvailable);
+  const hasBody = body.length > 0 || Boolean(doc.fileAvailable) || Boolean(doc.fileSaved);
 
   return (
     <article
@@ -84,14 +85,17 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
       ) : null}
 
       {doc.fileAvailable ? (
-        <iframe
-          title={title}
-          src={`/api/official-docs/file/${doc.id}`}
-          loading="lazy"
-          className="mt-2 h-[58vh] w-full rounded-sm border bg-white"
-          style={{ borderColor: "rgba(107,74,34,0.25)" }}
-          data-doc-capture
-        />
+        <DocPdfFrame doc={doc} title={title || doc.id} en={en} />
+      ) : doc.fileSaved ? (
+        <p
+          className="mt-2 rounded-sm border border-dashed px-2 py-1 text-micro leading-snug"
+          style={{ borderColor: "rgba(107,74,34,0.4)", color: MUTED }}
+          data-doc-saved-only
+        >
+          {en
+            ? "We keep a saved copy of this document. This issuer's terms for showing the file on our site are not confirmed yet, so the original opens on their page below."
+            : "이 문서의 사본은 우리가 보관하고 있습니다. 이 발행처의 파일을 우리 사이트에 그대로 띄우는 것은 이용 조건 확인 전이라, 원문은 아래에서 발행처 페이지로 엽니다."}
+        </p>
       ) : null}
 
       {body ? (
@@ -106,8 +110,8 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
       {!hasBody ? (
         <p className="mt-2 rounded-sm border border-dashed px-2 py-1 text-micro" style={{ borderColor: "rgba(107,74,34,0.4)", color: MUTED }}>
           {en
-            ? "The feed carried no text and we hold no saved copy. Use the original link below."
-            : "발행처가 보낸 본문이 없고 저장본도 없습니다. 아래 원문 링크에서 확인하세요."}
+            ? "The feed carried no text and we hold no saved copy. The link below opens the issuer's page."
+            : "발행처가 본문을 실어 보내지 않았고, 우리가 보관한 사본도 없습니다. 아래 링크에서 발행처 페이지를 그대로 열 수 있습니다."}
         </p>
       ) : null}
 

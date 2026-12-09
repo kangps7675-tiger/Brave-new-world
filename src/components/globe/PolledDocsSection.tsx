@@ -1,5 +1,6 @@
 "use client";
 
+import { docFileLinks } from "@/lib/officialDocs/docFile";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
@@ -20,46 +21,66 @@ export const TOPIC_EN: Record<string, string> = {
 /**
  * 원본을 확인하는 길. 우리 서버가 보관한 원본 PDF(이용 조건을 확인한 나라만), 발행 기관의 원본 링크, 시각이 찍힌 웹 아카이브 보관본.
  * 보관본이 있으면 받은 시각과 SHA-256 앞자리를 같이 적는다 — 나중에 기관이 파일을 바꿨는지 가릴 때 쓴다.
+ *
+ * 우리 보관본을 띄울 수 없는 문서(이용 조건 확인 전 나라)는 링크를 숨기지 않고
+ * 「새 탭에서 원문 열기」·「아카이브 보기」 버튼으로 내놓는다. 원문이 없는 것처럼 보이면 안 된다.
  */
 export function OriginalLinks({ doc, en }: { doc: PolledDocMatch["doc"]; en: boolean }) {
-  // 눈에 띄는 링크는 하나만 — 우리 보관본(원본 파일)이 있으면 그것, 없으면 발행 기관 페이지.
-  // 나머지 보관본과 보관 정보(시각·해시)는 접어 두어, 한 문서에 링크가 줄줄이 보이지 않게 한다.
-  const primary = doc.fileAvailable
-    ? {
-        href: `/api/official-docs/file/${doc.id}`,
-        label: doc.fileRendered ? (en ? "View the saved page (PDF)" : "저장해 둔 원문 화면 보기 (PDF)") : en ? "Read the original (PDF)" : "원문 보기 (PDF)",
-      }
-    : { href: doc.url, label: en ? "Read the original" : "원문 보기" };
-  // 열 수 있는 주소가 없으면 링크만 비우지 않고, 무엇이 있는지(제목·기관·날짜)는 그대로 보이게 한다
-  if (!primary.href) {
+  const links = docFileLinks(doc);
+  // 열 수 있는 주소가 하나도 없으면 링크만 비우지 않고, 무엇이 있는지(제목·기관·날짜)는 그대로 보이게 한다
+  if (!links.savedFile && !links.publisherPage && !links.publisherPdf) {
     return (
       <p className="mt-0.5 text-micro text-[#5c4020]/80">
         {en ? "No link to the original is available. Title, issuer and date above are all we have." : "원문 링크가 없습니다. 위의 제목·발행 기관·날짜만 확인할 수 있습니다."}
       </p>
     );
   }
-  const others: Array<{ href: string; label: string }> = [];
-  if (doc.fileAvailable) others.push({ href: doc.url, label: en ? "Publisher's page" : "발행 기관 페이지" });
-  if (doc.archiveUrl) others.push({ href: doc.archiveUrl, label: en ? "Web Archive snapshot" : "웹 아카이브 보관본" });
-  // 발행 기관이 올린 원문 PDF(0047의 pdf_url) — 우리 보관본이 없을 때도 문서 자체로 바로 갈 수 있게 한다
-  const pdfHref = doc.pdfUrl && doc.pdfUrl !== doc.url ? doc.pdfUrl : "";
   const kb = doc.fileBytes ? `${Math.max(1, Math.round(doc.fileBytes / 1024))} KB` : "";
+  const others: Array<{ href: string; label: string }> = [];
+  if (links.savedFile && links.publisherPage) others.push({ href: links.publisherPage, label: en ? "Publisher's page" : "발행 기관 페이지" });
+  if (links.archive) others.push({ href: links.archive, label: en ? "Web Archive snapshot" : "웹 아카이브 보관본" });
   const hasMore = others.length > 0 || doc.fileSha256;
+  const chip =
+    "rounded-sm border border-[#6b4a22]/45 bg-[#efe0bc]/95 px-2 py-0.5 text-micro font-semibold text-[#3d2a12] hover:bg-[#e8d6a8]";
   return (
     <>
-      <p className="mt-0.5 text-micro text-[#5c4020]">
-        <a href={primary.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
-          {primary.label}
-        </a>
-        {pdfHref ? (
-          <>
-            {" · "}
-            <a href={pdfHref} target="_blank" rel="noopener noreferrer" className="underline">
-              {en ? "Original PDF" : "원문 PDF"}
+      {links.savedFile ? (
+        <p className="mt-0.5 text-micro text-[#5c4020]">
+          <a href={links.savedFile} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+            {doc.fileRendered
+              ? en ? "View the saved page (PDF)" : "저장해 둔 원문 화면 보기 (PDF)"
+              : en ? "Read the original (PDF)" : "원문 보기 (PDF)"}
+          </a>
+          {" · "}
+          <a href={links.savedFile} target="_blank" rel="noopener noreferrer" className="underline">{en ? "Open in a new tab" : "새 탭에서 열기"}</a>
+          {links.publisherPdf ? (
+            <>
+              {" · "}
+              <a href={links.publisherPdf} target="_blank" rel="noopener noreferrer" className="underline">
+                {en ? "Publisher's PDF" : "발행처 원문 PDF"}
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : (
+        <p className="mt-1 flex flex-wrap items-center gap-1.5" data-doc-original-links>
+          {links.publisherPage ? (
+            <a href={links.publisherPage} target="_blank" rel="noopener noreferrer" className={chip} data-doc-open-original>
+              {en ? "Open the original in a new tab ↗" : "새 탭에서 원문 열기 ↗"}
             </a>
-          </>
-        ) : null}
-      </p>
+          ) : null}
+          {links.publisherPdf ? (
+            <a href={links.publisherPdf} target="_blank" rel="noopener noreferrer" className={chip}>
+              {en ? "Publisher's PDF ↗" : "발행처 원문 PDF ↗"}
+            </a>
+          ) : null}
+          {links.archive ? (
+            <a href={links.archive} target="_blank" rel="noopener noreferrer" className={chip} data-doc-open-archive>
+              {en ? "View the Web Archive copy ↗" : "아카이브 보기 ↗"}
+            </a>
+          ) : null}
+        </p>
+      )}
       {hasMore ? (
         <details className="mt-0.5 text-micro text-[#5c4020]/80">
           <summary className="cursor-pointer select-none">{en ? "Other copies · archive info" : "다른 보관본 · 보관 정보"}</summary>
