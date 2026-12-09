@@ -7,8 +7,8 @@ import { CRS_SOURCE, crsDetailUrl, crsListUrl } from "@/lib/leadership/reportSou
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-/** 목록 여러 쪽과 후보별 상세를 받느라 기본 제한(10초)으로는 모자란다 */
-export const maxDuration = 60;
+/** 요청 하나를 최대 1분 기다리고, 목록 쪽과 후보별 상세를 이어 받으므로 함수 제한도 넉넉히 둔다 */
+export const maxDuration = 300;
 
 /**
  * 미 의회조사국(CRS) 보고서 수집 — 인물 조직도의 「동향 보고서」 근거.
@@ -22,7 +22,7 @@ export const maxDuration = 60;
  */
 
 /** 의회도서관 API는 한 쪽에 10초를 넘기는 일이 있어(서울 리전에서 미국 서버로 가는 요청) 넉넉히 둔다 */
-const FETCH_TIMEOUT_MS = 25_000;
+const FETCH_TIMEOUT_MS = 60_000;
 const CACHE_TTL_MS = 6 * 3_600_000;
 const WINDOW_DAYS = 365;
 const PAGE = 100;
