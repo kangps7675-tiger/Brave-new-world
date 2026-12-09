@@ -33,7 +33,29 @@ function includesTerm(haystack: string, term: string): boolean {
     const pattern = new RegExp(`(^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`);
     return pattern.test(` ${haystack} `);
   }
-  return haystack.includes(needle);
+  if (!isShortHangul(needle)) return haystack.includes(needle);
+  let from = 0;
+  while (from <= haystack.length) {
+    const at = haystack.indexOf(needle, from);
+    if (at < 0) return false;
+    if (!isHangul(haystack[at - 1])) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+const HANGUL = /[가-힣]/;
+
+function isHangul(char: string | undefined): boolean {
+  return char !== undefined && HANGUL.test(char);
+}
+
+/**
+ * 한글 두 글자 이하 이름은 낱말 꼬리에서도 걸린다.
+ * "하라"가 "복수하라"에, "모디"가 "모디아"에 붙는 식이다. 앞 글자가 한글이면 다른 낱말로 본다.
+ */
+function isShortHangul(term: string): boolean {
+  return term.length <= 2 && HANGUL.test(term);
 }
 
 export function matchLeaderText(text: string, leader: Leader): MentionVia | null {
@@ -72,7 +94,9 @@ function termInText(haystack: string, term: string): boolean {
     if (at < 0) return false;
     const before = at > 0 ? haystack[at - 1] : undefined;
     const after = at + term.length < haystack.length ? haystack[at + term.length] : undefined;
-    const leftOk = !asciiLeft || before === undefined || !/[a-z0-9]/.test(before);
+    const leftOk =
+      (!asciiLeft || before === undefined || !/[a-z0-9]/.test(before)) &&
+      !(isShortHangul(term) && isHangul(before));
     const rightOk = !asciiRight || after === undefined || !/[a-z0-9]/.test(after);
     if (leftOk && rightOk) return true;
     from = at + 1;

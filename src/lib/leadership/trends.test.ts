@@ -183,6 +183,13 @@ describe("카드 뱃지 — 한 줄에서 이름 찾기", () => {
     const vacant = leader({ id: "v", vacant: true, aliases: ["빈 자리"] });
     expect(leadersInText("빈 자리 소식", buildLeaderIndex([vacant]))).toHaveLength(0);
   });
+
+  it("한글 두 글자 이름은 낱말 꼬리에서 걸리지 않는다 — 「복수하라」에 「하라」가 붙지 않게", () => {
+    const hara = leader({ id: "hara", nameKo: "하라 가즈야", nameEn: "Kazuya Hara", aliases: ["하라", "하라 가즈야", "Kazuya Hara"] });
+    const haraIndex = buildLeaderIndex([hara]);
+    expect(leadersInText("순교자의 피를 복수하라", haraIndex)).toHaveLength(0);
+    expect(leadersInText("하라 장관이 기자회견을 열었다", haraIndex)[0]!.leader.id).toBe("hara");
+  });
 });
 
 describe("최근 교체", () => {
