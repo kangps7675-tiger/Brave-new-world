@@ -12,6 +12,7 @@ import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import { isClientApiStubMode } from "@/lib/apiStubMode";
 import { dataPath } from "@/lib/dataProfile";
 import { getGlobeLod } from "@/lib/globeLod";
+import { filterCoreOperationalAircraft } from "@/lib/milAircraftRole";
 import {
   airTrafficDistNm,
   liveAirTrafficFetchMax,
@@ -45,6 +46,8 @@ type UseLiveVesselAirPollingOptions = {
   showAis: boolean;
   showDisguisedVessels: boolean;
   showMilitaryActivity: boolean;
+  /** 군용기를 정찰·급유·수송·전투만 볼지 (기본 켜짐) */
+  showMilitaryAirCoreOnly: boolean;
   showAirTraffic: boolean;
   showUsCarriers: boolean;
   setAisVessels: Dispatch<SetStateAction<AisVessel[]>>;
@@ -76,6 +79,7 @@ export function useLiveVesselAirPolling({
   showAis,
   showDisguisedVessels,
   showMilitaryActivity,
+  showMilitaryAirCoreOnly,
   showAirTraffic,
   showUsCarriers,
   setAisVessels,
@@ -95,6 +99,11 @@ export function useLiveVesselAirPolling({
 }: UseLiveVesselAirPollingOptions) {
   const retryTimersRef = useRef(new Map<LivePollKey, number>());
   const runnersRef = useRef<Partial<Record<LivePollKey, () => void | Promise<void>>>>({});
+
+  /** 군용기 원본(전체) — 필터를 꺼도 다시 받지 않고 바로 펼칠 수 있게 들고 있는다. */
+  const milAllRef = useRef<MilitaryAircraft[]>([]);
+  const milCoreOnlyRef = useRef(showMilitaryAirCoreOnly);
+  milCoreOnlyRef.current = showMilitaryAirCoreOnly;
 
   /**
    * 카메라 조작·백그라운드 탭이면 이번 새로고침을 미룬다.
@@ -228,6 +237,7 @@ export function useLiveVesselAirPolling({
 
   const refreshMilAircraft = useCallback(async () => {
     if (isEconomyViewer) {
+      milAllRef.current = [];
       setMilAircraft([]);
       return;
     }
@@ -249,13 +259,22 @@ export function useLiveVesselAirPolling({
         throw new Error(payload.error || `ADS-B mil 요청 실패: ${response.status}`);
       }
 
-      setMilAircraft((payload.aircraft || []).slice(0, max));
+      const all = (payload.aircraft || []).slice(0, max);
+      milAllRef.current = all;
+      setMilAircraft(milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all);
     } catch (error) {
       setMilError(error instanceof Error ? error.message : "ADS-B mil 로드 실패");
     } finally {
       setMilLoading(false);
     }
   }, [deferOrRetry, isEconomyViewer, setMilAircraft, setMilError, setMilLoading]);
+
+  /** 필터를 바꾸면 받아 둔 목록에서 바로 다시 고른다 (새로 요청하지 않는다). */
+  useEffect(() => {
+    const all = milAllRef.current;
+    if (all.length === 0) return;
+    setMilAircraft(showMilitaryAirCoreOnly ? filterCoreOperationalAircraft(all) : all);
+  }, [showMilitaryAirCoreOnly, setMilAircraft]);
 
   const refreshCivAircraft = useCallback(async () => {
     if (deferOrRetry("civ")) return;
@@ -431,6 +450,7 @@ export function useLiveVesselAirPolling({
 
   useEffect(() => {
     if (isEconomyViewer || !showMilitaryActivity) {
+      milAllRef.current = [];
       setMilAircraft([]);
       return;
     }

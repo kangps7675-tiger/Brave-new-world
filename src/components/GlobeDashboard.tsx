@@ -1785,6 +1785,7 @@ export function GlobeDashboard({
     showRefugeeCamps,
     showUcdpEvents: _showUcdpEventsPref,
     showMilitaryActivity,
+    showMilitaryAirCoreOnly,
     showAirTraffic,
     showUsCarriers,
     showSpaceLaunches,
@@ -2147,6 +2148,9 @@ export function GlobeDashboard({
     togglePref("showUcdpEvents", false);
   const setShowMilitaryActivity = (v: boolean) => {
     togglePref("showMilitaryActivity", v);
+  };
+  const setShowMilitaryAirCoreOnly = (v: boolean) => {
+    togglePref("showMilitaryAirCoreOnly", v);
   };
   const setShowAirTraffic = (v: boolean) => {
     togglePref("showAirTraffic", v);
@@ -4526,6 +4530,7 @@ export function GlobeDashboard({
     showAis,
     showDisguisedVessels,
     showMilitaryActivity,
+    showMilitaryAirCoreOnly,
     showAirTraffic,
     showUsCarriers,
     setAisVessels,
@@ -5020,6 +5025,8 @@ export function GlobeDashboard({
     showMilitaryActivity,
     milAircraft,
     setShowMilitaryActivity,
+    showMilitaryAirCoreOnly,
+    setShowMilitaryAirCoreOnly,
     showIntelHotspots,
     setShowIntelHotspots,
     showRefugeeCamps,

@@ -348,6 +348,16 @@ export type AisVessel = {
   sanctionsMatch?: { entityName: string; list: string; asOf: string } | null;
 };
 
+/** 군용기 작전 묶음 — 지구본 필터·패널이 쓰는 굵은 분류 (milAircraftRole.ts) */
+export type MilitaryOpRole =
+  | "recon"
+  | "tanker"
+  | "transport"
+  | "combat"
+  | "support"
+  | "heli_light"
+  | "other";
+
 export type MilitaryAircraft = {
   id: string;
   hex: string;
@@ -408,6 +418,8 @@ export type MilitaryAircraft = {
    * @see https://github.com/bellingcat/adsb-history.git
    */
   bellingcatMilitary?: boolean;
+  /** /api/adsb-mil이 내려 주는 작전 묶음 — 없으면 화면에서 같은 규칙으로 계산한다 */
+  role?: MilitaryOpRole;
 };
 
 export type UsCarrierStatus = "deployed" | "home" | "maintenance";

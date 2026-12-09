@@ -119,6 +119,11 @@ export type LayerPrefs = {
   showRefugeeCamps: boolean;
   showUcdpEvents: boolean;
   showMilitaryActivity: boolean;
+  /**
+   * 군용기를 정찰·공중급유·수송·전투만 볼지. ADS-B에는 헬기·경량기가 절반 넘어서
+   * 기본은 핵심 작전 기체만 보여 주고, 패널에서 끄면 전체로 돌아간다.
+   */
+  showMilitaryAirCoreOnly: boolean;
   /** 민간 항공기 운항 (지경학) — 군용 제외 ADS-B */
   showAirTraffic: boolean;
   /** 미 해군 항공모함 위치 추적 */
@@ -372,6 +377,7 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showRefugeeCamps: false,
   showUcdpEvents: false,
   showMilitaryActivity: true,
+  showMilitaryAirCoreOnly: true,
   /** 관측·항적 모드에서 민항도 기본 ON — Cesium 빌보드로 표시 */
   showAirTraffic: true,
   showUsCarriers: true,

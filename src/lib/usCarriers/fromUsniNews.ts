@@ -279,8 +279,61 @@ function findBestRegion(
 }
 
 /**
+ * 함명·지명에 붙은 약어 마침표를 다른 문자로 바꿔 문장 나누기가 속지 않게 한다.
+ * 길이를 그대로 두어 매치 위치가 변하지 않는다.
+ */
+function normalizeAbbreviations(text: string): string {
+  return text
+    .replace(
+      /\b(U\.S|U\.K|H\.W|Va|Mass|Nov|Oct|Sept|Sep|Dec|Jan|Feb|Mar|Apr|Jun|Jul|Aug|St|Mt|Gen|Adm|Col|Capt|Lt|Dr|No|vs|Jr|Sr)\./g,
+      (match) => match.replace(/\./g, "·"),
+    )
+    .replace(/\b([A-Z])\.(?=[A-Z])/g, "$1·");
+}
+
+/** 이름 언급이 들어 있는 문장의 앞뒤 경계 — 문장 안에 있는 지명만 위치로 인정한다. */
+function sentenceAround(text: string, index: number): string {
+  const stop = /[.!?]\s/g;
+  let start = 0;
+  stop.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = stop.exec(text)) !== null) {
+    if (match.index >= index) break;
+    start = match.index + match[0].length;
+  }
+  stop.lastIndex = index;
+  const next = stop.exec(text);
+  const end = next ? next.index + 1 : text.length;
+  return text.slice(start, end);
+}
+
+/** 함명 뒤 문장이 "모항" 설명인지 — 모항을 현재 위치로 쓰면 함이 엉뚱한 항구에 찍힌다. */
+function isHomeportSentence(sentence: string): boolean {
+  if (/home\s*port|homeported|based\s+(?:in|at)|stationed/i.test(sentence)) {
+    return !/\b(operating|underway|deployed|transited|transit|at sea|on deployment)\b/i.test(
+      sentence,
+    );
+  }
+  return false;
+}
+
+function statusFromSentence(sentence: string, fallback: UsCarrierStatus): UsCarrierStatus {
+  if (/\b(returned|in port|is in port|moored|alongside|docked|arrived at)\b/i.test(sentence)) {
+    return "home";
+  }
+  if (/\b(operating|underway|deployed|transited|transit|at sea|conducting)\b/i.test(sentence)) {
+    return "deployed";
+  }
+  return inferStatus(sentence, fallback);
+}
+
+/**
  * 본문에서 알려진 CVN마다 가장 설득력 있는 위치 패치를 뽑는다.
- * 같은 함이 여러 번 나오면 뒤에 나온(보통 더 최신) 매칭을 우선한다.
+ *
+ * Fleet Tracker는 "Aircraft carrier USS X (CVN-N) ... are operating in the Arabian Sea"처럼
+ * 위치를 문장 안에 쓰고, 바로 뒤에 "homeported in Yokosuka"가 온다. 넓은 창으로 훑으면
+ * 모항이 현재 위치를 덮어써 함이 항구에 있는 것처럼 보였다. 그래서 문장 단위로 먼저 보고,
+ * 문장에 지명이 없는 기사만 기존 넓은 창으로 되돌린다.
  */
 export function extractCarrierPatchesFromText(
   text: string,
@@ -289,29 +342,60 @@ export function extractCarrierPatchesFromText(
   if (!text.trim()) return [];
   const asOf = opts?.asOfLabel?.trim() || "USNI / public report";
   const byId = new Map<string, CarrierNewsPatch>();
+  // "H.W." · "U.S." · "Va." · "Nov."을 문장 끝으로 잘못 읽지 않게 점을 바꿔 둔다 (길이는 그대로).
+  const body = normalizeAbbreviations(text);
 
   for (const carrier of US_CARRIERS_SEED) {
     const matchers = carrierMatchers(carrier);
-    let lastIdx = -1;
+    const mentions: number[] = [];
     for (const re of matchers) {
       re.lastIndex = 0;
       let m: RegExpExecArray | null;
       const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`;
       const global = new RegExp(re.source, flags);
       while ((m = global.exec(text)) !== null) {
-        lastIdx = m.index;
+        mentions.push(m.index);
         // Prevent zero-length loops
         if (m[0].length === 0) global.lastIndex += 1;
       }
     }
-    if (lastIdx < 0) continue;
-    const hit = findBestRegion(text, lastIdx);
-    if (!hit) continue;
-    const status = inferStatus(hit.window, hit.region.defaultStatus);
+    if (mentions.length === 0) continue;
+    mentions.sort((a, b) => a - b);
+
+    let hit: { region: RegionHit; window: string; status: UsCarrierStatus } | null = null;
+    // 같은 함이 여러 번 나오면 뒤에 나온(보통 더 최신) 매칭을 우선한다.
+    for (let i = mentions.length - 1; i >= 0; i -= 1) {
+      const sentence = sentenceAround(body, mentions[i]);
+      if (isHomeportSentence(sentence)) continue;
+      let best: RegionHit | null = null;
+      for (const region of REGIONS) {
+        if (!region.keys.some((re) => re.test(sentence))) continue;
+        if (!best || region.score > best.score) best = region;
+      }
+      if (!best) continue;
+      hit = {
+        region: best,
+        window: sentence,
+        status: statusFromSentence(sentence, best.defaultStatus),
+      };
+      break;
+    }
+
+    if (!hit) {
+      const fallback = findBestRegion(body, mentions[mentions.length - 1]);
+      if (!fallback) continue;
+      hit = {
+        region: fallback.region,
+        window: fallback.window,
+        status: inferStatus(fallback.window, fallback.region.defaultStatus),
+      };
+    }
+
     const shortName = carrier.name.replace(/^USS\s+/i, "");
     const confidence =
-      new RegExp(`\\bCVN[\\s-]*0*${carrier.hull.replace(/\D/g, "")}\\b`, "i").test(hit.window) ||
-      new RegExp(`\\bUSS\\s+${escapeRegExp(shortName)}\\b`, "i").test(hit.window)
+      new RegExp(`\\bCVN[\\s-]*0*${carrier.hull.replace(/\D/g, "")}\\b`, "i").test(
+        hit.window,
+      ) || new RegExp(`\\bUSS\\s+${escapeRegExp(shortName)}\\b`, "i").test(hit.window)
         ? "high"
         : "medium";
 
@@ -319,7 +403,7 @@ export function extractCarrierPatchesFromText(
       id: carrier.id,
       lat: hit.region.lat,
       lng: hit.region.lng,
-      status,
+      status: hit.status,
       location: hit.region.location,
       notes: `Auto from news · ${asOf}`,
       evidenceUrl: opts?.evidenceUrl,

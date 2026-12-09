@@ -301,6 +301,8 @@ export type UseLayerPanelCategoriesArgs = {
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
   setShowMilitaryActivity: (v: boolean) => void;
+  showMilitaryAirCoreOnly: boolean;
+  setShowMilitaryAirCoreOnly: (v: boolean) => void;
   showIntelHotspots: boolean;
   setShowIntelHotspots: (v: boolean) => void;
   showRefugeeCamps: boolean;
@@ -595,6 +597,8 @@ export function useLayerPanelCategories({
   showMilitaryActivity,
   milAircraft,
   setShowMilitaryActivity,
+  showMilitaryAirCoreOnly,
+  setShowMilitaryAirCoreOnly,
   showIntelHotspots,
   setShowIntelHotspots,
   showRefugeeCamps,
@@ -2048,9 +2052,23 @@ export function useLayerPanelCategories({
           {
             id: "military-air",
             label: "군사 항공기",
-            detail: showMilitaryActivity ? "표시" : "꺼짐",
+            detail: showMilitaryActivity ? `표시 ${milAircraft.length.toLocaleString()}대` : "꺼짐",
             checked: layerPrefs.showMilitaryActivity,
             onChange: setShowMilitaryActivity,
+            accent: "red",
+            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
+            /** 세부 필터 — 헬기·경량기를 빼고 정찰·급유·수송·전투만 */
+            id: "military-air-core",
+            label: "핵심 작전 기체만",
+            detail: !showMilitaryActivity
+              ? "군사 항공기를 켜면 적용"
+              : showMilitaryAirCoreOnly
+                ? `정찰·급유·수송·전투 ${milAircraft.length.toLocaleString()}대`
+                : "꺼짐 · 헬기·경량기까지 전부",
+            checked: layerPrefs.showMilitaryAirCoreOnly,
+            onChange: setShowMilitaryAirCoreOnly,
             accent: "red",
             modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
           },
