@@ -10,6 +10,8 @@ import type { AisVessel, CountryFeature, FirmsFire, MilitaryAircraft } from "@/d
 import type { NavareaFeaturePoint } from "@/lib/navareaHatch";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import { useTr } from "@/hooks/useTr";
+import Link from "next/link";
+import { leaderPanelHref, leadersInNewsText } from "@/lib/leadership/leaderIndex";
 import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
 import { NewDocsNavGroup, useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
 import { DiplomacyNavGroup, DiplomacyThreadView, threadTitle, useDiplomacyThreads } from "@/components/globe/DiplomacyThreads";
@@ -224,6 +226,19 @@ export function LiveFlashDesk({
       next.add(src);
       return next;
     });
+
+  /**
+   * 카드에 붙는 인물 — 속보 제목에 이름이 나온 사람만, 최대 두 명.
+   * 사건 파일을 여는 카드(버튼) 안에는 링크를 넣을 수 없어 카드 아래 줄에 따로 둔다.
+   */
+  const leadersById = useMemo(() => {
+    const out = new Map<string, ReturnType<typeof leadersInNewsText>>();
+    for (const it of sorted) {
+      const hits = leadersInNewsText(`${it.title} ${it.sourceLabel ?? ""}`);
+      if (hits.length > 0) out.set(it.id, hits);
+    }
+    return out;
+  }, [sorted]);
 
   const photoFor = (it: StackItem): CardPhoto | null => {
     const own = photosOf(it)[0];
@@ -497,12 +512,14 @@ export function LiveFlashDesk({
                   // 카드 본문 → 앱 안 사건 파일, 오른쪽 작은 ↗ → 원문(기자·연구자용).
                   // 둘을 한 버튼에 넣을 수 없어(버튼 안 링크 금지) 카드만 감싸는 상자를 둔다.
                   const original = deskCardOriginalUrl(it);
+                  const leaderHits = leadersById.get(it.id) ?? [];
                   return (
                     <div
                       key={it.id}
-                      className="group flex items-stretch border-b"
+                      className="border-b"
                       style={{ borderColor: RULE_ROW }}
                     >
+                      <div className="group flex items-stretch">
                       <button
                         type="button"
                         onClick={() => onSelect(it.id)}
@@ -605,6 +622,25 @@ export function LiveFlashDesk({
                           >
                             <span aria-hidden>↗</span>
                           </a>
+                        </div>
+                      ) : null}
+                      </div>
+                      {leaderHits.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
+                          <span className="font-mono text-micro leading-none" style={{ color: FAINT }}>
+                            {en ? "NAMED" : "인물"}
+                          </span>
+                          {leaderHits.map((hit) => (
+                            <Link
+                              key={hit.leader.id}
+                              href={leaderPanelHref(hit.leader.id)}
+                              title={en ? hit.leader.titleEn : hit.leader.titleKo}
+                              className="border px-1 font-sans text-micro font-bold leading-[1.4] transition-colors hover:border-[#8E2A20]"
+                              style={{ borderColor: "#C08A80", color: ALERT_INK, background: "#F7EDE9" }}
+                            >
+                              {en ? hit.leader.nameEn : hit.leader.nameKo}
+                            </Link>
+                          ))}
                         </div>
                       ) : null}
                     </div>

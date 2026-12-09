@@ -33,7 +33,29 @@ function includesTerm(haystack: string, term: string): boolean {
     const pattern = new RegExp(`(^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`);
     return pattern.test(` ${haystack} `);
   }
-  return haystack.includes(needle);
+  if (!isShortHangul(needle)) return haystack.includes(needle);
+  let from = 0;
+  while (from <= haystack.length) {
+    const at = haystack.indexOf(needle, from);
+    if (at < 0) return false;
+    if (!isHangul(haystack[at - 1])) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+const HANGUL = /[가-힣]/;
+
+function isHangul(char: string | undefined): boolean {
+  return char !== undefined && HANGUL.test(char);
+}
+
+/**
+ * 한글 두 글자 이하 이름은 낱말 꼬리에서도 걸린다.
+ * "하라"가 "복수하라"에, "모디"가 "모디아"에 붙는 식이다. 앞 글자가 한글이면 다른 낱말로 본다.
+ */
+function isShortHangul(term: string): boolean {
+  return term.length <= 2 && HANGUL.test(term);
 }
 
 export function matchLeaderText(text: string, leader: Leader): MentionVia | null {
@@ -41,6 +63,66 @@ export function matchLeaderText(text: string, leader: Leader): MentionVia | null
   if (leader.aliases.some((alias) => includesTerm(haystack, alias))) return "name";
   if (leader.postKeywords?.some((keyword) => includesTerm(haystack, keyword))) return "post";
   return null;
+}
+
+export type LeaderHit = { leader: Leader; via: MentionVia };
+
+/** 이름·직책을 미리 다듬어 두는 색인. 139명을 카드마다 다시 훑지 않으려고 한 번만 만든다 */
+export type LeaderIndex = readonly {
+  leader: Leader;
+  names: string[];
+  posts: string[];
+}[];
+
+export function buildLeaderIndex(leaders: readonly Leader[]): LeaderIndex {
+  return leaders
+    .filter((leader) => !leader.vacant)
+    .map((leader) => ({
+      leader,
+      names: leader.aliases.map(normalizeText).filter(Boolean),
+      posts: (leader.postKeywords ?? []).map(normalizeText).filter(Boolean),
+    }));
+}
+
+/** 정규식 없이 같은 규칙으로 찾는다. 영어 낱말은 앞뒤가 글자·숫자면 건너뛴다 */
+function termInText(haystack: string, term: string): boolean {
+  const asciiLeft = /[a-z0-9]/.test(term[0] ?? "");
+  const asciiRight = /[a-z0-9]/.test(term[term.length - 1] ?? "");
+  let from = 0;
+  while (from <= haystack.length) {
+    const at = haystack.indexOf(term, from);
+    if (at < 0) return false;
+    const before = at > 0 ? haystack[at - 1] : undefined;
+    const after = at + term.length < haystack.length ? haystack[at + term.length] : undefined;
+    const leftOk =
+      (!asciiLeft || before === undefined || !/[a-z0-9]/.test(before)) &&
+      !(isShortHangul(term) && isHangul(before));
+    const rightOk = !asciiRight || after === undefined || !/[a-z0-9]/.test(after);
+    if (leftOk && rightOk) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+/**
+ * 속보 한 줄에서 이름이 잡힌 인물. 카드에 붙는 뱃지가 쓴다.
+ *
+ * 이름이 잡히면 직책만 나온 사람은 버린다. 동명이인·직책 언급이 카드에 붙어
+ * 엉뚱한 사람으로 읽히는 것을 줄이기 위해서다. 최대 `limit`명.
+ */
+export function leadersInText(text: string, index: LeaderIndex, limit = 2): LeaderHit[] {
+  const haystack = normalizeText(text);
+  const byName: LeaderHit[] = [];
+  const byPost: LeaderHit[] = [];
+  for (const entry of index) {
+    if (entry.names.some((term) => termInText(haystack, term))) {
+      byName.push({ leader: entry.leader, via: "name" });
+      if (byName.length >= limit) break;
+    } else if (entry.posts.some((term) => termInText(haystack, term))) {
+      byPost.push({ leader: entry.leader, via: "post" });
+    }
+  }
+  return byName.length > 0 ? byName : byPost.slice(0, limit);
 }
 
 export function matchExperts(text: string, experts: readonly ExpertVoice[]): string[] {

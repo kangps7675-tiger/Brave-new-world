@@ -4,7 +4,7 @@ import Link from "next/link";
 import { pick } from "@/components/landing/landingCopy";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { useLandingLanguage } from "@/lib/landingLanguage";
-import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
+import { GLOBE_ENTER_HREF, NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
 export function InvestigateChrome({ children }: { children: React.ReactNode }) {
@@ -13,7 +13,7 @@ export function InvestigateChrome({ children }: { children: React.ReactNode }) {
     <div className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4 pb-16 pt-10 sm:px-6">
       <header className="mb-10">
         <Link
-          href="/"
+          href={GLOBE_ENTER_HREF}
           className="inline-block text-2xl font-semibold tracking-tight text-white sm:text-3xl"
           style={{ fontFamily: "var(--font-merriweather), Georgia, serif" }}
         >

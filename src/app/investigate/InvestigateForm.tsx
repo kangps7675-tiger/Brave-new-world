@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { brandName } from "@/lib/brand";
+import { GLOBE_ENTER_HREF } from "@/lib/navExits";
 import { pick } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 
@@ -169,7 +170,7 @@ export function InvestigateForm() {
         {lang === "en" ? (
           <>
             If you already have a result link, go back to the{" "}
-            <Link href="/" className="text-rose-200/80 underline underline-offset-2">
+            <Link href={GLOBE_ENTER_HREF} className="text-rose-200/80 underline underline-offset-2">
               globe
             </Link>{" "}
             and keep reading the case.
@@ -177,7 +178,7 @@ export function InvestigateForm() {
         ) : (
           <>
             이미 있는 결과 링크가 있으면{" "}
-            <Link href="/" className="text-rose-200/80 underline underline-offset-2">
+            <Link href={GLOBE_ENTER_HREF} className="text-rose-200/80 underline underline-offset-2">
               지구본으로
             </Link>
             돌아가 사건을 이어서 볼 수 있습니다.

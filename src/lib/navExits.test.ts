@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ExitLinks } from "@/components/nav/ExitLinks";
-import { NAV_EXIT_LINKS, exitLabel, type NavExitScreen } from "@/lib/navExits";
+import { GLOBE_ENTER_HREF, NAV_EXIT_LINKS, exitLabel, type NavExitScreen } from "@/lib/navExits";
 
 /**
  * 화면 사이 출구(동선) 회귀 가드.
@@ -25,11 +25,11 @@ const screenSource = {
 
 /** 보조 페이지 파일과, 그 화면에 원래 있던 지구본(또는 상위 목록) 링크 */
 const docScreenSource: Record<string, { file: string; keeps: RegExp }> = {
-  strikes: { file: "src/components/strikes/StrikesChrome.tsx", keeps: /href="\/"[^>]*>\s*\{pick\(lang, "지구본", "Globe"\)\}/ },
-  missile: { file: "src/components/missile/MissileTracker.tsx", keeps: /href="\/"[^>]*>← 세계 지도/ },
-  chokepoints: { file: "src/app/chokepoints/page.tsx", keeps: /href="\/"[^>]*>\s*Globe\s*</ },
+  strikes: { file: "src/components/strikes/StrikesChrome.tsx", keeps: /href=\{GLOBE_ENTER_HREF\}[^>]*>\s*\{pick\(lang, "지구본", "Globe"\)\}/ },
+  missile: { file: "src/components/missile/MissileTracker.tsx", keeps: /href=\{GLOBE_ENTER_HREF\}[^>]*>← 세계 지도/ },
+  chokepoints: { file: "src/app/chokepoints/page.tsx", keeps: /href=\{GLOBE_ENTER_HREF\}[^>]*>\s*Globe\s*</ },
   chokepoint: { file: "src/app/chokepoints/[slug]/page.tsx", keeps: /href="\/chokepoints"/ },
-  investigate: { file: "src/app/investigate/InvestigateChrome.tsx", keeps: /href="\/"[^>]*>\s*\{BRAND_NAME\[lang\]\}/ },
+  investigate: { file: "src/app/investigate/InvestigateChrome.tsx", keeps: /href=\{GLOBE_ENTER_HREF\}[^>]*>\s*\{BRAND_NAME\[lang\]\}/ },
 };
 
 const readDocScreen = (screen: string) => readFileSync(docScreenSource[screen].file, "utf8");
@@ -41,8 +41,8 @@ describe("navExits — 화면별 출구 목록", () => {
     expect(hrefsOf("globe")).toEqual(["/korea", "/landing"]);
   });
 
-  it("한국 시사점 브리핑에서는 지구본(/)과 나가기(/landing)로 나간다", () => {
-    expect(hrefsOf("korea")).toEqual(["/", "/landing"]);
+  it("한국 시사점 브리핑에서는 지구본과 나가기(/landing)로 나간다", () => {
+    expect(hrefsOf("korea")).toEqual([GLOBE_ENTER_HREF, "/landing"]);
   });
 
   it("랜딩에서는 한국 시사점(/korea)으로 간다 — 지구본은 '지구본 열기' 버튼이 맡는다", () => {
@@ -84,12 +84,24 @@ describe("navExits — 화면별 출구 목록", () => {
   });
 });
 
+describe("navExits — 지구본으로 돌아갈 때는 소개를 건너뛴다", () => {
+  it("지구본으로 가는 출구는 ?enter=1, 나가기는 /landing 그대로다 — 두 버튼의 도착 화면이 다르다", () => {
+    for (const screen of ALL_SCREENS) {
+      const globe = NAV_EXIT_LINKS[screen].find((link) => link.target === "globe");
+      if (globe) expect(globe.href).toBe(GLOBE_ENTER_HREF);
+      const exit = NAV_EXIT_LINKS[screen].find((link) => link.target === "landing");
+      if (exit) expect(exit.href).toBe("/landing");
+    }
+    expect(GLOBE_ENTER_HREF).toBe("/?enter=1");
+  });
+});
+
 describe("ExitLinks — 실제로 링크로 그려진다", () => {
   it("한국 시사점 브리핑: 지구본 행은 뒤로 가기 화살표를 aria-hidden으로 두고 링크 두 개를 그린다", () => {
     const html = renderToStaticMarkup(
       createElement(ExitLinks, { screen: "korea", lang: "ko", linkClassName: "exit" }),
     );
-    expect(html).toContain('href="/"');
+    expect(html).toContain(`href="${GLOBE_ENTER_HREF}"`);
     expect(html).toContain('href="/landing"');
     expect(html).toContain('data-nav-exit="globe"');
     expect(html).toContain('data-nav-exit="landing"');

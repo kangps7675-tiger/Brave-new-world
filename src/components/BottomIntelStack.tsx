@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { flashVerdictBasis, flashVerdictLabel, flashVerdictNote, flashVerdictTitle } from "@/lib/news/flashVerdict";
 import {
   createContext,
@@ -67,6 +68,8 @@ import { theaterLabel } from "@/lib/uiStrings";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
 import { ECONOMY_TIER_LABELS, describeMedia } from "@/lib/news/mediaTiers";
 import { OfficialDocCard } from "@/components/globe/OfficialDocCard";
+import { LeadershipTrendsPanel } from "@/components/leadership/LeadershipTrendsPanel";
+import { leaderPanelHref, leadersInNewsText, peopleNewsFrom } from "@/lib/leadership/leaderIndex";
 import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { docsForFlash } from "@/lib/officialDocs/match";
 import {
@@ -201,6 +204,7 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
 export type IntelSheetTab =
   | "news"
+  | "people"
   | "video"
   | "telegram"
   | "telegram-video"
@@ -1446,6 +1450,7 @@ type IntelSheetTabBarProps = {
   active: IntelSheetTab;
   onChange: (tab: IntelSheetTab) => void;
   newsCount: number;
+  peopleCount: number;
   telegramCount: number;
   telegramVideoCount: number;
   viinaCount: number;
@@ -1460,6 +1465,7 @@ function IntelSheetTabBar({
   active,
   onChange,
   newsCount,
+  peopleCount,
   telegramCount,
   telegramVideoCount,
   viinaCount,
@@ -1530,6 +1536,22 @@ function IntelSheetTabBar({
           {t("hoverSheetNews")}
           {newsCount > 0 ? (
             <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
+          ) : null}
+        </button>
+      </HoverHint>
+      <HoverHint placement="bottom" title={t("hoverSheetPeople")} detail={t("hoverSheetPeopleHint")}>
+        <button
+          type="button"
+          onClick={() => onChange("people")}
+          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            active === "people"
+              ? "bg-rose-400/20 text-rose-50 ring-1 ring-rose-300/40"
+              : "text-sky-100/65 hover:bg-white/5 hover:text-rose-100"
+          }`}
+        >
+          {t("intelSheetPeopleTab")}
+          {peopleCount > 0 ? (
+            <span className="ml-1.5 text-micro font-medium opacity-70">{peopleCount}</span>
           ) : null}
         </button>
       </HoverHint>
@@ -1972,6 +1994,26 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       [allEconomyNews, newsSearchQuery, lang, localizedTitle],
     );
     const newsById = useMemo(() => new Map(allEconomyNews.map((i) => [i.id, i])), [allEconomyNews]);
+    /**
+     * 인물 동향 탭 — 지구본이 이미 받은 속보 중 조직도 인물의 이름이 제목에 나온 것만.
+     * 새로 수집하지 않고, 확인·보완·속보를 한 목록으로 합쳤다.
+     */
+    const peopleNews = useMemo(
+      () =>
+        peopleNewsFrom(
+          payload
+            ? [
+                ...(payload.flashHeroes ?? []),
+                ...(payload.hero ? [payload.hero] : []),
+                ...payload.verified,
+                ...payload.stateMedia,
+              ]
+            : [],
+          lang,
+          40,
+        ),
+      [payload, lang],
+    );
     const economyThemeTab: CompanyThemeId | null =
       economyTab === "majors" ||
       economyTab === "shipping-choke" ||
@@ -2012,6 +2054,15 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       (preferEconomyNews
         ? hero.feedTopic === "economy"
         : theaterFilter === "all" || matchesTheaterFilter(hero.theater, theaterFilter));
+
+    /** 큰 카드의 인물 뱃지 — 제목에 이름이 나온 사람만, 최대 두 명 */
+    const heroLeaders = useMemo(
+      () =>
+        showHero && hero
+          ? leadersInNewsText(`${localizedTitle(hero)} ${hero.source}`).map((hit) => hit.leader)
+          : [],
+      [showHero, hero, localizedTitle],
+    );
 
     const flyToTheater = useCallback(
       (theater: NewsTheater) => {
@@ -2076,7 +2127,9 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                           : t("intelSheetEconomyNews")
                 : sheetTab === "news"
                   ? t("intelSheetNews")
-                  : sheetTab === "video"
+                  : sheetTab === "people"
+                    ? t("intelSheetPeople")
+                    : sheetTab === "video"
                     ? t("intelSheetVideo")
                     : sheetTab === "telegram"
                       ? t("intelSheetTelegram")
@@ -2146,6 +2199,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         <IntelSheetTabBar
           active={sheetTab}
           onChange={setSheetTab}
+          peopleCount={peopleNews.length}
           newsCount={
             preferEconomyNews
               ? (payload?.stats.economy ?? payload?.verified.filter((i) => i.feedTopic === "economy").length ?? 0)
@@ -2240,6 +2294,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             fullPage
             searchQuery={marketsSearchQuery}
           />
+        ) : !preferEconomyNews && sheetTab === "people" ? (
+          <LeadershipTrendsPanel
+            lang={lang}
+            peopleNews={peopleNews}
+            now={Date.now()}
+            onOpenNewsDossier={onOpenNewsDossier}
+          />
         ) : (preferEconomyNews && economyTab === "video") ||
           (!preferEconomyNews && sheetTab === "video") ? (
           <VideoNewsPanel
@@ -2270,6 +2331,23 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                     <p className="mt-1.5 text-sm font-semibold leading-snug text-slate-50">
                       {localizedTitle(hero!)}
                     </p>
+                    {heroLeaders.length > 0 ? (
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {heroLeaders.map((leader) => {
+                          const label = lang === "en" ? leader.nameEn : leader.nameKo;
+                          return (
+                            <Link
+                              key={leader.id}
+                              href={leaderPanelHref(leader.id)}
+                              title={lang === "en" ? leader.titleEn : leader.titleKo}
+                              className="rounded-full border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-micro font-semibold text-rose-50 transition hover:border-rose-200/60 hover:bg-rose-400/25"
+                            >
+                              {label}
+                            </Link>
+                          );
+                        })}
+                      </span>
+                    ) : null}
                     {!preferEconomyNews && hero!.verdict ? (
                       <p className="mt-1 text-meta leading-snug text-slate-400">
                         {flashVerdictBasis(hero!.verdict, lang === "en" ? "en" : "ko")}
@@ -2606,6 +2684,11 @@ function NewsRow({
     `${item.title} ${item.summary ?? ""}`,
     lang === "en" ? "en" : "ko",
   );
+  /** 카드에 붙는 인물 뱃지 — 속보 제목에 이름이 나온 사람만, 최대 두 명 */
+  const leaderHits = useMemo(
+    () => leadersInNewsText(`${displayTitle} ${item.source}`),
+    [displayTitle, item.source],
+  );
 
   const economyFly = economyMode
     ? resolveEconomyArticleFlyTarget(item.title, item.summary)
@@ -2716,6 +2799,21 @@ function NewsRow({
           </span>
         </span>
       </a>
+      {leaderHits.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-2" data-news-leaders>
+          <span className="text-micro text-sky-200/40">{lang === "en" ? "People" : "인물"}</span>
+          {leaderHits.map((hit) => (
+            <Link
+              key={hit.leader.id}
+              href={leaderPanelHref(hit.leader.id)}
+              title={lang === "en" ? hit.leader.titleEn : hit.leader.titleKo}
+              className="rounded-full border border-rose-400/35 bg-rose-500/12 px-2 py-0.5 text-micro font-semibold text-rose-50 transition hover:border-rose-200/60 hover:bg-rose-400/20"
+            >
+              {lang === "en" ? hit.leader.nameEn : hit.leader.nameKo}
+            </Link>
+          ))}
+        </div>
+      ) : null}
       {evidenceDocs.length > 0 ? (
         <div className="px-4 pb-2">
           <button

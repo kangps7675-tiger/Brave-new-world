@@ -3,8 +3,10 @@ import type { ExpertVoice, Leader, LeadershipFeedItem } from "./types";
 import {
   badgeOf,
   buildExpertMentions,
+  buildLeaderIndex,
   buildLeaderMentions,
   groupOfRole,
+  leadersInText,
   matchLeaderText,
   rankMoving,
   recentChanges,
@@ -133,6 +135,60 @@ describe("전문가 발언", () => {
   it("영어 약어는 단어 안에서 걸리지 않는다", () => {
     const rows = buildExpertMentions([rand], [news("3", "BRAND new strategy", "2026-12-09T01:00:00Z")], NOW);
     expect(rows[0].mentions).toHaveLength(0);
+  });
+});
+
+describe("카드 뱃지 — 한 줄에서 이름 찾기", () => {
+  const rubio = leader({
+    id: "rubio",
+    nameEn: "Marco Rubio",
+    aliases: ["루비오", "Marco Rubio", "Rubio"],
+    postKeywords: ["국무장관", "Secretary of State"],
+  });
+  const putin = leader({
+    id: "putin",
+    country: "ru",
+    nameKo: "블라디미르 푸틴",
+    nameEn: "Vladimir Putin",
+    aliases: ["푸틴", "Vladimir Putin", "Putin"],
+  });
+  const index = buildLeaderIndex([rubio, putin]);
+
+  it("제목에 이름이 나오면 그 사람을 돌려준다", () => {
+    const hits = leadersInText("루비오 장관, 중동 순방 마쳐", index);
+    expect(hits.map((h) => h.leader.id)).toEqual(["rubio"]);
+    expect(hits[0]!.via).toBe("name");
+  });
+
+  it("여러 명이 나오면 최대 둘까지만 붙인다", () => {
+    const hits = leadersInText("푸틴과 루비오가 만났다", index);
+    expect(hits).toHaveLength(2);
+  });
+
+  it("이름이 잠겼으면 직책만으로도 찾는다", () => {
+    expect(leadersInText("미 국무장관이 성명을 냈다", index)[0]!.leader.id).toBe("rubio");
+  });
+
+  it("이름이 하나라도 잠겼으면 직책만 닿은 사람은 버린다 — 엉뚱한 뱃지를 달지 않는다", () => {
+    const hits = leadersInText("푸틴 회견 뒤 미 국무장관이 반응했다", index);
+    expect(hits.map((h) => h.leader.id)).toEqual(["putin"]);
+  });
+
+  it("영어 이름은 낱말 안에서 걸리지 않는다", () => {
+    expect(leadersInText("Putins are not people", index)).toHaveLength(0);
+    expect(leadersInText("Vladimir Putin met Marco Rubio", index)).toHaveLength(2);
+  });
+
+  it("공석 자리는 뱃지에 올리지 않는다", () => {
+    const vacant = leader({ id: "v", vacant: true, aliases: ["빈 자리"] });
+    expect(leadersInText("빈 자리 소식", buildLeaderIndex([vacant]))).toHaveLength(0);
+  });
+
+  it("한글 두 글자 이름은 낱말 꼬리에서 걸리지 않는다 — 「복수하라」에 「하라」가 붙지 않게", () => {
+    const hara = leader({ id: "hara", nameKo: "하라 가즈야", nameEn: "Kazuya Hara", aliases: ["하라", "하라 가즈야", "Kazuya Hara"] });
+    const haraIndex = buildLeaderIndex([hara]);
+    expect(leadersInText("순교자의 피를 복수하라", haraIndex)).toHaveLength(0);
+    expect(leadersInText("하라 장관이 기자회견을 열었다", haraIndex)[0]!.leader.id).toBe("hara");
   });
 });
 
