@@ -11,6 +11,33 @@ function news(id: string, title: string): LeaderMention {
   return { item, via: "name" };
 }
 
+describe("이름 검색 결과에서 주어가 아닌 제목 거르기", () => {
+  const trump = LEADERS.find((l) => l.id === "trump")!;
+  const putin = LEADERS.find((l) => l.id === "putin")!;
+  const merz = LEADERS.find((l) => l.id === "merz")!;
+
+  it("소유격으로 나온 이름은 그 사람이 한 말·일이 아니다", () => {
+    // 2026-12-10 운영에서 실제로 잡혔던 오판: 따옴표(‘Department of War’)가 이름 뒤에 있다고 발언으로, 남(Americans)의 call을 동향으로 읽었다
+    expect(classifyHeadline("Congress rejects Trump’s ‘Department of War’ rebrand in Pentagon policy bill", trump)).toBeNull();
+    expect(classifyHeadline("Most Americans call Trump’s push to reinstate Nvidia CEO inappropriate", trump)).toBeNull();
+  });
+
+  it("하지 않는다·계획 없다는 제목은 동향이 아니다", () => {
+    // 같은 날 운영: 「푸틴 대통령은 연말에 해외 순방 계획이 없다」를 순방(동향)으로 읽었다
+    expect(classifyHeadline("푸틴 대통령은 연말에 해외 순방 계획이 없다.", putin)).toBeNull();
+    expect(classifyHeadline("Putin will visit Beijing next month", putin)).toBeNull();
+  });
+
+  it("뒤쪽에 있어도 바로 말하는 동사가 붙은 발언은 받는다", () => {
+    expect(classifyHeadline("Germany to Sharply Increase Baltic Checks on Russia’s Shadow Fleet in 2027, Merz Says", merz)).toBe("statement");
+  });
+
+  it("주어인 제목은 그대로 받는다", () => {
+    expect(classifyHeadline("Putin Vows Full Takeover of Ukraine’s Zaporizhzhia Region", putin)).toBe("statement");
+    expect(classifyHeadline("Putin meets Xi in Beijing", putin)).toBe("activity");
+  });
+});
+
 describe("인물 기록 가르기", () => {
   it("그 사람이 말한 제목은 발언이다", () => {
     expect(classifyHeadline("Rubio says Hormuz must stay open", rubio)).toBe("statement");

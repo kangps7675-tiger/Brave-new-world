@@ -98,12 +98,34 @@ function matchAfter(haystack: string, from: number, pattern: RegExp): RegExpExec
   return pattern.exec(slice);
 }
 
+/**
+ * 이름이 제목의 주어 자리인지 가리는 추가 조건. 이름 검색 결과는 이 사람이 목적어·소유격으로 나온 기사가 많아서 속보보다 엄격해야 한다.
+ *  - 소유격(「Trump’s push」)은 그 사람이 한 일이 아니라 남이 그 사람의 무엇을 두고 한 말이다.
+ *  - 이름이 제목 앞쪽(30자 안)에 있어야 한다. 뒤에 있어도 바로 「, Merz Says」처럼 말하는 동사가 붙은 발언은 받는다.
+ *  - 동향은 한 일이어야 한다. 「없다·계획·예정·will·may」처럼 아직 하지 않았거나 하지 않는다는 제목은 뺀다.
+ */
+const NOT_DONE = /(\b(no|not|never|won't|can't|cannot|will|would|could|may|might|plans? to|set to|expected to|likely to)\b|없다|않|계획|예정|전망|가능성|할 듯|할 것|할 수|못)/;
+
+function isSubjectPosition(haystack: string, name: { start: number; end: number }, kind: "statement" | "activity"): boolean {
+  const after = haystack.slice(name.end, name.end + 3);
+  if (/^['’]s\b/.test(after) || /^['’]\s/.test(after)) return false;
+  if (name.start <= 30) return true;
+  // 뒤쪽에 있으면 이름 바로 뒤에 말하는 동사가 붙은 발언만("…, Merz Says")
+  return kind === "statement" && SPEECH_VERB.test(haystack.slice(name.end, name.end + 14));
+}
+
 /** 제목 한 줄에서 이 사람이 한 말인지, 한 일인지 가른다. 아니면 null */
 export function classifyHeadline(title: string, leader: Leader): "statement" | "activity" | null {
   const haystack = normalizeText(title);
   const name = findName(haystack, leader);
   if (!name) return null;
+  const kind = rawKind(haystack, name);
+  if (!kind || !isSubjectPosition(haystack, name, kind)) return null;
+  if (kind === "activity" && NOT_DONE.test(haystack)) return null;
+  return kind;
+}
 
+function rawKind(haystack: string, name: { start: number; end: number }): "statement" | "activity" | null {
   // 이름 바로 뒤의 콜론("트럼프: …") 또는 이름 뒤 40자 안에서 여는 따옴표가 나오면 그 사람의 말이다
   const rest = haystack.slice(name.end, name.end + NEAR);
   if (/^\s*[:：]/.test(rest)) return "statement";
