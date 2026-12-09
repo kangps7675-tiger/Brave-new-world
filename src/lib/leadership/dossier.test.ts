@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LEADERS } from "@/data/leadership";
 import type { Leader, LeaderMentions, LeadershipFeedItem } from "./types";
-import { buildPersonDossier, pickCounterparts, pickPeers, shortDay } from "./dossier";
+import { buildPersonDossier, josa, pickCounterparts, pickPeers, shortDay } from "./dossier";
 
 describe("인물 정밀 보고서", () => {
   const now = Date.parse("2026-12-09T09:00:00Z");
@@ -29,6 +29,14 @@ describe("인물 정밀 보고서", () => {
       latestAt: items[0]?.at ?? null,
     };
   }
+
+  it("받침에 맞춰 조사를 고른다", () => {
+    expect(josa("임웅순", "iga")).toBe("이");
+    expect(josa("임웅순", "eunneun")).toBe("은");
+    expect(josa("가지 아이젠코트", "iga")).toBe("가");
+    expect(josa("블링컨", "eunneun")).toBe("은");
+    expect(josa("Rubio", "iga")).toBe("가");
+  });
 
   it("날짜를 짧게 적는다", () => {
     expect(shortDay("2026-12-08", "ko")).toBe("12월 8일");
@@ -66,7 +74,7 @@ describe("인물 정밀 보고서", () => {
       now,
     });
     expect(dossier.contrast.status).toBe("statement-only");
-    expect(dossier.unverified.some((row) => row.ko.includes("잡히지 않았다"))).toBe(true);
+    expect(dossier.unverified.some((row) => row.ko.includes("대조할 움직임이 없다"))).toBe(true);
   });
 
   it("동향을 못 받으면 미확인에 그 사실을 적는다", () => {
@@ -80,6 +88,22 @@ describe("인물 정밀 보고서", () => {
     });
     expect(dossier.contrast.status).toBe("none");
     expect(dossier.unverified[0]?.ko).toContain("직접 한 발언은 확인된 것이 없다");
+    expect(dossier.unverified.some((row) => row.ko.includes("받지 못해"))).toBe(true);
+  });
+
+  it("속보를 못 받았으면 언급이 없다고 단정하지 않는다", () => {
+    const dossier = buildPersonDossier({
+      leader,
+      mentions: null,
+      leaders: LEADERS,
+      signals: null,
+      signalState: "failed",
+      feedState: "failed",
+      now,
+    });
+    const text = dossier.headline.map((row) => row.ko).join(" ");
+    expect(text).toContain("받지 못해");
+    expect(text).not.toContain("잡히지 않았다");
     expect(dossier.unverified.some((row) => row.ko.includes("받지 못해"))).toBe(true);
   });
 

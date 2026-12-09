@@ -35,6 +35,18 @@ export function shortDay(iso: string, lang: "ko" | "en"): string {
   return lang === "ko" ? `${month}월 ${day}일` : `${day} ${MONTH_EN[date.getUTCMonth()]}`;
 }
 
+/** 받침에 맞춰 조사를 고른다. 한글 이름에만 쓰고, 영문·숫자는 받침 없는 쪽으로 둔다 */
+export function josa(word: string, kind: "iga" | "eunneun"): string {
+  const last = word.trim().slice(-1);
+  const code = last.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    const jong = (code - 0xac00) % 28;
+    if (kind === "iga") return jong === 0 ? "가" : "이";
+    return jong === 0 ? "는" : "은";
+  }
+  return kind === "iga" ? "가" : "는";
+}
+
 /** 2026-12-08 → "2026년 12월 8일" / "8 Dec 2026". 문장 안에서는 해를 붙인다 */
 export function dayFull(iso: string, lang: "ko" | "en"): string {
   const time = Date.parse(iso.length <= 10 ? `${iso}T00:00:00Z` : iso);
@@ -240,11 +252,14 @@ export type BuildDossierInput = {
   mentionLookup?: (leaderId: string) => LeaderMentions | null;
   signals: CountrySignals | null;
   signalState: SignalState;
+  /** 속보·공식문서를 받았는지. 못 받았으면 "잡히지 않았다"고 쓰지 않는다 */
+  feedState?: "loading" | "ok" | "failed";
   now: number;
 };
 
 export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
   const { leader, mentions, leaders, signals, signalState, now } = input;
+  const feedState = input.feedState ?? "ok";
   const nameEn = leader.nameEn;
 
   const cutoff = now - CONTRAST_DAYS * DAY;
@@ -271,7 +286,7 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
   if (changeDate === "new" && !leader.vacant) {
     const prev = leader.predecessor;
     headline.push({
-      ko: `${dayFull(leader.since, "ko")} 취임${prev ? `. 전임 ${prev.nameKo}는 ${dayFull(prev.endedAt, "ko")}에 자리를 떠났다${prev.reasonKo ? `(${prev.reasonKo})` : ""}` : ""}.`,
+      ko: `${dayFull(leader.since, "ko")} 취임${prev ? `. 전임 ${prev.nameKo}${josa(prev.nameKo, "eunneun")} ${dayFull(prev.endedAt, "ko")}에 자리를 떠났다${prev.reasonKo ? `(${prev.reasonKo})` : ""}` : ""}.`,
       en: `Took office ${dayFull(leader.since, "en")}${prev ? `. Succeeded ${prev.nameEn}, who left on ${dayFull(prev.endedAt, "en")}${prev.reasonEn ? ` (${prev.reasonEn})` : ""}` : ""}.`,
     });
   } else if (changeDate === "update" && leader.update) {
@@ -281,7 +296,7 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
     });
   } else if (changeDate === "pending" && leader.pending) {
     headline.push({
-      ko: `후임으로 ${leader.pending.nameKo}가 지명됐다. 아직 취임하지 않았다.`,
+      ko: `후임으로 ${leader.pending.nameKo}${josa(leader.pending.nameKo, "iga")} 지명됐다. 아직 취임하지 않았다.`,
       en: `${leader.pending.nameEn} has been named as successor and has not taken office yet.`,
     });
   }
@@ -294,6 +309,16 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
     headline.push({
       ko: `최근 ${CONTRAST_DAYS}일 안에 ${countedKo}에 이름이 나왔다. 마지막은 ${shortDay(latest.at, "ko")} ${latest.source}다.`,
       en: `Named in ${countedEn} in the last ${CONTRAST_DAYS} days. Latest: ${latest.source}, ${shortDay(latest.at, "en")}.`,
+    });
+  } else if (feedState === "failed") {
+    headline.push({
+      ko: "속보·공식문서를 받지 못해 최근 언급은 확인하지 못했다.",
+      en: "News and official documents did not load, so recent mentions are unchecked.",
+    });
+  } else if (feedState === "loading") {
+    headline.push({
+      ko: "속보·공식문서를 받는 중이다. 이 칸은 받은 뒤에 채워진다.",
+      en: "News and official documents are still loading. This fills in when they arrive.",
     });
   } else {
     headline.push({
@@ -322,10 +347,19 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
       actionPartsEn.push(`overnight attack on ${shortDay(signals.drone.day, "en")}`);
     }
   }
-  if (actionPartsKo.length > 0) {
+  const datedPartsKo = actionPartsKo.filter((part) => !part.startsWith("지금"));
+  const datedPartsEn = actionPartsEn.filter((part) => !part.endsWith("now"));
+  const airNowKo = actionPartsKo.find((part) => part.startsWith("지금"));
+  const airNowEn = actionPartsEn.find((part) => part.endsWith("now"));
+  if (datedPartsKo.length > 0) {
     headline.push({
-      ko: `같은 기간 물리 움직임은 ${actionPartsKo.join(", ")}이다.`,
-      en: `Physical movement in the same window: ${actionPartsEn.join(", ")}.`,
+      ko: `최근 ${CONTRAST_DAYS}일 물리 움직임은 ${datedPartsKo.join(", ")}이다${airNowKo ? `. ${airNowKo}다` : ""}.`,
+      en: `Physical movement in the last ${CONTRAST_DAYS} days: ${datedPartsEn.join(", ")}${airNowEn ? `. ${airNowEn}` : ""}.`,
+    });
+  } else if (airNowKo) {
+    headline.push({
+      ko: `지금 이 나라 영공·주변에서 군용기 ${signals?.aircraft?.total ?? 0}대가 ADS-B로 잡힌다.`,
+      en: `${signals?.aircraft?.total ?? 0} military aircraft are on ADS-B in or near this country's airspace right now.`,
     });
   }
 
@@ -339,10 +373,22 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
   // ── 미확인 ───────────────────────────────────────
   const unverified: Bi[] = [];
   if (recent.length === 0) {
-    unverified.push({
-      ko: `이 사람이 직접 한 발언은 확인된 것이 없다. 새 문서나 보도가 나오면 이 칸을 고친다.`,
-      en: `Nothing this person said is confirmed from a primary source. This page is updated when one appears.`,
-    });
+    unverified.push(
+      feedState === "ok"
+        ? {
+            ko: `이 사람이 직접 한 발언은 확인된 것이 없다. 새 문서나 보도가 나오면 이 칸을 고친다.`,
+            en: `Nothing this person said is confirmed from a primary source. This page is updated when one appears.`,
+          }
+        : feedState === "loading"
+          ? {
+              ko: "속보·공식문서를 받는 중이라 발언 유무는 아직 모른다.",
+              en: "News and official documents are still loading, so whether this person has spoken is not yet known.",
+            }
+          : {
+              ko: "속보·공식문서를 받지 못해 발언 유무를 확인하지 못했다.",
+              en: "News and official documents did not load, so whether this person has spoken is unchecked.",
+            },
+    );
   }
   if (signalState === "failed") {
     unverified.push({
@@ -354,8 +400,8 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
     unverified.push(
       tracked
         ? {
-            ko: `최근 ${CONTRAST_DAYS}일 안에 이 나라가 얽힌 군사·해상 움직임이 자료에 잡히지 않았다.`,
-            en: `No military or maritime movement tied to this country in the last ${CONTRAST_DAYS} days in the feeds we track.`,
+            ko: `이 나라의 군사·해상 움직임이 잡히지 않아 말과 대조할 움직임이 없다(${CONTRAST_DAYS}일 기준).`,
+            en: `No movement tied to this country showed up in the feeds we track, so there is nothing to set against the words (${CONTRAST_DAYS} days).`,
           }
         : {
             ko: "이 나라를 다루는 군사·해상 자료가 아직 사이트에 없다. 움직임은 대조하지 못했다.",
@@ -367,12 +413,12 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
     unverified.push(
       leader.pending.hearingAt
         ? {
-            ko: `후임 ${leader.pending.nameKo}의 청문회는 ${dayFull(leader.pending.hearingAt, "ko")}이다. 결과는 아직 나오지 않았다.`,
-            en: `The confirmation hearing for ${leader.pending.nameEn} is set for ${dayFull(leader.pending.hearingAt, "en")}. No result yet.`,
+            ko: `후임 ${leader.pending.nameKo}${josa(leader.pending.nameKo, "iga")} 언제 취임하는지는 확인되지 않았다(마지막 확인 ${dayFull(leader.pending.hearingAt, "ko")}).`,
+            en: `When ${leader.pending.nameEn} takes office is not confirmed (last checked ${dayFull(leader.pending.hearingAt, "en")}).`,
           }
         : {
-            ko: `후임 ${leader.pending.nameKo}의 청문회 일정은 공개되지 않았다.`,
-            en: `No hearing date has been published for nominee ${leader.pending.nameEn}.`,
+            ko: `후임 ${leader.pending.nameKo}의 취임 시점은 공개되지 않았다.`,
+            en: `No date has been published for nominee ${leader.pending.nameEn} to take office.`,
           },
     );
   } else if (leader.vacant) {
