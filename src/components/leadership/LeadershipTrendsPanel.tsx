@@ -87,8 +87,8 @@ export function LeadershipTrendsPanel({
         <p className="mt-1 text-meta leading-5 text-sky-100/60">
           {pick(
             lang,
-            "속보 제목에 이름이 나온 사람과 최근 자리가 바뀐 사람입니다. 이름을 누르면 그 사람의 칸이 열립니다.",
-            "People named in flash headlines, plus posts that changed hands. Open a name for the person's file.",
+            "속보 제목에 이름이 나온 사람과 최근 자리가 바뀐 사람입니다. 이름을 누르면 최근 발언과 군사·해상 움직임을 맞춰 본 정밀 보고서가 열립니다.",
+            "People named in flash headlines, plus posts that changed hands. Open a name for the file that sets their words against military and maritime movement.",
           )}
         </p>
         <p className="mt-1.5 text-meta text-slate-400">
@@ -136,6 +136,14 @@ export function LeadershipTrendsPanel({
                       ))}
                       {leaders[0] ? (
                         <span className="truncate text-micro text-sky-200/50">{titleOf(leaders[0], lang)}</span>
+                      ) : null}
+                      {leaders[0] ? (
+                        <Link
+                          href={leaderPanelHref(leaders[0].id)}
+                          className="ml-auto shrink-0 text-micro font-semibold text-sky-200/70 underline-offset-2 transition hover:text-sky-50 hover:underline"
+                        >
+                          {pick(lang, "정밀 보고서 ↗", "Person file ↗")}
+                        </Link>
                       ) : null}
                     </span>
                     {onOpenNewsDossier ? (
