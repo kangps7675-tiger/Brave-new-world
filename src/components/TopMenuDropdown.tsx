@@ -26,7 +26,7 @@ type TopMenuDropdownProps = {
    * 펼친 창 안쪽 — 메뉴 항목과 레일 슬롯.
    * 함수로 주면 닫기 함수를 받는다 (항목을 고른 뒤 창을 접을 때).
    */
-  children: ReactNode | ((close: () => void) => ReactNode);
+  children?: ReactNode | ((close: () => void) => ReactNode);
   /** 투어·가이드가 강제로 펼칠 때 */
   forceOpen?: boolean;
   /**

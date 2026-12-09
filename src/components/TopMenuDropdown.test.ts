@@ -30,11 +30,11 @@ function renderMenu(flat: boolean) {
 describe("TopMenuDropdown — 상단 좌측 「메뉴」 버튼", () => {
   it("접힌 채로 메뉴 버튼을 그리고, 펼치기 전에는 창을 포털하지 않는다", () => {
     const html = renderToStaticMarkup(
-      createElement(TopMenuDropdown, {
-        lang: "ko",
-        triggerId: "chrome-menu-peep",
-        children: createElement("span", null, "레이어"),
-      }),
+      createElement(
+        TopMenuDropdown,
+        { lang: "ko", triggerId: "chrome-menu-peep" },
+        createElement("span", null, "레이어"),
+      ),
     );
 
     expect(html).toContain('id="chrome-menu-peep"');
@@ -46,11 +46,11 @@ describe("TopMenuDropdown — 상단 좌측 「메뉴」 버튼", () => {
 
   it("영문이면 Menu 로 표기한다", () => {
     const html = renderToStaticMarkup(
-      createElement(TopMenuDropdown, {
-        lang: "en",
-        triggerId: "chrome-menu-peep",
-        children: createElement("span", null, "layers"),
-      }),
+      createElement(
+        TopMenuDropdown,
+        { lang: "en", triggerId: "chrome-menu-peep" },
+        createElement("span", null, "layers"),
+      ),
     );
     expect(html).toContain("Menu");
     expect(html).not.toContain("메뉴");
