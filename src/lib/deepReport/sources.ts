@@ -5,7 +5,7 @@ import type { DeepReportCategoryId } from "@/lib/deepReportCategories";
  *
  * 여기 있는 피드는 2026-12-09에 직접 열어 보고 RSS 형식이며 제목·날짜·링크·요약이 있는 것만 넣었다.
  * 열리지 않은 곳(CFR·Stimson·CNAS·Chatham House·IISS·IFRI·ORF·Wilson Center·MEI·Washington Institute·
- * Asan·Oxford Energy 등)과 RSS가 아닌 곳(Brookings·Carnegie·Arms Control Association·National Interest)은 넣지 않았다.
+ * Asan·KINU·EAI·MERICS·Russia Matters·OSW·Critical Threats·ACLED·Small Wars Journal·Oxford Energy 등)과 RSS가 아닌 곳(Brookings·Carnegie·Arms Control Association·National Interest)은 넣지 않았다.
  * 피드를 더할 때도 같은 기준으로 직접 확인한 것만 넣는다. 확인하지 않은 주소를 목록에 두지 않는다.
  *
  * 인용은 피드가 직접 준 요약 문장에서만 따온다(quotes.ts). 원문 페이지를 긁어 오지 않는다.
@@ -18,7 +18,7 @@ export type DeepReportRegion = "north-america" | "europe" | "asia-pacific" | "la
 
 export type DeepReportFeed = {
   id: string;
-  /** 기관 하나는 하나의 id를 쓴다(피드가 둘이어도 같은 id). 한 보고서가 한 기관을 두 번 세지 않게 한다 */
+  /** 기관 하나는 하나의 id를 쓴다(피드가 둘이어도 같은 id). 한 보고서가 한 기관을 두 번 세지 않게 한다(CSIS의 ChinaPower·Beyond Parallel, FDD의 Long War Journal처럼 한 기관의 프로그램 피드는 같은 org를 쓴다) */
   org: string;
   label: string;
   url: string;
@@ -59,6 +59,19 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   { id: "keia", org: "keia", label: "Korea Economic Institute of America", url: "https://keia.org/feed/", region: "north-america", focus: ["diplomacy", "sanctions", "politics"], verifiedAt: V },
   { id: "sinonk", org: "sinonk", label: "Sino-NK", url: "https://sinonk.com/feed/", region: "global", focus: ["politics", "diplomacy"], verifiedAt: V },
   { id: "cns", org: "cns", label: "James Martin Center for Nonproliferation Studies", url: "https://nonproliferation.org/feed/", region: "north-america", focus: ["nuclear"], verifiedAt: V },
+  // 중국·대만
+  { id: "chinapower", org: "csis", label: "CSIS ChinaPower", url: "https://chinapower.csis.org/feed/", region: "north-america", focus: ["military", "diplomacy", "sanctions", "domains"], verifiedAt: V },
+  { id: "globaltaiwan", org: "globaltaiwan", label: "Global Taiwan Institute", url: "https://globaltaiwan.org/feed/", region: "asia-pacific", focus: ["military", "diplomacy", "politics", "domains"], verifiedAt: V },
+  // 러시아·동유럽
+  { id: "ridl", org: "ridl", label: "Riddle Russia", url: "https://ridl.io/feed/", region: "europe", focus: ["politics", "diplomacy"], verifiedAt: V },
+  { id: "pism", org: "pism", label: "PISM (Polish Institute of International Affairs)", url: "https://pism.pl/rss", region: "europe", focus: ["diplomacy", "military", "politics"], verifiedAt: V },
+  // 이란·중동·제재
+  { id: "fdd", org: "fdd", label: "Foundation for Defense of Democracies", url: "https://www.fdd.org/feed/", region: "north-america", focus: ["sanctions", "nuclear", "military", "diplomacy"], verifiedAt: V },
+  { id: "newlines", org: "newlines", label: "New Lines Institute", url: "https://www.newlinesinstitute.org/feed/", region: "north-america", focus: ["diplomacy", "politics", "battlefield"], verifiedAt: V },
+  { id: "bourse-bazaar", org: "bourse-bazaar", label: "Bourse & Bazaar Foundation (Iran economy)", url: "https://www.bourseandbazaar.org/articles?format=rss", region: "global", focus: ["sanctions", "politics", "diplomacy"], verifiedAt: V },
+  // 전선 동향
+  { id: "longwarjournal", org: "fdd", label: "FDD Long War Journal", url: "https://www.longwarjournal.org/feed", region: "north-america", focus: ["battlefield", "military"], verifiedAt: V },
+  { id: "mwi", org: "mwi", label: "Modern War Institute (West Point)", url: "https://mwi.westpoint.edu/feed/", region: "north-america", focus: ["military", "battlefield"], verifiedAt: V },
   // 북한 전문. 사용자가 추천했으나 이 환경에서는 열리지 않았다(WordPress 표준 주소). 운영 sources 상태로 확인한다
   { id: "38north", org: "38north", label: "38 North (Stimson Center)", url: "https://www.38north.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy", "politics"], verifiedAt: null },
   { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
