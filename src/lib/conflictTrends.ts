@@ -344,6 +344,8 @@ export type TrendPayload = {
   unavailable: Array<{ id: string; reason: string }>;
   /** 아직 받지 못한 시리즈 수 — 응답에만 붙는다 */
   remaining?: number;
+  /** GDELT 응답이 없어 예전 값을 그대로 쓴 시리즈 id */
+  stale?: string[];
   fetchedAt: string;
   attribution: string;
 };

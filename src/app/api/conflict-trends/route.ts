@@ -35,7 +35,10 @@ const REQUEST_DEADLINE_MS = 30_000;
 const RETRY_WAIT_MS = 6_000;
 const GDELT_UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
 
-type FetchOutcome = { points: RawPoint[] } | { error: string };
+type FetchOutcome = { points: RawPoint[]; stale?: boolean } | { error: string };
+
+/** TTL이 지나도 GDELT가 응답하지 않으면 마지막으로 받은 값을 계속 쓴다 */
+const lastGood = new Map<string, RawPoint[]>();
 
 let lastCallAt = 0;
 let queue: Promise<unknown> = Promise.resolve();
@@ -94,7 +97,14 @@ async function readSeries(
   const hit = getCached<RawPoint[]>(key);
   if (hit) return { points: hit };
   const outcome = await enqueue(() => fetchTimeline(def.query, days, deadline));
-  if ("points" in outcome) setCached(key, outcome.points, SERIES_TTL_MS);
+  if ("points" in outcome) {
+    setCached(key, outcome.points, SERIES_TTL_MS);
+    lastGood.set(key, outcome.points);
+    return outcome;
+  }
+  // GDELT가 막혀 있을 때 — 예전에 받아 둔 값이 있으면 그걸 쓰고 그렇다고 밝힌다
+  const previous = lastGood.get(key);
+  if (previous) return { points: previous, stale: true };
   return outcome;
 }
 
@@ -111,12 +121,14 @@ export async function GET(request: Request) {
     const defs = seriesForScope(scope);
     const deadline = Date.now() + REQUEST_DEADLINE_MS;
     const points = new Map<string, RawPoint[] | { error: string }>();
+    const stale: string[] = [];
     let remaining = 0;
 
     for (const def of defs) {
       const outcome = await readSeries(def, days, deadline);
       if ("points" in outcome) {
         points.set(def.id, outcome.points);
+        if (outcome.stale) stale.push(def.id);
       } else if (outcome.error === "timeout") {
         remaining += 1;
         points.set(def.id, { error: "timeout" });
@@ -142,7 +154,7 @@ export async function GET(request: Request) {
           : publicCacheHeaders({ sMaxAge: 1800, swr: 3600 });
 
     return NextResponse.json(
-      { ...payload, remaining },
+      { ...payload, remaining, stale },
       { headers },
     );
   } catch (error) {
@@ -155,6 +167,7 @@ export async function GET(request: Request) {
         remaining: 0,
         fetchedAt: new Date().toISOString(),
         attribution: "GDELT 2.0 DOC API",
+        stale: [],
         error: publicErrorMessage(error, "충돌 추세 집계 실패"),
       },
       { status: 500, headers: NO_STORE_HEADERS },

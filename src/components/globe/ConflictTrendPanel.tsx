@@ -97,6 +97,7 @@ export function ConflictTrendPanel({
   const [slowNote, setSlowNote] = useState(false);
 
   const [failedIds, setFailedIds] = useState<Record<string, string>>({});
+  const [staleIds, setStaleIds] = useState<string[]>([]);
 
   const liveStarted = useRef(false);
   const monthlyStarted = useRef(false);
@@ -110,6 +111,7 @@ export function ConflictTrendPanel({
     } else {
       setLocals(payload.series);
     }
+    setStaleIds((prev) => [...new Set([...prev, ...(payload.stale ?? [])])]);
     setFailedIds((prev) => {
       const next = { ...prev };
       for (const item of payload.unavailable) next[item.id] = item.reason;
@@ -261,6 +263,7 @@ export function ConflictTrendPanel({
           missingFronts={missingFor("fronts", fronts)}
           missingLocals={missingFor("local", locals)}
           loading={liveLoading}
+          stale={active ? staleIds.includes(active.id) : false}
           failed={liveFailed}
           slow={slowNote}
           fetchedAt={liveFetchedAt}
@@ -284,6 +287,7 @@ function LiveView({
   missingFronts,
   missingLocals,
   loading,
+  stale,
   failed,
   slow,
   fetchedAt,
@@ -297,6 +301,7 @@ function LiveView({
   missingFronts: Array<{ id: string; label: string; value: null; failed: true }>;
   missingLocals: Array<{ id: string; label: string; value: null; failed: true }>;
   loading: boolean;
+  stale: boolean;
   failed: boolean;
   slow: boolean;
   fetchedAt: string | null;
@@ -440,7 +445,11 @@ function LiveView({
       />
 
       <footer className={`border-t ${DESK_HAIRLINE} px-2 py-1 text-micro text-amber-200/40`}>
-        {failed
+        {stale
+          ? en
+            ? `GDELT is not answering, so the last reading${fetchedAt ? ` (${fetchedAt.slice(11, 16)}Z)` : ""} is shown.`
+            : `GDELT가 응답하지 않아 마지막으로 받은 집계${fetchedAt ? `(${fetchedAt.slice(11, 16)}Z)` : ""}를 보여 줍니다.`
+          : failed
           ? en
             ? "GDELT rate limit hit. Try again in a minute."
             : "GDELT가 호출을 막았습니다(5초에 1회 제한). 1분 뒤 다시 시도해 주세요."
