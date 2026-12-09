@@ -63,6 +63,7 @@ import {
   ClaimTargetBand,
   useClaimMatrix,
 } from "@/components/globe/DossierClaimMatrix";
+import { DossierFurtherReading, readingQuery } from "@/components/globe/DossierFurtherReading";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { buildDossierSignals, countryIso2AtPoint } from "@/lib/dossierSignals";
 import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
@@ -1079,6 +1080,12 @@ export function ParchmentDossier({
                   {claim.footnote}
                 </p>
               </section>
+
+              {/* 더 읽을거리 — 같은 사안을 다룬 연구기관 글. 판정 근거와 섞이지 않게 각주 아래에 따로 둔다 */}
+              <DossierFurtherReading
+                en={en}
+                query={readingQuery([item.title, item.detail, item.liveua?.body, item.place])}
+              />
 
               {/* 종이 아래 독자 토론 — 근거 다음, 각주 끝에 붙인다. 빠른 속보(flash)에는 달지 않는다. */}
               {checkable && isCaseId(item.id) ? <CaseComments caseId={item.id} en={en} /> : null}

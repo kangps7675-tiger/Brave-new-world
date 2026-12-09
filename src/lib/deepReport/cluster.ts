@@ -58,7 +58,7 @@ export function termStats(items: Pick<FeedItem, "title" | "excerpt" | "sourceId"
 }
 
 /** 글 전체에서 드문 낱말인가. 몇 편 안 되는 글에만 나온 낱말이 같은 사안의 표지다 */
-function isRare(term: string, stats: TermStats): boolean {
+export function isRare(term: string, stats: TermStats): boolean {
   return (stats.df.get(term) ?? 0) <= Math.max(3, Math.ceil(stats.total * 0.15));
 }
 
