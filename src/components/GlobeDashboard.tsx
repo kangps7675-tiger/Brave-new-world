@@ -155,6 +155,7 @@ import type { MobileFeedPane } from "@/lib/mobileFeed/feedModel";
 import type { MobileAppTab } from "@/lib/mobileApp/tabs";
 import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
+import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
 import {
   flamesFromLiveua,
   flamesFromNews,
@@ -7009,6 +7010,15 @@ export function GlobeDashboard({
                     ? "War-risk premium · as reported"
                     : "전쟁위험 보험료 · 보도 기준",
                 content: <WarRiskStrip lang={labelLanguage} compact={isPhoneUi} flush />,
+              },
+              {
+                id: "trend",
+                label: labelLanguage === "en" ? "Trends" : "충돌 추세",
+                title:
+                  labelLanguage === "en"
+                    ? "Conflict trends · coverage, monthly casualties, drones"
+                    : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
+                content: <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />,
               },
               ...(isPhoneUi
                 ? []
