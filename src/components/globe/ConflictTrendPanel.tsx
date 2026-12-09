@@ -644,6 +644,11 @@ function AnnualView({ en, monthly }: { en: boolean; monthly: MonthlyPayload | nu
         throughMonth: Number(monthsThisYear[monthsThisYear.length - 1].month.slice(5)),
       }
     : undefined;
+  const thisYearMonths = (monthly?.available ? monthly.months ?? [] : []).filter((m) =>
+    m.month.startsWith(`${thisYear}-`),
+  );
+  const lastCoveredIdx = thisYearMonths.reduce((acc, m, i) => (m.covered ? i : acc), -1);
+  const gapMonths = thisYearMonths.filter((m, i) => !m.covered && i < lastCoveredIdx).map((m) => Number(m.month.slice(5)));
   const years = tenYearWindow({ years: data.years, lastYear: data.lastYear ?? null }, thisYear, extra);
   const selYear = years.find((y) => y.year === picked) ?? years[years.length - 1];
   const prev = selYear ? years.find((y) => y.year === selYear.year - 1) : undefined;
@@ -711,8 +716,8 @@ function AnnualView({ en, monthly }: { en: boolean; monthly: MonthlyPayload | nu
       </ul>
       <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
         {en
-          ? `Same UCDP GED data as the monthly view, added up per year. * ${thisYear} is only the months published so far${extra ? ` (through month ${extra.throughMonth})` : " and is not available right now"}.`
-          : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 해마다 합친 값입니다. * ${thisYear}년은 지금까지 나온 달만 더한 값${extra ? `(${extra.throughMonth}월까지)` : "이고 지금은 받지 못했습니다"}입니다.`}
+          ? `Same UCDP GED data as the monthly view, added up per year. * ${thisYear} is only the months published so far${extra ? ` (through month ${extra.throughMonth})` : " and is not available right now"}.${gapMonths.length ? ` Month ${gapMonths.join(", ")} could not be fetched and is missing, so the total is low.` : ""}`
+          : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 해마다 합친 값입니다. * ${thisYear}년은 지금까지 나온 달만 더한 값${extra ? `(${extra.throughMonth}월까지)` : "이고 지금은 받지 못했습니다"}입니다.${gapMonths.length ? ` ${gapMonths.join("·")}월은 받지 못해 빠져 있어서 합계가 실제보다 낮습니다.` : ""}`}
       </p>
     </>
   );
