@@ -66,6 +66,13 @@ const NEAR = 60;
 
 const HANGUL = /[가-힣]/;
 
+/**
+ * 모든 나라 인물의 발언·동향에서 뺄 국내 정치 소식. 이름을 검색하면 지지율·수사·공천 같은 정치 기사가 같이 나오는데,
+ * 그 사람이 한 말이나 일이 아니라 그 사람을 두고 벌어지는 정치 공방이다.
+ */
+const KR_POLITICS_NOISE =
+  /(지지율|여론조사|공천|경선|당권|당대표|전당대회|탄핵|내란|특검|수사|기소|재판|영장|구속|압수수색|의혹|논란|폭로|고발|고소|비리|뇌물|스캔들|총선|지방선거|보궐선거|출마|불출마|선거운동|후원금|\b(approval rating|poll(s|ing)?|impeach\w*|indict\w*|scandal|lawsuit|sued?|primary election|re-?election|election campaign|corruption probe|probe into)\b)/i;
+
 /** 이름이 제목에서 처음 나오는 자리. 영어 낱말은 단어 경계, 두 글자 한글은 낱말 꼬리를 본다 */
 function findName(haystack: string, leader: Leader): { start: number; end: number } | null {
   let best: { start: number; end: number } | null = null;
@@ -121,6 +128,7 @@ export function classifyHeadline(title: string, leader: Leader): "statement" | "
   const haystack = normalizeText(title);
   const name = findName(haystack, leader);
   if (!name) return null;
+  if (KR_POLITICS_NOISE.test(haystack)) return null;
   const kind = rawKind(haystack, name);
   if (!kind || !isSubjectPosition(haystack, name, kind)) return null;
   if (kind === "activity" && NOT_DONE.test(haystack)) return null;
