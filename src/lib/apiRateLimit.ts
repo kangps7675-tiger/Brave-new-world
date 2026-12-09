@@ -23,6 +23,8 @@ export const RATE_PRESETS = {
   /** 사건 파일 천층 진동 — 서버 캐시(10분)가 1차 방어, 이 한도는 남용 방지용 */
   usgsQuakes: { key: "usgs-quakes", limit: 20, windowMs: 60_000 },
   stock: { key: "stock", limit: 40, windowMs: 60_000 },
+  /** 심층 보고서 연구기관 RSS 근거 — 서버 캐시(30분)가 1차 방어 */
+  deepReportSources: { key: "deep-report-sources", limit: 20, windowMs: 60_000 },
   /** 초단위 선물 SPIKE 폴링 (~1req/s) */
   stockFuturesLive: { key: "stock-futures-live", limit: 120, windowMs: 60_000 },
   stockReaction: { key: "stock-reaction", limit: 30, windowMs: 60_000 },
