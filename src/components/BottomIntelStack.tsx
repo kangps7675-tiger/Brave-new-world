@@ -1995,7 +1995,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     );
     const newsById = useMemo(() => new Map(allEconomyNews.map((i) => [i.id, i])), [allEconomyNews]);
     /**
-     * 인물 동향 탭 — 지구본이 이미 받은 속보 중 조직도 인물의 이름이 제목에 나온 것만.
+     * 인물동향 탭 — 지구본이 이미 받은 속보 중 조직도 인물의 이름이 제목에 나온 것만.
      * 새로 수집하지 않고, 확인·보완·속보를 한 목록으로 합쳤다.
      */
     const peopleNews = useMemo(

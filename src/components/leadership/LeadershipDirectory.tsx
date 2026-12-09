@@ -27,7 +27,7 @@ import { PersonPanel } from "./PersonPanel";
 import styles from "./LeadershipDirectory.module.css";
 
 /**
- * `/leadership` — 주요국 안보·외교 조직도와 인물 동향.
+ * `/leadership` — 주요국 조직도 및 인물동향 (안보·외교 수뇌부 조직도와 인사 동향).
  *
  * 조직도는 나라별로 네 파트(행정부·외교부·국방부·정보부처)로 나눈다.
  * 동향은 지구본이 이미 받는 속보·공식문서를 이름과 직책으로 붙여 만든다. 새로 수집하지 않는다.
@@ -312,7 +312,7 @@ export function LeadershipDirectory() {
           <span aria-hidden="true" className={styles.slash}>
             /
           </span>
-          <span className={styles.crumbNow}>{pick(lang, "주요국 조직도", "Leadership")}</span>
+          <span className={styles.crumbNow}>{pick(lang, "주요국 조직도 및 인물동향", "Org chart & people watch")}</span>
           <span className={styles.topbarRule} aria-hidden="true" />
           <ExitLinks screen="leadership" lang={lang} linkClassName={styles.crumbLink} />
           <span className={styles.spacer} />
@@ -337,9 +337,9 @@ export function LeadershipDirectory() {
         </nav>
 
         <header className={styles.hero}>
-          <p className={styles.kicker}>{pick(lang, "인물 동향", "People watch")}</p>
+          <p className={styles.kicker}>{pick(lang, "인물동향", "People watch")}</p>
           <h1 className={styles.title}>
-            {pick(lang, "주요국 조직도 · 인물 동향", "Org chart · people watch")}
+            {pick(lang, "주요국 조직도 및 인물동향", "Org chart & people watch")}
           </h1>
           <p className={styles.lede}>
             {pick(

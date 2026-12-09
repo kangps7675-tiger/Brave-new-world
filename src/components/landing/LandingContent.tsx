@@ -207,11 +207,23 @@ export function LandingContent({
           {/* 오늘 실제로 교차검증이 끝난 사건 한 장 — 지구본 로딩을 기다리지 않고 바로 읽는다 */}
           <LandingLiveCaseCard renderOpen={renderCaseOpen} />
           <p className={`mt-4 text-sm ${MUTED}`}>{copy.heroBeta}</p>
-          <p className={`mt-2 text-sm ${MUTED}`}>
-            <a href="#deep-report" className="text-[#f5c451] underline underline-offset-2 hover:text-[#ffd772]" data-hero-deep-report>
-              {copy.heroDeep}
-            </a>
-          </p>
+          {/* 심층 보고서 안내 카드 — 신청 폼이 아니라 알림이다. 누르면 아래 신청 칸(#deep-report)으로 내려간다. */}
+          <a
+            href="#deep-report"
+            data-hero-deep-report
+            className="group mt-5 flex max-w-[560px] items-center gap-3 rounded-lg border border-[#f5c451]/30 bg-[#f5c451]/[0.04] px-4 py-3 no-underline transition-colors hover:border-[#f5c451]/70 hover:bg-[#f5c451]/[0.09] motion-reduce:transition-none"
+          >
+            <span className="shrink-0 rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-micro font-semibold text-[#f5c451]">
+              {copy.heroDeepTag}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold leading-snug text-white">{copy.heroDeep}</span>
+              <span className={`mt-0.5 block text-caption leading-snug ${MUTED}`}>{copy.heroDeepNote}</span>
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-lg text-[#f5c451] transition-transform group-hover:translate-y-0.5 motion-reduce:transition-none">
+              ↓
+            </span>
+          </a>
         </div>
 
         <div className="min-w-0 flex-[1_1_440px]">

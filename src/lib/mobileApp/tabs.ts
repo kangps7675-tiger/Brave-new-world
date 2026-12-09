@@ -123,8 +123,8 @@ export const MOBILE_MORE_LINKS: readonly MobileMoreLink[] = [
 export const MOBILE_LEADERSHIP_LINK: MobileMoreLink = {
   id: "leadership",
   href: "/leadership",
-  ko: "조직도·인물 동향",
-  en: "Chart · people",
+  ko: "주요국 조직도 및 인물동향",
+  en: "Org chart & people",
   koNote: "15개국 안보·외교·정보 수뇌부와 최근 인사 교체",
   enNote: "Security, defense and intelligence leaders in 15 countries, plus recent changes",
 };

@@ -11,7 +11,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 /**
- * 하단 뉴스 창의 「인물 동향」 탭.
+ * 하단 뉴스 창의 「인물동향」 탭.
  *
  * 위에는 지금 들어오는 속보 중 조직도 인물의 이름이 제목에 나온 것만 모으고,
  * 아래에는 최근 반년 사이 자리가 바뀌었거나 후임이 지명된 사람을 날짜순으로 둔다.
