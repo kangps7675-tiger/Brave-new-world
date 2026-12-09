@@ -41,9 +41,24 @@ export type NavWarning = {
   date: string | null;
   points: LL[];
   radiusNm: number | null;
+  /** JHOD·NGA 등 발행처. 없으면 NAVAREA로 표기한다. */
+  source?: string | null;
 };
 
 export type SegmentRisk = "high" | "medium" | "low" | "none";
+
+/** 구간을 누르면 펼치는 최근 7일 경보 한 건 (UKMTO 피격·나포 / NAVAREA 항행경보) */
+export type SegmentAlert = {
+  id: string;
+  kind: "attack" | "warning";
+  at: string | null;
+  /** UKMTO 유형(Attack 등) 또는 NAVAREA */
+  type: string;
+  /** UKMTO · JHOD · NGA */
+  source: string;
+  text: string;
+  distanceNm: number;
+};
 
 export type RouteSegment = {
   id: string;
@@ -58,6 +73,8 @@ export type RouteSegment = {
   /** 항행경보(신선할 때만 집계) */
   warnings: number;
   risk: SegmentRisk;
+  /** 최근 7일 이 구간 근처 경보 원문 (최신순) */
+  recentAlerts: SegmentAlert[];
 };
 
 export type RouteOptionId = "direct" | "cape" | "sunda" | "nsr";
@@ -74,7 +91,7 @@ export type RouteOption = {
   nodeIds: string[];
   segments: RouteSegment[];
   lengthNm: number;
-  /** 12노트 기준 예상 항해 일수 */
+  /** 기본 항속(ASSUMED_SPEED_KN) 기준 예상 항해 일수 */
   days: number;
   /** 최단 항로 대비 추가 거리·일수 */
   extraNm: number;
@@ -113,6 +130,8 @@ export type RouteBrief = {
   warningAsOf: string | null;
   warningsFresh: boolean;
   warningsStaleDays: number | null;
+  /** 구간 경보 목록이 훑는 기간(일) */
+  alertWindowDays: number;
   limits: string[];
 };
 
@@ -120,8 +139,10 @@ const HARD = new Set(["Attack", "Hijack", "Boarding"]);
 const DAY = 86_400_000;
 export const ROUTE_BUFFER_NM = 40;
 export const WARNING_FRESH_DAYS = 7;
-/** 계산에 쓰는 가정 항속(노트). 결과에 그대로 밝힌다. */
-export const ASSUMED_SPEED_KN = 12;
+/** 구간을 눌렀을 때 펼치는 경보의 기간(일) */
+export const ALERT_WINDOW_DAYS = 7;
+/** 계산에 쓰는 기본 항속(노트). 화면에서 바꿀 수 있고, 결과에 그대로 밝힌다. */
+export const ASSUMED_SPEED_KN = 15;
 
 /** 대안 항로를 만들 때 막는 길목 */
 export const CAPE_BLOCKED = ["port-said", "suez", "suez-gulf", "red-sea-n", "red-sea-c", "red-sea-s", "bab"] as const;
@@ -305,6 +326,55 @@ function incidentTime(i: RouteIncident): number {
   return i.utcDateOfIncident ? Date.parse(i.utcDateOfIncident) : NaN;
 }
 
+function alertText(i: RouteIncident): string {
+  const body = [i.vesselName, i.detail].filter((x): x is string => Boolean(x && x.trim())).join(" · ");
+  return (body || i.incidentTypeName).slice(0, 260);
+}
+
+/**
+ * 구간 근처의 최근 7일 경보 원문. 위험 등급 계산과 달리 항행경보가 오래됐어도
+ * 원문은 그대로 보여 준다(날짜를 함께 적으므로 오래된 것은 날짜로 드러난다).
+ */
+function recentAlertsNear(points: LL[], input: SegmentInput): SegmentAlert[] {
+  const since = input.now - ALERT_WINDOW_DAYS * DAY;
+  const out: SegmentAlert[] = [];
+  for (const i of input.incidents) {
+    const t = incidentTime(i);
+    if (!Number.isFinite(t) || t < since || t > input.now + DAY) continue;
+    const d = distToRouteNm([i.lat, i.lng], points);
+    if (d > ROUTE_BUFFER_NM) continue;
+    out.push({
+      id: i.id,
+      kind: "attack",
+      at: i.utcDateOfIncident ?? null,
+      type: i.incidentTypeName,
+      source: "UKMTO",
+      text: alertText(i),
+      distanceNm: Math.round(d),
+    });
+  }
+  for (const w of input.warnings) {
+    const t = w.date ? Date.parse(w.date) : NaN;
+    if (!Number.isFinite(t) || t < since || t > input.now + DAY) continue;
+    if (!w.points.length) continue;
+    const nearest = Math.min(...w.points.map((p) => distToRouteNm(p, points)));
+    const d = Math.max(0, nearest - (w.radiusNm ?? 0));
+    if (d > ROUTE_BUFFER_NM) continue;
+    out.push({
+      id: w.id || `nav-${out.length}`,
+      kind: "warning",
+      at: w.date,
+      type: "NAVAREA",
+      source: w.source?.trim() || "NAVAREA",
+      text: [w.areaHint, w.description].filter(Boolean).join(" · ").slice(0, 260),
+      distanceNm: Math.round(d),
+    });
+  }
+  return out
+    .sort((a, b) => (Date.parse(b.at ?? "") || 0) - (Date.parse(a.at ?? "") || 0))
+    .slice(0, 8);
+}
+
 function riskGrade(strikes: number, incidents: number, warnings: number): SegmentRisk {
   if (strikes >= 2) return "high";
   if (strikes === 1) return "medium";
@@ -356,6 +426,7 @@ function buildSegments(
       incidents30d: near.length,
       warnings,
       risk: riskGrade(strikes, near.length, warnings),
+      recentAlerts: recentAlertsNear(points, input),
     });
   });
   return out;
@@ -587,6 +658,7 @@ export function checkRoute(fromRef: PortLike, toRef: PortLike, input: CheckRoute
     warningAsOf: asOf == null ? null : new Date(asOf).toISOString(),
     warningsFresh,
     warningsStaleDays: staleDays,
+    alertWindowDays: ALERT_WINDOW_DAYS,
     limits,
   };
 }
