@@ -188,7 +188,7 @@ export function DocOriginalReader({
   const hasOriginalText = Boolean((doc.summary ?? "").trim());
 
   return (
-    <div className="space-y-4" data-doc-reader>
+    <div className="space-y-4 text-[#2a1c0a]" data-doc-reader>
       {trail.length > 1 ? (
         <button
           type="button"
@@ -255,7 +255,7 @@ export function DocOriginalReader({
             {bundle.articles.map((row) => (
               <li key={row.url} className="rounded-sm border px-2 py-1" style={{ borderColor: "rgba(107,74,34,0.2)", background: "rgba(247,237,212,0.7)" }}>
                 <p className="text-micro leading-snug">
-                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="underline">
+                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                     {row.title}
                   </a>
                 </p>

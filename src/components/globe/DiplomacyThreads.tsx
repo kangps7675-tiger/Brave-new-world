@@ -99,7 +99,7 @@ export function DiplomacyThreadView({
 }) {
   const silent = thread.silent.map((a) => actorLabel(a, en));
   return (
-    <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto ${embedded ? "" : "px-3 py-3"}`} data-diplomacy-thread>
+    <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto text-[#2a1c0a] ${embedded ? "" : "px-3 py-3"}`} data-diplomacy-thread>
       {embedded ? null : (
         <button
           type="button"

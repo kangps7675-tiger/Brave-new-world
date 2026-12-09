@@ -90,7 +90,7 @@ export function StackItemParchment({
     "rounded-sm border border-[#6b4a22]/40 bg-[#efe0bc]/95 px-2.5 py-0.5 text-micro text-[#3d2a12] hover:bg-[#e8d6a8] disabled:opacity-40";
 
   const bodyExtra = (
-    <div className="space-y-3 border-t border-[#6b4a22]/25 pt-3">
+    <div className="space-y-3 text-[#2a1c0a] border-t border-[#6b4a22]/25 pt-3">
       {multi ? (
         <section
           aria-label={en ? "Incident deck" : "사건 넘기기"}

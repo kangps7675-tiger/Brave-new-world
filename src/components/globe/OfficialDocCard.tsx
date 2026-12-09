@@ -20,11 +20,12 @@ type Tone = "parchment" | "dark";
 
 const TONE = {
   parchment: {
-    box: "rounded-sm border border-[#6b4a22]/25 bg-[#f7edd4]/80 px-2 py-1.5",
+    box: "rounded-sm border border-[#6b4a22]/25 bg-[#f7edd4]/80 px-2 py-1.5 text-[#2a1c0a]",
     chip: "ml-1 rounded-sm bg-[#6b4a22]/15 px-1 font-normal",
     sub: "text-[#5c4020]",
     faint: "text-[#5c4020]/70",
     pre: "bg-[#efe0bc]/70",
+    link: "text-[#4a2e10]",
   },
   dark: {
     box: "rounded-lg border border-slate-600/50 bg-slate-800/60 px-3 py-2 text-slate-200",
@@ -32,6 +33,7 @@ const TONE = {
     sub: "text-slate-400",
     faint: "text-slate-500",
     pre: "bg-slate-900/70",
+    link: "text-sky-200",
   },
 } as const;
 
@@ -76,7 +78,7 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
         {" · "}
         {doc.sourceUrl ? (
           <>
-            <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+            <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer" className={`underline ${c.link}`}>
               {en ? "Original" : "원본 링크"}
             </a>
             {" · "}
@@ -87,7 +89,7 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
             {" · "}
           </>
         )}
-        <button type="button" className="underline" aria-expanded={open} onClick={toggle}>
+        <button type="button" className={`underline ${c.link}`} aria-expanded={open} onClick={toggle}>
           {open ? (en ? "Hide text" : "원문 접기") : en ? "Read full text" : "원문 전체 보기"}
         </button>
       </p>

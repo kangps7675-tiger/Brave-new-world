@@ -119,7 +119,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
             ) : null}
             {jmod ? (
               <p className="mt-0.5 text-micro leading-snug">
-                <a href={jmod.url} target="_blank" rel="noopener noreferrer" className="underline">
+                <a href={jmod.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                   {en ? "Japan Ministry of Defense report" : "일본 방위성 발표"}
                 </a>
                 {jmod.launchPlace ? `: ${en ? "launched from" : "발사"} ${jmod.launchPlace}` : ""}
@@ -140,7 +140,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
                 {missile.spec.auto.links.map((l, i) => (
                   <span key={l.url}>
                     {i > 0 ? " · " : ""}
-                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="underline">{l.title.slice(0, 40)}</a>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">{l.title.slice(0, 40)}</a>
                   </span>
                 ))}
               </p>
@@ -150,7 +150,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
               {en
                 ? "On the globe, the red area is the maximum range from this report's location (treated as the launch point) and the amber line is the distance actually reported. The line shows distance only, not direction. Estimates differ by source."
                 : "지구본의 붉은 면은 이 속보의 위치를 발사 지점으로 보고 최대 사거리로 그린 것이고, 노란 선은 발표된 실제 비행거리입니다. 노란 선은 거리만 보여 주며 낙하 방향은 알려 주지 않습니다. 출처마다 추정이 다릅니다."}{" "}
-              <a href={missile.spec.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+              <a href={missile.spec.source.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                 {missile.spec.source.name}
               </a>
             </p>
@@ -170,7 +170,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
             <li key={row.url} className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
               <p className="text-micro leading-snug">
                 {row.url ? (
-                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="underline">
+                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                     {row.title}
                   </a>
                 ) : (
@@ -201,7 +201,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
   const nothing = firstFilled < 0;
 
   return (
-    <div className="evidence-cascade space-y-2 empty:hidden" data-flash-evidence data-evidence-order={reversed ? "official-first" : "article-first"}>
+    <div className="evidence-cascade space-y-2 text-[#2a1c0a] empty:hidden" data-flash-evidence data-evidence-order={reversed ? "official-first" : "article-first"}>
       {counts.length > 0 ? (
         <div className="rounded-sm bg-[#6b4a22]/10 px-2 py-1" data-flash-evidence-head>
           <p className="text-meta font-semibold text-[#3d2a12]">
