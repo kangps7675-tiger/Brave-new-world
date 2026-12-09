@@ -653,6 +653,7 @@ export function LeadershipDirectory() {
           leader={selectedLeader}
           expert={selectedExpert}
           mentions={selectedMentions}
+          mentionsById={mentionById}
           onClose={closePanel}
         />
       ) : null}
