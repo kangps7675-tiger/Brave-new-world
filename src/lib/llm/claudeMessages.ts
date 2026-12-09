@@ -31,6 +31,8 @@ export async function callClaudeMessages(options: {
   user: string;
   model?: string;
   maxTokens?: number;
+  /** 긴 글(심층 보고서)은 기본 25초로 모자란다 */
+  timeoutMs?: number;
   signal?: AbortSignal;
 }): Promise<ClaudeResult> {
   const model = options.model || getAnthropicModel();
@@ -41,7 +43,7 @@ export async function callClaudeMessages(options: {
     const anthropic = new Anthropic({
       apiKey: options.apiKey,
       maxRetries: 1,
-      timeout: 25_000,
+      timeout: options.timeoutMs ?? 25_000,
     });
     message = await anthropic.messages.create(
       {

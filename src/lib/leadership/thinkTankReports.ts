@@ -18,11 +18,18 @@ export function isLeadershipCandidate(title: string): boolean {
   return countriesInTitle(title).length > 0 || leadersInText(title, LEADER_INDEX, 1).some((hit) => hit.via === "name");
 }
 
-export function thinkTankRows(items: readonly FeedItem[]): ReportRow[] {
+/** 행사 안내 페이지는 연구 글이 아니다(본문이 없고 날짜는 행사일) */
+const EVENT_PAGE = /\/(events?|webinars?|podcasts?|videos?)\//i;
+/** 수집 단계에서 이만큼 오래된 글은 동향이 아니다. 화면의 30일 필터와 별개로, 오래된 글이 후보에 끼지 않게 한다 */
+const MAX_AGE_DAYS = 180;
+
+export function thinkTankRows(items: readonly FeedItem[], now: number = Date.now()): ReportRow[] {
   const seen = new Set<string>();
   const rows: ReportRow[] = [];
   for (const item of items) {
     if (seen.has(item.url)) continue;
+    if (EVENT_PAGE.test(item.url)) continue;
+    if (now - Date.parse(item.at) > MAX_AGE_DAYS * 86_400_000) continue;
     if (!isLeadershipCandidate(item.title)) continue;
     if (!isLeadershipReport(item.title, item.excerpt)) continue;
     seen.add(item.url);
