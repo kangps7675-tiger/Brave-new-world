@@ -10,9 +10,11 @@ import {
 } from "@/components/globe/desk/DeskPanel";
 import { TrendChart } from "@/components/globe/trend/TrendChart";
 import { TrendBars } from "@/components/globe/trend/TrendBars";
+import { DroneTrendView } from "@/components/globe/trend/DroneTrendView";
 import type { TrendPayload, TrendSeries, TrendScopeId } from "@/lib/conflictTrends";
 import { seriesById } from "@/lib/conflictTrends";
 import type { DroneNight, DroneSummary } from "@/lib/droneAttacks";
+import type { DroneWarPayload } from "@/lib/droneWarStats";
 import type { CountryStat, MonthStat } from "@/lib/ucdpMonthly";
 
 type Tab = "live" | "monthly" | "drone";
@@ -42,6 +44,7 @@ type DronePayload = {
     | { kind: "ok"; days: Array<{ day: string; events: number }>; total: number }
     | { kind: "payment"; status: number }
     | { kind: "unavailable"; status: number | null; reason: string };
+  war: DroneWarPayload | null;
 };
 
 const SCOPE_ORDER: TrendScopeId[] = ["world", "fronts", "local"];
@@ -67,7 +70,7 @@ function pct(n: number): string {
  *
  *  실시간(GDELT)   : 최근 30일 뉴스에서 충돌 보도가 차지한 비중. 오늘·어제 흐름.
  *  월간(UCDP)      : 실제로 확인된 교전 사건과 사망자. 매달 21일 전월분까지.
- *  드론(mapa.ua)   : 우크라이나 공식 발표로 본 야간 드론 발사·격추.
+ *  드론            : 개전일(2022-02-24)부터의 발사·격추를 년·월·일·시간으로. 두 모드로 나눈다.
  *
  * 실시간은 GDELT가 IP당 5초에 1회만 받아 주므로 scope를 전 세계 → 전선 → 국지전
  * 순서로 나눠 부르고, 응답에 남은 수가 있으면 잠시 뒤 한 번 더 부른다.
@@ -254,8 +257,8 @@ export function ConflictTrendPanel({
               ? "Events confirmed after the fact and the deaths recorded with them (UCDP). Updated each month on the 21st for the previous month."
               : "실제로 확인된 교전 사건과 그 사망자입니다(UCDP). 매달 21일에 지난달까지 갱신됩니다."
             : en
-              ? "Drones launched at and shot down over Ukraine, from the Ukrainian Air Force figures (mapa.ua)."
-              : "우크라이나로 날아온 드론을 몇 대 쏘아 올리고 몇 대 격추했는지, 우크라이나 공군 발표 기준입니다(mapa.ua)."}
+              ? "Drones launched at and shot down over Ukraine since the war began, by year, month, day and hour."
+              : "개전일부터 우크라이나로 날아온 공격 드론과 격추된 무인기를 년·월·일·시간 단위로 봅니다."}
       </p>
 
       {tab === "live" ? (
@@ -278,7 +281,7 @@ export function ConflictTrendPanel({
 
       {tab === "monthly" ? <MonthlyView en={en} data={monthly} /> : null}
 
-      {tab === "drone" ? <DroneView en={en} data={drone} /> : null}
+      {tab === "drone" ? <DroneTrendView en={en} data={drone} /> : null}
     </section>
   );
 }
@@ -606,123 +609,6 @@ function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null })
         {`UCDP GED · ${data.source?.from ?? ""}~${data.source?.to ?? ""}${
           missing > 0 ? (en ? ` · ${missing} month(s) missing` : ` · ${missing}개월 누락`) : ""
         }${data.partial ? (en ? " · partial" : " · 일부만") : ""}`}
-      </footer>
-    </div>
-  );
-}
-
-function DroneView({ en, data }: { en: boolean; data: DronePayload | null }) {
-  if (!data) {
-    return (
-      <p className="px-2 py-3 text-micro text-amber-200/60">
-        {en ? "Loading drone figures." : "드론 통계를 불러오는 중입니다."}
-      </p>
-    );
-  }
-  const nights = data.mapa.nights ?? [];
-  const summary = data.mapa.summary;
-  // 공식 발표가 없는 밤도 축에 남긴다 — 있는 밤끼리 이어 붙이면 간격이 거짓이 된다
-  const window = nights.slice(-30);
-
-  return (
-    <div>
-      {data.mapa.available && summary ? (
-        <>
-          <div className="grid grid-cols-3 gap-x-1 border-b border-amber-600/15 px-2 py-1.5">
-            <Stat
-              label={en ? "Launched" : "발사"}
-              value={num(summary.officialLaunched)}
-              unit={en ? "" : "대"}
-            />
-            <Stat
-              label={en ? "Shot down" : "격추"}
-              value={num(summary.officialShotDown)}
-              unit={en ? "" : "대"}
-            />
-            <Stat
-              label={en ? "Intercept rate" : "격추율"}
-              value={summary.shootDownPct == null ? "—" : summary.shootDownPct.toFixed(1)}
-              unit="%"
-            />
-          </div>
-
-          <div className="flex items-center justify-between px-2 pt-1">
-            <span className={DESK_LABEL}>{en ? "By night (official)" : "밤별 (공식 발표)"}</span>
-            <span className="text-micro text-amber-200/50">
-              {en
-                ? `${summary.nightsWithOfficial} of ${summary.nights} nights`
-                : `${summary.nights}번 중 ${summary.nightsWithOfficial}번 발표`}
-            </span>
-          </div>
-
-          <TrendChart
-            labels={window.map((n) => n.day)}
-            series={[
-              {
-                key: "launched",
-                label: en ? "Launched" : "발사",
-                values: window.map((n) => n.launched),
-                fill: true,
-              },
-              {
-                key: "shot",
-                label: en ? "Shot down" : "격추",
-                values: window.map((n) => n.shotDown),
-                color: "rgb(110 231 183)",
-              },
-            ]}
-            unit={en ? "" : "대"}
-            digits={0}
-            ariaLabel={en ? "Drones launched and shot down by night" : "밤별 드론 발사·격추 대수"}
-            missingText={en ? "no data" : "집계 없음"}
-        emptyText={
-              en
-                ? "No nights with official figures in this window."
-                : "이 기간에 공식 발표가 있는 밤이 없습니다."
-            }
-          />
-
-          <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
-            {en
-              ? "Only nights with Air Force figures are drawn. Site tallies come later and are not mixed in."
-              : "공군 발표가 있는 밤만 그립니다. 사이트 자체 집계는 발표와 값이 달라 섞지 않았습니다."}
-          </p>
-        </>
-      ) : (
-        <p className="px-2 py-3 text-micro leading-snug text-amber-100/75">
-          {en
-            ? "The Ukraine attack feed is not answering right now."
-            : "우크라이나 공격 집계를 지금은 받지 못했습니다."}
-        </p>
-      )}
-
-      <SectionTitle en={en} ko="전 세계 드론 공격" english="Worldwide drone attacks" />
-      <div className="px-2 py-1.5">
-        {data.global.kind === "payment" ? (
-          <p className="text-micro leading-snug text-amber-100/70">
-            {en
-              ? "war-tracker.com asks for payment per request, so its worldwide event list cannot be read here."
-              : "war-tracker.com은 호출마다 결제를 요구해서, 전 세계 드론 공격 목록은 여기서 받아올 수 없습니다."}
-          </p>
-        ) : data.global.kind === "ok" ? (
-          <p className={`${DESK_NUM} text-micro text-amber-100/80`}>
-            {en
-              ? `${num(data.global.total)} events on record`
-              : `기록된 사건 ${num(data.global.total)}건`}
-          </p>
-        ) : (
-          <p className="text-micro leading-snug text-amber-100/70">
-            {en
-              ? "The worldwide drone feed did not answer."
-              : "전 세계 드론 공격 자료를 받지 못했습니다."}
-          </p>
-        )}
-      </div>
-
-      <footer className={`border-t ${DESK_HAIRLINE} px-2 py-1 text-micro text-amber-200/40`}>
-        {en
-          ? "mapa.ua · Ukrainian Air Force figures"
-          : "mapa.ua · 우크라이나 공군 발표"}
       </footer>
     </div>
   );

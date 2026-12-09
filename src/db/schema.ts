@@ -1507,3 +1507,53 @@ export const caseComments = sqliteTable(
 
 export type CaseCommentDbRow = typeof caseComments.$inferSelect;
 export type NewCaseCommentDbRow = typeof caseComments.$inferInsert;
+
+/**
+ * 드론 공격 자동기록 — 개전일 기준 하루 한 줄 (`drizzle/0049_drone_war_stats.sql`).
+ * uav_kills 는 총참모부 일일 UAV 격추, launched 는 공군 발표(또는 mapa.ua) 기준
+ * 장거리 공격 드론 발사 수. 값이 없는 칸은 0이 아니라 NULL 로 둔다.
+ */
+export const droneDailyStats = sqliteTable(
+  "drone_daily_stats",
+  {
+    day: text("day").primaryKey(),
+    warDay: integer("war_day"),
+    uavKills: integer("uav_kills"),
+    uavTotal: integer("uav_total"),
+    launched: integer("launched"),
+    launchedDestroyed: integer("launched_destroyed"),
+    hitLocations: integer("hit_locations"),
+    mapaLaunched: integer("mapa_launched"),
+    mapaShotDown: integer("mapa_shot_down"),
+    mapaDrones: integer("mapa_drones"),
+    source: text("source"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    dayIdx: index("idx_drone_daily_stats_day").on(t.day),
+  }),
+);
+
+export type DroneDailyStatsRow = typeof droneDailyStats.$inferSelect;
+
+/** 시간별 자동기록 — 10분 크론이 그 시간 칸에 늘어난 격추 누계와 시작된 공습을 더한다. */
+export const droneHourlyLogs = sqliteTable(
+  "drone_hourly_logs",
+  {
+    hourBucket: text("hour_bucket").primaryKey(),
+    startedAttacks: integer("started_attacks").notNull().default(0),
+    launched: integer("launched"),
+    launchedDestroyed: integer("launched_destroyed"),
+    hitLocations: integer("hit_locations"),
+    uavKills: integer("uav_kills"),
+    uavTotal: integer("uav_total"),
+    mapaDrones: integer("mapa_drones"),
+    source: text("source"),
+    recordedAt: text("recorded_at").notNull(),
+  },
+  (t) => ({
+    hourIdx: index("idx_drone_hourly_logs_hour").on(t.hourBucket),
+  }),
+);
+
+export type DroneHourlyLogRow = typeof droneHourlyLogs.$inferSelect;
