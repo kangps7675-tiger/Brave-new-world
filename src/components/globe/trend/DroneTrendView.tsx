@@ -216,12 +216,28 @@ export function DroneTrendView({ en, data }: { en: boolean; data: DroneTrendPayl
               unit={month30.days > 0 ? (en ? "" : "대") : ""}
             />
             <Stat
-              label={en ? "Shot down 30d" : "30일 격추"}
+              label={
+                shot30.days > 0 && shot30.days < month30.days
+                  ? en
+                    ? `Shot down (${shot30.days}d)`
+                    : `격추(${shot30.days}일분)`
+                  : en
+                    ? "Shot down 30d"
+                    : "30일 격추"
+              }
               value={shot30.days > 0 ? num(shot30.sum) : "—"}
               unit={shot30.days > 0 ? (en ? "" : "대") : ""}
             />
             <Stat
-              label={en ? "Hit sites 30d" : "30일 피격 지점"}
+              label={
+                hit30.days > 0 && hit30.days < month30.days
+                  ? en
+                    ? `Hit sites (${hit30.days}d)`
+                    : `피격 지점(${hit30.days}일분)`
+                  : en
+                    ? "Hit sites 30d"
+                    : "30일 피격 지점"
+              }
               value={hit30.days > 0 ? num(hit30.sum) : "—"}
               unit={hit30.days > 0 ? (en ? "" : "곳") : ""}
             />
