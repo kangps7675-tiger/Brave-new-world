@@ -51,4 +51,39 @@ describe("심층 보고서 인용 근거 경로", () => {
     await GET(new Request("http://localhost/api/deep-report-sources"));
     expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
   });
+
+  it("cluster=1이면 같은 사안을 서로 다른 기관 3곳 이상이 다룬 묶음을 돌려준다", async () => {
+    const story = (title: string, desc: string, link: string) => xml(item(title, link, recent, desc));
+    const bySource: Record<string, string> = {
+      "https://www.csis.org/rss.xml": story(
+        "Houthi missile strikes on Red Sea shipping force rerouting",
+        "Houthi missile strikes on commercial vessels in the Red Sea have forced shipping companies to reroute around Africa. Insurers have raised war risk premiums sharply this quarter.",
+        "https://example.org/c1",
+      ),
+      "https://www.lowyinstitute.org/the-interpreter/rss.xml": story(
+        "Houthi strikes in the Red Sea reshape shipping routes",
+        "Houthi missile strikes on commercial vessels in the Red Sea are pushing shipping companies to reroute, and importers are bracing for higher costs. Insurers charge higher war risk premiums.",
+        "https://example.org/l1",
+      ),
+      "https://www.rusi.org/rss/latest-publications.xml": story(
+        "Naval escorts and Houthi missile strikes in the Red Sea",
+        "Naval escorts have struggled to stop Houthi missile strikes on commercial vessels in the Red Sea. Shipping companies continue to reroute around Africa despite the escorts.",
+        "https://example.org/r1",
+      ),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (u: string) => new Response(bySource[String(u)] ?? xml(""), { status: 200 })),
+    );
+    const { GET } = await import("./route");
+    const res = await GET(new Request("http://localhost/api/deep-report-sources?category=domains&cluster=1&minOrgs=3"));
+    const body = (await res.json()) as {
+      clusters: { orgs: number; regions: string[]; members: { source: string; citations: { quote: string }[] }[] }[];
+    };
+    expect(body.clusters).toHaveLength(1);
+    expect(body.clusters[0]!.orgs).toBe(3);
+    expect(body.clusters[0]!.members.every((m) => m.citations.length > 0)).toBe(true);
+    // 요약 전체(rawItems)는 응답에 싣지 않는다
+    expect(JSON.stringify(body)).not.toContain('"excerpt"');
+  });
 });

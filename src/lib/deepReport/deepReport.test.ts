@@ -111,6 +111,10 @@ describe("분야 나누기", () => {
     expect(classifyItem({ title: "Red Sea shipping attacks continue", excerpt: "Maritime insurers adjust as shipping lanes shift." })).toContain("domains");
   });
 
+  it("문장 첫머리 대문자 낱말도 찾는다", () => {
+    expect(classifyItem({ title: "Naval escorts in the Red Sea", excerpt: "Shipping lanes remain contested." })).toContain("domains");
+  });
+
   it("한 글에 분야는 최대 두 개", () => {
     const many = classifyItem({
       title: "Sanctions, missiles, nuclear talks and elections in a wartime summit",
@@ -122,7 +126,7 @@ describe("분야 나누기", () => {
 
 describe("피드 목록", () => {
   it("직접 확인한 날짜가 있는 피드만 두고 주소가 겹치지 않는다", () => {
-    expect(DEEP_REPORT_FEEDS.length).toBeGreaterThanOrEqual(7);
+    expect(DEEP_REPORT_FEEDS.length).toBeGreaterThanOrEqual(20);
     expect(new Set(DEEP_REPORT_FEEDS.map((f) => f.url)).size).toBe(DEEP_REPORT_FEEDS.length);
     for (const f of DEEP_REPORT_FEEDS) {
       expect(f.url.startsWith("https://")).toBe(true);

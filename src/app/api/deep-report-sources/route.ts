@@ -3,7 +3,8 @@ import { logApiRoute } from "@/lib/apiRouteLog";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { normalizeDeepCategories, type DeepReportCategoryId } from "@/lib/deepReportCategories";
 import { classifyItem } from "@/lib/deepReport/classify";
-import { parseFeed } from "@/lib/deepReport/feed";
+import { clusterItems, type Cluster } from "@/lib/deepReport/cluster";
+import { parseFeed, type FeedItem } from "@/lib/deepReport/feed";
 import { extractQuotes, toCitation, verifyQuote, type Citation } from "@/lib/deepReport/quotes";
 import { DEEP_REPORT_FEEDS } from "@/lib/deepReport/sources";
 
@@ -21,6 +22,7 @@ export const maxDuration = 60;
  *  - 못 받은 결과는 기억하지 않는다.
  *
  * GET /api/deep-report-sources?category=nuclear,diplomacy&days=14
+ * GET /api/deep-report-sources?category=nuclear&cluster=1&minOrgs=3 — 같은 사안을 서로 다른 기관 minOrgs곳 이상이 다룬 묶음(다각도 인용용)
  */
 const FETCH_TIMEOUT_MS = 20_000;
 const CACHE_TTL_MS = 30 * 60_000;
@@ -39,10 +41,12 @@ type Row = {
   citations: Citation[];
 };
 type Payload = { items: Row[]; sources: SourceStatus[]; fetchedAt: string };
+/** 묶음 계산에 쓰는 원본 글(요약 포함). 응답에는 싣지 않는다 */
+let rawItems: FeedItem[] = [];
 
 let cache: { at: number; payload: Payload } | null = null;
 
-async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ rows: Row[]; status: SourceStatus }> {
+async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ rows: Row[]; raw: FeedItem[]; status: SourceStatus }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -64,11 +68,11 @@ async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ row
         .filter((quote) => verifyQuote(quote, item))
         .map((quote) => toCitation(item, quote)),
     }));
-    return { rows, status: { id: feed.id, ok: true, count: rows.length } };
+    return { rows, raw: items, status: { id: feed.id, ok: true, count: rows.length } };
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown";
     logApiRoute("/api/deep-report-sources", "error", "feed_failed", { feed: feed.id, message });
-    return { rows: [], status: { id: feed.id, ok: false, count: 0, error: message } };
+    return { rows: [], raw: [], status: { id: feed.id, ok: false, count: 0, error: message } };
   } finally {
     clearTimeout(timer);
   }
@@ -76,8 +80,20 @@ async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ row
 
 async function loadAll(): Promise<Payload> {
   const loaded = await Promise.all(DEEP_REPORT_FEEDS.map(loadFeed));
-  const items = loaded.flatMap((l) => l.rows).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { items, sources: loaded.map((l) => l.status), fetchedAt: new Date().toISOString() };
+  // 같은 기관이 피드 두 개로 같은 글을 주기도 한다 — 글 주소로 한 번만 센다
+  const seen = new Set<string>();
+  const items = loaded
+    .flatMap((l) => l.rows)
+    .filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  rawItems = loaded.flatMap((l) => l.raw).filter((item, i, all) => all.findIndex((o) => o.id === item.id) === i);
+  // 같은 기관의 피드 둘이 한 항목으로 세어지도록 상태는 기관(id)마다 합친다
+  const statusById = new Map<string, SourceStatus>();
+  for (const { status } of loaded) {
+    const prev = statusById.get(status.id);
+    statusById.set(status.id, prev ? { id: status.id, ok: prev.ok || status.ok, count: prev.count + status.count, error: prev.ok || status.ok ? undefined : status.error } : status);
+  }
+  return { items, sources: [...statusById.values()], fetchedAt: new Date().toISOString() };
 }
 
 export async function GET(request: Request) {
@@ -95,6 +111,26 @@ export async function GET(request: Request) {
   const wanted = normalizeDeepCategories(url.searchParams.get("category") ?? "");
   const days = Math.min(MAX_DAYS, Math.max(1, Number(url.searchParams.get("days")) || DEFAULT_DAYS));
   const since = Date.now() - days * 86_400_000;
+  if (url.searchParams.get("cluster") === "1") {
+    const minOrgs = Math.min(8, Math.max(2, Number(url.searchParams.get("minOrgs")) || 3));
+    const recent = rawItems.filter((item) => Date.parse(item.at) >= since);
+    const inCategory =
+      wanted.length === 0 ? recent : recent.filter((item) => classifyItem(item).some((c) => wanted.includes(c)));
+    const clusters: Cluster[] = clusterItems(inCategory, wanted[0], minOrgs);
+    return NextResponse.json(
+      {
+        clusters: clusters.map((c) => ({
+          orgs: c.orgs,
+          regions: c.regions,
+          specialists: c.specialists,
+          members: c.members.map((m) => ({ source: m.item.source, title: m.item.title, url: m.item.url, at: m.item.at, citations: m.citations })),
+        })),
+        sources: cache.payload.sources,
+        fetchedAt: cache.payload.fetchedAt,
+      },
+      { headers: { "Cache-Control": "public, s-maxage=1800" } },
+    );
+  }
   const items = cache.payload.items.filter(
     (row) => Date.parse(row.at) >= since && (wanted.length === 0 || row.categories.some((c) => wanted.includes(c))),
   );

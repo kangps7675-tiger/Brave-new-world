@@ -18,9 +18,10 @@ const TERMS: Record<DeepReportCategoryId, RegExp[]> = {
 const MIN_SCORE = 2;
 const MAX_CATEGORIES = 2;
 
+/** 제목은 문장 첫머리가 대문자라서 대소문자를 가리지 않고 찾는다 */
 function hits(text: string, patterns: RegExp[]): number {
   let n = 0;
-  for (const p of patterns) if (p.test(text)) n += 1;
+  for (const p of patterns) if (new RegExp(p.source, "i").test(text)) n += 1;
   return n;
 }
 

@@ -1,26 +1,60 @@
+import type { DeepReportCategoryId } from "@/lib/deepReportCategories";
+
 /**
- * 심층 보고서의 인용 근거로 쓰는 연구기관 RSS 목록.
+ * 심층 보고서의 인용 근거로 쓰는 싱크탱크·연구기관 RSS 목록.
  *
- * 여기 있는 피드는 2026-12-09에 직접 열어 보고 RSS 2.0 형식이며 제목·날짜·링크·요약이 있는 것만 넣었다.
- * 열어 보지 못한 곳(CFR·Stimson·CNAS 등)과 RSS가 아닌 곳(Arms Control Association는 언론 인용 목록 페이지)은 넣지 않았다.
+ * 여기 있는 피드는 2026-12-09에 직접 열어 보고 RSS 형식이며 제목·날짜·링크·요약이 있는 것만 넣었다.
+ * 열리지 않은 곳(CFR·Stimson·CNAS·Chatham House·IISS·IFRI·ORF·Wilson Center·MEI·Washington Institute·
+ * 38 North·Oxford Energy 등)과 RSS가 아닌 곳(Brookings·Carnegie·Arms Control Association·National Interest)은 넣지 않았다.
  * 피드를 더할 때도 같은 기준으로 직접 확인한 것만 넣는다. 확인하지 않은 주소를 목록에 두지 않는다.
  *
  * 인용은 피드가 직접 준 요약 문장에서만 따온다(quotes.ts). 원문 페이지를 긁어 오지 않는다.
+ *
+ * - region: 본부가 있는 지역. 한 보고서가 여러 지역의 시각을 함께 인용하게 하는 데 쓴다.
+ * - focus: 그 기관이 전문으로 다루는 분야. 보고서 분야와 겹치는 전문 기관의 글을 먼저 고른다.
+ *   기관의 정치적 성향은 적지 않았다. 성향 딱지는 편집자의 판단이라 틀릴 수 있고, 다양성은 지역과 전문 분야로만 잡는다.
  */
+export type DeepReportRegion = "north-america" | "europe" | "asia-pacific" | "latin-america" | "global";
+
 export type DeepReportFeed = {
   id: string;
+  /** 기관 하나는 하나의 id를 쓴다(피드가 둘이어도 같은 id). 한 보고서가 한 기관을 두 번 세지 않게 한다 */
+  org: string;
   label: string;
   url: string;
+  region: DeepReportRegion;
+  focus: readonly DeepReportCategoryId[];
   /** 직접 확인한 날짜 */
   verifiedAt: string;
 };
 
+const V = "2026-12-09";
+
 export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
-  { id: "atlantic-council", label: "Atlantic Council", url: "https://www.atlanticcouncil.org/feed/", verifiedAt: "2026-12-09" },
-  { id: "crisis-group", label: "International Crisis Group", url: "https://www.crisisgroup.org/rss", verifiedAt: "2026-12-09" },
-  { id: "rusi", label: "RUSI", url: "https://www.rusi.org/rss/latest-publications.xml", verifiedAt: "2026-12-09" },
-  { id: "jamestown", label: "Jamestown Foundation", url: "https://jamestown.org/feed/", verifiedAt: "2026-12-09" },
-  { id: "war-on-the-rocks", label: "War on the Rocks", url: "https://warontherocks.com/feed/", verifiedAt: "2026-12-09" },
-  { id: "ecfr", label: "European Council on Foreign Relations", url: "https://ecfr.eu/feed/", verifiedAt: "2026-12-09" },
-  { id: "lowy", label: "Lowy Institute — The Interpreter", url: "https://www.lowyinstitute.org/the-interpreter/rss.xml", verifiedAt: "2026-12-09" },
+  { id: "atlantic-council", org: "atlantic-council", label: "Atlantic Council", url: "https://www.atlanticcouncil.org/feed/", region: "north-america", focus: ["diplomacy", "domains", "sanctions", "military"], verifiedAt: V },
+  { id: "csis", org: "csis", label: "CSIS", url: "https://www.csis.org/rss.xml", region: "north-america", focus: ["military", "diplomacy", "domains", "nuclear", "sanctions"], verifiedAt: V },
+  { id: "hudson", org: "hudson", label: "Hudson Institute", url: "https://www.hudson.org/rss.xml", region: "north-america", focus: ["diplomacy", "military", "sanctions"], verifiedAt: V },
+  { id: "aei", org: "aei", label: "American Enterprise Institute", url: "https://www.aei.org/feed/", region: "north-america", focus: ["diplomacy", "military", "politics"], verifiedAt: V },
+  { id: "quincy", org: "quincy", label: "Quincy Institute", url: "https://quincyinst.org/feed/", region: "north-america", focus: ["diplomacy", "military"], verifiedAt: V },
+  { id: "war-on-the-rocks", org: "war-on-the-rocks", label: "War on the Rocks", url: "https://warontherocks.com/feed/", region: "north-america", focus: ["military", "battlefield", "diplomacy"], verifiedAt: V },
+  { id: "cimsec", org: "cimsec", label: "CIMSEC", url: "https://cimsec.org/feed/", region: "north-america", focus: ["domains", "military"], verifiedAt: V },
+  { id: "fas", org: "fas", label: "Federation of American Scientists", url: "https://fas.org/feed/", region: "north-america", focus: ["nuclear", "military"], verifiedAt: V },
+  { id: "armscontrolwonk", org: "armscontrolwonk", label: "Arms Control Wonk", url: "https://www.armscontrolwonk.com/feed/", region: "north-america", focus: ["nuclear"], verifiedAt: V },
+  { id: "jamestown", org: "jamestown", label: "Jamestown Foundation", url: "https://jamestown.org/feed/", region: "north-america", focus: ["politics", "military", "battlefield"], verifiedAt: V },
+  { id: "dialogue", org: "dialogue", label: "Inter-American Dialogue", url: "https://www.thedialogue.org/feed/", region: "latin-america", focus: ["politics", "diplomacy", "sanctions"], verifiedAt: V },
+  { id: "crisis-group", org: "crisis-group", label: "International Crisis Group", url: "https://www.crisisgroup.org/rss", region: "global", focus: ["battlefield", "diplomacy", "politics"], verifiedAt: V },
+  { id: "rusi", org: "rusi", label: "RUSI", url: "https://www.rusi.org/rss/latest-publications.xml", region: "europe", focus: ["military", "battlefield", "domains"], verifiedAt: V },
+  { id: "rusi", org: "rusi", label: "RUSI", url: "https://www.rusi.org/rss/latest-commentary.xml", region: "europe", focus: ["military", "battlefield", "domains"], verifiedAt: V },
+  { id: "ecfr", org: "ecfr", label: "European Council on Foreign Relations", url: "https://ecfr.eu/feed/", region: "europe", focus: ["diplomacy", "politics", "sanctions"], verifiedAt: V },
+  { id: "bruegel", org: "bruegel", label: "Bruegel", url: "https://www.bruegel.org/rss.xml", region: "europe", focus: ["sanctions"], verifiedAt: V },
+  { id: "sipri", org: "sipri", label: "SIPRI", url: "https://www.sipri.org/rss/combined.xml", region: "europe", focus: ["nuclear", "military", "sanctions"], verifiedAt: V },
+  { id: "cepa", org: "cepa", label: "CEPA", url: "https://cepa.org/feed/", region: "europe", focus: ["battlefield", "diplomacy", "sanctions"], verifiedAt: V },
+  { id: "icds", org: "icds", label: "International Centre for Defence and Security (Estonia)", url: "https://icds.ee/en/feed/", region: "europe", focus: ["battlefield", "domains", "military"], verifiedAt: V },
+  { id: "lowy", org: "lowy", label: "Lowy Institute — The Interpreter", url: "https://www.lowyinstitute.org/the-interpreter/rss.xml", region: "asia-pacific", focus: ["diplomacy", "domains", "sanctions"], verifiedAt: V },
+  { id: "aspi", org: "aspi", label: "ASPI — The Strategist", url: "https://www.aspistrategist.org.au/feed/", region: "asia-pacific", focus: ["military", "domains", "diplomacy"], verifiedAt: V },
+  { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
 ];
+
+export function feedOrgLabel(id: string): string {
+  return DEEP_REPORT_FEEDS.find((f) => f.id === id)?.label ?? id;
+}
