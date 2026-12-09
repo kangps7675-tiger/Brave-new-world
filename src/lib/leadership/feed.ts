@@ -3,6 +3,7 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import type { LeadershipFeedItem } from "./types";
+import type { ReportRow } from "./reportParse";
 
 /**
  * 지구본 화면이 이미 받고 있는 두 주소를 인물 동향 자료로 바꾼다.
@@ -64,6 +65,20 @@ export function docsToFeedItems(docs: readonly PolledDoc[] | null, lang: LabelLa
     });
   }
   return items;
+}
+
+/** 연구기관 보고서 한 건 — 제목·날짜·원문 주소만 있다 */
+export function reportsToFeedItems(rows: readonly ReportRow[] | null): LeadershipFeedItem[] {
+  if (!rows) return [];
+  return rows.map((row) => ({
+    id: row.id,
+    kind: "report" as const,
+    title: row.title,
+    url: row.url,
+    source: row.source,
+    at: row.at,
+    sourceId: row.sourceId,
+  }));
 }
 
 /** "12분 전" / "3시간 전". 하루가 넘으면 날짜로 적는다 */
