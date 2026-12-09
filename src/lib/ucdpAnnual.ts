@@ -19,20 +19,8 @@ export type GedHistory = {
 
 export type YearStat = { year: number; events: number; deaths: number };
 
-export type DecadeStat = {
-  /** 1990, 2000 … */
-  decade: number;
-  events: number;
-  deaths: number;
-  /** 이 10년에서 자료가 있는 해 수 */
-  years: number;
-  /** 10년이 다 차지 않았거나(진행 중) 앞이 잘렸다(1980년대는 1989년만) */
-  partial: boolean;
-};
-
 export type GedAnnual = {
   years: YearStat[];
-  decades: DecadeStat[];
   lastYear: number | null;
 };
 
@@ -47,7 +35,7 @@ export function aggregateGedAnnual(history: GedHistory): GedAnnual {
     y.deaths += t.deaths;
     byYear.set(year, y);
   }
-  if (byYear.size === 0) return { years: [], decades: [], lastYear: null };
+  if (byYear.size === 0) return { years: [], lastYear: null };
 
   const lastYear = Math.max(...byYear.keys());
   const years: YearStat[] = [];
@@ -55,21 +43,28 @@ export function aggregateGedAnnual(history: GedHistory): GedAnnual {
     years.push(byYear.get(year) ?? { year, events: 0, deaths: 0 });
   }
 
-  const decMap = new Map<number, DecadeStat>();
-  for (const y of years) {
-    const decade = Math.floor(y.year / 10) * 10;
-    const d = decMap.get(decade) ?? { decade, events: 0, deaths: 0, years: 0, partial: false };
-    d.events += y.events;
-    d.deaths += y.deaths;
-    d.years += 1;
-    decMap.set(decade, d);
-  }
-  const decades = [...decMap.values()].sort((a, b) => a.decade - b.decade);
-  for (const d of decades) d.partial = d.years < 10;
-  return { years, decades, lastYear };
+  return { years, lastYear };
 }
 
-/** 10년 이름표 — '1990년대' / '1990s' */
-export function decadeLabel(decade: number, en: boolean): string {
-  return en ? `${decade}s` : `${decade}년대`;
+/**
+ * 최근 10년 추세 창 — 올해와 10년 전 해를 모두 포함한다(예: 2026이면 2016~2026).
+ * 확정판 파일에 없는 해(올해)는 `extra`(월 단위 후보판 합계)로 채우고 `partial`로 표시한다.
+ */
+export type TenYearPoint = YearStat & { partial: boolean; throughMonth: number | null };
+
+export function tenYearWindow(
+  annual: GedAnnual,
+  thisYear: number,
+  extra?: { year: number; events: number; deaths: number; throughMonth: number },
+): TenYearPoint[] {
+  const out: TenYearPoint[] = [];
+  for (let year = thisYear - 10; year <= thisYear; year += 1) {
+    const base = annual.years.find((y) => y.year === year);
+    if (base) {
+      out.push({ ...base, partial: false, throughMonth: null });
+    } else if (extra && extra.year === year) {
+      out.push({ year, events: extra.events, deaths: extra.deaths, partial: true, throughMonth: extra.throughMonth });
+    }
+  }
+  return out;
 }

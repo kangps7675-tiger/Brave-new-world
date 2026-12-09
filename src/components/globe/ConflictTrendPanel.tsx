@@ -16,7 +16,7 @@ import { seriesById } from "@/lib/conflictTrends";
 import type { DroneNight, DroneSummary } from "@/lib/droneAttacks";
 import type { DroneWarPayload } from "@/lib/droneWarStats";
 import type { CountryStat, MonthStat } from "@/lib/ucdpMonthly";
-import { decadeLabel, type DecadeStat, type YearStat } from "@/lib/ucdpAnnual";
+import { tenYearWindow, type YearStat } from "@/lib/ucdpAnnual";
 
 type Tab = "live" | "monthly" | "drone";
 
@@ -521,11 +521,10 @@ type AnnualPayload = {
   version?: string | null;
   generatedAt?: string | null;
   years?: YearStat[];
-  decades?: DecadeStat[];
   lastYear?: number | null;
 };
 
-type Grain = "month" | "year" | "decade";
+type Grain = "month" | "year";
 
 /** 월·연·10년 단위 전환. 연·10년은 월 단위와 같은 GED 자료를 1989년부터 합친 것이다. */
 function MonthlyView({
@@ -542,8 +541,7 @@ function MonthlyView({
   const [grain, setGrain] = useState<Grain>("month");
   const grains: Array<[Grain, string, string]> = [
     ["month", "월 단위", "Monthly"],
-    ["year", "연 단위", "Yearly"],
-    ["decade", "10년 단위", "By decade"],
+    ["year", "연 단위 (10년 추세)", "Yearly (10 years)"],
   ];
   return (
     <>
@@ -572,7 +570,7 @@ function MonthlyView({
       {grain === "month" ? (
         <MonthView en={en} data={data} range={range} onRange={onRange} />
       ) : (
-        <AnnualView en={en} grain={grain} />
+        <AnnualView en={en} monthly={data} />
       )}
     </>
   );
@@ -592,7 +590,7 @@ function loadAnnual(): Promise<AnnualPayload> {
   return annualPromise;
 }
 
-function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
+function AnnualView({ en, monthly }: { en: boolean; monthly: MonthlyPayload | null }) {
   const [data, setData] = useState<AnnualPayload | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   useEffect(() => {
@@ -602,12 +600,11 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
       live = false;
     };
   }, []);
-  useEffect(() => setPicked(null), [grain]);
 
   if (!data) {
     return (
       <p className="px-2 py-3 text-micro text-amber-200/60">
-        {en ? "Loading long-run figures." : "연도별 통계를 불러오는 중입니다."}
+        {en ? "Loading yearly figures." : "연도별 통계를 불러오는 중입니다."}
       </p>
     );
   }
@@ -621,11 +618,11 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
               : "UCDP 자료가 아직 연결되지 않았습니다. 서버에 열쇠(토큰)를 둔 뒤에 채워집니다."
             : data.reason === "no_history_file"
               ? en
-                ? "The long-run file has not been built yet."
-                : "연·10년 단위 자료 파일이 아직 만들어지지 않았습니다."
+                ? "The yearly file has not been built yet."
+                : "연 단위 자료 파일이 아직 만들어지지 않았습니다."
               : en
-              ? "UCDP did not answer just now."
-              : "지금은 UCDP에서 받지 못했습니다."}
+                ? "UCDP did not answer just now."
+                : "지금은 UCDP에서 받지 못했습니다."}
         </p>
         <p className="mt-1.5 text-micro leading-snug text-amber-200/45">
           {en ? "Nothing here is estimated or filled in by hand." : "비어 있는 숫자를 추정해서 채우지는 않습니다."}
@@ -634,71 +631,32 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
     );
   }
 
-  // 연 단위는 가장 최근 10년만 보인다 (그 앞은 10년 단위에서)
-  const years = data.years.slice(-10);
-  const decades = data.decades ?? [];
-  const note = (
-    <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
-      {en
-        ? `Same UCDP GED data as the monthly view (best estimate of deaths per event), added up per year. The yearly view shows the latest 10 years; earlier ones are in the decade view. ${data.lastYear ? `Months after ${data.lastYear} are in the monthly view.` : ""}`
-        : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 해마다 합친 값입니다. 연 단위는 최근 10년만, 그 앞은 10년 단위에서 봅니다. ${data.lastYear ? `${data.lastYear + 1}년 이후는 월 단위에서 봅니다.` : ""}`}
-    </p>
+  const thisYear = new Date().getFullYear();
+  // 올해는 확정판에 아직 없다 — 월 단위(후보판)에서 이미 받은 달들을 더한다
+  const monthsThisYear = (monthly?.available ? monthly.months ?? [] : []).filter(
+    (m) => m.covered && m.month.startsWith(`${thisYear}-`),
   );
-
-  if (grain === "decade") {
-    const sel = decades.find((d) => d.decade === picked) ?? decades[decades.length - 1];
-    return (
-      <>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 px-2 py-1.5">
-          <Stat
-            label={sel ? decadeLabel(sel.decade, en) : ""}
-            value={sel ? num(sel.deaths) : "—"}
-            unit={en ? "" : "명"}
-          />
-          <Stat
-            label={en ? "Events" : "사건"}
-            value={sel ? num(sel.events) : "—"}
-            unit={en ? "" : "건"}
-          />
-        </div>
-        {sel?.partial ? (
-          <p className="px-2 pb-1 text-micro text-amber-300/80">
-            {sel.decade === Math.floor((data.lastYear ?? 0) / 10) * 10
-              ? en
-                ? "This decade is still in progress."
-                : "이 10년은 아직 진행 중이라 지금까지의 합입니다."
-              : en
-                ? "Data starts in 1989, so this decade is incomplete."
-                : "자료가 1989년부터라 이 10년은 1년뿐입니다."}
-          </p>
-        ) : null}
-        <SectionTitle en={en} ko="10년 단위 — 눌러서 보기" english="By decade — tap to pick" />
-        <TrendBars
-          items={decades.map((d) => ({
-            id: String(d.decade),
-            label: `${decadeLabel(d.decade, en)}${d.partial ? (en ? " (partial)" : " (일부)") : ""}`,
-            value: d.deaths,
-          }))}
-          unit={en ? "" : "명"}
-          digits={0}
-          selectedId={sel ? String(sel.decade) : undefined}
-          onSelect={(id) => setPicked(Number(id))}
-          emptyText={en ? "No decade figures." : "10년 단위 자료가 없습니다."}
-        />
-        {note}
-      </>
-    );
-  }
-
+  const extra = monthsThisYear.length
+    ? {
+        year: thisYear,
+        events: monthsThisYear.reduce((a, m) => a + m.events, 0),
+        deaths: monthsThisYear.reduce((a, m) => a + m.deaths, 0),
+        throughMonth: Number(monthsThisYear[monthsThisYear.length - 1].month.slice(5)),
+      }
+    : undefined;
+  const years = tenYearWindow({ years: data.years, lastYear: data.lastYear ?? null }, thisYear, extra);
   const selYear = years.find((y) => y.year === picked) ?? years[years.length - 1];
   const prev = selYear ? years.find((y) => y.year === selYear.year - 1) : undefined;
   const change =
-    selYear && prev && prev.deaths > 0 ? Math.round(((selYear.deaths - prev.deaths) / prev.deaths) * 100) : null;
+    selYear && !selYear.partial && prev && prev.deaths > 0
+      ? Math.round(((selYear.deaths - prev.deaths) / prev.deaths) * 100)
+      : null;
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1 px-2 py-1.5">
+      <div className="grid grid-cols-3 gap-x-3 gap-y-1 px-2 py-1.5">
         <Stat
-          label={selYear ? `${selYear.year}${en ? "" : "년"}` : ""}
+          label={selYear ? `${selYear.year}${en ? "" : "년"}${selYear.partial ? (en ? " (so far)" : " (진행 중)") : ""}` : ""}
           value={selYear ? num(selYear.deaths) : "—"}
           unit={en ? "" : "명"}
         />
@@ -713,22 +671,20 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
         />
       </div>
       <div className="px-2 pt-1">
-        <span className={DESK_LABEL}>{en ? "Deaths by year" : "연도별 사망자"}</span>
+        <span className={DESK_LABEL}>
+          {en ? `Deaths by year, ${years[0]?.year}–${years[years.length - 1]?.year}` : `연도별 사망자 ${years[0]?.year}~${years[years.length - 1]?.year}`}
+        </span>
       </div>
       <TrendChart
         labels={years.map((y) => String(y.year))}
         series={[{ key: "year-deaths", label: en ? "Deaths" : "사망자", values: years.map((y) => y.deaths), fill: true }]}
         unit={en ? "" : "명"}
         digits={0}
-        ariaLabel={en ? "Yearly conflict deaths" : "연도별 교전 사망자"}
+        ariaLabel={en ? "Yearly conflict deaths, last 10 years" : "최근 10년 연도별 교전 사망자"}
         emptyText={en ? "No yearly figures." : "연도별 자료가 없습니다."}
       />
-      <SectionTitle
-        en={en}
-        ko={`해 고르기 — ${years[0]?.year}~${years[years.length - 1]?.year}년`}
-        english={`Pick a year — ${years[0]?.year}–${years[years.length - 1]?.year}`}
-      />
-      <ul className="grid grid-cols-5 gap-1 px-2 py-1.5" data-year-picker>
+      <SectionTitle en={en} ko="해 고르기 — 눌러서 그 해 보기" english="Pick a year" />
+      <ul className="grid grid-cols-4 gap-1 px-2 py-1.5" data-year-picker>
         {[...years].reverse().map((y) => {
           const on = y.year === selYear?.year;
           return (
@@ -743,14 +699,21 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
                     : "border-amber-600/20 text-amber-200/75 hover:bg-amber-500/10"
                 }`}
               >
-                <span className="block">{y.year}</span>
+                <span className="block">
+                  {y.year}
+                  {y.partial ? "*" : ""}
+                </span>
                 <span className={`${DESK_NUM} block`}>{num(y.deaths)}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      {note}
+      <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
+        {en
+          ? `Same UCDP GED data as the monthly view, added up per year. * ${thisYear} is only the months published so far${extra ? ` (through month ${extra.throughMonth})` : " and is not available right now"}.`
+          : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 해마다 합친 값입니다. * ${thisYear}년은 지금까지 나온 달만 더한 값${extra ? `(${extra.throughMonth}월까지)` : "이고 지금은 받지 못했습니다"}입니다.`}
+      </p>
     </>
   );
 }

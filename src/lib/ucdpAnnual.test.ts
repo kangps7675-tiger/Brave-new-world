@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateGedAnnual, decadeLabel, type GedHistory } from "./ucdpAnnual";
+import { aggregateGedAnnual, tenYearWindow, type GedHistory } from "./ucdpAnnual";
 
 const history: GedHistory = {
   generatedAt: "2026-12-09",
@@ -22,14 +22,6 @@ describe("aggregateGedAnnual", () => {
     expect(out.years.find((y) => y.year === 1995)?.deaths).toBe(0);
     expect(out.lastYear).toBe(2002);
   });
-  it("10년 묶음은 합계·해 수·부분 여부를 준다", () => {
-    const out = aggregateGedAnnual(history);
-    expect(out.decades.map((d) => [d.decade, d.deaths, d.years, d.partial])).toEqual([
-      [1980, 10, 1, true],
-      [1990, 26, 10, false],
-      [2000, 103, 3, true],
-    ]);
-  });
   it("달 합이 해 합과 같다", () => {
     const out = aggregateGedAnnual(history);
     const monthSum = Object.values(history.months).reduce((a, m) => a + m.deaths, 0);
@@ -38,8 +30,19 @@ describe("aggregateGedAnnual", () => {
   it("자료가 없으면 빈 결과", () => {
     expect(aggregateGedAnnual({ generatedAt: null, version: null, months: {} }).years).toEqual([]);
   });
-  it("10년 이름표", () => {
-    expect(decadeLabel(1990, false)).toBe("1990년대");
-    expect(decadeLabel(1990, true)).toBe("1990s");
+  it("최근 10년 창은 올해와 10년 전 해를 모두 넣고 올해는 후보판 합계로 채운다", () => {
+    const h: GedHistory = {
+      generatedAt: null,
+      version: "26.1",
+      months: { "2016-03": { events: 1, deaths: 7 }, "2025-05": { events: 2, deaths: 9 } },
+    };
+    const w = tenYearWindow(aggregateGedAnnual(h), 2026, { year: 2026, events: 5, deaths: 50, throughMonth: 10 });
+    expect(w[0]).toMatchObject({ year: 2016, deaths: 7, partial: false });
+    expect(w.at(-1)).toMatchObject({ year: 2026, deaths: 50, partial: true, throughMonth: 10 });
+    expect(w).toHaveLength(11);
+  });
+  it("올해 합계를 못 받으면 올해 점은 뺀다", () => {
+    const w = tenYearWindow(aggregateGedAnnual(history), 2026);
+    expect(w.some((y) => y.year === 2026)).toBe(false);
   });
 });
