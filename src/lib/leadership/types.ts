@@ -132,6 +132,10 @@ export type LeadershipFeedItem = {
   at: string;
   /** 이름·직책을 찾을 때만 쓰는 본문(요약·원제). 화면에는 싣지 않는다 */
   text?: string;
+  /** 공식 문서일 때 발행처(나라·기구 id). 그 나라 인물의 문서인지 가리는 데 쓴다 */
+  issuerId?: string;
+  /** 공식 문서일 때 종류(성명·팩트시트·발언 기록 등) */
+  docKind?: string;
 };
 
 /** 이 사람을 왜 붙였는지. 이름으로 찾았으면 name, 직책으로 찾았으면 post */

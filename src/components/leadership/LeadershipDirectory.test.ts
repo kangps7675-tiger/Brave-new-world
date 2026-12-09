@@ -82,7 +82,8 @@ describe("인물 칸", () => {
       }),
     );
     expect(html).toContain("핵심 요약");
-    expect(html).toContain("말과 행동 대조");
+    expect(html).toContain("발언 / 동향 / 문서");
+    expect(html).not.toContain("물리 움직임");
     expect(html).toContain("직전 인사 대비");
     expect(html).toContain("연결 인물");
     expect(html).toContain('href="/leadership?leader=trump"');
