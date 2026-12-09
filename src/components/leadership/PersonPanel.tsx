@@ -42,6 +42,7 @@ export function PersonPanel({
   expert,
   mentions,
   mentionsById,
+  feedState,
   onSelect,
   onClose,
 }: {
@@ -52,6 +53,8 @@ export function PersonPanel({
   mentions: LeaderMentions | null;
   /** 상대국 카운터파트가 마지막으로 언급된 시각을 붙이는 데 쓴다 */
   mentionsById?: Map<string, LeaderMentions>;
+  /** 속보·공식문서 수신 상태. 못 받았으면 "없다"고 단정하지 않는다 */
+  feedState?: "loading" | "ok" | "failed";
   /** 칸을 닫지 않고 다른 사람의 보고서로 넘어간다. 없으면 새 화면으로 연다 */
   onSelect?: (leaderId: string) => void;
   onClose: () => void;
@@ -79,10 +82,11 @@ export function PersonPanel({
             mentionLookup: (id) => mentionsById?.get(id) ?? null,
             signals,
             signalState,
+            feedState: feedState ?? "ok",
             now,
           })
         : null,
-    [leader, mentions, mentionsById, signals, signalState, now],
+    [leader, mentions, mentionsById, signals, signalState, feedState, now],
   );
 
   const name = leader
@@ -180,7 +184,13 @@ export function PersonPanel({
                         ))}
                       </ul>
                     ) : (
-                      <p className={styles.contrastEmpty}>{pick(lang, "최근 30일 안에 이 사람이 나온 문서·보도가 없다.", "Nothing naming this person in the last 30 days.")}</p>
+                      <p className={styles.contrastEmpty}>
+                        {feedState === "failed"
+                          ? pick(lang, "속보·문서를 받지 못해 확인하지 못했다.", "News and documents did not load.")
+                          : feedState === "loading"
+                            ? pick(lang, "속보·문서를 받는 중이다.", "Loading news and documents.")
+                            : pick(lang, "최근 30일 안에 이 사람이 나온 문서·보도가 없다.", "Nothing naming this person in the last 30 days.")}
+                      </p>
                     )}
                   </div>
                   <div className={styles.contrastCol}>
@@ -221,7 +231,7 @@ export function PersonPanel({
                     )}
                   </div>
                 </div>
-                {signalState === "loading" ? null : (
+                {signalState === "loading" || feedState === "loading" ? null : (
                   <p className={styles.verdict} data-contrast-status={dossier.contrast.status}>
                     <strong>{pick(lang, "대조 결과", "Comparison")}</strong> {lang === "ko" ? dossier.contrast.verdict.ko : dossier.contrast.verdict.en}
                   </p>

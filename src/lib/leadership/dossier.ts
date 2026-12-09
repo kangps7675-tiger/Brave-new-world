@@ -240,11 +240,14 @@ export type BuildDossierInput = {
   mentionLookup?: (leaderId: string) => LeaderMentions | null;
   signals: CountrySignals | null;
   signalState: SignalState;
+  /** 속보·공식문서를 받았는지. 못 받았으면 "잡히지 않았다"고 쓰지 않는다 */
+  feedState?: "loading" | "ok" | "failed";
   now: number;
 };
 
 export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
   const { leader, mentions, leaders, signals, signalState, now } = input;
+  const feedState = input.feedState ?? "ok";
   const nameEn = leader.nameEn;
 
   const cutoff = now - CONTRAST_DAYS * DAY;
@@ -295,6 +298,16 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
       ko: `최근 ${CONTRAST_DAYS}일 안에 ${countedKo}에 이름이 나왔다. 마지막은 ${shortDay(latest.at, "ko")} ${latest.source}다.`,
       en: `Named in ${countedEn} in the last ${CONTRAST_DAYS} days. Latest: ${latest.source}, ${shortDay(latest.at, "en")}.`,
     });
+  } else if (feedState === "failed") {
+    headline.push({
+      ko: "속보·공식문서를 받지 못해 최근 언급은 확인하지 못했다.",
+      en: "News and official documents did not load, so recent mentions are unchecked.",
+    });
+  } else if (feedState === "loading") {
+    headline.push({
+      ko: "속보·공식문서를 받는 중이다. 이 칸은 받은 뒤에 채워진다.",
+      en: "News and official documents are still loading. This fills in when they arrive.",
+    });
   } else {
     headline.push({
       ko: `최근 ${CONTRAST_DAYS}일 안에 속보·공식문서에서 이 이름이나 직책이 잡히지 않았다.`,
@@ -339,10 +352,22 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
   // ── 미확인 ───────────────────────────────────────
   const unverified: Bi[] = [];
   if (recent.length === 0) {
-    unverified.push({
-      ko: `이 사람이 직접 한 발언은 확인된 것이 없다. 새 문서나 보도가 나오면 이 칸을 고친다.`,
-      en: `Nothing this person said is confirmed from a primary source. This page is updated when one appears.`,
-    });
+    unverified.push(
+      feedState === "ok"
+        ? {
+            ko: `이 사람이 직접 한 발언은 확인된 것이 없다. 새 문서나 보도가 나오면 이 칸을 고친다.`,
+            en: `Nothing this person said is confirmed from a primary source. This page is updated when one appears.`,
+          }
+        : feedState === "loading"
+          ? {
+              ko: "속보·공식문서를 받는 중이라 발언 유무는 아직 모른다.",
+              en: "News and official documents are still loading, so whether this person has spoken is not yet known.",
+            }
+          : {
+              ko: "속보·공식문서를 받지 못해 발언 유무를 확인하지 못했다.",
+              en: "News and official documents did not load, so whether this person has spoken is unchecked.",
+            },
+    );
   }
   if (signalState === "failed") {
     unverified.push({
