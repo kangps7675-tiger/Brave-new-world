@@ -608,6 +608,19 @@ function AnnualView({ en, monthly }: { en: boolean; monthly: MonthlyPayload | nu
       </p>
     );
   }
+  const thisYear = new Date().getFullYear();
+  // 올해는 확정판에 아직 없다 — 월 단위(후보판)에서 이미 받은 달들을 더한다
+  const monthsThisYear = (monthly?.available ? monthly.months ?? [] : []).filter(
+    (m) => m.covered && m.month.startsWith(`${thisYear}-`),
+  );
+  const extra = monthsThisYear.length
+    ? {
+        year: thisYear,
+        events: monthsThisYear.reduce((a, m) => a + m.events, 0),
+        deaths: monthsThisYear.reduce((a, m) => a + m.deaths, 0),
+        throughMonth: Number(monthsThisYear[monthsThisYear.length - 1].month.slice(5)),
+      }
+    : undefined;
   if (!data.available || !(data.years?.length)) {
     return (
       <div className="px-2 py-3">
@@ -627,23 +640,20 @@ function AnnualView({ en, monthly }: { en: boolean; monthly: MonthlyPayload | nu
         <p className="mt-1.5 text-micro leading-snug text-amber-200/45">
           {en ? "Nothing here is estimated or filled in by hand." : "비어 있는 숫자를 추정해서 채우지는 않습니다."}
         </p>
+        {extra ? (
+          <div className="mt-2 grid grid-cols-2 gap-x-3 border-t border-amber-600/15 pt-2">
+            <Stat
+              label={`${thisYear}${en ? ` (through month ${extra.throughMonth})` : `년 (${extra.throughMonth}월까지)`}`}
+              value={num(extra.deaths)}
+              unit={en ? "" : "명"}
+            />
+            <Stat label={en ? "Events" : "사건"} value={num(extra.events)} unit={en ? "" : "건"} />
+          </div>
+        ) : null}
       </div>
     );
   }
 
-  const thisYear = new Date().getFullYear();
-  // 올해는 확정판에 아직 없다 — 월 단위(후보판)에서 이미 받은 달들을 더한다
-  const monthsThisYear = (monthly?.available ? monthly.months ?? [] : []).filter(
-    (m) => m.covered && m.month.startsWith(`${thisYear}-`),
-  );
-  const extra = monthsThisYear.length
-    ? {
-        year: thisYear,
-        events: monthsThisYear.reduce((a, m) => a + m.events, 0),
-        deaths: monthsThisYear.reduce((a, m) => a + m.deaths, 0),
-        throughMonth: Number(monthsThisYear[monthsThisYear.length - 1].month.slice(5)),
-      }
-    : undefined;
   const thisYearMonths = (monthly?.available ? monthly.months ?? [] : []).filter((m) =>
     m.month.startsWith(`${thisYear}-`),
   );
