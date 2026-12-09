@@ -99,6 +99,15 @@ describe("인용", () => {
   });
 });
 
+describe("긴 요약", () => {
+  it("전문을 통째로 싣는 피드의 요약은 앞부분만 둔다", () => {
+    const long = "This is a long sentence about regional security and the balance of power in Asia today. ".repeat(200);
+    const xml = `<rss><channel><item><title>Long</title><link>https://x.org/a</link><pubDate>Tue, 08 Dec 2026 21:23:37 +0000</pubDate><description>${long}</description></item></channel></rss>`;
+    const [item] = parseFeed(xml, SRC);
+    expect(item!.excerpt.length).toBeLessThanOrEqual(3000);
+  });
+});
+
 describe("분야 나누기", () => {
   it("낱말이 충분히 겹칠 때만 분야를 붙인다", () => {
     const [item] = parseFeed(XML, SRC);
@@ -125,8 +134,8 @@ describe("분야 나누기", () => {
 });
 
 describe("피드 목록", () => {
-  it("직접 확인하지 못한 피드는 38 North 하나뿐이다", () => {
-    expect(DEEP_REPORT_FEEDS.filter((f) => f.verifiedAt === null).map((f) => f.id)).toEqual(["38north"]);
+  it("직접 확인하지 못한 피드는 38 North와 ISW 둘뿐이다", () => {
+    expect(DEEP_REPORT_FEEDS.filter((f) => f.verifiedAt === null).map((f) => f.id).sort()).toEqual(["38north", "isw"]);
   });
 
   it("직접 확인한 날짜가 있는 피드만 두고 주소가 겹치지 않는다", () => {

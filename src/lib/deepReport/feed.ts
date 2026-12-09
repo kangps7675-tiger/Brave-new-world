@@ -55,6 +55,8 @@ export function parseFeedDate(raw: string): string {
   return Number.isFinite(time) ? new Date(time).toISOString() : "";
 }
 
+const MAX_EXCERPT_CHARS = 3000;
+
 /** 요약 끝에 붙는 "더 읽기"·"~ appeared first on" 같은 군더더기 문장 */
 const BOILERPLATE = /(appeared first on|the post .{0,200}appeared|read more|continue reading|click here|subscribe|\[…\]|\[&#8230;\])/i;
 
@@ -81,6 +83,8 @@ export function parseFeed(xml: string, source: { id: string; label: string }): F
       const body = cleanExcerpt(tag(block, "content:encoded")).slice(0, 1500);
       if (body.length > excerpt.length) excerpt = body;
     }
+    // 전문을 통째로 싣는 피드(MERICS 등)가 있어, 인용 후보는 앞부분만 둔다
+    excerpt = excerpt.slice(0, MAX_EXCERPT_CHARS);
     out.push({ id: `${source.id}-${url}`, sourceId: source.id, source: source.label, title, url, at, excerpt });
   }
   return out;

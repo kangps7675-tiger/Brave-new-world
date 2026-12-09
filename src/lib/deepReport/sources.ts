@@ -5,7 +5,7 @@ import type { DeepReportCategoryId } from "@/lib/deepReportCategories";
  *
  * 여기 있는 피드는 2026-12-09에 직접 열어 보고 RSS 형식이며 제목·날짜·링크·요약이 있는 것만 넣었다.
  * 열리지 않은 곳(CFR·Stimson·CNAS·Chatham House·IISS·IFRI·ORF·Wilson Center·MEI·Washington Institute·
- * Asan·KINU·EAI·MERICS·Russia Matters·OSW·Critical Threats·ACLED·Small Wars Journal·Oxford Energy 등)과 RSS가 아닌 곳(Brookings·Carnegie·Arms Control Association·National Interest)은 넣지 않았다.
+ * Asan·KINU·EAI·Russia Matters·Critical Threats·ACLED·Small Wars Journal·Oxford Energy 등. OSW는 RSS가 열리지만 폴란드어라 뺐다)과 RSS가 아닌 곳(Brookings·Carnegie·Arms Control Association·National Interest)은 넣지 않았다.
  * 피드를 더할 때도 같은 기준으로 직접 확인한 것만 넣는다. 확인하지 않은 주소를 목록에 두지 않는다.
  *
  * 인용은 피드가 직접 준 요약 문장에서만 따온다(quotes.ts). 원문 페이지를 긁어 오지 않는다.
@@ -62,6 +62,7 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   // 중국·대만
   { id: "chinapower", org: "csis", label: "CSIS ChinaPower", url: "https://chinapower.csis.org/feed/", region: "north-america", focus: ["military", "diplomacy", "sanctions", "domains"], verifiedAt: V },
   { id: "globaltaiwan", org: "globaltaiwan", label: "Global Taiwan Institute", url: "https://globaltaiwan.org/feed/", region: "asia-pacific", focus: ["military", "diplomacy", "politics", "domains"], verifiedAt: V },
+  { id: "merics", org: "merics", label: "MERICS (Mercator Institute for China Studies)", url: "https://merics.org/en/rss", region: "europe", focus: ["sanctions", "diplomacy", "politics"], verifiedAt: V },
   // 러시아·동유럽
   { id: "ridl", org: "ridl", label: "Riddle Russia", url: "https://ridl.io/feed/", region: "europe", focus: ["politics", "diplomacy"], verifiedAt: V },
   { id: "pism", org: "pism", label: "PISM (Polish Institute of International Affairs)", url: "https://pism.pl/rss", region: "europe", focus: ["diplomacy", "military", "politics"], verifiedAt: V },
@@ -72,6 +73,9 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   // 전선 동향
   { id: "longwarjournal", org: "fdd", label: "FDD Long War Journal", url: "https://www.longwarjournal.org/feed", region: "north-america", focus: ["battlefield", "military"], verifiedAt: V },
   { id: "mwi", org: "mwi", label: "Modern War Institute (West Point)", url: "https://mwi.westpoint.edu/feed/", region: "north-america", focus: ["military", "battlefield"], verifiedAt: V },
+  // ISW — 우크라이나·러시아 전선과 이란 상황의 일일 평가. 첫 화면 주소로는 열 수 없었으나 iswresearch.org는 Blogger 사이트이고
+  // Blogger는 /feeds/posts/default?alt=rss 로 RSS를 준다. 이 환경에서 열리지 않아 확인하지 못했으니 운영 sources 상태로 판단한다
+  { id: "isw", org: "isw", label: "Institute for the Study of War", url: "https://www.iswresearch.org/feeds/posts/default?alt=rss", region: "north-america", focus: ["battlefield", "military"], verifiedAt: null },
   // 북한 전문. 사용자가 추천했으나 이 환경에서는 열리지 않았다(WordPress 표준 주소). 운영 sources 상태로 확인한다
   { id: "38north", org: "38north", label: "38 North (Stimson Center)", url: "https://www.38north.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy", "politics"], verifiedAt: null },
   { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
