@@ -26,6 +26,8 @@ const CAP_EXEMPT_KEYS = new Set<keyof LayerPrefs>([
   "showGscpiGauge",
   "showSesChip",
   "showLogisticsStress",
+  /** 레이어가 아니라 군사 항공기 안의 표시 필터 */
+  "showMilitaryAirCoreOnly",
   ...Object.values(CONFLICT_THEATER_PREF_KEY),
 ]);
 

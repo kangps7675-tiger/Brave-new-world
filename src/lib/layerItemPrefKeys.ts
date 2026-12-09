@@ -97,6 +97,8 @@ export const LAYER_ITEM_PREF_KEYS: Partial<Record<string, keyof LayerPrefs>> = {
   "missile-silo-fields": "showMissileSiloFields",
   "nuclear-stockpiles": "showNuclearStockpiles",
   "military-air": "showMilitaryActivity",
+  /** 레이어가 아니라 군사 항공기 안의 세부 필터 — 상한 계산·뉴스 인사이트에는 넣지 않는다 */
+  "military-air-core": "showMilitaryAirCoreOnly",
   "air-traffic": "showAirTraffic",
   intel: "showIntelHotspots",
   refugee: "showRefugeeCamps",
