@@ -67,6 +67,34 @@ describe("다각도 묶음", () => {
   });
 });
 
+describe("관계 없는 글 막기", () => {
+  const A = mk("csis", 1, "Houthi missile strikes disrupt Red Sea shipping and force rerouting", "Houthi missile strikes on commercial vessels in the Red Sea have forced shipping companies to reroute around Africa this quarter. Insurers have raised war risk premiums sharply.");
+  const B = mk("lowy", 1, "Houthi strikes and the Suez Canal revenue collapse in Egypt", "Houthi missile strikes on commercial vessels have collapsed Suez Canal revenue and pushed Egypt toward a currency crisis this quarter. Egyptian officials are negotiating with the IMF.");
+  const C = mk("rusi", 1, "Egypt currency crisis deepens as Suez Canal revenue collapses", "Egypt currency crisis deepens as Suez Canal revenue collapses and IMF negotiations stall in Cairo this quarter. Egyptian officials blame the shipping disruption for the shortfall.");
+
+  it("화제가 서서히 번지는 연결(A~B, B~C)로 서로 다른 사안을 한 묶음에 넣지 않는다", () => {
+    // A와 C는 서로 다른 사안(홍해 해운 vs 이집트 외환위기)이고 B만 둘 사이에 걸쳐 있다
+    expect(sameStory(A, B)).toBe(true);
+    expect(sameStory(B, C)).toBe(true);
+    expect(sameStory(A, C)).toBe(false);
+    expect(clusterItems([A, B, C], "domains")).toEqual([]);
+  });
+
+  it("묶음마다 왜 한 사안으로 묶였는지 핵심어를 돌려준다", () => {
+    const [c] = clusterItems(RED_SEA, "domains");
+    expect(c!.anchor.length).toBeGreaterThanOrEqual(2);
+    expect(c!.anchor).toContain("houthi");
+  });
+
+  it("사안과 상관없는 인용 문장은 같은 글이어도 붙이지 않는다", () => {
+    const off = mk("csis", 9, "Red Sea shipping attacks and Houthi missile strikes on commercial vessels", "Our annual gala will be held at the Ronald Reagan Building this spring with remarks from senior board members. Houthi missile strikes on commercial vessels in the Red Sea have forced shipping companies to reroute around Africa.");
+    const [c] = clusterItems([off, RED_SEA[1]!, RED_SEA[2]!], "domains");
+    const quotes = c!.members.find((m) => m.item.sourceId === "csis")!.citations.map((x) => x.quote);
+    expect(quotes.some((q) => q.includes("gala"))).toBe(false);
+    expect(quotes.some((q) => q.includes("Houthi"))).toBe(true);
+  });
+});
+
 describe("피드 메타", () => {
   it("분야는 모두 정의된 분야이고, 기관(org)마다 지역이 일정하다", () => {
     const ids = new Set(DEEP_REPORT_CATEGORIES.map((c) => c.id as string));

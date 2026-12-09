@@ -136,6 +136,7 @@ export async function GET(request: Request) {
           orgs: c.orgs,
           regions: c.regions,
           specialists: c.specialists,
+          anchor: c.anchor,
           members: c.members.map((m) => ({ source: m.item.source, title: m.item.title, url: m.item.url, at: m.item.at, citations: m.citations })),
         })),
         sources: cache.payload.sources,
