@@ -26,6 +26,8 @@ export const firmsFiresQuerySchema = z.object({
 
 export const adsbMilQuerySchema = z.object({
   max: z.coerce.number().int().min(1).max(3000).optional().default(400),
+  /** all=전체(기본, 하위 호환) · core=정찰·급유·수송·전투만 */
+  scope: z.enum(["all", "core"]).optional().default("all"),
   live: liveFlagSchema,
 });
 

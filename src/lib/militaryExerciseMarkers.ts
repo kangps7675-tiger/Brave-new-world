@@ -24,6 +24,9 @@ const KIND_ICON: Record<string, string> = {
   joint_patrol: "◆",
   readiness_drill: "△",
   named_exercise: "◎",
+  /** 공식 발표·보도로 확인된 훈련 (exerciseWatch.ts) */
+  official_statement: "◎",
+  news_reported: "•",
   other: "•",
 };
 

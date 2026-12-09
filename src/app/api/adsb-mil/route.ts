@@ -10,11 +10,44 @@ import {
   NO_STORE_HEADERS,
   publicCacheHeaders,
 } from "@/lib/httpCacheHeaders";
+import type { MilitaryAircraft } from "@/data/geoTypes";
+import {
+  countMilitaryRoles,
+  coreOperationalCount,
+  filterCoreOperationalAircraft,
+  withMilitaryRoles,
+} from "@/lib/milAircraftRole";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ADSB_CDN = publicCacheHeaders(CDN_CACHE.adsb);
+
+/**
+ * 기체 배열에 작전 묶음(role)을 붙이고 scope에 맞게 추린다.
+ * roleCounts는 거르기 전 전체 기준이라 "전체 302대 중 핵심 78대"를 그대로 보여 줄 수 있다.
+ */
+function shapeAircraft(
+  aircraft: MilitaryAircraft[],
+  opts: { max: number; scope: "all" | "core" },
+): {
+  aircraft: MilitaryAircraft[];
+  count: number;
+  roleCounts: ReturnType<typeof countMilitaryRoles>;
+  coreCount: number;
+  totalCount: number;
+} {
+  const tagged = withMilitaryRoles(aircraft);
+  const selected = opts.scope === "core" ? filterCoreOperationalAircraft(tagged) : tagged;
+  const limited = selected.slice(0, opts.max);
+  return {
+    aircraft: limited,
+    count: limited.length,
+    roleCounts: countMilitaryRoles(tagged),
+    coreCount: coreOperationalCount(tagged),
+    totalCount: tagged.length,
+  };
+}
 
 /** 지정학 — 군용기만 (D1 클라우드 로그 우선 → 라이브 → 데모) */
 export async function GET(request: Request) {
@@ -33,16 +66,22 @@ export async function GET(request: Request) {
     );
   }
   const max = parsed.data.max;
+  const scope = parsed.data.scope;
   const preferLive = Boolean(parsed.data.live);
 
   if (!preferLive) {
     const fromD1 = await readAdsbFromD1({ mode: "mil", max });
     if (fromD1 && fromD1.count > 0) {
+      const shaped = shapeAircraft(fromD1.aircraft, { max, scope });
       return NextResponse.json(
         {
           receivedAt: fromD1.receivedAt,
-          count: fromD1.count,
-          aircraft: fromD1.aircraft,
+          count: shaped.count,
+          aircraft: shaped.aircraft,
+          roleCounts: shaped.roleCounts,
+          coreCount: shaped.coreCount,
+          totalCount: shaped.totalCount,
+          scope,
           attribution: `ADS-B (via Cloudflare D1 cron warm) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
           source: "d1",
           provider: "d1",
@@ -54,11 +93,16 @@ export async function GET(request: Request) {
     }
     const fromWorker = await readAdsbFromIngestWorker({ mode: "mil", max });
     if (fromWorker && fromWorker.count > 0) {
+      const shaped = shapeAircraft(fromWorker.aircraft, { max, scope });
       return NextResponse.json(
         {
           receivedAt: fromWorker.receivedAt,
-          count: fromWorker.count,
-          aircraft: fromWorker.aircraft,
+          count: shaped.count,
+          aircraft: shaped.aircraft,
+          roleCounts: shaped.roleCounts,
+          coreCount: shaped.coreCount,
+          totalCount: shaped.totalCount,
+          scope,
           attribution: `ADS-B mil (via Cloudflare cron worker) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
           source: "ingest-worker",
           provider: "ingest-worker",
@@ -78,12 +122,17 @@ export async function GET(request: Request) {
         : mil.provider === "adsb.lol"
           ? "adsb.lol (ODbL)"
           : String(mil.provider ?? "ADS-B");
+    const shaped = shapeAircraft(mil.aircraft, { max, scope });
 
     return NextResponse.json(
       {
         receivedAt: new Date().toISOString(),
-        count: mil.aircraft.length,
-        aircraft: mil.aircraft,
+        count: shaped.count,
+        aircraft: shaped.aircraft,
+        roleCounts: shaped.roleCounts,
+        coreCount: shaped.coreCount,
+        totalCount: shaped.totalCount,
+        scope,
         attribution: `${liveAttr} · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
         provider: mil.provider,
         source: "live",
@@ -94,11 +143,16 @@ export async function GET(request: Request) {
   }
 
   const demo = demoMilAircraft().slice(0, max);
+  const shaped = shapeAircraft(demo, { max, scope });
   return NextResponse.json(
     {
       receivedAt: new Date().toISOString(),
-      count: demo.length,
-      aircraft: demo,
+      count: shaped.count,
+      aircraft: shaped.aircraft,
+      roleCounts: shaped.roleCounts,
+      coreCount: shaped.coreCount,
+      totalCount: shaped.totalCount,
+      scope,
       attribution: `ADS-B mil demo · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
       source: "demo",
       provider: "demo",
