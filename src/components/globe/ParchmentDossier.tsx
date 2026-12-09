@@ -719,7 +719,9 @@ export function ParchmentDossier({
 
   return (
     <article
-      className="flex h-full min-h-0 flex-col"
+      // 폰(sm 미만)에서는 머리말·본문·바닥이 한 장으로 같이 스크롤된다. 머리말(약 330px)과 바닥(약 130px)을
+      // 고정하면 664px 화면에서 본문 칸이 200px밖에 안 남는다(2026-12-10 폰 점검).
+      className="flex h-full min-h-0 flex-col max-sm:overflow-y-auto"
       style={{ background: PAPER, color: INK }}
       data-parchment-dossier
       data-parchment-wide={wide ? "1" : undefined}
@@ -864,7 +866,7 @@ export function ParchmentDossier({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible">
         <div className={`pb-4 ${wide ? "px-4 pt-1 sm:px-8" : "px-4 pt-1"}`}>
           <div
             className={
