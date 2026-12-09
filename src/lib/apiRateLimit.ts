@@ -28,6 +28,8 @@ export const RATE_PRESETS = {
   stock: { key: "stock", limit: 40, windowMs: 60_000 },
   /** 심층 보고서 연구기관 RSS 근거 — 서버 캐시(30분)가 1차 방어 */
   deepReportSources: { key: "deep-report-sources", limit: 20, windowMs: 60_000 },
+  /** 사건 파일 아래 「더 읽을거리」 — 서버 캐시(30분)가 1차 방어, 계산은 메모리 안 */
+  dossierReading: { key: "dossier-reading", limit: 30, windowMs: 60_000 },
   /** 초단위 선물 SPIKE 폴링 (~1req/s) */
   stockFuturesLive: { key: "stock-futures-live", limit: 120, windowMs: 60_000 },
   stockReaction: { key: "stock-reaction", limit: 30, windowMs: 60_000 },
