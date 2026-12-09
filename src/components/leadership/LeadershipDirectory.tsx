@@ -675,6 +675,7 @@ export function LeadershipDirectory() {
           expert={selectedExpert}
           mentions={selectedMentions}
           mentionsById={mentionById}
+          feedState={loading ? "loading" : failed ? "failed" : "ok"}
           onSelect={openPerson}
           onClose={closePanel}
         />

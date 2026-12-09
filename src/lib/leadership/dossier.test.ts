@@ -83,6 +83,22 @@ describe("인물 정밀 보고서", () => {
     expect(dossier.unverified.some((row) => row.ko.includes("받지 못해"))).toBe(true);
   });
 
+  it("속보를 못 받았으면 언급이 없다고 단정하지 않는다", () => {
+    const dossier = buildPersonDossier({
+      leader,
+      mentions: null,
+      leaders: LEADERS,
+      signals: null,
+      signalState: "failed",
+      feedState: "failed",
+      now,
+    });
+    const text = dossier.headline.map((row) => row.ko).join(" ");
+    expect(text).toContain("받지 못해");
+    expect(text).not.toContain("잡히지 않았다");
+    expect(dossier.unverified.some((row) => row.ko.includes("받지 못해"))).toBe(true);
+  });
+
   it("30일 밖 언급은 대조표에 넣지 않는다", () => {
     const dossier = buildPersonDossier({
       leader,
