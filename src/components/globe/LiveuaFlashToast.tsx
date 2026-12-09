@@ -2,6 +2,7 @@
 
 import type { EventCallout } from "@/lib/eventCallout";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { flashVerdictLabel } from "@/lib/news/flashVerdict";
 import { zc } from "@/lib/uiStack";
 
 type Props = {
@@ -32,6 +33,10 @@ export function LiveuaFlashToast({ lang, event, onDismiss }: Props) {
       <p className="text-micro uppercase tracking-wide text-amber-200/70">
         {lang === "en" ? "Breaking" : "새 속보"}
         {event.meta ? ` · ${event.meta}` : ""}
+      </p>
+      {/* 막 들어온 속보가 확인된 사실처럼 읽히지 않게 판정 이름을 함께 단다. 판정이 없으면 「확인 중」 */}
+      <p className="mt-0.5 text-micro text-amber-100/80" data-breaking-toast-verdict>
+        {event.status ? flashVerdictLabel(event.status, lang === "en" ? "en" : "ko") : lang === "en" ? "Checking" : "확인 중"}
       </p>
       <p className="mt-0.5 line-clamp-2 text-meta text-amber-50">{event.title}</p>
       <p className="mt-0.5 text-micro text-amber-200/55">{lang === "en" ? "Tap to dismiss" : "눌러서 닫기"}</p>
