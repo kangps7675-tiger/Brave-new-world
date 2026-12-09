@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { badgeOf } from "@/lib/leadership/trends";
 import { COUNTRIES, LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS } from "@/data/leadership";
 import { dateLabel, timeAgo } from "@/lib/leadership/feed";
+import type { LatestState } from "@/lib/leadership/latestNews";
 import { CONTRAST_DAYS, shortDay, buildPersonDossier, COUNTERPART_COUNTRY } from "@/lib/leadership/dossier";
 import { leaderPanelHref } from "@/lib/leadership/leaderIndex";
 import type { ExpertVoice, Leader, LeaderMentions } from "@/lib/leadership/types";
@@ -67,6 +68,7 @@ export function PersonPanel({
   mentionsById,
   reports,
   feedState,
+  latest,
   onSelect,
   onClose,
 }: {
@@ -81,6 +83,8 @@ export function PersonPanel({
   reports?: LeaderReports | null;
   /** 속보·공식문서 수신 상태. 못 받았으면 "없다"고 단정하지 않는다 */
   feedState?: "loading" | "ok" | "failed";
+  /** 이름으로 따로 찾은 가장 최근 발언·동향(기간 제한 없음). 속보 풀이 좁아 비는 칸을 채운다 */
+  latest?: LatestState | null;
   /** 칸을 닫지 않고 다른 사람의 보고서로 넘어간다. 없으면 새 화면으로 연다 */
   onSelect?: (leaderId: string) => void;
   onClose: () => void;
@@ -187,11 +191,18 @@ export function PersonPanel({
               <section className={styles.dossierBlock} aria-labelledby="dossier-contrast-title" data-dossier-records>
                 <h3 id="dossier-contrast-title" className={styles.dossierHead}>
                   {pick(lang, "발언 / 동향 / 문서", "Statements / Activity / Documents")}
-                  <span className={styles.dossierHeadNote}>{pick(lang, `최근 ${CONTRAST_DAYS}일`, `Last ${CONTRAST_DAYS} days`)}</span>
+                  <span className={styles.dossierHeadNote}>
+                    {pick(lang, `발언·동향은 가장 최근, 문서는 최근 ${CONTRAST_DAYS}일`, `Latest statement and activity; documents from the last ${CONTRAST_DAYS} days`)}
+                  </span>
                 </h3>
                 <div className={styles.contrastCols}>
                   {RECORD_COLUMNS.map((column) => {
-                    const rows = dossier.records[column.kind];
+                    const found = column.kind === "document" ? null : (latest?.[column.kind] ?? null);
+                    // 이름으로 찾은 가장 최근 기사를 맨 위에 두고, 속보에서 잡힌 같은 기사는 겹치지 않게 뺀다
+                    const rows = found
+                      ? [found, ...dossier.records[column.kind].filter((row) => row.url !== found.url)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+                      : dossier.records[column.kind];
+                    const searchState = column.kind === "document" ? null : (latest?.state ?? null);
                     return (
                       <div key={column.kind} className={styles.contrastCol} data-record-kind={column.kind}>
                         <span className={styles.contrastLabel}>{pick(lang, column.ko, column.en)}</span>
@@ -212,11 +223,23 @@ export function PersonPanel({
                           </ul>
                         ) : (
                           <p className={styles.contrastEmpty}>
-                            {feedState === "failed"
-                              ? pick(lang, "속보·문서를 받지 못해 확인하지 못했다.", "News and documents did not load.")
-                              : feedState === "loading"
-                                ? pick(lang, "속보·문서를 받는 중이다.", "Loading news and documents.")
-                                : pick(lang, column.emptyKo, column.emptyEn)}
+                            {searchState === "loading" || feedState === "loading"
+                              ? pick(lang, "이름으로 뉴스를 찾는 중이다.", "Searching news by name.")
+                              : searchState === "failed" && feedState === "failed"
+                                ? pick(lang, "뉴스를 받지 못해 확인하지 못했다.", "News did not load.")
+                                : searchState === "ok"
+                                  ? pick(
+                                      lang,
+                                      column.kind === "statement"
+                                        ? "이름으로 찾은 뉴스 가운데 이 사람이 직접 말한 것으로 확인되는 기사를 찾지 못했다."
+                                        : "이름으로 찾은 뉴스 가운데 이 사람의 행동으로 확인되는 기사를 찾지 못했다.",
+                                      column.kind === "statement"
+                                        ? "No article found by name where this person is the one speaking."
+                                        : "No article found by name where this person is the one acting.",
+                                    )
+                                  : feedState === "failed"
+                                    ? pick(lang, "속보·문서를 받지 못해 확인하지 못했다.", "News and documents did not load.")
+                                    : pick(lang, column.emptyKo, column.emptyEn)}
                           </p>
                         )}
                       </div>

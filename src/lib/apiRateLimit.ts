@@ -23,6 +23,7 @@ export const RATE_PRESETS = {
   /** 사건 파일 천층 진동 — 서버 캐시(10분)가 1차 방어, 이 한도는 남용 방지용 */
   /** 인물 조직도 동향 보고서 — 서버 캐시(30분)가 1차 방어 */
   leadershipReports: { key: "leadership-reports", limit: 20, windowMs: 60_000 },
+  leadershipLatest: { key: "leadership-latest", limit: 40, windowMs: 60_000 },
   usgsQuakes: { key: "usgs-quakes", limit: 20, windowMs: 60_000 },
   stock: { key: "stock", limit: 40, windowMs: 60_000 },
   /** 초단위 선물 SPIKE 폴링 (~1req/s) */
