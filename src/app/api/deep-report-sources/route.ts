@@ -7,6 +7,7 @@ import { clusterItems, type Cluster } from "@/lib/deepReport/cluster";
 import { cleanExcerpt, parseFeed, type FeedItem } from "@/lib/deepReport/feed";
 import { parseArticleMeta, parseListing, toFeedItem } from "@/lib/deepReport/html";
 import { extractQuotes, toCitation, verifyQuote, type Citation } from "@/lib/deepReport/quotes";
+import { fetchText } from "@/lib/deepReport/http";
 import { DEEP_REPORT_FEEDS } from "@/lib/deepReport/sources";
 
 export const runtime = "nodejs";
@@ -25,11 +26,9 @@ export const maxDuration = 60;
  * GET /api/deep-report-sources?category=nuclear,diplomacy&days=14
  * GET /api/deep-report-sources?category=nuclear&cluster=1&minOrgs=3 — 같은 사안을 서로 다른 기관 minOrgs곳 이상이 다룬 묶음(다각도 인용용)
  */
-const FETCH_TIMEOUT_MS = 20_000;
 const CACHE_TTL_MS = 30 * 60_000;
 const DEFAULT_DAYS = 14;
 const MAX_DAYS = 60;
-const USER_AGENT = "StraitDesk/1.0 (+https://conflict-view.vercel.app; research feed excerpts with attribution)";
 
 type SourceStatus = { id: string; ok: boolean; count: number; error?: string };
 type Row = {
@@ -48,22 +47,6 @@ let rawItems: FeedItem[] = [];
 let cache: { at: number; payload: Payload } | null = null;
 
 const ARTICLE_CONCURRENCY = 3;
-
-async function fetchText(url: string): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "text/html,application/xhtml+xml,application/rss+xml,application/xml", "User-Agent": USER_AGENT },
-      signal: controller.signal,
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`http_${res.status}`);
-    return await res.text();
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** RSS가 없는 사이트 — 목록 페이지에서 글을 찾고, 글마다 머리말의 요약만 읽는다 */
 async function loadHtmlFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<FeedItem[]> {

@@ -31,7 +31,7 @@ function squash(text: string): string {
 }
 
 /** 요약 글에서 그대로 따올 만한 문장. 너무 짧거나 길거나, 말줄임으로 끊긴 문장은 뺀다 */
-export function extractQuotes(item: FeedItem, max = QUOTES_PER_ITEM): string[] {
+export function extractQuotes(item: Pick<FeedItem, "excerpt">, max = QUOTES_PER_ITEM): string[] {
   const sentences = item.excerpt.split(/(?<=[.!?])\s+(?=[A-Z“"‘'])/);
   const picked: string[] = [];
   for (const sentence of sentences) {
