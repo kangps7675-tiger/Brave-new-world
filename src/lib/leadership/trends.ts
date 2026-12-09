@@ -173,29 +173,31 @@ export function buildLeaderMentions(
       mentions: kept,
       newsCount: news,
       docCount: docs,
+      reportCount: 0,
       score,
       latestAt: kept[0]?.item.at ?? null,
     };
   });
 }
 
+/** 기관 카드마다 그 기관이 낸 보고서를 묶는다. 이름·직책 검색이 아니라 낸 곳(sourceId)으로만 묶는다 */
 export function buildExpertMentions(
   experts: readonly ExpertVoice[],
   items: readonly LeadershipFeedItem[],
   now: number,
 ): LeaderMentions[] {
   return experts.map((expert) => {
-    const mentions: LeaderMention[] = [];
-    for (const item of items) {
-      if (matchExperts(textOf(item, true), [expert]).length > 0) mentions.push({ item, via: "name" });
-    }
+    const mentions: LeaderMention[] = items
+      .filter((item) => item.kind === "report" && item.sourceId === expert.id)
+      .map((item) => ({ item, via: "name" as const }));
     mentions.sort((a, b) => Date.parse(b.item.at) - Date.parse(a.item.at));
     const kept = mentions.slice(0, 12);
     return {
       leaderId: expert.id,
       mentions: kept,
-      newsCount: kept.filter((m) => m.item.kind === "news").length,
-      docCount: kept.filter((m) => m.item.kind === "doc").length,
+      newsCount: 0,
+      docCount: 0,
+      reportCount: kept.length,
       score: kept.reduce((sum, m) => sum + recencyScore(m.item.at, now), 0),
       latestAt: kept[0]?.item.at ?? null,
     };

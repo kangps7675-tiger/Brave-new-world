@@ -124,7 +124,7 @@ export type CountryProfile = {
 /** 속보·공식문서 한 건 */
 export type LeadershipFeedItem = {
   id: string;
-  kind: "news" | "doc";
+  kind: "news" | "doc" | "report";
   title: string;
   url: string;
   source: string;
@@ -136,6 +136,8 @@ export type LeadershipFeedItem = {
   issuerId?: string;
   /** 공식 문서일 때 종류(성명·팩트시트·발언 기록 등) */
   docKind?: string;
+  /** 연구기관 보고서일 때 그 기관 카드의 id */
+  sourceId?: string;
 };
 
 /** 이 사람을 왜 붙였는지. 이름으로 찾았으면 name, 직책으로 찾았으면 post */
@@ -151,6 +153,8 @@ export type LeaderMentions = {
   mentions: LeaderMention[];
   newsCount: number;
   docCount: number;
+  /** 연구기관 보고서 수. 기관 카드에서만 센다 */
+  reportCount: number;
   /** 최근성 가중치 합. 순위를 매기는 데만 쓴다 */
   score: number;
   latestAt: string | null;
