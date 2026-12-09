@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { COUNTRIES, COUNTRY_ORDER, EXPERT_VOICES, LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS, REGIONS } from "@/data/leadership";
 import { dateLabel, docsToFeedItems, newsToFeedItems, reportsToFeedItems, timeAgo } from "@/lib/leadership/feed";
+import type { LatestState } from "@/lib/leadership/latestNews";
 import { reportsForLeader } from "@/lib/leadership/reportMatch";
 import type { ReportRow } from "@/lib/leadership/reportParse";
 import {
@@ -126,6 +127,8 @@ export function LeadershipDirectory() {
   const [reports, setReports] = useState<ReportsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  /** 인물마다 이름으로 따로 찾은 가장 최근 발언·동향(기간 제한 없음) */
+  const [latestById, setLatestById] = useState<Record<string, LatestState>>({});
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -162,6 +165,17 @@ export function LeadershipDirectory() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
+
+  useEffect(() => {
+    if (!selected || !LEADERS.some((l) => l.id === selected) || latestById[selected]) return;
+    const id = selected;
+    setLatestById((prev) => ({ ...prev, [id]: { state: "loading", statement: null, activity: null } }));
+    fetch(`/api/leadership-latest?id=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<LatestState>) : Promise.reject(new Error(String(r.status)))))
+      .then((value) => setLatestById((prev) => ({ ...prev, [id]: value })))
+      // 못 받은 결과는 남기지 않아 칸을 다시 열면 다시 시도한다
+      .catch(() => setLatestById((prev) => ({ ...prev, [id]: { state: "failed", statement: null, activity: null } })));
+  }, [selected, latestById]);
 
   /**
    * `?leader=trump` — 하단 뉴스 창의 인물 뱃지와 인사 교체 줄이 이 주소로 들어온다.
@@ -697,6 +711,7 @@ export function LeadershipDirectory() {
           mentionsById={mentionById}
           reports={selectedLeader ? reportsForLeader(selectedLeader, reportItems) : null}
           feedState={loading ? "loading" : failed ? "failed" : "ok"}
+          latest={selected ? (latestById[selected] ?? null) : null}
           onSelect={openPerson}
           onClose={closePanel}
         />
