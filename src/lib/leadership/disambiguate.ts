@@ -11,8 +11,11 @@
  *
  * 같은 이름의 연예인·운동선수와도 구별한다. 두 가지를 쓴다.
  *  1. 제목에 연예·스포츠 낱말이 있으면 어느 인물의 이름으로도 읽지 않는다.
- *  2. 모든 나라 인사의 짧은 한글 이름(2~4글자)은 제목에 직책·기관·정부 낱말이 함께 있을 때만 읽는다.
- *     한글 이름은 흔해서 「이름만 있는 제목」은 누구인지 알 수 없다. 국가원수(0줄)는 이름이 널리 알려져 이 조건을 두지 않는다.
+ *  2. 한국 인사의 짧은 한글 이름(2~4글자)은 제목에 직책·기관·정부 낱말이 함께 있을 때만 읽는다.
+ *     한국 이름은 흔해서 「조현」만 적힌 제목이 배우·가수 조현인지 외교부 장관 조현인지 알 수 없다.
+ *     국가원수(0줄)는 이름이 널리 알려져 이 조건을 두지 않는다.
+ *     외국 인사의 한글 표기(루비오·푸틴·네타냐후)는 그 자체로 그 사람을 가리키므로 직책을 요구하지 않는다.
+ *     여기에 조건을 걸면 「루비오, 브뤼셀에서 회동」 같은 정상 속보까지 사라진다.
  */
 import { LEADERS } from "@/data/leadership";
 import type { Leader } from "./types";
@@ -45,6 +48,8 @@ export function aliasAllowed(leaderId: string, alias: string, haystack: string):
   if (NAMESAKE_NOISE.test(haystack)) return false;
   const leader = BY_ID.get(leaderId);
   if (!leader || leader.tier === 0) return true;
+  // 한국 이름만 흔한 한국 이름(연예인·일반인)과 겹친다. 외국 인사의 한글 표기는 그 자체로 식별된다
+  if (leader.country !== "kr") return true;
   if (!isShortHangulName(alias)) return true;
   return hasOfficialContext(haystack, leader);
 }

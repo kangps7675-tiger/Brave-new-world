@@ -36,7 +36,7 @@ export function koreanQuery(leader: Leader): string {
   const name = `"${leader.nameKo}"`;
   if (leader.country === "cn") return `${name} 중국`;
   if (leader.country === "jp") return `${name} 일본`;
-  if (leader.titleKo && leader.country !== "cn") return `${name} ${leader.titleKo}`;
+  if (leader.titleKo) return `${name} ${leader.titleKo}`;
   return name;
 }
 

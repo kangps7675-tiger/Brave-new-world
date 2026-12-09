@@ -128,6 +128,12 @@ describe("동명이인 연예인·선수와 구별", () => {
     expect(matchLeaderText("조현 외교부 장관, 한미 외교장관회담서 \"공조 강화\"", cho)).toBe("name");
     expect(classifyHeadline("조현 장관 \"한미 공조 강화해야\"", cho)).toBe("statement");
   });
+
+  it("외국 인사의 한글 이름은 직책 없이도 그 사람으로 읽는다", () => {
+    const rubio = LEADERS.find((l) => l.id === "rubio")!;
+    expect(matchLeaderText("루비오, 브뤼셀에서 동맹국과 회동", rubio)).toBe("name");
+    expect(classifyHeadline("루비오, 브뤼셀에서 회동", rubio)).toBe("activity");
+  });
 });
 
 describe("모든 나라 관리 발언·동향에서 국내 정치 소식 제외", () => {
