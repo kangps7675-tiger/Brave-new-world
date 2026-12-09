@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { badgeOf } from "@/lib/leadership/trends";
 import { COUNTRIES, LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS } from "@/data/leadership";
@@ -43,6 +42,7 @@ export function PersonPanel({
   expert,
   mentions,
   mentionsById,
+  onSelect,
   onClose,
 }: {
   lang: "ko" | "en";
@@ -52,6 +52,8 @@ export function PersonPanel({
   mentions: LeaderMentions | null;
   /** 상대국 카운터파트가 마지막으로 언급된 시각을 붙이는 데 쓴다 */
   mentionsById?: Map<string, LeaderMentions>;
+  /** 칸을 닫지 않고 다른 사람의 보고서로 넘어간다. 없으면 새 화면으로 연다 */
+  onSelect?: (leaderId: string) => void;
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -249,9 +251,18 @@ export function PersonPanel({
                   <p className={styles.linkRow}>
                     <span className={styles.linkLabel}>{pick(lang, "같은 나라", "Same country")}</span>
                     {dossier.peers.map((peer) => (
-                      <Link key={peer.id} href={leaderPanelHref(peer.id)} className={styles.personChip}>
+                      <a
+                        key={peer.id}
+                        href={leaderPanelHref(peer.id)}
+                        className={styles.personChip}
+                        onClick={(event) => {
+                          if (!onSelect || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                          event.preventDefault();
+                          onSelect(peer.id);
+                        }}
+                      >
                         {lang === "ko" ? peer.nameKo : peer.nameEn}
-                      </Link>
+                      </a>
                     ))}
                   </p>
                 ) : null}
@@ -261,10 +272,19 @@ export function PersonPanel({
                     {dossier.counterpart.leaders.map((row) => {
                       const latestAt = dossier.counterpart?.latest.get(row.id) ?? null;
                       return (
-                        <Link key={row.id} href={leaderPanelHref(row.id)} className={styles.personChip}>
+                        <a
+                          key={row.id}
+                          href={leaderPanelHref(row.id)}
+                          className={styles.personChip}
+                          onClick={(event) => {
+                            if (!onSelect || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                            event.preventDefault();
+                            onSelect(row.id);
+                          }}
+                        >
                           {lang === "ko" ? row.nameKo : row.nameEn}
                           {latestAt ? <span className={styles.chipMeta}>{timeAgo(latestAt, lang, now)}</span> : null}
-                        </Link>
+                        </a>
                       );
                     })}
                     <span className={styles.counterpartNote}>

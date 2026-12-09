@@ -69,6 +69,26 @@ describe("인물 칸", () => {
     expect(html).toContain("최근 언급");
   });
 
+  it("정밀 보고서 네 칸과 연결 인물 주소를 그린다", () => {
+    const leader = LEADERS.find((l) => l.id === "rubio")!;
+    const html = renderToStaticMarkup(
+      createElement(PersonPanel, {
+        lang: "ko",
+        now: Date.parse("2026-12-09T09:00:00Z"),
+        leader,
+        expert: null,
+        mentions: null,
+        onClose: () => {},
+      }),
+    );
+    expect(html).toContain("핵심 요약");
+    expect(html).toContain("말과 행동 대조");
+    expect(html).toContain("직전 인사 대비");
+    expect(html).toContain("연결 인물");
+    expect(html).toContain('href="/leadership?leader=trump"');
+    expect(html).toContain("미확인");
+  });
+
   it("영어 화면에는 한글이 새지 않는다", () => {
     const leader = LEADERS.find((l) => l.id === "clayton")!;
     const html = renderToStaticMarkup(

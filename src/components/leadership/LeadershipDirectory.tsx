@@ -169,6 +169,27 @@ export function LeadershipDirectory() {
     setSelected(id);
   }, []);
 
+  /**
+   * 칸 안에서 연결 인물을 누르면 그 사람으로 갈아 끼운다.
+   * 화면을 새로 열지 않고, 주소도 같이 맞춰 새로고침해도 같은 사람이 열리게 둔다.
+   */
+  const openPerson = useCallback((id: string) => {
+    setSelected(id);
+    const leader = LEADERS.find((l) => l.id === id);
+    if (leader) {
+      setRegion("all");
+      setCountry(leader.country);
+    }
+    if (typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("leader", id);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // 주소를 고치지 못해도 칸은 바뀐다
+    }
+  }, []);
+
   /** 칸을 닫으면 주소에 남은 `leader`도 지운다 — 새로고침해도 다시 열리지 않게 */
   const closePanel = useCallback(() => {
     setSelected(null);
@@ -654,6 +675,7 @@ export function LeadershipDirectory() {
           expert={selectedExpert}
           mentions={selectedMentions}
           mentionsById={mentionById}
+          onSelect={openPerson}
           onClose={closePanel}
         />
       ) : null}
