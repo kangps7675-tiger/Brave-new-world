@@ -20,13 +20,14 @@ type Tab = "live" | "monthly" | "drone";
 type MonthlyPayload = {
   available: boolean;
   reason?: string;
-  source?: { dataset: string; version: string; from: string; to: string };
+  source?: { dataset: string; versions?: string[]; version?: string; from: string; to: string };
   months?: MonthStat[];
   peakMonth?: MonthStat | null;
   totals?: { events: number; deaths: number };
   latestMonth?: string | null;
   topCountries?: CountryStat[];
   partial?: boolean;
+  failedMonths?: string[];
   fetchedAt?: string;
 };
 
@@ -523,8 +524,9 @@ function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null })
   }
 
   const months = data.months ?? [];
-  const latest = months[months.length - 1];
+  const latest = [...months].reverse().find((m) => m.covered) ?? months[months.length - 1];
   const labels = months.map((m) => m.month);
+  const missing = data.failedMonths?.length ?? 0;
   return (
     <div>
       <div className="grid grid-cols-3 gap-x-1 border-b border-amber-600/15 px-2 py-1.5">
@@ -556,7 +558,7 @@ function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null })
           {
             key: "deaths",
             label: en ? "Deaths" : "사망자",
-            values: months.map((m) => m.deaths),
+            values: months.map((m) => (m.covered ? m.deaths : null)),
             fill: true,
           },
         ]}
@@ -588,8 +590,8 @@ function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null })
       />
 
       <footer className={`border-t ${DESK_HAIRLINE} px-2 py-1 text-micro text-amber-200/40`}>
-        {`${data.source?.dataset ?? "UCDP"} ${data.source?.version ?? ""} · ${
-          data.latestMonth ?? ""
+        {`UCDP GED · ${data.source?.from ?? ""}~${data.source?.to ?? ""}${
+          missing > 0 ? (en ? ` · ${missing} month(s) missing` : ` · ${missing}개월 누락`) : ""
         }${data.partial ? (en ? " · partial" : " · 일부만") : ""}`}
       </footer>
     </div>

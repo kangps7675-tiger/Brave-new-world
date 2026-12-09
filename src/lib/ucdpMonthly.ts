@@ -8,10 +8,10 @@
  * 네트워크는 라우트가 맡고, 여기서는 응답 파싱과 월 집계만 한다.
  */
 
-import { UCDP_API_URL, UCDP_DATASET_VERSION } from "@/lib/ucdp";
+import { UCDP_DATASET_VERSION } from "@/lib/ucdp";
 
-/** UCDP GED Candidate — 매달 갱신되는 최신 후보판. 실데이터 최근 몇 달은 이쪽에만 있다. */
-export const UCDP_CANDIDATE_VERSION = "26.0.10";
+/** 확정판 GED가 닫혀 있는 마지막 날 — 이 뒤의 달은 후보판(Candidate)에만 있다. */
+export const UCDP_FINAL_LAST_MONTH = "2025-12";
 
 export type GedEvent = {
   id: number | null;
@@ -29,10 +29,13 @@ export type GedPage = {
   totalCount: number | null;
 };
 
+export const UCDP_GED_BASE = "https://ucdpapi.pcr.uu.se/api/gedevents";
+
 export function ucdpGedUrl(version: string, params: Record<string, string>): string {
-  const base = UCDP_API_URL.replace(/\/gedevents\/[^/]+$/, `/gedevents/${version}`);
   const qs = new URLSearchParams(params).toString();
-  return qs ? `${base}?${qs}` : base;
+  return qs
+    ? `${UCDP_GED_BASE}/${version}?${qs}`
+    : `${UCDP_GED_BASE}/${version}`;
 }
 
 /** YYYY-MM-DD → YYYY-MM */
@@ -53,7 +56,7 @@ function numOrNull(v: unknown): number | null {
 
 /**
  * GED 응답 한 페이지 파싱. 형식이 어긋난 항목은 건너뛴다.
- * 월은 date_start 기준(없으면 date_end). UCDP 코드북의 사건 발생일 정의와 같다.
+ * 월은 date_start 기준(없으면 date_end).
  */
 export function parseGedPage(payload: unknown): GedPage {
   if (!payload || typeof payload !== "object") {
@@ -95,6 +98,8 @@ export type MonthStat = {
   month: string;
   events: number;
   deaths: number;
+  /** 이 달 자료를 실제로 받았는지 (false면 0이 아니라 '모름') */
+  covered: boolean;
 };
 
 export type CountryStat = {
@@ -105,13 +110,11 @@ export type CountryStat = {
 
 export type GedMonthly = {
   months: MonthStat[];
-  /** 창 안에서 사건이 가장 많은 달 */
   peakMonth: MonthStat | null;
   totals: { events: number; deaths: number };
-  /** 마지막으로 집계가 끝난 달의 국가별 순위 */
+  /** 자료가 있는 마지막 달 */
   latestMonth: string | null;
   topCountries: CountryStat[];
-  /** 월별로 사건을 세는 데 쓰인 사건 수 */
   eventCount: number;
 };
 
@@ -121,39 +124,84 @@ export function monthRange(endMonth: string, months: number): string[] {
   const out: string[] = [];
   for (let i = months - 1; i >= 0; i -= 1) {
     const idx = y * 12 + (m - 1) - i;
-    const year = Math.floor(idx / 12);
-    const month = (idx % 12) + 1;
-    out.push(`${year}-${String(month).padStart(2, "0")}`);
+    out.push(`${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`);
   }
   return out;
 }
 
+/** YYYY-MM 기준 이전/다음 달 */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const idx = y * 12 + (m - 1) + delta;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+}
+
+export function monthStart(month: string): string {
+  return `${month}-01`;
+}
+
+export function monthEnd(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${month}-${String(last).padStart(2, "0")}`;
+}
+
 /**
- * 월 집계. `endMonth`(마지막 집계 대상 달)까지 `months`개 달을 채운다.
- * 사건이 없는 달은 0으로 채우지 않고 available=false로 남긴다 — 자료 없음과
- * 실제 0건을 화면에서 구분하기 위해서다.
+ * 그 달을 담고 있는 UCDP GED 버전.
+ *  - 확정판(26.1)이 닫힌 달: 확정판
+ *  - 그 뒤: 후보판 월간 배포 `YY.0.M` (예: 2026-10 → 26.0.10)
  */
+export function gedVersionForMonth(month: string): { version: string; dataset: string } {
+  if (month <= UCDP_FINAL_LAST_MONTH) {
+    return { version: UCDP_DATASET_VERSION, dataset: "UCDP GED" };
+  }
+  const [y, m] = month.split("-");
+  return { version: `${y.slice(2)}.0.${Number(m)}`, dataset: "UCDP GED Candidate" };
+}
+
+/**
+ * 오늘 기준으로 받을 수 있는 마지막 달.
+ * 후보판 월간 배포는 다음 달 21일에 나오므로, 21일 전에는 두 달 전까지가 최신이다.
+ * (예: 2026-12-09 → 2026-10)
+ */
+export function latestPublishedMonth(todayIso: string): string {
+  const [y, m, d] = todayIso.split("-").map(Number);
+  const thisMonth = `${y}-${String(m).padStart(2, "0")}`;
+  const prev = shiftMonth(thisMonth, -1);
+  return d >= 21 ? prev : shiftMonth(prev, -1);
+}
+
 export function aggregateGedMonthly(args: {
   events: GedEvent[];
-  months: number;
-  /** YYYY-MM */
-  endMonth: string;
-  /** 국가별 순위 상위 몇 개 */
+  months: string[];
+  coveredMonths: Set<string>;
   topN?: number;
 }): GedMonthly {
-  const range = monthRange(args.endMonth, args.months);
-  const wanted = new Set(range);
   const byMonth = new Map<string, MonthStat>();
   const byCountry = new Map<string, CountryStat>();
+  const latestCovered = [...args.coveredMonths]
+    .filter((m) => args.months.includes(m))
+    .sort()
+    .at(-1) ?? null;
+  const seen = new Set<string>();
 
   for (const ev of args.events) {
-    if (!ev.month || !wanted.has(ev.month)) continue;
-    const bucket = byMonth.get(ev.month) ?? { month: ev.month, events: 0, deaths: 0 };
+    if (!ev.month || !args.coveredMonths.has(ev.month)) continue;
+    const key = ev.id != null ? `id:${ev.id}` : `${ev.month}|${ev.day}|${ev.deaths}|${ev.country}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const bucket = byMonth.get(ev.month) ?? {
+      month: ev.month,
+      events: 0,
+      deaths: 0,
+      covered: true,
+    };
     bucket.events += 1;
     bucket.deaths += ev.deaths;
     byMonth.set(ev.month, bucket);
 
-    if (ev.month === args.endMonth) {
+    if (latestCovered && ev.month === latestCovered) {
       const name = ev.country || "(미상)";
       const c = byCountry.get(name) ?? { country: name, events: 0, deaths: 0 };
       c.events += 1;
@@ -162,14 +210,21 @@ export function aggregateGedMonthly(args: {
     }
   }
 
-  const months = range.map(
-    (month) => byMonth.get(month) ?? { month, events: 0, deaths: 0 },
+  const months: MonthStat[] = args.months.map(
+    (month) =>
+      byMonth.get(month) ?? {
+        month,
+        events: 0,
+        deaths: 0,
+        covered: args.coveredMonths.has(month),
+      },
   );
-  const totals = months.reduce(
+  const covered = months.filter((m) => m.covered);
+  const totals = covered.reduce(
     (acc, m) => ({ events: acc.events + m.events, deaths: acc.deaths + m.deaths }),
     { events: 0, deaths: 0 },
   );
-  const peakMonth = months.reduce<MonthStat | null>(
+  const peakMonth = covered.reduce<MonthStat | null>(
     (best, m) => (best == null || m.deaths > best.deaths ? m : best),
     null,
   );
@@ -181,17 +236,8 @@ export function aggregateGedMonthly(args: {
     months,
     peakMonth: peakMonth && peakMonth.events > 0 ? peakMonth : null,
     totals,
-    latestMonth: byMonth.size > 0 ? args.endMonth : null,
+    latestMonth: latestCovered,
     topCountries,
-    eventCount: args.events.length,
+    eventCount: seen.size,
   };
 }
-
-/** 오늘 기준 '마지막으로 집계가 끝났을 달' 후보 — 이번 달은 아직 진행 중이라 뺀다. */
-export function previousMonth(todayIso: string): string {
-  const [y, m] = todayIso.split("-").map(Number);
-  const idx = y * 12 + (m - 1) - 1;
-  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
-}
-
-export const UCDP_MONTHLY_ATTRIBUTION = `Uppsala Conflict Data Program (UCDP) · GED ${UCDP_DATASET_VERSION}`;
