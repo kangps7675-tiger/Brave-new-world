@@ -634,13 +634,14 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
     );
   }
 
-  const years = data.years;
+  // 연 단위는 가장 최근 10년만 보인다 (그 앞은 10년 단위에서)
+  const years = data.years.slice(-10);
   const decades = data.decades ?? [];
   const note = (
     <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
       {en
-        ? `Same UCDP GED data as the monthly view (best estimate of deaths per event), added up from 1989 to ${data.lastYear}. ${data.lastYear ? `Months after ${data.lastYear} are in the monthly view.` : ""}`
-        : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 1989년부터 ${data.lastYear}년까지 합친 값입니다. ${data.lastYear ? `${data.lastYear + 1}년 이후는 월 단위에서 봅니다.` : ""}`}
+        ? `Same UCDP GED data as the monthly view (best estimate of deaths per event), added up per year. The yearly view shows the latest 10 years; earlier ones are in the decade view. ${data.lastYear ? `Months after ${data.lastYear} are in the monthly view.` : ""}`
+        : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 해마다 합친 값입니다. 연 단위는 최근 10년만, 그 앞은 10년 단위에서 봅니다. ${data.lastYear ? `${data.lastYear + 1}년 이후는 월 단위에서 봅니다.` : ""}`}
     </p>
   );
 
@@ -722,8 +723,12 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
         ariaLabel={en ? "Yearly conflict deaths" : "연도별 교전 사망자"}
         emptyText={en ? "No yearly figures." : "연도별 자료가 없습니다."}
       />
-      <SectionTitle en={en} ko="해 고르기 — 눌러서 그 해 보기" english="Pick a year" />
-      <ul className="grid max-h-48 grid-cols-4 gap-1 overflow-y-auto px-2 py-1.5" data-year-picker>
+      <SectionTitle
+        en={en}
+        ko={`해 고르기 — ${years[0]?.year}~${years[years.length - 1]?.year}년`}
+        english={`Pick a year — ${years[0]?.year}–${years[years.length - 1]?.year}`}
+      />
+      <ul className="grid grid-cols-5 gap-1 px-2 py-1.5" data-year-picker>
         {[...years].reverse().map((y) => {
           const on = y.year === selYear?.year;
           return (
