@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LEADERS } from "@/data/leadership";
 import type { Leader, LeaderMentions, LeadershipFeedItem } from "./types";
-import { buildPersonDossier, pickCounterparts, pickPeers, shortDay } from "./dossier";
+import { buildPersonDossier, josa, pickCounterparts, pickPeers, shortDay } from "./dossier";
 
 describe("인물 정밀 보고서", () => {
   const now = Date.parse("2026-12-09T09:00:00Z");
@@ -29,6 +29,14 @@ describe("인물 정밀 보고서", () => {
       latestAt: items[0]?.at ?? null,
     };
   }
+
+  it("받침에 맞춰 조사를 고른다", () => {
+    expect(josa("임웅순", "iga")).toBe("이");
+    expect(josa("임웅순", "eunneun")).toBe("은");
+    expect(josa("가지 아이젠코트", "iga")).toBe("가");
+    expect(josa("블링컨", "eunneun")).toBe("은");
+    expect(josa("Rubio", "iga")).toBe("가");
+  });
 
   it("날짜를 짧게 적는다", () => {
     expect(shortDay("2026-12-08", "ko")).toBe("12월 8일");

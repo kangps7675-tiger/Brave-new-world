@@ -164,7 +164,7 @@ export function PersonPanel({
               <section className={styles.dossierBlock} aria-labelledby="dossier-contrast-title" data-dossier-contrast>
                 <h3 id="dossier-contrast-title" className={styles.dossierHead}>
                   {pick(lang, "말과 행동 대조", "Words against movement")}
-                  <span className={styles.dossierHeadNote}>{pick(lang, `최근 ${CONTRAST_DAYS}일`, `last ${CONTRAST_DAYS} days`)}</span>
+                  <span className={styles.dossierHeadNote}>{pick(lang, `최근 ${CONTRAST_DAYS}일`, `Last ${CONTRAST_DAYS} days`)}</span>
                 </h3>
                 <div className={styles.contrastCols}>
                   <div className={styles.contrastCol}>

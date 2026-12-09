@@ -35,6 +35,18 @@ export function shortDay(iso: string, lang: "ko" | "en"): string {
   return lang === "ko" ? `${month}월 ${day}일` : `${day} ${MONTH_EN[date.getUTCMonth()]}`;
 }
 
+/** 받침에 맞춰 조사를 고른다. 한글 이름에만 쓰고, 영문·숫자는 받침 없는 쪽으로 둔다 */
+export function josa(word: string, kind: "iga" | "eunneun"): string {
+  const last = word.trim().slice(-1);
+  const code = last.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    const jong = (code - 0xac00) % 28;
+    if (kind === "iga") return jong === 0 ? "가" : "이";
+    return jong === 0 ? "는" : "은";
+  }
+  return kind === "iga" ? "가" : "는";
+}
+
 /** 2026-12-08 → "2026년 12월 8일" / "8 Dec 2026". 문장 안에서는 해를 붙인다 */
 export function dayFull(iso: string, lang: "ko" | "en"): string {
   const time = Date.parse(iso.length <= 10 ? `${iso}T00:00:00Z` : iso);
@@ -274,7 +286,7 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
   if (changeDate === "new" && !leader.vacant) {
     const prev = leader.predecessor;
     headline.push({
-      ko: `${dayFull(leader.since, "ko")} 취임${prev ? `. 전임 ${prev.nameKo}는 ${dayFull(prev.endedAt, "ko")}에 자리를 떠났다${prev.reasonKo ? `(${prev.reasonKo})` : ""}` : ""}.`,
+      ko: `${dayFull(leader.since, "ko")} 취임${prev ? `. 전임 ${prev.nameKo}${josa(prev.nameKo, "eunneun")} ${dayFull(prev.endedAt, "ko")}에 자리를 떠났다${prev.reasonKo ? `(${prev.reasonKo})` : ""}` : ""}.`,
       en: `Took office ${dayFull(leader.since, "en")}${prev ? `. Succeeded ${prev.nameEn}, who left on ${dayFull(prev.endedAt, "en")}${prev.reasonEn ? ` (${prev.reasonEn})` : ""}` : ""}.`,
     });
   } else if (changeDate === "update" && leader.update) {
@@ -284,7 +296,7 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
     });
   } else if (changeDate === "pending" && leader.pending) {
     headline.push({
-      ko: `후임으로 ${leader.pending.nameKo}가 지명됐다. 아직 취임하지 않았다.`,
+      ko: `후임으로 ${leader.pending.nameKo}${josa(leader.pending.nameKo, "iga")} 지명됐다. 아직 취임하지 않았다.`,
       en: `${leader.pending.nameEn} has been named as successor and has not taken office yet.`,
     });
   }
@@ -335,10 +347,19 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
       actionPartsEn.push(`overnight attack on ${shortDay(signals.drone.day, "en")}`);
     }
   }
-  if (actionPartsKo.length > 0) {
+  const datedPartsKo = actionPartsKo.filter((part) => !part.startsWith("지금"));
+  const datedPartsEn = actionPartsEn.filter((part) => !part.endsWith("now"));
+  const airNowKo = actionPartsKo.find((part) => part.startsWith("지금"));
+  const airNowEn = actionPartsEn.find((part) => part.endsWith("now"));
+  if (datedPartsKo.length > 0) {
     headline.push({
-      ko: `같은 기간 물리 움직임은 ${actionPartsKo.join(", ")}이다.`,
-      en: `Physical movement in the same window: ${actionPartsEn.join(", ")}.`,
+      ko: `최근 ${CONTRAST_DAYS}일 물리 움직임은 ${datedPartsKo.join(", ")}이다${airNowKo ? `. ${airNowKo}다` : ""}.`,
+      en: `Physical movement in the last ${CONTRAST_DAYS} days: ${datedPartsEn.join(", ")}${airNowEn ? `. ${airNowEn}` : ""}.`,
+    });
+  } else if (airNowKo) {
+    headline.push({
+      ko: `지금 이 나라 영공·주변에서 군용기 ${signals?.aircraft?.total ?? 0}대가 ADS-B로 잡힌다.`,
+      en: `${signals?.aircraft?.total ?? 0} military aircraft are on ADS-B in or near this country's airspace right now.`,
     });
   }
 
@@ -392,12 +413,12 @@ export function buildPersonDossier(input: BuildDossierInput): PersonDossier {
     unverified.push(
       leader.pending.hearingAt
         ? {
-            ko: `후임 ${leader.pending.nameKo}의 청문회는 ${dayFull(leader.pending.hearingAt, "ko")}이다. 결과는 아직 나오지 않았다.`,
-            en: `The confirmation hearing for ${leader.pending.nameEn} is set for ${dayFull(leader.pending.hearingAt, "en")}. No result yet.`,
+            ko: `후임 ${leader.pending.nameKo}${josa(leader.pending.nameKo, "iga")} 언제 취임하는지는 확인되지 않았다(마지막 확인 ${dayFull(leader.pending.hearingAt, "ko")}).`,
+            en: `When ${leader.pending.nameEn} takes office is not confirmed (last checked ${dayFull(leader.pending.hearingAt, "en")}).`,
           }
         : {
-            ko: `후임 ${leader.pending.nameKo}의 청문회 일정은 공개되지 않았다.`,
-            en: `No hearing date has been published for nominee ${leader.pending.nameEn}.`,
+            ko: `후임 ${leader.pending.nameKo}의 취임 시점은 공개되지 않았다.`,
+            en: `No date has been published for nominee ${leader.pending.nameEn} to take office.`,
           },
     );
   } else if (leader.vacant) {
