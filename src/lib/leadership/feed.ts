@@ -58,6 +58,8 @@ export function docsToFeedItems(docs: readonly PolledDoc[] | null, lang: LabelLa
       url: doc.url,
       source: doc.agency || issuer || doc.issuerId,
       at: isoOrEmpty(doc.publishedAt),
+      issuerId: doc.issuerId,
+      docKind: doc.kind,
       text: `${doc.title} ${doc.titleKo ?? ""} ${doc.titleEn ?? ""} ${summary}`,
     });
   }

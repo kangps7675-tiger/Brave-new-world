@@ -6,14 +6,13 @@ import { COUNTRIES, LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS } from "@/data
 import { dateLabel, timeAgo } from "@/lib/leadership/feed";
 import { CONTRAST_DAYS, shortDay, buildPersonDossier, COUNTERPART_COUNTRY } from "@/lib/leadership/dossier";
 import { leaderPanelHref } from "@/lib/leadership/leaderIndex";
-import { useCountrySignals } from "@/lib/leadership/useCountrySignals";
 import type { ExpertVoice, Leader, LeaderMentions } from "@/lib/leadership/types";
 import styles from "./LeadershipDirectory.module.css";
 
 /**
  * 인물 카드를 눌렀을 때 열리는 칸.
  *
- * 맨 위에 정밀 보고서 네 칸이 온다: 핵심 요약과 미확인, 말과 행동 대조,
+ * 맨 위에 정밀 보고서 네 칸이 온다: 핵심 요약과 미확인, 발언·동향·문서,
  * 직전 인사 대비, 연결 인물. 그 아래에 신상과 최근 언급이 붙는다.
  * 글은 `lib/leadership/dossier.ts`가 규칙으로 조립한다. 없는 것은 비우고 미확인으로 적는다.
  */
@@ -28,12 +27,35 @@ function initials(name: string): string {
   return parts.slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 }
 
-const ACTION_LABEL: Record<string, { ko: string; en: string }> = {
-  aircraft: { ko: "항적", en: "Air" },
-  exercise: { ko: "훈련", en: "Drill" },
-  strike: { ko: "해상", en: "Sea" },
-  drone: { ko: "공습", en: "Strike" },
-};
+const RECORD_COLUMNS = [
+  {
+    kind: "statement",
+    ko: "발언",
+    en: "Statements",
+    hintKo: "이 사람이 실제로 말한 것",
+    hintEn: "What this person actually said",
+    emptyKo: "최근 30일 안에 이 사람이 직접 말한 것으로 확인된 기사가 없다.",
+    emptyEn: "No report of this person speaking in the last 30 days.",
+  },
+  {
+    kind: "activity",
+    ko: "동향",
+    en: "Activity",
+    hintKo: "참석·서명·만남 같은 행동 보도",
+    hintEn: "Attendance, signings, meetings",
+    emptyKo: "최근 30일 안에 이 사람의 행동으로 확인된 보도가 없다.",
+    emptyEn: "No report of this person's activity in the last 30 days.",
+  },
+  {
+    kind: "document",
+    ko: "문서",
+    en: "Documents",
+    hintKo: "이 사람이 서명했거나 소속 부처가 낸 공식 문서",
+    hintEn: "Signed by this person or issued by the ministry",
+    emptyKo: "최근 30일 안에 이 사람의 공식 문서로 확인된 것이 없다.",
+    emptyEn: "No official document by this person in the last 30 days.",
+  },
+] as const;
 
 export function PersonPanel({
   lang,
@@ -61,7 +83,6 @@ export function PersonPanel({
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = "leadership-person-title";
-  const { signals, state: signalState } = useCountrySignals(leader?.country ?? null);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -80,13 +101,11 @@ export function PersonPanel({
             mentions,
             leaders: LEADERS,
             mentionLookup: (id) => mentionsById?.get(id) ?? null,
-            signals,
-            signalState,
             feedState: feedState ?? "ok",
             now,
           })
         : null,
-    [leader, mentions, mentionsById, signals, signalState, feedState, now],
+    [leader, mentions, mentionsById, feedState, now],
   );
 
   const name = leader
@@ -161,83 +180,45 @@ export function PersonPanel({
                 ) : null}
               </section>
 
-              <section className={styles.dossierBlock} aria-labelledby="dossier-contrast-title" data-dossier-contrast>
+              <section className={styles.dossierBlock} aria-labelledby="dossier-contrast-title" data-dossier-records>
                 <h3 id="dossier-contrast-title" className={styles.dossierHead}>
-                  {pick(lang, "말과 행동 대조", "Words against movement")}
+                  {pick(lang, "발언 / 동향 / 문서", "Statements / Activity / Documents")}
                   <span className={styles.dossierHeadNote}>{pick(lang, `최근 ${CONTRAST_DAYS}일`, `Last ${CONTRAST_DAYS} days`)}</span>
                 </h3>
                 <div className={styles.contrastCols}>
-                  <div className={styles.contrastCol}>
-                    <span className={styles.contrastLabel}>{pick(lang, "발언·문서", "Words")}</span>
-                    {dossier.statements.length > 0 ? (
-                      <ul className={styles.contrastList}>
-                        {dossier.statements.map((statement) => (
-                          <li key={statement.id}>
-                            <a href={statement.url} target="_blank" rel="noopener noreferrer" className={styles.contrastLink}>
-                              {statement.title}
-                            </a>
-                            <span className={styles.contrastMeta}>
-                              <span className={styles.kindChip}>{statement.kind === "doc" ? pick(lang, "문서", "Doc") : pick(lang, "보도", "News")}</span>
-                              {statement.source} · {shortDay(statement.at, lang)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className={styles.contrastEmpty}>
-                        {feedState === "failed"
-                          ? pick(lang, "속보·문서를 받지 못해 확인하지 못했다.", "News and documents did not load.")
-                          : feedState === "loading"
-                            ? pick(lang, "속보·문서를 받는 중이다.", "Loading news and documents.")
-                            : pick(lang, "최근 30일 안에 이 사람이 나온 문서·보도가 없다.", "Nothing naming this person in the last 30 days.")}
-                      </p>
-                    )}
-                  </div>
-                  <div className={styles.contrastCol}>
-                    <span className={styles.contrastLabel}>{pick(lang, "물리 움직임", "Movement")}</span>
-                    {signalState === "loading" ? (
-                      <p className={styles.contrastEmpty}>{pick(lang, "군사·해상 동향을 받는 중이다.", "Loading military and maritime feeds.")}</p>
-                    ) : dossier.actions.length > 0 ? (
-                      <ul className={styles.contrastList}>
-                        {dossier.actions.map((action) => {
-                          const meta = lang === "ko" ? action.meta.ko : action.meta.en;
-                          const head = lang === "ko" ? action.title.ko : action.title.en;
-                          return (
-                            <li key={action.id}>
-                              {action.url ? (
-                                <a
-                                  href={action.url}
-                                  target={action.url.startsWith("/") ? undefined : "_blank"}
-                                  rel={action.url.startsWith("/") ? undefined : "noopener noreferrer"}
-                                  className={styles.contrastLink}
-                                >
-                                  {head}
+                  {RECORD_COLUMNS.map((column) => {
+                    const rows = dossier.records[column.kind];
+                    return (
+                      <div key={column.kind} className={styles.contrastCol} data-record-kind={column.kind}>
+                        <span className={styles.contrastLabel}>{pick(lang, column.ko, column.en)}</span>
+                        <span className={styles.contrastHint}>{pick(lang, column.hintKo, column.hintEn)}</span>
+                        {rows.length > 0 ? (
+                          <ul className={styles.contrastList}>
+                            {rows.map((row) => (
+                              <li key={row.id}>
+                                <a href={row.url} target="_blank" rel="noopener noreferrer" className={styles.contrastLink}>
+                                  {row.title}
                                 </a>
-                              ) : (
-                                <span className={styles.contrastStrong}>{head}</span>
-                              )}
-                              <span className={styles.contrastMeta}>
-                                <span className={styles.actionKind}>{lang === "ko" ? ACTION_LABEL[action.kind].ko : ACTION_LABEL[action.kind].en}</span>
-                                {meta}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <p className={styles.contrastEmpty}>
-                        {signalState === "failed"
-                          ? pick(lang, "군사·해상 동향을 받지 못해 확인하지 못했다.", "Military and maritime feeds did not load.")
-                          : pick(lang, "최근 30일 안에 이 나라가 얽힌 군사·해상 움직임이 자료에 없다.", "No military or maritime movement tied to this country in the last 30 days.")}
-                      </p>
-                    )}
-                  </div>
+                                <span className={styles.contrastMeta}>
+                                  {row.byMinistry ? <span className={styles.kindChip}>{pick(lang, "부처 발표", "Ministry release")}</span> : null}
+                                  {row.source} · {shortDay(row.at, lang)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className={styles.contrastEmpty}>
+                            {feedState === "failed"
+                              ? pick(lang, "속보·문서를 받지 못해 확인하지 못했다.", "News and documents did not load.")
+                              : feedState === "loading"
+                                ? pick(lang, "속보·문서를 받는 중이다.", "Loading news and documents.")
+                                : pick(lang, column.emptyKo, column.emptyEn)}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                {signalState === "loading" || feedState === "loading" ? null : (
-                  <p className={styles.verdict} data-contrast-status={dossier.contrast.status}>
-                    <strong>{pick(lang, "대조 결과", "Comparison")}</strong> {lang === "ko" ? dossier.contrast.verdict.ko : dossier.contrast.verdict.en}
-                  </p>
-                )}
               </section>
 
               <section className={styles.dossierBlock} aria-labelledby="dossier-change-title" data-dossier-change>

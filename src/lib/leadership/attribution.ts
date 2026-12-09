@@ -1,0 +1,174 @@
+import type { CountryId, Leader, LeaderMention, LeadershipFeedItem } from "./types";
+import { normalizeText } from "./trends";
+
+/**
+ * 인물 정밀 보고서에 넣을 기록을 가린다.
+ *
+ * 기사 제목에 이름이 적혀 있다는 것만으로는 그 사람이 한 말도, 한 일도 아니다.
+ * 여기서는 제목에서 그 사람이 「주어」로 나온 것만 골라 세 갈래로 나눈다.
+ *  - 발언: 그 사람이 실제로 말한 것(따옴표 인용, "~가 말했다·밝혔다", 연설·기자회견)
+ *  - 동향: 그 사람이 한 행동(방문·참석·회담·통화·서명·임명 같은 보도)
+ *  - 문서: 그 사람이 낸 공식 문서. 그 사람 나라 정부가 직접 낸 것만 받는다.
+ *    서명자까지 확인되는 곳(미국 대통령 행정명령 등)은 그대로 받고, 나머지 나라는
+ *    주무부처가 낸 후속 팩트시트·성명·보도자료로 대신하며 「부처 발표」로 따로 표시한다.
+ * 이름이 남의 발언 속에 나오거나(목적어), 직책만 나온 기사는 어느 갈래에도 넣지 않는다.
+ */
+
+export type RecordKind = "statement" | "activity" | "document";
+
+export type PersonRecord = {
+  id: string;
+  kind: RecordKind;
+  at: string;
+  source: string;
+  title: string;
+  url: string;
+  /** 문서가 이 사람 이름이 아니라 소속 부처 이름으로 잡혔을 때 true */
+  byMinistry?: boolean;
+};
+
+/** 문서 발행처 id → 조직도 나라 id. 나라 정부가 직접 낸 문서만 그 나라 인물의 문서가 된다 */
+const ISSUER_COUNTRY: Record<string, CountryId> = {
+  us: "us",
+  gb: "uk",
+  kr: "kr",
+  jp: "jp",
+  cn: "cn",
+  ru: "ru",
+  ir: "ir",
+  il: "il",
+  de: "de",
+  fr: "fr",
+  in: "in",
+  tr: "tr",
+  sa: "sa",
+  ae: "ae",
+  nato: "nato",
+};
+
+/** 말한 기록: "~가 말했다/밝혔다", 영어 says/warned 같은 동사 */
+const SPEECH_VERB =
+  /(말했|말한|밝혔|밝힌|강조했|강조한|주장했|경고했|경고한|언급했|촉구했|비판했|반박했|부인했|약속했|다짐했|선언했|공언했|질타했|역설했|시사했|\b(says?|said|warns?|warned|claims?|claimed|states?|stated|vows?|vowed|urges?|urged|insists?|insisted|tells?|told|denies|denied|declares?|declared|pledges?|pledged|slams?|slammed|rejects?|rejected|threatens?|threatened|responds?|responded|speech|remarks|addresses|addressed)\b|연설|기자회견|인터뷰)/;
+
+/** 직접 인용을 여는 부호. ASCII 작은따옴표와 ’는 소유격에도 쓰여 뺀다 */
+const QUOTE_OPEN = /["“”「『‘]/;
+
+/** 한 일: 방문·회담·서명 같은 행동 */
+const ACTIVITY_VERB =
+  /(방문|참석|회담|만났|만나|면담|통화|서명|도착|출국|귀국|순방|회동|주재|시찰|참관|임명|해임|사임|퇴진|접견|협상|체결|소집|\b(visits?|visited|meets?|met|meeting|signs?|signed|attends?|attended|arrives?|arrived|hosts?|hosted|chairs?|chaired|travels?|traveled|travelled|departs?|inspects?|appoints?|appointed|sacks?|sacked|resigns?|resigned|receives?|received|welcomes?|welcomed|talks|call|dials?|lands?|oversees|convenes?)\b)/;
+
+/** 상대가 있는 행동은 이름이 동사 뒤에 와도 둘 다 한 일로 본다("시진핑, 푸틴과 회담") */
+const BILATERAL_VERB = /(회담|만났|만나|면담|통화|회동|접견|협상|\b(meets?|met|meeting|talks|call|dials?|receives?|received|welcomes?|welcomed|hosts?|hosted)\b)/;
+
+/** 이름과 동사가 이만큼 이내로 붙어 있어야 같은 주어 문장으로 본다 */
+const NEAR = 60;
+
+const HANGUL = /[가-힣]/;
+
+/** 이름이 제목에서 처음 나오는 자리. 영어 낱말은 단어 경계, 두 글자 한글은 낱말 꼬리를 본다 */
+function findName(haystack: string, leader: Leader): { start: number; end: number } | null {
+  let best: { start: number; end: number } | null = null;
+  for (const alias of leader.aliases) {
+    const term = normalizeText(alias);
+    if (!term) continue;
+    const asciiLeft = /[a-z0-9]/.test(term[0] ?? "");
+    const asciiRight = /[a-z0-9]/.test(term[term.length - 1] ?? "");
+    const shortHangul = term.length <= 2 && HANGUL.test(term);
+    let from = 0;
+    while (from <= haystack.length) {
+      const at = haystack.indexOf(term, from);
+      if (at < 0) break;
+      const before = at > 0 ? haystack[at - 1] : undefined;
+      const after = haystack[at + term.length];
+      const leftOk = (!asciiLeft || before === undefined || !/[a-z0-9]/.test(before)) && !(shortHangul && before !== undefined && HANGUL.test(before));
+      const rightOk = !asciiRight || after === undefined || !/[a-z0-9]/.test(after);
+      if (leftOk && rightOk) {
+        if (!best || at < best.start) best = { start: at, end: at + term.length };
+        break;
+      }
+      from = at + 1;
+    }
+  }
+  return best;
+}
+
+/** 이름이 나온 뒤 NEAR 글자 안에서 정규식이 처음 걸리는 자리 */
+function matchAfter(haystack: string, from: number, pattern: RegExp): RegExpExecArray | null {
+  const slice = haystack.slice(from, from + NEAR);
+  return pattern.exec(slice);
+}
+
+/** 제목 한 줄에서 이 사람이 한 말인지, 한 일인지 가른다. 아니면 null */
+export function classifyHeadline(title: string, leader: Leader): "statement" | "activity" | null {
+  const haystack = normalizeText(title);
+  const name = findName(haystack, leader);
+  if (!name) return null;
+
+  // 이름 바로 뒤의 콜론("트럼프: …") 또는 이름 뒤 40자 안에서 여는 따옴표가 나오면 그 사람의 말이다
+  const rest = haystack.slice(name.end, name.end + NEAR);
+  if (/^\s*[:：]/.test(rest)) return "statement";
+  const quote = QUOTE_OPEN.exec(rest.slice(0, 40));
+  if (quote) return "statement";
+
+  if (matchAfter(haystack, name.end, SPEECH_VERB)) return "statement";
+  if (matchAfter(haystack, name.end, ACTIVITY_VERB)) return "activity";
+
+  // 상대가 있는 행동은 이름이 동사 뒤에 와도 된다("Xi meets Putin")
+  const bilateral = BILATERAL_VERB.exec(haystack);
+  if (bilateral && bilateral.index < name.start && name.start - bilateral.index <= NEAR) return "activity";
+  return null;
+}
+
+/** 문서가 이 인물의 나라 정부가 직접 낸 것인가 */
+function issuedByOwnCountry(item: LeadershipFeedItem, leader: Leader): boolean {
+  if (!item.issuerId) return false;
+  return ISSUER_COUNTRY[item.issuerId] === leader.country;
+}
+
+/** 미국 대통령이 서명해 내는 문서. 제목에 서명 문서 이름이 들어 있다 */
+const SIGNED_BY_HEAD = /(executive order|proclamation|presidential memorandum|national security (presidential )?memorandum)/i;
+
+/** 문서 한 건이 이 사람의 문서인지. 아니면 null */
+export function classifyDocument(item: LeadershipFeedItem, leader: Leader, via: LeaderMention["via"]): PersonRecord["kind"] | null {
+  if (item.kind !== "doc") return null;
+  if (!issuedByOwnCountry(item, leader)) return null;
+  // 공식 연설·기자회견 기록은 그 사람이 한 말이다
+  if (item.docKind === "remarks") return via === "name" ? "statement" : null;
+  if (via === "name") return "document";
+  if (leader.tier === 0 && leader.country === "us" && SIGNED_BY_HEAD.test(item.title)) return "document";
+  // 이름 없이 부처 이름으로 잡힌 문서는 서명자를 모른다. 주무부처 후속 발표로만 싣는다
+  return "document";
+}
+
+/** 최근 기록 중에서 이 사람이 직접 한 것만 갈래별로 모은다. 갈래마다 최신순 `perKind`건까지 */
+export function recordsFor(
+  mentions: readonly LeaderMention[],
+  leader: Leader,
+  perKind = 3,
+): Record<RecordKind, PersonRecord[]> {
+  const out: Record<RecordKind, PersonRecord[]> = { statement: [], activity: [], document: [] };
+  for (const mention of mentions) {
+    const { item, via } = mention;
+    let kind: RecordKind | null;
+    let byMinistry = false;
+    if (item.kind === "doc") {
+      kind = classifyDocument(item, leader, via);
+      byMinistry = via === "post" && kind === "document" && !(leader.tier === 0 && SIGNED_BY_HEAD.test(item.title));
+    } else if (via === "name") {
+      kind = classifyHeadline(item.title, leader);
+    } else {
+      kind = null;
+    }
+    if (!kind || out[kind].length >= perKind) continue;
+    out[kind].push({
+      id: `${item.kind}-${item.id}`,
+      kind,
+      at: item.at,
+      source: item.source,
+      title: item.title,
+      url: item.url,
+      ...(byMinistry ? { byMinistry: true } : {}),
+    });
+  }
+  return out;
+}
