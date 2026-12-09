@@ -32,28 +32,6 @@ describe("USGS 천층 진동 프록시", () => {
     vi.resetModules();
   });
 
-  it("응답에서 필요한 값만 옮긴다", async () => {
-    const { normalizeQuakes } = await import("./route");
-    const rows = normalizeQuakes(FEATURE_COLLECTION);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      id: "us7000test",
-      mag: 3.1,
-      depthKm: 8.2,
-      lat: 34.75,
-      lng: 36.74,
-      type: "explosion",
-      url: "https://earthquake.usgs.gov/earthquakes/eventpage/us7000test",
-    });
-  });
-
-  it("본문이 비면 빈 배열로 둔다", async () => {
-    const { normalizeQuakes } = await import("./route");
-    expect(normalizeQuakes(null)).toEqual([]);
-    expect(normalizeQuakes({ features: [] })).toEqual([]);
-    expect(normalizeQuakes({ features: [{ id: "x", properties: {}, geometry: { coordinates: [] } }] })).toEqual([]);
-  });
-
   it("좌표가 없으면 400으로 거절한다", async () => {
     const { GET } = await import("./route");
     const response = await GET(new Request("http://localhost/api/usgs-quakes"));

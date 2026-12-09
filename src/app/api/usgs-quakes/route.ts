@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { logApiRoute } from "@/lib/apiRouteLog";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
+import { normalizeQuakes } from "@/lib/usgsQuakes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,56 +25,13 @@ const CACHE_TTL_MS = 10 * 60_000;
 const CACHE_MAX = 60;
 const USER_AGENT = "StraitDesk/1.0 (+https://conflict-view.vercel.app; USGS FDSN shallow-quake check)";
 
-export type UsgsQuake = UsgsQuakeRow;
-
-type CacheEntry = { at: number; quakes: UsgsQuake[] };
+type CacheEntry = { at: number; quakes: UsgsQuakeRow[] };
 const cache = new Map<string, CacheEntry>();
 
 function finite(value: string | null): number | null {
   if (value == null || value.trim() === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
-}
-
-function num(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function str(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-/** FDSN GeoJSON → 화면이 쓰는 값만. 값이 없으면 null로 둔다. */
-export function normalizeQuakes(raw: unknown): UsgsQuake[] {
-  const features = (raw as { features?: unknown } | null)?.features;
-  if (!Array.isArray(features)) return [];
-  const out: UsgsQuake[] = [];
-  for (const feature of features) {
-    if (!feature || typeof feature !== "object") continue;
-    const f = feature as { id?: unknown; properties?: unknown; geometry?: unknown };
-    const props = (f.properties ?? {}) as Record<string, unknown>;
-    const geometry = (f.geometry ?? {}) as { coordinates?: unknown };
-    const coordinates = Array.isArray(geometry.coordinates) ? geometry.coordinates : [];
-    const lng = num(coordinates[0]);
-    const lat = num(coordinates[1]);
-    const depthKm = num(coordinates[2]);
-    const time = num(props.time);
-    const id = str(f.id);
-    if (!id || lat == null || lng == null || time == null) continue;
-    out.push({
-      id,
-      mag: num(props.mag),
-      depthKm,
-      at: time,
-      lat,
-      lng,
-      place: str(props.place) ?? "",
-      url: str(props.url),
-      type: str(props.type),
-      title: str(props.title),
-    });
-  }
-  return out;
 }
 
 export async function GET(request: Request) {
