@@ -108,6 +108,7 @@
     "sigint:fetch": "node scripts/fetch-sigint-layers.js",
     "sigint:convert": "node scripts/convert-sigint-layers.js",
     "data:ucdp": "node scripts/fetch-ucdp-events.js",
+    "data:ucdp-history": "node scripts/fetch-ucdp-history.js",
     "gta:fetch": "node scripts/fetch-gta-interventions.js",
     "kcs:fetch": "node scripts/fetch-kcs-trade.js",
     "korea:fetch": "node scripts/fetch-korea-macro.js",

@@ -16,6 +16,7 @@ import { seriesById } from "@/lib/conflictTrends";
 import type { DroneNight, DroneSummary } from "@/lib/droneAttacks";
 import type { DroneWarPayload } from "@/lib/droneWarStats";
 import type { CountryStat, MonthStat } from "@/lib/ucdpMonthly";
+import { sumMonthsByYear, tenYearWindow, type YearStat } from "@/lib/ucdpAnnual";
 
 type Tab = "live" | "monthly" | "drone";
 
@@ -514,7 +515,223 @@ function SectionTitle({ en, ko, english }: { en: boolean; ko: string; english: s
   );
 }
 
+type AnnualPayload = {
+  available: boolean;
+  reason?: string;
+  version?: string | null;
+  generatedAt?: string | null;
+  years?: YearStat[];
+  lastYear?: number | null;
+};
+
+type Grain = "month" | "year";
+
+/** 월·연·10년 단위 전환. 연·10년은 월 단위와 같은 GED 자료를 1989년부터 합친 것이다. */
 function MonthlyView({
+  en,
+  data,
+  range,
+  onRange,
+}: {
+  en: boolean;
+  data: MonthlyPayload | null;
+  range: 12 | 24;
+  onRange: (r: 12 | 24) => void;
+}) {
+  const [grain, setGrain] = useState<Grain>("month");
+  const grains: Array<[Grain, string, string]> = [
+    ["month", "월 단위", "Monthly"],
+    ["year", "연 단위 (10년 추세)", "Yearly (10 years)"],
+  ];
+  return (
+    <>
+      <div
+        className={`flex gap-1 border-b ${DESK_HAIRLINE} px-2 py-1.5`}
+        role="group"
+        aria-label={en ? "Time unit" : "보는 단위"}
+        data-grain-toggle
+      >
+        {grains.map(([id, ko, english]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={grain === id}
+            onClick={() => setGrain(id)}
+            className={`flex-1 border px-1.5 py-1 font-mono text-micro ${
+              grain === id
+                ? "border-amber-500/60 bg-amber-500/20 text-amber-50"
+                : "border-amber-600/25 text-amber-200/70 hover:bg-amber-500/10"
+            }`}
+          >
+            {en ? english : ko}
+          </button>
+        ))}
+      </div>
+      {grain === "month" ? (
+        <MonthView en={en} data={data} range={range} onRange={onRange} />
+      ) : (
+        <AnnualView en={en} />
+      )}
+    </>
+  );
+}
+
+let annualPromise: Promise<AnnualPayload> | null = null;
+function loadAnnual(): Promise<AnnualPayload> {
+  if (!annualPromise) {
+    annualPromise = fetch("/api/ucdp-annual")
+      .then((r) => (r.ok ? (r.json() as Promise<AnnualPayload>) : { available: false, reason: "error" }))
+      .catch(() => ({ available: false, reason: "error" }) as AnnualPayload)
+      .then((d) => {
+        if (!d.available) annualPromise = null; // 실패는 다음에 다시 시도
+        return d;
+      });
+  }
+  return annualPromise;
+}
+
+// 연 단위의 올해 칸은 월 단위 24개월 창으로 채운다 (고른 12/24개월 보기와 따로 받는다)
+let monthly24Promise: Promise<MonthlyPayload> | null = null;
+function loadMonthly24(): Promise<MonthlyPayload> {
+  if (!monthly24Promise) {
+    monthly24Promise = fetch("/api/ucdp-monthly?months=24")
+      .then((r) => (r.ok ? (r.json() as Promise<MonthlyPayload>) : { available: false, reason: "error" }))
+      .catch(() => ({ available: false, reason: "error" }) as MonthlyPayload)
+      .then((d) => {
+        if (!d.available) monthly24Promise = null;
+        return d;
+      });
+  }
+  return monthly24Promise;
+}
+
+function AnnualView({ en }: { en: boolean }) {
+  const [data, setData] = useState<AnnualPayload | null>(null);
+  const [monthly, setMonthly] = useState<MonthlyPayload | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadAnnual().then((d) => live && setData(d));
+    void loadMonthly24().then((d) => live && setMonthly(d));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!data || !monthly) {
+    return (
+      <p className="px-2 py-3 text-micro text-amber-200/60">
+        {en ? "Loading yearly figures." : "연도별 통계를 불러오는 중입니다."}
+      </p>
+    );
+  }
+
+  const thisYear = new Date().getFullYear();
+  // 확정판 파일에 아직 없는 해는 월 단위에서 받은 달을 더한다 — 새 달이 받아지면 저절로 늘어난다
+  const fileLastYear = data.available ? data.lastYear ?? 0 : 0;
+  const extras = monthly.available ? sumMonthsByYear(monthly.months ?? [], fileLastYear) : [];
+  const years = tenYearWindow({ years: data.available ? data.years ?? [] : [], lastYear: fileLastYear || null }, thisYear, extras);
+
+  if (years.length === 0) {
+    return (
+      <div className="px-2 py-3">
+        <p className="text-micro leading-snug text-amber-100/75">
+          {data.reason === "missing_token"
+            ? en
+              ? "UCDP data is not connected yet. Access to their API needs a key held on the server."
+              : "UCDP 자료가 아직 연결되지 않았습니다. 서버에 열쇠(토큰)를 둔 뒤에 채워집니다."
+            : data.reason === "no_history_file"
+              ? en
+                ? "The yearly file has not been built yet."
+                : "연 단위 자료 파일이 아직 만들어지지 않았습니다."
+              : en
+                ? "UCDP did not answer just now."
+                : "지금은 UCDP에서 받지 못했습니다."}
+        </p>
+        <p className="mt-1.5 text-micro leading-snug text-amber-200/45">
+          {en ? "Nothing here is estimated or filled in by hand." : "비어 있는 숫자를 추정해서 채우지는 않습니다."}
+        </p>
+      </div>
+    );
+  }
+
+  const selYear = years.find((y) => y.year === picked) ?? years[years.length - 1];
+  const prev = selYear ? years.find((y) => y.year === selYear.year - 1) : undefined;
+  const change =
+    selYear && !selYear.fromMonthly && prev && !prev.fromMonthly && prev.deaths > 0
+      ? Math.round(((selYear.deaths - prev.deaths) / prev.deaths) * 100)
+      : null;
+  const monthlyYears = years.filter((y) => y.fromMonthly);
+  const monthLabel = (y: (typeof years)[number]) =>
+    en ? `${y.year} (through month ${y.throughMonth})` : `${y.year}년 (${y.throughMonth}월까지, 월 누적)`;
+
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-1 px-2 py-1.5">
+        <Stat
+          label={selYear ? (selYear.fromMonthly ? monthLabel(selYear) : `${selYear.year}${en ? "" : "년"}`) : ""}
+          value={selYear ? num(selYear.deaths) : "—"}
+          unit={en ? "" : "명"}
+        />
+        <Stat
+          label={en ? "Events" : "사건"}
+          value={selYear ? num(selYear.events) : "—"}
+          unit={en ? "" : "건"}
+        />
+        <Stat
+          label={en ? "vs previous year" : "전년 대비"}
+          value={change == null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
+        />
+      </div>
+      <div className="px-2 pt-1">
+        <span className={DESK_LABEL}>
+          {en ? `Deaths by year, ${years[0]?.year}–${years[years.length - 1]?.year}` : `연도별 사망자 ${years[0]?.year}~${years[years.length - 1]?.year}`}
+        </span>
+      </div>
+      <TrendChart
+        labels={years.map((y) => (y.fromMonthly ? `${y.year}*` : String(y.year)))}
+        series={[{ key: "year-deaths", label: en ? "Deaths" : "사망자", values: years.map((y) => y.deaths), fill: true }]}
+        unit={en ? "" : "명"}
+        digits={0}
+        ariaLabel={en ? "Yearly conflict deaths, last 10 years" : "최근 10년 연도별 교전 사망자"}
+        emptyText={en ? "No yearly figures." : "연도별 자료가 없습니다."}
+      />
+      <SectionTitle en={en} ko="해 고르기 — 눌러서 그 해 보기" english="Pick a year" />
+      <ul className="grid grid-cols-4 gap-1 px-2 py-1.5" data-year-picker>
+        {[...years].reverse().map((y) => {
+          const on = y.year === selYear?.year;
+          return (
+            <li key={y.year}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => setPicked(y.year)}
+                className={`w-full border px-1 py-1 text-left font-mono text-micro leading-tight ${
+                  on
+                    ? "border-amber-500/70 bg-amber-500/25 text-amber-50"
+                    : "border-amber-600/20 text-amber-200/75 hover:bg-amber-500/10"
+                }`}
+              >
+                <span className="block">
+                  {y.year}
+                  {y.fromMonthly ? `* ${y.throughMonth}${en ? "mo" : "월"}` : ""}
+                </span>
+                <span className={`${DESK_NUM} block`}>{num(y.deaths)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
+        {en
+          ? `Same UCDP GED data as the monthly view, added up per year. * Years not in the finalized file yet are the sum of the months published so far${monthlyYears.length ? ` (${monthlyYears.map((y) => `${y.year}: through month ${y.throughMonth}`).join(", ")})` : ""}; the total grows by itself as each new month comes out.`
+          : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 해마다 합친 값입니다. * 표시는 확정판에 아직 없는 해라 월 단위에서 지금까지 나온 달만 더한 값입니다${monthlyYears.length ? `(${monthlyYears.map((y) => `${y.year}년 ${y.throughMonth}월까지`).join(", ")})` : ""}. 새 달 자료가 나오면 합계가 저절로 늘어납니다.`}
+      </p>
+    </>
+  );
+}
+
+function MonthView({
   en,
   data,
   range,
