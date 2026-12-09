@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { badgeOf } from "@/lib/leadership/trends";
 import { LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS } from "@/data/leadership";
-import { timeAgo } from "@/lib/leadership/feed";
+import { dateLabel, timeAgo } from "@/lib/leadership/feed";
 import type { ExpertVoice, Leader, LeaderMentions } from "@/lib/leadership/types";
 import styles from "./LeadershipDirectory.module.css";
 
@@ -104,7 +104,7 @@ export function PersonPanel({
                 <div className={styles.metaRow}>
                   <dt>{pick(lang, "취임", "In office since")}</dt>
                   <dd>
-                    {lang === "ko" ? (leader.sinceDisplayKo ?? leader.since) : (leader.sinceDisplayEn ?? leader.since)}
+                    {dateLabel(leader.since, lang, lang === "ko" ? leader.sinceDisplayKo : leader.sinceDisplayEn)}
                   </dd>
                 </div>
                 {leader.predecessor ? (
@@ -113,7 +113,7 @@ export function PersonPanel({
                     <dd>
                       {lang === "ko" ? leader.predecessor.nameKo : leader.predecessor.nameEn}
                       {" · "}
-                      {leader.predecessor.endedAt}
+                      {dateLabel(leader.predecessor.endedAt, lang)}
                       {leader.predecessor.reasonKo
                         ? ` · ${lang === "ko" ? leader.predecessor.reasonKo : leader.predecessor.reasonEn}`
                         : ""}

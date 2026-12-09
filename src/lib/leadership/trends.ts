@@ -61,8 +61,13 @@ export function recencyScore(at: string, now: number): number {
   return 1;
 }
 
-function textOf(item: LeadershipFeedItem): string {
-  return `${item.title} ${item.text ?? ""} ${item.source}`;
+/**
+ * 인물 카드에는 제목과 출처만 쓴다. 본문까지 보면 제목에 없는 이름이 걸려
+ * 카드에 그 사람과 무관해 보이는 기사가 앉는다(2026-12-09 배포 확인).
+ * 전문가 발언은 본문 인용이 핵심이라 본문까지 본다.
+ */
+function textOf(item: LeadershipFeedItem, includeBody = false): string {
+  return `${item.title} ${includeBody ? (item.text ?? "") : ""} ${item.source}`;
 }
 
 export function buildLeaderMentions(
@@ -100,7 +105,7 @@ export function buildExpertMentions(
   return experts.map((expert) => {
     const mentions: LeaderMention[] = [];
     for (const item of items) {
-      if (matchExperts(textOf(item), [expert]).length > 0) mentions.push({ item, via: "name" });
+      if (matchExperts(textOf(item, true), [expert]).length > 0) mentions.push({ item, via: "name" });
     }
     mentions.sort((a, b) => Date.parse(b.item.at) - Date.parse(a.item.at));
     const kept = mentions.slice(0, 12);
