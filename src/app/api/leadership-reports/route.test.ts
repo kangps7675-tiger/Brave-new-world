@@ -3,58 +3,78 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/apiRouteLog", () => ({ logApiRoute: vi.fn() }));
 vi.mock("@/lib/apiRateLimit", () => ({ enforceIpRateLimit: () => null, RATE_PRESETS: { leadershipReports: {} } }));
 
-const today = new Date().toUTCString();
-const FEED = `<rss><channel>
-  <item><title>Russia purges generals after reshuffle</title><link>https://rusi.org/a</link><pubDate>${today}</pubDate></item>
-  <item><title>Ransomware trends</title><link>https://rusi.org/b</link><pubDate>${today}</pubDate></item>
-</channel></rss>`;
+const now = new Date().toISOString();
 
-describe("동향 보고서 수집 경로", () => {
+function crsFetch(details: Record<string, string>) {
+  return vi.fn().mockImplementation((raw: string) => {
+    const url = new URL(String(raw));
+    const detail = /\/crsreport\/([A-Z0-9]+)$/.exec(url.pathname);
+    if (detail) {
+      return Promise.resolve(new Response(JSON.stringify({ CRSReport: { summary: details[detail[1]!] ?? "", topics: [{ topic: "Foreign Affairs" }] } }), { status: 200 }));
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          CRSReports: [
+            { id: "R1", title: "Iran: Politics and Succession", updateDate: now },
+            { id: "R2", title: "Iran: Oil Exports", updateDate: now },
+            { id: "R3", title: "Defense Primer: The NDAA Process", updateDate: now },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+  });
+}
+
+describe("CRS 동향 보고서 수집 경로", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.resetModules();
   });
 
-  it("조직·인사 제목만 남기고, 열쇠가 없으면 CRS를 못 받았다고 밝힌다", async () => {
+  it("열쇠가 없으면 받지 못했다고 밝히고 빈 목록을 보고서 없음으로 읽게 하지 않는다", async () => {
     vi.stubEnv("CONGRESS_API_KEY", "");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(FEED, { status: 200 })));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
     const { GET } = await import("./route");
-    const payload = (await (await GET(new Request("http://localhost/api/leadership-reports"))).json()) as {
-      reports: { title: string }[];
-      sources: { id: string; ok: boolean; error?: string }[];
-    };
-    expect(payload.reports.map((r) => r.title)).toEqual(["Russia purges generals after reshuffle"]);
-    expect(payload.sources.find((s) => s.id === "crs")).toMatchObject({ ok: false, error: "no_api_key" });
-    expect(payload.sources.find((s) => s.id === "rusi")?.ok).toBe(true);
+    const response = await GET(new Request("http://localhost/api/leadership-reports"));
+    const payload = (await response.json()) as { reports: unknown[]; sources: { id: string; ok: boolean; error?: string }[] };
+    expect(payload.sources[0]).toMatchObject({ id: "crs", ok: false, error: "no_api_key" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("열쇠가 있으면 CRS 공식 주소로 부르고, 주소의 열쇠를 응답에 싣지 않는다", async () => {
+  it("제목에 나라가 있는 후보만 상세를 열고, 요약이 인사·조직 보고서인 것만 남긴다. 열쇠는 응답에 싣지 않는다", async () => {
     vi.stubEnv("CONGRESS_API_KEY", "SECRET123");
-    const fetchMock = vi.fn().mockImplementation((url: string) =>
-      Promise.resolve(
-        String(url).startsWith("https://api.congress.gov/v3/crsreport")
-          ? new Response(JSON.stringify({ CRSReports: [{ id: "R1", title: "Iran: new leadership and succession", updateDate: new Date().toISOString() }] }), { status: 200 })
-          : new Response("<rss><channel></channel></rss>", { status: 200 }),
-      ),
-    );
+    const fetchMock = crsFetch({
+      R1: "Covers succession to the supreme leader and the leadership of the Revolutionary Guard.",
+      R2: "Covers sanctions and oil exports.",
+      R3: "Succession and leadership of the Pentagon.",
+    });
     vi.stubGlobal("fetch", fetchMock);
     const { GET } = await import("./route");
     const text = await (await GET(new Request("http://localhost/api/leadership-reports"))).text();
-    expect(text).toContain("https://www.congress.gov/crs-product/R1");
+    const payload = JSON.parse(text) as { reports: { id: string; url: string; title: string }[]; sources: { ok: boolean }[] };
+    expect(payload.reports.map((row) => row.id)).toEqual(["crs-R1"]);
+    expect(payload.reports[0]!.url).toBe("https://www.congress.gov/crs-product/R1");
     expect(text).not.toContain("SECRET123");
-    const called = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.startsWith("https://api.congress.gov"));
-    expect(called).toContain("api_key=SECRET123");
+    expect(text).not.toContain("supreme leader");
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((u) => u.includes("/crsreport/R3"))).toBe(false);
+    expect(urls.every((u) => u.includes("api_key=SECRET123"))).toBe(true);
+    expect(payload.sources[0]!.ok).toBe(true);
   });
 
-  it("모든 곳이 실패하면 기억하지 않고 다시 시도한다", async () => {
-    vi.stubEnv("CONGRESS_API_KEY", "");
+  it("목록 요청이 실패하면 기억하지 않고 다시 시도한다", async () => {
+    vi.stubEnv("CONGRESS_API_KEY", "K");
     const fetchMock = vi.fn().mockRejectedValue(new Error("down"));
     vi.stubGlobal("fetch", fetchMock);
     const { GET } = await import("./route");
     await GET(new Request("http://localhost/api/leadership-reports"));
     const first = fetchMock.mock.calls.length;
-    await GET(new Request("http://localhost/api/leadership-reports"));
+    const payload = (await (await GET(new Request("http://localhost/api/leadership-reports"))).json()) as { sources: { ok: boolean }[] };
     expect(fetchMock.mock.calls.length).toBeGreaterThan(first);
+    expect(payload.sources[0]!.ok).toBe(false);
   });
 });

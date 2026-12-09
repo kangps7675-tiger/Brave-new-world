@@ -3437,9 +3437,9 @@ export const LEADERS: readonly Leader[] = [
 ];
 
 /**
- * 조직도 밖에서 나라별 조직·인물 동향을 분석하는 기관. 개별 전문가의 발언이 아니라
- * 이 기관들이 낸 보고서(제목·날짜·원문 링크)를 모아 보여 준다. 보고서는 `lib/leadership/reportSources.ts`의
- * 수집처에서 오고, 여기 id는 그 수집처 id와 같아야 한다.
+ * 나라별 조직·인물 동향의 근거가 되는 보고서를 낸 기관. 정확도를 위해 미 의회조사국(CRS) 하나만 둔다.
+ * 개별 전문가의 발언이나 연구기관 논평은 쓰지 않는다. 보고서는 `lib/leadership/reportSources.ts`의 수집처에서 오고,
+ * 여기 id는 그 수집처 id와 같아야 한다.
  */
 export const EXPERT_VOICES: readonly ExpertVoice[] = [
   {
@@ -3451,56 +3451,6 @@ export const EXPERT_VOICES: readonly ExpertVoice[] = [
     keywords: ["Congressional Research Service", "의회조사국"],
     focusKo: "의회에 보고하는 나라별 정부·군 조직 보고서",
     focusEn: "Country reports on governments and militaries written for Congress",
-  },
-  {
-    id: "rusi",
-    nameKo: "RUSI",
-    nameEn: "RUSI",
-    orgKo: "영국왕립합동군사연구소",
-    orgEn: "Royal United Services Institute",
-    keywords: ["RUSI", "Royal United Services Institute", "왕립합동군사연구소"],
-    focusKo: "영국·유럽 방위와 러시아군 지휘부",
-    focusEn: "UK and European defense, Russian military leadership",
-  },
-  {
-    id: "atlantic-council",
-    nameKo: "애틀랜틱카운슬",
-    nameEn: "Atlantic Council",
-    orgKo: "애틀랜틱카운슬",
-    orgEn: "Atlantic Council",
-    keywords: ["Atlantic Council", "애틀랜틱카운슬"],
-    focusKo: "NATO·유럽·인도태평양 지도부 동향",
-    focusEn: "NATO, Europe and Indo-Pacific leadership",
-  },
-  {
-    id: "crisis-group",
-    nameKo: "국제위기그룹",
-    nameEn: "Crisis Group",
-    orgKo: "국제위기그룹",
-    orgEn: "International Crisis Group",
-    keywords: ["International Crisis Group", "Crisis Group", "국제위기그룹"],
-    focusKo: "분쟁 지역 정부·무장세력 구도",
-    focusEn: "Governments and armed groups in conflict zones",
-  },
-  {
-    id: "jamestown",
-    nameKo: "제임스타운재단",
-    nameEn: "Jamestown Foundation",
-    orgKo: "제임스타운재단",
-    orgEn: "Jamestown Foundation",
-    keywords: ["Jamestown Foundation", "제임스타운재단"],
-    focusKo: "중국·러시아·중동 지도부와 군 조직",
-    focusEn: "Chinese, Russian and Middle Eastern leadership and military organizations",
-  },
-  {
-    id: "war-on-the-rocks",
-    nameKo: "워 온 더 록스",
-    nameEn: "War on the Rocks",
-    orgKo: "워 온 더 록스",
-    orgEn: "War on the Rocks",
-    keywords: ["War on the Rocks", "워 온 더 록스"],
-    focusKo: "국방·군 지휘부 분석",
-    focusEn: "Defense and military command analysis",
   },
 ];
 

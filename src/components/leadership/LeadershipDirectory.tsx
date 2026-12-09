@@ -353,8 +353,8 @@ export function LeadershipDirectory() {
                 {tab === "expert"
                   ? pick(
                       lang,
-                      "연구기관과 미 의회조사국이 최근 30일 안에 낸 보고서 중, 나라의 인사·지휘부·조직 동향을 다룬 것만 제목과 원문 링크로 모읍니다.",
-                      "Reports from think tanks and the U.S. Congressional Research Service in the last 30 days that deal with a country's personnel, command or organization. Titles and links only.",
+                      "미 의회조사국(CRS)이 최근 1년 안에 갱신한 보고서 중, 나라의 인사·지휘부·정부 조직을 다룬 것만 제목과 원문 링크로 모읍니다. 속도보다 정확도를 택해 CRS만 씁니다.",
+                      "Reports updated by the U.S. Congressional Research Service in the last year that deal with a country's personnel, command or government structure. Titles and links only. CRS only, for accuracy over speed.",
                     )
                   : pick(
                       lang,

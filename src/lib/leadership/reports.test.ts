@@ -1,25 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { LEADERS } from "@/data/leadership";
-import { parseCrsList, parseFeedDate, parseRss } from "./reportParse";
-import { isLeadershipReport } from "./reportRelevance";
+import { parseCrsDetail, parseCrsList, parseFeedDate } from "./reportParse";
+import { countriesInTitle, isLeadershipReport } from "./reportRelevance";
 import { reportMentionsCountry, reportsForLeader } from "./reportMatch";
-import { crsListUrl, crsProductUrl } from "./reportSources";
+import { crsDetailUrl, crsListUrl, crsProductUrl } from "./reportSources";
 import type { LeadershipFeedItem } from "./types";
 
 describe("보고서 수집", () => {
-  it("RSS에서 제목·주소·날짜를 읽고 번역판 주소는 뺀다", () => {
-    const xml = `<rss><channel>
-      <item><title><![CDATA[Ukraine's new army chief &amp; the front]]></title><link>https://x.org/a</link><pubDate>Tue, 08 Dec 2026 18:55:50 +0000</pubDate></item>
-      <item><title>Dos</title><link>https://x.org/es/b</link><pubDate>Tue, 08 Dec 2026 18:55:50 +0000</pubDate></item>
-      <item><title>No date</title><link>https://x.org/c</link></item></channel></rss>`;
-    const rows = parseRss(xml, { id: "atlantic-council", label: "Atlantic Council" });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ title: "Ukraine's new army chief & the front", url: "https://x.org/a", sourceId: "atlantic-council" });
+  it("날짜를 ISO로 바꾸고 못 읽으면 빈 문자열이다", () => {
+    expect(parseFeedDate("2026-12-02T00:00:00Z")).toBe("2026-12-02T00:00:00.000Z");
+    expect(parseFeedDate("어제")).toBe("");
   });
 
-  it("Crisis Group식 날짜를 읽는다", () => {
-    expect(parseFeedDate("Monday, December 7, 2026 - 13:59")).toBe("2026-12-07T13:59:00.000Z");
-    expect(parseFeedDate("Jueves, Diciembre 3, 2026")).toBe("");
+  it("CRS 상세에서 요약과 주제만 꺼낸다", () => {
+    const detail = parseCrsDetail({ CRSReport: { summary: "<p>Iran&#39;s <b>leadership</b> succession</p>", topics: [{ topic: "Foreign Affairs" }, { topic: "Defense" }] } });
+    expect(detail.summary).toContain("leadership");
+    expect(detail.summary).not.toContain("<");
+    expect(detail.topics).toEqual(["Foreign Affairs", "Defense"]);
+    expect(parseCrsDetail(null)).toEqual({ summary: "", topics: [] });
   });
 
   it("CRS 목록은 번호로 원문 주소를 만든다", () => {
@@ -31,18 +29,24 @@ describe("보고서 수집", () => {
   it("CRS 목록 주소에는 열쇠가 들어가지 않는다", () => {
     const url = crsListUrl("2026-11-10T09:00:00Z");
     expect(url).toBe("https://api.congress.gov/v3/crsreport?format=json&limit=250&fromDateTime=2026-11-10T00%3A00%3A00Z");
+    expect(crsListUrl("2026-11-10T09:00:00Z", 250, 500)).toContain("offset=500");
+    expect(crsDetailUrl("R49526")).toBe("https://api.congress.gov/v3/crsreport/R49526?format=json");
     expect(url).not.toContain("api_key");
     expect(crsProductUrl("IF13067")).toBe("https://www.congress.gov/crs-product/IF13067");
   });
 });
 
 describe("조직·인물 동향 보고서 판별", () => {
-  it("인사·지휘부를 다룬 제목은 남기고 일반 분석은 버린다", () => {
-    expect(isLeadershipReport("Ukraine's new army chief helps stem the tide")).toBe(true);
-    expect(isLeadershipReport("Kremlin reshuffle: who replaces the defense minister")).toBe(true);
-    expect(isLeadershipReport("중국 군 수뇌부 교체의 의미")).toBe(true);
-    expect(isLeadershipReport("Future Trajectories of Ransomware and Government Countermeasures")).toBe(false);
-    expect(isLeadershipReport("Climate-Security Risks in the Kenya–Somalia Borderlands")).toBe(false);
+  it("요약에 인사·조직 낱말이 서로 다른 것으로 둘 이상일 때만 남긴다", () => {
+    expect(isLeadershipReport("Iran: Politics", "Covers succession to the supreme leader and the leadership of the IRGC")).toBe(true);
+    expect(isLeadershipReport("China's Military Reorganization", "Describes the Central Military Commission restructuring and command structure")).toBe(true);
+    expect(isLeadershipReport("Iran: Gulf Security", "Covers sanctions and leadership statements")).toBe(false);
+    expect(isLeadershipReport("Russia: Economy", "GDP, trade and energy exports")).toBe(false);
+  });
+
+  it("제목의 나라를 읽는다", () => {
+    expect(countriesInTitle("China-Philippines Tensions")).toContain("cn");
+    expect(countriesInTitle("Defense Primer: The NDAA Process")).toEqual([]);
   });
 });
 

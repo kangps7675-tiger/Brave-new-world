@@ -108,16 +108,16 @@ describe("동향 줄 세우기", () => {
 
 describe("기관 보고서", () => {
   const csis: ExpertVoice = {
-    id: "rusi",
-    nameKo: "RUSI",
-    nameEn: "RUSI",
-    orgKo: "영국왕립합동군사연구소",
-    orgEn: "Royal United Services Institute",
-    keywords: ["RUSI"],
-    focusKo: "러시아군",
-    focusEn: "Russian military",
+    id: "crs",
+    nameKo: "CRS",
+    nameEn: "CRS",
+    orgKo: "미 의회조사국",
+    orgEn: "Congressional Research Service",
+    keywords: ["CRS"],
+    focusKo: "정부 조직",
+    focusEn: "Government structure",
   };
-  const other: ExpertVoice = { ...csis, id: "jamestown", nameKo: "Jamestown", nameEn: "Jamestown" };
+  const other: ExpertVoice = { ...csis, id: "other", nameKo: "Jamestown", nameEn: "Jamestown" };
 
   function report(id: string, sourceId: string, at: string): LeadershipFeedItem {
     return { id, kind: "report", title: `Report ${id}`, url: `https://x/${id}`, source: sourceId, at, sourceId };
@@ -126,12 +126,12 @@ describe("기관 보고서", () => {
   it("낸 기관의 카드에만 묶고, 기사·문서는 넣지 않는다", () => {
     const rows = buildExpertMentions(
       [csis, other],
-      [report("1", "rusi", "2026-12-09T01:00:00Z"), report("2", "jamestown", "2026-12-08T01:00:00Z"), news("3", "RUSI says", "2026-12-09T01:00:00Z", { source: "RUSI" })],
+      [report("1", "crs", "2026-12-09T01:00:00Z"), report("2", "other", "2026-12-08T01:00:00Z"), news("3", "RUSI says", "2026-12-09T01:00:00Z", { source: "RUSI" })],
       NOW,
     );
-    expect(rows.find((r) => r.leaderId === "rusi")!.mentions).toHaveLength(1);
-    expect(rows.find((r) => r.leaderId === "rusi")!.reportCount).toBe(1);
-    expect(rows.find((r) => r.leaderId === "jamestown")!.mentions).toHaveLength(1);
+    expect(rows.find((r) => r.leaderId === "crs")!.mentions).toHaveLength(1);
+    expect(rows.find((r) => r.leaderId === "crs")!.reportCount).toBe(1);
+    expect(rows.find((r) => r.leaderId === "other")!.mentions).toHaveLength(1);
   });
 });
 

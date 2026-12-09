@@ -406,7 +406,7 @@ export function PersonPanel({
             ) : (
               <p className={styles.empty}>
                 {expert
-                  ? pick(lang, "최근 30일 안에 이 기관이 낸 인사·조직 동향 보고서가 없거나 아직 받지 못했습니다.", "No personnel or organization report from this institution in the last 30 days, or it has not loaded.")
+                  ? pick(lang, "최근 1년 안에 갱신된 인사·조직 동향 보고서가 없거나 아직 받지 못했습니다.", "No personnel or organization report was updated in the last year, or it has not loaded.")
                   : pick(lang, "최근 속보·공식문서에서 이 이름이나 직책이 잡히지 않았습니다.", "No recent news or official document names this person or post.")}
               </p>
             )}

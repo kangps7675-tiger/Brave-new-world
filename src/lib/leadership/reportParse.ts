@@ -11,53 +11,11 @@ export type ReportRow = {
   at: string;
 };
 
-const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-
-function decode(text: string): string {
-  return text
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function tag(block: string, name: string): string {
-  const match = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, "i").exec(block);
-  return match ? decode(match[1]!) : "";
-}
-
-/** RFC 822 날짜, 그리고 Crisis Group처럼 "Monday, December 7, 2026 - 13:59"로 쓰는 날짜를 읽는다. 못 읽으면 빈 문자열 */
+/** ISO·RFC 날짜를 ISO로 바꾼다. 못 읽으면 빈 문자열 */
 export function parseFeedDate(raw: string): string {
   const direct = Date.parse(raw);
   if (Number.isFinite(direct)) return new Date(direct).toISOString();
-  const match = /([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})(?:\s*-\s*(\d{1,2}):(\d{2}))?/.exec(raw);
-  if (!match) return "";
-  const month = MONTHS.indexOf(match[1]!.toLowerCase());
-  if (month < 0) return "";
-  const time = Date.UTC(Number(match[3]), month, Number(match[2]), Number(match[4] ?? 0), Number(match[5] ?? 0));
-  return Number.isFinite(time) ? new Date(time).toISOString() : "";
-}
-
-/** RSS 2.0의 item을 읽는다. 제목·링크·날짜 중 하나라도 없으면 건너뛴다 */
-export function parseRss(xml: string, source: { id: string; label: string }): ReportRow[] {
-  const rows: ReportRow[] = [];
-  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) ?? [];
-  for (const block of items) {
-    const title = tag(block, "title");
-    const url = tag(block, "link");
-    const at = parseFeedDate(tag(block, "pubDate"));
-    if (!title || !/^https?:\/\//.test(url) || !at) continue;
-    // 영어가 아닌 번역판(/es/, /uk/ 같은 언어 길)은 같은 글이 겹쳐 들어오므로 뺀다
-    if (/^https?:\/\/[^/]+\/[a-z]{2}\//.test(url)) continue;
-    rows.push({ id: `${source.id}-${url}`, sourceId: source.id, source: source.label, title, url, at });
-  }
-  return rows;
+  return "";
 }
 
 type CrsListPayload = { CRSReports?: { id?: string; title?: string; updateDate?: string; publishDate?: string; contentType?: string }[] };
@@ -75,4 +33,14 @@ export function parseCrsList(payload: unknown, source: { id: string; label: stri
     rows.push({ id: `${source.id}-${reportId}`, sourceId: source.id, source: source.label, title, url: crsProductUrl(reportId), at });
   }
   return rows;
+}
+
+/** CRS 상세 응답에서 판별에 쓸 요약과 주제만 꺼낸다. 화면에는 싣지 않는다 */
+export function parseCrsDetail(payload: unknown): { summary: string; topics: string[] } {
+  const report = (payload as { CRSReport?: { summary?: unknown; topics?: unknown } } | null)?.CRSReport;
+  const summary = typeof report?.summary === "string" ? report.summary.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+  const topics = Array.isArray(report?.topics)
+    ? report.topics.map((row) => (typeof row === "string" ? row : (row as { topic?: unknown })?.topic)).filter((row): row is string => typeof row === "string")
+    : [];
+  return { summary, topics };
 }

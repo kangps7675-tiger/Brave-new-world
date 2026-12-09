@@ -1,4 +1,4 @@
-import { REPORT_SOURCES } from "@/lib/leadership/reportSources";
+import { CRS_SOURCE } from "@/lib/leadership/reportSources";
 import { describe, expect, it } from "vitest";
 import {
   COUNTRIES,
@@ -138,9 +138,9 @@ describe("인물", () => {
 });
 
 describe("전문가", () => {
-  it("보고서를 받는 기관이고 키워드가 겹치지 않는다", () => {
-    expect(EXPERT_VOICES.length).toBeGreaterThanOrEqual(6);
-    for (const expert of EXPERT_VOICES) expect(REPORT_SOURCES.some((source) => source.id === expert.id)).toBe(true);
+  it("보고서를 받는 기관만 두고 키워드가 겹치지 않는다", () => {
+    expect(EXPERT_VOICES.length).toBeGreaterThanOrEqual(1);
+    for (const expert of EXPERT_VOICES) expect(expert.id).toBe(CRS_SOURCE.id);
     const keywords = EXPERT_VOICES.flatMap((e) => e.keywords.map((k) => k.toLowerCase()));
     expect(new Set(keywords).size).toBe(keywords.length);
   });
