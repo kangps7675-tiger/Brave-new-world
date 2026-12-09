@@ -29,6 +29,13 @@ import {
 } from "../../../src/lib/emailGeo";
 import { C, EMAIL_CSS, FONT, a } from "../../../src/lib/emailTheme";
 import {
+  DEEP_REPORT_CATEGORIES,
+  normalizeDeepCategories,
+  serializeDeepCategories,
+  weekdayLabel,
+  type DeepReportCategoryId,
+} from "../../../src/lib/deepReportCategories";
+import {
   runDailyBriefing,
   type DispatchDb,
 } from "../../../src/lib/insight/dailyBriefingDispatch";
@@ -58,6 +65,11 @@ type SubRow = {
   country?: string | null;
   status: string;
   unsub_token: string;
+  /** 심층 보고서(별도 신청) — 일간 브리핑과 따로 켜고 끈다 */
+  deep_report?: number | null;
+  deep_report_pending?: number | null;
+  deep_categories?: string | null;
+  deep_unsub_token?: string | null;
 };
 
 type RunRow = {
@@ -214,7 +226,15 @@ async function hourlyCapReached(db: D1Database, now: number): Promise<boolean> {
 /** 새 주소·해지된 주소는 확인 메일을 보낸다. 이미 구독 중이거나 30분 안이면 보내지 않는다. */
 export async function subscribeEmail(
   env: IngestEnv,
-  input: { email: string; lang?: unknown; country?: unknown; company?: string; consent?: boolean; deepReport?: boolean },
+  input: {
+    email: string;
+    lang?: unknown;
+    country?: unknown;
+    company?: string;
+    consent?: boolean;
+    deepReport?: boolean;
+    deepCategories?: unknown;
+  },
   request: Request,
 ): Promise<{ status: number; body: { ok: boolean; error?: string; edition?: string } }> {
   if (typeof input.company === "string" && input.company.trim() !== "") {
@@ -230,11 +250,17 @@ export async function subscribeEmail(
   // 국가·언어는 화면이 고른 값이 먼저, 없으면 이 요청의 헤더(CF-IPCountry·Accept-Language)로 감지한다.
   const geo = detectEmailGeo(request.headers, { country: input.country, lang: input.lang });
 
+  // 심층 보고서는 분야를 하나 이상 골라야 한다 — 고른 분야의 요일에만 한 통이 간다.
+  if (input.deepReport === true && serializeDeepCategories(input.deepCategories) === "") {
+    return { status: 400, body: { ok: false, error: "categories_required" } };
+  }
+
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
   if (await hourlyCapReached(env.DB, now)) return { status: 200, body: { ok: true, edition: geo.edition } };
 
   const deep = input.deepReport === true;
+  const deepCats = serializeDeepCategories(input.deepCategories);
   const cooldown = new Date(now - CONFIRM_COOLDOWN_MS).toISOString();
 
   // 이미 구독 중인 주소가 심층 보고서를 더 신청하면, 그 주소 주인이 맞는지 확인 메일을 한 번 더 보낸다.
@@ -248,10 +274,10 @@ export async function subscribeEmail(
       const token = randomToken();
       const upd = await env.DB.prepare(
         `UPDATE email_subscribers
-         SET confirm_token = ?1, confirm_sent_at = ?2, deep_report_pending = 1
+         SET confirm_token = ?1, confirm_sent_at = ?2, deep_report_pending = 1, deep_categories = ?5
          WHERE email = ?3 AND status = 'active' AND (confirm_sent_at IS NULL OR confirm_sent_at <= ?4)`,
       )
-        .bind(token, nowIso, email, cooldown)
+        .bind(token, nowIso, email, cooldown, deepCats)
         .run();
       if (((upd.meta as { changes?: number } | undefined)?.changes ?? 0) === 0) {
         return { status: 200, body: { ok: true, edition: geo.edition } };
@@ -280,8 +306,8 @@ export async function subscribeEmail(
   const unsubToken = randomToken();
   const res = await env.DB.prepare(
     `INSERT INTO email_subscribers (
-       email, lang, country, status, confirm_token, unsub_token, created_at, confirm_sent_at, consent_at, deep_report_pending
-     ) VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?6, ?6, ?8)
+       email, lang, country, status, confirm_token, unsub_token, created_at, confirm_sent_at, consent_at, deep_report_pending, deep_categories
+     ) VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?6, ?6, ?8, ?9)
      ON CONFLICT(email) DO UPDATE SET
        lang = excluded.lang,
        country = excluded.country,
@@ -291,12 +317,12 @@ export async function subscribeEmail(
        confirm_sent_at = excluded.confirm_sent_at,
        consent_at = excluded.consent_at,
        deep_report_pending = excluded.deep_report_pending,
-       deep_report = 0,
+       deep_categories = CASE WHEN excluded.deep_report_pending = 1 THEN excluded.deep_categories ELSE email_subscribers.deep_categories END,
        unsubscribed_at = NULL
      WHERE email_subscribers.status != 'active'
        AND (email_subscribers.confirm_sent_at IS NULL OR email_subscribers.confirm_sent_at <= ?7)`,
   )
-    .bind(email, geo.lang, geo.country ?? "", confirmToken, unsubToken, nowIso, cooldown, deep ? 1 : 0)
+    .bind(email, geo.lang, geo.country ?? "", confirmToken, unsubToken, nowIso, cooldown, deep ? 1 : 0, deep ? deepCats : "")
     .run();
   const changed = (res.meta as { changes?: number } | undefined)?.changes ?? 0;
   if (changed === 0) return { status: 200, body: { ok: true, edition: geo.edition } };
@@ -326,59 +352,107 @@ export async function subscribeEmail(
 
 async function rowByToken(
   db: D1Database,
-  column: "confirm_token" | "unsub_token",
+  column: "confirm_token" | "unsub_token" | "deep_unsub_token",
   token: string,
 ): Promise<SubRow | null> {
   if (!TOKEN_RE.test(token)) return null;
   return db
     .prepare(
-      `SELECT email, lang, country, status, unsub_token FROM email_subscribers WHERE ${column} = ?1`,
+      `SELECT email, lang, country, status, unsub_token, deep_report, deep_report_pending, deep_categories, deep_unsub_token
+       FROM email_subscribers WHERE ${column} = ?1`,
     )
     .bind(token)
     .first<SubRow>();
 }
 
-export async function confirmEmail(
-  db: D1Database,
-  token: string,
-): Promise<{ state: "confirmed" | "invalid"; lang: DigestLang; emailLang?: EmailLang; unsubToken?: string }> {
+export async function confirmEmail(db: D1Database, token: string): Promise<{
+  state: "confirmed" | "invalid";
+  lang: DigestLang;
+  emailLang?: EmailLang;
+  unsubToken?: string;
+  /** 이번 확인으로 심층 보고서 신청이 끝났을 때만 채워진다 */
+  deepToken?: string;
+  deepCategories?: DeepReportCategoryId[];
+}> {
   const row = await rowByToken(db, "confirm_token", token);
   if (!row || row.status === "unsubscribed") return { state: "invalid", lang: "ko" };
   const lang = langOf(row.lang);
   const emailLang = normalizeEmailLang(row.lang) ?? "ko";
+  const promoting = row.deep_report_pending === 1;
+  const deepToken = promoting ? (row.deep_unsub_token ?? randomToken()) : undefined;
   await db
     .prepare(
       `UPDATE email_subscribers
        SET status = 'active', confirmed_at = ?1, confirm_token = NULL,
            deep_report = CASE WHEN deep_report_pending = 1 THEN 1 ELSE deep_report END,
            deep_report_at = CASE WHEN deep_report_pending = 1 THEN ?1 ELSE deep_report_at END,
+           deep_unsub_token = CASE WHEN deep_report_pending = 1 THEN ?3 ELSE deep_unsub_token END,
            deep_report_pending = 0
        WHERE confirm_token = ?2`,
     )
-    .bind(new Date().toISOString(), token)
+    .bind(new Date().toISOString(), token, deepToken ?? null)
     .run();
-  return { state: "confirmed", lang, emailLang, unsubToken: row.unsub_token };
+  return {
+    state: "confirmed",
+    lang,
+    emailLang,
+    unsubToken: row.unsub_token,
+    deepToken,
+    deepCategories: promoting ? normalizeDeepCategories(row.deep_categories) : undefined,
+  };
 }
 
+/**
+ * 메일마다 해지 열쇠가 따로 있다. 일간 브리핑 메일의 링크(unsub_token)는 일간 브리핑만,
+ * 심층 보고서 메일의 링크(deep_unsub_token)는 심층 보고서만 멈춘다. 서로의 상태는 건드리지 않는다.
+ */
 export async function unsubscribeEmail(
   db: D1Database,
   token: string,
-): Promise<{ state: "unsubscribed" | "invalid"; lang: DigestLang }> {
-  const row = await rowByToken(db, "unsub_token", token);
-  if (!row) return { state: "invalid", lang: "ko" };
-  const lang = langOf(row.lang);
-  if (row.status !== "unsubscribed") {
-    await db
-      .prepare(
-        `UPDATE email_subscribers
-         SET status = 'unsubscribed', unsubscribed_at = ?1, confirm_token = NULL,
-             deep_report = 0, deep_report_pending = 0
-         WHERE unsub_token = ?2`,
-      )
-      .bind(new Date().toISOString(), token)
-      .run();
+): Promise<{ state: "unsubscribed" | "invalid"; lang: DigestLang; kind?: "daily" | "deep" }> {
+  const daily = await rowByToken(db, "unsub_token", token);
+  if (daily) {
+    if (daily.status !== "unsubscribed") {
+      await db
+        .prepare(
+          `UPDATE email_subscribers
+           SET status = 'unsubscribed', unsubscribed_at = ?1, confirm_token = NULL, deep_report_pending = 0
+           WHERE unsub_token = ?2`,
+        )
+        .bind(new Date().toISOString(), token)
+        .run();
+    }
+    return { state: "unsubscribed", lang: langOf(daily.lang), kind: "daily" };
   }
-  return { state: "unsubscribed", lang };
+  const deep = await rowByToken(db, "deep_unsub_token", token);
+  if (!deep) return { state: "invalid", lang: "ko" };
+  await db
+    .prepare(
+      `UPDATE email_subscribers
+       SET deep_report = 0, deep_report_pending = 0, deep_categories = ''
+       WHERE deep_unsub_token = ?1`,
+    )
+    .bind(token)
+    .run();
+  return { state: "unsubscribed", lang: langOf(deep.lang), kind: "deep" };
+}
+
+/** 심층 보고서로 받을 분야를 바꾼다. 하나 이상 골라야 하며, 다 끄려면 해지를 쓴다. */
+export async function changeDeepCategories(
+  db: D1Database,
+  token: string,
+  categories: unknown,
+): Promise<{ state: "saved" | "invalid" | "empty"; lang: DigestLang; categories?: DeepReportCategoryId[] }> {
+  const row = await rowByToken(db, "deep_unsub_token", token);
+  if (!row || row.deep_report !== 1) return { state: "invalid", lang: "ko" };
+  const lang = langOf(row.lang);
+  const next = normalizeDeepCategories(categories);
+  if (next.length === 0) return { state: "empty", lang, categories: normalizeDeepCategories(row.deep_categories) };
+  await db
+    .prepare(`UPDATE email_subscribers SET deep_categories = ?1 WHERE deep_unsub_token = ?2`)
+    .bind(next.join(","), token)
+    .run();
+  return { state: "saved", lang, categories: next };
 }
 
 /**
@@ -435,6 +509,22 @@ const COPY = {
     ko: ["수신을 해지했습니다", "더 이상 메일이 가지 않습니다. 다시 받으려면 같은 주소로 신청하고 확인 버튼을 누르면 됩니다."],
     en: ["Unsubscribed", "No further emails will be sent. To start again, subscribe with the same address and press the confirmation button."],
   },
+  unsubscribedDeep: {
+    ko: ["심층 보고서 수신을 해지했습니다", "심층 보고서는 더 이상 가지 않습니다. 매일 아침 브리핑은 따로라서 그대로 옵니다. 그것도 그치려면 브리핑 메일 맨 아래 「수신 해지」를 누르세요."],
+    en: ["In-depth reports unsubscribed", "No more in-depth reports will be sent. The daily briefing is separate and keeps coming. To stop that too, use “Unsubscribe” at the bottom of a briefing email."],
+  },
+  deepPrefs: {
+    ko: ["심층 보고서 받을 분야", "분야마다 요일이 하나씩 정해져 있어, 고른 분야는 그 요일에만 한 통 옵니다. 하나만 고르면 일주일에 한 통, 일곱 개를 다 고르면 매일 한 통입니다."],
+    en: ["In-depth report topics", "Each topic has one fixed weekday, and you get one report on the days of the topics you pick. Pick one for a weekly report, all seven for a daily one."],
+  },
+  deepPrefsSaved: {
+    ko: ["받을 분야를 바꿨습니다", "고른 분야의 요일부터 적용됩니다. 심층 보고서는 아직 준비 중이라 발송이 시작되면 이 설정대로 갑니다."],
+    en: ["Topics saved", "Your choice applies on the weekday of each topic you picked. The reports are still in preparation; once sending starts, they follow this setting."],
+  },
+  deepPrefsEmpty: {
+    ko: ["분야를 하나 이상 골라 주세요", "다 끄려면 아래 「심층 보고서만 해지」를 누르세요. 설정은 바뀌지 않았습니다."],
+    en: ["Pick at least one topic", "To turn everything off, use “Unsubscribe from in-depth reports only” below. Nothing was changed."],
+  },
   invalid: {
     ko: ["링크가 유효하지 않습니다", "이미 확인했거나 주소가 바뀌었을 수 있습니다."],
     en: ["This link is not valid", "It may already have been used, or the address may have changed."],
@@ -449,24 +539,59 @@ const COPY = {
   },
 } as const;
 
+/** 분야 7개를 요일과 함께 체크박스로 보여 주고 저장하는 작은 폼. 해지 링크도 함께 둔다(심층 보고서만 멈춘다). */
+function deepPanel(origin: string, token: string, selected: DeepReportCategoryId[], lang: DigestLang): string {
+  const ko = lang === "ko";
+  const action = escapeHtml(`${origin}/email/deep-prefs?token=${encodeURIComponent(token)}`);
+  const rows = DEEP_REPORT_CATEGORIES.map((c) => {
+    const checked = selected.includes(c.id) ? " checked" : "";
+    return (
+      `<label ${a("sumRow")}><input type="checkbox" name="cat" value="${c.id}"${checked}> ` +
+      `<strong>${escapeHtml(weekdayLabel(c.weekday, ko ? "ko" : "en"))}</strong> · ${escapeHtml(ko ? c.ko : c.en)}</label>`
+    );
+  }).join("");
+  const unsub = escapeHtml(`${origin}/email/unsubscribe?token=${encodeURIComponent(token)}`);
+  return (
+    `<form method="post" action="${action}" ${a("sumBox")}>` +
+    `<div ${a("sumTitle")}>${ko ? "심층 보고서 · 받을 분야 (요일마다 한 분야)" : "In-depth reports · topics (one per weekday)"}</div>` +
+    rows +
+    `<p ${a("note")}>${ko ? "심층 보고서는 아직 준비 중이라 발송이 시작되기 전에는 가지 않습니다. 이 설정은 시작 뒤부터 적용됩니다." : "Reports are still in preparation and are not being sent yet. This setting applies once sending starts."}</p>` +
+    `<button type="submit" ${a("cta")}>${ko ? "저장" : "Save"}</button>` +
+    `<p ${a("note")}><a href="${unsub}" ${a("sumLink")}>${ko ? "심층 보고서만 해지" : "Unsubscribe from in-depth reports only"}</a></p>` +
+    `</form>`
+  );
+}
+
 function actionResponse(
   request: Request,
   url: URL,
-  result: { state: keyof typeof COPY; lang: DigestLang; emailLang?: EmailLang; unsubToken?: string },
+  result: {
+    state: keyof typeof COPY;
+    lang: DigestLang;
+    emailLang?: EmailLang;
+    unsubToken?: string;
+    deepToken?: string;
+    deepCategories?: DeepReportCategoryId[];
+  },
   env: IngestEnv,
 ): Response {
   const wantJson =
     url.searchParams.get("format") === "json" ||
     (request.headers.get("accept") || "").includes("application/json");
   if (wantJson || request.method === "POST") {
-    return json({ ok: result.state !== "invalid", state: result.state });
+    const unsubscribed = result.state === "unsubscribed" || result.state === "unsubscribedDeep";
+    const state = unsubscribed ? "unsubscribed" : result.state;
+    return json({ ok: result.state !== "invalid", state, kind: result.state === "unsubscribedDeep" ? "deep" : undefined });
   }
   const [title, body] = COPY[result.state][result.lang];
   // 확인 직후 — 마음에 안 드는 판이면 여기서 바로 바꿀 수 있게 두 판을 함께 보여 준다.
-  const extra =
+  let extra =
     result.state === "confirmed" && result.unsubToken
       ? prefsPanel(url.origin, result.unsubToken, result.emailLang ?? "ko")
       : "";
+  if ((result.state === "confirmed" || result.state.startsWith("deepPrefs")) && result.deepToken) {
+    extra += deepPanel(url.origin, result.deepToken, result.deepCategories ?? [], result.lang);
+  }
   return htmlPage(title, body, result.lang, publicBase(env) ?? undefined, extra);
 }
 
@@ -529,6 +654,7 @@ export async function handleEmailRequest(
         company?: unknown;
         consent?: unknown;
         deepReport?: unknown;
+        deepCategories?: unknown;
       };
       const result = await subscribeEmail(
         env,
@@ -540,6 +666,7 @@ export async function handleEmailRequest(
           company: typeof body.company === "string" ? body.company : "",
           consent: body.consent === true,
           deepReport: body.deepReport === true,
+          deepCategories: body.deepCategories,
         },
         request,
       );
@@ -565,6 +692,9 @@ export async function handleEmailRequest(
   if (url.pathname === "/email/unsubscribe" && (request.method === "GET" || request.method === "POST")) {
     try {
       const result = await unsubscribeEmail(env.DB, url.searchParams.get("token") ?? "");
+      if (result.state === "unsubscribed" && result.kind === "deep") {
+        return actionResponse(request, url, { state: "unsubscribedDeep", lang: result.lang }, env);
+      }
       return actionResponse(request, url, result, env);
     } catch {
       return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
@@ -591,6 +721,44 @@ export async function handleEmailRequest(
         request,
         url,
         { state: "prefs", lang: langOf(row.lang), emailLang: normalizeEmailLang(row.lang) ?? "ko", unsubToken: token },
+        env,
+      );
+    } catch {
+      return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
+    }
+  }
+
+  if (url.pathname === "/email/deep-prefs" && (request.method === "GET" || request.method === "POST")) {
+    const token = url.searchParams.get("token") ?? "";
+    try {
+      if (request.method === "POST") {
+        const form = await request.formData().catch(() => null);
+        const picked = form ? form.getAll("cat").map(String) : [];
+        const result = await changeDeepCategories(env.DB, token, picked);
+        if (result.state === "invalid") return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
+        // 폼은 눈으로 보는 화면이라 POST에도 쪽지를 돌려준다(JSON은 ?format=json 으로만).
+        const wantJson = url.searchParams.get("format") === "json";
+        if (wantJson) return json({ ok: result.state === "saved", state: result.state });
+        const [title, body] = COPY[result.state === "saved" ? "deepPrefsSaved" : "deepPrefsEmpty"][result.lang];
+        return htmlPage(
+          title,
+          body,
+          result.lang,
+          publicBase(env) ?? undefined,
+          deepPanel(url.origin, token, result.categories ?? [], result.lang),
+        );
+      }
+      const row = await rowByToken(env.DB, "deep_unsub_token", token);
+      if (!row || row.deep_report !== 1) return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
+      return actionResponse(
+        request,
+        url,
+        {
+          state: "deepPrefs",
+          lang: langOf(row.lang),
+          deepToken: token,
+          deepCategories: normalizeDeepCategories(row.deep_categories),
+        },
         env,
       );
     } catch {

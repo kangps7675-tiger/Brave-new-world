@@ -35,17 +35,17 @@ export const EMAIL_CONSENT_DEEP = {
   ko: {
     label: "심층 보고서 메일도 함께 받겠습니다 (선택)",
     items: [
-      "이용 목적: 주제별 심층 보고서(무기·외교·전장·전망 등을 줄글로 풀고 근거를 인용·주석으로 단 보고서) 발송. 지금은 준비 중이며 발송이 시작되면 위 주소로 보냅니다",
+      "이용 목적: 분야별 심층 보고서(줄글로 풀고 근거를 인용·주석으로 단 보고서) 발송. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에만 한 통이 갑니다(하나만 고르면 주 1통, 7개를 다 고르면 매일). 분야는 메일의 링크에서 언제든 바꿀 수 있습니다. 지금은 준비 중이며 발송이 시작되면 위 주소로 보냅니다",
       "무료 범위는 정해지지 않았습니다. 일부는 나중에 유료가 될 수 있으며, 유료로 바뀌어도 동의 없이 결제되지 않습니다",
-      "일간 브리핑과 별개로 해지할 수 있고, 일간 브리핑을 해지하면 심층 보고서도 함께 멈춥니다",
+      "일간 브리핑과 심층 보고서는 따로 해지됩니다. 각 메일 맨 아래 「수신 해지」는 그 메일만 멈춥니다",
     ],
   },
   en: {
     label: "Also send me the in-depth reports (optional)",
     items: [
-      "Purpose: in-depth reports on a topic (weapons, diplomacy, the battlefield, outlooks), written as prose with sources quoted and footnoted. Still in preparation; once sending starts they go to the address above",
+      "Purpose: in-depth reports written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get one report only on the weekdays of the topics you pick (one topic = weekly, all seven = daily). You can change topics any time from a link in the email. Still in preparation; once sending starts they go to the address above",
       "The free scope is not decided yet. Some may become paid later, and nothing is charged without your consent",
-      "Unsubscribing from the daily briefing also stops the in-depth reports",
+      "The daily briefing and the in-depth reports are unsubscribed separately: “Unsubscribe” at the bottom of each email stops only that email",
     ],
   },
 } as const;

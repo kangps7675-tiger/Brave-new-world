@@ -252,8 +252,8 @@ export function buildConfirmMail(
   if (deep) {
     items.push(
       ko
-        ? "심층 보고서(신청) — 주제별 줄글 보고서. 아직 준비 중이라 발송이 시작되기 전에는 가지 않습니다"
-        : "In-depth reports (requested) — topic reports in prose. Still in preparation; nothing is sent until they start",
+        ? "심층 보고서(신청) — 고른 분야의 요일에만 한 통, 줄글 보고서. 아직 준비 중이라 발송이 시작되기 전에는 가지 않습니다. 분야는 확인 뒤 화면에서 바꿀 수 있고, 해지는 일간 브리핑과 따로 됩니다"
+        : "In-depth reports (requested) — one report on the weekdays of the topics you picked, written as prose. Still in preparation; nothing is sent until they start. You can change topics after confirming, and they are unsubscribed separately from the briefing",
     );
   }
   const boxTitle = ko ? "한 통에 담기는 것" : "What lands in one email";

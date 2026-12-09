@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { pick } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { EMAIL_CONSENT, EMAIL_CONSENT_DEEP } from "@/lib/emailConsent";
+import { DEEP_REPORT_CATEGORIES, weekdayLabel } from "@/lib/deepReportCategories";
 import { EMAIL_LANGS, LANG_NATIVE, langOptionLabel, normalizeEmailLang, type EmailLang } from "@/lib/emailGeo";
 
 /**
@@ -17,7 +18,8 @@ import { EMAIL_LANGS, LANG_NATIVE, langOptionLabel, normalizeEmailLang, type Ema
 export function LandingSignup() {
   const [consent, setConsent] = useState(false);
   const [deepConsent, setDeepConsent] = useState(false);
-  const [phase, setPhase] = useState<"idle" | "sending" | "sent" | "sentDeep" | "invalid" | "down" | "consent" | "deepConsent">("idle");
+  const [deepCats, setDeepCats] = useState<string[]>([]);
+  const [phase, setPhase] = useState<"idle" | "sending" | "sent" | "sentDeep" | "invalid" | "down" | "consent" | "deepConsent" | "deepCategories">("idle");
   const formRef = useRef<HTMLFormElement>(null);
   const lang = useLandingLanguage();
   const copy = EMAIL_CONSENT[lang];
@@ -65,6 +67,10 @@ export function LandingSignup() {
       setPhase("consent");
       return;
     }
+    if (deepReport && deepCats.length === 0) {
+      setPhase("deepCategories");
+      return;
+    }
     if (deepReport && !deepConsent) {
       setPhase("deepConsent");
       return;
@@ -82,6 +88,7 @@ export function LandingSignup() {
           company: String(data.get("company") ?? ""),
           consent: true,
           deepReport,
+          deepCategories: deepReport ? deepCats : [],
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -184,15 +191,46 @@ export function LandingSignup() {
       <div id="deep-report" className="flex scroll-mt-24 flex-col gap-2 rounded-lg border border-[#f5c451]/30 bg-[#f5c451]/[0.04] p-4" data-deep-report-signup>
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="m-0 text-[16px] font-semibold text-white">{pick(lang, "심층 보고서도 받아 보기", "Also get in-depth reports")}</h4>
-          <span className="rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-[11px] font-semibold text-[#f5c451]">{pick(lang, "준비 중", "In preparation")}</span>
+          <span className="rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-micro font-semibold text-[#f5c451]">{pick(lang, "준비 중", "In preparation")}</span>
         </div>
         <p className="m-0 text-caption leading-relaxed text-[#a3b3bf]">
           {pick(
             lang,
-            "무기, 외교, 전장 상황, 앞으로의 시나리오처럼 한 주제를 줄글로 깊이 풀고, 근거를 인용과 주석으로 달아 보내는 보고서입니다. 매일 아침 브리핑에 더해 신청한 분께만 보냅니다. 아직 만들어 보내는 중이 아니며, 신청해 두시면 발송이 시작될 때 이 주소로 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
-            "Long-form reports on one topic (weapons, diplomacy, the battlefield, outlooks), written as prose with sources quoted and footnoted. Sent only to people who request them, on top of the morning briefing. Not being sent yet; if you request now, they will go to this address once sending starts. The free scope is not decided.",
+            "한 주제를 줄글로 깊이 풀고, 근거를 인용과 주석으로 달아 보내는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에만 한 통이 옵니다. 하나만 고르면 주 1통, 일곱 개를 다 고르면 매일 한 통입니다. 매일 아침 브리핑에 더해 신청한 분께만 보내고, 아직 만들어 보내는 중이 아니라 신청해 두시면 발송이 시작될 때 이 주소로 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
+            "Long-form reports on one topic, written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get a report only on the weekdays of the topics you pick: one topic is weekly, all seven is daily. Sent only to people who request them, on top of the morning briefing. Not being sent yet; if you request now, they will go to this address once sending starts. The free scope is not decided.",
           )}
         </p>
+        <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+          <legend className="mb-1 p-0 text-[15px] font-semibold text-white">{pick(lang, "받을 분야 (요일마다 한 분야)", "Topics (one per weekday)")}</legend>
+          {DEEP_REPORT_CATEGORIES.map((c) => {
+            const on = deepCats.includes(c.id);
+            return (
+              <label key={c.id} className="flex items-center gap-2 text-[15px] text-[#d7e0e6]">
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={() => {
+                    setDeepCats(on ? deepCats.filter((id) => id !== c.id) : [...deepCats, c.id]);
+                    if (phase === "deepCategories") setPhase("idle");
+                  }}
+                  className="h-4 w-4 shrink-0 accent-[#f5c451]"
+                />
+                <span className="w-6 text-[#f5c451]">{weekdayLabel(c.weekday, lang === "ko" ? "ko" : "en")}</span>
+                <span>{lang === "ko" ? c.ko : c.en}</span>
+              </label>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setDeepCats(deepCats.length === DEEP_REPORT_CATEGORIES.length ? [] : DEEP_REPORT_CATEGORIES.map((c) => c.id));
+              if (phase === "deepCategories") setPhase("idle");
+            }}
+            className="mt-1 self-start bg-transparent p-0 text-caption text-[#f5c451] underline underline-offset-2"
+          >
+            {deepCats.length === DEEP_REPORT_CATEGORIES.length ? pick(lang, "전체 해제", "Clear all") : pick(lang, "7개 전체 선택 (매일 한 통)", "Select all 7 (one a day)")}
+          </button>
+        </fieldset>
         <label className="flex items-start gap-2 text-[15px] leading-snug text-[#d7e0e6]">
           <input
             type="checkbox"
@@ -249,6 +287,9 @@ export function LandingSignup() {
           </span>
         )}
         {phase === "consent" && <span className="text-[#fca5a5]">{copy.required}</span>}
+        {phase === "deepCategories" && (
+          <span className="text-[#fca5a5]">{pick(lang, "심층 보고서로 받을 분야를 하나 이상 골라 주세요.", "Pick at least one topic for the in-depth reports.")}</span>
+        )}
         {phase === "deepConsent" && (
           <span className="text-[#fca5a5]">{pick(lang, "심층 보고서 신청에 동의해 주세요.", "Please tick the in-depth report consent box.")}</span>
         )}

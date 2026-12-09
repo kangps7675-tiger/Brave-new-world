@@ -1004,7 +1004,8 @@ const worker = {
           pushSend: "POST /push/send (Bearer INGEST_CRON_SECRET; body title,body,url,tag)",
           emailSubscribe: "POST /email/subscribe (public; body email,lang)",
           emailConfirm: "GET /email/confirm?token=",
-          emailUnsubscribe: "GET or POST /email/unsubscribe?token=",
+          emailUnsubscribe: "GET or POST /email/unsubscribe?token= (일간 브리핑 열쇠는 일간만, 심층 보고서 열쇠는 심층만 해지)",
+          emailDeepPrefs: "GET or POST /email/deep-prefs?token= (심층 보고서 받을 분야)",
           emailDigest: "POST /email/digest (Bearer INGEST_CRON_SECRET; ?force=1 resends today)",
           droneWar:
             "POST /drone-war?full=1 (Bearer INGEST_CRON_SECRET; 드론 개전일 집계를 D1에 다시 채운다)",
