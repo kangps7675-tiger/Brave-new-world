@@ -19,6 +19,7 @@ import { zc } from "@/lib/uiStack";
 import { formatWarRiskRate, quotesForRegions, warRiskRegionLabel, type WarRiskQuote } from "@/lib/warRiskQuotes";
 import type { FreightIndex } from "@/lib/freightIndicesFetch";
 import { RoutePortWatchBadges } from "@/components/globe/RoutePortWatchBadges";
+import { clampSpeed } from "@/components/globe/RouteTradeoffCard";
 
 type Props = {
   lang: LabelLanguage;
@@ -97,7 +98,8 @@ export function RouteRiskStrip({
   const total = Math.max(1, segments.reduce((s, x) => s + Math.max(1, x.lengthNm), 0));
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = useMemo(() => segments.find((s) => s.id === activeId) ?? null, [segments, activeId]);
-  const baseDays = daysAtSpeed(brief.options[0]?.lengthNm ?? selected.lengthNm, speedKn);
+  const spd = clampSpeed(speedKn);
+  const baseDays = daysAtSpeed(brief.options[0]?.lengthNm ?? selected.lengthNm, spd);
 
   const premiums = useMemo(() => quotesForRegions(warRisk ?? [], warRiskRegions), [warRisk, warRiskRegions]);
 
@@ -125,8 +127,8 @@ export function RouteRiskStrip({
               <span>·</span>
               <span>
                 {en
-                  ? `~${daysAtSpeed(selected.lengthNm, speedKn).toFixed(1)} days at ${speedKn} kn`
-                  : `${speedKn}노트로 약 ${daysAtSpeed(selected.lengthNm, speedKn).toFixed(1)}일`}
+                  ? `~${daysAtSpeed(selected.lengthNm, spd).toFixed(1)} days at ${spd} kn`
+                  : `${spd}노트로 약 ${daysAtSpeed(selected.lengthNm, spd).toFixed(1)}일`}
               </span>
               <span>·</span>
               <span>
@@ -151,6 +153,7 @@ export function RouteRiskStrip({
                 step={1}
                 value={speedKn}
                 onChange={(e) => onSpeedChange(Number(e.target.value))}
+                onBlur={(e) => onSpeedChange(clampSpeed(Number(e.target.value)))}
                 className="w-11 rounded-sm border border-sky-300/25 bg-sky-950/70 px-1 py-0.5 text-right text-micro text-sky-50"
                 aria-label={en ? "Ship speed in knots" : "선박 속력(노트)"}
               />
@@ -191,7 +194,7 @@ export function RouteRiskStrip({
                       +
                       {Math.max(
                         0,
-                        Math.round((daysAtSpeed(o.lengthNm, speedKn) - baseDays) * 10) / 10,
+                        Math.round((daysAtSpeed(o.lengthNm, spd) - baseDays) * 10) / 10,
                       ).toFixed(1)}
                       {en ? "d" : "일"}
                     </span>
@@ -295,7 +298,7 @@ export function RouteRiskStrip({
             lang={lang}
             segment={active}
             brief={brief}
-            speedKn={speedKn}
+            speedKn={spd}
             sea={signals.sea[active.id] ?? null}
             gps={signals.gps[active.id] ?? null}
             disguised={signals.disguised[active.id] ?? null}

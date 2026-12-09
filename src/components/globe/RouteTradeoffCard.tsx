@@ -36,7 +36,8 @@ export function RouteTradeoffCard({ lang, options, selectedId, speedKn, onSpeedC
   const en = lang === "en";
   const base = options[0];
   if (!base || options.length === 0) return null;
-  const baseDays = daysAtSpeed(base.lengthNm, speedKn);
+  const spd = clampSpeed(speedKn);
+  const baseDays = daysAtSpeed(base.lengthNm, spd);
 
   return (
     <section className="space-y-1 rounded-sm bg-sky-950/45 px-2 py-1.5" data-route-tradeoff>
@@ -53,7 +54,8 @@ export function RouteTradeoffCard({ lang, options, selectedId, speedKn, onSpeedC
             max={SPEED_MAX_KN}
             step={1}
             value={speedKn}
-            onChange={(e) => onSpeedChange(clampSpeed(Number(e.target.value)))}
+            onChange={(e) => onSpeedChange(Number(e.target.value))}
+            onBlur={(e) => onSpeedChange(clampSpeed(Number(e.target.value)))}
             className="w-12 rounded-sm border border-sky-300/25 bg-sky-950/70 px-1 py-0.5 text-right text-micro text-sky-50"
             aria-label={en ? "Ship speed in knots" : "선박 속력(노트)"}
           />
@@ -73,7 +75,7 @@ export function RouteTradeoffCard({ lang, options, selectedId, speedKn, onSpeedC
         </thead>
         <tbody>
           {options.map((o) => {
-            const days = daysAtSpeed(o.lengthNm, speedKn);
+            const days = daysAtSpeed(o.lengthNm, spd);
             const extra = Math.max(0, Math.round((days - baseDays) * 10) / 10);
             const premiums = warRisk ? quotesForRegions(warRisk, warRiskRegionsForRoute(o)) : [];
             const on = o.id === selectedId;

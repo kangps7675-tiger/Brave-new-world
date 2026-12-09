@@ -82,7 +82,8 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
   const [warRisk, setWarRisk] = useState<WarRiskQuote[] | null>(null);
   const [freight, setFreight] = useState<FreightIndex[] | null>(null);
   const [speedKn, setSpeedKn] = useState(SPEED_DEFAULT_KN);
-  const changeSpeed = (kn: number) => setSpeedKn(clampSpeed(kn));
+  const changeSpeed = (kn: number) => setSpeedKn(Number.isFinite(kn) ? kn : SPEED_DEFAULT_KN);
+  const spd = clampSpeed(speedKn);
 
   const { loading, brief } = useRouteCheck(from, to);
   const selected = useMemo(
@@ -261,8 +262,8 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
             </span>
             <span className="text-micro text-sky-100/70">
               {en
-                ? `~${selected.lengthNm.toLocaleString()} nm · ~${daysAtSpeed(selected.lengthNm, speedKn).toFixed(1)} days at ${speedKn} kn`
-                : `약 ${selected.lengthNm.toLocaleString()}해리 · ${speedKn}노트로 약 ${daysAtSpeed(selected.lengthNm, speedKn).toFixed(1)}일`}
+                ? `~${selected.lengthNm.toLocaleString()} nm · ~${daysAtSpeed(selected.lengthNm, spd).toFixed(1)} days at ${spd} kn`
+                : `약 ${selected.lengthNm.toLocaleString()}해리 · ${spd}노트로 약 ${daysAtSpeed(selected.lengthNm, spd).toFixed(1)}일`}
             </span>
           </div>
 
@@ -417,12 +418,12 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-semibold">{en ? o.en : o.ko}</span>
                       <span className="shrink-0 text-sky-100/70">
-                        {o.lengthNm.toLocaleString()}nm · {en ? `${daysAtSpeed(o.lengthNm, speedKn).toFixed(1)} d` : `${daysAtSpeed(o.lengthNm, speedKn).toFixed(1)}일`}
+                        {o.lengthNm.toLocaleString()}nm · {en ? `${daysAtSpeed(o.lengthNm, spd).toFixed(1)} d` : `${daysAtSpeed(o.lengthNm, spd).toFixed(1)}일`}
                         {o.extraNm > 0 ? (
                           <span className="text-amber-200/80">
                             {" "}
                             (+{o.extraNm.toLocaleString()}nm, +
-                            {Math.max(0, Math.round((daysAtSpeed(o.lengthNm, speedKn) - daysAtSpeed(brief.options[0]!.lengthNm, speedKn)) * 10) / 10).toFixed(1)}
+                            {Math.max(0, Math.round((daysAtSpeed(o.lengthNm, spd) - daysAtSpeed(brief.options[0]!.lengthNm, spd)) * 10) / 10).toFixed(1)}
                             {en ? " d" : "일"})
                           </span>
                         ) : null}
