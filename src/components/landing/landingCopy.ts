@@ -47,8 +47,8 @@ export function landingCopy(lang: LabelLanguage) {
     heroDeep: t("심층 보고서 받아 보기", "Get in-depth reports"),
     heroDeepTag: t("신청 접수 중", "Sign-ups open"),
     heroDeepNote: t(
-      "한 주제를 줄글로 깊이 풀어 쓴 보고서입니다. 아래에서 신청하세요. 첫 발송은 준비 중이에요.",
-      "One topic, written out in depth. Sign up below. The first send is still being prepared.",
+      "한 주제를 줄글로 깊이 풀어 쓴 보고서입니다. 아래에서 신청하면 메일로 보내 드려요.",
+      "One topic, written out in depth. Sign up below and we’ll email it to you.",
     ),
     heroBeta: t("베타 기간에는 가입 없이 바로 볼 수 있어요.", "During beta you can look without signing up."),
     threatEyebrow: t("지금 확인할 수 있는 것", "What the desk can check right now"),
