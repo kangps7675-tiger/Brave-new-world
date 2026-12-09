@@ -16,6 +16,7 @@ import { seriesById } from "@/lib/conflictTrends";
 import type { DroneNight, DroneSummary } from "@/lib/droneAttacks";
 import type { DroneWarPayload } from "@/lib/droneWarStats";
 import type { CountryStat, MonthStat } from "@/lib/ucdpMonthly";
+import { decadeLabel, type DecadeStat, type YearStat } from "@/lib/ucdpAnnual";
 
 type Tab = "live" | "monthly" | "drone";
 
@@ -514,7 +515,231 @@ function SectionTitle({ en, ko, english }: { en: boolean; ko: string; english: s
   );
 }
 
+type AnnualPayload = {
+  available: boolean;
+  reason?: string;
+  version?: string;
+  years?: YearStat[];
+  decades?: DecadeStat[];
+  lastYear?: number | null;
+};
+
+type Grain = "month" | "year" | "decade";
+
+/** 월·연·10년 단위 전환. 연·10년은 UCDP 전투 관련 사망자(BRD)로 1989년부터 본다. */
 function MonthlyView({
+  en,
+  data,
+  range,
+  onRange,
+}: {
+  en: boolean;
+  data: MonthlyPayload | null;
+  range: 12 | 24;
+  onRange: (r: 12 | 24) => void;
+}) {
+  const [grain, setGrain] = useState<Grain>("month");
+  const grains: Array<[Grain, string, string]> = [
+    ["month", "월 단위", "Monthly"],
+    ["year", "연 단위", "Yearly"],
+    ["decade", "10년 단위", "By decade"],
+  ];
+  return (
+    <>
+      <div
+        className={`flex gap-1 border-b ${DESK_HAIRLINE} px-2 py-1.5`}
+        role="group"
+        aria-label={en ? "Time unit" : "보는 단위"}
+        data-grain-toggle
+      >
+        {grains.map(([id, ko, english]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={grain === id}
+            onClick={() => setGrain(id)}
+            className={`flex-1 border px-1.5 py-1 font-mono text-micro ${
+              grain === id
+                ? "border-amber-500/60 bg-amber-500/20 text-amber-50"
+                : "border-amber-600/25 text-amber-200/70 hover:bg-amber-500/10"
+            }`}
+          >
+            {en ? english : ko}
+          </button>
+        ))}
+      </div>
+      {grain === "month" ? (
+        <MonthView en={en} data={data} range={range} onRange={onRange} />
+      ) : (
+        <AnnualView en={en} grain={grain} />
+      )}
+    </>
+  );
+}
+
+let annualPromise: Promise<AnnualPayload> | null = null;
+function loadAnnual(): Promise<AnnualPayload> {
+  if (!annualPromise) {
+    annualPromise = fetch("/api/ucdp-annual")
+      .then((r) => (r.ok ? (r.json() as Promise<AnnualPayload>) : { available: false, reason: "error" }))
+      .catch(() => ({ available: false, reason: "error" }) as AnnualPayload)
+      .then((d) => {
+        if (!d.available) annualPromise = null; // 실패는 다음에 다시 시도
+        return d;
+      });
+  }
+  return annualPromise;
+}
+
+function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
+  const [data, setData] = useState<AnnualPayload | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadAnnual().then((d) => live && setData(d));
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => setPicked(null), [grain]);
+
+  if (!data) {
+    return (
+      <p className="px-2 py-3 text-micro text-amber-200/60">
+        {en ? "Loading long-run figures." : "연도별 통계를 불러오는 중입니다."}
+      </p>
+    );
+  }
+  if (!data.available || !(data.years?.length)) {
+    return (
+      <div className="px-2 py-3">
+        <p className="text-micro leading-snug text-amber-100/75">
+          {data.reason === "missing_token"
+            ? en
+              ? "UCDP data is not connected yet. Access to their API needs a key held on the server."
+              : "UCDP 자료가 아직 연결되지 않았습니다. 서버에 열쇠(토큰)를 둔 뒤에 채워집니다."
+            : en
+              ? "UCDP did not answer just now."
+              : "지금은 UCDP에서 받지 못했습니다."}
+        </p>
+        <p className="mt-1.5 text-micro leading-snug text-amber-200/45">
+          {en ? "Nothing here is estimated or filled in by hand." : "비어 있는 숫자를 추정해서 채우지는 않습니다."}
+        </p>
+      </div>
+    );
+  }
+
+  const years = data.years;
+  const decades = data.decades ?? [];
+  const note = (
+    <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
+      {en
+        ? "Battle-related deaths (UCDP BRD, best estimate) of state-based armed conflicts, from 1989. This counts combatant and civilian deaths in fighting between organised parties, so it differs from the monthly event count above and the two should not be added together."
+        : "UCDP '전투 관련 사망자'(BRD, best 추정치)로 1989년부터입니다. 조직된 당사자끼리의 교전에서 숨진 전투원·민간인을 센 값이라, 월 단위의 사건 집계와는 범위가 달라 서로 더하거나 직접 견주면 안 됩니다."}
+    </p>
+  );
+
+  if (grain === "decade") {
+    const sel = decades.find((d) => d.decade === picked) ?? decades[decades.length - 1];
+    return (
+      <>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 px-2 py-1.5">
+          <Stat
+            label={sel ? decadeLabel(sel.decade, en) : ""}
+            value={sel ? num(sel.deaths) : "—"}
+            unit={en ? "" : "명"}
+          />
+          <Stat
+            label={en ? "Years counted" : "집계한 해"}
+            value={sel ? `${sel.years}${en ? "" : "년"}` : "—"}
+          />
+        </div>
+        {sel?.partial ? (
+          <p className="px-2 pb-1 text-micro text-amber-300/80">
+            {sel.decade === Math.floor((data.lastYear ?? 0) / 10) * 10
+              ? en
+                ? "This decade is still in progress."
+                : "이 10년은 아직 진행 중이라 지금까지의 합입니다."
+              : en
+                ? "Data starts in 1989, so this decade is incomplete."
+                : "자료가 1989년부터라 이 10년은 1년뿐입니다."}
+          </p>
+        ) : null}
+        <SectionTitle en={en} ko="10년 단위 — 눌러서 보기" english="By decade — tap to pick" />
+        <TrendBars
+          items={decades.map((d) => ({
+            id: String(d.decade),
+            label: `${decadeLabel(d.decade, en)}${d.partial ? (en ? " (partial)" : " (일부)") : ""}`,
+            value: d.deaths,
+          }))}
+          unit={en ? "" : "명"}
+          digits={0}
+          selectedId={sel ? String(sel.decade) : undefined}
+          onSelect={(id) => setPicked(Number(id))}
+          emptyText={en ? "No decade figures." : "10년 단위 자료가 없습니다."}
+        />
+        {note}
+      </>
+    );
+  }
+
+  const selYear = years.find((y) => y.year === picked) ?? years[years.length - 1];
+  const prev = selYear ? years.find((y) => y.year === selYear.year - 1) : undefined;
+  const change =
+    selYear && prev && prev.deaths > 0 ? Math.round(((selYear.deaths - prev.deaths) / prev.deaths) * 100) : null;
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1 px-2 py-1.5">
+        <Stat
+          label={selYear ? `${selYear.year}${en ? "" : "년"}` : ""}
+          value={selYear ? num(selYear.deaths) : "—"}
+          unit={en ? "" : "명"}
+        />
+        <Stat
+          label={en ? "vs previous year" : "전년 대비"}
+          value={change == null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
+        />
+      </div>
+      <div className="px-2 pt-1">
+        <span className={DESK_LABEL}>{en ? "Deaths by year" : "연도별 사망자"}</span>
+      </div>
+      <TrendChart
+        labels={years.map((y) => String(y.year))}
+        series={[{ key: "year-deaths", label: en ? "Deaths" : "사망자", values: years.map((y) => y.deaths), fill: true }]}
+        unit={en ? "" : "명"}
+        digits={0}
+        ariaLabel={en ? "Yearly battle-related deaths" : "연도별 전투 관련 사망자"}
+        emptyText={en ? "No yearly figures." : "연도별 자료가 없습니다."}
+      />
+      <SectionTitle en={en} ko="해 고르기 — 눌러서 그 해 보기" english="Pick a year" />
+      <ul className="grid max-h-48 grid-cols-4 gap-1 overflow-y-auto px-2 py-1.5" data-year-picker>
+        {[...years].reverse().map((y) => {
+          const on = y.year === selYear?.year;
+          return (
+            <li key={y.year}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => setPicked(y.year)}
+                className={`w-full border px-1 py-1 text-left font-mono text-micro leading-tight ${
+                  on
+                    ? "border-amber-500/70 bg-amber-500/25 text-amber-50"
+                    : "border-amber-600/20 text-amber-200/75 hover:bg-amber-500/10"
+                }`}
+              >
+                <span className="block">{y.year}</span>
+                <span className={`${DESK_NUM} block`}>{num(y.deaths)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {note}
+    </>
+  );
+}
+
+function MonthView({
   en,
   data,
   range,
