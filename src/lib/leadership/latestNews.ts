@@ -36,7 +36,8 @@ export function searchPlans(leader: Leader, tier: 1 | 2): SearchPlan[] {
   const name = `"${leader.nameEn}"`;
   if (tier === 1) {
     const plans = [en(name), en(`${name} (${SAY})`), en(`${name} (${DO})`)];
-    if (leader.nameKo) plans.push({ q: `"${leader.nameKo}"`, hl: "ko", gl: "KR", ceid: "KR:ko" });
+    // 한국어 검색은 한국 사람과 겹치는 이름이 많다(장성민, 왕이…). 중국 인사는 나라를 붙여 찾는다
+    if (leader.nameKo) plans.push({ q: leader.country === "cn" ? `"${leader.nameKo}" 중국` : `"${leader.nameKo}"`, hl: "ko", gl: "KR", ceid: "KR:ko" });
     return plans;
   }
   return [en(`${name} (${SAY}) when:365d`), en(`${name} (${DO}) when:365d`)];
