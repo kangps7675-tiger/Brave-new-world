@@ -14,6 +14,7 @@ import { useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
 import { DocBundle } from "@/components/globe/DocBundle";
 import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
 import { MobileMapTab } from "@/components/mobile/MobileMapTab";
+import { MobileNewSince } from "@/components/mobile/MobileNewSince";
 import { MobileCountryTab } from "@/components/mobile/MobileCountryTab";
 import { MobileMarketDesk } from "@/components/mobile/MobileMarketDesk";
 import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMoreTab";
@@ -190,7 +191,7 @@ export function MobileHomeView({
           href={MOBILE_EXIT_LINK.href}
           data-nav-exit="landing"
           data-nav-exit-from="mobile-header"
-          className="tap-target ml-auto shrink-0 rounded-sm border px-1.5 text-micro font-semibold"
+          className="tap-target ml-auto inline-flex shrink-0 items-center rounded-sm border px-1.5 text-micro font-semibold"
           style={{ borderColor: INK, color: INK }}
           aria-label={en ? "Exit to the about page" : "소개 페이지로 나가기"}
         >
@@ -211,6 +212,7 @@ export function MobileHomeView({
       <div className="relative min-h-0 flex-1">
         {tab === "events" ? (
           <div className="flex h-full min-h-0 flex-col" data-mobile-events-tab>
+            <MobileNewSince items={mapItems} en={en} />
             <MobileTodayCards
               rows={todayRows}
               en={en}

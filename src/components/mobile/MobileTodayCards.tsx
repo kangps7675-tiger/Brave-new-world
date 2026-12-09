@@ -155,7 +155,7 @@ export function MobileTodayCards({
               <button
                 type="button"
                 onClick={() => onOpen(row.id)}
-                className="h-[7.5rem] w-full rounded-sm border px-3 pb-2 pt-2 pr-9 text-left transition-colors active:bg-[#EDE4D2] motion-reduce:transition-none"
+                className="min-h-[7.5rem] w-full rounded-sm border px-3 pb-2 pt-2 pr-9 text-left transition-colors active:bg-[#EDE4D2] motion-reduce:transition-none"
                 style={{ borderColor: INK, background: CARD, color: INK }}
                 aria-label={en ? `Open case file: ${row.title}` : `사건 파일 열기: ${row.title}`}
               >

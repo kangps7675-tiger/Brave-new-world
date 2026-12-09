@@ -224,8 +224,8 @@ export function EventShareBar({
   };
   /** 머리말 대표 줄은 손가락이 가도록 한 단계 크게 — 그 아래(각주 줄)는 지금 결을 유지한다 */
   const btn = primary
-    ? "inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-micro font-bold"
-    : "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-micro font-semibold";
+    ? "inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-micro font-bold [@media(pointer:coarse)]:min-h-11"
+    : "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-micro font-semibold [@media(pointer:coarse)]:min-h-11";
 
   return (
     <div
