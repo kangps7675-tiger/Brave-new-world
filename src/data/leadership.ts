@@ -4,7 +4,7 @@
  * 2026-12-09에 위키백과와 각국 정부 발표를 대조해 채웠다. 인물이 바뀌면 이 파일만 고친다.
  * 취임일·전임자·후임 내정은 화면이 배지와 교체 목록을 만드는 근거이므로 날짜를 지우지 않는다.
  */
-import type { CountryId, CountryProfile, ExpertVoice, Leader, RegionId, RegionProfile } from "@/lib/leadership/types";
+import type { CountryId, CountryProfile, ExpertVoice, Leader, RegionProfile } from "@/lib/leadership/types";
 
 /** 자료를 확인한 날. 화면 머리말과 신임 배지 계산에 함께 쓴다. */
 export const LEADERSHIP_AS_OF = "2026-12-09";
