@@ -186,7 +186,8 @@ function seedFromLayerItems(): NewsInsightCatalogEntry[] {
   for (const [itemId, pref] of Object.entries(LAYER_ITEM_PREF_KEYS)) {
     if (!pref) continue;
     // city labels / rail glow — 인사이트 맵 타깃으로 약함
-    if (itemId === "city-labels" || itemId === "rail") continue;
+    // military-air-core — 레이어가 아니라 군용기 표시 필터
+    if (itemId === "city-labels" || itemId === "rail" || itemId === "military-air-core") continue;
     const { ko, en } = labelForPref(pref, itemId);
     const aliases = [
       itemId,
