@@ -61,6 +61,7 @@ import {
   trackHistoryRetentionDays,
 } from "./trackHistory";
 import { refreshUsCarriers } from "./usCarriers";
+import { runDroneWarIngest } from "./droneWarIngest";
 
 export type { IngestEnv };
 
@@ -117,6 +118,14 @@ type IngestResult = {
     ran: boolean;
     rowsUpserted?: number;
     errors?: string[];
+  } | null;
+  droneWar?: {
+    ok: boolean;
+    seeded: boolean;
+    days: number;
+    hours: number;
+    errors: string[];
+    reason?: string;
   } | null;
   briefingStats?: {
     dailyKey: string;
@@ -675,6 +684,32 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       );
     }
 
+    let droneWar: IngestResult["droneWar"] = null;
+    try {
+      const dw = await runDroneWarIngest(env);
+      droneWar = {
+        ok: dw.ok,
+        seeded: dw.seeded,
+        days: dw.daysUpserted,
+        hours: dw.hoursUpserted,
+        errors: dw.errors,
+        reason: dw.reason,
+      };
+      if (dw.ok) {
+        console.log(
+          `[drone-war] seeded=${dw.seeded} days=${dw.daysUpserted} hours=${dw.hoursUpserted}` +
+            (dw.errors.length > 0 ? ` errors=${dw.errors[0]}` : ""),
+        );
+      } else if (dw.reason) {
+        console.warn(`[drone-war] skipped: ${dw.reason}`);
+      }
+    } catch (error) {
+      console.warn(
+        "[drone-war] skipped:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+
     const result: IngestResult = {
       ok: !hardFail,
       startedAt,
@@ -707,6 +742,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       sitrepPush,
       airRaid,
       baselineBackfill,
+      droneWar,
       livingTaiwan,
       ukmto,
       navarea,
@@ -970,6 +1006,8 @@ const worker = {
           emailConfirm: "GET /email/confirm?token=",
           emailUnsubscribe: "GET or POST /email/unsubscribe?token=",
           emailDigest: "POST /email/digest (Bearer INGEST_CRON_SECRET; ?force=1 resends today)",
+          droneWar:
+            "POST /drone-war?full=1 (Bearer INGEST_CRON_SECRET; 드론 개전일 집계를 D1에 다시 채운다)",
         },
       });
     }
@@ -1629,6 +1667,18 @@ const worker = {
       }
       const result = await runIngest(env);
       ctx.waitUntil(Promise.resolve());
+      return Response.json(result, { status: result.ok ? 200 : 502 });
+    }
+
+    if (
+      url.pathname === "/drone-war" &&
+      (request.method === "POST" || request.method === "GET")
+    ) {
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      const full = url.searchParams.get("full") === "1";
+      const result = await runDroneWarIngest(env, { full });
       return Response.json(result, { status: result.ok ? 200 : 502 });
     }
 

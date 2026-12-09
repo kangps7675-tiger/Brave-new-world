@@ -10,10 +10,12 @@ import {
   summarizeDroneNights,
   type WarTrackerResult,
 } from "@/lib/droneAttacks";
+import { loadDroneWar } from "@/lib/droneWarServer";
+import type { DroneWarPayload } from "@/lib/droneWarStats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 /**
  * GET /api/drone-attacks
@@ -21,6 +23,8 @@ export const maxDuration = 30;
  *  - mapa.ua: 우크라이나 야간 공격 1회당 발사·격추 대수(공식 발표가 있는 밤만 그 값).
  *  - war-tracker.com: 전 세계 드론 공격 사건. 2026-12-09 확인 결과 x402 결제(402)를
  *    요구하는 유료 엔드포인트라 숫자를 받을 수 없다. 받을 수 없으면 그 사실만 전한다.
+ *  - war: 개전일(2022-02-24) 기준 년·월·일·시간 집계 — 발사(폭격)와 격추 두 모드.
+ *    D1 자동기록이 있으면 그걸, 없으면 원본에서 바로 모아 만든다.
  */
 const MAPA_TTL_MS = 30 * 60_000;
 const WAR_TRACKER_TTL_MS = 60 * 60_000;
@@ -35,6 +39,7 @@ type DronePayload = {
     fetchedAt: string;
   };
   global: WarTrackerResult;
+  war: DroneWarPayload;
   fetchedAt: string;
   attribution: string;
 };
@@ -108,12 +113,13 @@ async function readWarTracker(): Promise<WarTrackerResult> {
 
 export async function GET() {
   try {
-    const [mapa, global] = await Promise.all([readMapa(), readWarTracker()]);
+    const [mapa, global, war] = await Promise.all([readMapa(), readWarTracker(), loadDroneWar()]);
     const payload: DronePayload = {
       mapa,
       global,
+      war,
       fetchedAt: new Date().toISOString(),
-      attribution: "mapa.ua · war-tracker.com",
+      attribution: "mapa.ua · war-tracker.com · 우크라이나 총참모부 · 공군 발표",
     };
     const headers = mapa.available ? publicCacheHeaders({ sMaxAge: 600, swr: 1200 }) : NO_STORE_HEADERS;
     return NextResponse.json(payload, { headers });
@@ -122,6 +128,7 @@ export async function GET() {
       {
         mapa: { available: false, reason: "error", nights: [], summary: null },
         global: { kind: "unavailable", status: null, reason: "error" },
+        war: null,
         fetchedAt: new Date().toISOString(),
         attribution: "mapa.ua · war-tracker.com",
         message: publicErrorMessage(error, "드론 공격 집계 실패"),
