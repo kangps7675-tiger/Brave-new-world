@@ -1,94 +1,36 @@
 import { NextResponse } from "next/server";
-import { getCached, setCached } from "@/lib/apiCache";
-import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
-import { publicErrorMessage } from "@/lib/auth/clientIdentity";
-import {
-  aggregateBrdAnnual,
-  parseBrdPage,
-  ucdpBrdUrl,
-  type BrdAnnual,
-  type BrdRow,
-} from "@/lib/ucdpAnnual";
+import { publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { aggregateGedAnnual, type GedHistory } from "@/lib/ucdpAnnual";
+import history from "@/data/ucdp-ged-history.json";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
 /**
  * GET /api/ucdp-annual
  *
- * UCDP 전투 관련 사망자(BRD) 연간·10년 집계. 1989년부터.
- * 토큰은 서버 환경변수 UCDP_ACCESS_TOKEN 에서만 읽는다. 없으면 숫자를 만들지
- * 않고 `available:false` 만 돌려준다. 최신 확정판부터 내려가며 시도한다.
+ * UCDP GED 확정판 전체(1989~)를 달마다 줄여 둔 파일(`npm run data:ucdp-history`)에서
+ * 연·10년 합계를 낸다. 월 단위 화면과 같은 자료·같은 계산이다.
+ * 파일이 비어 있으면 숫자를 만들지 않고 `available:false` 만 돌려준다.
  */
-const TOKEN_ENV = "UCDP_ACCESS_TOKEN";
-const VERSIONS = ["26.1", "25.1", "24.1"];
-const PAGE_SIZE = 1000;
-const MAX_PAGES = 12;
-const CACHE_TTL_MS = 12 * 60 * 60_000;
-const ATTRIBUTION = "Uppsala Conflict Data Program (UCDP) · Battle-Related Deaths";
-
-type AnnualResult =
-  | { available: false; reason: string; message?: string; fetchedAt: string; attribution: string }
-  | ({ available: true; version: string; fetchedAt: string; attribution: string } & BrdAnnual);
-
-async function fetchPage(version: string, token: string, page: number) {
-  const res = await fetch(
-    ucdpBrdUrl(version, { pagesize: String(PAGE_SIZE), page: String(page) }),
-    { headers: { "x-ucdp-access-token": token }, cache: "no-store" },
-  );
-  if (res.status === 401 || res.status === 403) {
-    throw Object.assign(new Error("ucdp_unauthorized"), { code: "unauthorized" });
-  }
-  if (res.status === 404) throw Object.assign(new Error("ucdp_version_missing"), { code: "version_missing" });
-  if (!res.ok) throw Object.assign(new Error(`ucdp_http_${res.status}`), { code: "http" });
-  return parseBrdPage(await res.json());
-}
-
-async function build(): Promise<AnnualResult> {
-  const fetchedAt = new Date().toISOString();
-  const token = (process.env[TOKEN_ENV] || "").trim();
-  if (!token) return { available: false, reason: "missing_token", fetchedAt, attribution: ATTRIBUTION };
-
-  for (const version of VERSIONS) {
-    try {
-      const first = await fetchPage(version, token, 1);
-      const rows: BrdRow[] = [...first.rows];
-      const pages = Math.min(first.totalPages ?? 1, MAX_PAGES);
-      for (let page = 2; page <= pages; page += 1) rows.push(...(await fetchPage(version, token, page)).rows);
-      if (rows.length === 0) continue;
-      return { available: true, version, fetchedAt, attribution: ATTRIBUTION, ...aggregateBrdAnnual(rows) };
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === "unauthorized") return { available: false, reason: "unauthorized", fetchedAt, attribution: ATTRIBUTION };
-      if (code === "version_missing") continue;
-      throw error;
-    }
-  }
-  return { available: false, reason: "no_data", fetchedAt, attribution: ATTRIBUTION };
-}
+const ATTRIBUTION = "Uppsala Conflict Data Program (UCDP) · GED";
 
 export async function GET() {
-  const cacheKey = "ucdp-annual";
-  const cached = getCached<AnnualResult>(cacheKey);
-  const okHeaders = publicCacheHeaders({ sMaxAge: 3600, swr: 7200 });
-  if (cached) {
-    return NextResponse.json(cached, { headers: cached.available ? okHeaders : { "Cache-Control": "public, s-maxage=60" } });
-  }
-  try {
-    const result = await build();
-    if (result.available) setCached(cacheKey, result, CACHE_TTL_MS);
-    return NextResponse.json(result, { headers: result.available ? okHeaders : { "Cache-Control": "public, s-maxage=60" } });
-  } catch (error) {
+  const file = history as GedHistory;
+  const annual = aggregateGedAnnual(file);
+  if (annual.years.length === 0) {
     return NextResponse.json(
-      {
-        available: false,
-        reason: "error",
-        message: publicErrorMessage(error, "UCDP 연간 집계 실패"),
-        fetchedAt: new Date().toISOString(),
-        attribution: ATTRIBUTION,
-      },
-      { status: 200, headers: NO_STORE_HEADERS },
+      { available: false, reason: "no_history_file", attribution: ATTRIBUTION },
+      { headers: { "Cache-Control": "public, s-maxage=60" } },
     );
   }
+  return NextResponse.json(
+    {
+      available: true,
+      version: file.version,
+      generatedAt: file.generatedAt,
+      attribution: ATTRIBUTION,
+      ...annual,
+    },
+    { headers: publicCacheHeaders({ sMaxAge: 3600, swr: 7200 }) },
+  );
 }

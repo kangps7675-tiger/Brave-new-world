@@ -518,7 +518,8 @@ function SectionTitle({ en, ko, english }: { en: boolean; ko: string; english: s
 type AnnualPayload = {
   available: boolean;
   reason?: string;
-  version?: string;
+  version?: string | null;
+  generatedAt?: string | null;
   years?: YearStat[];
   decades?: DecadeStat[];
   lastYear?: number | null;
@@ -526,7 +527,7 @@ type AnnualPayload = {
 
 type Grain = "month" | "year" | "decade";
 
-/** 월·연·10년 단위 전환. 연·10년은 UCDP 전투 관련 사망자(BRD)로 1989년부터 본다. */
+/** 월·연·10년 단위 전환. 연·10년은 월 단위와 같은 GED 자료를 1989년부터 합친 것이다. */
 function MonthlyView({
   en,
   data,
@@ -618,7 +619,11 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
             ? en
               ? "UCDP data is not connected yet. Access to their API needs a key held on the server."
               : "UCDP 자료가 아직 연결되지 않았습니다. 서버에 열쇠(토큰)를 둔 뒤에 채워집니다."
-            : en
+            : data.reason === "no_history_file"
+              ? en
+                ? "The long-run file has not been built yet."
+                : "연·10년 단위 자료 파일이 아직 만들어지지 않았습니다."
+              : en
               ? "UCDP did not answer just now."
               : "지금은 UCDP에서 받지 못했습니다."}
         </p>
@@ -634,8 +639,8 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
   const note = (
     <p className="px-2 pb-1.5 text-micro leading-snug text-amber-200/45">
       {en
-        ? "Battle-related deaths (UCDP BRD, best estimate) of state-based armed conflicts, from 1989. This counts combatant and civilian deaths in fighting between organised parties, so it differs from the monthly event count above and the two should not be added together."
-        : "UCDP '전투 관련 사망자'(BRD, best 추정치)로 1989년부터입니다. 조직된 당사자끼리의 교전에서 숨진 전투원·민간인을 센 값이라, 월 단위의 사건 집계와는 범위가 달라 서로 더하거나 직접 견주면 안 됩니다."}
+        ? `Same UCDP GED data as the monthly view (best estimate of deaths per event), added up from 1989 to ${data.lastYear}. ${data.lastYear ? `Months after ${data.lastYear} are in the monthly view.` : ""}`
+        : `월 단위와 같은 UCDP GED 자료(사건마다 best 사망자)를 1989년부터 ${data.lastYear}년까지 합친 값입니다. ${data.lastYear ? `${data.lastYear + 1}년 이후는 월 단위에서 봅니다.` : ""}`}
     </p>
   );
 
@@ -650,8 +655,9 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
             unit={en ? "" : "명"}
           />
           <Stat
-            label={en ? "Years counted" : "집계한 해"}
-            value={sel ? `${sel.years}${en ? "" : "년"}` : "—"}
+            label={en ? "Events" : "사건"}
+            value={sel ? num(sel.events) : "—"}
+            unit={en ? "" : "건"}
           />
         </div>
         {sel?.partial ? (
@@ -696,6 +702,11 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
           unit={en ? "" : "명"}
         />
         <Stat
+          label={en ? "Events" : "사건"}
+          value={selYear ? num(selYear.events) : "—"}
+          unit={en ? "" : "건"}
+        />
+        <Stat
           label={en ? "vs previous year" : "전년 대비"}
           value={change == null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
         />
@@ -708,7 +719,7 @@ function AnnualView({ en, grain }: { en: boolean; grain: "year" | "decade" }) {
         series={[{ key: "year-deaths", label: en ? "Deaths" : "사망자", values: years.map((y) => y.deaths), fill: true }]}
         unit={en ? "" : "명"}
         digits={0}
-        ariaLabel={en ? "Yearly battle-related deaths" : "연도별 전투 관련 사망자"}
+        ariaLabel={en ? "Yearly conflict deaths" : "연도별 교전 사망자"}
         emptyText={en ? "No yearly figures." : "연도별 자료가 없습니다."}
       />
       <SectionTitle en={en} ko="해 고르기 — 눌러서 그 해 보기" english="Pick a year" />
