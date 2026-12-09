@@ -3,6 +3,7 @@
 import type { MissileRangeFeatureCollection } from "@/lib/missileRange";
 import type { FlashNeonPoint } from "@/lib/flashNeon";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
+import { createPingTracker, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import {
   forwardRef,
   useCallback,
@@ -156,6 +157,9 @@ import {
 import { osmBuildingsArmedNext, osmBuildingsEligible } from "@/lib/osmBuildings3d";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 
+/** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
+const PING_SOURCE = "new-item-ping-source";
+const PING_LAYER = "new-item-ping";
 const OsmBuildingsOverlay = dynamic(
   () =>
     import("@/components/globe/OsmBuildingsOverlay").then(
@@ -1469,6 +1473,69 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
   }, [flashNeonData.length, mapLoaded]);
+
+  /**
+   * 새 속보 고리 — 새로 들어온 최근 속보의 자리에 고리가 한 번 퍼진다(규칙은 lib/newItemPing).
+   * 알림일 뿐 판정이 아니다. 숨김 탭·모션 줄이기에선 울리지 않고, 쌓인 대기는 버린다.
+   */
+  const pingTrackerRef = useRef(createPingTracker());
+  useEffect(() => {
+    pingTrackerRef.current.ingest(flashNeonData);
+  }, [flashNeonData]);
+  useEffect(() => {
+    if (!mapLoaded || prefersReducedMotion()) return;
+    const tracker = pingTrackerRef.current;
+    let active: { point: PingPoint; start: number }[] = [];
+    let drawn = false;
+    const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
+    const id = window.setInterval(() => {
+      if (document.hidden) {
+        tracker.clear();
+        return;
+      }
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const now = performance.now();
+      const due = tracker.take(now);
+      if (due) active.push({ point: due, start: now });
+      if (active.length === 0 && !drawn) return;
+      active = active.filter((a) => ringFrame(now - a.start) !== null);
+      try {
+        if (!map.getSource(PING_SOURCE)) map.addSource(PING_SOURCE, { type: "geojson", data: empty });
+        if (!map.getLayer(PING_LAYER)) {
+          map.addLayer({
+            id: PING_LAYER,
+            type: "circle",
+            source: PING_SOURCE,
+            paint: {
+              "circle-radius": ["get", "r"],
+              "circle-color": "rgba(0,0,0,0)",
+              "circle-stroke-width": 2,
+              "circle-stroke-color": ["get", "color"],
+              "circle-stroke-opacity": ["get", "o"],
+              "circle-pitch-alignment": "viewport",
+            },
+          });
+        }
+        const features = active.flatMap((a) => {
+          const frame = ringFrame(now - a.start);
+          if (!frame) return [];
+          return [
+            {
+              type: "Feature" as const,
+              properties: { r: frame.radius, o: frame.opacity, color: a.point.color },
+              geometry: { type: "Point" as const, coordinates: [a.point.lng, a.point.lat] },
+            },
+          ];
+        });
+        (map.getSource(PING_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(features.length > 0 ? { type: "FeatureCollection", features } : empty);
+        drawn = features.length > 0;
+      } catch {
+        /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
+      }
+    }, 66);
+    return () => window.clearInterval(id);
+  }, [mapLoaded]);
 
   useEffect(() => {
     if (!mapLoaded) return;
