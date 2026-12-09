@@ -25,6 +25,7 @@ describe("인물 정밀 보고서", () => {
       mentions: items.map((row) => ({ item: row, via: "name" as const })),
       newsCount: items.filter((row) => row.kind === "news").length,
       docCount: items.filter((row) => row.kind === "doc").length,
+      reportCount: 0,
       score: 4,
       latestAt: items[0]?.at ?? null,
     };
