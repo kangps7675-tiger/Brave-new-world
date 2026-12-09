@@ -55,6 +55,7 @@ type MonthlyResult = {
   totals?: { events: number; deaths: number };
   latestMonth?: string | null;
   topCountries?: unknown;
+  countriesByMonth?: unknown;
   partial?: boolean;
   failedMonths?: string[];
   eventCount?: number;
@@ -199,6 +200,7 @@ async function buildResult(months: number): Promise<MonthlyResult> {
     totals: monthly.totals,
     latestMonth: monthly.latestMonth,
     topCountries: monthly.topCountries,
+    countriesByMonth: monthly.countriesByMonth,
     partial: [...results.values()].some((r) => r.partial),
     failedMonths,
     eventCount: monthly.eventCount,

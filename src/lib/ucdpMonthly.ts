@@ -115,6 +115,8 @@ export type GedMonthly = {
   /** 자료가 있는 마지막 달 */
   latestMonth: string | null;
   topCountries: CountryStat[];
+  /** 달마다의 국가 순위(사망자 내림차순) — 달을 골라 볼 때 쓴다 */
+  countriesByMonth: Record<string, CountryStat[]>;
   eventCount: number;
 };
 
@@ -179,6 +181,7 @@ export function aggregateGedMonthly(args: {
 }): GedMonthly {
   const byMonth = new Map<string, MonthStat>();
   const byCountry = new Map<string, CountryStat>();
+  const byMonthCountry = new Map<string, Map<string, CountryStat>>();
   const latestCovered = [...args.coveredMonths]
     .filter((m) => args.months.includes(m))
     .sort()
@@ -200,6 +203,16 @@ export function aggregateGedMonthly(args: {
     bucket.events += 1;
     bucket.deaths += ev.deaths;
     byMonth.set(ev.month, bucket);
+
+    {
+      const name = ev.country || "(미상)";
+      const perMonth = byMonthCountry.get(ev.month) ?? new Map<string, CountryStat>();
+      const c = perMonth.get(name) ?? { country: name, events: 0, deaths: 0 };
+      c.events += 1;
+      c.deaths += ev.deaths;
+      perMonth.set(name, c);
+      byMonthCountry.set(ev.month, perMonth);
+    }
 
     if (latestCovered && ev.month === latestCovered) {
       const name = ev.country || "(미상)";
@@ -232,8 +245,16 @@ export function aggregateGedMonthly(args: {
     .sort((a, b) => b.deaths - a.deaths || b.events - a.events)
     .slice(0, args.topN ?? 6);
 
+  const countriesByMonth: Record<string, CountryStat[]> = {};
+  for (const [month, perMonth] of byMonthCountry) {
+    countriesByMonth[month] = [...perMonth.values()]
+      .sort((a, b) => b.deaths - a.deaths || b.events - a.events)
+      .slice(0, 8);
+  }
+
   return {
     months,
+    countriesByMonth,
     peakMonth: peakMonth && peakMonth.events > 0 ? peakMonth : null,
     totals,
     latestMonth: latestCovered,

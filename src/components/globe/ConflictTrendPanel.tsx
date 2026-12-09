@@ -28,6 +28,7 @@ type MonthlyPayload = {
   totals?: { events: number; deaths: number };
   latestMonth?: string | null;
   topCountries?: CountryStat[];
+  countriesByMonth?: Record<string, CountryStat[]>;
   partial?: boolean;
   failedMonths?: string[];
   fetchedAt?: string;
@@ -96,6 +97,7 @@ export function ConflictTrendPanel({
   const [liveFetchedAt, setLiveFetchedAt] = useState<string | null>(null);
 
   const [monthly, setMonthly] = useState<MonthlyPayload | null>(null);
+  const [monthRange, setMonthRange] = useState<12 | 24>(12);
   const [drone, setDrone] = useState<DronePayload | null>(null);
   const [slowNote, setSlowNote] = useState(false);
 
@@ -103,7 +105,7 @@ export function ConflictTrendPanel({
   const [staleIds, setStaleIds] = useState<string[]>([]);
 
   const liveStarted = useRef(false);
-  const monthlyStarted = useRef(false);
+  const monthlyLoadedFor = useRef<number | null>(null);
   const droneStarted = useRef(false);
 
   const applyPayload = useCallback((payload: TrendPayload) => {
@@ -165,13 +167,14 @@ export function ConflictTrendPanel({
   }, [tab, loadLive]);
 
   useEffect(() => {
-    if (tab !== "monthly" || monthlyStarted.current) return;
-    monthlyStarted.current = true;
-    void fetch("/api/ucdp-monthly?months=12")
+    if (tab !== "monthly" || monthlyLoadedFor.current === monthRange) return;
+    monthlyLoadedFor.current = monthRange;
+    setMonthly(null);
+    void fetch(`/api/ucdp-monthly?months=${monthRange}`)
       .then((r) => (r.ok ? (r.json() as Promise<MonthlyPayload>) : null))
       .then((data) => setMonthly(data ?? { available: false, reason: "error" }))
       .catch(() => setMonthly({ available: false, reason: "error" }));
-  }, [tab]);
+  }, [tab, monthRange]);
 
   useEffect(() => {
     if (tab !== "drone" || droneStarted.current) return;
@@ -279,7 +282,9 @@ export function ConflictTrendPanel({
         />
       ) : null}
 
-      {tab === "monthly" ? <MonthlyView en={en} data={monthly} /> : null}
+      {tab === "monthly" ? (
+        <MonthlyView en={en} data={monthly} range={monthRange} onRange={setMonthRange} />
+      ) : null}
 
       {tab === "drone" ? <DroneTrendView en={en} data={drone} /> : null}
     </section>
@@ -509,7 +514,18 @@ function SectionTitle({ en, ko, english }: { en: boolean; ko: string; english: s
   );
 }
 
-function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null }) {
+function MonthlyView({
+  en,
+  data,
+  range,
+  onRange,
+}: {
+  en: boolean;
+  data: MonthlyPayload | null;
+  range: 12 | 24;
+  onRange: (r: 12 | 24) => void;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
   if (!data) {
     return (
       <p className="px-2 py-3 text-micro text-amber-200/60">
@@ -541,31 +557,49 @@ function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null })
 
   const months = data.months ?? [];
   const latest = [...months].reverse().find((m) => m.covered) ?? months[months.length - 1];
+  const shown = months.find((m) => m.month === picked) ?? latest;
+  const shownCountries =
+    data.countriesByMonth?.[shown?.month ?? ""] ?? (shown?.month === data.latestMonth ? data.topCountries : []) ?? [];
   const labels = months.map((m) => m.month);
   const missing = data.failedMonths?.length ?? 0;
   return (
     <div>
       <div className="grid grid-cols-3 gap-x-1 border-b border-amber-600/15 px-2 py-1.5">
         <Stat
-          label={latest ? (en ? `Deaths (${latest.month})` : `사망자 (${latest.month})`) : en ? "Deaths" : "사망자"}
-          value={latest ? num(latest.deaths) : "—"}
+          label={shown ? (en ? `Deaths (${shown.month})` : `사망자 (${shown.month})`) : en ? "Deaths" : "사망자"}
+          value={shown?.covered ? num(shown.deaths) : "—"}
           unit={en ? "" : "명"}
         />
         <Stat
           label={en ? "Events" : "사건"}
-          value={latest ? num(latest.events) : "—"}
+          value={shown?.covered ? num(shown.events) : "—"}
           unit={en ? "" : "건"}
         />
         <Stat
-          label={en ? "12-month deaths" : "12개월 사망자"}
+          label={en ? `${range}-month deaths` : `${range}개월 사망자`}
           value={data.totals ? num(data.totals.deaths) : "—"}
           unit={en ? "" : "명"}
         />
       </div>
 
-      <div className="px-2 pt-1">
-        <span className={DESK_LABEL}>
-          {en ? "Deaths by month" : "월별 사망자"}
+      <div className="flex items-center justify-between px-2 pt-1">
+        <span className={DESK_LABEL}>{en ? "Deaths by month" : "월별 사망자"}</span>
+        <span className="flex gap-0.5" role="group" aria-label={en ? "Months shown" : "보는 기간"}>
+          {([12, 24] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={range === r}
+              onClick={() => onRange(r)}
+              className={`border px-1.5 py-0.5 font-mono text-micro ${
+                range === r
+                  ? "border-amber-500/60 bg-amber-500/20 text-amber-50"
+                  : "border-amber-600/25 text-amber-200/65 hover:bg-amber-500/10"
+              }`}
+            >
+              {en ? `${r} mo` : `${r}개월`}
+            </button>
+          ))}
         </span>
       </div>
       <TrendChart
@@ -591,9 +625,36 @@ function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null })
           : "사건마다 가장 신뢰할 수 있는 추정치(best)를 더한 값입니다. 상한 추정치(high)는 더하지 않습니다."}
       </p>
 
-      <SectionTitle en={en} ko="국가별" english="By country" />
+      <SectionTitle en={en} ko="달 고르기 — 눌러서 그 달 보기" english="Pick a month" />
+      <ul className="grid grid-cols-3 gap-1 px-2 py-1.5" data-month-picker>
+        {[...months].reverse().map((m) => {
+          const on = m.month === shown?.month;
+          return (
+            <li key={m.month}>
+              <button
+                type="button"
+                aria-pressed={on}
+                disabled={!m.covered}
+                onClick={() => setPicked(m.month)}
+                className={`w-full border px-1 py-1 text-left font-mono text-micro leading-tight ${
+                  on
+                    ? "border-amber-500/70 bg-amber-500/25 text-amber-50"
+                    : "border-amber-600/20 text-amber-200/75 hover:bg-amber-500/10 disabled:opacity-40"
+                }`}
+              >
+                <span className="block">{m.month}</span>
+                <span className={`${DESK_NUM} block`}>
+                  {m.covered ? `${num(m.deaths)}${en ? "" : "명"}` : en ? "no data" : "집계 없음"}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <SectionTitle en={en} ko={`국가별 · ${shown?.month ?? ""}`} english={`By country · ${shown?.month ?? ""}`} />
       <TrendBars
-        items={(data.topCountries ?? []).map((c) => ({
+        items={shownCountries.map((c) => ({
           id: c.country,
           label: c.country,
           value: c.deaths,
@@ -602,7 +663,7 @@ function MonthlyView({ en, data }: { en: boolean; data: MonthlyPayload | null })
         unit={en ? "" : "명"}
         digits={0}
         missingText={en ? "no data" : "집계 없음"}
-        emptyText={en ? "No country figures for the latest month." : "최근 달 국가별 자료가 없습니다."}
+        emptyText={en ? "No country figures for this month." : "이 달 국가별 자료가 없습니다."}
       />
 
       <footer className={`border-t ${DESK_HAIRLINE} px-2 py-1 text-micro text-amber-200/40`}>
