@@ -65,3 +65,19 @@ describe("보고서를 인물·나라에 잇기", () => {
     expect(reportMentionsCountry("India's new army chief", "in")).toBe(true);
   });
 });
+
+describe("연구기관 글 판별", () => {
+  it("나라 이름이나 인물 이름이 제목에 있고 인사 낱말이 둘 이상일 때만 남긴다", async () => {
+    const { thinkTankRows } = await import("./thinkTankReports");
+    const at = "2026-12-08T00:00:00.000Z";
+    const base = { sourceId: "merics", source: "MERICS", at };
+    const rows = thinkTankRows([
+      { ...base, id: "1", title: "The PRC's Politburo reshuffle", url: "https://e.org/1", excerpt: "A reshuffle of the Politburo and Central Military Commission leadership." },
+      { ...base, id: "2", title: "Xi Jinping consolidates control of the party", url: "https://e.org/2", excerpt: "A purge of the Central Military Commission and a leadership shake-up." },
+      { ...base, id: "3", title: "Soybean trade", url: "https://e.org/3", excerpt: "A reshuffle and leadership change at the ministry." },
+      { ...base, id: "4", title: "China chip export controls", url: "https://e.org/4", excerpt: "New controls on advanced semiconductors." },
+    ]);
+    expect(rows.map((r) => r.url)).toEqual(["https://e.org/1", "https://e.org/2"]);
+    expect(rows.every((r) => r.origin === "think-tank")).toBe(true);
+  });
+});

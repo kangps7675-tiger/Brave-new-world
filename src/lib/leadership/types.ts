@@ -138,6 +138,8 @@ export type LeadershipFeedItem = {
   docKind?: string;
   /** 연구기관 보고서일 때 그 기관 카드의 id */
   sourceId?: string;
+  /** 연구기관(싱크탱크) 글이면 "think-tank". 분석·논평이 섞여 있어 공식 조사기관(CRS)과 구분해 표시한다 */
+  origin?: "think-tank";
 };
 
 /** 이 사람을 왜 붙였는지. 이름으로 찾았으면 name, 직책으로 찾았으면 post */

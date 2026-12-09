@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/apiRouteLog", () => ({ logApiRoute: vi.fn() }));
 vi.mock("@/lib/apiRateLimit", () => ({ enforceIpRateLimit: () => null, RATE_PRESETS: { leadershipReports: {} } }));
 
 const now = new Date().toISOString();
+
+/** 연구기관 피드는 이 모의로 갈음한다. 기본은 피드가 열렸지만 글이 없는 상태 */
+const loadFeedItems = vi.fn();
+vi.mock("@/lib/deepReport/load", () => ({ loadFeedItems: (...args: unknown[]) => loadFeedItems(...args) }));
 
 function crsFetch(details: Record<string, string>) {
   return vi.fn().mockImplementation((raw: string) => {
@@ -28,6 +32,11 @@ function crsFetch(details: Record<string, string>) {
 }
 
 describe("CRS 동향 보고서 수집 경로", () => {
+  beforeEach(() => {
+    loadFeedItems.mockReset();
+    loadFeedItems.mockResolvedValue([]);
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -76,5 +85,35 @@ describe("CRS 동향 보고서 수집 경로", () => {
     const payload = (await (await GET(new Request("http://localhost/api/leadership-reports"))).json()) as { sources: { ok: boolean }[] };
     expect(fetchMock.mock.calls.length).toBeGreaterThan(first);
     expect(payload.sources[0]!.ok).toBe(false);
+  });
+
+  it("연구기관 글은 나라·인사 낱말이 맞을 때만 올리고, 출처를 연구기관으로 표시한다", async () => {
+    vi.stubEnv("CONGRESS_API_KEY", "");
+    vi.stubGlobal("fetch", vi.fn());
+    const at = now;
+    loadFeedItems.mockResolvedValue([
+      { id: "jt-1", sourceId: "jamestown", source: "Jamestown Foundation", title: "China's Central Military Commission shake-up", url: "https://jt.example/1", at, excerpt: "A purge and reshuffle of the Central Military Commission leadership continues." },
+      { id: "jt-2", sourceId: "jamestown", source: "Jamestown Foundation", title: "China's soybean imports rise", url: "https://jt.example/2", at, excerpt: "Soybean imports from Brazil rose again this quarter." },
+      { id: "jt-3", sourceId: "jamestown", source: "Jamestown Foundation", title: "A reshuffle at an unnamed ministry", url: "https://jt.example/3", at, excerpt: "A reshuffle of the leadership at the ministry." },
+    ]);
+    const { GET } = await import("./route");
+    const payload = (await (await GET(new Request("http://localhost/api/leadership-reports"))).json()) as {
+      reports: { url: string; origin?: string }[];
+      sources: { id: string; ok: boolean }[];
+    };
+    expect(payload.reports.map((r) => r.url)).toEqual(["https://jt.example/1"]);
+    expect(payload.reports[0]!.origin).toBe("think-tank");
+    // CRS 열쇠가 없어도 연구기관은 보인다
+    expect(payload.sources.find((row) => row.id === "crs")!.ok).toBe(false);
+    expect(payload.sources.find((row) => row.id === "think-tank")!.ok).toBe(true);
+  });
+
+  it("연구기관 피드가 전부 막히면 못 받았다고 밝힌다", async () => {
+    vi.stubEnv("CONGRESS_API_KEY", "");
+    vi.stubGlobal("fetch", vi.fn());
+    loadFeedItems.mockRejectedValue(new Error("down"));
+    const { GET } = await import("./route");
+    const payload = (await (await GET(new Request("http://localhost/api/leadership-reports"))).json()) as { sources: { id: string; ok: boolean; error?: string }[] };
+    expect(payload.sources.find((row) => row.id === "think-tank")).toMatchObject({ ok: false, error: "all_feeds_failed" });
   });
 });

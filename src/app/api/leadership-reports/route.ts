@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { logApiRoute } from "@/lib/apiRouteLog";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { parseCrsDetail, parseCrsList, type ReportRow } from "@/lib/leadership/reportParse";
+import { DEEP_REPORT_FEEDS } from "@/lib/deepReport/sources";
+import { loadFeedItems } from "@/lib/deepReport/load";
+import type { FeedItem } from "@/lib/deepReport/feed";
+import { thinkTankRows } from "@/lib/leadership/thinkTankReports";
 import { countriesInTitle, isLeadershipReport } from "@/lib/leadership/reportRelevance";
 import { CRS_SOURCE, crsDetailUrl, crsListUrl } from "@/lib/leadership/reportSources";
 
@@ -34,9 +38,12 @@ const DETAIL_CONCURRENCY = 5;
 const USER_AGENT = "StraitDesk/1.0 (+https://conflict-view.vercel.app; CRS report index, titles and links only)";
 
 type SourceStatus = { id: string; ok: boolean; count: number; error?: string };
+const THINK_TANK_SOURCE_ID = "think-tank";
+const THINK_TANK_TTL_MS = 30 * 60_000;
 type Payload = { reports: ReportRow[]; sources: SourceStatus[]; fetchedAt: string };
 
-let cache: { at: number; payload: Payload } | null = null;
+let cache: { at: number; rows: ReportRow[]; status: SourceStatus } | null = null;
+let thinkTankCache: { at: number; rows: ReportRow[]; status: SourceStatus } | null = null;
 /** 보고서 번호+갱신일마다 판별 결과를 기억한다. 같은 보고서의 상세를 다시 부르지 않는다 */
 const verdicts = new Map<string, boolean>();
 
@@ -114,19 +121,37 @@ async function loadCrs(sinceIso: string): Promise<{ rows: ReportRow[]; status: S
   }
 }
 
+/** 연구기관 피드 전체에서 나라·인사 동향 글을 모은다. 피드 몇 곳이 막혀도 나머지로 계속하고, 전부 막혔을 때만 못 받았다고 밝힌다 */
+async function loadThinkTanks(): Promise<{ rows: ReportRow[]; status: SourceStatus }> {
+  if (thinkTankCache && Date.now() - thinkTankCache.at < THINK_TANK_TTL_MS) return thinkTankCache;
+  const settled = await Promise.allSettled(DEEP_REPORT_FEEDS.map((feed) => loadFeedItems(feed)));
+  const okCount = settled.filter((row) => row.status === "fulfilled").length;
+  if (okCount === 0) {
+    logApiRoute("/api/leadership-reports", "error", "think_tank_failed", { feeds: settled.length });
+    return { rows: [], status: { id: THINK_TANK_SOURCE_ID, ok: false, count: 0, error: "all_feeds_failed" } };
+  }
+  const items: FeedItem[] = settled.flatMap((row) => (row.status === "fulfilled" ? row.value : []));
+  const rows = thinkTankRows(items);
+  const next = { at: Date.now(), rows, status: { id: THINK_TANK_SOURCE_ID, ok: true, count: rows.length } };
+  thinkTankCache = next;
+  return next;
+}
+
 export async function GET(request: Request) {
   const limited = enforceIpRateLimit(request, RATE_PRESETS.leadershipReports);
   if (limited) return limited;
 
-  if (cache && Date.now() - cache.at < CACHE_TTL_MS) {
-    return NextResponse.json(cache.payload, { headers: { "Cache-Control": "public, s-maxage=3600" } });
-  }
-
   const now = Date.now();
   const sinceIso = new Date(now - WINDOW_DAYS * 86_400_000).toISOString();
-  const { rows, status } = await loadCrs(sinceIso);
-  const payload: Payload = { reports: rows, sources: [status], fetchedAt: new Date(now).toISOString() };
-  // 못 받은 결과는 기억하지 않는다. 다음 요청이 바로 다시 시도한다
-  if (status.ok) cache = { at: now, payload };
-  return NextResponse.json(payload, { headers: { "Cache-Control": status.ok ? "public, s-maxage=3600" : "no-store" } });
+  // CRS와 연구기관을 나란히 받는다. 한쪽이 막혀도 다른 쪽은 보여 주고, 막힌 쪽은 sources에 밝힌다
+  const [crs, thinkTank] = await Promise.all([
+    cache && now - cache.at < CACHE_TTL_MS ? Promise.resolve({ rows: cache.rows, status: cache.status }) : loadCrs(sinceIso),
+    loadThinkTanks(),
+  ]);
+  // 못 받은 CRS 결과는 기억하지 않는다. 다음 요청이 바로 다시 시도한다
+  if (crs.status.ok && !(cache && now - cache.at < CACHE_TTL_MS)) cache = { at: now, rows: crs.rows, status: crs.status };
+  const reports = [...crs.rows, ...thinkTank.rows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const payload: Payload = { reports, sources: [crs.status, thinkTank.status], fetchedAt: new Date(now).toISOString() };
+  const anyOk = crs.status.ok || thinkTank.status.ok;
+  return NextResponse.json(payload, { headers: { "Cache-Control": anyOk ? "public, s-maxage=1800" : "no-store" } });
 }

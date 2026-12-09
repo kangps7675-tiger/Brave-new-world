@@ -78,6 +78,7 @@ export function reportsToFeedItems(rows: readonly ReportRow[] | null): Leadershi
     source: row.source,
     at: row.at,
     sourceId: row.sourceId,
+    ...(row.origin ? { origin: row.origin } : {}),
   }));
 }
 

@@ -10,7 +10,7 @@ const COUNTRY_TERMS: Record<CountryId, string[]> = {
   us: ["united states", "u.s.", "american", "pentagon", "washington"],
   kr: ["south korea", "south korean", "seoul", "한국"],
   jp: ["japan", "japanese", "tokyo", "일본"],
-  cn: ["china", "chinese", "beijing", "pla", "중국"],
+  cn: ["china", "chinese", "beijing", "pla", "prc", "ccp", "중국"],
   ru: ["russia", "russian", "kremlin", "moscow", "러시아"],
   ir: ["iran", "iranian", "tehran", "irgc", "이란"],
   il: ["israel", "israeli", "idf", "이스라엘"],
