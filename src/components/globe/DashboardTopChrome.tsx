@@ -9,6 +9,7 @@ import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { UtilityChromeMenu } from "@/components/UtilityChromeMenu";
 import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
+import { TopMenuDropdown } from "@/components/TopMenuDropdown";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
 import type { EntryGate } from "@/components/globe/types";
@@ -81,10 +82,10 @@ export interface DashboardTopChromeProps {
 }
 
 /**
- * 상단 크롬 + 좌·우 서랍 — LTR 읽기 순서.
- * 1) 좌: 메뉴 peep (+레일)
- * 2) 상단 스트립: 렌즈(Job) → 보조 도구 → 시계(상태)
- * 3) 검색 행: 찾기 → 묻기 → 아카이브(영토·역사·허브)
+ * 상단 크롬 + 우측 서랍 — LTR 읽기 순서.
+ * 1) 좌: 「메뉴」 버튼 (누르면 반투명 드롭다운 — 레이어·설정·출처·왼쪽 레일 위젯)
+ * 2) 상단 스트립: 메뉴 → 나가기 → 주요국 조직도 → 보조 도구 → 시계(상태)
+ * 3) 검색 행: 렌즈(Job) → 찾기 → 묻기 → 아카이브(영토·역사·허브)
  * 4) 우: 지표 칩 (데스크톱 상시 / 모바일 peep)
  */
 export function DashboardTopChrome({
@@ -160,41 +161,6 @@ export function DashboardTopChrome({
 
   return (
     <>
-      {/* 좌측 호버 서랍 — 열리면 nav·드롭다운 위를 덮음 (panel z) */}
-      <HoverSideDrawer
-        side="left"
-        peepLabel={labelLanguage === "en" ? "Menu" : "메뉴"}
-        peepId="chrome-menu-peep"
-        zIndexClass={zc("nav")}
-      >
-        <UtilityChromeMenu
-          lang={labelLanguage}
-          showProTip={false}
-          menuAlign="left"
-          captureFrame={
-            captureFrameOverride ??
-            (async () => (await globeRef.current?.captureFrame()) ?? null)
-          }
-          recordClip={recordClip}
-          recordClipBusy={recordClipBusy}
-          getScene={getSceneForShare}
-          onTour={() => setChromeCoachStep("nav")}
-          onHelp={() => setShowFeatureGuide(true)}
-          onSceneStart={onSceneStart}
-          onOpenSources={onOpenSources}
-          onOpenPurposeJob={onOpenPurposeJob}
-          onOpenLayers={onOpenLayers}
-          onOpenSettings={onOpenSettings}
-          onOpenData={onOpenData}
-          onOpenControlsGuide={onOpenControlsGuide}
-          siteName={brandName(labelLanguage)}
-        />
-        <div
-          id={leftRailSlotId}
-          className="cv-desktop-only flex max-w-[min(20rem,calc(100vw-1.5rem))] flex-col items-start gap-2"
-        />
-      </HoverSideDrawer>
-
       {/* 우측 지표 — 열리면 nav 위. 역사·3D 라이브에서는 숨김 */}
       {LAB_UI && viewerMode !== "history" ? (
       <HoverSideDrawer
@@ -256,6 +222,45 @@ export function DashboardTopChrome({
           <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-transparent py-0">
             {/* LTR: 보조 도구(좌) → 시계(우, 지표 옆) */}
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-1.5">
+              {/* 좌상단 「메뉴」 — 왼쪽 가장자리 호버 서랍을 대신한다. 누르면 반투명 드롭다운이 내려온다. */}
+              <TopMenuDropdown
+                lang={labelLanguage}
+                triggerId="chrome-menu-peep"
+              >
+                {(closeMenu) => (
+                  <>
+                    <UtilityChromeMenu
+                      lang={labelLanguage}
+                      showProTip={false}
+                      menuAlign="left"
+                      flat
+                      onAction={closeMenu}
+                      captureFrame={
+                        captureFrameOverride ??
+                        (async () => (await globeRef.current?.captureFrame()) ?? null)
+                      }
+                      recordClip={recordClip}
+                      recordClipBusy={recordClipBusy}
+                      getScene={getSceneForShare}
+                      onTour={() => setChromeCoachStep("nav")}
+                      onHelp={() => setShowFeatureGuide(true)}
+                      onSceneStart={onSceneStart}
+                      onOpenSources={onOpenSources}
+                      onOpenPurposeJob={onOpenPurposeJob}
+                      onOpenLayers={onOpenLayers}
+                      onOpenSettings={onOpenSettings}
+                      onOpenData={onOpenData}
+                      onOpenControlsGuide={onOpenControlsGuide}
+                      siteName={brandName(labelLanguage)}
+                    />
+                    {/* DashboardOverlayHost가 포털로 넣는 왼쪽 레일 — 접힌 동안에도 마운트 유지 */}
+                    <div
+                      id={leftRailSlotId}
+                      className="cv-desktop-only mt-1 flex w-full flex-col items-start gap-2 border-t border-sky-300/15 pt-2"
+                    />
+                  </>
+                )}
+              </TopMenuDropdown>
               {/* 다른 화면으로 나가는 출구 — 지구본에서 한국 시사점·랜딩으로 갈 길이 없었다.
                   좁은 폭에서도 먼저 보이도록 도구보다 앞에 둔다. 랜딩으로 나가는 문은
                   도구 버튼과 헷갈리지 않게 다른 테두리·바탕으로 그린다. */}

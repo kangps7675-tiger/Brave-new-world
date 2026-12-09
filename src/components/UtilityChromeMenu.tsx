@@ -48,6 +48,13 @@ type UtilityChromeMenuProps = {
   siteName?: string;
   /** 드롭다운 가로 정렬 — 좌상단 햄버거는 left (기본 right는 우측 유틸용) */
   menuAlign?: "left" | "right";
+  /**
+   * 상단 「메뉴」 드롭다운 안에 넣을 때 — 자체 테두리·배경·내부 스크롤을 빼고
+   * 항목 목록만 그린다. 스크롤은 바깥 창이 맡는다.
+   */
+  flat?: boolean;
+  /** 항목을 골라 창을 접을 때 (보통 선택값을 받는다) */
+  onAction?: () => void;
 };
 
 const MENU_COPY = {
@@ -119,6 +126,8 @@ export function UtilityChromeMenu({
   onOpenData,
   siteName = "conflict-view",
   menuAlign = "right",
+  flat = false,
+  onAction,
 }: UtilityChromeMenuProps) {
   const copy = MENU_COPY[lang] ?? MENU_COPY.ko;
   const tipCopy = PARCHMENT_PRO_TIP_COPY[lang] ?? PARCHMENT_PRO_TIP_COPY.ko;
@@ -134,7 +143,8 @@ export function UtilityChromeMenu({
     setOpen(false);
     setTipsOpen(false);
     setSceneStatus("idle");
-  }, []);
+    onAction?.();
+  }, [onAction]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,12 +222,18 @@ export function UtilityChromeMenu({
     ? "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-slate-800 transition hover:bg-slate-100 disabled:opacity-55"
     : "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-sky-50/95 transition hover:bg-sky-400/12 disabled:opacity-55";
 
-  /** 좌측 호버 서랍 안에서는 햄버거를 한 번 더 누르지 않고 항목을 바로 보여 줌 */
-  const inlineInDrawer = menuAlign === "left";
+  /** 좌측 메뉴 드롭다운 안에서는 햄버거를 한 번 더 누르지 않고 항목을 바로 보여 줌 */
+  const inlineInDrawer = menuAlign === "left" || flat;
   const menuVisible = inlineInDrawer || open;
 
   const menuBody = (
-    <div className="max-h-[min(70vh,calc(100dvh-5.5rem))] space-y-0.5 overflow-y-auto p-1.5">
+    <div
+      className={
+        flat
+          ? "space-y-0.5"
+          : "max-h-[min(70vh,calc(100dvh-5.5rem))] space-y-0.5 overflow-y-auto p-1.5"
+      }
+    >
       {onOpenLayers || onOpenSettings || onOpenData ? (
         <div className="space-y-0.5 pb-1">
           {onOpenLayers ? (
@@ -432,6 +448,14 @@ export function UtilityChromeMenu({
       ) : null}
     </div>
   );
+
+  if (flat) {
+    return (
+      <div ref={rootRef} role="menu" aria-label={copy.trigger} className="w-full">
+        {menuBody}
+      </div>
+    );
+  }
 
   if (inlineInDrawer) {
     return (
