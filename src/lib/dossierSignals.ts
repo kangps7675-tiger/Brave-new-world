@@ -38,6 +38,8 @@ export type HeatSignalItem = {
   /** 사건 좌표에서의 거리(km) */
   km: number;
   frp: number | null;
+  /** FIRMS 신뢰도 원문 표기(h=high, n=nominal). 없으면 null */
+  confidence: string | null;
   /** 관측 시각(epoch ms). 날짜만 있으면 그 날 00:00 UTC */
   at: number | null;
   satellite: string | null;
@@ -177,8 +179,11 @@ function geometryRings(geometry: unknown): Position[][] {
   }
 }
 
-/** 폴리곤·선·점 어디든 사건 좌표에서 가장 가까운 곳까지의 거리(km). 등장방형 근사. */
-function distanceToGeometryKm(lat: number, lng: number, geometry: unknown): number {
+/**
+ * 폴리곤·선·점 어디든 사건 좌표에서 가장 가까운 곳까지의 거리(km). 등장방형 근사.
+ * 공역 경보(NOTAM TFR) 거리도 같은 규칙으로 재야 해서 밖에서도 쓴다.
+ */
+export function distanceToGeometryKm(lat: number, lng: number, geometry: unknown): number {
   const rings = geometryRings(geometry);
   if (rings.length === 0) return Number.POSITIVE_INFINITY;
 
@@ -235,7 +240,15 @@ export function matchFirmsHeat(args: {
     if (at == null || Math.abs(at - item.at) > windowHours * HOUR_MS) continue;
     const km = haversineKm(item.lat, item.lng, fire.lat, fire.lng);
     if (km > radiusKm) continue;
-    hits.push({ lat: fire.lat, lng: fire.lng, km, frp: fire.frp, at, satellite: fire.satellite ?? null });
+    hits.push({
+      lat: fire.lat,
+      lng: fire.lng,
+      km,
+      frp: fire.frp,
+      confidence: fire.confidence ?? null,
+      at,
+      satellite: fire.satellite ?? null,
+    });
   }
   if (hits.length === 0) return null;
   hits.sort((a, b) => a.km - b.km);
