@@ -49,6 +49,9 @@ import { EventShareBar } from "@/components/globe/EventShareBar";
 import { CaseComments } from "@/components/CaseComments";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
+import { CrossVerifyBadges, DossierCrossVerify } from "@/components/globe/DossierCrossVerify";
+import { useCrossSensors } from "@/components/globe/hooks/useCrossSensors";
+import { buildCrossVerify } from "@/lib/dossierCrossVerify";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
 import { DossierFlashBrief } from "@/components/globe/DossierFlashBrief";
 import { dossierDepthFor } from "@/lib/dossier/depth";
@@ -61,7 +64,7 @@ import {
   useClaimMatrix,
 } from "@/components/globe/DossierClaimMatrix";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
-import { buildDossierSignals } from "@/lib/dossierSignals";
+import { buildDossierSignals, countryIso2AtPoint } from "@/lib/dossierSignals";
 import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 import { BRAND_NAME } from "@/lib/brand";
@@ -640,6 +643,34 @@ export function ParchmentDossier({
   );
   const isFlash = depth.depth === "flash";
   const claim = useClaimMatrix({ en, item, verdict, signals, enabled: !isFlash });
+  // 교차검증 센서 — 발언·현장 엇박자, 공습 대 위성 열점, 해상 네 축.
+  // 단신에는 열지 않는다. 센서 자료를 받지 못한 축은 0이 아니라 미확인으로 남긴다.
+  const { sensors: crossSensors, loading: crossLoading } = useCrossSensors({ item, enabled: !isFlash });
+  // 사건 좌표가 속한 나라를 알 때만 통신 장애(IODA)를 붙인다. 모르면 미확인으로 남긴다.
+  const countriesKnown = useMemo(
+    () => (countries && countries.length > 0 ? countryIso2AtPoint(item.lat, item.lng, countries) != null : false),
+    [countries, item.lat, item.lng],
+  );
+  const crossVerify = useMemo(
+    () =>
+      isFlash
+        ? null
+        : buildCrossVerify({
+            item,
+            signals,
+            countriesKnown,
+            gpsJam: crossSensors.gps,
+            notam: crossSensors.notam,
+            ukmto: crossSensors.ukmto,
+            ais: crossSensors.ais,
+            market: { freight: crossSensors.freight, stocks: crossSensors.stocks, warRisk: crossSensors.warRisk },
+            quakes: crossSensors.quakes,
+            aircraft,
+            lang,
+          }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, countriesKnown, crossSensors, aircraft, lang],
+  );
   const analysisMatches = useMemo(
     () => analysisForFlash(verdict.text, item.at, analysisItems),
     [verdict.text, item.at, analysisItems],
@@ -788,6 +819,7 @@ export function ParchmentDossier({
             label={flashVerdictLabel(verdict.info.verdict, lang)}
             hint={flashVerdictHint(verdict.info.verdict, lang)}
           />
+          <CrossVerifyBadges en={en} result={crossVerify} />
           {flip ? (
             <span
               className="inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 font-mono text-micro font-bold leading-none"
@@ -850,6 +882,9 @@ export function ParchmentDossier({
                   <ClaimTargetBand en={en} claim={claim.shown.targetClaim.claim} context={claim.shown.targetClaim.context} />
 
                   <ClaimMatrixTable en={en} matrix={claim.shown} lang={claim.lang} source={claim.state} />
+
+                  {/* 교차검증 깊이 — 발언·현장, 공습 대 위성, 해상 네 축을 표 아래에 붙인다 */}
+                  <DossierCrossVerify en={en} result={crossVerify} loading={crossLoading} />
 
                   <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
 
