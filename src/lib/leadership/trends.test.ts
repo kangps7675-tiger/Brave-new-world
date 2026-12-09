@@ -81,6 +81,15 @@ describe("동향 줄 세우기", () => {
     expect(alpha.score).toBeGreaterThan(beta.score);
   });
 
+  it("본문에만 이름이 있으면 카드에 붙이지 않는다", () => {
+    const rows = buildLeaderMentions(
+      [a],
+      [news("5", "다른 사건 제목", "2026-12-09T08:00:00Z", { text: "알파가 회견에서 말했다" })],
+      NOW,
+    );
+    expect(rows[0].mentions).toHaveLength(0);
+  });
+
   it("언급이 없는 사람은 순위에서 뺀다", () => {
     const rows = buildLeaderMentions([a, b], [news("9", "알파", "2026-12-09T08:00:00Z")], NOW);
     expect(rankMoving(rows).map((r) => r.leaderId)).toEqual(["a"]);

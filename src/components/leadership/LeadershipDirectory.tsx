@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { COUNTRIES, COUNTRY_ORDER, EXPERT_VOICES, LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS, REGIONS } from "@/data/leadership";
-import { docsToFeedItems, newsToFeedItems, timeAgo } from "@/lib/leadership/feed";
+import { dateLabel, docsToFeedItems, newsToFeedItems, timeAgo } from "@/lib/leadership/feed";
 import {
   badgeOf,
   buildExpertMentions,
@@ -264,8 +264,8 @@ export function LeadershipDirectory() {
           <p className={styles.asOf}>
             {pick(
               lang,
-              `현직 확인 ${LEADERSHIP_AS_OF} · ${LEADERS.length}명 · 최근 ${RECENT_CHANGE_DAYS}일 안에 자리가 바뀐 사람 ${changes.length}건`,
-              `Verified ${LEADERSHIP_AS_OF} · ${LEADERS.length} people · ${changes.length} changes of post in the last ${RECENT_CHANGE_DAYS} days`,
+              `현직 확인 ${LEADERSHIP_AS_OF} · ${LEADERS.length}명 · 최근 ${RECENT_CHANGE_DAYS}일 안 변동 ${changes.length}건`,
+              `Verified ${LEADERSHIP_AS_OF} · ${LEADERS.length} people · ${changes.length} changes in the last ${RECENT_CHANGE_DAYS} days`,
             )}
           </p>
         </header>
@@ -446,7 +446,7 @@ export function LeadershipDirectory() {
             <p className={styles.countryLine}>{lang === "ko" ? countryMeta.lineKo : countryMeta.lineEn}</p>
             <p className={styles.countryStats}>
               {pick(lang, `${visibleCount}명`, `${visibleCount} people`)}
-              {highlighted > 0 ? ` · ${pick(lang, `최근 교체 ${highlighted}명`, `${highlighted} recent changes`)}` : ""}
+              {highlighted > 0 ? ` · ${pick(lang, `최근 변동 ${highlighted}명`, `${highlighted} recent changes`)}` : ""}
               {countryChanges.some((c) => c.kind === "pending") ? ` · ${pick(lang, "후임 내정 있음", "nominee pending")}` : ""}
             </p>
           </div>
@@ -483,7 +483,8 @@ export function LeadershipDirectory() {
                           </span>
                           <span className={styles.cardFoot}>
                             <span className={styles.since}>
-                              {pick(lang, "취임", "Since")} {lang === "ko" ? (leader.sinceDisplayKo ?? leader.since) : (leader.sinceDisplayEn ?? leader.since)}
+                              {pick(lang, "취임", "Since")}{" "}
+                              {dateLabel(leader.since, lang, lang === "ko" ? leader.sinceDisplayKo : leader.sinceDisplayEn)}
                             </span>
                             {label ? (
                               <span
@@ -547,7 +548,7 @@ export function LeadershipDirectory() {
               const meta = COUNTRIES.find((c) => c.id === leader.country);
               return (
                 <li key={`${leader.id}-${change.kind}`} className={styles.changeItem}>
-                  <span className={styles.changeDate}>{change.date}</span>
+                  <span className={styles.changeDate}>{dateLabel(change.date, lang)}</span>
                   <span className={styles.changeBody}>
                     <span className={styles.changeCountry}>{meta ? (lang === "ko" ? meta.nameKo : meta.nameEn) : ""}</span>
                     <button type="button" className={styles.changeLink} onClick={() => setSelected(leader.id)}>
@@ -565,13 +566,19 @@ export function LeadershipDirectory() {
                           ? lang === "ko"
                             ? (leader.update?.ko ?? "")
                             : (leader.update?.en ?? "")
-                          : leader.predecessor
+                          : leader.vacant
                             ? pick(
                                 lang,
-                                `${lang === "ko" ? leader.predecessor.nameKo : leader.predecessor.nameEn}에서 교체`,
-                                `Succeeded ${leader.predecessor.nameEn}`,
+                                `전임 ${lang === "ko" ? (leader.predecessor?.nameKo ?? "") : (leader.predecessor?.nameEn ?? "")}, 후임 없음`,
+                                `Held by no one since ${leader.predecessor?.nameEn ?? "the last postholder"}`,
                               )
-                            : pick(lang, "새로 취임", "Took office")}
+                            : leader.predecessor
+                              ? pick(
+                                  lang,
+                                  `${lang === "ko" ? leader.predecessor.nameKo : leader.predecessor.nameEn}에서 교체`,
+                                  `Succeeded ${leader.predecessor.nameEn}`,
+                                )
+                              : pick(lang, "새로 취임", "Took office")}
                     </span>
                   </span>
                 </li>
