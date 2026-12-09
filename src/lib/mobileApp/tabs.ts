@@ -62,7 +62,7 @@ export function mobileAppTabHint(tab: MobileAppTab, en = false): string {
 
 /** 더보기에서 바로 가는 화면 하나 */
 export type MobileMoreLink = {
-  id: "chokepoints" | "strikes" | "missile" | "investigate" | "landing";
+  id: "chokepoints" | "strikes" | "missile" | "investigate" | "leadership" | "landing";
   href: string;
   ko: string;
   en: string;
@@ -116,6 +116,19 @@ export const MOBILE_MORE_LINKS: readonly MobileMoreLink[] = [
  * 그 이름도 무엇을 하는지 알기 어렵다는 지적이 있었다. 지구본과 같은 이름(`나가기`)을 쓰고,
  * 상단 헤더와 더보기 양쪽에 둔다.
  */
+/**
+ * 폰에서 주요국 조직도로 바로 가는 줄.
+ * 다른 화면 목록(`MOBILE_MORE_LINKS`)과 섞지 않고 위에 따로 둔다. 조직도는 문서가 아니라 사람 화면이다.
+ */
+export const MOBILE_LEADERSHIP_LINK: MobileMoreLink = {
+  id: "leadership",
+  href: "/leadership",
+  ko: "주요국 조직도",
+  en: "Leaders",
+  koNote: "15개국 안보·외교·정보 수뇌부와 최근 동향",
+  enNote: "Security, defense and intelligence leaders in 15 countries",
+};
+
 export const MOBILE_EXIT_LINK: MobileMoreLink = {
   id: "landing",
   href: "/landing",

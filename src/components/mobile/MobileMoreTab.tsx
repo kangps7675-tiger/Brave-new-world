@@ -9,6 +9,7 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import {
   MOBILE_EXIT_LINK,
+  MOBILE_LEADERSHIP_LINK,
   MOBILE_MORE_LINKS,
   mobileMoreLinkLabel,
   mobileMoreLinkNote,
@@ -229,6 +230,13 @@ export function MobileMoreTab({
           {en ? "Other screens" : "다른 화면"}
         </h2>
         <ul className="divide-y border-y" style={{ borderColor: RULE }}>
+          <li data-mobile-leadership>
+            <RowButton
+              title={mobileMoreLinkLabel(MOBILE_LEADERSHIP_LINK, en)}
+              note={mobileMoreLinkNote(MOBILE_LEADERSHIP_LINK, en)}
+              href={MOBILE_LEADERSHIP_LINK.href}
+            />
+          </li>
           {MOBILE_MORE_LINKS.map((link) => (
             <li key={link.id}>
               <RowButton

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { LAB_UI } from "@/lib/labFlag";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useState } from "react";
@@ -264,6 +265,16 @@ export function DashboardTopChrome({
                 linkClassName={stripBtn}
                 exitLinkClassName={stripExitBtn}
               />
+              {/* 주요국 조직도 — 도구 버튼 줄 안에 두어 시계·지표와 겹치지 않는다. */}
+              <Link
+                href="/leadership"
+                className={stripBtn}
+                data-nav-exit="leadership"
+                data-nav-exit-from="globe"
+                aria-label={labelLanguage === "en" ? "Open the leadership org chart" : "주요국 조직도 열기"}
+              >
+                {labelLanguage === "en" ? "Leaders" : "주요국 조직도"}
+              </Link>
               <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-sky-200/25" />
               {showBriefing ? (
                 <button

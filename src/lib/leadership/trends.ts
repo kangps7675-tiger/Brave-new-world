@@ -1,0 +1,173 @@
+import type {
+  ExpertVoice,
+  Leader,
+  LeaderMention,
+  LeaderMentions,
+  LeadershipFeedItem,
+  MentionVia,
+} from "./types";
+
+/**
+ * 조직도 인물과 기사·공식문서를 잇는 규칙.
+ *
+ * 이름으로 찾은 것을 우선하고, 이름 없이 직책만 나온 기사는 `post`로 따로 표시한다.
+ * 점수는 순위를 매기는 데만 쓴다. 화면에는 "속보 몇 건, 문서 몇 건"으로 보여 준다.
+ */
+
+export type LeaderGroup = "admin" | "command";
+
+/** 동향 필터의 두 갈래. 전문가는 따로 다룬다 */
+export function groupOfRole(role: Leader["role"]): LeaderGroup {
+  return role === "defense" || role === "intel" || role === "security" ? "command" : "admin";
+}
+
+export function normalizeText(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** 영어 낱말은 단어 경계를 본다. "RAND"가 "brand" 안에서 걸리지 않게 */
+function includesTerm(haystack: string, term: string): boolean {
+  const needle = normalizeText(term);
+  if (!needle) return false;
+  if (/^[a-z0-9 .&'’-]+$/.test(needle)) {
+    const pattern = new RegExp(`(^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`);
+    return pattern.test(` ${haystack} `);
+  }
+  return haystack.includes(needle);
+}
+
+export function matchLeaderText(text: string, leader: Leader): MentionVia | null {
+  const haystack = normalizeText(text);
+  if (leader.aliases.some((alias) => includesTerm(haystack, alias))) return "name";
+  if (leader.postKeywords?.some((keyword) => includesTerm(haystack, keyword))) return "post";
+  return null;
+}
+
+export function matchExperts(text: string, experts: readonly ExpertVoice[]): string[] {
+  const haystack = normalizeText(text);
+  return experts.filter((expert) => expert.keywords.some((keyword) => includesTerm(haystack, keyword))).map((expert) => expert.id);
+}
+
+const HOUR = 3_600_000;
+
+/** 최근일수록 높다. 하루 4, 사흘 3, 일주일 2, 그 밖은 1 */
+export function recencyScore(at: string, now: number): number {
+  const time = Date.parse(at);
+  if (!Number.isFinite(time)) return 0;
+  const hours = Math.max(0, (now - time) / HOUR);
+  if (hours <= 24) return 4;
+  if (hours <= 72) return 3;
+  if (hours <= 168) return 2;
+  return 1;
+}
+
+function textOf(item: LeadershipFeedItem): string {
+  return `${item.title} ${item.text ?? ""} ${item.source}`;
+}
+
+export function buildLeaderMentions(
+  leaders: readonly Leader[],
+  items: readonly LeadershipFeedItem[],
+  now: number,
+): LeaderMentions[] {
+  return leaders.map((leader) => {
+    const mentions: LeaderMention[] = [];
+    for (const item of items) {
+      const via = matchLeaderText(textOf(item), leader);
+      if (via) mentions.push({ item, via });
+    }
+    mentions.sort((a, b) => Date.parse(b.item.at) - Date.parse(a.item.at));
+    const kept = mentions.slice(0, 12);
+    const news = kept.filter((m) => m.item.kind === "news").length;
+    const docs = kept.filter((m) => m.item.kind === "doc").length;
+    const score = kept.reduce((sum, m) => sum + recencyScore(m.item.at, now), 0);
+    return {
+      leaderId: leader.id,
+      mentions: kept,
+      newsCount: news,
+      docCount: docs,
+      score,
+      latestAt: kept[0]?.item.at ?? null,
+    };
+  });
+}
+
+export function buildExpertMentions(
+  experts: readonly ExpertVoice[],
+  items: readonly LeadershipFeedItem[],
+  now: number,
+): LeaderMentions[] {
+  return experts.map((expert) => {
+    const mentions: LeaderMention[] = [];
+    for (const item of items) {
+      if (matchExperts(textOf(item), [expert]).length > 0) mentions.push({ item, via: "name" });
+    }
+    mentions.sort((a, b) => Date.parse(b.item.at) - Date.parse(a.item.at));
+    const kept = mentions.slice(0, 12);
+    return {
+      leaderId: expert.id,
+      mentions: kept,
+      newsCount: kept.filter((m) => m.item.kind === "news").length,
+      docCount: kept.filter((m) => m.item.kind === "doc").length,
+      score: kept.reduce((sum, m) => sum + recencyScore(m.item.at, now), 0),
+      latestAt: kept[0]?.item.at ?? null,
+    };
+  });
+}
+
+/** 움직인 순서. 점수가 같으면 최근 것이 앞 */
+export function rankMoving(mentions: readonly LeaderMentions[], limit = 6): LeaderMentions[] {
+  return [...mentions]
+    .filter((m) => m.mentions.length > 0 && m.score > 0)
+    .sort((a, b) => b.score - a.score || (Date.parse(b.latestAt ?? "") || 0) - (Date.parse(a.latestAt ?? "") || 0))
+    .slice(0, limit);
+}
+
+const DAY = 86_400_000;
+
+export function isWithinDays(date: string, asOf: string, days: number): boolean {
+  const target = Date.parse(`${date}T00:00:00Z`);
+  const base = Date.parse(`${asOf}T00:00:00Z`);
+  if (!Number.isFinite(target) || !Number.isFinite(base)) return false;
+  return base - target <= days * DAY;
+}
+
+export type ChangeKind = "new" | "update" | "pending";
+
+export type RecentChange = {
+  leader: Leader;
+  /** 배지를 붙이는 기준일. 신임은 취임일, 변동은 그 일, 내정은 청문회 날 */
+  date: string;
+  kind: ChangeKind;
+};
+
+/**
+ * 최근 교체 목록. 새로 취임한 사람, 자리는 그대로인데 역할이 바뀐 사람,
+ * 후임이 지명만 된 사람을 한 목록에 모은다. 목록 순서는 날짜 내림차순이다.
+ */
+export function recentChanges(leaders: readonly Leader[], asOf: string, days: number): RecentChange[] {
+  const rows: RecentChange[] = [];
+  for (const leader of leaders) {
+    if (isWithinDays(leader.since, asOf, days)) {
+      rows.push({ leader, date: leader.since, kind: "new" });
+    }
+    if (leader.update && isWithinDays(leader.update.date, asOf, days)) {
+      rows.push({ leader, date: leader.update.date, kind: "update" });
+    }
+    if (leader.pending) {
+      rows.push({ leader, date: leader.pending.hearingAt ?? leader.since, kind: "pending" });
+    }
+  }
+  return rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+}
+
+/** 카드에 붙는 배지. 신임이 가장 세고, 내정은 교체 예정으로 따로 적는다 */
+export type LeaderBadge = "new" | "update" | "pending" | null;
+
+export function badgeOf(leader: Leader, asOf: string, days: number): LeaderBadge {
+  if (leader.vacant) return null;
+  if (isWithinDays(leader.since, asOf, days)) return "new";
+  if (leader.update && isWithinDays(leader.update.date, asOf, days)) return "update";
+  if (leader.pending) return "pending";
+  return null;
+}

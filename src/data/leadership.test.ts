@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import {
+  COUNTRIES,
+  COUNTRY_ORDER,
+  EXPERT_VOICES,
+  LEADERS,
+  LEADERSHIP_AS_OF,
+  RECENT_CHANGE_DAYS,
+  REGIONS,
+} from "./leadership";
+import { isWithinDays } from "@/lib/leadership/trends";
+
+/**
+ * 조직도 자료 회귀 가드.
+ *
+ * 이 파일은 사람이 손으로 채운다. 그래서 틀리는 방식도 정해져 있다:
+ * 나라를 빠뜨리거나, 취임일보다 전임자 퇴임일이 뒤가 되거나, 영어 칸에 한글이 새거나,
+ * 이미 퇴임한 사람이 남는 것. 아래 검사가 그 네 가지를 막는다.
+ */
+
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+describe("나라·지역", () => {
+  it("지역 6개와 나라 15곳이 있다", () => {
+    expect(REGIONS).toHaveLength(6);
+    expect(COUNTRY_ORDER).toHaveLength(15);
+    expect(new Set(COUNTRY_ORDER).size).toBe(15);
+  });
+
+  it("모든 나라가 순서 목록과 지역 목록에 들어 있다", () => {
+    const ids = COUNTRIES.map((c) => c.id);
+    expect([...ids].sort()).toEqual([...COUNTRY_ORDER].sort());
+    const regions = new Set(REGIONS.map((r) => r.id));
+    for (const country of COUNTRIES) expect(regions.has(country.region)).toBe(true);
+  });
+
+  it("모든 지역에 나라가 하나 이상 있다", () => {
+    for (const region of REGIONS) {
+      expect(COUNTRIES.some((c) => c.region === region.id)).toBe(true);
+    }
+  });
+
+  it("나라마다 대조한 출처를 두 곳 이상 적었다", () => {
+    for (const country of COUNTRIES) {
+      expect(country.sources.length).toBeGreaterThanOrEqual(2);
+      for (const source of country.sources) expect(source.url.startsWith("https://") || source.url.startsWith("http://")).toBe(true);
+    }
+  });
+});
+
+describe("인물", () => {
+  it("id가 겹치지 않는다", () => {
+    expect(new Set(LEADERS.map((l) => l.id)).size).toBe(LEADERS.length);
+  });
+
+  it("나라마다 5명 이상이고 국가원수가 한 명 있다", () => {
+    for (const country of COUNTRIES) {
+      const rows = LEADERS.filter((l) => l.country === country.id);
+      expect(rows.length).toBeGreaterThanOrEqual(5);
+      expect(rows.filter((l) => l.tier === 0)).toHaveLength(1);
+      expect(rows.filter((l) => l.reportsTo === null)).toHaveLength(1);
+    }
+  });
+
+  it("보고 체계가 나라 안에서 닫혀 있다", () => {
+    for (const leader of LEADERS) {
+      if (leader.reportsTo === null) continue;
+      const parent = LEADERS.find((l) => l.id === leader.reportsTo);
+      expect(parent, `${leader.id}의 상급자`).toBeTruthy();
+      expect(parent!.country).toBe(leader.country);
+    }
+  });
+
+  it("날짜가 YYYY-MM-DD이고 전임자는 취임 전에 떠났다", () => {
+    expect(LEADERSHIP_AS_OF).toMatch(datePattern);
+    for (const leader of LEADERS) {
+      expect(leader.since, leader.id).toMatch(datePattern);
+      if (leader.predecessor) {
+        expect(leader.predecessor.endedAt, leader.id).toMatch(datePattern);
+        expect(Date.parse(leader.predecessor.endedAt), leader.id).toBeLessThanOrEqual(Date.parse(leader.since));
+      }
+      if (leader.update) expect(leader.update.date).toMatch(datePattern);
+      if (leader.watch) expect(leader.watch.date).toMatch(datePattern);
+    }
+  });
+
+  it("신임 배지는 확인일 기준 180일 안에서만 붙는다", () => {
+    for (const leader of LEADERS) {
+      if (leader.since > LEADERSHIP_AS_OF) expect(isWithinDays(leader.since, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS)).toBe(false);
+    }
+  });
+
+  it("영어 칸에 한글이 새지 않는다", () => {
+    for (const leader of LEADERS) {
+      for (const value of [leader.nameEn, leader.titleEn, leader.summaryEn]) {
+        expect(value, leader.id).not.toMatch(/[가-힣]/);
+      }
+      if (leader.predecessor) expect(leader.predecessor.nameEn).not.toMatch(/[가-힣]/);
+      if (leader.pending) {
+        expect(leader.pending.nameEn).not.toMatch(/[가-힣]/);
+        expect(leader.pending.noteEn).not.toMatch(/[가-힣]/);
+      }
+      if (leader.update) expect(leader.update.en).not.toMatch(/[가-힣]/);
+      if (leader.watch) expect(leader.watch.en).not.toMatch(/[가-힣]/);
+    }
+  });
+
+  it("찾을 이름을 하나 이상 넣었다", () => {
+    for (const leader of LEADERS) {
+      expect(leader.aliases.length, leader.id).toBeGreaterThan(0);
+      for (const alias of leader.aliases) expect(alias.trim().length, leader.id).toBeGreaterThan(1);
+    }
+  });
+
+  it("화면 문구에 엠대시를 쓰지 않는다", () => {
+    for (const leader of LEADERS) {
+      for (const value of [leader.summaryKo, leader.summaryEn, leader.titleKo, leader.titleEn]) {
+        expect(value, leader.id).not.toContain("—");
+      }
+    }
+  });
+
+  it("2026년 12월 현직으로 확인한 사람을 넣었다", () => {
+    const byId = new Map(LEADERS.map((l) => [l.id, l]));
+    // 취임일이 확인일보다 뒤인 사람은 후임 내정자로만 둔다
+    for (const id of ["trump", "putin", "xi", "mojtaba", "lee", "takaichi", "burnham", "macron", "merz", "netanyahu", "mbs", "mbz", "erdogan", "modi"]) {
+      const leader = byId.get(id);
+      expect(leader, id).toBeTruthy();
+      expect(leader!.since <= LEADERSHIP_AS_OF).toBe(true);
+    }
+  });
+
+  it("최근 교체로 보이는 사람을 최소 몇 명 담았다", () => {
+    const recent = LEADERS.filter((l) => isWithinDays(l.since, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS));
+    expect(recent.length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("전문가", () => {
+  it("기관과 사람을 합쳐 8개 이상이고 키워드가 겹치지 않는다", () => {
+    expect(EXPERT_VOICES.length).toBeGreaterThanOrEqual(8);
+    const keywords = EXPERT_VOICES.flatMap((e) => e.keywords.map((k) => k.toLowerCase()));
+    expect(new Set(keywords).size).toBe(keywords.length);
+  });
+
+  it("영어 칸에 한글이 새지 않는다", () => {
+    for (const expert of EXPERT_VOICES) {
+      expect(expert.nameEn).not.toMatch(/[가-힣]/);
+      expect(expert.orgEn).not.toMatch(/[가-힣]/);
+      expect(expert.focusEn).not.toMatch(/[가-힣]/);
+    }
+  });
+});

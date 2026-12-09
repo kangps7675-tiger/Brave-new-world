@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import type { ExpertVoice, Leader, LeadershipFeedItem } from "./types";
+import {
+  badgeOf,
+  buildExpertMentions,
+  buildLeaderMentions,
+  groupOfRole,
+  matchLeaderText,
+  rankMoving,
+  recentChanges,
+} from "./trends";
+
+/** 2026-12-09 09:00 UTC 기준 */
+const NOW = Date.parse("2026-12-09T09:00:00Z");
+
+function leader(overrides: Partial<Leader>): Leader {
+  return {
+    id: "x",
+    country: "us",
+    nameKo: "시험 인물",
+    nameEn: "Test Person",
+    titleKo: "시험 직책",
+    titleEn: "Test post",
+    tier: 2,
+    reportsTo: null,
+    role: "defense",
+    since: "2025-01-01",
+    summaryKo: "요약",
+    summaryEn: "summary",
+    aliases: ["시험 인물", "Test Person"],
+    ...overrides,
+  };
+}
+
+function news(id: string, title: string, at: string, extra: Partial<LeadershipFeedItem> = {}): LeadershipFeedItem {
+  return { id, kind: "news", title, url: `https://example.com/${id}`, source: "Example", at, ...extra };
+}
+
+describe("이름·직책 매칭", () => {
+  const rubio = leader({
+    id: "rubio",
+    nameEn: "Marco Rubio",
+    aliases: ["루비오", "Marco Rubio", "Rubio"],
+    postKeywords: ["국무장관", "Secretary of State"],
+  });
+
+  it("한국어 별칭을 찾는다", () => {
+    expect(matchLeaderText("루비오 장관이 브뤼셀에서 말했다", rubio)).toBe("name");
+  });
+
+  it("영어 이름은 단어 경계로 찾는다", () => {
+    expect(matchLeaderText("Secretary Marco Rubio arrived", rubio)).toBe("name");
+    expect(matchLeaderText("RuBIOS are not people", rubio)).toBeNull();
+  });
+
+  it("이름이 없고 직책만 있으면 post로 표시한다", () => {
+    expect(matchLeaderText("미국 국무장관이 성명을 냈다", rubio)).toBe("post");
+  });
+
+  it("관계없는 기사는 붙지 않는다", () => {
+    expect(matchLeaderText("호르무즈 해협 통항량이 줄었다", rubio)).toBeNull();
+  });
+});
+
+describe("동향 줄 세우기", () => {
+  const a = leader({ id: "a", aliases: ["알파", "Alpha"] });
+  const b = leader({ id: "b", aliases: ["베타", "Beta"] });
+  const items = [
+    news("1", "알파 사령관 발언", "2026-12-09T08:00:00Z"),
+    news("2", "알파 관련 속보", "2026-12-08T12:00:00Z"),
+    news("3", "베타 관련 속보", "2026-12-09T07:00:00Z"),
+    news("4", "호르무즈 통항량 기사", "2026-12-09T06:00:00Z"),
+  ];
+
+  it("최근 것에 더 높은 점수를 준다", () => {
+    const rows = buildLeaderMentions([a, b], items, NOW);
+    const alpha = rows.find((r) => r.leaderId === "a")!;
+    const beta = rows.find((r) => r.leaderId === "b")!;
+    expect(alpha.mentions).toHaveLength(2);
+    expect(alpha.newsCount).toBe(2);
+    expect(alpha.score).toBeGreaterThan(beta.score);
+  });
+
+  it("언급이 없는 사람은 순위에서 뺀다", () => {
+    const rows = buildLeaderMentions([a, b], [news("9", "알파", "2026-12-09T08:00:00Z")], NOW);
+    expect(rankMoving(rows).map((r) => r.leaderId)).toEqual(["a"]);
+  });
+
+  it("갈래는 국방·정보·안보를 군·정보로 묶는다", () => {
+    expect(groupOfRole("defense")).toBe("command");
+    expect(groupOfRole("intel")).toBe("command");
+    expect(groupOfRole("security")).toBe("command");
+    expect(groupOfRole("foreign")).toBe("admin");
+    expect(groupOfRole("deputy")).toBe("admin");
+  });
+});
+
+describe("전문가 발언", () => {
+  const csis: ExpertVoice = {
+    id: "csis",
+    nameKo: "CSIS",
+    nameEn: "CSIS",
+    orgKo: "미국 전략국제문제연구소",
+    orgEn: "Center for Strategic and International Studies",
+    keywords: ["CSIS", "전략국제문제연구소"],
+    focusKo: "중국",
+    focusEn: "China",
+  };
+  const rand: ExpertVoice = { ...csis, id: "rand", nameKo: "RAND", nameEn: "RAND", keywords: ["RAND", "랜드연구소"] };
+
+  it("기사 출처나 제목에 기관 이름이 있으면 잡는다", () => {
+    const rows = buildExpertMentions(
+      [csis, rand],
+      [
+        news("1", "중국군 평가", "2026-12-09T01:00:00Z", { source: "CSIS" }),
+        news("2", "유럽 방위", "2026-12-08T01:00:00Z", { text: "랜드연구소 분석" }),
+      ],
+      NOW,
+    );
+    expect(rows.find((r) => r.leaderId === "csis")!.mentions).toHaveLength(1);
+    expect(rows.find((r) => r.leaderId === "rand")!.mentions).toHaveLength(1);
+  });
+
+  it("영어 약어는 단어 안에서 걸리지 않는다", () => {
+    const rows = buildExpertMentions([rand], [news("3", "BRAND new strategy", "2026-12-09T01:00:00Z")], NOW);
+    expect(rows[0].mentions).toHaveLength(0);
+  });
+});
+
+describe("최근 교체", () => {
+  it("180일 안에 취임한 사람과 그 전 사람을 가른다", () => {
+    const recent = leader({ id: "new", since: "2026-08-03" });
+    const old = leader({ id: "old", since: "2025-01-25" });
+    expect(badgeOf(recent, "2026-12-09", 180)).toBe("new");
+    expect(badgeOf(old, "2026-12-09", 180)).toBeNull();
+  });
+
+  it("후임 내정은 교체 예정으로 표시한다", () => {
+    const pending = leader({
+      id: "p",
+      since: "2025-07-18",
+      pending: { nameKo: "후임", nameEn: "Successor", noteKo: "지명", noteEn: "nominated", hearingAt: "2026-12-10" },
+    });
+    expect(badgeOf(pending, "2026-12-09", 180)).toBe("pending");
+  });
+
+  it("공석 카드에는 신임 배지를 달지 않는다", () => {
+    const vacant = leader({ id: "v", since: "2026-03-18", vacant: true });
+    expect(badgeOf(vacant, "2026-12-09", 180)).toBeNull();
+  });
+
+  it("목록은 날짜 내림차순이고 신임·변동·내정을 함께 담는다", () => {
+    const rows = recentChanges(
+      [
+        leader({ id: "a", since: "2026-11-29" }),
+        leader({ id: "b", since: "2024-01-01", update: { date: "2026-12-07", ko: "겸임", en: "also" } }),
+        leader({
+          id: "c",
+          since: "2024-01-01",
+          pending: { nameKo: "후임", nameEn: "S", noteKo: "지명", noteEn: "n", hearingAt: "2026-12-10" },
+        }),
+        leader({ id: "d", since: "2024-01-01" }),
+      ],
+      "2026-12-09",
+      180,
+    );
+    expect(rows.map((r) => r.leader.id)).toEqual(["c", "b", "a"]);
+    expect(rows.map((r) => r.kind)).toEqual(["pending", "update", "new"]);
+  });
+});
