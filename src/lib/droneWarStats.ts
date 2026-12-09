@@ -203,8 +203,10 @@ export function isStrikeDrone(model: string): boolean {
 
 export type AirDefDay = {
   launched: number;
-  destroyed: number;
-  hitLocations: number;
+  /** 그 밤 공군이 밝힌 격추 수 — 한 행도 안 적혀 있으면 null */
+  destroyed: number | null;
+  /** 피격 지점 수 — 한 행도 안 적혀 있으면 null */
+  hitLocations: number | null;
   rows: number;
 };
 
@@ -246,10 +248,13 @@ export function parseAirDefCsv(text: string): {
     const startRaw = row[iStart] ?? "";
     const day = (endRaw || startRaw).slice(0, 10);
     if (!isDay(day)) continue;
-    const cur = days.get(day) ?? { launched: 0, destroyed: 0, hitLocations: 0, rows: 0 };
+    const cur: AirDefDay =
+      days.get(day) ?? { launched: 0, destroyed: null, hitLocations: null, rows: 0 };
     cur.launched += toNumber(iLaunched >= 0 ? row[iLaunched] : "");
-    cur.destroyed += toNumber(iDestroyed >= 0 ? row[iDestroyed] : "");
-    cur.hitLocations += toNumber(iHit >= 0 ? row[iHit] : "");
+    const destroyedRaw = iDestroyed >= 0 ? (row[iDestroyed] ?? "") : "";
+    if (destroyedRaw !== "") cur.destroyed = (cur.destroyed ?? 0) + toNumber(destroyedRaw);
+    const hitRaw = iHit >= 0 ? (row[iHit] ?? "") : "";
+    if (hitRaw !== "") cur.hitLocations = (cur.hitLocations ?? 0) + toNumber(hitRaw);
     cur.rows += 1;
     days.set(day, cur);
     if (!first || day < first) first = day;
