@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALERT_WINDOW_DAYS,
+  ASSUMED_SPEED_KN,
   checkRoute,
+  daysAtSpeed,
   distToRouteNm,
   ROUTE_BUFFER_NM,
   routeLengthNm,
@@ -194,5 +197,67 @@ describe("보험료 해역 매핑", () => {
     const regions = warRiskRegionsForRoute(b.selected);
     expect(regions).toContain("hormuz");
     expect(regions).toContain("red-sea");
+  });
+});
+
+describe("항속과 일수", () => {
+  it("기본 15노트로 일수를 낸다", () => {
+    expect(ASSUMED_SPEED_KN).toBe(15);
+    expect(daysAtSpeed(3600)).toBe(10);
+    expect(daysAtSpeed(3600, 12)).toBe(12.5);
+  });
+
+  it("속력을 올리면 일수가 줄어든다", () => {
+    const b = checkRoute("jebel-ali", "rotterdam", { incidents: [], warnings: [], now: NOW, month: 3 })!;
+    expect(b.selected.days).toBe(daysAtSpeed(b.selected.lengthNm));
+    expect(daysAtSpeed(b.selected.lengthNm, 20)).toBeLessThan(b.selected.days);
+  });
+});
+
+describe("구간 경보 원문", () => {
+  it("최근 7일 경보만 구간에 모은다", () => {
+    const b = checkRoute("ras-tanura", "fujairah", {
+      incidents: [
+        inc("recent", 26.4, 56.3, 2),
+        inc("six-days", 26.4, 56.3, 6),
+        inc("ten-days", 26.4, 56.3, 10),
+      ],
+      warnings: [
+        { id: "nav-jhod", areaHint: "호르무즈", description: "live firing", date: ago(1), points: [[26.6, 56.2]], radiusNm: null, source: "JHOD" },
+      ],
+      now: NOW,
+      month: 3,
+    })!;
+    expect(b.alertWindowDays).toBe(ALERT_WINDOW_DAYS);
+    const ids = b.selected.segments.flatMap((s) => s.recentAlerts.map((a) => a.id));
+    expect(ids).toContain("recent");
+    expect(ids).toContain("six-days");
+    expect(ids).not.toContain("ten-days");
+    const nav = b.selected.segments.flatMap((s) => s.recentAlerts).find((a) => a.id === "nav-jhod");
+    expect(nav).toMatchObject({ kind: "warning", source: "JHOD" });
+  });
+
+  it("항로에서 먼 경보는 넣지 않는다", () => {
+    const b = checkRoute("ras-tanura", "fujairah", {
+      incidents: [inc("far", 29.4, 48.9, 1)],
+      warnings: [],
+      now: NOW,
+      month: 3,
+    })!;
+    expect(b.selected.segments.flatMap((s) => s.recentAlerts)).toHaveLength(0);
+  });
+
+  it("피격 경보 본문과 거리를 남긴다", () => {
+    const b = checkRoute("ras-tanura", "fujairah", {
+      incidents: [inc("a", 26.4, 56.3, 3, "Attack", "skiff fired small arms")],
+      warnings: [],
+      now: NOW,
+      month: 3,
+    })!;
+    const alert = b.selected.segments.flatMap((s) => s.recentAlerts)[0]!;
+    expect(alert.kind).toBe("attack");
+    expect(alert.source).toBe("UKMTO");
+    expect(alert.text).toContain("skiff fired small arms");
+    expect(alert.distanceNm).toBeGreaterThanOrEqual(0);
   });
 });

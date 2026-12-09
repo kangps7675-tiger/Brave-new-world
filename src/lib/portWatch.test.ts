@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chokesForRouteNodes,
   computeTransitStress,
   parsePortWatchResponse,
   toStressObservation,
@@ -49,5 +50,18 @@ describe("portWatch", () => {
 
   it("toStressObservation returns null when data insufficient", () => {
     expect(toStressObservation(computeTransitStress([]))).toBeNull();
+  });
+
+  it("항로 노드에서 지나는 초크를 뽑는다", () => {
+    const chokes = chokesForRouteNodes(["gulf-mid", "hormuz-w", "oman", "arabian-c", "malacca", "singapore"]);
+    expect(chokes).toEqual(["choke-hormuz", "choke-malacca"]);
+    expect(chokesForRouteNodes(["atl-n", "channel"])).toEqual([]);
+  });
+
+  it("ArcGIS epoch 날짜를 하루 단위로 읽는다", () => {
+    const rows = parsePortWatchResponse({
+      features: [{ attributes: { portid: "chokepoint1", date: Date.UTC(2026, 11, 6), n_total: 37, capacity: 1057863 } }],
+    });
+    expect(rows[0]).toMatchObject({ portid: "chokepoint1", date: "2026-12-06" });
   });
 });

@@ -29,6 +29,8 @@ export const dynamic = "force-dynamic";
  */
 const TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_KEY = "portwatch:chokepoints";
+/** 라이브 조회로 이만큼(9개) 초크가 다 채워져야 라이브를 쓴다. 모자라면 로컬 bulk로 폴백. */
+const LIVE_MIN_COVERAGE = 5;
 const PORTWATCH_CDN = publicCacheHeaders(CDN_CACHE.portwatch);
 const ATTRIBUTION = "Chokepoint transits: IMF PortWatch (IMF/Oxford)";
 const RESULT_RECORD_COUNT = 1000;
@@ -63,9 +65,22 @@ type PortWatchSnapshot = {
   byChokeId: Record<string, ChokepointAisObservation>;
   transits: Record<string, ChokeTransitStress>;
   source: "local-bulk" | "arcgis-live";
+  /** 응답에 들어 있는 가장 최근 관측일 */
+  latestDate: string | null;
   localGeneratedAt?: string | null;
   localLatestDate?: string | null;
+  /** 라이브 조회는 됐는데 일부 초크가 비어 로컬 캐시로 채운 목록 */
+  fallbackChokes?: string[];
 };
+
+function latestDateOf(transits: Record<string, ChokeTransitStress>): string | null {
+  let best: string | null = null;
+  for (const t of Object.values(transits)) {
+    if (!t.latestDate) continue;
+    if (!best || t.latestDate > best) best = t.latestDate;
+  }
+  return best;
+}
 
 function snapshotFromDailyRows(
   byChokeIdRows: Record<string, PortWatchDaily[]>,
@@ -74,6 +89,7 @@ function snapshotFromDailyRows(
   const snapshot: PortWatchSnapshot = {
     byChokeId: {},
     transits: {},
+    latestDate: null,
     ...meta,
   };
   for (const chokepointId of Object.keys(CHOKE_TO_PORTWATCH)) {
@@ -84,6 +100,7 @@ function snapshotFromDailyRows(
     const observation = toStressObservation(stress);
     if (observation) snapshot.byChokeId[chokepointId] = observation;
   }
+  snapshot.latestDate = latestDateOf(snapshot.transits);
   return snapshot;
 }
 
@@ -140,6 +157,36 @@ async function loadSnapshotFromArcgis(): Promise<PortWatchSnapshot> {
 
 async function loadSnapshot(): Promise<PortWatchSnapshot> {
   const local = loadLocalDailyCache();
+  let live: PortWatchSnapshot | null = null;
+  try {
+    live = await loadSnapshotFromArcgis();
+  } catch {
+    live = null;
+  }
+
+  if (live && Object.keys(live.byChokeId).length >= LIVE_MIN_COVERAGE) {
+    const fallbackChokes: string[] = [];
+    if (local?.byChokeId) {
+      for (const chokepointId of Object.keys(CHOKE_TO_PORTWATCH)) {
+        if (live.byChokeId[chokepointId]) continue;
+        const rows = local.byChokeId[chokepointId];
+        if (!rows?.length) continue;
+        const stress = computeTransitStress(rows);
+        live.transits[chokepointId] = stress;
+        const observation = toStressObservation(stress);
+        if (observation) live.byChokeId[chokepointId] = observation;
+        fallbackChokes.push(chokepointId);
+      }
+    }
+    return {
+      ...live,
+      latestDate: latestDateOf(live.transits),
+      localGeneratedAt: local?.generatedAt ?? null,
+      localLatestDate: local?.latestDate ?? null,
+      fallbackChokes,
+    };
+  }
+
   if (local?.byChokeId) {
     return snapshotFromDailyRows(local.byChokeId, {
       source: "local-bulk",
@@ -147,12 +194,18 @@ async function loadSnapshot(): Promise<PortWatchSnapshot> {
       localLatestDate: local.latestDate ?? null,
     });
   }
-  return loadSnapshotFromArcgis();
+  if (live) return live;
+  throw new Error("PortWatch live query failed and no local bulk cache is available");
 }
 
 export async function GET() {
   try {
     const { data, cached } = await cachedFetchJson(CACHE_KEY, TTL_MS, loadSnapshot);
+    const latest = data.latestDate ?? null;
+    const latestAt = latest ? Date.parse(`${latest}T00:00:00Z`) : NaN;
+    const latestAgeDays = Number.isFinite(latestAt)
+      ? Math.max(0, Math.floor((Date.now() - latestAt) / 86_400_000))
+      : null;
     return NextResponse.json(
       {
         fetchedAt: new Date().toISOString(),
@@ -161,8 +214,11 @@ export async function GET() {
         byChokeId: data.byChokeId,
         transits: data.transits,
         source: data.source,
+        latestDate: latest,
+        latestAgeDays,
         localGeneratedAt: data.localGeneratedAt ?? null,
         localLatestDate: data.localLatestDate ?? null,
+        fallbackChokes: data.fallbackChokes ?? [],
         attribution: ATTRIBUTION,
       },
       { headers: PORTWATCH_CDN },
@@ -175,6 +231,8 @@ export async function GET() {
         byChokeId: {},
         transits: {},
         source: "arcgis-live",
+        latestDate: null,
+        latestAgeDays: null,
         attribution: ATTRIBUTION,
         error: publicErrorMessage(error, "PortWatch fetch failed"),
       },

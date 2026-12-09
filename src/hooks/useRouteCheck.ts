@@ -31,6 +31,7 @@ type NavFeature = {
     radiusNm?: number | null;
     lat?: number | null;
     lng?: number | null;
+    source?: string | null;
   };
 };
 
@@ -83,6 +84,7 @@ export function useRouteCheck(from: RoutePort | null, to: RoutePort | null) {
           date: p?.date ?? null,
           points: pts,
           radiusNm: p?.radiusNm ?? null,
+          source: p?.source ?? null,
         };
       });
       setState({

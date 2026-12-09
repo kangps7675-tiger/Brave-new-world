@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouteCheck } from "@/hooks/useRouteCheck";
+import { usePortWatchObservations } from "@/hooks/usePortWatchObservations";
+import { useRouteSignals } from "@/hooks/useRouteSignals";
 import { ACTOR_LABEL, type Actor } from "@/lib/attackActor";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { PORTS, portById } from "@/lib/portCatalog";
 import type { FreightIndex } from "@/lib/freightIndicesFetch";
 import {
+  daysAtSpeed,
   warRiskRegionsForRoute,
   type RouteOption,
   type RouteOptionId,
@@ -19,6 +22,8 @@ import { setRouteStripOpen } from "@/lib/routeStripStore";
 import { formatWarRiskRate, quotesForRegions, warRiskRegionLabel, type WarRiskQuote } from "@/lib/warRiskQuotes";
 import { PortCombobox } from "@/components/globe/PortCombobox";
 import { RouteRiskStrip } from "@/components/globe/RouteRiskStrip";
+import { RouteTradeoffCard, SPEED_DEFAULT_KN, clampSpeed } from "@/components/globe/RouteTradeoffCard";
+import { RoutePortWatchBadges } from "@/components/globe/RoutePortWatchBadges";
 
 type Props = { lang: LabelLanguage; onShowRoute?: (lat: number, lng: number) => void };
 
@@ -76,12 +81,17 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
   const [mounted, setMounted] = useState(false);
   const [warRisk, setWarRisk] = useState<WarRiskQuote[] | null>(null);
   const [freight, setFreight] = useState<FreightIndex[] | null>(null);
+  const [speedKn, setSpeedKn] = useState(SPEED_DEFAULT_KN);
+  const changeSpeed = (kn: number) => setSpeedKn(Number.isFinite(kn) ? kn : SPEED_DEFAULT_KN);
+  const spd = clampSpeed(speedKn);
 
   const { loading, brief } = useRouteCheck(from, to);
   const selected = useMemo(
     () => brief?.options.find((o) => o.id === optionId) ?? brief?.selected ?? null,
     [brief, optionId],
   );
+  const portwatch = usePortWatchObservations();
+  const signals = useRouteSignals(selected, stripOpen);
   const warRegions = useMemo(() => (selected ? warRiskRegionsForRoute(selected) : []), [selected]);
   const premiums = useMemo(() => quotesForRegions(warRisk ?? [], warRegions), [warRisk, warRegions]);
   const shipping = useMemo(
@@ -161,6 +171,12 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
             warRisk={warRisk}
             warRiskRegions={warRegions}
             freight={freight}
+            speedKn={speedKn}
+            onSpeedChange={changeSpeed}
+            transits={portwatch.transits}
+            portwatchLatestDate={portwatch.latestDate}
+            portwatchLoaded={portwatch.loaded}
+            signals={signals}
           />,
           document.body,
         )
@@ -246,10 +262,18 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
             </span>
             <span className="text-micro text-sky-100/70">
               {en
-                ? `~${selected.lengthNm.toLocaleString()} nm · ~${selected.days} days at 12 kn`
-                : `약 ${selected.lengthNm.toLocaleString()}해리 · 12노트로 약 ${selected.days}일`}
+                ? `~${selected.lengthNm.toLocaleString()} nm · ~${daysAtSpeed(selected.lengthNm, spd).toFixed(1)} days at ${spd} kn`
+                : `약 ${selected.lengthNm.toLocaleString()}해리 · ${spd}노트로 약 ${daysAtSpeed(selected.lengthNm, spd).toFixed(1)}일`}
             </span>
           </div>
+
+          <RoutePortWatchBadges
+            lang={lang}
+            nodeIds={selected.nodeIds}
+            transits={portwatch.transits}
+            latestDate={portwatch.latestDate}
+            loaded={portwatch.loaded}
+          />
 
           <p className="text-meta text-sky-50/95">
             {en
@@ -263,7 +287,7 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
               {premiums.length > 0 ? (
                 <div>
                   <p className="text-micro font-semibold text-sky-200/80">
-                    {en ? "War-risk premium · as reported" : "전쟁위험 보험료 · 보도 기준"}
+                    {en ? "Premium reports · source links" : "보험료 보도 원문"}
                   </p>
                   <ul className="space-y-0.5">
                     {premiums.map((q) => (
@@ -355,6 +379,15 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
             </div>
           ) : null}
 
+          <RouteTradeoffCard
+            lang={lang}
+            options={brief.options}
+            selectedId={selected.id}
+            speedKn={speedKn}
+            onSpeedChange={changeSpeed}
+            warRisk={warRisk}
+          />
+
           {selected.via.length > 0 ? (
             <p className="flex flex-wrap gap-1 text-micro text-sky-100/80">
               <span className="text-sky-200/70">{en ? "via" : "경유"}</span>
@@ -385,11 +418,12 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-semibold">{en ? o.en : o.ko}</span>
                       <span className="shrink-0 text-sky-100/70">
-                        {o.lengthNm.toLocaleString()}nm · {en ? `${o.days} d` : `${o.days}일`}
+                        {o.lengthNm.toLocaleString()}nm · {en ? `${daysAtSpeed(o.lengthNm, spd).toFixed(1)} d` : `${daysAtSpeed(o.lengthNm, spd).toFixed(1)}일`}
                         {o.extraNm > 0 ? (
                           <span className="text-amber-200/80">
                             {" "}
-                            (+{o.extraNm.toLocaleString()}nm, +{o.extraDays}
+                            (+{o.extraNm.toLocaleString()}nm, +
+                            {Math.max(0, Math.round((daysAtSpeed(o.lengthNm, spd) - daysAtSpeed(brief.options[0]!.lengthNm, spd)) * 10) / 10).toFixed(1)}
                             {en ? " d" : "일"})
                           </span>
                         ) : null}
