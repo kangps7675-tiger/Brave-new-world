@@ -214,7 +214,7 @@ async function hourlyCapReached(db: D1Database, now: number): Promise<boolean> {
 /** 새 주소·해지된 주소는 확인 메일을 보낸다. 이미 구독 중이거나 30분 안이면 보내지 않는다. */
 export async function subscribeEmail(
   env: IngestEnv,
-  input: { email: string; lang?: unknown; country?: unknown; company?: string; consent?: boolean },
+  input: { email: string; lang?: unknown; country?: unknown; company?: string; consent?: boolean; deepReport?: boolean },
   request: Request,
 ): Promise<{ status: number; body: { ok: boolean; error?: string; edition?: string } }> {
   if (typeof input.company === "string" && input.company.trim() !== "") {
@@ -234,13 +234,54 @@ export async function subscribeEmail(
   const nowIso = new Date(now).toISOString();
   if (await hourlyCapReached(env.DB, now)) return { status: 200, body: { ok: true, edition: geo.edition } };
 
+  const deep = input.deepReport === true;
+  const cooldown = new Date(now - CONFIRM_COOLDOWN_MS).toISOString();
+
+  // 이미 구독 중인 주소가 심층 보고서를 더 신청하면, 그 주소 주인이 맞는지 확인 메일을 한 번 더 보낸다.
+  // 폼에 남의 주소를 적어 몰래 신청하는 것을 막으려는 것이다. 확인 링크를 누르기 전에는 신청이 켜지지 않는다.
+  if (deep) {
+    const existing = await env.DB.prepare(`SELECT status, deep_report FROM email_subscribers WHERE email = ?1`)
+      .bind(email)
+      .first<{ status: string; deep_report: number }>();
+    if (existing?.status === "active") {
+      if (existing.deep_report === 1) return { status: 200, body: { ok: true, edition: geo.edition } };
+      const token = randomToken();
+      const upd = await env.DB.prepare(
+        `UPDATE email_subscribers
+         SET confirm_token = ?1, confirm_sent_at = ?2, deep_report_pending = 1
+         WHERE email = ?3 AND status = 'active' AND (confirm_sent_at IS NULL OR confirm_sent_at <= ?4)`,
+      )
+        .bind(token, nowIso, email, cooldown)
+        .run();
+      if (((upd.meta as { changes?: number } | undefined)?.changes ?? 0) === 0) {
+        return { status: 200, body: { ok: true, edition: geo.edition } };
+      }
+      const mail = buildConfirmMail({ confirmUrl: emailActionUrl(base, "confirm", token), deepReport: true }, geo.lang === "ko" ? "ko" : "en");
+      const sentDeep = await sendMail(env, {
+        to: email,
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+        idempotencyKey: `straitdesk-confirm-${token}`,
+      });
+      if (!sentDeep.ok) {
+        await env.DB.prepare(
+          `UPDATE email_subscribers SET confirm_sent_at = NULL, confirm_token = NULL, deep_report_pending = 0 WHERE email = ?1 AND status = 'active'`,
+        )
+          .bind(email)
+          .run();
+        return { status: 502, body: { ok: false, error: "send_failed" } };
+      }
+      return { status: 200, body: { ok: true, edition: geo.edition } };
+    }
+  }
+
   const confirmToken = randomToken();
   const unsubToken = randomToken();
-  const cooldown = new Date(now - CONFIRM_COOLDOWN_MS).toISOString();
   const res = await env.DB.prepare(
     `INSERT INTO email_subscribers (
-       email, lang, country, status, confirm_token, unsub_token, created_at, confirm_sent_at, consent_at
-     ) VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?6, ?6)
+       email, lang, country, status, confirm_token, unsub_token, created_at, confirm_sent_at, consent_at, deep_report_pending
+     ) VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?6, ?6, ?8)
      ON CONFLICT(email) DO UPDATE SET
        lang = excluded.lang,
        country = excluded.country,
@@ -249,18 +290,20 @@ export async function subscribeEmail(
        unsub_token = excluded.unsub_token,
        confirm_sent_at = excluded.confirm_sent_at,
        consent_at = excluded.consent_at,
+       deep_report_pending = excluded.deep_report_pending,
+       deep_report = 0,
        unsubscribed_at = NULL
      WHERE email_subscribers.status != 'active'
        AND (email_subscribers.confirm_sent_at IS NULL OR email_subscribers.confirm_sent_at <= ?7)`,
   )
-    .bind(email, geo.lang, geo.country ?? "", confirmToken, unsubToken, nowIso, cooldown)
+    .bind(email, geo.lang, geo.country ?? "", confirmToken, unsubToken, nowIso, cooldown, deep ? 1 : 0)
     .run();
   const changed = (res.meta as { changes?: number } | undefined)?.changes ?? 0;
   if (changed === 0) return { status: 200, body: { ok: true, edition: geo.edition } };
 
   // 확인 메일은 두 언어로만 있다 — 한국어 판만 한국어, 나머지(번역 대상 포함)는 영어로 보낸다
   const mail = buildConfirmMail(
-    { confirmUrl: emailActionUrl(base, "confirm", confirmToken) },
+    { confirmUrl: emailActionUrl(base, "confirm", confirmToken), deepReport: deep },
     geo.lang === "ko" ? "ko" : "en",
   );
   const sent = await sendMail(env, {
@@ -306,7 +349,10 @@ export async function confirmEmail(
   await db
     .prepare(
       `UPDATE email_subscribers
-       SET status = 'active', confirmed_at = ?1, confirm_token = NULL
+       SET status = 'active', confirmed_at = ?1, confirm_token = NULL,
+           deep_report = CASE WHEN deep_report_pending = 1 THEN 1 ELSE deep_report END,
+           deep_report_at = CASE WHEN deep_report_pending = 1 THEN ?1 ELSE deep_report_at END,
+           deep_report_pending = 0
        WHERE confirm_token = ?2`,
     )
     .bind(new Date().toISOString(), token)
@@ -325,7 +371,8 @@ export async function unsubscribeEmail(
     await db
       .prepare(
         `UPDATE email_subscribers
-         SET status = 'unsubscribed', unsubscribed_at = ?1, confirm_token = NULL
+         SET status = 'unsubscribed', unsubscribed_at = ?1, confirm_token = NULL,
+             deep_report = 0, deep_report_pending = 0
          WHERE unsub_token = ?2`,
       )
       .bind(new Date().toISOString(), token)
@@ -481,6 +528,7 @@ export async function handleEmailRequest(
         country?: unknown;
         company?: unknown;
         consent?: unknown;
+        deepReport?: unknown;
       };
       const result = await subscribeEmail(
         env,
@@ -491,12 +539,13 @@ export async function handleEmailRequest(
           country: body.country,
           company: typeof body.company === "string" ? body.company : "",
           consent: body.consent === true,
+          deepReport: body.deepReport === true,
         },
         request,
       );
       return json(result.body, result.status);
     } catch (error) {
-      const missing = error instanceof Error && /no such table/i.test(error.message);
+      const missing = error instanceof Error && /no such (table|column)/i.test(error.message);
       return json(
         { ok: false, error: missing ? "migration_missing" : "subscribe_failed" },
         missing ? 503 : 500,

@@ -44,6 +44,7 @@ export function landingCopy(lang: LabelLanguage) {
       "Alerts show up as dots on a globe, each with its sources and a status. Whether one holds up is something you can judge from the evidence.",
     ),
     heroRead: t("화면 읽는 법 먼저 보기", "How to read the screen"),
+    heroDeep: t("심층 보고서 신청하기 (준비 중)", "Request in-depth reports (in preparation)"),
     heroBeta: t("베타 기간에는 가입 없이 바로 볼 수 있어요.", "During beta you can look without signing up."),
     threatEyebrow: t("지금 확인할 수 있는 것", "What the desk can check right now"),
     threatTitle: t("상선 피격, 위성 열원, 공식 관보를 한 화면에서 봅니다.", "Ship attacks, satellite heat, and official documents, side by side."),

@@ -25,3 +25,27 @@ export const EMAIL_CONSENT = {
     required: "Please tick the consent box.",
   },
 } as const;
+
+/**
+ * 심층 보고서 메일 신청 동의 문구. 일간 브리핑 동의(EMAIL_CONSENT)에 더해 따로 받는다.
+ * 심층 보고서는 아직 만들어 보내는 중이 아니다(준비 중). 문구도 그대로 적는다.
+ * ※ 법적 검토를 거친 문구가 아니다. 서비스 개시 전에 개인정보 처리방침과 함께 검토할 것.
+ */
+export const EMAIL_CONSENT_DEEP = {
+  ko: {
+    label: "심층 보고서 메일도 함께 받겠습니다 (선택)",
+    items: [
+      "이용 목적: 주제별 심층 보고서(무기·외교·전장·전망 등을 줄글로 풀고 근거를 인용·주석으로 단 보고서) 발송. 지금은 준비 중이며 발송이 시작되면 위 주소로 보냅니다",
+      "무료 범위는 정해지지 않았습니다. 일부는 나중에 유료가 될 수 있으며, 유료로 바뀌어도 동의 없이 결제되지 않습니다",
+      "일간 브리핑과 별개로 해지할 수 있고, 일간 브리핑을 해지하면 심층 보고서도 함께 멈춥니다",
+    ],
+  },
+  en: {
+    label: "Also send me the in-depth reports (optional)",
+    items: [
+      "Purpose: in-depth reports on a topic (weapons, diplomacy, the battlefield, outlooks), written as prose with sources quoted and footnoted. Still in preparation; once sending starts they go to the address above",
+      "The free scope is not decided yet. Some may become paid later, and nothing is charged without your consent",
+      "Unsubscribing from the daily briefing also stops the in-depth reports",
+    ],
+  },
+} as const;

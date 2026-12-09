@@ -207,6 +207,11 @@ export function LandingContent({
           {/* 오늘 실제로 교차검증이 끝난 사건 한 장 — 지구본 로딩을 기다리지 않고 바로 읽는다 */}
           <LandingLiveCaseCard renderOpen={renderCaseOpen} />
           <p className={`mt-4 text-sm ${MUTED}`}>{copy.heroBeta}</p>
+          <p className={`mt-2 text-sm ${MUTED}`}>
+            <a href="#deep-report" className="text-[#f5c451] underline underline-offset-2 hover:text-[#ffd772]" data-hero-deep-report>
+              {copy.heroDeep}
+            </a>
+          </p>
         </div>
 
         <div className="min-w-0 flex-[1_1_440px]">

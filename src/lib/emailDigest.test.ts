@@ -258,3 +258,16 @@ describe("다이제스트에 넣을 사건", () => {
     expect(quotes[0]!.ratePct).toBe(0.7);
   });
 });
+
+describe("심층 보고서 신청 확인 메일", () => {
+  it("심층 보고서 신청이면 제목과 본문에 그 사실이 드러나고 준비 중이라고 밝힌다", () => {
+    const mail = buildConfirmMail({ confirmUrl: "https://example.test/confirm?t=x", deepReport: true }, "ko");
+    expect(mail.subject).toContain("심층 보고서");
+    expect(mail.html).toContain("https://example.test/confirm?t=x");
+  });
+
+  it("일반 신청이면 심층 보고서 문구가 없다", () => {
+    const mail = buildConfirmMail({ confirmUrl: "https://example.test/confirm?t=x" }, "ko");
+    expect(mail.subject).not.toContain("심층 보고서");
+  });
+});

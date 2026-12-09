@@ -222,13 +222,18 @@ export function emailActionUrl(
  * 다크 모드는 EMAIL_CSS의 class 규칙이 맡고, 인라인 기본 모양은 미색 종이·짙은 잉크다.
  */
 export function buildConfirmMail(
-  input: { confirmUrl: string; publicBase?: string },
+  input: { confirmUrl: string; publicBase?: string; deepReport?: boolean },
   lang: DigestLang,
 ): { subject: string; text: string; html: string } {
   const ko = lang === "ko";
-  const subject = ko
-    ? "[conflict-view] 매일 아침 브리핑 — 구독 확인해 주세요"
-    : "[conflict-view] Your daily briefing — confirm your email";
+  const deep = input.deepReport === true;
+  const subject = deep
+    ? ko
+      ? "[conflict-view] 심층 보고서 신청 — 확인해 주세요"
+      : "[conflict-view] In-depth reports — confirm your request"
+    : ko
+      ? "[conflict-view] 매일 아침 브리핑 — 구독 확인해 주세요"
+      : "[conflict-view] Your daily briefing — confirm your email";
   const title = ko ? "매일 아침, 브리핑 한 통" : "One briefing, every morning";
   const lead = ko
     ? "아래 버튼을 누르면 구독이 시작됩니다. 링크를 누르기 전에는 메일이 가지 않습니다."
@@ -244,6 +249,13 @@ export function buildConfirmMail(
         "Primary documents — links straight to gazettes, official statements, fact sheets and think-tank reports",
         "No Korea-specific judgment in this edition — the last 24 hours and the sources behind it",
       ];
+  if (deep) {
+    items.push(
+      ko
+        ? "심층 보고서(신청) — 주제별 줄글 보고서. 아직 준비 중이라 발송이 시작되기 전에는 가지 않습니다"
+        : "In-depth reports (requested) — topic reports in prose. Still in preparation; nothing is sent until they start",
+    );
+  }
   const boxTitle = ko ? "한 통에 담기는 것" : "What lands in one email";
   const linkLabel = ko ? "매일 아침 브리핑 구독 확인하기" : "Confirm my daily briefing";
   const buttonHint = ko
