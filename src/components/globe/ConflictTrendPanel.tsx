@@ -129,17 +129,21 @@ export function ConflictTrendPanel({
     try {
       let gotAny = false;
       for (const scope of SCOPE_ORDER) {
+        let scopeGot = false;
         for (let round = 0; round < 2; round += 1) {
           const res = await fetch(`/api/conflict-trends?scope=${scope}&days=30`);
           if (!res.ok) break;
           const payload = (await res.json()) as TrendPayload;
           if (payload.series.length > 0) {
             gotAny = true;
+            scopeGot = true;
             applyPayload(payload);
           }
           if (!payload.remaining) break;
           await sleep(1500);
         }
+        // 첫 묶음부터 아무것도 못 받았으면 GDELT가 막힌 것 — 뒤 두 묶음을 기다리게 하지 않는다
+        if (!scopeGot && !gotAny) break;
       }
       setLiveFailed(!gotAny);
     } catch {
