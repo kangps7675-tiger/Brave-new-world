@@ -1,15 +1,15 @@
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 
 export type EmailActionState = "confirmed" | "unsubscribed" | "invalid";
+/** 해지한 것이 어느 메일인지 — 일간 브리핑과 심층 보고서는 따로 해지된다 */
+export type EmailUnsubscribeKind = "daily" | "deep";
 
-/** 워커에 확인·해지를 맡긴다. 토큰은 그대로 전달만 하고 로그에 남기지 않는다. */
-export async function emailWorkerAction(
-  path: "/email/confirm" | "/email/unsubscribe",
-  token: string,
-): Promise<EmailActionState> {
-  if (!/^[a-f0-9]{64}$/.test(token)) return "invalid";
+type WorkerResult = { state: EmailActionState; kind?: EmailUnsubscribeKind };
+
+async function callWorker(path: "/email/confirm" | "/email/unsubscribe", token: string): Promise<WorkerResult> {
+  if (!/^[a-f0-9]{64}$/.test(token)) return { state: "invalid" };
   const base = ingestWorkerBase();
-  if (!base) return "invalid";
+  if (!base) return { state: "invalid" };
   const url = new URL(path, `${base}/`);
   url.searchParams.set("token", token);
   url.searchParams.set("format", "json");
@@ -20,10 +20,25 @@ export async function emailWorkerAction(
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(8000),
     });
-    const json = (await res.json().catch(() => null)) as { state?: string } | null;
-    if (json?.state === "confirmed" || json?.state === "unsubscribed") return json.state;
+    const json = (await res.json().catch(() => null)) as { state?: string; kind?: string } | null;
+    if (json?.state === "confirmed" || json?.state === "unsubscribed") {
+      return { state: json.state, kind: json.kind === "deep" ? "deep" : "daily" };
+    }
   } catch {
-    return "invalid";
+    return { state: "invalid" };
   }
-  return "invalid";
+  return { state: "invalid" };
+}
+
+/** 워커에 확인·해지를 맡긴다. 토큰은 그대로 전달만 하고 로그에 남기지 않는다. */
+export async function emailWorkerAction(
+  path: "/email/confirm" | "/email/unsubscribe",
+  token: string,
+): Promise<EmailActionState> {
+  return (await callWorker(path, token)).state;
+}
+
+/** 해지를 맡기고, 어느 메일이 해지됐는지도 돌려받는다. */
+export async function emailWorkerUnsubscribe(token: string): Promise<WorkerResult> {
+  return callWorker("/email/unsubscribe", token);
 }

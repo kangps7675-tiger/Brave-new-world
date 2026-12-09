@@ -53,6 +53,18 @@ const COPY: Record<string, { ko: Copy; en: Copy }> = {
       note: "To start again, subscribe with the same address and press the button in the confirmation email.",
     },
   },
+  "unsubscribed-deep": {
+    ko: {
+      title: "심층 보고서 수신을 해지했습니다",
+      body: "심층 보고서는 더 이상 가지 않습니다. 매일 아침 브리핑은 따로라서 그대로 옵니다.",
+      note: "브리핑도 그치려면 브리핑 메일 맨 아래 「수신 해지」를 누르세요. 다시 받으려면 랜딩에서 심층 보고서를 다시 신청하면 됩니다.",
+    },
+    en: {
+      title: "You have unsubscribed from in-depth reports",
+      body: "No more in-depth reports will be sent. The daily briefing is separate and keeps coming.",
+      note: "To stop the briefing too, use “Unsubscribe” at the bottom of a briefing email. To restart the reports, request them again on the landing page.",
+    },
+  },
   invalid: {
     ko: {
       title: "링크가 유효하지 않습니다",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isValidEmail, normalizeEmail } from "@/lib/emailDigest";
 import { detectEmailGeo } from "@/lib/emailGeo";
+import { normalizeDeepCategories } from "@/lib/deepReportCategories";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 
 export const runtime = "nodejs";
@@ -24,6 +25,8 @@ type SubscribeBody = {
   country?: unknown;
   company?: unknown;
   consent?: unknown;
+  deepReport?: unknown;
+  deepCategories?: unknown;
 };
 
 /** POST /api/email/subscribe — 화면 신청을 ingest 워커로 넘긴다. 국가·언어는 헤더로 감지하고, 고른 값이 있으면 그것을 쓴다. */
@@ -59,6 +62,8 @@ export async function POST(request: Request) {
         lang: geo.lang,
         country: geo.country ?? "",
         consent: true,
+        deepReport: body.deepReport === true,
+        deepCategories: normalizeDeepCategories(body.deepCategories),
       }),
       signal: AbortSignal.timeout(10000),
     });
