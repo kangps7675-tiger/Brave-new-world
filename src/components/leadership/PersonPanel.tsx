@@ -7,6 +7,7 @@ import { dateLabel, timeAgo } from "@/lib/leadership/feed";
 import { CONTRAST_DAYS, shortDay, buildPersonDossier, COUNTERPART_COUNTRY } from "@/lib/leadership/dossier";
 import { leaderPanelHref } from "@/lib/leadership/leaderIndex";
 import type { ExpertVoice, Leader, LeaderMentions } from "@/lib/leadership/types";
+import type { LeaderReports } from "@/lib/leadership/reportMatch";
 import styles from "./LeadershipDirectory.module.css";
 
 /**
@@ -64,6 +65,7 @@ export function PersonPanel({
   expert,
   mentions,
   mentionsById,
+  reports,
   feedState,
   onSelect,
   onClose,
@@ -75,6 +77,8 @@ export function PersonPanel({
   mentions: LeaderMentions | null;
   /** 상대국 카운터파트가 마지막으로 언급된 시각을 붙이는 데 쓴다 */
   mentionsById?: Map<string, LeaderMentions>;
+  /** 이 사람·이 나라를 다룬 연구기관 보고서. 제목·날짜·원문 링크만 있다 */
+  reports?: LeaderReports | null;
   /** 속보·공식문서 수신 상태. 못 받았으면 "없다"고 단정하지 않는다 */
   feedState?: "loading" | "ok" | "failed";
   /** 칸을 닫지 않고 다른 사람의 보고서로 넘어간다. 없으면 새 화면으로 연다 */
@@ -351,12 +355,36 @@ export function PersonPanel({
             <p className={styles.summary}>{lang === "ko" ? expert.focusKo : expert.focusEn}</p>
           ) : null}
 
+          {leader && reports && (reports.byName.length > 0 || reports.byCountry.length > 0) ? (
+            <section className={styles.timeline} aria-labelledby="reports-title" data-person-reports>
+              <h3 id="reports-title" className={styles.timelineTitle}>
+                {pick(lang, "근거 보고서", "Supporting reports")}
+              </h3>
+              <ol className={styles.timelineList}>
+                {[...reports.byName.map((item) => ({ item, byName: true })), ...reports.byCountry.map((item) => ({ item, byName: false }))].map(({ item, byName }) => (
+                  <li key={item.id} className={styles.timelineItem}>
+                    <span className={styles.timelineMeta}>
+                      <span className={styles.kindChip}>{pick(lang, "보고서", "Report")}</span>
+                      {item.source} · {timeAgo(item.at, lang, now)}
+                      {byName ? null : <span className={styles.viaPost}>{pick(lang, "나라 단위", "country-level")}</span>}
+                    </span>
+                    <a href={item.url} target="_blank" rel="noopener noreferrer" className={styles.timelineLink}>
+                      {item.title}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
           <section className={styles.timeline} aria-labelledby="timeline-title">
             <h3 id="timeline-title" className={styles.timelineTitle}>
               {pick(lang, "최근 언급", "Recent mentions")}
               {mentions ? (
                 <span className={styles.timelineCount}>
-                  {pick(lang, "속보", "News")} {mentions.newsCount} · {pick(lang, "문서", "Docs")} {mentions.docCount}
+                  {expert
+                    ? `${pick(lang, "보고서", "Reports")} ${mentions.reportCount}`
+                    : `${pick(lang, "속보", "News")} ${mentions.newsCount} · ${pick(lang, "문서", "Docs")} ${mentions.docCount}`}
                 </span>
               ) : null}
             </h3>
@@ -365,7 +393,7 @@ export function PersonPanel({
                 {mentions.mentions.map((mention) => (
                   <li key={`${mention.item.kind}-${mention.item.id}-${mention.item.url}`} className={styles.timelineItem}>
                     <span className={styles.timelineMeta}>
-                      <span className={styles.kindChip}>{mention.item.kind === "news" ? pick(lang, "속보", "News") : pick(lang, "문서", "Doc")}</span>
+                      <span className={styles.kindChip}>{mention.item.kind === "news" ? pick(lang, "속보", "News") : mention.item.kind === "report" ? pick(lang, "보고서", "Report") : pick(lang, "문서", "Doc")}</span>
                       {mention.item.source} · {timeAgo(mention.item.at, lang, now)}
                       {mention.via === "post" ? <span className={styles.viaPost}>{pick(lang, "직책 언급", "post named")}</span> : null}
                     </span>
@@ -377,7 +405,9 @@ export function PersonPanel({
               </ol>
             ) : (
               <p className={styles.empty}>
-                {pick(lang, "최근 속보·공식문서에서 이 이름이나 직책이 잡히지 않았습니다.", "No recent news or official document names this person or post.")}
+                {expert
+                  ? pick(lang, "최근 30일 안에 이 기관이 낸 인사·조직 동향 보고서가 없거나 아직 받지 못했습니다.", "No personnel or organization report from this institution in the last 30 days, or it has not loaded.")
+                  : pick(lang, "최근 속보·공식문서에서 이 이름이나 직책이 잡히지 않았습니다.", "No recent news or official document names this person or post.")}
               </p>
             )}
           </section>

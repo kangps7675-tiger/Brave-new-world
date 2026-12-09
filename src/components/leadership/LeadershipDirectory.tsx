@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { COUNTRIES, COUNTRY_ORDER, EXPERT_VOICES, LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS, REGIONS } from "@/data/leadership";
-import { dateLabel, docsToFeedItems, newsToFeedItems, timeAgo } from "@/lib/leadership/feed";
+import { dateLabel, docsToFeedItems, newsToFeedItems, reportsToFeedItems, timeAgo } from "@/lib/leadership/feed";
+import { reportsForLeader } from "@/lib/leadership/reportMatch";
+import type { ReportRow } from "@/lib/leadership/reportParse";
 import {
   badgeOf,
   buildExpertMentions,
@@ -30,6 +32,8 @@ import styles from "./LeadershipDirectory.module.css";
  * 동향은 지구본이 이미 받는 속보·공식문서를 이름과 직책으로 붙여 만든다. 새로 수집하지 않는다.
  * 인물 정보는 2026-12-09에 대조한 `src/data/leadership.ts`가 유일한 출처다.
  */
+
+type ReportsPayload = { reports: ReportRow[]; sources: { id: string; ok: boolean; count: number; error?: string }[] };
 
 type TrendTab = "all" | "admin" | "command" | "expert";
 type PartId = "admin" | "foreign" | "defense" | "intel";
@@ -119,19 +123,24 @@ export function LeadershipDirectory() {
   const [selected, setSelected] = useState<string | null>(null);
   const [news, setNews] = useState<NewsStreamPayload | null>(null);
   const [docs, setDocs] = useState<PolledDoc[]>([]);
+  const [reports, setReports] = useState<ReportsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
-    const [newsResult, docsResult] = await Promise.allSettled([
+    const [newsResult, docsResult, reportsResult] = await Promise.allSettled([
       fetch(`/api/news-stream?lang=${lang}`, { cache: "no-store" }).then((r) =>
         r.ok ? (r.json() as Promise<NewsStreamPayload>) : Promise.reject(new Error(String(r.status))),
       ),
       fetch(recentDocsQuery(30) + "&limit=200", { cache: "no-store" }).then((r) =>
         r.ok ? (r.json() as Promise<{ docs?: PolledDoc[] }>) : Promise.reject(new Error(String(r.status))),
       ),
+      fetch("/api/leadership-reports", { cache: "no-store" }).then((r) =>
+        r.ok ? (r.json() as Promise<ReportsPayload>) : Promise.reject(new Error(String(r.status))),
+      ),
     ]);
+    if (reportsResult.status === "fulfilled" && Array.isArray(reportsResult.value.reports)) setReports(reportsResult.value);
     if (newsResult.status === "fulfilled") setNews(newsResult.value);
     if (docsResult.status === "fulfilled" && Array.isArray(docsResult.value.docs)) setDocs(docsResult.value.docs);
     setFailed(newsResult.status === "rejected" && docsResult.status === "rejected");
@@ -210,7 +219,9 @@ export function LeadershipDirectory() {
   );
 
   const leaderMentions = useMemo(() => buildLeaderMentions(LEADERS, items, now), [items, now]);
-  const expertMentions = useMemo(() => buildExpertMentions(EXPERT_VOICES, items, now), [items, now]);
+  const reportItems = useMemo(() => reportsToFeedItems(reports?.reports ?? null), [reports]);
+  const expertMentions = useMemo(() => buildExpertMentions(EXPERT_VOICES, reportItems, now), [reportItems, now]);
+  const missingSources = (reports?.sources ?? []).filter((row) => !row.ok);
   const mentionById = useMemo(() => {
     const map = new Map<string, LeaderMentions>();
     for (const row of [...leaderMentions, ...expertMentions]) map.set(row.leaderId, row);
@@ -274,7 +285,7 @@ export function LeadershipDirectory() {
     all: { ko: "전체", en: "All" },
     admin: { ko: "행정·외교", en: "Executive" },
     command: { ko: "군·정보 수뇌부", en: "Military and intelligence" },
-    expert: { ko: "전문가 발언", en: "Expert voices" },
+    expert: { ko: "동향 보고서", en: "Reports" },
   };
 
   return (
@@ -342,8 +353,8 @@ export function LeadershipDirectory() {
                 {tab === "expert"
                   ? pick(
                       lang,
-                      "싱크탱크 이름이 나온 기사와, 매체가 이름 없이 인용한 분석가·전문가 발언을 함께 모읍니다.",
-                      "Think-tank mentions plus analysts and experts quoted without a named institution.",
+                      "연구기관과 미 의회조사국이 최근 30일 안에 낸 보고서 중, 나라의 인사·지휘부·조직 동향을 다룬 것만 제목과 원문 링크로 모읍니다.",
+                      "Reports from think tanks and the U.S. Congressional Research Service in the last 30 days that deal with a country's personnel, command or organization. Titles and links only.",
                     )
                   : pick(
                       lang,
@@ -351,6 +362,15 @@ export function LeadershipDirectory() {
                       "Across all countries, ranked by how recently and how often the name or post appears in news and official documents.",
                     )}
               </p>
+              {tab === "expert" && missingSources.length > 0 ? (
+                <p className={styles.hint} data-report-missing>
+                  {pick(
+                    lang,
+                    `받지 못한 곳: ${missingSources.map((row) => (row.error === "no_api_key" ? `${row.id}(열쇠 없음)` : row.id)).join(", ")}. 이 곳의 보고서는 아직 없는 것이 아니라 확인하지 못한 것입니다.`,
+                    `Not loaded: ${missingSources.map((row) => (row.error === "no_api_key" ? `${row.id} (no key)` : row.id)).join(", ")}. Reports from these sources are unchecked, not absent.`,
+                  )}
+                </p>
+              ) : null}
             </div>
             <div className={styles.tabs} role="tablist" aria-label={pick(lang, "동향 갈래", "Trend filter")}>
               {(Object.keys(tabLabel) as TrendTab[]).map((key) => (
@@ -421,7 +441,7 @@ export function LeadershipDirectory() {
             <ul className={styles.feedList} aria-label={pick(lang, "최근 언급", "Recent mentions")}>
               {recentFeed.map(({ item, who }) => (
                 <li key={`${item.kind}-${item.id}-${item.url}`} className={styles.feedItem}>
-                  <span className={styles.kindChip}>{item.kind === "news" ? pick(lang, "속보", "News") : pick(lang, "문서", "Doc")}</span>
+                  <span className={styles.kindChip}>{item.kind === "news" ? pick(lang, "속보", "News") : item.kind === "report" ? pick(lang, "보고서", "Report") : pick(lang, "문서", "Doc")}</span>
                   <span className={styles.feedBody}>
                     <a href={item.url} target="_blank" rel="noopener noreferrer" className={styles.feedTitle}>
                       {item.title}
@@ -675,6 +695,7 @@ export function LeadershipDirectory() {
           expert={selectedExpert}
           mentions={selectedMentions}
           mentionsById={mentionById}
+          reports={selectedLeader ? reportsForLeader(selectedLeader, reportItems) : null}
           feedState={loading ? "loading" : failed ? "failed" : "ok"}
           onSelect={openPerson}
           onClose={closePanel}

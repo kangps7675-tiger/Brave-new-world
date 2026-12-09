@@ -106,35 +106,32 @@ describe("동향 줄 세우기", () => {
   });
 });
 
-describe("전문가 발언", () => {
+describe("기관 보고서", () => {
   const csis: ExpertVoice = {
-    id: "csis",
-    nameKo: "CSIS",
-    nameEn: "CSIS",
-    orgKo: "미국 전략국제문제연구소",
-    orgEn: "Center for Strategic and International Studies",
-    keywords: ["CSIS", "전략국제문제연구소"],
-    focusKo: "중국",
-    focusEn: "China",
+    id: "rusi",
+    nameKo: "RUSI",
+    nameEn: "RUSI",
+    orgKo: "영국왕립합동군사연구소",
+    orgEn: "Royal United Services Institute",
+    keywords: ["RUSI"],
+    focusKo: "러시아군",
+    focusEn: "Russian military",
   };
-  const rand: ExpertVoice = { ...csis, id: "rand", nameKo: "RAND", nameEn: "RAND", keywords: ["RAND", "랜드연구소"] };
+  const other: ExpertVoice = { ...csis, id: "jamestown", nameKo: "Jamestown", nameEn: "Jamestown" };
 
-  it("기사 출처나 제목에 기관 이름이 있으면 잡는다", () => {
+  function report(id: string, sourceId: string, at: string): LeadershipFeedItem {
+    return { id, kind: "report", title: `Report ${id}`, url: `https://x/${id}`, source: sourceId, at, sourceId };
+  }
+
+  it("낸 기관의 카드에만 묶고, 기사·문서는 넣지 않는다", () => {
     const rows = buildExpertMentions(
-      [csis, rand],
-      [
-        news("1", "중국군 평가", "2026-12-09T01:00:00Z", { source: "CSIS" }),
-        news("2", "유럽 방위", "2026-12-08T01:00:00Z", { text: "랜드연구소 분석" }),
-      ],
+      [csis, other],
+      [report("1", "rusi", "2026-12-09T01:00:00Z"), report("2", "jamestown", "2026-12-08T01:00:00Z"), news("3", "RUSI says", "2026-12-09T01:00:00Z", { source: "RUSI" })],
       NOW,
     );
-    expect(rows.find((r) => r.leaderId === "csis")!.mentions).toHaveLength(1);
-    expect(rows.find((r) => r.leaderId === "rand")!.mentions).toHaveLength(1);
-  });
-
-  it("영어 약어는 단어 안에서 걸리지 않는다", () => {
-    const rows = buildExpertMentions([rand], [news("3", "BRAND new strategy", "2026-12-09T01:00:00Z")], NOW);
-    expect(rows[0].mentions).toHaveLength(0);
+    expect(rows.find((r) => r.leaderId === "rusi")!.mentions).toHaveLength(1);
+    expect(rows.find((r) => r.leaderId === "rusi")!.reportCount).toBe(1);
+    expect(rows.find((r) => r.leaderId === "jamestown")!.mentions).toHaveLength(1);
   });
 });
 

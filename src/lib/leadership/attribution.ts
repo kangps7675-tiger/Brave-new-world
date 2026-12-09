@@ -149,6 +149,7 @@ export function recordsFor(
   const out: Record<RecordKind, PersonRecord[]> = { statement: [], activity: [], document: [] };
   for (const mention of mentions) {
     const { item, via } = mention;
+    if (item.kind === "report") continue;
     let kind: RecordKind | null;
     let byMinistry = false;
     if (item.kind === "doc") {
