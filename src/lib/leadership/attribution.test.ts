@@ -22,6 +22,11 @@ describe("이름 검색 결과에서 주어가 아닌 제목 거르기", () => {
     expect(classifyHeadline("Most Americans call Trump’s push to reinstate Nvidia CEO inappropriate", trump)).toBeNull();
   });
 
+  it("회담을 앞둔 배경 기사는 그 사람이 한 일이 아니다", () => {
+    // 같은 날 운영: 「中, 美 지진학자 비밀재판…트럼프·시진핑 회담 앞」을 트럼프의 동향으로 읽었다
+    expect(classifyHeadline("中, 美 지진학자 비밀재판…트럼프·시진핑 회담 앞 '돌발 변수'", trump)).toBeNull();
+  });
+
   it("하지 않는다·계획 없다는 제목은 동향이 아니다", () => {
     // 같은 날 운영: 「푸틴 대통령은 연말에 해외 순방 계획이 없다」를 순방(동향)으로 읽었다
     expect(classifyHeadline("푸틴 대통령은 연말에 해외 순방 계획이 없다.", putin)).toBeNull();

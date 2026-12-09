@@ -104,7 +104,7 @@ function matchAfter(haystack: string, from: number, pattern: RegExp): RegExpExec
  *  - 이름이 제목 앞쪽(30자 안)에 있어야 한다. 뒤에 있어도 바로 「, Merz Says」처럼 말하는 동사가 붙은 발언은 받는다.
  *  - 동향은 한 일이어야 한다. 「없다·계획·예정·will·may」처럼 아직 하지 않았거나 하지 않는다는 제목은 뺀다.
  */
-const NOT_DONE = /(\b(no|not|never|won't|can't|cannot|will|would|could|may|might|plans? to|set to|expected to|likely to)\b|없다|않|계획|예정|전망|가능성|할 듯|할 것|할 수|못)/;
+const NOT_DONE = /(\b(no|not|never|won't|can't|cannot|will|would|could|may|might|plans? to|set to|expected to|likely to)\b|없다|않|계획|예정|전망|가능성|할 듯|할 것|할 수|못|앞두|앞둔|앞서|앞에|\s앞(?![가-힣]))/;
 
 function isSubjectPosition(haystack: string, name: { start: number; end: number }, kind: "statement" | "activity"): boolean {
   const after = haystack.slice(name.end, name.end + 3);
