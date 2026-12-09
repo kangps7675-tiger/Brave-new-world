@@ -6,25 +6,6 @@ vi.mock("@/lib/apiRateLimit", () => ({
   RATE_PRESETS: { usgsQuakes: {} },
 }));
 
-const FEATURE_COLLECTION = {
-  type: "FeatureCollection",
-  metadata: { count: 1 },
-  features: [
-    {
-      id: "us7000test",
-      properties: {
-        mag: 3.1,
-        place: "12 km NE of Homs, Syria",
-        time: Date.parse("2026-12-06T10:00:00Z"),
-        url: "https://earthquake.usgs.gov/earthquakes/eventpage/us7000test",
-        type: "explosion",
-        title: "M 3.1 - 12 km NE of Homs, Syria",
-      },
-      geometry: { type: "Point", coordinates: [36.74, 34.75, 8.2] },
-    },
-  ],
-};
-
 describe("USGS 천층 진동 프록시", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
