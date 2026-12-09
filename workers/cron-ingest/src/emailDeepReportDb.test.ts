@@ -7,7 +7,7 @@ import {
   confirmEmail,
   subscribeEmail,
   unsubscribeEmail,
-} from "../../workers/cron-ingest/src/emailSub";
+} from "./emailSub";
 
 /** D1 흉내 — 실제 SQLite에 마이그레이션을 그대로 적용해, 해지가 서로를 건드리지 않는지 진짜 SQL로 확인한다. */
 function makeDb() {
