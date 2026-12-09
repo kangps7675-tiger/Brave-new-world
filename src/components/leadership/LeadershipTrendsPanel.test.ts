@@ -6,7 +6,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import { LeadershipTrendsPanel } from "./LeadershipTrendsPanel";
 
 /**
- * 하단 뉴스 창의 「인물 동향」 탭.
+ * 하단 뉴스 창의 「인물동향」 탭.
  *
  * 인물 이름이 제목에 나온 속보만 붙는지, 인사 교체 줄이 그 사람 칸으로 가는 링크인지 본다.
  * 이름이 없는 기사가 섞이면 이 탭은 그냥 뉴스 목록이 되어 버린다.
@@ -59,7 +59,7 @@ describe("인물 속보 고르기", () => {
   });
 });
 
-describe("인물 동향 탭 화면", () => {
+describe("인물동향 탭 화면", () => {
   const html = renderToStaticMarkup(
     createElement(LeadershipTrendsPanel, {
       lang: "ko",
