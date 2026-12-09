@@ -353,8 +353,8 @@ export function LeadershipDirectory() {
                 {tab === "expert"
                   ? pick(
                       lang,
-                      "미 의회조사국(CRS)이 최근 1년 안에 갱신한 보고서 중, 나라의 인사·지휘부·정부 조직을 다룬 것만 제목과 원문 링크로 모읍니다. 속도보다 정확도를 택해 CRS만 씁니다.",
-                      "Reports updated by the U.S. Congressional Research Service in the last year that deal with a country's personnel, command or government structure. Titles and links only. CRS only, for accuracy over speed.",
+                      "미 의회조사국(CRS)의 공식 보고서와 세계 주요 연구기관의 글 중, 나라의 인사·지휘부·정부 조직을 다룬 것만 제목과 원문 링크로 모읍니다. 연구기관 글은 분석·논평이 섞여 있어 「연구기관 분석」으로 따로 표시합니다.",
+                      "Official reports from the U.S. Congressional Research Service plus pieces from major think tanks that deal with a country's personnel, command or government structure. Titles and links only. Think-tank pieces mix analysis and opinion, so they are labelled separately.",
                     )
                   : pick(
                       lang,

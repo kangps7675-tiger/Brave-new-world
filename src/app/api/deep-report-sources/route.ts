@@ -4,10 +4,9 @@ import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { normalizeDeepCategories, type DeepReportCategoryId } from "@/lib/deepReportCategories";
 import { classifyItem } from "@/lib/deepReport/classify";
 import { clusterItems, type Cluster } from "@/lib/deepReport/cluster";
-import { cleanExcerpt, parseFeed, type FeedItem } from "@/lib/deepReport/feed";
-import { parseArticleMeta, parseListing, toFeedItem } from "@/lib/deepReport/html";
+import type { FeedItem } from "@/lib/deepReport/feed";
 import { extractQuotes, toCitation, verifyQuote, type Citation } from "@/lib/deepReport/quotes";
-import { fetchText } from "@/lib/deepReport/http";
+import { loadFeedItems } from "@/lib/deepReport/load";
 import { DEEP_REPORT_FEEDS } from "@/lib/deepReport/sources";
 
 export const runtime = "nodejs";
@@ -46,32 +45,9 @@ let rawItems: FeedItem[] = [];
 
 let cache: { at: number; payload: Payload } | null = null;
 
-const ARTICLE_CONCURRENCY = 3;
-
-/** RSS가 없는 사이트 — 목록 페이지에서 글을 찾고, 글마다 머리말의 요약만 읽는다 */
-async function loadHtmlFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<FeedItem[]> {
-  const spec = feed.html!;
-  const listing = parseListing(await fetchText(spec.listUrl), spec.listUrl, spec.linkPattern).slice(0, spec.max ?? 6);
-  const items: FeedItem[] = [];
-  for (let i = 0; i < listing.length; i += ARTICLE_CONCURRENCY) {
-    const chunk = listing.slice(i, i + ARTICLE_CONCURRENCY);
-    const built = await Promise.all(
-      chunk.map(async (entry) => {
-        // 글 하나가 안 열려도 나머지는 쓴다. 요약 없이 헤드라인만 남긴다
-        const meta = await fetchText(entry.url).then(parseArticleMeta).catch(() => null);
-        const item = toFeedItem(feed, entry, meta);
-        if (item) item.excerpt = cleanExcerpt(item.excerpt).slice(0, 3000);
-        return item;
-      }),
-    );
-    items.push(...built.filter((x): x is FeedItem => x !== null));
-  }
-  return items;
-}
-
 async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ rows: Row[]; raw: FeedItem[]; status: SourceStatus }> {
   try {
-    const items = feed.html ? await loadHtmlFeed(feed) : parseFeed(await fetchText(feed.url), feed);
+    const items = await loadFeedItems(feed);
     const rows: Row[] = items.map((item) => ({
       id: item.id,
       source: item.source,

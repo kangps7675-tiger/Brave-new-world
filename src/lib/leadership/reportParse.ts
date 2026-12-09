@@ -9,6 +9,8 @@ export type ReportRow = {
   url: string;
   /** ISO 시각 */
   at: string;
+  /** 연구기관 글은 분석·논평이 섞여 있어 공식 조사기관(CRS)과 구분해 표시한다. 없으면 공식 자료 */
+  origin?: "think-tank";
 };
 
 /** ISO·RFC 날짜를 ISO로 바꾼다. 못 읽으면 빈 문자열 */

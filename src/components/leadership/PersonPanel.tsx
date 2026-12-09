@@ -364,7 +364,9 @@ export function PersonPanel({
                 {[...reports.byName.map((item) => ({ item, byName: true })), ...reports.byCountry.map((item) => ({ item, byName: false }))].map(({ item, byName }) => (
                   <li key={item.id} className={styles.timelineItem}>
                     <span className={styles.timelineMeta}>
-                      <span className={styles.kindChip}>{pick(lang, "보고서", "Report")}</span>
+                      <span className={styles.kindChip}>
+                        {item.origin === "think-tank" ? pick(lang, "연구기관 분석", "Think-tank analysis") : pick(lang, "보고서", "Report")}
+                      </span>
                       {item.source} · {timeAgo(item.at, lang, now)}
                       {byName ? null : <span className={styles.viaPost}>{pick(lang, "나라 단위", "country-level")}</span>}
                     </span>
