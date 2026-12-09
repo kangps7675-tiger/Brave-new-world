@@ -7,6 +7,8 @@ import { CRS_SOURCE, crsDetailUrl, crsListUrl } from "@/lib/leadership/reportSou
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** 목록 여러 쪽과 후보별 상세를 받느라 기본 제한(10초)으로는 모자란다 */
+export const maxDuration = 60;
 
 /**
  * 미 의회조사국(CRS) 보고서 수집 — 인물 조직도의 「동향 보고서」 근거.
@@ -19,11 +21,14 @@ export const dynamic = "force-dynamic";
  *  - CRS 보고서는 천천히 갱신되므로 최근 1년 안에 갱신된 것을 보고 6시간 기억한다.
  */
 
-const FETCH_TIMEOUT_MS = 10_000;
+/** 의회도서관 API는 한 쪽에 10초를 넘기는 일이 있어(서울 리전에서 미국 서버로 가는 요청) 넉넉히 둔다 */
+const FETCH_TIMEOUT_MS = 25_000;
 const CACHE_TTL_MS = 6 * 3_600_000;
 const WINDOW_DAYS = 365;
-const PAGE = 250;
-const MAX_PAGES = 6;
+const PAGE = 100;
+const MAX_PAGES = 12;
+/** 목록 쪽을 이만큼씩 한꺼번에 부른다(offset 방식이라 서로 기다릴 필요가 없다) */
+const PAGE_BATCH = 4;
 const MAX_CANDIDATES = 80;
 const DETAIL_CONCURRENCY = 5;
 const USER_AGENT = "StraitDesk/1.0 (+https://conflict-view.vercel.app; CRS report index, titles and links only)";
@@ -67,14 +72,27 @@ async function judge(row: ReportRow, key: string): Promise<boolean> {
 async function loadCrs(sinceIso: string): Promise<{ rows: ReportRow[]; status: SourceStatus }> {
   const key = process.env.CONGRESS_API_KEY?.trim();
   if (!key) return { rows: [], status: { id: CRS_SOURCE.id, ok: false, count: 0, error: "no_api_key" } };
+  // 어느 단계에서 멈췄는지 로그에 남긴다(열쇠·주소는 남기지 않는다)
+  let stage = "list";
   try {
     const all: ReportRow[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const rows = parseCrsList(await fetchJson(withKey(crsListUrl(sinceIso, PAGE, page * PAGE), key)), CRS_SOURCE);
-      all.push(...rows);
-      if (rows.length < PAGE) break;
+    for (let first = 0; first < MAX_PAGES; first += PAGE_BATCH) {
+      const pages = Array.from({ length: Math.min(PAGE_BATCH, MAX_PAGES - first) }, (_, i) => first + i);
+      stage = `list_page_${first}`;
+      const batches = await Promise.all(
+        pages.map(async (page) => parseCrsList(await fetchJson(withKey(crsListUrl(sinceIso, PAGE, page * PAGE), key)), CRS_SOURCE)),
+      );
+      let done = false;
+      for (const rows of batches) {
+        all.push(...rows);
+        if (rows.length < PAGE) done = true;
+      }
+      if (done) break;
     }
-    const candidates = all
+    stage = "detail";
+    // 쪽을 한꺼번에 불렀으니 같은 보고서가 겹쳐 들어와도 한 번만 센다
+    const unique = [...new Map(all.map((row) => [row.id, row])).values()];
+    const candidates = unique
       .filter((row) => countriesInTitle(row.title).length > 0)
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
       .slice(0, MAX_CANDIDATES);
@@ -91,7 +109,7 @@ async function loadCrs(sinceIso: string): Promise<{ rows: ReportRow[]; status: S
   } catch (error) {
     // 열쇠가 들어간 주소는 로그에 남기지 않는다. 오류 이름만 적는다
     const message = error instanceof Error ? error.message : "unknown";
-    logApiRoute("/api/leadership-reports", "error", "crs_failed", { message });
+    logApiRoute("/api/leadership-reports", "error", "crs_failed", { message, stage });
     return { rows: [], status: { id: CRS_SOURCE.id, ok: false, count: 0, error: message } };
   }
 }
