@@ -6,6 +6,7 @@ import type {
   LeadershipFeedItem,
   MentionVia,
 } from "./types";
+import { aliasAllowed } from "./disambiguate";
 
 /**
  * 조직도 인물과 기사·공식문서를 잇는 규칙.
@@ -60,7 +61,7 @@ function isShortHangul(term: string): boolean {
 
 export function matchLeaderText(text: string, leader: Leader): MentionVia | null {
   const haystack = normalizeText(text);
-  if (leader.aliases.some((alias) => includesTerm(haystack, alias))) return "name";
+  if (leader.aliases.some((alias) => aliasAllowed(leader.id, alias, haystack) && includesTerm(haystack, alias))) return "name";
   if (leader.postKeywords?.some((keyword) => includesTerm(haystack, keyword))) return "post";
   return null;
 }
@@ -115,7 +116,7 @@ export function leadersInText(text: string, index: LeaderIndex, limit = 2): Lead
   const byName: LeaderHit[] = [];
   const byPost: LeaderHit[] = [];
   for (const entry of index) {
-    if (entry.names.some((term) => termInText(haystack, term))) {
+    if (entry.names.some((term) => aliasAllowed(entry.leader.id, term, haystack) && termInText(haystack, term))) {
       byName.push({ leader: entry.leader, via: "name" });
       if (byName.length >= limit) break;
     } else if (entry.posts.some((term) => termInText(haystack, term))) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LEADERS } from "@/data/leadership";
 import type { LeaderMention, LeadershipFeedItem } from "./types";
 import { classifyHeadline, recordsFor } from "./attribution";
+import { buildLeaderIndex, leadersInText, matchLeaderText } from "./trends";
 
 const rubio = LEADERS.find((row) => row.id === "rubio")!;
 const trump = LEADERS.find((row) => row.id === "trump")!;
@@ -82,5 +83,30 @@ describe("인물 기록 가르기", () => {
     const out = recordsFor([jp], other).document;
     expect(out).toHaveLength(1);
     expect(out[0]?.byMinistry).toBe(true);
+  });
+});
+
+describe("한국 정치인과 중국 정부 인사 구별", () => {
+  const zhang = LEADERS.find((l) => l.id === "zhangshengmin")!;
+  const wang = LEADERS.find((l) => l.id === "wangyi")!;
+  const idx = buildLeaderIndex(LEADERS);
+
+  it("한국 정치인 장성민 기사는 중국 장성민 인사로 읽지 않는다", () => {
+    expect(classifyHeadline("장성민 전 의원 \"야당은 국회에서 책임져야\"", zhang)).toBeNull();
+    expect(leadersInText("장성민 \"민주당 지도부 사퇴해야\"", idx).some((h) => h.leader.id === "zhangshengmin")).toBe(false);
+  });
+
+  it("중국 문맥이 있고 한국 정치 문맥이 없으면 중국 인사로 읽는다", () => {
+    expect(leadersInText("중국 장성민 중앙군사위 부주석, 국방부 방문", idx).some((h) => h.leader.id === "zhangshengmin")).toBe(true);
+    expect(classifyHeadline("장성민 중앙군사위 부주석 \"군 기강 확립해야\" 중국", zhang)).toBe("statement");
+  });
+
+  it("영어 표기는 문맥 없이도 그대로 읽는다", () => {
+    expect(classifyHeadline("Zhang Shengmin says military discipline must be tightened", zhang)).toBe("statement");
+  });
+
+  it("왕이가 「왕이 말했다」의 보통 낱말일 때는 외교부장으로 읽지 않는다", () => {
+    expect(matchLeaderText("조선의 왕이 신하들에게 말했다", wang)).toBeNull();
+    expect(matchLeaderText("왕이 외교부장, 한중 외교장관회담서 \"관계 개선\"", wang)).toBe("name");
   });
 });

@@ -1,4 +1,5 @@
 import type { CountryId, Leader, LeaderMention, LeadershipFeedItem } from "./types";
+import { aliasAllowed } from "./disambiguate";
 import { normalizeText } from "./trends";
 
 /**
@@ -71,6 +72,7 @@ function findName(haystack: string, leader: Leader): { start: number; end: numbe
   for (const alias of leader.aliases) {
     const term = normalizeText(alias);
     if (!term) continue;
+    if (!aliasAllowed(leader.id, term, haystack)) continue;
     const asciiLeft = /[a-z0-9]/.test(term[0] ?? "");
     const asciiRight = /[a-z0-9]/.test(term[term.length - 1] ?? "");
     const shortHangul = term.length <= 2 && HANGUL.test(term);
