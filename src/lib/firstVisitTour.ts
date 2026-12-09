@@ -35,6 +35,8 @@ export type FirstVisitTourStep = {
   openIntel?: boolean;
   /** 레이어 패널 열기 */
   openLayers?: boolean;
+  /** 상단 좌측 「메뉴」 드롭다운 펼치기 */
+  openMenu?: boolean;
   /** 본문을 첫 화면 ON 레이어 목록으로 대체 */
   useFirstScreenLayersBody?: boolean;
   titleKo: string;
@@ -113,12 +115,13 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     targetSelector: "#chrome-menu-peep",
     placement: "below",
     accent: "sky",
+    openMenu: true,
     titleKo: "메뉴",
     titleEn: "Menu",
     bodyKo:
-      "왼쪽 가장자리 「메뉴」탭(또는 연 뒤의 메뉴 버튼)에서 레이어·설정·장면 시작·이용 안내·출처를 엽니다. 이 투어도 나중에 이용 안내에서 다시 볼 수 있어요.",
+      "맨 위 왼쪽 「메뉴」 버튼에서 레이어·설정·장면 시작·이용 안내·출처를 엽니다. 지도 위 고정 토글(공습경보·항모 등)도 이 창 안에 모여 있습니다. 이 투어도 나중에 도움말에서 다시 볼 수 있어요.",
     bodyEn:
-      "The left edge Menu peep (or the Menu button when open) holds layers, settings, Scene start, Help, and Sources. Restart this tour from Help anytime.",
+      "The Menu button at top left holds layers, settings, Scene start, Help, and Sources. Map toggles like air alerts and carriers live in the same window. Restart this tour from Help anytime.",
   },
   {
     id: "layers",
@@ -175,12 +178,13 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     targetSelector: "#chrome-menu-peep",
     placement: "below",
     accent: "amber",
+    openMenu: true,
     titleKo: "다시 보는 법",
     titleEn: "How to revisit",
     bodyKo:
-      "왼쪽 「메뉴」→ 이용 안내에서 이 투어를 다시 시작할 수 있고, 출처에서 데이터가 어디서 왔는지 확인할 수 있습니다. 「완료」를 누르면 투어가 끝나요 — 같은 브라우저에서는 자동으로 다시 안 뜹니다.",
+      "위쪽 「메뉴」 → 도움말에서 이 투어를 다시 시작할 수 있고, 데이터 출처에서 데이터가 어디서 왔는지 확인할 수 있습니다. 「완료」를 누르면 투어가 끝나요 — 같은 브라우저에서는 자동으로 다시 안 뜹니다.",
     bodyEn:
-      "Restart from left Menu → Help; Sources shows where data comes from. Tap Done to finish — this browser won’t auto-invite again.",
+      "Restart from top-left Menu → Help; Sources shows where data comes from. Tap Done to finish — this browser won’t auto-invite again.",
   },
 ];
 
