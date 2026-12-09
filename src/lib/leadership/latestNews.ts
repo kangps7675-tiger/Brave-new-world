@@ -31,13 +31,23 @@ const DO = "visits OR meets OR signs OR attends OR appoints OR talks OR arrives 
  * 이름만 검색하면 이 사람이 목적어인 기사가 많아 발언이 비기 쉬워서, 동사를 붙인 검색을 같이 한다.
  * 2차는 1차에서 발언이나 동향이 비었을 때만 쓴다. 기간을 1년으로 넓혀 더 오래된 것까지 찾는다.
  */
+/** 한국어 검색어. 한글 이름이 흔한 나라(한국·중국·일본)는 직책·나라를 함께 넣는다 */
+export function koreanQuery(leader: Leader): string {
+  const name = `"${leader.nameKo}"`;
+  if (leader.country === "cn") return `${name} 중국`;
+  if (leader.country === "jp") return `${name} 일본`;
+  if (leader.titleKo) return `${name} ${leader.titleKo}`;
+  return name;
+}
+
 export function searchPlans(leader: Leader, tier: 1 | 2): SearchPlan[] {
   const en = (q: string): SearchPlan => ({ q, hl: "en-US", gl: "US", ceid: "US:en" });
   const name = `"${leader.nameEn}"`;
   if (tier === 1) {
     const plans = [en(name), en(`${name} (${SAY})`), en(`${name} (${DO})`)];
     // 한국어 검색은 한국 사람과 겹치는 이름이 많다(장성민, 왕이…). 중국 인사는 나라를 붙여 찾는다
-    if (leader.nameKo) plans.push({ q: leader.country === "cn" ? `"${leader.nameKo}" 중국` : `"${leader.nameKo}"`, hl: "ko", gl: "KR", ceid: "KR:ko" });
+    // 이름만 검색하면 같은 이름의 연예인·일반인 기사가 섞인다. 모든 나라 인사는 직책이나 나라를 붙여 찾는다
+    if (leader.nameKo) plans.push({ q: koreanQuery(leader), hl: "ko", gl: "KR", ceid: "KR:ko" });
     return plans;
   }
   return [en(`${name} (${SAY}) when:365d`), en(`${name} (${DO}) when:365d`)];

@@ -110,3 +110,52 @@ describe("한국 정치인과 중국 정부 인사 구별", () => {
     expect(matchLeaderText("왕이 외교부장, 한중 외교장관회담서 \"관계 개선\"", wang)).toBe("name");
   });
 });
+
+describe("동명이인 연예인·선수와 구별", () => {
+  const cho = LEADERS.find((l) => l.id === "cho")!;
+  const idx = buildLeaderIndex(LEADERS);
+
+  it("연예·스포츠 낱말이 붙은 제목은 어느 인물로도 읽지 않는다", () => {
+    expect(matchLeaderText("배우 조현 새 드라마 출연 확정", cho)).toBeNull();
+    expect(leadersInText("가수 조현 컴백 앨범 발매", idx).some((h) => h.leader.id === "cho")).toBe(false);
+  });
+
+  it("한글 짧은 이름만 있고 직책·기관 단서가 없으면 읽지 않는다", () => {
+    expect(matchLeaderText("조현 오늘 기자들과 만나", cho)).toBeNull();
+  });
+
+  it("직책이나 외교 문맥이 함께 있으면 읽는다", () => {
+    expect(matchLeaderText("조현 외교부 장관, 한미 외교장관회담서 \"공조 강화\"", cho)).toBe("name");
+    expect(classifyHeadline("조현 장관 \"한미 공조 강화해야\"", cho)).toBe("statement");
+  });
+
+  it("외국 인사의 한글 이름은 직책 없이도 그 사람으로 읽는다", () => {
+    const rubio = LEADERS.find((l) => l.id === "rubio")!;
+    expect(matchLeaderText("루비오, 브뤼셀에서 동맹국과 회동", rubio)).toBe("name");
+    expect(classifyHeadline("루비오, 브뤼셀에서 회동", rubio)).toBe("activity");
+  });
+});
+
+describe("모든 나라 관리 발언·동향에서 국내 정치 소식 제외", () => {
+  const cho = LEADERS.find((l) => l.id === "cho")!;
+  const han = LEADERS.find((l) => l.id === "han")!;
+
+  it("지지율·수사·논란 같은 정치 기사는 발언·동향으로 세지 않는다", () => {
+    expect(classifyHeadline("조현 장관 논란 확산…야당 \"사퇴하라\"", cho)).toBeNull();
+    expect(classifyHeadline("한성숙 국무총리 지지율 하락", han)).toBeNull();
+    expect(classifyHeadline("조현 외교부 장관 특검 수사 대상 거론", cho)).toBeNull();
+  });
+
+  it("실제 발언·활동은 그대로 읽는다", () => {
+    expect(classifyHeadline("조현 외교부 장관 \"북핵 문제 공조\" 밝혀", cho)).toBe("statement");
+    expect(classifyHeadline("조현 외교부 장관 미국 방문해 국무장관과 회담", cho)).toBe("activity");
+  });
+});
+
+describe("다른 나라 인물에도 같은 기준", () => {
+  const rubio2 = LEADERS.find((l) => l.id === "rubio")!;
+  it("영어 정치 공방 제목은 발언·동향으로 세지 않는다", () => {
+    expect(classifyHeadline("Rubio approval rating slips in new poll", rubio2)).toBeNull();
+    expect(classifyHeadline("Rubio says US will back allies in Gulf", rubio2)).toBe("statement");
+  });
+});
