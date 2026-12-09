@@ -767,7 +767,6 @@ export function usgsAxis(
   const first = rows[0]!;
   const raw = [
     first.quake.title ?? first.quake.id,
-    first.quake.mag != null ? `M ${numText(first.quake.mag, 1)}` : "",
     first.quake.depthKm != null ? `깊이 ${numText(first.quake.depthKm, 1)}km` : "",
     utcShort(first.quake.at),
     `${first.quake.lat.toFixed(3)}, ${first.quake.lng.toFixed(3)}`,
@@ -1018,8 +1017,8 @@ export function buildStatementCheck(args: {
         label: BLOCK_LABEL.statement,
         headline: { ko: "발언은 완화, 현장은 다릅니다", en: "Calm words, active signals" },
         detail: {
-          ko: `"${phrase}"라고 했지만 같은 구역에서 현장 신호 ${active.length}개가 살아 있습니다. ${active.map((row) => row.detail.ko).join(" ")}${quietNoteKo}`,
-          en: `The text says "${phrase}", but ${active.length} physical signal${active.length === 1 ? " is" : "s are"} active in the same area. ${active.map((row) => row.detail.en).join(" ")}${quietNoteEn}`,
+          ko: `"${phrase}"라고 했지만 같은 구역에서 현장 신호 ${active.length}건이 살아 있습니다. 확인된 센서: ${namesOf(active, "ko")}.${quietNoteKo}`,
+          en: `The text says "${phrase}", but ${active.length} physical signal${active.length === 1 ? " is" : "s are"} active in the same area. Seen in: ${namesOf(active, "en")}.${quietNoteEn}`,
         },
         axes,
         tone: "alert",
@@ -1039,8 +1038,8 @@ export function buildStatementCheck(args: {
         label: BLOCK_LABEL.statement,
         headline: { ko: "말과 현장이 같은 방향입니다", en: "Words and signals point the same way" },
         detail: {
-          ko: `"${phrase}"라고 했고, 같은 구역에서 현장 신호 ${active.length}개가 잡힙니다. ${active.map((row) => row.detail.ko).join(" ")} 동시에 잡혔다는 것이지 원인이라는 뜻은 아닙니다.${quietNoteKo}`,
-          en: `The text says "${phrase}", and ${active.length} physical signal${active.length === 1 ? " is" : "s are"} active in the same area. ${active.map((row) => row.detail.en).join(" ")} Seen at the same time, not a cause.${quietNoteEn}`,
+          ko: `"${phrase}"라고 했고, 같은 구역에서 현장 신호 ${active.length}건이 잡힙니다. 확인된 센서: ${namesOf(active, "ko")}. 동시에 잡혔다는 것이지 원인이라는 뜻은 아닙니다.${quietNoteKo}`,
+          en: `The text says "${phrase}", and ${active.length} physical signal${active.length === 1 ? " is" : "s are"} active in the same area. Seen in: ${namesOf(active, "en")}. Seen at the same time, not a cause.${quietNoteEn}`,
         },
         axes,
         tone: "steady",
@@ -1214,7 +1213,7 @@ export function buildMaritimeCheck(args: {
   const market = axes.find((row) => row.id === "market");
   const marketNervous = market?.state === "hit" && physicalClear && !physicalHit;
   const unconfirmed = axes.filter((row) => row.state !== "hit");
-  const parts = axes.map((row) => `${CROSS_AXIS_LABEL[row.id][lang]}: ${row.detail[lang]}`);
+  const hitNames = namesOf(axes.filter((row) => row.state === "hit"), lang);
 
   return {
     phrase: phrase ?? (lang === "en" ? "sea area" : "해역"),
@@ -1230,8 +1229,8 @@ export function buildMaritimeCheck(args: {
         en: `${confirmed}/4 axes cross-checked${marketNervous ? " · market ahead of signals" : ""}`,
       },
       detail: {
-        ko: `${parts.join(" ")}${unconfirmed.length > 0 ? ` 확인되지 않은 ${unconfirmed.length}축은 0이 아니라 모른다는 뜻입니다.` : ""}`,
-        en: `${parts.join(" ")}${unconfirmed.length > 0 ? ` The ${unconfirmed.length} unconfirmed axes mean unknown, not zero.` : ""}`,
+        ko: `${confirmed > 0 ? `확인된 축: ${hitNames}. ` : "확인된 축이 없습니다. "}${unconfirmed.length > 0 ? `확인되지 않은 ${unconfirmed.length}축은 0이 아니라 모른다는 뜻입니다.` : ""}${marketNervous ? " 시장만 먼저 반응했습니다." : ""}`,
+        en: `${confirmed > 0 ? `Seen in: ${hitNames}. ` : "No axis confirmed. "}${unconfirmed.length > 0 ? `The ${unconfirmed.length} unconfirmed axes mean unknown, not zero.` : ""}${marketNervous ? " Only the market moved first." : ""}`,
       },
       axes,
       tone: marketNervous ? "alert" : confirmed >= 3 ? "steady" : "muted",
