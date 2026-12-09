@@ -35,8 +35,9 @@ const CSP_DIRECTIVES = [
   "child-src 'self' blob:",
   // t.me / YouTube 임베드
   "frame-src 'self' https://t.me https://www.youtube.com https://www.youtube-nocookie.com",
-  // 클릭재킹 차단
-  "frame-ancestors 'none'",
+  // 클릭재킹 차단 — 같은 사이트의 <iframe>에서만 열린다(다른 사이트가 감싸는 것은 막는다).
+  // 'none'으로 두면 공식 문서 원본 PDF를 띄우는 우리 쪽 <iframe>까지 브라우저가 거부한다.
+  "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
@@ -52,9 +53,13 @@ const CSP_HEADER_NAME =
  * 전역 보안 헤더.
  * HSTS 는 HTTPS 응답에서만 의미가 있고, 로컬 http://localhost 개발을 막지 않도록
  * 프로덕션 빌드에서만 붙인다.
+ *
+ * X-Frame-Options 는 SAMEORIGIN — DENY 로 두면 같은 사이트 안의 <iframe>도 브라우저가
+ * 거부해서, 공식 문서 원본 PDF 리더(DocPdfFrame)가 아무것도 못 띄운다. 다른 사이트가
+ * 우리 화면을 감싸는 것은 SAMEORIGIN 도 똑같이 막는다.
  */
 const SECURITY_HEADERS = [
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {

@@ -48,6 +48,8 @@ function publicDoc(row: Record<string, unknown>): Record<string, unknown> {
   return {
     ...rest,
     fileAvailable: Boolean(fileKey) && fileDisplayAllowed(String(row.issuerId ?? "")),
+    /** 우리 보관소에는 있는지(A) — fileAvailable과 별개다. 이용 조건 확인 전 나라의 문서도 화면에 사본이 있다고 밝힐 수 있게 */
+    fileSaved: Boolean(fileKey),
     /** 기관이 올린 파일이 아니라 우리가 웹페이지를 PDF로 찍은 사본 */
     fileRendered: isRenderedFileType(fileType),
   };
