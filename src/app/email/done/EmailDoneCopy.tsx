@@ -128,7 +128,7 @@ export function EmailDoneCopy({ result }: { result?: string }) {
         </Link>
       </div>
       <p className="mt-6 border-t pt-3 font-mono text-micro uppercase tracking-[0.14em]" style={{ borderColor: LINE, color: MUTE }}>
-        <span style={{ borderBottom: `1px solid ${RULE}`, paddingBottom: 1 }}>conflict-view</span> · 매일 아침 한 통
+        <span style={{ borderBottom: `1px solid ${RULE}`, paddingBottom: 1 }}>CONFLICT-VIEW</span> · 매일 아침 한 통
       </p>
     </>
   );

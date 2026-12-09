@@ -1,11 +1,11 @@
 /**
  * 사용자-facing 브랜드 — 검색·입소문·재방문용 표기 통일.
- * 한국어·영어 모두 「conflict-view」(임시 서비스명). 지정학 속보를 근거와 함께 보여 준다.
- * 인프라 식별자(localStorage 키, 패키지 내부 심볼 등)는 마이그레이션 없이 유지해도 됨.
+ * 한국어·영어 모두 「CONFLICT-VIEW」. 지정학 속보를 근거와 함께 보여 준다.
+ * 인프라 식별자(도메인, localStorage 키, 패키지 내부 심볼 등)는 마이그레이션 없이 유지해도 됨.
  */
 export const BRAND_NAME = {
-  ko: "conflict-view",
-  en: "conflict-view",
+  ko: "CONFLICT-VIEW",
+  en: "CONFLICT-VIEW",
 } as const;
 
 export const BRAND_MOTIF = {

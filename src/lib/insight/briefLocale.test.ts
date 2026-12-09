@@ -203,7 +203,7 @@ describe("언어별 메일", () => {
       unsubscribeUrl: `https://site.test/email/unsubscribe?token=${"a".repeat(64)}`,
     });
     expect(mail).not.toBeNull();
-    expect(mail!.subject).toBe(`[conflict-view] ja:Global briefing · ${mail!.subject.split(" · ").slice(1).join(" · ")}`);
+    expect(mail!.subject).toBe(`[CONFLICT-VIEW] ja:Global briefing · ${mail!.subject.split(" · ").slice(1).join(" · ")}`);
     expect(mail!.html).toContain("ja:Global briefing");
     expect(mail!.html).toContain("ja:Russia–Ukraine");
     expect(mail!.html).toContain("https://site.test/email/unsubscribe?token=");

@@ -56,7 +56,7 @@ self.addEventListener("push", (event) => {
     data = { body: event.data ? event.data.text() : "" };
   }
 
-  const title = data.title || "conflict-view";
+  const title = data.title || "CONFLICT-VIEW";
   const options = {
     body: data.body || "",
     icon: "/brand/icon-512.png",

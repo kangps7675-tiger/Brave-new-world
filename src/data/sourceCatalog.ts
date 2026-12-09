@@ -248,10 +248,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "tunnels",
-    source: "conflict-view submarine tunnel seed → D1",
+    source: "CONFLICT-VIEW submarine tunnel seed → D1",
     url: "/api/submarine-tunnels",
     cadence: "On demand (seeded once)",
-    attribution: "conflict-view logistics seed",
+    attribution: "CONFLICT-VIEW logistics seed",
     notes:
       "Major undersea tunnels (Eurotunnel, Seikan, Marmaray, …). Stored in D1 `submarine_tunnels`; fetched only when layer toggled ON.",
     status: "shipped",
@@ -324,7 +324,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     cadence: "Cron self-throttle ~30 min (worker */10, NAVAREA min-interval) → D1 snapshot replace",
     attribution: "Japan Coast Guard (JHOD) · U.S. NGA Navigational Warnings",
     notes:
-      "Sources publish event-driven into static TXT (no webhook). conflict-view polls; each successful poll recomputes the full in-force snapshot and replaces by region. IDs are region-prefixed (XI-26-0330, IV-26-0695). Optional ?region=XI filter. Prefer 15–30 min poll — not FIRMS/AIS cadence.",
+      "Sources publish event-driven into static TXT (no webhook). CONFLICT-VIEW polls; each successful poll recomputes the full in-force snapshot and replaces by region. IDs are region-prefixed (XI-26-0330, IV-26-0695). Optional ?region=XI filter. Prefer 15–30 min poll — not FIRMS/AIS cadence.",
     status: "shipped",
     ingest: "cached-api",
     commercialUse: "allowed",
@@ -743,10 +743,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "crink-thumb-globe-bake",
-    source: "ConflictView MapLibre capture (Playwright bake)",
+    source: "CONFLICT-VIEW MapLibre capture (Playwright bake)",
     url: "/internal/globe-thumb",
     cadence: "CI/local bake → R2 thumbs/globe/{placeId}.jpg",
-    attribution: "ConflictView globe render",
+    attribution: "CONFLICT-VIEW globe render",
     notes:
       "가제트 placeId 프리베이크. Workers 요청 경로에서 헤드리스 렌더하지 않음.",
     status: "shipped",
@@ -1165,7 +1165,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     source: "Curated strategic deposit footprints",
     url: "/data/{profile}/resource-deposits.json",
     cadence: "Static build (scripts/build-resource-deposits.js)",
-    attribution: "Conflict View curated outlines (approximate extents)",
+    attribution: "CONFLICT-VIEW curated outlines (approximate extents)",
     notes:
       "Irregular Polygon footprints for major lithium/REE/uranium/titanium/copper belts. Not cadastral geology — thematic map extents. Shown with showResources.",
     status: "shipped",

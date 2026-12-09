@@ -120,8 +120,8 @@ export function buildDigest(
   const subject =
     input.subject ??
     (ko
-      ? `[conflict-view] 선박 피격 ${shownIncidents.length}건 · 전쟁위험 보험료 ${shownQuotes.length}곳 — ${dateStr}`
-      : `[conflict-view] ${shownIncidents.length} ship incident(s) · ${shownQuotes.length} war-risk figure(s) — ${dateStr}`);
+      ? `[CONFLICT-VIEW] 선박 피격 ${shownIncidents.length}건 · 전쟁위험 보험료 ${shownQuotes.length}곳 — ${dateStr}`
+      : `[CONFLICT-VIEW] ${shownIncidents.length} ship incident(s) · ${shownQuotes.length} war-risk figure(s) — ${dateStr}`);
 
   const textParts: string[] = [];
   const htmlParts: string[] = [];
@@ -177,7 +177,7 @@ export function buildDigest(
   return {
     subject,
     text: textParts.join("\n"),
-    html: `${EMAIL_CSS}<div ${a("page")}><div ${a("frame")}><div ${a("band")}>conflict-view<span ${a("bandDate")}>${escapeHtml(dateStr)}</span></div><div ${a("body")}>${htmlParts.join("")}</div></div></div>`,
+    html: `${EMAIL_CSS}<div ${a("page")}><div ${a("frame")}><div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${escapeHtml(dateStr)}</span></div><div ${a("body")}>${htmlParts.join("")}</div></div></div>`,
   };
 }
 
@@ -229,11 +229,11 @@ export function buildConfirmMail(
   const deep = input.deepReport === true;
   const subject = deep
     ? ko
-      ? "[conflict-view] 심층 보고서 신청 — 확인해 주세요"
-      : "[conflict-view] In-depth reports — confirm your request"
+      ? "[CONFLICT-VIEW] 심층 보고서 신청 — 확인해 주세요"
+      : "[CONFLICT-VIEW] In-depth reports — confirm your request"
     : ko
-      ? "[conflict-view] 매일 아침 브리핑 — 구독 확인해 주세요"
-      : "[conflict-view] Your daily briefing — confirm your email";
+      ? "[CONFLICT-VIEW] 매일 아침 브리핑 — 구독 확인해 주세요"
+      : "[CONFLICT-VIEW] Your daily briefing — confirm your email";
   const title = ko ? "매일 아침, 브리핑 한 통" : "One briefing, every morning";
   const lead = ko
     ? "아래 버튼을 누르면 구독이 시작됩니다. 링크를 누르기 전에는 메일이 가지 않습니다."
@@ -266,8 +266,8 @@ export function buildConfirmMail(
     : "Nothing is sent until you open the link. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.";
   const when = ko ? "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다" : "Every morning at 07:00 KST (22:00 UTC the day before) · one email a day, no more";
   const foot = ko
-    ? "conflict-view · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다."
-    : "conflict-view · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.";
+    ? "CONFLICT-VIEW · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다."
+    : "CONFLICT-VIEW · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.";
 
   const rows = items
     .map((t, i) => `<div ${a("sumRow")}><span ${a("num")}>${i + 1}</span>${escapeHtml(t)}</div>`)
@@ -278,7 +278,7 @@ export function buildConfirmMail(
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${escapeHtml(ko ? "버튼 한 번이면 매일 아침 브리핑이 시작됩니다. 확인 전에는 메일이 가지 않습니다." : "One press starts your morning briefing. Nothing is sent until you confirm.")}</div>` +
-    `<div ${a("band")}>conflict-view<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
+    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
     `<div ${a("body")}>` +
     `<h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
     `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +

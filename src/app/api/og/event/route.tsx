@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", fontSize: 24, letterSpacing: 6, color: MUTED }}>
-            {lang === "en" ? "CASE FILE" : "사건 파일"} · conflict-view
+            {lang === "en" ? "CASE FILE" : "사건 파일"} · CONFLICT-VIEW
           </div>
           <div
             style={{

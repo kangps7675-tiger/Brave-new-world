@@ -144,6 +144,6 @@ export function buildCitationBundle(
 
   lines.push("");
   lines.push(md ? `> ${NOTE[lang]}` : NOTE[lang]);
-  lines.push(md ? "> conflict-view" : "conflict-view");
+  lines.push(md ? "> CONFLICT-VIEW" : "CONFLICT-VIEW");
   return lines.join("\n");
 }

@@ -11,7 +11,7 @@ import { ParchmentLetter } from "@/components/ParchmentLetter";
  * (서술 ~다 / 호소 ~십시오 / 시적 명사열 허용)
  */
 const LETTER_KO = {
-  title: "conflict-view에\n오신 것을 환영합니다",
+  title: "CONFLICT-VIEW에\n오신 것을 환영합니다",
   paragraphs: [
     "존경하는 탐험가님께.",
     "문을 열면—\n먼저 소리가 온다.\n\n멀리서 포탄이 작렬하고\n공습 사이렌이 허파를 쥐어짠다.\n지도 위 한 칸에서는\n밤이 붉게 탄다.\n\n그런데—\n같은 순간,\n같은 지구본의 반대편에서는\n누군가 조용히 숫자를 읽어 올린다.\n\n유가.\n환율.\n제재.\n항로.\n케이블.\n\n누군가는\n돈을 번다.",
@@ -22,7 +22,7 @@ const LETTER_KO = {
     "지경학의 창—\n에너지와 물류,\n시장과 제재,\n호르무즈와 수에즈,\n파이프라인과 해저 케이블.\n\n자본이 숨을 고르는 교차로를\n읽는 길.",
     "어느 문을 열든,\n부디 성급히 눈을 감지 마시라.\n\n소름과 설렘은\n같은 자리에서 태어난다.\n긴장 너머에 감동이 있고,\n감동 너머에 질문이 남는다.\n\n지도는 답을 주기보다,\n올바른 질문을 떠올리게 하는\n도구다.",
     "다음 양피지에서\n데이터 출처·한계·가짜로 표시 중인 레이어를\n반드시 읽어 주십시오.\n\n우리는 완벽한 정보기관이 아닙니다.\n등불·긴장지수·실시간 레이어는\n그 고지를 확인한 뒤에만\n펼쳐집니다.",
-    "이제 편지를 접으시라.\n\n그리고—\n출처 고지 양피지를\n끝까지 읽으신 뒤,\n어느 창으로\nconflict-view에 들어설지,\n스스로 고르시라.",
+    "이제 편지를 접으시라.\n\n그리고—\n출처 고지 양피지를\n끝까지 읽으신 뒤,\n어느 창으로\nCONFLICT-VIEW에 들어설지,\n스스로 고르시라.",
     "\"보이는 모든 것은\n지금 이곳에서 벌어지는 실제 상황이다.\"",
   ],
   signOff: `${BRAND_NAME.ko}\n지구본 관측대에서`,
@@ -31,7 +31,7 @@ const LETTER_KO = {
 };
 
 const LETTER_EN = {
-  title: "Welcome to\nconflict-view",
+  title: "Welcome to\nCONFLICT-VIEW",
   paragraphs: [
     "Dear explorer,",
     "Open the door—\nand sound arrives first.\n\nFar away, shells rupture the night;\nair-raid sirens claw at the lungs.\nOne square of the map\nburns red.\n\nAnd yet—\nin the same heartbeat,\non the far side of the same globe—\nsomeone quietly reads the numbers up.\n\nOil.\nExchange.\nSanctions.\nSea lanes.\nCables.\n\nSomeone\nis making money.",

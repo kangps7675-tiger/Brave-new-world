@@ -810,8 +810,8 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
             allowSectionsOnly: sections.length > 0,
             subject: straitOnly
               ? digestLang === "ko"
-                ? `[conflict-view] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
-                : `[conflict-view] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
+                ? `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
+                : `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
               : undefined,
           },
           digestLang,

@@ -54,7 +54,7 @@ describe("매일 아침 브리핑 메일", () => {
       unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc",
       now: NOW,
     })!;
-    expect(mail.subject).toContain("[conflict-view] 매일 브리핑");
+    expect(mail.subject).toContain("[CONFLICT-VIEW] 매일 브리핑");
     expect(mail.subject).toContain("새 소식 1건");
     expect(mail.subject).toContain("12월 9일 (수)");
   });
