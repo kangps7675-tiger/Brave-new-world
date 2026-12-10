@@ -11,6 +11,7 @@ export default defineConfig({
     include: [
       "src/**/*.test.ts",
       "workers/cron-ingest/src/emailDeepReportDb.test.ts",
+      "workers/cron-ingest/src/emailDeepReportWeekly.test.ts",
       "workers/cron-ingest/src/emailConfirmWelcome.test.ts",
     ],
   },

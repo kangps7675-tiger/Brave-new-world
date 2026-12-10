@@ -134,6 +134,32 @@ describe("심층 보고서 메일", () => {
     expect(picked.map((d) => d.id)).toEqual(["d1", "d2"]);
   });
 
+  it("정기 보고서는 지난 7일 창으로 한 번에 보고, '넓혔다' 대신 창을 밝힌다", () => {
+    const five = news({ id: "n7", pubDate: iso(NOW - 5 * DAYS) });
+    const pick = pickCategoryNews("nuclear", [five], NOW, "ko", 6, 7);
+    expect(pick.widened).toBe(false);
+    expect(pick.items).toHaveLength(1);
+
+    const mail = buildDeepReportMail({ ...base, category: "nuclear", lang: "ko", news: [five], docs: [], windowDays: 7 });
+    expect(mail.subject).toContain("소식 1건");
+    expect(mail.html).toContain("지난 7일");
+    expect(mail.html).toContain("확인 창은 최근 7일입니다");
+    expect(mail.html).not.toContain("넓혀서");
+
+    // 창 밖(8일 전)은 싣지 않는다
+    const stale = news({ id: "n8", pubDate: iso(NOW - 8 * DAYS) });
+    expect(pickCategoryNews("nuclear", [stale], NOW, "ko", 6, 7).items).toHaveLength(0);
+  });
+
+  it("분야 변경 링크를 주면 맨 아래에 함께 둔다 — 정기 보고서에서 분야를 바꿀 수 있게", () => {
+    const prefsUrl = "https://cv.test/email/deep-prefs?token=t";
+    const mail = buildDeepReportMail({ ...base, prefsUrl, category: "nuclear", lang: "ko", news: [news()], docs: [] });
+    expect(mail.html).toContain(prefsUrl);
+    expect(mail.text).toContain("받을 분야 바꾸기");
+    // 주지 않으면 그리지 않는다 — 확인 직후 한 통의 모습은 그대로다
+    expect(buildDeepReportMail({ ...base, category: "nuclear", lang: "ko", news: [news()], docs: [] }).html).not.toContain("deep-prefs");
+  });
+
   it("한국시간 날짜를 제목에 쓴다", () => {
     expect(koreaDayLabel(NOW)).toBe("12월 10일 (목)");
   });

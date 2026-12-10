@@ -17,6 +17,9 @@ import type { PolledDoc } from "../officialDocs/matchPolled";
  *  - 보여 줄 것이 없으면 지어내지 않고 **「현재 확인된 신규 항목 없음」** 이라고 적는다. 빈칸을 감추지 않는다.
  *  - 한 곳만 보도한 내용을 「확인」으로 세지 않는다 — 이 메일은 확인 등급을 매기지 않고, 무엇을 근거로 봤는지만 적는다.
  *  - 본문이 Gmail 한도(약 102KB)를 넘지 않게 항목 수를 미리 줄인다.
+ *
+ * 확인 직후 보내는 한 통은 72시간(없으면 7일로 넓힘)을 보고, 요일마다 가는 정기 보고서는
+ * `windowDays`로 지난 7일을 한 번에 본다. 창이 다를 뿐 원칙(원문 링크만·지어내지 않기)은 같다.
  */
 
 /** 분야별로 어떤 소식·문서를 그 분야로 볼지 — 제목·요약·태그에서 읽는다(기사 본문은 받지 않는다) */
@@ -109,16 +112,23 @@ function ageLabel(at: number, now: number, ko: boolean): string {
 type PickedNews = { id: string; title: string; source: string; link: string; at: number; summary?: string };
 type PickedDoc = { id: string; title: string; issuer: string; kind: string; date: string; link: string; summary?: string };
 
-/** 분야에 맞는 소식 고르기 — 원문 링크가 있는 것만, 최신 순 */
+/**
+ * 분야에 맞는 소식 고르기 — 원문 링크가 있는 것만, 최신 순.
+ *
+ * `windowDays`를 주면 그 창 하나만 본다(정기 보고서는 지난 7일). 주지 않으면 기본값 그대로
+ * 72시간을 먼저 보고, 거기 없으면 7일로 넓혀 `widened`로 알린다(확인 직후 보내는 한 통).
+ */
 export function pickCategoryNews(
   category: DeepReportCategoryId,
   news: readonly NewsStreamItem[],
   now: number,
   lang: "ko" | "en",
   limit = MAX_NEWS,
+  windowDays?: number,
 ): { items: PickedNews[]; widened: boolean } {
   const rule = RULES[category].news;
   const ko = lang === "ko";
+  const fixedWindowMs = windowDays && windowDays > 0 ? windowDays * 86_400_000 : null;
   const usable = news
     .map((n) => {
       const title = ko ? n.titleKo?.trim() || n.title?.trim() || "" : n.title?.trim() || n.titleKo?.trim() || "";
@@ -129,9 +139,13 @@ export function pickCategoryNews(
     .filter((row) => row.hit && Number.isFinite(row.at) && row.at - now <= 3_600_000)
     .sort((a, b) => b.at - a.at);
 
-  const fresh = usable.filter((row) => now - row.at <= NEWS_FRESH_MS);
-  const widened = fresh.length === 0;
-  const pool = widened ? usable.filter((row) => now - row.at <= NEWS_WIDE_MS) : fresh;
+  const fresh = usable.filter((row) => now - row.at <= (fixedWindowMs ?? NEWS_FRESH_MS));
+  const widened = fixedWindowMs === null && fresh.length === 0;
+  const pool = fixedWindowMs !== null
+    ? fresh
+    : widened
+      ? usable.filter((row) => now - row.at <= NEWS_WIDE_MS)
+      : fresh;
 
   const seen = new Set<string>();
   const items: PickedNews[] = [];
@@ -216,6 +230,13 @@ export type DeepReportMailInput = {
   publicBase: string;
   /** 심층 보고서만 해지하는 링크 */
   unsubscribeUrl: string;
+  /** 받을 분야를 바꾸는 링크 — 정기 보고서가 맨 아래에 둔다(없으면 안 그린다) */
+  prefsUrl?: string;
+  /**
+   * 소식을 볼 창(일). 정기 보고서는 7을 준다. 주지 않으면 72시간 → 7일 확대(확인 직후 한 통의 기본값).
+   * 창을 고정하면 '넓혔다'는 문장 대신 '확인 창은 최근 N일'이라고 적는다.
+   */
+  windowDays?: number;
   /** 확인 직후 보내는 한 통인지 — 머리말이 다르다 */
   first?: boolean;
 };
@@ -236,17 +257,29 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
   const def = deepReportCategory(input.category);
   const label = ko ? def.ko : def.en;
   const day = koreaDayLabel(input.now);
-  const dateEn = new Date(input.now).toISOString().slice(0, 10);
+  // 영어 제목의 날짜도 한국시간 기준 — 07:30 KST 발송이면 UTC로는 전날이라 하루 어긋난다
+  const dateEn = new Date(input.now + 9 * 3_600_000).toISOString().slice(0, 10);
   const base = input.publicBase.replace(/\/+$/, "");
 
-  const newsPick = pickCategoryNews(input.category, input.news, input.now, input.lang);
+  const windowDays = input.windowDays && input.windowDays > 0 ? Math.min(30, Math.round(input.windowDays)) : null;
+  const newsPick = pickCategoryNews(input.category, input.news, input.now, input.lang, MAX_NEWS, windowDays ?? undefined);
   const docs = pickCategoryDocs(input.category, input.docs, input.now, input.lang);
   const pick: DeepReportPick = {
     news: newsPick.items.length,
     docs: docs.length,
     widened: newsPick.widened,
   };
-  const windowLabel = pick.widened ? (ko ? "지난 7일" : "the last 7 days") : ko ? "지난 72시간" : "the last 72 hours";
+  const windowLabel = windowDays
+    ? ko
+      ? `지난 ${windowDays}일`
+      : `the last ${windowDays} days`
+    : pick.widened
+      ? ko
+        ? "지난 7일"
+        : "the last 7 days"
+      : ko
+        ? "지난 72시간"
+        : "the last 72 hours";
 
   const subject = pick.news === 0 && pick.docs === 0
     ? ko
@@ -261,7 +294,7 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
     : "CONFLICT-VIEW · One in-depth report per weekday of the topics you picked. For reference only; not a basis for investment or navigation decisions.";
 
   const render = (limits: { news: number; docs: number }): { html: string; text: string } => {
-    const newsItems = pickCategoryNews(input.category, input.news, input.now, input.lang, limits.news).items;
+    const newsItems = pickCategoryNews(input.category, input.news, input.now, input.lang, limits.news, windowDays ?? undefined).items;
     const docItems = pickCategoryDocs(input.category, input.docs, input.now, input.lang, limits.docs);
     const hasAny = newsItems.length > 0 || docItems.length > 0;
 
@@ -282,12 +315,20 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
       ? [
           "원문 주소가 있는 기사·문서만 실었습니다. 링크를 열어 보지 못한 보도는 빼 두었습니다.",
           "한 곳만 보도한 내용은 「확인」으로 세지 않았습니다. 이 메일은 확인 등급을 매기지 않고, 무엇을 근거로 봤는지만 적습니다.",
-          pick.widened ? "최근 72시간에 이 분야 소식이 없어 지난 7일까지 넓혀서 봤습니다." : "확인 창은 최근 72시간입니다.",
+          windowDays
+            ? `확인 창은 최근 ${windowDays}일입니다. 이 기간에 확인된 것을 모두 싣고, 그보다 오래된 소식은 넣지 않았습니다.`
+            : pick.widened
+              ? "최근 72시간에 이 분야 소식이 없어 지난 7일까지 넓혀서 봤습니다."
+              : "확인 창은 최근 72시간입니다.",
         ]
       : [
           "Only reports and documents with a working link are included; anything we could not open is left out.",
           "A claim reported by a single outlet is not counted as confirmed. This email does not grade claims — it lists what we looked at.",
-          pick.widened ? "Nothing in this topic over 72 hours, so the window was widened to the last 7 days." : "The window is the last 72 hours.",
+          windowDays
+            ? `The window is the last ${windowDays} days — everything confirmed in it, and nothing older.`
+            : pick.widened
+              ? "Nothing in this topic over 72 hours, so the window was widened to the last 7 days."
+              : "The window is the last 72 hours.",
         ];
 
     const newsRowsHtml = newsItems
@@ -350,6 +391,9 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
       `<p ${a("ctaWrap")}><a href="${esc(`${base}/?enter=1`)}" ${a("cta")}>${esc(ko ? "지구본에서 직접 보기" : "See it on the globe")} →</a></p>` +
       `<hr ${a("hr")}><p ${a("foot")}>${esc(foot)}<br>` +
       `<a href="${esc(`${base}/korea`)}">${esc(ko ? "웹에서 보기" : "Read on the web")}</a> · ` +
+      (input.prefsUrl
+        ? `<a href="${esc(input.prefsUrl)}">${esc(ko ? "받을 분야 바꾸기" : "Change topics")}</a> · `
+        : "") +
       `<a href="${esc(input.unsubscribeUrl)}">${esc(ko ? "심층 보고서만 수신 해지" : "Unsubscribe from in-depth reports only")}</a></p>` +
       `</div></div></div>`;
 
@@ -380,6 +424,7 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
       "",
       foot,
       `${ko ? "웹에서 보기" : "Read on the web"}: ${base}/korea`,
+      ...(input.prefsUrl ? [`${ko ? "받을 분야 바꾸기" : "Change topics"}: ${input.prefsUrl}`] : []),
       `${ko ? "심층 보고서만 수신 해지" : "Unsubscribe from in-depth reports only"}: ${input.unsubscribeUrl}`,
     ].join("\n");
 
@@ -395,7 +440,7 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
   }
 
   const finalPick: DeepReportPick = {
-    news: pickCategoryNews(input.category, input.news, input.now, input.lang, used.news).items.length,
+    news: pickCategoryNews(input.category, input.news, input.now, input.lang, used.news, windowDays ?? undefined).items.length,
     docs: pickCategoryDocs(input.category, input.docs, input.now, input.lang, used.docs).length,
     widened: newsPick.widened,
   };

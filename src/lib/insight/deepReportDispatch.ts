@@ -65,7 +65,8 @@ export type DeepReportSendResult = {
 
 const DOC_DAYS = 30;
 
-async function emailKey(email: string): Promise<string> {
+/** 구독자 키 — 주소를 그대로 키에 싣지 않으려고 해시 앞 16바이트만 쓴다(하루 1통 잠금·재발송 방지에 쓴다) */
+export async function emailKey(email: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }

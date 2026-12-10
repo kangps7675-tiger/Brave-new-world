@@ -87,9 +87,12 @@ binding = "BROWSER"
 # NAVAREA는 웹훅이 없는 정적 TXT라 폴링이 필요하지만, 정부기관 예우상
 # navarea.ts 내부 min-interval(기본 30분)로 자체 스로틀한다 (크론을 늦출 필요 없음).
 [triggers]
-# 10분 수집, 5분 경보, 매일 22:00 UTC(한국시간 다음날 07:00) 매일 아침 브리핑 메일.
-# 세 번째 식은 src/lib/emailDigest.ts 의 EMAIL_DIGEST_CRON 과 같아야 한다.
-crons = ["*/10 * * * *", "*/5 * * * *", "0 22 * * *"]
+# 10분 수집, 5분 경보, 매일 22:00 UTC(한국시간 다음날 07:00) 매일 아침 브리핑 메일,
+# 22:30 UTC(한국시간 다음날 07:30) 요일별 정기 심층 보고서.
+# 세 번째 식은 src/lib/emailDigest.ts 의 EMAIL_DIGEST_CRON 과,
+# 네 번째 식은 src/lib/insight/deepReportWeekly.ts 의 DEEP_REPORT_CRON 과 같아야 한다.
+# (브리핑과 30분 떨어뜨려 한 시각에 두 통이 몰리지 않게 한다)
+crons = ["*/10 * * * *", "*/5 * * * *", "0 22 * * *", "30 22 * * *"]
 
 # Local secrets: copy .dev.vars.example → .dev.vars (gitignored)
 # Production: wrangler secret put NASA_FIRMS_API_KEY

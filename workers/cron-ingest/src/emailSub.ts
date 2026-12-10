@@ -175,7 +175,8 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-async function sendMail(
+/** Resend로 한 통 보내기 — 확인·브리핑·정기 심층 보고서가 같이 쓴다. 키나 보내는 주소가 없으면 보내지 않는다. */
+export async function sendMail(
   env: IngestEnv,
   msg: {
     to: string;
