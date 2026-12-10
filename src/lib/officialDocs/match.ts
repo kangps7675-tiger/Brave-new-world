@@ -2,7 +2,7 @@ import type { OfficialDocMeta } from "@/data/officialDocs";
 import { describeMedia } from "@/lib/news/mediaTiers";
 import { actorsOf, rareTagsOf, sameEventText } from "@/lib/news/eventScenarios";
 import type { NewsStreamItem } from "@/lib/news/types";
-import { daysFrom, sharedEventFamilies } from "@/lib/officialDocs/relevance";
+import { coreOverlapPasses, isStandingMeta, regionMismatch, withinMatchWindow } from "@/lib/officialDocs/strictMatch";
 
 const MAX_DOCS = 3;
 /**
@@ -11,22 +11,29 @@ const MAX_DOCS = 3;
  */
 export const MAX_ARTICLES = 12;
 const ARTICLE_WINDOW_MS = 72 * 3_600_000;
-/** 지명 태그만 겹치는 승인 문서를 붙일 수 있는 기간 — 이보다 오래된 문서는 사안 유형까지 겹쳐야 한다 */
-const TAG_ONLY_DAYS = 60;
 
 /** 문서를 낸 곳 → 사건 글에서 읽히는 당사자 id */
 export const ACTOR_OF_ISSUER: Record<string, string> = {
   us: "us", ru: "russia", cn: "china", tw: "taiwan", kp: "dprk", kr: "rok", ir: "iran", il: "israel", ua: "ukraine", nato: "nato",
 };
 
+/** 문서를 판단할 때 읽는 글 — 제목·키워드·발행처 초록. 없는 칸은 건너뛴다 */
+export function officialDocBody(doc: OfficialDocMeta): string {
+  return [doc.title, ...(doc.keywords ?? []), doc.summary ?? ""].filter((part) => part && part.trim()).join(". ");
+}
+
 /**
  * 속보에 붙일 근거 문서. 나라 이름 하나만으로는 붙이지 않는다
  * (미국이 나왔다고 미국 문서를 다 붙이면 근거가 아니라 잡음이다).
+ *
+ * 붙는 길은 셋이고, 어느 길이든 공통 기준(`strictMatch`)을 먼저 통과해야 한다.
+ *  0) 공통: 지역·주체가 다른 전선을 가리키면 안 된다. 사건 시각 앞뒤 30일 밖의 문서는
+ *     조약·관보 같은 서 있는 규범이 아닌 한 붙이지 않는다.
  *  1) 문서의 keywords 구절이 속보 글에 그대로 들어 있다(예: "new start"). 가장 강한 단서다.
  *  2) 둘 이상이 낸 문서(공동성명·조약)인데, 낸 당사자가 모두 속보 글에 나온다.
- *  3) 속보 글의 희귀 지명이 문서의 relatedTags와 겹친다. 다만 지명 하나로 붙이는 것은
- *     같은 사안 유형(공격·나포·통항·제재…)까지 겹치거나, 낸 날이 사건과 가까울 때(60일)만 한다.
- *     몇 해 전 조약이 지명 하나만 같다고 근거 자리에 앉으면, 그 문서는 오늘 사건을 설명하지 않는다.
+ *  3) 속보 글의 희귀 지명이 문서의 relatedTags와 겹치고, 문서 본문(제목·키워드·초록)과
+ *     핵심어가 3개 이상 겹친다. 지명 하나만 같은 문서 — 몇 해 전 조약이든 두 달 전 성명이든 —
+ *     는 오늘 사건을 설명하지 않으므로 근거 자리에 앉히지 않는다.
  */
 export function docsForFlash(
   text: string,
@@ -38,16 +45,17 @@ export function docsForFlash(
   const actors = new Set(actorsOf(text));
   return docs
     .filter((doc) => {
+      const body = officialDocBody(doc);
+      if (regionMismatch(text, body)) return false;
+      if (at != null && !isStandingMeta(doc) && !withinMatchWindow(doc.publishedAt, at)) return false;
+
       if (doc.keywords?.some((phrase) => phrase.trim() && lower.includes(phrase.toLowerCase()))) return true;
       const sides = doc.issuerIds.map((id) => ACTOR_OF_ISSUER[id]).filter(Boolean);
       if (doc.issuerIds.length >= 2 && sides.length === doc.issuerIds.length && sides.every((id) => actors.has(id))) {
         return true;
       }
       if (!doc.relatedTags.some((tag) => tags.has(tag))) return false;
-      const families = sharedEventFamilies(text, `${doc.title} ${(doc.keywords ?? []).join(" ")}`);
-      if (families.length > 0) return true;
-      const age = at != null ? daysFrom(at, doc.publishedAt) : null;
-      return age != null && age <= TAG_ONLY_DAYS;
+      return coreOverlapPasses(text, body);
     })
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, MAX_DOCS);

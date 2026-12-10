@@ -52,8 +52,9 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     expect(html).toContain("이어서 학습하기");
     expect(html).toContain("근거 0건 중 0건 확인");
     expect(html).toContain("CONFLICT-VIEW");
-    // 근거가 비면 '자료 없음'으로 남긴다
-    expect(html).toContain("자료 없음 · 이 사안에 맞는 정부 문서를 아직 찾지 못했습니다");
+    // 근거가 비면 '직접 맞물린 근거 없음'으로 남긴다 — 비슷한 분야 글로 채우지 않는다
+    expect(html).toContain("직접 맞물린 관보·공식 문서 없음");
+    expect(html).toContain("직접 맞물린 연구글 없음");
     // 목록으로 돌아가는 길이 남아 있다
     expect(html).toContain("목록");
   });

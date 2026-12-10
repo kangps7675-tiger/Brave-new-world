@@ -4,19 +4,22 @@ import type { PolledDoc, PolledDocMatch } from "@/lib/officialDocs/matchPolled";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import type { RelatedArticle } from "@/lib/officialDocs/match";
 import {
+  DEEP_DOC_MIN_SCORE,
+  DEEP_GAZETTE_MIN_SCORE,
   DEEP_REPORT_GLOSSARY,
   buildCaseSheet,
   buildDocSheet,
   buildResearchSheet,
-  caseCategories,
+  deepDocMatches,
   docKindLabel,
   formatDay,
+  officialForResearch,
   officialReadGuide,
   plainAxisLabel,
   researchForText,
-  researchSameField,
   type ResearchItem,
 } from "@/lib/mobileApp/deepReport";
+import { regionMismatch, withinMatchWindow } from "@/lib/officialDocs/strictMatch";
 
 const item: StackItem = {
   id: "flash-1",
@@ -112,6 +115,22 @@ describe("사건 심층 보고서", () => {
     expect(sheet.conclusion.join(" ")).not.toMatch(/[가-힣]/);
   });
 
+  it("기준을 넘는 근거가 없으면 빈 자리를 억지로 채우지 않는다", () => {
+    const genericOnly: ResearchItem = {
+      ...researchItem,
+      id: "r-generic",
+      url: "https://iiss.org/generic",
+      source: "IISS",
+      title: "Military report: global security and defense policy update",
+      citations: [],
+    };
+    const sheet = buildCaseSheet({ item, verdict, docs: [], research: [genericOnly], en: false });
+    expect(sheet.research).toHaveLength(0);
+    expect(sheet.researchNote).toContain("연구기관 글은 확인된 사실이 아니라");
+    expect(sheet.conclusion.join(" ")).toContain("이 사건에 붙일 연구기관 글은 아직 못 찾았습니다");
+    expect(sheet.evidenceKeys).toHaveLength(0);
+  });
+
   it("자료 없음 칸을 '아직 모르는 것'에 그대로 옮긴다", () => {
     const sheet = buildCaseSheet({ item, verdict, docs: [], research: [], en: false });
     // 규칙 표의 다섯 축 중 비어 있는 칸이 최소 하나는 나온다(문서·센서 자료가 없는 사건)
@@ -157,35 +176,137 @@ describe("연구기관 글 고르기", () => {
     title: "Shipping insurance after the Hormuz strikes",
   };
 
-  it("의미 있는 낱말이 두 개 이상 겹칠 때만 붙인다", () => {
-    const picked = researchForText("Hormuz tanker strike insurance premiums", [researchItem, other], { limit: 2 });
+  it("범용 낱말만 겹치는 글은 붙이지 않는다", () => {
+    const generic: ResearchItem = {
+      ...researchItem,
+      id: "r-generic",
+      source: "IISS",
+      url: "https://iiss.org/generic",
+      title: "Military report: global security, defense policy and regional tension update",
+      citations: [],
+    };
+    const picked = researchForText(
+      "Military report on global security, defense policy and regional tension",
+      [generic],
+      { at: item.at },
+    );
+    expect(picked).toHaveLength(0);
+  });
+
+  it("핵심어가 세 개 이상 겹칠 때만 붙인다", () => {
+    const picked = researchForText("Hormuz tanker strike insurance premiums", [researchItem, other], {
+      at: item.at,
+      limit: 2,
+    });
     expect(picked.length).toBeGreaterThan(0);
     expect(picked.map((p) => p.item.url)).toContain("https://csis.org/a");
-    expect(researchForText("Fisheries dispute in the Pacific", [researchItem], { limit: 2 })).toHaveLength(0);
-    expect(researchForText("", [researchItem])).toHaveLength(0);
+    // 지명·사안 낱말이 두 개만 겹치면(호르무즈·유조선) 같은 사안으로 보지 않는다
+    const twoOnly: ResearchItem = {
+      ...researchItem,
+      id: "r-two",
+      url: "https://rusi.org/two",
+      source: "RUSI",
+      title: "Hormuz tanker traffic slows again",
+      citations: [],
+    };
+    expect(researchForText("Hormuz tanker strike insurance premiums", [twoOnly], { at: item.at })).toHaveLength(0);
+    expect(researchForText("Fisheries dispute in the Pacific", [researchItem], { at: item.at })).toHaveLength(0);
+    expect(researchForText("", [researchItem], { at: item.at })).toHaveLength(0);
+  });
+
+  it("지역·주체가 다른 전선이면 낱말이 겹쳐도 붙이지 않는다", () => {
+    const caseText = "Missile strike damaged tanker insurance market near the Strait of Hormuz";
+    const ukraine: ResearchItem = {
+      ...researchItem,
+      id: "r-ua",
+      source: "RUSI",
+      url: "https://rusi.org/odesa",
+      title: "Missile strike damaged tanker insurance market at Odesa port",
+      citations: [],
+    };
+    const gulf: ResearchItem = {
+      ...researchItem,
+      id: "r-gulf",
+      source: "CSIS",
+      url: "https://csis.org/gulf",
+      title: "Missile strike damaged tanker insurance market near the Strait of Hormuz",
+      citations: [],
+    };
+    expect(regionMismatch(caseText, ukraine.title)).toBe(true);
+    expect(regionMismatch(caseText, gulf.title)).toBe(false);
+    expect(researchForText(caseText, [ukraine], { at: item.at })).toHaveLength(0);
+    expect(researchForText(caseText, [gulf], { at: item.at })).toHaveLength(1);
+  });
+
+  it("사건 시각 앞뒤 30일 밖의 글은 붙이지 않는다", () => {
+    const stale = { ...researchItem, id: "r-old", url: "https://csis.org/old", at: "2026-10-01T00:00:00Z" };
+    const fresh = { ...researchItem, id: "r-new", url: "https://csis.org/new", at: "2026-12-28T00:00:00Z" };
+    const far = { ...researchItem, id: "r-far", url: "https://csis.org/far", at: "2027-02-10T00:00:00Z" };
+    expect(researchForText(verdict.text, [stale], { at: item.at })).toHaveLength(0);
+    expect(researchForText(verdict.text, [fresh], { at: item.at })).toHaveLength(1);
+    expect(researchForText(verdict.text, [far], { at: item.at })).toHaveLength(0);
+    // 30일 경계는 포함, 하루라도 넘으면 뺀다
+    expect(withinMatchWindow("2026-11-09T10:00:00Z", item.at)).toBe(true);
+    expect(withinMatchWindow("2026-11-08T10:00:00Z", item.at)).toBe(false);
   });
 
   it("같은 사이트 글은 한 곳으로 센다", () => {
     const twin: ResearchItem = { ...other, source: "CSIS", url: "https://csis.org/c", title: "Hormuz tankers and insurance, again" };
-    const picked = researchForText("Hormuz tanker strike insurance", [researchItem, twin], { limit: 2 });
+    const picked = researchForText("Hormuz tanker strike insurance", [researchItem, twin], { at: item.at, limit: 2 });
     expect(picked).toHaveLength(1);
   });
+});
 
-  it("같은 분야 채우기는 이미 고른 글을 빼고 한 기관만 남긴다", () => {
-    const filled = researchSameField(["domains"], [researchItem, other], { exclude: new Set([researchItem.url]), limit: 2 });
-    expect(filled.map((r) => r.url)).toEqual(["https://rusi.org/b"]);
-    expect(researchSameField([], [researchItem, other])).toHaveLength(0);
+describe("정부 문서 걸러 내기", () => {
+  it("점수가 낮은 애매한 관보는 사건 근거로 싣지 않는다", () => {
+    const gazette: PolledDocMatch = {
+      doc: { ...doc, id: "doc-gazette", kind: "gazette", url: "https://federalregister.gov/x", title: "Notice on tanker insurance costs" },
+      score: DEEP_GAZETTE_MIN_SCORE - 1,
+      reasons: { places: ["hormuz"], topics: [], terms: ["tanker"], families: [], actor: true },
+    };
+    expect(deepDocMatches([gazette])).toHaveLength(0);
+    expect(deepDocMatches([{ ...gazette, score: DEEP_GAZETTE_MIN_SCORE }])).toHaveLength(1);
+    // 일반 문서도 사건 화면(3점)보다 높은 점수를 넘어야 한다
+    expect(deepDocMatches([{ ...docMatch, score: DEEP_DOC_MIN_SCORE - 1 }])).toHaveLength(0);
+    expect(deepDocMatches([docMatch])).toHaveLength(1);
+
+    const sheet = buildCaseSheet({ item, verdict, docs: [gazette], research: [], en: false });
+    expect(sheet.official).toHaveLength(0);
+    expect(sheet.conclusion.join(" ")).toContain("정부·국제기구 문서는 아직 못 찾았습니다");
   });
 
-  it("사건 기사 제목에서 분야를 고른다", () => {
-    const withHypersonic: FlashVerdictBundle = {
-      ...verdict,
-      articles: [{ ...articles[0]!, title: "Iran nuclear enrichment and warhead work continues" }],
+  it("양쪽 입장 문서로 표시된 것은 낮은 점수라도 남긴다", () => {
+    const rival: PolledDocMatch = {
+      ...docMatch,
+      score: 2,
+      reasons: { places: [], topics: [], terms: [], actor: true, rival: true },
     };
-    const cats = caseCategories(withHypersonic);
-    expect(cats.length).toBeGreaterThan(0);
-    expect(cats).toContain("nuclear");
-    expect(caseCategories({ ...verdict, articles: [] })).toHaveLength(0);
+    expect(deepDocMatches([rival])).toHaveLength(1);
+  });
+
+  it("연구기관 글에 붙는 정부 문서도 핵심어 3개와 30일 제한을 넘어야 한다", () => {
+    const onPoint: PolledDoc = {
+      ...doc,
+      id: "doc-onpoint",
+      publishedAt: "2026-12-01",
+      title: "Tanker strike near the Strait of Hormuz raises insurance costs",
+      summary: "Tanker strike in the Strait of Hormuz pushed insurance costs higher.",
+    };
+    expect(officialForResearch(researchItem, [onPoint]).map((d) => d.id)).toEqual(["doc-onpoint"]);
+    // 같은 글이 두 달 전 것이면 붙이지 않는다
+    const stale: PolledDoc = { ...onPoint, id: "doc-stale", publishedAt: "2026-09-01" };
+    expect(officialForResearch(researchItem, [stale])).toHaveLength(0);
+    // 조약은 몇 해 전 것이어도 배경 규범으로 붙는다
+    const treaty: PolledDoc = {
+      ...onPoint,
+      id: "doc-treaty",
+      kind: "treaty",
+      publishedAt: "1982-12-10",
+      title: "Convention on tanker passage and insurance in straits",
+      summary: "Rules on tanker passage and insurance.",
+      url: "https://www.un.org/unclos",
+    };
+    expect(officialForResearch(researchItem, [treaty]).map((d) => d.id)).toEqual(["doc-treaty"]);
   });
 });
 

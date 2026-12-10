@@ -154,11 +154,20 @@ describe("buildRelatedDocs", () => {
     expect(rows[0].why.en.toLowerCase()).toContain("kaniv dam");
   });
 
-  it("겹치는 지명 태그가 있으면 그 지명을 이유로 적는다", () => {
+  it("겹치는 지명 태그가 있고 본문 핵심어도 겹치면 그 지명을 이유로 적는다", () => {
     const item = event({ title: "Tanker seized near the Strait of Hormuz", liveua: undefined, detail: null });
-    const rows = buildRelatedDocs({ item, approved: [doc({ relatedTags: ["hormuz"] })] });
+    const rows = buildRelatedDocs({
+      item,
+      approved: [doc({ title: "Statement on the tanker seized near the Strait of Hormuz", relatedTags: ["hormuz"] })],
+    });
     expect(rows).toHaveLength(1);
     expect(rows[0].why.ko).toContain("호르무즈");
+  });
+
+  it("지명 태그만 겹치고 본문 핵심어가 모자라면 사건 파일에 싣지 않는다", () => {
+    const item = event({ title: "Tanker seized near the Strait of Hormuz", liveua: undefined, detail: null });
+    const rows = buildRelatedDocs({ item, approved: [doc({ relatedTags: ["hormuz"] })] });
+    expect(rows).toHaveLength(0);
   });
 
   it("이유를 말할 수 없는 문서는 목록에 넣지 않는다", () => {

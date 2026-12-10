@@ -33,6 +33,23 @@ describe("polledDocsForFlash", () => {
     expect(rows[0].reasons.families).toEqual(expect.arrayContaining(["attack"]));
   });
 
+  it("지역·주체가 다른 전선을 가리키는 문서는 낱말이 겹쳐도 붙지 않는다", () => {
+    const flash = "Missile strike damaged tanker insurance market near the Strait of Hormuz";
+    const odesa = doc({
+      id: "ua-1",
+      issuerId: "ua",
+      tags: "hormuz",
+      title: "Missile strike damaged tanker insurance market at Odesa port",
+    });
+    expect(polledDocsForFlash(flash, AT, [odesa])).toEqual([]);
+    const gulf = doc({
+      id: "us-1",
+      tags: "hormuz",
+      title: "Missile strike damaged tanker insurance market near the Strait of Hormuz",
+    });
+    expect(polledDocsForFlash(flash, AT, [gulf]).map((m) => m.doc.id)).toEqual(["us-1"]);
+  });
+
   it("주제 하나만 같으면 안 붙고, 당사자·고유 낱말이 함께 겹쳐야 붙는다", () => {
     const only = doc({ issuerId: "cn", tags: "topic:export-control", title: "Public meeting notice" });
     expect(polledDocsForFlash("New export control rules announced", AT, [only])).toEqual([]);
