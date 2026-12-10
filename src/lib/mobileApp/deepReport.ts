@@ -17,10 +17,15 @@
 
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { OfficialDocMeta, DocKind } from "@/data/officialDocs";
-import type { PolledDoc, PolledDocMatch } from "@/lib/officialDocs/matchPolled";
+import { isStandingDoc, type PolledDoc, type PolledDocMatch } from "@/lib/officialDocs/matchPolled";
+import {
+  MIN_SHARED_CORE_TERMS,
+  coreTerms,
+  regionMismatch,
+  sharedCoreTerms,
+  withinMatchWindow,
+} from "@/lib/officialDocs/strictMatch";
 import type { Citation } from "@/lib/deepReport/quotes";
-import { classifyItem } from "@/lib/deepReport/classify";
-import { significantTerms } from "@/lib/deepReport/cluster";
 import { DEEP_REPORT_CATEGORIES, type DeepReportCategoryId } from "@/lib/deepReportCategories";
 import { docBundleText, type DocBundle } from "@/lib/officialDocs/bundle";
 import { localizedDoc } from "@/lib/officialDocs/translate";
@@ -213,7 +218,7 @@ export type DeepEvidence = {
   url: string | null;
   /** 연구기관 글에서 그대로 따온 문장(없으면 null) */
   quote: string | null;
-  /** 이 자리에 왜 실렸는지 — "맞서는 쪽 문서", "같은 분야 최근 글" 등 */
+  /** 이 자리에 왜 실렸는지 — "맞서는 쪽 문서", "지명·낱말이 겹치는 글" 등 */
   note: string | null;
   guide: DeepReadGuide;
   /** 우리 화면 안에서 PDF로 바로 띄울 수 있는 문서(자동 수집분만) */
@@ -301,24 +306,42 @@ function itemText(item: ResearchItem): string {
 
 export type ResearchPick = { item: ResearchItem; shared: number };
 
+/* ── 근거 고르는 기준 ───────────────────────────────────────── */
+
 /**
- * 사안 글과 낱말이 실제로 겹치는 연구기관 글.
- * 흔한 낱말만으로 붙이지 않도록 서로 다른 의미 있는 낱말이 2개 이상 겹쳐야 한다.
+ * 기준은 `@/lib/officialDocs/strictMatch` 한 곳에 있다 — 사건 카드·양피지 사건 파일과 같은 규칙을 쓴다.
+ * 범용 낱말 제외, 핵심어 3개 이상 일치, 지역·주체 불일치 차단, ±30일 제한이 모두 그곳에 있다.
+ */
+
+/** 문서가 사건 시각 앞뒤 30일 안인가. 조약·관보처럼 세상에 서 있는 규범은 나이로 자르지 않는다 */
+function withinDocWindow(doc: PolledDoc, at: number | string | null | undefined): boolean {
+  if (isStandingDoc(doc)) return true;
+  return withinMatchWindow(doc.publishedAt, at);
+}
+
+/**
+ * 사안 글과 실제로 맞물리는 연구기관 글.
+ * 범용 낱말은 빼고 지명·인물·기관·구체적 사안 낱말이 3개 이상 겹쳐야 하며,
+ * 지역·주체가 다른 전선을 가리키면 낱말이 겹쳐도 붙이지 않는다. 낡은 글도 붙이지 않는다.
  */
 export function researchForText(
   text: string,
   items: readonly ResearchItem[],
-  opts: { limit?: number } = {},
+  opts: { at: number | string | null; limit?: number; exclude?: ReadonlySet<string> },
 ): ResearchPick[] {
   const limit = opts.limit ?? 2;
   if (!text.trim()) return [];
-  const wanted = significantTerms({ title: text, excerpt: "" });
+  const wanted = coreTerms(text);
+  if (wanted.size === 0) return [];
+  const need = Math.min(MIN_SHARED_CORE_TERMS, wanted.size);
   const out: ResearchPick[] = [];
   for (const item of items) {
-    const terms = significantTerms({ title: itemText(item), excerpt: "" });
-    let shared = 0;
-    for (const t of wanted) if (terms.has(t)) shared += 1;
-    if (shared >= 2) out.push({ item, shared });
+    if (opts.exclude?.has(item.url)) continue;
+    if (!withinMatchWindow(item.at, opts.at)) continue;
+    const itemBody = itemText(item);
+    if (regionMismatch(text, itemBody)) continue;
+    const shared = sharedCoreTerms(wanted, itemBody).length;
+    if (shared >= need) out.push({ item, shared });
   }
   out.sort((a, b) => b.shared - a.shared || Date.parse(b.item.at) - Date.parse(a.item.at));
   const seenHost = new Set<string>();
@@ -333,37 +356,9 @@ export function researchForText(
   return picked;
 }
 
-/**
- * 같은 분야에서 최근에 나온 연구기관 글 — 낱말이 겹치지 않아도 분야가 같으면 보여 준다.
- * 같은 사안이라는 보증이 아니므로 화면에서 그 사실을 함께 적는다.
- */
-export function researchSameField(
-  categories: readonly DeepReportCategoryId[],
-  items: readonly ResearchItem[],
-  opts: { exclude?: ReadonlySet<string>; limit?: number } = {},
-): ResearchItem[] {
-  const limit = opts.limit ?? 2;
-  if (categories.length === 0) return [];
-  const exclude = opts.exclude ?? new Set<string>();
-  const rows = items
-    .filter((item) => !exclude.has(item.url) && item.categories.some((c) => categories.includes(c)))
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const seenHost = new Set<string>();
-  const out: ResearchItem[] = [];
-  for (const item of rows) {
-    const host = hostOf(item.url);
-    if (seenHost.has(host)) continue;
-    seenHost.add(host);
-    out.push(item);
-    if (out.length >= limit) break;
-  }
-  return out;
-}
-
-/** 사건을 다룬 기사 제목(영어)에서 분야를 고른다 — 제목이 곧 그 사건을 부르는 말이다 */
-export function caseCategories(verdict: FlashVerdictBundle): DeepReportCategoryId[] {
-  const titles = verdict.articles.map((a) => a.title).join(" . ");
-  return titles.trim() ? classifyItem({ title: titles, excerpt: "" }) : [];
+/** 연구기관 보고서 아래에 붙는 '낱말이 실제로 겹치는 다른 기관 글' */
+export function researchSiblings(item: ResearchItem, items: readonly ResearchItem[], limit = 2): ResearchItem[] {
+  return researchForText(itemText(item), items, { at: item.at, limit, exclude: new Set([item.url]) }).map((p) => p.item);
 }
 
 /**
@@ -371,7 +366,7 @@ export function caseCategories(verdict: FlashVerdictBundle): DeepReportCategoryI
  * 두 문서 모두 영어라 사건 제목 대조보다 정확하다.
  */
 export function researchForDoc(doc: PolledDoc, items: readonly ResearchItem[], limit = 2): ResearchItem[] {
-  return researchForText(docBundleText(doc), items, { limit }).map((p) => p.item);
+  return researchForText(docBundleText(doc), items, { at: doc.publishedAt, limit }).map((p) => p.item);
 }
 
 /** 연구기관 글과 낱말이 겹치는 정부 문서 — 이 글을 1차 자료로 받쳐 주는지 보려는 용도 */
@@ -380,16 +375,39 @@ export function officialForResearch(
   docs: readonly PolledDoc[],
   limit = 2,
 ): PolledDoc[] {
-  const wanted = significantTerms({ title: itemText(item), excerpt: "" });
+  const text = itemText(item);
+  const wanted = coreTerms(text);
+  if (wanted.size === 0) return [];
+  const need = Math.min(MIN_SHARED_CORE_TERMS, wanted.size);
   const out: { doc: PolledDoc; shared: number }[] = [];
   for (const doc of docs) {
-    const terms = significantTerms({ title: docBundleText(doc), excerpt: "" });
-    let shared = 0;
-    for (const t of wanted) if (terms.has(t)) shared += 1;
-    if (shared >= 2) out.push({ doc, shared });
+    if (!withinDocWindow(doc, item.at)) continue;
+    const docText = docBundleText(doc);
+    if (regionMismatch(text, docText)) continue;
+    const shared = sharedCoreTerms(wanted, docText).length;
+    if (shared >= need) out.push({ doc, shared });
   }
-  out.sort((a, b) => b.shared - a.shared);
+  out.sort((a, b) => b.shared - a.shared || (b.doc.publishedAt ?? "").localeCompare(a.doc.publishedAt ?? ""));
   return out.slice(0, limit).map((r) => r.doc);
+}
+
+/* ── 자동 수집 문서 걸러 내기 ────────────────────────────────── */
+
+/** 심층 보고서에 실을 만큼 사건과 뚜렷이 맞물린 자동 수집 문서의 최소 점수(사건 화면의 3점보다 높다) */
+export const DEEP_DOC_MIN_SCORE = 4;
+/** 관보·법령처럼 어느 사건에나 걸치는 문서는 이 점수를 넘어야 근거 자리로 올린다 */
+export const DEEP_GAZETTE_MIN_SCORE = 6;
+
+/**
+ * 사건에 붙은 문서 가운데 심층 보고서에 실을 것만 고른다.
+ * 점수가 낮은 애매한 관보는 빼되, 맞서는 쪽(양쪽 입장) 문서로 표시된 것은 남겨 양측이 함께 보이게 한다.
+ */
+export function deepDocMatches(matches: readonly PolledDocMatch[]): PolledDocMatch[] {
+  return matches.filter((m) => {
+    if (m.reasons.rival) return m.score >= 2;
+    const standing = m.doc.kind === "gazette" || isStandingDoc(m.doc);
+    return m.score >= (standing ? DEEP_GAZETTE_MIN_SCORE : DEEP_DOC_MIN_SCORE);
+  });
 }
 
 /* ── 보고서 한 장 ────────────────────────────────────────────── */
@@ -437,17 +455,16 @@ export function buildCaseSheet({ item, verdict, docs, research, en }: CaseSheetA
     officialDocs: verdict.docs,
     en,
   });
-  const official = caseOfficialEvidence(docs, verdict.docs, en);
+  const official = caseOfficialEvidence(deepDocMatches(docs), verdict.docs, en);
 
-  const matched = researchForText(verdict.text, research, { limit: 2 });
-  const used = new Set(matched.map((p) => p.item.url));
-  const sameField = researchSameField(caseCategories(verdict), research, { exclude: used, limit: 2 });
-  const researchRows: DeepEvidence[] = [
-    ...matched.map((p) => researchEvidenceFrom(p.item, en, en ? "Wording overlaps this case" : "이 사건과 낱말이 겹치는 글")),
-    ...sameField.map((it) =>
-      researchEvidenceFrom(it, en, en ? "Same field, not the same story" : "같은 분야 최근 글 · 같은 사안이라는 보증 아님"),
+  const matched = researchForText(verdict.text, research, { at: item.at, limit: 2 });
+  const researchRows: DeepEvidence[] = matched.map((p) =>
+    researchEvidenceFrom(
+      p.item,
+      en,
+      en ? "Shares places and wording with this case" : "이 사건과 지명·낱말이 겹치는 글",
     ),
-  ];
+  );
 
   const { confirmedCount, likelyCount, noDataCount } = matrix.conclusion;
   const conclusion = [
@@ -581,7 +598,7 @@ export function buildDocSheet({ doc, bundle, research, en }: DocSheetArgs): Deep
   const weight = doc.weight || weightOf(doc.kind as DocKind);
 
   const official: DeepEvidence[] = [officialEvidenceFrom(doc, en, en ? "The document itself" : "이 보고서의 본문")];
-  for (const match of bundle.docs) {
+  for (const match of deepDocMatches(bundle.docs)) {
     if (match.doc.id === doc.id || match.doc.url === doc.url) continue;
     official.push(
       officialEvidenceFrom(
@@ -593,16 +610,15 @@ export function buildDocSheet({ doc, bundle, research, en }: DocSheetArgs): Deep
   }
 
   const matched = researchForDoc(doc, research, 2);
-  const used = new Set(matched.map((r) => r.url));
-  const sameField = researchSameField(docCategories(doc), research, { exclude: used, limit: 1 });
-  const researchRows = [
-    ...matched.map((it) => researchEvidenceFrom(it, en, en ? "Wording overlaps this document" : "이 문서와 낱말이 겹치는 글")),
-    ...sameField.map((it) =>
-      researchEvidenceFrom(it, en, en ? "Same field, not this document" : "같은 분야 최근 글 · 이 문서를 다룬 글은 아님"),
+  const researchRows = matched.map((it) =>
+    researchEvidenceFrom(
+      it,
+      en,
+      en ? "Shares places and wording with this document" : "이 문서와 지명·낱말이 겹치는 글",
     ),
-  ];
+  );
 
-  const rivalCount = bundle.docs.filter((m) => m.reasons.rival).length;
+  const rivalCount = deepDocMatches(bundle.docs).filter((m) => m.reasons.rival).length;
   const copyLine = doc.fileAvailable
     ? en
       ? "We hold a copy and can show the file on this screen."
@@ -687,15 +703,9 @@ export function buildDocSheet({ doc, bundle, research, en }: DocSheetArgs): Deep
   });
 }
 
-function docCategories(doc: PolledDoc): DeepReportCategoryId[] {
-  const title = (doc.titleEn || doc.title || "").trim();
-  const excerpt = (doc.summaryEn || doc.summary || "").trim();
-  return title ? classifyItem({ title, excerpt }) : [];
-}
-
 export type ResearchSheetArgs = {
   item: ResearchItem;
-  /** 같은 분야 다른 기관 글 */
+  /** 낱말이 실제로 겹치는 다른 기관 글 */
   siblings: readonly ResearchItem[];
   /** 최근 자동 수집 문서 후보 */
   docs: readonly PolledDoc[];
@@ -713,7 +723,7 @@ export function buildResearchSheet({ item, siblings, docs, en }: ResearchSheetAr
   const others = siblings
     .filter((s) => s.url !== item.url)
     .slice(0, 2)
-    .map((s) => researchEvidenceFrom(s, en, en ? "Same field, different institute" : "같은 분야, 다른 기관"));
+    .map((s) => researchEvidenceFrom(s, en, en ? "Shares wording, different institute" : "낱말이 겹치는 다른 기관 글"));
 
   const conclusion = [
     en ? `Written by: ${item.source}` : `쓴 곳: ${item.source}`,
@@ -749,7 +759,7 @@ export function buildResearchSheet({ item, siblings, docs, en }: ResearchSheetAr
       : "이 글이 인용하지 않은 자료도 인용한 자료만큼 중요합니다. 원문 끝의 출처를 직접 보세요.",
     en
       ? `Other institutes in the same field: ${others.length} listed below.`
-      : `같은 분야의 다른 기관 글: ${others.length}건을 아래에 실었습니다.`,
+      : `낱말이 겹치는 다른 기관 글: ${others.length}건을 아래에 실었습니다.`,
   ];
 
   return sheetOf({
@@ -771,8 +781,8 @@ export function buildResearchSheet({ item, siblings, docs, en }: ResearchSheetAr
     official,
     research: [self, ...others],
     researchNote: en
-      ? "Sibling pieces are in the same field, not necessarily the same story."
-      : "함께 실린 글은 같은 분야일 뿐 같은 사안이라는 보장은 없습니다.",
+      ? "Sibling pieces share wording; that is not a guarantee of the same story."
+      : "함께 실린 글은 낱말이 겹칠 뿐 같은 사안이라는 보장은 없습니다.",
   });
 }
 

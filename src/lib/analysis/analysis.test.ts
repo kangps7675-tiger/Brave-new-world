@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAnalysisFeed, type AnalysisSource } from "./feed";
+import { parseAnalysisFeed, type AnalysisItem, type AnalysisSource } from "./feed";
 import { analysisForFlash, modelTokensOf } from "./match";
 
 const SRC: AnalysisSource = { id: "38north", name: "38 North", org: "Stimson Center", url: "https://www.38north.org/feed/", scope: "kp", label: "38 North" };
@@ -70,6 +70,43 @@ describe("analysisForFlash", () => {
     expect(analysisForFlash("North Korea launches Hwasong-20 ICBM", AT, items).some((r) => r.item.title.startsWith("Changes to PAD"))).toBe(false);
     expect(analysisForFlash("Russia strikes Kharkiv overnight", AT, items)).toEqual([]);
   });
+  it("핵심어가 모자라고 지명만 겹치는 분석은 붙지 않는다", () => {
+    const piece = (title: string, tags: string[], publishedAt = "2026-11-09T00:00:00Z"): AnalysisItem => ({
+      url: `https://csis.org/${encodeURIComponent(title)}`,
+      title,
+      publishedAt,
+      author: "A",
+      tags,
+      summary: "",
+      source: { id: "csis", name: "CSIS", org: "CSIS" },
+    });
+    // 같은 나라·지명 태그가 붙어 있어도 다른 사안이면 붙이지 않는다
+    const nuclear = piece("Iran ballistic missile program expands", ["iran", "ballistic missiles"]);
+    expect(analysisForFlash("US deploys carrier strike group amid Iran tension in the Gulf", AT, [nuclear])).toEqual([]);
+    // 범용 낱말만 겹치는 분석도 붙지 않는다
+    const generic = piece("Military report on global security and defense policy", ["military"]);
+    expect(analysisForFlash("Military report on global security and defense policy update", AT, [generic])).toEqual([]);
+    // 같은 사안을 다룬 분석은 붙는다
+    const onPoint = piece("Iran seizes another tanker in the Strait of Hormuz", ["iran", "hormuz"]);
+    expect(analysisForFlash("Iran seizes tanker in the Strait of Hormuz", AT, [onPoint])).toHaveLength(1);
+  });
+
+  it("지역이 다른 전선의 분석은 낱말이 겹쳐도 붙지 않는다", () => {
+    const odesa: AnalysisItem = {
+      url: "https://rusi.org/odesa",
+      title: "Missile strike damaged tanker insurance market at Odesa port",
+      publishedAt: "2026-11-09T00:00:00Z",
+      author: "B",
+      tags: [],
+      summary: "",
+      source: { id: "rusi", name: "RUSI", org: "RUSI" },
+    };
+    const flash = "Missile strike damaged tanker insurance market near the Strait of Hormuz";
+    expect(analysisForFlash(flash, AT, [odesa])).toEqual([]);
+    const gulf: AnalysisItem = { ...odesa, url: "https://csis.org/gulf", title: "Missile strike damaged tanker insurance market near the Strait of Hormuz" };
+    expect(analysisForFlash(flash, AT, [gulf])).toHaveLength(1);
+  });
+
   it("발행일이 범위 밖이면 뺀다", () => {
     expect(analysisForFlash("North Korea launches Hwasong-20 ICBM", Date.parse("2027-03-01T00:00:00Z"), items)).toEqual([]);
   });

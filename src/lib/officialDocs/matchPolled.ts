@@ -8,6 +8,7 @@ import {
   sharedEventFamilies,
   type EventFamily,
 } from "@/lib/officialDocs/relevance";
+import { isStandingMeta, regionMismatch } from "@/lib/officialDocs/strictMatch";
 
 /**
  * 워커가 자동으로 모은 공식 문서(`/api/official-docs`)를 속보에 붙이는 규칙.
@@ -91,18 +92,12 @@ const RECENT_MS = 7 * 86_400_000;
  * 다만 지명 하나로는 붙이지 않는다: 고유한 낱말이나 사안 유형이 함께 겹쳐야 오래된 문서를 붙인다(`strongStandingMatch`).
  * (유엔해양법협약 1982, 몽트뢰 협약 1936, 한미상호방위조약 1953처럼 몇십 년 전 조약이 오늘 사건의 근거가 된다.)
  */
-/** 이 주소의 문서는 날짜와 상관없이 「서 있는 규범」으로 본다(관보·법령 원문) */
-const STANDING_HOST =
-  /(^|\.)(federalregister\.gov|govinfo\.gov|eur-lex\.europa\.eu|gwanbo\.go\.kr|legislation\.gov\.uk|gesetze-im-internet\.de|legifrance\.gouv\.fr|law\.go\.kr)$/i;
-
-/** 조약·협정이거나 관보·법령 원문인가 — 오늘 사건과의 관련만 따지고 나이로 자르지 않는 대상 */
+/**
+ * 조약·협정이거나 관보·법령 원문인가 — 오늘 사건과의 관련만 따지고 나이로 자르지 않는 대상.
+ * 판정은 공통 기준(`strictMatch`)과 같은 자리를 쓴다.
+ */
 export function isStandingDoc(doc: Pick<PolledDoc, "kind" | "url">): boolean {
-  if (doc.kind === "treaty") return true;
-  try {
-    return STANDING_HOST.test(new URL(doc.url).hostname);
-  } catch {
-    return false;
-  }
+  return isStandingMeta(doc);
 }
 
 /** 해상 사건의 유형 — 해협·해역 문서가 오늘 사건의 배경이 되는 자리 */
@@ -165,6 +160,8 @@ export function polledDocsForFlash(
   const out: PolledDocMatch[] = [];
   for (const doc of docs) {
     if (opts.excludeUrls?.has(doc.url)) continue;
+    // 지역·주체가 다른 전선을 가리키는 문서는 낱말이 겹쳐도 붙이지 않는다
+    if (regionMismatch(text, docTitleText(doc))) continue;
     const published = doc.publishedAt ? Date.parse(doc.publishedAt) : NaN;
     if (!Number.isFinite(published) || published > at + AFTER_MS) continue;
     // 조약·관보는 몇 해 전 것이어도 오늘 사건의 배경이다 — 날짜로 먼저 자르지 않고 아래에서 강한 단서를 따진다

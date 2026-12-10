@@ -25,7 +25,7 @@ import {
   buildDocSheet,
   buildResearchSheet,
   formatDay,
-  researchSameField,
+  researchSiblings,
   type DeepAnchor,
   type DeepEvidence,
   type DeepReportSheet,
@@ -154,7 +154,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
     }
     const item = research.items.find((r) => r.url === anchor.id);
     if (!item) return null;
-    const siblings = researchSameField(item.categories, research.items, { exclude: new Set([item.url]), limit: 2 });
+    const siblings = researchSiblings(item, research.items, 2);
     return buildResearchSheet({ item, siblings, docs, en });
   }, [anchor, cases, docs, analysis, newsPool, research.items, en]);
 
@@ -445,7 +445,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                   : "문서 사본이 있으면 이 화면에서 그대로 펼쳐 보고, 없으면 발행처 페이지로 엽니다. 각 문서 아래 한 줄이 '어떻게 읽을지'를 알려 줍니다."}
               </p>
               {sheet.official.length === 0 ? (
-                <EmptyLine text={en ? "None found yet." : "자료 없음 · 이 사안에 맞는 정부 문서를 아직 찾지 못했습니다."} />
+                <EmptyLine text={en ? "None that directly matches yet." : "직접 맞물린 관보·공식 문서 없음"} />
               ) : (
                 <div className="mt-1.5 space-y-2">
                   {sheet.official.map((ev) => (
@@ -473,7 +473,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                 {sheet.researchNote}
               </p>
               {sheet.research.length === 0 ? (
-                <EmptyLine text={en ? "None found yet." : "자료 없음 · 이 사안에 붙일 연구기관 글을 아직 찾지 못했습니다."} />
+                <EmptyLine text={en ? "None that directly matches yet." : "직접 맞물린 연구글 없음"} />
               ) : (
                 <div className="mt-1.5 space-y-2">
                   {sheet.research.map((ev) => (
