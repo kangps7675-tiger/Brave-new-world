@@ -7,6 +7,8 @@
  *  1. 범용 낱말은 세지 않는다. `military`·`security`·`report`·`statement`처럼 어느 사건 기사에나
  *     나오는 말만 겹치는 글은 같은 사안을 다룬 것이 아니다.
  *  2. 지명·인물·기관·구체적 사안 낱말(핵심어)이 MIN_SHARED_CORE_TERMS개 이상 겹쳐야 한다.
+ *     기준 글에 핵심어가 모자라도 MIN_SHARED_CORE_FLOOR 아래로는 내리지 않는다 — 번역문만 있는
+ *     짧은 속보에서 영어 낱말 하나만 겹쳐도 붙던 구멍을 막는다.
  *  3. 지역·주체가 다른 전선을 가리키면 낱말이 겹쳐도 붙이지 않는다
  *     (예멘·이란·호르무즈 ≠ 우크라이나·러시아, 대만·중국 ≠ 한반도·북한).
  *  4. 사건 시각 앞뒤 MATCH_WINDOW_DAYS일 밖의 자료는 붙이지 않는다. 다만 조약·관보처럼
@@ -18,6 +20,13 @@
 
 /** 같은 사안으로 보려면 핵심어가 이만큼은 겹쳐야 한다 */
 export const MIN_SHARED_CORE_TERMS = 3;
+
+/**
+ * 기준 글에 핵심어가 모자라도 이 아래로는 낮추지 않는다.
+ * 예전에는 기준 글의 핵심어가 1개면 필요한 겹침도 1개가 되어, 영어 낱말 하나(iran)만 겹쳐도
+ * 모든 문서·분석 글이 붙었다. 핵심어가 1개뿐인 글에는 아무것도 붙이지 않는 편이 맞다.
+ */
+export const MIN_SHARED_CORE_FLOOR = 2;
 
 /** 사건 시각 앞뒤 이만큼 안의 자료만 같은 시기로 본다 */
 export const MATCH_WINDOW_DAYS = 30;
@@ -72,11 +81,15 @@ export function sharedCoreTerms(a: string | ReadonlySet<string>, b: string | Rea
 }
 
 /**
- * 기준 글에 있는 핵심어가 3개보다 적으면, 있는 핵심어가 모두 겹쳐야 한다.
+ * 기준 글에 있는 핵심어가 3개보다 적으면, 있는 핵심어가 모두 겹쳐야 한다(최소 둘).
  * 짧은 속보 제목("Strike in Gaza")에는 핵심어가 두 개뿐이라 3개를 요구하면 어떤 문서도 붙지 않는다.
+ * 다만 핵심어가 하나뿐인 글은 어느 문서와도 맞물리지 않는다 — 낱말 하나로 잇는 것은 추측이다.
+ * (기준 글은 번역문만 넘기지 말고 원문 영어 제목·본문까지 넘긴다 — `lib/news/matchText`)
  */
 export function coreOverlapNeeded(text: string | ReadonlySet<string>): number {
-  return Math.min(MIN_SHARED_CORE_TERMS, asTerms(text).size);
+  const size = asTerms(text).size;
+  if (size === 0) return 0;
+  return Math.min(MIN_SHARED_CORE_TERMS, Math.max(MIN_SHARED_CORE_FLOOR, size));
 }
 
 /** 공통 기준을 넘는 핵심어 겹침인가. 범용 낱말뿐인 글은 어떤 자료와도 맞물리지 않는다 */

@@ -311,6 +311,9 @@ describe("하단 뉴스 기사 → 사건 파일 한 건", () => {
     expect(stackTier(it)).toBe("flash");
     expect(it.title).toBe("항구 인근 미사일 타격 보도");
     expect(it.detail).toBe("항만 일대 피격. 사상자 보고는 아직 없음");
+    // 화면은 번역문을 보여 주되, 근거 매칭은 원문 영어로 한다
+    expect(it.titleEn).toBe("Missile strike reported near port");
+    expect(it.detailEn).toBe("Port area hit, no casualty report yet");
     expect(it.sourceLabel).toBe("Reuters");
     expect(it.url).toBe("https://example.com/news/9");
     expect(it.at).toBe(Date.parse("2026-12-07T01:20:00Z"));

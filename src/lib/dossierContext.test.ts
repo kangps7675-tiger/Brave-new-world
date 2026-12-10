@@ -232,4 +232,18 @@ describe("dossierEventText", () => {
     expect(text).toContain("UKMTO advisory");
     expect(text).toContain("카니우");
   });
+
+  it("한국어 화면의 사건도 원문 영어 제목·본문을 함께 담는다 — 번역문만 넘기지 않는다", () => {
+    const item = event({
+      title: "러시아 미사일이 카니우 댐을 때렸다",
+      titleEn: "Russian missiles hit the Kaniv dam",
+      detail: "카니우 수력발전소와 댐 피격",
+      detailEn: "Russian missiles destroyed the Kaniv plant and dam",
+      liveua: undefined,
+    });
+    const text = dossierEventText(item);
+    expect(text).toContain("러시아 미사일이 카니우 댐을 때렸다");
+    expect(text).toContain("Russian missiles hit the Kaniv dam");
+    expect(text).toContain("Russian missiles destroyed the Kaniv plant and dam");
+  });
 });
