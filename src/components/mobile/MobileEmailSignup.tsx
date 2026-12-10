@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { EMAIL_CONSENT } from "@/lib/emailConsent";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { EMAIL_CONSENT, EMAIL_CONSENT_DEEP } from "@/lib/emailConsent";
+import { DEEP_REPORT_CATEGORIES, weekdayLabel } from "@/lib/deepReportCategories";
 import {
   EMAIL_LANGS,
   LANG_NATIVE,
@@ -16,29 +17,50 @@ const INK = "#141310";
 const MUTED = "#5B4F3D";
 const RULE = "#DDD4C3";
 const BODY = "#3A3327";
+const DEEP_CARD = "#F6F0E1";
 
 export type MobileEmailSignupProps = {
   en: boolean;
 };
 
-type Phase = "idle" | "sending" | "sent" | "invalid" | "down" | "consent";
+type Phase =
+  | "idle"
+  | "sending"
+  | "sent"
+  | "sentDeep"
+  | "invalid"
+  | "down"
+  | "consent"
+  | "deepConsent"
+  | "deepCategories";
 
 /**
- * 폰에서 아침 브리핑 메일을 신청하는 칸.
+ * 폰에서 아침 브리핑 메일과 7개 분야 심층 보고서 메일을 신청하는 칸.
  *
  * 랜딩 하단과 같은 `/api/email/subscribe`를 쓴다. 확인 링크를 한 번 눌러야 실제로
  * 발송이 시작되는 이중 동의 방식이라, 신청 직후 화면에서 받은편지함을 확인하라고 알린다.
  * 받을 언어는 접속 국가·화면 언어로 먼저 골라 주고, 원하면 여기서 바꾼다.
+ *
+ * 심층 보고서는 아침 브리핑 신청에 얹는 선택 사항이라 접힌 칸으로 둔다. 접힌 채로도
+ * 아침 브리핑 신청은 그대로 되고, 펴면 분야(요일마다 하나)와 심층 보고서 동의를 받는다.
+ * 심층 보고서는 아직 만드는 중이므로 보내는 중이라고 적지 않고 신청만 받는다.
  */
 export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
   const [consent, setConsent] = useState(false);
+  const [deepConsent, setDeepConsent] = useState(false);
+  const [deepCats, setDeepCats] = useState<string[]>([]);
+  const [deepOpen, setDeepOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [country, setCountry] = useState<string | null>(null);
   const [detected, setDetected] = useState<EmailLang | null>(null);
   const [picked, setPicked] = useState<EmailLang | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
-  const copy = EMAIL_CONSENT[en ? "en" : "ko"];
-  const lang: EmailLang = picked ?? detected ?? (en ? "en" : "ko");
+  const lang = picked ?? detected ?? (en ? "en" : "ko");
+  const langKey = en ? "en" : "ko";
+  const copy = EMAIL_CONSENT[langKey];
+  const deepCopy = EMAIL_CONSENT_DEEP[langKey];
+  const allPicked = deepCats.length === DEEP_REPORT_CATEGORIES.length;
 
   useEffect(() => {
     let alive = true;
@@ -58,14 +80,34 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
     };
   }, []);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    void send(event.currentTarget, false);
+  }
+
+  /** 심층 보고서 신청 — 아침 브리핑과 같은 확인 메일로 마무리한다 */
+  function onDeepRequest() {
+    const form = formRef.current;
+    if (!form || !form.reportValidity()) return;
+    void send(form, true);
+  }
+
+  async function send(form: HTMLFormElement, deepReport: boolean) {
     if (phase === "sending") return;
     if (!consent) {
       setPhase("consent");
       return;
     }
-    const form = event.currentTarget;
+    if (deepReport && deepCats.length === 0) {
+      setDeepOpen(true);
+      setPhase("deepCategories");
+      return;
+    }
+    if (deepReport && !deepConsent) {
+      setDeepOpen(true);
+      setPhase("deepConsent");
+      return;
+    }
     const data = new FormData(form);
     haptic("tap");
     setPhase("sending");
@@ -79,15 +121,24 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           country: country ?? undefined,
           company: String(data.get("company") ?? ""),
           consent: true,
+          deepReport,
+          deepCategories: deepReport ? deepCats : [],
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (json.error === "consent_required") return setPhase("consent");
       if (res.status === 400 || json.error === "invalid email") return setPhase("invalid");
       if (!res.ok || json.ok === false) return setPhase("down");
-      setPhase("sent");
-      form.reset();
-      setConsent(false);
+      if (deepReport) {
+        setPhase("sentDeep");
+        setDeepCats([]);
+        setDeepConsent(false);
+        setConsent(false);
+      } else {
+        setPhase("sent");
+        form.reset();
+        setConsent(false);
+      }
     } catch {
       setPhase("down");
     }
@@ -109,7 +160,7 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           : "매일 아침 7시, 전선별 새 소식과 공식 문서 원문을 고른 언어로 한 통에 보내 드립니다."}
       </p>
 
-      <form onSubmit={onSubmit} className="mt-2 flex flex-col gap-1.5">
+      <form ref={formRef} onSubmit={onSubmit} className="mt-2 flex flex-col gap-1.5">
         {country ? (
           <p className="text-micro" style={{ color: MUTED }}>
             {en
@@ -186,6 +237,115 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           </ul>
         </details>
 
+        <details
+          open={deepOpen}
+          onToggle={(e) => setDeepOpen(e.currentTarget.open)}
+          className="mt-1 rounded-sm border"
+          style={{ borderColor: RULE, background: DEEP_CARD }}
+          data-mobile-deep-report
+        >
+          <summary className="cursor-pointer select-none px-2 py-2">
+            <span className="block text-caption font-bold" style={{ color: INK }}>
+              {en ? "In-depth report emails too" : "심층 보고서 메일도 받기"}
+            </span>
+            <span className="mt-0.5 block text-micro leading-snug" style={{ color: MUTED }}>
+              {en
+                ? "7 topics, one per weekday — one email on the weekday of each topic you pick. Sign-ups open; not being sent yet."
+                : "분야 7개, 요일마다 하나 — 고른 분야의 요일에만 한 통. 신청만 받고 있고, 아직 보내지는 않습니다."}
+            </span>
+          </summary>
+
+          <div className="px-2 pb-2">
+            <p className="text-micro leading-relaxed" style={{ color: BODY }}>
+              {en
+                ? "Long-form reports on one topic, written as prose with sources quoted and footnoted. One topic is a weekly email; all seven is one a day. Still in preparation: request now and they will go to this address once sending starts. The free scope is not decided yet."
+                : "한 주제를 글로 깊이 풀고 근거를 원문 인용과 주석으로 단 보고서입니다. 하나만 고르면 주 1통, 일곱 개를 다 고르면 매일 한 통이 옵니다. 지금은 만드는 중이라, 신청해 두시면 발송이 시작될 때 이 주소로 보냅니다. 무료 범위는 아직 정하지 않았습니다."}
+            </p>
+
+            <fieldset className="mt-2 flex flex-col gap-1 border-0 p-0">
+              <legend className="p-0 text-micro font-bold" style={{ color: INK }}>
+                {en ? "Topics (one per weekday)" : "받을 분야 (요일마다 하나)"}
+              </legend>
+              {DEEP_REPORT_CATEGORIES.map((c) => {
+                const on = deepCats.includes(c.id);
+                return (
+                  <label
+                    key={c.id}
+                    className="flex items-center gap-1.5 text-meta leading-snug"
+                    style={{ color: INK }}
+                    data-mobile-deep-category={c.id}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => {
+                        setDeepCats(on ? deepCats.filter((id) => id !== c.id) : [...deepCats, c.id]);
+                        if (phase === "deepCategories") setPhase("idle");
+                      }}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    <span className="w-5 shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
+                      {weekdayLabel(c.weekday, langKey)}
+                    </span>
+                    <span>{en ? c.en : c.ko}</span>
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setDeepCats(allPicked ? [] : DEEP_REPORT_CATEGORIES.map((c) => c.id));
+                  if (phase === "deepCategories") setPhase("idle");
+                }}
+                className="mt-0.5 self-start text-micro underline underline-offset-2"
+                style={{ color: MUTED }}
+              >
+                {allPicked
+                  ? en
+                    ? "Clear all topics"
+                    : "전체 해제"
+                  : en
+                    ? "Select all seven (one a day)"
+                    : "일곱 개 다 고르기 (매일 한 통)"}
+              </button>
+            </fieldset>
+
+            <label className="mt-2 flex items-start gap-1.5 text-micro leading-snug" style={{ color: BODY }}>
+              <input
+                type="checkbox"
+                checked={deepConsent}
+                onChange={(e) => {
+                  setDeepConsent(e.target.checked);
+                  if (phase === "deepConsent") setPhase("idle");
+                }}
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+              />
+              <span>{deepCopy.label}</span>
+            </label>
+            <details className="mt-1 text-micro" style={{ color: MUTED }}>
+              <summary className="cursor-pointer select-none">
+                {en ? "What this consent covers" : "심층 보고서 동의 내용"}
+              </summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 leading-relaxed">
+                {deepCopy.items.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </details>
+
+            <button
+              type="button"
+              onClick={onDeepRequest}
+              disabled={phase === "sending"}
+              className="mt-2 w-full rounded-sm border py-1.5 text-caption font-bold disabled:opacity-60"
+              style={{ borderColor: INK, background: "transparent", color: INK }}
+              data-mobile-deep-submit
+            >
+              {en ? "Request in-depth reports too" : "심층 보고서도 함께 신청"}
+            </button>
+          </div>
+        </details>
+
         <button
           type="submit"
           disabled={phase === "sending"}
@@ -210,7 +370,24 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
                 : "받은편지함에서 확인 링크를 눌러 주세요. 이미 신청하셨다면 메일이 다시 가지 않습니다."}
             </span>
           ) : null}
+          {phase === "sentDeep" ? (
+            <span style={{ color: "#1F4630" }}>
+              {en
+                ? "Open the confirmation link in your inbox to finish both the morning briefing and the report request. Reports are still in preparation, so nothing is sent yet."
+                : "받은편지함의 확인 링크를 누르면 아침 브리핑과 심층 보고서 신청이 함께 끝납니다. 심층 보고서는 준비 중이라 아직 보내지 않습니다."}
+            </span>
+          ) : null}
           {phase === "consent" ? <span style={{ color: "#8A2F2A" }}>{copy.required}</span> : null}
+          {phase === "deepCategories" ? (
+            <span style={{ color: "#8A2F2A" }}>
+              {en ? "Pick at least one topic for the in-depth reports." : "심층 보고서로 받을 분야를 하나 이상 골라 주세요."}
+            </span>
+          ) : null}
+          {phase === "deepConsent" ? (
+            <span style={{ color: "#8A2F2A" }}>
+              {en ? "Please tick the in-depth report consent box." : "심층 보고서 신청에 동의해 주세요."}
+            </span>
+          ) : null}
           {phase === "invalid" ? (
             <span style={{ color: "#8A2F2A" }}>
               {en ? "Check the email address and try again." : "메일 주소를 다시 확인해 주세요."}

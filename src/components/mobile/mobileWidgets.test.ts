@@ -5,6 +5,8 @@ import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
 import { MobilePredictCard } from "@/components/mobile/MobilePredictCard";
 import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
 import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
+import { MobileMoreTab } from "@/components/mobile/MobileMoreTab";
+import { DEEP_REPORT_CATEGORIES } from "@/lib/deepReportCategories";
 import type { MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 
 const row: MobileFeedRow = {
@@ -52,5 +54,50 @@ describe("모바일 위젯 렌더 스모크", () => {
   it("메일 신청 칸", () => {
     const html = renderToString(createElement(MobileEmailSignup, { en: false }));
     expect(html).toContain("아침 브리핑 메일");
+    expect(html).toContain("data-mobile-email-submit");
+  });
+
+  it("메일 신청 칸 — 심층 보고서 신청은 접힌 채로 7개 분야를 모두 담는다", () => {
+    const html = renderToString(createElement(MobileEmailSignup, { en: false }));
+    expect(html).toContain("data-mobile-deep-report");
+    expect(html).toContain("심층 보고서 메일도 받기");
+    expect(html).toContain("받을 분야 (요일마다 하나)");
+    expect(html).toContain("심층 보고서도 함께 신청");
+    expect(html).toContain("data-mobile-deep-submit");
+    // 접힌 상태로 시작한다 — 아침 브리핑만 신청하는 사람의 화면을 가리지 않게
+    expect(html).not.toMatch(/<details[^>]*\sopen/);
+    for (const c of DEEP_REPORT_CATEGORIES) {
+      expect(html).toContain(`data-mobile-deep-category="${c.id}"`);
+      expect(html).toContain(c.ko);
+    }
+    expect(html).toContain("일곱 개 다 고르기 (매일 한 통)");
+  });
+
+  it("메일 신청 칸 — 영어 화면도 같은 7개 분야를 영어로 보여 준다", () => {
+    const html = renderToString(createElement(MobileEmailSignup, { en: true }));
+    expect(html).toContain("In-depth report emails too");
+    expect(html).toContain("Topics (one per weekday)");
+    expect(html).toContain("Request in-depth reports too");
+    expect(html).toContain("Select all seven (one a day)");
+    for (const c of DEEP_REPORT_CATEGORIES) {
+      expect(html).toContain(c.en.replace(/&/g, "&amp;"));
+    }
+    expect(html).toContain(">Mon<");
+    expect(html).toContain(">Sun<");
+  });
+
+  it("더보기 탭은 메일 신청과 심층 보고서 신청을 함께 보여 준다", () => {
+    const html = renderToString(
+      createElement(MobileMoreTab, {
+        en: false,
+        docs: [],
+        onOpenSub: () => {},
+        onLanguageToggle: () => {},
+        hasWarFlows: false,
+      }),
+    );
+    expect(html).toContain("data-mobile-email-signup");
+    expect(html).toContain("data-mobile-deep-report");
+    expect(html).toContain("최근 이틀 안에 새로 올라온 공식 문서나 성명이 없습니다.");
   });
 });
