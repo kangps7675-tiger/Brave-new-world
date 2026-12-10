@@ -250,16 +250,16 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
             </span>
             <span className="mt-0.5 block text-micro leading-snug" style={{ color: MUTED }}>
               {en
-                ? "7 topics, one per weekday — one email on the weekday of each topic you pick. Sign-ups open; not being sent yet."
-                : "분야 7개, 요일마다 하나 — 고른 분야의 요일에만 한 통. 신청만 받고 있고, 아직 보내지는 않습니다."}
+                ? "7 topics, one per weekday — one email on the weekday of each topic you pick. Press the confirmation link and what you picked is sent right away."
+                : "분야 7개, 요일마다 하나 — 고른 분야의 요일에 한 통. 확인 링크를 누르면 고른 분야를 바로 보내 드립니다."}
             </span>
           </summary>
 
           <div className="px-2 pb-2">
             <p className="text-micro leading-relaxed" style={{ color: BODY }}>
               {en
-                ? "Long-form reports on one topic, written as prose with sources quoted and footnoted. One topic is a weekly email; all seven is one a day. Still in preparation: request now and they will go to this address once sending starts. The free scope is not decided yet."
-                : "한 주제를 글로 깊이 풀고 근거를 원문 인용과 주석으로 단 보고서입니다. 하나만 고르면 주 1통, 일곱 개를 다 고르면 매일 한 통이 옵니다. 지금은 만드는 중이라, 신청해 두시면 발송이 시작될 때 이 주소로 보냅니다. 무료 범위는 아직 정하지 않았습니다."}
+                ? "Long-form reports on one topic, written as prose with sources quoted and footnoted. One topic is a weekly email; all seven is one a day. After you confirm, every topic you picked is sent once, then the weekday schedule takes over. The free scope is not decided yet."
+                : "한 주제를 글로 깊이 풀고 근거를 원문 인용과 주석으로 단 보고서입니다. 하나만 고르면 주 1통, 일곱 개를 다 고르면 매일 한 통이 옵니다. 확인 링크를 누르면 고르신 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 요일 일정을 따릅니다. 무료 범위는 아직 정하지 않았습니다."}
             </p>
 
             <fieldset className="mt-2 flex flex-col gap-1 border-0 p-0">
@@ -373,8 +373,8 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           {phase === "sentDeep" ? (
             <span style={{ color: "#1F4630" }}>
               {en
-                ? "Open the confirmation link in your inbox to finish both the morning briefing and the report request. Reports are still in preparation, so nothing is sent yet."
-                : "받은편지함의 확인 링크를 누르면 아침 브리핑과 심층 보고서 신청이 함께 끝납니다. 심층 보고서는 준비 중이라 아직 보내지 않습니다."}
+                ? "Open the confirmation link in your inbox and both the briefing and one report per topic you picked arrive right away; after that the weekday schedule takes over."
+                : "받은편지함의 확인 링크를 누르면 아침 브리핑과 고르신 심층 보고서가 한 통씩 바로 도착하고, 그 뒤로는 정해진 요일 일정으로 이어집니다."}
             </span>
           ) : null}
           {phase === "consent" ? <span style={{ color: "#8A2F2A" }}>{copy.required}</span> : null}

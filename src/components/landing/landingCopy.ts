@@ -45,10 +45,10 @@ export function landingCopy(lang: LabelLanguage) {
     ),
     heroRead: t("화면 읽는 법 먼저 보기", "How to read the screen"),
     heroDeep: t("심층 보고서 받아 보기", "Get in-depth reports"),
-    heroDeepTag: t("신청 접수 중", "Sign-ups open"),
+    heroDeepTag: t("확인하면 바로", "Sent on confirm"),
     heroDeepNote: t(
-      "한 주제를 줄글로 깊이 풀어 쓴 보고서입니다. 아래에서 신청하면 메일로 보내 드려요.",
-      "One topic, written out in depth. Sign up below and we’ll email it to you.",
+      "한 주제를 줄글로 깊이 풀어 쓴 보고서입니다. 확인을 누르면 고르신 분야를 바로 보내 드려요.",
+      "One topic, written out in depth. Confirm and we email what you picked right away.",
     ),
     heroBeta: t("베타 기간에는 가입 없이 바로 볼 수 있어요.", "During beta you can look without signing up."),
     threatEyebrow: t("지금 확인할 수 있는 것", "What the desk can check right now"),
@@ -104,7 +104,7 @@ export function landingCopy(lang: LabelLanguage) {
     frontEyebrow: t("이메일 브리핑 예시", "Email briefing example"),
     frontTitle: t("결론부터, 그 아래에 사진과 근거.", "The bottom line first, then photos and evidence."),
     frontLead: t(
-      "맨 위 한 줄 결론과 분야별 책갈피, 분야마다 대표 사진과 기사 링크 카드, 한국에 미치는 영향, 그리고 눌러서 확인할 수 있는 근거 순서입니다. 아래는 짜임을 보여 드리려고 만든 가상의 예시 화면이에요. 메일 발송은 준비 중입니다.",
+      "맨 위 한 줄 결론과 분야별 책갈피, 분야마다 대표 사진과 기사 링크 카드, 한국에 미치는 영향, 그리고 눌러서 확인할 수 있는 근거 순서입니다. 아래는 짜임을 보여 드리려고 만든 가상의 예시 화면이에요. 메일은 확인을 누르면 바로, 그 뒤로는 매일 아침 7시에 갑니다.",
       "A one-line bottom line and section bookmarks, then a photo and article link cards per section, what it means for Korea, and evidence you can open. Below is an invented example screen made to show the layout. Sending the email is in preparation.",
     ),
     readEyebrow: t("화면 읽는 법", "How to read the screen"),

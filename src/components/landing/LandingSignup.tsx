@@ -191,13 +191,13 @@ export function LandingSignup() {
       <div id="deep-report" className="flex scroll-mt-24 flex-col gap-2 rounded-lg border border-[#f5c451]/30 bg-[#f5c451]/[0.04] p-4" data-deep-report-signup>
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="m-0 text-[16px] font-semibold text-white">{pick(lang, "심층 보고서도 받아 보기", "Also get in-depth reports")}</h4>
-          <span className="rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-micro font-semibold text-[#f5c451]">{pick(lang, "신청 접수 중", "Sign-ups open")}</span>
+          <span className="rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-micro font-semibold text-[#f5c451]">{pick(lang, "확인하면 바로", "Sent on confirm")}</span>
         </div>
         <p className="m-0 text-caption leading-relaxed text-[#a3b3bf]">
           {pick(
             lang,
-            "한 주제를 줄글로 깊이 풀고, 근거를 인용과 주석으로 달아 보내는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에만 한 통이 옵니다. 하나만 고르면 주 1통, 일곱 개를 다 고르면 매일 한 통입니다. 매일 아침 브리핑에 더해 신청한 분께만 보내고, 아직 만들어 보내는 중이 아니라 신청해 두시면 발송이 시작될 때 이 주소로 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
-            "Long-form reports on one topic, written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get a report only on the weekdays of the topics you pick: one topic is weekly, all seven is daily. Sent only to people who request them, on top of the morning briefing. Not being sent yet; if you request now, they will go to this address once sending starts. The free scope is not decided.",
+            "한 주제를 줄글로 깊이 풀고, 근거를 인용과 주석으로 달아 보내는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에 한 통이 옵니다. 확인 링크를 누르면 고르신 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 이 요일 일정으로 이어집니다. 매일 아침 브리핑에 더해 신청한 분께만 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
+            "Long-form reports on one topic, written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get one report on the weekday of each topic you pick. Right after you press the confirmation link, every topic you picked is sent once; after that the weekday schedule takes over. Sent only to people who request them, on top of the morning briefing. The free scope is not decided.",
           )}
         </p>
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
@@ -281,8 +281,8 @@ export function LandingSignup() {
           <span className="text-[#5eead4]">
             {pick(
               lang,
-              "받은편지함의 확인 링크를 누르면 매일 아침 브리핑과 심층 보고서 신청이 함께 끝납니다. 심층 보고서는 준비 중이라 아직 발송되지 않아요. 이미 구독 중이셨다면 심층 보고서 확인 메일이 따로 갑니다.",
-              "Open the confirmation link in your inbox to finish both the morning briefing and the in-depth report request. Reports are in preparation and are not being sent yet. If you were already subscribed, you will get a separate confirmation for the reports.",
+              "받은편지함의 확인 링크를 누르면 아침 브리핑과 고르신 심층 보고서가 한 통씩 바로 도착하고, 그 뒤로는 정해진 요일 일정으로 이어집니다. 이미 구독 중이셨다면 심층 보고서 확인 메일이 따로 갑니다.",
+              "Open the confirmation link in your inbox and both the briefing and one report per topic you picked arrive right away; after that the weekday schedule takes over. If you were already subscribed, you will get a separate confirmation for the reports.",
             )}
           </span>
         )}

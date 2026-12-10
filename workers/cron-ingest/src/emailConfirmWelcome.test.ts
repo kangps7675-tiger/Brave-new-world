@@ -1,0 +1,232 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { confirmEmail, handleEmailRequest, sendConfirmWelcome, subscribeEmail } from "./emailSub";
+
+/**
+ * 확인 직후 1회 발송 — 진짜 SQLite(D1 흉내)에 마이그레이션을 그대로 걸어 본다.
+ * 여기서 보는 것: 확인 한 번에 브리핑 1통 + 고른 분야 1통씩 · 두 번 눌러도 두 통이 되지 않는가 ·
+ * 이미 구독 중이던 사람에게 브리핑을 중복 발송하지 않는가 · 발송이 실패해도 구독은 살아 있는가.
+ */
+
+function makeDb(migrations: string[] = ["0034_email_subscribers", "0046_email_subscriber_country", "0050_email_deep_report", "0051_email_welcome_sent"]) {
+  const sqlite = new DatabaseSync(":memory:");
+  for (const f of migrations) sqlite.exec(readFileSync(`drizzle/${f}.sql`, "utf8"));
+  const db = {
+    prepare(sql: string) {
+      let params: unknown[] = [];
+      const stmt = {
+        bind(...args: unknown[]) {
+          params = args;
+          return stmt;
+        },
+        async run() {
+          const r = sqlite.prepare(sql).run(...(params as never[]));
+          return { meta: { changes: Number(r.changes) } };
+        },
+        async first<T>() {
+          return (sqlite.prepare(sql).get(...(params as never[])) as T) ?? null;
+        },
+        async all<T>() {
+          return { results: sqlite.prepare(sql).all(...(params as never[])) as T[] };
+        },
+      };
+      return stmt;
+    },
+  };
+  return { sqlite, db: db as unknown as D1Database };
+}
+
+const env = (db: D1Database) =>
+  ({ DB: db, RESEND_API_KEY: "k", EMAIL_FROM: "a@b.test", EMAIL_PUBLIC_BASE: "https://w.test" }) as never;
+const req = () => new Request("https://w.test/email/subscribe");
+
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+const feeds = {
+  news: {
+    fetchedAt: new Date().toISOString(),
+    hero: null,
+    verified: [
+      {
+        id: "n1",
+        title: "North Korea uranium enrichment site expands, IAEA says",
+        titleKo: "북한 우라늄 농축 시설 확장, IAEA 밝혀",
+        link: "https://news.test/n1",
+        source: "Reuters",
+        pubDate: ago(2),
+        theater: "korea",
+        trustTier: 1,
+      },
+      {
+        id: "n2",
+        title: "Summit readout issued after talks",
+        titleKo: "정상회담 공동 발표",
+        link: "https://news.test/n2",
+        source: "Reuters",
+        pubDate: ago(3),
+        theater: "china-taiwan",
+        trustTier: 1,
+      },
+    ],
+    stateMedia: [],
+    stats: { total: 2, tier1: 2, tier2: 0, tier3: 0, theaters: {} },
+  },
+  docs: {
+    docs: [
+      {
+        id: "d1",
+        issuerId: "us",
+        kind: "statement",
+        title: "Statement on the DPRK nuclear program",
+        url: "https://docs.test/d1",
+        publishedAt: ago(4),
+        summary: "Denuclearization remains the goal.",
+        tags: "topic:geopolitics",
+        agency: "State Department",
+      },
+    ],
+  },
+};
+
+type Mail = { to: string[]; subject: string; html: string; text: string };
+let mails: Mail[] = [];
+let resendStatus = 200;
+
+beforeEach(() => {
+  mails = [];
+  resendStatus = 200;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: { body?: string }) => {
+      const parsed = new URL(String(url));
+      if (parsed.hostname === "api.resend.com") {
+        if (resendStatus !== 200) return new Response("upstream", { status: resendStatus });
+        mails.push(JSON.parse(String(init?.body)) as Mail);
+        return new Response("{}", { status: 200 });
+      }
+      if (parsed.pathname.includes("official-docs")) return new Response(JSON.stringify(feeds.docs), { status: 200 });
+      if (parsed.pathname.includes("news-stream")) return new Response(JSON.stringify(feeds.news), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
+    }),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function confirmTokenFromLastMail(): string {
+  return mails[mails.length - 1]!.text.match(/token=([a-f0-9]{64})/)![1]!;
+}
+
+const briefingMails = () => mails.filter((m) => m.subject.includes("매일 브리핑"));
+const deepMails = () => mails.filter((m) => m.subject.includes("심층 보고서 —"));
+
+describe("확인 직후 1회 발송", () => {
+  it("확인 한 번에 아침 브리핑 1통과 고른 분야 심층 보고서를 1통씩 보낸다", async () => {
+    const { db, sqlite } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["nuclear", "diplomacy"] }, req());
+    const token = confirmTokenFromLastMail();
+
+    const confirm = await confirmEmail(db, token);
+    expect(confirm).toMatchObject({ state: "confirmed", firstConfirm: true, email: "a@x.test" });
+    const welcome = await sendConfirmWelcome(env(db), confirm);
+
+    expect(welcome.briefing.state).toBe("sent");
+    expect(welcome.deep).toMatchObject({ state: "sent", sent: 2, failed: 0 });
+    expect(briefingMails()).toHaveLength(1);
+    expect(briefingMails()[0]!.to).toEqual(["a@x.test"]);
+    expect(deepMails().map((m) => m.subject)).toEqual([
+      expect.stringContaining("외교·동맹"),
+      expect.stringContaining("핵·군비통제"),
+    ]);
+    // 심층 보고서 한 통은 실제로 받아 온 소식·문서 링크를 싣는다
+    expect(deepMails()[1]!.html).toContain("https://news.test/n1");
+    expect(deepMails()[1]!.html).toContain("https://docs.test/d1");
+
+    const row = sqlite.prepare("SELECT status, welcome_sent_at, deep_welcome_at FROM email_subscribers").get() as Record<string, unknown>;
+    expect(row.status).toBe("active");
+    expect(row.welcome_sent_at).toBeTruthy();
+    expect(row.deep_welcome_at).toBeTruthy();
+  });
+
+  it("확인 링크를 두 번 눌러도 두 통이 되지 않는다", async () => {
+    const { db } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko" }, req());
+    const token = confirmTokenFromLastMail();
+
+    const first = await confirmEmail(db, token);
+    await sendConfirmWelcome(env(db), first);
+    expect(briefingMails()).toHaveLength(1);
+
+    // 두 번째 클릭 — 확인 토큰은 이미 지워졌다
+    const second = await confirmEmail(db, token);
+    expect(second.state).toBe("invalid");
+    await sendConfirmWelcome(env(db), second);
+    expect(briefingMails()).toHaveLength(1);
+  });
+
+  it("같은 확인이 동시에 처리돼도 잠금 때문에 한 통만 나간다", async () => {
+    const { db } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko" }, req());
+    const confirm = await confirmEmail(db, confirmTokenFromLastMail());
+    // 첫 요청과 같은 결과를 두 번 넘긴다(레이스 상황을 흉내)
+    const [a, b] = await Promise.all([sendConfirmWelcome(env(db), confirm), sendConfirmWelcome(env(db), confirm)]);
+    expect([a.briefing.state, b.briefing.state].filter((s) => s === "sent")).toHaveLength(1);
+    expect(briefingMails()).toHaveLength(1);
+  });
+
+  it("이미 구독 중이던 사람이 심층만 더하면 브리핑은 다시 보내지 않는다", async () => {
+    const { db, sqlite } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko" }, req());
+    await confirmEmail(db, confirmTokenFromLastMail());
+    // 실제로는 30분 뒤에 다시 신청한다 — 여기서는 그 잠금만 풒새로 푼다
+    sqlite.prepare("UPDATE email_subscribers SET confirm_sent_at = NULL").run();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["politics"] }, req());
+    const confirm = await confirmEmail(db, confirmTokenFromLastMail());
+    await sendConfirmWelcome(env(db), confirm);
+
+    expect(confirm.firstConfirm).toBe(false);
+    expect(briefingMails()).toHaveLength(0);
+    expect(deepMails()).toHaveLength(1);
+    expect(deepMails()[0]!.subject).toContain("국내정치");
+  });
+
+  it("발송이 실패해도 구독은 active로 남는다", async () => {
+    const { db, sqlite } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["nuclear"] }, req());
+    resendStatus = 500;
+    const confirm = await confirmEmail(db, confirmTokenFromLastMail());
+    const welcome = await sendConfirmWelcome(env(db), confirm);
+
+    expect(welcome.briefing.state).toBe("failed");
+    expect(welcome.deep.state).toBe("failed");
+    const row = sqlite.prepare("SELECT status, welcome_sent_at, deep_welcome_at FROM email_subscribers").get() as Record<string, unknown>;
+    expect(row.status).toBe("active");
+    // 한 통도 못 나갔으니 잠금은 돌려준다 — 「보냈다」로 남기지 않는다
+    expect(row.welcome_sent_at).toBeNull();
+    expect(row.deep_welcome_at).toBeNull();
+  });
+
+  it("0051 이전 DB(칸 없음)라도 확인은 깨지지 않고 발송만 건너뛴다", async () => {
+    const { db, sqlite } = makeDb(["0034_email_subscribers", "0046_email_subscriber_country", "0050_email_deep_report"]);
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko" }, req());
+    const confirm = await confirmEmail(db, confirmTokenFromLastMail());
+    const welcome = await sendConfirmWelcome(env(db), confirm);
+    expect(welcome.briefing).toMatchObject({ state: "skipped", reason: "already-sent" });
+    expect(briefingMails()).toHaveLength(0);
+    const row = sqlite.prepare("SELECT status FROM email_subscribers").get() as Record<string, unknown>;
+    expect(row.status).toBe("active");
+  });
+
+  it("워커의 확인 주소는 결과 쪽지를 그대로 돌려주고, 그 문구가 바로 발송을 안내한다", async () => {
+    const { db } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko" }, req());
+    const token = confirmTokenFromLastMail();
+    const res = await handleEmailRequest(new Request(`https://w.test/email/confirm?token=${token}`), env(db), new URL(`https://w.test/email/confirm?token=${token}`));
+    expect(res?.status).toBe(200);
+    const html = await res!.text();
+    expect(html).toContain("구독이 확인되었습니다");
+    expect(html).toContain("한 통씩 보내 드립니다");
+    expect(briefingMails()).toHaveLength(1);
+  });
+});

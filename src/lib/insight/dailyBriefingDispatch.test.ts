@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   runDailyBriefing,
+  sendWelcomeBriefing,
   type DispatchDb,
   type DispatchStmt,
   type OutgoingMail,
@@ -714,5 +715,66 @@ describe("하루 한 번 발송", () => {
     });
     expect(calls).toHaveLength(0);
     expect(sent[0]!.subject).toContain("Global briefing");
+  });
+});
+
+/**
+ * 확인 직후 한 통 — 같은 재료·같은 렌더러로, 딱 한 사람에게, 그날 정기 발송을 막지 않고 나가야 한다.
+ */
+describe("확인 직후 보내는 아침 브리핑", () => {
+  const recipient = (o: Partial<{ lang: string; country: string }> = {}) => ({
+    email: "new@test.com",
+    lang: "ko",
+    country: "KR",
+    unsubToken: TOKEN_KO,
+    ...o,
+  });
+
+  it("그 사람에게 브리핑 한 통만 보내고, 하루 한 번 잠금은 건드리지 않는다", async () => {
+    const db = new FakeDb([]);
+    const { sent, send } = recorder();
+
+    const result = await sendWelcomeBriefing(baseOptions(db, send, feedFetch(true)), recipient());
+    expect(result.sent).toBe(true);
+    expect(result.mode).toBe("brief");
+    expect(sent).toHaveLength(1);
+    const mail = sent[0]!;
+    expect(mail.to).toBe("new@test.com");
+    expect(mail.subject).toContain("매일 브리핑");
+    expect(mail.headers["List-Unsubscribe"]).toBe(`<https://site.test/email/unsubscribe?token=${TOKEN_KO}>`);
+    // 정기 발송 키(straitdesk-daily-…)와 다르다 — 같은 날 7시 메일을 막지 않는다
+    expect(mail.idempotencyKey.startsWith("straitdesk-welcome-")).toBe(true);
+    expect(db.runs.size).toBe(0);
+  });
+
+  it("한국 판은 한국어, 해외 구독자는 영어 글로벌 판으로 간다", async () => {
+    const db = new FakeDb([]);
+    const { sent, send } = recorder();
+    await sendWelcomeBriefing(baseOptions(db, send, feedFetch(true)), recipient({ email: "us@test.com", lang: "en", country: "US" }));
+    expect(sent[0]!.subject).toContain("Global briefing");
+  });
+
+  it("원천이 죽으면 해상 요약으로 대신한다", async () => {
+    const db = new FakeDb([]);
+    db.quotes = [quoteRow];
+    const { sent, send } = recorder();
+    const result = await sendWelcomeBriefing(baseOptions(db, send, feedFetch(false)), recipient());
+    expect(result.mode).toBe("maritime");
+    expect(result.sent).toBe(true);
+    expect(sent[0]!.html).toContain("전쟁위험 보험료");
+  });
+
+  it("아무것도 못 만들면 빈 메일을 보내지 않고 이유를 돌려준다", async () => {
+    const db = new FakeDb([]);
+    const { sent, send } = recorder();
+    const emptyFeeds = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.includes("official-docs") ? { docs: [] } : { verified: [], stateMedia: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+    const result = await sendWelcomeBriefing(baseOptions(db, send, emptyFeeds), recipient());
+    expect(result.sent).toBe(false);
+    expect(result.reason).toBe("empty");
+    expect(sent).toHaveLength(0);
   });
 });

@@ -10,7 +10,7 @@ import { BRAND_NAME } from "@/lib/brand";
  * 이메일 브리핑 예시 — 실제로 만들어 둔 메일(koreaBriefEmail)과 같은 짜임을 보여 준다.
  * 1층 결론(맨 위 요약 상자와 책갈피) → 2층 본문(분야 대표 사진, 기사 링크 카드, 한국 시사점) → 3층 근거(점선 상자의 출처 카드).
  * 실제 메일이 아니라 우리가 만든 화면이고, 사건·사진 자리도 짜임을 보여 주려는 가상의 예시다(화면에 그렇게 적는다).
- * 메일 발송은 준비 중이다. 이 화면은 발송을 약속하지 않는다.
+ * 메일은 확인을 누르면 바로 한 통, 그 뒤로는 매일 아침 7시에 돈다. 이 화면은 발송 건수·시각을 약속하지 않는다.
  * 스크롤로 지면이 화면에 들어오면 도장이 찍힌다. 자동 재생은 하지 않는다(히어로 지구본과 겹쳐 산만해지지 않게).
  */
 
@@ -194,7 +194,7 @@ export function LandingFrontPage() {
               {pick(lang, "준비 중", "IN PREPARATION")}
             </p>
             <p className="m-0 mt-1 text-caption leading-snug" style={{ color: `${INK}d0` }}>
-              {pick(lang, "이 메일의 발송 · 다음 분기점까지 남은 날 · 시나리오 갈래", "Sending this email · days to the next turning point · scenario branches")}
+              {pick(lang, "다음 분기점까지 남은 날 · 시나리오 갈래", "Days to the next turning point · scenario branches")}
             </p>
           </div>
         </div>
