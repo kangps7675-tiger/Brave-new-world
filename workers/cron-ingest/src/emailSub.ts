@@ -145,18 +145,18 @@ function htmlPage(
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}><a href="${escapeHtml(homeUrl)}" ${a("cta")}>${ko ? "지구본 열기" : "Open the globe"} →</a></td></tr></table>`
     : "";
   const foot = ko
-    ? "conflict-view · 하루 한 번만 보냅니다. 메일 맨 아래 「수신 해지」 한 번으로 언제든 그칠 수 있습니다."
-    : "conflict-view · one email a day. One click on “Unsubscribe” in any email stops it.";
+    ? "CONFLICT-VIEW · 하루 한 번만 보냅니다. 메일 맨 아래 「수신 해지」 한 번으로 언제든 그칠 수 있습니다."
+    : "CONFLICT-VIEW · one email a day. One click on “Unsubscribe” in any email stops it.";
   const html =
     `<!doctype html><html lang="${ko ? "ko" : "en"}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">` +
-    `<meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} · conflict-view</title>` +
+    `<meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} · CONFLICT-VIEW</title>` +
     `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#16140f!important}}</style></head>` +
     `<body style="margin:0;background:${C.page};font-family:${FONT}">` +
     `<main style="max-width:34rem;margin:0 auto;padding:28px 16px 56px">` +
     `<div ${a("frame")}>` +
-    `<div ${a("band")}>conflict-view<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
+    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
     `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1><p ${a("mailLead")}>${escapeHtml(body)}</p>${extraHtml}${home}</div>` +
     `</div><p ${a("foot")}>${escapeHtml(foot)}</p>` +
     `</main></body></html>`;

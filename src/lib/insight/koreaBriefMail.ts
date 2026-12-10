@@ -49,8 +49,8 @@ function subjectOf(brief: KoreaBrief, now: number): string {
   const { news } = countBriefItems(brief);
   const date = koreaDateLabel(now);
   return news > 0
-    ? `[conflict-view] 매일 브리핑 — 새 소식 ${news}건 · ${date}`
-    : `[conflict-view] 매일 브리핑 — 공식 문서 ${brief.diplomacy.docs.length}건 · ${date}`;
+    ? `[CONFLICT-VIEW] 매일 브리핑 — 새 소식 ${news}건 · ${date}`
+    : `[CONFLICT-VIEW] 매일 브리핑 — 공식 문서 ${brief.diplomacy.docs.length}건 · ${date}`;
 }
 
 /** 받은편지함 목록에 뜨는 미리보기 한 줄 */
@@ -77,7 +77,7 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheaderOf(brief))}</div>` +
-    `<div ${a("band")}>conflict-view<span ${a("bandDate")}>매일 아침 브리핑 · ${esc(date)}</span></div>` +
+    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>매일 아침 브리핑 · ${esc(date)}</span></div>` +
     `<div ${a("body")}>${body.html}${extraHtml}` +
     `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
     `<a href="${esc(web)}">웹에서 보기</a> · <a href="${esc(input.unsubscribeUrl)}">수신 해지 (한 번에)</a></p>` +

@@ -147,7 +147,7 @@ export type ResolveHubThumbInput = {
 export function resolveHubThumbSync(input: ResolveHubThumbInput): HubThumbResult {
   const category = classifyThumbCategory(input.title, input.summary ?? "");
   const catUrl = categoryThumbUrl(category);
-  const catCredit = "ConflictView icon";
+  const catCredit = "CONFLICT-VIEW icon";
 
   if (input.preferCategory) {
     return { imageUrl: catUrl, thumbCredit: catCredit, kind: "category" };
@@ -185,7 +185,7 @@ export function resolveHubThumbSync(input: ResolveHubThumbInput): HubThumbResult
     }
     return {
       imageUrl: globeBakeUrl(placeId, input.dataCdn),
-      thumbCredit: "ConflictView globe",
+      thumbCredit: "CONFLICT-VIEW globe",
       kind: "globe",
     };
   }

@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       count: tunnels.length,
       tunnels,
       source: fromD1?.source ?? "seed",
-      attribution: "conflict-view submarine tunnel seed (geopolitical logistics)",
+      attribution: "CONFLICT-VIEW submarine tunnel seed (geopolitical logistics)",
     },
     { headers: TUNNELS_CDN },
   );

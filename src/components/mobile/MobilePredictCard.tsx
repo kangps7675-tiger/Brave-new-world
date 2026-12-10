@@ -153,7 +153,7 @@ export function MobilePredictCard({ en }: MobilePredictCardProps) {
       await shareOrDownloadImageBlob(
         blob,
         `conflict-view-${targetDate}.png`,
-        en ? "My record on conflict-view" : "conflict-view 예측 기록",
+        en ? "My record on CONFLICT-VIEW" : "CONFLICT-VIEW 예측 기록",
         en
           ? `${hitRate != null ? `${hitRate}% hit rate` : "My read"} · ${streak}-day streak`
           : `${hitRate != null ? `적중률 ${hitRate}%` : "오늘의 한 수"} · 연속 ${streak}일`,

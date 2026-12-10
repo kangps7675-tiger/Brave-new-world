@@ -124,7 +124,7 @@ export function UtilityChromeMenu({
   onOpenLayers,
   onOpenSettings,
   onOpenData,
-  siteName = "conflict-view",
+  siteName = "CONFLICT-VIEW",
   menuAlign = "right",
   flat = false,
   onAction,

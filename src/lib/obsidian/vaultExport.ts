@@ -242,7 +242,7 @@ export function exportVaultIndex(dossiers: readonly VaultDossier[]): string {
   const fm = [
     "---",
     'id: "conflict-view"',
-    'title: "conflict-view 원문 금고"',
+    'title: "CONFLICT-VIEW 원문 금고"',
     'type: "index"',
     "tags:",
     `  - ${yamlString("conflict-view")}`,
@@ -251,7 +251,7 @@ export function exportVaultIndex(dossiers: readonly VaultDossier[]): string {
   ];
   const body = [
     "",
-    "# conflict-view 원문 금고",
+    "# CONFLICT-VIEW 원문 금고",
     "",
     "검증에 쓴 사건 파일과 원문 1차 자료를 사람이 읽고 다듬는 곳입니다. 판정 낱말은 화면과 같습니다 — 확인 · 유력 · 자료 없음 · 어긋남.",
     "",

@@ -617,7 +617,7 @@ function renderLocaleBriefMailOnce(
   const base = input.publicBase.replace(/\/+$/, "");
   const web = input.webUrl ?? `${base}/`;
   const date = localeDateLabel(now, plan.lang);
-  const subject = `[conflict-view] ${labels.band} · ${date}`;
+  const subject = `[CONFLICT-VIEW] ${labels.band} · ${date}`;
   const preheader = labels.lead.length > 140 ? `${labels.lead.slice(0, 137)}…` : labels.lead;
 
   const text: string[] = [`${labels.band.toUpperCase()} — ${date}`, "", labels.lead, ""];
@@ -707,7 +707,7 @@ function renderLocaleBriefMailOnce(
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}${dir}>` +
     `<div ${a("pre")}>${esc(preheader)}</div>` +
-    `<div ${a("band")}>conflict-view<span ${a("bandDate")}>${esc(labels.band)} · ${esc(date)}</span></div>` +
+    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${esc(labels.band)} · ${esc(date)}</span></div>` +
     `<div ${a("body")}>${html.join("")}` +
     `<hr ${a("hr")}><p ${a("foot")}><a href="${esc(web)}">${esc(labels.openGlobe)}</a> · <a href="${esc(input.unsubscribeUrl)}">${esc(labels.unsubscribe)}</a></p>` +
     `</div></div></div>`;

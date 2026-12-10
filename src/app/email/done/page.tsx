@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { EmailDoneCopy } from "./EmailDoneCopy";
 
 export const metadata: Metadata = {
-  title: "Email · conflict-view",
+  title: "Email · CONFLICT-VIEW",
   robots: { index: false, follow: false },
 };
 
@@ -27,7 +27,7 @@ export default function EmailDonePage({
           className="flex items-baseline justify-between border-b-2 px-5 pb-2.5 pt-3.5 font-mono text-micro uppercase tracking-[0.22em]"
           style={{ borderColor: INK }}
         >
-          <span>conflict-view</span>
+          <span>CONFLICT-VIEW</span>
           <span className="normal-case tracking-[0.06em]" style={{ color: MUTE }}>
             매일 아침 브리핑
           </span>

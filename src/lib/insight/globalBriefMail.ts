@@ -45,8 +45,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function subjectOf(brief: KoreaBrief, now: number): string {
   const { news, docs } = countGlobalBriefItems(brief);
   const date = globalDateLabel(now);
-  if (news > 0) return `[conflict-view] Global briefing — ${plural(news, "new report")} · ${date}`;
-  return `[conflict-view] Global briefing — ${plural(docs, "document")} · ${date}`;
+  if (news > 0) return `[CONFLICT-VIEW] Global briefing — ${plural(news, "new report")} · ${date}`;
+  return `[CONFLICT-VIEW] Global briefing — ${plural(docs, "document")} · ${date}`;
 }
 
 function preheaderOf(brief: KoreaBrief): string {
@@ -75,7 +75,7 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheaderOf(brief))}</div>` +
-    `<div ${a("band")}>conflict-view<span ${a("bandDate")}>Global briefing · ${esc(date)}</span></div>` +
+    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>Global briefing · ${esc(date)}</span></div>` +
     `<div ${a("body")}>${body.html}${extraHtml}` +
     `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
     `<a href="${esc(web)}">Open the globe</a> · <a href="${esc(input.unsubscribeUrl)}">Unsubscribe (one click)</a></p>` +

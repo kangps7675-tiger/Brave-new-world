@@ -63,7 +63,7 @@ export function generateMetadata({
     "ko",
   );
 
-  const title = `${card.placeLabel} · ${card.modeLabel} — conflict-view`;
+  const title = `${card.placeLabel} · ${card.modeLabel} — CONFLICT-VIEW`;
   const description =
     card.topics.length > 0
       ? `이 장면에서 보던 것 — ${card.topics.join(" · ")}`
