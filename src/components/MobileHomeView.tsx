@@ -20,6 +20,7 @@ import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMor
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
 import { MobilePredictCard } from "@/components/mobile/MobilePredictCard";
+import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { pickTodayCards } from "@/lib/mobileApp/todayCards";
@@ -54,6 +55,11 @@ export type MobileHomeViewProps = {
   /** 지금 탭. 사건 파일의 「지도에서 보기」처럼 밖에서 탭을 바꾼다 */
   tab: MobileAppTab;
   onTabChange: (tab: MobileAppTab) => void;
+  /**
+   * 첫 속보를 아직 못 받았다(`newsStreamPayload === null`).
+   * 이때는 비어 있는 문구 대신 속보를 불러오는 중이라는 안내를 세운다.
+   */
+  loading?: boolean;
 };
 
 /**
@@ -74,6 +80,7 @@ export function MobileHomeView({
   warFlows,
   tab,
   onTabChange,
+  loading = false,
 }: MobileHomeViewProps) {
   const { lang: locale } = useLocale();
   const en = labelLanguage === "en";
@@ -199,8 +206,15 @@ export function MobileHomeView({
       </header>
 
       <div className="relative min-h-0 flex-1">
+        {/*
+         * 사건 칸은 이 상자가 통째로 스크롤된다(2026-12-10).
+         * 예전에는 위쪽 「새 사건 · 오늘 3장 · 예측 카드」를 고정하고 남는 높이만
+         * 피드에 주었는데, 일반 폰 세로 화면에서는 그 남는 높이가 거의 0px로 눌려
+         * 속보 목록이 화면에 드러나지 않았다. 이제 카드와 목록을 한 흐름으로 이어 붙여
+         * 위에서 아래로 자연스럽게 내려간다.
+         */}
         {tab === "events" ? (
-          <div className="flex h-full min-h-0 flex-col" data-mobile-events-tab>
+          <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
             <MobileNewSince items={mapItems} en={en} />
             <MobileTodayCards
               rows={todayRows}
@@ -213,16 +227,19 @@ export function MobileHomeView({
               onOpenMail={() => onTabChange("more")}
             />
             <MobilePredictCard en={en} />
-            <div className="min-h-0 flex-1">
-              {eventFeed ?? (
-                <div className="flex h-full flex-col items-center justify-center gap-1 px-6 text-center">
+            {eventFeed ??
+              (loading ? (
+                <div className="px-3 pt-2.5">
+                  <MobileFeedSkeleton en={en} />
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1 px-6 py-10 text-center">
                   <p className="text-caption font-semibold">{emptyEvents.title}</p>
                   <p className="text-micro leading-relaxed" style={{ color: MUTED }}>
                     {emptyEvents.note}
                   </p>
                 </div>
-              )}
-            </div>
+              ))}
           </div>
         ) : null}
 

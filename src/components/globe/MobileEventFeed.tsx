@@ -22,6 +22,7 @@ import {
 } from "@/lib/mobileFeed/feedModel";
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import { haptic } from "@/lib/mobileApp/haptics";
+import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
 
 const INK = "#141310";
 const MUTED = "#5B4F3D";
@@ -281,6 +282,16 @@ export type MobileEventFeedProps = {
   /** 카드마다 별표(지켜보기)를 얹는다. 없으면 예전과 똑같이 그린다 */
   isWatched?: (id: string) => boolean;
   onToggleWatch?: (id: string) => void;
+  /**
+   * 아직 첫 속보를 받기 전(`newsStreamPayload === null`).
+   * 목록이 비어 있을 때 「아직 사건이 없습니다」 대신 종이 카드 골격을 보여준다.
+   */
+  loading?: boolean;
+  /**
+   * 부모 화면이 이미 세로로 스크롤한다(폰 사건 탭). 안쪽에 스크롤 상자를 또 만들면
+   * 높이가 눌려 목록이 0px가 되므로, 이때는 목록을 자연스러운 길이로 펼친다.
+   */
+  embedded?: boolean;
   className?: string;
 };
 
@@ -307,6 +318,8 @@ export function MobileEventFeed({
   featureFirst = false,
   isWatched,
   onToggleWatch,
+  loading = false,
+  embedded = false,
   className = "",
 }: MobileEventFeedProps) {
   const en = lang === "en";
@@ -356,6 +369,8 @@ export function MobileEventFeed({
   const empty = mobileFeedEmptyText(filter, en);
   const mapLabel = mobileFeedPaneLabel("map", surface, en);
   const overMap = pane === "map" && !mapNode;
+  /** 아직 아무것도 못 받았다 — 빈 목록 문구가 아니라 「불러오는 중」을 세운다 */
+  const showLoading = loading && rows.length === 0;
 
   const chip = (id: MobileFeedFilter, label: string) => {
     const on = filter === id;
@@ -381,12 +396,14 @@ export function MobileEventFeed({
 
   return (
     <section
-      className={`flex h-full min-h-0 flex-col ${overMap ? "pointer-events-none" : ""} ${className}`}
+      className={`flex ${embedded ? "flex-col" : "h-full min-h-0 flex-col"} ${overMap ? "pointer-events-none" : ""} ${className}`}
       style={overMap ? undefined : { background: PAPER, color: INK }}
       aria-label={en ? "Event card feed" : "사건 카드 피드"}
       data-mobile-event-feed
       data-pane={pane}
       data-feed-count={counts.all}
+      data-feed-loading={showLoading ? "1" : undefined}
+      data-feed-scroll={embedded ? "page" : "self"}
     >
       <header
         className="pointer-events-auto shrink-0 border-b px-3 pb-2 pt-2"
@@ -396,7 +413,7 @@ export function MobileEventFeed({
           <p className="min-w-0 truncate text-caption font-semibold">
             {en ? "Event feed" : "사건 피드"}
             <span className="ml-1.5 font-normal tabular-nums" style={{ color: MUTED }}>
-              {counts.all}
+              {showLoading ? "…" : counts.all}
             </span>
           </p>
           <div
@@ -447,8 +464,16 @@ export function MobileEventFeed({
       </header>
 
       {pane === "feed" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5">
-          {shown.length === 0 ? (
+        <div
+          className={
+            embedded
+              ? "px-3 pb-6 pt-2.5"
+              : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5"
+          }
+        >
+          {showLoading ? (
+            <MobileFeedSkeleton en={en} />
+          ) : shown.length === 0 ? (
             <div className="rounded-sm border border-dashed px-3 py-6" style={{ borderColor: RULE }}>
               <p className="text-meta font-semibold">{empty.title}</p>
               <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
@@ -485,11 +510,13 @@ export function MobileEventFeed({
               </ul>
             </>
           )}
-          <p className="mt-2 px-0.5 text-micro leading-relaxed" style={{ color: MUTED }}>
-            {en
-              ? "Badges count independent outlets that reported the event. They do not rule on whether it is true."
-              : "배지는 그 사건을 보도한 독립 매체의 수를 센 것입니다. 사실인지 아닌지를 가린 판정은 아닙니다."}
-          </p>
+          {showLoading ? null : (
+            <p className="mt-2 px-0.5 text-micro leading-relaxed" style={{ color: MUTED }}>
+              {en
+                ? "Badges count independent outlets that reported the event. They do not rule on whether it is true."
+                : "배지는 그 사건을 보도한 독립 매체의 수를 센 것입니다. 사실인지 아닌지를 가린 판정은 아닙니다."}
+            </p>
+          )}
         </div>
       ) : mapNode ? (
         <div className="relative h-[min(58vh,30rem)] w-full">{mapNode}</div>

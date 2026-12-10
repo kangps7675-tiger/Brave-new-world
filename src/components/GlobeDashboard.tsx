@@ -6132,7 +6132,8 @@ export function GlobeDashboard({
   /** 사건 파일의 「지도에서 보기」 — 폰은 지도 탭, 좁은 창은 지구본 칸으로 넘긴다 */
   const goToLocationFromDossier = (item: StackItem) => {
     unifiedFlyTo(item.lat, item.lng, 0.5);
-    if (!isMobileFeedViewport) return;
+    // 폰 여부를 폭과 따로 본다 — 넓은 폰(가로 모드)은 폭이 768px를 넘어도 폰 화면이다
+    if (!isPhoneUi && !isMobileFeedViewport) return;
     setMobileFeedFocusId(item.id);
     setMobileFeedPane("map");
     // 폰: 사건 파일을 접어 두지 않고 닫은 뒤 지도 칸으로 간다. 지도 칸 아래 카드가 같은 사건을 연다.
@@ -6397,13 +6398,17 @@ export function GlobeDashboard({
   /**
    * 모바일 사건 카드 피드 노드 — 폰 첫 화면(MobileHomeView 첫 탭)과 768px 미만 지구본 위가 같은 것을 쓴다.
    * 폰은 3D 지구본을 마운트하지 않는 설계(DESIGN.md 「모바일 전략」)이므로 지도 칸은 2D 위치 지도다.
+   *
+   * 폰 여부는 폭과 따로 본다(2026-12-10). 폰을 가로로 들거나 넓은 폰(768px 이상)은
+   * `isPhoneUi`는 참인데 `isMobileFeedViewport`는 거짓이다. 그때도 노드를 만든다.
    */
+  const mobileFeedLoading = newsStreamPayload === null;
   const mobileFeedFocus =
     liveDeskItems.find((i) => i.id === mobileFeedFocusId) ??
     liveDeskItems.find((i) => Number.isFinite(i.lat) && Number.isFinite(i.lng)) ??
     liveDeskItems[0] ??
     null;
-  const mobileEventFeedNode = isMobileFeedViewport ? (
+  const mobileEventFeedNode = isPhoneUi || isMobileFeedViewport ? (
     <MobileEventFeed
       lang={labelLanguage}
       items={liveDeskItems}
@@ -6433,6 +6438,8 @@ export function GlobeDashboard({
         ) : null
       }
       onOpen={openMobileFeedItem}
+      loading={mobileFeedLoading}
+      embedded={isPhoneUi}
       className={isPhoneUi ? "" : undefined}
     />
   ) : null;
@@ -6718,6 +6725,7 @@ export function GlobeDashboard({
               focusCaseId={mobileFeedFocusId}
               onOpenCase={openMobileFeedItem}
               newsPool={deskNewsPool}
+              loading={mobileFeedLoading}
               warFlows={
                 viewerMode === "conflict" ? (
                   <>
