@@ -37,6 +37,33 @@ describe("모바일 위젯 렌더 스모크", () => {
       }),
     );
     expect(html).toContain("오늘 핵심 3장");
+    // 확인 상태를 푸는 학습 힌트 — 카드가 들고 온 매체 수만 말한다
+    expect(html).toContain("왜 이 상태인가요?");
+    expect(html).toContain("서로 다른 매체 2곳이 같은 일을 따로 보도했어요.");
+    // 학습 진도 줄과 학습 완료 버튼
+    expect(html).toContain("data-mobile-today-progress");
+    expect(html).toContain("오늘 핵심 1장 중 0장 읽음");
+    expect(html).toContain("data-mobile-today-learn");
+    expect(html).toContain("학습 완료");
+  });
+
+  it("오늘 3장 — 영어로도 같은 자리에 같은 설명이 붙는다", () => {
+    const html = renderToString(
+      createElement(MobileTodayCards, {
+        rows: [row],
+        en: true,
+        onOpen: () => {},
+        watch: {},
+        onToggleWatch: () => {},
+        changes: [],
+        onAcknowledge: () => {},
+        onOpenMail: () => {},
+      }),
+    );
+    expect(html).toContain("Why this status?");
+    expect(html).toContain("2 different outlets each reported it.");
+    expect(html).toContain("0 of 1 cards read today");
+    expect(html).toContain("Mark learned");
   });
 
   it("예측 카드는 물음이 없으면 아무것도 그리지 않는다", () => {
