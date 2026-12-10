@@ -26,6 +26,8 @@ type SubscribeBody = {
   company?: unknown;
   consent?: unknown;
   deepReport?: unknown;
+  /** false + deepReport: true 면 심층 보고서만 신청한다 */
+  daily?: unknown;
   deepCategories?: unknown;
 };
 
@@ -63,6 +65,7 @@ export async function POST(request: Request) {
         country: geo.country ?? "",
         consent: true,
         deepReport: body.deepReport === true,
+        daily: body.daily === false ? false : undefined,
         deepCategories: normalizeDeepCategories(body.deepCategories),
       }),
       signal: AbortSignal.timeout(10000),

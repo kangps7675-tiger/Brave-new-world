@@ -203,14 +203,20 @@ export function digestWindow(now: number): { startMs: number; endMs: number; dat
   };
 }
 
-/** 확인·해지 링크. publicBase는 사이트 또는 워커 주소 (끝 슬래시 무관). */
+/**
+ * 확인·해지 링크. publicBase는 사이트 또는 워커 주소 (끝 슬래시 무관).
+ * extra는 확인 링크에 함께 실을 값이다. 이미 심층 보고서를 받는 사람이 분야를 다시 고르면
+ * 그 분야를 열쇠와 함께 보내고, 확인을 누를 때 바뀐다.
+ */
 export function emailActionUrl(
   publicBase: string,
   action: "confirm" | "unsubscribe",
   token: string,
+  extra?: Record<string, string>,
 ): string {
   const url = new URL(`/email/${action}`, publicBase);
   url.searchParams.set("token", token);
+  for (const [key, value] of Object.entries(extra ?? {})) url.searchParams.set(key, value);
   return url.toString();
 }
 

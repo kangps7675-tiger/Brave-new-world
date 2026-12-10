@@ -41,6 +41,18 @@ const COPY: Record<string, { ko: Copy; en: Copy }> = {
       note: "One email a day, no more. One click on “Unsubscribe” at the bottom of any email stops it.",
     },
   },
+  "confirmed-deep": {
+    ko: {
+      title: "심층 보고서 신청이 확인되었습니다",
+      body: "확인해 주신 주소로 고르신 분야의 보고서를 한 통씩 바로 보내 드립니다. 그 뒤로는 고른 분야의 요일마다 한 통씩 갑니다. 모닝 브리핑은 신청하지 않으셨으니 가지 않습니다.",
+      note: "보고서마다 맨 아래에 「심층 보고서만 해지」가 있습니다. 모닝 브리핑은 랜딩에서 따로 신청합니다.",
+    },
+    en: {
+      title: "Your in-depth reports are confirmed",
+      body: "One report per topic you picked is on its way now, and after that one on the weekday of each topic. The morning briefing was not requested, so it does not come.",
+      note: "Every report carries “Unsubscribe from in-depth reports only” at the bottom. The morning briefing is requested separately on the landing page.",
+    },
+  },
   unsubscribed: {
     ko: {
       title: "수신을 해지했습니다",
