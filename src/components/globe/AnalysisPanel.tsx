@@ -536,7 +536,7 @@ export function AnalysisPanel({
           <Metric label="관리 주체" value={area.admin || "N/A"} />
         </section>
         <p className="mt-auto text-xs leading-5 text-slate-500">
-          빗금 박스에 마우스를 올리면 요약을, 클릭하면 이 패널을 볼 수 있습니다. 색·패턴 의미는 지도 하단 범례를 참고하세요.
+          빗금 상자에 마우스를 올리면 요약이 뜨고, 누르면 이 패널이 열립니다. 색과 무늬의 뜻은 지도 아래 범례에 있습니다.
         </p>
       </div>
     );

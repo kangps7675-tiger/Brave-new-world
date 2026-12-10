@@ -190,7 +190,7 @@ export const IMPLICATIONS: Record<BriefSectionId | "diplomacy" | "cross", Implic
     ],
     gain: {
       tag: "판단",
-      text: "전선이 이어지는 동안 유럽 NATO의 재무장 수요가 유지돼, 한국 방산 수주에 우호적인 환경이 이어질 수 있다.",
+      text: "전선이 이어지는 동안 유럽 NATO의 재무장 수요가 유지되면, 한국 방산 수주에도 유리한 편이다.",
       refs: ["industry.defense.sipri.europe_nato", "industry.defense.buyers.poland"],
       confidence: "중간",
     },

@@ -182,7 +182,7 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     titleKo: "다시 보는 법",
     titleEn: "How to revisit",
     bodyKo:
-      "위쪽 「메뉴」 → 도움말에서 이 투어를 다시 시작할 수 있고, 데이터 출처에서 데이터가 어디서 왔는지 확인할 수 있습니다. 「완료」를 누르면 투어가 끝나요 — 같은 브라우저에서는 자동으로 다시 안 뜹니다.",
+      "위쪽 「메뉴」 → 도움말에서 이 투어를 다시 시작할 수 있고, 데이터 출처에서 데이터가 어디서 왔는지 확인할 수 있습니다. 「완료」를 누르면 투어가 끝나요. 같은 브라우저에서는 자동으로 다시 안 뜹니다.",
     bodyEn:
       "Restart from top-left Menu → Help; Sources shows where data comes from. Tap Done to finish — this browser won’t auto-invite again.",
   },

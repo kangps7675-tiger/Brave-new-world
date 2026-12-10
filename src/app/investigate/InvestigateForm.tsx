@@ -181,7 +181,7 @@ export function InvestigateForm() {
             <Link href={GLOBE_ENTER_HREF} className="text-rose-200/80 underline underline-offset-2">
               지구본으로
             </Link>
-            돌아가 사건을 이어서 볼 수 있습니다.
+            돌아가면 사건을 이어서 볼 수 있습니다.
           </>
         )}
       </p>

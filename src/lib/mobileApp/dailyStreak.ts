@@ -244,7 +244,7 @@ export function stampLabel(goalMet: boolean, en: boolean): string {
 
 /** 연속일 옆에 붙는 한 줄 */
 export function streakHint(streak: number, goalMet: boolean, en: boolean): string {
-  if (goalMet) return en ? "One more card tomorrow keeps it." : "내일 한 장이면 이어집니다.";
+  if (goalMet) return en ? "One more card tomorrow keeps it." : "내일 한 장 더 읽으면 이어집니다.";
   if (streak > 0) {
     return en ? `One today makes it ${streak + 1}.` : `오늘 한 건 채우면 ${streak + 1}일이 됩니다.`;
   }

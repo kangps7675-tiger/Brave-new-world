@@ -1,0 +1,56 @@
+# AGENTS.md
+
+이 저장소에서 일하는 AI 에이전트(Claude Code, Codex, Cursor)가 먼저 읽는 작업 지시서.
+도구마다 진입점은 달라도 규칙은 하나다.
+
+## 먼저 읽을 것
+
+- `CLAUDE.md` — 제품 방향, 레이어·패널 추가 기준, 서비스명, 세슘 제거 이력, **AI 문체 방지 규칙**.
+- `.cursor/rules/brand-and-git.mdc` — 브랜드, `dev`/`main` 브랜치 운영.
+- `.cursor/rules/korean-prose.mdc` — 한국어 줄글의 어순·조사·종결 규칙. 단일 소스는 `src/lib/koreanProseRules.ts`.
+- `.cursor/skills/humanizer/SKILL.md` — 유저가 읽는 글을 쓰거나 고칠 때 적용하는 humanizer 절차.
+
+## 프로젝트
+
+conflict-view는 지정학 속보를 지구본에 찍고 소식마다 출처와 확인 상태를 붙이는 Next.js 앱이다.
+`main`은 유저 화면, `dev`는 개발자 화면이다. 사용자에게 보이는 서비스명은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다.
+
+## AI 문체 방지 (상시)
+
+UI 카피, 안내 문구, 브리핑·양피지·심층 보고서, 문서, 커밋 메시지, PR 본문을 쓸 때마다 적용한다. 글을 다 쓴 뒤 아래 목록으로 다시 읽고, 걸린 문장은 고친 뒤에 커밋한다.
+
+쓰지 말 것:
+
+- 번역투 `~를 통해`, `~에 있어서`, `~하는 것이 중요합니다`, 필요 없는 피동(`되어집니다`).
+- `첫째/둘째/셋째` 나열, 항목마다 같은 길이로 끊는 문장, `—`를 기본 연결어로 쓰기(한 문장에 두 번 넘게 금지. 라벨을 가르는 `표시 — 새 탭에서 열기` 꼴은 저장소 기존 방식이라 유지).
+- 과장·홍보성 수식어: `혁신적인`·`압도적인`·`완벽한`·`차세대`·`강력한`, 영어 `delve`·`seamless`·`unlock`·`elevate`·`pivotal`·`landscape`·`testament`·`robust`·`leverage`.
+- `not just X but Y`, `It's not X, it's Y`, 앞 문단을 되풀이하는 마지막 한 문장.
+- UI 슬롭: 보라색 그라데이션, 이모지 도배, 뜻 없는 배지와 광채.
+
+지킬 것:
+
+- 숫자·날짜·출처·판정(`확인`·`유력`·`자료 없음`)·한계 문구는 표현을 다듬어도 값과 뜻을 바꾸지 않는다.
+- 화면 문구는 한 문장에 한 가지만. 어려운 말은 처음 한 번 괄호로 풀어 쓴다.
+- 한국어 조사·종결이 humanizer 규칙과 부딪히면 `koreanProseRules.ts`가 우선이다.
+
+## 검증
+
+커밋 전에 최소한 이만큼은 돌린다.
+
+    npm run lint
+    npm test
+    npx tsc --noEmit --pretty false
+    npm run verify:maplibre
+    npm run verify:ui-tokens
+    npm run verify:product-spec
+    npm run verify:workers-assets
+    npm run verify:security
+
+E2E는 `npm run test:e2e:chromium`. CI(`.github/workflows/ci.yml`)가 같은 명령을 돌리므로 로컬에서 먼저 확인한다.
+화면 문구를 바꿨으면 `src/lib/firstScreen.test.ts`처럼 랜딩 약속과 화면 문구를 맞추는 테스트도 같이 본다.
+
+## 깃
+
+- 브랜치 운영은 `.cursor/rules/brand-and-git.mdc`를 따른다. `dev`는 개발자 화면, `main`은 유저 화면이고, `main`은 사용자가 요청할 때만 움직인다.
+- 커밋 메시지와 PR 본문에도 위 문체 규칙을 적용한다. 무엇을 왜 바꿨는지 두세 줄로 쓴다.
+- 남의 PR이 잡고 있는 파일은 건드리지 않는다. 겹치면 먼저 확인한다.

@@ -223,7 +223,7 @@ export function DailyBriefingChrome({
             </p>
             <p className="mt-1 text-caption text-amber-100/75">
               {ko
-                ? "GTS·위험 순위 카드로 한눈에 정리됩니다."
+                ? "GTS와 위험 순위만 추린 카드 한 장입니다."
                 : "A quick GTS / risk ranking card."}
             </p>
             <div className="mt-2.5 flex gap-2">

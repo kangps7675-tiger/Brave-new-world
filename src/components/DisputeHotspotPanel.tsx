@@ -384,7 +384,7 @@ export function DisputeHotspotPanel({
       <p className="border-t border-rose-200/10 px-3 py-2 text-micro leading-4 text-rose-100/40">
         {en
           ? "Filter by lens and continent. Selecting an episode opens the map sequence and parchment brief."
-          : "렌즈·대륙으로 걸러 보세요. 에피소드를 고르면 맵 연출과 양피지 서술이 이어집니다."}
+          : "렌즈와 대륙으로 걸러 보세요. 에피소드를 고르면 지도가 그 장면으로 움직이고 양피지 설명이 열립니다."}
       </p>
     </aside>
   );

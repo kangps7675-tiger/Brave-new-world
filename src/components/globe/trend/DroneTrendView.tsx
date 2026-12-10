@@ -327,7 +327,7 @@ export function DroneTrendView({ en, data }: { en: boolean; data: DroneTrendPayl
         <p className="px-2 pb-1 text-micro leading-snug text-amber-200/45">
           {en
             ? "2026-11-07 is where the Air Force series ends and mapa.ua takes over, so the height can step there. Both count drones, but not the same way."
-            : "2026년 11월 7일에서 공군 발표가 끝나고 mapa.ua 기록으로 이어집니다. 둘 다 드론을 세지만 기준이 달라 그 지점에서 높이가 달라질 수 있습니다."}
+            : "공군 발표는 2026년 11월 7일까지만 있고, 그 뒤는 mapa.ua 기록입니다. 둘 다 드론을 세지만 기준이 달라 그 지점에서 높이가 달라질 수 있습니다."}
         </p>
       ) : null}
 
