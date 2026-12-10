@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
 import { MobilePredictCard } from "@/components/mobile/MobilePredictCard";
+import { MobileDailyStampCard } from "@/components/mobile/MobileDailyStampCard";
 import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
 import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
 import { MobileMoreTab } from "@/components/mobile/MobileMoreTab";
@@ -66,9 +67,32 @@ describe("모바일 위젯 렌더 스모크", () => {
     expect(html).toContain("Mark learned");
   });
 
-  it("예측 카드는 물음이 없으면 아무것도 그리지 않는다", () => {
+  it("예측 카드 — 물음이 없으면 예측 칸은 빠지고 도장 카드만 남는다", () => {
     const html = renderToString(createElement(MobilePredictCard, { en: false }));
-    expect(html).toBe("");
+    expect(html).not.toContain("오늘의 예측");
+    expect(html).toContain("data-mobile-daily-stamp");
+  });
+
+  it("오늘 학습 도장 — 아직 찍기 전이면 오늘 몫 남음과 웹 안내가 보인다", () => {
+    const html = renderToString(createElement(MobileDailyStampCard, { en: false }));
+    expect(html).toContain("data-mobile-daily-stamp");
+    expect(html).toContain('data-mobile-daily-stamp-done="false"');
+    expect(html).toContain("오늘 몫 남음");
+    expect(html).toContain("한 장만 읽어도 오늘 도장이 찍힙니다.");
+    expect(html).toContain("일 연속");
+    // PC 웹 3D 지구본 후킹과 복사 버튼
+    expect(html).toContain("방금 본 해협·군사 움직임");
+    expect(html).toContain("data-mobile-daily-stamp-copy");
+    expect(html).toContain("PC 웹 주소 복사");
+  });
+
+  it("오늘 학습 도장 — 영어 화면에는 같은 자리에 영어 문구가 온다", () => {
+    const html = renderToString(createElement(MobileDailyStampCard, { en: true }));
+    expect(html).toContain("Not yet today");
+    expect(html).toContain("One card is enough to stamp today.");
+    expect(html).toContain("day streak");
+    expect(html).toContain("Copy PC link");
+    expect(html).not.toContain("오늘 몫 남음");
   });
 
   it("탭 배지", () => {
