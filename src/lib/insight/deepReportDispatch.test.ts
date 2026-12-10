@@ -34,7 +34,7 @@ const payload: NewsStreamPayload = {
   ],
   stateMedia: [],
   stats: { total: 3, tier1: 3, tier2: 0, tier3: 0, theaters: {} },
-} as NewsStreamPayload;
+} as unknown as NewsStreamPayload;
 
 const docsPayload = {
   docs: [

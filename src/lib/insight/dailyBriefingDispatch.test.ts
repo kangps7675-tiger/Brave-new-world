@@ -722,7 +722,7 @@ describe("하루 한 번 발송", () => {
  * 확인 직후 한 통 — 같은 재료·같은 렌더러로, 딱 한 사람에게, 그날 정기 발송을 막지 않고 나가야 한다.
  */
 describe("확인 직후 보내는 아침 브리핑", () => {
-  const recipient = (o: Partial<{ lang: string; country: string }> = {}) => ({
+  const recipient = (o: Partial<{ email: string; lang: string; country: string }> = {}) => ({
     email: "new@test.com",
     lang: "ko",
     country: "KR",
