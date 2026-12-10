@@ -12,6 +12,7 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import { useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
 import { DocBundle } from "@/components/globe/DocBundle";
 import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
+import { MobileDeepReportView } from "@/components/mobile/MobileDeepReportView";
 import { MobileMapTab } from "@/components/mobile/MobileMapTab";
 import { MobileNewSince } from "@/components/mobile/MobileNewSince";
 import { MobileCountryTab } from "@/components/mobile/MobileCountryTab";
@@ -89,8 +90,8 @@ export function MobileHomeView({
   const sceneLanding = usePhoneSceneLanding(true);
   const sharedTension = useWorldTensionSnapshot();
 
-  /** 더보기에서 한 단계 들어간 화면 */
-  const [sub, setSub] = useState<MobileMoreSub | null>(null);
+  /** 더보기에서 한 단계 들어간 화면 — 심층 보고서는 사건 탭에서도 연다 */
+  const [sub, setSub] = useState<MobileMoreSub | "deep-report" | null>(null);
   /** 탭을 옮기면 들어간 화면은 닫는다 */
   useEffect(() => {
     setSub(null);
@@ -226,6 +227,31 @@ export function MobileHomeView({
               onAcknowledge={watchApi.acknowledge}
               onOpenMail={() => onTabChange("more")}
             />
+            {/* 심층 보고서 — 속보를 원문 근거 위에서 읽고 학습하는 화면 (2026-12-10) */}
+            <button
+              type="button"
+              onClick={() => setSub("deep-report")}
+              className="mx-3 mb-2 flex shrink-0 items-baseline gap-2 border px-2.5 py-1.5 text-left"
+              style={{ borderColor: RULE, background: "#FBF6EA" }}
+              data-mobile-deep-report-entry
+            >
+              <span className="shrink-0 font-mono text-micro uppercase tracking-[0.16em]" style={{ color: MUTED }}>
+                DEEP
+              </span>
+              <span className="min-w-0">
+                <span className="block text-caption font-bold" style={{ color: INK }}>
+                  {en ? "Deep report · gazettes and research" : "심층 보고서 · 관보·싱크탱크 근거"}
+                </span>
+                <span className="block text-micro leading-snug" style={{ color: MUTED }}>
+                  {en
+                    ? "Read one matter slowly: conclusions, gaps, the original PDFs."
+                    : "한 사안을 결론·미확인·원문 PDF 순서로 천천히 읽습니다."}
+                </span>
+              </span>
+              <span className="ml-auto shrink-0 text-caption" style={{ color: INK }} aria-hidden>
+                →
+              </span>
+            </button>
             <MobilePredictCard en={en} />
             {eventFeed ??
               (loading ? (
@@ -267,6 +293,15 @@ export function MobileHomeView({
         moreBadge={newDocs.length}
         eventsBadge={watchAlerts.length}
       />
+
+      {sub === "deep-report" ? (
+        <MobileDeepReportView
+          en={en}
+          items={mapItems}
+          newsPool={newsPool}
+          onBack={() => setSub(null)}
+        />
+      ) : null}
 
       {sub === "markets" ? (
         <MobileSubScreen
