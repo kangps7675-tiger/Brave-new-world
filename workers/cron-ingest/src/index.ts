@@ -45,6 +45,11 @@ import { fetchAndUpsertOfficialDocs } from "./officialDocsIngest";
 import { fetchAndUpsertMarineWeather } from "./marineWeather";
 import { videoCaption } from "../../../src/lib/telegramVideo";
 import { EMAIL_DIGEST_CRON, handleEmailRequest, runDailyEmailDigest } from "./emailSub";
+import {
+  DEEP_REPORT_CRON,
+  handleDeepReportRequest,
+  runDeepReportCron,
+} from "./emailDeepReportCron";
 import { fetchAndUpsertReferenceMonitor } from "./referenceMonitor";
 import { fetchAndUpsertMilitaryExercises } from "./exerciseIngest";
 import { maybeLightBaselineBackfill, runBaselineBackfill } from "./baselineBackfill";
@@ -943,6 +948,20 @@ const worker = {
       );
       return;
     }
+    // 요일별 정기 심층 보고서 — 한국시간 07:30(22:30 UTC). 아침 브리핑(07:00)과 30분 떨어뜨린다.
+    if (controller.cron === DEEP_REPORT_CRON) {
+      ctx.waitUntil(
+        runDeepReportCron(env).then(
+          (result) => {
+            if (!result.skipped) console.log(`[deep-report] ${JSON.stringify(result)}`);
+          },
+          (error) => {
+            console.warn("[deep-report]", error instanceof Error ? error.message : error);
+          },
+        ),
+      );
+      return;
+    }
     if (controller.cron === FAST_ALERT_CRON) {
       ctx.waitUntil(runFastAlerts(env));
       return;
@@ -954,6 +973,17 @@ const worker = {
         },
         (error) => {
           console.warn("[email-digest] retry", error instanceof Error ? error.message : error);
+        },
+      ),
+    );
+    // 오늘 07:30 실행이 중간에 끊겼으면 여기서 이어서 한다(끝난 실행은 건너뛴다).
+    ctx.waitUntil(
+      runDeepReportCron(env, { retryOnly: true }).then(
+        (result) => {
+          if (!result.skipped) console.log(`[deep-report] retry ${JSON.stringify(result)}`);
+        },
+        (error) => {
+          console.warn("[deep-report] retry", error instanceof Error ? error.message : error);
         },
       ),
     );
@@ -973,6 +1003,10 @@ const worker = {
   async fetch(request: Request, env: IngestEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
+    // 정기 심층 보고서 수동 트리거 — /email/* 의 404 처리보다 먼저 본다
+    const deepReportResponse = await handleDeepReportRequest(request, env, url);
+    if (deepReportResponse) return deepReportResponse;
+
     const emailResponse = await handleEmailRequest(request, env, url, ctx);
     if (emailResponse) return emailResponse;
 
@@ -980,6 +1014,7 @@ const worker = {
       return Response.json({
         service: "conflict-view-ingest",
         cron: "*/10 * * * *", fastAlertCron: FAST_ALERT_CRON, emailDigestCron: EMAIL_DIGEST_CRON,
+        deepReportCron: DEEP_REPORT_CRON,
         endpoints: {
           health: "GET /health",
           run: "POST /run (Bearer INGEST_CRON_SECRET — required)",
@@ -1007,6 +1042,8 @@ const worker = {
           emailUnsubscribe: "GET or POST /email/unsubscribe?token= (일간 브리핑 열쇠는 일간만, 심층 보고서 열쇠는 심층만 해지)",
           emailDeepPrefs: "GET or POST /email/deep-prefs?token= (심층 보고서 받을 분야)",
           emailDigest: "POST /email/digest (Bearer INGEST_CRON_SECRET; ?force=1 resends today)",
+          emailDeepReport:
+            "POST /email/deep-report (Bearer INGEST_CRON_SECRET; body category?,force?,dryRun? — 오늘 요일 분야의 정기 심층 보고서)",
           droneWar:
             "POST /drone-war?full=1 (Bearer INGEST_CRON_SECRET; 드론 개전일 집계를 D1에 다시 채운다)",
         },

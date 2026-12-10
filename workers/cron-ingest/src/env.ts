@@ -214,6 +214,11 @@ export type IngestEnv = {
   /** "false"/"0"/"off"면 브리핑 본문을 만들지 않고 해상 요약만 보낸다(원천 장애 때의 비상 스위치). */
   EMAIL_BRIEF_ENABLED?: string;
   /**
+   * "false"/"0"/"off"면 요일별 정기 심층 보고서 발송을 멈춘다(신청·해지·확인 직후 1통은 그대로).
+   * 원천이 오래 죽어 있을 때 빈 메일이 나가는 것을 막는 스위치다.
+   */
+  EMAIL_DEEP_REPORT_ENABLED?: string;
+  /**
    * 언어별 브리핑 번역에 쓰는 서버 Anthropic 키 — `npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.ingest.toml`.
    * 비어 있으면 비영어 구독자는 글로벌 영어 판을 그대로 받는다(발송은 그대로 나간다).
    */
