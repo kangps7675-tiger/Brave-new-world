@@ -256,7 +256,7 @@ describe("화면 문구", () => {
 
   it("연속일 안내는 오늘 채우면 몇 일이 되는지 말한다", () => {
     expect(streakHint(3, false, false)).toBe("오늘 한 건 채우면 4일이 됩니다.");
-    expect(streakHint(3, true, false)).toBe("내일 한 장이면 이어집니다.");
+    expect(streakHint(3, true, false)).toBe("내일 한 장 더 읽으면 이어집니다.");
     expect(streakHint(0, false, false)).toBe("오늘 한 장 읽으면 다시 시작합니다.");
     expect(streakHint(3, false, true)).toBe("One today makes it 4.");
   });
