@@ -75,7 +75,7 @@ describe("DroneTrendView", () => {
 
   it("출처가 다른 지점과 자동기록 상태를 밝힌다", () => {
     const html = render(false);
-    expect(html).toContain("11월 7일에서 공군 발표가 끝나고");
+    expect(html).toContain("공군 발표는 2026년 11월 7일까지만 있고");
     expect(html).toContain("시간 자동기록은 아직 켜지지 않았습니다");
     expect(html).toContain("war-tracker.com");
   });
