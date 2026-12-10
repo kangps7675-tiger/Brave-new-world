@@ -194,20 +194,33 @@ describe("보조 페이지도 한국 시사점·나가기로 나간다", () => {
   });
 });
 
-describe("폰 화면도 랜딩으로 나간다", () => {
+describe("폰 화면은 랜딩으로 나가지 않는다", () => {
   const mobileHome = readFileSync("src/components/MobileHomeView.tsx", "utf8");
   const mobileMore = readFileSync("src/components/mobile/MobileMoreTab.tsx", "utf8");
 
-  it("상단 헤더에 나가기 링크를 둔다", () => {
-    expect(mobileHome).toContain("MOBILE_EXIT_LINK");
-    expect(mobileHome).toContain('data-nav-exit="landing"');
-    expect(mobileHome).toContain('data-nav-exit-from="mobile-header"');
-    expect(mobileHome).toContain("← ");
+  it("상단 헤더에서 나가기 링크를 걱어냈다 — 폰의 첫 화면이 곧 앱이다", () => {
+    expect(mobileHome).not.toContain("MOBILE_EXIT_LINK");
+    expect(mobileHome).not.toContain('data-nav-exit="landing"');
+    expect(mobileHome).not.toContain('href="/landing"');
   });
 
-  it("더보기에도 앱 밖으로 나가는 나가기 항목을 따로 둔다", () => {
-    expect(mobileMore).toContain("MOBILE_EXIT_LINK");
-    expect(mobileMore).toContain("data-mobile-exit-section");
-    expect(mobileMore).toContain('data-nav-exit={exit ? "landing" : undefined}');
+  it("더보기에서도 앱 밖으로 나가는 항목을 걱어냈다", () => {
+    expect(mobileMore).not.toContain("MOBILE_EXIT_LINK");
+    expect(mobileMore).not.toContain("data-mobile-exit-section");
+    expect(mobileMore).not.toContain('href="/landing"');
+  });
+
+  it("폰 화면은 여전히 다른 화면 바로가기는 갖고 있다 — 걱어낸 것은 랜딩 한 줄뿐", () => {
+    expect(mobileMore).toContain("MOBILE_MORE_LINKS");
+    expect(mobileMore).toContain("MOBILE_LEADERSHIP_LINK");
+  });
+
+  it("데스크톱 지구본·보조 페이지의 나가기는 그대로 남는다", () => {
+    expect(NAV_EXIT_LINKS.globe.some((link) => link.target === "landing" && link.href === "/landing")).toBe(
+      true,
+    );
+    expect(
+      NAV_EXIT_LINKS.leadership.some((link) => link.target === "landing" && link.href === "/landing"),
+    ).toBe(true);
   });
 });

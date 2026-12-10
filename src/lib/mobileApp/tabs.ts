@@ -5,8 +5,6 @@
  * 여기 한 곳에서 정해 두면, 폰 화면을 고칠 때 문구와 순서가 두 군데로 갈라지지 않는다.
  */
 
-import { LANDING_EXIT_LABEL } from "@/lib/navExits";
-
 /** 사건 · 지도 · 내 나라 · 더보기 */
 export type MobileAppTab = "events" | "map" | "country" | "more";
 
@@ -62,7 +60,7 @@ export function mobileAppTabHint(tab: MobileAppTab, en = false): string {
 
 /** 더보기에서 바로 가는 화면 하나 */
 export type MobileMoreLink = {
-  id: "chokepoints" | "strikes" | "missile" | "investigate" | "leadership" | "landing";
+  id: "chokepoints" | "strikes" | "missile" | "investigate" | "leadership";
   href: string;
   ko: string;
   en: string;
@@ -72,7 +70,9 @@ export type MobileMoreLink = {
 
 /**
  * 더보기 바로가기 — 폰에서 화면을 떠나 그 페이지로 간다.
- * 앱 밖으로 나가는 랜딩은 도구 목록에 섞지 않고 `MOBILE_EXIT_LINK`로 따로 둔다.
+ *
+ * 앱 밖(랜딩)으로 나가는 문은 두지 않는다(2026-12-10) — 폰의 첫 화면이 곧 앱이라
+ * 나갈 곳이 없고, 나가기를 누르면 돌아올 길도 마땅찮았다.
  */
 export const MOBILE_MORE_LINKS: readonly MobileMoreLink[] = [
   {
@@ -110,13 +110,6 @@ export const MOBILE_MORE_LINKS: readonly MobileMoreLink[] = [
 ];
 
 /**
- * 앱 밖으로 나가는 문 — 랜딩(`/landing`).
- *
- * 2026-12-08까지 폰에는 랜딩으로 나가는 길이 더보기의 「소개와 구독」 한 줄뿐이었고,
- * 그 이름도 무엇을 하는지 알기 어렵다는 지적이 있었다. 지구본과 같은 이름(`나가기`)을 쓰고,
- * 상단 헤더와 더보기 양쪽에 둔다.
- */
-/**
  * 폰에서 주요국 조직도로 바로 가는 줄.
  * 다른 화면 목록(`MOBILE_MORE_LINKS`)과 섞지 않고 위에 따로 둔다. 조직도는 문서가 아니라 사람 화면이다.
  */
@@ -127,15 +120,6 @@ export const MOBILE_LEADERSHIP_LINK: MobileMoreLink = {
   en: "Org chart & people",
   koNote: "15개국 안보·외교·정보 수뇌부와 최근 인사 교체",
   enNote: "Security, defense and intelligence leaders in 15 countries, plus recent changes",
-};
-
-export const MOBILE_EXIT_LINK: MobileMoreLink = {
-  id: "landing",
-  href: "/landing",
-  ko: LANDING_EXIT_LABEL.ko,
-  en: LANDING_EXIT_LABEL.en,
-  koNote: "소개와 구독 페이지로 나갑니다",
-  enNote: "Takes you out to the about and subscribe page",
 };
 
 /** 더보기 바로가기의 이름 */

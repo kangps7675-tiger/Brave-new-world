@@ -13,6 +13,7 @@ import {
 import { GlobeLoadingScreen } from "@/components/GlobeLoadingScreen";
 import { LandingCurtain } from "@/components/landing/LandingCurtain";
 import {
+  detectMobileScreen,
   landingCurtainDecision,
   markGlobeVisited,
   type LandingCurtainDecision,
@@ -76,14 +77,17 @@ export function GlobeBootLoader({
    *
    * 공유 링크로 왔으면 막을 건너뛰고 바로 지구본을 보여 준다(`landingCurtainDecision`).
    * 재방문자에게도 막을 띄운다(2026-12-07) — 재접속하면 소개부터 본다.
+   * 모바일(폰·폭 768px 미만)은 첫 화면이 앱 화면(MobileHomeView)이므로 막을 세우지 않는다(2026-12-10).
+   * 폰 여부는 마운트 뒤에만 알 수 있으니 여기(effect)에서 판정해 결정 함수에 넘긴다.
    */
   const [curtainMode, setCurtainMode] = useState<boolean | null>(null);
   const curtainModeRef = useRef(false);
   const [globeBootDone, setGlobeBootDone] = useState(false);
   useEffect(() => {
+    const isMobile = detectMobileScreen();
     const decision: LandingCurtainDecision = needsPickerRef.current
       ? { show: false, reason: "landing-off" }
-      : landingCurtainDecision();
+      : landingCurtainDecision({ isMobile });
     if (decision.reason === "shared-link" || decision.reason === "returning" || decision.reason === "direct-entry") {
       markGlobeVisited();
     }

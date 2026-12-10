@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   GLOBE_VISITED_KEY,
   decideLandingCurtain,
+  detectMobileScreen,
   hasDeepLinkHash,
   hasSharedLinkParams,
   isDeepLinkPath,
@@ -199,6 +201,68 @@ describe("landingCurtainPolicy — 스위치와 /landing", () => {
     expect(
       decideLandingCurtain(firstVisit({ pathname: "/landing", hash: "#faq", returningVisitor: true })).reason,
     ).toBe("landing-page");
+  });
+});
+
+describe("landingCurtainPolicy — 모바일", () => {
+  it("폰·폭 768px 미만에서 평범한 `/`로 오면 막 없이 앱 화면으로 들어간다", () => {
+    expect(decideLandingCurtain(firstVisit({ isMobile: true }))).toEqual({
+      show: false,
+      reason: "mobile",
+    });
+  });
+
+  it("모바일이라도 재방문 표시·쿼리와 무관하게 막을 세우지 않는다", () => {
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, returningVisitor: true })).reason).toBe("mobile");
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, search: "?utm_source=kakao" })).reason).toBe(
+      "mobile",
+    );
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, hash: "#top" })).reason).toBe("mobile");
+  });
+
+  it("데스크톱은 예전 그대로 막을 띄운다 — isMobile을 안 넘기면 폰이 아니다", () => {
+    expect(decideLandingCurtain(firstVisit({ isMobile: false })).reason).toBe("first-visit");
+    expect(decideLandingCurtain(firstVisit()).reason).toBe("first-visit");
+  });
+
+  it("공유·딥링크·지구본 버튼·?landing=0 은 모바일에서도 자기 이유를 남긴다", () => {
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, search: "?enter=1" })).reason).toBe(
+      "direct-entry",
+    );
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, search: "?scene=1&lat=1&lng=2" })).reason).toBe(
+      "shared-link",
+    );
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, search: "?landing=0" })).reason).toBe(
+      "landing-off",
+    );
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, pathname: "/landing" })).reason).toBe(
+      "landing-page",
+    );
+  });
+
+  it("?landing=1 은 모바일에서도 이긴다 — 소개를 다시 열고 싶을 때의 문은 남긴다", () => {
+    expect(decideLandingCurtain(firstVisit({ isMobile: true, search: "?landing=1" }))).toEqual({
+      show: true,
+      reason: "forced",
+    });
+  });
+});
+
+describe("landingCurtainPolicy — 모바일 판정과 화면 연결", () => {
+  it("SSR에서는 모바일로 보지 않는다 (window가 없다)", () => {
+    expect(detectMobileScreen()).toBe(false);
+  });
+
+  it("GlobeBootLoader가 마운트 시 모바일 여부를 판정해 결정 함수에 넘긴다", () => {
+    const boot = readFileSync("src/components/GlobeBootLoader.tsx", "utf8");
+    expect(boot).toContain("detectMobileScreen");
+    expect(boot).toContain("landingCurtainDecision({ isMobile })");
+  });
+
+  it("폰 판정은 isPhoneUi\u00b7모바일 폭(768px 미만) 두 기준을 함께 본다", () => {
+    const policy = readFileSync("src/lib/landingCurtainPolicy.ts", "utf8");
+    expect(policy).toContain("isPhoneDevice");
+    expect(policy).toContain("MOBILE_FEED_QUERY");
   });
 });
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   MOBILE_APP_TABS,
-  MOBILE_EXIT_LINK,
   MOBILE_MORE_LINKS,
   isMobileAppTab,
   mobileAppEmptyText,
@@ -77,15 +76,12 @@ describe("더보기 바로가기", () => {
 });
 
 describe("앱 밖으로 나가는 문", () => {
-  it("랜딩으로 가고 이름은 지구본과 같은 「나가기」다", () => {
-    expect(MOBILE_EXIT_LINK.href).toBe("/landing");
-    expect(mobileMoreLinkLabel(MOBILE_EXIT_LINK, false)).toBe("나가기");
-    expect(mobileMoreLinkLabel(MOBILE_EXIT_LINK, true)).toBe("Exit");
-    expect(mobileMoreLinkNote(MOBILE_EXIT_LINK, false)).toContain("나갑니다");
-  });
-
-  it("다른 화면 바로가기와 같은 목적지를 두 번 그리지 않는다", () => {
-    expect(MOBILE_MORE_LINKS.map((l) => l.href)).not.toContain(MOBILE_EXIT_LINK.href);
+  it("폰 화면에는 랜딩(/landing)으로 나가는 항목을 두지 않는다 — 2026-12-10", () => {
+    const hrefs = [...MOBILE_MORE_LINKS.map((l) => l.href)];
+    expect(hrefs).not.toContain("/landing");
+    for (const link of MOBILE_MORE_LINKS) {
+      expect(link.id).not.toBe("landing");
+    }
   });
 });
 

@@ -14,7 +14,15 @@
  *  - `?enter=1`              → 띄우지 않음 (보조 페이지의 `지구본` 버튼이 다는 표식)
  *  - `/landing`              → 이 판단을 쓰지 않음 (독립 랜딩은 그 자체가 랜딩)
  *  - 공유·딥링크             → 띄우지 않음
+ *  - 모바일(폰·폭 768px 미만) → 띄우지 않음 (2026-12-10) — 모바일 첫 화면은 앱 본 화면이다
  *  - 그 밖의 `/` 방문        → 띄움 (첫 방문이든 재방문이든)
+ *
+ * ── 모바일을 건너뛰는 이유 (2026-12-10 사용자 지시) ────────────────
+ * 데스크톱에서 소개는 지구본 앞에 한 번 서는 관문이지만, 모바일에서는 폰 앱 화면
+ * (`MobileHomeView`)이 곧 첫 화면이다. 소개 막을 세우면 앱이 한 겹 뒤에 숨어
+ * "지구본 보기"를 눌러야 들어가고, 그 뒤로는 랜딩으로 나가는 길마저 없어졌다.
+ * 그래서 폰이거나 폭이 768px 미만이면 막 없이 앱 화면으로 바로 들어간다.
+ * 명시적으로 소개를 다시 열 때의 문(`?landing=1`)은 모바일에서도 그대로 이긴다.
  *
  * 재방문 표시(`GLOBE_VISITED_KEY`)는 지구본에 들어갔다는 기록으로만 남긴다 —
  * 지금은 막 표시를 가르지 않는다(정책 판정에서 빼 둔다).
@@ -23,6 +31,9 @@
  * `landingCurtainDecision()`이 마운트 뒤에 읽고, 그 전에는 아무것도 그리지 않는다
  * (hydration 불일치 없음).
  */
+
+import { isPhoneDevice } from "@/hooks/usePhoneUi";
+import { MOBILE_FEED_QUERY } from "@/hooks/useMobileFeedViewport";
 
 /** 재방문 표시 — 지구본에 한 번 들어간 브라우저. */
 export const GLOBE_VISITED_KEY = "straitdesk-globe-visited-v1";
@@ -54,6 +65,7 @@ export type LandingCurtainReason =
   | "direct-entry"
   | "landing-page"
   | "landing-off"
+  | "mobile"
   | "forced";
 
 export type LandingCurtainDecision = {
@@ -67,6 +79,11 @@ export type LandingCurtainInput = {
   hash: string;
   /** 이 브라우저가 지구본에 들어간 적 있는가 (GLOBE_VISITED_KEY) — 지금은 막 표시를 가르지 않는다 */
   returningVisitor?: boolean;
+  /**
+   * 모바일 화면인가 (폰 기기이거나 폭 768px 미만) — 모바일 첫 화면은 앱 본 화면이라 막을 세우지 않는다.
+   * 판정은 `detectMobileScreen()`이 하고, 화면은 마운트 뒤에 그 값을 넘긴다.
+   */
+  isMobile?: boolean;
 };
 
 /** getItem/setItem만 있으면 된다 — 테스트에서 Map을 감싼 가짜 저장소를 넣는다. */
@@ -158,16 +175,41 @@ export function decideLandingCurtain(input: LandingCurtainInput): LandingCurtain
   if (params?.get("enter") === "1") return { show: false, reason: "direct-entry" };
 
   if (isSharedDeepLink(input)) return { show: false, reason: "shared-link" };
+  // 모바일(폰·폭 768px 미만)은 소개 막 없이 앱 화면으로 바로 들어간다 (2026-12-10).
+  if (input.isMobile) return { show: false, reason: "mobile" };
   // 재방문자에게도 막을 띄운다 (2026-12-07) — 이유만 따로 남기고 표시는 같다.
   if (input.returningVisitor) return { show: true, reason: "returning" };
   return { show: true, reason: "first-visit" };
 }
 
 /**
+ * 모바일 화면인가 — 폰 기기(`isPhoneDevice`)이거나 폭이 768px 미만(`MOBILE_FEED_QUERY`)이면 참.
+ *
+ * 두 신호를 함께 보는 이유: 폰은 가로로 들면 폭이 768px을 넘고(높이로 잡힌다),
+ * 반대로 넓은 폰은 좁은 쪽 폭이 640px을 넘는다. 어느 한 신호만 보면 그 사이가 비어,
+ * 모바일 화면에만 소개 막이 다시 서게 된다. 둘 다 "모바일 UI가 첫 화면인 조건"이다.
+ * SSR에서는 false — 그 프레임에는 막을 그리지 않는다.
+ */
+export function detectMobileScreen(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (isPhoneDevice()) return true;
+    return window.matchMedia(MOBILE_FEED_QUERY).matches;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 현재 화면 기준 결정 — 마운트 뒤(effect 안)에서만 부른다.
  * SSR에서는 false(막 없음) — 그 프레임에는 아무것도 그리지 않으므로 화면 깜빡임이 없다.
+ *
+ * `isMobile`을 넘기면 그 값을 쓴다(화면이 마운트 뒤에 이미 판정해 둔 값).
+ * 넘기지 않으면 여기서 `detectMobileScreen()`으로 읽는다.
  */
-export function landingCurtainDecision(): LandingCurtainDecision {
+export function landingCurtainDecision(
+  options: { isMobile?: boolean } = {},
+): LandingCurtainDecision {
   if (typeof window === "undefined") return { show: false, reason: "first-visit" };
   try {
     return decideLandingCurtain({
@@ -175,6 +217,7 @@ export function landingCurtainDecision(): LandingCurtainDecision {
       search: window.location.search,
       hash: window.location.hash,
       returningVisitor: readGlobeVisited(),
+      isMobile: options.isMobile ?? detectMobileScreen(),
     });
   } catch {
     return { show: true, reason: "first-visit" };

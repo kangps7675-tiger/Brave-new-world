@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { SharedSceneCard } from "@/components/SharedSceneCard";
 import { usePhoneSceneLanding } from "@/hooks/usePhoneSceneLanding";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -27,7 +26,6 @@ import { pickTodayCards } from "@/lib/mobileApp/todayCards";
 import { watchChanges } from "@/lib/mobileApp/watchlist";
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import {
-  MOBILE_EXIT_LINK,
   mobileAppEmptyText,
   mobileAppTabTitle,
   type MobileAppTab,
@@ -186,23 +184,14 @@ export function MobileHomeView({
         <h1 className="min-w-0 truncate text-caption font-bold" style={{ color: INK }}>
           {mobileAppTabTitle(tab, en)}
         </h1>
-        {/* 랜딩으로 나가는 문 — 폰에는 이 길이 아예 없었다(2026-12-08). 탭을 다 돌지 않고도 나간다. */}
-        <Link
-          href={MOBILE_EXIT_LINK.href}
-          data-nav-exit="landing"
-          data-nav-exit-from="mobile-header"
-          className="tap-target ml-auto inline-flex shrink-0 items-center rounded-sm border px-1.5 text-micro font-semibold"
-          style={{ borderColor: INK, color: INK }}
-          aria-label={en ? "Exit to the about page" : "소개 페이지로 나가기"}
-        >
-          <span aria-hidden="true">← </span>
-          {en ? MOBILE_EXIT_LINK.en : MOBILE_EXIT_LINK.ko}
-        </Link>
+        {/* 랜딩으로 나가는 문은 두지 않는다(2026-12-10) — 폰의 첫 화면이 곧 앱이고,
+            나가기를 누르면 돌아올 길도 다시 보게 될 소개도 없다. 앱 안의 다른 화면은
+            더보기 > 다른 화면으로 간다. */}
         <button
           type="button"
           onClick={() => onLabelLanguageChange(en ? "ko" : "en")}
           aria-label={en ? "한국어로 전환" : "Switch to English"}
-          className="tap-target shrink-0 rounded-sm border px-2 text-micro font-semibold"
+          className="tap-target ml-auto shrink-0 rounded-sm border px-2 text-micro font-semibold"
           style={{ borderColor: RULE, color: INK }}
         >
           {en ? "한국어" : "EN"}
