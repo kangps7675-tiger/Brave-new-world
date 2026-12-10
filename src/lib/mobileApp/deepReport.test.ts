@@ -176,6 +176,15 @@ describe("연구기관 글 고르기", () => {
     title: "Shipping insurance after the Hormuz strikes",
   };
 
+  it("번역문에 영어 낱말이 하나만 남은 사건에는 연구기관 글을 붙이지 않는다", () => {
+    const korean = "트럼프 대통령이 이란에 경고했다 Iran";
+    expect(researchForText(korean, [researchItem], { at: item.at })).toHaveLength(0);
+    // 원문 영어 제목·본문을 함께 넘기면 다시 맞물린다
+    expect(
+      researchForText(`${korean} Trump warns Iran as Hormuz tanker strikes push insurance costs`, [researchItem], { at: item.at }),
+    ).toHaveLength(1);
+  });
+
   it("범용 낱말만 겹치는 글은 붙이지 않는다", () => {
     const generic: ResearchItem = {
       ...researchItem,

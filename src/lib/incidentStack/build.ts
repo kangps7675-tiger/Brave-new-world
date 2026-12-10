@@ -24,6 +24,11 @@ export type StackItem = {
   /** epoch ms */
   at: number;
   title: string;
+  /**
+   * 원문(영어) 제목 — 한국어 화면에서도 근거 매칭은 원문으로 한다.
+   * 번역 제목만 있으면 영어 핵심어가 빠져 엉뚱한 문서가 붙거나 아무것도 붙지 않는다(`lib/news/matchText`).
+   */
+  titleEn?: string;
   place: string;
   lat: number;
   lng: number;
@@ -32,6 +37,8 @@ export type StackItem = {
   liveua?: LiveuamapEvent;
   /** source가 ukmto일 때 — 선박명·사건 유형 등 카드 본문 */
   detail?: string | null;
+  /** 원문(영어) 요약·본문 — 매칭용. 화면에는 `detail`을 쓴다 */
+  detailEn?: string;
   /** 사진 찾기·카드 머리글용 (UKMTO) */
   vesselName?: string | null;
   vesselType?: string | null;
@@ -103,16 +110,19 @@ export function stackItemFromNewsItem(
   if (!raw?.trim()) return null;
   const lat = point && Number.isFinite(point.lat) ? (point.lat as number) : Number.NaN;
   const lng = point && Number.isFinite(point.lng) ? (point.lng as number) : Number.NaN;
+  const titleEn = n.title?.trim();
   return {
     id: n.id,
     source: "rss",
     at,
     title: peelUrlsFromText(raw).text || raw,
+    titleEn: titleEn || undefined,
     place: n.theater,
     lat,
     lng,
     sea: seaForPoint(lat, lng),
     detail: (ko ? n.bodyKo?.trim() : "") || n.summary || null,
+    detailEn: n.summary?.trim() || undefined,
     sourceLabel: n.publisher || n.source,
     url: n.link,
     times: { publishedAt: at },
@@ -143,11 +153,13 @@ export function stackItemFromLiveua(ev: LiveuamapEvent, ko: boolean): StackItem 
     source: "liveua",
     at,
     title: peelUrlsFromText(raw).text || raw,
+    titleEn: ev.title?.trim() || undefined,
     place: ev.regionId,
     lat: ev.lat,
     lng: ev.lng,
     sea: seaForPoint(ev.lat, ev.lng),
     liveua: ev,
+    detailEn: ev.body?.trim() || undefined,
     ...liveuaVesselHints(ev, raw),
     times: { publishedAt: at, firstSeenAt: parseTime(ev.seenAt) },
   };

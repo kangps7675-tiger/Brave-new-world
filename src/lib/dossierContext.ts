@@ -16,6 +16,7 @@
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { DocKind, OfficialDocMeta } from "@/data/officialDocs";
 import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
+import { flashMatchText } from "@/lib/news/matchText";
 import { distanceKm, NEARBY_KM } from "@/lib/flashNeon";
 import { ACTOR_OF_ISSUER, docsForFlash } from "@/lib/officialDocs/match";
 import { polledDocsForFlash, type PolledDoc, type PolledDocMatch } from "@/lib/officialDocs/matchPolled";
@@ -98,11 +99,13 @@ function seaLabel(id: string, en: boolean): string {
   return row ? (en ? row.en : row.ko) : id;
 }
 
-/** 사건 글 — 제목·본문·상세를 한 덩어리로. 태그·당사자를 읽는 입력이다. */
+/**
+ * 사건 글 — 제목·본문·상세를 한 덩어리로. 태그·당사자를 읽고 문서를 맞추는 입력이다.
+ * 화면이 한국어 번역을 보여 주더라도 원문(영어) 제목·본문을 함께 넣는다 — 번역문만 넣으면
+ * 영어 핵심어가 사라져 엉뚱한 문서가 붙거나 같은 사안의 문서가 붙지 않는다(`lib/news/matchText`).
+ */
 export function dossierEventText(item: StackItem): string {
-  return [item.title, item.detail ?? "", item.liveua?.bodyKo ?? "", item.liveua?.body ?? ""]
-    .filter((part): part is string => Boolean(part && part.trim()))
-    .join(" ");
+  return flashMatchText(item);
 }
 
 /* ── 연관 사건 ────────────────────────────────────────────────── */

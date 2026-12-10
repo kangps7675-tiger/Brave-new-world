@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StackItem } from "@/lib/incidentStack/build";
+import { flashMatchText } from "@/lib/news/matchText";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -227,7 +228,7 @@ export function LiveFlashDesk({
     for (const it of sorted) {
       if (photosOf(it).length > 0) continue;
       const found = findRelatedPhoto(
-        { text: `${it.title} ${it.liveua?.title ?? ""} ${it.liveua?.body ?? ""} ${it.detail ?? ""}`, at: it.at },
+        { text: flashMatchText(it), at: it.at },
         newsPool,
       );
       if (found) out.set(it.id, found);
@@ -329,7 +330,7 @@ export function LiveFlashDesk({
     () =>
       item && own.length === 0
         ? findRelatedPhoto(
-            { text: `${item.title} ${item.liveua?.title ?? ""} ${item.liveua?.body ?? ""} ${item.detail ?? ""}`, at: item.at },
+            { text: flashMatchText(item), at: item.at },
             newsPool,
           )
         : null,

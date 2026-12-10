@@ -72,6 +72,7 @@ import { LeadershipTrendsPanel } from "@/components/leadership/LeadershipTrendsP
 import { leaderPanelHref, leadersInNewsText, peopleNewsFrom } from "@/lib/leadership/leaderIndex";
 import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { docsForFlash } from "@/lib/officialDocs/match";
+import { newsItemMatchText } from "@/lib/news/matchText";
 import {
   FRED_ONLY_TICKER_SYMBOLS,
   STOCK_TICKER_SYMBOLS,
@@ -2670,8 +2671,9 @@ function NewsRow({
   const displaySummary = localizedSummary(item);
   const mediaProfile = describeMedia(item.source, item.link);
   const mediaLabel = lang === "en" ? mediaProfile.labelEn : mediaProfile.label;
+  const evidenceText = newsItemMatchText(item);
   const evidenceDocs = docsForFlash(
-    `${item.title} ${item.summary ?? ""}`,
+    evidenceText,
     OFFICIAL_DOCS,
     Number.isFinite(Date.parse(item.pubDate)) ? Date.parse(item.pubDate) : null,
   );

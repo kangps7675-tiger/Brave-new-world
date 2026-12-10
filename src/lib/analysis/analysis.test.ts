@@ -89,6 +89,12 @@ describe("analysisForFlash", () => {
     // 같은 사안을 다룬 분석은 붙는다
     const onPoint = piece("Iran seizes another tanker in the Strait of Hormuz", ["iran", "hormuz"]);
     expect(analysisForFlash("Iran seizes tanker in the Strait of Hormuz", AT, [onPoint])).toHaveLength(1);
+    // 번역문에 영어 고유명사가 하나만 남은 한국어 속보 — 그 한 낱말로는 붙지 않는다
+    expect(analysisForFlash("트럼프 대통령이 이란에 경고했다 Iran", AT, [nuclear])).toEqual([]);
+    // 원문 영어 제목·본문을 함께 넘기면 다시 붙는다(화면은 번역문, 매칭은 원문)
+    expect(
+      analysisForFlash("트럼프 대통령이 이란에 경고했다 Iran ballistic missile program expands", AT, [nuclear]),
+    ).toHaveLength(1);
   });
 
   it("지역이 다른 전선의 분석은 낱말이 겹쳐도 붙지 않는다", () => {

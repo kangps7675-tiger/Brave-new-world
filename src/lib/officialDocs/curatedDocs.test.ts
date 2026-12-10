@@ -111,8 +111,10 @@ describe("과거 외교문서·조약 큐레이션", () => {
   it("홍해 항로 속보에는 수에즈 운하 협약이 붙는다", () => {
     const suez = CURATED_DOCS.find((d) => d.publishedAt === "1888-10-29");
     const at = Date.parse("2026-12-07T00:00:00Z");
-    const rows = polledDocsForFlash("Shipping firms pause Red Sea routes after attacks", at, [asPolled(suez!)]);
+    const rows = polledDocsForFlash("Shipping firms pause Suez Canal routes after Red Sea attacks", at, [asPolled(suez!)]);
     expect(rows.map((r) => r.doc.id)).toEqual([suez!.id]);
+    // 운하를 입에 올리지 않은 홍해 소식에는 붙이지 않는다 — 지명 태그와 사안 유형만으로는 잇지 않는다
+    expect(polledDocsForFlash("Shipping firms pause routes after Red Sea attacks", at, [asPolled(suez!)])).toEqual([]);
   });
 
   it("핵군축 속보에는 뉴스타트 조약이 주제+낱말로 붙는다", () => {

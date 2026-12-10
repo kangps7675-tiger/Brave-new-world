@@ -8,7 +8,7 @@ import {
   sharedEventFamilies,
   type EventFamily,
 } from "@/lib/officialDocs/relevance";
-import { isStandingMeta, regionMismatch } from "@/lib/officialDocs/strictMatch";
+import { isStandingMeta, coreOverlapNeeded, regionMismatch, sharedCoreTerms, MIN_SHARED_CORE_FLOOR } from "@/lib/officialDocs/strictMatch";
 
 /**
  * 워커가 자동으로 모은 공식 문서(`/api/official-docs`)를 속보에 붙이는 규칙.
@@ -25,6 +25,11 @@ import { isStandingMeta, regionMismatch } from "@/lib/officialDocs/strictMatch";
  *
  * 교차 조건: 고유 낱말이나 사안 유형이 하나라도 겹쳐야 한다. 지명·주제·나라만 겹친 문서는 붙이지 않는다 —
  * 그것만으로 붙이면 딴 날 다른 사안의 성명이나 몇십 년 전 조약이 근거 자리에 앉는다.
+ * 그리고 어느 길로 붙든 **핵심어(지명·인물·기관·구체 사안 낱말)가 겹쳐야 한다**
+ * (`strictMatch.coreOverlapNeeded` — 3개, 짧은 글은 2개, 조약·관보는 2개).
+ * 사안 유형(공격·제재)과 당사국만 맞아 3점이 되는 문서는 핵심어가 하나도 겹치지 않아도 붙던
+ * 구멍이 있었다 — 이제 그 길은 막혀 있다. 맞서는 당사국 문서를 조금 느슨하게 받는 예외
+ * (`MIN_SCORE_RIVAL`)도 핵심어 겹침 없이는 통과하지 못한다.
  *
  * 고를 때는 점수순으로 보되 한 나라(issuerId)에서 2건까지만 담아, 당사국이 둘 이상이면 양쪽 입장이 같이 보이게 한다(최대 4건).
  */
@@ -139,9 +144,20 @@ function topicTagsOf(tags: string): string[] {
     .map((t) => t.slice(6));
 }
 
-/** 문서 쪽 글 — 제목과 영어 제목. 요약은 발행처가 쓴 배경글이라 사안 유형을 읽는 데 쓰지 않는다 */
+/** 문서 쪽 글 — 제목과 영어 제목. 사안 유형·고유 낱말은 이 글에서만 읽는다 */
 function docTitleText(doc: PolledDoc): string {
   return [doc.title, doc.titleEn ?? ""].filter(Boolean).join(" ");
+}
+
+/**
+ * 핵심어 겹침을 재는 문서 쪽 글 — 제목·영어 제목에 영어 요약까지 더한다.
+ * 제목이 "Notice of proposed rulemaking"처럼 절차만 말하는 관보도, 요약이 사안의 낱말을 담고 있으면
+ * 그 낱말로 맞물릴 수 있다(요구하는 겹침 수는 속보 쪽 글에서 정해지므로 느슨해지지 않는다).
+ */
+function docCoreText(doc: PolledDoc): string {
+  return [doc.title, doc.titleEn ?? "", doc.summaryEn ?? "", doc.summary ?? ""]
+    .filter((part) => Boolean(part && part.trim()))
+    .join(" ");
 }
 
 export function polledDocsForFlash(
@@ -162,10 +178,16 @@ export function polledDocsForFlash(
     if (opts.excludeUrls?.has(doc.url)) continue;
     // 지역·주체가 다른 전선을 가리키는 문서는 낱말이 겹쳐도 붙이지 않는다
     if (regionMismatch(text, docTitleText(doc))) continue;
+    const standing = isStandingDoc(doc);
+    // 핵심어 겹침 — 어느 길로 붙든(맞서는 당사국 예외 포함) 공통 조건이다.
+    // 사안 유형(공격·제재)·당사국만 맞고 낱말이 하나도 겹치지 않는 문서는 붙이지 않는다.
+    // 조약·관보는 오늘 사건의 낱말을 본문에 드물게 담으므로(UNCLOS 제3부의 transit passage처럼)
+    // 문턱을 MIN_SHARED_CORE_FLOOR(2)로 두되, 지명 태그·사안 유형만 겹치는 문서는 여기서 막힌다.
+    const needed = standing ? MIN_SHARED_CORE_FLOOR : coreOverlapNeeded(text);
+    if (needed === 0 || sharedCoreTerms(text, docCoreText(doc)).length < needed) continue;
     const published = doc.publishedAt ? Date.parse(doc.publishedAt) : NaN;
     if (!Number.isFinite(published) || published > at + AFTER_MS) continue;
     // 조약·관보는 몇 해 전 것이어도 오늘 사건의 배경이다 — 날짜로 먼저 자르지 않고 아래에서 강한 단서를 따진다
-    const standing = isStandingDoc(doc);
     const oldStanding = standing && published < at - BEFORE_MS;
     if (!standing && published < at - BEFORE_MS) continue;
 

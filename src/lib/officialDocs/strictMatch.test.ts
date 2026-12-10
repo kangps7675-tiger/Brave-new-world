@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   MATCH_WINDOW_DAYS,
+  MIN_SHARED_CORE_FLOOR,
   MIN_SHARED_CORE_TERMS,
+  coreOverlapNeeded,
   coreOverlapPasses,
   coreTerms,
   isGenericTerm,
@@ -41,6 +43,26 @@ describe("공통 매칭 기준", () => {
     expect(coreOverlapPasses("Strike in Gaza", "Statement on strikes in Gaza")).toBe(true);
     expect(coreOverlapPasses("Strike in Gaza", "Statement on strikes in Lebanon")).toBe(false);
     expect(MIN_SHARED_CORE_TERMS).toBe(3);
+  });
+
+  it("번역문에 영어 고유명사가 하나만 남은 속보는 어떤 문서와도 맞물리지 않는다", () => {
+    // 한국어 속보에 영어 고유명사(iran)가 하나만 섞인 실제 모양 — 예전에는 이 한 낱말로 모든 문서가 붙었다
+    const korean = "트럼프 대통령이 이란을 겨냥해 경고했다. Iran";
+    expect([...coreTerms(korean)]).toEqual(["iran"]);
+    expect(coreOverlapNeeded(korean)).toBe(MIN_SHARED_CORE_FLOOR);
+    expect(coreOverlapPasses(korean, "Statement on Iran sanctions")).toBe(false);
+    expect(coreOverlapPasses(korean, "Iran")).toBe(false);
+    // 원문 영어 제목·본문을 함께 넘기면 다시 맞물린다(화면은 번역문, 매칭은 원문)
+    const withOriginal = [korean, "Trump warns Iran over its nuclear program"].join(" ");
+    expect(coreOverlapPasses(withOriginal, "Statement on Iran nuclear program talks")).toBe(true);
+  });
+
+  it("문턱은 아무리 짧은 글이라도 1개로 내리지 않는다", () => {
+    expect(MIN_SHARED_CORE_FLOOR).toBe(2);
+    expect(coreOverlapNeeded("")).toBe(0);
+    expect(coreOverlapNeeded("Iran")).toBe(MIN_SHARED_CORE_FLOOR);
+    expect(coreOverlapNeeded("Strike in Gaza")).toBe(MIN_SHARED_CORE_FLOOR);
+    expect(coreOverlapNeeded("Hormuz tanker strike")).toBe(MIN_SHARED_CORE_TERMS);
   });
 
   it("지역·주체가 다른 전선이면 낱말이 겹쳐도 다른 사안으로 본다", () => {

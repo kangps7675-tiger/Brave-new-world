@@ -19,7 +19,7 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import type { OfficialDocMeta, DocKind } from "@/data/officialDocs";
 import { isStandingDoc, type PolledDoc, type PolledDocMatch } from "@/lib/officialDocs/matchPolled";
 import {
-  MIN_SHARED_CORE_TERMS,
+  coreOverlapNeeded,
   coreTerms,
   regionMismatch,
   sharedCoreTerms,
@@ -310,7 +310,8 @@ export type ResearchPick = { item: ResearchItem; shared: number };
 
 /**
  * 기준은 `@/lib/officialDocs/strictMatch` 한 곳에 있다 — 사건 카드·양피지 사건 파일과 같은 규칙을 쓴다.
- * 범용 낱말 제외, 핵심어 3개 이상 일치, 지역·주체 불일치 차단, ±30일 제한이 모두 그곳에 있다.
+ * 범용 낱말 제외, 핵심어 3개 이상 일치(짧은 글은 2개, 한 개로는 붙이지 않음), 지역·주체 불일치 차단,
+ * ±30일 제한이 모두 그곳에 있다.
  */
 
 /** 문서가 사건 시각 앞뒤 30일 안인가. 조약·관보처럼 세상에 서 있는 규범은 나이로 자르지 않는다 */
@@ -321,7 +322,7 @@ function withinDocWindow(doc: PolledDoc, at: number | string | null | undefined)
 
 /**
  * 사안 글과 실제로 맞물리는 연구기관 글.
- * 범용 낱말은 빼고 지명·인물·기관·구체적 사안 낱말이 3개 이상 겹쳐야 하며,
+ * 범용 낱말은 빼고 지명·인물·기관·구체적 사안 낱말이 겹쳐야 하며(3개, 짧은 글은 2개),
  * 지역·주체가 다른 전선을 가리키면 낱말이 겹쳐도 붙이지 않는다. 낡은 글도 붙이지 않는다.
  */
 export function researchForText(
@@ -333,7 +334,7 @@ export function researchForText(
   if (!text.trim()) return [];
   const wanted = coreTerms(text);
   if (wanted.size === 0) return [];
-  const need = Math.min(MIN_SHARED_CORE_TERMS, wanted.size);
+  const need = coreOverlapNeeded(wanted);
   const out: ResearchPick[] = [];
   for (const item of items) {
     if (opts.exclude?.has(item.url)) continue;
@@ -378,7 +379,7 @@ export function officialForResearch(
   const text = itemText(item);
   const wanted = coreTerms(text);
   if (wanted.size === 0) return [];
-  const need = Math.min(MIN_SHARED_CORE_TERMS, wanted.size);
+  const need = coreOverlapNeeded(wanted);
   const out: { doc: PolledDoc; shared: number }[] = [];
   for (const doc of docs) {
     if (!withinDocWindow(doc, item.at)) continue;

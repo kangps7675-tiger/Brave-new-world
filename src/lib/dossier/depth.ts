@@ -19,6 +19,7 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import type { DossierSignalSet } from "@/lib/dossierSignals";
 import type { OfficialDocMeta } from "@/data/officialDocs";
+import { flashMatchText } from "@/lib/news/matchText";
 
 export type DossierDepth = "flash" | "deep";
 
@@ -73,9 +74,7 @@ export function dossierDepthFor(args: DossierDepthArgs): DossierDepthInfo {
   const { item, verdict } = args;
   const docs = args.officialDocs ?? [];
   const signals = args.signals ?? null;
-  const text = [item.title, item.detail ?? "", item.liveua?.bodyKo ?? "", item.liveua?.body ?? ""]
-    .filter((part): part is string => Boolean(part && part.trim()))
-    .join(" ");
+  const text = flashMatchText(item);
 
   const basis: DossierDepthBasis[] = [];
   const linesKo: string[] = [];

@@ -552,6 +552,7 @@ import {
   stackItemFromUkmto,
   type StackItem,
 } from "@/lib/incidentStack/build";
+import { flashMatchText } from "@/lib/news/matchText";
 import { useBreakingFlashController } from "@/components/globe/hooks/useBreakingFlashController";
 import { useMapInteractionHandlers } from "@/components/globe/hooks/useMapInteractionHandlers";
 import { useEpisodePostureOverlays } from "@/components/globe/hooks/useEpisodePostureOverlays";
@@ -6294,7 +6295,7 @@ export function GlobeDashboard({
     if (deskOpenId == null) return null;
     const item = liveDeskItems.find((x) => x.id === deskOpenId);
     if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return null;
-    const text = `${item.title} ${item.liveua?.title ?? ""} ${item.liveua?.body ?? ""} ${item.detail ?? ""}`;
+    const text = flashMatchText(item);
     const hit = missileRangeForText(text, autoMissileRanges);
     if (!hit) return null;
     const own = flightFiguresOf(text);
