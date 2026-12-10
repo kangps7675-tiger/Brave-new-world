@@ -27,7 +27,7 @@ export function MapInitFailedOverlay({ onRetry }: { onRetry: () => void }) {
     lang === "ko"
       ? {
           title: "지도를 불러오지 못했습니다",
-          body: "그래픽(WebGL) 초기화에 실패했습니다. 브라우저를 최신 버전으로 업데이트하거나 다른 브라우저에서 시도해보세요.",
+          body: "화면을 그리는 그래픽 기능(WebGL)을 켜지 못했습니다. 브라우저를 최신 버전으로 올리거나 다른 브라우저에서 열어 보세요.",
           retry: "다시 시도",
         }
       : {

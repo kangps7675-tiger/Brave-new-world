@@ -1947,7 +1947,7 @@ function buildMatterHook(
   if (lang === "en") {
     return actors.length > 0
       ? `${actors.join("–")} near ${theaterLabel} — tap Why it matters for the map read.`
-      : `Diplomatic signal in ${theaterLabel} — Why it matters unlocks the context.`;
+      : `Diplomatic signal in ${theaterLabel}. Why it matters explains the background.`;
   }
   return actors.length > 0
     ? `${actors.join("·")}과(와) ${theaterLabel} 일대입니다. 「왜 중요?」에서 맥락을 확인하십시오.`

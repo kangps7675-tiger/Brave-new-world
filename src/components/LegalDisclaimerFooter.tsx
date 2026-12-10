@@ -3,10 +3,10 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 const DISCLAIMER_EN =
-  "Disclaimer: This website is a conceptual OSINT dashboard built for educational and visualization purposes. All data displayed is aggregated from publicly available open-source intelligence feeds and does not represent an official intelligence agency.";
+  "Disclaimer: this site is a working concept, an OSINT dashboard for education and visualization. Everything on screen is gathered from public open-source feeds. It is not an official intelligence agency.";
 
 const DISCLAIMER_KO =
-  "면책: 본 웹사이트는 교육 및 시각화 목적의 컨셉 OSINT 대시보드입니다. 표시된 모든 데이터는 공개된 오픈소스 인텔리전스 피드에서 수집되었으며, 공식 정보 기관을 대변하지 않습니다.";
+  "면책: 이 사이트는 공개 정보를 교육·시각화용으로 보여 주는 실험 화면입니다. 화면의 데이터는 누구나 볼 수 있는 공개 출처에서 모은 것이고, 어느 정보 기관의 공식 발표도 아닙니다.";
 
 /**
  * 상시 노출 법적 면책 — UI 언어에 맞춰 한 줄만 표시.

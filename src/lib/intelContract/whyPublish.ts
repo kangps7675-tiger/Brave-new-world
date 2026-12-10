@@ -35,7 +35,7 @@ export function whyPublishLines(
     const topic = en ? top.pir.titleEn : top.pir.titleKo;
     whatToDo = en
       ? `Related to what you’re watching: ${topic}. Tap sources below if you want the receipts.`
-      : `지금 보고 있는 주제와 이어집니다: ${topic}. 근거가 궁금하면 아래 출처를 열어 보세요.`;
+      : `지금 보고 있는 주제는 ${topic}입니다. 근거가 궁금하면 아래 출처를 열어 보세요.`;
   } else {
     whatToDo = en
       ? "Use it as a map cue — open sources before treating it as settled fact."

@@ -146,7 +146,7 @@ export function MissileTracker() {
           </div>
           <input aria-label="개략 경로 재생 위치" aria-valuetext={`${Math.round(progress * 100)}%`} className={styles.scrubber} type="range" min={0} max={1000} value={Math.round(progress * 1000)} disabled={!endpoints} onChange={e => { setPlaying(false); seek(Number(e.target.value) / 1000); }} />
           <p>{endpoints ? "한국 발표의 발사 지명 → 일본 발표의 낙하 지명 · 1×는 12초 설명용 재생입니다. 실제 비행 시간·속도·고도를 재현하지 않습니다." : "경로를 보려면 한국 합참과 일본 방위성을 모두 켜세요."}</p>
-          <p className={styles.muted}>사각형은 위치 설명을 위한 편집 범위입니다. 실제 발생 구역이나 측정 오차를 뜻하지 않습니다.</p>
+          <p className={styles.muted}>사각형은 위치를 설명하려고 그린 편집 범위입니다. 실제 발생 구역이나 측정 오차를 뜻하지 않습니다.</p>
         </div>
         <section className={styles.comparison}>
           <h2>발표 비교 <small>시각은 KST / JST (UTC+9)</small></h2>
