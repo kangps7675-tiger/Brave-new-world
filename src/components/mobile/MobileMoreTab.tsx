@@ -14,6 +14,8 @@ import {
   mobileMoreLinkNote,
 } from "@/lib/mobileApp/tabs";
 import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
+import { MobileGlossaryBar } from "@/components/mobile/MobileGlossaryBar";
+import { MobileGlossarySheet } from "@/components/mobile/MobileGlossarySheet";
 
 const INK = "#141310";
 const BODY = "#3A3327";
@@ -114,6 +116,7 @@ export function MobileMoreTab({
   hasWarFlows,
 }: MobileMoreTabProps) {
   const [docQuery, setDocQuery] = useState("");
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
 
   const shown = docs.filter((d) => {
     const q = docQuery.trim();
@@ -124,6 +127,12 @@ export function MobileMoreTab({
   return (
     <div className="h-full overflow-y-auto pb-5" data-mobile-more-tab>
       <MobileEmailSignup en={en} />
+
+      <section className="border-b" style={{ borderColor: RULE }} data-mobile-glossary-section>
+        <MobileGlossaryBar en={en} onOpenAll={() => setGlossaryOpen(true)} />
+      </section>
+
+      <MobileGlossarySheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} en={en} />
 
       <section className="border-b" style={{ borderColor: RULE }}>
         <div className="flex items-baseline gap-2 px-3 pb-1 pt-2.5">
