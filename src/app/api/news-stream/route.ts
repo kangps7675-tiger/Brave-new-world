@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     const lang = parseLangParam(url.searchParams.get("lang"));
     const preferLive = url.searchParams.get("live") === "1";
 
-    const { payload, source, ageMs } = await resolveNewsStream({
+    const { payload, source, ageMs, stale } = await resolveNewsStream({
       packages,
       lang,
       preferLive,
@@ -30,6 +30,8 @@ export async function GET(req: Request) {
       "X-News-Source": source,
     };
     if (typeof ageMs === "number") headers["X-News-Age-Ms"] = String(ageMs);
+    // 지난 사본을 먼저 내려보내고 뒤에서 새로 긁는 중이라는 표시
+    if (stale) headers["X-News-Stale"] = "1";
 
     return NextResponse.json(payload, { headers });
   } catch (error) {

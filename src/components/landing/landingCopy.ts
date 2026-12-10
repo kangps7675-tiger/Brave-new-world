@@ -10,8 +10,8 @@ export function landingCopy(lang: LabelLanguage) {
   const t = (ko: string, english: string) => (en ? english : ko);
   return {
     pageTitle: t(
-      `${BRAND_NAME.ko} — 지정학 속보, 어디까지 확인됐을까`,
-      `${BRAND_NAME.en} — Geopolitical alerts, checked against sources`,
+      `${BRAND_NAME.ko} — 속보로 배우는 국제정세`,
+      `${BRAND_NAME.en} — The world, learned from the news`,
     ),
     navAria: t("주 메뉴", "Main"),
     navAsk: t("무엇을 알려 주나", "What it shows"),
@@ -34,14 +34,14 @@ export function landingCopy(lang: LabelLanguage) {
       { id: "faq", label: t("자주 묻는 질문", "FAQ") },
     ],
     heroEyebrow: t(
-      "지정학 속보의 출처와 확인 상태",
-      "Geopolitical alerts · sources · status",
+      "속보로 배우는 국제정세 · 근거는 원문에서",
+      "World affairs through the alerts · evidence from the original",
     ),
-    heroLine1: t("이 속보,", "An alert just landed."),
-    heroLine2: t("어디까지 확인됐을까요?", "Look at the evidence first."),
+    heroLine1: t("속보 하나가,", "One alert,"),
+    heroLine2: t("배경까지 이어집니다.", "and the back story follows."),
     heroBody: t(
-      "보도 출처와 위치를 다른 공개 자료와 대조합니다. 확인된 내용과 아직 근거가 부족한 내용을 3D 지구본에서 나눠 보여 줍니다.",
-      "Alerts show up as dots on a globe, each with its sources and a status. Whether one holds up is something you can judge from the evidence.",
+      "연구자와 기자가 팩트를 맞춰 보고 원문을 인용하듯, 보도와 공식 문서를 나란히 놓고 확인합니다. 처음 보는 나라와 사건도 속보 하나에서 출발해 배경과 다음 일정까지 따라갈 수 있어요. 확인된 것과 아직 근거가 부족한 것은 3D 지구본에서 나눠 보여 줍니다.",
+      "The way researchers and reporters check a fact and quote the original: reports and official documents side by side. An unfamiliar country becomes something you can follow from one alert to its background and next dates. What is confirmed and what still lacks evidence are kept apart on the 3D globe.",
     ),
     heroRead: t("화면 읽는 법 먼저 보기", "How to read the screen"),
     heroDeep: t("심층 보고서 받아 보기", "Get in-depth reports"),
@@ -350,32 +350,32 @@ export function landingCopy(lang: LabelLanguage) {
       t("전선 속보, 국가 중대 일정, 뉴스 창을 옆에 띄워 두고 함께 봅니다.", "Front-line alerts, major dates, and the news pane stay open beside it."),
       t("넓은 화면에서 전선 하나를 끝까지 따라가며 읽는 데 맞춰져 있어요.", "A wide screen is for following one front all the way through."),
     ],
-    phoneTitle: t("휴대폰: 알림 목록", "Phone: an alert list"),
+    phoneTitle: t("휴대폰: 한 장씩 배우는 화면", "Phone: one card at a time"),
     phone: [
       t("무거운 3D 지구본 대신 속보·경보를 글 목록으로 가볍게 봅니다.", "Alerts as a text list, instead of the heavy 3D globe."),
       t("알림을 허용하면 새 소식을 푸시로 받을 수 있어요.", "Allow notifications and new items can arrive as a push."),
-      t("홈 화면에 추가하면 앱처럼 바로 열립니다. 자세히 볼 일은 데스크톱에서 이어서 보세요.", "Add it to the home screen and it opens like an app. The close reading still happens on the desktop."),
+      t("오늘 핵심 3장과 내 나라 화면에서 속보 뒤의 배경을 한 장씩 읽습니다. 자세히 볼 일은 데스크톱에서 이어서 보세요.", "Three key cards and your country screen let you read the background behind the alerts, one at a time. The close reading still happens on the desktop."),
     ],
     whoEyebrow: t("누가 쓰나", "Who it's for"),
-    whoTitle1: t("뉴스에 뜬 속보를,", "For people who check an alert"),
-    whoTitle2: t("그대로 믿기 전에 따져 보는 분들께", "before taking it at face value."),
+    whoTitle1: t("처음 파고드는 사람도,", "Even on a first look,"),
+    whoTitle2: t("기자처럼 확인하고 배웁니다.", "you check it like a reporter."),
     audiences: [
       {
-        who: t("전선을 읽는 사람", "People reading a front"),
+        who: t("국제정세를 처음 파고드는 사람", "New to world affairs"),
         body: t(
-          "속보가 뜬 직후, 그 땅을 누가 쥐고 있는지와 공격이 어디에 떨어졌는지를 한 화면에서 봅니다.",
-          "Right after an alert: who holds the ground, and where the impact was reported, on one screen.",
+          "낯선 나라 이름이 나와도, 그 땅을 누가 쥐고 있는지와 공격이 어디에 떨어졌는지를 한 화면에서 볼 수 있습니다.",
+          "Even with an unfamiliar country, you can see who holds the ground and where an impact was reported, on one screen.",
         ),
       },
       {
-        who: t("다음 선거와 당대회를 보는 사람", "People watching the next election or congress"),
+        who: t("뉴스로 배경을 쌓는 사람", "Building background from the news"),
         body: t(
           "가까운 공식 일정부터 보고, 투표일이 없으면 법에 적힌 말만 확인합니다.",
           "The nearest official date first. If no polling day is set, only the legal wording.",
         ),
       },
       {
-        who: t("헌법과 공식 글을 대조하는 사람", "People checking a constitution against the official text"),
+        who: t("기자·연구자처럼 원문까지 보는 사람", "Reading to the original, like a reporter"),
         body: t(
           "그 나라 공식 사이트의 헌법, 또는 헌법전이 없으면 기본법을 열어 일정 옆에서 읽습니다.",
           "The constitution on that country’s official site, or the basic law where there is no single constitution, read beside the dates.",
@@ -394,19 +394,19 @@ export function landingCopy(lang: LabelLanguage) {
       { slug: "turkish-straits", name: t("튀르키예 해협", "Turkish Straits"), en: "BOSPORUS · DARDANELLES", stat: t("법령상 선거일 2028년 5월 7일", "The statutory election day is 7 May 2028"), what: t("흑해 전쟁과 지중해를 잇는 길. 조기 선거를 정하지 않으면 그 일요일입니다.", "The link between the Black Sea war and the Mediterranean. That Sunday holds unless an early election is called.") },
     ],
     nameEyebrow: t("서비스 소개", "About"),
-    nameTitle: t("속보를 근거로 확인합니다.", "Geopolitical alerts, checked against evidence."),
-    nameSub: t(`${BRAND_NAME.ko} · 근거로 확인하는 지정학 속보`, `${BRAND_NAME.en} · geopolitical alerts, checked against evidence`),
+    nameTitle: t("속보로 배우고, 원문으로 확인합니다.", "Learn from the alert. Check the original."),
+    nameSub: t(`${BRAND_NAME.ko} · 속보로 배우는 국제정세`, `${BRAND_NAME.en} · world affairs, learned from the news`),
     name1: t(
       "속보가 들어오면 출처와 위치를 함께 보여 줍니다.",
-      "When an alert comes in, we show its source and location.",
+      "When an alert comes in, its source and location come with it.",
     ),
     name2: t(
-      "선거 같은 공식 일정과 헌법 원문을 이어서 살펴봅니다.",
-      "We connect alerts to official dates, such as elections, and to constitutional texts.",
+      "그 속보가 어느 전선에 닿는지, 다음 공식 일정은 언제인지 이어서 살펴봅니다.",
+      "Then which front it touches, and when the next official date falls.",
     ),
     name3: t(
-      "무엇이 확인됐고 무엇이 아직 불분명한지 출처와 함께 나란히 둡니다.",
-      "We show what is confirmed and what remains unclear, alongside the sources.",
+      "무엇이 확인됐고 무엇이 아직 불분명한지, 원문과 함께 나란히 둡니다.",
+      "What is confirmed and what is still unclear sit side by side, with the original text.",
     ),
     trustEyebrow: t("믿을 수 있나", "Can you trust it"),
     trustTitle1: t("비밀 자료는 없습니다.", "There is no secret material."),

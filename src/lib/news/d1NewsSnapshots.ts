@@ -6,11 +6,20 @@ import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 /** D1 스냅샷을 신선하다고 볼 최대 나이 (기본 10분 — Cron 주기와 맞춤) */
 export const NEWS_D1_TTL_MS = 10 * 60_000;
 
+/**
+ * 신선하지 않아도 이 나이까지는 그냥 내려보낸다.
+ * 새 RSS를 긁어 번역하는 데 20~60초가 걸리므로, 기다리게 하는 대신 지난 스냅샷을
+ * 먼저 주고 뒤에서 새로 긁는다(stale-while-revalidate).
+ */
+export const NEWS_D1_STALE_TTL_MS = 2 * 60 * 60_000;
+
 export type D1NewsSnapshot = {
   payload: NewsStreamPayload;
   cacheKey: string;
   source: "d1";
   ageMs: number;
+  /** TTL은 지났지만 아직 보여 줄 만한 스냅샷 (뒤에서 갱신 중) */
+  stale: boolean;
 };
 
 function isFresh(fetchedAt: string, maxAgeMs: number): boolean {
@@ -30,10 +39,14 @@ function parsePayload(raw: string): NewsStreamPayload | null {
   }
 }
 
-/** Cron/API가 쌓아 둔 뉴스 스냅샷을 D1에서 읽는다. */
+/**
+ * Cron/API가 쌓아 둔 뉴스 스냅샷을 D1에서 읽는다.
+ * maxAgeMs가 지났어도 staleMaxAgeMs 안쪽이면 stale로 표시해 돌려준다.
+ */
 export async function readNewsStreamFromD1(
   cacheKey: string,
   maxAgeMs = NEWS_D1_TTL_MS,
+  staleMaxAgeMs = NEWS_D1_STALE_TTL_MS,
 ): Promise<D1NewsSnapshot | null> {
   try {
     const db = await getDb();
@@ -44,7 +57,7 @@ export async function readNewsStreamFromD1(
       .limit(1);
     const row = rows[0];
     if (!row?.payloadJson) return null;
-    if (!isFresh(row.fetchedAt, maxAgeMs)) return null;
+    if (!isFresh(row.fetchedAt, staleMaxAgeMs)) return null;
     const payload = parsePayload(row.payloadJson);
     if (!payload) return null;
     return {
@@ -52,6 +65,7 @@ export async function readNewsStreamFromD1(
       cacheKey,
       payload,
       ageMs: Math.max(0, Date.now() - Date.parse(row.fetchedAt)),
+      stale: !isFresh(row.fetchedAt, maxAgeMs),
     };
   } catch {
     return null;
