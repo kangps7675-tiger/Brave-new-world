@@ -410,7 +410,7 @@ export function LandingContent({
         </div>
       </section>
 
-      {/* DEVICES — 데스크톱은 상황실, 휴대폰은 알림창 */}
+      {/* DEVICES — 데스크톱은 지구본, 휴대폰은 한 장씩 읽는 카드 */}
       <section id="devices" className={`${WRAP} py-24`}>
         <Reveal>
           <p className={EYEBROW}>{copy.devicesEyebrow}</p>
