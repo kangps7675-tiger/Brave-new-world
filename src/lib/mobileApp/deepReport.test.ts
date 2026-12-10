@@ -279,7 +279,7 @@ describe("정부 문서 걸러 내기", () => {
     const rival: PolledDocMatch = {
       ...docMatch,
       score: 2,
-      reasons: { places: [], topics: [], terms: [], actor: true, rival: true },
+      reasons: { places: [], topics: [], terms: [], families: [], actor: true, rival: true },
     };
     expect(deepDocMatches([rival])).toHaveLength(1);
   });
