@@ -236,6 +236,8 @@ export async function subscribeEmail(
     company?: string;
     consent?: boolean;
     deepReport?: boolean;
+    /** false + deepReport: true 면 심층 보고서만 신청한다(모닝 브리핑은 켜지 않는다) */
+    daily?: boolean;
     deepCategories?: unknown;
   },
   request: Request,
@@ -266,26 +268,42 @@ export async function subscribeEmail(
   const deepCats = serializeDeepCategories(input.deepCategories);
   const cooldown = new Date(now - CONFIRM_COOLDOWN_MS).toISOString();
 
-  // 이미 구독 중인 주소가 심층 보고서를 더 신청하면, 그 주소 주인이 맞는지 확인 메일을 한 번 더 보낸다.
-  // 폼에 남의 주소를 적어 몰래 신청하는 것을 막으려는 것이다. 확인 링크를 누르기 전에는 신청이 켜지지 않는다.
+  // 이미 있는 주소가 심층 보고서를 신청하면(처음이든 다시든) 그 주소 주인이 맞는지 확인 메일을 한 번 더 보낸다.
+  // 폼에 남의 주소를 적어 몰래 신청하거나 분야를 바꾸는 것을 막으려는 것이다.
+  //
+  // 심층 보고서는 모닝 브리핑과 신청·해지가 따로다. 여기서 status(모닝 브리핑 상태)는 건드리지 않고,
+  // 모닝 브리핑 확인 메일의 30분 쿨다운(confirm_sent_at)도 보지 않는다. 심층 쪽은 deep_report_at으로 잰다.
+  // 그래서 모닝 브리핑 확인 메일을 막 받은 사람도 곧바로 심층을 신청해 그 확인 메일을 받는다.
   if (deep) {
-    const existing = await env.DB.prepare(`SELECT status, deep_report FROM email_subscribers WHERE email = ?1`)
+    const existing = await env.DB.prepare(
+      `SELECT status, deep_report FROM email_subscribers WHERE email = ?1`,
+    )
       .bind(email)
       .first<{ status: string; deep_report: number }>();
-    if (existing?.status === "active") {
-      if (existing.deep_report === 1) return { status: 200, body: { ok: true, edition: geo.edition } };
+    if (existing) {
       const token = randomToken();
-      const upd = await env.DB.prepare(
+      // 이미 심층 보고서를 받는 사람이 고른 분야는 확인 전에 바꾸지 않는다. 확인 링크에 실어 보내고, 누를 때 바꾼다.
+      const keepCats = existing.deep_report === 1;
+      const sql =
         `UPDATE email_subscribers
-         SET confirm_token = ?1, confirm_sent_at = ?2, deep_report_pending = 1, deep_categories = ?5
-         WHERE email = ?3 AND status = 'active' AND (confirm_sent_at IS NULL OR confirm_sent_at <= ?4)`,
-      )
-        .bind(token, nowIso, email, cooldown, deepCats)
-        .run();
+         SET confirm_token = ?1, deep_report_pending = 1, deep_report_at = ?2` +
+        (keepCats ? "" : ", deep_categories = ?5") +
+        ` WHERE email = ?3 AND (deep_report_at IS NULL OR deep_report_at <= ?4)`;
+      const args = keepCats ? [token, nowIso, email, cooldown] : [token, nowIso, email, cooldown, deepCats];
+      const upd = await env.DB.prepare(sql).bind(...args).run();
       if (((upd.meta as { changes?: number } | undefined)?.changes ?? 0) === 0) {
+        // 30분 안에 또 눌렀다. 방금 보낸 확인 메일이 아직 살아 있으니 한 통 더 보내지 않는다.
         return { status: 200, body: { ok: true, edition: geo.edition } };
       }
-      const mail = buildConfirmMail({ confirmUrl: emailActionUrl(base, "confirm", token), deepReport: true }, geo.lang === "ko" ? "ko" : "en");
+      // 확인 직후 고른 분야를 한 번씩 다시 보낼 수 있게 지난 잠금을 풀어 둔다(칸이 없는 DB면 그냥 넘어간다).
+      await releaseClaim(env.DB, "deep_welcome_at", email);
+      const mail = buildConfirmMail(
+        {
+          confirmUrl: emailActionUrl(base, "confirm", token, keepCats ? { cats: deepCats } : undefined),
+          deepReport: true,
+        },
+        geo.lang === "ko" ? "ko" : "en",
+      );
       const sentDeep = await sendMail(env, {
         to: email,
         subject: mail.subject,
@@ -295,7 +313,7 @@ export async function subscribeEmail(
       });
       if (!sentDeep.ok) {
         await env.DB.prepare(
-          `UPDATE email_subscribers SET confirm_sent_at = NULL, confirm_token = NULL, deep_report_pending = 0 WHERE email = ?1 AND status = 'active'`,
+          `UPDATE email_subscribers SET confirm_token = NULL, deep_report_pending = 0 WHERE email = ?1`,
         )
           .bind(email)
           .run();
@@ -307,25 +325,27 @@ export async function subscribeEmail(
 
   const confirmToken = randomToken();
   const unsubToken = randomToken();
+  // 심층 보고서만 신청한 경우(daily: false)에는 모닝 브리핑을 함께 켜지 않는다. 확인해도 status는 unsubscribed로 남는다.
+  const newStatus = deep && input.daily === false ? "unsubscribed" : "pending";
   const res = await env.DB.prepare(
     `INSERT INTO email_subscribers (
        email, lang, country, status, confirm_token, unsub_token, created_at, confirm_sent_at, consent_at, deep_report_pending, deep_categories
-     ) VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?6, ?6, ?8, ?9)
+     ) VALUES (?1, ?2, ?3, ?10, ?4, ?5, ?6, ?6, ?6, ?8, ?9)
      ON CONFLICT(email) DO UPDATE SET
        lang = excluded.lang,
        country = excluded.country,
-       status = 'pending',
+       status = excluded.status,
        confirm_token = excluded.confirm_token,
        unsub_token = excluded.unsub_token,
        confirm_sent_at = excluded.confirm_sent_at,
        consent_at = excluded.consent_at,
-       deep_report_pending = excluded.deep_report_pending,
+       deep_report_pending = CASE WHEN email_subscribers.deep_report_pending = 1 THEN 1 ELSE excluded.deep_report_pending END,
        deep_categories = CASE WHEN excluded.deep_report_pending = 1 THEN excluded.deep_categories ELSE email_subscribers.deep_categories END,
        unsubscribed_at = NULL
      WHERE email_subscribers.status != 'active'
        AND (email_subscribers.confirm_sent_at IS NULL OR email_subscribers.confirm_sent_at <= ?7)`,
   )
-    .bind(email, geo.lang, geo.country ?? "", confirmToken, unsubToken, nowIso, cooldown, deep ? 1 : 0, deep ? deepCats : "")
+    .bind(email, geo.lang, geo.country ?? "", confirmToken, unsubToken, nowIso, cooldown, deep ? 1 : 0, deep ? deepCats : "", newStatus)
     .run();
   const changed = (res.meta as { changes?: number } | undefined)?.changes ?? 0;
   if (changed === 0) return { status: 200, body: { ok: true, edition: geo.edition } };
@@ -344,9 +364,9 @@ export async function subscribeEmail(
   });
   if (!sent.ok) {
     await env.DB.prepare(
-      `UPDATE email_subscribers SET confirm_sent_at = NULL WHERE email = ?1 AND status = 'pending'`,
+      `UPDATE email_subscribers SET confirm_sent_at = NULL WHERE email = ?1 AND confirm_token = ?2`,
     )
-      .bind(email)
+      .bind(email, confirmToken)
       .run();
     return { status: 502, body: { ok: false, error: "send_failed" } };
   }
@@ -368,7 +388,12 @@ async function rowByToken(
     .first<SubRow>();
 }
 
-export async function confirmEmail(db: D1Database, token: string): Promise<{
+export async function confirmEmail(
+  db: D1Database,
+  token: string,
+  /** 확인 링크에 실려 온 분야 — 이미 심층 보고서를 받는 사람이 분야를 다시 골랐을 때 */
+  catsFromLink?: unknown,
+): Promise<{
   state: "confirmed" | "invalid";
   lang: DigestLang;
   emailLang?: EmailLang;
@@ -380,27 +405,42 @@ export async function confirmEmail(db: D1Database, token: string): Promise<{
   email?: string;
   /** 저장된 접속 국가 — 확인 직후 브리핑의 판을 가른다 */
   country?: string | null;
-  /** 이번 확인으로 구독이 처음 켜졌는가(이미 구독 중이던 사람이 심층만 더한 경우 false) */
+  /** 이번 확인으로 모닝 브리핑 구독이 처음 켜졌는가(이미 구독 중이거나 심층만 신청한 경우 false) */
   firstConfirm?: boolean;
+  /** 확인 뒤 모닝 브리핑을 받는 상태인가 — 심층만 신청한 사람은 false */
+  dailyActive?: boolean;
 }> {
   const row = await rowByToken(db, "confirm_token", token);
-  if (!row || row.status === "unsubscribed") return { state: "invalid", lang: "ko" };
+  if (!row) return { state: "invalid", lang: "ko" };
   const lang = langOf(row.lang);
   const emailLang = normalizeEmailLang(row.lang) ?? "ko";
-  const firstConfirm = row.status !== "active";
+  // 아직 확인 전(pending)이던 모닝 브리핑만 이번 확인으로 켜진다.
+  // 모닝 브리핑을 해지한 사람(unsubscribed)이 심층만 다시 신청한 경우에는 브리핑을 켜지 않는다.
+  const firstConfirm = row.status === "pending";
+  const dailyActive = row.status !== "unsubscribed";
   const promoting = row.deep_report_pending === 1;
+  const picked = promoting
+    ? normalizeDeepCategories(catsFromLink ?? row.deep_categories)
+    : [];
+  const deepCats = promoting
+    ? picked.length > 0
+      ? picked
+      : normalizeDeepCategories(row.deep_categories)
+    : [];
   const deepToken = promoting ? (row.deep_unsub_token ?? randomToken()) : undefined;
   await db
     .prepare(
       `UPDATE email_subscribers
-       SET status = 'active', confirmed_at = ?1, confirm_token = NULL,
+       SET status = CASE WHEN status = 'pending' THEN 'active' ELSE status END,
+           confirmed_at = ?1, confirm_token = NULL,
            deep_report = CASE WHEN deep_report_pending = 1 THEN 1 ELSE deep_report END,
            deep_report_at = CASE WHEN deep_report_pending = 1 THEN ?1 ELSE deep_report_at END,
-           deep_unsub_token = CASE WHEN deep_report_pending = 1 THEN ?3 ELSE deep_unsub_token END,
+           deep_categories = CASE WHEN deep_report_pending = 1 THEN ?3 ELSE deep_categories END,
+           deep_unsub_token = CASE WHEN deep_report_pending = 1 THEN ?4 ELSE deep_unsub_token END,
            deep_report_pending = 0
        WHERE confirm_token = ?2`,
     )
-    .bind(new Date().toISOString(), token, deepToken ?? null)
+    .bind(new Date().toISOString(), token, deepCats.join(","), deepToken ?? null)
     .run();
   return {
     state: "confirmed",
@@ -408,10 +448,11 @@ export async function confirmEmail(db: D1Database, token: string): Promise<{
     emailLang,
     unsubToken: row.unsub_token,
     deepToken,
-    deepCategories: promoting ? normalizeDeepCategories(row.deep_categories) : undefined,
+    deepCategories: promoting ? deepCats : undefined,
     email: row.email,
     country: row.country ?? "",
     firstConfirm,
+    dailyActive,
   };
 }
 
@@ -518,6 +559,10 @@ const COPY = {
     ko: ["구독이 확인되었습니다", "확인해 주신 주소로 고르신 메일을 한 통씩 보내 드립니다. 심층 보고서를 신청하셨다면 고른 분야의 보고서도 이어서 도착합니다. 내일 아침 7시(한국시간)부터는 정해진 일정대로 매일 브리핑이 옵니다. 언제든 메일 아래 「수신 해지」 한 번으로 그칠 수 있습니다."],
     en: ["You're subscribed", "What you picked is on its way to this address — the briefing, and one in-depth report per topic you chose. From tomorrow the daily briefing arrives at 07:00 KST (22:00 UTC). One click on “Unsubscribe” stops any of it."],
   },
+  confirmedDeepOnly: {
+    ko: ["심층 보고서 신청이 확인되었습니다", "확인해 주신 주소로 고르신 분야의 보고서를 한 통씩 바로 보내 드립니다. 그 뒤로는 고른 분야의 요일마다 한 통씩 갑니다. 모닝 브리핑은 신청하지 않으셨으니 가지 않습니다. 메일 맨 아래 「심층 보고서만 해지」를 누르면 심층 보고서만 그칩니다."],
+    en: ["Your in-depth reports are confirmed", "One report per topic you picked is on its way to this address, and after that one on the weekday of each topic. The morning briefing was not requested, so it does not come. “Unsubscribe from in-depth reports only” at the bottom of a report stops just these."],
+  },
   unsubscribed: {
     ko: ["수신을 해지했습니다", "더 이상 메일이 가지 않습니다. 다시 받으려면 같은 주소로 신청하고 확인 버튼을 누르면 됩니다."],
     en: ["Unsubscribed", "No further emails will be sent. To start again, subscribe with the same address and press the confirmation button."],
@@ -575,6 +620,11 @@ function deepPanel(origin: string, token: string, selected: DeepReportCategoryId
   );
 }
 
+/** 확인 쪽지 — 심층 보고서만 신청한 사람에게는 모닝 브리핑이 온다고 적지 않는다 */
+function copyKey(result: { state: keyof typeof COPY; dailyActive?: boolean }): keyof typeof COPY {
+  return result.state === "confirmed" && result.dailyActive === false ? "confirmedDeepOnly" : result.state;
+}
+
 function actionResponse(
   request: Request,
   url: URL,
@@ -585,6 +635,8 @@ function actionResponse(
     unsubToken?: string;
     deepToken?: string;
     deepCategories?: DeepReportCategoryId[];
+    /** 확인 뒤 모닝 브리핑을 받는 상태인가 — 심층만 신청한 사람에게는 다른 쪽지를 보여 준다 */
+    dailyActive?: boolean;
   },
   env: IngestEnv,
 ): Response {
@@ -594,9 +646,11 @@ function actionResponse(
   if (wantJson || request.method === "POST") {
     const unsubscribed = result.state === "unsubscribed" || result.state === "unsubscribedDeep";
     const state = unsubscribed ? "unsubscribed" : result.state;
-    return json({ ok: result.state !== "invalid", state, kind: result.state === "unsubscribedDeep" ? "deep" : undefined });
+    // kind=deep: 해지는 심층 보고서만, 확인은 심층 보고서만 신청한 경우. 사이트가 다른 쪽지를 보여 준다
+    const deep = result.state === "unsubscribedDeep" || (result.state === "confirmed" && result.dailyActive === false);
+    return json({ ok: result.state !== "invalid", state, kind: deep ? "deep" : undefined });
   }
-  const [title, body] = COPY[result.state][result.lang];
+  const [title, body] = COPY[copyKey(result)][result.lang];
   // 확인 직후 — 마음에 안 드는 판이면 여기서 바로 바꿀 수 있게 두 판을 함께 보여 준다.
   let extra =
     result.state === "confirmed" && result.unsubToken
@@ -802,6 +856,7 @@ export async function handleEmailRequest(
         company?: unknown;
         consent?: unknown;
         deepReport?: unknown;
+        daily?: unknown;
         deepCategories?: unknown;
       };
       const result = await subscribeEmail(
@@ -814,6 +869,7 @@ export async function handleEmailRequest(
           company: typeof body.company === "string" ? body.company : "",
           consent: body.consent === true,
           deepReport: body.deepReport === true,
+          daily: body.daily === false ? false : undefined,
           deepCategories: body.deepCategories,
         },
         request,
@@ -830,7 +886,7 @@ export async function handleEmailRequest(
 
   if (url.pathname === "/email/confirm" && request.method === "GET") {
     try {
-      const result = await confirmEmail(env.DB, url.searchParams.get("token") ?? "");
+      const result = await confirmEmail(env.DB, url.searchParams.get("token") ?? "", url.searchParams.get("cats"));
       if (result.state === "confirmed") {
         // 사이트(/email/confirm)는 워커에 8초만 기다렸다 답을 받는다 — 응답을 붙잡지 않고 뒤에서 보낸다.
         const task = sendConfirmWelcome(env, result).catch((error) => {

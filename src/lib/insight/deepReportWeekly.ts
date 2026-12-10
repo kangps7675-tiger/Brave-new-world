@@ -13,8 +13,9 @@ import { buildDeepReportMail } from "./deepReportMail";
  * 요일마다 한 분야씩 가는 정기 심층 보고서 — 하루 한 번(한국시간 07:30) 도는 크론의 순서.
  *
  * 1. 한국시간 오늘 요일의 분야를 고른다(월=외교·동맹 … 일=국내정치·지도부, `DEEP_REPORT_CATEGORIES`).
- * 2. 그 분야를 고른 구독자만 고른다 — `status='active'` + `deep_report=1` + `deep_categories`에 그 분야.
+ * 2. 그 분야를 고른 구독자만 고른다 — `deep_report=1` + `deep_categories`에 그 분야.
  *    분야를 아직 안 고른 사람, 심층을 끈 사람, 확인 전(pending)인 사람에게는 가지 않는다.
+ *    모닝 브리핑 상태(status)는 보지 않는다. 모닝 브리핑을 해지해도 심층 보고서는 계속 간다.
  * 3. 사이트의 읽기 API에서 화면과 같은 소식·공식 문서를 **언어별로 한 번만** 받아 메일을 만든다
  *    (`buildDeepReportMail` — 원문 링크가 있는 것만, 없으면 「현재 확인된 신규 항목 없음」).
  * 4. 같은 날짜·같은 분야·같은 구독자에게는 한 번만 보낸다. 두 겹으로 막는다:
@@ -185,12 +186,13 @@ export async function runWeeklyDeepReports(
     }
   }
 
-  // 1) 구독자 — 오늘 분야를 고른 사람만
+  // 1) 구독자 — 오늘 분야를 고른 사람만. 심층 보고서는 모닝 브리핑과 해지가 따로라 status는 보지 않는다
+  //    (모닝 브리핑을 해지한 사람도 deep_report=1이면 계속 받는다).
   const subs = await options.db
     .prepare(
       `SELECT email, lang, country, deep_categories, deep_unsub_token
        FROM email_subscribers
-       WHERE status = 'active' AND deep_report = 1`,
+       WHERE deep_report = 1`,
     )
     .all<DeepSubscriberRow>();
   const recipients = selectWeeklyRecipients(subs.results ?? [], category);

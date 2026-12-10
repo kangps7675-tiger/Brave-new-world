@@ -201,8 +201,9 @@ describe("요일별 정기 심층 보고서 — 실제 D1로 끝까지", () => {
     seed(sqlite, { email: "en@x.test", lang: "en", country: "US", categories: "nuclear" });
     seed(sqlite, { email: "diplo@x.test", categories: "diplomacy" });
     seed(sqlite, { email: "off@x.test", categories: "nuclear", deep: 0 });
-    seed(sqlite, { email: "pending@x.test", categories: "nuclear", status: "pending" });
-    seed(sqlite, { email: "unsub@x.test", categories: "nuclear", status: "unsubscribed" });
+    // 심층 보고서는 확인 링크를 누르기 전에는 켜지지 않는다 — 신청만 해 둔 사람에게는 가지 않는다
+    seed(sqlite, { email: "pending@x.test", categories: "nuclear", deep: 0, status: "pending" });
+    seed(sqlite, { email: "never@x.test", categories: "", deep: 0, status: "unsubscribed" });
 
     const result = await runWeeklyDeepReports(options(db));
 
@@ -247,6 +248,20 @@ describe("요일별 정기 심층 보고서 — 실제 D1로 끝까지", () => {
     const ledger = sqlite.prepare("SELECT email_key, idempotency_key FROM deep_report_sends").all() as Record<string, string>[];
     expect(ledger).toHaveLength(2);
     for (const row of ledger) expect(row.idempotency_key).toMatch(/^deep-weekly-2026-12-11-nuclear-[a-f0-9]{32}$/);
+  });
+
+  it("모닝 브리핑을 해지해도 심층 보고서는 계속 온다 — 신청·해지는 따로다", async () => {
+    const { db, sqlite } = makeDb();
+    // 모닝 브리핑만 해지한 사람 — 심층 보고서는 그대로 받는다
+    seed(sqlite, { email: "brief-off@x.test", categories: "nuclear", status: "unsubscribed" });
+    // 모닝 브리핑을 다시 확인하는 중인 사람 — 이미 켜진 심층 보고서는 그대로 온다
+    seed(sqlite, { email: "brief-pending@x.test", categories: "nuclear", status: "pending" });
+    // 심층만 해지한 사람 — 오지 않는다
+    seed(sqlite, { email: "deep-off@x.test", categories: "", deep: 0 });
+
+    const result = await runWeeklyDeepReports(options(db));
+    expect(result).toMatchObject({ reason: "sent", recipients: 2, sent: 2 });
+    expect(mails.map((m) => m.to).sort()).toEqual(["brief-off@x.test", "brief-pending@x.test"]);
   });
 
   it("같은 날 두 번 돌아도 두 번째는 아무것도 보내지 않는다 — 실행 잠금과 발송 장부 두 겹", async () => {

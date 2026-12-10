@@ -118,6 +118,12 @@ function confirmTokenFromLastMail(): string {
   return mails[mails.length - 1]!.text.match(/token=([a-f0-9]{64})/)![1]!;
 }
 
+/** 확인 링크에 실려 온 분야 — 이미 심층 보고서를 받는 사람의 재신청에만 붙는다 */
+function catsFromLastMail(): string | undefined {
+  const hit = mails[mails.length - 1]!.text.match(/[?&]cats=([a-zA-Z0-9%,]*)&?/);
+  return hit ? decodeURIComponent(hit[1]!) : undefined;
+}
+
 const briefingMails = () => mails.filter((m) => m.subject.includes("매일 브리핑"));
 const deepMails = () => mails.filter((m) => m.subject.includes("심층 보고서 —"));
 
@@ -191,6 +197,51 @@ describe("확인 직후 1회 발송", () => {
     expect(deepMails()[0]!.subject).toContain("국내정치");
   });
 
+  it("이미 심층 보고서를 받는 사람이 분야를 다시 고르면, 확인 뒤 새 분야로 1회 체험 발송이 다시 나간다", async () => {
+    const { db, sqlite } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["nuclear"] }, req());
+    const first = await confirmEmail(db, confirmTokenFromLastMail());
+    await sendConfirmWelcome(env(db), first);
+    expect(briefingMails()).toHaveLength(1);
+    expect(deepMails()).toHaveLength(1);
+
+    // 한 시간 뒤에 다른 분야를 골라 다시 신청한다
+    sqlite.prepare("UPDATE email_subscribers SET deep_report_at = ?1").run(ago(1));
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["politics", "military"] }, req());
+    const again = await confirmEmail(db, confirmTokenFromLastMail(), catsFromLastMail());
+    expect(again).toMatchObject({ state: "confirmed", firstConfirm: false, dailyActive: true });
+    await sendConfirmWelcome(env(db), again);
+
+    // 브리핑은 그대로 한 통, 심층은 새로 고른 두 분야가 한 통씩 더
+    expect(briefingMails()).toHaveLength(1);
+    expect(deepMails()).toHaveLength(3);
+    expect(deepMails().slice(1).map((m) => m.subject)).toEqual([
+      expect.stringContaining("군사력·무기"),
+      expect.stringContaining("국내정치"),
+    ]);
+  });
+
+  it("모닝 브리핑을 해지한 사람이 심층만 신청해 확인하면 브리핑은 보내지 않고 심층만 보낸다", async () => {
+    const { db, sqlite } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko" }, req());
+    const first = await confirmEmail(db, confirmTokenFromLastMail());
+    await sendConfirmWelcome(env(db), first);
+    expect(briefingMails()).toHaveLength(1);
+    sqlite.prepare("UPDATE email_subscribers SET status = 'unsubscribed', unsubscribed_at = ?1").run(ago(1));
+
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["nuclear"] }, req());
+    const confirm = await confirmEmail(db, confirmTokenFromLastMail());
+    expect(confirm).toMatchObject({ state: "confirmed", firstConfirm: false, dailyActive: false });
+    const welcome = await sendConfirmWelcome(env(db), confirm);
+
+    expect(welcome.briefing.state).toBe("skipped");
+    expect(briefingMails()).toHaveLength(1);
+    expect(deepMails()).toHaveLength(1);
+    expect(deepMails()[0]!.to).toEqual(["a@x.test"]);
+    const row = sqlite.prepare("SELECT status, deep_report FROM email_subscribers").get() as Record<string, unknown>;
+    expect(row).toMatchObject({ status: "unsubscribed", deep_report: 1 });
+  });
+
   it("발송이 실패해도 구독은 active로 남는다", async () => {
     const { db, sqlite } = makeDb();
     await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["nuclear"] }, req());
@@ -216,6 +267,17 @@ describe("확인 직후 1회 발송", () => {
     expect(briefingMails()).toHaveLength(0);
     const row = sqlite.prepare("SELECT status FROM email_subscribers").get() as Record<string, unknown>;
     expect(row.status).toBe("active");
+  });
+
+  it("심층 보고서만 신청한 사람의 확인 응답은 kind=deep — 사이트가 브리핑이 온다고 적지 않게 한다", async () => {
+    const { db } = makeDb();
+    await subscribeEmail(env(db), { email: "a@x.test", consent: true, lang: "ko", deepReport: true, daily: false, deepCategories: ["nuclear"] }, req());
+    const token = confirmTokenFromLastMail();
+    const url = `https://w.test/email/confirm?token=${token}&format=json`;
+    const res = await handleEmailRequest(new Request(url, { headers: { accept: "application/json" } }), env(db), new URL(url));
+    const json = (await res!.json()) as { state?: string; kind?: string };
+    expect(json).toMatchObject({ state: "confirmed", kind: "deep" });
+    expect(briefingMails()).toHaveLength(0);
   });
 
   it("워커의 확인 주소는 결과 쪽지를 그대로 돌려주고, 그 문구가 바로 발송을 안내한다", async () => {
