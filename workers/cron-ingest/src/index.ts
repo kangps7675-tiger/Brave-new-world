@@ -973,7 +973,7 @@ const worker = {
   async fetch(request: Request, env: IngestEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    const emailResponse = await handleEmailRequest(request, env, url);
+    const emailResponse = await handleEmailRequest(request, env, url, ctx);
     if (emailResponse) return emailResponse;
 
     if (url.pathname === "/" || url.pathname === "/health") {
@@ -1003,7 +1003,7 @@ const worker = {
           pushUnsubscribe: "POST /push/unsubscribe (body endpoint)",
           pushSend: "POST /push/send (Bearer INGEST_CRON_SECRET; body title,body,url,tag)",
           emailSubscribe: "POST /email/subscribe (public; body email,lang)",
-          emailConfirm: "GET /email/confirm?token=",
+          emailConfirm: "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다)",
           emailUnsubscribe: "GET or POST /email/unsubscribe?token= (일간 브리핑 열쇠는 일간만, 심층 보고서 열쇠는 심층만 해지)",
           emailDeepPrefs: "GET or POST /email/deep-prefs?token= (심층 보고서 받을 분야)",
           emailDigest: "POST /email/digest (Bearer INGEST_CRON_SECRET; ?force=1 resends today)",

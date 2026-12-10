@@ -7,8 +7,12 @@ export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",
-    // 워커 쪽에서는 메일 신청 DB 테스트만 돌린다(나머지 워커 테스트는 아직 이 설정에 올리지 않았다)
-    include: ["src/**/*.test.ts", "workers/cron-ingest/src/emailDeepReportDb.test.ts"],
+    // 워커 쪽에서는 메일 신청·확인 즉시 발송 DB 테스트만 돌린다(나머지 워커 테스트는 아직 이 설정에 올리지 않았다)
+    include: [
+      "src/**/*.test.ts",
+      "workers/cron-ingest/src/emailDeepReportDb.test.ts",
+      "workers/cron-ingest/src/emailConfirmWelcome.test.ts",
+    ],
   },
   resolve: {
     alias: {

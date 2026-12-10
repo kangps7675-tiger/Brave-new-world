@@ -236,8 +236,8 @@ export function buildConfirmMail(
       : "[CONFLICT-VIEW] Your daily briefing — confirm your email";
   const title = ko ? "매일 아침, 브리핑 한 통" : "One briefing, every morning";
   const lead = ko
-    ? "아래 버튼을 누르면 구독이 시작됩니다. 링크를 누르기 전에는 메일이 가지 않습니다."
-    : "Press the button below to start. Nothing is sent until you confirm.";
+    ? "아래 버튼을 누르면 고르신 메일을 한 통씩 바로 보내 드립니다. 링크를 누르기 전에는 메일이 가지 않습니다."
+    : "Press the button below and what you picked is sent right away. Nothing is sent until you confirm.";
   const items = ko
     ? [
         "전선별 새 소식 — 러시아·우크라이나, 중동, 대만해협·중국, 한반도·일본",
@@ -252,8 +252,8 @@ export function buildConfirmMail(
   if (deep) {
     items.push(
       ko
-        ? "심층 보고서(신청) — 고른 분야의 요일에만 한 통, 줄글 보고서. 아직 준비 중이라 발송이 시작되기 전에는 가지 않습니다. 분야는 확인 뒤 화면에서 바꿀 수 있고, 해지는 일간 브리핑과 따로 됩니다"
-        : "In-depth reports (requested) — one report on the weekdays of the topics you picked, written as prose. Still in preparation; nothing is sent until they start. You can change topics after confirming, and they are unsubscribed separately from the briefing",
+        ? "심층 보고서(신청) — 확인을 누른 직후 고른 분야를 한 통씩 바로 보내 드리고, 이후에는 고른 분야의 요일에 한 통씩 갑니다. 분야는 확인 뒤 화면에서 바꿀 수 있고, 해지는 일간 브리핑과 따로 됩니다"
+        : "In-depth reports (requested) — right after you confirm, every topic you picked is sent once; after that, one report on the weekday of each topic. You can change topics after confirming, and they are unsubscribed separately from the briefing",
     );
   }
   const boxTitle = ko ? "한 통에 담기는 것" : "What lands in one email";
@@ -262,8 +262,8 @@ export function buildConfirmMail(
     ? "버튼이 보이지 않으면 아래 주소를 복사해 브라우저에 붙여 넣으세요."
     : "If the button does not show, copy the address below into your browser.";
   const ignore = ko
-    ? "링크를 누르기 전에는 메일이 가지 않습니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요."
-    : "Nothing is sent until you open the link. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.";
+    ? "링크를 누르기 전에는 메일이 가지 않습니다. 확인을 누른 직후 고르신 메일이 한 통씩 오고, 이후에는 정해진 일정으로 이어집니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요."
+    : "Nothing is sent until you open the link. Right after confirming, what you picked arrives once, then the schedule takes over. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.";
   const when = ko ? "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다" : "Every morning at 07:00 KST (22:00 UTC the day before) · one email a day, no more";
   const foot = ko
     ? "CONFLICT-VIEW · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다."

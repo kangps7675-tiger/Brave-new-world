@@ -37,8 +37,10 @@ import {
 } from "../../../src/lib/deepReportCategories";
 import {
   runDailyBriefing,
+  sendWelcomeBriefing,
   type DispatchDb,
 } from "../../../src/lib/insight/dailyBriefingDispatch";
+import { sendDeepReportBatch } from "../../../src/lib/insight/deepReportDispatch";
 
 export { EMAIL_DIGEST_CRON };
 
@@ -373,11 +375,18 @@ export async function confirmEmail(db: D1Database, token: string): Promise<{
   /** 이번 확인으로 심층 보고서 신청이 끝났을 때만 채워진다 */
   deepToken?: string;
   deepCategories?: DeepReportCategoryId[];
+  /** 확인한 주소 — 확인 직후 보내는 메일의 받는 사람 */
+  email?: string;
+  /** 저장된 접속 국가 — 확인 직후 브리핑의 판을 가른다 */
+  country?: string | null;
+  /** 이번 확인으로 구독이 처음 켜졌는가(이미 구독 중이던 사람이 심층만 더한 경우 false) */
+  firstConfirm?: boolean;
 }> {
   const row = await rowByToken(db, "confirm_token", token);
   if (!row || row.status === "unsubscribed") return { state: "invalid", lang: "ko" };
   const lang = langOf(row.lang);
   const emailLang = normalizeEmailLang(row.lang) ?? "ko";
+  const firstConfirm = row.status !== "active";
   const promoting = row.deep_report_pending === 1;
   const deepToken = promoting ? (row.deep_unsub_token ?? randomToken()) : undefined;
   await db
@@ -399,6 +408,9 @@ export async function confirmEmail(db: D1Database, token: string): Promise<{
     unsubToken: row.unsub_token,
     deepToken,
     deepCategories: promoting ? normalizeDeepCategories(row.deep_categories) : undefined,
+    email: row.email,
+    country: row.country ?? "",
+    firstConfirm,
   };
 }
 
@@ -502,8 +514,8 @@ function prefsPanel(origin: string, token: string, current: EmailLang): string {
 
 const COPY = {
   confirmed: {
-    ko: ["구독이 확인되었습니다", "내일 아침 7시(한국시간)부터 매일 브리핑이 도착합니다. 전선별 새 소식과 공식 문서 원문, 한국 시사점을 한 통에 담습니다. 언제든 메일 아래 「수신 해지」 한 번으로 그칠 수 있습니다."],
-    en: ["You're subscribed", "Your first daily briefing arrives tomorrow at 07:00 KST (22:00 UTC): what changed on each front in the last 24 hours, with the primary documents behind it. This is the global English edition — the Korean edition adds what it means for Korea. One click on “Unsubscribe” stops it at any time."],
+    ko: ["구독이 확인되었습니다", "확인해 주신 주소로 고르신 메일을 한 통씩 보내 드립니다. 심층 보고서를 신청하셨다면 고른 분야의 보고서도 이어서 도착합니다. 내일 아침 7시(한국시간)부터는 정해진 일정대로 매일 브리핑이 옵니다. 언제든 메일 아래 「수신 해지」 한 번으로 그칠 수 있습니다."],
+    en: ["You're subscribed", "What you picked is on its way to this address — the briefing, and one in-depth report per topic you chose. From tomorrow the daily briefing arrives at 07:00 KST (22:00 UTC). One click on “Unsubscribe” stops any of it."],
   },
   unsubscribed: {
     ko: ["수신을 해지했습니다", "더 이상 메일이 가지 않습니다. 다시 받으려면 같은 주소로 신청하고 확인 버튼을 누르면 됩니다."],
@@ -514,12 +526,12 @@ const COPY = {
     en: ["In-depth reports unsubscribed", "No more in-depth reports will be sent. The daily briefing is separate and keeps coming. To stop that too, use “Unsubscribe” at the bottom of a briefing email."],
   },
   deepPrefs: {
-    ko: ["심층 보고서 받을 분야", "분야마다 요일이 하나씩 정해져 있어, 고른 분야는 그 요일에만 한 통 옵니다. 하나만 고르면 일주일에 한 통, 일곱 개를 다 고르면 매일 한 통입니다."],
-    en: ["In-depth report topics", "Each topic has one fixed weekday, and you get one report on the days of the topics you pick. Pick one for a weekly report, all seven for a daily one."],
+    ko: ["심층 보고서 받을 분야", "분야마다 요일이 하나씩 정해져 있어, 고른 분야는 그 요일에 한 통씩 옵니다. 하나만 고르면 일주일에 한 통, 일곱 개를 다 고르면 매일 한 통입니다."],
+    en: ["In-depth report topics", "Each topic has one fixed weekday, and you get one report on the weekday of each topic you pick. Pick one for a weekly report, all seven for a daily one."],
   },
   deepPrefsSaved: {
-    ko: ["받을 분야를 바꿨습니다", "고른 분야의 요일부터 적용됩니다. 심층 보고서는 아직 준비 중이라 발송이 시작되면 이 설정대로 갑니다."],
-    en: ["Topics saved", "Your choice applies on the weekday of each topic you picked. The reports are still in preparation; once sending starts, they follow this setting."],
+    ko: ["받을 분야를 바꿨습니다", "고른 분야의 요일부터 적용됩니다. 분야별 보고서는 원문 링크가 확인된 소식·공식 문서만 엮어 보내고, 그날 확인된 것이 없으면 없다고 적어 보냅니다."],
+    en: ["Topics saved", "Your choice applies on the weekday of each topic you picked. Each report is built only from news and documents with a link we could open; on a quiet day it says so."],
   },
   deepPrefsEmpty: {
     ko: ["분야를 하나 이상 골라 주세요", "다 끄려면 아래 「심층 보고서만 해지」를 누르세요. 설정은 바뀌지 않았습니다."],
@@ -555,7 +567,7 @@ function deepPanel(origin: string, token: string, selected: DeepReportCategoryId
     `<form method="post" action="${action}" ${a("sumBox")}>` +
     `<div ${a("sumTitle")}>${ko ? "심층 보고서 · 받을 분야 (요일마다 한 분야)" : "In-depth reports · topics (one per weekday)"}</div>` +
     rows +
-    `<p ${a("note")}>${ko ? "심층 보고서는 아직 준비 중이라 발송이 시작되기 전에는 가지 않습니다. 이 설정은 시작 뒤부터 적용됩니다." : "Reports are still in preparation and are not being sent yet. This setting applies once sending starts."}</p>` +
+    `<p ${a("note")}>${ko ? "분야마다 요일이 하나씩 정해져 있어 그 요일에 한 통씩 갑니다. 확인 링크를 누른 직후에는 고른 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 이 일정을 따릅니다." : "Each topic has one fixed weekday, and you get one report on that day. Right after you press the confirmation link, every topic you picked is sent once, then the schedule takes over."}</p>` +
     `<button type="submit" ${a("cta")}>${ko ? "저장" : "Save"}</button>` +
     `<p ${a("note")}><a href="${unsub}" ${a("sumLink")}>${ko ? "심층 보고서만 해지" : "Unsubscribe from in-depth reports only"}</a></p>` +
     `</form>`
@@ -601,6 +613,140 @@ function briefEnabled(env: IngestEnv): boolean {
 }
 
 /**
+ * 확인 직후의 1회 발송 — 잠금을 먼저 잡고(한 번만), 잠겼으면 보내고, 실패해도 확인 자체는 건드리지 않는다.
+ * 0051 이전 DB라 칸이 없으면 잠금을 못 잡으므로 발송을 건너뛴다(구독은 이미 켜져 있다).
+ */
+async function claimOnce(
+  db: D1Database,
+  column: "welcome_sent_at" | "deep_welcome_at",
+  email: string,
+): Promise<boolean> {
+  try {
+    const res = await db
+      .prepare(`UPDATE email_subscribers SET ${column} = ?1 WHERE email = ?2 AND ${column} IS NULL`)
+      .bind(new Date().toISOString(), email)
+      .run();
+    return (((res.meta as { changes?: number } | undefined)?.changes) ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** 한 통도 못 나갔으면 잠금을 돌려준다 — 「보냈다」가 아니라 「시도했다」로 남기지 않기 위해 */
+async function releaseClaim(
+  db: D1Database,
+  column: "welcome_sent_at" | "deep_welcome_at",
+  email: string,
+): Promise<void> {
+  try {
+    await db.prepare(`UPDATE email_subscribers SET ${column} = NULL WHERE email = ?1 AND ${column} IS NOT NULL`).bind(email).run();
+  } catch {
+    // 칸이 없거나 이미 지워졌으면 그만이다
+  }
+}
+
+export type ConfirmWelcomeResult = {
+  /** 아침 브리핑 한 통 */
+  briefing: { state: "sent" | "skipped" | "failed"; reason?: string };
+  /** 고른 분야 심층 보고서 */
+  deep: { state: "sent" | "skipped" | "failed"; sent?: number; failed?: number; reason?: string };
+};
+
+/**
+ * 구독을 막 확인한 사람에게 **그 자리에서** 한 통씩 보낸다.
+ *
+ *  - 처음 확인한 구독자: 최신 자료로 만든 아침 브리핑 1통(내일 7시 메일과 같은 모양).
+ *  - 이번 확인으로 심층 보고서 신청이 끝났으면: 고른 분야마다 카니우식 심층 보고서 1통.
+ *  - 이미 구독 중이던 사람이 심층만 더한 경우: 브리핑은 보내지 않는다(그날 아침에 이미 받았다).
+ *
+ * 확인 링크를 두 번 눌러도 두 통이 되지 않게 D1의 잠금 칸(welcome_sent_at·deep_welcome_at)을 먼저 잡고,
+ * Resend 쪽에는 분야·주소별 멱등 키를 붙인다. 보내기가 실패해도 확인(활성화)은 이미 끝난 뒤라 깨지지 않는다.
+ */
+export async function sendConfirmWelcome(env: IngestEnv, confirm: {
+  state: "confirmed" | "invalid";
+  email?: string;
+  emailLang?: EmailLang;
+  country?: string | null;
+  unsubToken?: string;
+  deepToken?: string;
+  deepCategories?: DeepReportCategoryId[];
+  firstConfirm?: boolean;
+}): Promise<ConfirmWelcomeResult> {
+  const out: ConfirmWelcomeResult = { briefing: { state: "skipped" }, deep: { state: "skipped" } };
+  if (confirm.state !== "confirmed" || !confirm.email) return out;
+  const base = publicBase(env);
+  if (!mailConfigured(env) || !base) {
+    return { briefing: { state: "skipped", reason: "not_configured" }, deep: { state: "skipped", reason: "not_configured" } };
+  }
+
+  const now = Date.now();
+  const log = (message: string) => console.warn(`[email-welcome] ${message}`);
+  const dispatch = {
+    publicBase: base,
+    feedBase: env.EMAIL_BRIEF_FEED_BASE?.trim() || undefined,
+    canSend: true,
+    send: (mail: { to: string; subject: string; text: string; html: string; headers?: Record<string, string>; idempotencyKey: string }) =>
+      sendMail(env, mail),
+    now,
+    translation: {
+      apiKey: env.ANTHROPIC_API_KEY?.trim() || null,
+      model: env.ANTHROPIC_MODEL?.trim() || undefined,
+      enabled: (env.EMAIL_LOCALE_TRANSLATION_ENABLED ?? "true").trim().toLowerCase() !== "false",
+    },
+    digestEnabled: digestEnabled(env),
+    briefEnabled: briefEnabled(env),
+    log,
+  };
+
+  try {
+    if (confirm.firstConfirm) {
+      if (await claimOnce(env.DB, "welcome_sent_at", confirm.email)) {
+        const brief = await sendWelcomeBriefing(
+          { ...dispatch, db: env.DB as unknown as DispatchDb },
+          {
+            email: confirm.email,
+            lang: confirm.emailLang ?? "ko",
+            country: confirm.country ?? "",
+            unsubToken: confirm.unsubToken ?? "",
+          },
+        );
+        out.briefing = brief.sent ? { state: "sent" } : { state: "failed", reason: brief.reason };
+        if (!brief.sent) await releaseClaim(env.DB, "welcome_sent_at", confirm.email);
+      } else {
+        out.briefing = { state: "skipped", reason: "already-sent" };
+      }
+    } else {
+      out.briefing = { state: "skipped", reason: "already-subscribed" };
+    }
+
+    const categories = confirm.deepCategories ?? [];
+    if (categories.length > 0 && confirm.deepToken) {
+      if (await claimOnce(env.DB, "deep_welcome_at", confirm.email)) {
+        const deep = await sendDeepReportBatch(
+          dispatch,
+          {
+            email: confirm.email,
+            lang: confirm.emailLang ?? "ko",
+            country: confirm.country ?? "",
+            categories,
+            unsubscribeUrl: emailActionUrl(base, "unsubscribe", confirm.deepToken),
+          },
+        );
+        out.deep = deep.sent > 0
+          ? { state: "sent", sent: deep.sent, failed: deep.failed }
+          : { state: "failed", sent: 0, failed: deep.failed, reason: deep.reason ?? "send_failed" };
+        if (deep.sent === 0) await releaseClaim(env.DB, "deep_welcome_at", confirm.email);
+      } else {
+        out.deep = { state: "skipped", reason: "already-sent" };
+      }
+    }
+  } catch (error) {
+    log(error instanceof Error ? error.message : "welcome send failed");
+  }
+  return out;
+}
+
+/**
  * 하루 한 번의 발송 — 실제 순서는 `src/lib/insight/dailyBriefingDispatch.ts`가 갖고 있다.
  * 여기서는 워커의 D1·Resend를 그 순서에 끼워 넣기만 한다(같은 순서를 화면·테스트에서도 쓸 수 있게).
  */
@@ -642,6 +788,7 @@ export async function handleEmailRequest(
   request: Request,
   env: IngestEnv,
   url: URL,
+  ctx?: ExecutionContext,
 ): Promise<Response | null> {
   if (!url.pathname.startsWith("/email/")) return null;
 
@@ -683,6 +830,14 @@ export async function handleEmailRequest(
   if (url.pathname === "/email/confirm" && request.method === "GET") {
     try {
       const result = await confirmEmail(env.DB, url.searchParams.get("token") ?? "");
+      if (result.state === "confirmed") {
+        // 사이트(/email/confirm)는 워커에 8초만 기다렸다 답을 받는다 — 응답을 붙잡지 않고 뒤에서 보낸다.
+        const task = sendConfirmWelcome(env, result).catch((error) => {
+          console.warn("[email-welcome]", error instanceof Error ? error.message : error);
+        });
+        if (ctx) ctx.waitUntil(task);
+        else await task;
+      }
       return actionResponse(request, url, result, env);
     } catch {
       return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);

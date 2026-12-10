@@ -22,17 +22,17 @@ const COPY: Record<string, { ko: Copy; en: Copy }> = {
   confirmed: {
     ko: {
       title: "구독이 확인되었습니다",
-      body: "내일 아침 7시(한국시간)부터 매일 브리핑이 도착합니다. 확인 버튼을 누른 주소로만 보냅니다.",
+      body: "확인해 주신 주소로 고르신 메일을 한 통씩 보내 드립니다. 심층 보고서를 신청하셨다면 고른 분야의 보고서도 이어서 도착합니다. 내일 아침 7시(한국시간)부터는 매일 브리핑이 정해진 일정대로 옵니다. 확인 버튼을 누른 주소로만 보냅니다.",
       items: [
         "전선별 새 소식 — 러시아·우크라이나, 중동, 대만해협·중국, 한반도·일본",
         "공식 문서 원문 — 관보·정부 발표문·팩트시트·싱크탱크 보고서 링크",
         "한국에 미치는 시사점 — 얻는 것과 잃을 것, 지켜볼 신호",
       ],
-      note: "매일 아침 한 번만 보냅니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있습니다.",
+      note: "매일 아침 한 번씩만 보냅니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있습니다.",
     },
     en: {
       title: "You're subscribed",
-      body: "Your first daily briefing arrives tomorrow at 7 a.m. KST, to this address only.",
+      body: "What you picked is on its way now — the briefing, and one in-depth report per topic you chose. From tomorrow the daily briefing arrives at 7 a.m. KST, to this address only.",
       items: [
         "What changed on each front — Ukraine, the Middle East, the Taiwan Strait, Korea and Japan",
         "Primary documents — gazettes, official statements, fact sheets and think-tank reports",

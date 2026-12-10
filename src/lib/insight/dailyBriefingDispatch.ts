@@ -151,7 +151,7 @@ async function emailKey(email: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
-async function fetchJson(
+export async function fetchJson(
   url: string,
   fetchImpl: typeof fetch,
   timeoutMs = 15_000,
@@ -872,4 +872,163 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     await finish({ incidents: 0, quotes: 0, recipients: 0, sent: 0, error: message.slice(0, 300), done: false });
     return { skipped: false, reason: "error", dateKey: window.dateKey, failed: 1 };
   }
+}
+
+export type WelcomeBriefRecipient = {
+  email: string;
+  lang: string;
+  country?: string | null;
+  /** 이 구독자의 일간 브리핑 해지 열쇠(메일 맨 아래 링크) */
+  unsubToken: string;
+};
+
+export type WelcomeBriefResult = {
+  sent: boolean;
+  reason?: string;
+  mode?: "brief" | "maritime";
+  news?: number;
+  docs?: number;
+};
+
+/**
+ * 구독을 막 확인한 사람에게 **지금** 보내는 아침 브리핑 한 통.
+ *
+ * 하루 한 번의 발송(runDailyBriefing)과 같은 재료·같은 렌더러를 쓴다 — 그래야 내일 7시에 오는 메일과
+ * 오늘 바로 오는 메일이 같은 모양이고, 두 벌의 문구를 관리하지 않는다. 다른 점은 셋뿐이다.
+ *  1. 받는 사람이 한 명이라 판(edition)을 그 사람의 저장된 국가·언어로만 정한다.
+ *  2. 날짜 잠금(email_digest_runs)을 잡지 않는다 — 그날의 정기 발송을 막거나 밀리지 않게.
+ *  3. 한 번만 나가도록 부르는 쪽이 확인 직후의 잠금(welcome_sent_at)을 먼저 잡는다. 여기서는 키만 다르게 단다.
+ *
+ * 브리핑을 못 만든 날(원천 장애)에는 정기 발송과 같은 방식으로 해상 요약으로 대신한다.
+ * 그것도 없으면 메일을 만들지 않고 이유만 돌려준다(빈 메일을 보내지 않는다).
+ */
+export async function sendWelcomeBriefing(
+  options: DispatchOptions,
+  recipient: WelcomeBriefRecipient,
+): Promise<WelcomeBriefResult> {
+  const { db, publicBase } = options;
+  const log = options.log ?? (() => {});
+  if (options.digestEnabled === false) return { sent: false, reason: "disabled" };
+  if (!publicBase) return { sent: false, reason: "no_public_base" };
+  if (!options.canSend) return { sent: false, reason: "not_configured" };
+
+  const base = trimBase(publicBase);
+  const siteBase = options.feedBase ? trimBase(options.feedBase) : base;
+  const now = options.now ?? Date.now();
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const retryDelayMs = options.retryDelayMs ?? 500;
+  const window = digestWindow(now);
+  const sub: SubRow = {
+    email: recipient.email,
+    lang: recipient.lang,
+    status: "active",
+    unsub_token: recipient.unsubToken,
+    country: recipient.country ?? "",
+  };
+  const edition = resolveBriefEdition(sub.country, sub.lang);
+  const subLang = resolveBriefLang(sub.country, sub.lang);
+  const digestLang = digestLangOf(sub);
+  const mailLang: DigestLang = edition === "kr" ? "ko" : "en";
+  const unsub = emailActionUrl(base, "unsubscribe", sub.unsub_token);
+
+  // 1) 그 사람의 판에 맞는 브리핑 재료 — 화면과 같은 읽기 API.
+  const loaded: BriefLoad =
+    options.briefEnabled === false
+      ? { brief: null, primarySources: [], error: "brief_disabled" }
+      : await loadDailyBrief(siteBase, now, fetchImpl, mailLang, retryDelayMs);
+  if (loaded.error) log(`welcome brief unavailable: ${loaded.error}`);
+
+  // 2) 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협) — 정기 발송과 같은 순서.
+  const sections: { text: string; html: string }[] = [];
+  const country = subscriberCountry(sub);
+  if (country !== null && needsCountrySection(country)) {
+    const brief = await loadCountryBrief(siteBase, country, mailLang, fetchImpl, retryDelayMs);
+    const section = brief ? renderCountryImpactSection(brief, { lang: mailLang, publicBase: base }) : null;
+    if (section) sections.push(section);
+  }
+  const straitWatch = await loadStraitWatch(db, window, now);
+  const hasStraits = hasStraitContent(straitWatch);
+  const strait = hasStraits ? renderStraitWatchSection(straitWatch, { lang: mailLang, publicBase: base }) : null;
+  if (strait) sections.push(strait);
+
+  // 3) 본문 — 한국 판은 한국 시사점 브리핑, 글로벌 판은 번역본(있으면) 아니면 영어 원문.
+  let mail: { subject: string; text: string; html: string } | null = null;
+  let mode: "brief" | "maritime" = "brief";
+  if (loaded.brief) {
+    if (edition === "kr") {
+      mail = buildBriefMail({
+        brief: loaded.brief,
+        publicBase: base,
+        resolve: resolveBriefRef,
+        primarySources: loaded.primarySources,
+        unsubscribeUrl: unsub,
+        now,
+        sections,
+      });
+    } else {
+      const apiKey = options.translation?.enabled === false ? null : options.translation?.apiKey?.trim() || null;
+      if (apiKey && needsTranslation(subLang)) {
+        const plan = buildLocalePlan(loaded.brief, now, subLang);
+        const translated = plan ? await translateLocalePlan(plan, { apiKey, model: options.translation?.model, fetchImpl }) : null;
+        if (translated) mail = renderLocaleBriefMail({ plan: translated, publicBase: base, unsubscribeUrl: unsub, now, sections });
+        else if (plan) log(`welcome locale translation unavailable (${subLang}) — sending English`);
+      }
+      if (!mail) {
+        mail = buildGlobalBriefMail({ brief: loaded.brief, publicBase: base, unsubscribeUrl: unsub, now, sections });
+      }
+    }
+  }
+
+  // 4) 브리핑을 못 만들었으면 정기 발송과 같은 대체 본문(해상 요약).
+  let news: number | undefined;
+  let docs: number | undefined;
+  if (mail && loaded.brief) {
+    const counts = edition === "kr" ? countBriefItems(briefForEmail(loaded.brief, now)) : countGlobalBriefItems(briefForEmail(loaded.brief, now));
+    news = counts.news;
+    docs = counts.docs;
+  }
+  if (!mail) {
+    mode = "maritime";
+    const [incidents, quotes] = await Promise.all([loadIncidents(db, window, digestLang), loadQuotes(db, window)]);
+    const otherIncidents = incidents.filter((i) => !isStraitRegion(i.region));
+    const otherQuotes = quotes.filter((q) => !isStraitRegion(q.region));
+    const straitOnly = otherIncidents.length === 0 && otherQuotes.length === 0 && hasStraits;
+    mail = buildDigest(
+      {
+        incidents: otherIncidents,
+        quotes: otherQuotes,
+        unsubscribeUrl: unsub,
+        now,
+        sections,
+        allowSectionsOnly: sections.length > 0,
+        subject: straitOnly
+          ? digestLang === "ko"
+            ? `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
+            : `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
+          : undefined,
+      },
+      digestLang,
+    );
+  }
+  if (!mail) return { sent: false, reason: loaded.error ? "brief_unavailable" : "empty" };
+
+  const result = await options.send({
+    to: sub.email,
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+    headers: {
+      "List-Unsubscribe": `<${unsub}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+    // 확인 직후 한 통 — 정기 발송 키(`straitdesk-daily-…`)와 따로 둬서 그날 7시 메일을 막지 않는다.
+    idempotencyKey: `straitdesk-welcome-${await emailKey(sub.email)}`,
+  });
+  return {
+    sent: result.ok,
+    reason: result.ok ? undefined : result.error ?? "send_failed",
+    mode,
+    news,
+    docs,
+  };
 }
