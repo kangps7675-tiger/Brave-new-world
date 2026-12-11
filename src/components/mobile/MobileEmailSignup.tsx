@@ -11,6 +11,7 @@ import {
   type EmailLang,
 } from "@/lib/emailGeo";
 import { haptic } from "@/lib/mobileApp/haptics";
+import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot";
 
 const CARD = "#FBF6EA";
 const INK = "#141310";
@@ -119,7 +120,8 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           email: String(data.get("email") ?? ""),
           lang,
           country: country ?? undefined,
-          company: String(data.get("company") ?? ""),
+          // 숨은 칸 이름은 cv_hp_ref지만 서버의 스팸 필터는 company를 본다
+          company: String(data.get(EMAIL_HONEYPOT_FIELD) ?? ""),
           consent: true,
           deepReport,
           deepCategories: deepReport ? deepCats : [],
@@ -209,10 +211,7 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
         />
 
         <input
-          tabIndex={-1}
-          name="company"
-          autoComplete="off"
-          aria-hidden="true"
+          {...EMAIL_HONEYPOT_PROPS}
           className="pointer-events-none absolute h-0 w-0 opacity-0"
         />
 

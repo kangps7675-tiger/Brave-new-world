@@ -6,10 +6,12 @@ import { useLandingLanguage } from "@/lib/landingLanguage";
 import { EMAIL_CONSENT, EMAIL_CONSENT_DEEP } from "@/lib/emailConsent";
 import { DEEP_REPORT_CATEGORIES, weekdayLabel } from "@/lib/deepReportCategories";
 import { EMAIL_LANGS, LANG_NATIVE, langOptionLabel, normalizeEmailLang, type EmailLang } from "@/lib/emailGeo";
+import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot";
 
 /**
  * 랜딩 하단 메일 신청. 기존 `/api/email/subscribe`(하루 한 번 메일, 확인 링크 이중 동의)를 그대로 쓴다.
- * `company` 칸은 봇 걸러내기용 숨은 칸이다 — 실제 회사명 입력으로 쓰지 말 것.
+ * `cv_hp_ref` 칸은 봇 걸러내기용 숨은 칸이다 — 실제 회사명 입력으로 쓰지 말고, 이름을 `company`로
+ * 되돌리지 말 것(모바일 자동완성이 회사명을 채워 신청이 조용히 스팸으로 걸린다).
  *
  * 브리핑은 두 판이다(한국어 KR · 글로벌). 접속 국가·브라우저 언어로 서버가 기본 언어를 정해 주고
  * (`GET /api/email/subscribe`), 여기서 작게 보여 준 뒤 원하면 바꾸게 한다 — 바꾼 값이 있으면 그것을 보낸다.
@@ -85,7 +87,8 @@ export function LandingSignup() {
           email: String(data.get("email") ?? ""),
           lang: emailLang,
           country: detected?.country ?? undefined,
-          company: String(data.get("company") ?? ""),
+          // 숨은 칸 이름은 cv_hp_ref지만 서버의 스팸 필터는 company를 본다
+          company: String(data.get(EMAIL_HONEYPOT_FIELD) ?? ""),
           consent: true,
           deepReport,
           deepCategories: deepReport ? deepCats : [],
@@ -258,10 +261,7 @@ export function LandingSignup() {
         </button>
       </div>
       <input
-        tabIndex={-1}
-        name="company"
-        autoComplete="off"
-        aria-hidden="true"
+        {...EMAIL_HONEYPOT_PROPS}
         className="absolute -left-[9999px] h-0 w-0 opacity-0"
       />
       <button
