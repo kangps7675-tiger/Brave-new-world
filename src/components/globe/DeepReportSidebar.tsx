@@ -3,9 +3,10 @@
 /**
  * 웹 전용 심층 보고서 — 화면 오른쪽에서 양피지 편집 지면처럼 열리는 사이드바.
  *
- * 기본 지면은 장기 사안(`IssueDossier`)이다. 몇 달~몇 해 이어지는 사안 하나에 쌓인 공식 문서·연구기관 글을
- * 타임라인으로 읽고, 지난번 이후 바뀐 점·다른 사안과 얽힘·향후 파장 재료를 함께 본다(2026-12-11, 속보 중심에서 바꿈).
- * 속보 한 건·공식 문서·연구 글을 고르면 예전처럼 그 한 건을 샘플 PDF의 차례를 따라 한 편의 글로 읽는다.
+ * 기본 지면은 장기 사안이다. 몇 달~몇 해 이어지는 사안 하나에 쌓인 공식 문서·연구기관 글 가운데 최근 것으로
+ * 사건 심층과 같은 차례의 글(한 문단 요약 · 무슨 일이 있었나 · 독립 분석 · 기관들이 갈리는 곳 · 합의와 쟁점 · 분석)을
+ * 받고, 앞에 「지난번 이후」, 뒤에 센 숫자와 쌓인 자료를 붙인다(`IssueDossier`의 조각들, `issueBriefInput`).
+ * 속보 한 건·공식 문서·연구 글을 고르면 그 한 건을 같은 차례의 글로 읽는다.
  * 속보 카드에서 「심층 보고」로 들어오면(initialAnchor) 그 속보 글이 먼저 열린다.
  *
  * 자료
@@ -18,8 +19,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
-import { IssueDossier, lineupIssues, useIssueLineup } from "@/components/globe/IssueDossier";
-import { FIXED_ISSUES } from "@/lib/issues/registry";
+import { IssueArchive, IssueHead, IssueSince, IssueStatus, lineupIssues, useIssueLineup, useIssueReport } from "@/components/globe/IssueDossier";
+import { issueBriefInput } from "@/lib/issues/brief";
+import { FIXED_ISSUES, issueById } from "@/lib/issues/registry";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { useDeepReportSources } from "@/hooks/useDeepReportSources";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
@@ -301,6 +303,10 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
   const [issueId, setIssueId] = useState<string | null>(() => (initialAnchor ? null : (FIXED_ISSUES[0]?.id ?? null)));
   const lineup = useIssueLineup();
   const issueOptions = useMemo(() => lineupIssues(lineup), [lineup]);
+  const issue = useMemo(() => (issueId ? issueById(issueId) : null), [issueId]);
+  const issueLoaded = useIssueReport(issue?.id ?? null);
+  /** 지금 고른 사안의 자료가 도착했으면 그 보고서. 사안을 바꾼 직후 이전 사안 자료는 쓰지 않는다 */
+  const issueReport = issue && issueLoaded.state === "ok" && issueLoaded.issueId === issue.id ? issueLoaded : null;
 
   useEffect(() => {
     if (initialAnchor) {
@@ -351,6 +357,8 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
   }, [issueId, anchor, cases, docs, analysis, newsPool, research.items, researchRows, docRows, en]);
 
   const input = useMemo(() => {
+    // 장기 사안도 사건 심층과 같은 차례의 글로 받는다. 쌓인 자료 가운데 최근 것만 넘긴다
+    if (issueId) return issue && issueReport ? issueBriefInput(issue, issueReport.report, en) : null;
     if (!built) return null;
     return inputFromSheet({
       sheet: built.sheet,
@@ -359,7 +367,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
       verdict: built.verdict,
       matrix: built.matrix,
     });
-  }, [built, anchor, en]);
+  }, [issueId, issue, issueReport, built, anchor, en]);
 
   const sources = useMemo(() => (input ? webBriefSourcesOf(input) : []), [input]);
   const local = useMemo(() => (input ? fallbackWebBrief(input, sources) : null), [input, sources]);
@@ -457,6 +465,8 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
   }, []);
 
   const title = built?.sheet.title ?? (en ? "Deep report" : "심층 보고서");
+  /** 화면의 본문을 AI가 썼는가(서버 모델 글이거나 그 캐시). 규칙 글이면 false */
+  const aiWritten = Boolean(activeRemote && activeRemote.source !== "fallback");
   const verdictTone = built?.sheet.verdict?.tone ?? null;
 
   return (
@@ -544,9 +554,16 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
       </div>
 
       <div ref={scroller} className="cv-print-body min-h-0 flex-1 overflow-y-auto px-5 pb-20 pt-4">
-        {issueId ? (
-          <IssueDossier en={en} issueId={issueId} lineup={lineup} />
-        ) : !built ? (
+        {issueId && !issueReport ? (
+          <>
+            {issue ? (
+              <header>
+                <IssueHead en={en} issue={issue} lineup={lineup} loaded={issueLoaded} />
+              </header>
+            ) : null}
+            <IssueStatus en={en} loaded={issueLoaded} />
+          </>
+        ) : !issueId && !built ? (
           <p className="py-10 text-center text-meta" style={{ color: MUTED }}>
             {en ? "No report can be opened from this selection." : "이 선택으로 열 수 있는 보고서가 없습니다."}
           </p>
@@ -554,25 +571,31 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
           <>
             {/* 제목 · 판정 · 기준일 */}
             <header>
-              <p className="font-mono text-micro uppercase tracking-[0.16em]" style={{ color: FAINT }}>
-                {built.sheet.kicker}
-              </p>
-              <h1 className="mt-1.5 font-parchment text-[1.45rem] font-bold leading-[1.25]" style={{ color: INK }}>
-                {title}
-              </h1>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro" style={{ color: MUTED }}>
-                {built.sheet.meta.filter(Boolean).map((line) => (
-                  <span key={line}>{line}</span>
-                ))}
-              </p>
-              {verdictTone ? (
-                <p className="mt-2 flex flex-wrap items-baseline gap-2 text-micro font-semibold" style={{ color: TONE_COLOR[verdictTone] }}>
-                  <span aria-hidden>■</span>
-                  <span>{TONE_LABEL[verdictTone]?.[en ? "en" : "ko"] ?? built.sheet.verdict?.label}</span>
-                  <span className="font-normal" style={{ color: MUTED }}>
-                    {built.sheet.verdict?.hint}
-                  </span>
-                </p>
+              {issue && issueReport ? (
+                <IssueHead en={en} issue={issue} lineup={lineup} loaded={issueReport} />
+              ) : built ? (
+                <>
+                  <p className="font-mono text-micro uppercase tracking-[0.16em]" style={{ color: FAINT }}>
+                    {built.sheet.kicker}
+                  </p>
+                  <h1 className="mt-1.5 font-parchment text-[1.45rem] font-bold leading-[1.25]" style={{ color: INK }}>
+                    {title}
+                  </h1>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro" style={{ color: MUTED }}>
+                    {built.sheet.meta.filter(Boolean).map((line) => (
+                      <span key={line}>{line}</span>
+                    ))}
+                  </p>
+                  {verdictTone ? (
+                    <p className="mt-2 flex flex-wrap items-baseline gap-2 text-micro font-semibold" style={{ color: TONE_COLOR[verdictTone] }}>
+                      <span aria-hidden>■</span>
+                      <span>{TONE_LABEL[verdictTone]?.[en ? "en" : "ko"] ?? built.sheet.verdict?.label}</span>
+                      <span className="font-normal" style={{ color: MUTED }}>
+                        {built.sheet.verdict?.hint}
+                      </span>
+                    </p>
+                  ) : null}
+                </>
               ) : null}
               {body ? (
                 <p className="mt-2 border-l-2 pl-3 font-parchment text-[0.98rem] leading-relaxed" style={{ borderColor: "#C8B995", color: INK }}>
@@ -581,18 +604,26 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
               ) : null}
             </header>
 
+            {issue && issueReport ? (
+              <IssueSince en={en} issue={issue} report={issueReport.report} seenBefore={issueReport.seenBefore} />
+            ) : null}
+
             {/* 안내 상자 — 무엇을 자동으로 썼고 무엇을 확인했는지 */}
             <div className="mt-4 border-y px-3 py-2 text-micro leading-relaxed" style={{ borderColor: RULE, background: PAPER_HEAD, color: MUTED }}>
               {en ? (
                 <>
-                  This is generated automatically from the material we hold, not a newsletter. Quotations are inserted only
+                  {aiWritten
+                    ? "This report was written by AI from the material we hold, not a newsletter."
+                    : "This report was assembled by rules from the material we hold, not a newsletter."}{" "}
+                  Quotations are inserted only
                   where an original sentence was verified; the rest is our summary. Base date{" "}
                   {new Date().toISOString().slice(0, 10)}. {shownSources.length} sources, {shownSources.filter((s) => s.quote).length} with a
                   verified quote.
                 </>
               ) : (
                 <>
-                  받아 둔 자료로 자동 생성한 보고서입니다. 메일로 보내는 글과 같지 않습니다. 인용문은 원문 문장을 확인한 자리에만 넣었고,
+                  {aiWritten ? "AI가 받아 둔 자료를 읽고 쓴 보고서입니다." : "받아 둔 자료를 규칙에 따라 이어 붙인 보고서입니다."} 메일로
+                  보내는 글과 같지 않습니다. 인용문은 원문 문장을 확인한 자리에만 넣었고,
                   나머지는 요약입니다. 기준일 {new Date().toISOString().slice(0, 10)}. 근거 {shownSources.length}건 가운데 인용을 확인한
                   근거 {shownSources.filter((s) => s.quote).length}건.
                 </>
@@ -671,15 +702,15 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                         <CitedParagraph key={`${section.id}-${i}`} text={para} onJump={jumpTo} />
                       ))}
 
-                      {section.id === "what" ? (
+                      {section.id === "what" && !issueId ? (
                         <PhotoBlock en={en} satellite={satellite} photos={photos} />
                       ) : null}
 
-                      {section.id === "independent" ? (
+                      {section.id === "independent" && !issueId ? (
                         <TrendBlock en={en} target={trendTarget} series={trendSeries} />
                       ) : null}
 
-                      {section.id === "divide" ? <SignalBlock en={en} bars={bars} /> : null}
+                      {section.id === "divide" && !issueId ? <SignalBlock en={en} bars={bars} /> : null}
 
                       {section.id === "analysis" && body.watch.length > 0 ? (
                         <div className="mt-3 border px-3 py-2" style={{ borderColor: RULE, background: PAPER_HEAD }}>
@@ -732,6 +763,8 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                 </ol>
               )}
             </section>
+
+            {issueReport ? <IssueArchive en={en} report={issueReport.report} /> : null}
 
             <p className="mt-5 border-t pt-2 text-micro leading-relaxed" style={{ borderColor: RULE, color: FAINT }}>
               {en

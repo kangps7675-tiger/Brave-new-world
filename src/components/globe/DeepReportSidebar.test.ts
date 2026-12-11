@@ -47,7 +47,7 @@ describe("웹 심층 보고서 사이드바 렌더 스모크", () => {
     const html = render();
     expect(html).toContain("data-deep-report-sidebar");
     expect(html).toContain("PDF 저장 · 인쇄");
-    expect(html).toContain("받아 둔 자료로 자동 생성한 보고서입니다");
+    expect(html).toContain("받아 둔 자료를 규칙에 따라 이어 붙인 보고서입니다");
     expect(html).toContain("목차");
     expect(html).toContain("한 문단 요약");
     expect(html).toContain("1. 무슨 일이 있었나");

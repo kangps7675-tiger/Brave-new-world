@@ -159,13 +159,45 @@ describe("웹 심층 보고서 응답 다듬기", () => {
     expect(parseWebBriefResponse(JSON.stringify({ ...raw, sections }), sources)).toBeNull();
   });
 
-  it("근거에 없는 직접 인용을 넣으면 문제로 표시한다", () => {
+  it("근거에 없는 직접 인용이 든 문장만 빼고, 나머지 글은 살린다", () => {
     const raw = JSON.parse(validModel) as Record<string, unknown>;
     const sections = { ...(raw.sections as Record<string, unknown>) };
-    sections.what = ['한 매체는 "Russian forces captured the town after two days of fighting"라고 전했다[[1]].'];
+    sections.what = ['한 매체는 "Russian forces captured the town after two days of fighting"라고 전했다[[1]]. 우크라이나 측은 점령을 부인했다[[2]].'];
     const sources = webBriefSourcesOf(input());
     const parsed = parseWebBriefResponse(JSON.stringify({ ...raw, sections }), sources);
     expect(parsed?.issues).toContain("unverified-quote");
+    const what = parsed!.brief.sections[0]!.paragraphs.join(" ");
+    expect(what).not.toContain("two days of fighting");
+    expect(what).toContain("점령을 부인했다[2]");
+  });
+
+  it("없는 번호를 단 문장만 빼고, 장이 통째로 비면 null", () => {
+    const raw = JSON.parse(validModel) as Record<string, unknown>;
+    const sources = webBriefSourcesOf(input());
+    const partial = { ...(raw.sections as Record<string, unknown>), divide: ["없는 근거다[[9]]. 기관마다 강조점이 다르다[[5]]."] };
+    const kept = parseWebBriefResponse(JSON.stringify({ ...raw, sections: partial }), sources);
+    expect(kept?.issues).toContain("unknown-marker:9");
+    expect(kept!.brief.sections[2]!.paragraphs.join(" ")).not.toContain("없는 근거");
+    const empty = { ...(raw.sections as Record<string, unknown>), divide: ["없는 근거다[[9]]."] };
+    expect(parseWebBriefResponse(JSON.stringify({ ...raw, sections: empty }), sources)).toBeNull();
+  });
+
+  it("근거 글의 제목을 따옴표로 옮긴 것은 지어낸 인용으로 보지 않는다", () => {
+    const raw = JSON.parse(validModel) as Record<string, unknown>;
+    const sections = { ...(raw.sections as Record<string, unknown>) };
+    sections.what = ['키이우포스트는 "Gerasimov claims Orikhiv captured"라는 제목으로 전했다[[1]].'];
+    const sources = webBriefSourcesOf(input());
+    const parsed = parseWebBriefResponse(JSON.stringify({ ...raw, sections }), sources);
+    expect(parsed?.issues).toEqual([]);
+    expect(parsed!.brief.sections[0]!.paragraphs[0]).toContain("Gerasimov claims Orikhiv captured");
+  });
+
+  it("신호가 둘이면 셋으로 채우고, 하나뿐이면 null", () => {
+    const raw = JSON.parse(validModel) as Record<string, unknown>;
+    const sources = webBriefSourcesOf(input());
+    const two = parseWebBriefResponse(JSON.stringify({ ...raw, watch: ["가", "나"] }), sources);
+    expect(two!.brief.watch).toHaveLength(3);
+    expect(parseWebBriefResponse(JSON.stringify({ ...raw, watch: ["가"] }), sources)).toBeNull();
   });
 });
 
@@ -180,6 +212,61 @@ describe("웹 심층 보고서 폴백", () => {
     const all = JSON.stringify(fallback);
     expect(all).not.toContain("{{q:");
     expect(fallback.sections[1]!.paragraphs[0]).toContain("독립 연구기관 글");
+  });
+
+  it("원칙 문장 대신 받아 둔 자료의 제목·요약으로 장을 채운다", () => {
+    const base = input({
+      officialDocs: [
+        { org: "우크라이나 국방부", title: "Statement on Orikhiv", date: "2026-12-09", url: "https://example.gov/o", summary: "The town remains under Ukrainian control" },
+      ],
+    });
+    const fallback = fallbackWebBrief(base, webBriefSourcesOf(base));
+    const all = JSON.stringify(fallback);
+    expect(all).not.toContain("장을 채우려고 갈등을 만들지 않습니다");
+    expect(all).not.toContain("이 부분은 인용된 주장이 아니라");
+    expect(all).not.toContain("이 요약은 이미 받아 둔 자료만으로");
+    const what = fallback.sections[0]!.paragraphs.join(" ");
+    expect(what).toContain("Gerasimov claims Orikhiv captured");
+    expect(what).toContain("Ukrainska Pravda");
+    expect(what).toContain("The town remains under Ukrainian control.");
+    expect(fallback.summary).toContain("Kyiv Post");
+    expect(fallback.sections[2]!.paragraphs[0]).toContain("Critical Threats");
+    expect(fallback.limits[0]).toContain("모델 글을 받지 못해");
+  });
+
+  it("장기 사안은 판정 없이 쌓인 자료로 쓰고, 조사를 받침에 맞춘다", () => {
+    const base = input({
+      anchorKind: "issue",
+      title: "이란 핵",
+      verdict: null,
+      articles: [],
+      gaps: [],
+      checks: [],
+      facts: ["최근 30일 연구기관 글은 4건으로 그 전 30일과 같고, 공식 문서는 2건(그 전 1건)입니다.", "함께 걸렸다는 것은 한 글이 두 사안을 같이 다뤘다는 뜻입니다."],
+    });
+    const fallback = fallbackWebBrief(base, webBriefSourcesOf(base));
+    expect(fallback.sections).toHaveLength(5);
+    expect(fallback.watch).toHaveLength(3);
+    expect(fallback.thesis).toContain("이란 핵은 장기 사안");
+    expect(JSON.stringify(fallback)).not.toContain("(는)");
+    expect(fallback.summary).toContain("최근 30일 연구기관 글은 4건");
+    expect(fallback.sections[0]!.paragraphs[0]).toContain("Statement on Orikhiv");
+    expect(fallback.sections[3]!.paragraphs[0]).toContain("함께 걸렸다");
+  });
+
+  it("장기 사안 요청은 받고, 사실 문장도 다듬어 넘긴다", () => {
+    const parsed = sanitizeWebBriefInput({ ...input(), anchorKind: "issue", facts: ["  센 값  ", 3, "다른 값"] });
+    expect(parsed?.anchorKind).toBe("issue");
+    expect(parsed?.facts).toEqual(["센 값", "다른 값"]);
+    const user = buildWebBriefUser(parsed!, webBriefSourcesOf(parsed!));
+    expect(user).toContain("장기 사안: 러시아군, 오리히우 점령 주장");
+    expect(user).toContain("- 센 값");
+  });
+
+  it("보도·문서 요약을 근거 줄에 함께 넘긴다", () => {
+    const base = input({ articles: [{ org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: "Russia's top general said the town fell" }] });
+    const user = buildWebBriefUser(base, webBriefSourcesOf(base));
+    expect(user).toContain("발행처·피드 요약: Russia's top general said the town fell");
   });
 
   it("확인된 인용은 그대로 넣고 번호를 붙인다", () => {
