@@ -32,7 +32,9 @@ import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { BRAND_NAME } from "@/lib/brand";
-import { quickCrossBadges, type CrossBadge } from "@/lib/dossierCrossVerify";
+import { quickCrossAxisStates, quickCrossBadges, type CrossBadge } from "@/lib/dossierCrossVerify";
+import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
+import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
@@ -200,6 +202,34 @@ export function LiveFlashDesk({
     }
     return out;
   }, [sorted, fires, iodaOutages, countries, en]);
+
+  /**
+   * 카드마다 붙는 2축 등급 — 확전 계단(사건 성격)과 동시 점등 수.
+   * 목록에서 확인되는 축은 위성 열점과 통신뿐이다. 나머지는 미확인으로 두고 분모에 넣지 않는다.
+   */
+  const intelById = useMemo(() => {
+    const out = new Map<string, EscalationAssessment>();
+    for (const it of sorted) {
+      const states = quickCrossAxisStates({
+        item: it,
+        fires,
+        outages: iodaOutages,
+        countries,
+        lang: en ? "en" : "ko",
+      });
+      out.set(
+        it.id,
+        assessEscalation({
+          title: [it.title, it.titleEn].filter(Boolean).join(" "),
+          body: it.detail ?? it.detailEn ?? it.liveua?.bodyKo ?? it.liveua?.body ?? null,
+          category: deskCategory(it, shipIds.has(it.id)),
+          strike: it.liveua ? Boolean(isMajorConfirmedStrike(it.liveua)) : false,
+          signals: { heat: states.heat, network: states.network },
+        }),
+      );
+    }
+    return out;
+  }, [sorted, fires, iodaOutages, countries, en, shipIds]);
 
   /**
    * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
@@ -527,6 +557,7 @@ export function LiveFlashDesk({
                   const thumbOk = card && !brokenThumbs.has(card.url);
                   const summary = summaryOf(it, en);
                   const crossBadges = crossBadgesById.get(it.id) ?? [];
+                  const intel = intelById.get(it.id) ?? null;
                   const flip = flips.get(it.id) ?? null;
                   // 카드 본문 → 앱 안 사건 파일, 오른쪽 작은 ↗ → 원문(기자·연구자용).
                   // 둘을 한 버튼에 넣을 수 없어(버튼 안 링크 금지) 카드만 감싸는 상자를 둔다.
@@ -627,23 +658,28 @@ export function LiveFlashDesk({
                           </span>
                         ) : null}
                         {/* 교차검증 결론 딱지 — 열기 전에 1~2개만, 근거는 사건 파일 안에 있다 */}
-                        {crossBadges.length > 0 ? (
-                          <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-cross-badges>
-                            {crossBadges.map((badge) => (
-                              <span
-                                key={badge.id}
-                                className="border px-1 font-mono text-micro font-semibold leading-[1.45]"
-                                style={{
-                                  borderColor: badge.tone === "alert" ? "#C08A80" : "#A9C2B4",
-                                  color: badge.tone === "alert" ? ALERT_INK : "#1F6B52",
-                                  background: badge.tone === "alert" ? "#F3E3DF" : "#E7EFE9",
-                                }}
-                                title={badge.title[en ? "en" : "ko"]}
-                                data-flash-cross-badge={badge.id}
-                              >
-                                {badge.label[en ? "en" : "ko"]}
+                        {intel || crossBadges.length > 0 ? (
+                          <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-intel-row>
+                            {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
+                            {crossBadges.length > 0 ? (
+                              <span className="flex flex-wrap items-baseline gap-1" data-flash-cross-badges>
+                                {crossBadges.map((badge) => (
+                                  <span
+                                    key={badge.id}
+                                    className="border px-1 font-mono text-micro font-semibold leading-[1.45]"
+                                    style={{
+                                      borderColor: badge.tone === "alert" ? "#C08A80" : "#A9C2B4",
+                                      color: badge.tone === "alert" ? ALERT_INK : "#1F6B52",
+                                      background: badge.tone === "alert" ? "#F3E3DF" : "#E7EFE9",
+                                    }}
+                                    title={badge.title[en ? "en" : "ko"]}
+                                    data-flash-cross-badge={badge.id}
+                                  >
+                                    {badge.label[en ? "en" : "ko"]}
+                                  </span>
+                                ))}
                               </span>
-                            ))}
+                            ) : null}
                           </span>
                         ) : null}
                       </span>

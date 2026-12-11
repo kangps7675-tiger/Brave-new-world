@@ -38,6 +38,7 @@ export type ApiStubRoute =
   | "reference-monitor"
   | "military-exercises"
   | "ship-movements"
+  | "naval-activity"
   | "gta-interventions";
 
 function stubBody(route: ApiStubRoute, request?: Request): Record<string, unknown> {
@@ -354,6 +355,39 @@ function stubBody(route: ApiStubRoute, request?: Request): Record<string, unknow
         lang: "ko",
         fetchedAt: at,
         disclaimer: "공개 관측 기록입니다. 실시간 AIS 위치가 아닙니다.",
+        stub: true,
+      };
+    case "naval-activity":
+      return {
+        lang: "ko",
+        items: [],
+        counts: {
+          byOcean: { pacific: 0, atlantic: 0, indian: 0, arctic: 0, southern: 0, unknown: 0 },
+          byCountry: {
+            US: 0,
+            CN: 0,
+            RU: 0,
+            KR: 0,
+            KP: 0,
+            JP: 0,
+            NATO: 0,
+            IN: 0,
+            OTHER: 0,
+            UNKNOWN: 0,
+          },
+          total: 0,
+        },
+        filteredTotal: 0,
+        warningScan: {
+          scanned: 0,
+          military: 0,
+          excluded: { "not-military": 0, "space-launch": 0, "civil-works": 0, "ice-or-navigation-aid": 0 },
+          attributed: 0,
+        },
+        sources: { warnings: false, carriers: false, reports: false },
+        dataAsOf: null,
+        fetchedAt: at,
+        note: "실시간 군함 AIS 위치는 비공개입니다.",
         stub: true,
       };
     case "gta-interventions":

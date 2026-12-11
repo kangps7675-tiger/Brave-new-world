@@ -164,6 +164,9 @@ import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
 import { LandActivityPanel } from "@/components/globe/LandActivityPanel";
+import { NavalActivityPanel } from "@/components/globe/NavalActivityPanel";
+import { useNavalActivityLayer } from "@/components/globe/hooks/useNavalActivityLayer";
+import type { NavalCountryCode, NavalOceanId } from "@/lib/maritime/navalActivity";
 import {
   flamesFromLiveua,
   flamesFromNews,
@@ -1280,6 +1283,22 @@ export function GlobeDashboard({
 
   /** 슬롯 A 사건 스택 — 펼친 사건은 동시에 하나 */
   const [stackSelectedId, setStackSelectedId] = useState<string | null>(null);
+
+  /**
+   * 5대양 각국 군사 해양활동 — 도크 '5대양' 칸.
+   * 칸을 열거나 지구본 레이어를 켜기 전에는 부르지 않는다(첫 화면 요청을 늘리지 않게).
+   * 받은 항목을 바다·국가로 거르는 일은 화면에서 바로 한다.
+   */
+  const [navalOcean, setNavalOcean] = useState<NavalOceanId | "all">("all");
+  const [navalCountry, setNavalCountry] = useState<NavalCountryCode | "all">("all");
+  const [navalLayerOn, setNavalLayerOn] = useState(false);
+  const [navalPanelOpen, setNavalPanelOpen] = useState(false);
+  const navalActivity = useNavalActivityLayer({
+    enabled: navalPanelOpen || navalLayerOn,
+    lang: layerPrefs.labelLanguage === "en" ? "en" : "ko",
+    ocean: navalOcean,
+    country: navalCountry,
+  });
   const myCaseStackItems = useMyCaseStackItems();
 
   /**
@@ -4466,6 +4485,7 @@ export function GlobeDashboard({
     reefWatchFeatureMarkers,
     reefWatchTrafficMarkers,
     shipMoveHtmlMarkers,
+    navalActivityMarkers: navalLayerOn ? navalActivity.markers : [],
     chinaTheaterIncidentMarkers,
     koreaMissileIncidentMarkers,
     russiaStrikeIncidentMarkers,
@@ -6439,6 +6459,8 @@ export function GlobeDashboard({
       lang={labelLanguage}
       items={liveDeskItems}
       newsPool={deskNewsPool}
+      fires={firmsFires}
+      countries={viewportCountries}
       pane={isPhoneUi ? "feed" : mobileFeedPane}
       onPaneChange={(next) => {
         if (isPhoneUi) {
@@ -6999,6 +7021,7 @@ export function GlobeDashboard({
           <RightDock
             lang={labelLanguage}
             compact={isPhoneUi}
+            onActiveChange={(id) => setNavalPanelOpen(id === "oceans")}
             entries={[
               {
                 id: "stack",
@@ -7090,6 +7113,35 @@ export function GlobeDashboard({
                       ),
                     },
                   ]),
+              {
+                id: "oceans",
+                label: labelLanguage === "en" ? "Oceans" : "5대양",
+                title:
+                  labelLanguage === "en"
+                    ? "Five oceans · naval activity by country"
+                    : "5대양 · 각국 군사 해양활동",
+                count: navalActivity.counts?.total ?? 0,
+                content: (
+                  <NavalActivityPanel
+                    lang={labelLanguage}
+                    compact={isPhoneUi}
+                    items={navalActivity.items}
+                    counts={navalActivity.counts}
+                    warningScan={navalActivity.warningScan}
+                    sources={navalActivity.sources}
+                    dataAsOf={navalActivity.dataAsOf}
+                    status={navalActivity.status}
+                    ocean={navalOcean}
+                    country={navalCountry}
+                    onOceanChange={setNavalOcean}
+                    onCountryChange={setNavalCountry}
+                    layerOn={navalLayerOn}
+                    onToggleLayer={setNavalLayerOn}
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.1)}
+                    onRetry={() => void navalActivity.refresh()}
+                  />
+                ),
+              },
               ...(feedDrawerActive
                 ? [
                     {

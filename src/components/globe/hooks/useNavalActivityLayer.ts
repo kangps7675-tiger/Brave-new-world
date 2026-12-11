@@ -1,0 +1,105 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { NavalActivityHtmlMarker } from "@/lib/maritime/navalActivityMarkers";
+import { navalMarkersFromItems } from "@/lib/maritime/navalActivityMarkers";
+import type {
+  NavalActivityItem,
+  NavalActivityResult,
+  NavalCountryCode,
+  NavalOceanId,
+} from "@/lib/maritime/navalActivity";
+import { filterNavalItems } from "@/lib/maritime/navalActivity";
+
+type Payload = NavalActivityResult & {
+  lang: "ko" | "en";
+  filteredTotal: number;
+  fetchedAt: string;
+  note: string;
+};
+
+type Status = "idle" | "loading" | "ok" | "error";
+
+/**
+ * 5대양 군사 해양활동 — 한 번 받아 두고 바다·국가로 걸러 쓴다.
+ *
+ * 필터는 서버까지 보내지 않는다. 항목이 수십 건이라 한 번 받아 두고
+ * 화면에서 거르는 편이 칩을 누를 때마다 왕복하지 않아 빠르다.
+ * 받은 시각(fetchedAt)과 자료 시각(dataAsOf)은 따로 들고 다닌다.
+ */
+export function useNavalActivityLayer(opts: {
+  /** 패널을 열었거나 지도 레이어를 켰을 때만 받는다 */
+  enabled: boolean;
+  lang: "ko" | "en";
+  ocean: NavalOceanId | "all";
+  country: NavalCountryCode | "all";
+}) {
+  const { enabled, lang, ocean, country } = opts;
+  const [payload, setPayload] = useState<Payload | null>(null);
+  const [status, setStatus] = useState<Status>("idle");
+  const [failedAt, setFailedAt] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setStatus((prev) => (prev === "ok" ? prev : "loading"));
+    try {
+      const res = await fetch("/api/naval-activity?lang=ko&limit=400", {
+        signal: ctrl.signal,
+        cache: "default",
+      });
+      if (!res.ok) throw new Error(`naval-activity HTTP ${res.status}`);
+      const json = (await res.json()) as Payload;
+      if (ctrl.signal.aborted) return;
+      setPayload(json);
+      setStatus("ok");
+      setFailedAt(null);
+    } catch (error) {
+      if (ctrl.signal.aborted) return;
+      setStatus("error");
+      setFailedAt(error instanceof Error ? error.message : "naval-activity fetch failed");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) {
+      setStatus((prev) => (prev === "ok" ? prev : "idle"));
+      return;
+    }
+    if (payload) return;
+    void load();
+  }, [enabled, load, payload]);
+
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+    },
+    [],
+  );
+
+  const items: NavalActivityItem[] = useMemo(
+    () => filterNavalItems(payload?.items ?? [], { ocean, country }),
+    [country, ocean, payload],
+  );
+
+  const markers: NavalActivityHtmlMarker[] = useMemo(
+    () => navalMarkersFromItems(items, lang),
+    [items, lang],
+  );
+
+  return {
+    items,
+    markers,
+    counts: payload?.counts ?? null,
+    warningScan: payload?.warningScan ?? null,
+    sources: payload?.sources ?? null,
+    dataAsOf: payload?.dataAsOf ?? null,
+    fetchedAt: payload?.fetchedAt ?? null,
+    note: payload?.note ?? null,
+    status,
+    failedAt,
+    refresh: load,
+  };
+}
