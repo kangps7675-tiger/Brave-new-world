@@ -182,6 +182,11 @@ export type IngestEnv = {
    */
   DEEPSTATE_SYNC_URL?: string;
   /**
+   * 장기 사안 자료 모으기(Next `/api/issues/collect`). 예: https://your-app.example/api/issues/collect
+   * 비우면 건너뛴다. 사이트 쪽이 90분 간격으로 스스로 건너뛰므로 매 수집 주기마다 불러도 된다.
+   */
+  ISSUE_COLLECT_URL?: string;
+  /**
    * Next LIVEUAMAP mpts sync (budgeted resid rotation)
    * e.g. https://your-app.example/api/liveuamap/sync
    */

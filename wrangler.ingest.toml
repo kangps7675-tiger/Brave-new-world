@@ -67,6 +67,8 @@ REFERENCE_MONITOR_MIN_RELEVANCE = "2"
 # Optional throttle (minutes) on Next side: US_CARRIERS_POLL_MIN_INTERVAL_MINUTES=360
 # Optional: DEEPSTATE_SYNC_URL=https://your-app/api/deepstate/sync
 # (3-day occupied-coordinate snapshot; LIVEUAMAP 전 임시. Next 라우트가 TTL 스로틀)
+# Optional: ISSUE_COLLECT_URL=https://your-app/api/issues/collect
+# (장기 사안 자료 모으기. drizzle/0052 적용 필요. Next 라우트가 90분 간격으로 스로틀)
 
 [[d1_databases]]
 binding = "DB"

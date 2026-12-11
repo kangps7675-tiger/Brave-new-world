@@ -94,3 +94,13 @@ export function getClaudeServerStatus(): ClaudeServerStatus {
     userAnalyzeMode: "byok",
   };
 }
+
+/**
+ * 장기 사안 짧은 요약 — 서버 키 전용.
+ * LLM_ISSUE_SUMMARY_ENABLED=false 로 끌 수 있고, 키가 없으면 요약 칸을 숨긴다(규칙 폴백 없음).
+ */
+export function isLlmIssueSummaryEnabled(): boolean {
+  if (isApiStubMode()) return false;
+  if (process.env.LLM_ISSUE_SUMMARY_ENABLED === "false") return false;
+  return Boolean(getServerAnthropicApiKey());
+}

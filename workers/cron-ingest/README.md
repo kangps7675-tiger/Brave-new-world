@@ -101,6 +101,11 @@ npx wrangler secret put UKRAINE_HATCH_WARM_URL -c wrangler.ingest.toml
 npx wrangler secret put DEEPSTATE_SYNC_URL -c wrangler.ingest.toml
 # 예: https://your-app/api/deepstate/sync
 # 3일 좌표 스냅샷. Next 라우트가 TTL로 스로틀한다 (LIVEUAMAP 전 임시).
+
+npx wrangler secret put ISSUE_COLLECT_URL -c wrangler.ingest.toml
+# 예: https://your-app/api/issues/collect
+# 장기 사안 자료 모으기(심층 보고서). 공식 문서 적재 뒤에 부른다. Next 라우트가 90분 간격으로 스스로 건너뛴다.
+# 먼저 drizzle/0052_issue_materials.sql 적용이 필요하다(npm run cf:d1:migrate:remote).
 ```
 
 로컬 빌드:
