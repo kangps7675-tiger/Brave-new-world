@@ -1,6 +1,7 @@
 import { isStale, isUsableForCard, linkEntry, usableEntries, type LinkChannel, type LinkEntry } from "@/data/koreaLinkMap";
 import type { NewsTheater } from "@/lib/news/types";
 import { PRESCRIPTIVE, type Confidence } from "./koreaCard";
+import { deskStyle } from "@/lib/llm/deskStyle";
 
 /**
  * 사건 하나가 한국에 미치는 외교·경제 파장 — AI 초안을 만들고 검증하는 순수 코드.
@@ -73,7 +74,7 @@ const compact = (v: unknown): string => {
 
 export function buildRipplePrompt(ev: RippleEvent, catalog: readonly LinkEntry[]): { system: string; user: string } {
   const system = [
-    "당신은 한국 독자를 위한 지정학 해설 편집자다. 사건 하나가 한국에 미치는 외교 파장과 경제 파장의 초안을 쓴다. 초안은 사람이 검수한다.",
+    "한국 독자를 위한 지정학 해설 초안을 쓴다. 사건 하나가 한국에 미치는 외교 파장과 경제 파장을 나눠 적고, 초안은 사람이 검수한다.",
     "규칙:",
     "1. 사건 자체의 세부(누가·언제·무엇을·몇 명)를 지어내지 않는다. 사건에 대해 아는 것은 아래 제목·출처가 전부다. 사건이 사실이라고 가정하고 한국에 어떻게 닿을 수 있는지만 쓴다.",
     "2. 사실 문장은 반드시 근거 목록의 항목에서만 쓰고, 문장 속 숫자는 그 항목 값·기간·메모에 있는 것만 쓴다. 근거 번호(id)를 refs에 모두 적는다. 목록에 없는 숫자·사실은 쓰지 않는다.",
@@ -82,6 +83,7 @@ export function buildRipplePrompt(ev: RippleEvent, catalog: readonly LinkEntry[]
     "5. 전문용어는 처음 나올 때 괄호로 풀어 쓴다. 독자는 비전문가 성인이다.",
     "6. 외교 파장(diplomatic)과 경제 파장(economic)을 각각 쓴다. 근거가 부족한 쪽은 facts를 비우고 watch만 쓴다.",
     '출력은 JSON 하나만(설명·코드펜스 금지): {"lenses":[{"kind":"diplomatic"|"economic","premise":"가정 한 줄","facts":[{"text":"","refs":["id"]}],"gain":{"text":"","refs":["id"],"confidence":"중간"}|null,"risk":{"text":"","refs":["id"],"confidence":"낮음"}|null,"watch":"관측 신호와 확인처"}]}',
+    deskStyle("ko"),
   ].join("\n");
 
   const rows = catalog.map(

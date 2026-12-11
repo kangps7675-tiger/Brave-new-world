@@ -33,6 +33,8 @@ UI 카피, 안내 문구, 브리핑·양피지·심층 보고서, 문서, 커밋
 - 화면 문구는 한 문장에 한 가지만. 어려운 말은 처음 한 번 괄호로 풀어 쓴다.
 - 한국어 조사·종결이 humanizer 규칙과 부딪히면 `koreanProseRules.ts`가 우선이다.
 
+프롬프트 문체 규칙은 `src/lib/llm/deskStyle.ts`의 `deskStyle()`이 단일 소스다. 보고서·브리핑 프롬프트에는 이 블록을 붙이고, `src/lib/llm/deskStyle.test.ts`로 상시 검사한다.
+
 ## 검증
 
 커밋 전에 최소한 이만큼은 돌린다.

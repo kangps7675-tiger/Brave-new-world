@@ -8,6 +8,7 @@ import {
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import { KOREAN_PROSE_RULES_PROMPT } from "@/lib/koreanProseRules";
+import { deskStyle } from "@/lib/llm/deskStyle";
 
 export type LampNarrativeInput = {
   mode: "conflict" | "economy";
@@ -73,7 +74,7 @@ export async function rewriteLampNarrative(
   const korean = input.lang === "ko";
   const system = korean
     ? [
-        "당신은 국가 상황실의 한국어 정례 브리핑관입니다.",
+        "국가 상황실의 한국어 정례 브리핑을 씁니다.",
         "입력 원고의 사실, 수치, 고유명사만 사용하고 새 사실·원인·전망을 만들지 마십시오.",
         "자료에 없는 인과관계는 단정하지 말고, 확인되지 않은 현장 전언은 '미확인' 또는 '전언'으로 명시하십시오.",
         "보고는 육하원칙(누가·언제·어디서·무엇을·왜·어떻게) 순서를 논리적으로 따라 정부 정례 브리핑처럼 서술하십시오.",
@@ -83,6 +84,7 @@ export async function rewriteLampNarrative(
         "출력은 반드시 한국어 문장으로 합니다. 영어 문장·영문 제목을 그대로 남기지 마십시오. 고유명사는 한국어 통용 표기를 쓰고, 불가피한 약어만 괄호 병기합니다.",
         "불가피한 고유명사와 초크포인트·OSINT·AIS처럼 한국어로도 잘 통하는 외래어는 그대로 쓰되, 주어·조사·서술어가 갖춰진 문장에 넣으십시오. 생소한 영문 약어는 첫 등장에 한글 뜻을 덧붙이십시오.",
         "JSON 이외의 설명이나 마크다운을 출력하지 마십시오.",
+        deskStyle("ko"),
       ].join("\n")
     : [
         "You are the duty officer delivering a national situation-room briefing.",
@@ -91,6 +93,7 @@ export async function rewriteLampNarrative(
         "Structure the briefing logically along the 5W1H (who, when, where, what, why, how), like an official government briefing.",
         "Keep a factual, measured, official register; avoid poetic metaphors such as lamps or lenses.",
         "Return JSON only, without markdown or commentary.",
+        deskStyle("en"),
       ].join("\n");
 
   const result = await callClaudeMessages({

@@ -315,7 +315,7 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   if (news.length === 0 && docs.length === 0) {
     happened.push(
       ko
-        ? "이 기간에 원문 주소가 확인된 보도나 공식 문서가 없습니다. 자료가 없다는 뜻이지 아무 일도 없었다는 뜻은 아닙니다."
+        ? "이 기간에 원문 주소가 확인된 보도나 공식 문서가 없습니다."
         : "No report or official document with a working link came from this window. That means material is missing, not that nothing happened.",
     );
   } else {
@@ -480,7 +480,7 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   }
   inference.push(
     ko
-      ? "앞으로 확인할 신호는 세 가지입니다. 이 사안을 다룬 연구기관이 다음 주에 늘어나는지, 공식 문서가 후속 조치로 이어지는지, 보도가 인용한 당사자 발언이 원문으로 확인되는지입니다."
+      ? "앞으로 볼 신호는 셋입니다. 이 사안을 다룬 연구기관이 다음 주에 늘어나는지, 공식 문서가 후속 조치로 이어지는지, 보도가 인용한 당사자 발언을 원문에서 확인할 수 있는지입니다."
       : "Three signals are worth watching. Whether more institutes take up the matter next week, whether an official document follows with action, and whether the parties' words quoted in reports can be checked in the original.",
   );
 
@@ -497,13 +497,8 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   );
   limits.push(
     ko
-      ? "자료가 비는 기간이 있습니다. 자료가 없다는 것은 아무 일도 없었다는 뜻이 아닙니다."
+      ? "자료가 비는 기간이 있습니다. 빠진 자료는 그 일이 없었다는 뜻이 아닙니다."
       : "There are gaps in the material. Missing material does not mean nothing happened.",
-  );
-  limits.push(
-    ko
-      ? "보도와 문서는 제목과 요약만 봤습니다. 본문을 읽지 않은 글은 '본문 미확인'입니다."
-      : "Reports and documents were read at the headline and summary only. Anything whose full text was not read is marked “full text not read”.",
   );
   limits.push(
     ko
@@ -535,8 +530,6 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
       ? "한 곳만 보도한 내용은 확인으로 세지 않았습니다. 이 메일은 확인 등급을 매기지 않고, 무엇을 근거로 봤는지만 적습니다."
       : "A claim reported by a single outlet is not counted as confirmed. This email does not grade claims; it lists what it looked at.",
   );
-  limits.push(ko ? "원문 링크가 없는 항목은 싣지 않았습니다." : "Items without a working link were left out.");
-
   const paragraphs = [happened, analysis, divergence, agreement, inference, limits];
   const sections: NarrativeSection[] = headings.map((heading, i) => ({
     n: String(i + 1),

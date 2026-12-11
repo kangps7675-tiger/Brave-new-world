@@ -8,6 +8,7 @@ import {
   type NewsInsightMode,
 } from "@/data/newsInsightCatalog";
 import { KOREAN_PROSE_RULES_PROMPT } from "@/lib/koreanProseRules";
+import { deskStyle } from "@/lib/llm/deskStyle";
 
 export type NewsInsightRequestInput = {
   url: string;
@@ -62,7 +63,7 @@ export function buildNewsInsightSystem(lang: "ko" | "en", mode: NewsInsightMode)
     ].join("\n");
   }
   return [
-    "당신은 지정학·지경학 지도 제품용 뉴스 분석기입니다.",
+    "지정학·지경학 지도 제품에 쓸 뉴스 분석기입니다.",
     "유효한 JSON만 반환하십시오. 마크다운 코드펜스 금지.",
     "스키마: { excerpts: [{ text, highlights: [{ start, end, layerIds, bundleId? }] }], insight: string, mapActions: [{ layerIds, bundleId?, center?: {lat,lng}, altitude? }] }",
     "excerpts.text는 기사 본문/발췌(없으면 제목)에서 1~2문장을 원문 그대로 복사하십시오. 재작성·번역·의역 금지.",
@@ -74,6 +75,7 @@ export function buildNewsInsightSystem(lang: "ko" | "en", mode: NewsInsightMode)
     `뷰어 모드: ${mode}. 이 모드에 허용된 카탈로그만 사용.`,
     "CATALOG:",
     catalog,
+    deskStyle("ko"),
   ].join("\n");
 }
 

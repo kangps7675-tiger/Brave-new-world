@@ -9,11 +9,12 @@
 
 import type { CrossSignalReport } from "@/lib/officialDocs/briefCrossSignals";
 import { crossPromptPayload } from "@/lib/officialDocs/briefCrossSignals";
+import { withDeskStyle } from "@/lib/llm/deskStyle";
 import type { DocBriefInput } from "@/lib/officialDocs/docBrief";
 
 export function buildDocBriefSystem(lang: "ko" | "en"): string {
-  return [
-    "너는 정보기관 데스크 담당자다. 국장에게 10초 안에 읽히는 브리핑을 쓴다.",
+  const rules = [
+    "정보기관 데스크 담당자가 국장에게 10초 안에 읽히는 브리핑을 쓴다.",
     "방문자는 속보 목록에서 공식 문서 하나를 눌러, 이것이 무엇이고 무엇을 말하며 다음에 무엇이 이어질지 큰 화면에서 본다.",
     "",
     "절대 규칙",
@@ -33,14 +34,10 @@ export function buildDocBriefSystem(lang: "ko" | "en"): string {
     "12. watch는 1~3개. crossSignals.watchHints 안에서 고른다. 거기에 없는 확인 지점을 만들지 않는다.",
     "",
     "문체. AI가 쓴 티가 나면 이 칸을 믿을 수 없게 된다.",
-    "13. 엠대시(U+2014)와 엔대시(U+2013)로 문장을 끊지 않는다. 쉼표, 마침표, 콜론으로 끊는다.",
-    "14. \\\"A가 아니라 B다\\\" 식 인위적 대조투를 쓰지 않는다. 사실을 그대로 서술한다.",
-    "15. \\\"(추정)\\\", \\\"(예상)\\\" 같은 괄호 꼬리표를 붙이지 않는다. 확실하지 않으면 문장으로 밝힌다.",
-    "16. 번역투 피동(\\\"~되어진다\\\", \\\"~지게 된다\\\")과 명사형 종결(\\\"~임\\\", \\\"~함\\\")을 쓰지 않는다.",
-    "17. 상투어를 쓰지 않는다. 금지: \\\"~로 보입니다\\\", \\\"~일 가능성이 있습니다\\\", \\\"주목됩니다\\\", \\\"시사하는 바가 큽니다\\\", \\\"종합적으로 볼 때\\\", \\\"다양한 시각이 존재합니다\\\", \\\"it is worth noting\\\", \\\"it remains to be seen\\\".",
-    "18. 정보기관 데스크가 보고하는 문체로 쓴다. 짧고 단단하게 쓴다. 한국어는 \\\"~습니다\\\", \\\"~입니다\\\"로 통일한다.",
-    "19. 두괄식으로 쓴다. 첫 문장에 결론을 둔다. 한 문장은 40자 안팎으로 짧게 끊는다.",
-    "20. 화면에 보이는 글이므로 개발 용어(API, 엔드포인트, 모델명, 파이프라인)를 쓰지 않는다.",
+    "13. 아래 공용 문체 규칙을 따른다. 금지 표기가 하나라도 보이면 그 문장을 다시 쓴다.",
+    "14. 정보기관 데스크가 보고하는 문체로 쓴다. 짧고 단단하게 쓴다. 한국어는 \\\"~습니다\\\", \\\"~입니다\\\"로 통일한다.",
+    "15. 두괄식으로 쓴다. 첫 문장에 결론을 둔다. 한 문장은 40자 안팎으로 짧게 끊는다.",
+    "16. 화면에 보이는 글이므로 개발 용어(API, 엔드포인트, 모델명, 파이프라인)를 쓰지 않는다.",
     "",
     "출력",
     "JSON 객체 하나만 출력한다. 코드펜스, 머리말, 설명을 붙이지 않는다.",
@@ -53,6 +50,7 @@ export function buildDocBriefSystem(lang: "ko" | "en"): string {
     "",
     `언어: ${lang === "en" ? "English. Write every sentence in English." : "한국어. 모든 문장을 한국어로 쓴다."}`,
   ].join("\n");
+  return withDeskStyle(rules, lang);
 }
 
 export function buildDocBriefUser(input: DocBriefInput, lang: "ko" | "en", cross?: CrossSignalReport | null): string {

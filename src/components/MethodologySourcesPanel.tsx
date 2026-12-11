@@ -712,7 +712,7 @@ export function MethodologySourcesPanel({
             <p className="mt-2 text-caption leading-5 text-sky-100/75">
               {isEn
                 ? "Stroke style encodes how we know — not how important it is. Without this legend, dashed rings look like another color."
-                : "선 스타일은 ‘얼마나 중요한가’가 아니라 ‘어떻게 아는가’입니다. 범례 없이는 파선이 그냥 다른 색으로 보입니다."}
+                : "선 모양은 근거의 종류를 나타냅니다. 어떻게 아는지가 선으로 드러나고, 범례 없이는 파선이 그냥 다른 색으로 보입니다."}
             </p>
             <ul className="mt-2.5 space-y-2">
               {EVIDENCE_TIER_LEGEND.map((entry) => (

@@ -108,8 +108,8 @@ function SlotReason({ en, slot, lineup }: { en: boolean; slot: LineupEntry; line
     const orgs = slot.orgs.slice(0, 8).join(", ");
     const more = slot.orgs.length > 8 ? (en ? ` and ${slot.orgs.length - 8} more` : ` 외 ${slot.orgs.length - 8}곳`) : "";
     text = en
-      ? `This month's slot: covered by ${slot.sources} research institutes in ${basis} (${slot.items} pieces), the most among the other candidates. ${orgs}${more}.`
-      : `이번 달 자리: ${basis}에 연구기관 ${slot.sources}곳이 다뤘습니다(글 ${slot.items}건). 나머지 후보 중 가장 많습니다. ${orgs}${more}.`;
+      ? `This month's slot: covered by ${slot.sources} research institutes in ${basis} (${slot.items} pieces), more than any other candidate. ${orgs}${more}.`
+      : `이번 달 자리: ${basis}에 연구기관 ${slot.sources}곳이 다뤘습니다(글 ${slot.items}건). 다른 후보보다 많습니다. ${orgs}${more}.`;
   } else {
     text = en
       ? `This month's slot: ${basis} was not fully collected, so the slot follows the default order until it is.`

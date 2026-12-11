@@ -53,7 +53,8 @@ describe("심층 보고서 7단 줄글", () => {
   it("자료가 없으면 출처도 없고, 그 자리를 지어내지 않는다", () => {
     const n = buildDeepNarrative({ ...base, news: [], docs: [], research: { state: "empty", quotes: [] } });
     expect(n.sources).toHaveLength(0);
-    expect(n.sections[0]!.paragraphs.join(" ")).toContain("자료가 없다는 뜻이지 아무 일도 없었다는 뜻은 아닙니다");
+    expect(n.sections[0]!.paragraphs.join(" ")).toContain("원문 주소가 확인된 보도나 공식 문서가 없습니다");
+    expect(n.sections[5]!.paragraphs.join(" ")).toContain("빠진 자료는 그 일이 없었다는 뜻이 아닙니다");
     expect(n.sections[1]!.paragraphs.join(" ")).toContain("독립 분석이라 부르지 않습니다");
     expect(n.sections[2]!.paragraphs.join(" ")).toBe("비교할 독립 기관 글이 없습니다.");
     expect(n.summary).not.toContain("라고 썼습니다");

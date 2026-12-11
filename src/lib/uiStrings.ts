@@ -535,7 +535,7 @@ const UI = {
   },
   welcomeLetterCta: { ko: "편지를 접고 출처 고지로", en: "Fold — sources disclosure next" },
   welcomeBriefBody: {
-    ko: "전쟁과 이익이 한 화면을 나눠 쓰는 관측대.\n다음 양피지에서 데이터 출처·한계를 반드시 읽은 뒤—지정학·지경학 창을 고르십시오.",
+    ko: "전쟁과 이익이 한 화면을 나눠 쓰는 관측대.\n다음 양피지에서 데이터 출처·한계를 반드시 읽은 뒤 지정학·지경학 창을 고르십시오.",
     en: "An observatory where war and profit share one screen. Next you must read data sources and limits — then choose geopolitics or geoeconomics.",
   },
   welcomeBriefQuote: {

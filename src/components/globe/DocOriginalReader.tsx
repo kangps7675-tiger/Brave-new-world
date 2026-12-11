@@ -94,7 +94,7 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
         >
           {en
             ? "We keep a saved copy of this document. This issuer's terms for showing the file on our site are not confirmed yet, so the original opens on their page below."
-            : "이 문서의 사본은 우리가 보관하고 있습니다. 이 발행처의 파일을 우리 사이트에 그대로 띄우는 것은 이용 조건 확인 전이라, 원문은 아래에서 발행처 페이지로 엽니다."}
+            : "이 문서의 사본은 우리가 보관하고 있습니다. 발행처 파일을 사이트에 그대로 띄우려면 이용 조건을 먼저 확인해야 해서, 원문은 아래에서 발행처 페이지로 엽니다."}
         </p>
       ) : null}
 

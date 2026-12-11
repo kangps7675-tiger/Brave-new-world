@@ -476,14 +476,14 @@ export function buildCaseSheet({ item, verdict, docs, research, en }: CaseSheetA
     official.length > 0
       ? en
         ? `${official.length} official document${official.length > 1 ? "s" : ""} tied to this case are listed below.`
-        : `이 사건과 맞물리는 정부·국제기구 문서 ${official.length}건을 아래에 실었습니다.`
+        : `이 사건과 맞물리는 정부·국제기구 문서 ${official.length}건은 보고서 뒤에 붙였습니다.`
       : en
         ? "No official document tied to this case has been collected yet."
         : "이 사건과 맞물리는 정부·국제기구 문서는 아직 못 찾았습니다.",
     researchRows.length > 0
       ? en
         ? `${researchRows.length} research group piece${researchRows.length > 1 ? "s" : ""} are listed at the bottom.`
-        : `연구기관 글 ${researchRows.length}건을 맨 아래에 실었습니다.`
+        : `연구기관 글 ${researchRows.length}건은 맨 뒤에 붙였습니다.`
       : en
         ? "No research group piece could be tied to this case yet."
         : "이 사건에 붙일 연구기관 글은 아직 못 찾았습니다.",
@@ -654,7 +654,7 @@ export function buildDocSheet({ doc, bundle, research, en }: DocSheetArgs): Deep
     rivalCount > 0
       ? en
         ? `The other side's document: ${rivalCount} found (listed below).`
-        : `맞서는 쪽 문서: ${rivalCount}건 찾았습니다(아래에 실었습니다).`
+        : `맞서는 쪽 문서: ${rivalCount}건 찾았습니다. 뒤에 붙였습니다.`
       : en
         ? "The other side's document: none found yet."
         : "맞서는 쪽 문서: 아직 못 찾았습니다.",
@@ -761,7 +761,7 @@ export function buildResearchSheet({ item, siblings, docs, en }: ResearchSheetAr
       : "이 글이 인용하지 않은 자료도 인용한 자료만큼 중요합니다. 원문 끝의 출처를 직접 보세요.",
     en
       ? `Other institutes in the same field: ${others.length} listed below.`
-      : `낱말이 겹치는 다른 기관 글: ${others.length}건을 아래에 실었습니다.`,
+      : `낱말이 겹치는 다른 기관 글: ${others.length}건은 뒤에 붙였습니다.`,
   ];
 
   return sheetOf({

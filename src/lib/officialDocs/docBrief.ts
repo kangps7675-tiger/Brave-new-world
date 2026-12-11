@@ -218,16 +218,16 @@ export function crossOutlook(cross: CrossSignalReport, en: boolean): string {
       );
     }
     if (cross.divergence.label === "field-hot") {
-      sentences.push(en ? "The field signal runs hotter than the document's wording." : "현장 신호가 문서의 문구보다 뜨겁습니다.");
+      sentences.push(en ? "The field signal runs hotter than the document's wording." : "현장 신호가 문서의 문구보다 강합니다.");
     } else if (cross.divergence.label === "words-ahead") {
       sentences.push(
         en
           ? "The document's wording is strong, but few field signals have landed yet."
-          : "문서의 문구는 강한데 현장에서 붙은 신호는 적습니다.",
+          : "문서 문구는 강한데 현장에서 붙은 신호는 적습니다.",
       );
     } else if (cross.divergence.label === "aligned") {
       sentences.push(
-        en ? "The document's wording and the field signal run at a similar temperature." : "문서의 문구와 현장 신호의 온도가 비슷합니다.",
+        en ? "The document's wording and the field signal are at a similar level." : "문서 문구와 현장 신호가 비슷한 수준입니다.",
       );
     }
   }
