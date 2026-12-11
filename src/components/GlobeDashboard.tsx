@@ -142,6 +142,7 @@ import { buildFlashNeonPoints } from "@/lib/flashNeon";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { BranchDesk } from "@/components/globe/BranchDesk";
 import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
+import { IntelSummaryDesk } from "@/components/intel/IntelSummaryDesk";
 import { MobileEventFeed } from "@/components/globe/MobileEventFeed";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useMobileFeedViewport } from "@/hooks/useMobileFeedViewport";
@@ -6492,9 +6493,16 @@ export function GlobeDashboard({
         onOpenControlsGuide={() => setShowControlsGuide(true)}
         belowNav={
           viewerMode === "conflict" ? (
-            <>
+            <div className="flex min-w-0 flex-wrap items-start gap-1.5">
               <MajorScheduleDesk lang={labelLanguage} variant="note" items={deskNewsPool} />
-            </>
+              <IntelSummaryDesk
+                lang={labelLanguage}
+                items={liveDeskItems}
+                newsPool={deskNewsPool}
+                updatedAt={liveUpdatedAt || data.generatedAt || null}
+                onOpenCase={selectDeskItem}
+              />
+            </div>
           ) : undefined
         }
         wtiScore={wtiSnapshot?.score ?? null}

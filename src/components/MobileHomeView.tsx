@@ -21,6 +21,9 @@ import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMor
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
 import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
+import { IntelBriefingPanel } from "@/components/intel/IntelBriefingPanel";
+import { SituationSummaryBar } from "@/components/intel/SituationSummaryBar";
+import { useIntelWatch } from "@/components/intel/useIntelWatch";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { pickTodayCards } from "@/lib/mobileApp/todayCards";
@@ -97,6 +100,13 @@ export function MobileHomeView({
   }, [tab]);
 
   const newDocs = useNewOfficialDocs();
+  /** 징후 평가·주시 신호·이번 주 일정·상황 요약 — 웹 상단 요약 바와 같은 값 */
+  const intel = useIntelWatch(mapItems, newsPool);
+  /** 사건 자료를 마지막으로 받은 시각 — 목록이 새로 들어올 때마다 적는다 */
+  const [dataAt, setDataAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (mapItems.length > 0) setDataAt(Date.now());
+  }, [mapItems]);
   const watchApi = useWatchlist();
 
   /** 오늘 핵심 3장 — 사건 피드와 같은 규칙으로 확인 상태를 센다 */
@@ -215,7 +225,20 @@ export function MobileHomeView({
          */}
         {tab === "events" ? (
           <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
-            <MobileNewSince items={mapItems} en={en} />
+            <MobileNewSince
+              items={mapItems}
+              en={en}
+              baseline={intel.baseline}
+              verdictChanges={intel.verdictChanges}
+              theaterChanges={intel.theaterChanges}
+              onOpen={onOpenCase}
+            />
+            <SituationSummaryBar
+              watch={intel}
+              en={en}
+              updatedAt={dataAt}
+              className="border-b px-3 py-1.5"
+            />
             <MobileTodayCards
               rows={todayRows}
               en={en}
@@ -225,6 +248,13 @@ export function MobileHomeView({
               changes={watchAlerts}
               onAcknowledge={watchApi.acknowledge}
               onOpenMail={() => onTabChange("more")}
+            />
+            {/* 정보 브리핑 — 전장별 징후 평가 · 앞으로 48시간 주시 신호 · 이번 주 국제 일정 */}
+            <IntelBriefingPanel
+              watch={intel}
+              en={en}
+              onOpenCase={onOpenCase}
+              className="mx-3 mb-2 mt-2 border-b pb-2"
             />
             {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
             <button

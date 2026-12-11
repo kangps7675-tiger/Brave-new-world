@@ -1,19 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { newSince, readLastVisit, writeLastVisit } from "@/lib/mobileApp/lastVisit";
+import { useMemo, useState } from "react";
+import { newSince } from "@/lib/mobileApp/lastVisit";
+import { flashVerdictLabel } from "@/lib/news/flashVerdict";
+import { WARNING_THEATER_LABEL, warningChangeText } from "@/lib/intel/theaterWarnings";
+import type { VerdictChange, TheaterChangeSince } from "@/lib/intel/situationSummary";
 
 const INK = "#141310";
 const MUTED = "#5B4F3D";
 const RULE = "#DDD4C3";
-
-function storage(): Storage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
+const WARM = "#8A5A12";
 
 function ago(ms: number, en: boolean): string {
   const h = Math.max(1, Math.round(ms / 3_600_000));
@@ -22,67 +18,92 @@ function ago(ms: number, en: boolean): string {
   return en ? `${d}d ago` : `${d}일 전`;
 }
 
-/** 이 열람(페이지 로드) 동안 기준선은 하나다. 탭을 오가며 다시 마운트돼도 흔들리지 않는다 */
-let sessionBaseline: number | null | undefined;
+/** 이 열람 동안 한 번 닫으면 탭을 오가도 다시 뜨지 않는다 */
 let sessionDismissed = false;
 
-function ensureSession(): number | null {
-  if (sessionBaseline !== undefined) return sessionBaseline;
-  sessionBaseline = readLastVisit(storage());
-  const stamp = () => writeLastVisit(storage(), Date.now());
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") stamp();
-  });
-  window.addEventListener("pagehide", stamp);
-  // 첫 방문은 기준선이 없으니 지금으로 한 번 적어 둔다 — 다음 방문부터 센다
-  if (sessionBaseline === null) stamp();
-  return sessionBaseline;
-}
-
 /**
- * 「지난번 이후 새 사건 N건」 한 줄. 첫 방문이나 새 사건이 없으면 아무것도 그리지 않는다.
- * 기준선은 이 열람에서 한 번 읽고, 화면을 떠날 때 지금으로 갱신한다(규칙은 lib/mobileApp/lastVisit).
+ * 「지난 확인 이후 변화」 — 새 속보 수, 판정이 바뀐 사건, 징후 단계가 바뀐 전장.
+ * 기준선(지난 확인 시각과 그때 본 판정)은 `components/intel/visitSession`이 이 열람 동안 고정한다.
+ * 첫 방문이거나 바뀐 것이 없으면 아무것도 그리지 않는다.
  */
-export function MobileNewSince({ items, en }: { items: readonly { at: number }[]; en: boolean }) {
-  const [baseline, setBaseline] = useState<number | null | undefined>(undefined);
+export function MobileNewSince({
+  items,
+  en,
+  baseline,
+  verdictChanges,
+  theaterChanges,
+  onOpen,
+}: {
+  items: readonly { at: number }[];
+  en: boolean;
+  /** 지난 확인 시각. 첫 방문이면 null, 아직 못 읽었으면 undefined */
+  baseline: number | null | undefined;
+  verdictChanges: readonly VerdictChange[];
+  theaterChanges: readonly TheaterChangeSince[];
+  onOpen?: (id: string) => void;
+}) {
   const [dismissed, setDismissed] = useState(sessionDismissed);
-
-  useEffect(() => {
-    setBaseline(ensureSession());
-  }, []);
 
   const found = useMemo(
     () => (baseline === undefined ? null : newSince(items, baseline, Date.now())),
     [items, baseline],
   );
-  if (!found || dismissed) return null;
+  if (dismissed || baseline === undefined || baseline === null) return null;
+  if (!found && verdictChanges.length === 0 && theaterChanges.length === 0) return null;
+  const since = found?.since ?? baseline;
   return (
-    <div
-      className="flex items-center gap-2 border-b px-3 py-1.5"
-      style={{ borderColor: RULE, color: INK }}
-      role="status"
-      data-mobile-new-since
-    >
-      <p className="min-w-0 flex-1 text-micro leading-snug">
-        <span className="font-bold">
-          {en ? `${found.count}${found.capped ? "+" : ""} new case(s)` : `새 사건 ${found.count}${found.capped ? "+" : ""}건`}
-        </span>
-        <span style={{ color: MUTED }}>
-          {en ? ` since your last visit (${ago(Date.now() - found.since, true)})` : ` · 지난 방문(${ago(Date.now() - found.since, false)}) 이후`}
-        </span>
-      </p>
-      <button
-        type="button"
-        onClick={() => {
-          sessionDismissed = true;
-          setDismissed(true);
-        }}
-        className="tap-target text-micro"
-        style={{ color: MUTED }}
-        aria-label={en ? "Dismiss" : "닫기"}
-      >
-        ×
-      </button>
+    <div className="border-b px-3 py-1.5" style={{ borderColor: RULE, color: INK }} role="status" data-mobile-new-since>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-micro font-bold leading-snug">
+          {en ? `Since your last check (${ago(Date.now() - since, true)})` : `지난 확인(${ago(Date.now() - since, false)}) 이후 변화`}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            sessionDismissed = true;
+            setDismissed(true);
+          }}
+          className="tap-target text-micro"
+          style={{ color: MUTED }}
+          aria-label={en ? "Dismiss" : "닫기"}
+        >
+          ×
+        </button>
+      </div>
+      <ul className="mt-0.5 space-y-0.5 text-micro leading-snug">
+        {found ? (
+          <li data-mobile-new-since-count>
+            {en ? `${found.count}${found.capped ? "+" : ""} new report(s)` : `새 속보 ${found.count}${found.capped ? "+" : ""}건`}
+          </li>
+        ) : null}
+        {theaterChanges.map(({ theater, change }) => (
+          <li key={theater} data-mobile-new-since-theater={theater}>
+            <span className="font-semibold" style={{ color: WARM }}>
+              {en ? "Indication step" : "징후 단계"}
+            </span>{" "}
+            {en ? WARNING_THEATER_LABEL[theater].en : WARNING_THEATER_LABEL[theater].ko} {warningChangeText(change, en)}
+          </li>
+        ))}
+        {verdictChanges.slice(0, 3).map((c) => (
+          <li key={c.id} className="flex items-baseline gap-1" data-mobile-new-since-verdict={c.id}>
+            <span className="shrink-0 font-semibold" style={{ color: WARM }}>
+              {en ? "Status" : "판정"} {flashVerdictLabel(c.from, en ? "en" : "ko")} → {flashVerdictLabel(c.to, en ? "en" : "ko")}
+            </span>
+            {onOpen ? (
+              <button type="button" onClick={() => onOpen(c.id)} className="min-w-0 truncate text-left underline">
+                {c.title}
+              </button>
+            ) : (
+              <span className="min-w-0 truncate">{c.title}</span>
+            )}
+          </li>
+        ))}
+        {verdictChanges.length > 3 ? (
+          <li style={{ color: MUTED }}>
+            {en ? `${verdictChanges.length - 3} more status changes` : `판정이 바뀐 사건 ${verdictChanges.length - 3}건 더`}
+          </li>
+        ) : null}
+      </ul>
     </div>
   );
 }
