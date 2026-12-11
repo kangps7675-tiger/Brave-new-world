@@ -33,6 +33,7 @@ export function MobileNewSince({
   verdictChanges,
   theaterChanges,
   onOpen,
+  embedded = false,
 }: {
   items: readonly { at: number }[];
   en: boolean;
@@ -41,6 +42,8 @@ export function MobileNewSince({
   verdictChanges: readonly VerdictChange[];
   theaterChanges: readonly TheaterChangeSince[];
   onOpen?: (id: string) => void;
+  /** 상황 요약 바 바로 아래에 붙일 때: 테두리와 닫기 단추 없이 한 덩어리로 보인다 */
+  embedded?: boolean;
 }) {
   const [dismissed, setDismissed] = useState(sessionDismissed);
 
@@ -52,23 +55,30 @@ export function MobileNewSince({
   if (!found && verdictChanges.length === 0 && theaterChanges.length === 0) return null;
   const since = found?.since ?? baseline;
   return (
-    <div className="border-b px-3 py-1.5" style={{ borderColor: RULE, color: INK }} role="status" data-mobile-new-since>
+    <div
+      className={embedded ? "pt-1" : "border-b px-3 py-1.5"}
+      style={{ borderColor: RULE, color: INK }}
+      role="status"
+      data-mobile-new-since
+    >
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 text-micro font-bold leading-snug">
           {en ? `Since your last check (${ago(Date.now() - since, true)})` : `지난 확인(${ago(Date.now() - since, false)}) 이후 변화`}
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            sessionDismissed = true;
-            setDismissed(true);
-          }}
-          className="tap-target text-micro"
-          style={{ color: MUTED }}
-          aria-label={en ? "Dismiss" : "닫기"}
-        >
-          ×
-        </button>
+        {embedded ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              sessionDismissed = true;
+              setDismissed(true);
+            }}
+            className="tap-target text-micro"
+            style={{ color: MUTED }}
+            aria-label={en ? "Dismiss" : "닫기"}
+          >
+            ×
+          </button>
+        )}
       </div>
       <ul className="mt-0.5 space-y-0.5 text-micro leading-snug">
         {found ? (

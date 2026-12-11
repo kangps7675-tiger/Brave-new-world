@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { IntelWatch } from "@/components/intel/useIntelWatch";
 import { IntelBriefingPanel } from "@/components/intel/IntelBriefingPanel";
 import { SituationSummaryBar } from "@/components/intel/SituationSummaryBar";
+import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
+import { orderedSchedules } from "@/lib/majorSchedule";
 import { summarizeSituations } from "@/lib/intel/situationSummary";
 import { assessTheaters, type WarningSignal } from "@/lib/intel/theaterWarnings";
 
@@ -62,6 +64,17 @@ describe("정보 브리핑 판", () => {
     expect(html).toContain("예측이 아닙니다");
   });
 
+  it("이번 주 일정 탭이 이후 선거·당대회까지 한곳에 모은다", () => {
+    const later = orderedSchedules(NOW);
+    const html = renderToStaticMarkup(
+      createElement(IntelBriefingPanel, { watch: watchFixture(), en: false, initialTab: "agenda" }),
+    );
+    if (later.length > 0) {
+      expect(html).toContain("data-intel-later-schedules");
+      expect(html).toContain(later[0]!.titleKo);
+    }
+  });
+
   it("영어 화면도 그려진다", () => {
     const html = renderToStaticMarkup(createElement(IntelBriefingPanel, { watch: watchFixture(), en: true }));
     expect(html).toContain("Reuters");
@@ -76,5 +89,13 @@ describe("상황 요약 바", () => {
     expect(html).toContain("국지 교전");
     expect(html).toContain("새로 확인 1건");
     expect(html).not.toContain("긴장도");
+  });
+});
+
+describe("분기점·헌법 쪽지", () => {
+  it("선거·당대회 날짜를 따로 싣지 않는다", () => {
+    const html = renderToStaticMarkup(createElement(MajorScheduleDesk, { lang: "ko", variant: "note", now: NOW }));
+    expect(html).toContain("분기점·헌법");
+    expect(html).not.toContain("정치일정");
   });
 });

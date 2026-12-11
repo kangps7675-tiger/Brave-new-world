@@ -104,6 +104,8 @@ export function MobileHomeView({
   const intel = useIntelWatch(mapItems, newsPool);
   /** 사건 자료를 마지막으로 받은 시각 — 목록이 새로 들어올 때마다 적는다 */
   const [dataAt, setDataAt] = useState<number | null>(null);
+  /** 사건 탭의 정보 브리핑 판. 속보 목록이 밀리지 않게 접어 두고 요약 바를 눌러 연다 */
+  const [briefingOpen, setBriefingOpen] = useState(false);
   useEffect(() => {
     if (mapItems.length > 0) setDataAt(Date.now());
   }, [mapItems]);
@@ -225,20 +227,34 @@ export function MobileHomeView({
          */}
         {tab === "events" ? (
           <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
-            <MobileNewSince
-              items={mapItems}
-              en={en}
-              baseline={intel.baseline}
-              verdictChanges={intel.verdictChanges}
-              theaterChanges={intel.theaterChanges}
-              onOpen={onOpenCase}
-            />
-            <SituationSummaryBar
-              watch={intel}
-              en={en}
-              updatedAt={dataAt}
-              className="border-b px-3 py-1.5"
-            />
+            {/*
+              상황 한 덩어리(2026-12-12): 요약 바, 지난 확인 이후 변화, 누르면 열리는 정보 브리핑 판.
+              예전엔 이 셋이 따로 쌓여 속보 목록이 한참 아래로 밀렸다. 브리핑 판은 접어 둔다.
+            */}
+            <div className="border-b px-3 py-1.5" style={{ borderColor: RULE }} data-mobile-situation-block>
+              <SituationSummaryBar
+                watch={intel}
+                en={en}
+                updatedAt={dataAt}
+                expanded={briefingOpen}
+                onToggle={() => setBriefingOpen((v) => !v)}
+                controlsId="mobile-intel-briefing"
+              />
+              <MobileNewSince
+                items={mapItems}
+                en={en}
+                baseline={intel.baseline}
+                verdictChanges={intel.verdictChanges}
+                theaterChanges={intel.theaterChanges}
+                onOpen={onOpenCase}
+                embedded
+              />
+              {briefingOpen ? (
+                <div id="mobile-intel-briefing">
+                  <IntelBriefingPanel watch={intel} en={en} onOpenCase={onOpenCase} className="mt-2" />
+                </div>
+              ) : null}
+            </div>
             <MobileTodayCards
               rows={todayRows}
               en={en}
@@ -248,13 +264,6 @@ export function MobileHomeView({
               changes={watchAlerts}
               onAcknowledge={watchApi.acknowledge}
               onOpenMail={() => onTabChange("more")}
-            />
-            {/* 정보 브리핑 — 전장별 징후 평가 · 앞으로 48시간 주시 신호 · 이번 주 국제 일정 */}
-            <IntelBriefingPanel
-              watch={intel}
-              en={en}
-              onOpenCase={onOpenCase}
-              className="mx-3 mb-2 mt-2 border-b pb-2"
             />
             {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
             <button

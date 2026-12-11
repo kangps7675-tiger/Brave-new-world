@@ -20,7 +20,7 @@ type Props = {
   lang: LabelLanguage;
   items: NewsStreamItem[];
   now?: number;
-  /** embedded: 정치일정 창 안의 탭으로 들어갈 때. 바깥 테두리·배경 없이 내용만 그린다. */
+  /** embedded: 분기점·헌법 창 안의 탭으로 들어갈 때. 바깥 테두리·배경 없이 내용만 그린다. */
   embedded?: boolean;
 };
 

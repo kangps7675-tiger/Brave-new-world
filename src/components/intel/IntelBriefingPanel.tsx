@@ -11,6 +11,7 @@ import {
   type WarningBasis,
 } from "@/lib/intel/theaterWarnings";
 import { WATCH_KIND_LABEL, type AgendaRow, type WatchSignal } from "@/lib/intel/watchAgenda";
+import { orderedSchedules } from "@/lib/majorSchedule";
 
 const PAPER = "#F5EFE4";
 const CARD = "#FBF6EA";
@@ -284,6 +285,36 @@ function WatchView({ watch, en }: { watch: IntelWatch; en: boolean }) {
   );
 }
 
+/**
+ * 이번 주 바깥의 선거·당대회. 예전에는 상단 「각국 정치일정」 쪽지에 따로 있었는데,
+ * 일정이 두 군데 나오지 않도록 이 판 한곳으로 모았다(2026-12-12).
+ */
+function LaterSchedules({ watch, en }: { watch: IntelWatch; en: boolean }) {
+  const shown = new Set(watch.agenda.map((r) => r.id));
+  const rows = orderedSchedules(watch.now).filter((r) => !shown.has(`schedule:${r.id}`));
+  if (rows.length === 0) return null;
+  return (
+    <details className="mt-2" data-intel-later-schedules>
+      <summary className="text-micro font-semibold" style={{ color: INK }}>
+        {en ? `Later elections and party congresses (${rows.length})` : `이후 선거·당대회 ${rows.length}건`}
+      </summary>
+      <ul className="mt-1 space-y-1">
+        {rows.map((row) => (
+          <li key={row.id} className="border-t pt-1 text-micro leading-snug" style={{ borderColor: RULE, color: BODY }}>
+            <span className="font-semibold" style={{ color: INK }}>
+              {en ? row.countryEn : row.countryKo} · {en ? row.titleEn : row.titleKo}
+            </span>
+            <span style={{ color: MUTED }}> · {en ? row.whenEn : row.whenKo} · </span>
+            <a href={row.sourceUrl} target="_blank" rel="noreferrer" className="underline" style={{ color: MUTED }}>
+              {en ? row.sourceNameEn : row.sourceNameKo}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function AgendaView({
   watch,
   en,
@@ -322,6 +353,7 @@ function AgendaView({
           ))}
         </ul>
       )}
+      <LaterSchedules watch={watch} en={en} />
       <p className="mt-2 text-micro leading-relaxed" style={{ color: MUTED }}>
         {en
           ? "Summits and votes at international bodies: coming soon. Only national dates and exercises are listed for now."
