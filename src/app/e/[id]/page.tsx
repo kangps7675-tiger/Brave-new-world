@@ -23,6 +23,7 @@ const RULE = "#DDD4C3";
 const VERDICT_STYLE: Record<PermalinkEvent["verdict"], { bg: string; fg: string }> = {
   confirmed: { bg: "#1F4630", fg: "#F2EFE6" },
   likely: { bg: "#8A5A12", fg: "#FBF3E2" },
+  solo: { bg: "#5E4E3A", fg: "#F2EFE6" },
   nodata: { bg: "#6B6459", fg: "#F2EFE6" },
 };
 

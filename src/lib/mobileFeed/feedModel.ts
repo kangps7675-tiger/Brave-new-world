@@ -32,7 +32,7 @@ export type MobileFeedRow = {
 };
 
 /** 필터 칩 순서 — 전체 → 확인 → 유력 → 자료 없음 */
-export const MOBILE_FEED_FILTERS: readonly MobileFeedFilter[] = ["all", "confirmed", "likely", "nodata"];
+export const MOBILE_FEED_FILTERS: readonly MobileFeedFilter[] = ["all", "confirmed", "likely", "solo", "nodata"];
 
 /** 지도에서 보기 / 지구본 보기로 넘어가는 두 칸 */
 export type MobileFeedPane = "feed" | "map";
@@ -70,6 +70,7 @@ export function mobileFeedCounts(rows: readonly MobileFeedRow[]): Record<MobileF
     all: rows.length,
     confirmed: 0,
     likely: 0,
+    solo: 0,
     nodata: 0,
   };
   for (const r of rows) counts[r.verdict] += 1;
@@ -168,10 +169,18 @@ export function mobileFeedEmptyText(filter: MobileFeedFilter, en = false): { tit
   }
   if (filter === "likely") {
     return {
-      title: en ? "No single-source event" : "한 곳만 보도한 사건이 없습니다",
+      title: en ? "No likely event" : "유력한 사건이 없습니다",
       note: en
-        ? "Likely means one independent outlet so far. Another may pick it up."
-        : "유력은 독립 매체 한 곳이 보도한 상태입니다. 다른 곳이 받쳐 주면 확인으로 올라갑니다.",
+        ? "Likely means one tier-1 outlet with a clear editorial desk, or two or more other independent outlets."
+        : "유력은 데스크가 분명한 1등급 매체 한 곳, 또는 다른 독립 매체 두 곳 이상이 보도한 상태입니다.",
+    };
+  }
+  if (filter === "solo") {
+    return {
+      title: en ? "No single report" : "단독 보도가 없습니다",
+      note: en
+        ? "A single report comes from one outlet outside tier 1. It moves up once an outlet with a clear editorial desk reports it."
+        : "단독 보도는 1등급이 아닌 매체 한 곳만 낸 소식입니다. 데스크가 분명한 매체가 보도하면 유력으로 올라갑니다.",
     };
   }
   if (filter === "nodata") {

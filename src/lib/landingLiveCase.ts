@@ -52,7 +52,8 @@ export type LandingCaseCard = {
 const VERDICT_RANK: Record<FlashVerdict, number> = {
   confirmed: 0,
   likely: 1,
-  nodata: 2,
+  solo: 2,
+  nodata: 3,
 };
 
 /** 화면에 넣기 전에 지우는 태그 조각 */
@@ -186,7 +187,7 @@ type VerdictItem = HeroBreakingItem & { verdict: FlashVerdictInfo };
 
 function hasVerdict(item: HeroBreakingItem | null | undefined): item is VerdictItem {
   const v = item?.verdict;
-  return Boolean(v && (v.verdict === "confirmed" || v.verdict === "likely" || v.verdict === "nodata"));
+  return Boolean(v && (v.verdict === "confirmed" || v.verdict === "likely" || v.verdict === "solo" || v.verdict === "nodata"));
 }
 
 /** 비교용: 글자·숫자만 남긴 소문자 */

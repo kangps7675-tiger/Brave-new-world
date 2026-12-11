@@ -11,9 +11,10 @@ import { VERDICT_LABEL } from "@/lib/caseFile/verdict";
  * 한쪽에서 「확인됨」·「확인 못 함」처럼 다시 갈라지면 이 테스트가 먼저 깨진다.
  */
 describe("판정 용어", () => {
-  it("속보 판정과 사건 파일 대조 칸이 같은 세 단어를 쓴다", () => {
-    expect(FLASH_VERDICTS).toEqual(["confirmed", "likely", "nodata"]);
-    for (const verdict of FLASH_VERDICTS) {
+  it("속보 판정과 사건 파일 대조 칸이 겹치는 세 칸에서 같은 단어를 쓴다", () => {
+    expect(FLASH_VERDICTS).toEqual(["confirmed", "likely", "solo", "nodata"]);
+    // 단독 보도는 속보 판정에만 있는 칸이다(대조 칸은 매체 급이 아니라 근거 유무를 본다)
+    for (const verdict of ["confirmed", "likely", "nodata"] as const) {
       expect(DOSSIER_STATUS_LABEL[verdict].ko).toBe(flashVerdictLabel(verdict, "ko"));
       expect(DOSSIER_STATUS_LABEL[verdict].en).toBe(flashVerdictLabel(verdict, "en"));
     }

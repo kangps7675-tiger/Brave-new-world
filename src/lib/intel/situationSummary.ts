@@ -99,7 +99,7 @@ export const VERDICT_SNAPSHOT_KEY = "straitdesk-verdict-snapshot-v1";
 /** 저장할 사건 수 상한 — 기기 저장소를 오래 차지하지 않게 */
 export const VERDICT_SNAPSHOT_LIMIT = 120;
 
-const VERDICTS = new Set<FlashVerdict>(["confirmed", "likely", "nodata"]);
+const VERDICTS = new Set<FlashVerdict>(["confirmed", "likely", "solo", "nodata"]);
 
 export function readVerdictSnapshot(storage: Pick<Storage, "getItem"> | null): Record<string, FlashVerdict> | null {
   try {

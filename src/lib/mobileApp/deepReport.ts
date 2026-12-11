@@ -515,7 +515,8 @@ export function buildCaseSheet({ item, verdict, docs, research, en }: CaseSheetA
       label: flashVerdictLabel(verdict.info.verdict, en ? "en" : "ko"),
       hint: flashVerdictHint(verdict.info.verdict, en ? "en" : "ko"),
       basis: flashVerdictBasis(verdict.info, en ? "en" : "ko"),
-      tone: verdict.info.verdict,
+      // 단독 보도는 색만 자료 없음과 같은 옅은 칸을 쓴다(이름은 label이 따로 말한다)
+      tone: verdict.info.verdict === "solo" ? "nodata" : verdict.info.verdict,
     },
     conclusion,
     conclusionNote: en

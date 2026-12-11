@@ -3,8 +3,13 @@ import type { MediaTrustTier, NewsStreamItem } from "@/lib/news/types";
 /**
  * 속보 한 건에 붙이는 확인 상태. 랜딩이 약속한 세 칸과 같은 말을 쓴다.
  * - confirmed: 서로 다른 독립 매체 둘 이상이 같은 일을 보도했고, 그 중 하나는 1등급(와이어·주요 언론)
- * - likely:    독립 매체 한 곳만 보도했다 (1·2등급). 아직 다른 곳이 받쳐 주지 않는다
+ * - likely:    1등급 매체(편집 데스크가 분명한 와이어·주요 언론) 한 곳이 보도했거나,
+ *              2등급 독립 매체 둘 이상이 따로 보도했다. 아직 확인 조건은 못 채웠다
+ * - solo:      단독 보도. 2등급 매체 한 곳만 보도했다. 데스크가 분명한 곳이 받으면 유력으로 올라간다
  * - nodata:    독립 보도가 없다. 국영·당사자 발표·텔레그램 같은 전언뿐이다
+ *
+ * 단독과 유력의 차이는 "몇 곳"보다 "어느 급의 데스크가 냈나"다. 2등급 한 곳의 단독을
+ * 1등급 한 곳과 같은 칸에 두면 등급이 의미를 잃으므로 칸을 나눈다.
  *
  * "맞다/틀리다"를 가르는 판정이 아니라 "누가 몇 곳이 말했나"를 센 것이다.
  * 3등급(국영·당사자)은 아무리 많아도 서로를 받쳐 주지 못하므로 센 수에 넣지 않는다.
@@ -13,7 +18,7 @@ import type { MediaTrustTier, NewsStreamItem } from "@/lib/news/types";
  * "according to AP")가 있으면 그 통신사 한 곳으로 합쳐 센다. 합치는 쪽이 항상 보수적이다
  * (확인이 유력으로 내려갈 수는 있어도, 유력이 확인으로 올라가지는 않는다).
  */
-export type FlashVerdict = "confirmed" | "likely" | "nodata";
+export type FlashVerdict = "confirmed" | "likely" | "solo" | "nodata";
 
 export type FlashVerdictInfo = {
   verdict: FlashVerdict;
@@ -147,8 +152,11 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
   if (independentCount >= 2 && hasTier1) {
     return { verdict: "confirmed", independentCount, sources, partyOnly: false, wireMerged };
   }
-  if (independentCount >= 1) {
+  if (hasTier1 || independentCount >= 2) {
     return { verdict: "likely", independentCount, sources, partyOnly, wireMerged };
+  }
+  if (independentCount === 1) {
+    return { verdict: "solo", independentCount, sources, partyOnly, wireMerged };
   }
   return { verdict: "nodata", independentCount: 0, sources: [], partyOnly, wireMerged: 0 };
 }
@@ -156,25 +164,27 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
 const LABELS: Record<FlashVerdict, { ko: string; en: string }> = {
   confirmed: { ko: "확인", en: "Confirmed" },
   likely: { ko: "유력", en: "Likely" },
+  solo: { ko: "단독 보도", en: "Single report" },
   nodata: { ko: "자료 없음", en: "No data" },
 };
 
 /**
- * 세 칸을 한자리에 둔다. 화면은 언제나 이 순서(확인 → 유력 → 자료 없음)로 늘어놓는다.
- * 범례·필터·툴팁이 이 배열을 돌면 세 칸을 빠뜨리지 않는다.
+ * 네 칸을 한자리에 둔다. 화면은 언제나 이 순서(확인 → 유력 → 단독 보도 → 자료 없음)로 늘어놓는다.
+ * 범례·필터·툴팁이 이 배열을 돌면 네 칸을 빠뜨리지 않는다.
  */
-export const FLASH_VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "nodata"] as const;
+export const FLASH_VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "solo", "nodata"] as const;
 
 /**
  * 판정의 결 — 색을 고를 때 쓰는 이름.
- * 확인은 초록(ok), 유력은 호박(warn), 자료 없음은 회색(muted).
+ * 확인은 초록(ok), 유력은 호박(warn), 단독 보도는 옅은 갈색(solo), 자료 없음은 회색(muted).
  * 배지·양피지 칩·범례가 모두 이 대응을 따른다 (색만 보고 판정을 읽지 않게, 색과 단어를 함께 쓴다).
  */
-export type FlashVerdictTone = "ok" | "warn" | "muted";
+export type FlashVerdictTone = "ok" | "warn" | "solo" | "muted";
 
 export const FLASH_VERDICT_TONE: Record<FlashVerdict, FlashVerdictTone> = {
   confirmed: "ok",
   likely: "warn",
+  solo: "solo",
   nodata: "muted",
 };
 
@@ -185,6 +195,7 @@ export const FLASH_VERDICT_INK: Record<
 > = {
   confirmed: { bg: "#1F4630", fg: "#F2EFE6", dot: "#2F7A50" },
   likely: { bg: "#8A5A12", fg: "#FBF3E2", dot: "#B87A1E" },
+  solo: { bg: "#5E4E3A", fg: "#F2EFE6", dot: "#8C7556" },
   nodata: { bg: "#6B6459", fg: "#F2EFE6", dot: "#8A8275" },
 };
 
@@ -202,16 +213,20 @@ export function flashVerdictHint(verdict: FlashVerdict, lang: "ko" | "en"): stri
       case "confirmed":
         return "Two or more independent outlets reported it, at least one tier-1.";
       case "likely":
-        return "One independent outlet so far, not yet backed by another.";
+        return "One tier-1 outlet with a clear editorial desk, or two or more other independent outlets.";
+      case "solo":
+        return "A single report from one outlet outside tier 1. It moves up once an outlet with a clear editorial desk reports it.";
       case "nodata":
         return "No independent report. State or party statements only.";
     }
   }
   switch (verdict) {
     case "confirmed":
-      return "서로 다른 독립 매체 2곳 이상이 보도했고, 그 중 하나는 1등급입니다.";
+      return "서로 다른 독립 매체 2곳 이상이 보도했고, 그중 하나는 1등급입니다.";
     case "likely":
-      return "독립 매체 1곳만 보도했습니다. 다른 곳이 아직 받쳐 주지 않습니다.";
+      return "편집 데스크가 분명한 1등급 매체 1곳, 또는 다른 독립 매체 2곳 이상이 보도했습니다.";
+    case "solo":
+      return "1등급이 아닌 매체 1곳의 단독 보도입니다. 데스크가 분명한 매체가 보도하면 유력으로 올라갑니다.";
     case "nodata":
       return "독립 보도가 없습니다. 국영·당사자 발표뿐입니다.";
   }
@@ -227,7 +242,9 @@ export function flashVerdictRule(verdict: FlashVerdict, lang: "ko" | "en"): stri
       case "confirmed":
         return "2+ independent outlets, one tier-1";
       case "likely":
-        return "1 independent outlet";
+        return "1 tier-1 outlet, or 2+ others";
+      case "solo":
+        return "1 outlet outside tier 1";
       case "nodata":
         return "no independent report";
     }
@@ -236,14 +253,16 @@ export function flashVerdictRule(verdict: FlashVerdict, lang: "ko" | "en"): stri
     case "confirmed":
       return "독립 2곳 이상(1등급 포함)";
     case "likely":
-      return "독립 1곳";
+      return "1등급 1곳 또는 독립 2곳 이상";
+    case "solo":
+      return "1등급 아닌 1곳";
     case "nodata":
       return "독립 보도 없음";
   }
 }
 
 /**
- * 범례 한 벌 — 세 칸의 이름·짧은 규칙·결을 같은 순서로 돌려준다.
+ * 범례 한 벌 — 네 칸의 이름·짧은 규칙·결을 같은 순서로 돌려준다.
  * 화면은 이 배열을 그대로 그려서, 판정 이름과 설명이 화면마다 달라지지 않게 한다.
  */
 export function flashVerdictLegend(
@@ -292,7 +311,17 @@ export function flashVerdictBasis(info: FlashVerdictInfo, lang: "ko" | "en"): st
       ? `${info.independentCount} independent outlets reported it: ${names}.${mergedEn}`
       : `독립 매체 ${info.independentCount}곳이 보도했습니다: ${names}.${mergedKo}`;
   }
+  if (info.verdict === "solo") {
+    return lang === "en"
+      ? `Single report: ${names}. No outlet with a clear editorial desk has reported it yet.${mergedEn}`
+      : `단독 보도입니다: ${names}. 데스크가 분명한 매체는 아직 보도하지 않았습니다.${mergedKo}`;
+  }
+  if (info.independentCount >= 2) {
+    return lang === "en"
+      ? `${info.independentCount} independent outlets reported it, none tier-1 yet: ${names}.${mergedEn}`
+      : `독립 매체 ${info.independentCount}곳이 보도했고, 1등급은 아직 없습니다: ${names}.${mergedKo}`;
+  }
   return lang === "en"
-    ? `Only one outlet so far: ${names}. Not yet backed by another.${mergedEn}`
-    : `한 곳만 보도했습니다: ${names}. 다른 매체가 아직 받쳐 주지 않습니다.${mergedKo}`;
+    ? `One tier-1 outlet so far: ${names}. Not yet backed by another.${mergedEn}`
+    : `1등급 매체 한 곳이 보도했습니다: ${names}. 다른 매체가 아직 받쳐 주지 않습니다.${mergedKo}`;
 }

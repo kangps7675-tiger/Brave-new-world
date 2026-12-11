@@ -262,7 +262,7 @@ const HERO_STATUS_LABELS: Record<
   HeroBreakingItem["heroStatus"],
   { ko: string; en: string }
 > = {
-  // 판정(확인·유력·자료 없음)이 없는 옛 스냅샷의 대체 표기 — 같은 단어를 쓴다.
+  // 판정(확인·유력·단독 보도·자료 없음)이 없는 옛 스냅샷의 대체 표기 — 같은 단어를 쓴다.
   // heroStatus 의 unverified 는 "독립 보도 없이 국영·당사자 발표뿐"이라는 뜻이라 자료 없음과 같은 칸이다.
   confirmed: { ko: "확인", en: "Confirmed" },
   breaking: { ko: "속보", en: "Breaking" },
@@ -284,7 +284,7 @@ function heroStatusLabel(
   economy = false,
   verdict?: HeroBreakingItem["verdict"],
 ): string {
-  // 지정학 속보는 확인·유력·자료 없음(독립 매체 수)로 말한다. 시장 뉴스는 기존 표기 유지.
+  // 지정학 속보는 확인·유력·단독 보도·자료 없음(독립 매체 수)로 말한다. 시장 뉴스는 기존 표기 유지.
   if (!economy && verdict) return flashVerdictLabel(verdict.verdict, lang === "en" ? "en" : "ko");
   const map = economy ? ECONOMY_HERO_STATUS_LABELS : HERO_STATUS_LABELS;
   return lang === "en" ? map[status].en : map[status].ko;
