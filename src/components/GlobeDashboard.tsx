@@ -163,6 +163,7 @@ import type { MobileAppTab } from "@/lib/mobileApp/tabs";
 import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
+import { LandActivityPanel } from "@/components/globe/LandActivityPanel";
 import {
   flamesFromLiveua,
   flamesFromNews,
@@ -7052,6 +7053,22 @@ export function GlobeDashboard({
                     ? "Conflict trends · coverage, monthly casualties, drones"
                     : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
                 content: <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />,
+              },
+              {
+                id: "land",
+                label: labelLanguage === "en" ? "Ground" : "육상 활동",
+                title:
+                  labelLanguage === "en"
+                    ? "Ground military activity · six continents by country"
+                    : "육상 군사활동 · 6대주 국가별",
+                content: (
+                  <LandActivityPanel
+                    lang={labelLanguage}
+                    compact={isPhoneUi}
+                    flush
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.6)}
+                  />
+                ),
               },
               ...(isPhoneUi
                 ? []
