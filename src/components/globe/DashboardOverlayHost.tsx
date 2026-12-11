@@ -151,9 +151,14 @@ import {
 } from "@/components/MaritimeAlertOfferBanner";
 import { TensionSpikeCutOverlay } from "@/components/TensionSpikeCutOverlay";
 import type { TensionSpikeSnapshot } from "@/lib/tensionSpikeCut";
-import { canShowOverlayBanner, buildOverlayBannerCandidates } from "@/lib/overlayQueue";
+import {
+  buildOverlayBannerCandidates,
+  resolveTopOverlayBanner,
+  type OverlayBannerKind,
+} from "@/lib/overlayQueue";
 import {
   applyOverlayBudget,
+  canSpendOverlayBudget,
   markOverlayDismissed,
   markOverlayShown,
 } from "@/lib/overlayBudget";
@@ -661,6 +666,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const [navToolsEl, setNavToolsEl] = useState<HTMLElement | null>(null);
   const [leftRailSlotEl, setLeftRailSlotEl] = useState<HTMLElement | null>(null);
   const [watchFocusDismissed, setWatchFocusDismissed] = useState(false);
+  /** 레이어 켬 코치·자동 순회 소개 — 컴포넌트 안에서 열리므로 큐에 알려 준다 */
+  const [layerCoachActive, setLayerCoachActive] = useState(false);
+  const [sentinelIntroOpen, setSentinelIntroOpen] = useState(false);
 
   useEffect(() => {
     setWatchFocusDismissed(false);
@@ -829,6 +837,96 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       {foldedBriefingTabs}
     </>
   );
+
+  /**
+   * 오버레이 자리 하나 — 배너·코치·소개가 모두 여기서 순서를 받는다.
+   * 순서는 `straitdesk.config` overlay.bannerPriority(위험·사건 고지 → 사용자가 연 코치 → 제안형).
+   * 각 코치의 기존 표시 조건은 그대로 두고, 그 위에 "지금 내 차례인가"만 더 묻는다.
+   */
+  const chromeCoachWants = Boolean(
+    chromeCoachStep &&
+      !showFirstVisitTour &&
+      gateClear &&
+      !hubBriefOpen &&
+      !frictionEpisodeBrief &&
+      !frictionCoachStep,
+  );
+  const firstVisitTourWants = Boolean(
+    showFirstVisitTour && gateClear && !hubBriefOpen && !frictionEpisodeBrief,
+  );
+  const frictionCoachWants = Boolean(
+    frictionCoachStep &&
+      gateClear &&
+      !chromeCoachStep &&
+      !showFirstVisitTour &&
+      !isEconomyViewer,
+  );
+  const airRaidCoachWants = Boolean(
+    showAirRaidCoach &&
+      !issueUiPausedForLamp &&
+      gateClear &&
+      !chromeCoachStep &&
+      !showFirstVisitTour &&
+      !frictionCoachStep &&
+      !hubBriefOpen &&
+      !frictionEpisodeBrief,
+  );
+  const tourInviteWants = Boolean(
+    LAB_UI && showTourInvite && !showFirstVisitTour && !periodicBriefing && !weeklyExpanded,
+  );
+  const overlayBriefingBusy = Boolean(
+    airRaidBriefing ||
+      uxGuideBrief ||
+      exerciseBriefing ||
+      chokepointStressBriefing ||
+      ukmtoBriefing ||
+      navareaBriefing ||
+      issueUiPausedForLamp,
+  );
+  const overlayCandidates = buildOverlayBannerCandidates({
+    briefingBusy: overlayBriefingBusy,
+    airRaidOffer: Boolean(airRaidOffer),
+    adsbEmergencyOffer: Boolean(adsbEmergencyOffer),
+    escalationOffer: Boolean(escalationOffer),
+    exerciseOffer: Boolean(exerciseOffer),
+    maritimeOffer: Boolean(maritimeOffer),
+    tickerSpikeOffer: Boolean(tickerSpikeOffer && !futuresSpikeInsightOffer),
+    tensionSpike: Boolean(tensionSpike),
+    hotTheaterOffer: Boolean(hotTheaterOffer),
+    coachActive:
+      chromeCoachWants ||
+      firstVisitTourWants ||
+      frictionCoachWants ||
+      airRaidCoachWants ||
+      layerCoachActive,
+    introOpen: sentinelIntroOpen,
+    tourInviteOffer: tourInviteWants,
+    // 언어 게이트·양피지 준비 중엔 묻지 않는다 (첫 90초 주인공은 지도·속보)
+    ultraLiteOffer:
+      LAB_UI &&
+      AUTO_ENTRY_UX_ALERTS &&
+      ultraLiteOfferVisible &&
+      !showLanguageGate &&
+      !showPurposeJobGate &&
+      !showLampPreparing,
+    isEconomyViewer,
+    entryGateOpen: entryGate !== null,
+    modePickerOpen: showModePicker,
+  });
+  /**
+   * P2-3: 세션 예산을 **우선순위 계산 이전에** 적용한다.
+   * 뒤에 적용하면 예산 초과 배너가 1위를 차지한 채 사라져
+   * 그 아래 후보까지 같이 묻힌다.
+   */
+  const overlaySlot: OverlayBannerKind | null = resolveTopOverlayBanner(
+    applyOverlayBudget(overlayCandidates),
+  );
+  const coachSlot = overlaySlot === "coach";
+
+  // 실제로 화면에 나간 뒤에만 예산을 쓴다. 종류별로 한 번만 센다.
+  useEffect(() => {
+    if (overlaySlot) markOverlayShown(overlaySlot);
+  }, [overlaySlot]);
 
   return (
     <>
@@ -1334,12 +1432,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {chromeCoachStep &&
-      !showFirstVisitTour &&
-      gateClear &&
-      !hubBriefOpen &&
-      !frictionEpisodeBrief &&
-      !frictionCoachStep ? (
+      {chromeCoachWants && coachSlot && chromeCoachStep ? (
         <ChromeOnboardingCoach
           step={chromeCoachStep}
           viewerMode={viewerMode}
@@ -1348,10 +1441,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {showFirstVisitTour &&
-      gateClear &&
-      !hubBriefOpen &&
-      !frictionEpisodeBrief ? (
+      {firstVisitTourWants && coachSlot ? (
         <FirstVisitTour
           active
           lang={labelLanguage}
@@ -1381,16 +1471,15 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           Boolean(uxGuideBrief) ||
           Boolean(periodicBriefing) ||
           Boolean(airRaidBriefing) ||
-          !gateClear
+          !gateClear ||
+          // 이미 떠 있으면 코치 차례일 때만, 아직이면 자리가 비어 있을 때만
+          (layerCoachActive ? !coachSlot : overlaySlot !== null)
         }
         onEnsureLayerPanelOpen={onOpenLeftPanel}
+        onActiveChange={setLayerCoachActive}
       />
 
-      {frictionCoachStep &&
-      gateClear &&
-      !chromeCoachStep &&
-      !showFirstVisitTour &&
-      !isEconomyViewer ? (
+      {frictionCoachWants && coachSlot && frictionCoachStep ? (
         <FrictionOnboardingCoach
           step={frictionCoachStep}
           lang={labelLanguage}
@@ -1398,14 +1487,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {showAirRaidCoach &&
-      !issueUiPausedForLamp &&
-      gateClear &&
-      !chromeCoachStep &&
-      !showFirstVisitTour &&
-      !frictionCoachStep &&
-      !hubBriefOpen &&
-      !frictionEpisodeBrief ? (
+      {airRaidCoachWants && coachSlot ? (
         <AirRaidOnboardingCoach
           open
           lang={labelLanguage}
@@ -1508,7 +1590,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
 
       <TourInviteBanner
         lang={labelLanguage}
-        open={LAB_UI && showTourInvite && !showFirstVisitTour && !periodicBriefing && !weeklyExpanded}
+        open={tourInviteWants && overlaySlot === "tourInvite"}
         onAccept={() => {
           onSetShowTourInvite(false);
           window.setTimeout(() => {
@@ -1516,56 +1598,15 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             onSetShowFirstVisitTour(true);
           }, 320);
         }}
-        onDismiss={() => onSetShowTourInvite(false)}
+        onDismiss={() => {
+          markOverlayDismissed("tourInvite");
+          onSetShowTourInvite(false);
+        }}
       />
 
       {(() => {
-        /** 배너 1개 정책: 공습 > ADS-B/훈련 > 해상 > 선물SPIKE > 긴장컷 > 핫전장 > 코치 > Ultra-Lite */
-        const briefingBusy = Boolean(
-          airRaidBriefing ||
-            uxGuideBrief ||
-            exerciseBriefing ||
-            chokepointStressBriefing ||
-            ukmtoBriefing ||
-            navareaBriefing ||
-            issueUiPausedForLamp,
-        );
-        const bannerCandidates = buildOverlayBannerCandidates({
-          briefingBusy,
-          airRaidOffer: Boolean(airRaidOffer),
-          adsbEmergencyOffer: Boolean(adsbEmergencyOffer),
-          escalationOffer: Boolean(escalationOffer),
-          exerciseOffer: Boolean(exerciseOffer),
-          maritimeOffer: Boolean(maritimeOffer),
-          tickerSpikeOffer: Boolean(tickerSpikeOffer),
-          tensionSpike: Boolean(tensionSpike),
-          hotTheaterOffer: Boolean(hotTheaterOffer),
-          coachActive: Boolean(
-            chromeCoachStep ||
-              showAirRaidCoach ||
-              frictionCoachStep ||
-              showFirstVisitTour,
-          ),
-          // 언어 게이트·양피지 준비 중엔 묻지 않는다 (첫 90초 주인공은 지도·속보)
-          ultraLiteOffer: AUTO_ENTRY_UX_ALERTS && ultraLiteOfferVisible && !showLanguageGate && !showPurposeJobGate && !showLampPreparing,
-          isEconomyViewer,
-          entryGateOpen: entryGate !== null,
-          modePickerOpen: showModePicker,
-        });
-        /**
-         * P2-3: 세션 예산을 **우선순위 계산 이전에** 적용한다.
-         * 뒤에 적용하면 예산 초과 배너가 1위를 차지한 채 사라져
-         * 그 아래 후보까지 같이 묻힌다.
-         */
-        const budgeted = applyOverlayBudget(bannerCandidates);
-        const show = (kind: Parameters<typeof canShowOverlayBanner>[0]) => {
-          const visible = canShowOverlayBanner(kind, budgeted);
-          // 실제로 화면에 나가는 시점에만 예산을 쓴다.
-          // markOverlayShown은 종류별로 멱등하므로 리렌더·StrictMode 이중 렌더에
-          // 예산이 갉아먹히지 않는다.
-          if (visible) markOverlayShown(kind);
-          return visible;
-        };
+        /** 배너 1개 정책 — 순서는 위 `overlaySlot` 계산과 straitdesk.config 참고 */
+        const show = (kind: OverlayBannerKind) => overlaySlot === kind;
 
         return (
           <>
@@ -1678,7 +1719,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               />
             ) : null}
 
-            {LAB_UI && show("ultraLite") ? (
+            {show("ultraLite") ? (
               <UltraLiteOfferBanner
                 probe={ultraLiteOfferProbe}
                 lang={labelLanguage}
@@ -1872,6 +1913,12 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       <SentinelIntroCoach
         lang={labelLanguage}
         ready={soundUnmuteReady && gateClear}
+        blocked={
+          sentinelIntroOpen
+            ? overlaySlot !== "intro"
+            : overlaySlot !== null || !canSpendOverlayBudget("intro")
+        }
+        onOpenChange={setSentinelIntroOpen}
         sentinelActive={sentinelActive}
         economyMode={isEconomyViewer}
         onTry={() => {

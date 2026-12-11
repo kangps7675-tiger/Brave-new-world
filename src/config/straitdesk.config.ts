@@ -51,6 +51,7 @@ export const STRAITDESK_CONFIG = {
    */
   overlay: {
     bannerPriority: {
+      // ── 위험·사건 고지: 언제나 먼저
       airRaid: 10,
       adsbEmergency: 20,
       /**
@@ -63,10 +64,19 @@ export const STRAITDESK_CONFIG = {
       maritime: 40,
       /** Databento 선물 SPIKE — 물리 위험보다 뒤, 긴장컷보다 앞 */
       tickerSpike: 42,
+      /**
+       * 사용자가 직접 시작한 안내(화면 투어·첫 방문 투어·마찰 코치·공습 코치·레이어 코치).
+       * 위험·사건 고지보다는 뒤, 제안형보다는 앞. 고지가 오면 안내는 잠시 숨는다.
+       */
+      coach: 45,
+      // ── 제안형: 위 슬롯이 비어 있을 때만, 세션당 예산 안에서
       tensionCut: 50,
       hotTheater: 55,
-      coach: 60,
-      /** FPS 프로브 제안 — 긴급 배너·코치보다 뒤. 강제 적용 없음 */
+      /** 자동 순회 소개 — 묻지 않았는데 뜨는 안내라 제안형으로 둔다 */
+      intro: 60,
+      /** 화면 투어 다시 보기 권유 */
+      tourInvite: 62,
+      /** FPS 프로브 제안 — 맨 뒤. 강제 적용 없음 */
       ultraLite: 65,
     },
   },

@@ -48,23 +48,53 @@ describe("overlayQueue", () => {
     ).toBe("maritime");
   });
 
-  it("picks tensionCut over hotTheater and coach", () => {
+  it("picks tensionCut over hotTheater", () => {
     expect(
       resolveTopOverlayBanner({
         tensionCut: true,
         hotTheater: true,
-        coach: true,
       }),
     ).toBe("tensionCut");
   });
 
-  it("picks hotTheater over coach", () => {
+  it("사용자가 연 코치는 제안형보다 앞, 위험·사건 고지보다 뒤", () => {
     expect(
       resolveTopOverlayBanner({
-        hotTheater: true,
         coach: true,
+        tensionCut: true,
+        hotTheater: true,
+        intro: true,
+        tourInvite: true,
+        ultraLite: true,
       }),
-    ).toBe("hotTheater");
+    ).toBe("coach");
+    for (const urgent of [
+      "airRaid",
+      "adsbEmergency",
+      "escalation",
+      "exercise",
+      "maritime",
+      "tickerSpike",
+    ] as const) {
+      expect(resolveTopOverlayBanner({ coach: true, [urgent]: true })).toBe(urgent);
+    }
+  });
+
+  it("제안형끼리: 긴장 컷 > 핫 전장 > 순회 소개 > 투어 초대 > Ultra-Lite", () => {
+    const order = ["tensionCut", "hotTheater", "intro", "tourInvite", "ultraLite"] as const;
+    for (let i = 0; i < order.length; i += 1) {
+      const c = Object.fromEntries(order.slice(i).map((k) => [k, true]));
+      expect(resolveTopOverlayBanner(c)).toBe(order[i]);
+    }
+  });
+
+  it("어떤 조합이든 화면에 허용되는 건 정확히 하나", () => {
+    const kinds = Object.keys(STRAITDESK_CONFIG.overlay.bannerPriority) as Array<
+      keyof typeof STRAITDESK_CONFIG.overlay.bannerPriority
+    >;
+    const all = Object.fromEntries(kinds.map((k) => [k, true]));
+    const allowed = kinds.filter((k) => canShowOverlayBanner(k, all));
+    expect(allowed).toEqual(["airRaid"]);
   });
 
   it("canShowOverlayBanner only for top", () => {
@@ -127,6 +157,36 @@ describe("overlayQueue", () => {
     expect(c.ultraLite).toBe(true);
   });
 
+  it("buildOverlayBannerCandidates: 순회 소개·투어 초대는 브리핑·게이트 중엔 빠진다", () => {
+    const base = {
+      briefingBusy: false,
+      airRaidOffer: false,
+      adsbEmergencyOffer: false,
+      escalationOffer: false,
+      exerciseOffer: false,
+      maritimeOffer: false,
+      tickerSpikeOffer: false,
+      tensionSpike: false,
+      hotTheaterOffer: false,
+      coachActive: false,
+      introOpen: true,
+      tourInviteOffer: true,
+      ultraLiteOffer: false,
+      isEconomyViewer: false,
+      entryGateOpen: false,
+      modePickerOpen: false,
+    };
+    expect(buildOverlayBannerCandidates(base)).toMatchObject({ intro: true, tourInvite: true });
+    expect(buildOverlayBannerCandidates({ ...base, briefingBusy: true })).toMatchObject({
+      intro: false,
+      tourInvite: false,
+    });
+    expect(buildOverlayBannerCandidates({ ...base, entryGateOpen: true })).toMatchObject({
+      intro: false,
+      tourInvite: false,
+    });
+  });
+
   it("picks coach over ultraLite", () => {
     expect(
       resolveTopOverlayBanner({
@@ -146,6 +206,7 @@ describe("straitdesk.config SSOT", () => {
   it("overlay priorities match config", () => {
     expect(STRAITDESK_CONFIG.overlay.bannerPriority.airRaid).toBe(10);
     expect(STRAITDESK_CONFIG.overlay.bannerPriority.tickerSpike).toBe(42);
+    expect(STRAITDESK_CONFIG.overlay.bannerPriority.coach).toBe(45);
     expect(STRAITDESK_CONFIG.overlay.bannerPriority.hotTheater).toBe(55);
     expect(STRAITDESK_CONFIG.overlay.bannerPriority.ultraLite).toBe(65);
   });

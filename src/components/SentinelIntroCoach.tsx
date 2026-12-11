@@ -16,6 +16,13 @@ type Props = {
   economyMode?: boolean;
   /** 「한번 켜보기」 */
   onTry: () => void;
+  /**
+   * 오버레이 큐에서 다른 배너·코치가 자리를 잡고 있음.
+   * 닫혀 있으면 열지 않고, 열려 있으면 그동안만 숨는다.
+   */
+  blocked?: boolean;
+  /** 열림 상태가 바뀔 때. 오버레이 큐 후보(intro)로 쓴다 */
+  onOpenChange?: (open: boolean) => void;
 };
 
 /**
@@ -28,11 +35,20 @@ export function SentinelIntroCoach({
   sentinelActive,
   economyMode = false,
   onTry,
+  blocked = false,
+  onOpenChange,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const visible = open && !sentinelActive;
 
   useEffect(() => {
-    if (!ready || sentinelActive || open) return;
+    onOpenChange?.(visible);
+  }, [visible, onOpenChange]);
+
+  useEffect(() => () => onOpenChange?.(false), [onOpenChange]);
+
+  useEffect(() => {
+    if (!ready || sentinelActive || open || blocked) return;
     if (!canShowNudge("sentinelIntro")) return;
 
     let cancelled = false;
@@ -57,9 +73,9 @@ export function SentinelIntroCoach({
     return () => {
       cancelled = true;
     };
-  }, [ready, sentinelActive, open]);
+  }, [ready, sentinelActive, open, blocked]);
 
-  if (!open || sentinelActive) return null;
+  if (!visible || blocked) return null;
 
   const finish = () => setOpen(false);
 
