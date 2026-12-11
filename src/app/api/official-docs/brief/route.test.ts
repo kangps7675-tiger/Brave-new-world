@@ -16,6 +16,62 @@ vi.mock("@/lib/llm/claudeMessages", () => ({
   callClaudeMessages: (...args: unknown[]) => callClaudeMessages(...args),
 }));
 
+/**
+ * 교차 신호 수집은 D1과 원격 피드를 읽는다. 이 테스트는 라우트의 분기만 보면 되므로
+ * 같은 사안의 RSS·텔레그램 신호를 손으로 넣은 보고서로 바꾼다.
+ */
+vi.mock("@/lib/officialDocs/briefCrossSignalsLoad", async () => {
+  const { buildCrossReport } = await import("@/lib/officialDocs/briefCrossSignals");
+  return {
+    collectBriefCrossSignals: async (input: Parameters<typeof buildCrossReport>[0]) =>
+      buildCrossReport(
+        input,
+        [
+          {
+            id: "rss",
+            looked: true,
+            scanned: 2,
+            signals: [
+              {
+                id: "rss-1",
+                title: "Red Sea attacks hit shipping again",
+                text: "Red Sea attacks hit shipping again, insurers say",
+                source: "Reuters",
+                at: "2026-12-07T09:00:00Z",
+              },
+              {
+                id: "rss-2",
+                title: "Escorts expand in the Red Sea",
+                text: "Escorts expand in the Red Sea",
+                source: "AP",
+                at: "2026-12-06T20:00:00Z",
+              },
+            ],
+          },
+          {
+            id: "telegram",
+            looked: true,
+            scanned: 1,
+            signals: [
+              {
+                id: "tg-1",
+                title: "Red Sea: vessel taking water",
+                text: "Red Sea: vessel taking water after attack",
+                source: "OSINT channel",
+                at: "2026-12-07T10:00:00Z",
+              },
+            ],
+          },
+          { id: "gdelt", looked: false, scanned: 0, signals: [], error: "db-timeout" },
+          { id: "thinktank", looked: true, scanned: 0, signals: [] },
+          { id: "factsheet", looked: true, scanned: 0, signals: [] },
+        ],
+        Date.parse("2026-12-08T00:00:00Z"),
+      ),
+    resetBriefCrossCachesForTests: () => {},
+  };
+});
+
 const VALID_BRIEF = {
   what: "미국과 영국이 낸 공동성명이다. 발행일은 2026년 12월 6일이고 국무부 대변인이 냈다.",
   points: ["상선 공격 중단을 요구했다.", "다음 분기 호위 약속을 적었다.", "새 훈련 일자는 밝히지 않았다."],
@@ -83,7 +139,11 @@ describe("POST /api/official-docs/brief", () => {
     expect(res.status).toBe(200);
     expect(res.json.source).toBe("rule-fallback");
     expect(res.json.reason).toBe("no-server-key");
-    expect(res.json.brief).toBeNull();
+    // 키가 없어도 교차 신호 숫자로 만든 규칙 문장을 돌려준다
+    const brief = res.json.brief as { outlook: string; watch: string[] };
+    expect(brief.outlook).toContain("RSS 2건");
+    expect(brief.outlook).toContain("조회하지 못했습니다");
+    expect(brief.watch.length).toBeGreaterThan(0);
     expect(callClaudeMessages).not.toHaveBeenCalled();
   });
 
@@ -127,7 +187,9 @@ describe("POST /api/official-docs/brief", () => {
     const res = await post(body({ sourceId: "us:junk" }));
     expect(res.json.source).toBe("rule-fallback");
     expect(res.json.reason).toBe("invalid-response");
-    expect(res.json.brief).toBeNull();
+    const brief = res.json.brief as { outlook: string };
+    expect(brief.outlook).toContain("다섯 축 가운데");
+    expect(res.json.cross).toMatchObject({ axesFired: 2 });
   });
 
   it("응답의 엠대시는 저장 전에 걷어 낸다", async () => {
@@ -149,6 +211,25 @@ describe("POST /api/official-docs/brief", () => {
     const res = await post(body({ sourceId: "us:busy" }));
     expect(res.json.source).toBe("rule-fallback");
     expect(res.json.reason).toBe("upstream-rate-limited");
+    expect(res.json.brief).not.toBeNull();
+  });
+
+  it("규칙 폴백도 캐시에 두어 같은 문서를 다시 열 때 교차 신호를 다시 모으지 않는다", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    vi.resetModules();
+    const first = await post(body({ sourceId: "us:cached-rule" }));
+    expect(first.json.source).toBe("rule-fallback");
+    const second = await post(body({ sourceId: "us:cached-rule" }));
+    expect(second.json.source).toBe("rule-fallback");
+    expect(second.json.reason).toBe("cached-rule");
+  });
+
+  it("모델에는 교차 신호 건수를 함께 넘긴다", async () => {
+    callClaudeMessages.mockResolvedValue({ ok: true, text: JSON.stringify(VALID_BRIEF), model: "claude-sonnet-test" });
+    await post(body({ sourceId: "us:prompt" }));
+    const call = callClaudeMessages.mock.calls[0][0] as { user: string };
+    expect(call.user).toContain("crossSignals");
+    expect(call.user).toContain('"rss": 2');
   });
 
   it("본문이 JSON이 아니면 400", async () => {
