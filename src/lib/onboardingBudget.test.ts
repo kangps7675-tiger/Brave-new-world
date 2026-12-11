@@ -68,8 +68,8 @@ describe("예산 총량", () => {
     markNudgeShown("chromeCoach", NOW);
     expect(remainingBudget()).toBe(0);
     expect(canShowNudge("intelDragHint", true, NOW + 60_000)).toBe(false);
-    // tourInvite는 세션 예산 면제
-    expect(canShowNudge("tourInvite", true, NOW + 60_000)).toBe(true);
+    // 사용자가 직접 시작한 투어는 세션 예산 면제
+    expect(canShowNudge("firstVisitTour", true, NOW + 60_000)).toBe(true);
   });
 });
 

@@ -12,13 +12,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatDay } from "@/lib/mobileApp/deepReport";
-import { issueSourceName as sourceName, issueTitleOf as titleOf } from "@/lib/issues/brief";
+import { issueSourceName as sourceName, issueTitleOf as titleOf } from "@/lib/issues/display";
 import { MIN_BASELINE, MIN_THREAD_SOURCES, groupByMonth, type IssueMaterial } from "@/lib/issues/materials";
 import { DEFAULT_LINEUP, issueById, type IssueDef } from "@/lib/issues/registry";
 import type { Lineup, LineupEntry } from "@/lib/issues/lineup";
 import type { IssueReport } from "@/lib/issues/report";
 import { lastSeenOf, markSeen } from "@/lib/issues/seen";
-import { changeProse } from "@/lib/issues/prose";
+import { changesProse } from "@/lib/issues/prose";
 
 const PAPER_HEAD = "#F1E8D5";
 const INK = "#141310";
@@ -177,15 +177,7 @@ export function IssueStatus({ en, loaded }: { en: boolean; loaded: IssueLoaded }
 
 /** 「지난번 이후」 — 새로 모인 자료와 새 갈래를 한 문단으로. 원문 목록은 접어 둔다 */
 export function IssueSince({ en, issue, report, seenBefore }: { en: boolean; issue: IssueDef; report: IssueReport; seenBefore: string | null }) {
-  const newThreads = (issue.threads ?? []).filter((t) => report.freshThreads.includes(t.id));
-  const change = changeProse({
-    en,
-    seenBefore,
-    fresh: report.fresh.rows,
-    newThreads: newThreads.map((t) => (en ? t.en : t.ko)),
-    emerging: report.emerging,
-    nameOf: (row) => sourceName(row, en),
-  });
+  const change = changesProse({ issue, report, seenBefore, en });
   return (
     <section className="mt-4 border px-3 py-2" style={{ borderColor: RULE, background: PAPER_HEAD }}>
       <p className="text-micro font-semibold" style={{ color: INK }}>

@@ -6,7 +6,6 @@ import type {
   ObserveFeedGroup,
   OverlayHostAlertGroups,
   PerimeterOfferGroup,
-  UltraLiteOfferGroup,
 } from "@/components/globe/DashboardOverlayHostProps";
 
 type OverlayHostAlertProps = Pick<
@@ -29,9 +28,6 @@ type OverlayHostAlertProps = Pick<
   | "tensionSpike"
   | "onDismissTensionSpike"
   | "onTensionSpikeJump"
-  | "hotTheaterOffer"
-  | "onAcceptHotTheaterOffer"
-  | "onDismissHotTheaterOffer"
 >;
 
 type OverlayHostExerciseProps = Pick<
@@ -56,14 +52,6 @@ type OverlayHostPerimeterProps = Pick<
   | "onDismissAdsbEmergencyOffer"
   | "natoPerimeterAlert"
   | "onDismissNatoPerimeterAlert"
->;
-
-type OverlayHostUltraLiteProps = Pick<
-  DashboardOverlayHostProps,
-  | "ultraLiteOfferVisible"
-  | "ultraLiteOfferProbe"
-  | "onAcceptUltraLiteOffer"
-  | "onDismissUltraLiteOffer"
 >;
 
 type OverlayHostObserveFeedProps = Pick<
@@ -105,8 +93,8 @@ type OverlayHostBreakingEscalationProps = Pick<
 >;
 
 /**
- * 5단계 분리 — 공습경보·해상경보·긴장스파이크·핫전장 오퍼 관련 prop 20여 개를
- * 4개 그룹 객체로 받아 DashboardOverlayHost가 기대하는 평탄한(flat) prop 객체로
+ * 5단계 분리 — 공습경보·해상경보·긴장스파이크 관련 prop 20여 개를
+ * 3개 그룹 객체로 받아 DashboardOverlayHost가 기대하는 평탄한(flat) prop 객체로
  * 변환한다. GlobeDashboard JSX에서 `{...buildOverlayHostAlertProps({...})}` 형태로
  * 스프레드해 사용 — Host의 prop 시그니처는 바꾸지 않아 회귀 위험이 낮다.
  */
@@ -114,7 +102,6 @@ export function buildOverlayHostAlertProps({
   airRaid,
   maritime,
   tension,
-  hotTheater,
 }: OverlayHostAlertGroups): OverlayHostAlertProps {
   return {
     airRaidOffer: airRaid.offer,
@@ -135,9 +122,6 @@ export function buildOverlayHostAlertProps({
     tensionSpike: tension.spike,
     onDismissTensionSpike: tension.onDismiss,
     onTensionSpikeJump: tension.onJump,
-    hotTheaterOffer: hotTheater.offer,
-    onAcceptHotTheaterOffer: hotTheater.onAccept,
-    onDismissHotTheaterOffer: hotTheater.onDismiss,
   };
 }
 
@@ -170,18 +154,6 @@ export function buildOverlayHostPerimeterProps(
     onDismissAdsbEmergencyOffer: group.onDismissAdsb,
     natoPerimeterAlert: group.natoAlert,
     onDismissNatoPerimeterAlert: group.onDismissNato,
-  };
-}
-
-/** Phase C — Ultra-Lite 제안 prop 묶음 */
-export function buildOverlayHostUltraLiteProps(
-  group: UltraLiteOfferGroup,
-): OverlayHostUltraLiteProps {
-  return {
-    ultraLiteOfferVisible: group.visible,
-    ultraLiteOfferProbe: group.probe,
-    onAcceptUltraLiteOffer: group.onAccept,
-    onDismissUltraLiteOffer: group.onDismiss,
   };
 }
 

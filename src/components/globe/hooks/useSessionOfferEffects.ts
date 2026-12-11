@@ -11,11 +11,10 @@ import type { FrictionEpisode } from "@/data/frictionEpisodes";
 import type { TransportPath } from "@/data/geoTypes";
 import type { NavSelection } from "@/data/navRegions";
 import type { CameraViewState } from "@/hooks/useCameraViewport";
-import type { BattlefieldZone } from "@/lib/battlefieldPresets";
 import type { DailyRanksPayload } from "@/lib/dailyRanks";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import { HISTORICAL_MODE_LIVE_PREF_KEYS } from "@/lib/historicalFrames";
-import { hotTheaterSessionConsumed, resolveHotTheaterFocus, markHotTheaterSessionApplied, type HotTheaterFocus } from "@/lib/hotTheaterLayers";
+import { markHotTheaterSessionApplied } from "@/lib/hotTheaterLayers";
 import { resolveInterestSoftApply, markInterestSoftApplyToday } from "@/lib/interest/applyFromInterest";
 import type { LayerPrefs, LabelLanguage } from "@/lib/layerPrefs";
 import type { PeriodicBriefing } from "@/lib/news/periodicBriefing";
@@ -23,8 +22,6 @@ import { type SentinelFlyTarget, SENTINEL_CYCLE_MS, fetchSentinelTour } from "@/
 import type { TensionHeatmapLayer } from "@/lib/tensionHeatmap";
 import { resolveTensionCutNav } from "@/lib/tensionSpikeCut";
 import { navSelectionFromId } from "@/lib/theaterFocus";
-import { AUTO_ENTRY_UX_ALERTS } from "@/lib/entryUxAlerts";
-import { shouldOfferTourInvite } from "@/lib/tourInvite";
 import type { ViewTheaterChoice, ViewerMode } from "@/lib/viewPackages";
 import { loadWatchPins, formatWatchPinsLine } from "@/lib/watchFocus";
 
@@ -38,39 +35,24 @@ export type UseSessionOfferEffectsOptions = {
   layerPrefsLiveRef: MutableRefObject<LayerPrefs>;
   showModePicker: boolean;
   entryGate: EntryGate;
-  langChoiceDone: boolean;
-  langChoiceChecked: boolean;
-  purposeJobDone: boolean;
-  purposeJobChecked: boolean;
-  purposeJobForced: boolean;
-  showFirstVisitTour: boolean;
   setShowAirRaidCoach: Dispatch<SetStateAction<boolean>>;
   setNewsPerspectives: Dispatch<SetStateAction<NewsStreamNeonMarker | null>>;
   setWatchFocusLine: Dispatch<SetStateAction<string | null>>;
   livePrefsBeforeHistoryRef: MutableRefObject<Partial<Record<string, boolean>> | null>;
-  showTourInvite: boolean;
-  setShowTourInvite: Dispatch<SetStateAction<boolean>>;
-  hotTheaterOffer: HotTheaterFocus | null;
-  setHotTheaterOffer: Dispatch<SetStateAction<HotTheaterFocus | null>>;
   airRaidBriefing: AirRaidBriefingContent | null;
   hubBriefOpen: boolean;
   econInsightOpen: boolean;
   frictionEpisodeBrief: FrictionEpisode | null;
   calendarDayKey: string;
-  battlefieldSoftZoneRef: MutableRefObject<BattlefieldZone | null>;
-  battlefieldManualUntilRef: MutableRefObject<number>;
   sentinelActive: boolean;
   setSentinelActive: Dispatch<SetStateAction<boolean>>;
   setSentinelTour: Dispatch<SetStateAction<SentinelFlyTarget[]>>;
   setSentinelIndex: Dispatch<SetStateAction<number>>;
   isLoading: boolean;
   globeReady: boolean;
-  loadError: string | null;
   exerciseBriefing: ExerciseBriefingContent | null;
   patchLayerPrefsSoft: (patch: Partial<LayerPrefs>) => void;
-  dailyLampSettled: boolean;
   weeklyRecap: PeriodicBriefing | null;
-  weeklyRecapSettled: boolean;
   periodicBriefing: PeriodicBriefing | null;
   weeklyExpanded: boolean;
   issueUiPausedForLamp: boolean;
@@ -105,39 +87,24 @@ export function useSessionOfferEffects(opts: UseSessionOfferEffectsOptions) {
     layerPrefsLiveRef,
     showModePicker,
     entryGate,
-    langChoiceDone,
-    langChoiceChecked,
-    purposeJobDone,
-    purposeJobChecked,
-    purposeJobForced,
-    showFirstVisitTour,
     setShowAirRaidCoach,
     setNewsPerspectives,
     setWatchFocusLine,
     livePrefsBeforeHistoryRef,
-    showTourInvite,
-    setShowTourInvite,
-    hotTheaterOffer,
-    setHotTheaterOffer,
     airRaidBriefing,
     hubBriefOpen,
     econInsightOpen,
     frictionEpisodeBrief,
     calendarDayKey,
-    battlefieldSoftZoneRef,
-    battlefieldManualUntilRef,
     sentinelActive,
     setSentinelActive,
     setSentinelTour,
     setSentinelIndex,
     isLoading,
     globeReady,
-    loadError,
     exerciseBriefing,
     patchLayerPrefsSoft,
-    dailyLampSettled,
     weeklyRecap,
-    weeklyRecapSettled,
     periodicBriefing,
     weeklyExpanded,
     issueUiPausedForLamp,
@@ -156,43 +123,6 @@ export function useSessionOfferEffects(opts: UseSessionOfferEffectsOptions) {
     globeLabels,
     clearAirRaidOffer,
   } = opts;
-
-  /** 화면 투어 — 자동 풀투어 없음. 목적 카드·등불 settle 후 천천히 권유. */
-  useEffect(() => {
-    if (!AUTO_ENTRY_UX_ALERTS) return;
-    if (isLoading || loadError || !globeReady) return;
-    if (!langChoiceChecked || !langChoiceDone) return;
-    if (!purposeJobChecked || !purposeJobDone || purposeJobForced) return;
-    if (entryGate !== null || showModePicker) return;
-    if (showFirstVisitTour || showTourInvite) return;
-    // 등불·주간 회고가 열려 있거나 아직 settle 전이면 미룸 (dismiss 경로가 이어서 점화)
-    if (periodicBriefing || weeklyExpanded) return;
-    if (!dailyLampSettled || !weeklyRecapSettled) return;
-    if (!shouldOfferTourInvite()) return;
-
-    const timer = window.setTimeout(() => {
-      if (!shouldOfferTourInvite()) return;
-      setShowTourInvite(true);
-    }, 12_000);
-    return () => window.clearTimeout(timer);
-  }, [
-    dailyLampSettled,
-    entryGate,
-    globeReady,
-    isLoading,
-    langChoiceChecked,
-    langChoiceDone,
-    loadError,
-    periodicBriefing,
-    purposeJobChecked,
-    purposeJobDone,
-    purposeJobForced,
-    showFirstVisitTour,
-    showModePicker,
-    showTourInvite,
-    weeklyExpanded,
-    weeklyRecapSettled,
-  ]);
 
   // 히스토리 모드 — 라이브 레이어 OFF (가짜 과거 점 금지). 오늘로 복귀 시 복원.
   useEffect(() => {
@@ -226,89 +156,6 @@ export function useSessionOfferEffects(opts: UseSessionOfferEffectsOptions) {
       }
     }
   }, [isHistoricalView, patchLayerPrefsSoft, layerPrefsLiveRef]);
-
-  // 세션 1회: daily-ranks 핫 전장·초크 → 선택창 (수락 시에만 레이어·카메라)
-  useEffect(() => {
-    if (!AUTO_ENTRY_UX_ALERTS) return;
-    if (!globeReady || isLoading || entryGate !== null || showModePicker) return;
-    if (hotTheaterSessionConsumed()) return;
-    if (hotTheaterOffer) return;
-    let cancelled = false;
-    const delay = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const res = await fetch("/api/daily-ranks?limit=3", {
-            cache: "no-store",
-            headers: { Accept: "application/json" },
-          });
-          if (!res.ok || cancelled) return;
-          const data = (await res.json()) as DailyRanksPayload;
-          const focus = resolveHotTheaterFocus(data);
-          if (!focus || cancelled) return;
-          setHotTheaterOffer(focus);
-        } catch {
-          /* ranks 없으면 선택창 생략 */
-        }
-      })();
-    }, 900);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(delay);
-    };
-  }, [
-    entryGate,
-    globeReady,
-    hotTheaterOffer,
-    isLoading,
-    showModePicker,
-  ]);
-
-  const acceptHotTheaterOffer = useCallback(() => {
-    const focus = hotTheaterOffer;
-    setHotTheaterOffer(null);
-    if (!focus) return;
-    markHotTheaterSessionApplied();
-    if (isEconomyViewer) {
-      patchLayerPrefsSoft({
-        showShippingLanes: true,
-        showLogisticsRisk: true,
-        showPorts: true,
-        showGasPipelines: true,
-        showLngTerminals: true,
-        showResources: true,
-        showAis: true,
-        showConflictEvents: focus.theaterId === "middle-east",
-        showConflictTheaterIran: focus.theaterId === "middle-east",
-      });
-    } else {
-      patchLayerPrefsSoft(focus.patch);
-      const softZone =
-        focus.theaterId === "middle-east" ||
-        focus.chokeId === "choke-bab-el-mandeb" ||
-        focus.chokeId === "choke-hormuz" ||
-        focus.chokeId === "choke-suez"
-          ? "middle-east"
-          : focus.theaterId === "ukraine" || focus.theaterId === "russia-ukraine"
-            ? "ukraine"
-            : focus.theaterId === "taiwan" || focus.theaterId === "china-taiwan"
-              ? "taiwan"
-              : focus.theaterId === "korea"
-                ? "korea"
-                : null;
-      if (softZone) {
-        battlefieldSoftZoneRef.current = softZone;
-        battlefieldManualUntilRef.current = Date.now() + 24_000;
-      }
-    }
-    if (focus.fly) {
-      flyTo(focus.fly.lat, focus.fly.lng, focus.fly.altitude);
-    }
-  }, [flyTo, hotTheaterOffer, isEconomyViewer, patchLayerPrefsSoft]);
-
-  const dismissHotTheaterOffer = useCallback(() => {
-    setHotTheaterOffer(null);
-    markHotTheaterSessionApplied();
-  }, []);
 
   // 핫 전장·초크 긴장 스파이크 → 렌즈 컷 오퍼
   const { tensionSpike, dismissTensionSpike } = useTensionSpikeCut({
@@ -545,8 +392,6 @@ export function useSessionOfferEffects(opts: UseSessionOfferEffectsOptions) {
   ]);
 
   return {
-    acceptHotTheaterOffer,
-    dismissHotTheaterOffer,
     tensionSpike,
     dismissTensionSpike,
     onTensionSpikeJump,

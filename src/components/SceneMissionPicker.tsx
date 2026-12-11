@@ -7,13 +7,10 @@ import {
   type SceneMissionId,
 } from "@/lib/sceneMissions";
 import { t } from "@/lib/uiStrings";
-import type { HotTheaterFocus } from "@/lib/hotTheaterLayers";
 import { zc } from "@/lib/uiStack";
 
 type SceneMissionPickerProps = {
   lang: LabelLanguage;
-  /** 오늘의 전선 카드에 표시할 핫존 라벨 (없으면 기본 힌트) */
-  hotFocus: HotTheaterFocus | null;
   onSelect: (id: SceneMissionId) => void;
   onDismiss: () => void;
 };
@@ -23,7 +20,6 @@ type SceneMissionPickerProps = {
  */
 export function SceneMissionPicker({
   lang,
-  hotFocus,
   onSelect,
   onDismiss,
 }: SceneMissionPickerProps) {
@@ -61,10 +57,7 @@ export function SceneMissionPicker({
         <div className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
           {SCENE_MISSION_CARDS.map((card) => {
             const title = en ? card.titleEn : card.titleKo;
-            let hint = en ? card.hintEn : card.hintKo;
-            if (card.id === "frontline" && hotFocus) {
-              hint = en ? hotFocus.labelEn : hotFocus.labelKo;
-            }
+            const hint = en ? card.hintEn : card.hintKo;
             return (
               <button
                 key={card.id}

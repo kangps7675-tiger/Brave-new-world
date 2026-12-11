@@ -8,28 +8,17 @@
  * - facts: 쌓인 자료를 센 문장(흐름·발행처·다른 사안과 얽힘). 예측이 아니다.
  */
 
-import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import type { WebBriefInput } from "@/lib/deepReport/webBrief";
 import { formatDay } from "@/lib/mobileApp/deepReport";
+import { issueSourceName, issueTitleOf } from "./display";
 import { materialTime, type IssueMaterial } from "./materials";
-import { aftermathProse, linksProse } from "./prose";
-import { issueById, type IssueDef } from "./registry";
+import { linksProse, momentumProse } from "./prose";
+import type { IssueDef } from "./registry";
 import type { IssueReport } from "./report";
 
 const MAX_OFFICIAL = 8;
 const MAX_RESEARCH = 8;
 const PER_ORG = 2;
-
-export function issueSourceName(row: Pick<IssueMaterial, "kind" | "source" | "sourceId">, en: boolean): string {
-  if (row.kind !== "official") return row.source;
-  // 기관 이름이 따로 있으면(연방관보 등) 그 이름을, 아니면 나라·기구 이름을 쓴다
-  const byIssuer = en ? issuerNameEn(row.sourceId) : issuerNameKo(row.sourceId);
-  return row.source && row.source !== issuerNameEn(row.sourceId) ? row.source : byIssuer;
-}
-
-export function issueTitleOf(row: Pick<IssueMaterial, "title" | "titleKo">, en: boolean): string {
-  return !en && row.titleKo ? row.titleKo : row.title;
-}
 
 function dayOf(row: IssueMaterial, en: boolean): string {
   const at = row.publishedAt || row.firstSeenAt;
@@ -57,17 +46,13 @@ export function issueBriefInput(issue: IssueDef, report: IssueReport, en: boolea
   const to = times.length > 0 ? new Date(Math.max(...times)).toISOString() : "";
   const dateLabel = from && to ? `${formatDay(from, en)} ~ ${formatDay(to, en)}` : "";
 
+  // 흐름 숫자·다른 사안과 얽힘(모바일과 같은 문장). 모델은 이걸 판정이 아니라 센 값으로 받는다
   const facts = [
-    ...aftermathProse(report.momentum, en),
-    ...linksProse({
-      en,
-      links: report.links,
-      recent90: report.recent90,
-      nameOf: (id) => {
-        const other = issueById(id);
-        return other ? (en ? other.en : other.ko) : id;
-      },
-    }),
+    ...momentumProse({ report, en }),
+    ...linksProse({ report, en }),
+    en
+      ? "Counts also move when we add or lose a source, and a shared item only means one piece mentions both issues."
+      : "수집처가 늘거나 줄어도 건수가 움직이고, 두 사안에 함께 걸렸다는 것은 한 글이 둘을 같이 다뤘다는 뜻일 뿐입니다.",
   ];
 
   return {

@@ -1,11 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
+import { MobileIssueDossier } from "@/components/mobile/MobileIssueDossier";
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { useDeepReportProgress } from "@/hooks/useDeepReportProgress";
 import { useDeepReportSources } from "@/hooks/useDeepReportSources";
+import { lineupIssues, useIssueIndex } from "@/hooks/useIssues";
+import { issueShortDate, issueSlotLabel } from "@/lib/issues/display";
+import type { IssueDef } from "@/lib/issues/registry";
+import type { LineupEntry } from "@/lib/issues/lineup";
+import type { IssueSummaryRow } from "@/lib/issues/report";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { mobileFeedRowFrom } from "@/lib/mobileFeed/feedModel";
@@ -55,6 +61,8 @@ export type MobileDeepReportViewProps = {
   onBack: () => void;
   /** 바로 펼칠 보고서 — 다른 화면에서 한 사안을 짚어 열 때 쓴다 */
   initialAnchor?: DeepAnchor | null;
+  /** 바로 펼칠 장기 사안 id(`lib/issues/registry`) */
+  initialIssueId?: string | null;
 };
 
 type Entry = { anchor: DeepAnchor; title: string; note: string; at: number };
@@ -62,7 +70,10 @@ type Entry = { anchor: DeepAnchor; title: string; note: string; at: number };
 /**
  * 모바일 심층 보고서 — 속보를 넘어 한 사안을 근거 위에서 읽는 화면.
  *
- * 차례: 핵심 결론 → 아직 모르는 것 → 정부·국제기구 원문(PDF 바로 열기) → 연구기관 근거.
+ * 목록 맨 위는 장기 사안(웹 심층 보고서의 기본 지면과 같은 자료, `MobileIssueDossier`)이다.
+ * 고정 4개와 이번 달 1자리를 `/api/issues`의 목록 순서대로 놓고, 누르면 그 사안에 쌓인 자료를 읽는다.
+ * 그 아래는 속보·문서·연구 글 한 건짜리 보고서다.
+ * 한 건짜리 보고서 차례: 핵심 결론 → 아직 모르는 것 → 정부·국제기구 원문(PDF 바로 열기) → 연구기관 근거.
  * 근거를 따라 읽게 돕는 세 가지가 화면 곳곳에 붙는다.
  *  1. 읽음 체크 — 근거를 펴 보거나 「읽음」을 누르면 기기(localStorage)에 표시가 남고,
  *     위에 오늘 확인한 근거 수와 보고서별 진도가 보인다.
@@ -73,13 +84,34 @@ type Entry = { anchor: DeepAnchor; title: string; note: string; at: number };
  * 값은 전부 살아 있는 서버 자료(`/api/official-docs`, `/api/deep-report-sources`, 받아 둔 기사)에서만 온다.
  * 없는 칸은 지우지 않고 "아직 못 찾음"·"없음"으로 적는다.
  */
-export function MobileDeepReportView({ en, items, newsPool, onBack, initialAnchor = null }: MobileDeepReportViewProps) {
+export function MobileDeepReportView({ en, items, newsPool, onBack, initialAnchor = null, initialIssueId = null }: MobileDeepReportViewProps) {
   const docs = usePolledOfficialDocs();
   const analysis = useAnalysisItems();
   const research = useDeepReportSources();
   const progress = useDeepReportProgress();
 
+  const issueIndex = useIssueIndex();
+  const issueRows = useMemo(() => lineupIssues(issueIndex.lineup), [issueIndex.lineup]);
+
   const [anchor, setAnchor] = useState<DeepAnchor | null>(initialAnchor);
+  /** 장기 사안을 읽는 중이면 그 id. 속보·문서·연구 글 보고서와 함께 열리지 않는다 */
+  const [issueId, setIssueId] = useState<string | null>(initialAnchor ? null : initialIssueId);
+  const scroller = useRef<HTMLDivElement | null>(null);
+
+  /** 다른 사안으로 넘어가면 맨 위부터 읽게 한다 */
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [issueId, anchor]);
+
+  const openIssue = (id: string) => {
+    setAnchor(null);
+    setIssueId(id);
+  };
+  const nextIssue = useMemo<IssueDef | null>(() => {
+    if (!issueId || issueRows.length < 2) return null;
+    const idx = issueRows.findIndex((row) => row.id === issueId);
+    return issueRows[(idx + 1) % issueRows.length] ?? null;
+  }, [issueId, issueRows]);
   /** 화면 안에서 펼친 PDF — 열쇠별로 기억한다 */
   const [pdfOpen, setPdfOpen] = useState<Record<string, boolean>>({});
 
@@ -172,17 +204,46 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
   /** 원문을 열거나 PDF를 펴면 그 근거는 읽은 것으로 남긴다 */
   const openEvidence = (key: string) => progress.mark(key);
 
-  const title = anchor ? (sheet ? DEEP_KIND_LABEL[sheet.kind][en ? "en" : "ko"] : en ? "Deep report" : "심층 보고서") : en ? "Deep report" : "심층 보고서";
-  const backLabel = anchor ? (en ? "List" : "목록") : en ? "Events" : "사건";
+  const title = issueId
+    ? en
+      ? "Long-running issue"
+      : "장기 사안"
+    : anchor
+      ? sheet
+        ? DEEP_KIND_LABEL[sheet.kind][en ? "en" : "ko"]
+        : en
+          ? "Deep report"
+          : "심층 보고서"
+      : en
+        ? "Deep report"
+        : "심층 보고서";
+  const backLabel = anchor || issueId ? (en ? "List" : "목록") : en ? "Events" : "사건";
 
   return (
     <MobileSubScreen
       title={title}
       backLabel={backLabel}
-      onBack={() => (anchor ? setAnchor(null) : onBack())}
+      onBack={() => {
+        if (issueId) setIssueId(null);
+        else if (anchor) setAnchor(null);
+        else onBack();
+      }}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-2" data-mobile-deep-report>
-        {anchor ? null : (
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-2" data-mobile-deep-report>
+        {issueId ? (
+          <MobileIssueDossier
+            en={en}
+            issueId={issueId}
+            lineup={issueIndex.lineup}
+            nextIssue={nextIssue}
+            onOpenIssue={openIssue}
+            onBackToList={() => setIssueId(null)}
+            isRead={progress.read}
+            markRead={progress.mark}
+          />
+        ) : null}
+
+        {anchor || issueId ? null : (
           <div data-deep-list>
             {/* 오늘의 확인 진도 — 기기에만 남는다 */}
             <div
@@ -222,9 +283,19 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               </dl>
             </details>
 
+            {/* 0. 장기 사안 — 고정 4개와 이번 달 1자리 */}
+            <IssueList
+              en={en}
+              issues={issueRows}
+              entries={issueIndex.lineup?.entries ?? []}
+              counts={issueIndex.issues}
+              month={issueIndex.lineup?.month ?? null}
+              onOpen={openIssue}
+            />
+
             {/* 1. 사건 */}
             <GroupHead
-              title={en ? "Matters to read" : "읽을 사안"}
+              title={en ? "Today's events" : "오늘 올라온 사건"}
               note={
                 en
                   ? "Start from today's events. Each opens a report that puts the headline back on its evidence."
@@ -536,6 +607,89 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
 }
 
 /* ── 작은 조각 ───────────────────────────────────────────────── */
+
+/**
+ * 장기 사안 목록 — 사안마다 한 줄. 왼쪽 자리 표시(고정·이번 달), 가운데 이름과 범위, 오른쪽 쌓인 자료 수와 마지막 자료 날짜.
+ * 숫자는 `/api/issues`가 센 값이고, 받기 전에는 비워 둔다(0으로 적지 않는다).
+ */
+function IssueList({
+  en,
+  issues,
+  entries,
+  counts,
+  month,
+  onOpen,
+}: {
+  en: boolean;
+  issues: readonly IssueDef[];
+  entries: readonly LineupEntry[];
+  counts: readonly IssueSummaryRow[];
+  month: string | null;
+  onOpen: (id: string) => void;
+}) {
+  const slotOf = new Map(entries.map((entry) => [entry.id, entry]));
+  const countOf = new Map(counts.map((row) => [row.id, row]));
+  const monthText = month && /^\d{4}-\d{2}$/.test(month) ? (en ? month : `${Number(month.slice(5))}월`) : null;
+  return (
+    <section className="mt-4" data-deep-issues>
+      <div className="flex items-baseline justify-between gap-2 border-b pb-1" style={{ borderColor: INK }}>
+        <h3 className="text-caption font-bold" style={{ color: INK }}>
+          {en ? "Long-running issues" : "장기 사안"}
+        </h3>
+        {monthText ? (
+          <span className="font-mono text-micro uppercase tracking-[0.12em]" style={{ color: FAINT }}>
+            {en ? `Lineup ${monthText}` : `${monthText} 목록`}
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+        {en
+          ? "Four fixed issues and one that changes each month. Each keeps every official document and research piece collected on it."
+          : "고정 4개와 달마다 바뀌는 1자리입니다. 사안마다 모은 공식 문서와 연구기관 글이 계속 쌓입니다."}
+      </p>
+      <ul className="mt-1.5">
+        {issues.map((issue) => {
+          const slot = slotOf.get(issue.id) ?? null;
+          const row = countOf.get(issue.id);
+          const newest = row?.newestPublishedAt ?? row?.newestSeenAt ?? null;
+          return (
+            <li key={issue.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(issue.id)}
+                className="tap-target grid w-full grid-cols-[3.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2 border-b py-2 text-left"
+                style={{ borderColor: RULE_ROW }}
+                data-deep-issue={issue.id}
+              >
+                <span className="font-mono text-micro uppercase tracking-[0.08em]" style={{ color: slot?.slot === "rotating" ? INK : FAINT }}>
+                  {slot ? issueSlotLabel(slot, en) : ""}
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-serif text-meta font-bold leading-snug" style={{ color: INK }}>
+                    {en ? issue.en : issue.ko}
+                  </span>
+                  <span className="mt-0.5 block truncate text-micro" style={{ color: MUTED }}>
+                    {en ? issue.scopeEn : issue.scopeKo}
+                  </span>
+                </span>
+                <span className="text-right font-mono text-micro tabular-nums" style={{ color: FAINT }}>
+                  {row ? (
+                    <>
+                      <span className="block font-semibold" style={{ color: INK }}>
+                        {en ? row.total : `${row.total}건`}
+                      </span>
+                      {newest ? <span className="block">{issueShortDate(newest, en)}</span> : null}
+                    </>
+                  ) : null}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 function GroupHead({ title, note }: { title: string; note: string }) {
   return (

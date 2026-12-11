@@ -1,186 +1,283 @@
 import { josa } from "@/lib/koreanJosa";
 import { formatDay } from "@/lib/mobileApp/deepReport";
-import type { EmergingResult, IssueMaterial, IssueMomentum } from "./materials";
-import type { IssueLink } from "./report";
+import { issueMonthLabel, issueSourceName, issueTitleOf } from "./display";
+import { MIN_BASELINE, materialTime, type IssueMaterial } from "./materials";
+import { issueById, type IssueDef } from "./registry";
+import type { IssueReport } from "./report";
 
 /**
- * 장기 사안 보고서의 줄글 — 쌓인 자료를 센 값과 원문 제목만으로 짓는 문장(AI 아님).
+ * 모바일 장기 사안 보고서의 줄글 — 쌓인 자료를 센 값과 원문 제목만으로 문장을 만든다.
  *
- * 보고서는 목록이 아니라 문단으로 읽히게 한다. 숫자·날짜·발행처는 자료에서 센 그대로 쓰고,
- * 평가나 예측은 넣지 않는다. 원문 목록은 화면에서 「근거 자료」로 접어 둔다.
+ * AI가 쓰지 않는다. 숫자·날짜·발행처·제목은 `/api/issues`가 준 값 그대로이고, 문장에는 그 값만 들어간다.
+ * 해석(왜 늘었나, 무엇을 뜻하나)은 쓰지 않는다. 그건 맨 위 「짧은 요약」(AI, 근거 번호 달림)과 원문의 몫이다.
+ * 한국어는 `koreanProseRules`대로 ~습니다체로 끝내고, 조사는 `josa()`로 고른다.
  */
 
-type Named = Pick<IssueMaterial, "kind" | "source" | "sourceId" | "title" | "titleKo" | "publishedAt">;
+type Lang = { en: boolean };
 
-function titleOf(row: Pick<IssueMaterial, "title" | "titleKo">, en: boolean): string {
-  return !en && row.titleKo ? row.titleKo : row.title;
+function dateOf(
+  row: Pick<IssueMaterial, "publishedAt" | "firstSeenAt">,
+  en: boolean,
+): string {
+  return formatDay(row.publishedAt || row.firstSeenAt, en);
 }
 
-/** 이름 목록을 문장 안에 넣을 꼴로. 셋을 넘으면 「외 N곳」 */
-function joinNames(names: readonly string[], en: boolean, max = 3): string {
-  const head = names.slice(0, max);
-  const rest = names.length - head.length;
-  if (en) {
-    if (rest > 0) return `${head.join(", ")} and ${rest} more`;
-    if (head.length <= 1) return head.join("");
-    return `${head.slice(0, -1).join(", ")} and ${head.at(-1)}`;
-  }
-  return rest > 0 ? `${head.join("·")} 외 ${rest}곳` : head.join("·");
+/** 「CSIS가 2026년 12월 9일 낸 「제목」」 */
+function citeKo(row: IssueMaterial): string {
+  return `${josa(issueSourceName(row, false), "이/가")} ${dateOf(row, false)} 낸 「${issueTitleOf(row, false)}」`;
 }
 
-/** 「지난번 이후 바뀐 점」 문단 */
-export function changeProse(input: {
-  en: boolean;
-  /** 지난번 방문 시각. 없으면 최근 7일 기준 */
-  seenBefore: string | null;
-  fresh: readonly Named[];
-  /** 이 사이 사람이 붙인 갈래 이름 */
-  newThreads: readonly string[];
-  emerging: EmergingResult;
-  nameOf: (row: Named) => string;
-}): string[] {
-  const { en, fresh } = input;
+function citeEn(row: IssueMaterial): string {
+  return `“${issueTitleOf(row, true)}” from ${issueSourceName(row, true)} on ${dateOf(row, true)}`;
+}
+
+function newestFirst(rows: readonly IssueMaterial[]): IssueMaterial[] {
+  return rows.slice().sort((a, b) => materialTime(b) - materialTime(a));
+}
+
+/** 01 지난번 이후 바뀐 점 */
+export function changesProse(
+  input: {
+    issue: Pick<IssueDef, "threads">;
+    report: IssueReport;
+    seenBefore: string | null;
+  } & Lang,
+): string[] {
+  const { issue, report, seenBefore, en } = input;
+  const fresh = report.fresh.rows;
+  const official = fresh.filter((row) => row.kind === "official").length;
+  const research = fresh.length - official;
   const out: string[] = [];
-  const when = input.seenBefore ? formatDay(input.seenBefore, en) : null;
 
-  if (fresh.length === 0) {
+  if (en) {
+    out.push(
+      seenBefore
+        ? `Since your last visit on ${formatDay(seenBefore, true)}, ${fresh.length === 0 ? "no new material has come in" : `${fresh.length} new item${fresh.length === 1 ? " has" : "s have"} come in`}.`
+        : `This is your first visit on this device, so this covers the last 7 days, in which ${fresh.length === 0 ? "no new material came in" : `${fresh.length} new item${fresh.length === 1 ? "" : "s"} came in`}.`,
+    );
+    if (fresh.length > 0) {
+      if (official === 0) out.push("All of them are research pieces.");
+      else if (research === 0) out.push("All of them are official documents.");
+      else
+        out.push(
+          `${official} ${official === 1 ? "is an official document" : "are official documents"} and ${research} ${research === 1 ? "is a research piece" : "are research pieces"}.`,
+        );
+      const top = newestFirst(fresh).slice(0, 2);
+      out.push(
+        top.length === 1
+          ? `The latest is ${citeEn(top[0]!)}.`
+          : `The latest is ${citeEn(top[0]!)}, and before it ${citeEn(top[1]!)}.`,
+      );
+    }
+  } else {
+    out.push(
+      seenBefore
+        ? `지난번 보신 ${formatDay(seenBefore, false)} 이후 새로 쌓인 자료는 ${fresh.length === 0 ? "없습니다" : `${fresh.length}건입니다`}.`
+        : `이 기기에서 처음 여셔서 최근 7일을 기준으로 봅니다. 그사이 새로 쌓인 자료는 ${fresh.length === 0 ? "없습니다" : `${fresh.length}건입니다`}.`,
+    );
+    if (fresh.length > 0) {
+      if (official === 0) out.push("모두 연구기관 글입니다.");
+      else if (research === 0) out.push("모두 공식 문서입니다.");
+      else
+        out.push(
+          `공식 문서가 ${official}건, 연구기관 글이 ${research}건입니다.`,
+        );
+      const top = newestFirst(fresh).slice(0, 2);
+      out.push(
+        top.length === 1
+          ? `가장 최근 자료는 ${citeKo(top[0]!)}입니다.`
+          : `가장 최근 자료는 ${citeKo(top[0]!)}이고, 그 앞은 ${citeKo(top[1]!)}입니다.`,
+      );
+    }
+  }
+
+  const added = (issue.threads ?? []).filter((t) =>
+    report.freshThreads.includes(t.id),
+  );
+  if (added.length > 0) {
     out.push(
       en
-        ? when
-          ? `Nothing new has come in since your last visit on ${when}.`
-          : "Nothing new has come in over the last 7 days."
-        : when
-          ? `지난번 보신 ${when} 이후 새로 쌓인 자료는 없습니다.`
-          : "최근 7일 동안 새로 쌓인 자료는 없습니다.",
+        ? `A thread we reviewed and added since then: ${added.map((t) => t.en).join(", ")}.`
+        : `그사이 사람이 확인해 새로 올린 갈래는 ${added.map((t) => t.ko).join(", ")}입니다.`,
+    );
+  }
+
+  const emerging = report.emerging;
+  if (emerging.state === "thin") {
+    out.push(
+      en
+        ? `New-thread candidates can be counted once there are ${MIN_BASELINE} earlier items to compare against; there are ${emerging.baseline} now.`
+        : `새 갈래 후보는 비교할 이전 자료가 ${MIN_BASELINE}건은 있어야 셀 수 있는데, 지금은 ${emerging.baseline}건입니다.`,
+    );
+  } else if (emerging.threads.length === 0) {
+    out.push(
+      en
+        ? "No new-thread candidate appeared in the last 30 days."
+        : "최근 30일에 새 갈래 후보는 없습니다.",
     );
   } else {
-    const official = fresh.filter((row) => row.kind === "official").length;
-    const research = fresh.length - official;
-    const split = en
-      ? [official ? `${official} official document${official > 1 ? "s" : ""}` : "", research ? `${research} research piece${research > 1 ? "s" : ""}` : ""].filter(Boolean).join(" and ")
-      : [official ? `공식 문서 ${official}건` : "", research ? `연구기관 글 ${research}건` : ""].filter(Boolean).join(", ");
+    const terms = emerging.threads.map((t) => t.terms.join("·"));
     out.push(
       en
-        ? `${when ? `Since your last visit on ${when}` : "Over the last 7 days"}, ${fresh.length} new item${fresh.length > 1 ? "s have" : " has"} come in: ${split}.`
-        : `${when ? `지난번 보신 ${when} 이후` : "처음 여셔서 최근 7일을 보면"} 자료 ${fresh.length}건이 새로 쌓였습니다. ${split}입니다.`,
-    );
-
-    const counts = new Map<string, number>();
-    for (const row of fresh) {
-      const name = input.nameOf(row);
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    if (ranked.length > 1 && ranked[0]![1] > 1) {
-      const [name, n] = ranked[0]!;
-      out.push(en ? `${name} published the most, with ${n}.` : `${name}의 글이 ${n}건으로 가장 많습니다.`);
-    }
-
-    const latest = fresh[0]!;
-    const day = latest.publishedAt ? formatDay(latest.publishedAt, en) : null;
-    out.push(
-      en
-        ? `The latest is ${input.nameOf(latest)}'s "${titleOf(latest, en)}"${day ? ` (${day})` : ""}.`
-        : `가장 최근 것은 ${day ? `${day}에 나온 ` : ""}${input.nameOf(latest)}의 「${titleOf(latest, en)}」입니다.`,
-    );
-  }
-
-  if (input.newThreads.length > 0) {
-    const names = joinNames(input.newThreads.map((t) => (en ? `"${t}"` : `「${t}」`)), en);
-    out.push(en ? `In that time we added ${names} as a new thread to follow.` : `그사이 ${josa(names, "을/를")} 새 갈래로 붙였습니다.`);
-  }
-
-  if (input.emerging.state === "ok" && input.emerging.threads.length > 0) {
-    const top = input.emerging.threads[0]!;
-    const words = top.terms.slice(0, 3).join(en ? ", " : "·");
-    const more = input.emerging.threads.length - 1;
-    out.push(
-      en
-        ? `Words that were rare before and appeared in the last 30 days include "${words}", used by ${top.sourceCount} publishers. This grouping is automatic and has not been reviewed${more > 0 ? `; ${more} more candidate${more > 1 ? "s are" : " is"} in the sources below` : ""}.`
-        : `최근 30일에는 전에 거의 없던 말 ${josa(`「${words}」`, "이/가")} 발행처 ${top.sourceCount}곳의 글에 나왔습니다. 자동으로 묶은 후보라 아직 검수하지 않았습니다${more > 0 ? `. 다른 후보 ${more}개는 아래 근거 자료에 있습니다` : ""}.`,
+        ? `Words that were rare before and that several publishers started using in the last 30 days form ${emerging.threads.length} new-thread candidate${emerging.threads.length === 1 ? "" : "s"}: ${terms.join(", ")}. They were grouped automatically and have not been reviewed.`
+        : `최근 30일에 여러 발행처가 쓰기 시작한, 전에는 드물던 말로 묶은 새 갈래 후보가 ${emerging.threads.length}개 있습니다(${terms.join(", ")}). 자동으로 묶었고 아직 사람이 확인하지 않았습니다.`,
     );
   }
   return out;
 }
 
-/** 「다른 사안과 얽힘」 문단 */
-export function linksProse(input: { en: boolean; links: readonly IssueLink[]; recent90: number; nameOf: (issueId: string) => string }): string[] {
-  const { en, links, recent90 } = input;
-  if (links.length === 0 || recent90 === 0) {
-    return [en ? "In the last 90 days no item here also matched another issue." : "최근 90일에는 다른 사안에 함께 걸린 자료가 없습니다."];
-  }
-  const parts = links.slice(0, 3).map((link) => {
-    const pct = Math.round((link.shared / recent90) * 100);
-    const name = input.nameOf(link.issueId);
-    return en ? `${link.shared} (${pct}%) also match ${name}` : `${link.shared}건(${pct}%)은 ${name}에도`;
-  });
+function trendKo(label: string, now: number, before: number): string {
+  if (now === before) return `${label} ${now}건으로 그 전 30일과 같습니다`;
+  const diff = Math.abs(now - before);
+  return `${label} ${now}건으로 그 전 30일(${before}건)보다 ${diff}건 ${now > before ? "늘었습니다" : "줄었습니다"}`;
+}
+
+function trendEn(label: string, now: number, before: number): string {
+  if (now === before)
+    return `${label} held at ${now}, the same as the 30 days before`;
+  return `${label} ${now > before ? "rose" : "fell"} to ${now} from ${before} in the 30 days before`;
+}
+
+/** 02 향후 파장: 판단 재료 — 흐름 숫자를 문장으로 */
+export function momentumProse(input: { report: IssueReport } & Lang): string[] {
+  const m = input.report.momentum;
   const out: string[] = [];
-  if (en) {
-    out.push(`Of the ${recent90} items here in the last 90 days, ${joinNames(parts, en, 3)}.`);
-  } else {
-    const body = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")}, ${parts.at(-1)!}`;
-    out.push(`최근 90일 이 사안 자료 ${recent90}건 가운데 ${body} 함께 걸렸습니다.`);
-  }
-  const top = links[0]!;
-  const ex = top.examples[0];
-  if (ex) {
+  if (input.en) {
     out.push(
-      en
-        ? `One shared piece is "${titleOf(ex, en)}" from ${ex.source}.`
-        : `함께 걸린 글로는 ${ex.source}의 「${titleOf(ex, en)}」 같은 것이 있습니다.`,
+      `Over the last 30 days, ${trendEn("official documents", m.recent.official, m.prior.official)}, and ${trendEn("research pieces", m.recent.research, m.prior.research)}.`,
     );
+    if (m.recentSources === 0)
+      out.push("No publisher put out material on this issue in that period.");
+    else {
+      const top = m.topSources[0];
+      out.push(
+        `${m.recentSources} publisher${m.recentSources === 1 ? "" : "s"} put out material in that period${top ? `, ${top.source} the most with ${top.count}` : ""}.`,
+      );
+    }
+    if (m.newSources.length > 0)
+      out.push(
+        `${m.newSources.join(", ")} had nothing on this issue in the year before and started publishing on it.`,
+      );
+  } else {
+    out.push(
+      `최근 30일 ${trendKo("공식 문서는", m.recent.official, m.prior.official)}. ${trendKo("연구기관 글은", m.recent.research, m.prior.research)}.`,
+    );
+    if (m.recentSources === 0)
+      out.push("이 기간에 이 사안 자료를 낸 발행처는 없습니다.");
+    else {
+      const top = m.topSources[0];
+      out.push(
+        top
+          ? `이 기간에 자료를 낸 발행처는 ${m.recentSources}곳이고, 가장 많이 낸 곳은 ${top.source}(${top.count}건)입니다.`
+          : `이 기간에 자료를 낸 발행처는 ${m.recentSources}곳입니다.`,
+      );
+    }
+    if (m.newSources.length > 0)
+      out.push(
+        `그 전 1년 동안 이 사안 자료가 없다가 새로 나선 곳은 ${m.newSources.join(", ")}입니다.`,
+      );
   }
-  out.push(
-    en
-      ? "A shared item only means one piece mentions both issues. It does not show that one causes the other."
-      : "함께 걸렸다는 것은 한 글이 두 사안을 같이 다뤘다는 뜻이고, 한쪽이 다른 쪽을 움직인다는 증거는 아닙니다.",
-  );
   return out;
 }
 
-function flowKo(now: number, before: number): string {
-  if (now === before) return "그 전 30일과 같고";
-  return `그 전 30일(${before}건)보다 ${Math.abs(now - before)}건 ${now > before ? "늘었고" : "줄었고"}`;
-}
-
-function flowEn(now: number, before: number): string {
-  if (now === before) return "the same as";
-  return `${Math.abs(now - before)} ${now > before ? "more than" : "fewer than"}`;
-}
-
-/** 「향후 파장: 판단 재료」 문단(자료 흐름만. 예측 없음) */
-export function aftermathProse(m: IssueMomentum, en: boolean): string[] {
-  const out: string[] = [];
-  const r = m.recent;
-  const p = m.prior;
-  if (r.official + r.research + p.official + p.research === 0) {
-    return [en ? "No material on this issue came in over the last 60 days, so there is no flow to compare." : "최근 60일 동안 이 사안 자료가 없어서 흐름을 비교할 수 없습니다."];
+/** 03 다른 사안과 얽힘 */
+export function linksProse(input: { report: IssueReport } & Lang): string[] {
+  const { report, en } = input;
+  if (report.recent90 === 0) {
+    return [
+      en
+        ? "There is no material on this issue in the last 90 days, so overlap with other issues cannot be counted."
+        : "최근 90일에 이 사안 자료가 없어 다른 사안과 겹치는지 셀 수 없습니다.",
+    ];
   }
+  if (report.links.length === 0) {
+    return [
+      en
+        ? `None of this issue's ${report.recent90} items in the last 90 days also matched another issue.`
+        : `최근 90일 이 사안 자료 ${report.recent90}건 가운데 다른 사안에도 걸린 자료는 없습니다.`,
+    ];
+  }
+  const part = (id: string, shared: number) => {
+    const issue = issueById(id);
+    const name = issue ? (en ? issue.en : issue.ko) : id;
+    const pct = Math.round((shared / report.recent90) * 100);
+    return {
+      name,
+      text: en
+        ? `${name} (${shared}, ${pct}%)`
+        : `${name} ${shared}건(${pct}%)`,
+    };
+  };
+  const [first, ...rest] = report.links;
+  const head = part(first!.issueId, first!.shared);
+  const out: string[] = [];
+  if (en) {
+    out.push(
+      `Of this issue's ${report.recent90} items in the last 90 days, the most overlap is with ${head.text}.`,
+    );
+    if (rest.length > 0)
+      out.push(
+        `Next come ${rest
+          .slice(0, 3)
+          .map((l) => part(l.issueId, l.shared).text)
+          .join(", ")}.`,
+      );
+  } else {
+    const pct = Math.round((first!.shared / report.recent90) * 100);
+    out.push(
+      `최근 90일 이 사안 자료 ${report.recent90}건 가운데 ${head.name}에도 걸린 자료가 ${first!.shared}건(${pct}%)으로 가장 많습니다.`,
+    );
+    if (rest.length > 0)
+      out.push(
+        `그다음은 ${rest
+          .slice(0, 3)
+          .map((l) => part(l.issueId, l.shared).text)
+          .join(", ")}입니다.`,
+      );
+  }
+  return out;
+}
+
+/** 04 쌓인 자료 — 기록의 길이와 달별 흐름 */
+export function timelineProse(input: { report: IssueReport } & Lang): string[] {
+  const { report, en } = input;
+  if (report.total === 0 || report.timeline.length === 0) {
+    return [
+      en
+        ? "No material has been collected for this issue yet."
+        : "이 사안에 쌓인 자료가 아직 없습니다.",
+    ];
+  }
+  const oldest = report.timeline[report.timeline.length - 1]!;
+  const months = report.months.filter((m) => /^\d{4}-\d{2}$/.test(m.month));
+  const out: string[] = [];
   out.push(
     en
-      ? `In the last 30 days ${r.research} research pieces came in, ${flowEn(r.research, p.research)} the 30 days before (${p.research}), along with ${r.official} official documents against ${p.official}.`
-      : `최근 30일 연구기관 글은 ${r.research}건으로 ${flowKo(r.research, p.research)}, 공식 문서는 ${r.official}건(그 전 ${p.official}건)입니다.`,
+      ? `This issue holds ${report.total} items, the earliest dated ${dateOf(oldest, true)}.`
+      : `이 사안에는 ${dateOf(oldest, false)} 자료부터 모두 ${report.total}건이 쌓였습니다.`,
   );
-  if (m.recentSources > 0) {
-    const top = m.topSources.slice(0, 3).map((s) => (en ? `${s.source} (${s.count})` : `${s.source} ${s.count}건`));
-    if (en) {
-      out.push(`${m.recentSources} publishers wrote on it in that time${top.length ? `, most of all ${joinNames(top, en)}` : ""}.`);
+  if (months.length > 1) {
+    const peak = months.reduce(
+      (best, m) =>
+        m.official + m.research > best.official + best.research ? m : best,
+      months[0]!,
+    );
+    const latest = months[0]!;
+    const peakN = peak.official + peak.research;
+    const latestN = latest.official + latest.research;
+    if (peak.month === latest.month) {
+      out.push(
+        en
+          ? `The latest month, ${issueMonthLabel(latest.month, true)}, is also the busiest so far with ${latestN}.`
+          : `가장 최근 달인 ${issueMonthLabel(latest.month, false)}에 ${latestN}건으로 지금까지 가장 많이 쌓였습니다.`,
+      );
     } else {
-      out.push(top.length ? `이 기간 자료를 낸 곳은 ${m.recentSources}곳이고, 많이 낸 곳은 ${top.join(", ")}입니다.` : `이 기간 자료를 낸 곳은 ${m.recentSources}곳입니다.`);
+      out.push(
+        en
+          ? `The busiest month was ${issueMonthLabel(peak.month, true)} with ${peakN}; the latest month, ${issueMonthLabel(latest.month, true)}, has ${latestN} so far.`
+          : `가장 많이 쌓인 달은 ${issueMonthLabel(peak.month, false)}(${peakN}건)이고, 가장 최근 달인 ${issueMonthLabel(latest.month, false)}에는 지금까지 ${latestN}건이 들어왔습니다.`,
+      );
     }
   }
-  if (m.newSources.length > 0) {
-    const names = joinNames(m.newSources, en);
-    out.push(
-      en
-        ? `${names} had published nothing on this issue in the year before and have now started to.`
-        : `그 전 1년 동안 이 사안을 다루지 않던 ${names}도 새로 글을 냈습니다.`,
-    );
-  }
-  out.push(
-    en
-      ? "Counts also move when we add or lose a source, so a rise is a reason to read more, not proof that the issue grew."
-      : "수집처가 늘거나 줄어도 건수가 움직이니, 늘었다는 숫자는 더 읽어 볼 신호일 뿐 사안이 커졌다는 증거는 아닙니다.",
-  );
   return out;
 }
