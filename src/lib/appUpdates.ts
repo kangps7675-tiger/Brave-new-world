@@ -12,10 +12,10 @@ export type AppUpdate = {
   /** 양피지 본문 — 짧아도 되고, 길어도 스크롤됨 */
   paragraphsKo: string[];
   paragraphsEn: string[];
-  /** 선택 CTA — 플레이 허브 등 */
+  /** 선택 버튼 문구 */
   ctaKo?: string;
   ctaEn?: string;
-  ctaAction?: "play-hub" | "dismiss";
+  ctaAction?: "dismiss";
 };
 
 const STORAGE_KEY = "cv-app-update-seen";

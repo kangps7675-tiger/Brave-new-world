@@ -63,7 +63,7 @@ type Entry = { anchor: DeepAnchor; title: string; note: string; at: number };
  * 모바일 심층 보고서 — 속보를 넘어 한 사안을 근거 위에서 읽는 화면.
  *
  * 차례: 핵심 결론 → 아직 모르는 것 → 정부·국제기구 원문(PDF 바로 열기) → 연구기관 근거.
- * 학습을 돕는 세 가지가 화면 곳곳에 붙는다.
+ * 근거를 따라 읽게 돕는 세 가지가 화면 곳곳에 붙는다.
  *  1. 읽음 체크 — 근거를 펴 보거나 「읽음」을 누르면 기기(localStorage)에 표시가 남고,
  *     위에 오늘 확인한 근거 수와 보고서별 진도가 보인다.
  *  2. 읽는 법 — 문서의 무게(한쪽 발표·합의 문서·개인 발언)와 갈래(관보·보도자료·연구보고서)에 따라
@@ -391,7 +391,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                   </span>
                 </p>
               ) : null}
-              {/* 이 보고서의 학습 진도 */}
+              {/* 이 보고서에서 확인한 근거 수 */}
               <div className="mt-1.5 flex items-baseline justify-between gap-2 text-micro" data-deep-sheet-progress>
                 <span className="font-semibold" style={{ color: INK }}>
                   {en

@@ -27,10 +27,6 @@ export type ApiStubRoute =
   | "briefing-stats"
   | "daily-ranks"
   | "daily-ranks-dates"
-  | "daily-prompt"
-  | "daily-predict"
-  | "daily-predict-stats"
-  | "daily-predict-opponent"
   | "bunker-sentiment"
   | "sitrep"
   | "ukmto"
@@ -82,33 +78,6 @@ function stubBody(route: ApiStubRoute, request?: Request): Record<string, unknow
         fetchedAt: at,
       };
     }
-    case "daily-prompt":
-      return {
-        ok: true,
-        prompt: null,
-        targetDate: at.slice(0, 10),
-      };
-    case "daily-predict":
-      return {
-        ok: true,
-        targetDate: at.slice(0, 10),
-        pickEntityId: "ukraine",
-        createdAt: at,
-        source: "stub",
-      };
-    case "daily-predict-stats":
-      return {
-        date: at.slice(0, 10),
-        today: at.slice(0, 10),
-        fetchedAt: at,
-        stats: null,
-      };
-    case "daily-predict-opponent":
-      return {
-        date: at.slice(0, 10),
-        kind: "tension-dir",
-        opponentPick: null,
-      };
     case "ais": {
       const classFilter = request
         ? new URL(request.url).searchParams.get("class") || "all"

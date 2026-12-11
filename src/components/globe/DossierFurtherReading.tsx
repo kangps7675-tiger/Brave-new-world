@@ -51,7 +51,7 @@ function useFurtherReading(q: string): State {
 }
 
 /**
- * 사건 파일 맨 아래 — 이 사건을 더 공부할 수 있게, 같은 사안을 다룬 연구기관 글 링크.
+ * 사건 파일 맨 아래 — 이 사건의 배경을 더 확인할 수 있게, 같은 사안을 다룬 연구기관 글 링크.
  * 이 글들은 속보를 뒷받침하는 근거가 아니라 배경 읽을거리다. 위의 판정 근거와 섞이지 않게 따로 둔다.
  */
 export function DossierFurtherReading({ en, query }: { en: boolean; query: string }) {

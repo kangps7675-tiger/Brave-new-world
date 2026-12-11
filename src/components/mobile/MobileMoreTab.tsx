@@ -47,7 +47,7 @@ export type MobileMoreTabProps = {
   onOpenSub: (sub: MobileMoreSub) => void;
   /** 언어 전환 — 지금 언어의 반대로 */
   onLanguageToggle: () => void;
-  /** 전선 상황판(일정·가닥·시나리오)을 열 수 있는지 */
+  /** 전선 상황판(헌법·가닥·시나리오)을 열 수 있는지 */
   hasWarFlows: boolean;
 };
 
@@ -217,7 +217,7 @@ export function MobileMoreTab({
             <li>
               <RowButton
                 title={en ? "Front board" : "전선 상황판"}
-                note={en ? "Schedule, threads and scenarios" : "일정·가닥·시나리오"}
+                note={en ? "Constitutions, threads and scenarios" : "헌법·가닥·시나리오"}
                 onClick={() => onOpenSub("war")}
               />
             </li>

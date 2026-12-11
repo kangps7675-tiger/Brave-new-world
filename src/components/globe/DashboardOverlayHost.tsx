@@ -68,29 +68,9 @@ const ViewerIntroOverlay = dynamic(
   ),
   { ssr: false },
 );
-const TomorrowTensionModal = dynamic(
-  importWithChunkRetry(() =>
-    import("@/components/TomorrowTensionModal").then((m) => m.TomorrowTensionModal),
-  ),
-  { ssr: false },
-);
 const ModePickerOverlay = dynamic(
   importWithChunkRetry(() =>
     import("@/components/ModePickerOverlay").then((m) => m.ModePickerOverlay),
-  ),
-  { ssr: false },
-);
-const WhereIsItGameOverlay = dynamic(
-  importWithChunkRetry(() =>
-    import("@/components/WhereIsItGameOverlay").then((m) => m.WhereIsItGameOverlay),
-  ),
-  { ssr: false },
-);
-const GeopoliticsSenseQuizModal = dynamic(
-  importWithChunkRetry(() =>
-    import("@/components/GeopoliticsSenseQuizModal").then(
-      (m) => m.GeopoliticsSenseQuizModal,
-    ),
   ),
   { ssr: false },
 );
@@ -109,7 +89,6 @@ import { type AskLayersApplyPayload } from "@/components/AskLayersOverlay";
 import { HoverHint } from "@/components/HoverHint";
 import { EntryGateHost } from "@/components/globe/EntryGateHost";
 import { TourSequencer, type TourScene } from "@/components/globe/TourSequencer";
-import { markBriefingStep } from "@/lib/dailyBriefingProgress";
 import { ParchmentProTipChip } from "@/components/ParchmentProTipChip";
 import { ParchmentLetter } from "@/components/ParchmentLetter";
 import {
@@ -137,17 +116,6 @@ import type { PerfProbeResult } from "@/lib/perfProbe";
 import type { HotTheaterFocus } from "@/lib/hotTheaterLayers";
 import type { WorldTensionSnapshot } from "@/lib/dailyRanks";
 import { PeriodicBriefingParchment } from "@/components/PeriodicBriefingParchment";
-import { ClearanceThreatChip } from "@/components/ClearanceThreatChip";
-import {
-  resolveClearanceStatus,
-  syncClearancePrefs,
-  type ClearanceStatus,
-} from "@/lib/analystClearance";
-import {
-  markAnalystActive,
-  readDailyPredictPrefs,
-  writeDailyPredictPrefs,
-} from "@/lib/dailyPredictPrefs";
 import {
   AirRaidBriefingParchment,
   type AirRaidBriefingContent,
@@ -195,7 +163,6 @@ import {
   PurposeJobOverlay,
   type PurposeJobId,
 } from "@/components/PurposeJobOverlay";
-import { markTensionPromptSeen, type DailyPrompt } from "@/lib/dailyPrompt";
 import {
   clearWeeklyRecapFolded,
   markLampFolded,
@@ -206,12 +173,10 @@ import {
 import { recordInterestNews } from "@/lib/interest/recordInterest";
 import { zc } from "@/lib/uiStack";
 import { SoundMuteControl } from "@/components/SoundMuteControl";
-import { PlayHubButton } from "@/components/PlayHubButton";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { SentinelHud, SentinelModeButton } from "@/components/SentinelModeControl";
 import { SentinelIntroCoach } from "@/components/SentinelIntroCoach";
 import { type AppUpdate } from "@/lib/appUpdates";
-import type { WhereIsItPoolItem } from "@/lib/whereIsItGame";
 import { QuickStartCoach } from "@/components/QuickStartCoach";
 import type { EconomyHubChoice } from "@/lib/autoFlyTarget";
 import { NewFeedsIranPanel } from "@/components/NewFeedsIranPanel";
@@ -331,14 +296,11 @@ export type DashboardOverlayHostProps = {
   showSourcesPanel: boolean;
   showDataSourceParchment: boolean;
   showMobileAlertFeed: boolean;
-  playOverlay: "where" | "sense" | null;
   sentinelActive: boolean;
   sentinelTour: SentinelFlyTarget[];
   sentinelIndex: number;
-  whereIsItPool: WhereIsItPoolItem[];
   liveBriefingSession: LiveBriefingSession | null;
   whatsNewUpdate: AppUpdate | null;
-  tomorrowTensionPrompt: DailyPrompt | null;
   periodicBriefing: PeriodicBriefing | null;
   foldedPeriodicBriefing: PeriodicBriefing | null;
   weeklyExpanded: boolean;
@@ -353,7 +315,6 @@ export type DashboardOverlayHostProps = {
   frictionCoachStep: FrictionCoachStep | null;
   showAirRaidCoach: boolean;
   watchFocusLine: string | null;
-  clearanceStatus: ClearanceStatus | null;
   calendarDayKey: string;
   weeklyRecap: PeriodicBriefing | null;
   weeklyRecapCollapsed: boolean;
@@ -452,7 +413,6 @@ export type DashboardOverlayHostProps = {
   onSetTourActive: (v: boolean) => void;
   getSceneForShare: () => SceneShareSnapshot;
   onSetSentinelActive: Dispatch<SetStateAction<boolean>>;
-  onSetPlayOverlay: (v: "where" | "sense" | null) => void;
   onSetShowCityLabels: (v: boolean) => void;
   onEndLiveBriefing: () => void;
   flyTo: FlyToFn;
@@ -475,14 +435,10 @@ export type DashboardOverlayHostProps = {
   onSetIntelSheetOpen: (v: boolean) => void;
   onFrictionCoachStepChange: (next: FrictionCoachStep | null) => void;
   onSetShowAirRaidCoach: (v: boolean) => void;
-  onOpenClearanceRecovery: () => void;
-  onSetClearanceChipSettled: (v: boolean) => void;
   onSetWeeklyRecapCollapsed: (v: boolean) => void;
   onSetShowTourInvite: (v: boolean) => void;
   onSetPeriodicBriefing: (v: PeriodicBriefing | null) => void;
   onSetFoldedPeriodicBriefing: (v: PeriodicBriefing | null) => void;
-  onSetTomorrowTensionPrompt: (v: DailyPrompt | null) => void;
-  onSetClearanceStatus: (v: ClearanceStatus | null) => void;
   onToggleDailyRankPanel: (next: boolean) => void;
   onDismissAirRaidOffer: () => void;
   onDismissAdsbEmergencyOffer: () => void;
@@ -573,14 +529,11 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     showSourcesPanel,
     showDataSourceParchment,
     showMobileAlertFeed,
-    playOverlay,
     sentinelActive,
     sentinelTour,
     sentinelIndex,
-    whereIsItPool,
     liveBriefingSession,
     whatsNewUpdate,
-    tomorrowTensionPrompt,
     periodicBriefing,
     foldedPeriodicBriefing,
     weeklyExpanded,
@@ -595,8 +548,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     frictionCoachStep,
     showAirRaidCoach,
     watchFocusLine,
-    clearanceStatus,
-    calendarDayKey,
     weeklyRecap,
     weeklyRecapCollapsed,
     showLampPreparing,
@@ -666,8 +617,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     onSetShowFirstVisitTour,
     onSetTourActive,
     onSetSentinelActive,
-    onSetPlayOverlay,
-    onSetShowCityLabels,
     onEndLiveBriefing,
     flyTo,
     onSetWhatsNewUpdate,
@@ -685,14 +634,10 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     onSetIntelSheetOpen,
     onFrictionCoachStepChange,
     onSetShowAirRaidCoach,
-    onOpenClearanceRecovery,
-    onSetClearanceChipSettled,
     onSetWeeklyRecapCollapsed,
     onSetShowTourInvite,
     onSetPeriodicBriefing,
     onSetFoldedPeriodicBriefing,
-    onSetTomorrowTensionPrompt,
-    onSetClearanceStatus,
     onDismissAirRaidOffer,
     onDismissAdsbEmergencyOffer,
     onDismissExerciseOffer,
@@ -828,14 +773,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       flyTo(center.lat, center.lng, center.altitude, 1100);
     }
   }, [flyTo, futuresSpikeInsightOffer]);
-
-  useEffect(() => {
-    if (showDailyRankPanel) markBriefingStep("gti");
-  }, [showDailyRankPanel]);
-
-  useEffect(() => {
-    if (intelSheetOpen) markBriefingStep("intel");
-  }, [intelSheetOpen]);
 
   const leftRailBody = (
     <>
@@ -1108,25 +1045,10 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                       onToggle={() => {
                         onSetSentinelActive((v) => !v);
                         if (!sentinelActive) {
-                          onSetPlayOverlay(null);
                           onSetShowMobileAlertFeed(false);
                         }
                       }}
                     />
-                    {!issueUiPausedForLamp &&
-                    playOverlay === null &&
-                    !sentinelActive ? (
-                      <PlayHubButton
-                        lang={labelLanguage}
-                        onPick={(kind) => {
-                          if (kind === "where" && whereIsItPool.length < 4) return;
-                          onSetPlayOverlay(kind);
-                          if (kind === "where") {
-                            onSetShowCityLabels(false);
-                          }
-                        }}
-                      />
-                    ) : null}
                     <SoundMuteControl lang={labelLanguage} variant="fab" />
                   </>
                 ) : null}
@@ -1311,20 +1233,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               onToggle={() => {
                 onSetSentinelActive((v) => !v);
                 if (!sentinelActive) {
-                  onSetPlayOverlay(null);
                   onSetShowMobileAlertFeed(false);
-                }
-              }}
-            />
-          ) : null}
-          {isCompactUi && !issueUiPausedForLamp && playOverlay === null && !sentinelActive ? (
-            <PlayHubButton
-              lang={labelLanguage}
-              onPick={(kind) => {
-                if (kind === "where" && whereIsItPool.length < 4) return;
-                onSetPlayOverlay(kind);
-                if (kind === "where") {
-                  onSetShowCityLabels(false);
                 }
               }}
             />
@@ -1357,19 +1266,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         </div>
       ) : null}
 
-      {playOverlay === "where" ? (
-        <WhereIsItGameOverlay
-          lang={labelLanguage}
-          pool={whereIsItPool}
-          onFlyTo={(lat, lng, altitude) => flyTo(lat, lng, altitude, 900, { pitch: 42, bearing: -12 })}
-          onClose={() => onSetPlayOverlay(null)}
-        />
-      ) : null}
-
-      {playOverlay === "sense" ? (
-        <GeopoliticsSenseQuizModal lang={labelLanguage} onClose={() => onSetPlayOverlay(null)} />
-      ) : null}
-
       {sentinelActive ? (
         <SentinelHud
           lang={labelLanguage}
@@ -1383,8 +1279,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
 
       {whatsNewUpdate &&
       gateClear &&
-      !playOverlay &&
-      !tomorrowTensionPrompt &&
       !periodicBriefing &&
       !weeklyExpanded &&
       !sentinelActive ? (
@@ -1392,15 +1286,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           lang={labelLanguage}
           update={whatsNewUpdate}
           onDismiss={() => onSetWhatsNewUpdate(null)}
-          onCta={() => {
-            onSetWhatsNewUpdate(null);
-            if (whereIsItPool.length >= 4) {
-              onSetPlayOverlay("where");
-              onSetShowCityLabels(false);
-            } else {
-              onSetPlayOverlay("sense");
-            }
-          }}
         />
       ) : null}
 
@@ -1538,25 +1423,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
 
       {/* watch focus는 좌하단 daily 스택으로 이동 */}
 
-      {clearanceStatus &&
-      clearanceStatus.kind !== "ok" &&
-      gateClear &&
-      !weeklyExpanded &&
-      !periodicBriefing &&
-      !tomorrowTensionPrompt &&
-      !sentinelActive ? (
-        <ClearanceThreatChip
-          status={clearanceStatus}
-          lang={labelLanguage}
-          dayKey={calendarDayKey}
-          onCta={() => {
-            onSetClearanceChipSettled(true);
-            onOpenClearanceRecovery();
-          }}
-          onDismiss={() => onSetClearanceChipSettled(true)}
-        />
-      ) : null}
-
       {weeklyRecap && !weeklyRecapCollapsed ? (
         <PeriodicBriefingParchment
           briefing={weeklyRecap}
@@ -1603,10 +1469,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               periodicBriefing.key,
               periodicBriefing.title || periodicBriefing.key,
             );
-            markAnalystActive();
-            const prefs = syncClearancePrefs(readDailyPredictPrefs());
-            writeDailyPredictPrefs(prefs);
-            onSetClearanceStatus(resolveClearanceStatus(prefs));
             onSetFoldedPeriodicBriefing(periodicBriefing);
             onSetPeriodicBriefing(null);
             if (AUTO_ENTRY_UX_ALERTS && shouldOfferTourInvite()) {
@@ -1616,26 +1478,11 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {tomorrowTensionPrompt && !periodicBriefing && !weeklyExpanded ? (
-        <TomorrowTensionModal
-          lang={labelLanguage}
-          prompt={tomorrowTensionPrompt}
-          onDismiss={() => {
-            markTensionPromptSeen(calendarDayKey);
-            onSetTomorrowTensionPrompt(null);
-            const prefs = syncClearancePrefs(readDailyPredictPrefs());
-            writeDailyPredictPrefs(prefs);
-            onSetClearanceStatus(resolveClearanceStatus(prefs));
-          }}
-        />
-      ) : null}
-
       {!isPhoneUi &&
       !isCompactUi &&
       gateClear &&
       !periodicBriefing &&
       !weeklyExpanded &&
-      !tomorrowTensionPrompt &&
       !sentinelActive ? (
         <div
           className="cv-desktop-only pointer-events-auto fixed left-3 z-[600] flex flex-col items-stretch gap-2 sm:left-4 cv-chrome-daily-bottom w-fit"
@@ -2029,7 +1876,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         economyMode={isEconomyViewer}
         onTry={() => {
           onSetSentinelActive(true);
-          onSetPlayOverlay(null);
           onSetShowMobileAlertFeed(false);
         }}
       />

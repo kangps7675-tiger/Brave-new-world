@@ -1,22 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useKoreaBriefData } from "@/components/korea/useKoreaBriefData";
 import { buildKoreaBrief } from "@/lib/insight/koreaBrief";
 import { EXPORT_CONTROL_CARD } from "@/lib/insight/koreaCard";
 import {
-  KOREA_LESSONS,
-  learningDayKey,
-  learningDoneCount,
   learningFigures,
   lessonFor,
-  readLearningProgress,
   sourceGrade,
-  toggleLearning,
-  writeLearningProgress,
   type LearningLang,
-  type LearningProgress,
 } from "./mobileCountryLearning";
 
 const PAPER = "#F5EFE4";
@@ -48,11 +41,6 @@ const UI = {
     refresh: "새로고침",
     englishNote: "브리핑 본문은 아직 한국어로만 씁니다. 해설 가이드는 영어로도 볼 수 있습니다.",
     failed: (parts: string) => `${parts}을(를) 이번에 받지 못했습니다. 마지막으로 받은 내용입니다.`,
-    progressLabel: "오늘 브리핑",
-    progressHint: "카드를 펼쳐 읽고 「읽음」을 눌러 두면 오늘 몇 개를 확인했는지 남습니다. 자정에 새로 시작합니다.",
-    allDone: "오늘 6개를 다 읽었습니다. 내일 새 브리핑으로 다시 시작합니다.",
-    markRead: "읽음",
-    markedRead: "읽음 ✓",
     expand: "해설 가이드 펼치기",
     collapse: "해설 가이드 접기",
     whatTitle: "이 칸은 무엇을 보나",
@@ -64,8 +52,7 @@ const UI = {
     gain: "얻는 것",
     risk: "잃는 것",
     confidence: "확신",
-    askTitle: "스스로 확인",
-    answer: "답",
+    pointTitle: "요점",
     openBrief: "브리핑에서 원문 보기",
     noNews: "최근 72시간 새 소식 없음",
     noDocs: "받아 둔 공식 문서 없음",
@@ -85,11 +72,6 @@ const UI = {
     refresh: "Refresh",
     englishNote: "The briefing itself is still written in Korean. The briefing notes are available in English.",
     failed: (parts: string) => `Could not fetch ${parts} this time. Showing what was last received.`,
-    progressLabel: "Today's briefing",
-    progressHint: "Open a card, read it and press “Read” to keep count. It starts over at midnight.",
-    allDone: "All six read today. A new briefing starts tomorrow.",
-    markRead: "Read",
-    markedRead: "Read ✓",
     expand: "Open the briefing notes",
     collapse: "Close the briefing notes",
     whatTitle: "What this card shows",
@@ -101,8 +83,7 @@ const UI = {
     gain: "Gains",
     risk: "Loses",
     confidence: "confidence",
-    askTitle: "Check yourself",
-    answer: "Answer",
+    pointTitle: "Key point",
     openBrief: "Read the sources in the briefing",
     noNews: "No fresh news in the last 72 hours",
     noDocs: "No official documents on hand",
@@ -182,37 +163,11 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
     ];
   }, [brief, en, t]);
 
-  const total = KOREA_LESSONS.length;
-  const [day, setDay] = useState(() => learningDayKey(new Date()));
-  const [progress, setProgress] = useState<LearningProgress>({ day: "", done: [] });
   const [open, setOpen] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    const today = learningDayKey(new Date());
-    setDay(today);
-    setProgress(readLearningProgress(today));
-  }, []);
-
-  const doneCount = useMemo(() => {
-    const ids = KOREA_LESSONS.map((l) => l.id);
-    return learningDoneCount(progress, day, ids);
-  }, [progress, day]);
-
-  const isDone = (id: string) => progress.day === day && progress.done.includes(id);
-
-  const onToggleRead = (id: string) => {
-    const today = learningDayKey(new Date());
-    const next = toggleLearning(progress.day === today ? progress : { day: today, done: [] }, id, today);
-    setDay(today);
-    setProgress(next);
-    writeLearningProgress(next);
-  };
 
   const failedParts = [data.failed.news ? (en ? "news" : "뉴스") : null, data.failed.docs ? (en ? "official documents" : "공식 문서") : null].filter(
     Boolean,
   ) as string[];
-
-  const barPct = total ? Math.round((doneCount / total) * 100) : 0;
 
   return (
     <div className="h-full overflow-y-auto px-3 pb-4 pt-2.5" data-mobile-country-tab>
@@ -231,36 +186,6 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
         </button>
       </div>
 
-      {/* 오늘 브리핑 진도 — 기기에 남기고, 날짜가 바뀌면 새로 센다 */}
-      <div
-        className="mt-2 rounded-sm border px-3 py-2"
-        style={{ borderColor: RULE, background: CARD }}
-        data-mobile-country-progress
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-micro font-bold" style={{ color: INK }}>
-            {t.progressLabel}
-          </p>
-          <p className="font-mono text-caption font-bold tabular-nums" style={{ color: INK }} aria-live="polite">
-            {doneCount}/{total}
-          </p>
-        </div>
-        <div
-          className="mt-1.5 h-1 w-full overflow-hidden rounded-full"
-          style={{ background: RULE }}
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={doneCount}
-          aria-label={t.progressLabel}
-        >
-          <div className="h-full rounded-full" style={{ width: `${barPct}%`, background: INK }} />
-        </div>
-        <p className="mt-1.5 text-micro leading-relaxed" style={{ color: MUTED }}>
-          {doneCount >= total && total > 0 ? t.allDone : t.progressHint}
-        </p>
-      </div>
-
       {en ? (
         <p className="mt-2 rounded-sm border px-2 py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
           {t.englishNote}
@@ -275,7 +200,6 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
       <ol className="mt-2.5 space-y-2" data-mobile-country-rows>
         {rows.map((r, i) => {
           const lesson = lessonFor(r.id);
-          const read = isDone(r.id);
           const panelId = `country-lesson-${r.id}`;
           const expanded = Boolean(open[r.id]);
           const figures = lesson ? learningFigures(lesson, lang) : [];
@@ -292,20 +216,6 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
                       {r.meta}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onToggleRead(r.id)}
-                    aria-pressed={read}
-                    data-mobile-country-read={r.id}
-                    className="tap-target shrink-0 rounded-sm border px-2 py-0.5 text-micro font-semibold"
-                    style={{
-                      borderColor: read ? INK : RULE,
-                      background: read ? INK : PAPER,
-                      color: read ? PAPER : MUTED,
-                    }}
-                  >
-                    {read ? t.markedRead : t.markRead}
-                  </button>
                 </div>
 
                 {r.line ? (
@@ -413,15 +323,16 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
                       </section>
                     ) : null}
 
-                    <details className="rounded-sm border px-2 py-1" style={{ borderColor: RULE }} data-mobile-country-check={r.id}>
-                      <summary className="text-micro font-semibold" style={{ color: INK }}>
-                        {t.askTitle}: {lesson.copy[lang].ask}
-                      </summary>
-                      <p className="mt-1 text-micro leading-relaxed" style={{ color: BODY }}>
-                        <span style={{ color: INK }}>{t.answer}. </span>
-                        {lesson.copy[lang].answer}
-                      </p>
-                    </details>
+                    <p
+                      className="rounded-sm border px-2 py-1 text-micro leading-relaxed"
+                      style={{ borderColor: RULE, color: BODY }}
+                      data-mobile-country-point={r.id}
+                    >
+                      <span className="font-semibold" style={{ color: INK }}>
+                        {t.pointTitle}.{" "}
+                      </span>
+                      {lesson.copy[lang].point}
+                    </p>
 
                     <Link
                       href={`/korea#${r.id}`}

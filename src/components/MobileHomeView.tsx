@@ -20,8 +20,10 @@ import { MobileMarketDesk } from "@/components/mobile/MobileMarketDesk";
 import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMoreTab";
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
-import { MobilePredictCard } from "@/components/mobile/MobilePredictCard";
 import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
+import { IntelBriefingPanel } from "@/components/intel/IntelBriefingPanel";
+import { SituationSummaryBar } from "@/components/intel/SituationSummaryBar";
+import { useIntelWatch } from "@/components/intel/useIntelWatch";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { pickTodayCards } from "@/lib/mobileApp/todayCards";
@@ -98,6 +100,15 @@ export function MobileHomeView({
   }, [tab]);
 
   const newDocs = useNewOfficialDocs();
+  /** 징후 평가·주시 신호·이번 주 일정·상황 요약 — 웹 상단 요약 바와 같은 값 */
+  const intel = useIntelWatch(mapItems, newsPool);
+  /** 사건 자료를 마지막으로 받은 시각 — 목록이 새로 들어올 때마다 적는다 */
+  const [dataAt, setDataAt] = useState<number | null>(null);
+  /** 사건 탭의 정보 브리핑 판. 속보 목록이 밀리지 않게 접어 두고 요약 바를 눌러 연다 */
+  const [briefingOpen, setBriefingOpen] = useState(false);
+  useEffect(() => {
+    if (mapItems.length > 0) setDataAt(Date.now());
+  }, [mapItems]);
   const watchApi = useWatchlist();
 
   /** 오늘 핵심 3장 — 사건 피드와 같은 규칙으로 확인 상태를 센다 */
@@ -216,7 +227,34 @@ export function MobileHomeView({
          */}
         {tab === "events" ? (
           <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
-            <MobileNewSince items={mapItems} en={en} />
+            {/*
+              상황 한 덩어리(2026-12-12): 요약 바, 지난 확인 이후 변화, 누르면 열리는 정보 브리핑 판.
+              예전엔 이 셋이 따로 쌓여 속보 목록이 한참 아래로 밀렸다. 브리핑 판은 접어 둔다.
+            */}
+            <div className="border-b px-3 py-1.5" style={{ borderColor: RULE }} data-mobile-situation-block>
+              <SituationSummaryBar
+                watch={intel}
+                en={en}
+                updatedAt={dataAt}
+                expanded={briefingOpen}
+                onToggle={() => setBriefingOpen((v) => !v)}
+                controlsId="mobile-intel-briefing"
+              />
+              <MobileNewSince
+                items={mapItems}
+                en={en}
+                baseline={intel.baseline}
+                verdictChanges={intel.verdictChanges}
+                theaterChanges={intel.theaterChanges}
+                onOpen={onOpenCase}
+                embedded
+              />
+              {briefingOpen ? (
+                <div id="mobile-intel-briefing">
+                  <IntelBriefingPanel watch={intel} en={en} onOpenCase={onOpenCase} className="mt-2" />
+                </div>
+              ) : null}
+            </div>
             <MobileTodayCards
               rows={todayRows}
               en={en}
@@ -227,7 +265,7 @@ export function MobileHomeView({
               onAcknowledge={watchApi.acknowledge}
               onOpenMail={() => onTabChange("more")}
             />
-            {/* 심층 보고서 — 속보를 원문 근거 위에서 읽고 학습하는 화면 (2026-12-10) */}
+            {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
             <button
               type="button"
               onClick={() => setSub("deep-report")}
@@ -252,7 +290,6 @@ export function MobileHomeView({
                 →
               </span>
             </button>
-            <MobilePredictCard en={en} />
             {eventFeed ??
               (loading ? (
                 <div className="px-3 pt-2.5">

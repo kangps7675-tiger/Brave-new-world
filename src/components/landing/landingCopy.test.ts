@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { landingCopy } from "@/components/landing/landingCopy";
 import { BRAND_NAME } from "@/lib/brand";
 
-/** 웹 첫 화면 소개 문구 — 속보로 배우고 원문으로 확인하는 결을 지킨다. */
+/** 웹 첫 화면 소개 문구 — 속보를 받고 원문으로 확인하는 정보 브리핑의 결을 지킨다. */
 
 function collectStrings(value: unknown, out: string[] = []): string[] {
   if (typeof value === "string") {
@@ -32,12 +32,12 @@ describe("랜딩 소개 문구", () => {
     expect(en.nameSub).toContain(BRAND_NAME.en);
   });
 
-  it("첫 화면은 속보에서 배경으로 이어지는 학습의 결을 쓴다", () => {
+  it("첫 화면은 속보에서 배경으로 이어지는 브리핑의 결을 쓴다", () => {
     const ko = landingCopy("ko");
     expect(`${ko.heroLine1} ${ko.heroLine2}`).toContain("배경");
     expect(ko.heroBody).toContain("원문");
     expect(ko.heroBody).toContain("지구본");
-    expect(ko.whoTitle2).toContain("배웁니다");
+    expect(ko.whoTitle2).toContain("원문");
     expect(ko.nameTitle).toContain("원문");
   });
 
@@ -47,6 +47,13 @@ describe("랜딩 소개 문구", () => {
     expect(en.heroBody).toContain("original");
     expect(en.heroBody).toContain("3D globe");
     expect(en.nameTitle.toLowerCase()).toContain("original");
+  });
+
+  it("학습형 표현을 쓰지 않는다", () => {
+    const ko = collectStrings(landingCopy("ko")).filter((s) => /배우|배웁|배움|학습|공부/.test(s));
+    const en = collectStrings(landingCopy("en")).filter((s) => /\b(learn|learned|learning|lesson|study)\b/i.test(s));
+    expect(ko).toEqual([]);
+    expect(en).toEqual([]);
   });
 
   it("기능 설명·신뢰 기준 묶음은 그대로 남는다", () => {
