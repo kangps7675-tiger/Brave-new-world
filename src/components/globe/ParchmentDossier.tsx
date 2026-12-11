@@ -59,6 +59,7 @@ import { DossierContextSection } from "@/components/globe/DossierContextSection"
 import { DossierFlashBrief } from "@/components/globe/DossierFlashBrief";
 import { dossierDepthFor } from "@/lib/dossier/depth";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
+import { PhysicalCorroboration } from "@/components/globe/PhysicalCorroboration";
 import {
   ClaimConclusionBlock,
   ClaimMatrixTable,
@@ -921,6 +922,10 @@ export function ParchmentDossier({
 
                   {/* 교차검증 깊이 — 발언·현장, 공습 대 위성, 해상 네 축을 표 아래에 붙인다 */}
                   <DossierCrossVerify en={en} result={crossVerify} loading={crossLoading} />
+
+                  {/* 물리적 교차 근거 — 위성 열점·공역 통제·군용기·긴급 스쿼크·위장 선박·지진을
+                      한 줄씩 놓는다. 못 받은 센서는 `수신 안 됨`으로 남기고 0건으로 채우지 않는다 */}
+                  <PhysicalCorroboration en={en} item={item} />
 
                   <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
 
