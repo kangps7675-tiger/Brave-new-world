@@ -41,7 +41,7 @@ describe("장기 사안 화면 글자", () => {
     expect(issueSlotLabel(entry({}), false)).toBe("이번 달");
     expect(issueSlotLabel(null, false)).toBe("");
     expect(issueSlotReason(entry({}), { basisMonth: "2026-11" }, false)).toBe(
-      "이번 달 자리: 2026년 11월에 연구기관 5곳이 다뤘습니다(글 12건). 나머지 후보 중 가장 많습니다. CSIS, Brookings.",
+      "이번 달 자리: 2026년 11월에 연구기관 5곳이 다뤘습니다(글 12건). 다른 후보보다 많습니다. CSIS, Brookings.",
     );
     expect(issueSlotReason(entry({ how: "fallback" }), { basisMonth: "2026-11" }, false)).toContain("기본 순서로 채웠습니다");
   });

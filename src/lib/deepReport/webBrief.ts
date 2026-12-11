@@ -25,6 +25,7 @@
  */
 
 import { hasBatchim, josa } from "@/lib/koreanJosa";
+import { withDeskStyle } from "@/lib/llm/deskStyle";
 import { scrubAiTells } from "@/lib/officialDocs/docBrief";
 
 export type WebBriefLang = "ko" | "en";
@@ -201,7 +202,7 @@ export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
 
 export function buildWebBriefSystem(lang: WebBriefLang): string {
   if (lang === "en") {
-    return `You write a deep briefing for a geopolitics desk, in the manner of an intelligence assessment. The reader is an informed non-specialist who wants to read, not skim.
+    return withDeskStyle(`Write a deep briefing for a geopolitics desk in the manner of an intelligence assessment. The reader is an informed non-specialist who wants to read, not skim.
 
 FORM
 - Prose only. No bullet lists, no tables, no headings inside paragraphs. Write 2 to 4 paragraphs for each numbered part.
@@ -222,9 +223,9 @@ Return one JSON object and nothing else:
 - "summary": one paragraph (3 to 5 sentences) that compresses the claim, the independent verification, and where institutions differ.
 - "analysis": explicitly the author's inference from the evidence above, not a quoted claim. Start by saying it is an inference.
 - "watch": exactly three signals to check next, each one sentence.
-- "limits": two to five bullets. State how many sources were used, which period has no material, and whether only titles or summaries were read. "No material" never means "nothing happened".`;
+- "limits": two to five bullets. State how many sources were used, which period has no material, and whether only titles or summaries were read. "No material" never means "nothing happened".`, "en");
   }
-  return `당신은 지정학 데스크의 심층 보고서를 쓰는 분석가다. 정보기관 브리핑처럼 쓰되, 독자는 전문가가 아닌 성인이다. 훑어보는 표가 아니라 읽는 글을 쓴다.
+  return withDeskStyle(`정보기관 브리핑처럼 쓰는 지정학 데스크의 심층 보고서다. 독자는 전문가가 아닌 성인이고, 훑어보는 표가 아니라 읽는 글이다.
 
 형식
 - 줄글만 쓴다. 번호 목록·표·소제목을 문단 안에 넣지 않는다. 각 장은 문단 2~4개로 쓴다.
@@ -237,7 +238,6 @@ Return one JSON object and nothing else:
 - 당사자가 주장한 것은 "보고했다·주장했다"로, 독립된 근거가 세운 것은 "확인됐다"로 구분한다. "A가 일어났다"와 "A가 일어났다고 말했다"는 다른 문장이다.
 - 근거에 없는 수치·날짜·인물·문서 제목을 만들지 않는다. 근거가 받쳐 주지 못하는 판단은 "자료가 없다"고 쓴다.
 - 합의된 지점과 갈리는 지점을 나눈다. 근거에 갈리는 대목이 없으면 억지로 만들지 말고 그렇다고 쓴다.
-- 엠대시(—)를 연결어로 쓰지 않는다. "첫째/둘째"로 기계적으로 나열하지 않는다.
 
 출력
 JSON 객체 하나만 돌려준다.
@@ -246,7 +246,7 @@ JSON 객체 하나만 돌려준다.
 - "summary": 한 문단(3~5문장). 핵심 주장, 독립 검증 결과, 기관별 시각 차이를 압축한다.
 - "analysis": 위 근거에서 이끌어 낸 작성자의 추론임을 첫 문장에서 밝힌다. 인용된 주장이 아니다.
 - "watch": 앞으로 확인할 신호 세 가지. 각각 한 문장.
-- "limits": 불릿 2~5개. 근거가 몇 건인지, 어느 기간 자료가 비었는지, 제목만 봤는지 요약만 봤는지 적는다. "자료가 없다"는 "아무 일도 없었다"가 아니라고 밝힌다.`;
+- "limits": 불릿 2~5개. 근거가 몇 건인지, 어느 기간 자료가 비었는지, 제목만 봤는지 요약만 봤는지 적는다. "자료가 없다"는 "아무 일도 없었다"가 아니라고 밝힌다.`, "ko");
 }
 
 export function buildWebBriefUser(input: WebBriefInput, sources: readonly WebBriefSource[]): string {
@@ -665,8 +665,8 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
       parts.push(en ? `${researchOrgs.length} research groups (${researchOrgs.slice(0, 4).join(", ")})` : `연구기관 ${researchOrgs.length}곳(${researchOrgs.slice(0, 4).join(", ")})`);
     divide.push(
       en
-        ? `Those who have written on this are ${parts.join(" and ")}. This rule-built version does not judge where their conclusions part; open each source below to compare.`
-        : `이 사안을 두고 글을 낸 곳은 ${parts.join("과 ")}입니다. 이 글은 기관별 결론이 어디서 갈리는지 가리지 않았으니, 아래 출처에서 원문을 비교해 주세요.`,
+        ? `Those who have written on this are ${parts.join(" and ")}. This rule-built version does not judge where their conclusions part; each source below holds the original.`
+        : `이 사안을 두고 글을 낸 곳은 ${parts.join("과 ")}입니다. 어느 쪽 결론이 맞는지는 이 글에서 가르지 않았습니다. 원문은 아래 출처에 있습니다.`,
     );
   } else {
     divide.push(
@@ -708,14 +708,14 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   if (input.gaps.length > 0) {
     analysis.push(
       en
-        ? `The reading of this matter can still change on what is not yet confirmed. The largest gap is this: ${sentence(input.gaps[0]!)}`
-        : `이 사안의 판단은 아직 확인하지 못한 점에 따라 바뀔 수 있습니다. 가장 큰 빈칸은 이것입니다. ${sentence(input.gaps[0]!)}`,
+        ? `The reading of this matter can still change on what is not yet confirmed. ${sentence(input.gaps[0]!)}`
+        : `아직 확인하지 못한 부분이 있어 판단이 바뀔 수 있습니다. ${sentence(input.gaps[0]!)}`,
     );
   }
   analysis.push(
     en
-      ? `The three signals below are what would move it next. The first is: ${watch[0]}`
-      : `다음에 흐름을 바꿀 신호는 아래 세 가지이고, 가장 먼저 볼 것은 이것입니다. ${watch[0]}`,
+      ? `Three signals would move it next. First, ${watch[0]}`
+      : `흐름을 바꿀 신호로는 다음 셋을 봅니다. 먼저 ${watch[0]}`,
   );
 
   const limits: string[] = [];
@@ -746,7 +746,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   limits.push(
     en
       ? "A gap in our collection is not evidence that nothing happened or that no analysis exists."
-      : "우리 수집에 없는 것은 일이 없었다거나 분석이 없다는 뜻이 아닙니다.",
+      : "우리가 모으지 못한 자료가 있다고 해서 그 일이 없었던 것은 아닙니다.",
   );
 
   return {

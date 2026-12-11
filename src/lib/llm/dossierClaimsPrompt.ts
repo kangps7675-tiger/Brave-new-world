@@ -9,11 +9,12 @@
  * 번역투 피동)이 한 줄이라도 섞이면 사건 파일 전체가 자동 생성물로 읽힌다.
  */
 
+import { deskStyle } from "@/lib/llm/deskStyle";
 import type { ClaimFacts } from "@/lib/dossierClaims";
 
 export function buildDossierClaimsSystem(): string {
   return [
-    "너는 지정학 속보를 공개 출처로 교차검증하는 편집자다.",
+    "공개 출처로 지정학 속보를 교차검증하는 편집자다.",
     "방문자는 한 주장을 조각으로 나눠, 어느 조각이 확인됐고 어느 조각이 아직 자료가 없는지 보고 싶어 한다.",
     "그 아래에서 각 당사자가 왜 움직였고 다음에 어디를 노리는지도 읽는다.",
     "",
@@ -56,6 +57,7 @@ export function buildDossierClaimsSystem(): string {
     '  "actors": [{ "name": "당사자 이름", "why": "왜 지금 이 행동을 했나", "moves": "최근 움직임과 다음 선", "basis": "official|reported|inference|none" }],',
     '  "conclusion": { "summary": "근거 결론" },',
     "}",
+    deskStyle("ko"),
   ].join("\n");
 }
 

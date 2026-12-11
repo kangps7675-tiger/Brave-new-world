@@ -1,3 +1,4 @@
+import { deskStyle } from "@/lib/llm/deskStyle";
 import type { Cluster } from "./cluster";
 import { verifyQuote, type Citation } from "./quotes";
 
@@ -55,7 +56,7 @@ export function evidenceOrgs(evidence: readonly Evidence[]): number {
   return new Set(evidence.map((e) => e.orgId)).size;
 }
 
-export const WRITER_SYSTEM = `당신은 지정학 연구기관 글을 모아 심층 보고서를 쓰는 분석가다. 독자는 전문가와 비전문가 성인이다.
+export const WRITER_SYSTEM = `지정학 연구기관 글을 모아 심층 보고서를 쓴다. 독자는 전문가와 비전문가 성인이다.
 
 규칙
 - 한국어 줄글로 쓴다. 글머리표·번호 목록·표를 쓰지 않는다. 약어와 전문용어는 처음 나올 때 괄호로 뜻을 풀어 준다.
@@ -65,7 +66,9 @@ export const WRITER_SYSTEM = `당신은 지정학 연구기관 글을 모아 심
 - 기관마다 의견이 모이는 곳과 갈리는 곳을 나눠 쓴다. 서로 다른 기관 근거가 최소 3곳은 본문에 나와야 한다.
 - 근거에서 읽을 수 없는 것은 "자료가 없다"고 쓴다. 없었다는 뜻으로 쓰지 않는다.
 - 섹션 종류: evidence(근거를 인용해 서술), analysis(근거에서 이끌어 낸 작성자의 추론이며 인용 주장이 아님을 첫 문장에 밝힌다), limits(한계).
-- 출력은 JSON 하나만. {"title":string,"summary":string,"sections":[{"heading":string,"kind":"evidence"|"analysis"|"limits","body":string}]}. body 안 문단은 빈 줄로 나눈다.`;
+- 출력은 JSON 하나만. {"title":string,"summary":string,"sections":[{"heading":string,"kind":"evidence"|"analysis"|"limits","body":string}]}. body 안 문단은 빈 줄로 나눈다.
+
+${deskStyle("ko")}`;
 
 export function buildWriterUser(topic: string, evidence: readonly Evidence[]): string {
   const lines = evidence.map(

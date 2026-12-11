@@ -4,6 +4,7 @@ import {
   KOREAN_BRIEF_STYLE_PROMPT,
   KOREAN_PROSE_RULES_PROMPT,
 } from "@/lib/koreanProseRules";
+import { deskStyle } from "@/lib/llm/deskStyle";
 
 export type WhyMattersArticleInput = {
   title: string;
@@ -38,6 +39,7 @@ export function buildWhyMattersSystem(lang: "ko" | "en"): string {
       CAUSAL_RULES_EN,
       "Format: 3 short paragraphs — (1) Cause, (2) Mechanism (how A leads to B), (3) Map-level effect + one caveat.",
       "Stay glued to this event. English only. No jargon walls.",
+      deskStyle("en"),
     ].join(" ");
   }
   return [
@@ -45,6 +47,7 @@ export function buildWhyMattersSystem(lang: "ko" | "en"): string {
     "형식: 짧은 문단 3개 — (1) 원인 (2) 연결(어떻게 A가 B로 이어지는지) (3) 지도·전장에 끼치는 결과 + 주의 한 줄.",
     "이 사건만 다룰 것. 한국어만.",
     KOREAN_PROSE_RULES_PROMPT,
+    deskStyle("ko"),
   ].join(" ");
 }
 
@@ -55,6 +58,7 @@ export function buildWhyMattersQuickSystem(lang: "ko" | "en"): string {
       CAUSAL_RULES_EN,
       "Exactly 2 short paragraphs: (1) Cause — what drove this; (2) Effect — why it matters on the map, plus one caveat.",
       "No bullets. No intro/outro. English only. Plain words.",
+      deskStyle("en"),
     ].join(" ");
   }
   return [
@@ -62,6 +66,7 @@ export function buildWhyMattersQuickSystem(lang: "ko" | "en"): string {
     "문단 정확히 2개: (1) 원인 — 기사가 말한 일과 그 계기 (2) 결과 — 그래서 바다·에너지·안보 현실에서 왜 중요한지 + 주의 한 줄.",
     "불릿·서론·맺음말 금지. 한국어만.",
     KOREAN_PROSE_RULES_PROMPT,
+    deskStyle("ko"),
   ].join(" ");
 }
 

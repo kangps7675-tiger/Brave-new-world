@@ -11,6 +11,7 @@ import {
   formatAlertIssuedAt,
   inferIsraelApproachHint,
 } from "@/lib/airRaidBriefHints";
+import { deskStyle } from "@/lib/llm/deskStyle";
 
 export type AirRaidBriefInput = {
   kind: "tzeva" | "neptun" | "newfeeds";
@@ -153,12 +154,13 @@ export async function rewriteAirRaidBrief(
   const korean = input.lang === "ko";
   const system = korean
     ? [
-        "당신은 국가 상황실의 공습경보 속보 브리핑관이다.",
+        "국가 상황실의 공습경보 속보 브리핑이다.",
         "단순 정보 나열이 아니라, 확인된 핵심을 짧은 줄글로 이어 쓰라.",
         "반드시 다음을 본문에 자연스럽게 녹여라: (1) 언제부터 발령됐는지 (2) 경보 위치는 어디인지 (3) 어느 쪽에서 날아오는지·접근 방면(미확인이면 미확인이라고) (4) 위협 유형이 무엇인지.",
         "입력에 없는 발사 주체·무기·전과를 단정하지 마라. 모르는 것은 '미확인'으로 명시하라.",
         "좌표는 문장 속에 녹이되 '위도 n, 경도 n'만 단독 나열하지 마라.",
         "건조한 공식 문체. 감상적 비유 금지. JSON만 출력 {title, paragraphs}.",
+        deskStyle("ko"),
       ].join("\n")
     : [
         "You are the duty officer delivering an air-raid flash briefing.",
@@ -167,6 +169,7 @@ export async function rewriteAirRaidBrief(
         "Do not invent attackers, launchers, or battle outcomes. Mark gaps as unverified.",
         "Embed coordinates in prose; do not dump bare lat/lng lines.",
         "Official tone only. Return JSON only {title, paragraphs}.",
+        deskStyle("en"),
       ].join("\n");
 
   const result = await callClaudeMessages({

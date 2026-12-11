@@ -1,5 +1,6 @@
 import { scrubAiTells } from "@/lib/officialDocs/docBrief";
 import { KOREAN_PROSE_RULES_PROMPT } from "@/lib/koreanProseRules";
+import { withDeskStyle } from "@/lib/llm/deskStyle";
 import { materialTime, sortTimeline, type IssueMaterial } from "./materials";
 import type { IssueDef } from "./registry";
 
@@ -86,7 +87,7 @@ export function summaryBasisKey(lang: IssueSummaryLang, sources: readonly IssueS
 
 export function buildIssueSummarySystem(lang: IssueSummaryLang): string {
   if (lang === "en") {
-    return `You write a short summary of one long-running geopolitical issue for a briefing desk, using only the numbered materials given to you (titles, publishers, dates and short excerpts).
+    return withDeskStyle(`You write a short summary of one long-running geopolitical issue for a briefing desk, using only the numbered materials given to you (titles, publishers, dates and short excerpts).
 
 RULES
 - Write 3 or 4 plain sentences. Together they say where the issue stands now and what the recent material is mostly about.
@@ -95,9 +96,9 @@ RULES
 - No forecasts. No headings, lists, quotation marks around your own words, or em dashes.
 
 OUTPUT
-Return one JSON object and nothing else: {"sentences": [{"text": string, "refs": number[]}]}`;
+Return one JSON object and nothing else: {"sentences": [{"text": string, "refs": number[]}]}`, "en");
   }
-  return `당신은 장기 지정학 사안 하나를 짧게 요약한다. 번호가 붙은 자료(제목·발행처·날짜·짧은 발췌)만 쓴다.
+  return withDeskStyle(`장기 지정학 사안 하나를 짧게 요약한다. 번호가 붙은 자료(제목·발행처·날짜·짧은 발췌)만 쓴다.
 
 규칙
 - 문장 3~4개를 쓴다. 이 사안이 지금 어디에 와 있고, 최근 자료가 주로 무엇을 다루는지 말한다.
@@ -107,7 +108,7 @@ Return one JSON object and nothing else: {"sentences": [{"text": string, "refs":
 - ${KOREAN_PROSE_RULES_PROMPT}
 
 출력
-JSON 객체 하나만 돌려준다: {"sentences": [{"text": string, "refs": number[]}]}`;
+JSON 객체 하나만 돌려준다: {"sentences": [{"text": string, "refs": number[]}]}`, "ko");
 }
 
 export function buildIssueSummaryUser(issue: Pick<IssueDef, "ko" | "en" | "scopeKo" | "scopeEn">, sources: readonly IssueSummarySource[], lang: IssueSummaryLang): string {
