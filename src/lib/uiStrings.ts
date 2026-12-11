@@ -26,7 +26,7 @@ const UI = {
     ko: "레이어 목록·지도 위 피처에 마우스를 올리면 출처·설명이 뜹니다.",
     en: "Hover a layer row or map feature to see source & explanation.",
   },
-  layers: { ko: "지도에 올릴 것", en: "What to show" },
+  layers: { ko: "레이어", en: "Layers" },
   layerApplyConfirm: { ko: "설정하시겠습니까?", en: "Apply these layer settings?" },
   layerApplyConfirmHint: {
     ko: "이미 지도에 반영된 선택을 저장합니다.",
@@ -247,7 +247,7 @@ const UI = {
   sceneCardCopied: { ko: "복사했습니다", en: "Copied" },
   sceneCardDismiss: { ko: "오늘의 브리핑 보기", en: "See today's briefing" },
   /** 레이어 패널 탭 (P1-3) */
-  layerTabLayers: { ko: "지도에 올릴 것", en: "What to show" },
+  layerTabLayers: { ko: "레이어", en: "Layers" },
   layerTabMain: { ko: "레이어 · 전선", en: "Layers · Front lines" },
   theaterCtaHint: { ko: "클릭하면 해당 전장 구역으로 확대됩니다", en: "Click to zoom into this theater" },
   layerTabSettings: { ko: "화면 설정", en: "Display" },

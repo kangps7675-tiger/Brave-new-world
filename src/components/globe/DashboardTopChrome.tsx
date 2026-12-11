@@ -148,7 +148,7 @@ export function DashboardTopChrome({
     "whitespace-nowrap rounded-full border border-sky-200/30 bg-transparent px-2.5 py-0.5 text-meta font-medium tracking-wide text-sky-50/90 shadow-none backdrop-blur-none transition hover:border-sky-100/50 hover:bg-sky-400/10";
 
   /**
-   * 랜딩으로 나가는 「나가기」 버튼 — 옆의 도구(올릴 것·장면으로 들어가기)와 같은 모양이면
+   * 랜딩으로 나가는 「나가기」 버튼 — 옆의 도구(레이어·장면으로 들어가기)와 같은 모양이면
    * 무엇을 하는 버튼인지 알 수 없다는 지적(2026-12-08)에 따라 테두리를 밝히고 바탕을 살짝 칠한다.
    * stripBtn과 겹치는 속성(border·bg·text 색)을 덮어써야 해서 조합하지 않고 통째로 따로 쓴다.
    */
@@ -222,7 +222,7 @@ export function DashboardTopChrome({
         aboveNav={
           <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-transparent py-0">
             {/* LTR: 보조 도구(좌) → 시계(우, 지표 옆) */}
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-1.5">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-2">
               {/* 좌상단 「메뉴」 — 왼쪽 가장자리 호버 서랍을 대신한다. 누르면 반투명 드롭다운이 내려온다. */}
               <TopMenuDropdown
                 lang={labelLanguage}
@@ -323,11 +323,11 @@ export function DashboardTopChrome({
                   aria-haspopup="dialog"
                   aria-label={
                     labelLanguage === "en"
-                      ? "Choose what to show on the map"
-                      : "지도에 올릴 것 고르기"
+                      ? "Choose which layers to show on the map"
+                      : "지도에 표시할 레이어 고르기"
                   }
                 >
-                  {labelLanguage === "en" ? "Show" : "올릴 것"}
+                  {labelLanguage === "en" ? "Layers" : "레이어"}
                 </button>
               ) : null}
               <button

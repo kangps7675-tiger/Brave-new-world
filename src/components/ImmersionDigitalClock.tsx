@@ -17,13 +17,13 @@ function pad2(n: number) {
   return String(n).padStart(2, "0");
 }
 
-function pad3(n: number) {
-  return String(n).padStart(3, "0");
-}
-
 /**
  * 로컬 시각 전자시계.
  * 상단 중앙(레이어 위) 고정용 `top`이 기본 — 지표 호버 서랍과 분리.
+ *
+ * 초 아래 자릿수(밀리초)는 그리지 않는다. 30ms 마다 다시 그리면 숫자가 쉼 없이
+ * 번쩍여 옆의 글을 읽기 어렵다는 지적(2026-12-11)에 따라 초 단위로만 갱신한다.
+ * 갱신은 매초 경계에 맞춰 한 번 — 초가 바뀌는 순간에만 숫자가 움직인다.
  */
 export function ImmersionDigitalClock({
   lang,
@@ -33,18 +33,15 @@ export function ImmersionDigitalClock({
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    let raf = 0;
-    let last = 0;
-    const tick = (t: number) => {
-      // 표시용 ~32ms — 밀리초 자릿수만 보이면 충분
-      if (t - last >= 32) {
-        last = t;
+    let timer = 0;
+    const schedule = () => {
+      timer = window.setTimeout(() => {
         setNow(new Date());
-      }
-      raf = window.requestAnimationFrame(tick);
+        schedule();
+      }, 1000 - (Date.now() % 1000) + 4);
     };
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
+    schedule();
+    return () => window.clearTimeout(timer);
   }, []);
 
   const y = now.getFullYear();
@@ -53,7 +50,6 @@ export function ImmersionDigitalClock({
   const h = pad2(now.getHours());
   const mi = pad2(now.getMinutes());
   const s = pad2(now.getSeconds());
-  const ms = pad3(now.getMilliseconds());
   const ko = lang !== "en";
   const dateStr = ko ? `${y}.${mo}.${d}` : `${y}-${mo}-${d}`;
 
@@ -71,7 +67,6 @@ export function ImmersionDigitalClock({
           </span>
           <span className="font-semibold text-cyan-50">
             {h}:{mi}:{s}
-            <span className="text-cyan-300/70">.{ms}</span>
           </span>
         </p>
       </div>
@@ -92,7 +87,6 @@ export function ImmersionDigitalClock({
       </p>
       <p className="font-data-mono text-sm font-semibold tabular-nums leading-tight text-cyan-50">
         {h}:{mi}:{s}
-        <span className="text-cyan-300/80">.{ms}</span>
       </p>
     </div>
   );
