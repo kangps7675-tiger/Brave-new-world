@@ -183,7 +183,8 @@ export type IngestEnv = {
   DEEPSTATE_SYNC_URL?: string;
   /**
    * 장기 사안 자료 모으기(Next `/api/issues/collect`). 예: https://your-app.example/api/issues/collect
-   * 비우면 건너뛴다. 사이트 쪽이 90분 간격으로 스스로 건너뛰므로 매 수집 주기마다 불러도 된다.
+   * 비우면 NEWS_WARM_URL(없으면 VIDEO_NEWS_WARM_URL·SHIP_MOVEMENTS_WARM_URL)의 앱 주소로 만든다. "off"면 끈다.
+   * 사이트 쪽이 90분 간격으로 스스로 건너뛰므로 매 수집 주기마다 불러도 된다.
    */
   ISSUE_COLLECT_URL?: string;
   /**

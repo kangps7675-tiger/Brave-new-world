@@ -67,6 +67,7 @@ import {
 } from "./trackHistory";
 import { refreshUsCarriers } from "./usCarriers";
 import { runDroneWarIngest } from "./droneWarIngest";
+import { issueCollectUrl } from "./issueCollect";
 
 export type { IngestEnv };
 
@@ -570,7 +571,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       "newfeeds-iran",
     );
     // 장기 사안 자료 — 공식 문서 적재 뒤에 불러야 이번 주기에 들어온 문서까지 사안에 붙는다
-    const issueCollect = await warmEndpoint(env.ISSUE_COLLECT_URL, env, "issue-collect");
+    const issueCollect = await warmEndpoint(issueCollectUrl(env) ?? undefined, env, "issue-collect");
     if (issueCollect) {
       console.log(`[issue-collect] status=${issueCollect.status} ${issueCollect.detail.slice(0, 200)}`);
     }
