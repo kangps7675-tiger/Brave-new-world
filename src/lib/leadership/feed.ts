@@ -31,6 +31,8 @@ export function newsToFeedItems(payload: NewsStreamPayload | null, lang: LabelLa
     if (!row.link || seen.has(row.link)) continue;
     seen.add(row.link);
     const title = (lang === "ko" ? row.titleKo : row.title) || row.title;
+    // 한국어 화면에서는 한국어 요약을 먼저 싣는다. 없으면 원문 요약을 그대로 쓴다
+    const summary = ((lang === "ko" ? row.bodyKo : row.summary) || row.summary || "").trim();
     items.push({
       id: row.id,
       kind: "news",
@@ -39,6 +41,7 @@ export function newsToFeedItems(payload: NewsStreamPayload | null, lang: LabelLa
       source: row.source,
       at: isoOrEmpty(row.pubDate),
       text: `${row.title} ${row.summary ?? ""} ${row.bodyKo ?? ""}`,
+      ...(summary ? { summary } : {}),
     });
   }
   return items;
@@ -62,6 +65,7 @@ export function docsToFeedItems(docs: readonly PolledDoc[] | null, lang: LabelLa
       issuerId: doc.issuerId,
       docKind: doc.kind,
       text: `${doc.title} ${doc.titleKo ?? ""} ${doc.titleEn ?? ""} ${summary}`,
+      ...(summary ? { summary } : {}),
     });
   }
   return items;

@@ -90,6 +90,56 @@ describe("인물 칸", () => {
     expect(html).toContain("미확인");
   });
 
+  it("이름으로 찾은 발언·동향을 여러 건, 요약과 원문 링크까지 그린다", () => {
+    const leader = LEADERS.find((l) => l.id === "rubio")!;
+    const record = (id: string, kind: "statement" | "activity", title: string, at: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      kind,
+      at,
+      source: "Reuters",
+      title,
+      url: `https://n.example/${id}`,
+      ...extra,
+    });
+    const html = renderToStaticMarkup(
+      createElement(PersonPanel, {
+        lang: "ko",
+        now: Date.parse("2026-12-09T09:00:00Z"),
+        leader,
+        expert: null,
+        mentions: null,
+        onClose: () => {},
+        latest: {
+          state: "ok",
+          statement: record("s1", "statement", "Rubio says Hormuz must stay open", "2026-12-09T10:00:00Z", {
+            summary: "호르무즈 해협 통항은 계속 열려 있어야 한다고 말했다.",
+          }),
+          activity: record("a1", "activity", "Rubio meets Gulf ministers", "2026-12-08T10:00:00Z"),
+          statements: [
+            record("s1", "statement", "Rubio says Hormuz must stay open", "2026-12-09T10:00:00Z", {
+              summary: "호르무즈 해협 통항은 계속 열려 있어야 한다고 말했다.",
+            }),
+            record("s2", "statement", "Rubio warns Iran over enrichment", "2026-12-07T10:00:00Z"),
+            record("s3", "statement", "Rubio: talks can resume", "2026-12-05T10:00:00Z"),
+          ],
+          activities: [
+            record("a1", "activity", "Rubio meets Gulf ministers", "2026-12-08T10:00:00Z"),
+            record("a2", "activity", "Rubio visits Riyadh", "2026-12-04T10:00:00Z"),
+          ],
+        },
+      }),
+    );
+    // 세 건의 발언과 두 건의 동향이 모두 나온다
+    expect(html).toContain("Rubio says Hormuz must stay open");
+    expect(html).toContain("Rubio warns Iran over enrichment");
+    expect(html).toContain("Rubio: talks can resume");
+    expect(html).toContain("Rubio visits Riyadh");
+    // 요약과 원문 링크도 함께 보인다
+    expect(html).toContain("호르무즈 해협 통항은 계속 열려 있어야 한다고 말했다.");
+    expect(html).toContain("원문 열기");
+    expect(html.match(/data-record-url/g)?.length).toBe(5);
+  });
+
   it("영어 화면에는 한글이 새지 않는다", () => {
     const leader = LEADERS.find((l) => l.id === "clayton")!;
     const html = renderToStaticMarkup(

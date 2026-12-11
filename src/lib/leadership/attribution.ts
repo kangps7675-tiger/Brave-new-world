@@ -24,6 +24,13 @@ export type PersonRecord = {
   source: string;
   title: string;
   url: string;
+  /** 기사·문서의 발췌. 출처가 준 것만 싣고, 없으면 비운다 */
+  summary?: string;
+  /** 화면 언어로 옮긴 제목·발췌. 옮기지 못했으면 비어 있고 화면은 원문을 보여준다 */
+  translatedTitle?: string;
+  translatedSummary?: string;
+  /** 위 번역의 언어 */
+  translatedLang?: "ko" | "en";
   /** 문서가 이 사람 이름이 아니라 소속 부처 이름으로 잡혔을 때 true */
   byMinistry?: boolean;
 };
@@ -49,20 +56,57 @@ const ISSUER_COUNTRY: Record<string, CountryId> = {
 
 /** 말한 기록: "~가 말했다/밝혔다", 영어 says/warned 같은 동사 */
 const SPEECH_VERB =
-  /(말했|말한|밝혔|밝힌|강조했|강조한|주장했|경고했|경고한|언급했|촉구했|비판했|반박했|부인했|약속했|다짐했|선언했|공언했|질타했|역설했|시사했|\b(says?|said|warns?|warned|claims?|claimed|states?|stated|vows?|vowed|urges?|urged|insists?|insisted|tells?|told|denies|denied|declares?|declared|pledges?|pledged|slams?|slammed|rejects?|rejected|threatens?|threatened|responds?|responded|speech|remarks|addresses|addressed)\b|연설|기자회견|인터뷰)/;
+  /(말했|말한|밝혔|밝힌|강조했|강조한|주장했|경고했|경고한|언급했|촉구했|비판했|반박했|부인했|약속했|다짐했|선언했|공언했|질타했|역설했|시사했|발표했|발표한|공개했|공개한|제안했|제안한|요구했|요구한|지적했|지적한|설명했|설명한|규탄했|호소했|항의했|\b(says?|said|warns?|warned|claims?|claimed|states?|stated|vows?|vowed|urges?|urged|insists?|insisted|tells?|told|denies|denied|declares?|declared|pledges?|pledged|slams?|slammed|rejects?|rejected|threatens?|threatened|responds?|responded|speech|remarks|addresses|addressed|announces?|announced|unveils?|unveiled|reaffirm(s|ed)?|reiterat(e|es|ed)|underscor(e|es|ed)|stress(es|ed)?|signals?|signaled|denounces?|denounced|condemns?|condemned|accuses?|accused|demands?|demanded|calls? (for|on)|called (for|on)|confirms?|confirmed|acknowledg(e|es|ed)|admits?|admitted|concedes?|conceded|maintains?|maintained|argues?|argued|criticiz(e|es|ed)|blames?|blamed|hails?|hailed|praises?|praised|defends?|defended|dismiss(es|ed)?|backs?|backed|opposes?|opposed|writes|wrote|posts?|posted|tweets?|tweeted|delivers?|delivered|touts?|touted)\b|연설|기자회견|인터뷰)/;
 
-/** 직접 인용을 여는 부호. ASCII 작은따옴표와 ’는 소유격에도 쓰여 뺀다 */
-const QUOTE_OPEN = /["“”「『‘]/;
+/**
+ * 직접 인용을 여는 부호. ASCII 작은따옴표와 ’는 소유격에도 쓰여 뺀다.
+ * 이름 앞에 이미 따옴표가 열려 있으면 이름 뒤의 따옴표는 닫는 부호다. 그때는 그 사람 말이 아니다.
+ * ("[G20정상회의 D-3]「日다카이치, 미중회담 전 트럼프와 접촉 모색」"은 트럼프가 한 말이 아니다)
+ */
+const QUOTE = /["“”「『‘’」』]/;
+/** 이름 뒤 이 글자 수 안에 인용부호가 열려야 그 사람 말로 본다 */
+const QUOTE_GAP = 40;
+
+/** 영문 축약·소유격의 ’(won’t, Trump’s)는 인용부호가 아니다. 글자 사이의 ’는 지운 뒤 센다 */
+function quoteMarks(text: string): string {
+  return text.replace(/([A-Za-z])[’']/g, "$1");
+}
+
+function insideQuote(text: string): boolean {
+  const found = quoteMarks(text).match(new RegExp(QUOTE.source, "g"));
+  return found !== null && found.length % 2 === 1;
+}
 
 /** 한 일: 방문·회담·서명 같은 행동 */
 const ACTIVITY_VERB =
-  /(방문|참석|회담|만났|만나|면담|통화|서명|도착|출국|귀국|순방|회동|주재|시찰|참관|임명|해임|사임|퇴진|접견|협상|체결|소집|\b(visits?|visited|meets?|met|meeting|signs?|signed|attends?|attended|arrives?|arrived|hosts?|hosted|chairs?|chaired|travels?|traveled|travelled|departs?|inspects?|appoints?|appointed|sacks?|sacked|resigns?|resigned|receives?|received|welcomes?|welcomed|talks|call|dials?|lands?|oversees|convenes?)\b)/;
+  /(방문|참석|회담|만났|만나|면담|통화|서명|도착|출국|귀국|순방|회동|주재|시찰|참관|임명|해임|사임|퇴진|접견|협상|체결|소집|개최|취임|선출|환담|만찬|공동기자회견|\b(visits?|visited|meets?|met|meeting|signs?|signed|attends?|attended|arrives?|arrived|hosts?|hosted|holds?|held|chairs?|chaired|travels?|traveled|travelled|departs?|inspects?|appoints?|appointed|sacks?|sacked|resigns?|resigned|receives?|received|welcomes?|welcomed|talks|call|dials?|lands?|landed|tours?|toured|awards?|awarded|greets?|greeted|inaugurat\w+|ratif\w+|launches?|launched|oversees|convenes?)\b)/;
 
 /** 상대가 있는 행동은 이름이 동사 뒤에 와도 둘 다 한 일로 본다("시진핑, 푸틴과 회담") */
 const BILATERAL_VERB = /(회담|만났|만나|면담|통화|회동|접견|협상|\b(meets?|met|meeting|talks|call|dials?|receives?|received|welcomes?|welcomed|hosts?|hosted)\b)/;
 
 /** 이름과 동사가 이만큼 이내로 붙어 있어야 같은 주어 문장으로 본다 */
 const NEAR = 60;
+
+/**
+ * 이름 앞쪽에 다른 사람이 말하는 동사가 붙은 제목. 이때 이름은 그 사람의 말 속 목적어다.
+ *  - "Harry Enten Reveals How Donald Trump Just ‘Made History’ In The Worst Possible Way"
+ *  - "What did Marco Rubio say about a potential 2028 presidential run?"
+ *  - "Ana Navarro Flames Marco Rubio Over Disturbing New Look"
+ * 제목 앞쪽이라는 조건은 붙이지 않는다. 말하는 동사 바로 뒤에 이름이 오면 그 이름이 주어일 수 없다.
+ */
+const SPEAKER_BEFORE_NAME =
+  /\b(says?|said|asks?|asked|tells?|told|reveals?|revealed|explains?|explained|shows?|showed|weighs? in|weighed in|reacts?|reacted|responds?|responded|mocks?|mocked|blasts?|blasted|slams?|slammed|prais\w+|congratulat\w+|accus\w+|blam\w+|quot\w+|cit\w+|fact-?checks?|flames?|flamed|questions?|questioned)\b[^.!?]{0,45}$/i;
+
+/** 다른 사람이 이 사람을 두고 쓴 해설·질문형 제목. 화면에 넣으면 그 사람의 기록으로 잘못 읽힌다 */
+const COMMENTARY_BEFORE = /\b(what|why|how|when|where|who|whether)\s+(did|does|do|is|are|was|were|has|have|will|can|should)\b[^?]{0,45}$/i;
+/** 해설·팩트체크·패러디 표시가 붙은 제목은 그 사람의 발언·동향이 아니다 */
+const COMMENTARY_TITLE = /\b(fact ?check|fake (video|tweet|post)|parody|satire|opinion|analysis|explainer|commentary|takeaways?)\b|(사설|칼럼|논평)/i;
+
+/**
+ * 「트럼프와 회담」처럼 이름 뒤에 「와/과」가 붙으면 그 이름은 만남의 상대다. 회담의 주어는 다른 사람이다.
+ * 두 사람이 함께 한 일을 놓칠 수 있지만, 남의 일을 이 사람 동향으로 싣는 쪽이 더 나쁘다.
+ */
+const OBJECT_MEETING = /^(와|과)\s*(의\s*)?[^,.;]{0,8}?(회담|만남|정상회담|통화|접견|협상|대화|면담)/;
 
 const HANGUL = /[가-힣]/;
 
@@ -101,10 +145,20 @@ function findName(haystack: string, leader: Leader): { start: number; end: numbe
   return best;
 }
 
-/** 이름이 나온 뒤 NEAR 글자 안에서 정규식이 처음 걸리는 자리 */
-function matchAfter(haystack: string, from: number, pattern: RegExp): RegExpExecArray | null {
+/**
+ * 이름 뒤 동사. 붙임표로 이어진 낱말("Trump-backed bill")은 동사가 아니라 형용사라 건너뛴다.
+ */
+function verbAfter(haystack: string, from: number, pattern: RegExp): RegExpExecArray | null {
   const slice = haystack.slice(from, from + NEAR);
-  return pattern.exec(slice);
+  const re = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+  let found: RegExpExecArray | null;
+  while ((found = re.exec(slice))) {
+    const before = found.index > 0 ? slice[found.index - 1] : "";
+    const after = slice[found.index + found[0].length] ?? "";
+    if (before !== "-" && after !== "-") return found;
+    if (re.lastIndex === found.index) re.lastIndex += 1;
+  }
+  return null;
 }
 
 /**
@@ -114,6 +168,11 @@ function matchAfter(haystack: string, from: number, pattern: RegExp): RegExpExec
  *  - 동향은 한 일이어야 한다. 「없다·계획·예정·will·may」처럼 아직 하지 않았거나 하지 않는다는 제목은 뺀다.
  */
 const NOT_DONE = /(\b(no|not|never|won't|can't|cannot|will|would|could|may|might|plans? to|set to|expected to|likely to)\b|없다|않|계획|예정|전망|가능성|할 듯|할 것|할 수|못|앞두|앞둔|앞서|앞에|\s앞(?![가-힣]))/;
+
+function isSomebodyElsesLine(haystack: string, name: { start: number; end: number }): boolean {
+  const before = haystack.slice(0, name.start);
+  return SPEAKER_BEFORE_NAME.test(before) || COMMENTARY_BEFORE.test(before);
+}
 
 function isSubjectPosition(haystack: string, name: { start: number; end: number }, kind: "statement" | "activity"): boolean {
   const after = haystack.slice(name.end, name.end + 3);
@@ -129,9 +188,12 @@ export function classifyHeadline(title: string, leader: Leader): "statement" | "
   const name = findName(haystack, leader);
   if (!name) return null;
   if (KR_POLITICS_NOISE.test(haystack)) return null;
+  if (COMMENTARY_TITLE.test(haystack)) return null;
+  if (isSomebodyElsesLine(haystack, name)) return null;
   const kind = rawKind(haystack, name);
   if (!kind || !isSubjectPosition(haystack, name, kind)) return null;
   if (kind === "activity" && NOT_DONE.test(haystack)) return null;
+  if (kind === "activity" && OBJECT_MEETING.test(haystack.slice(name.end, name.end + 24))) return null;
   return kind;
 }
 
@@ -139,15 +201,17 @@ function rawKind(haystack: string, name: { start: number; end: number }): "state
   // 이름 바로 뒤의 콜론("트럼프: …") 또는 이름 뒤 40자 안에서 여는 따옴표가 나오면 그 사람의 말이다
   const rest = haystack.slice(name.end, name.end + NEAR);
   if (/^\s*[:：]/.test(rest)) return "statement";
-  const quote = QUOTE_OPEN.exec(rest.slice(0, 40));
-  if (quote) return "statement";
+  if (quoteMarks(rest.slice(0, QUOTE_GAP)).match(QUOTE) && !insideQuote(haystack.slice(0, name.start))) return "statement";
 
-  if (matchAfter(haystack, name.end, SPEECH_VERB)) return "statement";
-  if (matchAfter(haystack, name.end, ACTIVITY_VERB)) return "activity";
+  if (verbAfter(haystack, name.end, SPEECH_VERB)) return "statement";
+  if (verbAfter(haystack, name.end, ACTIVITY_VERB)) return "activity";
 
-  // 상대가 있는 행동은 이름이 동사 뒤에 와도 된다("Xi meets Putin")
+  // 상대가 있는 행동은 이름이 동사 뒤에 와도 된다("Xi meets Putin"). 단 「회담 전·앞」은 아직 한 일이 아니다
   const bilateral = BILATERAL_VERB.exec(haystack);
-  if (bilateral && bilateral.index < name.start && name.start - bilateral.index <= NEAR) return "activity";
+  if (bilateral && bilateral.index < name.start && name.start - bilateral.index <= NEAR) {
+    const gap = haystack.slice(bilateral.index + bilateral[0].length, name.start);
+    if (!/(전|직전|앞|앞서|앞두|예정|계기)/.test(gap)) return "activity";
+  }
   return null;
 }
 
@@ -177,8 +241,7 @@ export function recordsFor(
   mentions: readonly LeaderMention[],
   leader: Leader,
   perKind = 3,
-): Record<RecordKind, PersonRecord[]> {
-  const out: Record<RecordKind, PersonRecord[]> = { statement: [], activity: [], document: [] };
+): Record<RecordKind, PersonRecord[]> {  const out: Record<RecordKind, PersonRecord[]> = { statement: [], activity: [], document: [] };
   for (const mention of mentions) {
     const { item, via } = mention;
     if (item.kind === "report") continue;
@@ -200,6 +263,7 @@ export function recordsFor(
       source: item.source,
       title: item.title,
       url: item.url,
+      ...(item.summary ? { summary: item.summary } : {}),
       ...(byMinistry ? { byMinistry: true } : {}),
     });
   }

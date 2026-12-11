@@ -4,8 +4,15 @@ import { useEffect, useMemo, useRef } from "react";
 import { badgeOf } from "@/lib/leadership/trends";
 import { COUNTRIES, LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS } from "@/data/leadership";
 import { dateLabel, timeAgo } from "@/lib/leadership/feed";
-import type { LatestState } from "@/lib/leadership/latestNews";
-import { CONTRAST_DAYS, shortDay, buildPersonDossier, COUNTERPART_COUNTRY } from "@/lib/leadership/dossier";
+import { MAX_RECORDS_PER_KIND, activitiesOf, mergeRecords, statementsOf, type LatestState } from "@/lib/leadership/latestNews";
+import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
+import {
+  CONTRAST_DAYS,
+  dayFull,
+  shortDay,
+  buildPersonDossier,
+  COUNTERPART_COUNTRY,
+} from "@/lib/leadership/dossier";
 import { leaderPanelHref } from "@/lib/leadership/leaderIndex";
 import type { ExpertVoice, Leader, LeaderMentions } from "@/lib/leadership/types";
 import type { LeaderReports } from "@/lib/leadership/reportMatch";
@@ -27,6 +34,14 @@ function initials(name: string): string {
   if (/[가-힣]/.test(name)) return name.trim().slice(0, 1);
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return parts.slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+}
+
+/** 올해 기사는 월·일만, 지난해 기사는 해를 붙인다 */
+function recordDay(iso: string, lang: "ko" | "en", now: number): string {
+  const time = Date.parse(iso.length <= 10 ? `${iso}T00:00:00Z` : iso);
+  if (!Number.isFinite(time)) return iso;
+  const sameYear = new Date(time).getUTCFullYear() === new Date(now).getUTCFullYear();
+  return sameYear ? shortDay(iso, lang) : dayFull(iso, lang);
 }
 
 const RECORD_COLUMNS = [
@@ -128,6 +143,34 @@ export function PersonPanel({
         : expert.nameEn
       : "";
 
+  /**
+   * 발언·동향·문서 줄. 이름으로 찾은 기사와 속보·공식문서에서 잡힌 기록을 합쳐 최신순으로 최대 8건씩.
+   * 두 곳에 같은 기사가 있으면 요약이 붙은 쪽을 남긴다(mergeRecords).
+   */
+  const recordRows = useMemo(() => {
+    if (!dossier) return { statement: [], activity: [], document: [] };
+    return {
+      statement: mergeRecords(statementsOf(latest), dossier.records.statement),
+      activity: mergeRecords(activitiesOf(latest), dossier.records.activity),
+      document: mergeRecords(dossier.records.document, []),
+    };
+  }, [dossier, latest]);
+
+  // 화면 언어로 옮기지 못한 제목·발췌는 브라우저 번역으로 한 번 더 시도한다. 서버가 옮겨 준 항목은 건너뛴다
+  const translationEntries = useMemo(
+    () =>
+      [...recordRows.statement, ...recordRows.activity, ...recordRows.document].flatMap((row) => {
+        const titleDone = row.translatedLang === lang && row.translatedTitle;
+        const summaryDone = row.translatedLang === lang && row.translatedSummary;
+        return [
+          ...(titleDone ? [] : [{ key: `${row.id}:title`, text: row.title }]),
+          ...(row.summary && !summaryDone ? [{ key: `${row.id}:summary`, text: row.summary }] : []),
+        ];
+      }),
+    [recordRows, lang],
+  );
+  const translated = useLocalizedTextMap(translationEntries, lang);
+
   const badge = leader ? badgeOf(leader, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS) : null;
   const title = leader ? (lang === "ko" ? leader.titleKo : leader.titleEn) : expert ? (lang === "ko" ? expert.orgKo : expert.orgEn) : "";
   // 영어 화면에 원어 이름(한글)을 그대로 두면 읽지 못한다. 한국어 화면에서만 영어 이름을 덧붙인다.
@@ -192,35 +235,62 @@ export function PersonPanel({
                 <h3 id="dossier-contrast-title" className={styles.dossierHead}>
                   {pick(lang, "발언 / 동향 / 문서", "Statements / Activity / Documents")}
                   <span className={styles.dossierHeadNote}>
-                    {pick(lang, `발언·동향은 가장 최근, 문서는 최근 ${CONTRAST_DAYS}일`, `Latest statement and activity; documents from the last ${CONTRAST_DAYS} days`)}
+                    {pick(
+                      lang,
+                      `이름으로 찾은 기사와 최근 ${CONTRAST_DAYS}일 속보·공식문서를 합쳐 최신순, 갈래마다 ${MAX_RECORDS_PER_KIND}건까지. 제목은 화면 언어로 옮기고 원문은 아래에 남긴다`,
+                      `Found by name plus the last ${CONTRAST_DAYS} days of feed and official documents, newest first, up to ${MAX_RECORDS_PER_KIND} each. Headlines are translated; the original sits below`,
+                    )}
                   </span>
                 </h3>
                 <div className={styles.contrastCols}>
                   {RECORD_COLUMNS.map((column) => {
-                    const found = column.kind === "document" ? null : (latest?.[column.kind] ?? null);
-                    // 이름으로 찾은 가장 최근 기사를 맨 위에 두고, 속보에서 잡힌 같은 기사는 겹치지 않게 뺀다
-                    const rows = found
-                      ? [found, ...dossier.records[column.kind].filter((row) => row.url !== found.url)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-                      : dossier.records[column.kind];
-                    const searchState = column.kind === "document" ? null : (latest?.state ?? null);
+                    const rows = recordRows[column.kind];
+                    const searchState: LatestState["state"] | null = column.kind === "document" ? null : (latest?.state ?? null);
                     return (
                       <div key={column.kind} className={styles.contrastCol} data-record-kind={column.kind}>
-                        <span className={styles.contrastLabel}>{pick(lang, column.ko, column.en)}</span>
+                        <span className={styles.contrastLabel}>
+                          {pick(lang, column.ko, column.en)}
+                          {rows.length > 0 ? <span className={styles.contrastCount}>{rows.length}</span> : null}
+                        </span>
                         <span className={styles.contrastHint}>{pick(lang, column.hintKo, column.hintEn)}</span>
                         {rows.length > 0 ? (
-                          <ul className={styles.contrastList}>
-                            {rows.map((row) => (
-                              <li key={row.id}>
-                                <a href={row.url} target="_blank" rel="noopener noreferrer" className={styles.contrastLink}>
-                                  {row.title}
-                                </a>
-                                <span className={styles.contrastMeta}>
-                                  {row.byMinistry ? <span className={styles.kindChip}>{pick(lang, "부처 발표", "Ministry release")}</span> : null}
-                                  {row.source} · {shortDay(row.at, lang)}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
+                          <ol className={styles.timelineList}>
+                            {rows.map((row) => {
+                              const title =
+                                (row.translatedLang === lang ? row.translatedTitle : undefined) ??
+                                translated.get(`${row.id}:title`) ??
+                                row.title;
+                              const summary = row.summary
+                                ? ((row.translatedLang === lang ? row.translatedSummary : undefined) ??
+                                  translated.get(`${row.id}:summary`) ??
+                                  row.summary)
+                                : "";
+                              const original = title.trim() === row.title.trim() ? "" : row.title;
+                              return (
+                                <li key={row.id} className={styles.timelineItem} data-record-url={row.url}>
+                                  <span className={styles.timelineMeta}>
+                                    {row.byMinistry ? (
+                                      <span className={styles.kindChip}>{pick(lang, "부처 발표", "Ministry release")}</span>
+                                    ) : null}
+                                    {row.source} · {recordDay(row.at, lang, now)}
+                                  </span>
+                                  <a href={row.url} target="_blank" rel="noopener noreferrer" className={styles.timelineLink}>
+                                    {title}
+                                  </a>
+                                  {original ? <span className={styles.recordOriginal}>{original}</span> : null}
+                                  {summary ? <p className={styles.recordSummary}>{summary}</p> : null}
+                                  <a
+                                    href={row.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.recordSource}
+                                  >
+                                    {pick(lang, "원문 열기", "Open source")} <span aria-hidden="true">↗</span>
+                                  </a>
+                                </li>
+                              );
+                            })}
+                          </ol>
                         ) : (
                           <p className={styles.contrastEmpty}>
                             {searchState === "loading" || feedState === "loading"
