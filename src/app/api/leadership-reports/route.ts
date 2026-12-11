@@ -33,7 +33,7 @@ const PAGE = 100;
 const MAX_PAGES = 12;
 /** 목록 쪽을 이만큼씩 한꺼번에 부른다(offset 방식이라 서로 기다릴 필요가 없다) */
 const PAGE_BATCH = 4;
-const MAX_CANDIDATES = 80;
+const MAX_CANDIDATES = 120;
 const DETAIL_CONCURRENCY = 5;
 const USER_AGENT = "StraitDesk/1.0 (+https://conflict-view.vercel.app; CRS report index, titles and links only)";
 

@@ -22,6 +22,22 @@ const COUNTRY_TERMS: Record<CountryId, string[]> = {
   fr: ["france", "french", "paris", "프랑스"],
   de: ["germany", "german", "berlin", "독일"],
   nato: ["nato", "나토"],
+  br: ["brazil", "brazilian", "brasilia", "브라질"],
+  ar: ["argentina", "argentine", "buenos aires", "아르헨티나"],
+  ve: ["venezuela", "venezuelan", "caracas", "베네수엘라"],
+  co: ["colombia", "colombian", "bogota", "콜롬비아"],
+  pk: ["pakistan", "pakistani", "islamabad", "파키스탄"],
+  bd: ["bangladesh", "bangladeshi", "dhaka", "방글라데시"],
+  lk: ["sri lanka", "sri lankan", "colombo", "스리랑카"],
+  id: ["indonesia", "indonesian", "jakarta", "인도네시아"],
+  vn: ["vietnam", "vietnamese", "hanoi", "베트남"],
+  ph: ["philippines", "philippine", "filipino", "manila", "필리핀"],
+  th: ["thailand", "thai", "bangkok", "태국"],
+  by: ["belarus", "belarusian", "minsk", "벨라루스"],
+  kz: ["kazakhstan", "kazakh", "astana", "카자흐스탄"],
+  uz: ["uzbekistan", "uzbek", "tashkent", "우즈베키스탄"],
+  az: ["azerbaijan", "azerbaijani", "baku", "아제르바이잔"],
+  am: ["armenia", "armenian", "yerevan", "아르메니아"],
 };
 
 function includesWord(haystack: string, term: string): boolean {

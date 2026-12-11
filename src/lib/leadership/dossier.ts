@@ -77,6 +77,22 @@ export const COUNTERPART_COUNTRY: Record<CountryId, CountryId> = {
   fr: "ru",
   de: "ru",
   nato: "ru",
+  br: "us",
+  ar: "us",
+  ve: "us",
+  co: "us",
+  pk: "in",
+  bd: "in",
+  lk: "in",
+  id: "cn",
+  vn: "cn",
+  ph: "cn",
+  th: "cn",
+  by: "ru",
+  kz: "ru",
+  uz: "ru",
+  az: "am",
+  am: "az",
 };
 
 /** 같은 나라에서 같이 일하는 사람. 위 사람 → 같은 파트 → 나머지 순서 */

@@ -68,7 +68,7 @@ export function matchLeaderText(text: string, leader: Leader): MentionVia | null
 
 export type LeaderHit = { leader: Leader; via: MentionVia };
 
-/** 이름·직책을 미리 다듬어 두는 색인. 139명을 카드마다 다시 훑지 않으려고 한 번만 만든다 */
+/** 이름·직책을 미리 다듬어 두는 색인. 전체 인물을 카드마다 다시 훑지 않으려고 한 번만 만든다 */
 export type LeaderIndex = readonly {
   leader: Leader;
   names: string[];

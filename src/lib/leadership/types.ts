@@ -23,10 +23,26 @@ export type CountryId =
   | "uk"
   | "fr"
   | "de"
-  | "nato";
+  | "nato"
+  | "br"
+  | "ar"
+  | "ve"
+  | "co"
+  | "pk"
+  | "bd"
+  | "lk"
+  | "id"
+  | "vn"
+  | "ph"
+  | "th"
+  | "by"
+  | "kz"
+  | "uz"
+  | "az"
+  | "am";
 
 /** 지도 탭에서 나라를 묶는 단위 */
-export type RegionId = "americas" | "east-asia" | "eurasia" | "europe" | "middle-east" | "south-asia";
+export type RegionId = "americas" | "east-asia" | "eurasia" | "europe" | "middle-east" | "south-asia" | "southeast-asia";
 
 export type RegionProfile = {
   id: RegionId;
