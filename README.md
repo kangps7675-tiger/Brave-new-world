@@ -39,6 +39,32 @@
 | `/chokepoints`, `/chokepoints/[slug]` | 해협별 상황(호르무즈·바브엘만데브·수에즈·말라카·대만해협·튀르키예 해협). |
 | `/missile-tracker` | 북한 미사일 발표 추적. 한국 합참·일본 방위성·펜타곤 발표 비교와 공개 지명 기반 경로 재생. [`docs/missile-tracker.md`](docs/missile-tracker.md) |
 
+**전체 경로 (자동 생성)** — `npm run readme:sync`가 `src/app`에서 다시 만듭니다.
+
+<!-- AUTO:pages:start -->
+| 경로 | 페이지 제목 |
+|------|------|
+| `/` | — |
+| `/case/[id]` | (주소마다 다름) |
+| `/chokepoints` | Maritime chokepoints — where war and trade meet |
+| `/chokepoints/[slug]` | (주소마다 다름) |
+| `/e/[id]` | (주소마다 다름) |
+| `/investigate` | Article check · CONFLICT-VIEW |
+| `/korea` | 한국 시사점 브리핑 |
+| `/landing` | CONFLICT-VIEW — 지정학 속보, 어디까지 확인됐을까 |
+| `/leadership` | 주요국 조직도 및 인물동향 |
+| `/missile-tracker` | 북한 미사일 발표 추적 |
+| `/strikes` | Strike check — which ship was hit |
+<!-- AUTO:pages:end -->
+
+<!-- AUTO:api:start -->
+<details><summary>API 라우트 109개</summary>
+
+`/api/adsb` · `/api/adsb-emergency` · `/api/adsb-mil` · `/api/adsb-traffic` · `/api/air-raid-brief` · `/api/air-raid-history` · `/api/aircraft-photo` · `/api/aircraft-route` · `/api/ais` · `/api/ais-disguised` · `/api/analysis` · `/api/ask-layers` · `/api/briefing-stats` · `/api/bunker-sentiment` · `/api/case-comments` · `/api/cases` · `/api/claude` · `/api/conflict-trends` · `/api/country-brief` · `/api/cross-check` · `/api/cross-strait-signal` · `/api/daily-predict` · `/api/daily-prompt` · `/api/daily-ranks` · `/api/data-stream` · `/api/data-sync` · `/api/deep-report` · `/api/deep-report-sources` · `/api/deepstate` · `/api/dossier-claims` · `/api/dossier-reading` · `/api/drone-attacks` · `/api/email` · `/api/firms-fires` · `/api/freight-indices` · `/api/gdelt` · `/api/gee-labels` · `/api/gps-jam` · `/api/hapi-conflict-casualties` · `/api/incident-vessels` · `/api/intel-hotspots` · `/api/internet-outages` · `/api/jmod-launches` · `/api/korea` · `/api/lamp-news` · `/api/land-activity` · `/api/layers` · `/api/leadership-latest` · `/api/leadership-reports` · `/api/liveuamap` · `/api/living-conflict` · `/api/macro-briefing` · `/api/marine-weather` · `/api/maritime` · `/api/mediazona-casualties` · `/api/military-exercises` · `/api/missile-ranges` · `/api/missile-reports` · `/api/naval-activity` · `/api/navarea` · `/api/neptun` · `/api/newfeeds` · `/api/newfeeds-attacks` · `/api/newfeeds-iran-news` · `/api/news-digest` · `/api/news-reactions` · `/api/news-stream` · `/api/notam` · `/api/official-docs` · `/api/og` · `/api/pipelines-osm` · `/api/port-search` · `/api/portwatch` · `/api/push` · `/api/radar-outages` · `/api/reefwatch` · `/api/reference-monitor` · `/api/render` · `/api/safecast` · `/api/satellites` · `/api/sea-forecast` · `/api/sea-state` · `/api/sea-weather` · `/api/ship-movements` · `/api/sipri` · `/api/sitrep` · `/api/sound-stream` · `/api/sovereign-rates` · `/api/space-launches` · `/api/stock-tickers` · `/api/strait-replay` · `/api/strikes` · `/api/submarine-tunnels` · `/api/swpc` · `/api/telegram-alerts` · `/api/telegram-videos` · `/api/track` · `/api/translate-text` · `/api/tzeva-adom` · `/api/ucdp-annual` · `/api/ucdp-monthly` · `/api/ukmto` · `/api/us-carriers` · `/api/usgs-quakes` · `/api/video-news` · `/api/viina` · `/api/war-risk` · `/api/world-bank` · `/api/world-stats`
+
+</details>
+<!-- AUTO:api:end -->
+
 ### 휴대폰
 
 작은 화면에서는 지구본 대신 앱형 화면(`MobileHomeView`)이 바로 열립니다. 탭은 사건·지도·내 나라·더보기 넷입니다. 오늘 핵심 3장, 사건별 심층 보고서, 내 나라(지금은 한국 시사점), 어려운 용어 뜻풀이, 메일 신청이 들어 있습니다. PWA 설치와 푸시 알림을 지원합니다.
@@ -48,7 +74,19 @@
 Resend로 보냅니다. 확인 링크를 눌러야 발송이 시작되고, 두 메일은 따로 해지합니다.
 
 - **매일 아침 브리핑:** 한국시간 오전 7시. 전선별 새 소식, 공식 문서 원문, 한국어판은 한국 시사점 포함.
-- **분야별 심층 보고서:** 한국시간 07:30, 요일마다 한 분야(월 외교·동맹, 화 제재·경제안보, 수 군사력·무기, 목 전장·분쟁 상황, 금 핵·군비통제, 토 해양·사이버·우주, 일 국내정치·지도부). 고른 분야의 요일에만 받습니다. 분야 정의는 `src/lib/deepReportCategories.ts`.
+- **분야별 심층 보고서:** 한국시간 07:30, 요일마다 한 분야. 고른 분야의 요일에만 받습니다. 아래 표는 `src/lib/deepReportCategories.ts`에서 자동으로 만듭니다.
+
+<!-- AUTO:deep-report:start -->
+| 요일 | 분야 | id |
+|------|------|----|
+| 월 | 외교·동맹 | `diplomacy` |
+| 화 | 제재·경제안보 | `sanctions` |
+| 수 | 군사력·무기 | `military` |
+| 목 | 전장·분쟁 상황 | `battlefield` |
+| 금 | 핵·군비통제 | `nuclear` |
+| 토 | 해양·사이버·우주 | `domains` |
+| 일 | 국내정치·지도부 | `politics` |
+<!-- AUTO:deep-report:end -->
 
 ### 판정과 한계를 같이 표시합니다
 
@@ -90,6 +128,12 @@ Resend로 보냅니다. 확인 링크를 눌러야 발송이 시작되고, 두 �
 | 심층 보고서 근거 | 연구기관 RSS(목록: `src/lib/deepReport/sources.ts`) | — |
 | 요약·번역 | Anthropic API (기능별 `LLM_*_ENABLED`로 켬) | `ANTHROPIC_API_KEY` |
 | 메일 발송 | Resend | `RESEND_API_KEY` · `EMAIL_FROM` |
+
+**심층 보고서 근거 연구기관 (자동 생성, `src/lib/deepReport/sources.ts`)**
+
+<!-- AUTO:think-tanks:start -->
+39곳: Atlantic Council · CSIS · Hudson Institute · American Enterprise Institute · Quincy Institute · War on the Rocks · CIMSEC · Federation of American Scientists · Arms Control Wonk · Jamestown Foundation · Inter-American Dialogue · International Crisis Group · RUSI · European Council on Foreign Relations · Bruegel · SIPRI · CEPA · International Centre for Defence and Security (Estonia) · Lowy Institute — The Interpreter · ASPI — The Strategist · CSIS Beyond Parallel (North Korea) · Korea Economic Institute of America · Sino-NK · James Martin Center for Nonproliferation Studies · CSIS ChinaPower · Global Taiwan Institute · MERICS (Mercator Institute for China Studies) · Riddle Russia · PISM (Polish Institute of International Affairs) · Foundation for Defense of Democracies · New Lines Institute · Bourse & Bazaar Foundation (Iran economy) · FDD Long War Journal · Modern War Institute (West Point) · Institute for the Study of War · Critical Threats Project (AEI) · Asan Institute for Policy Studies · 38 North (Stimson Center) · Pacific Forum
+<!-- AUTO:think-tanks:end -->
 
 `API_STUB_MODE=false` 일 때 실데이터를 씁니다. `true`면 외부 호출 없이 `public/data/*-seed.json` 시드를 씁니다(운영 `.env.production`은 `false`).
 
@@ -153,9 +197,15 @@ npm run cf:ingest:dev       # 수집 워커 로컬 실행
 | `SYNC_POLL_MS` | `300000` | `/api/data-sync` 폴링 |
 | `NEXT_PUBLIC_SITE_URL` · `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | — | 공개 주소 · 푸시 공개키 |
 
-**수집 워커 (`.dev.vars`, 운영은 Wrangler secret)**
+**예시 파일에 있는 변수 (자동 생성)** — 수집 워커는 `.dev.vars`, 운영은 Wrangler secret에 넣습니다.
 
-`NASA_FIRMS_API_KEY`, `INGEST_CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_PUBLIC_BASE`, `VAPID_PRIVATE_KEY`, `ANTHROPIC_API_KEY`, 각종 `*_WARM_URL`·`*_SYNC_URL`, 기능 스위치 `EMAIL_BRIEF_ENABLED`·`EMAIL_DEEP_REPORT_ENABLED`·`UKMTO_INGEST_ENABLED` 등.
+<!-- AUTO:env:start -->
+| 예시 파일 | 변수 이름 |
+|------|------|
+| `.env.example` | `CONGRESS_API_KEY` `OPENSKY_CLIENT_ID` `OPENSKY_CLIENT_SECRET` |
+| `.env.local.example` | `ADSBEXCHANGE_API_KEY` `ADSBEXCHANGE_MIL_URL` `ADSB_API_KEY` `AISSTREAM_API_KEY` `ANTHROPIC_API_KEY` `ANTHROPIC_MODEL` `API_STUB_MODE` `CASE_EDITOR_SECRET` `CASE_EVIDENCE_HMAC_SECRET` `CESIUM_GOOGLE_3D` `CESIUM_ION_TOKEN` `CLOUDFLARE_ACCOUNT_ID` `CLOUDFLARE_D1_API_TOKEN` `CLOUDFLARE_D1_DATABASE_ID` `CLOUDFLARE_R2_API_TOKEN` `CLOUDFLARE_R2_BUCKET` `CLOUDFLARE_RADAR_TOKEN` `DATABENTO_API_KEY` `DATA_PROFILE` `DEEPL_API_KEY` `FIRMS_MAP_KEY` `FRED_API_KEY` `FREESOUND_API_KEY` `GLOBE_THUMB_BAKE_TOKEN` `GOOGLE_TRANSLATE_API_KEY` `HAPI_APP_IDENTIFIER` `INVESTIGATE_PUBLIC_ENABLED` `LIVEUAMAP_API_KEY` `LIVEUAMAP_DAILY_BUDGET` `LIVEUAMAP_FEED_URL` `LIVEUAMAP_RESID_MAP` `LIVEUAMAP_USE_MOCK` `LLM_DAILY_LAMP_ENABLED` `LLM_NEWS_DIGEST_ENABLED` `MARINETRAFFIC_API_KEY` `NASA_FIRMS_API_KEY` `NEPTUN_ENABLED` `NEXT_PUBLIC_CONFLICT_EVENTS_REPLACE_LEGACY` `NEXT_PUBLIC_DATA_CDN` `OFFICIAL_DOCS_WORKER_ORIGIN` `SENTINEL_HUB_CLIENT_ID` `SENTINEL_HUB_CLIENT_SECRET` `SHIP_MOVEMENT_ADMIN_SECRET` `SHIP_MOVEMENT_WARM_SECRET` `STATSOFTHEWORLD_API_KEY` `SYNC_POLL_MS` `TELEGRAM_API_HASH` `TELEGRAM_API_ID` `TELEGRAM_OSINT_ENABLED` `TELEGRAM_PHONE` `TELEGRAM_USE_EMBED` `TZEVA_ADOM_ENABLED` `UCDP_ACCESS_TOKEN` `US_CARRIERS_POLL_MIN_INTERVAL_MINUTES` `US_CARRIERS_WARM_SECRET` |
+| `.dev.vars.example` | `ADSB_WARM_URL` `AIS_WARM_URL` `CASE_EDITOR_SECRET` `CASE_EVIDENCE_HMAC_SECRET` `DEEPSTATE_SYNC_URL` `DISPUTE_HATCH_WARM_URL` `EMAIL_FROM` `EMAIL_PUBLIC_BASE` `INGEST_CRON_SECRET` `INVESTIGATE_PUBLIC_ENABLED` `LIVEUAMAP_SYNC_URL` `NASA_FIRMS_API_KEY` `NEWFEEDS_SYNC_URL` `NEWS_WARM_URL` `NEXTJS_ENV` `RESEND_API_KEY` `TUNNELS_WARM_URL` `UKRAINE_HATCH_WARM_URL` |
+<!-- AUTO:env:end -->
 
 전체 목록·템플릿: [`.env.example`](.env.example) · [`.env.local.example`](.env.local.example) · [`.dev.vars.example`](.dev.vars.example) · [`docs/시크릿-설정-가이드.md`](docs/시크릿-설정-가이드.md)
 
@@ -360,3 +410,4 @@ node scripts/compress-data-gzip.js all
 - 레이어 설정: `localStorage` `straitdesk-layers-v39` (`src/lib/layerPrefs.ts`의 `LAYER_PREFS_KEY`)
 - 사운드 on/off: `soundPrefs` / 벨 토글
 - TypeScript·ESLint: Next.js 기본 설정
+- README의 `<!-- AUTO:…:start -->` ~ `<!-- AUTO:…:end -->` 칸은 손으로 고치지 않습니다. `npm run readme:sync`가 코드에서 다시 만들고, `main`에 머지되면 `.github/workflows/readme-sync.yml`이 같은 일을 하고 바뀐 게 있으면 커밋합니다. 칸 밖의 설명은 손으로 고칩니다.

@@ -53,6 +53,8 @@
     "codemod:typography": "node scripts/codemod-typography.mjs",
     "codemod:z-index": "node scripts/codemod-z-index.mjs",
     "verify:product-spec": "node scripts/verify-product-spec.js",
+    "readme:sync": "node scripts/readme-sync.mjs",
+    "verify:readme": "node scripts/readme-sync.mjs --check",
     "verify:stub-off-gate": "node scripts/verify-stub-off-gate.js",
     "verify:data": "node scripts/verify-data-integrity.js",
     "verify:commercial": "node scripts/verify-commercial-licensing.js",
