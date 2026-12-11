@@ -272,10 +272,6 @@ export function shortSource(name: string): string {
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
 /** 한국 연결 지도의 asOf 표기를 사람이 읽는 기준 시점으로 바꾼다 */
 export function asOfLabel(asOf: string, lang: LearningLang): string {
   const a = asOf.trim();
