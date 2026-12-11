@@ -85,4 +85,26 @@ describe("심층 보고서 7단 줄글", () => {
     expect(empty.notice).toContain("모이지 않아");
     expect(empty.notice).not.toContain("받아 오지 못해");
   });
+
+  it("제목만 나열하지 않고 매체 요약과 문서의 성격을 풀어 쓴다", () => {
+    const n = buildDeepNarrative({
+      ...base,
+      news: [{ ...base.news[0]!, summary: "Satellite images show new construction at the site." }],
+      docs: [{ ...base.docs[0]!, summary: "The United States remains committed to denuclearization." }],
+    });
+    const what = n.sections[0]!.paragraphs.join(" ");
+    expect(what).toContain("원문 주소가 확인된 보도는 1건입니다");
+    expect(what).toContain("“Satellite images show new construction at the site.”");
+    expect(what).toContain("문서가 밝힌 요지는");
+    expect(what).toContain("정부·국제기구 문서는 당사자가 자기 입장을 적은 글");
+    expect(what).toContain("제목과 요약에는 사건의 경위와 책임 소재가 빠지는 일이 많아");
+  });
+
+  it("인용문의 쓸모와 원문 확인 지점, 날짜 순서를 짚는다", () => {
+    const n = buildDeepNarrative(base);
+    expect(n.sections[1]!.paragraphs.join(" ")).toContain("보도가 전한 내용을 독립 기관이 어떻게 받아들이는지");
+    expect(n.sections[1]!.paragraphs.join(" ")).toContain("원문 언어로 두었습니다");
+    expect(n.sections[4]!.paragraphs.join(" ")).toContain("보도는 12월 10일까지, 문서는 12월 9일까지");
+    expect(n.sections[5]!.paragraphs.join(" ")).toContain("인용문은 원문 언어 그대로 두었습니다");
+  });
 });

@@ -119,6 +119,34 @@ describe("웹 심층 보고서 프롬프트", () => {
     expect(user).toContain("제목만 확인");
     expect(user).toContain("비어 있는 칸");
   });
+
+  it("맥락·해설과 인용 풀이를 요구하고, 출처 나열을 금한다", () => {
+    const ko = buildWebBriefSystem("ko");
+    expect(ko).toContain("맥락과 해설");
+    expect(ko).toContain("왜 이 사안이 지금 문제가 되는지");
+    expect(ko).toContain("출처를 하나씩 옮겨 적지 않는다");
+    expect(ko).toContain("인용문 뒤에는 그 문장의 뜻을 바로 다음 문장에서 한국어로 풀어 쓴다");
+    expect(ko).toContain("근거가 말하지 않은 원인·역사·의도를 짐작으로 채우지 않고");
+    const en = buildWebBriefSystem("en");
+    expect(en).toContain("CONTEXT AND EXPLANATION");
+    expect(en).toContain("Never leave a quotation standing alone");
+    expect(en).toContain("Do not fill in causes, history or intentions the sources never state");
+  });
+
+  it("근거 목록 뒤에 쓰는 법을 한 번 더 두어 마지막 지시로 남긴다", () => {
+    const base = input();
+    const user = buildWebBriefUser(base, webBriefSourcesOf(base));
+    expect(user).toContain("쓰는 법");
+    expect(user.indexOf("쓰는 법")).toBeGreaterThan(user.indexOf("쓸 수 있는 근거"));
+    expect(user.slice(user.indexOf("쓰는 법"))).toContain("{{q:n}}");
+    const issue = input({ anchorKind: "issue", verdict: null, facts: ["센 값"] });
+    const issueUser = buildWebBriefUser(issue, webBriefSourcesOf(issue));
+    expect(issueUser).toContain("쓰는 법");
+    expect(issueUser.indexOf("쓰는 법")).toBeGreaterThan(issueUser.indexOf("쓸 수 있는 근거"));
+    const en = buildWebBriefUser(input({ lang: "en" }), webBriefSourcesOf(input({ lang: "en" })));
+    expect(en).toContain("HOW TO WRITE");
+    expect(en).toContain("{{q:n}}");
+  });
 });
 
 describe("웹 심층 보고서 조립", () => {
@@ -276,6 +304,27 @@ describe("웹 심층 보고서 폴백", () => {
     const joined = fallback.sections[1]!.paragraphs.join(" ");
     expect(joined).toContain("Neither Russian nor Ukrainian sources");
     expect(joined).toContain("[4]");
+  });
+
+  it("인용 뒤에 그 문장의 쓸모와 원문에서 확인할 지점을 붙인다", () => {
+    const base = input();
+    const fallback = fallbackWebBrief(base, webBriefSourcesOf(base));
+    const independent = fallback.sections[1]!.paragraphs[0]!;
+    expect(independent).toContain("이 문장은 Critical Threats가 이 사안을 어느 지점에서 판단하는지 보여 줍니다");
+    expect(independent).toContain("원문의 앞뒤 문맥과 글 끝에 붙은 자료");
+  });
+
+  it("제목만 옮기지 않고 요약의 성격과 날짜 순서를 풀어 쓴다", () => {
+    const withSummary = input({
+      articles: [{ org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: "Russia's top general said the town fell" }],
+    });
+    const what = fallbackWebBrief(withSummary, webBriefSourcesOf(withSummary)).sections[0]!.paragraphs.join(" ");
+    expect(what).toContain("Russia's top general said the town fell.");
+    expect(what).toContain("매체가 직접 단 짧은 설명");
+    expect(what).toContain("문서는 발행처가 자기 입장을 적은 글");
+    expect(what).toContain("먼저 볼 것은 날짜 순서");
+    const plain = fallbackWebBrief(input(), webBriefSourcesOf(input()));
+    expect(plain.sections[0]!.paragraphs[0]).toContain("요약이 붙어 있지 않아 제목만 확인했습니다");
   });
 });
 
