@@ -1,68 +1,139 @@
 # conflict-view
 
-**해협을 지켜보는 해운 위험 상황실.** 홍해·호르무즈·말라카 같은 해운 길목에서 어느 배가 맞았는지, 그 바다가 지금 얼마나 위험한지, 전쟁위험 보험료와 날씨가 어느 쪽으로 움직이는지를 3D 지구본 한 화면에 모았습니다.
+**근거로 확인하는 지정학 속보.** 지정학 속보를 3D 지구본 위에 찍고, 소식마다 출처와 확인 상태(확인·유력·자료 없음)를 붙입니다. 속보 하나에서 그 전선의 배경, 관련 공식 문서, 다음 공식 일정, 주요 인물 동향까지 이어서 볼 수 있습니다.
 
-> 피격 경보가 뜬 직후 "이 바다는 지금 다닐 만한가"라는 질문에 근거를 갖춘 답을 가장 먼저 건네는 것이 목표입니다.
-
-- **상태:** 베타 — 지금은 가입 없이 볼 수 있습니다. 정식 출시 후 알림·해역 판단 같은 일부 기능은 유료가 될 예정입니다.
-- **이름:** conflict-view(임시). 인프라 식별자는 옛 이름 그대로 둔다: 패키지명 `strait-desk`, localStorage 키 `straitdesk-*`, 설정 파일 `straitdesk.config.ts`.
-- **스택:** Next.js 14 · React 18 · TypeScript · MapLibre GL · Tailwind CSS
-- **언어:** UI 기본 한국어, 레이어 패널에서 English 전환
+- **상태:** 베타. 가입 없이 볼 수 있습니다. 무료 범위는 아직 정하지 않았습니다.
+- **이름:** 화면에 보이는 이름은 `CONFLICT-VIEW`(임시)이고, `src/lib/brand.ts`의 `BRAND_NAME`만 거쳐 씁니다. 인프라 식별자는 옛 이름 그대로 둡니다: 패키지명 `strait-desk`, localStorage 키 `straitdesk-*`, 설정 파일 `straitdesk.config.ts`, User-Agent `StraitDesk/…`. 바꾸면 방문자 설정이 초기화됩니다.
+- **스택:** Next.js 14 · React 18 · TypeScript · MapLibre GL · Tailwind CSS · Cloudflare D1/R2 + 수집 워커(Cron) · Drizzle
+- **언어:** UI 기본 한국어, English 전환 가능
+- **작업 규칙:** [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) (문구 규칙, 새 레이어 추가 기준, 이름 규칙)
 - **출처 표기 의무:** [출처 표기 · 라이선스 공개 의무](#출처-표기--라이선스-공개-의무) · 앱 「출처」 패널 · [`docs/copyright-checklist.md`](docs/copyright-checklist.md)
 
 ---
 
 ## 무엇을 보여주나
 
-해역 하나를 고르면 다섯 가지가 한 흐름으로 나옵니다.
+### 지구본 (데스크톱)
 
-| # | 정보 | 내용 |
-|---|------|------|
-| 1 | **피격 선박** | UKMTO 피습 경보 시각 주변을 지나던 선박의 AIS 항적을 분석해 사건 직후 멈추거나 방향을 틀거나 신호가 끊긴 배를 찾고, IMO 번호로 식별합니다. Datalastic으로 제원(톤수·길이·건조년도 등)을 보강합니다. |
-| 2 | **해역 상황** | 바브엘만데브·호르무즈·흑해 등 해협별 최근 피격 이력, 항행 경보, 통항량 변화. |
-| 3 | **전쟁위험 보험료 동향** | 공개 시세가 없어 해운·보험 매체 보도에서 해역별로 추출해 날짜순으로 쌓고, 출처와 근거 문장을 함께 제시합니다. |
-| 4 | **날씨** | 해역의 기상·해상 상태(Datalastic 날씨 + NOAA GFS-Wave 파고 예보). 우회나 대기 판단용. 공식 항해 예보를 대체하지 않습니다. |
-| 5 | **지정학 뉴스** | 해당 해역에 영향을 주는 군사·외교 소식을 위치별로 태깅. |
+| 기능 | 내용 |
+|------|------|
+| **속보 수신함** | 중동, 러시아·우크라이나, 중국·대만, 한반도, 남아시아·동남아의 군사·외교 속보가 지구본 오른쪽에 종류별(타격·선박·정세·훈련)로 쌓입니다. 내보내기 전에 최근 72시간 보도와 맞춰 보고, 반대 보도가 있으면 띄우지 않습니다. 정말 급한 속보만 양피지로 한 번 펼쳐집니다. |
+| **속보 등급** | 소식마다 두 축으로 등급을 붙입니다(`src/lib/intel/escalationAssessment.ts`). 축 1은 확전 계단(외교·수사 → 국지 교전 → 인프라·항로)이고, 핵·전략은 따로 셉니다. 축 2는 보도·위성 열점(FIRMS)·해운(UKMTO·AIS)·통신(IODA)·지진(USGS) 가운데 실제로 확인된 축의 수입니다. 자료를 못 받은 축은 0이 아니라 `unknown`으로 둡니다. |
+| **사건 파일** | 마커에 올리면 콜아웃, 누르면 양피지 사건 파일이 열립니다. 주장별 대조표, 교차 확인, 시간순 기록, 연구기관 더 읽을거리가 붙습니다. 공유용 주소는 `/case/[id]`, `/e/[id]`. |
+| **5대양 해양활동** | 각국 군사 해양활동을 대양·나라별로 나눠 보여 줍니다. 출처는 항행경보(NAVAREA) 중 군사성 경보, 미 해군 항모 전단, 승인된 함선 이동 관측입니다. [`docs/naval-activity-layer.md`](docs/naval-activity-layer.md) |
+| **6대주 육상활동** | 각국 육상 군사활동을 대륙 → 국가 묶음 → 나라 순으로 보고, 지구본 위 원형 마커로도 올립니다. [`docs/land-activity.md`](docs/land-activity.md) |
+| **국가 중대 일정** | 선거와 당대회를 가까운 날부터 보여 주고, 날짜의 근거가 된 공식 글과 헌법 원문을 엽니다. |
+| **심층 보고 사이드바** | 한 주제를 줄글 브리핑·그래프·사진·출처로 묶어 보여 줍니다. 관보·공식 문서 사본은 안에서 펼쳐 보고, 보고서는 인쇄·PDF 저장으로 내보냅니다. |
+| **뉴스 창 · 묻기 · 오늘의 등불** | 검증된 보도·전장별 뉴스·텔레그램 현지 채널을 한 창에서 보고, 「묻기」에 "홍해"처럼 적으면 그 전선으로 이동합니다. 6시간마다 사진 뉴스 한 건을 골라 「왜 중요?」와 함께 펼칩니다. |
+| **해운 (첫 연재)** | 상선 피격 경보(UKMTO)를 그 배와 해역에 붙이고 주변 선박(AIS)·군함·항행경보를 같이 봅니다. 「무엇을 볼까요 → 해운 위험」에서 엽니다. |
+
+### 따로 열리는 페이지
+
+| 경로 | 내용 |
+|------|------|
+| `/landing` | 소개 페이지. 첫 화면(`/`)에서는 같은 내용이 지구본 위에 덮입니다. |
+| `/leadership` | 주요국 조직도 및 인물동향. 인물별 발언·동향(여러 건, 화면 언어로 번역), 미 의회조사국(CRS) 보고서와 연구기관 글을 연결한 인물 정밀 보고서. |
+| `/korea` | 한국 시사점 브리핑. 사건 하나가 한국 외교·경제에 미치는 파장을 출처와 함께. |
+| `/strikes` | 타격 확인. 피격 선박 판정(확인·유력·가능). |
+| `/investigate` | 기사 확인. 기사를 붙여 넣으면 장소와 시각을 뽑아 지도로 확인되는 것과 안 되는 것을 나눕니다. |
+| `/chokepoints`, `/chokepoints/[slug]` | 해협별 상황(호르무즈·바브엘만데브·수에즈·말라카·대만해협·튀르키예 해협). |
+| `/missile-tracker` | 북한 미사일 발표 추적. 한국 합참·일본 방위성·펜타곤 발표 비교와 공개 지명 기반 경로 재생. [`docs/missile-tracker.md`](docs/missile-tracker.md) |
+
+**전체 경로 (자동 생성)** — `npm run readme:sync`가 `src/app`에서 다시 만듭니다.
+
+<!-- AUTO:pages:start -->
+| 경로 | 페이지 제목 |
+|------|------|
+| `/` | — |
+| `/case/[id]` | (주소마다 다름) |
+| `/chokepoints` | Maritime chokepoints — where war and trade meet |
+| `/chokepoints/[slug]` | (주소마다 다름) |
+| `/e/[id]` | (주소마다 다름) |
+| `/investigate` | Article check · CONFLICT-VIEW |
+| `/korea` | 한국 시사점 브리핑 |
+| `/landing` | CONFLICT-VIEW — 지정학 속보, 어디까지 확인됐을까 |
+| `/leadership` | 주요국 조직도 및 인물동향 |
+| `/missile-tracker` | 북한 미사일 발표 추적 |
+| `/strikes` | Strike check — which ship was hit |
+<!-- AUTO:pages:end -->
+
+<!-- AUTO:api:start -->
+<details><summary>API 라우트 109개</summary>
+
+`/api/adsb` · `/api/adsb-emergency` · `/api/adsb-mil` · `/api/adsb-traffic` · `/api/air-raid-brief` · `/api/air-raid-history` · `/api/aircraft-photo` · `/api/aircraft-route` · `/api/ais` · `/api/ais-disguised` · `/api/analysis` · `/api/ask-layers` · `/api/briefing-stats` · `/api/bunker-sentiment` · `/api/case-comments` · `/api/cases` · `/api/claude` · `/api/conflict-trends` · `/api/country-brief` · `/api/cross-check` · `/api/cross-strait-signal` · `/api/daily-predict` · `/api/daily-prompt` · `/api/daily-ranks` · `/api/data-stream` · `/api/data-sync` · `/api/deep-report` · `/api/deep-report-sources` · `/api/deepstate` · `/api/dossier-claims` · `/api/dossier-reading` · `/api/drone-attacks` · `/api/email` · `/api/firms-fires` · `/api/freight-indices` · `/api/gdelt` · `/api/gee-labels` · `/api/gps-jam` · `/api/hapi-conflict-casualties` · `/api/incident-vessels` · `/api/intel-hotspots` · `/api/internet-outages` · `/api/jmod-launches` · `/api/korea` · `/api/lamp-news` · `/api/land-activity` · `/api/layers` · `/api/leadership-latest` · `/api/leadership-reports` · `/api/liveuamap` · `/api/living-conflict` · `/api/macro-briefing` · `/api/marine-weather` · `/api/maritime` · `/api/mediazona-casualties` · `/api/military-exercises` · `/api/missile-ranges` · `/api/missile-reports` · `/api/naval-activity` · `/api/navarea` · `/api/neptun` · `/api/newfeeds` · `/api/newfeeds-attacks` · `/api/newfeeds-iran-news` · `/api/news-digest` · `/api/news-reactions` · `/api/news-stream` · `/api/notam` · `/api/official-docs` · `/api/og` · `/api/pipelines-osm` · `/api/port-search` · `/api/portwatch` · `/api/push` · `/api/radar-outages` · `/api/reefwatch` · `/api/reference-monitor` · `/api/render` · `/api/safecast` · `/api/satellites` · `/api/sea-forecast` · `/api/sea-state` · `/api/sea-weather` · `/api/ship-movements` · `/api/sipri` · `/api/sitrep` · `/api/sound-stream` · `/api/sovereign-rates` · `/api/space-launches` · `/api/stock-tickers` · `/api/strait-replay` · `/api/strikes` · `/api/submarine-tunnels` · `/api/swpc` · `/api/telegram-alerts` · `/api/telegram-videos` · `/api/track` · `/api/translate-text` · `/api/tzeva-adom` · `/api/ucdp-annual` · `/api/ucdp-monthly` · `/api/ukmto` · `/api/us-carriers` · `/api/usgs-quakes` · `/api/video-news` · `/api/viina` · `/api/war-risk` · `/api/world-bank` · `/api/world-stats`
+
+</details>
+<!-- AUTO:api:end -->
+
+### 휴대폰
+
+작은 화면에서는 지구본 대신 앱형 화면(`MobileHomeView`)이 바로 열립니다. 웹과 같은 정보 브리핑을 휴대폰 화면에 맞춘 것입니다. 탭은 사건·지도·내 나라·더보기 넷이고, 오늘 핵심 3장, 사건별 심층 보고서, 내 나라(지금은 한국 시사점), 용어 뜻풀이, 메일 신청이 들어 있습니다. PWA 설치와 푸시 알림을 지원합니다.
+
+### 이메일
+
+Resend로 보냅니다. 확인 링크를 눌러야 발송이 시작되고, 두 메일은 따로 해지합니다.
+
+- **매일 아침 브리핑:** 한국시간 오전 7시. 전선별 새 소식, 공식 문서 원문, 한국어판은 한국 시사점 포함.
+- **분야별 심층 보고서:** 한국시간 07:30, 요일마다 한 분야. 고른 분야의 요일에만 받습니다. 아래 표는 `src/lib/deepReportCategories.ts`에서 자동으로 만듭니다.
+
+<!-- AUTO:deep-report:start -->
+| 요일 | 분야 | id |
+|------|------|----|
+| 월 | 외교·동맹 | `diplomacy` |
+| 화 | 제재·경제안보 | `sanctions` |
+| 수 | 군사력·무기 | `military` |
+| 목 | 전장·분쟁 상황 | `battlefield` |
+| 금 | 핵·군비통제 | `nuclear` |
+| 토 | 해양·사이버·우주 | `domains` |
+| 일 | 국내정치·지도부 | `politics` |
+<!-- AUTO:deep-report:end -->
 
 ### 판정과 한계를 같이 표시합니다
 
-- 피격 선박은 선명이 일치할 때만 **확인**, 정황이 하나로 좁혀질 때 **유력**, 그 밖은 **가능** 또는 판정 보류로 구분합니다.
+- 확인 상태는 확인·유력·자료 없음으로 나눕니다. 피격 선박은 선명이 일치할 때만 **확인**, 정황이 하나로 좁혀질 때 **유력**, 그 밖은 **가능** 또는 판정 보류입니다.
 - AIS 수신이 끊긴 구간은 "배가 없었다"가 아니라 **"자료가 없다"** 로 표시합니다.
-- 보험료는 추출한 기사 문장과 출처 링크가 없으면 올리지 않습니다.
-
-### 누구를 위한 것인가
-
-- **해운사** — 통항 강행 / 희망봉 우회 / 출항 연기 판단
-- **해운 관련 중소기업·화주** — 선적·납기 계획
-- **보험업계** — 해역별 위험 평가와 요율 판단의 참고 자료
+- 공식 문서·연구기관 글은 핵심어가 겹칠 때만 근거로 붙입니다. 화면에는 제목·날짜·원문 링크만 싣고 본문은 옮기지 않습니다.
+- 아직 없는 기능(직접 판정 등)은 화면과 랜딩에 「준비 중」으로 적습니다.
 
 ---
 
 ## 화면 구성
 
-- **첫 화면:** 신규 방문자는 해운 화면으로 들어옵니다. 선박(AIS)·해협 길목 콜아웃·피격 사건이 켜지고, 지정학 개관(핵탄두 수 등)은 숨깁니다. 레이어 기본값은 `src/lib/firstScreenLayers.ts` (`FIRST_SCREEN_MARITIME_ON/OFF`)가 정합니다.
-- **전체 지정학 버전:** 메뉴·「무엇을 볼까요」로 바꿀 수 있습니다. 무료로 넓게 보여주는 층이고, 그 위에 해역 판단·알림 같은 프리미엄을 얹는 구조입니다.
-- **사건 카드:** 피격 사건 카드에서 선박 사진·제원, 지도로 들어갑니다. (위성 보기는 제거 중입니다.)
-- **페이지:** `/strikes`(피격 목록·판정), `/chokepoints/[slug]`(해협별 상황)
-- **새 레이어 기준:** 케이스 파일(기사 확인)의 증거·판정에 연결될 때만 노출하고, 아니면 `src/lib/layerLab.ts` 실험실로 숨깁니다(`NEXT_PUBLIC_LAB=1`로 해제).
+- **첫 화면:** 신규 방문자는 속보 중심 화면으로 들어옵니다. 기본 패키지는 `breaking`(`src/lib/viewPackages.ts`), 레이어는 `src/lib/firstScreenLayers.ts`의 `FIRST_SCREEN_BREAKING_ON/OFF`, 실제 초기값은 `src/lib/layerPrefs.ts`의 `firstVisitLayerPrefs`가 정합니다. `src/lib/firstScreen.test.ts`가 랜딩 문구와 첫 화면 레이어를 맞춰 지킵니다.
+- **다른 패키지:** 「무엇을 볼까요」에서 해운 위험(`maritime`), 분쟁 감시, 전선 실시간 등으로 바꿀 수 있습니다.
+- **우측 상황판(`RightDock`):** 속보 수신함, 5대양, 육상 활동, 국가 일정 칸이 들어 있습니다.
+- **화면 모드:** 지정학 하나입니다. 위성(세슘) 모드는 2026-11 코드까지 걷어냈습니다(`CLAUDE.md` 참고).
+- **새 레이어 기준:** 사건 파일의 증거·판정에 연결될 때만 노출합니다. 지도 백과성 레이어는 `src/lib/layerLab.ts`에서 꺼 둡니다.
 
 ---
 
 ## 데이터 소스
 
-키는 서버 전용 환경 변수로만 둡니다(`NEXT_PUBLIC_` 금지).
+키는 서버 전용 환경 변수로만 둡니다(`NEXT_PUBLIC_` 금지). 레이어별 출처·주기·라이선스 필드의 정본은 [`src/data/sourceCatalog.ts`](src/data/sourceCatalog.ts)입니다.
 
 | 용도 | 소스 | 변수 |
 |------|------|------|
+| 속보·뉴스 | GDELT · RSS · Liveuamap · 텔레그램 현지 채널 | `LIVEUAMAP_API_KEY` |
 | 피습·나포 경보 | UKMTO (비공식 엔드포인트) | — |
-| 항행 경보 | NAVAREA | — |
-| 선박 위치 | AISstream · Datalastic | `DATALASTIC_API_KEY` 등 |
+| 항행 경보 | NAVAREA (NGA/JHOD) | — |
+| 선박 위치 | AISstream · Datalastic · MarineTraffic | `AISSTREAM_API_KEY` · `DATALASTIC_API_KEY` · `MARINETRAFFIC_API_KEY` |
 | 선박 제원·이력 | Datalastic `vessel_info` / `vessel_history` | `DATALASTIC_API_KEY` |
-| 선박 사진 | Wikimedia Commons (Datalastic은 사진 미제공) | — |
-| 항공기 | ADS-B Exchange(RapidAPI), 실패 시 adsb.lol | `ADSBEXCHANGE_API_KEY` |
-| 날씨 | Datalastic Weather (`/api/sea-weather`) · NOAA NCEP GFS-Wave (`/api/marine-weather`) | `DATALASTIC_API_KEY` |
-| 전쟁위험 보험료 | 해운·보험 매체 보도 추출 → D1 적재 (`/api/war-risk`, 읽기 전용) | `INGEST_CRON_SECRET` (cron) |
-| 뉴스 | GDELT · RSS | — |
+| 선박 사진 | Wikimedia Commons | — |
+| 항공기 | ADS-B Exchange(RapidAPI), 실패 시 adsb.lol · OpenSky | `ADSBEXCHANGE_API_KEY` · `OPENSKY_CLIENT_ID` |
+| 위성 열원 | NASA FIRMS | `FIRMS_MAP_KEY` · `NASA_FIRMS_API_KEY` |
+| 해상 날씨 | Datalastic Weather · NOAA NCEP GFS-Wave | `DATALASTIC_API_KEY` |
+| 전쟁위험 보험료 | 해운·보험 매체 보도 추출 → D1 (`/api/war-risk`) | `INGEST_CRON_SECRET` |
+| 공식 문서 | 미 연방관보(Federal Register), 각국 외교·국방부, UN·NATO·IMO 등 공식 사이트 | — |
+| 인물 동향 보고서 | 미 의회조사국(CRS, 의회도서관 API) · 연구기관 RSS | `CONGRESS_API_KEY` |
+| 심층 보고서 근거 | 연구기관 RSS(목록: `src/lib/deepReport/sources.ts`) | — |
+| 요약·번역 | Anthropic API (기능별 `LLM_*_ENABLED`로 켬) | `ANTHROPIC_API_KEY` |
+| 메일 발송 | Resend | `RESEND_API_KEY` · `EMAIL_FROM` |
+
+**심층 보고서 근거 연구기관 (자동 생성, `src/lib/deepReport/sources.ts`)**
+
+<!-- AUTO:think-tanks:start -->
+39곳: Atlantic Council · CSIS · Hudson Institute · American Enterprise Institute · Quincy Institute · War on the Rocks · CIMSEC · Federation of American Scientists · Arms Control Wonk · Jamestown Foundation · Inter-American Dialogue · International Crisis Group · RUSI · European Council on Foreign Relations · Bruegel · SIPRI · CEPA · International Centre for Defence and Security (Estonia) · Lowy Institute — The Interpreter · ASPI — The Strategist · CSIS Beyond Parallel (North Korea) · Korea Economic Institute of America · Sino-NK · James Martin Center for Nonproliferation Studies · CSIS ChinaPower · Global Taiwan Institute · MERICS (Mercator Institute for China Studies) · Riddle Russia · PISM (Polish Institute of International Affairs) · Foundation for Defense of Democracies · New Lines Institute · Bourse & Bazaar Foundation (Iran economy) · FDD Long War Journal · Modern War Institute (West Point) · Institute for the Study of War · Critical Threats Project (AEI) · Asan Institute for Policy Studies · 38 North (Stimson Center) · Pacific Forum
+<!-- AUTO:think-tanks:end -->
 
 `API_STUB_MODE=false` 일 때 실데이터를 씁니다. `true`면 외부 호출 없이 `public/data/*-seed.json` 시드를 씁니다(운영 `.env.production`은 `false`).
 
@@ -79,37 +150,64 @@ npm run dev
 [http://localhost:3000](http://localhost:3000) 을 엽니다.
 
 ```bash
-npm run build   # 프로덕션 빌드
+npm run build   # 프로덕션 빌드 (ci-build.js, 데이터 무결성 검사 포함)
 npm run start   # 프로덕션 서버
 npm run lint    # ESLint
 npm test        # vitest
 npm run verify:product-spec   # README·상한·폴링 수치 가드
 ```
 
+### 수집 워커와 DB
+
+```bash
+npm run db:migrate:local    # D1 마이그레이션 (로컬)
+npm run cf:ingest:dev       # 수집 워커 로컬 실행
+```
+
+수집 워커(`workers/cron-ingest`, `wrangler.ingest.toml`)는 5분·10분 주기로 속보·FIRMS·GDELT·UKMTO·항행경보 등을 D1/R2에 쌓고, 아침 브리핑(07:00 KST)과 심층 보고서(07:30 KST) 메일을 보냅니다.
+
 ### 배포
 
-- **Vercel:** 저장소 연결 후 환경 변수 설정 ([`docs/vercel-cdn-and-workers-fs.md`](docs/vercel-cdn-and-workers-fs.md))
-- **Cloudflare Workers:** `npx wrangler login` → `npm run cf:app:deploy` (OpenNext) · Cron ingest `npm run cf:ingest:deploy` · [`docs/cloudflare-deploy.md`](docs/cloudflare-deploy.md)
+- **웹 앱:** Vercel(`conflict-view.vercel.app`)이 본진입니다. 저장소 연결 후 환경 변수 설정 ([`docs/vercel-cdn-and-workers-fs.md`](docs/vercel-cdn-and-workers-fs.md)). Cloudflare Workers 앱(`npm run cf:app:deploy`, OpenNext)은 미러입니다.
+- **수집 워커:** `main`에 머지되면 `.github/workflows/deploy-ingest.yml`이 D1 원격 마이그레이션과 워커 배포를 합니다. 저장소 시크릿 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`가 있어야 합니다. 손으로는 `npm run cf:ingest:deploy`. [`docs/cloudflare-deploy.md`](docs/cloudflare-deploy.md)
+- **CI:** `.github/workflows/ci.yml`이 lint, 테스트, `verify:*` 가드, 타입 검사를 돌립니다.
 
 ---
 
-## 환경 변수 (`.env.local`)
+## 환경 변수
+
+값은 저장소에 두지 않습니다. 아래는 이름만 적습니다.
+
+**Next 앱 (`.env.local`)**
 
 | 변수 | 기본 | 설명 |
 |------|------|------|
 | `API_STUB_MODE` | `true` | stub 정책 (외부 API 차단, 시드 JSON). 운영은 `false` |
 | `DATA_PROFILE` | `lite` | `lite` \| `full` — 서버 전용 |
-| `DATALASTIC_API_KEY` | — | 선박 제원·이력·반경 조회 |
+| `DATALASTIC_API_KEY` | — | 선박 제원·이력·반경, 해역 날씨 |
 | `AISSTREAM_API_KEY` | — | AISstream 선박 위치 |
-| `INGEST_CRON_SECRET` | — | Cron ingest 인증 |
 | `ADSBEXCHANGE_API_KEY` | — | ADS-B Exchange (RapidAPI). 없으면 adsb.lol |
-| `TELEGRAM_OSINT_ENABLED` | `true` | 텔레그램 OSINT |
 | `FIRMS_MAP_KEY` | — | NASA FIRMS (있으면 라이브) |
+| `CONGRESS_API_KEY` | — | CRS 보고서 목록 |
+| `ANTHROPIC_API_KEY` | — | 요약·번역 (`LLM_*_ENABLED`와 함께) |
+| `CASE_EDITOR_SECRET` · `CASE_EVIDENCE_HMAC_SECRET` | — | 사건 파일 편집 API · 센서 근거 서명 |
+| `INGEST_CRON_SECRET` | — | 수집 워커 인증 |
+| `TELEGRAM_OSINT_ENABLED` | `true` | 텔레그램 OSINT |
 | `FREESOUND_API_KEY` | — | 사운드 프록시 |
 | `SYNC_POLL_MS` | `300000` | `/api/data-sync` 폴링 |
-| `NEWS_TRANSLATE_KO` / `TELEGRAM_TRANSLATE_KO` | `true` | 자동 한국어 번역 |
+| `NEXT_PUBLIC_SITE_URL` · `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | — | 공개 주소 · 푸시 공개키 |
 
-전체 목록·템플릿: [`.env.example`](.env.example) · [`.env.local.example`](.env.local.example) · [`.dev.vars.example`](.dev.vars.example)
+**예시 파일에 있는 변수 (자동 생성)** — 수집 워커는 `.dev.vars`, 운영은 Wrangler secret에 넣습니다.
+
+<!-- AUTO:env:start -->
+| 예시 파일 | 변수 이름 |
+|------|------|
+| `.env.example` | `CONGRESS_API_KEY` `OPENSKY_CLIENT_ID` `OPENSKY_CLIENT_SECRET` |
+| `.env.local.example` | `ADSBEXCHANGE_API_KEY` `ADSBEXCHANGE_MIL_URL` `ADSB_API_KEY` `AISSTREAM_API_KEY` `ANTHROPIC_API_KEY` `ANTHROPIC_MODEL` `API_STUB_MODE` `CASE_EDITOR_SECRET` `CASE_EVIDENCE_HMAC_SECRET` `CESIUM_GOOGLE_3D` `CESIUM_ION_TOKEN` `CLOUDFLARE_ACCOUNT_ID` `CLOUDFLARE_D1_API_TOKEN` `CLOUDFLARE_D1_DATABASE_ID` `CLOUDFLARE_R2_API_TOKEN` `CLOUDFLARE_R2_BUCKET` `CLOUDFLARE_RADAR_TOKEN` `DATABENTO_API_KEY` `DATA_PROFILE` `DEEPL_API_KEY` `FIRMS_MAP_KEY` `FRED_API_KEY` `FREESOUND_API_KEY` `GLOBE_THUMB_BAKE_TOKEN` `GOOGLE_TRANSLATE_API_KEY` `HAPI_APP_IDENTIFIER` `INVESTIGATE_PUBLIC_ENABLED` `LIVEUAMAP_API_KEY` `LIVEUAMAP_DAILY_BUDGET` `LIVEUAMAP_FEED_URL` `LIVEUAMAP_RESID_MAP` `LIVEUAMAP_USE_MOCK` `LLM_DAILY_LAMP_ENABLED` `LLM_NEWS_DIGEST_ENABLED` `MARINETRAFFIC_API_KEY` `NASA_FIRMS_API_KEY` `NEPTUN_ENABLED` `NEXT_PUBLIC_CONFLICT_EVENTS_REPLACE_LEGACY` `NEXT_PUBLIC_DATA_CDN` `OFFICIAL_DOCS_WORKER_ORIGIN` `SENTINEL_HUB_CLIENT_ID` `SENTINEL_HUB_CLIENT_SECRET` `SHIP_MOVEMENT_ADMIN_SECRET` `SHIP_MOVEMENT_WARM_SECRET` `STATSOFTHEWORLD_API_KEY` `SYNC_POLL_MS` `TELEGRAM_API_HASH` `TELEGRAM_API_ID` `TELEGRAM_OSINT_ENABLED` `TELEGRAM_PHONE` `TELEGRAM_USE_EMBED` `TZEVA_ADOM_ENABLED` `UCDP_ACCESS_TOKEN` `US_CARRIERS_POLL_MIN_INTERVAL_MINUTES` `US_CARRIERS_WARM_SECRET` |
+| `.dev.vars.example` | `ADSB_WARM_URL` `AIS_WARM_URL` `CASE_EDITOR_SECRET` `CASE_EVIDENCE_HMAC_SECRET` `DEEPSTATE_SYNC_URL` `DISPUTE_HATCH_WARM_URL` `EMAIL_FROM` `EMAIL_PUBLIC_BASE` `INGEST_CRON_SECRET` `INVESTIGATE_PUBLIC_ENABLED` `LIVEUAMAP_SYNC_URL` `NASA_FIRMS_API_KEY` `NEWFEEDS_SYNC_URL` `NEWS_WARM_URL` `NEXTJS_ENV` `RESEND_API_KEY` `TUNNELS_WARM_URL` `UKRAINE_HATCH_WARM_URL` |
+<!-- AUTO:env:end -->
+
+전체 목록·템플릿: [`.env.example`](.env.example) · [`.env.local.example`](.env.local.example) · [`.dev.vars.example`](.dev.vars.example) · [`docs/시크릿-설정-가이드.md`](docs/시크릿-설정-가이드.md)
 
 > **보안:** API 키·운영 플래그는 서버 전용. 클라이언트는 `initRuntimeConfig()` 경로만 사용합니다.
 
@@ -137,17 +235,24 @@ npm run verify:product-spec   # README·상한·폴링 수치 가드
 
 ```
 src/
-  app/                  # Next.js App Router + API (/api/strikes, /api/strikes/:id …)
+  app/                  # Next.js App Router 페이지 + API (/api/*)
   components/
     GlobeDashboard.tsx  # 지구본·레이어·패널 통합
-    globe/ShipIncidentCard.tsx
-    landing/            # 랜딩(해운 위험 상황실)
-  hooks/
+    globe/              # 우측 상황판(RightDock), 사건 파일(ParchmentDossier·Dossier*), 5대양·육상 패널, 속보 등급 배지
+    landing/            # 소개 페이지
+    mobile/             # 휴대폰 앱형 화면(사건·지도·내 나라·더보기)
   lib/
     brand.ts            # 서비스명 SSOT
+    intel/              # 속보 2축 등급
+    leadership/         # 조직도·인물 동향·CRS·연구기관 보고서
+    officialDocs/       # 공식 문서 수집·매칭·번역
+    deepReport/ insight/  # 심층 보고서·아침 브리핑 작성과 발송
+    land/               # 육상 활동 분류
     strikeMatch/        # 피격 선박 매칭 (확인/유력/가능)
-    firstScreenLayers.ts · layerLab.ts · viewerModePolicy.ts
-    liveRenderGuard.ts
+    firstScreenLayers.ts · layerLab.ts · viewPackages.ts · liveRenderGuard.ts
+  data/sourceCatalog.ts # 출처 문자열 정본
+workers/cron-ingest/    # Cloudflare 수집 워커 (D1/R2, 메일 크론)
+drizzle/                # D1 마이그레이션
 docs/                   # 설계·체크리스트
 public/data/            # stub 시드
 ```
@@ -282,6 +387,16 @@ node scripts/compress-data-gzip.js all
 | **Telegram OSINT** | 채널 글은 운영자 소유 · AI/뉴스 파이프라인 **금지** |
 | **사운드** | 시뮬레이션 UX용 · 실제 전장·경보 대체 아님 |
 
+### 조직도·심층 보고서·공식 문서 출처
+
+| 제공자 | 쓰는 곳 | 화면에 싣는 것 |
+|--------|---------|----------------|
+| **미 의회조사국 CRS** (의회도서관 API) | 인물 동향 보고서 | 제목·날짜·원문 링크 |
+| **연구기관 RSS** (`src/lib/deepReport/sources.ts`) | 심층 보고서 근거, 인물 동향, 사건 파일 더 읽을거리 | 제목·날짜·원문 링크, 검증한 인용문 |
+| **각국 정부·국제기구 공식 문서** (연방관보, 외교·국방부, UN·NATO·IMO 등) | 공식 문서 브리핑, 심층 보고서 | 제목·날짜·원문 링크, 사본 열람 |
+
+이 출처들의 라이선스·상업 이용 여부는 아직 이 README에 정리하지 않았습니다. 정리하면 `sourceCatalog.ts`의 `dataLicense`·`commercialUse` 필드와 이 표에 적습니다.
+
 문자열 단일 출처: [`src/data/sourceCatalog.ts`](src/data/sourceCatalog.ts)
 
 ---
@@ -292,6 +407,7 @@ node scripts/compress-data-gzip.js all
 
 - Windows·OneDrive: `next.config.mjs` dev 시 webpack 메모리 캐시 (청크 404 방지)
 - `npm run dev:clean` — `.next` 삭제 후 dev
-- 레이어: `localStorage` `straitdesk-layers-v21`
+- 레이어 설정: `localStorage` `straitdesk-layers-v39` (`src/lib/layerPrefs.ts`의 `LAYER_PREFS_KEY`)
 - 사운드 on/off: `soundPrefs` / 벨 토글
 - TypeScript·ESLint: Next.js 기본 설정
+- README의 `<!-- AUTO:…:start -->` ~ `<!-- AUTO:…:end -->` 칸은 손으로 고치지 않습니다. `npm run readme:sync`가 코드에서 다시 만들고, `main`에 머지되면 `.github/workflows/readme-sync.yml`이 같은 일을 하고 바뀐 게 있으면 커밋합니다. 칸 밖의 설명은 손으로 고칩니다.
