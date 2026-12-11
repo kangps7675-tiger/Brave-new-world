@@ -50,6 +50,7 @@ import { createReconSatelliteBadge } from "@/lib/reconSatelliteMarkers";
 import { createReefWatchFeatureMarkerElement, createReefWatchTrafficMarkerElement } from "@/lib/reefWatchMarkers";
 import { createShipMovementPinElement, trailGroupKey } from "@/lib/shipMovements/globeOverlay";
 import { createNavalActivityPinElement } from "@/lib/maritime/navalActivityMarkers";
+import { createLandActivityPinElement } from "@/lib/land/landActivityMarkers";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import { createUkraineGdeltNeonBadge } from "@/lib/ukraineGdeltNeonMarker";
 import { createUkraineSettlementLabelElement } from "@/lib/ukraineSettlementLabels";
@@ -131,6 +132,8 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   setExerciseBriefing: (content: ExerciseBriefingContent | null) => void;
   setShipMovesSelectedId: (id: string | null) => void;
   setShipMovesFocusGroupKey?: (key: string | null) => void;
+  /** 육상 활동 마커를 누르면 패널에서 그 항목을 고른다 */
+  setLandActivitySelectedId?: (id: string | null) => void;
 };
 
 /**
@@ -621,6 +624,18 @@ export function createDashboardHtmlOverlayElement(
         deps.flyTo(item.lat, item.lng, 1.0);
       },
       item.kind === "hazardous-operations" || item.kind === "carrier-deployment",
+    );
+  }
+  if (item.displayKind === "land-activity-html") {
+    return createLandActivityPinElement(
+      item.label,
+      item.color,
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.setLandActivitySelectedId?.(item.id);
+        deps.flyTo(item.lat, item.lng, 0.85);
+      },
+      item.approx,
     );
   }
   if (item.displayKind === "friction-stage") {

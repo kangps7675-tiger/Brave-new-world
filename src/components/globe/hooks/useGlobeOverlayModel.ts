@@ -69,6 +69,7 @@ export type UseGlobeOverlayModelOptions = {
   reefWatchTrafficMarkers: HtmlOverlayMarker[];
   shipMoveHtmlMarkers: HtmlOverlayMarker[];
   navalActivityMarkers: HtmlOverlayMarker[];
+  landActivityMarkers: HtmlOverlayMarker[];
   chinaTheaterIncidentMarkers: HtmlOverlayMarker[];
   koreaMissileIncidentMarkers: HtmlOverlayMarker[];
   russiaStrikeIncidentMarkers: HtmlOverlayMarker[];
@@ -157,6 +158,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     reefWatchTrafficMarkers,
     shipMoveHtmlMarkers,
     navalActivityMarkers,
+    landActivityMarkers,
     chinaTheaterIncidentMarkers,
     koreaMissileIncidentMarkers,
     russiaStrikeIncidentMarkers,
@@ -296,6 +298,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...reefWatchTrafficMarkers,
       ...shipMoveHtmlMarkers,
       ...navalActivityMarkers,
+      ...landActivityMarkers,
       ...chinaTheaterIncidentMarkers,
       ...koreaMissileIncidentMarkers,
       ...russiaStrikeIncidentMarkers,
@@ -333,6 +336,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     territorialStageMarkers,
     shipMoveHtmlMarkers,
     navalActivityMarkers,
+    landActivityMarkers,
     gdeltTagHtmlMarkers,
     newsStreamNeonMarkers,
     newsInsightCalloutMarkers,

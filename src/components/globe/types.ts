@@ -43,6 +43,7 @@ import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import type { ShipMovementHtmlMarker } from "@/lib/shipMovements/globeOverlay";
 import type { MilitaryExerciseHtmlMarker } from "@/lib/militaryExerciseMarkers";
 import type { NavalActivityHtmlMarker } from "@/lib/maritime/navalActivityMarkers";
+import type { LandActivityHtmlMarker } from "@/lib/land/landActivityMarkers";
 import type { FinancialHubHtmlMarker } from "@/lib/financialMarketHubMarkers";
 import type { StrategicPostureHtmlMarker } from "@/lib/strategicFormationMarkers";
 import type {
@@ -462,6 +463,7 @@ export type HtmlOverlayMarker =
   | ShipMovementHtmlMarker
   | MilitaryExerciseHtmlMarker
   | NavalActivityHtmlMarker
+  | LandActivityHtmlMarker
   | FinancialHubHtmlMarker
   | StrategicPostureHtmlMarker
   | ReefWatchFeatureHtmlMarker

@@ -85,6 +85,26 @@ export const LAND_GROUP_LABEL: Record<LandCountryGroupId, { ko: string; en: stri
   unknown: { ko: "국가 미상", en: "Country unknown" },
 };
 
+/**
+ * 국가 묶음 색 — 패널 칩과 지구본 마커가 같은 색을 쓴다.
+ * 색은 묶음을 빨리 알아보는 표시일 뿐, 심각도나 확실성을 뜻하지 않는다.
+ */
+export const LAND_GROUP_COLORS: Record<LandCountryGroupId, string> = {
+  us: "#2b4170",
+  russia: "#8a4b08",
+  ukraine: "#3d7ab8",
+  china: "#a4161a",
+  "south-korea": "#1f6f43",
+  "north-korea": "#6b2131",
+  japan: "#b03f6e",
+  israel: "#14606b",
+  iran: "#7a5c00",
+  "europe-nato": "#444f8c",
+  india: "#c46a13",
+  other: "#4b4b4b",
+  unknown: "#8a8378",
+};
+
 export type LandActivityKind =
   | "exercise"
   | "border-clash"

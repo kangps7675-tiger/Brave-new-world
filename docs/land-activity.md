@@ -5,8 +5,21 @@
 
 - API: `GET /api/land-activity?days=7&continent=asia&group=china&limit=240`
 - 화면: `src/components/globe/LandActivityPanel.tsx`
+- 지구본 레이어: `src/components/globe/hooks/useLandActivityLayer.ts`, `src/lib/land/landActivityMarkers.ts`
 - 분류 규칙: `src/lib/land/landMilitaryActivity.ts` (단위 시험 37건)
 - 좌표 → 나라: `src/lib/land/landActivityGeo.ts`
+
+## 지구본 레이어
+
+패널 위 `지구본` 스위치를 켜면 같은 항목이 3D 지구본 위에 원형 마커로 올라간다. 5대양 해양활동과 같은 방식이다.
+
+- **찍는 것** — 자료에 좌표가 들어 있는 사건(GDELT·공식 훈련), 기사 본문에 도시 이름이 확인된 소식.
+- **찍지 않는 것** — 나라만 확인된(`country`)·대륙만 확인된(`continent`)·위치 미상(`unknown`) 항목. 수도 좌표를 사건 지점처럼 대신 찍지 않는다. 이 항목은 목록에만 남는다.
+- **모양** — 국가 묶음 색의 고리. 자료 좌표는 실선, 기사 지명 도시는 점선이다. 이름표는 마우스를 올리거나 키보드로 포커스를 줬을 때만 보인다.
+- **누르면** — 그 좌표로 확대하고 패널에서 그 항목을 고른다. 패널의 `지구본에서 보기`도 같은 좌표로 간다.
+- **상한** — 한 번에 120개까지만 올린다. 정확한 좌표를 기사 지명보다 먼저 남기고, 자른 수와 좌표 확인 건수는 패널 아래에 적는다.
+
+패널을 열거나 스위치를 켜기 전에는 API를 부르지 않는다. 한 번 받은 뒤 대륙·국가 필터는 화면에서 바로 거르고, 패널을 열어 둔 동안 10분마다 다시 읽는다.
 
 ## 어떤 자료를 쓰나
 
