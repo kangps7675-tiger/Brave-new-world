@@ -25,6 +25,9 @@ import { FIXED_ISSUES, issueById } from "@/lib/issues/registry";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { useDeepReportSources } from "@/hooks/useDeepReportSources";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { useTrendPayload } from "@/hooks/useTrendPayload";
+import { useWebBrief } from "@/hooks/useWebBrief";
+import { briefInputFromSheet } from "@/lib/deepReport/briefInput";
 import { flashVerdictFor, type FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -36,7 +39,6 @@ import {
   buildCaseSheet,
   buildDocSheet,
   buildResearchSheet,
-  formatDay,
   type DeepAnchor,
   type DeepEvidence,
   type DeepReportSheet,
@@ -45,11 +47,6 @@ import { buildRuleBasedClaimMatrix, type ClaimMatrix } from "@/lib/dossierClaims
 import { GIBS_ATTRIBUTION, buildSatelliteSnapshots, satelliteLimits, type SatelliteSnapshots } from "@/lib/satelliteSnapshot";
 import {
   WEB_BRIEF_SECTIONS,
-  fallbackWebBrief,
-  webBriefSourcesOf,
-  type WebBrief,
-  type WebBriefBody,
-  type WebBriefInput,
   type WebBriefSectionId,
   type WebBriefSource,
 } from "@/lib/deepReport/webBrief";
@@ -66,7 +63,7 @@ import {
   type SignalBar,
   type TrendTarget,
 } from "@/lib/deepReport/webExtras";
-import type { TrendPayload, TrendSeries } from "@/lib/conflictTrends";
+import type { TrendSeries } from "@/lib/conflictTrends";
 import { zc } from "@/lib/uiStack";
 import { BRAND_NAME } from "@/lib/brand";
 
@@ -129,112 +126,6 @@ const PRINT_CSS = `
   [data-deep-print] p, [data-deep-print] li, [data-deep-print] figure { break-inside: avoid; }
 }
 `;
-
-/* ── 추세 자료 한 번 받아 나눠 쓰기 ───────────────────────────── */
-
-const TREND_TTL_MS = 30 * 60_000;
-const trendCache = new Map<string, { at: number; payload: TrendPayload | null }>();
-
-function useTrendPayload(target: TrendTarget | null, enabled: boolean): TrendPayload | null {
-  const key = target ? `${target.scope}:30` : "";
-  const [payload, setPayload] = useState<TrendPayload | null>(() => trendCache.get(key)?.payload ?? null);
-
-  useEffect(() => {
-    if (!enabled || !target) return;
-    const hit = trendCache.get(key);
-    if (hit && Date.now() - hit.at < TREND_TTL_MS) {
-      setPayload(hit.payload);
-      return;
-    }
-    let alive = true;
-    const controller = new AbortController();
-    fetch(`/api/conflict-trends?scope=${target.scope}&days=30`, { signal: controller.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<TrendPayload>) : null))
-      .then((json) => {
-        const value = json && Array.isArray(json.series) ? json : null;
-        trendCache.set(key, { at: Date.now(), payload: value });
-        if (alive) setPayload(value);
-      })
-      .catch(() => {
-        if (!alive) return;
-        trendCache.set(key, { at: Date.now(), payload: null });
-        setPayload(null);
-      });
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [enabled, key, target]);
-
-  return payload;
-}
-
-/* ── 보고서 입력 만들기 ─────────────────────────────────────── */
-
-function evidenceToSourceRow(ev: DeepEvidence) {
-  return {
-    org: ev.org,
-    title: ev.title,
-    date: ev.date ?? "",
-    url: ev.url,
-    quote: ev.quote,
-    bodySeen: false,
-    summary: null as string | null,
-  };
-}
-
-function inputFromSheet(args: {
-  sheet: DeepReportSheet;
-  anchorKind: WebBriefInput["anchorKind"];
-  en: boolean;
-  verdict: FlashVerdictBundle | null;
-  matrix: ClaimMatrix | null;
-}): WebBriefInput {
-  const { sheet, anchorKind, en, verdict, matrix } = args;
-  const official = sheet.official.map((ev) => {
-    const row = evidenceToSourceRow(ev);
-    return { org: row.org, title: row.title, date: row.date, url: row.url, summary: row.summary };
-  });
-  const research = sheet.research.map(evidenceToSourceRow);
-  const articles = (verdict?.articles ?? []).map((row) => ({
-    org: row.source,
-    title: row.title,
-    date: formatDay(new Date(row.at).toISOString(), en),
-    url: row.url,
-    summary: row.summary ?? null,
-  }));
-
-  const conclusion = matrix?.conclusion;
-  const counts = {
-    checked: conclusion?.confirmedCount != null ? matrix!.rows.length : official.length + research.length,
-    confirmed: conclusion?.confirmedCount ?? 0,
-    likely: conclusion?.likelyCount ?? 0,
-    noData: conclusion?.noDataCount ?? sheet.unknown.length,
-    articles: articles.length,
-    official: official.length,
-    research: research.length,
-  };
-
-  const gaps = matrix
-    ? matrix.rows.filter((row) => row.status === "no_data").map((row) => `${row.claim}. ${row.summary}`)
-    : sheet.unknown;
-  const checks = matrix ? matrix.nextChecks.map((row) => `${row.label} → ${row.target}`) : [];
-
-  return {
-    lang: en ? "en" : "ko",
-    anchorKind,
-    title: sheet.title,
-    place: sheet.meta[0] ?? "",
-    dateLabel: sheet.meta.slice(1).join(" · "),
-    verdict: sheet.verdict ? { label: sheet.verdict.label, tone: sheet.verdict.tone, basis: sheet.verdict.basis } : null,
-    counts,
-    officialDocs: official,
-    researchItems: research,
-    articles,
-    gaps,
-    checks,
-  };
-}
 
 /* ── 본문 ───────────────────────────────────────────────────── */
 
@@ -360,7 +251,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     // 장기 사안도 사건 심층과 같은 차례의 글로 받는다. 쌓인 자료 가운데 최근 것만 넘긴다
     if (issueId) return issue && issueReport ? issueBriefInput(issue, issueReport.report, en) : null;
     if (!built) return null;
-    return inputFromSheet({
+    return briefInputFromSheet({
       sheet: built.sheet,
       anchorKind: anchor?.kind ?? "case",
       en,
@@ -369,56 +260,11 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     });
   }, [issueId, issue, issueReport, built, anchor, en]);
 
-  const sources = useMemo(() => (input ? webBriefSourcesOf(input) : []), [input]);
-  const local = useMemo(() => (input ? fallbackWebBrief(input, sources) : null), [input, sources]);
-
-  const [remote, setRemote] = useState<{ key: string; brief: WebBrief } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [remoteSource, setRemoteSource] = useState<string | null>(null);
-  const requestKey = useMemo(
-    () => (input ? `${input.anchorKind}:${input.title}:${sources.map((s) => s.url ?? s.title).join(",")}` : ""),
-    [input, sources],
-  );
-
-  useEffect(() => {
-    if (!input) return;
-    let alive = true;
-    const controller = new AbortController();
-    setLoading(true);
-    setRemote(null);
-    setRemoteSource(null);
-    fetch("/api/deep-report/brief", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<{ ok: boolean; brief: WebBrief | null; source?: string }>) : null))
-      .then((json) => {
-        if (!alive) return;
-        if (json?.ok && json.brief) {
-          setRemote({ key: requestKey, brief: json.brief });
-          setRemoteSource(json.source ?? json.brief.source ?? null);
-        }
-      })
-      .catch(() => {
-        if (alive) setRemote(null);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-    // requestKey가 바뀌면 같은 사안이라도 근거가 달라졌다는 뜻이다
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey]);
-
-  /** 사안이 바뀐 뒤 이전 사안의 글을 한 프레임이라도 보여 주지 않는다 */
-  const activeRemote = remote && remote.key === requestKey ? remote.brief : null;
-  const body: WebBriefBody | null = activeRemote ?? local;
-  const shownSources = activeRemote?.sources?.length ? activeRemote.sources : sources;
+  const brief = useWebBrief(input);
+  const body = brief.body;
+  const shownSources = brief.sources;
+  const loading = brief.loading;
+  const remoteSource = brief.remoteSource;
 
   /** 위성·RSS 사진 — 사건 좌표와 판정 기사에서만 만든다 */
   const satellite = useMemo(() => {
@@ -466,7 +312,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
 
   const title = built?.sheet.title ?? (en ? "Deep report" : "심층 보고서");
   /** 화면의 본문을 AI가 썼는가(서버 모델 글이거나 그 캐시). 규칙 글이면 false */
-  const aiWritten = Boolean(activeRemote && activeRemote.source !== "fallback");
+  const aiWritten = brief.aiWritten;
   const verdictTone = built?.sheet.verdict?.tone ?? null;
 
   return (
@@ -664,11 +510,11 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                   </button>
                 </li>
               </ol>
-              {loading && !activeRemote ? (
+              {loading && !brief.hasRemote ? (
                 <p className="mt-1 text-micro" style={{ color: FAINT }}>
                   {en ? "Building the fuller read from the same material…" : "같은 자료로 더 긴 글을 받아 오는 중입니다. 지금 글은 먼저 세운 요약입니다."}
                 </p>
-              ) : remoteSource === "fallback" || (activeRemote && activeRemote.source === "fallback") ? (
+              ) : remoteSource === "fallback" ? (
                 <p className="mt-1 text-micro" style={{ color: FAINT }}>
                   {en ? "Model text is unavailable now, so this is the rule-built version." : "지금은 모델 글을 받지 못해 규칙으로 세운 글입니다."}
                 </p>
