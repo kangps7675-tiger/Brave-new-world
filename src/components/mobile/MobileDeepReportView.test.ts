@@ -3,6 +3,8 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { MobileDeepReportView } from "@/components/mobile/MobileDeepReportView";
 import type { StackItem } from "@/lib/incidentStack/build";
+import type { NewsStreamItem } from "@/lib/news/types";
+import { WEB_BRIEF_SECTIONS } from "@/lib/deepReport/webBrief";
 
 const item: StackItem = {
   id: "flash-1",
@@ -15,6 +17,21 @@ const item: StackItem = {
   sea: "hormuz",
   detail: "유조선 두 척이 피격됐다는 보도.",
 };
+
+/** 판정에 쓰인 기사 한 건 — 각주 [1]과 출처 줄이 이 기사에서 나온다 */
+const newsPool = [
+  {
+    id: "news-1",
+    title: item.title,
+    link: "https://example.org/hormuz",
+    source: "reuters",
+    publisher: "Reuters",
+    pubDate: "2026-12-09T09:00:00Z",
+    theater: "middle-east" as const,
+    trustTier: 1 as const,
+    summary: "유조선 두 척이 호르무즈 해협 인근에서 피격됐다.",
+  },
+] as unknown as NewsStreamItem[];
 
 const render = (props: Record<string, unknown>) =>
   renderToString(createElement(MobileDeepReportView, { en: false, items: [item], newsPool: [], onBack: () => {}, ...props }));
@@ -56,20 +73,45 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     expect(html).not.toContain("data-deep-list");
   });
 
-  it("보고서를 바로 펼치면 차례(결론·미확인·관보·연구기관·이어서)가 나온다", () => {
+  it("보고서를 바로 펼치면 안내·요약·다섯 장·한계·출처 차례로 선다", () => {
     const html = render({ initialAnchor: { kind: "case", id: "flash-1" } });
     expect(html).toContain("data-deep-report");
-    expect(html).toContain("핵심 결론");
-    expect(html).toContain("아직 모르는 것");
-    expect(html).toContain("정부 관보·공식 문서");
-    expect(html).toContain("싱크탱크·연구기관 근거");
-    expect(html).toContain("이어서 읽기");
-    expect(html).toContain("근거 0건 중 0건 확인");
+    // 상단 안내 — 기준일과 근거·인용 건수
+    expect(html).toContain("data-deep-notice");
+    expect(html).toContain("기준일");
+    expect(html).toContain("한 문단 요약");
     expect(html).toContain("CONFLICT-VIEW");
-    // 근거가 비면 '직접 맞물린 근거 없음'으로 남긴다 — 비슷한 분야 글로 채우지 않는다
-    expect(html).toContain("직접 맞물린 관보·공식 문서 없음");
-    expect(html).toContain("직접 맞물린 연구글 없음");
+    expect(html).toContain("근거 0건 중 0건 확인");
+    // 다섯 장은 웹 `WEB_BRIEF_SECTIONS`와 같은 이름·같은 순서
+    for (const section of WEB_BRIEF_SECTIONS) expect(html).toContain(section.ko);
+    const positions = WEB_BRIEF_SECTIONS.map((section) => html.indexOf(`data-deep-sec="${section.id}"`));
+    expect(positions.every((at) => at > 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // 장 안의 곁가지 — 사진·추세·교차 막대·지켜볼 점
+    expect(html).toContain("data-deep-photos");
+    expect(html).toContain("data-deep-trend");
+    expect(html).toContain("data-deep-signals");
+    expect(html).toContain("앞으로 확인할 신호");
+    // 한계와 출처
+    expect(html).toContain("이 보고서의 한계");
+    expect(html).toContain("data-deep-sources");
+    expect(html).toContain("이 사안에 붙은 근거가 없습니다");
     // 목록으로 돌아가는 길이 남아 있다
-    expect(html).toContain("목록");
+    expect(html).toContain("목록으로 돌아가기");
+  });
+
+  it("각주 번호와 출처 줄이 이어지고 근거 URL을 단다", () => {
+    const html = render({ initialAnchor: { kind: "case", id: "flash-1" }, newsPool });
+    expect(html).toContain("deep-src-1");
+    expect(html).toContain('aria-label="source 1"');
+    expect(html).toContain("https://example.org/hormuz");
+    expect(html).toContain("Reuters");
+  });
+
+  it("영어 보고서도 다섯 장 이름이 영어로 선다", () => {
+    const html = render({ initialAnchor: { kind: "case", id: "flash-1" }, en: true });
+    for (const section of WEB_BRIEF_SECTIONS) expect(html).toContain(section.en);
+    expect(html).toContain("Limits of this report");
+    expect(html).not.toContain("이 보고서의 한계");
   });
 });

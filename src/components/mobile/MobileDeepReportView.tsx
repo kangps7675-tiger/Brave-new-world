@@ -7,13 +7,15 @@ import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { useDeepReportProgress } from "@/hooks/useDeepReportProgress";
 import { useDeepReportSources } from "@/hooks/useDeepReportSources";
+import { useTrendPayload } from "@/hooks/useTrendPayload";
+import { useWebBrief } from "@/hooks/useWebBrief";
 import { lineupIssues, useIssueIndex } from "@/hooks/useIssues";
 import { issueShortDate, issueSlotLabel } from "@/lib/issues/display";
 import type { IssueDef } from "@/lib/issues/registry";
 import type { LineupEntry } from "@/lib/issues/lineup";
 import type { IssueSummaryRow } from "@/lib/issues/report";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
-import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { flashVerdictFor, type FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import { mobileFeedRowFrom } from "@/lib/mobileFeed/feedModel";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
@@ -22,6 +24,24 @@ import { polledDocsForFlash } from "@/lib/officialDocs/matchPolled";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { BRAND_NAME } from "@/lib/brand";
+import { briefInputFromSheet } from "@/lib/deepReport/briefInput";
+import {
+  photoCaption,
+  pickTrendSeries,
+  rssPhotosFor,
+  signalBars,
+  signalTone,
+  trendChartPoints,
+  trendNote,
+  trendTargetFor,
+  type RssPhoto,
+  type SignalBar,
+  type TrendTarget,
+} from "@/lib/deepReport/webExtras";
+import { WEB_BRIEF_SECTIONS, type WebBriefSource } from "@/lib/deepReport/webBrief";
+import { buildRuleBasedClaimMatrix, type ClaimMatrix } from "@/lib/dossierClaims";
+import { GIBS_ATTRIBUTION, buildSatelliteSnapshots, satelliteLimits, type SatelliteSnapshots } from "@/lib/satelliteSnapshot";
+import type { TrendSeries } from "@/lib/conflictTrends";
 import {
   DEEP_KIND_LABEL,
   DEEP_REPORT_GLOSSARY,
@@ -38,6 +58,7 @@ import {
 } from "@/lib/mobileApp/deepReport";
 
 const CARD = "#FBF6EA";
+const PAPER_HEAD = "#F1EADA";
 const INK = "#141310";
 const BODY = "#3A362E";
 const MUTED = "#5B4F3D";
@@ -73,9 +94,17 @@ type Entry = { anchor: DeepAnchor; title: string; note: string; at: number };
  * 목록 맨 위는 장기 사안(웹 심층 보고서의 기본 지면과 같은 자료, `MobileIssueDossier`)이다.
  * 고정 4개와 이번 달 1자리를 `/api/issues`의 목록 순서대로 놓고, 누르면 그 사안에 쌓인 자료를 읽는다.
  * 그 아래는 속보·문서·연구 글 한 건짜리 보고서다.
- * 한 건짜리 보고서 차례: 핵심 결론 → 아직 모르는 것 → 정부·국제기구 원문(PDF 바로 열기) → 연구기관 근거.
+ *
+ * 한 건짜리 보고서는 웹 심층 보고서(PR #617)와 같은 차례의 줄글이다.
+ *   상단 안내(기준일·근거 건수·인용 건수) → 한 문단 요약 → 1. 무슨 일이 있었나(사진) →
+ *   2. 독립 분석은 무엇이라고 하나(추세 그래프) → 3. 큰 그림에서 기관들이 갈리는 곳(교차 확인 막대) →
+ *   4. 어디까지가 합의이고 어디부터가 쟁점인가 → 5. 이 보고서를 쓴 쪽의 분석(지켜볼 점) →
+ *   6. 이 보고서의 한계 → 출처(본문 [n] 각주와 연결)
+ * 본문은 웹과 같은 요청(`briefInputFromSheet` → `/api/deep-report/brief`)을 보내 받는다.
+ * 서버가 늦거나 키가 없으면 `fallbackWebBrief`가 같은 근거로 먼저 글을 세운다.
+ *
  * 근거를 따라 읽게 돕는 세 가지가 화면 곳곳에 붙는다.
- *  1. 읽음 체크 — 근거를 펴 보거나 「읽음」을 누르면 기기(localStorage)에 표시가 남고,
+ *  1. 읽음 체크 — 출처를 펴 보거나 「읽음」을 누르면 기기(localStorage)에 표시가 남고,
  *     위에 오늘 확인한 근거 수와 보고서별 진도가 보인다.
  *  2. 읽는 법 — 문서의 무게(한쪽 발표·합의 문서·개인 발언)와 갈래(관보·보도자료·연구보고서)에 따라
  *     "무엇을 조심하고 무엇과 비교할지"를 그 자료의 성격만으로 안내한다.
@@ -169,26 +198,105 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
     return out;
   }, [cases, docRows, researchRows, en]);
 
-  /** 지금 펼친 보고서 — 자료가 도착하기 전이면 null */
-  const sheet = useMemo<DeepReportSheet | null>(() => {
+  /**
+   * 지금 펼친 보고서 — 자료가 도착하기 전이면 null.
+   * 사건이면 교차 판정 표(`matrix`)까지 함께 세운다. 본문 요청의 확인·유력·자료 없음 수와
+   * 「기관들이 갈리는 곳」 막대가 이 표에서 나온다.
+   */
+  const built = useMemo<{
+    sheet: DeepReportSheet;
+    verdict: FlashVerdictBundle | null;
+    matrix: ClaimMatrix | null;
+  } | null>(() => {
     if (!anchor) return null;
     if (anchor.kind === "case") {
       const row = cases.find((c) => c.item.id === anchor.id);
       if (!row) return null;
       const matches = polledDocsForFlash(row.verdict.text, row.item.at, docs);
-      return buildCaseSheet({ item: row.item, verdict: row.verdict, docs: matches, research: research.items, en });
+      const sheet = buildCaseSheet({ item: row.item, verdict: row.verdict, docs: matches, research: research.items, en });
+      const matrix = buildRuleBasedClaimMatrix({
+        item: row.item,
+        verdict: row.verdict.info,
+        articles: row.verdict.articles,
+        officialDocs: row.verdict.docs,
+        en,
+      });
+      return { sheet, verdict: row.verdict, matrix };
     }
     if (anchor.kind === "doc") {
       const doc = docs.find((d) => d.id === anchor.id);
       if (!doc) return null;
       const bundle = bundleForDoc(doc, { news: newsPool, analysis, polled: docs });
-      return buildDocSheet({ doc, bundle, research: research.items, en });
+      return { sheet: buildDocSheet({ doc, bundle, research: research.items, en }), verdict: null, matrix: null };
     }
     const item = research.items.find((r) => r.url === anchor.id);
     if (!item) return null;
     const siblings = researchSiblings(item, research.items, 2);
-    return buildResearchSheet({ item, siblings, docs, en });
+    return { sheet: buildResearchSheet({ item, siblings, docs, en }), verdict: null, matrix: null };
   }, [anchor, cases, docs, analysis, newsPool, research.items, en]);
+
+  const sheet = built?.sheet ?? null;
+
+  /** 웹 사이드바와 같은 요청 — 같은 사안, 같은 근거, 같은 각주 번호 */
+  const input = useMemo(
+    () =>
+      built
+        ? briefInputFromSheet({
+            sheet: built.sheet,
+            anchorKind: anchor?.kind ?? "case",
+            en,
+            verdict: built.verdict,
+            matrix: built.matrix,
+          })
+        : null,
+    [built, anchor, en],
+  );
+  const brief = useWebBrief(input);
+  const body = brief.body;
+  const sources = brief.sources;
+
+  /** 위성·보도 사진 — 사건 좌표와 판정 기사에서만 만든다 */
+  const satellite = useMemo(() => {
+    if (!built?.verdict) return null;
+    const item = cases.find((c) => c.item.id === anchor?.id)?.item;
+    if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return null;
+    const snap = buildSatelliteSnapshots({ lat: item.lat, lng: item.lng, occurredAt: item.at });
+    return snap.ok ? snap : null;
+  }, [built, cases, anchor]);
+
+  const photos: RssPhoto[] = useMemo(() => {
+    if (!built?.verdict) return [];
+    return rssPhotosFor(built.verdict.articles.map((row) => row.url), newsPool, 3);
+  }, [built, newsPool]);
+
+  const trendTarget: TrendTarget | null = useMemo(() => {
+    if (!built?.verdict) return null;
+    const item = cases.find((c) => c.item.id === anchor?.id)?.item;
+    if (!item) return null;
+    return trendTargetFor(item.lat, item.lng);
+  }, [built, cases, anchor]);
+  const trendPayload = useTrendPayload(trendTarget, Boolean(trendTarget));
+  const trendSeries: TrendSeries | null = trendTarget ? pickTrendSeries(trendPayload, trendTarget) : null;
+
+  const bars: SignalBar[] = useMemo(() => (built?.matrix ? signalBars(built.matrix.rows) : []), [built]);
+
+  /** 출처 URL → 근거 열쇠. 본문이 아니라 출처 줄에서 읽음을 표시한다 */
+  const evidenceKeyByUrl = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ev of [...(sheet?.official ?? []), ...(sheet?.research ?? [])]) {
+      if (ev.url && !map.has(ev.url)) map.set(ev.url, ev.key);
+    }
+    return map;
+  }, [sheet]);
+
+  /** 정부 문서 사본을 출처 줄에서 바로 펼치기 위한 표 */
+  const pdfByUrl = useMemo(() => {
+    const map = new Map<string, DeepEvidence>();
+    for (const ev of sheet?.official ?? []) {
+      if (ev.url) map.set(ev.url, ev);
+    }
+    return map;
+  }, [sheet]);
 
   const nextEntry = useMemo(() => {
     if (!anchor || order.length < 2) return null;
@@ -201,8 +309,11 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
   const readInSheet = sheet ? progress.countIn(sheet.evidenceKeys) : 0;
   const sheetTotal = sheet?.evidenceKeys.length ?? 0;
 
-  /** 원문을 열거나 PDF를 펴면 그 근거는 읽은 것으로 남긴다 */
-  const openEvidence = (key: string) => progress.mark(key);
+  /** 각주 [n]을 누르면 그 출처 줄로 내려간다 */
+  const jumpTo = (n: number) => {
+    const el = document.getElementById(`deep-src-${n}`);
+    if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
 
   const title = issueId
     ? en
@@ -344,7 +455,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               note={
                 en
                   ? "Statements, readouts and gazettes the issuers wrote themselves — not a press summary."
-                  : "정부나 국제기구가 자기 말로 낸 성명·회담 요약·관보입니다. 기자가 쓴 기사가 아닙니다."
+                  : "정부나 국제기구가 자신의 표현으로 발표한 성명·회담 요약·관보입니다. 기자가 쓴 기사가 아닙니다."
               }
             />
             {docRows.length === 0 ? (
@@ -475,95 +586,155 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               </div>
             </header>
 
-            <p className="mt-2 border-l-2 pl-2 font-serif text-meta leading-relaxed" style={{ borderColor: "#C8B995", color: BODY }}>
-              {sheet.lead}
-            </p>
-
-            {/* 01 핵심 결론 */}
-            <ReportSection n="01" title={en ? "What is settled" : "핵심 결론"}>
-              {sheet.conclusion.map((line, i) => (
-                <p key={`c-${i}`} className="mt-1 text-meta leading-relaxed" style={{ color: BODY }}>
-                  {line}
-                </p>
-              ))}
-              <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
-                {sheet.conclusionNote}
+            {body?.thesis ? (
+              <p className="mt-2 border-l-2 pl-2 font-serif text-meta leading-relaxed" style={{ borderColor: "#C8B995", color: BODY }}>
+                {body.thesis}
               </p>
-            </ReportSection>
+            ) : null}
 
-            {/* 02 아직 모르는 것 */}
-            <ReportSection n="02" title={en ? "What is still missing" : "아직 모르는 것"}>
-              <ul className="mt-1 space-y-1">
-                {sheet.unknown.map((line, i) => (
-                  <li key={`u-${i}`} className="flex gap-1.5 text-meta leading-relaxed" style={{ color: BODY }}>
-                    <span aria-hidden style={{ color: FAINT }}>
-                      ·
-                    </span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
-                {sheet.unknownNote}
-              </p>
-            </ReportSection>
-
-            {/* 03 정부·국제기구 원문 */}
-            <ReportSection n="03" title={en ? "Official documents" : "정부 관보·공식 문서"}>
-              <p className="text-micro leading-relaxed" style={{ color: MUTED }}>
-                {en
-                  ? "Open the file in place, or follow the link to the issuer's page. The reading note under each one says what to watch for."
-                  : "문서 사본이 있으면 이 화면에서 그대로 펼쳐 보고, 없으면 발행처 페이지로 엽니다. 각 문서 아래 한 줄이 '어떻게 읽을지'를 알려 줍니다."}
-              </p>
-              {sheet.official.length === 0 ? (
-                <EmptyLine text={en ? "None that directly matches yet." : "직접 맞물린 관보·공식 문서 없음"} />
+            {/* 안내 — 무엇이 자동으로 쓰였고 근거가 몇 건인지 */}
+            <div
+              className="mt-2 border-y px-2 py-1.5 text-micro leading-relaxed"
+              style={{ borderColor: RULE, background: PAPER_HEAD, color: MUTED }}
+              data-deep-notice
+            >
+              {en ? (
+                <>
+                  {brief.aiWritten
+                    ? "Written by AI from the material we hold. Quotations appear only where an original sentence was verified; the rest is summary. "
+                    : "Built by rules from the titles and summaries we hold, with no reading of its own. "}
+                  Base date {new Date().toISOString().slice(0, 10)}. {sources.length} sources,{" "}
+                  {sources.filter((s) => s.quote).length} with a verified quote.
+                </>
               ) : (
-                <div className="mt-1.5 space-y-2">
-                  {sheet.official.map((ev) => (
-                    <EvidenceCard
-                      key={ev.key}
-                      ev={ev}
-                      en={en}
-                      read={progress.read(ev.key)}
-                      onToggleRead={() => progress.toggle(ev.key)}
-                      pdfOpen={Boolean(pdfOpen[ev.key])}
-                      onTogglePdf={() => {
-                        progress.mark(ev.key);
-                        setPdfOpen((prev) => ({ ...prev, [ev.key]: !prev[ev.key] }));
-                      }}
-                      onOpenOriginal={() => openEvidence(ev.key)}
-                    />
-                  ))}
-                </div>
+                <>
+                  {brief.aiWritten
+                    ? "AI가 받아 둔 자료를 읽고 쓴 보고서입니다. 인용문은 원문 문장을 확인한 자리에만 넣었고 나머지는 요약입니다. "
+                    : "받아 둔 자료의 제목과 요약을 규칙에 따라 이은 보고서입니다. 기관별 해석은 들어 있지 않습니다. "}
+                  기준일 {new Date().toISOString().slice(0, 10)}. 근거 {sources.length}건 가운데 인용을 확인한 근거{" "}
+                  {sources.filter((s) => s.quote).length}건.
+                </>
               )}
-            </ReportSection>
+              {brief.loading && !brief.hasRemote ? (
+                <span className="mt-1 block" style={{ color: FAINT }}>
+                  {en
+                    ? "Fetching a longer read from the same material. What you see now is the first version."
+                    : "같은 자료로 더 긴 글을 받아 오는 중입니다. 지금 글은 먼저 세운 요약입니다."}
+                </span>
+              ) : brief.remoteSource === "fallback" ? (
+                <span className="mt-1 block" style={{ color: FAINT }}>
+                  {en ? "Model text is unavailable now, so this is the rule-built version." : "지금은 모델 글을 받지 못해 규칙으로 세운 글입니다."}
+                </span>
+              ) : null}
+            </div>
 
-            {/* 04 연구기관 근거 */}
-            <ReportSection n="04" title={en ? "Research institute sources" : "싱크탱크·연구기관 근거"}>
-              <p className="text-micro leading-relaxed" style={{ color: MUTED }}>
-                {sheet.researchNote}
-              </p>
-              {sheet.research.length === 0 ? (
-                <EmptyLine text={en ? "None that directly matches yet." : "직접 맞물린 연구글 없음"} />
+            {/* 한 문단 요약 */}
+            <section className="mt-4" data-deep-summary>
+              <SectionHead label={en ? "Summary" : "한 문단 요약"} />
+              {body ? (
+                body.summary.split(/\n{2,}/).map((para, i) => <CitedParagraph key={`s-${i}`} text={para} onJump={jumpTo} />)
               ) : (
-                <div className="mt-1.5 space-y-2">
-                  {sheet.research.map((ev) => (
-                    <EvidenceCard
-                      key={ev.key}
-                      ev={ev}
-                      en={en}
-                      read={progress.read(ev.key)}
-                      onToggleRead={() => progress.toggle(ev.key)}
-                      pdfOpen={false}
-                      onTogglePdf={() => {}}
-                      onOpenOriginal={() => openEvidence(ev.key)}
-                    />
-                  ))}
-                </div>
+                <EmptyLine text={en ? "No material for this part yet." : "이 장에 실을 자료가 아직 없습니다."} />
               )}
-            </ReportSection>
+            </section>
 
-            {/* 05 이어서 읽기 */}
+            {body
+              ? body.sections.map((section, index) => {
+                  const def = WEB_BRIEF_SECTIONS.find((row) => row.id === section.id);
+                  return (
+                    <section key={section.id} className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-sec={section.id}>
+                      <h3 className="flex items-baseline gap-2 text-caption font-bold" style={{ color: INK }}>
+                        <span className="font-mono text-micro" style={{ color: FAINT }}>
+                          {index + 1}
+                        </span>
+                        <span>{def ? def[en ? "en" : "ko"] : section.id}</span>
+                      </h3>
+                      {section.paragraphs.map((para, i) => (
+                        <CitedParagraph key={`${section.id}-${i}`} text={para} onJump={jumpTo} />
+                      ))}
+
+                      {section.id === "what" ? <PhotoBlock en={en} satellite={satellite} photos={photos} /> : null}
+                      {section.id === "independent" ? <TrendBlock en={en} target={trendTarget} series={trendSeries} /> : null}
+                      {section.id === "divide" ? <SignalBlock en={en} bars={bars} /> : null}
+
+                      {section.id === "analysis" && body.watch.length > 0 ? (
+                        <div className="mt-2 border px-2 py-1.5" style={{ borderColor: RULE, background: PAPER_HEAD }} data-deep-watch>
+                          <p className="text-micro font-semibold" style={{ color: INK }}>
+                            {en ? "Signals to check next" : "앞으로 확인할 신호"}
+                          </p>
+                          <ol className="mt-1 list-decimal space-y-1 pl-4 text-micro leading-relaxed" style={{ color: BODY }}>
+                            {body.watch.map((row, i) => (
+                              <li key={`w-${i}`}>{row}</li>
+                            ))}
+                          </ol>
+                        </div>
+                      ) : null}
+                    </section>
+                  );
+                })
+              : null}
+
+            {/* 이 보고서의 한계 */}
+            <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-limits>
+              <h3 className="flex items-baseline gap-2 text-caption font-bold" style={{ color: INK }}>
+                <span className="font-mono text-micro" style={{ color: FAINT }}>
+                  {WEB_BRIEF_SECTIONS.length + 1}
+                </span>
+                <span>{en ? "Limits of this report" : "이 보고서의 한계"}</span>
+              </h3>
+              {body ? (
+                <ul className="mt-1 space-y-1">
+                  {body.limits.map((row, i) => (
+                    <li key={`l-${i}`} className="flex gap-1.5 text-micro leading-relaxed" style={{ color: BODY }}>
+                      <span aria-hidden style={{ color: ALERT }}>
+                        ·
+                      </span>
+                      <span>{row}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyLine text={en ? "No material for this part yet." : "이 장에 실을 자료가 아직 없습니다."} />
+              )}
+            </section>
+
+            {/* 출처 — 본문 [n]과 짝을 맞춘다 */}
+            <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-sources>
+              <h3 className="text-caption font-bold" style={{ color: INK }}>
+                {en ? "Sources" : "출처"}
+              </h3>
+              {sources.length === 0 ? (
+                <EmptyLine text={en ? "No source was tied to this matter." : "이 사안에 붙은 근거가 없습니다."} />
+              ) : (
+                <ol className="mt-1 space-y-2">
+                  {sources.map((source) => {
+                    const evidenceKey = source.url ? evidenceKeyByUrl.get(source.url) ?? null : null;
+                    return (
+                      <SourceRow
+                        key={source.n}
+                        source={source}
+                        en={en}
+                        read={evidenceKey ? progress.read(evidenceKey) : false}
+                        onToggleRead={evidenceKey ? () => progress.toggle(evidenceKey) : null}
+                        onOpenOriginal={evidenceKey ? () => progress.mark(evidenceKey) : null}
+                        pdfDoc={pdfByUrl.get(source.url ?? "") ?? null}
+                        pdfOpen={evidenceKey ? Boolean(pdfOpen[evidenceKey]) : false}
+                        onTogglePdf={
+                          evidenceKey
+                            ? () => {
+                                progress.mark(evidenceKey);
+                                setPdfOpen((prev) => ({ ...prev, [evidenceKey]: !prev[evidenceKey] }));
+                              }
+                            : null
+                        }
+                      />
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+
+            {/* 이어서 읽기 — 모바일에서 다음 사안으로 넘어가는 길 */}
             <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-next>
               <p className="text-micro font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
                 {en ? "Keep going" : "이어서 읽기"}
@@ -766,127 +937,363 @@ function EntryButton({
   );
 }
 
-function ReportSection({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
+function SectionHead({ n, label }: { n?: number; label: string }) {
   return (
-    <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }}>
-      <h3 className="flex items-baseline gap-2 text-caption font-bold" style={{ color: INK }}>
-        <span className="font-mono text-micro" style={{ color: FAINT }}>
-          {n}
-        </span>
-        <span>{title}</span>
+    <div className="flex items-baseline gap-2 border-b pb-1" style={{ borderColor: RULE }}>
+      <h3 className="flex flex-1 items-baseline gap-2 text-caption font-bold" style={{ color: INK }}>
+        {n ? (
+          <span className="font-mono text-micro" style={{ color: FAINT }}>
+            {n}
+          </span>
+        ) : null}
+        <span>{label}</span>
       </h3>
-      {children}
-    </section>
+    </div>
   );
 }
 
-function EvidenceCard({
-  ev,
+/** 본문 문단 — `[n]`을 누르면 그 번호의 출처 줄로 내려간다 */
+function CitedParagraph({ text, onJump }: { text: string; onJump: (n: number) => void }) {
+  const parts = text.split(/(\[\d{1,2}\])/g);
+  return (
+    <p className="mt-1.5 font-serif text-meta leading-relaxed" style={{ color: BODY }}>
+      {parts.map((part, i) => {
+        const match = /^\[(\d{1,2})\]$/.exec(part);
+        if (!match) return <span key={i}>{part}</span>;
+        const n = Number(match[1]);
+        return (
+          <sup key={i} className="ml-0.5">
+            <button
+              type="button"
+              onClick={() => onJump(n)}
+              aria-label={`source ${n}`}
+              className="font-mono text-micro font-semibold underline decoration-1 underline-offset-1"
+              style={{ color: ALERT }}
+            >
+              [{n}]
+            </button>
+          </sup>
+        );
+      })}
+    </p>
+  );
+}
+
+/* ── 사진 ───────────────────────────────────────────────────── */
+
+function PhotoBlock({
+  en,
+  satellite,
+  photos,
+}: {
+  en: boolean;
+  satellite: Extract<SatelliteSnapshots, { ok: true }> | null;
+  photos: readonly RssPhoto[];
+}) {
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const frames =
+    satellite && satellite.ok
+      ? [
+          { key: "before", label: en ? "Before" : "전", date: satellite.beforeDate, url: satellite.beforeUrl },
+          { key: "after", label: en ? "After" : "후", date: satellite.afterDate, url: satellite.afterUrl },
+        ]
+      : [];
+
+  if (frames.length === 0 && photos.length === 0) return null;
+
+  return (
+    <div className="mt-2 border-t pt-2" style={{ borderColor: RULE_ROW }} data-deep-photos>
+      {frames.length > 0 && satellite?.ok ? (
+        <>
+          <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+            {en ? "Satellite · before / after" : "위성 관측 · 전 / 후"}
+          </p>
+          {satellite.dailyTrueColorAvailable ? (
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {frames.map((frame) => (
+                <figure key={frame.key}>
+                  <div style={{ background: "#E4DACA" }}>
+                    {failed[frame.key] ? (
+                      <div className="flex aspect-square items-center justify-center px-2">
+                        <span className="text-center text-micro" style={{ color: MUTED }}>
+                          {en ? "No image for this day." : "이 날짜 영상이 없습니다."}
+                        </span>
+                      </div>
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={frame.url}
+                        alt={en ? `${frame.label} satellite image ${frame.date}` : `${frame.label} 위성 영상 ${frame.date}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailed((cur) => ({ ...cur, [frame.key]: true }))}
+                        className="aspect-square w-full object-cover"
+                      />
+                    )}
+                  </div>
+                  <figcaption className="mt-0.5 font-mono text-micro" style={{ color: FAINT }}>
+                    {frame.label} · {frame.date}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-micro" style={{ color: MUTED }}>
+              {en ? "Daily true-colour imagery starts in 2000." : "일별 트루컬러 영상은 2000년부터 있습니다."}
+            </p>
+          )}
+          <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
+            {GIBS_ATTRIBUTION} · {satelliteLimits(en ? "en" : "ko")}
+          </p>
+        </>
+      ) : null}
+
+      {photos.length > 0 ? (
+        <div className="mt-2">
+          <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+            {en ? "From the reports" : "보도 사진"}
+          </p>
+          <div className="mt-1.5 grid grid-cols-2 gap-2">
+            {photos.map((photo) => (
+              <figure key={photo.url}>
+                <a href={photo.articleUrl} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photo.url}
+                    alt={photo.title}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="aspect-[4/3] w-full object-cover"
+                    style={{ background: "#E4DACA" }}
+                  />
+                </a>
+                <figcaption className="mt-0.5 text-micro leading-snug" style={{ color: FAINT }}>
+                  <a
+                    href={photo.articleUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline decoration-1 underline-offset-1"
+                    style={{ color: MUTED }}
+                  >
+                    {photoCaption(photo) || (en ? "Outlook" : "매체")}
+                  </a>
+                  <span className="block">{photo.note[en ? "en" : "ko"]}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ── 30일 추세 그래프 ──────────────────────────────────────── */
+
+function TrendBlock({ en, target, series }: { en: boolean; target: TrendTarget | null; series: TrendSeries | null }) {
+  if (!target) return null;
+  return (
+    <div className="mt-2 border-t pt-2" style={{ borderColor: RULE_ROW }} data-deep-trend>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+          {en ? "GDELT coverage · 30 days" : "GDELT 보도 추세 · 30일"}
+        </p>
+        <span className="font-mono text-micro" style={{ color: FAINT }}>
+          {target.label[en ? "en" : "ko"]}
+        </span>
+      </div>
+      {series ? (
+        <>
+          <TrendChart series={series} />
+          <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
+            {trendNote(series, en)}
+          </p>
+        </>
+      ) : (
+        <p className="mt-1.5 border border-dashed px-2 py-1 text-micro" style={{ color: MUTED }}>
+          {en ? "No trend data for this front." : "이 전선의 추세 자료 없음."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TrendChart({ series }: { series: TrendSeries }) {
+  const points = trendChartPoints(series);
+  const values = points.filter((p): p is { day: string; value: number } => p != null);
+  if (values.length < 3) return null;
+  const max = Math.max(...values.map((p) => p.value));
+  const min = Math.min(...values.map((p) => p.value));
+  const span = Math.max(0.0001, max - min);
+  const W = 320;
+  const H = 92;
+  const padX = 4;
+  const padY = 8;
+  const x = (i: number) => padX + (i / Math.max(1, points.length - 1)) * (W - padX * 2);
+  const y = (v: number) => H - padY - ((v - min) / span) * (H - padY * 2);
+
+  const segments: string[] = [];
+  let current: string[] = [];
+  points.forEach((point, i) => {
+    if (!point) {
+      if (current.length > 1) segments.push(current.join(" "));
+      current = [];
+      return;
+    }
+    current.push(`${x(i).toFixed(1)},${y(point.value).toFixed(1)}`);
+  });
+  if (current.length > 1) segments.push(current.join(" "));
+
+  const first = values[0]!;
+  const last = values[values.length - 1]!;
+
+  return (
+    <figure className="mt-1.5">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={`30 day coverage share, from ${first.day} to ${last.day}`}
+        className="h-auto w-full"
+      >
+        <line x1={padX} y1={H - padY} x2={W - padX} y2={H - padY} stroke="#C9BCA3" strokeWidth="1" />
+        {segments.map((line, i) => (
+          <polyline key={i} points={line} fill="none" stroke="#8E2A20" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+        ))}
+        {points.map((point, i) => (point ? <circle key={point.day} cx={x(i)} cy={y(point.value)} r="1.7" fill="#8E2A20" /> : null))}
+      </svg>
+      <figcaption className="mt-0.5 flex items-baseline justify-between font-mono text-micro tabular-nums" style={{ color: FAINT }}>
+        <span>{first.day}</span>
+        <span>
+          {min.toFixed(2)}–{max.toFixed(2)}%
+        </span>
+        <span>{last.day}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ── 교차 확인 막대 ───────────────────────────────────────── */
+
+const TONE_LABEL: Record<string, { ko: string; en: string }> = {
+  confirmed: { ko: "확인", en: "Confirmed" },
+  likely: { ko: "유력", en: "Likely" },
+  nodata: { ko: "자료 없음", en: "No data" },
+};
+
+function SignalBlock({ en, bars }: { en: boolean; bars: readonly SignalBar[] }) {
+  if (bars.length === 0) return null;
+  return (
+    <div className="mt-2 border-t pt-2" style={{ borderColor: RULE_ROW }} data-deep-signals>
+      <p className="font-mono text-micro uppercase tracking-[0.13em]" style={{ color: FAINT }}>
+        {en ? "Cross-check · five axes" : "교차 확인 · 다섯 축"}
+      </p>
+      <ul className="mt-1.5 space-y-1.5">
+        {bars.map((bar) => {
+          const tone = signalTone(bar.status);
+          const fill = tone === "confirmed" ? 100 : tone === "likely" ? 55 : 8;
+          return (
+            <li key={bar.label} title={bar.note}>
+              <div className="flex items-baseline justify-between gap-2 text-micro">
+                <span style={{ color: BODY }}>{bar.label}</span>
+                <span className="shrink-0 font-semibold" style={{ color: STATUS_INK[tone] }}>
+                  {TONE_LABEL[tone]?.[en ? "en" : "ko"]}
+                </span>
+              </div>
+              <div className="mt-0.5 h-[3px] w-full" style={{ background: "#E2D7C2" }}>
+                <div
+                  className="h-full"
+                  style={{ width: `${fill}%`, background: STATUS_INK[tone], opacity: tone === "nodata" ? 0.35 : 0.9 }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/* ── 출처 한 줄 ───────────────────────────────────────────── */
+
+function SourceRow({
+  source,
   en,
   read,
   onToggleRead,
+  onOpenOriginal,
+  pdfDoc,
   pdfOpen,
   onTogglePdf,
-  onOpenOriginal,
 }: {
-  ev: DeepEvidence;
+  source: WebBriefSource;
   en: boolean;
   read: boolean;
-  onToggleRead: () => void;
+  onToggleRead: (() => void) | null;
+  onOpenOriginal: (() => void) | null;
+  pdfDoc: DeepEvidence | null;
   pdfOpen: boolean;
-  onTogglePdf: () => void;
-  onOpenOriginal: () => void;
+  onTogglePdf: (() => void) | null;
 }) {
-  const canOpenPdf = Boolean(ev.pdfDoc?.fileAvailable);
+  const pdf = pdfDoc?.pdfDoc?.fileAvailable ? pdfDoc.pdfDoc : null;
   return (
-    <div
-      className="border px-2 py-1.5"
-      style={{ borderColor: RULE, background: read ? "#F1EADA" : CARD }}
-      data-evidence-key={ev.key}
-      data-evidence-read={read ? "1" : "0"}
-    >
-      <p className="flex flex-wrap items-baseline gap-x-1.5 text-micro" style={{ color: FAINT }}>
-        <span className="font-semibold" style={{ color: MUTED }}>
-          {ev.org}
+    <li id={`deep-src-${source.n}`} className="border-b pb-1.5 text-micro leading-relaxed" style={{ borderColor: RULE_ROW, color: BODY }}>
+      <p>
+        <span className="font-mono font-semibold" style={{ color: ALERT }}>
+          [{source.n}]
+        </span>{" "}
+        <span className="font-semibold" style={{ color: INK }}>
+          {source.org}
         </span>
-        <span>{ev.kindLabel}</span>
-        <span>{ev.weightLabel}</span>
-        {ev.date ? <span className="ml-auto tabular-nums">{ev.date}</span> : null}
+        , “{source.title}”, <span style={{ color: MUTED }}>{source.date || (en ? "date unknown" : "날짜 미상")}</span>,{" "}
+        {source.url ? (
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onOpenOriginal ?? undefined}
+            className="break-all underline decoration-1 underline-offset-2"
+            style={{ color: INK }}
+          >
+            {en ? "open original ↗" : "원문 열기 ↗"}
+          </a>
+        ) : (
+          <span style={{ color: FAINT }}>{en ? "no original link" : "원문 없음"}</span>
+        )}
       </p>
-      <p className="mt-1 font-serif text-meta font-semibold leading-snug" style={{ color: INK }}>
-        {ev.title}
-      </p>
-      {ev.note ? (
-        <p className="mt-0.5 text-micro" style={{ color: ALERT }}>
-          {ev.note}
+      {source.quote ? (
+        <p className="mt-0.5 border-l-2 pl-2 font-serif" style={{ borderColor: "#C8B995", color: MUTED }}>
+          “{source.quote}”
         </p>
       ) : null}
-      {ev.quote ? (
-        <blockquote className="mt-1 border-l-2 pl-2 font-serif text-micro leading-relaxed" style={{ borderColor: "#C8B995", color: BODY }}>
-          “{ev.quote}”
-        </blockquote>
-      ) : null}
-
-      {/* 읽는 법 — 이 자료의 성격에서만 나온 안내 */}
-      <div className="mt-1.5 border-t pt-1" style={{ borderColor: RULE_ROW }} data-evidence-guide>
-        <p className="text-micro leading-relaxed" style={{ color: BODY }}>
-          <span className="font-semibold" style={{ color: MUTED }}>
-            {en ? "How to read it · " : "읽는 법 · "}
-          </span>
-          {ev.guide.caution}
-        </p>
-        <p className="mt-0.5 text-micro leading-relaxed" style={{ color: BODY }}>
-          <span className="font-semibold" style={{ color: MUTED }}>
-            {en ? "Compare with · " : "함께 볼 것 · "}
-          </span>
-          {ev.guide.compare}
-        </p>
-      </div>
-
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        {canOpenPdf ? (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {pdf && onTogglePdf ? (
           <button
             type="button"
             onClick={onTogglePdf}
             className="tap-target border px-2 py-0.5 text-micro font-semibold"
             style={{ borderColor: RULE, color: INK }}
           >
-            {pdfOpen ? (en ? "Close the file" : "문서 접기") : en ? "Open the file here" : "문서 그대로 보기"}
+            {pdfOpen ? (en ? "Close the PDF" : "PDF 접기") : en ? "Open the PDF here" : "PDF 이 자리에서 보기"}
           </button>
         ) : null}
-        {ev.url ? (
-          <a
-            href={ev.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onOpenOriginal}
-            className="tap-target border px-2 py-0.5 text-micro font-semibold underline"
-            style={{ borderColor: RULE, color: INK }}
+        {onToggleRead ? (
+          <button
+            type="button"
+            onClick={onToggleRead}
+            aria-pressed={read}
+            className="tap-target ml-auto border px-2 py-0.5 text-micro font-semibold"
+            style={{ borderColor: read ? "#1F6B52" : RULE, color: read ? "#1F6B52" : MUTED }}
           >
-            {en ? "Original ↗" : "원문 열기 ↗"}
-          </a>
-        ) : (
-          <span className="text-micro" style={{ color: FAINT }}>
-            {en ? "no original link" : "원문 링크 없음"}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={onToggleRead}
-          aria-pressed={read}
-          className="tap-target ml-auto border px-2 py-0.5 text-micro font-semibold"
-          style={{ borderColor: read ? "#1F6B52" : RULE, color: read ? "#1F6B52" : MUTED }}
-        >
-          {read ? (en ? "Read ✓" : "읽음 ✓") : en ? "Mark read" : "읽음 표시"}
-        </button>
+            {read ? (en ? "Read ✓" : "읽음 ✓") : en ? "Mark read" : "읽음 표시"}
+          </button>
+        ) : null}
       </div>
-
-      {pdfOpen && ev.pdfDoc ? (
+      {pdfOpen && pdf ? (
         <div className="mt-1.5">
-          <DocPdfFrame doc={ev.pdfDoc} title={ev.title} en={en} heightClass="h-[52vh]" />
+          <DocPdfFrame doc={pdf} title={source.title} en={en} heightClass="h-[52vh]" />
         </div>
       ) : null}
-    </div>
+    </li>
   );
 }
 
