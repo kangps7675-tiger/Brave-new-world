@@ -19,6 +19,11 @@ type LayerTurnOnCoachProps = {
   blocked?: boolean;
   /** 패널이 닫혀 있으면 토글 타깃을 위해 연다 */
   onEnsureLayerPanelOpen?: () => void;
+  /**
+   * 설명할 레이어가 생겼거나 사라졌을 때. 오버레이 큐가 코치 자리를 잡아 두는 데 쓴다.
+   * `blocked`로 잠시 숨어 있는 동안에도 true다(배너가 닫히면 다시 보여야 하므로).
+   */
+  onActiveChange?: (active: boolean) => void;
 };
 
 /**
@@ -30,11 +35,19 @@ export function LayerTurnOnCoach({
   lang = "ko",
   blocked = false,
   onEnsureLayerPanelOpen,
+  onActiveChange,
 }: LayerTurnOnCoachProps) {
   const prevRef = useRef<LayerPrefs | null>(null);
   const bootstrapped = useRef(false);
   const [payload, setPayload] = useState<LayerOnCoachPayload | null>(null);
   const [targetSelector, setTargetSelector] = useState("#layer-panel-toggle");
+  const active = payload !== null;
+
+  useEffect(() => {
+    onActiveChange?.(active);
+  }, [active, onActiveChange]);
+
+  useEffect(() => () => onActiveChange?.(false), [onActiveChange]);
 
   useEffect(() => {
     if (!bootstrapped.current) {

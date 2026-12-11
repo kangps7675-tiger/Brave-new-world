@@ -55,7 +55,7 @@ describe("overlayBudget", () => {
   });
 
   it("제안형은 세션당 예산만큼만 노출된다", () => {
-    const offers = ["exercise", "maritime", "hotTheater", "ultraLite", "coach"] as const;
+    const offers = ["exercise", "maritime", "hotTheater", "ultraLite", "tourInvite"] as const;
     let shown = 0;
     for (const kind of offers) {
       if (canSpendOverlayBudget(kind)) {
@@ -64,6 +64,36 @@ describe("overlayBudget", () => {
       }
     }
     expect(shown).toBe(OFFER_BUDGET_PER_SESSION);
+  });
+
+  it("마지막 자리를 받은 배너는 다음 렌더에도 자리를 지킨다", () => {
+    markOverlayShown("exercise");
+    markOverlayShown("maritime");
+    expect(canSpendOverlayBudget("tensionCut")).toBe(true);
+    markOverlayShown("tensionCut");
+    // 예산은 다 찼지만, 이미 떠 있는 긴장 컷이 스스로 밀려나면 안 된다
+    expect(canSpendOverlayBudget("tensionCut")).toBe(true);
+    expect(canSpendOverlayBudget("hotTheater")).toBe(false);
+    expect(applyOverlayBudget({ tensionCut: true, hotTheater: true })).toEqual({
+      tensionCut: true,
+      hotTheater: false,
+    });
+  });
+
+  it("사용자가 연 코치는 예산을 쓰지도, 예산에 막히지도 않는다", () => {
+    markOverlayShown("exercise");
+    markOverlayShown("maritime");
+    markOverlayShown("hotTheater");
+    expect(canSpendOverlayBudget("coach")).toBe(true);
+    markOverlayDismissed("coach");
+    expect(canSpendOverlayBudget("coach")).toBe(true);
+  });
+
+  it("코치를 띄워도 제안형 예산은 줄지 않는다", () => {
+    markOverlayShown("coach");
+    markOverlayShown("exercise");
+    markOverlayShown("maritime");
+    expect(canSpendOverlayBudget("hotTheater")).toBe(true);
   });
 
   it("같은 종류를 여러 번 노출해도 예산은 1회만 소모한다", () => {

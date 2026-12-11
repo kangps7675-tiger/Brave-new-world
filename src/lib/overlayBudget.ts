@@ -16,8 +16,9 @@ import type { OverlayBannerKind } from "@/lib/overlayQueue";
  *
  * 1. **긴급형은 예산 없음.** 공습·ADS-B 비상·확전 신호·선물 SPIKE는 언제나 통과한다.
  *    이것들을 아끼려고 제안 배너를 도입한 게 아니다.
- * 2. **제안형은 세션당 3개.** 투어·푸시·Ultra-Lite 권유·훈련·해상·핫지역은
- *    합쳐서 3번까지만 노출된다. 초과분은 조용히 버린다.
+ * 2. **제안형은 세션당 3개.** 투어 초대·순회 소개·Ultra-Lite 권유·훈련·해상·
+ *    긴장 컷·핫지역은 합쳐서 3번까지만 노출된다. 초과분은 조용히 버린다.
+ *    사용자가 직접 연 코치는 예산을 쓰지 않는다.
  * 3. **한 번 무시 = 세션 내 영구 억제.** 기존 `DISMISS_COOLDOWN_MS`는 재등장
  *    쿨다운이라 시간이 지나면 또 나왔다. 사용자가 닫았다는 건 답을 한 것이다.
  *
@@ -32,6 +33,12 @@ const URGENT: ReadonlySet<OverlayBannerKind> = new Set<OverlayBannerKind>([
   "escalation",
   "tickerSpike",
 ]);
+
+/**
+ * 예산에 걸리지 않는 안내 — 사용자가 직접 시작한 코치.
+ * 버튼을 눌러 연 투어가 "오늘 제안을 다 썼다"는 이유로 안 뜨면 고장이다.
+ */
+const NO_BUDGET: ReadonlySet<OverlayBannerKind> = new Set<OverlayBannerKind>(["coach"]);
 
 /** 세션당 허용되는 제안형 배너 총량 */
 export const OFFER_BUDGET_PER_SESSION = 3;
@@ -73,8 +80,11 @@ function readCount(): number {
 
 /** 이 종류를 지금 띄워도 되는가 */
 export function canSpendOverlayBudget(kind: OverlayBannerKind): boolean {
-  if (isUrgentBanner(kind)) return true;
+  if (isUrgentBanner(kind) || NO_BUDGET.has(kind)) return true;
   if (readSet(DISMISSED_KEY).has(kind)) return false;
+  // 이미 자리를 받은 종류는 그대로 둔다. 안 그러면 마지막 한 자리를 쓴 배너가
+  // 다음 렌더에 자기 몫까지 0으로 계산돼 곧바로 사라진다.
+  if (readSet(`${SHOWN_KEY}:kinds`).has(kind)) return true;
   return readCount() < OFFER_BUDGET_PER_SESSION;
 }
 
@@ -83,7 +93,7 @@ export function canSpendOverlayBudget(kind: OverlayBannerKind): boolean {
  * 리렌더로 예산이 갉아먹히면 안 된다.
  */
 export function markOverlayShown(kind: OverlayBannerKind): void {
-  if (isUrgentBanner(kind)) return;
+  if (isUrgentBanner(kind) || NO_BUDGET.has(kind)) return;
   const shownKinds = readSet(`${SHOWN_KEY}:kinds`);
   if (shownKinds.has(kind)) return;
   shownKinds.add(kind);
@@ -98,6 +108,7 @@ export function markOverlayShown(kind: OverlayBannerKind): void {
 /** 사용자가 닫음 → 이 세션에서는 다시 묻지 않는다 */
 export function markOverlayDismissed(kind: OverlayBannerKind): void {
   if (isUrgentBanner(kind)) return; // 긴급은 닫아도 다음 사건에 다시 떠야 한다
+  if (NO_BUDGET.has(kind)) return; // 코치는 사용자가 다시 열 수 있어야 한다
   const dismissed = readSet(DISMISSED_KEY);
   dismissed.add(kind);
   writeSet(DISMISSED_KEY, dismissed);
