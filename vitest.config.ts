@@ -13,6 +13,7 @@ export default defineConfig({
       "workers/cron-ingest/src/emailDeepReportDb.test.ts",
       "workers/cron-ingest/src/emailDeepReportWeekly.test.ts",
       "workers/cron-ingest/src/emailConfirmWelcome.test.ts",
+      "workers/cron-ingest/src/issueCollect.test.ts",
     ],
   },
   resolve: {

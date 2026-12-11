@@ -3,8 +3,10 @@
 /**
  * 웹 전용 심층 보고서 — 화면 오른쪽에서 양피지 편집 지면처럼 열리는 사이드바.
  *
- * 모바일 심층 보고서가 표와 카드로 정리한 사안을, 넓은 화면에서는 샘플 PDF의 차례를 따라
- * 한 편의 글로 읽는다. 위에서 아래로 길게 내려가되, 사안 선택기와 목차 앵커로 길을 잃지 않게 한다.
+ * 기본 지면은 장기 사안(`IssueDossier`)이다. 몇 달~몇 해 이어지는 사안 하나에 쌓인 공식 문서·연구기관 글을
+ * 타임라인으로 읽고, 지난번 이후 바뀐 점·다른 사안과 얽힘·향후 파장 재료를 함께 본다(2026-12-11, 속보 중심에서 바꿈).
+ * 속보 한 건·공식 문서·연구 글을 고르면 예전처럼 그 한 건을 샘플 PDF의 차례를 따라 한 편의 글로 읽는다.
+ * 속보 카드에서 「심층 보고」로 들어오면(initialAnchor) 그 속보 글이 먼저 열린다.
  *
  * 자료
  *  - 본문: `/api/deep-report/brief`(서버 Claude + 캐시). 서버가 없거나 늦으면 같은 근거로
@@ -16,6 +18,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
+import { IssueDossier, lineupIssues, useIssueLineup } from "@/components/globe/IssueDossier";
+import { FIXED_ISSUES } from "@/lib/issues/registry";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { useDeepReportSources } from "@/hooks/useDeepReportSources";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
@@ -293,8 +297,16 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     return first ? { kind: "case", id: first.id } : null;
   });
 
+  /** 장기 사안을 읽는 중이면 그 id. 기본 지면이다. 속보·문서·연구 글을 고르면 null */
+  const [issueId, setIssueId] = useState<string | null>(() => (initialAnchor ? null : (FIXED_ISSUES[0]?.id ?? null)));
+  const lineup = useIssueLineup();
+  const issueOptions = useMemo(() => lineupIssues(lineup), [lineup]);
+
   useEffect(() => {
-    if (initialAnchor) setAnchor(initialAnchor);
+    if (initialAnchor) {
+      setAnchor(initialAnchor);
+      setIssueId(null);
+    }
   }, [initialAnchor]);
 
   useEffect(() => {
@@ -311,7 +323,8 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     verdict: FlashVerdictBundle | null;
     matrix: ClaimMatrix | null;
   } | null>(() => {
-    if (!anchor) return null;
+    // 장기 사안 지면에서는 한 건짜리 보고서를 세우지 않는다(본문 요청도 나가지 않는다)
+    if (issueId || !anchor) return null;
     if (anchor.kind === "case") {
       const row = cases.find((c) => c.item.id === anchor.id) ?? cases[0];
       if (!row) return null;
@@ -335,7 +348,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     const item = research.items.find((r) => r.url === anchor.id) ?? researchRows[0];
     if (!item) return null;
     return { sheet: buildResearchSheet({ item, siblings: [], docs, en }), verdict: null, matrix: null };
-  }, [anchor, cases, docs, analysis, newsPool, research.items, researchRows, docRows, en]);
+  }, [issueId, anchor, cases, docs, analysis, newsPool, research.items, researchRows, docRows, en]);
 
   const input = useMemo(() => {
     if (!built) return null;
@@ -474,16 +487,29 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
         </label>
         <select
           id="deep-report-pick"
-          value={anchor ? `${anchor.kind}:${anchor.id}` : ""}
+          value={issueId ? `issue:${issueId}` : anchor ? `${anchor.kind}:${anchor.id}` : ""}
           onChange={(event) => {
             const [kind, ...rest] = event.target.value.split(":");
             const id = rest.join(":");
-            if (kind === "case" || kind === "doc" || kind === "research") setAnchor({ kind, id });
+            if (kind === "issue") {
+              setIssueId(id);
+              return;
+            }
+            if (kind === "case" || kind === "doc" || kind === "research") {
+              setIssueId(null);
+              setAnchor({ kind, id });
+            }
           }}
           className="min-w-0 flex-1 border bg-transparent px-1.5 py-0.5 text-micro font-semibold"
           style={{ borderColor: RULE, color: INK, background: PAPER }}
         >
-          {entries.length === 0 ? <option value="">{en ? "No matter to read" : "읽을 사안 없음"}</option> : null}
+          <optgroup label={en ? "Long-running issues" : "장기 사안"}>
+            {issueOptions.map((issue) => (
+              <option key={issue.id} value={`issue:${issue.id}`}>
+                {en ? issue.en : issue.ko}
+              </option>
+            ))}
+          </optgroup>
           {(["case", "doc", "research"] as const).map((kind) => {
             const rows = entries.filter((entry) => entry.anchor.kind === kind);
             if (rows.length === 0) return null;
@@ -518,7 +544,9 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
       </div>
 
       <div ref={scroller} className="cv-print-body min-h-0 flex-1 overflow-y-auto px-5 pb-20 pt-4">
-        {!built ? (
+        {issueId ? (
+          <IssueDossier en={en} issueId={issueId} lineup={lineup} />
+        ) : !built ? (
           <p className="py-10 text-center text-meta" style={{ color: MUTED }}>
             {en ? "No report can be opened from this selection." : "이 선택으로 열 수 있는 보고서가 없습니다."}
           </p>

@@ -1557,3 +1557,59 @@ export const droneHourlyLogs = sqliteTable(
 );
 
 export type DroneHourlyLogRow = typeof droneHourlyLogs.$inferSelect;
+
+/**
+ * 장기 사안에 쌓이는 자료(`drizzle/0052_issue_materials.sql`). 추가만 하고 지우지 않는다.
+ * 원본(official_doc_feed 180일, 연구기관 피드 60일)이 지워져도 사안의 기록은 남는다. 적재: `/api/issues/collect`.
+ */
+export const issueMaterials = sqliteTable(
+  "issue_materials",
+  {
+    id: text("id").primaryKey(),
+    issueId: text("issue_id").notNull(),
+    kind: text("kind").notNull(),
+    sourceId: text("source_id").notNull(),
+    source: text("source").notNull(),
+    title: text("title").notNull(),
+    titleKo: text("title_ko").notNull().default(""),
+    url: text("url").notNull(),
+    publishedAt: text("published_at").notNull().default(""),
+    firstSeenAt: text("first_seen_at").notNull(),
+    quote: text("quote").notNull().default(""),
+    docKind: text("doc_kind").notNull().default(""),
+  },
+  (t) => ({
+    issuePubIdx: index("idx_issue_materials_issue_pub").on(t.issueId, t.publishedAt),
+    issueSeenIdx: index("idx_issue_materials_issue_seen").on(t.issueId, t.firstSeenAt),
+  }),
+);
+
+/** 장기 사안 자료 모으기 실행 기록 — 너무 자주 돌지 않게 마지막 실행 시각을 본다 */
+export const issueCollectRuns = sqliteTable("issue_collect_runs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  startedAt: text("started_at").notNull(),
+  officialSeen: integer("official_seen").notNull().default(0),
+  researchSeen: integer("research_seen").notNull().default(0),
+  inserted: integer("inserted").notNull().default(0),
+  error: text("error"),
+});
+
+/**
+ * 장기 사안 짧은 요약(AI) — 사안·언어마다 한 줄. 읽은 자료 묶음(basis_key)이 바뀌어도 6시간 안에는 다시 쓰지 않는다.
+ * sentences는 [{text, refs}] JSON, sources는 읽은 자료 목록 JSON.
+ */
+export const issueSummaries = sqliteTable(
+  "issue_summaries",
+  {
+    issueId: text("issue_id").notNull(),
+    lang: text("lang").notNull(),
+    basisKey: text("basis_key").notNull(),
+    sentences: text("sentences").notNull(),
+    sources: text("sources").notNull(),
+    model: text("model").notNull().default(""),
+    generatedAt: text("generated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.issueId, t.lang] }),
+  }),
+);
