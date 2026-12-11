@@ -12,6 +12,8 @@ import { josa } from "../koreanJosa";
  *  - 보도는 "일어났다"가 아니라 "보도했다"로 쓴다. 공식 문서는 "발행처가 냈다"까지만 말한다.
  *  - 인용문은 기관이 공개한 요약에서 그대로 온 문장만 쓴다(서버가 이미 대조한 것). 본문을 읽은 척하지 않는다.
  *  - 기관이 갈리는지, 어느 쪽이 맞는지는 자료만으로 판단하지 않는다. 문장을 나란히 놓고 한계를 밝힌다.
+ *  - 제목과 요약을 나열하지 않는다. 어떤 자료가 무엇을 말하고 무엇을 말하지 않는지, 어디서 원문을 봐야 하는지 풀어 쓴다.
+ *  - 인용문은 원문 언어로 두고, 그 문장이 이 보고서에서 하는 일과 원문에서 확인할 지점을 앞뒤 문장에 적는다.
  *
  * 이 파일은 순수 함수만 둔다(네트워크·시각·환경 변수 없음). 시간은 부르는 쪽이 넘긴다.
  */
@@ -295,22 +297,54 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   /* ── 1. 무슨 일이 있었나 ───────────────────────────────────── */
   const happened: string[] = [];
   if (news.length > 0) {
-    const lines = news.map((item) => {
+    const days = news.map((item) => item.at).filter(Number.isFinite).sort((a, b) => a - b);
+    const spanKo =
+      days.length > 1 && kstDay(days[0]!).iso !== kstDay(days[days.length - 1]!).iso
+        ? `${kstDay(days[0]!).ko}부터 ${kstDay(days[days.length - 1]!).ko}까지`
+        : days.length > 0
+          ? `${kstDay(days[days.length - 1]!).ko}에`
+          : "";
+    const spanEn =
+      days.length > 1 && kstDay(days[0]!).iso !== kstDay(days[days.length - 1]!).iso
+        ? `between ${kstDay(days[0]!).en} and ${kstDay(days[days.length - 1]!).en}`
+        : days.length > 0
+          ? `on ${kstDay(days[days.length - 1]!).en}`
+          : "";
+    happened.push(
+      ko
+        ? `이번 ${input.windowLabel} ${input.categoryLabel} 분야에서 원문 주소가 확인된 보도는 ${news.length}건입니다.${spanKo ? ` ${spanKo} 나왔고, 아래는 최근 것부터입니다.` : ""} 제목만으로는 무엇을 전했는지 알기 어려워서, 매체가 붙인 요약이 있으면 그 문장을 함께 적었습니다.`
+        : `${news.length} report${news.length === 1 ? "" : "s"} with a working link came in for ${input.categoryLabel} over ${input.windowLabel}${spanEn ? `, dated ${spanEn}` : ""}. They are listed newest first, and the summary each outlet attached is quoted where one exists, because a headline alone rarely says what was reported.`,
+    );
+    const lines = news.map((item, i) => {
       const n = ledger.add({ org: item.source, title: item.title, date: kstDay(item.at).iso, url: item.link, note: ledger.note.news });
-      return ko
-        ? `${josa(item.source, "은/는")} ${kstDay(item.at).ko}에 「${item.title}」이라고 보도했습니다 [${n}].`
-        : `“${item.title}” was reported by ${item.source} on ${kstDay(item.at).en} [${n}].`;
+      const order = i === 0 ? "" : i === 1 ? (ko ? "그 앞서 " : "Before that, ") : ko ? "그보다 앞서 " : "Earlier, ";
+      const summary = (item.summary ?? "").trim();
+      if (ko) {
+        const head = `${order}${kstDay(item.at).ko}에 ${josa(item.source, "이/가")} ${josa(`「${item.title}」`, "을/를")} 전했습니다 [${n}].`;
+        return `${head}${summary ? ` ${item.source}가 붙인 요약은 “${summary}”입니다.` : ""}`;
+      }
+      const head = `${order}${item.source} reported “${item.title}” on ${kstDay(item.at).en} [${n}].`;
+      return `${head}${summary ? ` Its own summary reads: “${summary}”` : ""}`;
     });
     happened.push(joinSentences(lines));
   }
   if (docs.length > 0) {
     const lines = docs.map((doc) => {
       const n = ledger.add({ org: doc.issuer, title: doc.title, date: doc.date.slice(0, 10), url: doc.link, note: ledger.note.doc });
-      return ko
-        ? `${josa(doc.issuer, "은/는")} ${kstDay(doc.date).ko}에 「${doc.title}」이라는 ${josa(kindLabel(doc.kind, lang), "을/를")} 냈습니다 [${n}].`
-        : `${doc.issuer} issued a ${kindLabel(doc.kind, lang)}, “${doc.title}”, on ${doc.date.slice(0, 10)} [${n}].`;
+      const summary = (doc.summary ?? "").trim();
+      if (ko) {
+        const head = `${kstDay(doc.date).ko}에 ${josa(doc.issuer, "이/가")} 「${doc.title}」이라는 ${josa(kindLabel(doc.kind, lang), "을/를")} 냈습니다 [${n}].`;
+        return `${head}${summary ? ` 문서가 밝힌 요지는 “${summary}”입니다.` : ""}`;
+      }
+      const head = `${doc.issuer} issued a ${kindLabel(doc.kind, lang)}, “${doc.title}”, on ${doc.date.slice(0, 10)} [${n}].`;
+      return `${head}${summary ? ` It states: ${summary}` : ""}`;
     });
     happened.push(joinSentences(lines));
+    happened.push(
+      ko
+        ? "정부·국제기구 문서는 당사자가 자기 입장을 적은 글입니다. 무엇을 약속했고 무엇을 주장하는지는 이 문서들로 확인되지만, 약속이 지켜졌는지, 주장이 사실인지는 따로 확인해야 합니다."
+        : "An official document is the issuer writing its own position. It shows what was promised and claimed; whether the promise was kept and the claim is true has to be checked separately.",
+    );
   }
   if (news.length === 0 && docs.length === 0) {
     happened.push(
@@ -321,7 +355,12 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   } else {
     happened.push(
       ko
-        ? "여기 적은 것은 확인된 사실이 아니라 보도와 발표입니다. '일어났다'와 '일어났다고 전했다'를 구분해 읽어야 합니다."
+        ? "여기서 확인한 것은 어떤 보도와 문서가 나왔는지까지입니다. 제목과 요약에는 사건의 경위와 책임 소재가 빠지는 일이 많아, 그 부분은 원문과 후속 보도에서 이어서 봐야 합니다."
+        : "What is confirmed here ends at which reports and documents came out. Headlines and summaries often leave out how an event unfolded and who is responsible, so that part has to be read in the original and in later reporting.",
+    );
+    happened.push(
+      ko
+        ? "적어 둔 것은 보도와 발표이고, 확인된 사실은 아닙니다. '일어났다'와 '일어났다고 전했다'를 구분해 읽어야 합니다."
         : "What is written here is reports and statements, not confirmed fact. “It happened” and “it was reported to have happened” are different sentences.",
     );
   }
@@ -343,8 +382,8 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
     analysis.push(joinSentences(lines));
     analysis.push(
       ko
-        ? "인용문은 기관이 공개한 요약에서 그대로 따왔습니다. 글 전체의 논지는 원문에서 확인해야 합니다."
-        : "The quotations come word for word from summaries the institutes published. The full argument has to be read at the original.",
+        ? "이 문장들이 이 보고서에서 하는 일은, 보도가 전한 내용을 독립 기관이 어떻게 받아들이는지 보여 주는 것입니다. 인용문은 기관이 공개한 요약에서 문장 그대로 따와 원문 언어로 두었습니다. 문장이 무엇을 근거로 하는지와 글 전체의 논지는 아래 출처의 원문에서 이어서 읽어야 합니다."
+        : "These sentences show how independent institutes take up what the reports said. They are quoted word for word from the summaries the institutes published and kept in their original language, so what each sentence rests on, and the argument around it, has to be read at the original below.",
     );
   } else if (research.state === "unavailable") {
     analysis.push(
@@ -386,6 +425,11 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
           : `The quoted pieces are dated between ${kstDay(days[0]!).en} and ${kstDay(days[days.length - 1]!).en}, a ${span}-day spread.`,
       );
     }
+    divergence.push(
+      ko
+        ? "기관이 갈리는지는 같은 질문에 서로 다른 답이 나올 때 드러납니다. 같은 사안을 어느 기관은 확인된 사실로, 다른 기관은 아직 확인되지 않은 주장으로 다루면 그 차이가 곧 쟁점입니다."
+        : "A split shows up when two institutes answer the same question differently. When one treats something as established and another as an unconfirmed claim, that difference is the dispute.",
+    );
     divergence.push(
       ko
         ? "기관들이 남긴 문장은 2번에 그대로 실었습니다. 어느 기관이 무엇을 더 강조하는지, 결론이 어디서 갈리는지는 요약 문장만으로 단정하지 않습니다. 각 기관이 원문에서 붙인 근거를 비교해야 합니다."
@@ -430,6 +474,11 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
     ko
       ? "쟁점은 그 보도가 말한 내용이 사실인지, 문서가 한 약속이 지켜졌는지입니다. 이 보고서는 그 부분을 확인하지 않았습니다."
       : "The dispute is whether what the reports said is true and whether the promises in the documents were kept. This report did not check that.",
+  );
+  agreement.push(
+    ko
+      ? "확인된 것과 주장에 머문 것을 나눠 두는 이유는, 다음 보도가 나왔을 때 무엇이 새로 확인됐는지 알아보기 위해서입니다."
+      : "Confirmed material is kept apart from claims so that, when the next report comes, a reader can see which part actually moved.",
   );
   if (docs.length === 0) {
     agreement.push(ko ? "공식 문서가 없어 당사자 쪽 발표가 비어 있습니다." : "With no official document, the parties' own statements are missing.");
@@ -477,6 +526,20 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
         ? "공식 문서가 비어 있어 당사자 발언을 원문으로 확인하는 일이 먼저입니다."
         : "With the official document slot empty, checking the parties' words in the original comes first.",
     );
+  } else if (news.length > 0) {
+    const newsLatest = Math.max(...news.map((item) => item.at).filter(Number.isFinite));
+    const docLatest = Math.max(
+      ...docs
+        .map((doc) => Date.parse(doc.date.length <= 10 ? `${doc.date}T00:00:00Z` : doc.date))
+        .filter(Number.isFinite),
+    );
+    if (Number.isFinite(newsLatest) && Number.isFinite(docLatest)) {
+      inference.push(
+        ko
+          ? `보도는 ${kstDay(newsLatest).ko}까지, 문서는 ${kstDay(docLatest).ko}까지 나와 있습니다. 문서가 보도보다 뒤에 나왔다면 발표가 보도를 따라간 것으로, 앞섰다면 보도가 발표를 받아 쓴 것으로 읽힙니다. 다만 순서만으로 원인을 가릴 수는 없습니다.`
+          : `The reports run to ${kstDay(newsLatest).en} and the documents to ${kstDay(docLatest).en}. A document issued after the reports reads as a response to them; one issued before reads as material the reports drew on. Order alone does not settle cause.`,
+      );
+    }
   }
   inference.push(
     ko
@@ -500,6 +563,13 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
       ? "자료가 비는 기간이 있습니다. 빠진 자료는 그 일이 없었다는 뜻이 아닙니다."
       : "There are gaps in the material. Missing material does not mean nothing happened.",
   );
+  if (quoteCount > 0) {
+    limits.push(
+      ko
+        ? "인용문은 원문 언어 그대로 두었습니다. 뜻은 아래 출처의 원문에서 마저 읽어야 하고, 이 보고서는 인용문 밖에서만 설명합니다."
+        : "Quotations are kept in their original language. Their meaning has to be read at the original below, and this report explains around them, not inside them.",
+    );
+  }
   limits.push(
     ko
       ? "연구기관 인용문은 피드가 준 요약에서만 따왔습니다. 글 전체를 읽고 고른 문장이 아닙니다."

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleReport, buildEvidence, parseDraft, type Draft, type Evidence } from "./writer";
+import { WRITER_SYSTEM, assembleReport, buildEvidence, buildWriterUser, parseDraft, type Draft, type Evidence } from "./writer";
 import type { Cluster } from "./cluster";
 import type { FeedItem } from "./feed";
 
@@ -54,8 +54,7 @@ describe("심층 보고서 조립", () => {
     expect(parseDraft("{\"title\":1}")).toBeNull();
     expect(parseDraft("죄송합니다")).toBeNull();
   });
-  it("근거 목록은 원문과 일치하는 인용만 담는다", () => {
-    const item: FeedItem = { id: "1", sourceId: "ctp", source: "CTP", title: "t", url: "https://ctp.org/a", at: "2026-12-06T00:00:00Z", excerpt: q1 + " Other text follows here." };
+  it("근거 목록은 원문과 일치하는 인용만 담는다", () => {    const item: FeedItem = { id: "1", sourceId: "ctp", source: "CTP", title: "t", url: "https://ctp.org/a", at: "2026-12-06T00:00:00Z", excerpt: q1 + " Other text follows here." };
     const cluster = {
       members: [{ item, citations: [{ quote: q1, source: "CTP", title: "t", url: item.url, publishedAt: item.at }, { quote: "Made up sentence that is not in the excerpt at all, really.", source: "CTP", title: "t", url: item.url, publishedAt: item.at }] }],
       orgs: 1, regions: [], specialists: 0, anchor: [],
@@ -63,5 +62,15 @@ describe("심층 보고서 조립", () => {
     const e = buildEvidence(cluster);
     expect(e).toHaveLength(1);
     expect(e[0]!.quote).toBe(q1);
+  });
+
+  it("맥락·해설과 인용 풀이를 요구하고, 근거 나열을 금한다", () => {
+    expect(WRITER_SYSTEM).toContain("맥락과 해설");
+    expect(WRITER_SYSTEM).toContain("왜 이 사안이 지금 문제가 되는지");
+    expect(WRITER_SYSTEM).toContain("근거를 하나씩 옮겨 적지 않는다");
+    expect(WRITER_SYSTEM).toContain("인용([[e3]]) 뒤에는 그 문장의 뜻을 바로 다음 문장에서 한국어로 풀어 쓴다");
+    const user = buildWriterUser("전선동향", evidence);
+    expect(user).toContain("쓰는 법:");
+    expect(user).toContain("인용문을 하나씩 나열하지 않는다");
   });
 });
