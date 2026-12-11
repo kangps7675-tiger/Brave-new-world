@@ -47,61 +47,72 @@ export default function IncidentFlatMap({
   dots = dots.filter((d) => Number.isFinite(d.lat) && Number.isFinite(d.lng));
   places = places.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
   return (
-    <Map
-      key={`${lat.toFixed(3)}:${lng.toFixed(3)}`}
-      initialViewState={{ latitude: lat, longitude: lng, zoom }}
-      mapStyle={INTEL_VECTOR_STYLE_URL}
-      minZoom={2}
-      maxZoom={10}
-      scrollZoom={interactive}
-      dragRotate={false}
-      touchZoomRotate={{ around: "center" }}
-      style={{ width: "100%", height: "100%" }}
-      aria-label={ariaLabel}
-    >
-      {dots.map((d) => (
-        <Marker key={d.id} latitude={d.lat} longitude={d.lng} anchor="center">
-          {onDotClick ? (
-            <button
-              type="button"
-              onClick={() => onDotClick(d.id)}
-              aria-label={`${ariaLabel}: ${d.id}`}
-              data-incident-dot={d.id}
-              className="flex h-7 w-7 items-center justify-center rounded-full"
+    <div className="relative h-full w-full">
+      <Map
+        key={`${lat.toFixed(3)}:${lng.toFixed(3)}`}
+        initialViewState={{ latitude: lat, longitude: lng, zoom }}
+        mapStyle={INTEL_VECTOR_STYLE_URL}
+        minZoom={2}
+        maxZoom={10}
+        scrollZoom={interactive}
+        dragRotate={false}
+        touchZoomRotate={{ around: "center" }}
+        style={{ width: "100%", height: "100%" }}
+        attributionControl={false}
+        aria-label={ariaLabel}
+      >
+        {dots.map((d) => (
+          <Marker key={d.id} latitude={d.lat} longitude={d.lng} anchor="center">
+            {onDotClick ? (
+              <button
+                type="button"
+                onClick={() => onDotClick(d.id)}
+                aria-label={`${ariaLabel}: ${d.id}`}
+                data-incident-dot={d.id}
+                className="flex h-7 w-7 items-center justify-center rounded-full"
+              >
+                <span className="block h-2.5 w-2.5 rounded-full bg-red-400/70 ring-1 ring-white/40" />
+              </button>
+            ) : (
+              <span className="block h-2 w-2 rounded-full bg-red-400/45 ring-1 ring-white/30" aria-hidden />
+            )}
+          </Marker>
+        ))}
+        {places.map((p) => (
+          <Marker key={p.id} latitude={p.lat} longitude={p.lng} anchor="top">
+            <span
+              className={`pointer-events-none block max-w-[9rem] truncate rounded-sm bg-black/55 px-1 text-micro leading-4 ${
+                p.kind === "choke" ? "text-cyan-200" : "text-amber-200"
+              }`}
             >
-              <span className="block h-2.5 w-2.5 rounded-full bg-red-400/70 ring-1 ring-white/40" />
-            </button>
-          ) : (
-            <span className="block h-2 w-2 rounded-full bg-red-400/45 ring-1 ring-white/30" aria-hidden />
-          )}
-        </Marker>
-      ))}
-      {places.map((p) => (
-        <Marker key={p.id} latitude={p.lat} longitude={p.lng} anchor="top">
-          <span
-            className={`pointer-events-none block max-w-[9rem] truncate rounded-sm bg-black/55 px-1 text-micro leading-4 ${
-              p.kind === "choke" ? "text-cyan-200" : "text-amber-200"
-            }`}
-          >
-            {p.kind === "choke" ? "⚓ " : "▪ "}
-            {p.name}
+              {p.kind === "choke" ? "⚓ " : "▪ "}
+              {p.name}
+            </span>
+          </Marker>
+        ))}
+        <Marker latitude={lat} longitude={lng} anchor="center">
+          <span className="relative block h-5 w-5" aria-hidden>
+            <span className="absolute inset-0 animate-ping rounded-full bg-red-500/45" />
+            <span className="absolute inset-[5px] rounded-full border-2 border-white bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.9)]" />
           </span>
         </Marker>
-      ))}
-      <Marker latitude={lat} longitude={lng} anchor="center">
-        <span className="relative block h-5 w-5" aria-hidden>
-          <span className="absolute inset-0 animate-ping rounded-full bg-red-500/45" />
-          <span className="absolute inset-[5px] rounded-full border-2 border-white bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.9)]" />
-        </span>
-      </Marker>
-      {callout ? (
-        <Marker latitude={lat} longitude={lng} anchor="bottom" offset={[0, -14]}>
-          <span className="pointer-events-none block max-w-[12rem] rounded-md border border-red-300/50 bg-[#1a0c0c]/92 px-2 py-1 text-micro leading-snug text-red-50 shadow-lg">
-            <span className="block font-semibold">{callout.title}</span>
-            {callout.subtitle ? <span className="block text-micro text-red-200/80">{callout.subtitle}</span> : null}
-          </span>
-        </Marker>
-      ) : null}
-    </Map>
+        {callout ? (
+          <Marker latitude={lat} longitude={lng} anchor="bottom" offset={[0, -14]}>
+            <span className="pointer-events-none block max-w-[12rem] rounded-md border border-red-300/50 bg-[#1a0c0c]/92 px-2 py-1 text-micro leading-snug text-red-50 shadow-lg">
+              <span className="block font-semibold">{callout.title}</span>
+              {callout.subtitle ? <span className="block text-micro text-red-200/80">{callout.subtitle}</span> : null}
+            </span>
+          </Marker>
+        ) : null}
+      </Map>
+      {/*
+        저작자 표시 — 기본 컨트롤을 끄고 한 줄로 줄인다.
+        좁은 지도(도크 안 미니맵·사건 카드)에서는 기본 바가 지도 아래쪽을 통째로 덮었다.
+        라이선스상 글자는 그대로 두고, 지도 조작을 가로막지 않게 누를 수 없는 라벨로만 띄운다.
+      */}
+      <span className="pointer-events-none absolute bottom-0 right-0 z-10 flex items-center gap-1 rounded-tl-sm bg-black/55 px-1 py-0.5 text-micro leading-none text-white/65">
+        © OpenFreeMap · OSM · OpenMapTiles
+      </span>
+    </div>
   );
 }

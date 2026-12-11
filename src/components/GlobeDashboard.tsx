@@ -7049,7 +7049,7 @@ export function GlobeDashboard({
             entries={[
               {
                 id: "stack",
-                label: labelLanguage === "en" ? "Ships" : "선박 사건",
+                label: labelLanguage === "en" ? "Ships" : "선박",
                 title:
                   labelLanguage === "en"
                     ? `Vessel incidents · ${incidentStackItems.length}`
@@ -7094,7 +7094,7 @@ export function GlobeDashboard({
               },
               {
                 id: "trend",
-                label: labelLanguage === "en" ? "Trends" : "충돌 추세",
+                label: labelLanguage === "en" ? "Trends" : "충돌",
                 title:
                   labelLanguage === "en"
                     ? "Conflict trends · coverage, monthly casualties, drones"
@@ -7103,7 +7103,7 @@ export function GlobeDashboard({
               },
               {
                 id: "land",
-                label: labelLanguage === "en" ? "Ground" : "육상 활동",
+                label: labelLanguage === "en" ? "Ground" : "육상",
                 title:
                   labelLanguage === "en"
                     ? "Ground military activity · six continents by country"
@@ -7140,7 +7140,7 @@ export function GlobeDashboard({
                 : [
                     {
                       id: "sea",
-                      label: labelLanguage === "en" ? "Sea check" : "해역 판단",
+                      label: labelLanguage === "en" ? "Sea" : "해역",
                       title:
                         labelLanguage === "en"
                           ? "Is this sea passable now?"
@@ -7188,7 +7188,7 @@ export function GlobeDashboard({
                 ? [
                     {
                       id: "front",
-                      label: labelLanguage === "en" ? "Front news" : "전선 속보",
+                      label: labelLanguage === "en" ? "Front" : "전선",
                       title: labelLanguage === "en" ? "Front-line feed" : "전선 속보 피드",
                       count: feedCounts.front ?? 0,
                       content: (

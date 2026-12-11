@@ -10,6 +10,7 @@ import { classifyRegionalPosture, type RegionalPosture } from "@/lib/liveuamap/r
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import { useTr } from "@/hooks/useTr";
+import { DESK_COLUMN_WIDTH } from "@/components/globe/desk/DeskPanel";
 import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { ShipIncidentCard } from "@/components/globe/ShipIncidentCard";
@@ -158,7 +159,7 @@ export function EventDock({ lang, shipItems, liveuaEvents, onGoToLocation, onFoc
   return (
     <section
       className={`pointer-events-auto flex flex-col overflow-hidden rounded-md border border-[#6b4a22]/50 bg-[#f3e6c8] text-[#2a1c0a] shadow-lg ${
-        compact ? "max-h-[55dvh] w-full overflow-y-auto" : "w-[min(20rem,84vw)]"
+        compact ? "max-h-[55dvh] w-full overflow-y-auto" : `${DESK_COLUMN_WIDTH} self-end`
       }`}
       aria-label={en ? "Event detail" : "사건 상세"}
       data-event-dock
