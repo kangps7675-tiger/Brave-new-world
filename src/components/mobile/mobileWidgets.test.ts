@@ -39,11 +39,11 @@ describe("모바일 위젯 렌더 스모크", () => {
     // 확인 상태를 푸는 해설 힌트 — 카드가 들고 온 매체 수만 말한다
     expect(html).toContain("왜 이 상태인가요?");
     expect(html).toContain("서로 다른 매체 2곳이 같은 일을 따로 보도했어요.");
-    // 진도 줄과 브리핑 확인 버튼
-    expect(html).toContain("data-mobile-today-progress");
-    expect(html).toContain("오늘 핵심 1장 중 0장 읽음");
-    expect(html).toContain("data-mobile-today-learn");
-    expect(html).toContain("브리핑 확인");
+    // 근거 상태 — 세 장을 상태별로 세고, 카드마다 매체·문서 수를 적는다
+    expect(html).toContain("data-mobile-today-evidence");
+    expect(html).toContain("확인됨 · 매체 2곳 · 정부 문서 1건");
+    expect(html).not.toContain("읽음");
+    expect(html).not.toContain("브리핑 확인");
   });
 
   it("오늘 3장 — 영어로도 같은 자리에 같은 설명이 붙는다", () => {
@@ -61,8 +61,8 @@ describe("모바일 위젯 렌더 스모크", () => {
     );
     expect(html).toContain("Why this status?");
     expect(html).toContain("2 different outlets each reported it.");
-    expect(html).toContain("0 of 1 cards read today");
-    expect(html).toContain("Mark checked");
+    expect(html).toContain("Confirmed · 2 outlets · 1 gov document");
+    expect(html).not.toContain("cards read today");
   });
 
   it("탭 배지", () => {
