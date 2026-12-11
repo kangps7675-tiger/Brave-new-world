@@ -284,6 +284,9 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     return out;
   }, [cases, docRows, researchRows, en]);
 
+  /** 접어 둔 장 — 기본은 펼침. 인쇄에서는 접힌 장도 그대로 나온다(print:block) */
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
   const [anchor, setAnchor] = useState<DeepAnchor | null>(() => {
     if (initialAnchor) return initialAnchor;
     const first = items[0];
@@ -435,6 +438,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
   }, []);
 
   const scrollToSection = useCallback((id: string) => {
+    setCollapsed((cur) => (cur[id] ? { ...cur, [id]: false } : cur));
     const el = document.getElementById(`deep-sec-${id}`);
     if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
   }, []);
@@ -525,7 +529,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
               <p className="font-mono text-micro uppercase tracking-[0.16em]" style={{ color: FAINT }}>
                 {built.sheet.kicker}
               </p>
-              <h1 className="mt-1.5 font-serif text-[1.45rem] font-bold leading-[1.25]" style={{ color: INK }}>
+              <h1 className="mt-1.5 font-parchment text-[1.45rem] font-bold leading-[1.25]" style={{ color: INK }}>
                 {title}
               </h1>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro" style={{ color: MUTED }}>
@@ -543,7 +547,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                 </p>
               ) : null}
               {body ? (
-                <p className="mt-2 border-l-2 pl-3 font-serif text-[0.98rem] leading-relaxed" style={{ borderColor: "#C8B995", color: INK }}>
+                <p className="mt-2 border-l-2 pl-3 font-parchment text-[0.98rem] leading-relaxed" style={{ borderColor: "#C8B995", color: INK }}>
                   {body.thesis}
                 </p>
               ) : null}
@@ -627,33 +631,41 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
             {body
               ? body.sections.map((section, index) => (
                   <section key={section.id} id={`deep-sec-${section.id}`} className="mt-6 scroll-mt-4">
-                    <SectionHead n={index + 1} label={SECTION_LABEL(section.id, en)} />
-                    {section.paragraphs.map((para, i) => (
-                      <CitedParagraph key={`${section.id}-${i}`} text={para} onJump={jumpTo} />
-                    ))}
+                    <SectionHead
+                      n={index + 1}
+                      label={SECTION_LABEL(section.id, en)}
+                      collapsed={Boolean(collapsed[section.id])}
+                      onToggle={() => setCollapsed((cur) => ({ ...cur, [section.id]: !cur[section.id] }))}
+                      en={en}
+                    />
+                    <div className={collapsed[section.id] ? "hidden print:block" : ""}>
+                      {section.paragraphs.map((para, i) => (
+                        <CitedParagraph key={`${section.id}-${i}`} text={para} onJump={jumpTo} />
+                      ))}
 
-                    {section.id === "what" ? (
-                      <PhotoBlock en={en} satellite={satellite} photos={photos} />
-                    ) : null}
+                      {section.id === "what" ? (
+                        <PhotoBlock en={en} satellite={satellite} photos={photos} />
+                      ) : null}
 
-                    {section.id === "independent" ? (
-                      <TrendBlock en={en} target={trendTarget} series={trendSeries} />
-                    ) : null}
+                      {section.id === "independent" ? (
+                        <TrendBlock en={en} target={trendTarget} series={trendSeries} />
+                      ) : null}
 
-                    {section.id === "divide" ? <SignalBlock en={en} bars={bars} /> : null}
+                      {section.id === "divide" ? <SignalBlock en={en} bars={bars} /> : null}
 
-                    {section.id === "analysis" && body.watch.length > 0 ? (
-                      <div className="mt-3 border px-3 py-2" style={{ borderColor: RULE, background: PAPER_HEAD }}>
-                        <p className="text-micro font-semibold" style={{ color: INK }}>
-                          {en ? "Signals to check next" : "앞으로 확인할 신호"}
-                        </p>
-                        <ol className="mt-1 list-decimal space-y-1 pl-4 text-meta leading-relaxed" style={{ color: BODY }}>
-                          {body.watch.map((row, i) => (
-                            <li key={`w-${i}`}>{row}</li>
-                          ))}
-                        </ol>
-                      </div>
-                    ) : null}
+                      {section.id === "analysis" && body.watch.length > 0 ? (
+                        <div className="mt-3 border px-3 py-2" style={{ borderColor: RULE, background: PAPER_HEAD }}>
+                          <p className="text-micro font-semibold" style={{ color: INK }}>
+                            {en ? "Signals to check next" : "앞으로 확인할 신호"}
+                          </p>
+                          <ol className="mt-1 list-decimal space-y-1 pl-4 text-meta leading-relaxed" style={{ color: BODY }}>
+                            {body.watch.map((row, i) => (
+                              <li key={`w-${i}`}>{row}</li>
+                            ))}
+                          </ol>
+                        </div>
+                      ) : null}
+                    </div>
                   </section>
                 ))
               : null}
@@ -707,23 +719,48 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
 
 /* ── 조각 ───────────────────────────────────────────────────── */
 
-function SectionHead({ n, label }: { n?: number; label: string }) {
+function SectionHead({
+  n,
+  label,
+  collapsed,
+  onToggle,
+  en,
+}: {
+  n?: number;
+  label: string;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  en?: boolean;
+}) {
   return (
-    <h2 className="flex items-baseline gap-2 border-b pb-1 font-serif text-[1.02rem] font-bold" style={{ borderColor: RULE, color: INK }}>
-      {n ? (
-        <span className="font-mono text-micro" style={{ color: ACCENT }}>
-          {n}
-        </span>
+    <div className="flex items-baseline gap-2 border-b pb-1" style={{ borderColor: RULE }}>
+      <h2 className="flex flex-1 items-baseline gap-2 font-parchment text-[1.02rem] font-bold" style={{ color: INK }}>
+        {n ? (
+          <span className="font-mono text-micro" style={{ color: ACCENT }}>
+            {n}
+          </span>
+        ) : null}
+        <span>{label}</span>
+      </h2>
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          className="cv-print-hide shrink-0 text-micro underline decoration-1 underline-offset-2"
+          style={{ color: MUTED }}
+        >
+          {collapsed ? (en ? "Open" : "펼치기") : en ? "Fold" : "접기"}
+        </button>
       ) : null}
-      <span>{label}</span>
-    </h2>
+    </div>
   );
 }
 
 function CitedParagraph({ text, onJump }: { text: string; onJump: (n: number) => void }) {
   const parts = text.split(/(\[\d{1,2}\])/g);
   return (
-    <p className="mt-2.5 font-serif text-[0.97rem] leading-[1.75]" style={{ color: BODY }}>
+    <p className="mt-2.5 font-parchment text-[0.97rem] leading-[1.75]" style={{ color: BODY }}>
       {parts.map((part, i) => {
         const match = /^\[(\d{1,2})\]$/.exec(part);
         if (!match) return <span key={i}>{part}</span>;
@@ -998,7 +1035,7 @@ function SourceRow({ source, en, pdfDoc }: { source: WebBriefSource; en: boolean
         <span style={{ color: FAINT }}>{en ? "no original link" : "원문 없음"}</span>
       )}
       {source.quote ? (
-        <span className="mt-0.5 block border-l-2 pl-2 font-serif" style={{ borderColor: "#C8B995", color: MUTED }}>
+        <span className="mt-0.5 block border-l-2 pl-2 font-parchment" style={{ borderColor: "#C8B995", color: MUTED }}>
           “{source.quote}”
         </span>
       ) : null}
