@@ -170,12 +170,12 @@ export function LeadershipDirectory() {
     if (!selected || !LEADERS.some((l) => l.id === selected) || latestById[selected]) return;
     const id = selected;
     setLatestById((prev) => ({ ...prev, [id]: { state: "loading", statement: null, activity: null } }));
-    fetch(`/api/leadership-latest?id=${encodeURIComponent(id)}`, { cache: "no-store" })
+    fetch(`/api/leadership-latest?id=${encodeURIComponent(id)}&lang=${lang}`, { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<LatestState>) : Promise.reject(new Error(String(r.status)))))
       .then((value) => setLatestById((prev) => ({ ...prev, [id]: value })))
       // 못 받은 결과는 남기지 않아 칸을 다시 열면 다시 시도한다
       .catch(() => setLatestById((prev) => ({ ...prev, [id]: { state: "failed", statement: null, activity: null } })));
-  }, [selected, latestById]);
+  }, [selected, latestById, lang]);
 
   /**
    * `?leader=trump` — 하단 뉴스 창의 인물 뱃지와 인사 교체 줄이 이 주소로 들어온다.

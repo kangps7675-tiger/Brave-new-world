@@ -111,6 +111,34 @@ describe("한국 정치인과 중국 정부 인사 구별", () => {
   });
 });
 
+describe("남이 이 사람을 두고 쓴 기사 거르기", () => {
+  it("제3자 해설·질문·비평 제목은 그 사람의 발언이 아니다", () => {
+    // 2026-12-11 운영에서 실제로 잡혔던 오판들
+    expect(
+      classifyHeadline("Harry Enten Reveals How Donald Trump Just ‘Made History’ In The Worst Possible Way", trump),
+    ).toBeNull();
+    expect(classifyHeadline("What did Marco Rubio say about a potential 2028 presidential run?", rubio)).toBeNull();
+    expect(
+      classifyHeadline("Fact Check: FAKE Video Shows Marco Rubio Saying Family Were Denied Visas -- Parody Account Posted It", rubio),
+    ).toBeNull();
+    expect(classifyHeadline("Jimmy Kimmel Congratulates Trump on ‘Another Pretend Award’", trump)).toBeNull();
+    expect(classifyHeadline("Trump-Backed College Sports Bill Hits a Wall in the House", trump)).toBeNull();
+  });
+
+  it("회담의 상대나 회담 전 배경으로 나온 이름은 그 사람 동향이 아니다", () => {
+    expect(classifyHeadline("시진핑 또 미국 간다, G20 정상회의 계기 트럼프와 회담", trump)).toBeNull();
+    expect(classifyHeadline("[G20정상회의 D-3]\"日다카이치, 미중회담 전 트럼프와 접촉 모색\"", trump)).toBeNull();
+  });
+
+  it("그 사람이 주어인 실제 발언은 그대로 받는다", () => {
+    expect(classifyHeadline("Trump says he spoke to Xi about killing of Chinese immigrant chef", trump)).toBe("statement");
+    expect(classifyHeadline("Rubio rules out Iran uranium enrichment and reaffirms defense commitment", rubio)).toBe("statement");
+    expect(
+      classifyHeadline("Trump blames Fed for steep stock market sell-off, calls Fed interest rate policy 'insane'", trump),
+    ).toBe("statement");
+  });
+});
+
 describe("동명이인 연예인·선수와 구별", () => {
   const cho = LEADERS.find((l) => l.id === "cho")!;
   const idx = buildLeaderIndex(LEADERS);
