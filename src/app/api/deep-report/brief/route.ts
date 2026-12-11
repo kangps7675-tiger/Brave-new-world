@@ -99,6 +99,8 @@ export async function POST(request: NextRequest) {
 
   const sources = webBriefSourcesOf(input);
   const fallback = (reason: string, status = 200) => {
+    // 규칙 글로 돌아간 까닭을 남긴다. 화면엔 「규칙으로 세운 글」이라고만 보여서, 로그 없이는 원인을 가를 수 없다
+    console.warn(JSON.stringify({ route: "/api/deep-report/brief", level: "warn", message: "fallback", reason, anchorKind: input.anchorKind, sources: sources.length }));
     const brief: WebBrief = {
       ...fallbackWebBrief(input, sources),
       sources,
@@ -125,8 +127,17 @@ export async function POST(request: NextRequest) {
   const system = buildWebBriefSystem(input.lang);
   const user = buildWebBriefUser(input, sources);
   let lastReason = "invalid-response";
+  /** 규칙을 어긴 문장만 빼고 쓸 수 있었던 응답. 다시 써도 더 나아지지 않으면 이것을 쓴다 */
+  let usable: { brief: WebBrief; model?: string; dropped: string } | null = null;
 
+  // 두 번 다 오래 걸리면 maxDuration(120초)을 넘겨 응답이 아예 끊긴다. 남은 시간 안에서만 다시 쓴다
+  const started = Date.now();
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const left = 110_000 - (Date.now() - started);
+    if (attempt > 0 && left < 40_000) {
+      lastReason = `${lastReason}+no-time`;
+      break;
+    }
     const feedback =
       attempt === 0
         ? ""
@@ -138,8 +149,8 @@ export async function POST(request: NextRequest) {
       system,
       user: user + feedback,
       model: getAnthropicModel(),
-      maxTokens: 3600,
-      timeoutMs: 90_000,
+      maxTokens: 6000,
+      timeoutMs: Math.min(90_000, left),
     });
     if (!result.ok) {
       lastReason = result.rateLimited
@@ -149,10 +160,9 @@ export async function POST(request: NextRequest) {
           : "upstream-error";
       break;
     }
-    const parsed = parseWebBriefResponse(result.text, sources);
-    if (!parsed) continue;
-    if (parsed.issues.length > 0) {
-      lastReason = "response-issues";
+    const parsed = parseWebBriefResponse(result.text, sources, input.lang);
+    if (!parsed) {
+      lastReason = "invalid-response";
       continue;
     }
     const brief: WebBrief = {
@@ -162,9 +172,21 @@ export async function POST(request: NextRequest) {
       generatedAt: new Date().toISOString(),
       quotedSources: sources.filter((s) => s.quote).length,
     };
+    if (parsed.issues.length > 0) {
+      // 어긴 문장은 이미 빠졌다. 한 번 더 써 보고, 그래도 안 되면 뺀 글을 쓴다
+      const dropped = [...new Set(parsed.issues.map((row) => row.split(":")[0]))].join(",");
+      lastReason = `response-issues:${dropped}`;
+      if (!usable) usable = { brief, model: result.model, dropped };
+      continue;
+    }
     writeCache(key, brief);
     return noStore({ ok: true, source: "claude", brief, sources, model: result.model });
   }
 
+  if (usable) {
+    console.warn(JSON.stringify({ route: "/api/deep-report/brief", level: "warn", message: "dropped-sentences", dropped: usable.dropped, anchorKind: input.anchorKind }));
+    writeCache(key, usable.brief);
+    return noStore({ ok: true, source: "claude", brief: usable.brief, sources, model: usable.model });
+  }
   return fallback(lastReason);
 }

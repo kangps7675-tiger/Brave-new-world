@@ -13,6 +13,9 @@
  *   6. 이 보고서의 한계
  *   출처 목록
  *
+ * 장기 사안(`anchorKind: "issue"`)도 같은 차례로 쓴다. 속보 한 건 대신 몇 달~몇 해 쌓인 공식 문서·연구기관 글이
+ * 근거가 되고, 교차 판정 대신 쌓인 자료를 센 문장(`facts`)을 넘긴다.
+ *
  * 원칙
  *  - 인용은 서버가 이미 확인한 문장만 쓴다. 모델은 인용문을 직접 쓰지 못하고 `{{q:3}}`
  *    표지만 쓴다. 조립 단계에서 그 표지를 원문 문장으로 바꾼다.
@@ -21,6 +24,7 @@
  *  - 이 파일은 순수 함수만 둔다(네트워크·React 없음).
  */
 
+import { hasBatchim, josa } from "@/lib/koreanJosa";
 import { scrubAiTells } from "@/lib/officialDocs/docBrief";
 
 export type WebBriefLang = "ko" | "en";
@@ -51,11 +55,13 @@ export type WebBriefSource = {
   quote: string | null;
   /** 인용 문장을 본문까지 확인했는가. 요약(RSS)에서만 뽑았으면 false */
   bodySeen: boolean;
+  /** 발행처·피드가 붙인 요약(보도·공식 문서). 모델과 규칙 글이 「무슨 일이 있었나」를 채울 때 읽는다 */
+  summary?: string | null;
 };
 
 export type WebBriefInput = {
   lang: WebBriefLang;
-  anchorKind: "case" | "doc" | "research";
+  anchorKind: "case" | "doc" | "research" | "issue";
   title: string;
   /** 장소·발행처 같은 한 줄 */
   place: string;
@@ -85,6 +91,8 @@ export type WebBriefInput = {
   gaps: string[];
   /** 앞으로 확인할 신호 */
   checks: string[];
+  /** 장기 사안: 쌓인 자료를 센 문장(흐름·발행처·다른 사안과 얽힘). 예측이 아니다 */
+  facts?: string[];
 };
 
 export type WebBriefBody = {
@@ -116,6 +124,9 @@ const MAX_LIMIT = 300;
 const MAX_WATCH = 240;
 const MAX_GAP = 300;
 const MAX_BULLETS = 8;
+const MAX_FACT = 400;
+const MAX_FACTS = 8;
+const MAX_SOURCE_SUMMARY = 400;
 export const MAX_SOURCES = 14;
 
 function clean(value: unknown, max: number): string {
@@ -156,6 +167,7 @@ export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
       url: hasUrl(article.url) ? article.url : null,
       quote: null,
       bodySeen: false,
+      summary: clean(article.summary, MAX_SOURCE_SUMMARY) || null,
     });
   }
   for (const doc of input.officialDocs) {
@@ -167,6 +179,7 @@ export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
       url: hasUrl(doc.url) ? doc.url : null,
       quote: null,
       bodySeen: false,
+      summary: clean(doc.summary, MAX_SOURCE_SUMMARY) || null,
     });
   }
   for (const item of input.researchItems) {
@@ -254,8 +267,35 @@ export function buildWebBriefUser(input: WebBriefInput, sources: readonly WebBri
     if (s.quote) {
       return `[${s.n}] ${s.org} · ${kind} · ${s.date} · ${en ? "quote verified" : "인용 확인"} 「${s.title}」\n    ${s.quote}${s.url ? `\n    ${s.url}` : ""}`;
     }
-    return `[${s.n}] ${s.org} · ${kind} · ${s.date} · ${en ? "title only" : "제목만 확인"} 「${s.title}」${s.url ? `\n    ${s.url}` : ""}`;
+    const summary = s.summary ? `\n    ${en ? "Summary from the issuer or feed" : "발행처·피드 요약"}: ${s.summary}` : "";
+    return `[${s.n}] ${s.org} · ${kind} · ${s.date} · ${en ? "title only" : "제목만 확인"} 「${s.title}」${summary}${s.url ? `\n    ${s.url}` : ""}`;
   });
+
+  const facts = (input.facts ?? []).map((row) => clean(row, MAX_FACT)).filter(Boolean).slice(0, MAX_FACTS);
+  if (input.anchorKind === "issue") {
+    const issueHead = en
+      ? [
+          `Long-running issue: ${input.title}`,
+          `Scope: ${input.place || "unknown"} · Material period: ${input.dateLabel || "unknown"}`,
+          "This is not a single event. It is an issue that has run for months or years. Write where it stands now and how the recent material moves it, not the story of one incident.",
+          '- "What happened": what the recent official documents and research pieces show has happened lately, in date order, kept apart from what a party only claims.',
+          '- "Where institutions part ways" and "consensus": compare how the research groups read the same issue. If they do not disagree in this material, say so.',
+          '- "Our reading": the inference about where the issue is heading, from this material only, stated as an inference.',
+          "Counted facts (these are counts of the material we hold, not findings):",
+          ...facts.map((row) => `- ${row}`),
+        ]
+      : [
+          `장기 사안: ${input.title}`,
+          `범위: ${input.place || "미상"} · 자료 기간: ${input.dateLabel || "미상"}`,
+          "사건 한 건이 아니라 몇 달~몇 해 이어지는 사안이다. 사건 하나의 경위가 아니라, 이 사안이 지금 어디에 와 있고 최근 자료가 그 흐름을 어떻게 움직였는지를 쓴다.",
+          "- 「무슨 일이 있었나」: 최근 공식 문서와 연구기관 글이 보여 주는 최근 일을 날짜 순서로 쓰고, 당사자가 주장만 한 것과 나눈다.",
+          "- 「기관들이 갈리는 곳」과 「합의와 쟁점」: 연구기관들이 같은 사안을 어떻게 다르게 읽는지 견준다. 이 자료에서 갈리지 않으면 그렇다고 쓴다.",
+          "- 「이 보고서를 쓴 쪽의 분석」: 이 자료만으로 사안이 어디로 가는지 추론하고, 추론이라고 밝힌다.",
+          "센 것(쌓인 자료를 센 값이고 판정이 아니다):",
+          ...facts.map((row) => `- ${row}`),
+        ];
+    return `${issueHead.join("\n")}\n\n${en ? "Sources you may use" : "쓸 수 있는 근거"}:\n${lines.join("\n")}\n`;
+  }
 
   const head = en
     ? [
@@ -304,7 +344,9 @@ function unverifiedQuotes(text: string, sources: readonly WebBriefSource[]): str
     const inner = m[1]!;
     const english = /[A-Za-z]/.test(inner) && wordCount(inner) >= 8;
     if (!english && inner.trim().length < 15) continue;
-    if (!sources.some((s) => s.quote && s.quote.includes(inner))) found.push(inner);
+    // 확인된 원문 문장이거나, 근거 글의 제목을 그대로 옮긴 경우만 통과한다(제목도 그 글이 쓴 말이다)
+    const verified = sources.some((s) => (s.quote && s.quote.includes(inner)) || (s.title && s.title.includes(inner.trim())) || (s.summary && s.summary.includes(inner.trim())));
+    if (!verified) found.push(inner);
   }
   return found;
 }
@@ -344,32 +386,69 @@ export function assembleWebBriefText(
   return { text: text.replace(/\s{2,}/g, " ").trim(), issues };
 }
 
+/** 문장 끝(마침표 뒤, 번호표가 붙어 있으면 그 뒤)에서 자른다 */
+const SENTENCE_END = /(?<=[.!?。](?:\[\[\d{1,2}\]\])*)\s+/;
+
+function plainOf(row: string): string {
+  return scrubAiTells(row)
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/^#{1,4}\s+/gm, "");
+}
+
+/**
+ * 문장마다 번호표·인용 표지를 조립하고, 규칙을 어긴 문장만 뺀다.
+ * 없는 번호를 단 문장, 근거 없는 인용 표지, 확인되지 않은 직접 인용이 든 문장은 지어냈을 수 있어 통째로 뺀다.
+ * 예전에는 한 문장 때문에 글 전체를 버려, 화면이 규칙 글로 떨어지는 일이 잦았다.
+ */
+function keptSentences(raw: string, sources: readonly WebBriefSource[]): { text: string; issues: string[] } {
+  const kept: string[] = [];
+  const issues: string[] = [];
+  for (const sentence of raw.split(SENTENCE_END)) {
+    if (!sentence.trim()) continue;
+    const assembled = assembleWebBriefText(sentence, sources);
+    if (assembled.issues.length > 0) {
+      issues.push(...assembled.issues);
+      continue;
+    }
+    if (unverifiedQuotes(assembled.text, sources).length > 0) {
+      issues.push("unverified-quote");
+      continue;
+    }
+    kept.push(assembled.text);
+  }
+  return { text: kept.join(" ").trim(), issues };
+}
+
 function paragraphsOf(value: unknown, sources: readonly WebBriefSource[]): { paragraphs: string[]; issues: string[] } {
   if (!Array.isArray(value)) return { paragraphs: [], issues: ["missing-section"] };
   const paragraphs: string[] = [];
   const issues: string[] = [];
   for (const row of value.slice(0, 6)) {
     if (typeof row !== "string") continue;
-    const plain = scrubAiTells(row)
-      .replace(/\*\*(.+?)\*\*/g, "$1")
-      .replace(/__([^_]+)__/g, "$1")
-      .replace(/^#{1,4}\s+/gm, "");
-    const assembled = assembleWebBriefText(plain, sources);
-    issues.push(...assembled.issues);
-    if (assembled.text.length < 8) continue;
-    if (unverifiedQuotes(assembled.text, sources).length > 0) issues.push("unverified-quote");
-    paragraphs.push(assembled.text.slice(0, MAX_PARAGRAPH));
+    const built = keptSentences(plainOf(row), sources);
+    issues.push(...built.issues);
+    if (built.text.length < 8) continue;
+    paragraphs.push(built.text.slice(0, MAX_PARAGRAPH));
   }
   return { paragraphs, issues };
 }
 
+function fillTo<T>(rows: T[], n: number, filler: T): T[] {
+  const out = rows.slice(0, n);
+  while (out.length < n) out.push(filler);
+  return out;
+}
+
 /**
- * 모델이 준 JSON을 화면 모양으로 다듬는다. 다섯 장이 다 서지 않으면 null이다.
+ * 모델이 준 JSON을 화면 모양으로 다듬는다.
+ * 규칙을 어긴 문장은 빼고 `issues`에 남긴다. 다섯 장 가운데 하나라도 비거나 요약이 너무 짧으면 null이다.
  * 여기서 null이면 라우트가 폴백으로 돌아간다 — 빈 칸을 남기지 않는다.
  */
 export function parseWebBriefResponse(
   text: string,
   sources: readonly WebBriefSource[],
+  lang: WebBriefLang = "ko",
 ): { brief: WebBriefBody; issues: string[] } | null {
   const body = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
   const start = body.indexOf("{");
@@ -383,15 +462,14 @@ export function parseWebBriefResponse(
   }
 
   const issues: string[] = [];
-  const thesisRaw = clean(scrubAiTells(typeof raw.thesis === "string" ? raw.thesis : ""), MAX_THESIS);
-  const summaryRaw = clean(scrubAiTells(typeof raw.summary === "string" ? raw.summary : ""), MAX_SUMMARY);
+  const thesisRaw = clean(plainOf(typeof raw.thesis === "string" ? raw.thesis : ""), MAX_THESIS);
+  const summaryRaw = clean(plainOf(typeof raw.summary === "string" ? raw.summary : ""), MAX_SUMMARY);
   if (!thesisRaw || !summaryRaw) return null;
 
-  const thesis = assembleWebBriefText(thesisRaw, sources);
-  const summary = assembleWebBriefText(summaryRaw, sources);
+  const thesis = keptSentences(thesisRaw, sources);
+  const summary = keptSentences(summaryRaw, sources);
   issues.push(...thesis.issues, ...summary.issues);
-  if (unverifiedQuotes(summary.text, sources).length > 0) issues.push("unverified-quote");
-  if (summary.text.length < 40) return null;
+  if (!thesis.text || summary.text.length < 40) return null;
 
   const rawSections = (raw.sections ?? {}) as Record<string, unknown>;
   const sections: { id: WebBriefSectionId; paragraphs: string[] }[] = [];
@@ -402,21 +480,32 @@ export function parseWebBriefResponse(
     sections.push({ id: def.id, paragraphs: built.paragraphs });
   }
 
-  const watch = Array.isArray(raw.watch)
-    ? raw.watch
-        .map((row) => clean(scrubAiTells(typeof row === "string" ? row : ""), MAX_WATCH))
-        .filter(Boolean)
-        .slice(0, 4)
+  const en = lang === "en";
+  const watchRows = Array.isArray(raw.watch)
+    ? raw.watch.map((row) => clean(scrubAiTells(typeof row === "string" ? row : ""), MAX_WATCH)).filter(Boolean)
     : [];
-  if (watch.length !== 3) return null;
+  if (watchRows.length < 2) return null;
+  const watch = fillTo(
+    watchRows,
+    3,
+    en ? "A later independent report on this matter, from a source not listed here." : "여기 없는 출처에서 이 사안을 다룬 독립 보도가 나오는지.",
+  );
 
-  const limits = Array.isArray(raw.limits)
+  const limitRows = Array.isArray(raw.limits)
     ? raw.limits
         .map((row) => clean(scrubAiTells(typeof row === "string" ? row : ""), MAX_LIMIT))
         .filter(Boolean)
         .slice(0, MAX_BULLETS)
     : [];
-  if (limits.length < 2) return null;
+  const limits =
+    limitRows.length >= 2
+      ? limitRows
+      : [
+          ...limitRows,
+          en
+            ? "Only headlines, summaries and verified quotes were read, so a nuance inside a full text may be missing."
+            : "제목·요약과 확인된 인용문만 봤습니다. 원문 전체를 대조하지 않아, 본문 안의 뉘앙스는 빠져 있을 수 있습니다.",
+        ];
 
   return {
     brief: {
@@ -445,102 +534,162 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   const research = byKind("research");
   const quoted = research.filter((s) => s.quote);
 
+  const issue = input.anchorKind === "issue";
+  const facts = (input.facts ?? []).map((row) => clean(row, MAX_FACT)).filter(Boolean);
+
+  const summaryOf = (s: WebBriefSource) => {
+    const text = clean(s.summary, 280);
+    if (!text) return "";
+    return /[.!?。]$/.test(text) ? text : `${text}.`;
+  };
+  const cite = (s: WebBriefSource) =>
+    en ? `${s.org}'s "${s.title}"${s.date ? ` (${s.date})` : ""}[${s.n}]` : `${s.date ? `${s.date} ` : ""}${s.org}의 「${s.title}」[${s.n}]`;
+  const orgsOf = (rows: readonly WebBriefSource[]) => [...new Set(rows.map((s) => s.org))];
+  /** 따옴표로 옮긴 제목 뒤의 「라고/이라고」 */
+  const said = (title: string) => (hasBatchim(title) ? "이라고" : "라고");
+  const sentence = (row: string) => {
+    const text = row.trim().replace(/[.。]+$/, "");
+    return text ? `${text}.` : "";
+  };
+  const shortQuote = quoted.find((s) => (s.quote ?? "").length <= 220) ?? null;
+
   const verdictLine = input.verdict
     ? en
       ? `The cross-check verdict for this matter is "${input.verdict.label}". ${input.verdict.basis}`
       : `이 사안의 교차 판정은 '${input.verdict.label}'입니다. ${input.verdict.basis}`
-    : en
-      ? "No cross-check verdict has been recorded for this matter yet."
-      : "이 사안에는 아직 교차 판정이 붙지 않았습니다.";
+    : null;
 
   const countLine = en
-    ? `Of ${input.counts.checked} checkpoints, ${input.counts.confirmed} are confirmed, ${input.counts.likely} likely and ${input.counts.noData} have no material yet. We hold ${input.counts.articles} reports, ${input.counts.official} official documents and ${input.counts.research} research pieces.`
-    : `확인할 점 ${input.counts.checked}개 가운데 확인 ${input.counts.confirmed}개, 유력 ${input.counts.likely}개, 자료가 없는 칸 ${input.counts.noData}개입니다. 보도 ${input.counts.articles}건, 정부·국제기구 문서 ${input.counts.official}건, 연구기관 글 ${input.counts.research}건을 근거로 삼았습니다.`;
+    ? `We hold ${news.length} reports, ${official.length} official documents and ${research.length} research pieces on it.`
+    : `보도 ${news.length}건, 정부·국제기구 문서 ${official.length}건, 연구기관 글 ${research.length}건을 묶었습니다.`;
 
-  const summary = en
-    ? `${input.title} ${verdictLine} ${countLine} This summary is assembled from the material we already hold, and it does not add a finding of its own.`
-    : `${input.title}. ${verdictLine} ${countLine} 이 요약은 이미 받아 둔 자료만으로 이었고, 새로운 판정을 더하지 않습니다.`;
+  const lead = news[0] ?? official[0] ?? research[0] ?? null;
+  const leadLine = !lead
+    ? ""
+    : lead.kind === "news"
+      ? en
+        ? `${lead.org} reported "${lead.title}"[${lead.n}].`
+        : `${josa(lead.org, "이/가")} "${lead.title}"${said(lead.title)} 보도했습니다[${lead.n}].`
+      : en
+        ? `The latest piece is ${cite(lead)}.`
+        : `가장 최근 자료는 ${cite(lead)}입니다.`;
+
+  const thesis =
+    verdictLine ??
+    (issue
+      ? en
+        ? `${input.title} is a long-running issue, so this report follows the material that has built up on it instead of a single verdict.`
+        : `${josa(input.title, "은/는")} 장기 사안이라, 판정 한 줄 대신 최근에 쌓인 자료를 따라 씁니다.`
+      : leadLine ||
+        (en ? "No cross-check verdict has been recorded for this matter yet." : "이 사안에는 아직 교차 판정이 붙지 않았습니다."));
+
+  const summaryParts: string[] = [];
+  if (issue) summaryParts.push(thesis);
+  if (leadLine && leadLine !== thesis) summaryParts.push(leadLine);
+  if (shortQuote && shortQuote !== lead) {
+    summaryParts.push(
+      en
+        ? `${shortQuote.org} wrote “${shortQuote.quote}”[${shortQuote.n}].`
+        : `${josa(shortQuote.org, "은/는")} “${shortQuote.quote}”라고 썼습니다[${shortQuote.n}].`,
+    );
+  }
+  if (issue && facts[0]) summaryParts.push(facts[0]);
+  if (!issue && verdictLine && verdictLine !== thesis) summaryParts.push(verdictLine);
+  summaryParts.push(countLine);
+  const summary = summaryParts.join(" ");
 
   const what: string[] = [];
   if (news.length > 0) {
     const first = news[0]!;
+    const firstSummary = summaryOf(first);
     what.push(
       en
-        ? `The headline came from ${first.org}: "${first.title}"[${first.n}]. ${news.length > 1 ? `${news.length - 1} other outlets in our pool reported the same matter.` : "No other outlet in our pool carried it at the time of writing."} We have the headline and, where the feed supplied one, the summary. We have not read every full article.`
-        : `이 사안은 ${first.org}가 "${first.title}"라고 전하면서 들어왔습니다[${first.n}]. 같은 사안을 다룬 보도가 우리 쪽에 ${news.length}건 있습니다. 제목과, 피드가 준 경우 요약까지 봤고 모든 기사 본문을 읽지는 못했습니다.`,
+        ? `${first.org} first reported "${first.title}"${first.date ? ` (${first.date})` : ""}[${first.n}].${firstSummary ? ` Its summary reads: ${firstSummary}` : ""}`
+        : `${josa(first.org, "이/가")} "${first.title}"${said(first.title)} 전했습니다[${first.n}].${firstSummary ? ` ${first.org}가 붙인 요약은 이렇습니다. ${firstSummary}` : ""}`,
     );
+    const others = news.slice(1, 4);
+    if (others.length > 0) {
+      what.push(
+        en
+          ? `Other reports on the same matter: ${others.map((s) => `"${s.title}" (${s.org})[${s.n}]`).join(", ")}.`
+          : `같은 사안을 다룬 다른 보도는 ${others.map((s) => `"${s.title}"(${s.org})[${s.n}]`).join(", ")}입니다.`,
+      );
+    }
+  }
+  for (const doc of official.slice(0, news.length > 0 ? 2 : 3)) {
+    const docSummary = summaryOf(doc);
     what.push(
       en
-        ? "A report that a party made a claim is not the same as the claim being established. Where only one side is quoted, the other side's account is still missing."
-        : "당사자가 그렇게 말했다는 보도와 그 일이 확인됐다는 것은 다른 문장입니다. 한쪽 발언만 실린 경우 반대쪽 설명은 아직 비어 있습니다.",
+        ? `${doc.org} issued "${doc.title}"${doc.date ? ` on ${doc.date}` : ""}[${doc.n}].${docSummary ? ` In its own words: ${docSummary}` : ""}`
+        : `${doc.date ? `${doc.date}에 ` : ""}${josa(doc.org, "이/가")} ${josa(`「${doc.title}」`, "을/를")} 냈습니다[${doc.n}].${docSummary ? ` 발행처가 밝힌 요지는 이렇습니다. ${docSummary}` : ""}`,
     );
-  } else {
+  }
+  if (what.length === 0) {
     what.push(
       en
-        ? "No news report tied to this matter is in our pool, so this section has nothing to describe."
-        : "이 사안에 맞물린 보도가 우리 쪽에 없어, 이 장에 적을 내용이 없습니다.",
+        ? "No report or official document tied to this matter is in our pool yet; what we hold is the research below."
+        : "이 사안에 맞물린 보도나 공식 문서가 우리 쪽에 아직 없고, 아래 연구기관 글만 있습니다.",
     );
   }
 
   const independent: string[] = [];
-  if (quoted.length > 0) {
-    for (const src of quoted.slice(0, 3)) {
-      independent.push(
-        en
-          ? `${src.org} wrote “${src.quote}” in "${src.title}"[${src.n}]. The sentence is quoted from the group's own text, and the rest of that text was not checked line by line.`
-          : `${src.org}는 "${src.title}"에서 “${src.quote}”라고 썼습니다[${src.n}]. 그 기관이 쓴 문장을 그대로 옮겼고, 글 전체를 줄마다 대조하지는 않았습니다.`,
-      );
-    }
-  } else if (research.length > 0) {
+  for (const src of quoted.slice(0, 3)) {
     independent.push(
       en
-        ? `${research.length} research pieces are tied to this matter, but none of them carries a quote we could verify. We list their titles and links and draw no conclusion from the text.`
-        : `이 사안에 붙은 연구기관 글은 ${research.length}건이지만, 확인된 인용문이 없습니다. 제목과 주소만 실었고 본문에서 결론을 끌어내지 않았습니다.`,
-    );
-  } else {
-    independent.push(
-      en
-        ? "No independent research piece is tied to this matter yet. That is a gap in our collection, not evidence that no analysis exists."
-        : "이 사안에 붙은 독립 연구기관 글이 아직 없습니다. 우리 수집이 비었다는 뜻이지, 세상에 분석이 없다는 뜻이 아닙니다.",
+        ? `${src.org} wrote “${src.quote}” in "${src.title}"[${src.n}].`
+        : `${josa(src.org, "은/는")} 「${src.title}」에서 “${src.quote}”라고 썼습니다[${src.n}].`,
     );
   }
-  if (official.length > 0) {
+  const unquoted = research.filter((s) => !s.quote).slice(0, Math.max(0, 4 - independent.length));
+  if (unquoted.length > 0) {
     independent.push(
       en
-        ? `${official.length} official documents from governments or international bodies are attached. They are the issuers' own words, so they tell us what a party says, not whether it is true.`
-        : `정부·국제기구 문서 ${official.length}건이 붙어 있습니다. 발행처가 직접 쓴 글이라, 당사자가 무엇을 말하는지는 알려 주지만 그것이 사실인지는 말해 주지 않습니다.`,
+        ? `${unquoted.map(cite).join(", ")} also cover this matter; we could not verify a sentence from their text, so only the titles are given.`
+        : `${unquoted.map(cite).join(", ")}도 이 사안을 다뤘습니다. 본문 문장은 확인하지 못해 제목만 옮겼습니다.`,
+    );
+  }
+  if (independent.length === 0) {
+    independent.push(
+      en ? "No independent research piece is tied to this matter yet." : "이 사안에 붙은 독립 연구기관 글이 아직 없습니다.",
     );
   }
 
+  const officialOrgs = orgsOf(official);
+  const researchOrgs = orgsOf(research);
   const divide: string[] = [];
-  if (research.length >= 2) {
+  if (officialOrgs.length + researchOrgs.length >= 2) {
+    const parts: string[] = [];
+    if (officialOrgs.length > 0)
+      parts.push(en ? `${officialOrgs.length} government or international issuers (${officialOrgs.slice(0, 4).join(", ")})` : `정부·국제기구 ${officialOrgs.length}곳(${officialOrgs.slice(0, 4).join(", ")})`);
+    if (researchOrgs.length > 0)
+      parts.push(en ? `${researchOrgs.length} research groups (${researchOrgs.slice(0, 4).join(", ")})` : `연구기관 ${researchOrgs.length}곳(${researchOrgs.slice(0, 4).join(", ")})`);
     divide.push(
       en
-        ? "The research pieces we hold do not line up into two clear camps that this material can prove. Their emphases differ, but we do not rank which reading has the stronger evidence."
-        : "받아 둔 연구기관 글은 이 자료만으로 둘로 갈라 세울 만큼 뚜렷하지 않습니다. 강조점은 다르지만 어느 해석이 더 강한 근거를 가졌는지는 이 글에서 판정하지 않습니다.",
+        ? `Those who have written on this are ${parts.join(" and ")}. This rule-built version does not judge where their conclusions part; open each source below to compare.`
+        : `이 사안을 두고 글을 낸 곳은 ${parts.join("과 ")}입니다. 이 글은 기관별 결론이 어디서 갈리는지 가리지 않았으니, 아래 출처에서 원문을 비교해 주세요.`,
     );
   } else {
     divide.push(
       en
-        ? "There is not enough independent material here to show where institutions part ways. We do not manufacture a disagreement to fill the section."
-        : "기관들이 갈리는 지점을 보여 줄 만큼 독립 자료가 모이지 않았습니다. 장을 채우려고 갈등을 만들지 않습니다.",
+        ? `Only ${officialOrgs.length + researchOrgs.length} issuer has written on this so far, too few to show where institutions part ways.`
+        : `지금까지 이 사안에 글을 낸 기관은 ${officialOrgs.length + researchOrgs.length}곳뿐이라, 기관들이 갈리는 지점을 보여 줄 수 없습니다.`,
     );
   }
 
   const consensus: string[] = [];
-  consensus.push(countLine);
+  if (issue && facts.length > 1) consensus.push(facts.slice(1).join(" "));
+  else if (verdictLine) {
+    consensus.push(
+      en
+        ? `Of ${input.counts.checked} checkpoints, ${input.counts.confirmed} are confirmed, ${input.counts.likely} likely and ${input.counts.noData} have no material yet.`
+        : `확인할 점 ${input.counts.checked}개 가운데 확인 ${input.counts.confirmed}개, 유력 ${input.counts.likely}개, 자료가 없는 점 ${input.counts.noData}개입니다.`,
+    );
+  } else consensus.push(countLine);
   if (input.gaps.length > 0) {
     consensus.push(
       en
-        ? `What is not settled is listed as an empty cell, not as a denial: ${input.gaps.slice(0, 3).join("; ")}.`
-        : `아직 정해지지 않은 것은 부정이 아니라 빈칸으로 적었습니다. ${input.gaps.slice(0, 3).join(", ")}.`,
-    );
-  }
-  if (input.checks.length > 0) {
-    consensus.push(
-      en
-        ? `The desk had already marked these points to check: ${input.checks.slice(0, 3).join("; ")}.`
-        : `데스크가 이미 확인 지점으로 적어 둔 것은 ${input.checks.slice(0, 3).join(", ")}입니다.`,
+        ? `Not yet settled, ${input.gaps.length} point${input.gaps.length > 1 ? "s" : ""}: ${input.gaps.slice(0, 3).map(sentence).join(" ")}`
+        : `아직 확인하지 못한 점이 ${input.gaps.length}가지 있습니다. ${input.gaps.slice(0, 3).map(sentence).join(" ")}`,
     );
   }
 
@@ -555,41 +704,53 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
     );
   }
 
-  const analysis = [
+  const analysis: string[] = [];
+  if (input.gaps.length > 0) {
+    analysis.push(
+      en
+        ? `The reading of this matter can still change on what is not yet confirmed. The largest gap is this: ${sentence(input.gaps[0]!)}`
+        : `이 사안의 판단은 아직 확인하지 못한 점에 따라 바뀔 수 있습니다. 가장 큰 빈칸은 이것입니다. ${sentence(input.gaps[0]!)}`,
+    );
+  }
+  analysis.push(
     en
-      ? "This part is our inference, not a quoted claim. Read it as a direction to watch, not as a finding."
-      : "이 부분은 인용된 주장이 아니라 작성자의 추론입니다. 판정이 아니라 지켜볼 방향으로 읽어 주세요.",
-    en
-      ? `From what is above, the matter turns on whether independent material appears for the empty cells. ${watch[0] ?? ""}`
-      : `위 근거에서 이어지는 판단은, 비어 있는 칸에 독립 자료가 붙는지에 이 사안의 방향이 달려 있다는 것입니다. ${watch[0] ?? ""}`,
-  ];
+      ? `The three signals below are what would move it next. The first is: ${watch[0]}`
+      : `다음에 흐름을 바꿀 신호는 아래 세 가지이고, 가장 먼저 볼 것은 이것입니다. ${watch[0]}`,
+  );
 
   const limits: string[] = [];
+  limits.push(
+    en
+      ? "The model text could not be used, so this version strings together the titles, summaries and verified quotes we hold. It carries no interpretation of its own."
+      : "모델 글을 받지 못해, 받아 둔 자료의 제목·요약·확인된 인용만 이은 글입니다. 기관별 해석이나 분석은 들어 있지 않습니다.",
+  );
   limits.push(
     en
       ? `Built from ${sources.length} sources: ${news.length} reports, ${official.length} official documents, ${research.length} research pieces. ${quoted.length} of them carry a quote we could verify.`
       : `근거 ${sources.length}건으로 썼습니다. 보도 ${news.length}건, 정부·국제기구 문서 ${official.length}건, 연구기관 글 ${research.length}건이고, 확인된 인용문이 붙은 근거는 ${quoted.length}건입니다.`,
   );
-  limits.push(
-    en
-      ? "Only headlines, summaries and verified quotes were read. Full article text was not checked, so a nuance inside an article may be missing here."
-      : "제목·요약과 확인된 인용문만 봤습니다. 기사 본문 전체를 대조하지 않아, 본문 안의 뉘앙스는 빠져 있을 수 있습니다.",
-  );
-  limits.push(
-    en
-      ? "A period with no material is written as no material. It does not mean that nothing happened."
-      : "자료가 없는 기간은 '자료가 없다'로 적었습니다. 아무 일도 없었다는 뜻이 아닙니다.",
-  );
-  if (input.gaps.length > 0) {
+  if (official.length > 0) {
     limits.push(
       en
-        ? `${input.gaps.length} checkpoints had no material at the time of writing.`
-        : `쓰는 시점에 근거가 없던 확인 지점이 ${input.gaps.length}개입니다.`,
+        ? "Official documents are the issuers' own words: they show what a party says, not whether it is true."
+        : "공식 문서는 발행처가 직접 쓴 글이라, 무엇을 말했는지는 보여 주지만 그것이 사실인지는 말해 주지 않습니다.",
     );
   }
+  if (issue) {
+    limits.push(
+      en
+        ? "Only the most recent pieces are used as sources here. Older material on the issue is in the full record below the report."
+        : "근거로는 가장 최근 자료만 넘겼습니다. 이 사안의 더 오래된 자료는 보고서 아래 쌓인 자료에 있습니다.",
+    );
+  }
+  limits.push(
+    en
+      ? "A gap in our collection is not evidence that nothing happened or that no analysis exists."
+      : "우리 수집에 없는 것은 일이 없었다거나 분석이 없다는 뜻이 아닙니다.",
+  );
 
   return {
-    thesis: verdictLine,
+    thesis,
     summary,
     sections: [
       { id: "what", paragraphs: what },
@@ -620,7 +781,9 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
   const lang = row.lang === "en" ? "en" : row.lang === "ko" ? "ko" : null;
   if (!lang) return null;
   const anchorKind =
-    row.anchorKind === "case" || row.anchorKind === "doc" || row.anchorKind === "research" ? row.anchorKind : null;
+    row.anchorKind === "case" || row.anchorKind === "doc" || row.anchorKind === "research" || row.anchorKind === "issue"
+      ? row.anchorKind
+      : null;
   if (!anchorKind) return null;
   const title = clean(row.title, MAX_TITLE);
   if (!title) return null;
@@ -717,6 +880,7 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
     articles,
     gaps: strings(row.gaps, MAX_GAP).slice(0, 8),
     checks: strings(row.checks, MAX_GAP).slice(0, 8),
+    facts: anchorKind === "issue" ? strings(row.facts, MAX_FACT).slice(0, MAX_FACTS) : [],
   };
 }
 
@@ -731,6 +895,7 @@ export function webBriefKey(input: WebBriefInput, sources: readonly WebBriefSour
     input.counts.articles,
     input.counts.official,
     input.counts.research,
+    ...(input.facts ?? []),
     ...sources.map((s) => `${s.n}:${s.url ?? s.title}:${s.quote ? s.quote.length : 0}`),
   ];
   const text = parts.join("|");

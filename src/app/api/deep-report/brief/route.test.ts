@@ -109,7 +109,29 @@ describe("POST /api/deep-report/brief", () => {
     expect(second.source).toBe("cache");
   });
 
-  it("없는 번호를 쓴 응답은 받지 않고 폴백으로 간다", async () => {
+  it("없는 번호를 단 문장은 빼고, 남은 글은 모델 글로 쓴다", async () => {
+    env.key = "test-key";
+    claude.text = modelText({
+      sections: {
+        what: ["없는 근거를 인용했다[[9]]. 러시아 측은 점령했다고 주장했다[[1]]."],
+        independent: ["미국 연구기관은 {{q:3}}라고 썼다."],
+        divide: ["기관마다 강조점이 다르다[[3]]."],
+        consensus: ["뚜렷한 전진이 없었다는 데는 여러 기관이 같은 결론에 닿는다."],
+        analysis: ["이 부분은 위 근거에서 이끌어 낸 추론이다."],
+      },
+    });
+    const { POST } = await import("./route");
+    const json = (await (await POST(request({ ...body, title: "한 문장만 틀린 사안" }))).json()) as {
+      source: string;
+      brief: { sections: { paragraphs: string[] }[] };
+    };
+    expect(json.source).toBe("claude");
+    const what = json.brief.sections[0]!.paragraphs.join(" ");
+    expect(what).not.toContain("없는 근거");
+    expect(what).toContain("점령했다고 주장했다[1]");
+  });
+
+  it("장 하나가 통째로 틀린 응답은 받지 않고 폴백으로 간다", async () => {
     env.key = "test-key";
     claude.text = modelText({
       sections: {
@@ -123,7 +145,7 @@ describe("POST /api/deep-report/brief", () => {
     const { POST } = await import("./route");
     const json = (await (await POST(request({ ...body, title: "없는 번호를 쓴 사안" }))).json()) as { source: string; reason?: string };
     expect(json.source).toBe("fallback");
-    expect(json.reason).toBe("response-issues");
+    expect(json.reason).toBe("invalid-response");
   });
 
   it("본문이 너무 크면 413, 모양이 틀리면 400", async () => {
