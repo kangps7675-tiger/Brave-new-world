@@ -1529,7 +1529,7 @@ export function quickCrossAxisStates(args: {
     lang: args.lang,
   });
   const out: { heat?: CrossAxisState; network?: CrossAxisState } = {};
-  if (strike && signals.loaded.fires) out.heat = signals.heat ? "hit" : "clear";
+  if ((strike || calm) && signals.loaded.fires) out.heat = signals.heat ? "hit" : "clear";
   if ((crackdown || strike) && signals.loaded.outages) {
     out.network = signals.outages.length > 0 ? "hit" : "clear";
   }
