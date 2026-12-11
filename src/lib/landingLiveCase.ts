@@ -38,8 +38,10 @@ export type LandingCaseCard = {
   sourceNames: string[];
   /** 사건 제목 — 원문 제목(번역본 우선)을 다듬은 것 */
   title: string;
-  /** 핵심 한 줄 — 원문 요약을 짧게 자른 것. 없으면 null */
+  /** 핵심 한 줄 — 원문 요약을 짧게 자른 것. 제목을 되풀이하기만 하면 null */
   line: string | null;
+  /** 한국어 화면인데 번역 제목이 없어 원문(영문 등) 제목을 그대로 보여 주는가 */
+  titleUntranslated: boolean;
   /** 사건 시각 epoch ms. 못 읽었으면 null */
   at: number | null;
   /** 사건이 한국 시간 기준 오늘 것인가 */
@@ -170,8 +172,8 @@ export function formatCaseTime(at: number | null | undefined, lang: LabelLanguag
   const month = Number(get("month"));
   const day = Number(get("day"));
   const time = `${get("hour")}:${get("minute")}`;
-  if (lang === "en") return `${EN_MONTHS[month - 1] ?? get("month")} ${day}, ${time}`;
-  return `${month}월 ${day}일 ${time}`;
+  if (lang === "en") return `${EN_MONTHS[month - 1] ?? get("month")} ${day}, ${time} KST`;
+  return `${month}월 ${day}일 ${time} KST`;
 }
 
 function readAt(iso: string | null | undefined): number | null {
@@ -187,16 +189,48 @@ function hasVerdict(item: HeroBreakingItem | null | undefined): item is VerdictI
   return Boolean(v && (v.verdict === "confirmed" || v.verdict === "likely" || v.verdict === "nodata"));
 }
 
+/** 비교용: 글자·숫자만 남긴 소문자 */
+function squash(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * 요약 한 줄이 제목에 새 정보를 더하는가.
+ * RSS 요약이 「제목 + 매체 이름」뿐인 경우가 많아서, 그대로 두면 같은 문장이 카드에 두 번 찍힌다.
+ * 끝에 붙은 매체 이름을 떼고, 남은 문장이 제목을 되풀이할 뿐이면 버린다.
+ */
+export function distinctLine(title: string, line: string | null, sourceNames: string[] = []): string | null {
+  if (!line) return null;
+  let rest = line.trim();
+  for (const name of sourceNames) {
+    const n = name.trim();
+    if (n && rest.toLowerCase().endsWith(n.toLowerCase())) {
+      rest = rest.slice(0, rest.length - n.length).replace(/[\s\-–—|·:,]+$/u, "");
+    }
+  }
+  const a = squash(title);
+  const b = squash(rest);
+  if (!b) return null;
+  if (a.includes(b)) return null;
+  // 제목으로 시작해 몇 글자만 덧붙인 요약은 새 정보가 없다
+  if (b.startsWith(a) && b.length - a.length < 30) return null;
+  return rest;
+}
+
+const HANGUL_RE = /[\uac00-\ud7a3]/;
+
 function toCard(item: VerdictItem, now: number, lang: LabelLanguage): LandingCaseCard {
   const at = readAt(item.pubDate);
   const title = normalizeDashes(stripMarkup(item.titleKo || item.title));
+  const sourceNames = item.verdict.sources.slice(0, 4);
   return {
     kind: "live",
     verdict: item.verdict.verdict,
     independentCount: item.verdict.independentCount,
-    sourceNames: item.verdict.sources.slice(0, 4),
+    sourceNames,
     title,
-    line: coreLine(item.bodyKo || item.summary, lang),
+    line: distinctLine(title, coreLine(item.bodyKo || item.summary, lang), [...sourceNames, item.source ?? ""]),
+    titleUntranslated: lang === "ko" && !item.titleKo && !HANGUL_RE.test(title),
     at,
     todayKst: at != null && kstDateKey(at) === kstDateKey(now),
   };
@@ -256,6 +290,7 @@ export function exampleLandingCase(lang: LabelLanguage, now: number = Date.now()
     line: ko
       ? "통신사 보도와 위성 열 감지가 같은 시각을 가리켰습니다. 사상자 수는 매체마다 달라 아직 확정하지 않았습니다."
       : "A wire report and satellite heat data pointed to the same time. Casualty counts differ by outlet and are not settled.",
+    titleUntranslated: false,
     at: now,
     todayKst: true,
   };

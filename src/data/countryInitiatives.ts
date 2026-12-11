@@ -174,8 +174,8 @@ export const COUNTRY_INITIATIVES: readonly CountryInitiative[] = [
     docUrl: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=A0000001",
     docNameKo: "중화민국 헌법",
     docNameEn: "Constitution of the Republic of China",
-    noteKo: "다음 공식 일정은 지방선거다. 선거가 헌법을 고친다는 뜻은 아니다. 고쳤는지는 사후 칸에서 헌법 주소로 확인한다.",
-    noteEn: "The next official date is the local elections. That does not mean the election amends the constitution. A change is checked afterward at the constitution’s address.",
+    noteKo: "2026년 11월 28일 지방선거는 지났고, 다음 대통령 선거의 날은 아직 공고되지 않았다. 선거를 했다고 헌법이 바뀌는 것은 아니다. 고쳤는지는 사후 칸에서 헌법 주소로 확인한다.",
+    noteEn: "The 28 November 2026 local elections have passed, and a presidential polling day has not been announced. An election by itself does not amend the constitution. A change is checked afterward at the constitution’s address.",
   },
   {
     id: "ua",

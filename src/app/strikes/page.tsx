@@ -11,7 +11,7 @@ import { StrikesChrome } from "@/components/strikes/StrikesChrome";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Strike check — which ship was hit",
+  title: "피격 확인: 어떤 배가 맞았나",
   description:
     "For each merchant-ship attack alert in the Red Sea and Hormuz, nearby AIS tracks narrow the vessel that was hit, with the reported war-risk premium for that sea.",
 };

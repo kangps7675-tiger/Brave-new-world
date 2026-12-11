@@ -9,7 +9,6 @@ import { useLandingLanguage } from "@/lib/landingLanguage";
 /**
  * 랜딩을 "힙하게" 만드는 조각들.
  *  - Grain: 화면 전체에 깔리는 필름 노이즈 + 아주 옅은 주사선
- *  - MegaMarquee: 속보 확인 단계가 거대한 외곽선 글자로 흐르고, 스크롤 속도에 따라 빨라지며 기운다
  *  - Magnetic: 버튼이 커서 쪽으로 끌려온다
  *  - StraitRail: 세로 스크롤을 가로 이동으로 바꿔 해협 카드를 한 장씩 넘긴다(고정 + 가로 스크롤)
  * 모두 CSS 변수·transform만 바꾼다. 동작 줄이기 설정이면 전부 멈추거나 일반 배치로 돌아간다.
@@ -43,83 +42,6 @@ export function Grain() {
   return <div aria-hidden="true" className="landing-grain pointer-events-none fixed inset-[-12%]" />;
 }
 
-/** 속보가 확인되기까지의 말들 — 영문은 크게, 한글 뜻은 옆에 작게 */
-const MEGA: { en: string; ko: string }[] = [
-  { en: "BREAKING", ko: "속보" },
-  { en: "SOURCE", ko: "출처" },
-  { en: "CROSS-CHECK", ko: "교차검증" },
-  { en: "CONFIRMED", ko: "확인" },
-  { en: "LIKELY", ko: "유력" },
-  { en: "NO DATA", ko: "자료 없음" },
-];
-
-/**
- * 거대한 외곽선 글자 띠 = 속보가 확인되는 순서의 말들. 위에 한 줄 설명을 달고, 단어마다 한글 뜻을 붙인다.
- * 기본으로 천천히 흐르고, 스크롤을 빨리 할수록 빨라지며 진행 방향으로 기운다.
- */
-export function MegaMarquee({ reverse = false }: { reverse?: boolean }) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const state = useRef({ x: 0, last: 0, lastTop: 0, vel: 0, reduced: false });
-  useEffect(() => {
-    state.current.reduced = prefersReducedMotion();
-    if (state.current.reduced) return;
-    let raf = 0;
-    const tick = (now: number) => {
-      const s = state.current;
-      const dt = Math.min(64, now - (s.last || now));
-      s.last = now;
-      s.vel *= 0.92;
-      const speed = (0.018 + Math.min(1.4, Math.abs(s.vel)) * 0.5) * dt;
-      s.x = (s.x + (reverse ? -speed : speed)) % 50;
-      const el = trackRef.current;
-      if (el) {
-        const skew = Math.max(-12, Math.min(12, s.vel * 10));
-        el.style.transform = `translate3d(${reverse ? -50 + -s.x : -s.x}%, 0, 0) skewX(${-skew}deg)`;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [reverse]);
-  useAnyScroll(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top;
-    const s = state.current;
-    const d = s.lastTop - top;
-    s.lastTop = top;
-    s.vel = Math.max(-2, Math.min(2, s.vel + d * 0.004));
-  });
-  const lang = useLandingLanguage();
-  const words = [...MEGA, ...MEGA];
-  return (
-    <div className="py-6">
-      <p className="mx-auto mb-3 max-w-[1200px] px-6 text-sm font-semibold text-[#8fa3b1]">
-        <span className="text-[#f5c451]">●</span>{" "}
-        {pick(
-          lang,
-          "속보가 들어오면 출처를 모으고, 서로 맞춰 보고, 확인 상태를 붙입니다",
-          "An alert comes in, sources are gathered and compared, and a status is attached",
-        )}
-      </p>
-      <div aria-hidden="true" className="overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
-        <div ref={trackRef} className="flex w-max will-change-transform">
-          {words.map((w, i) => (
-            <span key={`${w.en}-${i}`} className="flex items-center whitespace-nowrap pr-10">
-              <span className="landing-outline text-[clamp(56px,10vw,150px)] font-black uppercase leading-none tracking-[0.01em]">{w.en}</span>
-              {lang === "ko" ? (
-                <span className="ml-4 self-end pb-[0.6em] text-[clamp(15px,1.4vw,20px)] font-bold text-[#c9d5dd]">{w.ko}</span>
-              ) : null}
-              <span className="ml-10 inline-block h-4 w-4 rounded-full bg-[#f5c451]" />
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** 커서 쪽으로 끌려오는 감싸개. 버튼 자체는 그대로 두고 바깥만 움직인다 */
 export function Magnetic({ children, strength = 0.3 }: { children: ReactNode; strength?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const onMove = (e: React.PointerEvent<HTMLSpanElement>) => {
@@ -219,20 +141,5 @@ export function StraitRail({ cards, heading }: { cards: StraitCard[]; heading: R
         ) : null}
       </div>
     </div>
-  );
-}
-
-/**
- * 가끔 RGB가 갈라지는 글리치 — 제목 위에 한 겹 얹는다.
- * 글리치 겹(::before·::after)은 장식이므로 화면 읽기 프로그램에서 숨기고, 문장은 한 번만 준다.
- */
-export function Glitch({ text, className = "" }: { text: string; className?: string }) {
-  return (
-    <span className={`relative inline-block ${className}`}>
-      <span aria-hidden="true" className="landing-glitch" data-text={text}>
-        {text}
-      </span>
-      <span className="landing-sr-only">{text}</span>
-    </span>
   );
 }

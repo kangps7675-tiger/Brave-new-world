@@ -103,8 +103,26 @@ const VERDICT: Record<ScoredCandidate["verdict"], { ko: string; en: string }> = 
   possible: { ko: "근처", en: "Nearby" },
 };
 
+/** 이 화면의 시각은 모두 「2026-12-11 07:30 UTC」 한 가지로 적는다 */
 function fmtWhen(iso: string): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
+/**
+ * 같은 사건이 경보·갱신으로 두 번 들어오면 카드도 두 장이 된다.
+ * 시각(분)·종류·좌표(소수 둘째 자리)가 같으면 한 건으로 본다. 먼저 온 것을 남긴다.
+ */
+export function dedupeStrikes<T extends { incident: { occurredAt: string; typeName: string; lat: number; lng: number } }>(
+  rows: T[],
+): T[] {
+  const seen = new Set<string>();
+  return rows.filter((s) => {
+    const i = s.incident;
+    const key = `${i.occurredAt.slice(0, 16)}|${i.typeName.trim().toLowerCase()}|${i.lat.toFixed(2)}|${i.lng.toFixed(2)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function fmtRate(q: Quote): string {
@@ -162,8 +180,8 @@ function CandidateRow({
           {wx}
           {c.weather?.at
             ? en
-              ? ` (Datalastic, ${c.weather.at.slice(5, 16).replace("T", " ")} UTC — not the value at the moment of the incident)`
-              : ` (Datalastic, ${c.weather.at.slice(5, 16).replace("T", " ")} UTC 조회값 — 사건 순간의 값이 아님)`
+              ? ` (Datalastic lookup at ${fmtWhen(c.weather.at)}, not the value at the moment of the incident)`
+              : ` (Datalastic ${fmtWhen(c.weather.at)} 조회값. 사건 순간의 값이 아님)`
             : ""}
         </p>
       ) : null}
@@ -217,7 +235,7 @@ function StrikeCard({ s, latestQuote }: { s: Strike; latestQuote: Quote | null }
         <p className="text-xs uppercase tracking-wide text-white/40">
           {en
             ? `Hit candidate${view.nearbyCount > 0 ? ` · of ${view.nearbyCount} nearby` : ""}`
-            : `맞은 배 후보 ${view.nearbyCount > 0 ? `· 근처 ${view.nearbyCount}척 중` : ""}`}
+            : `맞은 배 후보${view.nearbyCount > 0 ? ` · 근처 ${view.nearbyCount}척 중` : ""}`}
         </p>
         <div className="mt-2">
           {view.top && view.status !== "unknown" ? (
@@ -289,8 +307,8 @@ function StrikeCard({ s, latestQuote }: { s: Strike; latestQuote: Quote | null }
             <span className="text-white/45">
               {" "}
               {en
-                ? `(model value, representative point about ${view.seaAtIncident.distKm} km from the site · ${view.seaAtIncident.validTime.slice(5, 16).replace("T", " ")} UTC)`
-                : `(모델 분석값, 사건 지점에서 약 ${view.seaAtIncident.distKm} km 떨어진 대표 지점 · ${view.seaAtIncident.validTime.slice(5, 16).replace("T", " ")} UTC)`}
+                ? `(model value, representative point about ${view.seaAtIncident.distKm} km from the site · ${fmtWhen(view.seaAtIncident.validTime)})`
+                : `(모델 분석값, 사건 지점에서 약 ${view.seaAtIncident.distKm} km 떨어진 대표 지점 · ${fmtWhen(view.seaAtIncident.validTime)})`}
             </span>
           </>
         ) : (
@@ -345,7 +363,7 @@ export default function StrikesClient() {
     let alive = true;
     fetch("/api/strikes?days=60&limit=15")
       .then((r) => (r.ok ? (r.json() as Promise<{ strikes?: Strike[] }>) : { strikes: [] as Strike[] }))
-      .then((d) => alive && setStrikes(Array.isArray(d.strikes) ? d.strikes : []))
+      .then((d) => alive && setStrikes(Array.isArray(d.strikes) ? dedupeStrikes(d.strikes) : []))
       .catch(() => alive && setStrikes([]));
     fetch("/api/war-risk?days=180")
       .then((r) => (r.ok ? (r.json() as Promise<{ quotes?: Quote[] }>) : { quotes: [] as Quote[] }))
@@ -389,8 +407,8 @@ export default function StrikesClient() {
     <>
       <p className="mt-8 text-sm text-white/50">
         {en
-          ? `${strikes.length} attack alerts in 60 days — confirmed ${counts.confirmed} · likely ${counts.likely} · unclear ${counts.ambiguous} · no track ${counts.unknown}`
-          : `최근 60일 피격 경보 ${strikes.length}건 — 확인 ${counts.confirmed} · 유력 ${counts.likely} · 못 좁힘 ${counts.ambiguous} · 항적 없음 ${counts.unknown}`}
+          ? `${strikes.length} attack alerts in 60 days: confirmed ${counts.confirmed} · likely ${counts.likely} · unclear ${counts.ambiguous} · no track ${counts.unknown}`
+          : `최근 60일 피격 경보 ${strikes.length}건 · 확인 ${counts.confirmed} · 유력 ${counts.likely} · 못 좁힘 ${counts.ambiguous} · 항적 없음 ${counts.unknown}`}
       </p>
       <div className="mt-4 space-y-4">
         {strikes.map((s) => (

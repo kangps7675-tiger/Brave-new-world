@@ -21,10 +21,10 @@ export const EXTRA_BEATS: ExtraBeat[] = [
   {
     scene: "calm",
     caption: "대만 지방공직 선거",
-    tick: "11월 28일",
+    tick: "지난 날",
     label: "11월 28일",
-    headline: "대만, 다음 공식 일정은 지방선거",
-    summary: "중앙선거관리위원회가 알린 투표일은 2026년 11월 28일입니다. 대통령 선거의 날은 아직 공고되지 않았습니다.",
+    headline: "대만, 11월 28일 지방선거는 지났습니다",
+    summary: "중앙선거관리위원회가 알린 투표일 2026년 11월 28일이 지났습니다. 다음 대통령 선거의 날은 아직 공고되지 않아, 새 날짜가 나오기 전까지 이 줄을 둡니다.",
     stamp: "타이베이시 공고",
     stampNote: "중앙선거관리위원회 서한을 인용",
     url: "https://www.gov.taipei/News_Content.aspx?n=D0042A87C2F0270A&s=B7B2EFAD39C3AAA6",
@@ -87,10 +87,10 @@ type ExtraCopy = Pick<ExtraBeat, "caption" | "tick" | "label" | "headline" | "su
 const EXTRA_EN: ExtraCopy[] = [
   {
     caption: "Taiwan local elections",
-    tick: "28 Nov",
+    tick: "Passed",
     label: "28 Nov",
-    headline: "Taiwan’s next official date is the local elections",
-    summary: "The polling day announced by the election commission is 28 November 2026. A presidential polling day has not been announced.",
+    headline: "Taiwan’s 28 November local elections have passed",
+    summary: "The polling day announced by the election commission, 28 November 2026, has passed. A presidential polling day has not been announced, so this line stays until one is.",
     stamp: "Taipei City notice",
     stampNote: "Citing the Central Election Commission",
   },
