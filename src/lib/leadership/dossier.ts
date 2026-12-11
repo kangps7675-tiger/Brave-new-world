@@ -14,8 +14,8 @@ export type Bi = { ko: string; en: string };
 const DAY = 86_400_000;
 /** 발언·동향·문서를 모아 보는 기간(일) */
 export const CONTRAST_DAYS = 30;
-/** 갈래마다 모으는 최대 건수. 화면은 이 가운데 최신순으로 보여준다 */
-export const RECORDS_PER_KIND = 8;
+/** 갈래마다 모으는 최대 건수. 인물 칸이 보여 주는 수(MAX_RECORDS_PER_KIND)와 맞춰 둔다 */
+export const RECORDS_PER_KIND = 6;
 
 const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
