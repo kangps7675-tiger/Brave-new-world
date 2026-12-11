@@ -220,7 +220,8 @@ describe("POST /api/official-docs/brief", () => {
     const first = await post(body({ sourceId: "us:cached-rule" }));
     expect(first.json.source).toBe("rule-fallback");
     const second = await post(body({ sourceId: "us:cached-rule" }));
-    expect(second.json.source).toBe("cache");
+    expect(second.json.source).toBe("rule-fallback");
+    expect(second.json.reason).toBe("cached-rule");
   });
 
   it("모델에는 교차 신호 건수를 함께 넘긴다", async () => {

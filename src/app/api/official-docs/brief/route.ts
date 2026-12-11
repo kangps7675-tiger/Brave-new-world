@@ -86,7 +86,14 @@ export async function POST(request: NextRequest) {
   const key = briefCacheKey(lang, input.sourceId);
   const cached = getCachedBrief(key);
   if (cached) {
-    return noStore({ ok: true, source: "cache", brief: cached.brief, model: cached.model });
+    // 규칙으로 만든 문장은 모델이 쓴 문장과 같은 이름으로 내보내지 않는다. 화면이 출처를 바르게 적는다.
+    return noStore({
+      ok: true,
+      source: cached.model === "rule" ? "rule-fallback" : "cache",
+      reason: cached.model === "rule" ? "cached-rule" : undefined,
+      brief: cached.brief,
+      model: cached.model,
+    });
   }
 
   // 교차 신호는 API 키와 상관없이 모은다. 폴백 문장도 이 숫자로 쓴다.
