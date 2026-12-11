@@ -220,8 +220,105 @@ export function emailActionUrl(
   return url.toString();
 }
 
+/** 확인 메일 본문 문구 — 모닝 브리핑 신청과 심층 보고서 신청이 서로 다른 메일로 읽히게 따로 둔다. */
+type ConfirmMailCopy = {
+  /** 상단 오른쪽 라벨 */
+  band: string;
+  /** 받은편지함에 먼저 보이는 한 줄 */
+  pre: string;
+  title: string;
+  lead: string;
+  boxTitle: string;
+  items: readonly string[];
+  linkLabel: string;
+  note: string;
+  when: string;
+};
+
+const CONFIRM_HINT: Record<DigestLang, string> = {
+  ko: "버튼이 보이지 않으면 아래 주소를 복사해 브라우저에 붙여 넣으세요.",
+  en: "If the button does not show, copy the address below into your browser.",
+};
+
+const CONFIRM_FOOT: Record<DigestLang, string> = {
+  ko: "CONFLICT-VIEW · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다.",
+  en: "CONFLICT-VIEW · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.",
+};
+
+const CONFIRM_COPY: Record<DigestLang, Record<"briefing" | "deep", ConfirmMailCopy>> = {
+  ko: {
+    briefing: {
+      band: "매일 아침 브리핑",
+      pre: "버튼 한 번이면 매일 아침 브리핑이 시작됩니다. 확인 전에는 메일이 가지 않습니다.",
+      title: "매일 아침, 브리핑 한 통",
+      lead: "아래 버튼을 누르면 고르신 메일을 한 통씩 바로 보내 드립니다. 링크를 누르기 전에는 메일이 가지 않습니다.",
+      boxTitle: "한 통에 담기는 것",
+      items: [
+        "전선별 새 소식 — 러시아·우크라이나, 중동, 대만해협·중국, 한반도·일본",
+        "공식 문서 원문 — 관보·정부 발표문·팩트시트·싱크탱크 보고서로 바로 가는 링크",
+        "한국에 미치는 시사점 — 얻는 것과 잃을 것, 지켜볼 신호",
+      ],
+      linkLabel: "매일 아침 브리핑 구독 확인하기",
+      note: "링크를 누르기 전에는 메일이 가지 않습니다. 확인을 누른 직후 고르신 메일이 한 통씩 오고, 이후에는 정해진 일정으로 이어집니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요.",
+      when: "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다",
+    },
+    deep: {
+      band: "심층 보고서",
+      pre: "버튼 한 번이면 고른 분야의 심층 보고서가 시작됩니다. 확인 전에는 메일이 가지 않습니다.",
+      title: "심층 보고서 신청 확인",
+      lead: "아래 버튼을 누르면 고르신 분야의 보고서를 한 통씩 바로 보내 드립니다. 링크를 누르기 전에는 메일이 가지 않습니다.",
+      boxTitle: "심층 보고서에 담기는 것",
+      items: [
+        "사건과 흐름 — 고른 분야의 사건을 골라 배경과 경과를 줄글로 풀어 씁니다",
+        "공식 문서·싱크탱크 원문 — 조약·정부 발표문·보고서를 인용하고 주석으로 근거를 답니다",
+        "발송 — 확인을 누른 직후 고른 분야를 한 번씩 보내 드리고, 그 뒤로는 고른 분야의 요일에 한 통씩 갑니다",
+        "신청과 해지 — 일간 브리핑과 따로 신청하고 따로 해지합니다",
+      ],
+      linkLabel: "심층 보고서 구독 확인하기",
+      note: "링크를 누르기 전에는 메일이 가지 않습니다. 확인을 누른 직후 고른 분야의 보고서가 한 통씩 오고, 이후에는 고른 분야의 요일 일정을 따릅니다. 일간 브리핑과는 따로 신청·해지되고, 언제든 메일 맨 아래 「심층 보고서만 해지」로 그칠 수 있습니다. 신청하지 않으셨으면 이 메일을 무시하세요.",
+      when: "고른 분야의 요일 · 아침 7시 30분(한국시간)",
+    },
+  },
+  en: {
+    briefing: {
+      band: "Daily briefing",
+      pre: "One press starts your morning briefing. Nothing is sent until you confirm.",
+      title: "One briefing, every morning",
+      lead: "Press the button below and what you picked is sent right away. Nothing is sent until you confirm.",
+      boxTitle: "What lands in one email",
+      items: [
+        "What changed on each front — Ukraine, the Middle East, the Taiwan Strait, Korea and Japan",
+        "Primary documents — links straight to gazettes, official statements, fact sheets and think-tank reports",
+        "No Korea-specific judgment in this edition — the last 24 hours and the sources behind it",
+      ],
+      linkLabel: "Confirm my daily briefing",
+      note: "Nothing is sent until you open the link. Right after confirming, what you picked arrives once, then the schedule takes over. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.",
+      when: "Every morning at 07:00 KST (22:00 UTC the day before) · one email a day, no more",
+    },
+    deep: {
+      band: "Deep Report",
+      pre: "One press starts your deep reports. Nothing is sent until you confirm.",
+      title: "Confirm your deep report",
+      lead: "Press the button below and each topic you picked arrives once, right away. Nothing is sent until you confirm.",
+      boxTitle: "What a deep report carries",
+      items: [
+        "Events and how they unfolded — the events in the topics you picked, written out as prose with their background",
+        "Primary documents and think-tank sources — treaties, official statements and reports quoted, with a footnote for each claim",
+        "Schedule — right after you confirm, each topic you picked is sent once; after that, one report on the weekday of each topic",
+        "Consent and unsubscribe — separate from the morning briefing",
+      ],
+      linkLabel: "Confirm deep report",
+      note: "Nothing is sent until you open the link. Right after confirming, one report per topic you picked arrives, then the weekday schedule takes over. Deep reports are separate from the morning briefing, and “Unsubscribe from in-depth reports only” at the bottom of any report stops them. If you did not ask for this, ignore this message.",
+      when: "Weekday of each topic you picked · 07:30 KST (22:30 UTC the day before)",
+    },
+  },
+};
+
 /**
  * 더블 옵트인 확인 메일. 이 링크를 누르기 전에는 브리핑을 보내지 않는다.
+ *
+ * 모닝 브리핑 신청과 심층 보고서 신청은 문구를 통째로 가른다. 문구를 섞으면 심층만 신청한
+ * 사람이 브리핑 확인 메일을 받은 줄 안다(제목만 심층이고 본문·버튼은 브리핑이던 때가 있었다).
  *
  * 메일 프로그램이 <style>·외부 CSS·스크립트를 막으므로 모양은 전부 emailTheme의 이름 붙은 스타일(인라인)로 만들고,
  * 버튼은 표 안의 <a>로 둔다(버튼 이미지·자바스크립트 없이도 눌린다). 버튼이 안 보이는 프로그램을 위해 맨주소도 함께 적는다.
@@ -240,40 +337,10 @@ export function buildConfirmMail(
     : ko
       ? "[CONFLICT-VIEW] 매일 아침 브리핑 — 구독 확인해 주세요"
       : "[CONFLICT-VIEW] Your daily briefing — confirm your email";
-  const title = ko ? "매일 아침, 브리핑 한 통" : "One briefing, every morning";
-  const lead = ko
-    ? "아래 버튼을 누르면 고르신 메일을 한 통씩 바로 보내 드립니다. 링크를 누르기 전에는 메일이 가지 않습니다."
-    : "Press the button below and what you picked is sent right away. Nothing is sent until you confirm.";
-  const items = ko
-    ? [
-        "전선별 새 소식 — 러시아·우크라이나, 중동, 대만해협·중국, 한반도·일본",
-        "공식 문서 원문 — 관보·정부 발표문·팩트시트·싱크탱크 보고서로 바로 가는 링크",
-        "한국에 미치는 시사점 — 얻는 것과 잃을 것, 지켜볼 신호",
-      ]
-    : [
-        "What changed on each front — Ukraine, the Middle East, the Taiwan Strait, Korea and Japan",
-        "Primary documents — links straight to gazettes, official statements, fact sheets and think-tank reports",
-        "No Korea-specific judgment in this edition — the last 24 hours and the sources behind it",
-      ];
-  if (deep) {
-    items.push(
-      ko
-        ? "심층 보고서(신청) — 확인을 누른 직후 고른 분야를 한 통씩 바로 보내 드리고, 이후에는 고른 분야의 요일에 한 통씩 갑니다. 분야는 확인 뒤 화면에서 바꿀 수 있고, 해지는 일간 브리핑과 따로 됩니다"
-        : "In-depth reports (requested) — right after you confirm, every topic you picked is sent once; after that, one report on the weekday of each topic. You can change topics after confirming, and they are unsubscribed separately from the briefing",
-    );
-  }
-  const boxTitle = ko ? "한 통에 담기는 것" : "What lands in one email";
-  const linkLabel = ko ? "매일 아침 브리핑 구독 확인하기" : "Confirm my daily briefing";
-  const buttonHint = ko
-    ? "버튼이 보이지 않으면 아래 주소를 복사해 브라우저에 붙여 넣으세요."
-    : "If the button does not show, copy the address below into your browser.";
-  const ignore = ko
-    ? "링크를 누르기 전에는 메일이 가지 않습니다. 확인을 누른 직후 고르신 메일이 한 통씩 오고, 이후에는 정해진 일정으로 이어집니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요."
-    : "Nothing is sent until you open the link. Right after confirming, what you picked arrives once, then the schedule takes over. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.";
-  const when = ko ? "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다" : "Every morning at 07:00 KST (22:00 UTC the day before) · one email a day, no more";
-  const foot = ko
-    ? "CONFLICT-VIEW · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다."
-    : "CONFLICT-VIEW · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.";
+  const copy = CONFIRM_COPY[lang][deep ? "deep" : "briefing"];
+  const { band, pre, title, lead, boxTitle, items, linkLabel, note: ignore, when } = copy;
+  const buttonHint = CONFIRM_HINT[lang];
+  const foot = CONFIRM_FOOT[lang];
 
   const rows = items
     .map((t, i) => `<div ${a("sumRow")}><span ${a("num")}>${i + 1}</span>${escapeHtml(t)}</div>`)
@@ -283,8 +350,8 @@ export function buildConfirmMail(
   const html =
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
-    `<div ${a("pre")}>${escapeHtml(ko ? "버튼 한 번이면 매일 아침 브리핑이 시작됩니다. 확인 전에는 메일이 가지 않습니다." : "One press starts your morning briefing. Nothing is sent until you confirm.")}</div>` +
-    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
+    `<div ${a("pre")}>${escapeHtml(pre)}</div>` +
+    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${escapeHtml(band)}</span></div>` +
     `<div ${a("body")}>` +
     `<h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
     `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +

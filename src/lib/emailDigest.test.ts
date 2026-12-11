@@ -260,14 +260,52 @@ describe("다이제스트에 넣을 사건", () => {
 });
 
 describe("심층 보고서 신청 확인 메일", () => {
-  it("심층 보고서 신청이면 제목과 본문에 그 사실이 드러나고 준비 중이라고 밝힌다", () => {
-    const mail = buildConfirmMail({ confirmUrl: "https://example.test/confirm?t=x", deepReport: true }, "ko");
-    expect(mail.subject).toContain("심층 보고서");
-    expect(mail.html).toContain("https://example.test/confirm?t=x");
+  const mail = (lang: "ko" | "en") =>
+    buildConfirmMail({ confirmUrl: "https://example.test/confirm?t=x", deepReport: true }, lang);
+
+  it("한국어 — 제목·라벨·버튼·발송 주기가 심층 보고서 기준으로 나간다", () => {
+    const d = mail("ko");
+    expect(d.subject).toContain("심층 보고서");
+    expect(d.html).toContain("https://example.test/confirm?t=x");
+    // 상단 오른쪽 라벨과 큰 제목
+    expect(d.html).toContain(">심층 보고서</span>");
+    expect(d.html).toContain("심층 보고서 신청 확인");
+    // 항목: 사건·원문 분석, 확인 직후 1회 발송 + 요일, 별도 신청·해지
+    expect(d.text).toContain("사건과 흐름");
+    expect(d.text).toContain("공식 문서·싱크탱크 원문");
+    expect(d.text).toContain("확인을 누른 직후 고른 분야를 한 번씩");
+    expect(d.text).toContain("일간 브리핑과 따로 신청하고 따로 해지");
+    // 버튼과 발송 주기
+    expect(d.text).toContain("심층 보고서 구독 확인하기: https://example.test/confirm?t=x");
+    expect(d.html).toContain("심층 보고서 구독 확인하기 →");
+    expect(d.text).toContain("고른 분야의 요일 · 아침 7시 30분(한국시간)");
+    // 모닝 브리핑 문구가 남아 있지 않다
+    expect(d.text).not.toContain("매일 아침 브리핑 구독 확인하기");
+    expect(d.text).not.toContain("하루 한 통만 보냅니다");
+    expect(d.html).not.toContain(">매일 아침 브리핑</span>");
+    expect(d.text).not.toContain("전선별 새 소식");
+  });
+
+  it("영어 — 제목·라벨·버튼·발송 주기가 심층 보고서 기준으로 나간다", () => {
+    const d = mail("en");
+    expect(d.subject).toContain("In-depth reports");
+    expect(d.html).toContain(">Deep Report</span>");
+    expect(d.html).toContain("Confirm your deep report");
+    expect(d.text).toContain("Events and how they unfolded");
+    expect(d.text).toContain("Primary documents and think-tank sources");
+    expect(d.text).toContain("Consent and unsubscribe");
+    expect(d.text).toContain("Confirm deep report: https://example.test/confirm?t=x");
+    expect(d.html).toContain("Confirm deep report →");
+    expect(d.text).toContain("07:30 KST (22:30 UTC the day before)");
+    expect(d.text).not.toContain("Confirm my daily briefing");
+    expect(d.text).not.toContain("one email a day, no more");
   });
 
   it("일반 신청이면 심층 보고서 문구가 없다", () => {
-    const mail = buildConfirmMail({ confirmUrl: "https://example.test/confirm?t=x" }, "ko");
-    expect(mail.subject).not.toContain("심층 보고서");
+    const d = buildConfirmMail({ confirmUrl: "https://example.test/confirm?t=x" }, "ko");
+    expect(d.subject).not.toContain("심층 보고서");
+    expect(d.text).not.toContain("심층 보고서");
+    expect(d.text).toContain("매일 아침 브리핑 구독 확인하기");
+    expect(d.text).toContain("매일 아침 7시(한국시간) · 하루 한 통만 보냅니다");
   });
 });
