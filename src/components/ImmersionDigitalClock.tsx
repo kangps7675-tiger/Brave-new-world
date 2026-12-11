@@ -34,14 +34,20 @@ export function ImmersionDigitalClock({
 
   useEffect(() => {
     let timer = 0;
+    let stopped = false;
     const schedule = () => {
+      if (stopped) return;
       timer = window.setTimeout(() => {
+        if (stopped) return;
         setNow(new Date());
         schedule();
       }, 1000 - (Date.now() % 1000) + 4);
     };
     schedule();
-    return () => window.clearTimeout(timer);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const y = now.getFullYear();
