@@ -26,7 +26,12 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     expect(html).toContain("오늘 확인한 근거 0건");
     expect(html).toContain("이 기기에만 저장");
     expect(html).toContain("여기 나오는 낱말 먼저 알기");
-    expect(html).toContain("읽을 사안");
+    expect(html).toContain("오늘 올라온 사건");
+    // 장기 사안이 맨 위 — 받기 전에는 기본 목록(고정 4개 + 기본 1자리)
+    expect(html).toContain("장기 사안");
+    expect(html).toContain("고정 4개와 달마다 바뀌는 1자리");
+    expect(html).toContain("러시아-우크라이나 전쟁");
+    expect(html.indexOf("data-deep-issues")).toBeLessThan(html.indexOf("오늘 올라온 사건"));
     expect(html).toContain("정부·국제기구가 낸 문서");
     expect(html).toContain("연구기관·싱크탱크 분석");
     expect(html).toContain("호르무즈 해협 인근 유조선 피격");
@@ -36,10 +41,19 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
 
   it("영어 화면은 한국어를 남기지 않는다", () => {
     const html = render({ en: true });
-    expect(html).toContain("Matters to read");
+    expect(html).toContain("Today&#x27;s events");
+    expect(html).toContain("Long-running issues");
     expect(html).toContain("Evidence checked today: 0");
-    expect(html).not.toContain("읽을 사안");
+    expect(html).not.toContain("오늘 올라온 사건");
+    expect(html).not.toContain("장기 사안");
     expect(html).not.toContain("오늘 확인한 근거");
+  });
+
+  it("장기 사안을 바로 펼치면 사안 보고서가 열리고 목록은 숨는다", () => {
+    const html = render({ initialIssueId: "taiwan-strait" });
+    expect(html).toContain('data-mobile-issue="taiwan-strait"');
+    expect(html).toContain("쌓인 자료를 불러오는 중입니다");
+    expect(html).not.toContain("data-deep-list");
   });
 
   it("보고서를 바로 펼치면 차례(결론·미확인·관보·연구기관·이어서)가 나온다", () => {
