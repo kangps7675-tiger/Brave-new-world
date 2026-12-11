@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamItem } from "@/lib/news/types";
+import type { CountryFeature, FirmsFire } from "@/data/geoTypes";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
@@ -23,6 +24,10 @@ import {
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import { haptic } from "@/lib/mobileApp/haptics";
 import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
+import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
+import { quickCrossAxisStates } from "@/lib/dossierCrossVerify";
+import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
+import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 
 const INK = "#141310";
 const MUTED = "#5B4F3D";
@@ -106,6 +111,7 @@ function FeedCard({
   title,
   now,
   en,
+  intel,
   onOpen,
   watched = false,
   onToggleWatch,
@@ -114,6 +120,7 @@ function FeedCard({
   title: string;
   now: number;
   en: boolean;
+  intel?: EscalationAssessment | null;
   onOpen: (id: string) => void;
   watched?: boolean;
   onToggleWatch?: (id: string) => void;
@@ -137,8 +144,9 @@ function FeedCard({
         style={{ borderColor: RULE, background: "#F7F2E7", color: INK }}
         aria-label={en ? `Open case file: ${title}` : `사건 파일 열기: ${title}`}
       >
-      <span className="flex items-center gap-1.5">
+      <span className="flex flex-wrap items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
+        {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
         <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
           {mobileFeedUtcStamp(row.at)}
         </span>
@@ -179,6 +187,7 @@ function HeroCard({
   title,
   now,
   en,
+  intel,
   onOpen,
   watched = false,
   onToggleWatch,
@@ -187,6 +196,7 @@ function HeroCard({
   title: string;
   now: number;
   en: boolean;
+  intel?: EscalationAssessment | null;
   onOpen: (id: string) => void;
   watched?: boolean;
   onToggleWatch?: (id: string) => void;
@@ -218,8 +228,9 @@ function HeroCard({
           {mobileFeedUtcStamp(row.at)}
         </span>
       </span>
-      <span className="mt-1.5 flex items-center gap-1.5">
+      <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
+        {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
         <span className="min-w-0 truncate text-micro" style={{ color: MUTED }}>
           {row.place}
         </span>
@@ -266,6 +277,10 @@ export type MobileEventFeedProps = {
   items: readonly StackItem[];
   /** 확인 상태(독립 매체 수)를 세는 기사 풀 */
   newsPool?: readonly NewsStreamItem[];
+  /** 위성 열점 — 카드의 점등 축 계산에만 쓴다. 없으면 미확인 */
+  fires?: readonly FirmsFire[] | null;
+  /** 사건 좌표가 속한 나라 판별 — 통신 축 계산에만 쓴다 */
+  countries?: readonly CountryFeature[] | null;
   /** 피드 / 지도(지구본) 중 지금 칸 */
   pane: MobileFeedPane;
   onPaneChange: (pane: MobileFeedPane) => void;
@@ -309,6 +324,8 @@ export function MobileEventFeed({
   lang,
   items,
   newsPool = [],
+  fires,
+  countries,
   pane,
   onPaneChange,
   surface = "globe",
@@ -349,6 +366,36 @@ export function MobileEventFeed({
     }
     return out;
   }, [items, newsPool, en]);
+
+  /**
+   * 카드의 2축 등급 — 확전 계단과 동시 점등. 목록에서 확인되는 축은 위성 열점·통신뿐이라
+   * 나머지는 미확인으로 남기고 분모에 넣지 않는다.
+   */
+  const iodaOutages = useIodaOutages();
+  const intelById = useMemo(() => {
+    const out = new Map<string, EscalationAssessment>();
+    const newest = [...items]
+      .sort((a, b) => (Number.isFinite(b.at) ? b.at : 0) - (Number.isFinite(a.at) ? a.at : 0))
+      .slice(0, MOBILE_FEED_LIMIT);
+    for (const item of newest) {
+      const states = quickCrossAxisStates({
+        item,
+        fires,
+        outages: iodaOutages,
+        countries,
+        lang: en ? "en" : "ko",
+      });
+      out.set(
+        item.id,
+        assessEscalation({
+          title: [item.title, item.titleEn].filter(Boolean).join(" "),
+          body: item.detail ?? item.detailEn ?? item.liveua?.bodyKo ?? item.liveua?.body ?? null,
+          signals: { heat: states.heat, network: states.network },
+        }),
+      );
+    }
+    return out;
+  }, [items, fires, iodaOutages, countries, en]);
 
   const counts = useMemo(() => mobileFeedCounts(rows), [rows]);
   const shown = useMemo(() => visibleMobileFeedRows(rows, filter), [rows, filter]);
@@ -488,6 +535,7 @@ export function MobileEventFeed({
                   title={tr(shown[0].title)}
                   now={now}
                   en={en}
+                  intel={intelById.get(shown[0].id) ?? null}
                   onOpen={onOpen}
                   watched={watchedFn(shown[0].id)}
                   onToggleWatch={toggleFn}
@@ -501,6 +549,7 @@ export function MobileEventFeed({
                       title={tr(row.title)}
                       now={now}
                       en={en}
+                      intel={intelById.get(row.id) ?? null}
                       onOpen={onOpen}
                       watched={watchedFn(row.id)}
                       onToggleWatch={toggleFn}
@@ -513,8 +562,8 @@ export function MobileEventFeed({
           {showLoading ? null : (
             <p className="mt-2 px-0.5 text-micro leading-relaxed" style={{ color: MUTED }}>
               {en
-                ? "Badges count independent outlets that reported the event. They do not rule on whether it is true."
-                : "배지는 그 사건을 보도한 독립 매체의 수를 센 것입니다. 사실인지 아닌지를 가린 판정은 아닙니다."}
+                ? "The status badge counts independent outlets. The grade badge shows how far the event went and how many checked signals lit up. Neither rules on whether it is true."
+                : "상태 배지는 독립 매체 수를, 등급 배지는 사건의 성격과 실제로 켜진 확인 축을 보여 줍니다. 사실인지 아닌지를 가린 판정은 아닙니다."}
             </p>
           )}
         </div>

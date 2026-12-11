@@ -26,6 +26,7 @@ import {
   marketAxis,
   milAircraftAxis,
   notamAxis,
+  quickCrossAxisStates,
   quickCrossBadges,
   strikePhrase,
   ukmtoAxis,
@@ -493,6 +494,21 @@ describe("묶음과 딱지", () => {
     expect(result.badges[0]?.id).toBe("statement-mismatch");
     expect(result.blocks.some((block) => block.id === "statement")).toBe(true);
     expect(result.blocks.some((block) => block.id === "strike")).toBe(true);
+  });
+
+  it("목록 점등 상태는 받지 못한 자료를 미확인으로 남긴다", () => {
+    const strikeItem = item({ title: "Airstrike hits depot" });
+    // 빈 배열은 아직 받지 못한 상태다 — "열점 없음"으로 세지 않는다.
+    expect(quickCrossAxisStates({ item: strikeItem, fires: [], outages: [], lang: "ko" })).toEqual({});
+    // 좌표가 없으면 열점을 대조할 수 없다.
+    expect(
+      quickCrossAxisStates({ item: item({ title: "Airstrike hits depot", lat: NaN, lng: NaN }), fires: [fire()], lang: "ko" }),
+    ).toEqual({});
+    // 자료가 있고 반경 안에 열점이 없으면 그때는 "없음"이다.
+    const farFire = fire({ lat: 10, lng: 10 });
+    expect(quickCrossAxisStates({ item: strikeItem, fires: [farFire], lang: "ko" }).heat).toBe("clear");
+    // 나라를 못 찾으면 IODA 빈 배열은 "없음"이 아니라 미확인이다.
+    expect(quickCrossAxisStates({ item: strikeItem, outages: [], lang: "ko" }).network).toBeUndefined();
   });
 
   it("목록 딱지는 위성 열점과 통신 차단만 단다", () => {

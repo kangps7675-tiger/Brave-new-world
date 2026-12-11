@@ -6438,6 +6438,8 @@ export function GlobeDashboard({
       lang={labelLanguage}
       items={liveDeskItems}
       newsPool={deskNewsPool}
+      fires={firmsFires}
+      countries={viewportCountries}
       pane={isPhoneUi ? "feed" : mobileFeedPane}
       onPaneChange={(next) => {
         if (isPhoneUi) {

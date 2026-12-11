@@ -51,6 +51,8 @@ import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { openDeepReport } from "@/lib/deepReportOpen";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { CrossVerifyBadges, DossierCrossVerify } from "@/components/globe/DossierCrossVerify";
+import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
+import { assessEscalation, intelSignalsFromCrossAxes } from "@/lib/intel/escalationAssessment";
 import { useCrossSensors } from "@/components/globe/hooks/useCrossSensors";
 import { buildCrossVerify } from "@/lib/dossierCrossVerify";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
@@ -673,6 +675,20 @@ export function ParchmentDossier({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, countriesKnown, crossSensors, aircraft, lang],
   );
+  /**
+   * 2축 등급 — 확전 계단과 동시 점등. 사건 파일에서 실제로 확인된 축만 분모에 넣는다.
+   * 단신은 센서를 열지 않으므로 보도 1축만 확인된 것으로 남는다.
+   */
+  const escalation = useMemo(
+    () =>
+      assessEscalation({
+        title: [item.title, item.titleEn].filter(Boolean).join(" "),
+        body: [item.detail, item.detailEn, item.liveua?.bodyKo, item.liveua?.body].filter(Boolean).join(" "),
+        signals: crossVerify ? intelSignalsFromCrossAxes(crossVerify.blocks.flatMap((block) => block.axes)) : null,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.title, item.titleEn, item.detail, item.detailEn, item.liveua?.bodyKo, item.liveua?.body, crossVerify],
+  );
   const analysisMatches = useMemo(
     () => analysisForFlash(verdict.text, item.at, analysisItems),
     [verdict.text, item.at, analysisItems],
@@ -823,6 +839,7 @@ export function ParchmentDossier({
             label={flashVerdictLabel(verdict.info.verdict, lang)}
             hint={flashVerdictHint(verdict.info.verdict, lang)}
           />
+          <IntelEscalationBadge assessment={escalation} en={en} iconSize="md" />
           <CrossVerifyBadges en={en} result={crossVerify} />
           {flip ? (
             <span
