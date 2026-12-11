@@ -54,7 +54,7 @@
 | `/landing` | CONFLICT-VIEW — 지정학 속보, 어디까지 확인됐을까 |
 | `/leadership` | 주요국 조직도 및 인물동향 |
 | `/missile-tracker` | 북한 미사일 발표 추적 |
-| `/strikes` | Strike check — which ship was hit |
+| `/strikes` | 피격 확인: 어떤 배가 맞았나 |
 <!-- AUTO:pages:end -->
 
 <!-- AUTO:api:start -->
