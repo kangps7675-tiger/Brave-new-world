@@ -137,6 +137,14 @@ import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { DEEP_REPORT_OPEN_EVENT, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
+import dynamic from "next/dynamic";
+
+/** 심층 보고 사이드바는 처음 열 때만 청크를 받는다 — 지구본 첫 화면 무게를 늘리지 않는다 */
+const DeepReportSidebar = dynamic(
+  () => import("@/components/globe/DeepReportSidebar").then((m) => m.DeepReportSidebar),
+  { ssr: false },
+);
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
 import { CountryImpactPanel } from "@/components/globe/CountryImpactPanel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
@@ -1363,6 +1371,23 @@ export function GlobeDashboard({
     ],
     [newsStreamPayload],
   );
+
+  /**
+   * 웹 심층 보고 사이드바 — 상단 「심층 보고」와 사건 파일의 버튼이 같은 문을 연다.
+   * `anchor`가 null이면 목록부터, 값이 있으면 그 사안을 바로 펼진다.
+   */
+  const [deepReport, setDeepReport] = useState<{ open: boolean; anchor: DeepReportOpenTarget }>({
+    open: false,
+    anchor: null,
+  });
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<DeepReportOpenTarget>).detail ?? null;
+      setDeepReport({ open: true, anchor: detail });
+    };
+    window.addEventListener(DEEP_REPORT_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(DEEP_REPORT_OPEN_EVENT, onOpen);
+  }, []);
   /** 선박·군용기 패널의 "관련 기사" 후보 — RSS + liveuamap 속보 */
   const vesselNewsPool = useMemo<NewsRef[]>(
     () => [
@@ -7152,6 +7177,17 @@ export function GlobeDashboard({
             posts={telegramAlerts}
             front={liveuaControlGeoJson}
             onGoToLocation={goToLocationFromDossier}
+          />
+        ) : null}
+
+        {/* 웹 전용 심층 보고 — 오른쪽 양피지 지면. 폰은 모바일 심층 보고 화면을 쓴다 */}
+        {!isPhoneUi && deepReport.open ? (
+          <DeepReportSidebar
+            en={labelLanguage === "en"}
+            items={deskItems}
+            newsPool={deskNewsPool}
+            initialAnchor={deepReport.anchor}
+            onClose={() => setDeepReport((cur) => ({ ...cur, open: false }))}
           />
         ) : null}
 
