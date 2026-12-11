@@ -248,6 +248,11 @@ describe("일반 확전 계단 — 실제 행동", () => {
     expect(a.tier).toBe("infrastructure");
   });
 
+  it("해협 상공 군용 드론 나포는 국지 교전", () => {
+    const a = assess("이란, 호르무즈 해협 상공에서 미군 드론 나포");
+    expect(a.tier).toBe("local");
+  });
+
   it("항로 운항 중단은 3단계", () => {
     const a = assess("홍해 항로 운항 중단");
     expect(a.tier).toBe("infrastructure");

@@ -255,8 +255,16 @@ const WORDS_ONLY =
 const ACTUAL_ACT =
   /(타격|공격|폭격|포격|공습|피격|격추|요격|발사|폭발|교전|충돌|나포|억류|봉쇄|차단|마비|정전|사망|부상|점거|침투)(?:이|가|을|를|은|는|도|만|과|와)?\s*(?:했|됐|당했다|당했|발생|중이다|중이었다|중이며|이어|계속|확대|시작|완료|벌어|일어|이뤄|들어)|(\bstrikes?\b|\bshell(?:ing|ed)?\b|\bclash(?:es|ed)?\b|\bseized\b|\bblockad(?:e|ed)\b|\bexplosion\b|\bkilled\b|\bwounded\b|\bhit\b|\battack(?:ed|s)\b)/i;
 
-const INFRA_NOUN =
-  /(해협|항로|항구|항만|선박|상선|선단|상업선|유조선|화물선|컨테이너선|해운|송유관|가스관|전력망|변전소|발전소|해저\s*케이블|통신망|공항|영공|철도|교량|댐|정유|터미널|곡물\s*수출|호르무즈|바브엘만데브|수에즈|대만\s*해협|\bstrait\b|shipping\s+lane|chokepoint|\bports?\b|\bvessels?\b|\btankers?\b|cargo\s+ship|pipeline|power\s+grid|substation|\bcables?\b|\bairport\b|\brailway\b|\bdam\b|refinery|terminal)/i;
+/** 시설·선박 — 이것이 다치면 인프라·항로 피해다. */
+const INFRA_OBJECT =
+  /(항구|항만|선박|상선|선단|상업선|유조선|화물선|컨테이너선|해운|송유관|가스관|전력망|변전소|발전소|해저\s*케이블|통신망|공항|철도|교량|댐|정유|터미널|곡물\s*수출|\bports?\b|\bvessels?\b|\btankers?\b|cargo\s+ship|pipeline|power\s+grid|substation|\bcables?\b|\bairport\b|\brailway\b|\bdam\b|refinery|terminal)/i;
+
+/** 길목·공역 — 이름만으로는 피해가 아니다. 봉쇄·폐쇄·통행 중단이 붙어야 한다. */
+const ROUTE_NOUN =
+  /(해협|항로|영공|호르무즈|바브엘만데브|수에즈|대만\s*해협|\bstrait\b|shipping\s+lane|chokepoint)/i;
+
+const ROUTE_HARM =
+  /(봉쇄|폐쇄|차단|운항\s*중단|통행\s*중단|항행\s*중단|마비)|\b(blockad(?:e|ed)|closed|closure|shut\s*down)\b/i;
 
 /** 인프라가 실제로 막히거나 다친 표현 — 인프라 명사와 함께일 때만 3단계로 센다. */
 const INFRA_HARM =
@@ -287,10 +295,14 @@ function readTier(text: string): TierRead | null {
   const drill = DRILL_ONLY.exec(text)?.[0]?.trim() ?? null;
   if (drill && !acted) return { tier: "diplomatic", matched: drill };
 
-  const infra = INFRA_NOUN.exec(text)?.[0]?.trim() ?? null;
+  const infra = INFRA_OBJECT.exec(text)?.[0]?.trim() ?? null;
   if (infra && (acted || ATTACK_EVENT.test(text) || INFRA_HARM.test(text))) {
     const attack = INFRA_HARM.exec(text)?.[0]?.trim() || ATTACK_EVENT.exec(text)?.[0]?.trim() || "";
     return { tier: "infrastructure", matched: attack || infra };
+  }
+  const route = ROUTE_NOUN.exec(text)?.[0]?.trim() ?? null;
+  if (route && ROUTE_HARM.test(text)) {
+    return { tier: "infrastructure", matched: ROUTE_HARM.exec(text)?.[0]?.trim() || route };
   }
   const attack = ATTACK_EVENT.exec(text)?.[0]?.trim() ?? null;
   if (attack) return { tier: "local", matched: attack };
