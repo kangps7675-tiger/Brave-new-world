@@ -55,6 +55,8 @@ export const CDN_CACHE = {
   /** 진행형 분쟁 — 일일 갱신, CDN 짧게 */
   livingConflict: { sMaxAge: 120, swr: 600 } satisfies PublicCacheOpts,
   carriers: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
+  /** 5대양 군사 해양활동 — 항행경보 스냅샷(하루 2회 교체) + 항모 스냅샷, 5분 */
+  navalActivity: { sMaxAge: 300, swr: 600 } satisfies PublicCacheOpts,
   /** CelesTrak TLE — 하루 단위 갱신, CDN 6–12h */
   satellites: { sMaxAge: 6 * 3600, swr: 12 * 3600 } satisfies PublicCacheOpts,
   /** OSM Overpass pipelines — 줌인 보강, 1h */
