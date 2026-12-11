@@ -31,6 +31,7 @@ import {
   FIRMS_RADIUS_KM,
   FIRMS_WINDOW_HOURS,
   buildDossierSignals,
+  countryIso2AtPoint,
   distanceToGeometryKm,
   pointInPolygon,
   type DossierSignalSet,
@@ -1529,8 +1530,17 @@ export function quickCrossAxisStates(args: {
     lang: args.lang,
   });
   const out: { heat?: CrossAxisState; network?: CrossAxisState } = {};
-  if ((strike || calm) && signals.loaded.fires) out.heat = signals.heat ? "hit" : "clear";
-  if ((crackdown || strike) && signals.loaded.outages) {
+  // 빈 배열은 "불이 없다"가 아니라 아직 받지 못한 상태일 수 있다. 좌표·시각도 있어야 판정한다.
+  const firesReady =
+    Array.isArray(args.fires) &&
+    args.fires.length > 0 &&
+    Number.isFinite(args.item.lat) &&
+    Number.isFinite(args.item.lng) &&
+    Number.isFinite(args.item.at);
+  if ((strike || calm) && firesReady) out.heat = signals.heat ? "hit" : "clear";
+  // 나라를 못 찾으면 IODA는 빈 배열을 돌려준다. 그때는 "없음"이 아니라 미확인이다.
+  const countryKnown = countryIso2AtPoint(args.item.lat, args.item.lng, args.countries) != null;
+  if ((crackdown || strike) && Array.isArray(args.outages) && countryKnown) {
     out.network = signals.outages.length > 0 ? "hit" : "clear";
   }
   return out;
