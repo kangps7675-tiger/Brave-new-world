@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { buildDeepNarrative, narrativeHeadings, type NarrativeInput } from "./deepReportNarrative";
+
+/**
+ * 7단 줄글의 뼈대 — 차례가 고정인지, 없는 자료를 만들지 않는지, 출처 번호가 겹치지 않는지 본다.
+ * 메일이 실제로 이 값을 어떻게 그리는지는 deepReportMail.test.ts가 본다.
+ */
+
+const NOW = Date.parse("2026-12-10T12:00:00Z");
+const iso = (ms: number) => new Date(ms).toISOString();
+
+const base: NarrativeInput = {
+  lang: "ko",
+  categoryLabel: "핵·군비통제",
+  now: NOW,
+  windowLabel: "지난 7일",
+  windowDays: 7,
+  widened: false,
+  news: [
+    { title: "North Korea expands enrichment site", source: "Reuters", link: "https://news.test/1", at: NOW - 3_600_000 },
+    { title: "IAEA repeats call for access", source: "AP", link: "https://news.test/2", at: NOW - 7_200_000 },
+  ],
+  docs: [{ title: "Statement on the DPRK", issuer: "State Department", kind: "statement", date: "2026-12-09", link: "https://docs.test/1" }],
+  research: {
+    state: "ok",
+    quotes: [
+      { org: "ISW", title: "DPRK assessment", url: "https://isw.test/a", at: iso(NOW - 86_400_000), quote: "North Korea has not tested a nuclear device this year." },
+      { org: "CSIS", title: "The North's fuel cycle", url: "https://csis.test/b", at: iso(NOW - 2 * 86_400_000), quote: "The enrichment site appears to have expanded since the spring." },
+    ],
+  },
+};
+
+describe("심층 보고서 7단 줄글", () => {
+  it("차례가 1~6번과 출처로 고정된다", () => {
+    const n = buildDeepNarrative(base);
+    expect(n.summaryHeading).toBe("한 문단 요약");
+    expect(n.sections.map((s) => s.heading)).toEqual(narrativeHeadings("ko"));
+    expect(n.sections).toHaveLength(6);
+    expect(n.sourcesHeading).toBe("출처");
+    expect(narrativeHeadings("en")[0]).toBe("1. What happened");
+  });
+
+  it("출처는 처음 인용한 순서로 번호를 매기고 같은 주소는 한 번만 센다", () => {
+    const twice = { ...base, news: [base.news[0]!, { ...base.news[0]!, at: NOW - 9_000_000 }] };
+    const n = buildDeepNarrative(twice);
+    expect(n.sources.map((s) => s.n)).toEqual([1, 2, 3, 4]);
+    expect(n.sources[0]?.url).toBe("https://news.test/1");
+    // 같은 주소를 다시 인용해도 새 번호를 만들지 않는다
+    const body = n.sections[0]!.paragraphs.join(" ");
+    expect(body.split("[1]").length - 1).toBe(2);
+  });
+
+  it("자료가 없으면 출처도 없고, 그 자리를 지어내지 않는다", () => {
+    const n = buildDeepNarrative({ ...base, news: [], docs: [], research: { state: "empty", quotes: [] } });
+    expect(n.sources).toHaveLength(0);
+    expect(n.sections[0]!.paragraphs.join(" ")).toContain("자료가 없다는 뜻이지 아무 일도 없었다는 뜻은 아닙니다");
+    expect(n.sections[1]!.paragraphs.join(" ")).toContain("독립 분석이라 부르지 않습니다");
+    expect(n.sections[2]!.paragraphs.join(" ")).toBe("비교할 독립 기관 글이 없습니다.");
+    expect(n.summary).not.toContain("라고 썼습니다");
+  });
+
+  it("연구기관 인용은 받은 문장만 쓰고, 기관이 갈리는지는 단정하지 않는다", () => {
+    const n = buildDeepNarrative(base);
+    const body = n.sections.map((s) => s.paragraphs.join(" ")).join(" ");
+    expect(body).toContain("North Korea has not tested a nuclear device this year.");
+    expect(body).toContain("The enrichment site appears to have expanded since the spring.");
+    expect(body).not.toContain("갈린다");
+    expect(body).toContain("단정하지 않습니다");
+    expect(n.notice).toContain("인용문 2개");
+    expect(n.notice).toContain("기준일은 2026년 12월 10일입니다");
+  });
+
+  it("영어 판에는 한글이 남지 않는다", () => {
+    const n = buildDeepNarrative({ ...base, lang: "en", categoryLabel: "Nuclear & arms control", windowLabel: "the last 7 days" });
+    const all = [n.notice, n.summary, ...n.sections.flatMap((s) => [s.heading, ...s.paragraphs]), ...n.sources.map((s) => s.note)].join(" ");
+    expect(all).not.toMatch(/[가-힣]/);
+  });
+
+  it("못 받은 연구기관 자료와 묶음이 빈 경우를 구분한다", () => {
+    const down = buildDeepNarrative({ ...base, research: { state: "unavailable", quotes: [] } });
+    expect(down.notice).toContain("받아 오지 못해");
+    expect(down.sections[1]!.paragraphs.join(" ")).toContain("다시 시도합니다");
+    const empty = buildDeepNarrative({ ...base, research: { state: "empty", quotes: [] } });
+    expect(empty.notice).toContain("모이지 않아");
+    expect(empty.notice).not.toContain("받아 오지 못해");
+  });
+});

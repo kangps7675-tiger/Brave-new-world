@@ -6,6 +6,7 @@ import type { PolledDoc } from "../officialDocs/matchPolled";
 import { docsFromPayload, newsFromPayload } from "./briefFeeds";
 import { fetchJson, type OutgoingMail } from "./dailyBriefingDispatch";
 import { buildDeepReportMail } from "./deepReportMail";
+import type { NarrativeResearch, NarrativeResearchQuote } from "./deepReportNarrative";
 
 /**
  * 확인 직후 보내는 심층 보고서 묶음 — 고른 분야마다 한 통씩.
@@ -97,6 +98,56 @@ export async function loadDeepReportFeeds(input: {
   };
 }
 
+/**
+ * 같은 사안을 서로 다른 기관이 다룬 글 묶음 — 메일 2~4번 절의 인용이 여기서 온다.
+ * 사이트의 `/api/deep-report-sources?cluster=1`이 이미 낱말 겹침과 기관 수를 확인해 돌려준다.
+ * 못 받으면 `unavailable`, 받았는데 묶음이 없으면 `empty` — 둘을 같은 '자료 없음'으로 뭉개지 않는다.
+ */
+export async function loadDeepReportResearch(input: {
+  base: string;
+  fetchImpl: typeof fetch;
+  category: DeepReportCategoryId;
+  days: number;
+  retryDelayMs?: number;
+  /** 사이트가 연구기관 피드를 모으는 시간. 확인 직후 묶음은 짧게 기다리고 비워 둔다 */
+  timeoutMs?: number;
+}): Promise<NarrativeResearch> {
+  const base = input.base.replace(/\/+$/, "");
+  const days = Math.max(1, Math.min(60, Math.round(input.days)));
+  const url = `${base}/api/deep-report-sources?category=${encodeURIComponent(input.category)}&days=${days}&cluster=1&minOrgs=2`;
+  try {
+    // 첫 호출은 사이트가 연구기관 피드 40여 곳을 모으느라 늦다. 한 번만 기다리고, 실패하면 그 자리를 비운다
+    const payload = (await fetchJson(url, input.fetchImpl, input.timeoutMs ?? 20_000, 1, input.retryDelayMs ?? 500)) as {
+      clusters?: {
+        orgs?: unknown;
+        members?: { source?: unknown; title?: unknown; url?: unknown; at?: unknown; citations?: { quote?: unknown }[] }[];
+      }[];
+    };
+    const clusters = Array.isArray(payload?.clusters) ? payload.clusters : [];
+    const ranked = clusters
+      .map((cluster) => ({ cluster, orgs: typeof cluster.orgs === "number" ? cluster.orgs : 0 }))
+      .sort((a, b) => b.orgs - a.orgs || (b.cluster.members?.length ?? 0) - (a.cluster.members?.length ?? 0));
+    const quotes: NarrativeResearchQuote[] = [];
+    for (const member of ranked[0]?.cluster.members ?? []) {
+      const source = typeof member.source === "string" ? member.source.trim() : "";
+      const title = typeof member.title === "string" ? member.title.trim() : "";
+      const link = typeof member.url === "string" ? member.url.trim() : "";
+      const at = typeof member.at === "string" ? member.at : "";
+      if (!source || !title || !/^https?:\/\//i.test(link) || !Number.isFinite(Date.parse(at))) continue;
+      if (quotes.some((q) => q.org === source)) continue;
+      const sentences = (member.citations ?? [])
+        .map((c) => (typeof c?.quote === "string" ? c.quote.trim() : ""))
+        .filter(Boolean)
+        .slice(0, 2);
+      for (const quote of sentences) quotes.push({ org: source, title, url: link, at, quote });
+      if (new Set(quotes.map((q) => q.org)).size >= 3) break;
+    }
+    return { state: quotes.length > 0 ? "ok" : "empty", quotes };
+  } catch {
+    return { state: "unavailable", quotes: [] };
+  }
+}
+
 /** 고른 분야마다 한 통씩 만들이 보낸다. 원천을 아예 못 받았으면 보내지 않고 이유를 돌려준다. */
 export async function sendDeepReportBatch(
   options: DeepReportSendOptions,
@@ -127,6 +178,14 @@ export async function sendDeepReportBatch(
   const key = await emailKey(target.email);
   const out: DeepReportSendResult = { sent: 0, failed: 0, categories: [], lang };
   for (const category of categories) {
+    const research = await loadDeepReportResearch({
+      base,
+      fetchImpl: options.fetchImpl ?? fetch,
+      category,
+      days: 7,
+      retryDelayMs: options.retryDelayMs,
+      timeoutMs: 6_000,
+    });
     const mail = buildDeepReportMail({
       category,
       lang,
@@ -136,6 +195,7 @@ export async function sendDeepReportBatch(
       publicBase: options.publicBase,
       unsubscribeUrl: target.unsubscribeUrl,
       first: true,
+      research,
     });
     const result = await options.send({
       to: target.email,

@@ -1,0 +1,557 @@
+import { josa } from "../koreanJosa";
+
+/**
+ * 심층 보고서 메일의 7단 줄글 — 사건 하나를 종이 보고서처럼 읽는 순서.
+ *
+ * 차례: 안내 상자 → 한 문단 요약 → 1. 무슨 일이 있었나 → 2. 독립 분석은 무엇이라고 하나 →
+ * 3. 큰 그림에서 기관들이 갈리는 곳 → 4. 어디까지가 합의이고 어디부터가 쟁점인가 →
+ * 5. 이 보고서를 쓴 쪽의 분석 → 6. 이 보고서의 한계 → 출처.
+ *
+ * 원칙
+ *  - 받아 온 자료 밖의 사실·날짜·인물·수치를 만들지 않는다. 없는 자리는 비우고 그 사실을 적는다.
+ *  - 보도는 "일어났다"가 아니라 "보도했다"로 쓴다. 공식 문서는 "발행처가 냈다"까지만 말한다.
+ *  - 인용문은 기관이 공개한 요약에서 그대로 온 문장만 쓴다(서버가 이미 대조한 것). 본문을 읽은 척하지 않는다.
+ *  - 기관이 갈리는지, 어느 쪽이 맞는지는 자료만으로 판단하지 않는다. 문장을 나란히 놓고 한계를 밝힌다.
+ *
+ * 이 파일은 순수 함수만 둔다(네트워크·시각·환경 변수 없음). 시간은 부르는 쪽이 넘긴다.
+ */
+
+export type NarrativeLang = "ko" | "en";
+
+export type NarrativeNews = {
+  title: string;
+  source: string;
+  link: string;
+  at: number;
+  summary?: string;
+};
+
+export type NarrativeDoc = {
+  title: string;
+  issuer: string;
+  kind: string;
+  date: string;
+  link: string;
+  summary?: string;
+};
+
+/** 연구기관 글에서 확인된 인용 한 문장 — 글마다 둘까지 온다 */
+export type NarrativeResearchQuote = {
+  org: string;
+  title: string;
+  url: string;
+  /** ISO 시각 */
+  at: string;
+  quote: string;
+};
+
+export type NarrativeResearch = {
+  /** ok: 인용을 받았다, empty: 같은 사안을 다룬 기관 글이 모자란다, unavailable: 이번에 못 받았다 */
+  state: "ok" | "empty" | "unavailable";
+  quotes: readonly NarrativeResearchQuote[];
+};
+
+export type NarrativeInput = {
+  lang: NarrativeLang;
+  categoryLabel: string;
+  /** 기준일을 셀 시각(ms) — 한국시간으로 적는다 */
+  now: number;
+  /** "지난 7일" / "지난 72시간" / "the last 7 days" */
+  windowLabel: string;
+  windowDays: number | null;
+  /** 72시간에 없어 7일로 넓혔는가 */
+  widened: boolean;
+  news: readonly NarrativeNews[];
+  docs: readonly NarrativeDoc[];
+  research: NarrativeResearch;
+};
+
+export type NarrativeSection = {
+  n: string;
+  heading: string;
+  paragraphs: string[];
+};
+
+export type NarrativeSource = {
+  n: number;
+  org: string;
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  url: string;
+  note: string;
+};
+
+export type DeepNarrative = {
+  notice: string;
+  summaryHeading: string;
+  summary: string;
+  sections: NarrativeSection[];
+  sourcesHeading: string;
+  sources: NarrativeSource[];
+  researchOrgs: number;
+  researchQuotes: number;
+};
+
+const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+type Day = { ko: string; en: string; iso: string };
+
+function kstDay(iso: string | number): Day {
+  const ms = typeof iso === "number" ? iso : Date.parse(iso.length <= 10 ? `${iso}T00:00:00Z` : iso);
+  if (!Number.isFinite(ms)) return { ko: "날짜 미상", en: "date unknown", iso: "" };
+  const d = new Date(ms + 9 * 3_600_000);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    ko: `${m}월 ${day}일`,
+    en: `${MONTH_EN[m - 1]} ${day}`,
+    iso: `${y}-${pad(m)}-${pad(day)}`,
+  };
+}
+
+function kstStamp(now: number, lang: NarrativeLang): string {
+  const d = kstDay(now);
+  return lang === "ko" ? `${new Date(now + 9 * 3_600_000).getUTCFullYear()}년 ${d.ko}` : `${d.en}, ${new Date(now + 9 * 3_600_000).getUTCFullYear()}`;
+}
+
+/** 인용 번호와 출처 목록을 한 곳에서 매긴다 — 같은 주소는 한 번만 센다 */
+function sourceLedger(lang: NarrativeLang) {
+  const rows: NarrativeSource[] = [];
+  const byUrl = new Map<string, number>();
+  const note = {
+    news: lang === "ko" ? "제목·요약만 확인" : "headline and summary only",
+    doc: lang === "ko" ? "제목·요약만 확인" : "headline and summary only",
+    research: lang === "ko" ? "요약에서 인용, 본문 미확인" : "quoted from summary; full text not read",
+  };
+  return {
+    add(row: { org: string; title: string; date: string; url: string; note: string }): number {
+      const seen = byUrl.get(row.url);
+      if (seen) return seen;
+      const n = rows.length + 1;
+      byUrl.set(row.url, n);
+      rows.push({ n, ...row });
+      return n;
+    },
+    rows,
+    note,
+  };
+}
+
+/** 연구기관 인용문을 기관별로 묶는다 — 한 기관이 두 문장을 말해도 한 곳으로 센다 */
+function byOrg(quotes: readonly NarrativeResearchQuote[]): { org: string; quotes: NarrativeResearchQuote[] }[] {
+  const out: { org: string; quotes: NarrativeResearchQuote[] }[] = [];
+  for (const q of quotes) {
+    const row = out.find((r) => r.org === q.org);
+    if (row) row.quotes.push(q);
+    else out.push({ org: q.org, quotes: [q] });
+  }
+  return out;
+}
+
+function joinSentences(lines: readonly string[]): string {
+  return lines.filter((line) => line.trim()).join(" ");
+}
+
+/** 1~6번 절의 제목 — 모든 보고서가 같은 차례를 쓴다 */
+export function narrativeHeadings(lang: NarrativeLang): string[] {
+  return lang === "ko"
+    ? [
+        "1. 무슨 일이 있었나",
+        "2. 독립 분석은 무엇이라고 하나",
+        "3. 큰 그림에서 기관들이 갈리는 곳",
+        "4. 어디까지가 합의이고 어디부터가 쟁점인가",
+        "5. 이 보고서를 쓴 쪽의 분석 (인용이 아니라 작성자의 추론)",
+        "6. 이 보고서의 한계",
+      ]
+    : [
+        "1. What happened",
+        "2. What independent analysis says",
+        "3. Where the institutes part ways on the bigger picture",
+        "4. Where agreement ends and the dispute starts",
+        "5. The writer's analysis (inference, not quotation)",
+        "6. Limits of this report",
+      ];
+}
+
+const KIND_LABEL: Record<string, { ko: string; en: string }> = {
+  factsheet: { ko: "팩트시트", en: "fact sheet" },
+  "joint-statement": { ko: "공동성명", en: "joint statement" },
+  readout: { ko: "회담 요약", en: "readout" },
+  statement: { ko: "성명", en: "statement" },
+  "press-release": { ko: "보도자료", en: "press release" },
+  remarks: { ko: "발언", en: "remarks" },
+  treaty: { ko: "조약", en: "treaty" },
+  gazette: { ko: "관보", en: "gazette" },
+};
+
+function kindLabel(kind: string, lang: NarrativeLang): string {
+  return KIND_LABEL[kind]?.[lang] ?? (lang === "ko" ? "문서" : "document");
+}
+
+/**
+ * 7단 줄글을 만든다.
+ * 자료가 비면 그 자리에 "없다"고 적고, 다른 자료로 메우지 않는다.
+ */
+export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
+  const { lang, news, docs, research } = input;
+  const ko = lang === "ko";
+  const orgs = byOrg(research.quotes);
+  const quoteCount = research.quotes.length;
+  const ledger = sourceLedger(lang);
+  const headings = narrativeHeadings(lang);
+  const labels = {
+    summary: ko ? "한 문단 요약" : "Summary in one paragraph",
+    sources: ko ? "출처" : "Sources",
+  };
+
+  /* ── 안내 상자 ─────────────────────────────────────────────── */
+  const noticeParts: string[] = [];
+  const materialKo = `원문 주소가 확인된 보도 ${news.length}건, 공식 문서 ${docs.length}건`;
+  const materialEn = `${news.length} report${news.length === 1 ? "" : "s"} with a working link and ${docs.length} official document${docs.length === 1 ? "" : "s"}`;
+  noticeParts.push(
+    quoteCount > 0
+      ? ko
+        ? `이 보고서는 ${input.windowLabel} ${input.categoryLabel} 분야에서 ${materialKo}, 연구기관 ${orgs.length}곳이 남긴 인용문 ${quoteCount}개로 썼습니다.`
+        : `This report was written from ${materialEn}, and ${quoteCount} quoted sentence${quoteCount === 1 ? "" : "s"} from ${orgs.length} research institute${orgs.length === 1 ? "" : "s"} in ${input.categoryLabel} over ${input.windowLabel}.`
+      : ko
+        ? `이 보고서는 ${input.windowLabel} ${input.categoryLabel} 분야에서 ${materialKo}으로 썼습니다.`
+        : `This report was written from ${materialEn} in ${input.categoryLabel} over ${input.windowLabel}.`,
+  );
+  if (research.state === "unavailable") {
+    noticeParts.push(ko ? "연구기관 글은 이번에 받아 오지 못해 독립 분석 자리가 비어 있습니다." : "Research institute feeds could not be read this time, so the independent analysis section is empty.");
+  } else if (research.state === "empty") {
+    noticeParts.push(
+      ko
+        ? "같은 사안을 다룬 연구기관 글이 서로 다른 두 곳 이상 모이지 않아 독립 분석 자리가 비어 있습니다."
+        : "Fewer than two institutes wrote about the same matter, so the independent analysis section is empty.",
+    );
+  }
+  noticeParts.push(
+    ko
+      ? "보도와 문서는 제목과 요약까지만 봤고 본문 전체를 읽지는 않았습니다."
+      : "Headlines and summaries were read; full texts were not.",
+  );
+  if (quoteCount > 0) {
+    noticeParts.push(
+      ko
+        ? "연구기관 인용문은 그 기관이 공개한 요약에서 문장 그대로 따왔고, 보내기 전에 원문 요약과 대조해 확인했습니다."
+        : "Quoted sentences were taken word for word from summaries the institutes published and checked against those summaries before sending.",
+    );
+  }
+  noticeParts.push(ko ? `기준일은 ${kstStamp(input.now, lang)}입니다.` : `The cut-off date is ${kstStamp(input.now, lang)}.`);
+
+  /* ── 한 문단 요약 ──────────────────────────────────────────── */
+  const summaryParts: string[] = [];
+  const topNews = news[0];
+  const topDoc = docs[0];
+  if (topNews) {
+    summaryParts.push(
+      ko
+        ? `가장 최근에 확인된 보도는 ${topNews.source}가 ${kstDay(topNews.at).ko}에 전한 「${topNews.title}」입니다.`
+        : `The most recent report with a working link is “${topNews.title}” from ${topNews.source} on ${kstDay(topNews.at).en}.`,
+    );
+  } else {
+    summaryParts.push(
+      ko
+        ? `이 기간에 원문 주소가 확인된 보도는 없습니다.`
+        : `No report with a working link came in this window.`,
+    );
+  }
+  if (topDoc) {
+    summaryParts.push(
+      ko
+        ? `공식 문서로는 ${josa(topDoc.issuer, "이/가")} ${kstDay(topDoc.date).ko}에 낸 「${topDoc.title}」이 있습니다.`
+        : `Among official documents, ${topDoc.issuer} issued “${topDoc.title}” on ${topDoc.date.slice(0, 10)}.`,
+    );
+  } else {
+    summaryParts.push(ko ? "공식 문서는 이번에 확인된 것이 없습니다." : "No official document was confirmed this time.");
+  }
+  if (orgs.length >= 2 && quoteCount > 0) {
+    summaryParts.push(
+      ko
+        ? `독립 기관 ${orgs.length}곳이 같은 사안을 다뤘고, 그 가운데 문장 ${quoteCount}개를 아래에 그대로 실었습니다.`
+        : `${orgs.length} institutes covered the same matter; ${quoteCount} of their sentences are quoted below.`,
+    );
+  } else if (research.state === "unavailable") {
+    summaryParts.push(ko ? "연구기관 글은 이번에 받아 오지 못했습니다." : "Research institute feeds could not be read this time.");
+  } else {
+    summaryParts.push(
+      ko
+        ? "같은 사안을 다룬 독립 기관 글은 아직 붙이지 못했습니다."
+        : "No independent institute piece on the same matter could be attached yet.",
+    );
+  }
+  if (orgs.length >= 2) {
+    summaryParts.push(
+      ko
+        ? "기관마다 다른 문장을 내놓았습니다. 어느 쪽이 더 맞는지는 이 보고서에서 판단하지 않습니다."
+        : "The institutes put out different sentences. This report does not decide which is right.",
+    );
+  }
+
+  /* ── 1. 무슨 일이 있었나 ───────────────────────────────────── */
+  const happened: string[] = [];
+  if (news.length > 0) {
+    const lines = news.map((item) => {
+      const n = ledger.add({ org: item.source, title: item.title, date: kstDay(item.at).iso, url: item.link, note: ledger.note.news });
+      return ko
+        ? `${josa(item.source, "은/는")} ${kstDay(item.at).ko}에 「${item.title}」이라고 보도했습니다 [${n}].`
+        : `“${item.title}” was reported by ${item.source} on ${kstDay(item.at).en} [${n}].`;
+    });
+    happened.push(joinSentences(lines));
+  }
+  if (docs.length > 0) {
+    const lines = docs.map((doc) => {
+      const n = ledger.add({ org: doc.issuer, title: doc.title, date: doc.date.slice(0, 10), url: doc.link, note: ledger.note.doc });
+      return ko
+        ? `${josa(doc.issuer, "은/는")} ${kstDay(doc.date).ko}에 「${doc.title}」이라는 ${josa(kindLabel(doc.kind, lang), "을/를")} 냈습니다 [${n}].`
+        : `${doc.issuer} issued a ${kindLabel(doc.kind, lang)}, “${doc.title}”, on ${doc.date.slice(0, 10)} [${n}].`;
+    });
+    happened.push(joinSentences(lines));
+  }
+  if (news.length === 0 && docs.length === 0) {
+    happened.push(
+      ko
+        ? "이 기간에 원문 주소가 확인된 보도나 공식 문서가 없습니다. 자료가 없다는 뜻이지 아무 일도 없었다는 뜻은 아닙니다."
+        : "No report or official document with a working link came from this window. That means material is missing, not that nothing happened.",
+    );
+  } else {
+    happened.push(
+      ko
+        ? "여기 적은 것은 확인된 사실이 아니라 보도와 발표입니다. '일어났다'와 '일어났다고 전했다'를 구분해 읽어야 합니다."
+        : "What is written here is reports and statements, not confirmed fact. “It happened” and “it was reported to have happened” are different sentences.",
+    );
+  }
+
+  /* ── 2. 독립 분석은 무엇이라고 하나 ──────────────────────── */
+  const analysis: string[] = [];
+  if (orgs.length > 0) {
+    const lines: string[] = [];
+    for (const org of orgs.slice(0, 3)) {
+      const first = org.quotes[0];
+      if (!first) continue;
+      const n = ledger.add({ org: first.org, title: first.title, date: kstDay(first.at).iso, url: first.url, note: ledger.note.research });
+      lines.push(
+        ko
+          ? `${josa(first.org, "은/는")} 「${first.title}」(${kstDay(first.at).ko})에서 “${first.quote}”라고 썼습니다 [${n}].`
+          : `${first.org} wrote in “${first.title}” (${kstDay(first.at).en}): “${first.quote}” [${n}].`,
+      );
+    }
+    analysis.push(joinSentences(lines));
+    analysis.push(
+      ko
+        ? "인용문은 기관이 공개한 요약에서 그대로 따왔습니다. 글 전체의 논지는 원문에서 확인해야 합니다."
+        : "The quotations come word for word from summaries the institutes published. The full argument has to be read at the original.",
+    );
+  } else if (research.state === "unavailable") {
+    analysis.push(
+      ko
+        ? "연구기관 글을 이번에 받아 오지 못했습니다. 다음 보고서에서 다시 시도합니다."
+        : "Research institute feeds could not be read this time. The next report will try again.",
+    );
+  } else {
+    analysis.push(
+      ko
+        ? "이 분야에서 같은 사안을 다룬 연구기관 글이 서로 다른 두 곳 이상 모이지 않았습니다. 기관 한 곳만으로는 독립 분석이라 부르지 않습니다."
+        : "Fewer than two research institutes wrote about the same matter in this field. One institute alone is not called independent analysis here.",
+    );
+  }
+
+  /* ── 3. 큰 그림에서 기관들이 갈리는 곳 ────────────────────── */
+  const divergence: string[] = [];
+  if (orgs.length >= 2) {
+    const listed = orgs.slice(0, 3);
+    const orgList = listed
+      .map((org) => {
+        const first = org.quotes[0]!;
+        return ko
+          ? `${org.org}(${kstDay(first.at).ko})`
+          : `${org.org} (${kstDay(first.at).en})`;
+      })
+      .join(ko ? ", " : ", ");
+    divergence.push(
+      ko
+        ? `같은 사안을 다룬 기관은 ${orgList}입니다.`
+        : `The institutes that covered the same matter are ${orgList}.`,
+    );
+    const days = listed.map((org) => Date.parse(org.quotes[0]!.at)).filter(Number.isFinite).sort((a, b) => a - b);
+    if (days.length >= 2 && days[days.length - 1]! - days[0]! >= 86_400_000) {
+      const span = Math.round((days[days.length - 1]! - days[0]!) / 86_400_000);
+      divergence.push(
+        ko
+          ? `인용한 글의 날짜가 ${kstDay(days[0]!).ko}부터 ${kstDay(days[days.length - 1]!).ko}까지 ${span}일 차이입니다.`
+          : `The quoted pieces are dated between ${kstDay(days[0]!).en} and ${kstDay(days[days.length - 1]!).en}, a ${span}-day spread.`,
+      );
+    }
+    divergence.push(
+      ko
+        ? "기관들이 남긴 문장은 2번에 그대로 실었습니다. 어느 기관이 무엇을 더 강조하는지, 결론이 어디서 갈리는지는 요약 문장만으로 단정하지 않습니다. 각 기관이 원문에서 붙인 근거를 비교해야 합니다."
+        : "The sentences the institutes left are quoted in section 2. Which institute stresses what, and where their conclusions part, is not decided from summary sentences alone. That needs the evidence each attached in the original.",
+    );
+  } else if (orgs.length === 1) {
+    divergence.push(
+      ko
+        ? "이 사안을 다룬 기관이 한 곳뿐이라 기관 사이의 시각 차이를 비교할 수 없습니다. 그 기관의 문장은 2번에 실었습니다."
+        : "Only one institute covered this matter, so there is no second view to compare. Its sentence is quoted in section 2.",
+    );
+  } else {
+    divergence.push(ko ? "비교할 독립 기관 글이 없습니다." : "There is no independent institute piece to compare.");
+  }
+
+  /* ── 4. 어디까지가 합의이고 어디부터가 쟁점인가 ───────────── */
+  const agreement: string[] = [];
+  let agreedMaterial: string;
+  if (ko) {
+    if (news.length > 0 && docs.length > 0) agreedMaterial = `원문으로 확인된 보도 ${news.length}건과 공식 문서 ${docs.length}건이 있었다는 데까지입니다.`;
+    else if (news.length > 0) agreedMaterial = `원문으로 확인된 보도 ${news.length}건이 있었다는 데까지입니다.`;
+    else if (docs.length > 0) agreedMaterial = `원문으로 확인된 공식 문서 ${docs.length}건이 있었다는 데까지입니다.`;
+    else agreedMaterial = "원문으로 확인된 보도나 공식 문서가 아직 없다는 데까지입니다.";
+  } else if (news.length > 0 && docs.length > 0) {
+    agreedMaterial = `that ${news.length} report${news.length === 1 ? "" : "s"} and ${docs.length} official document${docs.length === 1 ? "" : "s"} with working links exist.`;
+  } else if (news.length > 0) {
+    agreedMaterial = `that ${news.length} report${news.length === 1 ? "" : "s"} with a working link ${news.length === 1 ? "exists" : "exist"}.`;
+  } else if (docs.length > 0) {
+    agreedMaterial = `that ${docs.length} official document${docs.length === 1 ? "" : "s"} with a working link ${docs.length === 1 ? "exists" : "exist"}.`;
+  } else {
+    agreedMaterial = "that no report or official document with a working link exists yet.";
+  }
+  agreement.push(ko ? `합의로 볼 수 있는 것은 ${agreedMaterial}` : `What can be called agreed is ${agreedMaterial}`);
+  if (orgs.length >= 2) {
+    agreement.push(
+      ko
+        ? `연구기관 ${orgs.length}곳이 같은 사안을 다뤘다는 점도 확인됩니다.`
+        : `It is also confirmed that ${orgs.length} institutes covered the same matter.`,
+    );
+  }
+  agreement.push(
+    ko
+      ? "쟁점은 그 보도가 말한 내용이 사실인지, 문서가 한 약속이 지켜졌는지입니다. 이 보고서는 그 부분을 확인하지 않았습니다."
+      : "The dispute is whether what the reports said is true and whether the promises in the documents were kept. This report did not check that.",
+  );
+  if (docs.length === 0) {
+    agreement.push(ko ? "공식 문서가 없어 당사자 쪽 발표가 비어 있습니다." : "With no official document, the parties' own statements are missing.");
+  }
+  if (news.length === 0) {
+    agreement.push(ko ? "보도가 없어 매체 쪽 확인이 비어 있습니다." : "With no report, the press side is missing.");
+  }
+  if (orgs.length === 1) {
+    agreement.push(
+      ko
+        ? "기관 한 곳의 문장만으로는 해석이 갈리는 지점을 가릴 수 없습니다."
+        : "One institute's sentence cannot show where interpretations divide.",
+    );
+  }
+
+  /* ── 5. 이 보고서를 쓴 쪽의 분석 ──────────────────────────── */
+  const inference: string[] = [];
+  inference.push(
+    ko
+      ? "아래는 앞의 근거를 놓고 쓴 추론입니다. 인용된 기관의 주장이 아닙니다."
+      : "What follows is inference drawn from the material above. It is not a claim by any institute quoted.",
+  );
+  if (orgs.length >= 2) {
+    inference.push(
+      ko
+        ? "독립 기관 여러 곳이 같은 사안을 다뤘다는 점은 이 사안이 그만큼 주목받는다는 신호로 읽힙니다. 다만 그 문장들이 같은 결론으로 모이는지는 아직 확인되지 않았습니다."
+        : "Several independent institutes covering the same matter reads as a signal that it is drawing attention. Whether their sentences come to the same conclusion is not yet confirmed.",
+    );
+  } else if (orgs.length === 1) {
+    inference.push(
+      ko
+        ? "독립 기관이 한 곳뿐이라 사안의 무게를 가늠할 근거가 아직 얇습니다."
+        : "With only one institute, the material for weighing the matter is still thin.",
+    );
+  } else {
+    inference.push(
+      ko
+        ? "독립 기관 글이 붙지 않아 지금 말할 수 있는 것은 보도와 발표가 있었다는 데까지입니다."
+        : "With no independent institute piece, what can be said now ends at the existence of reports and statements.",
+    );
+  }
+  if (docs.length === 0) {
+    inference.push(
+      ko
+        ? "공식 문서가 비어 있어 당사자 발언을 원문으로 확인하는 일이 먼저입니다."
+        : "With the official document slot empty, checking the parties' words in the original comes first.",
+    );
+  }
+  inference.push(
+    ko
+      ? "앞으로 확인할 신호는 세 가지입니다. 이 사안을 다룬 연구기관이 다음 주에 늘어나는지, 공식 문서가 후속 조치로 이어지는지, 보도가 인용한 당사자 발언이 원문으로 확인되는지입니다."
+      : "Three signals are worth watching. Whether more institutes take up the matter next week, whether an official document follows with action, and whether the parties' words quoted in reports can be checked in the original.",
+  );
+
+  /* ── 6. 이 보고서의 한계 ──────────────────────────────────── */
+  const limits: string[] = [];
+  limits.push(
+    quoteCount > 0
+      ? ko
+        ? `이번 보고서의 근거는 보도 ${news.length}건, 공식 문서 ${docs.length}건, 연구기관 ${orgs.length}곳의 인용문 ${quoteCount}개입니다.`
+        : `The material for this report is ${news.length} report${news.length === 1 ? "" : "s"}, ${docs.length} official document${docs.length === 1 ? "" : "s"}, and ${quoteCount} quoted sentence${quoteCount === 1 ? "" : "s"} from ${orgs.length} institute${orgs.length === 1 ? "" : "s"}.`
+      : ko
+        ? `이번 보고서의 근거는 보도 ${news.length}건과 공식 문서 ${docs.length}건입니다. 연구기관 인용문은 없습니다.`
+        : `The material for this report is ${news.length} report${news.length === 1 ? "" : "s"} and ${docs.length} official document${docs.length === 1 ? "" : "s"}. There are no research institute quotations.`,
+  );
+  limits.push(
+    ko
+      ? "자료가 비는 기간이 있습니다. 자료가 없다는 것은 아무 일도 없었다는 뜻이 아닙니다."
+      : "There are gaps in the material. Missing material does not mean nothing happened.",
+  );
+  limits.push(
+    ko
+      ? "보도와 문서는 제목과 요약만 봤습니다. 본문을 읽지 않은 글은 '본문 미확인'입니다."
+      : "Reports and documents were read at the headline and summary only. Anything whose full text was not read is marked “full text not read”.",
+  );
+  limits.push(
+    ko
+      ? "연구기관 인용문은 피드가 준 요약에서만 따왔습니다. 글 전체를 읽고 고른 문장이 아닙니다."
+      : "Institute quotations come only from the summaries in their feeds. They were not chosen after reading the whole piece.",
+  );
+  limits.push(
+    ko
+      ? "같은 사안으로 묶은 기관 글은 낱말이 겹치는 범위에서 골랐습니다. 같은 사건을 다룬다는 보장은 없습니다."
+      : "Institute pieces were grouped by shared wording. That is not a guarantee they cover the same event.",
+  );
+  if (input.windowDays) {
+    limits.push(
+      ko
+        ? `확인 창은 최근 ${input.windowDays}일입니다. 이 기간 밖의 소식은 넣지 않았습니다.`
+        : `The window is the last ${input.windowDays} days. Nothing older was included.`,
+    );
+  } else if (input.widened) {
+    limits.push(
+      ko
+        ? "최근 72시간에 이 분야 소식이 없어 지난 7일까지 넓혀서 봤습니다."
+        : "There was nothing in this field over 72 hours, so the window was widened to the last 7 days.",
+    );
+  } else {
+    limits.push(ko ? "확인 창은 최근 72시간입니다." : "The window is the last 72 hours.");
+  }
+  limits.push(
+    ko
+      ? "한 곳만 보도한 내용은 확인으로 세지 않았습니다. 이 메일은 확인 등급을 매기지 않고, 무엇을 근거로 봤는지만 적습니다."
+      : "A claim reported by a single outlet is not counted as confirmed. This email does not grade claims; it lists what it looked at.",
+  );
+  limits.push(ko ? "원문 링크가 없는 항목은 싣지 않았습니다." : "Items without a working link were left out.");
+
+  const paragraphs = [happened, analysis, divergence, agreement, inference, limits];
+  const sections: NarrativeSection[] = headings.map((heading, i) => ({
+    n: String(i + 1),
+    heading,
+    paragraphs: paragraphs[i] ?? [],
+  }));
+
+  return {
+    notice: joinSentences(noticeParts),
+    summaryHeading: labels.summary,
+    summary: joinSentences(summaryParts),
+    sections,
+    sourcesHeading: labels.sources,
+    sources: ledger.rows,
+    researchOrgs: orgs.length,
+    researchQuotes: quoteCount,
+  };
+}
