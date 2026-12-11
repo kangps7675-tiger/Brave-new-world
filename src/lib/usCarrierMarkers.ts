@@ -13,7 +13,15 @@ export const CARRIER_MARKER_ROOT_CLASS = "carrier-marker-root";
 export const CARRIER_MARKER_DEPLOYED_CLASS = "carrier-marker-deployed";
 export const CARRIER_MARKER_HOME_CLASS = "carrier-marker-home";
 
-const STACK_GAP_PX = 22;
+/*
+ * 같은 좌표에 겹친 항모를 세로로 늘어놓는 간격.
+ * 예전엔 22px 이었는데, 한 칸(아이콘 22 + 배지 14 + 이름 두 줄 22 ≈ 62)보다
+ * 작아서 늘어놓아도 배지·함명이 서로를 덮었다. 칸 높이에 맞춰 잡는다.
+ */
+/** 첫 칸 — 함재기 실루엣 + 「작전중」 배지 + 함명 */
+const STACK_FIRST_GAP_PX = 64;
+/** 두 번째부터 — 아이콘 없이 「작전중」 배지 + 함명만 (한 칸 ≈ 38) */
+const STACK_NEXT_GAP_PX = 40;
 
 /** 작전·배치 중인 항모만 (항구·정비 제외) */
 export function isOperationalCarrier(carrier: UsCarrier): boolean {
@@ -29,16 +37,23 @@ export function carrierPointColor(): string {
   return `${AIS_WARSHIP_POINT}e8`;
 }
 
-/** 동일 좌표(항구 등) 겹침 시 마커 묶음 세로错開(px) */
+/**
+ * 동일 좌표(같은 AIS 접점 등)에 겹친 항모를 세로로 펼칠 오프셋(px).
+ * 첫 항모는 제자리(0), 같은 자리의 다음 항모부터 아래로 한 칸씩 내린다.
+ * 아이콘을 반복하지 않으므로 첫 칸만 아이콘 높이를 더 준다.
+ */
 export function carrierLabelOffsets(carriers: UsCarrier[]): Map<string, number> {
-  const buckets = new Map<string, number>();
+  const seen = new Map<string, number>();
   const offsets = new Map<string, number>();
 
   for (const carrier of carriers) {
     const key = `${carrier.lat.toFixed(2)}:${carrier.lng.toFixed(2)}`;
-    const index = buckets.get(key) ?? 0;
-    buckets.set(key, index + 1);
-    offsets.set(carrier.id, index * STACK_GAP_PX);
+    const index = seen.get(key) ?? 0;
+    seen.set(key, index + 1);
+    offsets.set(
+      carrier.id,
+      index === 0 ? 0 : STACK_FIRST_GAP_PX + (index - 1) * STACK_NEXT_GAP_PX,
+    );
   }
 
   return offsets;
@@ -56,6 +71,8 @@ export function createUsCarrierBadge(
   const color = US_CARRIER_STATUS_COLORS[carrier.status];
   const deployed = isOperationalCarrier(carrier);
   const stackOffsetY = options?.labelOffsetY ?? 0;
+  /** 같은 자리에 겹친 두 번째 항모부터는 함재기 실루엣을 반복하지 않는다 */
+  const stacked = stackOffsetY > 0;
 
   const outer = document.createElement("div");
   outer.className = [
@@ -145,8 +162,25 @@ export function createUsCarrierBadge(
     : `0 0 6px ${color}bb, 0 1px 3px rgba(0,0,0,0.92)`;
   label.style.pointerEvents = "none";
 
-  inner.append(iconWrap, ...(statusBadge ? [statusBadge] : []), label);
-  outer.append(inner);
+  inner.append(
+    ...(stacked ? [] : [iconWrap]),
+    ...(statusBadge ? [statusBadge] : []),
+    label,
+  );
+
+  /*
+   * 겹침 오프셋은 마커 상자를 만드는 이 자리에서 직접 건다.
+   * 예전엔 dataset.stackOffsetY 만 남기고, react-globe.gl 쪽
+   * htmlElementVisibilityModifier 가 그 값을 transform 에 넣었는데 —
+   * 지금 화면(MapLibre)은 그 콜백을 부르지 않아 같은 좌표의 항모들이
+   * 정확히 겹친 채로 그려졌다(2026-12-11: 아라비아해에서 세 척이 한 덩이가 됨).
+   * 그래서 두 렌더러 모두에서 먹는 안쪽 랩에 오프셋을 둔다.
+   */
+  const offsetRow = document.createElement("span");
+  offsetRow.style.display = "block";
+  offsetRow.style.transform = `translateY(${stackOffsetY}px)`;
+  offsetRow.append(inner);
+  outer.append(offsetRow);
 
   inner.addEventListener("mouseenter", () => {
     inner.style.transform = "scale(1.08)";

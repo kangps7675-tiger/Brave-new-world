@@ -61,7 +61,7 @@ const MENU_COPY = {
   ko: {
     trigger: "메뉴",
     triggerAria: "유틸리티 메뉴 열기",
-    layers: "지도에 올릴 것",
+    layers: "레이어",
     settings: "화면 설정",
     data: "데이터·출처",
     tour: "투어",
@@ -83,7 +83,7 @@ const MENU_COPY = {
   en: {
     trigger: "Menu",
     triggerAria: "Open utility menu",
-    layers: "What to show",
+    layers: "Layers",
     settings: "Display",
     data: "Sources",
     tour: "Tour",

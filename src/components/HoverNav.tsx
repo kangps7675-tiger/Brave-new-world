@@ -243,7 +243,7 @@ export function HoverNav({
       >
       <div className="mx-auto flex w-full max-w-6xl flex-col items-stretch gap-1">
       {/* 최상단 스트립 — LTR: 도구(좌) → 시계(우) */}
-      {aboveNav || showDesktopToolsSlot ? (
+      {aboveNav || showDesktopToolsSlot || belowNav ? (
         <div
           className={`pointer-events-auto flex w-full flex-col gap-1 bg-transparent ${
             menuExpanded ? "relative z-[100]" : "relative z-[200]"
@@ -257,8 +257,18 @@ export function HoverNav({
           {showDesktopToolsSlot ? (
             <div
               id="hover-nav-desktop-tools"
-              className="flex w-full flex-wrap items-center justify-start gap-3 bg-transparent px-1 sm:px-2"
+              className="flex w-full flex-wrap items-center justify-start gap-2 bg-transparent px-1 sm:px-2"
             />
+          ) : null}
+          {/*
+           * 보조 줄(정치일정·상황 요약)은 검색 줄 아래가 아니라 도구 줄 바로 밑에 둔다.
+           * 예전에는 검색 줄 다음에 따로 떨어져 왼쪽 위 버튼이 세 줄로 흩어지고
+           * 둘째 줄과 셋째 줄 사이가 60px 넘게 벌어졌다(2026-12-11).
+           */}
+          {belowNav ? (
+            <div className="relative flex w-full flex-wrap items-start justify-start gap-2 bg-transparent px-1 sm:px-2">
+              {belowNav}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -775,12 +785,6 @@ export function HoverNav({
       </nav>
       </div>
 
-      {/* 보조 슬롯 — 렌즈는 leadingSlot 사용 권장 */}
-      {belowNav ? (
-        <div className="relative z-[100] mt-0.5 flex justify-start">
-          {belowNav}
-        </div>
-      ) : null}
       </div>
       </div>
       </div>

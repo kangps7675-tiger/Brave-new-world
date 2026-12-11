@@ -88,10 +88,11 @@ export function RightDock({ lang, entries, compact = false, onActiveChange }: Pr
       aria-label={en ? "Map dock" : "지도 옆 도크"}
       data-right-dock
     >
+      {/* 이름표 줄은 기둥이 좁아져도 절대 줄지 않는다 — 줄어들 몫은 아래 칸이 스크롤로 감당한다 */}
       <div
         role="tablist"
         aria-label={en ? "Map dock panels" : "지도 옆 도크 칸"}
-        className="flex flex-wrap divide-x divide-amber-600/20"
+        className="flex shrink-0 flex-wrap divide-x divide-amber-600/20"
       >
         {entries.map((entry) => {
           const on = active?.id === entry.id;

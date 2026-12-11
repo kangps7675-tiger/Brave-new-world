@@ -754,10 +754,11 @@ export function useGlobeMapGlobeProps(
       el.style.opacity = isVisible ? "1" : "0";
       applyHtmlOverlayPointerEvents(el, isVisible);
       if (el.classList.contains(CARRIER_MARKER_ROOT_CLASS)) {
-        const stackY = Number(el.dataset.stackOffsetY || 0);
+        // 겹침 오프셋은 마커 안쪽 랩이 이미 들고 있다 (usCarrierMarkers.ts) —
+        // 여기서 더하면 두 번 밀린다.
         el.style.transform = isVisible
-          ? `translate(-50%, calc(-50% + ${stackY}px)) scale(1)`
-          : `translate(-50%, calc(-50% + ${stackY}px)) scale(0.86)`;
+          ? "translate(-50%, -50%) scale(1)"
+          : "translate(-50%, -50%) scale(0.86)";
         return;
       }
       if (el.classList.contains("casualty-skull-marker")) {
