@@ -4,7 +4,7 @@ import type { Leader } from "./types";
 import { buildLeaderIndex, leadersInText, type LeaderHit } from "./trends";
 
 /**
- * 화면 여러 곳이 같은 139명을 다시 훑지 않도록 색인을 한 번만 만든다.
+ * 화면 여러 곳이 같은 전체 인물을 다시 훑지 않도록 색인을 한 번만 만든다.
  * 하단 뉴스 창과 우측 속보 데스크가 카드마다 이 색인을 쓴다.
  */
 export const LEADER_INDEX = buildLeaderIndex(LEADERS);

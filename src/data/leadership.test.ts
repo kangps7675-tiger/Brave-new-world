@@ -23,9 +23,10 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 describe("나라·지역", () => {
   it("지역 6개와 나라 15곳이 있다", () => {
-    expect(REGIONS).toHaveLength(6);
-    expect(COUNTRY_ORDER).toHaveLength(15);
-    expect(new Set(COUNTRY_ORDER).size).toBe(15);
+    expect(REGIONS).toHaveLength(7);
+    expect(COUNTRY_ORDER).toHaveLength(31);
+    expect(new Set(COUNTRY_ORDER).size).toBe(31);
+    expect(new Set(COUNTRIES.map((c) => c.id))).toEqual(new Set(COUNTRY_ORDER));
   });
 
   it("모든 나라가 순서 목록과 지역 목록에 들어 있다", () => {
@@ -57,7 +58,8 @@ describe("인물", () => {
   it("나라마다 5명 이상이고 국가원수가 한 명 있다", () => {
     for (const country of COUNTRIES) {
       const rows = LEADERS.filter((l) => l.country === country.id);
-      expect(rows.length).toBeGreaterThanOrEqual(5);
+      // 베네수엘라와 스리랑카는 두 곳 이상에서 확인된 현직자가 4명뿐이라 4명으로 둔다. 확인 못 한 사람을 채우지 않는다.
+      expect(rows.length).toBeGreaterThanOrEqual(4);
       expect(rows.filter((l) => l.tier === 0)).toHaveLength(1);
       expect(rows.filter((l) => l.reportsTo === null)).toHaveLength(1);
     }
@@ -150,6 +152,26 @@ describe("전문가", () => {
       expect(expert.nameEn).not.toMatch(/[가-힣]/);
       expect(expert.orgEn).not.toMatch(/[가-힣]/);
       expect(expert.focusEn).not.toMatch(/[가-힣]/);
+    }
+  });
+});
+
+describe("확장 16개국", () => {
+  it("별칭이 서로 다른 사람에게 겹치지 않는다", () => {
+    const owner = new Map<string, string>();
+    for (const leader of LEADERS) {
+      for (const alias of leader.aliases) {
+        const key = alias.trim().toLowerCase();
+        const prev = owner.get(key);
+        if (prev && prev !== leader.id) throw new Error(`별칭 "${alias}"가 ${prev}와 ${leader.id}에 겹친다`);
+        owner.set(key, leader.id);
+      }
+    }
+  });
+
+  it("확장 나라의 출처는 https 주소다", () => {
+    for (const country of COUNTRIES.filter((c) => COUNTRY_ORDER.indexOf(c.id) >= 15)) {
+      for (const source of country.sources) expect(source.url.startsWith("https://")).toBe(true);
     }
   });
 });
