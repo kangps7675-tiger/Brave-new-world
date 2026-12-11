@@ -22,6 +22,7 @@ import { brandName } from "@/lib/brand";
 import { zc } from "@/lib/uiStack";
 import { ImmersionDigitalClock } from "@/components/ImmersionDigitalClock";
 import { ExitLinks } from "@/components/nav/ExitLinks";
+import { openDeepReport } from "@/lib/deepReportOpen";
 
 export interface DashboardTopChromeProps {
   intelSheetOpen: boolean;
@@ -280,6 +281,17 @@ export function DashboardTopChrome({
               >
                 {labelLanguage === "en" ? "Org chart & people" : "주요국 조직도 및 인물동향"}
               </Link>
+              {/* 심층 보고 — 한 사안을 오른쪽 지면에서 길게 읽는다. 같은 문을 양피지 사건 파일 안에도 둔다. */}
+              <button
+                type="button"
+                id="deep-report-open"
+                onClick={() => openDeepReport(null)}
+                className={stripBtn}
+                aria-haspopup="dialog"
+                aria-label={labelLanguage === "en" ? "Open the deep report" : "심층 보고 열기"}
+              >
+                {labelLanguage === "en" ? "Deep report" : "심층 보고"}
+              </button>
               <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-sky-200/25" />
               {showBriefing ? (
                 <button
