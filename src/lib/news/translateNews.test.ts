@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dropUntranslatedHeroes, isUntranslatedForKorean } from "@/lib/news/translateNews";
-import type { HeroBreakingItem, NewsStreamPayload } from "@/lib/news/types";
+import {
+  dropUntranslatedHeroes,
+  isUntranslatedForKorean,
+  localizeCachedPayload,
+} from "@/lib/news/translateNews";
+import type { HeroBreakingItem, NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
 
 const hero = (title: string, titleKo?: string) => ({ id: title, title, titleKo }) as unknown as HeroBreakingItem;
 const payload = (h: HeroBreakingItem | null, flash: HeroBreakingItem[]) =>
@@ -33,5 +37,35 @@ describe("한국어 머리기사: 번역 안 된 외국어 제외", () => {
     const good = hero("Drone over Lithuania", "리투아니아 상공 드론");
     const p = payload(good, [good]);
     expect(dropUntranslatedHeroes(p)).toBe(p);
+  });
+});
+
+describe("캐시 사본 정리 — 번역은 기다리지 않는다", () => {
+  const item = (id: string, title: string, titleKo?: string) =>
+    ({ id, title, titleKo, link: "", source: "", pubDate: "" }) as unknown as NewsStreamItem;
+
+  it("한국어 사본은 그대로 돌려준다(네트워크 없음)", () => {
+    const p = {
+      ...payload(null, []),
+      verified: [item("a", "Drone over Lithuania", "리투아니아 상공 드론")],
+    } as NewsStreamPayload;
+    expect(localizeCachedPayload(p, "ko")).toBe(p);
+  });
+
+  it("영문 모드는 손대지 않는다", () => {
+    const bad = hero("ליטא: רחפן", "ליטא: רחפן");
+    const p = payload(bad, [bad]);
+    expect(localizeCachedPayload(p, "en")).toBe(p);
+  });
+
+  it("읽을 수 없는 머리기사는 목록을 건드리지 않고 머리기사만 비운다", () => {
+    const bad = hero("ליטא: רחפן", "ליטא: רחפן");
+    const p = {
+      ...payload(bad, [bad]),
+      verified: [item("a", "Drone over Lithuania")],
+    } as NewsStreamPayload;
+    const out = localizeCachedPayload(p, "ko");
+    expect(out.hero).toBeNull();
+    expect(out.verified).toHaveLength(1);
   });
 });

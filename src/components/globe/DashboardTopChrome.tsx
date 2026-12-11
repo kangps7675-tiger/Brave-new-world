@@ -56,6 +56,8 @@ export interface DashboardTopChromeProps {
   setShowFeatureGuide: Dispatch<SetStateAction<boolean>>;
   onSceneStart: () => void;
   onOpenSources?: () => void;
+  /** 「매일 아침 메일로 받기」 — 신청 창을 연다 (데스크톱) */
+  onOpenBriefingSignup?: () => void;
   onOpenPurposeJob?: () => void;
   onOpenLayers?: () => void;
   onOpenSettings?: () => void;
@@ -114,6 +116,7 @@ export function DashboardTopChrome({
   setShowFeatureGuide,
   onSceneStart,
   onOpenSources,
+  onOpenBriefingSignup,
   onOpenPurposeJob,
   onOpenLayers,
   onOpenSettings,
@@ -159,6 +162,13 @@ export function DashboardTopChrome({
     LAB_UI &&
     Boolean(onToggleMacroBriefing) &&
     viewerMode !== "history";
+
+  /**
+   * 메일 신청 — 지구본을 구경하다 나가는 사람이 가장 먼저 볼 자리.
+   * 도구 버튼들과 섞이지 않도록 테두리·바탕을 채워 둔다.
+   */
+  const stripMailBtn =
+    "whitespace-nowrap rounded-full border border-amber-200/70 bg-amber-400/20 px-2.5 py-0.5 text-meta font-semibold tracking-wide text-amber-50 shadow-none backdrop-blur-none transition hover:border-amber-100 hover:bg-amber-400/30";
 
   return (
     <>
@@ -272,6 +282,22 @@ export function DashboardTopChrome({
                 exitLinkClassName={stripExitBtn}
               />
               {/* 주요국 조직도 — 도구 버튼 줄 안에 두어 시계·지표와 겹치지 않는다. */}
+              {onOpenBriefingSignup && !isCompactUi ? (
+                <button
+                  type="button"
+                  id="briefing-signup-open"
+                  onClick={onOpenBriefingSignup}
+                  className={stripMailBtn}
+                  aria-haspopup="dialog"
+                  aria-label={
+                    labelLanguage === "en"
+                      ? "Get the morning briefing by email"
+                      : "매일 아침 브리핑 메일 받기"
+                  }
+                >
+                  {labelLanguage === "en" ? "Morning email" : "매일 아침 메일"}
+                </button>
+              ) : null}
               <Link
                 href="/leadership"
                 className={stripBtn}

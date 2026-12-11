@@ -66,7 +66,9 @@ export async function GET(req: Request) {
     const packages = packagesForDomain(domain);
 
     const [news, gdelt] = await Promise.all([
-      resolveNewsStream({ packages, lang }),
+      // 거시 요약본은 눌렀을 때만 열리는 창이라, 첫 화면과 달리 뉴스 묶음을 조금 기다려도 된다.
+      // 캐시가 비었을 때 빈 요약본을 바로 내보내지 않도록 예산을 넉넉히 준다.
+      resolveNewsStream({ packages, lang, budgetMs: 20_000 }),
       loadMacroGdeltEvents(800),
     ]);
 
