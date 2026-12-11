@@ -68,6 +68,13 @@ function offsetText(minutes: number | null): string | null {
   return abs < 60 ? `${sign}${abs}분` : `${sign}${Math.round(abs / 60)}시간`;
 }
 
+/** 시간 창 표기 — 공역 통제는 "발효 중", 시드 좌표는 "관측 시각 없음"으로 쓴다. */
+function windowText(report: SensorReport, en: boolean): string {
+  if (report.sensor === "notam") return en ? "in force" : "발효 중";
+  if (report.sensor === "ais-disguised") return en ? "no time" : "시각 없음";
+  return `±${report.windowHours}h`;
+}
+
 function SensorRow({ report, en }: { report: SensorReport; en: boolean }) {
   const lang = en ? "en" : "ko";
   const label = SENSOR_LABEL[report.sensor][lang];
@@ -91,7 +98,7 @@ function SensorRow({ report, en }: { report: SensorReport; en: boolean }) {
           {report.state === "observed" ? `${state} ${report.signals.length}` : state}
         </span>
         <span className="ml-auto font-mono text-micro tabular-nums" style={{ color: FAINT }}>
-          {`${report.radiusKm}km · ±${report.windowHours}h`}
+          {`${report.radiusKm}km · ${windowText(report, en)}`}
         </span>
       </p>
 
@@ -288,7 +295,7 @@ export function PhysicalCorroboration({
           {satellite ? (
             <figure className="mt-3" data-dossier-physical-satellite>
               <figcaption className="font-mono text-micro uppercase tracking-[0.09em]" style={{ color: FAINT }}>
-                {en ? "Wide satellite view" : "광역 위성 뷰"}
+                {en ? "Satellite · event day" : "위성 · 사건일"}
               </figcaption>
               <div className="mt-1 overflow-hidden" style={{ background: PAPER_DEEP }}>
                 {imageFailed ? (
