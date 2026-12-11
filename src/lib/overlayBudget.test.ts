@@ -34,19 +34,19 @@ describe("overlayBudget", () => {
   });
 
   it("긴급 배너는 예산·무시와 무관하게 항상 통과한다", () => {
-    for (const kind of ["airRaid", "adsbEmergency", "escalation", "tickerSpike"] as const) {
+    for (const kind of ["airRaid", "adsbEmergency", "escalation"] as const) {
       expect(isUrgentBanner(kind)).toBe(true);
     }
     // 제안형으로 예산을 모두 소진
     markOverlayShown("exercise");
     markOverlayShown("maritime");
-    markOverlayShown("hotTheater");
-    expect(canSpendOverlayBudget("ultraLite")).toBe(false);
+    markOverlayShown("tensionCut");
+    expect(canSpendOverlayBudget("intro")).toBe(false);
 
-    // 그래도 공습·선물 SPIKE는 뜬다
+    // 그래도 공습·항공 비상·확전 신호는 뜬다
     expect(canSpendOverlayBudget("airRaid")).toBe(true);
     expect(canSpendOverlayBudget("adsbEmergency")).toBe(true);
-    expect(canSpendOverlayBudget("tickerSpike")).toBe(true);
+    expect(canSpendOverlayBudget("escalation")).toBe(true);
   });
 
   it("긴급 배너는 닫아도 다시 뜬다 (다음 사건이 있으므로)", () => {
@@ -55,7 +55,7 @@ describe("overlayBudget", () => {
   });
 
   it("제안형은 세션당 예산만큼만 노출된다", () => {
-    const offers = ["exercise", "maritime", "hotTheater", "ultraLite", "tourInvite"] as const;
+    const offers = ["exercise", "maritime", "tensionCut", "intro"] as const;
     let shown = 0;
     for (const kind of offers) {
       if (canSpendOverlayBudget(kind)) {
@@ -73,17 +73,17 @@ describe("overlayBudget", () => {
     markOverlayShown("tensionCut");
     // 예산은 다 찼지만, 이미 떠 있는 긴장 컷이 스스로 밀려나면 안 된다
     expect(canSpendOverlayBudget("tensionCut")).toBe(true);
-    expect(canSpendOverlayBudget("hotTheater")).toBe(false);
-    expect(applyOverlayBudget({ tensionCut: true, hotTheater: true })).toEqual({
+    expect(canSpendOverlayBudget("intro")).toBe(false);
+    expect(applyOverlayBudget({ tensionCut: true, intro: true })).toEqual({
       tensionCut: true,
-      hotTheater: false,
+      intro: false,
     });
   });
 
   it("사용자가 연 코치는 예산을 쓰지도, 예산에 막히지도 않는다", () => {
     markOverlayShown("exercise");
     markOverlayShown("maritime");
-    markOverlayShown("hotTheater");
+    markOverlayShown("tensionCut");
     expect(canSpendOverlayBudget("coach")).toBe(true);
     markOverlayDismissed("coach");
     expect(canSpendOverlayBudget("coach")).toBe(true);
@@ -93,7 +93,7 @@ describe("overlayBudget", () => {
     markOverlayShown("coach");
     markOverlayShown("exercise");
     markOverlayShown("maritime");
-    expect(canSpendOverlayBudget("hotTheater")).toBe(true);
+    expect(canSpendOverlayBudget("tensionCut")).toBe(true);
   });
 
   it("같은 종류를 여러 번 노출해도 예산은 1회만 소모한다", () => {
@@ -103,13 +103,13 @@ describe("overlayBudget", () => {
     // 리렌더로 예산이 갉아먹히면 안 된다 — 아직 2칸 남아야 한다
     expect(canSpendOverlayBudget("maritime")).toBe(true);
     markOverlayShown("maritime");
-    expect(canSpendOverlayBudget("hotTheater")).toBe(true);
+    expect(canSpendOverlayBudget("tensionCut")).toBe(true);
   });
 
   it("한 번 무시하면 세션 내내 다시 묻지 않는다", () => {
-    expect(canSpendOverlayBudget("ultraLite")).toBe(true);
-    markOverlayDismissed("ultraLite");
-    expect(canSpendOverlayBudget("ultraLite")).toBe(false);
+    expect(canSpendOverlayBudget("intro")).toBe(true);
+    markOverlayDismissed("intro");
+    expect(canSpendOverlayBudget("intro")).toBe(false);
     // 다른 제안은 영향 없음
     expect(canSpendOverlayBudget("exercise")).toBe(true);
   });

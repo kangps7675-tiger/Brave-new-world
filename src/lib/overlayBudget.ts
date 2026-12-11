@@ -14,10 +14,10 @@ import type { OverlayBannerKind } from "@/lib/overlayQueue";
  *
  * 규칙:
  *
- * 1. **긴급형은 예산 없음.** 공습·ADS-B 비상·확전 신호·선물 SPIKE는 언제나 통과한다.
+ * 1. **긴급형은 예산 없음.** 공습·ADS-B 비상·확전 신호는 언제나 통과한다.
  *    이것들을 아끼려고 제안 배너를 도입한 게 아니다.
- * 2. **제안형은 세션당 3개.** 투어 초대·순회 소개·Ultra-Lite 권유·훈련·해상·
- *    긴장 컷·핫지역은 합쳐서 3번까지만 노출된다. 초과분은 조용히 버린다.
+ * 2. **제안형은 세션당 3개.** 순회 소개·훈련·해상·긴장 컷은
+ *    합쳐서 3번까지만 노출된다. 초과분은 조용히 버린다.
  *    사용자가 직접 연 코치는 예산을 쓰지 않는다.
  * 3. **한 번 무시 = 세션 내 영구 억제.** 기존 `DISMISS_COOLDOWN_MS`는 재등장
  *    쿨다운이라 시간이 지나면 또 나왔다. 사용자가 닫았다는 건 답을 한 것이다.
@@ -31,7 +31,6 @@ const URGENT: ReadonlySet<OverlayBannerKind> = new Set<OverlayBannerKind>([
   "airRaid",
   "adsbEmergency",
   "escalation",
-  "tickerSpike",
 ]);
 
 /**

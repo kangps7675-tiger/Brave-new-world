@@ -4,8 +4,6 @@ import { coerceViewerMode } from "@/lib/viewerModePolicy";
 import { useCallback, useEffect, startTransition, type MutableRefObject, type Dispatch, type SetStateAction } from "react";
 import { shouldOfferAirRaidCoach } from "@/components/AirRaidOnboardingCoach";
 import { AUTO_ENTRY_UX_ALERTS } from "@/lib/entryUxAlerts";
-import { markQuickStartDone } from "@/components/QuickStartCoach";
-import { markViewerIntroDone } from "@/components/ViewerIntroOverlay";
 import type { LayerPanelTab } from "@/components/globe/LayerPanelHost";
 import { INTRO_SESSION_KEY, INTRO_CAMERA_DURATION_MS, INTRO_CAMERA_DELAY_MS } from "@/components/globe/constants";
 import { markWelcomeGateDone, markPurposeJobDone, readLangChoiceDone } from "@/components/globe/formatters";
@@ -19,7 +17,7 @@ import type { EconomyHubChoice } from "@/lib/autoFlyTarget";
 import type { BattlefieldZone } from "@/lib/battlefieldPresets";
 import { entryOrbitCamera, ENTRY_GATE, buildDomainOverviewPrefs } from "@/lib/entryOverview";
 import { getGlobeLod, type GlobeLodTier } from "@/lib/globeLod";
-import { markHotTheaterSessionApplied, type HotTheaterFocus } from "@/lib/hotTheaterLayers";
+import { markHotTheaterSessionApplied } from "@/lib/hotTheaterLayers";
 import type { DeskFocus } from "@/lib/intelContract";
 import { recordInterestMode } from "@/lib/interest/recordInterest";
 import type { LayerPrefs } from "@/lib/layerPrefs";
@@ -69,7 +67,6 @@ export type UseModeSceneHandlersOptions = {
   showFirstVisitTour: boolean;
   showAirRaidCoach: boolean;
   setShowAirRaidCoach: Dispatch<SetStateAction<boolean>>;
-  hotTheaterOffer: HotTheaterFocus | null;
   setShowSceneMissionPicker: Dispatch<SetStateAction<boolean>>;
   setSceneMissionActive: Dispatch<SetStateAction<boolean>>;
   quietOverviewAppliedRef: MutableRefObject<boolean>;
@@ -79,9 +76,7 @@ export type UseModeSceneHandlersOptions = {
   battlefieldSoftZoneRef: MutableRefObject<BattlefieldZone | null>;
   battlefieldManualUntilRef: MutableRefObject<number>;
   unpinUserLayers: () => void;
-  setShowViewerIntro: Dispatch<SetStateAction<boolean>>;
   setAskLayersOpen: Dispatch<SetStateAction<boolean>>;
-  setShowQuickStart: Dispatch<SetStateAction<boolean>>;
   setShowDisputeLegendPanel: Dispatch<SetStateAction<boolean>>;
   setSelected: Dispatch<SetStateAction<Selection | null>>;
   isLoading: boolean;
@@ -174,7 +169,6 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     showFirstVisitTour,
     showAirRaidCoach,
     setShowAirRaidCoach,
-    hotTheaterOffer,
     setShowSceneMissionPicker,
     setSceneMissionActive,
     quietOverviewAppliedRef,
@@ -184,9 +178,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     battlefieldSoftZoneRef,
     battlefieldManualUntilRef,
     unpinUserLayers,
-    setShowViewerIntro,
     setAskLayersOpen,
-    setShowQuickStart,
     setShowDisputeLegendPanel,
     setSelected,
     isLoading,
@@ -635,7 +627,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
 
   function applySceneMission(id: SceneMissionId) {
     setShowSceneMissionPicker(false);
-    const apply = sceneMissionApply(id, hotTheaterOffer);
+    const apply = sceneMissionApply(id, null);
     if (id === "stay-global") {
       markHotTheaterSessionApplied();
       return;
@@ -648,7 +640,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     if (Object.keys(patch).length > 0) {
       patchLayerPrefsSoft(patch);
     }
-    const soft = softZoneForMission(apply, hotTheaterOffer);
+    const soft = softZoneForMission(apply, null);
     if (soft) {
       battlefieldSoftZoneRef.current = soft;
       battlefieldManualUntilRef.current = Date.now() + 24_000;
@@ -731,11 +723,6 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     setModePickerInitialMode(null);
     setEntryGate(null);
     markWelcomeGateDone();
-    // 첫 진입 연쇄 축소: 모드 인트로·퀵스타트는 자동으로 띄우지 않음
-    markViewerIntroDone(mode);
-    markQuickStartDone(mode);
-    setShowViewerIntro(false);
-    setShowQuickStart(false);
     if (domainThenDetailTimerRef.current != null) {
       window.clearTimeout(domainThenDetailTimerRef.current);
       domainThenDetailTimerRef.current = null;

@@ -6,14 +6,12 @@ import type { MaritimeAlertOffer } from "@/components/MaritimeAlertOfferBanner";
 import type { UkmtoBriefingContent } from "@/lib/ukmtoHatch";
 import type { NavareaBriefingContent } from "@/lib/navareaSecurity";
 import type { TensionSpikeSnapshot, TensionCutDestination } from "@/lib/tensionSpikeCut";
-import type { HotTheaterFocus } from "@/lib/hotTheaterLayers";
 import type { ExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
 import type { ExerciseOffer } from "@/components/ExerciseOfferBanner";
 import type { ChokepointStressBriefing } from "@/lib/chokepointStressBriefing";
 import type { DisplayGrade } from "@/lib/intelContract/types";
 import type { AdsbEmergencyOffer } from "@/components/globe/hooks/useAdsbEmergencyAlert";
 import type { NatoPerimeterAlertState } from "@/components/globe/hooks/useNatoPerimeterDroneAlert";
-import type { PerfProbeResult } from "@/lib/perfProbe";
 import type { BreakingFlashBriefing } from "@/lib/news/breakingFlash";
 import type { EscalationOffer } from "@/components/globe/hooks/useEscalationSignals";
 import type { DashboardOverlayHostProps } from "@/components/globe/DashboardOverlayHost";
@@ -59,17 +57,10 @@ export type TensionAlertGroup = {
   onJump: (destination: TensionCutDestination) => void;
 };
 
-export type HotTheaterAlertGroup = {
-  offer: HotTheaterFocus | null;
-  onAccept: () => void;
-  onDismiss: () => void;
-};
-
 export type OverlayHostAlertGroups = {
   airRaid: AirRaidAlertGroup;
   maritime: MaritimeAlertGroup;
   tension: TensionAlertGroup;
-  hotTheater: HotTheaterAlertGroup;
 };
 
 export type ExerciseChokepointGroup = {
@@ -92,13 +83,6 @@ export type PerimeterOfferGroup = {
   onDismissAdsb: () => void;
   natoAlert: NatoPerimeterAlertState;
   onDismissNato: () => void;
-};
-
-export type UltraLiteOfferGroup = {
-  visible: boolean;
-  probe: PerfProbeResult | null;
-  onAccept: () => void;
-  onDismiss: () => void;
 };
 
 /** Phase C — NEPTUN·Tzeva·Newfeeds 관측 피드 상태 prop 묶음 */
@@ -134,8 +118,6 @@ export type ChromeActionsGroup = Pick<
   | "onSetShowGpsInterference"
   | "onSetShowUsDfcSupplyChain"
   | "onSetShowBriTradeConnectivity"
-  | "onSetShowQuickStart"
-  | "onSetShowViewerIntro"
   | "onSetShowTrustPanel"
   | "onSetShowSourcesPanel"
   | "onSetShowFeatureGuide"
@@ -166,7 +148,6 @@ export type ChromeActionsGroup = Pick<
   | "onFrictionCoachStepChange"
   | "onSetShowAirRaidCoach"
   | "onSetWeeklyRecapCollapsed"
-  | "onSetShowTourInvite"
   | "onSetPeriodicBriefing"
   | "onSetFoldedPeriodicBriefing"
   | "onToggleDailyRankPanel"
