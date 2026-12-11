@@ -164,6 +164,8 @@ import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
 import { LandActivityPanel } from "@/components/globe/LandActivityPanel";
+import { useLandActivityLayer } from "@/components/globe/hooks/useLandActivityLayer";
+import type { LandContinentId, LandCountryGroupId } from "@/lib/land/landMilitaryActivity";
 import { NavalActivityPanel } from "@/components/globe/NavalActivityPanel";
 import { useNavalActivityLayer } from "@/components/globe/hooks/useNavalActivityLayer";
 import type { NavalCountryCode, NavalOceanId } from "@/lib/maritime/navalActivity";
@@ -1298,6 +1300,23 @@ export function GlobeDashboard({
     lang: layerPrefs.labelLanguage === "en" ? "en" : "ko",
     ocean: navalOcean,
     country: navalCountry,
+  });
+
+  /**
+   * 육상 군사활동 — 도크 '육상 활동' 칸.
+   * 5대양과 같은 방식: 칸을 열거나 지구본 레이어를 켜기 전에는 부르지 않는다.
+   * 받은 항목을 대륙·국가로 거르는 일은 화면에서 바로 한다.
+   */
+  const [landContinent, setLandContinent] = useState<LandContinentId | "all">("all");
+  const [landGroup, setLandGroup] = useState<LandCountryGroupId | "all">("all");
+  const [landLayerOn, setLandLayerOn] = useState(false);
+  const [landPanelOpen, setLandPanelOpen] = useState(false);
+  const [landSelectedId, setLandSelectedId] = useState<string | null>(null);
+  const landActivity = useLandActivityLayer({
+    enabled: landPanelOpen || landLayerOn,
+    lang: layerPrefs.labelLanguage === "en" ? "en" : "ko",
+    continent: landContinent,
+    group: landGroup,
   });
   const myCaseStackItems = useMyCaseStackItems();
 
@@ -4486,6 +4505,7 @@ export function GlobeDashboard({
     reefWatchTrafficMarkers,
     shipMoveHtmlMarkers,
     navalActivityMarkers: navalLayerOn ? navalActivity.markers : [],
+    landActivityMarkers: landLayerOn ? landActivity.markers : [],
     chinaTheaterIncidentMarkers,
     koreaMissileIncidentMarkers,
     russiaStrikeIncidentMarkers,
@@ -6032,6 +6052,7 @@ export function GlobeDashboard({
     setExerciseBriefing,
     setShipMovesSelectedId,
     setShipMovesFocusGroupKey,
+    setLandActivitySelectedId: setLandSelectedId,
   });
 
   /**
@@ -7021,7 +7042,10 @@ export function GlobeDashboard({
           <RightDock
             lang={labelLanguage}
             compact={isPhoneUi}
-            onActiveChange={(id) => setNavalPanelOpen(id === "oceans")}
+            onActiveChange={(id) => {
+              setNavalPanelOpen(id === "oceans");
+              setLandPanelOpen(id === "land");
+            }}
             entries={[
               {
                 id: "stack",
@@ -7089,7 +7113,25 @@ export function GlobeDashboard({
                     lang={labelLanguage}
                     compact={isPhoneUi}
                     flush
+                    items={landActivity.items}
+                    allItems={landActivity.allItems}
+                    total={landActivity.totals?.items ?? landActivity.allItems.length}
+                    totals={landActivity.totals}
+                    sources={landActivity.sources}
+                    honesty={landActivity.honesty}
+                    status={landActivity.status}
+                    failedAt={landActivity.failedAt}
+                    continent={landContinent}
+                    group={landGroup}
+                    onContinentChange={setLandContinent}
+                    onGroupChange={setLandGroup}
+                    layerOn={landLayerOn}
+                    onToggleLayer={setLandLayerOn}
+                    selectedId={landSelectedId}
+                    onSelect={setLandSelectedId}
+                    markerSummary={landActivity.markerSummary}
                     onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.6)}
+                    onRetry={() => void landActivity.refresh()}
                   />
                 ),
               },

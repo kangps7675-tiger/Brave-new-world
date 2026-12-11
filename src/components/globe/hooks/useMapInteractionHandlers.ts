@@ -86,6 +86,7 @@ export type UseMapInteractionHandlersOptions = Pick<
   | "setExerciseBriefing"
   | "setShipMovesSelectedId"
   | "setShipMovesFocusGroupKey"
+  | "setLandActivitySelectedId"
 > & {
   isConflictViewer: boolean;
   /** 최신 레이어 prefs — 공습 사이렌 조건 판정용 */
@@ -185,6 +186,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     setExerciseBriefing,
     setShipMovesSelectedId,
     setShipMovesFocusGroupKey,
+    setLandActivitySelectedId,
   } = opts;
 
   const handleAirRaidFocus = useCallback(
@@ -383,6 +385,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         setExerciseBriefing,
         setShipMovesSelectedId,
         setShipMovesFocusGroupKey,
+        setLandActivitySelectedId,
       }),
     [
       activeFrictionEpisode,
@@ -410,6 +413,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       usCarrierLabelOffsets,
       layerAltitude,
       setShipMovesFocusGroupKey,
+      setLandActivitySelectedId,
     ],
   );
 

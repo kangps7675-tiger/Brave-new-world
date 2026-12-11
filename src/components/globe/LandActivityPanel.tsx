@@ -1,13 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { DESK_NUM, DESK_PANEL, DeskPanelHeader } from "@/components/globe/desk/DeskPanel";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import type { LandMarkerSummary } from "@/lib/land/landActivityMarkers";
 import {
   LAND_CONTINENT_LABEL,
   LAND_CONTINENT_ORDER,
   LAND_EMPTY_LABEL,
+  LAND_GROUP_COLORS,
   LAND_GROUP_LABEL,
   LAND_GROUP_ORDER,
   LAND_KIND_LABEL,
@@ -15,8 +17,9 @@ import {
   LAND_SOURCE_LABEL,
   activityTitle,
   type LandActivityItem,
-  type LandActivityResponse,
   type LandActivitySource,
+  type LandActivitySourceStatus,
+  type LandActivityTotals,
   type LandContinentId,
   type LandCountryGroupId,
 } from "@/lib/land/landMilitaryActivity";
@@ -32,8 +35,9 @@ const INK = "#141310";
 
 const SOURCE_ORDER: readonly LandActivitySource[] = ["exercise", "news", "gdelt", "telegram"];
 
-const REFRESH_MS = 10 * 60_000;
 const MAP_DOT_LIMIT = 60;
+
+type Status = "idle" | "loading" | "ok" | "error";
 
 function shortTime(iso: string | null, lang: LabelLanguage): string {
   if (!iso) return "—";
@@ -95,71 +99,71 @@ function bucketByCountry(items: readonly LandActivityItem[]): GroupBucket[] {
  * 육상 군사활동 — 6대주 × 국가별.
  *
  * 화면이 지키는 것
- * - 좌표가 확인된 소식만 지도에 점을 찍는다. 나라만 확인되면 이름만 적고 점은 찍지 않는다.
+ * - 좌표가 확인된 소식만 지구본에 점을 찍는다. 나라만 확인되면 이름만 적고 점은 찍지 않는다.
  * - 어느 자료가 비었는지(못 받음)를 아래에 그대로 적는다. 0을 '없음'으로 덮지 않는다.
  * - 비공개 병력 이동은 공개 자료로 알 수 없다는 한 줄을 항상 남긴다.
+ *
+ * 자료를 받고 거르는 일은 `useLandActivityLayer`가 맡는다. 이 컴포넌트는 받은 것을 그린다.
  */
 export function LandActivityPanel({
   lang,
   compact = false,
   flush = false,
+  items,
+  allItems,
+  total,
+  totals,
+  sources,
+  honesty,
+  status,
+  failedAt,
+  continent,
+  group,
+  onContinentChange,
+  onGroupChange,
+  layerOn,
+  onToggleLayer,
+  selectedId,
+  onSelect,
+  markerSummary,
   onGoToLocation,
+  onRetry,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
   /** 우측 도크 안 — 카드 틀을 벗긴다 */
   flush?: boolean;
+  /** 거른 뒤 목록 */
+  items: readonly LandActivityItem[];
+  /** 거르기 전 — 필터가 가린 항목도 선택 표시에 쓴다 */
+  allItems: readonly LandActivityItem[];
+  /** 거르기 전 받은 건수 */
+  total: number;
+  totals: LandActivityTotals | null;
+  sources: Record<LandActivitySource, LandActivitySourceStatus> | null;
+  honesty: { ko: string; en: string } | null;
+  status: Status;
+  failedAt: string | null;
+  continent: LandContinentId | "all";
+  group: LandCountryGroupId | "all";
+  onContinentChange: (next: LandContinentId | "all") => void;
+  onGroupChange: (next: LandCountryGroupId | "all") => void;
+  /** 지구본에 원형 마커로 올릴지 */
+  layerOn: boolean;
+  onToggleLayer: (next: boolean) => void;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  markerSummary?: LandMarkerSummary | null;
   onGoToLocation?: (lat: number, lng: number) => void;
+  onRetry?: () => void;
 }) {
   const en = lang === "en";
-  const [data, setData] = useState<LandActivityResponse | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [continent, setContinent] = useState<LandContinentId | "all">("all");
-  const [group, setGroup] = useState<LandCountryGroupId | "all">("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const pull = useCallback(async () => {
-    try {
-      const response = await fetch("/api/land-activity?days=7", { cache: "no-store" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = (await response.json()) as LandActivityResponse;
-      setData(payload);
-      setFailed(null);
-    } catch (error) {
-      setFailed(error instanceof Error ? error.message : "load failed");
-      setData((prev) => prev ?? null);
-    }
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    void pull();
-    const timer = window.setInterval(() => {
-      if (alive) void pull();
-    }, REFRESH_MS);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-    };
-  }, [pull]);
-
-  const items = useMemo(() => data?.items ?? [], [data]);
-
-  const filtered = useMemo(
-    () =>
-      items.filter((item) => {
-        if (continent !== "all" && item.continent !== continent) return false;
-        if (group !== "all" && item.group !== group) return false;
-        return true;
-      }),
-    [items, continent, group],
-  );
-
-  const buckets = useMemo(() => bucketByCountry(filtered), [filtered]);
+  const buckets = useMemo(() => bucketByCountry(items), [items]);
 
   const located = useMemo(
-    () => filtered.filter((item) => item.lat != null && item.lng != null),
-    [filtered],
+    () => items.filter((item) => item.lat != null && item.lng != null),
+    [items],
   );
 
   const mapCenter = useMemo(() => {
@@ -185,15 +189,10 @@ export function LandActivityPanel({
       .map((item) => ({ id: item.id, lat: item.lat as number, lng: item.lng as number }));
   }, [located, mapCenter]);
 
-  const continentCount = useCallback(
-    (id: LandContinentId) => data?.totals.continents[id] ?? 0,
-    [data],
-  );
-  const groupCount = useCallback((id: LandCountryGroupId) => data?.totals.groups[id] ?? 0, [data]);
+  const continentCount = (id: LandContinentId) => totals?.continents[id] ?? 0;
+  const groupCount = (id: LandCountryGroupId) => totals?.groups[id] ?? 0;
 
-  const selected = selectedId ? (items.find((item) => item.id === selectedId) ?? null) : null;
-
-  const sources = data?.sources;
+  const selected = selectedId ? (allItems.find((item) => item.id === selectedId) ?? null) : null;
 
   return (
     <section
@@ -203,7 +202,27 @@ export function LandActivityPanel({
     >
       <DeskPanelHeader
         label={en ? "Ground activity · 6 continents" : "육상 군사활동 · 6대주"}
-        right={data ? (en ? `${koNum(filtered.length)} of ${koNum(items.length)}` : `${koNum(filtered.length)} / ${koNum(items.length)}건`) : undefined}
+        right={
+          <span className="flex items-center gap-1.5">
+            <span>
+              {en ? `${koNum(items.length)} / ${koNum(total)}` : `${koNum(items.length)} / ${koNum(total)}건`}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={layerOn}
+              onClick={() => onToggleLayer(!layerOn)}
+              className={`rounded-sm border px-1.5 py-0.5 font-sans text-micro font-semibold transition motion-reduce:transition-none ${
+                layerOn
+                  ? "border-[#141310] bg-[#141310] text-[#F5EFE4]"
+                  : "border-amber-200/40 text-amber-100/80 hover:border-amber-200/70"
+              }`}
+              title={en ? "Show on globe" : "지구본에 표시"}
+            >
+              {en ? "Globe" : "지구본"}
+            </button>
+          </span>
+        }
         live
       />
 
@@ -212,11 +231,11 @@ export function LandActivityPanel({
         <div className="flex gap-1 overflow-x-auto border-b px-2 py-1.5" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
           <Chip
             label={en ? "All" : "전체"}
-            count={data?.totals.items ?? 0}
+            count={totals?.items ?? 0}
             active={continent === "all"}
             onClick={() => {
-              setContinent("all");
-              setGroup("all");
+              onContinentChange("all");
+              onGroupChange("all");
             }}
           />
           {LAND_CONTINENT_ORDER.map((id) => (
@@ -226,20 +245,20 @@ export function LandActivityPanel({
               count={continentCount(id)}
               active={continent === id}
               onClick={() => {
-                setContinent(id);
-                setGroup("all");
+                onContinentChange(id);
+                onGroupChange("all");
               }}
             />
           ))}
         </div>
 
-        {/* 국가 묶음 */}
+        {/* 국가 묶음 — 지구본 마커와 같은 색 점 */}
         <div className="flex gap-1 overflow-x-auto border-b px-2 py-1.5" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
           <Chip
             label={en ? "All countries" : "모든 국가"}
-            count={continent === "all" ? (data?.totals.items ?? 0) : continentCount(continent)}
+            count={continent === "all" ? (totals?.items ?? 0) : continentCount(continent)}
             active={group === "all"}
-            onClick={() => setGroup("all")}
+            onClick={() => onGroupChange("all")}
             muted
           />
           {LAND_GROUP_ORDER.filter((id) => groupCount(id) > 0).map((id) => (
@@ -248,23 +267,36 @@ export function LandActivityPanel({
               label={LAND_GROUP_LABEL[id][en ? "en" : "ko"]}
               count={groupCount(id)}
               active={group === id}
-              onClick={() => setGroup(id)}
+              onClick={() => onGroupChange(id)}
               muted
+              dotColor={LAND_GROUP_COLORS[id]}
             />
           ))}
         </div>
 
-        {data === null && !failed ? (
+        {status === "loading" && total === 0 ? (
           <p className="px-3 py-4 text-micro" style={{ opacity: 0.65 }}>
             {en ? "Loading ground activity…" : "육상 활동을 불러오는 중…"}
           </p>
         ) : null}
 
-        {failed ? (
-          <p className="px-3 py-2 text-micro" style={{ color: "#8a3b12" }}>
-            {en ? "Could not load: " : "못 받음: "}
-            {failed}
-          </p>
+        {failedAt ? (
+          <div className="px-3 py-2">
+            <p className="text-micro" style={{ color: "#8a3b12" }}>
+              {en ? "Could not load: " : "못 받음: "}
+              {failedAt}
+            </p>
+            {onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-1 rounded-sm border px-2 py-0.5 text-micro font-semibold"
+                style={{ borderColor: "rgba(20,19,16,0.3)" }}
+              >
+                {en ? "Retry" : "다시 시도"}
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {mapCenter && dots.length > 0 ? (
@@ -275,7 +307,7 @@ export function LandActivityPanel({
               zoom={2.2}
               ariaLabel={en ? "Ground activity map" : "육상 활동 지도"}
               dots={dots}
-              onDotClick={(id) => setSelectedId(id)}
+              onDotClick={(id) => onSelect(id)}
             />
           </div>
         ) : null}
@@ -295,7 +327,7 @@ export function LandActivityPanel({
           </div>
         ) : null}
 
-        {data && filtered.length === 0 ? (
+        {status === "ok" && items.length === 0 ? (
           <div className="px-3 py-4 text-micro">
             <p className="font-semibold">{en ? LAND_EMPTY_LABEL.en : LAND_EMPTY_LABEL.ko}</p>
             <p className="mt-1" style={{ opacity: 0.7 }}>
@@ -358,7 +390,7 @@ export function LandActivityPanel({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="text-caption font-semibold leading-snug underline decoration-dotted underline-offset-2"
-                                  onClick={() => setSelectedId(item.id)}
+                                  onClick={() => onSelect(item.id)}
                                 >
                                   {activityTitle(item, lang)}
                                 </a>
@@ -366,12 +398,17 @@ export function LandActivityPanel({
                                 <button
                                   type="button"
                                   className="text-left text-caption font-semibold leading-snug"
-                                  onClick={() => setSelectedId(item.id)}
+                                  onClick={() => onSelect(item.id)}
                                 >
                                   {activityTitle(item, lang)}
                                 </button>
                               )}
                               <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-micro" style={{ opacity: 0.66 }}>
+                                <span
+                                  aria-hidden
+                                  className="inline-block h-1.5 w-1.5 rounded-full"
+                                  style={{ background: LAND_GROUP_COLORS[item.group] }}
+                                />
                                 <span>{LAND_SOURCE_LABEL[item.source][en ? "en" : "ko"]}</span>
                                 <span aria-hidden>·</span>
                                 <span>{LAND_PRECISION_LABEL[item.precision][en ? "en" : "ko"]}</span>
@@ -406,10 +443,10 @@ export function LandActivityPanel({
           <footer className="px-2 py-2 text-micro" style={{ opacity: 0.62 }}>
             <p className="flex flex-wrap gap-x-2 gap-y-0.5">
               {SOURCE_ORDER.map((id) => {
-                const status = sources[id];
+                const sourceStatus = sources[id];
                 const label = LAND_SOURCE_LABEL[id][en ? "en" : "ko"];
-                if (!status) return null;
-                if (status.error) {
+                if (!sourceStatus) return null;
+                if (sourceStatus.error) {
                   return (
                     <span key={id} style={{ color: "#8a3b12" }}>
                       {label} {en ? "unavailable" : "못 받음"}
@@ -418,13 +455,27 @@ export function LandActivityPanel({
                 }
                 return (
                   <span key={id}>
-                    {label} {status.kept}
-                    {status.received > status.kept ? ` (${en ? "from" : "수집"} ${status.received})` : ""}
+                    {label} {sourceStatus.kept}
+                    {sourceStatus.received > sourceStatus.kept
+                      ? ` (${en ? "from" : "수집"} ${sourceStatus.received})`
+                      : ""}
                   </span>
                 );
               })}
             </p>
-            <p className="mt-1 leading-snug">{data ? (en ? data.honesty.en : data.honesty.ko) : ""}</p>
+            {markerSummary ? (
+              <p className="mt-1 leading-snug">
+                {en
+                  ? `On the globe: ${markerSummary.shown} of ${markerSummary.located} located items. Only coordinates in the data or a city named in the article are plotted.`
+                  : `지구본: 좌표 확인 ${koNum(markerSummary.located)}건 가운데 ${koNum(markerSummary.shown)}개. 자료에 있는 좌표와 기사에 적힌 도시만 찍습니다.`}
+                {markerSummary.omitted > 0
+                  ? en
+                    ? ` ${markerSummary.omitted} more are in the list only.`
+                    : ` 나머지 ${koNum(markerSummary.omitted)}건은 목록에만 있습니다.`
+                  : ""}
+              </p>
+            ) : null}
+            <p className="mt-1 leading-snug">{honesty ? (en ? honesty.en : honesty.ko) : ""}</p>
           </footer>
         ) : null}
       </div>
@@ -438,25 +489,30 @@ function Chip({
   active,
   onClick,
   muted = false,
+  dotColor,
 }: {
   label: string;
   count: number;
   active: boolean;
   onClick: () => void;
   muted?: boolean;
+  dotColor?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="shrink-0 rounded-full border px-2 py-0.5 text-micro font-medium transition-colors"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-micro font-medium transition-colors"
       style={{
         borderColor: active ? INK : "rgba(20,19,16,0.22)",
         backgroundColor: active ? INK : muted ? "rgba(20,19,16,0.03)" : "transparent",
         color: active ? PAPER : INK,
       }}
     >
+      {dotColor ? (
+        <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: dotColor }} />
+      ) : null}
       {label}
       <span className={`${DESK_NUM} ml-1`} style={{ opacity: active ? 0.85 : 0.55 }}>
         {count}
