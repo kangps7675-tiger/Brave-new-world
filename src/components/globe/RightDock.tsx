@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { DESK_HAIRLINE, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { DESK_COLUMN_WIDTH, DESK_HAIRLINE, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { DockExpandedContext } from "@/components/globe/dockExpandContext";
 
 export type RightDockEntry = {
   id: string;
-  /** 이름표 — 다섯 칸이 한 줄에 들어가도록 짧게 쓴다 */
+  /** 이름표 — 일곱 칸이 26rem 한 줄에 다 들어가도록 두 글자로 짧게 쓴다. 온전한 이름은 title에 */
   label: string;
   /** 온전한 이름. 툴팁과 스크린리더가 이걸 읽는다 */
   title?: string;
@@ -83,7 +83,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange }: Pr
   return (
     <section
       className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94 shadow-lg backdrop-blur-md ${
-        compact ? "w-full" : "w-[min(20rem,84vw)] self-end"
+        compact ? "w-full" : `${DESK_COLUMN_WIDTH} self-end`
       }`}
       aria-label={en ? "Map dock" : "지도 옆 도크"}
       data-right-dock
@@ -91,7 +91,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange }: Pr
       <div
         role="tablist"
         aria-label={en ? "Map dock panels" : "지도 옆 도크 칸"}
-        className="flex divide-x divide-amber-600/20"
+        className="flex flex-wrap divide-x divide-amber-600/20"
       >
         {entries.map((entry) => {
           const on = active?.id === entry.id;
@@ -104,7 +104,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange }: Pr
               aria-selected={on}
               aria-controls={`right-dock-panel-${entry.id}`}
               title={entry.title ?? entry.label}
-              className={`flex min-w-0 flex-1 items-center justify-center gap-1 px-1.5 py-1.5 font-mono text-micro font-semibold tracking-[0.06em] transition motion-reduce:transition-none ${
+              className={`flex min-w-0 flex-auto items-center justify-center gap-1 px-1.5 py-1.5 font-mono text-micro font-semibold tracking-[0.06em] transition motion-reduce:transition-none ${
                 on
                   ? "bg-amber-500/20 text-amber-50"
                   : "bg-amber-500/[0.04] text-amber-200/70 hover:bg-amber-500/10 hover:text-amber-50"

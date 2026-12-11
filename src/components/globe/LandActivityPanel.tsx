@@ -227,8 +227,8 @@ export function LandActivityPanel({
       />
 
       <div style={{ backgroundColor: PAPER, color: INK }} className="max-h-[70vh] overflow-y-auto">
-        {/* 대륙 — 6대주 */}
-        <div className="flex gap-1 overflow-x-auto border-b px-2 py-1.5" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
+        {/* 대륙 — 6대주. 가로 스크롤을 걸지 않고 접어 내린다 — 좁은 폭에서 두꺼운 스크롤바가 두 줄 뜨던 자리 */}
+        <div className="flex flex-wrap gap-1 border-b px-2 py-1.5" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
           <Chip
             label={en ? "All" : "전체"}
             count={totals?.items ?? 0}
@@ -253,7 +253,7 @@ export function LandActivityPanel({
         </div>
 
         {/* 국가 묶음 — 지구본 마커와 같은 색 점 */}
-        <div className="flex gap-1 overflow-x-auto border-b px-2 py-1.5" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
+        <div className="flex flex-wrap gap-1 border-b px-2 py-1.5" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
           <Chip
             label={en ? "All countries" : "모든 국가"}
             count={continent === "all" ? (totals?.items ?? 0) : continentCount(continent)}
@@ -300,7 +300,7 @@ export function LandActivityPanel({
         ) : null}
 
         {mapCenter && dots.length > 0 ? (
-          <div className="h-36 w-full border-b" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
+          <div className="h-44 w-full border-b" style={{ borderColor: "rgba(20,19,16,0.14)" }}>
             <IncidentFlatMap
               lat={mapCenter.lat}
               lng={mapCenter.lng}
