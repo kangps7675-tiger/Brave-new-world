@@ -6,7 +6,8 @@ import {
 import { isValidEmail } from "../emailDigest";
 import { resolveBriefLang } from "../emailGeo";
 import type { DispatchDb, OutgoingMail } from "./dailyBriefingDispatch";
-import { emailKey, loadDeepReportFeeds, type DeepReportFeeds } from "./deepReportDispatch";
+import { emailKey, loadDeepReportFeeds, loadDeepReportResearch, type DeepReportFeeds } from "./deepReportDispatch";
+import type { NarrativeResearch } from "./deepReportNarrative";
 import { buildDeepReportMail } from "./deepReportMail";
 
 /**
@@ -219,6 +220,21 @@ export async function runWeeklyDeepReports(
     );
   }
   const feedOk = (lang: Lang) => feeds.get(lang)?.newsOk === true;
+  // 같은 사안을 다룬 연구기관 인용 — 메일 2~4번 절이 쓴다. 못 받아도 메일은 나가고 그 자리를 비운다
+  const researchByLang = new Map<Lang, NarrativeResearch>();
+  for (const lang of ["ko", "en"] as const) {
+    if (byLang[lang].length === 0 || feeds.get(lang)?.newsOk !== true) continue;
+    researchByLang.set(
+      lang,
+      await loadDeepReportResearch({
+        base: feedBase,
+        fetchImpl,
+        category,
+        days: DEEP_REPORT_WINDOW_DAYS,
+        retryDelayMs: options.retryDelayMs,
+      }),
+    );
+  }
   const feedError = [...feeds.entries()]
     .filter(([, f]) => !f.newsOk)
     .map(([lang]) => `${lang} news feed unavailable`)
@@ -240,6 +256,7 @@ export async function runWeeklyDeepReports(
         unsubscribeUrl: unsubscribeUrlFor(base, byLang[lang][0]!.deep_unsub_token ?? "0".repeat(64)),
         prefsUrl: prefsUrlFor(base, byLang[lang][0]!.deep_unsub_token ?? "0".repeat(64)),
         windowDays: DEEP_REPORT_WINDOW_DAYS,
+        research: researchByLang.get(lang),
       });
       preview.push({ lang, subject: mail.subject, news: mail.pick.news, docs: mail.pick.docs });
     }
@@ -422,6 +439,7 @@ export async function runWeeklyDeepReports(
         unsubscribeUrl: unsubscribeUrlFor(base, token),
         prefsUrl,
         windowDays: DEEP_REPORT_WINDOW_DAYS,
+        research: researchByLang.get(lang),
       });
       if (lang === "ko") {
         newsCount = Math.max(newsCount, mail.pick.news);

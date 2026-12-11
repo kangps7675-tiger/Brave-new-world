@@ -80,6 +80,66 @@ describe("심층 보고서 메일", () => {
     expect(mail.html).toContain("https://cv.test/email/unsubscribe?token=deep");
   });
 
+  it("본문이 7단 줄글 차례로 나간다 — 표·카드가 아니라 문단으로 읽힌다", () => {
+    const mail = buildDeepReportMail({ ...base, category: "nuclear", lang: "ko", news: [news()], docs: [doc()] });
+    for (const heading of [
+      "한 문단 요약",
+      "1. 무슨 일이 있었나",
+      "2. 독립 분석은 무엇이라고 하나",
+      "3. 큰 그림에서 기관들이 갈리는 곳",
+      "4. 어디까지가 합의이고 어디부터가 쟁점인가",
+      "5. 이 보고서를 쓴 쪽의 분석 (인용이 아니라 작성자의 추론)",
+      "6. 이 보고서의 한계",
+      "출처",
+    ]) {
+      expect(mail.html).toContain(heading);
+      expect(mail.text).toContain(heading);
+    }
+    // 안내 상자는 기준일과 인용 검증 여부를 밝힌다
+    expect(mail.html).toContain("기준일은 2026년 12월 10일입니다");
+    expect(mail.html).toContain("제목과 요약까지만 봤고");
+    // 본문은 줄글이다 — 글머리표로 끊지 않는다
+    expect(mail.text.split("\n").some((line) => /^[-*•] /.test(line))).toBe(false);
+  });
+
+  it("연구기관 인용을 2~4번 절과 출처에 그대로 싣는다", () => {
+    const research = {
+      state: "ok" as const,
+      quotes: [
+        { org: "ISW", title: "DPRK enrichment assessment", url: "https://isw.test/a", at: iso(NOW - 3 * DAYS), quote: "North Korea has not tested a nuclear device this year." },
+        { org: "CSIS", title: "The North's fuel cycle", url: "https://csis.test/b", at: iso(NOW - 2 * DAYS), quote: "The enrichment site appears to have expanded since the spring." },
+      ],
+    };
+    const mail = buildDeepReportMail({ ...base, category: "nuclear", lang: "ko", news: [news()], docs: [doc()], research });
+    expect(mail.html).toContain("North Korea has not tested a nuclear device this year.");
+    expect(mail.html).toContain("https://isw.test/a");
+    expect(mail.html).toContain("https://csis.test/b");
+    expect(mail.text).toContain("ISW는 「DPRK enrichment assessment」");
+    expect(mail.text).toContain("(요약에서 인용, 본문 미확인)");
+    expect(mail.text).toContain("연구기관 2곳이 남긴 인용문 2개로 썼습니다");
+    // 기관 사이의 결론 차이를 요약만으로 단정하지 않는다
+    expect(mail.text).toContain("요약 문장만으로 단정하지 않습니다");
+    expect(mail.text).toContain("ISW(12월 7일), CSIS(12월 8일)입니다");
+  });
+
+  it("연구기관 글을 못 받으면 그 자리를 비우고 받지 못했다고 적는다", () => {
+    const mail = buildDeepReportMail({
+      ...base, category: "nuclear", lang: "ko", news: [news()], docs: [],
+      research: { state: "unavailable", quotes: [] },
+    });
+    expect(mail.text).toContain("연구기관 글은 이번에 받아 오지 못해");
+    expect(mail.text).toContain("다음 보고서에서 다시 시도합니다");
+    expect(mail.text).toContain("비교할 독립 기관 글이 없습니다");
+    // 없는 인용을 만들지 않는다
+    expect(mail.html).not.toContain("라고 썼습니다");
+  });
+
+  it("같은 사안을 다룬 기관이 둘 미만이면 독립 분석이라 부르지 않는다", () => {
+    const mail = buildDeepReportMail({ ...base, category: "nuclear", lang: "ko", news: [news()], docs: [doc()], research: { state: "empty", quotes: [] } });
+    expect(mail.text).toContain("서로 다른 두 곳 이상 모이지 않았습니다");
+    expect(mail.text).toContain("독립 분석 자리가 비어 있습니다");
+  });
+
   it("원문 링크가 없는 항목은 빼 둔다 — 확인할 수 없는 것을 싣지 않는다", () => {
     const mail = buildDeepReportMail({
       ...base,
@@ -123,7 +183,8 @@ describe("심층 보고서 메일", () => {
     expect(ko.html).toContain("금요일(한국시간)");
     const en = buildDeepReportMail({ ...base, category: "nuclear", lang: "en", news: [news()], docs: [doc()] });
     expect(en.subject).toContain("In-depth");
-    expect(en.html).toContain("Open the document");
+    expect(en.html).toContain("1. What happened");
+    expect(en.html).toContain("Sources");
     expect(en.html).toContain("Fri");
   });
 

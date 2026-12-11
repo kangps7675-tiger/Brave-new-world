@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { NewsStreamPayload } from "@/lib/news/types";
-import { loadDeepReportFeeds, sendDeepReportBatch } from "./deepReportDispatch";
+import { loadDeepReportFeeds, loadDeepReportResearch, sendDeepReportBatch } from "./deepReportDispatch";
 import type { OutgoingMail } from "./dailyBriefingDispatch";
 
 /**
@@ -63,7 +63,7 @@ const docsPayload = {
   ],
 };
 
-function feedFetch(options: { news?: boolean; docs?: boolean } = {}) {
+function feedFetch(options: { news?: boolean; docs?: boolean; research?: "ok" | "fail" | "empty" } = {}) {
   return (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname.includes("news-stream")) {
@@ -73,6 +73,36 @@ function feedFetch(options: { news?: boolean; docs?: boolean } = {}) {
     if (url.pathname.includes("official-docs")) {
       if (options.docs === false) throw new Error("docs down");
       return new Response(JSON.stringify(docsPayload), { status: 200 });
+    }
+    if (url.pathname.includes("deep-report-sources")) {
+      if (options.research === "fail") throw new Error("research down");
+      if (options.research === "empty") return new Response(JSON.stringify({ clusters: [] }), { status: 200 });
+      return new Response(
+        JSON.stringify({
+          clusters: [
+            {
+              orgs: 2,
+              members: [
+                {
+                  source: "ISW",
+                  title: "DPRK enrichment assessment",
+                  url: "https://isw.test/a",
+                  at: iso(NOW - 3 * 24 * HOURS),
+                  citations: [{ quote: "North Korea has not tested a nuclear device this year." }],
+                },
+                {
+                  source: "CSIS",
+                  title: "The North's fuel cycle",
+                  url: "https://csis.test/b",
+                  at: iso(NOW - 2 * 24 * HOURS),
+                  citations: [{ quote: "The enrichment site appears to have expanded since the spring." }],
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200 },
+      );
     }
     return new Response(JSON.stringify({}), { status: 404 });
   }) as unknown as typeof fetch;
@@ -165,6 +195,54 @@ describe("확인 직후 심층 보고서 발송", () => {
     expect(result.failed).toBe(1);
     expect(result.categories[0]).toMatchObject({ category: "diplomacy", ok: false });
     expect(result.categories[1]).toMatchObject({ category: "nuclear", ok: true });
+  });
+
+  it("확인 메일도 같은 사안을 다룬 연구기관 인용을 싣는다", async () => {
+    const { sent, send } = recorder();
+    await sendDeepReportBatch(options(send, feedFetch()), target(["nuclear"]));
+    expect(sent[0]!.html).toContain("North Korea has not tested a nuclear device this year.");
+    expect(sent[0]!.html).toContain("https://isw.test/a");
+    expect(sent[0]!.html).toContain("https://csis.test/b");
+    expect(sent[0]!.text).toContain("독립 기관 2곳이 같은 사안을 다뤘고");
+  });
+
+  it("연구기관 글을 못 받아도 메일은 보내고, 그 자리를 비운다", async () => {
+    const { sent, send } = recorder();
+    await sendDeepReportBatch(options(send, feedFetch({ research: "fail" })), target(["nuclear"]));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("연구기관 글은 이번에 받아 오지 못해");
+    expect(sent[0]!.html).not.toContain("isw.test");
+  });
+
+  it("연구기관 인용은 다른 기관 세 곳까지만, 같은 기관 문장은 겹쳐 세지 않는다", async () => {
+    const fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          clusters: [
+            {
+              orgs: 4,
+              members: [
+                { source: "ISW", title: "a", url: "https://a.test/1", at: iso(NOW), citations: [{ quote: "first sentence from ISW" }, { quote: "second sentence from ISW" }] },
+                { source: "ISW", title: "b", url: "https://a.test/2", at: iso(NOW), citations: [{ quote: "third sentence from ISW" }] },
+                { source: "CSIS", title: "c", url: "https://b.test/1", at: iso(NOW), citations: [{ quote: "sentence from CSIS" }] },
+                { source: "RUSI", title: "d", url: "https://c.test/1", at: iso(NOW), citations: [{ quote: "sentence from RUSI" }] },
+              ],
+            },
+          ],
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
+    const digest = await loadDeepReportResearch({ base: "https://cv.test", fetchImpl, category: "nuclear", days: 7, retryDelayMs: 0 });
+    expect(digest.state).toBe("ok");
+    expect(digest.quotes.filter((q) => q.org === "ISW")).toHaveLength(2);
+    expect(new Set(digest.quotes.map((q) => q.org))).toEqual(new Set(["ISW", "CSIS", "RUSI"]));
+  });
+
+  it("묶음이 비면 empty, 호출이 실패하면 unavailable로 나눠 돌려준다", async () => {
+    const empty = await loadDeepReportResearch({ base: "https://cv.test", fetchImpl: feedFetch({ research: "empty" }), category: "nuclear", days: 7, retryDelayMs: 0 });
+    expect(empty.state).toBe("empty");
+    const down = await loadDeepReportResearch({ base: "https://cv.test", fetchImpl: feedFetch({ research: "fail" }), category: "nuclear", days: 7, retryDelayMs: 0 });
+    expect(down.state).toBe("unavailable");
   });
 
   it("두 원천을 한 번씩만 부른다 — 분야가 여럿이어도 사이트 호출은 늘지 않는다", async () => {

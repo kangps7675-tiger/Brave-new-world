@@ -7,12 +7,14 @@ import { EMAIL_CSS, a, mailBytes, MAIL_BYTES_MAX } from "../emailTheme";
 import { esc } from "../emailLinkCard";
 import type { NewsStreamItem } from "../news/types";
 import type { PolledDoc } from "../officialDocs/matchPolled";
+import { buildDeepNarrative, type NarrativeResearch } from "./deepReportNarrative";
 
 /**
- * 심층 보고서 한 통 — 구독자가 고른 분야 하나를, **그때 화면·D1에 있던 실제 소식과 공식 문서만으로** 엮는다.
+ * 심층 보고서 한 통 — 구독자가 고른 분야 하나를, **그때 화면·D1에 있던 실제 소식·공식 문서·연구기관 인용만으로** 엮는다.
  *
  * 지키는 것
- *  - 새로 지어내지 않는다. 모델을 부르지 않고, 받아 온 기사 제목·출처·시각과 공식 문서 제목·발행처·날짜만 쓴다.
+ *  - 새로 지어내지 않는다. 모델을 부르지 않고, 받아 온 기사 제목·출처·시각과 공식 문서 제목·발행처·날짜,
+ *    연구기관이 공개한 요약에서 서버가 대조한 인용문만 쓴다.
  *  - 원문 주소가 있는 항목만 싣는다(링크 없는 보도는 빼 둔다).
  *  - 보여 줄 것이 없으면 지어내지 않고 **「현재 확인된 신규 항목 없음」** 이라고 적는다. 빈칸을 감추지 않는다.
  *  - 한 곳만 보도한 내용을 「확인」으로 세지 않는다 — 이 메일은 확인 등급을 매기지 않고, 무엇을 근거로 봤는지만 적는다.
@@ -54,17 +56,6 @@ const RULES: Record<DeepReportCategoryId, { news: RegExp; docs: RegExp }> = {
   },
 };
 
-const KIND_LABEL: Record<string, { ko: string; en: string }> = {
-  factsheet: { ko: "팩트시트", en: "Fact sheet" },
-  "joint-statement": { ko: "공동성명", en: "Joint statement" },
-  readout: { ko: "회담 요약", en: "Readout" },
-  statement: { ko: "성명", en: "Statement" },
-  "press-release": { ko: "보도자료", en: "Press release" },
-  remarks: { ko: "발언", en: "Remarks" },
-  treaty: { ko: "조약", en: "Treaty" },
-  gazette: { ko: "관보", en: "Gazette" },
-};
-
 const NEWS_FRESH_MS = 72 * 3_600_000;
 /** 72시간에 아무것도 없으면 여기까지 넓혀 보고, 넓혔다는 사실을 메일에 적는다 */
 const NEWS_WIDE_MS = 7 * 86_400_000;
@@ -99,14 +90,6 @@ function normTitle(title: string): string {
 
 export function deepReportCategory(id: DeepReportCategoryId) {
   return DEEP_REPORT_CATEGORIES.find((c) => c.id === id) ?? DEEP_REPORT_CATEGORIES[0];
-}
-
-function ageLabel(at: number, now: number, ko: boolean): string {
-  const min = Math.max(0, Math.floor((now - at) / 60_000));
-  if (min < 60) return ko ? `${Math.max(1, min)}분 전` : `${Math.max(1, min)} min ago`;
-  const hours = Math.floor(min / 60);
-  if (hours < 48) return ko ? `${hours}시간 전` : `${hours} h ago`;
-  return ko ? `${Math.floor(hours / 24)}일 전` : `${Math.floor(hours / 24)} d ago`;
 }
 
 type PickedNews = { id: string; title: string; source: string; link: string; at: number; summary?: string };
@@ -239,6 +222,11 @@ export type DeepReportMailInput = {
   windowDays?: number;
   /** 확인 직후 보내는 한 통인지 — 머리말이 다르다 */
   first?: boolean;
+  /**
+   * 같은 사안을 다룬 연구기관 인용. 주지 않으면 독립 분석 자리를 비운다 —
+   * 빈 자리를 보도로 메우지 않는다.
+   */
+  research?: NarrativeResearch;
 };
 
 export type DeepReportMail = {
@@ -251,6 +239,9 @@ export type DeepReportMail = {
 /**
  * 심층 보고서 한 통을 만든다. 실을 것이 하나도 없어도 메일은 만든다 —
  * 확인 직후 보내기로 한 통이라, 없는 것을 없다고 적어 보내는 편이 조용히 건너뛰는 것보다 낫다.
+ *
+ * 본문은 7단 줄글이다(deepReportNarrative.ts): 안내 상자 → 한 문단 요약 → 1~6번 → 출처.
+ * 표·카드·글머리표로 끊지 않고 문단으로 읽힌다.
  */
 export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail {
   const ko = input.lang === "ko";
@@ -260,6 +251,7 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
   // 영어 제목의 날짜도 한국시간 기준 — 07:30 KST 발송이면 UTC로는 전날이라 하루 어긋난다
   const dateEn = new Date(input.now + 9 * 3_600_000).toISOString().slice(0, 10);
   const base = input.publicBase.replace(/\/+$/, "");
+  const research: NarrativeResearch = input.research ?? { state: "empty", quotes: [] };
 
   const windowDays = input.windowDays && input.windowDays > 0 ? Math.min(30, Math.round(input.windowDays)) : null;
   const newsPick = pickCategoryNews(input.category, input.news, input.now, input.lang, MAX_NEWS, windowDays ?? undefined);
@@ -298,71 +290,49 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
     const docItems = pickCategoryDocs(input.category, input.docs, input.now, input.lang, limits.docs);
     const hasAny = newsItems.length > 0 || docItems.length > 0;
 
-    const lead = !hasAny
-      ? ko
-        ? `${windowLabel} 동안 ${label} 분야에서 원문 주소가 확인된 새 소식이나 공식 문서를 찾지 못했습니다. 없는 것을 채우지 않고 그대로 적습니다.`
-        : `Nothing in ${label.toLowerCase()} over ${windowLabel} came with a link we could open. We do not fill the gap.`
-      : ko
-        ? `${windowLabel} ${label} 분야에서 원문으로 확인한 소식 ${newsItems.length}건과 공식 문서 ${docItems.length}건입니다.`
-        : `${newsItems.length} report(s) and ${docItems.length} primary document(s) in ${label.toLowerCase()} from ${windowLabel}.`;
+    const narrative = buildDeepNarrative({
+      lang: input.lang,
+      categoryLabel: label,
+      now: input.now,
+      windowLabel,
+      windowDays,
+      widened: !windowDays && newsPick.widened,
+      news: newsItems,
+      docs: docItems,
+      research,
+    });
 
     const emptyLine = ko ? "현재 확인된 신규 항목 없음" : "Nothing new confirmed for this report";
     const nextWeekday = weekdayLabel(def.weekday, ko ? "ko" : "en");
     const nextLine = ko
       ? `다음 정기 보고서는 ${nextWeekday}요일(한국시간)에 이 분야로 갑니다. 분야는 메일 맨 아래 링크에서 언제든 바꿀 수 있습니다.`
       : `The next regular report in this topic goes out on ${nextWeekday} (KST). You can change topics any time from the link at the bottom of this email.`;
-    const honest = ko
-      ? [
-          "원문 주소가 있는 기사·문서만 실었습니다. 링크를 열어 보지 못한 보도는 빼 두었습니다.",
-          "한 곳만 보도한 내용은 「확인」으로 세지 않았습니다. 이 메일은 확인 등급을 매기지 않고, 무엇을 근거로 봤는지만 적습니다.",
-          windowDays
-            ? `확인 창은 최근 ${windowDays}일입니다. 이 기간에 확인된 것을 모두 싣고, 그보다 오래된 소식은 넣지 않았습니다.`
-            : pick.widened
-              ? "최근 72시간에 이 분야 소식이 없어 지난 7일까지 넓혀서 봤습니다."
-              : "확인 창은 최근 72시간입니다.",
-        ]
-      : [
-          "Only reports and documents with a working link are included; anything we could not open is left out.",
-          "A claim reported by a single outlet is not counted as confirmed. This email does not grade claims — it lists what we looked at.",
-          windowDays
-            ? `The window is the last ${windowDays} days — everything confirmed in it, and nothing older.`
-            : pick.widened
-              ? "Nothing in this topic over 72 hours, so the window was widened to the last 7 days."
-              : "The window is the last 72 hours.",
-        ];
-
-    const newsRowsHtml = newsItems
-      .map((item) => {
-        const meta = [item.source, ageLabel(item.at, input.now, ko)].filter(Boolean).join(" · ");
-        return (
-          `<p ${a("line")}><a href="${esc(item.link)}" ${a("srcLink")}><strong>${esc(item.title)}</strong></a><br>` +
-          `<span ${a("srcMeta")}>${esc(meta)} · ${ko ? "원문 보기 ↗" : "Open source ↗"}</span>` +
-          (item.summary ? `<br><span ${a("srcMeta")}>${esc(item.summary)}</span>` : "") +
-          `</p>`
-        );
-      })
-      .join("");
-
-    const docRowsHtml = docItems
-      .map((doc) => {
-        const kind = KIND_LABEL[doc.kind]?.[ko ? "ko" : "en"] ?? doc.kind;
-        const meta = [doc.issuer, kind, doc.date].filter(Boolean).join(" · ");
-        return (
-          `<p ${a("line")}><a href="${esc(doc.link)}" ${a("srcLink")}><strong>${esc(doc.title)}</strong></a><br>` +
-          `<span ${a("srcMeta")}>${esc(meta)} · ${ko ? "원문 열기 ↗" : "Open the document ↗"}</span>` +
-          (doc.summary ? `<br><span ${a("srcMeta")}>${esc(doc.summary)}</span>` : "") +
-          `</p>`
-        );
-      })
-      .join("");
 
     const preheader = !hasAny
       ? ko
         ? `${label} · ${windowLabel} 원문이 확인된 항목이 없습니다`
         : `${label}: nothing with a source in ${windowLabel}`
       : ko
-        ? `${label} · 소식 ${newsItems.length}건 · 원문 문서 ${docItems.length}건`
-        : `${label}: ${newsItems.length} report(s), ${docItems.length} document(s)`;
+        ? `${label} · ${narrative.summary.slice(0, 80)}`
+        : `${label}: ${narrative.summary.slice(0, 80)}`;
+
+    const sectionHtml = narrative.sections
+      .map(
+        (section) =>
+          `<h2 ${a("h2")}>${esc(section.heading)}</h2>` +
+          section.paragraphs.map((line) => `<p ${a("line")}>${esc(line)}</p>`).join(""),
+      )
+      .join("");
+
+    const sourceHtml = narrative.sources.length
+      ? narrative.sources
+          .map(
+            (row) =>
+              `<p ${a("srcRow")}><a href="${esc(row.url)}" ${a("srcLink")}>[${row.n}] ${esc(row.org)}, “${esc(row.title)}”</a><br>` +
+              `<span ${a("srcMeta")}>${esc(row.date)} · ${esc(row.note)} · ${esc(row.url)}</span></p>`,
+          )
+          .join("")
+      : `<p ${a("quiet")}>${esc(ko ? "실을 출처가 없습니다." : "There is no source to list.")}</p>`;
 
     const html =
       EMAIL_CSS +
@@ -371,7 +341,8 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
       `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${esc(ko ? `심층 보고서 · ${label}` : `In-depth · ${label}`)}</span></div>` +
       `<div ${a("body")}>` +
       `<h1 ${a("mailTitle")}>${esc(label)}</h1>` +
-      `<p ${a("mailLead")}>${esc(lead)}</p>` +
+      (!hasAny ? `<p ${a("quiet")}>${esc(emptyLine)}</p>` : "") +
+      `<div ${a("sumBox")}><p ${a("note")}>${esc(narrative.notice)}</p></div>` +
       (input.first
         ? `<p ${a("quiet")}>${esc(
             ko
@@ -379,14 +350,11 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
               : "This is the first report, sent now that you confirmed. The other topics you picked follow, one by one.",
           )}</p>`
         : "") +
-      `<h2 ${a("h2")}>01 ${esc(ko ? "확인된 소식" : "Reports we could open")}</h2>` +
-      (newsItems.length > 0 ? newsRowsHtml : `<p ${a("quiet")}>${esc(emptyLine)}</p>`) +
-      `<h2 ${a("h2")}>02 ${esc(ko ? "공식 문서·원문" : "Primary documents")}</h2>` +
-      (docItems.length > 0
-        ? docRowsHtml
-        : `<p ${a("quiet")}>${esc(ko ? "이 분야에서 최근에 확인된 공식 문서가 없습니다" : "No official document in this topic in the window")}</p>`) +
-      `<h2 ${a("h2")}>03 ${esc(ko ? "이 보고서가 하지 않은 것" : "What this report did not do")}</h2>` +
-      honest.map((line) => `<p ${a("note")}>${esc(line)}</p>`).join("") +
+      `<h2 ${a("h2")}>${esc(narrative.summaryHeading)}</h2>` +
+      `<p ${a("mailLead")}>${esc(narrative.summary)}</p>` +
+      sectionHtml +
+      `<h2 ${a("h2")}>${esc(narrative.sourcesHeading)}</h2>` +
+      sourceHtml +
       `<p ${a("quiet")}>${esc(nextLine)}</p>` +
       `<p ${a("ctaWrap")}><a href="${esc(`${base}/?enter=1`)}" ${a("cta")}>${esc(ko ? "지구본에서 직접 보기" : "See it on the globe")} →</a></p>` +
       `<hr ${a("hr")}><p ${a("foot")}>${esc(foot)}<br>` +
@@ -400,25 +368,17 @@ export function buildDeepReportMail(input: DeepReportMailInput): DeepReportMail 
     const text = [
       `${label} — ${ko ? day : dateEn}`,
       "",
-      lead,
+      ...(!hasAny ? [emptyLine, ""] : []),
+      narrative.notice,
       "",
-      `01 ${ko ? "확인된 소식" : "Reports we could open"}`,
-      ...(newsItems.length > 0
-        ? newsItems.map(
-            (item) => `- ${item.title} (${[item.source, ageLabel(item.at, input.now, ko)].filter(Boolean).join(", ")})\n  ${item.link}`,
-          )
-        : [`- ${emptyLine}`]),
+      narrative.summaryHeading,
+      narrative.summary,
       "",
-      `02 ${ko ? "공식 문서·원문" : "Primary documents"}`,
-      ...(docItems.length > 0
-        ? docItems.map(
-            (doc) =>
-              `- ${doc.title} (${[doc.issuer, KIND_LABEL[doc.kind]?.[ko ? "ko" : "en"] ?? doc.kind, doc.date].filter(Boolean).join(", ")})\n  ${doc.link}`,
-          )
-        : [`- ${ko ? "이 분야에서 최근에 확인된 공식 문서가 없습니다" : "No official document in this topic in the window"}`]),
-      "",
-      `03 ${ko ? "이 보고서가 하지 않은 것" : "What this report did not do"}`,
-      ...honest.map((line) => `- ${line}`),
+      ...narrative.sections.flatMap((section) => [section.heading, ...section.paragraphs, ""]),
+      narrative.sourcesHeading,
+      ...(narrative.sources.length
+        ? narrative.sources.map((row) => `[${row.n}] ${row.org}, “${row.title}”, ${row.date}, ${row.url} (${row.note})`)
+        : [ko ? "실을 출처가 없습니다." : "There is no source to list."]),
       "",
       nextLine,
       "",
