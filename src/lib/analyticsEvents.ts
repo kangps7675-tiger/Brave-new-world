@@ -33,11 +33,6 @@ export function trackLayerToggle(key: string, on: boolean) {
     void import("@/lib/layerTogglePopularity").then((m) => {
       m.recordLayerTogglePopular(key, on);
     });
-    if (on) {
-      void import("@/lib/dailyBriefingProgress").then((m) => {
-        m.markBriefingStep("layer");
-      });
-    }
   } catch {
     /* ignore */
   }

@@ -67,6 +67,7 @@ import {
 } from "./trackHistory";
 import { refreshUsCarriers } from "./usCarriers";
 import { runDroneWarIngest } from "./droneWarIngest";
+import { issueCollectUrl } from "./issueCollect";
 
 export type { IngestEnv };
 
@@ -569,6 +570,11 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       env,
       "newfeeds-iran",
     );
+    // 장기 사안 자료 — 공식 문서 적재 뒤에 불러야 이번 주기에 들어온 문서까지 사안에 붙는다
+    const issueCollect = await warmEndpoint(issueCollectUrl(env) ?? undefined, env, "issue-collect");
+    if (issueCollect) {
+      console.log(`[issue-collect] status=${issueCollect.status} ${issueCollect.detail.slice(0, 200)}`);
+    }
 
     const finishedAt = new Date().toISOString();
     const hardFail =
@@ -1029,10 +1035,6 @@ const worker = {
             "GET /briefing-stats?key=daily-YYYY-MM-DD|weekly-YYYY-Www|monthly-YYYY-MM or ?tier=daily|weekly|monthly",
           dailyRanks:
             "GET /daily-ranks?date=YYYY-MM-DD&kind=theater|chokepoint&limit=5",
-          dailyPredictionStats:
-            "GET /daily-prediction-stats?date=YYYY-MM-DD&kind=theater",
-          dailyPredict:
-            "POST /daily-predict (Bearer INGEST_CRON_SECRET; body targetDate,kind,deviceId,pickEntityId)",
           track: "POST /track (Bearer INGEST_CRON_SECRET, D1-less hosts like Vercel forward here)",
           pushSubscribe: "POST /push/subscribe (public; body endpoint,keys)",
           pushUnsubscribe: "POST /push/unsubscribe (body endpoint)",
@@ -1226,20 +1228,6 @@ const worker = {
           kind,
           limit: Number.isFinite(limit) ? limit : 5,
         });
-        let yesterdayCorrectPct: number | null = null;
-        try {
-          const { readPredictionStats } = await import("./dailyPredictions");
-          const { prevUtcRankDate } = await import("./dailyRanks");
-          const stats = await readPredictionStats(env.DB, {
-            date: prevUtcRankDate(),
-            kind: "theater",
-          });
-          if (stats && Number(stats.total) > 0) {
-            yesterdayCorrectPct = Number(stats.correct_pct);
-          }
-        } catch {
-          // optional attach
-        }
         let worldTension: Awaited<ReturnType<typeof readWorldTension>> = null;
         try {
           worldTension = await readWorldTension(env.DB, date);
@@ -1253,7 +1241,6 @@ const worker = {
           kind: kind || "all",
           ranks,
           worldTension,
-          yesterdayCorrectPct,
         });
       } catch (error) {
         return jsonPublic({
@@ -1262,139 +1249,6 @@ const worker = {
           ranks: [],
           error: error instanceof Error ? error.message : "daily-ranks failed",
         });
-      }
-    }
-
-    if (url.pathname === "/daily-prediction-stats") {
-      const date = (url.searchParams.get("date") || "").trim() || undefined;
-      const kindRaw = (url.searchParams.get("kind") || "").trim();
-      const kind =
-        kindRaw === "tension-dir" ? "tension-dir" : kindRaw === "theater" ? "theater" : "tension-dir";
-      try {
-        const { readPredictionStats } = await import("./dailyPredictions");
-        const stats = await readPredictionStats(env.DB, { date, kind });
-        return jsonPublic({
-          fetchedAt: new Date().toISOString(),
-          source: "d1-cron",
-          date: date || null,
-          kind,
-          stats: stats
-            ? {
-                targetDate: stats.target_date,
-                kind: stats.kind,
-                total: Number(stats.total) || 0,
-                correct: Number(stats.correct) || 0,
-                correctPct: Number(stats.correct_pct) || 0,
-                winnerEntityId: stats.winner_entity_id,
-                resolvedAt: stats.resolved_at,
-              }
-            : null,
-        });
-      } catch (error) {
-        return jsonPublic({
-          fetchedAt: new Date().toISOString(),
-          source: "d1-cron",
-          stats: null,
-          error:
-            error instanceof Error
-              ? error.message
-              : "daily-prediction-stats failed",
-        });
-      }
-    }
-
-    if (url.pathname === "/daily-prompt") {
-      try {
-        const dateParam = (url.searchParams.get("date") || "").trim();
-        const { nextUtcRankDate, utcRankDate } = await import("./dailyRanks");
-        const { readPrompt, upsertTomorrowPrompt } = await import("./dailyPrompts");
-        const targetDate =
-          /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : nextUtcRankDate();
-        let prompt = await readPrompt(env.DB, targetDate);
-        if (!prompt) {
-          await upsertTomorrowPrompt(env.DB, { rankDate: utcRankDate() });
-          prompt = await readPrompt(env.DB, targetDate);
-        }
-        return Response.json({
-          ok: true,
-          prompt: prompt
-            ? {
-                targetDate: prompt.target_date,
-                subjectKind: prompt.subject_kind,
-                subjectId: prompt.subject_id,
-                labelKo: prompt.label_ko,
-                labelEn: prompt.label_en,
-                baselineScore: Number(prompt.baseline_score) || 0,
-                questionKo: prompt.question_ko,
-                questionEn: prompt.question_en,
-                createdAt: prompt.created_at,
-              }
-            : null,
-        });
-      } catch (error) {
-        return Response.json(
-          {
-            ok: false,
-            error: error instanceof Error ? error.message : "daily-prompt failed",
-          },
-          { status: 500 },
-        );
-      }
-    }
-
-    if (url.pathname === "/daily-predict" && request.method === "POST") {
-      if (!authorizeManual(request, env)) {
-        return Response.json({ error: "unauthorized" }, { status: 401 });
-      }
-      try {
-        const body = (await request.json()) as {
-          targetDate?: string;
-          kind?: string;
-          deviceId?: string;
-          pickEntityId?: string;
-        };
-        const targetDate = (body.targetDate || "").trim();
-        const deviceId = (body.deviceId || "").trim();
-        const pickEntityId = (body.pickEntityId || "").trim();
-        const kind =
-          body.kind === "tension-dir"
-            ? "tension-dir"
-            : body.kind === "theater"
-              ? "theater"
-              : null;
-        const { THEATER_ENTITY_IDS } = await import("./dailyRanks");
-        const pickOk =
-          kind === "tension-dir"
-            ? pickEntityId === "up" || pickEntityId === "down"
-            : Boolean(pickEntityId && THEATER_ENTITY_IDS.includes(pickEntityId));
-        if (
-          !/^\d{4}-\d{2}-\d{2}$/.test(targetDate) ||
-          !kind ||
-          !deviceId ||
-          deviceId.length > 80 ||
-          !pickOk
-        ) {
-          return Response.json({ error: "invalid body" }, { status: 400 });
-        }
-        const { upsertPrediction } = await import("./dailyPredictions");
-        const result = await upsertPrediction(env.DB, {
-          targetDate,
-          kind,
-          deviceId,
-          pickEntityId,
-        });
-        if (!result.ok) {
-          return Response.json({ error: result.error }, { status: 500 });
-        }
-        return Response.json({ ok: true, createdAt: result.createdAt });
-      } catch (error) {
-        return Response.json(
-          {
-            error:
-              error instanceof Error ? error.message : "daily-predict failed",
-          },
-          { status: 500 },
-        );
       }
     }
 

@@ -1,0 +1,105 @@
+"use client";
+
+import type { IntelWatch } from "@/components/intel/useIntelWatch";
+import { SITUATION_BUCKETS, type SituationBucket } from "@/lib/intel/situationSummary";
+
+const INK = "#141310";
+const MUTED = "#5B4F3D";
+const RULE = "#DDD4C3";
+const WARM = "#8A5A12";
+
+const BUCKET_LABEL: Record<SituationBucket, { ko: string; en: string }> = {
+  diplomatic: { ko: "외교·수사", en: "Diplomatic" },
+  local: { ko: "국지 교전", en: "Local clashes" },
+  infrastructure: { ko: "인프라·항로", en: "Infrastructure" },
+  nuclear: { ko: "핵·전략", en: "Nuclear" },
+};
+
+function hhmm(iso: string | number | null): string | null {
+  if (iso === null) return null;
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return null;
+  return d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/**
+ * 상황 요약 바.
+ *
+ * 세계 긴장도처럼 숫자 하나로 줄이지 않는다. 사건이 확전 계단마다 몇 건인지,
+ * 지난 확인 이후 새로 「확인」이 된 사건이 몇 건인지, 자료를 언제 받았는지를 나란히 놓고,
+ * 그 옆에 전장별 징후 평가의 맨 윗줄을 붙인다. 누르면 정보 브리핑 판이 열린다.
+ */
+export function SituationSummaryBar({
+  watch,
+  en,
+  updatedAt,
+  expanded,
+  onToggle,
+  controlsId,
+  className = "",
+}: {
+  watch: IntelWatch;
+  en: boolean;
+  /** 사건 자료를 마지막으로 받은 시각 */
+  updatedAt: string | number | null;
+  expanded?: boolean;
+  onToggle?: () => void;
+  controlsId?: string;
+  className?: string;
+}) {
+  const { summary, theaters } = watch;
+  const top = theaters[0] ?? null;
+  const time = hhmm(updatedAt);
+  const body = (
+    <>
+      <span className="font-bold" style={{ color: INK }}>
+        {en ? "Situation" : "상황 요약"}
+      </span>
+      {SITUATION_BUCKETS.map((b) => (
+        <span key={b} className="tabular-nums" data-situation-bucket={b}>
+          {en ? BUCKET_LABEL[b].en : BUCKET_LABEL[b].ko} {summary.counts[b]}
+        </span>
+      ))}
+      {summary.newlyConfirmed !== null ? (
+        <span className="tabular-nums" data-situation-newly-confirmed>
+          {en ? `Newly confirmed since last check ${summary.newlyConfirmed}` : `지난 확인 이후 새로 확인 ${summary.newlyConfirmed}건`}
+        </span>
+      ) : null}
+      {time ? <span className="tabular-nums">{en ? `Updated ${time}` : `${time} 갱신`}</span> : null}
+      <span data-situation-warning-head>
+        <span className="font-semibold" style={{ color: top?.changed ? WARM : INK }}>
+          {en ? "Indications: " : "징후 평가: "}
+        </span>
+        {top
+          ? `${en ? top.label.en : top.label.ko} ${en ? top.levelLabel.en : top.levelLabel.ko}${top.changed ? (en ? " (changed)" : " (바뀜)") : ""}`
+          : en
+            ? "no raised step"
+            : "올라간 단계 없음"}
+      </span>
+    </>
+  );
+  const cls = `flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-micro ${className}`;
+  if (!onToggle) {
+    return (
+      <div className={cls} style={{ color: MUTED }} data-situation-summary-bar>
+        {body}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={expanded}
+      aria-controls={controlsId}
+      className={`${cls} w-full text-left`}
+      style={{ color: MUTED, borderColor: RULE }}
+      data-situation-summary-bar
+    >
+      {body}
+      <span className="ml-auto shrink-0 font-semibold underline" style={{ color: INK }}>
+        {expanded ? (en ? "Close" : "닫기") : en ? "Open briefing" : "브리핑 열기"}
+      </span>
+    </button>
+  );
+}

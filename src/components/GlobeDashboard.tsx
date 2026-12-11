@@ -18,7 +18,6 @@ import { NewsPerspectivesPanel } from "@/components/NewsPerspectivesPanel";
 import {
   NewsInsightPanel,
 } from "@/components/NewsInsightPanel";
-import { type DailyPrompt } from "@/lib/dailyPrompt";
 
 import type { SceneLinkState } from "@/lib/sceneLink";
 import { type AirRaidFocusTarget } from "@/components/TzevaAdomPanel";
@@ -105,18 +104,6 @@ import {
   type FrictionCoachStep,
 } from "@/components/FrictionOnboardingCoach";
 
-import {
-  hasSeenClearanceChip,
-  localClearanceDay,
-  resolveClearanceStatus,
-  syncClearancePrefs,
-  type ClearanceStatus,
-} from "@/lib/analystClearance";
-import {
-  nextUtcRankDate,
-  readDailyPredictPrefs,
-  writeDailyPredictPrefs,
-} from "@/lib/dailyPredictPrefs";
 import { type AirRaidBriefingContent } from "@/components/AirRaidBriefingParchment";
 
 import {
@@ -155,6 +142,7 @@ import { buildFlashNeonPoints } from "@/lib/flashNeon";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { BranchDesk } from "@/components/globe/BranchDesk";
 import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
+import { IntelSummaryDesk } from "@/components/intel/IntelSummaryDesk";
 import { MobileEventFeed } from "@/components/globe/MobileEventFeed";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useMobileFeedViewport } from "@/hooks/useMobileFeedViewport";
@@ -844,11 +832,6 @@ export function GlobeDashboard({
     title: string;
   } | null>(null);
   const [watchFocusLine, setWatchFocusLine] = useState<string | null>(null);
-  const [tomorrowTensionPrompt, setTomorrowTensionPrompt] = useState<DailyPrompt | null>(null);
-  /** 인가 강등 위기/강등 칩 */
-  const [clearanceStatus, setClearanceStatus] = useState<ClearanceStatus | null>(null);
-  /** 강등 칩을 닫았거나 불필요 — 등불보다 우선 */
-  const [, setClearanceChipSettled] = useState(false);
   const livePrefsBeforeHistoryRef = useRef<Partial<Record<string, boolean>> | null>(null);
   const [showSceneMissionPicker, setShowSceneMissionPicker] = useState(false);
   const [sceneMissionActive, setSceneMissionActive] = useState(false);
@@ -936,7 +919,6 @@ export function GlobeDashboard({
   const [showTrustPanel, setShowTrustPanel] = useState(false);
   /** 모바일 전용 — 지구본을 가리지 않는 속보+반응 바텀시트 (지구본과 동시에 볼 수 있음) */
   const [showMobileAlertFeed, setShowMobileAlertFeed] = useState(false);
-  const [playOverlay, setPlayOverlay] = useState<"where" | "sense" | null>(null);
   const [sentinelActive, setSentinelActive] = useState(false);
   const [sentinelTour, setSentinelTour] = useState<SentinelFlyTarget[]>([]);
   const [sentinelIndex, setSentinelIndex] = useState(0);
@@ -1569,67 +1551,13 @@ export function GlobeDashboard({
     }
   }, []);
 
-  const openClearanceRecovery = useCallback(() => {
-    toggleDailyRankPanel(true);
-    void (async () => {
-      try {
-        const targetDate = encodeURIComponent(nextUtcRankDate());
-        const res = await fetch(`/api/daily-prompt?date=${targetDate}`, {
-          cache: "no-store",
-          headers: { Accept: "application/json" },
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as { prompt?: DailyPrompt | null };
-        if (data.prompt) setTomorrowTensionPrompt(data.prompt);
-      } catch {
-        /* 패널만 열림 */
-      }
-    })();
-  }, [toggleDailyRankPanel]);
-
-  // 일자 전환 — 등불·주간·인가 게이트 전체 재시작
+  // 일자 전환 — 등불·주간 게이트 전체 재시작
   useEffect(() => {
     resetForCalendarDay();
     setNewsPerspectives(null);
     setEconomyAttackReaction(null);
-    setTomorrowTensionPrompt(null);
     setShowAirRaidCoach(false);
-    setClearanceChipSettled(false);
-    setClearanceStatus(null);
   }, [calendarDayKey, resetForCalendarDay]);
-
-  /** 인가 강등 상태 — 등불보다 먼저 평가 (모드 전환 리셋 직후 재실행) */
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (isLoading || loadError || !globeReady) return;
-    if (entryGate !== null || showModePicker) return;
-
-    let prefs = readDailyPredictPrefs();
-    prefs = syncClearancePrefs(prefs, localClearanceDay());
-    writeDailyPredictPrefs(prefs);
-    const status = resolveClearanceStatus(prefs);
-    setClearanceStatus(status);
-
-    if (status.kind === "ok") {
-      setClearanceChipSettled(true);
-      return;
-    }
-    if (hasSeenClearanceChip(calendarDayKey)) {
-      setClearanceChipSettled(true);
-      return;
-    }
-    // threat/downgraded + 미열람: 칩 dismiss 전까지 settled false — 칩이 다시 뜸
-    setClearanceChipSettled(false);
-  }, [
-    calendarDayKey,
-    entryGate,
-    globeReady,
-    isLoading,
-    loadError,
-    showModePicker,
-    tomorrowTensionPrompt,
-    viewerMode,
-  ]);
 
   const handleUltraLiteToggle = useCallback(
     (on: boolean) => {
@@ -4149,15 +4077,11 @@ export function GlobeDashboard({
   const assetTickerSnapshot = useLogisticsAssetTickers(showLogisticsRisk && showLogisticsStress);
 
   const {
-    whereIsItPool,
     bottomAlertPanel,
     gdeltTierPins,
     staticGlobePoints,
     chokeGlowColorById,
   } = useAlertDisplayModel({
-    gdeltEvents,
-    firmsFires,
-    aisVessels,
     scoredEvents,
     gdeltMenuCoreAlerts,
     localDisputeAlerts,
@@ -6543,9 +6467,16 @@ export function GlobeDashboard({
         onOpenControlsGuide={() => setShowControlsGuide(true)}
         belowNav={
           viewerMode === "conflict" ? (
-            <>
+            <div className="flex min-w-0 flex-wrap items-start gap-1.5">
               <MajorScheduleDesk lang={labelLanguage} variant="note" items={deskNewsPool} />
-            </>
+              <IntelSummaryDesk
+                lang={labelLanguage}
+                items={liveDeskItems}
+                newsPool={deskNewsPool}
+                updatedAt={liveUpdatedAt || data.generatedAt || null}
+                onOpenCase={selectDeskItem}
+              />
+            </div>
           ) : undefined
         }
         wtiScore={wtiSnapshot?.score ?? null}
@@ -7534,14 +7465,11 @@ export function GlobeDashboard({
         showDataSourceParchment={showDataSourceParchment}
         onSetShowDataSourceParchment={setShowDataSourceParchment}
         showMobileAlertFeed={showMobileAlertFeed}
-        playOverlay={playOverlay}
         sentinelActive={sentinelActive}
         sentinelTour={sentinelTour}
         sentinelIndex={sentinelIndex}
-        whereIsItPool={whereIsItPool}
         liveBriefingSession={liveBriefingSession}
         whatsNewUpdate={whatsNewUpdate}
-        tomorrowTensionPrompt={tomorrowTensionPrompt}
         periodicBriefing={periodicBriefing}
         foldedPeriodicBriefing={foldedPeriodicBriefing}
         weeklyExpanded={weeklyExpanded}
@@ -7555,7 +7483,6 @@ export function GlobeDashboard({
         frictionEpisodeBrief={frictionEpisodeBrief}
         frictionCoachStep={frictionCoachStep}
         watchFocusLine={watchFocusLine}
-        clearanceStatus={clearanceStatus}
         calendarDayKey={calendarDayKey}
         weeklyRecap={weeklyRecap}
         weeklyRecapCollapsed={weeklyRecapCollapsed}
@@ -7669,7 +7596,6 @@ export function GlobeDashboard({
           onSetTourActive: setTourActive,
           getSceneForShare: getSceneForShareResolved,
           onSetSentinelActive: setSentinelActive,
-          onSetPlayOverlay: setPlayOverlay,
           onSetShowCityLabels: setShowCityLabels,
           onEndLiveBriefing: endLiveBriefing,
           flyTo,
@@ -7688,13 +7614,9 @@ export function GlobeDashboard({
           onSetIntelSheetOpen: setIntelSheetOpen,
           onFrictionCoachStepChange: handleFrictionCoachStepChange,
           onSetShowAirRaidCoach: setShowAirRaidCoach,
-          onOpenClearanceRecovery: openClearanceRecovery,
-          onSetClearanceChipSettled: setClearanceChipSettled,
           onSetWeeklyRecapCollapsed: setWeeklyRecapCollapsed,
           onSetPeriodicBriefing: setPeriodicBriefing,
           onSetFoldedPeriodicBriefing: setFoldedPeriodicBriefing,
-          onSetTomorrowTensionPrompt: setTomorrowTensionPrompt,
-          onSetClearanceStatus: setClearanceStatus,
           onToggleDailyRankPanel: toggleDailyRankPanel,
           onBeginLiveBriefing: beginLiveBriefing,
         })}

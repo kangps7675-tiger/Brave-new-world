@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import type { NavSelection } from "@/data/navRegions";
-import type { WhereIsItPoolItem } from "@/lib/whereIsItGame";
 import { pickGdeltTierPins } from "@/lib/gdeltLocationTags";
 import { resolveBottomAlertPanel } from "@/lib/localOverlayPolicy";
 import { ultraLiteGdeltPinScale } from "@/lib/ultraLiteMode";
@@ -15,12 +14,9 @@ import { chokeStressHex } from "@/lib/chokeStressColor";
 import { LOGISTICS_RISK_POINTS } from "@/data/logisticsRiskPoints";
 import { assetVolatilityHintForPoint } from "@/lib/assetVolatilityHint";
 import type { StaticGlobePoint } from "@/components/globe/types";
-import type { AisVessel, ConflictEvent, FirmsFire, StaticPoint } from "@/data/geoTypes";
+import type { ConflictEvent, StaticPoint } from "@/data/geoTypes";
 
 export type UseAlertDisplayModelOptions = {
-  gdeltEvents: ConflictEvent[];
-  firmsFires: FirmsFire[];
-  aisVessels: AisVessel[];
   scoredEvents: Parameters<typeof pickGdeltTierPins>[0];
   gdeltMenuCoreAlerts: ConflictEvent[];
   localDisputeAlerts: unknown[];
@@ -48,9 +44,6 @@ export type UseAlertDisplayModelOptions = {
 /** 우측 하단 경보·GDELT 핀·정적 포인트·병목 글로우 — GlobeDashboard에서 추출. */
 export function useAlertDisplayModel(opts: UseAlertDisplayModelOptions) {
   const {
-    gdeltEvents,
-    firmsFires,
-    aisVessels,
     scoredEvents,
     gdeltMenuCoreAlerts,
     localDisputeAlerts,
@@ -74,26 +67,6 @@ export function useAlertDisplayModel(opts: UseAlertDisplayModelOptions) {
     portWatchByChokeId,
     assetTickerSnapshot,
   } = opts;
-
-  const whereIsItPool = useMemo((): WhereIsItPoolItem[] => {
-    const out: WhereIsItPoolItem[] = [];
-    for (const e of gdeltEvents.slice(0, 80)) {
-      if (Number.isFinite(e.lat) && Number.isFinite(e.lng)) {
-        out.push({ lat: e.lat, lng: e.lng, source: "gdelt", id: e.id });
-      }
-    }
-    for (const f of firmsFires.slice(0, 60)) {
-      if (Number.isFinite(f.lat) && Number.isFinite(f.lng)) {
-        out.push({ lat: f.lat, lng: f.lng, source: "firms", id: f.id });
-      }
-    }
-    for (const v of aisVessels.slice(0, 40)) {
-      if (Number.isFinite(v.lat) && Number.isFinite(v.lng)) {
-        out.push({ lat: v.lat, lng: v.lng, source: "ais", id: v.id });
-      }
-    }
-    return out;
-  }, [aisVessels, firmsFires, gdeltEvents]);
 
   const bottomAlertPanel = useMemo(
     () =>
@@ -186,7 +159,6 @@ export function useAlertDisplayModel(opts: UseAlertDisplayModelOptions) {
   }, [showLogisticsRisk, showLogisticsStress, ukmtoIncidents, portWatchByChokeId, assetTickerSnapshot]);
 
   return {
-    whereIsItPool,
     bottomAlertPanel,
     gdeltTierPins,
     staticGlobePoints,

@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiStubResponse } from "@/lib/apiStub";
 import { parseSearchParams } from "@/lib/apiQuerySchemas";
-import { loadPredictionStats } from "@/lib/dailyPredict";
-import { loadDailyRanks, prevUtcRankDate, utcRankDate } from "@/lib/dailyRanks";
+import { loadDailyRanks, utcRankDate } from "@/lib/dailyRanks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,21 +37,8 @@ export async function GET(request: Request) {
     limit: parsed.data.limit ?? 5,
   });
 
-  let yesterdayCorrectPct = payload.yesterdayCorrectPct ?? null;
-  if (yesterdayCorrectPct == null) {
-    try {
-      const stats = await loadPredictionStats({
-        date: prevUtcRankDate(),
-        kind: "tension-dir",
-      });
-      if (stats && stats.total > 0) yesterdayCorrectPct = stats.correctPct;
-    } catch {
-      // optional
-    }
-  }
-
   return NextResponse.json(
-    { ...payload, yesterdayCorrectPct },
+    payload,
     {
       headers: {
         "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",

@@ -20,10 +20,8 @@ export type LessonCopy = {
   what: string;
   /** 왜 한국에 닿는가 */
   why: string;
-  /** 스스로 확인 질문 */
-  ask: string;
-  /** 질문의 답 */
-  answer: string;
+  /** 이 칸의 요점 — 숫자는 figures와 같은 값만 쓴다 */
+  point: string;
 };
 
 export type LessonTerm = { term: string; ko: string; en: string };
@@ -45,15 +43,13 @@ export const KOREA_LESSONS: readonly KoreaLesson[] = [
         line: "반도체가 수출 넷 중 하나 — 규칙이 바뀌면 환율과 물가가 같이 흔들립니다.",
         what: "미국은 '이 장비와 기술은 어디로 보내지 마라'를 정하고, 중국은 '이 원료는 안 준다'로 맞섭니다. 이 칸은 그 규칙이 한국 기업에 실제로 닿은 일만 모았습니다. 한국은 반도체를 많이 파는데, 그 반도체를 중국 안 공장에서 만드는 몫이 있어서 양쪽 규칙에 함께 걸립니다.",
         why: "반도체는 한국이 파는 물건 넷 중 하나입니다. 규칙이 한 줄 바뀌면 공장 가동과 수출이 먼저 흔들리고, 그다음에 원화 값(환율)과 수입 물가가 따라 움직입니다. 삼성·SK하이닉스 이야기가 남의 회사 이야기로 안 들리는 이유입니다.",
-        ask: "반도체가 한국 수출에서 차지하는 몫은?",
-        answer: "2025년 24.4%, 넷 중 하나입니다. 그래서 반도체 규칙 변화가 환율과 물가에 크게 보입니다.",
+        point: "반도체는 2025년 수출의 24.4%, 넷 중 하나입니다. 그래서 반도체 규칙 변화가 환율과 물가에 크게 보입니다.",
       },
       en: {
         line: "Chips are one in four export dollars, so a rule change moves the won and prices.",
         what: "Washington decides where certain tools and technology may go. Beijing answers by holding back raw materials. This card collects only the changes that actually reached Korean firms. Korea sells a lot of chips and makes part of them in plants inside China, so both sets of rules catch it.",
         why: "Chips are about one in every four dollars Korea exports. One rule change moves plant output and exports first, and then the won and import prices. That is why a Samsung or SK hynix headline is not just company news.",
-        ask: "How big are chips in Korea's exports?",
-        answer: "24.4% in 2025, about one dollar in four. That is why chip rules show up in the exchange rate and prices.",
+        point: "Chips were 24.4% of exports in 2025, about one dollar in four. That is why chip rules show up in the exchange rate and prices.",
       },
     },
     terms: [
@@ -85,15 +81,13 @@ export const KOREA_LESSONS: readonly KoreaLesson[] = [
         line: "유럽이 무기를 다시 사 모이면 한국 방산 공장이 돌아갑니다.",
         what: "러시아·우크라이나 전쟁 뒤로 유럽 나라들이 국방비를 늘리고 무기를 사 모읍니다. 이 칸 기사는 전투 장면보다 '누가 무엇을 얼마에 사 가는지'를 봅니다.",
         why: "한국은 세계에서 무기를 많이 파는 열 나라 안에 들고, 유럽에는 미국 다음으로 많이 팝니다. 유럽 주문이 이어지면 공장이 돌고 일자리가 생깁니다. 반대로 휴전 이야기가 커지면 그 주문이 줄 수 있습니다.",
-        ask: "한국 무기 수출이 가장 많이 몰려 있는 나라는?",
-        answer: "폴란드입니다. 2020~24년 수출의 46%가 폴란드로 갔습니다. 그 나라 계약이 멈추면 전체가 크게 흔들립니다.",
+        point: "2020~24년 한국 무기 수출의 46%가 폴란드로 갔습니다. 폴란드 계약이 멈추면 전체가 크게 흔들립니다.",
       },
       en: {
         line: "When Europe rearms, Korean defense plants keep running.",
         what: "Since Russia's full invasion of Ukraine, European states have raised defense budgets and gone shopping for weapons. Read this card for who is buying what, rather than for the battlefield.",
         why: "Korea is among the ten largest arms exporters and is the second biggest supplier to Europe after the United States. Continued European orders keep plants and jobs running. A ceasefire that sticks would shrink that demand.",
-        ask: "Which single country takes the largest share of Korean arms exports?",
-        answer: "Poland, 46% of exports in 2020-24. If Polish orders stop, the whole book shakes.",
+        point: "46% of Korean arms exports in 2020-24 went to Poland. If Polish orders stop, the whole book shakes.",
       },
     },
     terms: [
@@ -120,15 +114,13 @@ export const KOREA_LESSONS: readonly KoreaLesson[] = [
         line: "호르무즈가 막히면 기름값 → 배 삯 → 물가 순서로 내 지갑에 옵니다.",
         what: "호르무즈 해협은 사우디·이라크·쿠웨이트 기름이 좁은 바다를 지나 세계로 나가는 길목입니다. 이 칸은 그 길목이 막히는 소식, 유조선을 노린 공격, 배 보험료와 기름값을 함께 봅니다.",
         why: "한국이 사 오는 원유의 절반 넘게가 중동에서 오고, 그 대부분이 이 길목을 지납니다. 길목이 막히면 배가 돌아가느라 시간이 늘고 운임과 보험료가 오릅니다. 원유 도착이 늦어지면 기름값과 물가가 오르고, 원화 값도 약해지는 쪽으로 밀립니다.",
-        ask: "호르무즈가 막히면 한국에서 가장 먼저 오르는 것은?",
-        answer: "배 삯과 전쟁위험 보험료입니다. 그다음에 기름값과 물가로 번지고, 오래가면 환율에도 옵니다.",
+        point: "호르무즈가 막히면 배 삯과 전쟁위험 보험료가 먼저 오릅니다. 그다음에 기름값과 물가로 번지고, 오래가면 환율에도 옵니다.",
       },
       en: {
         line: "If Hormuz closes, it reaches your wallet as fuel, then freight, then prices.",
         what: "The Strait of Hormuz is the narrow sea lane that carries Saudi, Iraqi and Kuwaiti oil to the world. This card follows closures and attacks on tankers, together with shipping insurance and oil prices.",
         why: "More than half of Korea's imported crude comes from the Middle East, and most of it passes this lane. When the lane is blocked, ships take longer routes and freight and insurance rise. Late crude lifts fuel and consumer prices and tends to weaken the won.",
-        ask: "What rises first in Korea when Hormuz is blocked?",
-        answer: "Freight and war-risk insurance, then fuel and consumer prices, then the exchange rate if it drags on.",
+        point: "If Hormuz is blocked, freight and war-risk insurance rise first, then fuel and consumer prices, then the exchange rate if it drags on.",
       },
     },
     terms: [
@@ -161,15 +153,13 @@ export const KOREA_LESSONS: readonly KoreaLesson[] = [
         line: "중국이 제일 큰 손님이고, 반도체 위탁생산은 대만에 몰려 있습니다.",
         what: "대만해협은 중국 본토와 대만 사이의 물길입니다. 이 칸은 중국의 군사 훈련·봉쇄 위협과, 대만에 몰려 있는 반도체 위탁생산 소식을 함께 봅니다.",
         why: "중국은 한국이 물건을 가장 많이 파는 나라이고, 반도체는 그중에서도 큰 몫입니다. 해협이 흔들리면 중국으로 가는 수출길과 동아시아 배 길이 같이 좁아집니다. 반대로 대만 쪽 생산이 위태로워지면 다른 공장에 주문이 나뉠 여지도 생깁니다.",
-        ask: "대만해협이 흔들릴 때 삼성에 기회가 생길 수 있는 까닭은?",
-        answer: "반도체 위탁생산이 TSMC 한 곳에 75% 몰려 있어서, 주문을 나눠 받을 곳이 필요해질 수 있습니다. 다만 확신도는 낮게 봅니다.",
+        point: "반도체 위탁생산이 TSMC 한 곳에 75% 몰려 있어서, 대만해협이 흔들리면 주문을 나눠 받을 곳이 필요해질 수 있습니다. 삼성에 기회가 될 수 있지만 확신도는 낮게 봅니다.",
       },
       en: {
         line: "China is the biggest customer, and chip foundries sit in Taiwan.",
         what: "The Taiwan Strait separates the Chinese mainland from Taiwan. This card follows Chinese military drills and blockade threats alongside the chip foundries concentrated on the island.",
         why: "China is the market Korea sells to most, and chips are a large part of it. A shaky strait narrows both the export route to China and East Asian shipping lanes. If production in Taiwan looks unsafe, orders may also split toward other plants.",
-        ask: "Why could a shaky Taiwan Strait be an opening for Samsung?",
-        answer: "Chip foundry work is 75% concentrated at TSMC, so buyers may want a second source. Confidence in that is low.",
+        point: "Chip foundry work is 75% concentrated at TSMC, so a shaky strait may push buyers toward a second source such as Samsung. Confidence in that is low.",
       },
     },
     terms: [
@@ -201,15 +191,13 @@ export const KOREA_LESSONS: readonly KoreaLesson[] = [
         line: "안보 비용은 결국 세금과 환율로 돌아옵니다.",
         what: "한반도·일본 칸은 북한의 미사일 발사, 북한과 러시아의 밀착, 한미일 공조, 국방비를 함께 봅니다.",
         why: "군사 긴장이 높아지면 나라 밖 돈이 안전한 곳으로 빠져나가며 원화가 약해지고, 방어 비용(국방비)이 늘면 세금과 재정 부담이 커집니다. 안보 뉴스가 경제 뉴스처럼 읽히는 이유입니다.",
-        ask: "북한이 미사일을 쏘면 한국 경제에는 어떤 길로 오나?",
-        answer: "두 길입니다. 하나는 긴장이 커져 외국인 자금이 빠지고 원화가 약해지는 길, 다른 하나는 국방비가 늘어 재정 부담이 커지는 길입니다.",
+        point: "북한 미사일은 두 길로 한국 경제에 닿습니다. 하나는 긴장이 커져 외국인 자금이 빠지고 원화가 약해지는 길, 다른 하나는 국방비가 늘어 재정 부담이 커지는 길입니다.",
       },
       en: {
         line: "Security costs come back as taxes and the exchange rate.",
         what: "This card covers North Korean missile launches, North Korea's ties with Russia, trilateral coordination with Washington and Tokyo, and the defense budget.",
         why: "Higher military tension pushes foreign money toward safer places and weakens the won. A bigger defense bill means more taxes and borrowing. That is why security news reads like economic news.",
-        ask: "How does a North Korean launch reach Korea's economy?",
-        answer: "Two ways: tension pushes foreign money out and weakens the won, and a higher defense budget raises the tax and spending burden.",
+        point: "A North Korean launch reaches Korea's economy two ways: tension pushes foreign money out and weakens the won, and a higher defense budget raises the tax and spending burden.",
       },
     },
     terms: [
@@ -236,15 +224,13 @@ export const KOREA_LESSONS: readonly KoreaLesson[] = [
         line: "회담은 사진이 아니라 남은 문서로 확인합니다.",
         what: "정상회담·외교장관회의에서 실제로 서명된 문서와 발표를 모읍니다. 같은 회담이라도 공동문서가 남았는지, 후속 일정이 잡혔는지에 따라 무게가 다릅니다.",
         why: "한일·한중·한미일 대화 창구가 열려 있으면 여행·문화·공급망 협력이 움직이고, 그 결과가 소비와 기업 매출로 내 생활에 닿습니다. 반대로 창구가 닫히면 수출 규제나 여행 제한이 다시 나올 수 있습니다.",
-        ask: "회담이 실제 성과인지 어떻게 확인하나?",
-        answer: "공동문서·서명·후속 일정이 남았는지 봅니다. 말로만 오간 것은 '확인되지 않음'으로 적습니다.",
+        point: "회담 성과는 공동문서·서명·후속 일정이 남았는지로 판단합니다. 말로만 오간 것은 '확인되지 않음'으로 적습니다.",
       },
       en: {
         line: "A summit is judged by the document it leaves, not the handshake.",
         what: "This card collects the documents and statements actually signed at summits and foreign ministers' meetings. The same meeting weighs differently depending on whether a joint document or a follow-up date came out of it.",
         why: "Open channels with Japan, China and the trilateral format move travel, culture and supply chains, which reach daily life through spending and company sales. Closed channels can bring export curbs or travel limits back.",
-        ask: "How do you tell whether a summit produced anything?",
-        answer: "Check whether a joint document, signature or follow-up date exists. Talk alone is recorded as unconfirmed.",
+        point: "A summit counts as producing something only if a joint document, signature or follow-up date exists. Talk alone is recorded as unconfirmed.",
       },
     },
     terms: [
@@ -285,10 +271,6 @@ export function shortSource(name: string): string {
 }
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
 
 /** 한국 연결 지도의 asOf 표기를 사람이 읽는 기준 시점으로 바꾼다 */
 export function asOfLabel(asOf: string, lang: LearningLang): string {
@@ -343,60 +325,4 @@ export function learningFigures(lesson: KoreaLesson, lang: LearningLang): Learni
 export function sourceGrade(verified: boolean, lang: LearningLang): string {
   if (verified) return lang === "ko" ? "공식 자료" : "official";
   return lang === "ko" ? "보도 기준" : "reported";
-}
-
-// ── 오늘 브리핑 진도 (localStorage) ────────────────────────────────────────────
-// 하루 단위로만 남긴다. 날짜가 바뀌면 어제 기록은 버리고 새로 센다.
-
-export const LEARNING_STORAGE_KEY = "cv.mobile.country.learning.v1";
-
-export type LearningProgress = { day: string; done: string[] };
-
-/** 기기 시간대 기준 YYYY-MM-DD */
-export function learningDayKey(at: Date): string {
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-}
-
-export function parseLearningProgress(raw: string | null | undefined, day: string): LearningProgress {
-  if (!raw) return { day, done: [] };
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return { day, done: [] };
-    const { day: savedDay, done } = parsed as { day?: unknown; done?: unknown };
-    if (savedDay !== day || !Array.isArray(done)) return { day, done: [] };
-    const ids = done.filter((v): v is string => typeof v === "string" && v.length > 0);
-    return { day, done: [...new Set(ids)] };
-  } catch {
-    return { day, done: [] };
-  }
-}
-
-export function toggleLearning(progress: LearningProgress, id: string, day: string): LearningProgress {
-  const base = progress.day === day ? progress.done : [];
-  const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
-  return { day, done: next };
-}
-
-export function learningDoneCount(progress: LearningProgress, day: string, ids: readonly string[]): number {
-  if (progress.day !== day) return 0;
-  const known = new Set(ids);
-  return progress.done.filter((id) => known.has(id)).length;
-}
-
-export function readLearningProgress(day: string): LearningProgress {
-  if (typeof window === "undefined") return { day, done: [] };
-  try {
-    return parseLearningProgress(window.localStorage.getItem(LEARNING_STORAGE_KEY), day);
-  } catch {
-    return { day, done: [] };
-  }
-}
-
-export function writeLearningProgress(progress: LearningProgress): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LEARNING_STORAGE_KEY, JSON.stringify(progress));
-  } catch {
-    // 저장 공간이 막혀 있어도 화면은 계속 쓸 수 있게 둔다
-  }
 }
