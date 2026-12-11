@@ -344,8 +344,8 @@ export function LeadershipDirectory() {
           <p className={styles.lede}>
             {pick(
               lang,
-              "15개국·기구의 국가원수부터 외교·국방·정보 수뇌부, 전구 사령관까지 한 장에 담았습니다. 카드를 누르면 그 사람을 다룬 최근 속보와 공식문서가 나옵니다.",
-              "Heads of state, foreign, defense and intelligence chiefs, and theater commanders across 15 countries and NATO. Open a card to see recent coverage and official documents that name the person or the post.",
+              `${COUNTRIES.length}개국·기구의 국가원수부터 외교·국방·정보 수뇌부, 전구 사령관까지 한 장에 담았습니다. 카드를 누르면 그 사람을 다룬 최근 속보와 공식문서가 나옵니다.`,
+              `Heads of state, foreign, defense and intelligence chiefs, and theater commanders across ${COUNTRIES.length} countries and bodies. Open a card to see recent coverage and official documents that name the person or the post.`,
             )}
           </p>
           <p className={styles.asOf}>

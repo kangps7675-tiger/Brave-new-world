@@ -1,15 +1,20 @@
 /**
- * 주요국·기구 안보·외교·국방 조직도와 인물 정보. 핵심 15개국·기구는 이 파일에, 남미·남아시아·동남아시아·CIS 16개국은
- * `leadershipExpansion.ts`에 있고 아래 `COUNTRIES`·`LEADERS`가 둘을 합쳐 내보낸다.
+ * 주요국·기구 안보·외교·국방 조직도와 인물 정보. 핵심 15개국·기구는 이 파일에,
+ * 남미·남아시아·동남아시아·CIS 16개국은 `leadershipExpansion.ts`에,
+ * 유럽 33개국은 `leadershipEasternEurope.ts`(동유럽 11개국)와 `leadershipEuropeWest.ts`(서유럽·북유럽 11개국),
+ * `leadershipEuropeSouth.ts`(알프스·발칸 11개국)에 있고 아래 `COUNTRIES`·`LEADERS`가 모두 합쳐 내보낸다.
  *
- * 핵심 15개국은 2026-12-09에 위키백과와 각국 정부 발표를 대조해 채웠다. 확장 16개국은 2026-12-11에 확인했다. 인물이 바뀌면 이 파일만 고친다.
+ * 핵심 15개국은 2026-12-09에, 확장 16개국은 2026-12-11에, 유럽 33개국은 2026-12-12에 위키백과와 각국 정부 발표를 대조해 채웠다.
  * 취임일·전임자·후임 내정은 화면이 배지와 교체 목록을 만드는 근거이므로 날짜를 지우지 않는다.
  */
 import type { CountryId, CountryProfile, ExpertVoice, Leader, RegionProfile } from "@/lib/leadership/types";
 import { EXPANSION_COUNTRIES, EXPANSION_LEADERS } from "./leadershipExpansion";
+import { EASTERN_EUROPE_COUNTRIES, EASTERN_EUROPE_LEADERS } from "./leadershipEasternEurope";
+import { SOUTH_EUROPE_COUNTRIES, SOUTH_EUROPE_LEADERS } from "./leadershipEuropeSouth";
+import { WEST_EUROPE_COUNTRIES, WEST_EUROPE_LEADERS } from "./leadershipEuropeWest";
 
 /** 자료를 확인한 날. 화면 머리말과 신임 배지 계산에 함께 쓴다. */
-export const LEADERSHIP_AS_OF = "2026-12-09";
+export const LEADERSHIP_AS_OF = "2026-12-12";
 
 /** 이 기간 안에 자리가 바뀐 사람을 최근 교체로 본다(일). */
 export const RECENT_CHANGE_DAYS = 180;
@@ -3468,10 +3473,22 @@ export const REGIONS: readonly RegionProfile[] = [
 ];
 
 /** 국가 탭에 보이는 순서. 지역 탭이 이 순서를 걸러 쓴다. */
-export const COUNTRY_ORDER: readonly CountryId[] = ["us", "kr", "jp", "cn", "ru", "ir", "il", "sa", "ae", "tr", "in", "uk", "fr", "de", "nato", "br", "ar", "ve", "co", "pk", "bd", "lk", "id", "vn", "ph", "th", "by", "kz", "uz", "az", "am"];
+export const COUNTRY_ORDER: readonly CountryId[] = ["us", "kr", "jp", "cn", "ru", "ir", "il", "sa", "ae", "tr", "in", "uk", "fr", "de", "nato", "br", "ar", "ve", "co", "pk", "bd", "lk", "id", "vn", "ph", "th", "by", "kz", "uz", "az", "am", "ua", "pl", "ro", "cz", "hu", "sk", "bg", "ee", "lv", "lt", "rs", "it", "es", "pt", "gr", "fi", "se", "no", "dk", "is", "nl", "be", "ch", "at", "ie", "lu", "hr", "si", "md", "al", "ba", "mk", "me"];
 
-/** 화면과 보고서 매칭이 쓰는 전체 나라 목록(핵심 15개국 + 확장 16개국) */
-export const COUNTRIES: readonly CountryProfile[] = [...CORE_COUNTRIES, ...EXPANSION_COUNTRIES];
+/** 화면과 보고서 매칭이 쓰는 전체 나라 목록(핵심 15개국 + 확장 16개국 + 유럽 33개국) */
+export const COUNTRIES: readonly CountryProfile[] = [
+  ...CORE_COUNTRIES,
+  ...EXPANSION_COUNTRIES,
+  ...EASTERN_EUROPE_COUNTRIES,
+  ...WEST_EUROPE_COUNTRIES,
+  ...SOUTH_EUROPE_COUNTRIES,
+];
 
 /** 화면과 보고서 매칭이 쓰는 전체 인물 목록 */
-export const LEADERS: readonly Leader[] = [...CORE_LEADERS, ...EXPANSION_LEADERS];
+export const LEADERS: readonly Leader[] = [
+  ...CORE_LEADERS,
+  ...EXPANSION_LEADERS,
+  ...EASTERN_EUROPE_LEADERS,
+  ...WEST_EUROPE_LEADERS,
+  ...SOUTH_EUROPE_LEADERS,
+];
