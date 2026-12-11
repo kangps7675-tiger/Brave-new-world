@@ -20,6 +20,7 @@ import { MobileMarketDesk } from "@/components/mobile/MobileMarketDesk";
 import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMoreTab";
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
+import { MobileFrontStrip } from "@/components/mobile/MobileFrontStrip";
 import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
 import { IntelBriefingPanel } from "@/components/intel/IntelBriefingPanel";
 import { SituationSummaryBar } from "@/components/intel/SituationSummaryBar";
@@ -27,6 +28,8 @@ import { useIntelWatch } from "@/components/intel/useIntelWatch";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { pickTodayCards } from "@/lib/mobileApp/todayCards";
+import { mobileCardPhotos } from "@/lib/mobileFeed/cardPhoto";
+import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
 import { watchChanges } from "@/lib/mobileApp/watchlist";
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import {
@@ -132,6 +135,37 @@ export function MobileHomeView({
 
   const todayRows = useMemo(() => pickTodayCards(feedRows, 3), [feedRows]);
 
+  /**
+   * 오늘 3장의 사진과 등급 — 카드 세 장뿐이라 기사 풀 탐색도 세 번이면 끝난다.
+   * 사진이 없는 카드는 사진 칸 없이 종이 카드로 남는다.
+   */
+  const itemById = useMemo(() => {
+    const map = new Map<string, StackItem>();
+    for (const item of mapItems) map.set(item.id, item);
+    return map;
+  }, [mapItems]);
+
+  const todayPhotos = useMemo(() => {
+    const picked = todayRows.map((row) => itemById.get(row.id)).filter((item): item is StackItem => Boolean(item));
+    return mobileCardPhotos(picked, newsPool, picked.length);
+  }, [todayRows, itemById, newsPool]);
+
+  const todayIntel = useMemo(() => {
+    const map = new Map<string, EscalationAssessment>();
+    for (const row of todayRows) {
+      const item = itemById.get(row.id);
+      if (!item) continue;
+      map.set(
+        row.id,
+        assessEscalation({
+          title: [item.title, item.titleEn].filter(Boolean).join(" "),
+          body: item.detail ?? item.detailEn ?? item.liveua?.bodyKo ?? item.liveua?.body ?? null,
+        }),
+      );
+    }
+    return map;
+  }, [todayRows, itemById]);
+
   /** 별표 단 사건 중 판정이 바뀌거나 공식 문서가 붙은 것 — 3장에 든 사건만 보지 않는다 */
   const watchAlerts = useMemo(
     () =>
@@ -227,6 +261,13 @@ export function MobileHomeView({
          */}
         {tab === "events" ? (
           <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
+            <MobileFrontStrip
+              items={mapItems}
+              en={en}
+              loading={loading}
+              onOpen={onOpenCase}
+              onOpenMap={() => onTabChange("map")}
+            />
             {/*
               상황 한 덩어리(2026-12-12): 요약 바, 지난 확인 이후 변화, 누르면 열리는 정보 브리핑 판.
               예전엔 이 셋이 따로 쌓여 속보 목록이 한참 아래로 밀렸다. 브리핑 판은 접어 둔다.
@@ -264,6 +305,8 @@ export function MobileHomeView({
               changes={watchAlerts}
               onAcknowledge={watchApi.acknowledge}
               onOpenMail={() => onTabChange("more")}
+              photos={todayPhotos}
+              intelById={todayIntel}
             />
             {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
             <button

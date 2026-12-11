@@ -24,6 +24,9 @@ import {
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import { haptic } from "@/lib/mobileApp/haptics";
 import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
+import { MobileCardPhoto } from "@/components/mobile/MobileCardPhoto";
+import { MobileVerdictBadge } from "@/components/mobile/MobileVerdictBadge";
+import { mobileCardPhotos, type MobileCardPhoto as CardPhoto } from "@/lib/mobileFeed/cardPhoto";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { quickCrossAxisStates } from "@/lib/dossierCrossVerify";
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
@@ -35,13 +38,19 @@ const RULE = "#DDD4C3";
 const PAPER = "#F5EFE4";
 const PAPER_RAIL = "#E9DFCC";
 
-/** 사건 파일(ParchmentDossier)의 상태 칸과 같은 색 — 한 화면에서 같은 말은 같은 색 */
-const STATUS_STYLE: Record<FlashVerdict, { bg: string; fg: string }> = {
-  confirmed: { bg: "#1F4630", fg: "#F2EFE6" },
-  likely: { bg: "#8A5A12", fg: "#FBF3E2" },
-  solo: { bg: "#5E4E3A", fg: "#F2EFE6" },
-  nodata: { bg: "#6B6459", fg: "#F2EFE6" },
-};
+/** 목록 카드에 사진을 붙일 때 기사 풀을 훑는 횟수 — 아래쪽 카드는 원 게시물 사진만 본다 */
+const PHOTO_SEARCHES = 10;
+
+/**
+ * 세게 보여야 하는 카드의 왼쪽 색 — 단독 보도, 확전 3단계, 핵·전략.
+ * 나머지 카드는 양피지 테두리 그대로 두어 이 셋만 눈에 걸린다.
+ */
+function strongAccent(verdict: FlashVerdict, intel?: EscalationAssessment | null): string | null {
+  if (intel?.kind === "nuclear") return "#991B1B";
+  if (intel && intel.level === 3) return "#C2410C";
+  if (verdict === "solo") return "#8E2A20";
+  return null;
+}
 
 function ago(at: number, now: number, en: boolean): string {
   if (!Number.isFinite(at)) return "—";
@@ -54,18 +63,7 @@ function ago(at: number, now: number, en: boolean): string {
 }
 
 function StatusBadge({ verdict, count, en }: { verdict: FlashVerdict; count: number; en: boolean }) {
-  const s = STATUS_STYLE[verdict];
-  const label = flashVerdictLabel(verdict, en ? "en" : "ko");
-  return (
-    <span
-      className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-micro font-semibold"
-      style={{ background: s.bg, color: s.fg }}
-      data-mobile-feed-status={verdict}
-    >
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: s.fg, opacity: 0.85 }} />
-      {verdict === "nodata" ? label : `${label} · ${count}`}
-    </span>
-  );
+  return <MobileVerdictBadge verdict={verdict} count={count} en={en} place="feed" />;
 }
 
 /** 별표(지켜보기) 단추 — 카드를 여는 단추와 겹치지 않게 카드 위에 따로 얹는다 */
@@ -113,6 +111,7 @@ function FeedCard({
   now,
   en,
   intel,
+  photo,
   onOpen,
   watched = false,
   onToggleWatch,
@@ -122,6 +121,7 @@ function FeedCard({
   now: number;
   en: boolean;
   intel?: EscalationAssessment | null;
+  photo?: CardPhoto | null;
   onOpen: (id: string) => void;
   watched?: boolean;
   onToggleWatch?: (id: string) => void;
@@ -134,6 +134,7 @@ function FeedCard({
       : en
         ? "No independent source"
         : "출처 없음";
+  const accent = strongAccent(row.verdict, intel);
   return (
     <div className="relative">
       <button
@@ -141,10 +142,23 @@ function FeedCard({
         onClick={() => onOpen(row.id)}
         data-mobile-feed-card
         data-mobile-feed-id={row.id}
-        className={`w-full rounded-sm border px-3 py-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
-        style={{ borderColor: RULE, background: "#F7F2E7", color: INK }}
+        data-mobile-feed-strong={accent ? "1" : undefined}
+        className={`w-full overflow-hidden rounded-sm border px-3 py-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
+        style={{
+          borderColor: accent ?? RULE,
+          borderLeftWidth: accent ? 3 : 1,
+          background: "#F7F2E7",
+          color: INK,
+        }}
         aria-label={en ? `Open case file: ${title}` : `사건 파일 열기: ${title}`}
       >
+      {photo ? (
+        <MobileCardPhoto
+          photo={photo}
+          en={en}
+          className={`-ml-3 -mt-2.5 mb-2 ${onToggleWatch ? "-mr-9" : "-mr-3"}`}
+        />
+      ) : null}
       <span className="flex flex-wrap items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
         {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
@@ -189,6 +203,7 @@ function HeroCard({
   now,
   en,
   intel,
+  photo,
   onOpen,
   watched = false,
   onToggleWatch,
@@ -198,6 +213,7 @@ function HeroCard({
   now: number;
   en: boolean;
   intel?: EscalationAssessment | null;
+  photo?: CardPhoto | null;
   onOpen: (id: string) => void;
   watched?: boolean;
   onToggleWatch?: (id: string) => void;
@@ -210,6 +226,7 @@ function HeroCard({
       : en
         ? "No independent source"
         : "출처 없음";
+  const accent = strongAccent(row.verdict, intel);
   return (
     <div className="relative">
       <button
@@ -217,10 +234,19 @@ function HeroCard({
         onClick={() => onOpen(row.id)}
         data-mobile-feed-hero
         data-mobile-feed-id={row.id}
-        className={`w-full rounded-sm border-2 px-3 pb-3 pt-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
+        data-mobile-feed-strong={accent ? "1" : undefined}
+        className={`w-full overflow-hidden rounded-sm border-2 px-3 pb-3 pt-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
         style={{ borderColor: INK, background: "#FBF6EA", color: INK }}
         aria-label={en ? `Open this case file first: ${title}` : `먼저 볼 사건 파일 열기: ${title}`}
       >
+      {photo ? (
+        <MobileCardPhoto
+          photo={photo}
+          en={en}
+          ratio="wide"
+          className={`-ml-3 -mt-2.5 mb-2 ${onToggleWatch ? "-mr-9" : "-mr-3"}`}
+        />
+      ) : null}
       <span className="flex items-center gap-1.5">
         <span className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: MUTED }}>
           {en ? "Start here" : "먼저 볼 사건"}
@@ -401,6 +427,19 @@ export function MobileEventFeed({
   const counts = useMemo(() => mobileFeedCounts(rows), [rows]);
   const shown = useMemo(() => visibleMobileFeedRows(rows, filter), [rows, filter]);
 
+  /**
+   * 카드 사진 — 위쪽 카드부터 찾는다. 기사 풀을 훑는 탐색은 몇 번으로 제한하고
+   * 아래쪽 카드는 원 게시물 사진만 붙는다(스크롤해 내려가도 첫 화면이 느려지지 않게).
+   */
+  const photoById = useMemo(() => {
+    const head = shown.slice(0, PHOTO_SEARCHES + 6);
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const picked = head
+      .map((row) => byId.get(row.id))
+      .filter((item): item is StackItem => Boolean(item));
+    return mobileCardPhotos(picked, newsPool, PHOTO_SEARCHES);
+  }, [shown, items, newsPool]);
+
   /** 카드의 별표 — 별표를 달 때의 판정·문서 수를 함께 적어 둔다 */
   const toggleWatchRow = (id: string) => {
     const row = rows.find((r) => r.id === id);
@@ -537,6 +576,7 @@ export function MobileEventFeed({
                   now={now}
                   en={en}
                   intel={intelById.get(shown[0].id) ?? null}
+                  photo={photoById.get(shown[0].id) ?? null}
                   onOpen={onOpen}
                   watched={watchedFn(shown[0].id)}
                   onToggleWatch={toggleFn}
@@ -551,6 +591,7 @@ export function MobileEventFeed({
                       now={now}
                       en={en}
                       intel={intelById.get(row.id) ?? null}
+                      photo={photoById.get(row.id) ?? null}
                       onOpen={onOpen}
                       watched={watchedFn(row.id)}
                       onToggleWatch={toggleFn}

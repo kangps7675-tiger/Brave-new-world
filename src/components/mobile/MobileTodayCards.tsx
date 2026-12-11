@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MobileFeedRow } from "@/lib/mobileFeed/feedModel";
-import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
+import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import {
   briefingVoiceLang,
   buildBriefingScript,
@@ -18,6 +18,11 @@ import {
   verdictEvidenceHint,
 } from "@/lib/mobileApp/evidenceStatus";
 import type { WatchChange, WatchMap } from "@/lib/mobileApp/watchlist";
+import { MobileCardPhoto } from "@/components/mobile/MobileCardPhoto";
+import { MobileVerdictBadge } from "@/components/mobile/MobileVerdictBadge";
+import type { MobileCardPhoto as CardPhoto } from "@/lib/mobileFeed/cardPhoto";
+import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
+import type { EscalationAssessment } from "@/lib/intel/escalationAssessment";
 
 const PAPER = "#F5EFE4";
 const CARD = "#FBF6EA";
@@ -27,12 +32,13 @@ const MUTED = "#5B4F3D";
 const RULE = "#DDD4C3";
 const WARM = "#8A5A12";
 
-const VERDICT_STYLE: Record<FlashVerdict, { bg: string; fg: string }> = {
-  confirmed: { bg: "#1F4630", fg: "#F2EFE6" },
-  likely: { bg: "#8A5A12", fg: "#FBF3E2" },
-  solo: { bg: "#5E4E3A", fg: "#F2EFE6" },
-  nodata: { bg: "#6B6459", fg: "#F2EFE6" },
-};
+/** 세게 보여야 하는 카드의 테두리 색 — 단독 보도, 확전 3단계, 핵·전략 */
+function strongAccent(verdict: FlashVerdict, intel?: EscalationAssessment | null): string | null {
+  if (intel?.kind === "nuclear") return "#991B1B";
+  if (intel && intel.level === 3) return "#C2410C";
+  if (verdict === "solo") return "#8E2A20";
+  return null;
+}
 
 function dayLabel(at: number, en: boolean): string {
   if (!Number.isFinite(at)) return "";
@@ -56,6 +62,10 @@ export type MobileTodayCardsProps = {
   onAcknowledge: (id: string, snapshot: { verdict: FlashVerdict; docCount: number }) => void;
   /** 아침 메일 신청 자리로 데려간다 */
   onOpenMail: () => void;
+  /** 카드 사진 — 사건 id → 사진. 없으면 사진 칸을 그리지 않는다 */
+  photos?: ReadonlyMap<string, CardPhoto>;
+  /** 카드의 확전·핵 등급 — 위험한 사건만 배지로 세운다 */
+  intelById?: ReadonlyMap<string, EscalationAssessment>;
 };
 
 /**
@@ -78,6 +88,8 @@ export function MobileTodayCards({
   changes,
   onAcknowledge,
   onOpenMail,
+  photos,
+  intelById,
 }: MobileTodayCardsProps) {
   const [speaking, setSpeaking] = useState(false);
   const [speechOk, setSpeechOk] = useState(false);
@@ -175,24 +187,27 @@ export function MobileTodayCards({
       >
         {rows.map((row, index) => {
           const watched = Boolean(watch[row.id]);
-          const style = VERDICT_STYLE[row.verdict];
           const hint = verdictEvidenceHint(row, en);
           const status = evidenceStatusOf(row.verdict);
+          const photo = photos?.get(row.id) ?? null;
+          const intel = intelById?.get(row.id) ?? null;
+          const accent = strongAccent(row.verdict, intel);
           return (
             <div
               key={row.id}
               className="relative w-[86%] shrink-0 snap-center"
               data-mobile-today-card={row.id}
               data-mobile-today-card-evidence={status}
+              data-mobile-today-card-strong={accent ? "1" : undefined}
             >
               <div
-                className="min-h-[7.5rem] rounded-sm border pb-1.5"
-                style={{ borderColor: INK, background: CARD }}
+                className="min-h-[7.5rem] overflow-hidden rounded-sm border pb-1.5"
+                style={{ borderColor: accent ?? INK, borderLeftWidth: accent ? 3 : 1, background: CARD }}
               >
                 <button
                   type="button"
                   onClick={() => onOpen(row.id)}
-                  className="block w-full rounded-t-sm px-3 pb-1 pt-2 pr-9 text-left transition-colors active:bg-[#EDE4D2] motion-reduce:transition-none"
+                  className="block w-full rounded-t-sm pb-1 text-left transition-colors active:bg-[#EDE4D2] motion-reduce:transition-none"
                   style={{ color: INK }}
                   aria-label={
                     en
@@ -200,38 +215,41 @@ export function MobileTodayCards({
                       : `사건 파일 열기: ${row.title}. 왜 이 상태인가요? ${hint}`
                   }
                 >
-                  <span className="flex items-center gap-1.5">
+                  {photo ? <MobileCardPhoto photo={photo} en={en} ratio="wide" /> : null}
+                  <span className={`block px-3 ${photo ? "pt-2" : "pt-2 pr-9"}`}>
+                    <span className="flex items-center gap-1.5">
+                      <MobileVerdictBadge
+                        verdict={row.verdict}
+                        count={row.sourceCount}
+                        en={en}
+                        place="today"
+                      />
+                      {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
+                      <span className="min-w-0 truncate text-micro" style={{ color: MUTED }}>
+                        {row.place}
+                      </span>
+                      <span className="ml-auto shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
+                        {index + 1}/{rows.length}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block line-clamp-2 text-caption font-bold leading-snug">
+                      {row.title}
+                    </span>
+                    {row.summary ? (
+                      <span className="mt-1 block line-clamp-2 text-micro leading-relaxed" style={{ color: BODY }}>
+                        {row.summary}
+                      </span>
+                    ) : null}
                     <span
-                      className="inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-micro font-semibold"
-                      style={{ background: style.bg, color: style.fg }}
+                      className="mt-1 block text-micro leading-relaxed"
+                      style={{ color: MUTED }}
+                      data-mobile-today-hint={row.id}
                     >
-                      {flashVerdictLabel(row.verdict, en ? "en" : "ko")}
-                      {row.verdict === "nodata" ? "" : ` · ${row.sourceCount}`}
+                      <span className="font-semibold" style={{ color: WARM }}>
+                        {en ? "Why this status? " : "왜 이 상태인가요? "}
+                      </span>
+                      {hint}
                     </span>
-                    <span className="min-w-0 truncate text-micro" style={{ color: MUTED }}>
-                      {row.place}
-                    </span>
-                    <span className="ml-auto shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
-                      {index + 1}/{rows.length}
-                    </span>
-                  </span>
-                  <span className="mt-1.5 block line-clamp-2 text-caption font-bold leading-snug">
-                    {row.title}
-                  </span>
-                  {row.summary ? (
-                    <span className="mt-1 block line-clamp-2 text-micro leading-relaxed" style={{ color: BODY }}>
-                      {row.summary}
-                    </span>
-                  ) : null}
-                  <span
-                    className="mt-1 block text-micro leading-relaxed"
-                    style={{ color: MUTED }}
-                    data-mobile-today-hint={row.id}
-                  >
-                    <span className="font-semibold" style={{ color: WARM }}>
-                      {en ? "Why this status? " : "왜 이 상태인가요? "}
-                    </span>
-                    {hint}
                   </span>
                 </button>
                 <p
@@ -265,7 +283,7 @@ export function MobileTodayCards({
                 className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-sm border text-caption"
                 style={{
                   borderColor: watched ? INK : RULE,
-                  background: watched ? INK : "transparent",
+                  background: watched ? INK : "rgba(245,239,228,0.94)",
                   color: watched ? PAPER : MUTED,
                 }}
               >
