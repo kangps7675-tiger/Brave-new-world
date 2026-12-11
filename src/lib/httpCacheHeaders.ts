@@ -49,9 +49,8 @@ export const CDN_CACHE = {
   worldStats: { sMaxAge: 600, swr: 1800 } satisfies PublicCacheOpts,
   /** 정적 레이어 JSON 파생 */
   staticLayer: { sMaxAge: 300, swr: 900 } satisfies PublicCacheOpts,
-  /** briefing / daily-prompt */
+  /** briefing */
   briefing: { sMaxAge: 60, swr: 180 } satisfies PublicCacheOpts,
-  dailyPrompt: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
   /** 진행형 분쟁 — 일일 갱신, CDN 짧게 */
   livingConflict: { sMaxAge: 120, swr: 600 } satisfies PublicCacheOpts,
   carriers: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,

@@ -1047,29 +1047,6 @@ export async function upsertDailyRanks(db: D1Database): Promise<{
     updatedAt,
   );
 
-  // 전일(어제) 타깃 예측 정산 — 어제 TOP1 / 긴장도 방향
-  try {
-    const { settlePredictions } = await import("./dailyPredictions");
-    await settlePredictions(db, prevDate);
-    await settlePredictions(db, rankDate);
-  } catch (error) {
-    console.warn(
-      "[ingest] prediction settle skipped:",
-      error instanceof Error ? error.message : error,
-    );
-  }
-
-  // 내일 UP/DOWN 문제 출제 (오늘 점수 = baseline)
-  try {
-    const { upsertTomorrowPrompt } = await import("./dailyPrompts");
-    await upsertTomorrowPrompt(db, { rankDate });
-  } catch (error) {
-    console.warn(
-      "[ingest] daily prompt skipped:",
-      error instanceof Error ? error.message : error,
-    );
-  }
-
   return {
     rankDate,
     theaterCount: theaterResult.count,

@@ -20,7 +20,6 @@ import { MobileMarketDesk } from "@/components/mobile/MobileMarketDesk";
 import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMoreTab";
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
-import { MobilePredictCard } from "@/components/mobile/MobilePredictCard";
 import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
@@ -252,7 +251,6 @@ export function MobileHomeView({
                 →
               </span>
             </button>
-            <MobilePredictCard en={en} />
             {eventFeed ??
               (loading ? (
                 <div className="px-3 pt-2.5">

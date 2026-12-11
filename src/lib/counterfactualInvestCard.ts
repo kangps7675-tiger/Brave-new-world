@@ -1,5 +1,5 @@
 /**
- * "그때 샀으면 얼마 벌었을까" 공유 카드 — tensionStreakCard와 같은 720×420 포맷.
+ * "그때 샀으면 얼마 벌었을까" 공유 카드 (720×420 포맷).
  * 데이터는 /api/stock-tickers/reaction 이 이미 계산해 둔 changePercentSinceEvent 그대로 재사용.
  */
 
