@@ -162,14 +162,14 @@ function toCase(r: UkmtoRow): StrikeCase | null {
   return {
     id: r.id,
     source: "ukmto",
-    typeName: r.incidentTypeName,
+    typeName: r.incidentTypeName.trim(),
     occurredAt: new Date(Date.parse(occurredAt)).toISOString(),
     lat: r.lat,
     lng: r.lng,
     place: r.place,
     region: r.region,
     reportedVesselName: r.vesselName || extractShipName(r.detail),
-    reportedVesselType: r.vesselType,
+    reportedVesselType: r.vesselType?.trim() || null,
     detail: r.detail,
   };
 }

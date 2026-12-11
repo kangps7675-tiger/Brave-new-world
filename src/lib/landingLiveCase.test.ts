@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { HeroBreakingItem, NewsStreamPayload } from "@/lib/news/types";
 import {
   coreLine,
+  distinctLine,
   exampleLandingCase,
   formatCaseTime,
   kstDateKey,
@@ -215,13 +216,31 @@ describe("stripMarkup / coreLine", () => {
 describe("formatCaseTime / kstDateKey", () => {
   it("한국 시간으로 적는다", () => {
     // 2026-12-07 16:40 UTC = 2026-12-08 01:40 KST
-    expect(formatCaseTime(Date.parse("2026-12-07T16:40:00.000Z"), "ko")).toBe("12월 8일 01:40");
-    expect(formatCaseTime(Date.parse("2026-12-07T16:40:00.000Z"), "en")).toBe("Dec 8, 01:40");
+    expect(formatCaseTime(Date.parse("2026-12-07T16:40:00.000Z"), "ko")).toBe("12월 8일 01:40 KST");
+    expect(formatCaseTime(Date.parse("2026-12-07T16:40:00.000Z"), "en")).toBe("Dec 8, 01:40 KST");
   });
 
   it("자정은 24시가 아니라 00시로 적는다", () => {
     // 2026-12-07 15:00 UTC = 2026-12-08 00:00 KST
-    expect(formatCaseTime(Date.parse("2026-12-07T15:00:00.000Z"), "ko")).toBe("12월 8일 00:00");
+    expect(formatCaseTime(Date.parse("2026-12-07T15:00:00.000Z"), "ko")).toBe("12월 8일 00:00 KST");
     expect(kstDateKey(Date.parse("2026-12-07T15:00:00.000Z"))).toBe("2026-12-08");
+  });
+});
+
+describe("distinctLine", () => {
+  it("제목 + 매체 이름뿐인 요약은 버린다", () => {
+    const title = "Car bomb kills three senior Ukrainian military figures in Kyiv";
+    expect(distinctLine(title, `${title} BBC`, ["BBC"])).toBeNull();
+    expect(distinctLine(title, title, [])).toBeNull();
+  });
+
+  it("제목에 없는 내용이 있으면 남긴다", () => {
+    const title = "호르무즈 인근 유조선 피격";
+    const line = "영국 해사무역기구는 승무원이 모두 무사하다고 밝혔다.";
+    expect(distinctLine(title, line, ["UKMTO"])).toBe(line);
+  });
+
+  it("빈 요약은 null", () => {
+    expect(distinctLine("제목", null)).toBeNull();
   });
 });

@@ -106,7 +106,11 @@ export function LandingCaseCardView({
             ? pick(lang, "실제 사건 아님", "Not a real event")
             : card.verdict === "nodata"
               ? pick(lang, "독립 보도 없음", "No independent report")
-              : pick(lang, `독립 매체 ${card.independentCount}곳`, `${card.independentCount} independent outlets`)}
+              : pick(
+                  lang,
+                  `독립 매체 ${card.independentCount}곳`,
+                  `${card.independentCount} independent outlet${card.independentCount === 1 ? "" : "s"}`,
+                )}
         </span>
         <span className={`ml-auto text-caption font-semibold text-[#f5c451] ${MONO}`}>
           {isExample
@@ -117,6 +121,9 @@ export function LandingCaseCardView({
         </span>
       </div>
 
+      {card.titleUntranslated ? (
+        <p className={`mb-0 mt-3 text-caption ${MUTED}`}>영문 원문 제목 · 번역 전</p>
+      ) : null}
       <h2 className="mb-0 mt-3 line-clamp-3 text-[19px] font-bold leading-snug tracking-[-0.01em] text-white sm:text-[22px]">
         {card.title}
       </h2>

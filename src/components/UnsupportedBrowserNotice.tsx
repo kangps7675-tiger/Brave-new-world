@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import type { WebglSupport } from "@/lib/webglSupport";
 import { zc } from "@/lib/uiStack";
+import { formatCaseTime } from "@/lib/landingLiveCase";
+import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
 
 /**
  * WebGL2 미지원 안내 (P0-1).
@@ -21,7 +23,46 @@ type Props = {
   support: WebglSupport;
 };
 
-type Brief = { title: string; source: string; at: string };
+type Brief = { title: string; source: string; at: string | null; verdict: FlashVerdict | null };
+
+type RawBrief = {
+  title?: string;
+  titleKo?: string;
+  source?: string;
+  pubDate?: string;
+  verdict?: { verdict?: string } | null;
+};
+
+const VERDICTS: FlashVerdict[] = ["confirmed", "likely", "nodata"];
+
+/**
+ * 속보 행을 글 브리핑 줄로 바꾼다. 같은 제목(재송고·다른 판)은 한 줄만 두고,
+ * 시각은 원문 RSS 문자열(시간대가 제각각) 대신 한국 시간 한 가지로 적는다. 최근 것이 먼저.
+ */
+export function toBriefRows(rows: RawBrief[], lang: "ko" | "en", limit = 6): Brief[] {
+  const seen = new Set<string>();
+  const out: (Brief & { ms: number })[] = [];
+  for (const it of rows) {
+    const title = ((lang === "ko" && it.titleKo) || it.title || "").trim();
+    if (!title) continue;
+    const key = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ms = it.pubDate ? Date.parse(it.pubDate) : NaN;
+    const v = it.verdict?.verdict;
+    out.push({
+      title,
+      source: (it.source ?? "").trim(),
+      at: Number.isFinite(ms) ? formatCaseTime(ms, lang) : null,
+      verdict: VERDICTS.includes(v as FlashVerdict) ? (v as FlashVerdict) : null,
+      ms: Number.isFinite(ms) ? ms : -Infinity,
+    });
+  }
+  return out
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, limit)
+    .map((b) => ({ title: b.title, source: b.source, at: b.at, verdict: b.verdict }));
+}
 
 function detectLang(): "ko" | "en" {
   if (typeof navigator === "undefined") return "ko";
@@ -89,21 +130,12 @@ export function UnsupportedBrowserNotice({ support }: Props) {
         if (!res.ok) throw new Error(String(res.status));
         // NewsStreamPayload — hero + verified. 구조 변경에 대비해 전부 optional 취급.
         const json = (await res.json()) as {
-          hero?: { title?: string; source?: string; pubDate?: string } | null;
-          verified?: Array<{ title?: string; source?: string; pubDate?: string }>;
+          hero?: RawBrief | null;
+          verified?: RawBrief[];
         };
         if (cancelled) return;
         const rows = [...(json.hero ? [json.hero] : []), ...(json.verified ?? [])];
-        setBriefs(
-          rows
-            .slice(0, 6)
-            .map((it) => ({
-              title: it.title ?? "",
-              source: it.source ?? "",
-              at: it.pubDate ?? "",
-            }))
-            .filter((b) => b.title),
-        );
+        setBriefs(toBriefRows(rows, briefLang));
       } catch {
         if (!cancelled) setBriefFailed(true);
       }
@@ -180,7 +212,9 @@ export function UnsupportedBrowserNotice({ support }: Props) {
                 <li key={`${b.title}-${i}`} className="border-l-2 border-sky-500/40 pl-3">
                   <p className="text-sm leading-snug text-slate-100">{b.title}</p>
                   <p className="mt-1 text-meta text-slate-500">
-                    {[b.source, b.at].filter(Boolean).join(" · ")}
+                    {[b.verdict ? flashVerdictLabel(b.verdict, lang) : null, b.source, b.at]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </li>
               ))}

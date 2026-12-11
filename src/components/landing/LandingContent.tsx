@@ -5,16 +5,13 @@ import { useEffect, type ReactNode } from "react";
 import { CrossCheckDemo } from "@/components/landing/CrossCheckDemo";
 import { LandingGlobe } from "@/components/landing/LandingGlobe";
 import {
-  CountUp,
-  DecodeText,
   FaqItem,
   HeroBackdrop,
-  LiveTicker,
   Reveal,
   SectionDots,
   TiltCard,
 } from "@/components/landing/LandingMotion";
-import { Grain, Magnetic, MegaMarquee, StraitRail } from "@/components/landing/LandingHip";
+import { Grain, Magnetic, StraitRail } from "@/components/landing/LandingHip";
 import { LandingFrontPage } from "@/components/landing/LandingFrontPage";
 import { LandingLiveCaseCard } from "@/components/landing/LandingLiveCaseCard";
 import { ExtraEdition } from "@/components/landing/LandingExtra";
@@ -180,17 +177,9 @@ export function LandingContent({
         <div className={`${WRAP} relative flex flex-wrap items-center gap-x-12 gap-y-10 pb-16 pt-10 sm:pb-20 sm:pt-14`}>
         <div className="min-w-0 flex-[1.1_1_480px]">
           <p className={EYEBROW}>{copy.heroEyebrow}</p>
-          <h1 className="mb-0 mt-5 uppercase text-[clamp(38px,4.6vw,64px)] font-bold leading-[1.14] tracking-[-0.035em] text-white">
-            <DecodeText key={`${lang}-1`} text={copy.heroLine1} />
-            <br className="hidden sm:block" />{" "}
-            {/* 글리치 겹(::before·::after)은 같은 문장을 두 번 더 그리는 장식이라 화면 읽기 도구에서 숨기고,
-                문장은 아래 한 겹만 남긴다. 그러지 않으면 같은 제목이 세 번 읽힌다. */}
-            <span className="relative inline-block">
-              <span aria-hidden="true" className="landing-glitch is-live text-[#f5c451]" data-text={copy.heroLine2}>
-                <DecodeText key={`${lang}-2`} text={copy.heroLine2} delay={350} />
-              </span>
-              <span className="landing-sr-only">{copy.heroLine2}</span>
-            </span>
+          <h1 className="mb-0 mt-5 text-[clamp(38px,4.6vw,64px)] font-bold leading-[1.14] tracking-[-0.035em] text-white">
+            {copy.heroLine1}
+            <br className="hidden sm:block" /> <span className="text-[#f5c451]">{copy.heroLine2}</span>
           </h1>
           <p className={`mt-6 max-w-[560px] text-[19px] leading-[1.75] ${MUTED}`}>
             {copy.heroBody}
@@ -232,22 +221,18 @@ export function LandingContent({
         </div>
       </section>
 
-      <LiveTicker />
-
       {/* STATS — 숫자로 보는 범위 */}
       <section className={`${WRAP} grid gap-px py-14 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]`}>
         {copy.stats.map((x) => (
           <div key={x.label} className="px-2 py-4 sm:px-6">
             <div className="text-[clamp(40px,4.4vw,58px)] font-bold leading-none tracking-[-0.03em] text-white">
-              <CountUp to={x.n} />
+              <span className="tabular-nums">{x.n}</span>
               <span className="ml-1 text-[0.45em] font-semibold text-[#f5c451]">{x.s}</span>
             </div>
             <div className={`mt-2 text-[15px] ${MUTED}`}>{x.label}</div>
           </div>
         ))}
       </section>
-
-      <MegaMarquee />
 
       {/* ASK — 경보 하나에 질문 넷 */}
       <section id="ask" className="border-y border-white/10 bg-[#081019]">
@@ -548,8 +533,6 @@ export function LandingContent({
           </div>
         </div>
       </section>
-
-      <MegaMarquee reverse />
 
       {/* CTA — 지도·양피지 사건 파일의 `브리핑 메일 받기` 링크가 이 앵커로 온다 */}
       <span id="email-signup" aria-hidden className="block h-0 scroll-mt-24" />
