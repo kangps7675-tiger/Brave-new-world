@@ -13,27 +13,27 @@ import {
 } from "@/lib/land/landMilitaryActivity";
 
 function item(over: Partial<LandActivityItem> & { id: string }): LandActivityItem {
-  return {
+  const base: LandActivityItem = {
     id: over.id,
-    title: over.title ?? "Ground report",
-    titleKo: over.titleKo ?? null,
+    title: "Ground report",
+    titleKo: null,
     summary: null,
     url: null,
     publisher: null,
-    publishedAt: over.publishedAt ?? "2026-12-10T09:00:00.000Z",
-    lat: over.lat ?? null,
-    lng: over.lng ?? null,
+    publishedAt: "2026-12-10T09:00:00.000Z",
+    lat: null,
+    lng: null,
     placeLabel: null,
-    precision: over.precision ?? "coordinate",
-    continent: over.continent ?? "europe",
-    countryIso3: over.countryIso3 ?? "UKR",
-    countryName: over.countryName ?? { ko: "우크라이나", en: "Ukraine" },
-    group: over.group ?? "ukraine",
-    kind: over.kind ?? "strike",
-    source: over.source ?? "gdelt",
+    precision: "coordinate",
+    continent: "europe",
+    countryIso3: "UKR",
+    countryName: { ko: "우크라이나", en: "Ukraine" },
+    group: "ukraine",
+    kind: "strike",
+    source: "gdelt",
     evidence: null,
-    ...over,
   };
+  return { ...base, ...over };
 }
 
 const COORD: LandPrecision = "coordinate";
