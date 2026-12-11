@@ -22,6 +22,8 @@ type Props = {
   entries: RightDockEntry[];
   /** 폰: 화면 아래에서 올라오는 띠 */
   compact?: boolean;
+  /** 열린 칸이 바뀔 때 알린다 — 칸 내용이 필요한 시점에만 자료를 받게 하려는 용도 */
+  onActiveChange?: (id: string | null) => void;
 };
 
 /**
@@ -33,7 +35,7 @@ type Props = {
  * 칸의 내용은 한 번만 만들어 두고 자리만 옮기므로, 크게 키워도 불러 둔 자료와
  * 고른 달·탭이 그대로 남는다.
  */
-export function RightDock({ lang, entries, compact = false }: Props) {
+export function RightDock({ lang, entries, compact = false, onActiveChange }: Props) {
   const en = lang === "en";
   const [openId, setOpenId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -71,8 +73,10 @@ export function RightDock({ lang, entries, compact = false }: Props) {
     if (id === openId) {
       setOpenId(null);
       setExpanded(false);
+      onActiveChange?.(null);
     } else {
       setOpenId(id);
+      onActiveChange?.(id);
     }
   };
 

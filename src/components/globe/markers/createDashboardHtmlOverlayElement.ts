@@ -49,6 +49,7 @@ import {
 import { createReconSatelliteBadge } from "@/lib/reconSatelliteMarkers";
 import { createReefWatchFeatureMarkerElement, createReefWatchTrafficMarkerElement } from "@/lib/reefWatchMarkers";
 import { createShipMovementPinElement, trailGroupKey } from "@/lib/shipMovements/globeOverlay";
+import { createNavalActivityPinElement } from "@/lib/maritime/navalActivityMarkers";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import { createUkraineGdeltNeonBadge } from "@/lib/ukraineGdeltNeonMarker";
 import { createUkraineSettlementLabelElement } from "@/lib/ukraineSettlementLabels";
@@ -609,6 +610,17 @@ export function createDashboardHtmlOverlayElement(
       },
       item.navyCode,
       item.locationStatus,
+    );
+  }
+  if (item.displayKind === "naval-activity-html") {
+    return createNavalActivityPinElement(
+      item.label,
+      item.color,
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.flyTo(item.lat, item.lng, 1.0);
+      },
+      item.kind === "hazardous-operations" || item.kind === "carrier-deployment",
     );
   }
   if (item.displayKind === "friction-stage") {
