@@ -37,7 +37,7 @@ type Record_ = {
 
 type Store = Record<string, Record_>;
 
-const VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "nodata"];
+const VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "solo", "nodata"];
 
 function isVerdict(v: unknown): v is FlashVerdict {
   return typeof v === "string" && (VERDICTS as readonly string[]).includes(v);

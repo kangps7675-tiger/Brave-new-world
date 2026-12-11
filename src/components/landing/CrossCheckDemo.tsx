@@ -38,7 +38,7 @@ const STEPS: Step[] = [
   },
   {
     t: ["내가 먼저 판정해 봅니다", "Judge it yourself first"],
-    d: ["‘확인·유력·자료 없음’ 중에서 근거만 보고 직접 고릅니다.", "Pick confirmed, likely, or no data, from the evidence alone."],
+    d: ["‘확인·유력·단독 보도·자료 없음’ 중에서 근거만 보고 직접 고릅니다.", "Pick confirmed, likely, single report, or no data, from the evidence alone."],
     soon: true,
   },
   {

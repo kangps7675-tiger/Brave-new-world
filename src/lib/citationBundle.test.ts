@@ -38,7 +38,7 @@ describe("citationBundle", () => {
     expect(text).toContain("1. Reuters — 러시아 미사일이 키이우 발전소를 때렸다 (2026-12-07 03:58 UTC)");
     expect(text).toContain("   https://www.reuters.com/world/a");
     expect(text).toContain("2. AP — 키이우에서 폭발음");
-    expect(text).toContain("독립 매체 수를 센 것이며");
+    expect(text).toContain("몇 곳 보도했는지를 센 것이며");
   });
 
   it("플레인 텍스트는 마크다운 표기를 남기지 않는다", () => {

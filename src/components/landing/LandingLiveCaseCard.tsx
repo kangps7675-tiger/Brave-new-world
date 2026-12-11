@@ -24,7 +24,7 @@ import {
  * 폰 390px에서도 첫 스크롤 안에 제목과 확인 상태가 함께 들어오는 자리에 둔다.
  *
  * ── 무엇을 보여 주나 ──────────────────────────────────────────────
- * `/api/news-stream`의 속보 중 판정(확인·유력·자료 없음)이 붙은 한 건.
+ * `/api/news-stream`의 속보 중 판정(확인·유력·단독 보도·자료 없음)이 붙은 한 건.
  * 고르는 규칙은 `@/lib/landingLiveCase`에 있고, 여기서는 그리기만 한다.
  * 아직 못 받았거나 쓸 사건이 없으면 같은 자리에 예시를 그리되 「예시」라고 적는다.
  *
@@ -41,6 +41,7 @@ const MONO = "font-[family-name:var(--font-jetbrains-mono)]";
 const VERDICT_CHIP: Record<LandingCaseCardData["verdict"], string> = {
   confirmed: "bg-[#1F4630] text-[#F2EFE6]",
   likely: "bg-[#8A5A12] text-[#FBF3E2]",
+  solo: "bg-[#5E4E3A] text-[#F2EFE6]",
   nodata: "bg-[#4b463d] text-[#F2EFE6]",
 };
 

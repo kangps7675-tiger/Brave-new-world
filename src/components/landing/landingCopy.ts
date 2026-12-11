@@ -54,7 +54,7 @@ export function landingCopy(lang: LabelLanguage) {
     threatEyebrow: t("지금 확인할 수 있는 것", "What the desk can check right now"),
     threatTitle: t("상선 피격, 위성 열원, 공식 관보를 한 화면에서 봅니다.", "Ship attacks, satellite heat, and official documents, side by side."),
     stats: [
-      { n: 3, s: t("가지", "labels"), label: t("소식마다 붙는 확인 상태(확인·유력·자료 없음)", "Status on every alert (confirmed, likely, no data)") },
+      { n: 4, s: t("가지", "labels"), label: t("소식마다 붙는 확인 상태(확인·유력·단독 보도·자료 없음)", "Status on every alert (confirmed, likely, single report, no data)") },
       { n: 8, s: t("종", "sources"), label: t("서로 맞춰 보는 공개 출처", "Public sources checked against each other") },
       { n: 6, s: t("시간", "hours"), label: t("마다 새로 고르는 사진 뉴스", "Between each photo-news pick") },
       { n: 9, s: t("개", "tools"), label: t("핵심 화면 밖 상세 기능", "Tools beyond the main screen") },

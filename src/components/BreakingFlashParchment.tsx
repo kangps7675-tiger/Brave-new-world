@@ -16,9 +16,10 @@ import {
 } from "@/lib/news/flashVerdict";
 
 const VERDICT_CHIP: Record<FlashVerdict, string> = {
-  // 결(FLASH_VERDICT_TONE)을 따른다 — 확인 초록 · 유력 호박 · 자료 없음 돌색
+  // 결(FLASH_VERDICT_TONE)을 따른다 — 확인 초록 · 유력 호박 · 단독 보도 옅은 갈색 · 자료 없음 돌색
   confirmed: "border-emerald-800/50 bg-emerald-700/10 text-emerald-950",
   likely: "border-amber-800/50 bg-amber-700/10 text-amber-950",
+  solo: "border-stone-600/50 bg-stone-500/10 text-stone-800",
   nodata: "border-stone-700/50 bg-stone-600/10 text-stone-900",
 };
 

@@ -40,7 +40,7 @@ export type WatchChange = {
   now: WatchSnapshot;
 };
 
-const VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "nodata"];
+const VERDICTS: readonly FlashVerdict[] = ["confirmed", "likely", "solo", "nodata"];
 
 function isVerdict(value: unknown): value is FlashVerdict {
   return typeof value === "string" && (VERDICTS as readonly string[]).includes(value);

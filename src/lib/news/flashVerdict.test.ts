@@ -68,6 +68,30 @@ describe("computeFlashVerdict", () => {
     expect(v.partyOnly).toBe(true);
   });
 
+  it("1등급이 아닌 매체 한 곳뿐이면 단독 보도", () => {
+    const v = computeFlashVerdict([item("Al Jazeera", 2)]);
+    expect(v.verdict).toBe("solo");
+    expect(v.independentCount).toBe(1);
+  });
+
+  it("단독 보도에 1등급 매체가 붙으면 확인으로 오른다", () => {
+    expect(computeFlashVerdict([item("Middle East Eye", 2)]).verdict).toBe("solo");
+    expect(computeFlashVerdict([item("Middle East Eye", 2), item("Reuters", 1)]).verdict).toBe("confirmed");
+  });
+
+  it("1등급 한 곳이 혼자 보도해도 단독 보도가 아니라 유력", () => {
+    expect(computeFlashVerdict([item("Reuters", 1)]).verdict).toBe("likely");
+    expect(computeFlashVerdict([item("Al Jazeera", 2)]).verdict).not.toBe(
+      computeFlashVerdict([item("Reuters", 1)]).verdict,
+    );
+  });
+
+  it("단독 보도 + 국영 발표는 그대로 단독 보도 (국영은 받쳐 주지 않는다)", () => {
+    const v = computeFlashVerdict([item("Al Jazeera", 2), item("TASS", 3)]);
+    expect(v.verdict).toBe("solo");
+    expect(v.partyOnly).toBe(true);
+  });
+
   it("빈 목록은 자료 없음", () => {
     expect(computeFlashVerdict([]).verdict).toBe("nodata");
   });
@@ -167,39 +191,44 @@ describe("라벨·근거", () => {
   it("영어 이름도 한 벌만 쓴다 — 자료 없음은 No data", () => {
     expect(flashVerdictLabel("confirmed", "en")).toBe("Confirmed");
     expect(flashVerdictLabel("likely", "en")).toBe("Likely");
+    expect(flashVerdictLabel("solo", "en")).toBe("Single report");
+    expect(flashVerdictLabel("solo", "ko")).toBe("단독 보도");
     expect(flashVerdictLabel("nodata", "en")).toBe("No data");
   });
 });
 
 describe("범례·툴팁", () => {
-  it("세 칸을 언제나 확인 → 유력 → 자료 없음 순서로 돌려준다", () => {
-    expect(FLASH_VERDICTS).toEqual(["confirmed", "likely", "nodata"]);
+  it("네 칸을 언제나 확인 → 유력 → 단독 보도 → 자료 없음 순서로 돌려준다", () => {
+    expect(FLASH_VERDICTS).toEqual(["confirmed", "likely", "solo", "nodata"]);
     const legend = flashVerdictLegend("ko");
-    expect(legend.map((t) => t.label)).toEqual(["확인", "유력", "자료 없음"]);
-    expect(legend.map((t) => t.verdict)).toEqual(["confirmed", "likely", "nodata"]);
+    expect(legend.map((t) => t.label)).toEqual(["확인", "유력", "단독 보도", "자료 없음"]);
+    expect(legend.map((t) => t.verdict)).toEqual(["confirmed", "likely", "solo", "nodata"]);
   });
 
   it("한 줄 뜻은 독립 매체를 몇 곳 셌는지로 말한다", () => {
     expect(flashVerdictHint("confirmed", "ko")).toContain("2곳 이상");
-    expect(flashVerdictHint("likely", "ko")).toContain("1곳");
+    expect(flashVerdictHint("likely", "ko")).toContain("1등급 매체 1곳");
+    expect(flashVerdictHint("solo", "ko")).toContain("유력으로 올라갑니다");
     expect(flashVerdictHint("nodata", "ko")).toContain("독립 보도가 없습니다");
     expect(flashVerdictHint("confirmed", "en")).toContain("Two or more independent outlets");
   });
 
-  it("범례의 짧은 규칙은 세 칸을 한눈에 가른다", () => {
+  it("범례의 짧은 규칙은 네 칸을 한눈에 가른다", () => {
     expect(flashVerdictRule("confirmed", "ko")).toBe("독립 2곳 이상(1등급 포함)");
-    expect(flashVerdictRule("likely", "ko")).toBe("독립 1곳");
+    expect(flashVerdictRule("likely", "ko")).toBe("1등급 1곳 또는 독립 2곳 이상");
+    expect(flashVerdictRule("solo", "ko")).toBe("1등급 아닌 1곳");
     expect(flashVerdictRule("nodata", "ko")).toBe("독립 보도 없음");
     expect(flashVerdictLegend("ko").map((t) => t.rule)).toEqual([
       "독립 2곳 이상(1등급 포함)",
-      "독립 1곳",
+      "1등급 1곳 또는 독립 2곳 이상",
+      "1등급 아닌 1곳",
       "독립 보도 없음",
     ]);
   });
 
-  it("결(색)은 확인 초록 · 유력 호박 · 자료 없음 회색으로 고정한다", () => {
-    expect(FLASH_VERDICT_TONE).toEqual({ confirmed: "ok", likely: "warn", nodata: "muted" });
-    expect(Object.keys(FLASH_VERDICT_INK)).toEqual(["confirmed", "likely", "nodata"]);
+  it("결(색)은 확인 초록 · 유력 호박 · 단독 보도 갈색 · 자료 없음 회색으로 고정한다", () => {
+    expect(FLASH_VERDICT_TONE).toEqual({ confirmed: "ok", likely: "warn", solo: "solo", nodata: "muted" });
+    expect(Object.keys(FLASH_VERDICT_INK)).toEqual(["confirmed", "likely", "solo", "nodata"]);
   });
 
   it("배지 툴팁은 이름·뜻·지금 근거를 한 줄에 담는다", () => {

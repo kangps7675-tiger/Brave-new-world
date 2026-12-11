@@ -73,11 +73,11 @@ describe("filterMobileFeedRows / mobileFeedCounts", () => {
   });
 
   it("칩 숫자는 거르기 전 목록을 센다", () => {
-    expect(mobileFeedCounts(rows)).toEqual({ all: 4, confirmed: 2, likely: 1, nodata: 1 });
+    expect(mobileFeedCounts(rows)).toEqual({ all: 4, confirmed: 2, likely: 1, solo: 0, nodata: 1 });
   });
 
-  it("필터 칸 순서는 전체·확인·유력·자료 없음", () => {
-    expect(MOBILE_FEED_FILTERS).toEqual(["all", "confirmed", "likely", "nodata"]);
+  it("필터 칸 순서는 전체·확인·유력·단독 보도·자료 없음", () => {
+    expect(MOBILE_FEED_FILTERS).toEqual(["all", "confirmed", "likely", "solo", "nodata"]);
   });
 });
 

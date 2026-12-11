@@ -6,7 +6,7 @@
  * 옮겨 적으면 ① 시각이 빠지고 ② 판정이 「확인됨」처럼 사실 판정으로 바뀌고
  * ③ 출처가 사라진다. 그래서 문장을 사람이 쓰지 않고 이 함수가 만든다.
  *
- * 판정 표기는 `flashVerdict`의 세 칸(확인·유력·자료 없음)을 그대로 쓴다 —
+ * 판정 표기는 `flashVerdict`의 네 칸(확인·유력·단독 보도·자료 없음)을 그대로 쓴다 —
  * 여기서 새 말을 만들지 않는다.
  */
 
@@ -45,15 +45,16 @@ export type CitationLang = "ko" | "en";
 const VERDICT_LABEL: Record<FlashVerdict, { ko: string; en: string }> = {
   confirmed: { ko: "확인", en: "Confirmed" },
   likely: { ko: "유력", en: "Likely" },
+  solo: { ko: "단독 보도", en: "Single report" },
   nodata: { ko: "자료 없음", en: "No data" },
 };
 
 const NOTE: Record<CitationLang, string> = {
-  ko: "확인·유력·자료 없음은 보도한 독립 매체 수를 센 것이며, 사실 여부를 가린 판정이 아닙니다.",
-  en: "Confirmed / Likely / No data counts independent outlets that reported it. It does not rule on whether it is true.",
+  ko: "확인·유력·단독 보도·자료 없음은 어느 급의 독립 매체가 몇 곳 보도했는지를 센 것이며, 사실 여부를 가린 판정이 아닙니다.",
+  en: "Confirmed / Likely / Single report / No data counts which independent outlets reported it. It does not rule on whether it is true.",
 };
 
-/** 판정 이름 — 다른 화면과 같은 세 말만 쓴다 */
+/** 판정 이름 — 다른 화면과 같은 네 말만 쓴다 */
 export function citationVerdictLabel(verdict: FlashVerdict, lang: CitationLang = "ko"): string {
   return VERDICT_LABEL[verdict][lang];
 }

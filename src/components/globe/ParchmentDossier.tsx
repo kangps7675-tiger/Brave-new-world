@@ -731,7 +731,7 @@ export function ParchmentDossier({
           : "사건 파일";
   const shownPhoto = ownPhotos[Math.min(photoIdx, Math.max(0, ownPhotos.length - 1))];
   const verdictStatus: DossierStatus =
-    verdict.info.verdict === "confirmed" ? "confirmed" : verdict.info.verdict === "likely" ? "likely" : "nodata";
+    verdict.info.verdict === "confirmed" ? "confirmed" : verdict.info.verdict === "likely" || verdict.info.verdict === "solo" ? "likely" : "nodata";
   const placeLine = item.place && !/^[a-z-]+$/.test(item.place) ? item.place : "";
 
   return (
