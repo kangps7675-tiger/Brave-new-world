@@ -314,7 +314,6 @@ import {
 } from "@/lib/battlefieldPresets";
 import {
   markHotTheaterSessionApplied,
-  type HotTheaterFocus,
 } from "@/lib/hotTheaterLayers";
 
 import {
@@ -540,7 +539,6 @@ import {
   buildOverlayHostBreakingEscalationProps,
   buildOverlayHostExerciseProps,
   buildOverlayHostPerimeterProps,
-  buildOverlayHostUltraLiteProps,
   buildOverlayHostObserveFeedProps,
   buildOverlayHostChromeActionsProps,
 } from "@/components/globe/overlayHostPropGroups";
@@ -852,9 +850,6 @@ export function GlobeDashboard({
   /** 강등 칩을 닫았거나 불필요 — 등불보다 우선 */
   const [, setClearanceChipSettled] = useState(false);
   const livePrefsBeforeHistoryRef = useRef<Partial<Record<string, boolean>> | null>(null);
-  const [showTourInvite, setShowTourInvite] = useState(false);
-  /** 전역 입장 후 — 핫 지역 이동 선택창 (수락 시에만 fly) */
-  const [hotTheaterOffer, setHotTheaterOffer] = useState<HotTheaterFocus | null>(null);
   const [showSceneMissionPicker, setShowSceneMissionPicker] = useState(false);
   const [sceneMissionActive, setSceneMissionActive] = useState(false);
   const quietOverviewAppliedRef = useRef(false);
@@ -933,11 +928,9 @@ export function GlobeDashboard({
     }
   }, [viewerMode]);
 
-  const [showViewerIntro, setShowViewerIntro] = useState(false);
   const [showFeatureGuide, setShowFeatureGuide] = useState(false);
   const [showControlsGuide, setShowControlsGuide] = useState(false);
   const [askLayersOpen, setAskLayersOpen] = useState(false);
-  const [showQuickStart, setShowQuickStart] = useState(false);
   const [showSourcesPanel, setShowSourcesPanel] = useState(false);
   const [showDataSourceParchment, setShowDataSourceParchment] = useState(false);
   const [showTrustPanel, setShowTrustPanel] = useState(false);
@@ -5423,7 +5416,8 @@ export function GlobeDashboard({
     onHotTheaterAutoConsumed: () => undefined,
   });
 
-  const ultraLiteAutoOffer = useUltraLiteAutoOffer(
+  /** 느린 기기면 Ultra-Lite를 조용히 켠다. 알림 배너는 없다. */
+  useUltraLiteAutoOffer(
     /** 측정 가능 상태 + 첫 90초가 끝났을 때만 */
     screen.canMeasurePerf && firstImpression.onboardingReady,
     handleUltraLiteToggle,
@@ -5746,7 +5740,6 @@ export function GlobeDashboard({
     showFirstVisitTour,
     showAirRaidCoach,
     setShowAirRaidCoach,
-    hotTheaterOffer,
     setShowSceneMissionPicker,
     setSceneMissionActive,
     quietOverviewAppliedRef,
@@ -5756,9 +5749,7 @@ export function GlobeDashboard({
     battlefieldSoftZoneRef,
     battlefieldManualUntilRef,
     unpinUserLayers,
-    setShowViewerIntro,
     setAskLayersOpen,
-    setShowQuickStart,
     setShowDisputeLegendPanel,
     setSelected,
     isLoading,
@@ -5817,8 +5808,6 @@ export function GlobeDashboard({
    * src/components/globe/hooks/useSessionOfferEffects.ts
    */
   const {
-    acceptHotTheaterOffer,
-    dismissHotTheaterOffer,
     tensionSpike,
     dismissTensionSpike,
     onTensionSpikeJump,
@@ -5832,39 +5821,24 @@ export function GlobeDashboard({
     layerPrefsLiveRef,
     showModePicker,
     entryGate,
-    langChoiceDone,
-    langChoiceChecked,
-    purposeJobDone,
-    purposeJobChecked,
-    purposeJobForced,
-    showFirstVisitTour,
     setShowAirRaidCoach,
     setNewsPerspectives,
     setWatchFocusLine,
     livePrefsBeforeHistoryRef,
-    showTourInvite,
-    setShowTourInvite,
-    hotTheaterOffer,
-    setHotTheaterOffer,
     airRaidBriefing,
     hubBriefOpen,
     econInsightOpen,
     frictionEpisodeBrief,
     calendarDayKey,
-    battlefieldSoftZoneRef,
-    battlefieldManualUntilRef,
     sentinelActive,
     setSentinelActive,
     setSentinelTour,
     setSentinelIndex,
     isLoading,
     globeReady,
-    loadError,
     exerciseBriefing,
     patchLayerPrefsSoft,
-    dailyLampSettled,
     weeklyRecap,
-    weeklyRecapSettled,
     periodicBriefing,
     weeklyExpanded,
     issueUiPausedForLamp,
@@ -6634,7 +6608,6 @@ export function GlobeDashboard({
       {showSceneMissionPicker ? (
         <SceneMissionPicker
           lang={labelLanguage}
-          hotFocus={hotTheaterOffer}
           onSelect={applySceneMission}
           onDismiss={() => setShowSceneMissionPicker(false)}
         />
@@ -7515,16 +7488,9 @@ export function GlobeDashboard({
         showLeftPanel={showLeftPanel}
         showIntroHint={showIntroHint}
         showUkraineControl={showUkraineControl}
-        showQuickStart={showQuickStart}
         chromeCoachStep={chromeCoachStep}
-        showViewerIntro={showViewerIntro}
-        selected={selected}
-        regionNavSelection={regionNavSelection}
-        econNavSelection={econNavSelection}
         showModePicker={showModePicker}
         entryGate={entryGate}
-        globeReady={globeReady}
-        isLoading={isLoading}
         showUsCarriers={showUsCarriers}
         usCarriers={usCarriers}
         deployedCarrierCount={deployedCarrierCount}
@@ -7598,7 +7564,6 @@ export function GlobeDashboard({
         showPurposeJobGate={showPurposeJobGate}
         purposeJobAllowDismiss={purposeJobForced}
         showDailyRankPanel={showDailyRankPanel}
-        showTourInvite={showTourInvite}
         {...buildOverlayHostAlertProps({
           airRaid: {
             offer: airRaidOffer,
@@ -7626,12 +7591,6 @@ export function GlobeDashboard({
               markHotTheaterSessionApplied();
             },
             onJump: onTensionSpikeJump,
-          },
-          hotTheater: {
-            // 세션 내 핫전장 오퍼는 별도 UI로 처리 — Host에는 null 유지
-            offer: null,
-            onAccept: acceptHotTheaterOffer,
-            onDismiss: dismissHotTheaterOffer,
           },
         })}
         uxGuideBrief={uxGuideBrief}
@@ -7677,12 +7636,6 @@ export function GlobeDashboard({
             flyTo(chokepointStressBriefing.lat, chokepointStressBriefing.lng, 0.72, 900);
           },
         })}
-        {...buildOverlayHostUltraLiteProps({
-          visible: ultraLiteAutoOffer.visible,
-          probe: ultraLiteAutoOffer.probe,
-          onAccept: ultraLiteAutoOffer.accept,
-          onDismiss: ultraLiteAutoOffer.dismiss,
-        })}
         gtiHeroSnapshot={wtiSnapshot}
         gtiHeroVisible={firstImpression.gtiHeroVisible}
         timeScrubber={{
@@ -7705,8 +7658,6 @@ export function GlobeDashboard({
           onSetShowGpsInterference: setShowGpsInterference,
           onSetShowUsDfcSupplyChain: setShowUsDfcSupplyChain,
           onSetShowBriTradeConnectivity: setShowBriTradeConnectivity,
-          onSetShowQuickStart: setShowQuickStart,
-          onSetShowViewerIntro: setShowViewerIntro,
           onSetShowTrustPanel: setShowTrustPanel,
           onSetShowSourcesPanel: setShowSourcesPanel,
           onSetShowFeatureGuide: setShowFeatureGuide,
@@ -7740,7 +7691,6 @@ export function GlobeDashboard({
           onOpenClearanceRecovery: openClearanceRecovery,
           onSetClearanceChipSettled: setClearanceChipSettled,
           onSetWeeklyRecapCollapsed: setWeeklyRecapCollapsed,
-          onSetShowTourInvite: setShowTourInvite,
           onSetPeriodicBriefing: setPeriodicBriefing,
           onSetFoldedPeriodicBriefing: setFoldedPeriodicBriefing,
           onSetTomorrowTensionPrompt: setTomorrowTensionPrompt,

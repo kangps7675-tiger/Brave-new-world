@@ -32,40 +32,12 @@ describe("overlayQueue", () => {
     ).toBe("maritime");
   });
 
-  it("picks tickerSpike over tensionCut and after maritime", () => {
-    expect(
-      resolveTopOverlayBanner({
-        tickerSpike: true,
-        tensionCut: true,
-        coach: true,
-      }),
-    ).toBe("tickerSpike");
-    expect(
-      resolveTopOverlayBanner({
-        maritime: true,
-        tickerSpike: true,
-      }),
-    ).toBe("maritime");
-  });
-
-  it("picks tensionCut over hotTheater", () => {
-    expect(
-      resolveTopOverlayBanner({
-        tensionCut: true,
-        hotTheater: true,
-      }),
-    ).toBe("tensionCut");
-  });
-
   it("사용자가 연 코치는 제안형보다 앞, 위험·사건 고지보다 뒤", () => {
     expect(
       resolveTopOverlayBanner({
         coach: true,
         tensionCut: true,
-        hotTheater: true,
         intro: true,
-        tourInvite: true,
-        ultraLite: true,
       }),
     ).toBe("coach");
     for (const urgent of [
@@ -74,14 +46,13 @@ describe("overlayQueue", () => {
       "escalation",
       "exercise",
       "maritime",
-      "tickerSpike",
     ] as const) {
       expect(resolveTopOverlayBanner({ coach: true, [urgent]: true })).toBe(urgent);
     }
   });
 
-  it("제안형끼리: 긴장 컷 > 핫 전장 > 순회 소개 > 투어 초대 > Ultra-Lite", () => {
-    const order = ["tensionCut", "hotTheater", "intro", "tourInvite", "ultraLite"] as const;
+  it("제안형끼리: 긴장 컷 > 순회 소개", () => {
+    const order = ["tensionCut", "intro"] as const;
     for (let i = 0; i < order.length; i += 1) {
       const c = Object.fromEntries(order.slice(i).map((k) => [k, true]));
       expect(resolveTopOverlayBanner(c)).toBe(order[i]);
@@ -116,21 +87,15 @@ describe("overlayQueue", () => {
       escalationOffer: true,
       exerciseOffer: true,
       maritimeOffer: true,
-      tickerSpikeOffer: true,
       tensionSpike: true,
-      hotTheaterOffer: true,
       coachActive: true,
-      ultraLiteOffer: true,
       isEconomyViewer: false,
       entryGateOpen: false,
       modePickerOpen: false,
     });
     expect(c.airRaid).toBe(false);
     expect(c.maritime).toBe(false);
-    expect(c.tickerSpike).toBe(false);
     expect(c.tensionCut).toBe(false);
-    expect(c.hotTheater).toBe(false);
-    expect(c.ultraLite).toBe(false);
     expect(c.coach).toBe(true);
   });
 
@@ -142,22 +107,16 @@ describe("overlayQueue", () => {
       escalationOffer: false,
       exerciseOffer: false,
       maritimeOffer: false,
-      tickerSpikeOffer: true,
       tensionSpike: true,
-      hotTheaterOffer: true,
       coachActive: false,
-      ultraLiteOffer: true,
       isEconomyViewer: true,
       entryGateOpen: false,
       modePickerOpen: false,
     });
     expect(c.tensionCut).toBe(false);
-    expect(c.tickerSpike).toBe(true);
-    expect(c.hotTheater).toBe(true);
-    expect(c.ultraLite).toBe(true);
   });
 
-  it("buildOverlayBannerCandidates: 순회 소개·투어 초대는 브리핑·게이트 중엔 빠진다", () => {
+  it("buildOverlayBannerCandidates: 순회 소개는 브리핑·게이트 중엔 빠진다", () => {
     const base = {
       briefingBusy: false,
       airRaidOffer: false,
@@ -165,36 +124,22 @@ describe("overlayQueue", () => {
       escalationOffer: false,
       exerciseOffer: false,
       maritimeOffer: false,
-      tickerSpikeOffer: false,
       tensionSpike: false,
-      hotTheaterOffer: false,
       coachActive: false,
       introOpen: true,
-      tourInviteOffer: true,
-      ultraLiteOffer: false,
       isEconomyViewer: false,
       entryGateOpen: false,
       modePickerOpen: false,
     };
-    expect(buildOverlayBannerCandidates(base)).toMatchObject({ intro: true, tourInvite: true });
+    expect(buildOverlayBannerCandidates(base)).toMatchObject({ intro: true });
     expect(buildOverlayBannerCandidates({ ...base, briefingBusy: true })).toMatchObject({
       intro: false,
-      tourInvite: false,
     });
     expect(buildOverlayBannerCandidates({ ...base, entryGateOpen: true })).toMatchObject({
       intro: false,
-      tourInvite: false,
     });
   });
 
-  it("picks coach over ultraLite", () => {
-    expect(
-      resolveTopOverlayBanner({
-        coach: true,
-        ultraLite: true,
-      }),
-    ).toBe("coach");
-  });
 });
 
 describe("straitdesk.config SSOT", () => {
@@ -205,9 +150,8 @@ describe("straitdesk.config SSOT", () => {
 
   it("overlay priorities match config", () => {
     expect(STRAITDESK_CONFIG.overlay.bannerPriority.airRaid).toBe(10);
-    expect(STRAITDESK_CONFIG.overlay.bannerPriority.tickerSpike).toBe(42);
     expect(STRAITDESK_CONFIG.overlay.bannerPriority.coach).toBe(45);
-    expect(STRAITDESK_CONFIG.overlay.bannerPriority.hotTheater).toBe(55);
-    expect(STRAITDESK_CONFIG.overlay.bannerPriority.ultraLite).toBe(65);
+    expect(STRAITDESK_CONFIG.overlay.bannerPriority.tensionCut).toBe(50);
+    expect(STRAITDESK_CONFIG.overlay.bannerPriority.intro).toBe(60);
   });
 });

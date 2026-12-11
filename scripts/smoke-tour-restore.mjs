@@ -27,20 +27,9 @@ if (!t.includes("지정학") || !t.includes("지경학") || !t.includes("3D")) {
 }
 
 const budget = fs.readFileSync("src/lib/onboardingBudget.ts", "utf8");
-const chromeBlock = budget.slice(budget.indexOf("chromeCoach:"), budget.indexOf("tourInvite:"));
+const chromeBlock = budget.slice(budget.indexOf("chromeCoach:"), budget.indexOf("sentinelIntro:"));
 if (chromeBlock.includes("eager: true")) {
   console.error("chromeCoach still eager");
-  process.exit(1);
-}
-const inviteBlock = budget.slice(budget.indexOf("tourInvite:"), budget.indexOf("sentinelIntro:"));
-if (!inviteBlock.includes("exempt: true")) {
-  console.error("tourInvite not exempt");
-  process.exit(1);
-}
-
-const dash = fs.readFileSync("src/components/GlobeDashboard.tsx", "utf8");
-if (!dash.includes("shouldOfferTourInvite") || !dash.includes("setShowTourInvite(true)")) {
-  console.error("ignite missing");
   process.exit(1);
 }
 

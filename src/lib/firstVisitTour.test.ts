@@ -2,17 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   FIRST_VISIT_TOUR_STEPS,
   FIRST_VISIT_TOUR_KEY,
-  TOUR_INVITE_KEY,
   clearFirstVisitTourDone,
   markFirstVisitTourDone,
   readFirstVisitTourDone,
   tourStepCopy,
 } from "@/lib/firstVisitTour";
-import {
-  markTourInviteDismissed,
-  readTourInviteDismissed,
-  shouldOfferTourInvite,
-} from "@/lib/tourInvite";
 import { NUDGE_REGISTRY, resetOnboarding } from "@/lib/onboardingBudget";
 
 function installMemoryStorage() {
@@ -50,7 +44,7 @@ function installMemoryStorage() {
   });
 }
 
-describe("first-visit tour invite (localStorage)", () => {
+describe("first-visit tour done flag (localStorage)", () => {
   beforeEach(() => {
     installMemoryStorage();
     resetOnboarding();
@@ -61,30 +55,17 @@ describe("first-visit tour invite (localStorage)", () => {
     sessionStorage.clear();
   });
 
-  it("offers invite only when neither invite nor tour is done", () => {
-    expect(shouldOfferTourInvite()).toBe(true);
-  });
-
-  it("does not offer after dismiss (browser remembers)", () => {
-    markTourInviteDismissed();
-    expect(readTourInviteDismissed()).toBe(true);
-    expect(localStorage.getItem(TOUR_INVITE_KEY)).toBe("1");
-    expect(shouldOfferTourInvite()).toBe(false);
-  });
-
-  it("does not offer after tour completed", () => {
+  it("remembers a finished tour", () => {
+    expect(readFirstVisitTourDone()).toBe(false);
     markFirstVisitTourDone();
     expect(readFirstVisitTourDone()).toBe(true);
     expect(localStorage.getItem(FIRST_VISIT_TOUR_KEY)).toBe("1");
-    expect(shouldOfferTourInvite()).toBe(false);
   });
 
-  it("clearFirstVisitTourDone allows manual replay but invite key still blocks auto", () => {
-    markTourInviteDismissed();
+  it("clearFirstVisitTourDone allows manual replay", () => {
     markFirstVisitTourDone();
     clearFirstVisitTourDone();
     expect(readFirstVisitTourDone()).toBe(false);
-    expect(shouldOfferTourInvite()).toBe(false);
   });
 });
 
@@ -108,9 +89,8 @@ describe("FIRST_VISIT_TOUR_STEPS chrome alignment", () => {
   });
 });
 
-describe("onboardingBudget chromeCoach / tourInvite", () => {
-  it("chromeCoach is not eager; tourInvite is exempt", () => {
+describe("onboardingBudget chromeCoach", () => {
+  it("chromeCoach is not eager", () => {
     expect(NUDGE_REGISTRY.chromeCoach.eager).toBeFalsy();
-    expect(NUDGE_REGISTRY.tourInvite.exempt).toBe(true);
   });
 });
