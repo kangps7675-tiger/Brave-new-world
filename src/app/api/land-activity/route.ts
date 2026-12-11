@@ -1,0 +1,416 @@
+import { desc, gte } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { getDb } from "@/db";
+import { gdeltPoints, militaryExercises, telegramAlerts } from "@/db/schema";
+import { resolveWorldPlace } from "@/lib/geo/worldPlaceMatch";
+import { publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { buildLandCountryLocator, type LandCountryLocator } from "@/lib/land/landActivityGeo";
+import {
+  LAND_CONTINENT_ORDER,
+  LAND_HONESTY_NOTE,
+  LAND_GROUP_ORDER,
+  classifyLandText,
+  continentForCountry,
+  continentFromLatLng,
+  countryNameFor,
+  dedupeActivities,
+  detectCountry,
+  groupForCountry,
+  sortActivities,
+  totalizeActivities,
+  type LandActivityResponse,
+  type LandActivityItem,
+  type LandActivityKind,
+  type LandActivitySource,
+  type LandContinentId,
+  type LandCountryGroupId,
+  type LandPrecision,
+} from "@/lib/land/landMilitaryActivity";
+import { isLandLngLat } from "@/lib/landMask1deg";
+import { rowToMilitaryExercise } from "@/lib/militaryExercises";
+import { resolveNewsStream } from "@/lib/news/newsStreamService";
+import type { NewsStreamItem, NewsTheater } from "@/lib/news/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const DAY_MS = 86_400_000;
+const DEFAULT_DAYS = 7;
+const MAX_DAYS = 30;
+const DEFAULT_LIMIT = 240;
+const MAX_LIMIT = 400;
+
+/** GDELT 질의 꼬리표 중 육상 교전·군사만 — 해상 꼬리표(maritime·pacific·atlantic…)는 뺀다 */
+const LAND_GDELT_TAGS = new Set(["land-war", "ukraine", "middle-east", "taiwan", "korea"]);
+
+/** 속보 전선 → 대륙. 바다 전선(arctic·atlantic)과 global은 대륙을 모른다 */
+const THEATER_CONTINENT: Partial<Record<NewsTheater, LandContinentId>> = {
+  "middle-east": "asia",
+  "china-taiwan": "asia",
+  korea: "asia",
+  japan: "asia",
+  "south-asia": "asia",
+  "southeast-asia": "asia",
+  "russia-ukraine": "europe",
+  africa: "africa",
+  "south-america": "south-america",
+};
+
+/** 훈련 수행자 코드 → 나라 */
+const EXERCISE_ACTOR_ISO3: Record<string, string> = {
+  nk: "PRK",
+  cn: "CHN",
+  tw: "TWN",
+  ru: "RUS",
+  ir: "IRN",
+  us: "USA",
+  rok: "KOR",
+  jp: "JPN",
+};
+
+
+/* ─────────────────────────── 공통 조립 ─────────────────────────── */
+
+type AssembleInput = {
+  id: string;
+  title: string;
+  titleKo?: string | null;
+  summary?: string | null;
+  url?: string | null;
+  publisher?: string | null;
+  publishedAt?: string | null;
+  source: LandActivitySource;
+  evidence?: string | null;
+  /** 자료가 준 좌표 — 없으면 null */
+  coord?: { lat: number; lng: number } | null;
+  /** 자료가 준 나라 — 좌표가 없을 때만 쓴다 */
+  iso3Hint?: string | null;
+  /** 자료가 준 대륙 — 나라·좌표가 다 없을 때만 쓴다 */
+  continentHint?: LandContinentId | null;
+  /** 자료가 정한 종류 — 분류기가 못 고를 때만 쓴다 */
+  kindHint?: LandActivityKind | null;
+  /** 좌표의 성격 — city면 기사가 말한 도시 */
+  precision?: LandPrecision;
+};
+
+function assemble(input: AssembleInput, locator: LandCountryLocator): LandActivityItem | null {
+  const title = input.title.replace(/\s+/g, " ").trim();
+  if (!title) return null;
+
+  const lat = input.coord && Number.isFinite(input.coord.lat) ? input.coord.lat : null;
+  const lng = input.coord && Number.isFinite(input.coord.lng) ? input.coord.lng : null;
+  const located = lat != null && lng != null ? locator.locate(lat, lng) : null;
+
+  const iso3 = located?.iso3 ?? (input.iso3Hint ? input.iso3Hint.toUpperCase() : null);
+  const name = located?.name ?? (iso3 ? countryNameFor(iso3) : null);
+  const continent =
+    located?.continent ??
+    continentForCountry(iso3) ??
+    input.continentHint ??
+    (lat != null && lng != null ? continentFromLatLng(lat, lng) : null);
+
+  const group: LandCountryGroupId = (() => {
+    if (iso3) return groupForCountry(iso3);
+    // 나토·유럽 공동 훈련처럼 나라가 하나로 안 떨어지면 묶음만 남긴다
+    if (input.iso3Hint && input.iso3Hint.toLowerCase() === "nato") return "europe-nato";
+    return "unknown";
+  })();
+
+  const precision: LandPrecision =
+    lat != null && lng != null
+      ? (input.precision ?? "coordinate")
+      : iso3
+        ? "country"
+        : continent
+          ? "continent"
+          : "unknown";
+
+  return {
+    id: input.id,
+    title,
+    titleKo: input.titleKo ?? null,
+    summary: input.summary ?? null,
+    url: input.url ?? null,
+    publisher: input.publisher ?? null,
+    publishedAt: input.publishedAt ?? null,
+    lat,
+    lng,
+    placeLabel: located?.name?.ko ?? null,
+    precision,
+    continent,
+    countryIso3: iso3,
+    countryName: name,
+    group,
+    kind: input.kindHint ?? "other",
+    source: input.source,
+    evidence: input.evidence ?? null,
+  };
+}
+
+/** 기사 글에서 위치 하나 — 도시가 확인되면 그 도시, 아니면 대표 도시(좌표로 쓰지 않음) */
+function placeFromText(parts: ReadonlyArray<string | null | undefined>): {
+  coord: { lat: number; lng: number } | null;
+  iso3: string | null;
+  label: string | null;
+} {
+  const hit = resolveWorldPlace(parts);
+  if (!hit) return { coord: null, iso3: null, label: null };
+  const iso3 = hit.country ? (detectCountry(hit.country)?.iso3 ?? null) : null;
+  if (hit.precision === "country-rep") {
+    // 수도 좌표를 사건 지점처럼 찍으면 거짓말이 된다 — 나라 정보만 쓴다
+    return { coord: null, iso3, label: hit.label };
+  }
+  return { coord: { lat: hit.lat, lng: hit.lng }, iso3, label: hit.label };
+}
+
+/* ─────────────────────────── 자료별 수집 ─────────────────────────── */
+
+type CollectResult = { items: LandActivityItem[]; seen: number; error?: string };
+
+async function collectExercises(sinceIso: string, locator: LandCountryLocator): Promise<CollectResult> {
+  try {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(militaryExercises)
+      .orderBy(desc(militaryExercises.announcedAt))
+      .limit(160);
+    const items: LandActivityItem[] = [];
+    let seen = 0;
+    for (const row of rows) {
+      const exercise = rowToMilitaryExercise(row);
+      const announced = exercise.announcedAt ?? exercise.startsAt ?? null;
+      if (announced && announced < sinceIso.slice(0, 10)) continue;
+      seen += 1;
+      const text = [exercise.title, exercise.summary ?? "", exercise.locationLabel ?? ""].join(" ");
+      const verdict = classifyLandText(text);
+      // 바다에서 하는 훈련은 육상 레이어가 아니다 — 좌표가 바다면 버린다
+      const hasCoord = exercise.lat != null && exercise.lng != null;
+      if (hasCoord && !isLandLngLat(exercise.lng as number, exercise.lat as number)) continue;
+      if (!verdict.land && !hasCoord) continue;
+
+      const actorIso3 = exercise.actors
+        .map((actor) => EXERCISE_ACTOR_ISO3[actor] ?? (actor === "nato" ? "nato" : null))
+        .find((code): code is string => Boolean(code)) ?? null;
+
+      const item = assemble(
+        {
+          id: `exercise:${exercise.id}`,
+          title: exercise.title,
+          summary: exercise.summary,
+          url: exercise.sources[0]?.url ?? null,
+          publisher: exercise.sources[0]?.name ?? exercise.performer ?? null,
+          publishedAt: exercise.announcedAt ?? exercise.startsAt ?? exercise.ingestedAt,
+          source: "exercise",
+          evidence: ["공식 발표", exercise.exerciseKind, exercise.confidence].filter(Boolean).join(" · "),
+          coord: hasCoord ? { lat: exercise.lat as number, lng: exercise.lng as number } : null,
+          iso3Hint: actorIso3,
+          kindHint: "exercise",
+        },
+        locator,
+      );
+      if (item) items.push(item);
+    }
+    return { items, seen };
+  } catch {
+    return { items: [], seen: 0, error: "unavailable" };
+  }
+}
+
+async function collectGdelt(sinceIso: string, locator: LandCountryLocator): Promise<CollectResult> {
+  try {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(gdeltPoints)
+      .where(gte(gdeltPoints.ingestedAt, sinceIso))
+      .orderBy(desc(gdeltPoints.ingestedAt))
+      .limit(1500);
+    const items: LandActivityItem[] = [];
+    let seen = 0;
+    for (const row of rows) {
+      const tag = (row.queryTag ?? "").toLowerCase();
+      if (!LAND_GDELT_TAGS.has(tag)) continue;
+      seen += 1;
+      if (!Number.isFinite(row.lat) || !Number.isFinite(row.lng)) continue;
+      // 바다 좌표(해협·항로 기사)는 육상이 아니다
+      if (!isLandLngLat(row.lng, row.lat)) continue;
+      const placeName = (row.name ?? "").trim();
+      const located = locator.locate(row.lat, row.lng);
+      const nameText = [placeName, located?.name?.ko ?? "", located?.name?.en ?? ""].join(" ");
+      const verdict = classifyLandText(nameText);
+      const item = assemble(
+        {
+          id: `gdelt:${row.id}`,
+          title: placeName || (located?.name?.ko ?? "위치 미상 사건"),
+          summary: null,
+          url: row.url ?? null,
+          publisher: "GDELT",
+          publishedAt: row.ingestedAt,
+          source: "gdelt",
+          evidence: `GDELT · ${tag} 질의${row.mentionCount ? ` · 언급 ${row.mentionCount}` : ""}`,
+          coord: { lat: row.lat, lng: row.lng },
+          kindHint: verdict.land ? verdict.kind : "other",
+        },
+        locator,
+      );
+      if (item) items.push(item);
+    }
+    return { items, seen };
+  } catch {
+    return { items: [], seen: 0, error: "unavailable" };
+  }
+}
+
+function newsText(item: NewsStreamItem): string {
+  return [item.title, item.titleKo ?? "", item.summary ?? "", item.bodyKo ?? ""].join(" ");
+}
+
+async function collectNews(sinceIso: string, locator: LandCountryLocator): Promise<CollectResult> {
+  try {
+    const { payload } = await resolveNewsStream({ lang: "ko" });
+    const all = [...(payload.verified ?? []), ...(payload.stateMedia ?? [])];
+    const since = Date.parse(sinceIso);
+    const items: LandActivityItem[] = [];
+    let seen = 0;
+    for (const entry of all) {
+      const at = Date.parse(entry.pubDate);
+      if (Number.isFinite(at) && Number.isFinite(since) && at < since) continue;
+      const text = newsText(entry);
+      const verdict = classifyLandText(text);
+      if (!verdict.land) continue;
+      seen += 1;
+      const country = detectCountry(text);
+      const place = placeFromText([entry.titleKo ?? entry.title, entry.summary ?? entry.bodyKo ?? ""]);
+      const item = assemble(
+        {
+          id: `news:${entry.link || entry.id}`,
+          title: entry.title,
+          titleKo: entry.titleKo ?? null,
+          summary: entry.summary ?? entry.bodyKo ?? null,
+          url: entry.link ?? null,
+          publisher: entry.publisher ?? entry.source ?? null,
+          publishedAt: entry.pubDate ?? null,
+          source: "news",
+          evidence: `속보 · ${entry.theater}${entry.trustTier === 1 ? " · 주요 매체" : ""}`,
+          coord: place.coord,
+          iso3Hint: country?.iso3 ?? place.iso3,
+          continentHint: THEATER_CONTINENT[entry.theater] ?? null,
+          kindHint: verdict.kind,
+          precision: place.coord ? "city" : "country",
+        },
+        locator,
+      );
+      if (item) items.push(item);
+    }
+    return { items, seen };
+  } catch {
+    return { items: [], seen: 0, error: "unavailable" };
+  }
+}
+
+async function collectTelegram(sinceIso: string, locator: LandCountryLocator): Promise<CollectResult> {
+  try {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(telegramAlerts)
+      .where(gte(telegramAlerts.receivedAt, sinceIso))
+      .orderBy(desc(telegramAlerts.receivedAt))
+      .limit(240);
+    const items: LandActivityItem[] = [];
+    let seen = 0;
+    for (const row of rows) {
+      const text = row.text ?? "";
+      const verdict = classifyLandText(text);
+      if (!verdict.land) continue;
+      seen += 1;
+      const country = detectCountry(text);
+      const place = placeFromText([text]);
+      const firstLine = text.split("\n")[0]?.trim() ?? "";
+      const item = assemble(
+        {
+          id: `telegram:${row.id}`,
+          title: firstLine.slice(0, 180) || row.channelTitle || row.channelUsername,
+          summary: text.slice(0, 400),
+          url: row.messageUrl ?? null,
+          publisher: row.channelTitle ?? row.channelUsername,
+          publishedAt: row.receivedAt,
+          source: "telegram",
+          evidence: `텔레그램 · ${row.channelUsername}`,
+          coord: place.coord,
+          iso3Hint: country?.iso3 ?? place.iso3,
+          continentHint: row.region === "ukraine" ? "europe" : row.region === "middle-east" ? "asia" : null,
+          kindHint: verdict.kind,
+          precision: place.coord ? "city" : "country",
+        },
+        locator,
+      );
+      if (item) items.push(item);
+    }
+    return { items, seen };
+  } catch {
+    return { items: [], seen: 0, error: "unavailable" };
+  }
+}
+
+/* ─────────────────────────── 응답 ─────────────────────────── */
+
+function parseNumber(raw: string | null, fallback: number, min: number, max: number): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(value)));
+}
+
+function parseEnum<T extends string>(raw: string | null, allowed: readonly T[]): T | null {
+  if (!raw) return null;
+  const value = raw.trim().toLowerCase();
+  return (allowed as readonly string[]).includes(value) ? (value as T) : null;
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const days = parseNumber(searchParams.get("days"), DEFAULT_DAYS, 1, MAX_DAYS);
+  const limit = parseNumber(searchParams.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT);
+  const continentFilter = parseEnum(searchParams.get("continent"), LAND_CONTINENT_ORDER);
+  const groupFilter = parseEnum(searchParams.get("group"), LAND_GROUP_ORDER);
+
+  const sinceIso = new Date(Date.now() - days * DAY_MS).toISOString();
+  const locator = await buildLandCountryLocator();
+
+  const [exercises, gdelt, news, telegram] = await Promise.all([
+    collectExercises(sinceIso, locator),
+    collectGdelt(sinceIso, locator),
+    collectNews(sinceIso, locator),
+    collectTelegram(sinceIso, locator),
+  ]);
+
+  const merged = sortActivities(
+    dedupeActivities([...exercises.items, ...gdelt.items, ...news.items, ...telegram.items]),
+  );
+
+  const filtered = merged.filter((item) => {
+    if (continentFilter && item.continent !== continentFilter) return false;
+    if (groupFilter && item.group !== groupFilter) return false;
+    return true;
+  });
+
+  const payload: LandActivityResponse = {
+    fetchedAt: new Date().toISOString(),
+    days,
+    items: filtered.slice(0, limit),
+    totals: totalizeActivities(merged),
+    sources: {
+      exercise: { received: exercises.seen, kept: exercises.items.length, error: exercises.error },
+      gdelt: { received: gdelt.seen, kept: gdelt.items.length, error: gdelt.error },
+      news: { received: news.seen, kept: news.items.length, error: news.error },
+      telegram: { received: telegram.seen, kept: telegram.items.length, error: telegram.error },
+    },
+    honesty: LAND_HONESTY_NOTE,
+  };
+
+  return NextResponse.json(payload, {
+    headers: publicCacheHeaders({ sMaxAge: 90, swr: 300 }),
+  });
+}
