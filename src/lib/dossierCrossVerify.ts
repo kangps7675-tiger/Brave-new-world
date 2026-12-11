@@ -1505,6 +1505,38 @@ export function buildCrossVerify(args: {
 }
 
 /**
+ * 속보 목록용 — 열지 않고도 확인되는 축의 상태만 돌려준다(위성 열점·통신).
+ * 사건 성격상 확인이 필요한 글만 계산하고, 나머지는 아예 부르지 않는다.
+ * 받지 못한 자료는 `unknown`이 아니라 `undefined`로 두어 분모에 넣지 않는다.
+ */
+export function quickCrossAxisStates(args: {
+  item: StackItem;
+  fires?: readonly FirmsFire[] | null;
+  outages?: readonly InternetOutageAlert[] | null;
+  countries?: readonly CountryFeature[] | null;
+  lang: CrossLang;
+}): { heat?: CrossAxisState; network?: CrossAxisState } {
+  const text = dossierEventText(args.item);
+  const strike = strikePhrase(text);
+  const crackdown = crackdownPhrase(text);
+  const calm = calmingPhrase(text);
+  if (!strike && !crackdown && !calm) return {};
+  const signals = buildDossierSignals({
+    item: args.item,
+    fires: args.fires,
+    outages: crackdown || strike ? args.outages : null,
+    countries: args.countries,
+    lang: args.lang,
+  });
+  const out: { heat?: CrossAxisState; network?: CrossAxisState } = {};
+  if (strike && signals.loaded.fires) out.heat = signals.heat ? "hit" : "clear";
+  if ((crackdown || strike) && signals.loaded.outages) {
+    out.network = signals.outages.length > 0 ? "hit" : "clear";
+  }
+  return out;
+}
+
+/**
  * 속보 카드 목록용 — 열기 전에 붙는 결론 딱지 1~2개.
  * 목록에는 센서 스냅샷이 위성 열점·IODA뿐이라, 그 둘로 말할 수 있는 것만 단다.
  */
