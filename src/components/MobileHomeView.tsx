@@ -227,7 +227,7 @@ export function MobileHomeView({
               onAcknowledge={watchApi.acknowledge}
               onOpenMail={() => onTabChange("more")}
             />
-            {/* 심층 보고서 — 속보를 원문 근거 위에서 읽고 학습하는 화면 (2026-12-10) */}
+            {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
             <button
               type="button"
               onClick={() => setSub("deep-report")}

@@ -1,5 +1,5 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { BRAND_NAME } from "@/lib/brand";
+import { BRAND_MOTIF, BRAND_NAME } from "@/lib/brand";
 
 export function pick(lang: LabelLanguage, ko: string, en: string): string {
   return lang === "en" ? en : ko;
@@ -10,8 +10,8 @@ export function landingCopy(lang: LabelLanguage) {
   const t = (ko: string, english: string) => (en ? english : ko);
   return {
     pageTitle: t(
-      `${BRAND_NAME.ko} — 속보로 배우는 국제정세`,
-      `${BRAND_NAME.en} — The world, learned from the news`,
+      `${BRAND_NAME.ko} — ${BRAND_MOTIF.ko}`,
+      `${BRAND_NAME.en} — ${BRAND_MOTIF.en}`,
     ),
     navAria: t("주 메뉴", "Main"),
     navAsk: t("무엇을 알려 주나", "What it shows"),
@@ -34,8 +34,8 @@ export function landingCopy(lang: LabelLanguage) {
       { id: "faq", label: t("자주 묻는 질문", "FAQ") },
     ],
     heroEyebrow: t(
-      "속보로 배우는 국제정세 · 근거는 원문에서",
-      "World affairs through the alerts · evidence from the original",
+      "지정학 속보 브리핑 · 근거는 원문에서",
+      "Geopolitical alert briefing · evidence from the original",
     ),
     heroLine1: t("속보 하나가,", "One alert,"),
     heroLine2: t("배경까지 이어집니다.", "and the back story follows."),
@@ -350,15 +350,15 @@ export function landingCopy(lang: LabelLanguage) {
       t("전선 속보, 국가 중대 일정, 뉴스 창을 옆에 띄워 두고 함께 봅니다.", "Front-line alerts, major dates, and the news pane stay open beside it."),
       t("넓은 화면에서 전선 하나를 끝까지 따라가며 읽는 데 맞춰져 있어요.", "A wide screen is for following one front all the way through."),
     ],
-    phoneTitle: t("휴대폰: 한 장씩 배우는 화면", "Phone: one card at a time"),
+    phoneTitle: t("휴대폰: 한 장씩 넘기는 브리핑", "Phone: the briefing, one card at a time"),
     phone: [
       t("무거운 3D 지구본 대신 속보·경보를 글 목록으로 가볍게 봅니다.", "Alerts as a text list, instead of the heavy 3D globe."),
       t("알림을 허용하면 새 소식을 푸시로 받을 수 있어요.", "Allow notifications and new items can arrive as a push."),
       t("오늘 핵심 3장과 내 나라 화면에서 속보 뒤의 배경을 한 장씩 읽습니다. 자세히 볼 일은 데스크톱에서 이어서 보세요.", "Three key cards and your country screen let you read the background behind the alerts, one at a time. The close reading still happens on the desktop."),
     ],
     whoEyebrow: t("누가 쓰나", "Who it's for"),
-    whoTitle1: t("처음 파고드는 사람도,", "Even on a first look,"),
-    whoTitle2: t("기자처럼 확인하고 배웁니다.", "you check it like a reporter."),
+    whoTitle1: t("처음 보는 사람도,", "Even on a first look,"),
+    whoTitle2: t("기자처럼 원문까지 확인합니다.", "you check it like a reporter."),
     audiences: [
       {
         who: t("국제정세를 처음 파고드는 사람", "New to world affairs"),
@@ -368,7 +368,7 @@ export function landingCopy(lang: LabelLanguage) {
         ),
       },
       {
-        who: t("뉴스로 배경을 쌓는 사람", "Building background from the news"),
+        who: t("다음 일정을 챙겨 보는 사람", "Tracking the next official date"),
         body: t(
           "가까운 공식 일정부터 보고, 투표일이 없으면 법에 적힌 말만 확인합니다.",
           "The nearest official date first. If no polling day is set, only the legal wording.",
@@ -394,8 +394,8 @@ export function landingCopy(lang: LabelLanguage) {
       { slug: "turkish-straits", name: t("튀르키예 해협", "Turkish Straits"), en: "BOSPORUS · DARDANELLES", stat: t("법령상 선거일 2028년 5월 7일", "The statutory election day is 7 May 2028"), what: t("흑해 전쟁과 지중해를 잇는 길. 조기 선거를 정하지 않으면 그 일요일입니다.", "The link between the Black Sea war and the Mediterranean. That Sunday holds unless an early election is called.") },
     ],
     nameEyebrow: t("서비스 소개", "About"),
-    nameTitle: t("속보로 배우고, 원문으로 확인합니다.", "Learn from the alert. Check the original."),
-    nameSub: t(`${BRAND_NAME.ko} · 속보로 배우는 국제정세`, `${BRAND_NAME.en} · world affairs, learned from the news`),
+    nameTitle: t("속보를 받고, 원문으로 확인합니다.", "Get the alert. Check the original."),
+    nameSub: t(`${BRAND_NAME.ko} · ${BRAND_MOTIF.ko}`, `${BRAND_NAME.en} · ${BRAND_MOTIF.en.toLowerCase()}`),
     name1: t(
       "속보가 들어오면 출처와 위치를 함께 보여 줍니다.",
       "When an alert comes in, its source and location come with it.",
