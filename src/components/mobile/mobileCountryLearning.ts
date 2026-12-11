@@ -1,7 +1,7 @@
 import { isUsableForCard, linkEntry, type LinkEntry } from "@/data/koreaLinkMap";
 
 /**
- * 내 나라 탭의 학습 재료.
+ * 내 나라 탭의 해설 재료.
  *
  * 이 파일이 지키는 것
  * - 해설은 지정학을 처음 보는 사람 기준으로 쓴다. 약어는 그대로 두지 않고 `terms`에 풀어 쓴 문장을 같이 둔다
@@ -345,7 +345,7 @@ export function sourceGrade(verified: boolean, lang: LearningLang): string {
   return lang === "ko" ? "보도 기준" : "reported";
 }
 
-// ── 오늘 학습 진도 (localStorage) ────────────────────────────────────────────
+// ── 오늘 브리핑 진도 (localStorage) ────────────────────────────────────────────
 // 하루 단위로만 남긴다. 날짜가 바뀌면 어제 기록은 버리고 새로 센다.
 
 export const LEARNING_STORAGE_KEY = "cv.mobile.country.learning.v1";

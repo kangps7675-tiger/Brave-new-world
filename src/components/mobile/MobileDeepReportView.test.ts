@@ -49,7 +49,7 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     expect(html).toContain("아직 모르는 것");
     expect(html).toContain("정부 관보·공식 문서");
     expect(html).toContain("싱크탱크·연구기관 근거");
-    expect(html).toContain("이어서 학습하기");
+    expect(html).toContain("이어서 읽기");
     expect(html).toContain("근거 0건 중 0건 확인");
     expect(html).toContain("CONFLICT-VIEW");
     // 근거가 비면 '직접 맞물린 근거 없음'으로 남긴다 — 비슷한 분야 글로 채우지 않는다

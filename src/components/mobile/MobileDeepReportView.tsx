@@ -68,7 +68,7 @@ type Entry = { anchor: DeepAnchor; title: string; note: string; at: number };
  *     위에 오늘 확인한 근거 수와 보고서별 진도가 보인다.
  *  2. 읽는 법 — 문서의 무게(한쪽 발표·합의 문서·개인 발언)와 갈래(관보·보도자료·연구보고서)에 따라
  *     "무엇을 조심하고 무엇과 비교할지"를 그 자료의 성격만으로 안내한다.
- *  3. 이어서 학습하기 — 보고서 끝에서 다음 사안·문서로 바로 넘어간다.
+ *  3. 이어서 읽기 — 보고서 끝에서 다음 사안·문서로 바로 넘어간다.
  *
  * 값은 전부 살아 있는 서버 자료(`/api/official-docs`, `/api/deep-report-sources`, 받아 둔 기사)에서만 온다.
  * 없는 칸은 지우지 않고 "아직 못 찾음"·"없음"으로 적는다.
@@ -107,7 +107,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
 
   const researchRows = useMemo(() => research.items.slice(0, 6), [research.items]);
 
-  /** 이어서 학습하기 순서 — 사건 다음 문서, 문서 다음 연구기관 글, 끝나면 처음으로 돌아온다 */
+  /** 이어서 읽기 순서 — 사건 다음 문서, 문서 다음 연구기관 글, 끝나면 처음으로 돌아온다 */
   const order = useMemo<Entry[]>(() => {
     const out: Entry[] = [];
     for (const row of cases) {
@@ -184,7 +184,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-2" data-mobile-deep-report>
         {anchor ? null : (
           <div data-deep-list>
-            {/* 오늘의 학습 진도 — 기기에만 남는다 */}
+            {/* 오늘의 확인 진도 — 기기에만 남는다 */}
             <div
               className="flex items-baseline justify-between gap-2 border-b pb-1.5"
               style={{ borderColor: RULE }}
@@ -492,10 +492,10 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               )}
             </ReportSection>
 
-            {/* 05 이어서 학습하기 */}
+            {/* 05 이어서 읽기 */}
             <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-next>
               <p className="text-micro font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
-                {en ? "Keep going" : "이어서 학습하기"}
+                {en ? "Keep going" : "이어서 읽기"}
               </p>
               {nextEntry ? (
                 <button
@@ -723,7 +723,7 @@ function EvidenceCard({
           className="tap-target ml-auto border px-2 py-0.5 text-micro font-semibold"
           style={{ borderColor: read ? "#1F6B52" : RULE, color: read ? "#1F6B52" : MUTED }}
         >
-          {read ? (en ? "Read ✓" : "읽음 ✓") : en ? "Mark read" : "읽음 완료"}
+          {read ? (en ? "Read ✓" : "읽음 ✓") : en ? "Mark read" : "읽음 표시"}
         </button>
       </div>
 

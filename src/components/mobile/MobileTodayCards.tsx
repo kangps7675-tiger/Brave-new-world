@@ -68,7 +68,7 @@ export type MobileTodayCardsProps = {
  * 같은 세 장을 소리로 읽어 주므로 걸으면서도 오늘 흐름을 잡을 수 있다.
  *
  * 카드마다 두 가지를 더한다. 하나는 확인 상태 옆의 한 줄 해설 — "왜 이 상태인가요?"에
- * 카드가 들고 온 숫자만으로 답한다. 다른 하나는 「학습 완료」 표시 — 카드를 열거나
+ * 카드가 들고 온 숫자만으로 답한다. 다른 하나는 「브리핑 확인」 표시 — 카드를 열거나
  * 직접 눌러 오늘 세 장 중 몇 장을 읽었는지 위쪽 진도 줄이 찬다. 진도는 이 폰에만
  * 남고, 하루가 지나면 새로 센다.
  */
@@ -293,10 +293,10 @@ export function MobileTodayCards({
                       readDone
                         ? en
                           ? `Mark as unread: ${row.title}`
-                          : `학습 완료 취소: ${row.title}`
+                          : `브리핑 확인 취소: ${row.title}`
                         : en
-                          ? `Mark as learned: ${row.title}`
-                          : `학습 완료: ${row.title}`
+                          ? `Mark as checked: ${row.title}`
+                          : `브리핑 확인: ${row.title}`
                     }
                     data-mobile-today-learn={row.id}
                     className="ml-auto flex h-7 shrink-0 items-center rounded-sm border px-2 text-micro font-semibold"
@@ -306,7 +306,7 @@ export function MobileTodayCards({
                       color: readDone ? CARD : INK,
                     }}
                   >
-                    {readDone ? (en ? "Learned ✓" : "학습 완료 ✓") : en ? "Mark learned" : "학습 완료"}
+                    {readDone ? (en ? "Checked ✓" : "확인 완료 ✓") : en ? "Mark checked" : "브리핑 확인"}
                   </button>
                 </div>
               </div>

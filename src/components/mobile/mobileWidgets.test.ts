@@ -38,14 +38,14 @@ describe("모바일 위젯 렌더 스모크", () => {
       }),
     );
     expect(html).toContain("오늘 핵심 3장");
-    // 확인 상태를 푸는 학습 힌트 — 카드가 들고 온 매체 수만 말한다
+    // 확인 상태를 푸는 해설 힌트 — 카드가 들고 온 매체 수만 말한다
     expect(html).toContain("왜 이 상태인가요?");
     expect(html).toContain("서로 다른 매체 2곳이 같은 일을 따로 보도했어요.");
-    // 학습 진도 줄과 학습 완료 버튼
+    // 진도 줄과 브리핑 확인 버튼
     expect(html).toContain("data-mobile-today-progress");
     expect(html).toContain("오늘 핵심 1장 중 0장 읽음");
     expect(html).toContain("data-mobile-today-learn");
-    expect(html).toContain("학습 완료");
+    expect(html).toContain("브리핑 확인");
   });
 
   it("오늘 3장 — 영어로도 같은 자리에 같은 설명이 붙는다", () => {
@@ -64,35 +64,35 @@ describe("모바일 위젯 렌더 스모크", () => {
     expect(html).toContain("Why this status?");
     expect(html).toContain("2 different outlets each reported it.");
     expect(html).toContain("0 of 1 cards read today");
-    expect(html).toContain("Mark learned");
+    expect(html).toContain("Mark checked");
   });
 
-  it("예측 카드 — 물음이 없으면 예측 칸은 빠지고 도장 카드만 남는다", () => {
+  it("예측 카드 — 물음이 없으면 예측 칸은 빠지고 확인 카드만 남는다", () => {
     const html = renderToString(createElement(MobilePredictCard, { en: false }));
     expect(html).not.toContain("오늘의 예측");
     expect(html).toContain("data-mobile-daily-stamp");
   });
 
-  it("오늘 학습 도장 — 아직 찍기 전이면 오늘 몫 남음과 웹 안내가 보인다", () => {
+  it("오늘 브리핑 확인 — 아직 표시 전이면 오늘 확인 전과 웹 안내가 보인다", () => {
     const html = renderToString(createElement(MobileDailyStampCard, { en: false }));
     expect(html).toContain("data-mobile-daily-stamp");
     expect(html).toContain('data-mobile-daily-stamp-done="false"');
-    expect(html).toContain("오늘 몫 남음");
-    expect(html).toContain("한 장만 읽어도 오늘 도장이 찍힙니다.");
-    expect(html).toContain("일 연속");
+    expect(html).toContain("오늘 확인 전");
+    expect(html).toContain("한 장만 읽어도 오늘 확인으로 칩니다.");
+    expect(html).toContain("연속 브리핑");
     // PC 웹 3D 지구본 후킹과 복사 버튼
     expect(html).toContain("방금 본 해협·군사 움직임");
     expect(html).toContain("data-mobile-daily-stamp-copy");
     expect(html).toContain("PC 웹 주소 복사");
   });
 
-  it("오늘 학습 도장 — 영어 화면에는 같은 자리에 영어 문구가 온다", () => {
+  it("오늘 브리핑 확인 — 영어 화면에는 같은 자리에 영어 문구가 온다", () => {
     const html = renderToString(createElement(MobileDailyStampCard, { en: true }));
-    expect(html).toContain("Not yet today");
-    expect(html).toContain("One card is enough to stamp today.");
-    expect(html).toContain("day streak");
+    expect(html).toContain("Not checked yet");
+    expect(html).toContain("One card is enough to check off today.");
+    expect(html).toContain("in a row");
     expect(html).toContain("Copy PC link");
-    expect(html).not.toContain("오늘 몫 남음");
+    expect(html).not.toContain("오늘 확인 전");
   });
 
   it("탭 배지", () => {
