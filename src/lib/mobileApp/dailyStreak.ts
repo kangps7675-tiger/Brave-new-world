@@ -1,12 +1,12 @@
 /**
- * 「오늘 학습 완료」 도장과 연속 학습일(스트릭).
+ * 「오늘 브리핑 확인」 표시와 연속 확인일.
  *
  * 계정이 없으니 기록도 이 폰에만 남는다. 오늘 한 가지만 해도(핵심 카드 한 장, 내 나라
  * 교재 한 건, 예측 한 번) 오늘 몫은 채운 것으로 본다. 출근길 30초를 내준 사람에게
- * "오늘 끝"을 보여 주는 것이 목적이고, 세 장을 다 읽어야 도장이 찍히게 하면 대부분의
- * 날에 도장이 비어 있게 된다.
+ * "오늘 끝"을 보여 주는 것이 목적이고, 세 장을 다 읽어야 확인 표시가 남게 하면 대부분의
+ * 날에 표시가 비어 있게 된다.
  *
- * 스트릭은 날짜가 이어질 때만 는다. 하루를 건너뛰면 다음에 도장을 찍어도 1일부터다.
+ * 스트릭은 날짜가 이어질 때만 는다. 하루를 건너뛰면 다음에 확인해도 1일부터다.
  * 기기 시계를 뒤로 돌려도 저장된 기록을 덮어쓰지 않는다 — 시간을 되돌려 연속일을
  * 늘리는 길을 만들지 않는다.
  *
@@ -75,7 +75,7 @@ export function dayGap(from: string, to: string): number | null {
 }
 
 export type StreakRecord = {
-  /** 마지막으로 도장을 찍은 날 */
+  /** 마지막으로 확인 표시를 남긴 날 */
   day: string;
   /** 그날까지 이어진 일수 */
   streak: number;
@@ -99,7 +99,7 @@ export function parseStreak(raw: string | null | undefined): StreakRecord | null
 }
 
 /**
- * 오늘 도장을 반영한 새 기록.
+ * 오늘 확인을 반영한 새 기록.
  * - 오늘 목표를 못 채웠으면 기록 그대로
  * - 처음 찍으면 1일
  * - 어제 찍었으면 +1
@@ -140,7 +140,7 @@ export type DaySignals = {
 };
 
 export type DaySummary = DaySignals & {
-  /** 오늘 한 학습 동작 수(카드 + 교재 + 예측) */
+  /** 오늘 한 확인 동작 수(카드 + 해설 + 예측) */
   actions: number;
   /** 오늘 몫을 채웠나 — 하나라도 하면 찍힌다 */
   goalMet: boolean;
@@ -160,7 +160,7 @@ export function summarizeDay(signals: Partial<DaySignals> = {}): DaySummary {
 
 /**
  * `{ day, ids|done: [...] }` 꼴로 저장된 그날 목록의 개수.
- * 날짜가 다르거나 깨진 값이면 0 — 어제 읽은 것이 오늘 도장을 대신 채우면 거짓말이 된다.
+ * 날짜가 다르거나 깨진 값이면 0 — 어제 읽은 것이 오늘 확인을 대신 채우면 거짓말이 된다.
  */
 export function countDayList(
   raw: string | null | undefined,
@@ -185,7 +185,7 @@ export function countDayList(
   }
 }
 
-/** 이 폰에 남은 오늘의 학습 흔적을 한 번에 읽는다. */
+/** 이 폰에 남은 오늘의 확인 흔적을 한 번에 읽는다. */
 export function readDaySignals(
   storage: Readable | null,
   day: string,
@@ -236,10 +236,10 @@ export function recordDay(
   return next;
 }
 
-/** 도장 자리에 쓰는 말 */
+/** 확인 자리에 쓰는 말 */
 export function stampLabel(goalMet: boolean, en: boolean): string {
-  if (goalMet) return en ? "Done for today" : "오늘 학습 완료";
-  return en ? "Not yet today" : "오늘 몫 남음";
+  if (goalMet) return en ? "Briefing checked" : "오늘 브리핑 확인";
+  return en ? "Not checked yet" : "오늘 확인 전";
 }
 
 /** 연속일 옆에 붙는 한 줄 */
@@ -266,7 +266,7 @@ export function dayDetailLine(summary: DaySummary, en: boolean): string {
   }
   if (summary.predicted) parts.push(en ? "call made" : "예측 참여");
   if (parts.length === 0) {
-    return en ? "One card is enough to stamp today." : "한 장만 읽어도 오늘 도장이 찍힙니다.";
+    return en ? "One card is enough to check off today." : "한 장만 읽어도 오늘 확인으로 칩니다.";
   }
   return parts.join(" · ");
 }

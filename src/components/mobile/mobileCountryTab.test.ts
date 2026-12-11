@@ -18,14 +18,14 @@ import { linkEntry } from "@/data/koreaLinkMap";
 
 const render = (en: boolean) => renderToString(createElement(MobileCountryTab, { en }));
 
-describe("내 나라 탭 학습형 화면", () => {
-  it("오늘 학습 진도와 6개 교재를 그린다", () => {
+describe("내 나라 탭 해설 화면", () => {
+  it("오늘 브리핑 진도와 6개 해설을 그린다", () => {
     const html = render(false);
     expect(html).toContain("data-mobile-country-progress");
-    expect(html).toContain("오늘 학습");
+    expect(html).toContain("오늘 브리핑");
     expect(html).toMatch(/aria-valuenow="0"/);
     expect(html).toMatch(/aria-valuemax="6"/);
-    expect(html).toContain("학습 가이드 펼치기");
+    expect(html).toContain("해설 가이드 펼치기");
     for (const lesson of KOREA_LESSONS) {
       expect(html).toContain(`data-mobile-country-lesson="${lesson.id}"`);
       expect(html).toContain(`data-mobile-country-read="${lesson.id}"`);
@@ -34,8 +34,8 @@ describe("내 나라 탭 학습형 화면", () => {
 
   it("영어 화면도 같은 구조로 그린다", () => {
     const html = render(true);
-    expect(html).toContain("Today&#x27;s lesson");
-    expect(html).toContain("Open the learning guide");
+    expect(html).toContain("Today&#x27;s briefing");
+    expect(html).toContain("Open the briefing notes");
     expect(html).toContain("Open the full Korea briefing");
     expect(html).toMatch(/aria-valuemax="6"/);
   });

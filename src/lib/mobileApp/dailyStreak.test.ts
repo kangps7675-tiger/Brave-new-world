@@ -83,7 +83,7 @@ describe("오늘 몫 채우기", () => {
   });
 });
 
-describe("연속 학습일", () => {
+describe("연속 확인일", () => {
   it("처음 찍으면 1일", () => {
     expect(applyDay(null, "2026-12-10", true)).toEqual({ day: "2026-12-10", streak: 1 });
   });
@@ -247,11 +247,11 @@ describe("이 폰에 남은 오늘의 흔적", () => {
 });
 
 describe("화면 문구", () => {
-  it("도장 문구는 찍혔는지에 따라 달라진다", () => {
-    expect(stampLabel(true, false)).toBe("오늘 학습 완료");
-    expect(stampLabel(false, false)).toBe("오늘 몫 남음");
-    expect(stampLabel(true, true)).toBe("Done for today");
-    expect(stampLabel(false, true)).toBe("Not yet today");
+  it("확인 문구는 표시가 남았는지에 따라 달라진다", () => {
+    expect(stampLabel(true, false)).toBe("오늘 브리핑 확인");
+    expect(stampLabel(false, false)).toBe("오늘 확인 전");
+    expect(stampLabel(true, true)).toBe("Briefing checked");
+    expect(stampLabel(false, true)).toBe("Not checked yet");
   });
 
   it("연속일 안내는 오늘 채우면 몇 일이 되는지 말한다", () => {
@@ -262,12 +262,12 @@ describe("화면 문구", () => {
   });
 
   it("오늘 한 일을 0 없이 적는다", () => {
-    expect(dayDetailLine(summarizeDay({}), false)).toBe("한 장만 읽어도 오늘 도장이 찍힙니다.");
+    expect(dayDetailLine(summarizeDay({}), false)).toBe("한 장만 읽어도 오늘 확인으로 칩니다.");
     expect(dayDetailLine(summarizeDay({ readToday: 2, lessonsDone: 1 }), false)).toBe(
       "오늘 핵심 2장 · 내 나라 1건",
     );
     expect(dayDetailLine(summarizeDay({ predicted: true }), false)).toBe("예측 참여");
-    expect(dayDetailLine(summarizeDay({}), true)).toBe("One card is enough to stamp today.");
+    expect(dayDetailLine(summarizeDay({}), true)).toBe("One card is enough to check off today.");
     expect(dayDetailLine(summarizeDay({ readToday: 1, predicted: true }), true)).toBe(
       "1 card read · call made",
     );

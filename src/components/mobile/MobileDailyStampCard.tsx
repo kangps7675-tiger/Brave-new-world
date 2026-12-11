@@ -44,15 +44,15 @@ function sameSummary(a: DaySummary, b: DaySummary): boolean {
 }
 
 /**
- * 사건 탭의 「오늘 학습 완료」 도장과 연속 학습일.
+ * 사건 탭의 「오늘 브리핑 확인」 표시와 연속 확인일.
  *
- * 하루치를 끝낸 사람에게 도장을 찍어 주고, 며칠째 이어지는지 보여 준다. 여기서 끝내면
- * 학습 앱이 아니라 그냥 뉴스 앱이므로, 이어서 PC 웹의 3D 지구본으로 넘어가는 한 줄을
+ * 하루치를 끝낸 사람에게 확인 표시를 남기고, 며칠째 이어 봤는지 보여 준다. 여기서 끝내면
+ * 브리핑만 읽고 마는 앱이 되므로, 이어서 PC 웹의 3D 지구본으로 넘어가는 한 줄을
  * 같은 카드에 둔다. 오늘 읽은 해협·군사 움직임을 웹에서 선박·위성 레이어까지 입체로
  * 볼 수 있다는 것 — 폰에서 본 사람이 웹으로 넘어올 이유다.
  *
  * 진도는 이 폰의 저장소만 본다(계정 없음). 다른 탭에서 카드를 읽거나 「내 나라」
- * 교재를 펼치면 돌아올 때 다시 읽어 도장을 채운다.
+ * 해설을 펼치면 돌아올 때 다시 읽어 확인 표시를 채운다.
  */
 export function MobileDailyStampCard({ en, predicted = false }: MobileDailyStampCardProps) {
   const [summary, setSummary] = useState<DaySummary>(() => summarizeDay({}));
@@ -76,7 +76,7 @@ export function MobileDailyStampCard({ en, predicted = false }: MobileDailyStamp
     window.addEventListener("focus", sync);
     window.addEventListener("storage", sync);
     document.addEventListener("visibilitychange", onVisible);
-    // 같은 탭에서 카드를 읽으면 storage 이벤트가 오지 않는다. 도장이 늦게 차는 일이
+    // 같은 탭에서 카드를 읽으면 storage 이벤트가 오지 않는다. 확인 표시가 늦게 차는 일이
     // 없도록 가볍게 다시 센다(저장소 읽기 두 번).
     const timer = window.setInterval(sync, 20_000);
     return () => {
@@ -114,7 +114,7 @@ export function MobileDailyStampCard({ en, predicted = false }: MobileDailyStamp
     <section
       className="shrink-0 border-b px-3 pb-2 pt-2"
       style={{ borderColor: RULE, background: PAPER }}
-      aria-label={en ? "Today's study stamp" : "오늘 학습 도장"}
+      aria-label={en ? "Today's briefing check" : "오늘 브리핑 확인"}
       data-mobile-daily-stamp
       data-mobile-daily-stamp-done={done ? "true" : "false"}
     >
@@ -134,7 +134,7 @@ export function MobileDailyStampCard({ en, predicted = false }: MobileDailyStamp
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
-            {en ? "Today's study" : "오늘의 학습"}
+            {en ? "Today's briefing" : "오늘의 브리핑"}
           </h2>
           <p className="mt-0.5 text-caption font-bold" style={{ color: done ? OK : INK }}>
             {stamp}
@@ -151,7 +151,7 @@ export function MobileDailyStampCard({ en, predicted = false }: MobileDailyStamp
             {streak}
           </p>
           <p className="mt-0.5 text-micro" style={{ color: MUTED }}>
-            {en ? "day streak" : "일 연속"}
+            {en ? "in a row" : "연속 브리핑"}
           </p>
         </div>
       </div>
@@ -159,8 +159,8 @@ export function MobileDailyStampCard({ en, predicted = false }: MobileDailyStamp
       <div className="mt-2 border-t pt-1.5" style={{ borderColor: RULE }}>
         <p className="text-micro" style={{ color: BODY }}>
           {en
-            ? "The strait and military moves you just read — open them on a PC and the 3D globe shows the shipping and satellite layers in depth."
-            : "방금 본 해협·군사 움직임, PC 웹에서 3D 지구본으로 돌려보면 선박·위성 레이어까지 입체로 보입니다."}
+            ? "The strait and military moves you just read continue on the PC 3D globe board, with the shipping and satellite layers in depth."
+            : "방금 본 해협·군사 움직임은 PC 웹 3D 지구본 상황판에서 선박·위성 레이어까지 이어서 볼 수 있습니다."}
         </p>
         <div className="mt-1 flex items-center gap-2">
           <p className="min-w-0 flex-1 text-micro" style={{ color: MUTED }}>

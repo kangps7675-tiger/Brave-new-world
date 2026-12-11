@@ -38,8 +38,8 @@ export type MobilePredictCardProps = {
  * 서버에도 보내며, 어제 결과가 정산됐으면 연속 적중을 기기에서 갱신한다.
  * 기록이 쌓이면 옆의 「자랑」으로 카드 한 장을 만들어 카톡·X에 바로 보낼 수 있다.
  *
- * 위에는 「오늘 학습 완료」 도장 카드가 붙는다. 물음을 못 받아 예측 칸이 비어도
- * 도장은 그대로 보인다 — 오늘 읽은 진도는 예측과 상관없이 남는 기록이기 때문이다.
+ * 위에는 「오늘 브리핑 확인」 카드가 붙는다. 물음을 못 받아 예측 칸이 비어도
+ * 확인 표시는 그대로 보인다 — 오늘 읽은 진도는 예측과 상관없이 남는 기록이기 때문이다.
  */
 export function MobilePredictCard({ en }: MobilePredictCardProps) {
   const targetDate = nextUtcRankDate();

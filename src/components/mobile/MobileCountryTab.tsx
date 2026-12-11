@@ -40,25 +40,25 @@ function clock(t: number | null): string {
   return new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-/** 화면 문구 — 학습 화면 자체의 말이므로 데이터와 따로 둔다 */
+/** 화면 문구 — 해설 화면 자체의 말이므로 데이터와 따로 둔다 */
 const UI = {
   ko: {
     refreshed: (at: string | null, loading: boolean) =>
       at ? `마지막 갱신 ${at} · 5분마다` : loading ? "불러오는 중" : "아직 받지 못했습니다",
     refresh: "새로고침",
-    englishNote: "브리핑 본문은 아직 한국어로만 씁니다. 학습 가이드는 영어로도 볼 수 있습니다.",
+    englishNote: "브리핑 본문은 아직 한국어로만 씁니다. 해설 가이드는 영어로도 볼 수 있습니다.",
     failed: (parts: string) => `${parts}을(를) 이번에 받지 못했습니다. 마지막으로 받은 내용입니다.`,
-    progressLabel: "오늘 학습",
-    progressHint: "카드를 펼쳐 읽고 「읽음」을 눌러 두면 오늘 몇 개를 짚었는지 남습니다. 자정에 새로 시작합니다.",
+    progressLabel: "오늘 브리핑",
+    progressHint: "카드를 펼쳐 읽고 「읽음」을 눌러 두면 오늘 몇 개를 확인했는지 남습니다. 자정에 새로 시작합니다.",
     allDone: "오늘 6개를 다 읽었습니다. 내일 새 브리핑으로 다시 시작합니다.",
     markRead: "읽음",
     markedRead: "읽음 ✓",
-    expand: "학습 가이드 펼치기",
-    collapse: "학습 가이드 접기",
+    expand: "해설 가이드 펼치기",
+    collapse: "해설 가이드 접기",
     whatTitle: "이 칸은 무엇을 보나",
     whyTitle: "왜 내 생활에 닿나 (환율·물류·안보)",
     termsTitle: "헷갈리는 말",
-    figuresTitle: "이 숫자만 기억하세요",
+    figuresTitle: "핵심 숫자",
     basis: "기준",
     judgeTitle: "브리핑의 판단 — 얻는 것과 잃는 것",
     gain: "얻는 것",
@@ -76,26 +76,26 @@ const UI = {
     disclaimer:
       "시사점은 우리 해석이며 검수 전입니다. 기사 사진은 그 기사의 대표 사진이고 현장 사진으로 확인된 것은 아닙니다.",
     dataNote:
-      "학습 가이드의 숫자는 한국 연결 지도에 적힌 값과 기준 시점을 그대로 옮겼습니다. 확인되지 않은 값은 넣지 않았습니다.",
+      "해설 가이드의 숫자는 한국 연결 지도에 적힌 값과 기준 시점을 그대로 옮겼습니다. 확인되지 않은 값은 넣지 않았습니다.",
     section: "내 나라",
   },
   en: {
     refreshed: (at: string | null, loading: boolean) =>
       at ? `Updated ${at} · every 5 min` : loading ? "Loading" : "Nothing received yet",
     refresh: "Refresh",
-    englishNote: "The briefing itself is still written in Korean. The learning guide is available in English.",
+    englishNote: "The briefing itself is still written in Korean. The briefing notes are available in English.",
     failed: (parts: string) => `Could not fetch ${parts} this time. Showing what was last received.`,
-    progressLabel: "Today's lesson",
+    progressLabel: "Today's briefing",
     progressHint: "Open a card, read it and press “Read” to keep count. It starts over at midnight.",
     allDone: "All six read today. A new briefing starts tomorrow.",
     markRead: "Read",
     markedRead: "Read ✓",
-    expand: "Open the learning guide",
-    collapse: "Close the learning guide",
+    expand: "Open the briefing notes",
+    collapse: "Close the briefing notes",
     whatTitle: "What this card shows",
     whyTitle: "How it reaches daily life (rates, freight, security)",
     termsTitle: "Words that get in the way",
-    figuresTitle: "Remember just these numbers",
+    figuresTitle: "Key numbers",
     basis: "as of",
     judgeTitle: "The briefing's call — what Korea gains and loses",
     gain: "Gains",
@@ -231,7 +231,7 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
         </button>
       </div>
 
-      {/* 오늘 학습 진도 — 기기에 남기고, 날짜가 바뀌면 새로 센다 */}
+      {/* 오늘 브리핑 진도 — 기기에 남기고, 날짜가 바뀌면 새로 센다 */}
       <div
         className="mt-2 rounded-sm border px-3 py-2"
         style={{ borderColor: RULE, background: CARD }}
