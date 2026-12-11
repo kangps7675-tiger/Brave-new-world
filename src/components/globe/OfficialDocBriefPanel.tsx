@@ -18,9 +18,10 @@ const RULE = "#DDD4C3";
  *
  * 01 문서 내용   누가 어떤 형식으로 낸 문서인지
  * 02 핵심 요약   원문 요약에서 뽑은 3~4줄
- * 03 향후 파장   이어질 결과와 다음에 확인할 지점
+ * 03 향후 파장   이 문서 하나가 아니라 RSS·텔레그램·GDELT·싱크탱크·팩트시트 교차 신호를 묶은 판단
  *
- * 첫 화면은 자료만으로 만든 규칙 폴백이 즉시 채운다. 서버 LLM이 답하면 그 자리에서 바꾼다.
+ * 첫 화면은 자료만으로 만든 규칙 폴백이 즉시 채운다. 서버가 답하면 그 자리에서 바꾸고,
+ * 서버가 LLM 없이 규칙 문장만 돌려줘도 교차 신호 건수가 들어간 문장으로 바뀐다.
  * 어느 쪽이든 자동 생성이며 검수 전이라는 사실을 아래에 밝힌다.
  */
 export function OfficialDocBriefPanel({ input, en }: { input: DocBriefInput; en: boolean }) {
@@ -44,7 +45,7 @@ export function OfficialDocBriefPanel({ input, en }: { input: DocBriefInput; en:
         if (!alive) return;
         if (json.ok && json.brief) {
           setBrief(json.brief);
-          setState("ready");
+          setState(json.source === "rule-fallback" ? "fallback" : "ready");
         } else {
           setState("fallback");
         }
@@ -62,15 +63,15 @@ export function OfficialDocBriefPanel({ input, en }: { input: DocBriefInput; en:
   const note =
     state === "ready"
       ? en
-        ? "Written from the issuer's summary and publication details. Not reviewed."
-        : "발행처 요약과 발행 정보로 자동 작성했습니다. 검수 전입니다."
+        ? "Built from the document and crossed RSS, Telegram, GDELT, think-tank and fact-sheet signals. Not reviewed."
+        : "공식문서와 RSS·텔레그램·GDELT·싱크탱크·팩트시트 교차 신호를 묶어 자동 작성했습니다. 검수 전입니다."
       : state === "loading"
         ? en
           ? "Reading the original now. This can take a few seconds."
           : "원문을 읽고 있습니다. 잠시 걸립니다."
         : en
-          ? "Basic note from the publication details only. The longer reading could not be loaded."
-          : "발행 정보만으로 만든 기본 정리입니다. 자세한 설명을 불러오지 못했습니다.";
+          ? "Basic brief from the document details and the cross-signal counts. The longer reading could not be loaded."
+          : "문서 정보와 교차 신호 건수로 만든 기본 문장입니다. 자세한 설명을 불러오지 못했습니다.";
 
   return (
     <section className="space-y-2" data-doc-brief data-doc-brief-source={state}>

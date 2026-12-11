@@ -9,7 +9,15 @@
 
 import type { DocKind } from "@/data/officialDocs";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
+import {
+  CROSS_AXIS_LABEL,
+  CROSS_DOMAIN_LABEL,
+  CROSS_GRADE_LABEL,
+  crossWatchHints,
+  type CrossSignalReport,
+} from "@/lib/officialDocs/briefCrossSignals";
 import { KIND_KO } from "@/lib/officialDocs/classify";
+import { josa } from "@/lib/koreanJosa";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { DiplomacyThread } from "@/lib/officialDocs/threads";
 import { actorLabel } from "@/lib/officialDocs/threads";
@@ -44,9 +52,22 @@ export type DocBriefInput = {
   relatedTitles?: string[];
   /** 이 문서가 나온 맥락. 가닥의 당사자와 기간처럼 자료에 있는 것만 적는다. */
   context?: string;
+  /**
+   * 원문(주로 영어) 제목·요약. 교차 신호를 맞대는 데만 쓰고 화면 문장에는 쓰지 않는다.
+   * 화면 언어가 한국어라 제목이 번역문이면, 영어 낱말로만 도는 엄격 매칭이 아무것도 잡지 못한다.
+   */
+  matchText?: string;
 };
 
 export type DocBriefSource = "claude" | "cache" | "rule-fallback";
+
+/** 응답에 함께 실어 보내는 교차 신호 요약. 화면이 출처를 밝히는 데 쓴다 */
+export type DocBriefCrossSummary = {
+  axes: Record<string, { total: number; looked: boolean }>;
+  axesFired: number;
+  index: number;
+  grade: string;
+};
 
 export type DocBriefResponse = {
   ok: boolean;
@@ -54,6 +75,7 @@ export type DocBriefResponse = {
   reason?: string;
   brief: DocBrief | null;
   model?: string;
+  cross?: DocBriefCrossSummary;
 };
 
 const KIND_EN: Record<string, string> = {
@@ -84,6 +106,7 @@ export function briefInputOfDoc(doc: PolledDoc, en: boolean): DocBriefInput {
     agency: doc.agency || undefined,
     summary,
     tags: doc.tags || undefined,
+    matchText: [doc.title, doc.titleEn, doc.summary, doc.summaryEn].filter(Boolean).join(" ") || undefined,
   };
 }
 
@@ -161,10 +184,78 @@ function topicLabelsOf(tags: string | undefined, en: boolean): string[] {
 }
 
 /**
+ * 교차 신호로 쓰는 03 향후 파장 문장. 서버 LLM이 답하지 못해도 이 문장은 숫자로 채워진다.
+ * 붙은 축과 건수, 최근 집중도, 문서와 현장의 온도차, 걸린 분야만 적고 결과를 지어내지 않는다.
+ */
+export function crossOutlook(cross: CrossSignalReport, en: boolean): string {
+  const p = cross.perAxis;
+  const sentences: string[] = [];
+  const grade = CROSS_GRADE_LABEL[cross.grade][en ? "en" : "ko"];
+  const missed = cross.axes.filter((axis) => !axis.looked).map((axis) => CROSS_AXIS_LABEL[axis.id][en ? "en" : "ko"]);
+
+  if (cross.axesFired === 0) {
+    sentences.push(
+      en
+        ? `Overall reading: ${grade}. No RSS, Telegram, GDELT or think-tank signal on the same matter was caught at the same time.`
+        : `종합 파장은 ${grade}입니다. RSS·텔레그램·GDELT·싱크탱크에서 같은 사안으로 동시에 잡힌 후속 신호가 없습니다.`,
+    );
+  } else {
+    sentences.push(
+      en
+        ? `Overall reading: ${grade}. Signals on the same matter came in on ${cross.axesFired} of the five axes.`
+        : `종합 파장은 ${grade}입니다. 다섯 축 가운데 ${cross.axesFired}개 축에서 같은 사안이 붙었습니다.`,
+    );
+    sentences.push(
+      en
+        ? `RSS ${p.rss}, Telegram ${p.telegram}, GDELT ${p.gdelt}, think tanks ${p.thinktank}, fact sheets and gazettes ${p.factsheet}.`
+        : `RSS ${p.rss}건, 텔레그램 ${p.telegram}건, GDELT ${p.gdelt}건, 싱크탱크 ${p.thinktank}건, 팩트시트·관보 ${p.factsheet}건입니다.`,
+    );
+    if (cross.recent24h > 0 || cross.recent72h > 0) {
+      sentences.push(
+        en
+          ? `${cross.recent24h} arrived in the last 24 hours and ${cross.recent72h} in the last 72 hours.`
+          : `최근 24시간 안에 ${cross.recent24h}건, 72시간 안에 ${cross.recent72h}건이 함께 움직였습니다.`,
+      );
+    }
+    if (cross.divergence.label === "field-hot") {
+      sentences.push(en ? "The field signal runs hotter than the document's wording." : "현장 신호가 문서의 문구보다 뜨겁습니다.");
+    } else if (cross.divergence.label === "words-ahead") {
+      sentences.push(
+        en
+          ? "The document's wording is strong, but few field signals have landed yet."
+          : "문서의 문구는 강한데 현장에서 붙은 신호는 적습니다.",
+      );
+    } else if (cross.divergence.label === "aligned") {
+      sentences.push(
+        en ? "The document's wording and the field signal run at a similar temperature." : "문서의 문구와 현장 신호의 온도가 비슷합니다.",
+      );
+    }
+  }
+
+  const domains = cross.domains.map((domain) => CROSS_DOMAIN_LABEL[domain][en ? "en" : "ko"]).join(en ? ", " : "·");
+  if (domains) {
+    sentences.push(
+      en
+        ? `What follows in the next one to two weeks will show on the ${domains} side.`
+        : `앞으로 1~2주 안에 ${domains} 쪽에서 후속 신호가 붙는지가 판단을 가릅니다.`,
+    );
+  }
+  if (missed.length > 0) {
+    sentences.push(
+      en
+        ? `${missed.join(", ")} could not be read this time, so that axis counts as unconfirmed, not empty.`
+        : `${josa(missed.join("·"), "은/는")} 이번에 조회하지 못했습니다. 그 축은 신호 없음이 아니라 미확인입니다.`,
+    );
+  }
+  return sentences.join(" ");
+}
+
+/**
  * 규칙 기반 폴백. 자료에 있는 것만 적는다.
  * 요약이 없으면 없다고 적고, 전망은 "이 문서만으로는 판단할 수 없다"까지만 말한다.
+ * 교차 신호 보고서를 받으면 03 칸은 그 숫자로 채운다.
  */
-export function fallbackDocBrief(input: DocBriefInput, en: boolean): DocBrief {
+export function fallbackDocBrief(input: DocBriefInput, en: boolean, cross?: CrossSignalReport | null): DocBrief {
   const kind = briefKindLabel(input.kind, en);
   const date = input.publishedAt ? input.publishedAt.slice(0, 10) : en ? "date not given" : "날짜 없음";
   const agency = input.agency && input.agency !== input.issuerName ? input.agency : "";
@@ -191,15 +282,18 @@ export function fallbackDocBrief(input: DocBriefInput, en: boolean): DocBrief {
     ? "One document does not settle how the other side will answer or what it will do next. Official responses, press reports and analysis on the same matter are collected into this view as they arrive."
     : "이 문서 하나로 상대 당국이 어떻게 답할지, 어떤 조치를 할지 판단할 수는 없습니다. 같은 사안의 공식 발표와 보도, 분석이 들어오는 대로 이 화면에 함께 묶입니다.";
   const topicLine = topics.length > 0 ? (en ? ` Topics in play: ${topics.join(", ")}.` : ` 지금 걸린 주제는 ${topics.join(", ")}입니다.`) : "";
-  const outlook = `${base}${topicLine}`;
+  const outlook = cross ? crossOutlook(cross, en) : `${base}${topicLine}`;
 
-  const watch = en
-    ? [
-        "Official response from the other party or from international bodies",
-        "Follow-up official documents on the same matter",
-        "Implementation steps confirmed in press reports",
-      ]
-    : ["상대 당국과 국제기구의 공식 반응", "같은 사안의 후속 공식 문서", "보도에서 확인되는 이행 조치"];
+  const watch =
+    cross && cross.watchHints.length > 0
+      ? crossWatchHints(cross, en)
+      : en
+        ? [
+            "Official response from the other party or from international bodies",
+            "Follow-up official documents on the same matter",
+            "Implementation steps confirmed in press reports",
+          ]
+        : ["상대 당국과 국제기구의 공식 반응", "같은 사안의 후속 공식 문서", "보도에서 확인되는 이행 조치"];
 
   return { what, points, outlook, watch };
 }
@@ -312,6 +406,7 @@ export function sanitizeBriefRequest(value: unknown): { lang: DocBriefLang; inpu
       tags: cleanText(doc.tags, 400) || undefined,
       relatedTitles: relatedTitles.length > 0 ? relatedTitles : undefined,
       context: cleanText(doc.context, 800) || undefined,
+      matchText: cleanText(doc.matchText, 1200) || undefined,
     },
   };
 }
