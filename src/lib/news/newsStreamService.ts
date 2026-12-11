@@ -1,6 +1,8 @@
 import { buildNewsStream } from "@/lib/news/pipeline";
 import {
   ensureLocalizedNewsPayload,
+  localizeCachedPayload,
+  needsLocalization,
   translateNewsStreamPayload,
 } from "@/lib/news/translateNews";
 import {
@@ -13,6 +15,18 @@ import type { NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 import type { ViewPackageId } from "@/lib/viewPackages";
 
 export const NEWS_MEMORY_TTL_MS = 90_000;
+
+/**
+ * D1 읽기에 주는 시간. 이 안에 못 받으면 기다리지 않고 다음 길로 넘어간다.
+ * 만료된 사본을 찾는 쿼리 하나에 첫 화면이 붙잡히면 안 된다.
+ */
+export const NEWS_CACHED_READ_BUDGET_MS = 700;
+
+/**
+ * 새로 긁을 때 응답에 쓸 수 있는 시간. 넘으면 「모으는 중」으로 먼저 내려보내고
+ * 빌드는 뒤에서 계속 돈다 — 20~60초짜리 RSS·번역을 첫 화면이 기다리지 않는다.
+ */
+export const NEWS_FIRST_RESPONSE_BUDGET_MS = 1_000;
 
 export const VALID_NEWS_PACKAGES = new Set<ViewPackageId>([
   "breaking",
@@ -29,6 +43,9 @@ const memoryCache = new Map<string, MemoryEntry>();
 
 /** 같은 cacheKey로 이미 도는 빌드. 새 요청이 들어와도 이 약속을 함께 기다린다. */
 const inFlightBuilds = new Map<string, Promise<NewsStreamPayload>>();
+
+/** 캐시 사본의 번역을 뒤에서 채우는 작업 — 같은 키로 하나만 돈다. */
+const localizationRepairs = new Map<string, Promise<void>>();
 
 export function parsePackagesParam(raw: string | null): ViewPackageId[] | undefined {
   if (!raw) return undefined;
@@ -67,6 +84,36 @@ export function emptyNewsPayload(message: string): NewsStreamPayload {
   };
 }
 
+/**
+ * 첫 응답 예산을 다 쓰고도 새 사본이 안 나왔을 때 내려보내는 빈 페이로드.
+ * `pending`이 붙으므로 화면은 「소식 없음」이 아니라 뼈대를 세운다.
+ * 빌드는 백그라운드에 남아 있으니 다음 요청은 그 결과를 받는다.
+ */
+export function warmingNewsPayload(): NewsStreamPayload {
+  const payload = emptyNewsPayload("속보를 모으는 중입니다");
+  delete payload.error;
+  return { ...payload, pending: true };
+}
+
+/**
+ * ms 안에 끝나지 않으면 null. 약속 자체는 취소하지 않는다 —
+ * 새 빌드는 그대로 이어져 다음 요청이 결과를 받는다.
+ */
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  if (!(ms > 0)) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function readMemoryEntry(cacheKey: string): MemoryEntry | null {
   const hit = memoryCache.get(cacheKey);
   if (!hit) return null;
@@ -91,10 +138,15 @@ export function writeNewsMemoryCache(
 export function resetNewsStreamCacheForTest() {
   memoryCache.clear();
   inFlightBuilds.clear();
+  localizationRepairs.clear();
 }
 
 export function isNewsStreamBuildInFlight(cacheKey: string): boolean {
   return inFlightBuilds.has(cacheKey);
+}
+
+export function isLocalizationRepairInFlight(cacheKey: string): boolean {
+  return localizationRepairs.has(cacheKey);
 }
 
 /**
@@ -148,9 +200,43 @@ export function revalidateNewsStream(options: {
   });
 }
 
+/**
+ * 캐시 사본의 제목이 아직 요청 언어가 아니면 뒤에서 다시 옮긴다.
+ * 응답은 지금 사본으로 나가고, 번역이 끝나면 메모리·D1을 갈아 끼운다.
+ * (예전에는 이 번역을 응답 앞에서 기다려 lang=ko 요청이 10초 가까이 묶였다)
+ */
+function repairLocalizationInBackground(options: {
+  key: string;
+  packages?: ViewPackageId[];
+  lang: LabelLanguage;
+  payload: NewsStreamPayload;
+}) {
+  const { key, packages, lang, payload } = options;
+  if (!needsLocalization(payload, lang)) return;
+  if (localizationRepairs.has(key)) return;
+  const task = ensureLocalizedNewsPayload(payload, lang)
+    .then((localized) => {
+      if (localized === payload) return;
+      writeNewsMemoryCache(key, localized);
+      void writeNewsStreamToD1({
+        cacheKey: key,
+        packages: packages?.join(",") ?? null,
+        lang,
+        payload: localized,
+      });
+    })
+    .catch(() => {
+      // 다음 요청이 다시 시도한다
+    })
+    .finally(() => {
+      if (localizationRepairs.get(key) === task) localizationRepairs.delete(key);
+    });
+  localizationRepairs.set(key, task);
+}
+
 export type ResolveNewsStreamResult = {
   payload: NewsStreamPayload;
-  source: "memory" | "d1" | "live";
+  source: "memory" | "d1" | "live" | "warming";
   ageMs?: number;
   /** 지난 사본을 먼저 내려보내고 뒤에서 새로 긁는 중 */
   stale?: boolean;
@@ -158,19 +244,30 @@ export type ResolveNewsStreamResult = {
 
 /**
  * 메모리 → D1 → live 순으로 뉴스 페이로드 확보.
- * 캐시가 신선하지 않아도 2시간 안쪽이면 바로 돌려주고, 새 RSS는 뒤에서 긁는다.
+ *
+ * 첫 화면이 RSS를 기다려 10초씩 비어 있던 자리(2026-12-12). 캐시가 있으면 번역도
+ * 기다리지 않고 바로 내려보내고, 캐시가 모자라면 첫 응답 예산(기본 1초)만 쓰고
+ * 「모으는 중」(pending)으로 돌려준다. 새 빌드는 뒤에서 계속 돌아 다음 요청이 받는다.
+ * 서버 번역은 캐시 사본에 빠진 제목을 뒤에서 채우는 방식으로만 돈다.
  */
 export async function resolveNewsStream(options: {
   packages?: ViewPackageId[];
   lang: LabelLanguage;
   preferLive?: boolean;
+  /** 첫 응답에 쓸 수 있는 시간(ms). 0 이하면 예산 없이 끝까지 기다린다. */
+  budgetMs?: number;
 }): Promise<ResolveNewsStreamResult> {
+  const startedAt = Date.now();
+  const budgetMs = options.preferLive
+    ? 0
+    : (options.budgetMs ?? NEWS_FIRST_RESPONSE_BUDGET_MS);
+  const remaining = () => (budgetMs > 0 ? budgetMs - (Date.now() - startedAt) : Infinity);
   const key = newsCacheKey(options.packages, options.lang);
 
   if (!options.preferLive) {
     const mem = readMemoryEntry(key);
     if (mem) {
-      const payload = await ensureLocalizedNewsPayload(mem.payload, options.lang);
+      const payload = localizeCachedPayload(mem.payload, options.lang);
       if (payload !== mem.payload) {
         writeNewsMemoryCache(key, payload, mem.stale);
         void writeNewsStreamToD1({
@@ -180,13 +277,22 @@ export async function resolveNewsStream(options: {
           payload,
         });
       }
+      repairLocalizationInBackground({
+        key,
+        packages: options.packages,
+        lang: options.lang,
+        payload,
+      });
       if (mem.stale) revalidateNewsStream({ packages: options.packages, lang: options.lang });
       return { payload, source: "memory", stale: mem.stale };
     }
 
-    const fromD1 = await readNewsStreamFromD1(key, NEWS_D1_TTL_MS);
+    const fromD1 = await withTimeout(
+      readNewsStreamFromD1(key, NEWS_D1_TTL_MS),
+      Math.min(NEWS_CACHED_READ_BUDGET_MS, Math.max(1, remaining())),
+    );
     if (fromD1?.payload) {
-      const payload = await ensureLocalizedNewsPayload(fromD1.payload, options.lang);
+      const payload = localizeCachedPayload(fromD1.payload, options.lang);
       writeNewsMemoryCache(key, payload, fromD1.stale);
       if (payload !== fromD1.payload) {
         void writeNewsStreamToD1({
@@ -196,14 +302,26 @@ export async function resolveNewsStream(options: {
           payload,
         });
       }
+      repairLocalizationInBackground({
+        key,
+        packages: options.packages,
+        lang: options.lang,
+        payload,
+      });
       if (fromD1.stale) revalidateNewsStream({ packages: options.packages, lang: options.lang });
       return { payload, source: "d1", ageMs: fromD1.ageMs, stale: fromD1.stale };
     }
   }
 
-  const payload = await buildAndCacheNewsStream({
+  /** 캐시가 없거나 비었나 — 새로 긁되 첫 응답 예산을 넘기지 않는다 */
+  const build = buildAndCacheNewsStream({
     packages: options.packages,
     lang: options.lang,
   });
-  return { payload, source: "live" };
+  if (budgetMs <= 0) {
+    return { payload: await build, source: "live" };
+  }
+  const built = await withTimeout(build, remaining());
+  if (!built) return { payload: warmingNewsPayload(), source: "warming" };
+  return { payload: built, source: "live" };
 }

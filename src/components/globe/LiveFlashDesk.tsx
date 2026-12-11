@@ -36,6 +36,7 @@ import { quickCrossAxisStates, quickCrossBadges, type CrossBadge } from "@/lib/d
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
+import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -134,6 +135,10 @@ type Props = {
   narrow?: boolean;
   /** 폰: 위치로 가기·위성으로 보기 뒤에 창을 접어 지도를 보여 준다 */
   collapseOnAction?: boolean;
+  /** 첫 속보가 오기 전 — 빈 「소식 없음」 대신 뼈대를 세운다 */
+  loading?: boolean;
+  /** 「매일 아침 메일로 받기」 — 신청 창을 연다 */
+  onOpenBriefingSignup?: () => void;
 };
 
 /**
@@ -166,6 +171,8 @@ export function LiveFlashDesk({
   front,
   narrow = false,
   collapseOnAction = false,
+  loading = false,
+  onOpenBriefingSignup,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -536,7 +543,39 @@ export function LiveFlashDesk({
           ) : null}
         </p>
 
+        {/*
+          메일 신청 — 지구본을 구경하다 나가는 사람이 마지막으로 볼 자리.
+          구경만 하고 나가도 매일 아침 한 통 받아 볼 수 있게, 목록 위에 한 번만 건다.
+        */}
+        {onOpenBriefingSignup ? (
+          <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: RULE, background: "#FBF6EA" }}>
+            <button
+              type="button"
+              onClick={onOpenBriefingSignup}
+              className="flex w-full items-center justify-between gap-2 border px-2.5 py-1.5 text-left transition-colors hover:bg-[#F3E6C8]"
+              style={{ borderColor: INK, background: "transparent" }}
+              aria-haspopup="dialog"
+              data-desk-briefing-signup
+            >
+              <span className="min-w-0">
+                <span className="block text-caption font-bold leading-tight" style={{ color: INK }}>
+                  {en ? "Get it by email each morning" : "매일 아침 메일로 받기"}
+                </span>
+                <span className="mt-0.5 block text-micro leading-snug" style={{ color: MUTED }}>
+                  {en
+                    ? "One briefing at 7 a.m. KST. In-depth reports can be added to the same request."
+                    : "아침 7시(한국시간)에 한 통. 심층 보고서도 같은 신청에서 고를 수 있습니다."}
+                </span>
+              </span>
+              <span aria-hidden className="shrink-0 font-mono text-caption leading-none" style={{ color: INK }}>
+                →
+              </span>
+            </button>
+          </div>
+        ) : null}
+
         <div className="min-h-0 flex-1 overflow-y-auto" aria-label={en ? "Latest flashes" : "최신 속보 목록"}>
+          {loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} /> : null}
           {groups.map((g) => (
             <div key={g.cat}>
               <p

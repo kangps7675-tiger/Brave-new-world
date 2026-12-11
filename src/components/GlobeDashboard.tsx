@@ -131,6 +131,11 @@ const DeepReportSidebar = dynamic(
   () => import("@/components/globe/DeepReportSidebar").then((m) => m.DeepReportSidebar),
   { ssr: false },
 );
+/** 메일 신청 창 — 누를 때만 받는다. 첫 화면 청크에 랜딩 폼을 싣지 않는다 */
+const BriefingSignupDialog = dynamic(
+  () => import("@/components/globe/BriefingSignupDialog").then((m) => m.BriefingSignupDialog),
+  { ssr: false },
+);
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
 import { CountryImpactPanel } from "@/components/globe/CountryImpactPanel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
@@ -971,6 +976,8 @@ export function GlobeDashboard({
   const [gdeltFetchedAt, setGdeltFetchedAt] = useState<string | null>(null);
   const [telegramAlerts, setTelegramAlerts] = useState<TelegramAlert[]>([]);
   const [newsStreamPayload, setNewsStreamPayload] = useState<NewsStreamPayload | null>(null);
+  /** 웹 「매일 아침 메일로 받기」 — 한 번 누르면 바로 신청 창 */
+  const [briefingSignupOpen, setBriefingSignupOpen] = useState(false);
   /** 세슘 전황 책 보고서 — 국소 프로토타입 */
   const [theaterSitrepRegion] = useState<TheaterSitrepRegionId | null>(null);
   /** IntelContract Source drill — 관측/지정학/지경학 공통 */
@@ -1375,6 +1382,13 @@ export function GlobeDashboard({
         : liveDeskItems,
     [liveDeskItems, pinnedDeskItem],
   );
+  const deskItemCount = deskItems.length;
+  /**
+   * 첫 속보가 아직 없는 상태. 아예 받기 전(null)이거나, 서버가 「모으는 중」(pending)으로
+   * 먼저 내려보낸 빈 사본일 때. 이때는 「소식 없음」 대신 뼈대를 세운다.
+   */
+  const deskFeedLoading =
+    deskItemCount === 0 && (newsStreamPayload === null || newsStreamPayload.pending === true);
   const deskNewsPool = useMemo(
     () => [
       ...(newsStreamPayload?.hero ? [newsStreamPayload.hero] : []),
@@ -6460,6 +6474,7 @@ export function GlobeDashboard({
         setShowFeatureGuide={setShowFeatureGuide}
         onSceneStart={openSceneMissionPicker}
         onOpenSources={() => setShowSourcesPanel(true)}
+        onOpenBriefingSignup={() => setBriefingSignupOpen(true)}
         onOpenPurposeJob={() => setPurposeJobForced(true)}
         onOpenLayers={() => openLeftDrawer("layers")}
         onOpenSettings={() => openLeftDrawer("settings")}
@@ -7155,10 +7170,21 @@ export function GlobeDashboard({
             })()
           : null}
 
+        {/* 웹 뉴스레터 신청 창 — 상단 바·속보 데스크의 같은 문이 여기를 연다 */}
+        {briefingSignupOpen ? (
+          <BriefingSignupDialog
+            open
+            en={labelLanguage === "en"}
+            onClose={() => setBriefingSignupOpen(false)}
+          />
+        ) : null}
+
         {!landingCurtainActive && (deskOpenId != null || deskInboxOpen) ? (
           <LiveFlashDesk
             collapseOnAction={isPhoneUi}
             newsPool={deskNewsPool}
+            loading={deskFeedLoading}
+            onOpenBriefingSignup={() => setBriefingSignupOpen(true)}
             lang={labelLanguage}
             items={deskItems}
             shipIds={liveDeskShipIds}

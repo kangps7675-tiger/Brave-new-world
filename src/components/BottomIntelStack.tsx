@@ -41,6 +41,7 @@ import { TelegramIntelFeed, alertMatchesMediaFilter } from "@/components/Telegra
 import { ViinaFrontEventsPanel } from "@/components/ViinaFrontEventsPanel";
 import { VideoNewsPanel } from "@/components/VideoNewsPanel";
 import { GdeltAlertPanel } from "@/components/GdeltAlertPanel";
+import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { useCompactUi } from "@/hooks/useCompactUi";
 import type { MenuCoreAlert } from "@/lib/regionFilter";
 import type { ViinaFrontEvent } from "@/lib/viinaFrontEvents";
@@ -480,6 +481,25 @@ export function NewsStreamProvider({
     void refresh();
     return visibleInterval(() => void refresh(), liveNewsPollMs() || POLL_MS_FALLBACK);
   }, [refresh, visible, packagesKey, langKey]);
+
+  /**
+   * 「모으는 중」(pending)으로 먼저 온 응답은 몇 초 뒤 다시 묻는다.
+   * 기본 폴링(2분 30초)을 기다리면 뼈대가 그동안 서 있게 된다.
+   * 빌드가 끝날 때까지만, 최대 여섯 번(24초)까지 — 그 뒤는 평소 폴링에 맡긴다.
+   */
+  const pendingRetriesRef = useRef(0);
+  useEffect(() => {
+    if (!payload?.pending) {
+      pendingRetriesRef.current = 0;
+      return;
+    }
+    if (!visible || pendingRetriesRef.current >= 6) return;
+    const timer = window.setTimeout(() => {
+      pendingRetriesRef.current += 1;
+      void refresh();
+    }, 4_000);
+    return () => window.clearTimeout(timer);
+  }, [payload, visible, refresh]);
 
   /** 영문 모드: 원문 유지. 한글 모드: titleKo/bodyKo 없으면 클라이언트 재번역 */
   const localizeEntries = useMemo(() => {
@@ -2485,21 +2505,56 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                   {(preferEconomyNews ? displayTier1 : tier1Items).length === 0 &&
                   (preferEconomyNews ? displayTier2 : tier2Items).length === 0 &&
                   (preferEconomyNews ? displayTier3 : tier3Items).length === 0 ? (
-                    <p className="py-8 text-center text-sm text-slate-500">
-                      {newsSearchQuery.trim()
-                        ? `"${newsSearchQuery.trim()}" 검색 결과가 없습니다.`
-                        : preferEconomyNews && economyGenre !== "all"
-                          ? lang === "en"
-                            ? `No news in ${economyGenreLabel(economyGenre, lang)}.`
-                            : `${economyGenreLabel(economyGenre, lang)} 카테고리 뉴스가 없습니다.`
-                          : preferEconomyNews || theaterFilter === "all"
+                    !payload || payload.pending ? (
+                      <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
+                    ) : (
+                      <div className="px-4 py-8" data-news-empty>
+                        <p className="text-center text-sm text-slate-500">
+                          {newsSearchQuery.trim()
                             ? lang === "en"
-                              ? "No news to display."
-                              : "표시할 뉴스가 없습니다."
-                            : lang === "en"
-                              ? `No news for ${theaterLabel(theaterFilter, lang)}.`
-                              : `${theaterLabel(theaterFilter, lang)} 전장 뉴스가 없습니다.`}
-                    </p>
+                              ? `Nothing matched “${newsSearchQuery.trim()}”.`
+                              : `"${newsSearchQuery.trim()}" 검색 결과가 없습니다.`
+                            : economyGenre !== "all"
+                              ? lang === "en"
+                                ? `No news in ${economyGenreLabel(economyGenre, lang)}.`
+                                : `${economyGenreLabel(economyGenre, lang)} 카테고리 뉴스가 없습니다.`
+                              : theaterFilter !== "all"
+                                ? lang === "en"
+                                  ? `No news for ${theaterLabel(theaterFilter, lang)} right now. This batch may not cover it.`
+                                  : `${theaterLabel(theaterFilter, lang)} 전장 뉴스가 지금은 없습니다. 이번 묶음에 그 전장 소식이 없었습니다.`
+                                : lang === "en"
+                                  ? "No news in this batch yet."
+                                  : "이번 묶음에 들어온 소식이 없습니다."}
+                        </p>
+                        {/* 0건에서 돌아 나갈 문 — 칩을 다시 찾지 않아도 된다 */}
+                        {newsSearchQuery.trim() ? (
+                          <div className="mt-3 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => setNewsSearchQuery("")}
+                              className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
+                              data-news-empty-reset="search"
+                            >
+                              {lang === "en" ? "Clear the search" : "검색 지우기"}
+                            </button>
+                          </div>
+                        ) : economyGenre !== "all" || theaterFilter !== "all" ? (
+                          <div className="mt-3 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEconomyGenre("all");
+                                setTheaterFilter("all");
+                              }}
+                              className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
+                              data-news-empty-reset="filter"
+                            >
+                              {lang === "en" ? "Back to all news" : "전체 보기로 돌아가기"}
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    )
                   ) : null}
                 </div>
               )}

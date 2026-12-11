@@ -26,12 +26,15 @@ export async function GET(req: Request) {
     });
 
     const headers: Record<string, string> = {
-      "Cache-Control": "public, max-age=60, stale-while-revalidate=120",
+      // 「모으는 중」은 몇 초 뒤면 사본이 바뀐다 — 브라우저가 붙들고 있으면 안 된다
+      "Cache-Control":
+        source === "warming" ? "no-store" : "public, max-age=60, stale-while-revalidate=120",
       "X-News-Source": source,
     };
     if (typeof ageMs === "number") headers["X-News-Age-Ms"] = String(ageMs);
     // 지난 사본을 먼저 내려보내고 뒤에서 새로 긁는 중이라는 표시
     if (stale) headers["X-News-Stale"] = "1";
+    if (payload.pending) headers["X-News-Pending"] = "1";
 
     return NextResponse.json(payload, { headers });
   } catch (error) {

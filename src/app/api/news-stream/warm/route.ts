@@ -23,6 +23,9 @@ const DEFAULT_PACKAGES: Array<ViewPackageId[] | undefined> = [
 
 const DEFAULT_LANGS: LabelLanguage[] = ["ko", "en"];
 
+/** 한 번에 돌릴 빌드 수 — RSS·번역을 한꺼번에 여덟 번 때리지 않는다 */
+const WARM_CONCURRENCY = 2;
+
 function authorize(request: Request): boolean {
   return authorizeCronRequest(request, ["INGEST_CRON_SECRET", "NEWS_WARM_SECRET"]);
 }
@@ -30,6 +33,10 @@ function authorize(request: Request): boolean {
 /**
  * Cron / 수동 워밍: RSS를 미리 빌드해 D1에 넣는다.
  * POST /api/news-stream/warm
+ *
+ * 예전에는 여덟 벌을 한 줄로 세워 빌드해, 마지막 언어 판이 끝날 무렵에는 크론 응답
+ * 시간을 넘겨 D1 사본이 만료됐다. 이제 기본 판(`lang=ko`)을 먼저 끝내고, 나머지는
+ * 둘씩 함께 돌린다.
  */
 export async function POST(request: Request) {
   if (!authorize(request)) {
@@ -46,36 +53,53 @@ export async function POST(request: Request) {
   const langs = onlyLang ? [onlyLang] : DEFAULT_LANGS;
 
   const startedAt = new Date().toISOString();
-  const results: Array<{
+  type WarmRow = {
     cacheKey: string;
     ok: boolean;
     tier1?: number;
     tier2?: number;
     tier3?: number;
     error?: string;
-  }> = [];
-
+  };
+  const jobs: Array<{ packages?: ViewPackageId[]; lang: LabelLanguage }> = [];
   for (const packages of packageSets) {
-    for (const lang of langs) {
+    for (const lang of langs) jobs.push({ packages, lang });
+  }
+  // 첫 화면이 쓰는 기본 판(패키지 없음·ko)이 맨 앞에 오게 둔다
+  jobs.sort((a, b) => {
+    const rank = (job: { packages?: ViewPackageId[]; lang: LabelLanguage }) =>
+      (job.packages ? 1 : 0) * 2 + (job.lang === "ko" ? 0 : 1);
+    return rank(a) - rank(b);
+  });
+
+  const results: WarmRow[] = new Array(jobs.length);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < jobs.length) {
+      const index = cursor++;
+      const { packages, lang } = jobs[index]!;
       const cacheKey = newsCacheKey(packages, lang);
       try {
         const payload = await buildAndCacheNewsStream({ packages, lang });
-        results.push({
+        results[index] = {
           cacheKey,
           ok: true,
           tier1: payload.stats.tier1,
           tier2: payload.stats.tier2,
           tier3: payload.stats.tier3,
-        });
+        };
       } catch (error) {
-        results.push({
+        results[index] = {
           cacheKey,
           ok: false,
           error: publicErrorMessage(error, "warm failed"),
-        });
+        };
       }
     }
   }
+  await Promise.all(
+    Array.from({ length: Math.min(WARM_CONCURRENCY, jobs.length) }, () => worker()),
+  );
 
   const ok = results.every((r) => r.ok);
   return NextResponse.json(

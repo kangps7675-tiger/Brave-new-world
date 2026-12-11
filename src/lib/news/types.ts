@@ -98,4 +98,9 @@ export type NewsStreamPayload = {
     genres?: Partial<Record<EconomyNewsGenre, number>>;
   };
   error?: string;
+  /**
+   * 아직 모으는 중 — 캐시가 비었고 새 RSS를 긁는 데 응답 시간을 다 쓰지 않았을 때.
+   * 화면은 빈 목록이 아니라 뼈대(스켈레톤)를 세우고 곧 다시 묻는다.
+   */
+  pending?: boolean;
 };

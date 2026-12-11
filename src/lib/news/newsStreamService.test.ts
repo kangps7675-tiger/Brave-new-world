@@ -10,6 +10,10 @@ const state = vi.hoisted(() => ({
   builds: 0,
   buildGate: null as null | Promise<void>,
   failBuild: false,
+  d1Gate: null as null | Promise<void>,
+  needsTranslation: false,
+  translateGate: null as null | Promise<void>,
+  translated: 0,
 }));
 
 vi.mock("@/db", () => ({
@@ -17,7 +21,10 @@ vi.mock("@/db", () => ({
     select: () => ({
       from: () => ({
         where: () => ({
-          limit: async () => state.rows,
+          limit: async () => {
+            if (state.d1Gate) await state.d1Gate;
+            return state.rows;
+          },
         }),
       }),
     }),
@@ -42,7 +49,13 @@ vi.mock("@/lib/news/pipeline", () => ({
 
 vi.mock("@/lib/news/translateNews", () => ({
   translateNewsStreamPayload: async (payload: unknown) => payload,
-  ensureLocalizedNewsPayload: async (payload: unknown) => payload,
+  ensureLocalizedNewsPayload: async (payload: unknown) => {
+    state.translated += 1;
+    if (state.translateGate) await state.translateGate;
+    return payload;
+  },
+  localizeCachedPayload: (payload: unknown) => payload,
+  needsLocalization: () => state.needsTranslation,
 }));
 
 import {
@@ -52,6 +65,7 @@ import {
 } from "@/lib/news/d1NewsSnapshots";
 import {
   buildAndCacheNewsStream,
+  isLocalizationRepairInFlight,
   isNewsStreamBuildInFlight,
   newsCacheKey,
   resetNewsStreamCacheForTest,
@@ -93,10 +107,16 @@ beforeEach(() => {
   state.builds = 0;
   state.buildGate = null;
   state.failBuild = false;
+  state.d1Gate = null;
+  state.needsTranslation = false;
+  state.translateGate = null;
+  state.translated = 0;
 });
 
 afterEach(() => {
   state.buildGate = null;
+  state.d1Gate = null;
+  state.translateGate = null;
 });
 
 describe("D1 스냅샷 읽기", () => {
@@ -215,6 +235,85 @@ describe("resolveNewsStream — 지난 사본 먼저, 새 RSS는 뒤에서", () 
     const result = await resolveNewsStream({ lang: "ko" });
     expect(result.source).toBe("live");
     expect(result.stale).toBeUndefined();
+    expect(result.payload.pending).toBeUndefined();
     expect(state.builds).toBe(1);
+  });
+});
+
+describe("resolveNewsStream — 첫 응답 예산", () => {
+  it("새 빌드가 예산을 넘기면 「모으는 중」으로 먼저 응답한다", async () => {
+    const gate = deferred();
+    state.buildGate = gate.promise;
+
+    const startedAt = Date.now();
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    const elapsed = Date.now() - startedAt;
+
+    expect(result.source).toBe("warming");
+    expect(result.payload.pending).toBe(true);
+    expect(result.payload.verified).toEqual([]);
+    expect(elapsed).toBeLessThan(500);
+    // 빌드는 취소되지 않고 계속 돈다 — 다음 요청이 그 결과를 받는다
+    expect(state.builds).toBe(1);
+    expect(isNewsStreamBuildInFlight(KEY)).toBe(true);
+
+    gate.resolve();
+    await vi.waitFor(() => expect(isNewsStreamBuildInFlight(KEY)).toBe(false));
+    const next = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    expect(next.source).toBe("memory");
+    expect(state.builds).toBe(1);
+  });
+
+  it("D1 읽기가 예산을 넘기면 빈 사본을 기다리지 않는다", async () => {
+    const gate = deferred();
+    state.d1Gate = gate.promise;
+    state.buildGate = gate.promise;
+
+    const startedAt = Date.now();
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    const elapsed = Date.now() - startedAt;
+
+    expect(elapsed).toBeLessThan(500);
+    expect(result.source).toBe("warming");
+
+    gate.resolve();
+    await vi.waitFor(() => expect(isNewsStreamBuildInFlight(KEY)).toBe(false));
+  });
+
+  it("이미 긁어 둔 사본은 예산 안에 바로 돌려준다", async () => {
+    state.buildGate = Promise.resolve();
+    await buildAndCacheNewsStream({ lang: "ko" });
+    state.builds = 0;
+
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    expect(result.source).toBe("memory");
+    expect(state.builds).toBe(0);
+  });
+});
+
+describe("resolveNewsStream — 번역은 뒤에서", () => {
+  it("캐시 사본에 번역이 빠져 있어도 응답을 붙잡지 않는다", async () => {
+    const gate = deferred();
+    state.needsTranslation = true;
+    state.translateGate = gate.promise;
+    state.rows = [snapshotRow(60_000)];
+
+    const startedAt = Date.now();
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    const elapsed = Date.now() - startedAt;
+
+    expect(result.source).toBe("d1");
+    expect(elapsed).toBeLessThan(500);
+    expect(isLocalizationRepairInFlight(KEY)).toBe(true);
+
+    gate.resolve();
+    await vi.waitFor(() => expect(isLocalizationRepairInFlight(KEY)).toBe(false));
+    expect(state.translated).toBe(1);
+  });
+
+  it("번역이 필요 없는 사본은 번역 작업을 걸지 않는다", async () => {
+    state.rows = [snapshotRow(60_000)];
+    await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    expect(state.translated).toBe(0);
   });
 });

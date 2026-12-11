@@ -172,3 +172,37 @@ export async function ensureLocalizedNewsPayload(
 ): Promise<NewsStreamPayload> {
   return lang === "en" ? ensureEnglishNewsPayload(payload) : ensureKoreanNewsPayload(payload);
 }
+
+/**
+ * 캐시에 있던 사본을 응답에 그대로 쓸 때 — 네트워크 번역 없이 정리만 한다.
+ * 번역이 꺼져 있거나 실패해 외국어가 남은 머리기사는 내보내지 않는다(목록은 그대로).
+ */
+export function localizeCachedPayload(
+  payload: NewsStreamPayload,
+  lang: LabelLanguage,
+): NewsStreamPayload {
+  if (lang === "en") return payload;
+  return dropUntranslatedHeroes(payload);
+}
+
+/**
+ * 캐시 사본이 요청 언어로 아직 다 옮겨지지 않았는가.
+ * true면 응답은 지금 사본으로 내보내고, 번역은 뒤에서 돌린다.
+ */
+export function needsLocalization(
+  payload: NewsStreamPayload,
+  lang: LabelLanguage,
+): boolean {
+  if (!isTranslationEnabled()) return false;
+  if (lang === "ko") {
+    const titles = collectTitles(payload);
+    return titles.length > 0 && !titles.every((t) => isMostlyKorean(t));
+  }
+  const originals = [
+    ...(payload.hero ? [payload.hero.title] : []),
+    ...(payload.flashHeroes ?? []).map((i) => i.title),
+    ...payload.verified.map((i) => i.title),
+    ...payload.stateMedia.map((i) => i.title),
+  ].filter(Boolean);
+  return originals.length > 0 && !originals.every((t) => isMostlyEnglish(t));
+}
