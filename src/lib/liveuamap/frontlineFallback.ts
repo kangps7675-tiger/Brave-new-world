@@ -142,10 +142,11 @@ function telegramEvent(alert: TelegramAlert, hit: TelegramPlaceHit, now: number)
 }
 
 function nightLabel(night: DroneNight): { ko: string; en: string } | null {
+  // mapa.ua 머리말이 "запущено · БпЛА · Ракети · КАБ"(발사 기준)라 종류별 발사 수로 적는다
   const parts: Array<{ ko: string; en: string }> = [];
   if (night.drones != null) parts.push({ ko: `드론 ${night.drones}대`, en: `${night.drones} drones` });
   if (night.missiles != null) parts.push({ ko: `미사일 ${night.missiles}발`, en: `${night.missiles} missiles` });
-  if (night.bombs != null) parts.push({ ko: `폭탄 ${night.bombs}발`, en: `${night.bombs} bombs` });
+  if (night.bombs != null) parts.push({ ko: `유도폭탄 ${night.bombs}발`, en: `${night.bombs} guided bombs` });
   if (parts.length === 0) return null;
   return {
     ko: parts.map((p) => p.ko).join(" · "),
@@ -171,11 +172,11 @@ export function mapaNightEvent(night: DroneNight, now: number): LiveuamapEvent |
   const titleEn = `Ukraine overnight attack — ${label.en}`;
   const bodyKo =
     `${official}mapa.ua가 모은 이 밤 집계다. ${label.ko}. ` +
-    `전체 표적 ${night.totalObjects ?? "미확인"}건. ` +
+    (night.totalObjects != null ? `모두 ${night.totalObjects}발. ` : "") +
     `사이트는 피격 지점 좌표를 주지 않아 지도에는 점을 찍지 않는다.`;
   const bodyEn =
     `${official}Aggregated by mapa.ua for this night. ${label.en}. ` +
-    `Total objects ${night.totalObjects ?? "unknown"}. ` +
+    (night.totalObjects != null ? `${night.totalObjects} objects in total. ` : "") +
     `The site does not give hit coordinates, so no point is placed on the map.`;
 
   return {
