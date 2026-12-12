@@ -72,4 +72,25 @@ describe("장기 사안 → 심층 보고서 요청", () => {
     expect(brief.sections.map((s) => s.paragraphs.length > 0)).toEqual([true, true, true, true, true]);
     expect(brief.sections[1]!.paragraphs.join(" ")).toContain("“Tehran has kept enrichment above 60 percent.”");
   });
+
+  it("규칙 글: '가장 최근 자료'는 종류와 상관없이 발행이 가장 늦은 글이다", () => {
+    const newer = material(7, { sourceId: "csis", source: "CSIS", title: "Hormuz after the strikes", publishedAt: "2026-12-11T00:00:00Z" });
+    const input = sanitizeWebBriefInput(issueBriefInput(issue, report([...rows, newer]), false))!;
+    const brief = fallbackWebBrief(input, webBriefSourcesOf(input));
+    expect(brief.summary).toMatch(/가장 최근 자료는 [^.]*CSIS의 「Hormuz after the strikes」/);
+  });
+
+  it("규칙 글: 앞으로 볼 신호 세 줄이 서로 다르다", () => {
+    const input = sanitizeWebBriefInput(issueBriefInput(issue, report(rows), false))!;
+    const brief = fallbackWebBrief(input, webBriefSourcesOf(input));
+    expect(brief.watch).toHaveLength(3);
+    expect(new Set(brief.watch).size).toBe(3);
+  });
+
+  it("규칙 글: 자료가 하나도 없으면 '연구기관 글만 있다'고 쓰지 않는다", () => {
+    const empty = sanitizeWebBriefInput({ ...issueBriefInput(issue, report(rows), false), officialDocs: [], researchItems: [] })!;
+    const what = fallbackWebBrief(empty, webBriefSourcesOf(empty)).sections[0]!.paragraphs.join(" ");
+    expect(what).not.toContain("연구기관 글만 있습니다");
+    expect(what).toContain("하나도 없습니다");
+  });
 });

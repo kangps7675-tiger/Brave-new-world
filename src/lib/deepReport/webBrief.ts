@@ -59,6 +59,8 @@ export type WebBriefSource = {
   bodySeen: boolean;
   /** 발행처·피드가 붙인 요약(보도·공식 문서). 모델과 규칙 글이 「무슨 일이 있었나」를 채울 때 읽는다 */
   summary?: string | null;
+  /** 발행 시각(ISO). 규칙 글이 「가장 최근 자료」를 고를 때만 쓴다 */
+  at?: string;
 };
 
 export type WebBriefInput = {
@@ -84,9 +86,9 @@ export type WebBriefInput = {
     research: number;
   };
   /** 정부·국제기구 문서 — 제목과 주소, 요약만 넘긴다 */
-  officialDocs: { org: string; title: string; date: string; url: string | null; summary: string | null }[];
+  officialDocs: { org: string; title: string; date: string; url: string | null; summary: string | null; at?: string }[];
   /** 연구기관 글 — quote는 서버가 확인한 문장만 */
-  researchItems: { org: string; title: string; date: string; url: string | null; quote: string | null; bodySeen: boolean }[];
+  researchItems: { org: string; title: string; date: string; url: string | null; quote: string | null; bodySeen: boolean; at?: string }[];
   /** 같은 사안을 다룬 보도 — 제목과 매체, 주소 */
   articles: { org: string; title: string; date: string; url: string | null; summary: string | null }[];
   /** 아직 비어 있는 칸 (확인하지 못한 것) */
@@ -182,6 +184,7 @@ export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
       quote: null,
       bodySeen: false,
       summary: clean(doc.summary, MAX_SOURCE_SUMMARY) || null,
+      ...(clean(doc.at, 40) ? { at: clean(doc.at, 40) } : {}),
     });
   }
   for (const item of input.researchItems) {
@@ -194,6 +197,7 @@ export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
       url: hasUrl(item.url) ? item.url : null,
       quote,
       bodySeen: item.bodySeen && Boolean(quote),
+      ...(clean(item.at, 40) ? { at: clean(item.at, 40) } : {}),
     });
   }
   return out.slice(0, MAX_SOURCES).map((row, i) => ({ ...row, n: i + 1 }));
@@ -597,7 +601,16 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
     ? `We hold ${news.length} reports, ${official.length} official documents and ${research.length} research pieces on it.`
     : `보도 ${news.length}건, 정부·국제기구 문서 ${official.length}건, 연구기관 글 ${research.length}건을 묶었습니다.`;
 
-  const lead = news[0] ?? official[0] ?? research[0] ?? null;
+  // 보도가 있으면 첫 보도, 없으면 공식 문서·연구기관 글 가운데 발행 시각이 가장 늦은 것
+  const timeOf = (s: WebBriefSource) => {
+    const t = s.at ? Date.parse(s.at) : NaN;
+    return Number.isFinite(t) ? t : -Infinity;
+  };
+  const newest = [...official, ...research].reduce<WebBriefSource | null>(
+    (best, s) => (!best || timeOf(s) > timeOf(best) ? s : best),
+    null,
+  );
+  const lead = news[0] ?? newest;
   const leadLine = !lead
     ? ""
     : lead.kind === "news"
@@ -676,9 +689,13 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   }
   if (what.length === 0) {
     what.push(
-      en
-        ? "No report or official document tied to this matter is in our pool yet; what we hold is the research below."
-        : "이 사안에 맞물린 보도나 공식 문서가 우리 쪽에 아직 없고, 아래 연구기관 글만 있습니다.",
+      research.length > 0
+        ? en
+          ? "No report or official document tied to this matter is in our pool yet; what we hold is the research below."
+          : "이 사안에 맞물린 보도나 공식 문서가 우리 쪽에 아직 없고, 아래 연구기관 글만 있습니다."
+        : en
+          ? "No report, official document or research piece tied to this matter is in our pool yet."
+          : "이 사안에 맞물린 보도, 공식 문서, 연구기관 글이 우리 쪽에 아직 하나도 없습니다.",
     );
   } else {
     what.push(
@@ -767,12 +784,21 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   const watch = (input.checks.length > 0 ? input.checks : input.gaps)
     .slice(0, 3)
     .map((row) => clean(row, MAX_WATCH));
-  while (watch.length < 3) {
-    watch.push(
-      en
-        ? "A later independent report on this matter, from a source not listed here."
-        : "여기 없는 출처에서 이 사안을 다룬 독립 보도가 나오는지.",
-    );
+  // 모자란 칸은 서로 다른 신호로 채운다. 같은 문장을 세 번 쓰지 않는다
+  const spareWatch = en
+    ? [
+        "Whether a government or international body issues a new document or statement on this matter.",
+        "Whether a new research piece reaches a different conclusion from the ones cited here.",
+        "A later independent report on this matter, from a source not listed here.",
+      ]
+    : [
+        "정부·국제기구가 이 사안에 새 문서나 성명을 내는지.",
+        "여기 인용한 글과 다른 결론을 내는 연구기관 글이 새로 나오는지.",
+        "여기 없는 출처에서 이 사안을 다룬 독립 보도가 나오는지.",
+      ];
+  for (const row of spareWatch) {
+    if (watch.length >= 3) break;
+    if (!watch.includes(row)) watch.push(row);
   }
 
   const analysis: string[] = [];
@@ -911,6 +937,7 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
             date: clean(doc.date, 40),
             url: clean(doc.url, 500) || null,
             summary: clean(doc.summary, 600) || null,
+            ...(clean(doc.at, 40) ? { at: clean(doc.at, 40) } : {}),
           };
         })
         .filter((doc) => doc.title)
@@ -929,6 +956,7 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
             url: clean(piece.url, 500) || null,
             quote,
             bodySeen: piece.bodySeen === true && Boolean(quote),
+            ...(clean(piece.at, 40) ? { at: clean(piece.at, 40) } : {}),
           };
         })
         .filter((piece) => piece.title)

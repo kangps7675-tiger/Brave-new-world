@@ -25,6 +25,11 @@ function dayOf(row: IssueMaterial, en: boolean): string {
   return at ? formatDay(at, en) : "";
 }
 
+function isoOf(row: IssueMaterial): { at?: string } {
+  const t = materialTime(row);
+  return t > 0 ? { at: new Date(t).toISOString() } : {};
+}
+
 export function issueBriefInput(issue: IssueDef, report: IssueReport, en: boolean): WebBriefInput {
   const recent = report.timeline.slice().sort((a, b) => materialTime(b) - materialTime(a));
 
@@ -77,6 +82,7 @@ export function issueBriefInput(issue: IssueDef, report: IssueReport, en: boolea
       date: dayOf(row, en),
       url: row.url || null,
       summary: row.quote || null,
+      ...isoOf(row),
     })),
     researchItems: research.map((row) => ({
       org: issueSourceName(row, en),
@@ -85,6 +91,7 @@ export function issueBriefInput(issue: IssueDef, report: IssueReport, en: boolea
       url: row.url || null,
       quote: row.quote || null,
       bodySeen: false,
+      ...isoOf(row),
     })),
     articles: [],
     gaps: [],
