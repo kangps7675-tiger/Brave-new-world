@@ -2,6 +2,7 @@ import { rateLimitKey } from "@/lib/auth/clientIdentity";
 import { NextRequest, NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import {
+  getAnthropicLightModel,
   getAnthropicModel,
   getServerAnthropicApiKey,
   isLlmWhyMattersServerEnabled,
@@ -203,7 +204,8 @@ export async function POST(request: NextRequest) {
       apiKey: serverKey,
       system: buildWhyMattersQuickSystem(lang),
       user: buildWhyMattersUserMessage(input, "quick"),
-      model: getAnthropicModel(),
+      // 키 없는 방문자에게 주는 짧은 해설 한 토막 — 경량 모델로 충분하다
+      model: getAnthropicLightModel(),
       maxTokens: 420,
     });
 

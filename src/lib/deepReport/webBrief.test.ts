@@ -133,6 +133,24 @@ describe("웹 심층 보고서 프롬프트", () => {
     expect(en).toContain("Do not fill in causes, history or intentions the sources never state");
   });
 
+  it("번호만 달고 지나가지 말고 근거 하나하나의 내용을 풀어 쓰라고 이른다", () => {
+    const ko = buildWebBriefSystem("ko");
+    expect(ko).toContain("근거 풀어쓰기");
+    expect(ko).toContain("번호만 달고 지나가지 않는다");
+    expect(ko).toContain("근거마다 본문에 한 번은 나온다");
+    expect(ko).toContain("요약만 받은 근거는 요약이 말한 데까지만 쓴다");
+    expect(ko).toContain("제목만 받은 근거는 제목이 말한 것만 쓰고");
+    expect(ko).toContain("어떻게 이어지는지 바로 붙인다");
+    const en = buildWebBriefSystem("en");
+    expect(en).toContain("WHAT EACH SOURCE SAYS");
+    expect(en).toContain("Never cite a number and move on");
+    expect(en).toContain("Every numbered source appears at least once");
+    // 마지막 지시(쓰는 법)에도 같은 요구가 남는다
+    const user = buildWebBriefUser(input(), webBriefSourcesOf(input()));
+    const tail = user.slice(user.indexOf("쓰는 법"));
+    expect(tail).toContain("근거를 하나도 빼지 말고 본문에서 한 번씩 풀어 쓴다");
+  });
+
   it("근거 목록 뒤에 쓰는 법을 한 번 더 두어 마지막 지시로 남긴다", () => {
     const base = input();
     const user = buildWebBriefUser(base, webBriefSourcesOf(base));
@@ -256,7 +274,7 @@ describe("웹 심층 보고서 폴백", () => {
     const what = fallback.sections[0]!.paragraphs.join(" ");
     expect(what).toContain("Gerasimov claims Orikhiv captured");
     expect(what).toContain("Ukrainska Pravda");
-    expect(what).toContain("The town remains under Ukrainian control.");
+    expect(what).toContain("The town remains under Ukrainian control");
     expect(fallback.summary).toContain("Kyiv Post");
     expect(fallback.sections[2]!.paragraphs[0]).toContain("Critical Threats");
     expect(fallback.limits[0]).toContain("모델 글을 받지 못해");
@@ -314,15 +332,55 @@ describe("웹 심층 보고서 폴백", () => {
     expect(independent).toContain("원문의 앞뒤 문맥과 글 끝에 붙은 자료");
   });
 
+  it("보도·문서·연구기관 근거를 하나도 빼지 않고 폴백 본문에 풀어 쓴다", () => {
+    const base = input({
+      articles: [
+        { org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: "Russia's top general said the town fell" },
+        { org: "Ukrainska Pravda", title: "Orikhiv is not occupied", date: "2026-12-09", url: "https://example.org/up", summary: null },
+        { org: "Reuters", title: "Ukraine says fighting continues near Orikhiv", date: "2026-12-08", url: "https://example.org/re", summary: "Fighting continued on the southern front" },
+      ],
+      officialDocs: [
+        { org: "우크라이나 국방부", title: "Statement on Orikhiv", date: "2026-12-09", url: "https://example.gov/o", summary: "The town remains under Ukrainian control" },
+        { org: "NATO", title: "Secretary General remarks", date: "2026-12-07", url: "https://example.gov/nato", summary: null },
+      ],
+      researchItems: [
+        { org: "Critical Threats", title: "Russian Offensive Campaign Assessment", date: "2026-12-06", url: "https://example.org/ct", quote: "Neither Russian nor Ukrainian sources reported ground activity in the Orikhiv tactical area.", bodySeen: false },
+        { org: "RUSI", title: "Ukraine straddles diverging fronts", date: "2026-11-18", url: "https://example.org/rusi", quote: null, bodySeen: false },
+        { org: "ISW", title: "Assessed control of terrain", date: "2026-12-05", url: "https://example.org/isw", quote: "Russian advances remain marginal.", bodySeen: true },
+      ],
+    });
+    const sources = webBriefSourcesOf(base);
+    const fallback = fallbackWebBrief(base, sources);
+    const all = JSON.stringify(fallback);
+    for (const source of sources) {
+      expect(all).toContain(source.title);
+    }
+    // 요약이 있는 근거는 요약 내용까지, 없는 근거는 제목만이라고 밝힌다
+    expect(all).toContain("Russia's top general said the town fell");
+    expect(all).toContain("The town remains under Ukrainian control");
+    expect(all).toContain("Neither Russian nor Ukrainian sources");
+    expect(all).toContain("Russian advances remain marginal.");
+    expect(all).toContain("본문 문장은 확인하지 못해 제목만 옮겼습니다");
+  });
+
+  it("고정 껍데기 문장을 본문에서 걷어 낸다", () => {
+    const fallback = fallbackWebBrief(input(), webBriefSourcesOf(input()));
+    const all = JSON.stringify(fallback);
+    expect(all).not.toContain("확인된 것과 아직 주장에 머문 것을 나눠 두면");
+    expect(all).not.toContain("이 판단이 바뀌는 경우는 둘입니다");
+    expect(all).not.toContain("어느 쪽 결론이 맞는지는 이 글에서 가르지 않았습니다");
+  });
+
   it("제목만 옮기지 않고 요약의 성격과 날짜 순서를 풀어 쓴다", () => {
     const withSummary = input({
       articles: [{ org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: "Russia's top general said the town fell" }],
     });
     const what = fallbackWebBrief(withSummary, webBriefSourcesOf(withSummary)).sections[0]!.paragraphs.join(" ");
-    expect(what).toContain("Russia's top general said the town fell.");
+    expect(what).toContain("Russia's top general said the town fell");
     expect(what).toContain("매체가 직접 단 짧은 설명");
     expect(what).toContain("문서는 발행처가 자기 입장을 적은 글");
-    expect(what).toContain("먼저 볼 것은 날짜 순서");
+    expect(what).toContain("자료를 날짜 순으로 세우면");
+    expect(what).toContain("2026-11-18 RUSI[4]");
     const plain = fallbackWebBrief(input(), webBriefSourcesOf(input()));
     expect(plain.sections[0]!.paragraphs[0]).toContain("요약이 붙어 있지 않아 제목만 확인했습니다");
   });

@@ -16,6 +16,14 @@ vi.mock("@/lib/llm/claudeMessages", () => ({
   callClaudeMessages: (...args: unknown[]) => callClaudeMessages(...args),
 }));
 
+/** D1 캐시 — 이 테스트는 라우트 분기만 본다. 기본은 비어 있고, 필요한 테스트가 값을 넣는다 */
+const cacheRead = vi.fn();
+const cacheWrite = vi.fn();
+vi.mock("@/lib/llm/llmResultCache", () => ({
+  readLlmCache: (...args: unknown[]) => cacheRead(...args),
+  writeLlmCache: (...args: unknown[]) => cacheWrite(...args),
+}));
+
 /**
  * 교차 신호 수집은 D1과 원격 피드를 읽는다. 이 테스트는 라우트의 분기만 보면 되므로
  * 같은 사안의 RSS·텔레그램 신호를 손으로 넣은 보고서로 바꾼다.
@@ -112,6 +120,10 @@ describe("POST /api/official-docs/brief", () => {
   beforeEach(async () => {
     vi.resetModules();
     callClaudeMessages.mockReset();
+    cacheRead.mockReset();
+    cacheRead.mockResolvedValue(null);
+    cacheWrite.mockReset();
+    cacheWrite.mockResolvedValue(true);
     const cache = await import("@/lib/officialDocs/briefCache");
     cache.resetDocBriefCacheForTests();
     const stub = await import("@/lib/apiStubMode");
@@ -236,5 +248,44 @@ describe("POST /api/official-docs/brief", () => {
     const res = await post("not json");
     expect(res.status).toBe(400);
     expect(res.json.reason).toBe("invalid-json");
+  });
+
+  it("모델은 경량 모델로 부른다 — 문서 하나를 세 칸으로 줄이는 작업이다", async () => {
+    const { getAnthropicLightModel } = await import("@/lib/llm/anthropicEnv");
+    callClaudeMessages.mockResolvedValue({ ok: true, text: JSON.stringify(VALID_BRIEF), model: "claude-haiku-test" });
+    await post(body({ sourceId: "us:model" }));
+    const call = callClaudeMessages.mock.calls[0][0] as { model: string };
+    expect(call.model).toBe(getAnthropicLightModel());
+    expect(call.model).toContain("haiku");
+  });
+
+  it("모델 글이 나오면 D1에도 저장한다 — 다른 인스턴스가 같은 문서를 다시 사 오지 않게", async () => {
+    callClaudeMessages.mockResolvedValue({ ok: true, text: JSON.stringify(VALID_BRIEF), model: "claude-haiku-test" });
+    await post(body({ sourceId: "us:write" }));
+    expect(cacheWrite).toHaveBeenCalledTimes(1);
+    const [kind, , value, options] = cacheWrite.mock.calls[0] as [string, string, unknown, { ttlMs: number; model: string }];
+    expect(kind).toBe("official-doc-brief");
+    expect(options.model).toBe("claude-haiku-test");
+    expect(options.ttlMs).toBeGreaterThan(0);
+    expect((value as { points: unknown[] }).points).toHaveLength(3);
+  });
+
+  it("규칙 폴백은 D1에 저장하지 않는다 — 키를 나중에 넣었을 때 규칙 글이 남지 않게", async () => {
+    callClaudeMessages.mockResolvedValue({ ok: false, status: 500, error: "boom" });
+    const res = await post(body({ sourceId: "us:fallback-not-cached" }));
+    expect(res.json.source).toBe("rule-fallback");
+    expect(cacheWrite).not.toHaveBeenCalled();
+  });
+
+  it("D1에 같은 문서 브리핑이 있으면 모델을 부르지 않는다", async () => {
+    cacheRead.mockResolvedValue({ value: VALID_BRIEF, model: "claude-haiku-test", createdAt: "2026-12-12T00:00:00Z" });
+    const res = await post(body({ sourceId: "us:d1-hit" }));
+    expect(res.status).toBe(200);
+    expect(res.json.source).toBe("cache");
+    expect(res.json.model).toBe("claude-haiku-test");
+    const brief = res.json.brief as { points: unknown[] };
+    expect(brief.points).toHaveLength(3);
+    expect(callClaudeMessages).not.toHaveBeenCalled();
+    expect(cacheRead).toHaveBeenCalledWith("official-doc-brief", expect.any(String));
   });
 });

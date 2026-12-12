@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { issueMaterials, issueSummaries } from "@/db/schema";
 import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/apiRateLimit";
 import { isApiStubMode } from "@/lib/apiStubMode";
-import { getAnthropicModel, getServerAnthropicApiKey, isLlmIssueSummaryEnabled } from "@/lib/llm/anthropicEnv";
+import { getAnthropicLightModel, getServerAnthropicApiKey, isLlmIssueSummaryEnabled } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import type { IssueMaterial } from "@/lib/issues/materials";
 import { issueById } from "@/lib/issues/registry";
@@ -135,7 +135,7 @@ export async function GET(request: NextRequest) {
         attempt === 0
           ? user
           : `${user}\n\n${lang === "en" ? "The previous answer broke the rules. Cite only the numbers above, in every sentence." : "앞선 응답이 규칙을 어겼다. 모든 문장에 위 번호만 근거로 단다."}`,
-      model: getAnthropicModel(),
+      model: getAnthropicLightModel(),
       maxTokens: 900,
       timeoutMs: 45_000,
     });

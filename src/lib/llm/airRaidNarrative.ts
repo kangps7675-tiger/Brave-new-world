@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { getCached, setCached } from "@/lib/apiCache";
 import {
-  getAnthropicModel,
+  getAnthropicLightModel,
   getServerAnthropicApiKey,
   isLlmDailyLampEnabled,
 } from "@/lib/llm/anthropicEnv";
@@ -174,7 +174,8 @@ export async function rewriteAirRaidBrief(
 
   const result = await callClaudeMessages({
     apiKey,
-    model: getAnthropicModel(),
+    // 제목 한 줄과 문단 2~4개짜리 속보 요약 — 매번 여러 건 나가는 경량 작업이다
+    model: getAnthropicLightModel(),
     maxTokens: 1100,
     system,
     user: JSON.stringify({

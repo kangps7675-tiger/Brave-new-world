@@ -21,8 +21,17 @@ vi.mock("@/lib/llm/anthropicEnv", () => ({
 }));
 
 const claude = { ok: true as boolean, text: "", status: 200, model: "test-model" };
+const claudeCall = vi.fn(async () => claude);
 vi.mock("@/lib/llm/claudeMessages", () => ({
-  callClaudeMessages: async () => claude,
+  callClaudeMessages: (...args: unknown[]) => claudeCall(...args),
+}));
+
+/** D1 캐시 — 기본은 비어 있고, 필요한 테스트가 값을 넣는다 */
+const cacheRead = vi.fn();
+const cacheWrite = vi.fn();
+vi.mock("@/lib/llm/llmResultCache", () => ({
+  readLlmCache: (...args: unknown[]) => cacheRead(...args),
+  writeLlmCache: (...args: unknown[]) => cacheWrite(...args),
 }));
 
 const body = {
@@ -84,10 +93,14 @@ describe("POST /api/deep-report/brief", () => {
     env.enabled = true;
     claude.ok = true;
     claude.text = "";
+    claudeCall.mockClear();
+    cacheRead.mockReset();
+    cacheWrite.mockReset();
   });
 
   it("서버 키가 없으면 같은 근거로 만든 폴백을 돌려준다", async () => {
     env.key = null;
+    cacheRead.mockResolvedValue(null);
     const { POST } = await import("./route");
     const res = await POST(request(body));
     const json = (await res.json()) as { ok: boolean; source: string; brief: { sections: unknown[]; watch: string[] } };
@@ -100,6 +113,7 @@ describe("POST /api/deep-report/brief", () => {
 
   it("모델이 규칙을 지킨 JSON을 주면 claude 글로 돌려주고, 같은 요청은 캐시로 답한다", async () => {
     env.key = "test-key";
+    cacheRead.mockResolvedValue(null);
     claude.text = modelText();
     const { POST } = await import("./route");
     const first = (await (await POST(request(body))).json()) as { source: string; brief: { sections: { paragraphs: string[] }[] } };
@@ -165,5 +179,54 @@ describe("POST /api/deep-report/brief", () => {
     ).json()) as { source: string; reason?: string };
     expect(json.source).toBe("fallback");
     expect(json.reason).toBe("no-sources");
+  });
+
+  it("D1에 같은 사안의 글이 있으면 모델을 부르지 않는다", async () => {
+    env.key = "test-key";
+    // 웹 브리프 캐시 값은 파싱을 거친 모양이다
+    const stored = JSON.parse(modelText()) as { sections: Record<string, string[]> };
+    cacheRead.mockResolvedValue({
+      value: {
+        thesis: "점령 주장을 뒷받침하는 독립 근거는 아직 없다.",
+        summary: "러시아 측이 점령을 주장했지만 독립 기관은 지상 활동을 보고하지 않았다.",
+        sections: [
+          { id: "what", paragraphs: ["러시아 측은 점령했다고 주장했다[1]."] },
+          { id: "independent", paragraphs: ["미국 연구기관은 그 지역 활동을 보고하지 않았다고 썼다[3]."] },
+          { id: "divide", paragraphs: ["기관마다 강조점이 다르다[3]."] },
+          { id: "consensus", paragraphs: ["뚜렷한 전진이 없었다는 데는 여러 기관이 같은 결론에 닿는다."] },
+          { id: "analysis", paragraphs: ["이 부분은 위 근거에서 이끌어 낸 추론이다."] },
+        ],
+        watch: ["현장 영상이 나오는가", "양측이 발표하는가", "공격 기록이 이어지는가"],
+        limits: ["근거 3건으로 썼다.", "제목과 요약만 봤다."],
+      },
+      model: "claude-sonnet-test",
+      createdAt: "2026-12-12T00:00:00Z",
+    });
+    void stored;
+    const { POST } = await import("./route");
+    const json = (await (await POST(request({ ...body, title: "D1에 있는 사안" }))).json()) as {
+      source: string;
+      model?: string;
+      brief: { sections: unknown[] };
+    };
+    expect(json.source).toBe("cache");
+    expect(json.model).toBe("claude-sonnet-test");
+    expect(json.brief.sections).toHaveLength(5);
+    expect(claudeCall).not.toHaveBeenCalled();
+    expect(cacheRead).toHaveBeenCalledWith("deep-report-brief", expect.any(String));
+  });
+
+  it("긴 시스템 지침은 캐시를 켜고 부르고, 만든 글은 D1에도 저장한다", async () => {
+    env.key = "test-key";
+    cacheRead.mockResolvedValue(null);
+    claude.text = modelText();
+    const { POST } = await import("./route");
+    await POST(request({ ...body, title: "캐시를 켜는 사안" }));
+    const call = claudeCall.mock.calls[0]![0] as { cacheSystem?: boolean };
+    expect(call.cacheSystem).toBe(true);
+    expect(cacheWrite).toHaveBeenCalledTimes(1);
+    const [kind, , , options] = cacheWrite.mock.calls[0] as [string, string, unknown, { ttlMs: number }];
+    expect(kind).toBe("deep-report-brief");
+    expect(options.ttlMs).toBeGreaterThan(6 * 60 * 60_000);
   });
 });

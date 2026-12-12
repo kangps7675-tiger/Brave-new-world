@@ -1613,3 +1613,27 @@ export const issueSummaries = sqliteTable(
     pk: primaryKey({ columns: [t.issueId, t.lang] }),
   }),
 );
+
+/**
+ * LLM 결과 캐시 (D1) — 웹에서 클릭할 때 서버 키로 만든 짧은 글을 인스턴스 사이에서 재사용한다.
+ * 프로세스 메모리 캐시는 워커 인스턴스마다 따로라서, 같은 사건·문서를 다시 열면
+ * 다른 인스턴스가 같은 글을 또 사 오는 일이 있었다. 그 중복 과금을 막는 표다.
+ * payload_json 은 응답 본문(JSON), expires_at 은 epoch 밀리초.
+ */
+export const llmResultCache = sqliteTable(
+  "llm_result_cache",
+  {
+    cacheKey: text("cache_key").primaryKey(),
+    /** 어느 경로가 쓴 값인지 — deep-report-brief, official-doc-brief, dossier-claims */
+    kind: text("kind").notNull(),
+    model: text("model"),
+    payloadJson: text("payload_json").notNull(),
+    createdAt: text("created_at").notNull(),
+    /** epoch ms. 지나면 읽지 않고 지운다 */
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresIdx: index("idx_llm_result_cache_expires").on(t.expiresAt),
+    kindIdx: index("idx_llm_result_cache_kind").on(t.kind),
+  }),
+);
