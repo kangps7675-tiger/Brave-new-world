@@ -270,3 +270,37 @@ describe("대만군·해순서 보도", () => {
     expect(classifyNavalReport("海巡署艦艇在東沙海域驅離中國海警船").naval).toBe(true);
   });
 });
+
+describe("대만 번체 보도", () => {
+  const taiwan = (t: string) => ({ verdict: classifyNavalReport(t), country: detectReportCountry(t) });
+
+  it("대만 매체가 쓰는 낱말(巡防艦·潛艦·操演·編隊·護航·巡邏)을 활동으로 읽는다", () => {
+    for (const t of [
+      "國軍巡防艦監控共艦 通過台灣海峽",
+      "海鯤號潛艦展開海上測試",
+      "海軍操演 敦睦艦隊離港",
+      "海巡署編隊巡邏東沙 護航漁船",
+      "台灣海軍艦艇 巡弋 台灣海峽",
+    ]) {
+      expect(classifyNavalReport(t).naval, t).toBe(true);
+    }
+  });
+
+  it("주체가 대만 쪽인 번체 제목은 TW 로 읽는다", () => {
+    expect(taiwan("海軍敦睦艦隊啟航 前往友邦訪問").country).toBe("TW");
+    expect(taiwan("國軍巡防艦監控共艦 通過台灣海峽").country).toBe("TW");
+    expect(taiwan("海軍成功級艦艇赴外海操演").country).toBe("TW");
+    // 「海軍」만 적혀도 같은 제목에 대만 지명·국군이 있으면 대만 해군이다
+    expect(taiwan("海軍艦艇在台灣海峽實彈射擊演訓").country).toBe("TW");
+  });
+
+  it("다른 나라 해군은 대만으로 읽지 않는다", () => {
+    expect(taiwan("解放軍海軍艦艇通過台灣海峽").country).toBe("CN");
+    expect(taiwan("美國海軍驅逐艦通過台灣海峽").country).not.toBe("TW");
+    expect(taiwan("日本海上自衛隊與美國海軍在台灣海峽演習").country).not.toBe("TW");
+  });
+
+  it("도입·건조 기사는 번체여도 활동이 아니다", () => {
+    expect(classifyNavalReport("海軍採購新型巡防艦 編列預算").naval).toBe(false);
+  });
+});
