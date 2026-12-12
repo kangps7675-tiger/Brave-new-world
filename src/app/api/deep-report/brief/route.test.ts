@@ -118,7 +118,8 @@ describe("POST /api/deep-report/brief", () => {
     const { POST } = await import("./route");
     const first = (await (await POST(request(body))).json()) as { source: string; brief: { sections: { paragraphs: string[] }[] } };
     expect(first.source).toBe("claude");
-    expect(first.brief.sections[1]!.paragraphs[0]).toContain("“Neither Russian");
+    expect(first.brief.sections[1]!.paragraphs[0]).toContain("[3]");
+    expect(first.brief.sections[1]!.paragraphs[0]).not.toContain("Neither Russian");
     const second = (await (await POST(request(body))).json()) as { source: string };
     expect(second.source).toBe("cache");
   });

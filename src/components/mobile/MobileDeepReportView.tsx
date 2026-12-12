@@ -1268,6 +1268,11 @@ function SourceRow({
         <p className="mt-0.5 border-l-2 pl-2 font-serif" style={{ borderColor: "#C8B995", color: MUTED }}>
           “{source.quote}”
         </p>
+      ) : source.summary ? (
+        <p className="mt-0.5 border-l-2 pl-2 font-serif" style={{ borderColor: "#C8B995", color: MUTED }}>
+          {en ? "Original summary: " : "원문 요약: "}
+          {source.summary}
+        </p>
       ) : null}
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {pdf && onTogglePdf ? (

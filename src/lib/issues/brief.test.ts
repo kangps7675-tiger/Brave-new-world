@@ -70,14 +70,16 @@ describe("장기 사안 → 심층 보고서 요청", () => {
     expect(input).not.toBeNull();
     const brief = fallbackWebBrief(input!, webBriefSourcesOf(input!));
     expect(brief.sections.map((s) => s.paragraphs.length > 0)).toEqual([true, true, true, true, true]);
-    expect(brief.sections[1]!.paragraphs.join(" ")).toContain("“Tehran has kept enrichment above 60 percent.”");
+    expect(brief.sections[1]!.paragraphs.join(" ")).not.toContain("Tehran has kept enrichment above 60 percent.");
+    expect(brief.sections[1]!.paragraphs.join(" ")).toContain("[3]");
   });
 
   it("규칙 글: '가장 최근 자료'는 종류와 상관없이 발행이 가장 늦은 글이다", () => {
     const newer = material(7, { sourceId: "csis", source: "CSIS", title: "Hormuz after the strikes", publishedAt: "2026-12-11T00:00:00Z" });
     const input = sanitizeWebBriefInput(issueBriefInput(issue, report([...rows, newer]), false))!;
     const brief = fallbackWebBrief(input, webBriefSourcesOf(input));
-    expect(brief.summary).toMatch(/가장 최근 자료는 [^.]*CSIS의 「Hormuz after the strikes」/);
+    expect(brief.summary).toMatch(/가장 최근 자료는 [^.]*CSIS의 글\[\d+\]/);
+    expect(brief.summary).not.toContain("Hormuz after the strikes");
   });
 
   it("규칙 글: 앞으로 볼 신호 세 줄이 서로 다르다", () => {

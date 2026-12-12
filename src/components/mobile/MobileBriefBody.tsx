@@ -270,6 +270,11 @@ function SourceRow({
         <p className="mt-0.5 border-l-2 pl-2 font-serif" style={{ borderColor: QUOTE_RULE, color: MUTED }}>
           “{source.quote}”
         </p>
+      ) : source.summary ? (
+        <p className="mt-0.5 border-l-2 pl-2 font-serif" style={{ borderColor: QUOTE_RULE, color: MUTED }}>
+          {en ? "Original summary: " : "원문 요약: "}
+          {source.summary}
+        </p>
       ) : null}
       {read !== null && onRead ? (
         <div className="mt-1 flex justify-end">

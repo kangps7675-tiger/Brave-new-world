@@ -152,8 +152,8 @@ FORM
 - Prose only. No bullet lists, no tables, no markdown marks (#, **). Each part is 2 to 4 paragraphs.
 - The order is fixed: one-paragraph summary, then 1. What happened, 2. What independent analysis says, 3. Where the institutes part ways on the bigger picture, 4. Where agreement ends and the dispute starts, 5. The writer's analysis. Do not write section 6 (limits); the server fills it.
 - Cite a source by its number in double brackets: [[3]]. Only the numbered sources may be used. Never invent a number.
-- Quote a research institute by writing {{q:7}}. The assembler inserts the sentence that institute published at that place. Never type a quotation yourself and never put your own paraphrase in quotation marks.
-- After a {{q:n}} quotation, the next sentence says in plain language what the quoted line means and why it matters here. Keep the quotation in its original language and explain outside the quotation marks.
+- The body carries no quotation marks and no copied headlines. Say in your own words, in the reader's language, what each source said (translate it and unpack it like a researcher), and end that sentence with {{q:7}} when it rests on a quoted line. The assembler turns {{q:7}} into the footnote marker [7]; the original headline and sentence are printed in the notes below the report. Never type a quotation yourself.
+- After you report what a source says, the next sentence says why it matters here. Do not reproduce titles or original sentences in the body; the notes carry them.
 
 CONTEXT AND EXPLANATION
 - The value of this report is the explanation, not the summary. Every part says why the matter is a problem now, how the reports and documents fit together or pull apart, and what it means on the ground, in diplomacy or in the market.
@@ -184,8 +184,8 @@ Return one JSON object and nothing else:
 - 줄글만 쓴다. 글머리표·번호 목록·표를 쓰지 않고, 마크다운 표시(#, **)도 쓰지 않는다. 각 절은 문단 2~4개다.
 - 차례는 정해져 있다. 한 문단 요약, 1. 무슨 일이 있었나, 2. 독립 분석은 무엇이라고 하나, 3. 큰 그림에서 기관들이 갈리는 곳, 4. 어디까지가 합의이고 어디부터가 쟁점인가, 5. 이 보고서를 쓴 쪽의 분석. 6번(이 보고서의 한계)은 서버가 채우므로 쓰지 않는다.
 - 근거는 번호를 이중 대괄호로 단다: [[3]]. 번호가 붙은 근거만 쓸 수 있고, 없는 번호를 만들지 않는다.
-- 연구기관 인용은 {{q:7}}로 쓴다. 조립 단계에서 그 기관이 공개한 문장이 그 자리에 들어간다. 인용문을 직접 타이핑하지 않고, 내가 바꿔 쓴 말을 따옴표로 감싸지 않는다.
-- {{q:n}} 뒤에는 바로 다음 문장에서 그 문장이 무슨 뜻인지, 이 사안에서 왜 중요한지 쉽게 풀어 쓴다. 인용문은 원문 언어 그대로 두고 설명은 인용문 밖에서 한다.
+- 본문에는 따옴표와 원문 제목을 옮겨 적지 않는다. 각 근거가 무엇을 말하는지 전문 연구자가 정리하듯 한국어로 옮기고 풀어 쓰되, 그 문장이 확인된 원문 문장에 기대고 있으면 문장 끝에 {{q:7}}을 단다. 조립 단계에서 {{q:7}}은 각주 표지 [7]이 되고, 원문 제목과 원문 문장은 보고서 아래 주석에 실린다. 인용문을 직접 타이핑하지 않는다.
+- 근거가 무엇을 말하는지 풀어 쓴 다음 문장에서 그것이 이 사안에서 왜 중요한지 쉽게 설명한다. 제목과 원문 문장은 본문에 옮기지 않는다. 주석이 그것을 싣는다.
 
 맥락과 해설
 - 이 보고서의 값은 요약이 아니라 설명에 있다. 각 절에서 왜 이 사안이 지금 문제가 되는지, 보도·문서·연구기관 글이 어떻게 맞물리거나 어긋나는지, 현장·외교·시장에서 무엇을 뜻하는지 쓴다.
@@ -261,7 +261,7 @@ export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly 
     ? [
         "HOW TO WRITE",
         "- Each part explains why the matter is a problem now, how the sources fit together or pull apart, and what it means on the ground, in diplomacy or in the market. Do not copy titles and summaries source by source.",
-        "- After a {{q:n}} quotation, the next sentence says what the quoted line means and why it matters here.",
+        "- After you report what a source says, the next sentence says why it matters here. Titles and original sentences stay out of the body; the notes carry them.",
         "- The numbered sources run news first, then official documents, then research institutes. Say in the text what each layer adds.",
         "- When a readout, joint statement or treaty is cited, report only the positions of the states and factions named in that document. Do not add another country's reaction.",
         `- The research section has ${new Set(input.research.quotes.map((q) => q.org)).size} institute(s). If it is one, say that no second institute could be compared.`,
@@ -269,7 +269,7 @@ export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly 
     : [
         "쓰는 법",
         "- 각 절은 왜 이 사안이 지금 문제가 되는지, 근거가 서로 어떻게 맞물리거나 어긋나는지, 현장·외교·시장에서 무엇을 뜻하는지 풀어 쓴다. 제목과 요약을 출처 순서대로 옮겨 적지 않는다.",
-        "- {{q:n}}로 인용한 다음 문장에서 그 원문이 무슨 뜻인지, 이 사안에서 왜 중요한지 쉽게 설명한다.",
+        "- 근거가 무엇을 말하는지 풀어 쓴 다음 문장에서 이 사안에서 왜 중요한지 쉽게 설명한다. 제목과 원문 문장은 본문에 옮기지 않는다. 주석이 싣는다.",
         "- 번호 근거는 보도 → 정부 문서 → 연구기관 순서다. 어느 층이 무엇을 더해 주는지 본문에서 말해 준다.",
         "- 회담 요약·공동성명·조약을 인용할 때는 그 문서에 이름이 있는 국가·세력의 입장만 쓴다. 참여하지 않은 나라의 반응을 더하지 않는다.",
         `- 연구기관 인용은 ${new Set(input.research.quotes.map((q) => q.org)).size}곳입니다. 한 곳이면 다른 기관과 견줄 자료가 없다는 점을 본문에 적는다.`,
@@ -466,7 +466,8 @@ function assembleSentence(
       bad = true;
       return "";
     }
-    return `“${src.quote}”[[${src.n}]]`;
+    // 원문 문장은 본문에 넣지 않는다 — 번호만 달고, 문장은 보고서 아래 주석이 싣는다
+    return `[[${src.n}]]`;
   });
   text = text.replace(MARKER, (_full, digits: string) => {
     const n = Number(digits);
@@ -476,6 +477,8 @@ function assembleSentence(
     }
     return `[${n}]`;
   });
+  // 같은 번호가 이어 붙으면 한 번만 둔다([3][3] → [3])
+  text = text.replace(/(\[\d{1,2}\])(?:\s*\1)+/g, "$1");
   if (bad) return { text: "", ok: false };
   if (unverifiedQuotes(text, sources).length > 0) return { text: "", ok: false };
   if (inventedYears(text, knownYears).length > 0) return { text: "", ok: false };
@@ -601,6 +604,8 @@ export function composeGroundedNarrative(
     date: s.date,
     url: s.url,
     note: sourceNote(s.kind, input.lang),
+    quote: s.quote,
+    summary: s.summary ?? null,
   }));
   // 본문이 실제로 가리킨 자료만 출처에 남긴다 — 다루지 않은 글을 출처로 올리지 않는다
   const cited = new Set<number>();

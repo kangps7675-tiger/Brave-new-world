@@ -36,7 +36,7 @@ describe("심층 보고서 7단 줄글", () => {
     expect(n.summaryHeading).toBe("한 문단 요약");
     expect(n.sections.map((s) => s.heading)).toEqual(narrativeHeadings("ko"));
     expect(n.sections).toHaveLength(6);
-    expect(n.sourcesHeading).toBe("출처");
+    expect(n.sourcesHeading).toBe("주석 (원문 제목·문장 출처)");
     expect(narrativeHeadings("en")[0]).toBe("1. What happened");
   });
 
@@ -60,11 +60,14 @@ describe("심층 보고서 7단 줄글", () => {
     expect(n.summary).not.toContain("라고 썼습니다");
   });
 
-  it("연구기관 인용은 받은 문장만 쓰고, 기관이 갈리는지는 단정하지 않는다", () => {
+  it("연구기관 인용은 본문이 아니라 주석에 받은 문장 그대로 실리고, 기관이 갈리는지는 단정하지 않는다", () => {
     const n = buildDeepNarrative(base);
     const body = n.sections.map((s) => s.paragraphs.join(" ")).join(" ");
-    expect(body).toContain("North Korea has not tested a nuclear device this year.");
-    expect(body).toContain("The enrichment site appears to have expanded since the spring.");
+    expect(body).not.toContain("North Korea has not tested a nuclear device this year.");
+    expect(body).not.toContain("The enrichment site appears to have expanded since the spring.");
+    const notes = n.sources.map((row) => row.quote ?? "").join(" ");
+    expect(notes).toContain("North Korea has not tested a nuclear device this year.");
+    expect(notes).toContain("The enrichment site appears to have expanded since the spring.");
     expect(body).not.toContain("갈린다");
     expect(body).toContain("단정하지 않습니다");
     expect(n.notice).toContain("인용문 2개");
@@ -86,7 +89,7 @@ describe("심층 보고서 7단 줄글", () => {
     expect(empty.notice).not.toContain("받아 오지 못해");
   });
 
-  it("제목만 나열하지 않고 매체 요약과 문서의 성격을 풀어 쓴다", () => {
+  it("제목은 주석으로 보내고, 본문은 매체 요약과 문서의 성격을 풀어 쓴다", () => {
     const n = buildDeepNarrative({
       ...base,
       news: [{ ...base.news[0]!, summary: "Satellite images show new construction at the site." }],
@@ -94,7 +97,11 @@ describe("심층 보고서 7단 줄글", () => {
     });
     const what = n.sections[0]!.paragraphs.join(" ");
     expect(what).toContain("원문 주소가 확인된 보도는 1건입니다");
-    expect(what).toContain("“Satellite images show new construction at the site.”");
+    // 제목과 요약 원문은 주석에, 본문에는 따옴표로 옮기지 않는다
+    expect(what).not.toContain("“Satellite images show new construction at the site.”");
+    expect(what).not.toContain("「");
+    expect(n.sources[0]?.title).toBeTruthy();
+    expect(n.sources[0]?.summary).toBe("Satellite images show new construction at the site.");
     expect(what).toContain("문서가 밝힌 요지는");
     expect(what).toContain("정부·국제기구 문서는 당사자가 자기 입장을 적은 글");
     expect(what).toContain("제목과 요약에는 사건의 경위와 책임 소재가 빠지는 일이 많아");
@@ -103,9 +110,9 @@ describe("심층 보고서 7단 줄글", () => {
   it("인용문의 쓸모와 원문 확인 지점, 날짜 순서를 짚는다", () => {
     const n = buildDeepNarrative(base);
     expect(n.sections[1]!.paragraphs.join(" ")).toContain("보도가 전한 내용을 독립 기관이 어떻게 받아들이는지");
-    expect(n.sections[1]!.paragraphs.join(" ")).toContain("원문 언어로 두었습니다");
+    expect(n.sections[1]!.paragraphs.join(" ")).toContain("원문 언어로 아래 주석에 두었습니다");
     expect(n.sections[4]!.paragraphs.join(" ")).toContain("보도는 12월 10일까지, 문서는 12월 9일까지");
-    expect(n.sections[5]!.paragraphs.join(" ")).toContain("인용문은 원문 언어 그대로 두었습니다");
+    expect(n.sections[5]!.paragraphs.join(" ")).toContain("주석의 원문 문장은 원문 언어 그대로 두었습니다");
   });
 
   it("자동 해설이 없는 보고서는 5번 절에서 그 사실을 밝히고, 억지 추론 문장을 쓰지 않는다", () => {
@@ -129,7 +136,8 @@ describe("심층 보고서 7단 줄글", () => {
       research: { state: "ok", singleOrg: true, quotes: [base.research.quotes[0]!] },
     });
     const analysis = one.sections[1]!.paragraphs.join(" ");
-    expect(analysis).toContain("North Korea has not tested a nuclear device this year.");
+    expect(analysis).not.toContain("North Korea has not tested a nuclear device this year.");
+    expect(one.sources.find((row) => row.quote)?.quote).toContain("North Korea has not tested a nuclear device this year.");
     expect(analysis).toContain("한 곳의 분석이므로 다른 기관과 교차 비교는 아직 못 했습니다");
     expect(one.sections[2]!.paragraphs.join(" ")).toContain("한 곳뿐이라");
     expect(one.sections[2]!.paragraphs.join(" ")).toContain("교차 비교는 아직 못 했고");
