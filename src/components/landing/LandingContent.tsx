@@ -17,6 +17,7 @@ import { LandingLiveCaseCard } from "@/components/landing/LandingLiveCaseCard";
 import { ExtraEdition } from "@/components/landing/LandingExtra";
 import { LandingSignup } from "@/components/landing/LandingSignup";
 import { LandingLanguageNav } from "@/components/landing/LandingLanguageNav";
+import { SURVEY_URL } from "@/lib/survey";
 import { LandingOpenLink } from "@/components/landing/LandingOpenLink";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { landingCopy } from "@/components/landing/landingCopy";
@@ -162,6 +163,17 @@ export function LandingContent({
               lang={lang}
               linkClassName="whitespace-nowrap py-2 text-[#c9d5dd] no-underline hover:text-white"
             />
+            {/* 구글 폼은 새 탭에서 연다. 폰에서도 보이게 hidden 을 걸지 않는다 */}
+            <a
+              href={SURVEY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={copy.navSurveyHint}
+              className="whitespace-nowrap py-2 text-[#c9d5dd] no-underline hover:text-white"
+            >
+              {copy.navSurvey}
+              <span className="sr-only"> ({copy.navSurveyHint})</span>
+            </a>
             <LandingLanguageNav />
             {renderEnter("nav")}
           </div>
