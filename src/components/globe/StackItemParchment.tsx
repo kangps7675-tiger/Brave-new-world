@@ -6,6 +6,7 @@ import { useTr } from "@/hooks/useTr";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { liveuaEventOriginNote, liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { provenanceLines } from "@/lib/provenance";
 import { stackSourceName, type StackItem } from "@/lib/incidentStack/build";
 import { Z, zc } from "@/lib/uiStack";
@@ -71,16 +72,23 @@ export function StackItemParchment({
 
   const when = new Date(item.at).toISOString().slice(0, 16).replace("T", " ");
   const meta = [item.place, `${when} UTC`].filter(Boolean).join(" · ");
-  const coord = `${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`;
+  // 좌표가 없는 속보(예: mapa.ua 야간 집계)는 NaN을 찍지 않고 자리를 비운다
+  const coordinate = Number.isFinite(item.lat) && Number.isFinite(item.lng)
+    ? `${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`
+    : null;
+  const originNote = ev ? liveuaEventOriginNote(ev, lang) : null;
+  const sourceName = ev
+    ? liveuaEventSourceLabel(ev)
+    : item.sourceLabel ?? (en ? SOURCE_LABEL[item.source].en : SOURCE_LABEL[item.source].ko);
   const sourceLine = en
-    ? `Source: ${item.sourceLabel ?? SOURCE_LABEL[item.source].en} · ${coord}`
-    : `출처: ${item.sourceLabel ?? SOURCE_LABEL[item.source].ko} · ${coord}`;
+    ? `Source: ${sourceName}${coordinate ? ` · ${coordinate}` : ""}`
+    : `출처: ${sourceName}${coordinate ? ` · ${coordinate}` : ""}`;
   const note =
     item.source === "ukmto"
       ? en
         ? "UKMTO withholds vessel names."
         : "UKMTO는 선박명을 공개하지 않습니다."
-      : null;
+      : originNote;
 
   const timeLines = item.times
     ? provenanceLines(item.times, stackSourceName(item), en ? "en" : "ko")
@@ -183,7 +191,13 @@ export function StackItemParchment({
             : undefined
         }
         leadVideoUrl={ev?.videoUrl}
-        secondaryCtaLabel={en ? "Go to location" : "위치로 가기"}
+        secondaryCtaLabel={
+          Number.isFinite(item.lat) && Number.isFinite(item.lng)
+            ? en
+              ? "Go to location"
+              : "위치로 가기"
+            : undefined
+        }
         onSecondaryCta={() => onGoToLocation(item)}
         bodyExtra={bodyExtra}
       />

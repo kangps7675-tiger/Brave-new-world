@@ -1,4 +1,5 @@
 import { peelUrlsFromText } from "@/lib/liveuamap/peelTitleUrls";
+import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
@@ -148,18 +149,22 @@ export function stackItemFromLiveua(ev: LiveuamapEvent, ko: boolean): StackItem 
   const at = Date.parse(ev.publishedAt);
   if (!Number.isFinite(at)) return null;
   const raw = ko ? ev.titleKo?.trim() || ev.title : ev.title;
+  const origin = ev.origin ?? "liveuamap";
   return {
     id: ev.id,
     source: "liveua",
     at,
     title: peelUrlsFromText(raw).text || raw,
     titleEn: ev.title?.trim() || undefined,
-    place: ev.regionId,
+    place: ev.placeLabel?.trim() || ev.regionId,
     lat: ev.lat,
     lng: ev.lng,
     sea: seaForPoint(ev.lat, ev.lng),
     liveua: ev,
     detailEn: ev.body?.trim() || undefined,
+    // 텔레그램·mapa.ua에서 온 속보는 출처를 그대로 적는다(Liveuamap으로 뭉뚱그리지 않는다)
+    sourceLabel: origin === "liveuamap" ? undefined : liveuaEventSourceLabel(ev),
+    url: origin === "liveuamap" ? undefined : ev.sourceUrl,
     ...liveuaVesselHints(ev, raw),
     times: { publishedAt: at, firstSeenAt: parseTime(ev.seenAt) },
   };

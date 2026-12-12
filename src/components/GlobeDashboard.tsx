@@ -2528,10 +2528,14 @@ export function GlobeDashboard({
     () =>
       liveuaStrikesMapData.map((f: StrikeFlame) => {
         const at = Date.parse(f.publishedAt);
-        const ev = f.origin === "liveuamap" ? liveuaEvents.find((e) => e.id === f.id) : undefined;
+        // Liveuamap·텔레그램 불꽃은 같은 피드에서 왔다 — 양피지는 이벤트 원문을 그대로 싣는다
+        const fromFeed = f.origin === "liveuamap" || f.origin === "telegram";
+        const ev = fromFeed ? liveuaEvents.find((e) => e.id === f.id) : undefined;
+        const stackSource: StackItem["source"] =
+          f.origin === "newfeeds" ? "newfeeds" : f.origin === "rss" ? "rss" : "liveua";
         return {
           id: f.id,
-          source: f.origin === "liveuamap" ? "liveua" : f.origin,
+          source: stackSource,
           at,
           title: f.title,
           place: f.facilityLabel ?? "",
@@ -6002,6 +6006,7 @@ export function GlobeDashboard({
       <ul className="divide-y divide-teal-500/10">
         {frontNewsItems.slice(0, 30).map((it) => {
           const isRead = liveuaReadIds.has(it.id);
+          const point = Number.isFinite(it.lat) && Number.isFinite(it.lng);
           return (
             <li key={it.id}>
               <button
@@ -6013,7 +6018,7 @@ export function GlobeDashboard({
                   markLiveuaRead(it.id);
                   const idx = frontNewsItems.filter((x) => x.liveua).findIndex((x) => x.id === it.id);
                   if (idx >= 0) setFrontParchmentIndex(idx);
-                  else unifiedFlyTo(it.lat, it.lng, 0.5);
+                  else if (point) unifiedFlyTo(it.lat, it.lng, 0.5);
                 }}
               >
                 <span className="flex flex-wrap items-center gap-x-1.5 text-teal-200/70">
@@ -6024,6 +6029,10 @@ export function GlobeDashboard({
                     {new Date(it.at).toISOString().slice(5, 16).replace("T", " ")}
                   </span>
                   <span>{it.place}</span>
+                  {/* 어느 채널·집계에서 왔는지 — Liveuamap이 아닌 속보만 표시한다 */}
+                  {it.sourceLabel ? (
+                    <span className="text-teal-200/50">{it.sourceLabel}</span>
+                  ) : null}
                 </span>
                 <span className="line-clamp-2 text-meta text-cyan-50/90">{it.title}</span>
               </button>

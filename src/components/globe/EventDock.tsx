@@ -7,6 +7,7 @@ import { stackSourceName, type StackItem } from "@/lib/incidentStack/build";
 import { pickDockEntries } from "@/lib/eventDockQueue";
 import { isMajorConfirmedStrike, type MajorStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture, type RegionalPosture } from "@/lib/liveuamap/regionalPosture";
+import { liveuaEventOriginNote, liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import { useTr } from "@/hooks/useTr";
@@ -265,6 +266,8 @@ function EventBody({
     entry.kind === "strike" ? (entry.strike.facilityName ? [] : entry.strike.evidence) : entry.posture.evidence;
   const tr = useTr([peeled.title, peeled.body, related?.articleTitle, ...basisRaw], en ? "en" : "ko");
   const when = new Date(Date.parse(event.publishedAt)).toISOString().slice(0, 16).replace("T", " ");
+  const sourceLabel = liveuaEventSourceLabel(event);
+  const originNote = liveuaEventOriginNote(event, en ? "en" : "ko");
   const basis =
     entry.kind === "strike"
       ? entry.strike.facilityName
@@ -303,7 +306,7 @@ function EventBody({
         </p>
       ) : null}
       <p className="text-micro tabular-nums text-[#5c4020]/85">
-        {event.regionId} · {when} UTC
+        {event.placeLabel?.trim() || event.regionId} · {when} UTC
       </p>
       <h3 className="text-meta font-semibold leading-snug">{tr(peeled.title)}</h3>
       {peeled.body ? <p className="text-micro leading-snug text-[#3d2a12]">{tr(peeled.body)}</p> : null}
@@ -313,8 +316,12 @@ function EventBody({
           <p className="text-micro text-[#3d2a12]">{basis.map(tr).join(" · ")}</p>
         </div>
       ) : null}
+      {originNote ? <p className="text-micro leading-snug text-[#5c4020]/75">{originNote}</p> : null}
       <p className="text-micro tabular-nums text-[#5c4020]/75">
-        {event.lat.toFixed(3)}, {event.lng.toFixed(3)} · {en ? "Source: Liveuamap" : "출처: Liveuamap"}
+        {Number.isFinite(event.lat) && Number.isFinite(event.lng)
+          ? `${event.lat.toFixed(3)}, ${event.lng.toFixed(3)} · `
+          : ""}
+        {en ? `Source: ${sourceLabel}` : `출처: ${sourceLabel}`}
         {event.sourceUrl ? (
           <>
             {" · "}

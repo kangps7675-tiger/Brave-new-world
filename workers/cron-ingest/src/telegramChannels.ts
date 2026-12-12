@@ -99,6 +99,61 @@ for (const ch of [...MIDDLE_EAST, ...UKRAINE]) {
 
 export const WORKER_TELEGRAM_CHANNELS: WorkerTelegramChannel[] = Array.from(BY_USER.values());
 
+/**
+ * 한 번에 긁을 채널을 고른다.
+ *
+ * 2026-12-12 이전에는 목록 앞에서 25개를 잘라 썼는데, 앞쪽이 중동 채널이라
+ * 우크라이나 공군·총참모부(kpszsu·GeneralStaffZSU) 같은 드론 경보 채널은
+ * 한 번도 긁히지 않았다. 그래서 드론 공습 속보가 늘 비어 있었다.
+ *
+ * 이제는 경보를 가장 많이 내는 채널을 먼저 넣고, 남는 자리를 두 전선에서
+ * 번갈아 채운다. 상한 안에서 양쪽이 모두 들어간다.
+ */
+const ALERT_FIRST = [
+  "kpszsu",
+  "GeneralStaffZSU",
+  "operativnoZSU",
+  "RocketAlert",
+  "IDFofficial",
+  "OSINTdefender",
+  "mod_russia",
+  "rian_ru",
+  "PressTV",
+  "FarsNews_EN",
+  "TasnimNewsEN",
+  "iranintl_en",
+];
+
+export function pickIngestChannels(max: number): WorkerTelegramChannel[] {
+  const limit = Math.max(1, Math.floor(max));
+  const picked: WorkerTelegramChannel[] = [];
+  const used = new Set<string>();
+  const take = (ch: WorkerTelegramChannel | undefined) => {
+    if (!ch || picked.length >= limit) return;
+    const key = ch.username.toLowerCase();
+    if (used.has(key)) return;
+    used.add(key);
+    picked.push(ch);
+  };
+
+  const byUser = new Map(WORKER_TELEGRAM_CHANNELS.map((c) => [c.username.toLowerCase(), c]));
+  // 1) 경보 채널 먼저 — 상한이 작아도 드론·공습 경보는 들어간다
+  for (const username of ALERT_FIRST) take(byUser.get(username.toLowerCase()));
+
+  // 2) 남은 자리는 두 전선에서 번갈아 — 한쪽이 다른 쪽을 밀어내지 않게
+  const rest = { "middle-east": [] as WorkerTelegramChannel[], ukraine: [] as WorkerTelegramChannel[] };
+  for (const ch of WORKER_TELEGRAM_CHANNELS) {
+    if (used.has(ch.username.toLowerCase())) continue;
+    rest[ch.theater].push(ch);
+  }
+  const maxLen = Math.max(rest["middle-east"].length, rest.ukraine.length);
+  for (let i = 0; i < maxLen && picked.length < limit; i += 1) {
+    take(rest["middle-east"][i]);
+    take(rest.ukraine[i]);
+  }
+  return picked;
+}
+
 export function regionForTheater(theater: TelegramTheater): TelegramRegion {
   return theater === "ukraine" ? "ukraine" : "middle-east";
 }
