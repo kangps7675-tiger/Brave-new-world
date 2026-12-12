@@ -32,7 +32,7 @@ describe("fetchSettledNewsStream", () => {
 
   it("바로 사본이 오면 한 번만 묻는다", async () => {
     const { impl, urls } = fakeFetch([{ total: 3 }]);
-    const out = await fetchSettledNewsStream<{ total?: number }>("/api/news-stream?lang=ko", {
+    const out = await fetchSettledNewsStream<{ total?: number; pending?: boolean }>("/api/news-stream?lang=ko", {
       fetchImpl: impl,
       retryMs: 1,
     });
@@ -42,7 +42,7 @@ describe("fetchSettledNewsStream", () => {
 
   it("「모으는 중」이 두 번 이어지면 세 번째는 live로 받는다", async () => {
     const { impl, urls } = fakeFetch([{ pending: true }, { pending: true }, { total: 5 }]);
-    const out = await fetchSettledNewsStream<{ total?: number }>("/api/news-stream?lang=en", {
+    const out = await fetchSettledNewsStream<{ total?: number; pending?: boolean }>("/api/news-stream?lang=en", {
       fetchImpl: impl,
       retryMs: 1,
     });
