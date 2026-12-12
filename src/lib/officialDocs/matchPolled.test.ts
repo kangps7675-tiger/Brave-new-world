@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rareTagsOf } from "@/lib/news/eventScenarios";
+import { participantsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import { groupBySide, polledDocsForFlash, splitRivalSides, type PolledDoc } from "./matchPolled";
 
 const AT = Date.parse("2026-11-12T00:00:00Z");
@@ -265,5 +265,29 @@ describe("polledDocsForFlash — 회담 속보", () => {
     const strike = "US strikes Chinese-flagged tanker near Taiwan";
     const d = doc({ id: "tw2", issuerId: "tw", url: "https://tw.gov/2", title: "Statement on US strikes on Chinese-flagged tanker near Taiwan" });
     expect(polledDocsForFlash(strike, AT, [d]).map((m) => m.doc.id)).toEqual(["tw2"]);
+  });
+
+  it("일본·인도처럼 속보 연결에는 없는 나라도 회담 당사국이면 그 문서가 붙는다", () => {
+    const talks = "Japan and China hold foreign minister talks in Tokyo over the East China Sea";
+    const t = (id: string, issuerId: string) =>
+      doc({ id, issuerId, url: `https://${issuerId}.gov/${id}`, title: "Statement on Japan-China foreign minister talks in Tokyo over the East China Sea" });
+    const ids = polledDocsForFlash(talks, AT, [t("jp1", "jp"), t("cn1", "cn"), t("us1", "us")]).map((m) => m.doc.id);
+    expect(ids).toEqual(expect.arrayContaining(["jp1", "cn1"]));
+    expect(ids).not.toContain("us1");
+  });
+
+  it("회담에 다자 나라가 여럿 나오면 같은 비중의 나라 문서가 모두 남는다", () => {
+    const summit = "India, Japan and the EU hold trade talks in Brussels, India and Japan press for tariff cuts";
+    const t = (id: string, issuerId: string) =>
+      doc({ id, issuerId, url: `https://${issuerId}.gov/${id}`, title: "Statement on India Japan EU trade talks in Brussels and tariff cuts" });
+    const ids = polledDocsForFlash(summit, AT, [t("in1", "in"), t("jp1", "jp"), t("eu1", "eu"), t("ru1", "ru")]).map((m) => m.doc.id);
+    expect(ids).toEqual(expect.arrayContaining(["in1", "jp1"]));
+    expect(ids).not.toContain("ru1");
+  });
+
+  it("인도네시아는 인도로 읽지 않는다", () => {
+    expect(participantsOf("Indonesia and Japan hold trade talks in Jakarta")).not.toContain("india");
+    expect(participantsOf("인도네시아와 일본이 자카르타에서 회담했다")).not.toContain("india");
+    expect(participantsOf("India and Japan hold trade talks")).toEqual(expect.arrayContaining(["india", "japan"]));
   });
 });
