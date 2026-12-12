@@ -62,6 +62,12 @@ DRAW_ORDER = ("other", "fire", "drone", "ground")
 PERIOD_TITLE = {"all": "전쟁 시작부터 누적", "week": "최근 7일", "day": "최근 하루"}
 LOW_PRECISION = ("ADM1", "ADM2")
 
+# 사건 근거(조사 파일)용 월별 격자 파일에 싣는 유형. 순서가 비트 자리라 바꾸면 src/lib/ukraineEvents/grid.ts의 GRID_TYPES도 같이 바꾼다.
+GRID_TYPES = (
+    "airstrike", "artillery", "aad", "uav", "armor", "firefight", "ied", "raid",
+    "occupy", "control", "retreat", "property", "hospital", "civcas", "milcas",
+)
+
 
 def group_of(row):
     if any(row.get(k) == "1" for k in GROUND):
@@ -95,8 +101,13 @@ def read_events(data_dir):
                         n_reports = int(float(r.get("n_reports") or 1))
                     except ValueError:
                         n_reports = 1
+                    mask = 0
+                    for i, name in enumerate(GRID_TYPES):
+                        if r.get(f"t_{name}_b") == "1":
+                            mask |= 1 << i
                     rows.append(
                         {
+                            "mask": mask,
                             "date": date,
                             "lon": lon,
                             "lat": lat,
@@ -223,6 +234,31 @@ def draw(polys, rows, kind, title, out_path, seed=7):
     plt.close(fig)
 
 
+def write_grid_shards(rows, out_dir):
+    """월별 격자 파일. 사건 하나가 한 줄이고, 서버가 조사 파일의 사건 지점 근처를 셀 때만 읽는다(공개 주소 없음).
+
+    줄 모양: [일, 위도×100, 경도×100, 유형 비트, 기사 수, 위치 정밀 여부(1/0)].
+    """
+    by_month = {}
+    for r in rows:
+        by_month.setdefault(r["date"][:6], []).append(r)
+    os.makedirs(out_dir, exist_ok=True)
+    for ym, items in sorted(by_month.items()):
+        items.sort(key=lambda r: (r["date"], r["lat"], r["lon"]))
+        shard = {
+            "v": 1,
+            "month": f"{ym[:4]}-{ym[4:]}",
+            "types": list(GRID_TYPES),
+            "rows": [
+                [int(r["date"][6:]), round(r["lat"] * 100), round(r["lon"] * 100), r["mask"], r["reports"], 1 if r["precise"] else 0]
+                for r in items
+            ],
+        }
+        with open(os.path.join(out_dir, f"{shard['month']}.json"), "w", encoding="utf8") as f:
+            json.dump(shard, f, separators=(",", ":"))
+    print("grid shards", len(by_month))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, help="VIINA Data 폴더")
@@ -256,6 +292,8 @@ def main():
         span = iso(a) if a == b else f"{iso(a)} ~ {iso(b)}"
         draw(polys, sel, kind, f"우크라이나 사건 보도 위치 · {PERIOD_TITLE[kind]} ({span})", os.path.join(args.out, f"{kind}.png"))
         print(kind, len(sel), "events")
+
+    write_grid_shards(rows, os.path.join(args.out, "grid"))
 
     with open(os.path.join(args.out, "summary.json"), "w", encoding="utf8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)

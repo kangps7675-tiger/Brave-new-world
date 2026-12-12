@@ -13,6 +13,7 @@ export type EvidenceSourceKind =
   | "control-zone"
   | "facility"
   | "liveua"
+  | "viina"
   | "ukmto"
   | "photo"
   | "official"
@@ -50,6 +51,7 @@ export function evidenceSourceKind(sourceKey: string): EvidenceSourceKind {
   ) {
     return "satellite";
   }
+  if (head === "viina") return "viina";
   if (head === "liveua" || head === "liveuamap" || head === "deepstate") return "liveua";
   if (head === "ukmto") return "ukmto";
   if (head === "photo" || head === "geolocated-photo" || head === "imagery") return "photo";

@@ -19,6 +19,17 @@ import { haversineKm } from "@/lib/conflictEvents/geo";
 import { commercialUseForSourceKey } from "@/lib/caseFile/commercialUse";
 import { fetchFirmsArchive } from "@/lib/caseFile/firmsArchive";
 import { evidenceSourceKind } from "@/lib/caseFile/sourceKind";
+import {
+  gridMonthsFor,
+  VIINA_BASELINE_DAYS,
+  VIINA_WINDOW_AFTER_DAYS,
+  VIINA_WINDOW_BEFORE_DAYS,
+  viinaEvidenceText,
+  viinaNearby,
+  type GridShard,
+  type ViinaNearby,
+} from "@/lib/ukraineEvents/grid";
+import { isInUkraineBox } from "@/lib/ukraineEvents/summary";
 import type { EvidenceSourceKind } from "@/lib/caseFile/sourceKind";
 import {
   clampEvidenceStrength,
@@ -153,7 +164,8 @@ export function requiresServerProof(kind: EvidenceSourceKind): boolean {
     kind === "ais" ||
     kind === "adsb" ||
     kind === "control-zone" ||
-    kind === "facility"
+    kind === "facility" ||
+    kind === "viina"
   );
 }
 
@@ -896,4 +908,59 @@ export function buildProvenEvidenceLink(input: BuildProvenEvidenceInput): Eviden
     imageKey: input.imageKey,
     commercialUse: commercialUseForSourceKey(input.sourceKey),
   };
+}
+
+/** VIINA가 다루는 기간의 첫 날. 전면전 시작일 */
+export const VIINA_FIRST_DAY = "2022-02-24";
+
+export type ViinaFreezeQuery = { lat: number; lng: number; radiusKm: number; centerDay: string };
+
+export function resolveViinaQueryFromIncident(
+  incident: CaseIncident,
+  opts: { radiusKm: number },
+): ViinaFreezeQuery | { error: string } {
+  if (!incident.place) return { error: "사건 위치가 필요합니다. 위치·시각을 먼저 설정하세요." };
+  if (!incident.occurredAt) return { error: "사건 시각이 필요합니다. 위치·시각을 먼저 설정하세요." };
+  const t = Date.parse(incident.occurredAt);
+  if (!Number.isFinite(t)) return { error: "사건 시각 형식이 올바르지 않습니다" };
+  if (!(opts.radiusKm > 0) || opts.radiusKm > 50) return { error: "radiusKm 은 0 초과 50 이하" };
+  if (!isInUkraineBox(incident.place.lat, incident.place.lng)) {
+    return { error: "VIINA는 우크라이나 안의 사건만 다룹니다" };
+  }
+  const centerDay = new Date(t).toISOString().slice(0, 10);
+  if (centerDay < VIINA_FIRST_DAY) return { error: `VIINA 자료는 ${VIINA_FIRST_DAY}부터입니다` };
+  return { lat: incident.place.lat, lng: incident.place.lng, radiusKm: opts.radiusKm, centerDay };
+}
+
+export type ViinaFreezeResult =
+  | { payload: ServerFrozenPayload; nearby: ViinaNearby; shows: string; limits: string }
+  | { error: string };
+
+/**
+ * 사건 지점 근처의 VIINA 사건을 세어 봉인한다. 봉인 본문에는 집계(개수·유형별 수·거리)만 싣고 사건 목록은 싣지 않는다.
+ * 사건이 있는 날짜 창의 달 파일을 못 읽으면 "사건 없음"으로 적지 않고 오류로 돌려준다.
+ */
+export async function freezeViinaEvidence(
+  query: ViinaFreezeQuery,
+  loadShards: (months: string[]) => Promise<{ shards: GridShard[]; missing: string[] }>,
+): Promise<ViinaFreezeResult> {
+  const windowMonths = gridMonthsFor(query.centerDay, VIINA_WINDOW_BEFORE_DAYS, VIINA_WINDOW_AFTER_DAYS);
+  const allMonths = gridMonthsFor(query.centerDay, VIINA_WINDOW_BEFORE_DAYS + VIINA_BASELINE_DAYS, VIINA_WINDOW_AFTER_DAYS);
+  const loaded = await loadShards(allMonths);
+  if (windowMonths.some((m) => loaded.missing.includes(m))) {
+    return { error: "이 날짜의 VIINA 자료를 아직 읽지 못했습니다. 자료는 하루 한 번 갱신됩니다" };
+  }
+  const baselineComplete = allMonths.every((m) => !loaded.missing.includes(m) || m < VIINA_FIRST_DAY.slice(0, 7));
+  const nearby = viinaNearby(loaded.shards, { ...query, baselineComplete });
+  const { shows, limits } = viinaEvidenceText(nearby);
+  const payload = sealServerFrozenPayload({
+    serverProven: true,
+    sourceKind: "viina",
+    queriedAt: new Date().toISOString(),
+    query: { lat: query.lat, lng: query.lng, radiusKm: query.radiusKm, centerDay: query.centerDay, provider: "viina-grid" },
+    resultHash: "",
+    resultCount: nearby.events,
+    results: nearby,
+  });
+  return { payload, nearby, shows, limits };
 }
