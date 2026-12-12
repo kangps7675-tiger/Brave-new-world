@@ -6,6 +6,7 @@ import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { createPingTracker, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import {
   forwardRef,
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -13,6 +14,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
+import { isLayerVisible } from "@/lib/globeLayerAnim";
 import dynamic from "next/dynamic";
 import Map, { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl, type ExpressionSpecification } from "maplibre-gl";
@@ -201,6 +204,35 @@ function historyLabelFontPx(minzoom: number, zoom: number): number {
   const base = minzoom <= 0 ? 16.5 : minzoom <= 2 ? 15 : minzoom <= 3 ? 13.8 : 12.6;
   return Math.round((base + Math.min(Math.max(zoom, 0), 8) * 0.85) * 10) / 10;
 }
+
+/** 역사 영토 명칭 마커 — 내용이 같으면 다시 그리지 않는다.
+ *  지도 쪽 상태(호버·커서 등)가 바뀔 때 라벨 수십 개를 매번 재조정하지 않게. */
+const HistoryPolityLabelMarker = memo(function HistoryPolityLabelMarker({
+  item,
+  mapZoom,
+}: {
+  item: { id: string; lng: number; lat: number; label: string; minzoom: number; hangul: boolean };
+  mapZoom: number;
+}) {
+  return (
+    <Marker
+      longitude={item.lng}
+      latitude={item.lat}
+      anchor="center"
+      pitchAlignment="viewport"
+      rotationAlignment="viewport"
+      opacityWhenCovered={0}
+      style={{ pointerEvents: "none" }}
+    >
+      <div
+        className={`history-polity-atlas-label${item.hangul ? " history-polity-atlas-label--ko" : ""}`}
+        style={{ fontSize: `${historyLabelFontPx(item.minzoom, mapZoom)}px` }}
+      >
+        {item.label}
+      </div>
+    </Marker>
+  );
+});
 
 function applyTerrainForMap(
   map: BasemapMapLike,
@@ -475,8 +507,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const mapContainerRef = useRef<HTMLDivElement>(null);
   /** WebGL 컨텍스트 유실 상태 (P0-2) */
   const [contextLost, setContextLost] = useState(false);
-  /** 속보 점 위에 마우스가 있으면 손 모양 커서로 "눌린다"는 걸 알려 준다 */
-  const [overFlashDot, setOverFlashDot] = useState(false);
+  /**
+   * 속보 점 위에 마우스가 있으면 손 모양 커서로 "눌린다"는 걸 알려 준다.
+   * 예전엔 useState였다. mousemove마다 setState → 4,750줄 컴포넌트 전체가 다시 그려졌다.
+   * 커서는 React가 그리는 게 아니라 캔버스 style이라, 바뀔 때만 직접 만진다.
+   */
+  const overFlashDotRef = useRef(false);
   /**
    * 지도가 "한 번도" 뜨지 못한 경우 (2026-08-31, 리포트 2번).
    * `contextLost`(뜬 적은 있는데 GPU 리셋)와 달리 자동 복구를 기대할 수
@@ -501,6 +537,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [mapLoaded, setMapLoaded] = useState(false);
   const mapLoadedRef = useRef(false);
   mapLoadedRef.current = mapLoaded;
+  /**
+   * WebGL 픽셀 비율 상한. 3x 폰·4K 모니터에서 캔버스 픽셀 수가 9배까지 늘어나
+   * 드래그·줌 프레임을 그대로 먹는다. 2x만 화면에 보이고, 초경량 모드는 1.5x로 더 줄인다.
+   */
+  const pixelRatio = useMemo(() => {
+    const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+    return Math.min(dpr, ultraLite ? 1.5 : 2);
+  }, [ultraLite]);
   /** WASD / 화살표 이동, +/- 확대·축소 — 캔버스 포커스 없이도 동작 */
   useGlobeKeyboardNav(mapRef, mapLoaded);
   /** 수상전투함 8방위 실루엣용 — 5° 양자화 */
@@ -525,6 +569,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const pendingZoomPublishRef = useRef<number | null>(null);
   const moveIdleTimerRef = useRef<number | null>(null);
   const movingRef = useRef(false);
+  /** 마지막 mousemove 좌표 — 드래그가 끝난 뒤 한 번 더 발행해 좌표 표시가 묻히지 않게 한다 */
+  const lastPointerRef = useRef<{ lat: number; lng: number } | null>(null);
+  /** 호버 피킹 rAF 예약 핸들 (0이면 예약 없음) */
+  const hoverPickRafRef = useRef(0);
+  /** 호버 피킹을 실제로 돌린 마지막 시각 */
+  const lastHoverPickAtRef = useRef(0);
+  /** 아직 처리하지 않은 마지막 mousemove 이벤트 */
+  const pendingHoverRef = useRef<{
+    lngLat: { lat: number; lng: number };
+    point?: { x: number; y: number };
+  } | null>(null);
 
   useEffect(() => {
     onGlobeReadyRef.current = onGlobeReady;
@@ -545,6 +600,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   useEffect(() => {
     basemapModeRef.current = basemapMode;
   }, [basemapMode]);
+
+  /** 지도가 뜬 뒤 모드를 바꿨을 때도 픽셀 비율 상한이 따라간다 (생성 시 옴션만으로는 못 바꿈) */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map || typeof map.setPixelRatio !== "function") return;
+    try {
+      map.setPixelRatio(pixelRatio);
+    } catch {
+      /* 스타일 전환 중 */
+    }
+  }, [mapLoaded, pixelRatio]);
 
   useEffect(() => {
     ultraLiteRef.current = ultraLite;
@@ -1957,13 +2024,52 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     [],
   );
 
+  /**
+   * 커서를 캔버스에 직접 쓴다. 값이 실제로 바뀔 때만 만지고, React state는 건드리지 않는다.
+   * 빈 문자열이면 maplibre CSS가 맡는다(grab / 누르는 중 grabbing).
+   */
+  const applyCursor = useCallback((overClickable: boolean) => {
+    if (overFlashDotRef.current === overClickable) return;
+    overFlashDotRef.current = overClickable;
+    const canvas = mapRef.current?.getMap()?.getCanvas();
+    if (!canvas) return;
+    canvas.style.cursor = overClickable ? "pointer" : "";
+  }, []);
+
+  /**
+   * 화면 픽셀에서 그 자리에 깔린 피처를 읽는다 — react-map-gl의 `interactiveLayerIds`
+   * 자동 픽킹을 꺼고 여기서만 부른다. 라이브러리는 mousemove마다 queryRenderedFeatures를
+   * 돌리는데(초당 60~120회), 그게 드래그 중 버벅임의 큰 부분이었다.
+   */
+  const pickFeatures = useCallback(
+    (point?: { x: number; y: number }) => {
+      if (!point) return [];
+      const map = mapRef.current?.getMap();
+      if (!map) return [];
+      try {
+        return map.queryRenderedFeatures([point.x, point.y] as [number, number], {
+          layers: interactiveLayerIds.filter((id) => Boolean(map.getLayer(id))),
+        });
+      } catch {
+        // 스타일이 바뀌는 중이면 픽킹을 못 한다 — 다음 이동에서 다시 시도한다
+        return [];
+      }
+    },
+    [interactiveLayerIds],
+  );
+
+  const publishPointer = useCallback((coords: { lat: number; lng: number } | null) => {
+    onGlobeMouseMoveRef.current?.(coords);
+  }, []);
+
   const handleMapClick = useCallback(
     (event: {
       lngLat: { lat: number; lng: number };
       point?: { x: number; y: number };
       features?: { layer?: { id?: string }; properties?: { index?: number; id?: unknown } }[];
     }) => {
-      const features = event.features ?? [];
+      // 라이브러리 자동 픽킹을 꺼두었으므로, 클릭에서도 여기서 픽킹한다(클릭은 드물어 비용이 문제되지 않는다).
+      const features = event.features ?? pickFeatures(event.point);
 
       /**
        * 지도 위 사건 점은 보이는 점이 3~5px라, 그 픽셀을 정확히 눌러야만 잡히면 사실상 누를 수 없다.
@@ -2102,6 +2208,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       onPathClick,
       onPointClick,
       onPolygonClick,
+      pickFeatures,
       pointsData,
       resolveFeature,
     ],
@@ -2133,7 +2240,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     hoveredFlashIdx.current = next;
   }, []);
 
-  const handleMapMouseMove = useCallback(
+  /**
+   * 호버 처리 본체 — rAF 스로틀을 통과한 이동만 여기로 온다.
+   * features는 호출부에서 직접 픽킹해 넘긴다(라이브러리 자동 픽킹을 꺼두었으므로).
+   */
+  const applyHoverAt = useCallback(
     (event: {
       lngLat: { lat: number; lng: number };
       features?: {
@@ -2141,11 +2252,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         properties?: Record<string, unknown> & { index?: number; id?: string };
       }[];
     }) => {
-      const { lat, lng } = event.lngLat;
-      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        onGlobeMouseMoveRef.current?.({ lat, lng });
-      }
-
       const features = event.features ?? [];
       const flashFeature = features.find((f) => f.layer?.id === "flash-neon-hit" || f.layer?.id === "flash-neon");
       const flashIndex = flashFeature ? Number(flashFeature.properties?.index) : Number.NaN;
@@ -2154,7 +2260,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const strikeFeature = features.find(
         (f) => f.layer?.id === "liveua-strikes-hit" || f.layer?.id === "liveua-strikes",
       );
-      setOverFlashDot(
+      applyCursor(
         features.some(
           (f) =>
             f.layer?.id === "flash-neon-hit" ||
@@ -2297,6 +2403,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       setHoveredAxisLinkGroupId(null);
     },
     [
+      applyCursor,
       flashNeonData,
       liveuaStrikesData,
       onAircraftHover,
@@ -2307,13 +2414,73 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       onPointHover,
       onPolygonHover,
       resolveFeature,
+      setFlashHover,
     ],
   );
 
+  /**
+   * 아직 처리하지 않은 마지막 이동 하나를 꺼내 처리한다 — rAF에 한 번만 예약된다.
+   * 스로틀에 걸리면 이벤트를 버리지 않고 다음 프레임에 다시 본다(커서가 멈춘 자리와
+   * 마지막으로 처리한 자리가 달라지지 않게). 드래그·줌 중일 때만 버린다.
+   */
+  const runPendingHoverPick = useCallback(
+    function runPendingHoverPickInner() {
+      hoverPickRafRef.current = 0;
+      const event = pendingHoverRef.current;
+      if (!event) return;
+      const moving = movingRef.current;
+      const hidden = typeof document !== "undefined" && document.hidden;
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (moving || hidden) {
+        // 화면이 움직이는 동안 픽킹은 의미가 없다 — 좌표는 lastPointerRef에 남아 있다가
+        // moveend에서 한 번 발행된다.
+        pendingHoverRef.current = null;
+        return;
+      }
+      if (!shouldRunHoverPick({ now, lastAt: lastHoverPickAtRef.current, moving, hidden })) {
+        hoverPickRafRef.current = window.requestAnimationFrame(runPendingHoverPickInner);
+        return;
+      }
+      pendingHoverRef.current = null;
+      lastHoverPickAtRef.current = now;
+      const { lat, lng } = event.lngLat;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        publishPointer({ lat, lng });
+      }
+      applyHoverAt({ lngLat: event.lngLat, features: pickFeatures(event.point) });
+    },
+    [applyHoverAt, pickFeatures, publishPointer],
+  );
+
+  /**
+   * mousemove는 60~120Hz로 온다. 여기서는 마지막 이벤트만 적어두고 rAF를 한 번만 예약한다.
+   * 무거운 것(픽킹·상위 좌표 state)은 runPendingHoverPick이 스로틀을 통과했을 때만 돈다.
+   */
+  const handleMapMouseMove = useCallback(
+    (event: {
+      lngLat: { lat: number; lng: number };
+      point?: { x: number; y: number };
+    }) => {
+      pendingHoverRef.current = { lngLat: event.lngLat, point: event.point };
+      const { lat, lng } = event.lngLat;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) lastPointerRef.current = { lat, lng };
+      if (hoverPickRafRef.current !== 0) return;
+      hoverPickRafRef.current = window.requestAnimationFrame(runPendingHoverPick);
+    },
+    [runPendingHoverPick],
+  );
+
+  useEffect(() => () => {
+    if (hoverPickRafRef.current !== 0) window.cancelAnimationFrame(hoverPickRafRef.current);
+    hoverPickRafRef.current = 0;
+  }, []);
+
   const handleMapMouseLeave = useCallback(() => {
+    lastPointerRef.current = null;
+    pendingHoverRef.current = null;
     onGlobeMouseMoveRef.current?.(null);
     setFlashHover(null);
-    setOverFlashDot(false);
+    applyCursor(false);
     setHoveredIslandBaseId(null);
     // 호버 미리보기 콜아웃도 함께 닫는다
     if (hoveredNeonIdRef.current != null) {
@@ -2340,6 +2507,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     onPointHover,
     onPolygonHover,
     setFlashHover,
+    applyCursor,
   ]);
 
   useEffect(() => {
@@ -2357,26 +2525,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       return;
     }
 
-    let raf = 0;
-    let last = 0;
-    const tick = (now: number) => {
-      // 펄스 진폭이 ±0.06이라 ~8Hz로 충분하다. setPaintProperty는 호출마다 맵 전체
-      // 재렌더를 유발하므로 유휴 상태의 상시 비용이다 (탭이 숨겨졌을 때도 건너뜀).
-      if (now - last < 125) {
-        raf = window.requestAnimationFrame(tick);
-        return;
-      }
-      last = now;
-      if (movingRef.current || document.hidden) {
-        raf = window.requestAnimationFrame(tick);
-        return;
-      }
+    // 픽셀 하나 칠할 때마다(8Hz) 맵 전체 재렌더가 일어난다. 프레임 콜백 대신 인터벌을 쓰고,
+    // 이동 중·숨은 탭·레이어가 꺼져 있으면 아무것도 하지 않는다.
+    const FIRMS_PULSE_INTERVAL_MS = 125;
+    const tick = () => {
+      if (movingRef.current || document.hidden) return;
       const map = mapRef.current?.getMap();
-      if (!map?.getLayer("firms-flame")) {
-        raf = window.requestAnimationFrame(tick);
-        return;
-      }
-      const t = now / 1000;
+      if (!map || !isLayerVisible(map, "firms-flame")) return;
+      const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
       const p0 = 0.94 + 0.06 * Math.sin(t * 3.2);
       const p1 = 0.94 + 0.06 * Math.sin(t * 3.2 + 2.1);
       const p2 = 0.94 + 0.06 * Math.sin(t * 3.2 + 4.2);
@@ -2391,10 +2547,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       } catch {
         /* style swap mid-frame */
       }
-      raf = window.requestAnimationFrame(tick);
     };
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
+    const id = window.setInterval(tick, FIRMS_PULSE_INTERVAL_MS);
+    return () => window.clearInterval(id);
   }, [firmsFiresData.length, mapLoaded]);
 
   useEffect(() => {
@@ -2406,15 +2561,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /** 공습 불꽃 네온 깜빡임 — 촛불처럼 불규칙하게 밝기만 흔든다 (크기는 고정) */
   useEffect(() => {
     if (!mapLoaded || liveuaStrikesData.length === 0 || prefersReducedMotion()) return;
-    let raf = 0;
-    let last = 0;
-    const tick = (now: number) => {
-      raf = window.requestAnimationFrame(tick);
-      if (now - last < 90 || movingRef.current || document.hidden) return;
-      last = now;
+    // 불꽃 깜빡임도 인터벌로 — 프레임 콜백을 60Hz로 깨울 이유가 없다
+    const STRIKE_FLICKER_INTERVAL_MS = 90;
+    const tick = () => {
+      if (movingRef.current || document.hidden) return;
       const map = mapRef.current?.getMap();
-      if (!map?.getLayer("liveua-strikes")) return;
-      const t = now / 1000;
+      if (!map || !isLayerVisible(map, "liveua-strikes")) return;
+      const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
       const flicker =
         0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 9.3)) * (0.6 + 0.4 * Math.sin(t * 23.7 + 1.3));
       try {
@@ -2425,8 +2578,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         /* style swap mid-frame */
       }
     };
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
+    const id = window.setInterval(tick, STRIKE_FLICKER_INTERVAL_MS);
+    return () => window.clearInterval(id);
   }, [liveuaStrikesData.length, mapLoaded]);
 
   useEffect(() => {
@@ -2470,15 +2623,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     };
   }, [mapLoaded, mapStyleUrl, methods]);
 
+  /** 드래그·줌이 끝나면 마지막 포인터 좌표를 한 번 발행한다 —
+   *  움직이는 동안에는 좌표 state를 건드리지 않으므로(스로틀) 마지막 위치 표시가 묻힐 수 있다. */
   useEffect(() => {
     if (!mapLoaded) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
-    map.on("moveend", notifyChange);
-    return () => {
-      map.off("moveend", notifyChange);
+    const onMoveEnd = () => {
+      notifyChange();
+      if (lastPointerRef.current) publishPointer(lastPointerRef.current);
     };
-  }, [mapLoaded, notifyChange]);
+    map.on("moveend", onMoveEnd);
+    return () => {
+      map.off("moveend", onMoveEnd);
+    };
+  }, [mapLoaded, notifyChange, publishPointer]);
 
   /**
    * 중국 도련선은 체크박스가 켜지면 전체를 은은하게 상시 표시하고(발견성·안정감),
@@ -2964,14 +3123,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
          *
          * globe projection은 style 객체에 미리 주입하고, handleLoad에서 setProjection으로 고정한다.
          */
-        interactiveLayerIds={interactiveLayerIds}
+        /**
+         * `interactiveLayerIds`는 여기 넘기지 않는다. 넘기면 react-map-gl이 mousemove마다
+         * queryRenderedFeatures를 돌린다 — 드래그·줌 중에도 매 픽셀. 픽킹은 우리가
+         * handleMapMouseMove/applyHoverAt에서 50ms 스로틀로 하고, 클릭은 handleMapClick에서 한다.
+         * 커서도 마찬가지로 applyCursor가 캔버스에 직접 쓴다.
+         */
+        pixelRatio={pixelRatio}
         onLoad={handleLoad}
         onError={handleMapError}
         onMove={handleMove}
         onClick={handleMapClick}
         onMouseMove={handleMapMouseMove}
-        onMouseLeave={handleMapMouseLeave}
-        cursor={overFlashDot ? "pointer" : "grab"}
+        /** 지도 밖으로 나갈 때 — 예전에는 라이브러리의 합성 mouseleave가 이 역할을 했다 */
+        onMouseOut={handleMapMouseLeave}
       >
         {/* DEM — 상시 소스, exaggeration만 모드별로 조절 */}
         <Source
@@ -4462,23 +4627,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         ) : null}
 
         {historyLabelMarkers.map((item) => (
-          <Marker
-            key={item.id}
-            longitude={item.lng}
-            latitude={item.lat}
-            anchor="center"
-            pitchAlignment="viewport"
-            rotationAlignment="viewport"
-            opacityWhenCovered={0}
-            style={{ pointerEvents: "none" }}
-          >
-            <div
-              className={`history-polity-atlas-label${item.hangul ? " history-polity-atlas-label--ko" : ""}`}
-              style={{ fontSize: `${historyLabelFontPx(item.minzoom, mapZoom)}px` }}
-            >
-              {item.label}
-            </div>
-          </Marker>
+          <HistoryPolityLabelMarker key={item.id} item={item} mapZoom={mapZoom} />
         ))}
 
         {/* LiveUA 다전장 전선 LOD: soft macro/micro overlap (UA·IR·YE·LB·IL-PS) */}

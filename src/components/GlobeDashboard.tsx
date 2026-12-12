@@ -6085,7 +6085,7 @@ export function GlobeDashboard({
   });
 
   /** 속보 한 건을 좌측 양피지로 연다 — 지도 네온·속보 목록·불꽃이 모두 이 한 길을 쓴다 */
-  const selectDeskItem = (id: string) => {
+  const selectDeskItem = useCallback((id: string) => {
     setStackParchmentId(id);
     setFrontParchmentIndex(null);
     deskInboxDismissedRef.current = false;
@@ -6097,7 +6097,7 @@ export function GlobeDashboard({
     if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
       unifiedFlyTo(picked.lat, picked.lng, 0.5);
     }
-  };
+  }, [deskItems, markLiveuaRead, unifiedFlyTo]);
 
   /**
    * 모바일 사건 카드 피드 — 카드를 누르면 지구본 위 점을 거치지 않고 그 사건의 양피지 사건 파일이 바로 열린다.
@@ -6132,14 +6132,21 @@ export function GlobeDashboard({
    * 지도 마커 클릭 — 콜아웃 단계를 건너뛰고 그 사건의 양피지 사건 파일을 바로 연다.
    * 무엇이 열릴지는 마커에 마우스를 올릴 때 띄우는 미리보기 콜아웃(`previewOnHover`)이 먼저 알려 준다.
    */
-  const openDossierFromMarker = (id: string) => {
+  const openDossierFromMarker = useCallback((id: string) => {
     cancelHoverPreviewClose();
     hoverPreviewIdRef.current = null;
     dismissEventCallout();
     markLiveuaRead(id);
     if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
     else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
-  };
+  }, [
+    cancelHoverPreviewClose,
+    dismissEventCallout,
+    liveDeskItems,
+    markLiveuaRead,
+    selectDeskItem,
+    strikeStackItems,
+  ]);
 
   /**
    * 마커 호버 미리보기 — 마우스를 올리면 그 자리에 작은 콜아웃만 띄운다(카메라는 움직이지 않는다).
@@ -6174,14 +6181,21 @@ export function GlobeDashboard({
   );
 
   /** 콜아웃을 눌렀을 때 그 사건의 양피지 사건 파일을 연다 */
-  const openDossierFromCallout = (id: string) => {
+  const openDossierFromCallout = useCallback((id: string) => {
     cancelHoverPreviewClose();
     hoverPreviewIdRef.current = null;
     dismissEventCallout();
     markLiveuaRead(id);
     if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
     else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
-  };
+  }, [
+    cancelHoverPreviewClose,
+    dismissEventCallout,
+    liveDeskItems,
+    markLiveuaRead,
+    selectDeskItem,
+    strikeStackItems,
+  ]);
 
   /**
    * 하단 뉴스 창에서 기사를 골랐을 때 — 외부 원문으로 나가지 않고 그 사건의 양피지 사건 파일을 연다.
@@ -6281,6 +6295,21 @@ export function GlobeDashboard({
     return missileRangeGeoJson(item.lat, item.lng, hit.spec, { distanceKm: own.distanceKm ?? jmod?.distanceKm, apogeeKm: own.apogeeKm ?? jmod?.apogeeKm });
   }, [deskOpenId, liveDeskItems, autoMissileRanges, jmodReports]);
 
+  const handleEventCalloutHover = useCallback((hovering: boolean) => {
+    hoverCalloutHeldRef.current = hovering;
+    if (hovering) cancelHoverPreviewClose();
+    else scheduleHoverPreviewClose();
+  }, [cancelHoverPreviewClose, scheduleHoverPreviewClose]);
+
+  /** 지도 불꽃 클릭 — 그 사건의 양피지 사건 파일로 바로 */
+  const handleLiveuaStrikeClick = useCallback((item: unknown) => {
+    openDossierFromMarker((item as StrikeFlame).id);
+  }, [openDossierFromMarker]);
+
+  const handleLiveuaStrikeHover = useCallback((item: unknown | null) => {
+    previewOnHover(item ? (item as StrikeFlame).id : null);
+  }, [previewOnHover]);
+
   const mapGlobeProps = useGlobeMapGlobeProps({
     showLeftPanel,
     globeTextures,
@@ -6300,19 +6329,10 @@ export function GlobeDashboard({
     onDismissEventCallout: dismissEventCallout,
     onOpenEventCallout: openDossierFromCallout,
     // 콜아웃 위로 마우스가 올라가면 닫기를 미룬다 — 호버 미리보기를 눌러 사건 파일로 갈 수 있게
-    onEventCalloutHover: (hovering: boolean) => {
-      hoverCalloutHeldRef.current = hovering;
-      if (hovering) cancelHoverPreviewClose();
-      else scheduleHoverPreviewClose();
-    },
+    onEventCalloutHover: handleEventCalloutHover,
     // 클릭은 콜아웃 단계를 건너뛰고 곧바로 양피지 사건 파일을 연다. 사건 파일에 없는 불꽃만 기존 큰 양피지로.
-    onLiveuaStrikeClick: (item: unknown) => {
-      const id = (item as StrikeFlame).id;
-      openDossierFromMarker(id);
-    },
-    onLiveuaStrikeHover: (item: unknown | null) => {
-      previewOnHover(item ? (item as StrikeFlame).id : null);
-    },
+    onLiveuaStrikeClick: handleLiveuaStrikeClick,
+    onLiveuaStrikeHover: handleLiveuaStrikeHover,
     flashNeonData,
     onFlashNeonClick: openDossierFromMarker,
     onFlashNeonHover: previewOnHover,
