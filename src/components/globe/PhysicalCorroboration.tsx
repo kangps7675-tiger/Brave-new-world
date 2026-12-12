@@ -182,7 +182,10 @@ export function PhysicalCorroboration({
 }) {
   const lang = en ? "en" : "ko";
   const cacheKey = useMemo(
-    () => `${item.lat.toFixed(2)}:${item.lng.toFixed(2)}:${Math.round(item.at / 3_600_000)}`,
+    () =>
+      Number.isFinite(item.lat) && Number.isFinite(item.lng)
+        ? `${item.lat.toFixed(2)}:${item.lng.toFixed(2)}:${Math.round(item.at / 3_600_000)}`
+        : "no-coords",
     [item.lat, item.lng, item.at],
   );
   const [payload, setPayload] = useState<Payload | null>(() => cache.get(cacheKey)?.value ?? null);
