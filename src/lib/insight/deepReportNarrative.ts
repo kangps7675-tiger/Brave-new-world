@@ -185,6 +185,9 @@ export function narrativeHeadings(lang: NarrativeLang): string[] {
       ];
 }
 
+/** 회담 결과·합의로 읽어야 하는 공식 문서 갈래 — 그 자리에 참여한 국가·세력만 입장을 말할 수 있다 */
+export const TALKS_DOC_KINDS: readonly string[] = ["readout", "joint-statement", "treaty"];
+
 const KIND_LABEL: Record<string, { ko: string; en: string }> = {
   factsheet: { ko: "팩트시트", en: "fact sheet" },
   "joint-statement": { ko: "공동성명", en: "joint statement" },
@@ -360,6 +363,16 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
         ? "정부·국제기구 문서는 당사자가 자기 입장을 적은 글입니다. 무엇을 약속했고 무엇을 주장하는지는 이 문서들로 확인되지만, 약속이 지켜졌는지, 주장이 사실인지는 따로 확인해야 합니다."
         : "An official document is the issuer writing its own position. It shows what was promised and claimed; whether the promise was kept and the claim is true has to be checked separately.",
     );
+    // 회담 결과·공동성명은 그 자리에 참여한 당사자의 말만 담는다 — 제3국의 반응을 문서에 기대어 쓰지 않는다
+    const talks = docs.filter((doc) => TALKS_DOC_KINDS.includes(doc.kind));
+    if (talks.length > 0) {
+      const list = talks.map((doc) => `「${doc.title}」`).join(ko ? ", " : ", ");
+      happened.push(
+        ko
+          ? `${list}${josa(list, "은/는")} 회담 결과·합의 문서라, 그 자리에 참여한 나라와 세력의 말만 적혀 있습니다. 이 보고서는 문서에 이름이 있는 당사자까지만 쓰고, 참여하지 않은 나라의 입장은 문서에 없는 것으로 둡니다.`
+          : `${list} ${talks.length === 1 ? "is a readout or agreement" : "are readouts or agreements"}, so ${talks.length === 1 ? "it carries" : "they carry"} only the words of the states and factions that took part. This report stays with the parties named in the document and treats the position of any other country as absent from it.`,
+      );
+    }
   }
   if (news.length === 0 && docs.length === 0) {
     happened.push(

@@ -9,7 +9,7 @@ import {
   type DeepTextWriter,
 } from "./deepReportAiNarrative";
 import { memoryDeepDraftStore } from "./deepReportDraftCache";
-import { narrativeHeadings, type NarrativeInput } from "./deepReportNarrative";
+import { buildDeepNarrative, narrativeHeadings, type NarrativeInput } from "./deepReportNarrative";
 
 /**
  * 모델이 쓴 글을 **첨부한 근거 안에서만** 조립하는지 본다.
@@ -77,11 +77,13 @@ function draftJson(over: Record<string, unknown> = {}): string {
 }
 
 function writerReturning(text: string | null): DeepTextWriter & { calls: number } {
-  const fn = (async () => {
-    fn.calls += 1;
-    return text;
-  }) as DeepTextWriter & { calls: number };
-  fn.calls = 0;
+  const fn = Object.assign(
+    (async () => {
+      fn.calls += 1;
+      return text;
+    }) as DeepTextWriter,
+    { calls: 0 },
+  );
   return fn;
 }
 
@@ -220,6 +222,77 @@ describe("모델 응답 조립", () => {
       parsed.sections[key] = "보도와 문서를 보면 시설이 움직였다는 점이 보입니다. 무엇이 늘었는지는 자료에 없습니다.";
     }
     expect(parseGroundedDraft(JSON.stringify(parsed), input(), sources)).toBeNull();
+  });
+});
+
+describe("회담·합의 문서의 당사자", () => {
+  /** 회담 요약 — 참석자는 이 문서의 제목·요약에 있는 미국과 일본뿐이다 */
+  const readout = input({
+    docs: [
+      {
+        title: "Readout of the U.S.-Japan summit",
+        issuer: "White House",
+        kind: "readout",
+        date: "2026-12-09",
+        link: "https://docs.test/readout",
+        summary: "The United States and Japan reaffirmed the alliance and discussed trade.",
+      },
+    ],
+  });
+
+  const withWhat = (what: string): string => {
+    const sections: Record<string, string[]> = {};
+    for (const key of ["what", "analysis", "divide", "consensus", "inference"]) {
+      sections[key] = [`${key} 절은 첨부한 보도와 문서를 견줘 쓴 문단입니다. 문서 밖의 수치나 날짜는 넣지 않았습니다[[1]].`];
+    }
+    sections.what = [what];
+    return JSON.stringify({
+      summary: "회담 요약을 보면 두 나라가 동맹을 확인하고 무역을 논의했습니다[[3]]. 백악관이 낸 문서에 적힌 내용만 담았습니다.",
+      sections,
+    });
+  };
+
+  it("프롬프트가 회담 문서의 당사자만 쓰라고 못 박고, 문서 갈래를 표시한다", () => {
+    const ko = buildDeepNarrativeSystem("ko");
+    expect(ko).toContain("회담 결과·회담 요약(readout)·공동성명·조약·협상 타결문");
+    expect(ko).toContain("참여한 국가와 세력의 것만");
+    expect(ko).toContain("참여하지 않은 나라의 반응은 그 문서의 내용이 아니다");
+    const en = buildDeepNarrativeSystem("en");
+    expect(en).toContain("TALKS AND AGREEMENTS");
+    expect(en).toContain("only to the states and factions that took part");
+
+    const user = buildDeepNarrativeUser(readout, narrativeSourcesOf(readout));
+    expect(user).toContain("회담 요약");
+    expect(user).toContain("참여하지 않은 나라의 반응을 더하지 않는다");
+  });
+
+  it("회담 요약에 없는 나라의 입장을 붙인 문장은 뺀다 — 참석한 나라의 문장은 남긴다", () => {
+    const sources = narrativeSourcesOf(readout);
+    const text = withWhat(
+      "일본은 동맹 강화를 강조했습니다[[3]]. 중국은 회담에 우려를 표했다고 적었습니다[[3]]. 회담 뒤 두 나라는 공동성명도 준비했습니다[[3]].",
+    );
+    const draft = parseGroundedDraft(text, readout, sources);
+    expect(draft).not.toBeNull();
+    const what = draft!.sections.what.join(" ");
+    expect(what).toContain("일본은 동맹 강화를 강조했습니다");
+    expect(what).not.toContain("중국은 회담에 우려를");
+    expect(what).toContain("공동성명도 준비했습니다");
+  });
+
+  it("보도를 함께 인용한 문장은 검사하지 않는다 — 다른 근거가 그 말을 받치고 있다", () => {
+    const sources = narrativeSourcesOf(readout);
+    const text = withWhat("중국은 이 회담에 우려를 표했습니다[[3]][[1]]. 보도가 중국의 반응을 따로 전했습니다.");
+    const draft = parseGroundedDraft(text, readout, sources);
+    expect(draft).not.toBeNull();
+    expect(draft!.sections.what.join(" ")).toContain("중국은 이 회담에 우려를");
+  });
+
+  it("규칙 조립도 회담 문서를 쓸 때 당사자 범위를 밝힌다", () => {
+    const n = buildDeepNarrative(readout);
+    const what = n.sections[0]!.paragraphs.join(" ");
+    expect(what).toContain("회담 결과·합의 문서라");
+    expect(what).toContain("참여한 나라와 세력의 말만 적혀 있습니다");
+    expect(what).toContain("참여하지 않은 나라의 입장은 문서에 없는 것으로 둡니다");
   });
 });
 

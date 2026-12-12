@@ -2,6 +2,7 @@ import { withDeskStyle } from "@/lib/llm/deskStyle";
 import {
   buildDeepNarrative,
   narrativeHeadings,
+  TALKS_DOC_KINDS,
   type DeepNarrative,
   type NarrativeInput,
   type NarrativeSection,
@@ -51,6 +52,8 @@ export type NarrativeSourceRow = {
   quote: string | null;
   /** 발행처·매체가 붙인 요약. 모델이 「무슨 일이 있었나」를 채울 때 읽는다 */
   summary: string | null;
+  /** 공식 문서의 갈래(readout·joint-statement·treaty 등) — 회담 당사자 규칙이 쓴다 */
+  docKind?: string;
 };
 
 const MAX_TITLE = 300;
@@ -100,6 +103,7 @@ export function narrativeSourcesOf(input: NarrativeInput): NarrativeSourceRow[] 
       url: doc.link,
       quote: null,
       summary: clean(doc.summary, MAX_SUMMARY) || null,
+      docKind: doc.kind,
     });
   }
   const seen = new Set<string>();
@@ -160,6 +164,11 @@ CONTEXT AND EXPLANATION
 - Do not invent numbers, dates, casualty counts, units or institute names. Where the material is silent, write that it is silent.
 - Keep apart what a party claims and what independent sources establish. "It happened" and "it was reported to have happened" are different sentences.
 
+TALKS AND AGREEMENTS
+- When you write about a summit readout, a joint statement, a treaty or a negotiated agreement, the positions you report belong only to the states and factions that took part in it. Do not attach a reaction, concern or position to any other country.
+- The reaction of a country that did not take part is not in that document. If another source carries it, cite that source by number; if none does, write that the material does not have it.
+- Take the signatories and participants from the document itself and stay inside that list.
+
 OUTPUT
 Return one JSON object and nothing else:
 {"summary": string, "sections": {"what": string[], "analysis": string[], "divide": string[], "consensus": string[], "inference": string[]}}
@@ -187,6 +196,11 @@ Return one JSON object and nothing else:
 - 근거에 없는 수치·날짜·사망자 수·인원·기관명을 만들지 않는다. 자료가 비어 있는 대목은 비어 있다고 쓴다.
 - 당사자가 주장한 것과 독립 근거가 세운 것을 나눈다. "일어났다"와 "일어났다고 보도했다"는 다른 문장이다.
 
+회담·합의 문서
+- 회담 결과·회담 요약(readout)·공동성명·조약·협상 타결문을 다룰 때, 당사자의 입장은 **그 자리에 참여한 국가와 세력의 것만** 쓴다. 문서가 이름을 대지 않은 나라의 반응·입장·우려를 추측해 붙이지 않는다.
+- 참여하지 않은 나라의 반응은 그 문서의 내용이 아니다. 다른 근거에 그 나라의 반응이 있으면 그 근거 번호로 따로 인용하고, 없으면 "그 나라의 반응은 자료에 없다"고 쓴다.
+- 공동성명의 서명자, 회담의 참석자를 문서에서 확인해 그 범위 안에서만 쓴다. 문서에 없는 참석자를 더하지 않는다.
+
 출력
 JSON 객체 하나만 돌려준다.
 {"summary": string, "sections": {"what": string[], "analysis": string[], "divide": string[], "consensus": string[], "inference": string[]}}
@@ -202,10 +216,23 @@ const KIND_LABEL: Record<NarrativeSourceRow["kind"], { ko: string; en: string }>
   research: { ko: "연구기관", en: "research institute" },
 };
 
+/** 문서 갈래 — 모델이 무엇이 회담 결과·공동성명인지 알아야 당사자 규칙을 지킬 수 있다 */
+const DOC_KIND_LABEL: Record<string, { ko: string; en: string }> = {
+  readout: { ko: "회담 요약", en: "readout" },
+  "joint-statement": { ko: "공동성명", en: "joint statement" },
+  treaty: { ko: "조약", en: "treaty" },
+  statement: { ko: "성명", en: "statement" },
+  remarks: { ko: "발언", en: "remarks" },
+  "press-release": { ko: "보도자료", en: "press release" },
+  factsheet: { ko: "팩트시트", en: "fact sheet" },
+};
+
 export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly NarrativeSourceRow[]): string {
   const en = input.lang === "en";
   const lines = sources.map((s) => {
     const kind = KIND_LABEL[s.kind][en ? "en" : "ko"];
+    const sub = s.kind === "doc" && s.docKind ? DOC_KIND_LABEL[s.docKind]?.[en ? "en" : "ko"] : undefined;
+    const kindLabel = sub ? `${kind} (${sub})` : kind;
     const seen =
       s.kind === "research"
         ? en
@@ -214,7 +241,7 @@ export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly 
         : en
           ? "headline and summary only"
           : "제목·요약만 확인";
-    const head = `[${s.n}] ${s.org} · ${kind} · ${s.date || (en ? "date unknown" : "날짜 미상")} · ${seen} 「${s.title}」`;
+    const head = `[${s.n}] ${s.org} · ${kindLabel} · ${s.date || (en ? "date unknown" : "날짜 미상")} · ${seen} 「${s.title}」`;
     const tail: string[] = [];
     if (s.quote) tail.push(`    ${en ? "Verified sentence" : "확인된 문장"}: “${s.quote}”`);
     if (s.summary) tail.push(`    ${en ? "Summary from the outlet or issuer" : "매체·발행처 요약"}: ${s.summary}`);
@@ -236,6 +263,7 @@ export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly 
         "- Each part explains why the matter is a problem now, how the sources fit together or pull apart, and what it means on the ground, in diplomacy or in the market. Do not copy titles and summaries source by source.",
         "- After a {{q:n}} quotation, the next sentence says what the quoted line means and why it matters here.",
         "- The numbered sources run news first, then official documents, then research institutes. Say in the text what each layer adds.",
+        "- When a readout, joint statement or treaty is cited, report only the positions of the states and factions named in that document. Do not add another country's reaction.",
         `- The research section has ${new Set(input.research.quotes.map((q) => q.org)).size} institute(s). If it is one, say that no second institute could be compared.`,
       ].join("\n")
     : [
@@ -243,6 +271,7 @@ export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly 
         "- 각 절은 왜 이 사안이 지금 문제가 되는지, 근거가 서로 어떻게 맞물리거나 어긋나는지, 현장·외교·시장에서 무엇을 뜻하는지 풀어 쓴다. 제목과 요약을 출처 순서대로 옮겨 적지 않는다.",
         "- {{q:n}}로 인용한 다음 문장에서 그 원문이 무슨 뜻인지, 이 사안에서 왜 중요한지 쉽게 설명한다.",
         "- 번호 근거는 보도 → 정부 문서 → 연구기관 순서다. 어느 층이 무엇을 더해 주는지 본문에서 말해 준다.",
+        "- 회담 요약·공동성명·조약을 인용할 때는 그 문서에 이름이 있는 국가·세력의 입장만 쓴다. 참여하지 않은 나라의 반응을 더하지 않는다.",
         `- 연구기관 인용은 ${new Set(input.research.quotes.map((q) => q.org)).size}곳입니다. 한 곳이면 다른 기관과 견줄 자료가 없다는 점을 본문에 적는다.`,
       ].join("\n");
 
@@ -285,6 +314,117 @@ function unverifiedQuotes(text: string, sources: readonly NarrativeSourceRow[]):
   return found;
 }
 
+/** 입장을 밝히는 말 — 나라 이름이 문장에 있어도 이 말이 없으면 ‘입장 서술’로 보지 않는다 */
+const POSITION_MARK = /(밝혔|밝힌|강조했|강조한|요구했|요구한|촉구했|촉구한|주장했|주장한|입장|우려|환영했|환영한|반대했|반대한|지지했|지지한|규탄|비판했|논평|said|stated|urged|welcomed|expressed|condemned|opposed|supported|insisted|position)/i;
+
+/** 국가 이름 — Intl.DisplayNames가 아는 두 글자 지역 코드에서 만든다(몇 번 쓰고 기억한다) */
+type CountryGroup = { code: string; names: string[] };
+let countryGroupsMemo: CountryGroup[] | null = null;
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+/**
+ * 나라 하나가 언어마다 다른 이름을 갖는다(대한민국 / South Korea). 문장은 한국어, 문서 요약은 영어일 수 있어
+ * **이름을 코드 하나로 묶어** 둔다. 그러지 않으면 참여국이 문서에 있어도 다른 언어 이름 때문에 놓친다.
+ */
+export function countryGroups(): CountryGroup[] {
+  if (countryGroupsMemo) return countryGroupsMemo;
+  const out: CountryGroup[] = [];
+  let ko: Intl.DisplayNames | null = null;
+  let en: Intl.DisplayNames | null = null;
+  try {
+    ko = new Intl.DisplayNames(["ko"], { type: "region" });
+    en = new Intl.DisplayNames(["en"], { type: "region" });
+  } catch {
+    ko = null;
+    en = null;
+  }
+  if (ko && en) {
+    for (const a of LETTERS) {
+      for (const b of LETTERS) {
+        const code = `${a}${b}`;
+        if (code === "ZZ") continue;
+        try {
+          const names = new Set(
+            [ko.of(code), en.of(code)].filter((n): n is string => typeof n === "string" && n !== code && n.length >= 2),
+          );
+          if (names.size > 0) out.push({ code, names: [...names] });
+        } catch {
+          /* 모르는 코드는 건너뛴다 */
+        }
+      }
+    }
+  }
+  countryGroupsMemo = out;
+  return out;
+}
+
+/** 이름이 글에 나오는 자리 — 영어 이름은 낱말 경계를 본다(Chad가 Chadian 안에 걸리지 않게) */
+function nameHits(hay: string, name: string): number[] {
+  const needle = name.toLowerCase();
+  if (!needle) return [];
+  const ascii = /^[a-z][a-z .'-]*$/.test(needle);
+  const out: number[] = [];
+  let i = hay.indexOf(needle);
+  while (i >= 0) {
+    if (!ascii) out.push(i);
+    else {
+      const before = i === 0 ? " " : hay[i - 1]!;
+      const after = i + needle.length >= hay.length ? " " : hay[i + needle.length]!;
+      if (!/[a-z]/.test(before) && !/[a-z]/.test(after)) out.push(i);
+    }
+    i = hay.indexOf(needle, i + 1);
+  }
+  return out;
+}
+
+/** 글에 이름이 나온 나라 — 이름이 여러 언어로 있어도 한 나라로 센다 */
+export function countriesIn(text: string): string[] {
+  const hay = text.toLowerCase();
+  return countryGroups()
+    .filter((group) => group.names.some((name) => nameHits(hay, name).length > 0))
+    .map((group) => group.code);
+}
+
+/** 나라 이름 근처(앞뒤 40자)에 입장을 밝히는 말이 있는 나라 — ‘인도적 지원’, ‘~이란 뜻’ 같은 동음 오탐을 줄인다 */
+function countriesNearPosition(text: string): string[] {
+  const hay = text.toLowerCase();
+  const out = new Set<string>();
+  for (const group of countryGroups()) {
+    for (const name of group.names) {
+      for (const at of nameHits(hay, name)) {
+        const window = hay.slice(Math.max(0, at - 40), at + name.length + 40);
+        if (POSITION_MARK.test(window)) {
+          out.add(group.code);
+          break;
+        }
+      }
+      if (out.has(group.code)) break;
+    }
+  }
+  return [...out];
+}
+
+/**
+ * 회담 요약·공동성명만 인용한 문장에서, 그 문서에 없는 나라·세력의 입장을 말하고 있으면 그 나라를 돌려준다.
+ *
+ * 왜: 회담 결과 문서에는 그 자리에 참여한 당사자의 말만 적혀 있다. 참여하지 않은 나라의 반응을
+ * 그 문서에 기대어 쓰면, 문서가 하지 않은 말을 문서 탓으로 돌리는 셈이다. 보도나 연구기관 글을
+ * 함께 인용한 문장은 검사하지 않는다(다른 근거가 그 말을 받치고 있을 수 있다).
+ */
+export function offParticipants(
+  text: string,
+  cited: readonly NarrativeSourceRow[],
+  sourceFor: (n: number) => NarrativeSourceRow | undefined,
+): string[] {
+  if (!POSITION_MARK.test(text)) return [];
+  const rows = cited.map((row) => sourceFor(row.n)).filter((row): row is NarrativeSourceRow => Boolean(row));
+  if (rows.length === 0) return [];
+  if (!rows.every((row) => row.kind === "doc" && row.docKind && TALKS_DOC_KINDS.includes(row.docKind))) return [];
+  const docText = rows.map((row) => `${row.title} ${row.summary ?? ""} ${row.org}`).join(" ");
+  const allowed = new Set(countriesIn(docText));
+  return countriesNearPosition(text).filter((code) => !allowed.has(code));
+}
+
 /** 근거에 없는 연도를 쓴 문장은 지어낸 날짜일 수 있어 버린다 */
 function inventedYears(text: string, known: ReadonlySet<string>): string[] {
   return [...text.matchAll(FOUR_DIGIT_YEAR)].map((m) => m[0]).filter((year) => !known.has(year));
@@ -314,6 +454,11 @@ function assembleSentence(
   knownYears: ReadonlySet<string>,
 ): { text: string; ok: boolean } {
   const byN = new Map(sources.map((s) => [s.n, s]));
+  const cited: NarrativeSourceRow[] = [];
+  for (const m of raw.matchAll(MARKER)) {
+    const row = byN.get(Number(m[1]));
+    if (row && !cited.some((c) => c.n === row.n)) cited.push(row);
+  }
   let bad = false;
   let text = raw.replace(QUOTE_TOKEN, (_full, digits: string) => {
     const src = byN.get(Number(digits));
@@ -334,6 +479,7 @@ function assembleSentence(
   if (bad) return { text: "", ok: false };
   if (unverifiedQuotes(text, sources).length > 0) return { text: "", ok: false };
   if (inventedYears(text, knownYears).length > 0) return { text: "", ok: false };
+  if (offParticipants(text, cited, (n) => byN.get(n)).length > 0) return { text: "", ok: false };
   return { text: text.replace(/\s{2,}/g, " ").trim(), ok: true };
 }
 
