@@ -9,10 +9,14 @@ import {
   filterNavalItems,
   groupNavalItemsByCountry,
   navalActivityNote,
+  NAVAL_COUNTRY_ORDER,
+  rankNavalCountries,
   type NavalActivityItem,
+  type NavalDigestInput,
   type NavalReportInput,
   type NavalWarningInput,
 } from "@/lib/maritime/navalActivity";
+import { detectStatedCountry } from "@/lib/maritime/navalReports";
 
 /** 실제 NGA Daily Memo(2026-12-09) 문구를 줄인 것 — 지어낸 예시가 아니다 */
 const W = {
@@ -246,15 +250,24 @@ describe("buildNavalActivity", () => {
     expect(result.warningScan.scanned).toBe(3);
     expect(result.warningScan.military).toBe(2);
     expect(result.warningScan.excluded["ice-or-navigation-aid"]).toBe(1);
-    expect(result.warningScan.attributed).toBe(0);
+    expect(result.warningScan.attributed).toBe(2); // BARENTS SEA. RUSSIA. / SOUTH PACIFIC. PERU.
+    expect(result.warningScan.namedActor).toBe(0);
+    expect(result.warningScan.statedCountry).toBe(2);
   });
 
-  it("labels unattributed warnings with the jurisdiction, not a made-up country", () => {
+  it("attributes a warning to the stated country even when no navy is named", () => {
     const gunnery = result.items.find((item) => item.id === "nga-PAC-26-3612");
-    expect(gunnery?.country).toBe("UNKNOWN");
-    expect(gunnery?.jurisdictionKo).toContain("NAVAREA PAC");
-    expect(gunnery?.jurisdictionKo).toContain("SOUTH PACIFIC");
+    expect(gunnery?.country).toBe("PE"); // "SOUTH PACIFIC. PERU."
+    expect(gunnery?.attribution).toBe("stated-country");
+    expect(gunnery?.jurisdictionKo).toBeNull();
     expect(gunnery?.ocean).toBe("pacific");
+  });
+
+  it("attributes a warning to the country its text names, marked as stated-country", () => {
+    const hazardous = result.items.find((item) => item.id === "nga-LAN-26-2455");
+    expect(hazardous?.country).toBe("RU"); // "BARENTS SEA. RUSSIA."
+    expect(hazardous?.attribution).toBe("stated-country");
+    expect(hazardous?.jurisdictionKo).toBeNull();
   });
 
   it("merges carrier and report sources with their countries", () => {
@@ -269,7 +282,9 @@ describe("buildNavalActivity", () => {
 
   it("counts by ocean and country and reports the newest data time", () => {
     expect(result.counts.total).toBe(result.items.length);
-    expect(result.counts.byCountry.UNKNOWN).toBe(2);
+    expect(result.counts.byCountry.UNKNOWN).toBe(0);
+    expect(result.counts.byCountry.RU).toBe(1);
+    expect(result.counts.byCountry.PE).toBe(1);
     expect(result.counts.byCountry.US).toBe(1);
     expect(result.counts.byCountry.CN).toBe(1);
     expect(result.counts.byOcean.pacific).toBeGreaterThanOrEqual(3);
@@ -279,7 +294,201 @@ describe("buildNavalActivity", () => {
   it("keeps source availability separate from emptiness", () => {
     const empty = buildNavalActivity({ warnings: [], carriers: [], reports: [] });
     expect(empty.items).toHaveLength(0);
-    expect(empty.sources).toEqual({ warnings: false, carriers: false, reports: false });
+    expect(empty.sources).toEqual({
+      warnings: false,
+      carriers: false,
+      reports: false,
+      news: false,
+      exercises: false,
+      officialDocs: false,
+      gdelt: false,
+    });
+  });
+});
+
+describe("detectStatedCountry — 경보 원문이 적은 국가", () => {
+  it("reads the country line in a NAVAREA header", () => {
+    expect(detectStatedCountry(W.hazardous)).toEqual({ country: "RU", name: "RUSSIA" });
+    expect(detectStatedCountry("ARABIAN SEA. GULF OF KHAMBHAT. INDIA. 1. PIPELINE OPERATIONS.")).toEqual({
+      country: "IN",
+      name: "INDIA",
+    });
+  });
+
+  it("reads US state and territory names as the United States", () => {
+    expect(detectStatedCountry("NORTH PACIFIC. CALIFORNIA. 1. HAZARDOUS OPERATIONS.").country).toBe(
+      "US",
+    );
+    expect(
+      detectStatedCountry("NORTH PACIFIC. PHILIPPINE SEA. GUAM. 1. HAZARDOUS OPERATIONS.").country,
+    ).toBe("US");
+  });
+
+  it("does not mistake a sea area for a country", () => {
+    expect(detectStatedCountry("NORTH PACIFIC. 1. HAZARDOUS OPERATIONS.")).toEqual({
+      country: null,
+      name: null,
+    });
+    expect(detectStatedCountry(W.gunnery)).toEqual({ country: "PE", name: "PERU" });
+  });
+});
+
+describe("buildNavalActivity with news, exercises and official releases", () => {
+  const digests: NavalDigestInput[] = [
+    {
+      id: "ru-livefire",
+      sourceType: "naval-news",
+      title: "Russian navy holds live-fire drill in the Barents Sea",
+      publisher: "Naval News",
+      url: "https://example.com/ru-drill",
+      publishedAt: "2026-12-11T08:00:00Z",
+    },
+    {
+      id: "cn-coastguard",
+      sourceType: "naval-news",
+      title: "중국·필리핀, 남중국해서 또 해상 충돌…中해경 물대포 발사",
+      publisher: "연합뉴스",
+      url: "https://example.com/cn-clash",
+      publishedAt: "2026-12-10T22:00:00Z",
+    },
+    {
+      id: "jp-missile",
+      sourceType: "naval-news",
+      title: "JMSDF Tests Type 25 SSM Cruise Missile From JS Asuka",
+      publisher: "TURDEF",
+      url: "https://example.com/jp-test",
+      publishedAt: "2026-12-11T20:00:00Z",
+    },
+    {
+      id: "nato-deploy",
+      sourceType: "naval-news",
+      title:
+        "The frigate Blas de Lezo returns to Ferrol after two and a half months deployed with NATO",
+      publisher: "Demócrata",
+      url: "https://example.com/nato",
+      publishedAt: "2026-12-11T12:00:00Z",
+    },
+    {
+      id: "in-asw",
+      sourceType: "naval-news",
+      title: "Indian Navy conducts anti-submarine exercise in the Arabian Sea",
+      publisher: "The Hindu",
+      url: "https://example.com/in-asw",
+      publishedAt: "2026-12-09T06:00:00Z",
+    },
+    {
+      id: "kr-exercise",
+      sourceType: "military-exercise",
+      title: "한미일 다영역훈련 '프리덤 에지'",
+      summary: "한국·미국·일본이 제주 동·남방 공해상에서 해상미사일방어·대잠전 훈련을 실시했다.",
+      publisher: "합동참모본부 발표 인용",
+      url: "https://example.com/kr-ex",
+      publishedAt: "2026-12-08",
+      lat: 32.6,
+      lng: 128.3,
+      countryHint: "KR",
+      allowSeaOnly: true,
+    },
+    {
+      id: "cn-daily",
+      sourceType: "official-doc",
+      title: "PLA activities in the waters and airspace around Taiwan (2026-12-12)",
+      publisher: "대만 국방부 · 중국 군 활동 일일 발표",
+      url: "https://example.com/pla",
+      publishedAt: "2026-12-12T00:00:00Z",
+      countryHint: "OTHER",
+      allowSeaOnly: true,
+    },
+    {
+      id: "cl-export",
+      sourceType: "naval-news",
+      title: "한화오션, 칠레 해군 현대화 정조준…호위함·잠수함 수출 승부수",
+      publisher: "재외동포신문",
+      publishedAt: "2026-12-07T07:51:00Z",
+    },
+    {
+      id: "no-country",
+      sourceType: "naval-news",
+      title: "Naval exercise held in the Baltic Sea this week",
+      publisher: "Some Wire",
+      publishedAt: "2026-12-07T07:51:00Z",
+    },
+  ];
+
+  const built = buildNavalActivity({ warnings: [], carriers: [], reports: [], digests });
+  const byId = (id: string) => built.items.find((item) => item.id.endsWith(id));
+
+  it("captures China, Russia, NATO, India, Korea and Japan from reports", () => {
+    for (const code of ["CN", "RU", "NATO", "IN", "KR", "JP"] as const) {
+      expect(built.counts.byCountry[code], code).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps the kind and the source type of each report", () => {
+    expect(byId("ru-livefire")).toMatchObject({ kind: "live-firing", sourceType: "naval-news" });
+    expect(byId("cn-coastguard")).toMatchObject({ kind: "maritime-standoff", country: "CN" });
+    expect(byId("jp-missile")).toMatchObject({ kind: "missile-test", country: "JP" });
+    expect(byId("in-asw")).toMatchObject({ kind: "naval-exercise", country: "IN" });
+    expect(byId("kr-exercise")).toMatchObject({ kind: "naval-exercise", country: "KR" });
+    expect(byId("cn-daily")).toMatchObject({ sourceType: "official-doc", country: "CN" });
+  });
+
+  it("places a named sea area at its approximate centre, marked as reported-area", () => {
+    const ru = byId("ru-livefire");
+    expect(ru?.lat).toBeCloseTo(73, 0);
+    expect(ru?.precision).toBe("reported-area");
+    expect(ru?.ocean).toBe("arctic");
+    const cn = byId("cn-coastguard");
+    expect(cn?.ocean).toBe("pacific");
+  });
+
+  it("keeps exercise coordinates as approximate and does not invent others", () => {
+    expect(byId("kr-exercise")?.precision).toBe("approx");
+    expect(byId("jp-missile")?.precision).toBe("unlocated");
+    expect(byId("jp-missile")?.lat).toBeNull();
+  });
+
+  it("drops procurement stories and reports that name no navy", () => {
+    expect(byId("cl-export")).toBeUndefined();
+    expect(byId("no-country")).toBeUndefined();
+    expect(built.items.some((item) => item.country === "UNKNOWN")).toBe(false);
+  });
+
+  it("reports source availability for the new feeds", () => {
+    const withSources = buildNavalActivity({
+      warnings: [],
+      carriers: [],
+      reports: [],
+      digests: [],
+      sources: { news: true, exercises: true, officialDocs: false },
+    });
+    expect(withSources.sources.news).toBe(true);
+    expect(withSources.sources.exercises).toBe(true);
+    expect(withSources.sources.officialDocs).toBe(false);
+  });
+});
+
+describe("rankNavalCountries — 활동량 상위 20개국", () => {
+  it("sorts by count and leaves UNKNOWN out of the country ranking", () => {
+    const counts = {
+      byOcean: { pacific: 0, atlantic: 0, indian: 0, arctic: 0, southern: 0, unknown: 0 },
+      byCountry: Object.fromEntries(
+        NAVAL_COUNTRY_ORDER.map((code) => [code, 0]),
+      ) as Record<string, number>,
+      total: 0,
+    };
+    const giving = ["US", "CN", "RU", "GB", "FR", "IR", "TW", "PH", "AU", "NO", "BR", "IN", "JP", "KR", "TR", "IL", "SA", "ID", "VN", "PL", "MX"] as const;
+    giving.forEach((code, index) => {
+      counts.byCountry[code] = giving.length - index;
+    });
+    counts.byCountry.UNKNOWN = 999;
+
+    const ranked = rankNavalCountries(counts, 20);
+    expect(ranked).toHaveLength(20);
+    expect(ranked[0]).toBe("US");
+    expect(ranked).not.toContain("UNKNOWN");
+    expect(ranked).toContain("PL");
+    expect(ranked).not.toContain("MX"); // 21번째
   });
 });
 

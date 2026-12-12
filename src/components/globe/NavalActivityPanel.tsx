@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   NAVAL_COUNTRY_COLORS,
-  NAVAL_COUNTRY_ORDER,
   NAVAL_OCEAN_ORDER,
   countNavalItems,
   groupNavalItemsByCountry,
@@ -13,6 +12,7 @@ import {
   navalKindLabel,
   navalOceanLabel,
   navalSourceLabel,
+  rankNavalCountries,
   type NavalActivityCounts,
   type NavalActivityItem,
   type NavalActivityResult,
@@ -93,9 +93,22 @@ export function NavalActivityPanel({
     })),
   ];
 
+  /**
+   * 국가 칩은 활동량 상위 20개국까지만 — 나머지는 "전체"에서 국가별 묶음으로 본다.
+   * 20위 밖 나라를 이미 고른 상태라면 그 칩도 함께 남긴다.
+   */
+  const rankedCountries = counts ? rankNavalCountries(counts, 0) : [];
+  const topCountries = rankedCountries.slice(0, 20);
+  const chipCountries = (() => {
+    const list = [...topCountries];
+    if (country !== "all" && country !== "UNKNOWN" && !list.includes(country)) list.push(country);
+    if ((counts?.byCountry.UNKNOWN ?? 0) > 0) list.push("UNKNOWN");
+    return list;
+  })();
+
   const countryChips: Array<{ id: NavalCountryCode | "all"; label: string; count: number }> = [
     { id: "all", label: en ? "All" : "전체", count: counts?.total ?? items.length },
-    ...NAVAL_COUNTRY_ORDER.filter((id) => (counts?.byCountry[id] ?? 0) > 0).map((id) => ({
+    ...chipCountries.map((id) => ({
       id,
       label: navalCountryLabel(id, en ? "en" : "ko"),
       count: counts?.byCountry[id] ?? 0,
@@ -210,6 +223,14 @@ export function NavalActivityPanel({
           </p>
         ) : null}
 
+        {groups.length > 0 ? (
+          <p className={`border-b ${HAIRLINE} px-2.5 py-1 font-sans text-micro text-[#141310]/55`}>
+            {en
+              ? `By activity, top ${Math.min(topCountries.length, 20)} of ${rankedCountries.length} countries`
+              : `활동량 순 — ${rankedCountries.length}개국 중 상위 ${Math.min(topCountries.length, 20)}개국`}
+          </p>
+        ) : null}
+
         {groups.map((group) => (
           <section key={group.country} className={`border-b ${HAIRLINE}`}>
             <div className="flex items-center gap-1.5 px-2.5 py-1">
@@ -280,6 +301,22 @@ export function NavalActivityPanel({
                                 : " — 경보에 주체가 없습니다. 관할 구역만 확인됩니다."
                               : null}
                           </dd>
+                          {item.attribution ? (
+                            <>
+                              <dt className="text-[#141310]/55">
+                                {en ? "Basis" : "국가 판단 근거"}
+                              </dt>
+                              <dd>
+                                {item.attribution === "named-actor"
+                                  ? en
+                                    ? "Navy, ship or coast guard named in the warning"
+                                    : "경보 원문에 해군·함정·해안경비대가 적혀 있음"
+                                  : en
+                                    ? "Country or place named in the warning (no navy or unit named)"
+                                    : "경보 원문에 적힌 국가·지명 기준 (훈련 주체는 명시 없음)"}
+                              </dd>
+                            </>
+                          ) : null}
                           <dt className="text-[#141310]/55">{en ? "Ocean" : "해역"}</dt>
                           <dd>{navalOceanLabel(item.ocean, en ? "en" : "ko")}</dd>
                           <dt className="text-[#141310]/55">{en ? "Source" : "출처"}</dt>
@@ -310,9 +347,13 @@ export function NavalActivityPanel({
                                 ? en
                                   ? "Approximate point published with the report"
                                   : "보도에 적힌 대략 지점"
-                                : en
-                                  ? "Area named in the report"
-                                  : "보도에 적힌 해역"}
+                                : item.precision === "reported-area"
+                                  ? en
+                                    ? "Centre of the sea area named in the report"
+                                    : "보도에 적힌 해역의 대략 중심"
+                                  : en
+                                    ? "No position in the source"
+                                    : "자료에 위치 없음"}
                           </dd>
                         </dl>
 
@@ -389,12 +430,21 @@ export function NavalActivityPanel({
           {warningScan ? (
             <span>
               {en
-                ? `Warnings read ${warningScan.scanned} · military ${warningScan.military} · country named ${warningScan.attributed}`
-                : `경보 ${warningScan.scanned}건 중 군사 ${warningScan.military}건 · 국가 확인 ${warningScan.attributed}건`}
+                ? `Warnings read ${warningScan.scanned} · military ${warningScan.military} · country ${warningScan.attributed} (navy named ${warningScan.namedActor}, country only ${warningScan.statedCountry})`
+                : `경보 ${warningScan.scanned}건 중 군사 ${warningScan.military}건 · 국가 확인 ${warningScan.attributed}건(해군 명시 ${warningScan.namedActor}·국가 표기만 ${warningScan.statedCountry})`}
             </span>
           ) : null}
           {sources && !sources.reports ? (
             <span>{en ? "· no approved navy reports yet" : "· 승인된 해군 동향 보도 없음"}</span>
+          ) : null}
+          {sources && !sources.news ? (
+            <span>{en ? "· naval news feed not received" : "· 해상군사 보도 못 받음"}</span>
+          ) : null}
+          {sources && !sources.exercises ? (
+            <span>{en ? "· exercise records not received" : "· 군사훈련 기록 못 받음"}</span>
+          ) : null}
+          {sources && !sources.officialDocs ? (
+            <span>{en ? "· official releases not received" : "· 공식 발표 못 받음"}</span>
           ) : null}
         </div>
       </footer>

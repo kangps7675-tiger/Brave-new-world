@@ -2,41 +2,74 @@
  * 5대양 군사 해양활동 — 국가별 분리 레이어의 분류·집계 로직.
  *
  * ── 무엇을 담고, 무엇을 담지 않는가 ───────────────────────────────
- * 세 갈래만 합친다.
+ * 다섯 갈래를 합친다.
  *   1) NGA/JHOD 전 세계 항행경보(NAVAREA) 중 **군사성 경보만**
  *      — 실사격, 미사일·로켓 시험, 해군·군사 훈련, 잠수함 작전, 군사성이
  *        분명한 위험작전. 빙산·부표·등대·케이블·준설·우주발사체 같은
  *        일반 항해 경보는 **버린다**. 버린 수와 이유는 집계에 남긴다.
  *   2) 미 해군 항모 전단(USNI Fleet Tracker 스냅샷) → 미국(US).
  *   3) 해군 동향 보도(USNI 주간 함선 이동기·JSO 등 승인된 관측) → 함대별.
+ *   4) 해상군사 보도(RSS) — 항모·구축함·잠수함·함대 기동, 해군 훈련, 해경 충돌.
+ *   5) 군사훈련 기록·정부·군 공식 발표 중 해상 활동.
  *
  * 실시간 군함 AIS는 공개되지 않는다. 그래서 이 레이어의 좌표는
- * **경보 구역의 중심점이거나 보도에 적힌 대략 위치**이고, 배의 실제 항적이 아니다.
- * `precision` 필드가 그 차이를 들고 다니고 화면이 그대로 적는다.
+ * **경보 구역의 중심점, 보도에 적힌 해역의 대략 중심, 보도에 적힌 대략 지점**이고
+ * 배의 실제 항적이 아니다. `precision` 필드가 그 차이를 들고 다니고 화면이 그대로 적는다.
  *
  * ── 국가 귀속: 지어내지 않는다 ────────────────────────────────────
- * 항행경보 본문에는 "이 경보를 낸 나라"가 보통 없다. 가까운 육지·항만 이름
- * (예: "PERU.", "AUSTRALIA.")은 **관할 연안국**이지 훈련 주체가 아니다.
- * 그래서 함정·해군 이름이 본문에 **명시된 경우에만** 국가를 붙이고,
- * 아니면 `UNKNOWN`(국가 미상)으로 두고 관할 구역(NAVAREA 리전·해역명)만 적는다.
- * 화면은 UNKNOWN을 "국가 미상 (관할 구역만 표기)"으로 보여 준다.
+ * 항행경보 본문에는 "이 경보를 낸 나라"가 보통 없다. 그래서 두 단계로 나눈다.
+ *   · 해군·함정·해안경비대 같은 **주체가 적혀 있으면** 그 나라 (`named-actor`).
+ *   · 주체 없이 국가·지명만 적혀 있으면 (`stated-country`) 그 나라를 쓰되,
+ *     화면에 "훈련 주체는 명시 없음"이라고 밝힌다.
+ * 해역 이름만 있고 나라가 없는 경보는 계속 `UNKNOWN`(국가 미상)으로 두고
+ * 관할 구역(NAVAREA 리전·해역명)만 적는다.
+ * 보도·훈련·공식 발표는 어느 나라 군인지 문장에 없으면 싣지 않는다.
  */
 
-export type NavalCountryCode =
-  | "US"
-  | "CN"
-  | "RU"
-  | "KR"
-  | "KP"
-  | "JP"
-  | "NATO"
-  | "IN"
-  | "OTHER"
-  | "UNKNOWN";
+import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
+import {
+  classifyNavalReport,
+  detectReportCountry,
+  detectStatedCountry,
+  locateNavalArea,
+} from "./navalReports";
+
+/**
+ * 해상군사활동 주체로 확인되는 나라들 — ISO 3166-1 alpha-2 + 기구 코드.
+ *
+ * 2026-12-12 확장: OTHER 한 칸에 몰아넣던 나라들을 개별 코드로 나눴다.
+ * 항행경보의 국가 표기·보도의 함정 주체·훈련 수행자에서 실제로 잡히는 나라만 넣는다.
+ * 목록 밖의 나라는 여전히 OTHER, 주체를 모르면 UNKNOWN.
+ */
+export const NAVAL_COUNTRY_CODES = [
+  // — 한반도·주변
+  "US", "CN", "RU", "KR", "KP", "JP", "TW",
+  // — 유럽·NATO
+  "NATO", "GB", "FR", "DE", "IT", "ES", "PT", "NL", "BE", "NO", "SE", "DK", "FI", "PL",
+  "LT", "LV", "EE", "RO", "BG", "GR", "TR", "UA",
+  // — 중동·북아프리카
+  "IL", "IR", "SA", "AE", "QA", "OM", "KW", "YE", "EG",
+  // — 인도·아시아·오세아니아
+  "IN", "PK", "BD", "MY", "SG", "TH", "ID", "VN", "PH", "AU", "NZ",
+  // — 아메리카·아프리카
+  "CA", "MX", "BR", "AR", "CL", "PE", "VE", "ZA", "NG",
+  "OTHER", "UNKNOWN",
+] as const;
+
+export type NavalCountryCode = (typeof NAVAL_COUNTRY_CODES)[number];
 
 export type NavalOceanId = "pacific" | "atlantic" | "indian" | "arctic" | "southern" | "unknown";
 
-export type NavalSourceType = "nga-warning" | "usni-carrier" | "navy-report";
+export type NavalSourceType =
+  | "nga-warning"
+  | "usni-carrier"
+  | "navy-report"
+  /** 언론 보도(RSS) — 함정·함대 기동, 해군 훈련, 해경 충돌 */
+  | "naval-news"
+  /** 군사훈련 기록 — 수행자가 확인된 해상 훈련 */
+  | "military-exercise"
+  /** 정부·군 공식 발표 */
+  | "official-doc";
 
 export type NavalActivityKind =
   | "live-firing"
@@ -46,7 +79,9 @@ export type NavalActivityKind =
   | "submarine-ops"
   | "hazardous-operations"
   | "carrier-deployment"
-  | "fleet-movement";
+  | "fleet-movement"
+  /** 해상 대치·충돌·나포 — 해경 물대포, 봉쇄, 함정 피격 */
+  | "maritime-standoff";
 
 /** 버린 경보의 이유 — 화면에 "몇 건을 왜 뺐는지"만 적고 본문은 싣지 않는다 */
 export type NavalWarningExclusion =
@@ -56,7 +91,15 @@ export type NavalWarningExclusion =
   | "ice-or-navigation-aid";
 
 /** 좌표의 성격 — 배의 실제 위치가 아님을 값 자체가 들고 다닌다 */
-export type NavalPrecision = "warning-area" | "approx" | "reported-area";
+export type NavalPrecision = "warning-area" | "approx" | "reported-area" | "unlocated";
+
+/**
+ * 국가를 붙인 근거.
+ *  · named-actor     : 원문에 해군·함정·해안경비대 같은 주체가 적혀 있다
+ *  · stated-country  : 원문에 국가·지명만 적혀 있다 (훈련 주체는 명시 없음)
+ * 보도·훈련·공식 발표는 출처 자체가 주체를 말하므로 비워 둔다.
+ */
+export type NavalAttribution = "named-actor" | "stated-country";
 
 export type NavalActivityItem = {
   id: string;
@@ -77,6 +120,8 @@ export type NavalActivityItem = {
   /** 국가를 못 붙였을 때만 채운다 — "NAVAREA IV · WESTERN NORTH ATLANTIC" */
   jurisdictionKo: string | null;
   jurisdictionEn: string | null;
+  /** 국가를 붙인 근거 — 없으면 화면에 근거 줄을 띄우지 않는다 */
+  attribution?: NavalAttribution | null;
   observedAt: string | null;
   sourceNameKo: string;
   sourceNameEn: string;
@@ -106,6 +151,27 @@ export type NavalCarrierInput = {
   evidenceUrl?: string | null;
 };
 
+/**
+ * 보도·훈련·공식 발표에서 온 후보 한 건.
+ * 본문(제목+요약)으로 활동 여부·국가를 판정하므로, 판정에 실패하면 싣지 않는다.
+ */
+export type NavalDigestInput = {
+  id: string;
+  sourceType: Extract<NavalSourceType, "naval-news" | "military-exercise" | "official-doc">;
+  title: string;
+  summary?: string | null;
+  publisher?: string | null;
+  url?: string | null;
+  publishedAt: string | null;
+  /** 자료가 이미 준 좌표 (훈련 구역 등) — 없으면 본문의 해역 이름으로 대략 중심을 잡는다 */
+  lat?: number | null;
+  lng?: number | null;
+  /** 본문에서 국가를 못 찾았을 때만 쓰는 힌트 (훈련 수행자) */
+  countryHint?: NavalCountryCode | null;
+  /** "대만 주변 해역"처럼 함정 이름 없이 해역만 적은 공식 발표를 받아들일지 */
+  allowSeaOnly?: boolean;
+};
+
 export type NavalReportInput = {
   id: string;
   navyCode: string | null;
@@ -133,6 +199,10 @@ export type NavalWarningScan = {
   excluded: Record<NavalWarningExclusion, number>;
   /** 국가를 본문에서 확인한 경보 수 — 나머지는 국가 미상 */
   attributed: number;
+  /** 그중 해군·부대 이름까지 적힌 수 (나머지는 원문 표기 국가 기준) */
+  namedActor: number;
+  /** 원문에 국가·지명만 적혀 국가를 붙인 수 */
+  statedCountry: number;
 };
 
 export type NavalActivityResult = {
@@ -144,23 +214,21 @@ export type NavalActivityResult = {
     warnings: boolean;
     carriers: boolean;
     reports: boolean;
+    news: boolean;
+    exercises: boolean;
+    officialDocs: boolean;
+    /** GDELT — 보도 좌표 보강에만 쓴다 */
+    gdelt: boolean;
   };
   /** 자료가 실제로 언제 것인지 (수집 시각과 다르다) */
   dataAsOf: string | null;
 };
 
-export const NAVAL_COUNTRY_ORDER: readonly NavalCountryCode[] = [
-  "US",
-  "CN",
-  "RU",
-  "KR",
-  "JP",
-  "NATO",
-  "IN",
-  "KP",
-  "OTHER",
-  "UNKNOWN",
-] as const;
+/**
+ * 칩·목록의 기본 순서. 화면은 활동량 순으로 다시 정렬하므로 이 순서는
+ * "건수가 같을 때"의 순서다 — 미국·중국·러시아처럼 먼저 볼 나라를 앞에 둔다.
+ */
+export const NAVAL_COUNTRY_ORDER: readonly NavalCountryCode[] = NAVAL_COUNTRY_CODES;
 
 export const NAVAL_OCEAN_ORDER: readonly NavalOceanId[] = [
   "pacific",
@@ -173,25 +241,30 @@ export const NAVAL_OCEAN_ORDER: readonly NavalOceanId[] = [
 
 type LabelPair = { ko: string; en: string };
 
-export const NAVAL_COUNTRY_LABELS: Record<NavalCountryCode, LabelPair> = {
-  US: { ko: "미국", en: "United States" },
-  CN: { ko: "중국", en: "China" },
-  RU: { ko: "러시아", en: "Russia" },
-  KR: { ko: "한국", en: "South Korea" },
-  KP: { ko: "북한", en: "North Korea" },
-  JP: { ko: "일본", en: "Japan" },
-  NATO: { ko: "NATO·유럽", en: "NATO / Europe" },
-  IN: { ko: "인도", en: "India" },
+const COUNTRY_LABEL_OVERRIDES: Partial<Record<NavalCountryCode, LabelPair>> = {
+  NATO: { ko: "NATO", en: "NATO" },
   OTHER: { ko: "기타 국가", en: "Other" },
   UNKNOWN: { ko: "국가 미상", en: "Unknown" },
 };
+
+/** 국가 이름 — ISO 코드는 Intl 지역 이름을 그대로 쓴다(브라우저·서버 모두 지원) */
+export const NAVAL_COUNTRY_LABELS: Record<NavalCountryCode, LabelPair> = Object.fromEntries(
+  NAVAL_COUNTRY_CODES.map((code) => [
+    code,
+    COUNTRY_LABEL_OVERRIDES[code] ?? {
+      ko: issuerNameKo(code.toLowerCase()),
+      en: issuerNameEn(code.toLowerCase()),
+    },
+  ]),
+) as Record<NavalCountryCode, LabelPair>;
 
 /**
  * 국가 색 — 양피지(#F5EFE4) 위에서 읽히는 잉크 계열.
  * 기존 함선 이동기 색(금·빨강·주황)과 같은 뜻을 유지하되, 종이 위 대비를 위해
  * 채도를 낮춘 값을 쓴다.
  */
-export const NAVAL_COUNTRY_COLORS: Record<NavalCountryCode, string> = {
+/** 양피지(#F5EFE4) 위에서 읽히는 잉크 계열 — 국가마다 고정 색 */
+const NAVAL_COUNTRY_COLOR_OVERRIDES: Partial<Record<NavalCountryCode, string>> = {
   US: "#22346b",
   CN: "#a4161a",
   RU: "#8a4b08",
@@ -200,9 +273,35 @@ export const NAVAL_COUNTRY_COLORS: Record<NavalCountryCode, string> = {
   JP: "#5b3fa8",
   NATO: "#14606b",
   IN: "#7a5c00",
+  TW: "#7a2f5e",
+  GB: "#284b7a",
+  FR: "#3b4a8c",
+  IR: "#7f3b12",
+  IL: "#2f5a72",
   OTHER: "#4b4b4b",
   UNKNOWN: "#8a8378",
 };
+
+/** 나머지 나라는 코드 해시로 팔레트에서 고른다 — 같은 나라는 항상 같은 색 */
+const NAVAL_COLOR_PALETTE = [
+  "#5b3f2e", "#2f5f4a", "#6b4a12", "#3f3a75", "#7a4b3a", "#2c6660", "#6b2f2f", "#4a5b1f",
+  "#553a6b", "#1f5a78", "#7a5230", "#3f5c2a", "#6b3a52", "#2f4f6b", "#805a2a", "#4a3f2f",
+] as const;
+
+function colorForCountry(code: NavalCountryCode): string {
+  const fixed = NAVAL_COUNTRY_COLOR_OVERRIDES[code];
+  if (fixed) return fixed;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < code.length; i += 1) {
+    hash ^= code.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return NAVAL_COLOR_PALETTE[(hash >>> 0) % NAVAL_COLOR_PALETTE.length]!;
+}
+
+export const NAVAL_COUNTRY_COLORS: Record<NavalCountryCode, string> = Object.fromEntries(
+  NAVAL_COUNTRY_CODES.map((code) => [code, colorForCountry(code)]),
+) as Record<NavalCountryCode, string>;
 
 export const NAVAL_OCEAN_LABELS: Record<NavalOceanId, LabelPair> = {
   pacific: { ko: "태평양", en: "Pacific" },
@@ -222,6 +321,7 @@ export const NAVAL_KIND_LABELS: Record<NavalActivityKind, LabelPair> = {
   "hazardous-operations": { ko: "위험작전 경보(훈련·시험 구역)", en: "Hazardous operations (range)" },
   "carrier-deployment": { ko: "항모 전개", en: "Carrier deployment" },
   "fleet-movement": { ko: "함대 기동", en: "Fleet movement" },
+  "maritime-standoff": { ko: "해상 대치·충돌", en: "Maritime standoff" },
 };
 
 export const NAVAL_SOURCE_LABELS: Record<
@@ -243,13 +343,28 @@ export const NAVAL_SOURCE_LABELS: Record<
     en: "Navy movement report",
     short: { ko: "동향 보도", en: "Report" },
   },
+  "naval-news": {
+    ko: "해상군사 보도",
+    en: "Naval news report",
+    short: { ko: "보도", en: "News" },
+  },
+  "military-exercise": {
+    ko: "군사훈련 기록",
+    en: "Military exercise record",
+    short: { ko: "훈련", en: "Exercise" },
+  },
+  "official-doc": {
+    ko: "공식 발표",
+    en: "Official release",
+    short: { ko: "공식", en: "Official" },
+  },
 };
 
 /** 화면 맨 아래 한 줄 — 무엇을 근거로 했고 무엇이 아닌지 */
 export function navalActivityNote(lang: "ko" | "en"): string {
   return lang === "en"
-    ? "Live warship AIS is not public. Only what official navigational warnings (NGA/JHOD), USNI carrier tracking and navy movement reports state — positions are warning areas or approximate, not ship tracks."
-    : "실시간 군함 AIS 위치는 비공개입니다. 공식 항행경보(NGA·JHOD)·USNI 항모 추적·해군 동향 보도에 적힌 것만 담았고, 위치는 경보 구역이나 대략 지점입니다.";
+    ? "Live warship AIS is not public. Only what official navigational warnings (NGA/JHOD), USNI carrier tracking, navy reports, military exercises and official releases state — positions are warning areas, named sea areas or approximate, not ship tracks."
+    : "실시간 군함 AIS 위치는 비공개입니다. 공식 항행경보(NGA·JHOD)·USNI 항모 추적·해상군사 보도·군사훈련·공식 발표에 적힌 것만 담았고, 위치는 경보 구역이나 보도에 적힌 해역, 대략 지점입니다.";
 }
 
 export function navalCountryLabel(code: NavalCountryCode, lang: "ko" | "en"): string {
@@ -514,16 +629,22 @@ function kindEvidenceRe(kind: NavalActivityKind): RegExp {
 }
 
 /** 경보 문구에서 지역명만 뽑아 "관할 구역" 표기에 쓴다 */
-function jurisdictionOf(region: string, areaHint: string | null): { ko: string; en: string } {
+function jurisdictionOf(
+  region: string,
+  areaHint: string | null,
+  statedCountryName?: string | null,
+): { ko: string; en: string } {
   const area = (areaHint ?? "").replace(/\.$/, "").trim();
   const regionLabel = region ? `NAVAREA ${region}` : "NAVAREA";
-  if (area) {
-    return {
-      ko: `${regionLabel} · ${area}`,
-      en: `${regionLabel} · ${area}`,
-    };
+  const parts = [regionLabel];
+  if (area) parts.push(area);
+  if (statedCountryName) {
+    parts.push(
+      // 원문에 적힌 이름 그대로 — 번역하지 않는다
+      statedCountryName,
+    );
   }
-  return { ko: regionLabel, en: regionLabel };
+  return { ko: parts.join(" · "), en: parts.join(" · ") };
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -555,18 +676,9 @@ function emptyExclusions(): Record<NavalWarningExclusion, number> {
 function emptyCounts(): NavalActivityCounts {
   return {
     byOcean: { pacific: 0, atlantic: 0, indian: 0, arctic: 0, southern: 0, unknown: 0 },
-    byCountry: {
-      US: 0,
-      CN: 0,
-      RU: 0,
-      KR: 0,
-      KP: 0,
-      JP: 0,
-      NATO: 0,
-      IN: 0,
-      OTHER: 0,
-      UNKNOWN: 0,
-    },
+    byCountry: Object.fromEntries(
+      NAVAL_COUNTRY_ORDER.map((code) => [code, 0]),
+    ) as Record<NavalCountryCode, number>,
     total: 0,
   };
 }
@@ -587,11 +699,15 @@ export function buildNavalActivity(input: {
   warnings: NavalWarningInput[];
   carriers: NavalCarrierInput[];
   reports: NavalReportInput[];
+  /** 해상군사 보도·군사훈련·공식 발표 후보 — 본문으로 걸러 낸다 */
+  digests?: NavalDigestInput[];
   sources?: Partial<NavalActivityResult["sources"]>;
 }): NavalActivityResult {
   const items: NavalActivityItem[] = [];
   const exclusions = emptyExclusions();
   let attributed = 0;
+  let namedActor = 0;
+  let statedCountry = 0;
   let military = 0;
 
   for (const warning of input.warnings) {
@@ -601,10 +717,31 @@ export function buildNavalActivity(input: {
       continue;
     }
     military += 1;
-    const fromText = verdict.country;
-    if (fromText !== "UNKNOWN") attributed += 1;
-    // 본문에 주체가 없으면 국가 미상 — 관할 구역만 적는다.
-    const jurisdiction = jurisdictionOf(warning.region, warning.areaHint);
+    // 1단계 — 해군·부대 이름이 적혀 있으면 그 나라.
+    // 2단계 — 주체 없이 국가·지명만 적혀 있으면 그 나라(근거를 함께 남긴다).
+    // 3단계 — 해역 이름만 있으면 국가 미상.
+    const stated = verdict.country === "UNKNOWN" ? detectStatedCountry(warning.description) : null;
+    const fromText: NavalCountryCode =
+      verdict.country !== "UNKNOWN"
+        ? verdict.country
+        : (stated?.country ?? "UNKNOWN");
+    const attribution: NavalAttribution | null =
+      verdict.country !== "UNKNOWN"
+        ? "named-actor"
+        : stated?.country
+          ? "stated-country"
+          : null;
+    if (fromText !== "UNKNOWN") {
+      attributed += 1;
+      if (attribution === "named-actor") namedActor += 1;
+      else statedCountry += 1;
+    }
+    // 국가를 못 붙였을 때만 관할 구역을 적는다. 원문에 적힌 나라 이름은 남긴다.
+    const jurisdiction = jurisdictionOf(
+      warning.region,
+      warning.areaHint,
+      fromText === "UNKNOWN" ? stated?.name ?? null : null,
+    );
     const lat = Number.isFinite(warning.lat) ? warning.lat : null;
     const lng = Number.isFinite(warning.lng) ? warning.lng : null;
     const observedAt = warning.date || null;
@@ -627,6 +764,7 @@ export function buildNavalActivity(input: {
       originalText: warning.description,
       jurisdictionKo: fromText === "UNKNOWN" ? jurisdiction.ko : null,
       jurisdictionEn: fromText === "UNKNOWN" ? jurisdiction.en : null,
+      attribution,
       observedAt,
       sourceNameKo: `NGA/JHOD NAVAREA ${warning.region}`,
       sourceNameEn: `NGA/JHOD NAVAREA ${warning.region}`,
@@ -691,6 +829,66 @@ export function buildNavalActivity(input: {
     });
   }
 
+  for (const digest of input.digests ?? []) {
+    const text = [digest.title, digest.summary].filter(Boolean).join(" ");
+    // 제목 판정을 먼저 쓴다 — 요약문에는 배경 설명이 섞여 종류가 엉뚱해지기 쉽다.
+    const titleVerdict = classifyNavalReport(digest.title, { allowSeaOnly: digest.allowSeaOnly });
+    const verdict = titleVerdict.naval
+      ? titleVerdict
+      : classifyNavalReport(text, { allowSeaOnly: digest.allowSeaOnly });
+    if (!verdict.naval) continue;
+    // 보도는 제목 자체가 활동을 말해야 싣는다. 요약문에만 활동이 있는 기사는
+    // 배경 설명·해설일 가능성이 커서 뺀다 (훈련·공식 발표는 요약을 봐도 된다).
+    if (digest.sourceType === "naval-news" && !titleVerdict.naval) continue;
+    // 제목이 먼저다. 요약문은 배경 설명에 다른 나라가 섞이기 쉬워서,
+    // 제목에 주체가 없을 때만 본다.
+    const country =
+      detectReportCountry(digest.title) ??
+      detectReportCountry(text) ??
+      digest.countryHint ??
+      null;
+    // 어느 나라 군인지 문장에 없으면 싣지 않는다 — 지어내지 않는다.
+    if (!country) continue;
+
+    const hasCoord = Number.isFinite(digest.lat) && Number.isFinite(digest.lng);
+    const area = hasCoord ? null : locateNavalArea([digest.title, digest.summary]);
+    const lat = hasCoord ? (digest.lat as number) : (area?.lat ?? null);
+    const lng = hasCoord ? (digest.lng as number) : (area?.lng ?? null);
+    // 훈련 기록은 훈련이다 — 요약문의 시나리오("탄도미사일 발사 징후 포착")를
+    // 실제 미사일 시험으로 읽지 않는다.
+    const kind: NavalActivityKind =
+      digest.sourceType === "military-exercise" &&
+      /훈련|연습|exercise|drill|maneuver|manoeuvre|war\s*games?/i.test(digest.title)
+        ? "naval-exercise"
+        : verdict.kind;
+    const sourceType: NavalSourceType = digest.sourceType;
+    const sourceName =
+      digest.publisher?.trim() || NAVAL_SOURCE_LABELS[sourceType].ko;
+    const title = digest.title.replace(/\s+/g, " ").trim();
+    if (!title) continue;
+
+    items.push({
+      id: `${sourceType}-${digest.id}`,
+      sourceType,
+      country,
+      ocean: classifyOcean(lat, lng),
+      kind,
+      lat,
+      lng,
+      precision: hasCoord ? "approx" : area ? "reported-area" : "unlocated",
+      titleKo: title,
+      titleEn: title,
+      evidenceQuote: digest.summary?.trim() || null,
+      originalText: digest.summary?.trim() || null,
+      jurisdictionKo: null,
+      jurisdictionEn: null,
+      observedAt: digest.publishedAt ?? null,
+      sourceNameKo: sourceName,
+      sourceNameEn: sourceName,
+      sourceUrl: digest.url ?? null,
+    });
+  }
+
   items.sort(compareItems);
 
   const counts = emptyCounts();
@@ -715,11 +913,17 @@ export function buildNavalActivity(input: {
       military,
       excluded: exclusions,
       attributed,
+      namedActor,
+      statedCountry,
     },
     sources: {
       warnings: input.sources?.warnings ?? input.warnings.length > 0,
       carriers: input.sources?.carriers ?? input.carriers.length > 0,
       reports: input.sources?.reports ?? input.reports.length > 0,
+      news: input.sources?.news ?? false,
+      exercises: input.sources?.exercises ?? false,
+      officialDocs: input.sources?.officialDocs ?? false,
+      gdelt: input.sources?.gdelt ?? false,
     },
     dataAsOf,
   };
@@ -744,6 +948,25 @@ export function countNavalItems(items: NavalActivityItem[]): NavalActivityCounts
     counts.byCountry[item.country] += 1;
   }
   return counts;
+}
+
+/**
+ * 활동량 순 국가 목록 — 화면 칩·섹션이 이 순서를 쓴다.
+ * 건수가 같으면 기본 순서(미·중·러…)를 따르고, UNKNOWN은 항상 맨 뒤로 보낸다.
+ */
+export function rankNavalCountries(
+  counts: NavalActivityCounts,
+  limit = 20,
+): NavalCountryCode[] {
+  const ranked = NAVAL_COUNTRY_ORDER.filter(
+    (code) => code !== "UNKNOWN" && (counts.byCountry[code] ?? 0) > 0,
+  ).sort(
+    (a, b) =>
+      (counts.byCountry[b] ?? 0) - (counts.byCountry[a] ?? 0) ||
+      NAVAL_COUNTRY_ORDER.indexOf(a) - NAVAL_COUNTRY_ORDER.indexOf(b),
+  );
+  // UNKNOWN은 나라가 아니다 — 순위에서 빼고 화면이 따로 붙인다.
+  return limit > 0 ? ranked.slice(0, limit) : ranked;
 }
 
 /** 국가별 묶음 — 화면은 이 순서로 그린다 (많은 나라부터, 미상은 맨 뒤) */
