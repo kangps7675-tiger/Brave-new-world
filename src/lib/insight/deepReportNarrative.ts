@@ -51,6 +51,8 @@ export type NarrativeResearch = {
   /** ok: 인용을 받았다, empty: 같은 사안을 다룬 기관 글이 모자란다, unavailable: 이번에 못 받았다 */
   state: "ok" | "empty" | "unavailable";
   quotes: readonly NarrativeResearchQuote[];
+  /** 기관 한 곳의 글만 붙은 경우 — 교차 비교를 못 했다는 사실을 메일이 밝힌다 */
+  singleOrg?: boolean;
 };
 
 export type NarrativeInput = {
@@ -66,6 +68,11 @@ export type NarrativeInput = {
   news: readonly NarrativeNews[];
   docs: readonly NarrativeDoc[];
   research: NarrativeResearch;
+  /**
+   * 자동 해설(모델 글)을 쓰지 못한 이유 — 규칙 조립으로 내려간 보고서는 그 사실을 5번 절에 적는다.
+   * off: 이 배포에 모델이 없다, failed: 호출·점검이 실패했다
+   */
+  assist?: "off" | "failed";
 };
 
 export type NarrativeSection = {
@@ -177,6 +184,9 @@ export function narrativeHeadings(lang: NarrativeLang): string[] {
         "6. Limits of this report",
       ];
 }
+
+/** 회담 결과·합의로 읽어야 하는 공식 문서 갈래 — 그 자리에 참여한 국가·세력만 입장을 말할 수 있다 */
+export const TALKS_DOC_KINDS: readonly string[] = ["readout", "joint-statement", "treaty"];
 
 const KIND_LABEL: Record<string, { ko: string; en: string }> = {
   factsheet: { ko: "팩트시트", en: "fact sheet" },
@@ -327,6 +337,14 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
       return `${head}${summary ? ` Its own summary reads: “${summary}”` : ""}`;
     });
     happened.push(joinSentences(lines));
+    const noSummary = news.filter((item) => !(item.summary ?? "").trim()).length;
+    if (noSummary > 0) {
+      happened.push(
+        ko
+          ? `이 가운데 ${noSummary}건은 매체가 붙인 요약이 없어 제목만 실었습니다. 무엇을 전했는지는 원문에서 확인해야 합니다.`
+          : `${noSummary} of them came without a summary from the outlet, so only the headline is given. What they reported has to be read at the original.`,
+      );
+    }
   }
   if (docs.length > 0) {
     const lines = docs.map((doc) => {
@@ -345,6 +363,16 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
         ? "정부·국제기구 문서는 당사자가 자기 입장을 적은 글입니다. 무엇을 약속했고 무엇을 주장하는지는 이 문서들로 확인되지만, 약속이 지켜졌는지, 주장이 사실인지는 따로 확인해야 합니다."
         : "An official document is the issuer writing its own position. It shows what was promised and claimed; whether the promise was kept and the claim is true has to be checked separately.",
     );
+    // 회담 결과·공동성명은 그 자리에 참여한 당사자의 말만 담는다 — 제3국의 반응을 문서에 기대어 쓰지 않는다
+    const talks = docs.filter((doc) => TALKS_DOC_KINDS.includes(doc.kind));
+    if (talks.length > 0) {
+      const list = talks.map((doc) => `「${doc.title}」`).join(ko ? ", " : ", ");
+      happened.push(
+        ko
+          ? `${list}${josa(list, "은/는")} 회담 결과·합의 문서라, 그 자리에 참여한 나라와 세력의 말만 적혀 있습니다. 이 보고서는 문서에 이름이 있는 당사자까지만 쓰고, 참여하지 않은 나라의 입장은 문서에 없는 것으로 둡니다.`
+          : `${list} ${talks.length === 1 ? "is a readout or agreement" : "are readouts or agreements"}, so ${talks.length === 1 ? "it carries" : "they carry"} only the words of the states and factions that took part. This report stays with the parties named in the document and treats the position of any other country as absent from it.`,
+      );
+    }
   }
   if (news.length === 0 && docs.length === 0) {
     happened.push(
@@ -385,6 +413,13 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
         ? "이 문장들이 이 보고서에서 하는 일은, 보도가 전한 내용을 독립 기관이 어떻게 받아들이는지 보여 주는 것입니다. 인용문은 기관이 공개한 요약에서 문장 그대로 따와 원문 언어로 두었습니다. 문장이 무엇을 근거로 하는지와 글 전체의 논지는 아래 출처의 원문에서 이어서 읽어야 합니다."
         : "These sentences show how independent institutes take up what the reports said. They are quoted word for word from the summaries the institutes published and kept in their original language, so what each sentence rests on, and the argument around it, has to be read at the original below.",
     );
+    if (orgs.length === 1) {
+      analysis.push(
+        ko
+          ? "한 곳의 분석이므로 다른 기관과 교차 비교는 아직 못 했습니다."
+          : "This is one institute's reading; no second institute is attached yet to compare it with.",
+      );
+    }
   } else if (research.state === "unavailable") {
     analysis.push(
       ko
@@ -438,8 +473,8 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   } else if (orgs.length === 1) {
     divergence.push(
       ko
-        ? "이 사안을 다룬 기관이 한 곳뿐이라 기관 사이의 시각 차이를 비교할 수 없습니다. 그 기관의 문장은 2번에 실었습니다."
-        : "Only one institute covered this matter, so there is no second view to compare. Its sentence is quoted in section 2.",
+        ? "이 사안을 다룬 기관이 한 곳뿐이라 기관 사이의 시각 차이를 비교할 수 없습니다. 한 곳의 분석이므로 다른 기관과 교차 비교는 아직 못 했고, 그 기관의 문장은 2번에 실었습니다."
+        : "Only one institute covered this matter, so there is no second view to compare. Its sentence is quoted in section 2, and no cross-check against another institute has been done yet.",
     );
   } else {
     divergence.push(ko ? "비교할 독립 기관 글이 없습니다." : "There is no independent institute piece to compare.");
@@ -496,28 +531,33 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
 
   /* ── 5. 이 보고서를 쓴 쪽의 분석 ──────────────────────────── */
   const inference: string[] = [];
+  // 모델이 쓴 해설이 없는 보고서다. 무엇이 빠졌는지 먼저 밝히고, 자료에서 바로 읽히는 것만 적는다.
   inference.push(
-    ko
-      ? "아래는 앞의 근거를 놓고 쓴 추론입니다. 인용된 기관의 주장이 아닙니다."
-      : "What follows is inference drawn from the material above. It is not a claim by any institute quoted.",
+    input.assist === "failed"
+      ? ko
+        ? "이번 메일은 첨부한 보도·공식 문서·연구기관 인용만 묶어 보냈습니다. 자동 해설을 만드는 호출이 실패해 이번에는 넣지 못했습니다."
+        : "This email gathers the attached reports, official documents and research quotations only. The call that writes the automated reading failed, so none is included this time."
+      : ko
+        ? "이번 메일은 첨부한 보도·공식 문서·연구기관 인용만 묶어 보냈습니다. 자동 해설은 넣지 않았습니다."
+        : "This email gathers the attached reports, official documents and research quotations only. No automated reading is added.",
   );
   if (orgs.length >= 2) {
     inference.push(
       ko
-        ? "독립 기관 여러 곳이 같은 사안을 다뤘다는 점은 이 사안이 그만큼 주목받는다는 신호로 읽힙니다. 다만 그 문장들이 같은 결론으로 모이는지는 아직 확인되지 않았습니다."
-        : "Several independent institutes covering the same matter reads as a signal that it is drawing attention. Whether their sentences come to the same conclusion is not yet confirmed.",
+        ? `같은 사안을 다룬 독립 기관은 ${orgs.length}곳입니다. 각 기관의 문장은 2번 절에 원문 그대로 실었으니, 어느 쪽이 더 맞는지는 원문을 견주어 판단할 몫입니다.`
+        : `${orgs.length} independent institutes wrote on the same matter. Their sentences are quoted in section 2, and which of them is closer to right is left to the originals.`,
     );
   } else if (orgs.length === 1) {
     inference.push(
       ko
-        ? "독립 기관이 한 곳뿐이라 사안의 무게를 가늠할 근거가 아직 얇습니다."
-        : "With only one institute, the material for weighing the matter is still thin.",
+        ? "독립 기관은 한 곳입니다. 다른 기관과 견줄 자료가 아직 없어 해석의 폭이 좁습니다."
+        : "Only one independent institute is attached, so there is no second reading to weigh against it.",
     );
   } else {
     inference.push(
       ko
-        ? "독립 기관 글이 붙지 않아 지금 말할 수 있는 것은 보도와 발표가 있었다는 데까지입니다."
-        : "With no independent institute piece, what can be said now ends at the existence of reports and statements.",
+        ? "독립 기관 글이 붙지 않아 해석에 쓸 바깥 시선이 없습니다. 보도와 발표만으로는 사안의 무게를 가늠하기 어렵습니다."
+        : "No independent institute piece is attached, so there is no outside reading to draw on. Reports and statements alone make the weight of the matter hard to judge.",
     );
   }
   if (docs.length === 0) {
@@ -543,8 +583,8 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   }
   inference.push(
     ko
-      ? "앞으로 볼 신호는 셋입니다. 이 사안을 다룬 연구기관이 다음 주에 늘어나는지, 공식 문서가 후속 조치로 이어지는지, 보도가 인용한 당사자 발언을 원문에서 확인할 수 있는지입니다."
-      : "Three signals are worth watching. Whether more institutes take up the matter next week, whether an official document follows with action, and whether the parties' words quoted in reports can be checked in the original.",
+      ? "해석은 독자가 원문을 견주어 내리도록 남겨 두었습니다. 다음 보고서에 기관이 늘거나 문서가 후속 조치로 이어지면 근거가 달라집니다."
+      : "The reading is left to the reader who compares the originals. It changes when another institute takes the matter up or a document is followed by action.",
   );
 
   /* ── 6. 이 보고서의 한계 ──────────────────────────────────── */

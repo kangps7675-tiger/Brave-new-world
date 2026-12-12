@@ -6,6 +6,8 @@ import {
   type WeeklyDeepReportResult,
 } from "../../../src/lib/insight/deepReportWeekly";
 import type { DispatchDb } from "../../../src/lib/insight/dailyBriefingDispatch";
+import { createAnthropicNarrativeWriter } from "../../../src/lib/insight/deepReportAiNarrative";
+import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
 import { normalizeDeepCategories, type DeepReportCategoryId } from "../../../src/lib/deepReportCategories";
 
 /**
@@ -36,6 +38,12 @@ function deepEnabled(env: IngestEnv): boolean {
   return flag !== "false" && flag !== "0" && flag !== "off";
 }
 
+/** 자동 해설(모델 글) 사용 여부 — 키가 없으면 어차피 규칙 조립으로 내려간다 */
+function deepAiEnabled(env: IngestEnv): boolean {
+  const flag = (env.EMAIL_DEEP_REPORT_AI_ENABLED ?? "true").trim().toLowerCase();
+  return flag !== "false" && flag !== "0" && flag !== "off";
+}
+
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
@@ -55,11 +63,17 @@ export async function runDeepReportCron(
   const base = publicBase(env);
   if (!base) return { skipped: true, reason: "no_public_base" };
   if (!deepEnabled(env) && !opts.dryRun) return { skipped: true, reason: "disabled" };
+  const db = env.DB as unknown as DispatchDb;
   return runWeeklyDeepReports({
-    db: env.DB as unknown as DispatchDb,
+    db,
     publicBase: base,
     canSend: mailConfigured(env),
     feedBase: env.EMAIL_BRIEF_FEED_BASE?.trim() || undefined,
+    // 첨부한 보도·문서·연구기관 인용만 넘겨 7단 줄글을 쓴다. 같은 날·분야·언어의 원고는 D1에서 다시 쓴다
+    narrativeWriter: deepAiEnabled(env)
+      ? createAnthropicNarrativeWriter({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL })
+      : undefined,
+    draftStore: d1DeepDraftStore(db, (message) => console.warn(`[deep-report] ${message}`)),
     send: (mail) =>
       sendMail(env, {
         to: mail.to,

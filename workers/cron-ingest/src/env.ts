@@ -227,10 +227,16 @@ export type IngestEnv = {
   /**
    * 언어별 브리핑 번역에 쓰는 서버 Anthropic 키 — `npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.ingest.toml`.
    * 비어 있으면 비영어 구독자는 글로벌 영어 판을 그대로 받는다(발송은 그대로 나간다).
+   * 심층 보고서 메일의 자동 해설도 이 키를 쓴다(같은 키, 같은 모델).
    */
   ANTHROPIC_API_KEY?: string;
   /** 번역 모델 — 비우면 claude-sonnet-4-6 */
   ANTHROPIC_MODEL?: string;
+  /**
+   * "false"/"0"/"off"면 심층 보고서 메일의 자동 해설(모델 글)을 끈다. 규칙 조립으로 내려간다.
+   * 키가 없거나 호출이 실패해도 같은 자리로 내려가고, 메일 5번 절에 그 사실을 적는다.
+   */
+  EMAIL_DEEP_REPORT_AI_ENABLED?: string;
   /**
    * "false"/"0"/"off"면 언어별 번역을 끈다(비용 점검용). 구독자가 있는 언어만 하루 한 번 부르는 것이 기본이다.
    */

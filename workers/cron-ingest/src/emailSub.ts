@@ -41,6 +41,8 @@ import {
   type DispatchDb,
 } from "../../../src/lib/insight/dailyBriefingDispatch";
 import { sendDeepReportBatch } from "../../../src/lib/insight/deepReportDispatch";
+import { createAnthropicNarrativeWriter } from "../../../src/lib/insight/deepReportAiNarrative";
+import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
 
 export { EMAIL_DIGEST_CRON };
 
@@ -667,6 +669,12 @@ function briefEnabled(env: IngestEnv): boolean {
   return flag !== "false" && flag !== "0" && flag !== "off";
 }
 
+/** 심층 보고서 자동 해설(모델 글) — 키가 없으면 어차피 규칙 조립으로 내려간다 */
+function deepAiEnabled(env: IngestEnv): boolean {
+  const flag = (env.EMAIL_DEEP_REPORT_AI_ENABLED ?? "true").trim().toLowerCase();
+  return flag !== "false" && flag !== "0" && flag !== "off";
+}
+
 /**
  * 확인 직후의 1회 발송 — 잠금을 먼저 잡고(한 번만), 잠겼으면 보내고, 실패해도 확인 자체는 건드리지 않는다.
  * 0051 이전 DB라 칸이 없으면 잠금을 못 잡으므로 발송을 건너뛴다(구독은 이미 켜져 있다).
@@ -743,6 +751,11 @@ export async function sendConfirmWelcome(env: IngestEnv, confirm: {
     send: (mail: { to: string; subject: string; text: string; html: string; headers?: Record<string, string>; idempotencyKey: string }) =>
       sendMail(env, mail),
     now,
+    // 확인 직후 7개 분야가 나가도 같은 날·분야·언어의 원고는 한 번만 쓴다(D1 원고 보관)
+    narrativeWriter: deepAiEnabled(env)
+      ? createAnthropicNarrativeWriter({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL })
+      : undefined,
+    draftStore: d1DeepDraftStore(env.DB as unknown as DispatchDb, log),
     translation: {
       apiKey: env.ANTHROPIC_API_KEY?.trim() || null,
       model: env.ANTHROPIC_MODEL?.trim() || undefined,

@@ -6,6 +6,7 @@ import { buildIssueSummarySystem } from "@/lib/issues/summary";
 import { buildRipplePrompt, catalogFor } from "@/lib/insight/koreaRipple";
 import { buildWebBriefSystem, fallbackWebBrief, type WebBriefInput } from "@/lib/deepReport/webBrief";
 import { WRITER_SYSTEM } from "@/lib/deepReport/writer";
+import { buildDeepNarrativeSystem } from "@/lib/insight/deepReportAiNarrative";
 import { buildDocBriefSystem } from "@/lib/llm/docBriefPrompt";
 
 /**
@@ -33,6 +34,7 @@ const STYLED_PROMPT_MODULES = [
   "src/lib/llm/lampNarrative.ts",
   "src/lib/issues/summary.ts",
   "src/lib/insight/koreaRipple.ts",
+  "src/lib/insight/deepReportAiNarrative.ts",
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -105,6 +107,15 @@ describe("프롬프트가 공용 문체 규칙을 싣는다", () => {
       catalogFor("middle-east", Date.parse("2026-12-10T00:00:00Z")).slice(0, 1),
     );
     expect(prompt.system).toContain("문체 규칙(모든 보고서 프롬프트 공통)");
+  });
+
+  it("심층 보고서(메일) 프롬프트", () => {
+    const ko = buildDeepNarrativeSystem("ko");
+    const en = buildDeepNarrativeSystem("en");
+    expect(ko).toContain("문체 규칙(모든 보고서 프롬프트 공통)");
+    expect(en).toContain("STYLE RULES (shared by every report prompt)");
+    expect(ko).not.toMatch(/[\u2014\u2013]/);
+    expect(ko).toContain("{{q:7}}");
   });
 
   it("프롬프트 모듈마다 공용 블록을 부른다", () => {

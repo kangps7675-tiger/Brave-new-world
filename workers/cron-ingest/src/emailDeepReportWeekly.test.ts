@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runWeeklyDeepReports, type WeeklyDeepReportOptions } from "../../../src/lib/insight/deepReportWeekly";
 import type { OutgoingMail } from "../../../src/lib/insight/dailyBriefingDispatch";
+import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
 
 /**
  * 요일별 정기 심층 보고서를 **진짜 SQLite(D1 흉내)** 로 끝까지 돌린다.
@@ -18,6 +19,7 @@ const MIGRATIONS = [
   "0046_email_subscriber_country",
   "0050_email_deep_report",
   "0051_deep_report_cron",
+  "0053_deep_report_drafts",
 ];
 
 /** 2026-12-10 22:30 UTC = 2026-12-11(금) 07:30 KST → 오늘 분야는 nuclear(핵·군비통제) */
@@ -389,5 +391,78 @@ describe("요일별 정기 심층 보고서 — 실제 D1로 끝까지", () => {
     expect(retry).toMatchObject({ sent: 1, failed: 0 });
     expect(mails.map((m) => m.to)).toEqual(["ok@x.test", "bad@x.test"]);
     expect(sqlite.prepare("SELECT COUNT(*) AS c FROM deep_report_sends").get()).toMatchObject({ c: 2 });
+  });
+
+  it("같은 날·분야·언어의 원고는 한 번만 쓴다 — 구독자가 둘이어도 모델 호출은 1번", async () => {
+    const { db, sqlite } = makeDb();
+    seed(sqlite, { email: "a@x.test", categories: "nuclear" });
+    seed(sqlite, { email: "b@x.test", categories: "nuclear" });
+    let calls = 0;
+    const narrativeWriter = async () => {
+      calls += 1;
+      const sections: Record<string, string[]> = {};
+      for (const key of ["what", "analysis", "divide", "consensus", "inference"]) {
+        sections[key] = [`${key} 절은 첨부한 보도와 공식 문서만 보고 쓴 문단입니다[[1]]. 근거 밖의 수치나 날짜는 넣지 않았습니다.`];
+      }
+      return JSON.stringify({
+        summary: "이번 주 핵 분야에서는 농축 시설 확장 보도가 나왔고, 공식 문서가 그 뒤를 받았습니다[[1]]. 독립 기관 인용은 원문 그대로 2번 절에 실었습니다.",
+        sections,
+      });
+    };
+    const result = await runWeeklyDeepReports(
+      options(db, { narrativeWriter, draftStore: d1DeepDraftStore(db) }),
+    );
+    expect(result).toMatchObject({ reason: "sent", sent: 2 });
+    expect(calls).toBe(1);
+    for (const mail of mails) expect(mail.html).toContain("농축 시설 확장 보도가 나왔고");
+    // 원고는 날짜·분야·언어 하나에 한 줄만 남는다
+    const drafts = sqlite.prepare("SELECT date_key, category, lang FROM deep_report_drafts").all() as Record<string, string>[];
+    expect(drafts).toEqual([{ date_key: "2026-12-11", category: "nuclear", lang: "ko" }]);
+  });
+
+  it("10분 크론의 재시도는 저장해 둔 원고를 다시 쓴다 — 모델을 두 번 부르지 않는다", async () => {
+    const { db, sqlite } = makeDb();
+    seed(sqlite, { email: "ok@x.test", categories: "nuclear" });
+    seed(sqlite, { email: "bad@x.test", categories: "nuclear" });
+    let calls = 0;
+    const narrativeWriter = async () => {
+      calls += 1;
+      const sections: Record<string, string[]> = {};
+      for (const key of ["what", "analysis", "divide", "consensus", "inference"]) {
+        sections[key] = [`${key} 절은 첨부한 자료만 보고 쓴 문단입니다[[1]]. 모델이 쓴 글이라는 표시를 남깁니다.`];
+      }
+      return JSON.stringify({ summary: "첫 번째 호출에서 쓴 요약입니다. 보도 한 건과 문서 한 건을 견주어 정리했습니다[[1]].", sections });
+    };
+    const store = d1DeepDraftStore(db);
+    let first = true;
+    const send = async (mail: OutgoingMail) => {
+      if (mail.to === "bad@x.test" && first) return { ok: false, error: "resend 429" };
+      mails.push(mail);
+      return { ok: true };
+    };
+    const firstRun = await runWeeklyDeepReports(options(db, { send, narrativeWriter, draftStore: store }));
+    expect(firstRun).toMatchObject({ sent: 1, failed: 1 });
+    expect(calls).toBe(1);
+
+    first = false;
+    const retry = await runWeeklyDeepReports(
+      options(db, { send, narrativeWriter, draftStore: store, now: FRI + 20 * 60_000, retryOnly: true }),
+    );
+    expect(retry).toMatchObject({ sent: 1, failed: 0 });
+    expect(calls).toBe(1);
+    expect(mails.at(-1)!.html).toContain("첫 번째 호출에서 쓴 요약입니다");
+  });
+
+  it("모델 호출이 실패하면 규칙 조립으로 가고, 5번 절에 해설이 빠진 이유를 적는다", async () => {
+    const { db, sqlite } = makeDb();
+    seed(sqlite, { email: "ko@x.test", categories: "nuclear" });
+    const result = await runWeeklyDeepReports(
+      options(db, { narrativeWriter: async () => null }),
+    );
+    expect(result).toMatchObject({ sent: 1 });
+    expect(mails[0]!.html).toContain("호출이 실패해");
+    expect(mails[0]!.html).not.toContain("앞으로 볼 신호는 셋");
+    // 실패한 원고는 저장하지 않는다 — 다음 실행이 다시 쓴다
+    expect(sqlite.prepare("SELECT COUNT(*) AS c FROM deep_report_drafts").get()).toMatchObject({ c: 0 });
   });
 });

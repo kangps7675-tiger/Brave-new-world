@@ -6,9 +6,11 @@ import {
 import { isValidEmail } from "../emailDigest";
 import { resolveBriefLang } from "../emailGeo";
 import type { DispatchDb, OutgoingMail } from "./dailyBriefingDispatch";
+import type { DeepDraftStore, DeepNarrativeWriter } from "./deepReportAiNarrative";
+import { deepDraftKeyOf } from "./deepReportDraftCache";
 import { emailKey, loadDeepReportFeeds, loadDeepReportResearch, type DeepReportFeeds } from "./deepReportDispatch";
 import type { NarrativeResearch } from "./deepReportNarrative";
-import { buildDeepReportMail } from "./deepReportMail";
+import { buildDeepReportMail, buildGroundedDeepReportMail } from "./deepReportMail";
 
 /**
  * 요일마다 한 분야씩 가는 정기 심층 보고서 — 하루 한 번(한국시간 07:30) 도는 크론의 순서.
@@ -77,6 +79,10 @@ export type WeeklyDeepReportOptions = {
   fetchImpl?: typeof fetch;
   retryDelayMs?: number;
   log?: (message: string) => void;
+  /** 첨부한 근거로 7단 줄글을 쓰는 모델 호출 — 없으면 규칙 조립으로 내려간다 */
+  narrativeWriter?: DeepNarrativeWriter;
+  /** 같은 날·분야·언어의 원고를 재사용하는 저장소 — 구독자가 여럿이어도 호출은 한 번 */
+  draftStore?: DeepDraftStore;
 };
 
 export type WeeklyDeepReportResult = {
@@ -429,18 +435,27 @@ export async function runWeeklyDeepReports(
       if (done) continue;
 
       const prefsUrl = prefsUrlFor(base, token);
-      const mail = buildDeepReportMail({
-        category,
-        lang,
-        news: feed.news,
-        docs: feed.docs,
-        now,
-        publicBase: base,
-        unsubscribeUrl: unsubscribeUrlFor(base, token),
-        prefsUrl,
-        windowDays: DEEP_REPORT_WINDOW_DAYS,
-        research: researchByLang.get(lang),
-      });
+      // 같은 날·분야·언어의 원고는 저장소에서 다시 쓴다 — 구독자마다 모델을 부르지 않는다
+      const { mail } = await buildGroundedDeepReportMail(
+        {
+          category,
+          lang,
+          news: feed.news,
+          docs: feed.docs,
+          now,
+          publicBase: base,
+          unsubscribeUrl: unsubscribeUrlFor(base, token),
+          prefsUrl,
+          windowDays: DEEP_REPORT_WINDOW_DAYS,
+          research: researchByLang.get(lang),
+        },
+        {
+          writer: options.narrativeWriter,
+          store: options.draftStore,
+          draftKey: deepDraftKeyOf(now, category, lang),
+          log,
+        },
+      );
       if (lang === "ko") {
         newsCount = Math.max(newsCount, mail.pick.news);
         docCount = Math.max(docCount, mail.pick.docs);
