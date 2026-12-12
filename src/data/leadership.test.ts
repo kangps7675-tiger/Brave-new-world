@@ -24,8 +24,8 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 describe("나라·지역", () => {
   it("지역 7개와 나라 64곳이 있다", () => {
     expect(REGIONS).toHaveLength(7);
-    expect(COUNTRY_ORDER).toHaveLength(64);
-    expect(new Set(COUNTRY_ORDER).size).toBe(64);
+    expect(COUNTRY_ORDER).toHaveLength(65);
+    expect(new Set(COUNTRY_ORDER).size).toBe(65);
     expect(new Set(COUNTRIES.map((c) => c.id))).toEqual(new Set(COUNTRY_ORDER));
   });
 

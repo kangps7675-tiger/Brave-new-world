@@ -22,6 +22,7 @@ const COUNTRY_TERMS: Record<CountryId, string[]> = {
   fr: ["france", "french", "paris", "프랑스"],
   de: ["germany", "german", "berlin", "독일"],
   nato: ["nato", "나토"],
+  tw: ["taiwan", "taiwanese", "taipei", "대만", "타이완"],
   br: ["brazil", "brazilian", "brasilia", "브라질"],
   ar: ["argentina", "argentine", "buenos aires", "아르헨티나"],
   ve: ["venezuela", "venezuelan", "caracas", "베네수엘라"],

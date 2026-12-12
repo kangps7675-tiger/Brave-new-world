@@ -522,6 +522,10 @@ const ACTOR_RULES: readonly ActorRule[] = [
     country: "JP",
     re: /\bJMSDF\b|\bJAPAN\s+MARITIME\s+SELF-?DEFENSE\s+FORCE\b|\bJAPAN\s+SELF-?DEFENSE\s+FORCE\b|\bJS\s+[A-Z][A-Za-z]+/,
   },
+  {
+    country: "TW",
+    re: /\bROC\s+NAVY\b|\bROCN\b|\bROCS\s+[A-Z]|\bTAIWAN(?:ESE)?\s+NAVY\b|\bREPUBLIC\s+OF\s+CHINA\s+NAVY\b|\bTAIWAN\s+COAST\s+GUARD\b|\bCOAST\s+GUARD\s+ADMINISTRATION\b/,
+  },
   { country: "NATO", re: /\bNATO\b|\bSNMG\s*\d?\b|\bSTANDING\s+NATO\s+MARITIME\b/ },
   { country: "IN", re: /\bINDIAN\s+NAVY\b|\bINS\s+[A-Z][A-Za-z]+/ },
 ];
@@ -662,6 +666,7 @@ export function countryFromNavyCode(code: string | null | undefined): NavalCount
   if (c === "JMSDF" || c === "JPN" || c === "JP") return "JP";
   if (c === "NATO" || c === "SNMG") return "NATO";
   if (c === "IN" || c === "INN") return "IN";
+  if (c === "ROCN" || c === "ROC" || c === "TW" || c === "CGA") return "TW";
   return "OTHER";
 }
 

@@ -21,7 +21,7 @@
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
 
-export type NavalNewsLocale = "ko" | "en" | "zh" | "ru";
+export type NavalNewsLocale = "ko" | "en" | "zh" | "zh-tw" | "ru";
 
 export type NavalNewsFeed =
   | { kind: "google"; lang: NavalNewsLocale; label: string; query: string }
@@ -36,6 +36,8 @@ const GOOGLE_NEWS_LOCALES: Record<NavalNewsLocale, string> = {
   ko: "hl=ko&gl=KR&ceid=KR:ko",
   en: "hl=en-US&gl=US&ceid=US:en",
   zh: "hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+  // 대만 매체는 번체로 쓴다. 간체 로케일로 던지면 대만 쪽 보도가 거의 안 돌아온다.
+  "zh-tw": "hl=zh-TW&gl=TW&ceid=TW:zh-Hant",
   ru: "hl=ru&gl=RU&ceid=RU:ru",
 };
 
@@ -117,6 +119,22 @@ export const NAVAL_NEWS_FEEDS: readonly NavalNewsFeed[] = [
     label: "Taiwan strait · PLA",
     query:
       'Taiwan "Ministry of National Defense" (PLA OR "Chinese Navy" OR warship OR "naval vessels") when:14d',
+  },
+  // —— 대만 — 위 질의는 "중국군이 대만 주변에서 한 일"이고, 여기는 대만군·해순서(해경)가 한 일이다.
+  //    여러 나라 해군을 한 질의에 묶었더니 대만 기사가 묻혀서 따로 둔다.
+  {
+    kind: "google",
+    lang: "en",
+    label: "Taiwan navy · coast guard",
+    query:
+      '("Taiwan navy" OR "Taiwanese navy" OR "ROC Navy" OR "Republic of China Navy" OR "Taiwan Coast Guard" OR "Coast Guard Administration" OR "Hai Kun" OR "Taiwan warship" OR "Taiwan frigate") when:14d',
+  },
+  {
+    kind: "google",
+    lang: "zh-tw",
+    label: "대만 해군·해순서",
+    query:
+      '海軍 OR 海巡署 OR 海巡艦 OR 海鯤 OR 敦睦艦隊 OR 國軍艦艇 OR 海軍艦艇 台灣 when:14d',
   },
   // —— 러시아 — 영문 보도를 보되, 자국어(러시아어) 보도가 가장 빠르다.
   {

@@ -75,3 +75,17 @@ describe("NAVAL_NEWS_FEEDS — 중국·러시아·나토 질의 분리", () => {
     for (const feed of queries) expect(feed.query, feed.label).toContain("when:14d");
   });
 });
+
+describe("NAVAL_NEWS_FEEDS — 대만군 질의", () => {
+  const queries = googleFeeds();
+
+  it("asks Taiwan's own navy and coast guard apart from the PLA query", () => {
+    expect(queries.some((feed) => feed.label === "Taiwan navy · coast guard" && feed.lang === "en")).toBe(true);
+    expect(queries.some((feed) => feed.lang === "zh-tw" && feed.query.includes("海巡署"))).toBe(true);
+  });
+
+  it("sends Traditional Chinese queries to the Taiwan market", () => {
+    const url = navalNewsFeedUrl({ kind: "google", lang: "zh-tw", label: "x", query: "海軍 when:14d" });
+    expect(url).toContain("hl=zh-TW&gl=TW&ceid=TW:zh-Hant");
+  });
+});

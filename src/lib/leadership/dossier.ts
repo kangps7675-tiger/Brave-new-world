@@ -77,6 +77,7 @@ export const COUNTERPART_COUNTRY: Record<CountryId, CountryId> = {
   fr: "ru",
   de: "ru",
   nato: "ru",
+  tw: "cn",
   br: "us",
   ar: "us",
   ve: "us",

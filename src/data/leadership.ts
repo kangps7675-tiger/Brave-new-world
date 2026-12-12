@@ -3473,7 +3473,7 @@ export const REGIONS: readonly RegionProfile[] = [
 ];
 
 /** 국가 탭에 보이는 순서. 지역 탭이 이 순서를 걸러 쓴다. */
-export const COUNTRY_ORDER: readonly CountryId[] = ["us", "kr", "jp", "cn", "ru", "ir", "il", "sa", "ae", "tr", "in", "uk", "fr", "de", "nato", "br", "ar", "ve", "co", "pk", "bd", "lk", "id", "vn", "ph", "th", "by", "kz", "uz", "az", "am", "ua", "pl", "ro", "cz", "hu", "sk", "bg", "ee", "lv", "lt", "rs", "it", "es", "pt", "gr", "fi", "se", "no", "dk", "is", "nl", "be", "ch", "at", "ie", "lu", "hr", "si", "md", "al", "ba", "mk", "me"];
+export const COUNTRY_ORDER: readonly CountryId[] = ["us", "kr", "jp", "cn", "tw", "ru", "ir", "il", "sa", "ae", "tr", "in", "uk", "fr", "de", "nato", "br", "ar", "ve", "co", "pk", "bd", "lk", "id", "vn", "ph", "th", "by", "kz", "uz", "az", "am", "ua", "pl", "ro", "cz", "hu", "sk", "bg", "ee", "lv", "lt", "rs", "it", "es", "pt", "gr", "fi", "se", "no", "dk", "is", "nl", "be", "ch", "at", "ie", "lu", "hr", "si", "md", "al", "ba", "mk", "me"];
 
 /** 화면과 보고서 매칭이 쓰는 전체 나라 목록(핵심 15개국 + 확장 16개국 + 유럽 33개국) */
 export const COUNTRIES: readonly CountryProfile[] = [
