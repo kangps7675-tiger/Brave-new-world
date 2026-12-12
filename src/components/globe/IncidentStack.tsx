@@ -365,10 +365,12 @@ function IncidentCard({
           {en ? "Open case file" : "케이스 파일 열기"}
         </a>
       ) : null}
-      <p className="text-micro tabular-nums text-[#5c4020]/80">
-        {item.lat.toFixed(3)}, {item.lng.toFixed(3)}
-        {en ? " · approximate location" : " · 위치는 근사치"}
-      </p>
+      {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
+        <p className="text-micro tabular-nums text-[#5c4020]/80">
+          {item.lat.toFixed(3)}, {item.lng.toFixed(3)}
+          {en ? " · approximate location" : " · 위치는 근사치"}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-1.5">
         {onOpenDossier ? (
           <button
