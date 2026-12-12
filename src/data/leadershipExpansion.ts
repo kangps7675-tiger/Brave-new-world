@@ -2054,7 +2054,7 @@ export const EXPANSION_LEADERS: readonly Leader[] = [
       reasonKo: "정권 출범에 따른 교체",
       reasonEn: "replaced when the new administration took office",
     },
-    summaryKo: "행정원(내각)을 이끈다. 총통이 임명한다.",
+    summaryKo: "줘룽타이(卓榮泰)는 행정원(내각)을 이끈다. 총통이 임명한다.",
     summaryEn: "Leads the Executive Yuan (the cabinet). Appointed by the president.",
     watch: { date: "2026-12-01", ko: "11월 지방선거 뒤 개각설이 나온다. 줘룽타이는 12월 1일 깊이 논의한 적이 없고 인사는 총통의 권한이라고 말했다.", en: "Reshuffle talk followed the November local elections. On 1 December Cho said there had been no in-depth discussion and that appointments are the president's prerogative." },
     aliases: ["줘룽타이", "卓榮泰", "Cho Jung-tai"],
