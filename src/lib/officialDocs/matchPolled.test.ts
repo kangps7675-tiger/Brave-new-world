@@ -248,3 +248,22 @@ describe("서 있는 규범 — 몇 해 전 조약·관보", () => {
     expect(polledDocsForFlash("Tanker attacked near the Strait of Hormuz", AT, [ancient])).toEqual([]);
   });
 });
+
+describe("polledDocsForFlash — 회담 속보", () => {
+  const flash = "US-China trade talks in Geneva: US and Chinese delegations agree to extend tariff truce, Taiwan also mentioned";
+  const mk = (id: string, issuerId: string) =>
+    doc({ id, issuerId, url: `https://${issuerId}.gov/${id}`, title: "Statement on US-China trade talks in Geneva and the tariff truce" });
+
+  it("마주 앉은 나라(미국·중국)의 문서만 붙고, 본문에서 한 번 스친 제3국 문서는 붙지 않는다", () => {
+    const ids = polledDocsForFlash(flash, AT, [mk("us1", "us"), mk("cn1", "cn"), mk("tw1", "tw"), mk("ru1", "ru")]).map((m) => m.doc.id);
+    expect(ids).toEqual(expect.arrayContaining(["us1", "cn1"]));
+    expect(ids).not.toContain("tw1");
+    expect(ids).not.toContain("ru1");
+  });
+
+  it("회담이 아닌 속보에는 이 제한을 걸지 않는다", () => {
+    const strike = "US strikes Chinese-flagged tanker near Taiwan";
+    const d = doc({ id: "tw2", issuerId: "tw", url: "https://tw.gov/2", title: "Statement on US strikes on Chinese-flagged tanker near Taiwan" });
+    expect(polledDocsForFlash(strike, AT, [d]).map((m) => m.doc.id)).toEqual(["tw2"]);
+  });
+});

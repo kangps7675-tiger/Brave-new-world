@@ -128,6 +128,20 @@ export function actorsOf(text: string): string[] {
   return Array.from(mark(text).actors);
 }
 
+/**
+ * 회담·협상 글에서 실제로 마주 앉은 나라. 글에서 읽힌 나라마다 언급 횟수를 세어, 가장 많이 나온 나라의 절반을 넘게 나온 나라만 남긴다.
+ * 본문에서 한 번 스친 제3국(미중 회담 기사에 곁들여 나온 대만 등)은 빠진다.
+ */
+export function participantsOf(text: string): string[] {
+  const counts = new Map<string, number>();
+  for (const [re, id] of ACTORS) {
+    const n = text.match(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))?.length ?? 0;
+    if (n > 0) counts.set(id, (counts.get(id) ?? 0) + n);
+  }
+  const max = Math.max(0, ...counts.values());
+  return [...counts].filter(([, n]) => n > max / 2).map(([id]) => id);
+}
+
 /** 글에서 읽힌 희귀 지명 태그(RARE의 id). 문서의 relatedTags와 맞대는 데 쓴다. */
 export function rareTagsOf(text: string): string[] {
   return Array.from(mark(text).rare);

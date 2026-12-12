@@ -1,6 +1,6 @@
 import { ACTOR_OF_ISSUER } from "@/lib/officialDocs/match";
 import { topicsOf } from "@/lib/officialDocs/federalRegister";
-import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
+import { actorsOf, participantsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import { activeRivalPairs, rivalPairOf } from "@/lib/officialDocs/rivals";
 import {
   eventFamilies,
@@ -172,10 +172,14 @@ export function polledDocsForFlash(
   const flashTopics = new Set(topicsOf(text, "").filter((t) => t !== "geopolitics"));
   // 속보에 서로 맞서는 두 나라가 함께 나오면, 그 두 나라의 문서는 상대 입장으로서 약간 느슨하게 받는다
   const rivalIssuers = new Set(activeRivalPairs(actors).flat());
+  // 회담·협상 속보는 마주 앉은 나라의 문서만 붙인다. 두 나라 이상이 읽힐 때만 적용하고, 읽히지 않는 나라(일본·인도 등)가 낸 문서는 이 경우 붙이지 않는다
+  const talkSides = eventFamilies(text).includes("talks") ? new Set(participantsOf(text)) : null;
+  const talksOnly = talkSides !== null && talkSides.size >= 2;
 
   const out: PolledDocMatch[] = [];
   for (const doc of docs) {
     if (opts.excludeUrls?.has(doc.url)) continue;
+    if (talksOnly && !talkSides.has(ACTOR_OF_ISSUER[doc.issuerId] ?? "")) continue;
     // 지역·주체가 다른 전선을 가리키는 문서는 낱말이 겹쳐도 붙이지 않는다
     if (regionMismatch(text, docTitleText(doc))) continue;
     const standing = isStandingDoc(doc);
