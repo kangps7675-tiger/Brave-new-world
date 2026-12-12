@@ -9,10 +9,12 @@ import {
   formatTimeDeltaMinutes,
   freezeAirRaidEvidence,
   freezeFirmsEvidence,
+  freezeViinaEvidence,
   newEvidenceId,
   resolveAirRaidQueryFromIncident,
   resolveAisQueryFromIncident,
   resolveFirmsQueryFromIncident,
+  resolveViinaQueryFromIncident,
 } from "@/lib/caseFile/serverFreeze";
 import {
   freezeAdsbEvidence,
@@ -31,6 +33,7 @@ import {
   getCaseFile,
 } from "@/lib/caseFile/store";
 import { emptyIncident } from "@/lib/caseFile/types";
+import { loadUkraineGridShards } from "@/lib/ukraineEvents/store";
 import type { EvidenceRole, EvidenceStrength } from "@/lib/caseFile/types";
 import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
 
@@ -45,6 +48,7 @@ const EVIDENCE_SOURCES = [
   "satellite",
   "control-zone",
   "facility",
+  "viina",
 ] as const;
 
 type EvidenceBody = {
@@ -53,6 +57,7 @@ type EvidenceBody = {
   source: (typeof EVIDENCE_SOURCES)[number];
   adsb?: { radiusKm?: number; windowHours?: number; pickHex?: string };
   facility?: { radiusKm?: number; category?: FacilityCategory };
+  viina?: { radiusKm?: number };
   role?: EvidenceRole;
   shows?: string;
   limits?: string;
@@ -348,6 +353,34 @@ export async function POST(
         count: frozen.facilities.length,
         facilities: frozen.facilities.slice(0, 10),
         resultHash: frozen.payload.resultHash,
+      };
+    } else if (body.source === "viina") {
+      const query = resolveViinaQueryFromIncident(incident, {
+        radiusKm: isFiniteNumber(body.viina?.radiusKm) ? body.viina!.radiusKm! : 10,
+      });
+      if ("error" in query) {
+        return NextResponse.json({ error: query.error }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      const frozen = await freezeViinaEvidence(query, (months) =>
+        loadUkraineGridShards(months, { log: (m) => console.warn(`[viina-evidence] ${m}`) }),
+      );
+      if ("error" in frozen) {
+        return NextResponse.json({ error: frozen.error }, { status: 503, headers: NO_STORE_HEADERS });
+      }
+      link = buildProvenEvidenceLink({
+        claimKind: claim.kind,
+        role: frozen.nearby.events === 0 ? "context" : role,
+        sourceKey: "viina",
+        payload: frozen.payload,
+        shows: body.shows?.trim() || frozen.shows,
+        limits: body.limits?.trim() || frozen.limits,
+        requestedStrength: body.requestedStrength,
+      });
+      freezeMeta = {
+        events: frozen.nearby.events,
+        nearestKm: frozen.nearby.nearestKm,
+        resultHash: frozen.payload.resultHash,
+        query: frozen.payload.query,
       };
     } else if (body.source === "firms") {
       const radiusKm = isFiniteNumber(body.firms?.radiusKm)

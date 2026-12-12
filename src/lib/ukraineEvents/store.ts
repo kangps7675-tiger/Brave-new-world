@@ -1,4 +1,5 @@
 import { readR2Object, r2RestConfig } from "@/lib/officialDocs/r2Object";
+import { gridShardKey, parseGridShard, type GridShard } from "./grid";
 import {
   parseUkraineEventSummary,
   UKRAINE_EVENT_SUMMARY_KEY,
@@ -56,4 +57,28 @@ export async function loadUkraineEventSummary(
     options.log?.("ukraine events: summary.json is not valid JSON");
     return null;
   }
+}
+
+/** 월별 격자 파일들. 없는 달(아직 안 올라왔거나 데이터가 없는 달)은 건너뛰고, 하나라도 못 읽으면 failed에 적는다 */
+export async function loadUkraineGridShards(
+  months: readonly string[],
+  options: { bucket?: R2BucketLike; log?: (message: string) => void } = {},
+): Promise<{ shards: GridShard[]; missing: string[] }> {
+  const shards: GridShard[] = [];
+  const missing: string[] = [];
+  for (const month of months) {
+    const bytes = await bytesOf(gridShardKey(month), options.bucket, options.log);
+    if (!bytes) {
+      missing.push(month);
+      continue;
+    }
+    try {
+      const shard = parseGridShard(JSON.parse(new TextDecoder().decode(bytes)));
+      if (shard) shards.push(shard);
+      else missing.push(month);
+    } catch {
+      missing.push(month);
+    }
+  }
+  return { shards, missing };
 }

@@ -4,12 +4,18 @@ name: VIINA Ukraine event maps
 # 숫자 요약을 만들어 R2(conflict-view-data)에 올린다.
 #   viina/ukraine-events/{all,week,day}.png   웹 보고서와 메일이 /api/ukraine-event-maps/* 로 보여 준다
 #   viina/ukraine-events/summary.json         공개 주소 없음. 서버가 보고서 문장을 쓸 때만 읽는다
+#   viina/ukraine-events/grid/YYYY-MM.json    공개 주소 없음. 조사 파일이 사건 지점 근처 사건을 셀 때 서버만 읽는다
 # 정책: src/lib/licensing/viinaPolicy.ts (ODbL 제작물만 내보낸다, 사건 목록 원본은 올리지 않는다)
 # 메일 크론(22:30 UTC)보다 앞서 끝나도록 19:30 UTC에 돈다.
 on:
   schedule:
     - cron: "30 19 * * *"
   workflow_dispatch:
+    inputs:
+      backfill:
+        description: "월별 사건 격자 파일을 전부 올린다(처음 한 번). 끄면 최근 3개월만 올린다"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -86,5 +92,13 @@ jobs:
         run: |
           for name in all week day; do
             npx wrangler r2 object put "$R2_BUCKET/$R2_PREFIX/$name.png" --file "out/viina/$name.png" --content-type image/png --remote
+          done
+          if [ "${{ inputs.backfill }}" = "true" ]; then
+            files=$(ls out/viina/grid/*.json)
+          else
+            files=$(ls out/viina/grid/*.json | tail -n 3)
+          fi
+          for f in $files; do
+            npx wrangler r2 object put "$R2_BUCKET/$R2_PREFIX/grid/$(basename "$f")" --file "$f" --content-type application/json --remote
           done
           npx wrangler r2 object put "$R2_BUCKET/$R2_PREFIX/summary.json" --file out/viina/summary.json --content-type application/json --remote

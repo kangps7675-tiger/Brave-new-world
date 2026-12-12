@@ -269,6 +269,10 @@ export function ukraineEventText(summary: UkraineEventSummary, lang: "ko" | "en"
 const UKRAINE_BOX = { latMin: 44, latMax: 52.6, lngMin: 22, lngMax: 41 };
 const UKRAINE_WORDS = /우크라이나|ukrain|키이우|키예프|kyiv|kiev|하르키우|kharkiv|도네츠크|donetsk|자포리자|zaporizh|헤르손|kherson|오데사|odesa|odessa|크림|crimea/i;
 
+export function isInUkraineBox(lat: number, lng: number): boolean {
+  return lat >= UKRAINE_BOX.latMin && lat <= UKRAINE_BOX.latMax && lng >= UKRAINE_BOX.lngMin && lng <= UKRAINE_BOX.lngMax;
+}
+
 export function isUkraineCase(args: { lat?: number | null; lng?: number | null; text: string }): boolean {
   const { lat, lng } = args;
   if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;

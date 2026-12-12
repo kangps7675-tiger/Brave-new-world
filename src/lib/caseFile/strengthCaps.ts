@@ -110,6 +110,18 @@ const CAPS: Record<EvidenceSourceKind, CapRow> = {
     means: "medium",
     actor: null,
   },
+  /**
+   * VIINA — 기사를 기계로 분류한 사건 자료. 근거가 되는 기사와 같은 보도를 다시 센 것일 수 있어서
+   * 어느 주장에도 약 이상으로 올리지 않는다(LiveUA와 같은 칸). 주체는 판단하지 않는다.
+   */
+  viina: {
+    place: "weak",
+    time: "weak",
+    occurrence: "weak",
+    damage: "weak",
+    means: "weak",
+    actor: null,
+  },
   liveua: {
     place: "weak",
     time: "weak",

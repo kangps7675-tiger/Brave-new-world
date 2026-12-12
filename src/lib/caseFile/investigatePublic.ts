@@ -1,6 +1,7 @@
 /**
  * 일반 유저 공개 조사 — 초안 추출 후 사건 파일 저장.
- * 센서 근거는 붙이지 않음 (편집자 관측 탭 전용).
+ * 열점·공습·위성 같은 센서 근거는 붙이지 않음 (편집자 관측 탭 전용).
+ * 예외로 우크라이나 사건은 VIINA 사건 보도를 약한 근거로 자동으로 붙인다(autoViina.ts).
  */
 
 import type { AppDb } from "@/db/client";
@@ -8,7 +9,9 @@ import {
   buildCaseDraft,
   draftToCaseFileInput,
 } from "@/lib/caseFile/buildDraft";
-import { createCaseFile } from "@/lib/caseFile/store";
+import { buildAutoViinaEvidence } from "@/lib/caseFile/autoViina";
+import { applyCaseRevision, createCaseFile } from "@/lib/caseFile/store";
+import { loadUkraineGridShards } from "@/lib/ukraineEvents/store";
 import { explainCaseVerdict } from "@/lib/caseFile/verdict";
 import type { CaseFile } from "@/lib/caseFile/types";
 import type { VerdictExplanation } from "@/lib/caseFile/verdict";
@@ -94,7 +97,29 @@ export async function runPublicInvestigate(
     "자동 초안입니다. 열점·공습·위성 같은 지도 근거는 아직 붙지 않았습니다.",
   );
 
-  const { caseFile } = await createCaseFile(db, draftToCaseFileInput(draft));
+  const created = await createCaseFile(db, draftToCaseFileInput(draft));
+  let caseFile = created.caseFile;
+
+  const viina = await buildAutoViinaEvidence(caseFile, (months) =>
+    loadUkraineGridShards(months, { log: (m) => console.warn(`[viina-evidence] ${m}`) }),
+  );
+  if (viina.attached) {
+    try {
+      const revised = await applyCaseRevision(db, caseFile.id, {
+        expectedRev: caseFile.rev,
+        op: "add_evidence",
+        nextCase: viina.nextCase,
+        reason: "auto attach viina evidence",
+      });
+      caseFile = revised.caseFile;
+      notes.push(viina.note);
+    } catch {
+      notes.push("VIINA 사건 자료를 저장하다가 문제가 생겨 붙이지 않았습니다.");
+    }
+  } else if (viina.note) {
+    notes.push(viina.note);
+  }
+
   const explanation = explainCaseVerdict(caseFile);
   return { caseFile, explanation, notes };
 }
