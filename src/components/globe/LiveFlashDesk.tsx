@@ -748,7 +748,10 @@ export function LiveFlashDesk({
                             <Link
                               key={hit.leader.id}
                               href={leaderPanelHref(hit.leader.id)}
-                              title={en ? hit.leader.titleEn : hit.leader.titleKo}
+                              // 같은 탭으로 가면 지구본이 닫히고 새로고침처럼 보인다 — 새 탭에서 연다
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`${en ? hit.leader.titleEn : hit.leader.titleKo} · ${en ? "opens in a new tab" : "새 탭에서 열기"}`}
                               className="border px-1 font-sans text-micro font-bold leading-[1.4] transition-colors hover:border-[#8E2A20]"
                               style={{ borderColor: "#C08A80", color: ALERT_INK, background: "#F7EDE9" }}
                             >
