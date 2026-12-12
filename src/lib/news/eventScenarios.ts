@@ -128,6 +128,38 @@ export function actorsOf(text: string): string[] {
   return Array.from(mark(text).actors);
 }
 
+/**
+ * 회담 당사국을 읽을 때만 더하는 나라. 속보 연결(`ACTORS`)에는 쓰지 않아 다른 매칭이 달라지지 않는다.
+ * id는 문서 발행처(issuer) 쪽 대응 표(matchPolled의 TALK_ACTOR_OF_ISSUER)와 맞춘다.
+ */
+const TALK_ACTORS: Array<[RegExp, string]> = [
+  [/\bjapan(?:ese)?\b|\btokyo\b|일본|도쿄/i, "japan"],
+  [/\bindia\b|\bnew delhi\b|인도(?!네시아|양|적|주의)|뉴델리/i, "india"],
+  [/\bunited kingdom\b|\bbritain\b|\bbritish\b|\buk\b|영국/i, "uk"],
+  [/\bgerman(?:y|s)?\b|\bberlin\b|독일|베를린/i, "germany"],
+  [/\beuropean union\b|\beu\b|유럽연합|브뤼셀/i, "eu"],
+  [/\bturkey\b|\bturkish\b|t[üu]rkiye|\bankara\b|튀르키예|터키|앙카라/i, "turkey"],
+  [/\begypt(?:ian)?\b|\bcairo\b|이집트|카이로/i, "egypt"],
+  [/\bunited nations\b|유엔|국제연합/i, "un"],
+  [/\bpakistan(?:i|is)?\b|\bislamabad\b|파키스탄|이슬라마바드/i, "pakistan"],
+  [/\bfrance\b|\bfrench\b|\bparis\b|프랑스|파리/i, "france"],
+  [/\bsaudi\b|\briyadh\b|사우디|리야드/i, "saudi"],
+];
+
+/**
+ * 회담·협상 글에서 실제로 마주 앉은 나라. 글에서 읽힌 나라마다 언급 횟수를 세어, 가장 많이 나온 나라의 절반을 넘게 나온 나라만 남긴다.
+ * 본문에서 한 번 스친 제3국(미중 회담 기사에 곁들여 나온 대만 등)은 빠진다. 다자 회담에서 언급이 고르게 나온 나라는 모두 남는다.
+ */
+export function participantsOf(text: string): string[] {
+  const counts = new Map<string, number>();
+  for (const [re, id] of [...ACTORS, ...TALK_ACTORS]) {
+    const n = text.match(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))?.length ?? 0;
+    if (n > 0) counts.set(id, (counts.get(id) ?? 0) + n);
+  }
+  const max = Math.max(0, ...counts.values());
+  return [...counts].filter(([, n]) => n > max / 2).map(([id]) => id);
+}
+
 /** 글에서 읽힌 희귀 지명 태그(RARE의 id). 문서의 relatedTags와 맞대는 데 쓴다. */
 export function rareTagsOf(text: string): string[] {
   return Array.from(mark(text).rare);
