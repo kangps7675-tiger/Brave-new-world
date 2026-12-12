@@ -4,6 +4,8 @@ import {
   type DeepReportCategoryId,
 } from "../deepReportCategories";
 import { EMAIL_CSS, a, mailBytes, MAIL_BYTES_MAX } from "../emailTheme";
+import { ukraineEventMailBlock } from "../ukraineEvents/mailBlock";
+import type { UkraineEventSummary } from "../ukraineEvents/summary";
 import { esc } from "../emailLinkCard";
 import type { NewsStreamItem } from "../news/types";
 import type { PolledDoc } from "../officialDocs/matchPolled";
@@ -249,6 +251,11 @@ export type DeepReportMailInput = {
    * 없으면 규칙 문장 조립으로 만든다.
    */
   narrative?: DeepNarrative;
+  /**
+   * 우크라이나 사건 지도·숫자(VIINA). 전장·분쟁 분야 보고서에만 붙는다.
+   * 주지 않으면 지도 없이 나간다 — 데이터가 없는 날 보고서를 막지 않는다.
+   */
+  ukraineEvents?: UkraineEventSummary | null;
 };
 
 export type DeepReportMail = {
@@ -342,6 +349,11 @@ function renderWith(
       ? `${label} · ${narrative.summary.slice(0, 80)}`
       : `${label}: ${narrative.summary.slice(0, 80)}`;
 
+  const ukraineBlock =
+    input.category === "battlefield" && input.ukraineEvents
+      ? ukraineEventMailBlock(input.ukraineEvents, { lang: input.lang, publicBase: base })
+      : null;
+
   const sectionHtml = narrative.sections
     .map(
       (section) =>
@@ -381,6 +393,7 @@ function renderWith(
       : "") +
     `<h2 ${a("h2")}>${esc(narrative.summaryHeading)}</h2>` +
     `<p ${a("mailLead")}>${esc(narrative.summary)}</p>` +
+    (ukraineBlock?.html ?? "") +
     sectionHtml +
     `<h2 ${a("h2")}>${esc(narrative.sourcesHeading)}</h2>` +
     sourceHtml +
@@ -403,6 +416,7 @@ function renderWith(
     narrative.summaryHeading,
     narrative.summary,
     "",
+    ...(ukraineBlock ? [ukraineBlock.text] : []),
     ...narrative.sections.flatMap((section) => [section.heading, ...section.paragraphs, ""]),
     narrative.sourcesHeading,
     ...(narrative.sources.length

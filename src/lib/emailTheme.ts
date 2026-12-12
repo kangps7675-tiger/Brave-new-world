@@ -152,6 +152,7 @@ export const S = {
   srcRow: css({ margin: "0 0 6px", "font-size": "13px", "line-height": "1.45" }),
   srcLink: css({ color: C.ink, "text-decoration": "underline", "text-decoration-color": C.line, "text-underline-offset": "2px" }),
   srcMeta: css({ color: C.mute, "font-size": "11px", "letter-spacing": ".02em" }),
+  mapImg: css({ display: "block", width: "100%", "max-width": "100%", height: "auto", border: "1px solid #e3dccb", margin: "6px 0 2px" }),
   docAlt: css({ margin: "2px 0 8px", "font-size": "11px" }),
   docAltLink: css({ color: C.mute, "font-size": "10.5px", "letter-spacing": ".02em" }),
   foot: css({ color: C.mute, "font-size": "11.5px", "line-height": "1.6", "border-top": `1px solid ${C.line}`, "padding-top": "8px", margin: "16px 0 0" }),

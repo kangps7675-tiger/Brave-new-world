@@ -12,6 +12,8 @@ import {
 } from "./deepReportMail";
 import { memoryDeepDraftStore } from "./deepReportDraftCache";
 import { buildDeepNarrative, narrativeHeadings, type DeepNarrative } from "./deepReportNarrative";
+import { parseUkraineEventSummary } from "@/lib/ukraineEvents/summary";
+import { SUMMARY_FIXTURE } from "@/lib/ukraineEvents/fixture";
 
 /**
  * 심층 보고서 한 통 — 실제로 받아 온 소식·문서만 엮는지, 없으면 없다고 적는지, 분야가 섞이지 않는지 본다.
@@ -308,5 +310,40 @@ describe("심층 보고서 메일", () => {
     expect(narrativeFrom).toBe("rules");
     expect(mail.html).toContain("1. 무슨 일이 있었나");
     expect(mail.text).toContain("자동 해설은 넣지 않았습니다");
+  });
+});
+
+describe("우크라이나 사건 지도 (전장·분쟁 분야)", () => {
+  const ukraineEvents = parseUkraineEventSummary(SUMMARY_FIXTURE);
+
+  it("전장·분쟁 분야 메일에는 지도 세 장과 숫자 문단, 출처 표기가 들어간다", () => {
+    const mail = buildDeepReportMail({ ...base, category: "battlefield", lang: "ko", news: [news()], docs: [doc()], ukraineEvents });
+    expect(mail.html).toContain("https://cv.test/api/ukraine-event-maps/day.png");
+    expect(mail.html).toContain("https://cv.test/api/ukraine-event-maps/week.png");
+    expect(mail.html).toContain("https://cv.test/api/ukraine-event-maps/all.png");
+    expect(mail.html).toContain("사건 48건이 보도됐고");
+    expect(mail.html).toContain("Open Database License");
+    expect(mail.text).toContain("https://cv.test/api/ukraine-event-maps/week.png");
+    // 하루 → 7일 → 누적 순서로 쌓는다
+    expect(mail.html.indexOf("day.png")).toBeLessThan(mail.html.indexOf("week.png"));
+    expect(mail.html.indexOf("week.png")).toBeLessThan(mail.html.indexOf("all.png"));
+  });
+
+  it("다른 분야 메일에는 요약을 줘도 지도를 넣지 않는다", () => {
+    const mail = buildDeepReportMail({ ...base, category: "nuclear", lang: "ko", news: [news()], docs: [doc()], ukraineEvents });
+    expect(mail.html).not.toContain("ukraine-event-maps");
+    expect(mail.text).not.toContain("ukraine-event-maps");
+  });
+
+  it("요약을 읽지 못한 날에는 지도 없이 나가고 보고서는 막히지 않는다", () => {
+    const mail = buildDeepReportMail({ ...base, category: "battlefield", lang: "ko", news: [news()], docs: [doc()], ukraineEvents: null });
+    expect(mail.html).not.toContain("ukraine-event-maps");
+    expect(mail.subject).toBeTruthy();
+  });
+
+  it("영어 메일은 영어 문단을 쓴다", () => {
+    const mail = buildDeepReportMail({ ...base, category: "battlefield", lang: "en", news: [news()], docs: [doc()], ukraineEvents });
+    expect(mail.html).toContain("Event maps (VIINA)");
+    expect(mail.html).toContain("events were reported in Ukraine");
   });
 });

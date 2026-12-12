@@ -1,0 +1,90 @@
+name: VIINA Ukraine event maps
+
+# 하루 한 번 VIINA 사건 데이터(event_1pd)로 우크라이나 사건 지도 3장(누적·최근 7일·최근 하루)과
+# 숫자 요약을 만들어 R2(conflict-view-data)에 올린다.
+#   viina/ukraine-events/{all,week,day}.png   웹 보고서와 메일이 /api/ukraine-event-maps/* 로 보여 준다
+#   viina/ukraine-events/summary.json         공개 주소 없음. 서버가 보고서 문장을 쓸 때만 읽는다
+# 정책: src/lib/licensing/viinaPolicy.ts (ODbL 제작물만 내보낸다, 사건 목록 원본은 올리지 않는다)
+# 메일 크론(22:30 UTC)보다 앞서 끝나도록 19:30 UTC에 돈다.
+on:
+  schedule:
+    - cron: "30 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viina-ukraine-maps
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: conflict-view-data
+      R2_PREFIX: viina/ukraine-events
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 올릴 준비 확인
+        id: gate
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error title=Cloudflare 시크릿 없음::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID 를 등록한 뒤 다시 실행하세요."
+              exit 1
+            fi
+            echo "::notice title=건너뜀::Cloudflare 시크릿이 없어 지도를 만들지 않았습니다."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: 글꼴과 파이썬 패키지
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y fonts-noto-cjk
+          python3 -m pip install --quiet matplotlib numpy
+
+      # 사건 파일(event_1pd)과 우크라이나 지도 바탕(gn_UA_tess)만 받는다. 전체 저장소는 800MB가 넘는다.
+      - name: VIINA 받기
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          git clone --depth 1 --filter=blob:none --no-checkout https://github.com/zhukovyuri/VIINA.git viina
+          cd viina
+          git sparse-checkout init --no-cone
+          git sparse-checkout set '/Data/event_1pd_latest_*.zip' '/Data/gn_UA_tess.geojson'
+          git checkout
+          git lfs install --local
+          git lfs pull --include='Data/event_1pd_latest_*.zip,Data/gn_UA_tess.geojson'
+          ls -la Data
+
+      - name: 지도와 요약 만들기
+        if: steps.gate.outputs.skip != 'true'
+        run: python3 scripts/viina-events/build_ukraine_event_maps.py --data viina/Data --out out/viina
+
+      - name: Node 준비
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: 의존성 설치
+        if: steps.gate.outputs.skip != 'true'
+        run: npm ci --no-fund --no-audit
+
+      # 그림을 먼저 올리고 요약을 마지막에 올린다. 요약이 새 값이면 그림도 새 값이다.
+      - name: R2에 올리기
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          for name in all week day; do
+            npx wrangler r2 object put "$R2_BUCKET/$R2_PREFIX/$name.png" --file "out/viina/$name.png" --content-type image/png --remote
+          done
+          npx wrangler r2 object put "$R2_BUCKET/$R2_PREFIX/summary.json" --file out/viina/summary.json --content-type application/json --remote

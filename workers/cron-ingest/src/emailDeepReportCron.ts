@@ -9,6 +9,7 @@ import type { DispatchDb } from "../../../src/lib/insight/dailyBriefingDispatch"
 import { createAnthropicNarrativeWriter } from "../../../src/lib/insight/deepReportAiNarrative";
 import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
 import { normalizeDeepCategories, type DeepReportCategoryId } from "../../../src/lib/deepReportCategories";
+import { loadUkraineEventSummary, type R2BucketLike } from "../../../src/lib/ukraineEvents/store";
 
 /**
  * 요일별 정기 심층 보고서 크론 — 워커의 D1·Resend를 `runWeeklyDeepReports`의 순서에 끼워 넣는다.
@@ -74,6 +75,12 @@ export async function runDeepReportCron(
       ? createAnthropicNarrativeWriter({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL })
       : undefined,
     draftStore: d1DeepDraftStore(db, (message) => console.warn(`[deep-report] ${message}`)),
+    // 전장·분쟁 분야 날에만 읽는다. 지도와 요약은 GitHub Actions가 하루 한 번 R2에 올린다
+    loadUkraineEvents: () =>
+      loadUkraineEventSummary({
+        bucket: (env as unknown as { DATA_BUCKET?: R2BucketLike }).DATA_BUCKET,
+        log: (message) => console.warn(`[deep-report] ${message}`),
+      }),
     send: (mail) =>
       sendMail(env, {
         to: mail.to,

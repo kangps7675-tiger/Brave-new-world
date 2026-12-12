@@ -1,5 +1,6 @@
 "use client";
 
+import { UkraineEventMaps } from "@/components/deepReport/UkraineEventMaps";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
 import { MobileIssueDossier } from "@/components/mobile/MobileIssueDossier";
@@ -641,6 +642,10 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                 <EmptyLine text={en ? "No material for this part yet." : "이 장에 실을 자료가 아직 없습니다."} />
               )}
             </section>
+
+            {built?.sheet.regionId === "ukraine" ? (
+              <UkraineEventMaps en={en} tone={{ ink: INK, muted: MUTED, faint: FAINT, rule: RULE }} />
+            ) : null}
 
             {body
               ? body.sections.map((section, index) => {
