@@ -71,4 +71,11 @@ describe("랜딩 소개 문구", () => {
     expect(ko.faq).toHaveLength(4);
     expect(ko.trustTitle1).toContain("비밀 자료는 없습니다");
   });
+
+  it("상단 메뉴에 설문조사 링크 문구가 있고, 구글 폼 주소는 https 다", async () => {
+    expect(landingCopy("ko").navSurvey).toBe("설문조사");
+    expect(landingCopy("en").navSurvey).toBe("Survey");
+    const { SURVEY_URL } = await import("@/lib/survey");
+    expect(SURVEY_URL).toMatch(/^https:\/\/docs\.google\.com\/forms\/d\/e\/[\w-]+\/viewform$/);
+  });
 });
