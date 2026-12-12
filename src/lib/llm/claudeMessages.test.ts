@@ -146,7 +146,10 @@ describe("callClaudeMessages", () => {
   });
 
   it("키가 틀려 401 이면 실패로 돌려준다", async () => {
-    const Anthropic = (await import("@anthropic-ai/sdk")).default;
+    // vi.mock 이 갈아 끼운 가짜 SDK — 실제 클래스 시그니처와 다르므로 모양을 맞춰 캐스팅한다
+    const Anthropic = (await import("@anthropic-ai/sdk")).default as unknown as {
+      APIError: new (status: number, message: string) => Error;
+    };
     create.mockRejectedValue(new Anthropic.APIError(401, "invalid x-api-key"));
     const result = await callClaudeMessages({
       apiKey: "sk-ant-bad",

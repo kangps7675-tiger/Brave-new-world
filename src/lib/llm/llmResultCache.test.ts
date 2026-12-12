@@ -30,7 +30,6 @@ function fakeStore(rows = new Map<string, LlmCacheRow>()) {
 describe("LLM 결과 캐시 (D1)", () => {
   const before = {
     flag: process.env.LLM_RESULT_CACHE_D1,
-    nodeEnv: process.env.NODE_ENV,
   };
 
   beforeEach(() => {
@@ -43,7 +42,8 @@ describe("LLM 결과 캐시 (D1)", () => {
     resetLlmResultCacheForTests();
     if (before.flag === undefined) delete process.env.LLM_RESULT_CACHE_D1;
     else process.env.LLM_RESULT_CACHE_D1 = before.flag;
-    process.env.NODE_ENV = before.nodeEnv;
+    // NODE_ENV 는 읽기 전용이라 vi.stubEnv 로 바꾸고 여기서 되돌린다
+    vi.unstubAllEnvs();
   });
 
   it("저장한 값을 그대로 돌려준다", async () => {
@@ -99,7 +99,7 @@ describe("LLM 결과 캐시 (D1)", () => {
   });
 
   it("D1 이 꺼져 있으면 읽지도 쓰지도 않는다", async () => {
-    process.env.NODE_ENV = "test";
+    vi.stubEnv("NODE_ENV", "test");
     process.env.LLM_RESULT_CACHE_D1 = "off";
     expect(isLlmResultCacheEnabled()).toBe(false);
     expect(await readLlmCache("dossier-claims", "ko|off")).toBeNull();
@@ -107,11 +107,11 @@ describe("LLM 결과 캐시 (D1)", () => {
   });
 
   it("환경 게이트 — 프로덕션이면 켜고, 테스트에서는 강제하지 않으면 꺼진다", () => {
-    process.env.NODE_ENV = "production";
+    vi.stubEnv("NODE_ENV", "production");
     delete process.env.LLM_RESULT_CACHE_D1;
     expect(isLlmResultCacheEnabled()).toBe(true);
 
-    process.env.NODE_ENV = "test";
+    vi.stubEnv("NODE_ENV", "test");
     delete process.env.LLM_RESULT_CACHE_D1;
     expect(isLlmResultCacheEnabled()).toBe(false);
 

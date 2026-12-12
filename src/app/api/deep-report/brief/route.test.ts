@@ -21,9 +21,9 @@ vi.mock("@/lib/llm/anthropicEnv", () => ({
 }));
 
 const claude = { ok: true as boolean, text: "", status: 200, model: "test-model" };
-const claudeCall = vi.fn(async () => claude);
+const claudeCall = vi.fn<(options: unknown) => Promise<typeof claude>>(async () => claude);
 vi.mock("@/lib/llm/claudeMessages", () => ({
-  callClaudeMessages: (...args: unknown[]) => claudeCall(...args),
+  callClaudeMessages: (options: unknown) => claudeCall(options),
 }));
 
 /** D1 캐시 — 기본은 비어 있고, 필요한 테스트가 값을 넣는다 */
