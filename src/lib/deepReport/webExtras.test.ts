@@ -53,6 +53,22 @@ describe("사진 — 막힌 호스트는 싣지 않는다", () => {
     expect(photoUrlAllowed("https://www.reuters.com/a.jpg")).toBe(true);
     expect(photoUrlAllowed("data:image/png;base64,aaa")).toBe(false);
     expect(photoUrlAllowed("not a url")).toBe(false);
+    expect(photoUrlAllowed("https://www.reuters.com/logo.svg")).toBe(false);
+  });
+
+  it("로고·기본 배너·워터마크 스톡 미리보기는 사진이 아니다", () => {
+    for (const url of [
+      "https://www.reuters.com/assets/logo.png",
+      "https://cdn.example.org/og-default.jpg",
+      "https://cdn.example.org/static/banner.svg",
+      "https://media.gettyimages.com/id/123/photo/odesa.jpg?s=612x612",
+      "https://image.shutterstock.com/image-photo/odesa-260nw-1234.jpg",
+      "https://cdn.example.org/odesa.jpg?watermark=1",
+      "https://cdn.example.org/preview-wm/odesa.jpg",
+      "https://placehold.co/1200x630.png",
+    ]) {
+      expect(photoUrlAllowed(url), url).toBe(false);
+    }
   });
 
   it("판정에 쓴 기사 주소로 RSS 사진을 찾고, 중복·빈 사진은 뺀다", () => {
@@ -76,6 +92,36 @@ describe("사진 — 막힌 호스트는 싣지 않는다", () => {
 
   it("사진이 없으면 빈 배열 — 빈 자리를 지어내지 않는다", () => {
     expect(rssPhotosFor(["https://example.org/x"], [], 3)).toEqual([]);
+  });
+
+  it("판정 기사 중 사안과 다른 기사의 사진은 뺀다", () => {
+    const pool = [
+      news({
+        id: "a",
+        link: "https://example.org/a",
+        title: "Houthi missile hits container ship in the Red Sea",
+        imageUrl: "https://cdn.example.org/a.jpg",
+      }),
+      news({
+        id: "b",
+        link: "https://example.org/b",
+        title: "Odesa grain export terminal reopens after drone raid",
+        imageUrl: "https://cdn.example.org/b.jpg",
+      }),
+      news({
+        id: "c",
+        link: "https://example.org/c",
+        title: "Houthi missile hits container ship in the Red Sea",
+        imageUrl: "https://cdn.example.org/logo.png",
+      }),
+    ];
+    const photos = rssPhotosFor(
+      ["https://example.org/a", "https://example.org/b", "https://example.org/c"],
+      pool,
+      3,
+      { text: "Houthi missile hit container ship in the Red Sea off Hodeidah" },
+    );
+    expect(photos.map((p) => p.url)).toEqual(["https://cdn.example.org/a.jpg"]);
   });
 });
 

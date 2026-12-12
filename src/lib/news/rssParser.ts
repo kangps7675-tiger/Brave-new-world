@@ -1,4 +1,5 @@
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
+import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
 export type RawRssItem = {
   title: string;
   link: string;
@@ -62,23 +63,44 @@ function truncateSummary(text: string, max = RSS_BODY_SNIPPET_MAX): string {
 
 function isImageUrl(url: string): boolean {
   if (!url) return false;
-  if (/^https?:\/\//i.test(url)) return true;
-  return /\.(jpg|jpeg|png|webp|gif|avif)(\?|$)/i.test(url);
+  if (!/^https?:\/\//i.test(url) && !url.startsWith("//")) return false;
+  return true;
+}
+
+/**
+ * 피드가 준 이미지 주소 하나 — 사진으로 쓸 만한 것만 남긴다.
+ * enclosure에 로고를 넣는 피드, description 첫 `<img>`가 언론사 아이콘인 피드가 흔하다.
+ * 걸러 두지 않으면 그 로고가 기사 사진으로 카드에 올라간다(`@/lib/news/imageUrl`).
+ */
+function photoCandidate(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  const absolute = trimmed.startsWith("//") ? `https:${trimmed}` : trimmed;
+  return isPlausibleArticleImageUrl(absolute) ? absolute : undefined;
 }
 
 function extractImageUrl(block: string, description: string): string | undefined {
   const enclosure = block.match(/<enclosure[^>]+url=["']([^"']+)["'][^>]*>/i);
-  if (enclosure && isImageUrl(enclosure[1])) return enclosure[1];
+  if (enclosure && isImageUrl(enclosure[1])) {
+    const ok = photoCandidate(enclosure[1]);
+    if (ok) return ok;
+  }
 
   const media =
     block.match(/<media:(?:content|thumbnail)[^>]+url=["']([^"']+)["'][^>]*>/i) ||
     block.match(/<media:(?:content|thumbnail)[^>]+url=["']([^"']+)["']/i);
-  if (media && isImageUrl(media[1])) return media[1];
+  if (media && isImageUrl(media[1])) {
+    const ok = photoCandidate(media[1]);
+    if (ok) return ok;
+  }
 
   const contentEncoded = tagContent(block, "content:encoded") || tagContent(block, "content");
   const imgSource = description || contentEncoded;
-  const img = imgSource.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (img && isImageUrl(img[1])) return img[1];
+  for (const match of imgSource.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) {
+    const ok = photoCandidate(match[1]);
+    if (ok) return ok;
+  }
 
   return undefined;
 }

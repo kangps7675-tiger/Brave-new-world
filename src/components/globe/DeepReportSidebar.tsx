@@ -29,6 +29,7 @@ import { useTrendPayload } from "@/hooks/useTrendPayload";
 import { useWebBrief } from "@/hooks/useWebBrief";
 import { briefInputFromSheet } from "@/lib/deepReport/briefInput";
 import { flashVerdictFor, type FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
+import { flashMatchText } from "@/lib/news/matchText";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { bundleForDoc } from "@/lib/officialDocs/bundle";
@@ -277,8 +278,11 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
 
   const photos: RssPhoto[] = useMemo(() => {
     if (!built?.verdict) return [];
-    return rssPhotosFor(built.verdict.articles.map((row) => row.url), newsPool, 3);
-  }, [built, newsPool]);
+    // 판정 기사 목록은 교차 확인 때문에 넓게 잡힌다 — 사진은 사안과 핵심어가 맞는 기사만
+    const item = cases.find((c) => c.item.id === anchor?.id)?.item;
+    const subject = item ? flashMatchText(item) : `${built.sheet.title} ${built.sheet.lead}`;
+    return rssPhotosFor(built.verdict.articles.map((row) => row.url), newsPool, 3, { text: subject });
+  }, [built, newsPool, cases, anchor]);
 
   const trendTarget: TrendTarget | null = useMemo(() => {
     if (!built?.verdict) return null;
