@@ -3,6 +3,7 @@
  */
 
 import { resolveCrinkPlace } from "@/data/crinkPlaceGazetteer";
+import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
 import { hubThumbFallbacks } from "@/lib/news/hubThumbResolver";
 
 export type LampThumbTheme =
@@ -130,7 +131,11 @@ export function resolveLampThumbTheme(input: {
 /**
  * 기사에 붙은 미디어 URL (RSS enclosure · og:image · twitter:image).
  * 위성·그라데이션 폴백은 쓰지 않는다.
- * 파비콘·트래킹 픽셀만 제외 — SVG 인포그래픽·CMS 경로(placeholder, /icons/)는 기사 첨부로 본다.
+ *
+ * 사진인지 아닌지는 `@/lib/news/imageUrl` 한 곳이 정한다. 예전에는 여기서 파비콘·1x1만
+ * 막고 SVG 인포그래픽과 `/icons/`·`placeholder` 경로를 기사 첨부로 봤는데, 그 구멍으로
+ * 언론사 로고와 기본 배너가 사진 자리에 올랐다. 그림이 빠지는 쪽이 로고가 사진 행세를
+ * 하는 쪽보다 낫다.
  */
 export function normalizeLampImageUrl(imageUrl: string | undefined | null): string {
   let raw = typeof imageUrl === "string" ? imageUrl.trim() : "";
@@ -143,14 +148,7 @@ export function normalizeLampImageUrl(imageUrl: string | undefined | null): stri
   } catch {
     return "";
   }
-  if (
-    /(?:favicon|\b1x1\b|pixel\.gif|pixel\.png|spacer\.gif|transparent\.gif|tracking[-_/])/i.test(
-      raw,
-    )
-  ) {
-    return "";
-  }
-  return raw;
+  return isPlausibleArticleImageUrl(raw) ? raw : "";
 }
 
 /** 등불 카드용 — 기사에 붙은 이미지 URL이 있는지 (위성·그라데이션 폴백 제외) */

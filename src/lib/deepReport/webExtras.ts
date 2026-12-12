@@ -11,6 +11,8 @@
 import { isCrinkBlockedImageHost } from "@/data/crinkSourceRegistry";
 import type { TrendPayload, TrendSeries } from "@/lib/conflictTrends";
 import type { ClaimMatrixRow } from "@/lib/dossierClaims";
+import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
+import { photoSubjectMatches } from "@/lib/news/relatedPhoto";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { resolveCombatTheaterAt } from "@/lib/theaterCombat";
 
@@ -33,9 +35,11 @@ export type RssPhoto = {
 /**
  * 다시 올리면 안 되는 호스트인가.
  * URL이 http(s)가 아니거나 호스트를 읽을 수 없으면 싣지 않는다(빈 그림보다 안전하다).
+ * 로고·배너·워터마크 스톡 미리보기(`isPlausibleArticleImageUrl`)도 여기서 같이 막는다 —
+ * 기사 사진 자리를 거치는 길이 여러 갈래라 마지막 한 곳에서 다시 본다.
  */
 export function photoUrlAllowed(url: string): boolean {
-  if (!/^https?:\/\//i.test(url)) return false;
+  if (!isPlausibleArticleImageUrl(url)) return false;
   try {
     const host = new URL(url).hostname;
     if (!host || host === "localhost") return false;
@@ -50,11 +54,16 @@ const PHOTO_NOTE = { ko: "기사 참고 사진 · 현장 직접 확인 아님", 
 /**
  * 사건 파일이 판정에 쓴 기사들의 사진을 모은다.
  * 기사 주소로 RSS 글을 찾아 `imageUrl`만 쓰고, 우리 서버에 복사하지 않는다.
+ *
+ * `subject`를 넘기면 그 사안과 핵심어가 맞는 기사만 남긴다. 판정에 쓴 기사 목록은
+ * "같은 지역·같은 행동" 수준으로 넓게 잡히므로(교차 확인은 넓은 쪽이 맞다), 사진은
+ * 한 번 더 좁혀야 다른 사건 사진이 보고서에 앉지 않는다.
  */
 export function rssPhotosFor(
   articleUrls: readonly string[],
   pool: readonly NewsStreamItem[],
   limit = 3,
+  subject?: { text: string },
 ): RssPhoto[] {
   const byUrl = new Map<string, NewsStreamItem>();
   for (const row of pool) {
@@ -65,6 +74,9 @@ export function rssPhotosFor(
   for (const url of articleUrls) {
     const item = byUrl.get(url);
     if (!item) continue;
+    if (subject && !photoSubjectMatches(subject.text, `${item.title} ${item.titleKo ?? ""} ${item.summary ?? ""}`)) {
+      continue;
+    }
     const image = (item.imageUrl ?? "").trim();
     if (!photoUrlAllowed(image) || seen.has(image)) continue;
     seen.add(image);

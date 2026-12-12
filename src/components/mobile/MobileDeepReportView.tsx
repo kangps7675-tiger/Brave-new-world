@@ -25,6 +25,7 @@ import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { BRAND_NAME } from "@/lib/brand";
 import { briefInputFromSheet } from "@/lib/deepReport/briefInput";
+import { flashMatchText } from "@/lib/news/matchText";
 import {
   photoCaption,
   pickTrendSeries,
@@ -266,8 +267,11 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
 
   const photos: RssPhoto[] = useMemo(() => {
     if (!built?.verdict) return [];
-    return rssPhotosFor(built.verdict.articles.map((row) => row.url), newsPool, 3);
-  }, [built, newsPool]);
+    // 판정 기사 목록은 교차 확인 때문에 넓게 잡힌다 — 사진은 사안과 핵심어가 맞는 기사만
+    const item = cases.find((c) => c.item.id === anchor?.id)?.item;
+    const subject = item ? flashMatchText(item) : `${built.sheet.title} ${built.sheet.lead}`;
+    return rssPhotosFor(built.verdict.articles.map((row) => row.url), newsPool, 3, { text: subject });
+  }, [built, newsPool, cases, anchor]);
 
   const trendTarget: TrendTarget | null = useMemo(() => {
     if (!built?.verdict) return null;
