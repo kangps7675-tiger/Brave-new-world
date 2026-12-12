@@ -11,6 +11,7 @@ import {
   type SetStateAction,
 } from "react";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
+import { isMapInterventionTarget } from "@/lib/mapOverlayClick";
 import type { NavSelection, RegionBBox } from "@/data/navRegions";
 import type { GlobeSize, ViewState } from "@/components/globe/types";
 import { entryOrbitCamera } from "@/lib/entryOverview";
@@ -426,19 +427,13 @@ export function useGlobeCamera({
     });
   }, [flyTo]);
 
-  /** 지도 조작이 오면 intro/auto fly를 목적지 스냅 (P3-4) */
+  /** 지도 조작이 오면 intro/auto fly를 목적지 스냅 (P3-4) —
+   *  단, 지도 위 콜아웃·마커의 버튼(닫기 등)을 누른 것은 지도 조작이 아니다.
+   *  그걸 조작으로 보면 닫기를 누를 때 카메라가 목적지로 순간이동해 화면이 튄다. */
   useEffect(() => {
     if (!isCameraMoving) return;
     const onIntervene = (event: Event) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (
-        !target.closest(
-          "canvas.maplibregl-canvas, .maplibregl-map, .maplibregl-canvas-container, [data-globe-shell]",
-        )
-      ) {
-        return;
-      }
+      if (!isMapInterventionTarget(event.target)) return;
       interruptFlySnap();
     };
     const opts: AddEventListenerOptions = { passive: true, capture: true };

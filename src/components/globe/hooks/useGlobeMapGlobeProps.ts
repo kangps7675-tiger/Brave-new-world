@@ -1,7 +1,7 @@
 "use client";
 
 import type { MissileRangeFeatureCollection } from "@/lib/missileRange";
-import type { MutableRefObject } from "react";
+import { useRef, type MutableRefObject } from "react";
 import type { FeatureCollection } from "geojson";
 import type { PausedMapGlobeProps } from "@/components/globe/PausedMapGlobeView";
 import type {
@@ -87,6 +87,7 @@ import {
 import { briTradeStrokeWidth } from "@/lib/briTradePaths";
 import { usDfcSupplyStrokeWidth } from "@/lib/usDfcSupplyPaths";
 import { dimAxisLinkColor } from "@/lib/axisLinkSelection";
+import { shallowPropsEqual } from "@/lib/shallowPropsEqual";
 
 /**
  * 다구간(육로↔해상) 실측 회랑은 leg마다 path.id가 `edgeId--legN`/`arms-...--legN`으로
@@ -252,11 +253,17 @@ export interface UseGlobeMapGlobePropsParams {
   selectedAxisPathId?: string | null;
 }
 
-/** GlobeDashboard의 PausedMapGlobeView 접근자(pointColor·pathColor·polygon* 등) 전부를 이곳으로 이동.
- *  동작 변경 없이 로직만 이동 — 반환값은 GlobeMapCanvas에 그대로 스프레드된다. */
-export function useGlobeMapGlobeProps(
+type GlobeMapPropsResult = Omit<PausedMapGlobeProps, "ref">;
+
+type GlobeMapPropsCache = {
+  params: UseGlobeMapGlobePropsParams;
+  props: GlobeMapPropsResult;
+};
+
+/** params → MapGlobeView props 순수 빌더. 훅 규칙과 무관하게 테스트할 수 있게 분리했다. */
+export function buildGlobeMapProps(
   params: UseGlobeMapGlobePropsParams,
-): Omit<PausedMapGlobeProps, "ref"> {
+): GlobeMapPropsResult {
   const {
     showLeftPanel,
     globeTextures,
@@ -1383,4 +1390,31 @@ export function useGlobeMapGlobeProps(
     onPathClick: (path: TransportPath) => handlePathClick(path),
     onGlobeClick: (coords: { lat: number; lng: number }) => handleGlobeClick(coords),
   };
+}
+
+/**
+ * params가 얕게 같으면 지난 결과를 그대로 돌려준다.
+ *
+ * GlobeDashboard는 이 훅에 매 렌더 새 객체(함수 100여 개 포함)를 넘긴다. 그대로 두면
+ * 모든 렌더마다 mapGlobeProps 전체가 새 참조가 되어 PausedMapGlobeView의 얕은 비교가
+ * 절대 맞지 않는다 — 즉 지도와 무관한 UI 상태 변화(사이드바·호버·알림)마다 4,750줄짜리
+ * MapGlobeView가 통째로 다시 그려진다. 값이 같으면 여기서 끊는다.
+ */
+export function selectGlobeMapProps(
+  cache: GlobeMapPropsCache | null,
+  params: UseGlobeMapGlobePropsParams,
+): GlobeMapPropsCache {
+  if (cache && shallowPropsEqual(cache.params, params)) return cache;
+  return { params, props: buildGlobeMapProps(params) };
+}
+
+/** GlobeDashboard의 PausedMapGlobeView 접근자(pointColor·pathColor·polygon* 등) 전부를 이곳으로 이동.
+ *  동작 변경 없이 로직만 이동 — 반환값은 GlobeMapCanvas에 그대로 스프레드된다. */
+export function useGlobeMapGlobeProps(
+  params: UseGlobeMapGlobePropsParams,
+): GlobeMapPropsResult {
+  const cacheRef = useRef<GlobeMapPropsCache | null>(null);
+  // 빌더는 params만 보는 순수 함수라 렌더 중 캐시 갱신이 안전하다(StrictMode 이중 렌더 포함).
+  cacheRef.current = selectGlobeMapProps(cacheRef.current, params);
+  return cacheRef.current.props;
 }
