@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 웹 배경(#02040a)과 같은 색. 앱이 뜰 때 흰 화면이 번쩍이지 않게 한다. -->
+    <color name="cv_background">#02040A</color>
+    <!-- 알림 아이콘 강조색(웹 지구 하이라이트) -->
+    <color name="cv_accent">#0EA5E9</color>
+    <color name="colorPrimary">#02040A</color>
+    <color name="colorPrimaryDark">#02040A</color>
+    <color name="colorAccent">#0EA5E9</color>
+</resources>

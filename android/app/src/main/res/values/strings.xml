@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CONFLICT-VIEW</string>
+    <string name="title_activity_main">CONFLICT-VIEW</string>
+    <string name="package_name">com.philsolution.conflictview</string>
+    <string name="custom_url_scheme">com.philsolution.conflictview</string>
+    <!-- 알림 채널(설정 > 앱 > 알림에 보이는 이름). 웹 NativeAppBoot와 서버 FCM 메시지가 같은 id를 쓴다. -->
+    <string name="push_channel_id">alerts</string>
+</resources>
