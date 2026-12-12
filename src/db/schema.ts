@@ -1125,6 +1125,27 @@ export const pushSubscriptions = sqliteTable(
   }),
 );
 
+/**
+ * 앱 푸시 토큰 — FCM 등록 토큰 단위. 기기 식별 정보는 두지 않는다.
+ */
+export const nativePushTokens = sqliteTable(
+  "native_push_tokens",
+  {
+    token: text("token").primaryKey(),
+    platform: text("platform").notNull(),
+    lang: text("lang"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (t) => ({
+    updatedIdx: index("idx_native_push_tokens_updated").on(t.updatedAt),
+  }),
+);
+
 /** Cron / 빌드 실행 로그 */
 export const ingestRuns = sqliteTable("ingest_runs", {
   id: integer("id").primaryKey({ autoIncrement: true }),

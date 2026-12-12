@@ -1,7 +1,21 @@
 /**
  * 브라우저 Web Push 구독 — VAPID public + SW PushManager.
  * 권한 요청은 PushOptInBanner 등 명시적 CTA에서만 requestIfNeeded=true.
+ * 스토어 앱은 Web Push 대신 FCM을 쓴다(src/lib/native/nativePush.ts).
  */
+import { LAYER_PREFS_KEY } from "@/lib/layerPrefs";
+
+/** 알림 본문 언어 — 지도 라벨 언어 설정을 따른다. */
+export function readPushLang(): "ko" | "en" {
+  try {
+    const raw = localStorage.getItem(LAYER_PREFS_KEY);
+    if (!raw) return "ko";
+    const parsed = JSON.parse(raw) as { labelLanguage?: string };
+    return parsed.labelLanguage === "en" ? "en" : "ko";
+  } catch {
+    return "ko";
+  }
+}
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
