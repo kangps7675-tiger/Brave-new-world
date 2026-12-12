@@ -6912,15 +6912,13 @@ export function GlobeDashboard({
         ) : null}
 
         {/*
-          우측 지도 컨트롤 — 수신함이 열려 있을 때는 숨기지 않고 수신함 폭만큼 왼쪽으로 비켜 준다.
-          (풀스크린 사건 파일이 열릴 때만 기존처럼 화면 밖으로 물러난다)
+          우측 지도 컨트롤 — 수신함·사건 파일이 열려도 제자리에 둔다. 속보창이 이 위(z 900)에 깔릴 뿐이다.
+          (예전엔 수신함 폭만큼 왼쪽으로 밀리고 사건 파일에서는 화면 밖으로 빠져서, 열 때마다 도크가 움직여 어색했다)
           위쪽은 상단 바(검색·시계) 아래에서 시작한다 — 예전엔 --mode-index-chip-bottom이 0일 때
           0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
         */}
         <div
-          className={`pointer-events-none fixed ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : `right-3 flex flex-col gap-2 ${!landingCurtainActive && deskInboxOpen && deskOpenId == null ? "max-lg:translate-x-[calc(100%+1.5rem)] max-lg:opacity-0 max-lg:[&_*]:!pointer-events-none lg:-translate-x-[23.75rem]" : ""}`} ${zc("mapControl")} ${
-            isPhoneUi ? "" : "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none"
-          } ${!isPhoneUi && deskOpenId != null ? "translate-x-[calc(100%+1.5rem)] opacity-0 [&_*]:!pointer-events-none" : ""}`}
+          className={`pointer-events-none fixed ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "right-3 flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && deskOpenId != null ? "[&_*]:!pointer-events-none" : ""}`}
           aria-hidden={!isPhoneUi && deskOpenId != null ? true : undefined}
           style={
             isPhoneUi
