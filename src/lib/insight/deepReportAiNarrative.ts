@@ -456,13 +456,19 @@ export function composeGroundedNarrative(
     url: s.url,
     note: sourceNote(s.kind, input.lang),
   }));
+  // 본문이 실제로 가리킨 자료만 출처에 남긴다 — 다루지 않은 글을 출처로 올리지 않는다
+  const cited = new Set<number>();
+  for (const m of [draft.summary, ...sections.flatMap((s) => s.paragraphs)].join(" ").matchAll(/\[(\d{1,2})\]/g)) {
+    cited.add(Number(m[1]));
+  }
+  const citedSources = note.filter((row) => cited.has(row.n));
   return {
     notice: rules.notice,
     summaryHeading: rules.summaryHeading,
     summary: draft.summary,
     sections,
     sourcesHeading: rules.sourcesHeading,
-    sources: note,
+    sources: citedSources.length > 0 ? citedSources : note,
     researchOrgs: rules.researchOrgs,
     researchQuotes: rules.researchQuotes,
   };
