@@ -14,6 +14,7 @@ import {
   pickLandingCase,
   type LandingCaseCard as LandingCaseCardData,
 } from "@/lib/landingLiveCase";
+import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
 
 /**
  * 첫 화면 맨 위에 거는 「오늘의 대표 사건」 한 장.
@@ -161,8 +162,8 @@ export function LandingLiveCaseCard({ renderOpen }: { renderOpen?: RenderOpen })
   useEffect(() => {
     const ctrl = new AbortController();
     let alive = true;
-    fetch(`/api/news-stream?lang=${lang}`, { signal: ctrl.signal })
-      .then((res) => (res.ok ? res.json() : null))
+    // 「모으는 중」이면 사본이 찰 때까지 다시 묻는다. 그동안은 예시 카드가 서 있다
+    fetchSettledNewsStream<NewsStreamPayload>(`/api/news-stream?lang=${lang}`, { signal: ctrl.signal })
       .then((json: NewsStreamPayload | null) => {
         if (!alive) return;
         setPayload(json);

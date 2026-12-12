@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { mergeDocLists, recentDocsQuery, standingDocsQuery } from "@/lib/officialDocs/docWindows";
+import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
 
 const REFRESH_MS = 5 * 60_000;
 
@@ -36,7 +37,7 @@ export function useKoreaBriefData(): BriefData {
   const load = useCallback(async () => {
     setLoading(true);
     const [n, d, s] = await Promise.allSettled([
-      fetch("/api/news-stream?lang=ko", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<NewsStreamPayload>) : Promise.reject(new Error(String(r.status))))),
+      fetchSettledNewsStream<NewsStreamPayload>("/api/news-stream?lang=ko"),
       fetch(recentDocsQuery(180), { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<{ docs?: PolledDoc[] }>) : Promise.reject(new Error(String(r.status))))),
       fetch(standingDocsQuery(), { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<{ docs?: PolledDoc[] }>) : { docs: [] })),
     ]);

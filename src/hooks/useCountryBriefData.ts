@@ -7,6 +7,7 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { mergeDocLists, recentDocsQuery, standingDocsQuery } from "@/lib/officialDocs/docWindows";
 import { buildCountryBrief } from "@/lib/countryBrief/build";
 import type { CountryBrief, CountryCode } from "@/lib/countryBrief/types";
+import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
 
 const REFRESH_MS = 5 * 60_000;
 
@@ -35,9 +36,7 @@ export function useCountryBriefData(country: CountryCode, lang: LabelLanguage, e
   const load = useCallback(async () => {
     setLoading(true);
     const [n, d, s] = await Promise.allSettled([
-      fetch(`/api/news-stream?lang=${lang}`, { cache: "no-store" }).then((r) =>
-        r.ok ? (r.json() as Promise<NewsStreamPayload>) : Promise.reject(new Error(String(r.status))),
-      ),
+      fetchSettledNewsStream<NewsStreamPayload>(`/api/news-stream?lang=${lang}`),
       fetch(recentDocsQuery(180), { cache: "no-store" }).then((r) =>
         r.ok ? (r.json() as Promise<{ docs?: PolledDoc[] }>) : Promise.reject(new Error(String(r.status))),
       ),
