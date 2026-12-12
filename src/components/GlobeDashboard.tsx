@@ -6015,7 +6015,8 @@ export function GlobeDashboard({
                 }`}
                 // 지도 네온·수신함과 같은 길(id로 연다). 순서 번호로 열면 피드를 새로 받을 때
                 // 번호가 가리키는 속보가 바뀌어 열린 사건 파일이 갑자기 다른 속보로 바뀐다.
-                onClick={() => selectDeskItem(it.id)}
+                // 수신함 상한(100건) 밖으로 밀린 전선 속보도 열리도록 목록 밖이면 고정해서 연다.
+                onClick={() => openDeskItemFromEventLink(it)}
               >
                 <span className="flex flex-wrap items-center gap-x-1.5 text-teal-200/70">
                   {!isRead ? (
