@@ -771,11 +771,11 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
     independent.push(
       quotedSeen === 1
         ? en
-          ? `${line} That sentence shows how ${src.org} reads this matter; what it rests on has to be checked in the surrounding text at the original.`
-          : `${line} 이 문장은 ${src.org}가 이 사안을 어느 지점에서 판단하는지 보여 줍니다. 무엇을 근거로 그렇게 썼는지는 원문의 앞뒤 문맥과 글 끝에 붙은 자료에서 이어서 확인해야 합니다.`
+          ? `${line} The sentence in the note shows how ${src.org} reads this matter; what it rests on has to be checked in the surrounding text at the original.`
+          : `${line} 주석에 실은 문장은 ${src.org}가 이 사안을 어느 지점에서 판단하는지 보여 줍니다. 무엇을 근거로 그렇게 썼는지는 원문의 앞뒤 문맥과 글 끝에 붙은 자료에서 이어서 확인해야 합니다.`
         : en
-          ? `${line} This line is kept in its original wording, so its meaning has to be read at the original.`
-          : `${line} 이 문장도 원문 그대로 옮겼으니, 뜻은 원문 앞뒤 문맥에서 마저 읽어야 합니다.`,
+          ? `${line} That line is kept in its original wording in the note, so its meaning has to be read at the original.`
+          : `${line} 이 글의 문장도 주석에 원문 그대로 옮겼으니, 뜻은 원문 앞뒤 문맥에서 마저 읽어야 합니다.`,
     );
   }
   if (independent.length === 0) {

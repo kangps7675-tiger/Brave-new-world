@@ -125,11 +125,12 @@ describe("웹 심층 보고서 프롬프트", () => {
     expect(ko).toContain("맥락과 해설");
     expect(ko).toContain("왜 이 사안이 지금 문제가 되는지");
     expect(ko).toContain("출처를 하나씩 옮겨 적지 않는다");
-    expect(ko).toContain("인용문 뒤에는 그 문장의 뜻을 바로 다음 문장에서 한국어로 풀어 쓴다");
+    expect(ko).toContain("근거가 무엇을 말하는지 풀어 쓴 다음에는 바로 이어서 그것이 이 사안에서 왜 중요한지");
+    expect(ko).toContain("원문 제목과 원문 문장은 보고서 아래 번호 주석에 실린다");
     expect(ko).toContain("근거가 말하지 않은 원인·역사·의도를 짐작으로 채우지 않고");
     const en = buildWebBriefSystem("en");
     expect(en).toContain("CONTEXT AND EXPLANATION");
-    expect(en).toContain("Never leave a quotation standing alone");
+    expect(en).toContain("Never copy a headline or sentence into the body");
     expect(en).toContain("Do not fill in causes, history or intentions the sources never state");
   });
 
@@ -156,14 +157,14 @@ describe("웹 심층 보고서 프롬프트", () => {
     const user = buildWebBriefUser(base, webBriefSourcesOf(base));
     expect(user).toContain("쓰는 법");
     expect(user.indexOf("쓰는 법")).toBeGreaterThan(user.indexOf("쓸 수 있는 근거"));
-    expect(user.slice(user.indexOf("쓰는 법"))).toContain("{{q:n}}");
+    expect(user.slice(user.indexOf("쓰는 법"))).toContain("주석에 맡긴다");
     const issue = input({ anchorKind: "issue", verdict: null, facts: ["센 값"] });
     const issueUser = buildWebBriefUser(issue, webBriefSourcesOf(issue));
     expect(issueUser).toContain("쓰는 법");
     expect(issueUser.indexOf("쓰는 법")).toBeGreaterThan(issueUser.indexOf("쓸 수 있는 근거"));
     const en = buildWebBriefUser(input({ lang: "en" }), webBriefSourcesOf(input({ lang: "en" })));
     expect(en).toContain("HOW TO WRITE");
-    expect(en).toContain("{{q:n}}");
+    expect(en).toContain("the notes carry them");
   });
 });
 
@@ -175,8 +176,10 @@ describe("웹 심층 보고서 조립", () => {
     // 원문 문장은 주석(근거 목록)이 싣는다 — 본문에는 번호만 남는다
     expect(out.text).not.toContain("Neither Russian nor Ukrainian sources");
     expect(out.text).toContain("[4]");
-    expect(out.text.split("[4]").length - 1).toBe(1);
     expect(out.text).not.toContain("{{q:");
+    // 인용 표지와 번호표가 붙어 있으면 번호는 한 번만 남는다
+    const adjacent = assembleWebBriefText("그 기관은 이렇게 봤다 {{q:4}}[[4]].", sources);
+    expect(adjacent.text.split("[4]").length - 1).toBe(1);
   });
 
   it("없는 번호와 인용 없는 근거의 인용 표지를 표시하고 지운다", () => {
@@ -275,7 +278,8 @@ describe("웹 심층 보고서 폴백", () => {
     expect(all).not.toContain("이 부분은 인용된 주장이 아니라");
     expect(all).not.toContain("이 요약은 이미 받아 둔 자료만으로");
     const what = fallback.sections[0]!.paragraphs.join(" ");
-    expect(what).toContain("Gerasimov claims Orikhiv captured");
+    // 제목은 본문이 아니라 주석(근거 목록)에 있다. 본문에는 요약 내용이 풀려 있다
+    expect(what).not.toContain("Gerasimov claims Orikhiv captured");
     expect(what).toContain("Ukrainska Pravda");
     expect(what).toContain("The town remains under Ukrainian control");
     expect(fallback.summary).toContain("Kyiv Post");
@@ -299,7 +303,7 @@ describe("웹 심층 보고서 폴백", () => {
     expect(fallback.thesis).toContain("이란 핵은 장기 사안");
     expect(JSON.stringify(fallback)).not.toContain("(는)");
     expect(fallback.summary).toContain("최근 30일 연구기관 글은 4건");
-    expect(fallback.sections[0]!.paragraphs[0]).toContain("Statement on Orikhiv");
+    expect(fallback.sections[0]!.paragraphs[0]).toContain("우크라이나 국방부");
     expect(fallback.sections[3]!.paragraphs[0]).toContain("함께 걸렸다");
   });
 
@@ -318,20 +322,21 @@ describe("웹 심층 보고서 폴백", () => {
     expect(user).toContain("발행처·피드 요약: Russia's top general said the town fell");
   });
 
-  it("확인된 인용은 그대로 넣고 번호를 붙인다", () => {
+  it("확인된 인용은 본문이 아니라 주석에 있고, 본문에는 번호만 붙는다", () => {
     const base = input();
     const sources = webBriefSourcesOf(base);
     const fallback = fallbackWebBrief(base, sources);
     const joined = fallback.sections[1]!.paragraphs.join(" ");
-    expect(joined).toContain("Neither Russian nor Ukrainian sources");
+    expect(joined).not.toContain("Neither Russian nor Ukrainian sources");
     expect(joined).toContain("[4]");
+    expect(sources.find((s) => s.n === 4)?.quote).toContain("Neither Russian nor Ukrainian sources");
   });
 
   it("인용 뒤에 그 문장의 쓸모와 원문에서 확인할 지점을 붙인다", () => {
     const base = input();
     const fallback = fallbackWebBrief(base, webBriefSourcesOf(base));
     const independent = fallback.sections[1]!.paragraphs[0]!;
-    expect(independent).toContain("이 문장은 Critical Threats가 이 사안을 어느 지점에서 판단하는지 보여 줍니다");
+    expect(independent).toContain("주석에 실은 문장은 Critical Threats가 이 사안을 어느 지점에서 판단하는지 보여 줍니다");
     expect(independent).toContain("원문의 앞뒤 문맥과 글 끝에 붙은 자료");
   });
 
