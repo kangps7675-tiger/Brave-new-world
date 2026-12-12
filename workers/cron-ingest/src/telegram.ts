@@ -1,6 +1,6 @@
 import type { TelegramAlertRow } from "./env";
 import {
-  WORKER_TELEGRAM_CHANNELS,
+  pickIngestChannels,
   regionForTheater,
   type WorkerTelegramChannel,
 } from "./telegramChannels";
@@ -163,7 +163,8 @@ export async function fetchTelegramAlerts(options?: {
 }): Promise<{ alerts: TelegramAlertRow[]; channelCount: number; errors: string[] }> {
   const errors: string[] = [];
   const channelCap = options?.maxChannels && options.maxChannels > 0 ? options.maxChannels : 35;
-  const channels = WORKER_TELEGRAM_CHANNELS.slice(0, channelCap);
+  // 앞에서 잘라 쓰면 중동 채널만 긁혀 우크라이나 드론 경보가 빠진다 — 두 전선을 함께 고른다
+  const channels = pickIngestChannels(channelCap);
   const collected: TelegramAlertRow[] = [];
 
   for (let i = 0; i < channels.length; i += FETCH_BATCH) {

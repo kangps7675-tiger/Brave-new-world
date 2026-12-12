@@ -19,6 +19,13 @@ export type LiveuamapRegionId =
   | "korea"
   | "nato-east";
 
+/**
+ * 이 이벤트가 어디서 왔는지.
+ * Liveuamap 유료 API가 비었을 때 텔레그램 공개 채널과 mapa.ua 집계를 같은 모양으로 올린다.
+ * 화면에는 절대 "Liveuamap"으로 적지 않는다 — 출처를 섞으면 안 되는 자리다.
+ */
+export type LiveuamapEventOrigin = "liveuamap" | "telegram" | "mapa";
+
 export type LiveuamapEvent = {
   id: string;
   regionId: LiveuamapRegionId;
@@ -41,6 +48,10 @@ export type LiveuamapEvent = {
   /** 우리 서버가 이 속보를 처음 받은 시각 */
   seenAt?: string;
   tags: string[];
+  /** 없으면 Liveuamap. 텔레그램·mapa.ua에서 온 항목은 그대로 적는다 */
+  origin?: LiveuamapEventOrigin;
+  /** 글에서 찾은 지명 — 좌표가 어느 곳인지 화면에 밝힌다 */
+  placeLabel?: string;
 };
 
 export type LiveuamapFeedPayload = {
@@ -48,7 +59,14 @@ export type LiveuamapFeedPayload = {
   events: LiveuamapEvent[];
   status: "ok" | "idle" | "error";
   error?: string;
-  source: "liveuamap" | "empty" | "mock";
+  /** liveuamap = 유료 API 응답, fallback = 텔레그램·mapa.ua 대체 피드, empty = 아무것도 없음 */
+  source: "liveuamap" | "empty" | "mock" | "fallback";
+  /** 대체 피드로 내보냈을 때 무엇이 몇 건 들어갔는지 */
+  fallback?: {
+    telegram: number;
+    mapa: number;
+    note: string;
+  };
   budget?: {
     dayUtc: string;
     used: number;

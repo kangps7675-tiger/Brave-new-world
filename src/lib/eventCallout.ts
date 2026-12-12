@@ -2,6 +2,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 
 /**
@@ -53,14 +54,17 @@ export function calloutFromLiveua(ev: LiveuamapEvent, lang: LabelLanguage): Even
   const rawBody = en ? ev.body : ev.bodyKo?.trim() || ev.body;
   const peeled = splitLiveuaTitleBody(rawTitle, rawBody, ev.sourceUrl);
   const at = Date.parse(ev.publishedAt);
+  const place = ev.placeLabel?.trim();
   return {
     id: ev.id,
     lat: ev.lat,
     lng: ev.lng,
     title: clipCalloutText(peeled.title, 70),
     body: clipCalloutText(peeled.body && peeled.body !== peeled.title ? peeled.body : ""),
-    meta: Number.isFinite(at) ? calloutAgeLabel(at, lang) : "",
-    source: "Liveuamap",
+    meta: [Number.isFinite(at) ? calloutAgeLabel(at, lang) : "", place].filter(Boolean).join(
+      " · ",
+    ),
+    source: liveuaEventSourceLabel(ev),
     at: Number.isFinite(at) ? at : undefined,
   };
 }

@@ -9,6 +9,7 @@ import {
 import type { TelegramAlert, TelegramAlertsPayload } from "@/lib/telegramAlerts";
 import { toPublicTelegramAlerts } from "@/lib/telegramPublicAlert";
 import { isTelegramOsintEnabled } from "@/lib/serverEnv";
+import { isTelegramSnapshotStale } from "@/lib/telegramAlertFreshness";
 import { readTelegramAlertsFromD1 } from "@/lib/d1LiveSnapshots";
 import {
   CDN_CACHE,
@@ -52,27 +53,32 @@ function publicPayload(
 /**
  * Cloudflare cron 워커의 공개 `/telegram` 엔드포인트에서 공유 속보를 읽는다.
  * Vercel 등 D1 바인딩이 없는 호스팅에서도 방문자 모두 같은 피드를 본다.
+ * D1 사본이 오래됐으면 워커로 넘어간다 — 일주일 전 사본이 새 피드를 가리던 자리다.
  */
 async function readSharedAlerts(): Promise<TelegramAlert[] | null> {
   // 1) Cloudflare(OpenNext)면 D1 바인딩으로 직접 읽기
   const fromD1 = await readTelegramAlertsFromD1(200);
-  if (fromD1 && fromD1.count > 0) return fromD1.alerts;
+  if (fromD1 && fromD1.count > 0 && !isTelegramSnapshotStale(fromD1.alerts)) return fromD1.alerts;
 
   // 2) 그 외(Vercel 등)는 워커 HTTP 엔드포인트로 폴백
   const base = (process.env.TELEGRAM_INGEST_URL || DEFAULT_INGEST_URL).trim().replace(/\/$/, "");
-  if (!base) return null;
+  if (!base) return fromD1 && fromD1.count > 0 ? fromD1.alerts : null;
   try {
-    const res = await fetch(`${base}/telegram?limit=200`, {
+    // 같은 주소에 붙은 CDN 캐시가 옛 사본을 주지 않게 분 단위 질의를 붙인다 (핸들러는 limit만 본다)
+    const stamp = Math.floor(Date.now() / 60_000);
+    const res = await fetch(`${base}/telegram?limit=200&v=${stamp}`, {
       headers: { Accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(TELEGRAM_INGEST_FETCH_MS),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return fromD1 && fromD1.count > 0 ? fromD1.alerts : null;
     const payload = (await res.json()) as { alerts?: TelegramAlert[] };
-    if (!Array.isArray(payload.alerts) || payload.alerts.length === 0) return null;
+    if (!Array.isArray(payload.alerts) || payload.alerts.length === 0) {
+      return fromD1 && fromD1.count > 0 ? fromD1.alerts : null;
+    }
     return payload.alerts;
   } catch {
-    return null;
+    return fromD1 && fromD1.count > 0 ? fromD1.alerts : null;
   }
 }
 

@@ -4,6 +4,7 @@ import type { NewfeedsAttackPoint } from "@/lib/newfeeds";
 import { resolveNewsCoords } from "@/lib/news/newsStreamMapTags";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { resolveStrikePlace } from "@/lib/strikePlaceMatch";
+import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { strikeFacilityFor, type StrikeFacilityTag } from "@/lib/strikeFacility";
 
 /**
@@ -11,7 +12,7 @@ import { strikeFacilityFor, type StrikeFacilityTag } from "@/lib/strikeFacility"
  * 출처는 셋: liveuamap 속보, NewFeeds 공격 분류(이란·걸프·중동 일대), RSS 뉴스(지명을 좌표로 풀 수 있는 것).
  * 같은 사건은 한 번만 찍고, 가장 최신 것부터 상한까지 둔다.
  */
-export type StrikeOrigin = "liveuamap" | "newfeeds" | "rss";
+export type StrikeOrigin = "liveuamap" | "telegram" | "newfeeds" | "rss";
 
 export type StrikeFlame = {
   id: string;
@@ -61,8 +62,9 @@ export function flamesFromLiveua(
       kind: hit.kind,
       region: ev.regionId,
       publishedAt: ev.publishedAt,
-      origin: "liveuamap",
-      source: "Liveuamap",
+      // 텔레그램 경보에서 온 타격은 그 채널을 출처로 적는다(Liveuamap으로 뭉뚱그리지 않는다)
+      origin: ev.origin === "telegram" ? "telegram" : "liveuamap",
+      source: liveuaEventSourceLabel(ev),
       url: ev.sourceUrl,
     });
   }
