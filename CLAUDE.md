@@ -92,7 +92,7 @@
 
 서비스명은 당분간 **conflict-view**다. 확정 이름이 아니므로 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch)은 화면에 남기지 않는다.
 - 인프라 식별자는 바꾸지 않는다: localStorage·IndexedDB 키 `straitdesk-*`, 설정 파일 `src/config/straitdesk.config.ts`, 도메인 `straitdesk.app`, 외부 호출 User-Agent `StraitDesk/…`, npm 패키지명 `strait-desk`. 바꾸면 방문자 설정이 초기화된다.
-- 이미지로 구워진 이름(`public/brand/og-1200x630.png` 등)은 코드로 못 바꾼다. 이름이 정해지면 다시 만든다.
+- 이미지로 구워진 이름은 코드로 못 바꾼다. `public/brand/og-1200x630.png`는 2026-12-12에 CONFLICT-VIEW로 다시 그렸다. 이름이 정해지면 다시 만든다.
 
 ## 2026-11-06 세슘(위성) 제거
 
