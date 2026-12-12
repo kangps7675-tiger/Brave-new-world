@@ -369,7 +369,7 @@ export function ParchmentLetter({
           }`}
           style={{ fontFamily: bodyFont }}
         >
-          <div className="welcome-parchment welcome-letter-face welcome-letter-face--front relative flex max-h-[min(92vh,880px)] w-full max-w-2xl flex-col overflow-hidden rounded-sm shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <div className="welcome-parchment welcome-letter-face welcome-letter-face--front relative flex max-h-[min(92dvh,880px)] w-full max-w-2xl flex-col overflow-hidden rounded-sm shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="welcome-parchment-edge pointer-events-none absolute inset-0" aria-hidden />
             <div className="welcome-parchment-filigree pointer-events-none absolute inset-0" aria-hidden />
             <LetterCorner corner="tl" />

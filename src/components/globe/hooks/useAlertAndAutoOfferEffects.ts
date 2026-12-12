@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type MutableRefObject, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, type MutableRefObject, type Dispatch, type SetStateAction } from "react";
 import type { AirRaidBriefingContent } from "@/components/AirRaidBriefingParchment";
 import type { AirRaidOffer } from "@/components/AirRaidOfferBanner";
 import type { ExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
@@ -161,12 +161,22 @@ export function useAlertAndAutoOfferEffects(opts: UseAlertAndAutoOfferEffectsOpt
   ]);
 
   /**
-   * 레이어 패널 첫 오픈 — 「뭐가 뭔지」 양피지 1회.
+   * 레이어 패널을 한 번이라도 열었는가. 안내 양피지는 패널이 열려 있는 동안에는 뜨지 않고,
+   * 처음 연 패널을 닫은 뒤에 뜬다(패널과 양피지가 한꺼번에 떠서 서로 가리던 문제).
+   */
+  const layerPanelOpenedRef = useRef(false);
+
+  /**
+   * 레이어 패널을 처음 열었다 닫은 뒤 — 「뭐가 뭔지」 양피지 1회.
    * 아마추어 성인용 · 등불/속보/공습 브리프와 배제.
    */
   useEffect(() => {
     if (!AUTO_ENTRY_UX_ALERTS) return;
-    if (!showLeftPanel) return;
+    if (showLeftPanel) {
+      layerPanelOpenedRef.current = true;
+      return;
+    }
+    if (!layerPanelOpenedRef.current) return;
     if (isLoading || loadError || !globeReady) return;
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceDone) return;
