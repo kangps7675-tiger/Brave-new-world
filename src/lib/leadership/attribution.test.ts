@@ -187,3 +187,19 @@ describe("다른 나라 인물에도 같은 기준", () => {
     expect(classifyHeadline("Rubio says US will back allies in Gulf", rubio2)).toBe("statement");
   });
 });
+
+describe("대만 줘룽타이와 철자가 비슷한 이름", () => {
+  const idx = buildLeaderIndex(LEADERS);
+  const ids = (text: string) => leadersInText(text, idx).map((hit) => hit.leader.id);
+
+  // 아래 이름은 철자가 한 글자만 다른 가상의 이름이다. 실제 인물이 아니다.
+  it("한 글자 다른 이름은 어느 인물로도 읽지 않는다", () => {
+    expect(ids("조정타오 위원장, 지역 행사에서 인사말")).toEqual([]);
+    expect(ids("Cho Jung-tao attends a local event")).toEqual([]);
+  });
+
+  it("줘룽타이 행정원장 기사는 대만 행정원장만 가리킨다", () => {
+    expect(ids("줘룽타이 대만 행정원장 \"개각 논의한 적 없다\"")).toEqual(["chojt"]);
+    expect(ids("Taiwan Premier Cho Jung-tai says no cabinet reshuffle talks")).toEqual(["chojt"]);
+  });
+});
