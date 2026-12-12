@@ -3,11 +3,12 @@
 /**
  * 모바일 장기 사안 보고서 — 웹 심층 보고서의 `IssueDossier`와 같은 자료를 휴대폰 폭에 맞춰 읽는 화면.
  *
- * 서버는 웹과 같다(`/api/issues?id=…&since=…`, `/api/issues/summary`). 이 파일은 화면만 그린다.
- * 차례: 머리(사실 칸·왜 이 사안인가) → 짧은 요약(AI) → 01 지난번 이후 바뀐 점 → 02 향후 파장 → 03 다른 사안과 얽힘
- * → 04 쌓인 자료 → 이어서 읽기. 쌓인 자료는 가장 최근 달만 펼치고 이전 달은 달별로 접어 둔다.
- * AI가 쓴 것은 짧은 요약뿐이고 「AI 요약」이라고 밝힌다. 01~04는 줄글 한 문단(`lib/issues/prose`, 센 값과 원문 제목만 넣는다)으로
- * 먼저 읽히고, 그 아래에 근거가 되는 원문 줄(제목·링크·원문 문장)을 둔다.
+ * 서버는 웹과 같다(`/api/issues?id=…&since=…`, 본문은 `/api/deep-report/brief`). 이 파일은 화면만 그린다.
+ * 차례는 웹 사이드바와 같다: 머리(사실 칸·왜 이 사안인가) → 핵심 한 줄 → 지난번 이후 → 한 문단 요약
+ * → 1 무슨 일이 있었나 → 2 독립 분석 → 3 기관들이 갈리는 곳 → 4 합의와 쟁점 → 5 쓴 쪽의 분석 → 6 한계 → 출처
+ * → 보고서에 쓴 숫자 → 쌓인 자료 → 이어서 읽기.
+ * 본문은 사건 심층과 같은 글이다(`issueBriefInput` → `useWebBrief`). 받기 전이나 받지 못하면 같은 자료로 세운 규칙 글을 보인다.
+ * 지난번 이후·숫자·쌓인 자료는 센 값과 원문 제목만 넣은 줄글(`lib/issues/prose`) 아래에 원문 줄을 둔다. 쌓인 자료는 최근 달만 펼친다.
  *
  * 생김새는 정보 브리핑판(`IntelBriefingPanel`)과 웹 심층 보고서의 종이 색·명조 제목·고정폭 숫자를 따른다.
  * 자료 줄은 왼쪽 날짜 칸과 오른쪽 본문 두 칸으로 맞춰, 기록부처럼 세로로 읽히게 한다.
@@ -42,12 +43,10 @@ import {
   momentumProse,
   timelineProse,
 } from "@/lib/issues/prose";
-import type { IssueSummary } from "@/lib/issues/summary";
-import {
-  useIssueReport,
-  useIssueSummary,
-  type IssueReportLoad,
-} from "@/hooks/useIssues";
+import { issueBriefInput } from "@/lib/issues/brief";
+import { useIssueReport, type IssueReportLoad } from "@/hooks/useIssues";
+import { useWebBrief } from "@/hooks/useWebBrief";
+import { MobileBriefBody, MobileBriefThesis } from "@/components/mobile/MobileBriefBody";
 
 const PAPER_HEAD = "#F1E8D5";
 const CARD = "#FBF6EA";
@@ -86,14 +85,8 @@ export type MobileIssueDossierProps = ReadFns & {
 export function MobileIssueDossier(props: MobileIssueDossierProps) {
   const issue = issueById(props.issueId) ?? DEFAULT_LINEUP[0]!;
   const loaded = useIssueReport(issue.id);
-  const summary = useIssueSummary(issue.id, props.en);
   return (
-    <MobileIssueDossierView
-      {...props}
-      issueId={issue.id}
-      loaded={loaded}
-      summary={summary}
-    />
+    <MobileIssueDossierView {...props} issueId={issue.id} loaded={loaded} />
   );
 }
 
@@ -108,14 +101,35 @@ export function MobileIssueDossierView({
   isRead,
   markRead,
   loaded,
-  summary,
 }: MobileIssueDossierProps & {
   loaded: IssueReportLoad;
-  summary: IssueSummary | null;
 }) {
   const issue = issueById(issueId) ?? DEFAULT_LINEUP[0]!;
   const slot = lineup?.entries.find((entry) => entry.id === issue.id) ?? null;
   const read: ReadFns = { isRead, markRead };
+  const report = loaded.state === "ok" ? loaded.report : null;
+  // 본문 요청 — 웹 사이드바와 같은 입력이라 같은 근거면 서버 캐시에서 같은 글이 온다
+  const briefInput = useMemo(
+    () => (report ? issueBriefInput(issue, report, en) : null),
+    [issue, report, en],
+  );
+  const brief = useWebBrief(briefInput);
+  // 출처 줄의 읽음 표시는 쌓인 자료 줄과 같은 열쇠를 쓴다. 쌓인 자료에 없는 원문이면 읽음 칸을 숨긴다
+  const readKeyByUrl = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of report?.timeline ?? []) {
+      if (row.url && !map.has(row.url)) map.set(row.url, issueMaterialReadKey(row));
+    }
+    return map;
+  }, [report]);
+  const isSourceRead = (url: string) => {
+    const key = readKeyByUrl.get(url);
+    return key ? isRead(key) : null;
+  };
+  const onSourceRead = (url: string) => {
+    const key = readKeyByUrl.get(url);
+    if (key) markRead(key);
+  };
 
   return (
     <article data-mobile-issue={issue.id}>
@@ -162,11 +176,6 @@ export function MobileIssueDossierView({
         slotReason={slot && lineup ? issueSlotReason(slot, lineup, en) : null}
       />
 
-      <p className="mt-3 text-micro leading-relaxed" style={{ color: FAINT }}>
-        {en
-          ? "Only the short summary is AI-written, and each sentence points to its source. Every other line is an original title and link, with a sentence from the source or the publisher's own summary. Counts describe the material we hold, not a forecast."
-          : "짧은 요약만 AI가 썼고, 문장마다 근거 번호가 붙어 있습니다. 나머지 줄은 원문 제목·링크와, 원문에 있는 문장 또는 발행처 요약입니다. 숫자는 쌓인 자료를 센 값이고 예측이 아닙니다."}
-      </p>
 
       {loaded.state === "loading" ? (
         <p className="py-8 text-center text-meta" style={{ color: MUTED }}>
@@ -191,7 +200,7 @@ export function MobileIssueDossierView({
         />
       ) : (
         <>
-          <ShortSummary en={en} summary={summary} />
+          <MobileBriefThesis body={brief.body} />
           <Changes
             en={en}
             issue={issue}
@@ -199,13 +208,14 @@ export function MobileIssueDossierView({
             seenBefore={loaded.seenBefore}
             {...read}
           />
-          <Aftermath en={en} report={loaded.report} />
-          <Links
+          <MobileBriefBody
             en={en}
-            report={loaded.report}
-            onOpenIssue={onOpenIssue}
-            {...read}
+            brief={brief}
+            idPrefix="issue-src"
+            isSourceRead={isSourceRead}
+            onSourceRead={onSourceRead}
           />
+          <Counts en={en} report={loaded.report} onOpenIssue={onOpenIssue} {...read} />
           <Timeline en={en} report={loaded.report} {...read} />
         </>
       )}
@@ -390,7 +400,7 @@ function Section({
   aside,
   children,
 }: {
-  n: string;
+  n?: string;
   title: string;
   aside?: string;
   children: ReactNode;
@@ -401,12 +411,14 @@ function Section({
         className="flex items-baseline gap-2 border-b pb-1"
         style={{ borderColor: INK }}
       >
-        <span
-          className="font-mono text-micro tabular-nums"
-          style={{ color: ACCENT }}
-        >
-          {n}
-        </span>
+        {n ? (
+          <span
+            className="font-mono text-micro tabular-nums"
+            style={{ color: ACCENT }}
+          >
+            {n}
+          </span>
+        ) : null}
         <h3
           className="min-w-0 flex-1 font-parchment text-caption font-bold"
           style={{ color: INK }}
@@ -568,112 +580,7 @@ function MaterialRow({
   );
 }
 
-/* ── 짧은 요약(AI) ─────────────────────────────────────────── */
-
-function ShortSummary({
-  en,
-  summary,
-}: {
-  en: boolean;
-  summary: IssueSummary | null;
-}) {
-  if (!summary || summary.sentences.length === 0) return null;
-  const byN = new Map(summary.sources.map((s) => [s.n, s]));
-  const used = new Set(summary.sentences.flatMap((row) => row.refs));
-  const written = summary.generatedAt ? formatDay(summary.generatedAt, en) : "";
-  return (
-    <section
-      className="mt-5 border-l-2 pl-3"
-      style={{ borderColor: ACCENT }}
-      data-issue-summary
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <p
-          className="font-parchment text-caption font-bold"
-          style={{ color: INK }}
-        >
-          {en ? "Short summary" : "짧은 요약"}
-        </p>
-        <span
-          className="border px-1 font-mono text-micro uppercase tracking-[0.12em]"
-          style={{ borderColor: ACCENT, color: ACCENT }}
-        >
-          {en ? "AI summary" : "AI 요약"}
-        </span>
-      </div>
-      <p
-        className="mt-1.5 font-parchment text-meta leading-[1.8]"
-        style={{ color: BODY }}
-      >
-        {summary.sentences.map((row, i) => (
-          <span key={i}>
-            {row.text}
-            {row.refs.map((n) => {
-              const src = byN.get(n);
-              if (!src) return null;
-              return (
-                <sup key={n} className="ml-0.5 font-mono">
-                  <a
-                    href={src.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: ACCENT }}
-                  >
-                    {n}
-                  </a>
-                </sup>
-              );
-            })}{" "}
-          </span>
-        ))}
-      </p>
-      <p className="mt-1.5 text-micro leading-relaxed" style={{ color: FAINT }}>
-        {en
-          ? `Written by AI from ${summary.sources.length} recent pieces${written ? ` on ${written}` : ""}. It can miss or misread a source, so open the numbers to check.`
-          : `최근 자료 ${summary.sources.length}건만 읽고 AI가 썼습니다${written ? `(${written})` : ""}. 원문을 빠뜨리거나 잘못 읽을 수 있으니 번호를 눌러 확인해 주세요.`}
-      </p>
-      <details className="group mt-1">
-        <FoldSummary
-          label={en ? "Numbered sources" : "번호별 근거"}
-          count={en ? `${used.size}` : `${used.size}건`}
-        />
-        <ol className="space-y-1 pb-1">
-          {summary.sources
-            .filter((s) => used.has(s.n))
-            .map((s) => (
-              <li
-                key={s.n}
-                className="grid grid-cols-[1.5rem_minmax(0,1fr)] text-micro leading-relaxed"
-                style={{ color: MUTED }}
-              >
-                <span
-                  className="font-mono tabular-nums"
-                  style={{ color: ACCENT }}
-                >
-                  {s.n}
-                </span>
-                <span>
-                  {s.publishedAt ? `${formatDay(s.publishedAt, en)} · ` : ""}
-                  {s.source} ·{" "}
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline decoration-1 underline-offset-2"
-                    style={{ color: BODY }}
-                  >
-                    {s.title}
-                  </a>
-                </span>
-              </li>
-            ))}
-        </ol>
-      </details>
-    </section>
-  );
-}
-
-/* ── 01 지난번 이후 바뀐 점 ──────────────────────────────────── */
+/* ── 지난번 이후 — 본문 앞에 둔다(웹과 같은 자리) ─────────────── */
 
 function Changes({
   en,
@@ -693,8 +600,7 @@ function Changes({
   const folded = fresh.slice(FRESH_OPEN);
   return (
     <Section
-      n="01"
-      title={en ? "What changed since last time" : "지난번 이후 바뀐 점"}
+      title={en ? "Since you last looked" : "지난번 이후"}
       aside={en ? `${fresh.length} new` : `새 자료 ${fresh.length}건`}
     >
       <Prose sentences={changesProse({ issue, report, seenBefore, en })} />
@@ -808,28 +714,50 @@ function Emerging({ en, report }: { en: boolean; report: IssueReport }) {
   );
 }
 
-/* ── 02 향후 파장: 판단 재료 ─────────────────────────────────── */
+/* ── 보고서에 쓴 숫자 — 흐름과 다른 사안과의 얽힘(센 값) ────────── */
 
-function Aftermath({ en, report }: { en: boolean; report: IssueReport }) {
+function Counts({
+  en,
+  report,
+  onOpenIssue,
+  isRead,
+  markRead,
+}: {
+  en: boolean;
+  report: IssueReport;
+  onOpenIssue: (id: string) => void;
+} & ReadFns) {
   return (
-    <Section
-      n="02"
-      title={en ? "Likely consequences: what to weigh" : "향후 파장: 판단 재료"}
-    >
-      <Prose sentences={momentumProse({ report, en })} />
-      <p
-        className="mt-2 border-l-2 pl-3 text-micro leading-relaxed"
-        style={{ borderColor: RULE, color: FAINT }}
-      >
+    <Section title={en ? "Counts behind the report" : "보고서에 쓴 숫자"}>
+      <p className="mt-1.5 text-micro leading-relaxed" style={{ color: FAINT }}>
         {en
-          ? "Counts also move when we add or lose a source, so a rise is a cue to read, not proof the issue grew."
-          : "수집처가 늘거나 줄어도 건수가 움직입니다. 늘었다는 숫자는 읽어 볼 신호이지, 사안이 커졌다는 증거가 아닙니다."}
+          ? "Counts of the material we hold. They are not a forecast."
+          : "쌓인 자료를 센 값입니다. 예측이 아닙니다."}
       </p>
+      <div data-issue-counts="momentum">
+        <EvidenceHead text={en ? "How the flow moved" : "자료 흐름"} />
+        <Prose sentences={momentumProse({ report, en })} />
+        <p
+          className="mt-2 border-l-2 pl-3 text-micro leading-relaxed"
+          style={{ borderColor: RULE, color: FAINT }}
+        >
+          {en
+            ? "Counts also move when we add or lose a source, so a rise is a cue to read, not proof the issue grew."
+            : "수집처가 늘거나 줄어도 건수가 움직입니다. 늘었다는 숫자는 읽어 볼 신호이지, 사안이 커졌다는 증거가 아닙니다."}
+        </p>
+      </div>
+      <Links
+        en={en}
+        report={report}
+        onOpenIssue={onOpenIssue}
+        isRead={isRead}
+        markRead={markRead}
+      />
     </Section>
   );
 }
 
-/* ── 03 다른 사안과 얽힘 ─────────────────────────────────────── */
+/* ── 다른 사안과 얽힘(보고서에 쓴 숫자 안) ─────────────────────── */
 
 function Links({
   en,
@@ -843,13 +771,14 @@ function Links({
   onOpenIssue: (id: string) => void;
 } & ReadFns) {
   return (
-    <Section
-      n="03"
-      title={en ? "Ties to other issues" : "다른 사안과 얽힘"}
-      aside={
-        en ? `of ${report.recent90} in 90d` : `90일 ${report.recent90}건 중`
-      }
-    >
+    <div data-issue-counts="links">
+      <EvidenceHead
+        text={
+          en
+            ? `Ties to other issues · of ${report.recent90} in 90d`
+            : `다른 사안과 얽힘 · 90일 ${report.recent90}건 중`
+        }
+      />
       <Prose sentences={linksProse({ report, en })} />
       {report.links.length === 0 ? null : (
         <>
@@ -941,11 +870,11 @@ function Links({
           </ul>
         </>
       )}
-    </Section>
+    </div>
   );
 }
 
-/* ── 04 쌓인 자료 — 최근 달만 펼치고 이전 달은 접는다 ───────────── */
+/* ── 쌓인 자료 — 최근 달만 펼치고 이전 달은 접는다 ─────────────── */
 
 function Timeline({
   en,
@@ -964,7 +893,6 @@ function Timeline({
   const max = Math.max(1, ...report.months.map((m) => m.official + m.research));
   return (
     <Section
-      n="04"
       title={en ? "The record so far" : "쌓인 자료"}
       aside={en ? `${report.total} items` : `${report.total}건`}
     >

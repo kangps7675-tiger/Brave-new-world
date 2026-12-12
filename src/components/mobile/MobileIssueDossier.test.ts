@@ -4,7 +4,6 @@ import { renderToString } from "react-dom/server";
 import { MobileIssueDossierView } from "@/components/mobile/MobileIssueDossier";
 import type { IssueMaterial } from "@/lib/issues/materials";
 import type { IssueReport } from "@/lib/issues/report";
-import type { IssueSummary } from "@/lib/issues/summary";
 import type { Lineup } from "@/lib/issues/lineup";
 import { issueById } from "@/lib/issues/registry";
 
@@ -42,17 +41,6 @@ const report: IssueReport = {
   total: 2,
 };
 
-const summary: IssueSummary = {
-  issueId: "russia-ukraine",
-  lang: "ko",
-  sentences: [{ text: "전선은 크게 움직이지 않았다.", refs: [1] }],
-  sources: [{ n: 1, materialId: "a", title: "Winter front outlook", url: "https://example.org/a", source: "CSIS", publishedAt: "2026-12-09T10:00:00Z", kind: "research", quote: "" }],
-  from: "2026-12-09T10:00:00Z",
-  to: "2026-12-09T10:00:00Z",
-  generatedAt: "2026-12-10T00:00:00Z",
-  model: "test",
-};
-
 const lineup: Lineup = {
   month: "2026-12",
   basisMonth: "2026-11",
@@ -72,30 +60,56 @@ const render = (over: Record<string, unknown> = {}) =>
       isRead: () => false,
       markRead: () => {},
       loaded: { state: "ok", report, seenBefore: null },
-      summary,
       ...over,
     }),
   );
 
 describe("모바일 장기 사안 보고서", () => {
-  it("웹과 같은 차례를 휴대폰 폭으로 그린다", () => {
+  it("웹 사이드바와 같은 차례를 휴대폰 폭으로 그린다", () => {
     const html = render();
     expect(html).toContain("러시아-우크라이나 전쟁");
     expect(html).toContain("고정");
     expect(html).toContain("왜 이 사안인가");
     expect(html).toContain("고정 자리: 아래 연례 평가 보고서가 다루는 사안이라");
-    expect(html).toContain("짧은 요약");
-    expect(html).toContain("AI 요약");
-    expect(html).toContain("전선은 크게 움직이지 않았다.");
-    expect(html).toContain("지난번 이후 바뀐 점");
-    expect(html).toContain("향후 파장: 판단 재료");
+    expect(html).toContain("data-brief-thesis");
+    const order = [
+      "지난번 이후",
+      "한 문단 요약",
+      "무슨 일이 있었나",
+      "독립 분석은 무엇이라고 하나",
+      "큰 그림에서 기관들이 갈리는 곳",
+      "어디까지가 합의이고 어디부터가 쟁점인가",
+      "이 보고서를 쓴 쪽의 분석",
+      "이 보고서의 한계",
+      "출처",
+      "보고서에 쓴 숫자",
+      "쌓인 자료",
+      "이어서 읽기",
+    ];
+    let at = -1;
+    for (const label of order) {
+      const next = html.indexOf(label, at + 1);
+      expect(next, label).toBeGreaterThan(at);
+      at = next;
+    }
     expect(html).toContain("다른 사안과 얽힘");
-    expect(html).toContain("쌓인 자료");
-    expect(html).toContain("이어서 읽기");
     expect(html).toContain("이란 핵·호르무즈");
   });
 
-  it("섹션마다 줄글 한 문단이 먼저 나온다", () => {
+  it("본문은 받기 전에도 쌓인 자료로 세운 글을 보이고, 출처에 원문을 단다", () => {
+    const html = render();
+    expect(html).toContain("data-mobile-brief");
+    expect(html).toContain("규칙에 따라 이은 보고서");
+    expect(html).toContain('id="issue-src-1"');
+    expect(html).toContain("원문 열기");
+    // 쌓인 자료에 있는 원문이라 출처 줄에서도 읽음 표시를 할 수 있다
+    expect(html).toContain("읽음 표시");
+    expect(html).toContain("https://example.org/a");
+    // 따로 붙던 AI 짧은 요약은 없다(본문이 그 자리를 맡는다)
+    expect(html).not.toContain("AI 요약");
+  });
+
+  it("지난번 이후·숫자·쌓인 자료는 줄글 한 문단이 먼저 나온다", () => {
     const html = render();
     expect(html.match(/data-issue-prose/g)?.length).toBe(4);
     expect(html).toContain("가장 최근 자료는 CSIS가 2026년 12월 9일 낸 「겨울 전선 전망」입니다.");
@@ -115,23 +129,17 @@ describe("모바일 장기 사안 보고서", () => {
     expect(html).toContain("새 자료");
   });
 
-  it("요약이 없으면 칸을 숨긴다", () => {
-    const html = render({ summary: null });
-    expect(html).not.toContain("AI 요약");
-    expect(html).toContain("짧은 요약만 AI가 썼고");
-  });
-
   it("수집 전이면 그렇다고 적는다", () => {
     const html = render({ loaded: { state: "missing" } });
     expect(html).toContain("장기 사안 자료 모으기가 아직 시작되지 않았습니다");
-    expect(html).not.toContain("향후 파장");
+    expect(html).not.toContain("data-mobile-brief");
   });
 
   it("영어 화면은 한국어를 남기지 않는다", () => {
-    const html = render({ en: true, summary: null });
+    const html = render({ en: true });
     expect(html).toContain("Russia-Ukraine war");
-    expect(html).toContain("What changed since last time");
-    expect(html).not.toContain("지난번 이후");
-    expect(html).not.toContain("쌓인 자료");
+    expect(html).toContain("Since you last looked");
+    expect(html).toContain("Counts behind the report");
+    expect(html).not.toMatch(/[가-힣]/);
   });
 });
