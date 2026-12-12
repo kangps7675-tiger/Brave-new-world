@@ -1,0 +1,92 @@
+name: Mobile app
+
+# 스토어 앱(Capacitor) 껍데기가 빌드되는지만 본다. 서명·업로드는 하지 않는다.
+# Firebase 설정 파일(google-services.json, GoogleService-Info.plist)은 저장소에 없으므로
+# 푸시 없이 빌드된다. 실제 배포 빌드는 docs/mobile-app.md 순서대로 로컬에서 만든다.
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "android/**"
+      - "ios/**"
+      - "native/**"
+      - "capacitor.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mobile.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "ios/**"
+      - "native/**"
+      - "capacitor.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mobile.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-fund --no-audit
+
+      - name: Capacitor sync (android)
+        run: npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Debug build
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-fund --no-audit
+
+      - name: Capacitor sync (ios)
+        run: npx cap sync ios
+
+      - name: Simulator build (no signing)
+        working-directory: ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build

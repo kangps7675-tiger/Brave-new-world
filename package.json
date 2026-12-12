@@ -183,11 +183,21 @@
     "test:e2e:ci": "playwright test --project=chromium --project=webkit",
     "test:e2e:chromium": "playwright test --project=chromium",
     "verify:workers-assets": "node scripts/verify-workers-asset-size.js",
-    "thumbs:bake-globe": "node scripts/bake-globe-thumbs.mjs"
+    "thumbs:bake-globe": "node scripts/bake-globe-thumbs.mjs",
+    "cap:sync": "cap sync",
+    "cap:open:android": "cap open android",
+    "cap:open:ios": "cap open ios",
+    "icons:native": "node scripts/generate-native-icons.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",
     "@block65/webcrypto-web-push": "^1.0.2",
+    "@capacitor-firebase/messaging": "8.7.0",
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/splash-screen": "8.0.2",
     "@deck.gl/core": "^9.4.1",
     "@deck.gl/geo-layers": "^9.4.1",
     "@deck.gl/mapbox": "^9.4.1",
@@ -220,6 +230,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "@cloudflare/puppeteer": "^1.4.0",
     "@cloudflare/workers-types": "^5.20261108.1",
     "@opennextjs/cloudflare": "1.15.1",

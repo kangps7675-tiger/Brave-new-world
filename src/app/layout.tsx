@@ -7,6 +7,7 @@ import { DEVICE_BOOT_SCRIPT } from "@/hooks/deviceQueries";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { PushOptInBanner } from "@/components/PushOptInBanner";
 import { ServiceWorkerBoot } from "@/components/ServiceWorkerBoot";
+import { NativeAppBoot } from "@/components/NativeAppBoot";
 import { UiFontBoot } from "@/components/UiFontBoot";
 import { GameShellGuard } from "@/components/GameShellGuard";
 import { UI_FONT_BOOT_SCRIPT } from "@/lib/fontPrefs";
@@ -157,6 +158,7 @@ export default function RootLayout({
         <GameShellGuard />
         {children}
         <ServiceWorkerBoot />
+        <NativeAppBoot />
         <PushOptInBanner />
         <PwaInstallPrompt />
         <Analytics />

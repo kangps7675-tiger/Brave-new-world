@@ -45,6 +45,7 @@ TRACK_HISTORY_RETENTION_DAYS = "60"
 # Web Push VAPID (public — private은 wrangler secret)
 VAPID_PUBLIC_KEY = "BBVEwTmDSfLWMTtvbYbLwJhK_i4ZUvB_yW9aoUtGy80oi5GwIlWE6oVIHJJ0MR9yyGaeKVFEc4_ZvMNEff-PUhk"
 VAPID_SUBJECT = "mailto:kangps7675@gmail.com"
+# 앱 푸시(FCM): 서비스 계정 JSON은 secret으로만 둔다. `wrangler secret put FCM_SERVICE_ACCOUNT_JSON -c wrangler.ingest.toml`
 # 매일 아침 브리핑은 이 사이트의 /api/news-stream·/api/official-docs 에서 재료를 받는다(화면과 같은 자료).
 # 다른 주소에서 받아야 하면 EMAIL_BRIEF_FEED_BASE 로 덮어쓴다. 브리핑 없이 해상 요약만 보내려면 EMAIL_BRIEF_ENABLED="false".
 # 확인·해지 링크의 공개 주소. 실제 사이트와 다르면 이 값만 맞춘다.

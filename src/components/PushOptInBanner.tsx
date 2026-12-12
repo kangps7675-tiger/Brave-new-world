@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ensurePushSubscription } from "@/lib/pushClient";
-import { LAYER_PREFS_KEY } from "@/lib/layerPrefs";
+import { ensurePushSubscription, readPushLang } from "@/lib/pushClient";
+import { isNativeApp } from "@/lib/native/nativeApp";
+import { ensureNativePushToken, nativePushPermission } from "@/lib/native/nativePush";
 import { trackEvent } from "@/lib/trackClient";
 import { bumpVisitCountOncePerSession, getVisitCount } from "@/lib/visitPrefs";
 import { zc } from "@/lib/uiStack";
@@ -17,12 +18,15 @@ import { zc } from "@/lib/uiStack";
  *  - 온보딩과 겹치지 않게 dwell 후
  *  - 닫으면 쿨다운
  *  - 데스크톱·모바일 공통 (홈화면 추가와 무관)
+ *  - 스토어 앱: Web Push 대신 FCM. 첫 방문부터 조금 일찍 묻는다(앱을 받은 사람은 알림을 기대한다).
  */
 
 const DISMISS_KEY = "cv-push-optin-dismissed-at";
 const DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
 const SHOW_DELAY_MS = 55_000;
 const MIN_VISITS = 2;
+const NATIVE_SHOW_DELAY_MS = 20_000;
+const NATIVE_MIN_VISITS = 1;
 
 function recentlyDismissed(): boolean {
   try {
@@ -45,17 +49,6 @@ function pushSupported(): boolean {
   );
 }
 
-function readUiLang(): "ko" | "en" {
-  try {
-    const raw = localStorage.getItem(LAYER_PREFS_KEY);
-    if (!raw) return "ko";
-    const parsed = JSON.parse(raw) as { labelLanguage?: string };
-    return parsed.labelLanguage === "en" ? "en" : "ko";
-  } catch {
-    return "ko";
-  }
-}
-
 export function PushOptInBanner() {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,6 +56,33 @@ export function PushOptInBanner() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!isNativeApp()) return;
+
+    bumpVisitCountOncePerSession();
+    if (getVisitCount() < NATIVE_MIN_VISITS) return;
+    if (recentlyDismissed()) return;
+
+    let cancelled = false;
+    let timer: number | undefined;
+    void nativePushPermission().then((permission) => {
+      if (cancelled || permission !== "prompt") return;
+      setLang(readPushLang());
+      timer = window.setTimeout(() => {
+        if (recentlyDismissed()) return;
+        setVisible(true);
+        trackEvent("push_optin_shown", { source: "native" });
+      }, NATIVE_SHOW_DELAY_MS);
+    });
+
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (isNativeApp()) return;
     if (!pushSupported()) return;
     if (process.env.NODE_ENV !== "production") {
       // 개발에서도 UI 확인 가능 — 권한 요청은 동일
@@ -76,7 +96,7 @@ export function PushOptInBanner() {
     const permission = Notification.permission;
     if (permission === "granted" || permission === "denied") return;
 
-    setLang(readUiLang());
+    setLang(readPushLang());
 
     const timer = window.setTimeout(() => {
       if (Notification.permission !== "default") return;
@@ -103,10 +123,12 @@ export function PushOptInBanner() {
     setBusy(true);
     trackEvent("push_optin_accept");
     try {
-      const result = await ensurePushSubscription({
-        requestIfNeeded: true,
-        lang: readUiLang(),
-      });
+      const result = isNativeApp()
+        ? await ensureNativePushToken({ requestIfNeeded: true, lang: readPushLang() })
+        : await ensurePushSubscription({
+            requestIfNeeded: true,
+            lang: readPushLang(),
+          });
       if (result.ok) {
         trackEvent("push_subscribed", { source: "optin" });
         try {

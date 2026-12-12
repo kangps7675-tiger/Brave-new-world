@@ -106,6 +106,11 @@ export type IngestEnv = {
   /** mailto: or https: contact for VAPID JWT */
   VAPID_SUBJECT?: string;
   /**
+   * 앱 푸시(FCM HTTP v1) 서비스 계정 JSON 전체. `wrangler secret put FCM_SERVICE_ACCOUNT_JSON`
+   * 비어 있으면 앱 푸시는 건너뛰고 웹 푸시만 보낸다.
+   */
+  FCM_SERVICE_ACCOUNT_JSON?: string;
+  /**
    * OREF(?´ì¤?¼ì ê³µìµê²½ë³´) ?ë¡????CF Workerê° 403?´ë©´ ?´ì¤?¼ì IP ê²½ì  URL.
    * ?? https://your-proxy.example/oref/history.json
    */

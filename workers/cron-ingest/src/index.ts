@@ -56,8 +56,14 @@ import { maybeLightBaselineBackfill, runBaselineBackfill } from "./baselineBackf
 import {
   broadcastPush,
   deletePushSubscription,
+  upsertNativePushToken,
   upsertPushSubscription,
 } from "./push";
+import {
+  isNativePushPlatform,
+  isValidFcmToken,
+  normalizePushLang,
+} from "../../../src/lib/native/pushToken";
 import { dispatchSitrepDigestPush } from "./sitrepPush";
 import {
   appendAisHistory,
@@ -875,6 +881,7 @@ const ALLOWED_TRACK_EVENTS = new Set([
   "pwa_installed",
   "push_subscribed",
   "push_subscribe_denied",
+  "push_opened",
 ]);
 
 /** 브라우저 벤더 푸시 서비스 호스트 화이트리스트. */
@@ -1038,6 +1045,7 @@ const worker = {
           track: "POST /track (Bearer INGEST_CRON_SECRET, D1-less hosts like Vercel forward here)",
           pushSubscribe: "POST /push/subscribe (public; body endpoint,keys)",
           pushUnsubscribe: "POST /push/unsubscribe (body endpoint)",
+          pushNativeSubscribe: "POST /push/native/subscribe (public; body token,platform=android|ios,lang)",
           pushSend: "POST /push/send (Bearer INGEST_CRON_SECRET; body title,body,url,tag)",
           emailSubscribe: "POST /email/subscribe (public; body email,lang)",
           emailConfirm: "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다)",
@@ -1080,6 +1088,34 @@ const worker = {
               ? body.userAgent.slice(0, 256)
               : (request.headers.get("user-agent") || "").slice(0, 256) || null,
           lang: typeof body.lang === "string" ? body.lang.slice(0, 8) : null,
+        });
+        return Response.json({ ok: true });
+      } catch (error) {
+        return Response.json(
+          {
+            ok: false,
+            error: error instanceof Error ? error.message : "subscribe failed",
+          },
+          { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/push/native/subscribe" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          token?: unknown;
+          platform?: unknown;
+          lang?: unknown;
+        };
+        const token = typeof body.token === "string" ? body.token.trim() : "";
+        if (!isValidFcmToken(token) || !isNativePushPlatform(body.platform)) {
+          return Response.json({ ok: false, error: "invalid token" }, { status: 400 });
+        }
+        await upsertNativePushToken(env.DB, {
+          token,
+          platform: body.platform,
+          lang: normalizePushLang(body.lang),
         });
         return Response.json({ ok: true });
       } catch (error) {

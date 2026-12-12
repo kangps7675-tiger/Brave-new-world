@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { trackEvent } from "@/lib/trackClient";
 import { bumpVisitCountOncePerSession, getVisitCount } from "@/lib/visitPrefs";
 import { zc } from "@/lib/uiStack";
+import { isNativeApp } from "@/lib/native/nativeApp";
 
 /**
  * 홈 화면 추가 유도 (모바일 컴팩트 UI 전용).
@@ -13,6 +14,7 @@ import { zc } from "@/lib/uiStack";
  *  - 2번째 이상 방문
  *  - dwell 후 (온보딩과 겹치지 않게)
  *  - standalone이면 숨김
+ *  - 스토어 앱(Capacitor) 안이면 숨김
  */
 
 const DISMISS_KEY = "cv-pwa-prompt-dismissed-at";
@@ -56,7 +58,8 @@ export function PwaInstallPrompt() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (isStandalone() || recentlyDismissed()) return;
+    // 스토어 앱 안에서는 이미 앱이다.
+    if (isNativeApp() || isStandalone() || recentlyDismissed()) return;
 
     bumpVisitCountOncePerSession();
     if (getVisitCount() < MIN_VISITS) return;

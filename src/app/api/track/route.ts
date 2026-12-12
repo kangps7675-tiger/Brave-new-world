@@ -27,6 +27,7 @@ const ALLOWED_EVENTS = new Set([
   "push_optin_dismiss",
   "push_subscribed",
   "push_subscribe_denied",
+  "push_opened",
   "watch_pin_add",
   "watch_pin_remove",
   "axis_link_click",
