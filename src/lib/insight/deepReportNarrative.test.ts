@@ -107,4 +107,32 @@ describe("심층 보고서 7단 줄글", () => {
     expect(n.sections[4]!.paragraphs.join(" ")).toContain("보도는 12월 10일까지, 문서는 12월 9일까지");
     expect(n.sections[5]!.paragraphs.join(" ")).toContain("인용문은 원문 언어 그대로 두었습니다");
   });
+
+  it("자동 해설이 없는 보고서는 5번 절에서 그 사실을 밝히고, 억지 추론 문장을 쓰지 않는다", () => {
+    const off = buildDeepNarrative(base);
+    const offBody = off.sections[4]!.paragraphs.join(" ");
+    expect(offBody).toContain("자동 해설은 넣지 않았습니다");
+    // 근거와 상관없이 나오던 고정 템플릿은 남아 있지 않다
+    expect(offBody).not.toContain("앞으로 볼 신호는 셋");
+    expect(offBody).not.toContain("다음 주에 늘어나는지");
+
+    const failed = buildDeepNarrative({ ...base, assist: "failed" });
+    const failedBody = failed.sections[4]!.paragraphs.join(" ");
+    expect(failedBody).toContain("호출이 실패해");
+    // 실패해도 자료에서 바로 읽히는 것은 그대로 적는다
+    expect(failedBody).toContain("보도는 12월 10일까지, 문서는 12월 9일까지");
+  });
+
+  it("기관 한 곳의 글만 붙으면 교차 비교를 못 했다고 적는다 — 독립 분석이라 부르지 않는다", () => {
+    const one = buildDeepNarrative({
+      ...base,
+      research: { state: "ok", singleOrg: true, quotes: [base.research.quotes[0]!] },
+    });
+    const analysis = one.sections[1]!.paragraphs.join(" ");
+    expect(analysis).toContain("North Korea has not tested a nuclear device this year.");
+    expect(analysis).toContain("한 곳의 분석이므로 다른 기관과 교차 비교는 아직 못 했습니다");
+    expect(one.sections[2]!.paragraphs.join(" ")).toContain("한 곳뿐이라");
+    expect(one.sections[2]!.paragraphs.join(" ")).toContain("교차 비교는 아직 못 했고");
+    expect(one.notice).toContain("연구기관 1곳이 남긴 인용문 1개로 썼습니다");
+  });
 });

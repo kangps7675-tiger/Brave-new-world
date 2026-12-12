@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
-import { buildDeepReportMail, koreaDayLabel, pickCategoryDocs, pickCategoryNews } from "./deepReportMail";
+import {
+  buildDeepReportMail,
+  buildGroundedDeepReportMail,
+  koreaDayLabel,
+  pickCategoryDocs,
+  pickCategoryNews,
+  planDeepReport,
+  renderDeepReportMail,
+} from "./deepReportMail";
+import { memoryDeepDraftStore } from "./deepReportDraftCache";
+import { buildDeepNarrative, narrativeHeadings, type DeepNarrative } from "./deepReportNarrative";
 
 /**
  * 심층 보고서 한 통 — 실제로 받아 온 소식·문서만 엮는지, 없으면 없다고 적는지, 분야가 섞이지 않는지 본다.
@@ -223,5 +233,77 @@ describe("심층 보고서 메일", () => {
 
   it("한국시간 날짜를 제목에 쓴다", () => {
     expect(koreaDayLabel(NOW)).toBe("12월 10일 (목)");
+  });
+
+  it("계획과 렌더를 나눠도 같은 통이 나온다 — 모델 글을 같은 항목에 붙이기 위한 구조다", () => {
+    const input = { ...base, category: "nuclear" as const, lang: "ko" as const, news: [news()], docs: [doc()] };
+    const mail = buildDeepReportMail(input);
+    const plan = planDeepReport(input);
+    const rendered = renderDeepReportMail(input, plan, buildDeepNarrative({
+      lang: "ko",
+      categoryLabel: "핵·군비통제",
+      now: NOW,
+      windowLabel: plan.windowLabel,
+      windowDays: plan.windowDays,
+      widened: plan.widened,
+      news: plan.news,
+      docs: plan.docs,
+      research: { state: "empty", quotes: [] },
+    }));
+    expect(rendered.subject).toBe(mail.subject);
+    expect(rendered.text).toBe(mail.text);
+    expect(rendered.html).toBe(mail.html);
+    expect(plan.news.map((n) => n.link)).toEqual(["https://news.test/n1"]);
+  });
+
+  it("이미 쓴 7단 줄글을 주면 규칙 문장 대신 그 글로 그린다", () => {
+    const written: DeepNarrative = {
+      notice: "이 보고서는 보도 1건, 공식 문서 1건으로 썼습니다.",
+      summaryHeading: "한 문단 요약",
+      summary: "시설 확장 보도와 미국의 성명이 같은 주에 나왔습니다.",
+      sections: narrativeHeadings("ko").map((heading, i) => ({
+        n: String(i + 1),
+        heading,
+        paragraphs: [`${i + 1}번 절은 첨부한 근거를 이어 쓴 문단입니다.`],
+      })),
+      sourcesHeading: "출처",
+      sources: [{ n: 1, org: "Reuters", title: "북한 우라늄 농축 시설 확장, IAEA 밝혀", date: "2026-12-10", url: "https://news.test/n1", note: "제목·요약만 확인" }],
+      researchOrgs: 0,
+      researchQuotes: 0,
+    };
+    const mail = buildDeepReportMail({ ...base, category: "nuclear", lang: "ko", news: [news()], docs: [doc()], narrative: written });
+    expect(mail.html).toContain("시설 확장 보도와 미국의 성명이 같은 주에 나왔습니다");
+    expect(mail.html).toContain("5번 절은 첨부한 근거를 이어 쓴 문단입니다");
+    expect(mail.html).toContain(written.notice);
+    expect(mail.text).toContain("[1] Reuters, “북한 우라늄 농축 시설 확장, IAEA 밝혀”");
+  });
+
+  it("모델이 쓴 글은 규칙 조립보다 먼저 쓰이고, 같은 날·분야·언어면 모델을 한 번만 부른다", async () => {
+    const input = { ...base, category: "nuclear" as const, lang: "ko" as const, news: [news()], docs: [doc()], windowDays: 7 };
+    let calls = 0;
+    const writer = async () => {
+      calls += 1;
+      const sections: Record<string, string[]> = {};
+      for (const key of ["what", "analysis", "divide", "consensus", "inference"]) {
+        sections[key] = [`${key} 절은 첨부한 보도와 공식 문서의 요약만 보고 쓴 문단입니다. 근거 밖의 수치나 날짜는 넣지 않았습니다[[1]].`];
+      }
+      return JSON.stringify({ summary: "첨부한 보도 한 건과 공식 문서 한 건을 견주어 이번 주에 무엇이 있었는지 정리한 요약입니다[[1]]. 근거 밖의 내용은 넣지 않았습니다.", sections });
+    };
+    const store = memoryDeepDraftStore();
+    const first = await buildGroundedDeepReportMail(input, { writer, store, draftKey: { dateKey: "2026-12-11", category: "nuclear", lang: "ko" } });
+    const second = await buildGroundedDeepReportMail(input, { writer, store, draftKey: { dateKey: "2026-12-11", category: "nuclear", lang: "ko" } });
+    expect(first.narrativeFrom).toBe("ai");
+    expect(second.narrativeFrom).toBe("cache");
+    expect(calls).toBe(1);
+    expect(first.mail.html).toContain("이번 주에 무엇이 있었는지 정리한 요약입니다");
+    expect(second.mail.html).toBe(first.mail.html);
+  });
+
+  it("모델이 없으면 규칙 조립으로 가고, 메일은 그대로 나간다", async () => {
+    const input = { ...base, category: "nuclear" as const, lang: "ko" as const, news: [news()], docs: [doc()] };
+    const { mail, narrativeFrom } = await buildGroundedDeepReportMail(input, {});
+    expect(narrativeFrom).toBe("rules");
+    expect(mail.html).toContain("1. 무슨 일이 있었나");
+    expect(mail.text).toContain("자동 해설은 넣지 않았습니다");
   });
 });

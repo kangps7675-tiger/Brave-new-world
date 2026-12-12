@@ -3,6 +3,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import type { NewsStreamPayload } from "@/lib/news/types";
 import { loadDeepReportFeeds, loadDeepReportResearch, sendDeepReportBatch } from "./deepReportDispatch";
 import type { OutgoingMail } from "./dailyBriefingDispatch";
+import { memoryDeepDraftStore } from "./deepReportDraftCache";
 
 /**
  * 확인 직후 심층 보고서 묶음 — 고른 분야마다 한 통, 원천이 죽으면 아무것도 보내지 않는다.
@@ -63,7 +64,7 @@ const docsPayload = {
   ],
 };
 
-function feedFetch(options: { news?: boolean; docs?: boolean; research?: "ok" | "fail" | "empty" } = {}) {
+function feedFetch(options: { news?: boolean; docs?: boolean; research?: "ok" | "fail" | "empty" | "single" } = {}) {
   return (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname.includes("news-stream")) {
@@ -76,7 +77,27 @@ function feedFetch(options: { news?: boolean; docs?: boolean; research?: "ok" | 
     }
     if (url.pathname.includes("deep-report-sources")) {
       if (options.research === "fail") throw new Error("research down");
-      if (options.research === "empty") return new Response(JSON.stringify({ clusters: [] }), { status: 200 });
+      // 묶음(기관 2곳 이상)이 없는 응답 — 한 곳 요청은 최근 글 목록으로 답한다
+      if (options.research === "empty") {
+        return new Response(JSON.stringify(url.searchParams.get("cluster") === "1" ? { clusters: [] } : { items: [] }), { status: 200 });
+      }
+      if (options.research === "single") {
+        if (url.searchParams.get("cluster") === "1") return new Response(JSON.stringify({ clusters: [] }), { status: 200 });
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                source: "CSIS",
+                title: "Beyond Parallel: new construction at Yongbyon",
+                url: "https://csis.test/yongbyon",
+                at: iso(NOW - 2 * 24 * HOURS),
+                citations: [{ quote: "New construction is visible at the site in commercial imagery." }],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
       return new Response(
         JSON.stringify({
           clusters: [
@@ -243,6 +264,55 @@ describe("확인 직후 심층 보고서 발송", () => {
     expect(empty.state).toBe("empty");
     const down = await loadDeepReportResearch({ base: "https://cv.test", fetchImpl: feedFetch({ research: "fail" }), category: "nuclear", days: 7, retryDelayMs: 0 });
     expect(down.state).toBe("unavailable");
+  });
+
+  it("기관 2곳 묶음이 없으면 그 분야 최근 글 한 곳이라도 인용과 함께 싣는다", async () => {
+    const single = await loadDeepReportResearch({ base: "https://cv.test", fetchImpl: feedFetch({ research: "single" }), category: "nuclear", days: 7, retryDelayMs: 0 });
+    expect(single.state).toBe("ok");
+    expect(single.singleOrg).toBe(true);
+    expect(single.quotes).toHaveLength(1);
+    expect(single.quotes[0]).toMatchObject({ org: "CSIS", url: "https://csis.test/yongbyon" });
+
+    const { sent, send } = recorder();
+    await sendDeepReportBatch(options(send, feedFetch({ research: "single" })), target(["nuclear"]));
+    expect(sent[0]!.html).toContain("New construction is visible at the site in commercial imagery.");
+    expect(sent[0]!.text).toContain("한 곳의 분석이므로 다른 기관과 교차 비교는 아직 못 했습니다");
+    expect(sent[0]!.html).not.toContain("독립 분석 자리가 비어 있습니다");
+  });
+
+  it("소식은 워밍 중 빈 목록을 받지 않도록 live=1로 부른다", async () => {
+    const seen: string[] = [];
+    const inner = feedFetch();
+    const counting = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(String(input));
+      return inner(input as never, init);
+    }) as unknown as typeof fetch;
+    await loadDeepReportFeeds({ base: "https://cv.test", fetchImpl: counting, lang: "en", now: NOW, retryDelayMs: 0 });
+    const newsCall = seen.find((url) => url.includes("news-stream"))!;
+    expect(newsCall).toContain("lang=en");
+    expect(newsCall).toContain("live=1");
+  });
+
+  it("같은 날·분야·언어의 원고가 있으면 확인 메일도 모델을 다시 부르지 않는다", async () => {
+    const store = memoryDeepDraftStore();
+    let calls = 0;
+    const writer = async () => {
+      calls += 1;
+      const sections: Record<string, string[]> = {};
+      for (const key of ["what", "analysis", "divide", "consensus", "inference"]) {
+        sections[key] = [`${key} 절은 첨부한 보도와 공식 문서의 요약만 보고 쓴 문단입니다[[1]]. 근거 밖의 수치는 넣지 않았습니다.`];
+      }
+      return JSON.stringify({ summary: "확인 직후 보내는 한 통으로, 첨부한 보도 한 건과 공식 문서 한 건을 견주어 정리한 요약입니다[[1]].", sections });
+    };
+    const { sent, send } = recorder();
+    const opts = { ...options(send, feedFetch({ research: "single" })), narrativeWriter: writer, draftStore: store };
+    const first = await sendDeepReportBatch(opts, target(["nuclear"]));
+    const second = await sendDeepReportBatch(opts, target(["nuclear"]));
+    expect(first.sent).toBe(1);
+    expect(second.sent).toBe(1);
+    expect(calls).toBe(1);
+    expect(sent[0]!.html).toContain("첨부한 보도 한 건과 공식 문서 한 건을 견주어 정리한 요약입니다");
+    expect(sent[1]!.html).toBe(sent[0]!.html);
   });
 
   it("두 원천을 한 번씩만 부른다 — 분야가 여럿이어도 사이트 호출은 늘지 않는다", async () => {
