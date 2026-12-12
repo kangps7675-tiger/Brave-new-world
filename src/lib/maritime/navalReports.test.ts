@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { classifyNavalReport, detectReportCountry } from "@/lib/maritime/navalReports";
+import {
+  classifyNavalReport,
+  detectReportCountry,
+  locateNavalArea,
+} from "@/lib/maritime/navalReports";
 
 /**
  * 실제 2026-12-12 RSS 응답에서 가져온 제목 — 지어낸 예시가 아니다.
@@ -8,6 +12,24 @@ import { classifyNavalReport, detectReportCountry } from "@/lib/maritime/navalRe
 const REAL = {
   cnCoastGuard: "중국·필리핀, 남중국해서 또 해상 충돌…中해경 물대포 발사",
   cnJapanBoat: "中 해경, 센카쿠서 이틀간 日 어선 퇴거 조치…16시간 대치",
+  cnPatrol: "中国海警舰艇编队12月7日在我钓鱼岛及其附属岛屿领海内维权巡航",
+  cnLiveFire: "中国海军在南海举行实弹演习",
+  cnTheaterDrill: "解放军东部战区在台海周边开展联合演习",
+  cnCarrier: "中国海军山东舰航母编队赴西太平洋训练",
+  cnShipsTracked: "9 Chinese ships tracked around Taiwan",
+  cnCuttersSpar: "Chinese, Philippine Cutters Spar in Luzon Strait Dispute",
+  cnExpel: "China Coast Guard Expels Japanese Fishing Boat from Disputed Waters",
+  cnProcurement: "中国海军新型驱逐舰下水",
+  cnAirshow: "PLA Navy Marine Corps stages combat demonstration at Airshow China",
+  jpMixedChars: "軍は台湾海峡で中国海軍の艦艇を監視",
+  ruBalticExercise: "На Балтийском флоте прошло плановое учение по противоподводно-диверсионной обороне",
+  ruBlackSea: "Фрегат Черноморского флота вышел в море на учения",
+  ruPacificVisit: "Отряд Тихоокеанского флота прибыл во Вьетнам",
+  ruProcurement: "Россия спустила на воду новый фрегат для ВМФ",
+  natoSnmg: "NATO SNMG1 conducts exercise in the Baltic Sea",
+  natoSentry: "NATO Baltic Sentry patrols Baltic Sea after cable damage",
+  natoBaltops: "BALTOPS 2026 begins in the Baltic Sea",
+  natoMemberFirst: "Royal Navy frigate joins NATO Baltic Sentry patrol in the Baltic Sea",
   krCruise: "해군 순항훈련 한산도함, 칠레 발파라이소항 입항",
   krFireDrill: "해군1함대, 동해소방서와 함정 화재 합동 소방훈련",
   krBootcamp: "해군교육사, 해군병 731기 ‘5주간의 기초군사훈련’ 돌입",
@@ -108,5 +130,124 @@ describe("classifyNavalReport / detectReportCountry — real headlines", () => {
       kind: "naval-exercise",
     });
     expect(classifyNavalReport("TNI AL gelar latihan tempur di Laut Natuna").naval).toBe(true);
+  });
+});
+
+describe("Chinese-language naval reports", () => {
+  it("reads a coast guard patrol around the Diaoyu islands", () => {
+    expect(classifyNavalReport(REAL.cnPatrol)).toMatchObject({
+      naval: true,
+      kind: "fleet-movement",
+    });
+    expect(detectReportCountry(REAL.cnPatrol)).toBe("CN");
+    expect(locateNavalArea([REAL.cnPatrol])?.label).toBe("East China Sea");
+  });
+
+  it("reads a live-fire drill in the South China Sea", () => {
+    expect(classifyNavalReport(REAL.cnLiveFire)).toMatchObject({
+      naval: true,
+      kind: "live-firing",
+    });
+    expect(detectReportCountry(REAL.cnLiveFire)).toBe("CN");
+    expect(locateNavalArea([REAL.cnLiveFire])?.label).toBe("South China Sea");
+  });
+
+  it("reads a theater command exercise around Taiwan and puts it in the strait", () => {
+    expect(classifyNavalReport(REAL.cnTheaterDrill)).toMatchObject({
+      naval: true,
+      kind: "naval-exercise",
+    });
+    expect(detectReportCountry(REAL.cnTheaterDrill)).toBe("CN");
+    expect(locateNavalArea([REAL.cnTheaterDrill])?.label).toBe("Taiwan Strait");
+  });
+
+  it("reads a carrier group training cruise as Western Pacific", () => {
+    expect(classifyNavalReport(REAL.cnCarrier)).toMatchObject({
+      naval: true,
+      kind: "carrier-deployment",
+    });
+    expect(locateNavalArea([REAL.cnCarrier])).toMatchObject({ lat: 20, lng: 140 });
+  });
+
+  it("reads Taiwan's daily count of Chinese ships as China", () => {
+    expect(classifyNavalReport(REAL.cnShipsTracked).naval).toBe(true);
+    expect(detectReportCountry(REAL.cnShipsTracked)).toBe("CN");
+  });
+
+  it("reads cutter sparring, an expulsion and a fishing-boat eviction as standoffs", () => {
+    expect(classifyNavalReport(REAL.cnCuttersSpar)).toMatchObject({
+      naval: true,
+      kind: "maritime-standoff",
+    });
+    expect(detectReportCountry(REAL.cnCuttersSpar)).toBe("CN");
+    expect(classifyNavalReport(REAL.cnJapanBoat)).toMatchObject({
+      naval: true,
+      kind: "maritime-standoff",
+    });
+    expect(detectReportCountry(REAL.cnJapanBoat)).toBe("CN");
+    expect(classifyNavalReport(REAL.cnExpel)).toMatchObject({
+      naval: true,
+      kind: "maritime-standoff",
+    });
+  });
+
+  it("drops a launch ceremony and an airshow display", () => {
+    expect(classifyNavalReport(REAL.cnProcurement).naval).toBe(false);
+    expect(classifyNavalReport(REAL.cnAirshow).naval).toBe(false);
+  });
+
+  it("reads a Japanese-language report on the Chinese navy", () => {
+    expect(classifyNavalReport(REAL.jpMixedChars).naval).toBe(true);
+    expect(detectReportCountry(REAL.jpMixedChars)).toBe("CN");
+  });
+});
+
+describe("Russian-language naval reports", () => {
+  it("reads a Baltic Fleet exercise and places it in the Baltic Sea", () => {
+    expect(classifyNavalReport(REAL.ruBalticExercise)).toMatchObject({
+      naval: true,
+      kind: "naval-exercise",
+    });
+    expect(detectReportCountry(REAL.ruBalticExercise)).toBe("RU");
+    expect(locateNavalArea([REAL.ruBalticExercise])?.label).toBe("Baltic Sea");
+  });
+
+  it("reads a Black Sea Fleet frigate sailing out for drills", () => {
+    expect(classifyNavalReport(REAL.ruBlackSea)).toMatchObject({
+      naval: true,
+      kind: "naval-exercise",
+    });
+    expect(detectReportCountry(REAL.ruBlackSea)).toBe("RU");
+    expect(locateNavalArea([REAL.ruBlackSea])?.label).toBe("Black Sea");
+  });
+
+  it("reads a Pacific Fleet detachment arriving in Vietnam", () => {
+    expect(classifyNavalReport(REAL.ruPacificVisit)).toMatchObject({
+      naval: true,
+      kind: "fleet-movement",
+    });
+    expect(detectReportCountry(REAL.ruPacificVisit)).toBe("RU");
+  });
+
+  it("drops a new frigate entering service", () => {
+    expect(classifyNavalReport(REAL.ruProcurement).naval).toBe(false);
+  });
+});
+
+describe("NATO-led maritime activity", () => {
+  it("reads a standing NATO group exercise and a Baltic Sentry patrol as NATO", () => {
+    expect(classifyNavalReport(REAL.natoSnmg)).toMatchObject({
+      naval: true,
+      kind: "naval-exercise",
+    });
+    expect(detectReportCountry(REAL.natoSnmg)).toBe("NATO");
+    expect(classifyNavalReport(REAL.natoSentry).naval).toBe(true);
+    expect(detectReportCountry(REAL.natoSentry)).toBe("NATO");
+    expect(detectReportCountry(REAL.natoBaltops)).toBe("NATO");
+  });
+
+  it("keeps a member navy that took part under its own flag", () => {
+    expect(classifyNavalReport(REAL.natoMemberFirst).naval).toBe(true);
+    expect(detectReportCountry(REAL.natoMemberFirst)).toBe("GB");
   });
 });

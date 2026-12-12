@@ -26,7 +26,7 @@ import { loadUsCarrierSnapshot } from "@/lib/usCarriers/snapshotStore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-/** RSS 8개를 처음 받을 때 몇 초 걸린다 — 인스턴스당 5분 캐시로 이후 요청은 짧다. */
+/** RSS·Google News 23곳을 처음 받을 때 몇 초 걸린다 — 인스턴스당 5분 캐시로 이후 요청은 짧다. */
 export const maxDuration = 60;
 
 /** 지구본 레이어·패널용 — 한 번에 최대 몇 건까지 */
@@ -38,7 +38,26 @@ const WARNING_SCAN_LIMIT = 900;
 const DIGEST_WINDOW_DAYS = 30;
 /** GDELT는 보도 좌표를 보강하는 데만 쓴다 — 제목이 없어 활동 판정에는 못 쓴다 */
 const GDELT_WINDOW_DAYS = 30;
-const GDELT_TAGS = ["maritime", "pacific", "atlantic", "arctic"];
+/**
+ * 좌표 보강에 쓸 GDELT 묶음.
+ *
+ * 수집 워커(`workers/cron-ingest/src/gdeltExport.ts`)는 지역 묶음 이름에
+ * `-tension`을 붙여 저장한다(`pacific-tension`). 예전에 여기서 `pacific`만
+ * 찾아서 표에 행이 쌓여도 늘 0건으로 잡혔고, 그래서 보도 좌표 보강이
+ * 한 번도 돌지 않았다. 두 표기를 같이 넣고 바다와 관련된 대만 묶음도 쓴다.
+ */
+const GDELT_TAGS = [
+  "maritime",
+  "pacific",
+  "atlantic",
+  "arctic",
+  "taiwan",
+  "maritime-tension",
+  "pacific-tension",
+  "atlantic-tension",
+  "arctic-tension",
+  "taiwan-tension",
+];
 const GDELT_SCAN_LIMIT = 1500;
 const EXERCISE_SCAN_LIMIT = 200;
 const OFFICIAL_DOC_SCAN_LIMIT = 300;
@@ -104,7 +123,7 @@ function issuerCountry(issuerId: string): NavalCountryCode | null {
  *  · NGA/JHOD 항행경보 중 군사성 경보만 (D1 스냅샷, 서버에서 상류를 다시 찌르지 않는다)
  *  · 미 해군 항모 전단 (D1 스냅샷, 없으면 시드)
  *  · 해군 동향 보도 (승인된 함선 이동 관측)
- *  · 해상군사 보도 (해군·해경 관련 RSS, 7일)
+ *  · 해상군사 보도 (해군·해경 관련 RSS·나라별 Google News 질의, 최근 2주)
  *  · 군사훈련 기록 중 해상 훈련 (D1)
  *  · 정부·군 공식 발표 중 해상 활동 (D1)
  *
