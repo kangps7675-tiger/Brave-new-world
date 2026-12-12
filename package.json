@@ -231,7 +231,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.1",
-    "@cloudflare/puppeteer": "^1.4.0",
+    "@cloudflare/puppeteer": "^2.0.1",
     "@cloudflare/workers-types": "^5.20261108.1",
     "@opennextjs/cloudflare": "1.15.1",
     "@playwright/test": "^1.65.0",
