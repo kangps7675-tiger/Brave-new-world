@@ -13,8 +13,16 @@ import {
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 import type { ViewPackageId } from "@/lib/viewPackages";
+import { keepAliveAfterResponse } from "@/lib/server/afterResponse";
 
 export const NEWS_MEMORY_TTL_MS = 90_000;
+
+/**
+ * 진행 중 빌드를 믿는 최대 시간. 라우트 maxDuration(120초)보다 길게 걸린 빌드는
+ * 얼었거나 끊긴 것으로 보고 새로 시작한다. 얼어 있는 약속 하나가 같은 인스턴스의
+ * 모든 요청을 「모으는 중」에 묶어 두던 자리(2026-12-12).
+ */
+export const NEWS_BUILD_STALE_MS = 150_000;
 
 /**
  * D1 읽기에 주는 시간. 이 안에 못 받으면 기다리지 않고 다음 길로 넘어간다.
@@ -42,7 +50,7 @@ type MemoryEntry = { at: number; payload: NewsStreamPayload; stale: boolean };
 const memoryCache = new Map<string, MemoryEntry>();
 
 /** 같은 cacheKey로 이미 도는 빌드. 새 요청이 들어와도 이 약속을 함께 기다린다. */
-const inFlightBuilds = new Map<string, Promise<NewsStreamPayload>>();
+const inFlightBuilds = new Map<string, { task: Promise<NewsStreamPayload>; startedAt: number }>();
 
 /** 캐시 사본의 번역을 뒤에서 채우는 작업 — 같은 키로 하나만 돈다. */
 const localizationRepairs = new Map<string, Promise<void>>();
@@ -145,6 +153,17 @@ export function isNewsStreamBuildInFlight(cacheKey: string): boolean {
   return inFlightBuilds.has(cacheKey);
 }
 
+/** 테스트용 — 진행 중 빌드의 시작 시각을 과거로 돌려 얼어붙은 빌드를 흉내 낸다. */
+export function ageNewsStreamBuildForTest(cacheKey: string, ageMs: number) {
+  const entry = inFlightBuilds.get(cacheKey);
+  if (entry) entry.startedAt = Date.now() - ageMs;
+}
+
+/** D1 쓰기는 응답 뒤에도 끝까지 가게 붙잡아 둔다. */
+function persistToD1(options: Parameters<typeof writeNewsStreamToD1>[0]) {
+  void keepAliveAfterResponse(writeNewsStreamToD1(options));
+}
+
 export function isLocalizationRepairInFlight(cacheKey: string): boolean {
   return localizationRepairs.has(cacheKey);
 }
@@ -160,13 +179,14 @@ export function buildAndCacheNewsStream(options: {
 }): Promise<NewsStreamPayload> {
   const key = newsCacheKey(options.packages, options.lang);
   const running = inFlightBuilds.get(key);
-  if (running) return running;
+  if (running && Date.now() - running.startedAt < NEWS_BUILD_STALE_MS) return running.task;
 
-  const task = buildAndCacheOnce(key, options).finally(() => {
-    if (inFlightBuilds.get(key) === task) inFlightBuilds.delete(key);
+  const task: Promise<NewsStreamPayload> = buildAndCacheOnce(key, options).finally(() => {
+    if (inFlightBuilds.get(key)?.task === task) inFlightBuilds.delete(key);
   });
-  inFlightBuilds.set(key, task);
-  return task;
+  inFlightBuilds.set(key, { task, startedAt: Date.now() });
+  // 첫 응답이 「모으는 중」으로 먼저 나가도 RSS·번역·D1 저장은 끝까지 간다
+  return keepAliveAfterResponse(task);
 }
 
 async function buildAndCacheOnce(
@@ -178,7 +198,7 @@ async function buildAndCacheOnce(
     options.lang,
   );
   writeNewsMemoryCache(key, payload);
-  void writeNewsStreamToD1({
+  persistToD1({
     cacheKey: key,
     packages: options.packages?.join(",") ?? null,
     lang: options.lang,
@@ -218,7 +238,7 @@ function repairLocalizationInBackground(options: {
     .then((localized) => {
       if (localized === payload) return;
       writeNewsMemoryCache(key, localized);
-      void writeNewsStreamToD1({
+      persistToD1({
         cacheKey: key,
         packages: packages?.join(",") ?? null,
         lang,
@@ -232,6 +252,7 @@ function repairLocalizationInBackground(options: {
       if (localizationRepairs.get(key) === task) localizationRepairs.delete(key);
     });
   localizationRepairs.set(key, task);
+  void keepAliveAfterResponse(task);
 }
 
 export type ResolveNewsStreamResult = {
@@ -270,7 +291,7 @@ export async function resolveNewsStream(options: {
       const payload = localizeCachedPayload(mem.payload, options.lang);
       if (payload !== mem.payload) {
         writeNewsMemoryCache(key, payload, mem.stale);
-        void writeNewsStreamToD1({
+        persistToD1({
           cacheKey: key,
           packages: options.packages?.join(",") ?? null,
           lang: options.lang,
@@ -287,15 +308,26 @@ export async function resolveNewsStream(options: {
       return { payload, source: "memory", stale: mem.stale };
     }
 
+    const d1Read = readNewsStreamFromD1(key, NEWS_D1_TTL_MS);
     const fromD1 = await withTimeout(
-      readNewsStreamFromD1(key, NEWS_D1_TTL_MS),
+      d1Read,
       Math.min(NEWS_CACHED_READ_BUDGET_MS, Math.max(1, remaining())),
     );
+    if (!fromD1) {
+      // 예산 안에 못 받은 D1 사본도 버리지 않는다. 늦게 와도 메모리에 올려 두면
+      // 몇 초 뒤 화면이 다시 물을 때 바로 받는다(차가운 인스턴스의 첫 D1 HTTP 왕복)
+      void keepAliveAfterResponse(
+        d1Read.then((late) => {
+          if (!late?.payload || readMemoryEntry(key)) return;
+          writeNewsMemoryCache(key, localizeCachedPayload(late.payload, options.lang), late.stale);
+        }),
+      );
+    }
     if (fromD1?.payload) {
       const payload = localizeCachedPayload(fromD1.payload, options.lang);
       writeNewsMemoryCache(key, payload, fromD1.stale);
       if (payload !== fromD1.payload) {
-        void writeNewsStreamToD1({
+        persistToD1({
           cacheKey: key,
           packages: options.packages?.join(",") ?? null,
           lang: options.lang,

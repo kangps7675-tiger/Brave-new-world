@@ -61,6 +61,7 @@ import {
   type EconomyGenreFilter,
 } from "@/lib/news/economyGenres";
 import { isEconomyNewsMode } from "@/lib/news/feedCatalog";
+import { shouldFetchNewsLive } from "@/lib/news/newsPendingRetry";
 import { isGeopoliticsOnlyTheater } from "@/lib/news/regionalConflictNews";
 import type { ViewPackageId, ViewerMode } from "@/lib/viewPackages";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -453,7 +454,7 @@ export function NewsStreamProvider({
   const onPayloadChangeRef = useRef(onPayloadChange);
   onPayloadChangeRef.current = onPayloadChange;
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { live?: boolean }) => {
     try {
       const params = new URLSearchParams();
       if (viewPackages.length > 0) {
@@ -461,6 +462,7 @@ export function NewsStreamProvider({
       }
       // 지정학·지경학 모두 — 한글 모드면 서버가 제목/요약을 KO로 번역
       params.set("lang", labelLanguage === "en" ? "en" : "ko");
+      if (options?.live === true) params.set("live", "1");
       const qs = params.toString() ? `?${params.toString()}` : "";
       const newsRes = await fetch(`/api/news-stream${qs}`, { cache: "no-store" });
       const data = (await newsRes.json()) as NewsStreamPayload;
@@ -485,7 +487,8 @@ export function NewsStreamProvider({
   /**
    * 「모으는 중」(pending)으로 먼저 온 응답은 몇 초 뒤 다시 묻는다.
    * 기본 폴링(2분 30초)을 기다리면 뼈대가 그동안 서 있게 된다.
-   * 빌드가 끝날 때까지만, 최대 여섯 번(24초)까지 — 그 뒤는 평소 폴링에 맡긴다.
+   * 두 번 연달아 「모으는 중」이면 짧게 다시 묻지 않고 `live=1`로 빌드가 끝날 때까지
+   * 기다려 받는다. 서버 쪽 빌드가 멈춰 있어도 뼈대가 끝없이 서 있지 않게 한다.
    */
   const pendingRetriesRef = useRef(0);
   useEffect(() => {
@@ -496,7 +499,7 @@ export function NewsStreamProvider({
     if (!visible || pendingRetriesRef.current >= 6) return;
     const timer = window.setTimeout(() => {
       pendingRetriesRef.current += 1;
-      void refresh();
+      void refresh({ live: shouldFetchNewsLive(pendingRetriesRef.current) });
     }, 4_000);
     return () => window.clearTimeout(timer);
   }, [payload, visible, refresh]);

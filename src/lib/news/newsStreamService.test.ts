@@ -64,10 +64,13 @@ import {
   readNewsStreamFromD1,
 } from "@/lib/news/d1NewsSnapshots";
 import {
+  NEWS_BUILD_STALE_MS,
+  ageNewsStreamBuildForTest,
   buildAndCacheNewsStream,
   isLocalizationRepairInFlight,
   isNewsStreamBuildInFlight,
   newsCacheKey,
+  readNewsMemoryCache,
   resetNewsStreamCacheForTest,
   resolveNewsStream,
 } from "@/lib/news/newsStreamService";
@@ -277,6 +280,47 @@ describe("resolveNewsStream — 첫 응답 예산", () => {
     expect(result.source).toBe("warming");
 
     gate.resolve();
+    await vi.waitFor(() => expect(isNewsStreamBuildInFlight(KEY)).toBe(false));
+  });
+
+  it("예산 안에 못 받은 D1 사본도 늦게 오면 메모리에 올려 다음 요청이 받는다", async () => {
+    const d1 = deferred();
+    const build = deferred();
+    state.d1Gate = d1.promise;
+    state.buildGate = build.promise;
+    state.rows = [snapshotRow(60_000)];
+
+    const first = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    expect(first.source).toBe("warming");
+
+    expect(readNewsMemoryCache(KEY)).toBeNull();
+    d1.resolve();
+    await vi.waitFor(() => expect(readNewsMemoryCache(KEY)).not.toBeNull());
+
+    const next = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    expect(next.source).toBe("memory");
+
+    build.resolve();
+    await vi.waitFor(() => expect(isNewsStreamBuildInFlight(KEY)).toBe(false));
+  });
+
+  it("너무 오래 걸린 진행 중 빌드는 얼어붙은 것으로 보고 새로 시작한다", async () => {
+    const frozen = deferred();
+    state.buildGate = frozen.promise;
+
+    const first = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    expect(first.source).toBe("warming");
+    expect(state.builds).toBe(1);
+
+    // 응답 뒤에 실행이 멈춘 인스턴스: 약속은 끝나지 않은 채 남아 있다
+    ageNewsStreamBuildForTest(KEY, NEWS_BUILD_STALE_MS + 1_000);
+    state.buildGate = null;
+
+    const next = await resolveNewsStream({ lang: "ko", budgetMs: 200 });
+    expect(next.source).toBe("live");
+    expect(state.builds).toBe(2);
+
+    frozen.resolve();
     await vi.waitFor(() => expect(isNewsStreamBuildInFlight(KEY)).toBe(false));
   });
 
