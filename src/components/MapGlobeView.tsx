@@ -16,6 +16,7 @@ import {
 } from "react";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
 import { isLayerVisible } from "@/lib/globeLayerAnim";
+import { isMapOverlayClick } from "@/lib/mapOverlayClick";
 import dynamic from "next/dynamic";
 import Map, { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl, type ExpressionSpecification } from "maplibre-gl";
@@ -2066,8 +2067,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     (event: {
       lngLat: { lat: number; lng: number };
       point?: { x: number; y: number };
+      originalEvent?: { target?: unknown };
       features?: { layer?: { id?: string }; properties?: { index?: number; id?: unknown } }[];
     }) => {
+      /**
+       * 마커·콜아웃·컨트롤을 누른 클릭은 지도 클릭이 아니다.
+       * maplibre가 click 리스너를 캔버스 컨테이너에 달고 있어서, 콜아웃의 「닫기」를 누르면
+       * 그 아래 국가 면이 잡히고 카메라가 그 나라로 확대되곤 했다. 닫기는 닫기만 해야 한다.
+       */
+      if (isMapOverlayClick(event)) return;
+
       // 라이브러리 자동 픽킹을 꺼두었으므로, 클릭에서도 여기서 픽킹한다(클릭은 드물어 비용이 문제되지 않는다).
       const features = event.features ?? pickFeatures(event.point);
 
