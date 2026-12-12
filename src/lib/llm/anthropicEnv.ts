@@ -8,6 +8,14 @@ import { isApiStubMode } from "@/lib/apiStubMode";
 /** 기본 모델 — 키 발급 후 ANTHROPIC_MODEL 로 덮어쓰기 */
 export const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-6";
 
+/**
+ * 경량 작업 모델 — 짧은 요약, 쟁점 분해, 공식문서 브리핑, 분류.
+ * Sonnet 의 3분의 1 가격($1/$5 vs $3/$15 per MTok)이고 응답도 빠르다.
+ * 7단 줄글 심층 보고서처럼 긴 서사가 필요한 곳은 이 모델을 쓰지 않는다.
+ * ANTHROPIC_LIGHT_MODEL 로 덮어쓴다.
+ */
+export const DEFAULT_ANTHROPIC_LIGHT_MODEL = "claude-haiku-4-5-20251001";
+
 export function getServerAnthropicApiKey(): string | null {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   return key || null;
@@ -15,6 +23,11 @@ export function getServerAnthropicApiKey(): string | null {
 
 export function getAnthropicModel(): string {
   return process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL;
+}
+
+/** 짧은 요약·분류용 경량 모델 */
+export function getAnthropicLightModel(): string {
+  return process.env.ANTHROPIC_LIGHT_MODEL?.trim() || DEFAULT_ANTHROPIC_LIGHT_MODEL;
 }
 
 /** 배치·편집 digest LLM 경로 (유저 BYOK와 무관) */
@@ -79,6 +92,8 @@ export type ClaudeServerStatus = {
   /** 지정학·지경학 등불 풀이쓰기 사용 가능 */
   dailyLampLlmReady: boolean;
   model: string;
+  /** 짧은 요약·분류에 쓰는 경량 모델 (ANTHROPIC_LIGHT_MODEL) */
+  lightModel: string;
   /** 유저 분석은 BYOK — 서버 키 미사용 */
   userAnalyzeMode: "byok";
 };
@@ -91,6 +106,7 @@ export function getClaudeServerStatus(): ClaudeServerStatus {
     digestLlmReady: isLlmNewsDigestEnabled(),
     dailyLampLlmReady: isLlmDailyLampEnabled(),
     model: getAnthropicModel(),
+    lightModel: getAnthropicLightModel(),
     userAnalyzeMode: "byok",
   };
 }

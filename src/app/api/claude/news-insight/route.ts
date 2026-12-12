@@ -2,6 +2,7 @@ import { rateLimitKey } from "@/lib/auth/clientIdentity";
 import { NextRequest, NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import {
+  getAnthropicLightModel,
   getAnthropicModel,
   getServerAnthropicApiKey,
   isLlmWhyMattersServerEnabled,
@@ -188,12 +189,12 @@ export async function POST(request: NextRequest) {
   const system = buildNewsInsightSystem(lang, mode);
   const user = buildNewsInsightUserMessage(input);
 
-  async function runClaude(apiKey: string, billing: string, callMode: string) {
+  async function runClaude(apiKey: string, billing: string, callMode: string, model: string) {
     const result = await callClaudeMessages({
       apiKey,
       system,
       user,
-      model: getAnthropicModel(),
+      model,
       maxTokens: 1600,
     });
     if (!result.ok) {
@@ -245,7 +246,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const out = await runClaude(userKey, "user-byok", "deep");
+    // 유저 키(BYOK)로 깊게 보는 요청은 유저가 고른 모델 그대로 — 서버가 값을 깎지 않는다
+    const out = await runClaude(userKey, "user-byok", "deep", getAnthropicModel());
     if (out.error) {
       return NextResponse.json(
         {
@@ -272,7 +274,8 @@ export async function POST(request: NextRequest) {
   if (isLlmWhyMattersServerEnabled() && ip && allowServerDay(ip)) {
     const serverKey = getServerAnthropicApiKey();
     if (serverKey) {
-      const out = await runClaude(serverKey, "server-short", "quick");
+      // 서버 키로 나가는 짧은 요약 — 경량 모델로 충분하다
+      const out = await runClaude(serverKey, "server-short", "quick", getAnthropicLightModel());
       if (!out.error) {
         return NextResponse.json({
           ok: true,

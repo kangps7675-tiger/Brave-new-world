@@ -13,7 +13,7 @@ import {
   type AskLayersResolved,
 } from "@/lib/askLayersIntent";
 import { loadDailyRanks, utcRankDate } from "@/lib/dailyRanks";
-import { getServerAnthropicApiKey } from "@/lib/llm/anthropicEnv";
+import { getAnthropicLightModel, getServerAnthropicApiKey } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 
 export const runtime = "nodejs";
@@ -21,8 +21,7 @@ export const dynamic = "force-dynamic";
 
 const CACHE_MS = 30 * 60 * 1000;
 const SERVER_MAX_PER_DAY = 8;
-const HAIKU_MODEL =
-  process.env.ASK_LAYERS_MODEL?.trim() || "claude-haiku-4-5-20251001";
+const HAIKU_MODEL = process.env.ASK_LAYERS_MODEL?.trim() || getAnthropicLightModel();
 
 const serverDayHits = new Map<string, { count: number; day: string }>();
 

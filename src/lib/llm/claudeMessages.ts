@@ -5,6 +5,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { getAnthropicModel } from "@/lib/llm/anthropicEnv";
+import { shouldCacheSystemPrompt } from "@/lib/llm/promptCache";
 
 export type ClaudeTextResult = {
   ok: true;
@@ -12,6 +13,10 @@ export type ClaudeTextResult = {
   model: string;
   inputTokens?: number;
   outputTokens?: number;
+  /** 캐시에서 읽은 입력 토큰 (0.1배 가격) */
+  cacheReadTokens?: number;
+  /** 이번 호출이 캐시에 새로 쓴 입력 토큰 (1.25배 가격) */
+  cacheCreationTokens?: number;
 };
 
 export type ClaudeErrorResult = {
@@ -25,6 +30,30 @@ export type ClaudeErrorResult = {
 
 export type ClaudeResult = ClaudeTextResult | ClaudeErrorResult;
 
+/** system 블록 — 캐시를 켤 때만 cache_control 이 붙는다 */
+type SystemBlock = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
+
+/**
+ * 시스템 지침을 문자열로 보낼지 블록으로 보낼지 정한다.
+ * `cacheSystem`을 켜도 시스템 지침이 모델의 최소 캐시 길이보다 짧으면 문자열 그대로 보낸다
+ * (짧으면 표시를 달아도 캐시되지 않으므로 굳이 모양을 바꾸지 않는다).
+ */
+export function systemPayloadOf(options: {
+  system: string;
+  model: string;
+  cacheSystem?: boolean;
+}): string | SystemBlock[] {
+  const cache = shouldCacheSystemPrompt({
+    system: options.system,
+    model: options.model,
+    requested: options.cacheSystem === true,
+  });
+  if (!cache) return options.system;
+  const block: SystemBlock = { type: "text", text: options.system };
+  block.cache_control = { type: "ephemeral" };
+  return [block];
+}
+
 export async function callClaudeMessages(options: {
   apiKey: string;
   system: string;
@@ -34,6 +63,12 @@ export async function callClaudeMessages(options: {
   /** 긴 글(심층 보고서)은 기본 25초로 모자란다 */
   timeoutMs?: number;
   signal?: AbortSignal;
+  /**
+   * 긴 시스템 지침을 캐시한다(Anthropic Prompt Caching).
+   * 같은 지침으로 5분 안에 다시 부르면 입력 토큰을 0.1배 가격으로 읽는다.
+   * 지침이 모델별 최소 길이(보통 1,024토큰)보다 짧으면 조용히 캐시 없이 보낸다.
+   */
+  cacheSystem?: boolean;
 }): Promise<ClaudeResult> {
   const model = options.model || getAnthropicModel();
   const maxTokens = options.maxTokens ?? 1024;
@@ -49,7 +84,11 @@ export async function callClaudeMessages(options: {
       {
         model,
         max_tokens: maxTokens,
-        system: options.system,
+        system: systemPayloadOf({
+          system: options.system,
+          model,
+          cacheSystem: options.cacheSystem,
+        }),
         messages: [{ role: "user", content: options.user }],
       },
       { signal: options.signal },
@@ -80,11 +119,18 @@ export async function callClaudeMessages(options: {
     return { ok: false, status: 502, error: "빈 응답" };
   }
 
+  const usage = message.usage as Anthropic.Usage & {
+    cache_read_input_tokens?: number | null;
+    cache_creation_input_tokens?: number | null;
+  };
+
   return {
     ok: true,
     text,
     model: message.model || model,
-    inputTokens: message.usage.input_tokens,
-    outputTokens: message.usage.output_tokens,
+    inputTokens: usage.input_tokens,
+    outputTokens: usage.output_tokens,
+    cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+    cacheCreationTokens: usage.cache_creation_input_tokens ?? 0,
   };
 }

@@ -5,6 +5,8 @@
  * - 셋째 칸(향후 파장)은 문서 한 건이 아니라 다섯 축(RSS·텔레그램·GDELT·싱크탱크·팩트시트·관보) 교차 신호를
  *   묶어 쓴다. 신호는 `collectBriefCrossSignals`가 짧은 타임아웃으로 모으고, 못 본 축은 못 봤다고 남긴다.
  * - 같은 문서 + 언어는 2시간 칸 캐시에 두어 중복 과금을 막는다(교차 신호가 낡지 않을 만큼만).
+ *   메모리 캐시가 비어 있으면 D1(llm_result_cache)에서 먼저 찾는다 — 워커 인스턴스가 달라도 같은 글을 다시 사 오지 않는다.
+ * - 세 칸으로 줄이는 경량 작업이라 경량 모델(ANTHROPIC_LIGHT_MODEL, 기본 Haiku)을 쓴다.
  * - 키 없음·스텁·타임아웃·형식 오류는 모두 `rule-fallback` 이고, 이때도 교차 신호 숫자로 만든 규칙 폴백
  *   문장을 함께 돌려준다. 화면이 빈 칸으로 남지 않는다.
  */
@@ -12,8 +14,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/apiRateLimit";
 import { isApiStubMode } from "@/lib/apiStubMode";
-import { getAnthropicModel, getServerAnthropicApiKey, isLlmDocBriefEnabled } from "@/lib/llm/anthropicEnv";
+import { getAnthropicLightModel, getServerAnthropicApiKey, isLlmDocBriefEnabled } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import { buildDocBriefSystem, buildDocBriefUser } from "@/lib/llm/docBriefPrompt";
 import { briefCacheKey, getCachedBrief, setCachedBrief } from "@/lib/officialDocs/briefCache";
 import type { CrossSignalReport } from "@/lib/officialDocs/briefCrossSignals";
@@ -22,6 +25,7 @@ import {
   fallbackDocBrief,
   parseDocBriefText,
   sanitizeBriefRequest,
+  type DocBrief,
   type DocBriefInput,
   type DocBriefResponse,
 } from "@/lib/officialDocs/docBrief";
@@ -32,6 +36,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MAX_BODY_BYTES = 32 * 1024;
+/** 문서·언어·2시간 칸 키 — 인스턴스가 달라도 같은 글을 다시 사 오지 않게 D1에도 둔다 */
+const D1_CACHE_TTL_MS = 2 * 60 * 60_000;
 
 function noStore(body: DocBriefResponse, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -96,6 +102,13 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  // 메모리에 없는 글은 D1에서 찾는다 — 다른 인스턴스가 만든 같은 브리핑이면 모델을 부르지 않는다
+  const stored = await readLlmCache<DocBrief>("official-doc-brief", key);
+  if (stored) {
+    setCachedBrief(key, stored.value, stored.model ?? "cache");
+    return noStore({ ok: true, source: "cache", brief: stored.value, model: stored.model ?? undefined });
+  }
+
   // 교차 신호는 API 키와 상관없이 모은다. 폴백 문장도 이 숫자로 쓴다.
   const cross = await collectBriefCrossSignals(input);
 
@@ -115,7 +128,8 @@ export async function POST(request: NextRequest) {
     apiKey,
     system: buildDocBriefSystem(lang),
     user: buildDocBriefUser(input, lang, cross),
-    model: getAnthropicModel(),
+    // 문서 하나를 세 칸으로 줄이는 경량 작업 — 긴 서사가 필요 없다
+    model: getAnthropicLightModel(),
     maxTokens: 1100,
   });
 
@@ -134,5 +148,6 @@ export async function POST(request: NextRequest) {
   }
 
   setCachedBrief(key, brief, result.model);
+  await writeLlmCache("official-doc-brief", key, brief, { model: result.model, ttlMs: D1_CACHE_TTL_MS });
   return noStore({ ok: true, source: "claude", brief, model: result.model });
 }

@@ -15,6 +15,7 @@ import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/api
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { getAnthropicModel, getServerAnthropicApiKey, isLlmDeepBriefEnabled } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import {
   MAX_SOURCES,
   buildWebBriefSystem,
@@ -32,7 +33,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 const MAX_BODY_BYTES = 64 * 1024;
+/** 메모리 캐시는 인스턴스 안에서만 — 같은 글을 다른 인스턴스가 또 사 오지 않게 D1에도 둔다 */
 const CACHE_TTL_MS = 30 * 60_000;
+const D1_CACHE_TTL_MS = 24 * 60 * 60_000;
 const CACHE_MAX = 40;
 
 type Cached = { at: number; brief: WebBrief };
@@ -119,6 +122,13 @@ export async function POST(request: NextRequest) {
     return noStore({ ok: true, source: "cache", brief: cached, sources });
   }
 
+  // 다른 인스턴스가 이미 쓴 글이 D1에 있으면 모델을 부르지 않는다
+  const stored = await readLlmCache<WebBrief>("deep-report-brief", key);
+  if (stored) {
+    writeCache(key, stored.value);
+    return noStore({ ok: true, source: "cache", brief: stored.value, sources, model: stored.model ?? undefined });
+  }
+
   if (isApiStubMode()) return fallback("stub");
   const apiKey = getServerAnthropicApiKey();
   if (!apiKey) return fallback("no-server-key");
@@ -149,8 +159,11 @@ export async function POST(request: NextRequest) {
       system,
       user: user + feedback,
       model: getAnthropicModel(),
-      maxTokens: 6000,
+      // 근거 14건을 모두 풀어 쓰면 6,000토큰에서 잘릴 수 있다 — 잘리면 JSON이 깨져 폴백으로 떨어진다
+      maxTokens: 8000,
       timeoutMs: Math.min(90_000, left),
+      // 시스템 지침이 길고 매 요청 똑같다 — 다시 쓰는 두 번째 시도는 캐시에서 0.1배로 읽는다
+      cacheSystem: true,
     });
     if (!result.ok) {
       lastReason = result.rateLimited
@@ -180,12 +193,14 @@ export async function POST(request: NextRequest) {
       continue;
     }
     writeCache(key, brief);
+    await writeLlmCache("deep-report-brief", key, brief, { model: result.model, ttlMs: D1_CACHE_TTL_MS });
     return noStore({ ok: true, source: "claude", brief, sources, model: result.model });
   }
 
   if (usable) {
     console.warn(JSON.stringify({ route: "/api/deep-report/brief", level: "warn", message: "dropped-sentences", dropped: usable.dropped, anchorKind: input.anchorKind }));
     writeCache(key, usable.brief);
+    await writeLlmCache("deep-report-brief", key, usable.brief, { model: usable.model, ttlMs: D1_CACHE_TTL_MS });
     return noStore({ ok: true, source: "claude", brief: usable.brief, sources, model: usable.model });
   }
   return fallback(lastReason);
