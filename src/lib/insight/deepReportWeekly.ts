@@ -11,6 +11,7 @@ import { deepDraftKeyOf } from "./deepReportDraftCache";
 import { emailKey, loadDeepReportFeeds, loadDeepReportResearch, type DeepReportFeeds } from "./deepReportDispatch";
 import type { NarrativeResearch } from "./deepReportNarrative";
 import { buildDeepReportMail, buildGroundedDeepReportMail } from "./deepReportMail";
+import type { UkraineEventSummary } from "../ukraineEvents/summary";
 
 /**
  * 요일마다 한 분야씩 가는 정기 심층 보고서 — 하루 한 번(한국시간 07:30) 도는 크론의 순서.
@@ -83,6 +84,11 @@ export type WeeklyDeepReportOptions = {
   narrativeWriter?: DeepNarrativeWriter;
   /** 같은 날·분야·언어의 원고를 재사용하는 저장소 — 구독자가 여럿이어도 호출은 한 번 */
   draftStore?: DeepDraftStore;
+  /**
+   * 우크라이나 사건 지도의 숫자 요약을 읽어 오는 함수(VIINA). 전장·분쟁 분야 날에만 한 번 부른다.
+   * 없거나 null을 돌려주면 지도 없이 나간다.
+   */
+  loadUkraineEvents?: () => Promise<UkraineEventSummary | null>;
 };
 
 export type WeeklyDeepReportResult = {
@@ -227,6 +233,7 @@ export async function runWeeklyDeepReports(
   }
   const feedOk = (lang: Lang) => feeds.get(lang)?.newsOk === true;
   // 같은 사안을 다룬 연구기관 인용 — 메일 2~4번 절이 쓴다. 못 받아도 메일은 나가고 그 자리를 비운다
+  const ukraineEvents = category === "battlefield" && options.loadUkraineEvents ? await options.loadUkraineEvents().catch(() => null) : null;
   const researchByLang = new Map<Lang, NarrativeResearch>();
   for (const lang of ["ko", "en"] as const) {
     if (byLang[lang].length === 0 || feeds.get(lang)?.newsOk !== true) continue;
@@ -263,6 +270,7 @@ export async function runWeeklyDeepReports(
         prefsUrl: prefsUrlFor(base, byLang[lang][0]!.deep_unsub_token ?? "0".repeat(64)),
         windowDays: DEEP_REPORT_WINDOW_DAYS,
         research: researchByLang.get(lang),
+        ukraineEvents,
       });
       preview.push({ lang, subject: mail.subject, news: mail.pick.news, docs: mail.pick.docs });
     }
@@ -448,6 +456,7 @@ export async function runWeeklyDeepReports(
           prefsUrl,
           windowDays: DEEP_REPORT_WINDOW_DAYS,
           research: researchByLang.get(lang),
+          ukraineEvents,
         },
         {
           writer: options.narrativeWriter,

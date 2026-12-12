@@ -28,6 +28,7 @@ import {
 import type { Citation } from "@/lib/deepReport/quotes";
 import { DEEP_REPORT_CATEGORIES, type DeepReportCategoryId } from "@/lib/deepReportCategories";
 import { docBundleText, type DocBundle } from "@/lib/officialDocs/bundle";
+import { isUkraineCase } from "@/lib/ukraineEvents/summary";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { buildRuleBasedClaimMatrix, type ClaimMatrix } from "@/lib/dossierClaims";
@@ -431,6 +432,8 @@ export type DeepReportSheet = {
   researchNote: string;
   /** 이 보고서에 실린 근거의 열쇠 — 읽음 진도를 셀 때 쓴다 */
   evidenceKeys: string[];
+  /** 사건이 우크라이나일 때 — 보고서에 VIINA 사건 지도를 붙인다 */
+  regionId?: "ukraine";
 };
 
 function sheetOf(sheet: Omit<DeepReportSheet, "evidenceKeys">): DeepReportSheet {
@@ -501,9 +504,18 @@ export function buildCaseSheet({ item, verdict, docs, research, en }: CaseSheetA
     );
   }
 
+  const regionId = isUkraineCase({
+    lat: item.lat,
+    lng: item.lng,
+    text: `${item.title} ${item.titleEn ?? ""} ${item.place}`,
+  })
+    ? ("ukraine" as const)
+    : undefined;
+
   return sheetOf({
     key: anchorKey({ kind: "case", id: item.id }),
     kind: "case",
+    regionId,
     kicker: DEEP_KIND_LABEL.case[en ? "en" : "ko"],
     title: item.title,
     meta: [

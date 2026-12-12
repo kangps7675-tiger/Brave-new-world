@@ -17,6 +17,7 @@
  *  - PDF: 관보·공식 문서 사본은 이 안에서 펼쳐 보고, 보고서 자체는 인쇄·PDF 저장으로 내보낸다.
  */
 
+import { UkraineEventMaps } from "@/components/deepReport/UkraineEventMaps";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
 import { IssueArchive, IssueHead, IssueSince, IssueStatus, lineupIssues, useIssueLineup, useIssueReport } from "@/components/globe/IssueDossier";
@@ -536,6 +537,10 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                 <EmptyLine en={en} />
               )}
             </section>
+
+            {built?.sheet.regionId === "ukraine" ? (
+              <UkraineEventMaps en={en} tone={{ ink: INK, muted: MUTED, faint: FAINT, rule: RULE }} />
+            ) : null}
 
             {body
               ? body.sections.map((section, index) => (
