@@ -549,6 +549,116 @@ describe("filters and grouping", () => {
   });
 });
 
+describe("buildNavalActivity with Chinese, Russian and NATO reports", () => {
+  /** 실제 2026-12-12 RSS·공식 발표에서 나온 제목 */
+  const digests: NavalDigestInput[] = [
+    {
+      id: "cn-south-sea-drill",
+      sourceType: "naval-news",
+      title: "中国海军在南海举行实弹演习",
+      publisher: "新华网",
+      url: "https://example.com/cn-south-sea",
+      publishedAt: "2026-12-11T03:00:00Z",
+    },
+    {
+      id: "cn-coastguard-patrol",
+      sourceType: "naval-news",
+      title: "中国海警船在黄岩岛海域巡航",
+      publisher: "中国海警局",
+      url: "https://example.com/cn-patrol",
+      publishedAt: "2026-12-11T01:00:00Z",
+    },
+    {
+      id: "cn-theater-drill",
+      sourceType: "naval-news",
+      title: "解放军东部战区在台海周边开展联合演习",
+      publisher: "国防部",
+      url: "https://example.com/cn-taiwan",
+      publishedAt: "2026-12-10T09:00:00Z",
+    },
+    {
+      id: "ru-baltic-drill",
+      sourceType: "naval-news",
+      title: "На Балтийском флоте прошло плановое учение по противоподводно-диверсионной обороне",
+      publisher: "Минобороны России",
+      url: "https://example.com/ru-baltic",
+      publishedAt: "2026-12-10T07:00:00Z",
+    },
+    {
+      id: "ru-black-sea",
+      sourceType: "naval-news",
+      title: "Фрегат Черноморского флота вышел в море на учения",
+      publisher: "РИА",
+      url: "https://example.com/ru-black-sea",
+      publishedAt: "2026-12-09T07:00:00Z",
+    },
+    {
+      id: "nato-snmg",
+      sourceType: "naval-news",
+      title: "NATO SNMG1 conducts exercise in the Baltic Sea",
+      publisher: "NATO MARCOM",
+      url: "https://example.com/nato-snmg",
+      publishedAt: "2026-12-09T05:00:00Z",
+    },
+    {
+      id: "gb-under-nato",
+      sourceType: "naval-news",
+      title: "Royal Navy frigate joins NATO Baltic Sentry patrol in the Baltic Sea",
+      publisher: "Royal Navy",
+      url: "https://example.com/gb-sentry",
+      publishedAt: "2026-12-08T05:00:00Z",
+    },
+    {
+      id: "cn-launch-ceremony",
+      sourceType: "naval-news",
+      title: "中国海军新型驱逐舰下水",
+      publisher: "中国新闻网",
+      publishedAt: "2026-12-08T02:00:00Z",
+    },
+  ];
+
+  const built = buildNavalActivity({ warnings: [], carriers: [], reports: [], digests });
+  const byId = (id: string) => built.items.find((item) => item.id.endsWith(id));
+
+  it("keeps Chinese drills and patrols under China, in the right sea", () => {
+    expect(byId("cn-south-sea-drill")).toMatchObject({
+      country: "CN",
+      kind: "live-firing",
+      ocean: "pacific",
+      precision: "reported-area",
+    });
+    expect(byId("cn-coastguard-patrol")).toMatchObject({ country: "CN", ocean: "pacific" });
+    expect(byId("cn-theater-drill")).toMatchObject({
+      country: "CN",
+      kind: "naval-exercise",
+      ocean: "pacific",
+    });
+  });
+
+  it("keeps Russian fleet drills under Russia, in the Baltic and Black Sea", () => {
+    expect(byId("ru-baltic-drill")).toMatchObject({
+      country: "RU",
+      kind: "naval-exercise",
+      ocean: "atlantic",
+    });
+    expect(byId("ru-black-sea")).toMatchObject({
+      country: "RU",
+      kind: "naval-exercise",
+      ocean: "atlantic",
+    });
+  });
+
+  it("keeps NATO command activity under NATO and a member navy under itself", () => {
+    expect(byId("nato-snmg")).toMatchObject({ country: "NATO", kind: "naval-exercise" });
+    expect(byId("gb-under-nato")).toMatchObject({ country: "GB" });
+  });
+
+  it("drops a launch ceremony", () => {
+    expect(byId("cn-launch-ceremony")).toBeUndefined();
+    expect(built.counts.byCountry.CN).toBe(3);
+  });
+});
+
 describe("navalActivityNote", () => {
   it("says plainly that live AIS is not public", () => {
     expect(navalActivityNote("ko")).toContain("AIS");

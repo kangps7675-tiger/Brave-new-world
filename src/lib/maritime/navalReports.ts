@@ -36,38 +36,87 @@ type SeaArea = {
  * 정확한 해양 경계가 아니라 "그 해역 어디쯤"을 보여 주기 위한 값이다.
  */
 export const NAVAL_SEA_AREAS: readonly SeaArea[] = [
-  { names: ["south china sea", "남중국해", "남중국 해"], label: "South China Sea", lat: 12, lng: 113 },
-  { names: ["east china sea", "동중국해", "동중국 해"], label: "East China Sea", lat: 28, lng: 125 },
-  { names: ["yellow sea", "west sea", "황해", "서해"], label: "Yellow Sea", lat: 36, lng: 123 },
-  { names: ["sea of japan", "east sea", "일본해", "동해"], label: "Sea of Japan", lat: 40, lng: 135 },
-  { names: ["taiwan strait", "대만해협", "대만 해협"], label: "Taiwan Strait", lat: 24.5, lng: 119.5 },
-  { names: ["luzon strait", "루손해협"], label: "Luzon Strait", lat: 21, lng: 121.5 },
-  { names: ["philippine sea", "필리핀해", "필리핀 해"], label: "Philippine Sea", lat: 20, lng: 132 },
-  { names: ["sea of okhotsk", "오호츠크해"], label: "Sea of Okhotsk", lat: 54, lng: 150 },
+  {
+    names: [
+      "south china sea",
+      "남중국해",
+      "남중국 해",
+      "南海",
+      "南中国海",
+      "Южно-Китайское море",
+      // 중국·대만 보도는 섬·초소 이름으로 해역을 말한다
+      "黄岩岛",
+      "黃岩島",
+      "scarborough",
+      "南沙群岛",
+      "西沙群岛",
+    ],
+    label: "South China Sea",
+    lat: 12,
+    lng: 113,
+  },
+  {
+    names: [
+      "east china sea",
+      "동중국해",
+      "동중국 해",
+      "东海",
+      "東海",
+      "Восточно-Китайское море",
+      "钓鱼岛",
+      "釣魚島",
+      "senkaku",
+      "diaoyu",
+    ],
+    label: "East China Sea",
+    lat: 28,
+    lng: 125,
+  },
+  { names: ["yellow sea", "west sea", "황해", "서해", "黄海", "黃海", "Жёлтое море"], label: "Yellow Sea", lat: 36, lng: 123 },
+  {
+    names: ["sea of japan", "east sea", "일본해", "동해", "日本海", "Японское море"],
+    label: "Sea of Japan",
+    lat: 40,
+    lng: 135,
+  },
+  {
+    names: ["taiwan strait", "대만해협", "대만 해협", "台湾海峡", "台灣海峽", "台海", "Тайваньский пролив"],
+    label: "Taiwan Strait",
+    lat: 24.5,
+    lng: 119.5,
+  },
+  { names: ["luzon strait", "루손해협", "巴士海峡", "巴士海峽"], label: "Luzon Strait", lat: 21, lng: 121.5 },
+  {
+    names: ["philippine sea", "필리핀해", "필리핀 해", "菲律宾海", "Филиппинское море"],
+    label: "Philippine Sea",
+    lat: 20,
+    lng: 132,
+  },
+  { names: ["sea of okhotsk", "오호츠크해", "鄂霍次克海", "Охотское море"], label: "Sea of Okhotsk", lat: 54, lng: 150 },
   { names: ["bering sea", "베링해"], label: "Bering Sea", lat: 58, lng: -178 },
   { names: ["chukchi sea", "추크치해"], label: "Chukchi Sea", lat: 70, lng: -170 },
   { names: ["beaufort sea", "보퍼트해"], label: "Beaufort Sea", lat: 72, lng: -145 },
   { names: ["east siberian sea", "동시베리아해"], label: "East Siberian Sea", lat: 74, lng: 160 },
   { names: ["laptev sea", "랍테프해"], label: "Laptev Sea", lat: 76, lng: 125 },
   { names: ["kara sea", "카라해"], label: "Kara Sea", lat: 74, lng: 60 },
-  { names: ["barents sea", "바렌츠해"], label: "Barents Sea", lat: 73, lng: 40 },
+  { names: ["barents sea", "바렌츠해", "巴伦支海", "Баренцево море", "Баренцев"], label: "Barents Sea", lat: 73, lng: 40 },
   { names: ["norwegian sea", "노르웨이해"], label: "Norwegian Sea", lat: 66, lng: 5 },
   { names: ["giuk gap", "giuk"], label: "GIUK gap", lat: 62, lng: -10 },
-  { names: ["baltic sea", "발트해"], label: "Baltic Sea", lat: 58, lng: 20 },
-  { names: ["black sea", "흑해"], label: "Black Sea", lat: 43.5, lng: 34 },
-  { names: ["sea of azov", "아조프해"], label: "Sea of Azov", lat: 46, lng: 37 },
-  { names: ["mediterranean", "지중해"], label: "Mediterranean", lat: 35, lng: 18 },
+  { names: ["baltic sea", "발트해", "波罗的海", "Балтийское море", "Балтика", "Балтийск"], label: "Baltic Sea", lat: 58, lng: 20 },
+  { names: ["black sea", "흑해", "黑海", "Чёрное море", "Черное море", "Черноморск"], label: "Black Sea", lat: 43.5, lng: 34 },
+  { names: ["sea of azov", "아조프해", "亚速海", "Азовское море"], label: "Sea of Azov", lat: 46, lng: 37 },
+  { names: ["mediterranean", "지중해", "地中海", "Средиземное море"], label: "Mediterranean", lat: 35, lng: 18 },
   { names: ["aegean", "에게해"], label: "Aegean Sea", lat: 38.5, lng: 25 },
   { names: ["adriatic", "아드리아해"], label: "Adriatic Sea", lat: 43, lng: 15 },
   { names: ["north sea", "북해"], label: "North Sea", lat: 56, lng: 3 },
   { names: ["english channel", "영국해협"], label: "English Channel", lat: 50, lng: 0 },
-  { names: ["gulf of aden", "아덴만"], label: "Gulf of Aden", lat: 12.5, lng: 47 },
-  { names: ["red sea", "홍해"], label: "Red Sea", lat: 20, lng: 38 },
-  { names: ["arabian sea", "아라비아해"], label: "Arabian Sea", lat: 15, lng: 65 },
-  { names: ["bay of bengal", "벵골만"], label: "Bay of Bengal", lat: 15, lng: 88 },
+  { names: ["gulf of aden", "아덴만", "亚丁湾", "Аденский залив"], label: "Gulf of Aden", lat: 12.5, lng: 47 },
+  { names: ["red sea", "홍해", "红海", "紅海", "Красное море"], label: "Red Sea", lat: 20, lng: 38 },
+  { names: ["arabian sea", "아라비아해", "阿拉伯海", "Аравийское море"], label: "Arabian Sea", lat: 15, lng: 65 },
+  { names: ["bay of bengal", "벵골만", "孟加拉湾", "Бенгальский залив"], label: "Bay of Bengal", lat: 15, lng: 88 },
   { names: ["andaman sea", "안다만해"], label: "Andaman Sea", lat: 10, lng: 95 },
   { names: ["persian gulf", "arabian gulf", "페르시아만"], label: "Persian Gulf", lat: 26, lng: 52 },
-  { names: ["strait of hormuz", "hormuz", "호르무즈"], label: "Strait of Hormuz", lat: 26.5, lng: 56.5 },
+  { names: ["strait of hormuz", "hormuz", "호르무즈", "霍尔木兹海峡", "Ормузский пролив"], label: "Strait of Hormuz", lat: 26.5, lng: 56.5 },
   { names: ["gulf of oman", "오만만"], label: "Gulf of Oman", lat: 24.5, lng: 58.5 },
   { names: ["strait of malacca", "malacca", "말라카해협"], label: "Strait of Malacca", lat: 4, lng: 100 },
   { names: ["sunda strait", "순다해협"], label: "Sunda Strait", lat: -6, lng: 105.5 },
@@ -76,29 +125,34 @@ export const NAVAL_SEA_AREAS: readonly SeaArea[] = [
   { names: ["sea of marmara", "마르마라해"], label: "Sea of Marmara", lat: 40.7, lng: 28 },
   { names: ["coral sea", "산호해"], label: "Coral Sea", lat: -18, lng: 155 },
   { names: ["tasman sea", "태즈먼해"], label: "Tasman Sea", lat: -37, lng: 160 },
-  { names: ["indian ocean", "인도양"], label: "Indian Ocean", lat: -10, lng: 75 },
+  { names: ["indian ocean", "인도양", "印度洋", "Индийский океан"], label: "Indian Ocean", lat: -10, lng: 75 },
   { names: ["north pacific", "북태평양"], label: "North Pacific", lat: 30, lng: 170 },
   { names: ["south pacific", "남태평양"], label: "South Pacific", lat: -20, lng: -160 },
-  { names: ["western pacific", "서태평양"], label: "Western Pacific", lat: 20, lng: 140 },
-  { names: ["pacific ocean", "태평양"], label: "Pacific Ocean", lat: 20, lng: -160 },
+  { names: ["western pacific", "서태평양", "西太平洋", "Западная часть Тихого океана"], label: "Western Pacific", lat: 20, lng: 140 },
+  { names: ["pacific ocean", "태평양", "太平洋", "Тихий океан"], label: "Pacific Ocean", lat: 20, lng: -160 },
   { names: ["north atlantic", "북대서양"], label: "North Atlantic", lat: 40, lng: -40 },
   { names: ["south atlantic", "남대서양"], label: "South Atlantic", lat: -30, lng: -20 },
-  { names: ["atlantic ocean", "대서양"], label: "Atlantic Ocean", lat: 30, lng: -40 },
+  { names: ["atlantic ocean", "대서양", "大西洋", "Атлантический океан"], label: "Atlantic Ocean", lat: 30, lng: -40 },
   { names: ["caribbean", "카리브해"], label: "Caribbean Sea", lat: 15, lng: -75 },
   { names: ["gulf of mexico", "멕시코만"], label: "Gulf of Mexico", lat: 25, lng: -90 },
-  { names: ["arctic ocean", "북극해"], label: "Arctic Ocean", lat: 85, lng: 0 },
+  { names: ["arctic ocean", "북극해", "北冰洋", "Северный Ледовитый океан"], label: "Arctic Ocean", lat: 85, lng: 0 },
   { names: ["southern ocean", "남극해"], label: "Southern Ocean", lat: -60, lng: 0 },
 ];
 
 export type NavalAreaHit = { lat: number; lng: number; label: string };
 
+/** 이름은 소문자로 견준다 — 러시아어처럼 대문자로 시작하는 표기를 그대로 넣어도 잡히게 */
+const SEA_AREA_MATCHERS: ReadonlyArray<{ area: SeaArea; names: string[] }> = NAVAL_SEA_AREAS.map(
+  (area) => ({ area, names: area.names.map((name) => name.toLowerCase()) }),
+);
+
 /** 글에 적힌 해역 이름을 찾아 대략 중심점을 돌려준다. 없으면 null */
 export function locateNavalArea(parts: ReadonlyArray<string | null | undefined>): NavalAreaHit | null {
   const texts = parts.map((part) => (part ?? "").normalize("NFKC").toLowerCase());
-  for (const area of NAVAL_SEA_AREAS) {
+  for (const { area, names } of SEA_AREA_MATCHERS) {
     for (const text of texts) {
       if (!text) continue;
-      if (area.names.some((name) => text.includes(name))) {
+      if (names.some((name) => text.includes(name))) {
         return { lat: area.lat, lng: area.lng, label: area.label };
       }
     }
@@ -134,19 +188,19 @@ const REPORT_COUNTRY_PATTERNS: readonly CountryPattern[] = [
   // — 중국
   {
     country: "CN",
-    re: /중국\s*해군|중\s*해군|中\s*해군|中\s*해경|인민해방군\s*해군|\bPLA\b|\bCCG\b|pla\s*navy|pla\s*\(n\)|people'?s\s+liberation\s+army\s+navy|중국\s*해경|중\s*해경|중국해경|china\s+coast\s+guard|chinese\s+(?:navy|coast\s+guard|warship|destroyer)|中国海军|中國海軍|解放军海军|解放軍海軍|中国海警|中國海警|산둥함|푸젠함|랴오닝함|쓰촨함/i,
+    re: /중국\s*해군|중\s*해군|中\s*해군|中\s*해경|인민해방군\s*해군|\bPLA\b|\bCCG\b|pla\s*navy|pla\s*\(n\)|people'?s\s+liberation\s+army\s+navy|중국\s*해경|중\s*해경|중국해경|china\s+coast\s+guard|chinese\s+(?:navy|coast\s+guard|warship|destroyer|aircraft\s+carrier)|中国海军|中国海軍|中國海軍|解放军海军|解放軍海軍|解放军|解放軍|共军|共軍|中国海警|中國海警|海警局|南部战区|东部战区|北部战区|中国军舰|中国舰艇|산둥함|푸젠함|랴오닝함|쓰촨함|辽宁舰|山东舰|福建舰|四川舰|南昌舰|遼寧艦|山東艦|福建艦|南昌艦|\bchinese\b|ВМС\s+Кита|Китайск\S*\s+(?:флот|ВМС|корабл)/i,
   },
   // PLAN은 대문자로만 쓴다 — "plan"(계획)과 구분해야 한다
   { country: "CN", re: /\bPLAN\b/ },
   // — 러시아
   {
     country: "RU",
-    re: /러시아\s*해군|러\s*해군|러시아\s*(?:태평양|북방|발트|흑해)\s*함대|russian\s+(?:navy|fleet|warship|destroyer|submarine)|russian\s+(?:pacific|northern|baltic|black\s+sea)\s+fleet|rfs\s+[a-z]|ВМФ|Военно-морской\s+флот|Тихоокеанский\s+флот/i,
+    re: /러시아\s*해군|러\s*해군|러시아\s*(?:태평양|북방|발트|흑해)\s*함대|russian\s+(?:navy|fleet|warship|destroyer|submarine)|russian\s+(?:pacific|northern|baltic|black\s+sea)\s+fleet|russia'?s\s+(?:pacific|northern|baltic|black\s+sea)\s+fleet|\brussian\b|rfs\s+[a-z]|ВМФ|Российск\S*\s+(?:флот|ВМС)|ВМС\s+России|Военно-морск\S*\s+флот|(?:Черноморск|Северн|Балтийск|Тихоокеанск|Каспийск)[а-яё]*\s+флотили|(?:Черноморск|Северн|Балтийск|Тихоокеанск)[а-яё]*\s+флот|российск[а-яё]*\s+(?:флот|корабл|подлодк|фрегат|эсмин|корвет|авианос)|корабл\S*\s+(?:флота|ВМФ|России)|подлодк\S*\s+(?:флота|ВМФ|России)/i,
   },
   // — 미국
   {
     country: "US",
-    re: /미\s*해군|미국\s*해군|미\s*5함대|미\s*7함대|u\.?s\.?\s+(?:navy|coast\s+guard|warship|destroyer)|united\s+states\s+navy|uss\s+[a-z]|carrier\s+strike\s+group|usni|미\s*항모/i,
+    re: /미\s*해군|미국\s*해군|미\s*5함대|미\s*7함대|u\.?s\.?\s+(?:navy|coast\s+guard|warship|destroyer)|u\.?s\.?\s+(?:pacific|atlantic|fifth|sixth|seventh)\s+fleet|united\s+states\s+navy|uss\s+[a-z]|carrier\s+strike\s+group|usni|미\s*항모|ВМС\s+США|американск\S*\s+(?:флот|ВМС)/i,
   },
   // — 영국
   {
@@ -229,7 +283,7 @@ const REPORT_COUNTRY_PATTERNS: readonly CountryPattern[] = [
   // — 인도
   {
     country: "IN",
-    re: /인도\s*해군|인도\s*해안경비대|indian\s+navy|indian\s+coast\s+guard|\bins\s+[a-z]{2,}/i,
+    re: /인도\s*해군|인도\s*해안경비대|indian\s+navy|indian\s+coast\s+guard|\bins\s+[a-z]{2,}|индийск\S*\s+(?:флот|ВМС)/i,
   },
   // — 파키스탄
   { country: "PK", re: /파키스탄\s*해군|pakistani\s+(?:navy|warship)|\bpns\s+[a-z]/i },
@@ -276,10 +330,10 @@ const REPORT_COUNTRY_PATTERNS: readonly CountryPattern[] = [
   // — 아프리카
   { country: "ZA", re: /남아프리카\s*해군|south\s+african\s+navy/i },
   { country: "NG", re: /나이지리아\s*해군|nigerian\s+navy/i },
-  // — NATO (기구 이름이 직접 나온 경우만)
+  // — NATO (기구 이름이 직접 나온 경우만 — 회원국 해군이 먼저 나오면 그 나라가 이긴다)
   {
     country: "NATO",
-    re: /나토|\bnato\b|snmg\s*\d?|standing\s+nato\s+maritime|european\s+navy/i,
+    re: /나토|\bnato\b|НАТО|snmg\s*\d?|snmcmg\s*\d?|standing\s+nato\s+maritime|allied\s+maritime\s+command|\bmarcom\b|baltic\s+sentry|\bbaltops\b|european\s+navy/i,
   },
 ];
 
@@ -302,29 +356,34 @@ export function detectReportCountry(text: string): NavalCountryCode | null {
 
 /** 함정·해군·해경을 가리키는 말 (제목에 있어야 한다) */
 const NAVAL_SUBJECT_RE =
-  /해군|함정|구축함|호위함|초계함|상륙함|항공모함|항모|잠수함|해경|해안경비대|해상자위대|함대|전단|소해함|기뢰함|군함|\bnavy\b|\bnaval\b|warship|destroyer|frigate|corvette|aircraft\s+carrier|\bcarrier\b|carrier\s+strike\s+group|submarine|amphibious|coast\s+guard|coastguard|\bfleet\b|flotilla|minesweeper|\bSSBN\b|\bSSN\b|\bJMSDF\b|\bROKN\b|\bIRGC\b|海上自衛隊|護衛艦|海軍|中国海军|中國海軍|海警|marine\s+nationale|armada|marina\s+militare|deutsche\s+marine|marinha|tni\s+al|deniz\s+kuvvetleri|ВМФ/i;
+  /해군|함정|구축함|호위함|초계함|상륙함|항공모함|항모|잠수함|해경|해안경비대|해상자위대|함대|전단|소해함|기뢰함|군함|\bnavy\b|\bnaval\b|warships?|destroyer|frigate|corvette|aircraft\s+carrier|\bcarrier\b|carrier\s+strike\s+group|submarine|amphibious|coast\s+guard|coastguard|cutters?|\bfleet\b|flotilla|minesweeper|\bSNMG\s*\d?\b|\bSNMCMG\s*\d?\b|standing\s+nato\s+maritime|\bmarcom\b|baltic\s+sentry|\bbaltops\b|(?:chinese|russian|taiwanese|japanese|philippine|korean|vietnamese|indonesian|malaysian|indian)\s+(?:ships?|vessels?|cutters?)|military\s+(?:ships?|vessels?)|\bSSBN\b|\bSSN\b|\bJMSDF\b|\bROKN\b|\bIRGC\b|海上自衛隊|護衛艦|海軍|海军|中国海軍|中国人民解放军|中國人民解放軍|中国海军|中國海軍|解放军海军|海警|中国海警|舰艇|艦艇|军舰|軍艦|戰艦|战舰|舰队|艦隊|航母|航空母舰|驱逐舰|驅逐艦|护卫舰|護衛艦|潜艇|潛艇|海警船|战区|戰區|marine\s+nationale|armada|marina\s+militare|deutsche\s+marine|marinha|tni\s+al|deniz\s+kuvvetleri|ВМФ|флот|корабл|крейсер|фрегат|эсмин|корвет|подлодк|авианосец|АПЛ/i;
 
 /** 해역만 적힌 자료(공식 발표·훈련)에서 함정이 없어도 인정하는 말 */
 const SEA_CONTEXT_RE = /해역|해상|공해상|근해|연안|해양|waters|seas?\b|maritime|offshore|coast\b/i;
 
 /** 활동을 뜻하는 동사·명사 */
 const ACTIVITY_RE =
-  /훈련|연습|실사격|사격|포술|시험\s*발사|시험발사|발사|전개|출항|입항|통과|초계|기동|나포|억류|검문|충돌|대치|봉쇄|추적|요격|호위|타격|공격|피격|침몰|어뢰|기뢰|작전|방문|순항|deploy\w*|sail\w*|sortie\w*|transit\w*|patrol\w*|exercis\w*|drill\w*|live[- ]fire\w*|fir(?:e|ed|ing)\b|launch\w*|test[- ]fir\w*|\btests?\b|\btesting\b|intercept\w*|shadow\w*|track\w*|blockad\w*|seiz\w+|detain\w*|collid\w*|collision|clash\w*|confront\w*|board\w*|escort\w*|maneuver\w*|manoeuvre\w*|mobiliz\w*|visit\w*|port\s+call|conduct\w*|operat\w*|activit\w*|활동|attack\w*|damag\w*|sink\w*|sank\b|mine\w*|torpedo\w*|missile\s+(?:test|launch)|strike\s+group|déploiement|déployé|exercice|manœuvre|patrouille|tir\s|despliegue|ejercicio|maniobra|patrulla|disparo|dispiegamento|esercitazione|manovra|pattuglia|desdobramento|exercício|patrulha|manöver|Übung|Einsatz|latihan|patroli|manuver|訓練|演習|哨戒|発射|巡航|演习|演練|编队|導彈|导弹/i;
+  /훈련|연습|실사격|사격|포술|시험\s*발사|시험발사|발사|전개|출항|입항|통과|초계|기동|나포|억류|검문|충돌|대치|봉쇄|추적|요격|호위|타격|공격|피격|침몰|어뢰|기뢰|작전|방문|순항|deploy\w*|sail\w*|sortie\w*|transit\w*|patrol\w*|exercis\w*|drill\w*|live[- ]fire\w*|fir(?:e|es|ed|ing)\b|launch\w*|test[- ]fir\w*|\btests?\b|\btesting\b|intercept\w*|shadow\w*|track\w*|blockad\w*|seiz\w+|detain\w*|collid\w*|collision|clash\w*|confront\w*|board\w*|escort\w*|maneuver\w*|manoeuvre\w*|mobiliz\w*|visit\w*|arriv\w*|loiter\w*|expel\w*|spar(?:s|ring)?\b|water[- ]cannon\w*|port\s+call|conduct\w*|operat\w*|activit\w*|활동|attack\w*|damag\w*|sink\w*|sank\b|mine\w*|torpedo\w*|missile\s+(?:test|launch)|strike\s+group|déploiement|déployé|exercice|manœuvre|patrouille|tir\s|despliegue|ejercicio|maniobra|patrulla|disparo|dispiegamento|esercitazione|manovra|pattuglia|desdobramento|exercício|patrulha|manöver|Übung|Einsatz|latihan|patroli|manuver|訓練|演習|哨戒|発射|巡航|演习|演練|演练|训练|軍演|军演|编队|巡查|巡逻|执法|护航|驱离|驅離|驱逐(?!舰)|驅逐(?!艦)|警告|拦截|攔截|拦阻|对峙|對峙|冲撞|衝撞|水炮|实弹|實彈|射击|射擊|炮击|航经|航經|穿越|通过|通過|出航|远航|遠航|抵近|监视|監視|警戒|部署|机动|機動|访问|訪問|抵达|抵達|导弹|導彈|заход|переход|поход|учени|стрельб|пуск|маневр|патрулир|эскортир|развертыван|сопровожден|прибыл|прибыть|вернул|вышел|вышл|направлен|направил|отправил|baltic\s+sentry|\bbaltops\b/i;
 
 /** 활동이 아닌 기사 — 도입·수출·인사·행사·사고 구조·장비 소개 */
 const NON_ACTIVITY_RE = new RegExp(
   [
     // 도입·건조·수출·예산
     "수출|판매|계약|도입|구매|건조|진수|취역|납품|인도\\s*식|현대화|개량|성능\\s*개선|예산|법안|방위비|증강\\s*계획|전력화\\s*계획|공동\\s*개발|사업\\s*수주|제안|공략|선보|교두보|입찰",
-    "procure\\w*|export\\w*|arms\\s+sale|contract|purchase\\w*|acquir\\w*|build\\w*|construct\\w*|commissio\\w*|moderniz\\w*|upgrade\\w*|establish\\w*|\\bplans?\\b|\\bplanned\\b|readies\\b|to\\s+launch\\b|flight[- ]test|autonomous|unmanned\\s+(?:underwater|surface)|submersible|robot\\w*|drone\\s+unit|how\\s+\\d+\\s+outlets|frames?\\b|defen[cs]e\\s+bill|budget|deliver\\w*|unveil\\w*|debut|fleet\\s+expands?|plans?\\s+to\\s+build",
+    "procure\\w*|export\\w*|arms\\s+sale|contract|purchase\\w*|acquir\\w*|build\\w*|construct\\w*|commissio\\w*|moderniz\\w*|upgrade\\w*|establish\\w*|\\bplans?\\b|\\bplanned\\b|readies\\b|to\\s+launch\\b|flight[- ]test|autonomous|unmanned\\s+(?:underwater|surface)|submersible|robot\\w*|drone\\s+unit|how\\s+\\d+\\s+outlets|frames?\\b|defen[cs]e\\s+bill|budget|deliver\\w*|unveil\\w*|debut|fleet\\s+expands?|plans?\\s+to\\s+build|\\badds?\\b|\\binduct\\w*",
     // 인사·의식·기념
     "입영|입대|모집|채용|악단|군악|의장대|기념|추모|박물관|전시관|훈장|취임|임명|전역|퇴역|지휘관\\s*취임|사령관\\s*취임|해군참모총장\\s*방문|상생|협약|업무협약|교육사|기초군사훈련|신병|입영식|병\\s*\\d+기",
     "suicid\\w*|자살|deaths?\\b|사망|\\bkilled\\b|\\bdied\\b|\\brecover\\w*\\b|obituar\\w*|memorial|museum|\\bband\\b|ceremon\\w*|anniversary|pavilion|parade|academy|graduation|takes?\\s+command|appoint\\w*|retire\\w*|nominat\\w*",
     // 사고 구조·인도적
-    "구조|구난|어선|이주민|밀입국|대피|소방|화재|의료|환자|rescue\\w*|fishermen|fishing\\s+boat|migrant\\w*|evacuat\\w*|(?<!live[- ])fire\\s*drill|firefighting|medical|hospital|wreckage|riverboat|cocaine|contraband|smuggl\\w*|drug\\s+(?:bust|seizure)|mine[- ]?(?:disposal|hunting)\\s+(?:system|vehicle)",
+    // 사고 구조·인도적 — "어선"·"fishing boat"는 넣지 않는다. 해경의 어선 나포·퇴거도
+    // 실제 해상 대치라서, 어선 단어만으로 걸러 버리면 남중국해·센카쿠 대치 기사가 통째로 빠진다.
+    "구조|구난|구출|이주민|밀입국|대피|소방|화재|의료|환자|rescue\\w*|fishermen|migrant\\w*|evacuat\\w*|(?<!live[- ])fire\\s*drill|firefighting|medical|hospital|wreckage|riverboat|cocaine|contraband|smuggl\\w*|drug\\s+(?:bust|seizure)|mine[- ]?(?:disposal|hunting)\\s+(?:system|vehicle)",
     // 분석·전망·장비 소개
     "분석|논평|사설|오피니언|전문가|평론|전망|회고|교훈|훈련법|교리|모의|시뮬레이션|제원|성능|에어쇼|방산전시회|공개\\s*행사",
     "analysis|analysts?\\b|opinion|commentary|expert\\w*\\s+says|\\bwhy\\b|\\bhow\\b.*\\b(?:could|would)\\b|specification\\w*|airshow|defen[cs]e\\s+expo|exhibition|simulation|war\\s*games?\\s+theory",
+    // 도입·건조·수출 — 중국어·러시아어
+    "出口|采购|採購|订购|訂購|建造|下水|服役|入列|交付|预算|預算|合同|招标|航展|展览|展示",
+    "контракт|поставк|строительств|закупк|экспорт|модернизац|перевооруж",
     // 사진 캡션
     "\\[image|\\[photo|in\\s+pictures|photos?\\s+of",
     // 공동 소방·구조 훈련
@@ -334,19 +393,21 @@ const NON_ACTIVITY_RE = new RegExp(
 );
 
 const MISSILE_ACTIVITY_RE =
-  /(?:미사일|탄도|순항\s*미사일|극초음속|SLBM|ICBM)[^.!?]{0,40}(?:시험|시험발사|발사|사격|발사대)|시험\s*발사|(?:missile|ballistic|hypersonic|SLBM|ICBM)[^.!?]{0,40}(?:test|launch|fir)|(?:test|trial|fir\w*|launch\w*)[^.!?]{0,40}(?:missile|rocket|\bSSM\b|SLBM|ICBM)|test[- ]fir\w*|missile\s+test/i;
+  /(?:미사일|탄도|순항\s*미사일|극초음속|SLBM|ICBM)[^.!?]{0,40}(?:시험|시험발사|발사|사격|발사대)|시험\s*발사|(?:missile|ballistic|hypersonic|SLBM|ICBM)[^.!?]{0,40}(?:test|launch|fir)|(?:test|trial|fir\w*|launch\w*)[^.!?]{0,40}(?:missile|rocket|\bSSM\b|SLBM|ICBM)|test[- ]fir\w*|missile\s+test|(?:导弹|導彈|弹道|彈道|高超音速)[^。！？]{0,30}(?:试射|試射|发射|發射|测试|測試)|试射|試射|(?:ракет\w*)[^.!?]{0,30}(?:пуск|испытан|запуск)|пуск\w*[^.!?]{0,30}ракет/i;
 
-const LIVE_FIRE_RE = /실사격|실탄\s*사격|포술|사격\s*훈련|gunnery|live[- ]fire|firing\s+(?:exercise|drill)|fired\s+(?:missiles?|torpedoes?)/i;
+const LIVE_FIRE_RE =
+  /실사격|실탄\s*사격|포술|사격\s*훈련|gunnery|live[- ]fire|firing\s+(?:exercise|drill)|fired\s+(?:missiles?|torpedoes?)|实弹|實彈|射击|射擊|炮击|炮擊|(?:стрельб|огневой)/i;
 
 const STANDOFF_RE =
-  /충돌|대치|나포|억류|검문|물대포|봉쇄|피격|침몰|clash\w*|collision|collid\w*|seiz\w+|detain\w*|water\s+cannon|blockad\w*|standoff|confront\w*|struck\s+by|hit\s+by|damag\w*|sank\b/i;
+  /충돌|대치|나포|억류|검문|물대포|봉쇄|피격|침몰|clash\w*|collision|collid\w*|seiz\w+|detain\w*|water[- ]cannon\w*|blockad\w*|standoff|confront\w*|struck\s+by|hit\s+by|damag\w*|sank\b|expel\w*|spar(?:s|ring)?\b|对峙|對峙|冲撞|衝撞|碰撞|水炮|驱离|驅離|拦阻|攔阻|拦截|攔截|扣押|驱赶|驅趕/i;
 
-const SUBMARINE_RE = /잠수함|submarine|\bSSBN\b|\bSSN\b/i;
+const SUBMARINE_RE = /잠수함|submarine|\bSSBN\b|\bSSN\b|潜艇|潛艇|подлодк|АПЛ/i;
 
-const CARRIER_RE = /항공모함|항모|aircraft\s+carrier|carrier\s+strike\s+group|carrier\s+group/i;
+const CARRIER_RE =
+  /항공모함|항모|aircraft\s+carrier|carrier\s+strike\s+group|carrier\s+group|航母|航空母舰|航空母艦|авианосец/i;
 
 const EXERCISE_RE =
-  /훈련|연습|exercise|drill|maneuver|manoeuvre|war\s*games?|소해|countermeasure|워게임|訓練|演習|演习|演練|exercice|ejercicio|esercitazione|exerc[ií]cio|Übung|übung|manöver|manobra|maniobra|latihan/i;
+  /훈련|연습|exercise|drill|maneuver|manoeuvre|war\s*games?|소해|countermeasure|워게임|訓練|演習|演习|演练|演練|训练|軍演|军演|联合演习|聯合演習|exercice|ejercicio|esercitazione|exerc[ií]cio|Übung|übung|manöver|manobra|maniobra|latihan|учени|маневр|\bbaltops\b/i;
 
 /**
  * 보도·공식 발표 한 건이 군사 해양활동인지, 어떤 종류인지 정한다.

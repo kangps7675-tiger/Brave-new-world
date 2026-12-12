@@ -10,6 +10,9 @@
  *  · 한국어 질의는 국내 매체의 해군·해경 보도를, 영어 질의는 나라별 해군 공식
  *    발표와 국제 매체를 잡는다. 자국어 이름(Marine nationale·海上自衛隊·TNI AL)도
  *    함께 넣어 영문 기사로 안 넘어오는 소식을 건진다.
+ *  · 중국·러시아는 자국어 보도가 가장 빠르고 자세하다. 중국은 해사국(MSA)에만
+ *    공고해 NGA 항행경보에 거의 안 잡히므로 영문·중국어 질의를 따로 돌린다.
+ *    Google News는 로케일(hl·gl·ceid)까지 맞춰야 그 나라 매체가 돌아온다.
  *
  * 여기서는 **받아 오기만** 한다. 활동 여부·국가 판정은 `navalActivity.ts`가
  * 본문을 보고 한다. 국가를 못 정한 기사는 그 단계에서 버린다.
@@ -18,9 +21,23 @@
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
 
+export type NavalNewsLocale = "ko" | "en" | "zh" | "ru";
+
 export type NavalNewsFeed =
-  | { kind: "google"; lang: "ko" | "en"; label: string; query: string }
+  | { kind: "google"; lang: NavalNewsLocale; label: string; query: string }
   | { kind: "rss"; label: string; url: string };
+
+/**
+ * Google News 로케일 — 질의 언어와 검색 시장을 맞춘다.
+ * 중국어 질의를 hl=en으로 던지면 중국 매체가 아니라 영문 매체만 돌아온다.
+ * 러시아어도 마찬가지라서 로케일을 언어별로 따로 둔다.
+ */
+const GOOGLE_NEWS_LOCALES: Record<NavalNewsLocale, string> = {
+  ko: "hl=ko&gl=KR&ceid=KR:ko",
+  en: "hl=en-US&gl=US&ceid=US:en",
+  zh: "hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+  ru: "hl=ru&gl=RU&ceid=RU:ru",
+};
 
 /**
  * 수집 창. 하루 이틀치만 보면 나라별로 비는 칸이 생겨서 2주를 기본으로 잡고,
@@ -78,12 +95,58 @@ export const NAVAL_NEWS_FEEDS: readonly NavalNewsFeed[] = [
     query:
       '("Royal Navy" OR "Marine nationale" OR "Deutsche Marine" OR "Marina Militare" OR "Armada Española" OR "Turkish navy" OR "Norwegian navy" OR "Polish navy" OR "Royal Netherlands Navy") when:14d',
   },
+  // —— 중국 — 자국 해사국(MSA)에만 공고해서 NGA 항행경보에 거의 안 잡힌다.
+  //    보도·발표로 채우려면 영문·중국어 질의를 따로 두고, 대만 국방부 발표도 함께 본다.
   {
     kind: "google",
     lang: "en",
-    label: "China · Russia · India navy",
+    label: "China navy · coast guard",
     query:
-      '("PLA Navy" OR "China Coast Guard" OR "Russian navy" OR ВМФ OR "Indian Navy" OR "Indian Coast Guard") when:14d',
+      '("Chinese Navy" OR "PLA Navy" OR "China Coast Guard" OR "Chinese Coast Guard" OR "Chinese warship" OR "Chinese aircraft carrier" OR "PLAN warship") when:14d',
+  },
+  {
+    kind: "google",
+    lang: "zh",
+    label: "중국 해군·해경",
+    query:
+      '中国海军 OR 解放军海军 OR 人民海军 OR 中国海警 OR 海警船 OR 实弹演习 OR 航母编队 when:14d',
+  },
+  {
+    kind: "google",
+    lang: "en",
+    label: "Taiwan strait · PLA",
+    query:
+      'Taiwan "Ministry of National Defense" (PLA OR "Chinese Navy" OR warship OR "naval vessels") when:14d',
+  },
+  // —— 러시아 — 영문 보도를 보되, 자국어(러시아어) 보도가 가장 빠르다.
+  {
+    kind: "google",
+    lang: "en",
+    label: "Russia navy",
+    query:
+      '("Russian Navy" OR "Russian warship" OR "Russian submarine" OR "Black Sea Fleet" OR "Baltic Fleet" OR "Pacific Fleet" OR "Northern Fleet") when:14d',
+  },
+  {
+    kind: "google",
+    lang: "ru",
+    label: "러시아 해군",
+    query:
+      'ВМФ OR "Северный флот" OR "Тихоокеанский флот" OR "Балтийский флот" OR "Черноморский флот" OR "военно-морской" when:14d',
+  },
+  // —— 나토 합동·지휘 활동(개별 회원국 해군은 위 유럽 질의가 맡는다)
+  {
+    kind: "google",
+    lang: "en",
+    label: "NATO maritime",
+    query:
+      '"NATO" (navy OR naval OR maritime OR warship OR frigate OR "SNMG1" OR "SNMG2" OR "MARCOM" OR "Baltic Sentry") when:14d',
+  },
+  // —— 인도 — 중국·러시아와 묶여 있던 질의에서 떼어 낸다
+  {
+    kind: "google",
+    lang: "en",
+    label: "India navy · coast guard",
+    query: '("Indian Navy" OR "Indian Coast Guard") when:14d',
   },
   {
     kind: "google",
@@ -123,7 +186,7 @@ export const NAVAL_NEWS_FEEDS: readonly NavalNewsFeed[] = [
 
 export function navalNewsFeedUrl(feed: NavalNewsFeed): string {
   if (feed.kind === "rss") return feed.url;
-  const locale = feed.lang === "en" ? "hl=en-US&gl=US&ceid=US:en" : "hl=ko&gl=KR&ceid=KR:ko";
+  const locale = GOOGLE_NEWS_LOCALES[feed.lang];
   return `https://news.google.com/rss/search?q=${encodeURIComponent(feed.query)}&${locale}`;
 }
 
@@ -146,9 +209,10 @@ export type NavalNewsCollection = {
 };
 
 const MAX_PER_FEED = 24;
-const MAX_TOTAL = 320;
+/** 중국어·러시아어 질의가 늘어 피드가 23곳이다 — 뒤쪽 피드가 상한에 밀려 통째로 빠지지 않게 넉넉히 둔다 */
+const MAX_TOTAL = 520;
 const WINDOW_DAYS = 30;
-/** 한 번에 동시에 치는 피드 수 — 16개를 한꺼번에 보내면 상대가 막는다 */
+/** 한 번에 동시에 치는 피드 수 — 23곳을 한꺼번에 보내면 상대가 막는다 */
 const CONCURRENCY = 6;
 
 /** 같은 사건을 여러 매체가 쓴 기사 — 제목 앞부분이 같으면 한 건으로 본다 */
@@ -157,7 +221,9 @@ function titleKey(title: string): string {
     .normalize("NFKC")
     .toLowerCase()
     .replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
-    .replace(/[^0-9a-z가-힣]+/g, " ")
+    // 문자 체계를 가리지 않고 남긴다 — 중국어·러시아어 제목을 지우면
+    // 같은 사건을 쓴 기사가 전부 다른 기사로 잡혀 지도에 겹쳐 올라간다.
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
