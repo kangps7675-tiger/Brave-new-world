@@ -6006,7 +6006,6 @@ export function GlobeDashboard({
       <ul className="divide-y divide-teal-500/10">
         {frontNewsItems.slice(0, 30).map((it) => {
           const isRead = liveuaReadIds.has(it.id);
-          const point = Number.isFinite(it.lat) && Number.isFinite(it.lng);
           return (
             <li key={it.id}>
               <button
@@ -6014,12 +6013,9 @@ export function GlobeDashboard({
                 className={`w-full px-2.5 py-1.5 text-left text-micro hover:bg-teal-500/10 ${
                   isRead ? "opacity-55 hover:opacity-90" : ""
                 }`}
-                onClick={() => {
-                  markLiveuaRead(it.id);
-                  const idx = frontNewsItems.filter((x) => x.liveua).findIndex((x) => x.id === it.id);
-                  if (idx >= 0) setFrontParchmentIndex(idx);
-                  else if (point) unifiedFlyTo(it.lat, it.lng, 0.5);
-                }}
+                // 지도 네온·수신함과 같은 길(id로 연다). 순서 번호로 열면 피드를 새로 받을 때
+                // 번호가 가리키는 속보가 바뀌어 열린 사건 파일이 갑자기 다른 속보로 바뀐다.
+                onClick={() => selectDeskItem(it.id)}
               >
                 <span className="flex flex-wrap items-center gap-x-1.5 text-teal-200/70">
                   {!isRead ? (
