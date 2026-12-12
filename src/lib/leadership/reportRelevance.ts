@@ -11,7 +11,7 @@ import { reportMentionsCountry } from "./reportMatch";
  *     낱말 하나만 우연히 걸린 보고서는 버린다.
  */
 
-const COUNTRIES: readonly CountryId[] = ["us", "kr", "jp", "cn", "ru", "ir", "il", "sa", "ae", "tr", "in", "uk", "fr", "de", "nato", "br", "ar", "ve", "co", "pk", "bd", "lk", "id", "vn", "ph", "th", "by", "kz", "uz", "az", "am"];
+const COUNTRIES: readonly CountryId[] = ["us", "kr", "jp", "cn", "ru", "ir", "il", "sa", "ae", "tr", "in", "uk", "fr", "de", "nato", "br", "ar", "ve", "co", "pk", "bd", "lk", "id", "vn", "ph", "th", "by", "kz", "uz", "az", "am", "ua", "pl", "ro", "cz", "hu", "sk", "bg", "ee", "lv", "lt", "rs", "it", "es", "pt", "gr", "fi", "se", "no", "dk", "is", "nl", "be", "ch", "at", "ie", "lu", "hr", "si", "md", "al", "ba", "mk", "me"];
 
 const TERMS: readonly RegExp[] = [
   /\bleadership\b/i,

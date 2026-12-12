@@ -10,7 +10,7 @@ import { LeadershipDirectory } from "@/components/leadership/LeadershipDirectory
 export const metadata: Metadata = {
   title: "주요국 조직도 및 인물동향",
   description:
-    "미국·한국·일본·중국·러시아 등 15개국과 NATO의 안보·외교·국방·정보 수뇌부를 조직도로 보고, 최근 교체와 발언 동향을 지구본에 들어오는 속보·공식문서에서 바로 확인합니다.",
+    "미국·한국·일본·중국·러시아부터 유럽 33개국까지 64개국·기구의 안보·외교·국방·정보 수뇌부를 조직도로 보고, 최근 교체와 발언 동향을 지구본에 들어오는 속보·공식문서에서 바로 확인합니다.",
 };
 
 export default function LeadershipPage() {

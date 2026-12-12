@@ -22,10 +22,10 @@ import { isWithinDays } from "@/lib/leadership/trends";
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 describe("나라·지역", () => {
-  it("지역 6개와 나라 15곳이 있다", () => {
+  it("지역 7개와 나라 64곳이 있다", () => {
     expect(REGIONS).toHaveLength(7);
-    expect(COUNTRY_ORDER).toHaveLength(31);
-    expect(new Set(COUNTRY_ORDER).size).toBe(31);
+    expect(COUNTRY_ORDER).toHaveLength(64);
+    expect(new Set(COUNTRY_ORDER).size).toBe(64);
     expect(new Set(COUNTRIES.map((c) => c.id))).toEqual(new Set(COUNTRY_ORDER));
   });
 
@@ -156,7 +156,7 @@ describe("전문가", () => {
   });
 });
 
-describe("확장 16개국", () => {
+describe("확장 49개국", () => {
   it("별칭이 서로 다른 사람에게 겹치지 않는다", () => {
     const owner = new Map<string, string>();
     for (const leader of LEADERS) {
