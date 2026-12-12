@@ -131,7 +131,7 @@ function issuerCountry(issuerId: string): NavalCountryCode | null {
  * 실제로 응답했는지를 들고 가므로 화면은 "없음"과 "못 받음"을 구분해 적을 수 있다.
  *
  * Query: ?lang=ko|en &ocean=all|pacific|atlantic|indian|arctic|southern|unknown
- *        &country=all|US|CN|RU|KR|KP|JP|NATO|IN|OTHER|UNKNOWN &limit=1..400
+ *        &country=all|US|CN|RU|KR|KP|JP|TW|NATO|IN|OTHER|UNKNOWN (그 밖의 나라 코드는 navalActivity.ts 목록) &limit=1..400
  */
 export async function GET(request: Request) {
   const limited = enforceIpRateLimit(request, RATE_PRESETS.navalActivity);

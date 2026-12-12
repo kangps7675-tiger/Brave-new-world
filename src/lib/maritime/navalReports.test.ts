@@ -251,3 +251,22 @@ describe("NATO-led maritime activity", () => {
     expect(detectReportCountry(REAL.natoMemberFirst)).toBe("GB");
   });
 });
+
+/** 아래 문장은 규칙을 시험하려고 직접 쓴 예문이다. 실제 보도 제목이 아니다. */
+describe("대만군·해순서 보도", () => {
+  it("reads Taiwan's own navy and coast guard in English and Chinese", () => {
+    expect(detectReportCountry("Taiwan navy frigate conducts live-fire drill off Penghu")).toBe("TW");
+    expect(detectReportCountry("ROCS Ming Chuan sails through the Taiwan Strait")).toBe("TW");
+    expect(detectReportCountry("海巡署艦艇在東沙海域驅離中國海警船")).toBe("TW");
+    expect(detectReportCountry("中華民國海軍敦睦艦隊啟航")).toBe("TW");
+    expect(detectReportCountry("대만 해순서, 둥사군도 인근에서 중국 해경선 퇴거 조치")).toBe("TW");
+  });
+
+  it("keeps PLA activity around Taiwan with China", () => {
+    expect(detectReportCountry("Taiwan reports PLA Navy warships near the median line")).toBe("CN");
+  });
+
+  it("counts a Taiwan coast guard headline as naval activity", () => {
+    expect(classifyNavalReport("海巡署艦艇在東沙海域驅離中國海警船").naval).toBe(true);
+  });
+});

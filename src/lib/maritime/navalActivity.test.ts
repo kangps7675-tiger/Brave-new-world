@@ -665,3 +665,12 @@ describe("navalActivityNote", () => {
     expect(navalActivityNote("en")).toContain("AIS");
   });
 });
+
+describe("대만 해군 코드", () => {
+  it("maps Taiwan navy codes and warning text to TW", () => {
+    expect(countryFromNavyCode("ROCN")).toBe("TW");
+    expect(countryFromNavyCode("cga")).toBe("TW");
+    expect(detectActorCountry("ROC NAVY LIVE FIRING OFF PENGHU").country).toBe("TW");
+    expect(detectActorCountry("TAIWAN COAST GUARD EXERCISE").country).toBe("TW");
+  });
+});
