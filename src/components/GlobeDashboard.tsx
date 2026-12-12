@@ -6454,7 +6454,7 @@ export function GlobeDashboard({
   return (
     <LocaleProvider lang={labelLanguage}>
     <main
-      className="relative flex h-screen w-screen flex-col overflow-hidden space-ambient text-slate-100"
+      className="relative flex h-screen w-screen flex-col overflow-clip space-ambient text-slate-100"
       data-ui-lang={labelLanguage}
       data-viewer={viewerMode}
     >

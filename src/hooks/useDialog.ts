@@ -88,7 +88,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>({
     const items = focusableWithin(node);
     if (items.length === 0) {
       event.preventDefault();
-      node.focus();
+      node.focus({ preventScroll: true });
       return;
     }
 
@@ -98,10 +98,10 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>({
 
     if (event.shiftKey && (active === first || !node.contains(active))) {
       event.preventDefault();
-      last.focus();
+      last.focus({ preventScroll: true });
     } else if (!event.shiftKey && active === last) {
       event.preventDefault();
-      first.focus();
+      first.focus({ preventScroll: true });
     }
   }, []);
 
@@ -117,7 +117,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>({
       const target = initialFocus
         ? node.querySelector<HTMLElement>(initialFocus)
         : focusableWithin(node)[0];
-      (target ?? node).focus?.();
+      (target ?? node).focus?.({ preventScroll: true });
     }, 30);
 
     document.addEventListener("keydown", handleKeyDown, true);
@@ -126,7 +126,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>({
       window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", handleKeyDown, true);
       const restore = restoreRef.current;
-      if (restore && document.contains(restore)) restore.focus();
+      if (restore && document.contains(restore)) restore.focus({ preventScroll: true });
       restoreRef.current = null;
     };
   }, [handleKeyDown, initialFocus, open]);
