@@ -24,6 +24,7 @@ export type CountryId =
   | "fr"
   | "de"
   | "nato"
+  | "tw"
   | "br"
   | "ar"
   | "ve"
