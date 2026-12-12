@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { UkraineLiveSections } from "@/components/regionChannel/UkraineLiveSections";
 import { RegionChannelFrame } from "@/components/regionChannel/RegionChannelFrame";
 import { UkraineEventMaps } from "@/components/deepReport/UkraineEventMaps";
 import { UKRAINE_CHANNEL } from "@/lib/regionChannel/ukraine";
@@ -43,6 +44,7 @@ export default async function UkraineChannelPage() {
       ) : (
         <p className="mt-8 text-sm text-white/50">지도와 숫자를 아직 읽지 못했습니다. 하루 한 번 새로 만들어 올리는 자료라, 잠시 뒤에 다시 열어 보세요.</p>
       )}
+      <UkraineLiveSections />
     </RegionChannelFrame>
   );
 }
