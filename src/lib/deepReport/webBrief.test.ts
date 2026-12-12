@@ -168,12 +168,14 @@ describe("웹 심층 보고서 프롬프트", () => {
 });
 
 describe("웹 심층 보고서 조립", () => {
-  it("번호표를 [n]으로 바꾸고 인용 표지를 확인된 원문 문장으로 바꾼다", () => {
+  it("번호표를 [n]으로 바꾸고 인용 표지는 본문에 원문을 넣지 않고 각주 번호로만 바꾼다", () => {
     const sources = webBriefSourcesOf(input());
     const out = assembleWebBriefText("그 기관은 {{q:4}}라고 썼다[[4]].", sources);
     expect(out.issues).toEqual([]);
-    expect(out.text).toContain("“Neither Russian nor Ukrainian sources reported ground activity in the Orikhiv tactical area.”");
+    // 원문 문장은 주석(근거 목록)이 싣는다 — 본문에는 번호만 남는다
+    expect(out.text).not.toContain("Neither Russian nor Ukrainian sources");
     expect(out.text).toContain("[4]");
+    expect(out.text.split("[4]").length - 1).toBe(1);
     expect(out.text).not.toContain("{{q:");
   });
 
@@ -193,7 +195,8 @@ describe("웹 심층 보고서 응답 다듬기", () => {
     expect(parsed).not.toBeNull();
     expect(parsed!.brief.sections.map((s) => s.id)).toEqual(WEB_BRIEF_SECTIONS.map((s) => s.id));
     expect(parsed!.brief.watch).toHaveLength(3);
-    expect(parsed!.brief.sections[1]!.paragraphs[0]).toContain("“Neither Russian");
+    expect(parsed!.brief.sections[1]!.paragraphs[0]).not.toContain("“Neither Russian");
+    expect(parsed!.brief.sections[1]!.paragraphs[0]).toContain("[4]");
     expect(parsed!.issues).toEqual([]);
   });
 
@@ -352,15 +355,18 @@ describe("웹 심층 보고서 폴백", () => {
     const sources = webBriefSourcesOf(base);
     const fallback = fallbackWebBrief(base, sources);
     const all = JSON.stringify(fallback);
+    // 모든 근거가 번호로 본문에 서고, 제목은 본문이 아니라 주석(근거 목록)에 있다
     for (const source of sources) {
-      expect(all).toContain(source.title);
+      expect(all).toContain(`[${source.n}]`);
+      expect(all).not.toContain(source.title);
     }
-    // 요약이 있는 근거는 요약 내용까지, 없는 근거는 제목만이라고 밝힌다
+    // 요약이 있는 근거는 요약 내용까지, 없는 근거는 제목만 주석에 있다고 밝힌다
     expect(all).toContain("Russia's top general said the town fell");
     expect(all).toContain("The town remains under Ukrainian control");
-    expect(all).toContain("Neither Russian nor Ukrainian sources");
-    expect(all).toContain("Russian advances remain marginal.");
-    expect(all).toContain("본문 문장은 확인하지 못해 제목만 옮겼습니다");
+    // 확인된 원문 문장은 본문에 옮기지 않는다
+    expect(all).not.toContain("Neither Russian nor Ukrainian sources");
+    expect(all).not.toContain("Russian advances remain marginal.");
+    expect(all).toContain("본문 문장은 확인하지 못해 제목만 주석에 옮겼습니다");
   });
 
   it("고정 껍데기 문장을 본문에서 걷어 낸다", () => {
@@ -382,7 +388,7 @@ describe("웹 심층 보고서 폴백", () => {
     expect(what).toContain("자료를 날짜 순으로 세우면");
     expect(what).toContain("2026-11-18 RUSI[4]");
     const plain = fallbackWebBrief(input(), webBriefSourcesOf(input()));
-    expect(plain.sections[0]!.paragraphs[0]).toContain("요약이 붙어 있지 않아 제목만 확인했습니다");
+    expect(plain.sections[0]!.paragraphs[0]).toContain("요약이 붙어 있지 않아 제목만 확인했고, 제목은 주석에 있습니다");
   });
 });
 

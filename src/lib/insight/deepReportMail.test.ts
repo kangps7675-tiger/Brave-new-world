@@ -100,7 +100,7 @@ describe("심층 보고서 메일", () => {
       "4. 어디까지가 합의이고 어디부터가 쟁점인가",
       "5. 이 보고서를 쓴 쪽의 분석 (인용이 아니라 작성자의 추론)",
       "6. 이 보고서의 한계",
-      "출처",
+      "주석 (원문 제목·문장 출처)",
     ]) {
       expect(mail.html).toContain(heading);
       expect(mail.text).toContain(heading);
@@ -112,7 +112,7 @@ describe("심층 보고서 메일", () => {
     expect(mail.text.split("\n").some((line) => /^[-*•] /.test(line))).toBe(false);
   });
 
-  it("연구기관 인용을 2~4번 절과 출처에 그대로 싣는다", () => {
+  it("연구기관 원문 문장은 본문이 아니라 주석에 그대로 싣고 본문은 풀어 쓴다", () => {
     const research = {
       state: "ok" as const,
       quotes: [
@@ -124,7 +124,10 @@ describe("심층 보고서 메일", () => {
     expect(mail.html).toContain("North Korea has not tested a nuclear device this year.");
     expect(mail.html).toContain("https://isw.test/a");
     expect(mail.html).toContain("https://csis.test/b");
-    expect(mail.text).toContain("ISW는 「DPRK enrichment assessment」");
+    expect(mail.text).toContain("ISW, “DPRK enrichment assessment”");
+    expect(mail.text).toContain("원문 문장: “North Korea has not tested a nuclear device this year.”");
+    const bodyOnly = mail.text.split("주석 (원문 제목·문장 출처)")[0]!;
+    expect(bodyOnly).not.toContain("North Korea has not tested a nuclear device this year.");
     expect(mail.text).toContain("(요약에서 인용, 본문 미확인)");
     expect(mail.text).toContain("연구기관 2곳이 남긴 인용문 2개로 썼습니다");
     // 기관 사이의 결론 차이를 요약만으로 단정하지 않는다
@@ -194,7 +197,7 @@ describe("심층 보고서 메일", () => {
     const en = buildDeepReportMail({ ...base, category: "nuclear", lang: "en", news: [news()], docs: [doc()] });
     expect(en.subject).toContain("In-depth");
     expect(en.html).toContain("1. What happened");
-    expect(en.html).toContain("Sources");
+    expect(en.html).toContain("Notes (original headlines and sentences)");
     expect(en.html).toContain("Fri");
   });
 

@@ -25,7 +25,7 @@
  *  - 이 파일은 순수 함수만 둔다(네트워크·React 없음).
  */
 
-import { hasBatchim, josa } from "@/lib/koreanJosa";
+import { josa } from "@/lib/koreanJosa";
 import { withDeskStyle } from "@/lib/llm/deskStyle";
 import { scrubAiTells } from "@/lib/officialDocs/docBrief";
 
@@ -212,12 +212,12 @@ export function buildWebBriefSystem(lang: WebBriefLang): string {
 FORM
 - Prose only. No bullet lists, no tables, no headings inside paragraphs. Write 2 to 4 paragraphs for each numbered part.
 - The tone is calm and specific: who said or did what, when, and how sure we are. Explain a term the first time you use it.
-- Keep direct quotations in their original language. Do not translate a quotation and present it as a quotation.
+- The body carries no quotation marks and no copied headlines. Say in your own words what each source says, as a researcher would when summarising and translating it for the reader; the original headline and sentence are printed in the numbered notes below the report.
 
 CONTEXT AND EXPLANATION
 - The value of this piece is the explanation, not the summary. Every part gives three things: why the matter is a problem now and what led to it, how the reports, documents and research pieces fit together or pull apart, and what the move means on the ground, in diplomacy or in the market.
 - Do not copy titles and summaries source by source. "A reported X. B said Y." leaves the reader without a view of what matters. Write the difference between reports, the question a document answers and the angle a research group takes as connected sentences.
-- After a quotation, use the next sentence to say what the quoted line actually says and why it matters here. This counts most when the quoted line is in another language from the reader: keep the original wording, and do the explaining outside the quotation marks. Never leave a quotation standing alone.
+- After you report what a source says, use the next sentence to say why it matters here. This counts most when the original is in another language from the reader: do the translating and explaining in the body, and leave the original wording to the notes. Never copy a headline or sentence into the body.
 - Background comes from the material too. Do not fill in causes, history or intentions the sources never state. When the material is silent, write that it is silent.
 
 WHAT EACH SOURCE SAYS
@@ -228,7 +228,7 @@ WHAT EACH SOURCE SAYS
 
 EVIDENCE
 - You may cite only the numbered sources given to you. Put the number in the text as [[3]]. Never invent a source number.
-- To quote a source, write {{q:3}}. The original sentence is inserted at that place by the assembler. Quote only sources marked "quote verified". Never type a quotation yourself, and never put quotation marks around your own paraphrase.
+- When a sentence rests on a source marked "quote verified", end it with {{q:3}}. The assembler turns it into the footnote marker [3] and prints the original sentence in the notes. Never type a quotation yourself, and never put quotation marks around your own paraphrase.
 - Say "reported" when a party claimed something and "confirmed" only when independent sources establish it. "A said X" and "X happened" are different sentences.
 - Do not invent numbers, dates, names, units or document titles. If the sources do not support a point, write that the material is missing.
 - Separate what is agreed from what is disputed. If the sources do not show a disagreement, say so instead of manufacturing one.
@@ -247,12 +247,12 @@ Return one JSON object and nothing else:
 형식
 - 줄글만 쓴다. 번호 목록·표·소제목을 문단 안에 넣지 않는다. 각 장은 문단 2~4개로 쓴다.
 - 담백하고 구체적으로 쓴다. 누가 언제 무엇을 말했는지, 얼마나 확인됐는지를 적는다. 전문용어는 처음 한 번 괄호로 뜻을 풀어 준다.
-- 직접 인용은 원문 언어 그대로 둔다. 인용문을 한국어로 바꿔 따옴표 안에 넣지 않는다.
+- 본문에는 따옴표와 원문 제목을 옮겨 적지 않는다. 각 근거가 무엇을 말하는지 전문 연구자가 번역하고 정리해 주듯 한국어로 풀어 쓴다. 원문 제목과 원문 문장은 보고서 아래 번호 주석에 실린다.
 
 맥락과 해설
 - 이 글의 값은 요약이 아니라 설명에 있다. 각 장에서 세 가지를 갖춘다. 왜 이 사안이 지금 문제가 되는지 배경과 앞뒤 맥락, 여러 보도·문서·연구기관 글이 서로 어떻게 맞물리거나 어긋나는지, 이 움직임이 현장·외교·시장에서 무엇을 뜻하는지.
 - 출처를 하나씩 옮겨 적지 않는다. "A가 …라고 보도했다. B가 …라고 밝혔다."처럼 제목과 요약을 이어 붙이면 독자는 무엇이 중요한지 알 수 없다. 보도 사이의 차이, 문서가 답하는 질문, 연구기관이 보는 각도를 문장으로 풀어 잇는다.
-- 인용문 뒤에는 그 문장의 뜻을 바로 다음 문장에서 한국어로 풀어 쓴다. {{q:3}}로 영어 원문을 인용했다면 다음 문장에서 그 문장이 무엇을 말하는지, 이 사안에서 왜 중요한지 쉬운 말로 설명한다. 인용문만 두고 지나가지 않는다. 설명은 인용문 밖에서 하고, 인용문을 한국어로 번역해 따옴표 안에 넣지 않는다.
+- 근거가 무엇을 말하는지 풀어 쓴 다음에는 바로 이어서 그것이 이 사안에서 왜 중요한지 쉬운 말로 설명한다. 영어 등 다른 언어 원문이라면 번역과 설명을 본문에서 하고 원문은 주석에 맡긴다. 제목이나 원문 문장을 본문에 옮겨 적지 않는다.
 - 배경도 근거에서 가져온다. 근거가 말하지 않은 원인·역사·의도를 짐작으로 채우지 않고, 자료가 비어 있는 대목은 비어 있다고 쓴다.
 
 근거 풀어쓰기
@@ -263,7 +263,7 @@ Return one JSON object and nothing else:
 
 근거
 - 번호가 붙은 근거만 인용할 수 있다. 본문에는 [[3]]처럼 번호표를 쓴다. 없는 번호를 만들지 않는다.
-- 인용하려면 {{q:3}}이라고 쓴다. 그 자리에 확인된 원문 문장이 들어간다. "인용 확인"으로 표시된 근거에만 쓸 수 있다. 인용문을 직접 타이핑하지 않고, 내가 바꿔 쓴 말을 따옴표로 감싸지 않는다.
+- 문장이 "인용 확인"으로 표시된 근거에 기대고 있으면 문장 끝에 {{q:3}}을 단다. 조립 단계에서 각주 표지 [3]이 되고 확인된 원문 문장은 주석에 실린다. 인용문을 직접 타이핑하지 않고, 내가 바꿔 쓴 말을 따옴표로 감싸지 않는다.
 - 당사자가 주장한 것은 "보고했다·주장했다"로, 독립된 근거가 세운 것은 "확인됐다"로 구분한다. "A가 일어났다"와 "A가 일어났다고 말했다"는 다른 문장이다.
 - 근거에 없는 수치·날짜·인물·문서 제목을 만들지 않는다. 근거가 받쳐 주지 못하는 판단은 "자료가 없다"고 쓴다.
 - 합의된 지점과 갈리는 지점을 나눈다. 근거에 갈리는 대목이 없으면 억지로 만들지 말고 그렇다고 쓴다.
@@ -287,7 +287,7 @@ function writingGuide(lang: WebBriefLang): string {
     return [
       "HOW TO WRITE",
       "- Each part explains why the matter is a problem now, how the sources fit together or pull apart, and what it means on the ground, in diplomacy or in the market. Do not copy titles and summaries source by source.",
-      "- After a {{q:n}} quotation, use the next sentence to say what the quoted line means and why it matters here. Keep the quotation in its original language and explain it outside the quotation marks.",
+      "- After you report what a source says, use the next sentence to say why it matters here. Titles and original sentences stay out of the body; the notes carry them.",
       "- The numbered sources run news first, then official documents, then research pieces. Say in the text what each layer adds, so a non-specialist can follow the order.",
       "- Work every source into the text at least once: what it actually says, then how it connects to the matter. A number in brackets and a move on is not enough.",
       "- When you hold only a summary or only a title, say so and stay inside what it says.",
@@ -296,7 +296,7 @@ function writingGuide(lang: WebBriefLang): string {
   return [
     "쓰는 법",
     "- 각 장은 왜 이 사안이 지금 문제가 되는지, 근거가 서로 어떻게 맞물리거나 어긋나는지, 현장·외교·시장에서 무엇을 뜻하는지 풀어 쓴다. 제목과 요약을 출처 순서대로 옮겨 적지 않는다.",
-    "- {{q:n}}로 인용한 다음 문장에서 그 원문이 무슨 뜻인지, 이 사안에서 왜 중요한지 쉬운 한국어로 설명한다. 인용문은 원문 그대로 두고 설명은 인용문 밖에서 한다.",
+    "- 근거가 무엇을 말하는지 풀어 쓴 다음 문장에서 이 사안에서 왜 중요한지 쉬운 한국어로 설명한다. 제목과 원문 문장은 본문에 옮기지 않고 주석에 맡긴다.",
     "- 번호 근거는 보도 → 정부 문서 → 연구기관 순서다. 어느 층이 무엇을 더해 주는지 본문에서 말해 준다.",
     "- 근거를 하나도 빼지 말고 본문에서 한 번씩 풀어 쓴다. 그 근거가 실제로 무슨 내용을 담고 있는지 밝히고, 이 사안과 어떻게 이어지는지 붙인다. 번호만 달고 지나가지 않는다.",
     "- 요약만 받았으면 요약이 말한 데까지만, 제목만 받았으면 제목이 말한 데까지만 쓴다.",
@@ -425,7 +425,8 @@ export function assembleWebBriefText(
       issues.push(`quote-without-source:${n}`);
       return "";
     }
-    return `“${src.quote}”[[${n}]]`;
+    // 원문 문장은 본문에 넣지 않는다 — 번호만 달고, 문장은 보고서 아래 주석이 싣는다
+    return `[[${n}]]`;
   });
 
   text = text.replace(MARKER, (_full, digits: string) => {
@@ -436,6 +437,8 @@ export function assembleWebBriefText(
     }
     return `[${n}]`;
   });
+  // 같은 번호가 이어 붙으면 한 번만 둔다([3][3] → [3])
+  text = text.replace(/(\[\d{1,2}\])(?:\s*\1)+/g, "$1");
 
   return { text: text.replace(/\s{2,}/g, " ").trim(), issues };
 }
@@ -600,11 +603,9 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   const inside = (text: string) => text.replace(/[.。]\s*$/, "");
   const cite = (s: WebBriefSource) =>
     en
-      ? `${s.org}'s “${s.title}”${s.date ? ` (${s.date})` : ""}[${s.n}]`
-      : `${s.date ? `${s.date} ` : ""}${s.org}의 「${s.title}」[${s.n}]`;
+      ? `${s.org}'s piece${s.date ? ` (${s.date})` : ""}[${s.n}]`
+      : `${s.date ? `${s.date} ` : ""}${s.org}의 글[${s.n}]`;
   const orgsOf = (rows: readonly WebBriefSource[]) => [...new Set(rows.map((s) => s.org))];
-  /** 따옴표로 옮긴 제목 뒤의 「라고/이라고」 */
-  const said = (title: string) => (hasBatchim(title) ? "이라고" : "라고");
   const sentence = (row: string) => {
     const text = row.trim().replace(/[.。]+$/, "");
     return text ? `${text}.` : "";
@@ -620,36 +621,36 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
     const summary = summaryText(s.summary);
     if (s.kind === "news") {
       if (en) {
-        const head = `${s.org} reported “${s.title}”${s.date ? ` on ${s.date}` : ""}[${s.n}].`;
+        const head = `${s.org} reported on this matter${s.date ? ` on ${s.date}` : ""}[${s.n}].`;
         return summary
-          ? `${head} Its own summary reads: ${summary}`
-          : `${head} No summary came with it, so the headline is all we hold.`;
+          ? `${head} What its summary says: ${inside(summary)}.`
+          : `${head} No summary came with it, so only the headline, given in the notes, is held.`;
       }
-      const head = `${s.date ? `${s.date}에 ` : ""}${josa(s.org, "이/가")} “${s.title}”${said(s.title)} 전했습니다[${s.n}].`;
+      const head = `${s.date ? `${s.date}에 ` : ""}${josa(s.org, "이/가")} 이 사안을 보도했습니다[${s.n}].`;
       return summary
-        ? `${head} 매체가 붙인 요약은 “${inside(summary)}”입니다.`
-        : `${head} 요약이 붙어 있지 않아 제목만 확인했습니다.`;
+        ? `${head} 요약이 전하는 내용은 이렇습니다. ${inside(summary)}.`
+        : `${head} 요약이 붙어 있지 않아 제목만 확인했고, 제목은 주석에 있습니다.`;
     }
     if (s.kind === "official") {
       if (en) {
-        const head = `${s.org} issued “${s.title}”${s.date ? ` on ${s.date}` : ""}[${s.n}].`;
+        const head = `${s.org} issued a document on this matter${s.date ? ` on ${s.date}` : ""}[${s.n}].`;
         return summary
-          ? `${head} In its own words: ${summary}`
-          : `${head} No summary came with it, so the title is all we hold.`;
+          ? `${head} What it states: ${inside(summary)}.`
+          : `${head} No summary came with it, so only the title, given in the notes, is held.`;
       }
-      const head = `${s.date ? `${s.date}에 ` : ""}${josa(s.org, "이/가")} ${josa(`「${s.title}」`, "을/를")} 냈습니다[${s.n}].`;
+      const head = `${s.date ? `${s.date}에 ` : ""}${josa(s.org, "이/가")} 이 사안에 관한 문서를 냈습니다[${s.n}].`;
       return summary
-        ? `${head} 발행처가 밝힌 요지는 “${inside(summary)}”입니다.`
-        : `${head} 발행처가 붙인 요지는 받지 못해 제목만 남았습니다.`;
+        ? `${head} 발행처가 밝힌 요지는 이렇습니다. ${inside(summary)}.`
+        : `${head} 발행처가 붙인 요지는 받지 못해 제목만 남았고, 제목은 주석에 있습니다.`;
     }
     if (s.quote) {
       return en
-        ? `${s.org} wrote “${s.quote}” in “${s.title}”[${s.n}].`
-        : `${josa(s.org, "은/는")} 「${s.title}」에서 “${s.quote}”라고 썼습니다[${s.n}].`;
+        ? `${s.org} took up this matter${s.date ? ` (${s.date})` : ""}[${s.n}]. The sentence we verified is given word for word in note ${s.n}; the server holds no translation of it.`
+        : `${josa(s.org, "은/는")} ${s.date ? `${s.date}에 ` : ""}이 사안을 다뤘습니다[${s.n}]. 확인된 원문 문장은 주석 ${s.n}에 그대로 있고, 번역은 이 글에 없습니다.`;
     }
     return en
-      ? `${s.org} covered this matter in “${s.title}”${s.date ? ` (${s.date})` : ""}[${s.n}], but no sentence from its text could be verified, so the title is all we hold.`
-      : `${josa(s.org, "은/는")} 「${s.title}」${s.date ? `(${s.date})` : ""}로 이 사안을 다뤘습니다[${s.n}]. 본문 문장은 확인하지 못해 제목만 옮겼습니다.`;
+      ? `${s.org} covered this matter${s.date ? ` (${s.date})` : ""}[${s.n}], but no sentence from its text could be verified, so only its title, in the notes, is held.`
+      : `${josa(s.org, "은/는")} ${s.date ? `${s.date}에 ` : ""}이 사안을 다뤘습니다[${s.n}]. 본문 문장은 확인하지 못해 제목만 주석에 옮겼습니다.`;
   };
 
   /** 발행 시각 — ISO(at)를 먼저 보고, 없으면 화면용 날짜 표기에서 연·월·일을 읽는다 */
@@ -689,8 +690,8 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
     ? ""
     : lead.kind === "news"
       ? en
-        ? `${lead.org} reported “${lead.title}”[${lead.n}].`
-        : `${josa(lead.org, "이/가")} “${lead.title}”${said(lead.title)} 보도했습니다[${lead.n}].`
+        ? `${lead.org} reported on this matter[${lead.n}]; its headline is in the notes.`
+        : `${josa(lead.org, "이/가")} 이 사안을 보도했습니다[${lead.n}]. 제목은 아래 주석에 있습니다.`
       : en
         ? `The latest piece is ${cite(lead)}.`
         : `가장 최근 자료는 ${cite(lead)}입니다.`;
@@ -710,8 +711,8 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   if (shortQuote && shortQuote !== lead) {
     summaryParts.push(
       en
-        ? `${shortQuote.org} wrote “${shortQuote.quote}”[${shortQuote.n}].`
-        : `${josa(shortQuote.org, "은/는")} “${shortQuote.quote}”라고 썼습니다[${shortQuote.n}].`,
+        ? `${shortQuote.org} also wrote on it[${shortQuote.n}]; the verified sentence is in the notes.`
+        : `${josa(shortQuote.org, "은/는")} 이 사안을 분석했습니다[${shortQuote.n}]. 확인된 원문 문장은 아래 주석에 있습니다.`,
     );
   }
   if (issue && facts[0]) summaryParts.push(facts[0]);
@@ -1066,5 +1067,8 @@ export function sourceLine(source: WebBriefSource, lang: WebBriefLang): string {
   const en = lang === "en";
   const url = source.url ?? (en ? "no original link" : "원문 없음");
   const date = source.date || (en ? "date unknown" : "날짜 미상");
-  return `[${source.n}] ${source.org}, “${source.title}”, ${date}, ${url}`;
+  const head = `[${source.n}] ${source.org}, “${source.title}”, ${date}, ${url}`;
+  const quote = source.quote ? `\n    ${en ? "Original sentence" : "원문 문장"}: “${source.quote}”` : "";
+  const summary = !source.quote && source.summary ? `\n    ${en ? "Original summary" : "원문 요약"}: ${source.summary}` : "";
+  return `${head}${quote}${summary}`;
 }

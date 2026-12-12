@@ -355,7 +355,10 @@ function renderWith(
         .map(
           (row) =>
             `<p ${a("srcRow")}><a href="${esc(row.url)}" ${a("srcLink")}>[${row.n}] ${esc(row.org)}, “${esc(row.title)}”</a><br>` +
-            `<span ${a("srcMeta")}>${esc(row.date)} · ${esc(row.note)} · ${esc(row.url)}</span></p>`,
+            `<span ${a("srcMeta")}>${esc(row.date)} · ${esc(row.note)} · ${esc(row.url)}</span>` +
+            (row.quote ? `<br><span ${a("srcMeta")}>${ko ? "원문 문장" : "Original sentence"}: “${esc(row.quote)}”</span>` : "") +
+            (row.summary ? `<br><span ${a("srcMeta")}>${ko ? "원문 요약" : "Original summary"}: ${esc(row.summary)}</span>` : "") +
+            `</p>`,
         )
         .join("")
     : `<p ${a("quiet")}>${esc(ko ? "실을 출처가 없습니다." : "There is no source to list.")}</p>`;
@@ -403,7 +406,12 @@ function renderWith(
     ...narrative.sections.flatMap((section) => [section.heading, ...section.paragraphs, ""]),
     narrative.sourcesHeading,
     ...(narrative.sources.length
-      ? narrative.sources.map((row) => `[${row.n}] ${row.org}, “${row.title}”, ${row.date}, ${row.url} (${row.note})`)
+      ? narrative.sources.map(
+          (row) =>
+            `[${row.n}] ${row.org}, “${row.title}”, ${row.date}, ${row.url} (${row.note})` +
+            (row.quote ? `\n    ${ko ? "원문 문장" : "Original sentence"}: “${row.quote}”` : "") +
+            (row.summary ? `\n    ${ko ? "원문 요약" : "Original summary"}: ${row.summary}` : ""),
+        )
       : [ko ? "실을 출처가 없습니다." : "There is no source to list."]),
     "",
     nextLine,

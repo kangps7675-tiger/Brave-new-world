@@ -949,6 +949,11 @@ function SourceRow({ source, en, pdfDoc }: { source: WebBriefSource; en: boolean
         <span className="mt-0.5 block border-l-2 pl-2 font-parchment" style={{ borderColor: "#C8B995", color: MUTED }}>
           “{source.quote}”
         </span>
+      ) : source.summary ? (
+        <span className="mt-0.5 block border-l-2 pl-2 font-parchment" style={{ borderColor: "#C8B995", color: MUTED }}>
+          {en ? "Original summary: " : "원문 요약: "}
+          {source.summary}
+        </span>
       ) : null}
       {pdf ? (
         <span className="mt-1 block">

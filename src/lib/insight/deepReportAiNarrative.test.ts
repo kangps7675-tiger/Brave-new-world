@@ -145,7 +145,7 @@ describe("프롬프트", () => {
 });
 
 describe("모델 응답 조립", () => {
-  it("표지를 실제 번호·원문 인용문으로 바꾸고 여섯 절 차례를 지킨다", () => {
+  it("인용 표지는 본문에서 각주 번호가 되고 원문 문장은 주석에 실린다", () => {
     const sources = narrativeSourcesOf(input());
     const draft = parseGroundedDraft(draftJson(), input(), sources);
     expect(draft).not.toBeNull();
@@ -155,8 +155,10 @@ describe("모델 응답 조립", () => {
     const body = narrative.sections.map((s) => s.paragraphs.join(" ")).join(" ");
     expect(body).not.toContain("{{q:");
     expect(body).not.toContain("[[");
-    expect(body).toContain("North Korea has not tested a nuclear device this year.");
+    expect(body).not.toContain("North Korea has not tested a nuclear device this year.");
     expect(body).toContain("[4]");
+    // 원문 문장은 주석 번호 4번에 그대로 있다
+    expect(narrative.sources.find((s) => s.n === 4)?.quote).toContain("North Korea has not tested a nuclear device this year.");
     // 6번 절은 서버가 센 값이다
     expect(narrative.sections[5]!.paragraphs.join(" ")).toContain("이번 보고서의 근거는");
     // 출처는 첨부한 자료 그대로
