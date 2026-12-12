@@ -28,6 +28,8 @@ export const maxDuration = 60;
 const CACHE_TTL_MS = 30 * 60_000;
 const DEFAULT_DAYS = 14;
 const MAX_DAYS = 60;
+/** 묶음 응답에 싣는 글 요약의 한도. 메일 프롬프트의 근거 요약 한도와 맞춘다 */
+const CLUSTER_SUMMARY_CHARS = 900;
 
 type SourceStatus = { id: string; ok: boolean; count: number; error?: string };
 type Row = {
@@ -113,7 +115,15 @@ export async function GET(request: Request) {
           regions: c.regions,
           specialists: c.specialists,
           anchor: c.anchor,
-          members: c.members.map((m) => ({ source: m.item.source, title: m.item.title, url: m.item.url, at: m.item.at, citations: m.citations })),
+          // summary는 피드가 실어 온 글 요약이다. 인용 문장의 앞뒤 맥락을 메일·모델이 읽는 재료이고, 인용은 citations만 쓴다
+          members: c.members.map((m) => ({
+            source: m.item.source,
+            title: m.item.title,
+            url: m.item.url,
+            at: m.item.at,
+            citations: m.citations,
+            summary: m.item.excerpt.slice(0, CLUSTER_SUMMARY_CHARS),
+          })),
         })),
         sources: cache.payload.sources,
         fetchedAt: cache.payload.fetchedAt,

@@ -166,7 +166,8 @@ describe("POST /api/deep-report/brief", () => {
   it("본문이 너무 크면 413, 모양이 틀리면 400", async () => {
     env.key = "test-key";
     const { POST } = await import("./route");
-    const big = await POST(request({ ...body, title: "큰 본문", articles: [{ title: "x".repeat(70 * 1024), org: "o", url: null, date: "", summary: null }] }));
+    // 근거 요약 한도가 1,000자로 커진 만큼 상한도 올라갔다. 그 위로는 그대로 413이다
+    const big = await POST(request({ ...body, title: "큰 본문", articles: [{ title: "x".repeat(210 * 1024), org: "o", url: null, date: "", summary: null }] }));
     expect(big.status).toBe(413);
     const bad = await POST(request({ lang: "fr" }));
     expect(bad.status).toBe(400);

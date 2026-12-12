@@ -32,7 +32,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const MAX_BODY_BYTES = 64 * 1024;
+/** 근거마다 요약·인용을 1,000자까지 받는다. 근거 14건이면 한글 기준 100KB를 넘길 수 있어 여유를 둔다 */
+const MAX_BODY_BYTES = 192 * 1024;
 /** 메모리 캐시는 인스턴스 안에서만 — 같은 글을 다른 인스턴스가 또 사 오지 않게 D1에도 둔다 */
 const CACHE_TTL_MS = 30 * 60_000;
 const D1_CACHE_TTL_MS = 24 * 60 * 60_000;

@@ -57,7 +57,7 @@ export type WebBriefSource = {
   quote: string | null;
   /** 인용 문장을 본문까지 확인했는가. 요약(RSS)에서만 뽑았으면 false */
   bodySeen: boolean;
-  /** 발행처·피드가 붙인 요약(보도·공식 문서). 모델과 규칙 글이 「무슨 일이 있었나」를 채울 때 읽는다 */
+  /** 발행처·피드가 붙인 요약. 보도·공식 문서는 매체·발행처가 단 요약, 연구기관 글은 그 글의 요약 맥락이다 */
   summary?: string | null;
   /** 발행 시각(ISO). 규칙 글이 「가장 최근 자료」를 고를 때만 쓴다 */
   at?: string;
@@ -87,8 +87,17 @@ export type WebBriefInput = {
   };
   /** 정부·국제기구 문서 — 제목과 주소, 요약만 넘긴다 */
   officialDocs: { org: string; title: string; date: string; url: string | null; summary: string | null; at?: string }[];
-  /** 연구기관 글 — quote는 서버가 확인한 문장만 */
-  researchItems: { org: string; title: string; date: string; url: string | null; quote: string | null; bodySeen: boolean; at?: string }[];
+  /** 연구기관 글 — quote는 서버가 확인한 문장만, summary는 그 글이 발행처 요약에서 전한 맥락 */
+  researchItems: {
+    org: string;
+    title: string;
+    date: string;
+    url: string | null;
+    quote: string | null;
+    summary?: string | null;
+    bodySeen: boolean;
+    at?: string;
+  }[];
   /** 같은 사안을 다룬 보도 — 제목과 매체, 주소 */
   articles: { org: string; title: string; date: string; url: string | null; summary: string | null }[];
   /** 아직 비어 있는 칸 (확인하지 못한 것) */
@@ -130,7 +139,9 @@ const MAX_GAP = 300;
 const MAX_BULLETS = 8;
 const MAX_FACT = 400;
 const MAX_FACTS = 8;
-const MAX_SOURCE_SUMMARY = 400;
+const MAX_SOURCE_SUMMARY = 1_000;
+/** 인용 문장 여러 개를 한 근거에 모을 수 있어 요약과 같은 한도를 쓴다 */
+const MAX_SOURCE_QUOTE = 1_000;
 export const MAX_SOURCES = 14;
 
 function clean(value: unknown, max: number): string {
@@ -188,7 +199,7 @@ export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
     });
   }
   for (const item of input.researchItems) {
-    const quote = clean(item.quote, 600) || null;
+    const quote = clean(item.quote, MAX_SOURCE_QUOTE) || null;
     push({
       kind: "research",
       org: clean(item.org, 80) || (input.lang === "en" ? "Research group" : "연구기관"),
@@ -197,6 +208,7 @@ export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
       url: hasUrl(item.url) ? item.url : null,
       quote,
       bodySeen: item.bodySeen && Boolean(quote),
+      summary: clean(item.summary, MAX_SOURCE_SUMMARY) || null,
       ...(clean(item.at, 40) ? { at: clean(item.at, 40) } : {}),
     });
   }
@@ -224,7 +236,15 @@ WHAT EACH SOURCE SAYS
 - Never cite a number and move on. Say in the text what each source actually contains: what the outlet reported, what the government or international body asserted, promised or confirmed, and what judgement the research group reached.
 - Every numbered source appears at least once in the body. The flow decides where: reports and official documents belong in "What happened", research pieces in "What independent analysis says".
 - When you hold only a summary, stay inside what that summary says. Do not add details, figures or statements it does not contain. When you hold only a title, say only what the title says and that the text was not read.
+- A research piece may come with both a verified sentence and the summary its feed published. Use the summary for context and the sentence for what the institute states, and keep inside both.
 - After you give what a source says, attach how it connects to the matter: whether that report or statement supports the earlier fact, contradicts it, or opens a new question. Do not pad by copying titles and summaries in source order.
+
+MULTI-ANGLE DISSECTION
+- Start from what each source actually contains: the order in which events happened, the figures and scale it confirms, the measure a party actually took, and the argument the piece advances. Do not restate a headline or a one-line summary and move on.
+- Then take that substance apart from several angles: (1) the ground and military effect, who controls what and what physically moved; (2) the parties and their diplomatic interests, what each side gains, demands or concedes, and where other countries stand; (3) market and supply-chain consequences, what reaches prices, shipping, insurance, energy or procurement; (4) where reporting, official documents and research agree or collide, including which side treats a claim as established and which as unproven.
+- Write only the angles the material supports. Where an angle has no support, say the material is silent. Never fill it from another source or from your own picture of the world.
+- Never line sources up: "A reported X. B said Y." Name a source only when you say where its substance bites.
+- Weave each part from what is at stake on an angle, how the material fits together or pulls apart, and what it leaves open. If an angle has no material, leave it out rather than returning to a list.
 
 EVIDENCE
 - You may cite only the numbered sources given to you. Put the number in the text as [[3]]. Never invent a source number.
@@ -261,6 +281,13 @@ Return one JSON object and nothing else:
 - 요약만 받은 근거는 요약이 말한 데까지만 쓴다. 요약에 없는 경위·수치·발언을 덧붙이지 않는다. 제목만 받은 근거는 제목이 말한 것만 쓰고, 본문을 보지 못했다고 밝힌다.
 - 내용을 옮긴 다음에는 그 내용이 이 사안과 어떻게 이어지는지 바로 붙인다. 무엇을 전했다에서 끝내지 않고, 그 보도나 발표가 앞의 사실을 밀어 주는지, 어긋나는지, 새 질문을 여는지 말한다. 다만 제목과 요약을 출처 순서대로 옮겨 적는 방식으로 분량을 채우지 않는다.
 
+다각도 해부
+- 근거가 실제로 담은 속 내용부터 짚는다. 사건이 어떤 순서로 일어났는지, 어떤 수치와 규모가 확인됐는지, 당사자가 실제로 한 조치는 무엇인지, 그 글이 내세운 핵심 논거는 무엇인지 적는다. 제목과 한 줄 요약을 옮기고 지나가지 않는다.
+- 속 내용을 적은 다음에는 여러 각도에서 견주고 풀어 쓴다. ① 현장과 군사적 영향: 누가 무엇을 통제하고 무엇이 실제로 움직였는지. ② 당사자와 외교적 이해관계: 어느 쪽이 무엇을 얻고 무엇을 요구하는지, 다른 나라가 어디에 서는지. ③ 시장과 공급망 파장: 가격, 물류, 보험, 에너지, 조달에 무엇이 닿는지. ④ 보도·정부 문서·연구기관 사이의 일치와 충돌: 같은 사실을 어느 쪽은 확인으로, 어느 쪽은 주장으로 다루는지.
+- 네 각도 가운데 자료가 받쳐 주는 것만 쓴다. 받쳐 주는 근거가 없는 각도는 비어 있다고 적고, 다른 근거로 메우거나 짐작으로 채우지 않는다.
+- \"A가 …라고 보도했고 B는 …라고 했다\"처럼 출처를 줄 세우는 서술은 쓰지 않는다. 출처는 그 내용이 어느 각도에서 문제가 되는지 밝힐 때만 문장 안에 둔다.
+- 각 장은 그 각도에서 무엇이 문제인지, 근거가 어떻게 맞물리거나 어긋나는지, 그것이 무엇을 남기는지로 문단을 잇는다. 각도를 다 채우지 못해도 나열식으로 되돌리지 않는다.
+
 근거
 - 번호가 붙은 근거만 인용할 수 있다. 본문에는 [[3]]처럼 번호표를 쓴다. 없는 번호를 만들지 않는다.
 - 문장이 "인용 확인"으로 표시된 근거에 기대고 있으면 문장 끝에 {{q:3}}을 단다. 조립 단계에서 각주 표지 [3]이 되고 확인된 원문 문장은 주석에 실린다. 인용문을 직접 타이핑하지 않고, 내가 바꿔 쓴 말을 따옴표로 감싸지 않는다.
@@ -287,6 +314,7 @@ function writingGuide(lang: WebBriefLang): string {
     return [
       "HOW TO WRITE",
       "- Each part explains why the matter is a problem now, how the sources fit together or pull apart, and what it means on the ground, in diplomacy or in the market. Do not copy titles and summaries source by source.",
+      "- Give what each source actually contains first, then take it apart from the angles the material supports: the ground and military effect, the parties and their interests, the market and supply-chain consequences, and where the sources agree or collide. Say when an angle has no material instead of filling it.",
       "- After you report what a source says, use the next sentence to say why it matters here. Titles and original sentences stay out of the body; the notes carry them.",
       "- The numbered sources run news first, then official documents, then research pieces. Say in the text what each layer adds, so a non-specialist can follow the order.",
       "- Work every source into the text at least once: what it actually says, then how it connects to the matter. A number in brackets and a move on is not enough.",
@@ -296,6 +324,7 @@ function writingGuide(lang: WebBriefLang): string {
   return [
     "쓰는 법",
     "- 각 장은 왜 이 사안이 지금 문제가 되는지, 근거가 서로 어떻게 맞물리거나 어긋나는지, 현장·외교·시장에서 무엇을 뜻하는지 풀어 쓴다. 제목과 요약을 출처 순서대로 옮겨 적지 않는다.",
+    "- 근거가 실제로 담은 속 내용을 먼저 쓰고, 그것을 현장·군사, 당사자·외교, 시장·공급망, 보도·문서·연구기관 사이의 일치와 충돌이라는 각도에서 풀어 쓴다. 자료가 받쳐 주지 않는 각도는 비어 있다고 적고 메우지 않는다.",
     "- 근거가 무엇을 말하는지 풀어 쓴 다음 문장에서 이 사안에서 왜 중요한지 쉬운 한국어로 설명한다. 제목과 원문 문장은 본문에 옮기지 않고 주석에 맡긴다.",
     "- 번호 근거는 보도 → 정부 문서 → 연구기관 순서다. 어느 층이 무엇을 더해 주는지 본문에서 말해 준다.",
     "- 근거를 하나도 빼지 말고 본문에서 한 번씩 풀어 쓴다. 그 근거가 실제로 무슨 내용을 담고 있는지 밝히고, 이 사안과 어떻게 이어지는지 붙인다. 번호만 달고 지나가지 않는다.",
@@ -318,11 +347,24 @@ export function buildWebBriefUser(input: WebBriefInput, sources: readonly WebBri
           : en
             ? "research group"
             : "연구기관";
-    if (s.quote) {
-      return `[${s.n}] ${s.org} · ${kind} · ${s.date} · ${en ? "quote verified" : "인용 확인"} 「${s.title}」\n    ${s.quote}${s.url ? `\n    ${s.url}` : ""}`;
-    }
-    const summary = s.summary ? `\n    ${en ? "Summary from the issuer or feed" : "발행처·피드 요약"}: ${s.summary}` : "";
-    return `[${s.n}] ${s.org} · ${kind} · ${s.date} · ${en ? "title only" : "제목만 확인"} 「${s.title}」${summary}${s.url ? `\n    ${s.url}` : ""}`;
+    // 근거마다 무엇까지 봤는지 밝힌다: 확인된 문장 > 요약 > 제목
+    const seen = s.quote
+      ? en
+        ? "quote verified"
+        : "인용 확인"
+      : s.summary
+        ? en
+          ? "summary only"
+          : "요약만 확인"
+        : en
+          ? "title only"
+          : "제목만 확인";
+    const head = `[${s.n}] ${s.org} · ${kind} · ${s.date} · ${seen} 「${s.title}」`;
+    const tail: string[] = [];
+    if (s.quote) tail.push(`    ${en ? "Verified sentence" : "확인된 문장"}: “${s.quote}”`);
+    if (s.summary) tail.push(`    ${en ? "Summary from the outlet or issuer" : "발행처·피드 요약"}: ${s.summary}`);
+    if (s.url) tail.push(`    ${s.url}`);
+    return [head, ...tail].join("\n");
   });
 
   const facts = (input.facts ?? []).map((row) => clean(row, MAX_FACT)).filter(Boolean).slice(0, MAX_FACTS);
@@ -612,41 +654,46 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   };
   const shortQuote = research.find((s) => (s.quote ?? "").length <= 220) ?? null;
 
+  /** 근거가 담고 있는 속 내용 — 받은 요약을 마침표 하나로 다듬는다. 요약이 없으면 빈 문자열 */
+  const substantial = (s: WebBriefSource): string => inside(summaryText(s.summary));
+
   /**
-   * 자료 하나가 담고 있는 내용을 문장으로 만든다.
-   * 요약을 받았으면 요약이 말한 데까지, 인용을 확인했으면 그 문장까지 적고,
-   * 제목만 받았으면 제목만 확인했다고 밝힌다. 없는 경위를 채우지 않는다.
+   * 한 층(보도·공식 문서)이 전한 속 내용을 한 문단으로 엮는다.
+   * 자료마다 "A가 …를 보도했습니다"를 세우는 대신 요약을 이어 한 흐름으로 읽히게 하고, 번호는 그 내용 뒤에 붙인다.
+   * 요약이 없는 자료는 한 문장으로 묶어 제목만 남았다고 밝힌다.
    */
-  const describe = (s: WebBriefSource): string => {
-    const summary = summaryText(s.summary);
-    if (s.kind === "news") {
-      if (en) {
-        const head = `${s.org} reported on this matter${s.date ? ` on ${s.date}` : ""}[${s.n}].`;
-        return summary
-          ? `${head} What its summary says: ${inside(summary)}.`
-          : `${head} No summary came with it, so only the headline, given in the notes, is held.`;
-      }
-      const head = `${s.date ? `${s.date}에 ` : ""}${josa(s.org, "이/가")} 이 사안을 보도했습니다[${s.n}].`;
-      return summary
-        ? `${head} 요약이 전하는 내용은 이렇습니다. ${inside(summary)}.`
-        : `${head} 요약이 붙어 있지 않아 제목만 확인했고, 제목은 주석에 있습니다.`;
+  const layerParagraph = (rows: readonly WebBriefSource[], opener: { ko: string; en: string }): string => {
+    if (rows.length === 0) return "";
+    const filled = rows.filter((s) => substantial(s));
+    const bare = rows.filter((s) => !substantial(s));
+    const parts: string[] = [];
+    if (filled.length > 0) {
+      parts.push(en ? opener.en : opener.ko);
+      for (const s of filled) parts.push(`${substantial(s)}[${s.n}].`);
     }
-    if (s.kind === "official") {
-      if (en) {
-        const head = `${s.org} issued a document on this matter${s.date ? ` on ${s.date}` : ""}[${s.n}].`;
-        return summary
-          ? `${head} What it states: ${inside(summary)}.`
-          : `${head} No summary came with it, so only the title, given in the notes, is held.`;
-      }
-      const head = `${s.date ? `${s.date}에 ` : ""}${josa(s.org, "이/가")} 이 사안에 관한 문서를 냈습니다[${s.n}].`;
-      return summary
-        ? `${head} 발행처가 밝힌 요지는 이렇습니다. ${inside(summary)}.`
-        : `${head} 발행처가 붙인 요지는 받지 못해 제목만 남았고, 제목은 주석에 있습니다.`;
+    if (bare.length > 0) {
+      const list = bare.map((s) => `${s.org}[${s.n}]`).join(", ");
+      parts.push(
+        en
+          ? `No summary came with ${list}, so the notes hold only the title; what each reported has to be read at the original.`
+          : `요약이 붙지 않은 자료는 ${list}입니다. 제목만 주석에 있고, 그 자료가 무엇을 전했는지는 원문에서 확인해야 합니다.`,
+      );
     }
+    return parts.join(" ");
+  };
+
+  /** 연구기관 하나가 남긴 내용 — 확인된 문장이 있으면 그것을, 없으면 붙어 온 요약을 짚는다 */
+  const describeResearch = (s: WebBriefSource): string => {
+    const summary = substantial(s);
     if (s.quote) {
       return en
         ? `${s.org} took up this matter${s.date ? ` (${s.date})` : ""}[${s.n}]. The sentence we verified is given word for word in note ${s.n}; the server holds no translation of it.`
         : `${josa(s.org, "은/는")} ${s.date ? `${s.date}에 ` : ""}이 사안을 다뤘습니다[${s.n}]. 확인된 원문 문장은 주석 ${s.n}에 그대로 있고, 번역은 이 글에 없습니다.`;
+    }
+    if (summary) {
+      return en
+        ? `${s.org} wrote on this matter${s.date ? ` (${s.date})` : ""}[${s.n}], and its summary says ${summary}.`
+        : `${josa(s.org, "은/는")} ${s.date ? `${s.date}에 ` : ""}이 사안을 다뤘습니다[${s.n}]. 글에 붙은 요약은 이렇습니다. ${summary}`;
     }
     return en
       ? `${s.org} covered this matter${s.date ? ` (${s.date})` : ""}[${s.n}], but no sentence from its text could be verified, so only its title, in the notes, is held.`
@@ -720,10 +767,45 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   summaryParts.push(countLine);
   const summary = summaryParts.join(" ");
 
-  /* 「무슨 일이 있었나」 — 보도와 정부 문서가 실제로 무엇을 담고 있는지 하나씩 풀어 쓴다 */
+  /*
+   * 「무슨 일이 있었나」 — 확인된 사실 → 보도가 전한 속 내용 → 공식 문서의 입장 → 비어 있는 각도.
+   * 자료를 하나씩 읊지 않고 층별로 묶어 읽히게 한다. 제목과 원문 문장은 주석에 있다.
+   */
   const what: string[] = [];
-  if (news.length > 0) what.push(news.map(describe).join(" "));
-  if (official.length > 0) what.push(official.map(describe).join(" "));
+  const timed = [...news, ...official]
+    .map((s) => ({ s, t: timeOf(s) }))
+    .filter((row): row is { s: WebBriefSource; t: number } => row.t !== null)
+    .sort((a, b) => a.t - b.t);
+  // 여러 날에 걸칠 때만 기간을 붙인다. 날짜가 하루뿐이면 기간이라고 부르지 않는다
+  const span =
+    timed.length >= 2 && timed[0]!.s.date !== timed[timed.length - 1]!.s.date
+      ? `${timed[0]!.s.date}~${timed[timed.length - 1]!.s.date}`
+      : "";
+  const materialKo = [`원문 주소가 확인된 보도 ${news.length}건`, official.length > 0 ? `정부·국제기구 문서 ${official.length}건` : "", research.length > 0 ? `연구기관 글 ${research.length}건` : ""]
+    .filter(Boolean)
+    .join(", ");
+  what.push(
+    en
+      ? `${span ? `Between ${span}, the material we hold is ` : "The material we hold is "}${news.length} report${news.length === 1 ? "" : "s"} with a working link${official.length > 0 ? `, ${official.length} official document${official.length === 1 ? "" : "s"}` : ""}${research.length > 0 ? ` and ${research.length} research piece${research.length === 1 ? "" : "s"}` : ""}. What is confirmed here ends at which material exists; whether what it says is true has to be checked separately.`
+      : `${span ? `${span} 자료를 보면, ` : ""}${josa(materialKo, "이/가")} 모였습니다. 여기서 확인된 것은 어떤 자료가 나왔는지까지이고, 그 자료가 전한 내용이 사실인지는 따로 확인해야 합니다.`,
+  );
+  const newsLayer = layerParagraph(news, {
+    ko: "보도가 전한 속 내용은 이렇습니다. 매체가 붙인 요약에서 온 것이고, 기사 본문을 읽은 것은 아닙니다.",
+    en: "What the reports carry is this. It comes from the summaries the outlets attached; the article texts were not read.",
+  });
+  if (newsLayer) what.push(newsLayer);
+  const officialLayer = layerParagraph(official, {
+    ko: "정부·국제기구 문서가 밝힌 입장은 이렇습니다. 발행처가 붙인 요약에서 온 것입니다.",
+    en: "The position the official documents state is this, taken from the summaries their issuers attached.",
+  });
+  if (officialLayer) what.push(officialLayer);
+  if (official.length > 0) {
+    what.push(
+      en
+        ? "A document records what its issuer says. It does not show that the claim is true, so what we hold ends at what the issuer put in its summary."
+        : "문서는 발행처가 자기 입장을 적은 글이라, 무엇을 말했는지는 보여 주지만 그것이 사실인지는 말해 주지 않습니다.",
+    );
+  }
   if (chronological.length >= 2) {
     // 자료가 많으면 처음과 끝만 보여 준다 — 모두 풀어 쓴 것은 앞 문단이다
     const order =
@@ -739,14 +821,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
         : "매체 요약은 기사 본문이 아니라 매체가 직접 단 짧은 설명이라, 사건이 어떻게 진행됐고 책임이 어디에 있는지는 원문에서 확인해야 합니다.",
     );
   }
-  if (official.length > 0) {
-    what.push(
-      en
-        ? "A document records what its issuer says. It does not show that the claim is true, so what we checked here ends at the fact that it was issued and what the issuer put in its summary."
-        : "문서는 발행처가 자기 입장을 적은 글이라, 무엇을 말했는지는 보여 주지만 그것이 사실인지는 말해 주지 않습니다.",
-    );
-  }
-  if (what.length === 0) {
+  if (news.length === 0 && official.length === 0) {
     what.push(
       research.length > 0
         ? en
@@ -762,7 +837,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
   const independent: string[] = [];
   let quotedSeen = 0;
   for (const src of research) {
-    const line = describe(src);
+    const line = describeResearch(src);
     if (!src.quote) {
       independent.push(line);
       continue;
@@ -977,7 +1052,7 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
             title: clean(doc.title, MAX_TITLE),
             date: clean(doc.date, 40),
             url: clean(doc.url, 500) || null,
-            summary: clean(doc.summary, 600) || null,
+            summary: clean(doc.summary, MAX_SOURCE_SUMMARY) || null,
             ...(clean(doc.at, 40) ? { at: clean(doc.at, 40) } : {}),
           };
         })
@@ -989,13 +1064,14 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
         .slice(0, 8)
         .map((item) => {
           const piece = (item ?? {}) as Record<string, unknown>;
-          const quote = clean(piece.quote, 600) || null;
+          const quote = clean(piece.quote, MAX_SOURCE_QUOTE) || null;
           return {
             org: clean(piece.org, 80),
             title: clean(piece.title, MAX_TITLE),
             date: clean(piece.date, 40),
             url: clean(piece.url, 500) || null,
             quote,
+            summary: clean(piece.summary, MAX_SOURCE_SUMMARY) || null,
             bodySeen: piece.bodySeen === true && Boolean(quote),
             ...(clean(piece.at, 40) ? { at: clean(piece.at, 40) } : {}),
           };
@@ -1013,7 +1089,7 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
             title: clean(article.title, MAX_TITLE),
             date: clean(article.date, 40),
             url: clean(article.url, 500) || null,
-            summary: clean(article.summary, 600) || null,
+            summary: clean(article.summary, MAX_SOURCE_SUMMARY) || null,
           };
         })
         .filter((article) => article.title)
@@ -1069,6 +1145,7 @@ export function sourceLine(source: WebBriefSource, lang: WebBriefLang): string {
   const date = source.date || (en ? "date unknown" : "날짜 미상");
   const head = `[${source.n}] ${source.org}, “${source.title}”, ${date}, ${url}`;
   const quote = source.quote ? `\n    ${en ? "Original sentence" : "원문 문장"}: “${source.quote}”` : "";
-  const summary = !source.quote && source.summary ? `\n    ${en ? "Original summary" : "원문 요약"}: ${source.summary}` : "";
+  // 요약은 인용이 있어도 싣는다 — 제목과 원문 사이의 맥락을 주석에서 바로 읽을 수 있게
+  const summary = source.summary ? `\n    ${en ? "Original summary" : "원문 요약"}: ${source.summary}` : "";
   return `${head}${quote}${summary}`;
 }
