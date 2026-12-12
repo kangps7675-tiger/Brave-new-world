@@ -302,7 +302,7 @@ const REPORT_COUNTRY_PATTERNS: readonly CountryPattern[] = [
   // — 대만
   {
     country: "TW",
-    re: /대만\s*(?:해군|해경|해안경비대|해순서|해순청)|taiwan(?:ese)?\s+(?:navy|naval|coast\s+guard|warship|frigate|destroyer|submarine)|taiwan'?s\s+(?:navy|coast\s+guard)|republic\s+of\s+china\s+(?:navy|coast\s+guard)|roc\s+navy|\brocn\b|\brocs\s+[a-z]|coast\s+guard\s+administration|中華民國海軍|中华民国海军|臺灣海軍|台灣海軍|台湾海军|我國海軍|國軍艦艇|海巡署|海巡艦|海洋委員會海巡署/i,
+    re: /대만\s*(?:해군|해경|해안경비대|해순서|해순청)|taiwan(?:ese)?\s+(?:navy|naval|coast\s+guard|warship|frigate|destroyer|submarine)|taiwan'?s\s+(?:navy|coast\s+guard)|republic\s+of\s+china\s+(?:navy|coast\s+guard)|roc\s+navy|\brocn\b|\brocs\s+[a-z]|coast\s+guard\s+administration|中華民國海軍|中华民国海军|臺灣海軍|台灣海軍|台湾海军|我國海軍|國軍艦艇|海巡署|海巡艦|海洋委員會海巡署|國軍(?:海軍|艦艇|艦)|我海軍|海鯤|敦睦艦隊|巡防艦|康定級|成功級|基隆級|濟陽級|(?<!(?:美國|美軍|日本|俄羅斯|菲律賓|英國|法國|德國|澳洲|印度|韓國|南韓|北韓|越南|中國|中共|解放軍|共軍|北約|多國|各國))海軍(?=[^\n]*(?:台灣|臺灣|國軍|金門|馬祖|東沙|澎湖|太平島))|(?<=(?:台灣|臺灣|國軍|金門|馬祖|東沙|澎湖|太平島)[^\n]*)(?<!(?:美國|美軍|日本|俄羅斯|菲律賓|英國|法國|德國|澳洲|印度|韓國|南韓|北韓|越南|中國|中共|解放軍|共軍|北約|多國|各國))海軍/i,
   },
   // — 필리핀
   {
@@ -356,14 +356,14 @@ export function detectReportCountry(text: string): NavalCountryCode | null {
 
 /** 함정·해군·해경을 가리키는 말 (제목에 있어야 한다) */
 const NAVAL_SUBJECT_RE =
-  /해군|함정|구축함|호위함|초계함|상륙함|항공모함|항모|잠수함|해경|해안경비대|해순서|해상자위대|함대|전단|소해함|기뢰함|군함|\bnavy\b|\bnaval\b|warships?|destroyer|frigate|corvette|aircraft\s+carrier|\bcarrier\b|carrier\s+strike\s+group|submarine|amphibious|coast\s+guard|coastguard|cutters?|\bfleet\b|flotilla|minesweeper|\bSNMG\s*\d?\b|\bSNMCMG\s*\d?\b|standing\s+nato\s+maritime|\bmarcom\b|baltic\s+sentry|\bbaltops\b|(?:chinese|russian|taiwanese|japanese|philippine|korean|vietnamese|indonesian|malaysian|indian)\s+(?:ships?|vessels?|cutters?)|military\s+(?:ships?|vessels?)|\bSSBN\b|\bSSN\b|\bJMSDF\b|\bROKN\b|\bIRGC\b|海上自衛隊|護衛艦|海軍|海军|中国海軍|中国人民解放军|中國人民解放軍|中国海军|中國海軍|解放军海军|海警|海巡|中国海警|舰艇|艦艇|军舰|軍艦|戰艦|战舰|舰队|艦隊|航母|航空母舰|驱逐舰|驅逐艦|护卫舰|護衛艦|潜艇|潛艇|海警船|战区|戰區|marine\s+nationale|armada|marina\s+militare|deutsche\s+marine|marinha|tni\s+al|deniz\s+kuvvetleri|ВМФ|флот|корабл|крейсер|фрегат|эсмин|корвет|подлодк|авианосец|АПЛ/i;
+  /해군|함정|구축함|호위함|초계함|상륙함|항공모함|항모|잠수함|해경|해안경비대|해순서|해상자위대|함대|전단|소해함|기뢰함|군함|\bnavy\b|\bnaval\b|warships?|destroyer|frigate|corvette|aircraft\s+carrier|\bcarrier\b|carrier\s+strike\s+group|submarine|amphibious|coast\s+guard|coastguard|cutters?|\bfleet\b|flotilla|minesweeper|\bSNMG\s*\d?\b|\bSNMCMG\s*\d?\b|standing\s+nato\s+maritime|\bmarcom\b|baltic\s+sentry|\bbaltops\b|(?:chinese|russian|taiwanese|japanese|philippine|korean|vietnamese|indonesian|malaysian|indian)\s+(?:ships?|vessels?|cutters?)|military\s+(?:ships?|vessels?)|\bSSBN\b|\bSSN\b|\bJMSDF\b|\bROKN\b|\bIRGC\b|海上自衛隊|護衛艦|海軍|海军|中国海軍|中国人民解放军|中國人民解放軍|中国海军|中國海軍|解放军海军|海警|海巡|中国海警|舰艇|艦艇|军舰|軍艦|戰艦|战舰|舰队|艦隊|航母|航空母舰|驱逐舰|驅逐艦|护卫舰|護衛艦|潜艇|潛艇|海警船|战区|戰區|巡防艦|潛艦|共艦|海鯤|敦睦艦隊|marine\s+nationale|armada|marina\s+militare|deutsche\s+marine|marinha|tni\s+al|deniz\s+kuvvetleri|ВМФ|флот|корабл|крейсер|фрегат|эсмин|корвет|подлодк|авианосец|АПЛ/i;
 
 /** 해역만 적힌 자료(공식 발표·훈련)에서 함정이 없어도 인정하는 말 */
 const SEA_CONTEXT_RE = /해역|해상|공해상|근해|연안|해양|waters|seas?\b|maritime|offshore|coast\b/i;
 
 /** 활동을 뜻하는 동사·명사 */
 const ACTIVITY_RE =
-  /훈련|연습|실사격|사격|포술|시험\s*발사|시험발사|발사|전개|출항|입항|통과|초계|기동|나포|억류|검문|충돌|대치|봉쇄|추적|요격|호위|타격|공격|피격|침몰|어뢰|기뢰|작전|방문|순항|deploy\w*|sail\w*|sortie\w*|transit\w*|patrol\w*|exercis\w*|drill\w*|live[- ]fire\w*|fir(?:e|es|ed|ing)\b|launch\w*|test[- ]fir\w*|\btests?\b|\btesting\b|intercept\w*|shadow\w*|track\w*|blockad\w*|seiz\w+|detain\w*|collid\w*|collision|clash\w*|confront\w*|board\w*|escort\w*|maneuver\w*|manoeuvre\w*|mobiliz\w*|visit\w*|arriv\w*|loiter\w*|expel\w*|spar(?:s|ring)?\b|water[- ]cannon\w*|port\s+call|conduct\w*|operat\w*|activit\w*|활동|attack\w*|damag\w*|sink\w*|sank\b|mine\w*|torpedo\w*|missile\s+(?:test|launch)|strike\s+group|déploiement|déployé|exercice|manœuvre|patrouille|tir\s|despliegue|ejercicio|maniobra|patrulla|disparo|dispiegamento|esercitazione|manovra|pattuglia|desdobramento|exercício|patrulha|manöver|Übung|Einsatz|latihan|patroli|manuver|訓練|演習|哨戒|発射|巡航|演习|演練|演练|训练|軍演|军演|编队|巡查|巡逻|执法|护航|驱离|驅離|驱逐(?!舰)|驅逐(?!艦)|警告|拦截|攔截|拦阻|对峙|對峙|冲撞|衝撞|水炮|实弹|實彈|射击|射擊|炮击|航经|航經|穿越|通过|通過|出航|远航|遠航|抵近|监视|監視|警戒|部署|机动|機動|访问|訪問|抵达|抵達|导弹|導彈|заход|переход|поход|учени|стрельб|пуск|маневр|патрулир|эскортир|развертыван|сопровожден|прибыл|прибыть|вернул|вышел|вышл|направлен|направил|отправил|baltic\s+sentry|\bbaltops\b/i;
+  /훈련|연습|실사격|사격|포술|시험\s*발사|시험발사|발사|전개|출항|입항|통과|초계|기동|나포|억류|검문|충돌|대치|봉쇄|추적|요격|호위|타격|공격|피격|침몰|어뢰|기뢰|작전|방문|순항|deploy\w*|sail\w*|sortie\w*|transit\w*|patrol\w*|exercis\w*|drill\w*|live[- ]fire\w*|fir(?:e|es|ed|ing)\b|launch\w*|test[- ]fir\w*|\btests?\b|\btesting\b|intercept\w*|shadow\w*|track\w*|blockad\w*|seiz\w+|detain\w*|collid\w*|collision|clash\w*|confront\w*|board\w*|escort\w*|maneuver\w*|manoeuvre\w*|mobiliz\w*|visit\w*|arriv\w*|loiter\w*|expel\w*|spar(?:s|ring)?\b|water[- ]cannon\w*|port\s+call|conduct\w*|operat\w*|activit\w*|활동|attack\w*|damag\w*|sink\w*|sank\b|mine\w*|torpedo\w*|missile\s+(?:test|launch)|strike\s+group|déploiement|déployé|exercice|manœuvre|patrouille|tir\s|despliegue|ejercicio|maniobra|patrulla|disparo|dispiegamento|esercitazione|manovra|pattuglia|desdobramento|exercício|patrulha|manöver|Übung|Einsatz|latihan|patroli|manuver|訓練|演習|哨戒|発射|巡航|演习|演練|演练|训练|軍演|军演|编队|巡查|巡逻|执法|护航|驱离|驅離|驱逐(?!舰)|驅逐(?!艦)|警告|拦截|攔截|拦阻|对峙|對峙|冲撞|衝撞|水炮|实弹|實彈|射击|射擊|炮击|航经|航經|穿越|通过|通過|出航|远航|遠航|抵近|监视|監視|警戒|部署|机动|機動|访问|訪問|抵达|抵達|导弹|導彈|操演|演訓|巡弋|巡邏|護航|編隊|跟監|監控|執法|海上測試|海試|試航|偵獲|заход|переход|поход|учени|стрельб|пуск|маневр|патрулир|эскортир|развертыван|сопровожден|прибыл|прибыть|вернул|вышел|вышл|направлен|направил|отправил|baltic\s+sentry|\bbaltops\b/i;
 
 /** 활동이 아닌 기사 — 도입·수출·인사·행사·사고 구조·장비 소개 */
 const NON_ACTIVITY_RE = new RegExp(
@@ -407,7 +407,7 @@ const CARRIER_RE =
   /항공모함|항모|aircraft\s+carrier|carrier\s+strike\s+group|carrier\s+group|航母|航空母舰|航空母艦|авианосец/i;
 
 const EXERCISE_RE =
-  /훈련|연습|exercise|drill|maneuver|manoeuvre|war\s*games?|소해|countermeasure|워게임|訓練|演習|演习|演练|演練|训练|軍演|军演|联合演习|聯合演習|exercice|ejercicio|esercitazione|exerc[ií]cio|Übung|übung|manöver|manobra|maniobra|latihan|учени|маневр|\bbaltops\b/i;
+  /훈련|연습|exercise|drill|maneuver|manoeuvre|war\s*games?|소해|countermeasure|워게임|訓練|演習|演习|演练|演練|训练|操演|演訓|軍演|军演|联合演习|聯合演習|exercice|ejercicio|esercitazione|exerc[ií]cio|Übung|übung|manöver|manobra|maniobra|latihan|учени|маневр|\bbaltops\b/i;
 
 /**
  * 보도·공식 발표 한 건이 군사 해양활동인지, 어떤 종류인지 정한다.
