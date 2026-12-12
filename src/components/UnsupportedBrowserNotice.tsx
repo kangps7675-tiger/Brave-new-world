@@ -5,6 +5,7 @@ import type { WebglSupport } from "@/lib/webglSupport";
 import { zc } from "@/lib/uiStack";
 import { formatCaseTime } from "@/lib/landingLiveCase";
 import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
+import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
 
 /**
  * WebGL2 미지원 안내 (P0-1).
@@ -126,13 +127,13 @@ export function UnsupportedBrowserNotice({ support }: Props) {
     void (async () => {
       try {
         const briefLang = detectLang();
-        const res = await fetch(`/api/news-stream?lang=${briefLang}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(String(res.status));
         // NewsStreamPayload — hero + verified. 구조 변경에 대비해 전부 optional 취급.
-        const json = (await res.json()) as {
+        // 「모으는 중」이면 사본이 찰 때까지 다시 묻는다
+        const json = await fetchSettledNewsStream<{
+          pending?: boolean;
           hero?: RawBrief | null;
           verified?: RawBrief[];
-        };
+        }>(`/api/news-stream?lang=${briefLang}`);
         if (cancelled) return;
         const rows = [...(json.hero ? [json.hero] : []), ...(json.verified ?? [])];
         setBriefs(toBriefRows(rows, briefLang));

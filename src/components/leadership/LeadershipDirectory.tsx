@@ -25,6 +25,7 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { NewsStreamPayload } from "@/lib/news/types";
 import { PersonPanel } from "./PersonPanel";
 import styles from "./LeadershipDirectory.module.css";
+import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
 
 /**
  * `/leadership` — 주요국 조직도 및 인물동향 (안보·외교 수뇌부 조직도와 인사 동향).
@@ -133,9 +134,7 @@ export function LeadershipDirectory() {
 
   const load = useCallback(async () => {
     const [newsResult, docsResult, reportsResult] = await Promise.allSettled([
-      fetch(`/api/news-stream?lang=${lang}`, { cache: "no-store" }).then((r) =>
-        r.ok ? (r.json() as Promise<NewsStreamPayload>) : Promise.reject(new Error(String(r.status))),
-      ),
+      fetchSettledNewsStream<NewsStreamPayload>(`/api/news-stream?lang=${lang}`),
       fetch(recentDocsQuery(30) + "&limit=200", { cache: "no-store" }).then((r) =>
         r.ok ? (r.json() as Promise<{ docs?: PolledDoc[] }>) : Promise.reject(new Error(String(r.status))),
       ),
