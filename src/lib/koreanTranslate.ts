@@ -1,5 +1,6 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { translateWithProviders } from "@/lib/translateProviders";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import { hasCyrillicMilitaryTerm, normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "@/lib/militaryTerms";
 
 const translationCache = new Map<string, string>();
@@ -141,10 +142,13 @@ async function translateToTarget(text: string, targetLang: LabelLanguage): Promi
   if (cached) return cached;
 
   try {
-    const translated = await fetchTranslation(source, targetLang);
+    const raw = await fetchTranslation(source, targetLang);
     // 실패해서 원문이 그대로 돌아온 경우는 캐시하지 않는다 (다음 요청에서 다시 시도)
-    if (translated === source) return text;
-    const result = targetLang === "ko" ? normalizeKoMilitaryTerms(translated) : translated;
+    if (raw === source) return text;
+    // 기계 번역이 반복해서 틀리는 낱말은 원문과 대조해 바로잡는다(outlets→매장 등)
+    const fixed = targetLang === "ko" ? fixKoreanTranslation(source, raw) : raw;
+    // 한국어 문장에 남은 우크라이나어·라틴 약어를 군사 용어로 바꾼다(БпЛА·UAV·KAB)
+    const result = targetLang === "ko" ? normalizeKoMilitaryTerms(fixed) : fixed;
     translationCache.set(key, result);
     if (translationCache.size > MAX_CACHE_ENTRIES) {
       const oldest = translationCache.keys().next().value;

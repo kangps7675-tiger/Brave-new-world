@@ -2,6 +2,8 @@ import type { NewsStreamItem, NewsTheater } from "@/lib/news/types";
 import { rareTagsOf } from "@/lib/news/eventScenarios";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSentence } from "./koreaCard";
+import { isBriefWorthyDoc, keepsInBrief } from "./koreaBriefScope";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 
 /**
  * 「한국 시사점 브리핑」 — 각 전선·국제분쟁 뉴스와 외교 문서를 한 화면에 모아, 한국에 미치는 지정학적 시사점을 같이 읽게 한다.
@@ -12,6 +14,8 @@ import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSen
  *   몇 해 전 조약·협정도 오늘 기사와 드문 지명이 겹치면 전선마다 한두 자리를 얻는다(최근 문서에만 밀리지 않게).
  *   항목마다 몇 시간·며칠 전인지를 단다.
  * - 확인처: 링크(원문 주소)가 없는 기사·문서는 싣지 않는다. 화면은 모든 항목에 「원문 보기」 링크를 단다.
+ * - 주제: 전선은 피드가 정하지만, 그 전선 안에서 지정학·안보·공급망과 무관한 기사(미국 국내 행정, 관광, 소비재,
+ *   지방 정치, 스포츠 단신)는 빼고 보여 준다 — 판단은 `koreaBriefScope`가 한다. 같은 기준을 화면·모바일·메일이 같이 쓴다.
  * - 시사점은 한국 연결 지도의 항목을 근거로 한 우리의 판단이다. 얻는 것과 잃는 것을 쌍으로 쓰고, 정책을 권하지 않는다.
  *   시사점은 그 전선에 최근 소식이 있을 때만 보인다.
  */
@@ -392,8 +396,13 @@ export function buildKoreaBrief(input: {
       return null;
     }
     if (at - now > 3_600_000) return null;
-    const title = en ? n.title.trim() || n.titleKo?.trim() || "" : n.titleKo?.trim() || n.title.trim();
-    const summary = en ? n.summary?.trim() || n.bodyKo?.trim() : n.bodyKo?.trim() || n.summary?.trim();
+    // 전선 안에서 잡다한 기사(관광·소비재·지방 정치·다른 나라 국내 사정)는 이 브리핑의 재료가 아니다
+    if (!keepsInBrief({ title: n.title, titleKo: n.titleKo, summary: n.summary, bodyKo: n.bodyKo, source: n.publisher || n.source }, n.theater)) return null;
+    const title = en
+      ? n.title.trim() || n.titleKo?.trim() || ""
+      : fixKoreanTranslation(n.title, n.titleKo?.trim() || n.title.trim());
+    const summaryRaw = en ? n.summary?.trim() || n.bodyKo?.trim() : n.bodyKo?.trim() || n.summary?.trim();
+    const summary = summaryRaw && !en ? fixKoreanTranslation(n.summary ?? n.title, summaryRaw) : summaryRaw;
     return {
       id: n.id,
       title,
@@ -408,11 +417,14 @@ export function buildKoreaBrief(input: {
 
   const freshDoc = (d: PolledDoc): (BriefDoc & { haystack: string }) | null => {
     if (!httpUrl(d.url) || !(d.titleKo || d.titleEn || d.title)?.trim() || !d.publishedAt) return null;
+    // 스포츠·문화·관광 단신은 성명·보도자료 형식으로 올라와도 싣지 않는다(이란 국영통신 역도 단신 등)
+    if (!isBriefWorthyDoc(d)) return null;
     const at = Date.parse(d.publishedAt);
     if (!Number.isFinite(at)) return null;
     if (at - now > 86_400_000) return null;
-    const title = en ? d.titleEn?.trim() || d.title.trim() : d.titleKo?.trim() || d.title.trim();
-    const excerpt = en ? d.summaryEn?.trim() || d.summary?.trim() : d.summary?.trim();
+    const title = en ? d.titleEn?.trim() || d.title.trim() : fixKoreanTranslation(d.title, d.titleKo?.trim() || d.title.trim());
+    const excerptRaw = en ? d.summaryEn?.trim() || d.summary?.trim() : d.summary?.trim();
+    const excerpt = excerptRaw && !en ? fixKoreanTranslation(d.summary, excerptRaw) : excerptRaw;
     return {
       id: d.id,
       title,
@@ -432,7 +444,17 @@ export function buildKoreaBrief(input: {
 
   const allNews = input.news.map(freshNews).filter((n): n is BriefNews => n !== null);
   const newsById = new Map(allNews.map((n) => [n.id, n]));
-  const allDocs = input.docs.map(freshDoc).filter((d): d is BriefDoc & { haystack: string } => d !== null);
+  // 같은 문서가 http·https 두 주소로 두 번 들어오는 경우가 있다 — 화면에 두 줄로 보이지 않게 한 번만 남긴다
+  const seenDocUrls = new Set<string>();
+  const allDocs = input.docs
+    .map(freshDoc)
+    .filter((d): d is BriefDoc & { haystack: string } => d !== null)
+    .filter((d) => {
+      const key = d.link.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+      if (seenDocUrls.has(key)) return false;
+      seenDocUrls.add(key);
+      return true;
+    });
   const usedDocs = new Set<string>();
 
   /**
