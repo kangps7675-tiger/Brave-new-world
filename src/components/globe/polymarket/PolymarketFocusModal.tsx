@@ -17,7 +17,7 @@ import {
 } from "@/components/globe/polymarket/PolymarketReportBlocks";
 import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
 import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
-import type { PolymarketLive } from "@/components/globe/polymarket/usePolymarketLive";
+import type { PolymarketLive } from "@/lib/polymarket/liveBatch";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { closeState } from "@/lib/polymarket/markets";
 import { buildLeadTimeline } from "@/lib/polymarket/leadTimeline";

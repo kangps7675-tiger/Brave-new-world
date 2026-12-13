@@ -4,20 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
+import { PolymarketListRow } from "@/components/globe/polymarket/PolymarketListRow";
 import { PolymarketSpikeBanner } from "@/components/globe/polymarket/PolymarketSpikeBanner";
 import { PaperLabel } from "@/components/globe/polymarket/PolymarketReportBlocks";
-import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_PAPER_SOFT, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { emitBreakingDispatchSound, emitPinTickSound } from "@/components/SoundEffectsBridge";
-import { usePolymarketLive } from "@/components/globe/polymarket/usePolymarketLive";
+import type { PolymarketFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { closeState, pickHeadlineMarket } from "@/lib/polymarket/markets";
+import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
+import { pickHeadlineMarket } from "@/lib/polymarket/markets";
 import { createSpikeTracker, detectSpike, shouldPlaySpikeSound, type Spike } from "@/lib/polymarket/spike";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
   PolymarketHoldersPayload,
   PolymarketInterval,
-  PolymarketListPayload,
   PolymarketMarket,
   PolymarketTopic,
   PolymarketWhalesPayload,
@@ -26,9 +27,11 @@ import type {
 /**
  * Polymarket 마켓 목록 — 상단 nav 칩을 누르면 내려오는 팝오버에 산다.
  *
- * 목록은 제목·확률·24시간 변동만 둔다. 한 줄을 누르면 보고서 창이 열리고,
+ * 목록은 제목·확률·24시간 변동·미니 그래프만 둔다. 한 줄을 누르면 보고서 창이 열리고
  * 그 창에서 그래프·근거·보유자·큰손 체결을 본다. 첫 진입에는 거래가 크고 많이 움직인
  * 마켓 하나를 자동으로 크게 연다(닫으면 다시 열지 않는다).
+ *
+ * 목록과 실시간 값은 `feed` 하나에서 받는다 — 상단 칩과 같은 배열이라 숫자가 어긋나지 않는다.
  *
  * 읽기 전용이다. 주문·지갑·서명 경로는 없다.
  */
@@ -58,53 +61,31 @@ const TOPIC_LABEL: Record<PolymarketTopic, { ko: string; en: string }> = {
   other: { ko: "기타", en: "Other" },
 };
 
-function probabilityLabel(p: number): string {
-  return `${(p * 100).toFixed(1).replace(/\.0$/, "")}%`;
-}
-
-function dDayLabel(market: PolymarketMarket, en: boolean): string {
-  const state = closeState(market.endDate, Date.now());
-  if (state === "none") return "";
-  if (state === "passed") return en ? "past close" : "마감 지남";
-  if (state === "today") return en ? "today" : "오늘";
-  return market.daysToClose == null ? "" : `D-${market.daysToClose}`;
-}
-
-function changeLabel(change: number | null): string {
-  if (change == null) return "—";
-  const pct = change * 100;
-  if (Math.abs(pct) < 0.1) return "0.0%p";
-  return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%p`;
-}
-
-const LIST_REFRESH_OPEN_MS = 30_000;
-const LIST_REFRESH_IDLE_MS = 10 * 60_000;
-
 export function PolymarketPanel({
   lang,
   compact = false,
+  feed,
   onGoToLocation,
   focusMarketId = null,
   onFocusConsumed,
   autoOpenHeadline = true,
-  active = true,
+  onLiveFocusChange,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
+  /** 목록·실시간 값의 유일한 출처 — 상단 칩과 같은 객체를 읽는다 */
+  feed: PolymarketFeed;
   onGoToLocation?: (lat: number, lng: number) => void;
   /** 양피지 등 바깥에서 특정 마켓을 열어 달라고 할 때 */
   focusMarketId?: string | null;
   onFocusConsumed?: () => void;
   /** 첫 진입에 대표 마켓을 한 번 크게 연다(창을 닫은 적 있으면 열지 않는다) */
   autoOpenHeadline?: boolean;
-  /** 이 패널이 지금 화면에 보이는가 — 보일 때만 목록을 자주 새로 받는다 */
-  active?: boolean;
+  /** 보고서 창으로 크게 본 마켓의 토큰 — 팝오버가 닫혀도 그 마켓은 계속 받는다 */
+  onLiveFocusChange?: (tokenId: string | null) => void;
 }) {
   const en = lang === "en";
 
-  const [payload, setPayload] = useState<PolymarketListPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [listError, setListError] = useState<string | null>(null);
   const [topic, setTopic] = useState<PolymarketTopic | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusOpen, setFocusOpen] = useState(false);
@@ -123,34 +104,26 @@ export function PolymarketPanel({
   const spikeTracker = useRef(createSpikeTracker());
   const autoOpened = useRef(false);
 
-  const markets = payload?.markets ?? [];
+  const { payload, markets, loading, listError } = feed;
   const filtered = useMemo(
     () => (topic === "all" ? markets : markets.filter((m) => m.topic === topic)),
     [markets, topic],
   );
-  const selected = useMemo(() => markets.find((m) => m.id === selectedId) ?? null, [markets, selectedId]);
-  // 실시간 연결은 보고서 창이 열려 있는 동안만 켠다. 창을 닫으면 소켓도 같이 닫힌다.
-  const live = usePolymarketLive(selected?.tokenId ?? null, focusOpen && Boolean(selected));
 
-  const pullList = useCallback(async () => {
-    try {
-      const res = await fetch("/api/polymarket?limit=20");
-      const json = (await res.json()) as PolymarketListPayload;
-      setPayload(json);
-      setListError(json.ok ? null : json.error ?? "list_unavailable");
-    } catch {
-      setListError("network");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // selected는 실시간 값이 바뀔 때마다 새 객체가 된다. 자료를 다시 받는 효과가
+  // 250ms마다 돌지 않게, 효과는 마켓 id로만 다시 걸고 객체는 ref에서 꺼내 쓴다.
+  const selected = markets.find((m) => m.id === selectedId) ?? null;
+  const selectedRef = useRef<PolymarketMarket | null>(null);
+  selectedRef.current = selected;
+  const selectedTokenId = selected?.tokenId ?? null;
 
-  // 목록은 팝오버가 열려 있는 동안만 30초마다 새로 받는다. 닫혀 있으면 10분마다 한 번.
+  // 실시간 값은 목록 전체가 같은 소켓 한 벌에서 받는다. 이 패널은 그중 한 마켓만 본다.
+  const live = feed.live.viewFor(selectedTokenId);
+
+  // 보고서 창으로 크게 본 마켓은 팝오버가 닫혀도 계속 받는다
   useEffect(() => {
-    void pullList();
-    const timer = window.setInterval(() => void pullList(), active ? LIST_REFRESH_OPEN_MS : LIST_REFRESH_IDLE_MS);
-    return () => window.clearInterval(timer);
-  }, [pullList, active]);
+    onLiveFocusChange?.(focusOpen && selectedTokenId ? selectedTokenId : null);
+  }, [focusOpen, selectedTokenId, onLiveFocusChange]);
 
   /**
    * 첫 진입 자동 열기 — 거래가 크고 많이 움직인 마켓 하나.
@@ -263,7 +236,8 @@ export function PolymarketPanel({
   }, [payload, prefetch]);
 
   useEffect(() => {
-    if (!selected) {
+    const market = selectedRef.current;
+    if (!market) {
       setHistory(null);
       setEvidence(null);
       setHolders(null);
@@ -274,7 +248,7 @@ export function PolymarketPanel({
     let alive = true;
     setSelectedPin(null);
 
-    const key = `${selected.id}:${intervalId}`;
+    const key = `${market.id}:${intervalId}`;
     const cached = dataCache.current.get(key);
     const fresh = cached && Date.now() - cached.at < 90_000;
     if (cached) {
@@ -287,7 +261,7 @@ export function PolymarketPanel({
     setHistoryLoading(!cached?.history);
     setEvidenceLoading(!cached?.evidence);
     setHoldersLoading(!cached?.holders);
-    setWhalesLoading(!cached?.whales && Boolean(selected.conditionId));
+    setWhalesLoading(!cached?.whales && Boolean(market.conditionId));
     if (!cached) {
       setEvidence(null);
       setHolders(null);
@@ -298,7 +272,7 @@ export function PolymarketPanel({
     };
 
     setHistoryLoading(!cached?.history);
-    void loadMarket(selected, intervalId).then((data) => {
+    void loadMarket(market, intervalId).then((data) => {
       if (!alive) return;
       if (data.history) setHistory(data.history);
       if (data.evidence) setEvidence(data.evidence);
@@ -313,7 +287,7 @@ export function PolymarketPanel({
     return () => {
       alive = false;
     };
-  }, [selected, intervalId, loadMarket]);
+  }, [selectedId, selectedTokenId, intervalId, loadMarket]);
 
   // 마켓을 바꾸면 급변 기준을 새로 잡는다 — 다른 마켓의 옛 가격과 견주면 안 된다
   useEffect(() => {
@@ -357,6 +331,7 @@ export function PolymarketPanel({
   };
 
   const shownProbability = live.price ?? selected?.probability ?? null;
+  const liveStatus = feed.live.status;
 
   return (
     <section
@@ -366,10 +341,20 @@ export function PolymarketPanel({
       data-polymarket-panel
     >
       <div className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: PM_RULE }}>
-        <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: live.status === "live" ? PM_OK : PM_RULE }} />
+        <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: liveStatus === "live" ? PM_OK : PM_RULE }} />
         <span className="min-w-0 flex-1 truncate font-mono text-micro uppercase tracking-[0.14em]">{en ? "Prediction markets · Polymarket" : "예측 시장 · POLYMARKET"}</span>
         <span className="shrink-0 font-mono text-micro" style={{ color: PM_FAINT }}>
-          {live.status === "live" ? (en ? "live" : "실시간") : live.status === "polling" ? (en ? "polling" : "폴링") : en ? "list" : "목록"}
+          {liveStatus === "live"
+            ? en
+              ? `live · ${feed.live.subscribed}`
+              : `실시간 · ${feed.live.subscribed}`
+            : liveStatus === "polling"
+              ? en
+                ? "polling"
+                : "폴링"
+              : en
+                ? "list"
+                : "목록"}
         </span>
       </div>
 
@@ -411,39 +396,18 @@ export function PolymarketPanel({
         </p>
       ) : (
         <ul className="max-h-[22rem] overflow-y-auto">
-          {filtered.map((market) => {
-            const on = market.id === selectedId;
-            const price = on && live.price != null ? live.price : market.probability;
-            return (
-              <li key={market.id} className="border-b" style={{ borderColor: "#E8E0D1" }}>
-                <button
-                  type="button"
-                  onClick={() => openMarket(market)}
-                  onMouseEnter={() => prefetch(market)}
-                  onFocus={() => prefetch(market)}
-                  aria-pressed={on}
-                  className="block w-full px-3 py-2 text-left"
-                  style={{ background: on ? PM_PAPER_SOFT : "transparent" }}
-                >
-                  <div className="flex items-start gap-1.5">
-                    <span className="mt-[1px] shrink-0 border px-1 font-mono text-micro" style={{ borderColor: PM_RULE, color: PM_FAINT }}>
-                      {en ? TOPIC_LABEL[market.topic].en : TOPIC_LABEL[market.topic].ko}
-                    </span>
-                    <span className="min-w-0 flex-1 text-caption leading-snug">{market.question}</span>
-                  </div>
-                  <div className="mt-1 flex items-baseline gap-2 font-mono text-micro">
-                    <span className="text-meta font-semibold tabular-nums">{probabilityLabel(price)}</span>
-                    <span style={{ color: market.change24h == null ? PM_FAINT : market.change24h > 0 ? PM_OK : PM_ALERT }}>
-                      {changeLabel(market.change24h)}
-                    </span>
-                    <span className="ml-auto" style={{ color: PM_FAINT }}>
-                      {dDayLabel(market, en)}
-                    </span>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
+          {filtered.map((market) => (
+            <PolymarketListRow
+              key={market.id}
+              market={market}
+              en={en}
+              topicLabel={en ? TOPIC_LABEL[market.topic].en : TOPIC_LABEL[market.topic].ko}
+              selected={market.id === selectedId}
+              spark={feed.sparkFor(market.tokenId)}
+              onOpen={() => openMarket(market)}
+              onPrefetch={() => prefetch(market)}
+            />
+          ))}
         </ul>
       )}
 
@@ -452,10 +416,10 @@ export function PolymarketPanel({
           <div className="px-3 py-2">
             <div className="flex items-baseline gap-2">
               <span className="font-mono text-2xl font-semibold tabular-nums">
-                {shownProbability == null ? "—" : probabilityLabel(shownProbability)}
+                {formatProbabilityPercent(shownProbability)}
               </span>
               <span className="font-mono text-micro" style={{ color: PM_MUTED }}>
-                {changeLabel(selected.change24h)}
+                {formatChangePoints(selected.change24h)}
               </span>
               <button
                 type="button"
