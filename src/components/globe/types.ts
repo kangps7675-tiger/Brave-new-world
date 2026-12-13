@@ -502,6 +502,19 @@ export type HoverCard =
       hint?: string;
     }
   | { kind: "polygon"; title: string; detail: string; badge?: string; meta?: string; body?: string; hint?: string }
+  /**
+   * 군사훈련·실사격 통제구역 — 국가·경보 번호·내용·발효를 행으로 보여 준다.
+   * `body` 상자("의미 · What this is")에 밀어 넣으면 라벨이 사실과 안 맞아서
+   * 행 목록을 따로 실어 보낸다.
+   */
+  | {
+      kind: "military-zone";
+      title: string;
+      badge?: string;
+      rows: { label: string; value: string }[];
+      meta?: string;
+      hint?: string;
+    }
   | { kind: "path"; title: string; detail: string; meta?: string; body?: string; hint?: string }
   | { kind: "ocean"; title: string; detail: string; meta?: string; body?: string; hint?: string };
 

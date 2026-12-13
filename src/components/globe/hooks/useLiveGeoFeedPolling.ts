@@ -53,6 +53,8 @@ type UseLiveGeoFeedPollingOptions = {
   showFirmsFires: boolean;
   showUkmtoIncidents: boolean;
   showNavareaWarnings: boolean;
+  /** 군사훈련 통제구역도 같은 스냅샷을 쓰므로 둘 중 하나만 켜져도 받는다 */
+  showMilitaryWarningZones: boolean;
   showShipMovesLayer: boolean;
   showMilitaryExercises: boolean;
   showEastAsiaAdiz: boolean;
@@ -108,6 +110,7 @@ export function useLiveGeoFeedPolling({
   showFirmsFires,
   showUkmtoIncidents,
   showNavareaWarnings,
+  showMilitaryWarningZones,
   showShipMovesLayer,
   showMilitaryExercises,
   showEastAsiaAdiz,
@@ -499,7 +502,7 @@ export function useLiveGeoFeedPolling({
    * 최신 in-force 경고 위주 · 상류 TXT는 Worker 30분 스로틀.
    */
   useEffect(() => {
-    if (!showNavareaWarnings) {
+    if (!showNavareaWarnings && !showMilitaryWarningZones) {
       setNavareaFeatures([]);
       setNavareaStatus("idle");
       return;
@@ -516,7 +519,7 @@ export function useLiveGeoFeedPolling({
       window.clearTimeout(retryTimer);
       stop();
     };
-  }, [refreshNavarea, setNavareaFeatures, setNavareaStatus, showNavareaWarnings]);
+  }, [refreshNavarea, setNavareaFeatures, setNavareaStatus, showNavareaWarnings, showMilitaryWarningZones]);
 
   /** 군사 훈련 — 자동 경보용으로 레이어 OFF여도 폴링 */
   const refreshMilitaryExercises = useCallback(async (opts?: { force?: boolean }) => {

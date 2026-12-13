@@ -5,7 +5,7 @@ import { enforceLabTier, isLabLayerKey, LAB_LAYER_KEYS } from "./layerLab";
 const KEEP = [
   "showAis", "showAisMilitary", "showAisCommercial", "showDisguisedVessels", "showAirTraffic",
   "showMilitaryActivity", "showGpsInterference", "showFirmsFires", "showUkraineControl",
-  "showNeptun", "showTzevaAdom", "showUkmtoIncidents", "showNavareaWarnings", "showConflictEvents",
+  "showNeptun", "showTzevaAdom", "showUkmtoIncidents", "showNavareaWarnings", "showMilitaryWarningZones", "showConflictEvents",
   "showUsCarriers", "showAlliedBlocs",
   "showAxisNetwork", "showConflictTheaterIran", "showConflictTheaterUkraine",
 ];

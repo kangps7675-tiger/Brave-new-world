@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { buildExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
 import { type AirRaidFocusTarget } from "@/components/TzevaAdomPanel";
 import { createDashboardHtmlOverlayElement } from "@/components/globe/markers/createDashboardHtmlOverlayElement";
@@ -47,7 +47,16 @@ import {
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import { isUiDismissQuiet } from "@/lib/mapClickSuppression";
 import { findMilitaryExercise } from "@/lib/militaryExerciseHatch";
-import { findNavareaFeature, type NavareaFeaturePoint } from "@/lib/navareaHatch";
+import {
+  findNavareaFeature,
+  isMilitaryZonePath,
+  type NavareaFeaturePoint,
+} from "@/lib/navareaHatch";
+import {
+  buildMilitaryWarningZones,
+  findMilitaryZone,
+  type MilitaryWarningZone,
+} from "@/lib/militaryZonePolygons";
 import { localizeNewfeedsLocation, localizeNewfeedsTitle } from "@/lib/newfeedsI18n";
 import { trackEvent } from "@/lib/trackClient";
 import { findUkmtoIncident, type UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -107,6 +116,8 @@ export type UseMapInteractionHandlersOptions = Pick<
   openCriticalNodeInsight: (criticalNodeId: string, compact: boolean) => void;
   openUkmtoBrief: (incident: UkmtoIncidentPoint) => void;
   openNavareaBrief: (feature: NavareaFeaturePoint) => void;
+  /** 군사훈련 통제구역 브리프 — 국가·경보 번호·발효까지 담는다 */
+  openMilitaryZoneBrief?: (zone: MilitaryWarningZone) => void;
   disputeFromPath: (path: TransportPath) => DisputeArea | undefined;
 
   setAirRaidFocusBox: (box: AirRaidFocusBox | null) => void;
@@ -163,6 +174,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     openCriticalNodeInsight,
     openUkmtoBrief,
     openNavareaBrief,
+    openMilitaryZoneBrief,
     disputeFromPath,
     setAirRaidFocusBox,
     setAirRaidFocusPaths,
@@ -189,6 +201,12 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     setShipMovesFocusGroupKey,
     setLandActivitySelectedId,
   } = opts;
+
+  /** 군사훈련 통제구역 — 항해경보 스냅샷에서 군사성 경보만 골라 묶은 것 */
+  const militaryWarningZones = useMemo(
+    () => buildMilitaryWarningZones(navareaFeatures),
+    [navareaFeatures],
+  );
 
   const handleAirRaidFocus = useCallback(
     (
@@ -580,6 +598,14 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
 
     if (path.kind === "dispute-zone" || path.kind === "conflict-hatch") {
+      // 군사훈련 통제구역 경로는 meta에 구역 id를 달고 온다 — 일반 항행경보보다 먼저 본다
+      if (openMilitaryZoneBrief && isMilitaryZonePath(path)) {
+        const zone = findMilitaryZone(militaryWarningZones, path);
+        if (zone) {
+          openMilitaryZoneBrief(zone);
+          return;
+        }
+      }
       const incident = findUkmtoIncident(ukmtoIncidents, path);
       if (incident) {
         openUkmtoBrief(incident);

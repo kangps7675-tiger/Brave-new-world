@@ -63,6 +63,7 @@ const PREFS_BY_LAYER: Record<string, string> = {
   "ukmto-incidents": "showUkmtoIncidents",
   "escalation-signals": "showEscalationSignals",
   "navarea-warnings": "showNavareaWarnings",
+  "military-warning-zones": "showMilitaryWarningZones",
   "military-exercises": "showMilitaryExercises",
   "newfeeds-iran": "showNewfeedsAttacks",
   neptun: "showNeptun",

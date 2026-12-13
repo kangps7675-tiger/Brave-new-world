@@ -110,6 +110,8 @@ export const FIRST_SCREEN_BREAKING_ON: Partial<Record<BooleanLayerKey, boolean>>
   // 해상 사건 1차 출처 — 첫 연재 주제
   showUkmtoIncidents: true,
   showNavareaWarnings: true,
+  // 항행경보 중 훈련·사격 구역만 — 앰버 빗금 면으로 바로 보이게 (등대·부표는 제외)
+  showMilitaryWarningZones: true,
   // 사건이 찍힌 자리 — 깜빡이는 점 · 불꽃
   showConflictEvents: true,
   showFirmsFires: true,

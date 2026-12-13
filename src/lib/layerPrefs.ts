@@ -184,6 +184,14 @@ export type LayerPrefs = {
    */
   showNavareaWarnings: boolean;
   /**
+   * 군사훈련·실사격 통제구역 — 같은 NAVAREA 스냅샷에서 군사성 경보만 골라
+   * 앰버 교차 빗금 면으로 다시 그린다. 등대·부표·빙산 경보는 섞이지 않는다.
+   *
+   * 원문 "IN AREA(S) BOUND BY" 좌표를 먼저 읽고, 없으면 `#N.M` 꼭짓점을 다시 잇는다.
+   * 기본 ON — 첫 화면에서 실사격·훈련 구역이 어디인지 바로 보이게.
+   */
+  showMilitaryWarningZones: boolean;
+  /**
    * 군사 훈련 구역 — 공시·OSINT 다층 (항적만으로 북중러이란 “정확” 불가).
    * 신규 감지 시 자동 ON → fly → 전보 양피지.
    */
@@ -402,6 +410,7 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   // 신호가 없으면 조용하므로 기본 ON 이어도 화면을 방해하지 않는다
   showEscalationSignals: true,
   showNavareaWarnings: false,
+  showMilitaryWarningZones: true,
   showMilitaryExercises: false,
   showChinaTaiwanIncidents: false,
   showChinaJapanIncidents: false,

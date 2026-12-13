@@ -36,6 +36,11 @@ import { militaryExercisesToPaths } from "@/lib/militaryExerciseHatch";
 import { militaryExerciseHtmlMarkers } from "@/lib/militaryExerciseMarkers";
 import { applyRfTrackBoost, type MilitaryExercise } from "@/lib/militaryExercises";
 import { navareaFeaturesToPaths, type NavareaFeaturePoint } from "@/lib/navareaHatch";
+import { militaryZoneToPaths } from "@/lib/navareaHatch";
+import {
+  buildMilitaryWarningZones,
+  generalNavareaFeatures,
+} from "@/lib/militaryZonePolygons";
 import type { ReefWatchPayload } from "@/lib/reefWatch";
 import { reefWatchFeatureHtmlMarkers, reefWatchTrafficHtmlMarkers } from "@/lib/reefWatchMarkers";
 import {
@@ -84,6 +89,8 @@ export type UseEpisodePostureOverlaysOptions = {
   /** 지도 줌 — UKMTO 빗금 원이 줌인할수록 작아지게 한다 */
   mapZoom?: number;
   showNavareaWarnings: boolean;
+  /** 군사훈련·실사격 통제구역 — 앰버 빗금 (일반 항행경보와 분리) */
+  showMilitaryWarningZones: boolean;
   showMilitaryExercises: boolean;
   showEastAsiaAdiz: boolean;
   showMilitaryActivity: boolean;
@@ -124,6 +131,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     showUkmtoIncidents,
     mapZoom,
     showNavareaWarnings,
+    showMilitaryWarningZones,
     showMilitaryExercises,
     showEastAsiaAdiz,
     showMilitaryActivity,
@@ -344,11 +352,23 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     return out;
   }, [showUkmtoIncidents, ukmtoIncidents, mapZoom]);
 
-  /** NAVAREA → 보라색 폴리곤/선 */
+  /** 군사훈련·실사격 통제구역 — 같은 NAVAREA 스냅샷에서 군사성 경보만 뽑아 면으로 되살린다 */
+  const militaryWarningZones = useMemo(
+    () => (showMilitaryWarningZones ? buildMilitaryWarningZones(navareaFeatures) : []),
+    [navareaFeatures, showMilitaryWarningZones],
+  );
+
+  /** NAVAREA → 보라색 폴리곤/선. 군사 구역에 묶인 피처는 뺀다 — 앰버 구역과 겹치지 않게 */
   const navareaHatchPaths = useMemo<TransportPath[]>(() => {
     if (!showNavareaWarnings || navareaFeatures.length === 0) return [];
-    return navareaFeaturesToPaths(navareaFeatures);
-  }, [showNavareaWarnings, navareaFeatures]);
+    return navareaFeaturesToPaths(generalNavareaFeatures(navareaFeatures, militaryWarningZones));
+  }, [showNavareaWarnings, navareaFeatures, militaryWarningZones]);
+
+  /** 군사훈련 통제구역 → 앰버 외곽선 + 교차 빗금 */
+  const militaryZonePaths = useMemo<TransportPath[]>(() => {
+    if (!showMilitaryWarningZones || militaryWarningZones.length === 0) return [];
+    return militaryWarningZones.flatMap((zone) => militaryZoneToPaths(zone));
+  }, [militaryWarningZones, showMilitaryWarningZones]);
 
   /** 군사 훈련 → 청록 폴리곤 */
   const exerciseHatchPaths = useMemo<TransportPath[]>(() => {
@@ -476,6 +496,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     shipMoveTrailPaths,
     ukmtoHatchPaths,
     navareaHatchPaths,
+    militaryZonePaths,
     exerciseHatchPaths,
     plaIncursionHeatPaths,
     displayMilitaryExercises,

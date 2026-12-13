@@ -468,7 +468,7 @@ export function withLayerExplain(
   layerId: string | null,
   lang: LabelLanguage,
 ): HoverCard {
-  if (!layerId || card.kind === "ocean") return card;
+  if (!layerId || card.kind === "ocean" || card.kind === "military-zone") return card;
   const explain = explainLayer(layerId, lang);
   const note = getSourceNote(layerId);
   let next = card;

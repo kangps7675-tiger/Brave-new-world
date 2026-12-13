@@ -6,11 +6,13 @@ import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { MaritimeAlertOffer } from "@/components/MaritimeAlertOfferBanner";
 import {
   buildNavareaBriefingContent,
+  buildMilitaryZoneBriefingContent,
   isSecurityCriticalNavarea,
   isUkmtoOfferWorthy,
   localizeNavareaDisplayText,
   type NavareaBriefingContent,
 } from "@/lib/navareaSecurity";
+import type { MilitaryWarningZone } from "@/lib/militaryZonePolygons";
 import {
   buildUkmtoBriefingContent,
   localizeUkmtoIncidentType,
@@ -44,6 +46,8 @@ type UseMaritimeAlertBriefsOptions = {
   paused: boolean;
   labelLanguage: LabelLanguage;
   showNavareaWarnings: boolean;
+  /** 군사훈련 통제구역 브리프도 같은 패널을 쓰므로 둘 중 하나가 켜져 있으면 남긴다 */
+  showMilitaryWarningZones: boolean;
   showUkmtoIncidents: boolean;
   navareaFeatures: NavareaFeaturePoint[];
   ukmtoIncidents: UkmtoIncidentPoint[];
@@ -69,6 +73,7 @@ export function useMaritimeAlertBriefs({
   paused,
   labelLanguage,
   showNavareaWarnings,
+  showMilitaryWarningZones,
   showUkmtoIncidents,
   navareaFeatures,
   ukmtoIncidents,
@@ -133,6 +138,28 @@ export function useMaritimeAlertBriefs({
     [flyTo, labelLanguage, skipNextGlobeClickRef],
   );
 
+  /** 군사훈련 통제구역 클릭 또는 동의 수락 — 같은 양피지에 국가·경보·발효를 담아 띄운다 */
+  const openMilitaryZoneBrief = useCallback(
+    (zone: MilitaryWarningZone) => {
+      const brief = buildMilitaryZoneBriefingContent(zone, labelLanguage);
+      if (!brief) return;
+      skipNextGlobeClickRef.current = true;
+      if (navareaBriefTimerRef.current != null) {
+        clearTimeout(navareaBriefTimerRef.current);
+        navareaBriefTimerRef.current = null;
+      }
+      setNavareaBriefing(null);
+      setUkmtoBriefing(null);
+      setMaritimeOffer(null);
+      flyTo(brief.lat, brief.lng, 0.55, 900, { pitch: 48, bearing: -10 });
+      navareaBriefTimerRef.current = setTimeout(() => {
+        navareaBriefTimerRef.current = null;
+        setNavareaBriefing(brief);
+      }, 780);
+    },
+    [flyTo, labelLanguage, skipNextGlobeClickRef],
+  );
+
   const dismissMaritimeOffer = useCallback(() => {
     maritimeOfferBusyRef.current = false;
     maritimeOfferPayloadRef.current = null;
@@ -173,13 +200,13 @@ export function useMaritimeAlertBriefs({
   }, [showUkmtoIncidents]);
 
   useEffect(() => {
-    if (showNavareaWarnings) return;
+    if (showNavareaWarnings || showMilitaryWarningZones) return;
     setNavareaBriefing(null);
     if (navareaBriefTimerRef.current != null) {
       clearTimeout(navareaBriefTimerRef.current);
       navareaBriefTimerRef.current = null;
     }
-  }, [showNavareaWarnings]);
+  }, [showNavareaWarnings, showMilitaryWarningZones]);
 
   /** 언마운트 시 타이머 정리 */
   useEffect(() => {
@@ -296,6 +323,7 @@ export function useMaritimeAlertBriefs({
     maritimeOffer,
     openUkmtoBrief,
     openNavareaBrief,
+    openMilitaryZoneBrief,
     acceptMaritimeOffer,
     dismissMaritimeOffer,
     closeUkmtoBriefing,
