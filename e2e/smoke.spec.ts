@@ -384,7 +384,18 @@ test.describe("스모크", () => {
 
     const desk = page.locator("[data-live-flash-desk]");
     const dock = page.locator("[data-right-dock]");
-    await expect(desk).toBeVisible({ timeout: 30_000 });
+
+    /**
+     * 첫 방문은 랜딩 막(LandingCurtain)이 지구본을 덮고 시작한다 — 속보 수신함은 막이 걷히기 전에는
+     * 일부러 서지 않는다(lib/deskInboxVisibility). 사용자가 하는 그대로 「지구본 열기」를 눌러 걷는다.
+     * (다른 스모크는 막 뒤에서도 동작하는 요소만 만지므로 이 클릭이 없어도 통과한다)
+     */
+    const enterButton = page.getByRole("button", { name: /Open the globe|지구본 열기/i }).first();
+    if (await enterButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
+      await enterButton.evaluate((el) => (el as HTMLButtonElement).click());
+    }
+
+    await expect(desk).toBeVisible({ timeout: 45_000 });
     await expect(dock).toBeVisible({ timeout: 30_000 });
 
     const viewport = page.viewportSize();
