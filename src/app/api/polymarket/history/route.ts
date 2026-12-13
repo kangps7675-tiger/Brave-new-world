@@ -1,0 +1,106 @@
+import { NextResponse } from "next/server";
+import { getCached, setCached } from "@/lib/apiCache";
+import { publicErrorMessage } from "@/lib/auth/clientIdentity";
+import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { resolveMarketKeywords } from "@/lib/polymarket/keywords";
+import { loadEvidenceContext } from "@/lib/polymarket/context";
+import { buildHistoryPayload, isPolymarketInterval } from "@/lib/polymarket/history";
+import type { PolymarketInterval } from "@/lib/polymarket/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+/**
+ * GET /api/polymarket/history?tokenId=…&interval=1d|1w|1m&q=…&title=…&tags=…
+ *
+ * Data API의 시계열(확률 이력)을 받아 급변 구간을 찾고, 그 시각에 맞는 뉴스·공식문서를
+ * 핀으로 붙인다. 질문·사건 제목·태그는 마켓 핵심어를 다시 뽑는 데 쓴다.
+ */
+const DATA_API = "https://data-api.polymarket.com/v2/prices-history";
+const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const TTL_MS = 3 * 60_000;
+
+const lastGood = new Map<string, unknown>();
+
+function cacheKeyOf(tokenId: string, interval: PolymarketInterval): string {
+  return `polymarket:history:v2:${tokenId}:${interval}`;
+}
+
+async function fetchSeries(tokenId: string, interval: PolymarketInterval): Promise<unknown | null> {
+  const key = cacheKeyOf(tokenId, interval);
+  const hit = getCached<unknown>(key);
+  if (hit) return hit;
+  try {
+    const res = await fetch(`${DATA_API}?interval=${interval}&tokenId=${encodeURIComponent(tokenId)}`, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return null;
+    const json: unknown = await res.json().catch(() => null);
+    if (json == null) return null;
+    setCached(key, json, TTL_MS);
+    lastGood.set(key, json);
+    return json;
+  } catch {
+    return null;
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const tokenId = (searchParams.get("tokenId") ?? "").trim();
+    if (!/^\d{20,90}$/.test(tokenId)) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_token", points: [], inflections: [], pins: [] },
+        { status: 400, headers: NO_STORE_HEADERS },
+      );
+    }
+    const intervalRaw = searchParams.get("interval");
+    const interval: PolymarketInterval = isPolymarketInterval(intervalRaw) ? intervalRaw : "1w";
+    const question = searchParams.get("q") ?? "";
+    const title = searchParams.get("title") ?? "";
+    const tags = searchParams.get("tags") ?? "";
+
+    const kw = resolveMarketKeywords([question, title, tags]);
+
+    const [raw, ctx] = await Promise.all([fetchSeries(tokenId, interval), loadEvidenceContext()]);
+    const fallback = lastGood.get(cacheKeyOf(tokenId, interval)) ?? null;
+    const source = raw ? "data-api" : fallback ? "stale" : "error";
+    const payload = buildHistoryPayload({
+      interval,
+      tokenId,
+      raw: raw ?? fallback,
+      market: { keywordIds: kw.ids, subjectIds: kw.subjectIds, theater: kw.theater },
+      news: ctx.news,
+      docs: ctx.docs,
+      source,
+      notes: raw == null && fallback != null ? ["시계열 응답이 없어 마지막으로 받아 둔 값을 보여 줍니다."] : [],
+      error: raw == null && fallback == null ? "history_unavailable" : undefined,
+    });
+
+    const headers: HeadersInit =
+      source === "data-api" ? publicCacheHeaders({ sMaxAge: 120, swr: 300 }) : NO_STORE_HEADERS;
+    return NextResponse.json(payload, { headers });
+  } catch (error) {
+    const message = publicErrorMessage(error, "예측 시장 시계열 로드 실패");
+    return NextResponse.json(
+      {
+        ok: false,
+        interval: "1w",
+        tokenId: "",
+        points: [],
+        inflections: [],
+        pins: [],
+        windowHours: 6,
+        source: "error",
+        fetchedAt: new Date().toISOString(),
+        notes: [],
+        error: message,
+      },
+      { status: 200, headers: NO_STORE_HEADERS },
+    );
+  }
+}

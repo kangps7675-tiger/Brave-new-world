@@ -86,8 +86,14 @@ export type BreakingDispatchBed = "dark" | "cheer" | "morse";
 export function emitBreakingDispatchSound(opts?: {
   /** dark=지정학 등불 · cheer=지경학 등불 · morse=깔개 없이 모스만 (중립·애매) */
   bed?: BreakingDispatchBed;
+  /**
+   * 등불 원래 크기에 대한 배수. 1이면 등불 그대로.
+   * 작은 창 안에서 울릴 때는 dark 0.35(0.92 × 1.85 → 실효 ~0.6), cheer 0.8 정도로 낮춘다.
+   */
+  gain?: number;
 }) {
   const bed = opts?.bed ?? "dark";
+  const gain = Number.isFinite(opts?.gain) && (opts?.gain ?? 0) > 0 ? (opts?.gain as number) : 1;
   const cues: Array<{
     eventId: "economy-lamp-cheer" | "breaking-dark-bed" | "hero-breaking";
     volumeScale: number;
@@ -117,7 +123,12 @@ export function emitBreakingDispatchSound(opts?: {
   });
 
   markBreakingMorsePlayed();
-  emitLayerClickSounds(cues);
+  emitLayerClickSounds(cues.map((cue) => ({ ...cue, volumeScale: cue.volumeScale * gain })));
+}
+
+/** 그래프 변곡점 핀 클릭 — 아주 짧은 틱. 매니페스트의 ui-click(FS#458586) 자산을 짧게 자른다 */
+export function emitPinTickSound() {
+  emitLayerClickSounds([{ eventId: "ui-click", volumeScale: 0.5, durationMs: 220 }]);
 }
 
 /** 양피지 펼칠 때 — 종이 바스락 */

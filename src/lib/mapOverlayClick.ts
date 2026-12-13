@@ -7,7 +7,7 @@
  * 닫기 버튼은 닫기만 해야 하므로, 이런 클릭은 지도 클릭에서 뺀다.
  */
 export const MAP_OVERLAY_CLICK_SELECTOR =
-  ".maplibregl-marker, .maplibregl-popup, .maplibregl-ctrl, [data-map-overlay]";
+  ".maplibregl-marker, .maplibregl-popup, .maplibregl-ctrl, [data-map-overlay], [data-ui-dismiss]";
 
 type ClosestLike = { closest: (selector: string) => unknown };
 

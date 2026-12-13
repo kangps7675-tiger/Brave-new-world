@@ -148,8 +148,6 @@ export type ChromeActionsGroup = Pick<
   | "onFrictionCoachStepChange"
   | "onSetShowAirRaidCoach"
   | "onSetWeeklyRecapCollapsed"
-  | "onSetPeriodicBriefing"
-  | "onSetFoldedPeriodicBriefing"
   | "onToggleDailyRankPanel"
   | "onBeginLiveBriefing"
 >;
