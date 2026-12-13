@@ -9,8 +9,8 @@
  *     판단 근거는 "로딩 화면이 아직 덮고 있는가" 하나다. 지구본 첫 프레임(globeReady)이나
  *     자료 로딩(isLoading)을 근거로 삼으면, 엔진이 늦게 뜨는 환경(저사양·헤드리스 CI)에서
  *     둘이 영영 안 풀려 수신함이 아예 안 나온다 — 실제로 그렇게 됐다(2026-12-14).
- *  2) 데스크톱에서 수신함만 열려 있으면(사건 파일 아님) 오른쪽 한 줄 위쪽에 앉히고
- *     도크를 그 아래로 내린다. 사건 파일·폰은 예전 그대로다.
+ *  2) 데스크톱에서 수신함만 열려 있으면(사건 파일 아님) 도크 기둥과 같은 자리에 겹쳐
+ *     세워 도크를 덮는다. 도크는 움직이지 않는다. 사건 파일·폰은 예전 그대로다.
  */
 
 export type DeskInboxChromeState = {
@@ -44,7 +44,7 @@ export function showDeskInboxToggle(state: DeskInboxChromeState): boolean {
 }
 
 /**
- * 수신함을 도크 위에 세우는 배치인가.
+ * 수신함을 도크 위에 겹쳐 세우는 배치인가.
  * 사건 파일이 열렸을 때(도크를 덮는 전체 창)와 폰에서는 예전 배치 그대로 둔다.
  */
 export function stackInboxOverDock(state: DeskInboxChromeState): boolean {

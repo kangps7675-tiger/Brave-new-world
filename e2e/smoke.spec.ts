@@ -377,13 +377,12 @@ test.describe("스모크", () => {
   });
 
   /**
-   * ④ 오른쪽 한 줄 — 속보 수신함을 열고 닫아도 지도 도크는 오른쪽 끝에 그대로 있다.
+   * ④ 오른쪽 한 줄 — 속보 수신함은 도크 위에 겹쳐 서서 도크를 덮고, 도크는 제자리다.
    *
-   * 예전에는 수신함이 열리면 도크가 수신함 폭만큼 왼쪽(지구본 쪽)으로 밀렸다. 열고 닫을 때마다
-   * 도크가 화면을 가로질러 움직였고, 지구본 위에 창이 떠 있는 것처럼 보였다.
-   * 여기서는 **도크의 오른쪽 끝(x)이 변하지 않는지**와 **수신함과 세로로 겹치지 않는지**만 본다.
+   * 예전에는 수신함이 열리면 도크가 왼쪽(지구본 쪽)으로 밀리거나(#675) 수신함 아래로 내려갔다(#681).
+   * 여기서는 **수신함을 열고 닫아도 도크 상자(x·y)가 그대로인지**와 **열려 있을 때 수신함이 도크를 덮는지**를 본다.
    */
-  test("④ 오른쪽 한 줄 — 수신함을 열고 닫아도 도크는 제자리다", async ({ page }) => {
+  test("④ 오른쪽 한 줄 — 수신함이 도크를 덮고, 닫으면 제자리 도크가 보인다", async ({ page }) => {
     /**
      * 랜딩 막 없이 들어온다(`?landing=0`) — /leadership·/korea에서 「지구본으로 나가기」로 돌아온 길과 같다.
      * 속보 수신함은 부팅 로딩 화면이 걷히기 전에는 서지 않으므로(lib/deskInboxVisibility), 막이 덮인
@@ -400,46 +399,45 @@ test.describe("스모크", () => {
 
     const viewport = page.viewportSize();
     expect(viewport, "뷰포트 크기를 읽지 못했다").not.toBeNull();
-    /** 도크의 오른쪽 끝 — 오른쪽 끝 여백(0.75rem = 12px)만 남는다 */
-    const dockRight = async () => {
-      const box = await dock.boundingBox();
-      expect(box, "도크 상자가 없다").not.toBeNull();
-      return box!.x + box!.width;
-    };
     const dockBox = async () => {
       const box = await dock.boundingBox();
       expect(box, "도크 상자가 없다").not.toBeNull();
       return box!;
     };
+    /** 도크 이름표 줄 한가운데 점에 실제로 맨 위에 그려진 것이 수신함인가 */
+    const deskOnTopOfDock = async () => {
+      const box = await dockBox();
+      return page.evaluate(
+        ({ x, y }) => {
+          const el = document.elementFromPoint(x, y);
+          return el?.closest("[data-live-flash-desk]") != null;
+        },
+        { x: box.x + box.width / 2, y: box.y + 12 },
+      );
+    };
 
-    // 수신함이 열린 채로 시작한다 — 위는 수신함, 아래는 도크. 겹치지 않는다
+    // 수신함이 열린 채로 시작한다 — 도크 위에 겹쳐 서서 도크를 덮는다
     await expect(desk).toHaveAttribute("data-desk-stacked", "1");
-    const openRight = await dockRight();
+    const openBox = await dockBox();
     // 오른쪽 끝 여백(12px)만 남는다. 스크롤바가 있어도 통과하도록 24px까지는 봐준다
-    // (예전처럼 23rem=368px 왼쪽으로 밀리면 이 검사에서 걸린다)
-    expect(viewport!.width - openRight).toBeLessThanOrEqual(24);
+    expect(viewport!.width - (openBox.x + openBox.width)).toBeLessThanOrEqual(24);
+    expect(await deskOnTopOfDock(), "수신함이 도크를 덮지 않았다").toBe(true);
 
-    const deskBox = await desk.boundingBox();
-    expect(deskBox, "수신함 상자가 없다").not.toBeNull();
-    const dockTopWhenOpen = (await dockBox()).y;
-    expect(
-      dockTopWhenOpen,
-      "수신함과 도크가 세로로 겹쳤다",
-    ).toBeGreaterThanOrEqual(deskBox!.y + deskBox!.height - 1);
-
-    // ① 닫기 — 도크는 위로 올라오고, 오른쪽 끝은 그대로다
+    // ① 닫기 — 도크는 그 자리 그대로 드러난다
     await desk.getByRole("button", { name: /속보 데스크 닫기|Close the desk/i }).dispatchEvent("click");
     await expect(desk).toHaveCount(0, { timeout: 10_000 });
     await expect(page.locator("[data-desk-inbox-toggle]")).toBeVisible({ timeout: 10_000 });
-    const closedRight = await dockRight();
-    expect(Math.abs(closedRight - openRight), "수신함을 닫을 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
-    expect((await dockBox()).y, "수신함을 닫았는데 도크가 위로 돌아오지 않았다").toBeLessThan(dockTopWhenOpen);
+    const closedBox = await dockBox();
+    expect(Math.abs(closedBox.x + closedBox.width - (openBox.x + openBox.width)), "수신함을 닫을 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
+    expect(Math.abs(closedBox.y - openBox.y), "수신함을 닫을 때 도크가 위아래로 움직였다").toBeLessThanOrEqual(1);
 
-    // ② 다시 열기 — 오른쪽 끝은 여전히 그대로다
+    // ② 다시 열기 — 수신함이 다시 도크를 덮고, 도크는 움직이지 않는다
     await page.locator("[data-desk-inbox-toggle]").dispatchEvent("click");
     await expect(desk).toBeVisible({ timeout: 10_000 });
     await expect(desk).toHaveAttribute("data-desk-stacked", "1");
-    const reopenedRight = await dockRight();
-    expect(Math.abs(reopenedRight - openRight), "수신함을 다시 열 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
+    const reopenedBox = await dockBox();
+    expect(Math.abs(reopenedBox.x + reopenedBox.width - (openBox.x + openBox.width)), "수신함을 다시 열 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
+    expect(Math.abs(reopenedBox.y - openBox.y), "수신함을 다시 열 때 도크가 위아래로 움직였다").toBeLessThanOrEqual(1);
+    expect(await deskOnTopOfDock(), "다시 연 수신함이 도크를 덮지 않았다").toBe(true);
   });
 });

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import type { StackItem } from "@/lib/incidentStack/build";
+import { hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
+import { coordLabel } from "@/lib/dossier/build";
 import { flashMatchText } from "@/lib/news/matchText";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
@@ -141,10 +142,12 @@ type Props = {
   /** 「매일 아침 메일로 받기」 — 신청 창을 연다 */
   onOpenBriefingSignup?: () => void;
   /**
-   * 데스크톱에서 수신함만 열렸을 때 — 오른쪽 한 줄 위쪽에 짧게 앉고, 그 아래로 도크가 내려온다.
-   * 자리(위·높이·폭)는 lib/rightRailLayout이 정한다. 없으면 예전처럼 화면 오른쪽을 세로로 다 쓴다.
+   * 데스크톱에서 수신함만 열렸을 때 — 도크 기둥과 같은 자리에 겹쳐 서서 도크를 덮는다.
+   * 자리(위·아래·폭)는 lib/rightRailLayout이 정한다. 없으면 예전처럼 화면 오른쪽을 세로로 다 쓴다.
    */
   stackAboveDock?: boolean;
+  /** 기사 좌표를 누르면 — 사건 파일은 열지 않고 지구본만 그 자리로 날아간다 */
+  onFlyToCoords?: (lat: number, lng: number) => void;
   /** stackAboveDock일 때 창이 앉는 자리 — inboxStackBox()가 만든 값 */
   stackBox?: InboxStackBox;
 };
@@ -182,6 +185,7 @@ export function LiveFlashDesk({
   loading = false,
   onOpenBriefingSignup,
   stackAboveDock = false,
+  onFlyToCoords,
   stackBox,
 }: Props) {
   const en = lang === "en";
@@ -517,7 +521,7 @@ export function LiveFlashDesk({
   return (
     <>
       {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다.
-          도크와 같은 오른쪽 한 줄을 나눠 쓸 때(stackAboveDock)는 위쪽 절반만 쓰고 아래를 도크에 내준다. */}
+          데스크톱(stackAboveDock)에서는 도크 기둥과 같은 자리에 겹쳐 서서 도크를 덮는다. 닫으면 도크가 보인다. */}
       <aside
         className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] text-[#141310] shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 ${
           stackAboveDock ? "" : narrow ? "sm:w-[20rem]" : "sm:w-[23rem]"
@@ -754,6 +758,31 @@ export function LiveFlashDesk({
                         </div>
                       ) : null}
                       </div>
+                      {/* 좌표 — 기사에 위치가 있을 때만. 사건 파일 머리말과 같은 표기(소수 둘째 자리, N/S·E/W).
+                          누르면 사건 파일은 열지 않고 지구본만 그 자리로 날아간다(카드 본문은 날아간 뒤 사건 파일을 연다). */}
+                      {hasStackLocation(it) ? (
+                        <div className="pb-2 pl-3.5 pr-1.5" data-flash-coords>
+                          {onFlyToCoords ? (
+                            <button
+                              type="button"
+                              onClick={() => onFlyToCoords(it.lat, it.lng)}
+                              className="font-mono text-micro tabular-nums leading-none underline-offset-2 transition-colors hover:underline"
+                              style={{ color: MUTED }}
+                              title={en ? "Fly the globe here" : "지구본을 이 위치로 이동"}
+                              aria-label={`${en ? "Fly to" : "지구본 이동:"} ${coordLabel(it.lat, it.lng)}`}
+                              data-flash-coords-fly
+                            >
+                              <span aria-hidden>⌖ </span>
+                              {coordLabel(it.lat, it.lng)}
+                            </button>
+                          ) : (
+                            <span className="font-mono text-micro tabular-nums leading-none" style={{ color: FAINT }}>
+                              <span className="sr-only">{en ? "Coordinates " : "좌표 "}</span>
+                              {coordLabel(it.lat, it.lng)}
+                            </span>
+                          )}
+                        </div>
+                      ) : null}
                       {leaderHits.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
                           <span className="font-mono text-micro leading-none" style={{ color: FAINT }}>
