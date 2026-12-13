@@ -614,7 +614,7 @@ export function LiveFlashDesk({
                         onClick={() => onSelect(it.id)}
                         aria-current={on}
                         data-flash-card
-                        className={`flex min-w-0 flex-1 gap-2.5 py-2.5 pl-3 pr-1.5 text-left transition-colors ${
+                        className={`flex min-w-0 flex-1 gap-2.5 py-3 pl-3.5 pr-1.5 text-left transition-colors ${
                           delay != null ? "flash-card-arrive" : ""
                         } ${on ? "bg-[#FBF6EA]" : "hover:bg-[#FBF6EA]"}`}
                         style={{
@@ -672,27 +672,26 @@ export function LiveFlashDesk({
                               style={{ borderColor: "#C08A80", color: ALERT_INK, background: "#F3E3DF" }}
                               title={
                                 en
-                                  ? "New documents or cross-coverage changed the verdict"
-                                  : "새 공식 문서·교차 보도로 판정이 달라졌습니다"
+                                  ? `Verdict flipped: ${flashVerdictLabel(flip.from, "en")} → ${flashVerdictLabel(flip.to, "en")}. New documents or cross-coverage changed it.`
+                                  : `판정 변경: ${flashVerdictLabel(flip.from, "ko")} → ${flashVerdictLabel(flip.to, "ko")}. 새 공식 문서·교차 보도로 달라졌습니다.`
                               }
                               data-verdict-flip
                             >
                               <span aria-hidden>↕ </span>
-                              {en ? "Flipped " : "판정 변경 "}
-                              {flashVerdictLabel(flip.from, en ? "en" : "ko")}→{flashVerdictLabel(flip.to, en ? "en" : "ko")}
+                              {en ? "Flipped" : "판정 변경"}
                             </span>
                           ) : null}
                           <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
                             {ago(it.at, now, en)}
                           </span>
                         </span>
-                        {/* 제목 — 두꺼운 고딕 */}
-                        <span className="mt-1 block font-sans text-caption font-bold leading-[1.32] tracking-[-0.01em] text-[#141310]">
+                        {/* 제목 — 두꺼운 고딕. 목록을 훑을 때 가장 먼저 읽히는 한 줄 */}
+                        <span className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-[#141310]">
                           <span className="line-clamp-2">{tr(it.title)}</span>
                         </span>
-                        {/* 요약 — 명조 중간 */}
+                        {/* 요약 — 명조. 카드 안에서 제목 다음으로 읽혀야 하는 글이라 11px을 걷어냈다 */}
                         {summary ? (
-                          <span className="mt-1 block font-parchment text-micro font-medium leading-[1.55]" style={{ color: BODY }}>
+                          <span className="mt-1 block font-parchment text-caption font-medium leading-[1.55]" style={{ color: BODY }}>
                             <span className="line-clamp-2">{summary}</span>
                           </span>
                         ) : null}

@@ -78,7 +78,11 @@ export function SituationSummaryBar({
       </span>
     </>
   );
-  const cls = `flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-micro ${className}`;
+  /**
+   * 11px 마이크로 글자는 숫자 여섯 개를 한 줄에 붙여 놓으면 읽히지 않는다.
+   * 12px·줄간이 넓은 목록으로 올리고, 칸 사이를 넓혀 두었다(2026-12-13).
+   */
+  const cls = `flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-meta leading-[1.5] ${className}`;
   if (!onToggle) {
     return (
       <div className={cls} style={{ color: MUTED }} data-situation-summary-bar>

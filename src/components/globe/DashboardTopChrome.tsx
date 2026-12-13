@@ -148,7 +148,7 @@ export function DashboardTopChrome({
     viewerMode === "economy" && !isCompactUi && !isTabletUi;
 
   const stripBtn =
-    "whitespace-nowrap rounded-full border border-sky-200/30 bg-transparent px-2.5 py-0.5 text-meta font-medium tracking-wide text-sky-50/90 shadow-none backdrop-blur-none transition hover:border-sky-100/50 hover:bg-sky-400/10";
+    "whitespace-nowrap rounded-full border border-sky-200/30 bg-transparent px-3 py-1 text-meta font-medium tracking-wide text-sky-50/90 shadow-none backdrop-blur-none transition hover:border-sky-100/50 hover:bg-sky-400/10";
 
   /**
    * 랜딩으로 나가는 「나가기」 버튼 — 옆의 도구(레이어·장면으로 들어가기)와 같은 모양이면
@@ -156,7 +156,7 @@ export function DashboardTopChrome({
    * stripBtn과 겹치는 속성(border·bg·text 색)을 덮어써야 해서 조합하지 않고 통째로 따로 쓴다.
    */
   const stripExitBtn =
-    "whitespace-nowrap rounded-full border border-sky-100/60 bg-sky-400/15 px-2.5 py-0.5 text-meta font-semibold tracking-wide text-sky-50 shadow-none backdrop-blur-none transition hover:border-sky-50/80 hover:bg-sky-400/25";
+    "whitespace-nowrap rounded-full border border-sky-100/60 bg-sky-400/15 px-3 py-1 text-meta font-semibold tracking-wide text-sky-50 shadow-none backdrop-blur-none transition hover:border-sky-50/80 hover:bg-sky-400/25";
 
   const showBriefing =
     LAB_UI &&
@@ -168,7 +168,7 @@ export function DashboardTopChrome({
    * 도구 버튼들과 섞이지 않도록 테두리·바탕을 채워 둔다.
    */
   const stripMailBtn =
-    "whitespace-nowrap rounded-full border border-amber-200/70 bg-amber-400/20 px-2.5 py-0.5 text-meta font-semibold tracking-wide text-amber-50 shadow-none backdrop-blur-none transition hover:border-amber-100 hover:bg-amber-400/30";
+    "whitespace-nowrap rounded-full border border-amber-200/70 bg-amber-400/20 px-3 py-1 text-meta font-semibold tracking-wide text-amber-50 shadow-none backdrop-blur-none transition hover:border-amber-100 hover:bg-amber-400/30";
 
   return (
     <>
@@ -263,6 +263,11 @@ export function DashboardTopChrome({
                       onOpenData={onOpenData}
                       onOpenControlsGuide={onOpenControlsGuide}
                       siteName={brandName(labelLanguage)}
+                      footerLink={
+                        labelLanguage === "en"
+                          ? { href: "/korea", label: "Korea brief" }
+                          : undefined
+                      }
                     />
                     {/* DashboardOverlayHost가 포털로 넣는 왼쪽 레일 — 접힌 동안에도 마운트 유지 */}
                     <div
@@ -280,6 +285,7 @@ export function DashboardTopChrome({
                 lang={labelLanguage}
                 linkClassName={stripBtn}
                 exitLinkClassName={stripExitBtn}
+                omitKorea={labelLanguage === "en"}
               />
               {/* 주요국 조직도 — 도구 버튼 줄 안에 두어 시계·지표와 겹치지 않는다. */}
               {onOpenBriefingSignup && !isCompactUi ? (

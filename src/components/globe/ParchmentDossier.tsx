@@ -746,7 +746,7 @@ export function ParchmentDossier({
       aria-label={en ? "Parchment case file" : "양피지 사건 파일"}
     >
       {/* 머리말 — 마스트헤드 · 분류/지역/날짜 · 큰 세리프 제목 · 좌표·시각 한 줄 */}
-      <header className={`shrink-0 ${wide ? "px-4 pt-3 sm:px-8 sm:pt-4" : "px-4 pt-3"}`}>
+      <header className={`shrink-0 border-b pb-2.5 ${wide ? "px-4 pt-3 sm:px-8 sm:pt-4" : "px-4 pt-3"}`} style={{ borderColor: RULE }}>
         <div className="flex items-baseline justify-between gap-2 border-b pb-1.5" style={{ borderColor: "rgba(20,19,16,0.55)" }}>
           <div className="flex min-w-0 items-baseline gap-2">
             {onBack ? (
@@ -834,7 +834,7 @@ export function ParchmentDossier({
         </div>
 
         {/* 판정 한 줄 — 화면의 판정 이름과 근거 문장. 범례는 아래 각주로 내린다 */}
-        <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 border-t pt-2" style={{ borderColor: RULE }}>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1.5 border-t pt-2.5" style={{ borderColor: RULE }}>
           <StatusChip
             status={verdictStatus}
             label={flashVerdictLabel(verdict.info.verdict, lang)}
@@ -859,44 +859,9 @@ export function ParchmentDossier({
                 : `판정 변경: ${flashVerdictLabel(flip.from, lang)} → ${flashVerdictLabel(flip.to, lang)}`}
             </span>
           ) : null}
-          <p className="min-w-0 flex-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+          <p className="min-w-0 flex-1 text-caption leading-[1.6]" style={{ color: MUTED }}>
             {flashVerdictBasis(verdict.info, lang)}
           </p>
-        </div>
-
-        {/* 공유·카드 저장 — 사건을 퍼뜨리는 일이 머리말에서 원클릭으로 되도록 */}
-        <div className="mt-2 border-t pt-2" style={{ borderColor: RULE }}>
-          <EventShareBar
-            primary
-            en={en}
-            eventId={item.id}
-            title={tr(item.title)}
-            at={Number.isFinite(item.at) ? item.at : null}
-            verdict={verdict.info.verdict}
-            independentCount={verdict.info.independentCount}
-            sourceNames={verdict.info.sources}
-            place={item.place}
-            originLabel={stackSourceName(item)}
-            originUrl={item.url ?? item.liveua?.sourceUrl ?? null}
-            articles={verdict.articles}
-            docs={verdict.docs}
-            tone="paper"
-          />
-          {/* 이 사건을 오른쪽 지면에서 길게 읽기 — 상단 「심층 보고」와 같은 문을 연다 */}
-          <button
-            type="button"
-            onClick={() => openDeepReport({ kind: "case", id: item.id })}
-            className="mt-2 hidden w-full border px-3 py-1.5 text-left text-micro font-semibold sm:block"
-            style={{ borderColor: "rgba(107,74,34,0.45)", color: INK, background: "rgba(239,224,188,0.55)" }}
-            data-deep-report-open
-          >
-            {en ? "Open the deep report for this matter →" : "이 사안 심층 보고 열기 →"}
-            <span className="mt-0.5 block font-normal" style={{ color: MUTED }}>
-              {en
-                ? "A long read on the right: what is confirmed, what is missing, and the original documents."
-                : "오른쪽 지면에서 길게 읽습니다. 확인된 것, 비어 있는 것, 원문까지."}
-            </span>
-          </button>
         </div>
       </header>
 
@@ -950,6 +915,44 @@ export function ParchmentDossier({
                 </>
               )}
 
+              {/*
+               * 공유·카드 저장·심층 보고 — 머리말에서 내려 본문을 다 읽은 자리에 둔다(2026-12-13).
+               * 제목·요약보다 위에 있던 단추와 안내 상자가 첫 화면에서 본문을 밀어내고 있었다.
+               */}
+              <div className="mt-5 border-t pt-2.5" style={{ borderColor: RULE }} data-dossier-share>
+                <EventShareBar
+                  primary
+                  en={en}
+                  eventId={item.id}
+                  title={tr(item.title)}
+                  at={Number.isFinite(item.at) ? item.at : null}
+                  verdict={verdict.info.verdict}
+                  independentCount={verdict.info.independentCount}
+                  sourceNames={verdict.info.sources}
+                  place={item.place}
+                  originLabel={stackSourceName(item)}
+                  originUrl={item.url ?? item.liveua?.sourceUrl ?? null}
+                  articles={verdict.articles}
+                  docs={verdict.docs}
+                  tone="paper"
+                />
+                {/* 이 사건을 오른쪽 지면에서 길게 읽기 — 상단 「심층 보고」와 같은 문을 연다 */}
+                <button
+                  type="button"
+                  onClick={() => openDeepReport({ kind: "case", id: item.id })}
+                  className="mt-2 hidden w-full border px-3 py-2 text-left text-caption font-semibold sm:block"
+                  style={{ borderColor: "rgba(107,74,34,0.45)", color: INK, background: "rgba(239,224,188,0.55)" }}
+                  data-deep-report-open
+                >
+                  {en ? "Open the deep report for this matter →" : "이 사안 심층 보고 열기 →"}
+                  <span className="mt-0.5 block font-normal leading-[1.55]" style={{ color: MUTED }}>
+                    {en
+                      ? "A long read on the right: what is confirmed, what is missing, and the original documents."
+                      : "오른쪽 지면에서 길게 읽습니다. 확인된 것, 비어 있는 것, 원문까지."}
+                  </span>
+                </button>
+              </div>
+
               {/* 출처 각주 — ①… 번호로 표의 근거를 종이 아래에 모아 둔다 */}
               <section
                 aria-label={en ? "Sources read directly" : "직접 열어 확인한 출처"}
@@ -965,7 +968,7 @@ export function ParchmentDossier({
                   </span>
                 </div>
                 {rows.length === 0 ? (
-                  <p className="border-b py-2 text-micro" style={{ borderColor: RULE, color: MUTED }}>
+                  <p className="border-b py-2.5 text-meta" style={{ borderColor: RULE, color: MUTED }}>
                     {en
                       ? "No address we can open is attached to this event yet."
                       : "이 사건에 열 수 있는 원문 주소가 아직 없습니다."}
@@ -977,7 +980,7 @@ export function ParchmentDossier({
                     return (
                       <li
                         key={row.id}
-                        className="break-inside-avoid border-b py-2"
+                        className="break-inside-avoid border-b py-2.5"
                         style={{ borderColor: RULE_ROW }}
                         data-dossier-row={row.id}
                       >
@@ -997,12 +1000,12 @@ export function ParchmentDossier({
                                 {row.sourceType}
                               </span>
                             </p>
-                            <p className="mt-0.5 text-micro font-semibold leading-snug" style={{ color: INK }}>
+                            <p className="mt-1 text-body font-semibold leading-[1.5]" style={{ color: INK }}>
                               {tr(row.claim)}
                             </p>
-                            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro leading-snug">
+                            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                               <StatusChip status={row.status} label={row.statusLabel} />
-                              <span className="min-w-0 text-micro leading-relaxed" style={{ color: BODY }}>
+                              <span className="min-w-0 text-caption leading-[1.65]" style={{ color: BODY }}>
                                 {row.note}
                               </span>
                             </p>
@@ -1087,7 +1090,7 @@ export function ParchmentDossier({
                     {en ? `${countEvidence(evidence)} item(s)` : `${countEvidence(evidence)}건`}
                   </span>
                 </div>
-                <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT }}>
+                <p className="mt-1.5 text-meta leading-[1.6]" style={{ color: FAINT }}>
                   {en
                     ? "Primary announcements first, then press, then think tanks. Only what we hold is listed; an empty group says so."
                     : "1차 발표 → 주요 매체 → 싱크탱크 순으로 놓았습니다. 받아 둔 것만 싣고, 빈 묶음은 그렇다고 적습니다."}
@@ -1106,10 +1109,10 @@ export function ParchmentDossier({
 
 
               {/* 판정 범례 — 표 밑에 작은 각주로. 단어와 규칙을 함께 둔다 */}
-              <section aria-label={en ? "Legend" : "판정 범례"} className="mt-5 border-t pt-2" style={{ borderColor: RULE }}>
-                <ul className="flex flex-wrap gap-x-4 gap-y-0.5">
+              <section aria-label={en ? "Legend" : "판정 범례"} className="mt-5 border-t pt-2.5" style={{ borderColor: RULE }}>
+                <ul className="flex flex-wrap gap-x-5 gap-y-1">
                   {flashVerdictLegend(lang).map((tier) => (
-                    <li key={tier.verdict} className="text-micro leading-relaxed" style={{ color: FAINT }} title={tier.hint}>
+                    <li key={tier.verdict} className="text-meta leading-[1.6]" style={{ color: FAINT }} title={tier.hint}>
                       <span className="font-semibold" style={{ color: INK }}>
                         {tier.label}
                       </span>{" "}
@@ -1117,10 +1120,10 @@ export function ParchmentDossier({
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1 text-micro leading-relaxed" style={{ color: FAINT, opacity: 0.85 }}>
+                <p className="mt-1.5 text-meta leading-[1.6]" style={{ color: FAINT }}>
                   {flashVerdictNote(lang)}
                 </p>
-                <p className="mt-1 text-micro leading-snug" style={{ color: FAINT, opacity: 0.72 }} data-claim-matrix-footnote>
+                <p className="mt-1 text-meta leading-[1.6]" style={{ color: FAINT }} data-claim-matrix-footnote>
                   {claim.footnote}
                 </p>
               </section>

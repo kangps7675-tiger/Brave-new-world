@@ -207,13 +207,18 @@ export function HoverNav({
     return () => ro.disconnect();
   }, [compact, aboveNav, leadingSlot, belowNav, showDesktopToolsSlot]);
 
+  /**
+   * 검색 줄 폭 — 예전에는 데스크톱에서도 24rem이라, 안내문(Place · country · conflict · article)이
+   * 「Ask」·「Territorial disputes」 단추 밑에서 잘렸다(2026-12-13 가독성 지적). 칩 폭을 뺀 만큼을
+   * 34rem까지 열어 두고, 그래도 좁으면 칩이 다음 줄로 내려가게 한다.
+   */
   const searchMaxClass = compact
     ? "max-w-full"
     : isEconomy
-      ? `max-w-[min(20rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))] ${
-          menuExpanded ? "max-w-[min(42rem,calc(100vw-3rem))] sm:max-w-[min(48rem,calc(100vw-4rem))]" : ""
+      ? `max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(34rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))] ${
+          menuExpanded ? "sm:max-w-[min(48rem,calc(100vw-4rem))]" : ""
         }`
-      : "max-w-[min(20rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))]";
+      : "max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(34rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))]";
 
   return (
     <div
@@ -296,7 +301,7 @@ export function HoverNav({
           menuExpanded ? zc("navMenu") : zc("nav")
         } ${
           leadingSlot
-            ? "max-w-full sm:max-w-[min(28rem,calc(100vw-var(--mode-index-chip-width,14rem)-12rem))]"
+            ? "max-w-full sm:max-w-[min(36rem,calc(100vw-var(--mode-index-chip-width,14rem)-12rem))]"
             : searchMaxClass
         } ${isEconomy ? "hover-nav--economy font-nav-economy" : "hover-nav--conflict"}`}
       >
@@ -305,7 +310,7 @@ export function HoverNav({
             menuExpanded ? "rounded-b-none border-b-0" : ""
           }`}
         >
-          <div className="flex items-center gap-1 px-2 py-1 sm:gap-1.5 sm:px-2.5 sm:py-1.5">
+          <div className="flex flex-wrap items-center gap-1 px-2 py-1 sm:gap-x-2 sm:gap-y-1 sm:px-3 sm:py-2">
             <SearchIcon
               className={`shrink-0 ${
                 light
@@ -334,7 +339,7 @@ export function HoverNav({
               }
               autoComplete="off"
               spellCheck={false}
-              className={`min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:opacity-35 sm:text-sm ${
+              className={`min-w-[5.5rem] flex-1 bg-transparent text-xs outline-none placeholder:opacity-40 sm:text-sm ${
                 light
                   ? "text-slate-800 placeholder:text-slate-500"
                   : isEconomy

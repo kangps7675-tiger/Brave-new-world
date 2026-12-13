@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { captureMapAsImage, shareOrDownloadImageBlob } from "@/lib/captureShareImage";
@@ -55,6 +56,11 @@ type UtilityChromeMenuProps = {
   flat?: boolean;
   /** 항목을 골라 창을 접을 때 (보통 선택값을 받는다) */
   onAction?: () => void;
+  /**
+   * 메뉴 맨 끝에 붙는 다른 화면 링크 — 영어 지구본에서 상단 바 밖으로 뺀
+   * 「한국 시사점(Korea brief)」처럼, 늘 펼쳐 두지 않아도 되는 문이 여기로 온다.
+   */
+  footerLink?: { href: string; label: string; hint?: string };
 };
 
 const MENU_COPY = {
@@ -128,6 +134,7 @@ export function UtilityChromeMenu({
   menuAlign = "right",
   flat = false,
   onAction,
+  footerLink,
 }: UtilityChromeMenuProps) {
   const copy = MENU_COPY[lang] ?? MENU_COPY.ko;
   const tipCopy = PARCHMENT_PRO_TIP_COPY[lang] ?? PARCHMENT_PRO_TIP_COPY.ko;
@@ -445,6 +452,25 @@ export function UtilityChromeMenu({
           <span aria-hidden>📜</span>
           <span>{copy.parchment}</span>
         </button>
+      ) : null}
+
+      {footerLink ? (
+        <>
+          <div
+            className={`my-1 border-t ${light ? "border-slate-200" : "border-sky-300/15"}`}
+            role="separator"
+          />
+          <Link
+            role="menuitem"
+            href={footerLink.href}
+            title={footerLink.hint}
+            className={itemClass}
+            onClick={dismiss}
+          >
+            <span aria-hidden>⇢</span>
+            <span>{footerLink.label}</span>
+          </Link>
+        </>
       ) : null}
     </div>
   );
