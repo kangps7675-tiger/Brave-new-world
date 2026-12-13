@@ -16,6 +16,7 @@ import { hasLampPhoto } from "@/lib/news/lampThumbnail";
 import { classifyMediaTier } from "@/lib/news/mediaTiers";
 import { fetchNewfeedsIranNewsItems } from "@/lib/news/newfeedsIranNews";
 import { isIranRelatedBreakingText } from "@/lib/news/breakingFlashNarrative";
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 import { fetchRssFeed } from "@/lib/news/rssParser";
 import { resolveRssFlashPlace } from "@/lib/news/rssFlashPlace";
 import type {
@@ -153,6 +154,8 @@ function pickHero(
       isValidPubDate(item.pubDate) &&
       !SKIP_URL.test(item.link) &&
       !SKIP_TITLE.test(item.title.trim()) &&
+      // 스포츠·연예 기사는 제목의 clash·strike 때문에 급보 키워드가 붙어도 속보 후보가 아니다
+      !isSportsOrEntertainmentText(`${item.title} ${item.summary ?? ""}`) &&
       isHeroEligible(item),
   );
   if (eligible.length === 0) return null;

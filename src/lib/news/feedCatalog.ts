@@ -1,4 +1,5 @@
 import type { NewsFeedTopic, NewsTheater } from "@/lib/news/types";
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 import {
   economyGenreContentMatches,
   isEconomySoftNoise,
@@ -2065,6 +2066,8 @@ export function isFeedItemRelevant(
   feed: NewsFeedDef,
 ): boolean {
   if (NOISE.test(title)) return false;
+  // 종목 이름이 없고 `clash`만 있는 스포츠 기사는 NOISE로 안 걸린다 (2026-12-13 크리켓 사례)
+  if (isSportsOrEntertainmentText(`${title} ${category || ""}`)) return false;
   if (feed.topic === "economy") {
     return isEconomyFeedItemRelevant(title, category, feed);
   }

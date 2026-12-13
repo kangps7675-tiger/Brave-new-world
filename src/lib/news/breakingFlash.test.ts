@@ -721,3 +721,30 @@ describe("conflict security lens", () => {
     ).toBe("dark");
   });
 });
+
+describe("스포츠·연예 기사는 양피지로 열지 않는다", () => {
+  it("크리켓 clash 기사 — S급·20분 전이어도 열지 않는다 (2026-12-13 실사례)", () => {
+    const h = hero({
+      title: "IND vs SL: Virat Kohli's 53rd ODI ton lights up India-Sri Lanka clash",
+      source: "The Economic Times",
+      theater: "south-asia",
+      breakingGrade: 9,
+      breakingRank: "S",
+      ageMinutes: 20,
+    });
+    expect(shouldOpenBreakingFlash(h, false)).toBe(false);
+    expect(
+      pickNextBreakingFlashHero({ hero: h, flashHeroes: [] }, false),
+    ).toBeNull();
+  });
+
+  it("같은 clash라도 국경 교전이면 연다", () => {
+    const h = hero({
+      title: "Clashes erupt along India-Pakistan border, two soldiers killed",
+      breakingGrade: 9,
+      breakingRank: "S",
+      ageMinutes: 20,
+    });
+    expect(shouldOpenBreakingFlash(h, false)).toBe(true);
+  });
+});

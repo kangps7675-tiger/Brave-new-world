@@ -37,6 +37,7 @@ import {
   isSummitDiplomacyText,
 } from "@/lib/news/summitDiplomacyFlash";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 
 export { isIranRelatedBreakingText };
 
@@ -659,6 +660,8 @@ export function shouldOpenBreakingFlash(
 
   const blob = `${hero.title} ${hero.titleKo ?? ""} ${hero.summary ?? ""} ${hero.bodyKo ?? ""}`;
   if (FLASH_SOFT_EXCLUDE_RE.test(blob)) return false;
+  // 연예·스포츠: 목록에 남은 기사가 있어도 양피지로 열지 않는다 (크리켓 clash 사례)
+  if (isSportsOrEntertainmentText(blob)) return false;
   if (FLASH_ROUTINE_SHELLING_RE.test(blob) && !isPriceThreatInfrastructureFlash(blob)) {
     return false;
   }
