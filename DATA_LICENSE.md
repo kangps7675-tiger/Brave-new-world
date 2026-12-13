@@ -28,3 +28,12 @@ The catalog field is `dataLicense` in `src/data/sourceCatalog.ts`.
 ## Landing globe land outline
 
 `public/data/landing-land-110m.json` (the spinning globe on the landing page) is Natural Earth 1:110m land (public domain), converted from the `world-atlas` package (ISC, © Mike Bostock) with coordinates rounded to 0.01°.
+
+## World port list (route check)
+
+`src/lib/ports/worldPorts.data.ts` is generated from the **NGA World Port Index (Pub. 150)**, 2025-11-21 edition, taken from the FAO catalogue mirror (`sea_ports_UpdatedPub150.csv`).
+
+- The World Port Index is a work of the US Government (NGA) in the public domain; the mirror marks it **CC-BY-4.0**. We credit NGA where the list is used to look up ports, as NGA asks.
+- We keep only port number, main and alternate name, country, UN/LOCODE, latitude/longitude and harbour size class; the other ~100 WPI fields (depths, facilities, services) are not carried into the app.
+- The trimmed source stays beside the build script (`scripts/ports/source/UpdatedPub150.trimmed.csv`) so `node scripts/ports/build-world-ports.mjs` reproduces the file without a network call.
+- Korean country names in `src/lib/ports/countryNamesKo.ts` are ours (translation of the WPI country field), not an NGA product.
