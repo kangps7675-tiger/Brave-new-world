@@ -370,4 +370,63 @@ test.describe("스모크", () => {
     await panel.getByRole("button", { name: "✕" }).dispatchEvent("click");
     await expect(panel).toBeHidden({ timeout: 10_000 });
   });
+
+  /**
+   * ④ 오른쪽 한 줄 — 속보 수신함을 열고 닫아도 지도 도크는 오른쪽 끝에 그대로 있다.
+   *
+   * 예전에는 수신함이 열리면 도크가 수신함 폭만큼 왼쪽(지구본 쪽)으로 밀렸다. 열고 닫을 때마다
+   * 도크가 화면을 가로질러 움직였고, 지구본 위에 창이 떠 있는 것처럼 보였다.
+   * 여기서는 **도크의 오른쪽 끝(x)이 변하지 않는지**와 **수신함과 세로로 겹치지 않는지**만 본다.
+   */
+  test("④ 오른쪽 한 줄 — 수신함을 열고 닫아도 도크는 제자리다", async ({ page }) => {
+    await enterGlobe(page);
+    await waitForInteractiveChrome(page);
+
+    const desk = page.locator("[data-live-flash-desk]");
+    const dock = page.locator("[data-right-dock]");
+    await expect(desk).toBeVisible({ timeout: 30_000 });
+    await expect(dock).toBeVisible({ timeout: 30_000 });
+
+    const viewport = page.viewportSize();
+    expect(viewport, "뷰포트 크기를 읽지 못했다").not.toBeNull();
+    /** 도크의 오른쪽 끝 — 오른쪽 끝 여백(0.75rem = 12px)만 남는다 */
+    const dockRight = async () => {
+      const box = await dock.boundingBox();
+      expect(box, "도크 상자가 없다").not.toBeNull();
+      return box!.x + box!.width;
+    };
+    const dockBox = async () => {
+      const box = await dock.boundingBox();
+      expect(box, "도크 상자가 없다").not.toBeNull();
+      return box!;
+    };
+
+    // 수신함이 열린 채로 시작한다 — 위는 수신함, 아래는 도크. 겹치지 않는다
+    await expect(desk).toHaveAttribute("data-desk-stacked", "1");
+    const openRight = await dockRight();
+    expect(Math.abs(openRight - (viewport!.width - 12))).toBeLessThanOrEqual(1);
+
+    const deskBox = await desk.boundingBox();
+    expect(deskBox, "수신함 상자가 없다").not.toBeNull();
+    const dockTopWhenOpen = (await dockBox()).y;
+    expect(
+      dockTopWhenOpen,
+      "수신함과 도크가 세로로 겹쳤다",
+    ).toBeGreaterThanOrEqual(deskBox!.y + deskBox!.height - 1);
+
+    // ① 닫기 — 도크는 위로 올라오고, 오른쪽 끝은 그대로다
+    await desk.getByRole("button", { name: /속보 데스크 닫기|Close the desk/i }).dispatchEvent("click");
+    await expect(desk).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator("[data-desk-inbox-toggle]")).toBeVisible({ timeout: 10_000 });
+    const closedRight = await dockRight();
+    expect(Math.abs(closedRight - openRight), "수신함을 닫을 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
+    expect((await dockBox()).y, "수신함을 닫았는데 도크가 위로 돌아오지 않았다").toBeLessThan(dockTopWhenOpen);
+
+    // ② 다시 열기 — 오른쪽 끝은 여전히 그대로다
+    await page.locator("[data-desk-inbox-toggle]").dispatchEvent("click");
+    await expect(desk).toBeVisible({ timeout: 10_000 });
+    await expect(desk).toHaveAttribute("data-desk-stacked", "1");
+    const reopenedRight = await dockRight();
+    expect(Math.abs(reopenedRight - openRight), "수신함을 다시 열 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
+  });
 });

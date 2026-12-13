@@ -25,17 +25,25 @@ export function BriefingSignupDialog({
   const ref = useDialog<HTMLDivElement>({ open, onClose });
   if (!open) return null;
 
+  /*
+   * 레이어는 toast(z 1000) — 속보 수신함(z 900)까지 포함해 화면 위의 모든 창을 덮는다.
+   * 신청 창이 열린 동안 뒤에 남은 창이 어두운 막 위로 튀어나오면 안 된다.
+   *
+   * items-start를 유지한다 — sm:items-center로 세로 가운데를 잡으면, 폼이 화면보다 길 때
+   * 넘친 위쪽(× 버튼·제목)이 스크롤 영역 밖으로 잘려 올라간다(2026-12-14 신고).
+   * 대신 안쪽 래퍼의 my-auto가 남는 공간을 먹어, 짧을 때는 가운데, 길 때는 위에서부터 보인다.
+   */
   return (
     <div
       ref={ref}
       tabIndex={-1}
-      className={`pointer-events-auto fixed inset-0 flex items-start justify-center overflow-y-auto bg-[#05080d]/80 px-3 py-6 outline-none sm:items-center ${zc("alert")}`}
+      className={`pointer-events-auto fixed inset-0 flex items-start justify-center overflow-y-auto bg-[#05080d]/80 px-3 py-6 outline-none ${zc("toast")}`}
       role="dialog"
       aria-modal="true"
       aria-label={en ? "Get the morning briefing by email" : "매일 아침 브리핑 메일 받기"}
       data-briefing-signup-dialog
     >
-      <div className="relative w-full max-w-[36rem]">
+      <div className="relative my-auto w-full max-w-[36rem]">
         <button
           type="button"
           onClick={onClose}

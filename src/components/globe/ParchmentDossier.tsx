@@ -162,6 +162,12 @@ export type ParchmentDossierProps = {
   onGoToLocation?: () => void;
   /** 머리말 오른쪽의 이전/다음 사건 */
   nav?: { index: number; total: number; onPrev: () => void; onNext: () => void } | null;
+  /**
+   * 「매일 아침 브리핑 메일로 받기」 — 지금 화면 위에서 신청 창을 연다.
+   * 없으면(독립 경로) 예전처럼 랜딩의 신청 자리(/landing#email-signup)로 보낸다.
+   * 사건 파일은 지구본 위에 떠 있으므로, 링크로 나가면 보던 자리를 잃는다.
+   */
+  onOpenBriefingSignup?: () => void;
 };
 
 function utcStamp(at: number | null | undefined, en = false): string {
@@ -579,6 +585,7 @@ export function ParchmentDossier({
   onMinimize,
   onGoToLocation,
   nav = null,
+  onOpenBriefingSignup,
 }: ParchmentDossierProps) {
   /** 판정 이름·설명·색은 한 곳(flashVerdict)만 따른다 */
   const lang: "ko" | "en" = en ? "en" : "ko";
@@ -1387,9 +1394,21 @@ export function ParchmentDossier({
         </div>
         {/* 보조 CTA — 사건 파일의 주인공은 근거다. 메일 신청은 각주처럼 한 줄만 둔다. */}
         <p className="mt-1.5 border-t pt-1.5" style={{ borderColor: RULE }}>
-          <a href="/landing#email-signup" className="text-micro underline decoration-1 underline-offset-2" style={{ color: MUTED }}>
-            {en ? "Get this daily briefing by email →" : "매일 아침 브리핑 메일로 받기 →"}
-          </a>
+          {onOpenBriefingSignup ? (
+            <button
+              type="button"
+              onClick={onOpenBriefingSignup}
+              className="text-micro underline decoration-1 underline-offset-2"
+              style={{ color: MUTED }}
+              data-dossier-briefing-signup
+            >
+              {en ? "Get this daily briefing by email →" : "매일 아침 브리핑 메일로 받기 →"}
+            </button>
+          ) : (
+            <a href="/landing#email-signup" className="text-micro underline decoration-1 underline-offset-2" style={{ color: MUTED }}>
+              {en ? "Get this daily briefing by email →" : "매일 아침 브리핑 메일로 받기 →"}
+            </a>
+          )}
         </p>
       </footer>
     </article>

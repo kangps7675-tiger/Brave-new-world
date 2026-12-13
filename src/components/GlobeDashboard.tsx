@@ -588,6 +588,19 @@ import { useStableGlobeLayers } from "@/components/globe/hooks/useStableGlobeLay
 import { useStrategicPathLayers } from "@/components/globe/hooks/useStrategicPathLayers";
 import { useDisputeZoneLayers } from "@/components/globe/hooks/useDisputeZoneLayers";
 import { useBlocPolygonLayers } from "@/components/globe/hooks/useBlocPolygonLayers";
+import {
+  RIGHT_RAIL_BOTTOM,
+  RIGHT_RAIL_INSET,
+  inboxStackBox,
+  rightRailTop,
+  rightRailTopWhenStacked,
+} from "@/lib/rightRailLayout";
+import {
+  showDeskInbox,
+  showDeskInboxToggle,
+  stackInboxOverDock,
+  type DeskInboxChromeState,
+} from "@/lib/deskInboxVisibility";
 
 export type { GlobeDashboardProps } from "@/components/globe/types";
 
@@ -602,16 +615,6 @@ const DAILY_RANK_PANEL_KEY = "cv-daily-rank-panel-open";
  * 콜아웃 위에 머무는 동안에는 타이머를 멈춘다.
  */
 const HOVER_CALLOUT_CLOSE_MS = 1200;
-
-/**
- * 우측 도크(위치 추적·도크)가 시작하는 높이.
- * 상단 바(검색·시계)의 실제 높이와 우상단 지표 칩이 재어 둔 하단 중 더 낮은 쪽 아래에서 시작한다.
- * 예전엔 `--mode-index-chip-bottom`만 봐서, 칩이 숨겨져 0px이 되면 시계 위로 올라탔다(2026-12-08).
- * 좌은 화면(compact)에서는 우상단 미니 버튼 줄(알림·신뢰도·출처)도 비켜 줘야 한다.
- */
-const CHROME_DOCK_TOP = (compact: boolean) =>
-  `calc(max(var(--hover-nav-base-height, 0px), var(--mode-index-chip-bottom, 0px), ${compact ? "13rem" : "3.25rem"}) + 0.5rem)`;
-
 
 export function GlobeDashboard({
   viinaMeta = null,
@@ -2632,6 +2635,25 @@ export function GlobeDashboard({
     (frontParchmentIndex != null
       ? (frontNewsItems.filter((x) => x.liveua)[frontParchmentIndex]?.id ?? null)
       : null);
+
+  /**
+   * 속보 수신함을 언제 세우고 어디에 앉히는가 — 판단은 lib/deskInboxVisibility에 모아 두었다.
+   *  - 로딩(부팅 막·자료 받는 중)이 끝나기 전에는 세우지 않는다. 수신함은 게이트보다 위(z 900)라
+   *    로딩 화면(z 700)을 덮는다 — /leadership·/korea에서 돌아올 때 검은 화면 위에 속보가 먼저 떴다.
+   *  - 데스크톱에서 수신함만 열렸을 때는 오른쪽 한 줄 위쪽, 도크는 그 아래.
+   */
+  const deskChromeState: DeskInboxChromeState = {
+    isPhoneUi,
+    globeReady,
+    isLoading,
+    introCurtainActive,
+    landingCurtainActive,
+    deskInboxOpen,
+    deskOpenId,
+  };
+  const deskInboxShown = showDeskInbox(deskChromeState);
+  const deskInboxToggleShown = showDeskInboxToggle(deskChromeState);
+  const deskInboxStacked = stackInboxOverDock(deskChromeState);
 
   /**
    * 「전체 지구본 보기」 단추를 띄울지 — 닫을 때 줌인 상태였다는 표시에 지금 상태를 겹쳐 본다.
@@ -7028,13 +7050,15 @@ export function GlobeDashboard({
         ) : null}
 
         {/*
-          우측 지도 컨트롤 — 수신함·사건 파일이 열려도 제자리에 둔다. 속보창이 이 위(z 900)에 깔릴 뿐이다.
-          (예전엔 수신함 폭만큼 왼쪽으로 밀리고 사건 파일에서는 화면 밖으로 빠져서, 열 때마다 도크가 움직여 어색했다)
+          우측 지도 컨트롤 — 오른쪽 끝(right)은 수신함이 열려도 닫혀도 같다.
+          수신함이 열리면 이 기둥은 왼쪽으로 밀리지 않고 위아래로만 나뉜다: 위쪽은 수신함,
+          아래쪽이 이 기둥(위치 추적 + 도크). 예전에는 수신함 폭만큼 왼쪽으로 밀려
+          열고 닫을 때마다 지구본 쪽으로 툭 튀어나왔다(2026-12-14 고침).
           위쪽은 상단 바(검색·시계) 아래에서 시작한다 — 예전엔 --mode-index-chip-bottom이 0일 때
           0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
         */}
         <div
-          className={`pointer-events-none fixed transition-[right] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && deskOpenId != null ? "[&_*]:!pointer-events-none" : ""}`}
+          className={`pointer-events-none fixed transition-[right,top] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && deskOpenId != null ? "[&_*]:!pointer-events-none" : ""}`}
           aria-hidden={!isPhoneUi && deskOpenId != null ? true : undefined}
           style={
             isPhoneUi
@@ -7043,16 +7067,14 @@ export function GlobeDashboard({
                   maxHeight: "calc(100dvh - 5rem)",
                 }
               : {
-                  top: CHROME_DOCK_TOP(isCompactUi),
-                  bottom: "0.75rem",
-                  // 「실시간 속보」 수신함이 열려 있으면 그 왼쪽으로 비켜선다 —
-                  // 예전에는 이 기둥이 수신함(z 900) 아래에 깔려 도크가 통째로 가려졌다.
-                  right: !landingCurtainActive && deskInboxOpen && deskOpenId == null ? "calc(23rem + 1.25rem)" : "0.75rem",
+                  top: deskInboxStacked ? rightRailTopWhenStacked(isCompactUi) : rightRailTop(isCompactUi),
+                  bottom: RIGHT_RAIL_BOTTOM,
+                  right: RIGHT_RAIL_INSET,
                 }
           }
         >
           {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다 */}
-          {!landingCurtainActive && !(deskInboxOpen && deskOpenId == null) ? (
+          {deskInboxToggleShown ? (
             <DeskInboxToggle
               lang={labelLanguage}
               total={deskItems.length}
@@ -7348,18 +7370,11 @@ export function GlobeDashboard({
             })()
           : null}
 
-        {/* 웹 뉴스레터 신청 창 — 상단 바·속보 데스크의 같은 문이 여기를 연다 */}
-        {briefingSignupOpen ? (
-          <BriefingSignupDialog
-            open
-            en={labelLanguage === "en"}
-            onClose={() => setBriefingSignupOpen(false)}
-          />
-        ) : null}
-
-        {!landingCurtainActive && (deskOpenId != null || deskInboxOpen) ? (
+        {deskInboxShown ? (
           <LiveFlashDesk
             collapseOnAction={isPhoneUi}
+            stackAboveDock={deskInboxStacked}
+            stackBox={deskInboxStacked ? inboxStackBox(isCompactUi) : undefined}
             newsPool={deskNewsPool}
             loading={deskFeedLoading}
             onOpenBriefingSignup={() => setBriefingSignupOpen(true)}
@@ -7397,6 +7412,16 @@ export function GlobeDashboard({
             posts={telegramAlerts}
             front={liveuaControlGeoJson}
             onGoToLocation={goToLocationFromDossier}
+          />
+        ) : null}
+
+        {/* 웹 뉴스레터 신청 창 — 상단 바·속보 데스크·사건 파일의 같은 문이 여기를 연다.
+            창 자체가 toast(z 1000)라 수신함(z 900)까지 덮는다. 순서도 수신함 뒤에 두어 겹쳐도 안전하게. */}
+        {briefingSignupOpen ? (
+          <BriefingSignupDialog
+            open
+            en={labelLanguage === "en"}
+            onClose={() => setBriefingSignupOpen(false)}
           />
         ) : null}
 
