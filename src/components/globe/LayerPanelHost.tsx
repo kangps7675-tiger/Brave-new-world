@@ -305,7 +305,6 @@ export function LayerPanelHost({
             event.stopPropagation();
             onClose();
           }}
-          aria-label={t("close", labelLanguage)}
           data-ui-dismiss
           className="rounded-lg border border-sky-200/15 px-2 py-1 text-xs text-sky-100/50 hover:text-sky-50"
         >
