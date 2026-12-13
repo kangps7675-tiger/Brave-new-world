@@ -80,6 +80,12 @@ describe("첫 화면 Compact 장면", () => {
     expect(chrome.showGdeltWar).toBe(false);
   });
 
+  it("해운 위험 첫 화면은 항행경보와 군사훈련 통제구역을 같이 켠다", () => {
+    const prefs = buildDomainOverviewPrefs("conflict", { maritime: true });
+    expect(prefs.showNavareaWarnings).toBe(true);
+    expect(prefs.showMilitaryWarningZones).toBe(true);
+  });
+
   it("지경학 크롬이 우크라 점령·전선·NEPTUN을 강제 OFF 하고 진영·항구·항로·초크를 켠다", () => {
     const saved = {
       ...DEFAULT_LAYER_PREFS,
