@@ -115,6 +115,10 @@ export type NavalActivityItem = {
   titleEn: string;
   /** 원문에서 확인된 근거 문장 (없으면 null) */
   evidenceQuote: string | null;
+  /** 근거 문장의 한국어 번역 — 원문(evidenceQuote)은 그대로 두고 화면이 번역을 따로 보여 준다 */
+  quoteKo?: string | null;
+  /** 근거 문장의 영어 번역 */
+  quoteEn?: string | null;
   /** 항행경보 원문(영어 그대로). 보도 항목은 요약을 쓴다 */
   originalText: string | null;
   /** 국가를 못 붙였을 때만 채운다 — "NAVAREA IV · WESTERN NORTH ATLANTIC" */

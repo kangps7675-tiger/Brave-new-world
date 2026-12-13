@@ -5,6 +5,7 @@ import { gdeltPoints, militaryExercises, navareaFeatures, officialDocFeed } from
 import { US_CARRIERS_SEED } from "@/data/usCarriers";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { apiStubResponse } from "@/lib/apiStub";
+import { localizeNavalTitles, localizeQuoteSummaries } from "@/lib/activityLocalization";
 import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 import {
   buildNavalActivity,
@@ -404,6 +405,13 @@ export async function GET(request: Request) {
   const counts = countNavalItems(result.items);
   const filtered = filterNavalItems(result.items, { ocean, country }).slice(0, limit);
 
+  // 화면에 나갈 제목만 화면 언어로 맞춘다 — 중국어·러시아어·우크라이나어 원문이 그대로 보이던 자리.
+  // 시간 예산(3초)을 넘긴 제목은 원문 그대로 두고 다음 요청에서 채운다.
+  const titleLocalization = await localizeNavalTitles(filtered, lang);
+  // 보도·훈련·공식 발표의 요약(근거 인용)도 외국어다. 원문은 남기고 번역을 따로 붙인다.
+  // 제목 번역이 끝난 뒤 남은 시간에만 돌므로, 목록이 길면 다음 요청으로 밀린다.
+  const quoteLocalization = await localizeQuoteSummaries(filtered, lang);
+
   const digestKept = result.items.filter(
     (item) =>
       item.sourceType === "naval-news" ||
@@ -432,6 +440,9 @@ export async function GET(request: Request) {
       sources: result.sources,
       dataAsOf: result.dataAsOf,
       fetchedAt: new Date().toISOString(),
+      /** 제목을 몇 건 옮겼고 몇 건을 다음 요청으로 미뤘는지 — 화면에 원문이 남은 이유를 숨기지 않는다 */
+      titleLocalization,
+      quoteLocalization,
       note: navalActivityNote(lang),
     },
     { headers: publicCacheHeaders(CDN_CACHE.navalActivity) },

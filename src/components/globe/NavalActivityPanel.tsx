@@ -371,6 +371,14 @@ export function NavalActivityPanel({
                           </blockquote>
                         ) : null}
 
+                        {/* 원문 인용 밑에 번역을 따로 붙인다 — 인용을 번역문으로 갈아치우지 않는다 */}
+                        {item.evidenceQuote && (en ? item.quoteEn : item.quoteKo) ? (
+                          <p className="mt-1 pl-2 font-parchment text-micro leading-relaxed text-[#141310]/65">
+                            <span className="font-sans text-[#141310]/45">{en ? "Translation" : "번역"}</span>{" · "}
+                            {en ? item.quoteEn : item.quoteKo}
+                          </p>
+                        ) : null}
+
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           {item.lat != null && item.lng != null && onGoToLocation ? (
                             <button
