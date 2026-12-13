@@ -146,6 +146,8 @@ type Props = {
    * 자리(위·아래·폭)는 lib/rightRailLayout이 정한다. 없으면 예전처럼 화면 오른쪽을 세로로 다 쓴다.
    */
   stackAboveDock?: boolean;
+  /** 기사 좌표를 누르면 — 사건 파일은 열지 않고 지구본만 그 자리로 날아간다 */
+  onFlyToCoords?: (lat: number, lng: number) => void;
   /** stackAboveDock일 때 창이 앉는 자리 — inboxStackBox()가 만든 값 */
   stackBox?: InboxStackBox;
 };
@@ -183,6 +185,7 @@ export function LiveFlashDesk({
   loading = false,
   onOpenBriefingSignup,
   stackAboveDock = false,
+  onFlyToCoords,
   stackBox,
 }: Props) {
   const en = lang === "en";
@@ -712,17 +715,6 @@ export function LiveFlashDesk({
                             <span className="line-clamp-2">{summary}</span>
                           </span>
                         ) : null}
-                        {/* 좌표 — 기사에 위치가 있을 때만. 사건 파일 머리말과 같은 표기(소수 둘째 자리, N/S·E/W) */}
-                        {hasStackLocation(it) ? (
-                          <span
-                            className="mt-1 block font-mono text-micro tabular-nums leading-none"
-                            style={{ color: FAINT }}
-                            data-flash-coords
-                          >
-                            <span className="sr-only">{en ? "Coordinates " : "좌표 "}</span>
-                            {coordLabel(it.lat, it.lng)}
-                          </span>
-                        ) : null}
                         {/* 교차검증 결론 딱지 — 열기 전에 1~2개만, 근거는 사건 파일 안에 있다 */}
                         {intel || crossBadges.length > 0 ? (
                           <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-intel-row>
@@ -766,6 +758,31 @@ export function LiveFlashDesk({
                         </div>
                       ) : null}
                       </div>
+                      {/* 좌표 — 기사에 위치가 있을 때만. 사건 파일 머리말과 같은 표기(소수 둘째 자리, N/S·E/W).
+                          누르면 사건 파일은 열지 않고 지구본만 그 자리로 날아간다(카드 본문은 날아간 뒤 사건 파일을 연다). */}
+                      {hasStackLocation(it) ? (
+                        <div className="pb-2 pl-3.5 pr-1.5" data-flash-coords>
+                          {onFlyToCoords ? (
+                            <button
+                              type="button"
+                              onClick={() => onFlyToCoords(it.lat, it.lng)}
+                              className="font-mono text-micro tabular-nums leading-none underline-offset-2 transition-colors hover:underline"
+                              style={{ color: MUTED }}
+                              title={en ? "Fly the globe here" : "지구본을 이 위치로 이동"}
+                              aria-label={`${en ? "Fly to" : "지구본 이동:"} ${coordLabel(it.lat, it.lng)}`}
+                              data-flash-coords-fly
+                            >
+                              <span aria-hidden>⌖ </span>
+                              {coordLabel(it.lat, it.lng)}
+                            </button>
+                          ) : (
+                            <span className="font-mono text-micro tabular-nums leading-none" style={{ color: FAINT }}>
+                              <span className="sr-only">{en ? "Coordinates " : "좌표 "}</span>
+                              {coordLabel(it.lat, it.lng)}
+                            </span>
+                          )}
+                        </div>
+                      ) : null}
                       {leaderHits.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
                           <span className="font-mono text-micro leading-none" style={{ color: FAINT }}>

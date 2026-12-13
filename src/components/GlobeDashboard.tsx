@@ -7379,6 +7379,7 @@ export function GlobeDashboard({
           <LiveFlashDesk
             collapseOnAction={isPhoneUi}
             stackAboveDock={deskInboxStacked}
+            onFlyToCoords={(lat, lng) => unifiedFlyTo(lat, lng, 0.5)}
             stackBox={deskInboxStacked ? inboxStackBox(isCompactUi) : undefined}
             newsPool={deskNewsPool}
             loading={deskFeedLoading}
