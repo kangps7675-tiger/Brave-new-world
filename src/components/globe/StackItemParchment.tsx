@@ -10,6 +10,8 @@ import { liveuaEventOriginNote, liveuaEventSourceLabel } from "@/lib/liveuamap/s
 import { provenanceLines } from "@/lib/provenance";
 import { stackSourceName, type StackItem } from "@/lib/incidentStack/build";
 import { Z, zc } from "@/lib/uiStack";
+import { PolymarketCaseMatch } from "@/components/globe/polymarket/PolymarketCaseMatch";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
 
 type Props = {
   lang: LabelLanguage;
@@ -20,6 +22,8 @@ type Props = {
   /** 일반 지도에서 그 위치로 */
   onGoToLocation: (item: StackItem) => void;
   /** 위성(세슘)으로 보기 */
+  /** 이 사건과 맞는 예측 마켓을 도크에서 열기 */
+  onOpenPolymarket?: (market: PolymarketMarket) => void;
 };
 
 const SOURCE_LABEL: Record<StackItem["source"], { ko: string; en: string }> = {
@@ -39,6 +43,7 @@ export function StackItemParchment({
   onIndexChange,
   onDismiss,
   onGoToLocation,
+  onOpenPolymarket,
 }: Props) {
   const item = items[index];
   const en = lang === "en";
@@ -145,6 +150,7 @@ export function StackItemParchment({
         ) : null}
         {note ? <p className="text-micro text-[#5c4020]/75">{note}</p> : null}
       </section>
+      <PolymarketCaseMatch lang={lang} text={`${title} ${body}`} onOpen={onOpenPolymarket} />
     </div>
   );
 
