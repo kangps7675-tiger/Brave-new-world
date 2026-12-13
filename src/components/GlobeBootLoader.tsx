@@ -18,6 +18,7 @@ import {
   markGlobeVisited,
   type LandingCurtainDecision,
 } from "@/lib/landingCurtainPolicy";
+import { isLandingCurtainLifted } from "@/lib/landingCurtainEntry";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UnsupportedBrowserNotice } from "@/components/UnsupportedBrowserNotice";
 import { detectWebglSupport, type WebglSupport } from "@/lib/webglSupport";
@@ -346,7 +347,7 @@ export function GlobeBootLoader({
       {showLoadingOverlay && curtainMode == null ? (
         <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 700, background: "#06070a" }} />
       ) : null}
-      {showLoadingOverlay && curtainMode === true ? (
+      {showLoadingOverlay && curtainMode === true && !isLandingCurtainLifted() ? (
         <LandingCurtain
           progress={displayProgress}
           ready={globeBootDone}
