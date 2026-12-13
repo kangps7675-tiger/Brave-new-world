@@ -17,6 +17,7 @@ import { japanMofaDetailDate } from "../../../src/lib/officialDocs/listPages";
 import { translateDoc, type Translator } from "../../../src/lib/officialDocs/translate";
 import { translateWithProviders } from "../../../src/lib/translateProviders";
 import { rareTagsOf } from "../../../src/lib/news/eventScenarios";
+import { normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "../../../src/lib/militaryTerms";
 import { canFetchArticle } from "../../../src/lib/news/robotsTxt";
 import puppeteer from "@cloudflare/puppeteer";
 import { isShownKind } from "../../../src/lib/officialDocs/newDocs";
@@ -149,7 +150,12 @@ async function translatePending(db: D1Database, vars: Record<string, string | un
   } catch {
     return 0; // 0044가 아직 적용되지 않음
   }
-  const tr: Translator = async (text, target) => (await translateWithProviders(text, target, { env: vars, userAgent: TRANSLATE_UA }))?.text ?? null;
+  const tr: Translator = async (text, target) => {
+    // 우크라이나어 약어(БпЛА·КАБ)를 번역 전에 풀어 쓰고, 번역 뒤 남은 약어는 한국어 용어로 바꾼다
+    const source = target === "ko" ? normalizeSourceMilitaryTerms(text) : text;
+    const out = (await translateWithProviders(source, target, { env: vars, userAgent: TRANSLATE_UA }))?.text ?? null;
+    return out && target === "ko" ? normalizeKoMilitaryTerms(out) : out;
+  };
   let done = 0;
   let consecutiveFails = 0;
   for (const row of rows) {

@@ -407,3 +407,60 @@ describe("본문 읽기", () => {
     expect(text).toContain("포격");
   });
 });
+
+/* ── 우크라이나 공군·총참모부 텔레그램 실글 ──────────────────── */
+
+/**
+ * @kpszsu·@suspilnenews·@uniannet·@ukrpravda_news의 실제 글(2026-12-12 수집분).
+ * 이 글들은 한국어·영어가 아니라 우크라이나어 약어(БпЛА, КАБ)로만 알린다.
+ * 판정기가 이 약어를 못 읽어 "계단을 가를 표현이 없다"며 외교·수사로 떨어뜨린 것이 문제였다.
+ */
+describe("우크라이나어 공습 경보 — 외교·수사로 떨어지지 않는다", () => {
+  const cases: Array<[string, string]> = [
+    ["@kpszsu", "🏍 Реактивні БпЛА в напрямку Чорноморська та Лиманки/Одеси."],
+    ["@kpszsu", "🏍 Реактивний БпЛА на сході Хмельниччини, курс на Хмельницький."],
+    ["@kpszsu", "🚀КАБи на Донеччину та Запорізьку область."],
+    ["@suspilnenews", "Російський БпЛА влучив у приватний будинок у Полтаві. На місці виникла пожежа."],
+    ["@suspilnenews", "На Івано-Франківщині пролунав вибух, повідомляють кореспонденти Суспільного."],
+    ["@ukrpravda_news", "Повітряні сили ЗСУ вранці зафіксували зліт чотирьох російських бомбардувальників Ту-22М3 та попередили про загрозу застосування ракет Х-22/32."],
+    ["@uniannet", "Удар беспилотника по логистическим объектам врага в 112 км от линии боевого столкновения показал Сергей Бескрестнов."],
+  ];
+
+  it.each(cases)("%s: %s", (_channel, text) => {
+    const a = assess(text);
+    expect(a.tier).toBe("local");
+    expect(a.level).toBeGreaterThanOrEqual(2);
+    expect(a.basis.ko).not.toContain("계단을 가를 표현이 없어");
+  });
+
+  it("판정 근거에 우크라이나어 약어를 그대로 인용하지 않는다", () => {
+    const a = assess("🏍 Реактивні БпЛА в напрямку Чорноморська");
+    expect(a.basis.ko).toContain("무인기");
+    expect(a.basis.ko).not.toMatch(/БпЛА|BpLA/);
+    expect(a.basis.en).toContain("UAV");
+  });
+
+  it("러시아어 풀말도 한국어로 인용한다", () => {
+    const a = assess("Удар беспилотника по логистическим объектам врага в 112 км от линии боевого столкновения");
+    expect(a.tier).toBe("local");
+    expect(a.basis.ko).not.toMatch(/беспилотник|Удар/);
+    expect(a.basis.ko).toContain("무인기");
+  });
+
+  it("유도폭탄은 유도폭탄으로 인용한다", () => {
+    const a = assess("🚀КАБи на Донеччину та Запорізьку область.");
+    expect(a.basis.ko).toContain("유도폭탄");
+    expect(a.basis.ko).not.toContain("КАБ");
+  });
+
+  it("영어·한국어로 된 제트 무인기 경보도 국지 교전", () => {
+    expect(assess("Jet-powered UAV heading toward Odesa").tier).toBe("local");
+    expect(assess("제트 UAV가 오데사로 접근 중").tier).toBe("local");
+    expect(assess("샤헤드가 오데사로 향한다").tier).toBe("local");
+  });
+
+  it("말로만 한 위협은 여전히 1단계", () => {
+    expect(assess("Russia warns of drone attacks on Ukrainian cities").tier).toBe("diplomatic");
+    expect(assess("우크라이나, 동맹과 드론 지원 논의").tier).toBe("diplomatic");
+  });
+});

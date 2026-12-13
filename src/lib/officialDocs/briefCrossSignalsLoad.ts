@@ -26,6 +26,7 @@ import {
   type CrossSignalSeed,
 } from "@/lib/officialDocs/briefCrossSignals";
 import type { DocBriefInput } from "@/lib/officialDocs/docBrief";
+import { isPublishableStoredDoc } from "@/lib/officialDocs/federalRegister";
 
 const DB_TIMEOUT_MS = 2500;
 const FEED_TIMEOUT_MS = 2500;
@@ -245,10 +246,20 @@ async function loadOfficialDocs(input: DocBriefInput): Promise<CrossAxisInput> {
       null,
     );
     if (!rows) return { id: "factsheet", looked: false, scanned: 0, signals: [], error: "db-timeout" };
+    /**
+     * 발행일이 아직 오지 않은 문서(연방관보 사전 공개분)와, 규칙을 고치기 전에 적재된 관보 잡음 행은
+     * 메일의 교차 근거로도 쓰지 않는다. 화면(`/api/official-docs`)과 같은 기준을 쓴다.
+     */
+    const todayKst = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+    const usable = rows.filter(
+      (row) =>
+        (!row.publishedAt || row.publishedAt <= todayKst) &&
+        isPublishableStoredDoc({ url: row.url, title: row.title, summary: row.summary }),
+    );
     // 이 문서 자신은 빼고, 팩트시트·관보처럼 참고 자료가 되는 갈래만 본다
     const kinds = new Set(["factsheet", "gazette", "treaty", "joint-statement"]);
     const signals: CrossSignalSeed[] = [];
-    for (const row of rows) {
+    for (const row of usable) {
       if (row.id === input.sourceId) continue;
       if (!kinds.has(row.kind)) continue;
       signals.push({
@@ -260,7 +271,7 @@ async function loadOfficialDocs(input: DocBriefInput): Promise<CrossAxisInput> {
         url: row.url,
       });
     }
-    return { id: "factsheet", looked: true, scanned: rows.length, signals: cap(signals) };
+    return { id: "factsheet", looked: true, scanned: usable.length, signals: cap(signals) };
   } catch (error) {
     return { id: "factsheet", looked: false, scanned: 0, signals: [], error: briefError(error) };
   }

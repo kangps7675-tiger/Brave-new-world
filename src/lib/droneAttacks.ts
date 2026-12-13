@@ -17,7 +17,12 @@ export type DroneNight = {
   /** 우크라이나 공식 발표 — 없으면 null */
   launched: number | null;
   shotDown: number | null;
-  /** 사이트 집계 */
+  /**
+   * 사이트가 추적한 표적 묶음 수(`total_objects`). **탄 수 합계가 아니다** —
+   * mapa.ua API 문서가 `/objects`의 `raw_count`를 "단위 확장 전 고유 그룹 수"라고 밝히고,
+   * 실제 응답에서도 드론 619 + 미사일 32 + 유도폭탄 70인 밤의 값이 520이었다.
+   * 사람에게 보여 주는 합계로 쓰지 않는다(유형별 total_drones·total_missiles·total_bombs를 쓴다).
+   */
   totalObjects: number | null;
   drones: number | null;
   missiles: number | null;

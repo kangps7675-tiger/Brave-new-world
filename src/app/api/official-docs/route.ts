@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { officialDocFeed, officialDocPoll } from "@/db/schema";
@@ -9,6 +9,7 @@ import { fileDisplayAllowed, isRenderedFileType } from "@/lib/officialDocs/captu
 import { CURATED_DOC_FEED } from "@/lib/officialDocs/curatedDocs";
 import { DEFAULT_DOC_ROWS, MAX_DOC_DAYS, MAX_DOC_ROWS, STANDING_DOC_KIND_LIST } from "@/lib/officialDocs/docWindows";
 import { serverDocTranslator, translateTitlesOnRead } from "@/lib/officialDocs/translateOnRead";
+import { isPublishableStoredDoc } from "@/lib/officialDocs/federalRegister";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,6 +65,12 @@ export async function GET(request: Request) {
   const kinds = kindsParam(url.searchParams.get("kinds")) ?? (standing ? [...STANDING_DOC_KIND_LIST] : null);
   const maxRows = Math.min(MAX_DOC_ROWS, Math.max(1, Number(url.searchParams.get("limit")) || DEFAULT_DOC_ROWS));
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  /**
+   * 발행일이 아직 오지 않은 문서는 내보내지 않는다. 연방관보는 다음 호를 발행 전날 오후(미국 동부)에 먼저 싣기 때문에
+   * 한국 시각으로 오늘인데 12-14자 문서가 목록 맨 위에 `NEW 12-14`로 앉는 일이 생긴다. 날짜가 오면 그때 보인다.
+   * 날짜가 없는 문서(발행일 미상)는 이 상한에서 빼지 않는다.
+   */
+  const todayKst = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
   if (isApiStubMode()) return NextResponse.json({ docs: [], stub: true });
 
@@ -97,6 +104,8 @@ export async function GET(request: Request) {
     const db = await getDb();
     // 서 있는 규범(standing=1)은 나이로 자르지 않는다 — 몇십 년 전 조약도 오늘 사건의 배경이다
     const filters = standing ? [] : [gte(officialDocFeed.publishedAt, since)];
+    const notFuture = or(isNull(officialDocFeed.publishedAt), lte(officialDocFeed.publishedAt, todayKst));
+    if (notFuture) filters.push(notFuture);
     if (issuer) filters.push(eq(officialDocFeed.issuerId, issuer));
     if (kinds) filters.push(inArray(officialDocFeed.kind, kinds));
     const where = filters.length > 0 ? and(...filters) : undefined;
@@ -136,6 +145,15 @@ export async function GET(request: Request) {
         String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? "")),
       );
     }
+    /**
+     * 규칙을 고치기 전에 적재된 관보 잡음 행(DFARS 정보수집·직무 승계·안전수역 등)은 DB에 남아 있다.
+     * 같은 판정을 읽는 쪽에서도 걸어 두어야 화면·메일 어디에도 올라오지 않는다. 손으로 고른 문서(feed=curated)는 건드리지 않는다.
+     */
+    rows = rows.filter(
+      (r) =>
+        String(r.feed ?? "") === CURATED_DOC_FEED ||
+        isPublishableStoredDoc({ url: String(r.url ?? ""), title: String(r.title ?? ""), summary: String(r.summary ?? "") }),
+    );
     /**
      * 아직 제목 번역이 없는 문서(워커가 손대기 전 새 문서, 또는 gtx가 막혀 비어 있던 문서)는
      * 제목만 그 자리에서 채운다. 워커가 요약까지 채우는 본 경로이고, 이건 화면이 영어 제목으로 남지 않게 하는

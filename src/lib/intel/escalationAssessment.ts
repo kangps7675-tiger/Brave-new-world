@@ -275,7 +275,7 @@ const DRILL_ONLY = /(훈련|연습|\bdrill\b|\bexercise\b)/i;
 
 /** 공격 행위 — 인프라와 함께 오면 인프라·항로, 아니면 국지 교전 */
 const ATTACK_EVENT =
-  /(공격|타격|폭격|포격|공습|피격|발사|교전|충돌|전투|격추|요격|나포|억류|봉쇄|차단|마비|정전|두절|단절|폭발|습격|침투|사상자|사망자|부상자)|\b(airstrikes?|strikes?|shelling|clash(?:es)?|offensive|assault|raid|explosion|casualt)/i;
+  /(공격|타격|폭격|포격|공습|피격|발사|교전|충돌|전투|격추|요격|나포|억류|봉쇄|차단|마비|정전|두절|단절|폭발|습격|침투|사상자|사망자|부상자)|вибух[а-яіїєґ]*|\b(airstrikes?|strikes?|shelling|clash(?:es)?|offensive|assault|raid|explosion|casualt)/i;
 
 /** 분석·전망 글의 표지 — 본문에서 계단을 올릴 때는 이 글이 아닐 때만 본다 */
 const ANALYSIS_CONTEXT =
@@ -283,6 +283,55 @@ const ANALYSIS_CONTEXT =
 
 const WEAPON_EVENT =
   /(미사일|드론|로켓)[^.!?]{0,12}(발사|공격|요격|격추|투하|폭발)|\b(missiles?|drones?|rockets?)\b[^.!?]{0,16}\b(launch|attack|intercept|fire|hit)/i;
+
+/**
+ * 공중 위협 물체. 우크라이나 공군·총참모부 텔레그램은 "Реактивні БпЛА в напрямку…", "КАБи на Донеччину…"처럼
+ * 한국어·영어가 아닌 약어로만 알린다. 이 낱말이 없으면 판정이 null로 떨어져 "계단을 가를 표현이 없다"며
+ * 외교·수사(1단계)에 앉았다 — 실제로는 드론·유도폭탄이 날아오는 경보다. 우크라이나어·러시아어 변화형을 함께 읽는다.
+ */
+const AIR_THREAT_WEAPON =
+  /\b(uavs?|drones?|shaheds?|gerans?|geran-\d+|loitering munitions?|jet[- ]powered (?:uavs?|drones?)|cruise missiles?|ballistic missiles?|missiles?|rockets?|guided bombs?|glide bombs?|kabs?)\b|БпЛА|БПЛА|BpLA|дрон\w*|безпілотн\w*|беспилотн\w*|шахед\w*|герань|ракет[а-яіїєґ]*|крилат[а-яіїєґ]*|баліст[а-яіїєґ]*|КАБ[а-яіїєґ]*|авіабомб[а-яіїєґ]*|무인기|드론|샤헤드|게란|미사일|탄도\s*미사일|순항\s*미사일|유도\s*폭탄|활공\s*폭탄|공습/i;
+
+/** 그 물체가 실제로 움직이거나 맞았다는 표지 — 무기 이름만 스쳐 간 정치 논평과 가른다 */
+const AIR_THREAT_MOTION =
+  /(курс|напрям|руха|загроз|тривог|наближ|пуск|запуск|удар|вибух|пожеж|пошкодж|руйнуван|збит|перехоп|влучив|атакував|атак)|\b(heading|course|toward|towards|approach|incoming|over|above|launch|fired|struck|hit|impact|attack|intercept|shot down|air[- ]?raid|siren|alert)\b|(경보|접근|진입|비행|향해|향하|향한|발사|타격|피격|폭발|격추|요격|공습|공격)|(?:^|\s)(?:на|в|у|до|над)\s+[А-ЯІЇЄҐ]/iu;
+
+/**
+ * 경고문("warns of drone attacks")과 실제 경보를 가르는 표지 — 발사·명중·요격·경보·항로 진입.
+ * 위협을 말로만 한 글은 말 단계(diplomatic)에 남긴다.
+ */
+const AIR_THREAT_HARD =
+  /(курс|напрям|руха|тривог|наближ|пуск|запуск|удар|вибух|збит|перехоп|влучив)|\b(heading|course|toward|towards|incoming|launch|fired|struck|hit|impact|intercept|shot down|air[- ]?raid|siren|alert)\b|(경보|접근|진입|비행|향해|향하|향한|발사|타격|피격|폭발|격추|요격|공습)/i;
+
+function hasAirThreat(text: string): boolean {
+  return AIR_THREAT_WEAPON.test(text) && AIR_THREAT_MOTION.test(text);
+}
+
+/**
+ * 판정 근거로 인용하는 무기 이름 — 우크라이나어 약어가 한국어 화면에 그대로 남지 않게 옮긴다.
+ * (`БпЛА`·`BpLA`는 번역기가 그대로 두는 일이 잦다)
+ */
+const TERM_LABELS: ReadonlyArray<readonly [RegExp, string, string]> = [
+  [/БпЛА|БПЛА|BpLA|\bUAV/i, "무인기", "UAV"],
+  [/беспилотн|безпілотн|дрон|\bdrone/i, "무인기", "drone"],
+  [/КАБ|KAB/i, "유도폭탄", "guided bomb"],
+  [/ракет/i, "미사일", "missile"],
+  [/шахед|shahed/i, "샤헤드", "Shahed"],
+  [/герань|geran(?!-?\d)/i, "게란", "Geran"],
+  [/вибух/i, "폭발", "explosion"],
+  [/удар/i, "타격", "strike"],
+  [/атак/i, "공격", "attack"],
+  [/загроз/i, "위협", "threat"],
+  [/тривог/i, "공습 경보", "air-raid alert"],
+  [/курс/i, "방향", "course"],
+  [/напрям/i, "방향", "direction"],
+];
+
+function termLabel(term: string, lang: "ko" | "en"): string {
+  const t = term.trim();
+  for (const [re, ko, en] of TERM_LABELS) if (re.test(t)) return lang === "ko" ? ko : en;
+  return t;
+}
 
 type TierRead = { tier: EscalationTier; matched: string };
 
@@ -306,6 +355,12 @@ function readTier(text: string): TierRead | null {
   }
   const attack = ATTACK_EVENT.exec(text)?.[0]?.trim() ?? null;
   if (attack) return { tier: "local", matched: attack };
+  // 드론·미사일·유도폭탄이 날아오거나 맞았다는 경보 — 실제 무력이 오간 현장의 소식이다.
+  // "경고한다"는 말뿐인 글("warns of drone attacks")은 AIR_THREAT_HARD가 없으므로 아래 말 단계로 남는다.
+  const airWeapon = AIR_THREAT_WEAPON.exec(text)?.[0]?.trim() ?? null;
+  if (airWeapon && AIR_THREAT_MOTION.test(text) && (!wordsOnly || AIR_THREAT_HARD.test(text))) {
+    return { tier: "local", matched: airWeapon };
+  }
   if (wordsOnly) return { tier: "diplomatic", matched: wordsOnly };
   return null;
 }
@@ -314,7 +369,7 @@ function readTier(text: string): TierRead | null {
 function readTierFromBody(body: string): TierRead | null {
   if (!body) return null;
   if (ANALYSIS_CONTEXT.test(body)) return null;
-  if (!ACTUAL_ACT.test(body) && !WEAPON_EVENT.test(body)) return null;
+  if (!ACTUAL_ACT.test(body) && !WEAPON_EVENT.test(body) && !hasAirThreat(body)) return null;
   return readTier(body);
 }
 
@@ -443,12 +498,12 @@ export function assessEscalation(input: EscalationInput): EscalationAssessment {
   const ko = axisNote(axes);
   const en = axisNoteEn(axes);
   const whereKo = read
-    ? `제목·본문의 "${read.matched}" 기준입니다.`
+    ? `제목·본문의 "${termLabel(read.matched, "ko")}" 기준입니다.`
     : strikeEvent
       ? "타격 사건으로 분류된 속보입니다."
       : "계단을 가를 표현이 없어 가장 낮은 단계로 둡니다.";
   const whereEn = read
-    ? `Based on "${read.matched}" in the title or lead.`
+    ? `Based on "${termLabel(read.matched, "en")}" in the title or lead.`
     : strikeEvent
       ? "Tagged as a strike event."
       : "No wording that lifts the tier, so it stays at the lowest step.";

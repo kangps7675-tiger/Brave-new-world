@@ -11,6 +11,7 @@ import {
 } from "@/lib/koreanTranslate";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
+import { normalizeKoMilitaryTerms } from "@/lib/militaryTerms";
 import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 
 async function translateNewsItem(
@@ -22,10 +23,10 @@ async function translateNewsItem(
     return item;
   }
   const titleKo = item.titleKo?.trim()
-    ? fixKoreanTranslation(item.title, item.titleKo)
+    ? normalizeKoMilitaryTerms(fixKoreanTranslation(item.title, item.titleKo))
     : await translateText(item.title, "ko");
   const bodyKo = item.bodyKo?.trim()
-    ? fixKoreanTranslation(item.summary ?? "", item.bodyKo)
+    ? normalizeKoMilitaryTerms(fixKoreanTranslation(item.summary ?? "", item.bodyKo))
     : item.summary
       ? await translateText(item.summary, "ko")
       : undefined;
@@ -187,8 +188,8 @@ export function localizeCachedPayload(
   if (lang === "en") return payload;
   let changed = false;
   const fix = (item: NewsStreamItem): NewsStreamItem => {
-    const titleKo = item.titleKo ? fixKoreanTranslation(item.title, item.titleKo) : item.titleKo;
-    const bodyKo = item.bodyKo ? fixKoreanTranslation(item.summary ?? "", item.bodyKo) : item.bodyKo;
+    const titleKo = item.titleKo ? normalizeKoMilitaryTerms(fixKoreanTranslation(item.title, item.titleKo)) : item.titleKo;
+    const bodyKo = item.bodyKo ? normalizeKoMilitaryTerms(fixKoreanTranslation(item.summary ?? "", item.bodyKo)) : item.bodyKo;
     if (titleKo === item.titleKo && bodyKo === item.bodyKo) return item;
     changed = true;
     return { ...item, titleKo, bodyKo };
