@@ -38,8 +38,7 @@ const TRANSLATE_MAX_PER_RUN = 20;
 /**
  * 번역을 이만큼 시도해도 안 되면 포기한다(막힌 문장 때문에 대기열이 멈추지 않게).
  * 2026-12-08: gtx만 남아 있던 때 막힌 문서(`translate_tries` 3)가 다시 시도되도록 5로 올렸다.
- * 2026-12-13: 웹 번역 경로는 Anthropic을 쓰지 않게 됐고(`translateProviders.ts`), 여기서는
- * gtx가 막힌 문서 제목·요약만 Haiku 백업(`allowAnthropic: true`)으로 채운다. 하루 20건 상한 안이다.
+ * 공급자 목록에 Anthropic(`ANTHROPIC_API_KEY`)이 붙어서, 그 전에 막힌 문서도 이제는 채워진다.
  */
 const TRANSLATE_MAX_TRIES = 5;
 const TRANSLATE_UA = "ConflictViewBot/1.0 (official-docs title translation)";
@@ -154,12 +153,7 @@ async function translatePending(db: D1Database, vars: Record<string, string | un
   const tr: Translator = async (text, target) => {
     // 우크라이나어 약어(БпЛА·КАБ)를 번역 전에 풀어 쓰고, 번역 뒤 남은 약어는 한국어 용어로 바꾼다
     const source = target === "ko" ? normalizeSourceMilitaryTerms(text) : text;
-    // Cloudflare 워커에서는 gtx가 막힌다. 이 경로만 gtx 다음 마지막 백업으로 Anthropic(Haiku)을 허락한다
-    const out = (await translateWithProviders(source, target, {
-      env: vars,
-      userAgent: TRANSLATE_UA,
-      allowAnthropic: true,
-    }))?.text ?? null;
+    const out = (await translateWithProviders(source, target, { env: vars, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null;
     return out && target === "ko" ? normalizeKoMilitaryTerms(out) : out;
   };
   let done = 0;

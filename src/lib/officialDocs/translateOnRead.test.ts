@@ -143,19 +143,10 @@ describe("serverDocTranslator", () => {
     expect(serverDocTranslator({ ANTHROPIC_API_KEY: "k", OFFICIAL_DOCS_READ_TRANSLATE: "false" })).toBeNull();
   });
 
-  it("Anthropic 키만 있어도 Anthropic 으로 제목을 사 오지 않는다 — gtx 가 막히면 원문 유지", async () => {
-    const f = vi.fn(async () => json({}, false));
+  it("Anthropic 키가 있으면 제목을 번역한다", async () => {
+    const f = vi.fn(async () => json({ content: [{ type: "text", text: "호르무즈 해협 공동성명" }] }));
     const tr = serverDocTranslator({ ANTHROPIC_API_KEY: "sk-ant-test" }, f as unknown as typeof fetch);
     expect(tr).not.toBeNull();
-    expect(await tr!("Joint Statement on the Strait of Hormuz", "ko")).toBeNull();
-    expect(
-      f.mock.calls.every((call) => !String((call as unknown as string[])[0]).includes("api.anthropic.com")),
-    ).toBe(true);
-  });
-
-  it("gtx 가 살아 있으면 제목을 채운다(값이 들지 않는 경로)", async () => {
-    const f = vi.fn(async () => json([[ ["호르무즈 해협 공동성명"] ]]));
-    const tr = serverDocTranslator({ ANTHROPIC_API_KEY: "sk-ant-test" }, f as unknown as typeof fetch);
     expect(await tr!("Joint Statement on the Strait of Hormuz", "ko")).toBe("호르무즈 해협 공동성명");
   });
 

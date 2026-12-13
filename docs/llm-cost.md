@@ -10,7 +10,7 @@ Claude API 요금은 어디로 새는지, 이 저장소가 무엇을 해 두었�
 | 등급 | 기본값 | 환경 변수 | 쓰는 곳 |
 | --- | --- | --- | --- |
 | 긴 서사 | `claude-sonnet-4-6` | `ANTHROPIC_MODEL` | 웹 심층 보고서(`/api/deep-report/brief`), 편집 digest, 심층 보고서 초안 |
-| 경량 | `claude-haiku-4-5-20251001` | `ANTHROPIC_LIGHT_MODEL` | 오늘의 등불 원고, 공식문서 브리핑, 쟁점 분해, 사안 짧은 요약, 「왜 중요?」 서버 해설, 뉴스 인사이트(서버 키), 공습경보 속보, 사건 위치 분류, 층 해석, 공식문서 제목 번역 백업 |
+| 경량 | `claude-haiku-4-5-20251001` | `ANTHROPIC_LIGHT_MODEL` | 오늘의 등불 원고, 공식문서 브리핑, 쟁점 분해, 사안 짧은 요약, 「왜 중요?」 서버 해설, 뉴스 인사이트(서버 키), 공습경보 속보, 사건 위치 분류, 층 해석, 공식문서 번역 |
 
 - 가격은 Sonnet 4.6 이 입력 100만 토큰당 $3, 출력 $15, Haiku 4.5 가 입력 $1, 출력 $5 다.
   같은 호출을 경량 모델로 옮기면 3분의 1이 된다.
@@ -20,19 +20,16 @@ Claude API 요금은 어디로 새는지, 이 저장소가 무엇을 해 두었�
   `ANTHROPIC_LIGHT_MODEL=claude-haiku-5-5` 한 줄로 바꾸면 된다. 지금 기본값은 이 저장소에서
   이미 쓰고 있는 모델로 두었다.
 
-## 2. 번역은 값을 치르지 않는 공급자로만 한다
+## 2. 번역은 값이 드는 Anthropic을 화면 요청에서 떼어 낸다
 
-번역은 문장 하나에 한 번씩 불리는 경로다. 뉴스 스트림·텔레그램·속보·UI·조직도·공식문서 열람이 모두
+번역은 문장 하나에 한 번씩 불리는 경로다. 뉴스 스트림·텔레그램·속보·UI·조직도가 모두
 `translateWithProviders`(`src/lib/translateProviders.ts`)를 거친다. 2026-12-13, DeepL·Google Cloud 키가 없는
-배포에서 Anthropic 키가 공급자 목록 앞에 있던 탓에 이 모든 문장이 단건 Sonnet 호출로 나가 한 시간여 만에
-$22가 사라졌다. 그래서 정책을 이렇게 바꿨다.
+배포에서 이 모든 문장이 단건 `claude-sonnet-4-6` 호출로 나가 한 시간여 만에 $22가 사라졌다.
 
-- 기본값에는 Anthropic을 넣지 않는다(`deepl` → `google-cloud` → `gtx`). gtx가 막히면 원문을 유지한다.
-- `allowAnthropic: true`를 준 곳도 순서는 `deepl` → `google-cloud` → `gtx` → `anthropic`이다.
-  gtx까지 실패했을 때만 마지막 백업으로 부른다.
+- 기본값(화면 요청 번역)에는 Anthropic이 없다 — `deepl` → `google-cloud` → `gtx`. gtx가 막히면 원문을 유지한다.
+- 값이 들어도 되는 곳은 `paid: true`로 부를 때뿐이다. 결과를 D1에 남기는 공식문서 번역(워커 수집,
+  목록에서 빈 제목 채우기)이 여기에 해당하고, 같은 문서를 다시 번역하지 않는다.
 - 그 백업 모델도 경량(`ANTHROPIC_LIGHT_MODEL`, 기본 Haiku)이다. `ANTHROPIC_MODEL`은 번역에 쓰지 않는다.
-- 지금 허락한 곳은 하나뿐이다 — 워커의 공식문서 수집(`workers/cron-ingest/src/officialDocsIngest.ts`).
-  Cloudflare에서 gtx가 막히는 자리이고, 한 번 실행에 20건으로 묶여 있다.
 
 ## 3. Prompt Caching: 반복되는 시스템 지침은 0.1배로 읽는다
 
