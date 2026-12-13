@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsTheater } from "@/lib/news/types";
 import type { AxisStatus, PolymarketEvidencePayload } from "@/lib/polymarket/types";
-import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { DESK_NUM } from "@/components/globe/desk/DeskPanel";
 
 /**
  * 세 축 근거 — 공식 일정·문서 / 전선·물리 / 48시간 보도.
@@ -53,20 +53,20 @@ function AxisShell({
 }) {
   const en = lang === "en";
   return (
-    <div className={`rounded-[2px] border ${DESK_HAIRLINE} bg-amber-500/[0.03]`}>
-      <div className="flex items-center justify-between border-b border-amber-600/15 px-1.5 py-0.5">
-        <span className="truncate font-mono text-micro font-semibold uppercase tracking-[0.08em] text-amber-200/75">
+    <div className={`border border-[#DDD4C3]`}>
+      <div className="flex items-center justify-between border-b border-[#DDD4C3] px-1.5 py-0.5">
+        <span className="truncate font-mono text-micro font-semibold uppercase tracking-[0.08em] text-[#3A362E]">
           {title}
         </span>
         <span
           className={`shrink-0 font-mono text-micro ${
-            status === "ok" ? "text-emerald-300/80" : status === "thin" ? "text-amber-300/70" : "text-stone-400/70"
+            status === "ok" ? "text-[#1F6B62]" : status === "thin" ? "text-[#A9631B]" : "text-[#665E50]"
           }`}
         >
           {status === "ok" ? (en ? "data" : "값 있음") : status === "thin" ? (en ? "thin" : "적음") : en ? "none" : "없음"}
         </span>
       </div>
-      <div className="space-y-0.5 px-1.5 py-1 text-micro leading-snug text-amber-100/80">{children}</div>
+      <div className="space-y-0.5 px-1.5 py-1 text-micro leading-snug text-[#3A362E]">{children}</div>
     </div>
   );
 }
@@ -74,8 +74,8 @@ function AxisShell({
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <span className="shrink-0 text-amber-200/55">{label}</span>
-      <span className={`${DESK_NUM} truncate text-right text-amber-50`}>{value}</span>
+      <span className="shrink-0 text-[#5B4F3D]">{label}</span>
+      <span className={`${DESK_NUM} truncate text-right text-[#141310]`}>{value}</span>
     </div>
   );
 }
@@ -94,7 +94,7 @@ export function PolymarketEvidenceSection({
   const en = lang === "en";
   if (!evidence) {
     return (
-      <p className="px-2 py-1.5 text-micro text-amber-200/50">
+      <p className="px-2 py-1.5 text-micro text-[#665E50]">
         {loading
           ? en
             ? "Loading evidence…"
@@ -125,14 +125,14 @@ export function PolymarketEvidenceSection({
               href={doc.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="block truncate text-amber-200/70 underline-offset-2 hover:text-amber-50 hover:underline"
+              className="block truncate text-[#3A362E] underline-offset-2 hover:text-[#141310] hover:underline"
               title={`${doc.issuerId} · ${doc.publishedAt}`}
             >
               {doc.publishedAt.slice(5)} · {doc.titleKo ?? doc.title}
             </a>
           ))}
           {official.docCount === 0 && official.upcoming.length === 0 ? (
-            <p className="text-amber-200/45">{en ? "Nothing matched in the last 14 days." : "최근 14일 안에 맞는 문서가 없습니다."}</p>
+            <p className="text-[#665E50]">{en ? "Nothing matched in the last 14 days." : "최근 14일 안에 맞는 문서가 없습니다."}</p>
           ) : null}
         </AxisShell>
 
@@ -140,7 +140,7 @@ export function PolymarketEvidenceSection({
           {physical.theater ? (
             <Row label={en ? "Theater" : "무대"} value={en ? THEATER_LABEL[physical.theater].en : THEATER_LABEL[physical.theater].ko} />
           ) : (
-            <p className="text-amber-200/45">{en ? "No theater matched this question." : "질문에서 전선 무대를 정하지 못했습니다."}</p>
+            <p className="text-[#665E50]">{en ? "No theater matched this question." : "질문에서 전선 무대를 정하지 못했습니다."}</p>
           )}
           <Row label={en ? "Mentions · 7d" : "언급 · 7일"} value={physical.mentions == null ? "—" : num(physical.mentions)} />
           <Row
@@ -149,7 +149,7 @@ export function PolymarketEvidenceSection({
               physical.changePct == null ? (
                 "—"
               ) : (
-                <span className={physical.changePct > 0 ? "text-rose-200/90" : physical.changePct < 0 ? "text-emerald-200/90" : ""}>
+                <span className={physical.changePct > 0 ? "text-[#8E2A20]" : physical.changePct < 0 ? "text-[#1F6B62]" : ""}>
                   {physical.changePct > 0 ? "+" : ""}
                   {physical.changePct}%
                 </span>
@@ -170,7 +170,7 @@ export function PolymarketEvidenceSection({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="block truncate text-amber-200/70 underline-offset-2 hover:text-amber-50 hover:underline"
+              className="block truncate text-[#3A362E] underline-offset-2 hover:text-[#141310] hover:underline"
               title={`${item.source} · ${item.title}`}
             >
               {timeLabel(item.at)} · {item.source}
@@ -180,16 +180,16 @@ export function PolymarketEvidenceSection({
       </div>
 
       {showConclusion ? (
-        <div className="rounded-[2px] border border-amber-500/35 bg-amber-500/[0.06] px-2 py-1.5">
-          <div className={`${DESK_LABEL} pb-0.5`}>{en ? "What the data says" : "합리적 결론"}</div>
-          <p className="text-meta leading-snug text-amber-50">
+        <div className="border border-[#141310] bg-[#FBF6EA] px-2 py-1.5">
+          <div className="pb-0.5 font-mono text-micro font-semibold uppercase tracking-[0.12em] text-[#665E50]">{en ? "What the data says" : "합리적 결론"}</div>
+          <p className="text-meta leading-snug text-[#141310]">
             {conclusion ?? (en ? "Not enough evidence to draw a line yet." : "결론을 그을 만큼의 근거가 아직 없습니다.")}
           </p>
         </div>
       ) : null}
 
       {evidence.notes.length > 0 ? (
-        <ul className="space-y-0.5 px-0.5 text-micro text-amber-200/40">
+        <ul className="space-y-0.5 px-0.5 text-micro text-[#665E50]">
           {evidence.notes.map((note) => (
             <li key={note}>· {note}</li>
           ))}

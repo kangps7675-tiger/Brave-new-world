@@ -2,7 +2,7 @@
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { BOOK_SHOW_LEVELS, type BookLevel, type OrderBook } from "@/lib/polymarket/clob";
-import { DESK_HAIRLINE, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { DESK_NUM } from "@/components/globe/desk/DeskPanel";
 
 /**
  * 호가창 — 사람들이 Yes를 몇 센트에 사려 하고 팔려 하는지 보여 준다.
@@ -42,8 +42,8 @@ function LadderRow({
 }) {
   const en = lang === "en";
   const width = maxCumulative > 0 ? Math.max(2, Math.round((cumulative / maxCumulative) * 100)) : 0;
-  const bar = side === "bid" ? "bg-emerald-400/15" : "bg-rose-400/15";
-  const text = side === "bid" ? "text-emerald-200/90" : "text-rose-200/90";
+  const bar = side === "bid" ? "bg-[#1F6B62]/10" : "bg-[#8E2A20]/10";
+  const text = side === "bid" ? "text-[#1F6B62]" : "text-[#8E2A20]";
   return (
     <div className="relative grid grid-cols-[3.4rem_1fr_auto] items-baseline gap-x-1 px-0.5 py-[1px]">
       <span
@@ -52,8 +52,8 @@ function LadderRow({
         style={{ width: `${width}%` }}
       />
       <span className={`relative ${DESK_NUM} text-micro font-semibold ${text}`}>{pct(level.price)}</span>
-      <span className={`relative ${DESK_NUM} text-micro text-right text-amber-100/80`}>{sizeLabel(level.size)}</span>
-      <span className="relative text-micro text-amber-200/40">{en ? "sh" : "주"}</span>
+      <span className={`relative ${DESK_NUM} text-micro text-right text-[#3A362E]`}>{sizeLabel(level.size)}</span>
+      <span className="relative text-micro text-[#665E50]">{en ? "sh" : "주"}</span>
     </div>
   );
 }
@@ -70,7 +70,7 @@ export function PolymarketOrderBook({
   const en = lang === "en";
   if (!book || (book.bids.length === 0 && book.asks.length === 0)) {
     return (
-      <p className="px-2 py-1.5 text-micro text-amber-200/50">
+      <p className="px-2 py-1.5 text-micro text-[#665E50]">
         {status === "connecting"
           ? en
             ? "Connecting to the order book…"
@@ -96,7 +96,7 @@ export function PolymarketOrderBook({
 
   return (
     <div className="px-1.5 pb-1">
-      <div className="flex items-center justify-between px-0.5 pb-0.5 text-micro text-amber-200/45">
+      <div className="flex items-center justify-between px-0.5 pb-0.5 text-micro text-[#665E50]">
         <span>{en ? "Asks · price / size" : "팔려는 쪽 · 가격 / 잔량"}</span>
         <span className={`${DESK_NUM}`}>{book.asOf ? `${new Date(book.asOf * 1000).toISOString().slice(11, 19)}Z` : ""}</span>
       </div>
@@ -115,12 +115,12 @@ export function PolymarketOrderBook({
           );
         })}
       </div>
-      <div className={`my-0.5 flex items-center justify-between border-y ${DESK_HAIRLINE} px-1 py-0.5`}>
-        <span className="text-micro text-amber-200/55">{en ? "Spread" : "스프레드"}</span>
-        <span className={`${DESK_NUM} text-micro text-amber-50`}>
+      <div className={`my-0.5 flex items-center justify-between border-y border-[#DDD4C3] px-1 py-0.5`}>
+        <span className="text-micro text-[#5B4F3D]">{en ? "Spread" : "스프레드"}</span>
+        <span className={`${DESK_NUM} text-micro text-[#141310]`}>
           {book.spread == null ? "—" : `${(book.spread * 100).toFixed(1)}¢`}
           {book.bestBid != null && book.bestAsk != null ? (
-            <span className="ml-1.5 text-amber-200/55">
+            <span className="ml-1.5 text-[#5B4F3D]">
               {pct(book.bestBid)} / {pct(book.bestAsk)}
             </span>
           ) : null}
@@ -138,7 +138,7 @@ export function PolymarketOrderBook({
           />
         ))}
       </div>
-      <p className="mt-0.5 px-0.5 text-micro text-amber-200/40">
+      <p className="mt-0.5 px-0.5 text-micro text-[#665E50]">
         {en ? `±${Math.round(book.depth.band * 100)}¢ depth: bids ${usd(book.depth.bidUsd)} · asks ${usd(book.depth.askUsd)}` : `±${Math.round(book.depth.band * 100)}¢ 깊이: 사려는 쪽 ${usd(book.depth.bidUsd)} · 팔려는 쪽 ${usd(book.depth.askUsd)}`}
       </p>
     </div>

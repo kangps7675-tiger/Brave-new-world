@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { getCached, setCached } from "@/lib/apiCache";
 import { resolveMarketKeywords } from "@/lib/polymarket/keywords";
 import { loadEvidenceContext } from "@/lib/polymarket/context";
 import { buildEvidencePayload } from "@/lib/polymarket/evidence";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import type { PolymarketEvidencePayload } from "@/lib/polymarket/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +41,11 @@ export async function GET(request: Request) {
     const cRaw = Number(searchParams.get("c"));
     const change24h = Number.isFinite(cRaw) ? Math.min(1, Math.max(-1, cRaw)) : null;
 
+    // 같은 마켓을 다시 열거나 미리 받아 둘 때는 30초 메모리 캐시로 바로 답한다
+    const cacheKey = `polymarket:evidence:${id}:${lang}:${question}:${title}:${tags}:${probability}:${change24h ?? ""}`;
+    const cached = getCached<PolymarketEvidencePayload>(cacheKey);
+    if (cached) return NextResponse.json(cached, { headers: publicCacheHeaders({ sMaxAge: 60, swr: 180 }) });
+
     const kw = resolveMarketKeywords([question, title, tags]);
     const ctx = await loadEvidenceContext();
     const now = Date.now();
@@ -49,6 +56,9 @@ export async function GET(request: Request) {
         question,
         keywordIds: kw.ids,
         subjectIds: kw.subjectIds,
+        entityIds: kw.questionSubjectIds,
+        actionIds: kw.actionIds,
+        topic: kw.topic,
         theater: kw.theater,
         endDate,
         probability,
@@ -59,6 +69,7 @@ export async function GET(request: Request) {
       lang,
     });
 
+    setCached(cacheKey, payload, 30_000);
     return NextResponse.json(payload, { headers: publicCacheHeaders({ sMaxAge: 60, swr: 180 }) });
   } catch (error) {
     const message = publicErrorMessage(error, "예측 시장 근거 로드 실패");

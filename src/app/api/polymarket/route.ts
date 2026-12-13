@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { getCached, setCached } from "@/lib/apiCache";
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
-import { isSubjectId } from "@/lib/polymarket/keywords";
 import { loadEvidenceContext } from "@/lib/polymarket/context";
 import { countMarketEvidence } from "@/lib/polymarket/evidence";
 import { buildListPayload, mergeEvents, type GammaEvent } from "@/lib/polymarket/markets";
@@ -95,8 +94,11 @@ export async function GET(request: Request) {
         countMarketEvidence(
           {
             keywordIds: market.keywordIds,
-            subjectIds: market.keywordIds.filter((id) => isSubjectId(id)),
+            subjectIds: market.subjectIds,
+            entityIds: market.entityIds,
             theater: market.theater,
+            question: market.question,
+            topic: market.topic,
           },
           ctx,
           now,

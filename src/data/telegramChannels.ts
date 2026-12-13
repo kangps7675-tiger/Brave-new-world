@@ -2,7 +2,7 @@
  *  Copyright (c) 2026 Nobler Works · MIT License — public/licenses/ironsight-MIT.txt
  */
 
-export type TelegramTheater = "middle-east" | "ukraine";
+export type TelegramTheater = "middle-east" | "ukraine" | "markets";
 
 export type TelegramChannelDef = {
   username: string;
@@ -90,8 +90,21 @@ const UKRAINE: TelegramChannelDef[] = [
 ];
 
 /** Deduped by username (middle-east list wins on collision) */
+
+/**
+ * Polymarket 큰손 알람 채널 — 공개 t.me/s/ 채널만. 2026-12-13에 응답을 직접 확인했다.
+ * 이 채널들의 글은 마켓 제목과 체결 금액을 담고 있어, 같은 사안·같은 마켓의
+ * 큰손 체결을 시각과 함께 볼 수 있다(보고서 창의 큰손 체결·선행 타임라인).
+ */
+const POLYMARKET_WHALES: TelegramChannelDef[] = [
+  { username: "polymarket_whales", label: "Polymarket Whales", theater: "markets", color: "#8e2a20" },
+  { username: "Poly_Alert", label: "Poly Alerts", theater: "markets", color: "#a9631b" },
+  { username: "whalealerts_polymarket", label: "Whale Bets (Polymarket)", theater: "markets", color: "#1f6b62" },
+  { username: "pday_whales", label: "p.day Whale Alerts", theater: "markets", color: "#6b4a8e" },
+];
+
 const BY_USER = new Map<string, TelegramChannelDef>();
-for (const ch of [...MIDDLE_EAST, ...UKRAINE]) {
+for (const ch of [...MIDDLE_EAST, ...UKRAINE, ...POLYMARKET_WHALES]) {
   const key = ch.username.toLowerCase();
   if (!BY_USER.has(key)) BY_USER.set(key, ch);
 }
@@ -99,6 +112,8 @@ for (const ch of [...MIDDLE_EAST, ...UKRAINE]) {
 export const TELEGRAM_PUBLIC_CHANNELS: TelegramChannelDef[] = Array.from(BY_USER.values());
 
 export const TELEGRAM_CHANNEL_COUNT = TELEGRAM_PUBLIC_CHANNELS.length;
+
+export const TELEGRAM_WHALE_CHANNELS: TelegramChannelDef[] = POLYMARKET_WHALES;
 
 export const TELEGRAM_CATALOG_NOTE =
   "Public channels only · Telegram embed endpoint · RU/UA set verified Jul 2026";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useDockExpanded } from "@/components/globe/dockExpandContext";
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { zc } from "@/lib/uiStack";
@@ -8,22 +8,34 @@ import { useDialog } from "@/hooks/useDialog";
 import { PolymarketEvidenceSection } from "@/components/globe/polymarket/PolymarketEvidenceSection";
 import { PolymarketHolders } from "@/components/globe/polymarket/PolymarketHolders";
 import { PolymarketOrderBook } from "@/components/globe/polymarket/PolymarketOrderBook";
+import {
+  PaperLabel,
+  PolymarketGapBadge,
+  PolymarketHoldersTop,
+  PolymarketLeadTimeline,
+  PolymarketWhales,
+} from "@/components/globe/polymarket/PolymarketReportBlocks";
+import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
+import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 import type { PolymarketLive } from "@/components/globe/polymarket/usePolymarketLive";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { closeState } from "@/lib/polymarket/markets";
+import { buildLeadTimeline } from "@/lib/polymarket/leadTimeline";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
   PolymarketHoldersPayload,
   PolymarketInterval,
   PolymarketMarket,
+  PolymarketWhalesPayload,
 } from "@/lib/polymarket/types";
 
 /**
- * 큰 전용 분석 창 — Polymarket 마켓 하나를 화면 가운데에서 크게 본다.
+ * 보고서 창 — Polymarket 마켓 하나를 사건 파일과 같은 종이 위에서 읽는다.
  *
- * 위에서부터: 질문·확률·24시간 변동·결론 한 줄 → 실시간 확률 그래프(변곡점 핀)
- * → 눈에 들어오는 근거 카드 3~4개 → 접어 둔 세부(호가창·보유자 전체·근거 표).
+ * 위에서부터: 마스트헤드 → 질문 → 확률·변동·결론 → 괴리 배지 → 확률 그래프(변곡점 핀)
+ * → 선행 타임라인 → 눈에 들어오는 근거 카드 3~4개 → 보유자 시각 1~2건 → 큰손 체결
+ * → 접어 둔 세부(호가창·보유자 전체·근거 표).
  * 긴 글을 읽지 않는 사람도 위쪽 세 줄만 보고 상황을 잡을 수 있게 순서를 잡았다.
  *
  * 여기서 할 수 있는 일은 읽기뿐이다. 주문·지갑·서명은 없다.
@@ -61,12 +73,13 @@ function timeLabel(iso: string | number): string {
 
 type SignalCard = { id: string; label: string; keyword: string; facts: string[] };
 
-/** 근거 카드 — 실제로 값이 있는 축만, 최대 4개. 센서·전선 → 보도 → 공식문서 → 보유자 순. */
+/** 근거 카드 — 실제로 값이 있는 축만, 최대 4개. 센서·전선 → 보도 → 공식문서 순. */
 export function buildSignalCards(
   lang: LabelLanguage,
   evidence: PolymarketEvidencePayload | null,
-  holders: PolymarketHoldersPayload | null,
+  _holders?: PolymarketHoldersPayload | null,
 ): SignalCard[] {
+  void _holders;
   const en = lang === "en";
   const cards: SignalCard[] = [];
   if (evidence) {
@@ -142,21 +155,19 @@ export function buildSignalCards(
       });
     }
   }
-  if (holders && holders.notes.length > 0) {
-    const top = holders.notes[0]!;
-    cards.push({
-      id: "holders",
-      label: en ? "Position holders" : "실제 포지션 보유자",
-      keyword: en
-        ? `${holders.holderCount} holders · ${num(holders.totalShares)} shares`
-        : `보유자 ${holders.holderCount}명 · ${num(holders.totalShares)}주`,
-      facts: [
-        `${top.position?.side === "no" ? "No" : "Yes"} ${num(top.position?.shares ?? null)}${en ? " sh" : "주"} · ${timeLabel(top.at)}`,
-        `“${top.body.length > 90 ? `${top.body.slice(0, 89)}…` : top.body}”`,
-      ],
-    });
-  }
   return cards.slice(0, 4);
+}
+
+/** 시계열 → 카드용 막대 24칸 (0~100 정수). 카드 그림에만 쓴다 */
+function sparkOf(points: Array<{ p: number }>): string {
+  if (points.length === 0) return "";
+  const buckets: number[] = [];
+  const size = Math.max(1, Math.floor(points.length / 24));
+  for (let i = 0; i < points.length; i += size) {
+    const slice = points.slice(i, i + size);
+    buckets.push(Math.round((slice.reduce((acc, pt) => acc + pt.p, 0) / slice.length) * 100));
+  }
+  return buckets.slice(-24).join(",");
 }
 
 export function PolymarketFocusModal({
@@ -173,6 +184,8 @@ export function PolymarketFocusModal({
   evidenceLoading,
   holders,
   holdersLoading,
+  whales,
+  whalesLoading,
   selectedPin,
   onSelectPin,
   soundMuted,
@@ -193,6 +206,8 @@ export function PolymarketFocusModal({
   evidenceLoading: boolean;
   holders: PolymarketHoldersPayload | null;
   holdersLoading: boolean;
+  whales: PolymarketWhalesPayload | null;
+  whalesLoading: boolean;
   selectedPin: number | null;
   onSelectPin: (t: number | null) => void;
   /** 급변 소리 음소거 — 창을 열어 둔 동안만 소리가 난다 */
@@ -205,15 +220,90 @@ export function PolymarketFocusModal({
   const expanded = useDockExpanded();
   const cards = useMemo(() => buildSignalCards(lang, evidence, holders), [lang, evidence, holders]);
   const activePin = history?.pins.find((pin) => pin.t === selectedPin) ?? null;
+  const [cardState, setCardState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
 
   // Escape·포커스 가둠·닫을 때 포커스 복원은 공용 훅이 맡는다
   const dialogRef = useDialog<HTMLDivElement>({ open: true, onClose });
 
   const conclusion = evidence?.conclusion ?? null;
+  const shownProbability = probability;
+  const probText = shownProbability == null ? "—" : pct(shownProbability);
+  const typedProb = useTypedValue(probText, { msPerChar: 26, maxMs: 260 });
+  const typedChange = useTypedValue(changeLabel(change24h), { msPerChar: 22, maxMs: 220 });
+  const typedConclusion = useTypedValue(
+    conclusion ?? (en ? "Not enough evidence for a conclusion yet. Watching." : "결론을 그을 만큼의 근거가 아직 없습니다. 추세를 지켜보는 중입니다."),
+    { msPerChar: 10, maxMs: 900 },
+  );
+
+  // 선행 타임라인 — 지금 고른 변곡점(없으면 가장 최근 변곡점) 기준
+  const timeline = useMemo(() => {
+    const pin = activePin ?? history?.pins[history.pins.length - 1] ?? null;
+    return buildLeadTimeline({
+      lang,
+      inflection: pin ?? null,
+      // 텔레그램 고래 알람 글도 실제 게시 시각이 있는 선행 신호 후보다
+      items: [
+        ...(pin?.items ?? []),
+        ...(evidence?.whalePosts ?? []).map((post) => ({
+          kind: "news" as const,
+          title: post.text.replace(/\s+/g, " ").slice(0, 160),
+          titleKo: null,
+          source: post.channel,
+          url: post.url ?? "",
+          at: post.at,
+          matched: [],
+          timePrecision: "minute" as const,
+        })),
+      ],
+      whales: whales?.trades ?? [],
+      windowHours: history?.windowHours ?? 6,
+    });
+  }, [activePin, history, whales, evidence, lang]);
+
+  const whaleLine = whales?.ok && whales.trades[0]
+    ? en
+      ? `Latest whale: ${whales.trades[0].outcome} ${whales.trades[0].side.toUpperCase()} $${Math.round(whales.trades[0].usd).toLocaleString("en-US")}`
+      : `최근 큰손: ${whales.trades[0].outcome} ${whales.trades[0].side === "buy" ? "매수" : "매도"} $${Math.round(whales.trades[0].usd).toLocaleString("ko-KR")}`
+    : "";
+
+  /** 카드 저장 — 화면이 이미 받은 값만 넘긴다(서버에서 다시 계산하지 않는다) */
+  const saveCard = useCallback(async () => {
+    if (cardState === "saving") return;
+    setCardState("saving");
+    const q = new URLSearchParams();
+    q.set("t", market.question);
+    if (shownProbability != null) q.set("p", (shownProbability * 100).toFixed(1));
+    if (change24h != null) q.set("c", (change24h * 100).toFixed(1));
+    const spark = sparkOf(history?.points ?? []);
+    if (spark) q.set("sp", spark);
+    const line1 = evidence?.gap.detected ? evidence.gap.summary : cards[0] ? `${cards[0].label}: ${cards[0].keyword}` : "";
+    if (line1) q.set("l1", line1);
+    const line2 = timeline.rows[1] ? `${timeline.rows[0]?.kind === "signal" ? (en ? "signal " : "선행 ") : ""}${timeLabel(timeline.rows[1].at)} · ${timeline.rows[1].label}` : whaleLine;
+    if (line2) q.set("l2", line2);
+    q.set("lang", en ? "en" : "ko");
+    const name = `conflict-view-polymarket-${market.id || "market"}.png`;
+    try {
+      const res = await fetch(`/api/og/polymarket?${q.toString()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(href), 10_000);
+      setCardState("saved");
+    } catch {
+      setCardState("failed");
+    }
+    window.setTimeout(() => setCardState("idle"), 2200);
+  }, [cardState, market.id, market.question, shownProbability, change24h, history, evidence, cards, timeline, whaleLine, en]);
 
   return (
     <div
-      className={`fixed inset-0 ${zc("immersive")} flex items-start justify-center overflow-y-auto bg-black/70 p-2 backdrop-blur-[2px] sm:p-6`}
+      className={`fixed inset-0 ${zc("immersive")} flex items-start justify-center overflow-y-auto bg-black/60 p-2 sm:p-6`}
       data-ui-dismiss
       data-map-overlay
       data-polymarket-focus
@@ -228,102 +318,121 @@ export function PolymarketFocusModal({
         aria-modal="true"
         tabIndex={-1}
         aria-label={en ? "Polymarket analysis" : "Polymarket 분석"}
-        className="relative my-auto w-full max-w-[68rem] overflow-hidden rounded-[3px] border border-amber-600/40 bg-[#0d0a06] shadow-2xl"
+        className="relative my-auto w-full max-w-[68rem] overflow-hidden border shadow-2xl"
+        style={{ borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
       >
-        <header className="sticky top-0 z-10 flex items-start gap-2 border-b border-amber-600/25 bg-[#0d0a06]/97 px-3 py-2 backdrop-blur-md sm:px-5">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-micro text-amber-200/55">
-              <span className="rounded-[2px] border border-amber-600/35 px-1 text-amber-200/70">
-                {en ? "Polymarket" : "Polymarket 예측"}
-              </span>
-              {(() => {
-                const state = closeState(market.endDate, Date.now());
-                if (state === "none") return null;
-                if (state === "passed") return <span>{en ? "past close date" : "마감일 지남"}</span>;
-                if (state === "today") return <span>{en ? "closes today" : "오늘 마감"}</span>;
-                return <span>D-{market.daysToClose}</span>;
-              })()}
-              {market.focus && onGoToLocation ? (
-                <button
-                  type="button"
-                  onClick={() => onGoToLocation(market.focus!.lat, market.focus!.lng)}
-                  className="text-amber-300/80 underline-offset-2 hover:text-amber-50 hover:underline"
-                >
-                  {en ? "Show on globe" : "지구본에서 보기"}
-                </button>
-              ) : null}
-            </div>
-            <h2 className="mt-0.5 text-base font-semibold leading-snug text-amber-50 sm:text-lg">{market.question}</h2>
+        <header className="sticky top-0 z-10 border-b px-3 py-2 sm:px-6" style={{ borderColor: PM_RULE, background: PM_PAPER }}>
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 font-mono text-micro uppercase tracking-[0.18em]" style={{ color: PM_MUTED }}>
+              {en ? "PREDICTION MARKET" : "예측 시장"}
+            </span>
+            <span className="h-[1px] flex-1" style={{ background: PM_RULE }} aria-hidden />
+            <span className="shrink-0 font-mono text-micro uppercase tracking-[0.12em]" style={{ color: PM_FAINT }}>
+              CONFLICT-VIEW
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={onToggleSound}
-            aria-pressed={!soundMuted}
-            aria-label={
-              soundMuted
-                ? en
-                  ? "Turn spike sound on"
-                  : "급변 소리 켜기"
-                : en
-                  ? "Mute spike sound"
-                  : "급변 소리 끄기"
-            }
-            title={soundMuted ? (en ? "Spike sound off" : "급변 소리 꺼짐") : en ? "Spike sound on" : "급변 소리 켜짐"}
-            className={`shrink-0 rounded-[2px] border px-2 py-1 text-micro leading-none ${
-              soundMuted
-                ? "border-amber-600/30 text-amber-200/50 hover:text-amber-50"
-                : "border-amber-500/50 text-amber-100 hover:bg-amber-500/20"
-            }`}
-          >
-            <span aria-hidden className="text-meta">{soundMuted ? "🔇" : "🔊"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={en ? "Close" : "닫기"}
-            data-ui-dismiss
-            className="shrink-0 rounded-[2px] border border-amber-500/40 px-2 py-1 font-mono text-micro text-amber-100 hover:bg-amber-500/20"
-          >
-            ✕
-          </button>
+          <div className="mt-1 flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-micro" style={{ color: PM_MUTED }}>
+                <span className="border px-1" style={{ borderColor: PM_RULE, color: PM_MUTED }}>
+                  Polymarket
+                </span>
+                {(() => {
+                  const state = closeState(market.endDate, Date.now());
+                  if (state === "none") return null;
+                  if (state === "passed") return <span>{en ? "past close date" : "마감일 지남"}</span>;
+                  if (state === "today") return <span>{en ? "closes today" : "오늘 마감"}</span>;
+                  return <span>D-{market.daysToClose}</span>;
+                })()}
+                {market.focus && onGoToLocation ? (
+                  <button
+                    type="button"
+                    onClick={() => onGoToLocation(market.focus!.lat, market.focus!.lng)}
+                    className="underline-offset-2 hover:underline"
+                    style={{ color: PM_WARN }}
+                  >
+                    {en ? "Show on globe" : "지구본에서 보기"}
+                  </button>
+                ) : null}
+              </div>
+              <h2 className="mt-1 text-lg font-semibold leading-snug tracking-tight sm:text-2xl">{market.question}</h2>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void saveCard()}
+                aria-label={en ? "Save this market as a card image" : "이 마켓 카드 이미지 저장"}
+                className="border px-2 py-1 font-mono text-micro"
+                style={{ borderColor: PM_INK, color: PM_INK }}
+                data-polymarket-save-card
+              >
+                {cardState === "saving" ? "…" : cardState === "saved" ? (en ? "Saved" : "저장됨") : cardState === "failed" ? (en ? "Failed" : "실패") : en ? "Save card" : "카드 저장"}
+              </button>
+              <button
+                type="button"
+                onClick={onToggleSound}
+                aria-pressed={!soundMuted}
+                aria-label={soundMuted ? (en ? "Turn spike sound on" : "급변 소리 켜기") : en ? "Mute spike sound" : "급변 소리 끄기"}
+                className="border px-2 py-1 text-micro leading-none"
+                style={{ borderColor: PM_RULE, color: soundMuted ? PM_FAINT : PM_INK }}
+              >
+                <span aria-hidden className="text-meta">
+                  {soundMuted ? "🔇" : "🔊"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={en ? "Close" : "닫기"}
+                data-ui-dismiss
+                className="border px-2 py-1 font-mono text-micro"
+                style={{ borderColor: PM_RULE, color: PM_INK }}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
         </header>
 
-        <div className="space-y-3 px-3 py-3 sm:px-5 sm:py-4">
-          {/* 확률·변동·결론 한 줄 */}
+        <div className="space-y-3 px-3 py-3 sm:px-6 sm:py-4">
+          {/* 확률·변동·상태·거래대금 */}
           <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-            <span className="font-mono text-4xl font-semibold tabular-nums text-amber-50 sm:text-5xl">
-              {probability == null ? "—" : pct(probability)}
-            </span>
-            <span
-              className={`font-mono text-sm ${
-                change24h == null ? "text-amber-200/40" : change24h > 0 ? "text-amber-100" : change24h < 0 ? "text-amber-200/60" : "text-amber-200/60"
-              }`}
-            >
+            <span className="font-mono text-5xl font-semibold tabular-nums leading-none sm:text-6xl">{typedProb.text}</span>
+            <span className="font-mono text-sm" style={{ color: change24h == null ? PM_FAINT : change24h > 0 ? PM_OK : PM_ALERT }}>
               {en ? "24h " : "24시간 "}
-              {changeLabel(change24h)}
+              {typedChange.text}
             </span>
-            <span className="flex items-center gap-1 font-mono text-micro text-amber-200/50">
-              <span
-                aria-hidden
-                className={`inline-block h-1.5 w-1.5 rounded-full ${live.status === "live" ? "bg-emerald-400" : "bg-amber-200/30"}`}
-              />
+            <span className="flex items-center gap-1 font-mono text-micro" style={{ color: PM_MUTED }}>
+              <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: live.status === "live" ? PM_OK : PM_RULE }} />
               {live.status === "live" ? (en ? "live" : "실시간") : live.status === "polling" ? (en ? "15s poll" : "15초 폴링") : live.status === "connecting" ? (en ? "connecting" : "연결 중") : en ? "static" : "정지"}
             </span>
-            <span className="ml-auto font-mono text-micro text-amber-200/45">
+            <span className="ml-auto font-mono text-micro" style={{ color: PM_FAINT }}>
               {en ? "vol 24h " : "24시간 거래 "}
               {num(market.volume24h)}
             </span>
           </div>
 
-          <div className="rounded-[3px] border border-amber-500/35 bg-amber-500/[0.07] px-3 py-2">
-            <p className="text-sm leading-relaxed text-amber-50 sm:text-base">
-              {conclusion ?? (en ? "Not enough evidence for a conclusion yet. Watching." : "결론을 그을 만큼의 근거가 아직 없습니다. 추세를 지켜보는 중입니다.")}
+          {/* 결론 — 규칙 엔진이 쓴 한 줄. 실시간 갱신 때만 타자기 */}
+          <div className="border px-3 py-2" style={{ borderColor: PM_INK, background: PM_PAPER_SOFT }}>
+            <PaperLabel>{en ? "What the data says" : "합리적 결론"}</PaperLabel>
+            <p className="mt-1 text-sm leading-relaxed sm:text-base" style={{ color: PM_INK }}>
+              {typedConclusion.text}
+              {typedConclusion.typing ? (
+                <span aria-hidden className="ml-[1px] inline-block animate-pulse">
+                  ▌
+                </span>
+              ) : null}
             </p>
           </div>
 
+          {/* 괴리 — 어긋났을 때만 배지, 근거가 모자라면 판정 보류 */}
+          {evidence ? <PolymarketGapBadge gap={evidence.gap} lang={lang} /> : null}
+
           {/* 그래프 */}
-          <div className="rounded-[3px] border border-amber-600/25">
-            <div className="flex items-center gap-1 border-b border-amber-600/15 px-2 py-1">
+          <div className="border" style={{ borderColor: PM_RULE }}>
+            <div className="flex items-center gap-1 border-b px-2 py-1" style={{ borderColor: PM_RULE }}>
+              <PaperLabel>{en ? "Probability" : "확률 추이"}</PaperLabel>
+              <span className="mx-1 h-3 w-[1px]" style={{ background: PM_RULE }} aria-hidden />
               {INTERVALS.map((item) => {
                 const on = interval === item.id;
                 return (
@@ -332,15 +441,18 @@ export function PolymarketFocusModal({
                     type="button"
                     onClick={() => onIntervalChange(item.id)}
                     aria-pressed={on}
-                    className={`rounded-[2px] px-2 py-0.5 font-mono text-micro ${
-                      on ? "bg-amber-500/20 text-amber-50" : "text-amber-200/55 hover:text-amber-50"
-                    }`}
+                    className="px-2 py-0.5 font-mono text-micro"
+                    style={
+                      on
+                        ? { background: PM_INK, color: PM_PAPER }
+                        : { color: PM_MUTED }
+                    }
                   >
                     {en ? item.en : item.ko}
                   </button>
                 );
               })}
-              <span className="ml-auto font-mono text-micro text-amber-200/40">
+              <span className="ml-auto font-mono text-micro" style={{ color: PM_FAINT }}>
                 {historyLoading ? (en ? "loading…" : "불러오는 중…") : history ? `${history.points.length}${en ? " pts" : "점"}` : ""}
               </span>
             </div>
@@ -360,18 +472,18 @@ export function PolymarketFocusModal({
                 height={expanded ? 260 : 220}
               />
             ) : (
-              <p className="px-2 py-3 text-micro text-amber-200/50">
+              <p className="px-2 py-3 text-micro" style={{ color: PM_MUTED }}>
                 {historyLoading ? (en ? "Loading price history…" : "시계열을 불러오는 중…") : en ? "No price history." : "시계열이 없습니다."}
               </p>
             )}
             {activePin ? (
-              <div className="border-t border-amber-600/15 px-2 py-1">
-                <p className="font-mono text-micro text-amber-200/70">
+              <div className="border-t px-2 py-1.5" style={{ borderColor: PM_RULE }}>
+                <p className="font-mono text-micro" style={{ color: PM_MUTED }}>
                   {timeLabel(activePin.t)} · {pct(activePin.from)} → {pct(activePin.to)} ({activePin.delta > 0 ? "+" : ""}
                   {(activePin.delta * 100).toFixed(1)}%p)
                 </p>
                 {activePin.items.length === 0 ? (
-                  <p className="text-micro text-amber-200/50">
+                  <p className="text-micro" style={{ color: PM_FAINT }}>
                     {en
                       ? `No news or official document matched within ±${history?.windowHours ?? 6}h.`
                       : `앞뒤 ${history?.windowHours ?? 6}시간 안에 맞는 속보·공식문서가 없습니다.`}
@@ -384,12 +496,13 @@ export function PolymarketFocusModal({
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-micro text-amber-100/90 underline-offset-2 hover:text-amber-50 hover:underline"
+                          className="text-micro underline-offset-2 hover:underline"
+                          style={{ color: PM_BODY }}
                         >
                           {item.kind === "official" ? (en ? "[doc] " : "[문서] ") : ""}
                           {item.titleKo ?? item.title}
                         </a>
-                        <span className="ml-1 font-mono text-micro text-amber-200/45">
+                        <span className="ml-1 font-mono text-micro" style={{ color: PM_FAINT }}>
                           {item.source} · {item.timePrecision === "date" ? (en ? "date only" : "발행일 기준") : timeLabel(item.at)}
                         </span>
                       </li>
@@ -400,20 +513,24 @@ export function PolymarketFocusModal({
             ) : null}
           </div>
 
-          {/* 근거 카드 — 값이 있는 축만 3~4개 */}
+          {timeline.rows.length > 0 ? <PolymarketLeadTimeline timeline={timeline} lang={lang} /> : null}
+
+          {/* 근거 카드 — 값이 있는 축만 */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {cards.length === 0 ? (
-              <p className="rounded-[3px] border border-amber-600/25 px-3 py-3 text-sm leading-relaxed text-amber-200/55">
+              <p className="border px-3 py-3 text-sm leading-relaxed" style={{ borderColor: PM_RULE, color: PM_MUTED }}>
                 {en
                   ? "No sensor, press or document signal matched this question yet. The graph and the price are all we have."
                   : "이 질문에 맞는 센서·보도·공식문서 근거가 아직 없습니다. 지금은 가격과 그래프뿐입니다."}
               </p>
             ) : (
               cards.map((card) => (
-                <div key={card.id} className="rounded-[3px] border border-amber-600/25 bg-amber-500/[0.04] px-3 py-3 sm:px-4 sm:py-4">
-                  <div className="font-mono text-micro uppercase tracking-[0.1em] text-amber-200/55">{card.label}</div>
-                  <div className="mt-1 text-base font-semibold leading-snug text-amber-50 sm:text-lg">{card.keyword}</div>
-                  <ul className="mt-1.5 space-y-1 text-sm leading-relaxed text-amber-100/80">
+                <div key={card.id} className="border px-3 py-3 sm:px-4" style={{ borderColor: PM_RULE, background: PM_PAPER_SOFT }}>
+                  <div className="font-mono text-micro uppercase tracking-[0.1em]" style={{ color: PM_FAINT }}>
+                    {card.label}
+                  </div>
+                  <div className="mt-1 text-base font-semibold leading-snug sm:text-lg">{card.keyword}</div>
+                  <ul className="mt-1.5 space-y-1 text-sm leading-relaxed" style={{ color: PM_BODY }}>
                     {card.facts.filter(Boolean).map((fact) => (
                       <li key={fact}>{fact}</li>
                     ))}
@@ -423,14 +540,23 @@ export function PolymarketFocusModal({
             )}
           </div>
 
+          {/* 보유자 코멘트 1~2건은 본문에 — 전체는 접힌 곳에 */}
+          {holders && holders.notes.length > 0 ? (
+            <PolymarketHoldersTop lang={lang} notes={holders.notes.slice(0, 2)} holderCount={holders.holderCount} />
+          ) : null}
+
+          <PolymarketWhales lang={lang} data={whales} loading={whalesLoading} posts={evidence?.whalePosts ?? []} />
+
           {/* 접어 둔 세부 */}
-          <details className="rounded-[3px] border border-amber-600/25 bg-amber-500/[0.02]">
-            <summary className="cursor-pointer px-3 py-2 text-sm text-amber-200/75 hover:text-amber-50">
+          <details className="border" style={{ borderColor: PM_RULE }}>
+            <summary className="cursor-pointer px-3 py-2 text-sm" style={{ color: PM_MUTED }}>
               {en ? "More · order book, all holders, full evidence" : "더 보기 · 호가창 · 보유자 전체 · 근거 세부"}
             </summary>
-            <div className="space-y-3 border-t border-amber-600/15 px-2 py-2">
+            <div className="space-y-3 border-t px-2 py-2" style={{ borderColor: PM_RULE }}>
               <div>
-                <div className="px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.1em] text-amber-200/55">{en ? "Order book" : "호가창"}</div>
+                <div className="px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.1em]" style={{ color: PM_FAINT }}>
+                  {en ? "Order book" : "호가창"}
+                </div>
                 <PolymarketOrderBook lang={lang} book={live.book} status={live.status} />
               </div>
               <PolymarketHolders lang={lang} data={holders} loading={holdersLoading} />
@@ -438,8 +564,8 @@ export function PolymarketFocusModal({
             </div>
           </details>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-600/15 pt-2">
-            <p className="text-micro leading-snug text-amber-200/40">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2" style={{ borderColor: PM_RULE }}>
+            <p className="text-micro leading-snug" style={{ color: PM_FAINT }}>
               {en
                 ? "Prices come from Polymarket participants. This is not a call to trade, and no order can be placed here."
                 : "확률은 Polymarket 참여자들이 매긴 가격입니다. 매매를 권하지 않고, 주문도 넣을 수 없습니다."}
@@ -448,7 +574,8 @@ export function PolymarketFocusModal({
               href={market.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 rounded-[2px] border border-amber-500/40 px-2 py-0.5 font-mono text-micro text-amber-100 hover:bg-amber-500/20"
+              className="shrink-0 border px-2 py-0.5 font-mono text-micro"
+              style={{ borderColor: PM_INK, color: PM_INK }}
             >
               Polymarket ↗
             </a>

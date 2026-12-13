@@ -24,6 +24,8 @@ export type GammaMarket = {
   outcomes?: string;
   outcomePrices?: string;
   clobTokenIds?: string;
+  /** 온체인 컨디션 id — 큰손 체결 조회(`data-api /v2/trades?condition=`)에 쓴다 */
+  conditionId?: string;
   closed?: boolean;
   active?: boolean;
   acceptingOrders?: boolean;
@@ -166,7 +168,15 @@ function cleanText(raw: string | undefined, limit: number): string | null {
 }
 
 export type EvidenceCounter = (
-  market: { keywordIds: string[]; subjectIds: string[]; theater: NewsTheater | null },
+  market: {
+    keywordIds: string[];
+    subjectIds: string[];
+    /** 질문에 실제로 나온 주체 */
+    entityIds: string[];
+    theater: NewsTheater | null;
+    question: string;
+    topic: PolymarketTopic;
+  },
 ) => { news: number; official: number } | null;
 
 /** gamma 사건 목록 → 화면 목록. 근거 건수는 넘겨받은 함수로 센다(자료가 없으면 null). */
@@ -195,7 +205,10 @@ export function buildMarketList(options: {
       options.countEvidence?.({
         keywordIds: kw.ids,
         subjectIds: kw.subjectIds,
+        entityIds: kw.questionSubjectIds,
         theater: kw.theater,
+        question: picked.market.question?.trim() || event.title || "",
+        topic,
       }) ?? null;
 
     out.push({
@@ -214,6 +227,7 @@ export function buildMarketList(options: {
       daysToClose: daysUntil(endDate, options.now),
       tokenId,
       noTokenId: noTokenIdOf(picked.market),
+      conditionId: /^0x[0-9a-fA-F]{64}$/.test(picked.market.conditionId ?? "") ? picked.market.conditionId! : null,
       url: eventUrl(event),
       focus: kw.focus,
       theater: kw.theater,

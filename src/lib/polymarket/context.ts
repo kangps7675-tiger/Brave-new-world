@@ -1,6 +1,7 @@
-import { desc, gte, sql } from "drizzle-orm";
+import { and, desc, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { firmsFires, newsStreamSnapshots, officialDocFeed, theaterSignalDaily } from "@/db/schema";
+import { firmsFires, newsStreamSnapshots, officialDocFeed, telegramAlerts, theaterSignalDaily } from "@/db/schema";
+import { TELEGRAM_WHALE_CHANNELS } from "@/data/telegramChannels";
 import { getCached, setCached } from "@/lib/apiCache";
 import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
 import type {
@@ -8,6 +9,7 @@ import type {
   EvidenceDocItem,
   EvidenceNewsItem,
   EvidenceSignalDay,
+  EvidenceWhalePost,
 } from "@/lib/polymarket/types";
 
 /**
@@ -159,6 +161,34 @@ async function loadSignals(now: number): Promise<EvidenceSignalDay[]> {
   }));
 }
 
+const WHALE_POST_WINDOW_HOURS = 48;
+const WHALE_POST_LIMIT = 300;
+
+/** 고래 알람 채널 글 — 마켓 제목과 체결 금액이 들어 있어 시각과 함께 쓸 수 있다 */
+async function loadWhalePosts(now: number): Promise<EvidenceWhalePost[]> {
+  const usernames = TELEGRAM_WHALE_CHANNELS.map((ch) => ch.username);
+  if (usernames.length === 0) return [];
+  const since = new Date(now - WHALE_POST_WINDOW_HOURS * 3_600_000).toISOString();
+  const db = await getDb();
+  const rows = await db
+    .select({
+      channel: telegramAlerts.channelUsername,
+      text: telegramAlerts.text,
+      at: telegramAlerts.receivedAt,
+      url: telegramAlerts.messageUrl,
+    })
+    .from(telegramAlerts)
+    .where(and(inArray(telegramAlerts.channelUsername, usernames), gte(telegramAlerts.receivedAt, since)))
+    .orderBy(desc(telegramAlerts.receivedAt))
+    .limit(WHALE_POST_LIMIT);
+  return rows.map((row) => ({
+    channel: row.channel,
+    text: row.text,
+    at: row.at,
+    url: row.url,
+  }));
+}
+
 async function loadFirms(now: number): Promise<Record<string, number>> {
   const since = isoDate(now - FIRMS_LOOKBACK_DAYS * 86_400_000);
   const db = await getDb();
@@ -184,9 +214,11 @@ export function emptyEvidenceContext(): EvidenceContext {
     docs: [],
     signals: [],
     firmsByTheater: {},
+    whalePosts: [],
     newsFailed: true,
     docsFailed: true,
     signalsFailed: true,
+    whalePostsFailed: true,
     newsAsOf: null,
     docsAsOf: null,
   };
@@ -202,22 +234,25 @@ export async function loadEvidenceContext(now = Date.now()): Promise<EvidenceCon
     withTimeout(loadDocs(now), CONTEXT_BUDGET_MS),
     withTimeout(loadSignals(now), CONTEXT_BUDGET_MS),
     withTimeout(loadFirms(now), CONTEXT_BUDGET_MS),
+    withTimeout(loadWhalePosts(now), CONTEXT_BUDGET_MS),
   ]);
-  const [news, docs, signals, firms] = results;
+  const [news, docs, signals, firms, whalePosts] = results;
 
   const ctx: EvidenceContext = {
     news: news?.items ?? [],
     docs: docs?.items ?? [],
     signals: signals ?? [],
     firmsByTheater: firms ?? {},
+    whalePosts: whalePosts ?? [],
     newsFailed: news == null,
     docsFailed: docs == null,
     signalsFailed: signals == null,
+    whalePostsFailed: whalePosts == null,
     newsAsOf: news?.asOf ?? null,
     docsAsOf: docs?.asOf ?? null,
   };
   // 하나도 못 읽었으면 30초 뒤에 다시 본다
-  const empty = ctx.newsFailed && ctx.docsFailed && ctx.signalsFailed;
+  const empty = ctx.newsFailed && ctx.docsFailed && ctx.signalsFailed && ctx.whalePostsFailed;
   setCached(CONTEXT_KEY, ctx, empty ? 30_000 : CONTEXT_TTL_MS);
   return ctx;
 }

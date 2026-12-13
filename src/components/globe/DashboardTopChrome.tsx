@@ -82,6 +82,8 @@ export interface DashboardTopChromeProps {
   /** 관측대 soft unlock — ViewModeSwitcher 잠금 표시 */
   /** 검색 아래. 지정학의 전쟁 흐름 네 갈래. */
   belowNav?: ReactNode;
+  /** 상단 스트립 오른쪽 — 예측 시장 칩(확률·변동). 시계 왼쪽에 놓는다 */
+  polymarketChip?: ReactNode;
 }
 
 /**
@@ -135,6 +137,7 @@ export function DashboardTopChrome({
   macroBriefingOpen = false,
   onToggleMacroBriefing,
   belowNav,
+  polymarketChip,
 }: DashboardTopChromeProps) {
   const [rightMetricsPinned, setRightMetricsPinned] = useState(false);
   if (intelSheetOpen) return null;
@@ -371,7 +374,8 @@ export function DashboardTopChrome({
                 {t("sceneMissionStart", labelLanguage)}
               </button>
             </div>
-            <div className="shrink-0">
+            <div className="flex shrink-0 items-center gap-2">
+              {polymarketChip}
               <ImmersionDigitalClock lang={labelLanguage} variant="top" />
             </div>
           </div>

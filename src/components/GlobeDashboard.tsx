@@ -115,6 +115,7 @@ import { LANDING_LANG_EVENT, readLandingLanguageChoice } from "@/lib/landingLang
 import { IncidentStack } from "@/components/globe/IncidentStack";
 import { EventDock } from "@/components/globe/EventDock";
 import { RightDock } from "@/components/globe/RightDock";
+import { PolymarketNavChip } from "@/components/globe/PolymarketNavChip";
 import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
 import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { FeedDrawer } from "@/components/globe/FeedDrawer";
@@ -163,7 +164,6 @@ import {
   type FrontViewId,
   type MaritimeViewId,
 } from "@/lib/rightDockLayout";
-import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { SegmentedDockPanel } from "@/components/globe/SegmentedDockPanel";
 import { LandActivityPanel } from "@/components/globe/LandActivityPanel";
@@ -6525,6 +6525,14 @@ export function GlobeDashboard({
         onOpenSettings={() => openLeftDrawer("settings")}
         onOpenData={() => openLeftDrawer("data")}
         onOpenControlsGuide={() => setShowControlsGuide(true)}
+        polymarketChip={
+          <PolymarketNavChip
+            lang={labelLanguage}
+            onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+            focusMarketId={predictFocusId}
+            onFocusConsumed={() => setPredictFocusId(null)}
+          />
+        }
         belowNav={
           viewerMode === "conflict" ? (
             <div className="flex min-w-0 flex-wrap items-start gap-1.5">
@@ -6937,7 +6945,7 @@ export function GlobeDashboard({
           0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
         */}
         <div
-          className={`pointer-events-none fixed ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "right-3 flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && deskOpenId != null ? "[&_*]:!pointer-events-none" : ""}`}
+          className={`pointer-events-none fixed transition-[right] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && deskOpenId != null ? "[&_*]:!pointer-events-none" : ""}`}
           aria-hidden={!isPhoneUi && deskOpenId != null ? true : undefined}
           style={
             isPhoneUi
@@ -6948,6 +6956,9 @@ export function GlobeDashboard({
               : {
                   top: CHROME_DOCK_TOP(isCompactUi),
                   bottom: "0.75rem",
+                  // 「실시간 속보」 수신함이 열려 있으면 그 왼쪽으로 비켜선다 —
+                  // 예전에는 이 기둥이 수신함(z 900) 아래에 깔려 도크가 통째로 가려졌다.
+                  right: !landingCurtainActive && deskInboxOpen && deskOpenId == null ? "calc(23rem + 1.25rem)" : "0.75rem",
                 }
           }
         >
@@ -7004,31 +7015,13 @@ export function GlobeDashboard({
             lang={labelLanguage}
             compact={isPhoneUi}
             openRequest={dockOpenRequest}
-            defaultOpenId="predict"
+            defaultOpenId="front"
             onActiveChange={(id) => {
               const flags = dockLayerFlags(id, frontView, maritimeView);
               setNavalPanelOpen(flags.navalPanelOpen);
               setLandPanelOpen(flags.landPanelOpen);
             }}
             entries={[
-              {
-                id: "predict",
-                label: labelLanguage === "en" ? "Polymarket" : "예측",
-                title:
-                  labelLanguage === "en"
-                    ? "Prediction markets · probability history, order book, evidence"
-                    : "예측 시장 · 확률 추이·호가창·근거",
-                content: (
-                  <PolymarketPanel
-                    lang={labelLanguage}
-                    compact={isPhoneUi}
-                    flush
-                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
-                    focusMarketId={predictFocusId}
-                    onFocusConsumed={() => setPredictFocusId(null)}
-                  />
-                ),
-              },
               {
                 id: "front",
                 label: labelLanguage === "en" ? "Front" : "전선·육상",
