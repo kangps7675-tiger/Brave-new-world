@@ -111,7 +111,14 @@ export type PendingNominee = {
   nameEn: string;
   noteKo: string;
   noteEn: string;
+  /** 청문회·표결 예정일 — 아직 오지 않은 날짜일 수 있다 */
   hearingAt?: string;
+  /**
+   * 지명·내정일. 「인물 교체 동향」의 날짜는 이 값을 쓴다 — hearingAt은 앞으로 올 날짜라
+   * 그대로 적으면 오늘보다 미래 날짜가 목록 맨 위에 뜬다(2026-12-13 확인).
+   * 지명일을 모르면 비우고, 목록은 청문회 날짜나 현직 취임일로 물러선다.
+   */
+  nominatedAt?: string;
 };
 
 /** 취임과 별개로 최근에 맡은 자리나 역할 변화 */

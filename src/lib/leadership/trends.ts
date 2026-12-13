@@ -245,7 +245,7 @@ export function recentChanges(leaders: readonly Leader[], asOf: string, days: nu
       rows.push({ leader, date: leader.update.date, kind: "update" });
     }
     if (leader.pending) {
-      rows.push({ leader, date: leader.pending.hearingAt ?? leader.since, kind: "pending" });
+      rows.push({ leader, date: leader.pending.nominatedAt ?? leader.pending.hearingAt ?? leader.since, kind: "pending" });
     }
   }
   return rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));

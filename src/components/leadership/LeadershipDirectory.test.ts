@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./LeadershipDirectory.module.css", () => ({
   default: new Proxy({}, { get: (_target, key) => String(key) }),
 }));
-import { LEADERS } from "@/data/leadership";
+import { LEADERS, LEADERSHIP_AS_OF } from "@/data/leadership";
 import { PersonPanel } from "./PersonPanel";
 import { LeadershipDirectory } from "./LeadershipDirectory";
 
@@ -46,6 +46,17 @@ describe("조직도 화면", () => {
 
   it("엠대시를 쓰지 않는다", () => {
     expect(html).not.toContain("—");
+  });
+
+  it("상단 확인일과 하단 대조일이 같은 기준일을 쓴다", () => {
+    expect(html).toContain(`현직 확인 ${LEADERSHIP_AS_OF}`);
+    expect(html).toContain(`${LEADERSHIP_AS_OF}에 대조했습니다`);
+    expect(html).not.toContain("2026-12-09에 대조했습니다");
+  });
+
+  it("인물 교체 동향에 오늘보다 미래 날짜를 적지 않는다", () => {
+    // 지명일이 청문회 예정일로 바뀌면 "2026. 12. 14."가 목록 맨 위에 뜨던 문제(2026-12-13)
+    expect(html).not.toContain("2026. 12. 14.");
   });
 });
 
