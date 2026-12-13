@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePredictionMarketAllowed } from "./usePredictionMarketAllowed";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { matchKeywordIds, resolveMarketKeywords } from "@/lib/polymarket/keywords";
 import type { PolymarketListPayload, PolymarketMarket } from "@/lib/polymarket/types";
@@ -52,10 +53,11 @@ export function PolymarketCaseMatch({
 }) {
   const en = lang === "en";
   const [match, setMatch] = useState<PolymarketMarket | null>(null);
+  const allowed = usePredictionMarketAllowed();
 
   useEffect(() => {
     let alive = true;
-    if (!text || text.length < 8) return undefined;
+    if (!allowed || !text || text.length < 8) return undefined;
     void loadList().then((payload) => {
       if (!alive || !payload?.markets?.length) return;
       setMatch(pickMarketForText(text, payload.markets));
@@ -63,9 +65,9 @@ export function PolymarketCaseMatch({
     return () => {
       alive = false;
     };
-  }, [text]);
+  }, [text, allowed]);
 
-  if (!match) return null;
+  if (!allowed || !match) return null;
 
   return (
     <div className="mt-2 rounded-sm border border-[#6b4a22]/35 bg-[#efe0bf]/70 px-2 py-1.5" data-polymarket-case-match>

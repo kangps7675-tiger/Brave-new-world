@@ -119,6 +119,7 @@ import { IncidentStack } from "@/components/globe/IncidentStack";
 import { EventDock } from "@/components/globe/EventDock";
 import { RightDock } from "@/components/globe/RightDock";
 import { PolymarketNavChip } from "@/components/globe/PolymarketNavChip";
+import { usePredictionMarketAllowed } from "@/components/globe/polymarket/usePredictionMarketAllowed";
 import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
 import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { FeedDrawer } from "@/components/globe/FeedDrawer";
@@ -1318,6 +1319,7 @@ export function GlobeDashboard({
   /** 양피지에서 「추이 보기」를 누르면 도크 「예측」 칸을 열고 그 마켓을 고른다 */
   const [dockOpenRequest, setDockOpenRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [predictFocusId, setPredictFocusId] = useState<string | null>(null);
+  const predictionMarketAllowed = usePredictionMarketAllowed();
   const [landSelectedId, setLandSelectedId] = useState<string | null>(null);
   const landActivity = useLandActivityLayer({
     enabled: landPanelOpen || landLayerOn,
@@ -6614,12 +6616,14 @@ export function GlobeDashboard({
         onOpenData={() => openLeftDrawer("data")}
         onOpenControlsGuide={() => setShowControlsGuide(true)}
         polymarketChip={
+          predictionMarketAllowed ? (
           <PolymarketNavChip
             lang={labelLanguage}
             onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
             focusMarketId={predictFocusId}
             onFocusConsumed={() => setPredictFocusId(null)}
           />
+          ) : null
         }
         belowNav={
           viewerMode === "conflict" ? (
