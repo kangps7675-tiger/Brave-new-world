@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { landingCopy } from "@/components/landing/landingCopy";
 import { BRAND_NAME } from "@/lib/brand";
+import { FLASH_VERDICTS, flashVerdictHint, flashVerdictLabel } from "@/lib/news/flashVerdict";
 
 /** 웹 첫 화면 소개 문구 — 속보를 받고 원문으로 확인하는 정보 브리핑의 결을 지킨다. */
 
@@ -77,5 +78,57 @@ describe("랜딩 소개 문구", () => {
     expect(landingCopy("en").navSurvey).toBe("Survey");
     const { SURVEY_URL } = await import("@/lib/survey");
     expect(SURVEY_URL).toMatch(/^https:\/\/docs\.google\.com\/forms\/d\/e\/[\w-]+\/viewform$/);
+  });
+});
+
+/**
+ * 랜딩의 확인 배지는 제품 판정과 같은 말을 써야 한다.
+ * 위(상단 통계)는 확인·유력·단독 보도·자료 없음인데 아래 요약만 탄탄함·교차확인·얇음·모으는 중이던
+ * 2026-12-13 지적을 여기서 몸어 둔다. 이름·설명을 하나라도 따로 쓰면 이 테스트가 먼저 깨진다.
+ */
+describe("랜딩 확인 배지 용어", () => {
+  it("배지 넷은 제품 판정 이름을 그대로 쓴다", () => {
+    for (const lang of ["ko", "en"] as const) {
+      const copy = landingCopy(lang);
+      expect(copy.badges.map((b) => b.tag)).toEqual(
+        FLASH_VERDICTS.map((verdict) => flashVerdictLabel(verdict, lang)),
+      );
+    }
+    expect(landingCopy("ko").badges.map((b) => b.tag)).toEqual([
+      "확인",
+      "유력",
+      "단독 보도",
+      "자료 없음",
+    ]);
+    expect(landingCopy("en").badges.map((b) => b.tag)).toEqual([
+      "Confirmed",
+      "Likely",
+      "Single report",
+      "No data",
+    ]);
+  });
+
+  it("배지 설명도 제품 툴픽 문장과 같다", () => {
+    for (const lang of ["ko", "en"] as const) {
+      const copy = landingCopy(lang);
+      expect(copy.badges.map((b) => b.body)).toEqual(
+        FLASH_VERDICTS.map((verdict) => flashVerdictHint(verdict, lang)),
+      );
+    }
+  });
+
+  it("상단 통계의 네 칸도 같은 이름으로 늘어놓는다", () => {
+    const ko = landingCopy("ko");
+    const en = landingCopy("en");
+    expect(ko.stats[0].label).toBe("소식마다 붙는 확인 상태(확인·유력·단독 보도·자료 없음)");
+    expect(en.stats[0].label).toBe("Status on every alert (confirmed, likely, single report, no data)");
+    expect(ko.stats[0].n).toBe(FLASH_VERDICTS.length);
+  });
+
+  it("다른 배지 말버릴(탄탄함·교차확인·얇음·모으는 중)을 쓰지 않는다", () => {
+    const legacyKo = /탄탄함|교차확인|근거가 얇|모으는 중/;
+    const legacyEn = /\bSolid\b|Cross-checked|Thin\b|Gathering/;
+    expect(collectStrings(landingCopy("ko")).filter((s) => legacyKo.test(s))).toEqual([]);
+    expect(collectStrings(landingCopy("en")).filter((s) => legacyEn.test(s))).toEqual([]);
   });
 });

@@ -1,5 +1,24 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { BRAND_MOTIF, BRAND_NAME } from "@/lib/brand";
+import {
+  FLASH_VERDICTS,
+  flashVerdictHint,
+  flashVerdictLabel,
+  flashVerdictNote,
+  type FlashVerdict,
+} from "@/lib/news/flashVerdict";
+
+/**
+ * 랜딩의 확인 배지 색 — 제품 배지(`FLASH_VERDICT_INK`)와 같은 계열만 쓴다.
+ * 확인 초록 · 유력 호박 · 단독 보도 옅은 갈색 · 자료 없음 회색.
+ * 색만 보고 판정을 읽지 않도록 배지에는 언제나 단어가 함께 붙는다.
+ */
+const BADGE_CLASS: Record<FlashVerdict, string> = {
+  confirmed: "bg-[#1f4630] text-[#f2efe6]",
+  likely: "bg-[#8a5a12] text-[#fbf3e2]",
+  solo: "bg-[#5e4e3a] text-[#f2efe6]",
+  nodata: "border border-dashed border-[#8a8275] text-[#d7e0e6]",
+};
 
 export function pick(lang: LabelLanguage, ko: string, en: string): string {
   return lang === "en" ? en : ko;
@@ -56,7 +75,14 @@ export function landingCopy(lang: LabelLanguage) {
     threatEyebrow: t("지금 확인할 수 있는 것", "What the desk can check right now"),
     threatTitle: t("상선 피격, 위성 열원, 공식 관보를 한 화면에서 봅니다.", "Ship attacks, satellite heat, and official documents, side by side."),
     stats: [
-      { n: 4, s: t("가지", "labels"), label: t("소식마다 붙는 확인 상태(확인·유력·단독 보도·자료 없음)", "Status on every alert (confirmed, likely, single report, no data)") },
+      {
+        n: FLASH_VERDICTS.length,
+        s: t("가지", "labels"),
+        label: t(
+          `소식마다 붙는 확인 상태(${FLASH_VERDICTS.map((v) => flashVerdictLabel(v, "ko")).join("·")})`,
+          `Status on every alert (${FLASH_VERDICTS.map((v) => flashVerdictLabel(v, "en").toLowerCase()).join(", ")})`,
+        ),
+      },
       { n: 8, s: t("종", "sources"), label: t("서로 맞춰 보는 공개 출처", "Public sources checked against each other") },
       { n: 6, s: t("시간", "hours"), label: t("마다 새로 고르는 사진 뉴스", "Between each photo-news pick") },
       { n: 9, s: t("개", "tools"), label: t("핵심 화면 밖 상세 기능", "Tools beyond the main screen") },
@@ -144,8 +170,8 @@ export function landingCopy(lang: LabelLanguage) {
       {
         title: t("깜빡이는 점은 방금 들어온 속보", "A blinking dot is an alert that just arrived"),
         body: t(
-          "전선 속보가 가리키는 자리입니다. 테두리 색은 출처가 얼마나 탄탄한지를 뜻해요.",
-          "Where a front-line alert points. The ring color is how solid the sourcing is.",
+          "전선 속보가 가리키는 자리입니다. 테두리 색은 확인 상태(확인·유력·단독 보도·자료 없음)를 뜻해요.",
+          "Where a front-line alert points. The ring color is the confirmation status: confirmed, likely, single report, no data.",
         ),
       },
       {
@@ -425,17 +451,20 @@ export function landingCopy(lang: LabelLanguage) {
       ["NASA FIRMS", t("위성 화재·열 감지", "Satellite fire and heat detection")],
       [t("언론 보도", "Press reports"), t("떨어진 곳과 외교 움직임", "Reported impacts and diplomatic moves")],
     ] as Array<[string, string]>,
-    badgeTitle: t("소식마다 붙는 근거 배지", "A sourcing badge on each item"),
-    badges: [
-      { tag: t("탄탄함", "Solid"), cls: "bg-[#0f766e] text-white", body: t("여러 종류의 공개 출처가 같은 이야기를 해요. 시간이 없으면 여기부터 보세요.", "Several kinds of public sources say the same thing. If you are short on time, start here.") },
-      { tag: t("교차확인", "Cross-checked"), cls: "bg-[#1d4ed8] text-white", body: t("서로 다른 출처가 한쪽으로 맞춰졌어요. 천천히 볼 만해요.", "Different sources have lined up. Worth a slower look.") },
-      { tag: t("얇음", "Thin"), cls: "bg-[#a16207] text-white", body: t("아직 근거가 적어요. 단서로만 보고 사실처럼 믿지는 마세요.", "The evidence is still thin. Treat it as a lead, not as fact.") },
-      { tag: t("모으는 중", "Gathering"), cls: "border border-dashed border-[#a3b3bf] text-[#d7e0e6]", body: t("확인할 자료를 아직 모으고 있어요.", "The material to check is still being gathered.") },
-    ],
-    badgeFoot: t(
-      "근거가 얇은 속보는 크게 띄우지 않습니다. 사라진 게 아니라, 읽기 전에 한 번 걸러 둔 거예요.",
-      "Thin alerts are not put up large. They are not gone. They were filtered before you had to read them.",
-    ),
+    badgeTitle: t("소식마다 붙는 확인 상태", "Confirmation status on each item"),
+    /**
+     * 배지 넷은 제품이 쓰는 판정 그대로다 — 이름도 설명도 `flashVerdict` 한 곳에서 온다.
+     * 랜딩만 다른 말(탄탄함·교차확인·얇음·모으는 중)을 쓰면, 같은 소식을 두 개의 등급으로 읽는다.
+     */
+    badges: FLASH_VERDICTS.map((verdict) => ({
+      tag: flashVerdictLabel(verdict, lang),
+      cls: BADGE_CLASS[verdict],
+      body: flashVerdictHint(verdict, lang),
+    })),
+    badgeFoot: `${flashVerdictNote(lang)} ${t(
+      "근거가 적은 속보는 크게 띄우지 않습니다. 사라진 게 아니라, 읽기 전에 한 번 걸러 둔 거예요.",
+      "Alerts with thin sourcing are not put up large. They are not gone — they were filtered before you had to read them.",
+    )}`,
     faqEyebrow: t("자주 묻는 질문", "FAQ"),
     faq: [
       {

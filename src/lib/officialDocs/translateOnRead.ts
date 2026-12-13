@@ -15,6 +15,7 @@
  */
 
 import { translateWithProviders } from "@/lib/translateProviders";
+import { normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "@/lib/militaryTerms";
 import { isMostlyKorean } from "@/lib/koreanTranslate";
 import { looksEnglish, type Translator } from "./translate";
 
@@ -56,8 +57,13 @@ export function rowsNeedingTitle<T extends RowWithTitle>(rows: readonly T[], lim
 export function serverDocTranslator(env: Env = process.env, fetchImpl: typeof fetch = fetch): Translator | null {
   if ((env.OFFICIAL_DOCS_READ_TRANSLATE ?? "").trim().toLowerCase() === "false") return null;
   if (!env.ANTHROPIC_API_KEY?.trim() && !env.DEEPL_API_KEY?.trim() && !env.GOOGLE_TRANSLATE_API_KEY?.trim()) return null;
-  return async (source, target) =>
-    (await translateWithProviders(source, target, { env, fetchImpl, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null; // 결과를 DB에 저장하니 한 문서에 한 번만 돈다
+  // 결과를 DB에 저장하니 한 문서에 한 번만 돈다 — 그래서 유료 번역(Anthropic)을 허용
+  return async (source, target) => {
+    // 우크라이나어 약어(БпЛА·КАБ)는 번역 전에 풀어 쓰고, 번역 뒤 남은 약어는 한국어 용어로 바꾼다
+    const text = target === "ko" ? normalizeSourceMilitaryTerms(source) : source;
+    const out = (await translateWithProviders(text, target, { env, fetchImpl, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null;
+    return out && target === "ko" ? normalizeKoMilitaryTerms(out) : out;
+  };
 }
 
 /** 화면 언어에 이미 맞는 제목인가 — 맞으면 번역 호출을 아낀다 */

@@ -141,6 +141,29 @@ describe("buildFrontlineFallback", () => {
     const ev = mapaNightEvent(night({ launched: 120, shotDown: 100 }), NOW);
     expect(ev?.bodyKo).toContain("120대를 쏘았고 100대를 격추");
   });
+
+  /**
+   * 실서버에서 "드론 619대 · 미사일 32발 · 유도폭탄 70발. 모두 520발."이 나갔다.
+   * 520은 mapa.ua의 `total_objects`(추적 표적 묶음 수)이고 탄 수 합계가 아니다(합은 721).
+   * 합계 문구를 쓰지 않고 유형별 수치만 적는지 실응답 값으로 고정한다.
+   */
+  it("탄 수 합계가 아닌 total_objects를 '모두 N발'로 적지 않는다", () => {
+    const ev = mapaNightEvent(
+      night({ day: "2026-12-12", totalObjects: 520, drones: 619, missiles: 32, bombs: 70 }),
+      NOW,
+    );
+    expect(ev?.titleKo).toBe("우크라이나 야간 공습 — 드론 619대 · 미사일 32발 · 유도폭탄 70발");
+    expect(ev?.bodyKo).toContain("드론 619대 · 미사일 32발 · 유도폭탄 70발");
+    expect(ev?.bodyKo).not.toContain("모두");
+    expect(ev?.bodyKo).not.toContain("520");
+    expect(ev?.body).not.toContain("520");
+  });
+
+  it("끝나지 않은 공습은 수치가 늘어날 수 있다고 밝힌다", () => {
+    const ev = mapaNightEvent(night({ status: "active", totalObjects: 520, drones: 619, missiles: 32, bombs: 70 }), NOW);
+    expect(ev?.bodyKo).toContain("아직 끝나지 않은 공습");
+    expect(ev?.body).toContain("not over");
+  });
 });
 
 describe("regionIdForPoint", () => {

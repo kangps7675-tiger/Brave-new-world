@@ -9,7 +9,7 @@ import {
   RECENT_CHANGE_DAYS,
   REGIONS,
 } from "./leadership";
-import { isWithinDays } from "@/lib/leadership/trends";
+import { isWithinDays, recentChanges } from "@/lib/leadership/trends";
 
 /**
  * 조직도 자료 회귀 가드.
@@ -136,6 +136,28 @@ describe("인물", () => {
   it("최근 교체로 보이는 사람을 최소 몇 명 담았다", () => {
     const recent = LEADERS.filter((l) => isWithinDays(l.since, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS));
     expect(recent.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("인물 교체 동향에 확인일보다 뒤 날짜가 없다", () => {
+    const rows = recentChanges(LEADERS, LEADERSHIP_AS_OF, RECENT_CHANGE_DAYS);
+    for (const row of rows) {
+      expect(row.date, `${row.leader.id}/${row.kind}`).toMatch(datePattern);
+      expect(row.date <= LEADERSHIP_AS_OF, `${row.leader.id}/${row.kind}`).toBe(true);
+    }
+  });
+
+  it("후임 내정에는 청문회 날짜와 지명일을 따로 둔다", () => {
+    for (const leader of LEADERS) {
+      if (!leader.pending) continue;
+      if (leader.pending.hearingAt) {
+        expect(leader.pending.hearingAt, leader.id).toMatch(datePattern);
+        // 지명·내정일이 있으면 확인일보다 뒤일 수 없다(오늘보다 미래 날짜가 목록에 붙지 않게)
+        if (leader.pending.nominatedAt) {
+          expect(leader.pending.nominatedAt, leader.id).toMatch(datePattern);
+          expect(leader.pending.nominatedAt <= LEADERSHIP_AS_OF, leader.id).toBe(true);
+        }
+      }
+    }
   });
 });
 

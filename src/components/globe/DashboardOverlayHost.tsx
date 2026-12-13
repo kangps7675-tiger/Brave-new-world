@@ -150,6 +150,7 @@ import {
   type PurposeJobId,
 } from "@/components/PurposeJobOverlay";
 import {
+  clearLampFolded,
   clearWeeklyRecapFolded,
   markLampFolded,
   markPeriodSeen,
@@ -651,7 +652,14 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       !periodicBriefing &&
       !foldedPeriodicBriefing,
   );
-  const showFoldedBriefingTabs = showFoldedWeeklyTab;
+  /**
+   * 접힌 등불 탭 — 등불을 전체 화면 대신 접힌 탭으로만 낸 경우에도 사용자는 언제든 펼칠 수 있다.
+   * (랜딩 막을 막 걷힌 입장 직후에는 양피지가 화면을 다시 덮지 않도록 접힌 탭으로만 점화된다)
+   */
+  const showFoldedLampTab = Boolean(
+    foldedPeriodicBriefing && !periodicBriefing && !weeklyExpanded,
+  );
+  const showFoldedBriefingTabs = showFoldedWeeklyTab || showFoldedLampTab;
   /** 등불·주간 회고 중엔 좌레일 언마운트 — 스크림/접기 애니에 가려지거나 위로 밀리지 않게 */
   const railVisible =
     !intelSheetOpen &&
@@ -662,6 +670,31 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
 
   const foldedBriefingTabs = showFoldedBriefingTabs ? (
     <div className="pointer-events-auto flex flex-col items-start gap-1.5">
+      {showFoldedLampTab && foldedPeriodicBriefing ? (
+        <button
+          type="button"
+          onClick={() => {
+            clearLampFolded(foldedPeriodicBriefing.key);
+            onSetFoldedPeriodicBriefing(null);
+            onSetPeriodicBriefing(foldedPeriodicBriefing);
+          }}
+          className="group flex items-center gap-1.5 rounded-r-md border border-l-0 border-[#6b4a22]/60 bg-[#e8d4a8]/95 py-2.5 pl-1.5 pr-2 text-[#3d2a18] shadow-[0_10px_28px_rgba(0,0,0,0.35)] backdrop-blur-md transition hover:bg-[#f3e6c4] hover:pl-2.5"
+          aria-label={
+            labelLanguage === "en" ? "Reopen today's lamp" : "오늘의 등불 다시 펼치기"
+          }
+          title={labelLanguage === "en" ? "Today's lamp" : "오늘의 등불"}
+        >
+          <span
+            className="text-micro font-semibold tracking-[0.14em]"
+            style={{ writingMode: "vertical-rl", textOrientation: "mixed" }}
+          >
+            {labelLanguage === "en" ? "Lamp" : "등불"}
+          </span>
+          <span className="text-sm leading-none" aria-hidden>
+            {"\u25cf"}
+          </span>
+        </button>
+      ) : null}
       {showFoldedWeeklyTab && weeklyRecap ? (
         <button
           type="button"
