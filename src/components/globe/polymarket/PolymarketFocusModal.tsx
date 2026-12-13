@@ -175,6 +175,8 @@ export function PolymarketFocusModal({
   holdersLoading,
   selectedPin,
   onSelectPin,
+  soundMuted,
+  onToggleSound,
   onClose,
   onGoToLocation,
 }: {
@@ -193,6 +195,9 @@ export function PolymarketFocusModal({
   holdersLoading: boolean;
   selectedPin: number | null;
   onSelectPin: (t: number | null) => void;
+  /** 급변 소리 음소거 — 창을 열어 둔 동안만 소리가 난다 */
+  soundMuted: boolean;
+  onToggleSound: () => void;
   onClose: () => void;
   onGoToLocation?: (lat: number, lng: number) => void;
 }) {
@@ -250,6 +255,28 @@ export function PolymarketFocusModal({
             </div>
             <h2 className="mt-0.5 text-base font-semibold leading-snug text-amber-50 sm:text-lg">{market.question}</h2>
           </div>
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-pressed={!soundMuted}
+            aria-label={
+              soundMuted
+                ? en
+                  ? "Turn spike sound on"
+                  : "급변 소리 켜기"
+                : en
+                  ? "Mute spike sound"
+                  : "급변 소리 끄기"
+            }
+            title={soundMuted ? (en ? "Spike sound off" : "급변 소리 꺼짐") : en ? "Spike sound on" : "급변 소리 켜짐"}
+            className={`shrink-0 rounded-[2px] border px-2 py-1 font-mono text-micro ${
+              soundMuted
+                ? "border-amber-600/30 text-amber-200/50 hover:text-amber-50"
+                : "border-amber-500/50 text-amber-100 hover:bg-amber-500/20"
+            }`}
+          >
+            {soundMuted ? (en ? "sound off" : "소리 꺼짐") : en ? "sound on" : "소리 켜짐"}
+          </button>
           <button
             type="button"
             onClick={onClose}

@@ -5,9 +5,12 @@ import { createPortal } from "react-dom";
 import { DeskPanelHeader, LiveDot, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
+import { PolymarketSpikeBanner } from "@/components/globe/polymarket/PolymarketSpikeBanner";
+import { emitBreakingDispatchSound } from "@/components/SoundEffectsBridge";
 import { usePolymarketLive } from "@/components/globe/polymarket/usePolymarketLive";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { closeState, pickHeadlineMarket } from "@/lib/polymarket/markets";
+import { createSpikeTracker, detectSpike, shouldPlaySpikeSound, type Spike } from "@/lib/polymarket/spike";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
@@ -105,6 +108,9 @@ export function PolymarketPanel({
   const [holders, setHolders] = useState<PolymarketHoldersPayload | null>(null);
   const [holdersLoading, setHoldersLoading] = useState(false);
   const [selectedPin, setSelectedPin] = useState<number | null>(null);
+  const [spike, setSpike] = useState<{ market: PolymarketMarket; event: Spike } | null>(null);
+  const [soundMuted, setSoundMuted] = useState(false);
+  const spikeTracker = useRef(createSpikeTracker());
   const autoOpened = useRef(false);
 
   const markets = payload?.markets ?? [];
@@ -228,6 +234,37 @@ export function PolymarketPanel({
       alive = false;
     };
   }, [selected, intervalId, lang]);
+
+  // 마켓을 바꾸면 급변 기준을 새로 잡는다 — 다른 마켓의 옛 가격과 견주면 안 된다
+  useEffect(() => {
+    spikeTracker.current = createSpikeTracker();
+    setSpike(null);
+  }, [selectedId]);
+
+  /**
+   * 급변 감지. 첫 값은 기준으로만 쓰고 울리지 않는다.
+   *
+   * 큰 창에서 그 마켓을 보고 있으면 소리만 내고 배너는 띄우지 않는다(같은 사실을 두 번 알리지 않는다).
+   * 창이 닫혀 있거나 음소거면 조용한 배너만 띄운다. 소리는 어느 경우에도 배너 쪽에서 나지 않는다.
+   * 소리는 예전 「오늘의 등불」이 쓰던 타전음+박수(cheer), 타전음+쾅(dark)을 그대로 쓴다.
+   */
+  useEffect(() => {
+    if (!selected || live.price == null) return;
+    const event = detectSpike(spikeTracker.current, live.price, Date.now());
+    if (!event) return;
+    const playSound = shouldPlaySpikeSound({
+      spikeMarketId: selected.id,
+      focusMarketId: selectedId,
+      focusOpen,
+      muted: soundMuted,
+    });
+    if (playSound) {
+      emitBreakingDispatchSound({ bed: event.direction === "up" ? "cheer" : "dark" });
+      setSpike(null);
+      return;
+    }
+    setSpike({ market: selected, event });
+  }, [live.price, selected, selectedId, focusOpen, soundMuted]);
 
   const openMarket = (market: PolymarketMarket) => {
     setSelectedId(market.id);
@@ -391,6 +428,8 @@ export function PolymarketPanel({
           holdersLoading={holdersLoading}
           selectedPin={selectedPin}
           onSelectPin={setSelectedPin}
+          soundMuted={soundMuted}
+          onToggleSound={() => setSoundMuted((v) => !v)}
               onClose={closeFocus}
               onGoToLocation={onGoToLocation}
             />,
@@ -403,6 +442,20 @@ export function PolymarketPanel({
           ? "Market prices from Polymarket, not a call to trade. No orders can be placed here."
           : "확률은 Polymarket 참여자들이 매긴 가격입니다. 매매를 권하지 않고, 주문도 넣을 수 없습니다."}
       </p>
+
+      {spike ? (
+        <PolymarketSpikeBanner
+          lang={lang}
+          spike={spike.event}
+          question={spike.market.question}
+          onOpen={() => {
+            setSelectedId(spike.market.id);
+            setFocusOpen(true);
+            setSpike(null);
+          }}
+          onClose={() => setSpike(null)}
+        />
+      ) : null}
     </section>
   );
 }
