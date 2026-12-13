@@ -290,3 +290,19 @@ export function matchesMarketText(
 ): boolean {
   return isEvidenceMatch(text, { ids: market.keywordIds, subjectIds: market.subjectIds }).ok;
 }
+
+/**
+ * 첫 진입에 크게 열어 줄 대표 마켓. 거래대금이 크고 24시간 변동이 큰 쪽을 고른다.
+ * 근거가 붙은 마켓에 약간의 가점을 준다 — 빈 카드만 늘어놓지 않으려는 것.
+ */
+export function pickHeadlineMarket(markets: PolymarketMarket[]): PolymarketMarket | null {
+  let best: { market: PolymarketMarket; score: number } | null = null;
+  for (const market of markets) {
+    const volume = market.volume24h ?? 0;
+    const move = Math.abs(market.change24h ?? 0);
+    const evidence = market.evidence?.total ?? 0;
+    const score = Math.log10(1 + volume) * (1 + move * 4) + Math.min(3, evidence) * 0.4;
+    if (!best || score > best.score) best = { market, score };
+  }
+  return best?.market ?? null;
+}

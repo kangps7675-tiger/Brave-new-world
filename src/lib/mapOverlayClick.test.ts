@@ -51,6 +51,7 @@ describe("지도 위 DOM 클릭 판정", () => {
     expect(MAP_OVERLAY_CLICK_SELECTOR).toContain(".maplibregl-marker");
     expect(MAP_OVERLAY_CLICK_SELECTOR).toContain(".maplibregl-popup");
     expect(MAP_OVERLAY_CLICK_SELECTOR).toContain(".maplibregl-ctrl");
+    expect(MAP_OVERLAY_CLICK_SELECTOR).toContain("[data-ui-dismiss]");
   });
 });
 

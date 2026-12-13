@@ -45,6 +45,8 @@ type Props = {
   onSelectPin: (t: number | null) => void;
   emptyText: string;
   ariaLabel: string;
+  /** 큰 분석 창처럼 고정 높이가 필요할 때 */
+  height?: number;
 };
 
 export function PolymarketChart({
@@ -59,10 +61,11 @@ export function PolymarketChart({
   onSelectPin,
   emptyText,
   ariaLabel,
+  height: heightProp,
 }: Props) {
   const en = lang === "en";
   const expanded = useDockExpanded();
-  const height = expanded ? 240 : 92;
+  const height = heightProp ?? (expanded ? 240 : 92);
   const [hover, setHover] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 

@@ -26,6 +26,8 @@ type Props = {
   onActiveChange?: (id: string | null) => void;
   /** 다른 화면(양피지 등)에서 특정 칸을 열어 달라고 할 때. nonce가 바뀌면 다시 연다 */
   openRequest?: { id: string; nonce: number } | null;
+  /** 처음 열어 둘 칸. 없으면 접힌 채로 시작한다 */
+  defaultOpenId?: string | null;
 };
 
 /**
@@ -37,9 +39,9 @@ type Props = {
  * 칸의 내용은 한 번만 만들어 두고 자리만 옮기므로, 크게 키워도 불러 둔 자료와
  * 고른 달·탭이 그대로 남는다.
  */
-export function RightDock({ lang, entries, compact = false, onActiveChange, openRequest }: Props) {
+export function RightDock({ lang, entries, compact = false, onActiveChange, openRequest, defaultOpenId = null }: Props) {
   const en = lang === "en";
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(defaultOpenId);
   const [expanded, setExpanded] = useState(false);
   const active = entries.find((entry) => entry.id === openId) ?? null;
 

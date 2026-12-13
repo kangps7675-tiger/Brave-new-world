@@ -1205,7 +1205,6 @@ export function GlobeDashboard({
     weeklyRecapSettled,
     periodicBriefing,
     setPeriodicBriefing,
-    foldedPeriodicBriefing,
     setFoldedPeriodicBriefing,
     setDailyLampSettled,
     wtiSnapshot,
@@ -1215,7 +1214,6 @@ export function GlobeDashboard({
     lampModeSwitchPendingRef,
     weeklyExpanded,
     issueUiPausedForLamp,
-    showLampPreparing,
     todayUtc,
     effectiveAsOf,
     isHistoricalView,
@@ -6992,12 +6990,31 @@ export function GlobeDashboard({
             lang={labelLanguage}
             compact={isPhoneUi}
             openRequest={dockOpenRequest}
+            defaultOpenId="predict"
             onActiveChange={(id) => {
               const flags = dockLayerFlags(id, frontView, maritimeView);
               setNavalPanelOpen(flags.navalPanelOpen);
               setLandPanelOpen(flags.landPanelOpen);
             }}
             entries={[
+              {
+                id: "predict",
+                label: labelLanguage === "en" ? "Polymarket" : "예측",
+                title:
+                  labelLanguage === "en"
+                    ? "Prediction markets · probability history, order book, evidence"
+                    : "예측 시장 · 확률 추이·호가창·근거",
+                content: (
+                  <PolymarketPanel
+                    lang={labelLanguage}
+                    compact={isPhoneUi}
+                    flush
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+                    focusMarketId={predictFocusId}
+                    onFocusConsumed={() => setPredictFocusId(null)}
+                  />
+                ),
+              },
               {
                 id: "front",
                 label: labelLanguage === "en" ? "Front" : "전선·육상",
@@ -7178,24 +7195,6 @@ export function GlobeDashboard({
                     : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
                 content: (
         <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />
-                ),
-              },
-              {
-                id: "predict",
-                label: labelLanguage === "en" ? "Polymarket" : "예측",
-                title:
-                  labelLanguage === "en"
-                    ? "Prediction markets · probability history, order book, evidence"
-                    : "예측 시장 · 확률 추이·호가창·근거",
-                content: (
-                  <PolymarketPanel
-                    lang={labelLanguage}
-                    compact={isPhoneUi}
-                    flush
-                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
-                    focusMarketId={predictFocusId}
-                    onFocusConsumed={() => setPredictFocusId(null)}
-                  />
                 ),
               },
             ]}
@@ -7578,7 +7577,6 @@ export function GlobeDashboard({
         liveBriefingSession={liveBriefingSession}
         whatsNewUpdate={whatsNewUpdate}
         periodicBriefing={periodicBriefing}
-        foldedPeriodicBriefing={foldedPeriodicBriefing}
         weeklyExpanded={weeklyExpanded}
         tourActive={tourActive}
         modePickerInitialMode={modePickerInitialMode}
@@ -7593,7 +7591,6 @@ export function GlobeDashboard({
         calendarDayKey={calendarDayKey}
         weeklyRecap={weeklyRecap}
         weeklyRecapCollapsed={weeklyRecapCollapsed}
-        showLampPreparing={showLampPreparing}
         showLanguageGate={showLanguageGate}
         showPurposeJobGate={showPurposeJobGate}
         purposeJobAllowDismiss={purposeJobForced}
@@ -7722,8 +7719,6 @@ export function GlobeDashboard({
           onFrictionCoachStepChange: handleFrictionCoachStepChange,
           onSetShowAirRaidCoach: setShowAirRaidCoach,
           onSetWeeklyRecapCollapsed: setWeeklyRecapCollapsed,
-          onSetPeriodicBriefing: setPeriodicBriefing,
-          onSetFoldedPeriodicBriefing: setFoldedPeriodicBriefing,
           onToggleDailyRankPanel: toggleDailyRankPanel,
           onBeginLiveBriefing: beginLiveBriefing,
         })}

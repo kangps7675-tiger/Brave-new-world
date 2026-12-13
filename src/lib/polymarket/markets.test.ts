@@ -5,6 +5,7 @@ import {
   daysUntil,
   isPinnedPrice,
   mergeEvents,
+  pickHeadlineMarket,
   pickRepresentativeMarket,
   yesPriceOf,
   yesTokenIdOf,
@@ -179,5 +180,37 @@ describe("buildListPayload", () => {
   it("목록이 비면 ok=false", () => {
     const payload = buildListPayload({ events: [], now: NOW, limit: 10, topic: "all", source: "error" });
     expect(payload.ok).toBe(false);
+  });
+});
+
+describe("pickHeadlineMarket", () => {
+  it("거래가 크고 많이 움직인 마켓을 고른다", () => {
+    const list = buildMarketList({
+      events: [
+        event({ id: "quiet", volume24hr: 1_000, markets: [market({ volume24hr: 1_000, oneDayPriceChange: 0.001 })] }),
+        event({ id: "busy", volume24hr: 90_000, markets: [market({ volume24hr: 90_000, oneDayPriceChange: 0.08 })] }),
+      ],
+      now: NOW,
+      limit: 10,
+      topic: "all",
+    });
+    expect(pickHeadlineMarket(list)?.eventId).toBe("busy");
+  });
+
+  it("거래가 비슷하면 변동이 큰 쪽", () => {
+    const list = buildMarketList({
+      events: [
+        event({ id: "flat", volume24hr: 10_000, markets: [market({ volume24hr: 10_000, oneDayPriceChange: 0.001 })] }),
+        event({ id: "mover", volume24hr: 10_000, markets: [market({ volume24hr: 10_000, oneDayPriceChange: -0.2 })] }),
+      ],
+      now: NOW,
+      limit: 10,
+      topic: "all",
+    });
+    expect(pickHeadlineMarket(list)?.eventId).toBe("mover");
+  });
+
+  it("목록이 비면 null", () => {
+    expect(pickHeadlineMarket([])).toBeNull();
   });
 });
