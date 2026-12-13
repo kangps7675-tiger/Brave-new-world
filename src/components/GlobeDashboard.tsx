@@ -568,6 +568,7 @@ import { useSessionOfferEffects } from "@/components/globe/hooks/useSessionOffer
 import { useModeSceneHandlers } from "@/components/globe/hooks/useModeSceneHandlers";
 import { useAlertAndAutoOfferEffects } from "@/components/globe/hooks/useAlertAndAutoOfferEffects";
 import { useDismissClickGuard } from "@/components/globe/hooks/useDismissClickGuard";
+import { useFlyThenOpen } from "@/hooks/useFlyThenOpen";
 import { useLayerPanelActions } from "@/components/globe/hooks/useLayerPanelActions";
 import { useStableGlobeLayers } from "@/components/globe/hooks/useStableGlobeLayers";
 import { useStrategicPathLayers } from "@/components/globe/hooks/useStrategicPathLayers";
@@ -2394,6 +2395,18 @@ export function GlobeDashboard({
     onCloseLookRef,
     historyImmersionActive,
     historyEpisodeActive,
+  });
+
+  /**
+   * 「먼저 날아간 뒤 → 창이 촥」 — 카드를 누르면 지도가 그 좌표로 짧게 날아가 착지하고,
+   * 착지한 자리에 타겟 펄스를 두른 뒤 창을 연다.
+   * 좌표가 없거나 지구본이 없는 화면(폰의 목록 탭 등), 모션 줄이기 설정에서는 기존처럼 즉시 연다.
+   * 폰은 지도가 화면 뒤에 숨어 있어 연기를 볼 자리가 없으니 바로 연다.
+   */
+  const { flyThenOpen } = useFlyThenOpen({
+    globeRef,
+    globeReady: globeReady && !isPhoneUi,
+    flyTo,
   });
 
   /**
@@ -6094,20 +6107,35 @@ export function GlobeDashboard({
     year: historyYear,
   });
 
-  /** 속보 한 건을 좌측 양피지로 연다 — 지도 네온·속보 목록·불꽃이 모두 이 한 길을 쓴다 */
-  const selectDeskItem = useCallback((id: string) => {
+  /** 사건 파일을 실제로 띄우는 상태 변경 — 비행이 끝난 뒤 이걸 부른다 */
+  const revealDeskItem = useCallback((id: string) => {
     setStackParchmentId(id);
     setFrontParchmentIndex(null);
     deskInboxDismissedRef.current = false;
     setDeskInboxOpen(true);
     setStackSelectedId(id);
     markLiveuaRead(id);
-    // 누를 때마다 그 지역으로 — 다른 속보를 누르기 전까지 거기 머문다
+  }, [markLiveuaRead]);
+
+  /**
+   * 속보 한 건을 양피지로 연다 — 지도 네온·속보 목록·불꽃이 모두 이 한 길을 쓴다.
+   * 좌표가 있으면 지도가 먼저 날아가 착지한 뒤 사건 파일이 열린다(창이 지도를 가리기 전에 도착).
+   */
+  const selectDeskItem = useCallback((id: string) => {
     const picked = deskItems.find((x) => x.id === id);
-    if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
-      unifiedFlyTo(picked.lat, picked.lng, 0.5);
+    // 이미 사건 파일이 떠 있으면(앞/뒤로 넘기기) 내용은 바로 바꾸고 지도만 뒤에서 따라간다 —
+    // 창이 화면을 덮고 있어 연기를 보여 줄 자리가 없다.
+    if (stackParchmentId != null) {
+      revealDeskItem(id);
+      if (picked && hasStackLocation(picked)) unifiedFlyTo(picked.lat, picked.lng, 0.5);
+      return;
     }
-  }, [deskItems, markLiveuaRead, unifiedFlyTo]);
+    flyThenOpen({
+      coords: picked ? { lat: picked.lat, lng: picked.lng } : null,
+      altitude: 0.5,
+      open: () => revealDeskItem(id),
+    });
+  }, [deskItems, flyThenOpen, revealDeskItem, stackParchmentId, unifiedFlyTo]);
 
   /**
    * 모바일 사건 카드 피드 — 카드를 누르면 지구본 위 점을 거치지 않고 그 사건의 양피지 사건 파일이 바로 열린다.
@@ -6139,24 +6167,36 @@ export function GlobeDashboard({
     setDeskInboxOpen(true);
   };
   /**
-   * 지도 마커 클릭 — 콜아웃 단계를 건너뛰고 그 사건의 양피지 사건 파일을 바로 연다.
-   * 무엇이 열릴지는 마커에 마우스를 올릴 때 띄우는 미리보기 콜아웃(`previewOnHover`)이 먼저 알려 준다.
+   * 지도 마커·콜아웃 클릭 — 그 사건의 양피지 사건 파일로 바로 간다.
+   * 좌표가 있으면 지도가 먼저 착지한 뒤 창이 열린다 — 이미 그 자리를 보고 있으면 그냥 열린다.
    */
-  const openDossierFromMarker = useCallback((id: string) => {
+  const openDossierById = useCallback((id: string) => {
     cancelHoverPreviewClose();
     hoverPreviewIdRef.current = null;
     dismissEventCallout();
     markLiveuaRead(id);
-    if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
-    else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
+    const picked =
+      liveDeskItems.find((x) => x.id === id) ?? strikeStackItems.find((x) => x.id === id);
+    flyThenOpen({
+      coords: picked && hasStackLocation(picked) ? { lat: picked.lat, lng: picked.lng } : null,
+      altitude: 0.5,
+      open: () => {
+        if (liveDeskItems.some((x) => x.id === id)) revealDeskItem(id);
+        else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
+      },
+    });
   }, [
     cancelHoverPreviewClose,
     dismissEventCallout,
+    flyThenOpen,
     liveDeskItems,
     markLiveuaRead,
-    selectDeskItem,
+    revealDeskItem,
     strikeStackItems,
   ]);
+
+  /** 지도 마커 클릭 — 콜아웃 단계를 건너뛰고 그 사건의 양피지 사건 파일을 바로 연다. */
+  const openDossierFromMarker = openDossierById;
 
   /**
    * 마커 호버 미리보기 — 마우스를 올리면 그 자리에 작은 콜아웃만 띄운다(카메라는 움직이지 않는다).
@@ -6191,21 +6231,7 @@ export function GlobeDashboard({
   );
 
   /** 콜아웃을 눌렀을 때 그 사건의 양피지 사건 파일을 연다 */
-  const openDossierFromCallout = useCallback((id: string) => {
-    cancelHoverPreviewClose();
-    hoverPreviewIdRef.current = null;
-    dismissEventCallout();
-    markLiveuaRead(id);
-    if (liveDeskItems.some((x) => x.id === id)) selectDeskItem(id);
-    else if (strikeStackItems.some((x) => x.id === id)) setStrikeParchmentId(id);
-  }, [
-    cancelHoverPreviewClose,
-    dismissEventCallout,
-    liveDeskItems,
-    markLiveuaRead,
-    selectDeskItem,
-    strikeStackItems,
-  ]);
+  const openDossierFromCallout = openDossierById;
 
   /**
    * 하단 뉴스 창에서 기사를 골랐을 때 — 외부 원문으로 나가지 않고 그 사건의 양피지 사건 파일을 연다.
@@ -6228,20 +6254,27 @@ export function GlobeDashboard({
       const existing = liveDeskItems.find((x) => x.id === built.id);
       const targetId = existing?.id ?? built.id;
       if (!existing) setPinnedDeskItem(built);
-      if (isMobileFeedViewport) openMobileFeedItem(targetId);
-      else selectDeskItem(targetId);
-      // 목록 상한 밖에서 끼워 넣은 건은 selectDeskItem이 목록에서 못 찾아 지도를 옮기지 못한다 — 여기서 옮긴다
-      if (!existing && hasStackLocation(built)) unifiedFlyTo(built.lat, built.lng, 0.5);
+      const after = () => {
+        if (isMobileFeedViewport) openMobileFeedItem(targetId);
+        else revealDeskItem(targetId);
+      };
+      // 좌표를 아는 기사는 지도가 먼저 착지한 뒤 사건 파일이 열린다(모르면 지금처럼 바로)
+      flyThenOpen({
+        coords: hasStackLocation(built) ? { lat: built.lat, lng: built.lng } : null,
+        altitude: 0.5,
+        open: after,
+      });
     },
     [
       cancelHoverPreviewClose,
       dismissEventCallout,
       dismissLayerPanel,
+      flyThenOpen,
       isMobileFeedViewport,
       labelLanguage,
       liveDeskItems,
       openMobileFeedItem,
-      selectDeskItem,
+      revealDeskItem,
     ],
   );
 
@@ -6263,12 +6296,14 @@ export function GlobeDashboard({
   const openDeskItemFromEventLink = (item: StackItem) => {
     const inList = liveDeskItems.some((i) => i.id === item.id);
     if (!inList) setPinnedDeskItem(item);
-    if (isMobileFeedViewport) openMobileFeedItem(item.id);
-    else selectDeskItem(item.id);
-    // 목록 상한 밖에서 끼워 넣은 건은 selectDeskItem이 목록에서 못 찾아 지도를 옮기지 못한다 — 여기서 옮긴다
-    if (!inList && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
-      unifiedFlyTo(item.lat, item.lng, 0.5);
-    }
+    flyThenOpen({
+      coords: hasStackLocation(item) ? { lat: item.lat, lng: item.lng } : null,
+      altitude: 0.5,
+      open: () => {
+        if (isMobileFeedViewport) openMobileFeedItem(item.id);
+        else revealDeskItem(item.id);
+      },
+    });
   };
   useEventDeeplink({
     ready: globeReady || isPhoneUi,
@@ -7013,12 +7048,13 @@ export function GlobeDashboard({
                       setStackSelectedId(id);
                       const picked = incidentStackItems.find((x) => x.id === id);
                       if (picked?.source === "liveua") markLiveuaRead(picked.id);
-                      // 한 건을 누르면 큰 양피지로 (일반 속보와 같은 방식)
-                      if (picked) setStackParchmentId(picked.id);
-                      // 사건을 누르면 바로 그 좌표로 — 지도 이동 버튼을 따로 누르지 않아도 된다
-                      if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
-                        unifiedFlyTo(picked.lat, picked.lng, 0.5);
-                      }
+                      if (!picked) return;
+                      // 한 건을 누르면 큰 양피지로 — 좌표가 있으면 지도가 먼저 착지한 뒤 열린다
+                      flyThenOpen({
+                        coords: { lat: picked.lat, lng: picked.lng },
+                        altitude: 0.5,
+                        open: () => setStackParchmentId(picked.id),
+                      });
                     }}
                     onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
                     onMarkAllRead={markAllLiveuaRead}

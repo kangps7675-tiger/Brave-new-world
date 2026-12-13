@@ -839,7 +839,7 @@ export function LiveFlashDesk({
         <div
           ref={briefingRef}
           tabIndex={-1}
-          className={`pointer-events-auto fixed inset-0 flex items-stretch bg-[#0b0a08]/60 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none sm:p-3 ${zc("alert")}`}
+          className={`parchment-land pointer-events-auto fixed inset-0 flex items-stretch bg-[#0b0a08]/60 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none sm:p-3 ${zc("alert")}`}
           role="dialog"
           aria-modal="true"
           aria-label={en ? "Event briefing" : "사건 브리핑"}

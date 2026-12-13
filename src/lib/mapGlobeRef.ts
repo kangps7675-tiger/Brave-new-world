@@ -40,6 +40,11 @@ export type MapGlobeMethods = {
   getMapLibreMap: () => MapLibreMap | null;
   renderer: () => { domElement: HTMLCanvasElement | null };
   /**
+   * 착지한 좌표에 타겟 펄스를 한 번 두른다 — 「먼저 날아간 뒤 창이 열리는」 시퀀스의 착지 표시.
+   * 연출이라 실패해도 창은 연다(호출부가 optional로 본다).
+   */
+  pulseTargetAt?: (lat: number, lng: number) => void;
+  /**
    * 지도 캔버스의 **현재 프레임 스냅샷**을 별도 canvas로 복사해 돌려준다.
    *
    * `preserveDrawingBuffer`는 매 프레임 백버퍼 복사를 강제해 WebGL 스왑
@@ -73,6 +78,7 @@ function distanceToAltitude(distance: number): number {
 export function createMapGlobeMethods(
   mapRef: RefObject<MapRef | null>,
   changeListenersRef: MutableRefObject<Set<ChangeListener>>,
+  options?: { pulseTargetAt?: (lat: number, lng: number) => void },
 ): MapGlobeMethods {
   const controlState: ControlState = {
     enableDamping: true,
@@ -302,6 +308,8 @@ export function createMapGlobeMethods(
       const canvas = mapRef.current?.getCanvas() ?? null;
       return { domElement: canvas };
     },
+
+    ...(options?.pulseTargetAt ? { pulseTargetAt: options.pulseTargetAt } : {}),
 
     captureFrame() {
       const map = mapRef.current?.getMap();
