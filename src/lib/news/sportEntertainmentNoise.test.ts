@@ -63,6 +63,21 @@ describe("스포츠·연예 기사 걸러 내기", () => {
       expect(classifySoftNews("Tennis: Alcaraz beats Sinner in five sets")).toBe("sports");
     });
 
+    it("성만 나오는 크리켓 제목 — 기록을 만든 동작이 붙으면 스포츠다", () => {
+      expect(
+        classifySoftNews("India vs Sri Lanka: Fired-up Kohli slams statement century"),
+      ).toBe("sports");
+      expect(
+        classifySoftNews("Rohit, Virat centuries power India to 340 against Sri Lanka"),
+      ).toBe("sports");
+      expect(
+        classifySoftNews("Kohli, Rohit smash centuries but Sri Lanka bundle out India for 340"),
+      ).toBe("sports");
+      expect(classifySoftNews("Sri Lanka bowl; India pick Jadeja, Reddy and Kuldeep")).toBe(
+        "sports",
+      );
+    });
+
     it("한국어 종목·기록 낱말", () => {
       expect(classifySoftNews("손흥민 멀티골, 토트넘 3-1 승리")).toBe("sports");
       expect(classifySoftNews("한국 야구대표팀, 아시안게임 4강 진출")).toBe("sports");
@@ -145,6 +160,8 @@ describe("스포츠·연예 기사 걸러 내기", () => {
       ).toBeNull();
       expect(classifySoftNews("Summit ends after marathon talks, leaders won a joint statement")).toBeNull();
       expect(classifySoftNews("Arab League won backing for the reconstruction plan")).toBeNull();
+      expect(classifySoftNews("A century after the war, Europe hit a new low")).toBeNull();
+      expect(classifySoftNews("China marks a century of humiliation")).toBeNull();
       expect(
         classifySoftNews(
           "AfD 돌파, 푸틴의 4시간 마라톤, 안녕 비비: 이번 주를 형성한 이야기들 독일 AfD가 첫 총재직을 획득했고",
