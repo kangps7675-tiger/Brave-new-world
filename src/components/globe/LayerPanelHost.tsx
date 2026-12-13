@@ -300,7 +300,12 @@ export function LayerPanelHost({
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={(event) => {
+            // 닫기는 닫기만 한다 — 클릭이 지도로 새서 0.12 줌인이 터지지 않게 막는다
+            event.stopPropagation();
+            onClose();
+          }}
+          data-ui-dismiss
           className="rounded-lg border border-sky-200/15 px-2 py-1 text-xs text-sky-100/50 hover:text-sky-50"
         >
           ✕

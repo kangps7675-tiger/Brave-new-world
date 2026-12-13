@@ -331,12 +331,12 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
         autoEnterTheaterNavId: null,
         autoEnterEconNavId: null,
         autoOpenIntelSheet: false,
-        openLayerPanel: true,
       }));
-      if (!isCompactUi) {
-        setLeftPanelTab("layers");
-        setShowLeftPanel(true);
-      }
+      /**
+       * 관측(라이브) 모드는 Cesium 실사 화면이다 — 레이어 체크 패널은 MapLibre 쪽 도구라
+       * 모드를 바꿀 때마다 자동으로 열지 않는다. 필요하면 사용자가 직접 연다.
+       * (상단 모드 버튼을 꿨다 켰는데 레이어 창이 따라 나오던 증상, 2026-12-13)
+       */
     }
     // 지정학 + 자동 전장: 전역 궤도 하드코딩 (우크라·핫알림 자동 fly 금지)
     if ((mode === "conflict" || mode === "history") && effectiveTheater === "auto") {

@@ -45,6 +45,7 @@ import {
   MIL_BASE_CUES,
 } from "@/lib/infraClickSounds";
 import type { LayerPrefs } from "@/lib/layerPrefs";
+import { isUiDismissQuiet } from "@/lib/mapClickSuppression";
 import { findMilitaryExercise } from "@/lib/militaryExerciseHatch";
 import { findNavareaFeature, type NavareaFeaturePoint } from "@/lib/navareaHatch";
 import { localizeNewfeedsLocation, localizeNewfeedsTitle } from "@/lib/newfeedsI18n";
@@ -670,6 +671,17 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
   function handleGlobeClick(coords: { lat: number; lng: number }) {
     if (skipNextGlobeClickRef.current) {
       skipNextGlobeClickRef.current = false;
+      return;
+    }
+
+    /**
+     * 방금 창(양피지·레이어 패널·모달)을 닫은 클릭은 지도 클릭이 아니다.
+     * 닫기 버튼이 사라지며 click 이 지도로 배달되면, 그 클릭이 더블클릭으로 세어져
+     * 0.12 초근접 줌인이 터졌다(사용자 보고, 2026-12-13). 닫기는 닫기만 한다.
+     * 더블클릭 타이머도 끊어, 다음 클릭이 이 클릭과 짝지어지지 않게 한다.
+     */
+    if (isUiDismissQuiet()) {
+      lastGlobeClickAt.current = 0;
       return;
     }
 
