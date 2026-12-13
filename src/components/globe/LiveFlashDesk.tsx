@@ -141,8 +141,8 @@ type Props = {
   /** 「매일 아침 메일로 받기」 — 신청 창을 연다 */
   onOpenBriefingSignup?: () => void;
   /**
-   * 데스크톱에서 수신함만 열렸을 때 — 오른쪽 한 줄 위쪽에 짧게 앉고, 그 아래로 도크가 내려온다.
-   * 자리(위·높이·폭)는 lib/rightRailLayout이 정한다. 없으면 예전처럼 화면 오른쪽을 세로로 다 쓴다.
+   * 데스크톱에서 수신함만 열렸을 때 — 도크 기둥과 같은 자리에 겹쳐 서서 도크를 덮는다.
+   * 자리(위·아래·폭)는 lib/rightRailLayout이 정한다. 없으면 예전처럼 화면 오른쪽을 세로로 다 쓴다.
    */
   stackAboveDock?: boolean;
   /** stackAboveDock일 때 창이 앉는 자리 — inboxStackBox()가 만든 값 */
@@ -517,7 +517,7 @@ export function LiveFlashDesk({
   return (
     <>
       {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다.
-          도크와 같은 오른쪽 한 줄을 나눠 쓸 때(stackAboveDock)는 위쪽 절반만 쓰고 아래를 도크에 내준다. */}
+          데스크톱(stackAboveDock)에서는 도크 기둥과 같은 자리에 겹쳐 서서 도크를 덮는다. 닫으면 도크가 보인다. */}
       <aside
         className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] text-[#141310] shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 ${
           stackAboveDock ? "" : narrow ? "sm:w-[20rem]" : "sm:w-[23rem]"

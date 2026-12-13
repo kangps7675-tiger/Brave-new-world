@@ -593,7 +593,6 @@ import {
   RIGHT_RAIL_INSET,
   inboxStackBox,
   rightRailTop,
-  rightRailTopWhenStacked,
 } from "@/lib/rightRailLayout";
 import {
   showDeskInbox,
@@ -7051,16 +7050,17 @@ export function GlobeDashboard({
         ) : null}
 
         {/*
-          우측 지도 컨트롤 — 오른쪽 끝(right)은 수신함이 열려도 닫혀도 같다.
-          수신함이 열리면 이 기둥은 왼쪽으로 밀리지 않고 위아래로만 나뉜다: 위쪽은 수신함,
-          아래쪽이 이 기둥(위치 추적 + 도크). 예전에는 수신함 폭만큼 왼쪽으로 밀려
-          열고 닫을 때마다 지구본 쪽으로 툭 튀어나왔다(2026-12-14 고침).
+          우측 지도 컨트롤 — 수신함이 열려도 닫혀도 이 기둥은 제자리다(위·오른쪽 끝 모두).
+          수신함은 같은 자리에 더 높은 층으로 겹쳐 서서 이 기둥을 덮고, 닫으면 밑에 있던 기둥이
+          그대로 보인다. 덮여 있는 동안에는 눌리지 않게 막는다. 예전에는 수신함 폭만큼 왼쪽으로
+          밀거나(PR #675), 수신함 아래로 내렸다(PR #681). 둘 다 2026-12-13에 걷었다.
           위쪽은 상단 바(검색·시계) 아래에서 시작한다 — 예전엔 --mode-index-chip-bottom이 0일 때
           0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
         */}
         <div
-          className={`pointer-events-none fixed transition-[right,top] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && deskOpenId != null ? "[&_*]:!pointer-events-none" : ""}`}
-          aria-hidden={!isPhoneUi && deskOpenId != null ? true : undefined}
+          className={`pointer-events-none fixed transition-[right,top] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? "[&_*]:!pointer-events-none" : ""}`}
+          aria-hidden={!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? true : undefined}
+          data-right-rail-covered={deskInboxStacked ? "1" : undefined}
           style={
             isPhoneUi
               ? {
@@ -7068,14 +7068,17 @@ export function GlobeDashboard({
                   maxHeight: "calc(100dvh - 5rem)",
                 }
               : {
-                  top: deskInboxStacked ? rightRailTopWhenStacked(isCompactUi) : rightRailTop(isCompactUi),
+                  top: rightRailTop(isCompactUi),
                   bottom: RIGHT_RAIL_BOTTOM,
                   right: RIGHT_RAIL_INSET,
                 }
           }
         >
-          {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다 */}
-          {deskInboxToggleShown ? (
+          {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다.
+              수신함이 기둥을 덮고 있는 동안에도 자리는 그대로 잡아 둔다(보이지 않게). 그래야 닫을 때
+              단추가 새로 끼어들며 도크를 아래로 미는 일이 없다. */}
+          {deskInboxToggleShown || deskInboxStacked ? (
+            <div className={deskInboxStacked ? "invisible" : "contents"}>
             <DeskInboxToggle
               lang={labelLanguage}
               total={deskItems.length}
@@ -7087,6 +7090,7 @@ export function GlobeDashboard({
                 setDeskInboxOpen(true);
               }}
             />
+            </div>
           ) : null}
           {/*
             위치 추적 — 시계 아래에서 시작한다(도크 시작선). 예전엔 상단 바 위로 올라타
