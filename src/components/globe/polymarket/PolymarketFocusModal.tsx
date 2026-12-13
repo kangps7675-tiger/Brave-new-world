@@ -269,13 +269,13 @@ export function PolymarketFocusModal({
                   : "급변 소리 끄기"
             }
             title={soundMuted ? (en ? "Spike sound off" : "급변 소리 꺼짐") : en ? "Spike sound on" : "급변 소리 켜짐"}
-            className={`shrink-0 rounded-[2px] border px-2 py-1 font-mono text-micro ${
+            className={`shrink-0 rounded-[2px] border px-2 py-1 text-micro leading-none ${
               soundMuted
                 ? "border-amber-600/30 text-amber-200/50 hover:text-amber-50"
                 : "border-amber-500/50 text-amber-100 hover:bg-amber-500/20"
             }`}
           >
-            {soundMuted ? (en ? "sound off" : "소리 꺼짐") : en ? "sound on" : "소리 켜짐"}
+            <span aria-hidden className="text-meta">{soundMuted ? "🔇" : "🔊"}</span>
           </button>
           <button
             type="button"
