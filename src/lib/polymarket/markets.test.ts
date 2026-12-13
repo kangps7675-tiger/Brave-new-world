@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildListPayload,
+  closeState,
   buildMarketList,
   daysUntil,
   isPinnedPrice,
@@ -113,6 +114,15 @@ describe("mergeEvents", () => {
     ]);
     expect(merged.map((e) => e.id)).toEqual(["a", "b"]);
     expect(merged[0]?.volume24hr).toBe(30);
+  });
+});
+
+describe("closeState", () => {
+  it("지난 마감일은 passed, 오늘은 today", () => {
+    expect(closeState("2026-12-01T00:00:00Z", NOW)).toBe("passed");
+    expect(closeState("2026-12-13T20:00:00Z", NOW)).toBe("today");
+    expect(closeState("2026-12-31T00:00:00Z", NOW)).toBe("open");
+    expect(closeState(null, NOW)).toBe("none");
   });
 });
 

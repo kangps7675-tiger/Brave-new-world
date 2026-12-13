@@ -7,7 +7,7 @@ import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
 import { usePolymarketLive } from "@/components/globe/polymarket/usePolymarketLive";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { pickHeadlineMarket } from "@/lib/polymarket/markets";
+import { closeState, pickHeadlineMarket } from "@/lib/polymarket/markets";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
@@ -55,6 +55,14 @@ const TOPIC_LABEL: Record<PolymarketTopic, { ko: string; en: string }> = {
 
 function probabilityLabel(p: number): string {
   return `${(p * 100).toFixed(1).replace(/\.0$/, "")}%`;
+}
+
+function dDayLabel(market: PolymarketMarket, en: boolean): string {
+  const state = closeState(market.endDate, Date.now());
+  if (state === "none") return "";
+  if (state === "passed") return en ? "past close" : "마감 지남";
+  if (state === "today") return en ? "today" : "오늘";
+  return market.daysToClose == null ? "" : `D-${market.daysToClose}`;
 }
 
 function changeLabel(change: number | null): string {
@@ -306,9 +314,7 @@ export function PolymarketPanel({
                     <span className={market.change24h == null ? "text-amber-200/40" : market.change24h > 0 ? "text-amber-100" : "text-amber-200/60"}>
                       {changeLabel(market.change24h)}
                     </span>
-                    <span className="ml-auto text-amber-200/45">
-                      {market.daysToClose == null ? "" : market.daysToClose === 0 ? (en ? "today" : "오늘") : `D-${market.daysToClose}`}
-                    </span>
+                    <span className="ml-auto text-amber-200/45">{dDayLabel(market, en)}</span>
                   </div>
                 </button>
               </li>

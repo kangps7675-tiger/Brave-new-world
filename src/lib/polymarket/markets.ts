@@ -104,6 +104,16 @@ function marketEndDate(market: GammaMarket): string | null {
   return Number.isFinite(ts) ? new Date(ts).toISOString() : null;
 }
 
+/** 마감 표시 상태 — 날짜가 지났는데 아직 정산 전인 마켓을 「D-0」으로 보이지 않게 한다 */
+export function closeState(endDate: string | null, now: number): "none" | "passed" | "today" | "open" {
+  if (!endDate) return "none";
+  const ts = Date.parse(endDate);
+  if (!Number.isFinite(ts)) return "none";
+  if (ts < now) return "passed";
+  if (ts - now <= 86_400_000) return "today";
+  return "open";
+}
+
 export function daysUntil(iso: string | null, now: number): number | null {
   if (!iso) return null;
   const ts = Date.parse(iso);

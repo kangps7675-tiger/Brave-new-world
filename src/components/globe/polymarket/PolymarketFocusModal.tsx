@@ -10,6 +10,7 @@ import { PolymarketHolders } from "@/components/globe/polymarket/PolymarketHolde
 import { PolymarketOrderBook } from "@/components/globe/polymarket/PolymarketOrderBook";
 import type { PolymarketLive } from "@/components/globe/polymarket/usePolymarketLive";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { closeState } from "@/lib/polymarket/markets";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
@@ -230,9 +231,13 @@ export function PolymarketFocusModal({
               <span className="rounded-[2px] border border-amber-600/35 px-1 text-amber-200/70">
                 {en ? "Polymarket" : "Polymarket 예측"}
               </span>
-              {market.daysToClose != null ? (
-                <span>{market.daysToClose === 0 ? (en ? "closes today" : "오늘 마감") : `D-${market.daysToClose}`}</span>
-              ) : null}
+              {(() => {
+                const state = closeState(market.endDate, Date.now());
+                if (state === "none") return null;
+                if (state === "passed") return <span>{en ? "past close date" : "마감일 지남"}</span>;
+                if (state === "today") return <span>{en ? "closes today" : "오늘 마감"}</span>;
+                return <span>D-{market.daysToClose}</span>;
+              })()}
               {market.focus && onGoToLocation ? (
                 <button
                   type="button"
