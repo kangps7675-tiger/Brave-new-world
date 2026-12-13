@@ -43,9 +43,12 @@ export function DossierFlashBrief({ en, item, verdict, why }: DossierFlashBriefP
     .replace(/https?:\/\/\S+/gi, "")
     .replace(/\s+/g, " ")
     .trim();
-  // 핵심 한 줄이 본문 앞머리에서 왔으면 그 뒷부분만 아래에 붙인다 — 같은 문장을 두 번 쓰지 않는다
-  const corePlain = core.replace(/…$/, "");
-  const rest = body && corePlain && body.startsWith(corePlain) ? body.slice(corePlain.length).trim() : "";
+  // 핵심 한 줄이 본문 앞머리에서 왔으면 그 뒷부분만 아래에 붙인다 — 같은 문장을 두 번 쓰지 않는다.
+  // 잘린 자리가 낱말 중간이면 붙이지 않는다. 예전에는 "…answering t" + "he call of Benjamin Netanyahu."처럼
+  // 한 낱말이 쪼개져 다음 줄이 시작됐다(2026-12-13 가독성 점검).
+  const corePlain = core.replace(/…$/, "").trimEnd();
+  const tail = body && corePlain && body.startsWith(corePlain) ? body.slice(corePlain.length) : "";
+  const rest = /^[\s,.;:!?)\]]/.test(tail) ? tail.trim() : "";
   const outlet = stackSourceName(item);
   const url = item.url || item.liveua?.sourceUrl || null;
   const others = verdict.sources.filter((name) => name && name !== outlet);
