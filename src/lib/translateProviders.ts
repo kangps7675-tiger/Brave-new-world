@@ -4,12 +4,21 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  * 서버 번역 공급자. 공식 API 키가 있으면 그것을 먼저 쓰고, 없거나 실패하면 다음 순서로 넘어간다.
  *   1) DeepL        — DEEPL_API_KEY       (키가 `:fx`로 끝나면 무료 요금제 주소)
  *   2) Google Cloud — GOOGLE_TRANSLATE_API_KEY (Cloud Translation v2, 공식 API)
- *   3) Anthropic    — ANTHROPIC_API_KEY   (워커·서버에 이미 있는 키. 값이 드는 호출이라 공식 번역 키 뒤에 둔다)
- *   4) 비공식 gtx   — 위 셋이 없거나 실패했을 때의 마지막 수단. 약관상 불안하고 막히면 원문이 그대로 나온다.
+ *   3) 비공식 gtx   — 위 둘이 없거나 실패했을 때. 약관상 불안하고 막히면 null(원문 유지)이 된다.
+ *   4) Anthropic    — ANTHROPIC_API_KEY   (부르는 쪽이 allowAnthropic: true 로 허락했을 때만, 마지막 백업)
  *
  * 2026-12-08 확인: DeepL·Google 키가 없는 배포에서는 gtx만 남는데, 워커(Cloudflare)에서 gtx가 막혀
  * 공식 문서 제목 번역이 통째로 비어 있었다(`translate_tries`만 오르고 `title_ko`가 빈 상태).
- * 그 자리를 이미 등록된 Anthropic 키로 메운다.
+ * 그 자리를 이미 등록된 Anthropic 키로 메웠다.
+ *
+ * 2026-12-13: 그 대가가 컸다. 번역 길목(뉴스 스트림·텔레그램·속보·UI·조직도·공식문서 열람)이 모두 같은
+ * 함수를 부르는 바람에 DeepL·Google 키가 없는 환경에서 문장 하나하나가 단건 Sonnet 호출로 나갔고,
+ * 한 시간여 만에 $22가 사라졌다. 그래서 정책을 다음처럼 바꿨다.
+ *   - 기본값(allowAnthropic 없음/false)에는 Anthropic을 절대 넣지 않는다. 번역은 gtx가 막히면 원문을 유지한다.
+ *   - Anthropic을 허락한 곳도 gtx가 먼저다. gtx까지 실패했을 때만 마지막 백업으로 부른다.
+ *   - 그 백업도 경량 모델(Haiku, ANTHROPIC_LIGHT_MODEL)로만 부른다. 번역문 한 줄에 Sonnet 값을 치르지 않는다.
+ * 지금 Anthropic 백업을 허락한 곳은 워커의 공식문서 수집(`workers/cron-ingest/src/officialDocsIngest.ts`) 하나뿐이다 —
+ * Cloudflare에서 gtx가 막히는 자리이면서 하루 처리량이 20건으로 묶여 있다.
  *
  * 각 함수는 실패하면 null을 돌려준다(원문을 돌려주지 않는다). 그래야 다음 공급자로 넘어갈 수 있다.
  */
@@ -18,14 +27,21 @@ export type TranslateProvider = "deepl" | "google-cloud" | "anthropic" | "gtx";
 
 export type TranslateResult = { text: string; provider: TranslateProvider };
 
+/** Anthropic을 마지막 백업으로 써도 되는지 — 기본은 쓰지 않는다(비용) */
+export type TranslateProviderOptions = { allowAnthropic?: boolean };
+
 type Env = Record<string, string | undefined>;
 
-export function configuredProviders(env: Env = process.env): TranslateProvider[] {
+export function configuredProviders(
+  env: Env = process.env,
+  opts: TranslateProviderOptions = {},
+): TranslateProvider[] {
   const out: TranslateProvider[] = [];
   if (env.DEEPL_API_KEY?.trim()) out.push("deepl");
   if (env.GOOGLE_TRANSLATE_API_KEY?.trim()) out.push("google-cloud");
-  if (env.ANTHROPIC_API_KEY?.trim()) out.push("anthropic");
   out.push("gtx");
+  // 값이 드는 호출이라 맨 뒤, 그리고 허락한 곳에서만
+  if (opts.allowAnthropic === true && env.ANTHROPIC_API_KEY?.trim()) out.push("anthropic");
   return out;
 }
 
@@ -78,8 +94,11 @@ async function viaGoogleCloud(
 
 /** Anthropic Messages API 주소 — 메일 언어판 번역(`briefLocale.ts`)과 같은 주소를 쓴다 */
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
-/** 키 발급 후 ANTHROPIC_MODEL 로 덮어쓰기 — 워커·서버의 다른 LLM 경로와 같은 기본값 */
-export const DEFAULT_TRANSLATE_MODEL = "claude-sonnet-4-6";
+/**
+ * Anthropic 백업 번역의 기본 모델 — 경량(Haiku).
+ * 문장 한 줄 옮기는 일이라 Sonnet 등급이 필요 없다. ANTHROPIC_LIGHT_MODEL 로 덮어쓴다.
+ */
+export const DEFAULT_TRANSLATE_MODEL = "claude-haiku-4-5-20251001";
 
 const ANTHROPIC_SYSTEM =
   "너는 각국 정부·국제기구 공식 문서의 제목과 요약을 번역한다. " +
@@ -103,7 +122,8 @@ async function viaAnthropic(
 ): Promise<string | null> {
   const apiKey = env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return null;
-  const model = env.ANTHROPIC_MODEL?.trim() || DEFAULT_TRANSLATE_MODEL;
+  // ANTHROPIC_MODEL(긴 서사 등급)은 일부러 보지 않는다 — 번역이 다시 Sonnet으로 올라가지 않게
+  const model = env.ANTHROPIC_LIGHT_MODEL?.trim() || DEFAULT_TRANSLATE_MODEL;
   const want = target === "ko" ? "한국어" : "영어";
   const res = await fetchImpl(ANTHROPIC_MESSAGES_URL, {
     method: "POST",
@@ -180,11 +200,17 @@ export function isUsableTranslation(
 export async function translateWithProviders(
   text: string,
   target: LabelLanguage,
-  opts: { env?: Env; fetchImpl?: typeof fetch; userAgent: string },
+  opts: {
+    env?: Env;
+    fetchImpl?: typeof fetch;
+    userAgent: string;
+    /** 값이 드는 Anthropic 백업을 마지막 수단으로 허락한다 — 기본은 쓰지 않는다 */
+    allowAnthropic?: boolean;
+  },
 ): Promise<TranslateResult | null> {
   const env = opts.env ?? process.env;
   const fetchImpl = opts.fetchImpl ?? fetch;
-  for (const provider of configuredProviders(env)) {
+  for (const provider of configuredProviders(env, { allowAnthropic: opts.allowAnthropic })) {
     try {
       let out: string | null = null;
       if (provider === "deepl") {

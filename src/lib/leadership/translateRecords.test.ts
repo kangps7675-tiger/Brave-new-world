@@ -12,18 +12,23 @@ const record = (title: string, summary?: string): PersonRecord => ({
   ...(summary ? { summary } : {}),
 });
 
-const anthropic = (text: string) =>
-  new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 });
+/** gtx 응답 모양 — [[["번역문"]]] */
+const gtx = (text: string) => new Response(JSON.stringify([[ [text] ]]), { status: 200 });
 
+/**
+ * 값이 들지 않는 gtx 로 번역을 돌려준다.
+ * 예날 이 테스트는 Anthropic 을 스텁했는데, 2026-12-13 부터 번역 길목은 Anthropic 을 쓰지 않는다
+ * (`translateProviders.ts`). ANTHROPIC_API_KEY 를 남겨 두는 것은 그래도 부르지 않는다는 것을 같이 보기 위해서다.
+ */
 const stubProvider = (answer: (source: string) => string) => {
   vi.stubEnv("DEEPL_API_KEY", "");
   vi.stubEnv("GOOGLE_TRANSLATE_API_KEY", "");
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body ?? "{}")) as { messages?: { content: string }[] };
-      return Promise.resolve(anthropic(answer(body.messages?.[0]?.content ?? "")));
+    vi.fn().mockImplementation((url: string) => {
+      const source = new URL(String(url)).searchParams.get("q") ?? "";
+      return Promise.resolve(gtx(answer(source)));
     }),
   );
 };
@@ -59,14 +64,18 @@ describe("발언·동향 화면 언어 번역", () => {
     expect(out.every((row) => row.translatedLang === "en")).toBe(true);
   });
 
-  it("번역을 받지 못하면 원문을 그대로 두고 빈 칸을 만들지 않는다", async () => {
+  it("번역을 받지 못하면 원문을 그대로 두고 빈 칸을 만들지 않는다 — 대신 값이 드는 Anthropic 은 부르지 않는다", async () => {
     vi.stubEnv("DEEPL_API_KEY", "");
     vi.stubEnv("GOOGLE_TRANSLATE_API_KEY", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
+    const fetchMock = vi.fn().mockResolvedValue(new Response("nope", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
     const out = await translateRecords([record("Putin meets Xi in Beijing")], "ko");
     expect(out[0]?.translatedTitle).toBeUndefined();
     expect(out[0]?.title).toBe("Putin meets Xi in Beijing");
+    expect(
+      fetchMock.mock.calls.every((call) => !String((call as unknown[])[0]).includes("api.anthropic.com")),
+    ).toBe(true);
   });
 
   it("이미 화면 언어인 제목은 다시 옮기지 않는다", async () => {

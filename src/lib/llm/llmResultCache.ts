@@ -18,7 +18,11 @@ import { eq, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { llmResultCache } from "@/db/schema";
 
-export type LlmCacheKind = "deep-report-brief" | "official-doc-brief" | "dossier-claims";
+export type LlmCacheKind =
+  | "deep-report-brief"
+  | "official-doc-brief"
+  | "dossier-claims"
+  | "lamp-narrative";
 
 export type LlmCacheEntry<T> = {
   value: T;

@@ -1645,7 +1645,7 @@ export const llmResultCache = sqliteTable(
   "llm_result_cache",
   {
     cacheKey: text("cache_key").primaryKey(),
-    /** 어느 경로가 쓴 값인지 — deep-report-brief, official-doc-brief, dossier-claims */
+    /** 어느 경로가 쓴 값인지 — deep-report-brief, official-doc-brief, dossier-claims, lamp-narrative */
     kind: text("kind").notNull(),
     model: text("model"),
     payloadJson: text("payload_json").notNull(),

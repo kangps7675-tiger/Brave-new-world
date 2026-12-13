@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { getCached, setCached } from "@/lib/apiCache";
 import {
-  getAnthropicModel,
+  getAnthropicLightModel,
   getServerAnthropicApiKey,
   isLlmDailyLampEnabled,
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import { KOREAN_PROSE_RULES_PROMPT } from "@/lib/koreanProseRules";
 import { deskStyle } from "@/lib/llm/deskStyle";
 
@@ -54,6 +55,11 @@ function extractJson(text: string): unknown {
 /**
  * 집계·거시 API가 만든 사실 원고를 Claude가 육하원칙 순서의 정부 정례 브리핑 어조로 다시 쓴다.
  * 실패·비활성·형식 오류 시 원고를 그대로 돌려주므로 등불 렌더링은 중단되지 않는다.
+ *
+ * 비용 — 하루 한 번 나오는 짧은 원고라 경량 모델(Haiku)로 쓴다. 예전에는 Sonnet이었고,
+ * 캐시도 프로세스 메모리뿐이라 워커 인스턴스마다 같은 원고를 새로 사 왔다. 지금은 메모리 캐시
+ * 다음에 D1 `llm_result_cache`를 보고(다른 인스턴스가 만든 글이 있으면 모델을 부르지 않는다),
+ * 새로 만든 글은 기간 키와 함께 D1에도 남긴다.
  */
 export async function rewriteLampNarrative(
   input: LampNarrativeInput,
@@ -70,6 +76,14 @@ export async function rewriteLampNarrative(
   const cacheKey = `claude-lamp:${input.mode}:${input.lang}:${input.periodKey}:${digest}`;
   const cached = getCached<LampNarrativeResult>(cacheKey);
   if (cached) return cached;
+
+  // 다른 인스턴스가 같은 원고를 이미 만들었으면 모델을 부르지 않는다
+  const stored = await readLlmCache<LampNarrativeResult>("lamp-narrative", cacheKey);
+  if (stored) {
+    const fromStore: LampNarrativeResult = { ...stored.value, llmEnhanced: true };
+    setCached(cacheKey, fromStore, CACHE_TTL_MS);
+    return fromStore;
+  }
 
   const korean = input.lang === "ko";
   const system = korean
@@ -98,7 +112,7 @@ export async function rewriteLampNarrative(
 
   const result = await callClaudeMessages({
     apiKey,
-    model: getAnthropicModel(),
+    model: getAnthropicLightModel(),
     maxTokens: 1_400,
     system,
     user: JSON.stringify({
@@ -124,6 +138,10 @@ export async function rewriteLampNarrative(
       model: result.model,
     };
     setCached(cacheKey, enhanced, CACHE_TTL_MS);
+    await writeLlmCache("lamp-narrative", cacheKey, enhanced, {
+      model: result.model,
+      ttlMs: CACHE_TTL_MS,
+    });
     return enhanced;
   } catch {
     return fallback(input);

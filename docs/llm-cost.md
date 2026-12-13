@@ -9,8 +9,8 @@ Claude API 요금은 어디로 새는지, 이 저장소가 무엇을 해 두었�
 
 | 등급 | 기본값 | 환경 변수 | 쓰는 곳 |
 | --- | --- | --- | --- |
-| 긴 서사 | `claude-sonnet-4-6` | `ANTHROPIC_MODEL` | 웹 심층 보고서(`/api/deep-report/brief`), 편집 digest, 등불 원고, 번역, 심층 보고서 초안 |
-| 경량 | `claude-haiku-4-5-20251001` | `ANTHROPIC_LIGHT_MODEL` | 공식문서 브리핑, 쟁점 분해, 사안 짧은 요약, 「왜 중요?」 서버 해설, 뉴스 인사이트(서버 키), 공습경보 속보, 사건 위치 분류, 층 해석 |
+| 긴 서사 | `claude-sonnet-4-6` | `ANTHROPIC_MODEL` | 웹 심층 보고서(`/api/deep-report/brief`), 편집 digest, 심층 보고서 초안 |
+| 경량 | `claude-haiku-4-5-20251001` | `ANTHROPIC_LIGHT_MODEL` | 오늘의 등불 원고, 공식문서 브리핑, 쟁점 분해, 사안 짧은 요약, 「왜 중요?」 서버 해설, 뉴스 인사이트(서버 키), 공습경보 속보, 사건 위치 분류, 층 해석, 공식문서 제목 번역 백업 |
 
 - 가격은 Sonnet 4.6 이 입력 100만 토큰당 $3, 출력 $15, Haiku 4.5 가 입력 $1, 출력 $5 다.
   같은 호출을 경량 모델로 옮기면 3분의 1이 된다.
@@ -20,7 +20,21 @@ Claude API 요금은 어디로 새는지, 이 저장소가 무엇을 해 두었�
   `ANTHROPIC_LIGHT_MODEL=claude-haiku-5-5` 한 줄로 바꾸면 된다. 지금 기본값은 이 저장소에서
   이미 쓰고 있는 모델로 두었다.
 
-## 2. Prompt Caching: 반복되는 시스템 지침은 0.1배로 읽는다
+## 2. 번역은 값을 치르지 않는 공급자로만 한다
+
+번역은 문장 하나에 한 번씩 불리는 경로다. 뉴스 스트림·텔레그램·속보·UI·조직도·공식문서 열람이 모두
+`translateWithProviders`(`src/lib/translateProviders.ts`)를 거친다. 2026-12-13, DeepL·Google Cloud 키가 없는
+배포에서 Anthropic 키가 공급자 목록 앞에 있던 탓에 이 모든 문장이 단건 Sonnet 호출로 나가 한 시간여 만에
+$22가 사라졌다. 그래서 정책을 이렇게 바꿨다.
+
+- 기본값에는 Anthropic을 넣지 않는다(`deepl` → `google-cloud` → `gtx`). gtx가 막히면 원문을 유지한다.
+- `allowAnthropic: true`를 준 곳도 순서는 `deepl` → `google-cloud` → `gtx` → `anthropic`이다.
+  gtx까지 실패했을 때만 마지막 백업으로 부른다.
+- 그 백업 모델도 경량(`ANTHROPIC_LIGHT_MODEL`, 기본 Haiku)이다. `ANTHROPIC_MODEL`은 번역에 쓰지 않는다.
+- 지금 허락한 곳은 하나뿐이다 — 워커의 공식문서 수집(`workers/cron-ingest/src/officialDocsIngest.ts`).
+  Cloudflare에서 gtx가 막히는 자리이고, 한 번 실행에 20건으로 묶여 있다.
+
+## 3. Prompt Caching: 반복되는 시스템 지침은 0.1배로 읽는다
 
 `callClaudeMessages({ cacheSystem: true })` 를 주면 시스템 지침을 `cache_control: { type: "ephemeral" }`
 블록으로 보낸다. 같은 지침으로 5분 안에 다시 부르면 입력 토큰을 0.1배 가격으로 읽는다.
@@ -33,7 +47,7 @@ Claude API 요금은 어디로 새는지, 이 저장소가 무엇을 해 두었�
 - 캐시 쓰기는 1.25배, 읽기는 0.1배다. 한 번 쓰고 여러 번 읽을 때만 이득이므로,
   "매번 달라지는 내용"에는 붙이지 않는다.
 
-## 3. D1 결과 캐시: 인스턴스가 달라도 같은 글을 두 번 사 오지 않는다
+## 4. D1 결과 캐시: 인스턴스가 달라도 같은 글을 두 번 사 오지 않는다
 
 웹에서 사용자가 클릭해 만드는 글은 라우트마다 프로세스 메모리 캐시를 두고 있었다.
 워커 인스턴스는 여럿이라 같은 사건·문서를 다시 열어도 다른 인스턴스가 같은 글을 또 사 왔다.
@@ -44,6 +58,7 @@ Claude API 요금은 어디로 새는지, 이 저장소가 무엇을 해 두었�
 | `/api/deep-report/brief` | 사안 제목·언어·근거 주소 목록 해시 | 24시간 |
 | `/api/official-docs/brief` | 언어·문서 id·2시간 칸 | 2시간 |
 | `/api/dossier-claims` | 언어·사건 id | 6시간 |
+| 오늘의 등불 원고(`lampNarrative`) | 모드·언어·기간 키·원고 해시 | 26시간 |
 
 - 모델이 만든 글만 저장한다. 규칙 폴백은 저장하지 않는다. 키를 나중에 넣었을 때
   폴백이 몇 시간씩 남아 화면이 계속 규칙 글로 보이는 일을 막는다.
@@ -52,7 +67,7 @@ Claude API 요금은 어디로 새는지, 이 저장소가 무엇을 해 두었�
 - 강제로 켜고 끄려면 `LLM_RESULT_CACHE_D1=on|off`.
 - 지난 행은 저장할 때 2% 확률로 함께 지운다. 표가 계속 커지지 않는다.
 
-## 4. 비용을 재는 법
+## 5. 비용을 재는 법
 
 Anthropic 콘솔의 Usage 화면에서 일별 입력·출력 토큰과 캐시 읽기 토큰을 본다.
 `callClaudeMessages` 결과에 `inputTokens`·`outputTokens`·`cacheReadTokens`·`cacheCreationTokens` 가 담겨 오므로
@@ -64,7 +79,7 @@ Anthropic 콘솔의 Usage 화면에서 일별 입력·출력 토큰과 캐시 �
 - 웹 심층 보고서 재시도·재열람: 입력 토큰의 0.1배(캐시 적중 시), 모델 호출 자체가 사라지는 경우도 있다
 - 같은 사건을 여러 인스턴스가 다시 열 때: 호출 1회분이 통째로 사라진다
 
-## 5. 더 줄이려면
+## 6. 더 줄이려면
 
 - `ANTHROPIC_MODEL` 을 `claude-sonnet-5-5` 로 올리면 입력 $2·출력 $10 로 3분의 1이 더 준다.
   다만 글의 결이 달라질 수 있어 따로 확인하고 바꾸는 것이 맞다.
