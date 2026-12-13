@@ -36,6 +36,13 @@ import { weightOf } from "@/lib/officialDocs/classify";
 import { flashVerdictBasis, flashVerdictHint, flashVerdictLabel } from "@/lib/news/flashVerdict";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 
+/**
+ * 심층 보고서가 모델에 넘기는 근거의 속 내용 한도.
+ * 제목만 넘기면 글이 근거를 나열하는 데 그친다. 요약·확인된 문장을 이 길이까지 넘겨 다각도 분석의 재료로 쓴다.
+ */
+const MAX_EVIDENCE_SUMMARY = 1_000;
+const MAX_EVIDENCE_QUOTE = 1_000;
+
 /* ── 종류 · 이름 ─────────────────────────────────────────────── */
 
 export type DeepKind = "case" | "doc" | "research";
@@ -217,8 +224,13 @@ export type DeepEvidence = {
   weightLabel: string;
   date: string | null;
   url: string | null;
-  /** 연구기관 글에서 그대로 따온 문장(없으면 null) */
+  /** 연구기관 글에서 그대로 따온 문장(없으면 null). 같은 글의 문장이 둘이면 이어 붙인다 */
   quote: string | null;
+  /**
+   * 근거가 담고 있는 속 내용 — 보도·공식 문서는 매체·발행처가 붙인 요약,
+   * 연구기관 글은 확인된 문장 여러 개를 합친 것. 없으면 null이고, 심층 보고서는 제목만 확인했다고 밝힌다.
+   */
+  summary?: string | null;
   /** 이 자리에 왜 실렸는지 — "맞서는 쪽 문서", "지명·낱말이 겹치는 글" 등 */
   note: string | null;
   guide: DeepReadGuide;
@@ -247,6 +259,8 @@ export function officialEvidenceFrom(doc: PolledDoc, en: boolean, note: string |
     date: doc.publishedAt ? formatDay(doc.publishedAt, en) : null,
     url: doc.url || null,
     quote: null,
+    // 언어 판 요약이 없으면 원문 요약을 넘긴다. 모델은 원문을 읽고 독자 언어로 풀어 쓴다
+    summary: (shown.summary || doc.summary || "").trim().slice(0, MAX_EVIDENCE_SUMMARY) || null,
     note,
     guide: officialReadGuide(doc, en),
     pdfDoc: doc,
@@ -265,6 +279,7 @@ export function officialEvidenceFromMeta(doc: OfficialDocMeta, en: boolean): Dee
     date: doc.publishedAt ? formatDay(doc.publishedAt, en) : null,
     url: doc.sourceUrl || null,
     quote: null,
+    summary: null,
     note: null,
     guide: officialReadGuide(doc, en),
     pdfDoc: null,
@@ -273,7 +288,8 @@ export function officialEvidenceFromMeta(doc: OfficialDocMeta, en: boolean): Dee
 
 /** 연구기관 글 한 건 — 인용 문장은 서버가 확인한 것만 들어온다 */
 export function researchEvidenceFrom(item: ResearchItem, en: boolean, note: string | null = null): DeepEvidence {
-  const quote = item.citations.find((c) => c.quote.trim())?.quote.trim() ?? null;
+  // 확인된 문장을 둘까지 이어 붙여 글의 속 내용을 넓힌다(같은 글에서 나온 문장이다)
+  const quote = [...new Set(item.citations.map((c) => c.quote.trim()).filter(Boolean))].slice(0, 2).join(" ").slice(0, MAX_EVIDENCE_QUOTE) || null;
   return {
     key: researchEvidenceKey(item.url),
     family: "research",
@@ -284,6 +300,7 @@ export function researchEvidenceFrom(item: ResearchItem, en: boolean, note: stri
     date: item.at ? formatDay(item.at, en) : null,
     url: item.url || null,
     quote,
+    summary: null,
     note,
     guide: researchReadGuide(en),
     pdfDoc: null,

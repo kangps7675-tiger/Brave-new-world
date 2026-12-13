@@ -8,6 +8,7 @@ import {
   parseGroundedDraft,
   type DeepTextWriter,
 } from "./deepReportAiNarrative";
+import { buildWebBriefSystem } from "@/lib/deepReport/webBrief";
 import { memoryDeepDraftStore } from "./deepReportDraftCache";
 import { buildDeepNarrative, narrativeHeadings, type NarrativeInput } from "./deepReportNarrative";
 
@@ -141,6 +142,39 @@ describe("프롬프트", () => {
     expect(user).toContain("연구기관 인용은 2곳입니다");
     // 첨부하지 않은 자료는 프롬프트에 없다
     expect(user).not.toContain("https://example.test/not-attached");
+  });
+});
+
+describe("다각도 해부", () => {
+  it("웹과 이메일 프롬프트가 같은 수준의 다각도 분석 지시를 갖는다", () => {
+    const web = buildWebBriefSystem("ko");
+    for (const prompt of [buildDeepNarrativeSystem("ko"), web]) {
+      expect(prompt).toContain("다각도 해부");
+      expect(prompt).toContain("속 내용부터 짚는다");
+      expect(prompt).toContain("시장과 공급망 파장");
+      expect(prompt).toContain("출처를 줄 세우는 서술은 쓰지 않는다");
+      expect(prompt).toContain("비어 있다고 적고");
+    }
+    for (const prompt of [buildDeepNarrativeSystem("en"), buildWebBriefSystem("en")]) {
+      expect(prompt).toContain("MULTI-ANGLE DISSECTION");
+      expect(prompt).toContain("market and supply-chain consequences");
+      expect(prompt).toContain("Never line sources up");
+    }
+    // 마지막으로 읽는 지시에도 같은 요구가 남는다
+    expect(buildDeepNarrativeUser(input(), narrativeSourcesOf(input()))).toContain("각도에서 풀어 쓴다");
+  });
+
+  it("연구기관 글의 요약도 맥락으로 넘기고, 요약은 900자까지 넣는다", () => {
+    const long = "North Korea has expanded the site since the spring, satellite images show. ".repeat(20);
+    const base = input();
+    const withSummary = input({
+      research: { state: "ok", quotes: [{ ...base.research.quotes[0]!, summary: long }] },
+    });
+    const rows = narrativeSourcesOf(withSummary);
+    expect(rows[3]!.summary).toHaveLength(900);
+    expect(rows[3]!.quote).toContain("North Korea has not tested");
+    const user = buildDeepNarrativeUser(withSummary, rows);
+    expect(user).toContain("매체·발행처 요약");
   });
 });
 

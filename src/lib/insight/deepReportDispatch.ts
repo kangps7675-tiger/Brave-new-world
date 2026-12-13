@@ -81,7 +81,12 @@ type ResearchMember = {
   url?: unknown;
   at?: unknown;
   citations?: { quote?: unknown }[];
+  /** 글에 붙은 요약 — 메일 본문이 문장의 앞뒤 맥락을 읽는 재료 */
+  summary?: unknown;
 };
+
+/** 한 글에 붙는 요약의 한도. 메일의 주석과 모델 프롬프트가 같이 쓴다 */
+const MAX_RESEARCH_SUMMARY = 900;
 
 /** 구독자 키 — 주소를 그대로 키에 싣지 않으려고 해시 앞 16바이트만 쓴다(하루 1통 잠금·재발송 방지에 쓴다) */
 export async function emailKey(email: string): Promise<string> {
@@ -154,8 +159,10 @@ export async function loadDeepReportResearch(input: {
       const sentences = (member.citations ?? [])
         .map((c) => (typeof c?.quote === "string" ? c.quote.trim() : ""))
         .filter(Boolean)
-        .slice(0, 2);
-      for (const quote of sentences) quotes.push({ org: source, title, url: link, at, quote });
+        .slice(0, 3);
+      // 글이 실어 온 요약이 있으면 문장마다 같이 넘긴다. 인용 표지는 확인된 문장에만 붙는다
+      const summary = typeof member.summary === "string" ? member.summary.trim().slice(0, MAX_RESEARCH_SUMMARY) : "";
+      for (const quote of sentences) quotes.push({ org: source, title, url: link, at, quote, ...(summary ? { summary } : {}) });
       if (new Set(quotes.map((q) => q.org)).size >= 3) break;
     }
     return quotes;

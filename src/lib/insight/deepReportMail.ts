@@ -83,6 +83,11 @@ const MAX_NEWS = 6;
 const MAX_DOCS = 6;
 /** 최근 문서가 이보다 적으면 오래된 문서로 채운다 */
 const MIN_RECENT_DOCS = 2;
+/**
+ * 근거가 담고 있는 속 내용의 한도. 예전에는 160~180자로 잘라 요약 한 줄만 남았고,
+ * 그 상태로는 모델이 사건 경위와 수치를 다각도로 해부할 재료를 받지 못했다.
+ */
+const MAX_MATERIAL_SUMMARY = 900;
 /** 한도에 걸리면 앞의 항목을 남기고 뒤에서부터 덜어 낸다 */
 const FIT: { news: number; docs: number }[] = [
   { news: MAX_NEWS, docs: MAX_DOCS },
@@ -162,7 +167,7 @@ export function pickCategoryNews(
       source: (row.n.publisher || row.n.source || "").trim(),
       link: row.n.link,
       at: row.at,
-      summary: summary ? summary.slice(0, 180) : undefined,
+      summary: summary ? summary.slice(0, MAX_MATERIAL_SUMMARY) : undefined,
     });
     if (items.length >= limit) break;
   }
@@ -208,7 +213,7 @@ export function pickCategoryDocs(
       kind: row.d.kind,
       date: new Date(row.at).toISOString().slice(0, 10),
       link: row.d.url,
-      summary: summary ? summary.slice(0, 160) : undefined,
+      summary: summary ? summary.slice(0, MAX_MATERIAL_SUMMARY) : undefined,
     });
     if (out.length >= limit) break;
   }

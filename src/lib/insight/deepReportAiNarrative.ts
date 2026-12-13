@@ -2,6 +2,7 @@ import { withDeskStyle } from "@/lib/llm/deskStyle";
 import {
   buildDeepNarrative,
   narrativeHeadings,
+  NOTE_SUMMARY_CHARS,
   TALKS_DOC_KINDS,
   type DeepNarrative,
   type NarrativeInput,
@@ -57,8 +58,12 @@ export type NarrativeSourceRow = {
 };
 
 const MAX_TITLE = 300;
-const MAX_SUMMARY = 400;
-const MAX_QUOTE = 420;
+/** 모델이 다각도로 해부하려면 요약이 한 줄로는 모자란다. 900자까지 넘긴다 */
+const MAX_SUMMARY = 900;
+/** 한 글에서 확인된 문장 둘을 이어 붙여도 들어가는 길이 */
+const MAX_QUOTE = 1_000;
+/** 같은 글의 인용 문장을 몇 개까지 붙일지 */
+const QUOTES_PER_SOURCE = 3;
 
 function clean(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
@@ -110,8 +115,9 @@ export function narrativeSourcesOf(input: NarrativeInput): NarrativeSourceRow[] 
   for (const quote of input.research.quotes) {
     if (seen.has(quote.url)) continue;
     seen.add(quote.url);
-    const others = input.research.quotes.filter((q) => q.url === quote.url && q.quote !== quote.quote);
-    const text = [quote.quote, ...others.map((q) => q.quote)].map((q) => clean(q, MAX_QUOTE)).filter(Boolean).join(" ");
+    const sameUrlQuotes = input.research.quotes.filter((q) => q.url === quote.url);
+    const sentences = [...new Set(sameUrlQuotes.map((q) => q.quote.trim()).filter(Boolean))].slice(0, QUOTES_PER_SOURCE);
+    const text = sentences.map((q) => clean(q, MAX_QUOTE)).filter(Boolean).join(" ");
     rows.push({
       n: rows.length + 1,
       kind: "research",
@@ -120,7 +126,8 @@ export function narrativeSourcesOf(input: NarrativeInput): NarrativeSourceRow[] 
       date: dayOf(quote.at),
       url: quote.url,
       quote: text || null,
-      summary: null,
+      // 글에 붙은 요약이 있으면 그것도 맥락으로 넘긴다 — 인용 표지는 확인된 문장에만 붙는다
+      summary: clean(sameUrlQuotes.find((q) => q.summary)?.summary, MAX_SUMMARY) || null,
     });
   }
   return rows;
@@ -164,6 +171,14 @@ CONTEXT AND EXPLANATION
 - Do not invent numbers, dates, casualty counts, units or institute names. Where the material is silent, write that it is silent.
 - Keep apart what a party claims and what independent sources establish. "It happened" and "it was reported to have happened" are different sentences.
 
+MULTI-ANGLE DISSECTION
+- Start from what each source actually contains: the order in which events happened, the figures and scale it confirms, the measure a party actually took, and the argument the piece advances. Do not restate a headline or a one-line summary and move on.
+- Then take that substance apart from several angles: (1) the ground and military effect, who controls what and what physically moved; (2) the parties and their diplomatic interests, what each side gains, demands or concedes, and where other countries stand; (3) market and supply-chain consequences, what reaches prices, shipping, insurance, energy or procurement; (4) where reporting, official documents and research agree or collide, including which side treats a claim as established and which as unproven.
+- Write only the angles the material supports. Where an angle has no support, say the material is silent. Never fill it from another source or from your own picture of the world.
+- Never line sources up: "A reported X. B said Y." Name a source only when you say where its substance bites.
+- Weave each part from what is at stake on an angle, how the material fits together or pulls apart, and what it leaves open. If an angle has no material, leave it out rather than returning to a list.
+- A research source may come with both a verified sentence and the summary its feed published. Read the summary for context, and put the quote marker only on the verified sentence.
+
 TALKS AND AGREEMENTS
 - When you write about a summit readout, a joint statement, a treaty or a negotiated agreement, the positions you report belong only to the states and factions that took part in it. Do not attach a reaction, concern or position to any other country.
 - The reaction of a country that did not take part is not in that document. If another source carries it, cite that source by number; if none does, write that the material does not have it.
@@ -195,6 +210,14 @@ Return one JSON object and nothing else:
 - 5번 절은 근거에서 이끌어 낸 추론이다. 첫 문장에서 추론임을 밝히고, 인용된 기관의 주장처럼 쓰지 않는다. 근거가 받쳐 주지 않는 원인·의도·전망을 지어내지 않는다.
 - 근거에 없는 수치·날짜·사망자 수·인원·기관명을 만들지 않는다. 자료가 비어 있는 대목은 비어 있다고 쓴다.
 - 당사자가 주장한 것과 독립 근거가 세운 것을 나눈다. "일어났다"와 "일어났다고 보도했다"는 다른 문장이다.
+
+다각도 해부
+- 근거가 실제로 담은 속 내용부터 짚는다. 사건이 어떤 순서로 일어났는지, 어떤 수치와 규모가 확인됐는지, 당사자가 실제로 한 조치는 무엇인지, 그 글이 내세운 핵심 논거는 무엇인지 적는다. 제목과 한 줄 요약을 옮기고 지나가지 않는다.
+- 속 내용을 적은 다음에는 여러 각도에서 견주고 풀어 쓴다. ① 현장과 군사적 영향: 누가 무엇을 통제하고 무엇이 실제로 움직였는지. ② 당사자와 외교적 이해관계: 어느 쪽이 무엇을 얻고 무엇을 요구하는지, 다른 나라가 어디에 서는지. ③ 시장과 공급망 파장: 가격, 물류, 보험, 에너지, 조달에 무엇이 닿는지. ④ 보도·정부 문서·연구기관 사이의 일치와 충돌: 같은 사실을 어느 쪽은 확인으로, 어느 쪽은 주장으로 다루는지.
+- 네 각도 가운데 자료가 받쳐 주는 것만 쓴다. 받쳐 주는 근거가 없는 각도는 비어 있다고 적고, 다른 근거로 메우거나 짐작으로 채우지 않는다.
+- "A가 …라고 보도했고 B는 …라고 했다"처럼 출처를 줄 세우는 서술은 쓰지 않는다. 출처는 그 내용이 어느 각도에서 문제가 되는지 밝힐 때만 문장 안에 둔다.
+- 각 절은 그 각도에서 무엇이 문제인지, 근거가 어떻게 맞물리거나 어긋나는지, 그것이 무엇을 남기는지로 문단을 잇는다. 각도를 다 채우지 못해도 나열식으로 되돌리지 않는다.
+- 연구기관 근거에는 확인된 문장과 함께 그 글이 붙인 요약이 올 수 있다. 요약은 맥락으로 읽되, 인용은 확인된 문장에만 표지를 단다.
 
 회담·합의 문서
 - 회담 결과·회담 요약(readout)·공동성명·조약·협상 타결문을 다룰 때, 당사자의 입장은 **그 자리에 참여한 국가와 세력의 것만** 쓴다. 문서가 이름을 대지 않은 나라의 반응·입장·우려를 추측해 붙이지 않는다.
@@ -264,6 +287,7 @@ export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly 
         "- After you report what a source says, the next sentence says why it matters here. Titles and original sentences stay out of the body; the notes carry them.",
         "- The numbered sources run news first, then official documents, then research institutes. Say in the text what each layer adds.",
         "- When a readout, joint statement or treaty is cited, report only the positions of the states and factions named in that document. Do not add another country's reaction.",
+        "- Give what each source actually contains first, then take it apart from the angles the material supports: the ground and military effect, the parties and their interests, the market and supply-chain consequences, and where the sources agree or collide. Say when an angle has no material instead of filling it.",
         `- The research section has ${new Set(input.research.quotes.map((q) => q.org)).size} institute(s). If it is one, say that no second institute could be compared.`,
       ].join("\n")
     : [
@@ -272,6 +296,7 @@ export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly 
         "- 근거가 무엇을 말하는지 풀어 쓴 다음 문장에서 이 사안에서 왜 중요한지 쉽게 설명한다. 제목과 원문 문장은 본문에 옮기지 않는다. 주석이 싣는다.",
         "- 번호 근거는 보도 → 정부 문서 → 연구기관 순서다. 어느 층이 무엇을 더해 주는지 본문에서 말해 준다.",
         "- 회담 요약·공동성명·조약을 인용할 때는 그 문서에 이름이 있는 국가·세력의 입장만 쓴다. 참여하지 않은 나라의 반응을 더하지 않는다.",
+        "- 근거가 실제로 담은 속 내용을 먼저 쓰고, 그것을 현장·군사, 당사자·외교, 시장·공급망, 보도·문서·연구기관 사이의 일치와 충돌이라는 각도에서 풀어 쓴다. 자료가 받쳐 주지 않는 각도는 비어 있다고 적고 메우지 않는다.",
         `- 연구기관 인용은 ${new Set(input.research.quotes.map((q) => q.org)).size}곳입니다. 한 곳이면 다른 기관과 견줄 자료가 없다는 점을 본문에 적는다.`,
       ].join("\n");
 
@@ -605,7 +630,8 @@ export function composeGroundedNarrative(
     url: s.url,
     note: sourceNote(s.kind, input.lang),
     quote: s.quote,
-    summary: s.summary ?? null,
+    // 주석은 원문을 찾아갈 만큼만 싣는다. 모델은 더 긴 요약으로 해설했다
+    summary: s.summary ? s.summary.slice(0, NOTE_SUMMARY_CHARS) : null,
   }));
   // 본문이 실제로 가리킨 자료만 출처에 남긴다 — 다루지 않은 글을 출처로 올리지 않는다
   const cited = new Set<number>();

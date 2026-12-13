@@ -78,11 +78,14 @@ describe("심층 보고서 인용 근거 경로", () => {
     const { GET } = await import("./route");
     const res = await GET(new Request("http://localhost/api/deep-report-sources?category=domains&cluster=1&minOrgs=3"));
     const body = (await res.json()) as {
-      clusters: { orgs: number; regions: string[]; members: { source: string; citations: { quote: string }[] }[] }[];
+      clusters: { orgs: number; regions: string[]; members: { source: string; summary: string; citations: { quote: string }[] }[] }[];
     };
     expect(body.clusters).toHaveLength(1);
     expect(body.clusters[0]!.orgs).toBe(3);
     expect(body.clusters[0]!.members.every((m) => m.citations.length > 0)).toBe(true);
+    // 묶음에는 글이 살어 온 요약도 함께 실린다 — 메일이 문장의 앞뒤 맥락을 읽는 재료다
+    expect(body.clusters[0]!.members.every((m) => m.summary.length > 0)).toBe(true);
+    expect(body.clusters[0]!.members[0]!.summary).toContain("Houthi");
     // 요약 전체(rawItems)는 응답에 싣지 않는다
     expect(JSON.stringify(body)).not.toContain('"excerpt"');
   });

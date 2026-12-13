@@ -45,6 +45,8 @@ export type NarrativeResearchQuote = {
   /** ISO 시각 */
   at: string;
   quote: string;
+  /** 발행처가 붙인 글 요약 — 모델이 문장의 앞뒤 맥락을 읽는 재료다(인용문이 아니다) */
+  summary?: string | null;
 };
 
 export type NarrativeResearch = {
@@ -192,6 +194,12 @@ export function narrativeHeadings(lang: NarrativeLang): string[] {
 /** 회담 결과·합의로 읽어야 하는 공식 문서 갈래 — 그 자리에 참여한 국가·세력만 입장을 말할 수 있다 */
 export const TALKS_DOC_KINDS: readonly string[] = ["readout", "joint-statement", "treaty"];
 
+/**
+ * 주석에 싣는 매체·발행처 요약의 길이.
+ * 본문은 900자까지 받은 요약으로 해설하지만, 주석은 원문을 찾아갈 수 있을 만큼만 싣는다(메일 길이를 지킨다).
+ */
+export const NOTE_SUMMARY_CHARS = 600;
+
 const KIND_LABEL: Record<string, { ko: string; en: string }> = {
   factsheet: { ko: "팩트시트", en: "fact sheet" },
   "joint-statement": { ko: "공동성명", en: "joint statement" },
@@ -329,39 +337,67 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
         ? `이번 ${input.windowLabel} ${input.categoryLabel} 분야에서 원문 주소가 확인된 보도는 ${news.length}건입니다.${spanKo ? ` ${spanKo} 나왔고, 아래는 최근 것부터입니다.` : ""} 제목과 매체가 붙인 원문 요약은 아래 주석에 그대로 옮겼고, 여기서는 그 요약이 말하는 내용을 풀어 적습니다.`
         : `${news.length} report${news.length === 1 ? "" : "s"} with a working link came in for ${input.categoryLabel} over ${input.windowLabel}${spanEn ? `, dated ${spanEn}` : ""}. They are listed newest first. Each headline and the summary the outlet attached are given word for word in the notes below; this section states what those summaries say.`,
     );
-    const lines = news.map((item, i) => {
-      const n = ledger.add({ org: item.source, title: item.title, date: kstDay(item.at).iso, url: item.link, note: ledger.note.news, summary: (item.summary ?? "").trim() || null });
-      const order = i === 0 ? "" : i === 1 ? (ko ? "그 앞서 " : "Before that, ") : ko ? "그보다 앞서 " : "Earlier, ";
+    // 자료마다 "…가 보도했습니다"를 세우지 않고, 요약이 전한 속 내용을 한 문단으로 엮는다
+    const substance: string[] = [];
+    const bareNews: string[] = [];
+    for (const item of news) {
       const summary = (item.summary ?? "").trim();
-      if (ko) {
-        const head = `${order}${kstDay(item.at).ko}에 ${josa(item.source, "이/가")} 이 분야 소식을 보도했습니다 [${n}].`;
-        return `${head}${summary ? ` 요약이 전하는 내용은 다음과 같습니다. ${summary.replace(/[.。]\s*$/, "")}.` : ""}`;
-      }
-      const head = `${order}${item.source} reported on this field on ${kstDay(item.at).en} [${n}].`;
-      return `${head}${summary ? ` What its summary says: ${summary.replace(/[.。]\s*$/, "")}.` : ""}`;
-    });
-    happened.push(joinSentences(lines));
-    const noSummary = news.filter((item) => !(item.summary ?? "").trim()).length;
-    if (noSummary > 0) {
+      const n = ledger.add({
+        org: item.source,
+        title: item.title,
+        date: kstDay(item.at).iso,
+        url: item.link,
+        note: ledger.note.news,
+        summary: summary.slice(0, NOTE_SUMMARY_CHARS) || null,
+      });
+      if (summary) substance.push(`${summary.replace(/[.。]\s*$/, "")} [${n}].`);
+      else bareNews.push(`${item.source}[${n}]`);
+    }
+    if (substance.length > 0) {
       happened.push(
         ko
-          ? `이 가운데 ${noSummary}건은 매체가 붙인 요약이 없어 주석에 제목만 실었습니다. 무엇을 전했는지는 원문에서 확인해야 합니다.`
-          : `${noSummary} of them came without a summary from the outlet, so only the headline is given in the notes. What they reported has to be read at the original.`,
+          ? `보도가 전한 속 내용은 이렇습니다. 매체가 붙인 요약에서 온 것이고, 기사 본문을 읽은 것은 아닙니다. ${substance.join(" ")}`
+          : `What the reports carry is this. It comes from the summaries the outlets attached; the article texts were not read. ${substance.join(" ")}`,
+      );
+    }
+    if (bareNews.length > 0) {
+      happened.push(
+        ko
+          ? `요약이 붙지 않은 보도는 ${bareNews.join(", ")}입니다. 제목만 주석에 있고, 무엇을 전했는지는 원문에서 확인해야 합니다.`
+          : `No summary came with ${bareNews.join(", ")}, so the notes hold only the headline. What they reported has to be read at the original.`,
       );
     }
   }
   if (docs.length > 0) {
-    const lines = docs.map((doc) => {
-      const n = ledger.add({ org: doc.issuer, title: doc.title, date: doc.date.slice(0, 10), url: doc.link, note: ledger.note.doc, summary: (doc.summary ?? "").trim() || null });
+    const substance: string[] = [];
+    const bareDocs: string[] = [];
+    for (const doc of docs) {
       const summary = (doc.summary ?? "").trim();
-      if (ko) {
-        const head = `${kstDay(doc.date).ko}에 ${josa(doc.issuer, "이/가")} ${josa(kindLabel(doc.kind, lang), "을/를")} 냈습니다 [${n}].`;
-        return `${head}${summary ? ` 문서가 밝힌 요지는 다음과 같습니다. ${summary.replace(/[.。]\s*$/, "")}.` : ""}`;
-      }
-      const head = `${doc.issuer} issued a ${kindLabel(doc.kind, lang)} on ${doc.date.slice(0, 10)} [${n}].`;
-      return `${head}${summary ? ` What it states: ${summary.replace(/[.。]\s*$/, "")}.` : ""}`;
-    });
-    happened.push(joinSentences(lines));
+      const n = ledger.add({
+        org: doc.issuer,
+        title: doc.title,
+        date: doc.date.slice(0, 10),
+        url: doc.link,
+        note: ledger.note.doc,
+        summary: summary.slice(0, NOTE_SUMMARY_CHARS) || null,
+      });
+      if (summary) substance.push(`${summary.replace(/[.。]\s*$/, "")} [${n}].`);
+      else bareDocs.push(ko ? `${doc.issuer}의 ${kindLabel(doc.kind, lang)}[${n}]` : `${doc.issuer} ${kindLabel(doc.kind, lang)}[${n}]`);
+    }
+    if (substance.length > 0) {
+      happened.push(
+        ko
+          ? `문서가 밝힌 요지는 이렇습니다. 발행처가 붙인 요약에서 온 것입니다. ${substance.join(" ")}`
+          : `What the documents state is this, taken from the summaries their issuers attached. ${substance.join(" ")}`,
+      );
+    }
+    if (bareDocs.length > 0) {
+      happened.push(
+        ko
+          ? `발행처가 붙인 요지를 받지 못한 문서는 ${bareDocs.join(", ")}입니다. 제목만 주석에 있고, 내용은 원문에서 확인해야 합니다.`
+          : `No issuer summary came with ${bareDocs.join(", ")}, so the notes hold only the titles. What they state has to be read at the original.`,
+      );
+    }
     happened.push(
       ko
         ? "정부·국제기구 문서는 당사자가 자기 입장을 적은 글입니다. 무엇을 약속했고 무엇을 주장하는지는 이 문서들로 확인되지만, 약속이 지켜졌는지, 주장이 사실인지는 따로 확인해야 합니다."
@@ -400,18 +436,29 @@ export function buildDeepNarrative(input: NarrativeInput): DeepNarrative {
   /* ── 2. 독립 분석은 무엇이라고 하나 ──────────────────────── */
   const analysis: string[] = [];
   if (orgs.length > 0) {
+    // 기관마다 같은 짜임의 문장을 세우지 않고, 누가 언제 썼는지를 한 문장으로 묶는다
     const lines: string[] = [];
     for (const org of orgs.slice(0, 3)) {
       const first = org.quotes[0];
       if (!first) continue;
-      const n = ledger.add({ org: first.org, title: first.title, date: kstDay(first.at).iso, url: first.url, note: ledger.note.research, quote: org.quotes.filter((q) => q.url === first.url).map((q) => q.quote).join(" ") });
-      lines.push(
-        ko
-          ? `${josa(first.org, "은/는")} ${kstDay(first.at).ko}에 낸 글에서 이 사안을 다뤘습니다 [${n}]. 확인된 원문 문장은 주석 [${n}]에 그대로 있습니다.`
-          : `${first.org} took up this matter in a piece dated ${kstDay(first.at).en} [${n}]. The sentence checked against its summary is given word for word in note [${n}].`,
-      );
+      const sameUrl = org.quotes.filter((q) => q.url === first.url);
+      const n = ledger.add({
+        org: first.org,
+        title: first.title,
+        date: kstDay(first.at).iso,
+        url: first.url,
+        note: ledger.note.research,
+        quote: sameUrl.map((q) => q.quote).join(" "),
+        // 글이 실어 온 요약이 있으면 주석에 함께 싣는다. 문장의 앞뒤 맥락이다
+        summary: (sameUrl.find((q) => q.summary?.trim())?.summary ?? "").trim().slice(0, NOTE_SUMMARY_CHARS) || null,
+      });
+      lines.push(ko ? `${org.org}(${kstDay(first.at).ko})[${n}]` : `${org.org} (${kstDay(first.at).en})[${n}]`);
     }
-    analysis.push(joinSentences(lines));
+    analysis.push(
+      ko
+        ? `이 사안을 다룬 연구기관은 ${lines.filter(Boolean).join(", ")}입니다. 각 기관이 남긴 문장은 주석에 원문 그대로 실었습니다.`
+        : `The institutes that took up this matter are ${lines.filter(Boolean).join(", ")}. The sentences each left are given word for word in the notes.`,
+    );
     analysis.push(
       ko
         ? "이 기관들의 글은 보도가 전한 내용을 독립 기관이 어떻게 받아들이는지 보여 줍니다. 원문 문장은 기관이 공개한 요약에서 그대로 따와 원문 언어로 아래 주석에 두었습니다. 문장이 무엇을 근거로 하는지와 글 전체의 논지는 주석의 원문 주소에서 이어서 읽어야 합니다."

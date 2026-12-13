@@ -22,7 +22,8 @@ function evidenceToSourceRow(ev: DeepEvidence) {
     url: ev.url,
     quote: ev.quote,
     bodySeen: false,
-    summary: null as string | null,
+    // 근거가 담고 있는 속 내용을 버리지 않고 그대로 넘긴다. 없으면 null이고, 서버는 제목만 확인했다고 밝힌다
+    summary: (ev.summary ?? null) as string | null,
   };
 }
 

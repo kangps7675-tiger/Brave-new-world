@@ -107,6 +107,29 @@ describe("심층 보고서 7단 줄글", () => {
     expect(what).toContain("제목과 요약에는 사건의 경위와 책임 소재가 빠지는 일이 많아");
   });
 
+  it("본문이 자료를 하나씩 읊지 않고, 요약을 한 문단으로 엮어 속 내용을 보여 준다", () => {
+    const n = buildDeepNarrative({
+      ...base,
+      news: [
+        { ...base.news[0]!, summary: "Satellite images show new construction at the site." },
+        { ...base.news[1]!, summary: "The agency asked again for access to the plant." },
+      ],
+    });
+    const paragraphs = n.sections[0]!.paragraphs;
+    const substance = paragraphs.find((row) => row.includes("보도가 전한 속 내용은 이렇습니다"))!;
+    expect(substance).toContain("Satellite images show new construction at the site");
+    expect(substance).toContain("The agency asked again for access to the plant");
+    expect(paragraphs.join(" ")).not.toContain("이 분야 소식을 보도했습니다");
+  });
+
+  it("연구기관은 기관마다 문장을 세우지 않고 한 문장으로 묶어 밝힌다", () => {
+    const first = buildDeepNarrative(base).sections[1]!.paragraphs[0]!;
+    expect(first).toContain("이 사안을 다룬 연구기관은");
+    expect(first).toContain("ISW");
+    expect(first).toContain("CSIS");
+    expect(first).not.toContain("낸 글에서 이 사안을 다뤘습니다");
+  });
+
   it("인용문의 쓸모와 원문 확인 지점, 날짜 순서를 짚는다", () => {
     const n = buildDeepNarrative(base);
     expect(n.sections[1]!.paragraphs.join(" ")).toContain("보도가 전한 내용을 독립 기관이 어떻게 받아들이는지");

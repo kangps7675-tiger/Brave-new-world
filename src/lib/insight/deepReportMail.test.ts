@@ -203,6 +203,15 @@ describe("심층 보고서 메일", () => {
     expect(en.html).toContain("Fri");
   });
 
+  it("요약은 짧게 자르지 않고 900자까지 넘겨 다각도 분석의 재료로 쓴다", () => {
+    const long = "The enrichment site has expanded since the spring and new buildings appeared on satellite images. ".repeat(8).trim();
+    expect(long.length).toBeGreaterThan(180);
+    const picked = pickCategoryNews("nuclear", [news({ summary: long })], NOW, "ko");
+    expect(picked.items[0]!.summary).toBe(long.slice(0, 900));
+    const docPicked = pickCategoryDocs("nuclear", [doc({ summary: long })], NOW, "ko");
+    expect(docPicked[0]!.summary).toBe(long.slice(0, 900));
+  });
+
   it("공식 문서는 최근 30일을 먼저 보고, 2건이 안 되면 오래된 문서로 채운다", () => {
     const recent = doc({ id: "d1" });
     const older = doc({ id: "d2", title: "Treaty text on nuclear testing", titleKo: "핵실험 조약문", publishedAt: "2019-03-01" });

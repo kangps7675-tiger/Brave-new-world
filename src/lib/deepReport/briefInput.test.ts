@@ -78,6 +78,19 @@ describe("briefInputFromSheet — 웹과 모바일이 같은 요청을 만든다
     expect(sources[1]!.quote).toBe("The strait remains open to commercial traffic.");
   });
 
+  it("근거가 담은 속 내용을 요청에 실어 보낸다 — 제목만 넘기지 않는다", () => {
+    const withSummary: DeepReportSheet = {
+      ...sheet,
+      official: [{ ...official, summary: "The Council calls on all parties to stop attacks on shipping." }],
+      research: [{ ...research, summary: "War-risk premiums rose after the strikes." }],
+    };
+    const input = briefInputFromSheet({ sheet: withSummary, anchorKind: "case", en: false, verdict: null, matrix: null });
+    expect(input.officialDocs[0]!.summary).toBe("The Council calls on all parties to stop attacks on shipping.");
+    expect(input.researchItems[0]!.summary).toBe("War-risk premiums rose after the strikes.");
+    const sources = webBriefSourcesOf(input);
+    expect(sources[0]!.summary).toContain("stop attacks on shipping");
+  });
+
   it("영어 화면은 같은 자료를 영어 요청으로 보낸다", () => {
     const input = briefInputFromSheet({ sheet, anchorKind: "doc", en: true, verdict: null, matrix: null });
     expect(input.lang).toBe("en");
