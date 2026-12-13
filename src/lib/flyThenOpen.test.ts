@@ -137,3 +137,19 @@ describe("isMapSurfaceTarget", () => {
     expect(isMapSurfaceTarget("canvas")).toBe(false);
   });
 });
+
+describe("FLY_OPEN.pulseHoldMs — 착지 펄스를 보고 나서 창이 열린다", () => {
+  it("0.7초쯤 기다린다 — 같은 틱에 창이 덮지 않는다", () => {
+    expect(FLY_OPEN.pulseHoldMs).toBeGreaterThanOrEqual(600);
+    expect(FLY_OPEN.pulseHoldMs).toBeLessThanOrEqual(900);
+  });
+
+  it("펄스가 살아 있는 동안 안에서 끝난다 — 고리가 다 퍼지기 전에 창이 와도, 다 사라진 뒤에 오지도 않는다", () => {
+    expect(FLY_OPEN.pulseHoldMs).toBeLessThan(FLY_OPEN.pulseMs);
+  });
+
+  it("상한 타이머(900ms)는 비행 몫이라 펄스 대기와 따로 움직인다", () => {
+    expect(FLY_OPEN.capMs).toBeLessThan(FLY_OPEN.pulseHoldMs + FLY_OPEN.capMs);
+    expect(FLY_OPEN.pulseHoldMs + FLY_OPEN.capMs).toBeLessThanOrEqual(1_600);
+  });
+});

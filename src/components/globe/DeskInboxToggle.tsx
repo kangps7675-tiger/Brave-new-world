@@ -20,7 +20,8 @@ type Props = {
  */
 export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
   const en = lang === "en";
-  const label = en ? "Flashes · vessels inbox" : "속보·선박 수신함";
+  // 안에는 타격·외교·정세·해상 속보가 다 들어간다 — 선박만 담는 창이 아니다
+  const label = en ? "Live flashes" : "속보 수신함";
   return (
     <button
       type="button"
@@ -28,8 +29,8 @@ export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
       className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-500/10"
       aria-label={
         en
-          ? `Open the flash and vessel inbox${total > 0 ? `, ${total} items` : ""}`
-          : `속보·선박 수신함 열기${total > 0 ? `, ${total}건` : ""}`
+          ? `Open live flashes${total > 0 ? `, ${total} items` : ""}`
+          : `속보 수신함 열기${total > 0 ? `, ${total}건` : ""}`
       }
       data-desk-inbox-toggle
     >

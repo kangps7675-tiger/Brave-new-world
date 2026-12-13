@@ -37,6 +37,7 @@ import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalat
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
+import type { InboxStackBox } from "@/lib/rightRailLayout";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -139,6 +140,13 @@ type Props = {
   loading?: boolean;
   /** 「매일 아침 메일로 받기」 — 신청 창을 연다 */
   onOpenBriefingSignup?: () => void;
+  /**
+   * 데스크톱에서 수신함만 열렸을 때 — 오른쪽 한 줄 위쪽에 짧게 앉고, 그 아래로 도크가 내려온다.
+   * 자리(위·높이·폭)는 lib/rightRailLayout이 정한다. 없으면 예전처럼 화면 오른쪽을 세로로 다 쓴다.
+   */
+  stackAboveDock?: boolean;
+  /** stackAboveDock일 때 창이 앉는 자리 — inboxStackBox()가 만든 값 */
+  stackBox?: InboxStackBox;
 };
 
 /**
@@ -173,6 +181,8 @@ export function LiveFlashDesk({
   collapseOnAction = false,
   loading = false,
   onOpenBriefingSignup,
+  stackAboveDock = false,
+  stackBox,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -465,6 +475,7 @@ export function LiveFlashDesk({
             onSelect={onSelect}
             onBack={onBackToInbox}
             onClose={onBackToInbox}
+            onOpenBriefingSignup={onOpenBriefingSignup}
             onMinimize={() => setMinimized(true)}
             onGoToLocation={() => {
               onGoToLocation(item);
@@ -505,12 +516,17 @@ export function LiveFlashDesk({
 
   return (
     <>
-      {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다. */}
+      {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다.
+          도크와 같은 오른쪽 한 줄을 나눠 쓸 때(stackAboveDock)는 위쪽 절반만 쓰고 아래를 도크에 내준다. */}
       <aside
-        className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] text-[#141310] shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 ${narrow ? "sm:w-[20rem]" : "sm:w-[23rem]"} ${item ? "invisible" : ""} ${zc("alert")}`}
+        className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] text-[#141310] shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 ${
+          stackAboveDock ? "" : narrow ? "sm:w-[20rem]" : "sm:w-[23rem]"
+        } ${item ? "invisible" : ""} ${zc("alert")}`}
+        style={stackAboveDock ? stackBox : undefined}
         aria-hidden={item ? true : undefined}
         aria-label={en ? "Live flash desk" : "실시간 속보 데스크"}
         data-live-flash-desk
+        data-desk-stacked={stackAboveDock ? "1" : undefined}
       >
         <header className="flex shrink-0 items-baseline gap-2 border-b px-3 py-2" style={{ borderColor: "rgba(20,19,16,0.55)" }}>
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-rose-600" aria-hidden />

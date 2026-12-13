@@ -342,6 +342,7 @@ export function GlobeBootLoader({
           onBootProgress={setDashboardProgress}
           onBootReady={handleBootReady}
           introCurtainActive={showLoadingOverlay && curtainMode !== false}
+          bootOverlayUp={showLoadingOverlay}
         />
       ) : null}
       {showLoadingOverlay && curtainMode == null ? (

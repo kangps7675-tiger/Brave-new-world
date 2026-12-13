@@ -536,4 +536,11 @@ export type GlobeDashboardProps = {
    * 켜져 있는 동안 등불 사진 뉴스·월요일 회고를 띄우지 않는다 — 막이 다 걷힌 뒤에 시작한다.
    */
   introCurtainActive?: boolean;
+  /**
+   * 부팅 로딩 화면(스플래시·랜딩 막·검은 바탕)이 아직 화면을 덮고 있다.
+   * 이게 꺼지는 순간이 "로딩이 끝났다"는 뜻이다 — 지구본 첫 프레임(globeReady)이나 자료 로딩
+   * (isLoading)은 느린 기기·CI처럼 엔진이 늦게 뜨는 곳에서 영영 안 올 수 있어, 화면을 덮고
+   * 있는지를 직접 받는다. 속보 수신함은 이 값이 꺼진 뒤에만 선다.
+   */
+  bootOverlayUp?: boolean;
 };
