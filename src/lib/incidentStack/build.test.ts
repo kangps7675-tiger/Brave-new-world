@@ -14,6 +14,7 @@ import {
   stackItemFromUkmto,
   stackTier,
   type StackItem,
+  hasSourceLocation,
 } from "./build";
 
 function ev(over: Partial<LiveuamapEvent>): LiveuamapEvent {
@@ -335,5 +336,14 @@ describe("하단 뉴스 기사 → 사건 파일 한 건", () => {
   it("시각이 깨졌거나 제목이 빈 건은 건너뛴다", () => {
     expect(stackItemFromNewsItem(news({ pubDate: "nope" }), true)).toBeNull();
     expect(stackItemFromNewsItem(news({ title: "  ", titleKo: "" }), true)).toBeNull();
+  });
+});
+
+describe("hasSourceLocation — 수신함 카드에 좌표를 적어도 되는 건", () => {
+  it("RSS 속보는 제목 지명에서 붙인 좌표라 빼고, 출처가 보낸 좌표만 남긴다", () => {
+    expect(hasSourceLocation({ source: "rss", lat: 26.5, lng: 56.2 })).toBe(false);
+    expect(hasSourceLocation({ source: "liveua", lat: 48.5, lng: 37.9 })).toBe(true);
+    expect(hasSourceLocation({ source: "ukmto", lat: 12.6, lng: 43.4 })).toBe(true);
+    expect(hasSourceLocation({ source: "liveua", lat: Number.NaN, lng: Number.NaN })).toBe(false);
   });
 });

@@ -94,6 +94,15 @@ export function hasStackLocation(item: Pick<StackItem, "lat" | "lng">): boolean 
 }
 
 /**
+ * 출처가 직접 준 좌표인가 — 수신함 카드에 좌표를 적고 그 자리로 날아가도 되는 건.
+ * RSS 속보의 좌표는 제목·요약에서 지명을 찾아 붙인 값(withFlashPlace)이라 잘못 읽을 때가 있어 뺀다.
+ * Liveuamap·UKMTO·NGA·사건 파일은 출처가 위치를 함께 보낸다.
+ */
+export function hasSourceLocation(item: Pick<StackItem, "lat" | "lng" | "source">): boolean {
+  return item.source !== "rss" && hasStackLocation(item);
+}
+
+/**
  * 뉴스 한 건(RSS·속보 목록의 기사) → 사건 파일 한 건.
  *
  * 하단 뉴스 창에서 기사를 누르면 외부 원문으로 나가는 대신 이 모양으로 양피지 사건 파일을 연다.

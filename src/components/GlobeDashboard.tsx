@@ -562,6 +562,7 @@ import { useLiveuaObserveFeed } from "@/components/globe/hooks/useLiveuaObserveF
 import { useMyCaseStackItems } from "@/components/globe/hooks/useMyCaseStackItems";
 import {
   hasStackLocation,
+  hasSourceLocation,
   INCIDENT_STACK_MAX,
   mergeStackItems,
   splitShipAndFront,
@@ -6211,8 +6212,13 @@ export function GlobeDashboard({
    * 속보 한 건을 양피지로 연다 — 지도 네온·속보 목록·불꽃이 모두 이 한 길을 쓴다.
    * 좌표가 있으면 지도가 먼저 날아가 착지한 뒤 사건 파일이 열린다(창이 지도를 가리기 전에 도착).
    */
-  const selectDeskItem = useCallback((id: string) => {
-    const picked = deskItems.find((x) => x.id === id);
+  const selectDeskItem = useCallback((id: string, opts?: { sourceCoordsOnly?: boolean }) => {
+    const found = deskItems.find((x) => x.id === id);
+    // 수신함 목록에서 누른 RSS 속보는 날아가지 않는다 — 제목 지명에서 붙인 좌표라 잘못 읽을 때가 있다
+    const picked =
+      found && opts?.sourceCoordsOnly && !hasSourceLocation(found)
+        ? { ...found, lat: Number.NaN, lng: Number.NaN }
+        : found;
     // 이미 사건 파일이 떠 있으면(앞/뒤로 넘기기) 내용은 바로 바꾸고 지도만 뒤에서 따라간다 —
     // 창이 화면을 덮고 있어 연기를 보여 줄 자리가 없다.
     if (stackParchmentId != null) {
@@ -7388,7 +7394,7 @@ export function GlobeDashboard({
             items={deskItems}
             shipIds={liveDeskShipIds}
             selectedId={deskOpenId}
-            onSelect={selectDeskItem}
+            onSelect={(id) => selectDeskItem(id, { sourceCoordsOnly: true })}
             // 사건 파일의 「목록으로」 — 사건 선택만 풀고 수신함은 남긴다
             onBackToInbox={() => {
               // 창을 닫아도 카메라는 그 자리에 둔다 — 돌아갈 사람을 위해 종이 접는 소리만
