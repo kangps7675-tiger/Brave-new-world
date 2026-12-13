@@ -53,6 +53,8 @@ export const FIRST_SCREEN_LIVE_ON: Partial<Record<BooleanLayerKey, boolean>> = {
 export const FIRST_SCREEN_MARITIME_ON: Partial<Record<BooleanLayerKey, boolean>> = {
   showUkmtoIncidents: true,
   showNavareaWarnings: true,
+  // 항행경보 안에서도 훈련·사격 통제구역은 앰버 면으로 따로 보이게 (해운 위험 첫 화면)
+  showMilitaryWarningZones: true,
   showAis: true,
   showAisMilitary: true,
   showAisCommercial: true,
