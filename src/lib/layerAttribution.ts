@@ -106,8 +106,6 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
   showPhilippinesMilitaryBases: OSM,
   showAustraliaMilitaryBases: OSM,
   showEasternNatoMilitaryBases: OSM,
-  showAirports: OSM,
-  showPorts: OSM,
   showSubmarineCables: { label: "public datasets" },
   showNuclearSites: { label: "IAEA · NTI" },
   showResources: { label: "USGS" },

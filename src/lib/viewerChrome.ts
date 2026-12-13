@@ -156,7 +156,6 @@ const CONFLICT_FORCE_ON: Partial<LayerPrefs> = {
 const CONFLICT_FORCE_OFF: Partial<LayerPrefs> = {
   showAiDataCenters: false,
   showAirTraffic: false,
-  showAirports: false,
   showSubmarineCables: false,
   showSubmarineTunnels: false,
   showGscpiGauge: false,
@@ -174,7 +173,6 @@ const CONFLICT_FORCE_OFF: Partial<LayerPrefs> = {
   showUsDfcSupplyChain: false,
   /** 물류·인프라·항적·이벤트 — 첫 화면은 폴리곤만 */
   showShippingLanes: false,
-  showPorts: false,
   showLogisticsRisk: false,
   showStrategicCorridors: false,
   showAlliedLogisticsCorridors: false,
@@ -444,7 +442,6 @@ const LIVE_FORCE_OFF: Partial<LayerPrefs> = {
   showReconSatellites: false,
   showLogisticsRisk: false,
   showShippingLanes: false,
-  showPorts: false,
   showStrategicCorridors: false,
   showGeoEconBlocs: false,
   showAiDataCenters: false,
@@ -461,7 +458,6 @@ const LIVE_FORCE_OFF: Partial<LayerPrefs> = {
   showLngTerminals: false,
   showSubseaPipelines: false,
   showCityLabels: false,
-  showAirports: false,
   showCriticalNodes: false,
   showAlliedLogisticsCorridors: false,
   showCrinkInfraPower: false,

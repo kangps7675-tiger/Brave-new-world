@@ -28,8 +28,8 @@ export const LAYER_CATEGORY_COPY: Record<
   transport: {
     title: { ko: "운송 · 통신", en: "Transport & telecom" },
     hint: {
-      ko: "항로 · 해저 케이블 · 공항·항구 · 요충지",
-      en: "Shipping lanes · subsea cables · airports & ports · chokepoints",
+      ko: "항로 · 해저 케이블 · 요충지",
+      en: "Shipping lanes · subsea cables · chokepoints",
     },
   },
   military: {

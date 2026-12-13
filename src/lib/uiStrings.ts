@@ -479,8 +479,6 @@ const UI = {
   legendEconCriticalDetail: { ko: "공급망 거점", en: "Supply hub" },
   legendEconPipe: { ko: "에너지", en: "Energy" },
   legendEconPipeDetail: { ko: "파이프·LNG", en: "Pipe · LNG" },
-  legendEconPort: { ko: "항구", en: "Port" },
-  legendEconPortDetail: { ko: "항만·허브", en: "Port · hub" },
   legendUaTitle: { ko: "우크라이나 점령·주장", en: "Ukraine control · claims" },
   legendUaRuOcc: { ko: "RU 점령", en: "RU occupied" },
   legendUaUaOcc: { ko: "UA 점령", en: "UA controlled" },
@@ -591,13 +589,13 @@ const UI = {
   },
   entryCautionSoundLabel: { ko: "소리", en: "Sound" },
   entryCautionSoundBody: {
-    ko: "체크박스만 켠다고 바로 소리가 나지는 않습니다. 전장·긴장 앰비언트는 카메라가 해당 지역에 들어올 때, 공항·항모·선박·파이프 등 인프라는 지도에서 누를 때 납니다. 공습 사이렌은 칩·버튼 fly 전용입니다. 이어폰을 쓰시거나, 원치 않으면 아래에서 소리를 꺼 주십시오.",
-    en: "A checkbox alone does not play sound. Theater/tension ambients start when the camera enters the area; airports, carriers, ships, pipelines and other infrastructure play when you click them on the map. Air-raid sirens play only on alert-chip fly. Use headphones, or mute below.",
+    ko: "체크박스만 켠다고 바로 소리가 나지는 않습니다. 전장·긴장 앰비언트는 카메라가 해당 지역에 들어올 때, 항모·선박·파이프 등 인프라는 지도에서 누를 때 납니다. 공습 사이렌은 칩·버튼 fly 전용입니다. 이어폰을 쓰시거나, 원치 않으면 아래에서 소리를 꺼 주십시오.",
+    en: "A checkbox alone does not play sound. Theater/tension ambients start when the camera enters the area; carriers, ships, pipelines and other infrastructure play when you click them on the map. Air-raid sirens play only on alert-chip fly. Use headphones, or mute below.",
   },
   entryCautionSoundWhenTitle: { ko: "언제 소리가 나는가", en: "When sound plays" },
   entryCautionSoundWhen: {
-    ko: "• 공습 사이렌: 경보 칩·버튼으로 그곳으로 날아갈 때만\n• 큰 속보만 SOS 모스 (작은 배너는 소리 없음)\n• 드론·미사일·화재음: 해당 레이어가 켜져 있고 화면에 들어올 때\n• 전선 교전음(우크라·중동만): 카메라가 실제 전쟁 전장에 들어와야 포격·총성 · 대만·한반도에서는 자동 무음\n• 대만해협: 시계 틱 · 한반도/고긴장: 낮은 울림 (긴장 지역 — 교전음 없음)\n• 멀리 볼 때: 도시 먼 뇌우 분위기음\n• 항모·공항·선박·송유관 등: 지도에서 클릭할 때\n• 산호초 근처 항적: 화면에 보이면 아주 미세하게\n• 경제 분위기음: 송유관 > 데이터센터 > 항구 > LNG > 경제 중심 순\n• 선물 급등락: 상승/하락 모스 전보 · 일반 버튼 클릭은 무음",
-    en: "• Air-raid siren: only when you fly to an alert chip/button\n• SOS Morse for major flashes only (small banners stay silent)\n• Drone / missile / fire sounds: layer on and in view\n• Frontline gunfire (Ukraine / Middle East only): camera over an active war theater — silent over Taiwan / Korea\n• Taiwan Strait tick · Korea / high-tension rumble (tension — no combat audio)\n• Zoomed out: distant city thunder mood\n• Carriers, airports, ships, pipelines: on map click\n• Near-reef traffic: subtle auto when visible\n• Economy mood: pipelines > datacenters > ports > LNG > hubs\n• Futures spikes: up/down Morse · normal UI clicks stay silent",
+    ko: "• 공습 사이렌: 경보 칩·버튼으로 그곳으로 날아갈 때만\n• 큰 속보만 SOS 모스 (작은 배너는 소리 없음)\n• 드론·미사일·화재음: 해당 레이어가 켜져 있고 화면에 들어올 때\n• 전선 교전음(우크라·중동만): 카메라가 실제 전쟁 전장에 들어와야 포격·총성 · 대만·한반도에서는 자동 무음\n• 대만해협: 시계 틱 · 한반도/고긴장: 낮은 울림 (긴장 지역 — 교전음 없음)\n• 멀리 볼 때: 도시 먼 뇌우 분위기음\n• 항모·선박·송유관 등: 지도에서 클릭할 때\n• 산호초 근처 항적: 화면에 보이면 아주 미세하게\n• 경제 분위기음: 송유관 > 데이터센터 > 항로 > LNG > 경제 중심 순\n• 선물 급등락: 상승/하락 모스 전보 · 일반 버튼 클릭은 무음",
+    en: "• Air-raid siren: only when you fly to an alert chip/button\n• SOS Morse for major flashes only (small banners stay silent)\n• Drone / missile / fire sounds: layer on and in view\n• Frontline gunfire (Ukraine / Middle East only): camera over an active war theater — silent over Taiwan / Korea\n• Taiwan Strait tick · Korea / high-tension rumble (tension — no combat audio)\n• Zoomed out: distant city thunder mood\n• Carriers, ships, pipelines: on map click\n• Near-reef traffic: subtle auto when visible\n• Economy mood: pipelines > datacenters > sea lanes > LNG > hubs\n• Futures spikes: up/down Morse · normal UI clicks stay silent",
   },
   entryCautionPhase4: {
     ko: "본 피드는 공개 소스·와이어·위성·선박 오픈데이터를 가공한 상황판입니다. 공식 경보를 대체하지 않으며, 무단으로 반출하거나 왜곡하면 노드 접근이 차단될 수 있습니다. 벙커의 불빛이 꺼지지 않도록 감시 임무에 동참하시겠습니까?",
@@ -1241,9 +1239,9 @@ export const MODE_PICKER_CHROME: Record<
     },
     en: {
       title: "Geoeconomics",
-      tagline: "Blocs · ports · lanes",
+      tagline: "Blocs · lanes · chokepoints",
       bullets: [
-        "Bloc polygons with ports, sea lanes, chokepoints, and airports by default",
+        "Bloc polygons with sea lanes and chokepoints by default",
         "Pipes · DCs · AIS — from the layer panel",
         "Bottom: ticker + market headlines (no GDELT/TG)",
       ],

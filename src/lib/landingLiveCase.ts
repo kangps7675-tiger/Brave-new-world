@@ -25,6 +25,7 @@
 import type { FlashVerdict, FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import type { HeroBreakingItem, NewsStreamPayload } from "@/lib/news/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { mostlyKorean } from "@/lib/markerLang";
 
 /** 지금 실제 사건인지, 짜임을 보여 주는 예시인지 */
 export type LandingCaseKind = "live" | "example";
@@ -47,6 +48,22 @@ export type LandingCaseCard = {
   /** 사건이 한국 시간 기준 오늘 것인가 */
   todayKst: boolean;
 };
+
+/**
+ * 카드에 걸 제목 — 화면 언어의 칸을 먼저 쓴다.
+ * EN 응답에서도 `titleKo`(한국어 원문·번역)가 남아 있을 수 있으므로,
+ * `titleKo || title`로 고르면 영문 화면에 한국어 제목이 걸린다(2026-12-13 실서버 확인).
+ */
+function titleFor(item: HeroBreakingItem, lang: LabelLanguage): string {
+  return lang === "en" ? item.title || item.titleKo || "" : item.titleKo || item.title || "";
+}
+
+/** 화면 언어로 읽을 수 없는(한글로만 된) 제목인가 — EN 화면에는 걸지 않는다 */
+function unreadableFor(item: HeroBreakingItem, lang: LabelLanguage): boolean {
+  if (lang !== "en") return false;
+  const text = titleFor(item, lang);
+  return !text.trim() || mostlyKorean(text);
+}
 
 /** 판정 세 칸의 세기 순서 — 작을수록 근거가 두껍다 */
 const VERDICT_RANK: Record<FlashVerdict, number> = {
@@ -222,15 +239,16 @@ const HANGUL_RE = /[\uac00-\ud7a3]/;
 
 function toCard(item: VerdictItem, now: number, lang: LabelLanguage): LandingCaseCard {
   const at = readAt(item.pubDate);
-  const title = normalizeDashes(stripMarkup(item.titleKo || item.title));
+  const title = normalizeDashes(stripMarkup(titleFor(item, lang)));
   const sourceNames = item.verdict.sources.slice(0, 4);
+  const summary = lang === "en" ? item.summary || item.bodyKo : item.bodyKo || item.summary;
   return {
     kind: "live",
     verdict: item.verdict.verdict,
     independentCount: item.verdict.independentCount,
     sourceNames,
     title,
-    line: distinctLine(title, coreLine(item.bodyKo || item.summary, lang), [...sourceNames, item.source ?? ""]),
+    line: distinctLine(title, coreLine(summary, lang), [...sourceNames, item.source ?? ""]),
     titleUntranslated: lang === "ko" && !item.titleKo && !HANGUL_RE.test(title),
     at,
     todayKst: at != null && kstDateKey(at) === kstDateKey(now),
@@ -250,7 +268,9 @@ export function pickLandingCase(
   const raw = [payload?.hero, ...(payload?.flashHeroes ?? [])];
   const candidates = raw
     .filter((item): item is VerdictItem => hasVerdict(item))
-    .filter((item) => usableTitle(item.titleKo || item.title));
+    // EN 화면에는 영문으로 읽을 수 있는 제목만 건다. 한국어만 남은 속보는 다음 후보로 넘긴다
+    .filter((item) => !unreadableFor(item, lang))
+    .filter((item) => usableTitle(titleFor(item, lang)));
 
   // 같은 사건이 hero와 flashHeroes에 같이 들어 있으면 한 번만 센다
   const seen = new Set<string>();

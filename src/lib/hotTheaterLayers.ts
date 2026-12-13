@@ -64,7 +64,6 @@ const ENTITY_FLY: Record<string, { lat: number; lng: number; altitude: number }>
 export const RED_SEA_HOUTHI_STACK: HotTheaterLayerPatch = {
   showShippingLanes: true,
   showLogisticsRisk: true,
-  showPorts: true,
   showAis: true,
   showFirmsFires: true,
   showGdeltWar: true,
@@ -90,7 +89,6 @@ const RED_SEA_CHOKE_IDS = new Set([
 const MARITIME_BASE_STACK: HotTheaterLayerPatch = {
   showShippingLanes: true,
   showLogisticsRisk: true,
-  showPorts: true,
   showAis: true,
   showUkmtoIncidents: true,
   showNavareaWarnings: true,

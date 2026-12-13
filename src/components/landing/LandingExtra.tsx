@@ -258,9 +258,11 @@ export function ExtraEdition() {
               <div className="flex items-center gap-2" role="group" aria-label={pick(lang, "기사 넘기기", "Next report")}>
                 {EXTRA_BEATS.map((_, i) => {
                   const x = extraText(i, lang);
+                  // 키는 언어와 무관하게 고정한다 — tick은 언어를 바꾸면 값이 달라지고,
+                  // 같은 tick("지난 날"/"Passed")이 두 번 나와 React가 앞 버튼을 남겨 두었다.
                   return (
                   <button
-                    key={x.tick}
+                    key={EXTRA_BEATS[i]!.url}
                     type="button"
                     onClick={() => go(i)}
                     aria-label={pick(lang, `${i + 1}번째 기사, ${x.tick}`, `Report ${i + 1}, ${x.tick}`)}

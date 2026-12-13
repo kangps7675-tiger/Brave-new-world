@@ -97,10 +97,6 @@ export function layerIdFromPathKind(kind: TransportPath["kind"]): string | null 
 /** static point.kind → 설명 키 */
 export function layerIdFromStaticKind(kind: string): string | null {
   switch (kind) {
-    case "airport":
-      return "airports";
-    case "port":
-      return "ports";
     case "military-base":
       return "military-bases";
     case "nuclear-site":
@@ -244,14 +240,6 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
   "resource-deposits": {
     ko: "자원 매장 범위의 개략 윤곽입니다. 우리가 정리한 외곽선이며 정확한 매장량이 아닙니다.",
     en: "Approximate deposit outlines we curated — not reserve estimates.",
-  },
-  airports: {
-    ko: "주요 공항 위치입니다. 공개 지도 데이터 기반입니다.",
-    en: "Major airports from public map data.",
-  },
-  ports: {
-    ko: "주요 항구 위치입니다. 공개 지도 데이터 기반입니다.",
-    en: "Major ports from public map data.",
   },
   "internet-exchanges": {
     ko: "인터넷 교환점(IXP) 등 네트워크 거점입니다.",

@@ -122,16 +122,66 @@ describe("pickLandingCase", () => {
     expect(picked?.sourceNames).toEqual(["Reuters", "AP", "AFP"]);
   });
 
-  it("제목은 한국어 번역을 먼저 쓰고, 없으면 원문을 쓴다", () => {
+  it("제목은 화면 언어의 칸을 쓴다 — KO는 번역, EN은 원문", () => {
     const ko = pickLandingCase(payload({ hero: item({ verdict: confirmed }) }), "ko", NOW);
     expect(ko?.title).toBe("호르무즈 해협 인근 유조선 피격 보도");
 
-    const en = pickLandingCase(
+    // EN 응답에도 titleKo(한국어)가 남아 있을 수 있다 — 그래도 영문 원문을 쓴다
+    const en = pickLandingCase(payload({ hero: item({ verdict: confirmed }) }), "en", NOW);
+    expect(en?.title).toBe("Strike reported on a tanker near Hormuz");
+
+    const enNoKo = pickLandingCase(
       payload({ hero: item({ verdict: confirmed, titleKo: undefined }) }),
       "en",
       NOW,
     );
-    expect(en?.title).toBe("Strike reported on a tanker near Hormuz");
+    expect(enNoKo?.title).toBe("Strike reported on a tanker near Hormuz");
+  });
+
+  it("EN 화면에는 한국어만 남은 속보를 걸지 않고 다음 후보로 넘긴다", () => {
+    const koreanOnly = item({
+      id: "yonhap",
+      verdict: confirmed,
+      title: "[북한단신] 전국 370여개 농장에 기술학교 시범운영",
+      titleKo: undefined,
+      bodyKo: undefined,
+      summary: undefined,
+      source: "연합뉴스 북한",
+    });
+    const english = item({ id: "reuters", verdict: likely });
+
+    const picked = pickLandingCase(
+      payload({ hero: koreanOnly, flashHeroes: [english] }),
+      "en",
+      NOW,
+    );
+    expect(picked?.title).toBe("Strike reported on a tanker near Hormuz");
+
+    // 영문 후보가 하나도 없으면 예시로 떨어진다 — 한국어 제목을 영문 화면에 걸지 않는다
+    expect(pickLandingCase(payload({ hero: koreanOnly }), "en", NOW)).toBeNull();
+
+    // 한국어 화면에서는 그대로 쓴다
+    expect(pickLandingCase(payload({ hero: koreanOnly }), "ko", NOW)?.title).toBe(
+      "[북한단신] 전국 370여개 농장에 기술학교 시범운영",
+    );
+  });
+
+  it("EN 화면의 핵심 한 줄은 영문 요약을 쓴다", () => {
+    const picked = pickLandingCase(
+      payload({
+        hero: item({
+          verdict: confirmed,
+          title: "Ukraine hits back on the battlefield",
+          titleKo: "우크라이나는 전장에서 반격한다",
+          summary: "Ukrainian forces struck back while Russian strikes continued.",
+          bodyKo: "우크라이나군이 반격했고 러시아 공습은 이어졌습니다.",
+        }),
+      }),
+      "en",
+      NOW,
+    );
+    expect(picked?.title).toBe("Ukraine hits back on the battlefield");
+    expect(picked?.line).toBe("Ukrainian forces struck back while Russian strikes continued.");
   });
 
   it("요약을 핵심 한 줄로 다듬는다", () => {

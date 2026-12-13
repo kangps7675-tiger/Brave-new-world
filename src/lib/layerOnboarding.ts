@@ -67,11 +67,6 @@ export const PREF_TO_LAYER_META: Partial<
     titleKo: "경제협력 진영",
     titleEn: "Geoeconomic camps",
   },
-  showPorts: {
-    layerId: "ports",
-    titleKo: "주요 항구",
-    titleEn: "Major ports",
-  },
   showShippingLanes: {
     layerId: "shipping",
     titleKo: "해상 항로",
@@ -81,11 +76,6 @@ export const PREF_TO_LAYER_META: Partial<
     layerId: "logistics-risk",
     titleKo: "물류 급소·초크",
     titleEn: "Logistics chokepoints",
-  },
-  showAirports: {
-    layerId: "airports",
-    titleKo: "주요 공항",
-    titleEn: "Major airports",
   },
   showAis: {
     layerId: "ais",

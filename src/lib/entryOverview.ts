@@ -89,7 +89,7 @@ const CONFLICT_HERO_ON: Partial<LayerPrefs> = {
   ...FIRST_SCREEN_CONFLICT_ON,
 };
 
-/** 경제·물류 첫 화면 — 진영 · 항구 · 항로 · 초크 */
+/** 경제·물류 첫 화면 — 진영 · 항로 · 초크 */
 const ECONOMY_HERO_ON: Partial<LayerPrefs> = {
   ...FIRST_SCREEN_ECONOMY_ON,
 };
@@ -114,7 +114,7 @@ const LIVE_HERO_ON: Partial<LayerPrefs> = {
  *
  * 장면 칩 + 기지·에너지 히어로.
  * CRINK OSM·배관·DC·AIS는 기본 OFF(레이어 패널에서 켠다).
- * 지경학 첫 화면은 항구·항로·초크를 FIRST_SCREEN_ECONOMY_ON으로 켠다.
+ * 지경학 첫 화면은 항로·초크를 FIRST_SCREEN_ECONOMY_ON으로 켠다.
  */
 export function buildDomainOverviewPrefs(
   mode: ViewerMode,

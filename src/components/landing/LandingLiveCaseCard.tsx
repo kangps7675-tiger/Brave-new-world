@@ -124,7 +124,9 @@ export function LandingCaseCardView({
       </div>
 
       {card.titleUntranslated ? (
-        <p className={`mb-0 mt-3 text-caption ${MUTED}`}>영문 원문 제목 · 번역 전</p>
+        <p className={`mb-0 mt-3 text-caption ${MUTED}`}>
+          {pick(lang, "영문 원문 제목 · 번역 전", "Original title · not translated")}
+        </p>
       ) : null}
       <h2 className="mb-0 mt-3 line-clamp-3 text-[19px] font-bold leading-snug tracking-[-0.01em] text-white sm:text-[22px]">
         {card.title}

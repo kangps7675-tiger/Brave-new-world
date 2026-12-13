@@ -57,8 +57,6 @@ export const LAYER_ITEM_DESCRIPTIONS: Partial<Record<string, string>> = {
   cables: "켜면 주요 해저 통신 케이블 경로를 표시합니다.",
   tunnels:
     "켜면 주요 해저터널(유로터널·세이칸 등)을 표시합니다. 켜는 순간에만 조회합니다.",
-  airports: "켜면 주요 공항 위치를 표시합니다.",
-  ports: "켜면 주요 항구 위치를 표시합니다.",
   ixp: "켜면 인터넷 교환점(IXP) 위치를 표시합니다.",
   "logistics-risk": "켜면 해협·운하 등 초크포인트와 물류 거점을 표시합니다.",
   "critical-nodes":

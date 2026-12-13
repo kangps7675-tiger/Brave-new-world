@@ -88,7 +88,6 @@ const MIDDLE_EAST_STACK: LayerPatch = {
   showTelegramOsint: true,
   showLogisticsRisk: true,
   showShippingLanes: true,
-  showPorts: true,
   showFirmsFires: true,
   showUkmtoIncidents: true,
   showNavareaWarnings: true,
@@ -153,7 +152,6 @@ const ENERGY_CHOKE_LAYERS: LayerPatch = {
   showLngTerminals: true,
   showShippingLanes: true,
   showLogisticsRisk: true,
-  showPorts: true,
   showWarZones: false,
   showDiplomaticTension: false,
   showGdeltWar: false,
@@ -169,13 +167,11 @@ const ENERGY_CHOKE_LAYERS: LayerPatch = {
 const FINANCE_HUB_LAYERS: LayerPatch = {
   showEconomicCenters: true,
   showInternetExchanges: true,
-  showPorts: true,
 };
 
 const CHIP_SUPPLY_LAYERS: LayerPatch = {
   showAiDataCenters: true,
   showShippingLanes: true,
-  showPorts: true,
   showInternetExchanges: true,
 };
 
@@ -183,11 +179,9 @@ const AI_INFRA_LAYERS: LayerPatch = {
   showAiDataCenters: true,
   showInternetExchanges: true,
   showEconomicCenters: true,
-  showPorts: true,
 };
 
 const COMMODITY_LAYERS: LayerPatch = {
-  showPorts: true,
   showShippingLanes: true,
   showEconomicCenters: true,
   showOilPipelines: true,
@@ -212,7 +206,7 @@ const ECONOMY_HUB_LAYERS: Record<string, LayerPatch> = {
   dubai: GULF_ENERGY_HUB_LAYERS,
   qatar: { ...GULF_ENERGY_HUB_LAYERS, showLngTerminals: true },
   rotterdam: { ...ENERGY_CHOKE_LAYERS, showGasPipelines: true },
-  singapore: { ...ENERGY_CHOKE_LAYERS, showPorts: true },
+  singapore: ENERGY_CHOKE_LAYERS,
   nyc: FINANCE_HUB_LAYERS,
   london: FINANCE_HUB_LAYERS,
   "hong-kong": FINANCE_HUB_LAYERS,
@@ -221,7 +215,7 @@ const ECONOMY_HUB_LAYERS: Record<string, LayerPatch> = {
   "arizona-fab": CHIP_SUPPLY_LAYERS,
   "kumamoto-fab": CHIP_SUPPLY_LAYERS,
   "nova-ai": AI_INFRA_LAYERS,
-  "vietnam-mfg": { showPorts: true, showShippingLanes: true, showEconomicCenters: true },
+  "vietnam-mfg": { showShippingLanes: true, showEconomicCenters: true },
   "battery-nickel": COMMODITY_LAYERS,
   "fed-dc": RATES_LAYERS,
   "ecb-frankfurt": RATES_LAYERS,

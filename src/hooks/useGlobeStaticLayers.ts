@@ -237,8 +237,6 @@ export function useGlobeStaticLayers(options: {
   showLngTerminals: boolean;
   showSubseaPipelines?: boolean;
   gemShow?: GemShowFlags;
-  showAirports: boolean;
-  showPorts: boolean;
   showLogisticsRisk?: boolean;
   showCriticalNodes?: boolean;
   showMilitaryBases: boolean;
@@ -284,8 +282,6 @@ export function useGlobeStaticLayers(options: {
   const [gemPointsByLayer, setGemPointsByLayer] = useState<
     Partial<Record<GemResourceLayerId, StaticPoint[]>>
   >({});
-  const [airports, setAirports] = useState<StaticPoint[]>([]);
-  const [ports, setPorts] = useState<StaticPoint[]>([]);
   const [militaryBases, setMilitaryBases] = useState<StaticPoint[]>([]);
   const [militaryBaseAreas, setMilitaryBaseAreas] = useState<MilitaryBaseArea[]>([]);
   const [resourceDeposits, setResourceDeposits] = useState<ResourceDepositArea[]>([]);
@@ -745,43 +741,8 @@ export function useGlobeStaticLayers(options: {
     reloadToken,
   ]);
 
-  useEffect(() => {
-    if (!options.showAirports) {
-      setAirports([]);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void fetchViewportPoints("airports", setAirports);
-    }, 320);
-    return () => window.clearTimeout(timer);
-  }, [
-    fetchViewportPoints,
-    options.showAirports,
-    options.viewState.lat,
-    options.viewState.lng,
-    options.globeTier,
-    options.radiusDeg,
-    reloadToken,
-  ]);
-
-  useEffect(() => {
-    if (!options.showPorts) {
-      setPorts([]);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void fetchViewportPoints("ports", setPorts);
-    }, 320);
-    return () => window.clearTimeout(timer);
-  }, [
-    fetchViewportPoints,
-    options.showPorts,
-    options.viewState.lat,
-    options.viewState.lng,
-    options.globeTier,
-    options.radiusDeg,
-    reloadToken,
-  ]);
+  // 공항·항구 마커는 2026-12-13에 지구본에서 뗐다(원자료 API는 항로 위험 계산에 계속 쓴다).
+  // 다시 붙일 때는 "airports"/"ports" 뷰포트 포인트를 받아 visibleStaticPoints에 합치면 된다.
 
   useEffect(() => {
     const forces = enabledMilitaryBaseForces(options);
@@ -1237,8 +1198,6 @@ export function useGlobeStaticLayers(options: {
 
   const visibleStaticPoints = useMemo(() => {
     const merged: StaticPoint[] = [];
-    if (options.showAirports) merged.push(...airports);
-    if (options.showPorts) merged.push(...ports);
     if (anyMilitaryBaseForceOn(options)) {
       merged.push(
         ...filterPointsByMilitaryBaseForces(
@@ -1284,7 +1243,6 @@ export function useGlobeStaticLayers(options: {
       options.radiusDeg,
     );
   }, [
-    airports,
     aiDataCenters,
     cableLandings,
     economicCenters,
@@ -1300,7 +1258,6 @@ export function useGlobeStaticLayers(options: {
     options.globeTier,
     options.radiusDeg,
     options.showAiDataCenters,
-    options.showAirports,
     options.showCableLandings,
     options.showEconomicCenters,
     options.showIntelHotspots,
@@ -1318,7 +1275,6 @@ export function useGlobeStaticLayers(options: {
     options.showMissileSilos,
     options.showMissileTestSites,
     options.showNuclearSites,
-    options.showPorts,
     options.showRefugeeCamps,
     options.showResources,
     options.showSanctionsEntities,
@@ -1328,7 +1284,6 @@ export function useGlobeStaticLayers(options: {
     options.showUcdpEvents,
     options.viewState,
     isEconomy,
-    ports,
     refugeeCamps,
     resourceDeposits,
     resources,
@@ -1460,8 +1415,6 @@ export function useGlobeStaticLayers(options: {
       gemResources: Object.fromEntries(
         GEM_RESOURCE_LAYERS.map((l) => [l.id, gemPointsByLayer[l.id]?.length ?? 0]),
       ) as Record<string, number>,
-      airports: airports.length,
-      ports: ports.length,
       militaryBases: militaryBases.length,
       militaryBaseAreas: militaryBaseAreas.length,
       resources: resources.length,

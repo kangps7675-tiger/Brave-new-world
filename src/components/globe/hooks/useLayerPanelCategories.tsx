@@ -177,8 +177,6 @@ export type UseLayerPanelCategoriesArgs = {
     lngTerminals?: number;
     shipping?: number;
     cables?: number;
-    airports?: number;
-    ports?: number;
     logisticsRisk?: number;
     criticalNodes?: number;
     militaryBases?: number;
@@ -237,10 +235,6 @@ export type UseLayerPanelCategoriesArgs = {
   setShowSubmarineCables: (v: boolean) => void;
   showSubmarineTunnels: boolean;
   setShowSubmarineTunnels: (v: boolean) => void;
-  showAirports: boolean;
-  setShowAirports: (v: boolean) => void;
-  showPorts: boolean;
-  setShowPorts: (v: boolean) => void;
   showInternetExchanges: boolean;
   setShowInternetExchanges: (v: boolean) => void;
   showLogisticsRisk: boolean;
@@ -536,10 +530,6 @@ export function useLayerPanelCategories({
   setShowSubmarineCables,
   showSubmarineTunnels,
   setShowSubmarineTunnels,
-  showAirports,
-  setShowAirports,
-  showPorts,
-  setShowPorts,
   showInternetExchanges,
   setShowInternetExchanges,
   showLogisticsRisk,
@@ -1562,8 +1552,8 @@ export function useLayerPanelCategories({
         id: "transport",
         title: "운송 · 통신",
         hint: isEconomyViewer
-          ? "초크 · 항로 · 항구 · 코리도 (시장 리스크)"
-          : "항로 · 해저 케이블 · 공항·항구 · 요충지",
+          ? "초크 · 항로 · 코리도 (시장 리스크)"
+          : "항로 · 해저 케이블 · 요충지",
         items: [
           {
             id: "shipping",
@@ -1678,24 +1668,6 @@ export function useLayerPanelCategories({
             checked: layerPrefs.showSubmarineTunnels,
             onChange: setShowSubmarineTunnels,
             accent: "blue",
-          },
-          {
-            id: "airports",
-            label: "공항",
-            detail: showAirports
-              ? `${visibleStaticPoints.filter((p) => p.kind === "airport").length.toLocaleString()}곳 · ${zoom}`
-              : off(staticCounts.airports),
-            checked: layerPrefs.showAirports,
-            onChange: setShowAirports,
-          },
-          {
-            id: "ports",
-            label: "항구",
-            detail: showPorts
-              ? `${visibleStaticPoints.filter((p) => p.kind === "port").length.toLocaleString()}곳 · ${zoom}`
-              : off(staticCounts.ports),
-            checked: layerPrefs.showPorts,
-            onChange: setShowPorts,
           },
           {
             id: "ixp",
@@ -1842,8 +1814,6 @@ export function useLayerPanelCategories({
               : {}),
             showSubmarineCables: enabled,
             showSubmarineTunnels: enabled,
-            showAirports: enabled,
-            showPorts: enabled,
             showInternetExchanges: enabled,
             showLogisticsRisk: enabled,
             showCriticalNodes: enabled,
@@ -2523,7 +2493,6 @@ export function useLayerPanelCategories({
     lpg(visibleMissileSiloFields, []),
     lpg(showNuclearSites, false),
     lpg(showOilPipelines, false),
-    lpg(showPorts, false),
     lpg(showLogisticsRisk, false),
     lpg(showLogisticsStress, false),
     lpg(showGscpiGauge, false),
@@ -2578,7 +2547,6 @@ export function useLayerPanelCategories({
     lpg(neptunStatus, "idle"),
     lpg(visibleNeptunArchived.length, 0),
     lpg(visibleNeptunThreats.length, 0),
-    lpg(showAirports, false),
     lpg(staticCounts, null),
     lpg(toggleCategoryPrefs, null),
     lpg(visibleCables.length, 0),

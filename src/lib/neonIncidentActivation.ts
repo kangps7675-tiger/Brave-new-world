@@ -71,7 +71,11 @@ export function eventText(event: ScoredEvent): string {
 
 function clusterLiveMatches(events: ScoredEvent[]): ConflictEventCluster[] {
   if (events.length === 0) return [];
-  return clusterConflictEvents(events.map(scoredEventToRaw));
+  // 제목이 한글뿐인 GDELT 포인트는 원자료가 되지 않는다(fromGdelt) — null은 걷어낸다
+  const raw = events
+    .map((event) => scoredEventToRaw(event))
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+  return clusterConflictEvents(raw);
 }
 
 function eventFromCluster(
