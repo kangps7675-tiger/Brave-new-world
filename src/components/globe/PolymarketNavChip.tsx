@@ -130,6 +130,7 @@ export function PolymarketNavChip({
         className={`absolute right-0 top-full mt-1 w-[min(26rem,92vw)] border shadow-2xl ${open ? "" : "hidden"} ${zc("navMenu")}`}
         style={{ borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
         aria-hidden={open ? undefined : true}
+        data-pm-popover-open={open ? "" : undefined}
       >
         <PolymarketPanel
           lang={lang}
