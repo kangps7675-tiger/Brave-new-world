@@ -34,7 +34,7 @@ export type ActionEntry = {
 
 export const SUBJECTS: readonly SubjectEntry[] = [
   // 중동
-  { id: "iran", ko: "이란", en: "Iran", theater: "middle-east", variants: ["iran", "iranian", "이란"], focus: { lat: 35.7, lng: 51.4 }, countryKo: "이란", countryEn: "Iran" },
+  { id: "iran", ko: "이란", en: "Iran", theater: "middle-east", variants: ["iran", "iranian", "irgc", "tehran", "이란", "테헤란", "혁명수비대"], focus: { lat: 35.7, lng: 51.4 }, countryKo: "이란", countryEn: "Iran" },
   { id: "israel", ko: "이스라엘", en: "Israel", theater: "middle-east", variants: ["israel", "israeli", "이스라엘"], focus: { lat: 31.05, lng: 34.85 } },
   { id: "gaza", ko: "가자", en: "Gaza", theater: "middle-east", variants: ["gaza", "가자"], focus: { lat: 31.42, lng: 34.37 } },
   { id: "lebanon", ko: "레바논", en: "Lebanon", theater: "middle-east", variants: ["lebanon", "lebanese", "레바논"], focus: { lat: 33.85, lng: 35.86 } },
@@ -168,6 +168,63 @@ export function hasVariant(text: string, variant: string): boolean {
   }
 }
 
+/**
+ * 사안어 — 행위어(ACTIONS)만으로는 실제 기사 표현을 다 받지 못한다.
+ * `airspace` 시장에 `NOTAM`·`운항`·`공항`이 적힌 기사는 붙어야 하고, 그 말이 없이
+ * 나라 이름만 겹치는 기사는 붙으면 안 된다. 그래서 행위어마다 그 사안에서만 쓰는 말을 덧붙인다.
+ */
+export const ISSUE_CUES: Readonly<Record<string, readonly string[]>> = {
+  airspace: ["notam", "no-fly", "no fly", "aviation", "항공", "airport", "공항", "flight", "운항", "요격", "intercept", "체공", "방공", "air defense", "격추", "shoot down", "downed", "드론", "drone", "무인기", "미사일", "missile", "strike", "airstrike", "air strike", "공습", "타격", "폭격"],
+  closure: ["shut", "shut down", "닫", "통제", "restrict", "재개", "reopen", "resume", "폐항"],
+  blockade: ["embargo", "봉쇄", "검문", "interdict", "blockade", "해상 봉쇄"],
+  strike: ["airstrike", "air strike", "폭격", "공습", "struck", "bombing"],
+  attack: ["피격", "raid", "assault", "공격"],
+  missile: ["ballistic", "탄도", "rocket", "로켓", "hypersonic", "극초음속"],
+  drone: ["uav", "무인기", "drone"],
+  nuclear: ["enrich", "우라늄", "원심분리", "iaea", "핵"],
+  ceasefire: ["cease-fire", "truce", "정전", "휴전", "armistice"],
+  talks: ["negotiat", "협상", "대화", "중재", "mediation"],
+  summit: ["정상회담", "회담", "summit"],
+  "peace-deal": ["평화협정", "평화 협정", "peace agreement", "peace plan", "평화안"],
+  sanctions: ["제재", "embargo", "sanction"],
+  invade: ["invasion", "침공", "침략", "incursion", "지상군", "ground offensive"],
+  troops: ["deployment", "파병", "병력", "reinforce", "증원"],
+  drill: ["military exercise", "훈련", "exercise", "연합훈련"],
+  "regime-fall": ["정권 붕괴", "regime collapse", "fall of", "overthrow", "쿠데타", "coup"],
+  "military-action": ["military operation", "군사작전", "군사 작전", "operation"],
+  election: ["선거", "vote", "투표", "ballot"],
+  resign: ["사임", "step down", "resign", "물러나", "impeach", "탄핵"],
+  leader: ["지도자", "지도부", "leadership", "successor", "후계", "총비서", "대통령", "총리"],
+  president: ["대통령", "president"],
+  "prime-minister": ["총리", "prime minister"],
+  "general-secretary": ["총비서", "general secretary"],
+  "head-of-state": ["국가원수", "head of state"],
+  agreement: ["합의", "agreement", "deal"],
+  join: ["가입", "join", "accession"],
+  reopen: ["재개", "reopen", "returns to normal", "정상화"],
+};
+
+/**
+ * 주체에 딸린 곁지명 — 이란의 공역 폐쇄는 호르무즈 기사로도 드러난다.
+ * 나라 이름만 겹치는 먼 나라까지 넓히지 않으려고, 실제로 같은 사안이 되는 지명만 적는다.
+ */
+export const SUBJECT_REGIONS: Readonly<Record<string, readonly string[]>> = {
+  iran: ["hormuz"],
+  oman: ["hormuz"],
+  qatar: ["hormuz"],
+  uae: ["hormuz"],
+  saudi: ["hormuz", "red-sea"],
+  yemen: ["bab-el-mandeb", "red-sea"],
+  houthi: ["bab-el-mandeb", "red-sea"],
+  egypt: ["suez", "red-sea"],
+  israel: ["gaza"],
+  ukraine: ["black-sea"],
+  russia: ["black-sea"],
+  china: ["taiwan-strait", "south-china-sea"],
+  taiwan: ["taiwan-strait"],
+  philippines: ["south-china-sea"],
+};
+
 const SUBJECTS_BY_ID = new Map(SUBJECTS.map((s) => [s.id, s]));
 const ACTIONS_BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
 
@@ -203,7 +260,10 @@ export function matchKeywordIds(text: string): string[] {
 export type MarketKeywords = {
   ids: string[];
   subjectIds: string[];
+  /** 질문에 실제로 나온 주체 — 태그로 딸려온 나라는 뺙ည다 */
+  questionSubjectIds: string[];
   actionIds: string[];
+  topic: PolymarketTopic;
   theater: NewsTheater | null;
   focus: PolymarketFocus | null;
   subjects: { ko: string[]; en: string[] };
@@ -224,6 +284,10 @@ export function resolveMarketKeywords(parts: Array<string | null | undefined>): 
 
   // 사건 제목·태그까지 넣으면 질문에 없는 나라가 섞인다. 무대와 좌표는 질문 쪽을 먼저 본다.
   const questionLower = (parts[0] ?? "").toLowerCase();
+  const questionSubjectIds: string[] = [];
+  for (const s of SUBJECTS) {
+    if (s.variants.some((v) => hasVariant(questionLower, v))) questionSubjectIds.push(s.id);
+  }
   const primary =
     SUBJECTS.find((s) => s.focus && s.variants.some((v) => hasVariant(questionLower, v))) ??
     SUBJECTS.find((s) => s.focus && subjectIds.includes(s.id)) ??
@@ -241,7 +305,9 @@ export function resolveMarketKeywords(parts: Array<string | null | undefined>): 
   return {
     ids: [...subjectIds, ...actionIds],
     subjectIds,
+    questionSubjectIds,
     actionIds,
+    topic: classifyTopic(parts),
     theater: primary?.theater ?? null,
     focus,
     subjects: {
@@ -324,6 +390,105 @@ export function matchesCountry(subjectIds: readonly string[], countryKo: string,
     if (entry.countryEn && entry.countryEn.toLowerCase() === en) return true;
     return false;
   });
+}
+
+/**
+ * 근거로 붙일지 — 주체와 사안이 둘 다 걸려야 한다.
+ *
+ * 예전에는 «핵심어 2개 이상 + 주체 1개» 였다. 주체 두 개만 겹치면
+ * (`Iran` + `Israel`) 공역과 무관한 기사가 붙었고, 반대로 주체 하나만 나온
+ * 짧은 속보(`이란 공역 폐쇄`)는 떨어졌다. 그래서 세는 방식을 바꿨다.
+ *
+ *   주체(마켓의 나라·인물, 또는 그 주체에 딸린 곁지명) 가 걸리고
+ *   그 사안(마켓 행위어와 그 사안에서만 쓰는 말) 이 걸려야 참
+ *
+ * 곁지명은 `SUBJECT_REGIONS`에 적어 둔 것만 본다(이란↔호르무즈).
+ */
+export type SignalCheck = {
+  ok: boolean;
+  /** 마켓 핵심어 중 걸린 것 */
+  matched: string[];
+  /** 어느 쪽으로 주체가 걸렸는지 — 마켓 주체 / 곁지명 */
+  entity: "subject" | "region" | null;
+  /** 사안어가 걸렸는지 */
+  issue: boolean;
+};
+
+function cueHit(lower: string, cues: readonly string[]): boolean {
+  return cues.some((cue) => hasVariant(lower, cue));
+}
+
+/** 해협·항로 이야기인지 — 곁지명만으로 붙일 때는 같은 해협 얘기인지 한 번 더 본다 */
+const CHOKEPOINT_CUES = [
+  "hormuz", "호르무즈", "bab el-mandeb", "bab-el-mandeb", "만데브", "red sea", "홍해",
+  "suez", "수에즈", "black sea", "흑해", "taiwan strait", "대만 해협", "south china sea",
+  "남중국해", "panama canal", "파나마", "strait", "해협", "tanker", "유조선", "shipping",
+  "해운", "vessel", "선박", "port", "항만", "transit", "통항",
+];
+
+/**
+ * 사안 자체를 가리키는 말 — 마켓 행위어가 없을 때만 쓴다.
+ * `war`·`전쟁` 같은 넓은 말은 넣지 않는다(`war crimes`가 걸린다).
+ */
+const ESCALATION_ISSUE = [
+  "strike", "airstrike", "air strike", "공습", "타격", "missile", "미사일", "ballistic",
+  "drone", "드론", "attack", "공격", "invasion", "침공", "blockade", "봉쇄",
+  "airspace", "공역", "notam", "closure", "폐쇄", "sanctions", "제재", "offensive",
+  "공세", "military operation", "군사작전", "troops", "병력", "deployment", "파병",
+];
+
+function issueHitFor(lower: string, hit: Set<string>, actionIds: readonly string[], topic: PolymarketTopic): boolean {
+  if (actionIds.some((id) => hit.has(id))) return true;
+  for (const id of actionIds) {
+    const cues = ISSUE_CUES[id];
+    if (cues && cueHit(lower, cues)) return true;
+  }
+  // 행위어가 아예 없는 마켓(주체만 있는 질문)만 주제 단서로 본다
+  if (actionIds.length === 0) {
+    if (topic === "maritime") return cueScore(lower, MARITIME_CUES) > 0;
+    if (topic === "conflict") return cueHit(lower, ESCALATION_ISSUE);
+    if (topic === "leadership") return cueScore(lower, LEADERSHIP_CUES) > 0;
+  }
+  return false;
+}
+
+export function matchMarketSignal(
+  text: string,
+  market: {
+    ids: readonly string[];
+    subjectIds: readonly string[];
+    /** 질문에 실제로 나온 주체 — 있으면 이걸 먼저 본다(태그로 딸려온 나라를 주체로 치지 않는다) */
+    entityIds?: readonly string[];
+    /** 없으면 ids에서 행위어만 골라 쓴다 */
+    actionIds?: readonly string[];
+    topic?: PolymarketTopic;
+  },
+): SignalCheck {
+  const lower = text.toLowerCase();
+  const hit = new Set(matchKeywordIds(lower));
+  const matched = market.ids.filter((id) => hit.has(id));
+  const actionIds = market.actionIds ?? market.ids.filter((id) => ACTIONS_BY_ID.has(id));
+  const topic = market.topic ?? "other";
+  const entityIds = market.entityIds && market.entityIds.length > 0 ? market.entityIds : market.subjectIds;
+
+  const subjectHit = entityIds.some((id) => hit.has(id));
+  const regionIds = new Set<string>();
+  for (const id of entityIds) {
+    for (const region of SUBJECT_REGIONS[id] ?? []) regionIds.add(region);
+  }
+  const regionHit = [...regionIds].some((id) => hit.has(id));
+  const entity: SignalCheck["entity"] = subjectHit ? "subject" : regionHit ? "region" : null;
+
+  const issue = issueHitFor(lower, hit, actionIds, topic);
+
+  // 행위어가 아예 없는 마켓(주체만 있는 질문)은 주체 둘이 겹칠 때만 붙인다
+  const ok =
+    entity != null &&
+    (actionIds.length > 0 ? issue : subjectHit && market.ids.filter((id) => hit.has(id)).length >= 2) &&
+    // 곁지명만 걸렸을 때는 같은 해협·항로 얘기인지 한 번 더 본다
+    (entity !== "region" || cueHit(lower, CHOKEPOINT_CUES));
+
+  return { ok, matched, entity, issue };
 }
 
 /** 무대 id를 theater_signal_daily에서 쓰는 id 목록으로 넓힌다. */

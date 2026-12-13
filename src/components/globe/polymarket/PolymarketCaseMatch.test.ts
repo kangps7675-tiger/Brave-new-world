@@ -19,6 +19,7 @@ function market(overrides: Partial<PolymarketMarket> = {}): PolymarketMarket {
     daysToClose: 18,
     tokenId: "111111111111111111111111",
     noTokenId: "222222222222222222222222",
+    conditionId: "0x59b9450bf0f4c029c4992f4ade12f5b2484264ba9ec9cd2407c63b04ced05106",
     url: "https://polymarket.com/event/iran-airspace",
     focus: { lat: 35.7, lng: 51.4, labelKo: "이란", labelEn: "Iran" },
     theater: "middle-east",

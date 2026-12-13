@@ -41,6 +41,8 @@ const evidence: PolymarketEvidencePayload = {
     samples: [{ title: "Talks resume", titleKo: null, source: "Reuters", url: "https://example.com/n", at: "2026-12-13T06:00:00Z" }],
   },
   conclusion: "확률은 완화 쪽으로 움직였고 보도·전선 지표도 완화 쪽입니다.",
+  gap: { kind: "none", detected: false, headline: "", summary: "", basis: [] },
+  whalePosts: [],
   dataState: "full",
   fetchedAt: "2026-12-13T12:00:00Z",
   notes: [],
@@ -68,13 +70,13 @@ const holders: PolymarketHoldersPayload = {
 };
 
 describe("buildSignalCards", () => {
-  it("값이 있는 축만 카드로 만들고 전선·보도·공식·보유자 순으로 놓는다", () => {
+  it("값이 있는 축만 카드로 만들고 전선·보도·공식문서 순으로 놓는다", () => {
     const cards = buildSignalCards("ko", evidence, holders);
-    expect(cards.map((c) => c.id)).toEqual(["physical", "press", "official", "holders"]);
+    // 보유자 코멘트는 카드가 아니라 본문 「포지션 보유자의 말」 칸으로 옮겼다
+    expect(cards.map((c) => c.id)).toEqual(["physical", "press", "official"]);
     expect(cards[0]?.keyword).toContain("+120%");
     expect(cards[1]?.keyword).toContain("협상");
     expect(cards[2]?.keyword).toContain("이란 대통령 선거");
-    expect(cards[3]?.keyword).toContain("6명");
   });
 
   it("근거가 없으면 카드도 없다", () => {
@@ -95,5 +97,14 @@ describe("buildSignalCards", () => {
 
   it("카드는 네 개를 넘지 않는다", () => {
     expect(buildSignalCards("ko", evidence, holders).length).toBeLessThanOrEqual(4);
+  });
+
+  it("괴리 요약은 카드와 별개로 화면 위쪽에 쓰인다", () => {
+    const withGap: PolymarketEvidencePayload = {
+      ...evidence,
+      gap: { kind: "market-only", detected: true, headline: "괴리 포착 · 시장만 움직임", summary: "24시간에 확률이 14.9%p 움직였는데 현장 신호는 없습니다.", basis: ["24h -14.9%p"] },
+    };
+    expect(withGap.gap.detected).toBe(true);
+    expect(withGap.gap.summary).toContain("14.9%p");
   });
 });

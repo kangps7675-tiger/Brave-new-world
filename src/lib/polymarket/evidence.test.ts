@@ -40,9 +40,11 @@ const emptyCtx: EvidenceContext = {
   docs: [],
   signals: [],
   firmsByTheater: {},
+  whalePosts: [],
   newsFailed: false,
   docsFailed: false,
   signalsFailed: false,
+  whalePostsFailed: false,
   newsAsOf: null,
   docsAsOf: null,
 };

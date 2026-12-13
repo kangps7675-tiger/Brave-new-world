@@ -82,7 +82,7 @@ export function PolymarketChart({
 
   const n = series.length;
   if (n < 2) {
-    return <p className="px-2 py-3 text-micro text-amber-200/50">{emptyText}</p>;
+    return <p className="px-2 py-3 text-micro" style={{ color: "#5B4F3D" }}>{emptyText}</p>;
   }
 
   const t0 = series[0]!.t;
@@ -129,8 +129,8 @@ export function PolymarketChart({
         <svg viewBox={`0 0 ${W} ${height}`} width="100%" height={height} preserveAspectRatio="none" className="block overflow-visible">
           <defs>
             <linearGradient id="pm-prob-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgb(245 158 11)" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="rgb(245 158 11)" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="rgb(20 19 16)" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="rgb(20 19 16)" stopOpacity="0.01" />
             </linearGradient>
           </defs>
           {[0.25, 0.5, 0.75].map((f) => (
@@ -140,7 +140,7 @@ export function PolymarketChart({
               x2={W}
               y1={y(f)}
               y2={y(f)}
-              stroke="rgba(245,158,11,0.12)"
+              stroke="rgba(20,19,16,0.12)"
               strokeWidth={0.5}
               vectorEffect="non-scaling-stroke"
             />
@@ -149,7 +149,7 @@ export function PolymarketChart({
           <path
             d={line}
             fill="none"
-            stroke="rgb(251 191 36)"
+            stroke="rgb(20 19 16)"
             strokeWidth={1.4}
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="round"
@@ -170,26 +170,26 @@ export function PolymarketChart({
                   x2={px}
                   y1={py}
                   y2={Math.max(0, py - 7)}
-                  stroke={on ? "rgb(253 230 138)" : "rgba(251,191,36,0.6)"}
+                  stroke={on ? "rgb(169 99 27)" : "rgba(20,19,16,0.45)"}
                   strokeWidth={0.8}
                   vectorEffect="non-scaling-stroke"
                 />
                 <path
                   d={`M${px} ${py - 11} l3 3.4 l-3 3.4 l-3 -3.4 Z`}
-                  fill={hasEvidence ? (on ? "rgb(253 230 138)" : "rgb(251 191 36)") : "rgba(214,211,209,0.55)"}
-                  stroke="rgba(13,10,6,0.9)"
+                  fill={hasEvidence ? (on ? "rgb(169 99 27)" : "rgb(142 42 32)") : "rgba(20,19,16,0.3)"}
+                  stroke="rgba(245,239,228,0.95)"
                   strokeWidth={0.6}
                   vectorEffect="non-scaling-stroke"
                 />
                 {hasEvidence ? (
-                  <text x={px} y={Math.max(6, py - 14)} textAnchor="middle" fontSize={6.5} fill="rgb(253 230 138)" className="font-mono">
+                  <text x={px} y={Math.max(6, py - 14)} textAnchor="middle" fontSize={6.5} fill="rgb(20 19 16)" className="font-mono">
                     {count}
                   </text>
                 ) : null}
               </g>
             );
           })}
-          {livePrice != null ? <circle cx={x(series[n - 1]!.t)} cy={y(livePrice)} r={1.8} fill="rgb(52 211 153)" /> : null}
+          {livePrice != null ? <circle cx={x(series[n - 1]!.t)} cy={y(livePrice)} r={1.8} fill="rgb(31 107 98)" /> : null}
           {hoverPoint ? (
             <g>
               <line
@@ -197,32 +197,32 @@ export function PolymarketChart({
                 x2={x(hoverPoint.t)}
                 y1={0}
                 y2={height}
-                stroke="rgba(253,230,138,0.5)"
+                stroke="rgba(20,19,16,0.45)"
                 strokeWidth={1}
                 vectorEffect="non-scaling-stroke"
               />
-              <circle cx={x(hoverPoint.t)} cy={y(hoverPoint.p)} r={2} fill="rgb(253 230 138)" />
+              <circle cx={x(hoverPoint.t)} cy={y(hoverPoint.p)} r={2} fill="rgb(20 19 16)" />
             </g>
           ) : null}
         </svg>
 
         {hoverPoint && hoverLabel ? (
           <div
-            className="pointer-events-none absolute top-0 z-10 min-w-[5rem] rounded-[2px] border border-amber-500/40 bg-[#171008]/95 px-1.5 py-1 text-micro leading-tight text-amber-50"
+            className="pointer-events-none absolute top-0 z-10 min-w-[5rem] border border-[#DDD4C3] bg-[#FBF6EA] px-1.5 py-1 text-micro leading-tight text-[#141310] shadow-sm"
             style={{
               left: `${(x(hoverPoint.t) / W) * 100}%`,
               transform: hover != null && hover > n / 2 ? "translateX(calc(-100% - 4px))" : "translateX(4px)",
             }}
           >
-            <div className="font-mono text-amber-200/70">{hoverLabel}</div>
+            <div className="font-mono text-[#5B4F3D]">{hoverLabel}</div>
             <div className="font-mono tabular-nums">{pctLabel(hoverPoint.p)}</div>
           </div>
         ) : null}
       </div>
-      <div className="mt-0.5 flex items-baseline justify-between font-mono text-micro text-amber-200/45">
+      <div className="mt-0.5 flex items-baseline justify-between font-mono text-micro text-[#665E50]">
         <span>{formatPointTime(t0, interval)}</span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="inline-block h-1.5 w-1.5 rotate-45 bg-amber-400" />
+          <span aria-hidden className="inline-block h-1.5 w-1.5 rotate-45 bg-[#8E2A20]" />
           {en ? "turning point" : "변곡점"}
         </span>
         <span>{formatPointTime(t1, interval)}</span>

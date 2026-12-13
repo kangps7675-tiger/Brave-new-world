@@ -39,6 +39,8 @@ export type PolymarketMarket = {
   tokenId: string;
   /** No 쪽 토큰 — 포지션 보유자 코멘트에서 어느 쪽에 걸었는지 가릴 때 쓴다 */
   noTokenId: string | null;
+  /** 온체인 컨디션 id — 큰손 체결(data-api)을 조회할 때 쓴다. 없으면 null */
+  conditionId: string | null;
   url: string;
   focus: PolymarketFocus | null;
   theater: NewsTheater | null;
@@ -112,6 +114,61 @@ export type PolymarketHistoryPayload = {
   error?: string;
 };
 
+/**
+ * 시장 vs 현장 괴리 — 숫자만 나란히 두고, 어긋날 때만 표시한다.
+ * 근거가 모자라면 none이 아니라 unknown으로 남긴다(추정으로 판정하지 않는다).
+ */
+export type PolymarketGapKind = "opposite" | "market-only" | "field-only" | "none" | "unknown";
+
+export type PolymarketGap = {
+  kind: PolymarketGapKind;
+  /** 화면에 배지를 달지 */
+  detected: boolean;
+  /** 짧은 제목 — 「괴리 포착」 */
+  headline: string;
+  /** 한 줄 요약. 수치와 방향만 적고 매매 판단은 쓰지 않는다 */
+  summary: string;
+  /** 판정에 실제로 쓴 숫자·상태 (화면 접힘/검증용) */
+  basis: string[];
+};
+
+/** 큰손 체결 한 건 — data-api `/v2/trades` 원본 값 그대로. 금액(usd)=주식 수(size)×체결가(price) */
+export type PolymarketWhaleTrade = {
+  /** 체결 시각 ISO 8601 (원본 timestamp는 초 단위 유닉스) */
+  at: string;
+  side: "buy" | "sell";
+  /** 체결한 토큰의 결과 라벨 — 보통 Yes / No */
+  outcome: string;
+  /** 주식 수 (USD 아님) */
+  shares: number;
+  /** 주당 체결가 (USDC, 0~1) */
+  price: number;
+  /** 체결 금액 = shares × price (USDC) */
+  usd: number;
+  /** 지갑 주소 — 앞 6·뒤 4자만 화면에 쓴다 */
+  wallet: string;
+  /** 프로필 이름·별칭. 없으면 null */
+  alias: string | null;
+  /** 이 지갑의 최근 활동이 극히 적거나 이 마켓에 몰려 있는지. 확인 못 했으면 null */
+  walletFlag: "new" | "concentrated" | null;
+};
+
+export type PolymarketWhalesPayload = {
+  ok: boolean;
+  conditionId: string;
+  /** 실제로 건 필터 금액(USDC) */
+  minUsd: number;
+  trades: PolymarketWhaleTrade[];
+  /** 화면에 올린 체결의 합계 */
+  totalUsd: number;
+  yesUsd: number;
+  noUsd: number;
+  fetchedAt: string;
+  source: "data-api" | "cache" | "error";
+  notes: string[];
+  error?: string;
+};
+
 export type AxisStatus = "ok" | "thin" | "none";
 
 export type OfficialAxis = {
@@ -158,6 +215,10 @@ export type PolymarketEvidencePayload = {
   press: PressAxis;
   /** 규칙 엔진이 만든 1~2문장 결론. 근거가 없으면 그렇다고 쓴다 */
   conclusion: string | null;
+  /** 시장과 현장 지표가 어긋나는지 — 근거가 모자라면 unknown */
+  gap: PolymarketGap;
+  /** 이 마켓에 맞는 고래 알람 채널 글 (최근 48시간) */
+  whalePosts: EvidenceWhalePost[];
   /** full = 세 축 모두 값 있음, partial = 일부만, none = 전부 없음 */
   dataState: "full" | "partial" | "none";
   fetchedAt: string;
@@ -196,14 +257,26 @@ export type EvidenceSignalDay = {
   telegramCount: number;
 };
 
+/** Polymarket 큰손 알람 텔레그램 글 — 공개 채널(t.me/s/)에서 수집한 것 */
+export type EvidenceWhalePost = {
+  channel: string;
+  text: string;
+  /** ISO 8601 */
+  at: string;
+  url: string | null;
+};
+
 export type EvidenceContext = {
   news: EvidenceNewsItem[];
   docs: EvidenceDocItem[];
   signals: EvidenceSignalDay[];
   firmsByTheater: Record<string, number>;
+  /** 고래 알람 채널 글 — 실패하면 빈 배열 + failed 플래그 */
+  whalePosts: EvidenceWhalePost[];
   newsFailed: boolean;
   docsFailed: boolean;
   signalsFailed: boolean;
+  whalePostsFailed: boolean;
   newsAsOf: string | null;
   docsAsOf: string | null;
 };

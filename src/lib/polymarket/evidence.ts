@@ -2,10 +2,13 @@ import { MAJOR_SCHEDULES } from "@/data/majorSchedules";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { schedulePhase } from "@/lib/majorSchedule";
 import type { NewsTheater } from "@/lib/news/types";
-import { matchKeywordIds, matchesCountry, signalTheaterIds } from "@/lib/polymarket/keywords";
+import { classifyTopic, matchKeywordIds, matchMarketSignal, matchesCountry, signalTheaterIds } from "@/lib/polymarket/keywords";
 import { daysUntil } from "@/lib/polymarket/markets";
+import { questionPolarity } from "@/lib/polymarket/polarity";
+import { detectGap } from "@/lib/polymarket/gap";
 import type {
   AxisStatus,
+  EvidenceWhalePost,
   EvidenceContext,
   EvidenceDocItem,
   EvidenceNewsItem,
@@ -14,6 +17,7 @@ import type {
   PhysicalAxis,
   PolymarketEvidencePayload,
   PolymarketMarket,
+  PolymarketTopic,
   PressAxis,
 } from "@/lib/polymarket/types";
 
@@ -34,6 +38,12 @@ const MOVE_FLOOR = 0.02;
 
 type MarketLike = Pick<PolymarketMarket, "id" | "question" | "keywordIds" | "theater" | "endDate"> & {
   subjectIds: string[];
+  /** 질문에 실제로 나온 주체 — 있으면 자료 매칭의 기준이 된다 */
+  entityIds?: string[];
+  /** 없으면 keywordIds에서 행위어만 골라 쓴다 */
+  actionIds?: string[];
+  /** 없으면 질문에서 다시 가린다 */
+  topic?: PolymarketTopic;
 };
 
 export type EvidenceMarketInput = MarketLike & { change24h: number | null; probability: number };
@@ -53,19 +63,8 @@ function ppLabel(value: number): string {
   return `${pct.toFixed(pct >= 10 ? 1 : 2).replace(/\.?0+$/, "")}%p`;
 }
 
-/** 질문이 Yes일 때 어느 쪽(격화/완화)을 뜻하는지. 성격이 섞였으면 unknown. */
-export function questionPolarity(question: string): "escalation" | "easing" | "unknown" {
-  const ids = matchKeywordIds(question.toLowerCase());
-  const escalation = ids.some((id) =>
-    ["strike", "attack", "invade", "blockade", "sanctions", "closure", "airspace", "missile", "drone", "troops", "drill", "regime-fall", "military-action", "nuclear"].includes(id),
-  );
-  const easing = ids.some((id) =>
-    ["ceasefire", "talks", "summit", "peace-deal", "agreement", "join", "reopen"].includes(id),
-  );
-  if (escalation && !easing) return "escalation";
-  if (easing && !escalation) return "easing";
-  return "unknown";
-}
+/** 질문 방향은 polarity 모듈 한 곳에서 정한다 — gap과 같은 기준을 쓰려고 */
+export { questionPolarity } from "@/lib/polymarket/polarity";
 
 function docText(doc: EvidenceDocItem): string {
   return `${doc.title} ${doc.titleKo ?? ""} ${doc.summary} ${doc.summaryKo}`;
@@ -75,23 +74,32 @@ function newsText(item: EvidenceNewsItem): string {
   return `${item.title} ${item.titleKo ?? ""} ${item.summary}`;
 }
 
-/** 최근 14일 안에서 마켓 핵심어와 맞는 공식문서만 센다. */
+/** 매칭에 넘길 시장 모양 — 주제가 없으면 질문에서 가린다 */
+function signalMarketOf(
+  market: Pick<MarketLike, "keywordIds" | "subjectIds" | "topic"> & { question?: string; entityIds?: string[] },
+) {
+  return {
+    ids: market.keywordIds,
+    subjectIds: market.subjectIds,
+    entityIds: market.entityIds,
+    topic: market.topic ?? (market.question ? classifyTopic([market.question]) : undefined),
+  };
+}
+
+/**
+ * 최근 14일 안에서 마켓의 주체와 사안이 둘 다 맞는 공식문서만 센다.
+ * 주체만 겹치는 문서(`이란`이 들어간 일반 외교 단신)는 붙이지 않는다.
+ */
 export function officialDocsFor(
-  market: Pick<MarketLike, "keywordIds" | "subjectIds">,
+  market: Pick<MarketLike, "keywordIds" | "subjectIds" | "topic"> & { question?: string; entityIds?: string[] },
   docs: EvidenceDocItem[],
   now: number,
 ): EvidenceDocItem[] {
   const since = isoDate(now - DOC_WINDOW_DAYS * 86_400_000);
-  const need = Math.min(2, market.keywordIds.length);
+  const signalMarket = signalMarketOf(market);
   return docs
     .filter((doc) => doc.publishedAt >= since)
-    .map((doc) => {
-      const hit = new Set(matchKeywordIds(docText(doc)));
-      const matched = market.keywordIds.filter((id) => hit.has(id));
-      return { doc, ok: matched.length >= need && matched.some((id) => market.subjectIds.includes(id)) };
-    })
-    .filter((row) => row.ok)
-    .map((row) => row.doc)
+    .filter((doc) => matchMarketSignal(docText(doc), signalMarket).ok)
     .sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1));
 }
 
@@ -225,18 +233,17 @@ const ESCALATION_ACTIONS = new Set([
 
 export function buildPressAxis(market: MarketLike, ctx: EvidenceContext, now: number): PressAxis {
   const since = now - PRESS_WINDOW_HOURS * 3_600_000;
-  const need = Math.min(2, market.keywordIds.length);
+  const signalMarket = signalMarketOf(market);
   const rows = ctx.news
     .filter((item) => {
       const ts = Date.parse(item.at);
       return Number.isFinite(ts) && ts >= since && ts <= now + 3_600_000 && item.theater === market.theater;
     })
     .map((item) => {
-      const hit = matchKeywordIds(newsText(item));
-      const matched = market.keywordIds.filter((id) => hit.includes(id));
-      return { item, matched, hits: hit };
+      const text = newsText(item);
+      return { item, signal: matchMarketSignal(text, signalMarket), hits: matchKeywordIds(text) };
     })
-    .filter((row) => row.matched.length >= need && row.matched.some((id) => market.subjectIds.includes(id)));
+    .filter((row) => row.signal.ok);
 
   // 보도 흐름은 마켓 핵심어에 없는 말도 센다(타격·협상 같은 행위어).
   // 한 기사에 둘 다 있으면(공습 속 휴전 보도) 격화 쪽으로 센다 — 두 번 세지 않는다.
@@ -403,22 +410,41 @@ export function buildConclusion(input: {
 
 /** 최근 7일 뉴스 + 14일 공식문서에서 이 질문에 닿는 건수. 목록의 「근거」 칸이 쓴다. */
 export function countMarketEvidence(
-  market: Pick<MarketLike, "keywordIds" | "subjectIds" | "theater">,
+  market: Pick<MarketLike, "keywordIds" | "subjectIds" | "theater" | "topic"> & { question?: string; entityIds?: string[] },
   ctx: EvidenceContext,
   now: number,
 ): { news: number; official: number } | null {
   if (ctx.newsFailed && ctx.docsFailed) return null;
-  const need = Math.min(2, market.keywordIds.length);
+  const signalMarket = signalMarketOf(market);
   const since = now - 7 * 86_400_000;
   const news = ctx.news.filter((item) => {
     const ts = Date.parse(item.at);
     if (!Number.isFinite(ts) || ts < since || ts > now + 3_600_000) return false;
     if (item.theater !== market.theater) return false;
-    const hit = new Set(matchKeywordIds(newsText(item)));
-    const matched = market.keywordIds.filter((id) => hit.has(id));
-    return matched.length >= need && matched.some((id) => market.subjectIds.includes(id));
+    return matchMarketSignal(newsText(item), signalMarket).ok;
   }).length;
   return { news, official: officialDocsFor(market, ctx.docs, now).length };
+}
+
+/**
+ * 이 마켓에 맞는 고래 알람 채널 글 — 최근 48시간 안에서 주체·사안이 둘 다 맞는 것만.
+ * 글이 마켓 제목을 그대로 담는 경우가 많아 같은 규칙(주체+사안)으로 거른다.
+ */
+export function whalePostsFor(
+  market: Pick<MarketLike, "keywordIds" | "subjectIds" | "topic" | "theater"> & { question?: string; entityIds?: string[] },
+  ctx: EvidenceContext,
+  now: number,
+): EvidenceWhalePost[] {
+  if (!ctx.whalePosts || ctx.whalePosts.length === 0) return [];
+  const signalMarket = signalMarketOf(market);
+  const since = now - 48 * 3_600_000;
+  return ctx.whalePosts
+    .filter((post) => {
+      const ts = Date.parse(post.at);
+      return Number.isFinite(ts) && ts >= since && ts <= now + 3_600_000 && matchMarketSignal(post.text, signalMarket).ok;
+    })
+    .sort((a, b) => (a.at < b.at ? 1 : -1))
+    .slice(0, 3);
 }
 
 export function buildEvidencePayload(options: {
@@ -439,6 +465,7 @@ export function buildEvidencePayload(options: {
   if (options.ctx.newsFailed) notes.push(en ? "News stream unavailable." : "뉴스 스트림을 읽지 못했습니다.");
   if (options.ctx.docsFailed) notes.push(en ? "Official document table unavailable." : "공식문서 목록을 읽지 못했습니다.");
   if (options.ctx.signalsFailed) notes.push(en ? "Front-line daily signals unavailable." : "전선 일별 지표를 읽지 못했습니다.");
+  if (options.ctx.whalePostsFailed) notes.push(en ? "Polymarket whale alert channels unavailable." : "Polymarket 고래 알람 채널을 읽지 못했습니다.");
   if (!options.market.theater) {
     notes.push(
       en
@@ -455,6 +482,16 @@ export function buildEvidencePayload(options: {
     physical,
     press,
     conclusion: buildConclusion({ lang: options.lang, market: options.market, official, physical, press }),
+    whalePosts: whalePostsFor(options.market, options.ctx, options.now),
+    gap: detectGap({
+      lang: options.lang,
+      question: options.market.question,
+      probability: options.market.probability,
+      change24h: options.market.change24h,
+      official,
+      physical,
+      press,
+    }),
     dataState,
     fetchedAt: new Date(options.now).toISOString(),
     notes,

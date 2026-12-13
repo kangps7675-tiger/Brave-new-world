@@ -8,8 +8,10 @@ import {
 } from "@/lib/rightDockLayout";
 
 describe("DOCK_TAB_IDS", () => {
-  it("도크 탭은 네 개다", () => {
-    expect(DOCK_TAB_IDS).toEqual(["front", "maritime", "trend", "predict"]);
+  it("도크 탭은 세 개다", () => {
+    expect(DOCK_TAB_IDS).toEqual(["front", "maritime", "trend"]);
+    // Polymarket은 상단 nav 칩으로 옮겼다 — 도크 탭이 아니다
+    expect(DOCK_TAB_IDS).not.toContain("predict");
   });
 });
 
@@ -33,7 +35,7 @@ describe("defaultViewFor", () => {
     expect(defaultViewFor("front")).toBe("front");
     expect(defaultViewFor("maritime")).toBe("ships");
     expect(defaultViewFor("trend")).toBeNull();
-    expect(defaultViewFor("predict")).toBeNull();
+    expect(defaultViewFor("trend")).toBeNull();
   });
 });
 
@@ -51,7 +53,7 @@ describe("dockLayerFlags", () => {
 
   it("다른 탭이나 닫힌 도크에서는 둘 다 꺼진다", () => {
     expect(dockLayerFlags("trend", "ground", "oceans")).toEqual({ navalPanelOpen: false, landPanelOpen: false });
-    expect(dockLayerFlags("predict", "ground", "oceans")).toEqual({ navalPanelOpen: false, landPanelOpen: false });
+    expect(dockLayerFlags("trend", "ground", "oceans")).toEqual({ navalPanelOpen: false, landPanelOpen: false });
     expect(dockLayerFlags(null, "ground", "oceans")).toEqual({ navalPanelOpen: false, landPanelOpen: false });
   });
 });
