@@ -235,8 +235,10 @@ export type IngestEnv = {
    * 심층 보고서 메일의 자동 해설도 이 키를 쓴다(같은 키, 같은 모델).
    */
   ANTHROPIC_API_KEY?: string;
-  /** 번역 모델 — 비우면 claude-sonnet-4-6 */
+  /** 긴 서사(심층 보고서 등) 모델 — 비우면 claude-sonnet-4-6. 번역 백업에는 쓰지 않는다 */
   ANTHROPIC_MODEL?: string;
+  /** 번역·요약 같은 경량 작업 모델 — 비우면 claude-haiku-4-5-20251001. 공식문서 제목 번역 백업도 이 모델 */
+  ANTHROPIC_LIGHT_MODEL?: string;
   /**
    * "false"/"0"/"off"면 심층 보고서 메일의 자동 해설(모델 글)을 끈다. 규칙 조립으로 내려간다.
    * 키가 없거나 호출이 실패해도 같은 자리로 내려가고, 메일 5번 절에 그 사실을 적는다.
