@@ -6,7 +6,7 @@ import { DeskPanelHeader, LiveDot, DESK_NUM } from "@/components/globe/desk/Desk
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
 import { PolymarketSpikeBanner } from "@/components/globe/polymarket/PolymarketSpikeBanner";
-import { emitBreakingDispatchSound } from "@/components/SoundEffectsBridge";
+import { emitBreakingDispatchSound, emitPinTickSound } from "@/components/SoundEffectsBridge";
 import { usePolymarketLive } from "@/components/globe/polymarket/usePolymarketLive";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { closeState, pickHeadlineMarket } from "@/lib/polymarket/markets";
@@ -259,7 +259,10 @@ export function PolymarketPanel({
       muted: soundMuted,
     });
     if (playSound) {
-      emitBreakingDispatchSound({ bed: event.direction === "up" ? "cheer" : "dark" });
+      // 등불 원래 크기 그대로면 작은 창에는 너무 크다 — 창 안에서는 조금 낮춰 울린다
+      emitBreakingDispatchSound(
+        event.direction === "up" ? { bed: "cheer", gain: 0.8 } : { bed: "dark", gain: 0.35 },
+      );
       setSpike(null);
       return;
     }
@@ -427,7 +430,11 @@ export function PolymarketPanel({
           holders={holders}
           holdersLoading={holdersLoading}
           selectedPin={selectedPin}
-          onSelectPin={setSelectedPin}
+          onSelectPin={(t) => {
+            setSelectedPin(t);
+            // 핀을 고를 때만 아주 짧은 틱 — 음소거면 조용히 넘어간다
+            if (t != null && !soundMuted) emitPinTickSound();
+          }}
           soundMuted={soundMuted}
           onToggleSound={() => setSoundMuted((v) => !v)}
               onClose={closeFocus}

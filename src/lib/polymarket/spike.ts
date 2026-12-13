@@ -4,8 +4,9 @@
  * 실시간 가격이 짧은 시간에 크게 움직였는지만 본다. 첫 값은 절대 급변으로 치지 않는다 —
  * 화면에 처음 붙을 때의 스냅샷과 몇 분 전 가격을 견주면 모든 마켓이 급변처럼 보인다.
  *
- * 한 번 울린 뒤에는 기준을 지금 가격으로 옮기고 쿨다운을 둔다. 같은 움직임이
- * 몇 초 간격으로 계속 울리면 알림이 아니라 소음이 된다.
+ * 한 번 울린 뒤에는 기준을 지금 가격으로 옮기고 같은 마켓에 60초 쿨다운을 둔다.
+ * 같은 움직임이 몇 초 간격으로 계속 울리면 알림이 아니라 소음이 된다.
+ * 추적기는 마켓마다 새로 만들므로 쿨다운도 마켓 단위다.
  */
 
 export type Spike = {
@@ -39,7 +40,7 @@ export type SpikeOptions = {
 export const SPIKE_DEFAULT: Required<SpikeOptions> = {
   threshold: 0.05,
   windowMs: 120_000,
-  cooldownMs: 90_000,
+  cooldownMs: 60_000,
 };
 
 export function createSpikeTracker(): SpikeTracker {
