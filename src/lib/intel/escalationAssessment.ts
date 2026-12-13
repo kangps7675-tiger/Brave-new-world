@@ -290,7 +290,7 @@ const WEAPON_EVENT =
  * 외교·수사(1단계)에 앉았다 — 실제로는 드론·유도폭탄이 날아오는 경보다. 우크라이나어·러시아어 변화형을 함께 읽는다.
  */
 const AIR_THREAT_WEAPON =
-  /\b(uavs?|drones?|shaheds?|gerans?|geran-\d+|loitering munitions?|jet[- ]powered (?:uavs?|drones?)|cruise missiles?|ballistic missiles?|missiles?|rockets?|guided bombs?|glide bombs?|kabs?)\b|БпЛА|БПЛА|BpLA|шахед\w*|герань|ракет[а-яіїєґ]*|крилат[а-яіїєґ]*|баліст[а-яіїєґ]*|КАБ[а-яіїєґ]*|авіабомб[а-яіїєґ]*|무인기|드론|샤헤드|게란|미사일|탄도\s*미사일|순항\s*미사일|유도\s*폭탄|활공\s*폭탄|공습/i;
+  /\b(uavs?|drones?|shaheds?|gerans?|geran-\d+|loitering munitions?|jet[- ]powered (?:uavs?|drones?)|cruise missiles?|ballistic missiles?|missiles?|rockets?|guided bombs?|glide bombs?|kabs?)\b|БпЛА|БПЛА|BpLA|дрон\w*|безпілотн\w*|беспилотн\w*|шахед\w*|герань|ракет[а-яіїєґ]*|крилат[а-яіїєґ]*|баліст[а-яіїєґ]*|КАБ[а-яіїєґ]*|авіабомб[а-яіїєґ]*|무인기|드론|샤헤드|게란|미사일|탄도\s*미사일|순항\s*미사일|유도\s*폭탄|활공\s*폭탄|공습/i;
 
 /** 그 물체가 실제로 움직이거나 맞았다는 표지 — 무기 이름만 스쳐 간 정치 논평과 가른다 */
 const AIR_THREAT_MOTION =
@@ -311,14 +311,25 @@ function hasAirThreat(text: string): boolean {
  * 판정 근거로 인용하는 무기 이름 — 우크라이나어 약어가 한국어 화면에 그대로 남지 않게 옮긴다.
  * (`БпЛА`·`BpLA`는 번역기가 그대로 두는 일이 잦다)
  */
+const TERM_LABELS: ReadonlyArray<readonly [RegExp, string, string]> = [
+  [/БпЛА|БПЛА|BpLA|\bUAV/i, "무인기", "UAV"],
+  [/беспилотн|безпілотн|дрон|\bdrone/i, "무인기", "drone"],
+  [/КАБ|KAB/i, "유도폭탄", "guided bomb"],
+  [/ракет/i, "미사일", "missile"],
+  [/шахед|shahed/i, "샤헤드", "Shahed"],
+  [/герань|geran(?!-?\d)/i, "게란", "Geran"],
+  [/вибух/i, "폭발", "explosion"],
+  [/удар/i, "타격", "strike"],
+  [/атак/i, "공격", "attack"],
+  [/загроз/i, "위협", "threat"],
+  [/тривог/i, "공습 경보", "air-raid alert"],
+  [/курс/i, "방향", "course"],
+  [/напрям/i, "방향", "direction"],
+];
+
 function termLabel(term: string, lang: "ko" | "en"): string {
   const t = term.trim();
-  if (/БпЛА|БПЛА|BpLA|UAV/i.test(t)) return lang === "ko" ? "무인기" : "UAV";
-  if (/КАБ|KAB/i.test(t)) return lang === "ko" ? "유도폭탄" : "guided bomb";
-  if (/ракет/i.test(t)) return lang === "ko" ? "미사일" : "missile";
-  if (/шахед|shahed/i.test(t)) return lang === "ko" ? "샤헤드" : "Shahed";
-  if (/герань|geran/i.test(t)) return lang === "ko" ? "게란" : "Geran";
-  if (/дрон/i.test(t)) return lang === "ko" ? "드론" : "drone";
+  for (const [re, ko, en] of TERM_LABELS) if (re.test(t)) return lang === "ko" ? ko : en;
   return t;
 }
 
