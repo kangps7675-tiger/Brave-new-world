@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import type { StackItem } from "@/lib/incidentStack/build";
+import { hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
+import { coordLabel } from "@/lib/dossier/build";
 import { flashMatchText } from "@/lib/news/matchText";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
@@ -709,6 +710,17 @@ export function LiveFlashDesk({
                         {summary ? (
                           <span className="mt-1 block font-parchment text-caption font-medium leading-[1.55]" style={{ color: BODY }}>
                             <span className="line-clamp-2">{summary}</span>
+                          </span>
+                        ) : null}
+                        {/* 좌표 — 기사에 위치가 있을 때만. 사건 파일 머리말과 같은 표기(소수 둘째 자리, N/S·E/W) */}
+                        {hasStackLocation(it) ? (
+                          <span
+                            className="mt-1 block font-mono text-micro tabular-nums leading-none"
+                            style={{ color: FAINT }}
+                            data-flash-coords
+                          >
+                            <span className="sr-only">{en ? "Coordinates " : "좌표 "}</span>
+                            {coordLabel(it.lat, it.lng)}
                           </span>
                         ) : null}
                         {/* 교차검증 결론 딱지 — 열기 전에 1~2개만, 근거는 사건 파일 안에 있다 */}
