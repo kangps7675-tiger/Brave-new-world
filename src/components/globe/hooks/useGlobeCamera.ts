@@ -25,6 +25,7 @@ import {
   resolveCinematicCamera,
   resolveCinematicDurationMs,
 } from "@/lib/globeCamera";
+import { planArcFlight } from "@/lib/flyArc";
 import {
   HISTORY_IMMERSION_MAX_ALTITUDE,
   LAYER_ALTITUDE_SYNC_MIN_DELTA,
@@ -149,6 +150,12 @@ export function useGlobeCamera({
     pitch?: number;
     bearing?: number;
   } | null>(null);
+  /** 2단 아크의 둘째 다리 예약 — 새 비행·개입 시 지운다 */
+  const flyLegTimersRef = useRef<number[]>([]);
+  const clearFlyLegTimers = useCallback(() => {
+    for (const id of flyLegTimersRef.current) window.clearTimeout(id);
+    flyLegTimersRef.current = [];
+  }, []);
 
   const [viewState, setViewState] = useState<ViewState>({
     lat: bootOrbit.lat,
@@ -172,6 +179,8 @@ export function useGlobeCamera({
         window.clearTimeout(renderStabilizeIdleRef.current);
         renderStabilizeIdleRef.current = null;
       }
+      for (const id of flyLegTimersRef.current) window.clearTimeout(id);
+      flyLegTimersRef.current = [];
     };
   }, []);
 
@@ -330,6 +339,11 @@ export function useGlobeCamera({
       const clampedAlt = clampGlobeAltitude(altitude);
       const resolvedDuration = resolveCinematicDurationMs(durationMs);
       const resolvedCamera = resolveCinematicCamera(camera);
+      /**
+       * 창(근접 시야) 고도 천장은 **이 비행 전** 값으로 본다.
+       * 이번 비행이 새로 여는 창의 천장에 스스로 걸리면 아크가 깎여 직선으로 떨어진다.
+       */
+      const ceilingBefore = focusAltitudeCeilingRef.current;
       if (resolvedDuration > 0) {
         onCloseLookRef?.current?.({
           lat,
@@ -367,17 +381,56 @@ export function useGlobeCamera({
         window.clearTimeout(renderStabilizeIdleRef.current);
         renderStabilizeIdleRef.current = null;
       }
+      // 앞 비행의 둘째 다리가 뒤늦게 끼어들지 않게
+      clearFlyLegTimers();
 
-      globe.pointOfView(
-        {
+      /**
+       * 먼 이동은 두 다리로 나눈다 — 고도를 살짝 올려 지구를 스윕한 뒤(1단)
+       * 서서히 숙여 목표 위로 꽂힌다(2단). 가까운 이동은 그대로 한 다리.
+       * 계획과 실제 시간은 같은 순수 모듈(flyArc)이 계산한다.
+       */
+      const fromPov = globe.pointOfView();
+      const plan = planArcFlight({
+        from: {
+          lat: fromPov.lat,
+          lng: fromPov.lng,
+          altitude: fromPov.altitude,
+          pitch: fromPov.pitch,
+          bearing: fromPov.bearing,
+        },
+        to: {
           lat,
           lng,
           altitude: clampedAlt,
           pitch: resolvedCamera.pitch,
           bearing: resolvedCamera.bearing,
         },
-        resolvedDuration,
-      );
+        durationMs: resolvedDuration,
+        landingPitch: resolvedCamera.pitch,
+        landingBearing: resolvedCamera.bearing,
+        maxAltitude: ceilingBefore ?? undefined,
+      });
+
+      let elapsedMs = 0;
+      plan.legs.forEach((leg, index) => {
+        const delay = elapsedMs;
+        elapsedMs += leg.durationMs;
+        const target = {
+          lat: leg.lat,
+          lng: leg.lng,
+          altitude: leg.altitude,
+          pitch: leg.pitch,
+          bearing: leg.bearing,
+        };
+        if (index === 0) {
+          globe.pointOfView(target, leg.durationMs);
+          return;
+        }
+        const timer = window.setTimeout(() => {
+          globeRef.current?.pointOfView(target, leg.durationMs);
+        }, delay);
+        flyLegTimersRef.current.push(timer);
+      });
 
       flyBusyTimerRef.current = window.setTimeout(() => {
         flyBusyTimerRef.current = null;
@@ -408,7 +461,7 @@ export function useGlobeCamera({
         }, CAMERA_IDLE_DEBOUNCE_MS);
       }, busyMs);
     },
-    [onCloseLookRef],
+    [clearFlyLegTimers, focusAltitudeCeilingRef, onCloseLookRef],
   );
 
   /**
@@ -421,11 +474,12 @@ export function useGlobeCamera({
       window.clearTimeout(flyBusyTimerRef.current);
       flyBusyTimerRef.current = null;
     }
+    clearFlyLegTimers();
     flyTo(pending.lat, pending.lng, pending.altitude, 0, {
       pitch: pending.pitch,
       bearing: pending.bearing,
     });
-  }, [flyTo]);
+  }, [clearFlyLegTimers, flyTo]);
 
   /** 지도 조작이 오면 intro/auto fly를 목적지 스냅 (P3-4) —
    *  단, 지도 위 콜아웃·마커의 버튼(닫기 등)을 누른 것은 지도 조작이 아니다.

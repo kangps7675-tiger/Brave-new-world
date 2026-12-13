@@ -5,6 +5,11 @@ import type { FlashNeonPoint } from "@/lib/flashNeon";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { createPingTracker, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import {
+  TARGET_PULSE_COLOR,
+  targetPulseFeatures,
+  targetPulseFrame,
+} from "@/lib/flyTargetPulse";
+import {
   forwardRef,
   memo,
   useCallback,
@@ -164,6 +169,9 @@ import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 /** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
 const PING_SOURCE = "new-item-ping-source";
 const PING_LAYER = "new-item-ping";
+/** 착지 지점 타겟 펄스 — 「먼저 날아간 뒤 창이 열리는」 시퀀스가 부른다 */
+const TARGET_PULSE_SOURCE = "fly-target-pulse-source";
+const TARGET_PULSE_LAYER = "fly-target-pulse";
 const OsmBuildingsOverlay = dynamic(
   () =>
     import("@/components/globe/OsmBuildingsOverlay").then(
@@ -705,9 +713,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     : "rgba(2,4,10,0.55)";
   const pointStrokeWidth = isLightBasemap ? 1 : 0.5;
 
+  /**
+   * 착지 타겟 펄스 — 「먼저 날아간 뒤 창이 열리는」 시퀀스(hooks/useFlyThenOpen)가
+   * 명령형 핸들(pulseTargetAt)로 부른다. 고리 반지름은 화면 픽셀이라 줌과 무관하게 같은 크기다.
+   */
+  const targetPulseRef = useRef<{ lat: number; lng: number; start: number } | null>(null);
+  const pulseTargetAt = useCallback((lat: number, lng: number) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (prefersReducedMotion()) return;
+    targetPulseRef.current = { lat, lng, start: performance.now() };
+  }, []);
+
   const methods = useMemo(
-    () => createMapGlobeMethods(mapRef, changeListenersRef),
-    [],
+    () => createMapGlobeMethods(mapRef, changeListenersRef, { pulseTargetAt }),
+    [pulseTargetAt],
   );
 
   useImperativeHandle(bindableImperativeRef(ref), () => methods, [methods]);
@@ -1602,6 +1621,68 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
       }
     }, 66);
+    return () => window.clearInterval(id);
+  }, [mapLoaded]);
+
+  /**
+   * 착지 타겟 펄스 그리기 — 프레임 계산은 lib/flyTargetPulse(순수), 여기서는 소스에 쓴다.
+   * 2.4초가 지나면 소스를 비워 흔적을 남기지 않는다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
+    let drawn = false;
+    const id = window.setInterval(() => {
+      const req = targetPulseRef.current;
+      // 울릴 것도, 지울 것도 없으면 지도는 건드리지 않는다
+      if (!req && !drawn) return;
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const age = req ? performance.now() - req.start : Number.POSITIVE_INFINITY;
+      const frame = targetPulseFrame(age);
+      try {
+        if (!map.getSource(TARGET_PULSE_SOURCE)) {
+          map.addSource(TARGET_PULSE_SOURCE, { type: "geojson", data: empty });
+        }
+        if (!map.getLayer(TARGET_PULSE_LAYER)) {
+          map.addLayer({
+            id: TARGET_PULSE_LAYER,
+            type: "circle",
+            source: TARGET_PULSE_SOURCE,
+            paint: {
+              "circle-radius": ["get", "r"],
+              "circle-color": [
+                "case",
+                ["==", ["get", "kind"], "core"],
+                TARGET_PULSE_COLOR,
+                "rgba(0,0,0,0)",
+              ],
+              "circle-opacity": ["get", "o"],
+              "circle-stroke-width": ["get", "w"],
+              "circle-stroke-color": TARGET_PULSE_COLOR,
+              "circle-stroke-opacity": ["get", "o"],
+              "circle-pitch-alignment": "viewport",
+            },
+          });
+        }
+        if (!frame || !req) {
+          if (req) targetPulseRef.current = null;
+          if (drawn) {
+            (map.getSource(TARGET_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+              empty,
+            );
+            drawn = false;
+          }
+          return;
+        }
+        (
+          map.getSource(TARGET_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource
+        ).setData(targetPulseFeatures(req.lng, req.lat, frame));
+        drawn = true;
+      } catch {
+        /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
+      }
+    }, 60);
     return () => window.clearInterval(id);
   }, [mapLoaded]);
 
