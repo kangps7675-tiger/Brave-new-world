@@ -272,6 +272,19 @@ describe("activityTitle — 화면 언어에 맞는 제목", () => {
       "Russia strikes Kyiv",
     );
   });
+
+  it("영어면 titleEn을 먼저 쓴다 — 외국어 원문 대신 번역 제목", () => {
+    expect(
+      activityTitle(
+        { title: "러시아, 키이우 공습", titleKo: "러시아, 키이우 공습", titleEn: "Russia strikes Kyiv" },
+        "en",
+      ),
+    ).toBe("Russia strikes Kyiv");
+    // titleEn이 없으면 원문 그대로(지어내지 않는다)
+    expect(activityTitle({ title: "러시아, 키이우 공습", titleKo: "러시아, 키이우 공습" }, "en")).toBe(
+      "러시아, 키이우 공습",
+    );
+  });
 });
 
 describe("집계·정리", () => {

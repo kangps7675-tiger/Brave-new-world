@@ -151,6 +151,8 @@ export type LandActivityItem = {
   title: string;
   /** 한국어 제목 (번역이 있으면). 화면 언어가 ko일 때 이걸 먼저 쓴다 */
   titleKo?: string | null;
+  /** 영어 제목 (번역이 있으면). 화면 언어가 en일 때 이걸 먼저 쓴다 */
+  titleEn?: string | null;
   summary: string | null;
   url: string | null;
   publisher: string | null;
@@ -1600,11 +1602,17 @@ export function pointInPolygons(lng: number, lat: number, polygons: readonly Pol
 
 /* ────────────────────────────── 집계 ────────────────────────────── */
 
-/** 화면 언어에 맞는 제목 — 한국어 번역이 있으면 그것, 없으면 원문 */
-export function activityTitle(item: Pick<LandActivityItem, "title" | "titleKo">, lang: "ko" | "en"): string {
+/** 화면 언어에 맞는 제목 — 그 언어 번역이 있으면 그것, 없으면 원문 */
+export function activityTitle(
+  item: Pick<LandActivityItem, "title" | "titleKo" | "titleEn">,
+  lang: "ko" | "en",
+): string {
   if (lang === "ko") {
     const ko = item.titleKo?.trim();
     if (ko) return ko;
+  } else {
+    const en = item.titleEn?.trim();
+    if (en) return en;
   }
   return item.title;
 }
@@ -1681,6 +1689,13 @@ export type LandActivityResponse = {
   totals: LandActivityTotals;
   sources: Record<LandActivitySource, LandActivitySourceStatus>;
   honesty: { ko: string; en: string };
+  /** 제목 번역 상태 — 화면은 읽지 않는다. 원문이 남은 까닭을 확인할 때 본다 */
+  titleLocalization?: {
+    candidates: number;
+    attempted: number;
+    translated: number;
+    deferred: number;
+  } | null;
 };
 
 /** 화면 문구 — 없는 자료를 있는 척하지 않는다 */

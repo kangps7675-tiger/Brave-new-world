@@ -1,5 +1,6 @@
 import { desc, gte } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { localizeLandTitles } from "@/lib/activityLocalization";
 import { getDb } from "@/db";
 import { gdeltPoints, militaryExercises, telegramAlerts } from "@/db/schema";
 import { resolveWorldPlace } from "@/lib/geo/worldPlaceMatch";
@@ -369,12 +370,18 @@ function parseEnum<T extends string>(raw: string | null, allowed: readonly T[]):
   return (allowed as readonly string[]).includes(value) ? (value as T) : null;
 }
 
+/** 화면 언어 — 기본은 한국어(이 화면의 기본 언어) */
+function parseLang(raw: string | null): "ko" | "en" {
+  return raw?.trim().toLowerCase() === "en" ? "en" : "ko";
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const days = parseNumber(searchParams.get("days"), DEFAULT_DAYS, 1, MAX_DAYS);
   const limit = parseNumber(searchParams.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT);
   const continentFilter = parseEnum(searchParams.get("continent"), LAND_CONTINENT_ORDER);
   const groupFilter = parseEnum(searchParams.get("group"), LAND_GROUP_ORDER);
+  const lang = parseLang(searchParams.get("lang"));
 
   const sinceIso = new Date(Date.now() - days * DAY_MS).toISOString();
   const locator = await buildLandCountryLocator();
@@ -396,10 +403,15 @@ export async function GET(request: Request) {
     return true;
   });
 
+  const items = filtered.slice(0, limit);
+  // 제목을 화면 언어로 맞춘다 — 텔레그램 우크라이나어·러시아어, GDELT 영어 지명이 그대로 나오던 자리.
+  // 번역은 무료 사슬(translateText)만 타고, 시간 예산을 넘긴 건은 원문 그대로 둔다.
+  const titleLocalization = await localizeLandTitles(items, lang);
+
   const payload: LandActivityResponse = {
     fetchedAt: new Date().toISOString(),
     days,
-    items: filtered.slice(0, limit),
+    items,
     totals: totalizeActivities(merged),
     sources: {
       exercise: { received: exercises.seen, kept: exercises.items.length, error: exercises.error },
@@ -408,6 +420,7 @@ export async function GET(request: Request) {
       telegram: { received: telegram.seen, kept: telegram.items.length, error: telegram.error },
     },
     honesty: LAND_HONESTY_NOTE,
+    titleLocalization,
   };
 
   return NextResponse.json(payload, {

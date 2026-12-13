@@ -16,6 +16,9 @@ type Payload = NavalActivityResult & {
   filteredTotal: number;
   fetchedAt: string;
   note: string;
+  /** 서버가 제목·요약을 그 언어로 옮긴 결과 — 화면은 쓰지 않는다 */
+  titleLocalization?: { candidates: number; attempted: number; translated: number; deferred: number };
+  quoteLocalization?: { candidates: number; attempted: number; translated: number; deferred: number };
 };
 
 type Status = "idle" | "loading" | "ok" | "error";
@@ -39,6 +42,9 @@ export function useNavalActivityLayer(opts: {
   const [status, setStatus] = useState<Status>("idle");
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  /** 마지막으로 받은 주소 — 언어가 바뀌면 다시 받는다(서버가 그 언어로 제목을 번역해 내려 준다) */
+  const loadedUrlRef = useRef<string | null>(null);
+  const url = `/api/naval-activity?lang=${lang}&limit=400`;
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
@@ -46,7 +52,7 @@ export function useNavalActivityLayer(opts: {
     abortRef.current = ctrl;
     setStatus((prev) => (prev === "ok" ? prev : "loading"));
     try {
-      const res = await fetch("/api/naval-activity?lang=ko&limit=400", {
+      const res = await fetch(url, {
         signal: ctrl.signal,
         cache: "default",
       });
@@ -61,16 +67,17 @@ export function useNavalActivityLayer(opts: {
       setStatus("error");
       setFailedAt(error instanceof Error ? error.message : "naval-activity fetch failed");
     }
-  }, []);
+  }, [url]);
 
   useEffect(() => {
     if (!enabled) {
       setStatus((prev) => (prev === "ok" ? prev : "idle"));
       return;
     }
-    if (payload) return;
+    if (loadedUrlRef.current === url) return;
+    loadedUrlRef.current = url;
     void load();
-  }, [enabled, load, payload]);
+  }, [enabled, load, url]);
 
   useEffect(
     () => () => {
