@@ -4,6 +4,10 @@ import type { PolygonLayerFeature } from "@/components/globe/types";
 import { CYBER_WAR_ROOM_THEME } from "@/lib/cyberWarRoomTheme";
 import { CAMERA_IDLE_DEBOUNCE_MS } from "@/lib/globePerformance";
 import { groupRgba, pathKindRgba } from "@/lib/layerColorGroups";
+import {
+  SHIPPING_LANE_BLUE,
+  SHIPPING_LANE_BLUE_LIGHT,
+} from "@/lib/shippingLaneStyle";
 import type { BasemapTone } from "@/lib/basemapTone";
 
 /** Ukraine territorial-control map colors (MapLibre / hatch fallbacks) */
@@ -69,8 +73,8 @@ export const INFRA_STROKE = {
 /** 경로 레이어 — 군 단위 통일 (항로=infra, 케이블=digital, 파이프=energy) */
 function buildPathLayerColors(tone: BasemapTone) {
   return {
-    // 항로 — Shipping-Lanes(CC BY 4.0) 통행 경향: 시안 반투명(실제 색은 shippingLaneColor)
-    "shipping-lane": pathKindRgba("shipping-lane", 0.3, tone),
+    // 항로 — Shipping-Lanes(CC BY 4.0) 통행 경향: 오션 블루 반투명(실제 색은 shippingLaneColor)
+    "shipping-lane": tone === "light" ? SHIPPING_LANE_BLUE_LIGHT : SHIPPING_LANE_BLUE,
     "submarine-cable": pathKindRgba("submarine-cable", 0.86, tone),
     // 파이프 — 가늘게 유지 (굵기는 widthMode pipeline)
     "oil-pipeline": pathKindRgba("oil-pipeline", 0.78, tone),

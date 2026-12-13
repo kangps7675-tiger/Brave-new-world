@@ -3,23 +3,28 @@
  * (Benden 2022, CC BY 4.0 · CIA Map of the World's Oceans 기반).
  *
  * 지정 항로가 아니라 통행 경향: 반투명 실선이 겹치면 밀도로 읽힌다.
- * 초크(병목) 근처만 같은 실선이 붉은 톤으로 물든다 — 별도 “핫 코리도어”가 아님.
+ * 전 세계 239구간이 한 화면에 겹치므로 한 선은 낮은 불투명도로 두고,
+ * 병목(초크) 근처만 같은 파랑 계열에서 한 단계 밝게 물든다 — 별도 “핫 코리도어”가 아님.
  */
 
 import type { TransportPath } from "@/data/geoTypes";
 import { CHOKEPOINTS } from "@/data/chokepoints";
 
-/** 바다 위 기본 항로 — 반투명 시안 실선 */
-export const SHIPPING_LANE_CYAN = "rgba(72, 214, 242, 0.30)";
-export const SHIPPING_LANE_CYAN_LIGHT = "rgba(14, 116, 144, 0.38)";
+/** 바다 위 기본 항로 — 범례(`#38bdf8`)와 같은 톤의 반투명 오션 블루 실선 */
+export const SHIPPING_LANE_BLUE = "rgba(56, 189, 248, 0.24)";
+export const SHIPPING_LANE_BLUE_LIGHT = "rgba(3, 105, 161, 0.40)";
 
 /**
- * 병목(초크) 구간 — 같은 반투명 실선, 시안이 붉게 물든 톤.
- * (불투명 빨강 하이라이트가 아니라 cyan→rose 틴트)
+ * 병목(초크) 구간 — 같은 파랑 계열에서 한 단계 밝은 하늘색.
+ * 붉은 틴트는 경보·분쟁 빨강과 섞여 보여서 쓰지 않는다.
  */
-export const SHIPPING_LANE_CHOKE = "rgba(255, 110, 130, 0.34)";
-export const SHIPPING_LANE_CHOKE_LIGHT = "rgba(190, 50, 80, 0.40)";
+export const SHIPPING_LANE_CHOKE = "rgba(147, 197, 253, 0.44)";
+export const SHIPPING_LANE_CHOKE_LIGHT = "rgba(7, 89, 133, 0.52)";
 
+/** @deprecated 이름만 유지 — SHIPPING_LANE_BLUE 사용 */
+export const SHIPPING_LANE_CYAN = SHIPPING_LANE_BLUE;
+/** @deprecated */
+export const SHIPPING_LANE_CYAN_LIGHT = SHIPPING_LANE_BLUE_LIGHT;
 /** @deprecated 이름만 유지 — SHIPPING_LANE_CHOKE 사용 */
 export const SHIPPING_LANE_HOT = SHIPPING_LANE_CHOKE;
 /** @deprecated */
@@ -88,20 +93,21 @@ export function shippingLaneColor(
 ): string {
   const atChoke = shippingLaneNearChokepoint(path);
   if (tone === "light") {
-    return atChoke ? SHIPPING_LANE_CHOKE_LIGHT : SHIPPING_LANE_CYAN_LIGHT;
+    return atChoke ? SHIPPING_LANE_CHOKE_LIGHT : SHIPPING_LANE_BLUE_LIGHT;
   }
-  return atChoke ? SHIPPING_LANE_CHOKE : SHIPPING_LANE_CYAN;
+  return atChoke ? SHIPPING_LANE_CHOKE : SHIPPING_LANE_BLUE;
 }
 
 /**
  * Major(1) > Middle(2) > Minor(3) — Shipping-Lanes Type → scalerank.
  * 병목 여부와 무관하게 같은 실선 굵기 체계.
+ * 전역에서 239구간이 겹치므로 굵기는 예전보다 한 단계 가늘게 — 밀도는 겹침으로 읽힌다.
  */
 export function shippingLaneStroke(path: TransportPath): number {
   const rank = path.scalerank ?? 2;
-  if (rank <= 1) return 0.85;
-  if (rank === 2) return 0.62;
-  return 0.48;
+  if (rank <= 1) return 0.72;
+  if (rank === 2) return 0.52;
+  return 0.38;
 }
 
 /** GeoJSON Type → scalerank */

@@ -2,15 +2,16 @@ import type { GlobeLodTier } from "@/lib/globeLod";
 import type { ViewerMode } from "@/lib/viewPackages";
 
 /**
- * 항로 — 줌아웃에서도 켜면 바로 보이게 최소치 유지.
- * (예전 global/continent=0 → ON인데 빈 화면)
+ * 항로 — Benden(2022) 전 세계 항로 239구간(약 2.9만 좌표)을 전역에서도 그대로 그린다.
+ * 예전 상한(global 48)은 Major 일부만 남겨 태평양·대서양 횡단과 인도양·희망봉·파나마
+ * 구간이 화면에서 끊겨 보였다. 상한은 데이터가 커졌을 때의 안전판으로만 넉넉히 둔다.
  */
 export const SHIPPING_LANE_MAX_BY_TIER: Record<GlobeLodTier, number> = {
-  global: 48,
-  continent: 96,
-  regional: 180,
-  near: 320,
-  village: 600,
+  global: 1200,
+  continent: 1200,
+  regional: 1200,
+  near: 1200,
+  village: 1200,
 };
 
 /**

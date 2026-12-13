@@ -11,6 +11,9 @@
 ## How we use it
 
 - Build: `scripts/build-static-extras.js` → `public/data/{lite,full}/shipping-lanes.json`
+- Snapshot: `public/data/shipping-lanes.json` (239구간) — 서버 `viewport-paths` API가 파일을 직접 읽으므로,
+  빌드 산출물이 배포에 없으면 레이어가 빈 화면이 된다. 그래서 같은 빌더로 만든 압축 스냅샷을 저장소에 둔다.
+  업스트림이 갱신되면 `DATA_PROFILE=full node scripts/build-static-extras.js --only-shipping` 으로 다시 만든다.
 - Map layer pref: `showShippingLanes` (UI: 해상 항로)
 - Coordinates: **upstream GeoJSON vertices preserved** (no ocean A* reroute / no intentional reshape)
 - Style only: Major / Middle / Minor stroke weight + chokepoint tint — not a modification of geometry for license purposes beyond technical format conversion (GeoJSON → compact JSON)
