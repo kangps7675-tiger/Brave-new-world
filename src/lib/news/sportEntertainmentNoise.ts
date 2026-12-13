@@ -41,7 +41,14 @@ const SPORT_RECORD_EN = /\b\d{1,3}(?:st|nd|rd|th)\s+(?:ton|century|half[-\s]?cen
 
 /** 이름만으로 종목이 정해지는 선수 — 동명이인이 정치면에 나올 일이 거의 없는 이름만 둔다 */
 const SPORT_PERSON_EN =
-  /\b(?:virat\s?kohli|rohit\s?sharma|babar\s?azam|jasprit\s?bumrah|shubman\s?gill|ms\s?dhoni|sachin\s?tendulkar|kane\s?williamson|pat\s?cummins|lionel\s?messi|cristiano\s?ronaldo|kylian\s?mbapp\w*|erling\s?haaland|lebron\s?james|novak\s?djokovic|rafael\s?nadal|roger\s?federer|carlos\s?alcaraz|max\s?verstappen|shohei\s?ohtani|son\s?heung[-\s]?min)\b/i;
+  /\b(?:virat\s?kohli|kohli|rohit\s?sharma|rohit|jasprit\s?bumrah|bumrah|shubman\s?gill|jadeja|kuldeep|ms\s?dhoni|dhoni|sachin\s?tendulkar|tendulkar|gambhir|hardik\s?pandya|rishabh\s?pant|ishan\s?kishan|kl\s?rahul|babar\s?azam|shakib\s?al\s?hasan|kane\s?williamson|pat\s?cummins|lionel\s?messi|cristiano\s?ronaldo|kylian\s?mbapp\w*|erling\s?haaland|lebron\s?james|novak\s?djokovic|rafael\s?nadal|roger\s?federer|carlos\s?alcaraz|max\s?verstappen|shohei\s?ohtani|son\s?heung[-\s]?min)\b/i;
+
+/**
+ * 타격 기록을 만든 동작 — "slams a century", "smash centuries".
+ * 기록 낱말만으로는 정치면의 "a century of …"와 겹치므로 동작이 붙은 꼴만 센다.
+ */
+const SPORT_RECORD_ACTION_EN =
+  /\b(?:smash(?:es|ed)?|slam(?:s|med)?|power(?:s|ed)?|notch(?:es|ed)?|brings?\s+up|brought\s+up|completes?|completed|scores?|scored)\b[^.]{0,30}\b(?:centur(?:y|ies)|ton|fift(?:y|ies)|half[-\s]?century)\b/i;
 
 /** 한국어 종목·기록 낱말 — 군사 기사에 섞이지 않는다 */
 const SPORT_STRONG_KO =
@@ -98,6 +105,7 @@ export function classifySoftNews(text: string | null | undefined): SoftNewsKind 
     SPORT_LEAGUE_EN.test(t) ||
     SPORT_FORMAT_EN.test(t) ||
     SPORT_RECORD_EN.test(t) ||
+    SPORT_RECORD_ACTION_EN.test(t) ||
     SPORT_PERSON_EN.test(t) ||
     SPORT_STRONG_KO.test(t)
   ) {
