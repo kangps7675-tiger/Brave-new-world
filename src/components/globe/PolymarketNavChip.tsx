@@ -20,11 +20,14 @@ export function PolymarketNavChip({
   onGoToLocation,
   focusMarketId = null,
   onFocusConsumed,
+  autoOpen = true,
 }: {
   lang: LabelLanguage;
   onGoToLocation?: (lat: number, lng: number) => void;
   focusMarketId?: string | null;
   onFocusConsumed?: () => void;
+  /** 첫 진입 자동 열기 허용 — 랜딩 막이 떠 있는 동안에는 false로 받아 대기한다 */
+  autoOpen?: boolean;
 }) {
   const en = lang === "en";
   const [open, setOpen] = useState(false);
@@ -134,6 +137,7 @@ export function PolymarketNavChip({
           onGoToLocation={onGoToLocation}
           focusMarketId={focusMarketId}
           onFocusConsumed={onFocusConsumed}
+          autoOpenHeadline={autoOpen}
         />
       </div>
     </div>

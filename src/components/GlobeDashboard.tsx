@@ -6619,6 +6619,7 @@ export function GlobeDashboard({
             onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
             focusMarketId={predictFocusId}
             onFocusConsumed={() => setPredictFocusId(null)}
+            autoOpen={!landingCurtainActive}
           />
         }
         belowNav={

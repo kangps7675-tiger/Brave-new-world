@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { useDialog } from "@/hooks/useDialog";
 import { setLandingCurtainActive } from "@/lib/landingCurtainState";
+import { z } from "@/lib/uiStack";
 import { readLangChoiceDone } from "@/components/globe/formatters";
 import { loadLayerPrefs } from "@/lib/layerPrefs";
 import { landingCopy } from "@/components/landing/landingCopy";
@@ -271,7 +272,8 @@ export function LandingCurtain({
         style={{
           position: "fixed",
           inset: 0,
-          zIndex: 700,
+          // 양피지·전체화면 창(immersive 700)이 막 위로 뜨지 않게 한 칸 위, 진입 게이트(800) 아래
+          zIndex: z("gate") - 2,
           overflowX: "hidden",
           overflowY: lifting ? "hidden" : "auto",
           pointerEvents: lifting ? "none" : "auto",
@@ -313,7 +315,7 @@ export function LandingCurtain({
             top: "-3%",
             width: "106%",
             height: "106%",
-            zIndex: 701,
+            zIndex: z("gate") - 1,
             pointerEvents: "none",
             filter: "blur(18px)",
           }}
