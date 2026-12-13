@@ -25,6 +25,7 @@ import {
   type PeriodicBriefing,
 } from "@/lib/news/periodicBriefing";
 import { utcRankDate, type WorldTensionSnapshot } from "@/lib/dailyRanks";
+import { isLandingEntryFresh, chooseLampSurface } from "@/lib/landingCurtainEntry";
 import {
   getWorldTensionEntry,
   refreshWorldTension,
@@ -404,7 +405,18 @@ export function useDailyLampPipeline({
         lampModeSwitchPendingRef.current = false;
       }
       markLampAutoOpenedThisSession(viewerMode);
-      if (lampWasFolded) {
+      /**
+       * 랜딩 막을 막 걷힌 창(입장 직후)에는 전체 화면 양피지로 덮지 않고 접힌 탭으로만 낸다.
+       * 순서는 그대로다 — 막이 걷힌 뒤에야 점화한다. 다만 걷힌 직후에 화면을 또 덮으면
+       * "눌러서 들어갔는데 소개가 다시 덮인다"로 읽힌다(2026-12-13). 등불은 왼쪽 탭에 남아
+       * 한 번 누르면 그대로 펼쳐지므로 기능은 잃지 않는다.
+       */
+      const surface = chooseLampSurface({
+        forceModeSwitch: forceModeSwitchLamp,
+        lampWasFolded,
+        entryJustHappened: isLandingEntryFresh(),
+      });
+      if (surface === "folded") {
         setFoldedPeriodicBriefing(content);
       } else {
         setPeriodicBriefing(content);
