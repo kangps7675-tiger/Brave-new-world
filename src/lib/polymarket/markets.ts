@@ -1,4 +1,5 @@
 import type { NewsTheater } from "@/lib/news/types";
+import { seedSparkPoints } from "@/lib/polymarket/liveBatch";
 import { classifyTopic, isEvidenceMatch, resolveMarketKeywords } from "@/lib/polymarket/keywords";
 import type {
   PolymarketListPayload,
@@ -30,6 +31,9 @@ export type GammaMarket = {
   active?: boolean;
   acceptingOrders?: boolean;
   oneDayPriceChange?: number | null;
+  oneHourPriceChange?: number | null;
+  oneWeekPriceChange?: number | null;
+  oneMonthPriceChange?: number | null;
   volume24hr?: number | null;
   volumeNum?: number | null;
   liquidityNum?: number | null;
@@ -237,6 +241,14 @@ export function buildMarketList(options: {
         ? { news: evidence.news, official: evidence.official, total: evidence.news + evidence.official }
         : null,
       resolution: cleanText(picked.market.description, 320),
+      // 미니 그래프 기준선 — 1주·1일·1시간 변동에서 가격을 거꾸로 되짚는다.
+      // 변동 값이 없으면 지금 확률 한 점만 가고, 화면이 실시간 값을 뒤에 잇는다.
+      spark: seedSparkPoints({
+        price,
+        oneHourChange: num(picked.market.oneHourPriceChange),
+        oneDayChange: num(picked.market.oneDayPriceChange),
+        oneWeekChange: num(picked.market.oneWeekPriceChange),
+      }),
     });
   }
 

@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
+import { usePolymarketMarketsFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
 import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { pickHeadlineMarket } from "@/lib/polymarket/markets";
-import type { PolymarketListPayload } from "@/lib/polymarket/types";
+import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 
 /**
  * 상단 nav 의 Polymarket 칩 — 늘 보이는 대표 마켓 확률·24시간 변동.
@@ -14,6 +14,9 @@ import type { PolymarketListPayload } from "@/lib/polymarket/types";
  * 누르면 종이 팝오버가 내려오고, 그 안에 20개 목록(미니 그래프 포함)이 있다.
  * 마켓 한 줄을 누르면 보고서 창이 열린다. 첫 진입 자동 열기도 이 칸이 맡는다
  * (팝오버가 닫혀 있어도 패널이 살아 있어야 자동 열기가 걸린다).
+ *
+ * 목록과 실시간 값은 이 칸이 한 번만 받아 칩과 팝오버에 같이 내려 준다. 전에는 둘이
+ * 각자 받아서 칩의 25.4%와 목록 첫 줄의 28%가 서로 다른 순간의 값이었다.
  */
 export function PolymarketNavChip({
   lang,
@@ -31,30 +34,10 @@ export function PolymarketNavChip({
 }) {
   const en = lang === "en";
   const [open, setOpen] = useState(false);
-  const [payload, setPayload] = useState<PolymarketListPayload | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** 보고서 창으로 크게 본 마켓 — 팝오버를 닫아도 이 토큰은 계속 받는다 */
+  const [focusTokenId, setFocusTokenId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const res = await fetch("/api/polymarket?limit=20");
-        const json = (await res.json()) as PolymarketListPayload;
-        if (!alive) return;
-        setPayload(json);
-        setFailed(!json.ok);
-      } catch {
-        if (alive) setFailed(true);
-      }
-    };
-    void load();
-    const timer = window.setInterval(() => void load(), 10 * 60_000);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-    };
-  }, []);
+  const feed = usePolymarketMarketsFeed({ active: open, focusTokenId });
 
   // 바깥을 누르거나 Escape면 접는다
   useEffect(() => {
@@ -73,12 +56,11 @@ export function PolymarketNavChip({
     };
   }, [open]);
 
-  const headline = useMemo(() => (payload ? pickHeadlineMarket(payload.markets) : null), [payload]);
+  const headline = feed.headline;
   const toggle = useCallback(() => setOpen((v) => !v), []);
 
   const change = headline?.change24h ?? null;
-  const changeText =
-    change == null ? "" : `${change > 0 ? "+" : ""}${(change * 100).toFixed(1).replace(/\.0$/, "")}%p`;
+  const changeText = change == null ? "" : formatChangePoints(change);
 
   return (
     <div className="relative" ref={wrapRef} data-polymarket-nav-chip>
@@ -98,10 +80,8 @@ export function PolymarketNavChip({
         <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: headline ? PM_OK : PM_RULE }} />
         <span className="font-semibold">{en ? "Polymarket" : "예측 시장"}</span>
         {headline ? (
-          <span className="font-mono text-micro tabular-nums">
-            {(headline.probability * 100).toFixed(1).replace(/\.0$/, "")}%
-          </span>
-        ) : failed ? (
+          <span className="font-mono text-micro tabular-nums">{formatProbabilityPercent(headline.probability)}</span>
+        ) : feed.listError ? (
           <span className="font-mono text-micro">—</span>
         ) : null}
         {changeText ? (
@@ -117,8 +97,8 @@ export function PolymarketNavChip({
       {headline ? (
         <span className="sr-only">
           {en
-            ? `Headline market: ${headline.question} at ${Math.round(headline.probability * 100)} percent`
-            : `대표 마켓: ${headline.question} ${Math.round(headline.probability * 100)}%`}
+            ? `Headline market: ${headline.question} at ${formatProbabilityPercent(headline.probability)}`
+            : `대표 마켓: ${headline.question} ${formatProbabilityPercent(headline.probability)}`}
         </span>
       ) : null}
 
@@ -135,11 +115,12 @@ export function PolymarketNavChip({
         <PolymarketPanel
           lang={lang}
           compact
+          feed={feed}
           onGoToLocation={onGoToLocation}
           focusMarketId={focusMarketId}
           onFocusConsumed={onFocusConsumed}
           autoOpenHeadline={autoOpen}
-          active={open}
+          onLiveFocusChange={setFocusTokenId}
         />
       </div>
     </div>

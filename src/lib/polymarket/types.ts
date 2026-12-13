@@ -52,6 +52,12 @@ export type PolymarketMarket = {
   evidence: { news: number; official: number; total: number } | null;
   /** 판정 조건 원문 (Polymarket description). 길면 잘라서 준다 */
   resolution: string | null;
+  /**
+   * 목록 한 줄의 미니 그래프 기준선 — Polymarket이 알려 준 1시간·1일·1주 변동에서
+   * 되짚은 확률 점(오래된 것 → 지금). 화면이 실시간 값을 이 뒤에 이어 붙인다.
+   * 변동 값을 하나도 못 받으면 지금 확률 한 점만 온다.
+   */
+  spark?: number[];
 };
 
 export type PolymarketListPayload = {
