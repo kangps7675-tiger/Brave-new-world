@@ -62,7 +62,7 @@ export function DossierFlashBrief({ en, item, verdict, why }: DossierFlashBriefP
         </p>
       </div>
 
-      <div className="flex flex-col gap-2 py-3.5 sm:flex-row sm:gap-6">
+      <div className="flex flex-col gap-2 py-4 sm:flex-row sm:gap-6">
         <p
           className="shrink-0 whitespace-pre-line font-mono text-micro uppercase leading-[1.5] tracking-[0.11em] sm:w-[5.25rem]"
           style={{ color: FAINT }}
@@ -74,7 +74,7 @@ export function DossierFlashBrief({ en, item, verdict, why }: DossierFlashBriefP
             {core}
           </p>
           {rest ? (
-            <p className="mt-2 max-w-[54rem] text-meta leading-[1.6]" style={{ color: BODY }}>
+            <p className="mt-2.5 max-w-[54rem] text-body leading-[1.7]" style={{ color: BODY }}>
               {rest.length > 220 ? `${rest.slice(0, 219).trim()}…` : rest}
             </p>
           ) : null}
@@ -105,7 +105,7 @@ export function DossierFlashBrief({ en, item, verdict, why }: DossierFlashBriefP
         ) : null}
       </div>
 
-      <p className="mt-2 max-w-[54rem] text-micro leading-relaxed" style={{ color: FAINT }} data-flash-depth-why>
+      <p className="mt-2 max-w-[54rem] text-meta leading-[1.6]" style={{ color: FAINT }} data-flash-depth-why>
         {why[lang]}
       </p>
     </section>

@@ -432,13 +432,13 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                   <h1 className="mt-1.5 font-parchment text-[1.45rem] font-bold leading-[1.25]" style={{ color: INK }}>
                     {title}
                   </h1>
-                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro" style={{ color: MUTED }}>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta" style={{ color: MUTED }}>
                     {built.sheet.meta.filter(Boolean).map((line) => (
                       <span key={line}>{line}</span>
                     ))}
                   </p>
                   {verdictTone ? (
-                    <p className="mt-2 flex flex-wrap items-baseline gap-2 text-micro font-semibold" style={{ color: TONE_COLOR[verdictTone] }}>
+                    <p className="mt-2 flex flex-wrap items-baseline gap-2 text-meta font-semibold" style={{ color: TONE_COLOR[verdictTone] }}>
                       <span aria-hidden>■</span>
                       <span>{TONE_LABEL[verdictTone]?.[en ? "en" : "ko"] ?? built.sheet.verdict?.label}</span>
                       <span className="font-normal" style={{ color: MUTED }}>
@@ -449,7 +449,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                 </>
               ) : null}
               {body ? (
-                <p className="mt-2 border-l-2 pl-3 font-parchment text-[0.98rem] leading-relaxed" style={{ borderColor: "#C8B995", color: INK }}>
+                <p className="mt-2.5 border-l-2 pl-3 font-parchment text-[1.02rem] leading-[1.75]" style={{ borderColor: "#C8B995", color: INK }}>
                   {body.thesis}
                 </p>
               ) : null}
@@ -460,7 +460,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
             ) : null}
 
             {/* 안내 상자 — 무엇을 자동으로 썼고 무엇을 확인했는지 */}
-            <div className="mt-4 border-y px-3 py-2 text-micro leading-relaxed" style={{ borderColor: RULE, background: PAPER_HEAD, color: MUTED }}>
+            <div className="mt-4 border-y px-3 py-2.5 text-meta leading-[1.65]" style={{ borderColor: RULE, background: PAPER_HEAD, color: MUTED }}>
               {en ? (
                 <>
                   {aiWritten
@@ -572,7 +572,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                           <p className="text-micro font-semibold" style={{ color: INK }}>
                             {en ? "Signals to check next" : "앞으로 확인할 신호"}
                           </p>
-                          <ol className="mt-1 list-decimal space-y-1 pl-4 text-meta leading-relaxed" style={{ color: BODY }}>
+                          <ol className="mt-1.5 list-decimal space-y-1.5 pl-4 text-body leading-[1.7]" style={{ color: BODY }}>
                             {body.watch.map((row, i) => (
                               <li key={`w-${i}`}>{row}</li>
                             ))}
@@ -590,7 +590,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
               {body ? (
                 <ul className="mt-1 space-y-1.5">
                   {body.limits.map((row, i) => (
-                    <li key={`l-${i}`} className="flex gap-2 text-meta leading-relaxed" style={{ color: BODY }}>
+                    <li key={`l-${i}`} className="flex gap-2 text-body leading-[1.7]" style={{ color: BODY }}>
                       <span aria-hidden style={{ color: ACCENT }}>
                         ·
                       </span>
@@ -607,7 +607,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
             <section id="deep-sec-sources" className="mt-6 scroll-mt-4 border-t pt-3" style={{ borderColor: RULE }}>
               <SectionHead label={en ? "Sources" : "출처"} />
               {shownSources.length === 0 ? (
-                <p className="mt-1 text-micro" style={{ color: MUTED }}>
+                <p className="mt-1.5 text-meta" style={{ color: MUTED }}>
                   {en ? "No source was tied to this matter." : "이 사안에 붙은 근거가 없습니다."}
                 </p>
               ) : (
@@ -621,7 +621,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
 
             {issueReport ? <IssueArchive en={en} report={issueReport.report} /> : null}
 
-            <p className="mt-5 border-t pt-2 text-micro leading-relaxed" style={{ borderColor: RULE, color: FAINT }}>
+            <p className="mt-5 border-t pt-2.5 text-meta leading-[1.6]" style={{ borderColor: RULE, color: FAINT }}>
               {en
                 ? `${BRAND_NAME.en} · links and excerpts published by their outlets, plus verified quotations.`
                 : `${BRAND_NAME.ko} · 발행처가 공개한 링크·발췌와 확인된 인용문만 실었습니다.`}
@@ -929,7 +929,7 @@ function SourceRow({ source, en, pdfDoc }: { source: WebBriefSource; en: boolean
   const [openPdf, setOpenPdf] = useState(false);
   const pdf = pdfDoc?.pdfDoc?.fileAvailable ? pdfDoc.pdfDoc : null;
   return (
-    <li id={`deep-src-${source.n}`} className="scroll-mt-4 text-micro leading-relaxed" style={{ color: BODY }}>
+    <li id={`deep-src-${source.n}`} className="scroll-mt-4 text-meta leading-[1.65]" style={{ color: BODY }}>
       <span className="font-mono font-semibold" style={{ color: ACCENT }}>
         [{source.n}]
       </span>{" "}
@@ -951,11 +951,11 @@ function SourceRow({ source, en, pdfDoc }: { source: WebBriefSource; en: boolean
         <span style={{ color: FAINT }}>{en ? "no original link" : "원문 없음"}</span>
       )}
       {source.quote ? (
-        <span className="mt-0.5 block border-l-2 pl-2 font-parchment" style={{ borderColor: "#C8B995", color: MUTED }}>
+        <span className="mt-1 block border-l-2 pl-2.5 font-parchment text-caption leading-[1.65]" style={{ borderColor: "#C8B995", color: MUTED }}>
           “{source.quote}”
         </span>
       ) : source.summary ? (
-        <span className="mt-0.5 block border-l-2 pl-2 font-parchment" style={{ borderColor: "#C8B995", color: MUTED }}>
+        <span className="mt-1 block border-l-2 pl-2.5 font-parchment text-caption leading-[1.65]" style={{ borderColor: "#C8B995", color: MUTED }}>
           {en ? "Original summary: " : "원문 요약: "}
           {source.summary}
         </span>

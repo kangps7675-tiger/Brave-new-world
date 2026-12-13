@@ -19,15 +19,25 @@ export function ExitLinks({
   lang,
   linkClassName,
   exitLinkClassName,
+  omitKorea = false,
 }: {
   screen: NavExitScreen;
   lang: LabelLanguage;
   linkClassName: string;
   exitLinkClassName?: string;
+  /**
+   * 한국 시사점(`/korea`) 링크를 빼고 그린다.
+   * 영어 화면(`?lang=en`)의 지구본 상단 바는 한국어 서비스로 가는 문을 늘 펼쳐 두지 않고,
+   * 같은 문을 「메뉴」 안으로 옮겨 시선을 속보·검색에 남긴다(2026-12-13).
+   */
+  omitKorea?: boolean;
 }) {
+  const links = NAV_EXIT_LINKS[screen].filter(
+    (link) => !(omitKorea && link.target === "korea"),
+  );
   return (
     <>
-      {NAV_EXIT_LINKS[screen].map((link) => {
+      {links.map((link) => {
         const isExit = link.kind === "exit";
         return (
           <Link
