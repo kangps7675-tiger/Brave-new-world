@@ -86,7 +86,12 @@ async function completeSourcesGateIfVisible(page: Page) {
 }
 
 /** 입장 게이트·부트 스플래시 통과 — 레이어 패널 등 클릭 가능 상태까지 */
-async function enterGlobe(page: Page, domain: "conflict" | "economy" = "conflict") {
+async function enterGlobe(
+  page: Page,
+  domain: "conflict" | "economy" = "conflict",
+  /** landing: "off" — 첫 방문 랜딩 막 없이 바로 지구본으로(다른 화면에서 「지구본으로 나가기」로 돌아온 길) */
+  options: { landing?: "off" } = {},
+) {
   await stubNoisyApis(page);
 
   // 재방문·언어·도메인 확정 — lang/domain 게이트와 첫 방문 투어를 건너뜀
@@ -129,7 +134,7 @@ async function enterGlobe(page: Page, domain: "conflict" | "economy" = "conflict
     [domain],
   );
 
-  await page.goto("/");
+  await page.goto(options.landing === "off" ? "/?landing=0" : "/");
 
   // WebGL 미지원이면 P0-1 안내 화면이 뜬다.
   // Chromium/WebKit 스모크는 실패. Firefox는 CI·헤드리스에서 WebGL2가 없는
@@ -379,23 +384,18 @@ test.describe("스모크", () => {
    * 여기서는 **도크의 오른쪽 끝(x)이 변하지 않는지**와 **수신함과 세로로 겹치지 않는지**만 본다.
    */
   test("④ 오른쪽 한 줄 — 수신함을 열고 닫아도 도크는 제자리다", async ({ page }) => {
-    await enterGlobe(page);
+    /**
+     * 랜딩 막 없이 들어온다(`?landing=0`) — /leadership·/korea에서 「지구본으로 나가기」로 돌아온 길과 같다.
+     * 속보 수신함은 부팅 로딩 화면이 걷히기 전에는 서지 않으므로(lib/deskInboxVisibility), 막이 덮인
+     * 첫 방문 대신 이 길로 들어와야 수신함을 볼 수 있다.
+     */
+    await enterGlobe(page, "conflict", { landing: "off" });
     await waitForInteractiveChrome(page);
 
     const desk = page.locator("[data-live-flash-desk]");
     const dock = page.locator("[data-right-dock]");
-
-    /**
-     * 첫 방문은 랜딩 막(LandingCurtain)이 지구본을 덮고 시작한다 — 속보 수신함은 막이 걷히기 전에는
-     * 일부러 서지 않는다(lib/deskInboxVisibility). 사용자가 하는 그대로 「지구본 열기」를 눌러 걷는다.
-     * (다른 스모크는 막 뒤에서도 동작하는 요소만 만지므로 이 클릭이 없어도 통과한다)
-     */
-    const enterButton = page.getByRole("button", { name: /Open the globe|지구본 열기/i }).first();
-    if (await enterButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      await enterButton.evaluate((el) => (el as HTMLButtonElement).click());
-    }
-
-    await expect(desk).toBeVisible({ timeout: 45_000 });
+    // 헤드리스 CI는 지구본 첫 프레임이 늦어 로딩이 45초 상한에서 풀린다 — 그때까지 기다린다
+    await expect(desk).toBeVisible({ timeout: 90_000 });
     await expect(dock).toBeVisible({ timeout: 30_000 });
 
     const viewport = page.viewportSize();

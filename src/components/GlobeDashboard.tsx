@@ -622,6 +622,7 @@ export function GlobeDashboard({
   onBootProgress,
   onBootReady,
   introCurtainActive = false,
+  bootOverlayUp = false,
 }: GlobeDashboardProps) {
   const globeRef = useRef<MapGlobeMethods>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -2638,15 +2639,15 @@ export function GlobeDashboard({
 
   /**
    * 속보 수신함을 언제 세우고 어디에 앉히는가 — 판단은 lib/deskInboxVisibility에 모아 두었다.
-   *  - 로딩(부팅 막·자료 받는 중)이 끝나기 전에는 세우지 않는다. 수신함은 게이트보다 위(z 900)라
+   *  - 부팅 로딩 화면이 걷히기 전에는 세우지 않는다. 수신함은 게이트보다 위(z 900)라
    *    로딩 화면(z 700)을 덮는다 — /leadership·/korea에서 돌아올 때 검은 화면 위에 속보가 먼저 떴다.
+   *    근거는 "로딩 화면이 덮고 있는가"(bootOverlayUp) 하나다 — globeReady·isLoading은 엔진이 늦게
+   *    뜨는 환경에서 영영 안 풀려 수신함이 아예 안 나왔다(2026-12-14).
    *  - 데스크톱에서 수신함만 열렸을 때는 오른쪽 한 줄 위쪽, 도크는 그 아래.
    */
   const deskChromeState: DeskInboxChromeState = {
     isPhoneUi,
-    globeReady,
-    isLoading,
-    introCurtainActive,
+    bootOverlayUp,
     landingCurtainActive,
     deskInboxOpen,
     deskOpenId,

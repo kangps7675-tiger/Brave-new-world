@@ -10,9 +10,7 @@ import {
 /** 데스크톱, 로딩 끝, 수신함 열림 — 기본 상태 */
 const base: DeskInboxChromeState = {
   isPhoneUi: false,
-  globeReady: true,
-  isLoading: false,
-  introCurtainActive: false,
+  bootOverlayUp: false,
   landingCurtainActive: false,
   deskInboxOpen: true,
   deskOpenId: null,
@@ -21,34 +19,29 @@ const base: DeskInboxChromeState = {
 const state = (patch: Partial<DeskInboxChromeState>): DeskInboxChromeState => ({ ...base, ...patch });
 
 describe("bootChromeReady — 로딩이 끝나야 창을 세운다", () => {
-  it("자료를 받는 중이면 아직 아니다", () => {
-    expect(bootChromeReady(state({ isLoading: true }))).toBe(false);
+  it("부팅 로딩 화면이 덮고 있으면 아직 아니다 (/leadership·/korea에서 돌아올 때)", () => {
+    expect(bootChromeReady(state({ bootOverlayUp: true }))).toBe(false);
   });
 
-  it("지구본이 첫 프레임을 그리기 전이면 아직 아니다 (/leadership·/korea에서 돌아올 때)", () => {
-    expect(bootChromeReady(state({ globeReady: false }))).toBe(false);
-  });
-
-  it("부팅 막·랜딩 막이 떠 있으면 아직 아니다", () => {
-    expect(bootChromeReady(state({ introCurtainActive: true }))).toBe(false);
+  it("랜딩 막이 떠 있으면 아직 아니다", () => {
     expect(bootChromeReady(state({ landingCurtainActive: true }))).toBe(false);
   });
 
-  it("폰은 지구본을 그리지 않으므로 로딩이 끝나면 준비된 것이다", () => {
-    expect(bootChromeReady(state({ isPhoneUi: true, globeReady: false }))).toBe(true);
-    expect(bootChromeReady(state({ isPhoneUi: true, isLoading: true }))).toBe(false);
+  it("폰도 같은 기준이다 — 로딩이 끝나면 준비", () => {
+    expect(bootChromeReady(state({ isPhoneUi: true }))).toBe(true);
+    expect(bootChromeReady(state({ isPhoneUi: true, bootOverlayUp: true }))).toBe(false);
   });
 
-  it("데스크톱은 지구본이 뜨고 자료를 다 받아야 끝난다", () => {
+  it("로딩 화면이 걷히면 끝난다 — 지구본 첫 프레임·자료 로딩 상태는 근거로 쓰지 않는다", () => {
+    // 엔진이 늦게 뜨는 환경(헤드리스 CI·저사양)에서 globeReady/isLoading은 영영 안 풀릴 수 있다.
+    // 화면을 덮고 있는 것이 없으면 창을 세운다 — 그 밖의 조건을 여기서 보지 않는다.
     expect(bootChromeReady(base)).toBe(true);
   });
 });
 
 describe("showDeskInbox — 로딩 화면 위로 속보가 새어 나오지 않게", () => {
   it("로딩 중에는 수신함을 그리지 않는다", () => {
-    expect(showDeskInbox(state({ isLoading: true }))).toBe(false);
-    expect(showDeskInbox(state({ globeReady: false }))).toBe(false);
-    expect(showDeskInbox(state({ introCurtainActive: true }))).toBe(false);
+    expect(showDeskInbox(state({ bootOverlayUp: true }))).toBe(false);
     expect(showDeskInbox(state({ landingCurtainActive: true }))).toBe(false);
   });
 
@@ -57,7 +50,7 @@ describe("showDeskInbox — 로딩 화면 위로 속보가 새어 나오지 않�
   });
 
   it("사건 파일을 고른 상태에서도 로딩 중에는 그리지 않고, 끝나면 사건 파일을 그린다", () => {
-    expect(showDeskInbox(state({ deskOpenId: "evt-1", isLoading: true }))).toBe(false);
+    expect(showDeskInbox(state({ deskOpenId: "evt-1", bootOverlayUp: true }))).toBe(false);
     expect(showDeskInbox(state({ deskOpenId: "evt-1", deskInboxOpen: false }))).toBe(true);
   });
 
@@ -80,8 +73,8 @@ describe("showDeskInboxToggle — 닫아 둔 수신함을 다시 여는 단추",
   });
 
   it("로딩 중에는 단추도 그리지 않는다", () => {
-    expect(showDeskInboxToggle(state({ deskInboxOpen: false, isLoading: true }))).toBe(false);
-    expect(showDeskInboxToggle(state({ deskInboxOpen: false, globeReady: false }))).toBe(false);
+    expect(showDeskInboxToggle(state({ deskInboxOpen: false, bootOverlayUp: true }))).toBe(false);
+    expect(showDeskInboxToggle(state({ deskInboxOpen: false, landingCurtainActive: true }))).toBe(false);
   });
 });
 
@@ -103,7 +96,7 @@ describe("stackInboxOverDock — 수신함만 열렸을 때 도크를 아래로 
   });
 
   it("로딩 중에는 나누지 않는다 — 수신함이 없는데 도크만 내려가 있으면 안 된다", () => {
-    expect(stackInboxOverDock(state({ globeReady: false }))).toBe(false);
-    expect(stackInboxOverDock(state({ isLoading: true }))).toBe(false);
+    expect(stackInboxOverDock(state({ bootOverlayUp: true }))).toBe(false);
+    expect(stackInboxOverDock(state({ landingCurtainActive: true }))).toBe(false);
   });
 });
