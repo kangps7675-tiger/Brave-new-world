@@ -22,6 +22,8 @@
  * 이 파일은 순수 함수만 둔다(React·네트워크·Next 의존 없음).
  */
 
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
+
 /* ── 타입 ─────────────────────────────────────────────────────── */
 
 export type EscalationKind = "conventional" | "nuclear";
@@ -337,6 +339,8 @@ type TierRead = { tier: EscalationTier; matched: string };
 
 function readTier(text: string): TierRead | null {
   if (!text) return null;
+  // 스포츠·연예 기사의 clash·strike는 현장의 무력 사용이 아니다. 계단을 올리지 않는다.
+  if (isSportsOrEntertainmentText(text)) return null;
   const wordsOnly = WORDS_ONLY.exec(text)?.[0]?.trim() ?? null;
   const acted = ACTUAL_ACT.test(text) || WEAPON_EVENT.test(text);
   if (wordsOnly && !acted) return { tier: "diplomatic", matched: wordsOnly };

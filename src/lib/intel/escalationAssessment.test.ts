@@ -464,3 +464,23 @@ describe("우크라이나어 공습 경보 — 외교·수사로 떨어지지 �
     expect(assess("우크라이나, 동맹과 드론 지원 논의").tier).toBe("diplomatic");
   });
 });
+
+/* ── 스포츠·연예 기사의 clash는 교전이 아니다 (2026-12-13 크리켓 사례) ── */
+
+describe("스포츠·연예 — 계단을 올리지 않는다", () => {
+  const CRICKET =
+    "IND vs SL: Virat Kohli's 53rd ODI ton lights up India-Sri Lanka clash";
+
+  it("크리켓 기사의 clash는 국지 교전이 아니다", () => {
+    const a = assess(CRICKET);
+    expect(a.tier).not.toBe("local");
+    expect(a.label.en).not.toBe("Local engagement");
+    expect(a.basis.en).not.toContain("clash");
+  });
+
+  it("같은 clash라도 실제 국경 교전이면 국지 교전이다", () => {
+    const a = assess("Clashes erupt along India-Pakistan border, two soldiers killed");
+    expect(a.tier).toBe("local");
+    expect(a.label.en).toBe("Local engagement");
+  });
+});

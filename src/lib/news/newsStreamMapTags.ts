@@ -8,6 +8,7 @@
 import type { NewsStreamItem, NewsTheater } from "@/lib/news/types";
 import type { NeonRippleAccent } from "@/lib/neonRippleIncidentMarker";
 import { resolveImpactPlace } from "@/lib/telegramPlaceMatch";
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 
 export type NewsMapTagKind = "war" | "tension" | "diplomatic" | "market";
 export type NewsMapViewerMode = "conflict" | "economy";
@@ -186,6 +187,8 @@ export function buildNewsStreamMapTags(
 
   for (const item of pool) {
     const text = `${item.title} ${item.summary ?? ""} ${item.category ?? ""}`;
+    // 스포츠·연예 기사의 clash·strike를 전쟁 태그로 찍지 않는다
+    if (isSportsOrEntertainmentText(text)) continue;
     const kind = classifyNewsKind(text, item.feedTopic);
     if (!allowsKind(mode, kind)) continue;
     const accent = accentForKind(kind);
