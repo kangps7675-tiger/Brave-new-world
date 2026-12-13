@@ -51,7 +51,7 @@ describe("layerHoverExplain", () => {
       "maritime-routes",
       "ko",
     );
-    expect(card.body).toBeTruthy();
+    expect("body" in card ? card.body : undefined).toBeTruthy();
     expect(explainLayer("allied-blocs", "ko")).toMatch(/NATO/);
   });
 });
