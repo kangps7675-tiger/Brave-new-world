@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
 import {
+  EMPTY_AUTO_ALERT_BASELINE,
+  resolveAutoAlertKeys,
+  type AutoAlertBaseline,
+} from "@/lib/autoAlertBaseline";
+import {
   buildExerciseBriefingContent,
   type ExerciseBriefingContent,
 } from "@/components/ExerciseBriefingParchment";
@@ -40,7 +45,7 @@ export function useExerciseAlertAuto({
   layerPrefsLiveRef,
 }: UseExerciseAlertAutoOptions) {
   const [exerciseOffer, setExerciseOffer] = useState<ExerciseOffer | null>(null);
-  const seenRef = useRef<Set<string> | null>(null);
+  const baselineRef = useRef<AutoAlertBaseline>(EMPTY_AUTO_ALERT_BASELINE);
   const busyRef = useRef(false);
   const seqRef = useRef(0);
   const autoEnabledRef = useRef(false);
@@ -95,22 +100,19 @@ export function useExerciseAlertAuto({
     if (paused) return;
     const active = exercises.filter((e) => e.active);
     const keys = active.map((e) => e.id);
+    const blocked = Boolean(briefingBlocked || busyRef.current || exerciseBriefing);
 
-    if (seenRef.current == null) {
-      seenRef.current = new Set(keys);
-      return;
-    }
+    /**
+     * 첫 스냅샷 · 레이어 OFF→ON 직후(0건→N건) · 방금 체크박스를 만진 직후는
+     * 전부 기준선만 채운다. 체크 한 번에 전보 양피지가 튀어나오면 안 된다(2026-12-13).
+     */
+    const resolved = resolveAutoAlertKeys(baselineRef.current, keys, { commit: !blocked });
+    baselineRef.current = { seen: resolved.seen, count: resolved.count };
+    if (resolved.seeded || blocked || resolved.fresh.length === 0) return;
 
-    if (briefingBlocked || busyRef.current || exerciseBriefing) return;
-
-    for (const ex of active) {
-      if (seenRef.current.has(ex.id)) continue;
-      seenRef.current.add(ex.id);
-      if (exerciseFlyTarget(ex)) {
-        engage(ex);
-        break;
-      }
-    }
+    // 여러 건이 한꺼번에 새로 들어와도 양피지는 한 장만 — 나머지는 기준선에 넣는다.
+    const next = active.find((ex) => resolved.fresh.includes(ex.id) && exerciseFlyTarget(ex));
+    if (next) engage(next);
   }, [briefingBlocked, engage, exerciseBriefing, exercises, paused]);
 
   useEffect(() => {

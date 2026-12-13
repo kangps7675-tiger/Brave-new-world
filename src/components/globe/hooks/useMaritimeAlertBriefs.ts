@@ -19,6 +19,11 @@ import {
   type UkmtoIncidentPoint,
 } from "@/lib/ukmtoHatch";
 import type { NavareaFeaturePoint } from "@/lib/navareaHatch";
+import {
+  EMPTY_AUTO_ALERT_BASELINE,
+  resolveAutoAlertKeys,
+  type AutoAlertBaseline,
+} from "@/lib/autoAlertBaseline";
 
 type FlyToFn = (
   lat: number,
@@ -82,7 +87,7 @@ export function useMaritimeAlertBriefs({
   const [maritimeOffer, setMaritimeOffer] = useState<MaritimeAlertOffer | null>(null);
   const maritimeOfferPayloadRef = useRef<MaritimeOfferPayload | null>(null);
   const maritimeOfferBusyRef = useRef(false);
-  const seenMaritimeAlertKeysRef = useRef<Set<string> | null>(null);
+  const seenMaritimeAlertKeysRef = useRef<AutoAlertBaseline>(EMPTY_AUTO_ALERT_BASELINE);
 
   /** UKMTO 빗금 클릭 — fly → 전보음 양피지 */
   const openUkmtoBrief = useCallback(
@@ -184,11 +189,14 @@ export function useMaritimeAlertBriefs({
     };
   }, []);
 
-  /** 신규 안보 직결 경보 → 동의 창(맵) 또는 위성 신속속보 양피지. 첫 스냅샷은 seen만 채움 */
+  /**
+   * 신규 안보 직결 경보 → 동의 창(맵) 또는 위성 신속속보 양피지.
+   * 첫 스냅샷·레이어 OFF→ON 직후·방금 체크박스를 만진 직후는 기준선만 채운다.
+   * UKMTO·NAVAREA는 레이어가 꺼져 있으면 폴링을 멈추므로, 체크박스를 켜면 첫 스냅샷
+   * 전체가 '새 경보'로 보였다 — 체크 한 번에 경보 창이 튀어나오던 원인(2026-12-13).
+   */
   useEffect(() => {
     if (paused) return;
-    if (ukmtoBriefing || navareaBriefing || maritimeOffer) return;
-    if (maritimeOfferBusyRef.current) return;
 
     const lang = labelLanguage === "en" ? "en" : "ko";
     type Candidate = {
@@ -255,13 +263,16 @@ export function useMaritimeAlertBriefs({
     }
 
     const keys = candidates.map((c) => c.key);
-    if (seenMaritimeAlertKeysRef.current === null) {
-      seenMaritimeAlertKeysRef.current = new Set(keys);
-      return;
-    }
-    const seen = seenMaritimeAlertKeysRef.current;
-    const fresh = candidates.find((c) => !seen.has(c.key));
-    for (const k of keys) seen.add(k);
+    const busy = Boolean(
+      ukmtoBriefing || navareaBriefing || maritimeOffer || maritimeOfferBusyRef.current,
+    );
+    const resolved = resolveAutoAlertKeys(seenMaritimeAlertKeysRef.current, keys, {
+      commit: !busy,
+    });
+    seenMaritimeAlertKeysRef.current = { seen: resolved.seen, count: resolved.count };
+    if (resolved.seeded || busy || resolved.fresh.length === 0) return;
+
+    const fresh = candidates.find((c) => resolved.fresh.includes(c.key));
     if (!fresh) return;
 
     maritimeOfferBusyRef.current = true;

@@ -16,6 +16,7 @@ import type { BreakingFlashBriefing } from "@/lib/news/breakingFlash";
 import type { PeriodicBriefing } from "@/lib/news/periodicBriefing";
 import type { TheaterSitrepRegionId } from "@/lib/theaterReport/types";
 import { AUTO_ENTRY_UX_ALERTS } from "@/lib/entryUxAlerts";
+import { userLayerToggleCount } from "@/lib/autoAlertBaseline";
 import { shouldOfferUxGuideBrief, markUxGuideBriefDone, buildUxGuideBriefContent, type UxGuideBriefContent } from "@/lib/uxGuideBrief";
 import type { ViewerMode } from "@/lib/viewPackages";
 
@@ -165,18 +166,33 @@ export function useAlertAndAutoOfferEffects(opts: UseAlertAndAutoOfferEffectsOpt
    * 처음 연 패널을 닫은 뒤에 뜬다(패널과 양피지가 한꺼번에 떠서 서로 가리던 문제).
    */
   const layerPanelOpenedRef = useRef(false);
+  /** 패널을 연 순간의 「레이어 조작 횟수」 — 열어 둔 동안 체크를 만졌는지 비교한다 */
+  const layerPanelToggleCountRef = useRef<number | null>(null);
 
   /**
    * 레이어 패널을 처음 열었다 닫은 뒤 — 「뭐가 뭔지」 양피지 1회.
    * 아마추어 성인용 · 등불/속보/공습 브리프와 배제.
+   *
+   * 단, 패널을 열어 둔 동안 체크박스를 직접 만졌다면 띄우지 않는다. 유저는 이미
+   * 레이어를 다루고 있고, 체크를 마치고 닫는 순간 안내 양피지가 또 튀어나오면
+   * 방금 한 조작이 팝업으로 되돌아온 것처럼 읽힌다(2026-12-13).
    */
   useEffect(() => {
     if (!AUTO_ENTRY_UX_ALERTS) return;
     if (showLeftPanel) {
+      if (!layerPanelOpenedRef.current) {
+        layerPanelToggleCountRef.current = userLayerToggleCount();
+      }
       layerPanelOpenedRef.current = true;
       return;
     }
     if (!layerPanelOpenedRef.current) return;
+
+    const countAtOpen = layerPanelToggleCountRef.current;
+    const toggledInPanel =
+      countAtOpen != null && userLayerToggleCount() > countAtOpen;
+    layerPanelToggleCountRef.current = null;
+    if (toggledInPanel) return;
     if (isLoading || loadError || !globeReady) return;
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceDone) return;

@@ -886,8 +886,13 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         <button
           type="button"
           aria-label={t("ariaClosePanel", labelLanguage)}
+          data-ui-dismiss
           className="absolute inset-0 z-[500] bg-[#0a1528]/40 backdrop-blur-[1px]"
-          onClick={onCloseLeftPanel}
+          onClick={(event) => {
+            // 백드롭 클릭이 지도로 흘러 더블클릭(0.12 줌인)으로 세어지지 않게
+            event.stopPropagation();
+            onCloseLeftPanel();
+          }}
         />
       ) : null}
 

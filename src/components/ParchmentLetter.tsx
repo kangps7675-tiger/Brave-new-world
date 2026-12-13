@@ -379,12 +379,17 @@ export function ParchmentLetter({
 
             <button
               type="button"
-              onClick={handleContinue}
+              onClick={(event) => {
+                // 닫기는 닫기만 — 닫힌 직후 클릭이 지도로 새서 0.12 줌인이 터지지 않게 한다
+                event.stopPropagation();
+                handleContinue();
+              }}
               disabled={phase !== "idle"}
               className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-sm border border-[#8b6914]/35 bg-[#efe0b8]/90 text-lg leading-none transition hover:bg-[#f7ecd0] disabled:opacity-50 ${
                 blackInk ? "text-black" : "text-[#3d2a18]"
               }`}
               aria-label={lang === "en" ? "Close" : "닫기"}
+              data-ui-dismiss
             >
               ×
             </button>

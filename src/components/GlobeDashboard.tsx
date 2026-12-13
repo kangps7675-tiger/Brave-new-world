@@ -293,6 +293,7 @@ import {
   type LayerPrefs,
 } from "@/lib/layerPrefs";
 import { LAYER_ITEM_PREF_KEYS } from "@/lib/layerItemPrefKeys";
+import { markUserLayerToggle } from "@/lib/autoAlertBaseline";
 import {
   applyNormalCapToLayerPrefs,
   applyUltraLiteToLayerPrefs,
@@ -566,6 +567,7 @@ import { useNewsInsightActions } from "@/components/globe/hooks/useNewsInsightAc
 import { useSessionOfferEffects } from "@/components/globe/hooks/useSessionOfferEffects";
 import { useModeSceneHandlers } from "@/components/globe/hooks/useModeSceneHandlers";
 import { useAlertAndAutoOfferEffects } from "@/components/globe/hooks/useAlertAndAutoOfferEffects";
+import { useDismissClickGuard } from "@/components/globe/hooks/useDismissClickGuard";
 import { useLayerPanelActions } from "@/components/globe/hooks/useLayerPanelActions";
 import { useStableGlobeLayers } from "@/components/globe/hooks/useStableGlobeLayers";
 import { useStrategicPathLayers } from "@/components/globe/hooks/useStrategicPathLayers";
@@ -1183,6 +1185,9 @@ export function GlobeDashboard({
     immediateUntilRef,
   } = useLayerPrefsController(deferLayerMapApplyRef, { ultraLiteRef });
 
+  /** 닫기(✕)·백드롭 클릭을 포인터가 눌리는 순간 기록 — 닫은 클릭이 지도 더블클릭(0.12 줌인)으로 새지 않게 */
+  useDismissClickGuard();
+
   /**
    * 오늘의 등불 / 주간 회고 / WTI / 일별 랭크 스크럽 — useDailyLampPipeline.
    * (layerPrefs.labelLanguage 이후, getSceneForShare·useSceneDeeplink 이전에 호출)
@@ -1455,6 +1460,8 @@ export function GlobeDashboard({
   const togglePref = useCallback(
     ((key, value) => {
       pinUserLayers();
+      // 자동 경보 훅이 이 변화를 '새 경보'로 오인하지 않게 조작 시각을 남긴다
+      markUserLayerToggle();
       return togglePrefRaw(key, value);
     }) as typeof togglePrefRaw,
     [pinUserLayers, togglePrefRaw],
@@ -1462,6 +1469,7 @@ export function GlobeDashboard({
   const toggleCategoryPrefs = useCallback(
     ((updates) => {
       pinUserLayers();
+      markUserLayerToggle();
       return toggleCategoryPrefsRaw(updates);
     }) as typeof toggleCategoryPrefsRaw,
     [pinUserLayers, toggleCategoryPrefsRaw],
@@ -1653,9 +1661,15 @@ export function GlobeDashboard({
     (patch: Partial<LayerPrefs>) => {
       pinUserLayers();
       panelDraftPatchRef.current = { ...panelDraftPatchRef.current, ...patch };
+      let toggledLayer = false;
       for (const [key, value] of Object.entries(patch)) {
-        if (typeof value === "boolean") trackLayerToggle(key, value);
+        if (typeof value === "boolean") {
+          trackLayerToggle(key, value);
+          toggledLayer = true;
+        }
       }
+      // 패널 체크도 '내가 레이어를 바꿨다' — 자동 경보가 이 변화를 신규 경보로 읽지 않게 한다
+      if (toggledLayer) markUserLayerToggle();
       // 지도에는 soft 배치로 즉시 반영. 상단 「설정」은 강제 flush·저장 확인용.
       patchLayerPrefsSoft(patch);
       setLayerPanelDirty(true);

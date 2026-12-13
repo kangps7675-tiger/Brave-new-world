@@ -13,6 +13,8 @@ import type { TerritorialDisputeEpisode } from "@/data/territorialDisputeEpisode
 import { LAYER_ITEM_PREF_KEYS } from "@/lib/layerItemPrefKeys";
 import { type LayerPrefs, DEFAULT_LAYER_PREFS, type LabelLanguage } from "@/lib/layerPrefs";
 import { applyUltraLiteToLayerPrefs } from "@/lib/ultraLiteMode";
+import { markUserLayerToggle } from "@/lib/autoAlertBaseline";
+import { markUiDismissed } from "@/lib/mapClickSuppression";
 
 export type UseLayerPanelActionsOptions = {
   showLeftPanel: boolean;
@@ -130,6 +132,8 @@ export function useLayerPanelActions(opts: UseLayerPanelActionsOptions) {
       deferLayerMapApplyRef.current = false;
       if (closePanel) {
         setShowLeftPanel(false);
+        // 패널을 닫은 클릭이 지도 더블클릭으로 새지 않게 (0.12 초근접 줌인 방지)
+        markUiDismissed();
       }
       const flush = () => {
         categorySnapshotRef.current = null;
@@ -196,6 +200,8 @@ export function useLayerPanelActions(opts: UseLayerPanelActionsOptions) {
     deferLayerMapApplyRef.current = false;
     applyLayerPrefs(next);
     setLayerPanelDirty(false);
+    // 「체크박스 초기화」도 내가 레이어를 바꾼 조작이다 — 자동 경보의 신규 경보로 보지 않는다
+    markUserLayerToggle();
 
     const base = categorySnapshotRef.current ?? frozenPanelCategories;
     if (base) {
