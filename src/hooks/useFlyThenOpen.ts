@@ -9,6 +9,7 @@ import {
   type FlyOpenCoordinates,
 } from "@/lib/flyThenOpen";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
+import { emitFlyWindSound } from "@/components/SoundEffectsBridge";
 
 /**
  * 「먼저 날아간 뒤 → 창이 촥」 시퀀스.
@@ -21,6 +22,9 @@ import { prefersReducedMotion } from "@/hooks/useReducedMotion";
  *  - 지도를 한 번 더 누르거나 ESC → 바로 연다(연기를 끝낸다)
  *  - 상한 타이머(FLY_OPEN.capMs)가 있어 착지 신호를 못 받아도 900ms 안에 연다
  *  - 같은 카드를 빠르게 두 번, 또는 다른 카드를 누르면 앞 시퀀스는 버린다
+ *
+ * 소리는 비행이 실제로 시작될 때 한 번(바람)이다. 창이 열리는 종이 소리는 창이 자기 몫으로
+ * 울린다(ParchmentDossier·ParchmentLetter). 즉시 열리는 경우에는 비행이 없으니 바람도 없다.
  *
  * 좌표가 없는 카드, 지구본이 없는 화면(폰 목록 등), 모션 줄이기 설정에서는 지금처럼 즉시 연다.
  */
@@ -151,6 +155,9 @@ export function useFlyThenOpen({ globeRef, globeReady, flyTo }: UseFlyThenOpenOp
       // 상한 타이머 — 착지 신호를 못 받아도 창은 뜬다
       const capTimer = window.setTimeout(() => settle(id, true), decision.openAfterMs);
       active.cleanups.push(() => window.clearTimeout(capTimer));
+
+      // ① 비행이 시작되는 순간 — 바람 한 번. 거리가 짧은 홉이나 연속 클릭은 스스로 걸러진다
+      emitFlyWindSound(decision.distanceKm);
 
       flyTo(decision.lat, decision.lng, decision.altitude, decision.durationMs, {
         pitch: decision.pitch,

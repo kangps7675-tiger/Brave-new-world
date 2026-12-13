@@ -91,7 +91,10 @@ import { GevTrackHud } from "@/components/globe/GevTrackHud";
 
 import { useGpsJamLayer } from "@/hooks/useGpsJamLayer";
 import { buildDailyTourScenes } from "@/lib/dailyTour";
-import { emitBreakingDispatchSound } from "@/components/SoundEffectsBridge";
+import { emitBreakingDispatchSound, emitParchmentCloseSound } from "@/components/SoundEffectsBridge";
+import { entryOrbitCamera } from "@/lib/entryOverview";
+import { GLOBE_RESET_VIEW, shouldOfferGlobeReset } from "@/lib/globeResetView";
+import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import {
   emitLayerClickSounds,
 } from "@/lib/infraClickSounds";
@@ -123,6 +126,7 @@ import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
+import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { DEEP_REPORT_OPEN_EVENT, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
 
@@ -2425,6 +2429,37 @@ export function GlobeDashboard({
   });
 
   /**
+   * 창을 닫은 뒤 「전체 지구본 보기」 — 카메라는 그 자리에 두고 돌아갈 길만 남긴다.
+   * 방금 본 지역의 마커·지형을 이어서 보려는 사람에게 지구 전체로 튕기는 건 읽던 자리를 빼앗는 일이다.
+   * 그래서 닫을 때는 아무것도 옮기지 않고, 줌인 상태에서 닫았을 때만 작은 단추를 띄운다.
+   * 지구 전체로 물러나거나 사건 파일을 다시 열면 단추는 사라진다.
+   */
+  const [globeResetOffer, setGlobeResetOffer] = useState(false);
+  const homeOrbit = useMemo(() => entryOrbitCamera(size), [size]);
+
+  useEffect(() => {
+    // 지구 전체까지 물러나면 권유는 끝 — 다시 들어와도 단추가 저절로 살아나지 않게 지운다
+    if (!shouldOfferGlobeReset(viewState.altitude, homeOrbit.altitude)) setGlobeResetOffer(false);
+  }, [homeOrbit.altitude, viewState.altitude]);
+
+  /** 사건 파일을 닫을 때 — 접는 소리 + (줌인 상태였으면) 전체 지구본 단추 */
+  const offerGlobeResetAfterClose = useCallback(() => {
+    emitParchmentCloseSound();
+    if (!isPhoneUi && shouldOfferGlobeReset(viewState.altitude, homeOrbit.altitude)) {
+      setGlobeResetOffer(true);
+    }
+  }, [homeOrbit.altitude, isPhoneUi, viewState.altitude]);
+
+  /** 전체 지구본으로 부드럽게 복귀 — 모션 줄이기 설정에서는 즉시 */
+  const resetGlobeView = useCallback(() => {
+    setGlobeResetOffer(false);
+    flyTo(homeOrbit.lat, homeOrbit.lng, homeOrbit.altitude, prefersReducedMotion() ? 0 : GLOBE_RESET_VIEW.flyMs, {
+      pitch: homeOrbit.pitch,
+      bearing: 0,
+    });
+  }, [flyTo, homeOrbit]);
+
+  /**
    * 주제 프리셋 칩 — 그 주제에 맞는 레이어만 한 번에 켜고 카메라를 옮긴다.
    * 체크박스 draft 를 거치지 않고 커밋 경로(confirmLayerPanelDraft)와 같은 상태 정리를 한다.
    */
@@ -2597,6 +2632,24 @@ export function GlobeDashboard({
     (frontParchmentIndex != null
       ? (frontNewsItems.filter((x) => x.liveua)[frontParchmentIndex]?.id ?? null)
       : null);
+
+  /**
+   * 「전체 지구본 보기」 단추를 띄울지 — 닫을 때 줌인 상태였다는 표시에 지금 상태를 겹쳐 본다.
+   * 사건 파일을 다시 열거나, 지구 전체로 물러나거나, 폰 화면이면 내려간다.
+   */
+  const anyCaseWindowOpen =
+    deskOpenId != null || strikeParchmentId != null || liveuaParchmentIndex != null;
+
+  // 창을 다시 열면 권유는 끝 — 닫기 전에 떠 있던 단추가 뒤에서 살아나지 않게 지운다
+  useEffect(() => {
+    if (anyCaseWindowOpen) setGlobeResetOffer(false);
+  }, [anyCaseWindowOpen]);
+
+  const showGlobeReset =
+    globeResetOffer &&
+    !isPhoneUi &&
+    !anyCaseWindowOpen &&
+    shouldOfferGlobeReset(viewState.altitude, homeOrbit.altitude);
 
   /**
    * 새 선박 피격(UKMTO·NGA·해역 안 선박 속보)이 올라오면 신속속보처럼 큰 양피지로 바로 띄운다.
@@ -7283,6 +7336,7 @@ export function GlobeDashboard({
                   onDismiss={() => {
                     const cur = strikeStackItems[idx];
                     if (cur) openEventCallout(calloutFromStackItem(cur, labelLanguage));
+                    offerGlobeResetAfterClose();
                     setStrikeParchmentId(null);
                   }}
                   onGoToLocation={(it) => {
@@ -7322,6 +7376,8 @@ export function GlobeDashboard({
             onSelect={selectDeskItem}
             // 사건 파일의 「목록으로」 — 사건 선택만 풀고 수신함은 남긴다
             onBackToInbox={() => {
+              // 창을 닫아도 카메라는 그 자리에 둔다 — 돌아갈 사람을 위해 종이 접는 소리만
+              offerGlobeResetAfterClose();
               setStackParchmentId(null);
               setFrontParchmentIndex(null);
               // 폰은 오른쪽 수신함이 아니라 하단 탭의 사건 칸으로 돌아간다
@@ -7348,6 +7404,11 @@ export function GlobeDashboard({
             front={liveuaControlGeoJson}
             onGoToLocation={goToLocationFromDossier}
           />
+        ) : null}
+
+        {/* 창을 닫았을 때 줌인 상태였으면 — 지구 전체로 돌아가는 작은 단추 */}
+        {showGlobeReset ? (
+          <GlobeResetPill en={labelLanguage === "en"} onReset={resetGlobeView} />
         ) : null}
 
         {/* 웹 전용 심층 보고 — 오른쪽 양피지 지면. 폰은 모바일 심층 보고 화면을 쓴다 */}

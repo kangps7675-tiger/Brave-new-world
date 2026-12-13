@@ -73,6 +73,7 @@ import { buildDossierSignals, countryIso2AtPoint } from "@/lib/dossierSignals";
 import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 import { BRAND_NAME } from "@/lib/brand";
+import { emitParchmentPageTurnSound } from "@/components/SoundEffectsBridge";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -582,6 +583,14 @@ export function ParchmentDossier({
   /** 판정 이름·설명·색은 한 곳(flashVerdict)만 따른다 */
   const lang: "ko" | "en" = en ? "en" : "ko";
   const [now, setNow] = useState(() => Date.now());
+  /**
+   * 창이 뜨는 순간 — 종이 한 장 넘기는 소리.
+   * 지도가 먼저 날아가 착지한 뒤(hooks/useFlyThenOpen) 이 창이 마운트되므로, 바람이 끝나고
+   * 종이가 펼쳐지는 순서가 저절로 맞는다. 사건을 넘겨 보면(key 변경) 새 장마다 한 번.
+   */
+  useEffect(() => {
+    emitParchmentPageTurnSound();
+  }, []);
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(t);

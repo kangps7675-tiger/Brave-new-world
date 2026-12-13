@@ -71,6 +71,8 @@
 | `datacenter-hum` | [610761](https://freesound.org/s/610761/) | **CC-BY** |
 | `parchment-fold` | [140891](https://freesound.org/s/140891/) | **CC-BY** |
 | `flyto-arrive` / `parchment-flyaway` | [833599](https://freesound.org/s/833599/) | **CC-BY** |
+| `flyto-wind` | [789840](https://freesound.org/s/789840/) FartCTO Whoosh Short · 0.53s · 비행 시작 | CC0 |
+| `parchment-page-turn` | [151220](https://freesound.org/s/151220/) OwlStorm Page Turn (1) · 0.59s · 사건 파일 열기 | CC0 |
 | `mode-switch` / `ui-click` | [458586](https://freesound.org/s/458586/) | **CC-BY** |
 | `boot-ready` | [413749](https://freesound.org/s/413749/) | **CC-BY** |
 | `global-thunder-a` | [712017](https://freesound.org/s/712017/) AudioPapkin Thunder | CC0 |

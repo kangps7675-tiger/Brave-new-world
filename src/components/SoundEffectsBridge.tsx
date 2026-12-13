@@ -19,6 +19,7 @@ import {
   type TickerTelegraphDirection,
 } from "@/lib/tickerSpikeTelegraph";
 import type { ViewerMode } from "@/lib/viewPackages";
+import { resolveFlyWindCue, takeFlyWindSlot } from "@/lib/flySoundCue";
 
 /** 공습경보·A급 속보 타전·양피지 UI 버스 — 티커/일반 UI 클릭음은 차단 */
 export const CV_SOUND_EVENT = "cv-sound";
@@ -27,6 +28,8 @@ export const CV_SOUND_EVENT = "cv-sound";
 const DASHBOARD_BUS_EVENT_IDS = new Set<AudioEventId>([
   "hero-breaking",
   "breaking-dark-bed",
+  "flyto-wind",
+  "parchment-page-turn",
   "parchment-unfold",
   "parchment-fold",
   "parchment-flyaway",
@@ -129,6 +132,41 @@ export function emitBreakingDispatchSound(opts?: {
 /** 그래프 변곡점 핀 클릭 — 아주 짧은 틱. 매니페스트의 ui-click(FS#458586) 자산을 짧게 자른다 */
 export function emitPinTickSound() {
   emitLayerClickSounds([{ eventId: "ui-click", volumeScale: 0.5, durationMs: 220 }]);
+}
+
+/**
+ * 사건 파일 창이 열릴 때 — 종이 한 장 넘기는 소리.
+ * 창이 뜨는 순간(마운트)에 창마다 한 번만 부른다.
+ */
+export function emitParchmentPageTurnSound() {
+  emitDashboardSound("parchment-page-turn", { force: true, volumeScale: 1 });
+}
+
+/** 창을 닫을 때 — 접는 소리를 작게. 닫기는 짧으니 체인(parchment-flyaway)은 붙이지 않는다 */
+export function emitParchmentCloseSound() {
+  emitDashboardSound("parchment-fold", {
+    force: true,
+    volumeScale: 0.55,
+    /** FS#140891 ~22s — 닫힘 모션만큼만 쓰고 끊는다 */
+    durationMs: 900,
+  });
+}
+
+/**
+ * Fly-to 비행 바람 — 지도가 실제로 날아갈 때만 한 번.
+ * 거리가 짧은 홉·쿨다운 안의 연속 클릭은 조용히 지나간다(lib/flySoundCue).
+ * 음소거·자동재생 잠금은 버스에서 play()가 이미 막는다.
+ */
+export function emitFlyWindSound(distanceKm: number) {
+  const cue = resolveFlyWindCue(distanceKm);
+  if (!cue) return;
+  if (!takeFlyWindSlot(Date.now())) return;
+  emitDashboardSound("flyto-wind", {
+    force: true,
+    volumeScale: cue.volumeScale,
+    /** 클립이 0.53s — 착지(480~820ms) 전에 저절로 끝난다. 끊지 않고 자연스럽게 사라지게 겹침 */
+    overlap: true,
+  });
 }
 
 /** 양피지 펼칠 때 — 종이 바스락 */
