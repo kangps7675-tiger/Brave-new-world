@@ -1,5 +1,6 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { translateWithProviders } from "@/lib/translateProviders";
+import { hasCyrillicMilitaryTerm, normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "@/lib/militaryTerms";
 
 const translationCache = new Map<string, string>();
 const MAX_CACHE_ENTRIES = 1200;
@@ -129,23 +130,27 @@ function cacheKey(text: string, targetLang: LabelLanguage): string {
 async function translateToTarget(text: string, targetLang: LabelLanguage): Promise<string> {
   const trimmed = text.trim();
   if (!trimmed || !isTranslationEnabled()) return text;
-  if (targetLang === "ko" && isMostlyKorean(trimmed)) return text;
+  // 이미 한국어인 글도 약어만 남아 있을 수 있다("제트 UAV") — 번역 없이 용어만 고친다
+  if (targetLang === "ko" && isMostlyKorean(trimmed)) return normalizeKoMilitaryTerms(text);
   if (targetLang === "en" && isMostlyEnglish(trimmed)) return text;
 
-  const key = cacheKey(trimmed, targetLang);
+  // 우크라이나어·러시아어 약어는 번역 전에 풀어 쓴다 — 번역기가 "КАБи"를 지명 KAB으로 오역하지 않게
+  const source = targetLang === "ko" && hasCyrillicMilitaryTerm(trimmed) ? normalizeSourceMilitaryTerms(trimmed) : trimmed;
+  const key = cacheKey(source, targetLang);
   const cached = translationCache.get(key);
   if (cached) return cached;
 
   try {
-    const translated = await fetchTranslation(trimmed, targetLang);
+    const translated = await fetchTranslation(source, targetLang);
     // 실패해서 원문이 그대로 돌아온 경우는 캐시하지 않는다 (다음 요청에서 다시 시도)
-    if (translated === trimmed) return translated;
-    translationCache.set(key, translated);
+    if (translated === source) return text;
+    const result = targetLang === "ko" ? normalizeKoMilitaryTerms(translated) : translated;
+    translationCache.set(key, result);
     if (translationCache.size > MAX_CACHE_ENTRIES) {
       const oldest = translationCache.keys().next().value;
       if (oldest) translationCache.delete(oldest);
     }
-    return translated;
+    return result;
   } catch {
     return text;
   }

@@ -168,15 +168,19 @@ export function mapaNightEvent(night: DroneNight, now: number): LiveuamapEvent |
     night.launched != null
       ? `우크라이나 공군 발표로는 이 밤에 ${night.launched}대를 쏘았고 ${night.shotDown ?? "?"}대를 격추했다. `
       : "";
+  // mapa.ua의 `total_objects`는 탄 수 합계가 아니라 추적한 표적 묶음 수다(사이트 API 문서: unique groups before unit expansion).
+  // 실제 응답에서 드론 619 + 미사일 32 + 유도폭탄 70인 밤의 total_objects가 520이라, 합계로 적으면 숫자가 어긋난다.
+  // 그래서 합계 문구는 쓰지 않고 유형별 수치만 적는다.
+  const ongoing = night.status === "active" ? "아직 끝나지 않은 공습이라 수치는 더 늘어날 수 있다. " : "";
   const titleKo = `우크라이나 야간 공습 — ${label.ko}`;
   const titleEn = `Ukraine overnight attack — ${label.en}`;
   const bodyKo =
     `${official}mapa.ua가 모은 이 밤 집계다. ${label.ko}. ` +
-    (night.totalObjects != null ? `모두 ${night.totalObjects}발. ` : "") +
+    ongoing +
     `사이트는 피격 지점 좌표를 주지 않아 지도에는 점을 찍지 않는다.`;
   const bodyEn =
     `${official}Aggregated by mapa.ua for this night. ${label.en}. ` +
-    (night.totalObjects != null ? `${night.totalObjects} objects in total. ` : "") +
+    (night.status === "active" ? "The attack is not over, so the count may still rise. " : "") +
     `The site does not give hit coordinates, so no point is placed on the map.`;
 
   return {

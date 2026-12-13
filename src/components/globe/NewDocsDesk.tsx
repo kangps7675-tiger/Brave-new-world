@@ -6,12 +6,10 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
-import { pickNewDocs } from "@/lib/officialDocs/newDocs";
+import { isFreshDoc, pickNewDocs } from "@/lib/officialDocs/newDocs";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
-
-const NEW_MS = 48 * 3_600_000;
 
 const KIND_EN: Record<string, string> = {
   "joint-statement": "Joint statement",
@@ -56,7 +54,7 @@ export function NewDocsNavGroup({
       </p>
       {docs.map((d) => {
         const shown = localizedDoc(d, en);
-        const fresh = now - Date.parse(d.publishedAt ?? "") < NEW_MS;
+        const fresh = isFreshDoc(d, now);
         return (
           <button
             key={d.id}
