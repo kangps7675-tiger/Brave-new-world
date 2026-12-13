@@ -85,7 +85,13 @@ import { gdeltNewsAlertLabel, formatGdeltNewsHeadline } from "@/lib/gdeltNewsAle
 import { gdeltLocationTagLabel } from "@/lib/gdeltLocationTags";
 import { reconCountryLabel, reconSensorLabel } from "@/lib/reconSatellites";
 import { isFreshEvent } from "@/data/eventTiers";
-import { findNavareaFeature } from "@/lib/navareaHatch";
+import { findNavareaFeature, isMilitaryZonePath } from "@/lib/navareaHatch";
+import {
+  buildMilitaryWarningZones,
+  findMilitaryZone,
+  militaryZoneHoverRows,
+  militaryZoneMetaLine,
+} from "@/lib/militaryZonePolygons";
 import { findMilitaryExercise } from "@/lib/militaryExerciseHatch";
 import { EXERCISE_CONFIDENCE_LABEL } from "@/lib/militaryExercises";
 import { findUkmtoIncident } from "@/lib/ukmtoHatch";
@@ -183,6 +189,10 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
     if (pl === "missile-silo-field" || pl === "missile-belt") return "missile-silos";
   }
   if (params.hoveredPath) {
+    // 군사훈련 통제구역 — 일반 항행경보·분쟁구역이 아니라 자기 레이어로 센다
+    if (typeof params.hoveredPath.meta?.militaryZoneId === "string") {
+      return "military-warning-zones";
+    }
     return layerIdFromPathKind(params.hoveredPath.kind);
   }
   return null;
@@ -960,6 +970,20 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
   }
 
   if (hoveredPath) {
+    // 군사훈련·통제구역 경로는 일반 항행경보보다 먼저 본다 — 같은 보라색 카드로 묶이면 안 된다
+    if (isMilitaryZonePath(hoveredPath)) {
+      const zone = findMilitaryZone(buildMilitaryWarningZones(navareaFeatures), hoveredPath);
+      if (zone) {
+        return {
+          kind: "military-zone",
+          title: zone.waters || `NAVAREA ${zone.region}`,
+          badge: labelLanguage === "en" ? "Military exercise zone" : "군사훈련 통제구역",
+          rows: militaryZoneHoverRows(zone, labelLanguage),
+          meta: militaryZoneMetaLine(zone, labelLanguage) ?? undefined,
+          hint: labelLanguage === "en" ? "Click for brief" : "클릭 · 전문 브리프",
+        };
+      }
+    }
     const navareaHit = findNavareaFeature(navareaFeatures, hoveredPath);
     if (navareaHit) {
       const shortDesc =

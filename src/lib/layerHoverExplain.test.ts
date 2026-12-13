@@ -37,8 +37,9 @@ describe("layerHoverExplain", () => {
       detail: "송유관 (GEM)",
     };
     const next = withLayerExplain(card, "oil-pipelines", "ko");
-    expect(next.body).toBeTruthy();
-    expect(next.body!).toContain("GEM");
+    const body = "body" in next ? next.body : undefined;
+    expect(body).toBeTruthy();
+    expect(body).toContain("GEM");
   });
 
   it("does not overwrite existing body", () => {
@@ -49,6 +50,6 @@ describe("layerHoverExplain", () => {
       body: "이미 있는 설명",
     };
     const next = withLayerExplain(card, "axis-network", "ko");
-    expect(next.body).toBe("이미 있는 설명");
+    expect("body" in next ? next.body : undefined).toBe("이미 있는 설명");
   });
 });

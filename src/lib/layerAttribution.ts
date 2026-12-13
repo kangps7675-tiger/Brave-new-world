@@ -51,6 +51,7 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
   showNewfeedsIranAttacks: { label: "NewFeeds" },
   showUkmtoIncidents: { label: "UKMTO (Royal Navy)" },
   showNavareaWarnings: { label: "NGA · JHOD NAVAREA" },
+  showMilitaryWarningZones: { label: "NGA · JHOD NAVAREA (훈련·사격 구역)" },
   showMilitaryExercises: { label: "NAVAREA · open reporting" },
   showTelegramOsint: { label: "Telegram (IRONSIGHT)" },
   showReefWatch: { label: "ReefWatch · OpenSky" },

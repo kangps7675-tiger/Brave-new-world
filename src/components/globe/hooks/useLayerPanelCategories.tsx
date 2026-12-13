@@ -111,6 +111,10 @@ export type UseLayerPanelCategoriesArgs = {
   navareaStatus: string;
   navareaFeatures: unknown[];
   setShowNavareaWarnings: (v: boolean) => void;
+  /** 군사훈련·실사격 통제구역 — NAVAREA에서 군사성 경보만 면으로 되살린 레이어 */
+  showMilitaryWarningZones: boolean;
+  militaryWarningZoneCount: number;
+  setShowMilitaryWarningZones: (v: boolean) => void;
   showMilitaryExercises: boolean;
   militaryExercisesStatus: string;
   militaryExercises: unknown[];
@@ -428,6 +432,9 @@ export function useLayerPanelCategories({
   navareaStatus,
   navareaFeatures,
   setShowNavareaWarnings,
+  showMilitaryWarningZones,
+  militaryWarningZoneCount,
+  setShowMilitaryWarningZones,
   showMilitaryExercises,
   militaryExercisesStatus,
   militaryExercises,
@@ -1034,6 +1041,20 @@ export function useLayerPanelCategories({
             accent: "violet",
           },
           {
+            id: "military-warning-zones",
+            label: "군사훈련 통제구역",
+            detail: showMilitaryWarningZones
+              ? navareaStatus === "loading"
+                ? "불러오는 중…"
+                : navareaStatus === "error"
+                  ? "피드 오류"
+                  : `구역 ${militaryWarningZoneCount.toLocaleString()}곳 · 실사격·위험작전 · 앰버 빗금`
+              : "꺼짐 · 항행경보 중 훈련·사격만 골라 면으로",
+            checked: layerPrefs.showMilitaryWarningZones,
+            onChange: setShowMilitaryWarningZones,
+            accent: "amber",
+          },
+          {
             id: "military-exercises",
             label: "군사 훈련 구역",
             detail: showMilitaryExercises
@@ -1277,6 +1298,7 @@ export function useLayerPanelCategories({
             showUkmtoIncidents: enabled,
             showEscalationSignals: enabled,
             showNavareaWarnings: enabled,
+            showMilitaryWarningZones: enabled,
             showMilitaryExercises: enabled,
             showAxisNetwork: enabled,
             showConflictZones: enabled,
@@ -1504,6 +1526,20 @@ export function useLayerPanelCategories({
             accent: "violet",
           },
           {
+            id: "military-warning-zones",
+            label: "군사훈련 통제구역",
+            detail: showMilitaryWarningZones
+              ? navareaStatus === "loading"
+                ? "불러오는 중…"
+                : navareaStatus === "error"
+                  ? "피드 오류"
+                  : `구역 ${militaryWarningZoneCount.toLocaleString()}곳 · 해상 제약 · 앰버 빗금`
+              : "꺼짐 · 항행경보 중 훈련·사격 구역만",
+            checked: layerPrefs.showMilitaryWarningZones,
+            onChange: setShowMilitaryWarningZones,
+            accent: "amber",
+          },
+          {
             id: "military-exercises",
             label: "군사 훈련 구역",
             detail: showMilitaryExercises
@@ -1545,6 +1581,7 @@ export function useLayerPanelCategories({
             showUkmtoIncidents: enabled,
             showEscalationSignals: enabled,
             showNavareaWarnings: enabled,
+            showMilitaryWarningZones: enabled,
             showMilitaryExercises: enabled,
           }),
       },
@@ -2414,6 +2451,8 @@ export function useLayerPanelCategories({
     lpg(showNavareaWarnings, false),
     lpg(navareaStatus, "idle"),
     lpg(navareaFeatures.length, 0),
+    lpg(showMilitaryWarningZones, false),
+    lpg(militaryWarningZoneCount, 0),
     lpg(showMilitaryExercises, false),
     lpg(militaryExercisesStatus, "idle"),
     lpg(militaryExercises.length, 0),

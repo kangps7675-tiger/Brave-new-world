@@ -306,6 +306,7 @@ export const LAYER_PREF_LABELS: Partial<Record<BooleanLayerKey, string>> = {
   showGdeltAlliance: "뉴스 · 동맹 갈등",
   showUkmtoIncidents: "상선 피습·나포 경보",
   showNavareaWarnings: "해상 항행경보",
+  showMilitaryWarningZones: "군사훈련 통제구역",
   showGdeltProtests: "뉴스 · 시위",
   showGdeltOceanCompetition: "뉴스 · 대양 경쟁",
   showTelegramOsint: "텔레그램 전장 소식",

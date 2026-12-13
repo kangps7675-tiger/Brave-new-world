@@ -187,6 +187,8 @@ import { strikeFacilityLabel } from "@/lib/strikeFacility";
 import { parseTime } from "@/lib/provenance";
 import { ngaSecurityStackItems } from "@/lib/incidentStack/ngaSecurity";
 import { parseNavareaApiPayload } from "@/lib/navareaHatch";
+import { buildMilitaryWarningZones } from "@/lib/militaryZonePolygons";
+import { MilitaryZoneHoverCard } from "@/components/globe/MilitaryZoneHoverCard";
 import { calloutFromStackItem, type EventCallout } from "@/lib/eventCallout";
 import { findStackItemForEventId } from "@/lib/eventDeeplink";
 import { isMostlyEnglish, translateTextToKorean } from "@/lib/koreanTranslate";
@@ -1848,6 +1850,7 @@ export function GlobeDashboard({
     showUkmtoIncidents,
     showEscalationSignals,
     showNavareaWarnings,
+    showMilitaryWarningZones,
     showMilitaryExercises,
     showChinaTaiwanIncidents,
     showChinaJapanIncidents,
@@ -2219,6 +2222,7 @@ export function GlobeDashboard({
   const setShowUkmtoIncidents = (v: boolean) => togglePref("showUkmtoIncidents", v);
   const setShowEscalationSignals = (v: boolean) => togglePref("showEscalationSignals", v);
   const setShowNavareaWarnings = (v: boolean) => togglePref("showNavareaWarnings", v);
+  const setShowMilitaryWarningZones = (v: boolean) => togglePref("showMilitaryWarningZones", v);
   const setShowMilitaryExercises = (v: boolean) => togglePref("showMilitaryExercises", v);
   const setShowChinaTaiwanIncidents = (v: boolean) => togglePref("showChinaTaiwanIncidents", v);
   const setShowChinaJapanIncidents = (v: boolean) => togglePref("showChinaJapanIncidents", v);
@@ -4111,6 +4115,7 @@ export function GlobeDashboard({
     shipMoveTrailPaths,
     ukmtoHatchPaths,
     navareaHatchPaths,
+    militaryZonePaths,
     exerciseHatchPaths,
     plaIncursionHeatPaths,
     displayMilitaryExercises,
@@ -4149,6 +4154,7 @@ export function GlobeDashboard({
     reefWatch,
     showUkmtoIncidents,
     showNavareaWarnings,
+    showMilitaryWarningZones,
     showMilitaryExercises,
     showEastAsiaAdiz,
     showMilitaryActivity,
@@ -4526,6 +4532,7 @@ export function GlobeDashboard({
     armsEmbargoFramePaths,
     ukmtoHatchPaths,
     navareaHatchPaths,
+    militaryZonePaths,
     exerciseHatchPaths,
     shipMoveTrailPaths,
     gevTrackPath,
@@ -4770,6 +4777,7 @@ export function GlobeDashboard({
     showFirmsFires,
     showUkmtoIncidents,
     showNavareaWarnings,
+    showMilitaryWarningZones,
     showShipMovesLayer,
     showMilitaryExercises,
     showEastAsiaAdiz,
@@ -4894,6 +4902,12 @@ export function GlobeDashboard({
     hotTheaters: escalationHotTheaters,
   });
 
+  /** 군사훈련 통제구역 — 레이어 패널 건수·호버·클릭이 같은 목록을 본다 */
+  const militaryWarningZones = useMemo(
+    () => buildMilitaryWarningZones(navareaFeatures),
+    [navareaFeatures],
+  );
+
   const layerCategories = useLayerPanelCategories({
     showLeftPanel: showLeftPanel || layerDropdownOpen,
     layerPanelReady,
@@ -4970,6 +4984,9 @@ export function GlobeDashboard({
     navareaStatus,
     navareaFeatures,
     setShowNavareaWarnings,
+    showMilitaryWarningZones,
+    militaryWarningZoneCount: militaryWarningZones.length,
+    setShowMilitaryWarningZones,
     showMilitaryExercises,
     militaryExercisesStatus:
       militaryExercisesStatus === "error" && crossStraitSignalStatus === "error"
@@ -5480,6 +5497,7 @@ export function GlobeDashboard({
     maritimeOffer,
     openUkmtoBrief,
     openNavareaBrief,
+    openMilitaryZoneBrief,
     acceptMaritimeOffer,
     dismissMaritimeOffer,
     closeUkmtoBriefing,
@@ -5500,6 +5518,7 @@ export function GlobeDashboard({
       Boolean(theaterSitrepRegion),
     labelLanguage,
     showNavareaWarnings,
+    showMilitaryWarningZones,
     showUkmtoIncidents,
     navareaFeatures,
     ukmtoIncidents,
@@ -6052,6 +6071,7 @@ export function GlobeDashboard({
     openCriticalNodeInsight,
     openUkmtoBrief,
     openNavareaBrief,
+    openMilitaryZoneBrief,
     disputeFromPath,
     setAirRaidFocusBox,
     setAirRaidFocusPaths,
@@ -7531,6 +7551,16 @@ export function GlobeDashboard({
                 title={hoveredChokepointStress.title}
                 stress={hoveredChokepointStress.stress}
                 lang={labelLanguage}
+              />
+            </CursorHoverCard>
+          ) : hoverCard.kind === "military-zone" ? (
+            <CursorHoverCard visible x={hoverPointer.x} y={hoverPointer.y}>
+              <MilitaryZoneHoverCard
+                title={hoverCard.title}
+                badge={hoverCard.badge}
+                rows={hoverCard.rows}
+                meta={hoverCard.meta}
+                hint={hoverCard.hint}
               />
             </CursorHoverCard>
           ) : (

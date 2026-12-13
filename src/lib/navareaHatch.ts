@@ -1,6 +1,7 @@
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { GeoJsonGeometry, TransportPath } from "@/data/geoTypes";
 import { geometryToAccentOutlineAndHatch } from "@/lib/disputeHatch";
+import type { MilitaryWarningZone } from "@/lib/militaryZonePolygons";
 
 /**
  * NAVAREA in-force → 보라색 폴리곤/선 (UKMTO 흑백 원 빗금과 구분).
@@ -9,6 +10,14 @@ import { geometryToAccentOutlineAndHatch } from "@/lib/disputeHatch";
 
 export const NAVAREA_OUTLINE = "rgba(168, 85, 247, 0.94)";
 export const NAVAREA_HATCH = "rgba(168, 85, 247, 0.52)";
+
+/**
+ * 군사훈련·실사격 통제구역 — 앰버·골드 빗금.
+ * 보라(일반 항행경보)·빨강(교전)·주황(외교 긴장)과 눈으로 갈리게 색을 하나 더 쓰지 않고,
+ * 앰버 안에서 명도로만 가른다. 패턴도 교차(X)로 둬서 사선(/) 항행경보와 헷갈리지 않게 한다.
+ */
+export const MILITARY_ZONE_OUTLINE = "rgba(251, 191, 36, 0.96)";
+export const MILITARY_ZONE_HATCH = "rgba(245, 158, 11, 0.50)";
 
 export type NavareaFeaturePoint = {
   id: string;
@@ -132,6 +141,66 @@ export function navareaFeaturesToPaths(
     out.push(...featureToPaths(f));
   }
   return out;
+}
+
+/**
+ * 군사훈련 통제구역 → 앰버 외곽선 + 교차 빗금 경로.
+ *
+ * 도형마다 따로 그린다. 소구역(A~E)이 다섯이면 빗금도 소구역마다 생겨
+ * 구역 안쪽만 칠해지고, 하나로 뭉쳐 큰 바운딩박스를 칠하는 일이 없다.
+ * 경로마다 `meta.militaryZoneId`를 실어 호버·클릭에서 원문 경보를 되찾는다.
+ */
+export function militaryZoneToPaths(zone: MilitaryWarningZone): TransportPath[] {
+  const out: TransportPath[] = [];
+  zone.shapes.forEach((shape, index) => {
+    const label = shape.label ? `${zone.id} ${shape.label}` : zone.id;
+    if (shape.type === "line") {
+      const path = makeLinePath(
+        `dispute-zone-military-zone-${zone.id}-${index}`,
+        label,
+        shape.coords,
+      );
+      if (path) {
+        path.accentColor = MILITARY_ZONE_OUTLINE;
+        path.meta = { militaryZoneId: zone.id };
+        out.push(path);
+      }
+      return;
+    }
+
+    const ring =
+      shape.type === "circle"
+        ? pointToCircleRing(shape.lng, shape.lat, shape.radiusNm)
+        : shape.coords;
+    if (ring.length < 3) return;
+
+    const paths = geometryToAccentOutlineAndHatch(
+      `military-zone-${zone.id}-${index}`,
+      label,
+      { type: "Polygon", coordinates: [ring] } as GeoJsonGeometry,
+      {
+        outlineKind: "dispute-zone",
+        hatchKind: "conflict-hatch",
+        outlineColor: MILITARY_ZONE_OUTLINE,
+        hatchColor: MILITARY_ZONE_HATCH,
+        pattern: "cross",
+        preferDetailSegments: true,
+      },
+    );
+    for (const path of paths) {
+      path.meta = { militaryZoneId: zone.id };
+      out.push(path);
+    }
+  });
+  return out;
+}
+
+/** 군사훈련 통제구역 경로인지 — 호버·클릭에서 일반 항행경보보다 먼저 본다 */
+export function isMilitaryZonePath(path: {
+  id: string;
+  meta?: Record<string, string | number | null>;
+}): boolean {
+  return typeof path.meta?.militaryZoneId === "string" && path.meta.militaryZoneId.length > 0;
 }
 
 export function isNavareaPath(path: { id: string }): boolean {

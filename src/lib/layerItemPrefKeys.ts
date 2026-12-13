@@ -36,6 +36,7 @@ export const LAYER_ITEM_PREF_KEYS: Partial<Record<string, keyof LayerPrefs>> = {
   "ukmto-incidents": "showUkmtoIncidents",
   "escalation-signals": "showEscalationSignals",
   "navarea-warnings": "showNavareaWarnings",
+  "military-warning-zones": "showMilitaryWarningZones",
   "military-exercises": "showMilitaryExercises",
   "china-taiwan-incidents": "showChinaTaiwanIncidents",
   "china-japan-incidents": "showChinaJapanIncidents",
