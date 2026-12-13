@@ -57,7 +57,7 @@ export function serverDocTranslator(env: Env = process.env, fetchImpl: typeof fe
   if ((env.OFFICIAL_DOCS_READ_TRANSLATE ?? "").trim().toLowerCase() === "false") return null;
   if (!env.ANTHROPIC_API_KEY?.trim() && !env.DEEPL_API_KEY?.trim() && !env.GOOGLE_TRANSLATE_API_KEY?.trim()) return null;
   return async (source, target) =>
-    (await translateWithProviders(source, target, { env, fetchImpl, userAgent: TRANSLATE_UA }))?.text ?? null;
+    (await translateWithProviders(source, target, { env, fetchImpl, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null; // 결과를 DB에 저장하니 한 문서에 한 번만 돈다
 }
 
 /** 화면 언어에 이미 맞는 제목인가 — 맞으면 번역 호출을 아낀다 */

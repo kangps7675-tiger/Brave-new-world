@@ -11,6 +11,10 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  * 공식 문서 제목 번역이 통째로 비어 있었다(`translate_tries`만 오르고 `title_ko`가 빈 상태).
  * 그 자리를 이미 등록된 Anthropic 키로 메운다.
  *
+ * 2026-12-13: 화면을 열 때마다 도는 번역(뉴스·텔레그램·브리핑 제목, /api/translate-text)까지 문장 하나마다
+ * Sonnet을 불러 크레딧이 빠르게 줄었다. 그래서 Anthropic은 `paid: true`로 부른 곳(결과를 D1에 한 번 저장하는
+ * 워커 공식 문서 수집)에서만 쓰고, 모델도 가벼운 Haiku로 둔다. 화면 쪽 번역은 예전처럼 공식 키 → gtx 순이다.
+ *
  * 각 함수는 실패하면 null을 돌려준다(원문을 돌려주지 않는다). 그래야 다음 공급자로 넘어갈 수 있다.
  */
 
@@ -20,11 +24,12 @@ export type TranslateResult = { text: string; provider: TranslateProvider };
 
 type Env = Record<string, string | undefined>;
 
-export function configuredProviders(env: Env = process.env): TranslateProvider[] {
+export function configuredProviders(env: Env = process.env, opts: { paid?: boolean } = {}): TranslateProvider[] {
   const out: TranslateProvider[] = [];
   if (env.DEEPL_API_KEY?.trim()) out.push("deepl");
   if (env.GOOGLE_TRANSLATE_API_KEY?.trim()) out.push("google-cloud");
-  if (env.ANTHROPIC_API_KEY?.trim()) out.push("anthropic");
+  // 값이 드는 호출. 결과를 저장해 두는 곳만 켠다(화면 요청마다 돌면 크레딧이 샌다)
+  if (opts.paid && env.ANTHROPIC_API_KEY?.trim()) out.push("anthropic");
   out.push("gtx");
   return out;
 }
@@ -79,7 +84,8 @@ async function viaGoogleCloud(
 /** Anthropic Messages API 주소 — 메일 언어판 번역(`briefLocale.ts`)과 같은 주소를 쓴다 */
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 /** 키 발급 후 ANTHROPIC_MODEL 로 덮어쓰기 — 워커·서버의 다른 LLM 경로와 같은 기본값 */
-export const DEFAULT_TRANSLATE_MODEL = "claude-sonnet-4-6";
+/** 번역은 짧은 제목이 대부분이라 가벼운 모델로 충분하다 */
+export const DEFAULT_TRANSLATE_MODEL = "claude-haiku-4-5-20251001";
 
 const ANTHROPIC_SYSTEM =
   "너는 각국 정부·국제기구 공식 문서의 제목과 요약을 번역한다. " +
@@ -103,7 +109,7 @@ async function viaAnthropic(
 ): Promise<string | null> {
   const apiKey = env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return null;
-  const model = env.ANTHROPIC_MODEL?.trim() || DEFAULT_TRANSLATE_MODEL;
+  const model = env.ANTHROPIC_LIGHT_MODEL?.trim() || DEFAULT_TRANSLATE_MODEL;
   const want = target === "ko" ? "한국어" : "영어";
   const res = await fetchImpl(ANTHROPIC_MESSAGES_URL, {
     method: "POST",
@@ -180,11 +186,11 @@ export function isUsableTranslation(
 export async function translateWithProviders(
   text: string,
   target: LabelLanguage,
-  opts: { env?: Env; fetchImpl?: typeof fetch; userAgent: string },
+  opts: { env?: Env; fetchImpl?: typeof fetch; userAgent: string; paid?: boolean },
 ): Promise<TranslateResult | null> {
   const env = opts.env ?? process.env;
   const fetchImpl = opts.fetchImpl ?? fetch;
-  for (const provider of configuredProviders(env)) {
+  for (const provider of configuredProviders(env, { paid: opts.paid })) {
     try {
       let out: string | null = null;
       if (provider === "deepl") {

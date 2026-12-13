@@ -149,7 +149,7 @@ async function translatePending(db: D1Database, vars: Record<string, string | un
   } catch {
     return 0; // 0044가 아직 적용되지 않음
   }
-  const tr: Translator = async (text, target) => (await translateWithProviders(text, target, { env: vars, userAgent: TRANSLATE_UA }))?.text ?? null;
+  const tr: Translator = async (text, target) => (await translateWithProviders(text, target, { env: vars, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null;
   let done = 0;
   let consecutiveFails = 0;
   for (const row of rows) {
