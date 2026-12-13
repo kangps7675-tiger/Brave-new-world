@@ -138,6 +138,7 @@ export function PolymarketNavChip({
           focusMarketId={focusMarketId}
           onFocusConsumed={onFocusConsumed}
           autoOpenHeadline={autoOpen}
+          active={open}
         />
       </div>
     </div>

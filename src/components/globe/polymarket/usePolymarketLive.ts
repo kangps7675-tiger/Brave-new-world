@@ -48,7 +48,8 @@ const IDLE: PolymarketLive = {
   events: 0,
 };
 
-const FLUSH_MS = 1_000;
+/** 받은 메시지를 화면에 반영하는 간격. 1초에서 줄여 그래프 끝점이 바로 따라오게 한다 */
+const FLUSH_MS = 250;
 const FIRST_MESSAGE_TIMEOUT_MS = 9_000;
 const POLL_MS = 15_000;
 const RECONNECT_DELAYS = [2_000, 4_000, 8_000, 15_000];

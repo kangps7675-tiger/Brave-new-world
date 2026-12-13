@@ -77,6 +77,9 @@ function changeLabel(change: number | null): string {
   return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%p`;
 }
 
+const LIST_REFRESH_OPEN_MS = 30_000;
+const LIST_REFRESH_IDLE_MS = 10 * 60_000;
+
 export function PolymarketPanel({
   lang,
   compact = false,
@@ -84,6 +87,7 @@ export function PolymarketPanel({
   focusMarketId = null,
   onFocusConsumed,
   autoOpenHeadline = true,
+  active = true,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
@@ -93,6 +97,8 @@ export function PolymarketPanel({
   onFocusConsumed?: () => void;
   /** 첫 진입에 대표 마켓을 한 번 크게 연다(창을 닫은 적 있으면 열지 않는다) */
   autoOpenHeadline?: boolean;
+  /** 이 패널이 지금 화면에 보이는가 — 보일 때만 목록을 자주 새로 받는다 */
+  active?: boolean;
 }) {
   const en = lang === "en";
 
@@ -123,7 +129,8 @@ export function PolymarketPanel({
     [markets, topic],
   );
   const selected = useMemo(() => markets.find((m) => m.id === selectedId) ?? null, [markets, selectedId]);
-  const live = usePolymarketLive(selected?.tokenId ?? null, Boolean(selected));
+  // 실시간 연결은 보고서 창이 열려 있는 동안만 켠다. 창을 닫으면 소켓도 같이 닫힌다.
+  const live = usePolymarketLive(selected?.tokenId ?? null, focusOpen && Boolean(selected));
 
   const pullList = useCallback(async () => {
     try {
@@ -138,11 +145,12 @@ export function PolymarketPanel({
     }
   }, []);
 
+  // 목록은 팝오버가 열려 있는 동안만 30초마다 새로 받는다. 닫혀 있으면 10분마다 한 번.
   useEffect(() => {
     void pullList();
-    const timer = window.setInterval(() => void pullList(), 10 * 60_000);
+    const timer = window.setInterval(() => void pullList(), active ? LIST_REFRESH_OPEN_MS : LIST_REFRESH_IDLE_MS);
     return () => window.clearInterval(timer);
-  }, [pullList]);
+  }, [pullList, active]);
 
   /**
    * 첫 진입 자동 열기 — 거래가 크고 많이 움직인 마켓 하나.
