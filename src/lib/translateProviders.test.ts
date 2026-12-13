@@ -24,17 +24,19 @@ describe("configuredProviders", () => {
   });
 
   it("Anthropic 키만 있으면 gtx보다 앞에 둔다 — gtx가 막힌 워커에서 제목 번역이 비지 않게", () => {
-    expect(configuredProviders({ ANTHROPIC_API_KEY: "sk-ant-x" })).toEqual(["anthropic", "gtx"]);
+    expect(configuredProviders({ ANTHROPIC_API_KEY: "sk-ant-x" }, { paid: true })).toEqual(["anthropic", "gtx"]);
+    // 화면 요청 번역(기본)은 Anthropic을 쓰지 않는다
+    expect(configuredProviders({ ANTHROPIC_API_KEY: "sk-ant-x" })).toEqual(["gtx"]);
   });
 
   it("공식 번역 키가 있으면 Anthropic은 그 뒤에 둔다(값이 드는 호출)", () => {
     expect(
-      configuredProviders({ DEEPL_API_KEY: "k", GOOGLE_TRANSLATE_API_KEY: "g", ANTHROPIC_API_KEY: "sk-ant-x" }),
+      configuredProviders({ DEEPL_API_KEY: "k", GOOGLE_TRANSLATE_API_KEY: "g", ANTHROPIC_API_KEY: "sk-ant-x" }, { paid: true }),
     ).toEqual(["deepl", "google-cloud", "anthropic", "gtx"]);
   });
 
   it("빈 문자열·공백 키는 없는 것으로 본다", () => {
-    expect(configuredProviders({ ANTHROPIC_API_KEY: "   " })).toEqual(["gtx"]);
+    expect(configuredProviders({ ANTHROPIC_API_KEY: "   " }, { paid: true })).toEqual(["gtx"]);
   });
 });
 
@@ -90,12 +92,23 @@ describe("translateWithProviders", () => {
 describe("Anthropic 폴백", () => {
   const anth = (text: string) => json({ content: [{ type: "text", text }] });
 
+  it("paid를 켜지 않은 화면 요청 번역은 키가 있어도 Anthropic을 부르지 않는다", async () => {
+    const f = vi.fn().mockResolvedValue(json([[["안녕", "hello"]]]));
+    await translateWithProviders("hello", "ko", {
+      env: { ANTHROPIC_API_KEY: "sk-ant-test" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+    });
+    expect(f.mock.calls.every((call) => String(call[0]) !== ANTHROPIC_MESSAGES_URL)).toBe(true);
+  });
+
   it("공식 번역 키가 없으면 Anthropic으로 제목을 번역한다 — 워커의 gtx 차단을 피하는 길", async () => {
     const f = vi.fn().mockResolvedValue(anth("호르무즈 해협 공동성명"));
     const r = await translateWithProviders("Joint Statement on the Strait of Hormuz", "ko", {
       env: { ANTHROPIC_API_KEY: "sk-ant-test" },
       fetchImpl: f as unknown as typeof fetch,
       userAgent: "t",
+      paid: true,
     });
     expect(r).toEqual({ text: "호르무즈 해협 공동성명", provider: "anthropic" });
     expect(f).toHaveBeenCalledTimes(1);
@@ -106,12 +119,13 @@ describe("Anthropic 폴백", () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ model: DEFAULT_TRANSLATE_MODEL, temperature: 0 });
   });
 
-  it("ANTHROPIC_MODEL 이 있으면 그 모델로 부른다", async () => {
+  it("ANTHROPIC_LIGHT_MODEL 이 있으면 그 모델로 부른다", async () => {
     const f = vi.fn().mockResolvedValue(anth("안녕"));
     await translateWithProviders("hello", "ko", {
-      env: { ANTHROPIC_API_KEY: "k", ANTHROPIC_MODEL: "claude-test-model" },
+      env: { ANTHROPIC_API_KEY: "k", ANTHROPIC_LIGHT_MODEL: "claude-test-model" },
       fetchImpl: f as unknown as typeof fetch,
       userAgent: "t",
+      paid: true,
     });
     expect(JSON.parse(String((f.mock.calls[0][1] as RequestInit).body)).model).toBe("claude-test-model");
   });
@@ -125,6 +139,7 @@ describe("Anthropic 폴백", () => {
       env: { ANTHROPIC_API_KEY: "k" },
       fetchImpl: f as unknown as typeof fetch,
       userAgent: "t",
+      paid: true,
     });
     expect(r?.provider).toBe("gtx");
   });
@@ -138,13 +153,14 @@ describe("Anthropic 폴백", () => {
       env: { ANTHROPIC_API_KEY: "k" },
       fetchImpl: f as unknown as typeof fetch,
       userAgent: "t",
+      paid: true,
     });
     expect(r?.provider).toBe("gtx");
   });
 
   it("키가 없으면 Anthropic을 부르지 않는다", async () => {
     const f = vi.fn().mockResolvedValue(json([[["안녕"]]]));
-    await translateWithProviders("hello", "ko", { env: {}, fetchImpl: f as unknown as typeof fetch, userAgent: "t" });
+    await translateWithProviders("hello", "ko", { env: {}, fetchImpl: f as unknown as typeof fetch, userAgent: "t", paid: true });
     expect(String(f.mock.calls[0][0])).toContain("translate.googleapis.com");
   });
 });

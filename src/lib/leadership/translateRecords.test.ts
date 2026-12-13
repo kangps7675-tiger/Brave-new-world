@@ -12,8 +12,8 @@ const record = (title: string, summary?: string): PersonRecord => ({
   ...(summary ? { summary } : {}),
 });
 
-const anthropic = (text: string) =>
-  new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 });
+// 화면 요청 번역은 값이 드는 Anthropic을 쓰지 않는다. 키가 있어도 gtx 모양으로만 답한다
+const gtx = (text: string) => new Response(JSON.stringify([[[text, ""]]]), { status: 200 });
 
 const stubProvider = (answer: (source: string) => string) => {
   vi.stubEnv("DEEPL_API_KEY", "");
@@ -21,9 +21,10 @@ const stubProvider = (answer: (source: string) => string) => {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body ?? "{}")) as { messages?: { content: string }[] };
-      return Promise.resolve(anthropic(answer(body.messages?.[0]?.content ?? "")));
+    vi.fn().mockImplementation((url: string) => {
+      if (url.includes("api.anthropic.com")) throw new Error("화면 번역이 Anthropic을 불렀다");
+      const q = new URL(url).searchParams.get("q") ?? "";
+      return Promise.resolve(gtx(answer(q)));
     }),
   );
 };

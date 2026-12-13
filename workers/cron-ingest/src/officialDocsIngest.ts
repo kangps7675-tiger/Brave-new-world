@@ -153,7 +153,7 @@ async function translatePending(db: D1Database, vars: Record<string, string | un
   const tr: Translator = async (text, target) => {
     // 우크라이나어 약어(БпЛА·КАБ)를 번역 전에 풀어 쓰고, 번역 뒤 남은 약어는 한국어 용어로 바꾼다
     const source = target === "ko" ? normalizeSourceMilitaryTerms(text) : text;
-    const out = (await translateWithProviders(source, target, { env: vars, userAgent: TRANSLATE_UA }))?.text ?? null;
+    const out = (await translateWithProviders(source, target, { env: vars, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null;
     return out && target === "ko" ? normalizeKoMilitaryTerms(out) : out;
   };
   let done = 0;
