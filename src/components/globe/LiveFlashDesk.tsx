@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
+import { hasSourceLocation, type StackItem } from "@/lib/incidentStack/build";
 import { coordLabel } from "@/lib/dossier/build";
 import { flashMatchText } from "@/lib/news/matchText";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
@@ -758,9 +758,10 @@ export function LiveFlashDesk({
                         </div>
                       ) : null}
                       </div>
-                      {/* 좌표 — 기사에 위치가 있을 때만. 사건 파일 머리말과 같은 표기(소수 둘째 자리, N/S·E/W).
+                      {/* 좌표 — 출처가 직접 준 위치가 있을 때만(제목에서 지명을 찾아 붙인 RSS 좌표는 뺀다).
+                          사건 파일 머리말과 같은 표기(소수 둘째 자리, N/S·E/W).
                           누르면 사건 파일은 열지 않고 지구본만 그 자리로 날아간다(카드 본문은 날아간 뒤 사건 파일을 연다). */}
-                      {hasStackLocation(it) ? (
+                      {hasSourceLocation(it) ? (
                         <div className="pb-2 pl-3.5 pr-1.5" data-flash-coords>
                           {onFlyToCoords ? (
                             <button
