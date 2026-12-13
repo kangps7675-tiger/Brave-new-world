@@ -72,7 +72,6 @@ const FLY: Record<string, AskLayersFly> = {
 const SHIPPING_CHOKE_STACK: HotTheaterLayerPatch = {
   showShippingLanes: true,
   showLogisticsRisk: true,
-  showPorts: true,
   showAis: true,
   showOilPipelines: true,
   showGasPipelines: true,

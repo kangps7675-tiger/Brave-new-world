@@ -72,7 +72,6 @@ export function applyBattlefieldPreset(
         showGasPipelines: true,
         showFirmsFires: true,
         showAis: true,
-        showPorts: true,
         showUkmtoIncidents: true,
         showNavareaWarnings: true,
         showMilitaryActivity: true,

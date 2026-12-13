@@ -67,6 +67,6 @@ export function topLayerItemIds(
 export const CATEGORY_SEED_RECOMMENDED: Record<string, string[]> = {
   conflict: ["ukraine", "disputes", "gdelt-war"],
   energy: ["oil-pipelines", "gas-pipelines", "lng-terminals"],
-  transport: ["shipping-lanes", "ais", "airports"],
+  transport: ["shipping-lanes", "ais", "critical-nodes"],
   military: ["military-bases", "us-carriers", "adsb"],
 };

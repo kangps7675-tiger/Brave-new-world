@@ -1758,8 +1758,6 @@ export function GlobeDashboard({
     showGemCement,
     showGemSteel,
     showGemChemicals,
-    showAirports,
-    showPorts,
     showLogisticsRisk,
     showLogisticsStress,
     showGscpiGauge,
@@ -2112,8 +2110,6 @@ export function GlobeDashboard({
   const setShowGasPipelines = (v: boolean) => togglePref("showGasPipelines", v);
   const setShowLngTerminals = (v: boolean) => togglePref("showLngTerminals", v);
   const setShowSubseaPipelines = (v: boolean) => togglePref("showSubseaPipelines", v);
-  const setShowAirports = (v: boolean) => togglePref("showAirports", v);
-  const setShowPorts = (v: boolean) => togglePref("showPorts", v);
   const setShowLogisticsRisk = (v: boolean) => togglePref("showLogisticsRisk", v);
   const setShowLogisticsStress = (v: boolean) => togglePref("showLogisticsStress", v);
   const setShowGscpiGauge = (v: boolean) => togglePref("showGscpiGauge", v);
@@ -3722,8 +3718,6 @@ export function GlobeDashboard({
       showGemSteel,
       showGemChemicals,
     },
-    showAirports,
-    showPorts,
     showLogisticsRisk,
     showCriticalNodes,
     showMilitaryBases,
@@ -4235,6 +4229,7 @@ export function GlobeDashboard({
     layerViewState,
     globeLodTier: globeLod.tier,
     layerPrefs,
+    lang: layerPrefs.labelLanguage === "en" ? "en" : "ko",
     showChinaTaiwanIncidents,
     showChinaJapanIncidents,
     showChinaPhilippinesIncidents,
@@ -4280,7 +4275,6 @@ export function GlobeDashboard({
       showGasPipelines,
       showAiDataCenters,
       showInternetExchanges,
-      showPorts,
       showShippingLanes,
       showLngTerminals,
       showEconomicCenters,
@@ -4965,10 +4959,6 @@ export function GlobeDashboard({
     setShowSubmarineCables,
     showSubmarineTunnels,
     setShowSubmarineTunnels,
-    showAirports,
-    setShowAirports,
-    showPorts,
-    setShowPorts,
     showInternetExchanges,
     setShowInternetExchanges,
     showLogisticsRisk,
@@ -6958,10 +6948,9 @@ export function GlobeDashboard({
             onBreakingChange={breaking.setEnabled}
             onVesselsChange={(next) => togglePref("showAis", next)}
             onAircraftChange={(next) => {
-              // 민항기는 GPS 재밍·공항과 한 묶음
+              // 민항기는 GPS 재밍과 한 묶음 — 공항 마커는 2026-12-13에 지구본에서 뗐다
               togglePref("showAirTraffic", next);
               togglePref("showGpsInterference", next);
-              togglePref("showAirports", next);
             }}
           />
           {/* 사건이 뜨면 한 장만 크게 — 도크와 같은 기둥에 두되 높이를 다투지 않게 위에 둔다 */}

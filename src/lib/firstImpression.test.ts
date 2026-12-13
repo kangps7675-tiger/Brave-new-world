@@ -107,7 +107,6 @@ describe("첫 인상 레이어 예산", () => {
     "showGdeltWar",
     "showAis",
     "showLogisticsRisk",
-    "showPorts",
     "showFirmsFires",
     "showShippingLanes",
     "showUsCarriers",

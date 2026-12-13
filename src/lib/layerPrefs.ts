@@ -64,8 +64,6 @@ export type LayerPrefs = {
   showGemCement: boolean;
   showGemSteel: boolean;
   showGemChemicals: boolean;
-  showAirports: boolean;
-  showPorts: boolean;
   /** 해상 초크포인트 · 핵심 물류 거점(터널·교량) */
   showLogisticsRisk: boolean;
   /**
@@ -349,8 +347,6 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showGemCement: false,
   showGemSteel: false,
   showGemChemicals: false,
-  showAirports: false,
-  showPorts: false,
   showLogisticsRisk: false,
   showLogisticsStress: true,
   showGscpiGauge: true,

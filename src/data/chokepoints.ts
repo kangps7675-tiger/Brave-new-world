@@ -64,7 +64,6 @@ const ECON_LAYERS = [
   "showAis",
   "showShippingLanes",
   "showCriticalNodes",
-  "showPorts",
   "showOilPipelines",
   "showLogisticsRisk",
 ];

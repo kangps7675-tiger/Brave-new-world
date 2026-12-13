@@ -293,9 +293,8 @@ const ECONOMY_LAYER_DROP_PRIORITY: BooleanLayerKey[] = [
   "showDiplomaticTension",
   "showEconomicCenters",
   "showInternetExchanges",
-  "showAirports",
   "showSubmarineCables",
-  // showPorts · showShippingLanes · showLogisticsRisk · 에너지 파이프 — 지경학 첫 화면 뼈대, 후순위 드롭
+  // showShippingLanes · showLogisticsRisk · 에너지 파이프 — 지경학 첫 화면 뼈대, 후순위 드롭
 ];
 
 export const LAYER_PREF_LABELS: Partial<Record<BooleanLayerKey, string>> = {
@@ -338,7 +337,6 @@ export const LAYER_PREF_LABELS: Partial<Record<BooleanLayerKey, string>> = {
   showShippingLanes: "해상 항로",
   showLogisticsRisk: "해상 요충지·협로",
   showCriticalNodes: "핵심 인프라 노드",
-  showPorts: "항구",
   showFirmsFires: "위성 화재 감지",
   showNuclearStockpiles: "핵탄두 보유량",
   showArmsEmbargo: "무기 금수 국가",

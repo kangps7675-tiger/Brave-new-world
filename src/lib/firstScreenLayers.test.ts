@@ -99,7 +99,6 @@ describe("첫 화면 Compact 장면", () => {
     expect(next.showGscpiGauge).toBe(true);
     expect(next.showLogisticsRisk).toBe(true);
     expect(next.showShippingLanes).toBe(true);
-    expect(next.showPorts).toBe(true);
     expect(next.showAis).toBe(false);
     expect(next.showAirTraffic).toBe(false);
     expect(next.showAiDataCenters).toBe(false);

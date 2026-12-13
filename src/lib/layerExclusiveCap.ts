@@ -62,7 +62,6 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showAustraliaMilitaryBases",
   "showEasternNatoMilitaryBases",
   "showShippingLanes",
-  "showPorts",
   "showLogisticsRisk",
   "showOilPipelines",
   "showGasPipelines",

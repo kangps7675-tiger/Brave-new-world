@@ -21,6 +21,7 @@ import type { NewfeedsAttackPoint } from "@/lib/newfeeds";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { hasHangul } from "@/lib/markerLang";
 import type { EvidenceTier } from "@/lib/evidenceTier";
 import type { NeonRippleAccent } from "@/lib/neonRippleIncidentMarker";
 import type { GlobeLodTier } from "@/lib/globeLod";
@@ -131,10 +132,18 @@ export function buildConflictEventClusters(input: {
   newsItems?: NewsStreamItem[];
   gdeltEvents?: ScoredEvent[];
   newfeedsAttacks?: NewfeedsAttackPoint[];
+  /** 화면 언어 — EN이면 한글 제목을 마커 제목으로 쓰지 않는다 */
+  lang?: LabelLanguage;
 }): ConflictEventCluster[] {
+  const lang = input.lang ?? "ko";
+  // EN 화면: 한글이 남은 제목은 걸지 않는다(번역이 끝내 오지 않은 원문).
+  // 실서버 EN 토글에서 연합뉴스 원문 제목이 지구본 마커에 그대로 찍혔다.
+  const newsItems = (input.newsItems ?? []).filter(
+    (item) => lang !== "en" || !hasHangul(item.title),
+  );
   const raw = [
-    ...extractRawConflictEvents((input.newsItems ?? []).map(newsStreamItemToExtractable)),
-    ...scoredEventsToRaw(input.gdeltEvents ?? []).filter((e) => e.keywords.length > 0),
+    ...extractRawConflictEvents(newsItems.map(newsStreamItemToExtractable)),
+    ...scoredEventsToRaw(input.gdeltEvents ?? [], lang).filter((e) => e.keywords.length > 0),
     ...(input.newfeedsAttacks ?? []).map(newfeedsPointToConflictEvent),
   ];
   return clusterConflictEvents(raw);

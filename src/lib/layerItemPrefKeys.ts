@@ -74,8 +74,6 @@ export const LAYER_ITEM_PREF_KEYS: Partial<Record<string, keyof LayerPrefs>> = {
   "gta-interventions": "showGtaInterventions",
   cables: "showSubmarineCables",
   tunnels: "showSubmarineTunnels",
-  airports: "showAirports",
-  ports: "showPorts",
   ixp: "showInternetExchanges",
   "logistics-risk": "showLogisticsRisk",
   "logistics-stress": "showLogisticsStress",

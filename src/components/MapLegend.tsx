@@ -18,7 +18,6 @@ type MapLegendVisible = {
   econChoke?: boolean;
   econCritical?: boolean;
   econPipe?: boolean;
-  econPort?: boolean;
 };
 
 type MapLegendProps = {
@@ -77,8 +76,7 @@ export function MapLegend({
     (visible?.econLane ?? true) ||
     (visible?.econChoke ?? true) ||
     (visible?.econCritical ?? true) ||
-    (visible?.econPipe ?? true) ||
-    (visible?.econPort ?? true);
+    (visible?.econPipe ?? true);
 
   if (isEconomy ? !anyEconVisible : !anyConflictVisible) return null;
 
@@ -290,16 +288,6 @@ function EconomyLegendBody({
           highlight={
             highlightId === "oil-pipelines" || highlightId === "gas-pipelines"
           }
-        />
-      ) : null}
-      {(visible?.econPort ?? true) ? (
-        <LegendColorSwatch
-          layerId="ports"
-          color="#2dd4bf"
-          label={t("legendEconPort")}
-          detail={t("legendEconPortDetail")}
-          last
-          highlight={highlightId === "ports"}
         />
       ) : null}
     </>

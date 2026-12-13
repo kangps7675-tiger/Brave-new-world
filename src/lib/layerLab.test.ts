@@ -6,7 +6,7 @@ const KEEP = [
   "showAis", "showAisMilitary", "showAisCommercial", "showDisguisedVessels", "showAirTraffic",
   "showMilitaryActivity", "showGpsInterference", "showFirmsFires", "showUkraineControl",
   "showNeptun", "showTzevaAdom", "showUkmtoIncidents", "showNavareaWarnings", "showConflictEvents",
-  "showPorts", "showUsCarriers", "showAlliedBlocs",
+  "showUsCarriers", "showAlliedBlocs",
   "showAxisNetwork", "showConflictTheaterIran", "showConflictTheaterUkraine",
 ];
 
