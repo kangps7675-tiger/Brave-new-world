@@ -40,4 +40,20 @@ describe("공식 문서 번역", () => {
     expect(localizedDoc(doc, true).title).toBe("Andrii Sybiha held a meeting");
     expect(localizedDoc({ title: "Joint Statement", summary: "" }, true)).toMatchObject({ title: "Joint Statement", original: null, translated: false });
   });
+
+  it("저장된 번역의 흔한 오역(Netherlands·outlets)은 읽을 때 원문과 대조해 바로잡는다", () => {
+    const doc = {
+      title: "Joint Statement by the State of Qatar and the Kingdom of the Netherlands",
+      summary: "Qatar and the Netherlands discussed 8 outlets compared coverage.",
+      titleKo: "카타르 국가와 네트워크 왕국의 공동 성명",
+      titleEn: "",
+      summaryKo: "카타르와 네덜란드가 8개 매장 비교 보도를 논의했다.",
+      summaryEn: "",
+    };
+    const ko = localizedDoc(doc, false);
+    expect(ko.title).toBe("카타르 국가와 네덜란드 왕국의 공동 성명");
+    expect(ko.summary).toBe("카타르와 네덜란드가 8개 매체 비교 보도를 논의했다.");
+    // 영어 화면은 손대지 않는다
+    expect(localizedDoc(doc, true).summary).toBe("");
+  });
 });

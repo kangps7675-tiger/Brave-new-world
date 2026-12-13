@@ -229,4 +229,27 @@ describe("최근 교체", () => {
     expect(rows.map((r) => r.leader.id)).toEqual(["c", "b", "a"]);
     expect(rows.map((r) => r.kind)).toEqual(["pending", "update", "new"]);
   });
+
+  it("내정 날짜는 지명일을 쓰고, 청문회 예정일(미래)은 쓰지 않는다", () => {
+    const rows = recentChanges(
+      [
+        leader({
+          id: "chung",
+          since: "2025-07-25",
+          pending: {
+            nameKo: "홍익표",
+            nameEn: "Hong Ihk-pyo",
+            noteKo: "2026년 11월 23일 지명됐다. 인사청문회는 12월 14일이다.",
+            noteEn: "Nominated on November 23, 2026. Confirmation hearing on December 14.",
+            hearingAt: "2026-12-14",
+            nominatedAt: "2026-11-23",
+          },
+        }),
+      ],
+      "2026-12-12",
+      180,
+    );
+    expect(rows[0].date).toBe("2026-11-23");
+    expect(rows.every((r) => r.date <= "2026-12-12")).toBe(true);
+  });
 });

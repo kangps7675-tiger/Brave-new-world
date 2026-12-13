@@ -121,6 +121,85 @@ describe("확인처 링크", () => {
   });
 });
 
+describe("전선 안 잡다한 기사·문서 거르기", () => {
+  it("중동 칸에는 미국 국내 기사·날씨 단신을 싣지 않고, 안보 기사는 남긴다", () => {
+    const b = buildKoreaBrief({
+      news: [
+        news({ id: "cyber", title: "Cyberattacks target US unemployment insurance systems in at least 17 states" }),
+        news({ id: "weather", title: "Weather forecast: rain returns, flooding feared", pubDate: hAgo(1) }),
+        news({ id: "irgc", title: "IRGC says it downed a US MQ-9 drone over Bushehr", pubDate: hAgo(3) }),
+      ],
+      docs: [],
+      now: NOW,
+    });
+    const mid = b.sections.find((s) => s.id === "middle-east")!;
+    expect(mid.news.map((n) => n.id)).toEqual(["irgc"]);
+  });
+
+  it("한반도·일본 칸에는 관광·소비재·지방 정치 기사를 싣지 않는다", () => {
+    const b = buildKoreaBrief({
+      news: [
+        news({ id: "bohol", theater: "japan", title: "Bohol targets Japan, China chartered flights in 2027" }),
+        news({ id: "tesla", theater: "korea", title: "Tesla FSD South Korea: 183,407 China-Made Cars Wait", pubDate: hAgo(1) }),
+        news({ id: "mayor", theater: "korea", title: "Seoul Mayor Oh Se-hoon Holds One-Person Protest Against Impeachment", pubDate: hAgo(2) }),
+        news({ id: "dprk", theater: "korea", title: "North Korea warns it will target Japan's long-range missile bases", pubDate: hAgo(3) }),
+      ],
+      docs: [],
+      now: NOW,
+    });
+    const kj = b.sections.find((s) => s.id === "korea-japan")!;
+    expect(kj.news.map((n) => n.id)).toEqual(["dprk"]);
+  });
+
+  it("공식 문서 칸에 스포츠 단신을 싣지 않는다", () => {
+    const b = buildKoreaBrief({
+      news: [],
+      docs: [
+        doc({ id: "weight", issuerId: "ir", kind: "press-release", title: "Iranian female weightlifter sets three records at Qatar Cup" }),
+        doc({ id: "stmt", url: "https://gov.test/stmt", title: "Iran condemns Israeli strike on nuclear site" }),
+      ],
+      now: NOW,
+    });
+    const ids = [...new Set([...b.sections.flatMap((s) => s.docs), ...b.diplomacy.docs].map((d) => d.id))];
+    expect(ids).toEqual(["stmt"]);
+  });
+
+  it("같은 문서가 http·https 두 주소로 와도 한 번만 싣는다", () => {
+    const b = buildKoreaBrief({
+      news: [],
+      docs: [
+        doc({ id: "a", url: "http://mfa.test/joint", title: "Latvia and Japan strengthen cooperation on hybrid threats" }),
+        doc({ id: "b", url: "https://mfa.test/joint", title: "Latvia and Japan strengthen cooperation on hybrid threats" }),
+      ],
+      now: NOW,
+    });
+    expect(b.diplomacy.docs.map((d) => d.id)).toEqual(["a"]);
+  });
+
+  it("번역이 매장·네트워크로 굳어 있어도 화면에는 바로잡아 싣는다", () => {
+    const b = buildKoreaBrief({
+      news: [
+        news({
+          id: "outlets",
+          title: "IRGC Says It Seized Third US Underwater Drone: how 13 outlets framed it",
+          titleKo: "IRGC, 미국의 세 번째 수중 드론 압수: 13개 매장에서 이를 프레임에 넣은 방법",
+        }),
+      ],
+      docs: [
+        doc({
+          id: "nl",
+          title: "Joint Statement by the State of Qatar and the Kingdom of the Netherlands",
+          titleKo: "카타르 국가와 네트워크 왕국의 공동 성명",
+        }),
+      ],
+      now: NOW,
+    });
+    const mid = b.sections.find((s) => s.id === "middle-east")!;
+    expect(mid.news[0].title).toBe("IRGC, 미국의 세 번째 수중 드론 압수: 13개 매체에서 이를 프레임에 넣은 방법");
+    expect(b.diplomacy.docs[0].title).toBe("카타르 국가와 네덜란드 왕국의 공동 성명");
+  });
+});
+
 const digits = (s: string) => s.replace(/[.,]/g, "");
 const numbers = (s: string) => (s.match(/\d[\d.,]*\d|\d/g) ?? []).map(digits);
 

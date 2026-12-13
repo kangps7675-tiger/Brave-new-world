@@ -1,4 +1,5 @@
 import { isMostlyEnglish, isMostlyKorean } from "@/lib/koreanTranslate";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 
 /**
  * 공식 문서 제목·요약을 한국어·영어로 통일한다. 문서를 저장한 뒤 워커가 채우고(번역 호출은 문서당 한 번),
@@ -47,9 +48,12 @@ export type LocalizableDoc = {
 export function localizedDoc(doc: LocalizableDoc, en: boolean): { title: string; summary: string; original: string | null; translated: boolean } {
   const t = (en ? doc.titleEn : doc.titleKo)?.trim();
   const s = (en ? doc.summaryEn : doc.summaryKo)?.trim();
-  const title = t || doc.title;
+  const rawTitle = t || doc.title;
   // 요약은 해당 언어 판이 있을 때만 쓴다(번역이 없을 때 우크라이나어 원문 요약이 한국어 화면에 섞여 나오지 않게)
-  const summary = s || "";
+  const rawSummary = s || "";
+  // 저장된 번역이 예전 오역(outlets→매장, Netherlands→네트워크)을 달고 있으면 읽을 때 원문과 대조해 바로잡는다
+  const title = en ? rawTitle : fixKoreanTranslation(doc.title, rawTitle);
+  const summary = en ? rawSummary : fixKoreanTranslation(doc.summary, rawSummary);
   const translated = title.trim() !== doc.title.trim();
   return { title, summary, original: translated ? doc.title : null, translated };
 }

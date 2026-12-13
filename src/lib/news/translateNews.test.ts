@@ -58,6 +58,22 @@ describe("캐시 사본 정리 — 번역은 기다리지 않는다", () => {
     expect(localizeCachedPayload(p, "en")).toBe(p);
   });
 
+  it("저장된 번역의 흔한 오역은 다시 번역하지 않고 바로잡는다", () => {
+    const p = {
+      ...payload(null, []),
+      verified: [
+        item(
+          "a",
+          "Mohammed Bin Salman Cancels G20 Summit Trip: 8 outlets compared",
+          "모하메드 빈 살만, G20 정상회담 취소: 8개 매장 비교",
+        ),
+      ],
+    } as NewsStreamPayload;
+    const out = localizeCachedPayload(p, "ko");
+    expect(out.verified[0].titleKo).toBe("모하메드 빈 살만, G20 정상회담 취소: 8개 매체 비교");
+    expect(out.verified[0].title).toBe("Mohammed Bin Salman Cancels G20 Summit Trip: 8 outlets compared");
+  });
+
   it("읽을 수 없는 머리기사는 목록을 건드리지 않고 머리기사만 비운다", () => {
     const bad = hero("ליטא: רחפן", "ליטא: רחפן");
     const p = {

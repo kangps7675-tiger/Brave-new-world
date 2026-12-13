@@ -686,8 +686,8 @@ export function LeadershipDirectory() {
           <p>
             {pick(
               lang,
-              "인물 정보는 위키백과와 각국 정부 발표를 2026-12-09에 대조했습니다. 이후 인사가 바뀌면 카드와 날짜가 어긋날 수 있습니다.",
-              "People and dates were checked against Wikipedia and government releases on 2026-12-09. Later personnel changes may make a card or date stale.",
+              `인물 정보는 위키백과와 각국 정부 발표를 ${LEADERSHIP_AS_OF}에 대조했습니다. 이후 인사가 바뀌면 카드와 날짜가 어긋날 수 있습니다.`,
+              `People and dates were checked against Wikipedia and government releases on ${LEADERSHIP_AS_OF}. Later personnel changes may make a card or date stale.`,
             )}
           </p>
           <p>

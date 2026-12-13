@@ -10,6 +10,7 @@ import {
   translateText,
 } from "@/lib/koreanTranslate";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 
 async function translateNewsItem(
@@ -21,10 +22,10 @@ async function translateNewsItem(
     return item;
   }
   const titleKo = item.titleKo?.trim()
-    ? item.titleKo
+    ? fixKoreanTranslation(item.title, item.titleKo)
     : await translateText(item.title, "ko");
   const bodyKo = item.bodyKo?.trim()
-    ? item.bodyKo
+    ? fixKoreanTranslation(item.summary ?? "", item.bodyKo)
     : item.summary
       ? await translateText(item.summary, "ko")
       : undefined;
@@ -176,13 +177,29 @@ export async function ensureLocalizedNewsPayload(
 /**
  * 캐시에 있던 사본을 응답에 그대로 쓸 때 — 네트워크 번역 없이 정리만 한다.
  * 번역이 꺼져 있거나 실패해 외국어가 남은 머리기사는 내보내지 않는다(목록은 그대로).
+ * 저장된 번역에 알려진 오역(outlets→매장, Netherlands→네트워크)이 남아 있으면 여기서 바로잡는다 —
+ * 다시 번역하지 않고 문자열만 고치므로 비용이 없다.
  */
 export function localizeCachedPayload(
   payload: NewsStreamPayload,
   lang: LabelLanguage,
 ): NewsStreamPayload {
   if (lang === "en") return payload;
-  return dropUntranslatedHeroes(payload);
+  let changed = false;
+  const fix = (item: NewsStreamItem): NewsStreamItem => {
+    const titleKo = item.titleKo ? fixKoreanTranslation(item.title, item.titleKo) : item.titleKo;
+    const bodyKo = item.bodyKo ? fixKoreanTranslation(item.summary ?? "", item.bodyKo) : item.bodyKo;
+    if (titleKo === item.titleKo && bodyKo === item.bodyKo) return item;
+    changed = true;
+    return { ...item, titleKo, bodyKo };
+  };
+  const hero = payload.hero ? (fix(payload.hero) as HeroBreakingItem) : null;
+  const flashHeroes = payload.flashHeroes?.map((h) => fix(h) as HeroBreakingItem);
+  const verified = payload.verified.map(fix);
+  const stateMedia = payload.stateMedia.map(fix);
+  // 고칠 것이 없으면 같은 객체를 그대로 돌려준다(캐시 사본을 새 것으로 오인하지 않게)
+  if (!changed) return dropUntranslatedHeroes(payload);
+  return dropUntranslatedHeroes({ ...payload, hero, flashHeroes, verified, stateMedia });
 }
 
 /**

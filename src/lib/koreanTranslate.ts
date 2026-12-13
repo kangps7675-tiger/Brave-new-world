@@ -1,5 +1,6 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { translateWithProviders } from "@/lib/translateProviders";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 
 const translationCache = new Map<string, string>();
 const MAX_CACHE_ENTRIES = 1200;
@@ -137,9 +138,11 @@ async function translateToTarget(text: string, targetLang: LabelLanguage): Promi
   if (cached) return cached;
 
   try {
-    const translated = await fetchTranslation(trimmed, targetLang);
+    const raw = await fetchTranslation(trimmed, targetLang);
+    // 기계 번역이 반복해서 틀리는 낱말은 원문과 대조해 바로잡는다(outlets→매장 등)
+    const translated = targetLang === "ko" ? fixKoreanTranslation(trimmed, raw) : raw;
     // 실패해서 원문이 그대로 돌아온 경우는 캐시하지 않는다 (다음 요청에서 다시 시도)
-    if (translated === trimmed) return translated;
+    if (raw === trimmed) return raw;
     translationCache.set(key, translated);
     if (translationCache.size > MAX_CACHE_ENTRIES) {
       const oldest = translationCache.keys().next().value;
