@@ -448,6 +448,7 @@ describe("우크라이나어 공습 경보 — 외교·수사로 떨어지지 �
   it("영어·한국어로 된 제트 무인기 경보도 국지 교전", () => {
     expect(assess("Jet-powered UAV heading toward Odesa").tier).toBe("local");
     expect(assess("제트 UAV가 오데사로 접근 중").tier).toBe("local");
+    expect(assess("샤헤드가 오데사로 향한다").tier).toBe("local");
   });
 
   it("말로만 한 위협은 여전히 1단계", () => {

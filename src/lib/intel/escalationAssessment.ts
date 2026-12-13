@@ -290,18 +290,18 @@ const WEAPON_EVENT =
  * 외교·수사(1단계)에 앉았다 — 실제로는 드론·유도폭탄이 날아오는 경보다. 우크라이나어·러시아어 변화형을 함께 읽는다.
  */
 const AIR_THREAT_WEAPON =
-  /\b(uavs?|drones?|shaheds?|gerans?|geran-\d+|loitering munitions?|jet[- ]powered (?:uavs?|drones?)|cruise missiles?|ballistic missiles?|missiles?|rockets?|guided bombs?|glide bombs?|kabs?)\b|БпЛА|БПЛА|BpLA|шахед\w*|герань|ракет[а-яіїєґ]*|крилат[а-яіїєґ]*|баліст[а-яіїєґ]*|КАБ[а-яіїєґ]*|авіабомб[а-яіїєґ]*|무인기|드론|미사일|탄도\s*미사일|순항\s*미사일|유도\s*폭탄|활공\s*폭탄|공습/i;
+  /\b(uavs?|drones?|shaheds?|gerans?|geran-\d+|loitering munitions?|jet[- ]powered (?:uavs?|drones?)|cruise missiles?|ballistic missiles?|missiles?|rockets?|guided bombs?|glide bombs?|kabs?)\b|БпЛА|БПЛА|BpLA|шахед\w*|герань|ракет[а-яіїєґ]*|крилат[а-яіїєґ]*|баліст[а-яіїєґ]*|КАБ[а-яіїєґ]*|авіабомб[а-яіїєґ]*|무인기|드론|샤헤드|게란|미사일|탄도\s*미사일|순항\s*미사일|유도\s*폭탄|활공\s*폭탄|공습/i;
 
 /** 그 물체가 실제로 움직이거나 맞았다는 표지 — 무기 이름만 스쳐 간 정치 논평과 가른다 */
 const AIR_THREAT_MOTION =
-  /(курс|напрям|руха|загроз|тривог|наближ|пуск|запуск|удар|вибух|пожеж|пошкодж|руйнуван|збит|перехоп|влучив|атакував|атак)|\b(heading|course|toward|towards|approach|incoming|over|above|launch|fired|struck|hit|impact|attack|intercept|shot down|air[- ]?raid|siren|alert)\b|(경보|접근|진입|비행|향해|발사|타격|피격|폭발|격추|요격|공습|공격)|(?:^|\s)(?:на|в|у|до|над)\s+[А-ЯІЇЄҐ]/iu;
+  /(курс|напрям|руха|загроз|тривог|наближ|пуск|запуск|удар|вибух|пожеж|пошкодж|руйнуван|збит|перехоп|влучив|атакував|атак)|\b(heading|course|toward|towards|approach|incoming|over|above|launch|fired|struck|hit|impact|attack|intercept|shot down|air[- ]?raid|siren|alert)\b|(경보|접근|진입|비행|향해|향하|향한|발사|타격|피격|폭발|격추|요격|공습|공격)|(?:^|\s)(?:на|в|у|до|над)\s+[А-ЯІЇЄҐ]/iu;
 
 /**
  * 경고문("warns of drone attacks")과 실제 경보를 가르는 표지 — 발사·명중·요격·경보·항로 진입.
  * 위협을 말로만 한 글은 말 단계(diplomatic)에 남긴다.
  */
 const AIR_THREAT_HARD =
-  /(курс|напрям|руха|тривог|наближ|пуск|запуск|удар|вибух|збит|перехоп|влучив)|\b(heading|course|toward|towards|incoming|launch|fired|struck|hit|impact|intercept|shot down|air[- ]?raid|siren|alert)\b|(경보|접근|진입|비행|향해|발사|타격|피격|폭발|격추|요격|공습)/i;
+  /(курс|напрям|руха|тривог|наближ|пуск|запуск|удар|вибух|збит|перехоп|влучив)|\b(heading|course|toward|towards|incoming|launch|fired|struck|hit|impact|intercept|shot down|air[- ]?raid|siren|alert)\b|(경보|접근|진입|비행|향해|향하|향한|발사|타격|피격|폭발|격추|요격|공습)/i;
 
 function hasAirThreat(text: string): boolean {
   return AIR_THREAT_WEAPON.test(text) && AIR_THREAT_MOTION.test(text);
