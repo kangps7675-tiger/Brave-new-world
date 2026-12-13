@@ -1,8 +1,10 @@
 import { searchPorts } from "@/lib/portCatalog";
-import { distanceNm, gatewayForPoint, seaNode } from "@/lib/seaRoutes";
+import { distanceNm, gatewayForPoint, isOnSeaNetwork, seaNode } from "@/lib/seaRoutes";
+import { searchPortDirectory, type PortChoice } from "@/lib/portDirectory";
 
 /**
- * 항구 검색 — 내장 목록(한·영·별칭)을 먼저 찾고, 없으면 Nominatim 지오코딩으로 보완한다.
+ * 항구 검색 — 손수 고른 164개 항구와 WPI 전 세계 항구를 먼저 찾고, 거기에 없는
+ * 지명만 Nominatim 지오코딩으로 보완한다.
  * 지오코딩 결과는 바다 길목과의 거리를 재서 항로를 이을 수 있는지 표시한다(내륙이면 불가).
  */
 
@@ -16,7 +18,7 @@ export type PortSearchResult = {
   lng: number;
   /** seaRoutes 길목 노드 — 항로 계산에 쓴다 */
   gateway: string | null;
-  source: "builtin" | "geocode";
+  source: "builtin" | "world" | "geocode";
   /** 가장 가까운 바다 길목이 너무 멀면 false (내륙 지명) */
   routeable: boolean;
 };
@@ -67,7 +69,7 @@ export function nominatimHitToResult(hit: NominatimHit, index: number): PortSear
   };
 }
 
-/** 지오코딩 결과에서 내장 항구와 같은 곳(25해리 안)은 빼고, 내륙 지명은 뒤로 보낸다 */
+/** 지오코딩 결과에서 이미 찾은 항구와 같은 곳(25해리 안)은 빼고, 내륙 지명은 뒤로 보낸다 */
 export function mergeGeocodeResults(
   builtin: readonly PortSearchResult[],
   geocoded: readonly PortSearchResult[],
@@ -78,7 +80,10 @@ export function mergeGeocodeResults(
     if (out.some((b) => distanceNm([b.lat, b.lng], [g.lat, g.lng]) <= 25)) continue;
     out.push(g);
   }
-  const rank = (r: PortSearchResult) => (r.source === "builtin" ? 0 : r.routeable ? 1 : 2);
+  const rank = (r: PortSearchResult) => {
+    if (r.source !== "geocode") return r.source === "builtin" ? 0 : 1;
+    return r.routeable ? 2 : 3;
+  };
   return out
     .map((r, i) => ({ r, i }))
     .sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i)
@@ -86,6 +91,7 @@ export function mergeGeocodeResults(
     .map((x) => x.r);
 }
 
+/** 손수 고른 항구만 (동기) — 색인을 아직 못 받은 화면·테스트용 */
 export function builtinResults(query: string, limit = 8): PortSearchResult[] {
   return searchPorts(query, limit).map((p) => ({
     id: p.id,
@@ -99,6 +105,31 @@ export function builtinResults(query: string, limit = 8): PortSearchResult[] {
     source: "builtin" as const,
     routeable: true,
   }));
+}
+
+export function portChoiceToResult(p: PortChoice): PortSearchResult {
+  return {
+    id: p.id,
+    ko: p.ko,
+    en: p.en,
+    countryKo: p.countryKo,
+    countryEn: p.countryEn,
+    lat: p.lat,
+    lng: p.lng,
+    gateway: p.gateway ?? null,
+    source: p.source === "curated" ? "builtin" : "world",
+    routeable: p.routeable,
+  };
+}
+
+/** 전 세계 항구 색인(손수 고른 항구 포함)에서 찾는다 — 색인이 없으면 손수 고른 항구만 */
+export function directoryResults(query: string, limit = 8): PortSearchResult[] {
+  return searchPortDirectory(query, limit).map(portChoiceToResult);
+}
+
+/** 빠른 판단용 — WPI 좌표가 항로망에 닿는지 (A* 없이) */
+export function isRouteablePoint(lat: number, lng: number): boolean {
+  return isOnSeaNetwork(lat, lng);
 }
 
 /** Nominatim이 항구·해안 지명을 위로 올리도록 정렬 */

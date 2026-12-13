@@ -3,13 +3,14 @@ import { cachedFetchJson } from "@/lib/apiCache";
 import { enforceIpRateLimit } from "@/lib/apiRateLimit";
 import { NO_STORE_HEADERS, publicCacheHeaders, CDN_CACHE } from "@/lib/httpCacheHeaders";
 import {
-  builtinResults,
+  directoryResults,
   mergeGeocodeResults,
   nominatimHitToResult,
   sortGeocodeHits,
   type NominatimHit,
   type PortSearchResult,
 } from "@/lib/portSearch";
+import { ensurePortDirectory } from "@/lib/portDirectory";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,9 +18,9 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/port-search?q=부산&limit=8
  *
- * 내장 항구 목록(162개)을 먼저 찾고, 결과가 적으면 Nominatim 지오코딩으로 보완한다.
- * 외부 호출은 서버에서만 하고 3.5초 타임아웃·7일 캐시·IP 레이트리밋을 건다.
- * 실패해도 내장 목록 결과는 그대로 돌려준다(항로 확인이 멈추지 않게).
+ * 손수 고른 164개 항구 + NGA WPI 3,800개 항구에서 먼저 찾고, 결과가 적으면 Nominatim
+ * 지오코딩으로 보완한다. 외부 호출은 서버에서만 하고 3.5초 타임아웃·7일 캐시·IP
+ * 레이트리밋을 건다. 실패해도 찾은 항구는 그대로 돌려준다(항로 확인이 멈추지 않게).
  */
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
@@ -63,15 +64,16 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, MAX_Q);
   const limit = Math.min(12, Math.max(1, Math.floor(Number(url.searchParams.get("limit"))) || 8));
+  await ensurePortDirectory();
   if (!q) {
     return NextResponse.json(
-      { query: q, results: builtinResults("", limit), geocoded: false },
+      { query: q, results: directoryResults("", limit), geocoded: false },
       { headers: NO_STORE_HEADERS },
     );
   }
 
-  const builtin = builtinResults(q, limit);
-  // 내장 목록에서 충분히 찾았으면 외부 호출을 하지 않는다
+  const builtin = directoryResults(q, limit);
+  // 전 세계 항구 목록에서 충분히 찾았으면 외부 호출을 하지 않는다
   if (builtin.length >= limit) {
     return NextResponse.json(
       { query: q, results: builtin, geocoded: false },

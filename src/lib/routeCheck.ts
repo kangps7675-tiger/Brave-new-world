@@ -267,6 +267,7 @@ function buildNsr(from: RoutePort, to: RoutePort): BuildResult | null {
 
   const legs: BuildResult["legs"] = [];
   const head = legToNode([euroPort.lat, euroPort.lng], euro);
+  if (!head) return null;
   legs.push({ a: "port", b: euro, points: head });
   for (let i = 1; i < toNorway.length; i += 1) {
     const prev = seaNode(toNorway[i - 1]!)!;
@@ -281,6 +282,7 @@ function buildNsr(from: RoutePort, to: RoutePort): BuildResult | null {
     legs.push({ a: prev.id, b: cur.id, points: [[prev.lat, prev.lng], [cur.lat, cur.lng]] });
   }
   const tail = legToNode([asiaPort.lat, asiaPort.lng], asia);
+  if (!tail) return null;
   legs.push({ a: asia, b: "port", points: [...tail].reverse() });
 
   const orderedLegs = euroFirst

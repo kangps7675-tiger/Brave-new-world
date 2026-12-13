@@ -3,8 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { RoutePort } from "@/lib/routeCheck";
-import { searchPorts } from "@/lib/portCatalog";
-import { builtinResults, type PortSearchResult } from "@/lib/portSearch";
+import { ensurePortDirectory, portDirectoryReady, searchPortDirectory } from "@/lib/portDirectory";
+import { builtinResults, portChoiceToResult, type PortSearchResult } from "@/lib/portSearch";
 
 type Props = {
   lang: LabelLanguage;
@@ -38,7 +38,11 @@ function labelOf(p: RoutePort, en: boolean): string {
 }
 
 /**
- * 항구 검색 입력창 — 내장 목록을 즉시 거르고, 없으면 /api/port-search로 지오코딩한다.
+ * 항구 검색 입력창 — 손수 고른 항구와 전 세계 WPI 항구를 즉시 거르고, 거기에 없는
+ * 지명만 /api/port-search로 지오코딩한다.
+ *
+ * 전 세계 목록(약 3,800개)은 창을 처음 열 때 한 번만 받아 온다(동적 import). 그 전에는
+ * 손수 고른 항구로 먼저 답하고, 목록이 도착하면 같은 입력으로 다시 거른다.
  * 키보드(↑↓·Enter·Esc)와 화면 읽기용 combobox 규칙을 따른다.
  */
 export function PortCombobox({ lang, label, placeholder, value, onSelect }: Props) {
@@ -47,37 +51,42 @@ export function PortCombobox({ lang, label, placeholder, value, onSelect }: Prop
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
+  const [worldReady, setWorldReady] = useState(() => portDirectoryReady());
   const [remote, setRemote] = useState<PortSearchResult[] | null>(null);
   const [remoteQuery, setRemoteQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [attribution, setAttribution] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
+  // 창을 처음 열 때 전 세계 항구 색인을 받아 둔다 (한 번만, 240KB 청크)
+  useEffect(() => {
+    if (!focused || worldReady) return;
+    let alive = true;
+    void ensurePortDirectory().then(() => {
+      if (alive) setWorldReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [focused, worldReady]);
+
   const local = useMemo<PortSearchResult[]>(() => {
-    if (!query.trim()) return builtinResults("", 8);
-    return searchPorts(query, 8).map((p) => ({
-      id: p.id,
-      ko: p.ko,
-      en: p.en,
-      countryKo: p.countryKo,
-      countryEn: p.countryEn,
-      lat: p.lat,
-      lng: p.lng,
-      gateway: p.gateway,
-      source: "builtin" as const,
-      routeable: true,
-    }));
-  }, [query]);
+    if (!query.trim()) {
+      return worldReady ? searchPortDirectory("", 8).map(portChoiceToResult) : builtinResults("", 8);
+    }
+    if (worldReady) return searchPortDirectory(query, 12).map(portChoiceToResult);
+    return builtinResults(query, 8);
+  }, [query, worldReady]);
 
   const results = useMemo(() => {
     if (remote && remoteQuery === query.trim()) return remote;
     return local;
   }, [local, remote, remoteQuery, query]);
 
-  // 내장 목록에서 못 찾은 검색어만 서버 지오코딩으로 보완한다 (350ms 디바운스)
+  // 여기까지 없던 지명만 서버 지오코딩으로 보완한다 (350ms 디바운스, 전 세계 목록이 올 때까지는 쉰다)
   useEffect(() => {
     const q = query.trim();
-    if (!focused || q.length < 2 || local.length >= 3) return;
+    if (!focused || !worldReady || q.length < 2 || local.length >= 3) return;
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true);
@@ -102,7 +111,7 @@ export function PortCombobox({ lang, label, placeholder, value, onSelect }: Prop
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [focused, local.length, query]);
+  }, [focused, worldReady, local.length, query]);
 
   useEffect(() => {
     setActive(0);

@@ -40,8 +40,8 @@ type UtilityChromeMenuProps = {
   onOpenSources?: () => void;
   onOpenPurposeJob?: () => void;
   onOpenParchment?: () => void;
-  /** Nullschool식 — 장면 모드 피커 */
-  onSceneStart?: () => void;
+  /** 상단 「항로 위험도」 — 전 세계 항구로 항로 위험도 창을 연다 */
+  onOpenRouteRisk?: () => void;
   /** 좌 서랍 — 레이어 / 설정 / 데이터 */
   onOpenLayers?: () => void;
   onOpenSettings?: () => void;
@@ -82,7 +82,7 @@ const MENU_COPY = {
     purposeJob: "무엇을 볼까요?",
     sources: "데이터 출처",
     parchment: "출처 양피지 (8)",
-    sceneStart: "장면으로 들어가기",
+    routeRisk: "항로 위험도",
     recordClip: "짧은 녹화",
     recordClipBusy: "녹화 중…",
   },
@@ -104,7 +104,7 @@ const MENU_COPY = {
     purposeJob: "What to see?",
     sources: "Data sources",
     parchment: "Source guide (8)",
-    sceneStart: "Enter a scene",
+    routeRisk: "Route risk",
     recordClip: "Short clip",
     recordClipBusy: "Recording…",
   },
@@ -126,7 +126,7 @@ export function UtilityChromeMenu({
   onOpenSources,
   onOpenPurposeJob,
   onOpenParchment,
-  onSceneStart,
+  onOpenRouteRisk,
   onOpenLayers,
   onOpenSettings,
   onOpenData,
@@ -337,15 +337,15 @@ export function UtilityChromeMenu({
         <span>{copy.tour}</span>
       </button>
 
-      {onSceneStart ? (
+      {onOpenRouteRisk ? (
         <button
           type="button"
           role="menuitem"
           className={itemClass}
-          onClick={() => runAndClose(onSceneStart)}
+          onClick={() => runAndClose(onOpenRouteRisk)}
         >
-          <span aria-hidden>🌐</span>
-          <span>{copy.sceneStart}</span>
+          <span aria-hidden>⚓</span>
+          <span>{copy.routeRisk}</span>
         </button>
       ) : null}
 

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { HoverNav } from "@/components/HoverNav";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { UtilityChromeMenu } from "@/components/UtilityChromeMenu";
+import { RouteRiskDialog } from "@/components/globe/RouteRiskDialog";
 import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
@@ -54,7 +55,14 @@ export interface DashboardTopChromeProps {
   } | null;
   setChromeCoachStep: Dispatch<SetStateAction<ChromeCoachStep | null>>;
   setShowFeatureGuide: Dispatch<SetStateAction<boolean>>;
-  onSceneStart: () => void;
+  /**
+   * @deprecated 상단 「장면으로 들어가기」를 없애며 쓰지 않는다.
+   * GlobeDashboard가 아직 넘기고 있지만 그 파일은 다른 PR이 잡고 있어 이 PR에서는 넘김을 정리하지 않는다.
+   */
+  onSceneStart?: () => void;
+  /** 「항로 위험도」 버튼·메뉴 항목을 둘지 (기본 둔다) */
+  showRouteRiskEntry?: boolean;
+  onRouteRiskShownOnGlobe?: (lat: number, lng: number) => void;
   onOpenSources?: () => void;
   /** 「매일 아침 메일로 받기」 — 신청 창을 연다 (데스크톱) */
   onOpenBriefingSignup?: () => void;
@@ -116,7 +124,8 @@ export function DashboardTopChrome({
   getSceneForShare,
   setChromeCoachStep,
   setShowFeatureGuide,
-  onSceneStart,
+  showRouteRiskEntry = true,
+  onRouteRiskShownOnGlobe,
   onOpenSources,
   onOpenBriefingSignup,
   onOpenPurposeJob,
@@ -140,6 +149,8 @@ export function DashboardTopChrome({
   polymarketChip,
 }: DashboardTopChromeProps) {
   const [rightMetricsPinned, setRightMetricsPinned] = useState(false);
+  // 「항로 위험도」 창 — 상단 버튼과 메뉴 항목이 같은 창을 열도록 여기서 상태를 쥔다
+  const [routeRiskOpen, setRouteRiskOpen] = useState(false);
   if (intelSheetOpen) return null;
 
   const chromeVisible = entryGate === null && !showModePicker;
@@ -258,7 +269,7 @@ export function DashboardTopChrome({
                       getScene={getSceneForShare}
                       onTour={() => setChromeCoachStep("nav")}
                       onHelp={() => setShowFeatureGuide(true)}
-                      onSceneStart={onSceneStart}
+                      onOpenRouteRisk={() => setRouteRiskOpen(true)}
                       onOpenSources={onOpenSources}
                       onOpenPurposeJob={onOpenPurposeJob}
                       onOpenLayers={onOpenLayers}
@@ -367,11 +378,17 @@ export function DashboardTopChrome({
               ) : null}
               <button
                 type="button"
-                id="scene-mission-start"
-                onClick={onSceneStart}
+                id="route-risk-open"
+                onClick={() => setRouteRiskOpen(true)}
                 className={stripBtn}
+                aria-haspopup="dialog"
+                aria-label={
+                  labelLanguage === "en"
+                    ? "Open the route risk check for any two ports"
+                    : "전 세계 두 항구의 항로 위험도 열기"
+                }
               >
-                {t("sceneMissionStart", labelLanguage)}
+                ⚓ {labelLanguage === "en" ? "Route risk" : "항로 위험도"}
               </button>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -381,6 +398,14 @@ export function DashboardTopChrome({
           </div>
         }
       />
+
+      {showRouteRiskEntry && routeRiskOpen ? (
+        <RouteRiskDialog
+          lang={labelLanguage}
+          onClose={() => setRouteRiskOpen(false)}
+          onShowRoute={onRouteRiskShownOnGlobe}
+        />
+      ) : null}
     </>
   );
 }

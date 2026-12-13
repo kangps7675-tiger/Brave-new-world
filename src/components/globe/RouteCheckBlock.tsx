@@ -25,7 +25,12 @@ import { RouteRiskStrip } from "@/components/globe/RouteRiskStrip";
 import { RouteTradeoffCard, SPEED_DEFAULT_KN, clampSpeed } from "@/components/globe/RouteTradeoffCard";
 import { RoutePortWatchBadges } from "@/components/globe/RoutePortWatchBadges";
 
-type Props = { lang: LabelLanguage; onShowRoute?: (lat: number, lng: number) => void };
+type Props = {
+  lang: LabelLanguage;
+  onShowRoute?: (lat: number, lng: number) => void;
+  /** 하단 위험도 스트립(화면 아래 고정)을 이 창 안에서도 띄울지 — 항로 위험도 모달은 끔 */
+  showBottomStrip?: boolean;
+};
 
 const STANCE = {
   avoid: { ko: "우회 검토", en: "Consider rerouting", cls: "bg-rose-600 text-white" },
@@ -72,7 +77,7 @@ function stanceFor(option: RouteOption, hasData: boolean): keyof typeof STANCE {
  * 항로 확인 — 출발·도착 항구를 전 세계에서 검색해 고르면, 해협·운하를 따라 실제로 이어지는
  * 대표 항로를 세우고 구간별 위험도와 대안 항로를 함께 보여 준다.
  */
-export function RouteCheckBlock({ lang, onShowRoute }: Props) {
+export function RouteCheckBlock({ lang, onShowRoute, showBottomStrip = true }: Props) {
   const en = lang === "en";
   const [from, setFrom] = useState<RoutePort | null>(null);
   const [to, setTo] = useState<RoutePort | null>(null);
@@ -101,15 +106,16 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
 
   useEffect(() => setMounted(true), []);
 
-  // 새 조회 결과가 나오면 하단 스트립을 연다
+  // 새 조회 결과가 나오면 하단 스트립을 연다 (스트립을 쓰지 않는 창에서는 그대로 둔다)
   useEffect(() => {
+    if (!showBottomStrip) return;
     if (brief) setStripOpen(true);
     else setStripOpen(false);
-  }, [brief]);
+  }, [brief, showBottomStrip]);
 
   useEffect(() => {
-    setRouteStripOpen(stripOpen && Boolean(brief));
-  }, [stripOpen, brief]);
+    setRouteStripOpen(showBottomStrip && stripOpen && Boolean(brief));
+  }, [stripOpen, brief, showBottomStrip]);
 
   useEffect(() => () => setRouteStripOpen(false), []);
 
@@ -159,7 +165,7 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
       : [];
 
   const strip =
-    mounted && brief && selected && stripOpen
+    showBottomStrip && mounted && brief && selected && stripOpen
       ? createPortal(
           <RouteRiskStrip
             lang={lang}
@@ -448,38 +454,50 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
           <div>
             <p className="mb-1 flex items-center justify-between text-micro font-semibold text-sky-200/80">
               <span>{en ? "Segments" : "구간별 위험"}</span>
-              <button
-                type="button"
-                onClick={() => setStripOpen(true)}
-                className="rounded-sm bg-sky-500/20 px-1.5 py-0.5 text-micro font-normal text-sky-100/85 hover:bg-sky-500/30"
-              >
-                {en ? "Open bottom graph" : "하단 그래프 열기"}
-              </button>
+              {showBottomStrip ? (
+                <button
+                  type="button"
+                  onClick={() => setStripOpen(true)}
+                  className="rounded-sm bg-sky-500/20 px-1.5 py-0.5 text-micro font-normal text-sky-100/85 hover:bg-sky-500/30"
+                >
+                  {en ? "Open bottom graph" : "하단 그래프 열기"}
+                </button>
+              ) : null}
             </p>
             <ul className="space-y-0.5">
               {selected.segments.map((s) => {
                 const mid = routeMidpoint(s.points);
+                const body = (
+                  <>
+                    <i className={`h-2 w-2 shrink-0 rounded-full ${RISK_DOT[s.risk]}`} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{en ? s.en : s.ko}</span>
+                    <span className="shrink-0 text-sky-100/55">{s.lengthNm.toLocaleString()}nm</span>
+                    {s.strikes30d > 0 ? (
+                      <span className="shrink-0 rounded-sm bg-rose-600/30 px-1 text-rose-100">
+                        {en ? `${s.strikes30d} strikes` : `피격 ${s.strikes30d}`}
+                      </span>
+                    ) : null}
+                    {s.warnings > 0 ? (
+                      <span className="shrink-0 rounded-sm bg-amber-500/20 px-1 text-amber-100">
+                        {en ? `${s.warnings} warn` : `경보 ${s.warnings}`}
+                      </span>
+                    ) : null}
+                  </>
+                );
+                const rowClass = "flex w-full items-center gap-1.5 rounded-sm px-1 py-0.5 text-left text-micro text-sky-100/85";
                 return (
                   <li key={s.id}>
-                    <button
-                      type="button"
-                      onClick={() => onShowRoute?.(mid.lat, mid.lng)}
-                      className="flex w-full items-center gap-1.5 rounded-sm px-1 py-0.5 text-left text-micro text-sky-100/85 hover:bg-sky-500/10"
-                    >
-                      <i className={`h-2 w-2 shrink-0 rounded-full ${RISK_DOT[s.risk]}`} aria-hidden />
-                      <span className="min-w-0 flex-1 truncate">{en ? s.en : s.ko}</span>
-                      <span className="shrink-0 text-sky-100/55">{s.lengthNm.toLocaleString()}nm</span>
-                      {s.strikes30d > 0 ? (
-                        <span className="shrink-0 rounded-sm bg-rose-600/30 px-1 text-rose-100">
-                          {en ? `${s.strikes30d} strikes` : `피격 ${s.strikes30d}`}
-                        </span>
-                      ) : null}
-                      {s.warnings > 0 ? (
-                        <span className="shrink-0 rounded-sm bg-amber-500/20 px-1 text-amber-100">
-                          {en ? `${s.warnings} warn` : `경보 ${s.warnings}`}
-                        </span>
-                      ) : null}
-                    </button>
+                    {onShowRoute ? (
+                      <button
+                        type="button"
+                        onClick={() => onShowRoute(mid.lat, mid.lng)}
+                        className={`${rowClass} hover:bg-sky-500/10`}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={rowClass}>{body}</div>
+                    )}
                   </li>
                 );
               })}
@@ -535,18 +553,20 @@ export function RouteCheckBlock({ lang, onShowRoute }: Props) {
             </div>
           ) : null}
 
-          <div className="flex gap-1">
-            <button
-              type="button"
-              className="rounded-sm bg-sky-500/25 px-2 py-1 text-micro"
-              onClick={() => {
-                const mid = routeMidpoint(selected.points);
-                onShowRoute?.(mid.lat, mid.lng);
-              }}
-            >
-              {en ? "Center map on route" : "지도를 항로 가운데로"}
-            </button>
-          </div>
+          {onShowRoute ? (
+            <div className="flex gap-1">
+              <button
+                type="button"
+                className="rounded-sm bg-sky-500/25 px-2 py-1 text-micro"
+                onClick={() => {
+                  const mid = routeMidpoint(selected.points);
+                  onShowRoute(mid.lat, mid.lng);
+                }}
+              >
+                {en ? "Center map on route" : "지도를 항로 가운데로"}
+              </button>
+            </div>
+          ) : null}
 
           <ul className="list-disc space-y-0.5 pl-4 text-micro leading-snug text-sky-100/55">
             {brief.limits.map((x) => (

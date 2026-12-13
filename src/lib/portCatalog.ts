@@ -226,10 +226,10 @@ export function normalizePortQuery(text: string): string {
     .replace(/[\s\-_.·()/]/g, "");
 }
 
-type Haystack = { text: string; weight: number };
+export type PortHaystack = { text: string; weight: number };
 
-function haystacks(p: Port): Haystack[] {
-  const out: Haystack[] = [
+export function portHaystacks(p: Port): PortHaystack[] {
+  const out: PortHaystack[] = [
     { text: normalizePortQuery(p.en), weight: 0 },
     { text: normalizePortQuery(p.ko), weight: 0 },
     { text: normalizePortQuery(p.countryKo), weight: -20 },
@@ -239,7 +239,24 @@ function haystacks(p: Port): Haystack[] {
   return out.filter((h) => h.text.length > 0);
 }
 
-const HAY = new Map<string, Haystack[]>(PORTS.map((p) => [p.id, haystacks(p)]));
+const HAY = new Map<string, PortHaystack[]>(PORTS.map((p) => [p.id, portHaystacks(p)]));
+
+/**
+ * 항구 하나의 검색 점수 — 정확 일치 120, 앞부분 일치 90(길이 차만큼 감점), 부분 일치 55.
+ * 전 세계 항구 색인(`portDirectory`)도 같은 규칙을 써서, 손수 고른 항구와 WPI 항구가
+ * 한 목록에서 같은 기준으로 줄을 선다.
+ */
+export function scorePortHaystacks(hays: readonly PortHaystack[], needles: readonly string[]): number {
+  let best = -1;
+  for (const h of hays) {
+    for (const needle of needles) {
+      if (h.text === needle) best = Math.max(best, 120 + h.weight);
+      else if (h.text.startsWith(needle)) best = Math.max(best, 90 + h.weight - Math.min(20, h.text.length - needle.length));
+      else if (h.text.includes(needle)) best = Math.max(best, 55 + h.weight);
+    }
+  }
+  return best;
+}
 
 /** 흔한 한국어 국가 약칭 → 영문 국가명 정규화 값 */
 const COUNTRY_QUERY: Record<string, string> = {
@@ -277,6 +294,11 @@ const COUNTRY_QUERY: Record<string, string> = {
   필리핀: "philippines",
 };
 
+/** 검색어가 나라 이름의 흔한 한국어 약칭이면 정규화된 영문 국가명을 함께 돌려준다 */
+export function countryQueryAlias(normalizedQuery: string): string | undefined {
+  return COUNTRY_QUERY[normalizedQuery];
+}
+
 export function searchPorts(query: string, limit = 8): Port[] {
   const q = normalizePortQuery(query);
   if (!q) return PORTS.filter((p) => p.major).slice(0, limit);
@@ -285,14 +307,7 @@ export function searchPorts(query: string, limit = 8): Port[] {
   if (country) queries.push(country);
   const scored: Array<{ p: Port; score: number }> = [];
   for (const p of PORTS) {
-    let best = -1;
-    for (const h of HAY.get(p.id) ?? []) {
-      for (const needle of queries) {
-        if (h.text === needle) best = Math.max(best, 120 + h.weight);
-        else if (h.text.startsWith(needle)) best = Math.max(best, 90 + h.weight - Math.min(20, h.text.length - needle.length));
-        else if (h.text.includes(needle)) best = Math.max(best, 55 + h.weight);
-      }
-    }
+    const best = scorePortHaystacks(HAY.get(p.id) ?? [], queries);
     if (best <= 0) continue;
     scored.push({ p, score: best + (p.major ? 6 : 0) });
   }

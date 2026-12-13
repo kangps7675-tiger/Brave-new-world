@@ -22,7 +22,7 @@ function renderMenu(flat: boolean) {
       onOpenData: noop,
       onOpenControlsGuide: noop,
       onOpenSources: noop,
-      onSceneStart: noop,
+      onOpenRouteRisk: noop,
     }),
   );
 }

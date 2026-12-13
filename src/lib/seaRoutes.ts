@@ -8,6 +8,7 @@
 
 import { isLandLngLat } from "@/lib/landMask1deg";
 import { routeOceanWaypoints } from "@/lib/oceanRoute";
+import { isSeaConnected } from "@/lib/seaWaterBody";
 
 export type LL = readonly [number, number];
 
@@ -135,6 +136,10 @@ export const SEA_NODES: readonly SeaNode[] = [
   { id: "brisbane-off", ko: "브리즈번 앞바다", en: "Off Brisbane", lat: -27.0, lng: 155.5 },
   { id: "nz-n", ko: "뉴질랜드 북부 앞바다", en: "Off northern New Zealand", lat: -36.0, lng: 176.0 },
   { id: "south-china", ko: "남중국해", en: "South China Sea", lat: 10.0, lng: 111.0 },
+  { id: "sc-n", ko: "남중국해 북부", en: "Northern South China Sea", lat: 16.5, lng: 118.0 },
+  { id: "sulu", ko: "술루해", en: "Sulu Sea", lat: 8.0, lng: 120.5 },
+  { id: "celebes", ko: "술라웨시해", en: "Celebes Sea", lat: 4.0, lng: 124.0 },
+  { id: "philippine-sea", ko: "필리핀해", en: "Philippine Sea", lat: 16.0, lng: 128.0 },
   { id: "hong-kong-sea", ko: "홍콩 앞바다", en: "Off Hong Kong", lat: 20.5, lng: 114.5 },
   { id: "pearl-river", ko: "주장 삼각주 앞바다", en: "Pearl River estuary", lat: 21.8, lng: 114.3 },
   { id: "sc-east", ko: "남중국해 동부", en: "Eastern South China Sea", lat: 14.0, lng: 117.0 },
@@ -150,12 +155,16 @@ export const SEA_NODES: readonly SeaNode[] = [
   { id: "japan-sea-c", ko: "동해 북부", en: "Northern East Sea", lat: 39.0, lng: 134.0 },
   { id: "japan-sea-n", ko: "일본해 서북부", en: "NW Sea of Japan", lat: 42.5, lng: 136.5 },
   { id: "tsugaru", ko: "쓰가루 해협", en: "Tsugaru Strait", lat: 41.6, lng: 141.8, choke: true },
+  { id: "japan-s", ko: "일본 남부 앞바다", en: "Off southern Japan", lat: 31.5, lng: 135.5 },
   { id: "japan-e", ko: "일본 동부 태평양", en: "Off eastern Japan", lat: 35.0, lng: 143.0 },
 
   // 태평양
   { id: "pacific-nw", ko: "북서태평양", en: "Northwest Pacific", lat: 45.0, lng: 160.0 },
   { id: "dateline-n", ko: "북태평양 날짜변경선", en: "North Pacific near dateline", lat: 40.0, lng: 185.0 },
   { id: "pacific-n", ko: "북태평양 동부", en: "Eastern North Pacific", lat: 35.0, lng: 215.0 },
+  { id: "hawaii-off", ko: "하와이 앞바다", en: "Off Hawaii", lat: 20.0, lng: 203.0 },
+  { id: "pacific-c", ko: "중부 태평양", en: "Central Pacific", lat: 2.0, lng: 200.0 },
+  { id: "tahiti-off", ko: "타히티 앞바다", en: "Off Tahiti", lat: -18.0, lng: 211.0 },
   { id: "us-west-n", ko: "미국 북서 연안 앞바다", en: "Off Pacific Northwest", lat: 46.0, lng: 233.0 },
   { id: "dateline-s", ko: "남태평양 날짜변경선", en: "South Pacific near dateline", lat: -25.0, lng: 178.0 },
   { id: "pacific-s", ko: "남태평양 동부", en: "Eastern South Pacific", lat: -20.0, lng: 215.0 },
@@ -322,6 +331,15 @@ export const SEA_EDGES: readonly (readonly [string, string])[] = [
   ["flores", "timor"],
   ["south-china", "hong-kong-sea"],
   ["south-china", "sc-east"],
+  ["south-china", "sc-n"],
+  ["sc-n", "sc-east"],
+  ["sc-n", "sulu"],
+  ["sulu", "sc-east"],
+  ["sulu", "celebes"],
+  ["sulu", "philippine-sea"],
+  ["celebes", "makassar"],
+  ["philippine-sea", "taiwan-e"],
+  ["philippine-sea", "japan-e"],
   ["hong-kong-sea", "pearl-river"],
   ["sc-east", "luzon"],
   ["sc-east", "taiwan-e"],
@@ -341,12 +359,23 @@ export const SEA_EDGES: readonly (readonly [string, string])[] = [
   ["japan-sea-c", "japan-sea-n"],
   ["japan-sea-n", "tsugaru"],
   ["tsugaru", "japan-e"],
+  ["korea-strait", "japan-s"],
+  ["japan-s", "ecs"],
+  ["japan-s", "japan-e"],
   ["japan-e", "pacific-nw"],
   ["japan-e", "taiwan-e"],
 
   // 태평양·오세아니아
   ["pacific-nw", "dateline-n"],
   ["dateline-n", "pacific-n"],
+  ["dateline-n", "hawaii-off"],
+  ["pacific-n", "hawaii-off"],
+  ["hawaii-off", "pacific-c"],
+  ["hawaii-off", "philippine-sea"],
+  ["pacific-c", "pacific-s"],
+  ["pacific-c", "dateline-s"],
+  ["tahiti-off", "pacific-c"],
+  ["tahiti-off", "pacific-s"],
   ["pacific-n", "us-west-n"],
   ["us-west-n", "us-west-s"],
   ["us-west-s", "pacific-n"],
@@ -456,7 +485,9 @@ export function shortestSeaNodePath(
   return null;
 }
 
-/** 두 점을 잇는 선이 육지를 지나지 않는지 (1° 격자, 끝점 근처는 항구 좌표라 건너뜀) */
+/**
+ * 두 점을 잇는 선이 육지를 지나지 않는지 (1° 격자, 끝점 근처는 항구 좌표라 건너뜀)
+ */
 export function segmentStaysWet(a: LL, b: LL): boolean {
   const samples = Math.max(6, Math.min(40, Math.ceil(distanceNm(a, b) / 60)));
   for (let i = 1; i < samples; i += 1) {
@@ -471,21 +502,37 @@ export function segmentStaysWet(a: LL, b: LL): boolean {
 type LLp = { lat: number; lng: number };
 const legCache = new Map<string, LL[]>();
 
-/** 항구 좌표 → 길목 노드. 곧은 선이 육지를 스치면 바다만 따라 우회한다. */
-export function legToNode(port: LL, nodeId: string): LL[] {
-  const key = `${port[0].toFixed(3)},${port[1].toFixed(3)}>${nodeId}`;
+/**
+ * 항구 좌표 → 길목 노드. 곧은 선이 육지를 스치면 바다만 따라 우회한다.
+ *
+ * 우회도 실패하면 기본은 null — 육지를 가로지르는 선을 항로로 그리지 않는다(내륙·호수 항구).
+ * 다만 손수 고른 항구의 길목은 `allowLandFallback`으로 예전처럼 직선을 남긴다. 1° 격자가
+ * 좁은 만을 육지로 칠하는 곳(핀란드만 동쪽 끝의 상트페테르부르크 등)에서 그 항구의
+ * 항로가 통째로 사라지는 것을 막기 위해서다.
+ */
+export function legToNode(port: LL, nodeId: string, opts: { allowLandFallback?: boolean } = {}): LL[] | null {
+  const key = `${port[0].toFixed(3)},${port[1].toFixed(3)}>${nodeId}${opts.allowLandFallback ? "!" : ""}`;
   const hit = legCache.get(key);
   if (hit) return hit;
   const n = NODE[nodeId];
-  if (!n) return [port];
+  if (!n) return null;
   const target: LL = [n.lat, n.lng];
-  let out: LL[] = [port, target];
-  if (!segmentStaysWet(port, target)) {
+  let out: LL[];
+  if (segmentStaysWet(port, target)) {
+    out = [port, target];
+  } else {
     const routed = routeOceanWaypoints([
       { lat: port[0], lng: port[1] } satisfies LLp,
       { lat: n.lat, lng: n.lng } satisfies LLp,
     ]);
-    if (routed.length >= 2) out = routed.map((p) => [p.lat, p.lng] as LL);
+    // 우회 결과가 노드에 닿아야 항로로 쓴다 — 도중에 끊겼거나 비면 이을 수 없는 항구다
+    const last = routed[routed.length - 1];
+    if (routed.length < 2 || !last || distanceNm([last.lat, last.lng], target) > 5) {
+      if (!opts.allowLandFallback) return null;
+      out = [port, target];
+    } else {
+      out = routed.map((p) => [p.lat, p.lng] as LL);
+    }
   }
   if (legCache.size > 400) legCache.clear();
   legCache.set(key, out);
@@ -494,16 +541,50 @@ export function legToNode(port: LL, nodeId: string): LL[] {
 
 export type SeaPortPoint = { lat: number; lng: number; gateway?: string | null };
 
-/** 항구가 망에 붙을 길목을 고른다. 지정된 gateway가 없으면 가장 가까운 노드. */
-export function gatewayForPoint(p: SeaPortPoint): string | null {
-  if (p.gateway && NODE[p.gateway]) return p.gateway;
-  let best: { id: string; nm: number } | null = null;
-  for (const n of SEA_NODES) {
-    const d = distanceNm([p.lat, p.lng], [n.lat, n.lng]);
-    if (!best || d < best.nm) best = { id: n.id, nm: d };
-  }
-  return best?.id ?? null;
+/**
+ * 가까운 길목 노드 후보를 거리순으로. 항구에서 가장 가까운 노드가 반도·섬 건너편에
+ * 있을 수 있어서, 이어 보기를 여러 후보로 해 본다.
+ */
+function nearestNodes(p: SeaPortPoint, count: number): Array<{ id: string; nm: number }> {
+  const all = SEA_NODES.map((n) => ({ id: n.id, nm: distanceNm([p.lat, p.lng], [n.lat, n.lng]) }));
+  all.sort((a, b) => a.nm - b.nm);
+  return all.slice(0, count);
 }
+
+export type GatewayOptions = {
+  /** 이어 볼 가까운 후보 수 (기본 4) */
+  candidates?: number;
+};
+
+/**
+ * 항구가 망에 붙을 길목을 고른다.
+ *  ① 지정된 gateway가 있으면 그대로 (손수 고른 164개 항구)
+ *  ② 호수·카스피해처럼 대양과 끊긴 물은 null
+ *  ③ 가까운 노드부터 차례대로, 항구에서 바다로 이어지는 길이 있는지 본다
+ *  ④ 다 실패하면 null — 육로로만 닿는 항구다
+ *
+ * 1° 격자에서 항구 바로 얕은 물이 육지로 찍히는 일이 흔해서, 곧은 선만 보고는 고를 수 없다.
+ * 그 대신 실제로 이어 보는 편(legToNode, A* 우회)이 정확하다.
+ */
+export function gatewayForPoint(p: SeaPortPoint, opts: GatewayOptions = {}): string | null {
+  if (p.gateway && NODE[p.gateway]) return p.gateway;
+  if (!isSeaConnected(p.lat, p.lng, SEA_NODES)) return null;
+  const candidates = nearestNodes(p, opts.candidates ?? 4);
+  for (const c of candidates) {
+    if (legToNode([p.lat, p.lng], c.id)) return c.id;
+  }
+  return null;
+}
+
+/**
+ * 화면에서 고를 수 있는 항구인지 — 검색 결과마다 불리므로 A* 없이 빠르게 본다.
+ * 1° 격자에서 항구가 대양과 이어진 물에 닿는지만 본다(호수·카스피해·내륙 하천은 제외).
+ * 실제 항로 연결은 항로를 계산할 때 다시 판단한다.
+ */
+export function isOnSeaNetwork(lat: number, lng: number): boolean {
+  return isSeaConnected(lat, lng, SEA_NODES);
+}
+
 
 export type SeaPathLeg = {
   /** "port"는 항구 자체, 그 밖은 seaRoutes 노드 id */
@@ -547,6 +628,71 @@ function dedupe(points: LL[]): LL[] {
   return out;
 }
 
+/**
+ * 두 항구를 곧게, 혹은 바다만 따라 바로 잇는다. 못 이으면 null.
+ *
+ * 항구 좌표 자체가 1° 육지 칸에 찍히는 일이 흔해서, 바다 우회는 항구에서 조금
+ * 떨어진 물칸에서 시작해 조금 못 미쳐 끝난다. 그 틈(최대 120해리)은 항구와 이어 준다 —
+ * 그렇지 않으면 남아공·보르네오 같은 연안 항구의 곧은 항로가 통째로 버려진다.
+ */
+function directLeg(from: SeaPortPoint, to: SeaPortPoint): LL[] | null {
+  const a: LL = [from.lat, from.lng];
+  const b: LL = [to.lat, to.lng];
+  const gcd = distanceNm(a, b);
+  if (segmentStaysWet(a, b)) return [a, b];
+
+  const routed = routeOceanWaypoints([{ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] }]);
+  if (routed.length < 2) return null;
+  const first = routed[0]!;
+  const last = routed[routed.length - 1]!;
+  if (distanceNm([first.lat, first.lng], a) > 120) return null;
+  if (distanceNm([last.lat, last.lng], b) > 120) return null;
+
+  const points: LL[] = [a, ...routed.map((p) => [p.lat, p.lng] as LL), b];
+  // 중간이 끊긴 채 짧아진 체인은 걸러 낸다 — 바다 항로가 대권보다 짧을 수는 없다
+  const len = pathLengthNm(points);
+  if (len < gcd * 0.98) return null;
+  return points;
+}
+
+/** 점열의 길이(해리) */
+function pathLengthNm(points: readonly LL[]): number {
+  let sum = 0;
+  for (let i = 0; i < points.length - 1; i += 1) sum += distanceNm(points[i]!, points[i + 1]!);
+  return sum;
+}
+
+/** 항로가 스치는 길목 노드 — 점열 순서대로, 45해리 안에 든 것만 */
+function nodesNearPath(points: readonly LL[], nm = 45): string[] {
+  const out: string[] = [];
+  for (const p of points) {
+    let best: { id: string; nm: number } | null = null;
+    for (const n of SEA_NODES) {
+      const d = distanceNm(p, [n.lat, n.lng]);
+      if (!best || d < best.nm) best = { id: n.id, nm: d };
+    }
+    if (best && best.nm <= nm && !out.includes(best.id)) out.push(best.id);
+  }
+  return out;
+}
+
+/** 짧은 구간은 노드 망을 돌아가지 말고 바다로 곧장 잇는 쪽이 정확하다 */
+const MAX_DIRECT_NM = 1500;
+const DIRECT_RATIO = 1.4;
+
+function directRoute(from: SeaPortPoint, to: SeaPortPoint): SeaPath | null {
+  const direct = directLeg(from, to);
+  if (!direct) return null;
+  const points = unwrap(dedupe(direct));
+  const near = nodesNearPath(points);
+  return {
+    points,
+    legs: [{ a: "port", b: "port", points }],
+    via: near.map((id) => NODE[id]!).filter((n) => n.choke),
+    nodeIds: near,
+  };
+}
+
 /** 두 항구(좌표)를 바다만 따라 잇는다. 망에 붙지 못하면 null. */
 export function planSeaPath(
   from: SeaPortPoint,
@@ -565,8 +711,18 @@ export function planSeaPath(
   const nodePath = shortestSeaNodePath(a, b, blocked);
   if (!nodePath) return null;
 
-  const head = legToNode([from.lat, from.lng], a);
-  const tail = legToNode([to.lat, to.lng], b);
+  const head = legToNode([from.lat, from.lng], a, { allowLandFallback: Boolean(from.gateway && NODE[from.gateway]) });
+  const tail = legToNode([to.lat, to.lng], b, { allowLandFallback: Boolean(to.gateway && NODE[to.gateway]) });
+  if (!head || !tail) return null;
+
+  // 같은 길목에 붙는 두 항구 — 노드까지 갔다 오지 말고 곧창 잇는다 (같은 만·연안)
+  if (a === b) {
+    const direct = directLeg(from, to);
+    if (direct) {
+      const points = unwrap(dedupe(direct));
+      return { points, legs: [{ a: "port", b: "port", points }], via: [], nodeIds: [a] };
+    }
+  }
 
   const legs: SeaPathLeg[] = [{ a: "port", b: a, points: head }];
   for (let i = 1; i < nodePath.length; i += 1) {
@@ -575,6 +731,27 @@ export function planSeaPath(
     legs.push({ a: prev.id, b: cur.id, points: [[prev.lat, prev.lng], [cur.lat, cur.lng]] });
   }
   legs.push({ a: b, b: "port", points: [...tail].reverse() });
+
+  // 노드 망을 거치느라 곧창 거리보다 크게 돌아가는 경우(같은 바다의 가까운 두 항구)는
+  // 바다로 곧장 이어 본다. 곧은 선이 바다로 이어지는 경우에는 거리와 상관없이 그 선을 쓴다.
+  // 다만 노드 항로가 해협·운하를 지난다면 곧장 잇지 않는다 — 구간별 위험도는 길목 단위로
+  // 매기므로, 길목을 건너뛰면 위험 표시가 통째로 사라진다.
+  // 우회로(희망봉·순다)를 지을 때도 길목을 피해야 하므로 곧장 잇기를 쓰지 않는다.
+  const crossesChoke = nodePath.some((id) => NODE[id]?.choke);
+  const gcd = distanceNm([from.lat, from.lng], [to.lat, to.lng]);
+  if (!blocked && !crossesChoke) {
+    const straight = segmentStaysWet([from.lat, from.lng], [to.lat, to.lng]);
+    if (straight) {
+      const route = directRoute(from, to);
+      if (route) return route;
+    } else if (gcd <= MAX_DIRECT_NM) {
+      const nodeLen = legs.reduce((sum, l) => sum + pathLengthNm(l.points), 0);
+      if (nodeLen > gcd * DIRECT_RATIO) {
+        const route = directRoute(from, to);
+        if (route && pathLengthNm(route.points) < nodeLen) return route;
+      }
+    }
+  }
 
   const flat: LL[] = [];
   for (const leg of legs) flat.push(...leg.points);
