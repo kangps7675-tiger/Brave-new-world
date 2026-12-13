@@ -109,6 +109,9 @@ type UseDailyLampPipelineResult = {
  * 동작 변경 없음: Dashboard 인라인 상태·이펙트와 동일.
  * (히스토리 라이브 레이어 prefs 복원 이펙트는 포함하지 않는다.)
  */
+/** 오늘의 등불 노출 스위치 — 끄면 자동 점화와 접힌 탭이 모두 사라진다 */
+const DAILY_LAMP_RETIRED = true;
+
 export function useDailyLampPipeline({
   calendarDayKey,
   lampContentSlot,
@@ -325,6 +328,18 @@ export function useDailyLampPipeline({
    * SLA: 게이트 해제 후 /api/lamp-news 응답까지 대기 — 카드 없으면 등불 생략.
    */
   useEffect(() => {
+    /**
+     * 오늘의 등불은 2026-12-13에 화면에서 뺐다.
+     * 지구본을 덮고, 첫 진입에 자동으로 열리는 Polymarket 분석 창과 겹쳤다.
+     * 여기서 점화만 멈춘다 — 주간 회고(weeklyRecap)와 나머지 파이프라인은 그대로 돈다.
+     */
+    if (DAILY_LAMP_RETIRED) {
+      lampModeSwitchPendingRef.current = false;
+      if (periodicBriefing) setPeriodicBriefing(null);
+      if (foldedPeriodicBriefing) setFoldedPeriodicBriefing(null);
+      if (!dailyLampSettled) setDailyLampSettled(true);
+      return;
+    }
     if (isLoading || loadError || !globeReady) return;
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceChecked || !langChoiceDone) return;

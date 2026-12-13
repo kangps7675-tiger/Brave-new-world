@@ -156,6 +156,16 @@ import type { MobileAppTab } from "@/lib/mobileApp/tabs";
 import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
+import {
+  dockLayerFlags,
+  isFrontViewId,
+  isMaritimeViewId,
+  type FrontViewId,
+  type MaritimeViewId,
+} from "@/lib/rightDockLayout";
+import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
+import { SegmentedDockPanel } from "@/components/globe/SegmentedDockPanel";
 import { LandActivityPanel } from "@/components/globe/LandActivityPanel";
 import { useLandActivityLayer } from "@/components/globe/hooks/useLandActivityLayer";
 import type { LandContinentId, LandCountryGroupId } from "@/lib/land/landMilitaryActivity";
@@ -1200,7 +1210,6 @@ export function GlobeDashboard({
     weeklyRecapSettled,
     periodicBriefing,
     setPeriodicBriefing,
-    foldedPeriodicBriefing,
     setFoldedPeriodicBriefing,
     setDailyLampSettled,
     wtiSnapshot,
@@ -1210,7 +1219,6 @@ export function GlobeDashboard({
     lampModeSwitchPendingRef,
     weeklyExpanded,
     issueUiPausedForLamp,
-    showLampPreparing,
     todayUtc,
     effectiveAsOf,
     isHistoricalView,
@@ -1282,6 +1290,8 @@ export function GlobeDashboard({
   const [navalCountry, setNavalCountry] = useState<NavalCountryCode | "all">("all");
   const [navalLayerOn, setNavalLayerOn] = useState(false);
   const [navalPanelOpen, setNavalPanelOpen] = useState(false);
+  /** 도크 '해양' 탭 안 알약 — 선박/보험료/해역/5대양 */
+  const [maritimeView, setMaritimeView] = useState<MaritimeViewId>("ships");
   const navalActivity = useNavalActivityLayer({
     enabled: navalPanelOpen || navalLayerOn,
     lang: layerPrefs.labelLanguage === "en" ? "en" : "ko",
@@ -1298,6 +1308,11 @@ export function GlobeDashboard({
   const [landGroup, setLandGroup] = useState<LandCountryGroupId | "all">("all");
   const [landLayerOn, setLandLayerOn] = useState(false);
   const [landPanelOpen, setLandPanelOpen] = useState(false);
+  /** 도크 '전선·육상' 탭 안 알약 — 전선/육상 */
+  const [frontView, setFrontView] = useState<FrontViewId>("front");
+  /** 양피지에서 「추이 보기」를 누르면 도크 「예측」 칸을 열고 그 마켓을 고른다 */
+  const [dockOpenRequest, setDockOpenRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [predictFocusId, setPredictFocusId] = useState<string | null>(null);
   const [landSelectedId, setLandSelectedId] = useState<string | null>(null);
   const landActivity = useLandActivityLayer({
     enabled: landPanelOpen || landLayerOn,
@@ -6988,167 +7003,214 @@ export function GlobeDashboard({
           <RightDock
             lang={labelLanguage}
             compact={isPhoneUi}
+            openRequest={dockOpenRequest}
+            defaultOpenId="predict"
             onActiveChange={(id) => {
-              setNavalPanelOpen(id === "oceans");
-              setLandPanelOpen(id === "land");
+              const flags = dockLayerFlags(id, frontView, maritimeView);
+              setNavalPanelOpen(flags.navalPanelOpen);
+              setLandPanelOpen(flags.landPanelOpen);
             }}
             entries={[
               {
-                id: "stack",
-                label: labelLanguage === "en" ? "Ships" : "선박",
+                id: "predict",
+                label: labelLanguage === "en" ? "Polymarket" : "예측",
                 title:
                   labelLanguage === "en"
-                    ? `Vessel incidents · ${incidentStackItems.length}`
-                    : `선박 사건 · ${incidentStackItems.length}건`,
-                count: stackUnread > 0 ? stackUnread : incidentStackItems.length,
+                    ? "Prediction markets · probability history, order book, evidence"
+                    : "예측 시장 · 확률 추이·호가창·근거",
                 content: (
-                  <IncidentStack
-                    embedded
+                  <PolymarketPanel
                     lang={labelLanguage}
-                    items={incidentStackItems}
-                    readIds={liveuaReadIds}
-                    unreadCount={stackUnread}
-                    selectedId={stackSelectedId}
-                    onSelect={(id) => {
-                      setStackSelectedId(id);
-                      const picked = incidentStackItems.find((x) => x.id === id);
-                      if (picked?.source === "liveua") markLiveuaRead(picked.id);
-                      // 한 건을 누르면 큰 양피지로 (일반 속보와 같은 방식)
-                      if (picked) setStackParchmentId(picked.id);
-                      // 사건을 누르면 바로 그 좌표로 — 지도 이동 버튼을 따로 누르지 않아도 된다
-                      if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
-                        unifiedFlyTo(picked.lat, picked.lng, 0.5);
-                      }
-                    }}
-                    onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
-                    onMarkAllRead={markAllLiveuaRead}
-                    onOpenDossier={(id) => selectDeskItem(id)}
-                    onGoToLocation={(it) => {
-                      unifiedFlyTo(it.lat, it.lng, 0.5);
-                    }}
+                    compact={isPhoneUi}
+                    flush
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+                    focusMarketId={predictFocusId}
+                    onFocusConsumed={() => setPredictFocusId(null)}
                   />
                 ),
               },
               {
-                id: "war-risk",
-                label: labelLanguage === "en" ? "Insurance" : "보험료",
+                id: "front",
+                label: labelLanguage === "en" ? "Front" : "전선·육상",
                 title:
                   labelLanguage === "en"
-                    ? "War-risk premium · as reported"
-                    : "전쟁위험 보험료 · 보도 기준",
-                content: <WarRiskStrip lang={labelLanguage} compact={isPhoneUi} flush />,
+                    ? `Front-line feed · ground military activity · ${feedCounts.front ?? 0}`
+                    : `전선 속보 · 육상 군사활동 · ${feedCounts.front ?? 0}건`,
+                count: feedCounts.front ?? 0,
+                content: (
+                  <SegmentedDockPanel
+                    lang={labelLanguage}
+                    active={frontView}
+                    onActiveChange={(id) => {
+                      if (!isFrontViewId(id)) return;
+                      setFrontView(id);
+                      const flags = dockLayerFlags("front", id, maritimeView);
+                      setNavalPanelOpen(flags.navalPanelOpen);
+                      setLandPanelOpen(flags.landPanelOpen);
+                    }}
+                    views={[
+                      {
+                        id: "front",
+                        label: labelLanguage === "en" ? "Front line" : "전선",
+                        count: feedCounts.front ?? 0,
+                        content: (
+                                <FeedDrawer
+                                  embedded
+                                  lang={labelLanguage}
+                                  signatures={feedSignatures}
+                                  counts={feedCounts}
+                                  renderTab={renderFeedTab}
+                                />
+                        ),
+                      },
+                      {
+                        id: "ground",
+                        label: labelLanguage === "en" ? "Ground" : "육상",
+                        content: (
+                          <LandActivityPanel
+                            lang={labelLanguage}
+                            compact={isPhoneUi}
+                            flush
+                            items={landActivity.items}
+                            allItems={landActivity.allItems}
+                            total={landActivity.totals?.items ?? landActivity.allItems.length}
+                            totals={landActivity.totals}
+                            sources={landActivity.sources}
+                            honesty={landActivity.honesty}
+                            status={landActivity.status}
+                            failedAt={landActivity.failedAt}
+                            continent={landContinent}
+                            group={landGroup}
+                            onContinentChange={setLandContinent}
+                            onGroupChange={setLandGroup}
+                            layerOn={landLayerOn}
+                            onToggleLayer={setLandLayerOn}
+                            selectedId={landSelectedId}
+                            onSelect={setLandSelectedId}
+                            markerSummary={landActivity.markerSummary}
+                            onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.6)}
+                            onRetry={() => void landActivity.refresh()}
+                          />
+                        ),
+                      },
+                    ]}
+                  />
+                ),
+              },
+              {
+                id: "maritime",
+                label: labelLanguage === "en" ? "Maritime" : "해양",
+                title:
+                  labelLanguage === "en"
+                    ? "Vessel incidents · war-risk premium · sea state · five oceans"
+                    : "선박 사건 · 전쟁위험 보험료 · 해역 · 5대양",
+                content: (
+                  <SegmentedDockPanel
+                    lang={labelLanguage}
+                    active={maritimeView}
+                    onActiveChange={(id) => {
+                      if (!isMaritimeViewId(id)) return;
+                      setMaritimeView(id);
+                      const flags = dockLayerFlags("maritime", frontView, id);
+                      setNavalPanelOpen(flags.navalPanelOpen);
+                      setLandPanelOpen(flags.landPanelOpen);
+                    }}
+                    views={[
+                      {
+                        id: "ships",
+                        label: labelLanguage === "en" ? "Ships" : "선박",
+                        count: stackUnread > 0 ? stackUnread : incidentStackItems.length,
+                        content: (
+                          <IncidentStack
+                            embedded
+                            lang={labelLanguage}
+                            items={incidentStackItems}
+                            readIds={liveuaReadIds}
+                            unreadCount={stackUnread}
+                            selectedId={stackSelectedId}
+                            onSelect={(id) => {
+                              setStackSelectedId(id);
+                              const picked = incidentStackItems.find((x) => x.id === id);
+                              if (picked?.source === "liveua") markLiveuaRead(picked.id);
+                              // 한 건을 누르면 큰 양피지로 (일반 속보와 같은 방식)
+                              if (picked) setStackParchmentId(picked.id);
+                              // 사건을 누르면 바로 그 좌표로 — 지도 이동 버튼을 따로 누르지 않아도 된다
+                              if (picked && Number.isFinite(picked.lat) && Number.isFinite(picked.lng)) {
+                                unifiedFlyTo(picked.lat, picked.lng, 0.5);
+                              }
+                            }}
+                            onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
+                            onMarkAllRead={markAllLiveuaRead}
+                            onOpenDossier={(id) => selectDeskItem(id)}
+                            onGoToLocation={(it) => {
+                              unifiedFlyTo(it.lat, it.lng, 0.5);
+                            }}
+                          />
+                        ),
+                      },
+                      {
+                        id: "insurance",
+                        label: labelLanguage === "en" ? "Insurance" : "보험료",
+                        content: (
+        <WarRiskStrip lang={labelLanguage} compact={isPhoneUi} flush />
+                        ),
+                      },
+                      ...(isPhoneUi
+                        ? []
+                        : [
+                            {
+                              id: "sea",
+                              label: labelLanguage === "en" ? "Sea state" : "해역",
+                              content: (
+                                  <SeaRegionPanel
+                                    embedded
+                                    lang={labelLanguage}
+                                    vessels={aisVessels}
+                                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.2)}
+                                  />
+                              ),
+                            },
+                          ]),
+                      {
+                        id: "oceans",
+                        label: labelLanguage === "en" ? "Oceans" : "5대양",
+                        count: navalActivity.counts?.total ?? 0,
+                        content: (
+                          <NavalActivityPanel
+                            lang={labelLanguage}
+                            compact={isPhoneUi}
+                            items={navalActivity.items}
+                            counts={navalActivity.counts}
+                            warningScan={navalActivity.warningScan}
+                            sources={navalActivity.sources}
+                            dataAsOf={navalActivity.dataAsOf}
+                            status={navalActivity.status}
+                            ocean={navalOcean}
+                            country={navalCountry}
+                            onOceanChange={setNavalOcean}
+                            onCountryChange={setNavalCountry}
+                            layerOn={navalLayerOn}
+                            onToggleLayer={setNavalLayerOn}
+                            onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.1)}
+                            onRetry={() => void navalActivity.refresh()}
+                          />
+                        ),
+                      },
+                    ]}
+                  />
+                ),
               },
               {
                 id: "trend",
-                label: labelLanguage === "en" ? "Trends" : "충돌",
+                label: labelLanguage === "en" ? "Trends" : "동향",
                 title:
                   labelLanguage === "en"
                     ? "Conflict trends · coverage, monthly casualties, drones"
                     : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
-                content: <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />,
-              },
-              {
-                id: "land",
-                label: labelLanguage === "en" ? "Ground" : "육상",
-                title:
-                  labelLanguage === "en"
-                    ? "Ground military activity · six continents by country"
-                    : "육상 군사활동 · 6대주 국가별",
                 content: (
-                  <LandActivityPanel
-                    lang={labelLanguage}
-                    compact={isPhoneUi}
-                    flush
-                    items={landActivity.items}
-                    allItems={landActivity.allItems}
-                    total={landActivity.totals?.items ?? landActivity.allItems.length}
-                    totals={landActivity.totals}
-                    sources={landActivity.sources}
-                    honesty={landActivity.honesty}
-                    status={landActivity.status}
-                    failedAt={landActivity.failedAt}
-                    continent={landContinent}
-                    group={landGroup}
-                    onContinentChange={setLandContinent}
-                    onGroupChange={setLandGroup}
-                    layerOn={landLayerOn}
-                    onToggleLayer={setLandLayerOn}
-                    selectedId={landSelectedId}
-                    onSelect={setLandSelectedId}
-                    markerSummary={landActivity.markerSummary}
-                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.6)}
-                    onRetry={() => void landActivity.refresh()}
-                  />
+        <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />
                 ),
               },
-              ...(isPhoneUi
-                ? []
-                : [
-                    {
-                      id: "sea",
-                      label: labelLanguage === "en" ? "Sea" : "해역",
-                      title:
-                        labelLanguage === "en"
-                          ? "Is this sea passable now?"
-                          : "이 바다, 지금 지나다닐 만한가",
-                      content: (
-                        <SeaRegionPanel
-                          embedded
-                          lang={labelLanguage}
-                          vessels={aisVessels}
-                          onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.2)}
-                        />
-                      ),
-                    },
-                  ]),
-              {
-                id: "oceans",
-                label: labelLanguage === "en" ? "Oceans" : "5대양",
-                title:
-                  labelLanguage === "en"
-                    ? "Five oceans · naval activity by country"
-                    : "5대양 · 각국 군사 해양활동",
-                count: navalActivity.counts?.total ?? 0,
-                content: (
-                  <NavalActivityPanel
-                    lang={labelLanguage}
-                    compact={isPhoneUi}
-                    items={navalActivity.items}
-                    counts={navalActivity.counts}
-                    warningScan={navalActivity.warningScan}
-                    sources={navalActivity.sources}
-                    dataAsOf={navalActivity.dataAsOf}
-                    status={navalActivity.status}
-                    ocean={navalOcean}
-                    country={navalCountry}
-                    onOceanChange={setNavalOcean}
-                    onCountryChange={setNavalCountry}
-                    layerOn={navalLayerOn}
-                    onToggleLayer={setNavalLayerOn}
-                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.1)}
-                    onRetry={() => void navalActivity.refresh()}
-                  />
-                ),
-              },
-              ...(feedDrawerActive
-                ? [
-                    {
-                      id: "front",
-                      label: labelLanguage === "en" ? "Front" : "전선",
-                      title: labelLanguage === "en" ? "Front-line feed" : "전선 속보 피드",
-                      count: feedCounts.front ?? 0,
-                      content: (
-                        <FeedDrawer
-                          embedded
-                          lang={labelLanguage}
-                          signatures={feedSignatures}
-                          counts={feedCounts}
-                          renderTab={renderFeedTab}
-                        />
-                      ),
-                    },
-                  ]
-                : []),
             ]}
           />
         </div>
@@ -7191,6 +7253,11 @@ export function GlobeDashboard({
                     openEventCallout(calloutFromStackItem(it, labelLanguage));
                     setStrikeParchmentId(null);
                     unifiedFlyTo(it.lat, it.lng, 0.5);
+                  }}
+                  onOpenPolymarket={(market: PolymarketMarket) => {
+                    setPredictFocusId(market.id);
+                    setDockOpenRequest({ id: "predict", nonce: Date.now() });
+                    setStrikeParchmentId(null);
                   }}
                 />
               );
@@ -7524,7 +7591,6 @@ export function GlobeDashboard({
         liveBriefingSession={liveBriefingSession}
         whatsNewUpdate={whatsNewUpdate}
         periodicBriefing={periodicBriefing}
-        foldedPeriodicBriefing={foldedPeriodicBriefing}
         weeklyExpanded={weeklyExpanded}
         tourActive={tourActive}
         modePickerInitialMode={modePickerInitialMode}
@@ -7539,7 +7605,6 @@ export function GlobeDashboard({
         calendarDayKey={calendarDayKey}
         weeklyRecap={weeklyRecap}
         weeklyRecapCollapsed={weeklyRecapCollapsed}
-        showLampPreparing={showLampPreparing}
         showLanguageGate={showLanguageGate}
         showPurposeJobGate={showPurposeJobGate}
         purposeJobAllowDismiss={purposeJobForced}
@@ -7668,8 +7733,6 @@ export function GlobeDashboard({
           onFrictionCoachStepChange: handleFrictionCoachStepChange,
           onSetShowAirRaidCoach: setShowAirRaidCoach,
           onSetWeeklyRecapCollapsed: setWeeklyRecapCollapsed,
-          onSetPeriodicBriefing: setPeriodicBriefing,
-          onSetFoldedPeriodicBriefing: setFoldedPeriodicBriefing,
           onToggleDailyRankPanel: toggleDailyRankPanel,
           onBeginLiveBriefing: beginLiveBriefing,
         })}

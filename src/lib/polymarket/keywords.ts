@@ -1,0 +1,335 @@
+import type { NewsTheater } from "@/lib/news/types";
+import type { PolymarketFocus, PolymarketTopic } from "@/lib/polymarket/types";
+
+/**
+ * 마켓 질문에서 주체와 행위를 뽑는 사전.
+ *
+ * Polymarket 질문은 영어이고, 우리 뉴스·공식문서는 한국어 제목이 섞여 있다.
+ * 그래서 한 항목에 영어·한국어 표기를 같이 두고, 대소문자를 무시한 부분 문자열로 찾는다.
+ * 짧은 표기가 다른 단어 안에 우연히 들어가는 것을 막으려고 앞뒤 글자를 확인한다
+ * (`이란`이 `무엇이란`에 걸리지 않게, `iran`이 `irans`에 걸리지 않게).
+ */
+
+export type SubjectEntry = {
+  id: string;
+  ko: string;
+  en: string;
+  theater: NewsTheater;
+  variants: string[];
+  focus?: { lat: number; lng: number };
+  /** 국가 중대 일정(MAJOR_SCHEDULES)과 맞출 때 쓰는 나라 이름 */
+  countryKo?: string;
+  countryEn?: string;
+};
+
+export type ActionTone = "diplomacy" | "escalation" | "neutral";
+
+export type ActionEntry = {
+  id: string;
+  ko: string;
+  en: string;
+  tone: ActionTone;
+  variants: string[];
+};
+
+export const SUBJECTS: readonly SubjectEntry[] = [
+  // 중동
+  { id: "iran", ko: "이란", en: "Iran", theater: "middle-east", variants: ["iran", "iranian", "이란"], focus: { lat: 35.7, lng: 51.4 }, countryKo: "이란", countryEn: "Iran" },
+  { id: "israel", ko: "이스라엘", en: "Israel", theater: "middle-east", variants: ["israel", "israeli", "이스라엘"], focus: { lat: 31.05, lng: 34.85 } },
+  { id: "gaza", ko: "가자", en: "Gaza", theater: "middle-east", variants: ["gaza", "가자"], focus: { lat: 31.42, lng: 34.37 } },
+  { id: "lebanon", ko: "레바논", en: "Lebanon", theater: "middle-east", variants: ["lebanon", "lebanese", "레바논"], focus: { lat: 33.85, lng: 35.86 } },
+  { id: "hezbollah", ko: "헤즈볼라", en: "Hezbollah", theater: "middle-east", variants: ["hezbollah", "hizbullah", "헤즈볼라"], focus: { lat: 33.85, lng: 35.5 } },
+  { id: "syria", ko: "시리아", en: "Syria", theater: "middle-east", variants: ["syria", "syrian", "시리아"], focus: { lat: 34.8, lng: 38.9 } },
+  { id: "yemen", ko: "예멘", en: "Yemen", theater: "middle-east", variants: ["yemen", "yemeni", "예멘"], focus: { lat: 15.35, lng: 44.2 } },
+  { id: "houthi", ko: "후티", en: "Houthi", theater: "middle-east", variants: ["houthi", "후티"], focus: { lat: 15.35, lng: 44.2 } },
+  { id: "hormuz", ko: "호르무즈 해협", en: "Strait of Hormuz", theater: "middle-east", variants: ["hormuz", "호르무즈"], focus: { lat: 26.6, lng: 56.3 } },
+  { id: "bab-el-mandeb", ko: "바브엘만데브 해협", en: "Bab el-Mandeb", theater: "middle-east", variants: ["bab el-mandeb", "bab-el-mandeb", "bab al-mandab", "bab el mandeb", "만데브"], focus: { lat: 12.6, lng: 43.4 } },
+  { id: "red-sea", ko: "홍해", en: "Red Sea", theater: "middle-east", variants: ["red sea", "홍해"], focus: { lat: 20.0, lng: 38.5 } },
+  { id: "suez", ko: "수에즈", en: "Suez", theater: "middle-east", variants: ["suez", "수에즈"], focus: { lat: 30.0, lng: 32.6 } },
+  { id: "saudi", ko: "사우디아라비아", en: "Saudi Arabia", theater: "middle-east", variants: ["saudi", "riyadh", "사우디"], focus: { lat: 24.7, lng: 46.7 } },
+  { id: "oman", ko: "오만", en: "Oman", theater: "middle-east", variants: ["oman", "muscat", "오만"], focus: { lat: 21.0, lng: 57.0 } },
+  { id: "kuwait", ko: "쿠웨이트", en: "Kuwait", theater: "middle-east", variants: ["kuwait", "쿠웨이트"], focus: { lat: 29.3, lng: 47.5 } },
+  { id: "uae", ko: "아랍에미리트", en: "UAE", theater: "middle-east", variants: ["uae", "emirates", "아랍에미리트"], focus: { lat: 24.4, lng: 54.4 } },
+  { id: "qatar", ko: "카타르", en: "Qatar", theater: "middle-east", variants: ["qatar", "doha", "카타르"], focus: { lat: 25.3, lng: 51.2 } },
+  { id: "iraq", ko: "이라크", en: "Iraq", theater: "middle-east", variants: ["iraq", "iraqi", "이라크"], focus: { lat: 33.3, lng: 44.4 } },
+  { id: "turkey", ko: "튀르키예", en: "Türkiye", theater: "middle-east", variants: ["turkey", "turkiye", "türkiye", "튀르키예", "터키"], focus: { lat: 39.0, lng: 35.0 }, countryKo: "튀르키예", countryEn: "Türkiye" },
+  { id: "egypt", ko: "이집트", en: "Egypt", theater: "middle-east", variants: ["egypt", "cairo", "이집트"], focus: { lat: 26.8, lng: 30.8 } },
+  { id: "abraham-accords", ko: "아브라함 협정", en: "Abraham Accords", theater: "middle-east", variants: ["abraham accords", "아브라함"] },
+  // 러시아·우크라이나
+  { id: "ukraine", ko: "우크라이나", en: "Ukraine", theater: "russia-ukraine", variants: ["ukraine", "ukrainian", "kyiv", "우크라이나", "키이우"], focus: { lat: 49.0, lng: 31.2 }, countryKo: "우크라이나", countryEn: "Ukraine" },
+  { id: "russia", ko: "러시아", en: "Russia", theater: "russia-ukraine", variants: ["russia", "russian", "kremlin", "moscow", "러시아", "크렘린"], focus: { lat: 55.75, lng: 37.6 }, countryKo: "러시아", countryEn: "Russia" },
+  { id: "putin", ko: "푸틴", en: "Putin", theater: "russia-ukraine", variants: ["putin", "푸틴"], focus: { lat: 55.75, lng: 37.6 } },
+  { id: "zelensky", ko: "젤렌스키", en: "Zelenskyy", theater: "russia-ukraine", variants: ["zelensky", "zelenskyy", "젤렌스키"], focus: { lat: 50.45, lng: 30.5 } },
+  { id: "donbas", ko: "돈바스", en: "Donbas", theater: "russia-ukraine", variants: ["donbas", "donetsk", "luhansk", "돈바스", "도네츠크"], focus: { lat: 48.0, lng: 37.8 } },
+  { id: "crimea", ko: "크림반도", en: "Crimea", theater: "russia-ukraine", variants: ["crimea", "크림"], focus: { lat: 45.3, lng: 34.4 } },
+  { id: "belarus", ko: "벨라루스", en: "Belarus", theater: "russia-ukraine", variants: ["belarus", "minsk", "벨라루스"], focus: { lat: 53.9, lng: 27.6 } },
+  { id: "black-sea", ko: "흑해", en: "Black Sea", theater: "russia-ukraine", variants: ["black sea", "흑해"], focus: { lat: 43.5, lng: 34.0 } },
+  // 중국·대만
+  { id: "taiwan", ko: "대만", en: "Taiwan", theater: "china-taiwan", variants: ["taiwan", "taipei", "대만", "타이베이"], focus: { lat: 23.7, lng: 121.0 }, countryKo: "대만", countryEn: "Taiwan" },
+  { id: "china", ko: "중국", en: "China", theater: "china-taiwan", variants: ["china", "chinese", "beijing", "중국", "베이징"], focus: { lat: 39.9, lng: 116.4 }, countryKo: "중국", countryEn: "China" },
+  { id: "xi-jinping", ko: "시진핑", en: "Xi Jinping", theater: "china-taiwan", variants: ["xi jinping", "시진핑"], focus: { lat: 39.9, lng: 116.4 } },
+  { id: "south-china-sea", ko: "남중국해", en: "South China Sea", theater: "china-taiwan", variants: ["south china sea", "남중국해"], focus: { lat: 12.0, lng: 114.0 } },
+  { id: "taiwan-strait", ko: "대만 해협", en: "Taiwan Strait", theater: "china-taiwan", variants: ["taiwan strait", "대만 해협"], focus: { lat: 24.5, lng: 119.5 } },
+  // 한반도·일본
+  { id: "north-korea", ko: "북한", en: "North Korea", theater: "korea", variants: ["north korea", "dprk", "pyongyang", "kim jong", "북한", "평양", "김정은"], focus: { lat: 39.0, lng: 125.75 } },
+  { id: "south-korea", ko: "한국", en: "South Korea", theater: "korea", variants: ["south korea", "seoul", "한국", "서울"], focus: { lat: 37.55, lng: 126.99 }, countryKo: "한국", countryEn: "South Korea" },
+  { id: "japan", ko: "일본", en: "Japan", theater: "japan", variants: ["japan", "japanese", "tokyo", "일본", "도쿄"], focus: { lat: 35.7, lng: 139.7 }, countryKo: "일본", countryEn: "Japan" },
+  // 남아시아·동남아시아
+  { id: "india", ko: "인도", en: "India", theater: "south-asia", variants: ["india", "indian", "delhi", "인도", "델리"], focus: { lat: 28.6, lng: 77.2 }, countryKo: "인도", countryEn: "India" },
+  { id: "pakistan", ko: "파키스탄", en: "Pakistan", theater: "south-asia", variants: ["pakistan", "islamabad", "파키스탄"], focus: { lat: 33.7, lng: 73.0 } },
+  { id: "kashmir", ko: "카슈미르", en: "Kashmir", theater: "south-asia", variants: ["kashmir", "카슈미르"], focus: { lat: 34.0, lng: 75.0 } },
+  { id: "philippines", ko: "필리핀", en: "Philippines", theater: "southeast-asia", variants: ["philippines", "manila", "필리핀"], focus: { lat: 12.9, lng: 121.8 } },
+  { id: "myanmar", ko: "미얀마", en: "Myanmar", theater: "southeast-asia", variants: ["myanmar", "burma", "미얀마"], focus: { lat: 19.8, lng: 96.1 } },
+  // 남아메리카
+  { id: "venezuela", ko: "베네수엘라", en: "Venezuela", theater: "south-america", variants: ["venezuela", "venezuelan", "caracas", "베네수엘라", "카라카스"], focus: { lat: 8.0, lng: -66.0 } },
+  { id: "maduro", ko: "마두로", en: "Maduro", theater: "south-america", variants: ["maduro", "마두로"], focus: { lat: 10.5, lng: -66.9 } },
+  { id: "cuba", ko: "쿠바", en: "Cuba", theater: "south-america", variants: ["cuba", "cuban", "havana", "쿠바"], focus: { lat: 22.0, lng: -79.5 } },
+  { id: "guyana", ko: "가이아나", en: "Guyana", theater: "south-america", variants: ["guyana", "가이아나"], focus: { lat: 4.8, lng: -58.9 } },
+  { id: "colombia", ko: "콜롬비아", en: "Colombia", theater: "south-america", variants: ["colombia", "콜롬비아"], focus: { lat: 4.6, lng: -74.1 } },
+  { id: "panama-canal", ko: "파나마 운하", en: "Panama Canal", theater: "south-america", variants: ["panama canal", "파나마"], focus: { lat: 9.1, lng: -79.7 } },
+  // 아프리카
+  { id: "sudan", ko: "수단", en: "Sudan", theater: "africa", variants: ["sudan", "khartoum", "수단"], focus: { lat: 15.5, lng: 32.5 } },
+  { id: "libya", ko: "리비아", en: "Libya", theater: "africa", variants: ["libya", "리비아"], focus: { lat: 27.0, lng: 17.0 } },
+  { id: "sahel", ko: "사헬", en: "Sahel", theater: "africa", variants: ["sahel", "niger", "mali", "사헬"], focus: { lat: 14.0, lng: 0.0 } },
+  // 유럽·북대서양
+  { id: "nato", ko: "나토", en: "NATO", theater: "atlantic", variants: ["nato", "나토"], focus: { lat: 50.85, lng: 4.35 } },
+  { id: "europe", ko: "유럽연합", en: "European Union", theater: "atlantic", variants: ["european union", "europe", "유럽연합", "유럽"], focus: { lat: 50.85, lng: 4.35 } },
+  { id: "poland", ko: "폴란드", en: "Poland", theater: "atlantic", variants: ["poland", "polish", "warsaw", "폴란드"], focus: { lat: 52.2, lng: 21.0 } },
+  { id: "germany", ko: "독일", en: "Germany", theater: "atlantic", variants: ["germany", "german", "berlin", "독일"], focus: { lat: 52.5, lng: 13.4 } },
+  { id: "united-kingdom", ko: "영국", en: "United Kingdom", theater: "atlantic", variants: ["united kingdom", "britain", "british", "london", "영국"], focus: { lat: 51.5, lng: -0.12 } },
+  { id: "france", ko: "프랑스", en: "France", theater: "atlantic", variants: ["france", "french", "paris", "프랑스"], focus: { lat: 48.85, lng: 2.35 } },
+  { id: "arctic", ko: "북극", en: "Arctic", theater: "arctic", variants: ["arctic", "북극"], focus: { lat: 80.0, lng: 0.0 } },
+  // 미국
+  { id: "united-states", ko: "미국", en: "United States", theater: "global", variants: ["united states", "u.s.", "washington", "american", "미국", "워싱턴"], focus: { lat: 38.9, lng: -77.0 }, countryKo: "미국", countryEn: "United States" },
+  { id: "trump", ko: "트럼프", en: "Trump", theater: "global", variants: ["trump", "트럼프"], focus: { lat: 38.9, lng: -77.0 } },
+];
+
+export const ACTIONS: readonly ActionEntry[] = [
+  // 완화 쪽
+  { id: "ceasefire", ko: "휴전", en: "ceasefire", tone: "diplomacy", variants: ["ceasefire", "cease-fire", "truce", "휴전", "정전"] },
+  { id: "talks", ko: "협상", en: "talks", tone: "diplomacy", variants: ["negotiat", "talks", "협상", "대화"] },
+  { id: "summit", ko: "회담", en: "summit", tone: "diplomacy", variants: ["summit", "meeting", "meet", "회담", "정상회담"] },
+  { id: "peace-deal", ko: "평화 협정", en: "peace deal", tone: "diplomacy", variants: ["peace deal", "peace agreement", "평화 협정", "평화협정"] },
+  { id: "agreement", ko: "합의", en: "agreement", tone: "diplomacy", variants: ["agreement", "합의"] },
+  { id: "join", ko: "가입", en: "join", tone: "diplomacy", variants: ["joining", "join", "가입"] },
+  { id: "reopen", ko: "재개", en: "reopen", tone: "diplomacy", variants: ["reopen", "returns to normal", "재개", "정상화"] },
+  // 격화 쪽
+  { id: "strike", ko: "타격", en: "strike", tone: "escalation", variants: ["airstrike", "strike", "struck", "타격", "공습"] },
+  { id: "attack", ko: "공격", en: "attack", tone: "escalation", variants: ["attack", "공격", "피격"] },
+  { id: "invade", ko: "침공", en: "invasion", tone: "escalation", variants: ["invade", "invasion", "침공", "침략"] },
+  { id: "blockade", ko: "봉쇄", en: "blockade", tone: "escalation", variants: ["blockade", "봉쇄"] },
+  { id: "sanctions", ko: "제재", en: "sanctions", tone: "escalation", variants: ["sanction", "제재"] },
+  { id: "closure", ko: "폐쇄", en: "closure", tone: "escalation", variants: ["closure", "closed", "폐쇄"] },
+  { id: "airspace", ko: "공역", en: "airspace", tone: "escalation", variants: ["airspace", "공역"] },
+  { id: "missile", ko: "미사일", en: "missile", tone: "escalation", variants: ["missile", "미사일"] },
+  { id: "drone", ko: "드론", en: "drone", tone: "escalation", variants: ["drone", "드론"] },
+  { id: "troops", ko: "병력", en: "troops", tone: "escalation", variants: ["troops", "deployment", "병력", "파병"] },
+  { id: "drill", ko: "훈련", en: "drill", tone: "escalation", variants: ["drill", "military exercise", "훈련"] },
+  { id: "regime-fall", ko: "정권 붕괴", en: "regime fall", tone: "escalation", variants: ["regime fall", "regime collapse", "fall of the regime", "정권 붕괴", "정권이 무너"] },
+  { id: "military-action", ko: "군사 행동", en: "military action", tone: "escalation", variants: ["military action", "military operation", "군사 행동", "군사작전"] },
+  { id: "nuclear", ko: "핵", en: "nuclear", tone: "escalation", variants: ["nuclear", "핵무기", "핵실험"] },
+  // 중립
+  { id: "election", ko: "선거", en: "election", tone: "neutral", variants: ["election", "선거"] },
+  { id: "resign", ko: "사임", en: "resign", tone: "neutral", variants: ["resign", "step down", "사임", "물러나"] },
+  { id: "leader", ko: "지도부", en: "leadership", tone: "neutral", variants: ["leader", "leadership", "지도자", "지도부"] },
+  { id: "president", ko: "대통령", en: "president", tone: "neutral", variants: ["president", "대통령"] },
+  { id: "prime-minister", ko: "총리", en: "prime minister", tone: "neutral", variants: ["prime minister", "총리"] },
+  { id: "general-secretary", ko: "총비서", en: "general secretary", tone: "neutral", variants: ["general secretary", "총비서"] },
+  { id: "head-of-state", ko: "국가원수", en: "head of state", tone: "neutral", variants: ["head of state", "국가원수"] },
+];
+
+const ASCII_ONLY = /^[\x20-\x7e]+$/;
+const HANGUL = /[가-힣]/;
+const ALNUM = /[a-z0-9]/;
+/** 영어 활용형 — strike(s)·attack(ed)·sanction(ing)처럼 뒤에 붙는 꼬리 */
+const INFLECTION = /^(s|es|ed|ing|d)(?![a-z0-9])/;
+
+/** 짧은 표기가 다른 단어 안에 우연히 들어가는 것을 막는다. */
+export function hasVariant(text: string, variant: string): boolean {
+  const v = variant.toLowerCase();
+  if (!v) return false;
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(v, from);
+    if (at < 0) return false;
+    const before = at > 0 ? text[at - 1]! : "";
+    const after = at + v.length < text.length ? text[at + v.length]! : "";
+    if (ASCII_ONLY.test(v)) {
+      // `meet`이 `meeting`에 걸리지 않게 양쪽을 본다. 다만 복수·과거형은 꼬리로 인정한다.
+      if (!ALNUM.test(before)) {
+        if (!ALNUM.test(after)) return true;
+        if (INFLECTION.test(text.slice(at + v.length))) return true;
+      }
+    } else if (!HANGUL.test(before)) {
+      // 한국어는 조사가 붙으므로(`이란의`) 뒤쪽은 보지 않는다. 앞 글자만 막는다.
+      return true;
+    }
+    from = at + 1;
+  }
+}
+
+const SUBJECTS_BY_ID = new Map(SUBJECTS.map((s) => [s.id, s]));
+const ACTIONS_BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
+
+export function subjectById(id: string): SubjectEntry | null {
+  return SUBJECTS_BY_ID.get(id) ?? null;
+}
+
+export function actionById(id: string): ActionEntry | null {
+  return ACTIONS_BY_ID.get(id) ?? null;
+}
+
+export function isSubjectId(id: string): boolean {
+  return SUBJECTS_BY_ID.has(id);
+}
+
+export function isActionId(id: string): boolean {
+  return ACTIONS_BY_ID.has(id);
+}
+
+/** 글에서 잡히는 모든 핵심어 id (주체 → 행위 순). */
+export function matchKeywordIds(text: string): string[] {
+  const lower = text.toLowerCase();
+  const ids: string[] = [];
+  for (const s of SUBJECTS) {
+    if (s.variants.some((v) => hasVariant(lower, v))) ids.push(s.id);
+  }
+  for (const a of ACTIONS) {
+    if (a.variants.some((v) => hasVariant(lower, v))) ids.push(a.id);
+  }
+  return ids;
+}
+
+export type MarketKeywords = {
+  ids: string[];
+  subjectIds: string[];
+  actionIds: string[];
+  theater: NewsTheater | null;
+  focus: PolymarketFocus | null;
+  subjects: { ko: string[]; en: string[] };
+};
+
+/** 마켓 질문·사건 제목·태그에서 핵심어와 무대를 뽑는다. */
+export function resolveMarketKeywords(parts: Array<string | null | undefined>): MarketKeywords {
+  const text = parts.filter((p): p is string => Boolean(p && p.trim())).join(" ");
+  const lower = text.toLowerCase();
+  const subjectIds: string[] = [];
+  for (const s of SUBJECTS) {
+    if (s.variants.some((v) => hasVariant(lower, v))) subjectIds.push(s.id);
+  }
+  const actionIds: string[] = [];
+  for (const a of ACTIONS) {
+    if (a.variants.some((v) => hasVariant(lower, v))) actionIds.push(a.id);
+  }
+
+  // 사건 제목·태그까지 넣으면 질문에 없는 나라가 섞인다. 무대와 좌표는 질문 쪽을 먼저 본다.
+  const questionLower = (parts[0] ?? "").toLowerCase();
+  const primary =
+    SUBJECTS.find((s) => s.focus && s.variants.some((v) => hasVariant(questionLower, v))) ??
+    SUBJECTS.find((s) => s.focus && subjectIds.includes(s.id)) ??
+    null;
+
+  const focus = primary?.focus
+    ? {
+        lat: primary.focus.lat,
+        lng: primary.focus.lng,
+        labelKo: primary.ko,
+        labelEn: primary.en,
+      }
+    : null;
+
+  return {
+    ids: [...subjectIds, ...actionIds],
+    subjectIds,
+    actionIds,
+    theater: primary?.theater ?? null,
+    focus,
+    subjects: {
+      ko: subjectIds.map((id) => SUBJECTS_BY_ID.get(id)?.ko ?? id),
+      en: subjectIds.map((id) => SUBJECTS_BY_ID.get(id)?.en ?? id),
+    },
+  };
+}
+
+const MARITIME_CUES = [
+  "strait", "해협", "airspace", "공역", "hormuz", "호르무즈", "mandeb", "만데브",
+  "red sea", "홍해", "suez", "수에즈", "black sea", "흑해", "shipping", "해운",
+  "tanker", "vessel", "선박", "port traffic", "blockade", "봉쇄", "naval", "해군",
+  "panama canal", "파나마", "traffic returns", "통항",
+];
+
+const CONFLICT_CUES = [
+  "ceasefire", "휴전", "정전", "war", "전쟁", "invade", "침공", "invasion",
+  "strike", "타격", "공습", "attack", "공격", "military action", "군사 행동",
+  "military operation", "missile", "미사일", "drone", "드론", "front", "전선",
+  "peace deal", "평화 협정", "troops", "병력", "offensive", "공세", "drill", "훈련",
+];
+
+const LEADERSHIP_CUES = [
+  "leader", "지도자", "leadership", "지도부", "president", "대통령", "prime minister",
+  "총리", "general secretary", "총비서", "head of state", "국가원수", "election",
+  "선거", "regime fall", "정권 붕괴", "out as", "resign", "사임", "step down",
+  "successor", "후계", "join abraham", "다음 총비서",
+];
+
+function cueScore(lower: string, cues: readonly string[]): number {
+  let score = 0;
+  for (const cue of cues) {
+    if (hasVariant(lower, cue)) score += 1;
+  }
+  return score;
+}
+
+/** 질문·제목·태그를 해협/전선/지도부/기타로 나눈다. 점수가 같으면 해협 → 전선 → 지도부 순. */
+export function classifyTopic(parts: Array<string | null | undefined>): PolymarketTopic {
+  const lower = parts.filter((p): p is string => Boolean(p && p.trim())).join(" ").toLowerCase();
+  const maritime = cueScore(lower, MARITIME_CUES);
+  const conflict = cueScore(lower, CONFLICT_CUES);
+  const leadership = cueScore(lower, LEADERSHIP_CUES);
+  const best = Math.max(maritime, conflict, leadership);
+  if (best === 0) return "other";
+  if (maritime === best) return "maritime";
+  if (conflict === best) return "conflict";
+  return "leadership";
+}
+
+/** 뉴스·문서 한 건이 마켓의 핵심어와 몇 개 맞는지. 주체가 하나도 없으면 근거로 보지 않는다. */
+export function matchAgainstMarket(
+  text: string,
+  market: Pick<MarketKeywords, "ids" | "subjectIds">,
+): { matched: string[]; hasSubject: boolean } {
+  const hit = new Set(matchKeywordIds(text));
+  const matched = market.ids.filter((id) => hit.has(id));
+  const hasSubject = matched.some((id) => market.subjectIds.includes(id));
+  return { matched, hasSubject };
+}
+
+/** 근거로 인정하는 최소 조건 — 핵심어 2개 이상, 그중 주체 1개 이상. */
+export function isEvidenceMatch(
+  text: string,
+  market: Pick<MarketKeywords, "ids" | "subjectIds">,
+): { ok: boolean; matched: string[] } {
+  const { matched, hasSubject } = matchAgainstMarket(text, market);
+  return { ok: matched.length >= 2 && hasSubject, matched };
+}
+
+/** 마켓의 주체와 나라 이름이 겹치는지 (국가 중대 일정을 붙일 때). */
+export function matchesCountry(subjectIds: readonly string[], countryKo: string, countryEn: string): boolean {
+  const ko = countryKo.trim();
+  const en = countryEn.trim().toLowerCase();
+  return subjectIds.some((id) => {
+    const entry = SUBJECTS_BY_ID.get(id);
+    if (!entry) return false;
+    if (entry.countryKo && entry.countryKo === ko) return true;
+    if (entry.countryEn && entry.countryEn.toLowerCase() === en) return true;
+    return false;
+  });
+}
+
+/** 무대 id를 theater_signal_daily에서 쓰는 id 목록으로 넓힌다. */
+export function signalTheaterIds(theater: NewsTheater | null): string[] {
+  if (!theater) return [];
+  if (theater === "russia-ukraine") return ["russia-ukraine", "ukraine"];
+  if (theater === "china-taiwan") return ["china-taiwan", "taiwan"];
+  return [theater];
+}

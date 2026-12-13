@@ -24,6 +24,10 @@ type Props = {
   compact?: boolean;
   /** 열린 칸이 바뀔 때 알린다 — 칸 내용이 필요한 시점에만 자료를 받게 하려는 용도 */
   onActiveChange?: (id: string | null) => void;
+  /** 다른 화면(양피지 등)에서 특정 칸을 열어 달라고 할 때. nonce가 바뀌면 다시 연다 */
+  openRequest?: { id: string; nonce: number } | null;
+  /** 처음 열어 둘 칸. 없으면 접힌 채로 시작한다 */
+  defaultOpenId?: string | null;
 };
 
 /**
@@ -35,9 +39,9 @@ type Props = {
  * 칸의 내용은 한 번만 만들어 두고 자리만 옮기므로, 크게 키워도 불러 둔 자료와
  * 고른 달·탭이 그대로 남는다.
  */
-export function RightDock({ lang, entries, compact = false, onActiveChange }: Props) {
+export function RightDock({ lang, entries, compact = false, onActiveChange, openRequest, defaultOpenId = null }: Props) {
   const en = lang === "en";
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(defaultOpenId);
   const [expanded, setExpanded] = useState(false);
   const active = entries.find((entry) => entry.id === openId) ?? null;
 
@@ -51,6 +55,16 @@ export function RightDock({ lang, entries, compact = false, onActiveChange }: Pr
   }
 
   const isExpanded = expanded && active != null;
+
+  // 양피지의 「추이 보기」처럼 밖에서 칸을 열어 달라고 하면 그 칸을 연다
+  const seenRequest = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openRequest || seenRequest.current === openRequest.nonce) return;
+    seenRequest.current = openRequest.nonce;
+    setOpenId(openRequest.id);
+    setExpanded(false);
+    onActiveChange?.(openRequest.id);
+  }, [openRequest, onActiveChange]);
 
   // 내용이 담긴 상자를 작은 자리와 큰 자리 사이로 옮긴다 (다시 만들지 않는다)
   useEffect(() => {
