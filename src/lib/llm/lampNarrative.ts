@@ -33,6 +33,11 @@ const lampOutputSchema = z.object({
 
 const CACHE_TTL_MS = 26 * 60 * 60 * 1000;
 
+/** 모델 글이 왜 안 나왔는지 운영 로그에 남긴다 — 키·원고 본문은 적지 않는다 */
+function logLampFailure(scope: string, detail: Record<string, unknown>): void {
+  console.warn(JSON.stringify({ route: "lamp-narrative", level: "warn", scope, ...detail }));
+}
+
 function fallback(input: LampNarrativeInput): LampNarrativeResult {
   return {
     title: input.title,
@@ -128,7 +133,10 @@ export async function rewriteLampNarrative(
     }),
   });
 
-  if (!result.ok) return fallback(input);
+  if (!result.ok) {
+    logLampFailure("call", { status: result.status, error: result.error.slice(0, 300), mode: input.mode, lang: input.lang });
+    return fallback(input);
+  }
 
   try {
     const parsed = lampOutputSchema.parse(extractJson(result.text));
@@ -143,7 +151,15 @@ export async function rewriteLampNarrative(
       ttlMs: CACHE_TTL_MS,
     });
     return enhanced;
-  } catch {
+  } catch (error) {
+    logLampFailure("parse", {
+      error: (error instanceof Error ? error.message : String(error)).slice(0, 300),
+      head: result.text.slice(0, 160),
+      tail: result.text.slice(-80),
+      chars: result.text.length,
+      mode: input.mode,
+      lang: input.lang,
+    });
     return fallback(input);
   }
 }
