@@ -404,7 +404,9 @@ test.describe("스모크", () => {
     // 수신함이 열린 채로 시작한다 — 위는 수신함, 아래는 도크. 겹치지 않는다
     await expect(desk).toHaveAttribute("data-desk-stacked", "1");
     const openRight = await dockRight();
-    expect(Math.abs(openRight - (viewport!.width - 12))).toBeLessThanOrEqual(1);
+    // 오른쪽 끝 여백(12px)만 남는다. 스크롤바가 있어도 통과하도록 24px까지는 봐준다
+    // (예전처럼 23rem=368px 왼쪽으로 밀리면 이 검사에서 걸린다)
+    expect(viewport!.width - openRight).toBeLessThanOrEqual(24);
 
     const deskBox = await desk.boundingBox();
     expect(deskBox, "수신함 상자가 없다").not.toBeNull();
