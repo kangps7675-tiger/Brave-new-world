@@ -143,6 +143,37 @@ describe("applyCloudAlpha — 타일 RGBA 다시 굽기", () => {
     expect(alphaAt(0)).toBeGreaterThan(0);
   });
 
+  it("남동쪽 윤곽에 옅은 그림자를 깔아 구름이 떠 보이게 한다", () => {
+    const w = 28;
+    const h = 28;
+    const data = tile(w, h, (x, y) => (x >= 4 && x < 10 && y >= 4 && y < 10 ? 220 : 60));
+    applyCloudAlpha(data, w, h);
+    const alphaAt = (x: number, y: number) => data[(y * w + x) * 4 + 3];
+    // 구름(+4px 오프셋) 남동쪽에 그림자가 내려앉는다
+    expect(alphaAt(13, 13)).toBeGreaterThan(0);
+    const shadowOffset = (13 * w + 13) * 4;
+    expect(data[shadowOffset]).toBeLessThan(120); // 그림자 색은 어둡다
+    // 구름에서 먼 곳은 그대로 투명 — 고른 구름판 전체가 탁해지지 않는다
+    expect(alphaAt(24, 24)).toBe(0);
+    expect(alphaAt(1, 1)).toBe(0);
+  });
+
+  it("북서 능선은 밝게, 남동 사면은 옅게 — 볼록 음영", () => {
+    const w = 32;
+    const h = 32;
+    // (15,15)는 경계 바로 안쪽 — 북서는 230, 남동은 150인 판
+    const ridge = tile(w, h, (x, y) => (x + y < 32 ? 230 : 150));
+    applyCloudAlpha(ridge, w, h);
+    const ridgePixel = (15 * w + 15) * 4;
+    expect(ridge[ridgePixel]).toBeGreaterThan(233); // 해를 받는 면은 청백색으로 밝아진다
+
+    // 반대로 남동이 두꺼운 판 — 같은 자리 사면은 옅은 청회색으로 가라앉는다
+    const slope = tile(w, h, (x, y) => (x + y < 32 ? 150 : 230));
+    applyCloudAlpha(slope, w, h);
+    const slopePixel = (15 * w + 15) * 4;
+    expect(slope[slopePixel]).toBeLessThan(233);
+  });
+
   it("원본 알파가 있으면 곱해서 살린다(누락 구역이 투명한 타일)", () => {
     const data = tile(8, 8, () => 200);
     data[3] = 0; // 첫 픽셀만 원본이 투명

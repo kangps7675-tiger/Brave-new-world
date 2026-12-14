@@ -84,6 +84,23 @@ export const CLOUD_FILL_FEATHER_PX = 2;
 export const CLOUD_POLAR_FADE_FROM_DEG = 58;
 export const CLOUD_POLAR_FADE_TO_DEG = 70;
 
+/**
+ * 3D 입체감 — 구름이 지구본 위에 붙어 있지 않고 살짝 떠 보이게.
+ * 둘 다 타일 안에서 픽셀만 굴리므로 추가 요청·비용이 없다.
+ */
+/** 지표면 그림자 — 남동쪽으로 밀어 깔고, 아주 옅게 */
+export const CLOUD_SHADOW_OFFSET_PX = 4;
+export const CLOUD_SHADOW_ALPHA = 0.5;
+export const CLOUD_SHADOW_RGB: readonly [number, number, number] = [7, 11, 22];
+/** 볼록 음영 — 북서→남동 기울기로 능선은 밝게, 사면은 옅게 */
+export const CLOUD_RELIEF_GAIN = 3;
+export const CLOUD_RELIEF_HIGHLIGHT = 0.7;
+export const CLOUD_RELIEF_SHADE = 0.55;
+/** 빛 받는 면은 아주 살짝 짙게, 그늘면은 살짝 옅게 — 색만 바꾸면 납작해 보인다 */
+export const CLOUD_RELIEF_DENSITY = 0.28;
+/** 남동쪽 사면에 섞는 옅은 청회색 */
+export const CLOUD_SHADE_RGB: readonly [number, number, number] = [150, 166, 186];
+
 /** 옅은 청백색 — 다크 지구본 위에서 회색이 아니라 "구름"으로 읽히는 정도만 */
 export const CLOUD_TINT_RGB: readonly [number, number, number] = [233, 241, 252];
 
@@ -144,6 +161,15 @@ export function cloudAlphaForLuma(luma: number): number {
   return cloud * keep;
 }
 
+/** 0~255 조회표 — 픽셀마다 pow를 부르지 않으려고 한 번만 채운다 */
+const CLOUD_ALPHA_LUT = (() => {
+  const table = new Float32Array(256);
+  for (let value = 0; value < 256; value += 1) {
+    table[value] = cloudAlphaForLuma(value);
+  }
+  return table;
+})();
+
 /**
  * 메르카토르 타일 행 → 위도(도).
  * z/x/y 타일의 row번째 행(0=타일 위)이 지구 어느 위도인지 돌려준다.
@@ -187,40 +213,112 @@ export function applyCloudAlpha(
   const pixels = data.length / 4;
   const w = width ?? Math.round(Math.sqrt(pixels));
   const h = height ?? Math.ceil(pixels / w);
-  const feather = fillMaskFeather(data, w, h);
-  const [r, g, b] = CLOUD_TINT_RGB;
+  const count = Math.min(pixels, w * h);
 
-  for (let i = 0; i < pixels; i += 1) {
+  /**
+   * 1단계 — 밝기 곡선은 0~255 조회표로 한 번만 만든다(pow는 픽셀마다 부르기 비싸다).
+   * 채움(순백) 픽셀이 하나도 없는 타일이 흔하므로 그때는 페더 블러를 통째로 건너뛴다.
+   */
+  const body = new Float32Array(count);
+  const fill = new Float32Array(count);
+  let fillPixels = 0;
+  for (let i = 0; i < count; i += 1) {
     const o = i * 4;
     const luma = data[o] * 0.299 + data[o + 1] * 0.587 + data[o + 2] * 0.114;
-    const polar = rowFade ? (rowFade[Math.floor(i / w)] ?? 1) : 1;
-    const alpha =
-      cloudAlphaForLuma(luma) * (1 - feather[i]) * (data[o + 3] / 255) * polar;
-    data[o] = r;
-    data[o + 1] = g;
-    data[o + 2] = b;
-    data[o + 3] = Math.round(alpha * 255);
+    body[i] = CLOUD_ALPHA_LUT[luma | 0] ?? 0;
+    if (luma >= CLOUD_FILL_FROM) {
+      fill[i] = 1;
+      fillPixels += 1;
+    }
   }
-}
+  const feather = fillPixels > 0 ? boxBlur(fill, w, h, CLOUD_FILL_FEATHER_PX) : null;
 
-/**
- * 순백(자료 없음) 픽셀을 1로 두고 박스 블러 → 0~1 페더 마스크.
- * 경계에서 멀면 0(그대로 그리고), 채움에 가까우면 1(지운다).
- */
-function fillMaskFeather(
-  data: Uint8ClampedArray | number[],
-  width: number,
-  height: number,
-): Float32Array {
-  const count = width * height;
+  /** 2단계 — 그릴 수 있는지(마스크). 극지 소거는 행 단위라 행마다 한 번만 읽는다. */
   const mask = new Float32Array(count);
-  const known = Math.min(count, Math.floor(data.length / 4));
-  for (let i = 0; i < known; i += 1) {
-    const o = i * 4;
-    const luma = data[o] * 0.299 + data[o + 1] * 0.587 + data[o + 2] * 0.114;
-    mask[i] = luma >= CLOUD_FILL_FROM ? 1 : 0;
+  for (let y = 0; y < h; y += 1) {
+    const polar = rowFade ? (rowFade[y] ?? 1) : 1;
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      const i = row + x;
+      if (i >= count) break;
+      const keep = feather ? 1 - feather[i] : 1;
+      mask[i] = keep * (data[i * 4 + 3] / 255) * polar;
+    }
   }
-  return boxBlur(mask, width, height, CLOUD_FILL_FEATHER_PX);
+
+  const [tintR, tintG, tintB] = CLOUD_TINT_RGB;
+  const [shadowR, shadowG, shadowB] = CLOUD_SHADOW_RGB;
+  const [shadeR, shadeG, shadeB] = CLOUD_SHADE_RGB;
+  const dx = CLOUD_SHADOW_OFFSET_PX;
+  const dy = CLOUD_SHADOW_OFFSET_PX;
+
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      const i = row + x;
+      if (i >= count) break;
+      const o = i * 4;
+      const alpha = Math.min(1, body[i] * mask[i]);
+
+      // 맑은 하늘이 대부분인 타일에서 계산을 통째로 건너뛴다(이웃 그림자만 확인)
+      if (alpha < 0.002 && (x < dx || y < dy || body[i - dy * w - dx] * mask[i - dy * w - dx] < 0.002)) {
+        data[o] = 0;
+        data[o + 1] = 0;
+        data[o + 2] = 0;
+        data[o + 3] = 0;
+        continue;
+      }
+
+      /**
+       * 그림자 — 이 픽셀의 남동쪽(+x, +y)에 깔리므로 여기에는 북서쪽
+       * (x-dx, y-dy) 구름의 그림자가 내려온다. 구름 윤곽에서만 보이게 해서
+       * 고른 구름판 전체가 탁해지지 않는다(떠 보이는 느낌은 가장자리에서 온다).
+       */
+      let shadow = 0;
+      if (x >= dx && y >= dy) {
+        const si = i - dy * w - dx;
+        const edge = body[si] * mask[si] - alpha;
+        if (edge > 0) shadow = edge * CLOUD_SHADOW_ALPHA * mask[i];
+      }
+
+      /**
+       * 볼록 음영 — 북서 이웃이 두껍고 남동 이웃이 얇으면 그 면은 빛을 받는
+       * 능선이다. 반대면은 그늘. 두께 차이만 보므로 구름이 없는 곳은 0.
+       */
+      let slope = 0;
+      if (x > 0 && y > 0 && x < w - 1 && y < h - 1) {
+        const nw = i - w - 1;
+        const se = i + w + 1;
+        slope = body[nw] * mask[nw] - body[se] * mask[se];
+      }
+      const light = slope > 0.0001 || slope < -0.0001
+        ? Math.max(-1, Math.min(1, slope * CLOUD_RELIEF_GAIN))
+        : 0;
+      const lit = light > 0 ? light * CLOUD_RELIEF_HIGHLIGHT : 0;
+      const shade = light < 0 ? -light * CLOUD_RELIEF_SHADE : 0;
+      // 빛 받는 면은 살짝 짙게, 그늘면은 살짝 옅게 — 볼록함은 밀도 차이에서 온다
+      const dense = Math.max(0, Math.min(1, alpha * (1 + light * CLOUD_RELIEF_DENSITY)));
+      const cloudR = tintR + (255 - tintR) * lit + (shadeR - tintR) * shade;
+      const cloudG = tintG + (255 - tintG) * lit + (shadeG - tintG) * shade;
+      const cloudB = tintB + (255 - tintB) * lit + (shadeB - tintB) * shade;
+
+      // 그림자를 구름 밑에 먼저 깔고, 그 위에 구름을 얹는다
+      const weight = shadow * (1 - dense);
+      const outAlpha = dense + weight;
+      if (outAlpha <= 0.0001) {
+        data[o] = 0;
+        data[o + 1] = 0;
+        data[o + 2] = 0;
+        data[o + 3] = 0;
+        continue;
+      }
+      const inv = 1 / outAlpha;
+      data[o] = Math.round((cloudR * dense + shadowR * weight) * inv);
+      data[o + 1] = Math.round((cloudG * dense + shadowG * weight) * inv);
+      data[o + 2] = Math.round((cloudB * dense + shadowB * weight) * inv);
+      data[o + 3] = Math.round(outAlpha * 255);
+    }
+  }
 }
 
 /** 분리형 박스 블러 (가로 → 세로) — 256px 타일에서 1ms 수준 */
