@@ -3,10 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PolymarketSpikeCard } from "@/components/globe/polymarket/PolymarketSpikeCard";
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
+import { checkingTriggerLine, unknownTriggerLine, type SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
 /**
- * 급변 카드가 화면에 무엇을 쓰는지 — 방향·폭·현재 확률·열기·닫기.
+ * 급변 카드가 화면에 무엇을 쓰는지 — 방향·폭·현재 확률·열기·닫기, 그리고 «왜 움직였나» 한 줄.
  * 서버 렌더 결과로 확인한다(포털·타이머는 칩 쪽 일이라 여기서 보지 않는다).
  */
 
@@ -52,7 +53,7 @@ function alertWith(direction: "spike" | "drop", delta: number): PolymarketSpikeA
   };
 }
 
-function render(lang: "ko" | "en", alert: PolymarketSpikeAlert) {
+function render(lang: "ko" | "en", alert: PolymarketSpikeAlert, trigger: SpikeTriggerLine = checkingTriggerLine(lang)) {
   return renderToStaticMarkup(
     createElement(PolymarketSpikeCard, {
       lang,
@@ -63,6 +64,7 @@ function render(lang: "ko" | "en", alert: PolymarketSpikeAlert) {
       onClose: () => undefined,
       onHold: () => undefined,
       onRelease: () => undefined,
+      trigger,
     }),
   );
 }
@@ -92,5 +94,27 @@ describe("PolymarketSpikeCard", () => {
     expect(html).toContain("Open chart");
     expect(html).toContain("Auto-open chart");
     expect(html).not.toContain("그래프 열기");
+  });
+
+  it("카드가 뜨는 동안에는 «원인 확인 중»을 남긴다", () => {
+    const html = render("ko", alertWith("spike", 0.042));
+    expect(html).toContain("원인 확인 중");
+    expect(html).toContain('data-polymarket-spike-trigger="checking"');
+  });
+
+  it("보도가 잡히면 출처와 시각을 한 줄로 적는다", () => {
+    const html = render("ko", alertWith("spike", 0.042), { kind: "news", text: "속보 뜸 · Reuters 12분 전" });
+    expect(html).toContain("속보 뜸 · Reuters 12분 전");
+    expect(html).toContain('data-polymarket-spike-trigger="news"');
+  });
+
+  it("큰손 체결과 미확인 문구도 그대로 쓴다", () => {
+    const whale = render("ko", alertWith("drop", -0.038), { kind: "whale", text: "큰손 $5만 매수 · 뉴스 아직 없음" });
+    expect(whale).toContain("큰손 $5만 매수 · 뉴스 아직 없음");
+    expect(whale).toContain('data-polymarket-spike-trigger="whale"');
+
+    const unknown = render("en", alertWith("spike", 0.042), unknownTriggerLine("en"));
+    expect(unknown).toContain("No clear trigger yet");
+    expect(unknown).toContain('data-polymarket-spike-trigger="unknown"');
   });
 });
