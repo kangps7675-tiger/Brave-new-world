@@ -84,10 +84,10 @@ export function relativeTime(at: string, now: number, en: boolean): string {
   return en ? `${days}d ago` : `${days}일 전`;
 }
 
-type NewsHit = { source: string; at: string };
+export type NewsHit = { source: string; at: string };
 
 /** 질문에 맞는 보도 중 가장 최근 것. «넓혀 셈»한 보도는 세지 않는다. */
-function newestNews(evidence: PolymarketEvidencePayload | null, now: number): NewsHit | null {
+export function newestNews(evidence: PolymarketEvidencePayload | null, now: number): NewsHit | null {
   const press = evidence?.press;
   if (!press || press.match === "fallback") return null;
   const windowMs = (Number.isFinite(press.windowHours) && press.windowHours > 0 ? press.windowHours : NEWS_WINDOW_HOURS) * 3_600_000;
@@ -107,7 +107,7 @@ function newestNews(evidence: PolymarketEvidencePayload | null, now: number): Ne
 }
 
 /** 응답에 보도가 «0건»이라고 적혀 있는가 — 못 받은 것과 구분한다 */
-function pressIsEmpty(evidence: PolymarketEvidencePayload | null): boolean {
+export function pressIsEmpty(evidence: PolymarketEvidencePayload | null): boolean {
   const press = evidence?.press;
   if (!press) return false;
   if (press.match === "fallback") return false;
