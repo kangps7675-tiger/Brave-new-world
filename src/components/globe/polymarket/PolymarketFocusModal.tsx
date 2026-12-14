@@ -16,6 +16,7 @@ import {
   PolymarketWhales,
 } from "@/components/globe/polymarket/PolymarketReportBlocks";
 import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
+import { usePolymarketTickSound } from "@/components/globe/polymarket/usePolymarketTickSound";
 import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 import type { PolymarketLive } from "@/lib/polymarket/liveBatch";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -243,6 +244,14 @@ export function PolymarketFocusModal({
 
   const conclusion = evidence?.conclusion ?? null;
   const shownProbability = probability;
+
+  // 이 컴포넌트는 창이 떠 있는 동안에만 마운트된다 — 닫히면 기준선도 함께 사라진다
+  usePolymarketTickSound({
+    open: true,
+    marketId: market.id,
+    probability: shownProbability,
+    enabled: !soundMuted,
+  });
   const probText = shownProbability == null ? "—" : pct(shownProbability);
   const typedProb = useTypedValue(probText, { msPerChar: 26, maxMs: 260 });
   const typedChange = useTypedValue(changeLabel(change24h), { msPerChar: 22, maxMs: 220 });
@@ -390,7 +399,7 @@ export function PolymarketFocusModal({
                 type="button"
                 onClick={onToggleSound}
                 aria-pressed={!soundMuted}
-                aria-label={soundMuted ? (en ? "Turn spike sound on" : "급변 소리 켜기") : en ? "Mute spike sound" : "급변 소리 끄기"}
+                aria-label={soundMuted ? (en ? "Turn Polymarket sound on" : "폴리마켓 소리 켜기") : en ? "Mute Polymarket sound" : "폴리마켓 소리 끄기"}
                 className="border px-2 py-1 text-micro leading-none"
                 style={{ borderColor: PM_RULE, color: soundMuted ? PM_FAINT : PM_INK }}
               >
