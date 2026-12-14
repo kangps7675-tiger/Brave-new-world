@@ -6,7 +6,7 @@ import {
   AIR_RAID_FLY_MS,
   AIR_RAID_SIREN_MS,
 } from "@/lib/airRaidFocus";
-import { emergencySquawkLabel, normalizeSquawk } from "@/lib/adsbEmergency";
+import { normalizeSquawk } from "@/lib/adsbEmergency";
 import { visibleInterval } from "@/lib/visibleInterval";
 
 export type AdsbEmergencyOffer = {
@@ -129,8 +129,4 @@ export function useAdsbEmergencyAlert({
   }, [paused]);
 
   return { adsbEmergencyOffer: offer, dismissAdsbEmergencyOffer: dismissOffer };
-}
-
-export function adsbEmergencyHeadline(squawk: string, ko: boolean): string {
-  return emergencySquawkLabel(squawk, ko);
 }

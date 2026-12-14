@@ -237,8 +237,8 @@ async function collectEmergency(): Promise<SensorFeed<MilitaryAircraft>> {
   const answered = results.filter((list): list is MilitaryAircraft[] => list != null);
   if (answered.length === 0) {
     return unavailable({
-      ko: "긴급 스쿼크 응답을 받지 못했습니다.",
-      en: "The emergency squawk feed did not respond.",
+      ko: "항공기 비상 신호를 받지 못했습니다.",
+      en: "The aircraft emergency signal feed did not respond.",
     });
   }
   return ok(answered.flat(), new Date().toISOString());

@@ -38,8 +38,8 @@ const SECTIONS_KO: DataSourceSection[] = [
         body: "신호를 끄거나 이름을 바꿔 다니는 배로 알려진 사례를 공개 OSINT와 맞춰 봅니다. 실시간 GPS 위치가 아니라 「알려진 패턴」에 가깝습니다.",
       },
       {
-        name: "비상 스쿼크 7700/7600/7500",
-        body: "항공기가 「긴급·통신장애·납치」를 알리는 특수 코드입니다. 감지되면 지도가 그쪽으로 움직이고 경보음이 납니다.",
+        name: "항공기 비상 신호(스쿼크 7700·7600·7500)",
+        body: "항공기가 「일반 비상·무선 두절·납치」를 알리는 4자리 코드입니다. 코드에는 사유가 담기지 않습니다. 감지되면 지도가 그쪽으로 움직이고 경보음이 납니다.",
       },
       {
         name: "남중국해 ReefWatch + OpenSky",
@@ -335,8 +335,8 @@ const SECTIONS_EN: DataSourceSection[] = [
         body: "Open OSINT on ships that go dark or spoof identity—pattern matching, not guaranteed live GPS.",
       },
       {
-        name: "Emergency squawks",
-        body: "7700/7600/7500 codes. When seen, the map flies there and plays an alert.",
+        name: "Aircraft emergency signals (7700 / 7600 / 7500)",
+        body: "Four-digit codes an aircraft sends for a general emergency, lost radio or a hijack. The code does not carry the reason. When one appears, the map moves there and an alert sounds.",
       },
       {
         name: "ReefWatch + OpenSky (SCS)",
