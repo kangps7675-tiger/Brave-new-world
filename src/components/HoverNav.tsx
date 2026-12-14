@@ -101,10 +101,11 @@ type HoverNavProps = {
  * 도구 줄(예측 시장 칩·분기점 쪽지)은 검색 줄보다 낮은 층(200 < 300)이라, 거기서 내려오는
  * 팝오버가 검색창 뒤로 깔려 겹쳐 보였다. 팝오버가 열려 있는 동안만 줄 전체를 검색 줄 위로 올린다.
  * 도구 줄은 검색 줄 위쪽에 있고 검색 결과는 아래로 열려서, 올려도 검색 드롭다운을 가리지 않는다.
- * 열린 팝오버는 각자 표식을 단다: [data-pm-popover-open](예측 시장), [data-major-schedules-window](분기점).
+ * 열린 팝오버는 각자 표식을 단다: [data-pm-popover-open](예측 시장), [data-major-schedules-window](분기점),
+ * [data-situation-window](상단 상황 알약의 브리핑 판 — 이게 빠져 있어 판이 검색창 뒤에 깔렸다).
  */
 export const NAV_STRIP_RAISE_WHEN_POPOVER_OPEN =
-  "has-[[data-pm-popover-open]]:z-[500] has-[[data-major-schedules-window]]:z-[500]";
+  "has-[[data-pm-popover-open]]:z-[500] has-[[data-major-schedules-window]]:z-[500] has-[[data-situation-window]]:z-[500]";
 
 export function HoverNav({
   viewerMode,
