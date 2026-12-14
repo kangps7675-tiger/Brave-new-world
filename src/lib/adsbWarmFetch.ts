@@ -15,12 +15,16 @@ import {
   ADSB_LOL_RADIUS_NM,
   ADSB_WORLD_HUBS,
   mapPool,
+  pickHubBatch,
   thinWorldwide,
 } from "@/lib/adsbWorld";
 
 const ADSBX_ALL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/all";
 
-/** 전 세계 민항 격자. 반경은 ADSB_LOL_RADIUS_NM. */
+/**
+ * 전 세계 민항 격자. 반경은 adsb.lol 상한(250NM)을 넘을 수 없다 —
+ * 넘기면 허브 전부가 403 이 되어 한 지역만 남는다(2026-12-14 라이브 확인).
+ */
 export const ADSB_CIV_HUBS: Array<{
   id: string;
   lat: number;
@@ -92,6 +96,10 @@ export async function fetchAdsbCivilianHubs(options?: {
   maxPerHub?: number;
   maxTotal?: number;
   hubs?: typeof ADSB_CIV_HUBS;
+  /** 허브를 돌려 가는 기준 — 없으면 목록 순서대로 전부 */
+  tickIndex?: number;
+  /** 이번에 부를 허브 수 — 없으면 전부 */
+  maxHubs?: number;
 }): Promise<{
   aircraft: MilitaryAircraft[];
   hubsOk: number;
@@ -100,7 +108,11 @@ export async function fetchAdsbCivilianHubs(options?: {
 }> {
   const maxPerHub = options?.maxPerHub ?? 40;
   const maxTotal = options?.maxTotal ?? 1200;
-  const hubs = options?.hubs ?? ADSB_CIV_HUBS;
+  const allHubs = options?.hubs ?? ADSB_CIV_HUBS;
+  const hubs =
+    options?.maxHubs != null
+      ? pickHubBatch(allHubs, options.tickIndex ?? 0, options.maxHubs)
+      : allHubs;
   const apiKey = getAdsbApiKey();
   // RapidAPI 요금제는 호출 수 한도가 있고 /all 도 없다 — 격자(허브) 폴링은 무료 ODbL 소스(adsb.lol)로 하고,
   // RapidAPI 키는 사용자가 보는 뷰포트·군용기 조회에만 쓴다.
@@ -153,6 +165,16 @@ export async function fetchAdsbCivilianHubs(options?: {
         headers: adsbAuthHeaders(source === "adsbx" ? apiKey : null),
       });
       if (!response.ok) {
+        if (response.status === 403) {
+          // 반경·약관 거부는 모든 허브에 똑같이 걸린다 — 한 줄만 남기고 접는다
+          if (!errors.some((e) => e.startsWith("adsb.lol: HTTP 403"))) {
+            errors.push(
+              `adsb.lol: HTTP 403 — 원 조회 거부 (반경 ${ADSB_LOL_RADIUS_NM}NM 상한·약관 확인)`,
+            );
+          }
+          stop = true;
+          return;
+        }
         errors.push(`${hub.id}: HTTP ${response.status}`);
         if (response.status === 429) stop = true;
         return;

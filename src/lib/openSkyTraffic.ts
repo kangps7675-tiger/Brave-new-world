@@ -1,5 +1,6 @@
-import type { MilitaryAircraft } from "@/data/geoTypes";
-import { thinWorldwide } from "@/lib/adsbWorld";
+import type { MilitaryAircraft } from "../data/geoTypes";
+// 크론 워커도 이 모듈을 그대로 번들한다 — `@/` 대신 상대 경로를 써야 워커 tsconfig 에서도 풀린다.
+import { thinWorldwide } from "./adsbWorld";
 
 export const OPENSKY_STATES_URL = "https://opensky-network.org/api/states/all";
 export const OPENSKY_BBOX_SPAN_DEG = 5;

@@ -4,6 +4,7 @@ import { SUBMARINE_TUNNEL_SEED } from "@/data/submarineTunnels";
 import { getDb } from "@/db";
 import { adsbAircraft, aisVessels, submarineTunnels } from "@/db/schema";
 import { enrichAisClassification, matchesStoredAisCategory } from "@/lib/aisVesselClass";
+import { thinWorldwide } from "@/lib/adsbWorld";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 import { balanceWorldSample, CHOKEPOINT_BOXES } from "@/lib/aisSampling";
 
@@ -306,36 +307,37 @@ export async function readAdsbFromD1(options: {
       options.east != null &&
       options.north != null;
 
-    const rows = hasBbox
-      ? await db
-          .select()
-          .from(adsbAircraft)
-          .where(
-            and(
-              eq(adsbAircraft.mode, options.mode),
-              gte(adsbAircraft.lat, options.south!),
-              lte(adsbAircraft.lat, options.north!),
-              gte(adsbAircraft.lng, options.west!),
-              lte(adsbAircraft.lng, options.east!),
-            ),
-          )
-          .orderBy(desc(adsbAircraft.ingestedAt))
-          .limit(options.max)
-      : await db
-          .select()
-          .from(adsbAircraft)
-          .where(eq(adsbAircraft.mode, options.mode))
-          .orderBy(desc(adsbAircraft.ingestedAt))
-          .limit(options.max);
+    // 최신 N행만 읽고 자르면, 마지막 틱이 한 지역(예: 보강 수집 3곳)만 담았을 때
+    // 그 지역만 남고 다른 지역 행은 신선도 안에 있는데도 통째로 빠졌다.
+    // 신선도 창 전체(＋여유분)를 읽고 나중에 위경도로 고르게 추린다.
+    const candidateLimit = Math.min(Math.max(options.max * 3, 2_500), 9_000);
+    const whereFor = (cutoffIso: string) => {
+      const modeFilter = eq(adsbAircraft.mode, options.mode);
+      const freshFilter = gte(adsbAircraft.ingestedAt, cutoffIso);
+      if (!hasBbox) return and(modeFilter, freshFilter);
+      return and(
+        modeFilter,
+        freshFilter,
+        gte(adsbAircraft.lat, options.south!),
+        lte(adsbAircraft.lat, options.north!),
+        gte(adsbAircraft.lng, options.west!),
+        lte(adsbAircraft.lng, options.east!),
+      );
+    };
+    const load = (cutoffMs: number) =>
+      db
+        .select()
+        .from(adsbAircraft)
+        .where(whereFor(new Date(Date.now() - cutoffMs).toISOString()))
+        .orderBy(desc(adsbAircraft.ingestedAt))
+        .limit(candidateLimit);
 
-    let aircraft = rows
-      .filter((r) => isFresh(r.ingestedAt, maxAge))
-      .map(rowToAircraft);
-    if (aircraft.length === 0) {
-      aircraft = rows
-        .filter((r) => isFresh(r.ingestedAt, ADSB_D1_STALE_FALLBACK_MS))
-        .map(rowToAircraft);
-    }
+    let rows = await load(maxAge);
+    if (rows.length === 0) rows = await load(ADSB_D1_STALE_FALLBACK_MS);
+    if (rows.length === 0) return null;
+
+    const picked = hasBbox ? rows.slice(0, options.max) : selectWorldwideAdsbRows(rows, options.max);
+    const aircraft = picked.map(rowToAircraft);
     if (aircraft.length === 0) return null;
     return {
       source: "d1",
@@ -346,6 +348,20 @@ export async function readAdsbFromD1(options: {
   } catch {
     return null;
   }
+}
+
+/**
+ * 전 세계 민항 표본 고르기.
+ *
+ * D1에는 여러 틱이 섞여 있고(신선도 25분 ≈ 2~3틱), 틱마다 담긴 지역이 다르다.
+ * 정렬 순서대로 `max` 만 자르면 뒤 틱의 지역이 사라지므로 위경도 셀에 상한을 두고
+ * 라운드로빈으로 전 세계에 나눠 담는다(대륙·대양이 한쪽에 몰리지 않게).
+ */
+export function selectWorldwideAdsbRows<T extends { lat: number; lng: number }>(
+  rows: readonly T[],
+  max: number,
+): T[] {
+  return thinWorldwide(rows, { cellDeg: 8, perCell: 24, max });
 }
 
 /** Vercel 등 D1 바인딩 없을 때 cron 워커 /ais 로 폴백 */

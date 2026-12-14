@@ -19,13 +19,13 @@ import {
   NO_STORE_HEADERS,
   publicCacheHeaders,
 } from "@/lib/httpCacheHeaders";
-import { fetchOpenSky } from "@/lib/openSkyAuth";
+import { fetchOpenSky, openSkyCredentialsFromEnv } from "@/lib/openSkyAuth";
+import { fetchOpenSkyWorldwideCivil } from "@/lib/openSkyWorld";
 import { coolingDown, noteUpstreamFailure, noteUpstreamSuccess } from "@/lib/upstreamCooldown";
 import {
   hasOpenSkyCredentials,
   openSkyBboxAround,
   openSkyStatesUrl,
-  openSkyWorldwideUrl,
   parseOpenSkyTraffic,
   type OpenSkyBbox,
 } from "@/lib/openSkyTraffic";
@@ -33,7 +33,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /**
- * OpenSky 전세계 스냅숏은 18초까지 기다린다. 플랫폼 기본 제한이 그보다 짧으면
+ * OpenSky 전세계 스냅숏은 25초까지 기다린다. 플랫폼 기본 제한이 그보다 짧으면
  * 정상 응답을 받고도 함수가 잘려 "요청 중단"만 남는다 — 여유를 명시해 둔다.
  */
 export const maxDuration = 30;
@@ -45,7 +45,8 @@ const OPENSKY_MIN_UPSTREAM_INTERVAL_MS = 30_000;
 const OPENSKY_WORLD_CACHE_MS = 90_000;
 const OPENSKY_WORLD_MIN_INTERVAL_MS = 90_000;
 const OPENSKY_TIMEOUT_MS = 10_000;
-const OPENSKY_WORLD_TIMEOUT_MS = 18_000;
+/** 전세계 응답은 수 MB 라 18초로는 늘 타임아웃이었다(운영 로그 `timeout`) */
+const OPENSKY_WORLD_TIMEOUT_MS = 25_000;
 /** OpenSky는 한 사이트다 — 403·429가 오면 바운딩박스든 전세계든 함께 쉰다 */
 const OPENSKY_KEY = "opensky-network.org";
 
@@ -189,52 +190,35 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
 
   lastOpenSkyWorldFetchAt = now;
   const promise = (async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), OPENSKY_WORLD_TIMEOUT_MS);
     try {
-      const { response, authenticated } = await fetchOpenSky(openSkyWorldwideUrl(), {
-        cache: "no-store",
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "StraitDesk/1.0 OpenSky worldwide traffic",
-        },
-        signal: controller.signal,
-      });
-      if (!response.ok || !authenticated) {
-        lastOpenSkyWorldNote = !authenticated ? `unauthenticated(http ${response.status})` : `http ${response.status}`;
-        noteOpenSkyFailure(response.status, "world");
-        return null;
-      }
-      const payload = (await response.json()) as { states?: unknown; time?: number };
-      const aircraft = parseOpenSkyTraffic(payload.states, {
-        time: payload.time,
+      const result = await fetchOpenSkyWorldwideCivil({
+        credentials: openSkyCredentialsFromEnv(),
         max,
-        thin: true,
+        timeoutMs: OPENSKY_WORLD_TIMEOUT_MS,
         // 전역뷰에서 대양·남반구가 비지 않게 셀을 촘촘히
-        thinCellDeg: 5,
-        thinPerCell: 36,
+        cellDeg: 5,
+        perCell: 36,
       });
-      if (aircraft.length === 0) {
-        lastOpenSkyWorldNote = "empty";
+      if (result.error || result.aircraft.length === 0) {
+        lastOpenSkyWorldNote = result.error ?? "empty";
+        if (result.status === 401 || result.status === 403 || result.status === 429) {
+          noteOpenSkyFailure(result.status, "world");
+        }
         return null;
       }
       const entry: OpenSkyCache = {
         key,
         at: Date.now(),
-        aircraft,
+        aircraft: result.aircraft,
         bbox: null,
-        rateLimitRemaining: response.headers.get("X-Rate-Limit-Remaining"),
+        rateLimitRemaining: result.rateLimitRemaining,
         scope: "world",
       };
       openSkyCache = entry;
       lastOpenSkyWorldNote = null;
       noteUpstreamSuccess(OPENSKY_KEY);
       return entry;
-    } catch (error) {
-      lastOpenSkyWorldNote = error instanceof Error && error.name === "AbortError" ? "timeout" : "network";
-      return null;
     } finally {
-      clearTimeout(timer);
       pendingOpenSky = null;
     }
   })();
@@ -251,7 +235,14 @@ async function fetchWorldwideCiv(max: number): Promise<WorldCivCache | null> {
   }
   if (pendingWorldCiv) return pendingWorldCiv;
   pendingWorldCiv = (async () => {
-    const civ = await fetchAdsbCivilianHubs({ maxPerHub: 40, maxTotal: max });
+    // 마지막 폴백이다 — 허브 32곳을 다 부르면 adsb.lol 하루 500회 한도를 금방 넘는다.
+    // 실행마다 돌려 가며 몇 곳만 받고, 넓은 그림은 D1(OpenSky)이 맡는다.
+    const civ = await fetchAdsbCivilianHubs({
+      maxPerHub: 40,
+      maxTotal: max,
+      maxHubs: 8,
+      tickIndex: Math.floor(Date.now() / 60_000),
+    });
     if (civ.aircraft.length === 0) return null;
     const entry = {
       at: Date.now(),

@@ -3,26 +3,42 @@ const OPENSKY_TOKEN_URL =
 
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
 
-type CachedToken = { accessToken: string; expiresAt: number };
+export type OpenSkyCredentials = { clientId: string; clientSecret: string };
+
+type CachedToken = { accessToken: string; expiresAt: number; key: string };
 type OpenSkyTokenResponse = { access_token?: string; expires_in?: number };
 
 let cachedToken: CachedToken | null = null;
-let pendingToken: Promise<string | null> | null = null;
+let pendingToken: { key: string; promise: Promise<string | null> } | null = null;
 
-function credentials() {
+/** Vercel/Next 처럼 환경변수에서 읽는 경우. 크론 워커는 값을 직접 넘긴다(바인딩). */
+export function openSkyCredentialsFromEnv(): OpenSkyCredentials | null {
   const clientId = process.env.OPENSKY_CLIENT_ID?.trim();
   const clientSecret = process.env.OPENSKY_CLIENT_SECRET?.trim();
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
-async function requestToken(forceRefresh: boolean): Promise<string | null> {
-  const auth = credentials();
+function credentials(override?: OpenSkyCredentials | null): OpenSkyCredentials | null {
+  if (override) {
+    return override.clientId.trim() && override.clientSecret.trim()
+      ? { clientId: override.clientId.trim(), clientSecret: override.clientSecret.trim() }
+      : null;
+  }
+  return openSkyCredentialsFromEnv();
+}
+
+async function requestToken(
+  forceRefresh: boolean,
+  override?: OpenSkyCredentials | null,
+): Promise<string | null> {
+  const auth = credentials(override);
   if (!auth) return null;
+  const key = auth.clientId;
   const now = Date.now();
-  if (!forceRefresh && cachedToken && cachedToken.expiresAt > now) {
+  if (!forceRefresh && cachedToken?.key === key && cachedToken.expiresAt > now) {
     return cachedToken.accessToken;
   }
-  if (!forceRefresh && pendingToken) return pendingToken;
+  if (!forceRefresh && pendingToken?.key === key) return pendingToken.promise;
 
   const request = (async () => {
     const response = await fetch(OPENSKY_TOKEN_URL, {
@@ -46,28 +62,35 @@ async function requestToken(forceRefresh: boolean): Promise<string | null> {
     cachedToken = {
       accessToken: payload.access_token,
       expiresAt: Date.now() + lifetimeMs - TOKEN_REFRESH_MARGIN_MS,
+      key,
     };
     return payload.access_token;
   })();
 
-  pendingToken = request;
+  pendingToken = { key, promise: request };
   try {
     return await request;
   } finally {
-    if (pendingToken === request) pendingToken = null;
+    if (pendingToken?.promise === request) pendingToken = null;
   }
 }
 
 export type OpenSkyFetchResult = { response: Response; authenticated: boolean };
 
-/** Fetch OpenSky with a cached OAuth token, retrying once when the token expires. */
+/**
+ * Fetch OpenSky with a cached OAuth token, retrying once when the token expires.
+ *
+ * `credentialsOverride` 가 있으면 환경변수 대신 그 값을 쓴다 — Cloudflare Worker 는
+ * `process.env` 가 비어 있어 바인딩(secret)을 직접 넘겨야 한다.
+ */
 export async function fetchOpenSky(
   url: string,
   init: RequestInit = {},
+  credentialsOverride?: OpenSkyCredentials | null,
 ): Promise<OpenSkyFetchResult> {
   let token: string | null = null;
   try {
-    token = await requestToken(false);
+    token = await requestToken(false, credentialsOverride);
   } catch {
     // Keep the public anonymous endpoint available if OAuth is temporarily down.
   }
@@ -82,7 +105,7 @@ export async function fetchOpenSky(
   if (token && response.status === 401) {
     cachedToken = null;
     try {
-      token = await requestToken(true);
+      token = await requestToken(true, credentialsOverride);
     } catch {
       token = null;
     }

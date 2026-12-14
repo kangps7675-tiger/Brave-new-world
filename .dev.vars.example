@@ -26,6 +26,15 @@ NASA_FIRMS_API_KEY=your_nasa_firms_map_key_here
 # ADS-B mil + civ hubs → D1
 # ADSB_WARM_URL=http://127.0.0.1:3000/api/adsb/warm
 
+# OpenSky OAuth2 — 워커가 전 세계 민항 스냅숏(/states/all)을 직접 받을 때.
+# 없으면 전 세계 층이 비고 RapidAPI 보강 지역(호르무즈·홍해)만 남는다.
+# OPENSKY_CLIENT_ID=
+# OPENSKY_CLIENT_SECRET=
+
+# adsb.lol API 키(선택). 없으면 IP당 하루 500회 — 해역 허브를 하루 몇 곳만 돌 수 있다.
+# ADSB_LOL_API_KEY=
+# ADSB_LOL_DAILY_REQUESTS=500
+
 # 해저터널 시드 → D1
 # TUNNELS_WARM_URL=http://127.0.0.1:3000/api/submarine-tunnels/warm
 
