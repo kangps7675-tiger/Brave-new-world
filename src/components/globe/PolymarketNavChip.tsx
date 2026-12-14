@@ -8,7 +8,7 @@ import { usePolymarketMarketsFeed } from "@/components/globe/polymarket/usePolym
 import { usePolymarketSpikeAlerts } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolymarketSpikePrefs";
 import { usePolymarketSpikeTrigger } from "@/components/globe/polymarket/usePolymarketSpikeTrigger";
-import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_FAINT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
@@ -97,31 +97,67 @@ export function PolymarketNavChip({
         aria-label={en ? "Open prediction markets" : "예측 시장 열기"}
         className={
           variant === "rail"
-            ? "flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition"
+            ? "flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition hover:brightness-[1.04]"
             : "flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-meta transition"
         }
         style={
           variant === "rail"
             ? open
-              ? { borderColor: "rgba(125,211,252,0.6)", background: "rgba(56,189,248,0.2)", color: "#F7F1E6" }
-              : { borderColor: "transparent", background: "transparent", color: "#F7F1E6" }
+              ? {
+                  borderColor: PM_INK,
+                  background: PM_PAPER,
+                  color: PM_INK,
+                  boxShadow: "0 8px 22px rgba(4,12,28,0.55)",
+                }
+              : {
+                  /**
+                   * 독에서 이 칸만 종이색으로 채운다 — 첫 화면에서 제일 먼저 눌러야 하는
+                   * 동작이라 어두운 유리 타일들 사이에서 종이 한 장처럼 도드라진다.
+                   * 네온 대신 제품이 이미 쓰는 종이(PM_PAPER)와 짙은 잉크(PM_INK).
+                   */
+                  borderColor: "rgba(245,239,228,0.72)",
+                  background: "rgba(245,239,228,0.94)",
+                  color: PM_INK,
+                  boxShadow:
+                    "0 0 0 1px rgba(245,239,228,0.28), 0 6px 18px rgba(4,12,28,0.5)",
+                }
             : open
               ? { borderColor: PM_INK, background: PM_PAPER, color: PM_INK }
-              : { borderColor: "rgba(245,239,228,0.55)", background: "rgba(245,239,228,0.08)", color: "#F7F1E6" }
+              : {
+                  borderColor: "rgba(245,239,228,0.78)",
+                  background: "rgba(245,239,228,0.16)",
+                  color: "#FBF6EA",
+                  boxShadow: "0 0 0 1px rgba(245,239,228,0.16), 0 4px 14px rgba(4,12,28,0.4)",
+                }
         }
       >
         {variant === "rail" ? (
           <>
+            {/* 살아 있는 값인지 한눈에 — 값이 도착하면 점이 켜진다 */}
+            <span
+              aria-hidden
+              data-pm-live-dot
+              className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${headline ? "motion-safe:animate-pulse" : ""}`}
+              style={{
+                background: headline ? PM_OK : PM_FAINT,
+                boxShadow: headline ? "0 0 0 2px rgba(31,107,98,0.18)" : undefined,
+              }}
+            />
             <span aria-hidden className="text-base leading-none">
               📈
             </span>
-            <span className="mt-0.5 text-micro leading-[1.05] opacity-85">
+            <span className="mt-0.5 text-micro font-semibold leading-[1.05] tabular-nums">
               {headline ? formatProbabilityPercent(headline.probability) : en ? "PM" : "시장"}
             </span>
           </>
         ) : (
           <>
-            <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: headline ? PM_OK : PM_RULE }} />
+            <span
+              aria-hidden
+              data-pm-live-dot
+              className={`inline-block h-1.5 w-1.5 rounded-full ${headline ? "motion-safe:animate-pulse" : ""}`}
+              style={{ background: headline ? PM_OK : PM_RULE }}
+            />
             <span className="font-semibold">{en ? "Polymarket" : "예측 시장"}</span>
             {headline ? (
               <span className="font-mono text-micro tabular-nums">{formatProbabilityPercent(headline.probability)}</span>
@@ -131,7 +167,7 @@ export function PolymarketNavChip({
             {changeText ? (
               <span
                 className="font-mono text-micro tabular-nums"
-                style={{ color: open ? (change != null && change < 0 ? PM_ALERT : PM_OK) : "rgba(247,241,230,0.85)" }}
+                style={{ color: open ? (change != null && change < 0 ? PM_ALERT : PM_OK) : "rgba(247,241,230,0.9)" }}
               >
                 {changeText}
               </span>
