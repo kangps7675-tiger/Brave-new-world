@@ -1,7 +1,7 @@
 "use client";
 
 import { LAB_UI } from "@/lib/labFlag";
-import type { Dispatch, RefObject, SetStateAction } from "react";
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -79,7 +79,6 @@ import { SitrepLog } from "@/components/SitrepLog";
 import { MobileAlertFeed } from "@/components/MobileAlertFeed";
 import { UnifiedAirRaidDropdown } from "@/components/UnifiedAirRaidDropdown";
 import { type AskLayersApplyPayload } from "@/components/AskLayersOverlay";
-import { HoverHint } from "@/components/HoverHint";
 import { EntryGateHost } from "@/components/globe/EntryGateHost";
 import { TourSequencer, type TourScene } from "@/components/globe/TourSequencer";
 import { ParchmentProTipChip } from "@/components/ParchmentProTipChip";
@@ -172,7 +171,6 @@ import { EconomySupplyChainFixedToggle } from "@/components/EconomySupplyChainFi
 import { FinintTicker } from "@/components/FinintTicker";
 import { BRI_TRADE_LINK_COUNT } from "@/lib/briTradePaths";
 import { US_DFC_LINK_COUNT } from "@/lib/usDfcSupplyPaths";
-import { HamburgerIcon } from "@/components/globe/HamburgerIcon";
 import type { EntryGate } from "@/components/globe/types";
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { ViewerMode, ViewTheaterChoice } from "@/lib/viewPackages";
@@ -332,6 +330,11 @@ export type DashboardOverlayHostProps = {
   /** 첫 90초 GTI 히어로 (gti 단계만) */
   gtiHeroSnapshot: WorldTensionSnapshot | null;
   gtiHeroVisible: boolean;
+  /**
+   * 지구본 위 레이어 칩 다섯 — 시간 막대 바로 위, 화면 아래 가운데.
+   * 레이어 서랍을 열지 않고 보면서 켜고 끄는 것만 꽂는다(GlobeDashboard가 만든다).
+   */
+  externalLayerChips?: ReactNode;
   /** 일별 랭크 시간 스크럽 */
   timeScrubber?: {
     asOf: string;
@@ -350,8 +353,6 @@ export type DashboardOverlayHostProps = {
   onToggleLeftPanel: () => void;
   /** 레이어 패널을 반드시 연 상태(토글 아님) */
   onOpenLeftPanel: () => void;
-  /** false면 좌상단 레이어 햄버거 숨김 (TopChrome 메뉴가 대체) */
-  showLayerPanelToggle?: boolean;
   onSetShowUsCarriers: (v: boolean) => void;
   onSetShowGpsInterference: (v: boolean) => void;
   onSetShowUsDfcSupplyChain: (v: boolean) => void;
@@ -529,6 +530,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     tensionSpike,
     gtiHeroSnapshot,
     gtiHeroVisible,
+    externalLayerChips,
     timeScrubber = null,
     soundUnmuteReady,
     ukmtoBriefing,
@@ -536,9 +538,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     globeRef,
     intelStackRef,
     onCloseLeftPanel,
-    onToggleLeftPanel,
     onOpenLeftPanel,
-    showLayerPanelToggle = true,
     onSetShowUsCarriers,
     onSetShowGpsInterference,
     onSetShowUsDfcSupplyChain,
@@ -861,43 +861,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         }`}
         style={{ top: "max(0.75rem, env(safe-area-inset-top, 0px))" }}
       >
-        {showLayerPanelToggle ? (
-        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-          <HoverHint
-            placement="bottom"
-            title={
-              showLeftPanel
-                ? t("hoverLayerPanelClose", labelLanguage)
-                : t("hoverLayerPanel", labelLanguage)
-            }
-            detail={t("hoverLayerPanelHint", labelLanguage)}
-          >
-            <button
-              type="button"
-              id="layer-panel-toggle"
-              aria-label={
-                showLeftPanel
-                  ? t("hoverLayerPanelClose", labelLanguage)
-                  : t("hoverLayerPanelOpenAria", labelLanguage)
-              }
-              onClick={onToggleLeftPanel}
-              className="map-chrome-control flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/55 text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-200/30 hover:bg-[#254875]/65"
-            >
-              <HamburgerIcon open={showLeftPanel} />
-            </button>
-          </HoverHint>
-        </div>
-        ) : null}
         {/* 모바일: 후원만 좌측 유지. 데스크톱 항모·공급망·GSCPI·Watch는 우측 레일 */}
         {!showLeftPanel && isCompactUi ? (
-          <div
-            className="cv-compact-only pointer-events-auto shrink-0"
-            style={
-              showLayerPanelToggle
-                ? undefined
-                : { marginTop: "2.75rem" }
-            }
-          >
+          <div className="cv-compact-only pointer-events-auto shrink-0">
             <ServerDonateChip lang={labelLanguage} />
           </div>
         ) : null}
@@ -1668,10 +1634,13 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {!intelSheetOpen &&
-      !isPhoneUi &&
-      timeScrubber &&
-      viewerMode !== "history" ? (
+      {/*
+        아래 가운데 한 기둥 — 레이어 칩이 맨 위, 시간 막대가 그 아래.
+        둘 다 폭이 정해진 가운데 정렬이라 왼쪽 독·오른쪽 도크와 만나지 않는다.
+        칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
+        「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
+      */}
+      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (timeScrubber && viewerMode !== "history")) ? (
         <div
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
             isCompactUi
@@ -1679,15 +1648,18 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               : "w-[min(92vw,36rem)]"
           }`}
         >
-          <TimeScrubberBar
-            lang={labelLanguage}
-            asOf={timeScrubber.asOf}
-            today={timeScrubber.today}
-            availableDates={timeScrubber.availableDates}
-            onChange={timeScrubber.onChange}
-            onGoToday={timeScrubber.onGoToday}
-            compact={isCompactUi}
-          />
+          {externalLayerChips}
+          {timeScrubber && viewerMode !== "history" ? (
+            <TimeScrubberBar
+              lang={labelLanguage}
+              asOf={timeScrubber.asOf}
+              today={timeScrubber.today}
+              availableDates={timeScrubber.availableDates}
+              onChange={timeScrubber.onChange}
+              onGoToday={timeScrubber.onGoToday}
+              compact={isCompactUi}
+            />
+          ) : null}
         </div>
       ) : null}
 

@@ -4,10 +4,15 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 
 type Props = {
   lang: LabelLanguage;
-  vesselsOn: boolean;
-  aircraftOn: boolean;
-  onVesselsChange: (next: boolean) => void;
-  onAircraftChange: (next: boolean) => void;
+  /**
+   * 선박·항공기 줄은 2026-12-15에 지구본 아래 「레이어 칩」으로 나갔다.
+   * 같은 스위치가 두 곳에 서면 서로 다른 순간의 값을 보여 주게 되므로 여기서는 받지 않는다.
+   * (값을 넘기면 그때만 줄이 살아난다 — 다른 화면이 재사용할 수 있게 남겨 둔다.)
+   */
+  vesselsOn?: boolean;
+  aircraftOn?: boolean;
+  onVesselsChange?: (next: boolean) => void;
+  onAircraftChange?: (next: boolean) => void;
   /** 새 속보가 오면 지구본에 자동으로 알림을 띄울지 */
   breakingOn?: boolean;
   onBreakingChange?: (next: boolean) => void;
@@ -41,24 +46,28 @@ export function TrackingToggles({
       role="group"
       aria-label={en ? "Position tracking" : "위치 추적"}
     >
-      <label className={row}>
-        <input
-          type="checkbox"
-          className={box}
-          checked={vesselsOn}
-          onChange={(e) => onVesselsChange(e.target.checked)}
-        />
-        {en ? "Vessels" : "선박 AIS"}
-      </label>
-      <label className={row}>
-        <input
-          type="checkbox"
-          className={box}
-          checked={aircraftOn}
-          onChange={(e) => onAircraftChange(e.target.checked)}
-        />
-        {en ? "Aircraft" : "항공기"}
-      </label>
+      {onVesselsChange ? (
+        <label className={row}>
+          <input
+            type="checkbox"
+            className={box}
+            checked={vesselsOn}
+            onChange={(e) => onVesselsChange(e.target.checked)}
+          />
+          {en ? "Vessels" : "선박 AIS"}
+        </label>
+      ) : null}
+      {onAircraftChange ? (
+        <label className={row}>
+          <input
+            type="checkbox"
+            className={box}
+            checked={aircraftOn}
+            onChange={(e) => onAircraftChange(e.target.checked)}
+          />
+          {en ? "Aircraft" : "항공기"}
+        </label>
+      ) : null}
       {onBreakingChange ? (
         <label className={row}>
           <input

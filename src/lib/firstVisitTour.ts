@@ -19,7 +19,6 @@ export type FirstVisitTourStepId =
   | "mode"
   | "menu"
   | "layers"
-  | "layers-on"
   | "brief"
   | "bottom-intel"
   | "help";
@@ -117,33 +116,21 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     titleKo: "메뉴",
     titleEn: "Menu",
     bodyKo:
-      "맨 위 왼쪽 「메뉴」 버튼에서 레이어·설정·장면 시작·이용 안내·출처를 엽니다. 지도 위 고정 토글(공습경보·항모 등)도 이 창 안에 모여 있습니다. 이 투어도 나중에 도움말에서 다시 볼 수 있어요.",
+      "맨 위 왼쪽 「메뉴」 버튼에서 설정·장면 시작·이용 안내·출처를 엽니다. 지도 위 고정 토글(공습경보·항모 등)도 이 창 안에 모여 있습니다. 이 투어도 나중에 도움말에서 다시 볼 수 있어요.",
     bodyEn:
-      "The Menu button at top left holds layers, settings, Scene start, Help, and Sources. Map toggles like air alerts and carriers live in the same window. Restart this tour from Help anytime.",
+      "The Menu button at top left holds settings, Scene start, Help, and Sources. Map toggles like air alerts and carriers live in the same window. Restart this tour from Help anytime.",
   },
   {
     id: "layers",
-    targetSelector: "#layer-panel-toggle",
-    placement: "below",
+    targetSelector: "#external-layer-chips",
+    placement: "above",
     accent: "violet",
-    titleKo: "레이어(정보층)",
-    titleEn: "Layers",
+    titleKo: "레이어 칩",
+    titleEn: "Layer chips",
     bodyKo:
-      "「레이어」는 지도 위에 무엇을 올릴지 고르는 스위치입니다. 전쟁 구역·뉴스·배·비행기 등을 켜고 끕니다. 언어·글꼴도 여기(또는 메뉴 → 설정)에 있어요.",
+      "지구본 아래 가운데 다섯 칩 — 전선·군용기·민항기·선박·구름입니다. 누르면 그 정보가 바로 지구 위에 켜지고, 다시 누르면 꺼집니다. 나머지 레이어는 「무엇을 볼까요 → 직접 설정」에서 고릅니다.",
     bodyEn:
-      "Layers is the switchboard for what sits on the map — zones, news, ships, aircraft. Language and font live here (or Menu → Settings).",
-  },
-  {
-    id: "layers-on",
-    targetSelector: "#layer-panel-toggle",
-    placement: "below",
-    accent: "violet",
-    openLayers: true,
-    useFirstScreenLayersBody: true,
-    titleKo: "지금 켜져 있는 것",
-    titleEn: "What’s already on",
-    bodyKo: "",
-    bodyEn: "",
+      "Five chips under the globe — front, military aircraft, civilian aircraft, ships, clouds. Tap one to put that layer on the globe; tap again to take it off. Everything else lives under “What do you want to see → Custom”.",
   },
   {
     id: "brief",
