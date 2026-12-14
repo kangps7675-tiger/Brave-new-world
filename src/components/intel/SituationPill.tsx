@@ -98,6 +98,7 @@ export function SituationPill({
         <div
           id={panelId}
           role="dialog"
+          data-situation-window
           aria-label={en ? "Intelligence briefing" : "정보 브리핑"}
           className={`absolute right-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-[#6b4a22]/35 bg-[#F5EFE4] p-2 shadow-xl`}
         >

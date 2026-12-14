@@ -29,7 +29,7 @@ export function AdsbEmergencyBanner({ offer, lang, onDismiss, onGoToObserve }: P
 
   return (
     <div
-      className="pointer-events-auto fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-[800] w-[min(94vw,32rem)] -translate-x-1/2"
+      className="pointer-events-auto fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] z-[800] w-[min(94vw,32rem)] -translate-x-1/2"
       role="alert"
       aria-live="assertive"
     >

@@ -25,7 +25,7 @@ export function NatoPerimeterAlertChip({ cross, lang, onDismiss }: Props) {
 
   return (
     <div
-      className={`pointer-events-auto fixed left-1/2 top-[max(0.65rem,env(safe-area-inset-top))] ${zc("gate")} w-[min(92vw,28rem)] -translate-x-1/2`}
+      className={`pointer-events-auto fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] ${zc("gate")} w-[min(92vw,28rem)] -translate-x-1/2`}
       role="status"
       aria-live="polite"
     >
