@@ -5,6 +5,7 @@ import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/f
 import { zc } from "@/lib/uiStack";
 import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
+import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
 
 /**
  * 급등·급락 알림 카드 — 화면 위쪽 가운데에 떠오른다.
@@ -15,6 +16,9 @@ import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePoly
  * 카드는 10초 뒤 스스로 사라진다. 마우스를 올리거나 포커스를 두면 그동안은 남는다.
  * 누르면 그 마켓의 그래프 창이 열린다.
  *
+ * 질문 아래 한 줄은 «왜 움직였나»다. 카드가 뜬 뒤에 따로 읽어 오므로(usePolymarketSpikeTrigger)
+ * 카드가 뜨는 속도는 그대로다. 읽는 동안에는 «원인 확인 중»이 남는다.
+ *
  * 층은 panel — 지도·팝오버 위로 뜨지만, 무엇을 읽고 있든 열어 둔 창은 가린다.
  */
 
@@ -22,6 +26,19 @@ function windowLabel(windowMs: number, en: boolean): string {
   const minutes = Math.max(1, Math.round(windowMs / 60_000));
   return en ? `${minutes} min` : `${minutes}분`;
 }
+
+export type PolymarketSpikeCardProps = {
+  lang: LabelLanguage;
+  alert: PolymarketSpikeAlert;
+  autoOpen: boolean;
+  onToggleAutoOpen: () => void;
+  onOpen: () => void;
+  onClose: () => void;
+  onHold: () => void;
+  onRelease: () => void;
+  /** «왜 움직였나» 한 줄 — 조회가 도는 동안에는 checking */
+  trigger: SpikeTriggerLine;
+};
 
 export function PolymarketSpikeCard({
   lang,
@@ -32,16 +49,8 @@ export function PolymarketSpikeCard({
   onClose,
   onHold,
   onRelease,
-}: {
-  lang: LabelLanguage;
-  alert: PolymarketSpikeAlert;
-  autoOpen: boolean;
-  onToggleAutoOpen: () => void;
-  onOpen: () => void;
-  onClose: () => void;
-  onHold: () => void;
-  onRelease: () => void;
-}) {
+  trigger,
+}: PolymarketSpikeCardProps) {
   const en = lang === "en";
   const up = alert.move.direction === "spike";
   const accent = up ? PM_OK : PM_ALERT;
@@ -88,6 +97,13 @@ export function PolymarketSpikeCard({
       <button type="button" onClick={onOpen} className="block w-full px-2.5 py-2 text-left hover:bg-black/[0.03]">
         <p className="line-clamp-2 text-meta leading-snug" style={{ color: PM_INK }}>
           {alert.market.question}
+        </p>
+        <p
+          className="mt-0.5 truncate text-micro leading-snug"
+          style={{ color: trigger.kind === "whale" ? PM_BODY : PM_FAINT }}
+          data-polymarket-spike-trigger={trigger.kind}
+        >
+          {trigger.text}
         </p>
         <div className="mt-1 flex items-baseline gap-2">
           <span className="font-mono text-xl font-semibold tabular-nums">{formatProbabilityPercent(alert.move.to)}</span>

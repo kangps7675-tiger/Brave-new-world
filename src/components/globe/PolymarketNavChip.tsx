@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
-import { PolymarketSpikeCard } from "@/components/globe/polymarket/PolymarketSpikeCard";
+import { PolymarketSpikeCard, type PolymarketSpikeCardProps } from "@/components/globe/polymarket/PolymarketSpikeCard";
 import { usePolymarketMarketsFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
 import { usePolymarketSpikeAlerts } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolymarketSpikePrefs";
+import { usePolymarketSpikeTrigger } from "@/components/globe/polymarket/usePolymarketSpikeTrigger";
 import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -190,7 +191,7 @@ export function PolymarketNavChip({
               data-polymarket-spike-stack
             >
               {alerts.map((alert) => (
-                <PolymarketSpikeCard
+                <PolymarketSpikeCardWithTrigger
                   key={alert.key}
                   lang={lang}
                   alert={alert}
@@ -212,4 +213,15 @@ export function PolymarketNavChip({
         : null}
     </div>
   );
+}
+
+/**
+ * 카드 한 장에 «왜 움직였나» 한 줄을 붙인다.
+ *
+ * 훅은 카드마다 따로 돌아야 해서(마켓이 다르다) 배열 안에서 부를 수 없고, 그래서 한 겹 씌운다.
+ * 카드 자신은 조회를 모르는 채 글자만 받는다.
+ */
+function PolymarketSpikeCardWithTrigger(props: Omit<PolymarketSpikeCardProps, "trigger">) {
+  const trigger = usePolymarketSpikeTrigger({ market: props.alert.market, lang: props.lang });
+  return <PolymarketSpikeCard {...props} trigger={trigger} />;
 }
