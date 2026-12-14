@@ -121,6 +121,22 @@ function usableTitle(title: string): boolean {
   return stripMarkup(title).length >= 4;
 }
 
+/**
+ * 지정학 사건인가. 속보 목록은 분류가 느슨해서 영화학교 강사 사임, 항공사 재취항, 가격 전망 기사도
+ * `defense` 주제와 등급 8로 들어온다(2026-12-15 실서버 확인). 첫 화면 카드는 「이 서비스가 무엇을 보여 주는가」를
+ * 말하는 자리라, 제목·요약에 군사·외교·제재·해상 위협 낱말이 하나도 없으면 후보에서 뺀다.
+ * 낱말 목록은 일부러 좁다. 놓치면 다음 후보로 넘어가고, 다 놓치면 예시 카드가 선다.
+ */
+const CONFLICT_TERMS_EN =
+  /\b(attack|strike|missile|drone|troop|military|army|navy|air ?force|warship|war|ceasefire|truce|sanction|tanker|mine[sd]?|explosion|blast|shell(?:ing|ed)|killed|casualt|border|nuclear|defen[cs]e|diplomat|treaty|summit|embassy|invasion|offensive|front ?line|reinforcement|junta|rebel|militant|hostage|blockade|airspace|cyber-?attack|coup|armed)/i;
+const CONFLICT_TERMS_KO =
+  /(공습|공격|미사일|드론|군사|군대|병력|전쟁|휴전|제재|유조선|기뢰|폭발|사망|국경|핵|국방|외교|정상회담|조약|대사관|침공|반군|인질|봉쇄|영공|쿠데타|무장|해군|공군|전투)/;
+
+export function isConflictRelevant(item: { title?: string; titleKo?: string; summary?: string; bodyKo?: string }): boolean {
+  const text = [item.title, item.titleKo, item.summary, item.bodyKo].filter(Boolean).join(" ");
+  return CONFLICT_TERMS_EN.test(text) || CONFLICT_TERMS_KO.test(text);
+}
+
 const MAX_LINE_KO = 78;
 const MAX_LINE_EN = 130;
 
@@ -292,7 +308,8 @@ export function pickLandingCase(
     .filter((item): item is VerdictItem => hasVerdict(item))
     // EN 화면에는 영문으로 읽을 수 있는 제목만 건다. 한국어만 남은 속보는 다음 후보로 넘긴다
     .filter((item) => !unreadableFor(item, lang))
-    .filter((item) => usableTitle(titleFor(item, lang)));
+    .filter((item) => usableTitle(titleFor(item, lang)))
+    .filter((item) => isConflictRelevant(item));
 
   // 같은 사건이 hero와 flashHeroes에 같이 들어 있으면 한 번만 센다
   const seen = new Set<string>();
