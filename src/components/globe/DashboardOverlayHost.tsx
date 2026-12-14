@@ -335,6 +335,8 @@ export type DashboardOverlayHostProps = {
    * 레이어 서랍을 열지 않고 보면서 켜고 끄는 것만 꽂는다(GlobeDashboard가 만든다).
    */
   externalLayerChips?: ReactNode;
+  /** 지구본 아래 실시간 수신 띠 — 칩 줄 바로 위에 앉는다 */
+  liveTelemetry?: ReactNode;
   /** 일별 랭크 시간 스크럽 */
   timeScrubber?: {
     asOf: string;
@@ -531,6 +533,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     gtiHeroSnapshot,
     gtiHeroVisible,
     externalLayerChips,
+    liveTelemetry,
     timeScrubber = null,
     soundUnmuteReady,
     ukmtoBriefing,
@@ -1635,8 +1638,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       ) : null}
 
       {/*
-        아래 가운데 한 기둥 — 레이어 칩이 맨 위, 시간 막대가 그 아래.
-        둘 다 폭이 정해진 가운데 정렬이라 왼쪽 독·오른쪽 도크와 만나지 않는다.
+        아래 가운데 한 기둥 — 실시간 수신 띠가 맨 위, 레이어 칩이 그 아래, 시간 막대가 맨 아래.
+        셋 다 폭이 정해진 가운데 정렬이라 왼쪽 독·오른쪽 도크와 만나지 않는다.
         칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
         「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
       */}
@@ -1648,6 +1651,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               : "w-[min(92vw,36rem)]"
           }`}
         >
+          {liveTelemetry}
           {externalLayerChips}
           {timeScrubber && viewerMode !== "history" ? (
             <TimeScrubberBar

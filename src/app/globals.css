@@ -2541,6 +2541,52 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   }
 }
 
+/*
+ * 실시간 수신 점 — 응답이 도착한 채널의 점이 1.2초 동안 한 번 번진다.
+ * 번짐은 바깥 고리만 맡고, 가운데 점은 늘 그 자리에 있다. 끝나면 고리는 opacity 0으로
+ * 돌아가 흔적을 남기지 않는다(기저 상태가 opacity 0이라 `both`가 필요 없다).
+ */
+@keyframes cv-live-dot-ping {
+  from {
+    transform: scale(0.5);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+.cv-live-dot-ping {
+  animation: cv-live-dot-ping 1200ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  opacity: 0;
+}
+
+/*
+ * 속보 수신함 — 처음 목록을 받은 뒤 새로 도착한 카드만 종이에 잉크가 번지듯 한 번 물든다.
+ * 2.5초가 지나면 화면에서 빠지고, 그 뒤로는 평소 종이색이다.
+ */
+@keyframes flash-card-landed {
+  from {
+    background-color: #f4e2b6;
+  }
+  to {
+    background-color: rgba(244, 226, 182, 0);
+  }
+}
+
+.flash-card-landed {
+  animation: flash-card-landed 2500ms ease-out both;
+}
+
+/* 모션을 줄이는 화면에서는 애니메이션 대신 같은 2.5초 동안 정지한 색으로 알린다 */
+@media (prefers-reduced-motion: reduce) {
+  .flash-card-landed {
+    animation: none;
+    background-color: #f4e2b6;
+  }
+}
+
 /* 속보 근거 창 — 사건을 열면 근거 묶음과 항목이 위에서 아래로 차례로 펼쳐진다(촤르륵). */
 @keyframes evidence-cascade-in {
   from {

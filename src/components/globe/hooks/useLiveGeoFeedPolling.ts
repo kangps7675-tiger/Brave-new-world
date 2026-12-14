@@ -28,6 +28,7 @@ import {
   shouldDeferLiveNetworkRefresh,
 } from "@/lib/liveRenderGuard";
 import { filterFirmsToTheaters } from "@/lib/firmsTheaters";
+import { recordLivePacket } from "@/lib/liveTelemetry";
 import { VIEWPORT_RADIUS_BY_TIER, viewToBbox } from "@/lib/viewportCull";
 import type { ViewerChromePreset } from "@/lib/viewerChrome";
 import type { ViewState } from "@/components/globe/types";
@@ -266,6 +267,7 @@ export function useLiveGeoFeedPolling({
       }
 
       const fires = filterFirmsToTheaters(payload.fires || []).slice(0, maxParam);
+      recordLivePacket("firms");
       startTransition(() => {
         setFirmsFires(fires);
       });
