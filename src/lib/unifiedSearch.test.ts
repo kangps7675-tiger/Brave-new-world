@@ -71,7 +71,7 @@ function market(overrides: Partial<PolymarketMarket>): PolymarketMarket {
 
 const placeHit: ChromeSearchPlaceHit = {
   kind: "place",
-  place: { id: "p1", name: "Hormuz", nameKo: "호르무즈", country: "Iran", type: "strait", lat: 26.5, lng: 56.2 },
+  place: { id: "p1", name: "Hormuz", nameKo: "호르무즈", country: "Iran", type: "city", lat: 26.5, lng: 56.2 },
   score: 0.1,
 };
 
