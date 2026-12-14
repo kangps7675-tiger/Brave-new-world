@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BLOCKED_COOLDOWN_MS,
+  NETWORK_COOLDOWN_MS,
   RATE_LIMIT_COOLDOWN_MS,
   cooldownForStatus,
   coolingDown,
@@ -39,6 +40,17 @@ describe("상류 쿨다운", () => {
     expect(noteUpstreamFailure("example.org", { status: 502 }).entered).toBe(false);
     expect(noteUpstreamFailure("example.org", { status: null }).entered).toBe(false);
     expect(coolingDown("example.org")).toBeNull();
+  });
+
+  it("네트워크 장애(kind: network)는 짧게 쉰다 — 요청마다 25초를 버리지 않게", () => {
+    const now = 1_000_000;
+    expect(noteUpstreamFailure("opensky-network.org", { status: null, kind: "network", now }).entered).toBe(true);
+    expect(coolingDown("opensky-network.org", now + 1_000)).not.toBeNull();
+    expect(coolingDown("opensky-network.org", now + NETWORK_COOLDOWN_MS + 1)).toBeNull();
+    // 상태 코드가 있으면 상태 기준 쿨다운이 이긴다(403 은 몇 시간)
+    expect(
+      noteUpstreamFailure("opensky-network.org", { status: 403, kind: "network", now }).entry?.until,
+    ).toBe(now + BLOCKED_COOLDOWN_MS);
   });
 
   it("주소는 호스트로 묶는다", () => {

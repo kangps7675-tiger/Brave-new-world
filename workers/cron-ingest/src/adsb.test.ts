@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import milHexPayload from "./data/bellingcat-mil-hexes.json";
-import { fetchAdsbAircraft, openSkyAircraftToRow } from "./adsb";
+import { adsbMaxAgeMinutes, fetchAdsbAircraft, openSkyAircraftToRow } from "./adsb";
 import type { IngestEnv } from "./env";
-import { ADSB_LOL_MAX_DIST_NM, ADSB_CORE_HUBS, adsbLolHubsPerTick, adsbRotationCycleMs } from "../../../src/lib/adsbWorld";
+import { ADSB_LOL_MAX_DIST_NM, ADSB_CIV_MAX_AGE_MIN, ADSB_CORE_HUBS, adsbLolHubsPerTick, adsbRotationCycleMs } from "../../../src/lib/adsbWorld";
 import { resetOpenSkyAuthForTests } from "../../../src/lib/openSkyAuth";
 
 /** 민항·군용 요청을 URL 로 갈라 응답하는 가짜 상류 */
@@ -34,7 +34,8 @@ const WORLD_STATES = [
 ];
 
 function envWith(patch: Partial<IngestEnv> = {}): IngestEnv {
-  return { DB: {} as unknown as D1Database, ...patch };
+  // 테스트에서는 허브 간격을 0 으로 — 실제 1100ms 를 기다리면 테스트가 12초씩 걸린다
+  return { DB: {} as unknown as D1Database, ADSB_LOL_MIN_INTERVAL_MS: "0", ...patch };
 }
 
 const originalFetch = globalThis.fetch;
@@ -188,7 +189,7 @@ describe("fetchAdsbAircraft — 민항이 한 지역에만 남던 원인 회귀"
     expect(new Set(urls).size).toBe(urls.length);
   });
 
-  it("키가 없으면 4틱 만에 전 대륙 12거점을 다 돈다 (한 바퀴 40분)", async () => {
+  it("키가 없으면 5틱 만에 전 대륙 15거점을 다 돈다 (한 바퀴 50분)", async () => {
     const points = new Set<string>();
     vi.stubGlobal(
       "fetch",
@@ -199,13 +200,14 @@ describe("fetchAdsbAircraft — 민항이 한 지역에만 남던 원인 회귀"
       }),
     );
 
-    for (let tick = 0; tick < 4; tick += 1) {
+    const ticks = Math.ceil(ADSB_CORE_HUBS.length / adsbLolHubsPerTick({ hasKey: false }));
+    for (let tick = 0; tick < ticks; tick += 1) {
       await fetchAdsbAircraft(envWith(), { civPerHub: 20, tickIndex: tick });
     }
 
     expect(points.size).toBe(ADSB_CORE_HUBS.length);
-    // 한 바퀴(40분)가 D1 민항 신선도 안에서 끝나야 12거점이 동시에 살아 있다
-    expect(adsbRotationCycleMs(adsbLolHubsPerTick({ hasKey: false }))).toBe(40 * 60_000);
+    // 한 바퀴(50분)가 D1 민항 신선도(55분) 안에서 끝나야 15거점이 동시에 살아 있다
+    expect(adsbRotationCycleMs(adsbLolHubsPerTick({ hasKey: false }))).toBe(50 * 60_000);
 
     for (const url of points) {
       const match = url.match(/\/v2\/point\/([-\d.]+)\/([-\d.]+)\//);
@@ -267,5 +269,71 @@ describe("openSkyAircraftToRow", () => {
 
   it("벨링캣 군용 hex 목록을 실제로 갖고 있다(민항 필터 근거)", () => {
     expect((milHexPayload.hexes as string[]).length).toBeGreaterThan(100);
+  });
+});
+
+describe("adsbMaxAgeMinutes — /adsb 가 읽을 신선도", () => {
+  it("민항은 허브 한 바퀴(50분)를 기다린다 — 15분이면 0건이 흔했다", () => {
+    expect(adsbMaxAgeMinutes("civ")).toBe(ADSB_CIV_MAX_AGE_MIN);
+    expect(adsbMaxAgeMinutes("civ")).toBe(55);
+    expect(adsbMaxAgeMinutes("mil")).toBe(15);
+    expect(adsbMaxAgeMinutes("civ")).toBeGreaterThan(adsbRotationCycleMs(adsbLolHubsPerTick({ hasKey: false })) / 60_000);
+  });
+});
+
+describe("OpenSky 우선 — 허브는 폴백", () => {
+  beforeEach(() => resetOpenSkyAuthForTests());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
+  });
+
+  it("OpenSky 가 전세계를 채우면 adsb.lol 허브를 부르지 않는다 (무료 예산을 아낀다)", async () => {
+    const urls: string[] = [];
+    const many = Array.from({ length: 300 }, (_, i) =>
+      state(`c${i.toString(16).padStart(5, "0")}`, -60 + (i % 120), -170 + ((i * 7) % 340)),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        urls.push(url);
+        if (url.includes("protocol/openid-connect/token")) {
+          return jsonResponse({ access_token: "tok", expires_in: 1_800 });
+        }
+        if (url.includes("/states/all")) return jsonResponse({ time: 1_797_000_050, states: many });
+        return jsonResponse({ ac: [] });
+      }),
+    );
+
+    const result = await fetchAdsbAircraft(
+      envWith({ OPENSKY_CLIENT_ID: "id", OPENSKY_CLIENT_SECRET: "secret" }),
+      { civPerHub: 20, tickIndex: 0 },
+    );
+
+    expect(urls.filter((u) => u.includes("/v2/point"))).toHaveLength(0);
+    expect(result.aircraft.filter((ac) => ac.hub === "opensky-world").length).toBeGreaterThan(0);
+    expect(result.errors.some((e) => e.includes("OpenSky 우선"))).toBe(true);
+  });
+
+  it("OpenSky 가 비면 허브로 채운다 — 막힌 회선의 실제 동작", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        urls.push(url);
+        if (url.includes("/states/all")) return jsonResponse({ error: "rate limited" }, 429);
+        if (url.includes("/v2/point")) {
+          return jsonResponse({ ac: [{ hex: "aa11bb", lat: 30, lon: 31, flight: "MSR1" }] });
+        }
+        return jsonResponse({ ac: [] });
+      }),
+    );
+
+    const result = await fetchAdsbAircraft(envWith(), { civPerHub: 20, tickIndex: 0 });
+
+    expect(urls.filter((u) => u.includes("/v2/point")).length).toBeGreaterThan(0);
+    expect(result.aircraft.some((ac) => ac.hub && ac.hub !== "opensky-world")).toBe(true);
   });
 });

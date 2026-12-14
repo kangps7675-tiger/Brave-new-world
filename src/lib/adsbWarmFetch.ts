@@ -14,7 +14,7 @@ import {
 import {
   ADSB_LOL_RADIUS_NM,
   ADSB_CORE_HUBS,
-  mapPool,
+  adsbLolSpacingMs,
   pickHubBatch,
   thinWorldwide,
 } from "@/lib/adsbWorld";
@@ -25,7 +25,7 @@ const ADSBX_ALL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/all";
  * 전 세계 민항 격자. 반경은 adsb.lol 상한(250NM)을 넘을 수 없다 —
  * 넘기면 허브 전부가 403 이 되어 한 지역만 남는다(2026-12-14 라이브 확인).
  *
- * 무료 호출 한도(하루 500회) 때문에 전 대륙 12거점만 돌린다(`ADSB_CORE_HUBS`).
+ * 무료 호출 한도(하루 500회) 때문에 전 대륙 15거점만 돌린다(`ADSB_CORE_HUBS`).
  * 극지·대양까지 넣은 전체 목록을 무료로 돌면 한 바퀴가 길어져 D1 신선도 안에서
  * 허브가 만료된다 — 거점 수와 예산은 항상 같이 움직여야 한다.
  */
@@ -156,10 +156,14 @@ export async function fetchAdsbCivilianHubs(options?: {
   const byHex = new Map<string, MilitaryAircraft>();
   const errors: string[] = [];
   let hubsOk = 0;
-  let stop = false;
+  const spacingMs = adsbLolSpacingMs(process.env.ADSB_LOL_MIN_INTERVAL_MS);
 
-  await mapPool(hubs, 4, async (hub) => {
-    if (stop) return;
+  // 한 허브씩 간격을 벌려 부른다 — adsb.lol 은 몰아 부르면 429 를 준다(adsbWorld 의 실측 참조).
+  // 웹 요청 하나가 허브를 동시에 때리면 크론 호출과 합쳐 분당 한도를 넘기고,
+  // 그러면 크론 틱 전체의 민항이 D1 에 안 들어온다.
+  for (let i = 0; i < hubs.length; i += 1) {
+    const hub = hubs[i]!;
+    if (i > 0 && spacingMs > 0) await new Promise((r) => setTimeout(r, spacingMs));
     const { url, source } = rapid
       ? adsbLolTrafficUrl(hub.lat, hub.lng, hub.distNm)
       : civilianTrafficUrl(hub.lat, hub.lng, hub.distNm);
@@ -176,12 +180,11 @@ export async function fetchAdsbCivilianHubs(options?: {
               `adsb.lol: HTTP 403 — 원 조회 거부 (반경 ${ADSB_LOL_RADIUS_NM}NM 상한·약관 확인)`,
             );
           }
-          stop = true;
-          return;
+          break;
         }
         errors.push(`${hub.id}: HTTP ${response.status}`);
-        if (response.status === 429) stop = true;
-        return;
+        if (response.status === 429) break;
+        continue;
       }
       const payload = (await readAdsbJsonBody(response)) as {
         ac?: unknown[];
@@ -201,7 +204,7 @@ export async function fetchAdsbCivilianHubs(options?: {
         `${hub.id}: ${error instanceof Error ? error.message : "failed"}`,
       );
     }
-  });
+  }
 
   return {
     aircraft: thinWorldwide(Array.from(byHex.values()), {

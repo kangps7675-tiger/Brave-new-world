@@ -2,6 +2,13 @@ const OPENSKY_TOKEN_URL =
   "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token";
 
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
+/**
+ * 토큰 발급이 네트워크로 실패하면 잠시 건너뛴다.
+ *
+ * 클라우드 회선에서 auth.opensky-network.org 가 막히면 토큰 요청 하나가 8초를 잡아먹고
+ * 그 뒤 데이터 요청도 같이 죽는다. 요청마다 8초를 다시 버리지 않도록 실패를 기억한다.
+ */
+export const TOKEN_NETWORK_COOLDOWN_MS = 5 * 60_000;
 
 export type OpenSkyCredentials = { clientId: string; clientSecret: string };
 
@@ -10,6 +17,8 @@ type OpenSkyTokenResponse = { access_token?: string; expires_in?: number };
 
 let cachedToken: CachedToken | null = null;
 let pendingToken: { key: string; promise: Promise<string | null> } | null = null;
+/** 토큰 엔드포인트에 닿지 못한 시각(epoch ms) — 이 시각까지는 OAuth 를 건너뛴다 */
+let tokenUnreachableUntil = 0;
 
 /** Vercel/Next 처럼 환경변수에서 읽는 경우. 크론 워커는 값을 직접 넘긴다(바인딩). */
 export function openSkyCredentialsFromEnv(): OpenSkyCredentials | null {
@@ -39,22 +48,30 @@ async function requestToken(
     return cachedToken.accessToken;
   }
   if (!forceRefresh && pendingToken?.key === key) return pendingToken.promise;
+  // 최근에 토큰 서버에 닿지 못했다면 이번에는 부르지 않는다 — 익명 경로로 바로 넘어간다.
+  if (!forceRefresh && tokenUnreachableUntil > now) return null;
 
   const request = (async () => {
-    const response = await fetch(OPENSKY_TOKEN_URL, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        grant_type: "client_credentials",
-        client_id: auth.clientId,
-        client_secret: auth.clientSecret,
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    });
+    let response: Response;
+    try {
+      response = await fetch(OPENSKY_TOKEN_URL, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          grant_type: "client_credentials",
+          client_id: auth.clientId,
+          client_secret: auth.clientSecret,
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
+      });
+    } catch (error) {
+      tokenUnreachableUntil = Date.now() + TOKEN_NETWORK_COOLDOWN_MS;
+      throw error;
+    }
     if (!response.ok) throw new Error(`OpenSky OAuth HTTP ${response.status}`);
     const payload = (await response.json()) as OpenSkyTokenResponse;
     if (!payload.access_token) throw new Error("OpenSky OAuth response missing access_token");
@@ -117,4 +134,5 @@ export async function fetchOpenSky(
 export function resetOpenSkyAuthForTests() {
   cachedToken = null;
   pendingToken = null;
+  tokenUnreachableUntil = 0;
 }

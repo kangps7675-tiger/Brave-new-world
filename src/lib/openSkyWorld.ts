@@ -6,12 +6,18 @@
  *  - OpenSky `/states/all` 은 한 번에 전 세계를 준다(익명 4크레딧, 인증 시 4,000/일).
  *  - 이미 앱의 전역 조회가 같은 엔드포인트를 쓰고 있어 표기·파싱 규칙도 하나로 유지된다.
  *
- * 자격증명 없이 먼저 부른다. OpenSky 는 익명 조회도 열려 있는데, OAuth 토큰 왕복은
- * 망에 따라 수 초를 잡아먹고(일부 클라우드 egress 에서는 그 사이 전세계 응답이 잘린다)
- * 실제로 이 앱의 운영 로그는 계속 `timeout` 이었다. 익명 요청 한 번이면 토큰 왕복이 없다.
- * 익명이 거절(401/403)되거나 한도(429)에 걸릴 때만 자격증명을 붙여 다시 부른다.
+ * 자격증명이 있으면 **먼저** OAuth 로 부른다. 예전에는 익명을 먼저 부르고 401·403·429 일 때만
+ * 자격증명으로 다시 쐈는데, 그 순서에는 두 가지 손해가 있었다:
+ *  - 익명은 요청당 25초를 기다린 뒤에야 거절당한다 — 사용자는 그 동안 빈 지구본을 본다.
+ *  - 익명이 **타임아웃·네트워크 오류**로 죽으면 자격증명 재시도 조건에 걸리지 않아
+ *    (401·403·429 만 해당) 설정해 둔 OAuth 키가 아예 쓰이지 않았다. 운영 로그의
+ *    `openskyNote: network` 가 그 상태다 — 익명이 막히고 OAuth 는 시도조차 안 됐다.
  *
- * 여기는 순수 HTTP/파싱만 둔다 — Vercel(환경변수)과 크론 워커(바인딩)가 같은 함수를 쓴다.
+ * 그래서 지금은 자격증명이 있으면 OAuth 가 1순위, 익명은 거절(401·403·429)당했을 때의
+ * 보루다. 네트워크 오류 뒤에는 익명으로 한 번 더 부르지 않는다 — 같은 망이 끊긴 것이라
+ * 25초를 또 버릴 뿐이다(워커·라우트 모두 이 함수 하나를 쓴다).
+ *
+ * 여기는 순수 HTTP·파싱만 둔다 — Vercel(환경변수)과 크론 워커(바인딩)가 같은 함수를 쓴다.
  */
 
 import type { MilitaryAircraft } from "../data/geoTypes";
@@ -38,7 +44,10 @@ export type OpenSkyWorldResult = {
   error: string | null;
 };
 
-type AttemptResult = Omit<OpenSkyWorldResult, "authenticated">;
+type AttemptResult = Omit<OpenSkyWorldResult, "authenticated"> & {
+  /** 이 시도에 OAuth 토큰이 실제로 실렸는가 */
+  authenticated: boolean;
+};
 
 const EMPTY: AttemptResult = {
   aircraft: [],
@@ -46,6 +55,7 @@ const EMPTY: AttemptResult = {
   status: null,
   rateLimitRemaining: null,
   error: null,
+  authenticated: false,
 };
 
 async function attemptOpenSkyWorldwide(
@@ -76,6 +86,7 @@ async function attemptOpenSkyWorldwide(
         ...EMPTY,
         status: response.status,
         rateLimitRemaining,
+        authenticated,
         error: `http ${response.status}${authenticated ? "" : " (anonymous)"}`,
       };
     }
@@ -89,15 +100,32 @@ async function attemptOpenSkyWorldwide(
       thinPerCell: options.perCell ?? OPENSKY_WORLD_PER_CELL,
     });
     if (aircraft.length === 0) {
-      return { ...EMPTY, states, status: response.status, rateLimitRemaining, error: "empty" };
+      return {
+        ...EMPTY,
+        states,
+        status: response.status,
+        rateLimitRemaining,
+        authenticated,
+        error: "empty",
+      };
     }
-    return { aircraft, states, status: response.status, rateLimitRemaining, error: null };
+    return { aircraft, states, status: response.status, rateLimitRemaining, authenticated, error: null };
   } catch (error) {
     const aborted = error instanceof Error && error.name === "AbortError";
-    return { ...EMPTY, error: aborted ? "timeout" : "network" };
+    return {
+      ...EMPTY,
+      // 연결이 끊긴 경우엔 토큰이 실렸는지 알 수 없다 — 설정 기준으로 남긴다(로그용).
+      authenticated: credentials != null,
+      error: aborted ? "timeout" : "network",
+    };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** 거절된 응답 상태 — 이때만 다른 자격으로 한 번 더 불러 볼 값이 있다 */
+function worthAnotherIdentity(status: number | null): boolean {
+  return status === 401 || status === 403 || status === 429;
 }
 
 export async function fetchOpenSkyWorldwideCivil(options: {
@@ -119,18 +147,21 @@ export async function fetchOpenSkyWorldwideCivil(options: {
       ? options.credentials
       : null;
 
-  const anonymous = await attemptOpenSkyWorldwide(null, attemptOptions);
-  if (!anonymous.error) return { ...anonymous, authenticated: false };
-
-  // 익명이 거절·한도면 자격증명으로 한 번 더. 그 밖(타임아웃·네트워크)은 같은 망 문제라
-  // 한 번 더 불러도 결과가 같다 — 시간만 버린다.
-  const retryWithCredentials =
-    credentials != null && (anonymous.status === 401 || anonymous.status === 403 || anonymous.status === 429);
-  if (retryWithCredentials) {
+  // 자격증명이 있으면 1순위. 토큰을 못 받아 익명으로 나간 경우(authenticated=false)는
+  // 401 재시도 로직이 처리한다.
+  if (credentials) {
     const authenticated = await attemptOpenSkyWorldwide(credentials, attemptOptions);
-    if (!authenticated.error) return { ...authenticated, authenticated: true };
-    // 둘 다 실패 — 자격증명 쪽 이유를 남긴다(익명 거절은 대개 같은 사유다).
-    return { ...authenticated, authenticated: true };
+    if (!authenticated.error) return authenticated;
+    if (!worthAnotherIdentity(authenticated.status)) {
+      // 타임아웃·네트워크·빈 응답 — 자격을 바꿔도 같은 망이다.
+      return authenticated;
+    }
+    const anonymous = await attemptOpenSkyWorldwide(null, attemptOptions);
+    if (!anonymous.error) return { ...anonymous, authenticated: false };
+    // 둘 다 거절 — 자격증명 쪽 이유를 남긴다(OAuth 키가 거절당한 것이 더 중요한 단서다).
+    return authenticated;
   }
+
+  const anonymous = await attemptOpenSkyWorldwide(null, attemptOptions);
   return { ...anonymous, authenticated: false };
 }

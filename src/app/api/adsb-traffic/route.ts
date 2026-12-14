@@ -51,13 +51,22 @@ const OPENSKY_WORLD_TIMEOUT_MS = 25_000;
 const OPENSKY_KEY = "opensky-network.org";
 
 /** 막힌 OpenSky를 계속 두드리지 않는다 — 들어가는 순간 한 줄만 남긴다 */
-function noteOpenSkyFailure(status: number | null, scope: "bbox" | "world"): void {
-  const { entered, entry } = noteUpstreamFailure(OPENSKY_KEY, { status });
+function noteOpenSkyFailure(
+  status: number | null,
+  scope: "bbox" | "world",
+  kind: "network" | "status" = "status",
+): void {
+  const { entered, entry } = noteUpstreamFailure(OPENSKY_KEY, { status, kind: kind === "network" ? "network" : undefined });
   if (entered && entry) {
     console.warn(
       `[adsb-traffic] OpenSky ${status ?? "연결 실패"} — ${Math.round((entry.until - Date.now()) / 60_000)}분 동안 ${scope} 호출을 건너뛴다`,
     );
   }
+}
+
+/** 연결 끊김(DNS·TCP·TLS)인가 — 쿨다운을 걸 판단에 쓴다 */
+function isNetworkError(note: string | null): boolean {
+  return note === "network" || note === "timeout";
 }
 
 type OpenSkyCache = {
@@ -141,6 +150,7 @@ async function fetchOpenSkyTraffic(
       openSkyCache = entry;
       return entry;
     } catch {
+      noteOpenSkyFailure(null, "bbox", "network");
       return null;
     } finally {
       clearTimeout(timer);
@@ -155,7 +165,8 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
   const key = "world";
   const now = Date.now();
   if (coolingDown(OPENSKY_KEY, now)) {
-    lastOpenSkyWorldNote = "cooldown";
+    // 쉬는 동안에도 이유는 그대로 보여 준다(연결 끊김이면 "network")
+    lastOpenSkyWorldNote = lastOpenSkyWorldNote ?? "cooldown";
     return null;
   }
   if (
@@ -199,6 +210,9 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
         lastOpenSkyWorldNote = result.error ?? "empty";
         if (result.status === 401 || result.status === 403 || result.status === 429) {
           noteOpenSkyFailure(result.status, "world");
+        } else if (isNetworkError(result.error)) {
+          // 연결이 죽은 회선에서는 다음 요청도 똑같이 25초를 버린다 — 잠시 쉬고 D1 로 답한다
+          noteOpenSkyFailure(null, "world", "network");
         }
         return null;
       }
@@ -232,12 +246,12 @@ async function fetchWorldwideCiv(max: number): Promise<WorldCivCache | null> {
   if (pendingWorldCiv) return pendingWorldCiv;
   pendingWorldCiv = (async () => {
     // 마지막 폴백이다 — 허브를 다 부르면 adsb.lol 하루 500회 한도를 금방 넘는다.
-    // 실행마다 돌려 가며 몇 곳만 받고, 넓은 그림은 D1(OpenSky)이 맡는다.
-    // 12거점 목록에서 8곳이라 이 호출 한 번으로도 전 대륙이 걸린다.
+    // 실행마다 돌려 가며 몇 곳만 받고, 넓은 그림은 D1(OpenSky·허브 회전)이 맡는다.
+    // 15거점 중 6곳이라 이 호출 한 번으로도 전 대륙이 걸린다(순차 1.1초 간격, 약 7초).
     const civ = await fetchAdsbCivilianHubs({
       maxPerHub: 40,
       maxTotal: max,
-      maxHubs: 8,
+      maxHubs: 6,
       tickIndex: Math.floor(Date.now() / 60_000),
     });
     if (civ.aircraft.length === 0) return null;

@@ -116,7 +116,7 @@ describe("ADSB_WORLD_HUBS", () => {
   });
 });
 
-/** 무료 회전 12거점이 어느 권역을 맡는지 — 라이브 밀도를 보고 고른 좌표를 고정한다 */
+/** 무료 회전 15거점이 어느 권역을 맡는지 — 라이브 밀도를 보고 고른 좌표를 고정한다 */
 const CORE_REGIONS: Array<{ id: string; lat: number; lng: number; label: string }> = [
   { id: "east-asia", lat: 36.5, lng: 127, label: "한국·동아시아" },
   { id: "tokyo", lat: 35.5, lng: 139.5, label: "도쿄·서태평양" },
@@ -124,6 +124,9 @@ const CORE_REGIONS: Array<{ id: string; lat: number; lng: number; label: string 
   { id: "singapore", lat: 2, lng: 104, label: "싱가포르·동남아" },
   { id: "india", lat: 19, lng: 73, label: "인도" },
   { id: "gulf", lat: 26, lng: 52, label: "중동·호르무즈" },
+  { id: "cairo", lat: 30.1, lng: 31.4, label: "이집트·수에즈" },
+  { id: "johannesburg", lat: -26.1, lng: 28.2, label: "남아프리카" },
+  { id: "istanbul", lat: 41, lng: 29, label: "터키·흑해" },
   { id: "central-europe", lat: 50, lng: 8.5, label: "중부 유럽" },
   { id: "uk", lat: 51.5, lng: -0.5, label: "영국·북대서양" },
   { id: "us-east", lat: 39, lng: -77, label: "미국 동부" },
@@ -140,12 +143,12 @@ function regionOf(hub: AdsbWorldHub): string {
   return "asia-mideast";
 }
 
-describe("ADSB_CORE_HUBS — 무료 회전 12거점", () => {
-  it("12거점이다", () => {
-    expect(ADSB_CORE_HUBS).toHaveLength(12);
+describe("ADSB_CORE_HUBS — 무료 회전 15거점", () => {
+  it("15거점이다", () => {
+    expect(ADSB_CORE_HUBS).toHaveLength(15);
   });
 
-  it("브리프의 12개 권역을 하나씩 덮는다", () => {
+  it("브리프의 15개 권역을 하나씩 덮는다", () => {
     for (const region of CORE_REGIONS) {
       const hub = ADSB_CORE_HUBS.find((h) => h.id === region.id);
       expect(hub, `${region.label} 거점이 없다`).toBeTruthy();
@@ -156,19 +159,36 @@ describe("ADSB_CORE_HUBS — 무료 회전 12거점", () => {
     expect(new Set(ADSB_CORE_HUBS.map((h) => h.id))).toEqual(new Set(CORE_REGIONS.map((r) => r.id)));
   });
 
-  it("한 묶음(3곳)이 대륙을 두 곳 이상 건친다 — 한 틱이 비어도 지구가 쏠리지 않게", () => {
+  it("아프리카·흑해가 빠지지 않는다 — 2026-12-15 까지 이 두 곳이 0건이었다", () => {
+    const africa = ADSB_CORE_HUBS.filter(
+      (h) => h.lng > -20 && h.lng < 45 && h.lat > -35 && h.lat < 35,
+    );
+    expect(africa.length).toBeGreaterThanOrEqual(2);
+    const blackSea = ADSB_CORE_HUBS.find((h) => h.id === "istanbul");
+    expect(blackSea).toBeTruthy();
+  });
+
+  it("한 묶음(3곳)이 대륙을 두 곳 이상 건넌다 — 한 틱이 비어도 지구가 쏠리지 않게", () => {
     const perTick = adsbLolHubsPerTick({ hasKey: false });
-    for (let tick = 0; tick < 4; tick += 1) {
+    for (let tick = 0; tick < 15; tick += 1) {
       const batch = pickHubBatch(ADSB_CORE_HUBS, tick, perTick);
       const regions = new Set(batch.map(regionOf));
       expect(regions.size).toBeGreaterThanOrEqual(2);
     }
   });
 
-  it("무료 한도 안에서 다 돌고, 한 바퀴가 한 시간을 넘지 않는다", () => {
+  it("무료 한도 안에서 다 돌고, 한 바퀴가 50분이다(신선도 55분 안)", () => {
     const perTick = adsbLolHubsPerTick({ hasKey: false });
+    expect(perTick).toBe(3);
     expect(perTick * ADSB_CRON_TICKS_PER_DAY).toBeLessThanOrEqual(ADSB_LOL_FREE_DAILY_REQUESTS);
-    expect(adsbRotationCycleMs(perTick)).toBe(40 * 60_000);
+    // 한 바퀴가 민항 D1 신선도(55분)를 넘으면 먼저 돈 허브가 화면에서 사라진다
+    expect(adsbRotationCycleMs(perTick)).toBe(50 * 60_000);
+    expect(adsbRotationCycleMs(perTick)).toBeLessThan(55 * 60_000);
+  });
+
+  it("16거점부터는 신선도 창을 넘는다 — 늘리려면 예산을 같이 올려야 한다", () => {
+    const perTick = adsbLolHubsPerTick({ hasKey: false });
+    expect(adsbRotationCycleMs(perTick, 16)).toBeGreaterThan(55 * 60_000);
   });
 
   it("거점을 늘리면 한 바퀴도 같이 늘어난다 (신선도 창 계산 근거)", () => {

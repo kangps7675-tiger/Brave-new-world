@@ -83,6 +83,11 @@ export type IngestEnv = {
   ADSB_LOL_API_KEY?: string;
   /** adsb.lol 하루 요청 한도(기본 500, 키 없음) — 한 틱에 몇 허브를 부를지 정한다 */
   ADSB_LOL_DAILY_REQUESTS?: string;
+  /**
+   * adsb.lol 원 조회 사이 간격(ms, 기본 1100).
+   * 몰아 부르면 429 로 틱 전체가 날아간다. 테스트·시운전에서 0 으로 줄 때만 쓴다.
+   */
+  ADSB_LOL_MIN_INTERVAL_MS?: string;
   /** AISstream WebSocket (MarineTraffic ?¤í¨ ???´ë°±) */
   AISSTREAM_API_KEY?: string;
   /** Datalastic — 홍해 등 AISstream 공백 해역 보강 (없으면 건너뜀). 크레딧 월 예산·폴링 주기는 아래 */
