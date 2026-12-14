@@ -127,7 +127,7 @@ export function LandingSignup() {
         <p className={`mt-2 text-meta leading-relaxed ${MUTED}`}>
           {pick(
             lang,
-            "전선별 새 소식과 공식 문서 원문을 매일 아침 7시에, 고른 언어로 한 통 보내 드려요. 한국어 판에는 한국 시사점이 붙습니다.",
+            "전선별 새 소식과 공식 문서 원문을 고르신 언어로 매일 아침 7시에 한 통 보내 드려요. 한국어 판에는 한국 시사점이 붙습니다.",
             "Front-by-front news and the primary documents behind it, one email at 7 a.m. KST, in the language you choose.",
           )}
         </p>

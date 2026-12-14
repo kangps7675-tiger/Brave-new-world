@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { landingCopy } from "@/components/landing/landingCopy";
 import { BRAND_NAME } from "@/lib/brand";
 import { FLASH_VERDICTS, flashVerdictHint, flashVerdictLabel } from "@/lib/news/flashVerdict";
 import { DEEP_REPORT_CATEGORIES } from "@/lib/deepReportCategories";
+
+const HANGUL = /[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f]/;
 
 /**
  * 랜딩 문구 — 2026-12-15 Base44 시안으로 개편한 관제판 한 장.
@@ -65,6 +68,40 @@ describe("랜딩 문구", () => {
     const en = collectStrings(landingCopy("en")).filter((s) => /\b(learn|learned|learning|lesson|study)\b/i.test(s));
     expect(ko).toEqual([]);
     expect(en).toEqual([]);
+  });
+
+  it("영어판 문구에는 한글이 한 글자도 없다", () => {
+    const leaked = collectStrings(landingCopy("en")).filter((s) => HANGUL.test(s));
+    expect(leaked).toEqual([]);
+  });
+
+  /**
+   * 영어 직역체로 돌아가지 않게 — 실제로 고쳤던 문장을 그대로 적어 둔다.
+   * (`자기가 반박하는`, `~라고 부르지 않습니다`, `발효 중인`, `읽힙니다`, `최종 판단은 …에게 있습니다`)
+   */
+  it("영어를 그대로 옮긴 문장이 돌아오지 않는다", () => {
+    const banned = [
+      "자기가 반박하는",
+      "라고 부르지 않습니다",
+      "발효 중인",
+      "으로 읽힙니다",
+      "판단은 이용자에게 있습니다",
+      "날짜를 받치는",
+      "확인 못 한 것은",
+    ];
+    const all = collectStrings(landingCopy("ko"));
+    for (const phrase of banned) {
+      expect(all.filter((s) => s.includes(phrase)), phrase).toEqual([]);
+    }
+  });
+
+  it("신청 폼도 영어판에 한글을 남기지 않는다", () => {
+    const src = readFileSync(new URL("./LandingSignup.tsx", import.meta.url), "utf8");
+    // pick(lang, "한국어 문구", "English copy") 두 번째 인자만 본다
+    const pairs = [...src.matchAll(/pick\(\s*lang,\s*[`"]([^`"]*)[`"],\s*[`"]([^`"]*)[`"]/g)];
+    expect(pairs.length).toBeGreaterThan(10);
+    const leaked = pairs.map((m) => m[2]!).filter((s) => HANGUL.test(s));
+    expect(leaked).toEqual([]);
   });
 
   it("상단 메뉴 다섯은 모두 이 페이지 안의 절을 가리킨다", () => {

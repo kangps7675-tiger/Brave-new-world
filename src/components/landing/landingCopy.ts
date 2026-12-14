@@ -188,7 +188,7 @@ export function landingCopy(lang: LabelLanguage) {
         "A real headline and its status land here once the feed answers.",
       ),
       open: t("지구본에서 열기", "Open on the globe"),
-      openPointHint: t("이 사건 자리로 지구본을 열기", "Open the globe at this case"),
+      openPointHint: t("이 사건 자리로 지구본 열기", "Open the globe at this case"),
       sources: (n: number) => t(`독립 매체 ${n}곳`, `${n} independent outlet${n === 1 ? "" : "s"}`),
       noIndependent: t("독립 보도 없음", "No independent report"),
       untranslated: t("영문 원문 제목 · 번역 전", "Original title · not translated"),
@@ -215,14 +215,14 @@ export function landingCopy(lang: LabelLanguage) {
         {
           tag: t("시끄러움", "Loud"),
           body: t(
-            "반박 보도는 자기가 반박하는 주장 옆에 거의 붙지 않습니다.",
+            "나중에 나온 반박 기사가 처음 속보 옆에 같이 붙지는 않습니다.",
             "The report that contradicts a claim almost never sits next to it.",
           ),
         },
         {
           tag: t("빈칸", "Empty"),
           body: t(
-            "조용한 AIS 피드는 ‘아무 일 없음’으로 읽힙니다. 사실은 자료가 없다는 뜻입니다.",
+            "AIS가 잠잠하면 아무 일도 없었다고 넘어갑니다. 그런데 그건 자료가 없다는 뜻입니다.",
             "A silent AIS feed reads as nothing happened. It only means there is no data.",
           ),
         },
@@ -231,9 +231,9 @@ export function landingCopy(lang: LabelLanguage) {
 
     grading: {
       eyebrow: t("판정 기준", "How grading works"),
-      title: t("확인 못 한 것은 확인이라고 부르지 않습니다.", "What we could not confirm is not called confirmed."),
+      title: t("모르면 모른다고 남깁니다.", "When we don’t know, we say so."),
       body: t(
-        "속보마다 두 가지를 따로 매깁니다. 사건이 어디까지 갔는지(확전 계단), 서로 다른 근거가 몇 축에서 켜졌는지. 받지 못한 자료는 ‘자료 없음’으로 남깁니다. 0으로도 확인으로도 채우지 않습니다.",
+        "속보마다 두 가지를 따로 매깁니다. 사건이 어디까지 갔는지(확전 계단), 서로 다른 근거가 몇 축에서 켜졌는지. 받지 못한 자료는 ‘자료 없음’으로 남깁니다. 0으로 메우지도, 확인으로 올리지도 않습니다.",
         "Each flashpoint gets two separate grades: how far up the escalation ladder it sits, and how many independent evidence axes lit up. A source we could not reach stays no data. It never becomes a zero, and never becomes confirmed.",
       ),
       axis1: {
@@ -259,7 +259,7 @@ export function landingCopy(lang: LabelLanguage) {
       },
       labels: {
         kicker: t("판정", "The labels"),
-        title: t("네 칸이 뜻하는 것", "What each label means"),
+        title: t("네 칸의 뜻", "What each label means"),
         badges: FLASH_VERDICTS.map((verdict: FlashVerdict) => ({
           verdict,
           tag: flashVerdictLabel(verdict, lang),
@@ -271,11 +271,11 @@ export function landingCopy(lang: LabelLanguage) {
         kicker: t("하지 않는 것", "What it will not do"),
         items: [
           t(
-            "반대 보도가 나오면 속보를 올리지 않습니다. 최근 72시간 보도를 먼저 맞춰 봅니다.",
+            "반대 보도가 나오면 속보로 띄우지 않습니다. 최근 72시간 보도를 먼저 맞춰 봅니다.",
             "When a strong opposing report exists, the flashpoint stays down. The last 72 hours are checked first.",
           ),
           t(
-            "조용한 AIS 피드는 ‘자료 없음’으로 적습니다. ‘배가 없다’로 적지 않습니다.",
+            "AIS가 잠잠하면 ‘자료 없음’으로 적습니다. ‘배가 없다’고 적지는 않습니다.",
             "A silent AIS feed is written as no data, never as no vessel.",
           ),
           t(
@@ -339,14 +339,14 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("사건 파일", "Case file"),
               note: t(
-                "주장별 대조표, 시간순 기록, 원문 문서(제목·날짜·링크), 사건마다 공유 주소.",
+                "주장별 대조표와 시간순 기록, 원문 문서(제목·날짜·링크), 사건마다 공유 주소가 붙습니다.",
                 "Claim-by-claim table, a chronological record, official documents by title, date and link, and a shareable address for each case.",
               ),
             },
             {
               name: t("국가 일정·헌법", "National dates & constitutions"),
               note: t(
-                "선거와 당대회를 가까운 날부터 보여 줍니다. 날짜를 받치는 공식 글과 그 나라 헌법 원문이 함께 열립니다.",
+                "선거와 당대회를 가까운 날부터 보여 줍니다. 그 날짜를 뒷받침하는 공식 글과 그 나라 헌법 원문이 함께 열립니다.",
                 "Elections and party congresses, nearest first. The official text behind each date and that country’s constitution open with it.",
               ),
             },
@@ -389,7 +389,7 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("큰손 테이프", "Whale tape"),
               note: t(
-                "큰 체결을 시간순으로 흘리고, 지갑 하나를 골라 포지션과 최근 체결을 읽습니다.",
+                "큰 체결을 시간순으로 흘리고, 지갑 하나를 골라 포지션과 최근 체결을 살펴봅니다.",
                 "Large fills stream in time order. Open any wallet for its positions and recent fills.",
               ),
             },
@@ -432,7 +432,7 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("민항기", "Civil traffic"),
               note: t(
-                "전 세계 민항기 위치를 ADS-B로 받아 함께 그립니다. 색으로 군용기와 갈립니다.",
+                "전 세계 민항기 위치를 ADS-B로 받아 함께 그립니다. 색으로 군용기와 구분합니다.",
                 "Worldwide civil positions over ADS-B, drawn alongside. Colour tells them from military traffic.",
               ),
             },
@@ -467,7 +467,7 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("구름", "Cloud cover"),
               note: t(
-                "적외 위성 구름을 항공기 아래, 속보 핀 위에 얹습니다. 날씨가 아니라 관측입니다.",
+                "적외 위성으로 지금 찍은 구름을 항공기 아래, 속보 핀 위에 얹습니다.",
                 "Infrared satellite cloud, under the aircraft and over the alert pins. It is an observation, not a forecast.",
               ),
             },
@@ -503,7 +503,7 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("07:00 아침 브리핑", "07:00 morning briefing"),
               note: t(
-                "전선별 새 소식과 공식 문서 원문, 한국어 판에는 한국 시사점. 메일은 22개 언어로 보냅니다.",
+                "전선별 새 소식과 공식 문서 원문을 보냅니다. 한국어 판에는 한국 시사점이 붙습니다. 메일은 22개 언어로 나갑니다.",
                 "New items per front and the official documents behind them, with Korea implications in the Korean edition. Email in 22 languages.",
               ),
             },
@@ -531,7 +531,7 @@ export function landingCopy(lang: LabelLanguage) {
       eyebrow: t("사건 파일", "Case file"),
       title: t("소문 하나가 사건 파일이 되기까지.", "How a rumour becomes a case file."),
       body: t(
-        "마커를 열면 그 안의 주장이 나옵니다. 어느 주장에는 보도 두 곳이 붙었고, 어느 주장에는 위성 열점 하나뿐인지, 기록이 어디서 멈추는지 한 화면에서 봅니다. 확신인 척하는 숫자 하나로 요약하지 않습니다.",
+        "마커를 열면 그 안의 주장이 나옵니다. 어느 주장에 보도 두 곳이 붙었는지, 어느 주장에 위성 열점 하나뿐인지, 기록이 어디서 멈추는지를 한 화면에서 봅니다. 확신인 척하는 숫자 하나로 요약하지 않습니다.",
         "Open a marker and you get the claims inside it: which one has two outlets behind it, which one has a single heat detection, and exactly where the record stops. No single number pretending to be certainty.",
       ),
       table: {
@@ -637,7 +637,7 @@ export function landingCopy(lang: LabelLanguage) {
       eyebrow: t("해운 · 길목", "Maritime & chokepoints"),
       title: t("길목 여덟 곳, 지금 그 안에 있는 배.", "Eight chokepoints, and the ships inside them right now."),
       body: t(
-        "길목마다 상황판이 따로 있습니다. 공격 경보, 군함, 주변 통항, 지금 발효 중인 항행경보를 한 화면에 놓습니다.",
+        "길목마다 상황판이 따로 있습니다. 공격 경보, 군함, 주변 통항, 지금 내려진 항행경보를 한 화면에 놓습니다.",
         "Each passage gets its own view: attack warnings, warships, nearby traffic and the navigation warnings in force.",
       ),
       /** 길목 여벌 — 좌표는 `@/data/chokepoints`에서, 링크는 그 길목의 장면 주소 */
@@ -654,7 +654,7 @@ export function landingCopy(lang: LabelLanguage) {
       inside: [
         t("상선이 피격·위협받았다는 UKMTO 경보가 그 배와 해역에 붙습니다.", "UKMTO reports of a ship attacked or threatened, pinned to the vessel and its waters."),
         t("주변 통항(AIS)과 군함, 항모 전단을 같은 화면에 둡니다.", "Nearby traffic (AIS), warships and carrier groups on the same screen."),
-        t("발효 중인 NAVAREA 항행경보를 면으로 칠합니다.", "NAVAREA warnings in force, drawn as areas."),
+        t("지금 내려진 NAVAREA 항행경보를 면으로 칠합니다.", "NAVAREA warnings in force, drawn as areas."),
         t("같은 시각·자리에 잡힌 위성 열점이 있으면 함께 표시합니다.", "Any satellite heat detected at that place and time is shown beside it."),
       ],
       note: t(
@@ -675,7 +675,7 @@ export function landingCopy(lang: LabelLanguage) {
         dailyTime: "07:00",
         dailyTitle: t("매일 브리핑", "Daily briefing"),
         dailyBody: t(
-          "전선별 새 소식과 공식 문서 원문. 한국어 판에는 한국 시사점이 붙습니다.",
+          "전선별 새 소식과 공식 문서 원문을 보냅니다. 한국어 판에는 한국 시사점이 붙습니다.",
           "New items per front, official documents in their original form, and Korea implications in the Korean edition.",
         ),
         deepTime: "07:30",
@@ -774,8 +774,8 @@ export function landingCopy(lang: LabelLanguage) {
         "Independent tool · no government affiliation",
       ),
       disclaimer: t(
-        "공개 정보를 모아 보여 주는 서비스이며, 정부·정보기관과는 관계가 없습니다. 전선과 일정에 관한 최종 판단은 이용자에게 있습니다.",
-        "A service that gathers public information. It has no relationship with a government or an intelligence service. The final reading of a front or a date stays with you.",
+        "공개 정보를 모아 보여 주는 서비스이며, 정부·정보기관과는 관계가 없습니다. 전선과 일정을 어떻게 읽을지는 이용자가 정합니다.",
+        "A service that gathers public information. It has no relationship with a government or an intelligence service. How you read a front or a date is yours.",
       ),
     },
 
