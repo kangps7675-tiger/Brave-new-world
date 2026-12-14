@@ -40,6 +40,16 @@ async function stubNoisyApis(page: Page) {
   );
 }
 
+/** 처음 열리면 예측시장 카드가 지구본을 덮는다 — 캡처 전에 닫는다 */
+async function closePolymarketCard(page: Page) {
+  for (let i = 0; i < 3; i += 1) {
+    const close = page.getByRole("button", { name: /^(Close|닫기)$/ }).first();
+    if (!(await close.isVisible({ timeout: 1_500 }).catch(() => false))) return;
+    await close.click({ timeout: 3_000 }).catch(() => {});
+    await page.waitForTimeout(1_500);
+  }
+}
+
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string; attach: Function }, name: string) {
   const path = testInfo.outputPath(`${name}.png`);
   await page.screenshot({ path });
@@ -100,6 +110,8 @@ test("globe tone capture", async ({ page }, testInfo) => {
   }
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(25_000);
+  await closePolymarketCard(page);
+  await page.waitForTimeout(8_000);
 
   console.log(
     "global text:",
@@ -115,6 +127,8 @@ test("globe tone capture", async ({ page }, testInfo) => {
       await page.waitForTimeout(1_300);
     }
     await page.waitForTimeout(14_000);
+    await closePolymarketCard(page);
+    await page.waitForTimeout(4_000);
     await shot(page, testInfo, label);
   };
 
