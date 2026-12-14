@@ -2,11 +2,14 @@ import type { NextRequest } from "next/server";
 import { ImageResponse } from "next/og";
 
 /**
- * Polymarket 보고서 한 장 카드 — `/api/og/polymarket?t=…&p=30.8&c=-14&sp=…&l1=…&l2=…&lang=ko`
+ * Polymarket 보고서 한 장 카드 — `/api/og/polymarket?t=…&p=30.8&c=-14&sp=…&l1=…&l2=…&w=…&lang=ko`
  *
  * 사건 공유 카드(`/api/og/event`)와 같은 종이(#F5EFE4)·잉크(#141310)를 쓴다.
  * 여기서도 DB·바깥 API를 부르지 않는다. 화면이 이미 받아 둔 값을 글자·막대로만 그린다.
  * 확률·변동은 화면에 보이는 값 그대로 넘겨받는다(서버에서 다시 계산하지 않는다).
+ *
+ * 값이 빠진 것과 «0»은 다르다. `p`가 없으면 0%로 그리지 않고 «—»로 둔다.
+ * `w`는 큰손 체결 한 줄 — 있으면 근거 줄 밑에 따로 적는다.
  *
  * 미니 그래프는 막대 24칸이다. 선을 그리려면 SVG 경로가 필요한데, 카드 생성기가
  * 쓰는 렌더러는 복잡한 SVG를 보장하지 않아 막대로 둔다 — 값은 같은 시계열이다.
@@ -37,6 +40,13 @@ function parseSpark(raw: string | null): number[] {
     .slice(-24);
 }
 
+/** 빠진 값(null·빈 문자열)과 0을 구분한다 — 예전에는 Number(null)=0이 «0%»로 찍혔다 */
+function optionalNumber(raw: string | null): number | null {
+  if (raw == null || raw.trim() === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
 let fontPromise: Promise<ArrayBuffer | null> | null = null;
 function loadFont(href: string): Promise<ArrayBuffer | null> {
   if (!fontPromise) {
@@ -51,13 +61,14 @@ export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const lang = q.get("lang") === "en" ? "en" : "ko";
   const title = clampText(q.get("t"), 150) || (lang === "en" ? "Prediction market" : "예측 시장");
-  const probRaw = Number(q.get("p"));
-  const prob = Number.isFinite(probRaw) ? Math.max(0, Math.min(100, probRaw)) : null;
-  const changeRaw = Number(q.get("c"));
-  const change = Number.isFinite(changeRaw) ? Math.max(-100, Math.min(100, changeRaw)) : null;
+  const probRaw = optionalNumber(q.get("p"));
+  const prob = probRaw == null ? null : Math.max(0, Math.min(100, probRaw));
+  const changeRaw = optionalNumber(q.get("c"));
+  const change = changeRaw == null ? null : Math.max(-100, Math.min(100, changeRaw));
   const spark = parseSpark(q.get("sp"));
   const line1 = clampText(q.get("l1"), 110);
   const line2 = clampText(q.get("l2"), 110);
+  const whaleLine = clampText(q.get("w"), 110);
 
   const font = await loadFont(new URL("/og/NotoSansKR-600.woff", request.url).toString());
   if (!font) {
@@ -124,6 +135,7 @@ export async function GET(request: NextRequest) {
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 18, fontSize: 26, color: MUTED }}>
           {line1 ? <div style={{ display: "flex" }}>{line1}</div> : null}
           {line2 ? <div style={{ display: "flex" }}>{line2}</div> : null}
+          {whaleLine ? <div style={{ display: "flex", color: INK }}>{whaleLine}</div> : null}
         </div>
 
         <div style={{ display: "flex", marginTop: "auto", fontSize: 20, color: MUTED }}>

@@ -177,8 +177,17 @@ export type PolymarketWhalesPayload = {
 
 export type AxisStatus = "ok" | "thin" | "none";
 
+/**
+ * 근거를 어떤 기준으로 맞췄는지.
+ * strict = 질문의 주체와 행위어가 둘 다 걸림, fallback = 행위어가 없어 같은 무대·주체까지 넓혀 셈.
+ * 화면은 fallback을 「넓혀 셈」으로 적는다 — 정확히 맞은 건수와 섞지 않는다.
+ */
+export type AxisMatch = "strict" | "fallback" | "none";
+
 export type OfficialAxis = {
   status: AxisStatus;
+  /** 매칭 기준 (없으면 strict로 본다) */
+  match?: AxisMatch;
   closeDate: string | null;
   daysToClose: number | null;
   docCount: number;
@@ -204,6 +213,8 @@ export type PhysicalAxis = {
 
 export type PressAxis = {
   status: AxisStatus;
+  /** 매칭 기준 (없으면 strict로 본다) */
+  match?: AxisMatch;
   windowHours: number;
   total: number;
   diplomacy: number;
@@ -319,5 +330,90 @@ export type PolymarketHoldersPayload = {
   fetchedAt: string;
   source: "gamma" | "cache" | "stale" | "error";
   messages: string[];
+  error?: string;
+};
+
+/** 고래 지갑 인스펙터 — 이 지갑이 지금 들고 있는 포지션 한 칸 (data-api `/v2/positions`) */
+export type PolymarketWalletPosition = {
+  /** 마켓 질문 */
+  market: string;
+  /** 들고 있는 쪽 (Yes / No / 그 밖의 결과 라벨) */
+  outcome: string;
+  /** 주식 수 */
+  shares: number;
+  /** 지금 가격 (0~1). 모르면 null */
+  price: number | null;
+  /** 지금 평가액 (달러). 모르면 null */
+  valueUsd: number | null;
+  /** 평균 진입가 (0~1). 모르면 null */
+  avgPrice: number | null;
+  /** 미실현 손익 (달러). 모르면 null */
+  unrealizedPnl: number | null;
+  conditionId: string | null;
+  /** Polymarket 마켓 페이지 */
+  url: string | null;
+  /** OPEN / REDEEMABLE / CLOSED … */
+  status: string;
+  /** 이번 마켓의 보고서 창을 열 때 쓰는 키 (조건 id와 마켓 제목) */
+  eventTitle: string | null;
+};
+
+/** 고래 지갑 인스펙터 — 최근 활동 한 건 (data-api `/v2/activity`) */
+export type PolymarketWalletActivity = {
+  at: string;
+  /** TRADE / SPLIT / MERGE / REDEEM / YIELD … */
+  kind: string;
+  side: "buy" | "sell" | null;
+  outcome: string | null;
+  shares: number | null;
+  usd: number | null;
+  price: number | null;
+  market: string;
+  conditionId: string | null;
+  url: string | null;
+};
+
+export type PolymarketWalletPayload = {
+  ok: boolean;
+  address: string;
+  /** 프로필 이름·별칭. 없으면 null */
+  alias: string | null;
+  positions: PolymarketWalletPosition[];
+  activity: PolymarketWalletActivity[];
+  totals: {
+    /** 열린 포지션 평가액 합 (달러) */
+    openValueUsd: number;
+    /** 평가액을 아는 포지션 수 */
+    valuedPositions: number;
+    /** 가장 큰 포지션 비중 0~1 — 한 마켓에 몰렸는지 본다 */
+    topShare: number | null;
+  };
+  fetchedAt: string;
+  source: "data-api" | "cache" | "error";
+  notes: string[];
+  error?: string;
+};
+
+/** 전체 고래 테이프 한 줄 — 마켓 이름과 주소를 붙인 큰손 체결 */
+export type PolymarketWhaleTapeRow = PolymarketWhaleTrade & {
+  conditionId: string;
+  /** 목록에서 같은 마켓을 찾을 때 쓰는 id */
+  marketId: string | null;
+  question: string;
+  /** 마켓 페이지 */
+  url: string;
+};
+
+export type PolymarketWhaleTapePayload = {
+  ok: boolean;
+  minUsd: number;
+  rows: PolymarketWhaleTapeRow[];
+  /** 테이프를 만들 때 훑은 마켓 수 */
+  scanned: number;
+  /** 응답을 받지 못한 마켓 수 */
+  failed: number;
+  fetchedAt: string;
+  source: "data-api" | "cache" | "error";
+  notes: string[];
   error?: string;
 };

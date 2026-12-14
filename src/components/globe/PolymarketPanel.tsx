@@ -6,6 +6,7 @@ import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
 import { PolymarketListRow } from "@/components/globe/polymarket/PolymarketListRow";
 import { PolymarketSpikeBanner } from "@/components/globe/polymarket/PolymarketSpikeBanner";
+import { PolymarketWhaleTape } from "@/components/globe/polymarket/PolymarketWhaleTape";
 import { PaperLabel } from "@/components/globe/polymarket/PolymarketReportBlocks";
 import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { emitBreakingDispatchSound, emitPinTickSound } from "@/components/SoundEffectsBridge";
@@ -87,6 +88,8 @@ export function PolymarketPanel({
   const en = lang === "en";
 
   const [topic, setTopic] = useState<PolymarketTopic | "all">("all");
+  /** 목록 / 전체 고래 테이프 */
+  const [view, setView] = useState<"markets" | "tape">("markets");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusOpen, setFocusOpen] = useState(false);
   const [intervalId, setIntervalSel] = useState<PolymarketInterval>("1w");
@@ -359,28 +362,49 @@ export function PolymarketPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5" style={{ borderColor: PM_RULE }}>
-        {(["all", "maritime", "conflict", "leadership"] as const).map((id) => {
-          const on = topic === id;
-          const label = id === "all" ? (en ? "All" : "전체") : en ? TOPIC_LABEL[id].en : TOPIC_LABEL[id].ko;
+        {(["markets", "tape"] as const).map((id) => {
+          const on = view === id;
           return (
             <button
               key={id}
               type="button"
-              onClick={() => setTopic(id)}
+              onClick={() => setView(id)}
               aria-pressed={on}
-              className="border px-1.5 py-0.5 text-micro"
-              style={on ? { borderColor: PM_INK, background: PM_INK, color: PM_PAPER } : { borderColor: PM_RULE, color: PM_MUTED }}
+              className="border px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.08em]"
+              style={on ? { borderColor: PM_INK, color: PM_INK } : { borderColor: PM_RULE, color: PM_MUTED }}
+              data-pm-view={id}
             >
-              {label}
+              {id === "markets" ? (en ? "Markets" : "마켓") : en ? "Whale tape" : "고래 테이프"}
             </button>
           );
         })}
+        <span className="mx-0.5 h-3 w-[1px]" style={{ background: PM_RULE }} aria-hidden />
+        {view === "markets"
+          ? (["all", "maritime", "conflict", "leadership"] as const).map((id) => {
+              const on = topic === id;
+              const label = id === "all" ? (en ? "All" : "전체") : en ? TOPIC_LABEL[id].en : TOPIC_LABEL[id].ko;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTopic(id)}
+                  aria-pressed={on}
+                  className="border px-1.5 py-0.5 text-micro"
+                  style={on ? { borderColor: PM_INK, background: PM_INK, color: PM_PAPER } : { borderColor: PM_RULE, color: PM_MUTED }}
+                >
+                  {label}
+                </button>
+              );
+            })
+          : null}
         <span className="ml-auto font-mono text-micro" style={{ color: PM_FAINT }}>
-          {payload ? `${filtered.length}/${markets.length}` : ""}
+          {view === "markets" && payload ? `${filtered.length}/${markets.length}` : ""}
         </span>
       </div>
 
-      {loading ? (
+      {view === "tape" ? <PolymarketWhaleTape lang={lang} markets={markets} onOpenMarket={openMarket} /> : null}
+
+      {view !== "markets" ? null : loading ? (
         <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
           {en ? "Loading markets…" : "마켓을 불러오는 중…"}
         </p>

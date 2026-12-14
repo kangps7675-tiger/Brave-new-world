@@ -2,7 +2,7 @@ import { MAJOR_SCHEDULES } from "@/data/majorSchedules";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { schedulePhase } from "@/lib/majorSchedule";
 import type { NewsTheater } from "@/lib/news/types";
-import { classifyTopic, matchKeywordIds, matchMarketSignal, matchesCountry, signalTheaterIds } from "@/lib/polymarket/keywords";
+import { classifyTopic, matchKeywordIds, matchMarketFallback, matchMarketSignal, matchesCountry, signalTheaterIds } from "@/lib/polymarket/keywords";
 import { daysUntil } from "@/lib/polymarket/markets";
 import { questionPolarity } from "@/lib/polymarket/polarity";
 import { detectGap } from "@/lib/polymarket/gap";
@@ -46,7 +46,55 @@ type MarketLike = Pick<PolymarketMarket, "id" | "question" | "keywordIds" | "the
   topic?: PolymarketTopic;
 };
 
-export type EvidenceMarketInput = MarketLike & { change24h: number | null; probability: number };
+export type EvidenceMarketInput = MarketLike & { change24h: number | null; probability: number | null };
+
+/**
+ * 근거 API 쿼리 — 화면이 넘긴 값을 그대로 받되, 빠졌는지와 «0»을 구분한다.
+ * 예전에는 `Number(null)`이 0이 되어 p가 없는 요청이 «확률 0%»로 결론에 적혔다.
+ */
+export type EvidenceQuery = {
+  id: string;
+  question: string;
+  title: string;
+  tags: string;
+  lang: LabelLanguage;
+  endDate: string | null;
+  /** 넘어오지 않았으면 null — 서버가 Gamma에서 다시 찾는다 */
+  probability: number | null;
+  change24h: number | null;
+};
+
+function numberParam(raw: string | null): number | null {
+  if (raw == null || raw.trim() === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+export function probabilityParam(raw: string | null): number | null {
+  const value = numberParam(raw);
+  if (value == null) return null;
+  return Math.min(1, Math.max(0, value));
+}
+
+export function changeParam(raw: string | null): number | null {
+  const value = numberParam(raw);
+  if (value == null) return null;
+  return Math.min(1, Math.max(-1, value));
+}
+
+export function parseEvidenceQuery(searchParams: URLSearchParams): EvidenceQuery {
+  const endRaw = (searchParams.get("endDate") ?? "").trim();
+  return {
+    id: (searchParams.get("id") ?? "").trim(),
+    question: searchParams.get("q") ?? "",
+    title: searchParams.get("title") ?? "",
+    tags: searchParams.get("tags") ?? "",
+    lang: searchParams.get("lang") === "en" ? "en" : "ko",
+    endDate: Number.isFinite(Date.parse(endRaw)) ? new Date(endRaw).toISOString() : null,
+    probability: probabilityParam(searchParams.get("p")),
+    change24h: changeParam(searchParams.get("c")),
+  };
+}
 
 function isoDate(ts: number): string {
   return new Date(ts).toISOString().slice(0, 10);
@@ -89,22 +137,40 @@ function signalMarketOf(
 /**
  * 최근 14일 안에서 마켓의 주체와 사안이 둘 다 맞는 공식문서만 센다.
  * 주체만 겹치는 문서(`이란`이 들어간 일반 외교 단신)는 붙이지 않는다.
+ *
+ * `fallbackWhenEmpty`를 켜면 정확히 맞는 문서가 0건일 때만 같은 주체·무대까지 넓혀 다시 센다.
+ * 넓혀 센 사실은 `match: "fallback"`으로 남겨 화면이 구분해 적는다.
  */
+export function officialDocsReviewed(
+  market: Pick<MarketLike, "keywordIds" | "subjectIds" | "topic"> & { question?: string; entityIds?: string[] },
+  docs: EvidenceDocItem[],
+  now: number,
+  fallbackWhenEmpty = true,
+): { docs: EvidenceDocItem[]; match: "strict" | "fallback" | "none" } {
+  const since = isoDate(now - DOC_WINDOW_DAYS * 86_400_000);
+  const signalMarket = signalMarketOf(market);
+  const inWindow = docs.filter((doc) => doc.publishedAt >= since);
+  const byDate = (a: EvidenceDocItem, b: EvidenceDocItem) => (a.publishedAt < b.publishedAt ? 1 : -1);
+  const strict = inWindow.filter((doc) => matchMarketSignal(docText(doc), signalMarket).ok).sort(byDate);
+  if (strict.length > 0 || !fallbackWhenEmpty) {
+    return { docs: strict, match: strict.length > 0 ? "strict" : "none" };
+  }
+  const loose = inWindow.filter((doc) => matchMarketFallback(docText(doc), signalMarket).ok).sort(byDate);
+  return { docs: loose, match: loose.length > 0 ? "fallback" : "none" };
+}
+
 export function officialDocsFor(
   market: Pick<MarketLike, "keywordIds" | "subjectIds" | "topic"> & { question?: string; entityIds?: string[] },
   docs: EvidenceDocItem[],
   now: number,
 ): EvidenceDocItem[] {
-  const since = isoDate(now - DOC_WINDOW_DAYS * 86_400_000);
-  const signalMarket = signalMarketOf(market);
-  return docs
-    .filter((doc) => doc.publishedAt >= since)
-    .filter((doc) => matchMarketSignal(docText(doc), signalMarket).ok)
-    .sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1));
+  // 목록의 「근거」 칸은 넓히지 않는다 — 정확히 맞은 건수만 센다
+  return officialDocsReviewed(market, docs, now, false).docs;
 }
 
 export function buildOfficialAxis(market: MarketLike, ctx: EvidenceContext, now: number): OfficialAxis {
-  const matched = officialDocsFor(market, ctx.docs, now);
+  const reviewed = officialDocsReviewed(market, ctx.docs, now);
+  const matched = reviewed.docs;
   const closeDate = market.endDate ? market.endDate.slice(0, 10) : null;
   const upcoming = MAJOR_SCHEDULES.filter((row) => {
     if (schedulePhase(row, now) !== "upcoming") return false;
@@ -124,9 +190,12 @@ export function buildOfficialAxis(market: MarketLike, ctx: EvidenceContext, now:
 
   const status: AxisStatus =
     ctx.docsFailed && ctx.docs.length === 0 ? "none" : matched.length >= 3 ? "ok" : matched.length > 0 ? "thin" : "none";
+  // 넓혀 센 문서는 정확히 맞은 것과 같은 무게로 부르지 않는다
+  const matchedStatus: AxisStatus = reviewed.match === "fallback" ? (matched.length > 0 ? "thin" : "none") : status;
 
   return {
-    status: upcoming.length > 0 && status === "none" ? "thin" : status,
+    status: upcoming.length > 0 && matchedStatus === "none" ? "thin" : matchedStatus,
+    match: reviewed.match,
     closeDate,
     daysToClose: daysUntil(market.endDate, now),
     docCount: matched.length,
@@ -234,16 +303,23 @@ const ESCALATION_ACTIONS = new Set([
 export function buildPressAxis(market: MarketLike, ctx: EvidenceContext, now: number): PressAxis {
   const since = now - PRESS_WINDOW_HOURS * 3_600_000;
   const signalMarket = signalMarketOf(market);
-  const rows = ctx.news
-    .filter((item) => {
-      const ts = Date.parse(item.at);
-      return Number.isFinite(ts) && ts >= since && ts <= now + 3_600_000 && item.theater === market.theater;
-    })
-    .map((item) => {
-      const text = newsText(item);
-      return { item, signal: matchMarketSignal(text, signalMarket), hits: matchKeywordIds(text) };
-    })
-    .filter((row) => row.signal.ok);
+  const inWindow = ctx.news.filter((item) => {
+    const ts = Date.parse(item.at);
+    return Number.isFinite(ts) && ts >= since && ts <= now + 3_600_000 && item.theater === market.theater;
+  });
+  const review = (check: "strict" | "fallback") =>
+    inWindow
+      .map((item) => {
+        const text = newsText(item);
+        const ok = check === "strict" ? matchMarketSignal(text, signalMarket).ok : matchMarketFallback(text, signalMarket).ok;
+        return { item, ok, hits: matchKeywordIds(text) };
+      })
+      .filter((row) => row.ok);
+
+  // 정확히 맞는 보도가 있으면 그대로 센다. 0건일 때만 같은 무대·주체까지 넓혀 센다.
+  const strictRows = review("strict");
+  const rows = strictRows.length > 0 ? strictRows : review("fallback");
+  const match: "strict" | "fallback" | "none" = strictRows.length > 0 ? "strict" : rows.length > 0 ? "fallback" : "none";
 
   // 보도 흐름은 마켓 핵심어에 없는 말도 센다(타격·협상 같은 행위어).
   // 한 기사에 둘 다 있으면(공습 속 휴전 보도) 격화 쪽으로 센다 — 두 번 세지 않는다.
@@ -272,7 +348,19 @@ export function buildPressAxis(market: MarketLike, ctx: EvidenceContext, now: nu
     }));
 
   return {
-    status: ctx.newsFailed && ctx.news.length === 0 ? "none" : rows.length >= 5 ? "ok" : rows.length > 0 ? "thin" : "none",
+    status:
+      ctx.newsFailed && ctx.news.length === 0
+        ? "none"
+        : match === "fallback"
+          ? rows.length > 0
+            ? "thin"
+            : "none"
+          : rows.length >= 5
+            ? "ok"
+            : rows.length > 0
+              ? "thin"
+              : "none",
+    match,
     windowHours: PRESS_WINDOW_HOURS,
     total: rows.length,
     diplomacy,
@@ -324,17 +412,22 @@ export function buildConclusion(input: {
 }): string {
   const en = input.lang === "en";
   const { market, official, physical, press } = input;
-  const prob = pctLabel(market.probability);
+  const prob = market.probability == null ? null : pctLabel(market.probability);
 
   const move = market.change24h;
   const moveLabel = move == null ? "" : ppLabel(move);
-  const marketLine = en
-    ? move == null || !moveLabel
-      ? `The market prices this at ${prob}, with no 24-hour move on record.`
-      : `The market prices this at ${prob}, ${move > 0 ? "up" : "down"} ${moveLabel} over 24 hours.`
-    : move == null || !moveLabel
-      ? `시장 확률은 ${prob}이고 24시간 변동은 확인되지 않습니다.`
-      : `시장 확률은 ${prob}이고 24시간 전보다 ${moveLabel} ${move > 0 ? "올랐습니다" : "내렸습니다"}.`;
+  const marketLine =
+    prob == null
+      ? en
+        ? "The probability for this market could not be read."
+        : "이 마켓의 확률을 읽지 못했습니다."
+      : en
+        ? move == null || !moveLabel
+          ? `The market prices this at ${prob}, with no 24-hour move on record.`
+          : `The market prices this at ${prob}, ${move > 0 ? "up" : "down"} ${moveLabel} over 24 hours.`
+        : move == null || !moveLabel
+          ? `시장 확률은 ${prob}이고 24시간 변동은 확인되지 않습니다.`
+          : `시장 확률은 ${prob}이고 24시간 전보다 ${moveLabel} ${move > 0 ? "올랐습니다" : "내렸습니다"}.`;
 
   const closeLine =
     official.daysToClose == null
@@ -349,13 +442,21 @@ export function buildConclusion(input: {
 
   const axes: string[] = [];
   if (press.total > 0) {
-    const dip = `${press.diplomacy} diplomacy ${press.diplomacy === 1 ? "item" : "items"}`;
-    const esc = `${press.escalation} escalation ${press.escalation === 1 ? "item" : "items"}`;
-    axes.push(
-      en
-        ? `${dip} against ${esc} in the last ${press.windowHours} hours`
-        : `최근 ${press.windowHours}시간 보도는 협상·외교 ${press.diplomacy}건, 격화 ${press.escalation}건`,
-    );
+    if (press.match === "fallback") {
+      axes.push(
+        en
+          ? `${press.total} press items in the last ${press.windowHours} hours match this theater and subject, though not the exact action wording`
+          : `최근 ${press.windowHours}시간에 같은 무대·주체를 다룬 보도 ${press.total}건입니다`,
+      );
+    } else {
+      const dip = `${press.diplomacy} diplomacy ${press.diplomacy === 1 ? "item" : "items"}`;
+      const esc = `${press.escalation} escalation ${press.escalation === 1 ? "item" : "items"}`;
+      axes.push(
+        en
+          ? `${dip} against ${esc} in the last ${press.windowHours} hours`
+          : `최근 ${press.windowHours}시간 보도는 협상·외교 ${press.diplomacy}건, 격화 ${press.escalation}건입니다`,
+      );
+    }
   }
   if (physical.trend !== "none" && physical.changePct != null && Math.abs(physical.changePct) >= 5) {
     axes.push(
@@ -366,9 +467,13 @@ export function buildConclusion(input: {
   }
   if (official.docCount > 0) {
     axes.push(
-      en
-        ? `${official.docCount} official documents in ${official.docWindowDays} days`
-        : `최근 ${official.docWindowDays}일 관련 공식 문서 ${official.docCount}건`,
+      official.match === "fallback"
+        ? en
+          ? `${official.docCount} official documents in ${official.docWindowDays} days mention this subject`
+          : `최근 ${official.docWindowDays}일 같은 주체를 다룬 공식 문서 ${official.docCount}건입니다`
+        : en
+          ? `${official.docCount} official documents in ${official.docWindowDays} days`
+          : `최근 ${official.docWindowDays}일 관련 공식 문서 ${official.docCount}건입니다`,
     );
   }
 
@@ -380,7 +485,8 @@ export function buildConclusion(input: {
     return `${marketLine}${closeLine} ${noData}`;
   }
 
-  const evidenceLine = en ? `On the record side, ${axes.slice(0, 2).join(", and ")}.` : `${axes.slice(0, 2).join(". ")}입니다.`;
+  // 축 문장마다 종결을 갖고 있다 — 여기서 «입니다»를 또 붙이면 «줄었습니다입니다»가 된다
+  const evidenceLine = en ? `On the record side, ${axes.slice(0, 2).join(", and ")}.` : `${axes.slice(0, 2).join(". ")}.`;
 
   const polarity = questionPolarity(market.question);
   const probSide = probabilitySide(polarity, market.change24h);
@@ -466,6 +572,34 @@ export function buildEvidencePayload(options: {
   if (options.ctx.docsFailed) notes.push(en ? "Official document table unavailable." : "공식문서 목록을 읽지 못했습니다.");
   if (options.ctx.signalsFailed) notes.push(en ? "Front-line daily signals unavailable." : "전선 일별 지표를 읽지 못했습니다.");
   if (options.ctx.whalePostsFailed) notes.push(en ? "Polymarket whale alert channels unavailable." : "Polymarket 고래 알람 채널을 읽지 못했습니다.");
+  if (press.match === "fallback") {
+    notes.push(
+      en
+        ? "No press item matched the exact action wording in the question, so items on the same theater and subject were counted instead."
+        : "질문의 행위어와 정확히 맞는 보도가 없어, 같은 무대·주체를 다룬 기사까지 넓혀 셌습니다.",
+    );
+  }
+  if (official.match === "fallback") {
+    notes.push(
+      en
+        ? "No official document matched the exact action wording, so documents on the same subject were counted instead."
+        : "질문의 행위어와 맞는 공식문서가 없어, 같은 주체를 다룬 문서까지 넓혀 셌습니다.",
+    );
+  }
+  const newsAsOfTs = options.ctx.newsAsOf ? Date.parse(options.ctx.newsAsOf) : NaN;
+  if (
+    press.total === 0 &&
+    press.match !== "strict" &&
+    press.match !== "fallback" &&
+    Number.isFinite(newsAsOfTs) &&
+    newsAsOfTs < options.now - PRESS_WINDOW_HOURS * 3_600_000
+  ) {
+    notes.push(
+      en
+        ? `The news snapshot is older than ${PRESS_WINDOW_HOURS} hours (${new Date(newsAsOfTs).toISOString().slice(0, 16).replace("T", " ")} UTC), so no recent press could be counted.`
+        : `뉴스 스냅샷이 ${PRESS_WINDOW_HOURS}시간보다 오래되어(${new Date(newsAsOfTs).toISOString().slice(0, 16).replace("T", " ")} UTC) 최근 보도를 세지 못했습니다.`,
+    );
+  }
   if (!options.market.theater) {
     notes.push(
       en
