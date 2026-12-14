@@ -1,18 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   TERRAIN_OCEAN_FILL,
-  BASEMAP_SPACE_BACKGROUND,
+  BASEMAP_INTEL_LAND,
+  INTEL_OCEAN_FILL,
+  INTEL_WATERWAY_COLOR,
+  BASEMAP_HILLSHADE_LAYER_ID,
   TERRAIN_MIN_ZOOM,
+  applyBasemapHillshade,
   applyBasemapOceanColors,
+  applyBasemapSky,
   applyBasemapSpaceBackground,
   applyBasemapTerrain,
   shouldEnableBasemapTerrain,
   fogForBasemapMode,
+  skyForBasemapMode,
   type BasemapMapLike,
 } from "@/lib/basemapMode";
 
 function makeMap(layers: { id: string; type?: string; "source-layer"?: string }[]) {
   const paints = new Map<string, Record<string, unknown>>();
+  const added: { id: string; type?: string; beforeId?: string; paint?: Record<string, unknown> }[] =
+    [];
   const map: BasemapMapLike = {
     getStyle: () => ({ layers }),
     getLayer: (id) => layers.find((l) => l.id === id) ?? undefined,
@@ -23,10 +31,20 @@ function makeMap(layers: { id: string; type?: string; "source-layer"?: string }[
       paints.set(id, cur);
     },
     setFog: vi.fn(),
+    setSky: vi.fn(),
     setTerrain: vi.fn(),
     getSource: vi.fn(),
+    addLayer: (layer, beforeId) => {
+      added.push({
+        id: String(layer.id),
+        type: layer.type as string,
+        beforeId,
+        paint: layer.paint as Record<string, unknown>,
+      });
+    },
+    removeLayer: vi.fn(),
   };
-  return { map, paints };
+  return { map, paints, added };
 }
 
 describe("applyBasemapOceanColors", () => {
@@ -43,20 +61,52 @@ describe("applyBasemapOceanColors", () => {
     expect(paints.get("natural_earth")?.["raster-opacity"]).toBeTruthy();
   });
 
-  it("no-ops in intel mode", () => {
-    const { map, paints } = makeMap([{ id: "water", type: "fill", "source-layer": "water" }]);
+  it("paints the intel ocean deep navy instead of near-black", () => {
+    const { map, paints } = makeMap([
+      { id: "background", type: "background" },
+      { id: "water", type: "fill", "source-layer": "water" },
+      { id: "waterway", type: "line", "source-layer": "waterway" },
+    ]);
     applyBasemapOceanColors(map, "intel");
-    expect(paints.size).toBe(0);
+    expect(paints.get("water")?.["fill-color"]).toBe(INTEL_OCEAN_FILL);
+    expect(paints.get("waterway")?.["line-color"]).toBe(INTEL_WATERWAY_COLOR);
+    // 바다가 육지 바탕보다 어두워야 해안선이 산다
+    const water = INTEL_OCEAN_FILL.match(/\d+/g)!.map(Number);
+    const land = BASEMAP_INTEL_LAND.slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+    expect(water[0] + water[1] + water[2]).toBeLessThan(land[0] + land[1] + land[2]);
   });
 });
 
-describe("fog and space background", () => {
-  it("uses a bright atmosphere on terrain and the war-room fog on intel", () => {
+describe("fog, sky and space background", () => {
+  it("keeps the legacy fog payloads for older builds", () => {
     const terrain = fogForBasemapMode("terrain");
     const intel = fogForBasemapMode("intel");
     expect(terrain.color).toMatch(/198,\s*218,\s*238/);
     expect(intel.color).toMatch(/8,\s*12,\s*24/);
     expect(terrain["space-color"]).toBeDefined();
+  });
+
+  it("gives the intel globe a rim glow with dark space", () => {
+    const intel = skyForBasemapMode("intel");
+    const skyColor = intel["sky-color"]!.match(/\d+/g)!.map(Number);
+    const horizon = intel["horizon-color"]!.match(/\d+/g)!.map(Number);
+    // 우주는 거의 검정, 지평선은 그보다 밝은 청색
+    expect(skyColor[0] + skyColor[1] + skyColor[2]).toBeLessThan(40);
+    expect(horizon[2]).toBeGreaterThan(horizon[0]);
+    expect(horizon[0] + horizon[1] + horizon[2]).toBeGreaterThan(80);
+    expect(Number(intel["atmosphere-blend"])).toBeGreaterThan(0.5);
+  });
+
+  it("applies sky through setSky", () => {
+    const { map } = makeMap([]);
+    expect(applyBasemapSky(map, "intel")).toBe(true);
+    expect(map.setSky).toHaveBeenCalledWith(skyForBasemapMode("intel"));
+  });
+
+  it("reports false when the build has no setSky", () => {
+    const { map } = makeMap([]);
+    const legacy = { ...map, setSky: undefined } as BasemapMapLike;
+    expect(applyBasemapSky(legacy, "intel")).toBe(false);
   });
 
   it("does not paint Liberty land background as space in terrain mode", () => {
@@ -65,21 +115,52 @@ describe("fog and space background", () => {
     expect(paints.size).toBe(0);
   });
 
-  it("paints intel background as space, matching the war-room void", () => {
+  it("lifts the intel land base off the void so it reads as land", () => {
     const { map, paints } = makeMap([{ id: "background", type: "background" }]);
     applyBasemapSpaceBackground(map, "intel");
-    expect(paints.get("background")?.["background-color"]).toBe(BASEMAP_SPACE_BACKGROUND);
+    expect(paints.get("background")?.["background-color"]).toBe(BASEMAP_INTEL_LAND);
+  });
+});
+
+describe("applyBasemapHillshade", () => {
+  const layers = [
+    { id: "background", type: "background" },
+    { id: "water", type: "fill", "source-layer": "water" },
+    { id: "place_country_major", type: "symbol" },
+  ];
+
+  it("adds a dark monochrome hillshade just under the water fill", () => {
+    const { map, added } = makeMap(layers);
+    map.getSource = () => ({});
+    applyBasemapHillshade(map, "intel");
+    expect(added).toHaveLength(1);
+    const layer = added[0]!;
+    expect(layer.id).toBe(BASEMAP_HILLSHADE_LAYER_ID);
+    expect(layer.type).toBe("hillshade");
+    expect(layer.beforeId).toBe("water");
+    expect(String(layer.paint?.["hillshade-shadow-color"])).toMatch(/0,\s*0,\s*0/);
+    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/122,\s*154,\s*194/);
+  });
+
+  it("stays out of terrain mode", () => {
+    const { map, added } = makeMap(layers);
+    map.getSource = () => ({});
+    applyBasemapHillshade(map, "terrain");
+    expect(added).toHaveLength(0);
+  });
+
+  it("waits for the DEM source", () => {
+    const { map, added } = makeMap(layers);
+    map.getSource = () => undefined;
+    applyBasemapHillshade(map, "intel");
+    expect(added).toHaveLength(0);
   });
 });
 
 describe("shouldEnableBasemapTerrain", () => {
   it("stays off at globe zoom even in intel", () => {
-    expect(
-      shouldEnableBasemapTerrain({ mode: "intel", zoom: 3.2 }),
-    ).toBe(false);
-    expect(
-      shouldEnableBasemapTerrain({ mode: "intel", zoom: TERRAIN_MIN_ZOOM }),
-    ).toBe(true);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 3.2 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: TERRAIN_MIN_ZOOM })).toBe(true);
   });
 
   it("stays off when zoom is unknown (boot)", () => {

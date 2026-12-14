@@ -52,6 +52,7 @@ import {
 import { observationsForGroupKey, type ShipTrailMode } from "@/lib/shipMovements/shipMovementBrief";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import { strategicPostureHtmlMarkers, strategicSupportArrowPaths } from "@/lib/strategicFormationMarkers";
+import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
 import { ukmtoIncidentToHatchPaths, ukmtoRadiusDegForZoom, type UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 
 export type UseEpisodePostureOverlaysOptions = {
@@ -138,6 +139,12 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     showAis,
     showReefWatch,
   } = opts;
+
+  /**
+   * 전역 뷰 판정 — 지구 전체가 한 화면일 때 전략태세 알약·개관 콜아웃·동맹 지원선은 끈다.
+   * 겹친 라벨과 굵은 호가 대륙을 가려 지도가 안 읽힌다(줌 3.4부터 다시 켬).
+   */
+  const globalChromeHidden = isGlobalOverviewZoom(mapZoom);
 
   const [financialHubTick, setFinancialHubTick] = useState(0);
   /** 분쟁 외교사 선택 시 — 체크박스 없이 해당 좌표만 전쟁구역 빗금 */
@@ -433,36 +440,40 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     [isEconomyViewer, financialHubTick],
   );
 
-  /** 지정학 개관 — 핵심 거점(동맹/CRINK)·명명된 전략태세 라벨. 지경학 뷰에서는 숨김. */
+  /** 지정학 개관 — 핵심 거점(동맹/CRINK)·명명된 전략태세 라벨. 지경학 뷰·전역 줌에서는 숨김. */
   const strategicPostureMarkers = useMemo(
-    () => (isEconomyViewer || isMaritimeView ? [] : strategicPostureHtmlMarkers()),
-    [isEconomyViewer, isMaritimeView],
+    () =>
+      isEconomyViewer || isMaritimeView || globalChromeHidden
+        ? []
+        : strategicPostureHtmlMarkers(),
+    [globalChromeHidden, isEconomyViewer, isMaritimeView],
   );
 
   /** 지정학 개관 상시 콜아웃 3건 / 지경학 개관 콜아웃 3건 — 기존 situation-callout 뱃지 재사용 */
   const strategicOverviewCalloutMarkers = useMemo(
     () =>
-      (isEconomyViewer
+      globalChromeHidden
+        ? []
+        : (isEconomyViewer
         ? ECONOMY_OVERVIEW_CALLOUTS
         : isMaritimeView
           ? MARITIME_OVERVIEW_CALLOUTS
           : STRATEGIC_OVERVIEW_CALLOUTS
-      ).map((c) => ({
-        ...c,
-        markerId: `${isEconomyViewer ? "economy" : isMaritimeView ? "maritime" : "strategic"}-overview-${c.id}`,
-        displayKind: "situation-callout" as const,
-      })),
-    [isEconomyViewer, isMaritimeView],
+        ).map((c) => ({
+          ...c,
+          markerId: `${isEconomyViewer ? "economy" : isMaritimeView ? "maritime" : "strategic"}-overview-${c.id}`,
+          displayKind: "situation-callout" as const,
+        })),
+    [globalChromeHidden, isEconomyViewer, isMaritimeView],
   );
 
   /** 지정학 전략지원 호 / 지경학 에너지·무역·결제 축 호 */
-  const strategicSupportPaths = useMemo(
-    () =>
-      isEconomyViewer
-        ? economyAxisArrowPaths(labelLanguage)
-        : strategicSupportArrowPaths(labelLanguage),
-    [isEconomyViewer, labelLanguage],
-  );
+  const strategicSupportPaths = useMemo(() => {
+    if (globalChromeHidden) return [];
+    return isEconomyViewer
+      ? economyAxisArrowPaths(labelLanguage)
+      : strategicSupportArrowPaths(labelLanguage);
+  }, [globalChromeHidden, isEconomyViewer, labelLanguage]);
 
   const reefWatchFeatureMarkers = useMemo(
     () =>
