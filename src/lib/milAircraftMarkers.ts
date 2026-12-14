@@ -5,7 +5,7 @@ import {
   milAircraftRoleLabel,
   type MilAircraftKindInfo,
 } from "@/lib/milAircraftKind";
-import { milAircraftGlowShadow, milAircraftIconSvg } from "@/lib/milAircraftIcon";
+import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
 
 export const MIL_AIRCRAFT_MARKER_ROOT_CLASS = "mil-aircraft-marker-root";
 
@@ -23,10 +23,10 @@ function ensureMilMarkerStyles() {
     .${MIL_AIRCRAFT_MARKER_ROOT_CLASS} .mil-aircraft-icon {
       display: block;
       transform-origin: 50% 50%;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.75));
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
     }
     .${MIL_AIRCRAFT_MARKER_ROOT_CLASS} button:hover .mil-aircraft-icon {
-      filter: drop-shadow(0 0 10px rgba(248,113,113,0.55)) drop-shadow(0 2px 4px rgba(0,0,0,0.75));
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45));
     }
   `;
   document.head.appendChild(style);
@@ -139,7 +139,6 @@ export function createMilAircraftBadge(
     icon.style.transform = "rotate(-18deg)";
     icon.style.opacity = "0.8";
   }
-  icon.style.boxShadow = milAircraftGlowShadow(kind.role, palette);
   icon.innerHTML = milAircraftIconSvg(kind.role, iconSize, { palette });
   iconWrap.appendChild(icon);
 

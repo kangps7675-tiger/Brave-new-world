@@ -1,8 +1,8 @@
 import type { MilAircraftRole } from "@/lib/milAircraftKind";
 import {
+  AIRCRAFT_STROKE,
   CIVIL_FILL,
   CIVIL_SILHOUETTES,
-  CIVIL_STROKE,
   MIL_AIRCRAFT_MARKER_ICON_SIZE,
   MIL_AIRCRAFT_VIEWBOX,
   MIL_ROLE_COLORS,
@@ -10,57 +10,43 @@ import {
   type MilAircraftIconSize,
 } from "@/data/milAircraftSilhouettes";
 
-function glowFilterId(role: MilAircraftRole, width: number) {
-  return `mil-glow-${role}-${width}`;
-}
+/** 실루엣 한 벌 — 동체 외곽 + 엔진·로터 같은 보조 디테일 */
+type SilhouetteShape = {
+  body: string;
+  accents?: string[];
+  rings?: string[];
+};
+
+const VIEWBOX = `${MIL_AIRCRAFT_VIEWBOX.width} ${MIL_AIRCRAFT_VIEWBOX.height}`;
 
 /**
- * 탑다운 군용기 실루엣 SVG (항모 갑판 아이콘과 동일 계열).
- * 코가 viewBox 위쪽(+Y)을 향함 → 마커에서 track으로 회전.
- * 스트로크는 어두운 헤어라인 — 밝은 베이스맵에서도 윤곽이 남는다.
+ * Flightradar24식 플랫 실루엣 — 단색 채우기 + 1.1px 검정 윤곽, 디테일은 반투명 검정.
+ *
+ * 예전 군용기는 `feGaussianBlur` SVG 필터로 붉은 네온 번짐을 얹고 있었는데,
+ * 확대하면 뭉개지고 민항 노랑과 나란히 놓으면 군용만 흐려 보였다. 그래서
+ * **군용·민항이 같은 레시피**를 쓰고 **채우기 색만** 팔레트가 정한다.
+ * 글로우 필터·defs 는 넣지 않는다.
  */
-export function milAircraftIconSvg(
-  role: MilAircraftRole,
-  size: MilAircraftIconSize = MIL_AIRCRAFT_MARKER_ICON_SIZE,
-  options?: { palette?: "military" | "civil" },
+function flatAircraftSvg(
+  shape: SilhouetteShape,
+  fill: string,
+  size: MilAircraftIconSize,
 ): string {
-  const palette = options?.palette ?? "military";
-  if (palette === "civil") return civilAircraftIconSvg(role, size);
-  const color = MIL_ROLE_COLORS[role];
   const { width, height } = size;
-  const sil = MIL_SILHOUETTES[role];
-  const glowId = `${glowFilterId(role, width)}-${palette}`;
-  const vb = `${MIL_AIRCRAFT_VIEWBOX.width} ${MIL_AIRCRAFT_VIEWBOX.height}`;
-  const stroke = "rgba(15, 23, 42, 0.38)";
-  const accentFill = "rgba(255, 255, 255, 0.22)";
-
-  const accents = (sil.accents ?? [])
+  const accents = (shape.accents ?? [])
+    .map((d) => `<path d="${d}" fill="rgba(0, 0, 0, 0.3)" stroke="none"/>`)
+    .join("");
+  const rings = (shape.rings ?? [])
     .map(
       (d) =>
-        `<path d="${d}" fill="${accentFill}" stroke="${stroke}" stroke-width="0.35" stroke-linejoin="round"/>`,
+        `<path d="${d}" fill="none" stroke="${AIRCRAFT_STROKE}" stroke-width="0.9" stroke-opacity="0.75"/>`,
     )
     .join("");
-
   return `
-    <svg width="${width}" height="${height}" viewBox="0 0 ${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <filter id="${glowId}" x="-35%" y="-35%" width="170%" height="170%">
-          <feGaussianBlur stdDeviation="0.55" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <path
-        d="${sil.body}"
-        fill="${color}"
-        stroke="${stroke}"
-        stroke-width="0.9"
-        stroke-linejoin="round"
-        filter="url(#${glowId})"
-      />
+    <svg width="${width}" height="${height}" viewBox="0 0 ${VIEWBOX}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="${shape.body}" fill="${fill}" stroke="${AIRCRAFT_STROKE}" stroke-width="1.1" stroke-linejoin="round"/>
       ${accents}
+      ${rings}
     </svg>
   `.trim();
 }
@@ -73,28 +59,22 @@ function civilShape(role: MilAircraftRole): keyof typeof CIVIL_SILHOUETTES {
 }
 
 /**
- * Flightradar24식 민간 기체 — 단색 노랑 + 가는 검은 윤곽, 글로우 없음.
- * 군용(호박빛 글로우)과 겹쳐 보여도 윤곽이 또렷하게 갈린다.
+ * 탑다운 항공기 실루엣 SVG (항모 갑판 아이콘과 동일 계열).
+ * 코가 viewBox 위쪽(+Y)을 향함 → 마커에서 track으로 회전.
+ *
+ * military: 역할별 실루엣 + 군용 빨강(MIL_ROLE_COLORS)
+ * civil:    여객기/경항공기/헬기 + FR24 노랑(CIVIL_FILL)
+ * 두 팔레트의 윤곽·두께·디테일·그림자 처리는 같고 채우기 색만 다르다.
  */
-function civilAircraftIconSvg(role: MilAircraftRole, size: MilAircraftIconSize): string {
-  const { width, height } = size;
-  const sil = CIVIL_SILHOUETTES[civilShape(role)];
-  const vb = `${MIL_AIRCRAFT_VIEWBOX.width} ${MIL_AIRCRAFT_VIEWBOX.height}`;
-  const accents = (sil.accents ?? [])
-    .map((d) => `<path d="${d}" fill="rgba(0, 0, 0, 0.3)" stroke="none"/>`)
-    .join("");
-  return `
-    <svg width="${width}" height="${height}" viewBox="0 0 ${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="${sil.body}" fill="${CIVIL_FILL}" stroke="${CIVIL_STROKE}" stroke-width="1.1" stroke-linejoin="round"/>
-      ${accents}
-    </svg>
-  `.trim();
+export function milAircraftIconSvg(
+  role: MilAircraftRole,
+  size: MilAircraftIconSize = MIL_AIRCRAFT_MARKER_ICON_SIZE,
+  options?: { palette?: "military" | "civil" },
+): string {
+  const palette = options?.palette ?? "military";
+  if (palette === "civil") {
+    return flatAircraftSvg(CIVIL_SILHOUETTES[civilShape(role)], CIVIL_FILL, size);
+  }
+  return flatAircraftSvg(MIL_SILHOUETTES[role], MIL_ROLE_COLORS[role], size);
 }
 
-export function milAircraftGlowShadow(
-  role: MilAircraftRole,
-  palette: "military" | "civil" = "military",
-): string {
-  const color = palette === "civil" ? CIVIL_FILL : MIL_ROLE_COLORS[role];
-  return `0 0 10px ${color}cc, 0 0 18px ${color}66, 0 2px 6px rgba(0,0,0,0.55)`;
-}
