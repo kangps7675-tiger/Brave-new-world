@@ -3,6 +3,7 @@ import {
   AIRCRAFT_STROKE,
   CIVIL_FILL,
   MIL_ROLE_COLORS,
+  MIL_SILHOUETTES,
 } from "@/data/milAircraftSilhouettes";
 import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
 import type { MilAircraftRole } from "@/lib/milAircraftKind";
@@ -90,5 +91,78 @@ describe("milAircraftIconSvg — FR24 플랫 스타일", () => {
     expect(svg).toContain('width="76"');
     expect(svg).toContain('height="76"');
     expect(svg).toContain('viewBox="0 0 40 40"');
+  });
+
+  it("부품(plates)은 기체 색으로 칠하고 공통 검정 윤곽을 준다 — 로터·로토돔이 배경과 무관하게 남는다", () => {
+    const heli = milAircraftIconSvg("helicopter");
+    // 4엽 로터 블레이드 + 허브
+    expect((MIL_SILHOUETTES.helicopter.plates ?? []).length).toBe(5);
+    expect(heli).toContain(`fill="${MIL_ROLE_COLORS.helicopter}" stroke="${AIRCRAFT_STROKE}"`);
+    expect((MIL_SILHOUETTES.awacs.plates ?? []).length).toBe(1); // 로토돔
+    // 민항(노랑)도 같은 레시피로 칠한다
+    expect(milAircraftIconSvg("helicopter", undefined, { palette: "civil" })).toContain(
+      `fill="${CIVIL_FILL}" stroke="${AIRCRAFT_STROKE}"`,
+    );
+  });
+});
+
+describe("군용기 실루엣 — 실제 기체 도면 기준", () => {
+  /** path에서 점을 순서대로 뽑는다 (M=1점, L=1점, C=3점) */
+  const points = (d: string): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    const re = /([MLC])([^MLCZ]+)/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(d))) {
+      const nums = m[2].split(",").map(Number);
+      for (let i = 0; i + 1 < nums.length; i += 2) out.push([nums[i], nums[i + 1]]);
+    }
+    return out;
+  };
+
+  it("12개 역할이 모두 서로 다른 동체 path를 쓴다 (복붙 없음)", () => {
+    const bodies = ROLES.map((r) => MIL_SILHOUETTES[r].body);
+    expect(new Set(bodies).size).toBe(ROLES.length);
+  });
+
+  it("모든 path가 viewBox(0~40) 안에 들어간다", () => {
+    for (const role of ROLES) {
+      const shape = MIL_SILHOUETTES[role];
+      for (const d of [shape.body, ...(shape.accents ?? []), ...(shape.plates ?? [])]) {
+        for (const [x, y] of points(d)) {
+          expect(x).toBeGreaterThanOrEqual(0);
+          expect(x).toBeLessThanOrEqual(40);
+          expect(y).toBeGreaterThanOrEqual(0);
+          expect(y).toBeLessThanOrEqual(40);
+        }
+      }
+    }
+  });
+
+  it("동체는 좌우 대칭이다 (x=20 축) — 자동 미러 생성물 검증", () => {
+    for (const role of ROLES) {
+      const pts = points(MIL_SILHOUETTES[role].body);
+      const mirrored = (p: [number, number]): boolean =>
+        pts.some((q) => Math.abs(q[0] + p[0] - 40) < 0.02 && Math.abs(q[1] - p[1]) < 0.02);
+      for (const p of pts) {
+        expect(mirrored(p)).toBe(true);
+      }
+    }
+  });
+
+  it("기수는 위(+Y), 꼬리는 아래(+Y) — 마커 회전 규약", () => {
+    for (const role of ROLES) {
+      const pts = points(MIL_SILHOUETTES[role].body);
+      const ys = pts.map((p) => p[1]);
+      expect(Math.min(...ys)).toBeLessThan(12);
+      expect(Math.max(...ys)).toBeGreaterThan(28);
+    }
+  });
+
+  it("전투기는 쌍수직미익(plates 2장), 폭격기는 순수 동체 실루엣", () => {
+    expect((MIL_SILHOUETTES.fighter.plates ?? []).length).toBe(2);
+    const fin = points((MIL_SILHOUETTES.fighter.plates ?? [])[0]);
+    // 꼬리날개는 동체 뒤쪽(y>25)에 있어야 한다
+    expect(Math.min(...fin.map((p) => p[1]))).toBeGreaterThan(25);
+    expect(MIL_SILHOUETTES.bomber.plates ?? []).toHaveLength(0);
   });
 });

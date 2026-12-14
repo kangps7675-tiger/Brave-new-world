@@ -14,6 +14,8 @@ import {
 type SilhouetteShape = {
   body: string;
   accents?: string[];
+  /** 로터 블레이드·로토돔처럼 기체 색으로 칠하는 부품 */
+  plates?: string[];
   rings?: string[];
 };
 
@@ -36,6 +38,13 @@ function flatAircraftSvg(
   const accents = (shape.accents ?? [])
     .map((d) => `<path d="${d}" fill="rgba(0, 0, 0, 0.3)" stroke="none"/>`)
     .join("");
+  // 부품(로터 블레이드·로토돔)은 기체 색 채우기 + 같은 검정 윤곽 — 사방 어디 위에서도 형태가 남는다
+  const plates = (shape.plates ?? [])
+    .map(
+      (d) =>
+        `<path d="${d}" fill="${fill}" stroke="${AIRCRAFT_STROKE}" stroke-width="0.9" stroke-linejoin="round"/>`,
+    )
+    .join("");
   const rings = (shape.rings ?? [])
     .map(
       (d) =>
@@ -46,6 +55,7 @@ function flatAircraftSvg(
     <svg width="${width}" height="${height}" viewBox="0 0 ${VIEWBOX}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="${shape.body}" fill="${fill}" stroke="${AIRCRAFT_STROKE}" stroke-width="1.1" stroke-linejoin="round"/>
       ${accents}
+      ${plates}
       ${rings}
     </svg>
   `.trim();
