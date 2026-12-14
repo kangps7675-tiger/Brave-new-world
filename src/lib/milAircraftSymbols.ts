@@ -75,8 +75,8 @@ export function aircraftSymbolIconId(
   role: MilAircraftRole,
   palette: AircraftPalette,
 ): string {
-  // ink6 — 군용기 실루엣을 실제 기체 도면 비율로 재설계(쌍수직미익·로토돔·로터 블레이드 plates)
-  return `aircraft-${palette}-${role}-ink6`;
+  // ink7 — 실제 기체 도면의 평면 곡선으로 재작업(LERX·익단·나셀·로터) + 파일런
+  return `aircraft-${palette}-${role}-ink7`;
 }
 
 /** 침로 없음 — 실루엣을 살짝 눕혀 "방향 미상"을 표현 (기존 DOM 마커와 동일 규칙) */

@@ -205,10 +205,9 @@ export function usesSurfaceCombatantDeckIcon(
   return true;
 }
 
-/** 옆모습 실루엣 표지 (수상전투함·잠수함·항모) */
-/** 옆모습 E/W 표지 — 항모는 俯視+침로 회전이라 제외 */
+/** 옆모습 E/W 표지 — 항모·잠수함은 탑다운 헐 + 침로 회전이라 제외 */
 export function isAisAspectHullMarker(kind: AisMilitaryKind | null | undefined): boolean {
-  return usesSurfaceCombatantDeckIcon(kind) || kind === "submarine";
+  return usesSurfaceCombatantDeckIcon(kind);
 }
 
 export function militaryKindLabel(

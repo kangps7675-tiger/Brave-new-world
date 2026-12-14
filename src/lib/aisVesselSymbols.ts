@@ -20,23 +20,24 @@
  *    없었다. 선종을 바꿔 단 상선·탱커라는 성격에 맞춰 상선과 같은 취급이다.
  *
  * 그래서 레이어를 두 개로 나눈다:
- *   1. `AIS_HEADING_SYMBOL_LAYER_ID` — 일반 상선 + 항모 + 위장선. `icon-rotation-alignment: map`,
- *      `icon-rotate: heading` (항공기와 동일 방식).
- *   2. `AIS_ASPECT_SYMBOL_LAYER_ID` — 군함·잠수함. `icon-rotation-alignment: viewport`,
+ *   1. `AIS_HEADING_SYMBOL_LAYER_ID` — 일반 상선 + 항모 + 잠수함 + 위장선.
+ *      `icon-rotation-alignment: map`, `icon-rotate: heading` (항공기와 동일 방식).
+ *   2. `AIS_ASPECT_SYMBOL_LAYER_ID` — 수상전투함. `icon-rotation-alignment: viewport`,
  *      rotate 고정 0 — 방향은 아이콘 자체(E/W 둘 중 하나)가 담당한다.
  *
  * 두 레이어 모두 `properties.index`는 **같은 items 배열**을 가리킨다 —
  * 항공기(military+civil 결합) 패턴과 동일하게, 사본을 만들 이유가 없다.
  *
  * ── 옆모습 방향은 카메라 방위(mapBearingDeg)에 좌우된다 ────────────────
- * 항공기와 달리 이 아이콘들은 "진짜 회전"이 아니라 "카메라에서 봤을 때
+ * 잠수함은 항모처럼 탑다운 헐 하나를 침로만큼 돌리므로 이 규칙에서 빠진다.
+ * 수상전투함 아이콘은 "진짜 회전"이 아니라 "카메라에서 봤을 때
  * 뱃머리가 왼쪽이냐 오른쪽이냐"만 표시한다. 그래서 지도를 돌리면 (드물게)
  * E/W가 바뀔 수 있다 — 기존 DOM 마커와 동일한 동작이다. 매 프레임 재계산을
  * 피하려고 방위를 5° 단위로 양자화한 뒤에만 다시 굽는다(aisSymbolBearingBucket).
  */
 
 import type { AisVessel } from "@/data/geoTypes";
-import { SUBMARINE_PROFILE_SIZE, type SubmarineIconSize } from "@/data/submarineSilhouette";
+import { SUBMARINE_MARKER_SIZE, type SubmarineIconSize } from "@/data/submarineSilhouette";
 import {
   SURFACE_COMBATANT_PROFILE_SIZE,
   type SurfaceCombatantIconSize,
@@ -52,10 +53,7 @@ import {
   DISGUISED_ICON_SIZE,
   disguisedVesselIconSvg,
 } from "@/lib/disguisedVesselIcon";
-import {
-  submarineFacingFromRelativeHeading,
-  submarineProfileIconSvg,
-} from "@/lib/submarineDeckIcon";
+import { submarineTopDownIconSvg } from "@/lib/submarineDeckIcon";
 import {
   surfaceCombatantFacingFromRelativeHeading,
   surfaceCombatantRelativeHeading,
@@ -146,9 +144,8 @@ function isStopped(vessel: { speedOverGround?: number | null }): boolean {
 export function aisSurfaceCombatantIconId(facing: Facing): string {
   return `ais-surface-${facing}-ink3`;
 }
-export function aisSubmarineIconId(facing: Facing): string {
-  return `ais-submarine-${facing}-ink3`;
-}
+/** 잠수함 — 탑다운 헐 하나를 침로만큼 회전 (항모·위장선과 동일 방식) */
+export const AIS_SUBMARINE_ICON_ID = "ais-submarine-topdown-ink1";
 /** 위장·다크플리트 — 俯視 헐 하나를 침로만큼 `icon-rotate`로 돌린다. */
 export const AIS_DISGUISED_ICON_ID = "ais-disguised-topdown-ink1";
 
@@ -198,7 +195,6 @@ export async function ensureAisSymbolImages(map: MapLike): Promise<void> {
   }
 
   const surfaceSize: SurfaceCombatantIconSize = SURFACE_COMBATANT_PROFILE_SIZE;
-  const subSize: SubmarineIconSize = SUBMARINE_PROFILE_SIZE;
   for (const facing of ["e", "w"] as const) {
     add(
       aisSurfaceCombatantIconId(facing),
@@ -206,13 +202,15 @@ export async function ensureAisSymbolImages(map: MapLike): Promise<void> {
       surfaceSize.width,
       surfaceSize.height,
     );
-    add(
-      aisSubmarineIconId(facing),
-      submarineProfileIconSvg(AIS_SURFACE_COMBATANT_FILL, subSize, facing),
-      subSize.width,
-      subSize.height,
-    );
   }
+
+  const subSize: SubmarineIconSize = SUBMARINE_MARKER_SIZE;
+  add(
+    AIS_SUBMARINE_ICON_ID,
+    submarineTopDownIconSvg(subSize, subSize.width),
+    subSize.width,
+    subSize.height,
+  );
 
   add(
     AIS_DISGUISED_ICON_ID,
@@ -299,7 +297,7 @@ export function buildAisSymbolModel(
     const surface = !disguised && military && usesSurfaceCombatantDeckIcon(vessel.militaryKind);
     const submarine = !disguised && military && vessel.militaryKind === "submarine";
     const carrier = !disguised && military && vessel.militaryKind === "carrier";
-    const aspectHull = surface || submarine;
+    const aspectHull = surface;
 
     const index = items.length;
     items.push(vessel);
@@ -336,10 +334,8 @@ export function buildAisSymbolModel(
       // 저속에서도 침로 유지(allowStationaryHeading) — 기존 badge 생성 규칙과 동일
       const heading = aisVesselHeadingDeg(vessel, { allowStationaryHeading: true });
       const relative = surfaceCombatantRelativeHeading(heading ?? 0, mapBearingDeg);
-      const facing: Facing = submarine
-        ? submarineFacingFromRelativeHeading(relative)
-        : surfaceCombatantFacingFromRelativeHeading(relative);
-      const icon = submarine ? aisSubmarineIconId(facing) : aisSurfaceCombatantIconId(facing);
+      const facing: Facing = surfaceCombatantFacingFromRelativeHeading(relative);
+      const icon = aisSurfaceCombatantIconId(facing);
       aspectFeatures.push({
         type: "Feature",
         geometry: { type: "Point", coordinates: [lng, lat] },
@@ -358,13 +354,16 @@ export function buildAisSymbolModel(
       continue;
     }
 
-    // 일반 상선 + 항모 — useGlobeMapGlobeProps.htmlRotation과 동일하게
-    // allowStationaryHeading 옵션 없이 계산한다 (항모도 기존 배선과 동일하게 취급).
-    const heading = aisVesselHeadingDeg(vessel);
-    const stopped = !carrier && isStopped(vessel);
+    // 일반 상선 + 항모 + 잠수함 — useGlobeMapGlobeProps.htmlRotation과 동일하게
+    // allowStationaryHeading 옵션 없이 계산한다 (항모와 같은 배선).
+    // 잠수함은 저속·정지 중에도 침로를 유지한다(탑다운 헐이 진행 방향을 담는다).
+    const heading = aisVesselHeadingDeg(vessel, submarine ? { allowStationaryHeading: true } : undefined);
+    const stopped = !carrier && !submarine && isStopped(vessel);
     const icon = carrier
       ? AIS_CARRIER_ICON_ID
-      : aisGenericIconId(genericBucket(vessel.shipType), stopped);
+      : submarine
+        ? AIS_SUBMARINE_ICON_ID
+        : aisGenericIconId(genericBucket(vessel.shipType), stopped);
     headingFeatures.push({
       type: "Feature",
       geometry: { type: "Point", coordinates: [lng, lat] },

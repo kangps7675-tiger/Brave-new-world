@@ -1,5 +1,5 @@
 import type { AisVessel } from "@/data/geoTypes";
-import { SUBMARINE_PROFILE_SIZE } from "@/data/submarineSilhouette";
+import { SUBMARINE_MARKER_SIZE } from "@/data/submarineSilhouette";
 import { SURFACE_COMBATANT_PROFILE_SIZE } from "@/data/surfaceCombatantSilhouette";
 import { CARRIER_MARKER_ICON_SIZE } from "@/data/usCarrierDeckSilhouette";
 import {
@@ -21,8 +21,7 @@ import {
   warshipProfileIconSvg,
 } from "@/lib/surfaceCombatantDeckIcon";
 import {
-  submarineFacingFromRelativeHeading,
-  submarineProfileIconSvg,
+  submarineTopDownIconSvg,
 } from "@/lib/submarineDeckIcon";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
 
@@ -80,7 +79,7 @@ function ensureAisMarkerStyles() {
 
 /**
  * COG 우선, 없으면 true heading.
- * 8방위 헐 표지(수상·잠수함·그림자함대)는 저속에서도 침로 유지.
+ * 침로 회전 표지(수상전투함 8방위·탑다운 잠수함·그림자함대)는 저속에서도 침로 유지.
  */
 export function aisVesselHeadingDeg(
   vessel: AisVessel,
@@ -93,6 +92,7 @@ export function aisVesselHeadingDeg(
   const allowStopped =
     options?.allowStationaryHeading ||
     isAisAspectHullMarker(vessel.militaryKind) ||
+    vessel.militaryKind === "submarine" ||
     Boolean(vessel.disguised);
   if (!allowStopped && sog != null && Number.isFinite(sog) && sog < 0.4) return null;
   return ((raw % 360) + 360) % 360;
@@ -280,9 +280,11 @@ export function createAisVesselBadge(
   const surface = !disguised && military && usesSurfaceCombatantDeckIcon(vessel.militaryKind);
   const submarine = !disguised && military && vessel.militaryKind === "submarine";
   const carrier = !disguised && military && vessel.militaryKind === "carrier";
-  /** 옆모습 E/W — 항모·위장선은 俯視 + 침로 회전 */
-  const aspectHull = surface || submarine;
-  const heading = aisVesselHeadingDeg(vessel, { allowStationaryHeading: aspectHull || carrier || disguised });
+  /** 옆모습 E/W — 항모·잠수함·위장선은 탑다운 + 침로 회전 */
+  const aspectHull = surface;
+  const heading = aisVesselHeadingDeg(vessel, {
+    allowStationaryHeading: aspectHull || carrier || submarine || disguised,
+  });
   const color = shipColor(vessel);
   const size = military || disguised ? 28 : 22;
 
@@ -290,11 +292,7 @@ export function createAisVesselBadge(
     ? surfaceCombatantRelativeHeading(heading ?? 0, mapBearing)
     : null;
   const facing: "e" | "w" | null =
-    aspectHull && relative != null
-      ? submarine
-        ? submarineFacingFromRelativeHeading(relative)
-        : surfaceCombatantFacingFromRelativeHeading(relative)
-      : null;
+    aspectHull && relative != null ? surfaceCombatantFacingFromRelativeHeading(relative) : null;
   const aspect = facing;
 
   const titleBits = [
@@ -375,11 +373,15 @@ export function createAisVesselBadge(
       icon.style.transform = "rotate(-20deg)";
       icon.style.opacity = "0.78";
     }
-  } else if (submarine && facing) {
-    icon.style.width = `${SUBMARINE_PROFILE_SIZE.width}px`;
-    icon.style.height = `${SUBMARINE_PROFILE_SIZE.height}px`;
-    icon.innerHTML = submarineProfileIconSvg(color, SUBMARINE_PROFILE_SIZE, facing);
-    if (heading == null) icon.style.opacity = "0.72";
+  } else if (submarine) {
+    // 잠수함 — 탑다운 시가형 헐. 회전은 htmlRotation(icon-rotate)이 맡는다.
+    icon.style.width = `${SUBMARINE_MARKER_SIZE.width}px`;
+    icon.style.height = `${SUBMARINE_MARKER_SIZE.height}px`;
+    icon.innerHTML = submarineTopDownIconSvg(SUBMARINE_MARKER_SIZE, SUBMARINE_MARKER_SIZE.width);
+    if (heading == null) {
+      icon.style.transform = "rotate(-20deg)";
+      icon.style.opacity = "0.72";
+    }
   } else if (carrier) {
     icon.style.width = `${CARRIER_MARKER_ICON_SIZE.width}px`;
     icon.style.height = `${CARRIER_MARKER_ICON_SIZE.height}px`;
