@@ -58,7 +58,7 @@ export function MaritimeAlertOfferBanner({ offer, lang, onAccept, onDismiss }: P
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="pointer-events-auto fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-[800] w-[min(94vw,32rem)] -translate-x-1/2 outline-none"
+      className="pointer-events-auto fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] z-[800] w-[min(94vw,32rem)] -translate-x-1/2 outline-none"
       role="dialog"
       aria-labelledby="maritime-alert-offer-title"
       aria-describedby="maritime-alert-offer-body"

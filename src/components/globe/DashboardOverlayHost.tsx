@@ -1443,7 +1443,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             */}
             {show("escalation") && escalationOffer ? (
               <div
-                className={`pointer-events-none fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] ${zc("gate")} -translate-x-1/2`}
+                className={`pointer-events-none fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] ${zc("gate")} -translate-x-1/2`}
               >
                 <EscalationSignalPanel
                   signal={escalationOffer.top.signal}
