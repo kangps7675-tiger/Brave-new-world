@@ -11,7 +11,7 @@ export const SENSOR_LABEL: Record<PhysicalSensorId, LocalizedText> = {
   firms: { ko: "위성 열점", en: "Satellite heat" },
   notam: { ko: "공역 통제", en: "Airspace control" },
   "adsb-mil": { ko: "군용기", en: "Military aircraft" },
-  "adsb-emergency": { ko: "긴급 스쿼크", en: "Emergency squawk" },
+  "adsb-emergency": { ko: "항공기 비상 신호", en: "Aircraft emergency signal" },
   "ais-disguised": { ko: "위장 선박", en: "Disguised vessel" },
   usgs: { ko: "지진", en: "Earthquake" },
 };
@@ -46,8 +46,8 @@ export const SENSOR_SCOPE: Record<PhysicalSensorId, LocalizedText> = {
     en: "Military positions are the snapshot we receive now. There is no track for past hours.",
   },
   "adsb-emergency": {
-    ko: "7500·7600·7700 신호를 지금 받습니다. 지난 기록은 없습니다.",
-    en: "Reads live 7500, 7600 and 7700 signals. Past records are not kept.",
+    ko: "7500·7600·7700 코드를 지금 받습니다. 지난 기록은 없고, 사유는 코드에 담기지 않습니다.",
+    en: "Reads live 7500, 7600 and 7700 codes. Past records are not kept, and the code does not carry the reason.",
   },
   "ais-disguised": {
     ko: "위장선박 위치는 공개 자료의 시드 좌표입니다. 실시간 위치도, 관측 시각도 없습니다.",

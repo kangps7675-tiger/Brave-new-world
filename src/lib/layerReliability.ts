@@ -142,8 +142,8 @@ const OVERRIDES: Record<string, Override> = {
   "adsb-emergency": {
     evidenceTier: "observed",
     freshnessClass: "live",
-    caveatKo: "비상 스쿼크는 기계 신호입니다. 원인 해석은 별개.",
-    caveatEn: "Emergency squawk is a machine signal — cause is separate.",
+    caveatKo: "항공기가 보낸 비상 신호(코드)만 받습니다. 사유는 코드에 없습니다.",
+    caveatEn: "Only the code the aircraft sent. It does not carry the reason.",
   },
   "gps-interference": {
     evidenceTier: "observed",
