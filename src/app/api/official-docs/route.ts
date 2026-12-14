@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like, lte, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { officialDocFeed, officialDocPoll } from "@/db/schema";
@@ -40,6 +40,9 @@ function kindsParam(raw: string | null): string[] | null {
  * `standing=1`은 「서 있는 규범」(조약·공동성명)을 **나이 제한 없이** 받는다. 유엔해양법협약(1982)·몽트뢰 협약(1936)·
  * 한미상호방위조약(1953)처럼 몇십 년 전에 맺어졌어도 오늘 사건의 배경이 되는 문서가 있어서다. `kinds`를 주지 않으면
  * 조약·공동성명으로 좁힌다(창이 없으면 최근 문서 더미에 섞여 사라진다).
+ *
+ * `q`는 상단 통합 검색창이 쓴다. 제목·번역제목·요약·태그·발행처를 부분 일치로 훑고, 이때는 날짜 창을 열지 않는다
+ * — 몇십 년 전 조약이 「최근 30일」 창에 걸려 사라지면 검색이 거짓말을 한다.
  */
 /** 내부 칸(R2 키·시도 횟수)은 빼고, 원본 파일을 열 수 있는지(우리 서버에서 직접 보여 줘도 되는 나라인지)만 알려 준다 */
 function publicDoc(row: Record<string, unknown>): Record<string, unknown> {
@@ -61,6 +64,11 @@ export async function GET(request: Request) {
   const issuerRaw = url.searchParams.get("issuer");
   const issuer = issuerRaw && isValidIssuerId(issuerRaw) ? issuerRaw : null;
   const days = Math.min(MAX_DOC_DAYS, Math.max(1, Number(url.searchParams.get("days")) || 30));
+  /**
+   * `q` — 통합 검색창이 쓰는 제목·요약·태그 부분 일치. 있으면 날짜 창을 열지 않는다:
+   * "유엔해양법협약"을 찾았는데 30일 창 때문에 1982년 문서가 빠지면 검색이 거짓말을 한다.
+   */
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
   const standing = url.searchParams.get("standing") === "1";
   const kinds = kindsParam(url.searchParams.get("kinds")) ?? (standing ? [...STANDING_DOC_KIND_LIST] : null);
   const maxRows = Math.min(MAX_DOC_ROWS, Math.max(1, Number(url.searchParams.get("limit")) || DEFAULT_DOC_ROWS));
@@ -103,7 +111,18 @@ export async function GET(request: Request) {
   try {
     const db = await getDb();
     // 서 있는 규범(standing=1)은 나이로 자르지 않는다 — 몇십 년 전 조약도 오늘 사건의 배경이다
-    const filters = standing ? [] : [gte(officialDocFeed.publishedAt, since)];
+    const filters = standing || q ? [] : [gte(officialDocFeed.publishedAt, since)];
+    if (q) {
+      const needle = `%${q.replace(/[%_]/g, "")}%`;
+      const matched = or(
+        like(officialDocFeed.title, needle),
+        like(officialDocFeed.titleKo, needle),
+        like(officialDocFeed.summary, needle),
+        like(officialDocFeed.tags, needle),
+        like(officialDocFeed.agency, needle),
+      );
+      if (matched) filters.push(matched);
+    }
     const notFuture = or(isNull(officialDocFeed.publishedAt), lte(officialDocFeed.publishedAt, todayKst));
     if (notFuture) filters.push(notFuture);
     if (issuer) filters.push(eq(officialDocFeed.issuerId, issuer));

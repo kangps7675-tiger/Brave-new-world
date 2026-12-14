@@ -152,7 +152,10 @@ import { buildFlashNeonPoints } from "@/lib/flashNeon";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { BranchDesk } from "@/components/globe/BranchDesk";
 import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
-import { IntelSummaryDesk } from "@/components/intel/IntelSummaryDesk";
+import { SituationPill } from "@/components/intel/SituationPill";
+import { MyIndexPanel } from "@/components/index/MyIndexPanel";
+import type { IndexEntry } from "@/lib/userIndexStore";
+import type { SearchDoc } from "@/lib/unifiedSearch";
 import { MobileEventFeed } from "@/components/globe/MobileEventFeed";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useMobileFeedViewport } from "@/hooks/useMobileFeedViewport";
@@ -1324,6 +1327,8 @@ export function GlobeDashboard({
   /** 양피지에서 「추이 보기」를 누르면 도크 「예측」 칸을 열고 그 마켓을 고른다 */
   const [dockOpenRequest, setDockOpenRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [predictFocusId, setPredictFocusId] = useState<string | null>(null);
+  /** 내 색인함 창 — 왼쪽 독의 📑 단추로 연다 */
+  const [myIndexOpen, setMyIndexOpen] = useState(false);
   const [landSelectedId, setLandSelectedId] = useState<string | null>(null);
   const landActivity = useLandActivityLayer({
     enabled: landPanelOpen || landLayerOn,
@@ -6254,6 +6259,37 @@ export function GlobeDashboard({
   }, [deskItems, flyThenOpen, revealDeskItem, stackParchmentId, unifiedFlyTo]);
 
   /**
+   * 내 색인함의 항목 하나를 눌렀을 때.
+   *  - 사건·속보에서 그은 것이면 그 사건 파일을 연다(가장 정확한 원문)
+   *  - 좌표가 있으면 지구본을 그 자리로 옮긴다
+   *  - 공식 문서·외부 출처면 원문 페이지를 새 탭으로 연다
+   * 셋 중 여럿에 해당하면 사건 파일 → 좌표 → 원문 순으로 하고, 창은 먼저 닫는다.
+   */
+  const openIndexEntry = useCallback(
+    (entry: IndexEntry) => {
+      setMyIndexOpen(false);
+      const isCase = entry.docKind === "event" || entry.docKind === "flash";
+      if (isCase && deskItems.some((row) => row.id === entry.docId)) {
+        selectDeskItem(entry.docId);
+        return;
+      }
+      if (entry.coord) {
+        unifiedFlyTo(entry.coord.lat, entry.coord.lng, 0.55);
+      }
+      if (entry.sourceUrl) {
+        window.open(entry.sourceUrl, "_blank", "noopener,noreferrer");
+      }
+    },
+    [deskItems, selectDeskItem, unifiedFlyTo],
+  );
+
+  /** 통합 검색에서 공식 자료를 골랐을 때 — 발행 기관 원문을 새 탭으로 연다(우리가 저장본을 갖고 있어도 원문이 먼저다) */
+  const openSearchDoc = useCallback((doc: SearchDoc) => {
+    if (!doc.url) return;
+    window.open(doc.url, "_blank", "noopener,noreferrer");
+  }, []);
+
+  /**
    * 모바일 사건 카드 피드 — 카드를 누르면 지구본 위 점을 거치지 않고 그 사건의 양피지 사건 파일이 바로 열린다.
    * (지구본이 열리지 않는 폰에서도 같은 길을 쓴다)
    */
@@ -6664,25 +6700,37 @@ export function GlobeDashboard({
         polymarketChip={
           <PolymarketNavChip
             lang={labelLanguage}
+            variant="rail"
             onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
             focusMarketId={predictFocusId}
             onFocusConsumed={() => setPredictFocusId(null)}
             autoOpen={!landingCurtainActive}
           />
         }
-        belowNav={
+        situationPill={
+          <SituationPill
+            lang={labelLanguage === "en" ? "en" : "ko"}
+            items={liveDeskItems}
+            newsPool={deskNewsPool}
+            updatedAt={liveUpdatedAt || data.generatedAt || null}
+            onOpenCase={selectDeskItem}
+          />
+        }
+        menuExtras={
           viewerMode === "conflict" ? (
-            <div className="flex min-w-0 flex-wrap items-start gap-1.5">
-              <MajorScheduleDesk lang={labelLanguage} variant="note" items={deskNewsPool} />
-              <IntelSummaryDesk
-                lang={labelLanguage}
-                items={liveDeskItems}
-                newsPool={deskNewsPool}
-                updatedAt={liveUpdatedAt || data.generatedAt || null}
-                onOpenCase={selectDeskItem}
-              />
-            </div>
+            <MajorScheduleDesk lang={labelLanguage} variant="note" items={deskNewsPool} />
           ) : undefined
+        }
+        onOpenSearchDoc={openSearchDoc}
+        onOpenSearchMarket={(market) => setPredictFocusId(market.id)}
+        myIndexOpen={myIndexOpen}
+        onToggleMyIndex={() => setMyIndexOpen((open) => !open)}
+        myIndexPanel={
+          <MyIndexPanel
+            en={labelLanguage === "en"}
+            onClose={() => setMyIndexOpen(false)}
+            onOpen={openIndexEntry}
+          />
         }
         wtiScore={wtiSnapshot?.score ?? null}
         wtiDelta={wtiSnapshot?.deltaScore ?? null}
