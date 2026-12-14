@@ -6718,7 +6718,7 @@ export function GlobeDashboard({
         }
         menuExtras={
           viewerMode === "conflict" ? (
-            <MajorScheduleDesk lang={labelLanguage} variant="note" items={deskNewsPool} />
+            <MajorScheduleDesk lang={labelLanguage} variant="note" items={deskNewsPool} embedded />
           ) : undefined
         }
         onOpenSearchDoc={openSearchDoc}

@@ -18,6 +18,12 @@ type Props = {
    *       창은 쪽지 아래에 떠서 위쪽 크롬 높이를 바꾸지 않는다(지구본이 밀려 내려가지 않는다).
    */
   variant?: "inline" | "note";
+  /**
+   * 메뉴 안에 넣을 때 — 창을 쪽지 아래에 띄우지 않고 **제자리에서 펼친다**.
+   * 메뉴 판은 overflow-hidden이라 뜬 창은 오른쪽이 잘린다. 메뉴 몸통은 이미 스크롤되므로
+   * 안에서 펼치는 편이 잘리지 않고, 크롬 높이도 바꾸지 않는다.
+   */
+  embedded?: boolean;
 };
 
 type NoteTab = "branch" | "laws";
@@ -65,7 +71,7 @@ function ConstitutionList({ en }: { en: boolean }) {
  * 지정학 화면의 분기점·헌법 쪽지. 지도 핀은 만들지 않는다.
  * 선거·당대회 날짜는 정보 브리핑 판의 「이번 주 일정」으로 옮겼다(2026-12-12). 같은 일정이 두 군데 나오지 않게 한다.
  */
-export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", items = [] }: Props) {
+export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", items = [], embedded = false }: Props) {
   const en = lang === "en";
   const windowId = useId();
 
@@ -105,7 +111,11 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
             id={windowId}
             role="dialog"
             aria-label={en ? "Branch points and constitutions" : "분기점과 헌법"}
-            className={`absolute left-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/98 p-2 text-[#2a1c0a] shadow-xl`}
+            className={`${
+              embedded
+                ? "relative mt-1 max-h-[min(46vh,26rem)] w-full"
+                : `absolute left-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))]`
+            } overflow-y-auto rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/98 p-2 text-[#2a1c0a] shadow-xl`}
             data-major-schedules-window
           >
             <div className="flex items-start justify-between gap-2">
