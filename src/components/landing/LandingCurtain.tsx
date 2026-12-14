@@ -84,10 +84,15 @@ function buildNoise(w: number, h: number): Float32Array {
   return out;
 }
 
+/**
+ * 막 위의 「지구본 열기」 — 랜딩 본문(LandingContent의 ENTER_CLASS)과 같은 관제판 단추다.
+ * 막이 걷히는 1초 동안에도 같은 자리에 같은 색이 남아야 "눌렀더니 열렸다"로 읽힌다.
+ */
 const ENTER_CLASS: Record<EnterPlace, string> = {
-  nav: "rounded-md bg-[#f5c451] px-[18px] py-3 font-bold text-[#05080d] hover:bg-[#ffd772]",
-  hero: "landing-cta-glow inline-flex h-[54px] items-center rounded-md bg-[#f5c451] px-7 text-[17px] font-bold text-[#05080d] hover:bg-[#ffd772]",
-  footer: "inline-flex h-[54px] items-center rounded-md bg-[#f5c451] px-7 text-[17px] font-bold text-[#05080d] hover:bg-[#ffd772]",
+  nav: "inline-flex cursor-pointer items-center gap-1.5 border border-radar/50 bg-radar/10 px-3 py-2 font-mono text-meta uppercase tracking-[0.12em] text-radar no-underline transition-colors hover:bg-radar/20 motion-reduce:transition-none",
+  hero: "group inline-flex cursor-pointer items-center justify-center gap-2 bg-radar px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-void no-underline transition-all hover:bg-radar/90 hover:shadow-[0_0_32px_-8px_rgba(0,255,65,0.65)] motion-reduce:transition-none",
+  footer:
+    "group inline-flex cursor-pointer items-center justify-center gap-2 bg-radar px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-void no-underline transition-all hover:bg-radar/90 hover:shadow-[0_0_32px_-8px_rgba(0,255,65,0.65)] motion-reduce:transition-none",
 };
 
 export function LandingCurtain({
