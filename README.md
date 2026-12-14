@@ -48,6 +48,7 @@
 | `/case/[id]` | (주소마다 다름) |
 | `/chokepoints` | Maritime chokepoints — where war and trade meet |
 | `/chokepoints/[slug]` | (주소마다 다름) |
+| `/corrections` | — |
 | `/e/[id]` | (주소마다 다름) |
 | `/investigate` | Article check · CONFLICT-VIEW |
 | `/korea` | 한국 시사점 브리핑 |
