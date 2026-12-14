@@ -51,3 +51,54 @@ export function readSpikeSoundEnabled(): boolean {
 export function writeSpikeSoundEnabled(next: boolean): void {
   writeFlag(SPIKE_SOUND_KEY, next);
 }
+
+export const SPIKE_RULE_KEY = "cv-polymarket-spike-rule-v1";
+
+/** 알림 규칙 — 몇 %p 움직이면 알릴지, 어느 방향을 볼지 */
+export type SpikeRule = {
+  /** 퍼센트포인트. 허용 값은 SPIKE_RULE_THRESHOLDS */
+  thresholdPp: number;
+  direction: "both" | "up" | "down";
+};
+
+export const SPIKE_RULE_THRESHOLDS = [2, 3, 5, 10] as const;
+export const SPIKE_RULE_DEFAULT: SpikeRule = { thresholdPp: 3, direction: "both" };
+
+/** 저장된 값이 깨졌거나 허용 밖이면 기본값으로 돌린다 */
+export function parseSpikeRule(raw: string | null): SpikeRule {
+  if (!raw) return SPIKE_RULE_DEFAULT;
+  try {
+    const value = JSON.parse(raw) as Partial<SpikeRule> | null;
+    const pp = Number(value?.thresholdPp);
+    const thresholdPp = (SPIKE_RULE_THRESHOLDS as readonly number[]).includes(pp) ? pp : SPIKE_RULE_DEFAULT.thresholdPp;
+    const direction = value?.direction === "up" || value?.direction === "down" ? value.direction : "both";
+    return { thresholdPp, direction };
+  } catch {
+    return SPIKE_RULE_DEFAULT;
+  }
+}
+
+export function readSpikeRule(): SpikeRule {
+  if (typeof window === "undefined") return SPIKE_RULE_DEFAULT;
+  try {
+    return parseSpikeRule(window.localStorage.getItem(SPIKE_RULE_KEY));
+  } catch {
+    return SPIKE_RULE_DEFAULT;
+  }
+}
+
+export function writeSpikeRule(next: SpikeRule): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SPIKE_RULE_KEY, JSON.stringify(next));
+  } catch {
+    // 저장하지 못해도 이번 화면에서는 바뀐 값으로 쓴다
+  }
+  window.dispatchEvent(new CustomEvent(SPIKE_PREF_EVENT, { detail: { key: SPIKE_RULE_KEY } }));
+}
+
+/** 규칙에 맞는 움직임인가 — 방향이 다르면 거른다 */
+export function spikeRuleAllows(rule: SpikeRule, direction: "spike" | "drop"): boolean {
+  if (rule.direction === "both") return true;
+  return rule.direction === "up" ? direction === "spike" : direction === "drop";
+}

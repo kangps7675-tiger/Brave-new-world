@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import {
   SPIKE_PREF_EVENT,
   readSpikeAutoOpen,
+  readSpikeRule,
   readSpikeSoundEnabled,
+  SPIKE_RULE_DEFAULT,
+  writeSpikeRule,
+  type SpikeRule,
   writeSpikeAutoOpen,
   writeSpikeSoundEnabled,
 } from "@/lib/polymarket/spikePrefs";
@@ -18,11 +22,13 @@ import {
 export function usePolymarketSpikePrefs() {
   const [autoOpen, setAutoOpenState] = useState(false);
   const [soundOn, setSoundOnState] = useState(true);
+  const [rule, setRuleState] = useState<SpikeRule>(SPIKE_RULE_DEFAULT);
 
   useEffect(() => {
     const sync = () => {
       setAutoOpenState(readSpikeAutoOpen());
       setSoundOnState(readSpikeSoundEnabled());
+      setRuleState(readSpikeRule());
     };
     sync();
     window.addEventListener(SPIKE_PREF_EVENT, sync);
@@ -49,5 +55,10 @@ export function usePolymarketSpikePrefs() {
     });
   }, []);
 
-  return { autoOpen, soundOn, toggleAutoOpen, toggleSound };
+  const changeRule = useCallback((next: SpikeRule) => {
+    setRuleState(next);
+    writeSpikeRule(next);
+  }, []);
+
+  return { autoOpen, soundOn, toggleAutoOpen, toggleSound, rule, changeRule };
 }

@@ -7,6 +7,7 @@ import {
   observeSpikeBook,
   type SpikeMove,
 } from "@/lib/polymarket/spikeWatch";
+import { SPIKE_RULE_DEFAULT, spikeRuleAllows, type SpikeRule } from "@/lib/polymarket/spikePrefs";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
 /**
@@ -51,6 +52,7 @@ export function usePolymarketSpikeAlerts({
   enabled = true,
   autoOpen = false,
   onAutoOpen,
+  rule = SPIKE_RULE_DEFAULT,
 }: {
   markets: readonly PolymarketMarket[];
   prices: ReadonlyMap<string, { price: number }>;
@@ -59,6 +61,8 @@ export function usePolymarketSpikeAlerts({
   /** 다른 창이 떠 있지 않을 때 그래프 창까지 바로 연다 */
   autoOpen?: boolean;
   onAutoOpen?: (marketId: string) => void;
+  /** 사용자가 고른 알림 규칙 — 기본은 3%p, 양방향 */
+  rule?: SpikeRule;
 }): PolymarketSpikeAlerts {
   const [alerts, setAlerts] = useState<PolymarketSpikeAlert[]>([]);
   const bookRef = useRef(createSpikeBook());
@@ -72,6 +76,8 @@ export function usePolymarketSpikeAlerts({
   }, [markets]);
   const marketByTokenRef = useRef(marketByToken);
   marketByTokenRef.current = marketByToken;
+  const ruleRef = useRef(rule);
+  ruleRef.current = rule;
   const autoOpenRef = useRef(autoOpen);
   autoOpenRef.current = autoOpen;
   const onAutoOpenRef = useRef(onAutoOpen);
@@ -178,8 +184,10 @@ export function usePolymarketSpikeAlerts({
     lastPriceKeyRef.current = priceKey;
 
     const now = Date.now();
-    const moves = observeSpikeBook(bookRef.current, numeric, now).filter((move) =>
-      marketByTokenRef.current.has(move.tokenId),
+    const moves = observeSpikeBook(bookRef.current, numeric, now, {
+      threshold: ruleRef.current.thresholdPp / 100,
+    }).filter(
+      (move) => marketByTokenRef.current.has(move.tokenId) && spikeRuleAllows(ruleRef.current, move.direction),
     );
     if (moves.length === 0) return;
 
