@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
 import { PolymarketListRow } from "@/components/globe/polymarket/PolymarketListRow";
+import { SpikeRuleControl } from "@/components/globe/polymarket/SpikeRuleControl";
+import type { SpikeRule } from "@/lib/polymarket/spikePrefs";
 import { PolymarketWhaleTape } from "@/components/globe/polymarket/PolymarketWhaleTape";
 import { PaperLabel } from "@/components/globe/polymarket/PolymarketReportBlocks";
 import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
@@ -73,6 +75,8 @@ export function PolymarketPanel({
   onToggleAutoOpenAlerts,
   spikeSoundOn = true,
   onToggleSpikeSound,
+  spikeRule,
+  onChangeSpikeRule,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
@@ -92,6 +96,8 @@ export function PolymarketPanel({
   /** 급변 알림음 — 앱 전체 음소거와 따로 둔다 */
   spikeSoundOn?: boolean;
   onToggleSpikeSound?: () => void;
+  spikeRule?: SpikeRule;
+  onChangeSpikeRule?: (next: SpikeRule) => void;
 }) {
   const en = lang === "en";
 
@@ -339,6 +345,9 @@ export function PolymarketPanel({
           >
             {en ? "Auto-open" : "창 바로 열기"}
           </button>
+        ) : null}
+        {spikeRule && onChangeSpikeRule ? (
+          <SpikeRuleControl rule={spikeRule} onChange={onChangeSpikeRule} en={en} />
         ) : null}
         <span className="shrink-0 font-mono text-micro" style={{ color: PM_FAINT }}>
           {liveStatus === "live"

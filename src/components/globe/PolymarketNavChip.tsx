@@ -54,7 +54,7 @@ export function PolymarketNavChip({
   const [alertMarketId, setAlertMarketId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const feed = usePolymarketMarketsFeed({ active: open, focusTokenId, alertWatch: true });
-  const { autoOpen: autoOpenOnSpike, soundOn, toggleAutoOpen, toggleSound } = usePolymarketSpikePrefs();
+  const { autoOpen: autoOpenOnSpike, soundOn, toggleAutoOpen, toggleSound, rule, changeRule } = usePolymarketSpikePrefs();
   const { alerts, dismiss, dismissAll, hold, release } = usePolymarketSpikeAlerts({
     markets: feed.markets,
     prices: feed.live.prices,
@@ -62,6 +62,7 @@ export function PolymarketNavChip({
     enabled: autoOpen,
     autoOpen: autoOpenOnSpike,
     onAutoOpen: setAlertMarketId,
+    rule,
   });
 
   // 바깥을 누르거나 Escape면 접는다
@@ -212,6 +213,8 @@ export function PolymarketNavChip({
           onToggleAutoOpenAlerts={toggleAutoOpen}
           spikeSoundOn={soundOn}
           onToggleSpikeSound={toggleSound}
+          spikeRule={rule}
+          onChangeSpikeRule={changeRule}
         />
       </div>
 
