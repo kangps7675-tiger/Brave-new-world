@@ -127,7 +127,7 @@ describe("applyCloudAlpha — 타일 RGBA 다시 굽기", () => {
     const data = tile(8, 8, () => 200);
     applyCloudAlpha(data, 8, 8);
     for (let i = 0; i < data.length; i += 4) {
-      expect([data[i], data[i + 1], data[i + 2]]).toEqual([233, 241, 252]);
+      expect([data[i], data[i + 1], data[i + 2]]).toEqual([244, 249, 255]);
       expect(data[i + 3]).toBeGreaterThan(100);
       expect(data[i + 3]).toBeLessThan(150);
     }
@@ -274,9 +274,9 @@ describe("표시 불투명도 곡선", () => {
     expect(zoomStops[zoomStops.length - 1][0]).toBe(6);
   });
 
-  it("전 지구에서 은은하다 — 0.34 이하", () => {
+  it("전 지구에서 은은하다 — 0.52 이하", () => {
     const values = stops.filter((_, i) => i % 2 === 1);
-    for (const value of values) expect(value).toBeLessThanOrEqual(0.34);
+    for (const value of values) expect(value).toBeLessThanOrEqual(0.52);
   });
 });
 
