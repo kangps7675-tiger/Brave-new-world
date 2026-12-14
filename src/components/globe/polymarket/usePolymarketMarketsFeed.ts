@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePageVisible } from "@/hooks/usePageVisible";
 import { usePolymarketBatchLive, type PolymarketBatchLive } from "@/components/globe/polymarket/usePolymarketBatchLive";
 import {
   appendSparkTail,
@@ -19,8 +20,9 @@ import type { PolymarketListPayload, PolymarketMarket } from "@/lib/polymarket/t
  * 받아 여기서만 들고, 실시간 값도 한 소켓에서 받아 한 번만 얹는다. 두 화면은 같은 배열의
  * 같은 객체를 읽으므로 숫자가 어긋날 자리가 없다.
  *
- * 구독 범위: 팝오버가 닫혀 있으면 대표 마켓 하나(칩이 살아 움직이게), 열려 있으면
- * 화면에 보이는 20건 전체. 보고서 창을 열어 둔 채 팝오버를 닫아도 그 마켓은 계속 받는다.
+ * 구독 범위: 팝오버가 열려 있으면 20건 전체. 닫혀 있어도 급변 알림을 켜 두었고 화면이
+ * 보이는 동안에는 20건 전체를 받는다(그래야 목록을 보고 있지 않을 때 움직임을 잡는다).
+ * 탭이 가려지면 대표 마켓 하나로 줄인다. 보고서 창을 열어 둔 채 팝오버를 닫아도 그 마켓은 계속 받는다.
  */
 
 /** 팝오버가 열려 있는 동안의 목록 주기 */
@@ -44,11 +46,14 @@ export type PolymarketFeed = {
 export function usePolymarketMarketsFeed({
   active,
   focusTokenId = null,
+  alertWatch = false,
 }: {
   /** 팝오버가 화면에 떠 있는가 */
   active: boolean;
   /** 보고서 창으로 크게 본 마켓 — 팝오버가 닫혀 있어도 이 토큰은 계속 받는다 */
   focusTokenId?: string | null;
+  /** 급변 알림용 감시 — 화면이 보이는 동안 목록 전체를 받아 둔다 */
+  alertWatch?: boolean;
 }): PolymarketFeed {
   const [payload, setPayload] = useState<PolymarketListPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,13 +85,15 @@ export function usePolymarketMarketsFeed({
   const headlineBase = useMemo(() => pickHeadlineMarket(base), [base]);
 
   // 팝오버가 열려 있으면 20건 전체를, 닫혀 있으면 대표 마켓(+보고서 창의 마켓)만 구독한다.
+  // 급변 알림은 목록 전체를 봐야 하므로 화면이 보이는 동안 그 범위를 넓힌다.
+  const pageVisible = usePageVisible();
   const tokenIds = useMemo(() => {
-    if (active) return base.map((market) => market.tokenId);
+    if (active || (alertWatch && pageVisible)) return base.map((market) => market.tokenId);
     const ids: string[] = [];
     if (headlineBase) ids.push(headlineBase.tokenId);
     if (focusTokenId && !ids.includes(focusTokenId)) ids.push(focusTokenId);
     return ids;
-  }, [active, base, headlineBase, focusTokenId]);
+  }, [active, alertWatch, pageVisible, base, headlineBase, focusTokenId]);
 
   const live = usePolymarketBatchLive(tokenIds, tokenIds.length > 0);
 

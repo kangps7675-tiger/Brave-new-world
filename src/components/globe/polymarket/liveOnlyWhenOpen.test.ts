@@ -17,15 +17,16 @@ describe("예측 시장 실시간 갱신은 화면이 열려 있을 때만, 한 
     );
   });
 
-  it("팝오버가 열려 있을 때만 20건 전체를 구독하고, 닫혀 있으면 대표 마켓만 받는다", () => {
+  it("화면이 보이는 동안에는 급변 알림용으로 20건 전체를, 가려지면 대표 마켓만 받는다", () => {
     const feed = read("./usePolymarketMarketsFeed.ts");
     expect(feed).toContain("const LIST_REFRESH_OPEN_MS = 30_000;");
     expect(feed).toContain("active ? LIST_REFRESH_OPEN_MS : LIST_REFRESH_IDLE_MS");
-    expect(feed).toContain("if (active) return base.map((market) => market.tokenId);");
+    // 급변 알림은 목록 전체를 봐야 하고, 탭이 가려지면 대표 마켓으로 줄인다
+    expect(feed).toContain("if (active || (alertWatch && pageVisible)) return base.map((market) => market.tokenId);");
     // 보고서 창으로 크게 본 마켓은 팝오버가 닫혀도 계속 받는다
     expect(feed).toContain("if (focusTokenId && !ids.includes(focusTokenId)) ids.push(focusTokenId);");
     expect(read("../PolymarketNavChip.tsx")).toContain(
-      "usePolymarketMarketsFeed({ active: open, focusTokenId })",
+      "usePolymarketMarketsFeed({ active: open, focusTokenId, alertWatch: true })",
     );
   });
 

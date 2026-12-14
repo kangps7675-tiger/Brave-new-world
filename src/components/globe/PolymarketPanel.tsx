@@ -5,16 +5,14 @@ import { createPortal } from "react-dom";
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
 import { PolymarketListRow } from "@/components/globe/polymarket/PolymarketListRow";
-import { PolymarketSpikeBanner } from "@/components/globe/polymarket/PolymarketSpikeBanner";
 import { PolymarketWhaleTape } from "@/components/globe/polymarket/PolymarketWhaleTape";
 import { PaperLabel } from "@/components/globe/polymarket/PolymarketReportBlocks";
 import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
-import { emitBreakingDispatchSound, emitPinTickSound } from "@/components/SoundEffectsBridge";
+import { emitPinTickSound } from "@/components/SoundEffectsBridge";
 import type { PolymarketFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { pickHeadlineMarket } from "@/lib/polymarket/markets";
-import { createSpikeTracker, detectSpike, shouldPlaySpikeSound, type Spike } from "@/lib/polymarket/spike";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
@@ -71,6 +69,10 @@ export function PolymarketPanel({
   onFocusConsumed,
   autoOpenHeadline = true,
   onLiveFocusChange,
+  autoOpenAlerts = false,
+  onToggleAutoOpenAlerts,
+  spikeSoundOn = true,
+  onToggleSpikeSound,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
@@ -84,6 +86,12 @@ export function PolymarketPanel({
   autoOpenHeadline?: boolean;
   /** 보고서 창으로 크게 본 마켓의 토큰 — 팝오버가 닫혀도 그 마켓은 계속 받는다 */
   onLiveFocusChange?: (tokenId: string | null) => void;
+  /** 급변 감지 때 그래프 창까지 바로 열지 — 알림 카드와 같은 설정을 본다 */
+  autoOpenAlerts?: boolean;
+  onToggleAutoOpenAlerts?: () => void;
+  /** 급변 알림음 — 앱 전체 음소거와 따로 둔다 */
+  spikeSoundOn?: boolean;
+  onToggleSpikeSound?: () => void;
 }) {
   const en = lang === "en";
 
@@ -102,9 +110,6 @@ export function PolymarketPanel({
   const [whales, setWhales] = useState<PolymarketWhalesPayload | null>(null);
   const [whalesLoading, setWhalesLoading] = useState(false);
   const [selectedPin, setSelectedPin] = useState<number | null>(null);
-  const [spike, setSpike] = useState<{ market: PolymarketMarket; event: Spike } | null>(null);
-  const [soundMuted, setSoundMuted] = useState(false);
-  const spikeTracker = useRef(createSpikeTracker());
   const autoOpened = useRef(false);
 
   const { payload, markets, loading, listError } = feed;
@@ -292,38 +297,6 @@ export function PolymarketPanel({
     };
   }, [selectedId, selectedTokenId, intervalId, loadMarket]);
 
-  // 마켓을 바꾸면 급변 기준을 새로 잡는다 — 다른 마켓의 옛 가격과 견주면 안 된다
-  useEffect(() => {
-    spikeTracker.current = createSpikeTracker();
-    setSpike(null);
-  }, [selectedId]);
-
-  /**
-   * 급변 감지. 첫 값은 기준으로만 쓰고 울리지 않는다.
-   *
-   * 큰 창에서 그 마켓을 보고 있으면 소리만 내고 배너는 띄우지 않는다(같은 사실을 두 번 알리지 않는다).
-   * 창이 닫혀 있거나 음소거면 조용한 배너만 띄운다. 소리는 어느 경우에도 배너 쪽에서 나지 않는다.
-   */
-  useEffect(() => {
-    if (!selected || live.price == null) return;
-    const event = detectSpike(spikeTracker.current, live.price, Date.now());
-    if (!event) return;
-    const playSound = shouldPlaySpikeSound({
-      spikeMarketId: selected.id,
-      focusMarketId: selectedId,
-      focusOpen,
-      muted: soundMuted,
-    });
-    if (playSound) {
-      emitBreakingDispatchSound(
-        event.direction === "up" ? { bed: "cheer", gain: 0.8 } : { bed: "dark", gain: 0.35 },
-      );
-      setSpike(null);
-      return;
-    }
-    setSpike({ market: selected, event });
-  }, [live.price, selected, selectedId, focusOpen, soundMuted]);
-
   const openMarket = (market: PolymarketMarket) => {
     setSelectedId(market.id);
     setFocusOpen(true);
@@ -346,6 +319,27 @@ export function PolymarketPanel({
       <div className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: PM_RULE }}>
         <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: liveStatus === "live" ? PM_OK : PM_RULE }} />
         <span className="min-w-0 flex-1 truncate font-mono text-micro uppercase tracking-[0.14em]">{en ? "Prediction markets · Polymarket" : "예측 시장 · POLYMARKET"}</span>
+        {onToggleAutoOpenAlerts ? (
+          <button
+            type="button"
+            onClick={onToggleAutoOpenAlerts}
+            aria-pressed={autoOpenAlerts}
+            title={
+              en
+                ? "Open a market's chart as soon as it jumps"
+                : "마켓이 크게 움직이면 그래프 창을 바로 연다"
+            }
+            className="shrink-0 border px-1.5 py-0.5 font-mono text-micro"
+            style={
+              autoOpenAlerts
+                ? { borderColor: PM_INK, background: PM_INK, color: PM_PAPER }
+                : { borderColor: PM_RULE, color: PM_MUTED }
+            }
+            data-polymarket-auto-open
+          >
+            {en ? "Auto-open" : "창 바로 열기"}
+          </button>
+        ) : null}
         <span className="shrink-0 font-mono text-micro" style={{ color: PM_FAINT }}>
           {liveStatus === "live"
             ? en
@@ -511,10 +505,10 @@ export function PolymarketPanel({
               onSelectPin={(t) => {
                 setSelectedPin(t);
                 // 핀을 고를 때만 아주 짧은 틱 — 음소거면 조용히 넘어간다
-                if (t != null && !soundMuted) emitPinTickSound();
+                if (t != null && spikeSoundOn) emitPinTickSound();
               }}
-              soundMuted={soundMuted}
-              onToggleSound={() => setSoundMuted((v) => !v)}
+              soundMuted={!spikeSoundOn}
+              onToggleSound={onToggleSpikeSound ?? (() => undefined)}
               onClose={closeFocus}
               onGoToLocation={onGoToLocation}
             />,
@@ -528,20 +522,6 @@ export function PolymarketPanel({
           ? "Market prices from Polymarket, not a call to trade. No orders can be placed here."
           : "확률은 Polymarket 참여자들이 매긴 가격입니다. 매매를 권하지 않고, 주문도 넣을 수 없습니다."}
       </p>
-
-      {spike ? (
-        <PolymarketSpikeBanner
-          lang={lang}
-          spike={spike.event}
-          question={spike.market.question}
-          onOpen={() => {
-            setSelectedId(spike.market.id);
-            setFocusOpen(true);
-            setSpike(null);
-          }}
-          onClose={() => setSpike(null)}
-        />
-      ) : null}
     </section>
   );
 }
