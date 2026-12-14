@@ -95,9 +95,10 @@ export function tickChimeNote(direction: TickDirection): { freq: number; duratio
 export function tickDirectionBetween(prevPct: number | null, nextPct: number | null): TickDirection | null {
   if (prevPct == null || nextPct == null) return null;
   if (!Number.isFinite(prevPct) || !Number.isFinite(nextPct)) return null;
-  const delta = nextPct - prevPct;
-  // 0.1은 2진수로 딱 떨어지지 않는다. 경계값이 부동소수 오차로 빠지지 않게 살짝 봐준다
-  if (Math.abs(delta) < TICK_MIN_DELTA_PP - 1e-9) return null;
+  // 0.1%p 차이는 2진수로 딱 떨어지지 않는다(0.501 × 100 - 50 = 0.09999…). 네 자리에서
+  // 반올림해 화면에 적히는 %p와 같은 기준으로 본다 — 0.1%p가 0.0999…로 빠지지 않게
+  const delta = Math.round((nextPct - prevPct) * 10_000) / 10_000;
+  if (Math.abs(delta) < TICK_MIN_DELTA_PP) return null;
   return delta > 0 ? "up" : "down";
 }
 

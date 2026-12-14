@@ -154,6 +154,12 @@ describe("tickDirectionBetween", () => {
     expect(tickDirectionBetween(prev, next)).toBe("up");
   });
 
+  it("호가 한 칸(0.1%p)이 0.0999…로 깎여도 울린다", () => {
+    // 0.501 × 100 - 50 = 0.09999999999999994
+    expect(tickDirectionBetween(0.5 * 100, 0.501 * 100)).toBe("up");
+    expect(tickDirectionBetween(0.5 * 100, 0.499 * 100)).toBe("down");
+  });
+
   it("값이 없거나 숫자가 아니면 울리지 않는다", () => {
     expect(tickDirectionBetween(null, 51)).toBeNull();
     expect(tickDirectionBetween(51, null)).toBeNull();
