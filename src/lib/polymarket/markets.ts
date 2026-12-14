@@ -161,6 +161,57 @@ export function eventUrl(event: GammaEvent): string {
   return slug ? `https://polymarket.com/event/${slug}` : "https://polymarket.com/markets";
 }
 
+/** 화면에 사건·마켓 주소를 만들 때 쓰는 마켓 slug */
+export function marketUrl(slug: string | null | undefined): string | null {
+  const clean = slug?.trim();
+  return clean ? `https://polymarket.com/market/${clean}` : null;
+}
+
+export type GammaMarketLookup = {
+  id: string;
+  question: string | null;
+  /** Yes 마지막 가격(0~1). 가격 칸이 없으면 null */
+  probability: number | null;
+  endDate: string | null;
+  conditionId: string | null;
+};
+
+const GAMMA_MARKET_URL = "https://gamma-api.polymarket.com/markets";
+const GAMMA_UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+
+/**
+ * Gamma에서 마켓 하나를 다시 읽는다 — 화면이 `p`(확률)를 빠뜨리고 근거를 청해도
+ * 결론에 «0%»를 적지 않도록 서버가 직접 확인하는 길이다. 실패하면 null.
+ */
+export async function fetchGammaMarketById(
+  id: string,
+  options: { timeoutMs?: number } = {},
+): Promise<GammaMarketLookup | null> {
+  const trimmed = id.trim();
+  if (!/^\d{1,20}$/.test(trimmed)) return null;
+  try {
+    const res = await fetch(`${GAMMA_MARKET_URL}/${trimmed}`, {
+      headers: { "User-Agent": GAMMA_UA, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(options.timeoutMs ?? 6_000),
+    });
+    if (!res.ok) return null;
+    const json: unknown = await res.json().catch(() => null);
+    const row = Array.isArray(json) ? json[0] : json;
+    if (!row || typeof row !== "object") return null;
+    const market = row as GammaMarket;
+    return {
+      id: String(market.id ?? trimmed),
+      question: market.question?.trim() || null,
+      probability: yesPriceOf(market),
+      endDate: marketEndDate(market),
+      conditionId: /^0x[0-9a-fA-F]{64}$/.test(market.conditionId ?? "") ? market.conditionId! : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function cleanText(raw: string | undefined, limit: number): string | null {
   if (!raw) return null;
   const text = raw

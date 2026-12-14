@@ -4,6 +4,7 @@ import {
   hasVariant,
   isEvidenceMatch,
   matchKeywordIds,
+  matchMarketFallback,
   matchesCountry,
   resolveMarketKeywords,
 } from "@/lib/polymarket/keywords";
@@ -102,5 +103,36 @@ describe("matchKeywordIds", () => {
     expect(ids).toContain("red-sea");
     expect(ids).toContain("attack");
     expect(ids).toContain("strike");
+  });
+});
+
+describe("matchMarketFallback", () => {
+  const market = resolveMarketKeywords(["Will the Iranian regime fall by June 30, 2027?"]);
+  const signalMarket = {
+    ids: market.ids,
+    subjectIds: market.subjectIds,
+    entityIds: market.questionSubjectIds,
+    topic: market.topic,
+  };
+
+  it("질문의 행위어가 아니어도 주체와 사안어가 있으면 넓혀 센다", () => {
+    const result = matchMarketFallback("이란 핵시설 공격 이후 대피령", signalMarket);
+    expect(result.ok).toBe(true);
+    expect(result.entity).toBe("subject");
+  });
+
+  it("주체가 없으면 넓혀도 붙이지 않는다", () => {
+    expect(matchMarketFallback("이스라엘, 가자 공습 이어져", signalMarket).ok).toBe(false);
+  });
+
+  it("주체만 있고 사안어가 없으면 붙이지 않는다", () => {
+    expect(matchMarketFallback("이란 축구 대표팀이 결승에 올랐습니다", signalMarket).ok).toBe(false);
+  });
+
+  it("곁지명만 걸린 기사는 같은 해협·항로 얘기인지 한 번 더 본다", () => {
+    const hormuz = resolveMarketKeywords(["Strait of Hormuz closed by December 31?"]);
+    const base = { ids: hormuz.ids, subjectIds: hormuz.subjectIds, entityIds: hormuz.questionSubjectIds, topic: hormuz.topic };
+    expect(matchMarketFallback("호르무즈 해협 통항 중단", base).ok).toBe(true);
+    expect(matchMarketFallback("이란 핵 프로그램 관련 성명", base).ok).toBe(false);
   });
 });

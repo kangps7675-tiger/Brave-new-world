@@ -491,6 +491,63 @@ export function matchMarketSignal(
   return { ok, matched, entity, issue };
 }
 
+/**
+ * 느슨한 두 번째 기준 — 질문의 행위어가 좁을 때만 쓴다.
+ *
+ * «Will the Iranian regime fall by June 30, 2027?»처럼 행위어가 `regime-fall` 하나뿐인
+ * 마켓은, 같은 무대에서 이란이 나오는 기사·공식문서가 수백 건이어도 정확히 «정권 붕괴»를
+ * 말한 것만 세므로 0건이 된다. 그럴 때 보도·문서 축을 통째로 비우는 대신, 주체와 무대가
+ * 분명한 자료까지 한 단계 넓혀 센다. 넓힌 사실은 화면과 결론에 그대로 적는다.
+ *
+ *   주체(또는 곁지명) 가 걸리고
+ *   그 무대의 사안어(격화·외교 행위어, 주제 단서)가 걸려야 참
+ *
+ * 곁지명만 걸렸을 때는 같은 해협·항로 얘기인지 한 번 더 본다 — 엄격 매칭과 같은 규칙이다.
+ */
+export function matchMarketFallback(
+  text: string,
+  market: {
+    ids: readonly string[];
+    subjectIds: readonly string[];
+    entityIds?: readonly string[];
+    topic?: PolymarketTopic;
+  },
+): { ok: boolean; matched: string[]; entity: "subject" | "region" | null } {
+  const lower = text.toLowerCase();
+  const hit = new Set(matchKeywordIds(lower));
+  const matched = market.ids.filter((id) => hit.has(id));
+  const entityIds = market.entityIds && market.entityIds.length > 0 ? market.entityIds : market.subjectIds;
+
+  const subjectHit = entityIds.some((id) => hit.has(id));
+  const regionIds = new Set<string>();
+  for (const id of entityIds) {
+    for (const region of SUBJECT_REGIONS[id] ?? []) regionIds.add(region);
+  }
+  const regionHit = [...regionIds].some((id) => hit.has(id));
+  const entity: "subject" | "region" | null = subjectHit ? "subject" : regionHit ? "region" : null;
+  if (!entity) return { ok: false, matched, entity };
+  if (entity === "region" && !cueHit(lower, CHOKEPOINT_CUES)) return { ok: false, matched, entity };
+
+  // 중립 행위어(선거·대통령 같은 말)만으로는 붙이지 않는다 — 사안이 아니라 배경일 수 있다
+  const actionHit = [...hit].some((id) => {
+    const action = ACTIONS_BY_ID.get(id);
+    return action != null && action.tone !== "neutral";
+  });
+  // 행위어가 사전에 없어도 사안어(핵·제재·공습…)가 있으면 같은 사안으로 본다
+  const issueCueHit = Object.values(ISSUE_CUES).some((cues) => cueHit(lower, cues));
+  const topic = market.topic ?? "other";
+  const topicCue =
+    topic === "maritime"
+      ? cueScore(lower, MARITIME_CUES) > 0
+      : topic === "conflict"
+        ? cueHit(lower, ESCALATION_ISSUE)
+        : topic === "leadership"
+          ? cueScore(lower, LEADERSHIP_CUES) > 0
+          : false;
+
+  return { ok: actionHit || issueCueHit || topicCue, matched, entity };
+}
+
 /** 무대 id를 theater_signal_daily에서 쓰는 id 목록으로 넓힌다. */
 export function signalTheaterIds(theater: NewsTheater | null): string[] {
   if (!theater) return [];

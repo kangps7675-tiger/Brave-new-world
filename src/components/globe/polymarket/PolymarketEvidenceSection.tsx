@@ -116,6 +116,9 @@ export function PolymarketEvidenceSection({
             value={official.daysToClose == null ? "—" : official.daysToClose === 0 ? (en ? "today" : "오늘") : `D-${official.daysToClose}`}
           />
           <Row label={en ? `Documents · ${official.docWindowDays}d` : `공식 문서 · ${official.docWindowDays}일`} value={`${official.docCount}${en ? "" : "건"}`} />
+          {official.match === "fallback" ? (
+            <p className="text-[#A9631B]">{en ? "Subject-only match — the exact action wording did not appear." : "주체만 맞춘 문서입니다. 질문의 행위어는 들어 있지 않습니다."}</p>
+          ) : null}
           {official.upcoming.map((row) => (
             <Row key={`${row.start}-${row.labelEn}`} label={en ? row.labelEn : row.labelKo} value={en ? `in ${row.daysAway}d` : `${row.daysAway}일 뒤`} />
           ))}
@@ -164,6 +167,9 @@ export function PolymarketEvidenceSection({
           <Row label={en ? "Diplomacy" : "협상·외교"} value={`${press.diplomacy}${en ? "" : "건"}`} />
           <Row label={en ? "Escalation" : "격화"} value={`${press.escalation}${en ? "" : "건"}`} />
           <Row label={en ? "Matched items" : "맞은 기사"} value={`${press.total}${en ? "" : "건"}`} />
+          {press.match === "fallback" ? (
+            <p className="text-[#A9631B]">{en ? "Subject-only match — same theater and subject, not the exact action wording." : "같은 무대·주체까지 넓혀 센 기사입니다. 질문의 행위어와는 겹치지 않습니다."}</p>
+          ) : null}
           {press.samples.map((item) => (
             <a
               key={item.url}

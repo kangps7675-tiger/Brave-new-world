@@ -29,6 +29,10 @@ export const BOOK_BAND = 0.02;
 export const BOOK_LEVELS = 60;
 /** 화면에 그릴 칸 수 */
 export const BOOK_SHOW_LEVELS = 7;
+/** 한 칸 잔량을 달러로 본 값이 이만큼이면 «벽»으로 부른다 */
+export const WALL_USD = 10_000;
+/** 여러 칸이 최우선가에서 이만큼 안에 있으면 한 묶음으로 본다 (1¢) */
+export const SWEEP_BAND = 0.01;
 
 function toNumber(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
@@ -93,6 +97,113 @@ export function normalizeOrderBook(
       band,
     },
     asOf,
+  };
+}
+
+export type DepthLevel = BookLevel & {
+  /** 최우선가에서 이 칸까지 쌓인 잔량 */
+  cumulative: number;
+  /** 최우선가에서 이 칸까지 쌓인 금액 (달러) */
+  cumulativeUsd: number;
+  /** 이 칸 하나의 달러 (가격 × 잔량) */
+  usd: number;
+  /** 이 칸 하나가 $10k 이상 — 벽 */
+  wall: boolean;
+  /** 이 칸에서 누적 잔량이 처음 $10k를 넘는다 — 묶음(스윕) 경계 */
+  sweep: boolean;
+};
+
+export type DepthCross = { price: number; cumulativeUsd: number };
+
+export type BookDepthMetrics = {
+  /** 스프레드(¢) = 매도 - 매수 */
+  spreadCents: number | null;
+  /** 중간값 대비 스프레드 % */
+  spreadPct: number | null;
+  /** 사려는 쪽 잔량 비중 0~100. 한쪽이 비면 null */
+  bidSharePct: number | null;
+  askSharePct: number | null;
+  band: number;
+  /** $10k 이상 벽의 개수와 합계 */
+  walls: { bid: number; ask: number; bidUsd: number; askUsd: number };
+  biggestWall: { side: "bid" | "ask"; price: number; usd: number } | null;
+  /** 누적 잔량이 $10k를 처음 넘는 지점 — 벽이 없어도 그만큼은 받아 낸다 */
+  sweep: { bid: DepthCross | null; ask: DepthCross | null };
+};
+
+function roundUsd(value: number): number {
+  return Math.round(value);
+}
+
+/**
+ * 호가 칸을 최우선가에서 먼 순서로 늘어놓고 누적 잔량·달러·벽·스윕 경계를 붙인다.
+ * 화면은 이 배열만 보고 막대를 그린다 — 계산을 화면에 두지 않는다.
+ */
+export function annotateDepth(levels: readonly BookLevel[], side: "bid" | "ask"): DepthLevel[] {
+  const sorted = levels
+    .slice()
+    .sort((a, b) => (side === "bid" ? b.price - a.price : a.price - b.price));
+  let cumulative = 0;
+  let cumulativeUsd = 0;
+  let crossed = false;
+  return sorted.map((level) => {
+    const usd = roundUsd(level.price * level.size);
+    cumulative += level.size;
+    cumulativeUsd += level.price * level.size;
+    const wall = level.price * level.size >= WALL_USD;
+    // 벽이 아니어도 여러 칸을 합치면 $10k가 넘는 지점이 있다 — 그 칸을 경계로 표시한다
+    const reached = cumulativeUsd >= WALL_USD;
+    const sweep = !wall && !crossed && reached;
+    if (reached) crossed = true;
+    return { ...level, cumulative, cumulativeUsd: roundUsd(cumulativeUsd), usd, wall, sweep };
+  });
+}
+
+/** 호가창 하나의 스프레드·쏠림·벽·스윕 지점 */
+export function bookMetrics(book: OrderBook, levels: number = BOOK_LEVELS): BookDepthMetrics {
+  const bidRows = annotateDepth(book.bids.slice(0, levels), "bid");
+  const askRows = annotateDepth(book.asks.slice(0, levels), "ask");
+
+  const spreadCents = book.spread == null ? null : Math.round(book.spread * 1000) / 10;
+  const spreadPct =
+    book.spread == null || book.mid == null || book.mid <= 0
+      ? null
+      : Math.round((book.spread / book.mid) * 1000) / 10;
+
+  const bidUsd = book.depth.bidUsd;
+  const askUsd = book.depth.askUsd;
+  const total = bidUsd + askUsd;
+  const bidSharePct = total > 0 ? Math.round((bidUsd / total) * 1000) / 10 : null;
+
+  let biggestWall: BookDepthMetrics["biggestWall"] = null;
+  const wallTotals = { bid: 0, ask: 0, bidUsd: 0, askUsd: 0 };
+  for (const [side, rows] of [
+    ["bid", bidRows] as const,
+    ["ask", askRows] as const,
+  ]) {
+    for (const row of rows) {
+      if (!row.wall) continue;
+      wallTotals[side] += 1;
+      wallTotals[side === "bid" ? "bidUsd" : "askUsd"] += row.usd;
+      if (!biggestWall || row.usd > biggestWall.usd) biggestWall = { side, price: row.price, usd: row.usd };
+    }
+  }
+
+  const crossOf = (rows: DepthLevel[]): DepthCross | null => {
+    const row = rows.find((r) => r.sweep);
+    if (!row) return null;
+    return { price: row.price, cumulativeUsd: row.cumulativeUsd };
+  };
+
+  return {
+    spreadCents,
+    spreadPct,
+    bidSharePct,
+    askSharePct: bidSharePct == null ? null : Math.round((100 - bidSharePct) * 10) / 10,
+    band: book.depth.band,
+    walls: { bid: wallTotals.bid, ask: wallTotals.ask, bidUsd: wallTotals.bidUsd, askUsd: wallTotals.askUsd },
+    biggestWall,
+    sweep: { bid: crossOf(bidRows), ask: crossOf(askRows) },
   };
 }
 

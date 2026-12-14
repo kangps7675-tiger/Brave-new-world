@@ -106,8 +106,12 @@ export function buildSignalCards(
       });
     }
     if (press.status !== "none") {
-      const lead =
-        press.lead === "diplomacy"
+      const loose = press.match === "fallback";
+      const lead = loose
+        ? en
+          ? "same theater, subject only"
+          : "같은 무대·주체만 맞춤"
+        : press.lead === "diplomacy"
           ? en
             ? "diplomacy leads"
             : "협상·외교 쪽이 많음"
@@ -127,9 +131,13 @@ export function buildSignalCards(
         label: en ? "Press flow · 48h" : "보도 흐름 · 48시간",
         keyword: lead,
         facts: [
-          en
-            ? `${press.diplomacy} diplomacy items · ${press.escalation} escalation items`
-            : `협상·외교 ${press.diplomacy}건 · 격화 ${press.escalation}건`,
+          loose
+            ? en
+              ? `${press.total} items in this theater mention the subject; the exact action wording did not appear`
+              : `최근 48시간 같은 무대에서 주체를 다룬 기사 ${press.total}건(행위어는 겹치지 않음)`
+            : en
+              ? `${press.diplomacy} diplomacy items · ${press.escalation} escalation items`
+              : `협상·외교 ${press.diplomacy}건 · 격화 ${press.escalation}건`,
           ...(press.samples[0] ? [`${timeLabel(press.samples[0].at)} ${press.samples[0].source}`] : []),
         ],
       });
@@ -143,13 +151,21 @@ export function buildSignalCards(
           ? en
             ? `${next.labelEn} in ${next.daysAway}d`
             : `${next.labelKo} ${next.daysAway}일 뒤`
-          : en
-            ? `${official.docCount} documents in ${official.docWindowDays}d`
-            : `문서 ${official.docCount}건 (${official.docWindowDays}일)`,
+          : official.match === "fallback"
+            ? en
+              ? `${official.docCount} subject-only documents`
+              : `주체만 맞춘 문서 ${official.docCount}건`
+            : en
+              ? `${official.docCount} documents in ${official.docWindowDays}d`
+              : `문서 ${official.docCount}건 (${official.docWindowDays}일)`,
         facts: [
-          en
-            ? `${official.docCount} official documents matched in the last ${official.docWindowDays} days`
-            : `최근 ${official.docWindowDays}일 관련 공식 문서 ${official.docCount}건`,
+          official.match === "fallback"
+            ? en
+              ? `${official.docCount} documents in the last ${official.docWindowDays} days mention the subject; the exact action wording did not appear`
+              : `최근 ${official.docWindowDays}일 같은 주체를 다룬 공식 문서 ${official.docCount}건(행위어는 겹치지 않음)`
+            : en
+              ? `${official.docCount} official documents matched in the last ${official.docWindowDays} days`
+              : `최근 ${official.docWindowDays}일 관련 공식 문서 ${official.docCount}건`,
           ...(official.docs[0] ? [`${official.docs[0].publishedAt.slice(5)} ${official.docs[0].titleKo ?? official.docs[0].title}`] : []),
         ],
       });
@@ -280,6 +296,8 @@ export function PolymarketFocusModal({
     if (line1) q.set("l1", line1);
     const line2 = timeline.rows[1] ? `${timeline.rows[0]?.kind === "signal" ? (en ? "signal " : "선행 ") : ""}${timeLabel(timeline.rows[1].at)} · ${timeline.rows[1].label}` : whaleLine;
     if (line2) q.set("l2", line2);
+    // 큰손 체결은 근거 줄과 따로 한 줄 더 — 타임라인이 있어도 빠지지 않게
+    if (whaleLine) q.set("w", whaleLine);
     q.set("lang", en ? "en" : "ko");
     const name = `conflict-view-polymarket-${market.id || "market"}.png`;
     try {

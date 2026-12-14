@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { LeadTimeline } from "@/lib/polymarket/leadTimeline";
 import type { PolymarketGap, PolymarketWhalesPayload } from "@/lib/polymarket/types";
 import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
+import { PolymarketWalletInspector } from "@/components/globe/polymarket/PolymarketWalletInspector";
 import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 
 /** 종이 위 작은 대문자 라벨 */
@@ -154,6 +156,7 @@ export function PolymarketWhales({
   posts?: Array<{ channel: string; text: string; at: string; url: string | null }>;
 }) {
   const en = lang === "en";
+  const [openWallet, setOpenWallet] = useState<{ address: string; alias: string | null } | null>(null);
   return (
     <div className="border px-2.5 py-2" style={{ borderColor: PM_RULE }} data-polymarket-whales>
       <div className="flex flex-wrap items-baseline justify-between gap-1">
@@ -204,7 +207,22 @@ export function PolymarketWhales({
                     {en ? `${trade.shares.toLocaleString("en-US", { maximumFractionDigits: 2 })} sh @ $${trade.price.toFixed(3)}` : `${trade.shares.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}주 @ $${trade.price.toFixed(3)}`}
                   </span>
                   <span className="ml-auto flex items-center gap-1 font-mono text-micro" style={{ color: PM_MUTED }}>
-                    {trade.alias ?? `${trade.wallet.slice(0, 6)}…${trade.wallet.slice(-4)}`}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenWallet((current) =>
+                          current?.address.toLowerCase() === trade.wallet.toLowerCase()
+                            ? null
+                            : { address: trade.wallet, alias: trade.alias },
+                        )
+                      }
+                      aria-expanded={openWallet?.address.toLowerCase() === trade.wallet.toLowerCase()}
+                      className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                      style={{ color: PM_BODY }}
+                      title={en ? "Read this wallet's positions" : "이 지갑의 포지션 보기"}
+                    >
+                      {trade.alias ?? `${trade.wallet.slice(0, 6)}…${trade.wallet.slice(-4)}`}
+                    </button>
                     {trade.walletFlag ? (
                       <span
                         className="border px-1"
@@ -229,8 +247,8 @@ export function PolymarketWhales({
           </ul>
           <p className="mt-1 font-mono text-micro leading-snug" style={{ color: PM_FAINT }}>
             {en
-              ? `${data.trades.length} trades · ${money(data.totalUsd, en)} total · Yes ${money(data.yesUsd, en)} / No ${money(data.noUsd, en)}. Amount = shares × price.`
-              : `${data.trades.length}건 · 합계 ${money(data.totalUsd, en)} · Yes ${money(data.yesUsd, en)} / No ${money(data.noUsd, en)}. 금액은 주식 수 × 체결가입니다.`}
+              ? `${data.trades.length} trades · ${money(data.totalUsd, en)} total · Yes ${money(data.yesUsd, en)} / No ${money(data.noUsd, en)}. Amount = shares × price. Pick a wallet to see its positions.`
+              : `${data.trades.length}건 · 합계 ${money(data.totalUsd, en)} · Yes ${money(data.yesUsd, en)} / No ${money(data.noUsd, en)}. 금액은 주식 수 × 체결가입니다. 지갑을 누르면 포지션이 열립니다.`}
           </p>
         </>
       )}
@@ -257,6 +275,14 @@ export function PolymarketWhales({
       <p className="mt-1 font-mono text-micro" style={{ color: PM_FAINT }}>
         {en ? "Read from Polymarket's public data API. Buy No is not the same order as Sell Yes." : "Polymarket 공개 데이터 API에서 읽었습니다. No 매수와 Yes 매도는 다른 주문이라 그대로 적습니다."}
       </p>
+      {openWallet ? (
+        <PolymarketWalletInspector
+          lang={lang}
+          address={openWallet.address}
+          alias={openWallet.alias}
+          onClose={() => setOpenWallet(null)}
+        />
+      ) : null}
     </div>
   );
 }
