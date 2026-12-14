@@ -494,8 +494,12 @@ export function editionLabel(edition: BriefEdition, lang: EmailLang): string {
 }
 
 /** 언어 고르는 칸의 이름 — `日本語 · 日本語 브리핑`처럼 원어 + 무엇을 받는지 */
-export function langOptionLabel(lang: EmailLang): string {
-  if (lang === "ko") return "한국어 · KR 브리핑";
+/**
+ * 언어 선택 칸의 이름 — 언어 이름은 그 언어 그대로 쓰고, 뒤에 붙는 판 설명만 화면 언어를 따른다.
+ * 영어 화면에 `한국어 · KR 브리핑`이 그대로 서면 그 한 줄만 한글로 남는다(2026-12-15 확인).
+ */
+export function langOptionLabel(lang: EmailLang, uiLang: "ko" | "en" = "ko"): string {
+  if (lang === "ko") return uiLang === "en" ? "한국어 · KR briefing" : "한국어 · KR 브리핑";
   if (lang === "en") return "English · Global briefing";
   return `${LANG_NATIVE[lang]} · Global briefing`;
 }

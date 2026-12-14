@@ -148,7 +148,7 @@ export function LandingSignup() {
           >
             {EMAIL_LANGS.map((code) => (
               <option key={code} value={code}>
-                {langOptionLabel(code)}
+                {langOptionLabel(code, lang)}
               </option>
             ))}
           </select>
