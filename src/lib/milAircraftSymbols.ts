@@ -75,8 +75,8 @@ export function aircraftSymbolIconId(
   role: MilAircraftRole,
   palette: AircraftPalette,
 ): string {
-  // ink5 — 군용기 FR24 플랫(붉은 글로우 제거·공통 #161616 윤곽) 전환 시 캐시 버스팅
-  return `aircraft-${palette}-${role}-ink5`;
+  // ink6 — 군용기 실루엣을 실제 기체 도면 비율로 재설계(쌍수직미익·로토돔·로터 블레이드 plates)
+  return `aircraft-${palette}-${role}-ink6`;
 }
 
 /** 침로 없음 — 실루엣을 살짝 눕혀 "방향 미상"을 표현 (기존 DOM 마커와 동일 규칙) */
@@ -121,7 +121,8 @@ export async function ensureAircraftSymbolImages(map: MapLike): Promise<void> {
       const svg = milAircraftIconSvg(
         role,
         { width: size.width * 2, height: size.height * 2 },
-        { palette },
+        // 2배로 굽지만 윤곽 두께는 화면에 놓일 1배 크기 기준으로 맞춘다
+        { palette, cssSize: size.width },
       );
       jobs.push(
         loadSvgImage(svg, size).then((img) => {
