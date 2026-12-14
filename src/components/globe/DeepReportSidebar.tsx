@@ -20,6 +20,7 @@
 import { UkraineEventMaps } from "@/components/deepReport/UkraineEventMaps";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
+import { UserIndexSurface } from "@/components/index/UserIndexSurface";
 import { IssueArchive, IssueHead, IssueSince, IssueStatus, lineupIssues, useIssueLineup, useIssueReport } from "@/components/globe/IssueDossier";
 import { issueBriefInput } from "@/lib/issues/brief";
 import { FIXED_ISSUES, issueById } from "@/lib/issues/registry";
@@ -405,6 +406,19 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
       </div>
 
       <div ref={scroller} className="cv-print-body min-h-0 flex-1 overflow-y-auto px-5 pb-20 pt-4">
+        {/* 보고서 본문도 형광펜 판 — 사건 파일과 같은 색인함에 쌓인다 */}
+        <UserIndexSurface
+          doc={{
+            docId: `deep-report:${issueId ?? (initialAnchor ? `${initialAnchor.kind}:${initialAnchor.id}` : "latest")}`,
+            docKind: "report",
+            docTitle: title,
+            sourceLabel: en ? "Deep report" : "심층 보고",
+            sourceUrl: null,
+            coord: null,
+          }}
+          className="min-w-0"
+          ariaLabel={en ? "Deep report body" : "심층 보고 본문"}
+        >
         {issueId && !issueReport ? (
           <>
             {issue ? (
@@ -628,6 +642,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
             </p>
           </>
         )}
+        </UserIndexSurface>
       </div>
     </aside>
   );

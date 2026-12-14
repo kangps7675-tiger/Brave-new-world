@@ -45,6 +45,7 @@ import { mediaFromPhotos, mediaFromVideo, type MediaSlot } from "@/lib/dossier/m
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
+import { UserIndexScrapButton, UserIndexSurface } from "@/components/index/UserIndexSurface";
 import { EventShareBar } from "@/components/globe/EventShareBar";
 import { CaseComments } from "@/components/CaseComments";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
@@ -747,6 +748,21 @@ export function ParchmentDossier({
           ? "Event file"
           : "사건 파일";
   const shownPhoto = ownPhotos[Math.min(photoIdx, Math.max(0, ownPhotos.length - 1))];
+  /**
+   * 이 문서를 색인함에 어떤 이름으로 남길지 — 형광펜·스크랩·패널 항목이 모두 이 값을 쓴다.
+   * 본문 두 곳(머리말 담기 단추·본문 판)이 같은 값을 보도록 여기서 한 번만 만든다.
+   */
+  const indexDoc = {
+    docId: item.id,
+    docKind: (place === "flash" ? "flash" : place === "ship" ? "other" : "event") as "flash" | "event" | "other",
+    docTitle: tr(item.title),
+    sourceLabel: stackSourceName(item),
+    sourceUrl: item.url ?? item.liveua?.sourceUrl ?? null,
+    coord:
+      Number.isFinite(item.lat) && Number.isFinite(item.lng)
+        ? { lat: item.lat, lng: item.lng }
+        : null,
+  };
   const verdictStatus: DossierStatus =
     verdict.info.verdict === "confirmed" ? "confirmed" : verdict.info.verdict === "likely" || verdict.info.verdict === "solo" ? "likely" : "nodata";
   const placeLine = item.place && !/^[a-z-]+$/.test(item.place) ? item.place : "";
@@ -813,9 +829,13 @@ export function ParchmentDossier({
           </span>
         </div>
 
-        <p className="mt-3 font-mono text-micro uppercase leading-snug tracking-[0.17em]" style={{ color: FAINT }}>
-          {[catLabel, placeLine, dayStamp(item.at)].filter(Boolean).join(" · ")}
-        </p>
+        <div className="mt-3 flex items-baseline justify-between gap-2">
+          <p className="font-mono text-micro uppercase leading-snug tracking-[0.17em]" style={{ color: FAINT }}>
+            {[catLabel, placeLine, dayStamp(item.at)].filter(Boolean).join(" · ")}
+          </p>
+          {/* 이 문서를 통째로 색인함에 담는다 — 본문에서 그은 형광펜과 같은 곳에 모인다 */}
+          <UserIndexScrapButton lang={en ? "en" : "ko"} doc={indexDoc} summary={item.detail || item.title} />
+        </div>
         <h2
           className={`mt-1.5 font-parchment font-normal leading-[1.16] tracking-[-0.012em] ${
             wide ? "text-[25px] sm:text-[32px]" : "text-[22px]"
@@ -881,7 +901,12 @@ export function ParchmentDossier({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible">
+      {/* 본문 전체가 형광펜 판이다 — 스크롤 상자에 ref를 걸어 그 안 문단만 칠한다 */}
+      <UserIndexSurface
+        doc={indexDoc}
+        className="min-h-0 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible"
+        ariaLabel={en ? "Case file body" : "사건 파일 본문"}
+      >
         <div className={`pb-4 ${wide ? "px-4 pt-1 sm:px-8" : "px-4 pt-1"}`}>
           <div
             className={
@@ -1345,7 +1370,7 @@ export function ParchmentDossier({
             </aside>
           </div>
         </div>
-      </div>
+      </UserIndexSurface>
 
       <footer className={`shrink-0 border-t py-2 ${wide ? "px-4 sm:px-8" : "px-4"}`} style={{ borderColor: RULE }}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

@@ -1,0 +1,107 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { zc } from "@/lib/uiStack";
+
+export type LeftDockItem = {
+  id: string;
+  label: string;
+  hint: string;
+  glyph: string;
+  active?: boolean;
+  onPress?: () => void;
+  href?: string;
+  /** 예측 시장처럼 자체 팝오버를 가진 칸은 그 컴포넌트를 그대로 꽂는다 */
+  node?: ReactNode;
+};
+
+/**
+ * 왼쪽 세로 슬림 독 — 지구본 왼쪽 가장자리에 붙은 아이콘 기둥.
+ *
+ * 전에는 이것들이 모두 상단 바에 글자 단추로 늘어서 있었다(레이어·항로 위험도·심층 보고·
+ * 조직도·예측 시장·메일). 상단은 네 줄로 두꺼워져 지구본 위 하늘을 덮었고, 정작 지구본을
+ * 보러 온 사람은 도구를 찾느라 위를 읽어야 했다(2026-12-14).
+ *
+ * 여기서는 한 줄 아이콘으로 세로로 세우고, 이름은 마우스를 올리면 옆에 뜬다. 지구본 가운데는
+ * 건드리지 않는다(폭 2.6rem). 각 칸의 id는 상단 바에 있을 때 쓰던 것을 그대로 둔다 —
+ * e2e·검증 스크립트가 `#layer-panel-toggle` 같은 이름으로 이 단추를 찾는다.
+ */
+export function LeftIconDock({
+  en,
+  items,
+  hidden = false,
+}: {
+  en: boolean;
+  items: LeftDockItem[];
+  hidden?: boolean;
+}) {
+  if (hidden || items.length === 0) return null;
+  return (
+    <nav
+      className={`cv-desktop-only pointer-events-auto fixed left-1.5 top-1/2 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-2xl border border-sky-200/15 bg-[#08131f]/55 p-1 shadow-xl backdrop-blur-xl ${zc("nav")}`}
+      aria-label={en ? "Main tools" : "주요 도구"}
+      data-left-icon-dock
+    >
+      {items.map((item) => {
+        const body = (
+          <>
+            <span aria-hidden className="text-base leading-none">
+              {item.glyph}
+            </span>
+            <span className="mt-0.5 text-center text-micro leading-[1.05] opacity-80">{item.label}</span>
+          </>
+        );
+        const base = `group relative flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition ${
+          item.active
+            ? "border-sky-200/55 bg-sky-400/20 text-sky-50"
+            : "border-transparent text-sky-50/80 hover:border-sky-200/30 hover:bg-sky-400/12 hover:text-sky-50"
+        }`;
+        const tooltip = (
+          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-sky-200/25 bg-[#08131f]/95 px-2 py-1 text-micro text-sky-50 shadow-lg group-hover:block group-focus-visible:block">
+            {item.hint}
+          </span>
+        );
+
+        if (item.node) {
+          return (
+            <div key={item.id} className="relative flex w-11 flex-col items-center" data-left-dock-item={item.id}>
+              {item.node}
+              {tooltip}
+            </div>
+          );
+        }
+        if (item.href) {
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              id={item.id}
+              className={base}
+              aria-label={item.hint}
+              data-left-dock-item={item.id}
+            >
+              {body}
+              {tooltip}
+            </Link>
+          );
+        }
+        return (
+          <button
+            key={item.id}
+            type="button"
+            id={item.id}
+            onClick={item.onPress}
+            className={base}
+            aria-label={item.hint}
+            aria-pressed={item.active}
+            data-left-dock-item={item.id}
+          >
+            {body}
+            {tooltip}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
