@@ -16,6 +16,7 @@ import {
   type LandingCaseCard as LandingCaseCardData,
 } from "@/lib/landingLiveCase";
 import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
+import { LANDING_FLY_ALTITUDE, landingFlyHref, type LandingFlyTarget } from "@/lib/landingFly";
 
 /**
  * 히어로 아래 한 줄 — 오늘 실제로 판정이 끝난 사건.
@@ -23,12 +24,33 @@ import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
  * 2026-12-15 랜딩 개편으로 큰 카드에서 한 줄 띠로 줄었다. 히어로 오른쪽은 짜임을 보여 주는
  * 사건 파일 예시 카드가 맡고, 실제 사건은 이 줄이 맡는다. 제목·확인 상태·매체 수는
  * `/api/news-stream`이 계산한 값을 그대로 옮기고, 아직 못 받았으면 「예시」라고 적는다.
+ *
+ * 2026-12-15 같은 날: 카드를 눌러도 카메라가 기본 자리에 서던 것을 고쳤다. 사건에 자리
+ * 좌표가 있으면(`withFlashPlace`가 제목·요약의 지명으로 붙인 값) 그 자리로 간다 —
+ * `/landing`에서는 장면 링크(`landingFlyHref`), 소개 막 위에서는 `onOpen`에 좌표를 실어
+ * 막을 걷으며 그 자리로 날아간다. 좌표가 없는 사건은 지구본 첫 화면으로만 간다.
  */
 
-export type RenderOpen = (className: string, children: ReactNode) => ReactNode;
+/** 막이 갈아 끼우는 단추 — 세 번째 인자가 그 사건의 좌표다 */
+export type RenderOpen = (
+  className: string,
+  children: ReactNode,
+  target: LandingFlyTarget | null,
+) => ReactNode;
 
-const OPEN_CLASS =
-  "inline-flex shrink-0 items-center gap-1 border border-radar/45 px-2.5 py-1 font-mono text-micro uppercase tracking-[0.12em] text-radar no-underline transition-colors hover:bg-radar/10 motion-reduce:transition-none";
+/** 줄 전체가 누르는 자리다 — 안에 또 다른 링크를 두지 않는다 */
+const ROW_CLASS =
+  "flex w-full flex-wrap items-center gap-x-3 gap-y-2 border border-line bg-white/[0.02] px-3 py-2.5 text-left no-underline transition-colors hover:border-radar/40 hover:bg-white/[0.04] motion-reduce:transition-none";
+
+const OPEN_CHIP =
+  "inline-flex shrink-0 items-center gap-1 border border-radar/45 px-2.5 py-1 font-mono text-micro uppercase tracking-[0.12em] text-radar";
+
+/** 사건 좌표 → 지구본이 받는 목표. 좌표가 없으면 null */
+function targetOf(card: LandingCaseCardData): LandingFlyTarget | null {
+  if (card.kind === "example") return null;
+  if (card.lat == null || card.lng == null) return null;
+  return { lat: card.lat, lng: card.lng, altitude: LANDING_FLY_ALTITUDE, label: card.title };
+}
 
 function LiveCaseRow({
   card,
@@ -51,22 +73,10 @@ function LiveCaseRow({
       ? copy.noIndependent
       : copy.sources(card.independentCount);
   const timeText = isExample ? null : formatCaseTime(card.at, lang);
-  const openLabel = copy.open;
-  const open = renderOpen ? (
-    renderOpen(OPEN_CLASS, <>{openLabel}</>)
-  ) : (
-    <Link href={GLOBE_ENTER_HREF} className={OPEN_CLASS}>
-      {openLabel}
-      <Icon name="arrowUpRight" className="h-3 w-3" width={2} />
-    </Link>
-  );
+  const target = targetOf(card);
 
-  return (
-    <aside
-      aria-label={copy.aria}
-      aria-busy={!loaded}
-      className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 border border-line bg-white/[0.02] px-3 py-2.5"
-    >
+  const body = (
+    <>
       <span className="font-mono text-micro uppercase tracking-[0.14em] text-radar/70">{label}</span>
       <span
         className={`border px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.12em] ${
@@ -81,7 +91,26 @@ function LiveCaseRow({
       <span className="shrink-0 font-mono text-micro text-signal/30">
         {[status, timeText].filter(Boolean).join(" · ")}
       </span>
-      {open}
+      <span className={OPEN_CHIP}>
+        {copy.open}
+        <Icon name="arrowUpRight" className="h-3 w-3" width={2} />
+      </span>
+    </>
+  );
+
+  return (
+    <aside aria-label={copy.aria} aria-busy={!loaded} className="mt-7">
+      {renderOpen ? (
+        renderOpen(ROW_CLASS, body, target)
+      ) : (
+        <Link
+          href={target ? landingFlyHref(target) : GLOBE_ENTER_HREF}
+          className={ROW_CLASS}
+          title={target ? copy.openPointHint : copy.open}
+        >
+          {body}
+        </Link>
+      )}
     </aside>
   );
 }

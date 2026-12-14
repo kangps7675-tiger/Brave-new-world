@@ -240,4 +240,10 @@ describe("판 이름", () => {
     expect(langOptionLabel("ko")).toContain("KR");
     expect(langOptionLabel("de")).toContain("Deutsch");
   });
+
+  it("영어 화면에서는 판 설명도 영어로 준다", () => {
+    // 언어 이름(한국어·Deutsch)은 그 언어 그대로 두고, 뒤에 붙는 설명만 화면 언어를 따른다
+    expect(langOptionLabel("ko", "en")).toBe("한국어 · KR briefing");
+    expect(langOptionLabel("ko", "ko")).toBe("한국어 · KR 브리핑");
+  });
 });

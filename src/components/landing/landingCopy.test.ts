@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { landingCopy } from "@/components/landing/landingCopy";
 import { BRAND_NAME } from "@/lib/brand";
 import { FLASH_VERDICTS, flashVerdictHint, flashVerdictLabel } from "@/lib/news/flashVerdict";
 import { DEEP_REPORT_CATEGORIES } from "@/lib/deepReportCategories";
+
+const HANGUL = /[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f]/;
 
 /**
  * 랜딩 문구 — 2026-12-15 Base44 시안으로 개편한 관제판 한 장.
@@ -43,14 +46,21 @@ describe("랜딩 문구", () => {
     expect(en.openGlobe).toBe("Open the globe");
   });
 
-  it("첫 화면 문장은 확인된 근거로 남긴다는 뜻을 말한다", () => {
+  it("첫 화면은 독자가 이미 겪은 일부터 짚는다 — 먼저 온 속보가 틀리는 순간", () => {
     const ko = landingCopy("ko");
     const en = landingCopy("en");
-    expect(`${ko.hero.titleLead}${ko.hero.titleAccent}${ko.hero.titleTrail}`).toContain("확인된 근거");
-    expect(`${en.hero.titleLead}${en.hero.titleAccent}${en.hero.titleTrail}`).toContain("verified");
+    const koTitle = `${ko.hero.titleLead}${ko.hero.titleAccent}${ko.hero.titleTrail}`;
+    const enTitle = `${en.hero.titleLead}${en.hero.titleAccent}${en.hero.titleTrail}`;
+    expect(koTitle).toContain("속보");
+    expect(koTitle).toContain("틀립니다");
+    expect(enTitle).toContain("first report");
+    expect(enTitle).toContain("often wrong");
+    // 문제를 짚은 다음 줄에서 무엇을 하는지 말하고, 판정 네 칸 이름을 그대로 적는다
     expect(ko.hero.body).toContain("지구본");
     expect(ko.hero.body).toContain("원문");
+    expect(ko.hero.body).toContain("자료 없음");
     expect(en.hero.body).toContain("3D globe");
+    expect(en.hero.body).toContain("no data");
   });
 
   it("학습형 표현을 쓰지 않는다", () => {
@@ -58,6 +68,40 @@ describe("랜딩 문구", () => {
     const en = collectStrings(landingCopy("en")).filter((s) => /\b(learn|learned|learning|lesson|study)\b/i.test(s));
     expect(ko).toEqual([]);
     expect(en).toEqual([]);
+  });
+
+  it("영어판 문구에는 한글이 한 글자도 없다", () => {
+    const leaked = collectStrings(landingCopy("en")).filter((s) => HANGUL.test(s));
+    expect(leaked).toEqual([]);
+  });
+
+  /**
+   * 영어 직역체로 돌아가지 않게 — 실제로 고쳤던 문장을 그대로 적어 둔다.
+   * (`자기가 반박하는`, `~라고 부르지 않습니다`, `발효 중인`, `읽힙니다`, `최종 판단은 …에게 있습니다`)
+   */
+  it("영어를 그대로 옮긴 문장이 돌아오지 않는다", () => {
+    const banned = [
+      "자기가 반박하는",
+      "라고 부르지 않습니다",
+      "발효 중인",
+      "으로 읽힙니다",
+      "판단은 이용자에게 있습니다",
+      "날짜를 받치는",
+      "확인 못 한 것은",
+    ];
+    const all = collectStrings(landingCopy("ko"));
+    for (const phrase of banned) {
+      expect(all.filter((s) => s.includes(phrase)), phrase).toEqual([]);
+    }
+  });
+
+  it("신청 폼도 영어판에 한글을 남기지 않는다", () => {
+    const src = readFileSync(new URL("./LandingSignup.tsx", import.meta.url), "utf8");
+    // pick(lang, "한국어 문구", "English copy") 두 번째 인자만 본다
+    const pairs = [...src.matchAll(/pick\(\s*lang,\s*[`"]([^`"]*)[`"],\s*[`"]([^`"]*)[`"]/g)];
+    expect(pairs.length).toBeGreaterThan(10);
+    const leaked = pairs.map((m) => m[2]!).filter((s) => HANGUL.test(s));
+    expect(leaked).toEqual([]);
   });
 
   it("상단 메뉴 다섯은 모두 이 페이지 안의 절을 가리킨다", () => {
@@ -124,9 +168,20 @@ describe("랜딩 문구", () => {
     expect(landingCopy("en").briefing.schedule.days).toHaveLength(DEEP_REPORT_CATEGORIES.length);
   });
 
-  it("길목 칩은 여덟 곳이다", () => {
-    expect(landingCopy("ko").maritime.chips).toHaveLength(8);
-    expect(landingCopy("en").maritime.chips).toHaveLength(8);
+  it("길목 칩은 여덟 곳이고, 모두 지구본 좌표를 갖고 있다", () => {
+    for (const lang of ["ko", "en"] as const) {
+      const chips = landingCopy(lang).maritime.chips;
+      expect(chips).toHaveLength(8);
+      for (const chip of chips) {
+        expect(chip.label.trim().length).toBeGreaterThan(0);
+        expect(Number.isFinite(chip.lat)).toBe(true);
+        expect(Number.isFinite(chip.lng)).toBe(true);
+        expect(chip.href.startsWith("/?")).toBe(true);
+      }
+    }
+    expect(landingCopy("ko").maritime.chips.map((c) => c.slug)).toEqual(
+      landingCopy("en").maritime.chips.map((c) => c.slug),
+    );
   });
 
   it("제공 범위는 네 묶음이고, 한·영 문항 수가 같다", () => {
@@ -139,6 +194,15 @@ describe("랜딩 문구", () => {
     }
     const counts = (lang: "ko" | "en") => landingCopy(lang).delivers.modules.map((m) => m.items.length);
     expect(counts("ko")).toEqual(counts("en"));
+  });
+
+  it("제공 범위는 첫 화면 제목이 말한 스물일곱 가지와 같다", () => {
+    for (const lang of ["ko", "en"] as const) {
+      const total = landingCopy(lang).delivers.modules.reduce((n, m) => n + m.items.length, 0);
+      expect(total).toBe(27);
+    }
+    expect(landingCopy("ko").delivers.title).toContain("스물일곱");
+    expect(landingCopy("en").delivers.title).toContain("Twenty-seven");
   });
 
   it("제공 범위에만 있는 기능을 지어내지 않는다 — 확인한 것만 적는다", () => {

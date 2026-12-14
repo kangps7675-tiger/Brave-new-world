@@ -47,6 +47,14 @@ export type LandingCaseCard = {
   at: number | null;
   /** 사건이 한국 시간 기준 오늘 것인가 */
   todayKst: boolean;
+  /**
+   * 사건 자리 — 제목·요약에서 지명을 찾아 붙인 값(`withFlashPlace`).
+   * 못 찾았으면 null이고, 그때는 지구본 첫 화면으로만 들어간다(엉뚱한 자리로 보내지 않는다).
+   */
+  lat: number | null;
+  lng: number | null;
+  /** 같은 사건을 묶는 열쇠 — 화면 이동에 직접 쓰지는 않고 중복 제거·추적에 쓴다 */
+  caseId: string | null;
 };
 
 /**
@@ -237,11 +245,22 @@ export function distinctLine(title: string, line: string | null, sourceNames: st
 
 const HANGUL_RE = /[\uac00-\ud7a3]/;
 
+/** 사건 자리로 쓸 수 있는 좌표인가 — 지구본이 받는 범위 */
+function coordsOf(item: HeroBreakingItem): { lat: number | null; lng: number | null } {
+  const lat = item.lat;
+  const lng = item.lng;
+  if (typeof lat !== "number" || typeof lng !== "number") return { lat: null, lng: null };
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { lat: null, lng: null };
+  if (Math.abs(lat) > 85 || Math.abs(lng) > 180) return { lat: null, lng: null };
+  return { lat, lng };
+}
+
 function toCard(item: VerdictItem, now: number, lang: LabelLanguage): LandingCaseCard {
   const at = readAt(item.pubDate);
   const title = normalizeDashes(stripMarkup(titleFor(item, lang)));
   const sourceNames = item.verdict.sources.slice(0, 4);
   const summary = lang === "en" ? item.summary || item.bodyKo : item.bodyKo || item.summary;
+  const coords = coordsOf(item);
   return {
     kind: "live",
     verdict: item.verdict.verdict,
@@ -252,6 +271,9 @@ function toCard(item: VerdictItem, now: number, lang: LabelLanguage): LandingCas
     titleUntranslated: lang === "ko" && !item.titleKo && !HANGUL_RE.test(title),
     at,
     todayKst: at != null && kstDateKey(at) === kstDateKey(now),
+    lat: coords.lat,
+    lng: coords.lng,
+    caseId: item.clusterId ?? item.id ?? null,
   };
 }
 
@@ -314,6 +336,9 @@ export function exampleLandingCase(lang: LabelLanguage, now: number = Date.now()
     titleUntranslated: false,
     at: now,
     todayKst: true,
+    lat: null,
+    lng: null,
+    caseId: null,
   };
 }
 

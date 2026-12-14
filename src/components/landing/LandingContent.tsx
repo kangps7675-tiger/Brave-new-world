@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { Icon, type IconName } from "@/components/landing/LandingIcons";
 import { LandingCasePreview, LandingClaimTable } from "@/components/landing/LandingCasePreview";
 import { LandingLanguageNav } from "@/components/landing/LandingLanguageNav";
 import { LandingLiveCaseCard } from "@/components/landing/LandingLiveCaseCard";
 import { LandingSignup } from "@/components/landing/LandingSignup";
-import { landingCopy, VERDICT_CHIP } from "@/components/landing/landingCopy";
+import { landingCopy, VERDICT_CHIP, type LandingChokepoint } from "@/components/landing/landingCopy";
 import { LandingOpenLink } from "@/components/landing/LandingOpenLink";
+import type { LandingFlyTarget } from "@/lib/landingFly";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { BRAND_NAME } from "@/lib/brand";
 import { SURVEY_URL } from "@/lib/survey";
@@ -29,6 +31,13 @@ import { SURVEY_URL } from "@/lib/survey";
 
 export type EnterPlace = "nav" | "hero" | "footer";
 
+/**
+ * 길목 점·칩을 눌렀을 때.
+ * 소개 막 위에서는 막을 걷으며 그 좌표로 날아가고(`onFlyPoint`),
+ * 독립 랜딩(`/landing`)에서는 그 길목의 장면 주소로 건너뛴다.
+ */
+export type FlyPointHandler = (target: LandingFlyTarget, event: React.MouseEvent<HTMLElement>) => void;
+
 const WRAP = "mx-auto max-w-[1240px] px-5 sm:px-8";
 
 /** 모노 라벨의 자간 — 한글은 자간을 덜 벌려야 읽힌다 */
@@ -46,6 +55,45 @@ const ENTER_CLASS: Record<EnterPlace, string> = {
 
 function defaultEnter(place: EnterPlace) {
   return <LandingOpenLink className={ENTER_CLASS[place]} />;
+}
+
+/** 길목 점·칩 하나 — 막 위면 그 자리로 날아가고, 랜딩이면 장면 링크로 건너뛴다 */
+function ChokePointAction({
+  point,
+  aria,
+  className,
+  style,
+  onFly,
+  children,
+}: {
+  point: LandingChokepoint;
+  aria: string;
+  className: string;
+  style?: CSSProperties;
+  onFly?: FlyPointHandler;
+  children?: ReactNode;
+}) {
+  if (onFly) {
+    return (
+      <button
+        type="button"
+        title={aria}
+        aria-label={aria}
+        style={style}
+        className={`${className} cursor-pointer appearance-none border-0 bg-transparent p-0 font-[inherit] text-[inherit]`}
+        onClick={(event) =>
+          onFly({ lat: point.lat, lng: point.lng, altitude: point.altitude, label: point.name }, event)
+        }
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <Link href={point.href} title={aria} aria-label={aria} style={style} className={className}>
+      {children}
+    </Link>
+  );
 }
 
 /** 절 제목 앞의 짧은 초록 줄과 모노 라벨 */
@@ -99,79 +147,113 @@ const MASK_TOP: CSSProperties = {
 const GLOBE_MARKERS: Array<{
   x: number;
   y: number;
+  slug: string;
   label: string;
   tone: "warn" | "radar" | "signal";
   side: "left" | "right";
 }> = [
-  { x: 120, y: 74, label: "DANISH", tone: "radar", side: "right" },
-  { x: 84, y: 86, label: "TURKISH", tone: "signal", side: "left" },
-  { x: 92, y: 106, label: "SUEZ", tone: "warn", side: "left" },
-  { x: 122, y: 96, label: "HORMUZ", tone: "warn", side: "right" },
-  { x: 106, y: 128, label: "BAB-EL", tone: "warn", side: "right" },
-  { x: 186, y: 78, label: "TAIWAN", tone: "radar", side: "right" },
-  { x: 196, y: 124, label: "MALACCA", tone: "radar", side: "right" },
-  { x: 174, y: 152, label: "PANAMA", tone: "radar", side: "right" },
+  { x: 120, y: 74, slug: "danish-straits", label: "DANISH", tone: "radar", side: "right" },
+  { x: 84, y: 86, slug: "turkish-straits", label: "TURKISH", tone: "signal", side: "left" },
+  { x: 92, y: 106, slug: "suez-canal", label: "SUEZ", tone: "warn", side: "left" },
+  { x: 122, y: 96, slug: "strait-of-hormuz", label: "HORMUZ", tone: "warn", side: "right" },
+  { x: 106, y: 128, slug: "bab-el-mandeb", label: "BAB-EL", tone: "warn", side: "right" },
+  { x: 186, y: 78, slug: "taiwan-strait", label: "TAIWAN", tone: "radar", side: "right" },
+  { x: 196, y: 124, slug: "strait-of-malacca", label: "MALACCA", tone: "radar", side: "right" },
+  { x: 174, y: 152, slug: "panama-canal", label: "PANAMA", tone: "radar", side: "right" },
 ];
 
 const MARKER_COLOR = { warn: "#FFB800", radar: "#00FF41", signal: "#F2F4F7" } as const;
 
 /** 「길목」 절의 지구본 — 시안의 SVG(정사영·경위선)를 그대로 옮기고 표시만 여덟 개로 늘렸다 */
-function TheaterGlobe({ foot }: { foot: [string, string] }) {
+function TheaterGlobe({
+  foot,
+  points,
+  ariaFor,
+  onFly,
+}: {
+  foot: [string, string];
+  points: LandingChokepoint[];
+  /** 길목 단추의 읽어 주기 이름 */
+  ariaFor: (name: string) => string;
+  onFly?: FlyPointHandler;
+}) {
+  const bySlug = new Map(points.map((point) => [point.slug, point]));
   return (
     <div className="relative border border-line bg-[#0A0C0E] p-4 sm:p-6">
-      <svg viewBox="0 0 280 280" className="mx-auto h-auto w-full max-w-[420px]" aria-hidden="true">
-        <defs>
-          <radialGradient id="landing-globe-body" cx="38%" cy="32%" r="75%">
-            <stop offset="0%" stopColor="#101418" />
-            <stop offset="70%" stopColor="#0A0C0E" />
-            <stop offset="100%" stopColor="#060708" />
-          </radialGradient>
-          <clipPath id="landing-globe-clip">
-            <circle cx="140" cy="140" r="104" />
-          </clipPath>
-        </defs>
-        <circle cx="140" cy="140" r="104" fill="url(#landing-globe-body)" />
-        <circle cx="140" cy="140" r="104" fill="none" stroke="#2A2D32" strokeWidth="0.75" />
-        <g clipPath="url(#landing-globe-clip)" stroke="#2A2D32" strokeWidth="0.5" fill="none">
-          {[24.96, 46.8, 67.6, 85.28, 104, 85.28, 67.6, 46.8, 24.96].map((rx, i) => (
-            <ellipse key={`m${i}`} cx="140" cy="140" rx={rx} ry="104" />
-          ))}
-          {[
-            [84, 87.64, 14.02],
-            [106, 98.29, 15.73],
-            [128, 103.31, 16.53],
-            [152, 103.31, 16.53],
-            [174, 98.29, 15.73],
-            [196, 87.64, 14.02],
-          ].map(([cy, rx, ry], i) => (
-            <ellipse key={`p${i}`} cx="140" cy={cy} rx={rx} ry={ry} opacity="0.9" />
-          ))}
-        </g>
-        <g clipPath="url(#landing-globe-clip)">
-          <path d="M118 96 Q150 60 186 78" fill="none" stroke="#00FF41" strokeWidth="0.9" opacity="0.5" strokeDasharray="3 3" />
-          <path d="M118 96 Q132 128 150 150" fill="none" stroke="#FFB800" strokeWidth="0.9" opacity="0.45" strokeDasharray="3 3" />
-          <path d="M186 78 Q205 96 196 122" fill="none" stroke="#00FF41" strokeWidth="0.9" opacity="0.35" strokeDasharray="3 3" />
-        </g>
-        {GLOBE_MARKERS.map((m) => (
-          <g key={m.label}>
-            <circle cx={m.x} cy={m.y} r="6" fill={MARKER_COLOR[m.tone]} opacity="0.09" />
-            <circle cx={m.x} cy={m.y} r="2" fill={MARKER_COLOR[m.tone]} />
-            <text
-              x={m.side === "left" ? m.x - 7 : m.x + 7}
-              y={m.y + 2.5}
-              textAnchor={m.side === "left" ? "end" : "start"}
-              fill="#F2F4F7"
-              fillOpacity="0.42"
-              fontSize="5.5"
-              fontFamily="var(--font-jetbrains-mono), monospace"
-              letterSpacing="0.9"
-            >
-              {m.label}
-            </text>
+      <div className="relative mx-auto w-full max-w-[420px]">
+        <svg viewBox="0 0 280 280" className="h-auto w-full" aria-hidden="true">
+          <defs>
+            <radialGradient id="landing-globe-body" cx="38%" cy="32%" r="75%">
+              <stop offset="0%" stopColor="#101418" />
+              <stop offset="70%" stopColor="#0A0C0E" />
+              <stop offset="100%" stopColor="#060708" />
+            </radialGradient>
+            <clipPath id="landing-globe-clip">
+              <circle cx="140" cy="140" r="104" />
+            </clipPath>
+          </defs>
+          <circle cx="140" cy="140" r="104" fill="url(#landing-globe-body)" />
+          <circle cx="140" cy="140" r="104" fill="none" stroke="#2A2D32" strokeWidth="0.75" />
+          <g clipPath="url(#landing-globe-clip)" stroke="#2A2D32" strokeWidth="0.5" fill="none">
+            {[24.96, 46.8, 67.6, 85.28, 104, 85.28, 67.6, 46.8, 24.96].map((rx, i) => (
+              <ellipse key={`m${i}`} cx="140" cy="140" rx={rx} ry="104" />
+            ))}
+            {[
+              [84, 87.64, 14.02],
+              [106, 98.29, 15.73],
+              [128, 103.31, 16.53],
+              [152, 103.31, 16.53],
+              [174, 98.29, 15.73],
+              [196, 87.64, 14.02],
+            ].map(([cy, rx, ry], i) => (
+              <ellipse key={`p${i}`} cx="140" cy={cy} rx={rx} ry={ry} opacity="0.9" />
+            ))}
           </g>
-        ))}
-        <circle cx="140" cy="140" r="120" fill="none" stroke="#00FF41" strokeOpacity="0.12" strokeWidth="0.6" strokeDasharray="1 5" />
-      </svg>
+          <g clipPath="url(#landing-globe-clip)">
+            <path d="M118 96 Q150 60 186 78" fill="none" stroke="#00FF41" strokeWidth="0.9" opacity="0.5" strokeDasharray="3 3" />
+            <path d="M118 96 Q132 128 150 150" fill="none" stroke="#FFB800" strokeWidth="0.9" opacity="0.45" strokeDasharray="3 3" />
+            <path d="M186 78 Q205 96 196 122" fill="none" stroke="#00FF41" strokeWidth="0.9" opacity="0.35" strokeDasharray="3 3" />
+          </g>
+          {GLOBE_MARKERS.map((m) => (
+            <g key={m.slug}>
+              <circle cx={m.x} cy={m.y} r="6" fill={MARKER_COLOR[m.tone]} opacity="0.09" />
+              <circle cx={m.x} cy={m.y} r="2" fill={MARKER_COLOR[m.tone]} />
+              <text
+                x={m.side === "left" ? m.x - 7 : m.x + 7}
+                y={m.y + 2.5}
+                textAnchor={m.side === "left" ? "end" : "start"}
+                fill="#F2F4F7"
+                fillOpacity="0.42"
+                fontSize="5.5"
+                fontFamily="var(--font-jetbrains-mono), monospace"
+                letterSpacing="0.9"
+              >
+                {m.label}
+              </text>
+            </g>
+          ))}
+          <circle cx="140" cy="140" r="120" fill="none" stroke="#00FF41" strokeOpacity="0.12" strokeWidth="0.6" strokeDasharray="1 5" />
+        </svg>
+        {/* 점 위에 앉는 진짜 단추 — SVG는 그림이고, 누르는 것은 이 동그라미다 (키보드·읽어 주기 포함) */}
+        <div className="absolute inset-0">
+          {GLOBE_MARKERS.map((m) => {
+            const point = bySlug.get(m.slug);
+            if (!point) return null;
+            return (
+              <ChokePointAction
+                key={m.slug}
+                point={point}
+                aria={ariaFor(point.name)}
+                onFly={onFly}
+                style={{ left: `${(m.x / 280) * 100}%`, top: `${(m.y / 280) * 100}%` }}
+                className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-transparent text-transparent transition-colors hover:border-radar/70 hover:bg-radar/10 focus-visible:border-radar focus-visible:outline-none motion-reduce:transition-none"
+              >
+                <span className="sr-only">{point.label}</span>
+              </ChokePointAction>
+            );
+          })}
+        </div>
+      </div>
       <div className="mt-2 flex items-center justify-between border-t border-line/60 pt-3 font-mono text-micro uppercase tracking-[0.14em] text-signal/30">
         <span>{foot[0]}</span>
         <span className="text-radar/70">{foot[1]}</span>
@@ -183,13 +265,20 @@ function TheaterGlobe({ foot }: { foot: [string, string] }) {
 export function LandingContent({
   renderEnter = defaultEnter,
   renderCaseOpen,
+  onFlyPoint,
 }: {
   renderEnter?: (place: EnterPlace) => ReactNode;
   /**
    * 「오늘 확인된 사건」의 첫 버튼. 첫 화면 막(커튼)에서는 같은 자리에서 막을 걷어야 하므로
    * 부모가 버튼을 갈아 끼운다. 없으면 지구본 링크.
+   * 세 번째 인자는 그 사건의 좌표다 — 막 위에서 누르면 이 자리로 날아가야 한다.
    */
-  renderCaseOpen?: (className: string, children: ReactNode) => ReactNode;
+  renderCaseOpen?: (className: string, children: ReactNode, target: LandingFlyTarget | null) => ReactNode;
+  /**
+   * 길목 점·칩을 눌렀을 때. 막이 이 함수를 건네면 그 좌표로 날아가며 막을 걷고,
+   * 없으면(독립 랜딩 `/landing`) 길목 장면 링크로 건너뛴다.
+   */
+  onFlyPoint?: FlyPointHandler;
 }) {
   const lang = useLandingLanguage();
   const copy = landingCopy(lang);
@@ -326,7 +415,6 @@ export function LandingContent({
 
               {/* 오늘 실제로 판정이 끝난 사건 한 줄 — 지구본 로딩을 기다리지 않고 읽는다 */}
               <LandingLiveCaseCard renderOpen={renderCaseOpen} />
-
               <a
                 href="#deep-report"
                 data-hero-deep-report
@@ -606,7 +694,12 @@ export function LandingContent({
           <div className={`relative ${WRAP} py-14 sm:py-20`}>
             <div className="grid items-center gap-12 lg:grid-cols-[0.95fr_1.05fr]">
               <div className="order-2 lg:order-1">
-                <TheaterGlobe foot={copy.maritime.globeFoot as [string, string]} />
+                <TheaterGlobe
+                  foot={copy.maritime.globeFoot as [string, string]}
+                  points={copy.maritime.chips}
+                  ariaFor={copy.maritime.chipAria}
+                  onFly={onFlyPoint}
+                />
                 <div className="mt-4 grid grid-cols-3 gap-px border border-line/70 bg-line/70">
                   {copy.maritime.stats.map((stat) => (
                     <div key={stat.label} className="bg-void px-3 py-3 text-center">
@@ -628,12 +721,15 @@ export function LandingContent({
                 />
                 <div className="mt-6 flex flex-wrap gap-1.5">
                   {copy.maritime.chips.map((chip) => (
-                    <span
-                      key={chip}
-                      className={`border border-line px-2 py-1 ${mono} text-micro uppercase tracking-[0.1em] text-signal/45`}
+                    <ChokePointAction
+                      key={chip.slug}
+                      point={chip}
+                      aria={copy.maritime.chipAria(chip.name)}
+                      onFly={onFlyPoint}
+                      className={`border border-line px-2 py-1 ${mono} text-micro uppercase tracking-[0.1em] text-signal/45 no-underline transition-colors hover:border-radar/60 hover:text-signal motion-reduce:transition-none`}
                     >
-                      {chip}
-                    </span>
+                      {chip.label}
+                    </ChokePointAction>
                   ))}
                 </div>
                 <div className="mt-5 border border-line/70">
