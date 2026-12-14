@@ -5,6 +5,7 @@ import {
   aisSymbolBearingBucket,
   AIS_CARRIER_ICON_ID,
   AIS_DISGUISED_ICON_ID,
+  AIS_SUBMARINE_ICON_ID,
   buildAisSymbolModel,
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
@@ -109,13 +110,53 @@ describe("buildAisSymbolModel", () => {
     expect(["ais-surface-e-ink3", "ais-surface-w-ink3"]).toContain(f.properties?.icon);
   });
 
-  it("잠수함은 aspect 레이어 — 전용 E/W 아이콘", () => {
+  it("잠수함은 heading 레이어 — 탑다운 헐을 침로만큼 회전 (항모와 동일)", () => {
     const m = buildAisSymbolModel(
       [vessel({ category: "military", militaryKind: "submarine", courseOverGround: 10 })],
       0,
     );
-    const f = m.aspectGeojson.features[0];
-    expect(["ais-submarine-e-ink3", "ais-submarine-w-ink3"]).toContain(f.properties?.icon);
+    expect(m.aspectGeojson.features).toHaveLength(0);
+    expect(m.headingGeojson.features).toHaveLength(1);
+    const f = m.headingGeojson.features[0];
+    expect(f.properties?.icon).toBe(AIS_SUBMARINE_ICON_ID);
+    expect(f.properties?.rotate).toBe(10);
+    expect(f.properties?.opacity).toBe(1);
+  });
+
+  it("잠수함은 저속·정지 중에도 침로를 유지한다 (탑다운 헐이 방향을 담는다)", () => {
+    const m = buildAisSymbolModel(
+      [
+        vessel({
+          category: "military",
+          militaryKind: "submarine",
+          speedOverGround: 0.2,
+          courseOverGround: 275,
+        }),
+      ],
+      0,
+    );
+    const f = m.headingGeojson.features[0];
+    expect(f.properties?.rotate).toBe(275);
+    expect(f.properties?.opacity).toBe(1);
+  });
+
+  it("침로를 모르는 잠수함은 -20°로 기울이고 반투명 — 상선 규칙과 같다", () => {
+    const m = buildAisSymbolModel(
+      [
+        vessel({
+          category: "military",
+          militaryKind: "submarine",
+          speedOverGround: 8,
+          courseOverGround: 400,
+          trueHeading: null,
+        }),
+      ],
+      0,
+    );
+    const f = m.headingGeojson.features[0];
+    expect(f.properties?.icon).toBe(AIS_SUBMARINE_ICON_ID);
+    expect(f.properties?.rotate).toBe(-20);
+    expect(f.properties?.opacity).toBe(0.72);
   });
 
   it("위장 상선(disguised)은 heading 레이어 — 俯視 헐을 침로만큼 회전", () => {

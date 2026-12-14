@@ -3124,13 +3124,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   (enriched as { militaryKind?: string | null }).militaryKind ?? "",
                 );
                 const disguised = Boolean((enriched as { disguised?: boolean }).disguised);
-                // 수상함·잠수함 — 옆모습 E/W (항모·위장선은 俯視+침로 회전)
+                // 수상함만 옆모습 E/W — 항모·잠수함·위장선은 탑다운 헐 + 침로 회전
                 const sideProfileHull =
                   !disguised &&
                   (enriched as { category?: string }).category === "military" &&
                   milKind !== "" &&
                   milKind !== "unknown" &&
-                  milKind !== "carrier";
+                  milKind !== "carrier" &&
+                  milKind !== "submarine";
                 const headingRaw = Number(
                   (enriched as { courseOverGround?: number; trueHeading?: number })
                     .courseOverGround ??
@@ -4182,8 +4183,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {/*
          * 선박(AIS) — DOM Marker가 아니라 symbol 레이어. (aisVesselSymbols.ts)
          * 두 레이어로 나눈다:
-         *   - heading: 일반 상선·항모·위장선 — icon-rotate로 실제 회전(항공기와 동일 방식)
-         *   - aspect : 군함·잠수함 — 옆모습(E/W) 실루엣 교체, 회전은 0 고정
+         *   - heading: 일반 상선·항모·잠수함·위장선 — icon-rotate로 실제 회전(항공기와 동일)
+         *   - aspect : 수상전투함 — 옆모습(E/W) 실루엣 교체, 회전은 0 고정
          *     (viewport 정렬 — 카메라가 돌아도 화면상 좌우가 뒤집히지 않고
          *      buildAisSymbolModel이 미리 카메라 방위 기준으로 E/W를 골라둔다)
          */}
