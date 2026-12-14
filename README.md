@@ -53,6 +53,7 @@
 | `/investigate` | Article check · CONFLICT-VIEW |
 | `/korea` | 한국 시사점 브리핑 |
 | `/landing` | CONFLICT-VIEW — 지정학 속보, 어디까지 확인됐을까 |
+| `/lead-record` | — |
 | `/leadership` | 주요국 조직도 및 인물동향 |
 | `/missile-tracker` | 북한 미사일 발표 추적 |
 | `/strikes` | 피격 확인: 어떤 배가 맞았나 |
