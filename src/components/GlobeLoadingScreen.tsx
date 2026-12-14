@@ -5,16 +5,33 @@ import { GLOBAL_BOOT_SHADER_CAMERA_Z } from "@/lib/globeCamera";
 import { getLoadingShaderPlan } from "@/lib/renderTier";
 import { releaseWebglContext } from "@/lib/webglSupport";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
+import { useLandingLanguage } from "@/lib/landingLanguage";
 
 /**
  * 환영 편지와 같은 이름 설명.
  * 한 문장씩 나타났다가 사라진다.
  */
-const NAME_LINES = [
-  "여기 있는 데이터들은 가상이 아닌 현실입니다.",
-  "속보는 빠르게, 근거는 직접 확인하세요.",
-  "소식마다 출처와 확인 상태가 붙어 있습니다.",
-];
+const NAME_LINES = {
+  ko: [
+    "여기 있는 데이터들은 가상이 아닌 현실입니다.",
+    "속보는 빠르게, 근거는 직접 확인하세요.",
+    "소식마다 출처와 확인 상태가 붙어 있습니다.",
+  ],
+  en: [
+    "The data here is real, not simulated.",
+    "News arrives fast. Check the evidence yourself.",
+    "Every item carries its source and a check status.",
+  ],
+} as const;
+
+/** 두 언어의 줄 수는 같아야 한다 — 순환 인덱스를 한쪽 길이로 돌린다 */
+export const NAME_LINE_COUNT = NAME_LINES.ko.length;
+
+/** 로딩 화면의 짧은 안내 — 언어는 랜딩에서 고른 값을 따른다 */
+const LOADING_STATUS = {
+  ko: { map: "지도를 그리고 있습니다…", wait: "잠시만 기다려 주세요", aria: (pct: number) => `로딩 중, ${pct}퍼센트` },
+  en: { map: "Drawing the map…", wait: "One moment, please", aria: (pct: number) => `Loading, ${pct} percent` },
+} as const;
 
 const NAME_LINE_HOLD_MS = 3400;
 const NAME_LINE_FADE_MS = 480;
@@ -320,6 +337,9 @@ export function GlobeLoadingScreen({
   const releaseOnStopRef = useRef(false);
   const pauseShader = yieldGpu || fading;
   releaseOnStopRef.current = pauseShader;
+  const lang = useLandingLanguage();
+  const lines = NAME_LINES[lang];
+  const status = LOADING_STATUS[lang];
   const [nameLineIndex, setNameLineIndex] = useState(0);
   const [nameLineOn, setNameLineOn] = useState(true);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -337,7 +357,7 @@ export function GlobeLoadingScreen({
         setNameLineOn(false);
         timer = window.setTimeout(() => {
           if (cancelled) return;
-          setNameLineIndex((index) => (index + 1) % NAME_LINES.length);
+          setNameLineIndex((index) => (index + 1) % NAME_LINES.ko.length);
           setNameLineOn(true);
           loop();
         }, fadeMs);
@@ -469,7 +489,7 @@ export function GlobeLoadingScreen({
   }, [pauseShader]);
 
   const clamped = Math.min(100, Math.max(0, Math.round(displayProgress)));
-  const nameLine = NAME_LINES[nameLineIndex] ?? NAME_LINES[0];
+  const nameLine = lines[nameLineIndex] ?? lines[0];
 
   return (
     <div
@@ -493,7 +513,7 @@ export function GlobeLoadingScreen({
       }}
       aria-live="polite"
       aria-busy={!fading}
-      aria-label={`로딩 중, ${clamped}퍼센트`}
+      aria-label={status.aria(clamped)}
     >
       <canvas
         ref={canvasRef}
@@ -596,7 +616,7 @@ export function GlobeLoadingScreen({
             textShadow: "0 1px 8px rgba(0,0,0,0.85)",
           }}
         >
-          {waitingForMap ? "지도를 그리고 있습니다…" : "잠시만 기다려 주세요"}
+          {waitingForMap ? status.map : status.wait}
         </p>
       </div>
     </div>
