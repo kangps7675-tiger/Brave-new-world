@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { MyCallRow } from "@/components/index/MyCallRow";
 import { useUserIndex } from "@/hooks/useUserIndex";
 import { shortQuote } from "@/lib/userIndexAnchor";
 import {
@@ -256,6 +257,7 @@ export function MyIndexPanel({
                     <p className="mt-1 truncate text-micro text-sky-100/40">
                       {[entry.docTitle, entry.sourceLabel, entry.createdAt.slice(0, 10)].filter(Boolean).join(" · ")}
                     </p>
+                    {entry.kind === "scrap" ? <MyCallRow entry={entry} en={en} /> : null}
                     {entry.tags.length > 0 ? (
                       <div className="mt-1 flex flex-wrap gap-1">
                         {entry.tags.map((tag) => (
