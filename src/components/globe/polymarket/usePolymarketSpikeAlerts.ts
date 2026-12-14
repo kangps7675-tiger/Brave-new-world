@@ -1,0 +1,224 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { playSpikeChime, primeSpikeAudio } from "@/lib/polymarket/spikeSound";
+import {
+  createSpikeBook,
+  observeSpikeBook,
+  type SpikeMove,
+} from "@/lib/polymarket/spikeWatch";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
+
+/**
+ * 예측 시장 급등·급락 알림 — 목록의 실시간 값 전체를 지켜본다.
+ *
+ * 값이 들어올 때마다 마켓별로 창(5분) 안에서 3%p 넘게 움직였는지 보고, 움직였으면
+ * 소리와 함께 카드를 띄운다. 카드는 10초 뒤 스스로 사라지고, 마우스를 올려 두면
+ * 그동안은 남아 있다.
+ *
+ * 화면이 가려져 있는 동안에는 아무것도 세지 않는다. 돌아왔을 때 "그동안 8% 올랐다"는
+ * 카드가 뜨면 이미 지나간 일로 놀라게 할 뿐이다.
+ *
+ * 한 번에 여러 마켓이 울리면 카드는 세 장까지, 소리는 한 번만 낸다.
+ */
+
+/** 카드가 스스로 사라지기까지 */
+export const SPIKE_CARD_MS = 10_000;
+/** 마우스를 올린 채 두면 이만큼 더 머문다 */
+export const SPIKE_CARD_HOLD_MS = 4_000;
+/** 화면에 겹쳐 두는 카드 수 */
+export const SPIKE_CARD_MAX = 3;
+
+export type PolymarketSpikeAlert = {
+  key: string;
+  market: PolymarketMarket;
+  move: SpikeMove;
+  shownAt: number;
+};
+
+export type PolymarketSpikeAlerts = {
+  alerts: PolymarketSpikeAlert[];
+  dismiss: (key: string) => void;
+  dismissAll: () => void;
+  /** 마우스를 올리거나 포커스를 두는 동안 만료를 멈춘다 */
+  hold: (key: string) => void;
+  release: (key: string) => void;
+};
+
+export function usePolymarketSpikeAlerts({
+  markets,
+  prices,
+  enabled = true,
+  autoOpen = false,
+  onAutoOpen,
+}: {
+  markets: readonly PolymarketMarket[];
+  prices: ReadonlyMap<string, { price: number }>;
+  /** 지켜볼지 — 가려진 화면에서는 부르는 쪽이 false로 내려도 된다 */
+  enabled?: boolean;
+  /** 다른 창이 떠 있지 않을 때 그래프 창까지 바로 연다 */
+  autoOpen?: boolean;
+  onAutoOpen?: (marketId: string) => void;
+}): PolymarketSpikeAlerts {
+  const [alerts, setAlerts] = useState<PolymarketSpikeAlert[]>([]);
+  const bookRef = useRef(createSpikeBook());
+  const timersRef = useRef(new Map<string, number>());
+  const visibleRef = useRef(true);
+
+  const marketByToken = useMemo(() => {
+    const map = new Map<string, PolymarketMarket>();
+    for (const market of markets) map.set(market.tokenId, market);
+    return map;
+  }, [markets]);
+  const marketByTokenRef = useRef(marketByToken);
+  marketByTokenRef.current = marketByToken;
+  const autoOpenRef = useRef(autoOpen);
+  autoOpenRef.current = autoOpen;
+  const onAutoOpenRef = useRef(onAutoOpen);
+  onAutoOpenRef.current = onAutoOpen;
+
+  const clearTimer = useCallback((key: string) => {
+    const timer = timersRef.current.get(key);
+    if (timer != null) {
+      window.clearTimeout(timer);
+      timersRef.current.delete(key);
+    }
+  }, []);
+
+  const dismiss = useCallback(
+    (key: string) => {
+      clearTimer(key);
+      setAlerts((list) => list.filter((alert) => alert.key !== key));
+    },
+    [clearTimer],
+  );
+
+  const dismissAll = useCallback(() => {
+    for (const timer of timersRef.current.values()) window.clearTimeout(timer);
+    timersRef.current.clear();
+    setAlerts([]);
+  }, []);
+
+  const armTimer = useCallback(
+    (key: string, ms: number) => {
+      clearTimer(key);
+      timersRef.current.set(
+        key,
+        window.setTimeout(() => {
+          timersRef.current.delete(key);
+          setAlerts((list) => list.filter((alert) => alert.key !== key));
+        }, ms),
+      );
+    },
+    [clearTimer],
+  );
+
+  const hold = useCallback(
+    (key: string) => {
+      clearTimer(key);
+    },
+    [clearTimer],
+  );
+
+  const release = useCallback(
+    (key: string) => {
+      armTimer(key, SPIKE_CARD_HOLD_MS);
+    },
+    [armTimer],
+  );
+
+  // 첫 제스처에서 오디오를 깨워 둔다 — 그 뒤 알림은 잠금에 걸리지 않는다
+  useEffect(() => {
+    const wake = () => primeSpikeAudio();
+    window.addEventListener("pointerdown", wake, { once: true, passive: true });
+    window.addEventListener("keydown", wake, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
+    };
+  }, []);
+
+  // 화면이 가려지면 감시를 접는다. 돌아오면 첫 값부터 다시 기준을 잡는다(5초 안정화).
+  useEffect(() => {
+    const onVisibility = () => {
+      visibleRef.current = !document.hidden;
+      if (document.hidden) bookRef.current.clear();
+    };
+    visibleRef.current = !document.hidden;
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  // 언마운트되면 남은 타이머를 정리한다
+  useEffect(
+    () => () => {
+      for (const timer of timersRef.current.values()) window.clearTimeout(timer);
+      timersRef.current.clear();
+    },
+    [],
+  );
+
+  /** 마지막으로 센 값 묶음 — 250ms마다 같은 값으로 다시 세지 않는다 */
+  const lastPriceKeyRef = useRef("");
+
+  useEffect(() => {
+    if (!enabled || !visibleRef.current) return;
+    const numeric = new Map<string, number>();
+    let priceKey = "";
+    for (const [tokenId, entry] of prices) {
+      numeric.set(tokenId, entry.price);
+      priceKey += `${tokenId}:${entry.price};`;
+    }
+    if (numeric.size === 0) {
+      // 구독이 끊겨 값이 비면 다음 값부터 새로 센다
+      lastPriceKeyRef.current = "";
+      return;
+    }
+    if (priceKey === lastPriceKeyRef.current) return;
+    lastPriceKeyRef.current = priceKey;
+
+    const now = Date.now();
+    const moves = observeSpikeBook(bookRef.current, numeric, now).filter((move) =>
+      marketByTokenRef.current.has(move.tokenId),
+    );
+    if (moves.length === 0) return;
+
+    const fresh: PolymarketSpikeAlert[] = [];
+    for (const move of moves) {
+      const market = marketByTokenRef.current.get(move.tokenId);
+      if (!market) continue;
+      fresh.push({ key: `${market.id}:${move.at}`, market, move, shownAt: now });
+      playSpikeChime(move.direction);
+    }
+
+    setAlerts((list) => {
+      const byMarket = new Map(list.map((alert) => [alert.market.id, alert]));
+      for (const alert of fresh) byMarket.set(alert.market.id, alert);
+      return Array.from(byMarket.values())
+        .sort((a, b) => b.shownAt - a.shownAt)
+        .slice(0, SPIKE_CARD_MAX);
+    });
+    for (const alert of fresh) armTimer(alert.key, SPIKE_CARD_MS);
+
+    // 바로 열어 달라는 설정이면 가장 크게 움직인 하나만 연다.
+    // 이미 다른 창이 떠 있으면 방해하지 않고 카드만 남긴다.
+    if (autoOpenRef.current && onAutoOpenRef.current) {
+      const canOpen =
+        typeof document !== "undefined" && document.querySelector('[aria-modal="true"]') == null;
+      if (canOpen) {
+        const top = [...fresh].sort((a, b) => Math.abs(b.move.delta) - Math.abs(a.move.delta))[0];
+        if (top) {
+          onAutoOpenRef.current(top.market.id);
+          // 창이 열렸으면 카드는 내린다 — 창 위에 겹쳐 뜨면 읽던 내용을 가린다
+          for (const timer of timersRef.current.values()) window.clearTimeout(timer);
+          timersRef.current.clear();
+          setAlerts([]);
+          return;
+        }
+      }
+    }
+    // 값 묶음이 그대로면 위에서 걸러진다
+  }, [prices, enabled, armTimer]);
+
+  return { alerts, dismiss, dismissAll, hold, release };
+}

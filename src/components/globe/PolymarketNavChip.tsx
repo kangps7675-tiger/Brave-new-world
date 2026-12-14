@@ -1,8 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
+import { PolymarketSpikeCard } from "@/components/globe/polymarket/PolymarketSpikeCard";
 import { usePolymarketMarketsFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
+import { usePolymarketSpikeAlerts } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
+import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolymarketSpikePrefs";
 import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -17,6 +21,9 @@ import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/f
  *
  * 목록과 실시간 값은 이 칸이 한 번만 받아 칩과 팝오버에 같이 내려 준다. 전에는 둘이
  * 각자 받아서 칩의 25.4%와 목록 첫 줄의 28%가 서로 다른 순간의 값이었다.
+ *
+ * 급등·급락도 이 칸이 본다. 목록을 열어 두지 않았을 때가 오히려 알림이 필요한 순간이라,
+ * 화면이 보이는 동안에는 20건을 계속 받아 두고 3%p 넘는 움직임을 잡는다.
  */
 export function PolymarketNavChip({
   lang,
@@ -42,8 +49,19 @@ export function PolymarketNavChip({
   const [open, setOpen] = useState(false);
   /** 보고서 창으로 크게 본 마켓 — 팝오버를 닫아도 이 토큰은 계속 받는다 */
   const [focusTokenId, setFocusTokenId] = useState<string | null>(null);
+  /** 급변 카드를 눌러 열 마켓 — 패널이 보고서 창을 열면 비운다 */
+  const [alertMarketId, setAlertMarketId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const feed = usePolymarketMarketsFeed({ active: open, focusTokenId });
+  const feed = usePolymarketMarketsFeed({ active: open, focusTokenId, alertWatch: true });
+  const { autoOpen: autoOpenOnSpike, soundOn, toggleAutoOpen, toggleSound } = usePolymarketSpikePrefs();
+  const { alerts, dismiss, dismissAll, hold, release } = usePolymarketSpikeAlerts({
+    markets: feed.markets,
+    prices: feed.live.prices,
+    // 랜딩 막이 떠 있는 동안에는 카드를 띄우지 않는다(autoOpen은 "첫 화면이 준비됐는가"를 뜻한다)
+    enabled: autoOpen,
+    autoOpen: autoOpenOnSpike,
+    onAutoOpen: setAlertMarketId,
+  });
 
   // 바깥을 누르거나 Escape면 접는다
   useEffect(() => {
@@ -146,12 +164,52 @@ export function PolymarketNavChip({
           compact
           feed={feed}
           onGoToLocation={onGoToLocation}
-          focusMarketId={focusMarketId}
-          onFocusConsumed={onFocusConsumed}
+          focusMarketId={focusMarketId ?? alertMarketId}
+          onFocusConsumed={() => {
+            onFocusConsumed?.();
+            setAlertMarketId(null);
+          }}
           autoOpenHeadline={autoOpen}
           onLiveFocusChange={setFocusTokenId}
+          autoOpenAlerts={autoOpenOnSpike}
+          onToggleAutoOpenAlerts={toggleAutoOpen}
+          spikeSoundOn={soundOn}
+          onToggleSpikeSound={toggleSound}
         />
       </div>
+
+      {/*
+        급변 카드 — 가운데 위에 띄운다. 왼쪽 독·오른쪽 도크·아래 인텔 피드와 겹치지 않는 자리다.
+        칩은 왼쪽 독 안(transform이 걸린 상자)에 있어서 fixed가 화면 기준으로 잡히지 않는다.
+        그래서 body로 포털을 연다.
+      */}
+      {typeof document !== "undefined" && alerts.length > 0
+        ? createPortal(
+            <div
+              className={`pointer-events-none fixed inset-x-0 top-16 flex flex-col items-center gap-2 px-3 ${zc("panel")}`}
+              data-polymarket-spike-stack
+            >
+              {alerts.map((alert) => (
+                <PolymarketSpikeCard
+                  key={alert.key}
+                  lang={lang}
+                  alert={alert}
+                  autoOpen={autoOpenOnSpike}
+                  onToggleAutoOpen={toggleAutoOpen}
+                  onOpen={() => {
+                    // 창을 열면 나머지 카드도 내린다
+                    dismissAll();
+                    setAlertMarketId(alert.market.id);
+                  }}
+                  onClose={() => dismiss(alert.key)}
+                  onHold={() => hold(alert.key)}
+                  onRelease={() => release(alert.key)}
+                />
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
