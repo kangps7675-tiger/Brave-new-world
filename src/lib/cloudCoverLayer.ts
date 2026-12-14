@@ -76,7 +76,7 @@ export const CLOUD_ATTRIBUTION_URL =
 /** 휘도→알파 곡선: 이 아래는 맑은 하늘, 이 위는 꼭대기 */
 export const CLOUD_CLEAR_LUMA = 118;
 export const CLOUD_FULL_LUMA = 238;
-export const CLOUD_ALPHA_GAMMA = 1.6;
+export const CLOUD_ALPHA_GAMMA = 1.35;
 /** 타일 안에서 굽는 알파 상한 — 실제 표시는 raster-opacity가 한 번 더 곱한다 */
 export const CLOUD_PEAK_ALPHA = 0.92;
 /** 자료 없음(순백) 채움색을 지우는 구간 */
@@ -110,10 +110,10 @@ export const CLOUD_RELIEF_DENSITY = 0.28;
 export const CLOUD_SHADE_RGB: readonly [number, number, number] = [150, 166, 186];
 
 /** 옅은 청백색 — 다크 지구본 위에서 회색이 아니라 "구름"으로 읽히는 정도만 */
-export const CLOUD_TINT_RGB: readonly [number, number, number] = [233, 241, 252];
+export const CLOUD_TINT_RGB: readonly [number, number, number] = [244, 249, 255];
 
 /**
- * 줌별 표시 불투명도. 지구본 전역에서 0.34를 넘기지 않고,
+ * 줌별 표시 불투명도. 지구본 전역에서 0.52를 넘기지 않고(2026-12-15 0.34에서 올림: 구름 색이 바다에 묻혀 약했다),
  * 확대하면 마커·전선이 선명하도록 줌 6에서 완전히 사라진다.
  */
 export const CLOUD_RASTER_OPACITY = [
@@ -121,13 +121,13 @@ export const CLOUD_RASTER_OPACITY = [
   ["linear"],
   ["zoom"],
   0,
-  0.34,
+  0.52,
   2,
-  0.33,
+  0.5,
   3.5,
-  0.3,
+  0.45,
   4.4,
-  0.15,
+  0.22,
   6,
   0,
 ] as const;
