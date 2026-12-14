@@ -75,8 +75,8 @@ export function aircraftSymbolIconId(
   role: MilAircraftRole,
   palette: AircraftPalette,
 ): string {
-  // ink4 — 군용 항모 빨강·민간 FR24 노랑 전환 시 캐시 버스팅
-  return `aircraft-${palette}-${role}-ink4`;
+  // ink5 — 군용기 FR24 플랫(붉은 글로우 제거·공통 #161616 윤곽) 전환 시 캐시 버스팅
+  return `aircraft-${palette}-${role}-ink5`;
 }
 
 /** 침로 없음 — 실루엣을 살짝 눕혀 "방향 미상"을 표현 (기존 DOM 마커와 동일 규칙) */

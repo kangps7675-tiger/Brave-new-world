@@ -34,9 +34,10 @@ export const MIL_AIRCRAFT_MARKER_ICON_SIZE: MilAircraftIconSize = {
   height: 28,
 };
 
-/** 역할별 강조색 (항모 status color 와 비슷한 채도) */
-/** 군용기 실루엣 — 역할 무관 단일 빨강 */
-/** 군용기 — 항모·군함 마커와 같은 빨강(AIS_WARSHIP_FILL). 역할은 실루엣으로만 구분한다. */
+/**
+ * 군용기 실루엣 — 역할 무관 단일 빨강(항모·군함과 같은 AIS_WARSHIP_FILL).
+ * 역할 구분은 채우기 색이 아니라 실루엣이 맡는다. 렌더 방식(윤곽·그림자)은 민항과 동일한 FR24 플랫.
+ */
 export const MIL_ROLE_COLORS: Record<MilAircraftRole, string> = {
   fighter: AIS_WARSHIP_FILL,
   bomber: AIS_WARSHIP_FILL,
@@ -52,11 +53,17 @@ export const MIL_ROLE_COLORS: Record<MilAircraftRole, string> = {
   other: AIS_WARSHIP_FILL,
 };
 
-/** 민간 기체 색 — Flightradar24 호박빛 노랑. 군용(항모와 같은 빨강)과는 색·글로우 유무로 구분한다. */
+/** 민간 기체 색 — Flightradar24 호박빛 노랑. 군용(항모와 같은 빨강)과는 채우기 색으로만 갈린다. */
 export const CIVIL_FILL = "#ffc400";
 
-/** 민간 기체 외곽선 — 밝은 베이스맵에서도 윤곽이 남는 가는 검정 */
-export const CIVIL_STROKE = "#161616";
+/**
+ * 항공기 실루엣 외곽선 — Flightradar24식 플랫 스타일. 밝은 베이스맵에서도 윤곽이 남는 가는 검정.
+ * 군용·민항이 같은 윤곽을 쓴다(둘의 차이는 채우기 색 하나뿐).
+ */
+export const AIRCRAFT_STROKE = "#161616";
+
+/** @deprecated 동일 상수 — 민항 아이콘이 쓰던 이름. 새 코드는 AIRCRAFT_STROKE. */
+export const CIVIL_STROKE = AIRCRAFT_STROKE;
 
 /** 지경학 시절 초록 팔레트 — 민간 아이콘은 CIVIL_FILL로 통일해 더는 쓰지 않지만 호환용으로 남긴다. */
 export const CIVIL_ROLE_COLORS: Record<MilAircraftRole, string> = {
@@ -77,8 +84,14 @@ export const CIVIL_ROLE_COLORS: Record<MilAircraftRole, string> = {
 type SilhouetteDef = {
   /** 동체·날개 외곽 */
   body: string;
-  /** 보조 디테일 (엔진, 로터, 돔 등) */
+  /** 보조 디테일 (엔진, 스텁윙 등) — 반투명 검정으로 채운다 */
   accents?: string[];
+  /**
+   * 구조선(로터 디스크·로터돔 등) — 채우지 않고 가는 검정 선으로만.
+   * 예전엔 액센트처럼 채워서 디스크가 동체를 덮었는데, FR24 플랫으로 바꾸면
+   * 그 부분만 검은 덩어리로 남아서 선으로 바꿨다.
+   */
+  rings?: string[];
 };
 
 /**
@@ -147,19 +160,21 @@ export const MIL_SILHOUETTES: Record<MilAircraftRole, SilhouetteDef> = {
     ],
   },
 
-  /** 공격헬기 — 좁은 동체 + 메인로터 원 + 테일붐/테일로터 */
+  /** 공격헬기 — 좁은 동체 + 메인로터 링 + 테일붐/테일로터 */
   helicopter: {
     body:
       "M18.5,14.5 L21.5,14.5 L22.2,24.5 L24.8,33.5 L20,36.2 L15.2,33.5 " +
       "L17.8,24.5 Z",
     accents: [
+      // stub wings / pylons
+      "M11.5,20.5 L18.2,19.2 L18.5,21.2 L11.8,22.5 Z",
+      "M21.8,19.2 L28.5,20.5 L28.2,22.5 L21.5,21.2 Z",
+    ],
+    rings: [
       // main rotor disc
       "M20,8 m-9.5,0 a9.5,9.5 0 1,0 19,0 a9.5,9.5 0 1,0 -19,0",
       // rotor hub
       "M20,8 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0",
-      // stub wings / pylons
-      "M11.5,20.5 L18.2,19.2 L18.5,21.2 L11.8,22.5 Z",
-      "M21.8,19.2 L28.5,20.5 L28.2,22.5 L21.5,21.2 Z",
       // tail rotor
       "M20,35.2 m-2.4,0 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0",
     ],
@@ -201,10 +216,12 @@ export const MIL_SILHOUETTES: Record<MilAircraftRole, SilhouetteDef> = {
       "L27,34.5 L20,37.2 L13,34.5 L16.5,30.2 L17,16.8 L7,19.8 " +
       "L6.5,17.2 L17.8,9.2 Z",
     accents: [
-      // rotodome
+      "M18.6,6.8 L21.4,6.8 L21.1,10.5 L18.9,10.5 Z",
+    ],
+    // rotodome — 선으로만 (채우면 동체를 덮는 검은 원이 된다)
+    rings: [
       "M20,18.5 m-6.2,0 a6.2,6.2 0 1,0 12.4,0 a6.2,6.2 0 1,0 -12.4,0",
       "M20,18.5 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0",
-      "M18.6,6.8 L21.4,6.8 L21.1,10.5 L18.9,10.5 Z",
     ],
   },
 
