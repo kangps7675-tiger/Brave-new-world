@@ -23,9 +23,31 @@ const LAST_GOOD_MAX = 40;
 
 const lastGood = new Map<string, HolderParseResult>();
 
-function cacheKeyOf(eventId: string): string {
-  return `polymarket:holders:v1:${eventId}`;
+type Lang = "ko" | "en";
+
+function cacheKeyOf(eventId: string, lang: Lang): string {
+  return `polymarket:holders:v2:${lang}:${eventId}`;
 }
+
+/** 응답에 실리는 안내 문구 — 화면 언어를 따른다. 영어 화면에 한국어가 섞이지 않게 서버가 고른다 */
+const MESSAGES = {
+  staleFallback: {
+    ko: "Polymarket 코멘트 응답이 없어 마지막으로 받아 둔 값을 보여 줍니다.",
+    en: "Polymarket returned no comments, so the last values received are shown.",
+  },
+  noneReceived: {
+    ko: "이 사건에서 포지션을 들고 쓴 코멘트를 받지 못했습니다.",
+    en: "No comments from position holders on this event could be retrieved.",
+  },
+  tooShort: {
+    ko: "보유자 코멘트는 있지만 인용할 만한 길이의 글이 없습니다.",
+    en: "Position holders commented, but none wrote enough to quote.",
+  },
+  noneYet: {
+    ko: "이 질문에 포지션을 들고 쓴 코멘트가 아직 없습니다.",
+    en: "No position holder has commented on this question yet.",
+  },
+} as const;
 
 function emptyPayload(eventId: string, error: string, messages: string[]): PolymarketHoldersPayload {
   return {
@@ -59,7 +81,8 @@ export async function GET(request: Request) {
     const urlRaw = (searchParams.get("url") ?? "").trim();
     const url = /^https:\/\/polymarket\.com\//.test(urlRaw) ? urlRaw : `https://polymarket.com/event/${eventId}`;
 
-    const key = cacheKeyOf(eventId);
+    const lang: Lang = searchParams.get("lang") === "en" ? "en" : "ko";
+    const key = cacheKeyOf(eventId, lang);
     const cached = getCached<PolymarketHoldersPayload>(key);
     if (cached) {
       return NextResponse.json({ ...cached, source: "cache" }, { headers: publicCacheHeaders({ sMaxAge: 300, swr: 600 }) });
@@ -100,14 +123,14 @@ export async function GET(request: Request) {
             eventId,
             fetchedAt: new Date().toISOString(),
             source: "stale",
-            messages: ["Polymarket 코멘트 응답이 없어 마지막으로 받아 둔 값을 보여 줍니다."],
+            messages: [MESSAGES.staleFallback[lang]],
           },
           { headers: NO_STORE_HEADERS },
         );
       }
       return NextResponse.json(
         emptyPayload(eventId, failed ? "holders_unavailable" : "holders_empty", [
-          "이 사건에서 포지션을 들고 쓴 코멘트를 받지 못했습니다.",
+          MESSAGES.noneReceived[lang],
         ]),
         { headers: NO_STORE_HEADERS },
       );
@@ -131,8 +154,8 @@ export async function GET(request: Request) {
         parsed.notes.length === 0
           ? [
               parsed.holderCount > 0
-                ? "보유자 코멘트는 있지만 인용할 만한 길이의 글이 없습니다."
-                : "이 질문에 포지션을 들고 쓴 코멘트가 아직 없습니다.",
+                ? MESSAGES.tooShort[lang]
+                : MESSAGES.noneYet[lang],
             ]
           : [],
     };

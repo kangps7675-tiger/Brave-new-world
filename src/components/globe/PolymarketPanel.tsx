@@ -189,6 +189,7 @@ export function PolymarketPanel({
       tokenId: market.tokenId,
       p: String(market.probability),
       url: market.url,
+      lang,
     });
     if (market.noTokenId) holderParams.set("noTokenId", market.noTokenId);
     const whaleParams = new URLSearchParams({ conditionId: market.conditionId ?? "" });
