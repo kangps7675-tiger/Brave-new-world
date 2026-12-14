@@ -1,3 +1,5 @@
+import { readFileSync, copyFileSync, mkdirSync, existsSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -5,6 +7,25 @@ import { expect, test, type Page } from "@playwright/test";
  * PR 본문에 올릴 그림을 만들기 위한 것이고, 확인이 끝나면 지운다.
  * (아티팩트 업로드가 실패 시에만 돌기 때문에 마지막에 일부러 실패시킨다.)
  */
+
+/**
+ * e2e 웹서버는 `npm run build:next`로 띄운다 — prebuild가 없어 MapLibre 워커가 public/에 없다.
+ * 워커가 404면 벡터 타일이 한 장도 안 그려져 지구본이 바탕색 원판이 된다.
+ * next start는 public/을 디스크에서 바로 서빙하므로, 테스트 시작 시 복사해두면 그 요청부터 살아난다.
+ */
+test.beforeAll(() => {
+  const root = process.cwd();
+  const dist = join(root, "node_modules/maplibre-gl/dist");
+  const version = JSON.parse(
+    readFileSync(join(root, "node_modules/maplibre-gl/package.json"), "utf8"),
+  ).version as string;
+  const dest = join(root, "public/maplibre-gl", version);
+  mkdirSync(dest, { recursive: true });
+  for (const file of ["maplibre-gl-worker.mjs", "maplibre-gl-shared.mjs"]) {
+    if (existsSync(join(dist, file))) copyFileSync(join(dist, file), join(dest, file));
+  }
+  console.log("maplibre worker ->", dest);
+});
 
 test.use({ viewport: { width: 1920, height: 945 }, trace: "off", video: "off", screenshot: "off" });
 
