@@ -590,6 +590,7 @@ import { useModeSceneHandlers } from "@/components/globe/hooks/useModeSceneHandl
 import { useAlertAndAutoOfferEffects } from "@/components/globe/hooks/useAlertAndAutoOfferEffects";
 import { useDismissClickGuard } from "@/components/globe/hooks/useDismissClickGuard";
 import { useFlyThenOpen } from "@/hooks/useFlyThenOpen";
+import { useGlobeFlightRequest } from "@/components/globe/hooks/useGlobeFlightRequest";
 import { useLayerPanelActions } from "@/components/globe/hooks/useLayerPanelActions";
 import { useStableGlobeLayers } from "@/components/globe/hooks/useStableGlobeLayers";
 import { useStrategicPathLayers } from "@/components/globe/hooks/useStrategicPathLayers";
@@ -2443,6 +2444,16 @@ export function GlobeDashboard({
     globeRef,
     globeReady: globeReady && !isPhoneUi,
     flyTo,
+  });
+
+  /**
+   * 소개 막에서 고른 자리로 카메라를 옮긴다 — 「카드/길목을 눌렀는데 왜 안 날아가냐」 (2026-12-15).
+   * 막은 이 컴포넌트의 형제라 flyTo를 못 부르므로, 막이 좌표만 우편함에 남기고 여기서 받아 쓴다.
+   * 부팅 중에 눌렀으면 준비되는 순간 날아간다(요청을 버리지 않는다).
+   */
+  useGlobeFlightRequest({
+    globeReady: globeReady && !isPhoneUi,
+    fly: (lat, lng, altitude) => flyTo(lat, lng, altitude, prefersReducedMotion() ? 0 : 1400),
   });
 
   /**

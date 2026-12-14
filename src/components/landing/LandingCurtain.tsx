@@ -8,7 +8,9 @@ import { z } from "@/lib/uiStack";
 import { readLangChoiceDone } from "@/components/globe/formatters";
 import { loadLayerPrefs } from "@/lib/layerPrefs";
 import { landingCopy } from "@/components/landing/landingCopy";
-import { LandingContent, type EnterPlace } from "@/components/landing/LandingContent";
+import { LandingContent, type EnterPlace, type FlyPointHandler } from "@/components/landing/LandingContent";
+import { LANDING_FLY_ALTITUDE, type LandingFlyTarget } from "@/lib/landingFly";
+import { requestGlobeFlight } from "@/lib/globeFlightRequest";
 import { publishLandingLanguage, readLandingLanguageChoice, useLandingLanguage } from "@/lib/landingLanguage";
 import {
   isLandingCurtainLifted,
@@ -35,6 +37,12 @@ import {
  *
  * 안개는 WebGL이 아니라 저해상도 2D 캔버스다(약 200×110 픽셀을 CSS로 늘리고 blur).
  * 지구본이 GPU를 쓰는 순간에 셰이더를 하나 더 띄우면 저사양 기기에서 끊긴다.
+ *
+ * ── 눌렀으면 그 자리로 간다 (2026-12-15) ─────────────────────
+ * 막 위의 사건 카드·길목 점은 "어디서 났는지"를 보여 주는 자리다. 눌러도 기본 자리에 서면
+ * 보여 준 것과 도착한 곳이 달라진다. 그래서 누를 때 좌표를 `requestGlobeFlight`로 남기고
+ * 막을 걷는다. 지구본이 아직 부팅 중이면 그 훅이 들고 있다가 준비되는 순간 날아간다
+ * (`@/components/globe/hooks/useGlobeFlightRequest`).
  */
 
 /**
@@ -140,7 +148,7 @@ export function LandingCurtain({
   }, []);
 
   const requestLift = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
+    (event: React.MouseEvent<HTMLElement>, target?: LandingFlyTarget | null) => {
       if (!readLangChoiceDone()) {
         publishLandingLanguage(readLandingLanguageChoice() ?? loadLayerPrefs().labelLanguage);
       }
@@ -149,9 +157,23 @@ export function LandingCurtain({
         x: (r.left + r.width / 2) / window.innerWidth,
         y: (r.top + r.height / 2) / window.innerHeight,
       };
+      // 눌러서 고른 자리 — 막이 걷히는 동안 지구본이 미리 거기로 간다
+      if (target) {
+        requestGlobeFlight({
+          lat: target.lat,
+          lng: target.lng,
+          altitude: target.altitude ?? LANDING_FLY_ALTITUDE,
+        });
+      }
       send({ type: "click", ready });
     },
     [ready, send],
+  );
+
+  /** 길목 점·칩 — 막을 걷으며 그 자리로 간다 */
+  const flyToPoint = useCallback<FlyPointHandler>(
+    (target, event) => requestLift(event, target),
+    [requestLift],
   );
 
   /** 예약해 둔 사람 — 준비가 끝나는 순간 함께 걷는다. 진행률은 여기에 닿지 않는다. */
@@ -287,6 +309,7 @@ export function LandingCurtain({
       >
         <div ref={contentRef} style={{ transformOrigin: "50% 30%", willChange: lifting ? "opacity, filter, transform" : undefined }}>
           <LandingContent
+            onFlyPoint={flyToPoint}
             renderEnter={(place) => (
               <button
                 type="button"
@@ -297,10 +320,10 @@ export function LandingCurtain({
                 {label(place)}
               </button>
             )}
-            renderCaseOpen={(className, children) => (
+            renderCaseOpen={(className, children, target) => (
               <button
                 type="button"
-                onClick={requestLift}
+                onClick={(event) => requestLift(event, target)}
                 aria-busy={!ready}
                 className={`${className} cursor-pointer border-0 font-[inherit] tabular-nums`}
               >

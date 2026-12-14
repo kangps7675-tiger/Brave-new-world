@@ -122,12 +122,12 @@ export function LandingSignup() {
       <div>
         <p className={LABEL}>{pick(lang, "신청", "Subscribe")}</p>
         <h3 className="mt-3 text-lg font-medium text-signal">
-          {pick(lang, "매일 아침, 브리핑 한 통", "One briefing, every morning")}
+          {pick(lang, "아침마다 한 통", "One email each morning")}
         </h3>
         <p className={`mt-2 text-meta leading-relaxed ${MUTED}`}>
           {pick(
             lang,
-            "전선별 새 소식과 공식 문서 원문을 매일 아침 7시에 한 통으로, 고른 언어로 보내 드려요. 한국어 판에는 한국 시사점이 붙습니다.",
+            "전선별 새 소식과 공식 문서 원문을 매일 아침 7시에, 고른 언어로 한 통 보내 드려요. 한국어 판에는 한국 시사점이 붙습니다.",
             "Front-by-front news and the primary documents behind it, one email at 7 a.m. KST, in the language you choose.",
           )}
         </p>
@@ -215,7 +215,7 @@ export function LandingSignup() {
         <p className={`m-0 text-meta leading-relaxed ${MUTED}`}>
           {pick(
             lang,
-            "한 주제를 줄글로 깊이 풀고, 근거를 인용과 주석으로 달아 보내는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에 한 통이 옵니다. 확인 링크를 누르면 고르신 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 이 요일 일정으로 이어집니다. 매일 아침 브리핑에 더해 신청한 분께만 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
+            "한 주제를 줄글로 깊이 다루고, 근거를 인용과 각주로 붙이는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에 한 통이 옵니다. 확인 링크를 누르면 고르신 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 이 요일 일정으로 이어집니다. 매일 아침 브리핑에 더해 신청한 분께만 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
             "Long-form reports on one topic, written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get one report on the weekday of each topic you pick. Right after you press the confirmation link, every topic you picked is sent once; after that the weekday schedule takes over. Sent only to people who request them, on top of the morning briefing. The free scope is not decided.",
           )}
         </p>
