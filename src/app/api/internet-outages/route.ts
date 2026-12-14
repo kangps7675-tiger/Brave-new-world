@@ -4,11 +4,13 @@ import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { logApiRoute } from "@/lib/apiRouteLog";
 import {
   IODA_ATTRIBUTION,
+  IODA_API_BASE,
   IODA_SITE,
   buildIodaAlertsUrl,
   normalizeIodaAlerts,
   type InternetOutageAlert,
 } from "@/lib/internetOutages";
+import { coolingDown, describeCooldown, noteUpstreamFailure, noteUpstreamSuccess, upstreamKey } from "@/lib/upstreamCooldown";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,6 +83,26 @@ export async function GET(request: Request) {
   const from = until - days * 86_400;
   const url = buildIodaAlertsUrl(from, until, ALERT_LIMIT);
 
+  // 403·429면 잠시 부르지 않는다 — 마지막 성공 응답(1시간 안)을 그대로 보여 주고 이유를 적는다
+  const resting = coolingDown(upstreamKey(IODA_API_BASE));
+  if (resting) {
+    const code = describeCooldown(resting);
+    if (hit && now - hit.at < STALE_TTL_MS) {
+      return NextResponse.json(
+        payload(hit.alerts, {
+          days,
+          cached: true,
+          stale: true,
+          degraded: true,
+          error: code,
+          fetchedAt: new Date(hit.at).toISOString(),
+        }),
+        { headers: PUBLIC_CACHE },
+      );
+    }
+    return NextResponse.json(payload([], { days, degraded: true, error: code }), { headers: NO_STORE });
+  }
+
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -99,6 +121,7 @@ export async function GET(request: Request) {
     }
 
     if (!res.ok) {
+      noteUpstreamFailure(upstreamKey(url), { status: res.status });
       throw Object.assign(new Error(`upstream_http_${res.status}`), {
         publicCode: `upstream_http_${res.status}`,
       });
@@ -106,6 +129,7 @@ export async function GET(request: Request) {
 
     const json: unknown = await res.json();
     const alerts = normalizeIodaAlerts(json);
+    noteUpstreamSuccess(upstreamKey(url));
 
     cache.set(days, { at: now, alerts });
 

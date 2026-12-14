@@ -54,13 +54,29 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 function normalizeQuoteList(
   quotes: Awaited<ReturnType<typeof yahooFinance.quote>>,
 ): Array<Record<string, unknown>> {
-  if (Array.isArray(quotes)) return quotes as Array<Record<string, unknown>>;
-  if (quotes && typeof quotes === "object") return [quotes as Record<string, unknown>];
+  if (Array.isArray(quotes)) return quotes.filter((q): q is Record<string, unknown> => Boolean(q) && typeof q === "object");
+  if (quotes && typeof quotes === "object") {
+    // 일부 응답은 { quoteResponse: { result: [...] } } 로 한 겹 더 싸여 온다
+    const wrapped = (quotes as { quoteResponse?: { result?: unknown } }).quoteResponse?.result;
+    if (Array.isArray(wrapped)) return wrapped.filter((q): q is Record<string, unknown> => Boolean(q) && typeof q === "object");
+    return [quotes as Record<string, unknown>];
+  }
   return [];
 }
 
+/**
+ * 숫자 칸 방어 — Yahoo는 같은 칸을 숫자로도 문자열로도 준다(형식이 바뀐 날 바로 터진다).
+ * 숫자로 읽을 수 없으면 null이다. 0으로 둔갑시키지 않는다 — 0%는 거짓 정보다.
+ */
 function finiteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 /**
@@ -130,13 +146,13 @@ export async function fetchPriceNearTimestamp(
         period2,
         interval: "1d",
       });
-      return closestBarClose(chart.quotes ?? [], atMs);
+      return closestBarClose(chartQuotes(chart), atMs);
     }
 
     const period1 = new Date(atMs - 45 * 60 * 1000);
     const period2 = new Date(atMs + 45 * 60 * 1000);
     const chart = await yahooFinance.chart(symbol, { period1, period2, interval: "15m" });
-    return closestBarClose(chart.quotes ?? [], atMs);
+    return closestBarClose(chartQuotes(chart), atMs);
   } catch {
     // 15분 실패 시 일봉 폴백 (경계 구간)
     try {
@@ -147,7 +163,7 @@ export async function fetchPriceNearTimestamp(
         period2,
         interval: "1d",
       });
-      return closestBarClose(chart.quotes ?? [], atMs);
+      return closestBarClose(chartQuotes(chart), atMs);
     } catch {
       return null;
     }
@@ -161,13 +177,14 @@ function closestBarClose(
   let closest: number | null = null;
   let closestDiff = Infinity;
   for (const bar of quotes) {
-    if (typeof bar.close !== "number" || !Number.isFinite(bar.close)) continue;
+    const close = finiteNumber(bar.close);
+    if (close == null) continue;
     const barDate =
       bar.date instanceof Date ? bar.date : new Date(bar.date as unknown as string);
     if (!Number.isFinite(barDate.getTime())) continue;
     const diff = Math.abs(barDate.getTime() - atMs);
     if (diff < closestDiff) {
-      closest = bar.close;
+      closest = close;
       closestDiff = diff;
     }
   }
@@ -187,9 +204,9 @@ export async function fetchDailyVolatilityPercent(symbol: string): Promise<numbe
       period1: new Date(Date.now() - 45 * 24 * 60 * 60 * 1000),
       interval: "1d",
     });
-    const closes = (chart.quotes ?? [])
-      .map((bar) => bar.close)
-      .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+    const closes = chartQuotes(chart)
+      .map((bar) => finiteNumber(bar.close))
+      .filter((value): value is number => value != null);
     if (closes.length < 10) return null;
 
     const returns: number[] = [];
@@ -222,6 +239,12 @@ export function isUsMarketLikelyOpen(at: Date = new Date()): boolean {
   return true;
 }
 
+/** 차트 응답의 봉 목록 — 없거나 배열이 아니면 빈 목록 */
+function chartQuotes(chart: unknown): Array<{ date?: Date | string | null; close?: number | null }> {
+  const quotes = (chart as { quotes?: unknown } | null | undefined)?.quotes;
+  return Array.isArray(quotes) ? (quotes as Array<{ date?: Date | string | null; close?: number | null }>) : [];
+}
+
 /** 일봉 종가 스파크라인 — 전일대비 추세와 같은 축 */
 async function fetchDailySparkline(symbol: string): Promise<number[]> {
   try {
@@ -229,9 +252,9 @@ async function fetchDailySparkline(symbol: string): Promise<number[]> {
       period1: new Date(Date.now() - DAILY_SPARK_DAYS * 24 * 60 * 60 * 1000),
       interval: "1d",
     });
-    return (chart.quotes ?? [])
-      .map((bar) => bar.close)
-      .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+    return chartQuotes(chart)
+      .map((bar) => finiteNumber(bar.close))
+      .filter((value): value is number => value != null);
   } catch {
     return [];
   }
@@ -301,7 +324,7 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
   }
 
   const ordered = [...STOCK_TICKER_SYMBOLS, ...FRED_ONLY_TICKER_SYMBOLS];
-  return ordered.map(
+  const items = ordered.map(
     (config) =>
       bySymbol.get(config.symbol) ?? {
         symbol: config.symbol,
@@ -313,6 +336,44 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
         sparkline: [],
       },
   );
+  /**
+   * 한 건도 못 읽었으면 빈 시세를 200으로 내보내지 않는다.
+   * 빈 값은 12분 캐시에 앉아 화면을 그대로 비워 두기 때문에, 실패로 밝혀야 다음 요청이 다시 받는다.
+   */
+  if (items.length > 0 && items.every((item) => item.price == null)) {
+    throw new Error("시세를 한 건도 읽지 못했습니다(Yahoo 빈 응답·형식 오류)");
+  }
+  return items;
+}
+
+/** 한 번에 여러 종목 시세를 받되, 묶음 호출이 통째로 터지면 종목별로 다시 시도한다 */
+const QUOTE_FALLBACK_CONCURRENCY = 4;
+
+async function quoteEachSymbol(symbols: string[]): Promise<Array<Record<string, unknown>>> {
+  const out: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < symbols.length; i += QUOTE_FALLBACK_CONCURRENCY) {
+    const chunk = symbols.slice(i, i + QUOTE_FALLBACK_CONCURRENCY);
+    const settled = await Promise.allSettled(chunk.map((symbol) => yahooFinance.quote(symbol)));
+    for (const result of settled) {
+      if (result.status === "fulfilled") out.push(...normalizeQuoteList(result.value));
+    }
+  }
+  return out;
+}
+
+/**
+ * Yahoo 묶음 시세 — 형식이 깨졌거나 한 종목 때문에 통째로 실패해도 나머지는 살린다.
+ *
+ * 예전에는 `yahooFinance.quote(symbols)` 하나가 던지면 응답 전체가 502가 됐다(같은
+ * “시세 형식 오류” 로그가 하루에도 몇 번). 지금은 묶음이 실패하면 종목별로 다시 물어
+ * 읽힌 종목만 쓴다. 하나도 못 읽었을 때만 빈 목록이고, 그때는 호출부가 밝힌다.
+ */
+async function quoteSymbolsSafely(symbols: string[]): Promise<Array<Record<string, unknown>>> {
+  try {
+    return normalizeQuoteList(await yahooFinance.quote(symbols));
+  } catch {
+    return quoteEachSymbol(symbols);
+  }
 }
 
 /** Yahoo quote + 일봉 스파크라인 — 전일대비 등락 */
@@ -322,12 +383,12 @@ async function fetchYahooTickers(
   if (configs.length === 0) return [];
   const symbols = configs.map((item) => item.symbol);
   const [quotes, sparklines] = await Promise.all([
-    yahooFinance.quote(symbols),
+    quoteSymbolsSafely(symbols),
     Promise.all(configs.map((config) => fetchDailySparkline(config.symbol))),
   ]);
   const quoteBySymbol = new Map<string, Record<string, unknown>>();
 
-  for (const quote of normalizeQuoteList(quotes)) {
+  for (const quote of quotes) {
     const symbol = typeof quote.symbol === "string" ? quote.symbol : null;
     if (symbol) quoteBySymbol.set(symbol, quote);
   }
