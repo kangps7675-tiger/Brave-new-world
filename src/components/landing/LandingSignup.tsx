@@ -9,14 +9,23 @@ import { EMAIL_LANGS, LANG_NATIVE, langOptionLabel, normalizeEmailLang, type Ema
 import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot";
 
 /**
- * 랜딩 하단 메일 신청. 기존 `/api/email/subscribe`(하루 한 번 메일, 확인 링크 이중 동의)를 그대로 쓴다.
+ * 랜딩 메일 신청. 기존 `/api/email/subscribe`(하루 한 번 메일, 확인 링크 이중 동의)를 그대로 쓴다.
  * `cv_hp_ref` 칸은 봇 걸러내기용 숨은 칸이다 — 실제 회사명 입력으로 쓰지 말고, 이름을 `company`로
  * 되돌리지 말 것(모바일 자동완성이 회사명을 채워 신청이 조용히 스팸으로 걸린다).
  *
  * 브리핑은 두 판이다(한국어 KR · 글로벌). 접속 국가·브라우저 언어로 서버가 기본 언어를 정해 주고
  * (`GET /api/email/subscribe`), 여기서 작게 보여 준 뒤 원하면 바꾸게 한다 — 바꾼 값이 있으면 그것을 보낸다.
  * 글로벌 판은 영어가 원문이고, 그 밖의 언어를 고르면 같은 브리핑을 그 언어로 번역해 보낸다.
+ *
+ * 2026-12-15: 겉모습만 랜딩의 관제판 톤(각진 테두리, 모노 라벨, 형광 초록 단추)으로 바꿨다.
+ * 칸 이름·전송 본문·동의 문구는 손대지 않았다.
  */
+
+const LABEL = "font-mono text-micro uppercase tracking-[0.14em] text-signal/40";
+const FIELD =
+  "w-full border border-line bg-void px-3 py-2.5 text-signal outline-none placeholder:text-signal/20 focus:border-radar/60";
+const MUTED = "text-signal/45";
+
 export function LandingSignup() {
   const [consent, setConsent] = useState(false);
   const [deepConsent, setDeepConsent] = useState(false);
@@ -108,11 +117,14 @@ export function LandingSignup() {
     <form
       ref={formRef}
       onSubmit={onSubmit}
-      className="relative flex min-w-0 flex-[1_1_380px] flex-col gap-[18px] rounded-xl border border-white/12 bg-[#0a141f] p-8"
+      className="relative flex min-w-0 flex-col gap-[18px] border border-line bg-[#0B0D0F]/90 p-5 sm:p-6"
     >
       <div>
-        <h3 className="m-0 text-xl font-semibold text-white">{pick(lang, "매일 아침, 브리핑 한 통", "One briefing, every morning")}</h3>
-        <p className="mt-2 text-[15px] leading-relaxed text-[#a3b3bf]">
+        <p className={LABEL}>{pick(lang, "신청", "Subscribe")}</p>
+        <h3 className="mt-3 text-lg font-medium text-signal">
+          {pick(lang, "매일 아침, 브리핑 한 통", "One briefing, every morning")}
+        </h3>
+        <p className={`mt-2 text-meta leading-relaxed ${MUTED}`}>
           {pick(
             lang,
             "전선별 새 소식과 공식 문서 원문을 매일 아침 7시에 한 통으로, 고른 언어로 보내 드려요. 한국어 판에는 한국 시사점이 붙습니다.",
@@ -121,8 +133,8 @@ export function LandingSignup() {
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption text-[#8796a3]">
-          <label htmlFor="landing-email-lang" className="text-caption text-[#8796a3]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label htmlFor="landing-email-lang" className={LABEL}>
             {pick(lang, "받으실 언어", "Your language")}
           </label>
           <select
@@ -132,7 +144,7 @@ export function LandingSignup() {
               const next = normalizeEmailLang(e.target.value);
               if (next) setPicked(next);
             }}
-            className="h-9 cursor-pointer rounded-md border border-white/25 bg-[#05080d] px-2 text-caption text-[#d7e0e6] outline-none focus:border-[#5eead4]"
+            className={`${FIELD} h-9 w-auto cursor-pointer appearance-none font-mono text-meta`}
           >
             {EMAIL_LANGS.map((code) => (
               <option key={code} value={code}>
@@ -141,7 +153,7 @@ export function LandingSignup() {
             ))}
           </select>
           {emailLang !== "ko" && emailLang !== "en" && (
-            <span className="text-[#d7e0e6]">
+            <span className="text-meta text-signal/55">
               {pick(
                 lang,
                 `글로벌 브리핑을 ${LANG_NATIVE[emailLang]}로 번역해 보냅니다`,
@@ -151,7 +163,7 @@ export function LandingSignup() {
           )}
         </div>
         {detected?.country && (
-          <p className="m-0 text-caption leading-relaxed text-[#6b7b88]">
+          <p className="m-0 text-meta leading-relaxed text-signal/30">
             {pick(
               lang,
               `접속 국가 ${detected.country} 기준으로 골랐습니다. 언제든 메일 맨 아래에서 바꿀 수 있어요.`,
@@ -159,8 +171,8 @@ export function LandingSignup() {
             )}
           </p>
         )}
-        <label htmlFor="landing-email" className="text-[15px] font-semibold text-white">
-          {pick(lang, "업무용 이메일", "Work email")}
+        <label htmlFor="landing-email" className={`${LABEL} mt-1`}>
+          {pick(lang, "이메일", "Email")}
         </label>
         <input
           id="landing-email"
@@ -169,12 +181,12 @@ export function LandingSignup() {
           required
           maxLength={254}
           autoComplete="email"
-          placeholder="name@company.com"
+          placeholder="you@desk.com"
           onChange={() => phase !== "sending" && setPhase("idle")}
-          className="h-[50px] rounded-md border border-white/25 bg-[#05080d] px-3.5 text-base text-white outline-none placeholder:text-[#6b7b88] focus:border-[#5eead4]"
+          className={`${FIELD} font-mono text-meta`}
         />
       </div>
-      <label className="flex items-start gap-2 text-[15px] leading-snug text-[#d7e0e6]">
+      <label className="flex items-start gap-2 text-meta leading-snug text-signal/70">
         <input
           type="checkbox"
           checked={consent}
@@ -182,21 +194,25 @@ export function LandingSignup() {
             setConsent(e.target.checked);
             if (phase === "consent") setPhase("idle");
           }}
-          className="mt-1 h-4 w-4 shrink-0 accent-[#f5c451]"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[#00ff41]"
         />
         <span>{copy.label}</span>
       </label>
-      <ul className="m-0 list-disc space-y-1 pl-5 text-caption leading-relaxed text-[#8796a3]">
+      <ul className={`m-0 list-disc space-y-1 pl-5 text-micro leading-relaxed ${MUTED}`}>
         {copy.items.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <div id="deep-report" className="flex scroll-mt-24 flex-col gap-2 rounded-lg border border-[#f5c451]/30 bg-[#f5c451]/[0.04] p-4" data-deep-report-signup>
+      <div id="deep-report" className="flex scroll-mt-24 flex-col gap-2 border border-warn/40 bg-warn/[0.05] p-4" data-deep-report-signup>
         <div className="flex flex-wrap items-center gap-2">
-          <h4 className="m-0 text-[16px] font-semibold text-white">{pick(lang, "심층 보고서도 받아 보기", "Also get in-depth reports")}</h4>
-          <span className="rounded border border-[#f5c451]/60 px-1.5 py-0.5 text-micro font-semibold text-[#f5c451]">{pick(lang, "확인하면 바로", "Sent on confirm")}</span>
+          <h4 className="m-0 text-body font-medium text-signal">
+            {pick(lang, "심층 보고서도 받아 보기", "Also get in-depth reports")}
+          </h4>
+          <span className="border border-warn/50 px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.12em] text-warn">
+            {pick(lang, "확인하면 바로", "Sent on confirm")}
+          </span>
         </div>
-        <p className="m-0 text-caption leading-relaxed text-[#a3b3bf]">
+        <p className={`m-0 text-meta leading-relaxed ${MUTED}`}>
           {pick(
             lang,
             "한 주제를 줄글로 깊이 풀고, 근거를 인용과 주석으로 달아 보내는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에 한 통이 옵니다. 확인 링크를 누르면 고르신 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 이 요일 일정으로 이어집니다. 매일 아침 브리핑에 더해 신청한 분께만 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
@@ -204,11 +220,13 @@ export function LandingSignup() {
           )}
         </p>
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-          <legend className="mb-1 p-0 text-[15px] font-semibold text-white">{pick(lang, "받을 분야 (요일마다 한 분야)", "Topics (one per weekday)")}</legend>
+          <legend className="mb-1 p-0 text-meta font-medium text-signal/80">
+            {pick(lang, "받을 분야 (요일마다 한 분야)", "Topics (one per weekday)")}
+          </legend>
           {DEEP_REPORT_CATEGORIES.map((c) => {
             const on = deepCats.includes(c.id);
             return (
-              <label key={c.id} className="flex items-center gap-2 text-[15px] text-[#d7e0e6]">
+              <label key={c.id} className="flex items-center gap-2 text-meta text-signal/70">
                 <input
                   type="checkbox"
                   checked={on}
@@ -216,9 +234,9 @@ export function LandingSignup() {
                     setDeepCats(on ? deepCats.filter((id) => id !== c.id) : [...deepCats, c.id]);
                     if (phase === "deepCategories") setPhase("idle");
                   }}
-                  className="h-4 w-4 shrink-0 accent-[#f5c451]"
+                  className="h-4 w-4 shrink-0 accent-[#ffb800]"
                 />
-                <span className="w-6 text-[#f5c451]">{weekdayLabel(c.weekday, lang === "ko" ? "ko" : "en")}</span>
+                <span className="w-6 font-mono text-micro uppercase text-warn">{weekdayLabel(c.weekday, lang === "ko" ? "ko" : "en")}</span>
                 <span>{lang === "ko" ? c.ko : c.en}</span>
               </label>
             );
@@ -229,12 +247,12 @@ export function LandingSignup() {
               setDeepCats(deepCats.length === DEEP_REPORT_CATEGORIES.length ? [] : DEEP_REPORT_CATEGORIES.map((c) => c.id));
               if (phase === "deepCategories") setPhase("idle");
             }}
-            className="mt-1 self-start bg-transparent p-0 text-caption text-[#f5c451] underline underline-offset-2"
+            className="mt-1 self-start bg-transparent p-0 font-mono text-micro uppercase tracking-[0.1em] text-warn underline underline-offset-2"
           >
             {deepCats.length === DEEP_REPORT_CATEGORIES.length ? pick(lang, "전체 해제", "Clear all") : pick(lang, "7개 전체 선택 (매일 한 통)", "Select all 7 (one a day)")}
           </button>
         </fieldset>
-        <label className="flex items-start gap-2 text-[15px] leading-snug text-[#d7e0e6]">
+        <label className="flex items-start gap-2 text-meta leading-snug text-signal/70">
           <input
             type="checkbox"
             checked={deepConsent}
@@ -242,11 +260,11 @@ export function LandingSignup() {
               setDeepConsent(e.target.checked);
               if (phase === "deepConsent") setPhase("idle");
             }}
-            className="mt-1 h-4 w-4 shrink-0 accent-[#f5c451]"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[#ffb800]"
           />
           <span>{deepCopy.label}</span>
         </label>
-        <ul className="m-0 list-disc space-y-1 pl-5 text-caption leading-relaxed text-[#8796a3]">
+        <ul className={`m-0 list-disc space-y-1 pl-5 text-micro leading-relaxed ${MUTED}`}>
           {deepCopy.items.map((line) => (
             <li key={line}>{line}</li>
           ))}
@@ -255,7 +273,7 @@ export function LandingSignup() {
           type="button"
           onClick={onDeepRequest}
           disabled={phase === "sending"}
-          className="h-[48px] rounded-md border border-[#f5c451]/70 bg-transparent text-[16px] font-semibold text-[#f5c451] hover:bg-[#f5c451]/10 disabled:opacity-60"
+          className="mt-1 inline-flex items-center justify-center gap-2 border border-warn/60 px-4 py-2.5 font-mono text-meta uppercase tracking-[0.12em] text-warn transition-colors hover:bg-warn/10 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
         >
           {pick(lang, "심층 보고서도 함께 신청", "Request in-depth reports too")}
         </button>
@@ -267,18 +285,19 @@ export function LandingSignup() {
       <button
         type="submit"
         disabled={phase === "sending"}
-        className="h-[54px] rounded-md border border-white/25 bg-transparent text-[17px] font-semibold text-white hover:border-white/60 disabled:opacity-60"
+        className="group inline-flex w-full items-center justify-center gap-2 bg-radar px-4 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-void transition-all hover:bg-radar/90 hover:shadow-[0_0_32px_-8px_rgba(0,255,65,0.65)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
       >
-        {phase === "sending" ? pick(lang, "보내는 중…", "Sending…") : pick(lang, "매일 아침 브리핑 받기", "Get the daily briefing")}
+        {phase === "sending" ? pick(lang, "보내는 중…", "Sending…") : pick(lang, "매일 아침 브리핑 받기", "Get the briefing")}
       </button>
-      <p aria-live="polite" className="m-0 min-h-[1.25rem] text-sm leading-relaxed">
+      {/* 한 칸에서만 알린다 — 화면 읽기 도구가 바뀐 상태를 한 번에 읽도록 */}
+      <p aria-live="polite" className="m-0 text-meta leading-relaxed">
         {phase === "sent" && (
-          <span className="text-[#5eead4]">
+          <span className="text-radar">
             {pick(lang, "받은편지함에서 확인 링크를 눌러 주세요. 이미 신청하셨다면 메일이 다시 가지 않습니다.", "Open the confirmation link in your inbox. If you already signed up, we will not send it again.")}
           </span>
         )}
         {phase === "sentDeep" && (
-          <span className="text-[#5eead4]">
+          <span className="text-radar">
             {pick(
               lang,
               "받은편지함의 확인 링크를 누르면 아침 브리핑과 고르신 심층 보고서가 한 통씩 바로 도착하고, 그 뒤로는 정해진 요일 일정으로 이어집니다. 이미 구독 중이셨다면 심층 보고서 확인 메일이 따로 갑니다.",
@@ -286,17 +305,22 @@ export function LandingSignup() {
             )}
           </span>
         )}
-        {phase === "consent" && <span className="text-[#fca5a5]">{copy.required}</span>}
+        {phase === "consent" && <span className="text-[#ff6b6f]">{copy.required}</span>}
         {phase === "deepCategories" && (
-          <span className="text-[#fca5a5]">{pick(lang, "심층 보고서로 받을 분야를 하나 이상 골라 주세요.", "Pick at least one topic for the in-depth reports.")}</span>
+          <span className="text-[#ff6b6f]">{pick(lang, "심층 보고서로 받을 분야를 하나 이상 골라 주세요.", "Pick at least one topic for the in-depth reports.")}</span>
         )}
         {phase === "deepConsent" && (
-          <span className="text-[#fca5a5]">{pick(lang, "심층 보고서 신청에 동의해 주세요.", "Please tick the in-depth report consent box.")}</span>
+          <span className="text-[#ff6b6f]">{pick(lang, "심층 보고서 신청에 동의해 주세요.", "Please tick the in-depth report consent box.")}</span>
         )}
-        {phase === "invalid" && <span className="text-[#fca5a5]">{pick(lang, "이메일 주소를 다시 확인해 주세요.", "Check the email address and try again.")}</span>}
+        {phase === "invalid" && (
+          <span className="text-[#ff6b6f]">{pick(lang, "이메일 주소를 다시 확인해 주세요.", "Check the email address and try again.")}</span>
+        )}
         {phase === "down" && (
-          <span className="text-[#fca5a5]">{pick(lang, "지금은 신청을 받지 못하고 있어요. 잠시 뒤 다시 시도해 주세요.", "Sign-up is unavailable right now. Please try again in a moment.")}</span>
+          <span className="text-[#ff6b6f]">{pick(lang, "지금은 신청을 받지 못하고 있어요. 잠시 뒤 다시 시도해 주세요.", "Sign-up is unavailable right now. Please try again in a moment.")}</span>
         )}
+      </p>
+      <p className="m-0 text-center font-mono text-micro uppercase tracking-[0.12em] text-signal/20">
+        {pick(lang, "확인 링크 필요 · 언제든 해지", "Confirm link required · unsubscribe anytime")}
       </p>
     </form>
   );
