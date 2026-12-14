@@ -304,6 +304,13 @@ export function LandingContent({
                   {copy.hero.ctaBriefing}
                   <Icon name="arrowDown" className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5 motion-reduce:transition-none" width={2} />
                 </a>
+                <a
+                  href="#delivers"
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap ${mono} text-micro uppercase tracking-[0.12em] text-radar/70 no-underline hover:text-radar`}
+                >
+                  {copy.hero.ctaAll}
+                  <span aria-hidden="true">↓</span>
+                </a>
               </div>
 
               <div
@@ -445,6 +452,47 @@ export function LandingContent({
           </div>
         </section>
 
+        {/* DELIVERS — 제공 범위: 이 사이트가 지금 하는 일을 네 묶음으로 전부 적는다 */}
+        <section id="delivers" className="scroll-mt-14 border-t border-line/70 bg-[#08090B]">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <SectionHead
+              eyebrow={copy.delivers.eyebrow}
+              title={copy.delivers.title}
+              body={copy.delivers.body}
+              lang={lang}
+            />
+            <div className="mt-10 grid items-start gap-4 lg:grid-cols-2">
+              {copy.delivers.modules.map((mod) => (
+                <div key={mod.no} className="border border-line bg-[#0B0D0F]">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line/70 px-4 py-3">
+                    <span className={`${mono} text-micro text-signal/25`}>{mod.no}</span>
+                    <h3 className="text-lg font-medium tracking-tight text-signal">{mod.title}</h3>
+                    <span
+                      className={`ml-auto border border-line px-1.5 py-0.5 ${mono} text-micro uppercase tracking-[0.12em] text-radar/70`}
+                    >
+                      {mod.tag}
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-line/40">
+                    {mod.items.map((item) => (
+                      <li key={item.name} className="flex items-start gap-2.5 px-4 py-2.5">
+                        <span className="mt-[7px] h-1 w-1 shrink-0 bg-radar/60" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <div className="text-caption font-medium text-signal/85">{item.name}</div>
+                          <div className="mt-1 text-meta leading-relaxed text-signal/45">{item.note}</div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className={`border-t border-line/60 px-4 py-2.5 ${mono} text-micro leading-relaxed tracking-[0.06em] text-signal/30`}>
+                    {mod.foot}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* CASE — 사건 파일 */}
         <section id="case" className="scroll-mt-14 border-t border-line/70 bg-[#08090B]">
           <div className={`${WRAP} py-14 sm:py-20`}>
@@ -503,7 +551,7 @@ export function LandingContent({
                   <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-signal/45`}>
                     {copy.investigate.panel.title}
                   </span>
-                  <span className={`${mono} text-micro uppercase tracking-[0.14em] text-signal/25`}>
+                  <span className={`${mono} text-micro tracking-[0.14em] text-signal/25`}>
                     {copy.investigate.panel.path}
                   </span>
                 </div>
@@ -605,27 +653,6 @@ export function LandingContent({
                 </div>
                 <p className="mt-4 text-meta leading-relaxed text-signal/40">{copy.maritime.note}</p>
               </div>
-            </div>
-          </div>
-        </section>
-
-        {/* LAYERS — 지구본 위 */}
-        <section id="layers" className="scroll-mt-14 border-t border-line/70 bg-[#08090B]">
-          <div className={`${WRAP} py-14 sm:py-20`}>
-            <SectionHead
-              eyebrow={copy.layers.eyebrow}
-              title={copy.layers.title}
-              body={copy.layers.body}
-              lang={lang}
-            />
-            <div className="mt-10 grid gap-px border border-line/70 bg-line/70 sm:grid-cols-2 lg:grid-cols-4">
-              {copy.layers.items.map((item) => (
-                <div key={item.title} className="bg-void p-5">
-                  <Icon name={item.icon as IconName} className="h-4 w-4 text-radar/70" />
-                  <h3 className="mt-3.5 text-caption font-medium text-signal">{item.title}</h3>
-                  <p className="mt-1.5 text-meta leading-relaxed text-signal/45">{item.body}</p>
-                </div>
-              ))}
             </div>
           </div>
         </section>

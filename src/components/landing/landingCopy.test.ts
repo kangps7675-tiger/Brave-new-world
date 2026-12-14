@@ -129,6 +129,30 @@ describe("랜딩 문구", () => {
     expect(landingCopy("en").maritime.chips).toHaveLength(8);
   });
 
+  it("제공 범위는 네 묶음이고, 한·영 문항 수가 같다", () => {
+    for (const lang of ["ko", "en"] as const) {
+      const modules = landingCopy(lang).delivers.modules;
+      expect(modules.map((m) => m.no)).toEqual(["01", "02", "03", "04"]);
+      for (const mod of modules) {
+        expect(mod.items.length, mod.title).toBeGreaterThanOrEqual(5);
+      }
+    }
+    const counts = (lang: "ko" | "en") => landingCopy(lang).delivers.modules.map((m) => m.items.length);
+    expect(counts("ko")).toEqual(counts("en"));
+  });
+
+  it("제공 범위에만 있는 기능을 지어내지 않는다 — 확인한 것만 적는다", () => {
+    const all = collectStrings(landingCopy("ko").delivers).join(" ");
+    // 아직 화면에 없는 것
+    expect(all).not.toContain("잠수함");
+    expect(all).not.toContain("GDELT");
+    expect(all).not.toContain("111");
+    // 있고 있는 것
+    expect(all).toContain("GPS 재밍");
+    expect(all).toContain("폴리마켓");
+    expect(all).toContain("색인함");
+  });
+
   it("상단 메뉴에 설문조사 링크 문구가 있고, 구글 폼 주소는 https 다", async () => {
     expect(landingCopy("ko").navSurvey).toBe("설문조사");
     expect(landingCopy("en").navSurvey).toBe("Survey");

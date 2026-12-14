@@ -97,7 +97,7 @@ export function LandingCasePreview() {
                 <span className="truncate text-caption text-signal/65">{row.claim}</span>
                 <span className={`ml-auto shrink-0 ${mono} text-micro text-signal/25`}>{row.source}</span>
                 <span
-                  className={`w-[100px] shrink-0 whitespace-nowrap text-right ${mono} text-micro uppercase tracking-[0.08em] ${CLAIM_CHIP[row.tone]}`}
+                  className={`w-[112px] shrink-0 whitespace-nowrap text-right ${mono} text-micro uppercase tracking-[0.08em] ${CLAIM_CHIP[row.tone]}`}
                 >
                   {row.grade}
                 </span>
@@ -125,30 +125,30 @@ export function LandingClaimTable() {
     <div className="border border-line bg-[#0B0D0F]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 px-4 py-2.5">
         <span className={`${mono} text-micro uppercase tracking-[0.18em] text-signal/45`}>{table.title}</span>
-        <span className={`flex items-center gap-1 ${mono} text-micro uppercase tracking-[0.12em] text-signal/25`}>
+        <span className={`flex items-center gap-1 ${mono} text-micro tracking-[0.12em] text-signal/25`}>
           <Icon name="link" className="h-2.5 w-2.5" width={2} />
           {table.share}
         </span>
       </div>
       <div
-        className={`grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-line/50 px-4 py-1.5 ${mono} text-micro uppercase tracking-[0.14em] text-signal/25`}
+        className={`grid grid-cols-[minmax(0,1fr)_56px_56px_108px] gap-x-3 border-b border-line/50 px-4 py-1.5 ${mono} text-micro uppercase tracking-[0.14em] text-signal/25`}
       >
         <span>{table.head[0]}</span>
-        <span className="w-16 text-right">{table.head[1]}</span>
-        <span className="w-16 text-right">{table.head[2]}</span>
-        <span className="w-[92px] text-right">{table.head[3]}</span>
+        <span className="text-right">{table.head[1]}</span>
+        <span className="text-right">{table.head[2]}</span>
+        <span className="text-right">{table.head[3]}</span>
       </div>
       <div className="divide-y divide-line/40">
         {table.rows.map((row) => (
           <div
             key={row.claim}
-            className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-3 px-4 py-2.5 transition-colors hover:bg-white/[0.02] motion-reduce:transition-none"
+            className="grid grid-cols-[minmax(0,1fr)_56px_56px_108px] items-center gap-x-3 px-4 py-2.5 transition-colors hover:bg-white/[0.02] motion-reduce:transition-none"
           >
-            <span className="text-caption text-signal/70">{row.claim}</span>
-            <span className={`w-16 text-right ${mono} text-micro text-signal/35`}>{row.press}</span>
-            <span className={`w-16 text-right ${mono} text-micro text-signal/35`}>{row.physical}</span>
+            <span className="truncate text-caption text-signal/70">{row.claim}</span>
+            <span className={`whitespace-nowrap text-right ${mono} text-micro text-signal/35`}>{row.press}</span>
+            <span className="truncate text-right font-mono text-micro text-signal/35">{row.physical}</span>
             <span
-              className={`w-[92px] whitespace-nowrap text-right ${mono} text-micro uppercase tracking-[0.08em] ${CLAIM_CHIP[row.tone]}`}
+              className={`whitespace-nowrap text-right ${mono} text-micro uppercase tracking-[0.08em] ${CLAIM_CHIP[row.tone]}`}
             >
               {row.grade}
             </span>

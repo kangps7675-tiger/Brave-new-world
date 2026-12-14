@@ -73,6 +73,7 @@ export function landingCopy(lang: LabelLanguage) {
         "CONFLICT-VIEW plots military and diplomatic flashpoints on a 3D globe, then attaches sources and a check status to each one: confirmed, likely, single report, or no data. Open a flashpoint for the claim-by-claim comparison, the official documents behind it, and the next scheduled date on that front.",
       ),
       ctaBriefing: t("07:00 브리핑 받기", "Get the 07:00 briefing"),
+      ctaAll: t("제공 범위 전부 보기", "See everything it does"),
       meta: [
         t("가입 없이 무료", "Free to read"),
         t("계정 불필요", "No account"),
@@ -226,6 +227,243 @@ export function landingCopy(lang: LabelLanguage) {
       },
     },
 
+    /**
+     * 「제공 범위」 — 이 사이트가 지금 실제로 하는 일을 네 묶음으로 전부 적는다.
+     * 화면에 없는 것은 적지 않는다. 숫자는 코드에서 확인한 값만 쓴다
+     * (길목 8곳, 근거 축 다섯, 센서 일곱, 심층 7분야, 22개 언어).
+     */
+    delivers: {
+      eyebrow: t("제공 범위", "What you get"),
+      title: t("이 사이트에서 지금 볼 수 있는 것 전부.", "Everything the site does today."),
+      body: t(
+        "네 묶음으로 나눠 적었습니다. 각 층은 사건 파일의 주장과 이어질 때만 켜 두고, 근거로 확인할 수 없는 층은 기본으로 꺼 둡니다.",
+        "Four groups, nothing left out. A layer stays on only while it connects to a claim in a case file; a layer that cannot be checked against evidence stays off.",
+      ),
+      modules: [
+        {
+          no: "01",
+          tag: t("지정학", "Geopolitics"),
+          title: t("교차검증", "Cross-verification"),
+          items: [
+            {
+              name: t("지구본 위 속보", "Alerts on the globe"),
+              note: t(
+                "중동, 러시아·우크라이나, 중국·대만, 한반도, 남아시아·동남아의 군사·외교 소식을 전선별로 찍고, 최근 72시간 보도와 맞춰 본 뒤에 띄웁니다.",
+                "Military and diplomatic items for the Middle East, Russia–Ukraine, China–Taiwan, the Korean peninsula and South and South-east Asia, pinned by front and checked against the last 72 hours of reporting.",
+              ),
+            },
+            {
+              name: t("판정 두 벌", "Two sets of labels"),
+              note: t(
+                "사건 파일은 확인·일부 확인·확인 못함·반박됨, 속보는 확인·유력·단독 보도·자료 없음으로 나뉩니다.",
+                "Case files use confirmed, partly confirmed, unconfirmed and refuted. Alerts use confirmed, likely, single report and no data.",
+              ),
+            },
+            {
+              name: t("확전 계단", "Escalation ladder"),
+              note: t(
+                "외교·수사 → 국지 교전 → 인프라·항로. 핵·전략은 이 세 계단과 섞지 않고 따로 셉니다.",
+                "Diplomatic, then local engagement, then infrastructure and shipping. Nuclear and strategic cases are counted apart.",
+              ),
+            },
+            {
+              name: t("물리 근거 일곱", "Seven physical sources"),
+              note: t(
+                "FIRMS 열점, USGS 지진, IODA 통신 장애, GPS 재밍 추정, NAVAREA 항행경보, UKMTO 해상 경보, 군용기 ADS-B와 긴급 스쿽.",
+                "FIRMS heat, USGS seismic, IODA outages, GPS-jamming estimates, NAVAREA warnings, UKMTO maritime advisories, military ADS-B and emergency squawks.",
+              ),
+            },
+            {
+              name: t("사건 파일", "Case file"),
+              note: t(
+                "주장별 대조표, 시간순 기록, 원문 문서(제목·날짜·링크), 사건마다 공유 주소.",
+                "Claim-by-claim comparison, a chronological record, official documents by title, date and link, and a shareable address per case.",
+              ),
+            },
+            {
+              name: t("국가 일정·헌법", "National dates & constitutions"),
+              note: t(
+                "선거와 당대회를 가까운 날부터. 날짜를 받침하는 공식 글과 그 나라 헌법 원문이 함께 열립니다.",
+                "Elections and party congresses, nearest first, with the official text behind each date and that country’s constitution.",
+              ),
+            },
+            {
+              name: t("조직도·인물", "Org charts & figures"),
+              note: t(
+                "나라별 조직도와 인물을 따라가고, 인물마다 발언·동향과 원문 링크를 붙입니다.",
+                "Org charts and key figures by country, each with statements, movements and source links.",
+              ),
+            },
+            {
+              name: t("한국 시사점", "Korea implications"),
+              note: t(
+                "한 사건이 한국 외교와 경제에 무엇을 뜻하는지, 그 주장을 실은 출처와 함께 봅니다.",
+                "What one event means for Korean diplomacy and the economy, with the sources that carry the claim.",
+              ),
+            },
+            {
+              name: t("미사일 추적", "Missile tracker"),
+              note: t(
+                "북한 발표를 합참·일본 방위성·미 펜타곤 발표와 나란히 놓고, 공개 지명으로 궤적을 다시 그립니다.",
+                "North Korean announcements beside ROK JCS, Japan’s MoD and the Pentagon, with trajectories replayed from public place names.",
+              ),
+            },
+          ],
+          foot: t("모두 지구본과 사건 파일 안에서 열립니다.", "All of it opens inside the globe and its case files."),
+        },
+        {
+          no: "02",
+          tag: t("예측 시장", "Prediction markets"),
+          title: t("폴리마켓 터미널", "Polymarket terminal"),
+          items: [
+            {
+              name: t("실시간 호가창", "Live order book"),
+              note: t(
+                "CLOB 호가를 WebSocket으로 받아 최우선 매수·매도, 스프레드, ±구간 깊이를 확률로 보여 줍니다.",
+                "CLOB quotes over WebSocket: best bid and ask, spread and depth within a band, read as a probability.",
+              ),
+            },
+            {
+              name: t("큰손 테이프", "Whale tape"),
+              note: t(
+                "큰 체결을 시간순으로 흘리고, 지갑 하나를 골라 포지션과 최근 체결을 읽습니다.",
+                "Large fills stream in time order, and any wallet can be opened for positions and recent fills.",
+              ),
+            },
+            {
+              name: t("5분 급변 알림", "Five-minute spike alert"),
+              note: t(
+                "5분 창에서 3%p 넘게 움직이면 카드가 뜨고, 켜 두면 소리로도 알립니다.",
+                "A move beyond 3 points in a five-minute window opens a card, with a sound if you switch it on.",
+              ),
+            },
+            {
+              name: t("왜 움직였나", "Why it moved"),
+              note: t(
+                "공식 일정·문서, 물리 지표, 최근 48시간 보도 세 축에 견줍니다. 이유를 못 찾으면 ‘미확인’으로 적습니다.",
+                "Checked against official dates and documents, physical indicators and the last 48 hours of reporting. No reason found is written as unconfirmed.",
+              ),
+            },
+            {
+              name: t("시장 목록·보유자", "Markets & holders"),
+              note: t(
+                "질문 목록과 검색, 시장별 상위 보유자 분포까지 봅니다. 주문·지갑 연결은 하지 않습니다.",
+                "A searchable list of questions and the top holders of each market. No orders and no wallet connection.",
+              ),
+            },
+          ],
+          foot: t("읽기만 합니다. 매매를 권하지 않습니다.", "Read-only. Nothing here recommends a trade."),
+        },
+        {
+          no: "03",
+          tag: t("하늘 · 바다", "Air & sea"),
+          title: t("실시간 관제", "Live tracking"),
+          items: [
+            {
+              name: t("군용기", "Military aircraft"),
+              note: t(
+                "지금 떠 있는 군용기를 민항기와 같은 평면 실루엣으로 찍고, 긴급 스쿽(7500·7600·7700)이 잡히면 따로 알립니다.",
+                "Military aircraft in the air now, drawn as flat silhouettes like civil traffic, with separate alerts for emergency squawks (7500, 7600, 7700).",
+              ),
+            },
+            {
+              name: t("민항기", "Civil traffic"),
+              note: t(
+                "전 세계 민항기 위치를 ADS-B로 받아 함께 그립니다. 군용기와 색으로 갈립니다.",
+                "Worldwide civil positions over ADS-B, drawn alongside and told apart from military traffic by colour.",
+              ),
+            },
+            {
+              name: t("함정·항모 전단", "Warships & carrier groups"),
+              note: t(
+                "AIS로 확인된 군함과 항모 전단, 5대양 군사 활동, NAVAREA 항행경보를 함께 봅니다.",
+                "Warships and carrier groups identified over AIS, military activity across five oceans, and NAVAREA warnings.",
+              ),
+            },
+            {
+              name: t("위장선박", "Disguised vessels"),
+              note: t(
+                "신호를 끄거나 도색을 바꾼 배의 공개 좌표를 표시합니다. 실시간 위치는 아닙니다.",
+                "Public seed coordinates for vessels that went dark or changed paint. These are not live positions.",
+              ),
+            },
+            {
+              name: t("길목 여덟 곳", "Eight chokepoints"),
+              note: t(
+                "호르무즈, 바브엘만데브, 수에즈, 믈라카, 대만 해협, 터키 해협, 파나마, 덴마크 해협.",
+                "Hormuz, Bab el-Mandeb, Suez, Malacca, the Taiwan Strait, the Turkish Straits, Panama and the Danish Straits.",
+              ),
+            },
+            {
+              name: t("항로 위험 계산", "Route risk check"),
+              note: t(
+                "전 세계 항로망을 따라 항구에서 항구로 구간을 나눠, 경보·해상 상태·전쟁위험 보험료를 견줍니다.",
+                "Port to port along the worldwide lane network, split into segments with warnings, sea state and war-risk premiums side by side.",
+              ),
+            },
+            {
+              name: t("구름", "Cloud cover"),
+              note: t(
+                "적외 위성 구름을 항공기 아래, 속보 핀 위에 얹습니다. 날씨가 아니라 관측입니다.",
+                "Infrared satellite cloud, under the aircraft and over the alert pins. It is an observation, not a forecast.",
+              ),
+            },
+          ],
+          foot: t("값이 없는 구간은 비워 두고 0으로 채우지 않습니다.", "Empty stretches stay empty. Nothing is filled in with a zero."),
+        },
+        {
+          no: "04",
+          tag: t("리서치", "Research"),
+          title: t("찾고 남기고 받습니다", "Search, keep, receive"),
+          items: [
+            {
+              name: t("통합 검색", "Unified search"),
+              note: t(
+                "한 칸에서 지명·지역, 속보·기사, 공식 자료, 예측 시장 네 갈래를 같이 찾습니다.",
+                "One field searches places, news, official documents and prediction markets together.",
+              ),
+            },
+            {
+              name: t("색인함", "Index box"),
+              note: t(
+                "본문에서 표시한 문장과 스크랩에 메모·태그를 달고, 계정 없이 브라우저에 바로 저장합니다. JSON·Markdown으로 내보냅니다.",
+                "Highlights and scraps carry memos and tags, saved in the browser without an account, exported as JSON or Markdown.",
+              ),
+            },
+            {
+              name: t("기사 확인", "Article check"),
+              note: t(
+                "기사나 글을 붙여 넣으면 장소와 시각을 뽑아 FIRMS·AIS·USGS와 맞춰 보고, 확인된 것과 빈칸을 나눕니다.",
+                "Paste an article or post: place and time are extracted, checked against FIRMS, AIS and USGS, then split into found and blank.",
+              ),
+            },
+            {
+              name: t("07:00 아침 브리핑", "07:00 morning briefing"),
+              note: t(
+                "전선별 새 소식과 공식 문서 원문, 한국어 판에는 한국 시사점. 메일은 22개 언어로 보냅니다.",
+                "New items per front and the official documents behind them, with Korea implications in the Korean edition. Email goes out in 22 languages.",
+              ),
+            },
+            {
+              name: t("07:30 심층 보고서", "07:30 deep report"),
+              note: t(
+                "요일마다 한 분야, 모두 7분야. 근거를 인용과 주석으로 달고 인쇄하거나 PDF로 저장합니다.",
+                "One field per weekday, seven in all, with sources quoted and footnoted. Prints or saves to PDF.",
+              ),
+            },
+            {
+              name: t("휴대폰 앱", "Phone app"),
+              note: t(
+                "PWA로 설치해 앱처럼 열고, 하루 한 번 상황 변화 푸시를 받습니다. 작은 화면은 목록으로 읽습니다.",
+                "Install it as a PWA for the app-style screen and one daily push when the picture changes. On a small screen it reads as a list.",
+              ),
+            },
+          ],
+          foot: t("계정은 필요 없습니다.", "No account needed."),
+        },
+      ],
+    },
+
     caseSection: {
       eyebrow: t("사건 파일", "Case file"),
       title: t("속보는 헤드라인이 아니라 사건 파일입니다.", "A flashpoint is not a headline. It is a case file."),
@@ -242,7 +480,7 @@ export function landingCopy(lang: LabelLanguage) {
           { claim: t("AIS 03:10–04:25 끊김", "AIS interrupted 03:10–04:25"), press: "—", physical: t("해운", "Maritime"), grade: t("확인", "Confirmed"), tone: "confirmed" as const },
           { claim: t("승선 시도 보도", "Boarding attempt reported"), press: t("1곳", "1 source"), physical: "—", grade: t("일부 확인", "Partly confirmed"), tone: "partial" as const },
           { claim: t("선원 피해", "Crew casualties"), press: "—", physical: "—", grade: t("확인 못함", "Unconfirmed"), tone: "unconfirmed" as const },
-          { claim: t("선박 국적 통보", "Flag state notified"), press: t("반박 1곳", "1 contradicts"), physical: "—", grade: t("반박됨", "Refuted"), tone: "refuted" as const },
+          { claim: t("선박 국적 통보", "Flag state notified"), press: t("반박 1곳", "1 against"), physical: "—", grade: t("반박됨", "Refuted"), tone: "refuted" as const },
         ],
         footLeft: t("반대 보도 72시간 확인", "Opposing report checked, 72h"),
         footRight: t("사건 판정: 일부 확인", "Case grade: partly confirmed"),
@@ -366,81 +604,6 @@ export function landingCopy(lang: LabelLanguage) {
         "위성 열점은 불이 났다는 관측일 뿐, 무엇이 탔는지 말하지 않습니다. UKMTO 공격은 배 이름이 맞을 때만 ‘확인’으로 올립니다.",
         "A heat detection only says a fire was there, not what burned. A UKMTO attack is raised to confirmed only when the vessel name matches.",
       ),
-    },
-
-    layers: {
-      eyebrow: t("지구본 위", "On the globe"),
-      title: t("첫 화면에 실제로 들어 있는 것.", "Everything the front actually contains."),
-      body: t(
-        "세계지도 백과가 아닙니다. 각 층은 사건 파일의 주장과 이어질 때만 켜 두고, 근거로 확인할 수 없는 층은 기본으로 꺼 둡니다.",
-        "Not a generic world map. Each layer stays on only while it connects to a claim in a case file, and a layer that cannot be checked against evidence stays off.",
-      ),
-      items: [
-        {
-          icon: "radio",
-          title: t("속보 수신함", "Breaking inbox"),
-          body: t(
-            "중동, 러시아·우크라이나, 중국·대만, 한반도, 남아시아·동남아의 군사·외교 속보를 전선별로 묶습니다. 최근 72시간 보도와 맞춰 본 뒤에 띄웁니다.",
-            "Military and diplomatic alerts for the Middle East, Russia–Ukraine, China–Taiwan, the Korean peninsula, and South and South-east Asia, grouped by front and checked against the last 72 hours of reporting.",
-          ),
-        },
-        {
-          icon: "ship",
-          title: t("해상 활동", "Naval activity"),
-          body: t(
-            "5대양을 바다별·나라별로 봅니다. NAVAREA 항행경보, 항모 전단, 확인된 선박 이동을 함께 둡니다.",
-            "Five oceans, by ocean and by country: NAVAREA warnings, carrier strike groups, approved vessel movements.",
-          ),
-        },
-        {
-          icon: "land",
-          title: t("육상 활동", "Land activity"),
-          body: t(
-            "6대주를 대륙 → 국가군 → 나라 순으로 내려가며 봅니다. 지구본 위에는 원형 마커로도 찍힙니다.",
-            "Six continents, continent → country group → country, also drawn as circular markers on the globe.",
-          ),
-        },
-        {
-          icon: "calendar",
-          title: t("국가 일정", "National schedules"),
-          body: t(
-            "선거와 당대회를 가까운 날부터 보여 줍니다. 날짜를 뒤받침하는 공식 문서와 헌법 원문이 함께 열립니다.",
-            "Elections and party congresses, nearest first, each with the official document and constitution text behind the date.",
-          ),
-        },
-        {
-          icon: "flag",
-          title: t("지도부·조직도", "Leadership"),
-          body: t(
-            "나라별 조직도와 인물을 따라갑니다. 인물마다 발언·동향과 원문 링크를 붙입니다.",
-            "Org charts and figures by country, with each person’s statements, movements and source links.",
-          ),
-        },
-        {
-          icon: "crosshair",
-          title: t("미사일 추적", "Missile tracker"),
-          body: t(
-            "북한 발표를 합참·일본 방위성·미 국방부 발표와 나란히 놓고, 공개 지명으로 궤적을 다시 그립니다.",
-            "North Korean announcements set beside ROK JCS, Japan’s MoD and the Pentagon, with trajectories replayed from public place names.",
-          ),
-        },
-        {
-          icon: "earth",
-          title: t("한국 시사점", "Korea implications"),
-          body: t(
-            "한 사건이 한국 외교와 경제에 무엇을 뜻하는지, 그 주장을 실은 출처와 함께 봅니다.",
-            "What one event means for Korean diplomacy and the economy, with the sources that carry the claim.",
-          ),
-        },
-        {
-          icon: "book",
-          title: t("심층 보고서", "Deep reports"),
-          body: t(
-            "한 분야를 줄글로 깊이 씁니다. 근거를 인용과 주석으로 달고, 인쇄하거나 PDF로 저장합니다.",
-            "Long-form writing on one field, with sources quoted and footnoted. Prints or saves to PDF.",
-          ),
-        },
-      ],
     },
 
     briefing: {
