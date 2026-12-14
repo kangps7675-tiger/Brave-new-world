@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  * (아티팩트 업로드가 실패 시에만 돌기 때문에 마지막에 일부러 실패시킨다.)
  */
 
-test.use({ viewport: { width: 1920, height: 945 } });
+test.use({ viewport: { width: 1920, height: 945 }, trace: "off", video: "off", screenshot: "off" });
 
 async function stubNoisyApis(page: Page) {
   const emptyNewsStream = {
@@ -117,18 +117,34 @@ test("globe tone capture", async ({ page }, testInfo) => {
   );
   await shot(page, testInfo, "globe-global");
 
-  const zoomTo = async (steps: number, label: string) => {
-    await page.mouse.move(980, 430);
-    for (let i = 0; i < steps; i += 1) {
-      await page.mouse.wheel(0, -240);
-      await page.waitForTimeout(1_100);
+  // 검색으로 우크라이나로 날아간다 — 휠 줌은 화면 좌표에 따라 바다로 떨어져 결과가 흔들린다.
+  const search = page.getByPlaceholder(/Place, country|지역·국가|지명/i).first();
+  if (await search.count().catch(() => 0)) {
+    await search.click();
+    await search.fill("Ukraine");
+    await page.waitForTimeout(2_000);
+    const firstResult = page.locator('div.absolute button[type="button"]').first();
+    if (await firstResult.count().catch(() => 0)) {
+      await firstResult.click({ timeout: 8_000 }).catch((e) => console.log("result click:", e.message));
+      console.log("clicked first search result");
+    } else {
+      console.log("no search results");
     }
-    await page.waitForTimeout(12_000);
-    await shot(page, testInfo, label);
-  };
-
-  await zoomTo(3, "globe-continent");
-  await zoomTo(3, "globe-region");
+  } else {
+    console.log("no search input");
+  }
+  await page.waitForTimeout(16_000);
+  // 검색이 사건 창을 열면 닫는다 — 지구본만 남긴다
+  for (let i = 0; i < 4; i += 1) {
+    const dialog = page.locator('[role="dialog"]:visible').first();
+    if (!(await dialog.count().catch(() => 0))) break;
+    const closeBtn = dialog.getByRole("button", { name: /close|닫기|✕|×/i }).first();
+    if (await closeBtn.count().catch(() => 0)) await closeBtn.click({ timeout: 2_000 }).catch(() => {});
+    else await page.keyboard.press("Escape").catch(() => {});
+    await page.waitForTimeout(1_500);
+  }
+  await page.waitForTimeout(10_000);
+  await shot(page, testInfo, "globe-region");
 
   // 캡처만 목적 — 실패로 만들어 테스트 결과 아티팩트를 올린다.
   expect(false, "capture only — 아티팩트 업로드용").toBe(true);
