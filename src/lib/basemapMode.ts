@@ -25,6 +25,21 @@ export type BasemapFogSpec = {
   "star-intensity"?: number;
 };
 
+/**
+ * 대기(대기권 후광) — MapLibre v5부터 fog 대신 쓴다.
+ * maplibre-gl 6.17에는 `setFog`가 없어(내부에서 sky로 대체) 예전 setFog 호출은 조용히 무시됐다.
+ * `atmosphere-blend`가 지구본 테두리의 후광 세기, `horizon-color`가 그 색이다.
+ */
+export type BasemapSkySpec = {
+  "sky-color"?: string;
+  "horizon-color"?: string;
+  "fog-color"?: string;
+  "fog-ground-blend"?: number;
+  "horizon-fog-blend"?: number;
+  "sky-horizon-blend"?: number;
+  "atmosphere-blend"?: number;
+};
+
 export const DEFAULT_BASEMAP_MODE: BasemapMode = "intel";
 
 /**
@@ -125,8 +140,24 @@ export function fogForBasemapMode(mode: BasemapMode): BasemapFogSpec {
   };
 }
 
-/** 인텔 우주 모드 — OpenMapTiles 육지(background)와 캔버스 클리어가 같은 색 */
+/** 캔버스 클리어·페이지 바탕(우주) — 지구본 바깥 검정 */
 export const BASEMAP_SPACE_BACKGROUND = "#0b0c10";
+
+/**
+ * 인텔 육지 바탕 — 지구본 안쪽 background 레이어.
+ * 예전에는 우주색과 같은 #0b0c10이라 바다(rgb 27,27,29)와 육지가 사실상 같은 검정이었고,
+ * 그래서 구가 평면으로 보였다. 차콜 슬레이트로 한 단계 올려 바다와 명암을 나눈다.
+ */
+export const BASEMAP_INTEL_LAND = "#161b23";
+
+/**
+ * 인텔 바다 — 칠흑 대신 깊이 있는 딥 네이비.
+ * 육지(#161b23)보다 어둡고 푸르게 두어 해안선이 은은하게 살아나고, 위에 얹히는
+ * 지도 라벨·경로선은 그대로 읽힌다.
+ */
+export const INTEL_OCEAN_FILL = "rgb(9, 20, 38)";
+/** 인텔 내수(강·운하) — 바다보다 한 단계 밝은 청회색 */
+export const INTEL_WATERWAY_COLOR = "rgb(20, 40, 64)";
 
 /**
  * 지형 해양 — OpenFreeMap Liberty 기본 water (`rgb(158,189,255)`).
@@ -163,6 +194,7 @@ export type BasemapMapLike = {
   setPaintProperty?: (layerId: string, name: string, value: unknown) => void;
   getLayer: (id: string) => unknown;
   setFog: (fog: BasemapFogSpec | null) => void;
+  setSky?: (sky: BasemapSkySpec) => boolean | void;
   setTerrain: (terrain: { source: string; exaggeration?: number } | null) => void;
   getSource: (id: string) => unknown;
   getZoom?: () => number;
@@ -277,7 +309,44 @@ export function applyBasemapFog(map: BasemapMapLike, mode: BasemapMode): void {
   try {
     map.setFog(fogForBasemapMode(mode));
   } catch {
-    /* fog unsupported */
+    /* fog unsupported (v5+는 setSky를 쓴다) */
+  }
+}
+
+/**
+ * 대기 후광 — 인텔은 지구본 테두리 쪽만 옅게 빛나고 바깥 우주는 검정으로 남긴다.
+ * sky-color를 어둡게 두는 게 핵심: 밝히면 구 바깥까지 회색으로 떠서 입체감이 죽는다.
+ */
+export function skyForBasemapMode(mode: BasemapMode): BasemapSkySpec {
+  if (mode === "terrain") {
+    return {
+      "sky-color": "rgb(198, 218, 238)",
+      "horizon-color": "rgb(148, 188, 228)",
+      "fog-color": "rgb(198, 218, 238)",
+      "fog-ground-blend": 0.5,
+      "horizon-fog-blend": 0.15,
+      "sky-horizon-blend": 0.65,
+      "atmosphere-blend": 0.25,
+    };
+  }
+  return {
+    "sky-color": "rgb(4, 7, 14)",
+    "horizon-color": "rgb(26, 62, 96)",
+    "fog-color": "rgb(9, 20, 38)",
+    "fog-ground-blend": 0.55,
+    "horizon-fog-blend": 0.85,
+    "sky-horizon-blend": 0.45,
+    "atmosphere-blend": 0.9,
+  };
+}
+
+/** setSky 적용. v5 이전 빌드(setSky 없음)면 false — 호출부가 fog로 폴백한다. */
+export function applyBasemapSky(map: BasemapMapLike, mode: BasemapMode): boolean {
+  if (typeof map.setSky !== "function") return false;
+  try {
+    return map.setSky(skyForBasemapMode(mode)) !== false;
+  } catch {
+    return false;
   }
 }
 
@@ -294,14 +363,10 @@ export function applyBasemapSpaceBackground(
     const layers = map.getStyle()?.layers ?? [];
     for (const layer of layers) {
       if (layer.type !== "background") continue;
-      map.setPaintProperty?.(layer.id, "background-color", BASEMAP_SPACE_BACKGROUND);
+      map.setPaintProperty?.(layer.id, "background-color", BASEMAP_INTEL_LAND);
     }
     if (map.getLayer("background")) {
-      map.setPaintProperty?.(
-        "background",
-        "background-color",
-        BASEMAP_SPACE_BACKGROUND,
-      );
+      map.setPaintProperty?.("background", "background-color", BASEMAP_INTEL_LAND);
     }
   } catch {
     /* paint unsupported */
@@ -336,7 +401,10 @@ export function applyBasemapOceanColors(
   mode: BasemapMode,
   oceanCss: string = TERRAIN_OCEAN_FILL,
 ): void {
-  if (mode !== "terrain") return;
+  if (mode !== "terrain") {
+    applyIntelOceanColors(map);
+    return;
+  }
   try {
     const layers = map.getStyle()?.layers ?? [];
     for (const layer of layers) {
@@ -371,6 +439,131 @@ export function applyBasemapOceanColors(
     }
   } catch {
     /* paint unsupported */
+  }
+}
+
+/**
+ * 인텔 바다 — 칠흑(rgb 27,27,29)을 딥 네이비로 바꿔 육지 바탕과의 명암을 만든다.
+ * 위성·지형 모드가 쓰는 밝은 Liberty water와 달리 어두운 톤을 유지한다.
+ */
+function applyIntelOceanColors(map: BasemapMapLike): void {
+  try {
+    for (const layer of map.getStyle()?.layers ?? []) {
+      if (isOwnMapLayerId(layer.id)) continue;
+      const id = layer.id.toLowerCase();
+      const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
+      const isWaterFill =
+        layer.type === "fill" &&
+        (id === "water" ||
+          id.startsWith("water_") ||
+          sourceLayer === "water" ||
+          id.includes("ocean"));
+      if (isWaterFill) {
+        map.setPaintProperty?.(layer.id, "fill-color", INTEL_OCEAN_FILL);
+        continue;
+      }
+      if (
+        layer.type === "line" &&
+        (id.startsWith("waterway") || sourceLayer === "waterway")
+      ) {
+        map.setPaintProperty?.(layer.id, "line-color", INTEL_WATERWAY_COLOR);
+      }
+    }
+  } catch {
+    /* paint unsupported */
+  }
+}
+
+/**
+ * 인텔 산맥·고도 음영 — 같은 DEM(terrarium)을 hillshade로 얹는다.
+ * 생지형색(초록·갈색)이 아니라 어두운 단색이라 마커·항로·빗금과 싸우지 않고,
+ * 붉은 통제면이 줌인에서 빠진 자리에 지형 입체감만 남는다.
+ *
+ * water fill 바로 아래에 넣어 바다에는 깔리지 않게 한다(육지에만 음영).
+ */
+export const BASEMAP_HILLSHADE_LAYER_ID = "basemap-hillshade";
+
+const HILLSHADE_EXAGGERATION_BY_ZOOM = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  2.4,
+  0.18,
+  4,
+  0.24,
+  7,
+  0.4,
+  10,
+  0.5,
+] as const;
+
+export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.85)";
+export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(122, 154, 194, 0.28)";
+export const BASEMAP_HILLSHADE_ACCENT = "rgba(6, 12, 22, 0.55)";
+
+/** water fill 앞에 끼워 넣을 레이어 id — 없으면 첫 symbol 레이어, 그것도 없으면 맨 위 */
+function hillshadeBeforeId(map: BasemapMapLike): string | undefined {
+  const layers = map.getStyle()?.layers ?? [];
+  for (const layer of layers) {
+    const id = layer.id.toLowerCase();
+    const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
+    if (layer.type === "fill" && (id === "water" || sourceLayer === "water")) {
+      return layer.id;
+    }
+  }
+  for (const layer of layers) {
+    if (layer.type === "symbol") return layer.id;
+  }
+  return undefined;
+}
+
+export function applyBasemapHillshade(map: BasemapMapLike, mode: BasemapMode): void {
+  const remove = () => {
+    try {
+      if (map.getLayer(BASEMAP_HILLSHADE_LAYER_ID)) {
+        map.removeLayer?.(BASEMAP_HILLSHADE_LAYER_ID);
+      }
+    } catch {
+      /* style 교체 중 */
+    }
+  };
+
+  if (mode !== "intel") {
+    remove();
+    return;
+  }
+  if (!map.getSource(BASEMAP_SOURCE_IDS.terrain)) return;
+
+  const paint = {
+    "hillshade-exaggeration": HILLSHADE_EXAGGERATION_BY_ZOOM,
+    "hillshade-shadow-color": BASEMAP_HILLSHADE_SHADOW,
+    "hillshade-highlight-color": BASEMAP_HILLSHADE_HIGHLIGHT,
+    "hillshade-accent-color": BASEMAP_HILLSHADE_ACCENT,
+    "hillshade-illumination-direction": 335,
+    "hillshade-illumination-anchor": "viewport",
+  } as unknown as Record<string, unknown>;
+
+  try {
+    if (map.getLayer(BASEMAP_HILLSHADE_LAYER_ID)) {
+      map.setPaintProperty?.(
+        BASEMAP_HILLSHADE_LAYER_ID,
+        "hillshade-exaggeration",
+        HILLSHADE_EXAGGERATION_BY_ZOOM,
+      );
+      return;
+    }
+    const beforeId = hillshadeBeforeId(map);
+    map.addLayer?.(
+      {
+        id: BASEMAP_HILLSHADE_LAYER_ID,
+        type: "hillshade",
+        source: BASEMAP_SOURCE_IDS.terrain,
+        paint,
+      },
+      beforeId,
+    );
+  } catch {
+    /* hillshade unsupported — 나머지 지도는 그대로 동작 */
   }
 }
 

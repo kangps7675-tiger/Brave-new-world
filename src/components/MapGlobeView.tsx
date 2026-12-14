@@ -139,11 +139,13 @@ import {
 import {
   applyBasemapFog,
   applyBasemapGlobeProjection,
+  applyBasemapHillshade,
   applyBasemapOceanColors,
   applyBasemapPlaceLabelScale,
   applyBasemapAdminBoundaries,
   applyBasemapModernCountryLabels,
   applyBasemapSatelliteImagery,
+  applyBasemapSky,
   applyBasemapSpaceBackground,
   applyBasemapTerrain,
   AWS_TERRARIUM_ATTRIBUTION,
@@ -192,11 +194,15 @@ const INCIDENT_RING_PAINT = {
 
 const SYMBOL_SCALE: ExpressionSpecification = ["coalesce", ["get", "scale"], 1];
 
-/** fog + 인텔 우주 배경 + (지형만) 밝은 해양 — 지형 육지는 Liberty 배경색 유지 */
+/**
+ * 대기·바다·지형 음영 — 스타일 로드·모드 전환·컨텍스트 복구마다 한 번에 다시 씌운다.
+ * v6에는 setFog가 없으므로 setSky를 먼저 시도하고, 없는 빌드에서만 fog로 폴백한다.
+ */
 function applyBasemapAtmosphere(map: BasemapMapLike, mode: BasemapMode): void {
-  applyBasemapFog(map, mode);
+  if (!applyBasemapSky(map, mode)) applyBasemapFog(map, mode);
   applyBasemapSpaceBackground(map, mode);
   applyBasemapOceanColors(map, mode);
+  applyBasemapHillshade(map, mode);
 }
 
 /** 역사 모드: 현대 행정 국경 + 현대 국가/주 라벨 숨김 */
@@ -324,21 +330,34 @@ function crinkLineOpacity(base: number): number {
 }
 
 /**
- * 점령·통제 영토 채움 — 멀리서는 면으로 보이고, 줌인할수록 옅어져 경계선과 아주 약한 붉은 기운만 남는다.
+ * 점령·통제 영토 채움 — 전역(줌 4까지)에서는 면으로 보이고 줌 6에서 0.
+ * CRINK 위성국 면(crinkFillOpacity)과 같은 구간으로 맞춘다 — 줌인한 화면은 육지·도시·전선
+ * 마커가 주인공이고, 붉은 면이 지도를 덮으면 안 된다.
  * (zoom은 최상위 interpolate의 입력으로만 쓸 수 있어 면별 불투명도는 출력 쪽 식에 넣는다)
  */
 const TERRITORY_FILL_OPACITY = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  3,
+  4,
   ["coalesce", ["get", "fillOpacity"], 0.32],
   6,
-  ["*", ["coalesce", ["get", "fillOpacity"], 0.32], 0.5],
+  0,
+] as unknown as number;
+
+/**
+ * 경계선은 줌인해도 자리만 옅게 남긴다 — 면이 빠진 뒤에도 어디가 어느 편인지 읽힌다.
+ */
+const TERRITORY_LINE_OPACITY = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  4,
+  0.9,
+  6,
+  0.5,
   9,
-  0.07,
-  12,
-  0.04,
+  0.32,
 ] as unknown as number;
 
 /** 경계선은 줌인할수록 또렷하고 굵게 */
@@ -1993,6 +2012,23 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     map.once("idle", sync);
     return () => {
       map.off("idle", sync);
+    };
+  }, [mapLoaded, mapStyleUrl, basemapMode]);
+
+  /**
+   * 산맥 음영은 DEM 소스가 붙은 뒤에야 얹힌다 — JSX Source(DEM)는 스타일 로드 다음에 생기므로
+   * 첫 적용은 비어 있을 수 있다. idle에서 한 번 더 확인해 붙인다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const m = map as unknown as BasemapMapLike;
+    const apply = () => applyBasemapHillshade(m, basemapModeRef.current);
+    apply();
+    map.once("idle", apply);
+    return () => {
+      map.off("idle", apply);
     };
   }, [mapLoaded, mapStyleUrl, basemapMode]);
 
@@ -4753,7 +4789,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["coalesce", ["get", "stroke"], "#ef9a9a"],
                 "line-width": TERRITORY_LINE_WIDTH,
-                "line-opacity": 0.9,
+                "line-opacity": TERRITORY_LINE_OPACITY,
               }}
             />
           </Source>
@@ -4791,7 +4827,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["coalesce", ["get", "stroke"], "#ef9a9a"],
                 "line-width": TERRITORY_LINE_WIDTH,
-                "line-opacity": 0.95,
+                "line-opacity": TERRITORY_LINE_OPACITY,
               }}
             />
             <Layer
