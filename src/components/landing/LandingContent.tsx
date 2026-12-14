@@ -319,7 +319,7 @@ export function LandingContent({
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2.5">
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-2.5">
             <span
               className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap ${mono} text-micro uppercase ${labelTrack(lang)} text-radar/70 xl:flex`}
             >
@@ -337,12 +337,14 @@ export function LandingContent({
               {copy.navSurvey}
               <span className="sr-only"> ({copy.navSurveyHint})</span>
             </a>
-            {/* 폰에서도 보이는 한국 시사점 출구 */}
-            <ExitLinks
-              screen="landing"
-              lang={lang}
-              linkClassName={`whitespace-nowrap ${mono} text-micro uppercase ${labelTrack(lang)} text-signal/40 no-underline transition-colors hover:text-signal motion-reduce:transition-none`}
-            />
+            {/* 375px 폭에서는 이 출구까지 넣으면 머리줄이 401px로 늘어나 가로로 밀린다. 640px부터 보인다 */}
+            <span className="hidden sm:contents">
+              <ExitLinks
+                screen="landing"
+                lang={lang}
+                linkClassName={`whitespace-nowrap ${mono} text-micro uppercase ${labelTrack(lang)} text-signal/40 no-underline transition-colors hover:text-signal motion-reduce:transition-none`}
+              />
+            </span>
             <LandingLanguageNav />
             {renderEnter("nav")}
           </div>
