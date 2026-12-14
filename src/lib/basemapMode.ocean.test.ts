@@ -139,7 +139,7 @@ describe("applyBasemapHillshade", () => {
     expect(layer.type).toBe("hillshade");
     expect(layer.beforeId).toBe("water");
     expect(String(layer.paint?.["hillshade-shadow-color"])).toMatch(/0,\s*0,\s*0/);
-    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/122,\s*154,\s*194/);
+    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/148,\s*178,\s*214/);
   });
 
   it("stays out of terrain mode", () => {
