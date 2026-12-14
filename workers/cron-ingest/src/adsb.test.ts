@@ -119,7 +119,7 @@ describe("fetchAdsbAircraft — 민항이 한 지역에만 남던 원인 회귀"
     expect(errors.some((e) => e.startsWith("opensky-world:"))).toBe(false);
   });
 
-  it("OpenSky 자격증명이 없으면 그 사실을 남긴다", async () => {
+  it("OpenSky 가 거절하면 그 사실을 남긴다 (자격증명이 없어도 익명으로 부른다)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -130,7 +130,28 @@ describe("fetchAdsbAircraft — 민항이 한 지역에만 남던 원인 회귀"
     );
 
     const { errors } = await fetchAdsbAircraft(envWith(), { civPerHub: 20, maxHubs: 3 });
-    expect(errors.some((e) => e.includes("OPENSKY_CLIENT_ID"))).toBe(true);
+    expect(errors.some((e) => e.startsWith("opensky-world: http 403"))).toBe(true);
+  });
+
+  it("자격증명 없이도 OpenSky 익명 조회로 전세계를 채운다", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        if (url.includes("/states/all")) {
+          return jsonResponse({ time: 1_797_000_000, states: WORLD_STATES });
+        }
+        if (url.includes("/v2/mil")) return jsonResponse({ ac: [] });
+        return jsonResponse({ ac: [] });
+      }),
+    );
+
+    const { aircraft } = await fetchAdsbAircraft(envWith(), { civPerHub: 20, maxHubs: 1 });
+    expect(aircraft.filter((ac) => ac.hub === "opensky-world")).toHaveLength(WORLD_STATES.length);
+    // 토큰 왕복 없이 한 번에 받는다
+    expect(calls.some((u) => u.includes("protocol/openid-connect/token"))).toBe(false);
   });
 
   it("키가 없으면 이번 실행에 허브를 한도만큼만 부른다", async () => {

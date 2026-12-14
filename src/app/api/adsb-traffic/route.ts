@@ -152,10 +152,6 @@ async function fetchOpenSkyTraffic(
 }
 
 async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> {
-  if (!hasOpenSkyCredentials()) {
-    lastOpenSkyWorldNote = "no-credentials";
-    return null;
-  }
   const key = "world";
   const now = Date.now();
   if (coolingDown(OPENSKY_KEY, now)) {

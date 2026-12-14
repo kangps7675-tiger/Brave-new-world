@@ -71,10 +71,48 @@ describe("fetchOpenSkyWorldwideCivil", () => {
     vi.unstubAllGlobals();
   });
 
-  it("자격증명이 없으면 조용히 빈 결과 대신 이유를 남긴다", async () => {
+  it("자격증명이 없으면 익명으로 한 번 부르고, 거절되면 이유를 남긴다", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        calls.push(String(input));
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+      }),
+    );
     const result = await fetchOpenSkyWorldwideCivil({ credentials: null, max: 100 });
     expect(result.aircraft).toEqual([]);
-    expect(result.error).toBe("no-credentials");
+    expect(result.error).toBe("http 401 (anonymous)");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("익명이 거절되면 자격증명으로 한 번 더 부른다", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push(url);
+        if (url.includes("protocol/openid-connect/token")) {
+          return new Response(JSON.stringify({ access_token: "tok", expires_in: 1_800 }), {
+            status: 200,
+          });
+        }
+        const auth = new Headers(init?.headers).get("Authorization");
+        if (!auth) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+        return new Response(JSON.stringify({ time: 1_797_000_050, states: WORLD_STATES }), {
+          status: 200,
+        });
+      }),
+    );
+    const result = await fetchOpenSkyWorldwideCivil({
+      credentials: { clientId: "id", clientSecret: "secret" },
+      max: 20,
+    });
+    expect(result.error).toBeNull();
+    expect(result.authenticated).toBe(true);
+    expect(result.aircraft.length).toBeGreaterThan(0);
+    expect(calls.filter((u) => u.includes("/states/all"))).toHaveLength(2);
   });
 
   it("전 세계 state 를 대륙별로 고르게 돌려준다", async () => {

@@ -223,21 +223,24 @@ function openSkyCredentials(env: IngestEnv): OpenSkyCredentials | null {
  * 예전에는 adsb.lol 허브(반경 1000NM)만으로 지구를 덮으려 했다. 그 반경이 250NM 로
  * 조여지면서 모든 허브가 403 이 됐고, 남는 민항은 RapidAPI 보강 3곳(호르무즈·홍해)뿐이라
  * 지구본에 중동만 떴다. 전 세계 층은 여기서 받는다.
+ *
+ * 자격증명이 없어도 부른다 — OpenSky 익명 조회는 열려 있고(4크레딧), 토큰 왕복이 없다.
+ * 크레딧은 하루 400(익명)·4,000(인증)이라 두 틱에 한 번(20분)만 부른다: D1 신선도 25분 안이다.
  */
 async function fetchCivFromOpenSky(
   env: IngestEnv,
   max: number,
   errors: string[],
 ): Promise<AdsbAircraftRow[]> {
-  const credentials = openSkyCredentials(env);
-  if (!credentials) {
-    errors.push("opensky-world: 자격증명 없음 (OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET)");
-    return [];
-  }
   try {
-    const result = await fetchOpenSkyWorldwideCivil({ credentials, max });
+    const result = await fetchOpenSkyWorldwideCivil({
+      credentials: openSkyCredentials(env),
+      max,
+    });
     if (result.error) {
-      errors.push(`opensky-world: ${result.error}`);
+      errors.push(
+        `opensky-world: ${result.error}${result.authenticated ? " (oauth)" : " (anonymous)"}`,
+      );
       return [];
     }
     const rows: AdsbAircraftRow[] = [];
@@ -342,6 +345,7 @@ async function fetchCivFromHubs(
   hubs: readonly (typeof CIV_HUBS)[number][],
   civPerHub: number,
   civMax: number,
+  adsbLolKey: string,
   errors: string[],
 ): Promise<AdsbAircraftRow[]> {
   if (hubs.length === 0) return [];
@@ -353,7 +357,7 @@ async function fetchCivFromHubs(
     await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
     const url = adsbLolPointUrl(hub.lat, hub.lng, ADSB_LOL_RADIUS_NM);
     try {
-      const result = await fetchAdsbJson(url, null);
+      const result = await fetchAdsbJson(url, adsbLolKey || null);
       if (!result.ok) {
         if (result.status === 403) {
           // 반경·약관 거부는 모든 허브에 똑같이 걸린다 — 한 번만 남기고 이번 틱은 접는다
@@ -447,9 +451,13 @@ export async function fetchAdsbAircraft(
   }
 
   // 전 세계 민항 — OpenSky 한 번, 그다음 지정 해역 밀도(adsb.lol 250NM)
+  // OpenSky 크레딧(익명 400/일)을 지키려고 두 틱에 한 번만 부른다 — 20분이면 D1 신선도 25분 안이다.
+  const tickIndex = Math.floor(options?.tickIndex ?? 0);
   const worldMax = Math.min(civMax, OPENSKY_WORLD_MAX);
-  const openSkyRows = await fetchCivFromOpenSky(env, worldMax, errors);
-  for (const row of openSkyRows) byId.set(row.id, row);
+  if (tickIndex % 2 === 0) {
+    const openSkyRows = await fetchCivFromOpenSky(env, worldMax, errors);
+    for (const row of openSkyRows) byId.set(row.id, row);
+  }
 
   const adsbxAll = await fetchCivFromAdsbxAll(apiKey, civMax, errors);
   for (const row of adsbxAll) byId.set(row.id, row);
@@ -468,8 +476,8 @@ export async function fetchAdsbAircraft(
         adsbLolHubsPerTick({ hasKey: Boolean(adsbLolKey), dailyBudget: adsbLolDailyBudget }),
     ),
   );
-  const hubs = pickHubBatch(CIV_HUBS.slice(0, hubLimit), options?.tickIndex ?? 0, hubsPerTick);
-  const civ = await fetchCivFromHubs(hubs, civPerHub, civMax, errors);
+  const hubs = pickHubBatch(CIV_HUBS.slice(0, hubLimit), tickIndex, hubsPerTick);
+  const civ = await fetchCivFromHubs(hubs, civPerHub, civMax, adsbLolKey, errors);
   for (const row of civ) byId.set(row.id, row);
 
   return { aircraft: Array.from(byId.values()), errors };
