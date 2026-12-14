@@ -84,6 +84,8 @@ const NEW_WINDOW_MS = 30 * 60_000;
 /** 수신함에 카드가 쌓일 때 위쪽 카드부터 차례로 내려앉는 간격 */
 const ARRIVE_STAGGER_MS = 70;
 const ARRIVE_STAGGER_MAX = 6;
+/** 새로 도착한 카드의 종이 배경이 물들었다가 마르는 시간 */
+const LANDED_HIGHLIGHT_MS = 2_500;
 
 function ago(at: number, now: number, en: boolean): string {
   const m = Math.max(0, Math.round((now - at) / 60_000));
@@ -328,6 +330,12 @@ export function LiveFlashDesk({
    */
   const [arriveDelay, setArriveDelay] = useState<ReadonlyMap<string, number>>(() => new Map());
   const knownIdsRef = useRef<Set<string> | null>(null);
+  /**
+   * 처음 목록을 받은 뒤에 새로 들어온 카드 — 2.5초 동안 종이에 잉크가 번지듯 배경을 한 번 물들인다.
+   * 첫 화면에서는 울리지 않는다(이미 받은 목록이니 "도착"이 아니다).
+   */
+  const [landedIds, setLandedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const landedTimerRef = useRef<number | null>(null);
   useEffect(() => {
     const ids = sorted.map((i) => i.id);
     const prev = knownIdsRef.current;
@@ -345,7 +353,20 @@ export function LiveFlashDesk({
       added.forEach((id, i) => next.set(id, Math.min(i, ARRIVE_STAGGER_MAX - 1) * ARRIVE_STAGGER_MS));
       return next;
     });
+    setLandedIds(new Set(added));
+    if (landedTimerRef.current != null) window.clearTimeout(landedTimerRef.current);
+    landedTimerRef.current = window.setTimeout(() => {
+      landedTimerRef.current = null;
+      setLandedIds(new Set());
+    }, LANDED_HIGHLIGHT_MS);
   }, [sorted]);
+
+  useEffect(
+    () => () => {
+      if (landedTimerRef.current != null) window.clearTimeout(landedTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -625,7 +646,7 @@ export function LiveFlashDesk({
                   return (
                     <div
                       key={it.id}
-                      className="border-b"
+                      className={`border-b ${landedIds.has(it.id) ? "flash-card-landed" : ""}`}
                       style={{ borderColor: RULE_ROW }}
                     >
                       <div className="group flex items-stretch">

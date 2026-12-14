@@ -113,6 +113,7 @@ import {
 import { resolveEconomyArticleFlyTarget } from "@/lib/news/economyMapFly";
 import { canShowNudge, markNudgeShown } from "@/lib/onboardingBudget";
 import { visibleInterval } from "@/lib/visibleInterval";
+import { recordLivePacket } from "@/lib/liveTelemetry";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
 
 const INTEL_DRAG_HINT_KEY = "straitdesk-intel-drag-hint-v1";
@@ -467,6 +468,8 @@ export function NewsStreamProvider({
       const newsRes = await fetch(`/api/news-stream${qs}`, { cache: "no-store" });
       const data = (await newsRes.json()) as NewsStreamPayload;
       const next = newsRes.ok ? data : { ...emptyPayload(), error: data.error };
+      // 받은 응답이 실제로 있을 때만 수신 시각을 적는다(오류 응답은 세지 않는다)
+      if (newsRes.ok) recordLivePacket("news");
       setPayload(next);
       onPayloadChangeRef.current?.(next);
     } catch {

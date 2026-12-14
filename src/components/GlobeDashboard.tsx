@@ -125,6 +125,8 @@ import { FeedDrawer } from "@/components/globe/FeedDrawer";
 import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
+import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
+import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
@@ -6494,6 +6496,36 @@ export function GlobeDashboard({
     [deskOpenId, liveDeskItems, liveDeskShipIds],
   );
 
+  /**
+   * 지구본 아래 실시간 수신 띠가 읽는 수량 — 화면이 이미 들고 있는 실제 목록의 길이다.
+   * 여기서 더하거나 빼지 않는다(항공기는 민항기 + 군용기 표시분 그대로).
+   */
+  const liveTelemetryCounts = useMemo(
+    () => ({
+      adsb: milAircraft.length + civAircraft.length,
+      ais: aisVessels.length,
+      firms: firmsFires.length,
+      news: deskNewsPool.length,
+    }),
+    [aisVessels.length, civAircraft.length, deskNewsPool.length, firmsFires.length, milAircraft.length],
+  );
+
+  /**
+   * "방금 무엇이 왔나" — 속보 목록과 수량을 한 번 훑어 새로 온 것만 남긴다.
+   * 첫 화면은 기준선일 뿐이라 아무 소리도 한 줄도 뜨지 않는다(규칙은 lib/arrivalWatch).
+   */
+  useEffect(() => {
+    noteArrivalSnapshot({
+      news: deskItems.slice(0, 30).map((it) => ({
+        id: it.id,
+        title: layerPrefs.labelLanguage === "en" ? it.titleEn || it.title : it.title,
+        lat: Number.isFinite(it.lat) ? it.lat : null,
+        lng: Number.isFinite(it.lng) ? it.lng : null,
+      })),
+      db: liveTelemetryCounts,
+    });
+  }, [deskItems, layerPrefs.labelLanguage, liveTelemetryCounts]);
+
   /** 열린 속보가 미사일 발사 글이고 기종이 읽히면 그 속보 위치 기준 사거리 원을 지구본에 그린다 */
   const autoMissileRanges = useAutoMissileRanges(deskOpenId != null);
   const jmodReports = useJmodLaunches(deskOpenId != null);
@@ -7913,6 +7945,14 @@ export function GlobeDashboard({
         globeRef={globeRef}
         intelStackRef={intelStackRef}
         layerPrefs={layerPrefs}
+        liveTelemetry={
+          <LiveTelemetryStrip
+            lang={labelLanguage}
+            compact={isCompactUi}
+            counts={liveTelemetryCounts}
+            onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
+          />
+        }
         externalLayerChips={
           <ExternalLayerChips
             lang={labelLanguage}

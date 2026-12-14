@@ -14,6 +14,7 @@ import {
   type PolymarketLiveStatus,
 } from "@/lib/polymarket/liveBatch";
 import type { PolymarketListPayload } from "@/lib/polymarket/types";
+import { recordLivePacket } from "@/lib/liveTelemetry";
 
 /**
  * Polymarket market 채널 일괄 구독.
@@ -130,6 +131,8 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
       const now = Date.now() / 1000;
       const applied = applyWsPayload(assets, raw, now, wanted);
       if (applied === 0) return;
+      // 값을 밀어 준 메시지가 실제로 왔다 — 폴링으로 내려간 뒤에는 이 점이 붙지 않는다
+      recordLivePacket("poly");
       events += applied;
       asOf = Math.floor(now);
       dirty = true;

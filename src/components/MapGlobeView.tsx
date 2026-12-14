@@ -3,7 +3,7 @@
 import type { MissileRangeFeatureCollection } from "@/lib/missileRange";
 import type { FlashNeonPoint } from "@/lib/flashNeon";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
-import { createPingTracker, ringFrame, type PingPoint } from "@/lib/newItemPing";
+import { createPingTracker, PING_BATCH_MAX, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import {
   TARGET_PULSE_COLOR,
   targetPulseFeatures,
@@ -200,6 +200,8 @@ import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 /** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
 const PING_SOURCE = "new-item-ping-source";
 const PING_LAYER = "new-item-ping";
+/** 새 위성 열점 고리 — FIRMS 불꽃과 같은 호박색 */
+const PING_HEAT_COLOR = "rgba(255, 154, 60, 0.95)";
 /** 착지 지점 타겟 펄스 — 「먼저 날아간 뒤 창이 열리는」 시퀀스가 부른다 */
 const TARGET_PULSE_SOURCE = "fly-target-pulse-source";
 const TARGET_PULSE_LAYER = "fly-target-pulse";
@@ -1629,20 +1631,53 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /**
    * 새 속보 고리 — 새로 들어온 최근 속보의 자리에 고리가 한 번 퍼진다(규칙은 lib/newItemPing).
    * 알림일 뿐 판정이 아니다. 숨김 탭·모션 줄이기에선 울리지 않고, 쌓인 대기는 버린다.
+   * 새 위성 열점(FIRMS)도 같은 규칙으로 울리되, 고리가 짧고 작다.
    */
   const pingTrackerRef = useRef(createPingTracker());
+  const heatPingTrackerRef = useRef(createPingTracker({ maxNewPerBatch: PING_BATCH_MAX }));
+  /**
+   * 열점 좌표는 접근자로 읽는다. 접근자는 부모 렌더마다 새 함수일 수 있어 effect 의존성에
+   * 넣으면 매 렌더 다시 돌므로, 최신 값만 ref에 담아 두고 목록이 바뀔 때만 센다.
+   */
+  const firmsAccessorsRef = useRef({ lat: firmsLat, lng: firmsLng, have: false });
+  firmsAccessorsRef.current = {
+    lat: firmsLat,
+    lng: firmsLng,
+    have: Boolean(props.firmsLat && props.firmsLng),
+  };
   useEffect(() => {
     pingTrackerRef.current.ingest(flashNeonData);
   }, [flashNeonData]);
+  /**
+   * 열점은 화면을 옮길 때 통째로 새로 받는다. 그때는 도착이 아니므로 울리지 않는다
+   * (`maxNewPerBatch`가 그 선을 긋는다). 지도에 처음 깔릴 때도 기준선이라 조용하다.
+   */
+  useEffect(() => {
+    const accessors = firmsAccessorsRef.current;
+    // 접근자를 못 받았으면 좌표를 지어내지 않는다(기본값 0,0) — 울리지 않는 편이 맞다
+    if (!accessors.have) return;
+    const points: PingPoint[] = [];
+    for (const fire of firmsFiresData) {
+      const row = fire as { id?: string };
+      if (typeof row.id !== "string") continue;
+      const lat = accessors.lat(fire);
+      const lng = accessors.lng(fire);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      points.push({ id: `heat-${row.id}`, lat, lng, color: PING_HEAT_COLOR, fresh: 1, kind: "heat" });
+    }
+    heatPingTrackerRef.current.ingest(points);
+  }, [firmsFiresData]);
   useEffect(() => {
     if (!mapLoaded || prefersReducedMotion()) return;
     const tracker = pingTrackerRef.current;
+    const heatTracker = heatPingTrackerRef.current;
     let active: { point: PingPoint; start: number }[] = [];
     let drawn = false;
     const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
     const id = window.setInterval(() => {
       if (document.hidden) {
         tracker.clear();
+        heatTracker.clear();
         return;
       }
       const map = mapRef.current?.getMap();
@@ -1650,8 +1685,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const now = performance.now();
       const due = tracker.take(now);
       if (due) active.push({ point: due, start: now });
+      const heatDue = heatTracker.take(now);
+      if (heatDue) active.push({ point: heatDue, start: now });
       if (active.length === 0 && !drawn) return;
-      active = active.filter((a) => ringFrame(now - a.start) !== null);
+      active = active.filter((a) => ringFrame(now - a.start, a.point.kind) !== null);
       try {
         if (!map.getSource(PING_SOURCE)) map.addSource(PING_SOURCE, { type: "geojson", data: empty });
         if (!map.getLayer(PING_LAYER)) {
@@ -1670,7 +1707,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           });
         }
         const features = active.flatMap((a) => {
-          const frame = ringFrame(now - a.start);
+          const frame = ringFrame(now - a.start, a.point.kind);
           if (!frame) return [];
           return [
             {

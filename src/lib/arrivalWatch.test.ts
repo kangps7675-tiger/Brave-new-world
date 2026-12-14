@@ -1,0 +1,199 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  arrivalNoticeText,
+  ARRIVAL_SETTLE_MS,
+  DB_NOTICE_COOLDOWN_MS,
+  getArrivalWatchState,
+  increasedCounts,
+  newArrivalItems,
+  NEWS_TITLE_MAX,
+  noteArrivalSnapshot,
+  resetArrivalWatch,
+  type ArrivalItem,
+} from "./arrivalWatch";
+
+const item = (id: string, title = `사건 ${id}`): ArrivalItem => ({
+  id,
+  title,
+  lat: 26.5,
+  lng: 56.2,
+});
+
+const counts = (adsb = 0, ais = 0, firms = 0) => ({ adsb, ais, firms });
+
+describe("새로 도착한 속보 고르기", () => {
+  it("기준선이 없으면 아무것도 새것이 아니다", () => {
+    expect(newArrivalItems(null, [item("a")])).toEqual([]);
+  });
+
+  it("기준선에 없던 id만 앞에서부터 돌려준다", () => {
+    const prev = new Set(["a"]);
+    const added = newArrivalItems(prev, [item("c"), item("b"), item("a")]);
+    expect(added.map((x) => x.id)).toEqual(["c", "b"]);
+  });
+
+  it("한 줄에 담는 수를 넘기지 않는다", () => {
+    const added = newArrivalItems(null, [], 2);
+    expect(added).toEqual([]);
+    const many = newArrivalItems(new Set(), [item("a"), item("b"), item("c"), item("d")]);
+    expect(many).toHaveLength(3);
+  });
+});
+
+describe("늘어난 수 세기", () => {
+  it("기준선이 없으면 세지 않는다", () => {
+    expect(increasedCounts(null, counts(10, 10, 10))).toBeNull();
+  });
+
+  it("늘어난 만큼만 남기고 줄어든 채널은 0으로 둔다", () => {
+    expect(increasedCounts(counts(10, 20, 30), counts(24, 17, 33))).toEqual({
+      adsb: 14,
+      ais: 0,
+      firms: 3,
+    });
+  });
+
+  it("그대로면 null — 지도에 아무 일도 없었다", () => {
+    expect(increasedCounts(counts(10, 20, 30), counts(10, 20, 30))).toBeNull();
+  });
+});
+
+describe("도착 한 줄", () => {
+  /** 기준선을 세우는 시각 — 여기서 12초가 지나야 도착으로 읽는다 */
+  const BASE = 1_000;
+  const afterSettle = BASE + ARRIVAL_SETTLE_MS;
+
+  beforeEach(() => {
+    resetArrivalWatch();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    resetArrivalWatch();
+  });
+
+  it("첫 화면은 기준선일 뿐 — 소리도 한 줄도 없다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts(120, 200, 40) }, BASE);
+    expect(getArrivalWatchState().notice).toBeNull();
+    // 기준선 뒤에 같은 목록이 다시 와도 조용하다
+    noteArrivalSnapshot({ news: [item("a")], db: counts(120, 200, 40) }, afterSettle);
+    expect(getArrivalWatchState().notice).toBeNull();
+  });
+
+  it("아직 아무것도 없는 화면은 기준선이 아니다 — 첫 데이터로 세운다", () => {
+    noteArrivalSnapshot({ news: [], db: counts() }, BASE);
+    // 빈 화면을 기준선으로 삼았다면 이 첫 목록이 전부 "새 속보"가 된다
+    noteArrivalSnapshot({ news: [item("a"), item("b")], db: counts() }, afterSettle);
+    expect(getArrivalWatchState().notice).toBeNull();
+  });
+
+  it("부팅 직후 첫 물결은 조용히 넘긴다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts(100, 200, 30) }, BASE);
+    // 기준선을 세운 뒤 12초 안에 채워지는 목록은 알림이 아니다
+    noteArrivalSnapshot({ news: [item("b"), item("a")], db: counts(140, 260, 44) }, BASE + 5_000);
+    expect(getArrivalWatchState().notice).toBeNull();
+  });
+
+  it("새 속보가 들어오면 제목과 좌표를 들고 한 줄이 선다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot({ news: [item("b", "호르무즈 해협 통항 중단"), item("a")], db: counts() }, afterSettle);
+    const notice = getArrivalWatchState().notice;
+    expect(notice?.kind).toBe("news");
+    if (notice?.kind !== "news") throw new Error("news notice expected");
+    expect(notice.items).toHaveLength(1);
+    expect(notice.items[0]).toMatchObject({ id: "b", title: "호르무즈 해협 통항 중단", lat: 26.5 });
+  });
+
+  it("속보가 한꺼번에 여러 건이면 최대 세 건까지만 담는다", () => {
+    noteArrivalSnapshot({ news: [item("seed")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [item("a"), item("b"), item("c"), item("d"), item("seed")], db: counts() },
+      afterSettle,
+    );
+    const notice = getArrivalWatchState().notice;
+    if (notice?.kind !== "news") throw new Error("news notice expected");
+    expect(notice.items).toHaveLength(3);
+  });
+
+  it("데이터가 늘면 늘어난 채널만 적는다", () => {
+    noteArrivalSnapshot({ news: [], db: counts(100, 200, 30) }, BASE);
+    noteArrivalSnapshot({ news: [], db: counts(114, 200, 33) }, afterSettle);
+    const notice = getArrivalWatchState().notice;
+    expect(notice).toMatchObject({ kind: "db", counts: { adsb: 14, ais: 0, firms: 3 } });
+  });
+
+  it("폴링이 몇 초마다 돌아도 한 줄은 9초에 한 번만 — 소리도 같이 쉰다", () => {
+    noteArrivalSnapshot({ news: [], db: counts(100, 200, 30) }, BASE);
+    noteArrivalSnapshot({ news: [], db: counts(104, 200, 30) }, afterSettle);
+    expect(getArrivalWatchState().notice?.kind).toBe("db");
+
+    // 쿨다운 안 — 수는 늘었지만 조용하다 (3초가 지나 앞의 한 줄도 지워진 뒤다)
+    noteArrivalSnapshot({ news: [], db: counts(120, 200, 30) }, afterSettle + 5_000);
+    expect(getArrivalWatchState().notice).toBeNull();
+
+    // 쿨다운이 지나면 다시
+    noteArrivalSnapshot({ news: [], db: counts(130, 200, 30) }, afterSettle + DB_NOTICE_COOLDOWN_MS);
+    expect(getArrivalWatchState().notice?.kind).toBe("db");
+  });
+
+  it("수가 줄었을 때는 아무 일도 없다", () => {
+    noteArrivalSnapshot({ news: [], db: counts(200, 200, 30) }, BASE);
+    noteArrivalSnapshot({ news: [], db: counts(150, 190, 12) }, afterSettle);
+    expect(getArrivalWatchState().notice).toBeNull();
+  });
+
+  it("속보와 데이터가 같은 순간에 와도 한 줄만 — 속보가 이긴다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts(100, 200, 30) }, BASE);
+    noteArrivalSnapshot({ news: [item("b", "새 소식"), item("a")], db: counts(110, 200, 30) }, afterSettle);
+    expect(getArrivalWatchState().notice?.kind).toBe("news");
+  });
+
+  it("3초가 지나면 한 줄이 스스로 사라진다", () => {
+    vi.useFakeTimers();
+    noteArrivalSnapshot({ news: [], db: counts(100, 200, 30) }, BASE);
+    noteArrivalSnapshot({ news: [], db: counts(110, 200, 30) }, afterSettle);
+    expect(getArrivalWatchState().notice).not.toBeNull();
+    vi.advanceTimersByTime(2_999);
+    expect(getArrivalWatchState().notice).not.toBeNull();
+    vi.advanceTimersByTime(2);
+    expect(getArrivalWatchState().notice).toBeNull();
+  });
+});
+
+describe("도착 한 줄 문구", () => {
+  it("한국어 — 속보는 제목, 데이터는 채널별 증가", () => {
+    expect(
+      arrivalNoticeText({ kind: "news", at: 0, items: [item("a", "호르무즈 통항 중단")] }, "ko"),
+    ).toBe("새 속보 · 호르무즈 통항 중단");
+    expect(
+      arrivalNoticeText(
+        { kind: "db", at: 0, counts: { adsb: 14, ais: 0, firms: 3 } },
+        "ko",
+      ),
+    ).toBe("+14 항공기 · +3 열점");
+  });
+
+  it("영어", () => {
+    expect(
+      arrivalNoticeText({ kind: "news", at: 0, items: [item("a", "Hormuz transit halted")] }, "en"),
+    ).toBe("New: Hormuz transit halted");
+    expect(
+      arrivalNoticeText({ kind: "db", at: 0, counts: { adsb: 14, ais: 2, firms: 0 } }, "en"),
+    ).toBe("+14 aircraft · +2 vessels");
+  });
+
+  it("여러 건이면 첫 제목 뒤에 나머지 수를 붙인다", () => {
+    const text = arrivalNoticeText(
+      { kind: "news", at: 0, items: [item("a", "첫 소식"), item("b"), item("c")] },
+      "ko",
+    );
+    expect(text).toBe("새 속보 · 첫 소식 외 2건");
+  });
+
+  it("긴 제목은 한 줄에 맞게 자른다", () => {
+    const long = "가".repeat(80);
+    const text = arrivalNoticeText({ kind: "news", at: 0, items: [item("a", long)] }, "ko");
+    expect(text).toBe(`새 속보 · ${long.slice(0, NEWS_TITLE_MAX - 1).trimEnd()}…`);
+    expect(text.endsWith("…")).toBe(true);
+  });
+});

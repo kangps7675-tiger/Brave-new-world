@@ -13,6 +13,7 @@ import { isClientApiStubMode } from "@/lib/apiStubMode";
 import { dataPath } from "@/lib/dataProfile";
 import { getGlobeLod } from "@/lib/globeLod";
 import { filterCoreOperationalAircraft } from "@/lib/milAircraftRole";
+import { recordLivePacket } from "@/lib/liveTelemetry";
 import {
   airTrafficDistNm,
   liveAirTrafficFetchMax,
@@ -199,6 +200,8 @@ export function useLiveVesselAirPolling({
         vessels = (retryPayload.vessels || []).slice(0, max);
       }
       setAisVessels(vessels);
+      // 실제 응답이 왔다 — 지구본 아래 수신 점이 이 순간 번진다
+      recordLivePacket("ais");
     } catch (error) {
       setAisError(error instanceof Error ? error.message : "AIS 로드 실패");
     } finally {
@@ -262,6 +265,7 @@ export function useLiveVesselAirPolling({
       const all = (payload.aircraft || []).slice(0, max);
       milAllRef.current = all;
       setMilAircraft(milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all);
+      recordLivePacket("adsb");
     } catch (error) {
       setMilError(error instanceof Error ? error.message : "ADS-B mil 로드 실패");
     } finally {
@@ -311,6 +315,7 @@ export function useLiveVesselAirPolling({
       }
 
       const next = (payload.aircraft || []).slice(0, max);
+      recordLivePacket("adsb");
       if (!densify) {
         setCivAircraft(next);
       } else {
