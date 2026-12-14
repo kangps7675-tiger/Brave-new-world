@@ -4,6 +4,7 @@ import milHexPayload from "./data/bellingcat-mil-hexes.json";
 import {
   ADSB_LOL_RADIUS_NM,
   ADSB_LOL_FREE_DAILY_REQUESTS,
+  ADSB_CORE_HUBS,
   ADSB_WORLD_HUBS,
   adsbLolHubsPerTick,
   adsbLolPointUrl,
@@ -25,7 +26,10 @@ const ADSB_LOL_MIL_URL = "https://api.adsb.lol/v2/mil";
 const ADSBX_MIL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/mil";
 const ADSBX_ALL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/all";
 
+/** 키가 있을 때 도는 전체 거점 — 극지·대양까지 넓힌다 */
 const CIV_HUBS = ADSB_WORLD_HUBS;
+/** 무료 한도에서 도는 전 대륙 12거점 — 3곳씩 4틱이면 한 바퀴(40분) */
+const CIV_CORE_HUBS = ADSB_CORE_HUBS;
 /** OpenSky 전세계 스냅숏에서 D1에 남기는 최대 기체 수 — 쓰기량 보호 */
 const OPENSKY_WORLD_MAX = 1500;
 
@@ -225,7 +229,7 @@ function openSkyCredentials(env: IngestEnv): OpenSkyCredentials | null {
  * 지구본에 중동만 떴다. 전 세계 층은 여기서 받는다.
  *
  * 자격증명이 없어도 부른다 — OpenSky 익명 조회는 열려 있고(4크레딧), 토큰 왕복이 없다.
- * 크레딧은 하루 400(익명)·4,000(인증)이라 두 틱에 한 번(20분)만 부른다: D1 신선도 25분 안이다.
+ * OpenSky 크레딧(익명 400/일)을 지키려고 두 틱에 한 번(20분)만 부른다 — 민항 D1 신선도 55분 안이다.
  */
 async function fetchCivFromOpenSky(
   env: IngestEnv,
@@ -409,9 +413,14 @@ export async function fetchAdsbAircraft(
   const milMax = Math.min(2000, Math.max(50, options?.milMax ?? 1200));
   const civMax = Math.min(5000, Math.max(50, options?.civMax ?? 3000));
   const civPerHub = Math.min(80, Math.max(10, options?.civPerHub ?? 80));
+  // adsb.lol 키(피더)가 있으면 허브 전체를 매번 돌 수 있고, 없으면 IP당 하루 500회뿐이다.
+  // 무료일 때는 전 대륙 12거점만 3곳씩 돌려 한 바퀴를 40분에 맞춘다 — 32거점을 돌면
+  // 한 바퀴 110분이라 D1 신선도 안에서 동아시아·호주·남미가 만료됐다.
+  const adsbLolKey = (env.ADSB_LOL_API_KEY || "").trim();
+  const rotationHubs = adsbLolKey ? CIV_HUBS : CIV_CORE_HUBS;
   const hubLimit = Math.min(
-    CIV_HUBS.length,
-    Math.max(1, options?.maxHubs ?? CIV_HUBS.length),
+    rotationHubs.length,
+    Math.max(1, options?.maxHubs ?? rotationHubs.length),
   );
   const errors: string[] = [];
   const byId = new Map<string, AdsbAircraftRow>();
@@ -451,7 +460,7 @@ export async function fetchAdsbAircraft(
   }
 
   // 전 세계 민항 — OpenSky 한 번, 그다음 지정 해역 밀도(adsb.lol 250NM)
-  // OpenSky 크레딧(익명 400/일)을 지키려고 두 틱에 한 번만 부른다 — 20분이면 D1 신선도 25분 안이다.
+  // OpenSky 크레딧(익명 400/일)을 지키려고 두 틱에 한 번만 부른다 — 20분이면 민항 D1 신선도 55분 안이다.
   const tickIndex = Math.floor(options?.tickIndex ?? 0);
   const worldMax = Math.min(civMax, OPENSKY_WORLD_MAX);
   if (tickIndex % 2 === 0) {
@@ -462,7 +471,6 @@ export async function fetchAdsbAircraft(
   const adsbxAll = await fetchCivFromAdsbxAll(apiKey, civMax, errors);
   for (const row of adsbxAll) byId.set(row.id, row);
 
-  const adsbLolKey = (env.ADSB_LOL_API_KEY || "").trim();
   const rawLolBudget = Number((env.ADSB_LOL_DAILY_REQUESTS || "").trim());
   const adsbLolDailyBudget =
     Number.isFinite(rawLolBudget) && rawLolBudget > 0
@@ -476,7 +484,7 @@ export async function fetchAdsbAircraft(
         adsbLolHubsPerTick({ hasKey: Boolean(adsbLolKey), dailyBudget: adsbLolDailyBudget }),
     ),
   );
-  const hubs = pickHubBatch(CIV_HUBS.slice(0, hubLimit), tickIndex, hubsPerTick);
+  const hubs = pickHubBatch(rotationHubs.slice(0, hubLimit), tickIndex, hubsPerTick);
   const civ = await fetchCivFromHubs(hubs, civPerHub, civMax, adsbLolKey, errors);
   for (const row of civ) byId.set(row.id, row);
 

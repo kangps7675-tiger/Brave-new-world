@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  ADSB_CORE_HUBS,
+  ADSB_CRON_TICKS_PER_DAY,
   ADSB_LOL_FREE_DAILY_REQUESTS,
   ADSB_LOL_MAX_DIST_NM,
   ADSB_LOL_RADIUS_NM,
   ADSB_WORLD_HUBS,
   adsbLolHubsPerTick,
   adsbLolPointUrl,
+  adsbRotationCycleMs,
   pickHubBatch,
   thinWorldwide,
+  type AdsbWorldHub,
 } from "./adsbWorld";
 
 describe("thinWorldwide", () => {
@@ -104,5 +108,73 @@ describe("ADSB_WORLD_HUBS", () => {
     expect(has(-35, 35, -20, 50)).toBe(true); // 아프리카
     expect(has(0, 60, 40, 140)).toBe(true); // 중동·아시아
     expect(has(-50, -10, 110, 180)).toBe(true); // 오세아니아
+  });
+
+  it("허브 id 가 겹치지 않는다 — 화면·집계가 hub 로 구분한다", () => {
+    const ids = ADSB_WORLD_HUBS.map((hub) => hub.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+/** 무료 회전 12거점이 어느 권역을 맡는지 — 라이브 밀도를 보고 고른 좌표를 고정한다 */
+const CORE_REGIONS: Array<{ id: string; lat: number; lng: number; label: string }> = [
+  { id: "east-asia", lat: 36.5, lng: 127, label: "한국·동아시아" },
+  { id: "tokyo", lat: 35.5, lng: 139.5, label: "도쿄·서태평양" },
+  { id: "taiwan", lat: 24, lng: 120.5, label: "대만·남중국해" },
+  { id: "singapore", lat: 2, lng: 104, label: "싱가포르·동남아" },
+  { id: "india", lat: 19, lng: 73, label: "인도" },
+  { id: "gulf", lat: 26, lng: 52, label: "중동·호르무즈" },
+  { id: "central-europe", lat: 50, lng: 8.5, label: "중부 유럽" },
+  { id: "uk", lat: 51.5, lng: -0.5, label: "영국·북대서양" },
+  { id: "us-east", lat: 39, lng: -77, label: "미국 동부" },
+  { id: "us-west", lat: 37, lng: -120, label: "미국 서부" },
+  { id: "brazil", lat: -23, lng: -46, label: "브라질·남미" },
+  { id: "sydney", lat: -33.9, lng: 151.2, label: "시드니·호주" },
+];
+
+/** 거친 대륙 분류 — 한 묶음이 한쪽으로 쏠리지 않는지만 본다 */
+function regionOf(hub: AdsbWorldHub): string {
+  if (hub.lng < -30) return "americas";
+  if (hub.lng < 40) return "europe-africa";
+  if (hub.lat < 0) return "oceania-indian";
+  return "asia-mideast";
+}
+
+describe("ADSB_CORE_HUBS — 무료 회전 12거점", () => {
+  it("12거점이다", () => {
+    expect(ADSB_CORE_HUBS).toHaveLength(12);
+  });
+
+  it("브리프의 12개 권역을 하나씩 덮는다", () => {
+    for (const region of CORE_REGIONS) {
+      const hub = ADSB_CORE_HUBS.find((h) => h.id === region.id);
+      expect(hub, `${region.label} 거점이 없다`).toBeTruthy();
+      // 좌표가 다른 곳으로 밀리면 엉뚱한 바다를 250NM 원으로 훑게 된다
+      expect(Math.abs(hub!.lat - region.lat)).toBeLessThanOrEqual(1);
+      expect(Math.abs(hub!.lng - region.lng)).toBeLessThanOrEqual(1);
+    }
+    expect(new Set(ADSB_CORE_HUBS.map((h) => h.id))).toEqual(new Set(CORE_REGIONS.map((r) => r.id)));
+  });
+
+  it("한 묶음(3곳)이 대륙을 두 곳 이상 건친다 — 한 틱이 비어도 지구가 쏠리지 않게", () => {
+    const perTick = adsbLolHubsPerTick({ hasKey: false });
+    for (let tick = 0; tick < 4; tick += 1) {
+      const batch = pickHubBatch(ADSB_CORE_HUBS, tick, perTick);
+      const regions = new Set(batch.map(regionOf));
+      expect(regions.size).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("무료 한도 안에서 다 돌고, 한 바퀴가 한 시간을 넘지 않는다", () => {
+    const perTick = adsbLolHubsPerTick({ hasKey: false });
+    expect(perTick * ADSB_CRON_TICKS_PER_DAY).toBeLessThanOrEqual(ADSB_LOL_FREE_DAILY_REQUESTS);
+    expect(adsbRotationCycleMs(perTick)).toBe(40 * 60_000);
+  });
+
+  it("거점을 늘리면 한 바퀴도 같이 늘어난다 (신선도 창 계산 근거)", () => {
+    const perTick = adsbLolHubsPerTick({ hasKey: false });
+    expect(adsbRotationCycleMs(perTick, ADSB_WORLD_HUBS.length)).toBeGreaterThan(
+      adsbRotationCycleMs(perTick),
+    );
   });
 });

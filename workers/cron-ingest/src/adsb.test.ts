@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import milHexPayload from "./data/bellingcat-mil-hexes.json";
 import { fetchAdsbAircraft, openSkyAircraftToRow } from "./adsb";
 import type { IngestEnv } from "./env";
-import { ADSB_LOL_MAX_DIST_NM } from "../../../src/lib/adsbWorld";
+import { ADSB_LOL_MAX_DIST_NM, ADSB_CORE_HUBS, adsbLolHubsPerTick, adsbRotationCycleMs } from "../../../src/lib/adsbWorld";
 import { resetOpenSkyAuthForTests } from "../../../src/lib/openSkyAuth";
 
 /** 민항·군용 요청을 URL 로 갈라 응답하는 가짜 상류 */
@@ -186,6 +186,34 @@ describe("fetchAdsbAircraft — 민항이 한 지역에만 남던 원인 회귀"
     await fetchAdsbAircraft(envWith(), { civPerHub: 20, tickIndex: 0 });
     await fetchAdsbAircraft(envWith(), { civPerHub: 20, tickIndex: 1 });
     expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("키가 없으면 4틱 만에 전 대륙 12거점을 다 돈다 (한 바퀴 40분)", async () => {
+    const points = new Set<string>();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/v2/point")) points.add(url);
+        return jsonResponse({ ac: [] });
+      }),
+    );
+
+    for (let tick = 0; tick < 4; tick += 1) {
+      await fetchAdsbAircraft(envWith(), { civPerHub: 20, tickIndex: tick });
+    }
+
+    expect(points.size).toBe(ADSB_CORE_HUBS.length);
+    // 한 바퀴(40분)가 D1 민항 신선도 안에서 끝나야 12거점이 동시에 살아 있다
+    expect(adsbRotationCycleMs(adsbLolHubsPerTick({ hasKey: false }))).toBe(40 * 60_000);
+
+    for (const url of points) {
+      const match = url.match(/\/v2\/point\/([-\d.]+)\/([-\d.]+)\//);
+      expect(match).not.toBeNull();
+      const [lat, lng] = match!.slice(1).map(Number);
+      // 무료일 때는 극지·대양 확장 거점까지 넘보지 않는다 — 한 바퀴가 길어지면 허브가 만료된다
+      expect(ADSB_CORE_HUBS.some((h) => h.lat === lat && h.lng === lng)).toBe(true);
+    }
   });
 });
 

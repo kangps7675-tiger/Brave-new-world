@@ -10,6 +10,10 @@
  *   · 지역 밀도 층 = adsb.lol 250NM 원 (허브 1곳/회)
  * 으로 나눠 받는다. 키가 있으면 ADSBexchange `/v2/all` 한 번이 격자를 대체한다.
  * 셀 단위로 얇혀 한 지역이 상한을 다 먹지 않게 한다.
+ *
+ * 허브는 무료 한도(하루 500회)에 맞춰 **전 대륙 12거점**만 4틱(40분)에 한 바퀴 돈다
+ * (`ADSB_CORE_HUBS`). 예전처럼 32거점을 3곳씩 돌면 한 바퀴가 110분이라, D1 신선도
+ * 안에서 동아시아·호주·남미가 만료돼 지구본에 한 지역만 남았다.
  */
 
 /**
@@ -27,34 +31,53 @@ export const ADSB_CRON_TICKS_PER_DAY = 144;
 export type AdsbWorldHub = { id: string; lat: number; lng: number };
 
 /**
- * 250NM 원으로 대륙과 주요 대양 항로를 훑는 중심점.
+ * 무료 한도(하루 500회) 안에서 전 대륙을 24시간 돌리는 12거점.
  *
- * 반경이 250NM 이라 한 허브가 덮는 넓이는 예전(1000NM)의 16분의 1이다.
- * 전 세계를 이 격자만으로 채우지는 못하므로(한도·호출 수), 전 세계 층은
- * OpenSky 가 맡고 여기 허브는 **지정학적으로 보는 해역의 밀도**를 올리는 데 쓴다.
- * 목록은 대륙·대양을 골고루 남겨 두어 한도가 늘면 그대로 넓혀 쓸 수 있게 한다.
+ * 반경이 250NM(adsb.lol 상한)이라 원 하나가 덮는 넓이는 좁다. 허브를 많이 두고
+ * 드문드문 도는 대신 **사람과 항로가 몰린 12곳**을 4틱(40분)에 한 바퀴 돈다.
+ * 목록 순서가 곧 회전 순서이고 한 틱에 3곳씩 나가므로, 묶음마다 대륙을 섞어 두었다 —
+ * 한 틱이 429·403 으로 비어도 지구가 한쪽으로 쏠리지 않는다.
+ *
+ * 좌표는 라이브로 재 본 값이다(2026-12-15 UTC 17시대, adsb.lol 반경 250NM, 괄호는 응답 기체 수):
+ * 프랑크푸르트 618 · 미국 서부 628 · 미국 동부 541 · 런던 495 · 상파울루 115 · 걸프 72 ·
+ * 도쿄 46 · 뭄바이 43 · 대만 32 · 싱가포르 24 · 한국 16 · 시드니 16.
+ * 남반구·동아시아 심야에는 원 하나가 10여 대까지 줄어든다 — 그 시간대의 실제 교통량이다.
  */
-export const ADSB_WORLD_HUBS: readonly AdsbWorldHub[] = [
-  { id: "us-east", lat: 39, lng: -80 },
-  { id: "us-west", lat: 38, lng: -118 },
+export const ADSB_CORE_HUBS: readonly AdsbWorldHub[] = [
+  { id: "east-asia", lat: 36.5, lng: 127 }, // 한국·서해·동해
+  { id: "us-east", lat: 39, lng: -77 }, // 미국 동부 (뉴욕·워싱턴)
+  { id: "central-europe", lat: 50, lng: 8.5 }, // 프랑크푸르트·중부 유럽
+  { id: "tokyo", lat: 35.5, lng: 139.5 }, // 일본·서태평양
+  { id: "brazil", lat: -23, lng: -46 }, // 상파울루·남미
+  { id: "uk", lat: 51.5, lng: -0.5 }, // 런던·북대서양 동편
+  { id: "taiwan", lat: 24, lng: 120.5 }, // 대만·남중국해
+  { id: "us-west", lat: 37, lng: -120 }, // 미국 서부 (LA·샌프란시스코)
+  { id: "gulf", lat: 26, lng: 52 }, // 호르무즈·걸프
+  { id: "singapore", lat: 2, lng: 104 }, // 싱가포르·말라카
+  { id: "india", lat: 19, lng: 73 }, // 뭄바이·인도
+  { id: "sydney", lat: -33.9, lng: 151.2 }, // 시드니·호주
+];
+
+/**
+ * 키가 있을 때 넓히는 추가 거점 — 극지·대양·저밀도 지역.
+ *
+ * 무료 회전에는 넣지 않는다. 한 바퀴가 길어지면 D1 신선도 안에서 허브가 만료돼
+ * 지구본에서 그 대륙이 사라진다 — 거점을 늘리려면 `ADSB_LOL_DAILY_REQUESTS` 도 같이 올려야 한다.
+ */
+export const ADSB_EXTRA_HUBS: readonly AdsbWorldHub[] = [
   { id: "alaska", lat: 64, lng: -152 },
   { id: "hawaii", lat: 21, lng: -157 },
   { id: "mexico", lat: 23, lng: -102 },
-  { id: "brazil", lat: -12, lng: -50 },
   { id: "andes", lat: -15, lng: -72 },
   { id: "south-cone", lat: -35, lng: -65 },
-  { id: "europe", lat: 50, lng: 10 },
+  { id: "amazon", lat: -12, lng: -50 },
   { id: "moscow", lat: 56, lng: 40 },
   { id: "west-africa", lat: 8, lng: 0 },
   { id: "east-africa", lat: 0, lng: 35 },
   { id: "south-africa", lat: -26, lng: 26 },
-  { id: "gulf", lat: 26, lng: 50 },
-  { id: "india", lat: 22, lng: 78 },
-  { id: "se-asia", lat: 8, lng: 108 },
-  { id: "east-asia", lat: 35, lng: 128 },
   { id: "china-west", lat: 40, lng: 90 },
   { id: "siberia", lat: 60, lng: 95 },
-  { id: "australia", lat: -25, lng: 135 },
+  { id: "australia-outback", lat: -25, lng: 135 },
   { id: "nz", lat: -41, lng: 174 },
   // 북극 — 극횡단 항공로·북극항로 위 기체 (수신기가 닿는 만큼만 잡힌다)
   { id: "arctic-canada", lat: 72, lng: -95 },
@@ -69,6 +92,12 @@ export const ADSB_WORLD_HUBS: readonly AdsbWorldHub[] = [
   { id: "central-pacific", lat: 3, lng: -160 },
   { id: "west-central-pacific", lat: 2, lng: 170 },
   { id: "south-pacific", lat: -15, lng: -140 },
+];
+
+/** 전체 거점 — 키(또는 넉넉한 예산)가 있어 한 바퀴에 다 돌 수 있을 때만 쓴다. */
+export const ADSB_WORLD_HUBS: readonly AdsbWorldHub[] = [
+  ...ADSB_CORE_HUBS,
+  ...ADSB_EXTRA_HUBS,
 ];
 
 /**
@@ -100,6 +129,21 @@ export function adsbLolHubsPerTick(options: {
     ? Number.POSITIVE_INFINITY
     : Math.max(1, options.dailyBudget ?? ADSB_LOL_FREE_DAILY_REQUESTS);
   return Math.max(1, Math.floor(budget / ticks));
+}
+
+/**
+ * 허브 회전 한 바퀴에 걸리는 시간(ms).
+ *
+ * D1 민항 신선도(`ADSB_CIV_D1_TTL_MS`)가 이 값보다 길어야, 한 바퀴 도는 동안 먼저 돈
+ * 허브가 신선도에서 빠지지 않는다. 거점을 늘리거나 예산을 줄이면 여기가 같이 늘어난다.
+ */
+export function adsbRotationCycleMs(
+  hubsPerTick: number,
+  hubCount: number = ADSB_CORE_HUBS.length,
+): number {
+  const size = Math.max(1, Math.floor(hubsPerTick));
+  const ticks = Math.ceil(Math.max(0, hubCount) / size);
+  return ticks * ((24 * 60 * 60_000) / ADSB_CRON_TICKS_PER_DAY);
 }
 
 /**
