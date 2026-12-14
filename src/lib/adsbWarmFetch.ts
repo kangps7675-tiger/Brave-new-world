@@ -13,7 +13,7 @@ import {
 } from "@/lib/adsbClient";
 import {
   ADSB_LOL_RADIUS_NM,
-  ADSB_WORLD_HUBS,
+  ADSB_CORE_HUBS,
   mapPool,
   pickHubBatch,
   thinWorldwide,
@@ -24,13 +24,17 @@ const ADSBX_ALL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/all";
 /**
  * 전 세계 민항 격자. 반경은 adsb.lol 상한(250NM)을 넘을 수 없다 —
  * 넘기면 허브 전부가 403 이 되어 한 지역만 남는다(2026-12-14 라이브 확인).
+ *
+ * 무료 호출 한도(하루 500회) 때문에 전 대륙 12거점만 돌린다(`ADSB_CORE_HUBS`).
+ * 극지·대양까지 넣은 전체 목록을 무료로 돌면 한 바퀴가 길어져 D1 신선도 안에서
+ * 허브가 만료된다 — 거점 수와 예산은 항상 같이 움직여야 한다.
  */
 export const ADSB_CIV_HUBS: Array<{
   id: string;
   lat: number;
   lng: number;
   distNm: number;
-}> = ADSB_WORLD_HUBS.map((hub) => ({ ...hub, distNm: ADSB_LOL_RADIUS_NM }));
+}> = ADSB_CORE_HUBS.map((hub) => ({ ...hub, distNm: ADSB_LOL_RADIUS_NM }));
 
 /** ODbL — 출처 표기만 하면 무료·유료 모두 사용 가능 */
 const ADSB_LOL_MIL_URL = "https://api.adsb.lol/v2/mil";

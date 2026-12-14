@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { selectWorldwideAdsbRows } from "./d1MaritimeAir";
+import { ADSB_CIV_D1_TTL_MS, ADSB_D1_TTL_MS, selectWorldwideAdsbRows } from "./d1MaritimeAir";
+import { adsbLolHubsPerTick, adsbRotationCycleMs } from "./adsbWorld";
 
 /**
  * D1에는 25분(2~3틱) 분량이 섞여 있고, 틱마다 담긴 지역이 다르다.
@@ -49,5 +50,29 @@ describe("selectWorldwideAdsbRows", () => {
 
   it("빈 입력은 빈 결과", () => {
     expect(selectWorldwideAdsbRows([], 100)).toEqual([]);
+  });
+});
+
+/**
+ * 운영 증상: OpenSky 가 타임아웃하면 D1 에는 adsb.lol 허브 몫만 남는다.
+ * 무료 회전은 12거점을 3곳씩 4틱(40분)에 한 바퀴 도는데, 신선도가 25분이면
+ * 마지막 두 틱의 허브(동아시아·호주·남미)가 만료돼 지구본에 중동만 떴다.
+ */
+describe("민항 D1 신선도와 허브 회전", () => {
+  it("무료 회전 한 바퀴(40분)이 신선도 안에서 끝난다", () => {
+    const perTick = adsbLolHubsPerTick({ hasKey: false });
+    const cycleMs = adsbRotationCycleMs(perTick);
+    expect(cycleMs).toBe(40 * 60_000);
+    // 한 틱이 429·403 으로 비어도 남은 허브가 살아 있도록 여유를 둔다
+    expect(ADSB_CIV_D1_TTL_MS).toBeGreaterThanOrEqual(cycleMs + 5 * 60_000);
+  });
+
+  it("그래도 한 시간을 넘기지 않는다 — 위치가 너무 낡으면 안 된다", () => {
+    expect(ADSB_CIV_D1_TTL_MS).toBeLessThanOrEqual(60 * 60_000);
+  });
+
+  it("군용 신선도는 25분 그대로 — /v2/mil 은 매 틱 들어온다", () => {
+    expect(ADSB_D1_TTL_MS).toBe(25 * 60_000);
+    expect(ADSB_CIV_D1_TTL_MS).toBeGreaterThan(ADSB_D1_TTL_MS);
   });
 });

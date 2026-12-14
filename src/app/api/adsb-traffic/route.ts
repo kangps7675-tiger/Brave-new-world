@@ -231,8 +231,9 @@ async function fetchWorldwideCiv(max: number): Promise<WorldCivCache | null> {
   }
   if (pendingWorldCiv) return pendingWorldCiv;
   pendingWorldCiv = (async () => {
-    // 마지막 폴백이다 — 허브 32곳을 다 부르면 adsb.lol 하루 500회 한도를 금방 넘는다.
+    // 마지막 폴백이다 — 허브를 다 부르면 adsb.lol 하루 500회 한도를 금방 넘는다.
     // 실행마다 돌려 가며 몇 곳만 받고, 넓은 그림은 D1(OpenSky)이 맡는다.
+    // 12거점 목록에서 8곳이라 이 호출 한 번으로도 전 대륙이 걸린다.
     const civ = await fetchAdsbCivilianHubs({
       maxPerHub: 40,
       maxTotal: max,

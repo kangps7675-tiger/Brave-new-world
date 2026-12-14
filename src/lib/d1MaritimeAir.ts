@@ -10,7 +10,18 @@ import { balanceWorldSample, CHOKEPOINT_BOXES } from "@/lib/aisSampling";
 
 /** AIS/ADS-B D1 신선도 (Cron 15분 주기보다 길게 — 같거나 짧으면 매번 스태일로 취급된다) */
 export const AIS_D1_TTL_MS = 25 * 60_000;
+/** 군용 D1 신선도 — `/v2/mil` 은 매 틱(10분) 들어오므로 짧게 잡아 위치가 낡지 않게 한다 */
 export const ADSB_D1_TTL_MS = 25 * 60_000;
+/**
+ * 민항 D1 신선도.
+ *
+ * 무료 회전은 12거점(`ADSB_CORE_HUBS`)을 3곳씩 4틱(40분)에 한 바퀴 돈다. 신선도를 군용과
+ * 같이 25분으로 두면, 한 바퀴 중 마지막 두 틱의 허브가 만료돼 지구본에 동아시아·호주·
+ * 남미가 통째로 사라졌다 — OpenSky 가 타임아웃할 때 보이던 증상이다.
+ * 한 바퀴(40분)에 틱 하나반(15분)을 더한 55분을 창으로 잡는다: 한 틱이 429·403 으로
+ * 비어도 12거점이 모두 살아 있고, 위치가 한 시간을 넘게 낡지도 않는다.
+ */
+export const ADSB_CIV_D1_TTL_MS = 55 * 60_000;
 /** 신선 샘플이 얇을 때 최근 스냅샷으로 max까지 채움 (위치는 수시간 이내) */
 export const AIS_D1_BACKFILL_MS = 3 * 60 * 60_000;
 /** 신선 데이터 없을 때 체크박스 빈 화면 방지용 스태일 허용 상한 */
@@ -300,7 +311,9 @@ export async function readAdsbFromD1(options: {
 } | null> {
   try {
     const db = await getDb();
-    const maxAge = options.maxAgeMs ?? ADSB_D1_TTL_MS;
+    const maxAge =
+      options.maxAgeMs ??
+      (options.mode === "civ" ? ADSB_CIV_D1_TTL_MS : ADSB_D1_TTL_MS);
     const hasBbox =
       options.west != null &&
       options.south != null &&
@@ -353,7 +366,7 @@ export async function readAdsbFromD1(options: {
 /**
  * 전 세계 민항 표본 고르기.
  *
- * D1에는 여러 틱이 섞여 있고(신선도 25분 ≈ 2~3틱), 틱마다 담긴 지역이 다르다.
+ * D1에는 여러 틱이 섞여 있고(민항 신선도 55분 ≈ 5~6틱), 틱마다 담긴 지역이 다르다.
  * 정렬 순서대로 `max` 만 자르면 뒤 틱의 지역이 사라지므로 위경도 셀에 상한을 두고
  * 라운드로빈으로 전 세계에 나눠 담는다(대륙·대양이 한쪽에 몰리지 않게).
  */
