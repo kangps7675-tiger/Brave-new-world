@@ -382,8 +382,8 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("실시간 호가창", "Live order book"),
               note: t(
-                "CLOB 호가를 WebSocket으로 받아 최우선 매수·매도, 스프레드, 구간별 깊이를 확률로 보여 줍니다.",
-                "CLOB quotes over WebSocket: best bid, best ask, spread and depth by price band, read as a probability.",
+                "CLOB 호가를 WebSocket으로 받아 최우선 매수·매도, 스프레드, 구간별 깊이를 확률로 보여 줍니다. 소켓이 막힌 망에서는 15초마다 새로 받고, 화면에도 그렇게 적습니다.",
+                "CLOB quotes over WebSocket: best bid, best ask, spread and depth by price band, read as a probability. On a network that blocks the socket it refreshes every 15 s and the screen says so.",
               ),
             },
             {
@@ -467,8 +467,8 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("구름", "Cloud cover"),
               note: t(
-                "적외 위성으로 지금 찍은 구름을 항공기 아래, 속보 핀 위에 얹습니다.",
-                "Infrared satellite cloud, under the aircraft and over the alert pins. It is an observation, not a forecast.",
+                "적외 위성으로 지금 찍은 구름을 항공기 아래, 속보 핀 위에 얹습니다. 사건 파일의 주장과 이어지지 않는 참고용 층입니다.",
+                "Infrared satellite cloud, under the aircraft and over the alert pins. It is an observation, not a forecast, and it is not tied to any claim in a case file.",
               ),
             },
           ],
