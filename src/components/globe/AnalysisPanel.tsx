@@ -711,6 +711,7 @@ export function AnalysisPanel({
             dangerouslySetInnerHTML={{
               __html: milAircraftIconSvg(kind.role, { width: 36, height: 36 }, {
                 palette: isCivil ? "civil" : "military",
+                cssSize: 36,
               }),
             }}
           />

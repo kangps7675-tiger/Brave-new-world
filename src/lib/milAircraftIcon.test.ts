@@ -95,10 +95,12 @@ describe("milAircraftIconSvg — FR24 플랫 스타일", () => {
 
   it("부품(plates)은 기체 색으로 칠하고 공통 검정 윤곽을 준다 — 로터·로토돔이 배경과 무관하게 남는다", () => {
     const heli = milAircraftIconSvg("helicopter");
-    // 4엽 로터 블레이드 + 허브
-    expect((MIL_SILHOUETTES.helicopter.plates ?? []).length).toBe(5);
+    // 4엽 로터 블레이드(윤곽 없는 rotors) + 허브(plates)
+    expect((MIL_SILHOUETTES.helicopter.rotors ?? []).length).toBe(4);
+    expect((MIL_SILHOUETTES.helicopter.plates ?? []).length).toBe(1);
     expect(heli).toContain(`fill="${MIL_ROLE_COLORS.helicopter}" stroke="${AIRCRAFT_STROKE}"`);
-    expect((MIL_SILHOUETTES.awacs.plates ?? []).length).toBe(1); // 로토돔
+    // 로토돔(원형 plate)이 있고, 나셀 plate도 같은 레시피로 칠해진다
+    expect((MIL_SILHOUETTES.awacs.plates ?? []).length).toBeGreaterThan(0);
     // 민항(노랑)도 같은 레시피로 칠한다
     expect(milAircraftIconSvg("helicopter", undefined, { palette: "civil" })).toContain(
       `fill="${CIVIL_FILL}" stroke="${AIRCRAFT_STROKE}"`,
@@ -158,11 +160,18 @@ describe("군용기 실루엣 — 실제 기체 도면 기준", () => {
     }
   });
 
-  it("전투기는 쌍수직미익(plates 2장), 폭격기는 순수 동체 실루엣", () => {
-    expect((MIL_SILHOUETTES.fighter.plates ?? []).length).toBe(2);
-    const fin = points((MIL_SILHOUETTES.fighter.plates ?? [])[0]);
-    // 꼬리날개는 동체 뒤쪽(y>25)에 있어야 한다
-    expect(Math.min(...fin.map((p) => p[1]))).toBeGreaterThan(25);
-    expect(MIL_SILHOUETTES.bomber.plates ?? []).toHaveLength(0);
+  it("전투기 쌍수직미익은 꼬리(y>25)에 2장, 폭격기는 동체 옆 엔진 나셀 plate를 쓴다", () => {
+    const fins = MIL_SILHOUETTES.fighter.plates ?? [];
+    expect(fins).toHaveLength(2);
+    for (const d of fins) {
+      expect(Math.min(...points(d).map((p) => p[1]))).toBeGreaterThan(25);
+    }
+    const nacelles = MIL_SILHOUETTES.bomber.plates ?? [];
+    expect(nacelles.length).toBeGreaterThanOrEqual(2);
+    for (const d of nacelles) {
+      const xs = points(d).map((p) => p[0]);
+      // 나셀은 동체 바로 옆(중심선에서 6 이내)에 붙는다
+      expect(Math.max(...xs.map((x) => Math.abs(x - 20)))).toBeLessThan(7);
+    }
   });
 });

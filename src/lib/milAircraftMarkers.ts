@@ -139,7 +139,7 @@ export function createMilAircraftBadge(
     icon.style.transform = "rotate(-18deg)";
     icon.style.opacity = "0.8";
   }
-  icon.innerHTML = milAircraftIconSvg(kind.role, iconSize, { palette });
+  icon.innerHTML = milAircraftIconSvg(kind.role, iconSize, { palette, cssSize: iconSize.width });
   iconWrap.appendChild(icon);
 
   // 캐릭터(역할 배지·콜사인) 없이 실루엣만

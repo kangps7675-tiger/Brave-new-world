@@ -121,7 +121,8 @@ export async function ensureAircraftSymbolImages(map: MapLike): Promise<void> {
       const svg = milAircraftIconSvg(
         role,
         { width: size.width * 2, height: size.height * 2 },
-        { palette },
+        // 2배로 굽지만 윤곽 두께는 화면에 놓일 1배 크기 기준으로 맞춘다
+        { palette, cssSize: size.width },
       );
       jobs.push(
         loadSvgImage(svg, size).then((img) => {
