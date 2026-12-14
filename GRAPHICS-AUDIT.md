@@ -463,3 +463,29 @@ FPS가 낮으면 Ultra-Lite를 **자동 적용 후 배너로 통보**(되돌리�
 3. 로컬(OneDrive 아닌 경로 권장)에서 `npx tsc --noEmit`이 완주되는 환경을
    먼저 확보하고 진행할 것 — 60개 핸들러의 deps 배열을 손으로 채우는 작업은
    타입 체커 없이 검증 불가능에 가깝다.
+
+---
+
+## 2026-12-15 — 위장·다크플리트 선박 마커
+
+위장선(`disguised`)을 군함과 같은 옆모습(E/W) 실루엣으로 그리던 것을 상선과
+같은 俯視(top-down) 헐 + 침로 회전으로 바꿨다. 위장선은 군함이 아니라 선명·
+선종을 바꿔 단 상선·탱커인데, 군함 옆모습을 쓰면 군함처럼 보이고 카메라를
+돌릴 때만 좌우가 뒤집혀 침로를 읽을 수 없었다.
+
+- 아이콘은 `src/lib/disguisedVesselIcon.ts` 하나로 모았다. 지구본 symbol
+  레이어·DOM 배지·트래커 화살이 같은 그림을 쓴다. 헐은 `#1e293b`,
+  테두리는 `#f59e0b`, 함교는 `#475569` — 어두운 바다에서는 주황 테두리가,
+  밝은 바탕에서는 어두운 헐이 형태를 만든다.
+- `aisVesselSymbols.ts` — 위장선을 `ais-aspect-symbols`에서
+  `ais-heading-symbols`로 옮겼다(`icon-rotate: heading`,
+  `icon-rotation-alignment: map`). 아이콘은 위장선 E/W 2장 → 조감 1장으로
+  줄어 14종에서 13종이 됐다. aspect 레이어에는 군함·잠수함만 남는다.
+- `MapGlobeView.tsx`의 `sideProfileHull`과 `useGlobeMapGlobeProps.ts`의
+  `htmlRotation`/`htmlRotationAlignment`에서 위장선 예외를 뺐다. 이제
+  위장선도 상선처럼 침로만큼 돈다(DOM 배지 경로 포함).
+- `aisTrackerArrowSvg("disguised")`는 `fill="none"` + `rgba(15,23,42,0.55)`
+  테두리라 어두운 바다에서 거의 보이지 않았다. 같은 조감 헐을 쓰도록 바꿨다.
+- 테스트: `disguisedVesselIcon.test.ts` 신규 5개, `aisVesselSymbols.test.ts`
+  위장선 3개(heading 레이어·저속 침로 유지·침로 미상), `aisVesselMarkers.test.ts`
+  트래커 2개. `vitest` 574파일·`next lint`·`verify:*` 통과.
