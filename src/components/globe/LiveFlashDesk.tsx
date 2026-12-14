@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { hasSourceLocation, type StackItem } from "@/lib/incidentStack/build";
+import { hasSourceLocation, hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
 import { coordLabel } from "@/lib/dossier/build";
 import { flashMatchText } from "@/lib/news/matchText";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
@@ -187,7 +187,6 @@ export function LiveFlashDesk({
   loading = false,
   onOpenBriefingSignup,
   stackAboveDock = false,
-  onFlyToCoords,
   stackBox,
 }: Props) {
   const en = lang === "en";
@@ -761,6 +760,25 @@ export function LiveFlashDesk({
                             ) : null}
                           </span>
                         ) : null}
+                        {/* 좌표 — 카드 안의 한 줄이다. 따로 누르는 단추가 아니라 카드를 누르면 지구본이 먼저 이 자리로 날아가고
+                            잠시 뒤 사건 파일이 열린다. 출처가 직접 준 위치가 아니라 제목 지명에서 붙인 RSS 좌표는 「추정」을 붙인다.
+                            표기는 사건 파일 머리말과 같다(소수 둘째 자리, N/S·E/W). */}
+                        {hasStackLocation(it) ? (
+                          <span
+                            className="mt-1 block font-mono text-micro tabular-nums leading-none"
+                            style={{ color: MUTED }}
+                            title={
+                              hasSourceLocation(it)
+                                ? en ? "Fly here, then open the report" : "이 위치로 날아간 뒤 사건 파일 열기"
+                                : en ? "Fly to the place named in the title (estimated), then open the report" : "제목 지명에서 붙인 추정 위치로 날아간 뒤 사건 파일 열기"
+                            }
+                            data-flash-coords
+                          >
+                            <span aria-hidden>⌖ </span>
+                            {coordLabel(it.lat, it.lng)}
+                            {hasSourceLocation(it) ? "" : en ? " · est." : " · 추정"}
+                          </span>
+                        ) : null}
                       </span>
                       </button>
                       {original ? (
@@ -779,32 +797,6 @@ export function LiveFlashDesk({
                         </div>
                       ) : null}
                       </div>
-                      {/* 좌표 — 출처가 직접 준 위치가 있을 때만(제목에서 지명을 찾아 붙인 RSS 좌표는 뺀다).
-                          사건 파일 머리말과 같은 표기(소수 둘째 자리, N/S·E/W).
-                          누르면 사건 파일은 열지 않고 지구본만 그 자리로 날아간다(카드 본문은 날아간 뒤 사건 파일을 연다). */}
-                      {hasSourceLocation(it) ? (
-                        <div className="pb-2 pl-3.5 pr-1.5" data-flash-coords>
-                          {onFlyToCoords ? (
-                            <button
-                              type="button"
-                              onClick={() => onFlyToCoords(it.lat, it.lng)}
-                              className="font-mono text-micro tabular-nums leading-none underline-offset-2 transition-colors hover:underline"
-                              style={{ color: MUTED }}
-                              title={en ? "Fly the globe here" : "지구본을 이 위치로 이동"}
-                              aria-label={`${en ? "Fly to" : "지구본 이동:"} ${coordLabel(it.lat, it.lng)}`}
-                              data-flash-coords-fly
-                            >
-                              <span aria-hidden>⌖ </span>
-                              {coordLabel(it.lat, it.lng)}
-                            </button>
-                          ) : (
-                            <span className="font-mono text-micro tabular-nums leading-none" style={{ color: FAINT }}>
-                              <span className="sr-only">{en ? "Coordinates " : "좌표 "}</span>
-                              {coordLabel(it.lat, it.lng)}
-                            </span>
-                          )}
-                        </div>
-                      ) : null}
                       {leaderHits.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
                           <span className="font-mono text-micro leading-none" style={{ color: FAINT }}>
