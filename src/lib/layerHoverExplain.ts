@@ -460,6 +460,7 @@ export function explainLayer(layerId: string | null | undefined, lang: LabelLang
     "gdelt-diplomatic": "gdelt-war",
     "gdelt-protest": "gdelt-war",
     "allied-logistics-corridors": "strategic-corridors",
+    clouds: "cloud-cover",
   };
   const resolved = aliases[layerId] ?? layerId;
   const bi = LAYER_EXPLAIN[resolved] ?? LAYER_EXPLAIN[layerId];

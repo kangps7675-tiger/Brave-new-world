@@ -29,7 +29,10 @@ export type LayerPrefs = {
   showDiplomaticTension: boolean;
   /** 도시 이름 강조 (구 showRoadCityGlow). 도로 레이어는 제거됨 */
   showCityLabels: boolean;
-  /** 실시간 구름 — NOAA/NESDIS GMGSI 위성 적외를 지구본 위에 은은하게 얹는다 */
+  /**
+   * 실시간 구름 — NOAA/NESDIS GMGSI 위성 적외를 지구본 위에 은은하게 얹는다(기본 OFF).
+   * 지구본 위 「구름」 칩과 레이어 패널 체크박스가 같은 값을 본다.
+   */
   showClouds: boolean;
   showRailGlow: boolean;
   showAis: boolean;
@@ -326,7 +329,7 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showWarZones: false,
   showDiplomaticTension: false,
   showCityLabels: false,
-  /** 구름은 배경 분위기 레이어 — 기본 OFF, 레이어 패널에서 직접 켠다 */
+  /** 배경 분위기 레이어 — 기본 OFF. 지구본 위 「구름」 칩·레이어 패널에서 켠다 */
   showClouds: false,
   showRailGlow: false,
   showAis: true,

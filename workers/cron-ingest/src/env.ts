@@ -72,6 +72,17 @@ export type IngestEnv = {
   ADSBEXCHANGE_API_KEY?: string;
   ADSB_API_KEY?: string;
   ADSBX_API_KEY?: string;
+  /**
+   * OpenSky OAuth2 — 전 세계 민항 스냅숏(`/states/all`) 한 번으로 지구를 채운다.
+   * `npx wrangler secret put OPENSKY_CLIENT_ID -c wrangler.ingest.toml`
+   * (없으면 전 세계 층이 비고 지정 해역(RapidAPI 보강)만 남는다)
+   */
+  OPENSKY_CLIENT_ID?: string;
+  OPENSKY_CLIENT_SECRET?: string;
+  /** adsb.lol API 키(선택). 무료는 IP당 하루 500회 — 키가 있으면 허브를 매 실행 돌 수 있다 */
+  ADSB_LOL_API_KEY?: string;
+  /** adsb.lol 하루 요청 한도(기본 500, 키 없음) — 한 틱에 몇 허브를 부를지 정한다 */
+  ADSB_LOL_DAILY_REQUESTS?: string;
   /** AISstream WebSocket (MarineTraffic ?¤í¨ ???´ë°±) */
   AISSTREAM_API_KEY?: string;
   /** Datalastic — 홍해 등 AISstream 공백 해역 보강 (없으면 건너뜀). 크레딧 월 예산·폴링 주기는 아래 */

@@ -124,6 +124,7 @@ import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { FeedDrawer } from "@/components/globe/FeedDrawer";
 import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
+import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
@@ -6699,7 +6700,6 @@ export function GlobeDashboard({
         onOpenSources={() => setShowSourcesPanel(true)}
         onOpenBriefingSignup={() => setBriefingSignupOpen(true)}
         onOpenPurposeJob={() => setPurposeJobForced(true)}
-        onOpenLayers={() => openLeftDrawer("layers")}
         onOpenSettings={() => openLeftDrawer("settings")}
         onOpenData={() => openLeftDrawer("data")}
         onOpenControlsGuide={() => setShowControlsGuide(true)}
@@ -7175,19 +7175,15 @@ export function GlobeDashboard({
           {/*
             위치 추적 — 시계 아래에서 시작한다(도크 시작선). 예전엔 상단 바 위로 올라타
             로컬 시각 숫자를 가림(2026-12-08).
+
+            선박·항공기 두 줄은 2026-12-15에 지구본 아래 「레이어 칩」으로 나갔다.
+            여기서는 속보 알림 하나만 남긴다 — 같은 스위치가 두 곳에 서면
+            한쪽은 GPS 재밍까지 묶고 다른 쪽은 아니어서 값이 어긋나 보인다.
           */}
           <TrackingToggles
             lang={labelLanguage}
-            vesselsOn={showAis}
-            aircraftOn={showAirTraffic || showGpsInterference}
             breakingOn={breaking.enabled}
             onBreakingChange={breaking.setEnabled}
-            onVesselsChange={(next) => togglePref("showAis", next)}
-            onAircraftChange={(next) => {
-              // 민항기는 GPS 재밍과 한 묶음 — 공항 마커는 2026-12-13에 지구본에서 뗐다
-              togglePref("showAirTraffic", next);
-              togglePref("showGpsInterference", next);
-            }}
           />
           {/* 사건이 뜨면 한 장만 크게 — 도크와 같은 기둥에 두되 높이를 다투지 않게 위에 둔다 */}
           <div className="min-h-0 overflow-y-auto">
@@ -7906,7 +7902,14 @@ export function GlobeDashboard({
         globeRef={globeRef}
         intelStackRef={intelStackRef}
         layerPrefs={layerPrefs}
-        showLayerPanelToggle={false}
+        externalLayerChips={
+          <ExternalLayerChips
+            lang={labelLanguage}
+            prefs={layerPrefs}
+            onToggle={togglePref}
+            compact={isCompactUi}
+          />
+        }
         {...buildOverlayHostChromeActionsProps({
           onCloseLeftPanel: closeLeftPanel,
           onToggleLeftPanel: toggleLeftPanel,

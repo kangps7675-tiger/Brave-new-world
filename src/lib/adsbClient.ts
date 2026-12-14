@@ -4,6 +4,7 @@ import {
   isBellingcatMilitaryHex,
 } from "@/data/bellingcatMilitaryDb";
 import type { MilitaryAircraft } from "@/data/geoTypes";
+import { ADSB_LOL_MAX_DIST_NM, adsbLolPointUrl } from "@/lib/adsbWorld";
 
 export { BELLINGCAT_ADSB_ATTRIBUTION };
 
@@ -279,6 +280,7 @@ export function adsbLolTrafficUrl(lat: number, lng: number, distNm: number): {
   url: string;
   source: "adsb.lol";
 } {
-  const dist = Math.min(1500, Math.max(25, Math.round(distNm)));
-  return { url: `https://api.adsb.lol/v2/lat/${lat}/lon/${lng}/dist/${dist}`, source: "adsb.lol" };
+  // adsb.lol 은 반경 250NM 상한이다 — 넘기면 403 이고 그 화면은 통째로 빈다.
+  const dist = Math.min(ADSB_LOL_MAX_DIST_NM, Math.max(25, Math.round(distNm)));
+  return { url: adsbLolPointUrl(lat, lng, dist), source: "adsb.lol" };
 }

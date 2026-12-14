@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ADSB_LOL_RADIUS_NM, ADSB_WORLD_HUBS, thinWorldwide } from "./adsbWorld";
+import {
+  ADSB_LOL_FREE_DAILY_REQUESTS,
+  ADSB_LOL_MAX_DIST_NM,
+  ADSB_LOL_RADIUS_NM,
+  ADSB_WORLD_HUBS,
+  adsbLolHubsPerTick,
+  adsbLolPointUrl,
+  pickHubBatch,
+  thinWorldwide,
+} from "./adsbWorld";
 
 describe("thinWorldwide", () => {
   it("does not let one longitude band fill the cap", () => {
@@ -24,6 +33,55 @@ describe("thinWorldwide", () => {
   });
 });
 
+describe("adsb.lol 반경 상한", () => {
+  it("상한은 250NM 이다 — API 스키마가 그 위를 403 으로 거절한다", () => {
+    expect(ADSB_LOL_MAX_DIST_NM).toBe(250);
+    expect(ADSB_LOL_RADIUS_NM).toBeLessThanOrEqual(ADSB_LOL_MAX_DIST_NM);
+  });
+
+  it("요청 반경이 상한을 넘지 않는다 (넘기면 허브가 통째로 비었다)", () => {
+    for (const requested of [25, 200, 250, 380, 650, 1000, 1500]) {
+      const url = adsbLolPointUrl(39, -80, requested);
+      const radius = Number(url.split("/").pop());
+      expect(radius).toBeLessThanOrEqual(ADSB_LOL_MAX_DIST_NM);
+      expect(url).toContain("/v2/point/");
+      expect(url).not.toContain("/dist/");
+    }
+  });
+
+  it("너무 작은 반경은 25NM 로 올려 보낸다", () => {
+    expect(adsbLolPointUrl(0, 0, 1).endsWith("/25")).toBe(true);
+  });
+});
+
+describe("허브 실행 예산", () => {
+  it("키가 없으면 하루 한도(500)를 144번 실행으로 나눈 만큼만 부른다", () => {
+    const perTick = adsbLolHubsPerTick({ hasKey: false });
+    expect(perTick).toBe(Math.floor(ADSB_LOL_FREE_DAILY_REQUESTS / 144));
+    expect(perTick).toBeGreaterThanOrEqual(1);
+  });
+
+  it("키가 있으면 매 실행 허브 전체를 부를 수 있다", () => {
+    expect(adsbLolHubsPerTick({ hasKey: true })).toBeGreaterThan(ADSB_WORLD_HUBS.length);
+  });
+
+  it("돌려 가며 고르면 한 주기에 모든 허브가 한 번씩 나온다", () => {
+    const batch = 3;
+    const seen = new Set<string>();
+    for (let tick = 0; tick < ADSB_WORLD_HUBS.length; tick += 1) {
+      for (const hub of pickHubBatch(ADSB_WORLD_HUBS, tick, batch)) seen.add(hub.id);
+    }
+    expect(seen.size).toBe(ADSB_WORLD_HUBS.length);
+  });
+
+  it("한 번에 요청한 수보다 많이 고르지 않는다", () => {
+    expect(pickHubBatch(ADSB_WORLD_HUBS, 7, 3)).toHaveLength(3);
+    expect(pickHubBatch(ADSB_WORLD_HUBS, 0, ADSB_WORLD_HUBS.length * 2)).toHaveLength(
+      ADSB_WORLD_HUBS.length,
+    );
+  });
+});
+
 describe("ADSB_WORLD_HUBS", () => {
   it("covers both hemispheres and the date line sides", () => {
     const lats = ADSB_WORLD_HUBS.map((hub) => hub.lat);
@@ -34,33 +92,17 @@ describe("ADSB_WORLD_HUBS", () => {
     expect(Math.max(...lngs)).toBeGreaterThan(140);
     expect(ADSB_WORLD_HUBS.length).toBeGreaterThan(16);
   });
-});
 
-describe("ADSB_WORLD_HUBS 대양 커버", () => {
-  const R = 6371;
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
-    const h =
-      Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
-      Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(h));
-  };
-  const RADIUS_KM = ADSB_LOL_RADIUS_NM * 1.852;
-
-  // 허브 반경(1000nm) 안에 들어와야 하는 대양 한가운데 지점들
-  const OCEANS: Array<[string, number, number]> = [
-    ["북태평양 중앙", 35, -160],
-    ["적도 태평양", 0, -140],
-    ["남태평양", -25, -130],
-    ["북대서양 중앙", 40, -40],
-    ["남대서양", -25, -15],
-    ["중부 인도양", -15, 75],
-  ];
-
-  for (const [name, lat, lng] of OCEANS) {
-    it(`${name} 이 어느 허브 반경 안에 든다`, () => {
-      const nearest = Math.min(...ADSB_WORLD_HUBS.map((h) => km(h, { lat, lng })));
-      expect(nearest).toBeLessThanOrEqual(RADIUS_KM);
-    });
-  }
+  it("대륙별로 최소 한 곳씩 있다", () => {
+    const has = (minLat: number, maxLat: number, minLng: number, maxLng: number) =>
+      ADSB_WORLD_HUBS.some(
+        (h) => h.lat >= minLat && h.lat <= maxLat && h.lng >= minLng && h.lng <= maxLng,
+      );
+    expect(has(15, 70, -170, -50)).toBe(true); // 북미
+    expect(has(-55, 12, -85, -35)).toBe(true); // 남미
+    expect(has(35, 70, -10, 40)).toBe(true); // 유럽
+    expect(has(-35, 35, -20, 50)).toBe(true); // 아프리카
+    expect(has(0, 60, 40, 140)).toBe(true); // 중동·아시아
+    expect(has(-50, -10, 110, 180)).toBe(true); // 오세아니아
+  });
 });

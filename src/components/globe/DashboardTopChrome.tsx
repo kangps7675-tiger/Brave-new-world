@@ -74,7 +74,6 @@ export interface DashboardTopChromeProps {
   /** 「매일 아침 메일로 받기」 — 신청 창을 연다 (데스크톱) */
   onOpenBriefingSignup?: () => void;
   onOpenPurposeJob?: () => void;
-  onOpenLayers?: () => void;
   onOpenSettings?: () => void;
   onOpenData?: () => void;
   onOpenControlsGuide?: () => void;
@@ -116,7 +115,9 @@ export interface DashboardTopChromeProps {
 /**
  * 상단 크롬 + 왼쪽 독 — LTR 읽기 순서.
  *
- * 1) 왼쪽 독: 예측 시장 · 레이어 · 항로 위험도 · 심층 보고 · 조직도 · 📑 내 색인함
+ * 1) 왼쪽 독: 예측 시장 · 항로 위험도 · 심층 보고 · 조직도 · 📑 내 색인함
+ *    (레이어 서랍 단추는 2026-12-15에 빠졌다 — 전선·군용기·민항기·선박·구름 다섯은
+ *     지구본 위 칩으로 꺼내 두었고, 나머지 레이어는 「무엇을 볼까요 → 직접 설정」에서 연다)
  * 2) 상단 한 줄: [☰ 메뉴] ……… [상황 알약] [시계]
  * 3) 검색 줄: 렌즈(Job) + 통합 검색 + 묻기 + 아카이브
  *
@@ -155,7 +156,6 @@ export function DashboardTopChrome({
   onOpenSources,
   onOpenBriefingSignup,
   onOpenPurposeJob,
-  onOpenLayers,
   onOpenSettings,
   onOpenData,
   onOpenControlsGuide,
@@ -204,8 +204,10 @@ export function DashboardTopChrome({
 
   /**
    * 왼쪽 세로 독. 상단 바에 있던 글자 단추들이 여기로 내려왔다.
-   * id는 상단 바 시절의 이름을 그대로 쓴다 — e2e(`#layer-panel-toggle`)·검증 스크립트·투어가
+   * id는 상단 바 시절의 이름을 그대로 쓴다 — e2e·검증 스크립트·투어가
    * 그 이름으로 이 단추를 찾기 때문이다.
+   * 레이어 단추(`#layer-panel-toggle`)는 2026-12-15에 독에서 뺐다 — 다섯 레이어는
+   * 지구본 위 칩(`#external-layer-chips`)이 맡는다.
    */
   const dockItems: LeftDockItem[] = [
     {
@@ -215,17 +217,6 @@ export function DashboardTopChrome({
       glyph: "📈",
       node: polymarketChip,
     },
-    ...(onOpenLayers
-      ? [
-          {
-            id: "layer-panel-toggle",
-            label: en ? "Layers" : "레이어",
-            hint: en ? "Choose which layers to show on the map" : "지도에 표시할 레이어 고르기",
-            glyph: "▤",
-            onPress: onOpenLayers,
-          } satisfies LeftDockItem,
-        ]
-      : []),
     ...(showRouteRiskEntry
       ? [
           {
@@ -357,7 +348,6 @@ export function DashboardTopChrome({
                       onOpenRouteRisk={() => setRouteRiskOpen(true)}
                       onOpenSources={onOpenSources}
                       onOpenPurposeJob={onOpenPurposeJob}
-                      onOpenLayers={onOpenLayers}
                       onOpenSettings={onOpenSettings}
                       onOpenData={onOpenData}
                       onOpenControlsGuide={onOpenControlsGuide}

@@ -15,11 +15,24 @@ describe("상단 슬림화와 왼쪽 독", () => {
   it("주요 도구는 왼쪽 세로 독에 있고, e2e가 찾는 id를 그대로 쓴다", () => {
     const dock = read("./DashboardTopChrome.tsx");
     expect(dock).toContain("<LeftIconDock");
-    for (const id of ["layer-panel-toggle", "route-risk-open", "deep-report-open", "my-index-toggle"]) {
+    for (const id of ["route-risk-open", "deep-report-open", "my-index-toggle"]) {
       expect(dock).toContain(`id: "${id}"`);
     }
     // 조직도는 링크로 남는다
     expect(dock).toContain('href: "/leadership"');
+  });
+
+  it("레이어 서랍 단추는 독에서 빠지고, 다섯 레이어는 지구본 위 칩이 맡는다", () => {
+    const dock = read("./DashboardTopChrome.tsx");
+    // 2026-12-15 — 레이어 체크박스 목록을 상단·독에서 걷어냈다
+    expect(dock).not.toContain('id: "layer-panel-toggle"');
+    const shell = read("../GlobeDashboard.tsx");
+    expect(shell).toContain("<ExternalLayerChips");
+    expect(shell).toContain("externalLayerChips={");
+    // 칩 다섯은 지구본 아래 한 줄(시간 막대 위)에 선다
+    const host = read("./DashboardOverlayHost.tsx");
+    expect(host).toContain("{externalLayerChips}");
+    expect(host).toContain("cv-bottom-chrome-above-stack");
   });
 
   it("상황 알약은 상단 오른쪽에 서고, 베이지 상자를 검색 아래에 다시 깔지 않는다", () => {
