@@ -40,31 +40,18 @@ async function stubNoisyApis(page: Page) {
   );
 }
 
-/** 열려 있는 카드·양피지·게이트를 닫는다. 지구본 캔버스만 남기는 게 목적. */
-async function clearOverlays(page: Page) {
-  for (let i = 0; i < 12; i += 1) {
-    const dialog = page.locator('[role="dialog"]:visible');
-    const dialogCount = await dialog.count().catch(() => 0);
-    if (dialogCount === 0) {
-      const anyPad = await page.locator("#data-source-parchment-title, #purpose-job-title, #domain-gate-title, #lang-gate-title").count();
-      if (anyPad === 0) return;
-    } else {
-      // 카드 안의 닫기 버튼(×)을 누른다
-      const closeCandidate = dialog.first().getByRole("button", { name: /close|닫기|×/i }).first();
-      if (await closeCandidate.count().catch(() => 0)) {
-        await closeCandidate.click({ timeout: 2_000 }).catch(() => {});
-      } else {
-        await page.keyboard.press("Escape").catch(() => {});
-      }
-    }
-    await page.keyboard.press("Escape").catch(() => {});
-    await page.waitForTimeout(1_200);
-  }
+async function shot(page: Page, testInfo: { outputPath: (name: string) => string; attach: Function }, name: string) {
+  const path = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path });
+  await testInfo.attach(name, { path, contentType: "image/png" });
 }
 
 test("globe tone capture", async ({ page }, testInfo) => {
-  test.setTimeout(300_000);
+  test.setTimeout(280_000);
   await stubNoisyApis(page);
+  page.on("console", (m) => {
+    if (m.type() === "error") console.log("console:", m.text().slice(0, 160));
+  });
 
   await page.addInitScript(() => {
     try {
@@ -98,41 +85,51 @@ test("globe tone capture", async ({ page }, testInfo) => {
     }
   });
 
-  await page.goto("/?lang=en&landing=0");
-  await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible({ timeout: 120_000 });
-  await page.waitForTimeout(20_000);
-  await clearOverlays(page);
-  await page.waitForTimeout(3_000);
-  await clearOverlays(page);
-  await page.waitForTimeout(10_000);
+  await page.goto("/?lang=en");
+  await page.waitForTimeout(5_000);
 
-  const globalShot = testInfo.outputPath("globe-global.png");
-  await page.screenshot({ path: globalShot });
-  await testInfo.attach("globe-global", { path: globalShot, contentType: "image/png" });
-
-  const probe = await page.evaluate(() => ({
-    dialogs: document.querySelectorAll('[role="dialog"]').length,
-    pills: [...document.querySelectorAll(".strategic-posture-marker")].map((el) =>
-      (el.textContent || "").trim().slice(0, 32),
-    ),
-    text: document.body.innerText.replace(/\s+/g, " ").slice(0, 220),
-  }));
-  console.log("probe:", JSON.stringify(probe));
-
-  // 유럽·중동 위로 줌인 — 붉은 면이 빠지고 산맥 음영이 드러나는 화면
-  await page.mouse.move(980, 430);
-  for (let i = 0; i < 6; i += 1) {
-    await page.mouse.wheel(0, -240);
-    await page.waitForTimeout(1_200);
+  const openGlobe = page.getByRole("button", { name: /open the globe|open globe/i }).first();
+  if (await openGlobe.count().catch(() => 0)) {
+    await openGlobe.click({ timeout: 15_000 }).catch((e) => console.log("open globe:", e.message));
+    console.log("clicked open the globe");
+  } else {
+    console.log("no open-the-globe button; continuing");
   }
-  await page.waitForTimeout(14_000);
-  await clearOverlays(page);
-  await page.waitForTimeout(3_000);
 
-  const regionShot = testInfo.outputPath("globe-region.png");
-  await page.screenshot({ path: regionShot });
-  await testInfo.attach("globe-region", { path: regionShot, contentType: "image/png" });
+  // 부트 로더가 사라질 때까지
+  try {
+    await expect(page.getByText(/지도를 그리고 있습니다|Drawing the globe/i)).toHaveCount(0, {
+      timeout: 150_000,
+    });
+  } catch (e) {
+    console.log("loader wait:", String(e).slice(0, 120));
+  }
+  await page.waitForTimeout(6_000);
 
-  // 캡처만 목적 — 실패로 만들어 테스트 결과 아티팩트(playwright-report/test-results)를 올린다.
+  // 지구본 크롬이 올라왔는지
+  const chrome = page.getByRole("button", { name: /layers|레이어/i }).first();
+  console.log("layers button:", await chrome.count().catch(() => 0));
+  await page.waitForTimeout(18_000);
+
+  console.log(
+    "global text:",
+    (await page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 200))),
+  );
+  await shot(page, testInfo, "globe-global");
+
+  const zoomTo = async (steps: number, label: string) => {
+    await page.mouse.move(980, 430);
+    for (let i = 0; i < steps; i += 1) {
+      await page.mouse.wheel(0, -240);
+      await page.waitForTimeout(1_100);
+    }
+    await page.waitForTimeout(12_000);
+    await shot(page, testInfo, label);
+  };
+
+  await zoomTo(3, "globe-continent");
+  await zoomTo(3, "globe-region");
+
+  // 캡처만 목적 — 실패로 만들어 테스트 결과 아티팩트를 올린다.
   expect(false, "capture only — 아티팩트 업로드용").toBe(true);
 });
