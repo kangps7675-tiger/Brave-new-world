@@ -19,6 +19,30 @@ let cached: { db: AppDb; dispose: () => void } | null = null;
 
 type D1Like = import("@cloudflare/workers-types").D1Database;
 
+/**
+ * D1이 붙지 않은 환경(Vercel 등)에서 getDb가 던지는 오류.
+ *
+ * 일반 오류와 구분해야 하는 이유: 이런 환경에서는 요청마다 **같은 이유로** 실패하므로
+ * 조회 경로가 error 로그를 찍으면 로그만 쌓인다. 호출부는 이 오류를 만나면
+ * 빈 결과 + 안내 플래그로 조용히 넘어가고, 남기는 로그는 프로세스당 한 번이면 된다.
+ */
+export class D1UnavailableError extends Error {
+  readonly code = "D1_UNAVAILABLE";
+
+  constructor(
+    message = 'D1 binding DB not found. Check wrangler.ingest.toml [[d1_databases]] binding = "DB", deploy with OpenNext Cloudflare, or set CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_D1_DATABASE_ID / CLOUDFLARE_D1_API_TOKEN for the HTTP fallback.',
+  ) {
+    super(message);
+    this.name = "D1UnavailableError";
+  }
+}
+
+/** 그 오류인지 — 다른 진영에서 온 같은 이름의 객체까지 code로 받아 준다(instanceof 두 겹 방지) */
+export function isD1Unavailable(error: unknown): boolean {
+  if (error instanceof D1UnavailableError) return true;
+  return (error as { code?: unknown } | null | undefined)?.code === "D1_UNAVAILABLE";
+}
+
 const OCCUPIED_SNAPSHOTS_DDL = `CREATE TABLE IF NOT EXISTS deepstate_occupied_snapshots (
   cache_key text PRIMARY KEY NOT NULL,
   payload_json text NOT NULL,
@@ -119,9 +143,7 @@ export async function getDb(options?: { persist?: boolean }): Promise<AppDb> {
     }
   }
 
-  throw new Error(
-    'D1 binding DB not found. Check wrangler.ingest.toml [[d1_databases]] binding = "DB", deploy with OpenNext Cloudflare, or set CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_D1_DATABASE_ID / CLOUDFLARE_D1_API_TOKEN for the HTTP fallback.',
-  );
+  throw new D1UnavailableError();
 }
 
 export async function disposeDb() {

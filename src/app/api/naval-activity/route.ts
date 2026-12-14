@@ -66,6 +66,23 @@ const OFFICIAL_DOC_SCAN_LIMIT = 300;
 const OCEAN_IDS = new Set<NavalOceanId>(NAVAL_OCEAN_ORDER);
 const COUNTRY_IDS = new Set<NavalCountryCode>(NAVAL_COUNTRY_ORDER);
 
+/**
+ * 보도 수집은 RSS 23곳을 두드린다 — 인스턴스당 5분 정도 돌려 쓴다.
+ *
+ * 지구본은 이 레이어를 여러 번 다시 요청한다. 캐시가 없으면 그때마다 23곳을 다시
+ * 부르고, 외부가 느린 날에는 함수가 60초에서 잘린다. 실패한 수집은 기억하지 않는다
+ * (하나도 못 받았으면 다음 요청이 바로 다시 시도한다).
+ */
+const NEWS_CACHE_MS = 5 * 60_000;
+let newsCache: { at: number; value: Awaited<ReturnType<typeof collectNavalNews>> } | null = null;
+
+async function collectNavalNewsCached(): Promise<Awaited<ReturnType<typeof collectNavalNews>> | null> {
+  if (newsCache && Date.now() - newsCache.at < NEWS_CACHE_MS) return newsCache.value;
+  const value = await collectNavalNews().catch(() => null);
+  if (value && value.feedsOk > 0) newsCache = { at: Date.now(), value };
+  return value;
+}
+
 function parseOcean(value: string | null): NavalOceanId | "all" {
   if (!value) return "all";
   const v = value.trim().toLowerCase();
@@ -165,7 +182,7 @@ export async function GET(request: Request) {
 
   /** 훈련·공식 발표·보도 수집은 서로 독립이라 한 번에 돌린다 */
   const [newsResult, exerciseResult, docResult, gdeltResult] = await Promise.all([
-    collectNavalNews().catch(() => null),
+    collectNavalNewsCached(),
     (async (): Promise<NavalDigestInput[] | null> => {
       try {
         const db = await getDb();

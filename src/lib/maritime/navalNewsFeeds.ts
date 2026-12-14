@@ -20,6 +20,7 @@
 
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
+import { coolingDown, noteUpstreamFailure, noteUpstreamSuccess, upstreamKey } from "@/lib/upstreamCooldown";
 
 export type NavalNewsLocale = "ko" | "en" | "zh" | "zh-tw" | "ru";
 
@@ -232,6 +233,15 @@ const MAX_TOTAL = 520;
 const WINDOW_DAYS = 30;
 /** 한 번에 동시에 치는 피드 수 — 23곳을 한꺼번에 보내면 상대가 막는다 */
 const CONCURRENCY = 6;
+/**
+ * 수집 전체에 주는 시간.
+ *
+ * 이 라우트는 Vercel에서 60초에 끊긴다. 피드 23곳을 8초 타임아웃으로 6곳씩 돌리면
+ * 운 나쁜 날 32초가 피드에만 들어가고, 뒤이은 D1 조회·제목 번역까지 겹치면 함수가
+ * 통째로 잘린다(그러면 화면은 아무것도 못 받는다). 피드 수집은 여기서 끊고,
+ * 그때까지 받은 것으로 답한다 — 나머지는 다음 요청이 채운다.
+ */
+const DEFAULT_DEADLINE_MS = 20_000;
 
 /** 같은 사건을 여러 매체가 쓴 기사 — 제목 앞부분이 같으면 한 건으로 본다 */
 function titleKey(title: string): string {
@@ -285,14 +295,22 @@ async function fetchFeed(
   feed: NavalNewsFeed,
   timeoutMs: number,
 ): Promise<ReturnType<typeof parseRssXml>> {
-  const response = await fetch(navalNewsFeedUrl(feed), {
+  const url = navalNewsFeedUrl(feed);
+  const key = upstreamKey(url);
+  if (coolingDown(key)) throw new Error("cooldown");
+  const response = await fetch(url, {
     signal: AbortSignal.timeout(timeoutMs),
     headers: { Accept: "application/rss+xml, application/xml, text/xml" },
     next: { revalidate: 600 },
   });
-  if (!response.ok) throw new Error(`feed HTTP ${response.status}`);
+  if (!response.ok) {
+    // 403·429로 막힌 곳은 몇 시간 같은 답을 준다 — 그동안 다시 치지 않는다
+    noteUpstreamFailure(key, { status: response.status });
+    throw new Error(`feed HTTP ${response.status}`);
+  }
   const xml = await response.text();
   if (!/<rss\b|<feed\b/i.test(xml)) throw new Error("invalid feed");
+  noteUpstreamSuccess(key);
   return parseRssXml(xml);
 }
 
@@ -303,14 +321,26 @@ async function fetchFeed(
 export async function collectNavalNews(options?: {
   timeoutMs?: number;
   now?: number;
+  /** 이 시간 안에 못 받은 피드는 포기하고 지금까지 받은 것으로 답한다 */
+  deadlineMs?: number;
 }): Promise<NavalNewsCollection> {
   const timeoutMs = options?.timeoutMs ?? 8_000;
   const now = options?.now ?? Date.now();
+  const deadline = Date.now() + (options?.deadlineMs ?? DEFAULT_DEADLINE_MS);
 
   const outcomes: Array<{ ok: true; items: ReturnType<typeof parseRssXml> } | { ok: false }> = [];
   for (let start = 0; start < NAVAL_NEWS_FEEDS.length; start += CONCURRENCY) {
     const chunk = NAVAL_NEWS_FEEDS.slice(start, start + CONCURRENCY);
-    const settled = await Promise.allSettled(chunk.map((feed) => fetchFeed(feed, timeoutMs)));
+    // 시간이 다 됐으면 남은 피드는 이번에 못 받은 것으로 센다 — 다음 요청이 다시 시도한다
+    if (Date.now() >= deadline) {
+      for (let i = 0; i < NAVAL_NEWS_FEEDS.length - start; i += 1) outcomes.push({ ok: false });
+      break;
+    }
+    // 남은 시간보다 긴 타임아웃은 두지 않는다(한 덩어리가 예산을 넘겨 끊기는 것을 막는다)
+    const remaining = Math.max(1_500, deadline - Date.now());
+    const settled = await Promise.allSettled(
+      chunk.map((feed) => fetchFeed(feed, Math.min(timeoutMs, remaining))),
+    );
     for (const result of settled) {
       outcomes.push(
         result.status === "fulfilled" ? { ok: true, items: result.value } : { ok: false },

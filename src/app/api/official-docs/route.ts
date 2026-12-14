@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, isNull, like, lte, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { getDb, isD1Unavailable } from "@/db";
 import { officialDocFeed, officialDocPoll } from "@/db/schema";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { isValidIssuerId } from "@/data/officialDocs";
@@ -18,6 +18,23 @@ export const dynamic = "force-dynamic";
 const DOC_KINDS = new Set([
   "factsheet", "joint-statement", "readout", "statement", "press-release", "remarks", "treaty", "gazette",
 ]);
+
+/**
+ * D1이 없는 환경(Vercel) 안내 문구.
+ *
+ * 빈 배열을 그대로 내보내면 화면은 「문서 없음」으로 읽는다. 그건 거짓이다 —
+ * 우리가 못 읽은 것이다. 그래서 같은 빈 목록이라도 이유를 응답에 실어 보낸다.
+ */
+const DB_UNAVAILABLE_NOTE =
+  "공식 문서 저장소(D1)가 연결되지 않은 환경입니다 — 문서가 없다는 뜻이 아니라 읽지 못했습니다.";
+
+/** 이 프로세스에서 D1 없음 경고를 한 번만 남긴다(요청마다 찍으면 로그만 쌓인다) */
+let dbMissingWarned = false;
+function warnD1MissingOnce(): void {
+  if (dbMissingWarned) return;
+  dbMissingWarned = true;
+  console.warn("[official-docs] D1 바인딩이 없다 — 빈 목록으로 응답한다(이 프로세스에서 한 번만 남긴다)");
+}
 
 /** URL 파라미터에서 갈래 목록을 읽는다 — 모르는 이름은 버리고, 비면 null(전체) */
 function kindsParam(raw: string | null): string[] | null {
@@ -103,7 +120,14 @@ export async function GET(request: Request) {
         },
         { headers: { "Cache-Control": "no-store" } },
       );
-    } catch {
+    } catch (e) {
+      if (isD1Unavailable(e)) {
+        warnD1MissingOnce();
+        return NextResponse.json(
+          { feeds: [], ok: 0, failed: 0, counts: {}, needsAttention: [], dbUnavailable: true, note: DB_UNAVAILABLE_NOTE },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
       return NextResponse.json({ feeds: [], ok: 0, failed: 0, counts: {}, needsAttention: [] });
     }
   }
@@ -134,6 +158,8 @@ export async function GET(request: Request) {
       try {
         return await db.select().from(officialDocFeed).where(cond).orderBy(desc(officialDocFeed.publishedAt)).limit(limit);
       } catch (e) {
+        // D1이 없는 환경에서는 옛 칸으로 다시 읽어도 똑같이 실패한다 — 한 번 더 찍지 않고 그대로 올린다
+        if (isD1Unavailable(e)) throw e;
         console.error("[official-docs] 전체 칸 조회 실패, 옛 칸으로 재시도:", e instanceof Error ? e.message : e);
         return await db
           .select({
@@ -192,6 +218,20 @@ export async function GET(request: Request) {
   } catch (e) {
     // 빈 목록으로 숨기되 원인은 남긴다(런타임 로그). ?debug=1이면 응답에도 에러 문구를 싣는다.
     const message = e instanceof Error ? e.message : String(e);
+    // D1이 붙지 않은 환경 — 요청마다 같은 실패가 반복되므로 error 대신 안내 플래그로 넘긴다
+    if (isD1Unavailable(e)) {
+      warnD1MissingOnce();
+      return NextResponse.json(
+        {
+          docs: [],
+          fetchedAt: new Date().toISOString(),
+          dbUnavailable: true,
+          note: DB_UNAVAILABLE_NOTE,
+          ...(url.searchParams.get("debug") ? { error: message } : {}),
+        },
+        { status: 200, headers: { "Cache-Control": "public, s-maxage=60" } },
+      );
+    }
     console.error("[official-docs] 조회 실패:", message);
     return NextResponse.json(
       { docs: [], fetchedAt: new Date().toISOString(), ...(url.searchParams.get("debug") ? { error: message } : {}) },

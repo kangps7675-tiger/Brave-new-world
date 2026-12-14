@@ -7,6 +7,7 @@ import { clusterItems, type Cluster } from "@/lib/deepReport/cluster";
 import type { FeedItem } from "@/lib/deepReport/feed";
 import { extractQuotes, toCitation, verifyQuote, type Citation } from "@/lib/deepReport/quotes";
 import { loadFeedItems } from "@/lib/deepReport/load";
+import { UpstreamCooldownError, UpstreamHttpError } from "@/lib/deepReport/http";
 import { DEEP_REPORT_FEEDS } from "@/lib/deepReport/sources";
 
 export const runtime = "nodejs";
@@ -32,6 +33,24 @@ const MAX_DAYS = 60;
 const CLUSTER_SUMMARY_CHARS = 900;
 
 type SourceStatus = { id: string; ok: boolean; count: number; error?: string };
+
+/**
+ * 피드 실패를 어떻게 남길지 정한다.
+ *
+ * 403(차단)·429(제한)은 같은 답이 몇 시간 계속된다. 쿨다운에 들어간 그 한 번만 warn으로
+ * 남기고, 그 뒤로는 상류를 부르지도 로그를 찍지도 않는다. 상태에는 이유를 그대로 실어
+ * 화면이 「못 받음」으로 적을 수 있게 한다.
+ */
+function describeFeedFailure(error: unknown): { message: string; level: "warn" | "error"; log: boolean } {
+  if (error instanceof UpstreamCooldownError) {
+    return { message: error.message, level: "warn", log: false };
+  }
+  if (error instanceof UpstreamHttpError) {
+    return { message: error.message, level: "warn", log: error.enteredCooldown };
+  }
+  return { message: error instanceof Error ? error.message : "unknown", level: "error", log: true };
+}
+
 type Row = {
   id: string;
   source: string;
@@ -63,9 +82,11 @@ async function loadFeed(feed: (typeof DEEP_REPORT_FEEDS)[number]): Promise<{ row
     }));
     return { rows, raw: items, status: { id: feed.id, ok: true, count: rows.length } };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown";
-    logApiRoute("/api/deep-report-sources", "error", "feed_failed", { feed: feed.id, message });
-    return { rows: [], raw: [], status: { id: feed.id, ok: false, count: 0, error: message } };
+    const failure = describeFeedFailure(error);
+    if (failure.log) {
+      logApiRoute("/api/deep-report-sources", failure.level, "feed_failed", { feed: feed.id, message: failure.message });
+    }
+    return { rows: [], raw: [], status: { id: feed.id, ok: false, count: 0, error: failure.message } };
   }
 }
 

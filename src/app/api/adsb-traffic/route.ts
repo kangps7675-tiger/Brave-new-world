@@ -20,6 +20,7 @@ import {
   publicCacheHeaders,
 } from "@/lib/httpCacheHeaders";
 import { fetchOpenSky } from "@/lib/openSkyAuth";
+import { coolingDown, noteUpstreamFailure, noteUpstreamSuccess } from "@/lib/upstreamCooldown";
 import {
   hasOpenSkyCredentials,
   openSkyBboxAround,
@@ -31,6 +32,11 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/**
+ * OpenSky 전세계 스냅숏은 18초까지 기다린다. 플랫폼 기본 제한이 그보다 짧으면
+ * 정상 응답을 받고도 함수가 잘려 "요청 중단"만 남는다 — 여유를 명시해 둔다.
+ */
+export const maxDuration = 30;
 
 const ADSB_CDN = publicCacheHeaders(CDN_CACHE.adsb);
 const OPENSKY_CACHE_MS = 60_000;
@@ -40,6 +46,18 @@ const OPENSKY_WORLD_CACHE_MS = 90_000;
 const OPENSKY_WORLD_MIN_INTERVAL_MS = 90_000;
 const OPENSKY_TIMEOUT_MS = 10_000;
 const OPENSKY_WORLD_TIMEOUT_MS = 18_000;
+/** OpenSky는 한 사이트다 — 403·429가 오면 바운딩박스든 전세계든 함께 쉰다 */
+const OPENSKY_KEY = "opensky-network.org";
+
+/** 막힌 OpenSky를 계속 두드리지 않는다 — 들어가는 순간 한 줄만 남긴다 */
+function noteOpenSkyFailure(status: number | null, scope: "bbox" | "world"): void {
+  const { entered, entry } = noteUpstreamFailure(OPENSKY_KEY, { status });
+  if (entered && entry) {
+    console.warn(
+      `[adsb-traffic] OpenSky ${status ?? "연결 실패"} — ${Math.round((entry.until - Date.now()) / 60_000)}분 동안 ${scope} 호출을 건너뛴다`,
+    );
+  }
+}
 
 type OpenSkyCache = {
   key: string;
@@ -81,6 +99,7 @@ async function fetchOpenSkyTraffic(
   const bbox = openSkyBboxAround(lat, lng);
   const key = bboxKey(bbox);
   const now = Date.now();
+  if (coolingDown(OPENSKY_KEY, now)) return null;
   if (openSkyCache?.key === key && now - openSkyCache.at < OPENSKY_CACHE_MS) {
     return openSkyCache;
   }
@@ -102,10 +121,14 @@ async function fetchOpenSkyTraffic(
         },
         signal: controller.signal,
       });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        noteOpenSkyFailure(response.status, "bbox");
+        return null;
+      }
       const payload = (await response.json()) as { states?: unknown; time?: number };
       const aircraft = parseOpenSkyTraffic(payload.states, { time: payload.time, max });
       if (aircraft.length === 0) return null;
+      noteUpstreamSuccess(OPENSKY_KEY);
       const entry: OpenSkyCache = {
         key,
         at: Date.now(),
@@ -134,6 +157,10 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
   }
   const key = "world";
   const now = Date.now();
+  if (coolingDown(OPENSKY_KEY, now)) {
+    lastOpenSkyWorldNote = "cooldown";
+    return null;
+  }
   if (
     openSkyCache?.key === key &&
     openSkyCache.scope === "world" &&
@@ -175,6 +202,7 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
       });
       if (!response.ok || !authenticated) {
         lastOpenSkyWorldNote = !authenticated ? `unauthenticated(http ${response.status})` : `http ${response.status}`;
+        noteOpenSkyFailure(response.status, "world");
         return null;
       }
       const payload = (await response.json()) as { states?: unknown; time?: number };
@@ -200,6 +228,7 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
       };
       openSkyCache = entry;
       lastOpenSkyWorldNote = null;
+      noteUpstreamSuccess(OPENSKY_KEY);
       return entry;
     } catch (error) {
       lastOpenSkyWorldNote = error instanceof Error && error.name === "AbortError" ? "timeout" : "network";

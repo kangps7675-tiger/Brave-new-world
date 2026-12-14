@@ -1,6 +1,6 @@
 import { desc, gte, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { getDb, isD1Unavailable } from "@/db";
 import { officialDocFeed } from "@/db/schema";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { buildCountryBrief, countryChoices, isCountryCode } from "@/lib/countryBrief/build";
@@ -68,6 +68,8 @@ async function readDocs(now: number): Promise<PolledDoc[]> {
     const seen = new Set(recent.map((r) => String(r.id)));
     return [...recent, ...standing.filter((r) => !seen.has(String(r.id)))].map(toPolledDoc);
   } catch (e) {
+    // D1이 없는 환경(Vercel)은 같은 실패가 요청마다 반복된다 — error 로그 대신 조용히 빈 목록
+    if (isD1Unavailable(e)) return [];
     console.error("[country-brief] 공식 문서 조회 실패:", e instanceof Error ? e.message : e);
     return [];
   }

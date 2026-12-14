@@ -4,6 +4,7 @@ import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { logApiRoute } from "@/lib/apiRouteLog";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { fetchOpenSky } from "@/lib/openSkyAuth";
+import { coolingDown, describeCooldown, noteUpstreamFailure, noteUpstreamSuccess } from "@/lib/upstreamCooldown";
 import {
   SCS_BBOX,
   buildReefWatchPayload,
@@ -15,8 +16,13 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** OpenSky 응답을 12초까지 기다린다 — 기본 제한이 그보다 짧으면 정상 응답도 함수째로 잘린다 */
+export const maxDuration = 20;
 
 const OPENSKY_URL = "https://opensky-network.org/api/states/all";
+/** 쿨다운·실패 때 마지막으로 받은 항적을 얼마나 오래 보여 줄지(화면이 비지 않게) */
+const STALE_TTL_MS = 30 * 60_000;
+const OPENSKY_KEY = "opensky-network.org";
 /** Soft cache — stay polite under OpenSky free-tier limits */
 const CACHE_TTL_MS = 90_000;
 const FETCH_TIMEOUT_MS = 12_000;
@@ -60,6 +66,7 @@ async function fetchOpenSkyStates(): Promise<{
     const querySeconds = (Date.now() - t0) / 1000;
     const rateLimitRemaining = response.headers.get("X-Rate-Limit-Remaining");
     if (response.status === 429 || response.status === 403) {
+      noteUpstreamFailure(OPENSKY_KEY, { status: response.status });
       return {
         states: [],
         time: undefined,
@@ -70,9 +77,11 @@ async function fetchOpenSkyStates(): Promise<{
       };
     }
     if (!response.ok) {
+      noteUpstreamFailure(OPENSKY_KEY, { status: response.status });
       throw new Error(`OpenSky HTTP ${response.status}`);
     }
     const body = (await response.json()) as { states?: unknown; time?: number };
+    noteUpstreamSuccess(OPENSKY_KEY);
     return {
       states: body.states ?? [],
       time: typeof body.time === "number" ? body.time : undefined,
@@ -111,6 +120,35 @@ export async function GET(request: Request) {
 
   const features = normalizeReefWatchFeatures();
   const errors: string[] = [];
+
+  /**
+   * OpenSky가 우리를 막았거나 요청 제한이 걸려 있으면 이번엔 부르지 않는다.
+   * 마지막으로 받은 항적이 STALE_TTL_MS 안이면 그걸 보여 주고, 언제 것인지 밝힌다.
+   */
+  const resting = coolingDown(OPENSKY_KEY);
+  if (resting) {
+    const message = `OpenSky ${describeCooldown(resting)}`;
+    errors.push(`opensky: ${message}`);
+    const stale = cache && Date.now() - cache.at < STALE_TTL_MS ? cache.payload : null;
+    const payload = buildReefWatchPayload({
+      traffic: stale?.traffic ?? [],
+      openskyStatus: {
+        status: "rate_limited",
+        latestObservationAt: stale?.sourceHealth.opensky.latestObservationAt ?? null,
+        observationCount: stale?.traffic.length ?? 0,
+        querySeconds: null,
+        message,
+      },
+      errors,
+      features,
+    });
+    return NextResponse.json(payload, {
+      headers: {
+        "Cache-Control": "s-maxage=30, stale-while-revalidate=60",
+        "X-ReefWatch-Cache": "cooldown",
+      },
+    });
+  }
 
   try {
     const result = await fetchOpenSkyStates();
