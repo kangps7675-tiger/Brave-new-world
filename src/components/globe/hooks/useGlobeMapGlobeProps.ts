@@ -740,8 +740,9 @@ export function buildGlobeMapProps(
         return milAircraftMarkerRotationDeg(point);
       }
       if (point.displayKind === "ais-html") {
-        // 수상전투함·잠수함·그림자함대: 8방위 실루엣이 진행 방향을 담음 → Marker 회전 없음
-        if (isAisAspectHullMarker(point.militaryKind) || point.disguised) return 0;
+        // 수상전투함·잠수함: 8방위 실루엣이 진행 방향을 담음 → Marker 회전 없음
+        // 위장선: 俯視 헐 하나이므로 상선처럼 침로만큼 Marker를 돌린다
+        if (isAisAspectHullMarker(point.militaryKind)) return 0;
         return aisVesselHeadingDeg(point) ?? 0;
       }
       return 0;
@@ -754,7 +755,7 @@ export function buildGlobeMapProps(
         return "map";
       }
       if (point.displayKind === "ais-html") {
-        if (isAisAspectHullMarker(point.militaryKind) || point.disguised) {
+        if (isAisAspectHullMarker(point.militaryKind)) {
           return "viewport";
         }
         return "map";

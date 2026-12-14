@@ -4,6 +4,7 @@ import {
   aisGenericIconId,
   aisSymbolBearingBucket,
   AIS_CARRIER_ICON_ID,
+  AIS_DISGUISED_ICON_ID,
   buildAisSymbolModel,
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
@@ -117,13 +118,35 @@ describe("buildAisSymbolModel", () => {
     expect(["ais-submarine-e-ink3", "ais-submarine-w-ink3"]).toContain(f.properties?.icon);
   });
 
-  it("위장 상선(disguised)은 aspect 레이어 — 군함/잠수함과 무관하게 그림자함대 아이콘", () => {
+  it("위장 상선(disguised)은 heading 레이어 — 俯視 헐을 침로만큼 회전", () => {
     const m = buildAisSymbolModel(
       [vessel({ disguised: true, category: "commercial", courseOverGround: 10 })],
       0,
     );
-    const f = m.aspectGeojson.features[0];
-    expect(["ais-shadow-e-ink3", "ais-shadow-w-ink3"]).toContain(f.properties?.icon);
+    expect(m.aspectGeojson.features).toHaveLength(0);
+    const f = m.headingGeojson.features[0];
+    expect(f.properties?.icon).toBe(AIS_DISGUISED_ICON_ID);
+    expect(f.properties?.rotate).toBe(10);
+    expect(f.properties?.opacity).toBe(1);
+  });
+
+  it("위장선은 저속·정박 중에도 침로를 유지한다", () => {
+    const m = buildAisSymbolModel(
+      [vessel({ disguised: true, courseOverGround: 215, speedOverGround: 0 })],
+      0,
+    );
+    expect(m.headingGeojson.features[0].properties?.rotate).toBe(215);
+  });
+
+  it("위장선 침로를 모르면 -20° 기울이고 반투명", () => {
+    const m = buildAisSymbolModel(
+      [vessel({ disguised: true, courseOverGround: null, trueHeading: null })],
+      0,
+    );
+    const f = m.headingGeojson.features[0].properties;
+    expect(f?.icon).toBe(AIS_DISGUISED_ICON_ID);
+    expect(f?.rotate).toBe(-20);
+    expect(f?.opacity).toBe(0.78);
   });
 
   it("저속 군함도 aspect 침로는 유지된다 (allowStationaryHeading)", () => {
@@ -161,7 +184,7 @@ describe("buildAisSymbolModel", () => {
       [
         vessel({ mmsi: "a" }), // heading (commercial)
         vessel({ mmsi: "b", category: "military", militaryKind: "destroyer" }), // aspect
-        vessel({ mmsi: "c" }), // heading
+        vessel({ mmsi: "c", disguised: true }), // heading (disguised)
       ],
       0,
     );
