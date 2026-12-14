@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { PolymarketEvidencePayload, PolymarketMarket, PolymarketWhalesPayload } from "@/lib/polymarket/types";
+import { buildLeadRecord, saveLeadRecord } from "@/lib/polymarket/leadRecord";
 import {
   checkingTriggerLine,
   resolveSpikeTrigger,
@@ -43,14 +44,19 @@ async function readJson<T>(url: string, signal: AbortSignal): Promise<T | null> 
 export function usePolymarketSpikeTrigger({
   market,
   lang,
+  move,
 }: {
   market: PolymarketMarket;
   lang: LabelLanguage;
+  /** 알림이 난 시각과 확률 변화 — 있으면 시차 기록을 남긴다 */
+  move?: { at: number; delta: number };
 }): SpikeTriggerLine {
   const [line, setLine] = useState<SpikeTriggerLine>(() => checkingTriggerLine(lang));
   // 주소는 카드가 뜬 순간의 마켓 값으로 한 번만 만든다 — 확률이 갱신돼도 다시 부르지 않는다
   const marketRef = useRef(market);
   marketRef.current = market;
+  const moveRef = useRef(move);
+  moveRef.current = move;
 
   useEffect(() => {
     setLine(checkingTriggerLine(lang));
@@ -66,6 +72,19 @@ export function usePolymarketSpikeTrigger({
       ]);
       window.clearTimeout(timer);
       if (!alive) return;
+      const evidenceValue = evidence.status === "fulfilled" ? asEvidence(evidence.value) : null;
+      const spike = moveRef.current;
+      if (spike) {
+        saveLeadRecord(
+          buildLeadRecord({
+            marketId: marketRef.current.id,
+            question: marketRef.current.question,
+            spikeAt: spike.at,
+            delta: spike.delta,
+            evidence: evidenceValue,
+          }),
+        );
+      }
       setLine(
         resolveSpikeTrigger({
           evidence: evidence.status === "fulfilled" ? asEvidence(evidence.value) : null,

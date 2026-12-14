@@ -258,6 +258,10 @@ export function PolymarketNavChip({
  * 카드 자신은 조회를 모르는 채 글자만 받는다.
  */
 function PolymarketSpikeCardWithTrigger(props: Omit<PolymarketSpikeCardProps, "trigger">) {
-  const trigger = usePolymarketSpikeTrigger({ market: props.alert.market, lang: props.lang });
+  const trigger = usePolymarketSpikeTrigger({
+    market: props.alert.market,
+    lang: props.lang,
+    move: { at: props.alert.move.at, delta: props.alert.move.delta },
+  });
   return <PolymarketSpikeCard {...props} trigger={trigger} />;
 }
