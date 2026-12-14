@@ -21,9 +21,32 @@ import {
 } from "react";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
 import { isLayerVisible } from "@/lib/globeLayerAnim";
+import { blocFillOpacity, blocOutlineOpacity } from "@/lib/globeOverlayFade";
+import {
+  FRONTLINE_ADVANCE_DASH,
+  FRONTLINE_ADVANCE_FILTER,
+  FRONTLINE_ADVANCE_OPACITY,
+  FRONTLINE_ADVANCE_WIDTH,
+  FRONTLINE_COMBAT_LINE_FILTER,
+  FRONTLINE_COMBAT_POINT_FILTER,
+  FRONTLINE_COMBAT_STROKE_WIDTH,
+  FRONTLINE_DEFENSE_FILTER,
+  FRONTLINE_DEFENSE_GLOW_OPACITY,
+  FRONTLINE_DEFENSE_GLOW_WIDTH,
+  FRONTLINE_DEFENSE_OPACITY,
+  FRONTLINE_DEFENSE_WIDTH,
+  FRONTLINE_STROKE_EXPR,
+  frontlineBoundaryLayers,
+} from "@/lib/frontlineLayers";
 import { isMapOverlayClick } from "@/lib/mapOverlayClick";
 import dynamic from "next/dynamic";
-import Map, { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
+import Map, {
+  Layer,
+  Marker,
+  Source,
+  type LineLayerSpecification,
+  type MapRef,
+} from "react-map-gl/maplibre";
 import { addProtocol, setWorkerUrl, type ExpressionSpecification } from "maplibre-gl";
 import { WebglContextLostOverlay } from "@/components/WebglContextLostOverlay";
 import { MapInitFailedOverlay } from "@/components/MapInitFailedOverlay";
@@ -319,38 +342,15 @@ export interface MapGlobeViewProps {
 }
 
 /**
- * CRINK(중·러·이란·북한)와 위성국 면 — 줌 4(대륙 단위)부터 옅어지다 줌 6(지역 단위)에서 채움이 사라진다.
+ * CRINK(중·러·이란·북한)·동맹·지경학·축 국가 면 — 줌 4(대륙)부터 옅어져 줌 6(지역)에서 채움이 사라진다.
  * 우크라 통제면 micro 레이어가 줌 5.75부터 올라오므로 그 자리를 넘겨주는 경계다.
  * 경계선은 줌 7 이후 아주 옅게만 남는다.
+ * 규칙 자체는 `@/lib/globeOverlayFade`에 있다(테스트 대상).
  */
-const CRINK_FADE_START_ZOOM = 4;
-const CRINK_FADE_END_ZOOM = 6;
-function crinkFillOpacity(fallback: number): number {
-  return [
-    "interpolate",
-    ["linear"],
-    ["zoom"],
-    CRINK_FADE_START_ZOOM,
-    ["coalesce", ["get", "fillOpacity"], fallback],
-    CRINK_FADE_END_ZOOM,
-    0,
-  ] as unknown as number;
-}
-function crinkLineOpacity(base: number): number {
-  return [
-    "interpolate",
-    ["linear"],
-    ["zoom"],
-    CRINK_FADE_START_ZOOM,
-    base,
-    CRINK_FADE_END_ZOOM + 1,
-    0.18,
-  ] as unknown as number;
-}
 
 /**
  * 점령·통제 영토 채움 — 전역(줌 4까지)에서는 면으로 보이고 줌 6에서 0.
- * CRINK 위성국 면(crinkFillOpacity)과 같은 구간으로 맞춘다 — 줌인한 화면은 육지·도시·전선
+ * 국가 면(blocFillOpacity)과 같은 구간이다 — 줌인한 화면은 육지·도시·전선
  * 마커가 주인공이고, 붉은 면이 지도를 덮으면 안 된다.
  * (zoom은 최상위 interpolate의 입력으로만 쓸 수 있어 면별 불투명도는 출력 쪽 식에 넣는다)
  */
@@ -365,22 +365,11 @@ const TERRITORY_FILL_OPACITY = [
 ] as unknown as number;
 
 /**
- * 경계선은 줌인해도 자리만 옅게 남긴다 — 면이 빠진 뒤에도 어디가 어느 편인지 읽힌다.
+ * 전선·통제 경계 레이어 스펙 — 모듈 로드 때 한 번만 만들어 레이어 프롭스 참조를 고정한다
+ * (매 렌더 새 객체를 넘기면 베이스맵이 초당 몇 번씩 다시 칠해진다).
  */
-const TERRITORY_LINE_OPACITY = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  4,
-  0.9,
-  6,
-  0.5,
-  9,
-  0.32,
-] as unknown as number;
-
-/** 경계선은 줌인할수록 또렷하고 굵게 */
-const TERRITORY_LINE_WIDTH = ["interpolate", ["linear"], ["zoom"], 3, 1.2, 8, 1.8, 12, 2.6] as unknown as number;
+const MACRO_FRONTLINE_LAYERS = frontlineBoundaryLayers("macro");
+const MICRO_FRONTLINE_LAYERS = frontlineBoundaryLayers("micro");
 
 /** 군사기지 점 크기용 각반경 — 최소 반지름(2px)에서 시작해 줌인 때만 조금 커진다 */
 const SMALL_DOT_ANGULAR_RADIUS = 0.0003;
@@ -3408,7 +3397,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#dc2626"],
-                "fill-opacity": crinkFillOpacity(0.14),
+                "fill-opacity": blocFillOpacity(0.14),
                 "fill-antialias": true,
               }}
             />
@@ -3432,7 +3421,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   10,
                   1.2,
                 ],
-                "line-opacity": crinkLineOpacity(0.75),
+                "line-opacity": blocOutlineOpacity(0.75),
               }}
             />
           </Source>
@@ -3451,7 +3440,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#dc2626"],
-                "fill-opacity": crinkFillOpacity(0.28),
+                "fill-opacity": blocFillOpacity(0.28),
                 "fill-antialias": true,
               }}
             />
@@ -3475,7 +3464,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   10,
                   1.6,
                 ],
-                "line-opacity": crinkLineOpacity(0.92),
+                "line-opacity": blocOutlineOpacity(0.92),
               }}
             />
           </Source>
@@ -3494,7 +3483,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#3b82f6"],
-                "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.16],
+                "fill-opacity": blocFillOpacity(0.16),
                 "fill-antialias": true,
               }}
             />
@@ -3518,7 +3507,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   10,
                   1.3,
                 ],
-                "line-opacity": 0.85,
+                "line-opacity": blocOutlineOpacity(0.85),
               }}
             />
           </Source>
@@ -3537,7 +3526,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#2563eb"],
-                "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.14],
+                "fill-opacity": blocFillOpacity(0.14),
                 "fill-antialias": true,
               }}
             />
@@ -3561,7 +3550,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   10,
                   1.3,
                 ],
-                "line-opacity": 0.8,
+                "line-opacity": blocOutlineOpacity(0.8),
               }}
             />
           </Source>
@@ -4835,17 +4824,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "fill-opacity": TERRITORY_FILL_OPACITY,
               }}
             />
-            <Layer
-              id="ukraine-macro-outline"
-              type="line"
-              maxzoom={6.25}
-              filter={["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]]}
-              paint={{
-                "line-color": ["coalesce", ["get", "stroke"], "#ef9a9a"],
-                "line-width": TERRITORY_LINE_WIDTH,
-                "line-opacity": TERRITORY_LINE_OPACITY,
-              }}
-            />
+            {/* 확정 통제는 실선, 쟁탈·주장은 번짐+점선 — `@/lib/frontlineLayers` */}
+            {MACRO_FRONTLINE_LAYERS.map((spec) => (
+              <Layer
+                key={spec.id}
+                id={spec.id}
+                type="line"
+                minzoom={spec.minzoom}
+                maxzoom={spec.maxzoom}
+                filter={spec.filter as ExpressionSpecification}
+                paint={spec.paint as LineLayerSpecification["paint"]}
+              />
+            ))}
           </Source>
         ) : null}
 
@@ -4873,57 +4863,61 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "fill-opacity": TERRITORY_FILL_OPACITY,
               }}
             />
+            {/* 확정 통제는 실선, 쟁탈·주장은 번짐+점선 — macro와 같은 규칙 */}
+            {MICRO_FRONTLINE_LAYERS.map((spec) => (
+              <Layer
+                key={spec.id}
+                id={spec.id}
+                type="line"
+                minzoom={spec.minzoom}
+                maxzoom={spec.maxzoom}
+                filter={spec.filter as ExpressionSpecification}
+                paint={spec.paint as LineLayerSpecification["paint"]}
+              />
+            ))}
+            {/* 활전선 — 가장 굵고 밝은 실선. 넓게 깐 번짐이 먼저 눈에 들어온다 */}
             <Layer
-              id="ukraine-micro-outline"
+              id="ukraine-micro-defense-glow"
               type="line"
               minzoom={5.75}
-              filter={["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]]}
+              filter={FRONTLINE_DEFENSE_FILTER as ExpressionSpecification}
               paint={{
-                "line-color": ["coalesce", ["get", "stroke"], "#ef9a9a"],
-                "line-width": TERRITORY_LINE_WIDTH,
-                "line-opacity": TERRITORY_LINE_OPACITY,
+                "line-color": FRONTLINE_STROKE_EXPR as unknown as string,
+                "line-width": FRONTLINE_DEFENSE_GLOW_WIDTH,
+                "line-opacity": FRONTLINE_DEFENSE_GLOW_OPACITY,
+                "line-blur": 0.8,
               }}
             />
             <Layer
               id="ukraine-micro-defense"
               type="line"
               minzoom={5.75}
-              filter={[
-                "all",
-                ["==", ["geometry-type"], "LineString"],
-                ["==", ["get", "role"], "defense-line"],
-              ]}
+              filter={FRONTLINE_DEFENSE_FILTER as ExpressionSpecification}
               paint={{
-                "line-color": ["coalesce", ["get", "stroke"], "#f87171"],
-                "line-width": 2.2,
-                "line-opacity": 0.95,
+                "line-color": FRONTLINE_STROKE_EXPR as unknown as string,
+                "line-width": FRONTLINE_DEFENSE_WIDTH,
+                "line-opacity": FRONTLINE_DEFENSE_OPACITY,
               }}
             />
+            {/* 진격축 — 점선. 활전선과 방향이 다르다는 것만 보이면 된다 */}
             <Layer
               id="ukraine-micro-advance"
               type="line"
               minzoom={5.75}
-              filter={[
-                "all",
-                ["==", ["geometry-type"], "LineString"],
-                ["==", ["get", "role"], "advance"],
-              ]}
+              filter={FRONTLINE_ADVANCE_FILTER as ExpressionSpecification}
               paint={{
                 "line-color": ["coalesce", ["get", "stroke"], "#38bdf8"],
-                "line-width": 1.6,
-                "line-opacity": 0.88,
-                "line-dasharray": [2, 1.2],
+                "line-width": FRONTLINE_ADVANCE_WIDTH,
+                "line-opacity": FRONTLINE_ADVANCE_OPACITY,
+                "line-dasharray": FRONTLINE_ADVANCE_DASH,
               }}
             />
+            {/* 전투 지역 — 원(면)은 은은하게, 테두리는 굵게 */}
             <Layer
               id="ukraine-micro-combat-circle"
               type="circle"
               minzoom={5.75}
-              filter={[
-                "all",
-                ["==", ["geometry-type"], "Point"],
-                ["==", ["get", "role"], "combat-ring"],
-              ]}
+              filter={FRONTLINE_COMBAT_POINT_FILTER as ExpressionSpecification}
               paint={{
                 "circle-radius": [
                   "interpolate",
@@ -4938,7 +4932,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 ],
                 "circle-color": ["coalesce", ["get", "fill"], "#22c55e"],
                 "circle-opacity": 0.28,
-                "circle-stroke-width": 2,
+                "circle-stroke-width": FRONTLINE_COMBAT_STROKE_WIDTH,
                 "circle-stroke-color": ["coalesce", ["get", "stroke"], "#86efac"],
               }}
             />
@@ -4946,15 +4940,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               id="ukraine-micro-combat-ring-line"
               type="line"
               minzoom={5.75}
-              filter={[
-                "all",
-                ["==", ["geometry-type"], "LineString"],
-                ["==", ["get", "role"], "combat-ring"],
-              ]}
+              filter={FRONTLINE_COMBAT_LINE_FILTER as ExpressionSpecification}
               paint={{
                 "line-color": ["coalesce", ["get", "stroke"], "#4ade80"],
-                "line-width": 1.5,
-                "line-opacity": 0.85,
+                "line-width": FRONTLINE_COMBAT_STROKE_WIDTH,
+                "line-opacity": 0.9,
               }}
             />
           </Source>

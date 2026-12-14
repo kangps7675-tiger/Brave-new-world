@@ -1,7 +1,9 @@
 /**
  * Nav 베이스맵 모드 (둘 다 MapLibre 벡터 파이프라인 — WebGL 단일 컨텍스트)
  * - intel: OpenFreeMap Dark + DEM(1.35) + 다크 fog/우주색.
- *   위성 래스터·Liberty 해양톤 덮어쓰기 없음. 3D 건물(OpenFreeMap extrusion)은 줌 13부터 켠다.
+ *   줌 5 이후 Esri World Imagery를 워룸 톤(저채도·어둡게)으로 깔아 실제 지형색(산맥·하천·사막·숲)이
+ *   드러나고, Dark의 토지피복 fill은 줌 5.5부터 사라진다. 바다·도로·국경·라벨은 벡터로 위에 남는다.
+ *   3D 건물(OpenFreeMap extrusion)은 줌 13부터 켠다.
  * - terrain(지형): OpenFreeMap Liberty + DEM(1.4) + 고줌 3D 건물.
  *   확대 시 Esri World Imagery가 바탕에 드러나고, 토지/수역 fill만 투명해져
  *   도로·국경·라벨은 벡터로 남는다. 줌 ≥ 14에서 Cesium OSM Buildings
@@ -488,17 +490,17 @@ const HILLSHADE_EXAGGERATION_BY_ZOOM = [
   ["linear"],
   ["zoom"],
   2.4,
-  0.18,
+  0.25,
   4,
-  0.24,
-  7,
   0.4,
+  7,
+  0.68,
   10,
-  0.5,
+  0.85,
 ] as const;
 
-export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.85)";
-export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(122, 154, 194, 0.28)";
+export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.90)";
+export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(148, 178, 214, 0.42)";
 export const BASEMAP_HILLSHADE_ACCENT = "rgba(6, 12, 22, 0.55)";
 
 /** water fill 앞에 끼워 넣을 레이어 id — 없으면 첫 symbol 레이어, 그것도 없으면 맨 위 */
@@ -794,7 +796,7 @@ export function applyBasemapPlaceLabelScale(
 }
 
 /**
- * 지형 모드 위성 사진 (MapLibre raster under vector).
+ * 위성 사진 (MapLibre raster under vector) — 지형·인텔 두 모드가 같은 소스를 쓴다.
  *
  * Esri World Imagery(키 불필요). 전 지구 공통 보장 maxzoom≈19 — 그 이상은
  * overzoom으로 마지막 실측 타일을 확대해 채운다. 오지·해양은 원본 촬영
@@ -811,10 +813,17 @@ export const SATELLITE_IMAGERY_ATTRIBUTION =
 export const SATELLITE_IMAGERY_MAX_NATIVE_ZOOM = 19;
 
 /**
- * 저줌: 위성 숨김(벡터 Liberty만) → 중줌부터 서서히 드러남 → 고줌에서 풀 선명.
+ * 이 줌 아래에서는 위성 레이어를 아예 그리지 않는다.
+ * 인텔은 투명도가 0이어도 레이어가 보이면 타일을 받아 오므로,
+ * 저줌(지구본 전체)에서 대역폭·배터리를 쓰지 않게 레이어 minzoom으로 막는다.
+ */
+export const SATELLITE_LAYER_MIN_ZOOM = 4.5;
+
+/**
+ * 지형(terrain) — 저줌은 벡터만, 중줌부터 서서히 드러나고 고줌에서 풀 선명.
  * 대역폭·타일 요청도 저줌에서 거의 나가지 않게 한다.
  */
-const SATELLITE_RASTER_OPACITY_EXPR = [
+const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
@@ -829,8 +838,52 @@ const SATELLITE_RASTER_OPACITY_EXPR = [
 ] as const;
 
 /**
+ * 인텔 — 워룸 톤으로 눌러 둔 실제 지형색.
+ * 줌 5까지는 다크 벡터(기존 화면 그대로), 6.5부터 산맥·하천·사막·숲의 색이 올라오고,
+ * 12를 넘으면 0.75에서 멈춘다. 1로 올리지 않는 이유: 마커·전선·라벨이 위에서 읽혀야 한다.
+ */
+export const INTEL_SATELLITE_RASTER_OPACITY_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  5,
+  0,
+  6.5,
+  0.45,
+  8.5,
+  0.68,
+  12,
+  0.75,
+] as const;
+
+/** 채도 낮춤 — 주간 위성의 초록·청록을 워룸 팔레트에 맞춘다 */
+export const INTEL_SATELLITE_RASTER_SATURATION = -0.38;
+/** 밝기 상한 — 밝은 사막·구름·도시가 마커보다 튀지 않게 눌러 둔다 */
+export const INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX = 0.65;
+export const INTEL_SATELLITE_RASTER_CONTRAST = 0.14;
+
+/** 모드별 래스터 페인트 — 지형은 풀 컬러, 인텔은 위 워룸 톤 */
+export function satelliteImageryPaint(mode: BasemapMode): Record<string, unknown> {
+  if (mode === "terrain") {
+    return {
+      "raster-fade-duration": 0,
+      "raster-opacity": TERRAIN_SATELLITE_RASTER_OPACITY_EXPR,
+      "raster-resampling": "linear",
+    };
+  }
+  return {
+    "raster-fade-duration": 0,
+    "raster-opacity": INTEL_SATELLITE_RASTER_OPACITY_EXPR,
+    "raster-saturation": INTEL_SATELLITE_RASTER_SATURATION,
+    "raster-brightness-max": INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX,
+    "raster-contrast": INTEL_SATELLITE_RASTER_CONTRAST,
+    "raster-resampling": "linear",
+  };
+}
+
+/**
  * 사진이 바탕에 깔리고 도로·국경·라벨·3D 건물은 그 위에 남도록,
- * 넓은 면적 fill(수역·토지피복·2D 건물 등)만 확대할수록 투명해진다.
+ * 넓은 면적 fill(수역·토지피복·2D 건물 등)만 확대할수록 투명해진다. (지형 모드)
  */
 const SATELLITE_FADE_ID_RE =
   /^(water|waterway|landcover|landuse|park|sand|natural_earth|land|earth|grass|wood|forest|residential|industrial|cemetery|pitch|school|hospital|building)/i;
@@ -850,24 +903,54 @@ const SATELLITE_FADE_OPACITY_EXPR = [
   0,
 ] as const;
 
-function removeSatelliteImagery(map: BasemapMapLike): void {
-  try {
-    if (map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) {
-      map.removeLayer?.(SATELLITE_IMAGERY_LAYER_ID);
-    }
-    if (map.getSource(SATELLITE_IMAGERY_SOURCE_ID)) {
-      map.removeSource?.(SATELLITE_IMAGERY_SOURCE_ID);
-    }
-  } catch {
-    /* 스타일 교체(setStyle) 중이면 이미 정리됐을 수 있음 */
+/**
+ * 인텔은 바다·도로·경계·라벨을 벡터 그대로 두고 **육지 피복만** 비운다.
+ * 그래서 water는 여기 넣지 않는다 — 인텔 바다는 딥 네이비(INTEL_OCEAN_FILL)로 남고,
+ * 위성은 산맥·사막·숲이 있는 육지에만 드러난다.
+ */
+export const INTEL_LAND_FADE_ID_RE =
+  /^(landcover|landuse|park|sand|grass|wood|forest|wetland|residential|industrial|cemetery|pitch|school|hospital|aeroway-area|aeroway_area)/i;
+/** 줌 5.5까지는 그대로(기존 다크 지도), 7에서 급격히 걷히고, 8.5부터 위성만 */
+export const INTEL_LAND_FADE_OPACITY_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  1,
+  5.5,
+  1,
+  7,
+  0.2,
+  8.5,
+  0,
+] as const;
+
+/**
+ * 위성을 넣을 자리 — background 바로 위(바다 fill 아래).
+ * 이 자리라면 바다·도로·국경·라벨은 벡터로 위에 남고, 육지 피복 fill만
+ * 줌에 따라 걷히면서 지형색이 드러난다.
+ *
+ * 산맥 음영이 이미 올라와 있으면 그 아래로 넣는다 — 음영이 위성 위에서
+ * 빛과 그늘을 만들고, 그 위에 전선·라벨이 얹힌다.
+ */
+function satelliteBeforeId(map: BasemapMapLike): string | undefined {
+  const layers = map.getStyle()?.layers ?? [];
+  if (layers.some((layer) => layer.id === BASEMAP_HILLSHADE_LAYER_ID)) {
+    return BASEMAP_HILLSHADE_LAYER_ID;
   }
+  for (const layer of layers) {
+    const id = layer.id.toLowerCase();
+    const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
+    if (layer.type === "fill" && (id === "water" || sourceLayer === "water")) {
+      return layer.id;
+    }
+  }
+  const backgroundIndex = layers.findIndex((layer) => layer.type === "background");
+  if (backgroundIndex >= 0 && layers[backgroundIndex + 1]) return layers[backgroundIndex + 1]!.id;
+  return undefined;
 }
 
 export function applyBasemapSatelliteImagery(map: BasemapMapLike, mode: BasemapMode): void {
-  if (mode !== "terrain") {
-    removeSatelliteImagery(map);
-    return;
-  }
   try {
     if (!map.getSource(SATELLITE_IMAGERY_SOURCE_ID)) {
       map.addSource?.(SATELLITE_IMAGERY_SOURCE_ID, {
@@ -878,27 +961,35 @@ export function applyBasemapSatelliteImagery(map: BasemapMapLike, mode: BasemapM
         attribution: SATELLITE_IMAGERY_ATTRIBUTION,
       });
     }
+    const paint = satelliteImageryPaint(mode);
     if (!map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) {
-      // background 바로 위 — 도로·라벨·fill-extrusion은 전부 그 위에 남는다.
-      const firstLayerId = map.getStyle()?.layers?.[0]?.id;
       map.addLayer?.(
         {
           id: SATELLITE_IMAGERY_LAYER_ID,
           type: "raster",
           source: SATELLITE_IMAGERY_SOURCE_ID,
-          paint: {
-            "raster-fade-duration": 0,
-            "raster-opacity": SATELLITE_RASTER_OPACITY_EXPR,
-            "raster-resampling": "linear",
-          },
+          minzoom: SATELLITE_LAYER_MIN_ZOOM,
+          paint,
         },
-        firstLayerId,
+        satelliteBeforeId(map),
       );
     } else {
+      map.setPaintProperty?.(SATELLITE_IMAGERY_LAYER_ID, "raster-opacity", paint["raster-opacity"]);
+      // 모드 전환(지형 ↔ 인텔)에서 톤이 남지 않게 나머지 래스터 속성도 매번 맞춘다
       map.setPaintProperty?.(
         SATELLITE_IMAGERY_LAYER_ID,
-        "raster-opacity",
-        SATELLITE_RASTER_OPACITY_EXPR,
+        "raster-saturation",
+        paint["raster-saturation"] ?? 0,
+      );
+      map.setPaintProperty?.(
+        SATELLITE_IMAGERY_LAYER_ID,
+        "raster-brightness-max",
+        paint["raster-brightness-max"] ?? 1,
+      );
+      map.setPaintProperty?.(
+        SATELLITE_IMAGERY_LAYER_ID,
+        "raster-contrast",
+        paint["raster-contrast"] ?? 0,
       );
     }
 
@@ -911,6 +1002,16 @@ export function applyBasemapSatelliteImagery(map: BasemapMapLike, mode: BasemapM
       }
       if (layer.type !== "fill") continue;
       const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
+      if (mode === "intel") {
+        if (
+          !INTEL_LAND_FADE_ID_RE.test(layer.id) &&
+          !INTEL_LAND_FADE_ID_RE.test(sourceLayer)
+        ) {
+          continue;
+        }
+        map.setPaintProperty?.(layer.id, "fill-opacity", INTEL_LAND_FADE_OPACITY_EXPR);
+        continue;
+      }
       if (!SATELLITE_FADE_ID_RE.test(layer.id) && !SATELLITE_FADE_ID_RE.test(sourceLayer)) {
         continue;
       }
