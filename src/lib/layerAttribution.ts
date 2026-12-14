@@ -55,6 +55,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
   showMilitaryExercises: { label: "NAVAREA · open reporting" },
   showTelegramOsint: { label: "Telegram (IRONSIGHT)" },
   showReefWatch: { label: "ReefWatch · OpenSky" },
+  showClouds: {
+    label: "NOAA/NESDIS GMGSI",
+    url: "https://www.ospo.noaa.gov/products/imagery/gmgsi/",
+  },
   // 우주·간섭
   showReconSatellites: { label: "CelesTrak", url: "https://celestrak.org/" },
   showSpaceLaunches: { label: "The Space Devs", url: "https://thespacedevs.com/" },

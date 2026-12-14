@@ -401,6 +401,10 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     ko: "NASA FIRMS 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
     en: "NASA FIRMS satellite heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
   },
+  "cloud-cover": {
+    ko: "NOAA/NESDIS GMGSI 장파 적외(약 12µm) 전 지구 구름 합성입니다. 구름 꼭대기가 차가울수록 밝게 나오고, 맑은 하늘은 비워 둔니다. 1시간 간격이며 자료 지연은 2~3시간, 위성 고도 한계로 위도 ±72° 너머는 비어 있습니다.",
+    en: "NOAA/NESDIS GMGSI longwave infrared (~12 µm) global cloud composite. Colder cloud tops show brighter; clear sky is left transparent. Hourly composite, pinned to the whole hour 3 h back (data lag 2–3 h); latitudes beyond ±72° are outside the geostationary view.",
+  },
   "ai-dc": {
     ko: "대형 AI·클라우드 데이터센터로 알려진 거점입니다. 공개 자료 기반입니다.",
     en: "Known large AI/cloud data-center hubs from public sources.",

@@ -214,6 +214,8 @@ export interface UseGlobeMapGlobePropsParams {
   layerAltitudeRef: MutableRefObject<number>;
   globeLabels: GlobeLabel[];
   showCityLabels: boolean;
+  /** 실시간 구름(위성 적외) 체크박스 — 기본 OFF */
+  showClouds: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -311,6 +313,7 @@ export function buildGlobeMapProps(
     layerAltitudeRef,
     globeLabels,
     showCityLabels,
+    showClouds,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -368,6 +371,7 @@ export function buildGlobeMapProps(
     basemapMode,
     ultraLite,
     showCityLabels: historyOn ? false : showCityLabels,
+    showClouds,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: historyOn ? false : showIslandChains,
     missileRangeFc: historyOn ? null : missileRangeFc,

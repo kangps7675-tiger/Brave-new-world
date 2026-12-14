@@ -11,12 +11,13 @@ export type PausedMapGlobeInnerProps = {
 
 /**
  * 레이어 패널이 열려 있어도 **즉시** 반영해야 하는 props.
- * 얼린 동안에도 베이스맵 모드·경량 모드·도시 라벨·스타일 URL은 바뀐 그대로 보여야 한다.
+ * 얼린 동안에도 베이스맵 모드·경량 모드·도시 라벨·스타일 URL·구름 토글은 바뀐 그대로 보여야 한다.
  */
 export const PAUSED_MAP_GLOBE_IMMEDIATE_PROPS = [
   "basemapMode",
   "ultraLite",
   "showCityLabels",
+  "showClouds",
   "mapStyleUrl",
 ] as const;
 

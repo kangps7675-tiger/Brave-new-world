@@ -44,6 +44,9 @@ export type UseLayerPanelCategoriesArgs = {
   showCityLabels: boolean;
   layerPrefs: LayerPrefs;
   setShowCityLabels: (v: boolean) => void;
+  /** 실시간 구름 체크박스 */
+  showClouds: boolean;
+  setShowClouds: (v: boolean) => void;
   showRailGlow: boolean;
   railPaths: unknown[];
   setShowRailGlow: (v: boolean) => void;
@@ -366,6 +369,8 @@ export function useLayerPanelCategories({
   showCityLabels,
   layerPrefs,
   setShowCityLabels,
+  showClouds,
+  setShowClouds,
   showRailGlow,
   railPaths,
   setShowRailGlow,
@@ -688,7 +693,7 @@ export function useLayerPanelCategories({
       {
         id: "map",
         title: "지도 · 지명",
-        hint: "도시명 · 철도 (국경선·해안선은 항상 표시)",
+        hint: "도시명 · 철도 · 구름 (국경선·해안선은 항상 표시)",
         items: [
           {
             id: "city-labels",
@@ -708,11 +713,23 @@ export function useLayerPanelCategories({
             checked: layerPrefs.showRailGlow,
             onChange: setShowRailGlow,
           },
+          {
+            id: "clouds",
+            label: labelLanguage === "en" ? "Live clouds" : "실시간 구름",
+            detail: showClouds
+              ? labelLanguage === "en"
+                ? "Satellite IR · 3–4 h old · fades out zoomed in"
+                : "위성 적외 · 3~4시간 전 합성 · 확대하면 사라짐"
+              : "꺼짐",
+            checked: layerPrefs.showClouds,
+            onChange: setShowClouds,
+          },
         ],
         onToggleAll: (enabled) =>
           toggleCategoryPrefs({
             showCityLabels: enabled,
             showRailGlow: enabled,
+            showClouds: enabled,
           }),
       },
       {

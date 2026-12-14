@@ -13,6 +13,7 @@ const BASE_MAP_PROPS = {
   basemapMode: "terrain",
   ultraLite: false,
   showCityLabels: true,
+  showClouds: false,
   mapStyleUrl: "https://example.test/style.json",
   pointsData: EMPTY_POINTS,
   onPointHover: noop,
@@ -71,12 +72,13 @@ describe("PausedMapGlobeView memo 판정", () => {
     expect(arePausedMapGlobePropsEqual(paused, pausedChanged)).toBe(true);
   });
 
-  it("basemapMode·ultraLite·showCityLabels·mapStyleUrl은 얼려 있어도 즉시 반영한다", () => {
+  it("basemapMode·ultraLite·showCityLabels·showClouds·mapStyleUrl은 얼려 있어도 즉시 반영한다", () => {
     const paused = makeProps({ interactionPaused: true });
     for (const [key, value] of [
       ["basemapMode", "satellite"],
       ["ultraLite", true],
       ["showCityLabels", false],
+      ["showClouds", true],
       ["mapStyleUrl", "https://example.test/other.json"],
     ] as const) {
       const next = makeProps({

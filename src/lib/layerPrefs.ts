@@ -29,6 +29,8 @@ export type LayerPrefs = {
   showDiplomaticTension: boolean;
   /** 도시 이름 강조 (구 showRoadCityGlow). 도로 레이어는 제거됨 */
   showCityLabels: boolean;
+  /** 실시간 구름 — NOAA/NESDIS GMGSI 위성 적외를 지구본 위에 은은하게 얹는다 */
+  showClouds: boolean;
   showRailGlow: boolean;
   showAis: boolean;
   /** AIS 중 군함만 — 관측(Cesium) 모드 전용 세부 필터. showAis가 꺼져 있으면 무의미. */
@@ -324,6 +326,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showWarZones: false,
   showDiplomaticTension: false,
   showCityLabels: false,
+  /** 구름은 배경 분위기 레이어 — 기본 OFF, 레이어 패널에서 직접 켠다 */
+  showClouds: false,
   showRailGlow: false,
   showAis: true,
   showAisMilitary: true,

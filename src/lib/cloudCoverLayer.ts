@@ -1,0 +1,505 @@
+/**
+ * 실시간 구름 레이어 — NOAA/NESDIS GMGSI 장파 적외(≈12µm) 전 지구 합성.
+ *
+ * ── 왜 이 소스인가 ───────────────────────────────────────────────
+ * 2026-12-15 확인. 후보를 실제 타일로 받아 픽셀을 열어 본 결과:
+ *
+ *  · NASA GIBS 구름 계열(MODIS_*_Cloud_Fraction_Day 등) → **과학용 컬러맵**(빨강·자홍)
+ *    이라 "구름"이 아니라 열지도로 보인다. 위성 사진 계열(TrueColor)은 **불투명**이라
+ *    지구본 육지·바다를 통째로 덮는다. 둘 다 이 레이어의 목적과 맞지 않아 버린다.
+ *  · RainViewer 위성 적외 → 공개 API의 `satellite.infrared` 가 **빈 배열**이다(무료 공개 중단).
+ *  · SSEC RealEarth `globalir` → 시간당 갱신은 좋지만 타일 전체가 중간 회색(휘도 122~176)으로
+ *    균일하게 구워져 있어 밝기→알파로 바꾸면 "구름"이 아니라 **회색 안개**가 된다.
+ *  · **NOAA GMGSI 장파 적외**(nowCOAST GeoServer WMS) → 검은 배경에 흰 구름 소용돌이가
+ *    그대로 담긴다. 1시간 간격, 전 지구, 키 불필요, CORS 허용, 미국 정부 공개 자료(퍼블릭 도메인).
+ *    이 레이어는 이걸 고른다.
+ *
+ * ── 타일이 불투명한 문제 ─────────────────────────────────────────
+ * GMGSI 타일은 **알파가 없는 회색조 PNG**다(맑은 하늘도 중간 회색). 그대로 얹으면
+ * 지구본 전체에 회색 막이 씌워진다. 그래서 타일을 받은 브라우저 안에서
+ *  ① 밝기(구름 상단 고도) → 알파, ② 색은 옅은 청백색 한 가지로 고정
+ * 으로 다시 구워 쓴다. MapLibre 커스텀 프로토콜(`addProtocol`)이 ImageBitmap을
+ * 돌려주는 경로라 서버·프록시가 필요 없다(타일 한 장 45~65ms, 512px).
+ *
+ * ③ 순백(255)은 합성 범위 밖(위도 ±72.7° 너머)의 **자료 없음** 채움색이다.
+ *    지우지 않으면 극지방이 흰 사각형으로 뜬다. 그래서 250~255 구간을 서서히 0으로 떨어뜨리고
+ *    그 경계를 2px 페더로 눅인다(구름 꼭대기는 240~249라 손실이 거의 없다 — 실측 0.02%).
+ * ④ 정지궤도 시야 한계로 60~72° 구간은 비스듬히 본 밝고 번진 자료다. 메르카토르에서
+ *    구면으로 넘길 때 부채살처럼 늘어나 구름으로 안 보이므로 위도 58°→70°로 서서히 지운다.
+ *
+ * ── 보이는 방식 ─────────────────────────────────────────────────
+ * 기본 OFF. 켜면 저줌(0~3.5)에서 최대 0.34, 확대할수록 옅어져 **줌 6에서 0**.
+ * 다크 워룸 지구본의 지형 색감과 섞이도록 알파 상한을 낮게 잡았다 — 마커·라벨·전선을
+ * 절대 가리지 않는다.
+ */
+
+/** MapLibre 커스텀 프로토콜 이름 — 소스 URL이 `noaacloud://` 로 시작한다 */
+export const CLOUD_TILE_PROTOCOL = "noaacloud";
+
+export const CLOUD_SOURCE_ID = "cloud-cover";
+export const CLOUD_LAYER_ID = "cloud-cover-layer";
+
+/**
+ * 한 타일 픽셀 크기. GeoServer가 요청마다 밝기 범위를 다시 잡기 때문에(요청 간 평균 차이 ~4%)
+ * 작은 타일을 많이 받으면 타일 경계가 밝기 계단으로 남는다. 512로 받으면 요청 수가 1/4로 줄고
+ * 한 번에 넓은 영역을 같은 범위로 그려 경계가 눈에 덜 띈다(해상도 손실 없음).
+ */
+export const CLOUD_TILE_PX = 512;
+
+/** GMGSI 원본 해상도(약 3km)를 넘겨 요청해도 서버가 보간할 뿐이다 — 줌 6에서 이미 투명 */
+export const CLOUD_MAX_ZOOM = 6;
+
+/** NOAA nowCOAST GeoServer — GMGSI 레이어가 올라 있는 WMS */
+export const CLOUD_WMS_ENDPOINT =
+  "https://nowcoast.noaa.gov/geoserver/observations/satellite/ows";
+export const CLOUD_WMS_LAYER = "global_longwave_imagery_mosaic";
+
+/**
+ * 자료 지연 2~3시간(문서 기준). 3시간 전 정시로 프레임을 고정한다.
+ * 고정하지 않으면 타일마다 다른 시각이 와서 경계가 어긋난다.
+ */
+export const CLOUD_FRAME_LAG_HOURS = 3;
+
+export const CLOUD_ATTRIBUTION =
+  "NOAA/NESDIS GMGSI (전 지구 장파 적외 합성)";
+export const CLOUD_ATTRIBUTION_URL =
+  "https://www.ospo.noaa.gov/products/imagery/gmgsi/";
+
+/** 휘도→알파 곡선: 이 아래는 맑은 하늘, 이 위는 꼭대기 */
+export const CLOUD_CLEAR_LUMA = 118;
+export const CLOUD_FULL_LUMA = 238;
+export const CLOUD_ALPHA_GAMMA = 1.6;
+/** 타일 안에서 굽는 알파 상한 — 실제 표시는 raster-opacity가 한 번 더 곱한다 */
+export const CLOUD_PEAK_ALPHA = 0.92;
+/** 자료 없음(순백) 채움색을 지우는 구간 */
+export const CLOUD_FILL_FROM = 250;
+export const CLOUD_FILL_TO = 255;
+/** 자료 없음 경계를 부드럽게 지우는 타일 안 페더 반경(px) */
+export const CLOUD_FILL_FEATHER_PX = 2;
+/**
+ * 극지 소거 — GMGSI는 정지궤도 위성 합성이라 위도 ±72° 너머가 비고,
+ * 그 직전 구간은 비스듬히 본 자료라 밝고 번지다. 메르카토르에서 구면으로 넘길 때
+ * 그 띠가 부채살처럼 길게 늘어나 구름처럼 보이지 않는다. 그래서 위도로 서서히 지운다.
+ */
+export const CLOUD_POLAR_FADE_FROM_DEG = 58;
+export const CLOUD_POLAR_FADE_TO_DEG = 70;
+
+/** 옅은 청백색 — 다크 지구본 위에서 회색이 아니라 "구름"으로 읽히는 정도만 */
+export const CLOUD_TINT_RGB: readonly [number, number, number] = [233, 241, 252];
+
+/**
+ * 줌별 표시 불투명도. 지구본 전역에서 0.34를 넘기지 않고,
+ * 확대하면 마커·전선이 선명하도록 줌 6에서 완전히 사라진다.
+ */
+export const CLOUD_RASTER_OPACITY = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  0.34,
+  2,
+  0.33,
+  3.5,
+  0.3,
+  4.4,
+  0.15,
+  6,
+  0,
+] as const;
+
+/** 웹 메르카토르 세계 반폭(m) — EPSG:3857 */
+const MERCATOR_HALF_WORLD = 20037508.342789244;
+
+export type CloudTileRef = {
+  /** 프레임 시각(epoch ms, 정시) */
+  frameMs: number;
+  z: number;
+  x: number;
+  y: number;
+};
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * 한 픽셀의 밝기 → 알파. 순수 함수(테스트 대상).
+ *
+ * 맑은 하늘(휘도 104 이하)은 0, 두꺼운 구름 꼭대기(236 이상)는 CLOUD_PEAK_ALPHA.
+ * 250 위로는 자료 없음 채움색이라 0으로 떨어뜨린다.
+ */
+export function cloudAlphaForLuma(luma: number): number {
+  const normalized = clamp(
+    (luma - CLOUD_CLEAR_LUMA) / (CLOUD_FULL_LUMA - CLOUD_CLEAR_LUMA),
+    0,
+    1,
+  );
+  const cloud = Math.pow(normalized, CLOUD_ALPHA_GAMMA) * CLOUD_PEAK_ALPHA;
+  const keep = 1 - smoothstep(CLOUD_FILL_FROM, CLOUD_FILL_TO, luma);
+  return cloud * keep;
+}
+
+/**
+ * 메르카토르 타일 행 → 위도(도).
+ * z/x/y 타일의 row번째 행(0=타일 위)이 지구 어느 위도인지 돌려준다.
+ */
+export function latitudeForTileRow(
+  z: number,
+  y: number,
+  row: number,
+  height = 256,
+): number {
+  const tiles = Math.pow(2, z);
+  const worldY = (y * height + row + 0.5) / (height * tiles);
+  return Math.atan(Math.sinh(Math.PI * (1 - 2 * worldY))) * (180 / Math.PI);
+}
+
+/** 타일 행별 극지 소거 계수(1 → 0) */
+export function cloudPolarFade(z: number, y: number, height = 256): Float32Array {
+  const fade = new Float32Array(height);
+  for (let row = 0; row < height; row += 1) {
+    const latitude = Math.abs(latitudeForTileRow(z, y, row, height));
+    fade[row] = 1 - smoothstep(CLOUD_POLAR_FADE_FROM_DEG, CLOUD_POLAR_FADE_TO_DEG, latitude);
+  }
+  return fade;
+}
+
+/**
+ * RGBA 버퍼를 제자리에서 다시 굽는다 — 회색조 적외 → 옅은 청백색 + 밝기 알파.
+ * 캔버스 없이도 돌기 때문에 vitest에서 그대로 검증한다.
+ *
+ * `NOAA GMGSI` 합성 범위 밖은 **순백 채움색**이다. 그 경계가 그대로 남으면
+ * 톱니 같은 흰 선·사각형 테두리가 보이므로, 채움 마스크를 한 번 불려
+ * 경계 몇 픽셀을 서서히 비운다(타일이 확대되면 그 폭도 같이 늘어나 부드럽다).
+ * 원본 알파가 있는 타일(누락 구역이 투명한 경우)은 그 알파를 곱해 살린다.
+ */
+export function applyCloudAlpha(
+  data: Uint8ClampedArray | number[],
+  width?: number,
+  height?: number,
+  rowFade?: Float32Array,
+): void {
+  const pixels = data.length / 4;
+  const w = width ?? Math.round(Math.sqrt(pixels));
+  const h = height ?? Math.ceil(pixels / w);
+  const feather = fillMaskFeather(data, w, h);
+  const [r, g, b] = CLOUD_TINT_RGB;
+
+  for (let i = 0; i < pixels; i += 1) {
+    const o = i * 4;
+    const luma = data[o] * 0.299 + data[o + 1] * 0.587 + data[o + 2] * 0.114;
+    const polar = rowFade ? (rowFade[Math.floor(i / w)] ?? 1) : 1;
+    const alpha =
+      cloudAlphaForLuma(luma) * (1 - feather[i]) * (data[o + 3] / 255) * polar;
+    data[o] = r;
+    data[o + 1] = g;
+    data[o + 2] = b;
+    data[o + 3] = Math.round(alpha * 255);
+  }
+}
+
+/**
+ * 순백(자료 없음) 픽셀을 1로 두고 박스 블러 → 0~1 페더 마스크.
+ * 경계에서 멀면 0(그대로 그리고), 채움에 가까우면 1(지운다).
+ */
+function fillMaskFeather(
+  data: Uint8ClampedArray | number[],
+  width: number,
+  height: number,
+): Float32Array {
+  const count = width * height;
+  const mask = new Float32Array(count);
+  const known = Math.min(count, Math.floor(data.length / 4));
+  for (let i = 0; i < known; i += 1) {
+    const o = i * 4;
+    const luma = data[o] * 0.299 + data[o + 1] * 0.587 + data[o + 2] * 0.114;
+    mask[i] = luma >= CLOUD_FILL_FROM ? 1 : 0;
+  }
+  return boxBlur(mask, width, height, CLOUD_FILL_FEATHER_PX);
+}
+
+/** 분리형 박스 블러 (가로 → 세로) — 256px 타일에서 1ms 수준 */
+function boxBlur(
+  source: Float32Array,
+  width: number,
+  height: number,
+  radius: number,
+): Float32Array {
+  if (radius <= 0) return source;
+  const horizontal = new Float32Array(source.length);
+  const window = radius * 2 + 1;
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    let sum = 0;
+    for (let x = -radius; x <= radius; x += 1) {
+      sum += source[row + clampIndex(x, width)];
+    }
+    for (let x = 0; x < width; x += 1) {
+      horizontal[row + x] = sum / window;
+      sum -= source[row + clampIndex(x - radius, width)];
+      sum += source[row + clampIndex(x + radius + 1, width)];
+    }
+  }
+  const out = new Float32Array(source.length);
+  for (let x = 0; x < width; x += 1) {
+    let sum = 0;
+    for (let y = -radius; y <= radius; y += 1) {
+      sum += horizontal[clampIndex(y, height) * width + x];
+    }
+    for (let y = 0; y < height; y += 1) {
+      out[y * width + x] = sum / window;
+      sum -= horizontal[clampIndex(y - radius, height) * width + x];
+      sum += horizontal[clampIndex(y + radius + 1, height) * width + x];
+    }
+  }
+  return out;
+}
+
+function clampIndex(value: number, length: number): number {
+  return value < 0 ? 0 : value >= length ? length - 1 : value;
+}
+
+/** now(ms) → 프레임 시각(정시로 내림, CLOUD_FRAME_LAG_HOURS 만큼 과거) */
+export function cloudFrameMs(now: number): number {
+  const hour = 60 * 60 * 1000;
+  const shifted = now - CLOUD_FRAME_LAG_HOURS * hour;
+  return Math.floor(shifted / hour) * hour;
+}
+
+/** WMS `time=` 값 — ISO8601(UTC) */
+export function cloudFrameIso(frameMs: number): string {
+  return new Date(frameMs).toISOString();
+}
+
+/** MapLibre 소스에 넣는 타일 템플릿 */
+export function cloudTileTemplate(frameMs: number): string {
+  return `${CLOUD_TILE_PROTOCOL}://gmgs/${Math.round(frameMs)}/{z}/{x}/{y}`;
+}
+
+/** `noaacloud://gmgs/<frameMs>/<z>/<x>/<y>` */
+export function parseCloudTileUrl(url: string): CloudTileRef | null {
+  const match = /^noaacloud:\/\/gmgs\/(\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(url ?? "");
+  if (!match) return null;
+  const [, frame, z, x, y] = match;
+  const ref = {
+    frameMs: Number(frame),
+    z: Number(z),
+    x: Number(x),
+    y: Number(y),
+  };
+  if (!Number.isFinite(ref.frameMs) || !Number.isFinite(ref.z)) return null;
+  return ref;
+}
+
+/** 타일 → EPSG:3857 bbox 문자열 (WMS 1.3.0 은 x,y 순서) */
+export function cloudTileBbox3857(z: number, x: number, y: number): string {
+  const span = (MERCATOR_HALF_WORLD * 2) / Math.pow(2, z);
+  const minX = -MERCATOR_HALF_WORLD + x * span;
+  const maxY = MERCATOR_HALF_WORLD - y * span;
+  const minY = maxY - span;
+  const maxX = minX + span;
+  // 소수 둘째 자리로 고정 — 같은 타일이 같은 URL이 되어 캐시가 산다
+  return [minX, minY, maxX, maxY].map((v) => v.toFixed(2)).join(",");
+}
+
+/** 실제로 GET 하는 WMS 주소 */
+export function cloudWmsTileUrl(
+  frameMs: number,
+  z: number,
+  x: number,
+  y: number,
+): string {
+  const params = new URLSearchParams({
+    service: "WMS",
+    version: "1.3.0",
+    request: "GetMap",
+    layers: CLOUD_WMS_LAYER,
+    styles: "",
+    format: "image/png",
+    transparent: "true",
+    width: String(CLOUD_TILE_PX),
+    height: String(CLOUD_TILE_PX),
+    crs: "EPSG:3857",
+    bbox: cloudTileBbox3857(z, x, y),
+    time: cloudFrameIso(frameMs),
+  });
+  return `${CLOUD_WMS_ENDPOINT}?${params.toString()}`;
+}
+
+/** 3D 지구본 위에서도 무대가 되는 최소한의 MapLibre Map 표면 */
+export type CloudLayerMap = {
+  getStyle: () => { layers?: { id: string; type?: string }[] } | undefined;
+  getSource: (id: string) => unknown;
+  getLayer: (id: string) => unknown;
+  addSource?: (id: string, source: Record<string, unknown>) => void;
+  removeSource?: (id: string) => void;
+  addLayer?: (layer: Record<string, unknown>, beforeId?: string) => void;
+  removeLayer?: (id: string) => void;
+};
+
+/** 라벨(symbol) 첫 레이어 — 구름은 그 아래에 앉아 지명을 가리지 않는다 */
+function firstSymbolLayerId(map: CloudLayerMap): string | undefined {
+  try {
+    const layers = map.getStyle()?.layers ?? [];
+    return layers.find((layer) => layer.type === "symbol")?.id;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 지도별로 지금 올라가 있는 프레임 — 프레임이 바뀌면 소스를 갈아 끼운다 */
+const appliedFrames = new WeakMap<object, number>();
+
+export function removeCloudCover(map: CloudLayerMap): void {
+  try {
+    if (map.getLayer(CLOUD_LAYER_ID)) map.removeLayer?.(CLOUD_LAYER_ID);
+    if (map.getSource(CLOUD_SOURCE_ID)) map.removeSource?.(CLOUD_SOURCE_ID);
+  } catch {
+    /* 스타일 교체(setStyle) 중이면 이미 정리됐을 수 있다 */
+  }
+  appliedFrames.delete(map as object);
+}
+
+/**
+ * 구름 레이어를 켜고 끈다. 켤 때 프레임이 지난 것과 다르면 소스를 새로 만든다.
+ * 실패해도 지도는 그대로 동작해야 하므로 전부 try 안에서 처리한다.
+ */
+export function applyCloudCover(
+  map: CloudLayerMap,
+  options: { on: boolean; frameMs: number },
+): void {
+  if (!options.on) {
+    removeCloudCover(map);
+    return;
+  }
+  const { frameMs } = options;
+  const applied = appliedFrames.get(map as object);
+  if (applied !== undefined && applied !== frameMs) removeCloudCover(map);
+
+  try {
+    if (!map.getSource(CLOUD_SOURCE_ID)) {
+      map.addSource?.(CLOUD_SOURCE_ID, {
+        type: "raster",
+        tiles: [cloudTileTemplate(frameMs)],
+        tileSize: CLOUD_TILE_PX,
+        minzoom: 0,
+        maxzoom: CLOUD_MAX_ZOOM,
+        attribution: CLOUD_ATTRIBUTION,
+      });
+    }
+    if (!map.getLayer(CLOUD_LAYER_ID)) {
+      map.addLayer?.(
+        {
+          id: CLOUD_LAYER_ID,
+          type: "raster",
+          source: CLOUD_SOURCE_ID,
+          paint: {
+            "raster-opacity": CLOUD_RASTER_OPACITY,
+            "raster-resampling": "linear",
+            "raster-fade-duration": 300,
+          },
+        },
+        firstSymbolLayerId(map),
+      );
+    }
+    appliedFrames.set(map as object, frameMs);
+  } catch {
+    /* 소스·레이어 조작 실패 — 구름 없이 지도는 정상 동작 */
+  }
+}
+
+/** 구름 레이어가 지금 지도에 올라가 있는지 (프레임 갱신 판단용) */
+export function cloudCoverAppliedFrame(map: CloudLayerMap): number | undefined {
+  return appliedFrames.get(map as object);
+}
+
+type ScratchCanvas = {
+  canvas: OffscreenCanvas | HTMLCanvasElement;
+  ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+};
+
+function createScratchCanvas(width: number, height: number): ScratchCanvas | null {
+  if (typeof OffscreenCanvas !== "undefined") {
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+    if (ctx) return { canvas, ctx };
+  }
+  if (typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (ctx) return { canvas, ctx };
+  }
+  return null;
+}
+
+/**
+ * 받은 회색조 타일을 알파 있는 청백색 구름으로 다시 굽는다.
+ * 캔버스를 못 쓰는 환경(아주 오래된 브라우저)에서는 원본을 그대로 돌려준다 —
+ * 그때는 회색 막이 끼지만 지도 자체는 멀쩡하고, 원본이 그대로 보이는 편이 낫다.
+ */
+export async function recolorCloudTile(
+  source: ImageBitmap,
+  rowFade?: Float32Array,
+): Promise<ImageBitmap> {
+  const scratch = createScratchCanvas(source.width, source.height);
+  if (!scratch) return source;
+  try {
+    scratch.ctx.drawImage(source, 0, 0);
+    const image = scratch.ctx.getImageData(0, 0, source.width, source.height);
+    applyCloudAlpha(image.data, source.width, source.height, rowFade);
+    scratch.ctx.putImageData(image, 0, 0);
+    return await createImageBitmap(scratch.canvas);
+  } catch {
+    return source;
+  }
+}
+
+type CloudProtocolHandler = (
+  params: { url: string },
+  abortController: AbortController,
+) => Promise<{ data: ImageBitmap }>;
+
+/** MapLibre가 타일 한 장을 요청할 때 부르는 로더 */
+export const loadCloudTile: CloudProtocolHandler = async (params, abortController) => {
+  const tile = parseCloudTileUrl(params.url);
+  if (!tile) throw new Error(`cloud tile: 잘못된 주소 ${params.url}`);
+  const response = await fetch(cloudWmsTileUrl(tile.frameMs, tile.z, tile.x, tile.y), {
+    signal: abortController?.signal,
+    credentials: "omit",
+    mode: "cors",
+  });
+  if (!response.ok) throw new Error(`cloud tile ${response.status}`);
+  const bitmap = await createImageBitmap(await response.blob());
+  try {
+    return {
+      data: await recolorCloudTile(bitmap, cloudPolarFade(tile.z, tile.y, bitmap.height)),
+    };
+  } finally {
+    bitmap.close?.();
+  }
+};
+
+type ProtocolHost = {
+  addProtocol: (name: string, loadFn: CloudProtocolHandler) => void;
+};
+
+let protocolRegistered = false;
+
+/** 프로토콜은 전역 한 번만 — 지도가 여러 번 떠도 재등록하지 않는다 */
+export function registerCloudTileProtocol(host: ProtocolHost): void {
+  if (protocolRegistered) return;
+  protocolRegistered = true;
+  host.addProtocol(CLOUD_TILE_PROTOCOL, loadCloudTile);
+}
+
+/** 테스트용 — 등록 상태를 되돌린다 */
+export function resetCloudTileProtocolForTests(): void {
+  protocolRegistered = false;
+}
