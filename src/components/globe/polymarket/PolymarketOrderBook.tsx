@@ -142,6 +142,32 @@ function ImbalanceBar({ lang, bidShare, bidUsd, askUsd }: { lang: LabelLanguage;
   );
 }
 
+/** 실시간 소켓이 안 붙을 때 주문서 위에 붙이는 한 줄. 붙어 있거나 연결 중이면 null */
+export function orderBookLiveNotice(
+  status: "live" | "polling" | "connecting" | "offline" | "idle",
+  en: boolean,
+  pollSeconds = 15,
+): string | null {
+  if (status === "polling") {
+    return en
+      ? `No live connection, so this refreshes every ${pollSeconds} s. A network that blocks Polymarket leaves it this way.`
+      : `실시간 연결이 잡히지 않아 ${pollSeconds}초마다 새로 받습니다. 접속한 네트워크가 Polymarket 연결을 막으면 이렇게 됩니다.`;
+  }
+  if (status === "offline") {
+    return en ? "Connection lost. Only the last values are shown." : "연결이 끊겼습니다. 마지막으로 받은 값만 보입니다.";
+  }
+  return null;
+}
+
+function LiveNotice({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <p className="px-2 pb-1 text-micro" style={{ color: "#8A5A12" }} data-pm-live-notice>
+      {text}
+    </p>
+  );
+}
+
 export function PolymarketOrderBook({
   lang,
   book,
@@ -152,17 +178,21 @@ export function PolymarketOrderBook({
   status: "live" | "polling" | "connecting" | "offline" | "idle";
 }) {
   const en = lang === "en";
+  const notice = orderBookLiveNotice(status, en);
   if (!book || (book.bids.length === 0 && book.asks.length === 0)) {
     return (
-      <p className="px-2 py-1.5 text-micro text-[#665E50]">
-        {status === "connecting"
-          ? en
-            ? "Connecting to the order book…"
-            : "호가창에 연결하는 중…"
-          : en
-            ? "No order book received."
-            : "호가창을 받지 못했습니다."}
-      </p>
+      <div>
+        <p className="px-2 py-1.5 text-micro text-[#665E50]">
+          {status === "connecting"
+            ? en
+              ? "Connecting to the order book…"
+              : "호가창에 연결하는 중…"
+            : en
+              ? "No order book received."
+              : "호가창을 받지 못했습니다."}
+        </p>
+        <LiveNotice text={notice} />
+      </div>
     );
   }
 
@@ -185,6 +215,7 @@ export function PolymarketOrderBook({
 
   return (
     <div className="px-1.5 pb-1" data-pm-orderbook>
+      <LiveNotice text={notice} />
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-0.5 pb-0.5 font-mono text-micro" style={{ color: "#5B4F3D" }}>
         <span>
           {en ? "Spread" : "스프레드"}{" "}
