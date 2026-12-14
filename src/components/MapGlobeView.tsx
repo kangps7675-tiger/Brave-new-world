@@ -673,6 +673,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!map) return;
     if (showClouds) registerCloudTileProtocol({ addProtocol });
     syncCloudCover(map as unknown as BasemapMapLike, showClouds);
+    // 항공기·속보 핀 같은 React 레이어가 늦게 붙으면 그 위로 올라간다 — 한 번 더 자리를 맞춘다
+    const settle = window.setTimeout(() => {
+      const settledMap = mapRef.current?.getMap();
+      if (settledMap) syncCloudCover(settledMap as unknown as BasemapMapLike, showClouds);
+    }, 900);
+    return () => window.clearTimeout(settle);
   }, [mapLoaded, showClouds]);
 
   /**

@@ -40,6 +40,14 @@ export const CLOUD_SOURCE_ID = "cloud-cover";
 export const CLOUD_LAYER_ID = "cloud-cover-layer";
 
 /**
+ * 구름 **위에** 남겨야 하는 레이어 — 속보 핀과 지명.
+ * 구름은 항공기·선박·기지 위에 얹혀 "구름 너머로 비치는" 리얼리즘 뷰를 만든다.
+ * 최대 불투명도가 0.34라 항공기가 사라지지 않고, 확대해 구름이 걷히면 또렷해진다.
+ * 클릭·호버는 이 레이어들 몫이라 구름이 가로채지 않는다(구름 레이어는 hit-test 대상이 아님).
+ */
+export const CLOUD_ABOVE_ANCHORS = ["flash-neon-hit", "map-labels-text"] as const;
+
+/**
  * 한 타일 픽셀 크기. GeoServer가 요청마다 밝기 범위를 다시 잡기 때문에(요청 간 평균 차이 ~4%)
  * 작은 타일을 많이 받으면 타일 경계가 밝기 계단으로 남는다. 512로 받으면 요청 수가 1/4로 줄고
  * 한 번에 넓은 영역을 같은 범위로 그려 경계가 눈에 덜 띈다(해상도 손실 없음).
@@ -438,12 +446,20 @@ export type CloudLayerMap = {
   removeSource?: (id: string) => void;
   addLayer?: (layer: Record<string, unknown>, beforeId?: string) => void;
   removeLayer?: (id: string) => void;
+  moveLayer?: (id: string, beforeId?: string) => void;
 };
 
-/** 라벨(symbol) 첫 레이어 — 구름은 그 아래에 앉아 지명을 가리지 않는다 */
-function firstSymbolLayerId(map: CloudLayerMap): string | undefined {
+/**
+ * 구름을 끼워 넣을 자리 — 속보 핀/지명 바로 아래.
+ * 둘 다 아직 없으면 베이스맵 라벨(symbol) 앞으로 물러난다.
+ */
+export function cloudBeforeId(map: CloudLayerMap): string | undefined {
   try {
     const layers = map.getStyle()?.layers ?? [];
+    if (layers.length === 0) return undefined;
+    const ids = new Set(layers.map((layer) => layer.id));
+    const anchor = CLOUD_ABOVE_ANCHORS.find((id) => ids.has(id));
+    if (anchor) return anchor;
     return layers.find((layer) => layer.type === "symbol")?.id;
   } catch {
     return undefined;
@@ -490,6 +506,7 @@ export function applyCloudCover(
         attribution: CLOUD_ATTRIBUTION,
       });
     }
+    const beforeId = cloudBeforeId(map);
     if (!map.getLayer(CLOUD_LAYER_ID)) {
       map.addLayer?.(
         {
@@ -502,8 +519,11 @@ export function applyCloudCover(
             "raster-fade-duration": 300,
           },
         },
-        firstSymbolLayerId(map),
+        beforeId,
       );
+    } else if (beforeId) {
+      // 항공기 위·핀 아래를 지킨다. React 레이어가 늦게 붙어 순서가 밀렸으면 여기서 되돌린다.
+      map.moveLayer?.(CLOUD_LAYER_ID, beforeId);
     }
     appliedFrames.set(map as object, frameMs);
   } catch {

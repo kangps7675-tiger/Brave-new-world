@@ -6,10 +6,12 @@ import {
   CLOUD_POLAR_FADE_TO_DEG,
   CLOUD_PEAK_ALPHA,
   CLOUD_RASTER_OPACITY,
+  CLOUD_ABOVE_ANCHORS,
   CLOUD_SOURCE_ID,
   CLOUD_TILE_PX,
   applyCloudAlpha,
   applyCloudCover,
+  cloudBeforeId,
   cloudAlphaForLuma,
   cloudFrameMs,
   cloudFrameIso,
@@ -32,14 +34,17 @@ function makeFakeMap(layers: FakeLayer[] = [{ id: "background" }]) {
   }[] = [];
   const addedLayers: { layer: Record<string, unknown>; beforeId?: string }[] = [];
   const removed: string[] = [];
+  const moved: { id: string; beforeId?: string }[] = [];
   const map: CloudLayerMap & {
     added: typeof added;
     addedLayers: typeof addedLayers;
     removed: typeof removed;
+    moved: typeof moved;
   } = {
     added,
     addedLayers,
     removed,
+    moved,
     getStyle: () => ({ layers }),
     getSource: (id: string) => added.find((s) => s.id === id),
     getLayer: (id: string) =>
@@ -59,6 +64,9 @@ function makeFakeMap(layers: FakeLayer[] = [{ id: "background" }]) {
       removed.push(id);
       const index = added.findIndex((s) => s.id === id);
       if (index >= 0) added.splice(index, 1);
+    },
+    moveLayer: (id: string, beforeId?: string) => {
+      moved.push({ id, beforeId });
     },
   };
   return map;
@@ -343,6 +351,39 @@ describe("applyCloudCover — 지도에 올리고 내리기", () => {
       cloudTileTemplate(frame + 60 * 60 * 1000),
     ]);
     expect(map.addedLayers).toHaveLength(1);
+  });
+
+  it("속보 핀·지명 바로 아래에 끼워 넣는다 — 항공기 위, 핀 아래", () => {
+    const map = makeFakeMap([
+      { id: "background" },
+      { id: "place-label", type: "symbol" },
+      { id: "aircraft-symbols", type: "symbol" },
+      { id: "flash-neon-hit", type: "circle" },
+      { id: "map-labels-text", type: "symbol" },
+    ]);
+    expect(cloudBeforeId(map)).toBe(CLOUD_ABOVE_ANCHORS[0]);
+    applyCloudCover(map, { on: true, frameMs: frame });
+    expect(map.addedLayers[0]?.beforeId).toBe("flash-neon-hit");
+  });
+
+  it("핀이 없으면 지명 위를 지킨다", () => {
+    const map = makeFakeMap([
+      { id: "background" },
+      { id: "aircraft-symbols", type: "symbol" },
+      { id: "map-labels-text", type: "symbol" },
+    ]);
+    expect(cloudBeforeId(map)).toBe("map-labels-text");
+  });
+
+  it("React 레이어가 늦게 붙어 순서가 밀리면 moveLayer로 되돌린다", () => {
+    const map = makeFakeMap([
+      { id: "background" },
+      { id: "flash-neon-hit", type: "circle" },
+      { id: "map-labels-text", type: "symbol" },
+    ]);
+    applyCloudCover(map, { on: true, frameMs: frame });
+    applyCloudCover(map, { on: true, frameMs: frame });
+    expect(map.moved.at(-1)).toEqual({ id: CLOUD_LAYER_ID, beforeId: "flash-neon-hit" });
   });
 
   it("지도가 소스 조작을 거부해도 던지지 않는다 — 구름 없이 지도는 돈다", () => {
