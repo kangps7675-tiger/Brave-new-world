@@ -12,6 +12,7 @@ import {
 } from "@/data/chokepoints";
 import { absoluteUrl } from "@/lib/siteUrl";
 import WarRiskQuotes from "@/components/chokepoints/WarRiskQuotes";
+import ChokepointLive from "@/components/chokepoints/ChokepointLive";
 import SeaConditions from "@/components/chokepoints/SeaConditions";
 import { KoOnly } from "@/components/i18n/Tx";
 
@@ -193,6 +194,8 @@ export default function ChokepointPage({ params }: { params: { slug: string } })
           </KoOnly>
         </article>
       </section>
+
+      <ChokepointLive cp={{ slug: cp.slug, name: cp.name, aliases: cp.aliases }} />
 
       <SeaConditions slug={cp.slug} />
 
