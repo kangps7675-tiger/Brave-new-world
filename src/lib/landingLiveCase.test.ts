@@ -10,6 +10,7 @@ import {
   pickLandingCase,
   stripDateline,
   stripMarkup,
+  isConflictRelevant,
 } from "@/lib/landingLiveCase";
 
 /** 지금 = 2026-12-08 02:00 한국 시간 */
@@ -142,7 +143,7 @@ describe("pickLandingCase", () => {
     const koreanOnly = item({
       id: "yonhap",
       verdict: confirmed,
-      title: "[북한단신] 전국 370여개 농장에 기술학교 시범운영",
+      title: "[북한단신] 북한, 동해상으로 미사일 발사",
       titleKo: undefined,
       bodyKo: undefined,
       summary: undefined,
@@ -162,7 +163,7 @@ describe("pickLandingCase", () => {
 
     // 한국어 화면에서는 그대로 쓴다
     expect(pickLandingCase(payload({ hero: koreanOnly }), "ko", NOW)?.title).toBe(
-      "[북한단신] 전국 370여개 농장에 기술학교 시범운영",
+      "[북한단신] 북한, 동해상으로 미사일 발사",
     );
   });
 
@@ -293,4 +294,24 @@ describe("distinctLine", () => {
   it("빈 요약은 null", () => {
     expect(distinctLine("제목", null)).toBeNull();
   });
+});
+
+describe("지정학 사건만 대표 후보가 된다", () => {
+  const titles: Array<[string, boolean]> = [
+    ["Moscow film school instructor resigns after hacker posts harassment allegations against him on the school's website", false],
+    ["Russia almost certainly launched cyber-attack on UK energy sector", true],
+    ["Taiwan defends its military ties with the US before the G20", true],
+    ["South Koreans Turn to China for Cheaper Mounjaro After Japan", false],
+    ["Somalia's national airline takes off again 35 years after it stopped flying", false],
+    ["Myanmar Junta sends over 1,000 reinforcements to southern Chin", true],
+    ["Colombia: Armed attack leaves 22 casualties.", true],
+    ["Oil Price Forecast — WTI ($78.33, +1.5%) $81.90", false],
+    ["Iranian Army Says Three Tankers Hit Mines, Catch Fire East Of Hormuz", true],
+    ["우크라이나 야간 공습, 드론 52대 요격", true],
+  ];
+  for (const [title, expected] of titles) {
+    it(`${expected ? "통과" : "제외"}: ${title.slice(0, 40)}`, () => {
+      expect(isConflictRelevant({ title })).toBe(expected);
+    });
+  }
 });
