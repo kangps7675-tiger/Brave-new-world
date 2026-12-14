@@ -1,6 +1,8 @@
 /** 레이어 토글 호버용 한 줄 설명 (한국어) */
 export const LAYER_ITEM_DESCRIPTIONS: Partial<Record<string, string>> = {
   "city-labels": "켜면 주요 도시의 이름이 지도 위에 표시됩니다.",
+  clouds:
+    "켜면 NOAA 위성 적외로 잡은 전 지구 구름을 지구본 위에 은은하게 얹습니다. 약 3시간 전 합성이며, 확대하면 글자가 가려지지 않도록 스스로 사라집니다.",
   rail: "켜면 주요 철도망이 지도에 빛으로 표시됩니다.",
   ukraine: "켜면 우크라이나 전선의 점령·접촉선 상황을 볼 수 있습니다.",
   neptun:

@@ -275,6 +275,21 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote: "NASA FIRMS — 미 정부 저작물, 퍼블릭 도메인.",
   },
   {
+    layerId: "cloud-cover",
+    source: "NOAA/NESDIS GMGSI 전 지구 장파 적외 합성 (nowCOAST GeoServer WMS)",
+    url: "https://nowcoast.noaa.gov/geoserver/observations/satellite/ows (layer=global_longwave_imagery_mosaic)",
+    cadence: "1시간 합성 · 자료 지연 2~3시간 · showClouds ON일 때만 브라우저가 타일 직접 요청",
+    attribution: "NOAA/NESDIS GMGSI",
+    notes:
+      "GOES-18/19 · Meteosat-9/10 · Himawari-9 를 한 장으로 합성한 장파 적외(≈12µm) — 위도 ±72.7°, 약 3km. WMS 타일은 알파가 없는 회색조라, 받은 브라우저 안에서 밝기→알파·옅은 청백색으로 다시 구워 쓴다(MapLibre 커스텀 프로토콜, src/lib/cloudCoverLayer.ts). 순백(255)은 합성 범위 밖의 자료 없음 채움색이라 지운다. 키·프록시·서버 비용 없음.",
+    status: "shipped",
+    ingest: "live-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "NOAA/NESDIS 위성 합성 — 미국 정부 공개 자료(퍼블릭 도메인). 상업 이용 가능, 출처 표기 요청.",
+  },
+  {
     layerId: "tzeva-adom",
     source: "Pikud HaOref (unofficial JSON)",
     url: "/api/tzeva-adom",

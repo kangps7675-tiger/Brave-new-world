@@ -7,8 +7,8 @@ export const LAYER_CATEGORY_COPY: Record<
   map: {
     title: { ko: "지도 · 지명", en: "Map & places" },
     hint: {
-      ko: "도시명 · 철도 (국경선·해안선은 항상 표시)",
-      en: "City labels · railways (borders & coastlines always shown)",
+      ko: "도시명 · 철도 · 구름 (국경선·해안선은 항상 표시)",
+      en: "City labels · railways · clouds (borders & coastlines always shown)",
     },
   },
   conflict: {
@@ -59,6 +59,7 @@ export const LAYER_CATEGORY_COPY: Record<
 export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
   "city-labels": { ko: "도시명", en: "City labels" },
   rail: { ko: "철도", en: "Railways" },
+  clouds: { ko: "실시간 구름", en: "Live clouds" },
   ukraine: { ko: "누가 어디를 잡았나 (우크라·중동)", en: "Who holds the ground (UA · ME)" },
   neptun: { ko: "우크라이나 공중 위협 (실시간)", en: "Ukraine air threats (live)" },
   "east-asia-neon": { ko: "동아시아 대치·발사", en: "East Asia standoffs & launches" },

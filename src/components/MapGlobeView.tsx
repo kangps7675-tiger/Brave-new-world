@@ -47,7 +47,7 @@ import Map, {
   type LineLayerSpecification,
   type MapRef,
 } from "react-map-gl/maplibre";
-import { setWorkerUrl, type ExpressionSpecification } from "maplibre-gl";
+import { addProtocol, setWorkerUrl, type ExpressionSpecification } from "maplibre-gl";
 import { WebglContextLostOverlay } from "@/components/WebglContextLostOverlay";
 import { MapInitFailedOverlay } from "@/components/MapInitFailedOverlay";
 import { isFatalWebglMapError } from "@/lib/isFatalWebglMapError";
@@ -189,6 +189,12 @@ import {
   type BasemapMode,
 } from "@/lib/basemapMode";
 import { osmBuildingsArmedNext, osmBuildingsEligible } from "@/lib/osmBuildings3d";
+import {
+  applyCloudCover,
+  cloudFrameMs,
+  registerCloudTileProtocol,
+  type CloudLayerMap,
+} from "@/lib/cloudCoverLayer";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 
 /** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
@@ -226,6 +232,17 @@ function applyBasemapAtmosphere(map: BasemapMapLike, mode: BasemapMode): void {
   applyBasemapSpaceBackground(map, mode);
   applyBasemapOceanColors(map, mode);
   applyBasemapHillshade(map, mode);
+}
+
+/**
+ * 실시간 구름 레이어 — 켜져 있으면 지금 프레임으로 소스·레이어를 맞춘다.
+ * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
+ */
+function syncCloudCover(map: BasemapMapLike, on: boolean): void {
+  applyCloudCover(map as unknown as CloudLayerMap, {
+    on,
+    frameMs: cloudFrameMs(Date.now()),
+  });
 }
 
 /** 역사 모드: 현대 행정 국경 + 현대 국가/주 라벨 숨김 */
@@ -307,6 +324,8 @@ export interface MapGlobeViewProps {
   basemapMode?: BasemapMode;
   /** 도시명 레이어 체크박스 — OFF면 베이스맵 city/capital 라벨도 숨김 */
   showCityLabels?: boolean;
+  /** 실시간 구름(위성 적외) — 레이어 패널 체크박스, 기본 OFF */
+  showClouds?: boolean;
   /** Ultra-Lite: 3D 건물·야간불빛 OFF, 지형 exaggeration 하향 */
   ultraLite?: boolean;
   /** 화면 언어 — 지도 위 콜아웃 같은 DOM 텍스트 */
@@ -509,6 +528,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const basemapMode = parseBasemapMode(props.basemapMode ?? DEFAULT_BASEMAP_MODE);
   const ultraLite = Boolean(props.ultraLite);
   const showCityLabels = Boolean(props.showCityLabels);
+  const showClouds = Boolean(props.showClouds);
   const historyTerritoryActive = Boolean(props.historyTerritoryActive);
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
   const onGlobeMouseMove = props.onGlobeMouseMove as
@@ -549,6 +569,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const basemapModeRef = useRef<BasemapMode>(basemapMode);
   const ultraLiteRef = useRef(ultraLite);
   const showCityLabelsRef = useRef(showCityLabels);
+  const showCloudsRef = useRef(showClouds);
   const historyTerritoryActiveRef = useRef(historyTerritoryActive);
   const [mapZoom, setMapZoom] = useState(2);
   const [mapLoaded, setMapLoaded] = useState(false);
@@ -637,6 +658,42 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   useEffect(() => {
     showCityLabelsRef.current = showCityLabels;
   }, [showCityLabels]);
+
+  useEffect(() => {
+    showCloudsRef.current = showClouds;
+  }, [showClouds]);
+
+  /**
+   * 구름 체크박스 — 레이어 패널을 열어 둔 채(interactionPaused) 눌러도 그 자리에서 보여야 한다.
+   * 프로토콜 등록은 전역 한 번이고, 꺼면 레이어·소스를 같이 지운다(타일 요청도 멈춘다).
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    if (showClouds) registerCloudTileProtocol({ addProtocol });
+    syncCloudCover(map as unknown as BasemapMapLike, showClouds);
+    // 항공기·속보 핀 같은 React 레이어가 늦게 붙으면 그 위로 올라간다 — 한 번 더 자리를 맞춘다
+    const settle = window.setTimeout(() => {
+      const settledMap = mapRef.current?.getMap();
+      if (settledMap) syncCloudCover(settledMap as unknown as BasemapMapLike, showClouds);
+    }, 900);
+    return () => window.clearTimeout(settle);
+  }, [mapLoaded, showClouds]);
+
+  /**
+   * 구름은 1시간 간격 합성이다 — 앱을 오래 열어 두면 프레임이 낫는다.
+   * 같은 프레임이면 applyCloudCover가 아무 일도 하지 않으므로 가끔만 확인한다.
+   */
+  useEffect(() => {
+    if (!mapLoaded || !showClouds) return;
+    const id = window.setInterval(() => {
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      syncCloudCover(map as unknown as BasemapMapLike, true);
+    }, 15 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [mapLoaded, showClouds]);
 
   useEffect(() => {
     historyTerritoryActiveRef.current = historyTerritoryActive;
@@ -1718,6 +1775,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         showCityLabels: showCityLabelsRef.current,
       });
       applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
+      syncCloudCover(m, showCloudsRef.current);
       map.triggerRepaint();
     };
 
@@ -1861,6 +1919,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         showCityLabels: showCityLabelsRef.current,
       });
       applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
+      syncCloudCover(m, showCloudsRef.current);
     };
 
     const finishReady = () => {
@@ -1909,6 +1968,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapSatelliteImagery(m, basemapMode);
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
       applyHistoryTerritoryBasemapChrome(m, historyTerritoryActive);
+      syncCloudCover(m, showCloudsRef.current);
     };
 
     if (movingRef.current) {
