@@ -1658,3 +1658,67 @@ export const llmResultCache = sqliteTable(
     kindIdx: index("idx_llm_result_cache_kind").on(t.kind),
   }),
 );
+
+/**
+ * 속보·급변 판정 적중 기록표 — 알림이 울린 순간의 판정과 그때의 확률 (drizzle/0056).
+ *
+ * append-only. 고치지 않고, 채점 결과는 `verdict_track_checkpoint`에 따로 쌓는다.
+ * 판정 글자만이 아니라 판정의 입력(보도·큰손 사실)을 함께 두어, 규칙이 바뀌어도 다시 채점할 수 있다.
+ */
+export const verdictTrackRecord = sqliteTable(
+  "verdict_track_record",
+  {
+    /** `${marketId}:${spikeAt}:${algoVersion}` */
+    id: text("id").primaryKey(),
+    source: text("source").notNull(),
+    marketId: text("market_id").notNull(),
+    conditionId: text("condition_id"),
+    tokenId: text("token_id").notNull(),
+    question: text("question").notNull(),
+    marketUrl: text("market_url"),
+    endDate: text("end_date"),
+    /** spike | drop */
+    direction: text("direction").notNull(),
+    pFrom: real("p_from").notNull(),
+    pTo: real("p_to").notNull(),
+    deltaPp: real("delta_pp").notNull(),
+    windowSec: integer("window_sec").notNull(),
+    spikeAt: integer("spike_at").notNull(),
+    /** news | whale | unknown — 입력에서 서버가 다시 뽑은 글자 */
+    verdictKind: text("verdict_kind").notNull(),
+    /** JSON: { hasNews, newsAt, newsSource, pressEmpty, whaleUsd, whaleAt, whaleSide } */
+    verdictInputs: text("verdict_inputs").notNull(),
+    algoVersion: text("algo_version").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    spikeAtIdx: index("idx_vtr_spike_at").on(t.spikeAt),
+    marketIdx: index("idx_vtr_market").on(t.marketId, t.spikeAt),
+  }),
+);
+
+/** 체크포인트 채점 — 24시간·7일. 값이 없거나 때가 안 됐으면 행이 없다(0으로 채우지 않는다) */
+export const verdictTrackCheckpoint = sqliteTable(
+  "verdict_track_checkpoint",
+  {
+    recordId: text("record_id").notNull(),
+    horizonHours: integer("horizon_hours").notNull(),
+    checkpointAt: integer("checkpoint_at").notNull(),
+    /** held | partial | reverted | resolved | unknown */
+    status: text("status").notNull(),
+    pAt: real("p_at"),
+    priceAt: integer("price_at"),
+    deltaPp: real("delta_pp"),
+    retention: real("retention"),
+    /** yes | no */
+    resolvedOutcome: text("resolved_outcome"),
+    /** data-api | gamma | none */
+    source: text("source").notNull(),
+    note: text("note"),
+    evaluatedAt: text("evaluated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.recordId, t.horizonHours] }),
+    statusIdx: index("idx_vtc_status").on(t.status, t.evaluatedAt),
+  }),
+);

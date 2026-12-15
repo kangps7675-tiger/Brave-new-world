@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
 import { PolymarketListRow } from "@/components/globe/polymarket/PolymarketListRow";
+import { PolymarketTrackRecord } from "@/components/globe/polymarket/PolymarketTrackRecord";
 import { SpikeRuleControl } from "@/components/globe/polymarket/SpikeRuleControl";
 import type { SpikeRule } from "@/lib/polymarket/spikePrefs";
 import { PolymarketWhaleTape } from "@/components/globe/polymarket/PolymarketWhaleTape";
@@ -102,8 +103,8 @@ export function PolymarketPanel({
   const en = lang === "en";
 
   const [topic, setTopic] = useState<PolymarketTopic | "all">("all");
-  /** 목록 / 전체 고래 테이프 */
-  const [view, setView] = useState<"markets" | "tape">("markets");
+  /** 목록 / 전체 고래 테이프 / 지난 판정 적중 기록 */
+  const [view, setView] = useState<"markets" | "tape" | "record">("markets");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusOpen, setFocusOpen] = useState(false);
   const [intervalId, setIntervalSel] = useState<PolymarketInterval>("1w");
@@ -366,7 +367,7 @@ export function PolymarketPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5" style={{ borderColor: PM_RULE }}>
-        {(["markets", "tape"] as const).map((id) => {
+        {(["markets", "tape", "record"] as const).map((id) => {
           const on = view === id;
           return (
             <button
@@ -378,7 +379,17 @@ export function PolymarketPanel({
               style={on ? { borderColor: PM_INK, color: PM_INK } : { borderColor: PM_RULE, color: PM_MUTED }}
               data-pm-view={id}
             >
-              {id === "markets" ? (en ? "Markets" : "마켓") : en ? "Whale tape" : "고래 테이프"}
+              {id === "markets"
+                ? en
+                  ? "Markets"
+                  : "마켓"
+                : id === "tape"
+                  ? en
+                    ? "Whale tape"
+                    : "고래 테이프"
+                  : en
+                    ? "Track record"
+                    : "적중 기록"}
             </button>
           );
         })}
@@ -407,6 +418,7 @@ export function PolymarketPanel({
       </div>
 
       {view === "tape" ? <PolymarketWhaleTape lang={lang} markets={markets} onOpenMarket={openMarket} /> : null}
+      {view === "record" ? <PolymarketTrackRecord lang={lang} /> : null}
 
       {view !== "markets" ? null : loading ? (
         <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
@@ -439,7 +451,7 @@ export function PolymarketPanel({
         </ul>
       )}
 
-      {selected ? (
+      {view !== "record" && selected ? (
         <div className="border-t" style={{ borderColor: PM_RULE }} data-polymarket-detail>
           <div className="px-3 py-2">
             <div className="flex items-baseline gap-2">
@@ -485,7 +497,7 @@ export function PolymarketPanel({
             ) : null}
           </div>
         </div>
-      ) : (
+      ) : view === "record" ? null : (
         <p className="border-t px-3 py-2 text-micro leading-snug" style={{ borderColor: PM_RULE, color: PM_MUTED }}>
           {en
             ? "Pick a market to open its probability history, key evidence and order book."

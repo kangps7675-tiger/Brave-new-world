@@ -1,5 +1,12 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsTheater } from "@/lib/news/types";
+import type {
+  ResolvedOutcome,
+  ShownStatus,
+  TrackTally,
+  TriggerFacts,
+  VerdictKind,
+} from "@/lib/polymarket/trackRecord";
 
 /** 마켓을 묶는 갈래. 화면의 칩과 같다. */
 export type PolymarketTopic = "maritime" | "conflict" | "leadership" | "other";
@@ -415,5 +422,62 @@ export type PolymarketWhaleTapePayload = {
   fetchedAt: string;
   source: "data-api" | "cache" | "error";
   notes: string[];
+  error?: string;
+};
+
+/** 적중 기록표 — 체크포인트 한 칸. 값이 없으면 status가 waiting/unknown이고 숫자는 null이다 */
+export type PolymarketTrackCheckpoint = {
+  horizonHours: number;
+  /** 채점 기준 시각 (유닉스 초) */
+  checkpointAt: number;
+  status: ShownStatus;
+  /** 그 시각의 확률. 못 읽었으면 null */
+  pAt: number | null;
+  /** 실제로 읽은 점의 시각 (유닉스 초) */
+  priceAt: number | null;
+  /** (pAt - pFrom) * 100 — %p */
+  deltaPp: number | null;
+  /** 움직임이 얼마나 남았나. 1이면 그대로, 0이면 완전히 되돌림 */
+  retention: number | null;
+  resolvedOutcome: ResolvedOutcome | null;
+  source: "data-api" | "gamma" | "none";
+  note: string | null;
+  evaluatedAt: string | null;
+};
+
+/** 적중 기록표 한 줄 — 알림 한 번 */
+export type PolymarketTrackRecordRow = {
+  id: string;
+  marketId: string;
+  question: string;
+  url: string | null;
+  direction: "spike" | "drop";
+  pFrom: number;
+  pTo: number;
+  deltaPp: number;
+  /** 알림이 난 시각 (유닉스 초) */
+  spikeAt: number;
+  verdictKind: VerdictKind;
+  facts: TriggerFacts;
+  algoVersion: string;
+  checkpoints: PolymarketTrackCheckpoint[];
+};
+
+/** 한 시점(24시간·7일)의 셈 — 분모(decided)를 숨기지 않는다 */
+export type PolymarketTrackHorizonSummary = {
+  horizonHours: number;
+  overall: TrackTally;
+  byKind: Record<VerdictKind, TrackTally>;
+};
+
+export type PolymarketTrackRecordPayload = {
+  ok: boolean;
+  fetchedAt: string;
+  algoVersion: string;
+  rows: PolymarketTrackRecordRow[];
+  summary: PolymarketTrackHorizonSummary[];
+  /** D1이 붙지 않은 환경 — 「기록 없음」과 구분한다 */
+  dbUnavailable?: boolean;
+  note?: string;
   error?: string;
 };

@@ -264,7 +264,13 @@ function PolymarketSpikeCardWithTrigger(props: Omit<PolymarketSpikeCardProps, "t
   const trigger = usePolymarketSpikeTrigger({
     market: props.alert.market,
     lang: props.lang,
-    move: { at: props.alert.move.at, delta: props.alert.move.delta },
+    move: {
+      at: props.alert.move.at,
+      delta: props.alert.move.delta,
+      from: props.alert.move.from,
+      to: props.alert.move.to,
+      windowMs: props.alert.move.windowMs,
+    },
   });
   return <PolymarketSpikeCard {...props} trigger={trigger} />;
 }
