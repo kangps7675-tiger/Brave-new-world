@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StrikeFlame } from "./strikeFlames";
-import { FLAME_OPACITY_BY_VERDICT, strikeFlameVerdict } from "./strikeFlameVerdict";
+import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
+import { FLAME_OPACITY_BY_VERDICT, hasUkmtoAttackNear, strikeFlameVerdict } from "./strikeFlameVerdict";
 
 const AT = "2026-12-15T10:00:00Z";
 
@@ -82,5 +83,56 @@ describe("strikeFlameVerdict", () => {
     expect(o.likely).toBeGreaterThan(o.solo);
     expect(o.solo).toBeGreaterThan(o.nodata);
     expect(o.nodata).toBeGreaterThan(0);
+  });
+});
+
+function ukmto(over: Partial<UkmtoIncidentPoint> = {}): UkmtoIncidentPoint {
+  return {
+    id: "u1",
+    incidentNumber: 1,
+    incidentTypeName: "Attack",
+    pinColour: null,
+    lat: 26.3,
+    lng: 50.6,
+    region: null,
+    place: null,
+    vesselName: null,
+    vesselType: null,
+    detail: null,
+    utcDateOfIncident: "2026-12-15T09:00:00Z",
+    ...over,
+  };
+}
+
+describe("UKMTO 공격 경보 근거", () => {
+  it("같은 시간·장소의 Attack 경보가 있으면 자료 없음을 유력으로 올린다", () => {
+    expect(strikeFlameVerdict(flame(), [], [ukmto()])).toBe("likely");
+  });
+
+  it("단독도 유력으로 올린다", () => {
+    const pool = [news({ trustTier: 2, source: "Local Daily", publisher: "Local Daily" })];
+    expect(strikeFlameVerdict(flame(), pool, [])).toBe("solo");
+    expect(strikeFlameVerdict(flame(), pool, [ukmto()])).toBe("likely");
+  });
+
+  it("이미 확인이면 내리지 않는다", () => {
+    const pool = [
+      news({}),
+      news({ id: "n2", link: "https://example.com/n2", source: "BBC", publisher: "BBC News", title: "Iran drone strike on Bahrain refinery sparks fire" }),
+    ];
+    expect(strikeFlameVerdict(flame(), pool, [ukmto()])).toBe("confirmed");
+  });
+
+  it("Attack이 아닌 유형, 30km 밖, 12시간 밖은 근거로 세지 않는다", () => {
+    const f = flame();
+    expect(hasUkmtoAttackNear(f, [ukmto({ incidentTypeName: "Advisory" })])).toBe(false);
+    expect(hasUkmtoAttackNear(f, [ukmto({ incidentTypeName: "Suspicious Activity" })])).toBe(false);
+    expect(hasUkmtoAttackNear(f, [ukmto({ lat: 27.5 })])).toBe(false);
+    expect(hasUkmtoAttackNear(f, [ukmto({ utcDateOfIncident: "2026-12-14T09:00:00Z" })])).toBe(false);
+  });
+
+  it("사건 시각이 없으면 게시 시각으로 맞춰 본다", () => {
+    expect(hasUkmtoAttackNear(flame(), [ukmto({ utcDateOfIncident: null, utcDateCreated: "2026-12-15T11:00:00Z" })])).toBe(true);
+    expect(hasUkmtoAttackNear(flame(), [ukmto({ utcDateOfIncident: null, utcDateCreated: null })])).toBe(false);
   });
 });

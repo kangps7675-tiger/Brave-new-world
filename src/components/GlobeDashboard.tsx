@@ -1990,14 +1990,14 @@ export function GlobeDashboard({
             ),
           ]).map((f) => {
             // 같은 사건을 다룬 독립 매체 수로 확인 상태를 단다 — 속보 데스크와 같은 판정
-            const withVerdict = { ...f, verdict: strikeFlameVerdict(f, deskNewsPool) };
+            const withVerdict = { ...f, verdict: strikeFlameVerdict(f, deskNewsPool, ukmtoIncidents) };
             // 항구·정유소·터미널을 맞힌 불꽃 — 지도 라벨·양피지에 시설명을 붙인다 (랜딩 「불꽃」 약속)
             return f.facility
               ? { ...withVerdict, facilityLabel: strikeFacilityLabel(f.facility, labelLanguage === "en" ? "en" : "ko") }
               : withVerdict;
           })
         : [],
-    [deskNewsPool, labelLanguage, liveuaEvents, newsStreamPayload, nfStrikeRaw, showUkraineControl],
+    [deskNewsPool, labelLanguage, liveuaEvents, newsStreamPayload, nfStrikeRaw, showUkraineControl, ukmtoIncidents],
   );
 
   useEffect(() => {
