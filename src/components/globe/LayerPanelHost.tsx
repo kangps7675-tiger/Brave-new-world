@@ -115,8 +115,8 @@ function AdvancedLayerDrawer({
 }) {
   if (!enabled) return <>{children}</>;
   return (
-    <details className="mt-3 rounded-lg border border-slate-800 bg-black/20 px-3 py-2" data-testid="layer-panel-advanced">
-      <summary className="cursor-pointer select-none text-xs text-slate-300">{label}</summary>
+    <details className="mt-3 rounded-lg border border-cv-line/60 bg-black/20 px-3 py-2" data-testid="layer-panel-advanced">
+      <summary className="cursor-pointer select-none text-xs text-cv-text2">{label}</summary>
       {children}
     </details>
   );
@@ -258,31 +258,31 @@ export function LayerPanelHost({
         고정 머리 — 제목·닫기·적용 확인은 스크롤해도 사라지지 않는다.
         aside 에는 overflow-hidden 을 걸지 않는다: 넓은 화면의 레이어 설명 카드가 서랍 오른쪽 바깥(left: 100%)에 뜨기 때문.
       */}
-      <div className="flex shrink-0 flex-col gap-3 border-b border-sky-200/10 px-4 pb-3 pt-4">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-cv-line/10 px-4 pb-3 pt-4">
       {layerPanelDirty ? (
         <div
           role="dialog"
           aria-label={t("layerApplyConfirm", labelLanguage)}
-          className="-mx-1 rounded-xl border border-sky-300/40 bg-[#0a1830]/96 px-3 py-2.5 shadow-lg backdrop-blur-md"
+          className="-mx-1 rounded-xl border border-cv-focus/40 bg-cv-layer/96 px-3 py-2.5 shadow-lg backdrop-blur-md"
         >
-          <p className="text-body font-semibold text-sky-50">
+          <p className="text-body font-semibold text-cv-text">
             {t("layerApplyConfirm", labelLanguage)}
           </p>
-          <p className="mt-0.5 text-meta text-sky-100/65">
+          <p className="mt-0.5 text-meta text-cv-text2">
             {t("layerApplyConfirmHint", labelLanguage)}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onConfirmDraft}
-              className="rounded-lg border border-sky-300/50 bg-sky-500/25 px-3 py-1.5 text-caption font-semibold text-sky-50 hover:bg-sky-500/40"
+              className="rounded-lg border border-cv-focus/50 bg-cv-focus/25 px-3 py-1.5 text-caption font-semibold text-cv-text hover:bg-cv-focus/40"
             >
               {t("layerApplyConfirmYes", labelLanguage)}
             </button>
             <button
               type="button"
               onClick={onCancelDraft}
-              className="rounded-lg border border-white/15 bg-transparent px-3 py-1.5 text-caption text-slate-200 hover:border-white/30 hover:text-white"
+              className="rounded-lg border border-cv-line/15 bg-transparent px-3 py-1.5 text-caption text-cv-text hover:border-cv-line/30 hover:text-cv-text"
             >
               {t("cancel", labelLanguage)}
             </button>
@@ -291,10 +291,10 @@ export function LayerPanelHost({
       ) : null}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.32em] text-sky-200/70">
+          <p className="text-xs uppercase tracking-[0.32em] text-cv-text2">
             {navHeaderLabel}
           </p>
-          <h1 className="mt-2 text-xl font-semibold tracking-tight text-sky-50">
+          <h1 className="mt-2 text-xl font-semibold tracking-tight text-cv-text">
             {layerPanelTitle}
           </h1>
         </div>
@@ -306,7 +306,7 @@ export function LayerPanelHost({
             onClose();
           }}
           data-ui-dismiss
-          className="rounded-lg border border-sky-200/15 px-2 py-1 text-xs text-sky-100/50 hover:text-sky-50"
+          className="rounded-lg border border-cv-line/15 px-2 py-1 text-xs text-cv-text3 hover:text-cv-text"
         >
           ✕
         </button>
@@ -332,8 +332,8 @@ export function LayerPanelHost({
               onClick={() => setTab(tabId)}
               className={`min-h-[var(--tap-target-min)] flex-1 rounded-lg border px-3 text-caption font-medium transition ${
                 active
-                  ? "border-sky-300/50 bg-sky-500/20 text-sky-50"
-                  : "border-slate-700/70 bg-black/20 text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                  ? "border-cv-focus/50 bg-cv-focus/20 text-cv-text"
+                  : "border-cv-line/70 bg-black/20 text-cv-text3 hover:border-cv-line hover:text-cv-text"
               }`}
             >
               {label}
@@ -353,13 +353,13 @@ export function LayerPanelHost({
 
       <UiFontPicker lang={labelLanguage} />
 
-      <div className="rounded-xl border border-slate-800 bg-black/25 p-3">
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{t("layerPerformance", labelLanguage)}</p>
-        <p className="mt-1 text-meta text-slate-600">
+      <div className="rounded-xl border border-cv-line/60 bg-black/25 p-3">
+        <p className="text-xs uppercase tracking-[0.24em] text-cv-text3">{t("layerPerformance", labelLanguage)}</p>
+        <p className="mt-1 text-meta text-cv-text3">
           {t("layerUltraLiteHint", labelLanguage).replace("{cap}", String(activeLayerCap(true)))}
         </p>
-        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-700/80 bg-black/20 px-3 py-2.5">
-          <span className="text-xs text-slate-200">{t("layerUltraLiteToggle", labelLanguage)}</span>
+        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-cv-line/80 bg-black/20 px-3 py-2.5">
+          <span className="text-xs text-cv-text">{t("layerUltraLiteToggle", labelLanguage)}</span>
           <input
             type="checkbox"
             className="h-4 w-4 accent-amber-300"
@@ -367,7 +367,7 @@ export function LayerPanelHost({
             onChange={(event) => onUltraLiteToggle(event.target.checked)}
           />
         </label>
-        <p className="mt-2 text-meta text-slate-500">
+        <p className="mt-2 text-meta text-cv-text3">
           {t("layerCapStatus", labelLanguage)
             .replace("{full}", String(activeLayerCap(false)))
             .replace("{active}", String(countActiveLayers(draftPrefs)))
@@ -375,34 +375,34 @@ export function LayerPanelHost({
         </p>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-black/25 p-3">
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">
+      <div className="rounded-xl border border-cv-line/60 bg-black/25 p-3">
+        <p className="text-xs uppercase tracking-[0.24em] text-cv-text3">
           {t("viewSettings", labelLanguage)}
         </p>
-        <p className="mt-1 text-meta text-slate-600">
+        <p className="mt-1 text-meta text-cv-text3">
           {t("viewSettingsHint", labelLanguage)}
         </p>
         <button
           type="button"
           onClick={onOpenModePicker}
-          className="mt-3 w-full rounded-lg border border-orange-300/30 bg-orange-300/10 px-3 py-2 text-xs text-orange-100 transition hover:border-orange-200"
+          className="mt-3 w-full rounded-lg border border-cv-warn/30 bg-cv-warn/10 px-3 py-2 text-xs text-cv-warn transition hover:border-cv-warn/50"
         >
           {t("changeViewMode", labelLanguage)}
         </button>
         <button
           type="button"
           onClick={onResetCheckboxSettings}
-          className="mt-2 w-full rounded-lg border border-slate-600/50 bg-slate-900/40 px-3 py-2 text-xs text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
+          className="mt-2 w-full rounded-lg border border-cv-line/50 bg-cv-layer/40 px-3 py-2 text-xs text-cv-text2 transition hover:border-cv-lineStrong hover:text-cv-text"
         >
           {t("resetCheckboxSettings", labelLanguage)}
         </button>
         <SoundMuteControl lang={labelLanguage} variant="panel" />
-        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-700/80 bg-black/20 px-3 py-2.5">
+        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-cv-line/80 bg-black/20 px-3 py-2.5">
           <span className="min-w-0">
-            <span className="block text-xs text-slate-200">
+            <span className="block text-xs text-cv-text">
               {t("layerHoverInfoToggle", labelLanguage)}
             </span>
-            <span className="mt-0.5 block text-meta text-slate-500">
+            <span className="mt-0.5 block text-meta text-cv-text3">
               {t("layerHoverInfoHint", labelLanguage)}
             </span>
           </span>
@@ -418,14 +418,14 @@ export function LayerPanelHost({
       ) : null}
 
       {tab === "layers" ? (
-      <div className="rounded-xl border border-slate-800 bg-black/25 p-3">
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">
+      <div className="rounded-xl border border-cv-line/60 bg-black/25 p-3">
+        <p className="text-xs uppercase tracking-[0.24em] text-cv-text3">
           {t("layers", labelLanguage)}
         </p>
-        <p className="mt-1 text-meta text-slate-600">{t("layerDraftHint", labelLanguage)}</p>
+        <p className="mt-1 text-meta text-cv-text3">{t("layerDraftHint", labelLanguage)}</p>
         {hasPresets ? (
           <div className="mt-3" data-testid="layer-panel-scenario-presets">
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-cv-text3">
               {labelLanguage === "en" ? "Pick a topic" : "주제를 고르세요"}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -443,8 +443,8 @@ export function LayerPanelHost({
                     }}
                     className={`min-h-[var(--tap-target-min)] rounded-full border px-3 text-caption font-medium transition ${
                       active
-                        ? "border-sky-300/60 bg-sky-500/25 text-sky-50"
-                        : "border-slate-700/80 bg-black/20 text-slate-300 hover:border-slate-500 hover:text-white"
+                        ? "border-cv-focus/60 bg-cv-focus/25 text-cv-text"
+                        : "border-cv-line/80 bg-black/20 text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
                     }`}
                   >
                     {labelLanguage === "en" ? preset.labelEn : preset.labelKo}
@@ -452,7 +452,7 @@ export function LayerPanelHost({
                 );
               })}
             </div>
-            <p className="mt-2 text-meta text-slate-500">
+            <p className="mt-2 text-meta text-cv-text3">
               {labelLanguage === "en"
                 ? "Choosing a topic turns on only its layers. Open “Pick layers yourself” below to adjust."
                 : "주제를 고르면 그 주제에 맞는 레이어만 켜집니다. 직접 고르려면 아래 「직접 고르기」를 여세요."}
@@ -461,25 +461,25 @@ export function LayerPanelHost({
         ) : null}
         <div className="mt-3 grid gap-2" data-testid="layer-panel-maritime-links">
           <a href="/strikes" target="_blank" rel="noopener noreferrer"
-            className="block rounded-lg border border-sky-400/30 bg-sky-950/20 px-3 py-2 text-xs text-sky-200 hover:bg-sky-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">
+            className="block rounded-lg border border-cv-focus/30 bg-cv-layer/20 px-3 py-2 text-xs text-cv-text2 hover:bg-cv-layer/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-line">
             {labelLanguage === "en" ? "Which ship was hit? · Strike cases ↗" : "어느 배가 맞았나 · 피격 사건 확인 ↗"}
-            <span className="mt-1 block text-meta text-slate-400">
+            <span className="mt-1 block text-meta text-cv-text3">
               {labelLanguage === "en" ? "UKMTO alert + AIS track — opens in a new tab" : "UKMTO 경보 + AIS 항적 대조 — 새 탭에서 열기"}
             </span>
           </a>
           <a href="/chokepoints/bab-el-mandeb" target="_blank" rel="noopener noreferrer"
-            className="block rounded-lg border border-sky-400/30 bg-sky-950/20 px-3 py-2 text-xs text-sky-200 hover:bg-sky-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">
+            className="block rounded-lg border border-cv-focus/30 bg-cv-layer/20 px-3 py-2 text-xs text-cv-text2 hover:bg-cv-layer/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-line">
             {labelLanguage === "en" ? "Sea area · war-risk premium & weather ↗" : "해역별 보험료 · 날씨 ↗"}
-            <span className="mt-1 block text-meta text-slate-400">
+            <span className="mt-1 block text-meta text-cv-text3">
               {labelLanguage === "en" ? "Red Sea · Hormuz · Black Sea — opens in a new tab" : "홍해 · 호르무즈 · 흑해 — 새 탭에서 열기"}
             </span>
           </a>
         </div>
         {!isEconomyViewer && !isHistoryViewer ? (
           <a href="/missile-tracker" target="_blank" rel="noopener noreferrer"
-            className="mt-3 block rounded-lg border border-orange-400/30 bg-orange-950/20 px-3 py-2 text-xs text-orange-200 hover:bg-orange-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+            className="mt-3 block rounded-lg border border-cv-warn/30 bg-cv-layer/20 px-3 py-2 text-xs text-cv-warn hover:bg-cv-layer/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-warn/50">
             {labelLanguage === "en" ? "DPRK missile reports · Compare & replay ↗" : "북한 미사일 발표 비교 · 경로 재생 ↗"}
-            <span className="mt-1 block text-meta text-slate-400">
+            <span className="mt-1 block text-meta text-cv-text3">
               {labelLanguage === "en" ? "JCS · Japan MOD · Pentagon — opens in a new tab" : "합참 · 일본 방위성 · 펜타곤 — 새 탭에서 열기"}
             </span>
           </a>
@@ -510,7 +510,7 @@ export function LayerPanelHost({
               onLayerInfoHover={showLayerHoverInfo ? handleLayerInfoHover : undefined}
             />
           ) : (
-            <p className="rounded-lg border border-slate-800/90 bg-slate-950/30 px-3 py-4 text-xs text-slate-500">
+            <p className="rounded-lg border border-cv-line/60 bg-cv-layer/30 px-3 py-4 text-xs text-cv-text3">
               {t("layerListLoading", labelLanguage)}
             </p>
           )}
@@ -545,17 +545,17 @@ export function LayerPanelHost({
       ) : null}
 
       {tab === "data" ? (
-      <div className="rounded-xl border border-slate-800 bg-black/25 p-3">
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">
+      <div className="rounded-xl border border-cv-line/60 bg-black/25 p-3">
+        <p className="text-xs uppercase tracking-[0.24em] text-cv-text3">
           {t("layerTabData", labelLanguage)}
         </p>
-        <p className="mt-3 text-micro leading-4 text-slate-600">
+        <p className="mt-3 text-micro leading-4 text-cv-text3">
           GEM · TeleGeography · OurAirports · NGA WPI · Natural Earth
         </p>
         {transportLoading && (
-          <p className="mt-2 text-xs leading-5 text-slate-400">{t("layerRailLoading", labelLanguage)}</p>
+          <p className="mt-2 text-xs leading-5 text-cv-text3">{t("layerRailLoading", labelLanguage)}</p>
         )}
-        <p className="mt-2 text-xs leading-5 text-slate-500">
+        <p className="mt-2 text-xs leading-5 text-cv-text3">
           {t("layerCurrentScale", labelLanguage)}: {globeLodLabel}
           {showUkraineControl && viinaLodMode === "overview"
             ? ` · ${t("layerOccupationOverview", labelLanguage)}`
@@ -564,7 +564,7 @@ export function LayerPanelHost({
               : ""}{" "}
           · {t("layerEventCount", labelLanguage).replace("{n}", globePointsCount.toLocaleString())}
         </p>
-        {transportError && <p className="mt-2 text-xs leading-5 text-red-200">{transportError}</p>}
+        {transportError && <p className="mt-2 text-xs leading-5 text-cv-danger">{transportError}</p>}
         <button
           type="button"
           onClick={onRefreshAis}
@@ -573,16 +573,16 @@ export function LayerPanelHost({
         >
           {aisLoading ? t("layerAisRefreshing", labelLanguage) : t("layerAisRefresh", labelLanguage)}
         </button>
-        {aisError && <p className="mt-2 text-xs leading-5 text-red-200">{aisError}</p>}
+        {aisError && <p className="mt-2 text-xs leading-5 text-cv-danger">{aisError}</p>}
         <button
           type="button"
           onClick={onForceSync}
           disabled={syncBusy || syncRunning}
-          className="mt-3 w-full rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-xs text-amber-100 transition hover:border-amber-200 disabled:cursor-wait disabled:opacity-60"
+          className="mt-3 w-full rounded-lg border border-cv-warn/30 bg-cv-warn/10 px-3 py-2 text-xs text-cv-warn transition hover:border-cv-warn/50 disabled:cursor-wait disabled:opacity-60"
         >
           {syncBusy || syncRunning ? t("layerSnapshotSyncing", labelLanguage) : t("layerSnapshotSync", labelLanguage)}
         </button>
-        <p className="mt-2 text-meta leading-5 text-slate-500">
+        <p className="mt-2 text-meta leading-5 text-cv-text3">
           {t("layerSnapshotNote", labelLanguage)}
         </p>
         {/* 「GDELT 실시간은 꺼 두었습니다」 등 내부 운영 사정 문구 제거 (P0-5).
@@ -591,8 +591,8 @@ export function LayerPanelHost({
       ) : null}
 
       {tab === "data" ? (
-      <div className="rounded-xl border border-slate-800 bg-black/25 p-3">
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{t("layerDataStatus", labelLanguage)}</p>
+      <div className="rounded-xl border border-cv-line/60 bg-black/25 p-3">
+        <p className="text-xs uppercase tracking-[0.24em] text-cv-text3">{t("layerDataStatus", labelLanguage)}</p>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
           <Metric label="GDELT" value={gdeltEventsCount.toLocaleString()} />
           <Metric label={t("layerMetricDisputes", labelLanguage)} value={disputesCount.toLocaleString()} />
@@ -604,7 +604,7 @@ export function LayerPanelHost({
           <Metric label={t("layerMetricCountries", labelLanguage)} value={countriesCount.toLocaleString()} />
           <Metric label={t("layerMetricCityLabels", labelLanguage)} value={labelPlacesCount.toLocaleString()} />
         </dl>
-        <p className="mt-3 text-meta leading-5 text-slate-500">
+        <p className="mt-3 text-meta leading-5 text-cv-text3">
           {t("layerGeneratedAt", labelLanguage)}: {formatDateTime(generatedAt)}
         </p>
         {/* 제거됨 (P0-5): QA 체크리스트("점멸 체크 A/B")와 구현 사정("데모 탐지")은
@@ -631,7 +631,7 @@ export function LayerPanelHost({
             <LayerInfoHoverPanel
               content={layerInfoContent}
               lang={labelLanguage}
-              className="pointer-events-auto rounded-xl border border-sky-300/25 bg-[#0a1830]/94 px-3 py-2.5 text-xs shadow-xl backdrop-blur-md"
+              className="pointer-events-auto rounded-xl border border-cv-focus/25 bg-cv-layer/94 px-3 py-2.5 text-xs shadow-xl backdrop-blur-md"
             />
           </div>
         </>
