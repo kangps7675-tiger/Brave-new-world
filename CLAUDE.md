@@ -153,3 +153,7 @@
 - 데이터 생성은 `scripts/build-sky-data.py`(d3-celestial 0.7.35 `data/`가 입력). 라이선스 원문은 `public/licenses/d3-celestial-BSD-3-Clause.txt`, 출처는 `sourceCatalog.ts`의 `celestial-sky`.
 - 한계: 7등성 이하 별·성운·혜성·인공위성은 없다. 야경은 VIIRS 정적 합성이고, 구름은 1시간 합성에 3시간 지연이다. 이 둘은 실시간이 아니다.
 - 별 목록을 못 받으면 하늘 없이 둔다. 예전의 가짜 별(`starField.ts`)은 지웠다.
+
+## 약한 기기에서는 장식을 끈다 (2026-12-16)
+
+내장 그래픽 PC에서 메모리가 모자라 WebGL 컨텍스트가 죽고 화면이 하얘졌다. `deviceFitsExtras()`(`src/lib/cloudAutoPolicy.ts`, 구름과 같은 기준)가 false면 별·은하수·행성 캔버스와 야경 불빛 타일을 그리지 않고, 폴리마켓 목록은 대표 마켓 하나만 미리 받는다. 저장된 레이어 설정과 상관없이 적용한다. 밤 음영, 낮 햇빛, 해·달은 계산뿐이라 그대로 둔다.
