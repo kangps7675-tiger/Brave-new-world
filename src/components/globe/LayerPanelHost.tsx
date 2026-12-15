@@ -65,7 +65,6 @@ export type LayerPanelHostProps = {
   batchPending: boolean;
   isEconomyViewer: boolean;
   /** 역사 모드 — map 카테고리만 있으므로 그걸 자동 펼침 */
-  isHistoryViewer?: boolean;
   showUkraineControl: boolean;
   onPanelDraftPatch: (patch: Partial<LayerPrefs>) => void;
   showNeptun: boolean;
@@ -149,7 +148,6 @@ export function LayerPanelHost({
   layerPanelSessionKey,
   batchPending,
   isEconomyViewer,
-  isHistoryViewer = false,
   showUkraineControl,
   onPanelDraftPatch,
   showNeptun,
@@ -475,7 +473,7 @@ export function LayerPanelHost({
             </span>
           </a>
         </div>
-        {!isEconomyViewer && !isHistoryViewer ? (
+        {!isEconomyViewer ? (
           <a href="/missile-tracker" target="_blank" rel="noopener noreferrer"
             className="mt-3 block rounded-lg border border-cv-warn/30 bg-cv-layer/20 px-3 py-2 text-xs text-cv-warn hover:bg-cv-layer/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cv-warn/50">
             {labelLanguage === "en" ? "DPRK missile reports · Compare & replay ↗" : "북한 미사일 발표 비교 · 경로 재생 ↗"}
@@ -502,9 +500,9 @@ export function LayerPanelHost({
                     : null
               }
               autoExpandCategoryId={
-                isEconomyViewer ? "energy" : isHistoryViewer ? "map" : "conflict"
+                isEconomyViewer ? "energy" : "conflict"
               }
-              autoExpandWhen={isHistoryViewer || isEconomyViewer || showUkraineControl}
+              autoExpandWhen={isEconomyViewer || showUkraineControl}
               expandActiveCategories
               onPatch={onPanelDraftPatch}
               onLayerInfoHover={showLayerHoverInfo ? handleLayerInfoHover : undefined}

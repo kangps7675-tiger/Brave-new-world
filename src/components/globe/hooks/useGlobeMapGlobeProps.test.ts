@@ -121,12 +121,4 @@ describe("useGlobeMapGlobeProps 메모 — params가 같으면 같은 props 객�
     const params = { ...baseParams(), showLeftPanel: true } as UseGlobeMapGlobePropsParams;
     expect(selectGlobeMapProps(null, params).props.interactionPaused).toBe(true);
   });
-
-  it("역사 모드에서는 도시 라벨·열지도·점 데이터를 비운다(기존 규칙 유지)", () => {
-    const params = { ...baseParams(), historyTerritoryActive: true } as UseGlobeMapGlobePropsParams;
-    const props = selectGlobeMapProps(null, params).props;
-    expect(props.showCityLabels).toBe(false);
-    expect(props.heatmapsData).toEqual([]);
-    expect(props.pointsData).toEqual([]);
-  });
 });

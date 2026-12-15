@@ -88,7 +88,7 @@ export const SHARED_RESOURCE_LAYER_ON: Partial<LayerPrefs> = {
 };
 
 export function resourceHeroLayersForMode(mode: ViewerMode): Partial<LayerPrefs> {
-  if (mode === "live" || mode === "history") return {};
+  if (mode === "live") return {};
   return mode === "economy" ? ECONOMY_RESOURCE_HERO_ON : CONFLICT_RESOURCE_HERO_ON;
 }
 
@@ -243,56 +243,6 @@ export const ECONOMY_MILITARY_BLOCK: Partial<LayerPrefs> = {
   showReefWatch: false,
   showReconSatellites: false,
   showGpsInterference: false,
-};
-
-/**
- * 역사 모드 — 현대 MapLibre 오버레이 전부 OFF.
- * 영토 채움은 Cliopatria/Korea 히스토리 소스만 (크롬 prefs와 무관).
- */
-const HISTORY_FORCE_ON: Partial<LayerPrefs> = {};
-
-const HISTORY_FORCE_OFF: Partial<LayerPrefs> = {
-  ...CONFLICT_FORCE_OFF,
-  ...ECONOMY_MILITARY_BLOCK,
-  /** 지정학 첫 화면 폴리곤도 끄기 */
-  showUkraineControl: false,
-  showUkraineStrikesOnRussia: false,
-  showWarZones: false,
-  showAlliedBlocs: false,
-  showCstoBloc: false,
-  showIslandChains: false,
-  showEastAsiaAdiz: false,
-  showDiplomaticTension: false,
-  showLsibBoundary: false,
-  showLogisticsStress: false,
-  showConflictZones: false,
-  showUcdpEvents: false,
-  showTelegramOsint: false,
-  showNewfeedsIranAttacks: false,
-  showUkmtoIncidents: false,
-  showEscalationSignals: false,
-  showGdeltWar: false,
-  showGdeltDiplomatic: false,
-  showGdeltAlliance: false,
-  showGdeltProtests: false,
-  showGdeltOceanCompetition: false,
-  showUsCarriers: false,
-  showAis: false,
-  showAirTraffic: false,
-  showMilitaryActivity: false,
-  showWeeklyShipMoves: false,
-  showDisguisedVessels: false,
-  showFirmsFires: false,
-  showReefWatch: false,
-  showGeoEconBlocs: false,
-  showSesChip: false,
-  showSanctionsEvasionCorridors: false,
-  showSanctionsEntities: false,
-  showEuropeDroneIncidents: false,
-  showConflictEvents: false,
-  showNeptun: false,
-  showNeptunPreviousTrails: false,
-  showNuclearSites: false,
 };
 
 const ECONOMY_FORCE_OFF: Partial<LayerPrefs> = {
@@ -501,32 +451,6 @@ export const VIEWER_CHROME: Record<ViewerMode, ViewerChromePreset> = {
     ],
     layerPanelTitle: "레이어 · 전선",
   },
-  history: {
-    mode: "history",
-    packageId: "frontline-live",
-    layerCategoryIds: ["map"],
-    forceLayerOn: HISTORY_FORCE_ON,
-    forceLayerOff: HISTORY_FORCE_OFF,
-    fetchGdelt: false,
-    fetchTelegram: false,
-    bottomStack: "conflict",
-    newsTierLabels: {
-      1: { label: "기록", detail: "연표·에피소드" },
-      2: { label: "맥락", detail: "오늘과 잇는 링크" },
-      3: { label: "참고", detail: "심화·원천" },
-    },
-    navProfile: NAV_MENU_GROUPS,
-    searchPlaceholder: "연도 · 사건 · 분쟁 · 계보",
-    navHeaderLabel: "역사",
-    modePickerTitle: "역사",
-    modePickerTagline: "역사 영토 · 시대 스크럽",
-    modePickerBullets: [
-      "Cliopatria·한국사 GeoJSON 영토 채움만 표시",
-      "현대 국경·전쟁뉴스·항모·항적은 이 모드에서 끔",
-      "민족·문화권별 색으로 폴리티를 구분",
-    ],
-    layerPanelTitle: "레이어 · 역사",
-  },
   live: {
     mode: "live",
     packageId: "live-tracks",
@@ -620,7 +544,7 @@ export function applyViewerMode(
 ): ApplyViewerModeResult {
   const packages = packagesForViewerMode(mode);
   const effectiveTheater =
-    mode === "conflict" || mode === "history" ? theater : "auto";
+    mode === "conflict" ? theater : "auto";
   const effectiveHub = mode === "economy" ? economyHub : "auto";
   const mergedBase = applyViewPackages(packages, effectiveTheater, effectiveHub);
   const chromeLayers = mergeChromeLayers(mergedBase.layers, mode);
@@ -659,13 +583,12 @@ export function resolveViewerModeFromConfig(
   savedMode?: ViewerMode,
 ): ViewerMode {
   if (
-    savedMode === "history" ||
     savedMode === "conflict" ||
     savedMode === "economy" ||
     savedMode === "live"
   ) {
-    // 상단 토글: 지정학 · 지경학 (역사는 역사지도·영토분쟁, 옛 3D 라이브 저장값은 지정학으로)
-    if (savedMode === "history" || savedMode === "live") return "conflict";
+    // 상단 토글: 지정학 · 지경학 (옛 3D 라이브 저장값은 지정학으로)
+    if (savedMode === "live") return "conflict";
     return savedMode;
   }
   const ids = packages.filter((id) => id !== "custom");

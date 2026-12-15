@@ -218,8 +218,6 @@ import { LIVEUAMAP_CONTROL_REGION_IDS } from "@/lib/liveuamap/types";
 import { filterObservePlaceLabels } from "@/lib/cesiumObservePlaceLod";
 import { type PipelineRevealSnap } from "@/lib/flashPipelineReveal";
 import {
-  INTEL_STACK_CLEARANCE_HISTORY,
-  INTEL_STACK_CLEARANCE_HISTORY_COMPACT,
 } from "@/lib/news/intelStackMode";
 
 import {
@@ -527,7 +525,6 @@ import {
 } from "@/components/globe/htmlOverlayPointerEvents";
 import { GlobeMapCanvas } from "@/components/globe/GlobeMapCanvas";
 import { useGlobeMapGlobeProps } from "@/components/globe/hooks/useGlobeMapGlobeProps";
-import { useHistoryPolityLayers } from "@/components/globe/hooks/useHistoryPolityLayers";
 import { DashboardTopChrome } from "@/components/globe/DashboardTopChrome";
 import { CaseEvidenceAttachBar } from "@/components/globe/CaseEvidenceAttachBar";
 import { FirmsFireDetailPanel } from "@/components/globe/FirmsFireDetailPanel";
@@ -746,16 +743,15 @@ export function GlobeDashboard({
     const saved = initialViewConfig?.packages.filter((id) => id !== "custom");
     return saved && saved.length > 0 ? saved : DEFAULT_PACKAGE_SELECTION;
   });
-  /** packages만으로는 conflict/history 구분이 안 되어 명시 상태 유지 */
+  /** packages만으로는 지정학/지경학 구분이 안 되어 명시 상태 유지 */
   const [viewerMode, setViewerMode] = useState<ViewerMode>(() => {
     const saved = loadViewConfig()?.viewerMode;
     if (
       saved === "conflict" ||
-      saved === "history" ||
       saved === "economy" ||
       saved === "live"
     ) {
-      if (saved === "history" || saved === "live") return coerceBootViewerMode("conflict");
+      if (saved === "live") return coerceBootViewerMode("conflict");
       return coerceBootViewerMode(saved);
     }
     const pkgs = initialViewConfig?.packages.filter((id) => id !== "custom");
@@ -773,9 +769,6 @@ export function GlobeDashboard({
   const isMaritimeView = isConflictViewer && viewPackages.includes("maritime");
   /** 랜딩 막이 덮고 있는 동안은 속보 팝업을 띄우지 않는다 */
   const landingCurtainActive = useLandingCurtainActive();
-  const isHistoryViewer = viewerMode === "history";
-  /** 역사 토글 연도 스크러버 — Balhae peak 데모 기본 850 (요동·연해주 중부) */
-  const [historyYear, setHistoryYear] = useState(850);
   /** peacesciencer 배경 — 지정학/지경학만 (역사·관측·항적 제외) */
   const peaceScienceFlashDomain =
     isEconomyViewer ? ("economy" as const) : isConflictViewer ? ("conflict" as const) : null;
@@ -793,16 +786,6 @@ export function GlobeDashboard({
   const isTabletUi = deviceProfile === "tablet";
   const isDesktopWideUi = deviceProfile === "desktop-wide";
 
-  /** 역사 모드 — 인텔 스택 언마운트 시 clearance를 연도 스크럽 높이로 맞춤 */
-  useEffect(() => {
-    if (!isHistoryViewer || intelSheetOpen) return;
-    document.documentElement.style.setProperty(
-      "--bottom-intel-stack-clearance",
-      isCompactUi
-        ? INTEL_STACK_CLEARANCE_HISTORY_COMPACT
-        : INTEL_STACK_CLEARANCE_HISTORY,
-    );
-  }, [isHistoryViewer, intelSheetOpen, isCompactUi]);
   const [compactChipId, setCompactChipId] = useState<CompactChipId>("frontline");
   const desktopSnapshotRef = useRef<{ layers: LayerPrefs; ultraLite: boolean } | null>(null);
   const compactWasActiveRef = useRef(false);
@@ -933,13 +916,6 @@ export function GlobeDashboard({
     if (viewerMode === "economy") setMacroBriefingDomain("econ");
     else if (viewerMode === "conflict" || viewerMode === "live") {
       setMacroBriefingDomain("geo");
-    }
-  }, [viewerMode]);
-
-  useEffect(() => {
-    if (viewerMode === "history") {
-      setMacroBriefingOpen(false);
-      setMacroBriefingFolded(false);
     }
   }, [viewerMode]);
 
@@ -1221,14 +1197,10 @@ export function GlobeDashboard({
     setWeeklyRecapCollapsed,
     weeklyRecapSettled,
     periodicBriefing,
-    setPeriodicBriefing,
-    setFoldedPeriodicBriefing,
-    setDailyLampSettled,
     wtiSnapshot,
     wtiFetchedAt,
     setViewAsOf,
     rankAvailableDates,
-    lampModeSwitchPendingRef,
     weeklyExpanded,
     issueUiPausedForLamp,
     todayUtc,
@@ -1240,7 +1212,6 @@ export function GlobeDashboard({
     calendarDayKey,
     lampContentSlot,
     viewerMode,
-    isHistoryViewer,
     labelLanguage: layerPrefs.labelLanguage,
     // 랜딩 막 아래에서 지구본이 먼저 떠도, 등불은 막이 다 걷힌 뒤에 점화한다
     globeReady: globeReady && !introCurtainActive,
@@ -1943,7 +1914,6 @@ export function GlobeDashboard({
     showModePicker,
     langChoiceDone,
     deepDiveSession,
-    isHistoryViewer,
     isEconomyViewer,
     theaterSitrepRegion,
     liveuaParchmentIndex,
@@ -3826,7 +3796,7 @@ export function GlobeDashboard({
     radiusDeg: pathRadiusDeg,
     viewerMode,
     showDisputeBoundaries: showAnyDisputeOverlay && globeReady,
-    showLsibBoundary: showLsibBoundary && globeReady && !isHistoryViewer,
+    showLsibBoundary: showLsibBoundary && globeReady,
     showShippingLanes,
     showSubmarineCables,
     showSubmarineTunnels,
@@ -3919,7 +3889,6 @@ export function GlobeDashboard({
     data,
     isEconomyViewer,
     isConflictViewer,
-    isHistoryViewer,
     globeReady,
     showWarZones,
     showDiplomaticTension,
@@ -4323,7 +4292,6 @@ export function GlobeDashboard({
     chokeGlowRings,
     selected,
     isCompactUi,
-    isHistoryViewer,
     isEconomyViewer,
     newsStreamPayload,
     newsInsightCallout,
@@ -4446,7 +4414,6 @@ export function GlobeDashboard({
   } = useSituationHtmlMarkers({
     isEconomyViewer,
     isMaritimeView,
-    isHistoryViewer,
     isCompactUi,
     labelLanguage,
     gdeltTensionTags,
@@ -5309,7 +5276,6 @@ export function GlobeDashboard({
     showLeftPanel,
     viewerMode,
     isEconomyViewer,
-    isHistoryViewer,
     layerPrefsLiveRef,
     showModePicker,
     entryGate,
@@ -5831,13 +5797,8 @@ export function GlobeDashboard({
     setUltraLite,
     applyLayerPrefs,
     patchLayerPrefsSoft,
-    setPeriodicBriefing,
-    setFoldedPeriodicBriefing,
-    setDailyLampSettled,
-    lampModeSwitchPendingRef,
     issueUiPausedForLamp,
     prepareLampForModeSwitch,
-    clearBreakingFlash,
     hasPendingScene,
     showUkraineControl,
     setRegionNavSelection,
@@ -6198,11 +6159,6 @@ export function GlobeDashboard({
       if (country) openSelection({ kind: "country", item: country });
     }
   }
-
-  const historyPolityLayers = useHistoryPolityLayers({
-    enabled: isHistoryViewer && !isPhoneUi,
-    year: historyYear,
-  });
 
   /** 사건 파일을 실제로 띄우는 상태 변경 — 비행이 끝난 뒤 이걸 부른다 */
   const revealDeskItem = useCallback((id: string) => {
@@ -6585,10 +6541,6 @@ export function GlobeDashboard({
     airRaidFocusBox,
     ukraineMacroGeoJson,
     ukraineMicroGeoJson,
-    historyCliopatriaGeoJson: historyPolityLayers.cliopatriaGeoJson,
-    historyKoreaGeoJson: historyPolityLayers.koreaGeoJson,
-    historyLabelGeoJson: historyPolityLayers.labelGeoJson,
-    historyTerritoryActive: isHistoryViewer && !isPhoneUi,
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
@@ -6762,7 +6714,6 @@ export function GlobeDashboard({
         showGscpi={showGscpiGauge}
         macroBriefingOpen={macroBriefingOpen}
         onToggleMacroBriefing={() => {
-          if (viewerMode === "history") return;
           if (macroBriefingOpen) {
             setMacroBriefingOpen(false);
             setMacroBriefingFolded(false);
@@ -7036,40 +6987,6 @@ export function GlobeDashboard({
             onOpenParchment={() => setShowDataSourceParchment(true)}
             onOpenTrust={() => setShowTrustPanel(true)}
           />
-        ) : null}
-
-        {isHistoryViewer && !isPhoneUi ? (
-          <div
-            className="pointer-events-auto absolute bottom-16 left-1/2 z-[100] flex w-[min(420px,92vw)] -translate-x-1/2 flex-col gap-1 rounded-md border border-stone-600/50 bg-stone-950/85 px-3 py-2 shadow-lg backdrop-blur-sm"
-            role="group"
-            aria-label="역사 연도"
-          >
-            <div className="flex items-baseline justify-between gap-2 text-meta text-stone-200">
-              <span className="font-medium tracking-wide">역사 영토</span>
-              <span className="tabular-nums text-amber-200/90">
-                {historyPolityLayers.snapYear < 0
-                  ? `BCE ${Math.abs(historyPolityLayers.snapYear)}`
-                  : `CE ${historyPolityLayers.snapYear}`}
-                {historyPolityLayers.loading ? " · …" : ""}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={historyPolityLayers.years[0] ?? -3000}
-              max={
-                historyPolityLayers.years[
-                  historyPolityLayers.years.length - 1
-                ] ?? 2024
-              }
-              step={1}
-              value={historyYear}
-              onChange={(e) => setHistoryYear(Number(e.target.value))}
-              className="w-full accent-amber-600"
-            />
-            <p className="text-micro leading-snug text-stone-400">
-              한국사 GeoJSON 조사안 우선 · 발해 전성기(≈850)는 요동·연해주 중부 해안(교과서형)
-            </p>
-          </div>
         ) : null}
 
         {/*
@@ -7576,7 +7493,6 @@ export function GlobeDashboard({
           /** 우크라 전선 포커스: 전체 스택 대신 📰 FAB만 — 데스크톱도 인텔 진입 유지 */
           const fabOnly = Boolean(isUkraineTheaterFocus);
           const stackVisible = !intelSheetOpen && !showLeftPanel && !selected;
-          if (isHistoryViewer) return null;
           return (
             <div
               className={stackVisible ? "contents" : "pointer-events-none invisible"}
@@ -7951,7 +7867,6 @@ export function GlobeDashboard({
           layerPanelSessionKey={layerPanelSessionRef.current}
           batchPending={batchPending}
           isEconomyViewer={isEconomyViewer}
-          isHistoryViewer={isHistoryViewer}
           showUkraineControl={showUkraineControl}
           onPanelDraftPatch={handlePanelDraftPatch}
           showNeptun={showNeptun}

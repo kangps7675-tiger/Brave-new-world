@@ -29,7 +29,6 @@ export type UseBreakingFlashControllerOptions = {
   showModePicker: boolean;
   langChoiceDone: boolean;
   deepDiveSession: DeepDiveSession | null;
-  isHistoryViewer: boolean;
   isEconomyViewer: boolean;
   theaterSitrepRegion: TheaterSitrepRegionId | null;
   liveuaParchmentIndex: number | null;
@@ -60,7 +59,6 @@ export function useBreakingFlashController({
   showModePicker,
   langChoiceDone,
   deepDiveSession,
-  isHistoryViewer,
   isEconomyViewer,
   theaterSitrepRegion,
   liveuaParchmentIndex,
@@ -100,10 +98,6 @@ export function useBreakingFlashController({
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceDone) return;
     if (deepDiveBlocksFlash(deepDiveSession)) {
-      if (breakingFlash) setBreakingFlash(null);
-      return;
-    }
-    if (isHistoryViewer) {
       if (breakingFlash) setBreakingFlash(null);
       return;
     }
@@ -177,7 +171,6 @@ export function useBreakingFlashController({
     exerciseBriefing,
     weeklyExpanded,
     breakingFlash,
-    isHistoryViewer,
     deepDiveSession,
     theaterSitrepRegion,
     liveuaParchmentIndex,

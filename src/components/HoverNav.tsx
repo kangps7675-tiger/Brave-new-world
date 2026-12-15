@@ -29,7 +29,6 @@ import {
 } from "@/lib/unifiedSearch";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { t } from "@/lib/uiStrings";
 import { getViewerChrome } from "@/lib/viewerChrome";
 import type { ViewerMode } from "@/lib/viewPackages";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
@@ -80,8 +79,6 @@ type HoverNavProps = {
    * @deprecated
    */
   hoverReveal?: boolean;
-  /** 역사지도 — Cliopatria 연도 영토 (영토분쟁과 별도 카테고리) */
-  onHistoryMapOpen?: () => void;
 };
 
 /**
@@ -117,7 +114,6 @@ export function HoverNav({
   askLayersLabel,
   labelLanguage = "ko",
   hoverReveal: _hoverReveal = false,
-  onHistoryMapOpen,
 }: HoverNavProps) {
   void _hoverReveal;
   const [navOpen, setNavOpen] = useState(false);
@@ -426,30 +422,7 @@ export function HoverNav({
                 </span>
               </button>
             ) : null}
-            {!isEconomy ? (
-              <>
-                {onHistoryMapOpen ? (
-                <button
-                  type="button"
-                  aria-label="역사지도 · 연도 영토"
-                  title="역사지도"
-                  aria-pressed={viewerMode === "history"}
-                  onClick={() => {
-                    onHistoryMapOpen?.();
-                  }}
-                  className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
-                    viewerMode === "history"
-                      ? "border-cv-warn/50 bg-cv-warn/20 text-cv-text"
-                      : "border-cv-warn/35 bg-cv-warn/10 text-cv-text hover:border-cv-warn/55 hover:bg-cv-warn/20"
-                  }`}
-                >
-                  <span className="hidden xs:inline sm:inline">
-                    {t("navPowderKeg", labelLanguage)}
-                  </span>
-                </button>
-                ) : null}
-              </>
-            ) : (
+            {!isEconomy ? null : (
               <button
                 type="button"
                 aria-expanded={navOpen}
