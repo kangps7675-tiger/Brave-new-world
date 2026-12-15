@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import { isClientApiStubMode } from "@/lib/apiStubMode";
+import { decideCivFleet } from "@/lib/civFleetKeep";
 import { dataPath } from "@/lib/dataProfile";
 import { getGlobeLod } from "@/lib/globeLod";
 import { filterCoreOperationalAircraft } from "@/lib/milAircraftRole";
@@ -103,6 +104,8 @@ export function useLiveVesselAirPolling({
 
   /** 군용기 원본(전체) — 필터를 꺼도 다시 받지 않고 바로 펼칠 수 있게 들고 있는다. */
   const milAllRef = useRef<MilitaryAircraft[]>([]);
+  /** 전 세계 민간 항적을 마지막으로 꽉 채워 받은 시각과 대수 — 얇은 응답이 덮지 않게 비교한다 */
+  const civFleetRef = useRef<{ at: number; count: number } | null>(null);
   const milCoreOnlyRef = useRef(showMilitaryAirCoreOnly);
   milCoreOnlyRef.current = showMilitaryAirCoreOnly;
 
@@ -308,6 +311,7 @@ export function useLiveVesselAirPolling({
       const payload = (await response.json()) as {
         aircraft?: MilitaryAircraft[];
         error?: string;
+        demo?: boolean;
       };
 
       if (!response.ok && !(payload.aircraft && payload.aircraft.length > 0)) {
@@ -317,7 +321,19 @@ export function useLiveVesselAirPolling({
       const next = (payload.aircraft || []).slice(0, max);
       recordLivePacket("adsb");
       if (!densify) {
-        setCivAircraft(next);
+        const prev = civFleetRef.current;
+        const now = Date.now();
+        const verdict = decideCivFleet({
+          prevCount: prev?.count ?? 0,
+          prevAt: prev?.at ?? null,
+          nextCount: next.length,
+          nextIsDemo: Boolean(payload.demo),
+          now,
+        });
+        if (verdict === "take") {
+          setCivAircraft(next);
+          civFleetRef.current = payload.demo ? null : { at: now, count: next.length };
+        }
       } else {
         // 근접 densify: 로컬 응답을 앞에 두어 slice가 새 기체를 자르지 않게 한다.
         setCivAircraft((prev) => {
@@ -468,6 +484,7 @@ export function useLiveVesselAirPolling({
 
   useEffect(() => {
     if (!showAirTraffic) {
+      civFleetRef.current = null;
       setCivAircraft([]);
       return;
     }
