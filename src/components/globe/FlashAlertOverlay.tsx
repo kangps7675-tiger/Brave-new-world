@@ -199,25 +199,24 @@ export function BreakingFlashBanner({
 
   const body = (
     <>
-      <span className="mt-0.5 block font-sans text-body font-bold leading-[1.3] text-[#FFF7ED]">
+      <span className="mt-0.5 block font-sans text-body font-bold leading-[1.3] text-cv-text">
         <span className="line-clamp-2">{alert.title}</span>
       </span>
       {reasonLine ? (
         <span className="mt-1 flex items-start gap-1" data-breaking-flash-reason>
           <span
             aria-hidden
-            className="mt-[1px] shrink-0 px-1 font-mono text-micro font-extrabold leading-[1.35]"
-            style={{ background: FLASH_EDGE_STRONG.breaking, color: "#1C0C06" }}
+            className="mt-[1px] shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold leading-[1.35] text-cv-text2"
           >
             {en ? "WHY" : "왜"}
           </span>
-          <span className="min-w-0 flex-1 font-sans text-micro font-bold leading-snug text-[#FDE7C4]">
+          <span className="min-w-0 flex-1 font-sans text-micro font-bold leading-snug text-cv-text2">
             {reasonLine}
           </span>
         </span>
       ) : null}
       {coords ? (
-        <span className="mt-1 block font-mono text-micro leading-none text-[#FCD9A8]">
+        <span className="mt-1 block font-mono text-micro leading-none text-cv-text3">
           <span aria-hidden>⌖ </span>
           {coords}
         </span>
@@ -229,17 +228,10 @@ export function BreakingFlashBanner({
     <div
       role="alert"
       data-breaking-flash-banner
-      className="breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border-[3px] px-3 py-2 shadow-2xl backdrop-blur-md"
-      style={{
-        borderColor: FLASH_EDGE_STRONG.breaking,
-        background: "rgba(26,10,4,0.95)",
-        boxShadow:
-          "0 0 0 1px rgba(245,158,11,0.85), 0 0 34px 8px rgba(239,68,68,0.55), 0 0 80px 18px rgba(245,158,11,0.32), 0 20px 44px rgba(0,0,0,0.65)",
-      }}
+      className="breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 border-cv-line border-l-cv-danger bg-cv-layer/95 px-3 py-2 shadow-2xl backdrop-blur-md"
     >
       <span
-        className="breaking-badge-flash flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-[#1C0C06]"
-        style={{ background: FLASH_EDGE_STRONG.breaking }}
+        className="flex shrink-0 items-center gap-1 self-start bg-cv-danger px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-cv-bg"
       >
         <span aria-hidden>⚡</span>
         {en ? "BREAKING" : "속보"}
@@ -253,7 +245,7 @@ export function BreakingFlashBanner({
           data-breaking-flash-open
         >
           {body}
-          <span className="mt-1.5 block font-mono text-micro font-bold leading-none text-[#FCD9A8]">
+          <span className="mt-1.5 block font-mono text-micro font-bold leading-none text-cv-focus">
             {en ? "Go to location →" : "위치로 가기 →"}
           </span>
         </button>
@@ -264,7 +256,7 @@ export function BreakingFlashBanner({
         type="button"
         onClick={onDismiss}
         aria-label={en ? "Close breaking banner" : "속보 배너 닫기"}
-        className="shrink-0 px-1.5 py-0.5 font-mono text-caption leading-none text-[#FCD9A8] hover:text-[#FFF7ED]"
+        className="shrink-0 px-1.5 py-0.5 font-mono text-caption leading-none text-cv-text3 hover:text-cv-text"
       >
         ✕
       </button>
