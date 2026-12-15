@@ -1,5 +1,6 @@
 import type { NewsFeedTopic, NewsTheater } from "@/lib/news/types";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
+import { isDomesticNonSecurityNoise } from "@/lib/news/domesticNonSecurityNoise";
 import {
   economyGenreContentMatches,
   isEconomySoftNoise,
@@ -2068,6 +2069,8 @@ export function isFeedItemRelevant(
   if (NOISE.test(title)) return false;
   // 종목 이름이 없고 `clash`만 있는 스포츠 기사는 NOISE로 안 걸린다 (2026-12-13 크리켓 사례)
   if (isSportsOrEntertainmentText(`${title} ${category || ""}`)) return false;
+  // 국내 정치·지역 사건은 전장 피드라도 받지 않는다 — 번역·사진 보강 비용도 아낀다 (2026-12-15)
+  if (isDomesticNonSecurityNoise(title, category)) return false;
   if (feed.topic === "economy") {
     return isEconomyFeedItemRelevant(title, category, feed);
   }
