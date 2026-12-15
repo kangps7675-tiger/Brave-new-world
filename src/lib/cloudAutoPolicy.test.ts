@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cloudsFitDevice, isWeakGpuRenderer } from "@/lib/cloudAutoPolicy";
 
 const strong = { cores: 12, memoryGb: 8, renderer: "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0)" };
@@ -39,5 +39,21 @@ describe("구름 자동 켜기", () => {
 
   it("그래픽 카드 이름을 못 읽으면 코어·메모리만으로 가른다", () => {
     expect(cloudsFitDevice({ cores: 8, memoryGb: 8, renderer: "" })).toBe(true);
+  });
+});
+
+describe("deviceFitsExtras", () => {
+  it("사양이 되면 true, 코어가 적으면 false이고 결과를 기억한다", async () => {
+    const mod = await import("./cloudAutoPolicy");
+    const stub = (cores: number) =>
+      vi.stubGlobal("navigator", { hardwareConcurrency: cores, deviceMemory: 8 });
+    mod.__resetDeviceFitCache();
+    stub(12);
+    expect(mod.deviceFitsExtras()).toBe(true);
+    stub(2);
+    expect(mod.deviceFitsExtras()).toBe(true);
+    mod.__resetDeviceFitCache();
+    expect(mod.deviceFitsExtras()).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

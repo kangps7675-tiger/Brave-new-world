@@ -8,6 +8,8 @@
  * 저장된 레이어 설정이 있는 재방문자에게는 쓰지 않는다. 그 값이 항상 우선이다.
  */
 
+import { detectGpuRenderer } from "@/lib/webglSupport";
+
 export type CloudDeviceEnv = {
   /** navigator.hardwareConcurrency */
   cores: number | null;
@@ -46,4 +48,24 @@ export function readCloudDeviceEnv(): CloudDeviceEnv | null {
     memoryGb: typeof mem === "number" && Number.isFinite(mem) ? mem : null,
     renderer: "",
   };
+}
+
+let cachedExtrasFit: boolean | null = null;
+
+/**
+ * 별·은하수·행성, 야경 불빛, 폴리마켓 미리받기처럼 없어도 되는 장식과 선로딩을 켜도 되는 기기인가.
+ * 구름과 같은 기준이다. 저장된 레이어 설정과 상관없이 매번 적용한다(2026-12-16, 내장 그래픽에서
+ * 메모리가 모자라 WebGL 컨텍스트가 죽었다). 서버 렌더에서는 true를 돌려준다.
+ */
+export function deviceFitsExtras(): boolean {
+  if (cachedExtrasFit != null) return cachedExtrasFit;
+  const env = readCloudDeviceEnv();
+  if (env == null) return true;
+  cachedExtrasFit = cloudsFitDevice({ ...env, renderer: detectGpuRenderer() });
+  return cachedExtrasFit;
+}
+
+/** 테스트 전용 */
+export function __resetDeviceFitCache() {
+  cachedExtrasFit = null;
 }

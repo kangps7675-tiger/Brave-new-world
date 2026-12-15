@@ -15,6 +15,7 @@ import { emitPinTickSound } from "@/components/SoundEffectsBridge";
 import type { PolymarketFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
+import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import { pickHeadlineMarket } from "@/lib/polymarket/markets";
 import type {
   PolymarketEvidencePayload,
@@ -246,7 +247,8 @@ export function PolymarketPanel({
   useEffect(() => {
     if (!payload || payload.markets.length === 0) return;
     const headline = pickHeadlineMarket(payload.markets);
-    const top = payload.markets.slice(0, 4);
+    // 약한 기기에서는 대표 마켓 하나만 미리 받는다(요청 20건이 한꺼번에 나가면 메모리가 모자란다)
+    const top = deviceFitsExtras() ? payload.markets.slice(0, 4) : [];
     const list = headline && !top.some((m) => m.id === headline.id) ? [headline, ...top] : top;
     for (const market of list) prefetch(market);
   }, [payload, prefetch]);

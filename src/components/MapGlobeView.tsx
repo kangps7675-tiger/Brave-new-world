@@ -42,6 +42,7 @@ import {
 import { isMapOverlayClick } from "@/lib/mapOverlayClick";
 import dynamic from "next/dynamic";
 import StarField from "@/components/globe/StarField";
+import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import CelestialOverlay from "@/components/globe/CelestialOverlay";
 import Map, {
   Layer,
@@ -264,7 +265,7 @@ function syncCloudCover(map: BasemapMapLike, on: boolean): void {
 function syncNightSide(map: BasemapMapLike, on: boolean, ultraLite: boolean): void {
   applyNightSide(map as unknown as NightLayerMap, {
     on,
-    lights: !ultraLite,
+    lights: !ultraLite && deviceFitsExtras(),
     sun: subsolarPoint(Date.now()),
   });
 }
@@ -559,6 +560,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showCloudsRef = useRef(showClouds);
   const [mapZoom, setMapZoom] = useState(2);
   const [mapLoaded, setMapLoaded] = useState(false);
+  // 서버 렌더와 맞추려고 처음엔 true로 두고, 마운트 뒤에 기기 사양으로 정한다
+  const [extrasFit, setExtrasFit] = useState(true);
+  useEffect(() => {
+    setExtrasFit(deviceFitsExtras());
+  }, []);
   const mapLoadedRef = useRef(false);
   mapLoadedRef.current = mapLoaded;
   /**
@@ -3340,7 +3346,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ) : contextLost ? (
         <WebglContextLostOverlay onRetry={handleContextRetry} />
       ) : null}
-      {basemapMode !== "terrain" && !ultraLite ? <StarField mapRef={mapRef} mapLoaded={mapLoaded} /> : null}
+      {basemapMode !== "terrain" && !ultraLite && extrasFit ? <StarField mapRef={mapRef} mapLoaded={mapLoaded} /> : null}
       <Map
         ref={mapRef}
         mapStyle={mapStyleUrl}
