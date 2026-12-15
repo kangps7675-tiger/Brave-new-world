@@ -39,6 +39,7 @@ import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { ThinkTankBriefStrip } from "@/components/globe/ThinkTankBriefStrip";
+import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
 import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
@@ -445,6 +446,8 @@ export function LiveFlashDesk({
   const [threadId, setThreadId] = useState<string | null>(null);
   // 신규 공식 문서: 목록에서 고르면 사건 파일 대신 문서(제목·요약·원문)를 보여 준다.
   const newDocs = useNewOfficialDocs();
+  // 싱크탱크·정보 브리핑 줄이 붙일 근거 — 공식 문서 모음은 훅 안의 15분 캐시를 같이 쓴다
+  const officialDocs = usePolledOfficialDocs();
   const [docId, setDocId] = useState<string | null>(null);
   useEffect(() => {
     setThreadId(null);
@@ -686,7 +689,13 @@ export function LiveFlashDesk({
 
         <div className="min-h-0 flex-1 overflow-y-auto" aria-label={en ? "Latest flashes" : "최신 속보 목록"}>
           {/* 싱크탱크·의회 청문·정보기관 발표 — 목록에 묻히지 않게 맨 위에 세운다 */}
-          <ThinkTankBriefStrip items={newsPool ?? []} en={en} />
+          <ThinkTankBriefStrip
+            items={newsPool ?? []}
+            docs={officialDocs}
+            signals={items}
+            en={en}
+            onOpenSignal={onSelect}
+          />
           {loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} /> : null}
           {groups.map((g) => (
             <div key={g.cat}>
