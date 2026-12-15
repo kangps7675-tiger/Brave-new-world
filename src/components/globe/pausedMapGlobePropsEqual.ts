@@ -19,6 +19,7 @@ export const PAUSED_MAP_GLOBE_IMMEDIATE_PROPS = [
   "showCityLabels",
   "showClouds",
   "showCelestial",
+  "showNightSide",
   "mapStyleUrl",
 ] as const;
 

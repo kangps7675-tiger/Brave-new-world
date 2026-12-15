@@ -290,6 +290,22 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
       "NOAA/NESDIS 위성 합성 — 미국 정부 공개 자료(퍼블릭 도메인). 상업 이용 가능, 출처 표기 요청.",
   },
   {
+    layerId: "night-side",
+    source: "NASA GIBS VIIRS Black Marble (2016 연간 합성) + 자체 태양 위치 계산",
+    url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+    cadence:
+      "태양 위치 0.5°마다(2분) 타일 주소 갈아끼움 · showNightSide ON일 때만 브라우저가 타일 직접 요청",
+    attribution: "NASA GIBS · VIIRS Black Marble",
+    notes:
+      "밤 반구는 태양 적위·그리니치 항성시로 직접 계산해 칠하고(외부 호출 0회), 도시 불빛은 Black Marble 타일을 받아 브라우저 안에서 다시 굽는다. 불빛 없는 육지·빙상은 타일마다 회색이 달라 픽셀별 주변 밝기를 빼서 지운다(src/lib/nightSideLayer.ts). 밤 음영은 지형·바다·도로 위, 국경선·지명·통제면 아래에 앉는다.",
+    status: "shipped",
+    ingest: "live-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "NASA GIBS VIIRS Black Marble — 미 정부 공개 자료(퍼블릭 도메인). 상업 이용 가능, 출처 표기 요청.",
+  },
+  {
     layerId: "tzeva-adom",
     source: "Pikud HaOref (unofficial JSON)",
     url: "/api/tzeva-adom",

@@ -102,4 +102,13 @@ describe("PausedMapGlobeView memo 판정", () => {
     const after = makeProps({ interactionPaused: true });
     expect(arePausedMapGlobePropsEqual(before, after)).toBe(false);
   });
+
+  it("밤 경계·야경 토글도 얼려 있는 동안 그대로 반영한다", () => {
+    const paused = makeProps({ interactionPaused: true });
+    const next = makeProps({
+      interactionPaused: true,
+      mapProps: { ...BASE_MAP_PROPS, showNightSide: false },
+    });
+    expect(arePausedMapGlobePropsEqual(paused, next)).toBe(false);
+  });
 });

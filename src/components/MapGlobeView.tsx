@@ -204,6 +204,12 @@ import {
   registerCloudTileProtocol,
   type CloudLayerMap,
 } from "@/lib/cloudCoverLayer";
+import {
+  applyNightSide,
+  registerNightTileProtocols,
+  type NightLayerMap,
+} from "@/lib/nightSideLayer";
+import { subsolarPoint } from "@/lib/solarTerminator";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 
 /** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
@@ -256,6 +262,19 @@ function syncCloudCover(map: BasemapMapLike, on: boolean): void {
   applyCloudCover(map as unknown as CloudLayerMap, {
     on,
     frameMs: cloudFrameMs(Date.now()),
+  });
+}
+
+/**
+ * 밤 경계·야경 — 켜져 있으면 지금 태양 위치로 음영·도시 불빛을 맞춘다.
+ * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
+ * 초경량 모드에서는 음영만 남기고 야경 타일(네트워크·재굽기)은 끈다.
+ */
+function syncNightSide(map: BasemapMapLike, on: boolean, ultraLite: boolean): void {
+  applyNightSide(map as unknown as NightLayerMap, {
+    on,
+    lights: !ultraLite,
+    sun: subsolarPoint(Date.now()),
   });
 }
 
@@ -342,6 +361,11 @@ export interface MapGlobeViewProps {
   showClouds?: boolean;
   /** 지구본 둘레의 해와 달(장식). 기본 켜짐 */
   showCelestial?: boolean;
+  /**
+   * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
+   * 초경량 모드에서는 음영만 그린다.
+   */
+  showNightSide?: boolean;
   /** Ultra-Lite: 3D 건물·야간불빛 OFF, 지형 exaggeration 하향 */
   ultraLite?: boolean;
   /** 화면 언어 — 지도 위 콜아웃 같은 DOM 텍스트 */
@@ -711,6 +735,47 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }, 15 * 60 * 1000);
     return () => window.clearInterval(id);
   }, [mapLoaded, showClouds]);
+
+  /** 밤 경계·야경 — setStyle·컨텍스트 복구 콜백이 마지막 값을 보도록 ref로도 보관 */
+  const showNightSideRef = useRef(Boolean(props.showNightSide));
+  const showNightSide = Boolean(props.showNightSide);
+  useEffect(() => {
+    showNightSideRef.current = showNightSide;
+  }, [showNightSide]);
+
+  /**
+   * 밤 경계·야경 체크박스 — 패널을 열어 둔 채 눌러도 그 자리에서 보여야 한다.
+   * 프로토콜 등록은 전역 한 번, 끄면 레이어·소스를 같이 지워 타일 요청도 멈춘다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    if (showNightSide) registerNightTileProtocols({ addProtocol });
+    syncNightSide(map as unknown as BasemapMapLike, showNightSide, ultraLite);
+    // React 레이어가 늦게 붙으면 국경선 앞자리가 밀린다 — 한 번 더 자리를 맞춘다
+    const settle = window.setTimeout(() => {
+      const settledMap = mapRef.current?.getMap();
+      if (settledMap) {
+        syncNightSide(settledMap as unknown as BasemapMapLike, showNightSide, ultraLite);
+      }
+    }, 900);
+    return () => window.clearTimeout(settle);
+  }, [mapLoaded, showNightSide, ultraLite]);
+
+  /**
+   * 태양은 1분에 0.25° 움직인다. 1분마다 확인하고, 주소에 박은 0.5° 단위가 바뀔 때만
+   * 타일을 갈아 끼운다. 카메라와 무관한 타이머라 드래그·줌 중 재렌더가 없다.
+   */
+  useEffect(() => {
+    if (!mapLoaded || !showNightSide) return;
+    const id = window.setInterval(() => {
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      syncNightSide(map as unknown as BasemapMapLike, true, ultraLiteRef.current);
+    }, 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [mapLoaded, showNightSide]);
 
   useEffect(() => {
     historyTerritoryActiveRef.current = historyTerritoryActive;
@@ -1908,6 +1973,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       });
       applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
       syncCloudCover(m, showCloudsRef.current);
+      syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
       map.triggerRepaint();
     };
 
@@ -2052,6 +2118,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       });
       applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
       syncCloudCover(m, showCloudsRef.current);
+      syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
     };
 
     const finishReady = () => {
@@ -2101,6 +2168,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
       applyHistoryTerritoryBasemapChrome(m, historyTerritoryActive);
       syncCloudCover(m, showCloudsRef.current);
+      syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
     };
 
     if (movingRef.current) {
