@@ -53,6 +53,28 @@ const RULES: readonly Rule[] = [
     to: "요르단",
   },
   {
+    // 구글 번역은 러시아식 표기를 쓴다. 한국 표기는 우크라이나어 발음을 따른다(국립국어원 2022).
+    source: /Київ|Киев|\bKyiv\b|\bKiev\b/i,
+    from: /키예프/g,
+    to: "키이우",
+  },
+  {
+    source: /Чернігів|Чернигов|\bChernihiv\b|\bChernigov\b/i,
+    from: /체르니히프|체르니고프/g,
+    to: "체르니히우",
+  },
+  {
+    source: /Харків|Харьков|\bKharkiv\b|\bKharkov\b/i,
+    from: /하르키프|하리코프|하르코프/g,
+    to: "하르키우",
+  },
+  {
+    // 반응성 = 제트. 「реактивний БпЛА」(제트 드론)를 화학 용어처럼 옮긴다.
+    source: /реактивн|\bjet[- ]powered\b/i,
+    from: /반응성/g,
+    to: "제트",
+  },
+  {
     // airstrike·missile strike = 공습. 노동자 파업(strike)과 구분한다.
     source: /\b(?:air\s?strikes?|missile\s+strikes?|drone\s+strikes?)\b/i,
     unless: /\b(?:workers?|union|labor|labour|wage)\b/i,
