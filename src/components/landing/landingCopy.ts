@@ -32,17 +32,17 @@ import { josa } from "@/lib/koreanJosa";
 
 /** 확인 상태 칩의 테두리·글자색 — 어두운 바탕에서 네 칸이 서로 구분되게 */
 export const VERDICT_CHIP: Record<FlashVerdictTone, string> = {
-  ok: "border-radar/45 text-radar",
-  warn: "border-warn/45 text-warn",
+  ok: "border-cv-ok/45 text-cv-ok",
+  warn: "border-cv-warn/45 text-cv-warn",
   solo: "border-[#8c7556]/70 text-[#cbb48f]",
-  muted: "border-line text-signal/40",
+  muted: "border-cv-hairline text-cv-text/40",
 };
 
 /** 사건 파일 안 주장 판정 칩 — `@/lib/caseFile/verdict`의 네 값을 그대로 쓴다 */
 export const CLAIM_CHIP = {
-  confirmed: "text-radar",
-  partial: "text-warn",
-  unconfirmed: "text-signal/35",
+  confirmed: "text-cv-ok",
+  partial: "text-cv-warn",
+  unconfirmed: "text-cv-text/35",
   refuted: "text-[#ff6b6f]",
 } as const;
 
