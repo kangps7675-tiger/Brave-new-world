@@ -102,3 +102,10 @@
 - 3단계(2026-11-12): 위성 전용 관측대 UI(하루 스크러버·해협 투어·리플레이·센서 칩·범례)와 녹화(`cesiumRecordClip`)를 지웠다.
 - 4단계(완료): 위성 뷰어 모드 자체를 걷어냈다. `ViewerMode`에서 `"satellite"`를 빼고(`"live"`는 lab용으로 남김), GlobeDashboard와 훅의 `isSatelliteViewer`·`viewerMode === "satellite"` 분기, 세슘 핸들(`satelliteHandle.ts`)·관측 체험/페이월(`observeAccess.ts`, `ObservePaywallOverlay`)·확인 배너(`FlyToConfirmBanner`)를 지웠다. 속보·워치보드의 「위치로 가기」(`switchToObserveAndFly`, 이름만 옛것)는 이제 모드 전환 없이 지도에서 바로 flyTo만 한다. 옛 `?mode=satellite` 링크와 저장된 위성 모드는 지정학으로 열린다. `next.config.mjs`의 `swcMinify: false`도 뺐다(Next 14 기본값 true로 복귀).
 - 4단계 뒤에 남은 것: `satellite-eye` 패키지 id(`viewPackages.ts`), 어디서도 안 쓰이는 `LiveuaFlashToast`·`LiveuaFlashParchment`·`IntelDeskTipCard`·`TheaterSitrepBook`·`LiveuaEventFocusCard` 컴포넌트와 그 상태(`theaterSitrepRegion` 등), 항상 닫히는 `incidentSpace` 사건 창, `docs/` 옛 문서의 위성 설명(문서 상단에 제거 표시를 달았다). 별도 PR로 지운다.
+
+## 색 토큰 (2026-12-15)
+
+어두운 면의 색은 IBM Carbon g100 값을 따른다. `globals.css`의 `--cv-*`가 원본이고 tailwind에서는 `bg-cv-layer`, `border-cv-line/40`, `text-cv-text-2`로 쓴다. 베이지 양피지는 사건 파일과 보고서에서만 `cv-paper`·`cv-ink` 계열로 쓰고, 어두운 면에 섞지 않는다.
+- 새 코드에서 hex나 `sky-200/15` 같은 임의 값으로 면 색을 정하지 않는다. 기존 화면은 한 면씩 PR 하나로 옮긴다.
+- 옮긴 면: 상단 띠(`HoverNav`), 왼쪽 도구줄, 레이어 칩, 수신 띠. 나머지는 아직 옛 값이다.
+- 글꼴(IBM Plex)은 이 PR에 없다. 별도 PR로 정한다.

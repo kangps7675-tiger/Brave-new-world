@@ -229,17 +229,17 @@ export function HoverNav({
       : "border-slate-400/25"
     : isEconomy
       ? "border-emerald-200/10"
-      : "border-sky-200/10";
+      : "border-cv-line/30";
   const bgTone = light
     ? "bg-white"
     : isEconomy
       ? "bg-[#0a1f18]/45"
-      : "bg-[#162a48]/45";
+      : "bg-cv-layer/55";
   const menuBg = light
     ? "bg-white"
     : isEconomy
       ? "bg-[#0a1f18]/75"
-      : "bg-[#162a48]/75";
+      : "bg-cv-layer/85";
   const accentHover = light
     ? isEconomy
       ? "hover:bg-emerald-700/10"
