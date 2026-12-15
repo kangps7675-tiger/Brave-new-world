@@ -9,10 +9,10 @@ import { SITUATION_BUCKETS, type SituationBucket } from "@/lib/intel/situationSu
 import { zc } from "@/lib/uiStack";
 
 const BUCKET_LABEL: Record<SituationBucket, { ko: string; en: string; short: { ko: string; en: string } }> = {
-  diplomatic: { ko: "외교·수사", en: "Diplomatic", short: { ko: "외교", en: "Dipl." } },
+  diplomatic: { ko: "외교·수사", en: "Diplomatic", short: { ko: "외교", en: "Diplo" } },
   local: { ko: "국지 교전", en: "Local clashes", short: { ko: "교전", en: "Clash" } },
   infrastructure: { ko: "인프라·항로", en: "Infrastructure", short: { ko: "인프라", en: "Infra" } },
-  nuclear: { ko: "핵·전략", en: "Nuclear", short: { ko: "핵", en: "Nucl." } },
+  nuclear: { ko: "핵·전략", en: "Nuclear", short: { ko: "핵", en: "Nuclear" } },
 };
 
 /**

@@ -29,8 +29,18 @@ export const NAME_LINE_COUNT = NAME_LINES.ko.length;
 
 /** 로딩 화면의 짧은 안내 — 언어는 랜딩에서 고른 값을 따른다 */
 const LOADING_STATUS = {
-  ko: { map: "지도를 그리고 있습니다…", wait: "잠시만 기다려 주세요", aria: (pct: number) => `로딩 중, ${pct}퍼센트` },
-  en: { map: "Drawing the map…", wait: "One moment, please", aria: (pct: number) => `Loading, ${pct} percent` },
+  ko: {
+    map: "지도를 그리고 있습니다…",
+    wait: "잠시만 기다려 주세요",
+    stages: ["지도 자료를 받고 있습니다…", "속보와 사건을 불러오고 있습니다…", "선박·항공기 위치를 붙이고 있습니다…"],
+    aria: (pct: number) => `로딩 중, ${pct}퍼센트`,
+  },
+  en: {
+    map: "Drawing the map…",
+    wait: "One moment, please",
+    stages: ["Fetching map data…", "Loading breaking news and incidents…", "Placing ships and aircraft…"],
+    aria: (pct: number) => `Loading, ${pct} percent`,
+  },
 } as const;
 
 const NAME_LINE_HOLD_MS = 3400;
@@ -616,7 +626,7 @@ export function GlobeLoadingScreen({
             textShadow: "0 1px 8px rgba(0,0,0,0.85)",
           }}
         >
-          {waitingForMap ? status.map : status.wait}
+          {waitingForMap ? status.map : (status.stages[clamped < 35 ? 0 : clamped < 75 ? 1 : 2] ?? status.wait)}
         </p>
       </div>
     </div>
