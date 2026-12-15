@@ -4,6 +4,8 @@ import type { MissileRangeFeatureCollection } from "@/lib/missileRange";
 import type { FlashNeonPoint } from "@/lib/flashNeon";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { createPingTracker, PING_BATCH_MAX, ringFrame, type PingPoint } from "@/lib/newItemPing";
+import { getFlashAlertState, subscribeFlashAlert } from "@/lib/flashAlert";
+import { shockwaveFrames, SHOCKWAVE_LIFE_MS } from "@/lib/shockwave";
 import {
   TARGET_PULSE_COLOR,
   targetPulseFeatures,
@@ -202,6 +204,9 @@ const PING_SOURCE = "new-item-ping-source";
 const PING_LAYER = "new-item-ping";
 /** 새 위성 열점 고리 — FIRMS 불꽃과 같은 호박색 */
 const PING_HEAT_COLOR = "rgba(255, 154, 60, 0.95)";
+/** 새 속보 이중 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
+const SHOCKWAVE_SOURCE = "flash-shockwave-source";
+const SHOCKWAVE_LAYER = "flash-shockwave";
 /** 착지 지점 타겟 펄스 — 「먼저 날아간 뒤 창이 열리는」 시퀀스가 부른다 */
 const TARGET_PULSE_SOURCE = "fly-target-pulse-source";
 const TARGET_PULSE_LAYER = "fly-target-pulse";
@@ -1718,6 +1723,86 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           ];
         });
         (map.getSource(PING_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(features.length > 0 ? { type: "FeatureCollection", features } : empty);
+        drawn = features.length > 0;
+      } catch {
+        /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
+      }
+    }, 66);
+    return () => window.clearInterval(id);
+  }, [mapLoaded]);
+
+  /**
+   * 새 속보 이중 고리 — 새 속보가 닿은 자리에서 안쪽 고리가 빠르게, 바깥 고리가 반 박자 늦게 퍼진다
+   * (프레임 계산은 lib/shockwave). 지도에 이미 찍힌 점 곁의 작은 고리(newItemPing)와 달리,
+   * 지도를 다른 곳에 두고 보고 있어도 눈에 걸린다.
+   *
+   * 부르는 쪽은 lib/flashAlert의 배너다 — 도착 감시(arrivalWatch)가 "이미 있던 것"을 거른 뒤에만
+   * 배너를 세우므로, 첫 화면·화면을 옮긴 뒤 통째로 새로 받은 목록에서는 울리지 않는다.
+   */
+  const shockwavesRef = useRef<{ lat: number; lng: number; start: number }[]>([]);
+  const lastShockwaveIdRef = useRef<string | null>(null);
+  useEffect(
+    () =>
+      subscribeFlashAlert(() => {
+        const banner = getFlashAlertState().banner;
+        if (!banner || banner.kind !== "breaking") return;
+        if (banner.id === lastShockwaveIdRef.current) return;
+        if (banner.lat == null || banner.lng == null) return;
+        lastShockwaveIdRef.current = banner.id;
+        const waves = shockwavesRef.current;
+        // start -1 = 아직 지도에 못 그렸다. 첫 프레임에서 기준 시각을 잡는다
+        waves.push({ lat: banner.lat, lng: banner.lng, start: -1 });
+        if (waves.length > 3) waves.shift();
+      }),
+    [],
+  );
+  useEffect(() => {
+    // 모션 줄이기면 고리를 아예 그리지 않는다 — 지도가 어지러워지는 연출이다
+    if (!mapLoaded || prefersReducedMotion()) return;
+    let drawn = false;
+    const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
+    const id = window.setInterval(() => {
+      const waves = shockwavesRef.current;
+      if (waves.length === 0 && !drawn) return;
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const now = performance.now();
+      const features: GeoJSON.Feature[] = [];
+      for (const wave of waves) {
+        if (wave.start < 0) wave.start = now;
+        for (const ring of shockwaveFrames(now - wave.start)) {
+          features.push({
+            type: "Feature",
+            properties: { r: ring.r, o: ring.o, w: ring.w, color: ring.color },
+            geometry: { type: "Point", coordinates: [wave.lng, wave.lat] },
+          });
+        }
+      }
+      shockwavesRef.current = waves.filter(
+        (wave) => wave.start >= 0 && now - wave.start < SHOCKWAVE_LIFE_MS,
+      );
+      try {
+        if (!map.getSource(SHOCKWAVE_SOURCE)) {
+          map.addSource(SHOCKWAVE_SOURCE, { type: "geojson", data: empty });
+        }
+        if (!map.getLayer(SHOCKWAVE_LAYER)) {
+          map.addLayer({
+            id: SHOCKWAVE_LAYER,
+            type: "circle",
+            source: SHOCKWAVE_SOURCE,
+            paint: {
+              "circle-radius": ["get", "r"],
+              "circle-color": "rgba(0,0,0,0)",
+              "circle-stroke-width": ["get", "w"],
+              "circle-stroke-color": ["get", "color"],
+              "circle-stroke-opacity": ["get", "o"],
+              "circle-pitch-alignment": "viewport",
+            },
+          });
+        }
+        (map.getSource(SHOCKWAVE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+          features.length > 0 ? { type: "FeatureCollection", features } : empty,
+        );
         drawn = features.length > 0;
       } catch {
         /* 스타일이 바뀌는 중 — 다음 틱에 다시 */

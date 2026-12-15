@@ -40,6 +40,8 @@ import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { ThinkTankBriefStrip } from "@/components/globe/ThinkTankBriefStrip";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
+import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
+import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
@@ -86,8 +88,12 @@ const NEW_WINDOW_MS = 30 * 60_000;
 /** 수신함에 카드가 쌓일 때 위쪽 카드부터 차례로 내려앉는 간격 */
 const ARRIVE_STAGGER_MS = 70;
 const ARRIVE_STAGGER_MAX = 6;
-/** 새로 도착한 카드의 종이 배경이 물들었다가 마르는 시간 */
-const LANDED_HIGHLIGHT_MS = 2_500;
+/**
+ * 새 카드의 테두리가 타오르는 시간.
+ * 예전엔 2.5초 동안 종이색만 살짝 물들었다 — 목록을 훑는 눈에는 걸리지 않는 표시였다.
+ * 지금은 4초 동안 붉은 테두리와 호박빛 안쪽 빛이 함께 살아 있다.
+ */
+const LANDED_HIGHLIGHT_MS = 4_000;
 
 function ago(at: number, now: number, en: boolean): string {
   const m = Math.max(0, Math.round((now - at) / 60_000));
@@ -190,6 +196,7 @@ export function LiveFlashDesk({
   onOpenBriefingSignup,
   stackAboveDock = false,
   stackBox,
+  onFlyToCoords,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -326,7 +333,9 @@ export function LiveFlashDesk({
   const leadersById = useMemo(() => {
     const out = new Map<string, ReturnType<typeof leadersInNewsText>>();
     for (const it of sorted) {
-      const hits = leadersInNewsText(`${it.title} ${it.sourceLabel ?? ""}`);
+      const text = `${it.title} ${it.sourceLabel ?? ""}`;
+      // 성만 같은 다른 사람이 함께 걸리면 이름이 온전한 쪽만 남긴다("빈 자이드" 같은 경우)
+      const hits = preciseHits(text, leadersInNewsText(text));
       if (hits.length > 0) out.set(it.id, hits);
     }
     return out;
@@ -352,7 +361,7 @@ export function LiveFlashDesk({
   const [arriveDelay, setArriveDelay] = useState<ReadonlyMap<string, number>>(() => new Map());
   const knownIdsRef = useRef<Set<string> | null>(null);
   /**
-   * 처음 목록을 받은 뒤에 새로 들어온 카드 — 2.5초 동안 종이에 잉크가 번지듯 배경을 한 번 물들인다.
+   * 처음 목록을 받은 뒤에 새로 들어온 카드 — 4초 동안 테두리가 타오르고 NEW 배지가 뜀쭐한다.
    * 첫 화면에서는 울리지 않는다(이미 받은 목록이니 "도착"이 아니다).
    */
   const [landedIds, setLandedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -466,6 +475,30 @@ export function LiveFlashDesk({
     ],
     lang,
   );
+
+  /**
+   * 「핵심 인물」 줄 — 지금 받아 둔 속보 제목에서 현직 인물의 이름이 잡힌 사람.
+   * 조직도(`/leadership`)에 들어가야 보이던 사람을 첫 화면 위로 올린다.
+   * 전임자·퇴임자는 `LEADERS`에 없으므로 이름이 나와도 여기 서지 않는다.
+   */
+  const keyVoices = useMemo(() => {
+    const rows = keyVoicesFrom(
+      sorted.map((it) => ({
+        id: it.id,
+        title: it.title,
+        titleEn: it.titleEn,
+        source: it.sourceLabel ?? null,
+        url: it.url ?? null,
+        at: it.at,
+        lat: it.lat,
+        lng: it.lng,
+        headlineKo: en ? null : tr(it.title),
+        headlineEn: it.titleEn ?? it.title,
+      })),
+      { lang: en ? "en" : "ko", now },
+    );
+    return { all: rows, strip: spreadVoices(rows, 2) };
+  }, [sorted, en, now, tr]);
 
   const newCount = useMemo(() => sorted.filter((i) => now - i.at <= NEW_WINDOW_MS).length, [sorted, now]);
 
@@ -592,6 +625,21 @@ export function LiveFlashDesk({
           </button>
         </header>
 
+        {/*
+          핵심 인물 — 오늘 이름이 오간 현직자를 목록보다 위에 세운다.
+          사건을 열기 전에 “누가 말했는지”가 먼저 눈에 들어와야 하는 자리다.
+        */}
+        <KeyVoiceStrip
+          voices={keyVoices.strip}
+          total={keyVoices.all.length}
+          en={en}
+          now={now}
+          onOpenEvent={(voice: KeyVoice) => {
+            if (voice.lat != null && voice.lng != null) onFlyToCoords?.(voice.lat, voice.lng);
+            onSelect(voice.itemId);
+          }}
+        />
+
         {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
         <p className="flex shrink-0 items-start gap-1.5 border-b px-3 py-1.5 text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
           <span aria-hidden className="mt-[4px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
@@ -670,7 +718,7 @@ export function LiveFlashDesk({
                   return (
                     <div
                       key={it.id}
-                      className={`border-b ${landedIds.has(it.id) ? "flash-card-landed" : ""}`}
+                      className={`border-b ${landedIds.has(it.id) ? "flash-card-hot" : ""}`}
                       style={{ borderColor: RULE_ROW }}
                     >
                       <div className="group flex items-stretch">
@@ -680,7 +728,7 @@ export function LiveFlashDesk({
                         aria-current={on}
                         data-flash-card
                         className={`flex min-w-0 flex-1 gap-2.5 py-3 pl-3.5 pr-1.5 text-left transition-colors ${
-                          delay != null ? "flash-card-arrive" : ""
+                          landedIds.has(it.id) ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
                         } ${on ? "bg-[#FBF6EA]" : "hover:bg-[#FBF6EA]"}`}
                         style={{
                           boxShadow: on ? `inset 2px 0 0 ${INK}` : fresh ? `inset 2px 0 0 ${ALERT_INK}` : undefined,
@@ -741,9 +789,20 @@ export function LiveFlashDesk({
                             </span>
                           ) : null}
                           {fresh ? (
-                            <span className="shrink-0 font-mono text-micro font-bold" style={{ color: ALERT_INK }}>
-                              NEW
-                            </span>
+                            landedIds.has(it.id) ? (
+                              <span
+                                className="shrink-0 border-2 px-1 font-mono text-caption font-extrabold leading-[1.15] motion-safe:animate-pulse"
+                                style={{ borderColor: "#B8443A", color: "#FFF6F2", background: "#B8443A" }}
+                                data-flash-new-badge
+                              >
+                                <span aria-hidden>⚡ </span>
+                                NEW
+                              </span>
+                            ) : (
+                              <span className="shrink-0 font-mono text-micro font-bold" style={{ color: ALERT_INK }}>
+                                NEW
+                              </span>
+                            )
                           ) : null}
                           {flip ? (
                             <span
@@ -839,7 +898,7 @@ export function LiveFlashDesk({
                       {leaderHits.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
                           <span className="font-mono text-micro leading-none" style={{ color: FAINT }}>
-                            {en ? "NAMED" : "인물"}
+                            {en ? "KEY FIGURE" : "핵심 인물"}
                           </span>
                           {leaderHits.map((hit) => (
                             <Link

@@ -11,6 +11,7 @@ import {
   resetArrivalWatch,
   type ArrivalItem,
 } from "./arrivalWatch";
+import { getFlashAlertState, resetFlashAlert } from "./flashAlert";
 
 const item = (id: string, title = `사건 ${id}`): ArrivalItem => ({
   id,
@@ -195,5 +196,62 @@ describe("도착 한 줄 문구", () => {
     const text = arrivalNoticeText({ kind: "news", at: 0, items: [item("a", long)] }, "ko");
     expect(text).toBe(`새 속보 · ${long.slice(0, NEWS_TITLE_MAX - 1).trimEnd()}…`);
     expect(text.endsWith("…")).toBe(true);
+  });
+});
+
+describe("속보 도착 → 화면 번쩍임", () => {
+  const BASE = 1_000;
+  const afterSettle = BASE + ARRIVAL_SETTLE_MS;
+
+  beforeEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  afterEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  it("기준선을 세우는 첫 화면에서는 배너도 테두리도 없다 — 첫 화면은 도착이 아니다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts(100, 200, 30) }, BASE);
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(getFlashAlertState().edge).toBeNull();
+  });
+
+  it("새 속보가 오면 위쪽 배너가 제목·발행처·좌표를 들고 선다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "b",
+            title: "호르무즈 통항 중단",
+            lat: 26.5,
+            lng: 56.2,
+            source: "Reuters",
+            category: "strike" as const,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.kind).toBe("breaking");
+    expect(banner?.title).toBe("호르무즈 통항 중단");
+    expect(banner?.source).toBe("Reuters");
+    expect(banner?.category).toBe("strike");
+    expect(banner?.lat).toBe(26.5);
+    expect(getFlashAlertState().edge?.kind).toBe("breaking");
+  });
+
+  it("데이터 수만 늘었을 때는 화면이 번쩍이지 않는다 — 지도가 움직인 것은 소식이 아니다", () => {
+    noteArrivalSnapshot({ news: [], db: counts(100, 200, 30) }, BASE);
+    noteArrivalSnapshot({ news: [], db: counts(120, 200, 30) }, afterSettle);
+    expect(getArrivalWatchState().notice?.kind).toBe("db");
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(getFlashAlertState().edge).toBeNull();
   });
 });

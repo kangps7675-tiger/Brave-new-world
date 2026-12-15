@@ -12,7 +12,8 @@
  *  - 그래도 소리는 arrivalSound가 한 번 더 조인다(8초). 화면과 소리가 따로 놀지 않게 둘 다 둔다.
  */
 
-import { playArrivalTick } from "@/lib/arrivalSound";
+import { playArrivalBreaking, playArrivalTick } from "@/lib/arrivalSound";
+import { pushFlashAlert, type FlashNewsCategory } from "@/lib/flashAlert";
 
 export type ArrivalItem = {
   id: string;
@@ -20,6 +21,10 @@ export type ArrivalItem = {
   /** 좌표가 없으면 null — 누를 곳이 없다 */
   lat: number | null;
   lng: number | null;
+  /** 발행처·채널 — 위쪽 배너에 «어디서»로 붙는다. 없으면 null */
+  source?: string | null;
+  /** 속보의 성격(타격·전선·폴리마켓 등) — 배너에 «왜 튀었나»로 붙는다. 모르면 null */
+  category?: FlashNewsCategory | null;
 };
 
 export type ArrivalDbCounts = { adsb: number; ais: number; firms: number };
@@ -149,7 +154,22 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
 
   if (arrivals.length > 0) {
     show({ kind: "news", at: now, items: arrivals });
-    playArrivalTick(now);
+    playArrivalBreaking(now);
+    // 화면 가장자리 번쩍 + 위쪽 배너 — 도착한 첫 건이 제목·발행처·좌표를 들고 간다
+    const first = arrivals[0];
+    if (first) {
+      pushFlashAlert(
+        {
+          kind: "breaking",
+          title: first.title,
+          source: first.source ?? null,
+          category: first.category ?? null,
+          lat: first.lat,
+          lng: first.lng,
+        },
+        now,
+      );
+    }
     return;
   }
 

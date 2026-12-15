@@ -1,0 +1,355 @@
+/**
+ * 국내 정치·지역 사건처럼 안보와 상관없는 기사 걸러 내기.
+ *
+ * 지구본과 속보는 「지금 세계 어디가 긴장하는가」를 보여 주는 자리다. 그런데 2026-12-15 실서버
+ * `?lang=en`의 `verified`에는 이스라엘·대만 매체의 지역 소식이 섞여 「확인된 속보」 자리에 앉아 있었다.
+ *
+ *   20  The wintry weather continues: local rain and thunderstorms on the way the forecast
+ *   33  Taichung mayor-elect unveils some of her new staff
+ *   44  The Knesset finally approved the repeal of the Ombudsman Law: 59 supported, 40 opposed
+ *   69  SNU State of Affairs Declaration Led by Alumni and Outsiders
+ *  113  Just Two Drinks Raise Gout Flare Risk 40%, Doctors Warn
+ *  120  53 people were rescued from the fire in the tower in Jerusalem, 23 were evacuated for medical treatment
+ *  145  Jerusalem man extradited from US over suspected sexual offenses after four-year legal battle
+ *  176  New Balance Unveils $800 Made in Japan 991v1 'Lost Proto' for 25th Anniversary
+ *  184  [North Korea Weather] Rain or snow in Pyongan, Yellow Sea, and Hamnam
+ *  204  A 28-year-old cyclist was killed in a self-inflicted accident in Haifa
+ *
+ * 이스라엘 매체 피드(Times of Israel·JPost·Walla)는 전장 피드가 `unfiltered`라 정치면·지역면 기사가
+ * 그대로 들어온다. 한국어 쪽은 더하다. 연합뉴스 북한·정치 피드 120건 중 스물몇 건이 대법원장 탄핵
+ * 소추와 대학가 시국선언이었고, `[북한날씨]`는 하루에도 여러 건이 올라온다. 그 기사가 목록 위쪽에
+ * 앉고 지구본에는 사건 핀이 됐다. 헌법재판소장 탄핵 시국선언, 성범죄자 송환, 빌딩 화재, 자전거 사고는
+ * 이 서비스가 답할 질문이 아니다.
+ *
+ * 판정은 두 단계다.
+ *  1. 작전·전략 표지가 하나라도 있으면 국내 소음이 아니다. 이 검사가 먼저다 — 소식을 놓치는 쪽이
+ *     소음 하나 남기는 쪽보다 비싸다.
+ *  2. 표지가 없을 때만 갈래를 본다. 갈래마다 「이 말이 있어야 그 갈래」인 신호를 좁게 잡았다.
+ *     `fire`·`accident`·`court`·`municipal`은 신호 자체가 좁아(건물·차량·송환·시장) 군사 낱말과
+ *     겹쳐도 보고, `weather`·`health`·`product`·`domestic-politics`는 군사 낱말이 함께 있으면 취소한다.
+ *
+ * 부르는 곳은 세 곳이다. `isFeedItemRelevant`는 이런 기사를 아예 받지 않고(번역·사진 보강 비용도
+ * 아낀다), `buildNewsStream`은 목록에서 빼며, `translateNews`는 이미 캐시에 들어간 사본에서도 덜어 낸다.
+ */
+import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
+
+export type DomesticNoiseKind =
+  | "weather"
+  | "health"
+  | "product"
+  | "fire"
+  | "accident"
+  | "court"
+  | "municipal"
+  | "sports-crowd"
+  | "domestic-politics";
+
+/**
+ * 작전·전략 표지 — 이것이 하나라도 있으면 어떤 갈래로도 국내 소음이라 하지 않는다.
+ *
+ * 무력 사용, 병력·편성, 해군·해협, 핵, 제재·수출통제, 동맹·억지, 정상회담·외교, 사이버·테러,
+ * 민간인 피해, 그리고 국가 기반시설을 한 묶음으로 둔다.
+ */
+const HARD_SECURITY_RE = new RegExp(
+  [
+    // 무력 사용
+    "airstrikes?|air[\\s-]?strikes?|air raids?|air campaign|airspace",
+    "missiles?|ballistic|warheads?|nuclear|atomic|\\bicbm\\b|\\bslbm\\b|hypersonic|rocket (?:fire|attack|launch)",
+    "shelling|artillery|mortar|bombardment|bombings?|bombed|car ?bomb|suicide (?:bomb|attack)",
+    "\\bstrikes?\\b|\\bstruck\\b|\\bstrike\\b|repelled|retaliat\\w*",
+    "drones?|\\buavs?\\b|loitering munition",
+    "invasion|invaded|offensive|frontline|front[\\s-]?line|ceasefire|cease[\\s-]?fire|truce|armistice",
+    "under fire|enemy fire|hostile fire|exchange of fire|open fire|live[\\s-]?fire|artillery fire|rocket fire|took fire",
+    "enemy|hostile|combat|battlefield|battles? rage|fierce battle",
+    // 병력·편성·해군
+    "troops?|soldiers?|deploy\\w*|(?<!fire )\\bbrigades?\\b|battalions?|regiment|garrison|barracks|arms depot|ammunition",
+    "warships?|destroyer|frigate|corvette|submarines?|carrier strike group|aircraft carrier|naval|navy|\\bfleet\\b",
+    "fighter jets?|warplanes?|air force|interceptor|air defen[cs]e|patriot|thaad|s-400|iron dome",
+    "weapons?|arms deal|arms sale|munitions|military aid|military (?:drill|exercise|maneuver)",
+    // 핵·제재·해협·동맹
+    "sanctions?|sanctioned|embargo|export controls?|blacklist|tariffs?",
+    "blockade|hormuz|bab[\\s-]?el[\\s-]?mandeb|suez|malacca|taiwan strait|chokepoint|shipping lane|freedom of navigation",
+    "maritime|sea lane",
+    "alliance|\\bnato\\b|\\busfk\\b|\\bopcon\\b|deterrence|security cooperation|defen[cs]e cooperation|defen[cs]e (?:pact|deal|budget|policy)",
+    // 외교
+    "summits?|treaty|foreign ministers?|foreign ministry|embassy|ambassador|diplomat\\w*|state visit|bilateral talks?",
+    "peace (?:deal|talks|plan|process|summit)|negotiat\\w*|mediation|mediators?",
+    "\\bg7\\b|\\bg20\\b|\\bbrics\\b|\\bunsc\\b|security council|united nations|general assembly",
+    // 비국가 무장·테러·사이버
+    "terror\\w*|al[\\s-]?qaeda|\\bisis\\b|islamic state|hezbollah|hamas|houthis?|taliban|\\birgc\\b|\\bidf\\b|\\bpla\\b",
+    "insurgen\\w*|militias?|rebels?|paramilitary|coup\\b|martial law|hostages?|refugees?|casualt\\w*",
+    "cyber[\\s-]?attacks?|cyber[\\s-]?war\\w*|ransomware|hacking campaign|information warfare",
+    // 민간인 피해·국가 기반시설
+    "massacre|killings|civilian|war crimes?|international criminal court|\\bicc\\b|arrest warrant for",
+    "gaza|west bank|settlers?|occupation|occupied|extremists?",
+    "opposition leader|activist|dissident|journalist|human rights|political prisoner|protest\\w*",
+    "forced labor|forced labour|comfort women|wartime labor",
+    "refiner\\w*|pipeline|power plant|substation|power grid|nuclear plant|oil terminal",
+    // 한국어
+    "미사일|탄도|핵무기|핵실험|핵개발|핵잠|공습|폭격|포격|포성|무력도발|침공|휴전|정전협정",
+    "전선|병력|사단|여단|함정|해군|항모|전투기|방공|방위|사드|천궁|아이언돔|군사훈련|합동훈련",
+    "제재|수출통제|봉쇄|호르무즈|해협|항로|동맹|나토|주한미군|확장억제|억지력|억제력",
+    "정상회담|외교|대사관|영사관|조약|수교|국교|사이버|테러|반군|민병|쿠데타|인질|난민|사상자",
+    "민간인|전쟁범죄|국제형사재판소|기반시설|발전소|변전소|정유|송유관",
+    "한반도|대북|남북|비핵화|인권|결의안|시위|집회|활동가|헤즈볼라|하마스|후티|탈레반|알카에다",
+  ].join("|"),
+  "i",
+);
+
+/** 갈래가 약한 쪽의 취소 조건 — 군사 낱말이 함께 있으면 그 갈래로 보지 않는다 */
+const SOFT_SECURITY_RE =
+  /\b(?:military|army|navy|defen[cs]e|security|forces|combat|wars?|attack\w*|strikes?|struck|killed|dead|died|wound\w*|battles?|clash\w*|police|armed|border)\b|군|병력|국방|안보|공격|타격|전쟁|사망|부상|경찰|무기|국경/i;
+
+/** RSS 카테고리가 스스로 말하는 값 — 기사 칸 이름이 곧 표지다 */
+const CATEGORY_KINDS: Array<[RegExp, DomesticNoiseKind]> = [
+  [/^(?:weather|forecast|기상|날씨)$/i, "weather"],
+  [/^(?:health|wellness|fitness|nutrition|건강)$/i, "health"],
+  [
+    /^(?:lifestyle|food|travel|fashion|beauty|style|shopping|autos?|motoring|culture|art|music|books?|living|생활|문화)$/i,
+    "product",
+  ],
+];
+
+/** 날씨 — 대괄호 표지(`[북한날씨]`)이거나 예보꼴 문장 */
+const WEATHER_PREFIX_RE =
+  /^\s*[[(（［][^\])）］]{0,40}(?:북한\s?날씨|북날씨|날씨|기상|weather|forecast)[^\])）］]{0,24}[\])）］]/i;
+const WEATHER_WORD_RE =
+  /\b(?:weather|rain(?:s|fall)?|snow(?:fall|s)?|thunderstorms?|showers?|temperatures?|heat\s?wave|cold\s?wave|cold snap|typhoon|monsoon|hail|fog|frost|humidity|winds?|air quality)\b|날씨|기상|예보|기온|폭염|한파|장마|태풍|집중호우|강수|적설|황사|미세먼지|비\s?또는\s?눈|흐림|맑음|천둥번개|소나기/i;
+const WEATHER_SHAPE_RE =
+  /\b(?:continues?|on the way|outlook|advisory|warning|issued|in effect|expected|until|through|tonight|tomorrow|this week|highs?|lows?|forecast)\b|예보|전망|이어져|예상|당부/i;
+
+/** 건강·생활 — 질환 낱말에 권고·연구 꼴이 붙어야 한다 */
+const HEALTH_WORD_RE =
+  /\b(?:gout|obesity|diabetes|cholesterol|blood pressure|diet|calories?|vitamins?|supplements?|hangover|insomnia|sleep|influenza|covid|allerg\w*|asthma|hair loss|skin care|aging|longevity|mental health|stress|exercise|workout|yoga|nutrition|protein)\b|건강|다이어트|비만|혈압|당뇨|콜레스테롤|숙취|불면|영양제|질환|통증|암\s?예방|통풍|고지혈|뇌졸중|심장병|치매|우울증|간경화/i;
+const HEALTH_SHAPE_RE =
+  /\b(?:doctors? warn|doctors? say|study finds|studies show|researchers? (?:say|find)|raise[sd]?[^.]{0,30}risk|risk (?:of|by|up)|\d+\s*(?:%|percent)[^.]{0,20}(?:risk|higher|increase)|health (?:tip|benefit|risk)|tips)\b|권고|경고|연구|높여|위험|늘어/i;
+
+/** 제품 출시 — 동작(공개·출시)에 제품·전시회·기념판이 붙어야 한다 */
+const PRODUCT_VERB_RE =
+  /\b(?:unveils?|unveiled|debuts?|debuted|introduces?|launch(?:es|ed)?|rolls? out|releases?|showcases?)\b|출시|공개|론칭|선봬|내놔/i;
+const PRODUCT_NOUN_RE =
+  /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차|기념판|출시작/i;
+const PRODUCT_EVENT_RE =
+  /\b(?:bauma|auto ?show|motor show|autosalon|\bces\b|\bmwc\b|\bifa\b|expo|trade fair)\b|\b\d{1,3}(?:st|nd|rd|th)\s+anniversary\b|\banniversary edition\b|\blimited edition\b|모터쇼|박람회|바우마|오토살롱/i;
+
+/** 화재 — 불이 난 자리에 사람이 갇히거나 구조된 꼴 */
+const FIRE_WORD_RE = /\b(?:fire|blaze|inferno)\b|화재|불이\s?나|불이\s?났|불길|불에\s?타|불(?=[\s,.…·])|연기/i;
+const FIRE_PLACE_RE =
+  /\b(?:apartment|building|tower|high-?rise|house|home|residential|dormitor\w*|hotel|hospital|school|university|market|store|shop|warehouse|factory|restaurant|cafe|mall|church|mosque|temple)\b|아파트|빌라|빌딩|건물|주택|상가|공장|시장|호텔|병원|학교|창고|모텔|오피스텔|연립|고층|저층/i;
+const FIRE_RESCUE_RE =
+  /\b(?:rescued|trapped|evacuat\w*|injured|hospital|smoke|flames|burn\w*|death toll|killed)\b|구조|대피|진화|부상|사망|숨져|갇혀|갇힐|고립/i;
+
+/** 사고 — 차량·자전거에 피해자가 붙은 꼴 */
+const ACCIDENT_ACTOR_RE =
+  /\b(?:cyclist|motorcyclist|pedestrian|driver|car|truck|lorry|van|bus|scooter|e-?scooter|tractor|taxi)\b|자전거|오토바이|승용차|화물차|버스|택시|보행자|운전자/i;
+const ACCIDENT_EVENT_RE =
+  /\b(?:crash(?:ed|es)?|collision|accident|hit-and-run|ran over|derail(?:ed|ment)?|overturn\w*|plunged)\b|교통사고|추돌|충돌|접촉사고|역주행|음주운전|전복|급발진|사고로/i;
+const ACCIDENT_VICTIM_RE = /\b(?:killed|dead|dies|died|injured|wounded|hospital)\b|사망|숨져|부상|중상|경상/i;
+
+/** 재판·범죄 — 개인이 법정에 선 꼴. 국가 간 소송(강제징용 배상 등)은 여기서 걸러지지 않는다 */
+const COURT_PERSON_RE =
+  /\b(?:extradit\w*|indicted|arraign\w*|sentenced|sentencing|convicted|acquitted|plea deal|pleaded|pleads|manslaughter|sexual (?:offense|offence|assault|abuse)|rape|molest\w*|embezzle\w*|smuggl\w*|drug (?:bust|trafficking|ring)|money laundering|murder trial|deported|deportation)\b|송환|기소|선고|유죄|무죄|징역|실형|구속|성범죄|성폭행|마약|밀수|횡령|음주운전/;
+const COURT_ORGAN_RE = /\b(?:court|judge|trial|prosecutors?|police|magistrate)\b|법원|검찰|재판|경찰/;
+const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|혐의|용의자|피의자|피고인/;
+
+/** 경기장 소동 — 관중·응원석에 다툼이 붙은 꼴 (경기 기록은 `sportEntertainmentNoise`가 따로 본다) */
+const SPORTS_CROWD_RE =
+  /\b(?:fans?|supporters?|ultras|hooligans|spectators?|crowd)\b[^.]{0,40}\b(?:clash\w*|fight\w*|brawl\w*|riot\w*|violence|arrested|storm(?:ed)?)\b|\b(?:stadium|arena|terraces?)\b[^.]{0,40}\b(?:clash\w*|riot\w*|brawl|fans?)\b|관중|응원석|경기장[^.]{0,20}(?:충돌|난투|소동|난동)|(?:팬들|팬들이|서포터|응원단)[^.]{0,30}(?:충돌|난투|소동|난동|다툼)/i;
+
+/** 지방 정치 — 시장·의회·구청 */
+const MUNICIPAL_RE =
+  /\b(?:mayor(?:-elect)?|city council|town council|municipal|borough|district office|prefecture|provincial council|county council|city hall)\b|구청장|시장직|시장\s?당선|시청|도의원|도의회|시의원|시의회|구의원|구의회|군의회|기초단체장|지방의회|지방선거/i;
+const MUNICIPAL_ACTION_RE =
+  /\b(?:elect\w*|unveils?|appoints?|names?|sworn in|takes office|resign\w*|staff|budget|ordinance|zoning)\b|선출|임명|취임|퇴임|사퇴|인선|예산|조례|선거|개막|출마|후보/i;
+
+/** 국내 정치 — 탄핵·시국선언·국회 표결·여야 다툼 */
+const DOMESTIC_POLITICS_RES: RegExp[] = [
+  /\bimpeach(?:ment|ed|ing)?\b|탄핵/i,
+  /\bstate of affairs declaration\b|시국\s?선언/i,
+  /\b(?:students?|alumni|professors?|civic groups?)\b[^.]{0,40}\bdeclaration\b/i,
+  /\b(?:knesset|parliament|national assembly|diet|congress|senate|house of representatives|city council)\b[^.]{0,40}\b\d{1,3}\s*(?:-|–|to)\s*\d{1,3}\b/i,
+  /\b\d{1,3}\s+(?:supported|opposed|in favor|voted)\b[^.]{0,20}\b\d{1,3}\b/i,
+  /\d{1,3}\s*(?:명|인)?\s*(?:이|가|은|는)?\s*찬성[^.]{0,24}\d{1,3}\s*(?:명|인)?\s*(?:이|가|은|는)?\s*반대/,
+  /(?:크네세트|옴부즈만|의회|국회)[^.]{0,40}(?:승인|폐지|가결|부결|표결)/,
+  /\b(?:ombudsman|judicial reform|chief justice)\b/i,
+  /(?:국회|여야|원내대표|당대표|전당대회|공천|법사위|상임위|본회의)[^.]{0,30}(?:표결|통과|처리|의결|합의|충돌|파행)/,
+  /\b(?:ruling|opposition) party\b[^.]{0,40}\b(?:row|feud|split|revolt|resign\w*|quit|slam\w*|clash\w*)\b/i,
+  /\b(?:names?|appoints?|taps?|likely next)\b[^.]{0,40}\b(?:chief|director|spokesperson|spokesman|envoy|aide|secretary)\b[^.]{0,40}\b(?:gov'?t|government|coalition|party|ministry)\b/i,
+];
+
+function hasHardSecuritySignal(text: string): boolean {
+  return HARD_SECURITY_RE.test(text);
+}
+
+function hasSoftSecuritySignal(text: string): boolean {
+  return SOFT_SECURITY_RE.test(text);
+}
+
+function kindFromCategory(category: string | null | undefined): DomesticNoiseKind | null {
+  const value = (category ?? "").trim();
+  if (!value) return null;
+  for (const [re, kind] of CATEGORY_KINDS) if (re.test(value)) return kind;
+  return null;
+}
+
+/** 군사 낱말이 섞여도 갈래가 유지되는 신호 — 자체로 좁다 */
+function strongKind(text: string): DomesticNoiseKind | null {
+  if (FIRE_WORD_RE.test(text) && FIRE_PLACE_RE.test(text)) return "fire";
+  // 건물 이름 없이 사람이 갇히거나 다친 꼴 — `The fire in Jerusalem: a 70-year-old woman is in serious condition`
+  if (FIRE_WORD_RE.test(text) && FIRE_RESCUE_RE.test(text)) return "fire";
+  if (ACCIDENT_ACTOR_RE.test(text) && ACCIDENT_EVENT_RE.test(text) && ACCIDENT_VICTIM_RE.test(text)) {
+    return "accident";
+  }
+  if (COURT_PERSON_RE.test(text) && (COURT_ORGAN_RE.test(text) || COURT_ACCUSED_RE.test(text))) {
+    return "court";
+  }
+  if (MUNICIPAL_RE.test(text) && MUNICIPAL_ACTION_RE.test(text)) return "municipal";
+  if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
+  return null;
+}
+
+/** 군사 낱말이 없을 때만 보는 신호 */
+function weakKind(text: string): DomesticNoiseKind | null {
+  if (WEATHER_PREFIX_RE.test(text)) return "weather";
+  if (WEATHER_WORD_RE.test(text) && WEATHER_SHAPE_RE.test(text)) return "weather";
+  if (HEALTH_WORD_RE.test(text) && HEALTH_SHAPE_RE.test(text)) return "health";
+  if (PRODUCT_VERB_RE.test(text) && (PRODUCT_NOUN_RE.test(text) || PRODUCT_EVENT_RE.test(text))) {
+    return "product";
+  }
+  if (DOMESTIC_POLITICS_RES.some((re) => re.test(text))) return "domestic-politics";
+  return null;
+}
+
+/**
+ * 이 글이 안보와 상관없는 국내 정치·지역 소식인가. 어느 갈래인지까지 돌려주고, 아니면 null.
+ *
+ * 첫 검사는 작전·전략 표지다. 그것이 있으면 아래 갈래는 아예 보지 않는다.
+ */
+export function classifyDomesticNonSecurityNoise(
+  text: string | null | undefined,
+  category?: string | null,
+): DomesticNoiseKind | null {
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  if (hasHardSecuritySignal(t)) return null;
+
+  const fromCategory = kindFromCategory(category);
+  if (fromCategory) return fromCategory;
+
+  const strong = strongKind(t);
+  if (strong) return strong;
+  if (hasSoftSecuritySignal(t)) return null;
+  return weakKind(t);
+}
+
+/** 호출부가 읽기 쉽게 쓰는 이름 */
+export function isDomesticNonSecurityNoise(
+  text: string | null | undefined,
+  category?: string | null,
+): boolean {
+  return classifyDomesticNonSecurityNoise(text, category) !== null;
+}
+
+/** 제목 + 요약 — 화면에 싣는 두 칸을 함께 본다. 번역본(titleKo·bodyKo)도 같은 기준으로 읽는다 */
+export function newsNoiseBlob(item: {
+  title?: string | null;
+  titleKo?: string | null;
+  summary?: string | null;
+  bodyKo?: string | null;
+}): string {
+  return [item.title, item.titleKo, (item.summary ?? "").slice(0, 300), (item.bodyKo ?? "").slice(0, 300)]
+    .filter((part) => typeof part === "string" && part.trim())
+    .join(" ");
+}
+
+/**
+ * 목록에서 국내 소음을 덜어 낸다. 지우지 않고 빼는 자리는 부르는 쪽이 정한다.
+ * 캐시 사본에 이미 들어간 기사도 여기서 걸러지므로, 배포 직후 옛 사본이 남아 있어도 화면은 깨끗하다.
+ */
+export function dropDomesticNonSecurityNoise<
+  T extends {
+    title?: string | null;
+    titleKo?: string | null;
+    summary?: string | null;
+    bodyKo?: string | null;
+    category?: string | null;
+  },
+>(items: T[]): T[] {
+  const kept = items.filter((item) => !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category));
+  return kept.length === items.length ? items : kept;
+}
+
+/** 덜어 낸 기사만큼 통계를 되돌린다 — 목록 길이와 합계가 어긋나지 않게 */
+function statsAfterDrop(
+  stats: NewsStreamPayload["stats"],
+  dropped: NewsStreamItem[],
+): NewsStreamPayload["stats"] {
+  if (dropped.length === 0) return stats;
+  const theaters = { ...stats.theaters };
+  const genres = stats.genres ? { ...stats.genres } : undefined;
+  let tier1 = stats.tier1;
+  let tier2 = stats.tier2;
+  let tier3 = stats.tier3;
+  let economy = stats.economy ?? 0;
+  for (const item of dropped) {
+    if (item.trustTier === 1) tier1 -= 1;
+    else if (item.trustTier === 2) tier2 -= 1;
+    else tier3 -= 1;
+    if (item.feedTopic === "economy") economy -= 1;
+    if (theaters[item.theater] > 0) theaters[item.theater] -= 1;
+    if (genres) {
+      const genre = item.econGenre ?? (item.feedTopic === "economy" ? "markets" : null);
+      if (genre && genres[genre]) genres[genre] = Math.max(0, (genres[genre] ?? 0) - 1);
+    }
+  }
+  return {
+    ...stats,
+    total: Math.max(0, stats.total - dropped.length),
+    tier1: Math.max(0, tier1),
+    tier2: Math.max(0, tier2),
+    tier3: Math.max(0, tier3),
+    economy: Math.max(0, economy),
+    theaters,
+    genres,
+  };
+}
+
+/**
+ * 페이로드에서 국내 소음을 덜어 낸다 — 지구본 사건 핀은 `hero`·`verified`·`stateMedia`에서 만들어진다.
+ * 뺄 것이 없으면 받은 객체를 그대로 돌려준다(캐시 사본을 새 것으로 오인하지 않게).
+ */
+export function dropDomesticNoiseFromPayload(payload: NewsStreamPayload): NewsStreamPayload {
+  const isNoise = (item: NewsStreamItem) =>
+    isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category);
+
+  const verified = payload.verified.filter((item) => !isNoise(item));
+  const stateMedia = payload.stateMedia.filter((item) => !isNoise(item));
+  const flashHeroes = payload.flashHeroes?.filter((item) => !isNoise(item));
+  const heroBad = payload.hero ? isNoise(payload.hero) : false;
+  const hero = heroBad ? (flashHeroes?.[0] ?? null) : payload.hero;
+
+  const dropped = new Map<string, NewsStreamItem>();
+  const collect = (items: NewsStreamItem[]) => {
+    for (const item of items) if (isNoise(item)) dropped.set(item.id, item);
+  };
+  collect(payload.verified);
+  collect(payload.stateMedia);
+  collect(payload.flashHeroes ?? []);
+  if (payload.hero && heroBad) dropped.set(payload.hero.id, payload.hero);
+
+  const unchanged =
+    !heroBad &&
+    verified.length === payload.verified.length &&
+    stateMedia.length === payload.stateMedia.length &&
+    (flashHeroes?.length ?? 0) === (payload.flashHeroes?.length ?? 0);
+  if (unchanged) return payload;
+
+  return {
+    ...payload,
+    hero,
+    flashHeroes,
+    verified,
+    stateMedia,
+    stats: statsAfterDrop(payload.stats, [...dropped.values()]),
+  };
+}

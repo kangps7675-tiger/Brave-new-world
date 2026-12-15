@@ -1,0 +1,275 @@
+/**
+ * 화면 가장자리 번쩍 — 새 소식이 들어온 순간 화면 테두리가 몇 번 타올랐다 사라진다.
+ *
+ * 두 갈래만 울린다.
+ *  - 폴리마켓 급등·급락: 가장 세게. 초록(급등) · 붉은색(급락)이 세 번 팍팍 튄다. 테두리 안쪽에
+ *    스캔라인이 한 번 더 지나가 "화면이 반응했다"를 각인시킨다.
+ *  - 새 속보: 그보다 한 단계 낮게. 호박빛에서 붉은색으로 세 번. 위쪽 가운데에 배너도 함께 선다.
+ *
+ * 시끄러워지지 않게 지키는 것
+ *  - 첫 화면은 울리지 않는다. 부르는 쪽(도착 감시·급변 감시)이 "이미 있던 것"을 걸러서 부른다.
+ *  - 같은 종류가 연달아 오면 한 번만. 폴리마켓은 여러 마켓이 한꺼번에 움직여도 배치당 한 번이다.
+ *  - 폴리마켓이 속보를 이긴다. 둘이 겹치면 테두리는 폴리마켓 색으로 간다(속보 배너는 그대로 남는다).
+ *  - 번쩍임은 상태가 아니라 사건이다. 그래서 이 모듈은 "지금 무엇을 그릴까"만 들고 있고,
+ *    몇 번 튈지·얼마나 오래 남을지는 아래 상수가 정한다(그리는 일은 FlashAlertOverlay).
+ *
+ * 모션 줄이기(prefers-reduced-motion)는 부르는 쪽이 아니라 그리는 쪽이 판단한다.
+ * 여기서는 시간만 알려 준다 — 어차피 같은 시간 동안 정지한 테두리를 두르는 데 쓴다.
+ */
+
+export type FlashAlertKind = "surge" | "drop" | "breaking";
+
+/**
+ * 속보의 성격 — «왜 이게 맨 위로 튀었나»의 절반이다.
+ * 값은 수신함 분류(LiveFlashDesk의 DeskCategory)와 같다. 라이브러리라 컴포넌트 타입을
+ * 가져오지 않고 같은 유니온을 여기서 선언한다(부르는 쪽이 그대로 넘길 수 있게).
+ */
+export type FlashNewsCategory =
+  | "flash"
+  | "ship"
+  | "strike"
+  | "posture"
+  | "front"
+  | "exercise"
+  | "charge"
+  | "closure";
+
+/**
+ * 분류별 «무슨 속보인가» — 배지 옆 한 줄에 그대로 붙는다.
+ * «속보»만으로는 왜 떴는지가 아니라 왜 튀었는지가 남지 않는다. 타격은 타격이라고 적어야
+ * 읽는 사람이 위험도를 짐작할 수 있다.
+ */
+export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: string }> = {
+  flash: { ko: "속보", en: "Breaking news" },
+  strike: { ko: "타격 속보", en: "Strike report" },
+  ship: { ko: "선박 속보", en: "Vessel report" },
+  posture: { ko: "정세 변화", en: "Posture change" },
+  front: { ko: "전선 속보", en: "Front-line report" },
+  exercise: { ko: "훈련 공지", en: "Exercise notice" },
+  charge: { ko: "기소·처분", en: "Charges" },
+  closure: { ko: "폐쇄·항의", en: "Closure or protest" },
+};
+
+/**
+ * 테두리 한 번이 타오르는 시간.
+ *
+ * 세계보건기구(WHO)와 WCAG 2.3.1은 1초에 3회를 넘는 섬광을 금지한다(광과민 발작).
+ * 세 번에 1.2~1.4초면 초당 2.2~2.5회로, "빠르지만 몸에 해롭지 않은" 선 안쪽이다.
+ * 더 짧게 돌리면 화면이 아프고, 더 길게 두면 소식이 지나간 뒤에야 눈에 걸린다.
+ */
+export const FLASH_PULSE_MS: Record<FlashAlertKind, number> = {
+  surge: 400,
+  drop: 400,
+  breaking: 460,
+};
+
+/** 몇 번 튀는가 — 폴리마켓 셋, 속보 셋. 한 번은 지나가고 두 번은 모자란다 */
+export const FLASH_PULSES: Record<FlashAlertKind, number> = {
+  surge: 3,
+  drop: 3,
+  breaking: 3,
+};
+
+/**
+ * 세기 — 숫자가 클수록 화면을 오래 잡는다.
+ * 폴리마켓(2)이 속보(1)를 이긴다. 급등과 급락은 같은 세기라 서로를 밀어내지 않는다.
+ */
+export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
+  surge: 2,
+  drop: 2,
+  breaking: 1,
+};
+
+/** 테두리 색 — strong은 테두리 선, soft는 안쪽으로 번지는 빛 */
+export const FLASH_EDGE_STRONG: Record<FlashAlertKind, string> = {
+  surge: "#22C55E",
+  drop: "#F43F5E",
+  breaking: "#F59E0B",
+};
+
+export const FLASH_EDGE_SOFT: Record<FlashAlertKind, string> = {
+  surge: "#10B981",
+  drop: "#EF4444",
+  breaking: "#EF4444",
+};
+
+/**
+ * 스캔라인 색 — 테두리와 같은 빛을 아주 옅게 깐다.
+ * 불투명도는 낮게 둔다. 이 줄이 글자를 덮으면 아무리 짧아도 읽던 사람이 멈칫한다.
+ */
+export const FLASH_SCAN_COLOR: Record<FlashAlertKind, string> = {
+  surge: "rgba(34, 197, 94, 0.36)",
+  drop: "rgba(244, 63, 94, 0.36)",
+  breaking: "rgba(245, 158, 11, 0.34)",
+};
+
+/** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
+export const FLASH_SAME_KIND_GAP_MS = 1_400;
+
+/** 앞의 테두리가 이만큼 남아 있으면 낮은 세기의 새 소식은 삼킨다 */
+export const FLASH_HOLD_MS = 1_400;
+
+/** 속보 배너가 스스로 내려가는 시간 */
+export const BREAKING_BANNER_MS = 6_000;
+
+/** 테두리 한 벌이 끝나는 시간 — 펄스 수 × 한 번의 길이 */
+export function flashTotalMs(kind: FlashAlertKind): number {
+  return FLASH_PULSE_MS[kind] * FLASH_PULSES[kind];
+}
+
+/** 펄스마다의 시작 지연 — 그리는 쪽이 이 간격으로 세 겹을 겹쳐 놓는다 */
+export function flashPulseDelays(kind: FlashAlertKind): number[] {
+  const step = FLASH_PULSE_MS[kind];
+  return Array.from({ length: FLASH_PULSES[kind] }, (_, i) => i * step);
+}
+
+export type FlashAlert = {
+  /** 같은 사건을 두 번 그리지 않기 위한 키 — 종류와 시각 */
+  id: string;
+  kind: FlashAlertKind;
+  /** 한 줄 제목 — 폴리마켓은 마켓 질문, 속보는 속보 제목 */
+  title: string;
+  /** 어디서 왔는지 — 속보 발행처. 없으면 null */
+  source: string | null;
+  /** 속보의 성격 — «왜 맨 위로 튀었나». 폴리마켓 테두리에는 쓰지 않는다 */
+  category: FlashNewsCategory | null;
+  /** 좌표 — 누르면 지구본이 그 자리로 간다. 없으면 null */
+  lat: number | null;
+  lng: number | null;
+  at: number;
+};
+
+export type FlashAlertInput = {
+  kind: FlashAlertKind;
+  title: string;
+  source?: string | null;
+  category?: FlashNewsCategory | null;
+  lat?: number | null;
+  lng?: number | null;
+  at?: number;
+};
+
+export type FlashAlertState = {
+  /** 화면 테두리 — 지금 타오르는 하나(끝나면 그리는 쪽이 스스로 지운다) */
+  edge: FlashAlert | null;
+  /** 위쪽 가운데 속보 배너 */
+  banner: FlashAlert | null;
+  /** 테두리가 바뀔 때마다 1씩 — 같은 종류가 연달아 와도 애니메이션이 처음부터 돈다 */
+  edgeSeq: number;
+  /** 배너가 바뀔 때마다 1씩 */
+  bannerSeq: number;
+};
+
+const EMPTY: FlashAlertState = { edge: null, banner: null, edgeSeq: 0, bannerSeq: 0 };
+
+let state: FlashAlertState = EMPTY;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  for (const listener of listeners) listener();
+}
+
+function coord(value: number | null | undefined): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return value;
+}
+
+function normalize(input: FlashAlertInput, now: number): FlashAlert {
+  const source = input.source?.trim() || null;
+  return {
+    id: `${input.kind}:${now}`,
+    kind: input.kind,
+    title: input.title.trim(),
+    source,
+    category: input.category ?? null,
+    lat: coord(input.lat),
+    lng: coord(input.lng),
+    at: now,
+  };
+}
+
+/**
+ * 새 테두리가 지금 것을 밀어낼 수 있는가 — 순수 판단.
+ *
+ *  - 아무것도 없으면 그린다.
+ *  - 같은 종류가 방금 울렸으면 삼킨다(여러 마켓이 한꺼번에 움직여도 한 번).
+ *  - 세기가 더 높으면 이긴다. 같거나 낮으면 앞의 것이 아직 화면에 있는 동안은 삼킨다.
+ */
+export function shouldFlashEdge(
+  next: FlashAlert,
+  current: FlashAlert | null,
+  now: number,
+): boolean {
+  if (!current) return true;
+  const age = now - current.at;
+  // 시계가 뒤로 갔다 — 앞의 것을 오래된 것으로 보지 않고 그대로 둔다
+  if (age < 0) return false;
+  if (next.kind === current.kind && age < FLASH_SAME_KIND_GAP_MS) return false;
+  if (FLASH_PRIORITY[next.kind] > FLASH_PRIORITY[current.kind]) return true;
+  return age >= FLASH_HOLD_MS;
+}
+
+/**
+ * 알림 하나를 세운다. 그리지 못했으면 null.
+ *
+ * 배너와 테두리는 따로 산다. 폴리마켓이 속보를 이겨도 속보 배너는 제 시간(6초)을 채운다 —
+ * 테두리는 "지금 봐야 한다"이고, 배너는 "무엇이 왔는지 읽어라"라서 서로 다른 일이다.
+ */
+export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now()): FlashAlert | null {
+  if (!input.title?.trim()) return null;
+  const alert = normalize(input, now);
+  let next = state;
+
+  if (alert.kind === "breaking") {
+    const current = state.banner;
+    const sameStory =
+      current != null &&
+      current.title === alert.title &&
+      now - current.at < FLASH_SAME_KIND_GAP_MS;
+    if (!sameStory) {
+      next = { ...next, banner: alert, bannerSeq: next.bannerSeq + 1 };
+    }
+  }
+
+  if (shouldFlashEdge(alert, state.edge, now)) {
+    next = { ...next, edge: alert, edgeSeq: next.edgeSeq + 1 };
+  }
+
+  if (next === state) return null;
+  state = next;
+  emit();
+  return alert;
+}
+
+/** 배너만 내린다 — 그 사이에 새 배너가 섰으면 건드리지 않는다 */
+export function dismissFlashBanner(id?: string): void {
+  if (!state.banner) return;
+  if (id != null && state.banner.id !== id) return;
+  state = { ...state, banner: null };
+  emit();
+}
+
+/** 테두리를 지운다 — 그리는 쪽이 펄스가 다 돈 뒤에 부른다 */
+export function clearFlashEdge(id?: string): void {
+  if (!state.edge) return;
+  if (id != null && state.edge.id !== id) return;
+  state = { ...state, edge: null };
+  emit();
+}
+
+export function getFlashAlertState(): FlashAlertState {
+  return state;
+}
+
+export function subscribeFlashAlert(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** 테스트 전용 */
+export function resetFlashAlert(): void {
+  state = EMPTY;
+  listeners.clear();
+}

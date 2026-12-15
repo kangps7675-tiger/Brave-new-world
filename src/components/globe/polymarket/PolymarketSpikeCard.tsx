@@ -1,9 +1,10 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { zc } from "@/lib/uiStack";
-import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
 
@@ -16,6 +17,10 @@ import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
  * 카드는 10초 뒤 스스로 사라진다. 마우스를 올리거나 포커스를 두면 그동안은 남는다.
  * 누르면 그 마켓의 그래프 창이 열린다.
  *
+ * 「번쩍」 — 급변은 숫자만 바뀌는 일이라 예전 카드는 눈에 잘 걸리지 않았다.
+ * 지금은 카드가 스프링처럼 튀어나오고, 테두리 밖으로 네온 빛이 숨을 쉰다. 맨 윗줄은
+ * ⚡ 급등 / ⚡ 급락 배지가 색으로 오르내린다. 모션 줄이기면 셋 다 멈추고 색만 남는다.
+ *
  * 질문 아래 한 줄은 «왜 움직였나»다. 카드가 뜬 뒤에 따로 읽어 오므로(usePolymarketSpikeTrigger)
  * 카드가 뜨는 속도는 그대로다. 읽는 동안에는 «원인 확인 중»이 남는다.
  *
@@ -24,8 +29,14 @@ import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
 
 function windowLabel(windowMs: number, en: boolean): string {
   const minutes = Math.max(1, Math.round(windowMs / 60_000));
-  return en ? `${minutes} min` : `${minutes}분`;
+  return en ? `in ${minutes} min` : `${minutes}분 만에`;
 }
+
+/** 방향별 네온 색 — 카드 테두리와 배지, 바깥 빛이 모두 이 둘을 쓴다 */
+export const SPIKE_NEON: Record<"spike" | "drop", { edge: string; soft: string }> = {
+  spike: { edge: "#22C55E", soft: "rgba(16,185,129,0.6)" },
+  drop: { edge: "#F43F5E", soft: "rgba(239,68,68,0.6)" },
+};
 
 export type PolymarketSpikeCardProps = {
   lang: LabelLanguage;
@@ -53,9 +64,10 @@ export function PolymarketSpikeCard({
 }: PolymarketSpikeCardProps) {
   const en = lang === "en";
   const up = alert.move.direction === "spike";
-  const accent = up ? PM_OK : PM_ALERT;
+  const neon = SPIKE_NEON[up ? "spike" : "drop"];
+  const accent = neon.edge;
   const deltaText = formatChangePoints(alert.move.delta);
-  const label = up ? (en ? "Spike" : "급등") : en ? "Drop" : "급락";
+  const label = up ? (en ? "SURGE" : "급등") : en ? "DROP" : "급락";
 
   return (
     <article
@@ -63,24 +75,36 @@ export function PolymarketSpikeCard({
       data-ui-dismiss
       data-polymarket-spike-card={alert.move.direction}
       aria-label={`${alert.market.question} ${label} ${deltaText}`}
-      className={`flash-card-arrive pointer-events-auto w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden border shadow-2xl backdrop-blur-md ${zc("panel")}`}
-      style={{ background: PM_PAPER, borderColor: accent, color: PM_INK }}
+      className={`spike-card-pop spike-card-glow pointer-events-auto w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden border-[3px] shadow-2xl backdrop-blur-md ${zc("panel")}`}
+      style={
+        {
+          "--spike-edge": neon.edge,
+          "--spike-soft": neon.soft,
+          background: PM_PAPER,
+          borderColor: accent,
+          color: PM_INK,
+        } as CSSProperties
+      }
       onMouseEnter={onHold}
       onMouseLeave={onRelease}
       onFocus={onHold}
       onBlur={onRelease}
     >
       <div className="flex items-center gap-1.5 border-b px-2.5 py-1 font-mono text-micro" style={{ borderColor: PM_RULE }}>
-        <span aria-hidden style={{ color: accent }}>
-          {up ? "▲" : "▼"}
-        </span>
-        <span className="font-semibold" style={{ color: accent }}>
+        {/* 배지 — 방향과 폭을 색 하나로 먼저 읽힌다 */}
+        <span
+          data-polymarket-spike-badge
+          className="spike-badge-flash inline-flex shrink-0 items-center gap-1 px-2 py-1 text-meta font-extrabold uppercase leading-none tracking-[0.1em]"
+          style={{ background: accent, color: up ? "#052e1b" : "#2b0710" }}
+        >
+          <span aria-hidden>{up ? "▲" : "▼"}</span>
+          <span aria-hidden>⚡</span>
           {label}
         </span>
-        <span className="tabular-nums" style={{ color: accent }}>
+        <span className="font-mono text-caption font-extrabold tabular-nums" style={{ color: accent }}>
           {deltaText}
         </span>
-        <span className="ml-auto tabular-nums" style={{ color: PM_FAINT }}>
+        <span className="ml-auto shrink-0 tabular-nums" style={{ color: PM_FAINT }}>
           {windowLabel(alert.move.windowMs, en)}
         </span>
         <button
@@ -98,13 +122,31 @@ export function PolymarketSpikeCard({
         <p className="line-clamp-2 text-meta leading-snug" style={{ color: PM_INK }}>
           {alert.market.question}
         </p>
-        <p
-          className="mt-0.5 truncate text-micro leading-snug"
-          style={{ color: trigger.kind === "whale" ? PM_BODY : PM_FAINT }}
-          data-polymarket-spike-trigger={trigger.kind}
+        {/*
+          «왜 튀었나» — 확률이 움직였다는 사실만으로는 그 폭의 뜻을 모른다.
+          보도가 있었는지, 큰손이 움직였는지, 확인했는데 아무것도 없었는지를 한 줄로 못 박는다.
+          확인 못 한 것은 «원인 미확인 (근거 응답 없음)»로 남긴다 — 지어내지 않는다.
+        */}
+        <div
+          className="mt-1.5 flex items-start gap-1.5 border-l-2 pl-1.5"
+          style={{ borderColor: accent }}
+          data-polymarket-spike-why
         >
-          {trigger.text}
-        </p>
+          <span
+            aria-hidden
+            className="mt-[1px] shrink-0 px-1 font-mono text-micro font-extrabold leading-[1.3]"
+            style={{ background: accent, color: up ? "#052e1b" : "#2b0710" }}
+          >
+            {en ? "WHY" : "왜"}
+          </span>
+          <span
+            className="min-w-0 flex-1 font-sans text-caption font-bold leading-snug"
+            style={{ color: trigger.kind === "unknown" || trigger.kind === "checking" ? PM_MUTED : PM_INK }}
+            data-polymarket-spike-trigger={trigger.kind}
+          >
+            {trigger.text}
+          </span>
+        </div>
         <div className="mt-1 flex items-baseline gap-2">
           <span className="font-mono text-xl font-semibold tabular-nums">{formatProbabilityPercent(alert.move.to)}</span>
           <span className="font-mono text-micro tabular-nums" style={{ color: PM_FAINT }}>
