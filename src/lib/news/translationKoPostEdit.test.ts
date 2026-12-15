@@ -47,6 +47,17 @@ describe("번역 후처리 — 흔한 오역", () => {
     expect(fixKoreanTranslation("Union workers strike at port", "항만에서 노동자 파업")).toBe("항만에서 노동자 파업");
   });
 
+  it("우크라이나 지명은 러시아식 표기를 우크라이나어 발음으로 되돌린다", () => {
+    expect(fixKoreanTranslation("🏍 Київщина: реактивний…", "🏍 키예프 지역: 반응성...")).toBe("🏍 키이우 지역: 제트...");
+    expect(fixKoreanTranslation("🏍 Чернігівщина:…", "🏍 체르니히프 지역:...")).toBe("🏍 체르니히우 지역:...");
+    expect(fixKoreanTranslation("Kharkiv shelled overnight", "하리코프 야간 포격")).toBe("하르키우 야간 포격");
+  });
+
+  it("영문 Kiev 표기도 고치고, 원문에 단서가 없는 낱말은 손대지 않는다", () => {
+    expect(fixKoreanTranslation("Kiev Pechersk Lavra tour", "키예프 동굴 수도원")).toBe("키이우 동굴 수도원");
+    expect(fixKoreanTranslation("Chemical reaction rate", "반응성 높은 물질")).toBe("반응성 높은 물질");
+  });
+
   it("원문에 단서가 없으면 번역문을 손대지 않는다", () => {
     expect(fixKoreanTranslation("Iranian female weightlifter sets three records", "이란 여자 역도 선수 3개 기록")).toBe(
       "이란 여자 역도 선수 3개 기록",
