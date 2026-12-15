@@ -20,6 +20,25 @@ let pendingToken: { key: string; promise: Promise<string | null> } | null = null
 /** 토큰 엔드포인트에 닿지 못한 시각(epoch ms) — 이 시각까지는 OAuth 를 건너뛴다 */
 let tokenUnreachableUntil = 0;
 
+/** 마지막 토큰 요청이 어떻게 끝났는지 — 데이터 요청이 죽었을 때 토큰 단계 탓인지 가르는 단서 */
+let lastTokenNote: string | null = null;
+
+/** 마지막 토큰 요청의 실패 이유. 성공했으면 null */
+export function lastOpenSkyTokenNote(): string | null {
+  return lastTokenNote;
+}
+
+/** 연결 오류에서 `ENOTFOUND`·`UND_ERR_CONNECT_TIMEOUT` 같은 원인 코드를 뽑는다 */
+export function describeFetchError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown";
+  const cause = (error as Error & { cause?: unknown }).cause;
+  const code =
+    cause && typeof cause === "object" && "code" in cause
+      ? String((cause as { code?: unknown }).code)
+      : null;
+  return code ? `${error.name}/${code}` : error.name;
+}
+
 /** Vercel/Next 처럼 환경변수에서 읽는 경우. 크론 워커는 값을 직접 넘긴다(바인딩). */
 export function openSkyCredentialsFromEnv(): OpenSkyCredentials | null {
   const clientId = process.env.OPENSKY_CLIENT_ID?.trim();
@@ -70,12 +89,17 @@ async function requestToken(
       });
     } catch (error) {
       tokenUnreachableUntil = Date.now() + TOKEN_NETWORK_COOLDOWN_MS;
+      lastTokenNote = `token ${describeFetchError(error)}`;
       throw error;
     }
-    if (!response.ok) throw new Error(`OpenSky OAuth HTTP ${response.status}`);
+    if (!response.ok) {
+      lastTokenNote = `token http ${response.status}`;
+      throw new Error(`OpenSky OAuth HTTP ${response.status}`);
+    }
     const payload = (await response.json()) as OpenSkyTokenResponse;
     if (!payload.access_token) throw new Error("OpenSky OAuth response missing access_token");
     const lifetimeMs = Math.max(60, payload.expires_in ?? 1_800) * 1_000;
+    lastTokenNote = null;
     cachedToken = {
       accessToken: payload.access_token,
       expiresAt: Date.now() + lifetimeMs - TOKEN_REFRESH_MARGIN_MS,
@@ -135,4 +159,5 @@ export function resetOpenSkyAuthForTests() {
   cachedToken = null;
   pendingToken = null;
   tokenUnreachableUntil = 0;
+  lastTokenNote = null;
 }
