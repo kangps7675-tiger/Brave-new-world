@@ -1,0 +1,273 @@
+"use client";
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { coordLabel } from "@/lib/dossier/build";
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import { zc } from "@/lib/uiStack";
+import {
+  BREAKING_BANNER_MS,
+  clearFlashEdge,
+  dismissFlashBanner,
+  FLASH_EDGE_SOFT,
+  FLASH_EDGE_STRONG,
+  FLASH_NEWS_REASON,
+  FLASH_PULSE_MS,
+  FLASH_SCAN_COLOR,
+  flashPulseDelays,
+  flashTotalMs,
+  getFlashAlertState,
+  subscribeFlashAlert,
+  type FlashAlert,
+} from "@/lib/flashAlert";
+
+/**
+ * 화면 가장자리 번쩍 + 위쪽 가운데 속보 배너.
+ *
+ * 지구본을 보고 있든 오른쪽 도크를 읽고 있든, 새 소식이 들어오면 화면 테두리가 먼저 반응한다.
+ * 지도가 아니라 화면에 걸린 층이라 어느 화면에서도 같은 자리에 선다. 본문에는 포털로 붙여,
+ * 좌우 독의 transform에 휘둘려 fixed가 어긋나는 일을 막는다.
+ *
+ * 두 가지를 그린다.
+ *  - 테두리: 종류마다 색이 다르고(급등 초록 · 급락 붉은색 · 속보 호박빛) 세 번/두 번 튄다.
+ *    한 겹이 아니라 여러 겹을 시간차로 겹쳐 그려서 "팍, 팍, 팍" 하고 끊어지게 만든다.
+ *  - 속보 배너: 제목·발행처·좌표를 6초 동안 들고 선다. 누르면 그 자리로 날아가고, 닫을 수 있다.
+ *
+ * 모션 줄이기(prefers-reduced-motion)면 번쩍이지 않는다. 같은 시간 동안 같은 색 테두리를
+ * 정지 상태로 두르고, 배너는 그대로 선다(읽을 것을 빼앗지 않는다).
+ *
+ * 테두리와 배너는 따로 산다. 폴리마켓 번쩍임이 속보보다 세도, 이미 선 속보 배너는 제 시간을 채운다.
+ */
+export function FlashAlertOverlay({
+  lang,
+  onFlyTo,
+}: {
+  lang: LabelLanguage;
+  /** 배너를 눌렀을 때 그 좌표로 — 없으면 배너는 닫기만 된다 */
+  onFlyTo?: (lat: number, lng: number) => void;
+}) {
+  const en = lang === "en";
+  const reducedMotion = useReducedMotion();
+  const state = useSyncExternalStore(subscribeFlashAlert, getFlashAlertState, getFlashAlertState);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // ── 테두리 ────────────────────────────────────────────────────────
+  const { edge, edgeSeq } = state;
+  /** 지금 그리는 테두리의 seq — 펄스가 다 돈 뒤 스스로 지운다 */
+  const [edgeOn, setEdgeOn] = useState(0);
+  useEffect(() => {
+    if (!edge) return undefined;
+    setEdgeOn(edgeSeq);
+    const total = flashTotalMs(edge.kind);
+    const timer = window.setTimeout(() => {
+      setEdgeOn((cur) => (cur === edgeSeq ? 0 : cur));
+      clearFlashEdge(edge.id);
+    }, total + 60);
+    return () => window.clearTimeout(timer);
+  }, [edge, edgeSeq]);
+  const showEdge = edge != null && edgeOn === edgeSeq;
+
+  // ── 배너 ──────────────────────────────────────────────────────────
+  const { banner, bannerSeq } = state;
+  const [bannerOn, setBannerOn] = useState(0);
+  useEffect(() => {
+    if (!banner) return undefined;
+    setBannerOn(bannerSeq);
+    const timer = window.setTimeout(() => {
+      setBannerOn((cur) => (cur === bannerSeq ? 0 : cur));
+      dismissFlashBanner(banner.id);
+    }, BREAKING_BANNER_MS);
+    return () => window.clearTimeout(timer);
+  }, [banner, bannerSeq]);
+  const showBanner = banner != null && bannerOn === bannerSeq;
+
+  const openBanner = useCallback(
+    (alert: FlashAlert) => {
+      if (alert.lat != null && alert.lng != null) onFlyTo?.(alert.lat, alert.lng);
+      dismissFlashBanner(alert.id);
+    },
+    [onFlyTo],
+  );
+
+  if (!mounted || typeof document === "undefined") return null;
+  if (!showEdge && !showBanner) return null;
+
+  return createPortal(
+    <>
+      {/*
+        테두리는 지도·독·창 위에, 그러나 게이트(800)·양피지(900) 아래에 둔다.
+        사건 파일을 읽는 사람의 종이 위로 붉은 빛이 번지면 읽던 줄을 놓친다.
+      */}
+      <div
+        className={`pointer-events-none fixed inset-0 ${zc("immersive")}`}
+        data-flash-alert={showEdge ? edge?.kind : undefined}
+      >
+        {showEdge && edge ? (
+          reducedMotion ? (
+            <span
+              aria-hidden
+              className="cv-flash-edge-hold absolute inset-0"
+              style={
+                {
+                  "--flash-strong": FLASH_EDGE_STRONG[edge.kind],
+                  "--flash-soft": FLASH_EDGE_SOFT[edge.kind],
+                } as CSSProperties
+              }
+            />
+          ) : (
+            <span aria-hidden className="absolute inset-0">
+              {/* 스캐늘인 — 테두리가 튀는 동안 화면을 한 번 훑는다. 테두리만으로는 지도가 밝은 화면에서 묻힌다 */}
+              <span
+                className="cv-flash-scan absolute inset-0"
+                style={
+                  {
+                    "--flash-strong": FLASH_EDGE_STRONG[edge.kind],
+                    "--flash-soft": FLASH_EDGE_SOFT[edge.kind],
+                    "--flash-scan": FLASH_SCAN_COLOR[edge.kind],
+                    "--flash-pulse-ms": `${flashTotalMs(edge.kind)}ms`,
+                  } as CSSProperties
+                }
+              />
+              {flashPulseDelays(edge.kind).map((delay) => (
+                <span
+                  key={`${edge.id}:${delay}`}
+                  className="cv-flash-edge absolute inset-0"
+                  style={
+                    {
+                      "--flash-strong": FLASH_EDGE_STRONG[edge.kind],
+                      "--flash-soft": FLASH_EDGE_SOFT[edge.kind],
+                      "--flash-pulse-ms": `${FLASH_PULSE_MS[edge.kind]}ms`,
+                      animationDelay: `${delay}ms`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </span>
+          )
+        ) : null}
+      </div>
+
+      {/*
+        배너는 가장 위 층(toast)에 둔다 — 사건 파일을 읽고 있든 창을 열어 두었든
+        «지금 새 소식이 왔다»는 것은 화면 어디에 있든 보여야 한다. 닫기 버튼이 있어 6초를
+        기다리지 않고 바로 치울 수 있다.
+      */}
+      {showBanner && banner ? (
+        <div
+          className={`pointer-events-none fixed inset-x-0 top-14 flex justify-center px-3 sm:top-16 ${zc("toast")}`}
+          data-flash-banner={banner.kind}
+        >
+          <BreakingFlashBanner
+            lang={en ? "en" : "ko"}
+            alert={banner}
+            onOpen={() => openBanner(banner)}
+            onDismiss={() => dismissFlashBanner(banner.id)}
+          />
+        </div>
+      ) : null}
+    </>,
+    document.body,
+  );
+}
+
+/**
+ * 위쪽 가운데 «⚡ 속보» 배너 — 한 줄 제목, 발행처, 좌표.
+ *
+ * 누르면 그 자리로 날아간다(지구본을 보던 사람의 시선을 좌표까지 옮기는 일).
+ * 좌표가 없으면 누를 것이 없으므로 본문을 버튼이 아니라 글자로 둔다.
+ */
+export function BreakingFlashBanner({
+  lang,
+  alert,
+  onOpen,
+  onDismiss,
+}: {
+  lang: LabelLanguage;
+  alert: FlashAlert;
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  const en = lang === "en";
+  const hasCoords = alert.lat != null && alert.lng != null;
+  const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
+  /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
+  const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
+  const reasonLine = [reason, alert.source].filter(Boolean).join(" · ");
+
+  const body = (
+    <>
+      <span className="mt-0.5 block font-sans text-body font-bold leading-[1.3] text-[#FFF7ED]">
+        <span className="line-clamp-2">{alert.title}</span>
+      </span>
+      {reasonLine ? (
+        <span className="mt-1 flex items-start gap-1" data-breaking-flash-reason>
+          <span
+            aria-hidden
+            className="mt-[1px] shrink-0 px-1 font-mono text-micro font-extrabold leading-[1.35]"
+            style={{ background: FLASH_EDGE_STRONG.breaking, color: "#1C0C06" }}
+          >
+            {en ? "WHY" : "왜"}
+          </span>
+          <span className="min-w-0 flex-1 font-sans text-micro font-bold leading-snug text-[#FDE7C4]">
+            {reasonLine}
+          </span>
+        </span>
+      ) : null}
+      {coords ? (
+        <span className="mt-1 block font-mono text-micro leading-none text-[#FCD9A8]">
+          <span aria-hidden>⌖ </span>
+          {coords}
+        </span>
+      ) : null}
+    </>
+  );
+
+  return (
+    <div
+      role="alert"
+      data-breaking-flash-banner
+      className="breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border-[3px] px-3 py-2 shadow-2xl backdrop-blur-md"
+      style={{
+        borderColor: FLASH_EDGE_STRONG.breaking,
+        background: "rgba(26,10,4,0.95)",
+        boxShadow:
+          "0 0 0 1px rgba(245,158,11,0.85), 0 0 34px 8px rgba(239,68,68,0.55), 0 0 80px 18px rgba(245,158,11,0.32), 0 20px 44px rgba(0,0,0,0.65)",
+      }}
+    >
+      <span
+        className="breaking-badge-flash flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-[#1C0C06]"
+        style={{ background: FLASH_EDGE_STRONG.breaking }}
+      >
+        <span aria-hidden>⚡</span>
+        {en ? "BREAKING" : "속보"}
+      </span>
+      {hasCoords ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          className="min-w-0 flex-1 text-left"
+          title={en ? "Fly to the new event" : "새 사건 자리로 이동"}
+          data-breaking-flash-open
+        >
+          {body}
+          <span className="mt-1.5 block font-mono text-micro font-bold leading-none text-[#FCD9A8]">
+            {en ? "Go to location →" : "위치로 가기 →"}
+          </span>
+        </button>
+      ) : (
+        <div className="min-w-0 flex-1 text-left">{body}</div>
+      )}
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label={en ? "Close breaking banner" : "속보 배너 닫기"}
+        className="shrink-0 px-1.5 py-0.5 font-mono text-caption leading-none text-[#FCD9A8] hover:text-[#FFF7ED]"
+      >
+        ✕
+      </button>
+    </div>
+  );
+}

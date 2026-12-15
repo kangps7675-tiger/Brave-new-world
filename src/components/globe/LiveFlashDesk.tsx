@@ -84,8 +84,12 @@ const NEW_WINDOW_MS = 30 * 60_000;
 /** 수신함에 카드가 쌓일 때 위쪽 카드부터 차례로 내려앉는 간격 */
 const ARRIVE_STAGGER_MS = 70;
 const ARRIVE_STAGGER_MAX = 6;
-/** 새로 도착한 카드의 종이 배경이 물들었다가 마르는 시간 */
-const LANDED_HIGHLIGHT_MS = 2_500;
+/**
+ * 새 카드의 테두리가 타오르는 시간.
+ * 예전엔 2.5초 동안 종이색만 살짝 물들었다 — 목록을 훑는 눈에는 걸리지 않는 표시였다.
+ * 지금은 4초 동안 붉은 테두리와 호박빛 안쪽 빛이 함께 살아 있다.
+ */
+const LANDED_HIGHLIGHT_MS = 4_000;
 
 function ago(at: number, now: number, en: boolean): string {
   const m = Math.max(0, Math.round((now - at) / 60_000));
@@ -330,7 +334,7 @@ export function LiveFlashDesk({
   const [arriveDelay, setArriveDelay] = useState<ReadonlyMap<string, number>>(() => new Map());
   const knownIdsRef = useRef<Set<string> | null>(null);
   /**
-   * 처음 목록을 받은 뒤에 새로 들어온 카드 — 2.5초 동안 종이에 잉크가 번지듯 배경을 한 번 물들인다.
+   * 처음 목록을 받은 뒤에 새로 들어온 카드 — 4초 동안 테두리가 타오르고 NEW 배지가 뜀쭐한다.
    * 첫 화면에서는 울리지 않는다(이미 받은 목록이니 "도착"이 아니다).
    */
   const [landedIds, setLandedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -645,7 +649,7 @@ export function LiveFlashDesk({
                   return (
                     <div
                       key={it.id}
-                      className={`border-b ${landedIds.has(it.id) ? "flash-card-landed" : ""}`}
+                      className={`border-b ${landedIds.has(it.id) ? "flash-card-hot" : ""}`}
                       style={{ borderColor: RULE_ROW }}
                     >
                       <div className="group flex items-stretch">
@@ -655,7 +659,7 @@ export function LiveFlashDesk({
                         aria-current={on}
                         data-flash-card
                         className={`flex min-w-0 flex-1 gap-2.5 py-3 pl-3.5 pr-1.5 text-left transition-colors ${
-                          delay != null ? "flash-card-arrive" : ""
+                          landedIds.has(it.id) ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
                         } ${on ? "bg-[#FBF6EA]" : "hover:bg-[#FBF6EA]"}`}
                         style={{
                           boxShadow: on ? `inset 2px 0 0 ${INK}` : fresh ? `inset 2px 0 0 ${ALERT_INK}` : undefined,
@@ -702,9 +706,20 @@ export function LiveFlashDesk({
                             </span>
                           ) : null}
                           {fresh ? (
-                            <span className="shrink-0 font-mono text-micro font-bold" style={{ color: ALERT_INK }}>
-                              NEW
-                            </span>
+                            landedIds.has(it.id) ? (
+                              <span
+                                className="shrink-0 border-2 px-1 font-mono text-caption font-extrabold leading-[1.15] motion-safe:animate-pulse"
+                                style={{ borderColor: "#B8443A", color: "#FFF6F2", background: "#B8443A" }}
+                                data-flash-new-badge
+                              >
+                                <span aria-hidden>⚡ </span>
+                                NEW
+                              </span>
+                            ) : (
+                              <span className="shrink-0 font-mono text-micro font-bold" style={{ color: ALERT_INK }}>
+                                NEW
+                              </span>
+                            )
                           ) : null}
                           {flip ? (
                             <span

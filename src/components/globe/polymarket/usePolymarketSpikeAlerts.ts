@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pushFlashAlert } from "@/lib/flashAlert";
 import { playSpikeChime, primeSpikeAudio } from "@/lib/polymarket/spikeSound";
 import {
   createSpikeBook,
@@ -21,6 +22,8 @@ import type { PolymarketMarket } from "@/lib/polymarket/types";
  * 카드가 뜨면 이미 지나간 일로 놀라게 할 뿐이다.
  *
  * 한 번에 여러 마켓이 울리면 카드는 세 장까지, 소리는 한 번만 낸다.
+ * 화면 가장자리 번짝임도 한 번만 — 가장 크게 움직인 하나의 방향과 색을 쓴다.
+ * (여러 마켓을 위해 테두리를 세 번 타오르게 하면 무엇이 중요한지가 사라진다)
  */
 
 /** 카드가 스스로 사라지기까지 */
@@ -224,6 +227,19 @@ export function usePolymarketSpikeAlerts({
           return;
         }
       }
+    }
+
+    // 화면 가장자리 번짝 — 카드가 남아 있는 경우에만. 창이 스스로 열렸으면 그 창이 이미 답이다.
+    const loudest = [...fresh].sort((a, b) => Math.abs(b.move.delta) - Math.abs(a.move.delta))[0];
+    if (loudest) {
+      pushFlashAlert(
+        {
+          kind: loudest.move.direction === "spike" ? "surge" : "drop",
+          title: loudest.market.question,
+          source: null,
+        },
+        now,
+      );
     }
     // 값 묶음이 그대로면 위에서 걸러진다
   }, [prices, enabled, armTimer]);

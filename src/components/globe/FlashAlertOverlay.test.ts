@@ -1,0 +1,100 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it } from "vitest";
+import { BreakingFlashBanner, FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
+import { pushFlashAlert, resetFlashAlert } from "@/lib/flashAlert";
+
+const alert = {
+  id: "breaking:1000",
+  kind: "breaking" as const,
+  title: "호르무즈 해협 통항 중단",
+  source: "Reuters",
+  category: "strike" as const,
+  lat: 26.5,
+  lng: 56.2,
+  at: 1_000,
+};
+
+function renderBanner(lang: "ko" | "en", value = alert) {
+  return renderToStaticMarkup(
+    createElement(BreakingFlashBanner, {
+      lang,
+      alert: value,
+      onOpen: () => undefined,
+      onDismiss: () => undefined,
+    }),
+  );
+}
+
+describe("속보 배너", () => {
+  it("한국어 — ⚡ 속보, 제목, 발행처와 좌표, 닫기", () => {
+    const html = renderBanner("ko");
+    expect(html).toContain("속보");
+    expect(html).toContain("호르무즈 해협 통항 중단");
+    expect(html).toContain("Reuters");
+    expect(html).toContain("26.50°N 56.20°E");
+    expect(html).toContain("위치로 가기");
+    expect(html).toContain("속보 배너 닫기");
+    expect(html).toContain('role="alert"');
+  });
+
+  it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {
+    const html = renderBanner("en", { ...alert, title: "Hormuz transit halted" });
+    expect(html).toContain("BREAKING");
+    expect(html).toContain("Go to location");
+    expect(html).toContain("Close breaking banner");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("좌표가 없으면 누를 것이 없다 — 글자로만 둔다", () => {
+    const html = renderBanner("ko", { ...alert, lat: null, lng: null });
+    expect(html).toContain("호르무즈 해협 통항 중단");
+    expect(html).not.toContain("위치로 가기");
+    expect(html).not.toContain("data-breaking-flash-open");
+  });
+
+  it("발행처가 없으면 좌표만 남는다", () => {
+    const html = renderBanner("ko", { ...alert, source: null });
+    expect(html).toContain("26.50°N 56.20°E");
+    expect(html).not.toContain("Reuters");
+  });
+
+  it("«왜 맨 위로 튀었나» — 분류와 발행처를 배지 옆에 적는다", () => {
+    const ko = renderBanner("ko");
+    expect(ko).toContain("data-breaking-flash-reason");
+    expect(ko).toContain("왜");
+    expect(ko).toContain("타격 속보 · Reuters");
+
+    const en = renderBanner("en", { ...alert, title: "Hormuz transit halted" });
+    expect(en).toContain("WHY");
+    expect(en).toContain("Strike report · Reuters");
+    expect(en).not.toMatch(/[가-힣]/);
+  });
+
+  it("분류·발행처가 둘 다 없으면 «왜» 줄을 그리지 않는다", () => {
+    const html = renderBanner("ko", { ...alert, source: null, category: null });
+    expect(html).not.toContain("data-breaking-flash-reason");
+    expect(html).toContain("호르무즈 해협 통항 중단");
+  });
+});
+
+describe("번쩍임 층", () => {
+  beforeEach(() => {
+    resetFlashAlert();
+  });
+
+  it("처음 화면에서는 아무것도 그리지 않는다 — 첫 화면은 도착이 아니다", () => {
+    const html = renderToStaticMarkup(
+      createElement(FlashAlertOverlay, { lang: "ko", onFlyTo: () => undefined }),
+    );
+    expect(html).toBe("");
+  });
+
+  it("알림이 서 있어도 서버 렌더에서는 비어 있다 — 포털은 화면에 붙은 뒤에만 열린다", () => {
+    pushFlashAlert({ kind: "breaking", title: "새 소식" }, 1_000);
+    const html = renderToStaticMarkup(
+      createElement(FlashAlertOverlay, { lang: "ko", onFlyTo: () => undefined }),
+    );
+    expect(html).toBe("");
+  });
+});
