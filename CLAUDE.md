@@ -109,6 +109,10 @@
 - `breakingFlash.ts`의 `shouldOpenBreakingFlash`가 경제 피드 기사 중 이 판별을 통과한 것만 지정학과 같은 등급 창(S, A 7 이상 25분)으로 띄운다. 정세 쪽 `conflictEligible`에도 같은 판별을 더했다.
 - 수집은 `feedCatalog.ts`의 「Sovereign Funds · Strategic Stakes」, 「US–China Investment Screening」, 「Strategic Investment · Emerging Regions」 세 검색이 더한다.
 
+## 조직도 칸 숫자 배지 (2026-12-16)
+
+왼쪽 도구 독의 「조직도」 칸 모서리에 최근 30일 안 신임·역할 변동 건수를 숫자로 붙인다(`src/lib/leadership/dockBadge.ts`, 칸 컴포넌트는 `LeftIconDock`의 `badge`). 0이면 숫자를 달지 않는다. 세는 기준일은 오늘이 아니라 자료 확인일(`LEADERSHIP_AS_OF`)이라, 자료를 새로 확인하지 않으면 숫자가 그대로다. 마우스를 올리면 뜨는 설명에 건수, 교체 예정(지명만 된 자리) 건수, 자료 기준일이 같이 나온다.
+
 ## 서비스명 = conflict-view (임시, 2026-11-11)
 
 서비스명은 당분간 **conflict-view**다. 확정 이름이 아니므로 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch)은 화면에 남기지 않는다.
