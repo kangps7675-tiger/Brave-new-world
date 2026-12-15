@@ -138,4 +138,12 @@
 - 밤 경계는 다각형이 아니라 픽셀별 태양 고도 래스터다. 적도분점 무렵 경계가 자오선이 되는 구간과 극점 감김에서 위경도 다각형이 반드시 깨지기 때문이다. 페이드 폭은 태양 고도 +1.7°~−11°.
 - 야경 타일은 불빛 없는 면(육지 바탕 30~81)을 픽셀별 주변 밝기로 빼서 지운다. 고정 임계값을 쓰면 그린란드 빙상이 회색 안개로 뜬다.
 - 낮 쪽 햇빛(2026-12-16)은 새 레이어가 아니라 같은 `night-side-shade` 타일에 얹는다. 같은 태양 고도 값으로 칠하므로 경계가 어긋나지 않고, 알파는 한 자릿수 퍼센트다(`daySunlightColor`). 따로 끄는 토글은 없다.
-- 켜고 끄는 토글은 없다(2026-12-16). 레이어 패널 항목을 지웠고 항상 켜진다. `useGlobeMapGlobeProps`가 역사 모드에서만 끈다. 저장된 `showNightSide` 값은 더 읽지 않는다. 레이어 캡 슬롯은 쓰지 않는다(배경 조명). 초경량 모드는 음영만, 역사 모드는 둘 다 끈다.
+- 켜고 끄는 토글은 없다(2026-12-16). 레이어 패널 항목을 지웠고 항상 켜진다. 저장된 `showNightSide` 값은 더 읽지 않는다. 레이어 캡 슬롯은 쓰지 않는다(배경 조명). 초경량 모드는 음영만 켠다.
+
+## 2026-12-16 역사 모드 삭제
+
+지구본의 역사 보기 모드(연도 슬라이더, Cliopatria 국경 면, 한반도 역사 면)를 코드와 데이터째 지웠다. 웹에서는 `LAB_UI` 버튼으로만 들어갈 수 있었고, 저장된 `history`는 이미 지정학으로 바뀌어 열렸다. `ViewerMode`는 `conflict`·`economy`·`live` 셋이다.
+- `public/data/historical`(29MB)과 `src/lib/historical`, `scripts/historical-polities`, `historical:*` 스크립트를 지웠다.
+- `@openhistoricalmap/maplibre-gl-dates` 의존성은 package.json에 남아 있다. 별도 PR로 뺀다.
+- `HISTORY_IMMERSION_MAX_ALTITUDE`와 `historyImmersionActive`는 체제 허브 흐름의 이름이라 그대로 뒀다.
+- `docs/`의 옛 설명은 손대지 않았다.

@@ -1597,7 +1597,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
         「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
       */}
-      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber && viewerMode !== "history")) ? (
+      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber)) ? (
         <div
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
             isCompactUi
@@ -1607,7 +1607,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         >
           {liveTelemetry}
           {externalLayerChips}
-          {SHOW_TIME_SCRUBBER && timeScrubber && viewerMode !== "history" ? (
+          {SHOW_TIME_SCRUBBER && timeScrubber ? (
             <TimeScrubberBar
               lang={labelLanguage}
               asOf={timeScrubber.asOf}

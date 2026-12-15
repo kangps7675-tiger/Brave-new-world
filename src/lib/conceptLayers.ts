@@ -418,7 +418,7 @@ export function conceptLayerKeysForSelection(
   theater: ViewTheaterChoice,
   economyHub: EconomyHubChoice,
 ): BooleanLayerKey[] {
-  if (mode === "live" || mode === "history") return [];
+  if (mode === "live") return [];
   const patch =
     mode === "conflict"
       ? conceptLayersForConflict(theater)
@@ -436,7 +436,7 @@ export function mergeConceptLayerPrefs(
   theater: ViewTheaterChoice,
   economyHub: EconomyHubChoice,
 ): LayerPrefs {
-  if (mode === "live" || mode === "history") return base;
+  if (mode === "live") return base;
   const patch =
     mode === "conflict"
       ? conceptLayersForConflict(theater)

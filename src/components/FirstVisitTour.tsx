@@ -43,7 +43,6 @@ export function FirstVisitTour({
   const [resolvedSelector, setResolvedSelector] = useState("#map-globe-section");
   const steps = useMemo(() => {
     const hideBrief =
-      viewerMode === "history" ||
       viewerMode === "live";
     return hideBrief
       ? FIRST_VISIT_TOUR_STEPS.filter((s) => s.id !== "brief")

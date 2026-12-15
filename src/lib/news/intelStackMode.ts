@@ -14,8 +14,6 @@ export const INTEL_STACK_CLEARANCE_ECONOMY_ALERT = "8rem";
 /** 속보·티커를 내린 뒤 — 지구본 전체화면에 가까운 여백 */
 export const INTEL_STACK_CLEARANCE_COLLAPSED = "3.25rem";
 /** 히스토리 스크럽+토글 높이 (인텔 스택 언마운트 시) */
-export const INTEL_STACK_CLEARANCE_HISTORY = "5.5rem";
-export const INTEL_STACK_CLEARANCE_HISTORY_COMPACT = "5.25rem";
 /** 뷰포트 대비 clearance 상한 — 중하단 부상 방지 */
 export const INTEL_STACK_CLEARANCE_MAX_VH = 0.36;
 

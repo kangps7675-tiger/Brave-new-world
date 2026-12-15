@@ -229,14 +229,6 @@ export interface UseGlobeMapGlobePropsParams {
   airRaidFocusBox: AirRaidFocusBox | null;
   ukraineMacroGeoJson: FeatureCollection;
   ukraineMicroGeoJson: FeatureCollection;
-  /** 역사 토글 — Cliopatria worldwide fills (KR excluded) */
-  historyCliopatriaGeoJson?: FeatureCollection;
-  /** 역사 토글 — Korea territory (research-selected; Balhae peak = final) */
-  historyKoreaGeoJson?: FeatureCollection;
-  /** 역사 영토 명칭 (centroid · area rank) */
-  historyLabelGeoJson?: FeatureCollection;
-  /** 역사 모드 — 베이스맵 현대 행정 국경 숨김 */
-  historyTerritoryActive?: boolean;
   axisHubCountriesGeoJson: FeatureCollection;
   axisSatelliteCountriesGeoJson: FeatureCollection;
   alliedBlocCountriesGeoJson: FeatureCollection;
@@ -328,19 +320,6 @@ export function buildGlobeMapProps(
     airRaidFocusBox,
     ukraineMacroGeoJson,
     ukraineMicroGeoJson,
-    historyCliopatriaGeoJson = {
-      type: "FeatureCollection",
-      features: [],
-    },
-    historyKoreaGeoJson = {
-      type: "FeatureCollection",
-      features: [],
-    },
-    historyLabelGeoJson = {
-      type: "FeatureCollection",
-      features: [],
-    },
-    historyTerritoryActive = false,
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
@@ -360,29 +339,23 @@ export function buildGlobeMapProps(
     selectedAxisPathId = null,
   } = params;
 
-  const historyOn = historyTerritoryActive;
-  const emptyHistoryFc: FeatureCollection = {
-    type: "FeatureCollection",
-    features: [],
-  };
-
   return {
     interactionPaused: showLeftPanel,
     mapStyleUrl: globeTextures.mapStyleUrl,
     backgroundColor: globeTextures.backgroundColor,
     basemapMode,
     ultraLite,
-    showCityLabels: historyOn ? false : showCityLabels,
+    showCityLabels: showCityLabels,
     showClouds,
     showCelestial,
-    // 레이어 패널에서 끄지 못한다. 역사 모드에서만 꺼진다.
-    showNightSide: !historyOn,
+    // 레이어 패널에서 끄지 못한다.
+    showNightSide: true,
     interactiveLayerIds: mapInteractiveLayerIds,
-    showIslandChains: historyOn ? false : showIslandChains,
-    missileRangeFc: historyOn ? null : missileRangeFc,
+    showIslandChains: showIslandChains,
+    missileRangeFc: missileRangeFc,
     onGlobeReady: configureGlobe,
     onGlobeMouseMove: handleGlobeMouseMove,
-    heatmapsData: historyOn ? [] : tensionHeatmaps,
+    heatmapsData: tensionHeatmaps,
     heatmapPoints: (layer: { points: { lat: number; lng: number; weight: number }[] }) =>
       layer.points,
     heatmapPointLat: (point: { lat: number }) => point.lat,
@@ -398,14 +371,14 @@ export function buildGlobeMapProps(
     heatmapBaseAltitude: () => 0.003,
     heatmapTopAltitude: () => (isCameraMoving ? 0.0048 : 0.006),
     heatmapsTransitionDuration: 0,
-    pointsData: historyOn ? [] : globeDisplayPoints,
-    firmsFiresData: historyOn ? [] : firmsDisplayPoints,
-    liveuaStrikesData: historyOn ? [] : liveuaStrikesMapData,
+    pointsData: globeDisplayPoints,
+    firmsFiresData: firmsDisplayPoints,
+    liveuaStrikesData: liveuaStrikesMapData,
     onLiveuaStrikeClick,
     onFlashNeonHover,
     onLiveuaStrikeHover,
     onEventCalloutHover,
-    flashNeonData: historyOn ? [] : flashNeonData,
+    flashNeonData: flashNeonData,
     onFlashNeonClick,
     eventCallout,
     onDismissEventCallout,
@@ -627,7 +600,7 @@ export function buildGlobeMapProps(
       setHoveredPoint(point);
     },
     onPointClick: (point: GlobeDisplayPoint) => handleGlobePointClick(point),
-    ringsData: historyOn ? [] : conflictClusterRings,
+    ringsData: conflictClusterRings,
     ringLat: (point: PulseRingPoint) => point.lat,
     ringLng: (point: PulseRingPoint) => point.lng,
     ringAltitude: () => 0.005,
@@ -694,9 +667,9 @@ export function buildGlobeMapProps(
       return 2.2;
     },
     /* ── 항공기: symbol 레이어 (DOM Marker 아님) ────────────────────── */
-    aircraftSymbolsData: historyOn ? emptyHistoryFc : aircraftSymbols.geojson,
-    aircraftSymbolsItems: historyOn ? [] : aircraftSymbols.items,
-    aircraftSymbolsIsCivil: historyOn ? [] : aircraftSymbols.isCivil,
+    aircraftSymbolsData: aircraftSymbols.geojson,
+    aircraftSymbolsItems: aircraftSymbols.items,
+    aircraftSymbolsIsCivil: aircraftSymbols.isCivil,
     onAircraftClick: (item: unknown, isCivil: boolean) => {
       const aircraft = item as MilitaryAircraft;
       if (isCivil) handleCivAircraftSelect(aircraft);
@@ -709,7 +682,7 @@ export function buildGlobeMapProps(
      * geojson은 MapGlobeView가 mapBearingDeg와 함께 buildAisSymbolModel로 굽는다 —
      * 여기서는 원본 포인트 배열만 전달한다.
      */
-    aisSymbolVessels: historyOn ? [] : aisDisplayPoints,
+    aisSymbolVessels: aisDisplayPoints,
     aisSymbolSelectedMmsi,
     onAisSymbolClick: (item: unknown) => {
       handleAisSymbolSelect(item as AisVessel);
@@ -719,9 +692,9 @@ export function buildGlobeMapProps(
     },
 
     /* ── Safecast µSv/h: circle+symbol (DOM Marker 아님) ─────────────── */
-    safecastGaugesGeoJson: historyOn ? emptyHistoryFc : safecastGaugesGeoJson,
+    safecastGaugesGeoJson: safecastGaugesGeoJson,
 
-    htmlElementsData: historyOn ? [] : htmlOverlayMarkers,
+    htmlElementsData: htmlOverlayMarkers,
     htmlLat: (point: HtmlOverlayMarker) =>
       point.displayKind === "recon-sat-html"
         ? (point.orbitLat ?? point.lat)
@@ -829,7 +802,7 @@ export function buildGlobeMapProps(
         : "translate(-50%, -50%) scale(0.86)";
     },
     htmlTransitionDuration: isViinaCloseZoom && showUkraineControl ? 0 : 280,
-    labelsData: historyOn ? [] : globeLabels,
+    labelsData: globeLabels,
     labelLat: (item: GlobeLabel) => item.lat,
     labelLng: (item: GlobeLabel) => item.lng,
     labelText: (item: GlobeLabel) => getSafePlaceLabel(item, labelLanguage),
@@ -851,7 +824,7 @@ export function buildGlobeMapProps(
     labelResolution: 2,
     labelsTransitionDuration: 0,
     labelAltitude: () => 0.006,
-    polygonsData: historyOn ? [] : polygonDataWithUkraine,
+    polygonsData: polygonDataWithUkraine,
     polygonGeoJsonGeometry: (feature: PolygonLayerFeature) =>
       polygonFeatureGeometry(feature),
     polygonCapColor: (feature: PolygonLayerFeature) => {
@@ -1031,11 +1004,9 @@ export function buildGlobeMapProps(
       : (feature: PolygonLayerFeature | null) => {
           setHoveredPolygon(feature);
         },
-    pathsData: historyOn ? [] : globePaths,
-    priorityPathsData: historyOn ? [] : airRaidFocusPaths,
-    focusFillGeoJson: historyOn
-      ? null
-      : airRaidFocusBox
+    pathsData: globePaths,
+    priorityPathsData: airRaidFocusPaths,
+    focusFillGeoJson: airRaidFocusBox
       ? {
           type: "FeatureCollection",
           features: [
@@ -1050,18 +1021,12 @@ export function buildGlobeMapProps(
           ],
         }
       : null,
-    ukraineMacroGeoJson: historyOn ? emptyHistoryFc : ukraineMacroGeoJson,
-    ukraineMicroGeoJson: historyOn ? emptyHistoryFc : ukraineMicroGeoJson,
-    historyCliopatriaGeoJson,
-    historyKoreaGeoJson,
-    historyLabelGeoJson: historyOn ? historyLabelGeoJson : emptyHistoryFc,
-    historyTerritoryActive,
-    axisHubCountriesGeoJson: historyOn ? emptyHistoryFc : axisHubCountriesGeoJson,
-    axisSatelliteCountriesGeoJson: historyOn
-      ? emptyHistoryFc
-      : axisSatelliteCountriesGeoJson,
-    alliedBlocCountriesGeoJson: historyOn ? emptyHistoryFc : alliedBlocCountriesGeoJson,
-    geoEconBlocCountriesGeoJson: historyOn ? emptyHistoryFc : geoEconBlocCountriesGeoJson,
+    ukraineMacroGeoJson: ukraineMacroGeoJson,
+    ukraineMicroGeoJson: ukraineMicroGeoJson,
+    axisHubCountriesGeoJson: axisHubCountriesGeoJson,
+    axisSatelliteCountriesGeoJson: axisSatelliteCountriesGeoJson,
+    alliedBlocCountriesGeoJson: alliedBlocCountriesGeoJson,
+    geoEconBlocCountriesGeoJson: geoEconBlocCountriesGeoJson,
     pathPoints: (path: TransportPath) => path.points,
     pathPointLat: (point: { lat: number; lng: number }) => point.lat,
     pathPointLng: (point: { lat: number; lng: number }) => point.lng,

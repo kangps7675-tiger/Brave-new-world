@@ -24,7 +24,6 @@ export type UseAlertAndAutoOfferEffectsOptions = {
   showLeftPanel: boolean;
   viewerMode: ViewerMode;
   isEconomyViewer: boolean;
-  isHistoryViewer: boolean;
   layerPrefsLiveRef: MutableRefObject<LayerPrefs>;
   showModePicker: boolean;
   entryGate: EntryGate;
@@ -71,7 +70,6 @@ export function useAlertAndAutoOfferEffects(opts: UseAlertAndAutoOfferEffectsOpt
     showLeftPanel,
     viewerMode,
     isEconomyViewer,
-    isHistoryViewer,
     layerPrefsLiveRef,
     showModePicker,
     entryGate,
@@ -115,7 +113,7 @@ export function useAlertAndAutoOfferEffects(opts: UseAlertAndAutoOfferEffectsOpt
    */
   useEffect(() => {
     if (!AUTO_ENTRY_UX_ALERTS) return;
-    if (isEconomyViewer || isHistoryViewer) return;
+    if (isEconomyViewer) return;
     if (isLoading || loadError || !globeReady) return;
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceDone) return;
@@ -146,7 +144,6 @@ export function useAlertAndAutoOfferEffects(opts: UseAlertAndAutoOfferEffectsOpt
     exerciseBriefing,
     globeReady,
     isEconomyViewer,
-    isHistoryViewer,
     isLoading,
     isUkraineTheaterFocus,
     labelLanguage,
