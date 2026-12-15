@@ -10,6 +10,8 @@ import { liveuaEventOriginNote, liveuaEventSourceLabel } from "@/lib/liveuamap/s
 import { provenanceLines } from "@/lib/provenance";
 import { stackSourceName, type StackItem } from "@/lib/incidentStack/build";
 import { Z, zc } from "@/lib/uiStack";
+import { MobileVerdictBadge } from "@/components/mobile/MobileVerdictBadge";
+import { flashVerdictHint } from "@/lib/news/flashVerdict";
 import { PolymarketCaseMatch } from "@/components/globe/polymarket/PolymarketCaseMatch";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
@@ -104,6 +106,19 @@ export function StackItemParchment({
 
   const bodyExtra = (
     <div className="space-y-3 text-[#2a1c0a] border-t border-[#6b4a22]/25 pt-3">
+      {item.flameVerdict ? (
+        <section aria-label={en ? "Verification" : "확인 상태"} data-flame-verdict={item.flameVerdict} className="space-y-1">
+          <MobileVerdictBadge verdict={item.flameVerdict} en={en} size="md" />
+          <p className="text-micro text-[#3d2a12]">{flashVerdictHint(item.flameVerdict, en ? "en" : "ko")}</p>
+          {item.flameUkmtoBacked ? (
+            <p className="text-micro text-[#5c4020]/90">
+              {en
+                ? "A UKMTO attack warning for the same place and time counts as likely at least."
+                : "같은 곳·같은 시간의 UKMTO 공격 경보가 있어 유력 이상으로 칩니다."}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       {multi ? (
         <section
           aria-label={en ? "Incident deck" : "사건 넘기기"}

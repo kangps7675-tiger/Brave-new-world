@@ -194,7 +194,7 @@ import {
   type StrikeFlame,
 } from "@/lib/strikeFlames";
 import { strikeFacilityLabel } from "@/lib/strikeFacility";
-import { strikeFlameVerdict } from "@/lib/strikeFlameVerdict";
+import { hasUkmtoAttackNear, strikeFlameVerdict } from "@/lib/strikeFlameVerdict";
 import { parseTime } from "@/lib/provenance";
 import { ngaSecurityStackItems } from "@/lib/incidentStack/ngaSecurity";
 import { parseNavareaApiPayload } from "@/lib/navareaHatch";
@@ -2636,10 +2636,12 @@ export function GlobeDashboard({
           detail: f.body,
           url: f.url,
           sourceLabel: f.source,
+          flameVerdict: f.verdict,
+          flameUkmtoBacked: f.origin === "ukmto" || hasUkmtoAttackNear(f, ukmtoIncidents),
           times: { publishedAt: at, firstSeenAt: parseTime(ev?.seenAt) },
         } satisfies StackItem;
       }),
-    [liveuaEvents, liveuaStrikesMapData],
+    [liveuaEvents, liveuaStrikesMapData, ukmtoIncidents],
   );
 
   /** 지정학 지도의 전선 속보 서랍 → 큰 양피지 (신속속보처럼 하나씩 크게) */
