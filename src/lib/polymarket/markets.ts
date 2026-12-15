@@ -381,10 +381,13 @@ export function matchesMarketText(
 /**
  * 첫 진입에 크게 열어 줄 대표 마켓. 거래대금이 크고 24시간 변동이 큰 쪽을 고른다.
  * 근거가 붙은 마켓에 약간의 가점을 준다 — 빈 카드만 늘어놓지 않으려는 것.
+ * 마감일이 지난 마켓은 뺀다. 남는 게 없으면 null이다.
  */
-export function pickHeadlineMarket(markets: PolymarketMarket[]): PolymarketMarket | null {
+export function pickHeadlineMarket(markets: PolymarketMarket[], now: number = Date.now()): PolymarketMarket | null {
   let best: { market: PolymarketMarket; score: number } | null = null;
   for (const market of markets) {
+    // 마감일이 지났는데 아직 정산 전인 질문은 대표로 세우지 않는다(목록에는 남는다)
+    if (closeState(market.endDate, now) === "passed") continue;
     const volume = market.volume24h ?? 0;
     const move = Math.abs(market.change24h ?? 0);
     const evidence = market.evidence?.total ?? 0;

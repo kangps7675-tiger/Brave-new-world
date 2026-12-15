@@ -204,7 +204,7 @@ describe("pickHeadlineMarket", () => {
       limit: 10,
       topic: "all",
     });
-    expect(pickHeadlineMarket(list)?.eventId).toBe("busy");
+    expect(pickHeadlineMarket(list, NOW)?.eventId).toBe("busy");
   });
 
   it("거래가 비슷하면 변동이 큰 쪽", () => {
@@ -217,7 +217,25 @@ describe("pickHeadlineMarket", () => {
       limit: 10,
       topic: "all",
     });
-    expect(pickHeadlineMarket(list)?.eventId).toBe("mover");
+    expect(pickHeadlineMarket(list, NOW)?.eventId).toBe("mover");
+  });
+
+  it("마감일이 지난 마켓은 거래가 커도 대표로 세우지 않는다", () => {
+    const list = buildMarketList({
+      events: [
+        event({ id: "expired", volume24hr: 90_000, markets: [market({ volume24hr: 90_000, oneDayPriceChange: 0.08 })] }),
+        event({ id: "open", volume24hr: 1_000, markets: [market({ volume24hr: 1_000, oneDayPriceChange: 0.001 })] }),
+      ],
+      now: NOW,
+      limit: 10,
+      topic: "all",
+    });
+    const expired = list.find((m) => m.eventId === "expired")!;
+    expired.endDate = new Date(NOW - 3_600_000).toISOString();
+    const open = list.find((m) => m.eventId === "open")!;
+    open.endDate = new Date(NOW + 7 * 86_400_000).toISOString();
+    expect(pickHeadlineMarket(list, NOW)?.eventId).toBe("open");
+    expect(pickHeadlineMarket([expired], NOW)).toBeNull();
   });
 
   it("목록이 비면 null", () => {
