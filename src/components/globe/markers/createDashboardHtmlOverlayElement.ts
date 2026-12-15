@@ -17,8 +17,6 @@ import type {
 import { normalizeLabelText } from "@/components/globe/formatters";
 import { frictionDeepDoc, type FrictionTimelineStage } from "@/data/frictionEpisodeDeep";
 import type { FrictionEpisode } from "@/data/frictionEpisodes";
-import { territorialDeepDoc } from "@/data/territorialDisputeDeep";
-import type { TerritorialDisputeEpisode } from "@/data/territorialDisputeEpisodes";
 import type { MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import type { NavSelection } from "@/data/navRegions";
 import { createAisVesselBadge } from "@/lib/aisVesselMarkers";
@@ -84,7 +82,6 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   displayMilitaryExercises: MilitaryExercise[];
   combinedShipMovesMap: PublicShipObservation[];
   activeFrictionEpisode: FrictionEpisode | null;
-  activeTerritorialEpisode: TerritorialDisputeEpisode | null;
 
   skipNextGlobeClickRef: { current: boolean };
 
@@ -116,7 +113,6 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   }) => void;
   handleNeptunThreatSelect: (threat: NeptunLiveThreat) => void;
   selectFrictionStage: (stage: FrictionTimelineStage) => void;
-  selectTerritorialStage: (stage: FrictionTimelineStage) => void;
   clearRegionNavSelection: () => void;
   closeEconInsight: () => void;
 
@@ -644,12 +640,6 @@ export function createDashboardHtmlOverlayElement(
       item.label,
       item.active,
       () => {
-        if (item.tone === "rose") {
-          const deep = territorialDeepDoc(deps.activeTerritorialEpisode?.id ?? "");
-          const stage = deep?.stages.find((st) => st.id === item.id);
-          if (stage) deps.selectTerritorialStage(stage);
-          return;
-        }
         const deep = frictionDeepDoc(deps.activeFrictionEpisode?.id ?? "");
         const stage = deep?.stages.find((st) => st.id === item.id);
         if (stage) deps.selectFrictionStage(stage);

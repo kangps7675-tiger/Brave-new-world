@@ -10,16 +10,6 @@ import {
   type FrictionEpisode,
 } from "@/data/frictionEpisodes";
 import { frictionDeepDoc } from "@/data/frictionEpisodeDeep";
-import {
-  territorialEpisodeById,
-  type TerritorialDisputeEpisode,
-} from "@/data/territorialDisputeEpisodes";
-import {
-  territorialDeepDoc,
-  territorialEpisodeLat,
-  territorialEpisodeLng,
-  territorialEpisodeWarGeometry,
-} from "@/data/territorialDisputeDeep";
 import { ECONOMY_OVERVIEW_CALLOUTS, economyAxisArrowPaths } from "@/data/economyOverviewFormations";
 import { MARITIME_OVERVIEW_CALLOUTS, STRATEGIC_OVERVIEW_CALLOUTS } from "@/data/strategicFormations";
 import type { MilitaryAircraft, AisVessel, TransportPath } from "@/data/geoTypes";
@@ -63,14 +53,10 @@ export type UseEpisodePostureOverlaysOptions = {
   isConflictViewer: boolean;
   hubFocusMode: NavSelection["focusMode"] | null;
 
-  /** friction / territorial 에피소드 선택 상태 */
+  /** friction 에피소드 선택 상태 */
   frictionEpisodeBrief: FrictionEpisode | null;
   regimeSelectedEpisodeId: string | null;
   frictionActiveStageId: string | null;
-  territorialEpisodeBrief: TerritorialDisputeEpisode | null;
-  disputeEpisodeSelectedId: string | null;
-  territorialActiveStageId: string | null;
-  territorialRevealedStageIds: string[];
 
   /** ship moves / exercises / maritime hatch 입력 */
   shipMovesMap: PublicShipObservation[];
@@ -113,10 +99,6 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     frictionEpisodeBrief,
     regimeSelectedEpisodeId,
     frictionActiveStageId,
-    territorialEpisodeBrief,
-    disputeEpisodeSelectedId,
-    territorialActiveStageId,
-    territorialRevealedStageIds,
     shipMovesMap,
     shipMovesTimeline,
     shipMovesTrailMode,
@@ -149,7 +131,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
   const [financialHubTick, setFinancialHubTick] = useState(0);
   /** 분쟁 외교사 선택 시 — 체크박스 없이 해당 좌표만 전쟁구역 빗금 */
   const activeFrictionEpisode = useMemo<FrictionEpisode | null>(() => {
-    if (hubFocusMode !== "regime" && hubFocusMode !== "disputes") return null;
+    if (hubFocusMode !== "regime") return null;
     if (frictionEpisodeBrief) return frictionEpisodeBrief;
     if (regimeSelectedEpisodeId) return frictionEpisodeById(regimeSelectedEpisodeId) ?? null;
     return null;
@@ -191,7 +173,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
   const frictionStageMarkers = useMemo<FrictionStageHtmlMarker[]>(() => {
     if (
       !activeFrictionEpisode ||
-      (hubFocusMode !== "regime" && hubFocusMode !== "disputes")
+      (hubFocusMode !== "regime")
     ) {
       return [];
     }
@@ -211,73 +193,6 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
           : `${stage.order}. ${stage.titleKo}`,
     }));
   }, [activeFrictionEpisode, frictionActiveStageId, hubFocusMode, labelLanguage]);
-
-  const activeTerritorialEpisode = useMemo<TerritorialDisputeEpisode | null>(() => {
-    if (hubFocusMode !== "disputes") return null;
-    if (territorialEpisodeBrief) return territorialEpisodeBrief;
-    return territorialEpisodeById(disputeEpisodeSelectedId);
-  }, [disputeEpisodeSelectedId, hubFocusMode, territorialEpisodeBrief]);
-
-  const territorialWarZonePaths = useMemo<TransportPath[]>(() => {
-    if (!activeTerritorialEpisode) return [];
-    const style = TENSION_GRADE_STYLES.combat;
-    return geometryToAccentOutlineAndHatch(
-      `territorial-war-${activeTerritorialEpisode.id}`,
-      activeTerritorialEpisode.locationName,
-      territorialEpisodeWarGeometry(activeTerritorialEpisode),
-      {
-        outlineKind: "dispute-zone",
-        hatchKind: "conflict-hatch",
-        outlineColor: "rgba(251,113,133,0.88)",
-        hatchColor: style.hatch,
-        pattern: style.pattern,
-        preferDetailSegments: false,
-      },
-    );
-  }, [activeTerritorialEpisode]);
-
-  const territorialPinMarkers = useMemo(() => {
-    if (!activeTerritorialEpisode) return [];
-    return [
-      {
-        markerId: `territorial-pin-${activeTerritorialEpisode.id}`,
-        displayKind: "friction-pin" as const,
-        id: activeTerritorialEpisode.id,
-        lat: territorialEpisodeLat(activeTerritorialEpisode),
-        lng: territorialEpisodeLng(activeTerritorialEpisode),
-        label: `${activeTerritorialEpisode.title} · ${activeTerritorialEpisode.locationName}`,
-        color: "rgba(251, 113, 133, 0.92)",
-      },
-    ];
-  }, [activeTerritorialEpisode]);
-
-  const territorialStageMarkers = useMemo<FrictionStageHtmlMarker[]>(() => {
-    if (!activeTerritorialEpisode || hubFocusMode !== "disputes") return [];
-    const deep = territorialDeepDoc(activeTerritorialEpisode.id);
-    if (!deep) return [];
-    return deep.stages
-      .filter((stage) => territorialRevealedStageIds.includes(stage.id))
-      .map((stage) => ({
-        markerId: `territorial-stage-${stage.id}`,
-        displayKind: "friction-stage" as const,
-        id: stage.id,
-        lat: stage.coordinates[1],
-        lng: stage.coordinates[0],
-        order: stage.order,
-        active: stage.id === territorialActiveStageId,
-        tone: "rose" as const,
-        label:
-          labelLanguage === "en"
-            ? `${stage.order}. ${stage.titleEn}`
-            : `${stage.order}. ${stage.titleKo}`,
-      }));
-  }, [
-    activeTerritorialEpisode,
-    hubFocusMode,
-    labelLanguage,
-    territorialActiveStageId,
-    territorialRevealedStageIds,
-  ]);
 
   const combinedShipMovesMap = useMemo(() => {
     const byId = new Map<string, PublicShipObservation>();
@@ -496,10 +411,6 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     frictionWarZonePaths,
     frictionPinMarkers,
     frictionStageMarkers,
-    activeTerritorialEpisode,
-    territorialWarZonePaths,
-    territorialPinMarkers,
-    territorialStageMarkers,
     combinedShipMovesMap,
     combinedMilitaryExercises,
     shipMoveHtmlMarkers,

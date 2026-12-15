@@ -156,7 +156,9 @@ export function LiveTelemetryStrip({
                     }`}
                   />
                 </span>
-                <span className="tracking-[0.06em] text-sky-100/60">{meta.code}</span>
+                <span className="tracking-[0.06em] text-sky-100/60">
+                  {en ? meta.code : meta.ko}
+                </span>
                 {amount ? <span className="text-sky-50">{amount}</span> : null}
               </span>
             );

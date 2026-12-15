@@ -75,7 +75,12 @@ export function SituationPill({
       >
         <span className="font-semibold">{en ? "Situation" : "상황"}</span>
         {SITUATION_BUCKETS.map((bucket) => (
-          <span key={bucket} className="flex items-baseline gap-0.5 tabular-nums" data-situation-bucket={bucket}>
+          <span
+            key={bucket}
+            className="flex items-baseline gap-0.5 tabular-nums"
+            data-situation-bucket={bucket}
+            title={`${en ? BUCKET_LABEL[bucket].en : BUCKET_LABEL[bucket].ko} ${counts[bucket]}${en ? "" : "건"}`}
+          >
             <span className="text-sky-100/55">{en ? BUCKET_LABEL[bucket].short.en : BUCKET_LABEL[bucket].short.ko}</span>
             <span className="font-semibold">{counts[bucket]}</span>
           </span>

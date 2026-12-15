@@ -74,14 +74,12 @@ export type UseMapInteractionHandlersOptions = Pick<
   | "displayMilitaryExercises"
   | "combinedShipMovesMap"
   | "activeFrictionEpisode"
-  | "activeTerritorialEpisode"
   | "skipNextGlobeClickRef"
   | "handleHtmlMarkerHover"
   | "openIntelFromCoords"
   | "flyTo"
   | "handleNeptunThreatSelect"
   | "selectFrictionStage"
-  | "selectTerritorialStage"
   | "clearRegionNavSelection"
   | "closeEconInsight"
   | "setHoveredCarrier"
@@ -151,7 +149,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     displayMilitaryExercises,
     combinedShipMovesMap,
     activeFrictionEpisode,
-    activeTerritorialEpisode,
     skipNextGlobeClickRef,
     layerPrefsLiveRef,
     historyImmersionRef,
@@ -167,7 +164,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     flyTo,
     handleNeptunThreatSelect,
     selectFrictionStage,
-    selectTerritorialStage,
     clearRegionNavSelection,
     closeEconInsight,
     dismissLayerPanel,
@@ -376,7 +372,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         displayMilitaryExercises,
         combinedShipMovesMap,
         activeFrictionEpisode,
-        activeTerritorialEpisode,
         skipNextGlobeClickRef,
         handleHtmlMarkerHover,
         openIntelFromCoords,
@@ -389,7 +384,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         handleInfraStaticClick,
         handleNeptunThreatSelect,
         selectFrictionStage,
-        selectTerritorialStage,
         clearRegionNavSelection,
         closeEconInsight,
         setHoveredCarrier,
@@ -408,7 +402,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       }),
     [
       activeFrictionEpisode,
-      activeTerritorialEpisode,
       combinedShipMovesMap,
       displayMilitaryExercises,
       flyTo,
@@ -428,7 +421,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       clearRegionNavSelection,
       closeEconInsight,
       selectFrictionStage,
-      selectTerritorialStage,
       usCarrierLabelOffsets,
       layerAltitude,
       setShipMovesFocusGroupKey,

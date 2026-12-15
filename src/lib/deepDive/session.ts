@@ -45,17 +45,11 @@ export function applyConflictDeepDiveLayers(
   return deepDivePrefsFromPatch(snapshot, patch, layerLimit);
 }
 
-/** 마찰·영토 에피소드용 기본 씬 (최대 3) */
+/** 마찰 에피소드용 기본 씬 (최대 3) */
 export const FRICTION_DEEP_DIVE_PATCH: LayerPatch = {
   showWarZones: true,
   showDiplomaticTension: true,
   showAlliedBlocs: true,
-};
-
-export const TERRITORIAL_DEEP_DIVE_PATCH: LayerPatch = {
-  showWarZones: true,
-  showDiplomaticTension: true,
-  showIslandChains: true,
 };
 
 export function sceneKeysFromPatch(

@@ -20,7 +20,6 @@ import {
   type FrictionCoachStep,
 } from "@/components/FrictionOnboardingCoach";
 import type { FrictionEpisode } from "@/data/frictionEpisodes";
-import type { TerritorialDisputeEpisode } from "@/data/territorialDisputeEpisodes";
 
 export type UseHistoryImmersionActionsOptions = {
   isEconomyViewer: boolean;
@@ -38,7 +37,6 @@ export type UseHistoryImmersionActionsOptions = {
   clearBreakingFlash: () => void;
   exitConflictDeepDive: (opts?: { restore?: boolean }) => void;
   clearFrictionEpisodeTimer: () => void;
-  clearTerritorialSequence: () => void;
   clearHubBriefTimer: () => void;
 
   layerPrefsLiveRef: MutableRefObject<LayerPrefs>;
@@ -58,11 +56,6 @@ export type UseHistoryImmersionActionsOptions = {
   setFrictionEpisodeBrief: Dispatch<SetStateAction<FrictionEpisode | null>>;
   setRegimeSelectedEpisodeId: Dispatch<SetStateAction<string | null>>;
   setFrictionActiveStageId: Dispatch<SetStateAction<string | null>>;
-  setDisputeHotspotSelectedId: Dispatch<SetStateAction<string | null>>;
-  setDisputeEpisodeSelectedId: Dispatch<SetStateAction<string | null>>;
-  setTerritorialEpisodeBrief: Dispatch<SetStateAction<TerritorialDisputeEpisode | null>>;
-  setTerritorialActiveStageId: Dispatch<SetStateAction<string | null>>;
-  setTerritorialRevealedStageIds: Dispatch<SetStateAction<string[]>>;
   setHubBriefOpen: Dispatch<SetStateAction<boolean>>;
   setRegionNavSelection: Dispatch<SetStateAction<import("@/data/navRegions").NavSelection | null>>;
   setFrictionCoachStep: Dispatch<SetStateAction<FrictionCoachStep | null>>;
@@ -81,7 +74,6 @@ export function useHistoryImmersionActions(opts: UseHistoryImmersionActionsOptio
     clearBreakingFlash,
     exitConflictDeepDive,
     clearFrictionEpisodeTimer,
-    clearTerritorialSequence,
     clearHubBriefTimer,
     layerPrefsLiveRef,
     deepDiveSessionRef,
@@ -99,11 +91,6 @@ export function useHistoryImmersionActions(opts: UseHistoryImmersionActionsOptio
     setFrictionEpisodeBrief,
     setRegimeSelectedEpisodeId,
     setFrictionActiveStageId,
-    setDisputeHotspotSelectedId,
-    setDisputeEpisodeSelectedId,
-    setTerritorialEpisodeBrief,
-    setTerritorialActiveStageId,
-    setTerritorialRevealedStageIds,
     setHubBriefOpen,
     setRegionNavSelection,
     setFrictionCoachStep,
@@ -186,7 +173,6 @@ export function useHistoryImmersionActions(opts: UseHistoryImmersionActionsOptio
     setHistoryEntryAlt(null);
     focusAltitudeCeilingRef.current = null;
     clearFrictionEpisodeTimer();
-    clearTerritorialSequence();
     clearHubBriefTimer();
     historyImmersionRef.current = false;
     historyStoryLockedRef.current = false;
@@ -194,11 +180,6 @@ export function useHistoryImmersionActions(opts: UseHistoryImmersionActionsOptio
     setFrictionEpisodeBrief(null);
     setRegimeSelectedEpisodeId(null);
     setFrictionActiveStageId(null);
-    setDisputeHotspotSelectedId(null);
-    setDisputeEpisodeSelectedId(null);
-    setTerritorialEpisodeBrief(null);
-    setTerritorialActiveStageId(null);
-    setTerritorialRevealedStageIds([]);
     setHubBriefOpen(false);
     setRegionNavSelection(null);
     setFrictionCoachStep(null);
@@ -217,7 +198,6 @@ export function useHistoryImmersionActions(opts: UseHistoryImmersionActionsOptio
   }, [
     clearFrictionEpisodeTimer,
     clearHubBriefTimer,
-    clearTerritorialSequence,
     exitConflictDeepDive,
     flyTo,
     focusAltitudeCeilingRef,
@@ -228,8 +208,6 @@ export function useHistoryImmersionActions(opts: UseHistoryImmersionActionsOptio
     historyReturnRef,
     historyRoomTargetRef,
     historyStoryLockedRef,
-    setDisputeEpisodeSelectedId,
-    setDisputeHotspotSelectedId,
     setFrictionActiveStageId,
     setFrictionCoachStep,
     setFrictionEpisodeBrief,
@@ -237,9 +215,6 @@ export function useHistoryImmersionActions(opts: UseHistoryImmersionActionsOptio
     setHubBriefOpen,
     setRegimeSelectedEpisodeId,
     setRegionNavSelection,
-    setTerritorialActiveStageId,
-    setTerritorialEpisodeBrief,
-    setTerritorialRevealedStageIds,
     size.height,
     size.width,
     viewState.altitude,

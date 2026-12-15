@@ -128,7 +128,6 @@ export type ChromeActionsGroup = Pick<
   | "onSetShowFirstVisitTour"
   | "onSetTourActive"
   | "getSceneForShare"
-  | "onSetSentinelActive"
   | "onSetShowCityLabels"
   | "onEndLiveBriefing"
   | "flyTo"
