@@ -360,8 +360,6 @@ export type UseLayerPanelCategoriesArgs = {
   neptunArchivedThreats: unknown[];
   visibleNeptunArchived: unknown[];
   /** 밤 경계·야경 체크박스 */
-  showNightSide: boolean;
-  setShowNightSide: (v: boolean) => void;
 };
 
 export function useLayerPanelCategories({
@@ -661,8 +659,6 @@ export function useLayerPanelCategories({
   neptunThreats,
   neptunArchivedThreats,
   visibleNeptunArchived,
-  showNightSide,
-  setShowNightSide,
 }: UseLayerPanelCategoriesArgs): LayerCategory[] {
   const layerPanelActive = showLeftPanel;
   /** 패널 닫힘 시 deps 고정 — GDELT·카메라 등과 layerCategories 재계산 분리 */
@@ -702,19 +698,8 @@ export function useLayerPanelCategories({
       {
         id: "map",
         title: "지도 · 지명",
-        hint: "도시명 · 철도 · 구름 · 밤 경계 (국경선·해안선은 항상 표시)",
+        hint: "도시명 · 철도 · 구름 (국경선·해안선과 밤 경계·야경은 항상 표시)",
         items: [
-          {
-            id: "night-side",
-            label: labelLanguage === "en" ? "Night side · city lights" : "밤 경계 · 야경",
-            detail: showNightSide
-              ? labelLanguage === "en"
-                ? "Live day/night line · NASA VIIRS lights"
-                : "실시간 낮/밤 · NASA VIIRS 도시 불빛"
-              : "꺼짐",
-            checked: layerPrefs.showNightSide,
-            onChange: setShowNightSide,
-          },
           {
             id: "city-labels",
             label: "도시명",
@@ -762,7 +747,6 @@ export function useLayerPanelCategories({
             showRailGlow: enabled,
             showClouds: enabled,
             showCelestial: enabled,
-            showNightSide: enabled,
           }),
       },
       {
