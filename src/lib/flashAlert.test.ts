@@ -34,19 +34,19 @@ function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAl
 }
 
 describe("번쩍임 시간", () => {
-  it("셋 다 세 번 튄다 — 한 번은 지나가고 두 번은 모자란다", () => {
+  it("급등·급락은 세 번, 속보는 여섯 번 튄다", () => {
     expect(FLASH_PULSES.surge).toBe(3);
     expect(FLASH_PULSES.drop).toBe(3);
-    expect(FLASH_PULSES.breaking).toBe(3);
+    expect(FLASH_PULSES.breaking).toBe(6);
   });
 
-  it("1.2~1.4초 안에 끝난다 — 초당 3회를 넘지 않는 선(광과민 안전)", () => {
+  it("급등·급락은 1.2~1.3초, 속보는 2.5~3초 안에 끝난다. 초당 3회를 넘지 않는 선(광과민 안전)", () => {
     for (const kind of ["surge", "drop"] as const) {
       expect(flashTotalMs(kind)).toBeGreaterThanOrEqual(1_100);
       expect(flashTotalMs(kind)).toBeLessThanOrEqual(1_300);
     }
-    expect(flashTotalMs("breaking")).toBeGreaterThanOrEqual(1_300);
-    expect(flashTotalMs("breaking")).toBeLessThanOrEqual(1_500);
+    expect(flashTotalMs("breaking")).toBeGreaterThanOrEqual(2_500);
+    expect(flashTotalMs("breaking")).toBeLessThanOrEqual(3_000);
     // 1초에 3회를 넘는 섬광은 광과민 발작을 일으킨다 — 펄스 간격이 333ms 아래로 내려가면 안 된다
     for (const kind of ["surge", "drop", "breaking"] as const) {
       expect(FLASH_PULSE_MS[kind]).toBeGreaterThanOrEqual(334);
@@ -60,6 +60,9 @@ describe("번쩍임 시간", () => {
       0,
       FLASH_PULSE_MS.breaking,
       FLASH_PULSE_MS.breaking * 2,
+      FLASH_PULSE_MS.breaking * 3,
+      FLASH_PULSE_MS.breaking * 4,
+      FLASH_PULSE_MS.breaking * 5,
     ]);
   });
 
@@ -180,7 +183,7 @@ describe("알림 세우기", () => {
     pushFlashAlert({ kind: "breaking", title: "속보 하나" }, 1_000);
     pushFlashAlert({ kind: "drop", title: "확률 급락" }, 1_100);
     expect(getFlashAlertState().banner?.title).toBe("속보 하나");
-    expect(BREAKING_BANNER_MS).toBe(6_000);
+    expect(BREAKING_BANNER_MS).toBe(8_000);
   });
 
   it("같은 속보가 곧바로 다시 와도 배너를 두 번 세우지 않는다", () => {
