@@ -121,6 +121,8 @@ export const FIRST_SCREEN_BREAKING_ON: Partial<Record<BooleanLayerKey, boolean>>
   showUkraineStrikesOnRussia: true,
   // 붉은 면 — 사건을 읽는 최소 맥락
   showUkraineControl: true,
+  // 구름 — 적외 위성으로 지금 찍은 구름. 첫 방문자도 별도 조작 없이 본다
+  showClouds: true,
   // 전장 필터 — 속보 핀이 어느 전장인지
   showConflictTheaterIran: true,
   showConflictTheaterLebanon: true,
