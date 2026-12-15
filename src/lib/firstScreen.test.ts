@@ -107,7 +107,11 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
     for (const k of DEMOTED_BACKGROUND) expect(v[k], k).toBe(false);
     // 켜져 있는 것은 사건·해운·영토 레이어뿐 — 지도 백과 레이어 수 제한
-    const on = Object.entries(v).filter(([key, value]) => key !== "labelLanguage" && value === true);
+    // 해와 달·밤 경계는 데이터 레이어가 아니라 지구본 자체의 빛이라 세지 않는다
+    const ambient = new Set(["showCelestial", "showNightSide"]);
+    const on = Object.entries(v).filter(
+      ([key, value]) => key !== "labelLanguage" && !ambient.has(key) && value === true,
+    );
     expect(on.length).toBeLessThanOrEqual(24);
   });
 

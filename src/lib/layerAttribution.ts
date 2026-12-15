@@ -59,6 +59,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
     label: "NOAA/NESDIS GMGSI",
     url: "https://www.ospo.noaa.gov/products/imagery/gmgsi/",
   },
+  showNightSide: {
+    label: "NASA GIBS · VIIRS Black Marble",
+    url: "https://earthdata.nasa.gov/gibs",
+  },
   // 우주·간섭
   showReconSatellites: { label: "CelesTrak", url: "https://celestrak.org/" },
   showSpaceLaunches: { label: "The Space Devs", url: "https://thespacedevs.com/" },

@@ -28,6 +28,11 @@ const CAP_EXEMPT_KEYS = new Set<keyof LayerPrefs>([
   "showLogisticsStress",
   /** 레이어가 아니라 군사 항공기 안의 표시 필터 */
   "showMilitaryAirCoreOnly",
+  /**
+   * 밤 경계·야경 — 화면 위 데이터가 아니라 배경 조명이다. 슬롯을 쓰면 기본 ON이라
+   * 모든 사용자가 레이어 하나를 잃는다(일반 30 · Ultra 16 상한).
+   */
+  "showNightSide",
   ...Object.values(CONFLICT_THEATER_PREF_KEY),
 ]);
 

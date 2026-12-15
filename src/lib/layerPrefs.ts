@@ -285,6 +285,11 @@ export type LayerPrefs = {
   showCrinkInfraPipeline: boolean;
   /** 고압 송전선·배전선 (power=line/minor_line) 전체 지오메트리. 실추출 전까지 기본 OFF. */
   showCrinkInfraPowerLine: boolean;
+  /**
+   * 밤의 지구 — 실시간 낮/밤 경계 음영과 NASA VIIRS 야경 도시 불빛(기본 ON).
+   * 지구본 위 「밤」 칩과 레이어 패널 「지도 · 지명」이 같은 값을 본다.
+   */
+  showNightSide: boolean;
   labelLanguage: LabelLanguage;
 };
 
@@ -471,6 +476,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showCrinkInfraRoad: false,
   showCrinkInfraPipeline: false,
   showCrinkInfraPowerLine: false,
+  /** 밤 경계·야경 — 바로 켜서 살아 있는 지구본을 보여 준다 */
+  showNightSide: true,
   labelLanguage: "ko",
 };
 
