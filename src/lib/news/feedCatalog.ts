@@ -1432,6 +1432,16 @@ const SHARED_ECONOMY: NewsFeedDef[] = [
   },
   {
     url: G(
+      '(Africa OR "Latin America" OR "Central Asia" OR Europe OR ASEAN OR Pacific OR Balkans) (port OR "critical minerals" OR lithium OR "rare earth" OR "data center" OR "subsea cable" OR railway OR "power grid") (Chinese OR Gulf OR Japanese OR Indian OR Turkish OR Korean OR "European Union" OR American) (invest OR stake OR financing OR acquire OR concession)',
+    ),
+    name: "Google · Strategic Investment · Emerging Regions",
+    theater: "global",
+    topic: "economy",
+    econGenre: "infra",
+    unfiltered: true,
+  },
+  {
+    url: G(
       '(Japan OR Korea OR India OR ASEAN OR Taiwan OR "Bank of Japan" OR "Bank of Korea" OR RBI OR "Central Bank of Taiwan") (rate OR inflation OR GDP OR semiconductor OR supply chain OR FDI)',
     ),
     name: "Google · Asia Macro · Peers",

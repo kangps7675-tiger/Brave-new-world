@@ -4,20 +4,21 @@
  * 기업 실적이나 주가가 아니라 국가가 움직이는 큰 돈만 잡는다. 세 조건이 같이 맞아야 한다.
  *   1) 돈이 움직인다: 투자·인수·지분·출자·펀딩, 또는 투자 심사·제한
  *   2) 전략 분야다: 항만·반도체·핵심광물·해저케이블·데이터센터·조선·송유관
- *   3) 국가가 주체이거나 미중이 얽힌다: 국부펀드·국영기업·일대일로·CFIUS·미중
+ *   3) 국가가 주체이거나 국경을 넘는다: 정부·국부펀드·국영기업·보조금·외국인 직접투자·일대일로·CFIUS
+ *      어느 나라든 같다. 미중이 가장 크게 걸릴 뿐 별도 조건이 아니다(미중만 따로 한 번 더 잡는다)
  * 투자 심사와 제한(CFIUS, 대외투자 규제)은 분야 단어가 없어도 중국이 같이 나오면 통과시킨다.
  *
  * 투자 화면(`SHOW_INVESTMENT_UI`)이 꺼져 있어도 이 판별을 통과한 경제 피드 기사는 지정학 속보로 본다.
  */
 
 const MONEY_MOVE_RE =
-  /\b(invest(?:s|ed|ing|ment|ments)?|stakes?|acquir(?:e|es|ed|ing)|acquisition|takeover|buy(?:s|ing)?\s+(?:a\s+)?(?:majority|controlling)|fund(?:s|ed|ing)|bankroll(?:s|ed)?|fdi|pledg(?:e|es|ed)|concession|lease[sd]?)\b|투자|인수|지분|출자|유치|펀딩|조성|임차|운영권|사업권/i;
+  /\b(invest(?:s|ed|ing|ment|ments|ors?)?|financ(?:e|es|ed|ing)|back(?:s|ed|ing)|subsid(?:y|ies|ize|izes|ized)|stakes?|acquir(?:e|es|ed|ing)|acquisition|takeover|buy(?:s|ing)?\s+(?:a\s+)?(?:majority|controlling)|fund(?:s|ed|ing)|bankroll(?:s|ed)?|fdi|pledg(?:e|es|ed)|concession|lease[sd]?)\b|투자|인수|지분|출자|유치|펀딩|조성|임차|운영권|사업권/i;
 
 const STRATEGIC_SECTOR_RE =
   /\b((?:sea|container|deep[\s-]?water)?\s?ports?|terminals?|shipyards?|shipbuilding|semiconductors?|chips?|fabs?|foundr(?:y|ies)|critical\s?minerals?|rare\s?earths?|lithium|cobalt|nickel|graphite|subsea\s?cables?|undersea\s?cables?|submarine\s?cables?|data\s?cent(?:er|re)s?|ai\s?(?:chips?|compute|infrastructure)|pipelines?|lng\s?terminals?|power\s?grids?)\b|항만|항구|터미널|조선소|조선업|반도체|핵심\s?광물|희토류|리튬|코발트|니켈|흑연|해저\s?케이블|데이터\s?센터|송유관|가스관|전력망/i;
 
 const STATE_ACTOR_RE =
-  /\b(sovereign\s?wealth\s?funds?|swf\b|pif\b|public\s?investment\s?fund|qatar\s?investment\s?authority|qia\b|adia\b|abu\s?dhabi\s?investment\s?authority|mubadala|adq\b|china\s?investment\s?corp(?:oration)?|\bcic\b|temasek|gic\b|state[\s-]?owned|soe\b|soes\b|cosco|china\s?merchants|cmport|belt\s?and\s?road|bri\b|aiib|development\s?bank|export[\s-]?import\s?bank|exim|cfius|outbound\s?investment|investment\s?screening)\b|국부\s?펀드|국영|일대일로|국책\s?은행|수출입\s?은행|정부\s?(?:주도|지원)|투자\s?심사|대외\s?투자\s?(?:규제|제한)/i;
+  /\b(sovereign\s?wealth\s?funds?|swf\b|pif\b|public\s?investment\s?fund|qatar\s?investment\s?authority|qia\b|adia\b|abu\s?dhabi\s?investment\s?authority|mubadala|adq\b|china\s?investment\s?corp(?:oration)?|\bcic\b|temasek|gic\b|state[\s-]?owned|soe\b|soes\b|cosco|china\s?merchants|cmport|belt\s?and\s?road|bri\b|aiib|development\s?bank|export[\s-]?import\s?bank|exim|cfius|outbound\s?investment|investment\s?screening|governments?|ministry|ministries|state[\s-]?backed|state[\s-]?run|national\s?(?:fund|champion|development)|subsid(?:y|ies)|foreign\s?(?:direct\s?)?invest(?:ment|ors?)?|overseas\s?invest(?:ment|ors?)?|cross[\s-]?border)\b|정부|국가\s?(?:주도|전략)|보조금|외국인\s?직접|해외\s?(?:투자|진출)|국부\s?펀드|국영|일대일로|국책\s?은행|수출입\s?은행|정부\s?(?:주도|지원)|투자\s?심사|대외\s?투자\s?(?:규제|제한)/i;
 
 const US_CHINA_RE =
   /\b(?:u\.?s\.?|united\s?states|american|washington)\b[^.]{0,80}\b(?:china|chinese|beijing)\b|\b(?:china|chinese|beijing)\b[^.]{0,80}\b(?:u\.?s\.?|united\s?states|american|washington)\b|미중|미·중|미국[^.]{0,30}중국|중국[^.]{0,30}미국/i;
