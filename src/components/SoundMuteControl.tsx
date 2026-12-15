@@ -57,8 +57,8 @@ export function SoundMuteControl({
         aria-pressed={!soundEnabled}
         title={label}
         onClick={() => setSoundEnabled(!soundEnabled)}
-        className={`pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full border border-sky-300/30 bg-[#0a1428]/95 text-sky-50 shadow-xl backdrop-blur-md transition hover:border-sky-200/50 hover:bg-[#0f1c38] ${
-          soundEnabled ? "ring-2 ring-amber-300/35" : "text-slate-400"
+        className={`pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full border border-cv-line/60 bg-cv-layer/95 text-cv-text shadow-xl backdrop-blur-md transition hover:border-cv-lineStrong hover:bg-cv-layer2 ${
+          soundEnabled ? "ring-2 ring-cv-focus/45" : "text-cv-text3"
         } ${className}`}
       >
         <BellIcon muted={!soundEnabled} className="h-7 w-7" />

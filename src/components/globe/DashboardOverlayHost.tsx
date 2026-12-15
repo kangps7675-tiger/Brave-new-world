@@ -887,7 +887,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                 <div className="group/chrome-stash pointer-events-auto relative flex shrink-0 items-start">
                   <button
                     type="button"
-                    className="map-chrome-control flex h-9 min-w-[2.35rem] items-center justify-center rounded-md border border-slate-500/35 bg-slate-950/75 px-2 text-micro font-semibold uppercase tracking-[0.08em] text-slate-200/90 shadow-sm transition group-hover/chrome-stash:border-amber-400/40 group-hover/chrome-stash:text-amber-100"
+                    className="map-chrome-control flex h-9 min-w-[2.35rem] items-center justify-center rounded-md border border-cv-line/60 bg-cv-layer/70 px-2 text-micro font-semibold uppercase tracking-[0.08em] text-cv-text2 shadow-sm transition group-hover/chrome-stash:border-cv-lineStrong group-hover/chrome-stash:text-cv-text"
                     aria-label={
                       labelLanguage === "en"
                         ? "Air alerts and tips"
@@ -986,7 +986,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               onClick={() => onSetShowMobileAlertFeed((prev) => !prev)}
               aria-label={labelLanguage === "en" ? "Alerts" : "알림"}
               aria-pressed={showMobileAlertFeed}
-              className="map-chrome-control tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-300/25 bg-slate-950/70 text-[15px] text-sky-100 shadow-sm transition hover:border-sky-200/45"
+              className="map-chrome-control tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cv-line/60 bg-cv-layer/70 text-[15px] text-cv-text shadow-sm transition hover:border-cv-lineStrong"
             >
               🔔
             </button>
