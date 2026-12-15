@@ -39,7 +39,7 @@ export function LeftIconDock({
   if (hidden || items.length === 0) return null;
   return (
     <nav
-      className={`cv-desktop-only pointer-events-auto fixed left-1.5 top-1/2 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-2xl border border-sky-200/15 bg-[#08131f]/55 p-1 shadow-xl backdrop-blur-xl ${zc("nav")}`}
+      className={`cv-desktop-only pointer-events-auto fixed left-1.5 top-1/2 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-2xl border border-cv-line/40 bg-cv-layer/60 p-1 shadow-xl backdrop-blur-xl ${zc("nav")}`}
       aria-label={en ? "Main tools" : "주요 도구"}
       data-left-icon-dock
     >
@@ -58,7 +58,7 @@ export function LeftIconDock({
             : "border-transparent text-sky-50/80 hover:border-sky-200/30 hover:bg-sky-400/12 hover:text-sky-50"
         }`;
         const tooltip = (
-          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-sky-200/25 bg-[#08131f]/95 px-2 py-1 text-micro text-sky-50 shadow-lg group-hover:block group-focus-visible:block">
+          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-cv-line bg-cv-layer/95 px-2 py-1 text-micro text-sky-50 shadow-lg group-hover:block group-focus-visible:block">
             {item.hint}
           </span>
         );

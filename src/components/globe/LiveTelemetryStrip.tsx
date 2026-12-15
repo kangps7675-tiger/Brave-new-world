@@ -122,7 +122,7 @@ export function LiveTelemetryStrip({
           role="group"
           aria-label={label}
           title={label}
-          className={`pointer-events-none flex max-w-full flex-wrap items-center justify-center border border-sky-200/15 bg-[#08131f]/60 font-mono text-micro tabular-nums text-sky-100/75 shadow-lg backdrop-blur-xl ${
+          className={`pointer-events-none flex max-w-full flex-wrap items-center justify-center border border-cv-line/40 bg-cv-layer/60 font-mono text-micro tabular-nums text-sky-100/75 shadow-lg backdrop-blur-xl ${
             compact
               ? "gap-x-1 gap-y-0.5 rounded-2xl px-2 py-0.5"
               : "gap-2 rounded-full px-2.5 py-1"

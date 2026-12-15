@@ -31,7 +31,7 @@ export function ExternalLayerChips({
       data-external-layer-chips
       role="group"
       aria-label={en ? "Map layers" : "지도 레이어"}
-      className={`pointer-events-auto flex max-w-full items-center gap-0.5 rounded-full border border-sky-200/15 bg-[#08131f]/60 shadow-lg backdrop-blur-xl ${
+      className={`pointer-events-auto flex max-w-full items-center gap-0.5 rounded-full border border-cv-line/40 bg-cv-layer/60 shadow-lg backdrop-blur-xl ${
         compact ? "p-0.5" : "p-1"
       }`}
     >

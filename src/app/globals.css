@@ -9,6 +9,32 @@
   --panel: rgba(15, 20, 28, 0.82);
   --panel-border: rgba(69, 243, 255, 0.14);
   --accent: rgba(0, 255, 204, 0.85);
+  /*
+   * 색 토큰. 어두운 면은 IBM Carbon g100 값을 따른다.
+   * 새 화면은 hex나 sky-200/15 같은 임의 값을 쓰지 말고 tailwind의 cv-* 이름을 쓴다.
+   * 값은 "R G B" 채널로 두어 bg-cv-layer/60 처럼 투명도를 붙일 수 있다.
+   */
+  --cv-bg: 22 22 22; /* #161616 */
+  --cv-layer: 38 38 38; /* #262626 */
+  --cv-layer-2: 57 57 57; /* #393939 */
+  --cv-line: 82 82 82; /* #525252 */
+  --cv-line-strong: 111 111 111; /* #6f6f6f */
+  --cv-text: 244 244 244; /* #f4f4f4 */
+  --cv-text-2: 198 198 198; /* #c6c6c6 */
+  --cv-text-3: 141 141 141; /* #8d8d8d */
+  --cv-focus: 120 169 255; /* #78a9ff */
+  --cv-info: 69 137 255; /* #4589ff */
+  --cv-warn: 241 194 27; /* #f1c21b */
+  --cv-danger: 250 77 86; /* #fa4d56 */
+  --cv-ok: 66 190 101; /* #42be65 */
+  /* 종이(사건 파일 전용). 어두운 면에서는 쓰지 않는다. */
+  --cv-paper: 245 239 228; /* #f5efe4 */
+  --cv-paper-raised: 251 246 234; /* #fbf6ea */
+  --cv-paper-line: 221 212 195; /* #ddd4c3 */
+  --cv-ink: 20 19 16; /* #141310 */
+  --cv-ink-2: 91 79 61; /* #5b4f3d */
+  --cv-brown: 107 74 34; /* #6b4a22 */
+  --cv-mark: 142 42 32; /* #8e2a20 */
   /* MapLegend + intel stack clearance (collapsed default; expanded via JS measure) */
   --bottom-intel-stack-clearance: 3.5rem;
   --bottom-chrome-floor: calc(0.75rem + env(safe-area-inset-bottom, 0px));
