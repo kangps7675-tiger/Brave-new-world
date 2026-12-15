@@ -20,6 +20,7 @@ export const PAUSED_MAP_GLOBE_IMMEDIATE_PROPS = [
   "showClouds",
   "showCelestial",
   "showNightSide",
+  "showStrikeFlash",
   "mapStyleUrl",
 ] as const;
 

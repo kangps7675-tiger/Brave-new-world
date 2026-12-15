@@ -221,6 +221,8 @@ export interface UseGlobeMapGlobePropsParams {
   showCelestial: boolean;
   /** 밤 경계·야경 체크박스 — 기본 ON, 초경량 모드에서는 음영만 */
   showNightSide: boolean;
+  /** 밤 쪽 폭발 섬광 체크박스 — 기본 ON */
+  showStrikeFlash: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -322,6 +324,7 @@ export function buildGlobeMapProps(
     showClouds,
     showCelestial,
     showNightSide,
+    showStrikeFlash,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -383,6 +386,7 @@ export function buildGlobeMapProps(
     showClouds,
     showCelestial,
     showNightSide: historyOn ? false : showNightSide,
+    showStrikeFlash: historyOn ? false : showStrikeFlash,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: historyOn ? false : showIslandChains,
     missileRangeFc: historyOn ? null : missileRangeFc,
