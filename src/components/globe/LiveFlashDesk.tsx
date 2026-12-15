@@ -98,14 +98,14 @@ const CAT_LABEL: Record<DeskGroupId, { ko: string; en: string; ink: string }> = 
 };
 
 /** 종이와 잉크 — 사건 파일(ParchmentDossier)과 같은 팔레트 */
-const PAPER = "#F5EFE4";
-const INK = "#141310";
+const PAPER = "rgb(var(--cv-paper))";
+const INK = "rgb(var(--cv-ink))";
 const BODY = "#3A362E";
-const MUTED = "#5B4F3D";
+const MUTED = "rgb(var(--cv-ink-2))";
 const FAINT = "#665E50";
-const RULE = "#DDD4C3";
+const RULE = "rgb(var(--cv-paper-line))";
 const RULE_ROW = "#E8E0D1";
-const ALERT_INK = "#8E2A20";
+const ALERT_INK = "rgb(var(--cv-mark))";
 
 /** 이 시간 안에 들어온 속보에 NEW 표시를 단다 (지나면 저절로 사라진다) */
 const NEW_WINDOW_MS = 30 * 60_000;
@@ -627,7 +627,7 @@ export function LiveFlashDesk({
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className={`pointer-events-auto fixed inset-x-2 bottom-2 flex items-center justify-between gap-2 border px-3 py-2 text-left text-micro font-semibold text-[#141310] shadow-2xl sm:left-auto sm:right-3 sm:w-80 ${zc("alert")}`}
+        className={`pointer-events-auto fixed inset-x-2 bottom-2 flex items-center justify-between gap-2 border px-3 py-2 text-left text-micro font-semibold text-cv-ink shadow-2xl sm:left-auto sm:right-3 sm:w-80 ${zc("alert")}`}
         style={{ borderColor: RULE, background: PAPER }}
         aria-label={en ? "Open case file" : "사건 파일 열기"}
       >
@@ -645,7 +645,7 @@ export function LiveFlashDesk({
       {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다.
           데스크톱(stackAboveDock)에서는 도크 기둥과 같은 자리에 겹쳐 서서 도크를 덮는다. 닫으면 도크가 보인다. */}
       <aside
-        className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] text-[#141310] shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 ${
+        className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden border border-cv-paperLine bg-cv-paper text-cv-ink shadow-2xl sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 ${
           stackAboveDock ? "" : narrow ? "sm:w-[20rem]" : "sm:w-[23rem]"
         } ${item ? "invisible" : ""} ${zc("alert")}`}
         style={stackAboveDock ? stackBox : undefined}
@@ -654,7 +654,7 @@ export function LiveFlashDesk({
         data-live-flash-desk
         data-desk-stacked={stackAboveDock ? "1" : undefined}
       >
-        <header className="flex shrink-0 items-baseline gap-2 border-b px-3 py-2" style={{ borderColor: "rgba(20,19,16,0.55)" }}>
+        <header className="flex shrink-0 items-baseline gap-2 border-b px-3 py-2" style={{ borderColor: "rgb(var(--cv-ink) / 0.55)" }}>
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-rose-600" aria-hidden />
           <p className="shrink-0 font-mono text-micro uppercase leading-none tracking-[0.18em]">{BRAND_NAME[en ? "en" : "ko"].toUpperCase()}</p>
           <p className="truncate text-micro font-bold leading-none">{en ? "Live flashes" : "실시간 속보"}</p>
@@ -719,7 +719,7 @@ export function LiveFlashDesk({
           구경만 하고 나가도 매일 아침 한 통 받아 볼 수 있게, 목록 위에 한 번만 건다.
         */}
         {onOpenBriefingSignup ? (
-          <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: RULE, background: "#FBF6EA" }}>
+          <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: RULE, background: "rgb(var(--cv-paper-raised))" }}>
             <button
               type="button"
               onClick={onOpenBriefingSignup}
@@ -758,7 +758,7 @@ export function LiveFlashDesk({
           {groups.map((g) => (
             <div key={g.cat}>
               <p
-                className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b bg-[#F5EFE4] px-3 py-1 font-mono text-micro uppercase tracking-[0.12em]"
+                className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b bg-cv-paper px-3 py-1 font-mono text-micro uppercase tracking-[0.12em]"
                 style={{ borderColor: RULE, color: FAINT }}
               >
                 <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: CAT_LABEL[g.cat].ink }} />
@@ -802,7 +802,7 @@ export function LiveFlashDesk({
                         data-flash-card
                         className={`flex min-w-0 flex-1 gap-2.5 py-3 pl-3.5 pr-1.5 text-left transition-colors ${
                           landedIds.has(it.id) ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
-                        } ${on ? "bg-[#FBF6EA]" : "hover:bg-[#FBF6EA]"}`}
+                        } ${on ? "bg-cv-paperRaised" : "hover:bg-cv-paperRaised"}`}
                         style={{
                           boxShadow: on ? `inset 2px 0 0 ${INK}` : fresh ? `inset 2px 0 0 ${ALERT_INK}` : undefined,
                           animationDelay: delay != null ? `${delay}ms` : undefined,
@@ -830,7 +830,7 @@ export function LiveFlashDesk({
                           {card.kind === "article" ? (
                             <span
                               className="absolute bottom-0 left-0 px-1 font-mono text-micro leading-[1.4]"
-                              style={{ background: "rgba(245,239,228,0.92)", color: MUTED }}
+                              style={{ background: "rgb(var(--cv-paper) / 0.92)", color: MUTED }}
                             >
                               {en ? "article" : "기사"}
                             </span>
@@ -915,7 +915,7 @@ export function LiveFlashDesk({
                           </span>
                         </span>
                         {/* 제목 — 두꺼운 고딕. 목록을 훑을 때 가장 먼저 읽히는 한 줄 */}
-                        <span className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-[#141310]">
+                        <span className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-ink">
                           <span className="line-clamp-2">{tr(it.title)}</span>
                         </span>
                         {/* 요약 — 명조. 카드 안에서 제목 다음으로 읽혀야 하는 글이라 11px을 걷어냈다 */}
@@ -1005,7 +1005,7 @@ export function LiveFlashDesk({
                               target="_blank"
                               rel="noopener noreferrer"
                               title={`${en ? hit.leader.titleEn : hit.leader.titleKo} · ${en ? "opens in a new tab" : "새 탭에서 열기"}`}
-                              className="border px-1 font-sans text-micro font-bold leading-[1.4] transition-colors hover:border-[#8E2A20]"
+                              className="border px-1 font-sans text-micro font-bold leading-[1.4] transition-colors hover:border-cv-mark"
                               style={{ borderColor: "#C08A80", color: ALERT_INK, background: "#F7EDE9" }}
                             >
                               {en ? hit.leader.nameEn : hit.leader.nameKo}
@@ -1099,7 +1099,7 @@ export function LiveFlashDesk({
           aria-label={en ? "Event briefing" : "사건 브리핑"}
           data-desk-briefing
         >
-          <div className="mx-auto flex h-full min-h-0 w-full max-w-[96rem] flex-col overflow-hidden border border-[#DDD4C3] bg-[#F5EFE4] shadow-2xl">
+          <div className="mx-auto flex h-full min-h-0 w-full max-w-[96rem] flex-col overflow-hidden border border-cv-paperLine bg-cv-paper shadow-2xl">
             {dossier}
           </div>
         </div>
