@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { zc } from "@/lib/uiStack";
+import { usePaperFlyOnUnmount } from "@/hooks/usePaperFlyOnUnmount";
+import { z, zc } from "@/lib/uiStack";
 import {
   BREAKING_BANNER_MS,
   clearFlashEdge,
@@ -182,6 +183,8 @@ export function FlashAlertOverlay({
  *
  * 누르면 그 자리로 날아간다(지구본을 보던 사람의 시선을 좌표까지 옮기는 일).
  * 좌표가 없으면 누를 것이 없으므로 본문을 버튼이 아니라 글자로 둔다.
+ *
+ * 6초가 지나거나 닫으면 종이처럼 접혀 속보 수신함으로 날아간다(모션 줄이기면 그냥 내려간다).
  */
 export function BreakingFlashBanner({
   lang,
@@ -195,6 +198,12 @@ export function BreakingFlashBanner({
   onDismiss: () => void;
 }) {
   const en = lang === "en";
+  // 내려갈 때 속보 수신함으로 날아간다. 수신함이 열려 있으면 단추가 없으니 열린 창으로 간다
+  const paperRef = useRef<HTMLDivElement>(null);
+  usePaperFlyOnUnmount(
+    paperRef,
+    { targets: ["[data-desk-inbox-toggle]", "[data-live-flash-desk]"], zIndex: z("toast") },
+  );
   const hasCoords = alert.lat != null && alert.lng != null;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
@@ -230,6 +239,7 @@ export function BreakingFlashBanner({
 
   return (
     <div
+      ref={paperRef}
       role="alert"
       data-breaking-flash-banner
       className="breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 border-cv-line border-l-cv-danger bg-cv-layer/95 px-3 py-2 shadow-2xl backdrop-blur-md"

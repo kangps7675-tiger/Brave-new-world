@@ -1,9 +1,11 @@
 "use client";
 
+import { useRef } from "react";
 import type { CSSProperties } from "react";
+import { usePaperFlyOnUnmount } from "@/hooks/usePaperFlyOnUnmount";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
-import { zc } from "@/lib/uiStack";
+import { z, zc } from "@/lib/uiStack";
 import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
@@ -63,6 +65,10 @@ export function PolymarketSpikeCard({
   trigger,
 }: PolymarketSpikeCardProps) {
   const en = lang === "en";
+  // 시간이 다 되거나 ×로 닫으면 예측 시장 칩으로 날아간다. 눌러서 창을 연 경우는 창이 칩 옆에서 열리므로 날리지 않는다
+  const paperRef = useRef<HTMLElement>(null);
+  const openedRef = useRef(false);
+  usePaperFlyOnUnmount(paperRef, { targets: ["[data-polymarket-nav-chip] button"], zIndex: z("panel") }, openedRef);
   const up = alert.move.direction === "spike";
   const neon = SPIKE_NEON[up ? "spike" : "drop"];
   const accent = neon.edge;
@@ -71,6 +77,7 @@ export function PolymarketSpikeCard({
 
   return (
     <article
+      ref={paperRef}
       role="alert"
       data-ui-dismiss
       data-polymarket-spike-card={alert.move.direction}
@@ -118,7 +125,13 @@ export function PolymarketSpikeCard({
         </button>
       </div>
 
-      <button type="button" onClick={onOpen} className="block w-full px-2.5 py-2 text-left hover:bg-black/[0.03]">
+      <button
+        type="button"
+        onClick={() => {
+          openedRef.current = true;
+          onOpen();
+        }}
+        className="block w-full px-2.5 py-2 text-left hover:bg-black/[0.03]">
         <p className="line-clamp-2 text-meta leading-snug" style={{ color: PM_INK }}>
           {alert.market.question}
         </p>
