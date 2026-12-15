@@ -1,51 +1,111 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { makeStars } from "@/lib/starField";
+import type { MapRef } from "react-map-gl/maplibre";
+import { cameraFromMap } from "@/lib/celestialCamera";
+import { drawSky, parseSkyData, type SkyData } from "@/lib/skyRender";
 
-const COLORS = {
-  neutral: "244, 244, 244",
-  warm: "255, 232, 190",
-  cool: "190, 214, 255",
+/** 이 줌보다 가까우면 지도가 화면을 다 덮어서 하늘을 그리지 않는다 */
+const HIDE_ABOVE_ZOOM = 7;
+/** 지구가 자전하는 만큼 하늘도 돌아간다. 30초에 0.125도(몇 px)라서 이 주기면 눈에 띄지 않는다. */
+const REFRESH_MS = 30_000;
+
+let skyPromise: Promise<SkyData> | null = null;
+
+function loadSky(): Promise<SkyData> {
+  if (!skyPromise) {
+    skyPromise = Promise.all([
+      fetch("/sky/stars.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error("stars")))),
+      fetch("/sky/milkyway.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error("milkyway")))),
+    ])
+      .then(([stars, milkyWay]) => parseSkyData(stars, milkyWay))
+      .catch((error) => {
+        skyPromise = null;
+        throw error;
+      });
+  }
+  return skyPromise;
+}
+
+type Props = {
+  mapRef: React.RefObject<MapRef | null>;
+  mapLoaded: boolean;
 };
 
 /**
- * 지구본 뒤쪽 우주에 깔리는 별. 지도 캔버스보다 아래에 깔려서 지구본이 별을 가린다.
- * 정지한 그림이고 클릭을 받지 않는다. 화면 크기가 바뀔 때만 다시 그린다.
+ * 지구본 뒤쪽 우주에 깔리는 실제 하늘: Hipparcos 6등성까지의 별, 은하수, 수성~토성.
+ * 지금 시각의 항성시와 세차를 반영해 지구본 카메라와 같은 방향으로 그린다. 지도 캔버스보다
+ * 아래에 깔려서 지구본이 하늘을 가린다. 클릭을 받지 않는다.
  */
-export default function StarField() {
-  const ref = useRef<HTMLCanvasElement>(null);
+export default function StarField({ mapRef, mapLoaded }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const canvas = ref.current;
-    const host = canvas?.parentElement;
-    if (!canvas || !host) return;
+    const canvas = canvasRef.current;
+    const map = mapLoaded ? mapRef.current?.getMap() : null;
+    if (!canvas || !map) return;
 
-    const draw = () => {
-      const w = host.clientWidth;
-      const h = host.clientHeight;
-      if (w < 2 || h < 2) return;
+    let data: SkyData | null = null;
+    let raf = 0;
+    let disposed = false;
+
+    const render = () => {
+      raf = 0;
+      if (disposed || !data) return;
+      const cam = cameraFromMap(map);
+      if (cam.width < 2 || cam.height < 2) return;
+      if (map.getZoom() > HIDE_ABOVE_ZOOM) {
+        canvas.style.display = "none";
+        return;
+      }
+      canvas.style.display = "block";
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      const w = Math.round(cam.width * dpr);
+      const h = Math.round(cam.height * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      for (const s of makeStars(w, h)) {
-        const rgb = s.tint > 0 ? COLORS.warm : s.tint < 0 ? COLORS.cool : COLORS.neutral;
-        ctx.fillStyle = `rgba(${rgb}, ${s.alpha})`;
-        ctx.beginPath();
-        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
-        ctx.fill();
+      try {
+        drawSky(ctx, cam, new Date(), data);
+      } catch {
+        /* 배경 장식이다. 계산이 틀어져도 지도는 살린다 */
       }
     };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(render);
+    };
 
-    draw();
-    const ro = new ResizeObserver(draw);
-    ro.observe(host);
-    return () => ro.disconnect();
-  }, []);
+    loadSky()
+      .then((loaded) => {
+        data = loaded;
+        schedule();
+      })
+      .catch(() => {
+        /* 별 목록을 못 받으면 하늘 없이 둔다 */
+      });
 
-  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
+    map.on("move", schedule);
+    map.on("resize", schedule);
+    const timer = window.setInterval(schedule, REFRESH_MS);
+    return () => {
+      disposed = true;
+      map.off("move", schedule);
+      map.off("resize", schedule);
+      window.clearInterval(timer);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [mapRef, mapLoaded]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden
+      className="pointer-events-none absolute inset-0 h-full w-full"
+      style={{ display: "none" }}
+    />
+  );
 }

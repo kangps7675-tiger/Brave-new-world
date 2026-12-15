@@ -189,6 +189,7 @@ import {
   flamesFromLiveua,
   flamesFromNews,
   flamesFromNewfeeds,
+  flamesFromUkmto,
   mergeStrikeFlames,
   type StrikeFlame,
 } from "@/lib/strikeFlames";
@@ -1621,6 +1622,16 @@ export function GlobeDashboard({
     [applyLayerPrefs, draftPrefs, isCompactUi, layerPrefs, showLeftPanel],
   );
 
+  /**
+   * WebGL 컨텍스트가 죽으면(그래픽 메모리 부족: 내장 GPU에서 레이어가 쌓일 때) 가벼운 모드로 내린다.
+   * 저장까지 하므로 다음 접속도 가볍게 열린다. 사용자가 일부러 끈 경우에도 같은 일이 또 일어나면
+   * 다시 내려간다 — 죽은 컨텍스트를 같은 무게로 되살리면 다시 죽는다.
+   */
+  const handleWebglContextLost = useCallback(() => {
+    if (ultraLiteRef.current) return;
+    handleUltraLiteToggle(true);
+  }, [handleUltraLiteToggle]);
+
   const handleShowLayerHoverInfoToggle = useCallback((on: boolean) => {
     setShowLayerHoverInfo(on);
     savePerfPrefs({ showLayerHoverInfo: on });
@@ -1979,6 +1990,7 @@ export function GlobeDashboard({
             // 우선순위: liveuamap → NewFeeds → RSS (같은 사건은 앞쪽만)
             flamesFromLiveua(liveuaEvents, labelLanguage === "ko"),
             flamesFromNewfeeds(nfStrikeRaw),
+            flamesFromUkmto(ukmtoIncidents),
             flamesFromNews(
               [
                 ...(newsStreamPayload?.hero ? [newsStreamPayload.hero] : []),
@@ -2617,7 +2629,7 @@ export function GlobeDashboard({
         const fromFeed = f.origin === "liveuamap" || f.origin === "telegram";
         const ev = fromFeed ? liveuaEvents.find((e) => e.id === f.id) : undefined;
         const stackSource: StackItem["source"] =
-          f.origin === "newfeeds" ? "newfeeds" : f.origin === "rss" ? "rss" : "liveua";
+          f.origin === "newfeeds" ? "newfeeds" : f.origin === "rss" ? "rss" : f.origin === "ukmto" ? "ukmto" : "liveua";
         return {
           id: f.id,
           source: stackSource,
@@ -6508,6 +6520,7 @@ export function GlobeDashboard({
     globeTextures,
     basemapMode,
     ultraLite,
+    onWebglContextLost: handleWebglContextLost,
     mapInteractiveLayerIds,
     showIslandChains,
     missileRangeFc,

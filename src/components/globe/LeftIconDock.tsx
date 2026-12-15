@@ -12,6 +12,8 @@ export type LeftDockItem = {
   active?: boolean;
   onPress?: () => void;
   href?: string;
+  /** 아이콘 모서리에 붙는 숫자. 0이거나 없으면 달지 않는다 */
+  badge?: number;
   /** 예측 시장처럼 자체 팝오버를 가진 칸은 그 컴포넌트를 그대로 꽂는다 */
   node?: ReactNode;
 };
@@ -50,6 +52,15 @@ export function LeftIconDock({
               {item.glyph}
             </span>
             <span className="mt-0.5 text-center text-micro leading-[1.05] opacity-80">{item.label}</span>
+            {item.badge && item.badge > 0 ? (
+              <span
+                aria-hidden
+                data-left-dock-badge={item.id}
+                className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-full border border-cv-bg bg-cv-warn px-1 text-center text-micro font-semibold leading-[1.1rem] text-cv-bg"
+              >
+                {item.badge > 99 ? "99+" : item.badge}
+              </span>
+            ) : null}
           </>
         );
         const base = `group relative flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition ${
