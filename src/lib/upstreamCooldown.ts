@@ -28,6 +28,14 @@ export type UpstreamFailure = {
 export const BLOCKED_COOLDOWN_MS = 6 * 60 * 60_000;
 /** 429 — 요청 제한. 잠깐 쉬면 풀린다 */
 export const RATE_LIMIT_COOLDOWN_MS = 15 * 60_000;
+/**
+ * 연결 자체가 안 되는 경우(DNS·TLS·TCP 타임아웃).
+ *
+ * 상태 코드가 없으니 예전에는 쿨다운을 안 걸었는데, 그 탓에 OpenSky 전세계 조회가
+ * 막힌 회선에서 **요청마다 25초를 기다린 뒤** D1 로 떨어졌다(운영 실측 19~20초).
+ * 같은 망이면 몇 분 안에 다시 물어도 같으므로 짧게 기억하고 그동안 D1 로 바로 답한다.
+ */
+export const NETWORK_COOLDOWN_MS = 5 * 60_000;
 
 const state = new Map<string, UpstreamFailure>();
 
@@ -61,16 +69,20 @@ export function coolingDown(key: string, now = Date.now()): UpstreamFailure | nu
 /**
  * 실패를 기록한다.
  *
+ * @param options.kind `network` 면 상태 코드가 없어도(연결 실패) 짧은 쿨다운을 건다
  * @returns entered — 이번에 쿨다운에 들어갔는지(그때만 로그 한 줄을 남기면 된다)
  * @returns entry — 쿨다운 중이면 항목, 아니면 null
  */
 export function noteUpstreamFailure(
   key: string,
-  options: { status?: number | null; reason?: string; now?: number } = {},
+  options: { status?: number | null; reason?: string; kind?: "network"; now?: number } = {},
 ): { entered: boolean; entry: UpstreamFailure | null } {
   const now = options.now ?? Date.now();
   const status = options.status ?? null;
-  const ms = cooldownForStatus(status);
+  const ms =
+    options.kind === "network" && status == null
+      ? NETWORK_COOLDOWN_MS
+      : cooldownForStatus(status);
   if (ms == null) return { entered: false, entry: null };
 
   const previous = state.get(key);

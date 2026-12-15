@@ -4,7 +4,7 @@ import { SUBMARINE_TUNNEL_SEED } from "@/data/submarineTunnels";
 import { getDb } from "@/db";
 import { adsbAircraft, aisVessels, submarineTunnels } from "@/db/schema";
 import { enrichAisClassification, matchesStoredAisCategory } from "@/lib/aisVesselClass";
-import { thinWorldwide } from "@/lib/adsbWorld";
+import { ADSB_CIV_MAX_AGE_MIN, thinWorldwide } from "@/lib/adsbWorld";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 import { balanceWorldSample, CHOKEPOINT_BOXES } from "@/lib/aisSampling";
 
@@ -15,13 +15,13 @@ export const ADSB_D1_TTL_MS = 25 * 60_000;
 /**
  * 민항 D1 신선도.
  *
- * 무료 회전은 12거점(`ADSB_CORE_HUBS`)을 3곳씩 4틱(40분)에 한 바퀴 돈다. 신선도를 군용과
+ * 무료 회전은 15거점(`ADSB_CORE_HUBS`)을 3곳씩 5틱(50분)에 한 바퀴 돈다. 신선도를 군용과
  * 같이 25분으로 두면, 한 바퀴 중 마지막 두 틱의 허브가 만료돼 지구본에 동아시아·호주·
  * 남미가 통째로 사라졌다 — OpenSky 가 타임아웃할 때 보이던 증상이다.
- * 한 바퀴(40분)에 틱 하나반(15분)을 더한 55분을 창으로 잡는다: 한 틱이 429·403 으로
- * 비어도 12거점이 모두 살아 있고, 위치가 한 시간을 넘게 낡지도 않는다.
+ * 한 바퀴(50분)에 틱 하나 반을 더한 55분을 창으로 잡는다: 한 틱이 429·403 으로
+ * 비어도 15거점이 거의 살아 있고, 위치가 한 시간을 넘게 낡지도 않는다.
  */
-export const ADSB_CIV_D1_TTL_MS = 55 * 60_000;
+export const ADSB_CIV_D1_TTL_MS = ADSB_CIV_MAX_AGE_MIN * 60_000;
 /** 신선 샘플이 얇을 때 최근 스냅샷으로 max까지 채움 (위치는 수시간 이내) */
 export const AIS_D1_BACKFILL_MS = 3 * 60 * 60_000;
 /** 신선 데이터 없을 때 체크박스 빈 화면 방지용 스태일 허용 상한 */

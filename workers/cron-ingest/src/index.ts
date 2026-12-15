@@ -23,7 +23,7 @@ import {
 import { fetchAisVessels } from "./ais";
 import { spreadByGrid } from "./aisSpread";
 import { buildAisZoneCrossings } from "./aisZones";
-import { fetchAdsbAircraft } from "./adsb";
+import { adsbMaxAgeMinutes, fetchAdsbAircraft } from "./adsb";
 import { runAdsbxDensify } from "./adsbxDensify";
 import { fetchFirmsForTheaters } from "./firms";
 import { fetchGdeltTensionPoints } from "./gdeltExport";
@@ -1421,11 +1421,18 @@ const worker = {
       const south = num("south");
       const east = num("east");
       const north = num("north");
+      // 민항은 허브 회전 한 바퀴(50분)를 기다려야 한다 — 기본 15분으로 자르면 0건이 흔했다
+      const maxAgeParam = num("maxAge");
+      const maxAgeMinutes =
+        maxAgeParam != null && maxAgeParam > 0
+          ? Math.min(24 * 60, Math.floor(maxAgeParam))
+          : adsbMaxAgeMinutes(mode);
       let aircraft: Array<Record<string, unknown>> = [];
       try {
         const rows = await readAdsbAircraft(env.DB, {
           mode,
           limit: max,
+          maxAgeMinutes,
           west: west ?? undefined,
           south: south ?? undefined,
           east: east ?? undefined,

@@ -55,14 +55,14 @@ describe("selectWorldwideAdsbRows", () => {
 
 /**
  * 운영 증상: OpenSky 가 타임아웃하면 D1 에는 adsb.lol 허브 몫만 남는다.
- * 무료 회전은 12거점을 3곳씩 4틱(40분)에 한 바퀴 도는데, 신선도가 25분이면
+ * 무료 회전은 15거점을 3곳씩 5틱(50분)에 한 바퀴 도는데, 신선도가 25분이면
  * 마지막 두 틱의 허브(동아시아·호주·남미)가 만료돼 지구본에 중동만 떴다.
  */
 describe("민항 D1 신선도와 허브 회전", () => {
-  it("무료 회전 한 바퀴(40분)이 신선도 안에서 끝난다", () => {
+  it("무료 회전 한 바퀴(50분)이 신선도 안에서 끝난다", () => {
     const perTick = adsbLolHubsPerTick({ hasKey: false });
     const cycleMs = adsbRotationCycleMs(perTick);
-    expect(cycleMs).toBe(40 * 60_000);
+    expect(cycleMs).toBe(50 * 60_000);
     // 한 틱이 429·403 으로 비어도 남은 허브가 살아 있도록 여유를 둔다
     expect(ADSB_CIV_D1_TTL_MS).toBeGreaterThanOrEqual(cycleMs + 5 * 60_000);
   });
