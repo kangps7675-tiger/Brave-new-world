@@ -66,52 +66,52 @@ export function MapAttributionBar({
 
   return (
     <div
-      className={`map-attribution-bar pointer-events-auto fixed bottom-2 left-2 z-30 flex max-w-[min(94vw,42rem)] flex-wrap items-center gap-1.5 overflow-hidden rounded-md border border-white/10 bg-[#04070f]/75 px-2 py-1 text-micro leading-none text-slate-400 backdrop-blur-sm ${className}`}
+      className={`map-attribution-bar pointer-events-auto fixed bottom-2 left-2 z-30 flex max-w-[min(94vw,42rem)] flex-wrap items-center gap-1.5 overflow-hidden rounded-md border border-cv-line/40 bg-cv-bg/75 px-2 py-1 text-micro leading-none text-cv-text3 backdrop-blur-sm ${className}`}
     >
       {/* 베이스맵 — 라이선스상 상시 노출 */}
-      <span aria-hidden className="text-slate-500">
+      <span aria-hidden className="text-cv-text3/70">
         ©
       </span>
       <a
         href="https://openfreemap.org/"
         target="_blank"
         rel="noopener noreferrer"
-        className="shrink-0 transition hover:text-slate-200"
+        className="shrink-0 transition hover:text-cv-text"
       >
         OpenFreeMap
       </a>
-      <span aria-hidden className="text-slate-600">
+      <span aria-hidden className="text-cv-text3/50">
         ·
       </span>
       <a
         href="https://www.openstreetmap.org/copyright"
         target="_blank"
         rel="noopener noreferrer"
-        className="shrink-0 transition hover:text-slate-200"
+        className="shrink-0 transition hover:text-cv-text"
       >
         OSM
       </a>
       {basemapMode === "terrain" ? (
         <>
-          <span aria-hidden className="text-slate-600">
+          <span aria-hidden className="text-cv-text3/50">
             ·
           </span>
           <a
             href="https://www.esri.com/en-us/legal/terms/data-attributions"
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 transition hover:text-slate-200"
+            className="shrink-0 transition hover:text-cv-text"
           >
             Esri
           </a>
-          <span aria-hidden className="text-slate-600">
+          <span aria-hidden className="text-cv-text3/50">
             ·
           </span>
           <a
             href="https://cesium.com/platform/cesium-ion/content/cesium-osm-buildings/"
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 transition hover:text-slate-200"
+            className="shrink-0 transition hover:text-cv-text"
           >
             Cesium OSM Buildings
           </a>
@@ -121,14 +121,14 @@ export function MapAttributionBar({
       {/* 켜진 레이어 출처 */}
       {shown.length > 0 ? (
         <>
-          <span aria-hidden className="text-slate-600">
+          <span aria-hidden className="text-cv-text3/50">
             |
           </span>
           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
             {shown.map((c, i) => (
               <span key={c.label} className="flex shrink-0 items-center gap-1.5">
                 {i > 0 ? (
-                  <span aria-hidden className="text-slate-600">
+                  <span aria-hidden className="text-cv-text3/50">
                     ·
                   </span>
                 ) : null}
@@ -137,7 +137,7 @@ export function MapAttributionBar({
                     href={c.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="whitespace-nowrap transition hover:text-slate-200"
+                    className="whitespace-nowrap transition hover:text-cv-text"
                   >
                     {c.label}
                   </a>
@@ -147,13 +147,13 @@ export function MapAttributionBar({
               </span>
             ))}
             {extra > 0 ? (
-              <span className="shrink-0 text-slate-500">+{extra}</span>
+              <span className="shrink-0 text-cv-text3/70">+{extra}</span>
             ) : null}
           </div>
         </>
       ) : null}
 
-      <span aria-hidden className="mx-0.5 shrink-0 text-slate-600">
+      <span aria-hidden className="mx-0.5 shrink-0 text-cv-text3/50">
         |
       </span>
       {onOpenTrust ? (
@@ -161,11 +161,11 @@ export function MapAttributionBar({
           <button
             type="button"
             onClick={onOpenTrust}
-            className="shrink-0 font-medium text-amber-200/85 transition hover:text-amber-100"
+            className="shrink-0 font-medium text-cv-text2 transition hover:text-cv-text"
           >
             {trustLabel} ▸
           </button>
-          <span aria-hidden className="text-slate-600">
+          <span aria-hidden className="text-cv-text3/50">
             ·
           </span>
         </>
@@ -173,19 +173,19 @@ export function MapAttributionBar({
       <button
         type="button"
         onClick={onOpenSources}
-        className="shrink-0 font-medium text-sky-300/85 transition hover:text-sky-200"
+        className="shrink-0 font-medium text-cv-focus transition hover:text-cv-text"
       >
         {en ? "Data sources ▸" : "데이터 출처 ▸"}
       </button>
       {onOpenParchment ? (
         <>
-          <span aria-hidden className="text-slate-600">
+          <span aria-hidden className="text-cv-text3/50">
             ·
           </span>
           <button
             type="button"
             onClick={onOpenParchment}
-            className="shrink-0 font-medium text-amber-200/85 transition hover:text-amber-100"
+            className="shrink-0 font-medium text-cv-text2 transition hover:text-cv-text"
           >
             {en ? "Source guide ▸" : "출처 안내서 ▸"}
           </button>
