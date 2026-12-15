@@ -32,6 +32,8 @@ export const DEFAULT_PERF_PREFS: PerfPrefs = {
 
 /** ultra-lite ON 시 강제 OFF (슬롯·GPU 부담) */
 export const ULTRA_LITE_FORCE_OFF: Array<keyof LayerPrefs> = [
+  // 구름 타일은 해상도가 큰 래스터라 내장 GPU에서 그래픽 메모리를 많이 쓴다
+  "showClouds",
   "showRailGlow",
   "showDiplomaticTension",
   "showConflictZones",
