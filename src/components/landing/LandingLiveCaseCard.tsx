@@ -40,10 +40,10 @@ export type RenderOpen = (
 
 /** 줄 전체가 누르는 자리다 — 안에 또 다른 링크를 두지 않는다 */
 const ROW_CLASS =
-  "flex w-full flex-wrap items-center gap-x-3 gap-y-2 border border-line bg-white/[0.02] px-3 py-2.5 text-left no-underline transition-colors hover:border-radar/40 hover:bg-white/[0.04] motion-reduce:transition-none";
+  "flex w-full flex-wrap items-center gap-x-3 gap-y-2 border border-cv-layer-2 bg-white/[0.02] px-3 py-2.5 text-left no-underline transition-colors hover:border-cv-ok/40 hover:bg-white/[0.04] motion-reduce:transition-none";
 
 const OPEN_CHIP =
-  "inline-flex shrink-0 items-center gap-1 border border-radar/45 px-2.5 py-1 font-mono text-micro uppercase tracking-[0.12em] text-radar";
+  "inline-flex shrink-0 items-center gap-1 border border-cv-ok/45 px-2.5 py-1 font-mono text-micro uppercase tracking-[0.12em] text-cv-ok";
 
 /** 사건 좌표 → 지구본이 받는 목표. 좌표가 없으면 null */
 function targetOf(card: LandingCaseCardData): LandingFlyTarget | null {
@@ -77,18 +77,18 @@ function LiveCaseRow({
 
   const body = (
     <>
-      <span className="font-mono text-micro uppercase tracking-[0.14em] text-radar/70">{label}</span>
+      <span className="font-mono text-micro uppercase tracking-[0.14em] text-cv-ok/70">{label}</span>
       <span
         className={`border px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.12em] ${
-          isExample ? "border-line text-signal/40" : VERDICT_CHIP[FLASH_VERDICT_TONE[card.verdict]]
+          isExample ? "border-cv-layer-2 text-cv-text/40" : VERDICT_CHIP[FLASH_VERDICT_TONE[card.verdict]]
         }`}
       >
         {isExample ? copy.example : flashVerdictLabel(card.verdict, lang)}
       </span>
-      <span className="min-w-0 flex-1 truncate text-caption text-signal/80">
+      <span className="min-w-0 flex-1 truncate text-caption text-cv-text/80">
         {isExample ? copy.exampleTitle : card.title}
       </span>
-      <span className="shrink-0 font-mono text-micro text-signal/30">
+      <span className="shrink-0 font-mono text-micro text-cv-text/30">
         {[status, timeText].filter(Boolean).join(" · ")}
       </span>
       <span className={OPEN_CHIP}>

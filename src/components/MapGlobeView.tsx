@@ -5066,7 +5066,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
             />
             <Layer
-              id="ukraine-micro-combat-ring-line"
+              id="ukraine-micro-combat-ring-cv-layer-2"
               type="line"
               minzoom={5.75}
               filter={FRONTLINE_COMBAT_LINE_FILTER as ExpressionSpecification}

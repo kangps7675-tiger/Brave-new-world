@@ -21,10 +21,10 @@ import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot"
  * 칸 이름·전송 본문·동의 문구는 손대지 않았다.
  */
 
-const LABEL = "font-mono text-micro uppercase tracking-[0.14em] text-signal/40";
+const LABEL = "font-mono text-micro uppercase tracking-[0.14em] text-cv-text/40";
 const FIELD =
-  "w-full border border-line bg-void px-3 py-2.5 text-signal outline-none placeholder:text-signal/20 focus:border-radar/60";
-const MUTED = "text-signal/45";
+  "w-full border border-cv-layer-2 bg-cv-bg px-3 py-2.5 text-cv-text outline-none placeholder:text-cv-text/20 focus:border-cv-ok/60";
+const MUTED = "text-cv-text/45";
 
 export function LandingSignup() {
   const [consent, setConsent] = useState(false);
@@ -117,11 +117,11 @@ export function LandingSignup() {
     <form
       ref={formRef}
       onSubmit={onSubmit}
-      className="relative flex min-w-0 flex-col gap-[18px] border border-line bg-[#0B0D0F]/90 p-5 sm:p-6"
+      className="relative flex min-w-0 flex-col gap-[18px] border border-cv-layer-2 bg-[#0B0D0F]/90 p-5 sm:p-6"
     >
       <div>
         <p className={LABEL}>{pick(lang, "신청", "Subscribe")}</p>
-        <h3 className="mt-3 text-lg font-medium text-signal">
+        <h3 className="mt-3 text-lg font-medium text-cv-text">
           {pick(lang, "아침마다 한 통", "One email each morning")}
         </h3>
         <p className={`mt-2 text-meta leading-relaxed ${MUTED}`}>
@@ -153,7 +153,7 @@ export function LandingSignup() {
             ))}
           </select>
           {emailLang !== "ko" && emailLang !== "en" && (
-            <span className="text-meta text-signal/55">
+            <span className="text-meta text-cv-text/55">
               {pick(
                 lang,
                 `글로벌 브리핑을 ${LANG_NATIVE[emailLang]}로 번역해 보냅니다`,
@@ -163,7 +163,7 @@ export function LandingSignup() {
           )}
         </div>
         {detected?.country && (
-          <p className="m-0 text-meta leading-relaxed text-signal/30">
+          <p className="m-0 text-meta leading-relaxed text-cv-text/30">
             {pick(
               lang,
               `접속 국가 ${detected.country} 기준으로 골랐습니다. 언제든 메일 맨 아래에서 바꿀 수 있어요.`,
@@ -186,7 +186,7 @@ export function LandingSignup() {
           className={`${FIELD} font-mono text-meta`}
         />
       </div>
-      <label className="flex items-start gap-2 text-meta leading-snug text-signal/70">
+      <label className="flex items-start gap-2 text-meta leading-snug text-cv-text/70">
         <input
           type="checkbox"
           checked={consent}
@@ -194,7 +194,7 @@ export function LandingSignup() {
             setConsent(e.target.checked);
             if (phase === "consent") setPhase("idle");
           }}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[#00ff41]"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-cv-ok"
         />
         <span>{copy.label}</span>
       </label>
@@ -203,12 +203,12 @@ export function LandingSignup() {
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <div id="deep-report" className="flex scroll-mt-24 flex-col gap-2 border border-warn/40 bg-warn/[0.05] p-4" data-deep-report-signup>
+      <div id="deep-report" className="flex scroll-mt-24 flex-col gap-2 border border-cv-warn/40 bg-cv-warn/[0.05] p-4" data-deep-report-signup>
         <div className="flex flex-wrap items-center gap-2">
-          <h4 className="m-0 text-body font-medium text-signal">
+          <h4 className="m-0 text-body font-medium text-cv-text">
             {pick(lang, "심층 보고서도 받아 보기", "Also get in-depth reports")}
           </h4>
-          <span className="border border-warn/50 px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.12em] text-warn">
+          <span className="border border-cv-warn/50 px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.12em] text-cv-warn">
             {pick(lang, "확인하면 바로", "Sent on confirm")}
           </span>
         </div>
@@ -220,13 +220,13 @@ export function LandingSignup() {
           )}
         </p>
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-          <legend className="mb-1 p-0 text-meta font-medium text-signal/80">
+          <legend className="mb-1 p-0 text-meta font-medium text-cv-text/80">
             {pick(lang, "받을 분야 (요일마다 한 분야)", "Topics (one per weekday)")}
           </legend>
           {DEEP_REPORT_CATEGORIES.map((c) => {
             const on = deepCats.includes(c.id);
             return (
-              <label key={c.id} className="flex items-center gap-2 text-meta text-signal/70">
+              <label key={c.id} className="flex items-center gap-2 text-meta text-cv-text/70">
                 <input
                   type="checkbox"
                   checked={on}
@@ -234,9 +234,9 @@ export function LandingSignup() {
                     setDeepCats(on ? deepCats.filter((id) => id !== c.id) : [...deepCats, c.id]);
                     if (phase === "deepCategories") setPhase("idle");
                   }}
-                  className="h-4 w-4 shrink-0 accent-[#ffb800]"
+                  className="h-4 w-4 shrink-0 accent-cv-warn"
                 />
-                <span className="w-6 font-mono text-micro uppercase text-warn">{weekdayLabel(c.weekday, lang === "ko" ? "ko" : "en")}</span>
+                <span className="w-6 font-mono text-micro uppercase text-cv-warn">{weekdayLabel(c.weekday, lang === "ko" ? "ko" : "en")}</span>
                 <span>{lang === "ko" ? c.ko : c.en}</span>
               </label>
             );
@@ -247,12 +247,12 @@ export function LandingSignup() {
               setDeepCats(deepCats.length === DEEP_REPORT_CATEGORIES.length ? [] : DEEP_REPORT_CATEGORIES.map((c) => c.id));
               if (phase === "deepCategories") setPhase("idle");
             }}
-            className="mt-1 self-start bg-transparent p-0 font-mono text-micro uppercase tracking-[0.1em] text-warn underline underline-offset-2"
+            className="mt-1 self-start bg-transparent p-0 font-mono text-micro uppercase tracking-[0.1em] text-cv-warn underline underline-offset-2"
           >
             {deepCats.length === DEEP_REPORT_CATEGORIES.length ? pick(lang, "전체 해제", "Clear all") : pick(lang, "7개 전체 선택 (매일 한 통)", "Select all 7 (one a day)")}
           </button>
         </fieldset>
-        <label className="flex items-start gap-2 text-meta leading-snug text-signal/70">
+        <label className="flex items-start gap-2 text-meta leading-snug text-cv-text/70">
           <input
             type="checkbox"
             checked={deepConsent}
@@ -260,7 +260,7 @@ export function LandingSignup() {
               setDeepConsent(e.target.checked);
               if (phase === "deepConsent") setPhase("idle");
             }}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[#ffb800]"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-cv-warn"
           />
           <span>{deepCopy.label}</span>
         </label>
@@ -273,7 +273,7 @@ export function LandingSignup() {
           type="button"
           onClick={onDeepRequest}
           disabled={phase === "sending"}
-          className="mt-1 inline-flex items-center justify-center gap-2 border border-warn/60 px-4 py-2.5 font-mono text-meta uppercase tracking-[0.12em] text-warn transition-colors hover:bg-warn/10 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+          className="mt-1 inline-flex items-center justify-center gap-2 border border-cv-warn/60 px-4 py-2.5 font-mono text-meta uppercase tracking-[0.12em] text-cv-warn transition-colors hover:bg-cv-warn/10 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
         >
           {pick(lang, "심층 보고서도 함께 신청", "Request in-depth reports too")}
         </button>
@@ -285,19 +285,19 @@ export function LandingSignup() {
       <button
         type="submit"
         disabled={phase === "sending"}
-        className="group inline-flex w-full items-center justify-center gap-2 bg-radar px-4 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-void transition-all hover:bg-radar/90 hover:shadow-[0_0_32px_-8px_rgba(0,255,65,0.65)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+        className="group inline-flex w-full items-center justify-center gap-2 bg-cv-ok px-4 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-bg transition-all hover:bg-cv-ok/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-ok)/0.65)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
       >
         {phase === "sending" ? pick(lang, "보내는 중…", "Sending…") : pick(lang, "매일 아침 브리핑 받기", "Get the briefing")}
       </button>
       {/* 한 칸에서만 알린다 — 화면 읽기 도구가 바뀐 상태를 한 번에 읽도록 */}
       <p aria-live="polite" className="m-0 text-meta leading-relaxed">
         {phase === "sent" && (
-          <span className="text-radar">
+          <span className="text-cv-ok">
             {pick(lang, "받은편지함에서 확인 링크를 눌러 주세요. 이미 신청하셨다면 메일이 다시 가지 않습니다.", "Open the confirmation link in your inbox. If you already signed up, we will not send it again.")}
           </span>
         )}
         {phase === "sentDeep" && (
-          <span className="text-radar">
+          <span className="text-cv-ok">
             {pick(
               lang,
               "받은편지함의 확인 링크를 누르면 아침 브리핑과 고르신 심층 보고서가 한 통씩 바로 도착하고, 그 뒤로는 정해진 요일 일정으로 이어집니다. 이미 구독 중이셨다면 심층 보고서 확인 메일이 따로 갑니다.",
@@ -319,7 +319,7 @@ export function LandingSignup() {
           <span className="text-[#ff6b6f]">{pick(lang, "지금은 신청을 받지 못하고 있어요. 잠시 뒤 다시 시도해 주세요.", "Sign-up is unavailable right now. Please try again in a moment.")}</span>
         )}
       </p>
-      <p className="m-0 text-center font-mono text-micro uppercase tracking-[0.12em] text-signal/20">
+      <p className="m-0 text-center font-mono text-micro uppercase tracking-[0.12em] text-cv-text/20">
         {pick(lang, "확인 링크 필요 · 언제든 해지", "Confirm link required · unsubscribe anytime")}
       </p>
     </form>

@@ -34,3 +34,21 @@ describe("색 토큰", () => {
     }
   });
 });
+
+describe("랜딩 색", () => {
+  it("랜딩과 두 기록 화면은 옛 void·signal·radar 이름이나 형광 초록 hex를 쓰지 않는다", () => {
+    const files = [
+      "src/components/landing/LandingContent.tsx",
+      "src/components/landing/LandingSignup.tsx",
+      "src/components/landing/LandingCasePreview.tsx",
+      "src/components/landing/LandingCurtain.tsx",
+      "src/app/corrections/page.tsx",
+      "src/app/lead-record/LeadRecordView.tsx",
+    ];
+    for (const f of files) {
+      const src = readFileSync(join(root, f), "utf8");
+      expect(src, f).not.toMatch(/\b(bg|text|border|divide|ring)-(void|signal|radar)\b/);
+      expect(src, f).not.toMatch(/#00ff41|#ffb800|#070809|0,\s?255,\s?65/i);
+    }
+  });
+});
