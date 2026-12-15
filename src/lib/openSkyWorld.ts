@@ -22,7 +22,12 @@
 
 import type { MilitaryAircraft } from "../data/geoTypes";
 // 크론 워커도 이 모듈을 그대로 번들한다 — `@/` 대신 상대 경로를 써야 워커 tsconfig 에서도 풀린다.
-import { fetchOpenSky, type OpenSkyCredentials } from "./openSkyAuth";
+import {
+  describeFetchError,
+  fetchOpenSky,
+  lastOpenSkyTokenNote,
+  type OpenSkyCredentials,
+} from "./openSkyAuth";
 import { openSkyWorldwideUrl, parseOpenSkyTraffic } from "./openSkyTraffic";
 
 /** 전세계 응답은 1만 대 남짓·수 MB 라 짧게 끊으면 늘 타임아웃이다(라이브에서 18초로는 못 받았다). */
@@ -42,6 +47,8 @@ export type OpenSkyWorldResult = {
   rateLimitRemaining: string | null;
   /** 실패 이유 — 성공하면 null. 응답 본문에 그대로 실어 운영에서 원인을 본다. */
   error: string | null;
+  /** 연결이 죽었을 때의 원인 코드와 토큰 단계 메모 — 타임아웃인지 DNS인지 토큰인지 운영에서 가른다 */
+  detail?: string | null;
 };
 
 type AttemptResult = Omit<OpenSkyWorldResult, "authenticated"> & {
@@ -117,6 +124,7 @@ async function attemptOpenSkyWorldwide(
       // 연결이 끊긴 경우엔 토큰이 실렸는지 알 수 없다 — 설정 기준으로 남긴다(로그용).
       authenticated: credentials != null,
       error: aborted ? "timeout" : "network",
+      detail: [describeFetchError(error), lastOpenSkyTokenNote()].filter(Boolean).join("; "),
     };
   } finally {
     clearTimeout(timer);

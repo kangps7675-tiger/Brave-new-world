@@ -207,7 +207,8 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
         perCell: 36,
       });
       if (result.error || result.aircraft.length === 0) {
-        lastOpenSkyWorldNote = result.error ?? "empty";
+        lastOpenSkyWorldNote = `${result.error ?? "empty"}${result.detail ? ` [${result.detail}]` : ""}`;
+        if (result.detail) console.warn(`[adsb-traffic] OpenSky world ${result.error} — ${result.detail}`);
         if (result.status === 401 || result.status === 403 || result.status === 429) {
           noteOpenSkyFailure(result.status, "world");
         } else if (isNetworkError(result.error)) {
