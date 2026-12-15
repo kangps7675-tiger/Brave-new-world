@@ -32,6 +32,7 @@ import type {
 import type { EconomyNewsGenre } from "@/lib/news/economyGenres";
 import type { ViewPackageId } from "@/lib/viewPackages";
 import { isCrinkAnalysisUrl } from "@/data/crinkSourceRegistry";
+import { intelBriefFor } from "@/lib/intel/thinkTankSignal";
 
 const URGENCY =
   /\b(breaking|urgent|just\s?in|live|attack|strike|missile|drone|explosion|war|invasion|ceasefire|nuclear|killed|dead|shelling|airstrike|bomb|blockade|escalat|retaliat|offensive|clash|troops|carrier|hormuz|suez|malacca|bab[\s-]?el[\s-]?mandeb|taiwan\s?strait|panama\s?canal|red\s?sea)\b/i;
@@ -103,9 +104,12 @@ const HERO_FRESH_MAX_MIN = 360; // 6시간
 const HERO_VERY_FRESH_MIN = 90; // Tier3 단독 허용 창
 const HERO_FALLBACK_MAX_MIN = 1_440;
 
-function isHeroEligible(item: NewsStreamItem): boolean {
-  // 주간 분석·연구소 글은 속보 hero에 올리지 않음 (허브 모니터 전용)
-  if (isCrinkAnalysisUrl(item.link)) return false;
+export function isHeroEligible(item: NewsStreamItem): boolean {
+  // 주간 분석·연구소 글은 속보 hero에 올리지 않음 (허브 모니터 전용).
+  // 다만 확인된 싱크탱크·의회 청문·정보기관 발표가 안보 사안을 다루면 속보로 올린다 —
+  // 국내 매체보다 먼저 짚어야 하는 사안이고, 출처가 주소나 발행처로 확인된 건만 해당한다.
+  const intelBrief = intelBriefFor(item);
+  if (isCrinkAnalysisUrl(item.link) && !intelBrief?.securityRelevant) return false;
   const age = parseAgeMinutes(item.pubDate);
   const fresh = age <= HERO_FRESH_MAX_MIN;
   const veryFresh = age <= HERO_VERY_FRESH_MIN;

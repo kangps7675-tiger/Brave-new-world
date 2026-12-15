@@ -6,7 +6,8 @@
  * - S(9~10): Impact·Fresh 겹침 + Tier1 교차확인(≥2)
  */
 
-import type { MediaTrustTier, NewsFeedTopic, NewsStreamItem, NewsTheater } from "@/lib/news/types";
+import type { MediaTrustTier, NewsStreamItem, NewsTheater } from "@/lib/news/types";
+import { intelBriefImpactFloor } from "@/lib/intel/thinkTankSignal";
 
 export type BreakingGrade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type BreakingUiRank = "S" | "A" | "B";
@@ -86,7 +87,8 @@ export function breakingRankFromGrade(grade: number): BreakingUiRank {
   return "B";
 }
 
-function scoreImpact(title: string, theater: NewsTheater, topic?: NewsFeedTopic): number {
+function scoreImpact(item: NewsStreamItem): number {
+  const { title, theater, feedTopic: topic } = item;
   let impact = 0;
   if (IMPACT_CRITICAL.test(title)) impact = 4;
   else if (IMPACT_HIGH.test(title) || IMPACT_UNREST_HIGH.test(title)) impact = 3;
@@ -100,6 +102,11 @@ function scoreImpact(title: string, theater: NewsTheater, topic?: NewsFeedTopic)
   }
   else if (topic === "economy") impact = 1;
   else impact = 0;
+
+  // 확인된 싱크탱크·의회 청문·정보기관 발표가 안보 사안을 다루면, 제목에 급보 낱말이 없어도 충격을 3으로 올린다.
+  // 국내 매체가 며칠 늦게 따라오는 사안을 먼저 보여 주려는 것이고, 출처가 확인된 기관일 때만 얹는다.
+  const briefFloor = intelBriefImpactFloor(item);
+  if (briefFloor > impact) impact = briefFloor;
 
   impact += THEATER_IMPACT_BONUS[theater] ?? 0;
   if (EASTERN_FLANK_RE.test(title) && FLANK_HYBRID_RE.test(title)) {
@@ -166,7 +173,7 @@ export function computeBreakingGrade(
   cluster: NewsStreamItem[],
   ageMinutes: number,
 ): BreakingGradeResult {
-  const impact = scoreImpact(item.title, item.theater, item.feedTopic);
+  const impact = scoreImpact(item);
   const fresh = scoreFresh(ageMinutes);
   const trust = scoreTrust(item, cluster);
   const clusterPts = scoreCluster(cluster);
