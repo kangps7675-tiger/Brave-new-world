@@ -98,9 +98,9 @@ export const FLASH_EDGE_SOFT: Record<FlashAlertKind, string> = {
  * 불투명도는 낮게 둔다. 이 줄이 글자를 덮으면 아무리 짧아도 읽던 사람이 멈칫한다.
  */
 export const FLASH_SCAN_COLOR: Record<FlashAlertKind, string> = {
-  surge: "rgba(34, 197, 94, 0.34)",
-  drop: "rgba(244, 63, 94, 0.34)",
-  breaking: "rgba(245, 158, 11, 0.32)",
+  surge: "rgba(34, 197, 94, 0.36)",
+  drop: "rgba(244, 63, 94, 0.36)",
+  breaking: "rgba(245, 158, 11, 0.34)",
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
