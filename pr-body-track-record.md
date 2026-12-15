@@ -46,7 +46,7 @@ Polymarket 팝오버에 **세 번째 탭 「적중 기록」**(`data-pm-view="re
 
 ## 검증
 
-- `npx vitest run` **597 files / 5,661 tests 통과**
+- `npx vitest run` **597 files / 5,662 tests 통과**
 - `npm run lint` 오류 없음 · `verify:syntax` · `verify:security` · `verify:ui-tokens` · `verify:product-spec` · `verify:maplibre` 통과
 - `tsc --noEmit` — 이 작업 환경 메모리(4GB)로 전체 실행은 OOM이라 **변경 파일과 그 의존 그래프만** 별도 tsconfig로 검사해 통과했습니다(오류 0). 전체 타입 검사는 CI가 확인합니다.
 - 마이그레이션 SQL을 sqlite에 실제로 걸어 확인: 중복 발화는 한 줄만 남고(`ON CONFLICT DO NOTHING`), 체크포인트는 `(record_id, horizon_hours)`로 덮어쓰기, 인덱스 3개 생성
