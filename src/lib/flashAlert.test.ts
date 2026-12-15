@@ -183,7 +183,7 @@ describe("알림 세우기", () => {
     pushFlashAlert({ kind: "breaking", title: "속보 하나" }, 1_000);
     pushFlashAlert({ kind: "drop", title: "확률 급락" }, 1_100);
     expect(getFlashAlertState().banner?.title).toBe("속보 하나");
-    expect(BREAKING_BANNER_MS).toBe(8_000);
+    expect(BREAKING_BANNER_MS).toBe(10_000);
   });
 
   it("같은 속보가 곧바로 다시 와도 배너를 두 번 세우지 않는다", () => {

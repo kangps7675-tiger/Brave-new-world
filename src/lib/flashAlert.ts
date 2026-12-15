@@ -116,7 +116,7 @@ export const FLASH_SAME_KIND_GAP_MS = 1_400;
 export const FLASH_HOLD_MS = 1_400;
 
 /** 속보 배너가 스스로 내려가는 시간 */
-export const BREAKING_BANNER_MS = 8_000;
+export const BREAKING_BANNER_MS = 10_000;
 
 /** 테두리 한 벌이 끝나는 시간 — 펄스 수 × 한 번의 길이 */
 export function flashTotalMs(kind: FlashAlertKind): number {
@@ -218,7 +218,7 @@ export function shouldFlashEdge(
 /**
  * 알림 하나를 세운다. 그리지 못했으면 null.
  *
- * 배너와 테두리는 따로 산다. 폴리마켓이 속보를 이겨도 속보 배너는 제 시간(8초)을 채운다 —
+ * 배너와 테두리는 따로 산다. 폴리마켓이 속보를 이겨도 속보 배너는 제 시간(10초)을 채운다 —
  * 테두리는 "지금 봐야 한다"이고, 배너는 "무엇이 왔는지 읽어라"라서 서로 다른 일이다.
  *
  * 랜딩 막이 지구본을 덮고 있는 동안에는 세우지 않는다. 막이 걷힌 뒤에 오래된 배너가 뒤늦게 뜨지 않도록
