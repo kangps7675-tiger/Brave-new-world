@@ -26,6 +26,41 @@ const MISSILE_RE =
 const GUIDED_BOMB_RE =
   /\b(?:guided bombs?|glide bombs?|gliding bombs?|kabs?|umpk|jdams?|fabs?[- ]?\d{3,4}|smart bombs?|aerial bombs?)\b|유도\s*폭탄|활공\s*폭탄|글라이드\s*폭탄|항공\s*폭탄|카브/i;
 
+/**
+ * 우크라이나어·러시아어 낱말. 텔레그램 속보는 번역이 붙기 전 원문 그대로 오고,
+ * JS의 \b는 키릴 문자를 낱말로 치지 않아서 영어 정규식에 섞지 않고 따로 둔다.
+ */
+const L = String.raw`\p{L}`;
+const CYR_DRONE_RE = new RegExp(
+  String.raw`(?<!${L})(?:дрон${L}*|бпла|бпл|безпілотн${L}*|беспилотн${L}*|шахед${L}*|геран${L}*)(?!${L})`,
+  "iu",
+);
+const CYR_MISSILE_RE = new RegExp(
+  String.raw`(?<!${L})(?:ракет${L}*|балістичн${L}*|баллистическ${L}*|іскандер${L}*|искандер${L}*|калібр${L}*|кинджал${L}*|кинжал${L}*)`,
+  "iu",
+);
+const CYR_BOMB_RE = new RegExp(
+  String.raw`(?<!${L})(?:каб(?:ов|ів|и|ам|ами|ах|а)?|авіабомб${L}*|авиабомб${L}*|керован${L}* (?:авіа|авиа)?бомб${L}*)(?!${L})`,
+  "iu",
+);
+/** 맞았다는 사실이 문장에 있다 (влучання·прильот·пошкоджено·дрон впав·поранені). 요격 보고서의 "знищено"는 넣지 않는다. */
+const CYR_STRONG_IMPACT_RE = new RegExp(
+  String.raw`(?<!${L})(?:влуч${L}*|поцілил${L}*|попал${L}*|прилет${L}*|прильот${L}*|прилёт${L}*|пошкоджен${L}*|повреждени${L}*|зруйнован${L}*|разрушен${L}*|скинув${L}*|скинули|сбросил${L}*|вибух${L}*|взрыв${L}*|пожеж${L}*|пожар${L}*|поранен${L}*|ранен${L}*|загинул${L}*|загиб${L}*|постраждал${L}*|(?:дрон${L}*|бпла|ракета|ракети) (?:впав|впала|впали|упал${L}*))`,
+  "iu",
+);
+const CYR_GROUND_HIT_RE = new RegExp(
+  String.raw`(?<!${L})(?:влуч${L}*|поцілил${L}*|попал${L}*|прилет${L}*|прильот${L}*|прилёт${L}*|пошкоджен${L}*|повреждени${L}*|зруйнован${L}*|разрушен${L}*|скинув${L}*|скинули|сбросил${L}*)`,
+  "iu",
+);
+const CYR_SOFT_VETO_RE = new RegExp(
+  String.raw`(?<!${L})(?:збит${L}*|збив${L}*|знищили|перехоплен${L}*|перехвачен${L}*|перехвати${L}*|сбит${L}*|сбил${L}*|ппо|пво|курсом|напрямку|направлении|повз|летить|летит)(?!${L})`,
+  "iu",
+);
+const CYR_HARD_VETO_RE = new RegExp(
+  String.raw`(?<!${L})(?:ймовірн${L}*|імовірн${L}*|можлив${L}*|вероятн${L}*|возможн${L}*|непідтверджен${L}*|неподтвержден${L}*|навчан${L}*|учени${L}*|не влуч${L}*|промах${L}*)`,
+  "iu",
+);
+
 /** 맞은 사실이 문장에 있다. */
 const STRONG_IMPACT_RE =
   /\b(?:struck|strikes|slammed into|impacted|destroyed|damaged|set (?:ablaze|on fire)|(?:exploded|explosion|explosions|blast|blasts) (?:in|at|on|over))\b|\bhits?\b|타격|피격|명중|피폭|파괴|파손|폭발|불타|화재/i;
@@ -96,17 +131,23 @@ export function liveuaConfirmedStrike(event: StrikeText): LiveuaConfirmedStrike 
   const text = strikeBlob(event);
   if (!text.trim()) return null;
 
-  const drone = DRONE_RE.test(text);
-  const missile = hasMissile(text);
-  const bomb = GUIDED_BOMB_RE.test(text);
+  const drone = DRONE_RE.test(text) || CYR_DRONE_RE.test(text);
+  const missile = hasMissile(text) || CYR_MISSILE_RE.test(text);
+  const bomb = GUIDED_BOMB_RE.test(text) || CYR_BOMB_RE.test(text);
   if (!drone && !missile && !bomb) return null;
 
-  const strong = STRONG_IMPACT_RE.test(text);
+  const strong = STRONG_IMPACT_RE.test(text) || CYR_STRONG_IMPACT_RE.test(text);
   // 분류 태그("drone strike")는 무기 단어 판정에만 쓴다 — 태그만으로 "맞았다"고 읽지 않는다
   const weak = WEAK_IMPACT_RE.test(strikeBlob(event, false));
   if (!strong && !weak) return null;
-  if (HARD_VETO_RE.test(text) && !CONFIRMED_WORD_RE.test(text)) return null;
-  if (SOFT_VETO_RE.test(text) && !GROUND_HIT_RE.test(text)) return null;
+  if ((HARD_VETO_RE.test(text) || CYR_HARD_VETO_RE.test(text)) && !CONFIRMED_WORD_RE.test(text)) return null;
+  if (
+    (SOFT_VETO_RE.test(text) || CYR_SOFT_VETO_RE.test(text)) &&
+    !GROUND_HIT_RE.test(text) &&
+    !CYR_GROUND_HIT_RE.test(text)
+  ) {
+    return null;
+  }
 
   // 미사일 > 유도폭탄 > 드론 (한 속보에 같이 나오면 가장 큰 쪽)
   return { kind: missile ? "missile" : bomb ? "bomb" : "drone" };
