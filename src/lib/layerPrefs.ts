@@ -2,6 +2,8 @@ import {
   finalizeLayerPrefsWithAffinity,
   noteLayerAffinityAttendance,
 } from "@/lib/layerAffinityPrefs";
+import { cloudsFitDevice, readCloudDeviceEnv } from "@/lib/cloudAutoPolicy";
+import { detectGpuRenderer } from "@/lib/webglSupport";
 import { enforceLabTier } from "@/lib/layerLab";
 import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON } from "@/lib/firstScreenLayers";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
@@ -712,6 +714,11 @@ export function firstVisitLayerPrefs(base: LayerPrefs): LayerPrefs {
   }
   for (const [key, on] of Object.entries(FIRST_SCREEN_BREAKING_ON)) {
     if (on === true) (next as Record<string, unknown>)[key] = true;
+  }
+  // 구름은 사양이 되는 기기에서만 자동으로 켠다 — 내장 그래픽에서는 그래픽 메모리를 넘긴다
+  if (next.showClouds) {
+    const env = readCloudDeviceEnv();
+    next.showClouds = env != null && cloudsFitDevice({ ...env, renderer: detectGpuRenderer() });
   }
   return next;
 }
