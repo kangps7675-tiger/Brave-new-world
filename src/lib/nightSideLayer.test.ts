@@ -335,3 +335,62 @@ describe("applyNightSide — 지도에 올리고 내리기", () => {
     expect(() => removeNightSide(map)).not.toThrow();
   });
 });
+
+describe("낮 쪽 햇빛", () => {
+  it("경계(완전한 낮이 시작되는 고도)에서는 투명해 밤 음영과 이음매 없이 이어진다", async () => {
+    const { daySunlightColor } = await import("@/lib/nightSideLayer");
+    const { NIGHT_FADE_DAY_SIN } = await import("@/lib/solarTerminator");
+    expect(daySunlightColor(NIGHT_FADE_DAY_SIN).a).toBe(0);
+    expect(daySunlightColor(NIGHT_FADE_DAY_SIN - 0.05).a).toBe(0);
+    expect(daySunlightColor(NIGHT_FADE_DAY_SIN + 0.002).a).toBeLessThan(2);
+  });
+
+  it("알파는 한 자릿수 퍼센트로 은은하다", async () => {
+    const { daySunlightColor } = await import("@/lib/nightSideLayer");
+    let max = 0;
+    for (let sin = 0.03; sin <= 1; sin += 0.01) max = Math.max(max, daySunlightColor(sin).a);
+    expect(max).toBeGreaterThan(10);
+    expect(max / 255).toBeLessThanOrEqual(0.12);
+  });
+
+  it("직하점 쪽이 경계 쪽보다 밝고, 경계 쪽은 따뜻한 빛이다", async () => {
+    const { daySunlightColor } = await import("@/lib/nightSideLayer");
+    const low = daySunlightColor(0.12);
+    const high = daySunlightColor(1);
+    expect(high.a).toBeGreaterThan(low.a);
+    // 낮은 해는 파랑이 적어 호박빛, 높은 해는 흰빛에 가깝다
+    expect(low.b).toBeLessThan(high.b);
+    expect(high.r).toBeGreaterThan(240);
+  });
+
+  it("타일에서 밤 음영과 낮 햇빛은 같은 픽셀에 겹치지 않고 경계가 같은 값에서 갈린다", async () => {
+    const { paintNightShadePixels } = await import("@/lib/nightSideLayer");
+    const { sinElevationForTile, nightWeightsFromSines, NIGHT_FADE_DAY_SIN } = await import(
+      "@/lib/solarTerminator"
+    );
+    const sun = { lat: 10, lon: 20 };
+    const sines = sinElevationForTile(1, 1, 0, 64, 64, sun);
+    const weights = nightWeightsFromSines(sines);
+    const withDay = paintNightShadePixels(weights, undefined, sines);
+    const nightOnly = paintNightShadePixels(weights);
+    let dayPixels = 0;
+    for (let i = 0; i < weights.length; i += 1) {
+      const changed = withDay[i * 4 + 3] !== nightOnly[i * 4 + 3];
+      if (changed) {
+        dayPixels += 1;
+        // 햇빛이 얹힌 픽셀은 밤 정도가 0이고 태양이 경계보다 높다
+        expect(weights[i]).toBe(0);
+        expect(sines[i]).toBeGreaterThan(NIGHT_FADE_DAY_SIN);
+      }
+      if (weights[i] > 0) expect(withDay[i * 4 + 3]).toBe(nightOnly[i * 4 + 3]);
+    }
+    expect(dayPixels).toBeGreaterThan(100);
+  });
+
+  it("sines를 주지 않으면 예전과 같은 밤 음영만 나온다", async () => {
+    const { paintNightShadePixels } = await import("@/lib/nightSideLayer");
+    const out = paintNightShadePixels([0, 0.5, 1]);
+    expect(out[3]).toBe(0);
+    expect(out[11]).toBeGreaterThan(200);
+  });
+});

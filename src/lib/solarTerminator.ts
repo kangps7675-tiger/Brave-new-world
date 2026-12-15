@@ -122,10 +122,11 @@ export function longitudeForTileCol(z: number, x: number, col: number, width = 2
 }
 
 /**
- * 타일 한 장의 픽셀별 밤 정도(0~1) — 행·열을 따로 접어 곱셈·덧셈만으로 채운다.
+ * 타일 한 장의 픽셀별 태양 고도 sin 값 — 행·열을 따로 접어 곱셈·덧셈만으로 채운다.
  * 픽셀마다 asin/sin을 부르면 512px 타일에서 수십 ms가 걸린다.
+ * 밤 음영과 낮 햇빛이 같은 값을 써서 두 층의 경계가 어긋날 수 없다.
  */
-export function nightWeightForTile(
+export function sinElevationForTile(
   z: number,
   x: number,
   y: number,
@@ -133,7 +134,7 @@ export function nightWeightForTile(
   height: number,
   sun: SubsolarPoint,
 ): Float32Array {
-  const weights = new Float32Array(width * height);
+  const sines = new Float32Array(width * height);
   const dec = sun.lat * DEG;
   const sinDec = Math.sin(dec);
   const cosDec = Math.cos(dec);
@@ -156,8 +157,27 @@ export function nightWeightForTile(
     const b = rowB[row];
     const offset = row * width;
     for (let col = 0; col < width; col += 1) {
-      weights[offset + col] = nightShadeWeight(a + b * colC[col]);
+      sines[offset + col] = a + b * colC[col];
     }
   }
+  return sines;
+}
+
+/** 태양 고도 sin 배열 → 밤 정도 배열 */
+export function nightWeightsFromSines(sines: Float32Array): Float32Array {
+  const weights = new Float32Array(sines.length);
+  for (let i = 0; i < sines.length; i += 1) weights[i] = nightShadeWeight(sines[i]);
   return weights;
+}
+
+/** 타일 한 장의 픽셀별 밤 정도(0~1) */
+export function nightWeightForTile(
+  z: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  sun: SubsolarPoint,
+): Float32Array {
+  return nightWeightsFromSines(sinElevationForTile(z, x, y, width, height, sun));
 }

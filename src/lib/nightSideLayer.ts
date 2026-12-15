@@ -11,6 +11,10 @@
  *    다시 굽는다. 검은 배경은 투명으로, 도시·도로·강줄기의 불빛은 호박금색 네온
  *    거미줄로. 낮 쪽은 태양 고도로 지운다.
  *
+ * ③ 낮 쪽 햇빛 — ①과 같은 타일에 같은 태양 고도 값으로 칠한다. 태양이 높은 곳이 은은하게
+ *    밝고 경계 쪽은 호박빛이 옅게 낀다. 알파는 한 자릿수 퍼센트라 속보 핀과 글자를 씻어 내지 않는다.
+ *    밤 음영과 한 장이라 낮/밤 경계가 어긋날 수 없다.
+ *
  * ── 왜 타일을 다시 굽나 ──────────────────────────────────────────
  * Black Marble 타일은 불투명하다. 그대로 얹으면 밤낮 할 것 없이 지구본이 검은 판으로
  * 덮인다. 게다가 "불빛 없는 육지"가 타일마다 다른 회색으로 채워져 있어(독일 30~46,
@@ -24,7 +28,12 @@
  * 점프는 보이지 않는다. 카메라 이동과는 무관하게 도는 타이머라 드래그·줌 중 재렌더는 없다.
  */
 
-import { nightWeightForTile, type SubsolarPoint } from "@/lib/solarTerminator";
+import {
+  NIGHT_FADE_DAY_SIN,
+  nightWeightsFromSines,
+  sinElevationForTile,
+  type SubsolarPoint,
+} from "@/lib/solarTerminator";
 
 /** MapLibre 커스텀 프로토콜 — 밤 음영과 야경 타일 */
 export const NIGHT_SHADE_PROTOCOL = "nightshade";
@@ -75,6 +84,26 @@ export const NIGHT_WARM_RGB: readonly [number, number, number] = [255, 214, 176]
 export const NIGHT_WARM_CENTER = 0.1;
 export const NIGHT_WARM_WIDTH = 0.08;
 export const NIGHT_WARM_ALPHA = 0.055;
+
+/**
+ * 낮 쪽 햇빛 — 위성에서 내려다본 것처럼 태양이 높은 곳이 은은하게 밝고, 경계로 갈수록 따뜻해진다.
+ *
+ * 밤 음영과 같은 타일에 같은 태양 고도 값으로 칠하므로 경계가 어긋날 수 없다. 낮 쪽은
+ * 완전한 낮이 시작되는 고도(NIGHT_FADE_DAY_SIN)에서 알파 0으로 출발해 밤 음영과 이음매 없이 이어진다.
+ *  · 해가 낮은 구간(경계 쪽): 호박빛이 옅게 끼는 구간. 해 뜰 때와 질 때의 낮은 햇빛이다.
+ *  · 해가 높은 구간: 따뜻한 흰빛이 직하점 쪽으로 갈수록 조금 더 밝다. 가장자리 어둑함(림 다크닝)의
+ *    반대 방향이라 둥근 지구가 입체로 읽힌다.
+ * 알파는 한 자릿수 퍼센트다. 속보 핀과 지도 글자를 씻어 내지 않는 선이 목적이다.
+ */
+export const DAY_LIGHT_LOW_RGB: readonly [number, number, number] = [255, 190, 120];
+export const DAY_LIGHT_HIGH_RGB: readonly [number, number, number] = [255, 247, 232];
+/** 낮은 해(호박빛)가 가장 짙은 고도 sin 값과 폭 */
+export const DAY_LIGHT_LOW_CENTER_SIN = 0.12;
+export const DAY_LIGHT_LOW_WIDTH_SIN = 0.16;
+export const DAY_LIGHT_LOW_ALPHA = 0.055;
+/** 높은 해가 가장 밝은 쪽(직하점)에서의 알파와 곡선 지수 */
+export const DAY_LIGHT_HIGH_ALPHA = 0.075;
+export const DAY_LIGHT_HIGH_GAMMA = 1.6;
 
 /** 도시 불빛 색 — 바깥은 호박색, 심지는 따뜻한 금색(흰색으로 밀면 확대했을 때 도시가 회백색 덩어리로 뜬다) */
 export const NIGHT_LIGHT_AMBER_RGB: readonly [number, number, number] = [255, 146, 44];
@@ -194,18 +223,65 @@ export function nightShadeColor(weight: number): {
   };
 }
 
+/** 태양 고도 sin → 낮 쪽 햇빛 한 픽셀의 색과 알파. 순수 함수(테스트 대상) */
+export function daySunlightColor(sinElevation: number): {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+} {
+  if (sinElevation <= NIGHT_FADE_DAY_SIN) return { r: 0, g: 0, b: 0, a: 0 };
+  // 경계에서 알파 0으로 시작해 밤 음영과 이어진다
+  const rise = smoothstep(NIGHT_FADE_DAY_SIN, NIGHT_FADE_DAY_SIN + 0.1, sinElevation);
+  const lowBell = smoothstep(
+    1,
+    0,
+    Math.abs(sinElevation - DAY_LIGHT_LOW_CENTER_SIN) / DAY_LIGHT_LOW_WIDTH_SIN,
+  );
+  const lowA = lowBell * DAY_LIGHT_LOW_ALPHA;
+  const high = Math.pow(clamp((sinElevation - 0.1) / 0.9, 0, 1), DAY_LIGHT_HIGH_GAMMA);
+  const highA = high * DAY_LIGHT_HIGH_ALPHA;
+  const a = clamp((lowA + highA * (1 - lowA)) * rise, 0, 1);
+  if (a <= 0.0001) return { r: 0, g: 0, b: 0, a: 0 };
+  // 두 빛을 알파 비율로 섞는다: 낮은 해일수록 호박색, 높을수록 흰색
+  const mix = lowA + highA <= 0 ? 0 : highA / (lowA + highA);
+  return {
+    r: Math.round(DAY_LIGHT_LOW_RGB[0] * (1 - mix) + DAY_LIGHT_HIGH_RGB[0] * mix),
+    g: Math.round(DAY_LIGHT_LOW_RGB[1] * (1 - mix) + DAY_LIGHT_HIGH_RGB[1] * mix),
+    b: Math.round(DAY_LIGHT_LOW_RGB[2] * (1 - mix) + DAY_LIGHT_HIGH_RGB[2] * mix),
+    a: Math.round(a * 255),
+  };
+}
+
 /** 밤 정도 배열 → RGBA 버퍼. 캔버스 없이 돌아 vitest에서 그대로 검증한다 */
 export function paintNightShadePixels(
   weights: Float32Array | number[],
   out?: Uint8ClampedArray,
+  /** 태양 고도 sin 배열 — 주면 낮 쪽에 햇빛을 얹는다. 없으면 밤 음영만 */
+  sines?: Float32Array | number[],
 ): Uint8ClampedArray {
   const count = weights.length;
   const data = out ?? new Uint8ClampedArray(count * 4);
   // 알파를 0~255로 양자화한 조회표 — 픽셀마다 smoothstep을 다시 풀지 않는다
   const lut: { r: number; g: number; b: number; a: number }[] = [];
   for (let step = 0; step <= 256; step += 1) lut.push(nightShadeColor(step / 256));
+  // 낮 햇빛 조회표 — 고도 sin을 0.03~1에서 512단계로 나눈다
+  const dayLut: { r: number; g: number; b: number; a: number }[] = [];
+  const daySpan = 1 - NIGHT_FADE_DAY_SIN;
+  if (sines) {
+    for (let step = 0; step <= 512; step += 1) {
+      dayLut.push(daySunlightColor(NIGHT_FADE_DAY_SIN + (step / 512) * daySpan));
+    }
+  }
   for (let i = 0; i < count; i += 1) {
-    const color = lut[Math.round(clamp(weights[i], 0, 1) * 256)] ?? lut[0];
+    let color = lut[Math.round(clamp(weights[i], 0, 1) * 256)] ?? lut[0];
+    if (sines && weights[i] <= 0) {
+      const sin = sines[i] ?? 0;
+      if (sin > NIGHT_FADE_DAY_SIN) {
+        const idx = Math.round(clamp((sin - NIGHT_FADE_DAY_SIN) / daySpan, 0, 1) * 512);
+        color = dayLut[idx] ?? color;
+      }
+    }
     const o = i * 4;
     data[o] = color.r;
     data[o + 1] = color.g;
@@ -389,15 +465,9 @@ export const loadNightShadeTile: NightProtocolHandler = async (params) => {
   if (!tile) throw new Error(`night shade tile: 잘못된 주소 ${params.url}`);
   const scratch = createScratchCanvas(NIGHT_TILE_PX, NIGHT_TILE_PX);
   if (!scratch) throw new Error("night shade tile: 캔버스를 만들 수 없습니다");
-  const weights = nightWeightForTile(
-    tile.z,
-    tile.x,
-    tile.y,
-    NIGHT_TILE_PX,
-    NIGHT_TILE_PX,
-    tile.sun,
-  );
-  const pixels = paintNightShadePixels(weights);
+  const sines = sinElevationForTile(tile.z, tile.x, tile.y, NIGHT_TILE_PX, NIGHT_TILE_PX, tile.sun);
+  const weights = nightWeightsFromSines(sines);
+  const pixels = paintNightShadePixels(weights, undefined, sines);
   const image = scratch.ctx.createImageData(NIGHT_TILE_PX, NIGHT_TILE_PX);
   image.data.set(pixels);
   scratch.ctx.putImageData(image, 0, 0);
@@ -420,13 +490,8 @@ export const loadNightCityLightsTile: NightProtocolHandler = async (params, abor
     if (!scratch) return { data: bitmap };
     scratch.ctx.drawImage(bitmap, 0, 0);
     const image = scratch.ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-    const weights = nightWeightForTile(
-      tile.z,
-      tile.x,
-      tile.y,
-      bitmap.width,
-      bitmap.height,
-      tile.sun,
+    const weights = nightWeightsFromSines(
+      sinElevationForTile(tile.z, tile.x, tile.y, bitmap.width, bitmap.height, tile.sun),
     );
     applyNightCityLights(image.data, bitmap.width, bitmap.height, weights);
     scratch.ctx.putImageData(image, 0, 0);
