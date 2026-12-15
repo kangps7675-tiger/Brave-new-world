@@ -25,33 +25,52 @@
   padding: 18px 20px 64px;
 }
 
+/* 상단 띠 — 스크롤해도 따라오고, 나가는 링크는 단추 크기로 보이게 한다 */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  padding-bottom: 12px;
+  gap: 8px 10px;
+  margin: -18px -20px 0;
+  padding: 10px 20px;
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .crumbLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
   color: var(--navy);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--paper-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
 }
 
 .crumbLink:hover {
   color: var(--ink);
+  border-color: var(--ink);
 }
 
-/* 출구 링크가 붙어 보이지 않게 사이에 점을 둔다 */
-.crumbLink + .crumbLink::before,
-.topbarRule + .crumbLink::before {
-  content: "·";
-  margin-right: 6px;
-  color: var(--line-strong);
+/* 지구본으로 돌아가는 주 단추 — 띠 안에서 제일 먼저 눈에 들어와야 한다 */
+.backBtn {
+  color: #fff;
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.backBtn:hover {
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
 .crumbNow {
@@ -794,10 +813,11 @@
   border: 1px solid var(--line-strong);
   background: var(--paper-2);
   color: var(--ink);
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   cursor: pointer;
+  font-size: 18px;
   line-height: 1;
 }
 

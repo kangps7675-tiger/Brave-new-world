@@ -138,9 +138,10 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
             autoFocus
             onClick={close}
             aria-label={en ? "Close" : "닫기"}
-            className="rounded px-2 text-amber-100/80 hover:bg-amber-500/20"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded border border-amber-300/50 bg-amber-500/10 px-3 text-caption font-semibold text-amber-50 hover:bg-amber-500/25"
           >
-            ×
+            <span>{en ? "Close" : "닫기"}</span>
+            <span aria-hidden>×</span>
           </button>
         </header>
 
