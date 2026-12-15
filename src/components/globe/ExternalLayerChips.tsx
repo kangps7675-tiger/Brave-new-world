@@ -52,8 +52,8 @@ export function ExternalLayerChips({
               compact ? "gap-0 px-1.5 text-micro" : "gap-1 px-2 text-micro"
             } ${
               on
-                ? "border-sky-300/40 bg-sky-400/18 text-sky-50"
-                : "border-transparent text-sky-100/55 hover:bg-sky-400/10 hover:text-sky-50"
+                ? "border-cv-focus/50 bg-cv-focus/15 text-cv-text"
+                : "border-transparent text-cv-text3 hover:bg-cv-layer2 hover:text-cv-text"
             }`}
           >
             {/* 좁은 화면(390)에서는 점을 빼고 색만 남긴다 — 오른쪽 아래 FAB와 6px까지 붙는 폭이라
@@ -62,7 +62,7 @@ export function ExternalLayerChips({
               <span
                 aria-hidden
                 className={`h-1.5 w-1.5 shrink-0 rounded-full transition ${
-                  on ? "bg-emerald-300" : "bg-sky-100/25"
+                  on ? "bg-cv-ok" : "bg-cv-text3/40"
                 }`}
               />
             )}
