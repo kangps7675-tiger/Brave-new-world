@@ -29,7 +29,7 @@ import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
 import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
-import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
+import { flashVerdictHint, flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { BRAND_NAME } from "@/lib/brand";
@@ -74,6 +74,15 @@ export const PINNED_MARKET_GROUP = "market-linked" as const;
 export type DeskGroupId = DeskCategory | typeof PINNED_MARKET_GROUP;
 /** 위로 올릴 최대 건수 — 더 많으면 나머지는 제 분류 자리에 그대로 둔다 */
 export const PINNED_MARKET_LIMIT = 6;
+
+/** 판정 칩 색 — 카드의 종이 바탕 위에서 읽히는 값. 확인은 초록, 단독·자료 없음은 눈에 덜 띄게 한다 */
+const VERDICT_CHIP: Record<FlashVerdict, { ink: string; border: string; bg: string; dashed?: boolean }> = {
+  confirmed: { ink: "#1F6B52", border: "#7FA894", bg: "#E7EFE9" },
+  likely: { ink: "#7A5A0E", border: "#D2B565", bg: "#F7EDCF" },
+  solo: { ink: "#5B4F3D", border: "#B8B2A4", bg: "#EFE9DC" },
+  nodata: { ink: "#665E50", border: "#C9C1B0", bg: "transparent", dashed: true },
+};
+const VERDICT_ORDER: FlashVerdict[] = ["confirmed", "likely", "solo", "nodata"];
 
 /** 분류 이름과 색 — 수신함에서는 이름표가 아니라 작은 색 점과 글자만 쓴다 */
 const CAT_LABEL: Record<DeskGroupId, { ko: string; en: string; ink: string }> = {
@@ -322,6 +331,11 @@ export function LiveFlashDesk({
     for (const it of sorted) out.set(it.id, flashVerdictFor(it, newsPool).info.verdict);
     return out;
   }, [sorted, newsPool]);
+  const verdictCounts = useMemo(() => {
+    const out: Record<FlashVerdict, number> = { confirmed: 0, likely: 0, solo: 0, nodata: 0 };
+    for (const v of verdictById.values()) out[v] += 1;
+    return out;
+  }, [verdictById]);
   const flips = useVerdictFlips(
     useMemo(
       () => sorted.map((it) => ({ id: it.id, verdict: verdictById.get(it.id) ?? "nodata" })),
@@ -658,6 +672,20 @@ export function LiveFlashDesk({
           </button>
         </header>
 
+        {/* 판정 집계 — 지금 목록이 얼마나 받쳐진 소식인지 한 줄로 */}
+        <p
+          className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-b px-3 py-1.5 text-meta"
+          style={{ borderColor: RULE }}
+          data-flash-verdict-summary
+        >
+          {VERDICT_ORDER.map((v) => (
+            <span key={v} className="inline-flex items-baseline gap-1" style={{ color: VERDICT_CHIP[v].ink }}>
+              <span className="font-bold">{flashVerdictLabel(v, en ? "en" : "ko")}</span>
+              <span className="font-mono tabular-nums">{verdictCounts[v]}</span>
+            </span>
+          ))}
+        </p>
+
         {/*
           핵심 인물 — 오늘 이름이 오간 현직자를 목록보다 위에 세운다.
           사건을 열기 전에 “누가 말했는지”가 먼저 눈에 들어와야 하는 자리다.
@@ -811,6 +839,25 @@ export function LiveFlashDesk({
                       ) : null}
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-1.5 font-mono text-micro leading-none">
+                          {(() => {
+                            const v = verdictById.get(it.id) ?? "nodata";
+                            const chip = VERDICT_CHIP[v];
+                            return (
+                              <span
+                                className="shrink-0 border px-1.5 py-[2px] font-sans text-meta font-bold leading-none"
+                                style={{
+                                  borderColor: chip.border,
+                                  borderStyle: chip.dashed ? "dashed" : "solid",
+                                  color: chip.ink,
+                                  background: chip.bg,
+                                }}
+                                title={flashVerdictHint(v, en ? "en" : "ko")}
+                                data-flash-verdict={v}
+                              >
+                                {flashVerdictLabel(v, en ? "en" : "ko")}
+                              </span>
+                            );
+                          })()}
                           <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                             {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                           </span>
@@ -836,11 +883,10 @@ export function LiveFlashDesk({
                           {fresh ? (
                             landedIds.has(it.id) ? (
                               <span
-                                className="shrink-0 border-2 px-1 font-mono text-caption font-extrabold leading-[1.15] motion-safe:animate-pulse"
-                                style={{ borderColor: "#B8443A", color: "#FFF6F2", background: "#B8443A" }}
+                                className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                                style={{ borderColor: "#B8443A", color: ALERT_INK, background: "#F3E3DF" }}
                                 data-flash-new-badge
                               >
-                                <span aria-hidden>⚡ </span>
                                 NEW
                               </span>
                             ) : (
