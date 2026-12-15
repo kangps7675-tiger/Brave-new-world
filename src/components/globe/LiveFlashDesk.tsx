@@ -38,6 +38,9 @@ import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalat
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
+import { ThinkTankBriefStrip } from "@/components/globe/ThinkTankBriefStrip";
+import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
 import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
@@ -213,6 +216,26 @@ export function LiveFlashDesk({
     })).filter((g) => g.items.length > 0);
     return { sorted: gs.flatMap((g) => g.items), groups: gs };
   }, [items, shipIds]);
+
+  /**
+   * 카드마다 붙는 기관 확인 딱지 — 싱크탱크·의회 청문·정보기관 발표만.
+   * 주소가 기관 도메인이거나, 구글 뉴스 중계면 발행처 이름이 등록 기관과 맞을 때만 단다.
+   */
+  const briefById = useMemo(() => {
+    const out = new Map<string, IntelBriefSignal>();
+    for (const it of sorted) {
+      const signal = intelBriefFor({
+        link: it.url,
+        publisher: it.sourceLabel,
+        title: it.titleEn ?? it.title,
+        titleKo: it.title,
+        summary: it.detailEn,
+        bodyKo: it.detail,
+      });
+      if (signal?.securityRelevant) out.set(it.id, signal);
+    }
+    return out;
+  }, [sorted]);
 
   const idx = selectedId == null ? -1 : sorted.findIndex((i) => i.id === selectedId);
   const item = idx >= 0 ? sorted[idx] : undefined;
@@ -423,6 +446,8 @@ export function LiveFlashDesk({
   const [threadId, setThreadId] = useState<string | null>(null);
   // 신규 공식 문서: 목록에서 고르면 사건 파일 대신 문서(제목·요약·원문)를 보여 준다.
   const newDocs = useNewOfficialDocs();
+  // 싱크탱크·정보 브리핑 줄이 붙일 근거 — 공식 문서 모음은 훅 안의 15분 캐시를 같이 쓴다
+  const officialDocs = usePolledOfficialDocs();
   const [docId, setDocId] = useState<string | null>(null);
   useEffect(() => {
     setThreadId(null);
@@ -663,6 +688,14 @@ export function LiveFlashDesk({
         ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto" aria-label={en ? "Latest flashes" : "최신 속보 목록"}>
+          {/* 싱크탱크·의회 청문·정보기관 발표 — 목록에 묻히지 않게 맨 위에 세운다 */}
+          <ThinkTankBriefStrip
+            items={newsPool ?? []}
+            docs={officialDocs}
+            signals={items}
+            en={en}
+            onOpenSignal={onSelect}
+          />
           {loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} /> : null}
           {groups.map((g) => (
             <div key={g.cat}>
@@ -685,6 +718,7 @@ export function LiveFlashDesk({
                   const summary = summaryOf(it, en);
                   const crossBadges = crossBadgesById.get(it.id) ?? [];
                   const intel = intelById.get(it.id) ?? null;
+                  const brief = briefById.get(it.id) ?? null;
                   const flip = flips.get(it.id) ?? null;
                   // 카드 본문 → 앱 안 사건 파일, 오른쪽 작은 ↗ → 원문(기자·연구자용).
                   // 둘을 한 버튼에 넣을 수 없어(버튼 안 링크 금지) 카드만 감싸는 상자를 둔다.
@@ -747,6 +781,20 @@ export function LiveFlashDesk({
                           {it.sourceLabel ? (
                             <span className="min-w-0 truncate" style={{ color: FAINT }}>
                               · {it.sourceLabel}
+                            </span>
+                          ) : null}
+                          {brief ? (
+                            <span
+                              className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                              style={{ borderColor: "#2E5A78", color: "#2E5A78", background: "#EDF2F6" }}
+                              title={
+                                en
+                                  ? `${intelOrgName(brief.org, "en")} — verified as this organization's own publication`
+                                  : `${intelOrgName(brief.org, "ko")} — 이 기관이 직접 낸 자료로 확인`
+                              }
+                              data-intel-brief-badge
+                            >
+                              {intelBriefKindLabel(brief.org.kind, en ? "en" : "ko")}
                             </span>
                           ) : null}
                           {fresh ? (

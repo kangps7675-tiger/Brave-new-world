@@ -59,6 +59,10 @@ const SHARED_DEFENSE: NewsFeedDef[] = [
   { url: G("site:carnegieendowment.org"), name: "Carnegie Endowment", theater: "global", unfiltered: true },
   { url: G("site:janes.com"), name: "Janes", theater: "global", unfiltered: true },
   { url: G("site:iiss.org"), name: "IISS", theater: "global", unfiltered: true },
+  // 의회 정보위 청문 — 공개 RSS가 없어 구글 뉴스 사이트 검색으로 받는다. 한 달 안의 청문·발표만.
+  // 주소가 news.google.com이라 발행처 이름으로 기관을 확인한다(lib/intel/thinkTankSignal).
+  { url: G("site:intelligence.senate.gov when:30d"), name: "Senate Intelligence", theater: "global", unfiltered: true },
+  { url: G("site:intelligence.house.gov when:30d"), name: "House Intelligence", theater: "global", unfiltered: true },
 ];
 
 const MIDDLE_EAST: NewsFeedDef[] = [
