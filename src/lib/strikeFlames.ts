@@ -7,13 +7,14 @@ import { resolveStrikePlace } from "@/lib/strikePlaceMatch";
 import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { strikeFacilityFor, type StrikeFacilityTag } from "@/lib/strikeFacility";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
+import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 
 /**
  * 지구 전역 공습 불꽃 — 드론·미사일·유도폭탄이 실제로 떨어진 곳.
  * 출처는 셋: liveuamap 속보, NewFeeds 공격 분류(이란·걸프·중동 일대), RSS 뉴스(지명을 좌표로 풀 수 있는 것).
  * 같은 사건은 한 번만 찍고, 가장 최신 것부터 상한까지 둔다.
  */
-export type StrikeOrigin = "liveuamap" | "telegram" | "newfeeds" | "rss";
+export type StrikeOrigin = "liveuamap" | "telegram" | "newfeeds" | "rss" | "ukmto";
 
 export type StrikeFlame = {
   id: string;
@@ -103,6 +104,44 @@ export function flamesFromNewfeeds(
       origin: "newfeeds",
       source: `NewFeeds · ${a.sourceName}`,
       url: a.sourceUrl ?? undefined,
+    });
+  }
+  return out;
+}
+
+/** UKMTO는 거의 "unknown projectile"이라고 쓴다. 드론·미사일 단어가 없어도 맞았다는 문장이면 불꽃으로 본다. */
+const UKMTO_HIT_RE = /\b(?:struck|hit|hits|impacted)\b/i;
+const UKMTO_WEAPON_RE = /\b(?:projectiles?|drones?|uavs?|missiles?|rockets?|explosions?|exploded|blasts?)\b/i;
+/** 맞지 않았거나 확인 전인 표현은 거른다 */
+const UKMTO_VETO_RE = /\b(?:intercept(?:ed|ion)?|shot down|missed|no damage|near miss|unconfirmed|suspicious|possible|alleged)\b/i;
+const UKMTO_DRONE_RE = /\b(?:drones?|uavs?)\b/i;
+
+/** UKMTO `Attack` 경보 중 선박이 발사체·드론·미사일에 맞았다고 적힌 것. 종류를 모르면 "미상 발사체"로 둔다. */
+export function flamesFromUkmto(
+  incidents: readonly UkmtoIncidentPoint[],
+  now: number = Date.now(),
+): StrikeFlame[] {
+  const out: StrikeFlame[] = [];
+  for (const u of incidents) {
+    if (u.incidentTypeName !== "Attack") continue;
+    if (!Number.isFinite(u.lat) || !Number.isFinite(u.lng)) continue;
+    const detail = u.detail?.trim() ?? "";
+    if (!UKMTO_HIT_RE.test(detail) || !UKMTO_WEAPON_RE.test(detail) || UKMTO_VETO_RE.test(detail)) continue;
+    const when = u.utcDateOfIncident ?? u.utcDateCreated ?? null;
+    const at = when ? Date.parse(when) : Number.NaN;
+    if (!Number.isFinite(at) || now - at > STRIKE_FLAME_WINDOW_MS || at > now + 3_600_000) continue;
+    const vessel = [u.vesselType, u.vesselName].filter(Boolean).join(" ");
+    out.push({
+      id: `ukmto:${u.id}`,
+      lat: u.lat,
+      lng: u.lng,
+      title: `UKMTO${u.incidentNumber != null ? ` #${u.incidentNumber}` : ""} · ${u.place ?? u.region ?? "Attack"}${vessel ? ` · ${vessel}` : ""}`,
+      body: detail,
+      kind: UKMTO_DRONE_RE.test(detail) ? "drone" : "missile",
+      region: u.region ?? "ukmto",
+      publishedAt: new Date(at).toISOString(),
+      origin: "ukmto",
+      source: "UKMTO",
     });
   }
   return out;
