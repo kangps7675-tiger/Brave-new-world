@@ -114,4 +114,13 @@ describe("PolymarketPanel 목록", () => {
     const html = renderToStaticMarkup(createElement(PolymarketPanel, { lang: "ko", feed: feedWith() }));
     expect(html).toContain("실시간 · 2");
   });
+
+  it("적중 기록 탭이 목록·고래 테이프와 나란히 있다", () => {
+    const ko = renderToStaticMarkup(createElement(PolymarketPanel, { lang: "ko", feed: feedWith() }));
+    expect(ko).toContain('data-pm-view="record"');
+    expect(ko).toContain("적중 기록");
+
+    const en = renderToStaticMarkup(createElement(PolymarketPanel, { lang: "en", feed: feedWith() }));
+    expect(en).toContain("Track record");
+  });
 });

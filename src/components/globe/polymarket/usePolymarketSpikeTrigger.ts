@@ -6,6 +6,7 @@ import type { PolymarketEvidencePayload, PolymarketMarket, PolymarketWhalesPaylo
 import { buildLeadRecord, saveLeadRecord } from "@/lib/polymarket/leadRecord";
 import {
   checkingTriggerLine,
+  collectTriggerFacts,
   resolveSpikeTrigger,
   spikeTriggerUrls,
   type SpikeTriggerLine,
@@ -41,6 +42,54 @@ async function readJson<T>(url: string, signal: AbortSignal): Promise<T | null> 
   return (await res.json()) as T;
 }
 
+/** 이미 서버에 남긴 발화 — 언어를 바꿔도 같은 알림을 두 번 남기지 않는다 */
+const postedRecords = new Set<string>();
+/** 이만큼 쌓이면 비운다 — 한 화면 수명 안의 알림 수는 작지만, 끝없이 들고 있을 이유는 없다 */
+const POSTED_RECORDS_MAX = 200;
+
+/**
+ * 적중 기록표에 알림 한 건을 남긴다.
+ *
+ * 판정 글자는 보내지 않는다. 카드가 본 사실(보도·큰손)만 보내고, 글자는 서버가 같은 규칙으로 다시 뽑는다.
+ * 남기지 못해도 카드는 그대로 떠 있어야 하므로 기다리지 않고, 실패는 삼킨다.
+ */
+function postVerdictSnapshot({
+  market,
+  move,
+  facts,
+}: {
+  market: PolymarketMarket;
+  move: { at: number; from: number; to: number; windowMs: number };
+  facts: ReturnType<typeof collectTriggerFacts>;
+}): void {
+  const key = `${market.id}:${move.at}`;
+  if (postedRecords.has(key)) return;
+  if (postedRecords.size >= POSTED_RECORDS_MAX) postedRecords.clear();
+  postedRecords.add(key);
+  try {
+    void fetch("/api/polymarket/track-record", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        marketId: market.id,
+        tokenId: market.tokenId,
+        conditionId: market.conditionId,
+        question: market.question,
+        url: market.url,
+        endDate: market.endDate,
+        from: move.from,
+        to: move.to,
+        windowMs: move.windowMs,
+        at: move.at,
+        facts,
+      }),
+    }).catch(() => undefined);
+  } catch {
+    // 남기지 못한 기록 때문에 카드가 깨지지는 않는다
+  }
+}
+
 export function usePolymarketSpikeTrigger({
   market,
   lang,
@@ -48,8 +97,11 @@ export function usePolymarketSpikeTrigger({
 }: {
   market: PolymarketMarket;
   lang: LabelLanguage;
-  /** 알림이 난 시각과 확률 변화 — 있으면 시차 기록을 남긴다 */
-  move?: { at: number; delta: number };
+  /**
+   * 알림이 난 시각과 확률 변화 — 있으면 시차 기록과 적중 기록표에 남긴다.
+   * from/to/windowMs는 적중 기록표가 «나중에 어디로 갔는지»를 채점할 때 쓰는 기준값이다.
+   */
+  move?: { at: number; delta: number; from: number; to: number; windowMs: number };
 }): SpikeTriggerLine {
   const [line, setLine] = useState<SpikeTriggerLine>(() => checkingTriggerLine(lang));
   // 주소는 카드가 뜬 순간의 마켓 값으로 한 번만 만든다 — 확률이 갱신돼도 다시 부르지 않는다
@@ -73,7 +125,9 @@ export function usePolymarketSpikeTrigger({
       window.clearTimeout(timer);
       if (!alive) return;
       const evidenceValue = evidence.status === "fulfilled" ? asEvidence(evidence.value) : null;
+      const whalesValue = whales.status === "fulfilled" ? asWhales(whales.value) : null;
       const spike = moveRef.current;
+      const now = Date.now();
       if (spike) {
         saveLeadRecord(
           buildLeadRecord({
@@ -84,12 +138,17 @@ export function usePolymarketSpikeTrigger({
             evidence: evidenceValue,
           }),
         );
+        postVerdictSnapshot({
+          market: marketRef.current,
+          move: { at: spike.at, from: spike.from, to: spike.to, windowMs: spike.windowMs },
+          facts: collectTriggerFacts({ evidence: evidenceValue, whales: whalesValue, now }),
+        });
       }
       setLine(
         resolveSpikeTrigger({
-          evidence: evidence.status === "fulfilled" ? asEvidence(evidence.value) : null,
-          whales: whales.status === "fulfilled" ? asWhales(whales.value) : null,
-          now: Date.now(),
+          evidence: evidenceValue,
+          whales: whalesValue,
+          now,
           lang,
         }),
       );

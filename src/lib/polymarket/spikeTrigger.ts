@@ -4,6 +4,7 @@ import type {
   PolymarketMarket,
   PolymarketWhalesPayload,
 } from "@/lib/polymarket/types";
+import { verdictKindOf, type TriggerFacts } from "@/lib/polymarket/trackRecord";
 
 /**
  * 급변 카드의 한 줄 «왜 움직였나».
@@ -137,10 +138,42 @@ function newsLine(hit: NewsHit, now: number, en: boolean): string {
   return `${en ? "News" : "속보 뜸"} · ${tail}`;
 }
 
-function whaleLine(trade: NonNullable<ReturnType<typeof recentWhale>>, en: boolean): string {
+function whaleLine(trade: { usd: number; side: "buy" | "sell" }, en: boolean): string {
   const side = trade.side === "buy" ? (en ? "buy" : "매수") : en ? "sell" : "매도";
   const money = whaleMoney(trade.usd, en);
   return en ? `${money} whale ${side} · No news yet` : `큰손 ${money} ${side} · 뉴스 아직 없음`;
+}
+
+/**
+ * 카드가 적은 판정의 입력만 뽑는다 — 적중 기록표에 그대로 저장하는 값이다.
+ *
+ * 글자(보도 확인/큰손 단독)를 따로 만들지 않는다. 저장한 입력에서 `verdictKindOf`가
+ * 같은 규칙으로 글자를 다시 뽑으므로, 규칙이 바뀌어도 과거 발화를 다시 채점할 수 있다.
+ * 보도 0건 여부는 «응답을 못 받음»과 구분한다: 확인했으면 true, 보도가 있으면 false, 모르면 null.
+ */
+export function collectTriggerFacts({
+  evidence,
+  whales,
+  now,
+}: {
+  evidence: PolymarketEvidencePayload | null;
+  whales: PolymarketWhalesPayload | null;
+  now: number;
+}): TriggerFacts {
+  const news = newestNews(evidence, now);
+  const press = evidence?.press;
+  const pressEmpty =
+    !press || press.match === "fallback" ? null : press.samples.length === 0 && (press.total ?? 0) === 0;
+  const trade = pressEmpty === true ? recentWhale(whales, now) : null;
+  return {
+    hasNews: news != null,
+    newsAt: news?.at ?? null,
+    newsSource: news?.source || null,
+    pressEmpty,
+    whaleUsd: trade?.usd ?? null,
+    whaleAt: trade?.at ?? null,
+    whaleSide: trade?.side ?? null,
+  };
 }
 
 /**
@@ -150,11 +183,13 @@ function whaleLine(trade: NonNullable<ReturnType<typeof recentWhale>>, en: boole
  */
 export function resolveSpikeTrigger({ evidence, whales, now, lang }: SpikeTriggerInput): SpikeTriggerLine {
   const en = lang === "en";
-  const news = newestNews(evidence, now);
-  if (news) return { kind: "news", text: newsLine(news, now, en) };
-  if (pressIsEmpty(evidence)) {
-    const trade = recentWhale(whales, now);
-    if (trade) return { kind: "whale", text: whaleLine(trade, en) };
+  const facts = collectTriggerFacts({ evidence, whales, now });
+  const kind = verdictKindOf(facts);
+  if (kind === "news") {
+    return { kind, text: newsLine({ source: facts.newsSource ?? "", at: facts.newsAt ?? "" }, now, en) };
+  }
+  if (kind === "whale" && facts.whaleUsd != null) {
+    return { kind, text: whaleLine({ usd: facts.whaleUsd, side: facts.whaleSide ?? "buy" }, en) };
   }
   return unknownTriggerLine(lang);
 }

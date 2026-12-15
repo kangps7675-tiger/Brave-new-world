@@ -51,6 +51,10 @@ export const RATE_PRESETS = {
   deepReportBrief: { key: "deep-report-brief", limit: 12, windowMs: 60_000 },
   /** 장기 사안 짧은 요약 — D1 저장(6시간)이 1차 방어, 이 한도는 남용 방지용 */
   issueSummary: { key: "issue-summary", limit: 20, windowMs: 60_000 },
+  /** 적중 기록표 읽기 — 패널을 열 때마다 부르고, 때가 지난 칸을 채우는 쓰기가 같이 돈다 */
+  polymarketTrackRecordRead: { key: "pm-track-record-read", limit: 30, windowMs: 60_000 },
+  /** 적중 기록표 쓰기 — 급변 알림이 울릴 때만 불린다(마켓당 3분 쉼이 이미 있다) */
+  polymarketTrackRecordWrite: { key: "pm-track-record-write", limit: 20, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export function clientIpFromRequest(request: Request): string {
