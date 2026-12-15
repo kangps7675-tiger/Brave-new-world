@@ -418,6 +418,22 @@ export function DashboardTopChrome({
                       >
                         {en ? "Org chart & people" : "주요국 조직도 및 인물동향"}
                       </Link>
+                      <Link
+                        href="/corrections"
+                        className="rounded-lg border border-sky-200/20 bg-sky-400/5 px-2 py-1 text-meta text-sky-100/80 transition hover:border-sky-300/35 hover:bg-sky-400/10"
+                        data-nav-exit="corrections"
+                        data-nav-exit-from="globe"
+                      >
+                        {en ? "Corrections log" : "정정 기록"}
+                      </Link>
+                      <Link
+                        href="/lead-record"
+                        className="rounded-lg border border-sky-200/20 bg-sky-400/5 px-2 py-1 text-meta text-sky-100/80 transition hover:border-sky-300/35 hover:bg-sky-400/10"
+                        data-nav-exit="lead-record"
+                        data-nav-exit-from="globe"
+                      >
+                        {en ? "Market lead record (this device)" : "시장 선행 기록(내 기기)"}
+                      </Link>
                     </div>
 
                     {/* DashboardOverlayHost가 포털로 넣는 왼쪽 레일 — 접힌 동안에도 마운트 유지 */}

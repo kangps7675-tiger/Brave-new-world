@@ -768,6 +768,7 @@ export function landingCopy(lang: LabelLanguage) {
         t("build 0.2.0 · 공개 베타 · 한국어 + 영어", "build 0.2.0 · public beta · korean + english"),
       ],
       backToTop: t("맨 위로", "Back to top"),
+      corrections: t("정정 기록", "Corrections log"),
       legal: t("© 2026 CONFLICT-VIEW · 공개 베타", "© 2026 CONFLICT-VIEW · public beta"),
       independent: t(
         "정부·정보기관과 관계없는 독립 도구",
