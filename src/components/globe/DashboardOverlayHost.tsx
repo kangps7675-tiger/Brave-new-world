@@ -773,8 +773,13 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       !hubBriefOpen &&
       !frictionEpisodeBrief,
   );
+  /**
+   * 랜딩 막은 gate(800) 바로 아래(799)에 선다. 이 층의 위쪽 가운데 배너(공습·ADS-B 비상·훈련·해상·확전·긴장)는
+   * 막 위로 떠 버리므로, 막이 걷힐 때까지 후보에서 뺀다. 상황이 그대로면 막이 걷힌 뒤에 뜬다.
+   */
   const overlayBriefingBusy = Boolean(
-    airRaidBriefing ||
+    landingCurtainActive ||
+      airRaidBriefing ||
       uxGuideBrief ||
       exerciseBriefing ||
       chokepointStressBriefing ||
@@ -797,7 +802,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       airRaidCoachWants ||
       layerCoachActive,
     isEconomyViewer,
-    entryGateOpen: entryGate !== null,
+    entryGateOpen: entryGate !== null || landingCurtainActive,
     modePickerOpen: showModePicker,
   });
   /**
@@ -1374,7 +1379,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               />
             ) : null}
 
-            {natoPerimeterAlert.phase === "tier1" &&
+            {!landingCurtainActive &&
+            natoPerimeterAlert.phase === "tier1" &&
             natoPerimeterAlert.cross &&
             !natoPerimeterAlert.story ? (
               <NatoPerimeterAlertChip
