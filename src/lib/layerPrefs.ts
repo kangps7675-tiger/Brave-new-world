@@ -292,6 +292,8 @@ export type LayerPrefs = {
    * 지구본 위 「밤」 칩과 레이어 패널 「지도 · 지명」이 같은 값을 본다.
    */
   showNightSide: boolean;
+  /** 밤 쪽에서 확인된 공습이 뜨면 그 자리에 번지는 은은한 불빛(기본 ON) */
+  showStrikeFlash: boolean;
   labelLanguage: LabelLanguage;
 };
 
@@ -480,6 +482,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showCrinkInfraPowerLine: false,
   /** 밤 경계·야경 — 바로 켜서 살아 있는 지구본을 보여 준다 */
   showNightSide: true,
+  /** 밤 쪽 폭발 섬광 — 확인된 공습만, 레이어 패널 「지도 · 지명」에서 끈다 */
+  showStrikeFlash: true,
   labelLanguage: "ko",
 };
 

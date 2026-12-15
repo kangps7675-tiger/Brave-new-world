@@ -33,6 +33,8 @@ const CAP_EXEMPT_KEYS = new Set<keyof LayerPrefs>([
    * 모든 사용자가 레이어 하나를 잃는다(일반 30 · Ultra 16 상한).
    */
   "showNightSide",
+  /** 밤 쪽 폭발 섬광 — 불꽃에 딸린 효과라 슬롯을 쓰지 않는다 */
+  "showStrikeFlash",
   ...Object.values(CONFLICT_THEATER_PREF_KEY),
 ]);
 
