@@ -229,6 +229,7 @@ function repairLocalizationInBackground(options: {
   key: string;
   packages?: ViewPackageId[];
   lang: LabelLanguage;
+  /** 캐시에 있던 그대로의 사본 — 화면에 내보낸 정리본이 아니라 */
   payload: NewsStreamPayload;
 }) {
   const { key, packages, lang, payload } = options;
@@ -302,7 +303,8 @@ export async function resolveNewsStream(options: {
         key,
         packages: options.packages,
         lang: options.lang,
-        payload,
+        // 정리본이 아니라 원래 사본을 넘긴다 — 영문 화면에서 빠진 기사도 뒤에서 번역해 되살린다
+        payload: mem.payload,
       });
       if (mem.stale) revalidateNewsStream({ packages: options.packages, lang: options.lang });
       return { payload, source: "memory", stale: mem.stale };
@@ -338,7 +340,7 @@ export async function resolveNewsStream(options: {
         key,
         packages: options.packages,
         lang: options.lang,
-        payload,
+        payload: fromD1.payload,
       });
       if (fromD1.stale) revalidateNewsStream({ packages: options.packages, lang: options.lang });
       return { payload, source: "d1", ageMs: fromD1.ageMs, stale: fromD1.stale };
