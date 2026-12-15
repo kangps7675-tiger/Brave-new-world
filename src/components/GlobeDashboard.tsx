@@ -193,6 +193,7 @@ import {
   type StrikeFlame,
 } from "@/lib/strikeFlames";
 import { strikeFacilityLabel } from "@/lib/strikeFacility";
+import { strikeFlameVerdict } from "@/lib/strikeFlameVerdict";
 import { parseTime } from "@/lib/provenance";
 import { ngaSecurityStackItems } from "@/lib/incidentStack/ngaSecurity";
 import { parseNavareaApiPayload } from "@/lib/navareaHatch";
@@ -1987,14 +1988,16 @@ export function GlobeDashboard({
               ],
               labelLanguage === "ko",
             ),
-          ]).map((f) =>
+          ]).map((f) => {
+            // 같은 사건을 다룬 독립 매체 수로 확인 상태를 단다 — 속보 데스크와 같은 판정
+            const withVerdict = { ...f, verdict: strikeFlameVerdict(f, deskNewsPool) };
             // 항구·정유소·터미널을 맞힌 불꽃 — 지도 라벨·양피지에 시설명을 붙인다 (랜딩 「불꽃」 약속)
-            f.facility
-              ? { ...f, facilityLabel: strikeFacilityLabel(f.facility, labelLanguage === "en" ? "en" : "ko") }
-              : f,
-          )
+            return f.facility
+              ? { ...withVerdict, facilityLabel: strikeFacilityLabel(f.facility, labelLanguage === "en" ? "en" : "ko") }
+              : withVerdict;
+          })
         : [],
-    [labelLanguage, liveuaEvents, newsStreamPayload, nfStrikeRaw, showUkraineControl],
+    [deskNewsPool, labelLanguage, liveuaEvents, newsStreamPayload, nfStrikeRaw, showUkraineControl],
   );
 
   useEffect(() => {

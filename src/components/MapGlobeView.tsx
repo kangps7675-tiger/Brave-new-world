@@ -110,6 +110,7 @@ import {
 } from "@/lib/mapGlobeLayers";
 import { firmsFireIconId, ensureFirmsFireImages } from "@/lib/firmsFireIcons";
 import { ensureStrikeFlameImage, STRIKE_FLAME_ICON_ID } from "@/lib/strikeFlameIcon";
+import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { StrikeFlame } from "@/lib/strikeFlames";
@@ -1349,8 +1350,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           // 항구·정유소·터미널 피격 — 하얀 고리 + 시설 이름 (strikeFacility.ts)
           facility: s.facility ? 1 : 0,
           facilityLabel: s.facilityLabel ?? "",
-          // 한 곳만 전한 사건은 흐리게 그린다 (strikeFlames.ts sourceCount)
-          multi: (s.sourceCount ?? 1) >= 2 ? 1 : 0,
+          // 확인 상태가 옅을수록 흐리게 그린다 (strikeFlameVerdict.ts)
+          flameOpacity: FLAME_OPACITY_BY_VERDICT[s.verdict ?? "nodata"],
         },
         geometry: { type: "Point" as const, coordinates: [s.lng, s.lat] },
       })),
@@ -4652,7 +4653,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "icon-rotation-alignment": "viewport",
               }}
               paint={{
-                "icon-opacity": ["case", ["==", ["get", "multi"], 1], 1, 0.55],
+                "icon-opacity": ["get", "flameOpacity"],
               }}
             />
           </Source>

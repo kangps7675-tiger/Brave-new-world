@@ -6,6 +6,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import { resolveStrikePlace } from "@/lib/strikePlaceMatch";
 import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { strikeFacilityFor, type StrikeFacilityTag } from "@/lib/strikeFacility";
+import type { FlashVerdict } from "@/lib/news/flashVerdict";
 
 /**
  * 지구 전역 공습 불꽃 — 드론·미사일·유도폭탄이 실제로 떨어진 곳.
@@ -33,11 +34,8 @@ export type StrikeFlame = {
   facility?: StrikeFacilityTag | null;
   /** 지도 라벨용 — 화면 언어로 고른 "시설 · 종류" (GlobeDashboard 에서 채움) */
   facilityLabel?: string;
-  /**
-   * 같은 사건(30km·12시간 안)을 다룬 서로 다른 출처의 수. 1이면 한 곳만 전한 사건이다.
-   * mergeStrikeFlames가 채운다. 판정(확인·유력)이 아니라 보도 출처 수만 센다.
-   */
-  sourceCount?: number;
+  /** 확인 상태(확인·유력·단독·자료 없음). 속보 데스크와 같은 판정 — GlobeDashboard가 채운다 */
+  verdict?: FlashVerdict;
 };
 
 /** 불꽃으로 남기는 기간 — 세 출처 모두 48시간 안의 사건은 전부 찍는다 */
@@ -187,7 +185,7 @@ function sameEvent(a: StrikeFlame, b: StrikeFlame): boolean {
 
 /**
  * 같은 사건(30km 안 · 12시간 안)이 여러 출처에 있으면 앞 그룹 것만 남긴다 — 순서가 곧 우선순위.
- * 남기지 않은 것도 출처 수(`sourceCount`)로는 센다. 결과는 최신순, 상한까지.
+ * 결과는 최신순, 상한까지.
  */
 export function mergeStrikeFlames(groups: StrikeFlame[][], max = STRIKE_FLAME_MAX): StrikeFlame[] {
   const kept: StrikeFlame[] = [];
@@ -197,16 +195,12 @@ export function mergeStrikeFlames(groups: StrikeFlame[][], max = STRIKE_FLAME_MA
       if (!kept.slice(0, base).some((k) => sameEvent(k, f))) kept.push(f);
     }
   }
-  const all = groups.flat();
   return kept
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
     .slice(0, max)
     .map((f) => {
-      const sources = new Set<string>([f.source]);
-      for (const other of all) if (other !== f && sameEvent(f, other)) sources.add(other.source);
-      const counted = { ...f, sourceCount: sources.size };
-      if (counted.facility) return counted;
+      if (f.facility) return f;
       const facility = strikeFacilityFor({ lat: f.lat, lng: f.lng, text: `${f.title} ${f.body}` });
-      return facility ? { ...counted, facility } : counted;
+      return facility ? { ...f, facility } : f;
     });
 }
