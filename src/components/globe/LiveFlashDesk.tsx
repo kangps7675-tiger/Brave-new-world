@@ -38,6 +38,8 @@ import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalat
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
+import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
+import { keyVoicesFrom, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
@@ -188,6 +190,7 @@ export function LiveFlashDesk({
   onOpenBriefingSignup,
   stackAboveDock = false,
   stackBox,
+  onFlyToCoords,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -445,6 +448,30 @@ export function LiveFlashDesk({
     lang,
   );
 
+  /**
+   * 「핵심 인물」 줄 — 지금 받아 둔 속보 제목에서 현직 인물의 이름이 잡힌 사람.
+   * 조직도(`/leadership`)에 들어가야 보이던 사람을 첫 화면 위로 올린다.
+   * 전임자·퇴임자는 `LEADERS`에 없으므로 이름이 나와도 여기 서지 않는다.
+   */
+  const keyVoices = useMemo(() => {
+    const rows = keyVoicesFrom(
+      sorted.map((it) => ({
+        id: it.id,
+        title: it.title,
+        titleEn: it.titleEn,
+        source: it.sourceLabel ?? null,
+        url: it.url ?? null,
+        at: it.at,
+        lat: it.lat,
+        lng: it.lng,
+        headlineKo: en ? null : tr(it.title),
+        headlineEn: it.titleEn ?? it.title,
+      })),
+      { lang: en ? "en" : "ko", now },
+    );
+    return { all: rows, strip: spreadVoices(rows, 2) };
+  }, [sorted, en, now, tr]);
+
   const newCount = useMemo(() => sorted.filter((i) => now - i.at <= NEW_WINDOW_MS).length, [sorted, now]);
 
   /** 브리핑은 화면을 덮는 모달 — 열리면 초점을 안으로 가두고, 닫히면 원래 자리로 돌려준다 */
@@ -569,6 +596,21 @@ export function LiveFlashDesk({
             ×
           </button>
         </header>
+
+        {/*
+          핵심 인물 — 오늘 이름이 오간 현직자를 목록보다 위에 세운다.
+          사건을 열기 전에 “누가 말했는지”가 먼저 눈에 들어와야 하는 자리다.
+        */}
+        <KeyVoiceStrip
+          voices={keyVoices.strip}
+          total={keyVoices.all.length}
+          en={en}
+          now={now}
+          onOpenEvent={(voice: KeyVoice) => {
+            if (voice.lat != null && voice.lng != null) onFlyToCoords?.(voice.lat, voice.lng);
+            onSelect(voice.itemId);
+          }}
+        />
 
         {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
         <p className="flex shrink-0 items-start gap-1.5 border-b px-3 py-1.5 text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
@@ -800,7 +842,7 @@ export function LiveFlashDesk({
                       {leaderHits.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
                           <span className="font-mono text-micro leading-none" style={{ color: FAINT }}>
-                            {en ? "NAMED" : "인물"}
+                            {en ? "KEY FIGURE" : "핵심 인물"}
                           </span>
                           {leaderHits.map((hit) => (
                             <Link
