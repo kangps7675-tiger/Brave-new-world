@@ -69,8 +69,8 @@ export function SituationPill({
         data-situation-pill
         className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-1 text-meta shadow-lg backdrop-blur-xl transition ${
           open
-            ? "border-sky-100/50 bg-[#0b1a2e]/85 text-sky-50"
-            : "border-sky-200/25 bg-[#0b1a2e]/60 text-sky-50/90 hover:border-sky-100/45 hover:bg-[#0b1a2e]/75"
+            ? "border-cv-focus/60 bg-cv-layer/90 text-cv-text"
+            : "border-cv-line/60 bg-cv-layer/70 text-cv-text hover:border-cv-lineStrong hover:bg-cv-layer/90"
         }`}
       >
         <span className="font-semibold">{en ? "Situation" : "상황"}</span>
@@ -81,15 +81,15 @@ export function SituationPill({
             data-situation-bucket={bucket}
             title={`${en ? BUCKET_LABEL[bucket].en : BUCKET_LABEL[bucket].ko} ${counts[bucket]}${en ? "" : "건"}`}
           >
-            <span className="text-sky-100/55">{en ? BUCKET_LABEL[bucket].short.en : BUCKET_LABEL[bucket].short.ko}</span>
+            <span className="text-cv-text3">{en ? BUCKET_LABEL[bucket].short.en : BUCKET_LABEL[bucket].short.ko}</span>
             <span className="font-semibold">{counts[bucket]}</span>
           </span>
         ))}
-        {total === 0 ? <span className="text-sky-100/45">{en ? "no case yet" : "아직 사건 없음"}</span> : null}
+        {total === 0 ? <span className="text-cv-text3">{en ? "no case yet" : "아직 사건 없음"}</span> : null}
         {top?.changed ? (
           <span
             className="inline-block h-1.5 w-1.5 rounded-full"
-            style={{ background: "#e8a33d" }}
+            style={{ background: "rgb(var(--cv-warn))" }}
             title={en ? `Indications: ${top.label.en} ${top.levelLabel.en}` : `징후 평가: ${top.label.ko} ${top.levelLabel.ko}`}
             aria-hidden
           />
@@ -105,7 +105,7 @@ export function SituationPill({
           role="dialog"
           data-situation-window
           aria-label={en ? "Intelligence briefing" : "정보 브리핑"}
-          className={`absolute right-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-[#6b4a22]/35 bg-[#F5EFE4] p-2 shadow-xl`}
+          className={`absolute right-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-cv-paperLine bg-cv-paper p-2 shadow-xl`}
         >
           <IntelBriefingPanel
             watch={watch}
