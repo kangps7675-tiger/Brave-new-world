@@ -69,11 +69,11 @@ export function KeyVoiceRow({
           >
             {t.surge} {voice.mentions}
           </span>
-        ) : (
+        ) : voice.mentions > 1 ? (
           <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
-            {voice.mentions > 1 ? t.mentions(voice.mentions) : agoLabel(voice.at, now, en)}
+            {t.mentions(voice.mentions)}
           </span>
-        )}
+        ) : null}
       </span>
       <span className="mt-0.5 block truncate font-mono text-micro leading-tight" style={{ color: MUTED }}>
         {meta}
