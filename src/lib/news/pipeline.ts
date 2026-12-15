@@ -12,6 +12,10 @@ import {
 } from "@/lib/news/feedCatalog";
 import { computeBreakingGrade } from "@/lib/news/breakingGrade";
 import { demoteLongformNews, isLongformNews } from "@/lib/news/featureAnalysisNoise";
+import {
+  isDomesticNonSecurityNoise,
+  newsNoiseBlob,
+} from "@/lib/news/domesticNonSecurityNoise";
 import { enrichNewsStreamImages } from "@/lib/news/enrichArticleImage";
 import { hasLampPhoto } from "@/lib/news/lampThumbnail";
 import { classifyMediaTier } from "@/lib/news/mediaTiers";
@@ -157,6 +161,8 @@ function pickHero(
       !SKIP_TITLE.test(item.title.trim()) &&
       // 스포츠·연예 기사는 제목의 clash·strike 때문에 급보 키워드가 붙어도 속보 후보가 아니다
       !isSportsOrEntertainmentText(`${item.title} ${item.summary ?? ""}`) &&
+      // 국내 정치·지역 사건(탄핵 시국선언·빌딩 화재·자전거 사고)은 속보가 아니다
+      !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category) &&
       // 주말 특집·인물 기획은 신선해도 속보가 아니다 (2026-12-15 `The hunt for …`)
       !isLongformNews(item) &&
       isHeroEligible(item),
@@ -354,24 +360,30 @@ export async function buildNewsStream(
     budgetMs: 12_000,
   });
 
+  // 국내 정치·지역 사건은 목록·속보·지구본 사건 핀에서 뺀다.
+  // 지구본 핀은 `hero`·`verified`·`stateMedia`에서 모이므로, 여기서 빼면 세 자리가 함께 깨끗해진다.
+  const kept = enriched.filter(
+    (item) => !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category),
+  );
+
   // 기획·해설은 지우지 않고 최신순 줄의 뒤로 미룬다 — 속보 자리를 먼저 채운다
-  const verified = demoteLongformNews(sortByRecency(enriched.filter((i) => i.trustTier <= 2)));
-  const stateMedia = demoteLongformNews(sortByRecency(enriched.filter((i) => i.trustTier === 3)));
+  const verified = demoteLongformNews(sortByRecency(kept.filter((i) => i.trustTier <= 2)));
+  const stateMedia = demoteLongformNews(sortByRecency(kept.filter((i) => i.trustTier === 3)));
   // 속보: 최근 6시간 우선. 너무 적으면 24시간으로 폴백.
-  let heroCandidates = enriched.filter(
+  let heroCandidates = kept.filter(
     (i) => parseAgeMinutes(i.pubDate) <= HERO_FRESH_MAX_MIN,
   );
   if (heroCandidates.length < 8) {
-    heroCandidates = enriched.filter(
+    heroCandidates = kept.filter(
       (i) => parseAgeMinutes(i.pubDate) <= HERO_FALLBACK_MAX_MIN,
     );
   }
-  const heroPool = heroCandidates.length > 0 ? heroCandidates : enriched.slice(0, 40);
+  const heroPool = heroCandidates.length > 0 ? heroCandidates : kept.slice(0, 40);
   const hero = withFlashPlace(pickHero(heroPool));
   const flashHeroes = buildFlashHeroes(heroPool, hero).map(withFlashPlace).filter((h): h is HeroBreakingItem => h !== null);
 
   const theaters = {} as Record<NewsTheater, number>;
-  for (const item of enriched) {
+  for (const item of kept) {
     theaters[item.theater] = (theaters[item.theater] || 0) + 1;
   }
 
@@ -382,13 +394,13 @@ export async function buildNewsStream(
     verified: verified.slice(0, VERIFIED_MAX),
     stateMedia: stateMedia.slice(0, STATE_MEDIA_MAX),
     stats: {
-      total: enriched.length,
-      tier1: enriched.filter((i) => i.trustTier === 1).length,
-      tier2: enriched.filter((i) => i.trustTier === 2).length,
-      tier3: enriched.filter((i) => i.trustTier === 3).length,
-      economy: enriched.filter((i) => i.feedTopic === "economy").length,
+      total: kept.length,
+      tier1: kept.filter((i) => i.trustTier === 1).length,
+      tier2: kept.filter((i) => i.trustTier === 2).length,
+      tier3: kept.filter((i) => i.trustTier === 3).length,
+      economy: kept.filter((i) => i.feedTopic === "economy").length,
       theaters,
-      genres: countEconomyGenres(enriched),
+      genres: countEconomyGenres(kept),
     },
   };
 }
