@@ -783,7 +783,7 @@ export function landingCopy(lang: LabelLanguage) {
     curtainSoonNav: (pct: number) => (en ? `Opening ${pct}%` : `여는 중 ${pct}%`),
     curtainSoon: (pct: number) => (en ? `Opens as soon as it’s ready · ${pct}%` : `준비되는 대로 엽니다 · ${pct}%`),
     curtainPct: (pct: number) => (en ? `Globe ${pct}%` : `지구본 ${pct}%`),
-    curtainPrep: (pct: number) => (en ? `Open the globe · ${pct}%` : `지구본 열기 · 준비 중 ${pct}%`),
+    curtainPrep: (pct: number) => (en ? `Open the globe · loading ${pct}%` : `지구본 열기 · 준비 중 ${pct}%`),
     curtainAria: t(`${BRAND_NAME.ko} 소개`, `About ${BRAND_NAME.en}`),
   };
 }

@@ -246,15 +246,21 @@ export function LiveFlashDesk({
       (id) => marketLinks?.has(id) ?? false,
       PINNED_MARKET_LIMIT,
     );
+    // 묶음 안에서는 확인 → 유력 → 단독 → 자료 없음 순으로 올리고, 같은 판정끼리는 최신순을 지킨다.
+    // 자료 없음을 숨기지는 않는다. 아래로 내릴 뿐이다.
+    const rank = new Map<string, number>();
+    for (const i of rest) rank.set(i.id, VERDICT_ORDER.indexOf(flashVerdictFor(i, newsPool).info.verdict));
     const gs: Array<{ cat: DeskGroupId; items: StackItem[] }> = DESK_CATEGORY_ORDER.map((cat) => ({
       cat,
-      items: rest.filter((i) => deskCategory(i, shipIds.has(i.id)) === cat),
+      items: rest
+        .filter((i) => deskCategory(i, shipIds.has(i.id)) === cat)
+        .sort((a, b) => (rank.get(a.id) ?? 3) - (rank.get(b.id) ?? 3)),
     })).filter((g) => g.items.length > 0);
     return {
       sorted: [...pinned, ...gs.flatMap((g) => g.items)],
       groups: pinned.length > 0 ? [{ cat: PINNED_MARKET_GROUP as DeskGroupId, items: pinned }, ...gs] : gs,
     };
-  }, [items, shipIds, marketLinks]);
+  }, [items, shipIds, marketLinks, newsPool]);
 
   /**
    * 카드마다 붙는 기관 확인 딱지 — 싱크탱크·의회 청문·정보기관 발표만.
