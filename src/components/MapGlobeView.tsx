@@ -114,6 +114,7 @@ import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { StrikeFlame } from "@/lib/strikeFlames";
+import { CONTEXT_RESTORE_WAIT_MS, mapTileCacheCap, shouldAutoReloadAfterContextLoss } from "@/lib/webglRecovery";
 import {
   blocFeatureFromMapProps,
   isBlocCountryFillLayerId,
@@ -586,6 +587,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const mapContainerRef = useRef<HTMLDivElement>(null);
   /** WebGL 컨텍스트 유실 상태 (P0-2) */
   const [contextLost, setContextLost] = useState(false);
+  const autoReloadTimerRef = useRef<number | null>(null);
   /**
    * 속보 점 위에 마우스가 있으면 손 모양 커서로 "눌린다"는 걸 알려 준다.
    * 예전엔 useState였다. mousemove마다 setState → 4,750줄 컴포넌트 전체가 다시 그려졌다.
@@ -1960,8 +1962,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       e.preventDefault(); // 이게 없으면 restored가 오지 않는다
       setContextLost(true);
       onWebglContextLostRef.current?.();
+      // 브라우저가 곧 되살려 주면(restored) 그대로 두고, 안 되살아나면 한 번만 새로 연다.
+      // 가벼운 모드 설정은 이미 저장됐으므로 새로 열면 가벼운 지도로 뜬다.
+      if (autoReloadTimerRef.current == null) {
+        autoReloadTimerRef.current = window.setTimeout(() => {
+          autoReloadTimerRef.current = null;
+          if (shouldAutoReloadAfterContextLoss()) window.location.reload();
+        }, CONTEXT_RESTORE_WAIT_MS);
+      }
     };
     const onRestored = () => {
+      if (autoReloadTimerRef.current != null) {
+        window.clearTimeout(autoReloadTimerRef.current);
+        autoReloadTimerRef.current = null;
+      }
       setContextLost(false);
       // 스타일·소스는 maplibre가 자체 복구하지만 globe 투영·fog는 다시 씌워야 한다
       const map = mapRef.current?.getMap();
@@ -1985,6 +1999,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     return () => {
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
+      if (autoReloadTimerRef.current != null) {
+        window.clearTimeout(autoReloadTimerRef.current);
+        autoReloadTimerRef.current = null;
+      }
     };
   }, [mapLoaded]);
 
@@ -3493,6 +3511,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         style={{ width: "100%", height: "100%" }}
         attributionControl={false}
         renderWorldCopies={false}
+        maxTileCacheSize={mapTileCacheCap(ultraLite)}
         /**
          * ⚠️ `preserveDrawingBuffer`를 여기에 다시 넣지 말 것.
          * 매 프레임 백버퍼 보존을 강제해 브라우저의 스왑 최적화를 통째로 끈다

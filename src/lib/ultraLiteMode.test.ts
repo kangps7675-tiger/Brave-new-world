@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { applyUltraLiteToLayerPrefs, estimateWeakDeviceHint, hasStoredPerfPrefs } from "@/lib/ultraLiteMode";
+import {
+  ULTRA_LITE_FORCE_OFF,
+  applyUltraLiteToLayerPrefs,
+  estimateWeakDeviceHint,
+  hasStoredPerfPrefs,
+} from "@/lib/ultraLiteMode";
 import { DEFAULT_LAYER_PREFS } from "@/lib/layerPrefs";
 
 function setHardwareConcurrency(value: number | undefined) {
@@ -67,5 +72,9 @@ describe("가벼운 모드의 구름", () => {
   it("구름 레이어를 끈다 — 내장 GPU에서 그래픽 메모리를 많이 쓴다", () => {
     const next = applyUltraLiteToLayerPrefs({ ...DEFAULT_LAYER_PREFS, showClouds: true });
     expect(next.showClouds).toBe(false);
+  });
+
+  it("밤 음영도 초경량에서 강제로 꺼진다", () => {
+    expect(ULTRA_LITE_FORCE_OFF).toContain("showNightSide");
   });
 });
