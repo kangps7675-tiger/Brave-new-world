@@ -6,6 +6,7 @@ import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { zc } from "@/lib/uiStack";
 import { useDialog } from "@/hooks/useDialog";
 import { PolymarketEvidenceSection } from "@/components/globe/polymarket/PolymarketEvidenceSection";
+import { PolymarketPressNews } from "@/components/globe/polymarket/PolymarketPressNews";
 import { PolymarketHolders } from "@/components/globe/polymarket/PolymarketHolders";
 import { PolymarketOrderBook } from "@/components/globe/polymarket/PolymarketOrderBook";
 import {
@@ -566,6 +567,9 @@ export function PolymarketFocusModal({
               ))
             )}
           </div>
+
+          {/* 연관 속보 — 걸린 기사를 제목·출처·시각과 함께 그대로 붙인다 */}
+          <PolymarketPressNews lang={lang} press={evidence?.press ?? null} loading={evidenceLoading} />
 
           {/* 보유자 코멘트 1~2건은 본문에 — 전체는 접힌 곳에 */}
           {holders && holders.notes.length > 0 ? (

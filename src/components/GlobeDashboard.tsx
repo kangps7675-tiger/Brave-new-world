@@ -133,6 +133,7 @@ import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { usePolymarketNewsLinks } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { DEEP_REPORT_OPEN_EVENT, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
 
 /** 심층 보고 사이드바는 처음 열 때만 청크를 받는다 — 지구본 첫 화면 무게를 늘리지 않는다 */
@@ -2682,6 +2683,17 @@ export function GlobeDashboard({
   const deskInboxShown = showDeskInbox(deskChromeState);
   const deskInboxToggleShown = showDeskInboxToggle(deskChromeState);
   const deskInboxStacked = stackInboxOverDock(deskChromeState);
+
+  /**
+   * 수신함 속보 ↔ 예측 마켓 연결. 수신함이 떠 있을 때만 목록을 받는다.
+   * 붙은 속보는 수신함 맨 위로 올라가고, 카드에 「Polymarket 42%」 딱지가 붙는다.
+   */
+  const deskMarketLinks = usePolymarketNewsLinks(deskItems, { enabled: deskInboxShown });
+  /** 딱지 아래 줄 — 그 마켓 보고서를 연다(사건 파일의 「추이 보기」와 같은 길) */
+  const openDeskMarket = useCallback((marketId: string) => {
+    setPredictFocusId(marketId);
+    setDockOpenRequest({ id: "predict", nonce: Date.now() });
+  }, []);
 
   /**
    * 「전체 지구본 보기」 단추를 띄울지 — 닫을 때 줌인 상태였다는 표시에 지금 상태를 겹쳐 본다.
@@ -7508,6 +7520,8 @@ export function GlobeDashboard({
             items={deskItems}
             shipIds={liveDeskShipIds}
             selectedId={deskOpenId}
+            marketLinks={deskMarketLinks.links}
+            onOpenMarket={openDeskMarket}
             onSelect={(id) => selectDeskItem(id)}
             // 사건 파일의 「목록으로」 — 사건 선택만 풀고 수신함은 남긴다
             onBackToInbox={() => {
