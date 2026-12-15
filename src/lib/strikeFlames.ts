@@ -112,8 +112,11 @@ export function flamesFromNewfeeds(
 /** UKMTO는 거의 "unknown projectile"이라고 쓴다. 드론·미사일 단어가 없어도 맞았다는 문장이면 불꽃으로 본다. */
 const UKMTO_HIT_RE = /\b(?:struck|hit|hits|impacted)\b/i;
 const UKMTO_WEAPON_RE = /\b(?:projectiles?|drones?|uavs?|missiles?|rockets?|explosions?|exploded|blasts?)\b/i;
-/** 맞지 않았거나 확인 전인 표현은 거른다 */
-const UKMTO_VETO_RE = /\b(?:intercept(?:ed|ion)?|shot down|missed|no damage|near miss|unconfirmed|suspicious|possible|alleged)\b/i;
+/**
+ * 맞지 않았다는 표현만 거른다. UKMTO 경보는 끝에 "report any suspicious activity" 안내를 늘 붙이고,
+ * 선원 상태가 "unconfirmed"인 경우도 많아서 이 두 낱말은 거르는 데 쓰지 않는다.
+ */
+const UKMTO_VETO_RE = /\b(?:intercept(?:ed|ion)?|shot down|missed|near miss|did not (?:hit|strike))\b/i;
 const UKMTO_DRONE_RE = /\b(?:drones?|uavs?)\b/i;
 
 /** UKMTO `Attack` 경보 중 선박이 발사체·드론·미사일에 맞았다고 적힌 것. 종류를 모르면 "미상 발사체"로 둔다. */

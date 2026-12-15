@@ -19,6 +19,20 @@ export type WebglSupport =
   | "none";
 
 let cached: WebglSupport | null = null;
+/** probe가 만든 컨텍스트에서 읽은 그래픽 카드 이름. 못 읽으면 빈 문자열 */
+let cachedRenderer = "";
+
+/** 컨텍스트에서 그래픽 카드 이름을 읽는다. 브라우저가 막아 두었으면 빈 문자열 */
+function readRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
+  try {
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (!ext) return "";
+    const value = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+    return typeof value === "string" ? value : "";
+  } catch {
+    return "";
+  }
+}
 
 /** 만든 컨텍스트를 즉시 반납 — GPU 메모리 점유 방지 */
 export function releaseWebglContext(
@@ -55,6 +69,7 @@ function probe(): WebglSupport {
   try {
     const gl2 = canvas.getContext("webgl2", attrs) as WebGL2RenderingContext | null;
     if (gl2) {
+      cachedRenderer = readRenderer(gl2);
       releaseWebglContext(gl2);
       return "webgl2";
     }
@@ -66,6 +81,7 @@ function probe(): WebglSupport {
     const gl1 = (canvas.getContext("webgl", attrs) ||
       canvas.getContext("experimental-webgl", attrs)) as WebGLRenderingContext | null;
     if (gl1) {
+      cachedRenderer = readRenderer(gl1);
       releaseWebglContext(gl1);
       return "webgl1";
     }
@@ -83,6 +99,12 @@ export function detectWebglSupport(): WebglSupport {
   return cached;
 }
 
+/** 그래픽 카드 이름(예: "ANGLE (Intel, Intel(R) UHD Graphics 620 …)"). 알 수 없으면 빈 문자열 */
+export function detectGpuRenderer(): string {
+  detectWebglSupport();
+  return cachedRenderer;
+}
+
 /** 지도(maplibre-gl v5) 렌더 가능 여부 */
 export function canRenderMap(): boolean {
   return detectWebglSupport() === "webgl2";
@@ -97,4 +119,5 @@ export function canRenderLoadingShader(): boolean {
 /** 테스트 전용 — 캐시 초기화 */
 export function __resetWebglSupportCache() {
   cached = null;
+  cachedRenderer = "";
 }
