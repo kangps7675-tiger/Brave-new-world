@@ -456,24 +456,6 @@ export function selectionForRegimeOverview(): NavSelection {
   };
 }
 
-/** 상단 nav의 영토분쟁 통합 진입점 — 진영 내부 + 국경·화약고 포괄 아카이브 */
-export function selectionForDisputesOverview(lang: LabelLanguage = "ko"): NavSelection {
-  return {
-    id: "territorial-disputes-overview",
-    label: lang === "en" ? "Territorial disputes" : "영토분쟁",
-    lat: 20,
-    lng: 70,
-    altitude: 2.3,
-    description:
-      lang === "en"
-        ? "Intra-bloc conflicts, border flashpoints and today's hotspots in one archive"
-        : "진영 내부 충돌·국경 화약고·오늘날 핫스팟을 하나의 포괄 아카이브로",
-    bbox: { minLat: -20, maxLat: 70, minLng: -20, maxLng: 145 },
-    groupId: "axis-hubs",
-    focusMode: "disputes",
-  };
-}
-
 /** HoverNav 이벤트 메뉴 — USNI·JSO 공개 관측 기반 주간 함선 이동기 */
 export function selectionForWestpacPulseOverview(): NavSelection {
   return {

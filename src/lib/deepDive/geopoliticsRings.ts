@@ -7,7 +7,6 @@ import type { FrictionTimelineStage } from "@/data/frictionEpisodeDeep";
 import type { DeepDiveRing } from "@/lib/deepDive/rings";
 import {
   FRICTION_DEEP_DIVE_PATCH,
-  TERRITORIAL_DEEP_DIVE_PATCH,
 } from "@/lib/deepDive/session";
 
 const PENINSULA: DeepDiveRing[] = [
@@ -171,46 +170,6 @@ export function resolveGeopoliticsRings(opts: {
         altitude: 0.9,
       },
     }));
-  }
-
-  if (deepDiveKey.startsWith("territorial:")) {
-    return [
-      {
-        id: "territorial-claims",
-        titleKo: "주장·분쟁 해역",
-        titleEn: "Claimed · disputed waters",
-        blurbKo: "다툼 있는 경계는 ‘확정 국경’이 아닙니다. 주장 주체를 함께 봅니다.",
-        blurbEn: "Contested lines are claims — not settled borders. Keep the claimant visible.",
-        tag: "claimed",
-        layers: { ...TERRITORIAL_DEEP_DIVE_PATCH },
-      },
-      {
-        id: "territorial-chains",
-        titleKo: "도서·도련 맥락",
-        titleEn: "Islands · chain context",
-        blurbKo: "도련선과 분쟁 구역을 같이 두면, 왜 이 바다가 시끄러운지 연결됩니다.",
-        blurbEn: "Island chains plus dispute zones show why this sea stays loud.",
-        tag: "established",
-        layers: {
-          showIslandChains: true,
-          showWarZones: true,
-          showDiplomaticTension: true,
-        },
-      },
-      {
-        id: "territorial-diplo",
-        titleKo: "외교 긴장면",
-        titleEn: "Diplomatic tension surface",
-        blurbKo: "총성이 없어도 팽팽한 구역이 있습니다. 외교 긴장면을 따로 켭니다.",
-        blurbEn: "No gunfire can still mean high tension — isolate the diplomatic surface.",
-        tag: "established",
-        layers: {
-          showDiplomaticTension: true,
-          showWarZones: true,
-          showAlliedBlocs: true,
-        },
-      },
-    ];
   }
 
   const id = navId ?? deepDiveKey.replace(/^hub:/, "");

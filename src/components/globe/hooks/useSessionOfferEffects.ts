@@ -18,7 +18,6 @@ import { markHotTheaterSessionApplied } from "@/lib/hotTheaterLayers";
 import { resolveInterestSoftApply, markInterestSoftApplyToday } from "@/lib/interest/applyFromInterest";
 import type { LayerPrefs, LabelLanguage } from "@/lib/layerPrefs";
 import type { PeriodicBriefing } from "@/lib/news/periodicBriefing";
-import { type SentinelFlyTarget, SENTINEL_CYCLE_MS, fetchSentinelTour } from "@/lib/sentinelMode";
 import type { TensionHeatmapLayer } from "@/lib/tensionHeatmap";
 import { resolveTensionCutNav } from "@/lib/tensionSpikeCut";
 import { navSelectionFromId } from "@/lib/theaterFocus";
@@ -44,10 +43,6 @@ export type UseSessionOfferEffectsOptions = {
   econInsightOpen: boolean;
   frictionEpisodeBrief: FrictionEpisode | null;
   calendarDayKey: string;
-  sentinelActive: boolean;
-  setSentinelActive: Dispatch<SetStateAction<boolean>>;
-  setSentinelTour: Dispatch<SetStateAction<SentinelFlyTarget[]>>;
-  setSentinelIndex: Dispatch<SetStateAction<number>>;
   isLoading: boolean;
   globeReady: boolean;
   exerciseBriefing: ExerciseBriefingContent | null;
@@ -96,10 +91,6 @@ export function useSessionOfferEffects(opts: UseSessionOfferEffectsOptions) {
     econInsightOpen,
     frictionEpisodeBrief,
     calendarDayKey,
-    sentinelActive,
-    setSentinelActive,
-    setSentinelTour,
-    setSentinelIndex,
     isLoading,
     globeReady,
     exerciseBriefing,
@@ -281,45 +272,6 @@ export function useSessionOfferEffects(opts: UseSessionOfferEffectsOptions) {
   useEffect(() => {
     clearAirRaidOffer();
   }, [viewerMode, calendarDayKey, clearAirRaidOffer]);
-
-  // SENTINEL — 지정학=전장/초크, 지경학=초크·경제 중심지 (전장 제외)
-  useEffect(() => {
-    if (!sentinelActive) return;
-    let cancelled = false;
-    let timer: number | null = null;
-
-    const runStop = (targets: SentinelFlyTarget[]) => {
-      if (cancelled || targets.length === 0) return;
-      setSentinelTour(targets);
-      let i = 0;
-      const tick = () => {
-        if (cancelled) return;
-        const t = targets[i % targets.length];
-        if (t) {
-          setSentinelIndex(i % targets.length);
-          flyTo(t.lat, t.lng, t.altitude, 1600, { pitch: 38, bearing: (i * 37) % 360 });
-        }
-        i += 1;
-        timer = window.setTimeout(tick, SENTINEL_CYCLE_MS);
-      };
-      tick();
-    };
-
-    void (async () => {
-      const tour = await fetchSentinelTour(isEconomyViewer ? "economy" : "conflict");
-      if (cancelled) return;
-      if (tour.length === 0) {
-        setSentinelActive(false);
-        return;
-      }
-      runStop(tour);
-    })();
-
-    return () => {
-      cancelled = true;
-      if (timer != null) window.clearTimeout(timer);
-    };
-  }, [sentinelActive, flyTo, isEconomyViewer]);
 
   const layerDebugPrevRef = useRef<{
     labels: number;

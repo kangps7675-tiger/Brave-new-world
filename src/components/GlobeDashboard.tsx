@@ -230,9 +230,6 @@ import {
 } from "@/lib/interest/recordInterest";
 import { useLocalCalendarDayKey } from "@/hooks/useLocalCalendarDayKey";
 import { useLampContentSlotKey } from "@/hooks/useLampContentSlotKey";
-import {
-  type SentinelFlyTarget,
-} from "@/lib/sentinelMode";
 import { type AppUpdate } from "@/lib/appUpdates";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { t } from "@/lib/uiStrings";
@@ -346,7 +343,6 @@ import {
 import {
   applyConflictDeepDiveLayers,
   FRICTION_DEEP_DIVE_PATCH,
-  TERRITORIAL_DEEP_DIVE_PATCH,
   type DeepDiveSession,
 } from "@/lib/deepDive/session";
 import { DEEP_DIVE_LAYER_TARGET } from "@/lib/deepDive/layerBudget";
@@ -394,7 +390,6 @@ import {
 } from "@/lib/disputeAlerts";
 import { resolveDisputeCenter } from "@/lib/disputeCenter";
 
-import { buildDisputeHotspots, type DisputeHotspotEntry } from "@/lib/disputeHotspots";
 import { selectViinaPolygons } from "@/lib/viinaLod";
 import {
   prefetchUkraineControl,
@@ -442,9 +437,6 @@ import {
   frictionDeepDoc,
 } from "@/data/frictionEpisodeDeep";
 
-import {
-  type TerritorialDisputeEpisode,
-} from "@/data/territorialDisputeEpisodes";
 import {
   GeopoliticsHubChrome,
   GeopoliticsMapChrome,
@@ -956,9 +948,6 @@ export function GlobeDashboard({
   const [showTrustPanel, setShowTrustPanel] = useState(false);
   /** 모바일 전용 — 지구본을 가리지 않는 속보+반응 바텀시트 (지구본과 동시에 볼 수 있음) */
   const [showMobileAlertFeed, setShowMobileAlertFeed] = useState(false);
-  const [sentinelActive, setSentinelActive] = useState(false);
-  const [sentinelTour, setSentinelTour] = useState<SentinelFlyTarget[]>([]);
-  const [sentinelIndex, setSentinelIndex] = useState(0);
   const [whatsNewUpdate, setWhatsNewUpdate] = useState<AppUpdate | null>(null);
   /**
    * 일일 랭킹·WTI·UP/DOWN 패널 접기 — 좌하단에서 텔레그램 OSINT 패널을 가리는 문제 때문에
@@ -2364,20 +2353,6 @@ export function GlobeDashboard({
   const econInsightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [theaterSidebarTab, setTheaterSidebarTab] = useState<TheaterSidebarTab>("insight");
   const [regimeSelectedEpisodeId, setRegimeSelectedEpisodeId] = useState<string | null>(null);
-  const [disputeHotspotSelectedId, setDisputeHotspotSelectedId] = useState<string | null>(null);
-  const [disputeEpisodeSelectedId, setDisputeEpisodeSelectedId] = useState<string | null>(null);
-  const [territorialEpisodeBrief, setTerritorialEpisodeBrief] =
-    useState<TerritorialDisputeEpisode | null>(null);
-  const [territorialActiveStageId, setTerritorialActiveStageId] = useState<string | null>(null);
-  const [territorialRevealedStageIds, setTerritorialRevealedStageIds] = useState<string[]>([]);
-  const territorialSequenceRef = useRef<number[]>([]);
-
-  const clearTerritorialSequence = useCallback(() => {
-    for (const timer of territorialSequenceRef.current) {
-      window.clearTimeout(timer);
-    }
-    territorialSequenceRef.current = [];
-  }, []);
   const [frictionActiveStageId, setFrictionActiveStageId] = useState<string | null>(null);
   const frictionEpisodeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const historyImmersionRef = useRef(false);
@@ -2388,10 +2363,8 @@ export function GlobeDashboard({
 
   const activeHubId = regionNavSelection?.hubId ?? null;
   const hubFocusMode = regionNavSelection?.focusMode ?? null;
-  /** 역사 창·영토분쟁 창 — 목록과 에피소드 모두 나가기 전까지 잠금 */
-  const historyImmersionActive =
-    hubFocusMode === "regime" || hubFocusMode === "disputes";
-  const disputesOverviewActive = hubFocusMode === "disputes";
+  /** 역사 창 — 목록과 에피소드 모두 나가기 전까지 잠금 */
+  const historyImmersionActive = hubFocusMode === "regime";
   const showShipMovesLayer = false;
   /** 목록·에피소드 공통 — 나가기 전까지 잠금 */
   const historyStoryLocked = historyImmersionActive;
@@ -2759,7 +2732,7 @@ export function GlobeDashboard({
   /** 위성(세슘)을 나와 일반 지도로 — 렌더마다 최신 클로저로 갱신(핸들러 정의가 아래에 있다) */
   const exitToMapRef = useRef<() => void>(() => {});
 
-  if (hubFocusMode !== "regime" && hubFocusMode !== "disputes") {
+  if (hubFocusMode !== "regime") {
     outsideViewRef.current = {
       lat: viewState.lat,
       lng: viewState.lng,
@@ -2768,7 +2741,7 @@ export function GlobeDashboard({
   }
 
   useEffect(() => {
-    const active = hubFocusMode === "regime" || hubFocusMode === "disputes";
+    const active = hubFocusMode === "regime";
     if (!active) {
       historyReturnRef.current = null;
       historyRoomTargetRef.current = null;
@@ -2798,7 +2771,7 @@ export function GlobeDashboard({
   }, [hubFocusMode, viewState.altitude, viewState.lat, viewState.lng]);
 
   useEffect(() => {
-    if (hubFocusMode !== "regime" && hubFocusMode !== "disputes") return;
+    if (hubFocusMode !== "regime") return;
     const target = historyRoomTargetRef.current;
     if (target == null) return;
     if (viewState.altitude > target + 0.18) return;
@@ -2895,7 +2868,6 @@ export function GlobeDashboard({
     clearBreakingFlash,
     exitConflictDeepDive,
     clearFrictionEpisodeTimer,
-    clearTerritorialSequence,
     clearHubBriefTimer,
     layerPrefsLiveRef,
     deepDiveSessionRef,
@@ -2913,11 +2885,6 @@ export function GlobeDashboard({
     setFrictionEpisodeBrief,
     setRegimeSelectedEpisodeId,
     setFrictionActiveStageId,
-    setDisputeHotspotSelectedId,
-    setDisputeEpisodeSelectedId,
-    setTerritorialEpisodeBrief,
-    setTerritorialActiveStageId,
-    setTerritorialRevealedStageIds,
     setHubBriefOpen,
     setRegionNavSelection,
     setFrictionCoachStep,
@@ -3039,7 +3006,6 @@ export function GlobeDashboard({
       return `hub:${regionNavSelection.id}`;
     }
     if (frictionEpisodeBrief) return `friction:${frictionEpisodeBrief.id}`;
-    if (territorialEpisodeBrief) return `territorial:${territorialEpisodeBrief.id}`;
     return null;
   })();
 
@@ -3069,18 +3035,6 @@ export function GlobeDashboard({
       );
       return;
     }
-    if (geopoliticsDeepDiveKey.startsWith("territorial:") && territorialEpisodeBrief) {
-      const title =
-        labelLanguage === "en"
-          ? territorialEpisodeBrief.titleEn
-          : territorialEpisodeBrief.title;
-      enterConflictDeepDive(
-        "territorial",
-        geopoliticsDeepDiveKey,
-        TERRITORIAL_DEEP_DIVE_PATCH,
-        title,
-      );
-    }
   }, [
     enterConflictDeepDive,
     exitConflictDeepDive,
@@ -3088,7 +3042,6 @@ export function GlobeDashboard({
     geopoliticsDeepDiveKey,
     labelLanguage,
     regionNavSelection,
-    territorialEpisodeBrief,
   ]);
 
   const deepDiveRings = useMemo(() => {
@@ -3925,12 +3878,6 @@ export function GlobeDashboard({
   /** IMF PortWatch graph sample routes (A* through chokepoints) — overlays Benden lanes */
   const maritimeRoutePaths = useMaritimeRoutePaths(showShippingLanes);
 
-  /** 국경·영토 분쟁 핫스팟 — disputes.json(실제 폴리곤) × dispute-overviews.json(한국어 개요) 매칭 실데이터 */
-  const disputeHotspots = useMemo<DisputeHotspotEntry[]>(
-    () => buildDisputeHotspots(data.disputes ?? [], disputeOverviews),
-    [data.disputes, disputeOverviews],
-  );
-
   /**
    * 국가 면·분쟁 구역(해칭)·오버레이 폴리곤·무기금수 프레임 memo 묶음.
    * useDisputeZoneLayers 훅으로 추출 (분리 Phase D).
@@ -4110,7 +4057,7 @@ export function GlobeDashboard({
   }, [activeHubId, hubFocusMode, regionNavSelection?.claimId]);
 
   const frictionRingPoints = useMemo<PulseRingPoint[]>(() => {
-    if (hubFocusMode !== "regime" && hubFocusMode !== "disputes") return [];
+    if (hubFocusMode !== "regime") return [];
     const ep =
       frictionEpisodeBrief ??
       (regimeSelectedEpisodeId ? frictionEpisodeById(regimeSelectedEpisodeId) : null);
@@ -4139,10 +4086,6 @@ export function GlobeDashboard({
     frictionWarZonePaths,
     frictionPinMarkers,
     frictionStageMarkers,
-    activeTerritorialEpisode,
-    territorialWarZonePaths,
-    territorialPinMarkers,
-    territorialStageMarkers,
     combinedShipMovesMap,
     combinedMilitaryExercises,
     shipMoveHtmlMarkers,
@@ -4171,10 +4114,6 @@ export function GlobeDashboard({
     frictionEpisodeBrief,
     regimeSelectedEpisodeId,
     frictionActiveStageId,
-    territorialEpisodeBrief,
-    disputeEpisodeSelectedId,
-    territorialActiveStageId,
-    territorialRevealedStageIds,
     shipMovesMap,
     shipMovesTimeline,
     shipMovesTrailMode,
@@ -4545,7 +4484,6 @@ export function GlobeDashboard({
     visibleLsibBoundary,
     disputeZonePaths,
     frictionWarZonePaths,
-    territorialWarZonePaths,
     eastAsiaAdizPaths,
     plaIncursionHeatPaths,
     axisNetworkPaths,
@@ -4586,8 +4524,6 @@ export function GlobeDashboard({
     neptunImpactHtmlMarkers,
     frictionPinMarkers,
     frictionStageMarkers,
-    territorialPinMarkers,
-    territorialStageMarkers,
     exerciseHtmlMarkers,
     financialHubMarkers,
     reefWatchFeatureMarkers,
@@ -5259,8 +5195,6 @@ export function GlobeDashboard({
     ensureLeftPanelOpen,
     handleResetCheckboxSettings,
     selectFrictionStage,
-    selectTerritorialStage,
-    beginTerritorialEpisode,
   } = useLayerPanelActions({
     showLeftPanel,
     setShowLeftPanel,
@@ -5286,12 +5220,6 @@ export function GlobeDashboard({
     setRegionNavSelection,
     setEconNavSelection,
     setRegimeSelectedEpisodeId,
-    setDisputeEpisodeSelectedId,
-    setTerritorialEpisodeBrief,
-    setTerritorialActiveStageId,
-    setTerritorialRevealedStageIds,
-    territorialSequenceRef,
-    clearTerritorialSequence,
     setFrictionActiveStageId,
     historyImmersionRef,
     flyTo,
@@ -5936,10 +5864,6 @@ export function GlobeDashboard({
     econInsightOpen,
     frictionEpisodeBrief,
     calendarDayKey,
-    sentinelActive,
-    setSentinelActive,
-    setSentinelTour,
-    setSentinelIndex,
     isLoading,
     globeReady,
     exerciseBriefing,
@@ -6085,7 +6009,6 @@ export function GlobeDashboard({
     displayMilitaryExercises,
     combinedShipMovesMap,
     activeFrictionEpisode,
-    activeTerritorialEpisode,
     skipNextGlobeClickRef,
     layerPrefsLiveRef,
     historyImmersionRef,
@@ -6101,7 +6024,6 @@ export function GlobeDashboard({
     flyTo,
     handleNeptunThreatSelect,
     selectFrictionStage,
-    selectTerritorialStage,
     clearRegionNavSelection,
     closeEconInsight,
     dismissLayerPanel,
@@ -6917,20 +6839,6 @@ export function GlobeDashboard({
           setRegimeSelectedEpisodeId(null);
           setFrictionActiveStageId(null);
         }}
-        activeTerritorialEpisode={activeTerritorialEpisode}
-        territorialActiveStageId={territorialActiveStageId}
-        territorialRevealedStageIds={territorialRevealedStageIds}
-        onSelectTerritorialStage={selectTerritorialStage}
-        onOpenTerritorialBrief={() => {
-          if (activeTerritorialEpisode) setTerritorialEpisodeBrief(activeTerritorialEpisode);
-        }}
-        onBackToTerritorialList={() => {
-          clearTerritorialSequence();
-          setTerritorialEpisodeBrief(null);
-          setDisputeEpisodeSelectedId(null);
-          setTerritorialActiveStageId(null);
-          setTerritorialRevealedStageIds([]);
-        }}
         isEconomyViewer={isEconomyViewer}
         livingTaiwanOpen={livingTaiwanOpen}
         onLivingTaiwanClose={() => setLivingTaiwanOpen(false)}
@@ -6939,42 +6847,6 @@ export function GlobeDashboard({
           if (!showChinaTaiwanIncidents) togglePref("showChinaTaiwanIncidents", true);
           flyTo(lat, lng, altitude);
         }}
-        disputesOverviewOpen={disputesOverviewActive}
-        disputeHotspots={disputeHotspots}
-        disputeHotspotSelectedId={disputeHotspotSelectedId}
-        disputeEpisodeSelectedId={disputeEpisodeSelectedId}
-        disputeFrictionSelectedId={regimeSelectedEpisodeId}
-        onSelectDisputeHotspot={(hotspot) => {
-          setDisputeHotspotSelectedId(hotspot.id);
-          flyTo(hotspot.center.lat, hotspot.center.lng, 0.95, 1400, { pitch: 45 });
-        }}
-        onSelectDisputeEpisode={(episode) => {
-          beginTerritorialEpisode(episode);
-        }}
-        onSelectDisputeFriction={(episode) => {
-          clearTerritorialSequence();
-          setDisputeEpisodeSelectedId(null);
-          setTerritorialEpisodeBrief(null);
-          setTerritorialActiveStageId(null);
-          setTerritorialRevealedStageIds([]);
-          clearFrictionEpisodeTimer();
-          setRegimeSelectedEpisodeId(episode.id);
-          setFrictionEpisodeBrief(null);
-          flyTo(
-            episodeLat(episode),
-            episodeLng(episode),
-            altitudeFromEpisodeZoom(episode.zoom),
-            1100,
-            { pitch: episode.pitch, bearing: episode.bearing },
-          );
-          const deep = frictionDeepDoc(episode.id);
-          setFrictionActiveStageId(deep?.stages[0]?.id ?? null);
-          frictionEpisodeTimerRef.current = setTimeout(() => {
-            frictionEpisodeTimerRef.current = null;
-            setFrictionEpisodeBrief(episode);
-          }, 750);
-        }}
-        onDisputesOverviewClose={exitHistoryImmersion}
         selectedAxisLink={selectedAxisLink}
         onAxisLinkDismiss={dismissAxisLink}
         onAxisLinkHubBrief={axisLinkOpenHub}
@@ -7079,37 +6951,23 @@ export function GlobeDashboard({
           </>
         ) : null}
 
-        {!isPhoneUi && !incidentSpace && (hubFocusMode === "regime" || hubFocusMode === "disputes") ? (
+        {!isPhoneUi && !incidentSpace && (hubFocusMode === "regime") ? (
           <>
             <div
-              className={`pointer-events-none absolute inset-0 ${zc("mapChrome")} shadow-[inset_0_0_90px_rgba(0,0,0,0.62)] ring-1 ring-inset ${
-                hubFocusMode === "regime" ? "ring-violet-300/75" : "ring-rose-300/75"
-              }`}
+              className={`pointer-events-none absolute inset-0 ${zc("mapChrome")} shadow-[inset_0_0_90px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-violet-300/75`}
               aria-hidden
             />
             <div
-              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border bg-[#0b0d12]/92 py-1.5 pl-4 pr-1.5 shadow-2xl backdrop-blur-md ${
-                hubFocusMode === "regime" ? "border-violet-300/45" : "border-rose-300/45"
-              }`}
+              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border bg-[#0b0d12]/92 py-1.5 pl-4 pr-1.5 shadow-2xl backdrop-blur-md border-violet-300/45`}
             >
               <div className="min-w-0">
                 <p
-                  className={`text-micro uppercase tracking-[0.18em] ${
-                    hubFocusMode === "regime" ? "text-violet-200/85" : "text-rose-200/85"
-                  }`}
+                  className="text-micro uppercase tracking-[0.18em] text-violet-200/85"
                 >
-                  {hubFocusMode === "regime"
-                    ? t("historyWindowKicker", labelLanguage)
-                    : t("territorialWindowKicker", labelLanguage)}
+                  {t("historyWindowKicker", labelLanguage)}
                 </p>
                 <p className="truncate text-meta text-white/90">
-                  {hubFocusMode === "regime"
-                    ? (activeFrictionEpisode?.title ?? t("historyWindowTitle", labelLanguage))
-                    : (labelLanguage === "en"
-                        ? territorialEpisodeBrief?.titleEn
-                        : territorialEpisodeBrief?.title) ||
-                      activeFrictionEpisode?.title ||
-                      t("territorialWindowTitle", labelLanguage)}
+                  {activeFrictionEpisode?.title ?? t("historyWindowTitle", labelLanguage)}
                 </p>
                 <p className="text-micro text-white/45">
                   {t("breakingFlashSpaceHint", labelLanguage)}
@@ -7118,11 +6976,7 @@ export function GlobeDashboard({
               <button
                 type="button"
                 onClick={exitHistoryImmersion}
-                className={`tap-target shrink-0 rounded-full border px-3 py-2 text-meta font-semibold text-white ${
-                  hubFocusMode === "regime"
-                    ? "border-violet-200/40 bg-violet-400/15 hover:bg-violet-400/25"
-                    : "border-rose-200/40 bg-rose-400/15 hover:bg-rose-400/25"
-                }`}
+                className="tap-target shrink-0 rounded-full border border-violet-200/40 bg-violet-400/15 px-3 py-2 text-meta font-semibold text-white hover:bg-violet-400/25"
               >
                 {t("breakingFlashSpaceExit", labelLanguage)}
               </button>
@@ -7851,9 +7705,6 @@ export function GlobeDashboard({
         showDataSourceParchment={showDataSourceParchment}
         onSetShowDataSourceParchment={setShowDataSourceParchment}
         showMobileAlertFeed={showMobileAlertFeed}
-        sentinelActive={sentinelActive}
-        sentinelTour={sentinelTour}
-        sentinelIndex={sentinelIndex}
         liveBriefingSession={liveBriefingSession}
         whatsNewUpdate={whatsNewUpdate}
         periodicBriefing={periodicBriefing}
@@ -8001,7 +7852,6 @@ export function GlobeDashboard({
           onSetShowFirstVisitTour: setShowFirstVisitTour,
           onSetTourActive: setTourActive,
           getSceneForShare: getSceneForShareResolved,
-          onSetSentinelActive: setSentinelActive,
           onSetShowCityLabels: setShowCityLabels,
           onEndLiveBriefing: endLiveBriefing,
           flyTo,
@@ -8319,8 +8169,6 @@ export function GlobeDashboard({
         onCloseHubBrief={closeHubBrief}
         frictionEpisodeBrief={frictionEpisodeBrief}
         onCloseFrictionBrief={() => setFrictionEpisodeBrief(null)}
-        territorialEpisodeBrief={territorialEpisodeBrief}
-        onCloseTerritorialBrief={() => setTerritorialEpisodeBrief(null)}
         shipMovementBriefTrack={shipMovesBriefTrack}
         shipMovementBriefFocusId={shipMovesBriefFocusId}
         onCloseShipMovementBrief={() => {

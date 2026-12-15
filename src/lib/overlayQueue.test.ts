@@ -51,7 +51,7 @@ describe("overlayQueue", () => {
     }
   });
 
-  it("제안형끼리: 긴장 컷 > 순회 소개", () => {
+  it("제안형끼리: 긴장 컷 > 소개 안내", () => {
     const order = ["tensionCut", "intro"] as const;
     for (let i = 0; i < order.length; i += 1) {
       const c = Object.fromEntries(order.slice(i).map((k) => [k, true]));
@@ -116,7 +116,7 @@ describe("overlayQueue", () => {
     expect(c.tensionCut).toBe(false);
   });
 
-  it("buildOverlayBannerCandidates: 순회 소개는 브리핑·게이트 중엔 빠진다", () => {
+  it("buildOverlayBannerCandidates: 소개 안내는 브리핑·게이트 중엔 빠진다", () => {
     const base = {
       briefingBusy: false,
       airRaidOffer: false,

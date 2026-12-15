@@ -639,35 +639,6 @@ const UI = {
   },
   soundNudgeAccept: { ko: "소리 켜기", en: "Turn on sound" },
   soundNudgeDismiss: { ko: "계속 끄기", en: "Stay muted" },
-  /** 자동 순회(구 SENTINEL) — 한/영 친화 표기 */
-  sentinelIdleLabel: { ko: "자동 순회", en: "Auto tour" },
-  sentinelActiveLabel: { ko: "순회 중", en: "Touring" },
-  sentinelTitleConflict: {
-    ko: "자동 순회 — 긴장 전장을 스스로 돌아봅니다",
-    en: "Auto tour — fly through hot theaters on its own",
-  },
-  sentinelTitleEconomy: {
-    ko: "자동 순회 — 물류·에너지·금융 중심지를 스스로 돌아봅니다",
-    en: "Auto tour — fly through logistics, energy & finance hubs",
-  },
-  sentinelHudConflict: { ko: "자동 순회", en: "Auto tour" },
-  sentinelHudEconomy: { ko: "허브 순회", en: "Hub tour" },
-  sentinelPreparing: { ko: "순회 준비 중…", en: "Getting ready…" },
-  sentinelExit: { ko: "종료", en: "Exit" },
-  sentinelIntroTitle: {
-    ko: "자동 순회가 뭔가요?",
-    en: "What is Auto tour?",
-  },
-  sentinelIntroBodyConflict: {
-    ko: "버튼을 누르면 지도가 긴장 높은 전장과 해협을 스스로 옮겨 다닙니다. 상황실을 켜 둔 채 두고 싶을 때 쓰세요. 언제든 끌 수 있어요.",
-    en: "One tap and the map flies itself through hot theaters and chokepoints — like a situation-room screensaver. Turn it off anytime.",
-  },
-  sentinelIntroBodyEconomy: {
-    ko: "버튼을 누르면 지도가 물류·에너지·금융 중심지를 스스로 옮겨 다닙니다. 켜 두고 지켜보거나, 원치 않으면 언제든 끄세요.",
-    en: "One tap and the map flies itself through logistics, energy, and finance hubs. Leave it on, or turn it off anytime.",
-  },
-  sentinelIntroTry: { ko: "한번 켜보기", en: "Try it" },
-  sentinelIntroDismiss: { ko: "나중에", en: "Later" },
   /** FPS 프로브 → Ultra-Lite 자동 적용 + 결과 통보 (P2-2) */
   ultraLiteOfferTitle: { ko: "가벼운 모드로 전환했습니다", en: "Switched to a lighter view" },
   ultraLiteOfferBody: {
@@ -818,9 +789,7 @@ const UI = {
   focusedSpaceKicker: { ko: "이 창", en: "This window" },
   focusedSpaceTitle: { ko: "이 위치", en: "This place" },
   historyWindowKicker: { ko: "역사 창", en: "History window" },
-  territorialWindowKicker: { ko: "영토분쟁 창", en: "Territorial window" },
   historyWindowTitle: { ko: "분쟁사", en: "Conflict history" },
-  territorialWindowTitle: { ko: "영토분쟁", en: "Territorial disputes" },
   cesiumRecordClip: { ko: "짧은 녹화", en: "Short clip" },
   cesiumRecordClipBusy: { ko: "녹화 중…", en: "Recording…" },
   cesiumRecordClipFail: { ko: "녹화 불가", en: "Record failed" },

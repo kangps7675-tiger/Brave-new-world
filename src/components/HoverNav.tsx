@@ -1,20 +1,8 @@
 "use client";
 
+import { SHOW_TOP_BAR_ASK_BUTTON } from "@/lib/firstScreenChrome";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getNavMenuGroups } from "@/data/econNavRegions";
-import {
-  HUB_DEFINITIONS,
-  selectionForAlly,
-  selectionForArms,
-  selectionForClaim,
-  selectionForHubNetwork,
-  hubLabelOf,
-  allyLabelOf,
-  claimTextOf,
-  selectionForDisputesOverview,
-  type HubDefinition,
-} from "@/data/hubNav";
-import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
 import {
   toNavSelection,
   type NavMenuGroup,
@@ -41,7 +29,6 @@ import {
 } from "@/lib/unifiedSearch";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { HUB_CLAIMS_HEADING, HUB_NETWORK_DESC, HUB_NETWORK_SUFFIX } from "@/data/hubNavEn";
 import { t } from "@/lib/uiStrings";
 import { getViewerChrome } from "@/lib/viewerChrome";
 import type { ViewerMode } from "@/lib/viewPackages";
@@ -134,9 +121,7 @@ export function HoverNav({
 }: HoverNavProps) {
   void _hoverReveal;
   const [navOpen, setNavOpen] = useState(false);
-  const [hubMenuOpen, setHubMenuOpen] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [openHubId, setOpenHubId] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const isEconomy = viewerMode === "economy";
@@ -168,9 +153,7 @@ export function HoverNav({
     function handleClickOutside(event: MouseEvent) {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
         setNavOpen(false);
-        setHubMenuOpen(false);
         setOpenKey(null);
-        setOpenHubId(null);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -184,25 +167,14 @@ export function HoverNav({
   ) {
     onNavigate(toNavSelection(item, group.id, parentLabel));
     setOpenKey(null);
-    setOpenHubId(null);
     setNavOpen(false);
-    setHubMenuOpen(false);
-  }
-
-  function handleHubNavigate(selection: NavSelection) {
-    onNavigate(selection);
-    setOpenHubId(null);
-    setNavOpen(false);
-    setHubMenuOpen(false);
   }
 
   function handleSearchPick(hit: ChromeSearchHit) {
     onSearchSelect(hit);
     onQueryChange("");
     setNavOpen(false);
-    setHubMenuOpen(false);
     setOpenKey(null);
-    setOpenHubId(null);
   }
 
   /** 통합 검색에서 한 줄을 골랐을 때 — 갈래마다 가는 곳이 다르다 */
@@ -218,9 +190,7 @@ export function HoverNav({
     }
     onQueryChange("");
     setNavOpen(false);
-    setHubMenuOpen(false);
     setOpenKey(null);
-    setOpenHubId(null);
   }
 
   const borderTone = light
@@ -255,7 +225,7 @@ export function HoverNav({
       ? "bg-emerald-400/15 text-emerald-50 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
       : "bg-sky-400/15 text-sky-50 shadow-[inset_0_0_0_1px_rgba(125,211,252,0.25)]";
 
-  const menuExpanded = isEconomy ? navOpen : hubMenuOpen;
+  const menuExpanded = isEconomy && navOpen;
 
   /** 데스크톱: 접힌 크롬(검색+leading+belowNav) 높이만 — 드롭다운은 absolute라 inset/지구본에 미포함 */
   useEffect(() => {
@@ -398,9 +368,7 @@ export function HoverNav({
                 onQueryChange(next);
                 if (next.trim()) {
                   setNavOpen(false);
-                  setHubMenuOpen(false);
                   setOpenKey(null);
-                  setOpenHubId(null);
                 }
               }}
               placeholder={
@@ -434,7 +402,7 @@ export function HoverNav({
                 ✕
               </button>
             ) : null}
-            {onAskLayersOpen ? (
+            {SHOW_TOP_BAR_ASK_BUTTON && onAskLayersOpen ? (
               <button
                 type="button"
                 id="ask-layers-button"
@@ -460,17 +428,6 @@ export function HoverNav({
             ) : null}
             {!isEconomy ? (
               <>
-                <button
-                  type="button"
-                  aria-label={labelLanguage === "en" ? "Territorial disputes archive" : "영토분쟁 아카이브"}
-                  title={labelLanguage === "en" ? "Territorial disputes" : "영토분쟁"}
-                  onClick={() => handleHubNavigate(selectionForDisputesOverview(labelLanguage))}
-                  className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-rose-300/30 bg-rose-500/15 px-1.5 text-meta font-medium text-rose-50 transition hover:border-rose-200/45 hover:bg-rose-500/25 sm:text-xs"
-                >
-                  <span className="hidden xs:inline sm:inline">
-                    {t("disputesOverviewNav", labelLanguage)}
-                  </span>
-                </button>
                 {onHistoryMapOpen ? (
                 <button
                   type="button"
@@ -478,8 +435,6 @@ export function HoverNav({
                   title="역사지도"
                   aria-pressed={viewerMode === "history"}
                   onClick={() => {
-                    setHubMenuOpen(false);
-                    setOpenHubId(null);
                     onHistoryMapOpen?.();
                   }}
                   className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
@@ -493,26 +448,6 @@ export function HoverNav({
                   </span>
                 </button>
                 ) : null}
-                <button
-                  type="button"
-                  aria-expanded={hubMenuOpen}
-                  aria-label={labelLanguage === "en" ? "Hub menu" : "허브 메뉴"}
-                  title={labelLanguage === "en" ? "Hubs" : "허브"}
-                  onClick={() => {
-                    setHubMenuOpen((v) => !v);
-                    setOpenHubId(null);
-                  }}
-                  className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
-                    hubMenuOpen
-                      ? "border-sky-300/40 bg-sky-400/20 text-sky-50"
-                      : "border-sky-200/20 bg-sky-400/10 text-sky-100/80 hover:border-sky-300/35"
-                  }`}
-                >
-                  <span className="hidden xs:inline sm:inline">
-                    {t("navHubsMenu", labelLanguage)}
-                  </span>
-                  <ChevronDown className={`transition ${hubMenuOpen ? "rotate-180" : ""}`} />
-                </button>
               </>
             ) : (
               <button
@@ -556,36 +491,6 @@ export function HoverNav({
             />
           ) : null}
         </div>
-
-        {!isEconomy ? (
-          <div
-            className={`absolute left-0 right-0 top-full z-[400] overflow-hidden rounded-b-2xl border ${borderTone} border-t-0 ${menuBg} shadow-xl backdrop-blur-xl transition-all duration-300 ease-out ${
-              hubMenuOpen
-                ? "max-h-[min(78vh,36rem)] opacity-100"
-                : "pointer-events-none max-h-0 border-transparent opacity-0 shadow-none"
-            }`}
-          >
-            <div className="max-h-[min(78vh,36rem)] space-y-2 overflow-y-auto px-2 py-2">
-              <ul className="space-y-1">
-                {HUB_DEFINITIONS.map((hub) => (
-                  <HubDropdown
-                    key={hub.id}
-                    hub={hub}
-                    open={openHubId === hub.id}
-                    labelLanguage={labelLanguage}
-                    onToggle={() =>
-                      setOpenHubId((prev) => (prev === hub.id ? null : hub.id))
-                    }
-                    onNavigate={handleHubNavigate}
-                  />
-                ))}
-              </ul>
-              {compact && compactMenuExtra ? (
-                <div className="space-y-2 border-t border-sky-200/10 pt-2">{compactMenuExtra}</div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
 
         {isEconomy ? (
           <div
@@ -685,115 +590,6 @@ export function HoverNav({
       </div>
       </div>
     </div>
-  );
-}
-
-function HubDropdown({
-  hub,
-  open,
-  labelLanguage,
-  onToggle,
-  onNavigate,
-}: {
-  hub: HubDefinition;
-  open: boolean;
-  labelLanguage: LabelLanguage;
-  onToggle: () => void;
-  onNavigate: (selection: NavSelection) => void;
-}) {
-  return (
-    <li className="min-w-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className={`flex w-full items-center justify-between gap-2 rounded-full border px-3 py-2 text-left text-xs transition ${
-          open
-            ? "border-sky-300/35 bg-sky-400/15 text-sky-50"
-            : "border-sky-200/15 bg-sky-400/5 text-sky-100/85 hover:border-sky-300/30 hover:bg-sky-400/10"
-        }`}
-        style={open ? { boxShadow: `inset 0 0 0 1px ${hub.color}` } : undefined}
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span
-            className="h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: hub.color }}
-            aria-hidden
-          />
-          <span className="truncate font-medium">{hubLabelOf(hub, labelLanguage)}</span>
-        </span>
-        <ChevronDown className={`shrink-0 opacity-50 transition ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-out ${
-          open ? "mt-1 max-h-[28rem] opacity-100" : "max-h-0 opacity-0"
-        }`}
-      >
-        <div className="space-y-0.5 rounded-xl border border-sky-200/10 bg-[#0c1a30]/75 py-1.5 pl-2 pr-1.5">
-          <button
-            type="button"
-            onClick={() => onNavigate(selectionForHubNetwork(hub, labelLanguage))}
-            className="w-full rounded-lg px-2.5 py-2 text-left text-xs text-sky-50 transition hover:bg-sky-400/10"
-          >
-            <span className="font-medium">{hubLabelOf(hub, labelLanguage)} · {HUB_NETWORK_SUFFIX[labelLanguage]}</span>
-            <span className="mt-0.5 block text-micro leading-4 text-sky-100/45">{HUB_NETWORK_DESC[labelLanguage]}</span>
-          </button>
-
-          <p className="mt-1.5 px-2 text-micro uppercase tracking-[0.18em] text-sky-200/45">
-            {t("navAllyCountries", labelLanguage)}
-          </p>
-          <div className="mt-0.5 space-y-0.5">
-            {hub.allies.map((ally) => (
-              <button
-                key={ally.code}
-                type="button"
-                onClick={() => onNavigate(selectionForAlly(hub, ally, labelLanguage))}
-                className="block w-full rounded-md px-2.5 py-1.5 text-left text-meta text-sky-100/90 transition hover:bg-white/5"
-              >
-                {allyLabelOf(ally, labelLanguage)}
-              </button>
-            ))}
-          </div>
-
-          <p className="mt-1.5 px-2 text-micro uppercase tracking-[0.18em] text-sky-200/45">
-            {HUB_CLAIMS_HEADING[labelLanguage]}
-          </p>
-          <div className="mt-0.5 space-y-0.5">
-            {hub.claims.map((claim) => (
-              <button
-                key={claim.id}
-                type="button"
-                onClick={() => onNavigate(selectionForClaim(hub, claim, labelLanguage))}
-                className="block w-full rounded-md px-2.5 py-1.5 text-left text-meta transition hover:bg-white/5"
-              >
-                <span className="text-sky-50/95">{claimTextOf(claim, labelLanguage).label}</span>
-                <span className="mt-0.5 block text-micro leading-4 text-sky-100/40">{claimTextOf(claim, labelLanguage).description}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-1.5 grid grid-cols-1 gap-0.5 border-t border-sky-200/10 pt-1.5">
-            {SIPRI_ARMS_LENS_ENABLED ? (
-              <button
-                type="button"
-                onClick={() => onNavigate(selectionForArms(hub, labelLanguage))}
-                className="rounded-md px-2.5 py-2 text-left text-meta text-orange-100/90 transition hover:bg-orange-400/10"
-              >
-                무기거래 (SIPRI)
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => onNavigate(selectionForDisputesOverview(labelLanguage))}
-              className="rounded-md px-2.5 py-2 text-left text-meta text-rose-100/90 transition hover:bg-rose-400/10"
-            >
-              {labelLanguage === "en" ? "Territorial disputes archive" : "영토분쟁 아카이브"}
-            </button>
-          </div>
-        </div>
-      </div>
-    </li>
   );
 }
 

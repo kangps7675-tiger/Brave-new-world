@@ -156,8 +156,7 @@ import { recordInterestNews } from "@/lib/interest/recordInterest";
 import { zc } from "@/lib/uiStack";
 import { SoundMuteControl } from "@/components/SoundMuteControl";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
-import { SentinelHud, SentinelModeButton } from "@/components/SentinelModeControl";
-import { SentinelIntroCoach } from "@/components/SentinelIntroCoach";
+import { SHOW_TIME_SCRUBBER } from "@/lib/firstScreenChrome";
 import { type AppUpdate } from "@/lib/appUpdates";
 import type { EconomyHubChoice } from "@/lib/autoFlyTarget";
 import { NewFeedsIranPanel } from "@/components/NewFeedsIranPanel";
@@ -186,7 +185,6 @@ import {
 import type { UkmtoBriefingContent } from "@/lib/ukmtoHatch";
 import type { NavareaBriefingContent } from "@/lib/navareaSecurity";
 import type { BottomIntelStackHandle } from "@/components/BottomIntelStack";
-import type { SentinelFlyTarget } from "@/lib/sentinelMode";
 import type { NeptunStreamStatus } from "@/hooks/useNeptunStream";
 import { t } from "@/lib/uiStrings";
 
@@ -268,9 +266,6 @@ export type DashboardOverlayHostProps = {
   showSourcesPanel: boolean;
   showDataSourceParchment: boolean;
   showMobileAlertFeed: boolean;
-  sentinelActive: boolean;
-  sentinelTour: SentinelFlyTarget[];
-  sentinelIndex: number;
   liveBriefingSession: LiveBriefingSession | null;
   whatsNewUpdate: AppUpdate | null;
   periodicBriefing: PeriodicBriefing | null;
@@ -376,7 +371,6 @@ export type DashboardOverlayHostProps = {
   onSetShowFirstVisitTour: (v: boolean) => void;
   onSetTourActive: (v: boolean) => void;
   getSceneForShare: () => SceneShareSnapshot;
-  onSetSentinelActive: Dispatch<SetStateAction<boolean>>;
   onSetShowCityLabels: (v: boolean) => void;
   onEndLiveBriefing: () => void;
   flyTo: FlyToFn;
@@ -479,9 +473,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     showSourcesPanel,
     showDataSourceParchment,
     showMobileAlertFeed,
-    sentinelActive,
-    sentinelTour,
-    sentinelIndex,
     liveBriefingSession,
     whatsNewUpdate,
     periodicBriefing,
@@ -558,7 +549,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     onAskLayersApply,
     onSetShowFirstVisitTour,
     onSetTourActive,
-    onSetSentinelActive,
     onEndLiveBriefing,
     onSetWhatsNewUpdate,
     onLabelLanguageChange,
@@ -595,9 +585,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const [navToolsEl, setNavToolsEl] = useState<HTMLElement | null>(null);
   const [leftRailSlotEl, setLeftRailSlotEl] = useState<HTMLElement | null>(null);
   const [watchFocusDismissed, setWatchFocusDismissed] = useState(false);
-  /** 레이어 켬 코치·자동 순회 소개 — 컴포넌트 안에서 열리므로 큐에 알려 준다 */
+  /** 레이어 켬 코치 — 컴포넌트 안에서 열리므로 큐에 알려 준다 */
   const [layerCoachActive, setLayerCoachActive] = useState(false);
-  const [sentinelIntroOpen, setSentinelIntroOpen] = useState(false);
 
   useEffect(() => {
     setWatchFocusDismissed(false);
@@ -808,7 +797,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       frictionCoachWants ||
       airRaidCoachWants ||
       layerCoachActive,
-    introOpen: sentinelIntroOpen,
     isEconomyViewer,
     entryGateOpen: entryGate !== null,
     modePickerOpen: showModePicker,
@@ -977,18 +965,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               <div className="pointer-events-auto flex shrink-0 items-center gap-3 bg-transparent">
                 {gateClear ? (
                   <>
-                    <SentinelModeButton
-                      lang={labelLanguage}
-                      active={sentinelActive}
-                      current={sentinelTour[sentinelIndex] ?? null}
-                      economyMode={isEconomyViewer}
-                      onToggle={() => {
-                        onSetSentinelActive((v) => !v);
-                        if (!sentinelActive) {
-                          onSetShowMobileAlertFeed(false);
-                        }
-                      }}
-                    />
                     <SoundMuteControl lang={labelLanguage} variant="fab" />
                   </>
                 ) : null}
@@ -1164,20 +1140,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             isCompactUi ? "cv-chrome-fab-bottom" : "bottom-5 sm:bottom-6"
           }`}
         >
-          {isCompactUi && gateClear ? (
-            <SentinelModeButton
-              lang={labelLanguage}
-              active={sentinelActive}
-              current={sentinelTour[sentinelIndex] ?? null}
-              economyMode={isEconomyViewer}
-              onToggle={() => {
-                onSetSentinelActive((v) => !v);
-                if (!sentinelActive) {
-                  onSetShowMobileAlertFeed(false);
-                }
-              }}
-            />
-          ) : null}
           {liveBriefingSession ? (
             <button
               type="button"
@@ -1206,22 +1168,10 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         </div>
       ) : null}
 
-      {sentinelActive ? (
-        <SentinelHud
-          lang={labelLanguage}
-          current={sentinelTour[sentinelIndex] ?? null}
-          index={sentinelIndex}
-          total={sentinelTour.length}
-          economyMode={isEconomyViewer}
-          onExit={() => onSetSentinelActive(false)}
-        />
-      ) : null}
-
       {whatsNewUpdate &&
       gateClear &&
       !periodicBriefing &&
-      !weeklyExpanded &&
-      !sentinelActive ? (
+      !weeklyExpanded ? (
         <WhatsNewModal
           lang={labelLanguage}
           update={whatsNewUpdate}
@@ -1379,8 +1329,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       !isCompactUi &&
       gateClear &&
       !periodicBriefing &&
-      !weeklyExpanded &&
-      !sentinelActive ? (
+      !weeklyExpanded ? (
         <div
           className="cv-desktop-only pointer-events-auto fixed left-3 z-[600] flex flex-col items-stretch gap-2 sm:left-4 cv-chrome-daily-bottom w-fit"
         >
@@ -1643,7 +1592,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
         「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
       */}
-      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (timeScrubber && viewerMode !== "history")) ? (
+      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber && viewerMode !== "history")) ? (
         <div
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
             isCompactUi
@@ -1653,7 +1602,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         >
           {liveTelemetry}
           {externalLayerChips}
-          {timeScrubber && viewerMode !== "history" ? (
+          {SHOW_TIME_SCRUBBER && timeScrubber && viewerMode !== "history" ? (
             <TimeScrubberBar
               lang={labelLanguage}
               asOf={timeScrubber.asOf}
@@ -1668,23 +1617,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       ) : null}
 
       <SoundUnmuteNudge lang={labelLanguage} ready={LAB_UI && soundUnmuteReady} />
-      <SentinelIntroCoach
-        lang={labelLanguage}
-        ready={soundUnmuteReady && gateClear}
-        blocked={
-          sentinelIntroOpen
-            ? overlaySlot !== "intro"
-            : overlaySlot !== null || !canSpendOverlayBudget("intro")
-        }
-        onOpenChange={setSentinelIntroOpen}
-        sentinelActive={sentinelActive}
-        economyMode={isEconomyViewer}
-        onTry={() => {
-          onSetSentinelActive(true);
-          onSetShowMobileAlertFeed(false);
-        }}
-      />
-
       <LayerCapToast lang={labelLanguage} suppressed={showLeftPanel} />
       <LayerCacheStaleBadge lang={labelLanguage} />
     </>

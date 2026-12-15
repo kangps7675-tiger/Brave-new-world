@@ -2,7 +2,7 @@
  * 동시 모달/배너/코치 — 한 번에 하나만.
  * 우선순위 정본: `@/config/straitdesk.config` overlay.bannerPriority
  *
- * 순서: 위험·사건 고지 → 사용자가 시작한 안내(coach) → 제안형(긴장 컷·순회 소개).
+ * 순서: 위험·사건 고지 → 사용자가 시작한 안내(coach) → 제안형(긴장 컷).
  * 코치와 소개도 이 큐의 결과를 보고 뜬다. 큐 밖에서 따로 뜨면 배너와 겹친다.
  *
  * 브리핑(양피지)·진입 게이트는 이 큐보다 상위(화면 점유)로 취급한다.
@@ -20,7 +20,7 @@ export type OverlayBannerKind =
   | "tensionCut"
   /** 사용자가 시작한 안내: 화면 투어·첫 방문 투어·마찰·공습·레이어 코치 */
   | "coach"
-  /** 묻지 않았는데 뜨는 소개(자동 순회) */
+  /** 묻지 않았는데 뜨는 소개. 지금 이걸 켜는 화면은 없다(자동 순회는 2026-12-15에 삭제) */
   | "intro";
 
 /** 낮을수록 우선 — SSOT */
@@ -40,7 +40,7 @@ export type BuildOverlayBannerCandidatesInput = {
   maritimeOffer: boolean;
   tensionSpike: boolean;
   coachActive: boolean;
-  /** 자동 순회 소개가 열려 있음 */
+  /** 소개 안내가 열려 있음 */
   introOpen?: boolean;
   isEconomyViewer: boolean;
   entryGateOpen: boolean;

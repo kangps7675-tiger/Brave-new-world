@@ -19,7 +19,6 @@ export type UseGlobeOverlayModelOptions = {
   visibleLsibBoundary: TransportPath[];
   disputeZonePaths: TransportPath[];
   frictionWarZonePaths: TransportPath[];
-  territorialWarZonePaths: TransportPath[];
   eastAsiaAdizPaths: TransportPath[];
   plaIncursionHeatPaths: TransportPath[];
   axisNetworkPaths: TransportPath[];
@@ -63,8 +62,6 @@ export type UseGlobeOverlayModelOptions = {
   neptunImpactHtmlMarkers: HtmlOverlayMarker[];
   frictionPinMarkers: HtmlOverlayMarker[];
   frictionStageMarkers: HtmlOverlayMarker[];
-  territorialPinMarkers: HtmlOverlayMarker[];
-  territorialStageMarkers: HtmlOverlayMarker[];
   exerciseHtmlMarkers: HtmlOverlayMarker[];
   financialHubMarkers: HtmlOverlayMarker[];
   reefWatchFeatureMarkers: HtmlOverlayMarker[];
@@ -111,7 +108,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     visibleLsibBoundary,
     disputeZonePaths,
     frictionWarZonePaths,
-    territorialWarZonePaths,
     eastAsiaAdizPaths,
     plaIncursionHeatPaths,
     axisNetworkPaths,
@@ -153,8 +149,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     neptunImpactHtmlMarkers,
     frictionPinMarkers,
     frictionStageMarkers,
-    territorialPinMarkers,
-    territorialStageMarkers,
     exerciseHtmlMarkers,
     financialHubMarkers,
     reefWatchFeatureMarkers,
@@ -214,7 +208,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...visibleLsibBoundary,
       ...disputeZonePaths,
       ...frictionWarZonePaths,
-      ...territorialWarZonePaths,
       ...eastAsiaAdizPaths,
       ...plaIncursionHeatPaths,
       ...axisNetworkPaths,
@@ -257,7 +250,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       eastAsiaAdizPaths,
       plaIncursionHeatPaths,
       frictionWarZonePaths,
-      territorialWarZonePaths,
       railPaths,
       ukmtoHatchPaths,
       navareaHatchPaths,
@@ -295,8 +287,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...neptunImpactHtmlMarkers,
       ...frictionPinMarkers,
       ...frictionStageMarkers,
-      ...territorialPinMarkers,
-      ...territorialStageMarkers,
       ...exerciseHtmlMarkers,
       ...financialHubMarkers,
       ...reefWatchFeatureMarkers,
@@ -337,8 +327,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     reefWatchTrafficMarkers,
     frictionPinMarkers,
     frictionStageMarkers,
-    territorialPinMarkers,
-    territorialStageMarkers,
     shipMoveHtmlMarkers,
     navalActivityMarkers,
     landActivityMarkers,
