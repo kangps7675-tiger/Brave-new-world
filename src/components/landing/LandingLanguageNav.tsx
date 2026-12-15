@@ -37,7 +37,7 @@ export function LandingLanguageNav() {
             publishLandingLanguage(id);
           }}
           className={`whitespace-nowrap px-2 py-1 font-mono text-meta uppercase tracking-[0.08em] transition-colors motion-reduce:transition-none ${
-            lang === id ? "bg-cv-neon text-cv-void" : "text-cv-text/40 hover:text-cv-text"
+            lang === id ? "bg-cv-neon text-cv-void" : "text-cv-text/55 hover:text-cv-text"
           }`}
         >
           {label}

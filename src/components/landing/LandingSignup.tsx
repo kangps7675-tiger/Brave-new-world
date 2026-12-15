@@ -21,10 +21,10 @@ import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot"
  * 칸 이름·전송 본문·동의 문구는 손대지 않았다.
  */
 
-const LABEL = "font-mono text-micro uppercase tracking-[0.14em] text-cv-text/40";
+const LABEL = "font-mono text-micro uppercase tracking-[0.14em] text-cv-text/55";
 const FIELD =
   "w-full border border-cv-hairline bg-cv-void px-3 py-2.5 text-cv-text outline-none placeholder:text-cv-text/20 focus:border-cv-neon/60";
-const MUTED = "text-cv-text/45";
+const MUTED = "text-cv-text/55";
 
 export function LandingSignup() {
   const [consent, setConsent] = useState(false);
@@ -163,7 +163,7 @@ export function LandingSignup() {
           )}
         </div>
         {detected?.country && (
-          <p className="m-0 text-meta leading-relaxed text-cv-text/30">
+          <p className="m-0 text-meta leading-relaxed text-cv-text/55">
             {pick(
               lang,
               `접속 국가 ${detected.country} 기준으로 골랐습니다. 언제든 메일 맨 아래에서 바꿀 수 있어요.`,
@@ -319,7 +319,7 @@ export function LandingSignup() {
           <span className="text-[#ff6b6f]">{pick(lang, "지금은 신청을 받지 못하고 있어요. 잠시 뒤 다시 시도해 주세요.", "Sign-up is unavailable right now. Please try again in a moment.")}</span>
         )}
       </p>
-      <p className="m-0 text-center font-mono text-micro uppercase tracking-[0.12em] text-cv-text/20">
+      <p className="m-0 text-center font-mono text-micro uppercase tracking-[0.12em] text-cv-text/55">
         {pick(lang, "확인 링크 필요 · 언제든 해지", "Confirm link required · unsubscribe anytime")}
       </p>
     </form>

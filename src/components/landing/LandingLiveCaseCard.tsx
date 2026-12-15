@@ -80,7 +80,7 @@ function LiveCaseRow({
       <span className="font-mono text-micro uppercase tracking-[0.14em] text-cv-neon/70">{label}</span>
       <span
         className={`border px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.12em] ${
-          isExample ? "border-cv-hairline text-cv-text/40" : VERDICT_CHIP[FLASH_VERDICT_TONE[card.verdict]]
+          isExample ? "border-cv-hairline text-cv-text/55" : VERDICT_CHIP[FLASH_VERDICT_TONE[card.verdict]]
         }`}
       >
         {isExample ? copy.example : flashVerdictLabel(card.verdict, lang)}
@@ -88,7 +88,7 @@ function LiveCaseRow({
       <span className="min-w-0 flex-1 truncate text-caption text-cv-text/80">
         {isExample ? copy.exampleTitle : card.title}
       </span>
-      <span className="shrink-0 font-mono text-micro text-cv-text/30">
+      <span className="shrink-0 font-mono text-micro text-cv-text/55">
         {[status, timeText].filter(Boolean).join(" · ")}
       </span>
       <span className={OPEN_CHIP}>
