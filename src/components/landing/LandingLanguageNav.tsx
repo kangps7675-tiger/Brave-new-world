@@ -20,7 +20,7 @@ export function LandingLanguageNav() {
     <div
       role="group"
       aria-label={lang === "en" ? "Language" : "언어"}
-      className="flex items-center border border-line p-0.5"
+      className="flex items-center border border-cv-hairline p-0.5"
     >
       {(
         [
@@ -37,7 +37,7 @@ export function LandingLanguageNav() {
             publishLandingLanguage(id);
           }}
           className={`whitespace-nowrap px-2 py-1 font-mono text-meta uppercase tracking-[0.08em] transition-colors motion-reduce:transition-none ${
-            lang === id ? "bg-radar text-void" : "text-signal/40 hover:text-signal"
+            lang === id ? "bg-cv-neon text-cv-void" : "text-cv-text/40 hover:text-cv-text"
           }`}
         >
           {label}

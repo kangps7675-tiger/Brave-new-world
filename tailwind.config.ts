@@ -11,16 +11,6 @@ const config: Config = {
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
-        /**
-         * 랜딩(2026-12-15 개편)의 관제판 색 — 검정 바탕에 형광 초록 한 점.
-         * 값은 Base44 시안(`bg-void`·`text-signal`·`border-line`·`bg-radar`·`text-warn`)에서
-         * 그대로 가져왔다. 랜딩 밖 화면은 아직 이 이름을 쓰지 않는다.
-         */
-        void: "#070809",
-        signal: "#f2f4f7",
-        line: "#2a2d32",
-        radar: "#00ff41",
-        warn: "#ffb800",
         cv: {
           bg: "rgb(var(--cv-bg) / <alpha-value>)",
           layer: "rgb(var(--cv-layer) / <alpha-value>)",
@@ -35,6 +25,9 @@ const config: Config = {
           warn: "rgb(var(--cv-warn) / <alpha-value>)",
           danger: "rgb(var(--cv-danger) / <alpha-value>)",
           ok: "rgb(var(--cv-ok) / <alpha-value>)",
+          neon: "rgb(var(--cv-neon) / <alpha-value>)",
+          void: "rgb(var(--cv-void) / <alpha-value>)",
+          hairline: "rgb(var(--cv-hairline) / <alpha-value>)",
           paper: "rgb(var(--cv-paper) / <alpha-value>)",
           paperRaised: "rgb(var(--cv-paper-raised) / <alpha-value>)",
           paperLine: "rgb(var(--cv-paper-line) / <alpha-value>)",
