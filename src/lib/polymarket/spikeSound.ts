@@ -106,6 +106,16 @@ export function spikeUrgentNotes(kind: SpikeChimeKind): ChimeNote[] {
   ];
 }
 
+/**
+ * 공습 사이렌 — 급변 알림음 밑에 깔리는 낮은 울음. 700Hz 둘레에서 올랐다 내려오는 한 번의 파도다.
+ * 방향은 위의 알림음이 말하고, 사이렌은 "큰 일"이라는 긴박감만 보탠다. 그래서 알림음보다 훨씬 작게
+ * (알림음 최대치의 3할 아래) 깔고, 시작과 끝은 천천히 줄여 소리가 뚝 끊기지 않게 한다.
+ */
+export const SIREN_GAIN = 0.07;
+export function sirenSweep(urgent: boolean): { lowHz: number; highHz: number; durationMs: number } {
+  return { lowHz: 520, highHz: 880, durationMs: urgent ? SPIKE_URGENT_MS : 900 };
+}
+
 /** 틱 한 음 — 방향에 따라 높낮이만 바뀌고 길이·음량은 같다 */
 export function tickChimeNote(direction: TickDirection): { freq: number; durationMs: number; gain: number } {
   return { freq: TICK_FREQ[direction], durationMs: TICK_CHIME_MS, gain: TICK_GAIN };
@@ -259,6 +269,30 @@ export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean;
       gain.connect(ctx.destination);
       osc.start(at);
       osc.stop(end + 0.02);
+    }
+    {
+      const { lowHz, highHz, durationMs } = sirenSweep(Boolean(options.urgent));
+      const sirenEnd = start + durationMs / 1000;
+      const siren = ctx.createOscillator();
+      const sirenGain = ctx.createGain();
+      siren.type = "sine";
+      siren.frequency.setValueAtTime(lowHz, start);
+      // 큰 급변은 파도가 두 번 — 올랐다 내려오기를 한 번 더 한다
+      const waves = options.urgent ? 2 : 1;
+      for (let i = 0; i < waves; i += 1) {
+        const t1 = start + ((sirenEnd - start) * (i + 0.5)) / waves;
+        const t2 = start + ((sirenEnd - start) * (i + 1)) / waves;
+        siren.frequency.linearRampToValueAtTime(highHz, t1);
+        siren.frequency.linearRampToValueAtTime(lowHz, t2);
+      }
+      sirenGain.gain.setValueAtTime(0.0001, start);
+      sirenGain.gain.exponentialRampToValueAtTime(SIREN_GAIN, start + 0.12);
+      sirenGain.gain.setValueAtTime(SIREN_GAIN, Math.max(start + 0.12, sirenEnd - 0.2));
+      sirenGain.gain.exponentialRampToValueAtTime(0.0001, sirenEnd);
+      siren.connect(sirenGain);
+      sirenGain.connect(ctx.destination);
+      siren.start(start);
+      siren.stop(sirenEnd + 0.02);
     }
     lastSpikeSoundedAt = Date.now() + (options.urgent ? SPIKE_URGENT_MS - SPIKE_CHIME_MS : 0);
     return true;

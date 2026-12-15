@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   SPIKE_CHIME_MS,
   SPIKE_URGENT_MS,
+  SIREN_GAIN,
+  sirenSweep,
   spikeUrgentNotes,
   SPIKE_SOUND_COOLDOWN_MS,
   playSpikeChime,
@@ -79,5 +81,14 @@ describe("spikeUrgentNotes", () => {
         expect(note.atMs + note.durationMs).toBeLessThanOrEqual(SPIKE_URGENT_MS);
       }
     }
+  });
+});
+
+describe("공습 사이렌", () => {
+  it("알림음 밑에 깔릴 만큼 작고, 큰 급변이면 더 길다", () => {
+    const loudest = Math.max(...spikeChimeNotes("spike").map((n) => n.gain)) * 0.24;
+    expect(SIREN_GAIN).toBeLessThan(loudest * 0.5);
+    expect(sirenSweep(true).durationMs).toBeGreaterThan(sirenSweep(false).durationMs);
+    expect(sirenSweep(false).highHz).toBeGreaterThan(sirenSweep(false).lowHz);
   });
 });
