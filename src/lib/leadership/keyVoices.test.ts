@@ -46,9 +46,25 @@ describe("현직 인물만 세운다", () => {
   });
 
   it("자리가 빈 사람은 세우지 않는다", () => {
-    // 이란 정보부 장관 카드는 이름이 남아 있지만 `vacant`다. 색인에서 빠져야 한다.
     const rows = keyVoicesFrom([item({ id: "d", title: "이란 정보부 장관 자리는 아직 공석" })], { now: NOW });
     expect(rows.map((row) => row.nameKo)).not.toContain("에스마일 하티브");
+  });
+});
+
+describe("성만 같은 사람을 현직 수장으로 올리지 않는다", () => {
+  // 2026-12-15 라이브에서 확인한 자리. UAE 외무장관 기사가 대통령(무함마드 빈 자이드)로 올라갔다.
+  const title = "셰이크 압둘라 빈 자이드(Sheikh Abdullah bin Zayed)는 이란 외무장관과의 통화에서 드론 공격을 규탄했다";
+
+  it("이름이 온전한 사람만 남긴다", () => {
+    const rows = keyVoicesFrom([item({ id: "uae", title })], { now: NOW });
+    expect(ids(rows)).toEqual(["abdullah"]);
+    expect(rows[0]!.nameKo).toBe("압둘라 빈 자이드");
+  });
+
+  it("성만 나온 제목은 그대로 둔다", () => {
+    // "빈 자이드 대통령"처럼 이름 없이 성만 나오면 대통령을 잡는 것이 맞다
+    const rows = keyVoicesFrom([item({ id: "uae2", title: "빈 자이드 대통령이 말했다" })], { now: NOW });
+    expect(ids(rows)).toEqual(["mbz"]);
   });
 });
 

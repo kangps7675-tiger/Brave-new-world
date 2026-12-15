@@ -1,7 +1,7 @@
 import { COUNTRIES } from "@/data/leadership";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { LEADER_INDEX } from "./leaderIndex";
-import { leadersInText, recencyScore, type LeaderHit, type LeaderIndex } from "./trends";
+import { leadersInText, normalizeText, recencyScore, type LeaderHit, type LeaderIndex } from "./trends";
 import type { CountryId, Leader, RegionId } from "./types";
 
 /**
@@ -158,6 +158,23 @@ const PAST_HOLDER_NAMES: readonly string[] = LEADER_INDEX.flatMap((entry) => {
   .map((name) => name.trim().toLowerCase())
   .filter((name) => name.length >= 2);
 
+/**
+ * 한 제목에 여러 사람이 걸렸을 때, 이름이 온전히 적힌 사람만 남긴다.
+ *
+ * "셰이크 압둘라 빈 자이드"라는 제목에서 '빈 자이드'만 보고 대통령(무함마드 빈 자이드)을
+ * 붙이던 자리다(2026-12-15 라이브 확인). 성(家名)만으로 붙은 사람은 다른 사람 기사에
+ * 현직 수장으로 올라간다. 온전한 이름이 하나라도 있으면 그 사람만 남기고, 없으면 그대로 둔다.
+ */
+export function preciseHits(text: string, hits: readonly LeaderHit[]): LeaderHit[] {
+  if (hits.length <= 1) return [...hits];
+  const haystack = normalizeText(text);
+  const full = hits.filter((hit) => {
+    const names = [hit.leader.nameKo, hit.leader.nameEn].map(normalizeText).filter(Boolean);
+    return names.some((name) => haystack.includes(name));
+  });
+  return full.length > 0 ? full : [...hits];
+}
+
 function namesPastHolder(text: string): boolean {
   const haystack = text.toLowerCase();
   return PAST_HOLDER_NAMES.some((name) => haystack.includes(name));
@@ -273,9 +290,10 @@ export function keyVoicesFrom(
   for (const item of items) {
     const at = atOf(item);
     if (!Number.isFinite(at)) continue;
-    const hits = leadersInText(textOf(item), index, 3);
+    const text = textOf(item);
+    const hits = preciseHits(text, leadersInText(text, index, 3));
     // 제목에 이미 자리를 떠난 사람 이름이 있으면 직책만 보고 현직자를 붙이지 않는다
-    const safeHits = namesPastHolder(textOf(item)) ? hits.filter((hit) => hit.via === "name") : hits;
+    const safeHits = namesPastHolder(text) ? hits.filter((hit) => hit.via === "name") : hits;
     for (const hit of safeHits) {
       const rows = byLeader.get(hit.leader.id);
       if (rows) rows.push({ item, hit, at });

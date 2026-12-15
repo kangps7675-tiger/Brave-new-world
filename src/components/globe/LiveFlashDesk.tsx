@@ -39,7 +39,7 @@ import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
-import { keyVoicesFrom, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
+import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
@@ -307,7 +307,9 @@ export function LiveFlashDesk({
   const leadersById = useMemo(() => {
     const out = new Map<string, ReturnType<typeof leadersInNewsText>>();
     for (const it of sorted) {
-      const hits = leadersInNewsText(`${it.title} ${it.sourceLabel ?? ""}`);
+      const text = `${it.title} ${it.sourceLabel ?? ""}`;
+      // 성만 같은 다른 사람이 함께 걸리면 이름이 온전한 쪽만 남긴다("빈 자이드" 같은 경우)
+      const hits = preciseHits(text, leadersInNewsText(text));
       if (hits.length > 0) out.set(it.id, hits);
     }
     return out;
