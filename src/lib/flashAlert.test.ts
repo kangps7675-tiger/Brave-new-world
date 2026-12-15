@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setLandingCurtainActive } from "@/lib/landingCurtainState";
 import {
   BREAKING_BANNER_MS,
   FLASH_NEWS_REASON,
@@ -118,6 +119,26 @@ describe("무엇을 먼저 그릴까", () => {
 describe("알림 세우기", () => {
   beforeEach(() => {
     resetFlashAlert();
+  });
+
+  describe("랜딩 막이 떠 있을 때", () => {
+    afterEach(() => setLandingCurtainActive(false));
+
+    it("속보도 급등락도 세우지 않고, 막이 걷힌 뒤에 쌓아 둔 것을 띄우지도 않는다", () => {
+      setLandingCurtainActive(true);
+      expect(pushFlashAlert({ kind: "breaking", title: "호르무즈 통항 중단" }, 1_000)).toBeNull();
+      expect(pushFlashAlert({ kind: "surge", title: "마켓 급등" }, 1_000)).toBeNull();
+      setLandingCurtainActive(false);
+      const state = getFlashAlertState();
+      expect(state.banner).toBeNull();
+      expect(state.edge).toBeNull();
+    });
+
+    it("막이 걷히면 다시 세운다", () => {
+      setLandingCurtainActive(true);
+      setLandingCurtainActive(false);
+      expect(pushFlashAlert({ kind: "breaking", title: "호르무즈 통항 중단" }, 1_000)).not.toBeNull();
+    });
   });
 
   it("제목이 비면 아무것도 세우지 않는다", () => {
