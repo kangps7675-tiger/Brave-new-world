@@ -88,8 +88,33 @@ export type IngestEnv = {
    * 몰아 부르면 429 로 틱 전체가 날아간다. 테스트·시운전에서 0 으로 줄 때만 쓴다.
    */
   ADSB_LOL_MIN_INTERVAL_MS?: string;
-  /** AISstream WebSocket (MarineTraffic ?¤í¨ ???´ë°±) */
+  /** AISstream WebSocket (MarineTraffic 보조 — 2026-12-31 서비스 종료). 레거시 폴백으로만 쓴다 */
   AISSTREAM_API_KEY?: string;
+  /**
+   * AIS 원천 선택 — "openwaters"(기본) | "aisstream"(레거시) | "auto"(Open Waters 우선, 실패하면 aisstream).
+   * aisstream.io 가 2026-12-31 UTC 에 문을 닫아 기본은 Open Waters 다.
+   */
+  AIS_PROVIDER?: string;
+  /**
+   * Open Waters AIS 토큰 — `npx wrangler secret put OPENWATERS_AIS_API_KEY -c wrangler.ingest.toml`.
+   * 없으면 익명(100 제곱도·주소당 분 20회)으로 돈다. Worker 는 다른 고객과 IP 를 공유해 429 가 잦다.
+   * 무료 개인 토큰은 비상업용 — 상업 이용은 Region($99/월)·World($199/월) 플랜. docs/ais-openwaters.md
+   */
+  OPENWATERS_AIS_API_KEY?: string;
+  /** 같은 토큰의 다른 이름 */
+  OPENWATERS_AIS_TOKEN?: string;
+  /** Open Waters API 주소(기본 https://ais.openwaters.io) */
+  OPENWATERS_AIS_BASE_URL?: string;
+  /** 한 요청이 담을 수 있는 면적(제곱도). 익명 100 · 개인 400 · Region 2500 · World 는 "unlimited" */
+  OPENWATERS_AIS_AREA_DEG2?: string;
+  /** 마지막 보고가 이보다 오래된 배는 뺀다(기본 30m). "all" 이면 오래된 정박 배까지 */
+  OPENWATERS_AIS_MAX_AGE?: string;
+  /** 한 회차에 부를 bbox 요청 수(기본 8, 최대 60). 면적 상한이 작으면 회차를 나눠 한 바퀴 돈다 */
+  OPENWATERS_AIS_REQUESTS_PER_RUN?: string;
+  /** 이 원천은 빼고 받는다(쉼표 목록, 기본 aishub — 재배포 금지 조항) */
+  OPENWATERS_AIS_EXCLUDE_SOURCES?: string;
+  /** User-Agent 에 넣는 연락처(URL 또는 메일). Open Waters 가 앱 이름·버전·연락처를 요구한다 */
+  OPENWATERS_AIS_CONTACT?: string;
   /** Datalastic — 홍해 등 AISstream 공백 해역 보강 (없으면 건너뜀). 크레딧 월 예산·폴링 주기는 아래 */
   DATALASTIC_API_KEY?: string;
   DATALASTIC_MONTHLY_CREDITS?: string;

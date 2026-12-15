@@ -118,11 +118,11 @@ export const PRIMARY_LIVE_SOURCES: PrimaryLiveSource[] = [
     id: "marinetraffic",
     nameKo: "MarineTraffic",
     nameEn: "MarineTraffic AIS",
-    product: "exportvessels · aisstream.io 폴백",
+    product: "exportvessels · Open Waters AIS 폴백",
     url: "https://www.marinetraffic.com/",
     layers: "선박 AIS (/api/ais) · 위장선박 (/api/ais-disguised)",
     noteKo:
-      "민간 화물·탱커·여객 등. MarineTraffic 키 실패 시 AISstream 폴백. 위장·다크플리트 시드는 AIS_Tracker(https://github.com/arandomguyhere/AIS_Tracker.git). 지도 표기: MarineTraffic · AIS.",
+      "민간 화물·탱커·여객 등. MarineTraffic 키가 없거나 실패하면 Open Waters AIS(openwaters.io) 스냅숏으로 보강한다. 위장·다크플리트 시드는 AIS_Tracker(https://github.com/arandomguyhere/AIS_Tracker.git). 지도 표기: MarineTraffic · Open Waters AIS.",
   },
   {
     id: "liveuamap",
@@ -219,18 +219,18 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "ais",
-    source: "MarineTraffic (AIS)",
+    source: "MarineTraffic (AIS) · Open Waters AIS",
     url: "/api/ais",
     cadence: "Cron ~10m · toggle on-demand D1",
-    attribution: "MarineTraffic · aisstream.io",
+    attribution: "MarineTraffic · Open Waters AIS",
     notes:
-      "Commercial AIS via MarineTraffic → D1 `ais_vessels`. Toggle reads D1 first; AISstream live fallback when MT unavailable.",
+      "Commercial AIS via MarineTraffic → D1 `ais_vessels`. Toggle reads D1 first; Open Waters AIS (/v1/vessels snapshot, area-limited) when MT is unavailable. aisstream.io shut down 2026-12-31 UTC and is legacy fallback only.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",
     commercialUse: "license-required",
     commercialNote:
-      "MarineTraffic 상업 라이선스 필요. AISstream 도 상업 조건 확인 필요.",
+      "MarineTraffic 상업 라이선스 필요. Open Waters AIS 무료 등급(익명·개인 토큰)은 비상업 전용 — 상업 이용은 Region($99/월)·World($199/월) 또는 기여자 등급. 원천별 조건이 따로 붙는다(AISHub 재배포 금지로 기본 제외, 자원봉사 수신 ODbL). docs/ais-openwaters.md",
   },
   {
     layerId: "disguised-vessels",

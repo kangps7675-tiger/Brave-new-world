@@ -68,7 +68,7 @@ export async function GET(request: Request) {
         source: "d1",
         provider: "d1",
         scope: worldwide ? "world" : "viewport",
-        attribution: "MarineTraffic / AISstream (via Cloudflare D1 cron warm)",
+        attribution: "MarineTraffic / Open Waters AIS (via Cloudflare D1 cron warm)",
       },
       { headers: AIS_CDN },
     );
@@ -94,7 +94,7 @@ export async function GET(request: Request) {
         source: "ingest-worker",
         provider: "d1",
         scope: worldwide ? "world" : "viewport",
-        attribution: "MarineTraffic / AISstream (via ingest worker)",
+        attribution: "MarineTraffic / Open Waters AIS (via ingest worker)",
       },
       { headers: AIS_CDN },
     );

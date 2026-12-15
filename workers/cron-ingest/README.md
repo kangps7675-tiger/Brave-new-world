@@ -24,6 +24,11 @@ npx wrangler secret put NASA_FIRMS_API_KEY -c wrangler.ingest.toml
 # 3) (선택) 수동 트리거 보호
 npx wrangler secret put INGEST_CRON_SECRET -c wrangler.ingest.toml
 
+# 3-1) AIS 원천 — aisstream.io 가 2026-12-31 UTC 에 종료되어 Open Waters AIS 로 옮겼다.
+# 토큰이 없으면 익명(100 제곱도)으로 돌지만 Worker 송신 IP 가 공유라 429 가 잦다.
+npx wrangler secret put OPENWATERS_AIS_API_KEY -c wrangler.ingest.toml
+# 무료 개인 토큰은 비상업용이다. 상업 이용은 Region($99/월)·World($199/월) — docs/ais-openwaters.md
+
 # 4) Next 앱 워밍 URL (앱 배포 URL 기준)
 npx wrangler secret put NEWS_WARM_URL -c wrangler.ingest.toml
 # 예: https://your-app.example/api/news-stream/warm

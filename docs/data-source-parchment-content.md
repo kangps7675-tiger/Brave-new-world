@@ -19,7 +19,7 @@
 항공기가 스스로 방송하는 위치 신호(Automatic Dependent Surveillance–Broadcast)를 지상 수신기 네트워크가 모아 재배포합니다. 이 지도는 adsb.lol(오픈 라이선스 ODbL)을 1순위로, 상업 키가 있으면 ADSBexchange를 씁니다. 군용기인지 여부는 Bellingcat의 오픈소스 프로젝트 Turnstone이 정리한 ICAO 기체 코드 목록으로 보강합니다. 2026-08-01에 라이선스를 다시 검토해 adsb.fi·airplanes.live(둘 다 "개인적, 비상업적 용도만" 조항이 있음)를 완전히 제거했고, 그 결과 이 레이어는 상업적으로도 쓸 수 있는 상태입니다.
 
 **MarineTraffic (상선 AIS)**
-선박이 국제법상 의무적으로 송출하는 자동식별장치(AIS) 신호를 MarineTraffic이 상업 API로 재판매하고, 장애 시 aisstream.io로 대체합니다. 상업 라이선스가 필요한 유료 소스라서, 이 레이어를 유료 화면에 노출하려면 MarineTraffic과 별도 계약이 필요합니다.
+선박이 국제법상 의무적으로 송출하는 자동식별장치(AIS) 신호를 MarineTraffic이 상업 API로 재판매하고, 키가 없거나 실패하면 Open Waters AIS(openwaters.io)의 해역 스냅숏으로 채웁니다. aisstream.io는 2026년 12월 31일(UTC)에 서비스를 닫습니다. 상업 라이선스가 필요한 유료 소스라서, 이 레이어를 유료 화면에 노출하려면 MarineTraffic과 별도 계약이 필요하고, Open Waters AIS도 무료 등급은 비상업 전용이라 상업 이용에는 유료 플랜이 필요합니다.
 
 **AIS_Tracker — 위장·다크플리트 선박**
 AIS 신호를 끄거나 조작해 정체를 숨기는 선박(제재 회피 유조선, 민간 위장 군용 지원선 등)을 추적하는 오픈소스 OSINT 프로젝트(MIT 라이선스)의 시드 목록입니다. 실시간이 아니라 알려진 위치·명칭·MMSI를 실시간 AIS와 대조하는 방식이라, "지금 여기 있다"보다 "알려진 이 배가 최근에 어디서 잡혔다"에 가깝습니다.
