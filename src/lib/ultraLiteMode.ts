@@ -34,8 +34,6 @@ export const DEFAULT_PERF_PREFS: PerfPrefs = {
 export const ULTRA_LITE_FORCE_OFF: Array<keyof LayerPrefs> = [
   // 구름 타일은 해상도가 큰 래스터라 내장 GPU에서 그래픽 메모리를 많이 쓴다
   "showClouds",
-  // 밤 음영도 지도 전체를 덮는 래스터 타일이라 같은 부담이다. 가벼운 모드에서는 음영·야경 모두 끈다
-  "showNightSide",
   "showRailGlow",
   "showDiplomaticTension",
   "showConflictZones",

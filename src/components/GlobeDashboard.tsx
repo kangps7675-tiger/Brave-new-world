@@ -194,7 +194,7 @@ import {
   type StrikeFlame,
 } from "@/lib/strikeFlames";
 import { strikeFacilityLabel } from "@/lib/strikeFacility";
-import { strikeFlameVerdict } from "@/lib/strikeFlameVerdict";
+import { hasUkmtoAttackNear, strikeFlameVerdict } from "@/lib/strikeFlameVerdict";
 import { parseTime } from "@/lib/provenance";
 import { ngaSecurityStackItems } from "@/lib/incidentStack/ngaSecurity";
 import { parseNavareaApiPayload } from "@/lib/navareaHatch";
@@ -1792,8 +1792,6 @@ export function GlobeDashboard({
     showDisguisedVessels,
     showShippingLanes,
     showLsibBoundary,
-    /** 밤 경계·야경 — 기본 ON인 배경 조명 */
-    showNightSide,
     showSubmarineCables,
     showSubmarineTunnels,
     showOilPipelines,
@@ -2169,7 +2167,6 @@ export function GlobeDashboard({
   const setShowShippingLanes = (v: boolean) => togglePref("showShippingLanes", v);
   const setShowLsibBoundary = (v: boolean) => togglePref("showLsibBoundary", v);
   /** 밤 경계·야경 — 배경 조명 레이어, 다른 토글을 건드리지 않는다 */
-  const setShowNightSide = (v: boolean) => togglePref("showNightSide", v);
   const setShowSubmarineCables = (v: boolean) => togglePref("showSubmarineCables", v);
   const setShowSubmarineTunnels = (v: boolean) => togglePref("showSubmarineTunnels", v);
   const setShowOilPipelines = (v: boolean) => togglePref("showOilPipelines", v);
@@ -2646,10 +2643,12 @@ export function GlobeDashboard({
           detail: f.body,
           url: f.url,
           sourceLabel: f.source,
+          flameVerdict: f.verdict,
+          flameUkmtoBacked: f.origin === "ukmto" || hasUkmtoAttackNear(f, ukmtoIncidents),
           times: { publishedAt: at, firstSeenAt: parseTime(ev?.seenAt) },
         } satisfies StackItem;
       }),
-    [liveuaEvents, liveuaStrikesMapData],
+    [liveuaEvents, liveuaStrikesMapData, ukmtoIncidents],
   );
 
   /** 지정학 지도의 전선 속보 서랍 → 큰 양피지 (신속속보처럼 하나씩 크게) */
@@ -5204,8 +5203,6 @@ export function GlobeDashboard({
     neptunThreats,
     neptunArchivedThreats,
     visibleNeptunArchived,
-    showNightSide,
-    setShowNightSide,
   });
 
   /**
@@ -6605,7 +6602,6 @@ export function GlobeDashboard({
     setHoveredPath,
     handleGlobeClick,
     selectedAxisPathId: selectedAxisLink?.pathId ?? null,
-    showNightSide,
   });
 
   /**

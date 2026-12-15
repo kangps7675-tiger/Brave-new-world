@@ -219,8 +219,6 @@ export interface UseGlobeMapGlobePropsParams {
   /** 실시간 구름(위성 적외) 체크박스 — 기본 OFF */
   showClouds: boolean;
   showCelestial: boolean;
-  /** 밤 경계·야경 체크박스 — 기본 ON, 초경량 모드에서는 음영만 */
-  showNightSide: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -321,7 +319,6 @@ export function buildGlobeMapProps(
     showCityLabels,
     showClouds,
     showCelestial,
-    showNightSide,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -382,7 +379,8 @@ export function buildGlobeMapProps(
     showCityLabels: historyOn ? false : showCityLabels,
     showClouds,
     showCelestial,
-    showNightSide: historyOn ? false : showNightSide,
+    // 레이어 패널에서 끄지 못한다. 역사 모드와 초경량 모드(그래픽 메모리 부담)에서 꺼진다.
+    showNightSide: !historyOn && !ultraLite,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: historyOn ? false : showIslandChains,
     missileRangeFc: historyOn ? null : missileRangeFc,

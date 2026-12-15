@@ -1,3 +1,4 @@
+import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import { peelUrlsFromText } from "@/lib/liveuamap/peelTitleUrls";
 import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { CaseFile, Verdict } from "@/lib/caseFile/types";
@@ -50,6 +51,10 @@ export type StackItem = {
   times?: ProvenanceTimes;
   /** 출처 표기를 그대로 쓰고 싶을 때 (예: "NewFeeds · Reuters") */
   sourceLabel?: string;
+  /** 공습 불꽃의 확인 상태(확인·유력·단독·자료 없음). 속보 데스크와 같은 판정 */
+  flameVerdict?: FlashVerdict;
+  /** 같은 곳·같은 시간의 UKMTO 공격 경보가 판정을 받쳐 준 경우 */
+  flameUkmtoBacked?: boolean;
   /** 원문 링크 */
   url?: string;
 };
