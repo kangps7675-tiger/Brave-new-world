@@ -4,102 +4,23 @@ import { isHistoryKeepPoint } from "../../../src/lib/datalasticAis";
 import { thinWorldwide } from "../../../src/lib/adsbWorld";
 import type { AisVesselRow, IngestEnv } from "./env";
 import { getAisstreamKey, getMarineTrafficKey } from "./db";
+import { AISSTREAM_BBOXES, type AisBbox } from "./aisAreas";
+import { preferVesselRow, rowFromParts } from "./aisRows";
+import { fetchOpenWatersVessels } from "./openwatersAis";
+
+export { AISSTREAM_BBOXES };
 
 const MT_BASE = "https://services.marinetraffic.com/api";
-const AISSTREAM_URL = "wss://stream.aisstream.io/v0/stream";
-
-/**
- * AISstream 구독 bbox — 연안·주요 항로 전 지구 허브 + 초크포인트.
- * 밀집 해역이 캡을 잠식하지 않도록 fetch 후 `thinWorldwide`로 균등 샘플한다.
- * bbox를 배치로 나눠 순차 WS(배치당 ~12s) — 한 방에 전부 구독하면 신호가 한쪽에 몰린다.
- *
- * 형식: [[latMin, lonMin], [latMax, lonMax]] (aisstream.io)
- */
-export const AISSTREAM_BBOXES: Array<[[number, number], [number, number]]> = [
-  // —— 전 지구 연안·항로 허브 (~ADSB_WORLD_HUBS 해역판) ——
-  [[30, -85], [42, -65]], // US East / Atlantic approaches
-  [[30, -130], [42, -112]], // US West
-  [[55, -170], [68, -140]], // Alaska / North Pacific
-  [[15, -165], [28, -150]], // Hawaii approaches
-  [[15, -110], [30, -85]], // Mexico / Gulf
-  [[-25, -60], [-2, -30]], // Brazil / South Atlantic
-  [[-25, -85], [-5, -65]], // Andes Pacific
-  [[-45, -75], [-28, -50]], // South Cone
-  [[42, -10], [58, 15]], // NW Europe / Channel
-  [[48, 25], [62, 50]], // Baltic–Barents approaches
-  [[68, 10], [75, 50]], // 북극: 노르웨이 북부·바렌츠해·무르만스크 (북동항로 서쪽 입구)
-  [[76, 8], [81, 32]], // 북극: 스발바르
-  [[60, 168], [68, 180]], // 북극: 베링해 서쪽·추코트카 (북동항로 동쪽 출구)
-  [[-5, -20], [18, 15]], // West Africa / Gulf of Guinea
-  [[-12, 25], [12, 50]], // East Africa / Indian Ocean west
-  [[-38, 10], [-18, 40]], // South Africa / Cape
-  [[12, 32], [32, 52]], // 중동·홍해
-  [[8, 65], [28, 90]], // India / Arabian Sea east
-  [[-5, 95], [12, 120]], // SE Asia / Malacca belt
-  [[20, 115], [42, 145]], // East Asia / NW Pacific
-  [[-40, 110], [-10, 155]], // Australia
-  [[-50, 160], [-32, 180]], // New Zealand
-  [[-40, -180], [-20, -160]], // South Pacific (dateline west)
-  // —— 초크포인트 전용 (신호 집중) ——
-  [[44, 22], [56, 42]], // 동유럽·흑해
-  [[22, 118], [26, 121.5]], // 대만해협
-  [[6, 110], [12, 117]], // 남중국해 — 스프래틀리
-  [[19, 120], [22, 123]], // 바시해협
-  [[54.5, 9.5], [56.5, 13.5]], // 덴마크해협
-  [[59, 22], [60.5, 30.5]], // 핀란드만
-  [[41, 27], [47, 42]], // 흑해
-  [[64.3, -169], [66.5, -165]], // 베링 해협
-  [[66, -180], [72, -155]], // 추크치해
-  [[36.5, 47], [47, 55]], // 카스피해
-  // —— 중동 ——
-  [[23, 47], [31, 57]], // 페르시아만
-  [[22, 56], [27, 62]], // 호르무즈·오만만
-  [[8, 44], [16, 60]], // 아덴만·소코트라
-  [[30, 28], [37, 37]], // 동지중해·레반트
-  // —— 남아시아 ——
-  [[18, 60], [25, 72]], // 파키스탄·구자라트 연안
-  [[5, 80], [22, 95]], // 벵골만
-  [[-5, 70], [8, 90]], // 스리랑카·인도양 북부
-  // —— 동아시아·동북아 ——
-  [[32, 119], [41, 127]], // 황해·발해·한반도 서해
-  [[33, 127], [46, 142]], // 동해(일본해)·대한해협
-  [[24, 120], [33, 132]], // 동중국해·난세이 제도
-  [[5, 118], [19, 128]], // 필리핀 해역
-  // —— 북아시아(러시아 극동) ——
-  [[42, 130], [55, 142]], // 연해주·타타르 해협
-  [[45, 135], [60, 165]], // 오호츠크해
-  [[44, 155], [60, 170]], // 캄차카·쿠릴
-  [[55, 160], [66, 180]], // 서부 베링해
-  // —— 북극해 ——
-  [[62, 0], [75, 45]], // 노르웨이해·바렌츠해
-  [[68, 45], [78, 90]], // 카라해·북동항로 서부
-  [[70, 90], [78, 180]], // 랍테프해·동시베리아해
-  [[68, -156], [76, -100]], // 보퍼트해·캐나다 북극
-  [[60, -45], [72, -10]], // 그린란드·아이슬란드
-  [[60, -80], [78, -45]], // 배핀만·데이비스 해협
-  // —— 먼바다(대양 유역) ——
-  [[35, -55], [55, -15]], // 북대서양
-  [[-5, -45], [25, -20]], // 중부 대서양
-  [[-40, -30], [-15, 10]], // 남대서양
-  [[28, 150], [48, 180]], // 북서태평양 원양
-  [[28, -180], [48, -130]], // 북동태평양 원양
-  [[5, -175], [25, -120]], // 중부 태평양
-  [[-10, -120], [15, -85]], // 동태평양
-  [[-5, 130], [20, 175]], // 서태평양 적도
-  [[-30, 50], [0, 95]], // 중부 인도양
-  [[-45, 30], [-30, 110]], // 남인도양
-  [[-40, -160], [-10, -120]], // 남태평양 동부
-  [[15, -35], [35, -10]], // 아조레스·마데이라·카나리아 (북대서양 중부)
-  [[-30, 95], [-5, 130]], // 동인도양 (인도네시아·호주 서쪽)
-];
+/** aisstream.io 는 2026-12-31 UTC 에 종료 — 레거시 폴백 전용(AIS_PROVIDER=aisstream/auto) */
+const LEGACY_AISSTREAM_URL = "wss://stream.aisstream.io/v0/stream";
 
 const AISSTREAM_BATCH_DURATION_MS = 12_000;
 const AISSTREAM_BBOX_BATCH_SIZE = 12;
 
-const MILITARY_NAME =
-  /\b(USS|HMS|HMAS|HMCS|HNLMS|HDMS|HSWMS|FS\s|FGS|ITS\s|ORP\s|ROKS|INS\s|JS\s|KRI\s|BRP\s|BNS\s|PLAN|PLANS|WARSHIP|NAVAL|DESTROYER|FRIGATE|CORVETTE|SUBMARINE|CARRIER|CVN)\b/i;
-
-type AisBbox = [[number, number], [number, number]];
+function parseNumber(value: unknown): number | null {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
 
 type AisRawMessage = {
   MessageType?: string;
@@ -139,105 +60,10 @@ type AisRawMessage = {
   };
 };
 
-function parseNumber(value: unknown): number | null {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function classifyCategory(shipType: number | null, shipName: string | null): string {
-  if (shipType === 35 || shipType === 55) return "military";
-  if (shipName && MILITARY_NAME.test(shipName)) return "military";
-  const g = shipType != null && Number.isFinite(shipType) ? Math.floor(shipType / 10) : null;
-  if (g === 2 || g === 4 || g === 6 || g === 7 || g === 8) return "commercial";
-  // type 미수신이어도 실선명이 있으면 민간 후보로 둔다(군함명 휴리스틱은 위에서 이미 처리).
-  if (g === null && shipName && shipName.replace(/\s+/g, "").length >= 3) return "commercial";
-  return "other";
-}
-
 function chunkBboxes(boxes: AisBbox[], size: number): AisBbox[][] {
   const out: AisBbox[][] = [];
   for (let i = 0; i < boxes.length; i += size) out.push(boxes.slice(i, i + size));
   return out;
-}
-
-function preferVesselRow(prev: AisVesselRow | undefined, next: AisVesselRow): AisVesselRow {
-  if (!prev) return next;
-  if (next.category === "military" && prev.category !== "military") return next;
-  if (prev.category === "military" && next.category !== "military") return prev;
-  // static type·이름이 더 채워진 쪽 우선
-  const prevScore =
-    (prev.ship_type != null ? 2 : 0) + (prev.ship_name ? 1 : 0) + (prev.category !== "other" ? 1 : 0);
-  const nextScore =
-    (next.ship_type != null ? 2 : 0) + (next.ship_name ? 1 : 0) + (next.category !== "other" ? 1 : 0);
-  if (nextScore > prevScore) return next;
-  // 위치는 최신 next 유지, 메타는 더 나은 쪽
-  return {
-    ...next,
-    ship_name: next.ship_name || prev.ship_name,
-    ship_type: next.ship_type ?? prev.ship_type,
-    ship_type_label: next.ship_type_label ?? prev.ship_type_label,
-    category:
-      next.category !== "other" || prev.category === "other" ? next.category : prev.category,
-    draught: next.draught ?? prev.draught,
-    destination: next.destination || prev.destination,
-    length_m: next.length_m ?? prev.length_m,
-    beam_m: next.beam_m ?? prev.beam_m,
-  };
-}
-
-function shipTypeLabel(shipType: number | null): string | null {
-  if (shipType == null || !Number.isFinite(shipType)) return null;
-  const labels: Record<number, string> = {
-    35: "Military",
-    55: "Law enforcement",
-    60: "Passenger",
-    70: "Cargo",
-    80: "Tanker",
-  };
-  if (labels[shipType]) return labels[shipType];
-  const g = Math.floor(shipType / 10);
-  if (g === 6) return "Passenger";
-  if (g === 7) return "Cargo";
-  if (g === 8) return "Tanker";
-  return null;
-}
-
-function rowFromParts(
-  mmsi: string,
-  lat: number,
-  lng: number,
-  shipName: string | null,
-  shipType: number | null,
-  sog: number | null,
-  cog: number | null,
-  heading: number | null,
-  timestamp: string | null,
-  provider: string,
-  draught: number | null = null,
-  destination: string | null = null,
-  lengthM: number | null = null,
-  beamM: number | null = null,
-): AisVesselRow {
-  const category = classifyCategory(shipType, shipName);
-  return {
-    id: mmsi,
-    mmsi,
-    ship_name: shipName,
-    lat,
-    lng,
-    sog,
-    cog,
-    true_heading: heading,
-    ship_type: shipType,
-    ship_type_label: shipTypeLabel(shipType),
-    category,
-    provider,
-    timestamp,
-    draught,
-    destination,
-    length_m: lengthM,
-    beam_m: beamM,
-  };
 }
 
 async function fetchMarineTraffic(
@@ -344,7 +170,7 @@ async function fetchAisstreamBoxes(
   >();
 
   return new Promise((resolve) => {
-    const ws = new WebSocket(AISSTREAM_URL);
+    const ws = new WebSocket(LEGACY_AISSTREAM_URL);
     let settled = false;
 
     const finish = (err?: string) => {
@@ -549,6 +375,7 @@ export async function fetchAisVessels(
 ): Promise<{ vessels: AisVesselRow[]; historyVessels: AisVesselRow[]; errors: string[] }> {
   const mtKey = getMarineTrafficKey(env);
   const aisstreamKey = getAisstreamKey(env);
+  const provider = (env.AIS_PROVIDER || "auto").trim().toLowerCase();
   const errors: string[] = [];
   const byMmsi = new Map<string, AisVesselRow>();
 
@@ -561,22 +388,50 @@ export async function fetchAisVessels(
     }
   }
 
-  // 지정학용 군함 포함 — aisstream (MT만 쓰면 민간만 D1에 쌓여 지정학에 일반 AIS가 섞이거나 군용이 비는 문제)
-  if (aisstreamKey) {
-    const stream = await fetchAisstream(aisstreamKey, max);
-    errors.push(...stream.errors);
-    // 정적 메시지에서 모은 IMO → vessel_identity (피격 확인용). 실패해도 위치 수집은 계속.
+  // 지정학용 군함 포함 — 원천은 Open Waters AIS(기본), aisstream 은 종료 전 레거시 폴백.
+  // (MT만 쓰면 민간만 D1에 쌓여 지정학에 일반 AIS가 섞이거나 군용이 비는 문제)
+  const mergeStream = (vessels: AisVesselRow[]) => {
+    for (const vessel of vessels) {
+      byMmsi.set(vessel.mmsi, preferVesselRow(byMmsi.get(vessel.mmsi), vessel));
+    }
+  };
+  const flushIdentities = async () => {
+    // 정적 메시지·스냅숏에서 모은 IMO → vessel_identity (피격 확인용). 실패해도 위치 수집은 계속.
     try {
       await flushVesselIdentities(env.DB);
     } catch (error) {
-      errors.push(`vessel_identity: ${error instanceof Error ? error.message : "flush failed"} (migration 0033?)`);
+      errors.push(
+        `vessel_identity: ${error instanceof Error ? error.message : "flush failed"} (migration 0033?)`,
+      );
     }
-    for (const vessel of stream.vessels) {
-      byMmsi.set(vessel.mmsi, preferVesselRow(byMmsi.get(vessel.mmsi), vessel));
+  };
+
+  if (provider === "aisstream") {
+    if (aisstreamKey) {
+      const stream = await fetchAisstream(aisstreamKey, max);
+      errors.push("AIS_PROVIDER=aisstream — 종료 예정 원천(2026-12-31 UTC)으로 돈다", ...stream.errors);
+      await flushIdentities();
+      mergeStream(stream.vessels);
+    } else {
+      errors.push("AIS_PROVIDER=aisstream 인데 AISSTREAM_API_KEY 가 없다 — AIS skipped");
+    }
+  } else {
+    const openWaters = await fetchOpenWatersVessels(env, max);
+    errors.push(...openWaters.errors);
+    await flushIdentities();
+    mergeStream(openWaters.vessels);
+
+    // auto: Open Waters 가 한 척도 못 주면(토큰·한도·장애) 종료 전인 aisstream 으로 한 번 더.
+    if (openWaters.vessels.length === 0 && provider === "auto" && aisstreamKey) {
+      errors.push("openwaters: 0척 — aisstream 레거시로 한 번 더 시도한다(2026-12-31 까지)");
+      const stream = await fetchAisstream(aisstreamKey, max);
+      errors.push(...stream.errors);
+      await flushIdentities();
+      mergeStream(stream.vessels);
     }
   }
 
-  // AISstream 지상 수신이 없는 해역(홍해 등)만 Datalastic 으로 보강 — 키·예산 가드는 datalastic.ts
+  // AIS 지상 수신이 없는 해역(홍해 등)만 Datalastic 으로 보강 — 키·예산 가드는 datalastic.ts
   try {
     const dl = await fetchDatalasticZones(env);
     errors.push(...dl.errors);
@@ -588,12 +443,10 @@ export async function fetchAisVessels(
     errors.push(`datalastic: ${error instanceof Error ? error.message : "failed"}`);
   }
 
-  if (!mtKey && !aisstreamKey) {
-    errors.push("MARINETRAFFIC_API_KEY and AISSTREAM_API_KEY missing — AIS skipped");
-  } else if (!mtKey) {
-    errors.push("MARINETRAFFIC_API_KEY missing — using aisstream only");
-  } else if (!aisstreamKey) {
-    errors.push("AISSTREAM_API_KEY missing — commercial MT only (no military AIS warm)");
+  if (byMmsi.size === 0 && !mtKey && !aisstreamKey) {
+    errors.push("MARINETRAFFIC_API_KEY·AISSTREAM_API_KEY·Open Waters 모두 비어 있다 — AIS skipped");
+  } else if (!mtKey && byMmsi.size > 0) {
+    errors.push("MARINETRAFFIC_API_KEY missing — Open Waters/aisstream 단독 수집");
   }
 
   const merged = Array.from(byMmsi.values());

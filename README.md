@@ -118,7 +118,7 @@ Resend로 보냅니다. 확인 링크를 눌러야 발송이 시작되고, 두 �
 | 속보·뉴스 | GDELT · RSS · Liveuamap · 텔레그램 현지 채널 | `LIVEUAMAP_API_KEY` |
 | 피습·나포 경보 | UKMTO (비공식 엔드포인트) | — |
 | 항행 경보 | NAVAREA (NGA/JHOD) | — |
-| 선박 위치 | AISstream · Datalastic · MarineTraffic | `AISSTREAM_API_KEY` · `DATALASTIC_API_KEY` · `MARINETRAFFIC_API_KEY` |
+| 선박 위치 | MarineTraffic · Open Waters AIS · Datalastic | `MARINETRAFFIC_API_KEY` · `OPENWATERS_AIS_API_KEY` · `DATALASTIC_API_KEY` |
 | 선박 제원·이력 | Datalastic `vessel_info` / `vessel_history` | `DATALASTIC_API_KEY` |
 | 선박 사진 | Wikimedia Commons | — |
 | 항공기 | ADS-B Exchange(RapidAPI), 실패 시 adsb.lol · OpenSky | `ADSBEXCHANGE_API_KEY` · `OPENSKY_CLIENT_ID` |

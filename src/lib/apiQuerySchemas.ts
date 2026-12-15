@@ -51,7 +51,7 @@ export const aisQuerySchema = z
     seconds: z.coerce.number().int().min(1).max(20).optional().default(8),
     debug: liveFlagSchema,
     class: z.string().max(32).optional(),
-    provider: z.enum(["aisstream", "marinetraffic", "auto"]).optional(),
+    provider: z.enum(["openwaters", "aisstream", "marinetraffic", "auto"]).optional(),
     live: liveFlagSchema,
     bbox: z.string().optional(),
     lat: z.coerce.number().min(-90).max(90).optional(),
