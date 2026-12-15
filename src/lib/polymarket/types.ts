@@ -218,6 +218,15 @@ export type PhysicalAxis = {
   trend: "rising" | "easing" | "flat" | "none";
 };
 
+export type PressAxisItem = {
+  title: string;
+  titleKo: string | null;
+  source: string;
+  url: string;
+  /** ISO 8601 */
+  at: string;
+};
+
 export type PressAxis = {
   status: AxisStatus;
   /** 매칭 기준 (없으면 strict로 본다) */
@@ -227,7 +236,13 @@ export type PressAxis = {
   diplomacy: number;
   escalation: number;
   lead: "diplomacy" | "escalation" | "both" | "none";
+  /** 목록·보고서의 짧은 칸이 쓰는 두 건 */
   samples: Array<{ title: string; titleKo: string | null; source: string; url: string; at: string }>;
+  /**
+   * 실제로 걸린 보도 — 보고서 창이 제목을 그대로 읽고 원문으로 나갈 수 있게 여러 건을 싣는다.
+   * `samples`의 두 건을 넘어선 목록이라, 예전에 캐시된 응답에는 없을 수 있다(없으면 samples를 쓴다).
+   */
+  items?: PressAxisItem[];
 };
 
 export type PolymarketEvidencePayload = {

@@ -170,18 +170,26 @@ export function PolymarketEvidenceSection({
           {press.match === "fallback" ? (
             <p className="text-[#A9631B]">{en ? "Subject-only match — same theater and subject, not the exact action wording." : "같은 무대·주체까지 넓혀 센 기사입니다. 질문의 행위어와는 겹치지 않습니다."}</p>
           ) : null}
-          {press.samples.map((item) => (
+          {(press.items ?? press.samples).slice(0, 3).map((item) => (
             <a
               key={item.url}
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="block truncate text-[#3A362E] underline-offset-2 hover:text-[#141310] hover:underline"
+              className="block text-[#3A362E] underline-offset-2 hover:text-[#141310] hover:underline"
               title={`${item.source} · ${item.title}`}
             >
-              {timeLabel(item.at)} · {item.source}
+              <span className="block truncate">{en ? item.title : item.titleKo?.trim() || item.title}</span>
+              <span className="text-[#665E50]">
+                {timeLabel(item.at)} · {item.source}
+              </span>
             </a>
           ))}
+          {press.total === 0 ? (
+            <p className="text-[#665E50]" data-polymarket-press-empty>
+              {en ? "No linked breaking news" : "연관 속보 없음"}
+            </p>
+          ) : null}
         </AxisShell>
       </div>
 

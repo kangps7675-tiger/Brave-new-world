@@ -33,6 +33,8 @@ import type {
 const DOC_WINDOW_DAYS = 14;
 const PHYSICAL_WINDOW_DAYS = 7;
 const PRESS_WINDOW_HOURS = 48;
+/** 보고서 창에 그대로 싣는 보도 건수 — 건수만 적고 접어 두지 않는다 */
+export const PRESS_LIST_LIMIT = 6;
 const TREND_FLAT_PCT = 15;
 const MOVE_FLOOR = 0.02;
 
@@ -359,6 +361,18 @@ export function buildPressAxis(market: MarketLike, ctx: EvidenceContext, now: nu
       at: row.item.at,
     }));
 
+  // 보고서 창은 건수가 아니라 기사를 읽는다 — 같은 정렬에서 앞의 여섯 건을 그대로 싣는다
+  const items = [...rows]
+    .sort((a, b) => Date.parse(b.item.at) - Date.parse(a.item.at))
+    .slice(0, PRESS_LIST_LIMIT)
+    .map((row) => ({
+      title: row.item.title,
+      titleKo: row.item.titleKo,
+      source: row.item.source,
+      url: row.item.url,
+      at: row.item.at,
+    }));
+
   return {
     status:
       ctx.newsFailed && ctx.news.length === 0
@@ -379,6 +393,7 @@ export function buildPressAxis(market: MarketLike, ctx: EvidenceContext, now: nu
     escalation,
     lead,
     samples,
+    items,
   };
 }
 

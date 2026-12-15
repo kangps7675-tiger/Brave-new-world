@@ -44,6 +44,9 @@ import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
 import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
+import { PolymarketNewsBadge, PolymarketNewsLinkRow } from "@/components/globe/polymarket/PolymarketLinkedNews";
+import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
+import { pinMarketLinked } from "@/lib/liveDesk/pinMarketLinked";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -62,8 +65,19 @@ export function deskCategory(item: StackItem, isShip: boolean): DeskCategory {
 
 export const DESK_CATEGORY_ORDER: readonly DeskCategory[] = ["strike", "flash", "ship", "charge", "exercise", "closure", "posture", "front"];
 
+/**
+ * 맨 위 한 묶음 — 지금 올라와 있는 예측 시장과 붙은 속보.
+ * 분류(`DeskCategory`)와 나란히 두되, 카드 안의 분류 표기는 그대로 둔다
+ * (붙은 속보가 속보인지 타격인지는 카드가 계속 말한다).
+ */
+export const PINNED_MARKET_GROUP = "market-linked" as const;
+export type DeskGroupId = DeskCategory | typeof PINNED_MARKET_GROUP;
+/** 위로 올릴 최대 건수 — 더 많으면 나머지는 제 분류 자리에 그대로 둔다 */
+export const PINNED_MARKET_LIMIT = 6;
+
 /** 분류 이름과 색 — 수신함에서는 이름표가 아니라 작은 색 점과 글자만 쓴다 */
-const CAT_LABEL: Record<DeskCategory, { ko: string; en: string; ink: string }> = {
+const CAT_LABEL: Record<DeskGroupId, { ko: string; en: string; ink: string }> = {
+  [PINNED_MARKET_GROUP]: { ko: "예측시장 연동", en: "Market-linked", ink: "#A9631B" },
   flash: { ko: "속보", en: "Flash", ink: "#B8443A" },
   ship: { ko: "선박", en: "Ship", ink: "#A9631B" },
   strike: { ko: "타격", en: "Strike", ink: "#8E2A20" },
@@ -161,6 +175,10 @@ type Props = {
   onFlyToCoords?: (lat: number, lng: number) => void;
   /** stackAboveDock일 때 창이 앉는 자리 — inboxStackBox()가 만든 값 */
   stackBox?: InboxStackBox;
+  /** 속보 id → 지금 목록에 올라온 예측 마켓. 붙은 속보는 맨 위로 올리고 딱지를 단다 */
+  marketLinks?: ReadonlyMap<string, NewsMarketLink>;
+  /** 딱지 아래 줄에서 그 마켓의 보고서를 연다 */
+  onOpenMarket?: (marketId: string) => void;
 };
 
 /**
@@ -198,6 +216,8 @@ export function LiveFlashDesk({
   stackAboveDock = false,
   stackBox,
   onFlyToCoords,
+  marketLinks,
+  onOpenMarket,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -210,12 +230,22 @@ export function LiveFlashDesk({
   // 수신함 카드 순서도 이 순서를 따른다.
   const { sorted, groups } = useMemo(() => {
     const byTime = [...items].sort((a, b) => b.at - a.at);
-    const gs = DESK_CATEGORY_ORDER.map((cat) => ({
+    // 예측 시장과 붙은 속보는 맨 위 한 묶음으로 올린다. 같은 카드가 두 번 보이지 않게
+    // 아래 묶음에서는 빼고, 방향키 순서(`sorted`)도 이 순서를 그대로 따른다.
+    const { pinned, rest } = pinMarketLinked(
+      byTime,
+      (id) => marketLinks?.has(id) ?? false,
+      PINNED_MARKET_LIMIT,
+    );
+    const gs: Array<{ cat: DeskGroupId; items: StackItem[] }> = DESK_CATEGORY_ORDER.map((cat) => ({
       cat,
-      items: byTime.filter((i) => deskCategory(i, shipIds.has(i.id)) === cat),
+      items: rest.filter((i) => deskCategory(i, shipIds.has(i.id)) === cat),
     })).filter((g) => g.items.length > 0);
-    return { sorted: gs.flatMap((g) => g.items), groups: gs };
-  }, [items, shipIds]);
+    return {
+      sorted: [...pinned, ...gs.flatMap((g) => g.items)],
+      groups: pinned.length > 0 ? [{ cat: PINNED_MARKET_GROUP as DeskGroupId, items: pinned }, ...gs] : gs,
+    };
+  }, [items, shipIds, marketLinks]);
 
   /**
    * 카드마다 붙는 기관 확인 딱지 — 싱크탱크·의회 청문·정보기관 발표만.
@@ -706,10 +736,16 @@ export function LiveFlashDesk({
                 <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: CAT_LABEL[g.cat].ink }} />
                 <span style={{ color: INK }}>{en ? CAT_LABEL[g.cat].en : CAT_LABEL[g.cat].ko}</span>
                 <span className="tabular-nums">{g.items.length}</span>
+                {g.cat === PINNED_MARKET_GROUP ? (
+                  <span className="min-w-0 truncate normal-case tracking-normal" style={{ color: FAINT }}>
+                    {en ? "· same subject and issue as a live market" : "· 지금 열린 마켓과 같은 주체·사안"}
+                  </span>
+                ) : null}
               </p>
               <div>
                 {g.items.map((it) => {
-                  const c = g.cat;
+                  const c = deskCategory(it, shipIds.has(it.id));
+                  const marketLink = marketLinks?.get(it.id) ?? null;
                   const fresh = now - it.at <= NEW_WINDOW_MS;
                   const delay = arriveDelay.get(it.id);
                   const on = it.id === item?.id;
@@ -843,8 +879,9 @@ export function LiveFlashDesk({
                           </span>
                         ) : null}
                         {/* 교차검증 결론 딱지 — 열기 전에 1~2개만, 근거는 사건 파일 안에 있다 */}
-                        {intel || crossBadges.length > 0 ? (
+                        {intel || crossBadges.length > 0 || marketLink ? (
                           <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-intel-row>
+                            {marketLink ? <PolymarketNewsBadge lang={lang} link={marketLink} /> : null}
                             {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
                             {crossBadges.length > 0 ? (
                               <span className="flex flex-wrap items-baseline gap-1" data-flash-cross-badges>
@@ -904,6 +941,11 @@ export function LiveFlashDesk({
                         </div>
                       ) : null}
                       </div>
+                      {marketLink && onOpenMarket ? (
+                        <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-market-link>
+                          <PolymarketNewsLinkRow lang={lang} link={marketLink} onOpen={onOpenMarket} />
+                        </div>
+                      ) : null}
                       {leaderHits.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
                           <span className="font-mono text-micro leading-none" style={{ color: FAINT }}>

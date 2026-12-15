@@ -375,6 +375,11 @@ export type MarketKeywords = {
   subjectIds: string[];
   /** 질문에 실제로 나온 주체 — 태그로 딸려온 나라는 뺙ည다 */
   questionSubjectIds: string[];
+  /**
+   * 질문이 실제로 다루는 주체 하나 — 사전 순서에서 처음 걸린 좌표 있는 주체다.
+   * 태그로 딸려온 나라(`united-states`)를 주체로 치지 않고 «이 마켓의 나라»를 고를 때 쓴다.
+   */
+  primarySubjectId: string | null;
   actionIds: string[];
   topic: PolymarketTopic;
   theater: NewsTheater | null;
@@ -419,6 +424,7 @@ export function resolveMarketKeywords(parts: Array<string | null | undefined>): 
     ids: [...subjectIds, ...actionIds],
     subjectIds,
     questionSubjectIds,
+    primarySubjectId: primary?.id ?? null,
     actionIds,
     topic: classifyTopic(parts),
     theater: primary?.theater ?? null,
