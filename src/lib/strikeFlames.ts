@@ -6,6 +6,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import { resolveStrikePlace } from "@/lib/strikePlaceMatch";
 import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { strikeFacilityFor, type StrikeFacilityTag } from "@/lib/strikeFacility";
+import type { FlashVerdict } from "@/lib/news/flashVerdict";
 
 /**
  * 지구 전역 공습 불꽃 — 드론·미사일·유도폭탄이 실제로 떨어진 곳.
@@ -33,6 +34,8 @@ export type StrikeFlame = {
   facility?: StrikeFacilityTag | null;
   /** 지도 라벨용 — 화면 언어로 고른 "시설 · 종류" (GlobeDashboard 에서 채움) */
   facilityLabel?: string;
+  /** 확인 상태(확인·유력·단독·자료 없음). 속보 데스크와 같은 판정 — GlobeDashboard가 채운다 */
+  verdict?: FlashVerdict;
 };
 
 /** 불꽃으로 남기는 기간 — 세 출처 모두 48시간 안의 사건은 전부 찍는다 */

@@ -99,7 +99,20 @@ const ACTIONS: Array<[RegExp, string]> = [
 
 type Mark = { rare: Set<string>; actors: Set<string>; actions: Set<string> };
 
+/** 같은 글을 수백 번 다시 읽지 않도록 결과를 잠시 둔다(불꽃 600개 × 기사 수백 건을 맞출 때). 순수 함수라 결과는 같다. */
+const markCache = new Map<string, Mark>();
+const MARK_CACHE_MAX = 6000;
+
 function mark(title: string): Mark {
+  const hit = markCache.get(title);
+  if (hit) return hit;
+  const made = computeMark(title);
+  if (markCache.size >= MARK_CACHE_MAX) markCache.clear();
+  markCache.set(title, made);
+  return made;
+}
+
+function computeMark(title: string): Mark {
   const rare = new Set<string>();
   const actors = new Set<string>();
   const actions = new Set<string>();
