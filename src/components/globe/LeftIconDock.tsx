@@ -8,7 +8,8 @@ export type LeftDockItem = {
   id: string;
   label: string;
   hint: string;
-  glyph: string;
+  /** 선 아이콘(`dockIcons.tsx`). 이모지는 쓰지 않는다 */
+  icon?: ReactNode;
   active?: boolean;
   onPress?: () => void;
   href?: string;
@@ -48,10 +49,13 @@ export function LeftIconDock({
       {items.map((item) => {
         const body = (
           <>
-            <span aria-hidden className="text-base leading-none">
-              {item.glyph}
+            {item.active ? (
+              <span aria-hidden className="absolute -left-1 top-2 h-7 w-0.5 rounded-full bg-cv-info" />
+            ) : null}
+            <span aria-hidden className="flex h-[22px] w-[22px] items-center justify-center">
+              {item.icon}
             </span>
-            <span className="mt-0.5 text-center text-micro leading-[1.05] opacity-80">{item.label}</span>
+            <span className="mt-0.5 text-center text-micro leading-[1.05]">{item.label}</span>
             {item.badge && item.badge > 0 ? (
               <span
                 aria-hidden
@@ -65,11 +69,11 @@ export function LeftIconDock({
         );
         const base = `group relative flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition ${
           item.active
-            ? "border-sky-200/55 bg-sky-400/20 text-sky-50"
-            : "border-transparent text-sky-50/80 hover:border-sky-200/30 hover:bg-sky-400/12 hover:text-sky-50"
+            ? "border-cv-line bg-cv-layer2 text-cv-text"
+            : "border-transparent text-cv-text2 hover:border-cv-line/60 hover:bg-cv-layer2/60 hover:text-cv-text"
         }`;
         const tooltip = (
-          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-cv-line bg-cv-layer/95 px-2 py-1 text-micro text-sky-50 shadow-lg group-hover:block group-focus-visible:block">
+          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-cv-line bg-cv-layer/95 px-2 py-1 text-micro text-cv-text shadow-lg group-hover:block group-focus-visible:block">
             {item.hint}
           </span>
         );

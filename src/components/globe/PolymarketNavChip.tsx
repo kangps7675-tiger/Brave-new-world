@@ -12,6 +12,7 @@ import { PM_ALERT, PM_FAINT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/componen
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
+import { MarketIcon } from "@/components/globe/dockIcons";
 
 /**
  * 상단 nav 의 Polymarket 칩 — 늘 보이는 대표 마켓 확률·24시간 변동.
@@ -144,8 +145,8 @@ export function PolymarketNavChip({
                 boxShadow: headline ? "0 0 0 2px rgba(31,107,98,0.18)" : undefined,
               }}
             />
-            <span aria-hidden className="text-base leading-none">
-              📈
+            <span aria-hidden className="flex h-[22px] w-[22px] items-center justify-center">
+              {MarketIcon}
             </span>
             <span className="mt-0.5 text-micro font-semibold leading-[1.05] tabular-nums">
               {headline ? formatProbabilityPercent(headline.probability) : en ? "PM" : "시장"}
