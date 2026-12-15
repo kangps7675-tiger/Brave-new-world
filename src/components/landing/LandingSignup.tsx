@@ -23,7 +23,7 @@ import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot"
 
 const LABEL = "font-mono text-micro uppercase tracking-[0.14em] text-cv-text/40";
 const FIELD =
-  "w-full border border-cv-layer-2 bg-cv-bg px-3 py-2.5 text-cv-text outline-none placeholder:text-cv-text/20 focus:border-cv-ok/60";
+  "w-full border border-cv-hairline bg-cv-void px-3 py-2.5 text-cv-text outline-none placeholder:text-cv-text/20 focus:border-cv-neon/60";
 const MUTED = "text-cv-text/45";
 
 export function LandingSignup() {
@@ -117,7 +117,7 @@ export function LandingSignup() {
     <form
       ref={formRef}
       onSubmit={onSubmit}
-      className="relative flex min-w-0 flex-col gap-[18px] border border-cv-layer-2 bg-[#0B0D0F]/90 p-5 sm:p-6"
+      className="relative flex min-w-0 flex-col gap-[18px] border border-cv-hairline bg-[#0B0D0F]/90 p-5 sm:p-6"
     >
       <div>
         <p className={LABEL}>{pick(lang, "신청", "Subscribe")}</p>
@@ -194,7 +194,7 @@ export function LandingSignup() {
             setConsent(e.target.checked);
             if (phase === "consent") setPhase("idle");
           }}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-cv-ok"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-cv-neon"
         />
         <span>{copy.label}</span>
       </label>
@@ -285,19 +285,19 @@ export function LandingSignup() {
       <button
         type="submit"
         disabled={phase === "sending"}
-        className="group inline-flex w-full items-center justify-center gap-2 bg-cv-ok px-4 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-bg transition-all hover:bg-cv-ok/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-ok)/0.65)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+        className="group inline-flex w-full items-center justify-center gap-2 bg-cv-neon px-4 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
       >
         {phase === "sending" ? pick(lang, "보내는 중…", "Sending…") : pick(lang, "매일 아침 브리핑 받기", "Get the briefing")}
       </button>
       {/* 한 칸에서만 알린다 — 화면 읽기 도구가 바뀐 상태를 한 번에 읽도록 */}
       <p aria-live="polite" className="m-0 text-meta leading-relaxed">
         {phase === "sent" && (
-          <span className="text-cv-ok">
+          <span className="text-cv-neon">
             {pick(lang, "받은편지함에서 확인 링크를 눌러 주세요. 이미 신청하셨다면 메일이 다시 가지 않습니다.", "Open the confirmation link in your inbox. If you already signed up, we will not send it again.")}
           </span>
         )}
         {phase === "sentDeep" && (
-          <span className="text-cv-ok">
+          <span className="text-cv-neon">
             {pick(
               lang,
               "받은편지함의 확인 링크를 누르면 아침 브리핑과 고르신 심층 보고서가 한 통씩 바로 도착하고, 그 뒤로는 정해진 요일 일정으로 이어집니다. 이미 구독 중이셨다면 심층 보고서 확인 메일이 따로 갑니다.",

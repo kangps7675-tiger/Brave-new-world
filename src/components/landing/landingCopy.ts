@@ -35,7 +35,7 @@ export const VERDICT_CHIP: Record<FlashVerdictTone, string> = {
   ok: "border-cv-ok/45 text-cv-ok",
   warn: "border-cv-warn/45 text-cv-warn",
   solo: "border-[#8c7556]/70 text-[#cbb48f]",
-  muted: "border-cv-layer-2 text-cv-text/40",
+  muted: "border-cv-hairline text-cv-text/40",
 };
 
 /** 사건 파일 안 주장 판정 칩 — `@/lib/caseFile/verdict`의 네 값을 그대로 쓴다 */

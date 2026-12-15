@@ -97,10 +97,10 @@ function buildNoise(w: number, h: number): Float32Array {
  * 막이 걷히는 1초 동안에도 같은 자리에 같은 색이 남아야 "눌렀더니 열렸다"로 읽힌다.
  */
 const ENTER_CLASS: Record<EnterPlace, string> = {
-  nav: "inline-flex cursor-pointer items-center gap-1.5 border border-cv-ok/50 bg-cv-ok/10 px-3 py-2 font-mono text-meta uppercase tracking-[0.12em] text-cv-ok no-underline transition-colors hover:bg-cv-ok/20 motion-reduce:transition-none",
-  hero: "group inline-flex cursor-pointer items-center justify-center gap-2 bg-cv-ok px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-bg no-underline transition-all hover:bg-cv-ok/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-ok)/0.65)] motion-reduce:transition-none",
+  nav: "inline-flex cursor-pointer items-center gap-1.5 border border-cv-neon/50 bg-cv-neon/10 px-3 py-2 font-mono text-meta uppercase tracking-[0.12em] text-cv-neon no-underline transition-colors hover:bg-cv-neon/20 motion-reduce:transition-none",
+  hero: "group inline-flex cursor-pointer items-center justify-center gap-2 bg-cv-neon px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void no-underline transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] motion-reduce:transition-none",
   footer:
-    "group inline-flex cursor-pointer items-center justify-center gap-2 bg-cv-ok px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-bg no-underline transition-all hover:bg-cv-ok/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-ok)/0.65)] motion-reduce:transition-none",
+    "group inline-flex cursor-pointer items-center justify-center gap-2 bg-cv-neon px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void no-underline transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] motion-reduce:transition-none",
 };
 
 export function LandingCurtain({

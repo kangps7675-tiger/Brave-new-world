@@ -22,7 +22,7 @@ export function LeadRecordView({ lang }: { lang: "ko" | "en" }) {
   const summary = rows ? summarizeLeadRecords(rows) : null;
 
   return (
-    <main className="min-h-screen bg-cv-bg text-cv-text">
+    <main className="min-h-screen bg-cv-void text-cv-text">
       <div className="mx-auto max-w-[760px] px-5 py-10 sm:px-8">
         <Link
           href={en ? "/landing?lang=en" : "/landing"}
@@ -43,7 +43,7 @@ export function LeadRecordView({ lang }: { lang: "ko" | "en" }) {
         </p>
 
         {rows === null ? null : rows.length === 0 ? (
-          <p className="mt-8 border border-cv-layer-2 p-5 text-body text-cv-text/70">
+          <p className="mt-8 border border-cv-hairline p-5 text-body text-cv-text/70">
             {en
               ? "Nothing yet. A row appears after the first spike alert."
               : "아직 기록이 없습니다. 급변 알림이 처음 울리면 한 줄이 생깁니다."}
@@ -59,7 +59,7 @@ export function LeadRecordView({ lang }: { lang: "ko" | "en" }) {
             ) : null}
             <ol className="mt-4 space-y-3">
               {rows.map((row) => (
-                <li key={row.id} className="border border-cv-layer-2 bg-white/[0.02] p-4">
+                <li key={row.id} className="border border-cv-hairline bg-white/[0.02] p-4">
                   <div className="font-mono text-micro uppercase tracking-[0.12em] text-cv-text/50">
                     {new Date(row.spikeAt).toLocaleString(en ? "en-GB" : "ko-KR")} · {row.deltaPp > 0 ? "+" : ""}
                     {row.deltaPp}%p

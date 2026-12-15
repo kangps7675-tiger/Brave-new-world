@@ -27,7 +27,7 @@ export default function CorrectionsPage({ searchParams }: Props) {
   const lang = pickLang(searchParams);
   const en = lang === "en";
   return (
-    <main className="min-h-screen bg-cv-bg text-cv-text">
+    <main className="min-h-screen bg-cv-void text-cv-text">
       <div className="mx-auto max-w-[760px] px-5 py-10 sm:px-8">
         <Link
           href={en ? "/landing?lang=en" : "/landing"}
@@ -49,7 +49,7 @@ export default function CorrectionsPage({ searchParams }: Props) {
 
         <ol className="mt-8 space-y-6">
           {CORRECTIONS.map((entry) => (
-            <li key={entry.id} id={entry.id} className="border border-cv-layer-2 bg-white/[0.02] p-5">
+            <li key={entry.id} id={entry.id} className="border border-cv-hairline bg-white/[0.02] p-5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro uppercase tracking-[0.12em]">
                 <span className="text-cv-text/50">{entry.foundOn}</span>
                 <span

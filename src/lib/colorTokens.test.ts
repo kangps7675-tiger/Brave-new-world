@@ -11,7 +11,7 @@ const cssNames = [...css.matchAll(/--cv-([a-z0-9-]+):\s*\d+ \d+ \d+;/g)].map((m)
 describe("색 토큰", () => {
   it("globals.css에 Carbon g100 기준 토큰이 채널 값으로 있다", () => {
     expect(cssNames).toEqual(
-      expect.arrayContaining(["bg", "layer", "layer-2", "line", "text", "text-2", "text-3", "paper", "ink"]),
+      expect.arrayContaining(["bg", "layer", "layer-2", "line", "text", "text-2", "text-3", "paper", "ink", "neon", "void", "hairline"]),
     );
     expect(css).toContain("--cv-bg: 22 22 22;");
     expect(css).toContain("--cv-layer: 38 38 38;");
@@ -50,5 +50,11 @@ describe("랜딩 색", () => {
       expect(src, f).not.toMatch(/\b(bg|text|border|divide|ring)-(void|signal|radar)\b/);
       expect(src, f).not.toMatch(/#00ff41|#ffb800|#070809|0,\s?255,\s?65/i);
     }
+  });
+
+  it("판정 표시(landingCopy의 확인·부분 확인)는 cv-neon이 아니라 cv-ok를 쓴다", () => {
+    const src = readFileSync(join(root, "src/components/landing/landingCopy.ts"), "utf8");
+    expect(src).not.toContain("cv-neon");
+    expect(src).toContain("cv-ok");
   });
 });
