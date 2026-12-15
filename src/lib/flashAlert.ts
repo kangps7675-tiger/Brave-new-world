@@ -17,6 +17,9 @@
  * 여기서는 시간만 알려 준다 — 어차피 같은 시간 동안 정지한 테두리를 두르는 데 쓴다.
  */
 
+import { isLandingCurtainActive } from "@/lib/landingCurtainState";
+
+
 export type FlashAlertKind = "surge" | "drop" | "breaking";
 
 /**
@@ -214,9 +217,13 @@ export function shouldFlashEdge(
  *
  * 배너와 테두리는 따로 산다. 폴리마켓이 속보를 이겨도 속보 배너는 제 시간(6초)을 채운다 —
  * 테두리는 "지금 봐야 한다"이고, 배너는 "무엇이 왔는지 읽어라"라서 서로 다른 일이다.
+ *
+ * 랜딩 막이 지구본을 덮고 있는 동안에는 세우지 않는다. 막이 걷힌 뒤에 오래된 배너가 뒤늦게 뜨지 않도록
+ * 나중에 보여 주려고 쌓아 두지도 않는다.
  */
 export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now()): FlashAlert | null {
   if (!input.title?.trim()) return null;
+  if (isLandingCurtainActive()) return null;
   const alert = normalize(input, now);
   let next = state;
 

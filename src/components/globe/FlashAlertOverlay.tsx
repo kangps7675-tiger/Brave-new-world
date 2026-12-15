@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { zc } from "@/lib/uiStack";
@@ -51,6 +52,7 @@ export function FlashAlertOverlay({
   const en = lang === "en";
   const reducedMotion = useReducedMotion();
   const state = useSyncExternalStore(subscribeFlashAlert, getFlashAlertState, getFlashAlertState);
+  const landingCurtainActive = useLandingCurtainActive();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -93,6 +95,8 @@ export function FlashAlertOverlay({
   );
 
   if (!mounted || typeof document === "undefined") return null;
+  // 막이 다시 내려오면(랜딩으로 돌아가면) 이미 서 있던 것도 숨긴다
+  if (landingCurtainActive) return null;
   if (!showEdge && !showBanner) return null;
 
   return createPortal(
