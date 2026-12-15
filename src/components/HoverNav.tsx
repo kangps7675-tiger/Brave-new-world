@@ -216,14 +216,14 @@ export function HoverNav({
       : "hover:bg-cyan-700/10"
     : isEconomy
       ? "hover:bg-emerald-400/10"
-      : "hover:bg-sky-400/10";
+      : "hover:bg-cv-focus/10";
   const accentActive = light
     ? isEconomy
       ? "bg-emerald-700/12 text-emerald-950 shadow-[inset_0_0_0_1px_rgba(4,120,87,0.35)]"
       : "bg-cyan-700/12 text-slate-900 shadow-[inset_0_0_0_1px_rgba(14,116,144,0.35)]"
     : isEconomy
       ? "bg-emerald-400/15 text-emerald-50 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
-      : "bg-sky-400/15 text-sky-50 shadow-[inset_0_0_0_1px_rgba(125,211,252,0.25)]";
+      : "bg-cv-focus/15 text-cv-text shadow-[inset_0_0_0_1px_rgb(var(--cv-focus)/0.35)]";
 
   const menuExpanded = isEconomy && navOpen;
 
@@ -358,7 +358,7 @@ export function HoverNav({
                   ? "text-slate-500"
                   : isEconomy
                     ? "text-emerald-200/50"
-                    : "text-sky-200/50"
+                    : "text-cv-text3"
               }`}
             />
             <input
@@ -383,7 +383,7 @@ export function HoverNav({
                   ? "text-slate-800 placeholder:text-slate-500"
                   : isEconomy
                     ? "text-emerald-50/90 placeholder:text-emerald-100/35"
-                    : "text-sky-50/90 placeholder:text-sky-100/35"
+                    : "text-cv-text placeholder:text-cv-text3"
               }`}
             />
             {query ? (
@@ -395,7 +395,7 @@ export function HoverNav({
                     ? "text-slate-500 hover:text-slate-800"
                     : isEconomy
                       ? "text-emerald-100/40 hover:text-emerald-50"
-                      : "text-sky-100/40 hover:text-sky-50"
+                      : "text-cv-text3 hover:text-cv-text"
                 }`}
                 aria-label="검색어 지우기"
               >
@@ -417,7 +417,7 @@ export function HoverNav({
                       : "border-cyan-700/35 bg-cyan-700/10 text-slate-900 hover:border-cyan-700/55 hover:bg-cyan-700/15"
                     : isEconomy
                       ? "border-emerald-300/35 bg-emerald-400/15 text-emerald-50 hover:border-emerald-300/55 hover:bg-emerald-400/25"
-                      : "border-sky-300/35 bg-sky-400/15 text-sky-50 hover:border-sky-300/55 hover:bg-sky-400/25"
+                      : "border-cv-focus/40 bg-cv-focus/15 text-cv-text hover:border-cv-focus/60 hover:bg-cv-focus/25"
                 }`}
               >
                 <span aria-hidden>✧</span>
@@ -439,8 +439,8 @@ export function HoverNav({
                   }}
                   className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
                     viewerMode === "history"
-                      ? "border-amber-300/45 bg-amber-400/25 text-amber-50"
-                      : "border-amber-300/30 bg-amber-500/15 text-amber-50 hover:border-amber-200/45 hover:bg-amber-500/25"
+                      ? "border-cv-warn/50 bg-cv-warn/20 text-cv-text"
+                      : "border-cv-warn/35 bg-cv-warn/10 text-cv-text hover:border-cv-warn/55 hover:bg-cv-warn/20"
                   }`}
                 >
                   <span className="hidden xs:inline sm:inline">
