@@ -196,8 +196,7 @@ export function DashboardTopChrome({
 
   const showBriefing =
     LAB_UI &&
-    Boolean(onToggleMacroBriefing) &&
-    viewerMode !== "history";
+    Boolean(onToggleMacroBriefing);
 
   /** 메뉴 안 항목 — 평평한 목록에 맞춘 클래스 (flat 모드의 UtilityChromeMenu와 같은 결) */
   const menuItem =
@@ -261,8 +260,8 @@ export function DashboardTopChrome({
 
   return (
     <>
-      {/* 우측 지표 — 열리면 nav 위. 역사·3D 라이브에서는 숨김 */}
-      {LAB_UI && viewerMode !== "history" ? (
+      {/* 우측 지표 — 열리면 nav 위. 3D 라이브에서는 숨김 */}
+      {LAB_UI ? (
       <HoverSideDrawer
         side="right"
         peepLabel={
@@ -313,7 +312,6 @@ export function DashboardTopChrome({
         askLayersLabel={t("askLayersButton", labelLanguage)}
         labelLanguage={labelLanguage}
         belowNav={belowNav}
-        onHistoryMapOpen={LAB_UI ? () => handleViewerModeChange("history") : undefined}
         leadingSlot={
           LAB_UI ? (
             <ViewModeSwitcher

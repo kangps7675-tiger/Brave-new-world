@@ -27,8 +27,6 @@ export function polygonFeatureKey(feature: PolygonLayerFeature): string {
     case "axis-hub":
     case "axis-satellite":
       return feature.iso;
-    case "history-polity":
-      return `history:${feature.source ?? "polity"}:${feature.name}`;
     default:
       return feature.id;
   }
@@ -43,7 +41,6 @@ export function polygonFeatureGeometry(
     case "geoecon-bloc":
     case "axis-hub":
     case "axis-satellite":
-    case "history-polity":
       return null;
     default:
       return feature.geometry;

@@ -87,7 +87,6 @@ export type UseFirmsTheaterDisplayModelOptions = {
   chokeGlowRings: PulseRingPoint[];
   selected: Selection | null;
   isCompactUi: boolean;
-  isHistoryViewer: boolean;
   isEconomyViewer: boolean;
   newsStreamPayload: NewsStreamPayload | null;
   newsInsightCallout: NewsInsightCalloutMarker | null;
@@ -126,7 +125,6 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
     chokeGlowRings,
     selected,
     isCompactUi,
-    isHistoryViewer,
     isEconomyViewer,
     newsStreamPayload,
     newsInsightCallout,
@@ -393,14 +391,14 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
 
   const newsStreamNeonMarkers = useMemo<NewsStreamNeonMarker[]>(() => {
     // 지정학=빨간 네온(전쟁·긴장), 지경학=초록 네온(거시·시장만)
-    if (isCompactUi || isHistoryViewer) return [];
+    if (isCompactUi) return [];
     const payload = newsStreamPayload;
     if (!payload) return [];
     const pool: NewsStreamItem[] = [...payload.verified, ...payload.stateMedia];
     return buildNewsStreamMapTags(pool, {
       mode: isEconomyViewer ? "economy" : "conflict",
     });
-  }, [isCompactUi, isEconomyViewer, isHistoryViewer, newsStreamPayload]);
+  }, [isCompactUi, isEconomyViewer, newsStreamPayload]);
 
   const newsInsightCalloutMarkers = useMemo<NewsInsightCalloutMarker[]>(() => {
     if (!newsInsightCallout || selected?.kind !== "news-insight") return [];

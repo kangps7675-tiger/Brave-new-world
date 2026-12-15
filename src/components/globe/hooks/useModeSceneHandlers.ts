@@ -21,7 +21,6 @@ import { markHotTheaterSessionApplied } from "@/lib/hotTheaterLayers";
 import type { DeskFocus } from "@/lib/intelContract";
 import { recordInterestMode } from "@/lib/interest/recordInterest";
 import type { LayerPrefs } from "@/lib/layerPrefs";
-import type { PeriodicBriefing } from "@/lib/news/periodicBriefing";
 import type { IntelTheaterFilter } from "@/lib/news/theaterMap";
 import { type SceneMissionId, sceneMissionApply, asLayerPatch, softZoneForMission } from "@/lib/sceneMissions";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
@@ -97,13 +96,8 @@ export type UseModeSceneHandlersOptions = {
   setUltraLite: Dispatch<SetStateAction<boolean>>;
   applyLayerPrefs: (next: LayerPrefs) => void;
   patchLayerPrefsSoft: (patch: Partial<LayerPrefs>) => void;
-  setPeriodicBriefing: Dispatch<SetStateAction<PeriodicBriefing | null>>;
-  setFoldedPeriodicBriefing: Dispatch<SetStateAction<PeriodicBriefing | null>>;
-  setDailyLampSettled: Dispatch<SetStateAction<boolean>>;
-  lampModeSwitchPendingRef: MutableRefObject<boolean>;
   issueUiPausedForLamp: boolean;
   prepareLampForModeSwitch: () => void;
-  clearBreakingFlash: () => void;
   hasPendingScene: () => boolean;
   showUkraineControl: boolean;
   setRegionNavSelection: Dispatch<SetStateAction<NavSelection | null>>;
@@ -199,13 +193,8 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     setUltraLite,
     applyLayerPrefs,
     patchLayerPrefsSoft,
-    setPeriodicBriefing,
-    setFoldedPeriodicBriefing,
-    setDailyLampSettled,
-    lampModeSwitchPendingRef,
     issueUiPausedForLamp,
     prepareLampForModeSwitch,
-    clearBreakingFlash,
     hasPendingScene,
     showUkraineControl,
     setRegionNavSelection,
@@ -288,22 +277,15 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
       sessionStorage.setItem(INTRO_SESSION_KEY, "1");
     }
     const effectiveTheater =
-      mode === "conflict" || mode === "history" ? theater : "auto";
+      mode === "conflict" ? theater : "auto";
     const effectiveHub = mode === "economy" ? economyHub : "auto";
     const { merged, packages } = applyViewerMode(mode, effectiveTheater, effectiveHub);
     setViewerMode(mode);
     applyMergedViewConfig(merged, packages, effectiveTheater, effectiveHub);
-    if ((mode === "conflict" || mode === "history") && effectiveTheater !== "auto") {
+    if (mode === "conflict" && effectiveTheater !== "auto") {
       rememberConflictTheater(effectiveTheater);
     } else if (mode === "economy" && effectiveHub !== "auto") {
       rememberEconomyHub(effectiveHub, String(effectiveHub), String(effectiveHub));
-    }
-    if (mode === "history") {
-      setPeriodicBriefing(null);
-      setFoldedPeriodicBriefing(null);
-      clearBreakingFlash();
-      setDailyLampSettled(true);
-      lampModeSwitchPendingRef.current = false;
     }
     if (mode === "economy") {
       setUkraineFrontLegendEngaged(false);
@@ -332,14 +314,9 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
         autoEnterEconNavId: null,
         autoOpenIntelSheet: false,
       }));
-      /**
-       * 관측(라이브) 모드는 Cesium 실사 화면이다 — 레이어 체크 패널은 MapLibre 쪽 도구라
-       * 모드를 바꿀 때마다 자동으로 열지 않는다. 필요하면 사용자가 직접 연다.
-       * (상단 모드 버튼을 꿨다 켰는데 레이어 창이 따라 나오던 증상, 2026-12-13)
-       */
     }
     // 지정학 + 자동 전장: 전역 궤도 하드코딩 (우크라·핫알림 자동 fly 금지)
-    if ((mode === "conflict" || mode === "history") && effectiveTheater === "auto") {
+    if (mode === "conflict" && effectiveTheater === "auto") {
       packageTheaterFocusPlayedRef.current = true;
       setViewUi((prev) => ({
         ...prev,
@@ -420,7 +397,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     setDeskFocus(null);
     handleModeApply(
       mode,
-      mode === "conflict" || mode === "history" ? viewTheater : "auto",
+      mode === "conflict" ? viewTheater : "auto",
       mode === "economy" ? viewEconomyHub : "auto",
     );
   }

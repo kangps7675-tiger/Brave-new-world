@@ -43,7 +43,6 @@ type UseDailyLampPipelineOptions = {
   /** 6시간 슬롯 — 등불 사진·뉴스 재점화 */
   lampContentSlot: string;
   viewerMode: ViewerMode;
-  isHistoryViewer: boolean;
   labelLanguage: LabelLanguage;
   // 부팅 게이트 플래그
   globeReady: boolean;
@@ -116,7 +115,6 @@ export function useDailyLampPipeline({
   calendarDayKey,
   lampContentSlot,
   viewerMode,
-  isHistoryViewer,
   labelLanguage,
   globeReady,
   isLoading,
@@ -228,12 +226,6 @@ export function useDailyLampPipeline({
     if (!langChoiceChecked || !langChoiceDone) return;
     if (chromeCoachStep || showAirRaidCoach) return;
     if (hubBriefOpen || frictionEpisodeBrief || econInsightOpen) return;
-    // 역사 모드 — 주간 등불/회고 점화 안 함
-    if (isHistoryViewer) {
-      if (weeklyRecap) setWeeklyRecap(null);
-      if (!weeklyRecapSettled) setWeeklyRecapSettled(true);
-      return;
-    }
     // 인가 칩과 병렬 — 칩 dismiss 대기로 주간·등불이 영구 정지되지 않게
 
     const offer = resolveMondayWeeklyRecap();
@@ -318,7 +310,6 @@ export function useDailyLampPipeline({
     watchFocusLine,
     weeklyRecap,
     weeklyRecapSettled,
-    isHistoryViewer,
   ]);
 
   /**
@@ -344,14 +335,6 @@ export function useDailyLampPipeline({
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceChecked || !langChoiceDone) return;
     if (chromeCoachStep || showAirRaidCoach) return;
-    // 역사 모드 — 등불(지정학/지경학 lamp-news)은 점화 안 함
-    if (isHistoryViewer) {
-      lampModeSwitchPendingRef.current = false;
-      if (periodicBriefing) setPeriodicBriefing(null);
-      if (foldedPeriodicBriefing) setFoldedPeriodicBriefing(null);
-      if (!dailyLampSettled) setDailyLampSettled(true);
-      return;
-    }
     const forceModeSwitchLamp = lampModeSwitchPendingRef.current;
     // 모드 전환 직후 — 주간 회고 대기 없이 바로 등불 (지정학↔지경학 뙇!)
     if (!forceModeSwitchLamp && (!weeklyRecapSettled || weeklyExpanded)) return;
@@ -579,7 +562,6 @@ export function useDailyLampPipeline({
     viewerMode,
     weeklyExpanded,
     weeklyRecapSettled,
-    isHistoryViewer,
   ]);
 
   // 오늘의 WTI — 사운드 강도·등불 기축 (등불보다 먼저 확보) · asOf 스크럽 시 해당일

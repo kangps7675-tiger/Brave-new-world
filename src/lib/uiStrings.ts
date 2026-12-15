@@ -972,10 +972,6 @@ const UI = {
     ko: "공개 관측",
     en: "Public obs.",
   },
-  historyMapNavHint: {
-    ko: "연도 영토",
-    en: "Year territories",
-  },
   disputesOverviewNav: {
     ko: "영토분쟁",
     en: "Territorial disputes",
@@ -1156,26 +1152,6 @@ export const MODE_PICKER_CHROME: Record<
       ],
     },
   },
-  history: {
-    ko: {
-      title: "역사",
-      tagline: "맥락 · 오늘과 잇기 · 에피소드 심화",
-      bullets: [
-        "시간 스크럽·연표로 왜 오늘인지 본다",
-        "지정학과 같은 지도 뼈대, 렌즈만 역사",
-        "Cliopatria 연도 채움은 이 모드에서",
-      ],
-    },
-    en: {
-      title: "History",
-      tagline: "Context · today’s link · episode deepen",
-      bullets: [
-        "Scrub the timeline to see why today connects",
-        "Same map spine as geopolitics — history lens",
-        "Cliopatria year fills live here",
-      ],
-    },
-  },
   live: {
     ko: {
       title: "항적",
@@ -1227,7 +1203,7 @@ export function previewModeSelectionLocalized(
   isAutoHub: boolean,
 ): string[] {
   const bullets = [...MODE_PICKER_CHROME[mode][lang].bullets];
-  if (mode === "conflict" || mode === "history") {
+  if (mode === "conflict") {
     bullets.push(
       isAutoTheater
         ? lang === "ko"

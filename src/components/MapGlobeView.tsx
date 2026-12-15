@@ -13,7 +13,6 @@ import {
 } from "@/lib/flyTargetPulse";
 import {
   forwardRef,
-  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -120,14 +119,6 @@ import {
   isBlocCountryFillLayerId,
 } from "@/lib/blocCountryHover";
 import {
-  historyPolityFromMapProps,
-  isHistoryPolityFillLayerId,
-} from "@/lib/historical/historyPolityHover";
-import {
-  HISTORY_POLITY_LABEL_MAX_VISIBLE,
-  historyLabelUsesHangul,
-} from "@/lib/historical/historyPolityLabels";
-import {
   gemFacilityIconId,
   isGemFacilityKind,
   ensureGemFacilityImages,
@@ -171,8 +162,6 @@ import {
   applyBasemapHillshade,
   applyBasemapOceanColors,
   applyBasemapPlaceLabelScale,
-  applyBasemapAdminBoundaries,
-  applyBasemapModernCountryLabels,
   applyBasemapSatelliteImagery,
   applyBasemapSky,
   applyBasemapSpaceBackground,
@@ -279,50 +268,6 @@ function syncNightSide(map: BasemapMapLike, on: boolean, ultraLite: boolean): vo
     sun: subsolarPoint(Date.now()),
   });
 }
-
-/** 역사 모드: 현대 행정 국경 + 현대 국가/주 라벨 숨김 */
-function applyHistoryTerritoryBasemapChrome(
-  map: BasemapMapLike,
-  historyTerritoryActive: boolean,
-): void {
-  const visible = !historyTerritoryActive;
-  applyBasemapAdminBoundaries(map, { visible });
-  applyBasemapModernCountryLabels(map, { visible });
-}
-
-function historyLabelFontPx(minzoom: number, zoom: number): number {
-  const base = minzoom <= 0 ? 16.5 : minzoom <= 2 ? 15 : minzoom <= 3 ? 13.8 : 12.6;
-  return Math.round((base + Math.min(Math.max(zoom, 0), 8) * 0.85) * 10) / 10;
-}
-
-/** 역사 영토 명칭 마커 — 내용이 같으면 다시 그리지 않는다.
- *  지도 쪽 상태(호버·커서 등)가 바뀔 때 라벨 수십 개를 매번 재조정하지 않게. */
-const HistoryPolityLabelMarker = memo(function HistoryPolityLabelMarker({
-  item,
-  mapZoom,
-}: {
-  item: { id: string; lng: number; lat: number; label: string; minzoom: number; hangul: boolean };
-  mapZoom: number;
-}) {
-  return (
-    <Marker
-      longitude={item.lng}
-      latitude={item.lat}
-      anchor="center"
-      pitchAlignment="viewport"
-      rotationAlignment="viewport"
-      opacityWhenCovered={0}
-      style={{ pointerEvents: "none" }}
-    >
-      <div
-        className={`history-polity-atlas-label${item.hangul ? " history-polity-atlas-label--ko" : ""}`}
-        style={{ fontSize: `${historyLabelFontPx(item.minzoom, mapZoom)}px` }}
-      >
-        {item.label}
-      </div>
-    </Marker>
-  );
-});
 
 function applyTerrainForMap(
   map: BasemapMapLike,
@@ -458,8 +403,6 @@ const INTERACTIVE_LAYERS = [
   "ukraine-micro-fill",
   "ukraine-micro-defense",
   "ukraine-micro-combat-circle",
-  "history-cliopatria-fill",
-  "history-korea-fill",
   "island-chains-bases",
   "allied-bloc-countries-fill",
   "geoecon-bloc-countries-fill",
@@ -574,7 +517,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showClouds = Boolean(props.showClouds);
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
-  const historyTerritoryActive = Boolean(props.historyTerritoryActive);
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
   const onGlobeMouseMove = props.onGlobeMouseMove as
     | ((coords: { lat: number; lng: number } | null) => void)
@@ -615,7 +557,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const ultraLiteRef = useRef(ultraLite);
   const showCityLabelsRef = useRef(showCityLabels);
   const showCloudsRef = useRef(showClouds);
-  const historyTerritoryActiveRef = useRef(historyTerritoryActive);
   const [mapZoom, setMapZoom] = useState(2);
   const [mapLoaded, setMapLoaded] = useState(false);
   const mapLoadedRef = useRef(false);
@@ -780,10 +721,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }, 60 * 1000);
     return () => window.clearInterval(id);
   }, [mapLoaded, showNightSide]);
-
-  useEffect(() => {
-    historyTerritoryActiveRef.current = historyTerritoryActive;
-  }, [historyTerritoryActive]);
 
   /**
    * style.json을 미리 fetch해 Map 마운트를 막으면 OpenFreeMap 응답·OneDrive I/O
@@ -976,58 +913,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.ukraineMicroGeoJson as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.ukraineMicroGeoJson]);
-  const historyCliopatriaGeoJson = useMemo(() => {
-    const raw = props.historyCliopatriaGeoJson as GeoJSON.FeatureCollection | undefined;
-    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
-  }, [emptyUkraineFc, props.historyCliopatriaGeoJson]);
-  const historyKoreaGeoJson = useMemo(() => {
-    const raw = props.historyKoreaGeoJson as GeoJSON.FeatureCollection | undefined;
-    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
-  }, [emptyUkraineFc, props.historyKoreaGeoJson]);
-  const historyLabelGeoJson = useMemo(() => {
-    const raw = props.historyLabelGeoJson as GeoJSON.FeatureCollection | undefined;
-    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
-  }, [emptyUkraineFc, props.historyLabelGeoJson]);
-  const historyLabelMarkers = useMemo(() => {
-    if (!historyTerritoryActive) return [];
-    const out: {
-      id: string;
-      lng: number;
-      lat: number;
-      label: string;
-      minzoom: number;
-      hangul: boolean;
-    }[] = [];
-    for (const feature of historyLabelGeoJson.features) {
-      const geom = feature.geometry;
-      if (!geom || geom.type !== "Point") continue;
-      const coords = geom.coordinates;
-      const lng = coords[0];
-      const lat = coords[1];
-      if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-      const propsRec = (feature.properties || {}) as {
-        label?: unknown;
-        minzoom?: unknown;
-      };
-      const label = typeof propsRec.label === "string" ? propsRec.label : "";
-      if (!label) continue;
-      const minzoom =
-        typeof propsRec.minzoom === "number" && Number.isFinite(propsRec.minzoom)
-          ? propsRec.minzoom
-          : 0;
-      if (minzoom > mapZoom) continue;
-      out.push({
-        id: `hist-label-${label}`,
-        lng,
-        lat,
-        label,
-        minzoom,
-        hangul: historyLabelUsesHangul(label),
-      });
-      if (out.length >= HISTORY_POLITY_LABEL_MAX_VISIBLE) break;
-    }
-    return out;
-  }, [historyTerritoryActive, historyLabelGeoJson, mapZoom]);
   const axisHubCountriesGeoJson = useMemo(() => {
     const raw = props.axisHubCountriesGeoJson as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
@@ -1977,7 +1862,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
-      applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
       map.triggerRepaint();
@@ -2122,7 +2006,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
-      applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
     };
@@ -2172,7 +2055,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyTerrainForMap(m, basemapMode, ultraLite);
       applyBasemapSatelliteImagery(m, basemapMode);
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
-      applyHistoryTerritoryBasemapChrome(m, historyTerritoryActive);
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
     };
@@ -2206,7 +2088,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
     apply();
     return undefined;
-  }, [basemapMode, mapLoaded, ultraLite, mapStyleUrl, showCityLabels, historyTerritoryActive]);
+  }, [basemapMode, mapLoaded, ultraLite, mapStyleUrl, showCityLabels]);
 
   /** terrain DEM 소스가 React로 붙은 뒤 setTerrain 재적용 */
   useEffect(() => {
@@ -2261,7 +2143,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
-      applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
     };
     sync();
     map.once("idle", sync);
@@ -2687,7 +2568,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         if (layerId == null) continue;
         if (
           isBlocCountryFillLayerId(layerId) ||
-          isHistoryPolityFillLayerId(layerId) ||
           layerId === "map-polygons-fill"
         ) {
           continue;
@@ -2722,36 +2602,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
       }
 
-      // 2순위: 역사 polity → 오버레이 폴리곤 → 진영/지경학/축 국가 면
+      // 2순위: 오버레이 폴리곤 → 진영/지경학/축 국가 면
       for (const feature of features) {
         const layerId = feature.layer?.id;
         if (layerId == null) continue;
-        if (isHistoryPolityFillLayerId(layerId)) {
-          const polity = historyPolityFromMapProps(layerId, feature.properties);
-          if (!polity) continue;
-          onPolygonHover?.(polity);
-          onPointHover?.(null);
-          onPathHover?.(null);
-          onAircraftHover?.(null);
-          onAisSymbolHover?.(null);
-          setHoveredPathGroupId(null);
-          setHoveredAxisLinkGroupId(null);
-          return;
-        }
         if (layerId === "map-polygons-fill") {
           const index = feature.properties?.index;
           if (index == null) continue;
           const item = resolveFeature(layerId, Number(index));
           if (!item) continue;
-          // 역사 모드: 현대 국가 면 호버 차단 (데이터 비우기와 이중 방어)
-          if (
-            historyTerritoryActiveRef.current &&
-            typeof item === "object" &&
-            "polygonLayer" in item &&
-            (item as { polygonLayer?: string }).polygonLayer === "country"
-          ) {
-            continue;
-          }
           onPolygonHover?.(item);
           onPointHover?.(null);
           onPathHover?.(null);
@@ -2989,7 +2848,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
-      applyHistoryTerritoryBasemapChrome(m, historyTerritoryActiveRef.current);
       methods.applyControls();
       void ensureGemFacilityImages(map).catch(() => undefined);
       void ensureUsMilitaryBaseImages(map).catch(() => undefined);
@@ -4952,85 +4810,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             </Source>
           </>
         ) : null}
-
-        {/* History territory: Cliopatria underlay → Korea research overlay */}
-        {historyCliopatriaGeoJson.features.length > 0 ? (
-          <Source
-            id="history-cliopatria-source"
-            type="geojson"
-            data={historyCliopatriaGeoJson}
-            tolerance={0}
-          >
-            <Layer
-              id="history-cliopatria-fill"
-              type="fill"
-              filter={[
-                "in",
-                ["geometry-type"],
-                ["literal", ["Polygon", "MultiPolygon"]],
-              ]}
-              paint={{
-                "fill-color": ["coalesce", ["get", "fill"], "#94a3b8"],
-                "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.18],
-              }}
-            />
-            <Layer
-              id="history-cliopatria-outline"
-              type="line"
-              filter={[
-                "in",
-                ["geometry-type"],
-                ["literal", ["Polygon", "MultiPolygon"]],
-              ]}
-              paint={{
-                "line-color": ["coalesce", ["get", "stroke"], "#64748b"],
-                "line-width": 0.6,
-                "line-opacity": 0.55,
-              }}
-            />
-          </Source>
-        ) : null}
-
-        {historyKoreaGeoJson.features.length > 0 ? (
-          <Source
-            id="history-korea-source"
-            type="geojson"
-            data={historyKoreaGeoJson}
-            tolerance={0}
-          >
-            <Layer
-              id="history-korea-fill"
-              type="fill"
-              filter={[
-                "in",
-                ["geometry-type"],
-                ["literal", ["Polygon", "MultiPolygon"]],
-              ]}
-              paint={{
-                "fill-color": ["coalesce", ["get", "fill"], "#c4a35a"],
-                "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.42],
-              }}
-            />
-            <Layer
-              id="history-korea-outline"
-              type="line"
-              filter={[
-                "in",
-                ["geometry-type"],
-                ["literal", ["Polygon", "MultiPolygon"]],
-              ]}
-              paint={{
-                "line-color": ["coalesce", ["get", "stroke"], "#8b6914"],
-                "line-width": 1.2,
-                "line-opacity": 0.9,
-              }}
-            />
-          </Source>
-        ) : null}
-
-        {historyLabelMarkers.map((item) => (
-          <HistoryPolityLabelMarker key={item.id} item={item} mapZoom={mapZoom} />
-        ))}
 
         {/* LiveUA 다전장 전선 LOD: soft macro/micro overlap (UA·IR·YE·LB·IL-PS) */}
         {ukraineMacroGeoJson.features.length > 0 ? (

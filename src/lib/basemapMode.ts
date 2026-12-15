@@ -678,7 +678,7 @@ export const MODERN_COUNTRY_LABEL_LAYER_IDS = [
 
 /**
  * 현대 행정 국경 표시 여부.
- * 역사 모드에서는 숨겨 Cliopatria/Korea 영토만 읽히게 한다.
+ * 지도 스타일의 행정 경계 레이어를 켜거나 끈다.
  */
 export function applyBasemapAdminBoundaries(
   map: BasemapMapLike,
