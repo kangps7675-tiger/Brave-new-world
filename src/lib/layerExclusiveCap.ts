@@ -106,6 +106,7 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showNuclearSites",
   "showCityLabels",
   "showClouds",
+  "showCelestial",
 ];
 
 export function isLayerCapCountedKey(key: keyof LayerPrefs): boolean {

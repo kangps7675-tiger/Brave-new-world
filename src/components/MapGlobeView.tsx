@@ -43,6 +43,7 @@ import {
 import { isMapOverlayClick } from "@/lib/mapOverlayClick";
 import dynamic from "next/dynamic";
 import StarField from "@/components/globe/StarField";
+import CelestialOverlay from "@/components/globe/CelestialOverlay";
 import Map, {
   Layer,
   Marker,
@@ -334,6 +335,8 @@ export interface MapGlobeViewProps {
   showCityLabels?: boolean;
   /** 실시간 구름(위성 적외) — 레이어 패널 체크박스, 기본 OFF */
   showClouds?: boolean;
+  /** 지구본 둘레의 해와 달(장식). 기본 켜짐 */
+  showCelestial?: boolean;
   /** Ultra-Lite: 3D 건물·야간불빛 OFF, 지형 exaggeration 하향 */
   ultraLite?: boolean;
   /** 화면 언어 — 지도 위 콜아웃 같은 DOM 텍스트 */
@@ -537,6 +540,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const ultraLite = Boolean(props.ultraLite);
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
+  const showCelestial = props.showCelestial !== false;
   const historyTerritoryActive = Boolean(props.historyTerritoryActive);
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
   const onGlobeMouseMove = props.onGlobeMouseMove as
@@ -5192,6 +5196,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         )}
 
         {htmlMarkerNodes}
+        {showCelestial ? <CelestialOverlay /> : null}
       </Map>
     </div>
   );

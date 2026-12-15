@@ -34,6 +34,8 @@ export type LayerPrefs = {
    * 지구본 위 「구름」 칩과 레이어 패널 체크박스가 같은 값을 본다.
    */
   showClouds: boolean;
+  /** 지구본 둘레에 뜨는 해와 달(장식). 케이스 파일과 무관하다 */
+  showCelestial: boolean;
   showRailGlow: boolean;
   showAis: boolean;
   /** AIS 중 군함만 — 관측(Cesium) 모드 전용 세부 필터. showAis가 꺼져 있으면 무의미. */
@@ -331,6 +333,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showCityLabels: false,
   /** 배경 분위기 레이어 — 기본 OFF. 지구본 위 「구름」 칩·레이어 패널에서 켠다 */
   showClouds: false,
+  /** 해와 달 — 기본 ON. 레이어 패널 「배경」에서 끈다 */
+  showCelestial: true,
   showRailGlow: false,
   showAis: true,
   showAisMilitary: true,

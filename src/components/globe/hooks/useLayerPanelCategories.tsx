@@ -46,7 +46,9 @@ export type UseLayerPanelCategoriesArgs = {
   setShowCityLabels: (v: boolean) => void;
   /** 실시간 구름 체크박스 */
   showClouds: boolean;
+  showCelestial: boolean;
   setShowClouds: (v: boolean) => void;
+  setShowCelestial: (v: boolean) => void;
   showRailGlow: boolean;
   railPaths: unknown[];
   setShowRailGlow: (v: boolean) => void;
@@ -371,6 +373,8 @@ export function useLayerPanelCategories({
   setShowCityLabels,
   showClouds,
   setShowClouds,
+  showCelestial,
+  setShowCelestial,
   showRailGlow,
   railPaths,
   setShowRailGlow,
@@ -724,12 +728,24 @@ export function useLayerPanelCategories({
             checked: layerPrefs.showClouds,
             onChange: setShowClouds,
           },
+          {
+            id: "celestial",
+            label: labelLanguage === "en" ? "Sun and moon" : "해와 달",
+            detail: showCelestial
+              ? labelLanguage === "en"
+                ? "Real position now · beside the globe edge"
+                : "지금 실제 위치 · 지구본 가장자리 곁"
+              : "꺼짐",
+            checked: layerPrefs.showCelestial,
+            onChange: setShowCelestial,
+          },
         ],
         onToggleAll: (enabled) =>
           toggleCategoryPrefs({
             showCityLabels: enabled,
             showRailGlow: enabled,
             showClouds: enabled,
+            showCelestial: enabled,
           }),
       },
       {

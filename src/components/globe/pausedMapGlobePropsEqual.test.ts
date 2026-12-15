@@ -14,6 +14,7 @@ const BASE_MAP_PROPS = {
   ultraLite: false,
   showCityLabels: true,
   showClouds: false,
+  showCelestial: true,
   mapStyleUrl: "https://example.test/style.json",
   pointsData: EMPTY_POINTS,
   onPointHover: noop,
@@ -79,6 +80,7 @@ describe("PausedMapGlobeView memo 판정", () => {
       ["ultraLite", true],
       ["showCityLabels", false],
       ["showClouds", true],
+      ["showCelestial", false],
       ["mapStyleUrl", "https://example.test/other.json"],
     ] as const) {
       const next = makeProps({
