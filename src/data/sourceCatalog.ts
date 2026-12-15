@@ -290,6 +290,21 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
       "NOAA/NESDIS 위성 합성 — 미국 정부 공개 자료(퍼블릭 도메인). 상업 이용 가능, 출처 표기 요청.",
   },
   {
+    layerId: "celestial-sky",
+    source: "Hipparcos 별 목록 · 은하수 등광도선 (d3-celestial 0.7.35 데이터) · 천체력 직접 계산",
+    url: "https://github.com/ofrohn/d3-celestial",
+    cadence: "정적 파일(public/sky) · 해·달·행성 위치는 브라우저가 시각만으로 계산",
+    attribution: "Hipparcos (ESA) · d3-celestial (Olaf Frohn, BSD-3-Clause)",
+    notes:
+      "지구본 뒤 우주와 둘레의 해·달은 장식이 아니라 지금 시각의 실제 하늘이다. 별은 Hipparcos 6등성까지 5,044개(J2000)를 세차·항성시로 돌리고, 은하수는 d3-celestial의 등광도선(José R. Vieira)을 2도 격자로 바꿔 쓴다. 달은 Meeus 『천문 알고리즘』 47장 주요 항, 행성은 Schlyter 궤도요소, 해는 평균 근점이각 식이며 astropy 내장 역표와 0.03도 안쪽으로 맞췄다(src/lib/celestial.test.ts). 외부 호출 없음. 데이터 생성은 scripts/build-sky-data.py.",
+    status: "shipped",
+    ingest: "static-build",
+    dataLicense: "upstream",
+    commercialUse: "allowed",
+    commercialNote:
+      "d3-celestial BSD-3-Clause(public/licenses/d3-celestial-BSD-3-Clause.txt에 원문). Hipparcos 별 위치는 사실 자료.",
+  },
+  {
     layerId: "night-side",
     source: "NASA GIBS VIIRS Black Marble (2016 연간 합성) + 자체 태양 위치 계산",
     url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",

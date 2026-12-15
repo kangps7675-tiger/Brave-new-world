@@ -2,16 +2,31 @@
 
 import { useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
-import { moonPoint, moonSunSeparation, sunPoint, type CelestialPoint } from "@/lib/celestial";
-import { projectBody, type GlobeCamera } from "@/lib/celestialView";
+import {
+  EARTH_RADIUS_KM,
+  MOON_RADIUS_KM,
+  SUN_RADIUS_KM,
+  moonPoint,
+  sunPoint,
+  type CelestialPoint,
+} from "@/lib/celestial";
+import { cameraFromMap } from "@/lib/celestialCamera";
+import {
+  directionToScreen,
+  projectWorld,
+  worldToCamera,
+  worldVector,
+  type V3,
+} from "@/lib/celestialView";
 
 const RAD = Math.PI / 180;
-const SUN_DISTANCE = 2.6;
-const MOON_DISTANCE = 1.7;
-/** 지구본 반지름 대비 그림 크기(실제 비율이 아니라 보기 좋은 크기) */
-const SUN_SIZE = 0.075;
-const MOON_SIZE = 0.05;
+/** 이보다 작게는 그리지 않는다(실제 겉보기 지름은 0.5도라 6~9px 남짓이다) */
+const MIN_DISC_PX = 6;
 const REFRESH_MS = 60_000;
+
+function bodyVector(p: CelestialPoint): V3 {
+  return worldVector(p.lat, p.lng, p.distanceKm / EARTH_RADIUS_KM);
+}
 
 /** 달의 밝은 면. 오른쪽 가장자리를 밝게 그리고 해 쪽으로 돌린다. */
 function moonPhasePath(separationDeg: number): string {
@@ -21,8 +36,10 @@ function moonPhasePath(separationDeg: number): string {
 }
 
 /**
- * 지구본 둘레에 지금 실제 위치의 해와 달을 띄운다. 장식이라 클릭을 받지 않고,
- * 지구본 가장자리에 걸릴 때만 보인다(지구본 앞뒤로 겹치는 자리에서는 숨긴다).
+ * 지구본 둘레에 지금 실제 위치의 해와 달을 띄운다. 거리와 크기도 실제 비율이다.
+ * 달은 지구에서 56~64 지구 반지름, 해는 약 2만 3천 반지름 밖에 있고 겉보기 지름은 둘 다 0.5도라서
+ * 지구본 뒤쪽 하늘을 향해 볼 때만 화면에 걸린다. 지구본에 가려지는 자리에서는 숨긴다.
+ * 달의 밝은 면은 카메라에서 본 위상각으로 그린다. 장식이라 클릭을 받지 않는다.
  * 카메라가 움직일 때마다 React를 다시 그리지 않고 DOM 위치만 직접 바꾼다.
  */
 export default function CelestialOverlay() {
@@ -36,8 +53,8 @@ export default function CelestialOverlay() {
     const map = mapRef?.getMap();
     if (!map) return;
 
-    let sun: CelestialPoint = sunPoint(new Date());
-    let moon: CelestialPoint = moonPoint(new Date());
+    let sunVec: V3 = bodyVector(sunPoint(new Date()));
+    let moonVec: V3 = bodyVector(moonPoint(new Date()));
 
     const place = () => {
       try {
@@ -51,51 +68,53 @@ export default function CelestialOverlay() {
       const sunEl = sunRef.current;
       const moonEl = moonRef.current;
       if (!sunEl || !moonEl) return;
-      const canvas = map.getCanvas();
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
-      // MapLibre v6 지도 객체는 transform을 내놓지 않는다. 공개된 줌·시야각으로 같은 값을 만든다.
-      const worldSize = 512 * Math.pow(2, map.getZoom());
-      const fovRad = map.getVerticalFieldOfView() * RAD;
-      const center = map.getCenter();
-      const cam: GlobeCamera = {
-        width,
-        height,
-        centerLat: center.lat,
-        centerLng: center.lng,
-        bearing: map.getBearing(),
-        pitch: map.getPitch(),
-        radiusPx: worldSize / (2 * Math.PI) / Math.max(0.01, Math.cos(center.lat * RAD)),
-        cameraToCenterPx: height / 2 / Math.tan(fovRad / 2),
-      };
-      const s = projectBody(sun, SUN_DISTANCE, cam);
-      const m = projectBody(moon, MOON_DISTANCE, cam);
+      const cam = cameraFromMap(map);
+      const s = projectWorld(sunVec, cam);
+      const m = projectWorld(moonVec, cam);
 
-      const put = (el: HTMLDivElement, b: typeof s, size: number) => {
+      const put = (el: HTMLDivElement, b: typeof s, radiusInEarthRadii: number) => {
         if (!b.visible) {
           el.style.opacity = "0";
           return;
         }
-        const px = Math.max(8, cam.radiusPx * size * b.scale * 2);
+        const px = Math.max(MIN_DISC_PX, 2 * radiusInEarthRadii * cam.radiusPx * b.scale);
         el.style.opacity = "1";
         el.style.width = `${px}px`;
         el.style.height = `${px}px`;
         el.style.transform = `translate3d(${b.x - px / 2}px, ${b.y - px / 2}px, 0)`;
       };
-      put(sunEl, s, SUN_SIZE);
-      put(moonEl, m, MOON_SIZE);
+      put(sunEl, s, SUN_RADIUS_KM / EARTH_RADIUS_KM);
+      put(moonEl, m, MOON_RADIUS_KM / EARTH_RADIUS_KM);
 
       if (m.visible && moonSvgRef.current) {
-        const angle = Math.atan2(s.y - m.y, s.x - m.x) / RAD;
-        moonSvgRef.current.style.transform = `rotate(${angle}deg)`;
+        // 카메라에서 본 위상: 달에서 카메라로, 달에서 해로 가는 두 방향 사이 각이 위상각이다.
+        const mc = worldToCamera(moonVec, cam);
+        const sc = worldToCamera(sunVec, cam);
+        const toSun: V3 = [sc[0] - mc[0], sc[1] - mc[1], sc[2] - mc[2]];
+        const toSunLen = Math.hypot(...toSun) || 1;
+        const toCamLen = Math.hypot(...mc) || 1;
+        const cosPhase = -(toSun[0] * mc[0] + toSun[1] * mc[1] + toSun[2] * mc[2]) / (toSunLen * toCamLen);
+        const phaseDeg = Math.acos(Math.min(1, Math.max(-1, cosPhase))) / RAD;
+        moonLitRef.current?.setAttribute("d", moonPhasePath(180 - phaseDeg));
+        // 밝은 쪽이 화면에서 향하는 방향: 달 위치와, 달에서 해 쪽으로 조금 간 점의 화면 좌표를 비교한다
+        const step = 0.05 * cam.radiusPx;
+        const ahead = directionToScreen(
+          mc[0] + (toSun[0] / toSunLen) * step,
+          mc[1] + (toSun[1] / toSunLen) * step,
+          mc[2] + (toSun[2] / toSunLen) * step,
+          cam,
+        );
+        if (ahead) {
+          const angle = Math.atan2(ahead.y - m.y, ahead.x - m.x) / RAD;
+          moonSvgRef.current.style.transform = `rotate(${angle}deg)`;
+        }
       }
     };
 
     const refresh = () => {
       const now = new Date();
-      sun = sunPoint(now);
-      moon = moonPoint(now);
-      moonLitRef.current?.setAttribute("d", moonPhasePath(moonSunSeparation(now)));
+      sunVec = bodyVector(sunPoint(now));
+      moonVec = bodyVector(moonPoint(now));
       place();
     };
 
@@ -115,7 +134,7 @@ export default function CelestialOverlay() {
       <div
         ref={sunRef}
         className="absolute left-0 top-0 rounded-full bg-cv-warn"
-        style={{ opacity: 0 }}
+        style={{ opacity: 0, boxShadow: "0 0 18px 7px rgb(var(--cv-warn) / 0.45)" }}
       />
       <div ref={moonRef} className="absolute left-0 top-0" style={{ opacity: 0 }}>
         <svg ref={moonSvgRef} viewBox="-1 -1 2 2" className="h-full w-full">
