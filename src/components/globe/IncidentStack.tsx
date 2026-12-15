@@ -161,8 +161,9 @@ export function IncidentStack({
 
       {collapsed ? null : (
         <>
-          {(focus ?? visible[0]) ? (
-            <ShipIncidentCard lang={lang} item={(focus ?? visible[0])!} />
+          {/* 우측 도크 안에서는 행을 눌렀을 때만 카드를 편다. 안 누른 최신 건은 위 EventDock이 이미 보여 준다. */}
+          {(embedded ? focus : (focus ?? visible[0])) ? (
+            <ShipIncidentCard lang={lang} item={(embedded ? focus : (focus ?? visible[0]))!} />
           ) : null}
           {focus && focus.source === "ukmto" && onFocusVessel ? (
             <IncidentVesselPanel lang={lang} item={focus} onFocusVessel={onFocusVessel} />
