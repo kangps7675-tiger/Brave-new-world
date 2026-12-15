@@ -1772,6 +1772,7 @@ export function GlobeDashboard({
     showDiplomaticTension,
     showCityLabels,
     showClouds,
+    showCelestial,
     showRailGlow,
     showAis,
     showAisMilitary,
@@ -2139,6 +2140,7 @@ export function GlobeDashboard({
   const setShowCityLabels = (v: boolean) => togglePref("showCityLabels", v);
   /** 구름 — 배경 분위기 레이어, 다른 토글을 건드리지 않는다 */
   const setShowClouds = (v: boolean) => togglePref("showClouds", v);
+  const setShowCelestial = (v: boolean) => togglePref("showCelestial", v);
   const setShowRailGlow = (v: boolean) => togglePref("showRailGlow", v);
   /** AIS/ADS-B — 모드 점프 없이 prefs만 */
   const setShowAis = (v: boolean) => {
@@ -4892,6 +4894,8 @@ export function GlobeDashboard({
     setShowCityLabels,
     showClouds,
     setShowClouds,
+    showCelestial,
+    setShowCelestial,
     showRailGlow,
     railPaths,
     setShowRailGlow,
@@ -6545,6 +6549,7 @@ export function GlobeDashboard({
     globeLabels,
     showCityLabels,
     showClouds,
+    showCelestial,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
