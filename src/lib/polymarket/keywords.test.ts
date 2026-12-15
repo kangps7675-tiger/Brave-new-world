@@ -7,6 +7,7 @@ import {
   matchMarketFallback,
   matchesCountry,
   resolveMarketKeywords,
+  theaterSubjectsPresent,
 } from "@/lib/polymarket/keywords";
 
 describe("hasVariant", () => {
@@ -103,6 +104,69 @@ describe("matchKeywordIds", () => {
     expect(ids).toContain("red-sea");
     expect(ids).toContain("attack");
     expect(ids).toContain("strike");
+  });
+});
+
+describe("주체·별칭 사전 — 실제 기사·문서 표기", () => {
+  it("공식문서가 쓰는 정식 나라 이름을 같은 주체로 본다", () => {
+    expect(matchKeywordIds("Statement on the Islamic Republic of Iran")).toContain("iran");
+    expect(matchKeywordIds("The Russian Federation rejected the proposal")).toContain("russia");
+    expect(matchKeywordIds("PRC Coast Guard patrols near Kinmen")).toContain("china");
+    expect(matchKeywordIds("The Republic of Korea and Japan held talks")).toContain("south-korea");
+  });
+
+  it("약칭을 주체로 잡는다 — 미국·영국·유럽연합", () => {
+    expect(matchKeywordIds("UK and EU weigh new sanctions")).toEqual(
+      expect.arrayContaining(["united-kingdom", "europe"]),
+    );
+    expect(matchKeywordIds("Washington and London coordinate on tariffs")).toContain("united-states");
+  });
+
+  it("짧은 약칭이 다른 글 안에 우연히 들어가면 잡지 않는다", () => {
+    // «us»는 대명사라 주체로 쓰지 않는다 — 미국은 U.S.·USA·Washington으로만 잡는다
+    expect(matchKeywordIds("He told us the talks would resume")).not.toContain("united-states");
+    // «EU»가 «Europe» 안에서 걸리면 안 된다(둘 다 같은 주체라 결과는 같지만 규칙은 지킨다)
+    expect(hasVariant("europe", "eu")).toBe(false);
+    // «mbs»가 다른 단어 안에서 걸리면 안 된다
+    expect(matchKeywordIds("the new lambs arrived")).not.toContain("mbs");
+  });
+
+  it("마켓에 자주 나오는데 사전에 없던 나라·인물을 잡는다", () => {
+    expect(matchKeywordIds("Vietnam and the United States signed a trade deal")).toEqual(
+      expect.arrayContaining(["vietnam", "united-states"]),
+    );
+    expect(matchKeywordIds("Khamenei names a new commander")).toContain("khamenei");
+    expect(matchKeywordIds("Netanyahu meets Trump in Washington")).toEqual(
+      expect.arrayContaining(["netanyahu", "trump", "united-states"]),
+    );
+  });
+
+  it("해협 이름이 바꿔 쓰인 기사도 같은 사안으로 본다", () => {
+    const kw = resolveMarketKeywords(["Strait of Hormuz closed by December 31?"]);
+    const signalMarket = { ids: kw.ids, subjectIds: kw.subjectIds, entityIds: kw.questionSubjectIds, actionIds: kw.actionIds };
+    expect(matchKeywordIds("Tankers wait off Bandar Abbas as transits stop")).toContain("hormuz");
+    expect(
+      matchMarketFallback("Tankers wait off Bandar Abbas as transits stop", { ...signalMarket, topic: kw.topic }).ok,
+    ).toBe(true);
+  });
+});
+
+describe("theaterSubjectsPresent", () => {
+  it("글에 그 무대 주체가 없으면 무대 표기를 믿지 않는다", () => {
+    // 실데이터에서 middle-east로 분류된 기사
+    expect(
+      theaterSubjectsPresent("Trump: I talked to Putin, I want to see a permanent ceasefire in Ukraine", "middle-east"),
+    ).toBe(false);
+    // 실데이터에서 china-taiwan으로 분류된 기사
+    expect(theaterSubjectsPresent("Wheat Extends Drop on Argentina Outlook, Ukraine 'Holiday' Truce", "china-taiwan")).toBe(
+      false,
+    );
+  });
+
+  it("자기 무대 주체가 나오면 표기를 믿는다", () => {
+    expect(theaterSubjectsPresent("Exhibition on Japan's invasion of Northeast China opens in Liaoning", "japan")).toBe(true);
+    expect(theaterSubjectsPresent("Taiwan drills simulate blocking the strait", "china-taiwan")).toBe(true);
+    expect(theaterSubjectsPresent("Anything at all", null)).toBe(false);
   });
 });
 

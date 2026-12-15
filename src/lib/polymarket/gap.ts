@@ -75,6 +75,8 @@ export function detectGap(input: {
   official: OfficialAxis;
   physical: PhysicalAxis;
   press: PressAxis;
+  /** 근거 표를 일부라도 못 읽었으면 «현장 신호 0건»이라고 단정하지 않는다 */
+  sourcesUnavailable?: boolean;
 }): PolymarketGap {
   const en = input.lang === "en";
   const { official, physical, press, change24h } = input;
@@ -144,6 +146,14 @@ export function detectGap(input: {
 
   // 현장이 조용한데 시장만 움직였다
   if (fieldQuiet(official, physical, press)) {
+    if (input.sourcesUnavailable) {
+      return unknown(
+        en
+          ? "The market moved, but the evidence tables could not all be read on this request, so a divergence is not claimed."
+          : "시장은 움직였지만 이번 요청에서 근거 표를 다 읽지 못해 괴리라고 단정하지 않았습니다.",
+        [...basis, en ? "evidence source unavailable" : "근거 표 읽기 실패"],
+      );
+    }
     return {
       kind: "market-only",
       detected: true,

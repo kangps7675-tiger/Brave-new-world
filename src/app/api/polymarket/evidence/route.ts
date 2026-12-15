@@ -77,8 +77,14 @@ export async function GET(request: Request) {
       lang,
     });
 
-    setCached(cacheKey, payload, 30_000);
-    return NextResponse.json(payload, { headers: publicCacheHeaders({ sMaxAge: 60, swr: 180 }) });
+    // 표를 하나라도 못 읽었거나 뉴스 묶음이 비었으면 «0건»이 아니라 «못 읽음»이다.
+    // 그런 응답을 30초·엣지 60초 동안 붙들면 잠깐의 빈 스냅샷이 모든 마켓의 0건이 된다.
+    const degraded =
+      ctx.newsFailed || ctx.docsFailed || ctx.signalsFailed || (!ctx.newsFailed && ctx.news.length === 0);
+    if (!degraded) setCached(cacheKey, payload, 30_000);
+    return NextResponse.json(payload, {
+      headers: degraded ? NO_STORE_HEADERS : publicCacheHeaders({ sMaxAge: 60, swr: 180 }),
+    });
   } catch (error) {
     const message = publicErrorMessage(error, "예측 시장 근거 로드 실패");
     return NextResponse.json(

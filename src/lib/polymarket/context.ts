@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { firmsFires, newsStreamSnapshots, officialDocFeed, telegramAlerts, theaterSignalDaily } from "@/db/schema";
 import { TELEGRAM_WHALE_CHANNELS } from "@/data/telegramChannels";
 import { getCached, setCached } from "@/lib/apiCache";
-import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
+import { mergeNewsPool } from "@/lib/polymarket/newsPool";
 import type {
   EvidenceContext,
   EvidenceDocItem,
@@ -22,7 +22,12 @@ import type {
 
 const CONTEXT_KEY = "polymarket:evidence-context:v1";
 const CONTEXT_TTL_MS = 5 * 60_000;
+/** 읽기는 됐지만 기사가 하나도 없을 때 — 방금 만들어진 빈 스냅샷일 수 있어 곧 다시 본다 */
+const CONTEXT_EMPTY_NEWS_TTL_MS = 30_000;
 const NEWS_ITEMS_LIMIT = 320;
+const NEWS_LOOKBACK_DAYS = 8;
+/** 합쳐 볼 뉴스 스냅샷 수 — 캐시 키마다 한 행이라 한 장만 보면 작은 묶음에 걸린다 */
+const NEWS_SNAPSHOT_ROWS = 3;
 const DOCS_LIMIT = 400;
 const DOC_LOOKBACK_DAYS = 14;
 const SIGNAL_LOOKBACK_DAYS = 8;
@@ -50,60 +55,24 @@ function isoDate(ts: number): string {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
-function parsePayload(raw: string): NewsStreamPayload | null {
-  try {
-    const parsed = JSON.parse(raw) as NewsStreamPayload;
-    if (!parsed || typeof parsed !== "object") return null;
-    if (!Array.isArray(parsed.verified)) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function toNewsItem(item: NewsStreamItem): EvidenceNewsItem | null {
-  const at = Date.parse(item.pubDate);
-  if (!Number.isFinite(at)) return null;
-  const link = item.link?.trim();
-  if (!link) return null;
-  return {
-    title: item.title ?? "",
-    titleKo: item.titleKo?.trim() || null,
-    summary: `${item.summary ?? ""} ${item.bodyKo ?? ""}`.trim(),
-    source: item.source ?? item.publisher ?? "news",
-    url: link,
-    at: new Date(at).toISOString(),
-    theater: item.theater ?? null,
-  };
-}
-
 async function loadNews(now: number): Promise<{ items: EvidenceNewsItem[]; asOf: string | null }> {
+  const since = new Date(now - NEWS_LOOKBACK_DAYS * 86_400_000).toISOString();
   const db = await getDb();
+  // 가장 최근 행 하나만 읽으면, 방금 갱신된 작은 묶음(패키지 한정·빌드 직후)에 걸릴 때
+  // 보도 축이 통째로 0건이 된다. 최근 몇 장을 합쳐 한 풀로 본다.
   const rows = await db
-    .select({ payloadJson: newsStreamSnapshots.payloadJson, fetchedAt: newsStreamSnapshots.fetchedAt })
-    .from(newsStreamSnapshots)
-    .orderBy(desc(newsStreamSnapshots.fetchedAt))
-    .limit(1);
-  const row = rows[0];
-  if (!row?.payloadJson) return { items: [], asOf: null };
-  const payload = parsePayload(row.payloadJson);
-  if (!payload) return { items: [], asOf: null };
-  const all = [payload.hero, ...(payload.flashHeroes ?? []), ...payload.verified, ...payload.stateMedia]
-    .filter((item): item is NewsStreamItem => Boolean(item))
-    .map(toNewsItem)
-    .filter((item): item is EvidenceNewsItem => item != null);
-  const since = now - 8 * 86_400_000;
-  const seen = new Set<string>();
-  const items = all
-    .filter((item) => {
-      if (seen.has(item.url)) return false;
-      if (Date.parse(item.at) < since) return false;
-      seen.add(item.url);
-      return true;
+    .select({
+      cacheKey: newsStreamSnapshots.cacheKey,
+      itemCount: newsStreamSnapshots.itemCount,
+      fetchedAt: newsStreamSnapshots.fetchedAt,
+      payloadJson: newsStreamSnapshots.payloadJson,
     })
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .slice(0, NEWS_ITEMS_LIMIT);
-  return { items, asOf: row.fetchedAt };
+    .from(newsStreamSnapshots)
+    .where(gte(newsStreamSnapshots.fetchedAt, since))
+    .orderBy(desc(newsStreamSnapshots.fetchedAt), desc(newsStreamSnapshots.itemCount))
+    .limit(NEWS_SNAPSHOT_ROWS);
+  const pool = mergeNewsPool(rows, now, { lookbackDays: NEWS_LOOKBACK_DAYS, limit: NEWS_ITEMS_LIMIT });
+  return { items: pool.items, asOf: pool.asOf };
 }
 
 async function loadDocs(now: number): Promise<{ items: EvidenceDocItem[]; asOf: string | null }> {
@@ -251,8 +220,11 @@ export async function loadEvidenceContext(now = Date.now()): Promise<EvidenceCon
     newsAsOf: news?.asOf ?? null,
     docsAsOf: docs?.asOf ?? null,
   };
-  // 하나도 못 읽었으면 30초 뒤에 다시 본다
-  const empty = ctx.newsFailed && ctx.docsFailed && ctx.signalsFailed && ctx.whalePostsFailed;
-  setCached(CONTEXT_KEY, ctx, empty ? 30_000 : CONTEXT_TTL_MS);
+  // 하나도 못 읽었거나 뉴스가 통째로 비었으면 30초 뒤에 다시 본다.
+  // 비어 있는 뉴스 묶음을 5분 동안 붙들고 있으면 그 사이 모든 마켓의 보도 축이 0건이 된다.
+  const empty =
+    (ctx.newsFailed && ctx.docsFailed && ctx.signalsFailed && ctx.whalePostsFailed) ||
+    (!ctx.newsFailed && ctx.news.length === 0);
+  setCached(CONTEXT_KEY, ctx, empty ? CONTEXT_EMPTY_NEWS_TTL_MS : CONTEXT_TTL_MS);
   return ctx;
 }

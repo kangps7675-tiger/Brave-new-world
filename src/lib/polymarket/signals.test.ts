@@ -37,6 +37,19 @@ const emptyCtx: EvidenceContext = {
   docsAsOf: null,
 };
 
+/** 이 마켓에 닿지 않는 기사 한 건 — 풀은 읽혔다는 표시로만 둡다 */
+function newsItem(title: string): EvidenceNewsItem {
+  return {
+    title,
+    titleKo: null,
+    summary: "",
+    source: "Reuters",
+    url: `https://example.com/${encodeURIComponent(title)}`,
+    at: new Date(NOW - 2 * 3_600_000).toISOString(),
+    theater: "middle-east",
+  };
+}
+
 describe("gamma 라이브 응답 파싱", () => {
   it("Yes 가격과 Yes·No 토큰을 응답 그대로 읽는다", () => {
     // outcomePrices ["0.296","0.704"], outcomes ["Yes","No"]
@@ -161,14 +174,38 @@ describe("evidence payload — 괴리가 함께 실린다", () => {
         probability: 0.296,
         change24h: -0.1495,
       },
-      ctx: emptyCtx,
+      // 기사 묶음은 읽혔지만 이 마켓에 맞는 기사는 없다 → 보도 0건은 진짜 0건
+      ctx: { ...emptyCtx, news: [newsItem("사우디 프로리그 축구 중계")] },
       now: NOW,
       lang: "ko",
     });
     expect(payload.conclusion).toContain("29.6%");
     expect(payload.conclusion).toContain("14.9%p");
-    // 보도·전선·문서가 모두 비어 있고 시장만 14.9%p 움직였다 → 괴리(시장만)
+    // 보도·전선·문서가 이 마켓에 닿지 않고 시장만 14.9%p 움직였다 → 괴리(시장만)
     expect(payload.gap.kind).toBe("market-only");
     expect(payload.gap.detected).toBe(true);
+  });
+
+  it("뉴스 묶음을 못 읽었으면 «현장 신호 0건»이라고 단정하지 않는다", () => {
+    const payload = buildEvidencePayload({
+      market: {
+        id: GAMMA_IRAN_AIRSPACE.id,
+        question: GAMMA_IRAN_AIRSPACE.question,
+        keywordIds: kw.ids,
+        subjectIds: kw.subjectIds,
+        topic: kw.topic,
+        theater: "middle-east",
+        endDate: GAMMA_IRAN_AIRSPACE.endDate,
+        probability: 0.296,
+        change24h: -0.1495,
+      },
+      ctx: emptyCtx,
+      now: NOW,
+      lang: "ko",
+    });
+    expect(payload.gap.kind).toBe("unknown");
+    expect(payload.gap.detected).toBe(false);
+    expect(payload.gap.summary).toContain("근거 표를 다 읽지 못해");
+    expect(payload.notes.join(" ")).toContain("뉴스 묶음이 비어 있어");
   });
 });
