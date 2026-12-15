@@ -87,11 +87,11 @@ const HARD_SECURITY_RE = new RegExp(
     "refiner\\w*|pipeline|power plant|substation|power grid|nuclear plant|oil terminal",
     // 한국어
     "미사일|탄도|핵무기|핵실험|핵개발|핵잠|공습|폭격|포격|포성|무력도발|침공|휴전|정전협정",
-    "전선|병력|사단|여단|함정|해군|항모|전투기|방공|사드|천궁|아이언돔|군사훈련|합동훈련",
+    "전선|병력|사단|여단|함정|해군|항모|전투기|방공|방위|사드|천궁|아이언돔|군사훈련|합동훈련",
     "제재|수출통제|봉쇄|호르무즈|해협|항로|동맹|나토|주한미군|확장억제|억지력|억제력",
-    "정상회담|외교|대사관|영사관|조약|사이버|테러|반군|민병|쿠데타|인질|난민|사상자",
+    "정상회담|외교|대사관|영사관|조약|수교|국교|사이버|테러|반군|민병|쿠데타|인질|난민|사상자",
     "민간인|전쟁범죄|국제형사재판소|기반시설|발전소|변전소|정유|송유관",
-    "한반도|대북|남북|비핵화|인권|결의안|시위|집회|활동가",
+    "한반도|대북|남북|비핵화|인권|결의안|시위|집회|활동가|헤즈볼라|하마스|후티|탈레반|알카에다",
   ].join("|"),
   "i",
 );
@@ -114,13 +114,13 @@ const CATEGORY_KINDS: Array<[RegExp, DomesticNoiseKind]> = [
 const WEATHER_PREFIX_RE =
   /^\s*[[(（［][^\])）］]{0,40}(?:북한\s?날씨|북날씨|날씨|기상|weather|forecast)[^\])）］]{0,24}[\])）］]/i;
 const WEATHER_WORD_RE =
-  /\b(?:weather|rain(?:s|fall)?|snow(?:fall|s)?|thunderstorms?|showers?|temperatures?|heat\s?wave|cold\s?wave|cold snap|typhoon|monsoon|hail|fog|frost|humidity|winds?|air quality)\b|날씨|기상|예보|기온|폭염|한파|장마|태풍|집중호우|강수|적설|황사|미세먼지|비\s?또는\s?눈|흐림|맑음/i;
+  /\b(?:weather|rain(?:s|fall)?|snow(?:fall|s)?|thunderstorms?|showers?|temperatures?|heat\s?wave|cold\s?wave|cold snap|typhoon|monsoon|hail|fog|frost|humidity|winds?|air quality)\b|날씨|기상|예보|기온|폭염|한파|장마|태풍|집중호우|강수|적설|황사|미세먼지|비\s?또는\s?눈|흐림|맑음|천둥번개|소나기/i;
 const WEATHER_SHAPE_RE =
   /\b(?:continues?|on the way|outlook|advisory|warning|issued|in effect|expected|until|through|tonight|tomorrow|this week|highs?|lows?|forecast)\b|예보|전망|이어져|예상|당부/i;
 
 /** 건강·생활 — 질환 낱말에 권고·연구 꼴이 붙어야 한다 */
 const HEALTH_WORD_RE =
-  /\b(?:gout|obesity|diabetes|cholesterol|blood pressure|diet|calories?|vitamins?|supplements?|hangover|insomnia|sleep|influenza|covid|allerg\w*|asthma|hair loss|skin care|aging|longevity|mental health|stress|exercise|workout|yoga|nutrition|protein)\b|건강|다이어트|비만|혈압|당뇨|콜레스테롤|숙취|불면|영양제|질환|통증|암\s?예방/i;
+  /\b(?:gout|obesity|diabetes|cholesterol|blood pressure|diet|calories?|vitamins?|supplements?|hangover|insomnia|sleep|influenza|covid|allerg\w*|asthma|hair loss|skin care|aging|longevity|mental health|stress|exercise|workout|yoga|nutrition|protein)\b|건강|다이어트|비만|혈압|당뇨|콜레스테롤|숙취|불면|영양제|질환|통증|암\s?예방|통풍|고지혈|뇌졸중|심장병|치매|우울증|간경화/i;
 const HEALTH_SHAPE_RE =
   /\b(?:doctors? warn|doctors? say|study finds|studies show|researchers? (?:say|find)|raise[sd]?[^.]{0,30}risk|risk (?:of|by|up)|\d+\s*(?:%|percent)[^.]{0,20}(?:risk|higher|increase)|health (?:tip|benefit|risk)|tips)\b|권고|경고|연구|높여|위험|늘어/i;
 
@@ -128,16 +128,16 @@ const HEALTH_SHAPE_RE =
 const PRODUCT_VERB_RE =
   /\b(?:unveils?|unveiled|debuts?|debuted|introduces?|launch(?:es|ed)?|rolls? out|releases?|showcases?)\b|출시|공개|론칭|선봬|내놔/i;
 const PRODUCT_NOUN_RE =
-  /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차/i;
+  /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차|기념판|출시작/i;
 const PRODUCT_EVENT_RE =
-  /\b(?:bauma|auto ?show|motor show|autosalon|\bces\b|\bmwc\b|\bifa\b|expo|trade fair)\b|\b\d{1,3}(?:st|nd|rd|th)\s+anniversary\b|\banniversary edition\b|\blimited edition\b|모터쇼|박람회/i;
+  /\b(?:bauma|auto ?show|motor show|autosalon|\bces\b|\bmwc\b|\bifa\b|expo|trade fair)\b|\b\d{1,3}(?:st|nd|rd|th)\s+anniversary\b|\banniversary edition\b|\blimited edition\b|모터쇼|박람회|바우마|오토살롱/i;
 
 /** 화재 — 불이 난 자리에 사람이 갇히거나 구조된 꼴 */
-const FIRE_WORD_RE = /\b(?:fire|blaze|inferno)\b|화재|불이\s?나|불길|불에\s?타|연기/i;
+const FIRE_WORD_RE = /\b(?:fire|blaze|inferno)\b|화재|불이\s?나|불이\s?났|불길|불에\s?타|불(?=[\s,.…·])|연기/i;
 const FIRE_PLACE_RE =
-  /\b(?:apartment|building|tower|high-?rise|house|home|residential|dormitor\w*|hotel|hospital|school|university|market|store|shop|warehouse|factory|restaurant|cafe|mall|church|mosque|temple)\b|아파트|빌라|빌딩|건물|주택|상가|공장|시장|호텔|병원|학교|창고|모텔|오피스텔|연립/i;
+  /\b(?:apartment|building|tower|high-?rise|house|home|residential|dormitor\w*|hotel|hospital|school|university|market|store|shop|warehouse|factory|restaurant|cafe|mall|church|mosque|temple)\b|아파트|빌라|빌딩|건물|주택|상가|공장|시장|호텔|병원|학교|창고|모텔|오피스텔|연립|고층|저층/i;
 const FIRE_RESCUE_RE =
-  /\b(?:rescued|trapped|evacuat\w*|injured|hospital|smoke|flames|burn\w*|death toll|killed)\b|구조|대피|진화|부상|사망|숨져|연기/i;
+  /\b(?:rescued|trapped|evacuat\w*|injured|hospital|smoke|flames|burn\w*|death toll|killed)\b|구조|대피|진화|부상|사망|숨져|갇혀|갇힐|고립/i;
 
 /** 사고 — 차량·자전거에 피해자가 붙은 꼴 */
 const ACCIDENT_ACTOR_RE =
@@ -154,11 +154,11 @@ const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|�
 
 /** 경기장 소동 — 관중·응원석에 다툼이 붙은 꼴 (경기 기록은 `sportEntertainmentNoise`가 따로 본다) */
 const SPORTS_CROWD_RE =
-  /\b(?:fans?|supporters?|ultras|hooligans|spectators?|crowd)\b[^.]{0,40}\b(?:clash\w*|fight\w*|brawl\w*|riot\w*|violence|arrested|storm(?:ed)?)\b|\b(?:stadium|arena|terraces?)\b[^.]{0,40}\b(?:clash\w*|riot\w*|brawl|fans?)\b|관중|응원석|경기장[^.]{0,20}(?:충돌|난투|소동|난동)/i;
+  /\b(?:fans?|supporters?|ultras|hooligans|spectators?|crowd)\b[^.]{0,40}\b(?:clash\w*|fight\w*|brawl\w*|riot\w*|violence|arrested|storm(?:ed)?)\b|\b(?:stadium|arena|terraces?)\b[^.]{0,40}\b(?:clash\w*|riot\w*|brawl|fans?)\b|관중|응원석|경기장[^.]{0,20}(?:충돌|난투|소동|난동)|(?:팬들|팬들이|서포터|응원단)[^.]{0,30}(?:충돌|난투|소동|난동|다툼)/i;
 
 /** 지방 정치 — 시장·의회·구청 */
 const MUNICIPAL_RE =
-  /\b(?:mayor(?:-elect)?|city council|town council|municipal|borough|district office|prefecture|provincial council|county council|city hall)\b|구청장|시장직|도의원|시의원|구의원|기초단체장|지방의회|지방선거/i;
+  /\b(?:mayor(?:-elect)?|city council|town council|municipal|borough|district office|prefecture|provincial council|county council|city hall)\b|구청장|시장직|시장\s?당선|시청|도의원|도의회|시의원|시의회|구의원|구의회|군의회|기초단체장|지방의회|지방선거/i;
 const MUNICIPAL_ACTION_RE =
   /\b(?:elect\w*|unveils?|appoints?|names?|sworn in|takes office|resign\w*|staff|budget|ordinance|zoning)\b|선출|임명|취임|퇴임|사퇴|인선|예산|조례|선거|개막|출마|후보/i;
 
@@ -169,6 +169,8 @@ const DOMESTIC_POLITICS_RES: RegExp[] = [
   /\b(?:students?|alumni|professors?|civic groups?)\b[^.]{0,40}\bdeclaration\b/i,
   /\b(?:knesset|parliament|national assembly|diet|congress|senate|house of representatives|city council)\b[^.]{0,40}\b\d{1,3}\s*(?:-|–|to)\s*\d{1,3}\b/i,
   /\b\d{1,3}\s+(?:supported|opposed|in favor|voted)\b[^.]{0,20}\b\d{1,3}\b/i,
+  /\d{1,3}\s*(?:명|인)?\s*(?:이|가|은|는)?\s*찬성[^.]{0,24}\d{1,3}\s*(?:명|인)?\s*(?:이|가|은|는)?\s*반대/,
+  /(?:크네세트|옴부즈만|의회|국회)[^.]{0,40}(?:승인|폐지|가결|부결|표결)/,
   /\b(?:ombudsman|judicial reform|chief justice)\b/i,
   /(?:국회|여야|원내대표|당대표|전당대회|공천|법사위|상임위|본회의)[^.]{0,30}(?:표결|통과|처리|의결|합의|충돌|파행)/,
   /\b(?:ruling|opposition) party\b[^.]{0,40}\b(?:row|feud|split|revolt|resign\w*|quit|slam\w*|clash\w*)\b/i,
@@ -193,9 +195,8 @@ function kindFromCategory(category: string | null | undefined): DomesticNoiseKin
 /** 군사 낱말이 섞여도 갈래가 유지되는 신호 — 자체로 좁다 */
 function strongKind(text: string): DomesticNoiseKind | null {
   if (FIRE_WORD_RE.test(text) && FIRE_PLACE_RE.test(text)) return "fire";
-  if (FIRE_WORD_RE.test(text) && FIRE_RESCUE_RE.test(text) && /\b(?:trapped|rescued|evacuat\w*)\b/i.test(text)) {
-    return "fire";
-  }
+  // 건물 이름 없이 사람이 갇히거나 다친 꼴 — `The fire in Jerusalem: a 70-year-old woman is in serious condition`
+  if (FIRE_WORD_RE.test(text) && FIRE_RESCUE_RE.test(text)) return "fire";
   if (ACCIDENT_ACTOR_RE.test(text) && ACCIDENT_EVENT_RE.test(text) && ACCIDENT_VICTIM_RE.test(text)) {
     return "accident";
   }

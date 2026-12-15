@@ -234,12 +234,29 @@ describe("페이로드에서 국내 소음 덜어 내기", () => {
   });
 
   it("번역 제목(titleKo)이 소음이어도 잡는다 — 히브리어 원문이 한국어로 옮겨진 경우", () => {
-    const translated = newsItem({
-      id: "noise-ko",
-      title: "מזג האוויר החורפי נמשך",
-      titleKo: "겨울 날씨 이어져…국지성 비와 뇌우 예보",
-    });
-    const out = dropDomesticNoiseFromPayload(payload({ verified: [translated] }));
-    expect(out.verified).toEqual([]);
+    const items = [
+      newsItem({
+        id: "noise-ko-weather",
+        title: "מזג האוויר החורפי נמשך",
+        titleKo: "겨울 날씨가 계속됩니다: 국지적으로 비와 천둥번개가 칠 것으로 예상됩니다",
+      }),
+      newsItem({
+        id: "noise-ko-fire",
+        title: "השריפה בירושלים",
+        titleKo: "예루살렘 화재: 70세 여성 위독, 40여명 여전히 갇혀",
+      }),
+      newsItem({
+        id: "noise-ko-knesset",
+        title: "הכנסת אישרה סופית",
+        titleKo: "크네세트는 마침내 옴부즈만법 폐지를 승인했습니다. 59명이 찬성하고 40명이 반대했습니다.",
+      }),
+      newsItem({
+        id: "keep-ko",
+        title: "IDF תקף בלבנון",
+        titleKo: "IDF는 레바논의 헤즈볼라 무기 저장고를 공격했습니다.",
+      }),
+    ];
+    const out = dropDomesticNoiseFromPayload(payload({ verified: items }));
+    expect(out.verified.map((i) => i.id)).toEqual(["keep-ko"]);
   });
 });
