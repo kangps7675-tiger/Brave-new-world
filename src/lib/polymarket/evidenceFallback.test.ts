@@ -72,7 +72,7 @@ const ctx: EvidenceContext = {
     news(2, "이란 핵시설 공격 이후 대피령"),
     news(4, "이란 축구 대표팀이 결승에 올랐습니다"),
     news(5, "이스라엘, 가자 공습 이어져"),
-    news(6, "이란 핵시설 공격 이후 대피령", "china-taiwan"),
+    news(6, "이란 핵시설 공격 이후 대만 해협 긴장 고조", "china-taiwan"),
   ],
   docs: [doc("이란 핵 프로그램 관련 의회 성명"), doc("이란 인권 보고서")],
 };
@@ -91,7 +91,7 @@ describe("넓혀 세기 (fallback)", () => {
     const titles = press.samples.map((sample) => sample.title).join(" ");
     expect(titles).not.toContain("축구");
     expect(titles).not.toContain("가자");
-    expect(titles).not.toContain("중국");
+    expect(titles).not.toContain("대만");
   });
 
   it("공식문서도 같은 기준으로 한 단계만 넓힌다", () => {

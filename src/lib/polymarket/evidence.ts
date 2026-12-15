@@ -2,7 +2,7 @@ import { MAJOR_SCHEDULES } from "@/data/majorSchedules";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { schedulePhase } from "@/lib/majorSchedule";
 import type { NewsTheater } from "@/lib/news/types";
-import { classifyTopic, matchKeywordIds, matchMarketFallback, matchMarketSignal, matchesCountry, signalTheaterIds } from "@/lib/polymarket/keywords";
+import { classifyTopic, matchKeywordIds, matchMarketFallback, matchMarketSignal, matchesCountry, signalTheaterIds, theaterSubjectsPresent } from "@/lib/polymarket/keywords";
 import { daysUntil } from "@/lib/polymarket/markets";
 import { questionPolarity } from "@/lib/polymarket/polarity";
 import { detectGap } from "@/lib/polymarket/gap";
@@ -120,6 +120,18 @@ function docText(doc: EvidenceDocItem): string {
 
 function newsText(item: EvidenceNewsItem): string {
   return `${item.title} ${item.titleKo ?? ""} ${item.summary}`;
+}
+
+/**
+ * 보도 후보로 놓고 볼 기사인지.
+ *
+ * 무대가 같으면 본다. 무대가 다르면, 기사에 그 무대 주체가 하나도 없을 때만 본다 —
+ * 여러 무대가 섮인 기사는 뉴스 스트림이 엉뚝한 무대로 분류해 두기 때문이다.
+ * 어느 쪽이든 실제로 붙일지는 주체·사안 매칭이 따로 정한다.
+ */
+function pressCandidate(item: EvidenceNewsItem, theater: NewsTheater | null): boolean {
+  if (item.theater === theater) return true;
+  return !theaterSubjectsPresent(newsText(item), item.theater);
 }
 
 /** 매칭에 넘길 시장 모양 — 주제가 없으면 질문에서 가린다 */
@@ -305,7 +317,7 @@ export function buildPressAxis(market: MarketLike, ctx: EvidenceContext, now: nu
   const signalMarket = signalMarketOf(market);
   const inWindow = ctx.news.filter((item) => {
     const ts = Date.parse(item.at);
-    return Number.isFinite(ts) && ts >= since && ts <= now + 3_600_000 && item.theater === market.theater;
+    return Number.isFinite(ts) && ts >= since && ts <= now + 3_600_000 && pressCandidate(item, market.theater);
   });
   const review = (check: "strict" | "fallback") =>
     inWindow
@@ -526,7 +538,7 @@ export function countMarketEvidence(
   const news = ctx.news.filter((item) => {
     const ts = Date.parse(item.at);
     if (!Number.isFinite(ts) || ts < since || ts > now + 3_600_000) return false;
-    if (item.theater !== market.theater) return false;
+    if (!pressCandidate(item, market.theater)) return false;
     return matchMarketSignal(newsText(item), signalMarket).ok;
   }).length;
   return { news, official: officialDocsFor(market, ctx.docs, now).length };
@@ -586,6 +598,24 @@ export function buildEvidencePayload(options: {
         : "질문의 행위어와 맞는 공식문서가 없어, 같은 주체를 다룬 문서까지 넓혀 셌습니다.",
     );
   }
+  if (options.market.theater && !options.ctx.signalsFailed) {
+    const theaterIds = signalTheaterIds(options.market.theater);
+    const hasRows = options.ctx.signals.some((row) => theaterIds.includes(row.theater));
+    if (!hasRows) {
+      notes.push(
+        en
+          ? "No daily front-line signals have arrived for this market's theater yet, so the physical axis stays empty."
+          : "이 마켓이 속한 무대의 일별 전선 지표가 아직 없어 물리 축을 비워 두었습니다.",
+      );
+    }
+  }
+  if (!options.ctx.newsFailed && options.ctx.news.length === 0) {
+    notes.push(
+      en
+        ? "The news snapshot came back empty, so no recent press could be counted."
+        : "뉴스 묶음이 비어 있어 최근 보도를 세지 못했습니다.",
+    );
+  }
   const newsAsOfTs = options.ctx.newsAsOf ? Date.parse(options.ctx.newsAsOf) : NaN;
   if (
     press.total === 0 &&
@@ -625,6 +655,9 @@ export function buildEvidencePayload(options: {
       official,
       physical,
       press,
+      // 표를 못 읽었거나 뉴스 묶음이 비었으면 «현장 신호 0건»이라고 단정하지 않는다
+      sourcesUnavailable:
+        options.ctx.newsFailed || options.ctx.news.length === 0 || options.ctx.docsFailed || options.ctx.signalsFailed,
     }),
     dataState,
     fetchedAt: new Date(options.now).toISOString(),

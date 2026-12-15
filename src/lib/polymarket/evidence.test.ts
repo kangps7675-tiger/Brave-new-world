@@ -143,8 +143,23 @@ describe("buildPressAxis", () => {
     expect(axis.samples).toHaveLength(2);
   });
 
-  it("무대가 다른 기사는 세지 않는다", () => {
-    const axis = buildPressAxis(market, { ...emptyCtx, news: [news(2, "Israel and Iran ceasefire", "china-taiwan")] }, NOW);
+  it("무대 표기가 틀린 기사는 주제가 맞으면 센다", () => {
+    // 여러 무대가 섮인 기사는 뉴스 스트림이 엉뚝한 무대로 분류하기도 한다.
+    // 글에 그 무대(중국·대만) 주체가 없으면 표기를 믿지 않고 주제로만 본다.
+    const axis = buildPressAxis(
+      market,
+      { ...emptyCtx, news: [news(2, "Israel and Iran ceasefire", "china-taiwan")] },
+      NOW,
+    );
+    expect(axis.total).toBe(1);
+  });
+
+  it("자기 무대 주체가 나오는 다른 무대 기사는 세지 않는다", () => {
+    const axis = buildPressAxis(
+      market,
+      { ...emptyCtx, news: [news(2, "Taiwan braces as Israel and Iran edge toward ceasefire", "china-taiwan")] },
+      NOW,
+    );
     expect(axis.total).toBe(0);
     expect(axis.lead).toBe("none");
   });
@@ -244,5 +259,80 @@ describe("buildEvidencePayload", () => {
       lang: "ko",
     });
     expect(payload.notes.join(" ")).toContain("전선 무대");
+  });
+
+  it("뉴스 묶음이 비면 0건이 아니라 «못 셈»으로 적는다", () => {
+    const payload = buildEvidencePayload({ market, ctx: { ...emptyCtx, docs: ctx.docs }, now: NOW, lang: "ko" });
+    expect(payload.notes.join(" ")).toContain("뉴스 묶음이 비어 있어");
+    // 표를 다 읽지 못한 상태에서 «현장 신호 0건» 괴리를 단정하지 않는다
+    expect(payload.gap.kind).not.toBe("market-only");
+  });
+
+  it("무대의 일별 전선 지표가 없으면 그 사실을 적는다", () => {
+    const venue = {
+      ...market,
+      keywordIds: ["venezuela", "maduro", "leader"],
+      subjectIds: ["venezuela", "maduro"],
+      entityIds: ["venezuela", "maduro"],
+      actionIds: ["leader"],
+      theater: "south-america" as const,
+    };
+    const payload = buildEvidencePayload({ market: venue, ctx, now: NOW, lang: "ko" });
+    expect(payload.physical.status).toBe("none");
+    expect(payload.notes.join(" ")).toContain("일별 전선 지표가 아직 없어");
+  });
+});
+
+/**
+ * 무대 표기가 틀린 기사 — 실데이터(2026-12-15)에서 확인한 사례.
+ * 같은 기사를 다른 무대로 분류해 두었다고 보도 축을 비우면 0건이 된다.
+ */
+describe("무대 표기가 틀린 기사", () => {
+  const ukraine = {
+    id: "7373957",
+    question: "Russia x Ukraine major prisoner exchange by December 15, 2026?",
+    keywordIds: ["ukraine", "russia", "putin"],
+    subjectIds: ["ukraine", "russia"],
+    entityIds: ["ukraine", "russia"],
+    actionIds: [],
+    topic: "other" as const,
+    theater: "russia-ukraine" as const,
+    endDate: "2026-12-15T00:00:00Z",
+    probability: 0.4,
+    change24h: 0.01,
+  };
+
+  it("여러 무대가 섮인 기사는 주제가 맞으면 센다", () => {
+    // 이 기사는 middle-east로 분류되어 있었지만 글에 중동 주체가 없다
+    const axis = buildPressAxis(
+      ukraine,
+      { ...emptyCtx, news: [news(2, "Trump: I talked to Putin, I want to see a permanent ceasefire in Ukraine", "middle-east")] },
+      NOW,
+    );
+    expect(axis.total).toBe(1);
+  });
+
+  it("자기 무대 주체가 나오는 기사는 다른 무대로 옮기지 않는다", () => {
+    // 일본이 주인공인 기사 — 중국·침공이 나와도 중국·대만 마켓에 붙이지 않는다
+    const taiwan = {
+      ...ukraine,
+      id: "1633611",
+      question: "Will China invade Taiwan by December 31, 2027?",
+      keywordIds: ["taiwan", "china", "invade"],
+      subjectIds: ["taiwan", "china"],
+      entityIds: ["taiwan", "china"],
+      actionIds: ["invade"],
+      topic: "conflict" as const,
+      theater: "china-taiwan" as const,
+    };
+    const axis = buildPressAxis(
+      taiwan,
+      {
+        ...emptyCtx,
+        news: [news(2, "Exhibition on Japan's invasion of Northeast China opens in Liaoning", "japan")],
+      },
+      NOW,
+    );
+    expect(axis.total).toBe(0);
   });
 });
