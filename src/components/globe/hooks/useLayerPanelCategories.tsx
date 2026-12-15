@@ -360,6 +360,9 @@ export type UseLayerPanelCategoriesArgs = {
   neptunArchivedThreats: unknown[];
   visibleNeptunArchived: unknown[];
   /** 밤 경계·야경 체크박스 */
+  /** 밤 쪽 폭발 섬광 체크박스 */
+  showStrikeFlash: boolean;
+  setShowStrikeFlash: (v: boolean) => void;
 };
 
 export function useLayerPanelCategories({
@@ -659,6 +662,8 @@ export function useLayerPanelCategories({
   neptunThreats,
   neptunArchivedThreats,
   visibleNeptunArchived,
+  showStrikeFlash,
+  setShowStrikeFlash,
 }: UseLayerPanelCategoriesArgs): LayerCategory[] {
   const layerPanelActive = showLeftPanel;
   /** 패널 닫힘 시 deps 고정 — GDELT·카메라 등과 layerCategories 재계산 분리 */
@@ -700,6 +705,17 @@ export function useLayerPanelCategories({
         title: "지도 · 지명",
         hint: "도시명 · 철도 · 구름 (국경선·해안선과 밤 경계·야경은 항상 표시)",
         items: [
+          {
+            id: "strike-flash",
+            label: labelLanguage === "en" ? "Night strike flash" : "밤 쪽 폭발 섬광",
+            detail: showStrikeFlash
+              ? labelLanguage === "en"
+                ? "Confirmed strikes on the night side · fades in 2 s"
+                : "밤 쪽 확인된 공습 · 2초 안에 사그라듦"
+              : "꺼짐",
+            checked: layerPrefs.showStrikeFlash,
+            onChange: setShowStrikeFlash,
+          },
           {
             id: "city-labels",
             label: "도시명",
@@ -747,6 +763,7 @@ export function useLayerPanelCategories({
             showRailGlow: enabled,
             showClouds: enabled,
             showCelestial: enabled,
+            showStrikeFlash: enabled,
           }),
       },
       {
