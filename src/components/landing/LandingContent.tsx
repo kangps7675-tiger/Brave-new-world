@@ -258,7 +258,7 @@ function TheaterGlobe({
           })}
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between border-t border-cv-hairline/60 pt-3 font-mono text-micro uppercase tracking-[0.14em] text-cv-text/30">
+      <div className="mt-2 flex items-center justify-between border-t border-cv-hairline/60 pt-3 font-mono text-micro uppercase tracking-[0.14em] text-cv-text/55">
         <span>{foot[0]}</span>
         <span className="text-cv-neon/70">{foot[1]}</span>
       </div>
@@ -316,7 +316,7 @@ export function LandingContent({
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className={`whitespace-nowrap rounded-sm px-2.5 py-1.5 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/45 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                className={`whitespace-nowrap rounded-sm px-2.5 py-1.5 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
               >
                 {item.label}
               </a>
@@ -336,7 +336,7 @@ export function LandingContent({
               target="_blank"
               rel="noopener noreferrer"
               title={copy.navSurveyHint}
-              className={`hidden shrink-0 whitespace-nowrap sm:inline ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/40 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+              className={`hidden shrink-0 whitespace-nowrap sm:inline ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
             >
               {copy.navSurvey}
               <span className="sr-only"> ({copy.navSurveyHint})</span>
@@ -346,7 +346,7 @@ export function LandingContent({
               <ExitLinks
                 screen="landing"
                 lang={lang}
-                linkClassName={`whitespace-nowrap ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/40 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                linkClassName={`whitespace-nowrap ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
               />
             </span>
             <LandingLanguageNav />
@@ -376,7 +376,7 @@ export function LandingContent({
                   </span>
                   {copy.hero.badgeBeta}
                 </span>
-                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/30`}>
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                   {copy.hero.badgeLang}
                 </span>
               </div>
@@ -409,7 +409,7 @@ export function LandingContent({
               </div>
 
               <div
-                className={`mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/30`}
+                className={`mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}
               >
                 {copy.hero.meta.map((item, i) => (
                   <span key={item} className="flex items-center gap-5">
@@ -447,7 +447,7 @@ export function LandingContent({
               {copy.gap.cards.map((card) => (
                 <div key={card.tag} className="bg-cv-void p-5 sm:p-6">
                   <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-neon/80`}>{card.tag}</span>
-                  <p className="mt-3 text-caption leading-relaxed text-cv-text/50">{card.body}</p>
+                  <p className="mt-3 text-caption leading-relaxed text-cv-text/55">{card.body}</p>
                 </div>
               ))}
             </div>
@@ -467,7 +467,7 @@ export function LandingContent({
             <div className="mt-10 grid gap-4 lg:grid-cols-3">
               {/* 축 01 */}
               <div className="border border-cv-hairline bg-[#0B0D0F] p-5 sm:p-6">
-                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/30`}>
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                   {copy.grading.axis1.kicker}
                 </span>
                 <h3 className="mt-3 text-lg font-medium tracking-tight text-cv-text">{copy.grading.axis1.title}</h3>
@@ -484,14 +484,14 @@ export function LandingContent({
                     </li>
                   ))}
                 </ul>
-                <p className={`mt-4 border-t border-cv-hairline/50 pt-3 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/25`}>
+                <p className={`mt-4 border-t border-cv-hairline/50 pt-3 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                   {copy.grading.axis1.foot}
                 </p>
               </div>
 
               {/* 축 02 */}
               <div className="border border-cv-hairline bg-[#0B0D0F] p-5 sm:p-6">
-                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/30`}>
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                   {copy.grading.axis2.kicker}
                 </span>
                 <h3 className="mt-3 text-lg font-medium tracking-tight text-cv-text">{copy.grading.axis2.title}</h3>
@@ -500,8 +500,8 @@ export function LandingContent({
                     <li key={row.id} className="flex items-start gap-2.5 py-2">
                       <Icon name={AXIS_ICON[row.id] ?? "activity"} className="mt-0.5 h-3.5 w-3.5 text-cv-text/35" />
                       <div className="min-w-0">
-                        <div className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/50`}>{row.label}</div>
-                        <div className="text-meta leading-snug text-cv-text/40">{row.note}</div>
+                        <div className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>{row.label}</div>
+                        <div className="text-meta leading-snug text-cv-text/55">{row.note}</div>
                       </div>
                     </li>
                   ))}
@@ -510,7 +510,7 @@ export function LandingContent({
 
               {/* 판정 네 칸 */}
               <div className="border border-cv-hairline bg-[#0B0D0F] p-5 sm:p-6">
-                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/30`}>
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                   {copy.grading.labels.kicker}
                 </span>
                 <h3 className="mt-3 text-lg font-medium tracking-tight text-cv-text">{copy.grading.labels.title}</h3>
@@ -522,7 +522,7 @@ export function LandingContent({
                       >
                         {badge.tag}
                       </span>
-                      <p className="mt-1.5 text-meta leading-snug text-cv-text/45">{badge.body}</p>
+                      <p className="mt-1.5 text-meta leading-snug text-cv-text/55">{badge.body}</p>
                     </div>
                   ))}
                 </div>
@@ -538,7 +538,7 @@ export function LandingContent({
                 {copy.grading.refuse.items.map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
                     <span className="mt-[7px] h-1 w-1 shrink-0 bg-cv-neon/60" aria-hidden="true" />
-                    <span className="text-meta leading-relaxed text-cv-text/50">{item}</span>
+                    <span className="text-meta leading-relaxed text-cv-text/55">{item}</span>
                   </li>
                 ))}
               </ul>
@@ -573,12 +573,12 @@ export function LandingContent({
                         <span className="mt-[7px] h-1 w-1 shrink-0 bg-cv-neon/60" aria-hidden="true" />
                         <div className="min-w-0">
                           <div className="text-caption font-medium text-cv-text/85">{item.name}</div>
-                          <div className="mt-1 text-meta leading-relaxed text-cv-text/45">{item.note}</div>
+                          <div className="mt-1 text-meta leading-relaxed text-cv-text/55">{item.note}</div>
                         </div>
                       </li>
                     ))}
                   </ul>
-                  <p className={`border-t border-cv-hairline/60 px-4 py-2.5 ${mono} text-micro leading-relaxed tracking-[0.06em] text-cv-text/30`}>
+                  <p className={`border-t border-cv-hairline/60 px-4 py-2.5 ${mono} text-micro leading-relaxed tracking-[0.06em] text-cv-text/55`}>
                     {mod.foot}
                   </p>
                 </div>
@@ -604,7 +604,7 @@ export function LandingContent({
                     <Icon name={CASE_POINT_ICONS[i]} className="mt-0.5 h-3.5 w-3.5 text-cv-neon/70" />
                     <div>
                       <h3 className="text-caption font-medium text-cv-text">{point.title}</h3>
-                      <p className="mt-1 text-meta leading-relaxed text-cv-text/45">{point.body}</p>
+                      <p className="mt-1 text-meta leading-relaxed text-cv-text/55">{point.body}</p>
                     </div>
                   </div>
                 ))}
@@ -642,16 +642,16 @@ export function LandingContent({
                   <span className="absolute -bottom-px -right-px h-2 w-2 border-b border-r border-cv-neon/45" />
                 </div>
                 <div className="flex items-center justify-between border-b border-cv-hairline/70 px-4 py-2.5">
-                  <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/45`}>
+                  <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                     {copy.investigate.panel.title}
                   </span>
-                  <span className={`${mono} text-micro tracking-[0.14em] text-cv-text/25`}>
+                  <span className={`${mono} text-micro tracking-[0.14em] text-cv-text/55`}>
                     {copy.investigate.panel.path}
                   </span>
                 </div>
                 <div className="p-4">
                   <div className="border border-cv-hairline bg-cv-void p-3">
-                    <p className={`${mono} text-micro uppercase tracking-[0.16em] text-cv-text/25`}>
+                    <p className={`${mono} text-micro uppercase tracking-[0.16em] text-cv-text/55`}>
                       {copy.investigate.panel.pastedLabel}
                     </p>
                     <p className="mt-1.5 text-meta leading-relaxed text-cv-text/60">
@@ -664,11 +664,11 @@ export function LandingContent({
                         <Icon
                           name={row.state === "ok" ? "check" : row.state === "warn" ? "warn" : "minus"}
                           className={`h-3 w-3 ${
-                            row.state === "ok" ? "text-cv-neon" : row.state === "warn" ? "text-cv-warn" : "text-cv-text/30"
+                            row.state === "ok" ? "text-cv-neon" : row.state === "warn" ? "text-cv-warn" : "text-cv-text/55"
                           }`}
                           width={2.4}
                         />
-                        <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/40`}>
+                        <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                           {row.label}
                         </span>
                         <span className="ml-auto truncate text-right font-mono text-meta text-cv-text/55">
@@ -685,7 +685,7 @@ export function LandingContent({
                       {copy.investigate.panel.result}
                     </p>
                   </div>
-                  <p className={`mt-3 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/20`}>
+                  <p className={`mt-3 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/55`}>
                     {copy.investigate.panel.note}
                   </p>
                 </div>
@@ -710,7 +710,7 @@ export function LandingContent({
                   {copy.maritime.stats.map((stat) => (
                     <div key={stat.label} className="bg-cv-void px-3 py-3 text-center">
                       <div className={`${mono} text-base text-cv-text`}>{stat.n}</div>
-                      <div className={`mt-0.5 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/30`}>
+                      <div className={`mt-0.5 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/55`}>
                         {stat.label}
                       </div>
                     </div>
@@ -732,7 +732,7 @@ export function LandingContent({
                       point={chip}
                       aria={copy.maritime.chipAria(chip.name)}
                       onFly={onFlyPoint}
-                      className={`border border-cv-hairline px-2 py-1 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/45 no-underline transition-colors hover:border-cv-neon/60 hover:text-cv-text motion-reduce:transition-none`}
+                      className={`border border-cv-hairline px-2 py-1 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/55 no-underline transition-colors hover:border-cv-neon/60 hover:text-cv-text motion-reduce:transition-none`}
                     >
                       {chip.label}
                     </ChokePointAction>
@@ -741,7 +741,7 @@ export function LandingContent({
                 <div className="mt-5 border border-cv-hairline/70">
                   <div className="flex items-center gap-2 border-b border-cv-hairline/60 px-3.5 py-2.5">
                     <Icon name="anchor" className="h-3.5 w-3.5 text-cv-text/35" />
-                    <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/40`}>
+                    <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                       {copy.maritime.insideTitle}
                     </span>
                   </div>
@@ -753,7 +753,7 @@ export function LandingContent({
                     ))}
                   </ul>
                 </div>
-                <p className="mt-4 text-meta leading-relaxed text-cv-text/40">{copy.maritime.note}</p>
+                <p className="mt-4 text-meta leading-relaxed text-cv-text/55">{copy.maritime.note}</p>
               </div>
             </div>
           </div>
@@ -775,7 +775,7 @@ export function LandingContent({
               <div className="border border-cv-hairline bg-[#0B0D0F]">
                 <div className="flex items-center gap-2 border-b border-cv-hairline/70 px-4 py-2.5">
                   <Icon name="mail" className="h-3.5 w-3.5 text-cv-text/35" />
-                  <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/45`}>
+                  <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                     {copy.briefing.schedule.title}
                   </span>
                 </div>
@@ -784,34 +784,34 @@ export function LandingContent({
                     <span className={`${mono} text-meta text-cv-neon`}>{copy.briefing.schedule.dailyTime}</span>
                     <span className="flex-1 text-meta text-cv-text/70">{copy.briefing.schedule.dailyTitle}</span>
                   </div>
-                  <p className="mt-1 text-meta leading-relaxed text-cv-text/40">
+                  <p className="mt-1 text-meta leading-relaxed text-cv-text/55">
                     {copy.briefing.schedule.dailyBody}
                   </p>
                 </div>
                 <div className="px-4 py-3">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className={`${mono} text-meta text-cv-text/50`}>{copy.briefing.schedule.deepTime}</span>
+                    <span className={`${mono} text-meta text-cv-text/55`}>{copy.briefing.schedule.deepTime}</span>
                     <span className="flex-1 text-meta text-cv-text/70">{copy.briefing.schedule.deepTitle}</span>
                   </div>
                   <div className="mt-2.5 divide-y divide-cv-hairline/40">
                     {copy.briefing.schedule.days.map((day) => (
                       <div key={day.day} className="flex items-center gap-3 py-1.5">
-                        <span className={`w-7 shrink-0 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/25`}>
+                        <span className={`w-7 shrink-0 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/55`}>
                           {day.day}
                         </span>
-                        <span className="text-meta text-cv-text/50">{day.label}</span>
+                        <span className="text-meta text-cv-text/55">{day.label}</span>
                       </div>
                     ))}
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5 border-t border-cv-hairline/60 px-4 py-3">
                   <Icon name="smartphone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cv-text/30" />
-                  <p className="text-meta leading-relaxed text-cv-text/40">{copy.briefing.schedule.pwa}</p>
+                  <p className="text-meta leading-relaxed text-cv-text/55">{copy.briefing.schedule.pwa}</p>
                 </div>
                 <div className="grid grid-cols-3 gap-px border-t border-cv-hairline/70 bg-cv-hairline/70">
                   {copy.briefing.schedule.facts.map((fact) => (
                     <div key={fact} className="bg-cv-void px-3 py-2.5 text-center">
-                      <span className={`${mono} text-micro leading-relaxed text-cv-text/35`}>{fact}</span>
+                      <span className={`${mono} text-micro leading-relaxed text-cv-text/55`}>{fact}</span>
                     </div>
                   ))}
                 </div>
@@ -820,7 +820,7 @@ export function LandingContent({
               <div>
                 <LandingSignup />
                 <p
-                  className={`mt-4 border-t border-cv-hairline/50 pt-3 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/25`}
+                  className={`mt-4 border-t border-cv-hairline/50 pt-3 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/55`}
                 >
                   {copy.briefing.betaNote}
                 </p>
@@ -851,7 +851,7 @@ export function LandingContent({
                         +
                       </span>
                     </summary>
-                    <p className="mt-2.5 max-w-xl text-caption leading-relaxed text-cv-text/50">{item.a}</p>
+                    <p className="mt-2.5 max-w-xl text-caption leading-relaxed text-cv-text/55">{item.a}</p>
                   </details>
                 ))}
               </div>
@@ -873,21 +873,21 @@ export function LandingContent({
                   CONFLICT<span className="text-cv-neon">·</span>VIEW
                 </span>
               </div>
-              <p className="mt-3 max-w-sm text-meta leading-relaxed text-cv-text/40">{copy.footer.tagline}</p>
+              <p className="mt-3 max-w-sm text-meta leading-relaxed text-cv-text/55">{copy.footer.tagline}</p>
               <div className="mt-4">{renderEnter("footer")}</div>
               <nav aria-label={copy.navAria} className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
                 {copy.nav.map((item) => (
                   <a
                     key={item.id}
                     href={`#${item.id}`}
-                    className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/35 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                    className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
                   >
                     {item.label}
                   </a>
                 ))}
                 <a
                   href="/corrections"
-                  className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/35 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                  className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
                 >
                   {copy.footer.corrections}
                 </a>
@@ -896,7 +896,7 @@ export function LandingContent({
 
             <div className="border border-cv-hairline/70 bg-cv-void p-4">
               <div className="flex items-center justify-between border-b border-cv-hairline/50 pb-2">
-                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/30`}>
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
                   {copy.footer.summaryTitle}
                 </span>
                 <span className={`flex items-center gap-1.5 ${mono} text-micro uppercase tracking-[0.14em] text-cv-neon/70`}>
@@ -906,25 +906,25 @@ export function LandingContent({
               </div>
               <div className="mt-2.5 space-y-1">
                 {copy.footer.summary.map((line) => (
-                  <p key={line} className="font-mono text-micro leading-relaxed text-cv-text/35">
+                  <p key={line} className="font-mono text-micro leading-relaxed text-cv-text/55">
                     <span className="text-cv-neon/50">&gt;</span> {line}
                   </p>
                 ))}
               </div>
               <a
                 href="#top"
-                className={`mt-3 inline-flex ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/40 no-underline transition-colors hover:text-cv-neon motion-reduce:transition-none`}
+                className={`mt-3 inline-flex ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-neon motion-reduce:transition-none`}
               >
                 ↑ {copy.footer.backToTop}
               </a>
             </div>
           </div>
 
-          <p className="mt-8 max-w-[720px] border-t border-cv-hairline/50 pt-5 text-meta leading-relaxed text-cv-text/30">
+          <p className="mt-8 max-w-[720px] border-t border-cv-hairline/50 pt-5 text-meta leading-relaxed text-cv-text/55">
             {copy.footer.disclaimer}
           </p>
           <div
-            className={`mt-4 flex flex-col gap-2 ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/20 sm:flex-row sm:items-center sm:justify-between`}
+            className={`mt-4 flex flex-col gap-2 ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 sm:flex-row sm:items-center sm:justify-between`}
           >
             <span>{copy.footer.legal}</span>
             <span>{copy.footer.independent}</span>

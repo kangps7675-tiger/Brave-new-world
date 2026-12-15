@@ -42,18 +42,18 @@ export function LandingCasePreview() {
       <div className="relative border border-cv-hairline bg-[#0B0D0F]/90 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)] backdrop-blur">
         <Reticle />
         <div className="flex items-center justify-between border-b border-cv-hairline/70 px-4 py-2.5">
-          <span className={`${mono} text-micro uppercase tracking-[0.2em] text-cv-text/45`}>{card.file}</span>
+          <span className={`${mono} text-micro uppercase tracking-[0.2em] text-cv-text/55`}>{card.file}</span>
           <span className={`${mono} text-micro uppercase tracking-[0.16em] text-cv-warn`}>{card.verdict}</span>
         </div>
         <div className="px-4 pb-4 pt-3.5">
-          <p className={`${mono} text-micro uppercase tracking-[0.18em] text-cv-text/30`}>{card.kind}</p>
+          <p className={`${mono} text-micro uppercase tracking-[0.18em] text-cv-text/55`}>{card.kind}</p>
           <h3 className="mt-1.5 max-w-[280px] text-body font-medium leading-snug text-cv-text">
             {card.headline}
           </h3>
 
           <div className="mt-3.5 border-y border-cv-hairline/60 py-2.5">
             <div className={`flex items-center justify-between ${mono} text-micro uppercase tracking-[0.14em]`}>
-              <span className="text-cv-text/35">{card.step}</span>
+              <span className="text-cv-text/55">{card.step}</span>
               <span className="text-cv-warn">{card.axesCount}</span>
             </div>
             <div className="mt-2 flex gap-1" aria-hidden="true">
@@ -69,12 +69,12 @@ export function LandingCasePreview() {
                 <span
                   className={`h-1 w-1 shrink-0 rounded-full ${row.state === "hit" ? AXIS_DOT.hit : AXIS_DOT.none}`}
                 />
-                <span className={`${mono} text-micro uppercase tracking-[0.1em] text-cv-text/45`}>
+                <span className={`${mono} text-micro uppercase tracking-[0.1em] text-cv-text/55`}>
                   {row.label}
                 </span>
                 <span
                   className={`ml-auto ${mono} text-micro tracking-[0.04em] ${
-                    row.state === "hit" ? "text-cv-ok" : "text-cv-text/35"
+                    row.state === "hit" ? "text-cv-ok" : "text-cv-text/55"
                   }`}
                 >
                   {row.value}
@@ -85,7 +85,7 @@ export function LandingCasePreview() {
 
           <div className="mt-2 border border-cv-hairline/60 bg-white/[0.015]">
             <div
-              className={`border-b border-cv-hairline/50 px-2.5 py-1.5 ${mono} text-micro uppercase tracking-[0.16em] text-cv-text/25`}
+              className={`border-b border-cv-hairline/50 px-2.5 py-1.5 ${mono} text-micro uppercase tracking-[0.16em] text-cv-text/55`}
             >
               {card.tableTitle}
             </div>
@@ -95,7 +95,7 @@ export function LandingCasePreview() {
                 className="flex items-center gap-2 border-b border-cv-hairline/30 px-2.5 py-1.5 last:border-b-0"
               >
                 <span className="truncate text-caption text-cv-text/65">{row.claim}</span>
-                <span className={`ml-auto shrink-0 ${mono} text-micro text-cv-text/25`}>{row.source}</span>
+                <span className={`ml-auto shrink-0 ${mono} text-micro text-cv-text/55`}>{row.source}</span>
                 <span
                   className={`w-[112px] shrink-0 whitespace-nowrap text-right ${mono} text-micro uppercase tracking-[0.08em] ${CLAIM_CHIP[row.tone]}`}
                 >
@@ -105,7 +105,7 @@ export function LandingCasePreview() {
             ))}
           </div>
 
-          <p className={`mt-2.5 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/20`}>
+          <p className={`mt-2.5 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/55`}>
             {card.foot}
           </p>
         </div>
@@ -124,14 +124,14 @@ export function LandingClaimTable() {
   return (
     <div className="border border-cv-hairline bg-[#0B0D0F]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cv-hairline/70 px-4 py-2.5">
-        <span className={`${mono} text-micro uppercase tracking-[0.18em] text-cv-text/45`}>{table.title}</span>
-        <span className={`flex items-center gap-1 ${mono} text-micro tracking-[0.12em] text-cv-text/25`}>
+        <span className={`${mono} text-micro uppercase tracking-[0.18em] text-cv-text/55`}>{table.title}</span>
+        <span className={`flex items-center gap-1 ${mono} text-micro tracking-[0.12em] text-cv-text/55`}>
           <Icon name="link" className="h-2.5 w-2.5" width={2} />
           {table.share}
         </span>
       </div>
       <div
-        className={`grid grid-cols-[minmax(0,1fr)_56px_56px_108px] gap-x-3 border-b border-cv-hairline/50 px-4 py-1.5 ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/25`}
+        className={`grid grid-cols-[minmax(0,1fr)_56px_56px_108px] gap-x-3 border-b border-cv-hairline/50 px-4 py-1.5 ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55`}
       >
         <span>{table.head[0]}</span>
         <span className="text-right">{table.head[1]}</span>
@@ -145,8 +145,8 @@ export function LandingClaimTable() {
             className="grid grid-cols-[minmax(0,1fr)_56px_56px_108px] items-center gap-x-3 px-4 py-2.5 transition-colors hover:bg-white/[0.02] motion-reduce:transition-none"
           >
             <span className="truncate text-caption text-cv-text/70">{row.claim}</span>
-            <span className={`whitespace-nowrap text-right ${mono} text-micro text-cv-text/35`}>{row.press}</span>
-            <span className="truncate text-right font-mono text-micro text-cv-text/35">{row.physical}</span>
+            <span className={`whitespace-nowrap text-right ${mono} text-micro text-cv-text/55`}>{row.press}</span>
+            <span className="truncate text-right font-mono text-micro text-cv-text/55">{row.physical}</span>
             <span
               className={`whitespace-nowrap text-right ${mono} text-micro uppercase tracking-[0.08em] ${CLAIM_CHIP[row.tone]}`}
             >
@@ -158,10 +158,10 @@ export function LandingClaimTable() {
       <div
         className={`flex flex-wrap items-center justify-between gap-2 border-t border-cv-hairline/60 px-4 py-2.5 ${mono} text-micro uppercase tracking-[0.12em]`}
       >
-        <span className="text-cv-text/25">{table.footLeft}</span>
+        <span className="text-cv-text/55">{table.footLeft}</span>
         <span className="text-cv-warn">{table.footRight}</span>
       </div>
-      <p className={`px-4 py-2 ${mono} text-micro uppercase tracking-[0.12em] text-cv-text/20`}>
+      <p className={`px-4 py-2 ${mono} text-micro uppercase tracking-[0.12em] text-cv-text/55`}>
         {table.footNote}
       </p>
     </div>
