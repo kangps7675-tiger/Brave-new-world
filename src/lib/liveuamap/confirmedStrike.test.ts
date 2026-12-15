@@ -166,3 +166,15 @@ describe("liveuaConfirmedStrike — guided bombs", () => {
     ).toBeNull();
   });
 });
+
+describe("불꽃으로 잡히면 안 되는 공격 표현", () => {
+  const at = { lat: 50.4, lng: 30.5, tags: [] as string[] };
+  it("무기 없이 공격이라고만 한 소식은 제외한다", () => {
+    expect(liveuaConfirmedStrike({ ...at, title: "Ransomware attack on hospital in Kyiv", body: "" })).toBeNull();
+    expect(liveuaConfirmedStrike({ ...at, title: "키이우 병원 사이버 공격", body: "" })).toBeNull();
+  });
+  it("가능성·미확인 표현은 제외한다", () => {
+    expect(liveuaConfirmedStrike({ ...at, title: "드론 공격 가능성 경고", body: "" })).toBeNull();
+    expect(liveuaConfirmedStrike({ ...at, title: "Alleged drone strike on depot in Kyiv", body: "" })).toBeNull();
+  });
+});

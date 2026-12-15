@@ -114,3 +114,38 @@ describe("48시간 창 · 드론 타격 표현", () => {
     expect(STRIKE_FLAME_MAX).toBeGreaterThanOrEqual(400);
   });
 });
+
+describe("mergeStrikeFlames: 출처 수", () => {
+  it("같은 사건을 두 출처가 전하면 둘 다 센다", () => {
+    const [kept] = mergeStrikeFlames([
+      [flame({ id: "a", source: "Liveuamap" })],
+      [flame({ id: "b", origin: "rss", source: "RSS · Reuters", lat: 26.3 })],
+    ]);
+    expect(kept?.id).toBe("a");
+    expect(kept?.sourceCount).toBe(2);
+  });
+
+  it("한 곳만 전하면 1이다", () => {
+    const [kept] = mergeStrikeFlames([[flame({ id: "a" })]]);
+    expect(kept?.sourceCount).toBe(1);
+  });
+
+  it("같은 출처가 두 번 올려도 1로 센다", () => {
+    const [kept] = mergeStrikeFlames([
+      [flame({ id: "a" }), flame({ id: "a2", lat: 26.26 })],
+    ]);
+    expect(kept?.sourceCount).toBe(1);
+  });
+
+  it("30km 밖이거나 12시간을 넘긴 사건은 세지 않는다", () => {
+    const [kept] = mergeStrikeFlames([
+      [flame({ id: "a" })],
+      [
+        flame({ id: "far", origin: "rss", source: "RSS · AP", lat: 27.5 }),
+        flame({ id: "old", origin: "rss", source: "RSS · BBC", publishedAt: "2026-10-17T00:00:00Z" }),
+      ],
+    ]);
+    const a = [kept].find((f) => f?.id === "a");
+    expect(a?.sourceCount).toBe(1);
+  });
+});
