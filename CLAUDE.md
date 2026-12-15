@@ -100,6 +100,13 @@
 - 새 레이어·패널은 위 「새 기능·레이어 추가 기준」을 그대로 따른다. 케이스 파일의 증거나 판정에 연결될 때만 노출한다.
 - 이메일(2026-12-15 코드 기준): 매일 한국시간 아침 7시(UTC 22:00, `EMAIL_DIGEST_CRON`)에 일간 브리핑이 한 번 나간다. 구독자가 저장한 국가·언어로 한국어 판(`kr`)과 영어 글로벌 판(`global-en`)이 갈리고, 글로벌 판은 고른 언어로 하루 한 번 번역한다. 내용은 전선별 새 소식과 공식 문서 원문이며 한국어 판에는 한국 시사점이 붙는다. 해운 요약은 본 브리핑을 못 만들었을 때의 대체용이다. 분야 7개 심층 보고서는 선택 가입이고 분야마다 정해진 요일에 간다. 코드는 `workers/cron-ingest/src/emailSub.ts`와 `src/lib/insight/dailyBriefingDispatch.ts`다. `RESEND_API_KEY`와 `EMAIL_FROM`이 없으면 아무것도 보내지 않으므로 실제 발송 여부는 Resend 대시보드로 확인한다. 동의 문구(`emailConsent.ts`)와 랜딩 설명은 이 내용과 맞춰 둔다. 주 4회 발송은 만들지 않았다(`주 4회`라고 쓰지 않는다).
 
+## 전략 투자 속보 (2026-12-16)
+
+투자 화면은 꺼져 있어 경제 피드의 시장 속보(연준·금리·실적)는 그대로 첫 화면에 안 올린다. 예외 하나: 국부펀드·일대일로·국영기업이 항만·반도체·핵심광물·해저케이블·데이터센터·조선·송유관에 돈을 넣거나, 미중이 얽힌 투자·투자 심사(CFIUS, 대외투자 규제)는 지정학으로 본다.
+- 판별은 `src/lib/news/strategicInvestment.ts`. 돈이 움직이고, 전략 분야이고, 국가 주체나 미중이 있어야 통과한다. 투자 심사는 중국이 같이 나오면 분야 단어가 없어도 통과한다.
+- `breakingFlash.ts`의 `shouldOpenBreakingFlash`가 경제 피드 기사 중 이 판별을 통과한 것만 지정학과 같은 등급 창(S, A 7 이상 25분)으로 띄운다. 정세 쪽 `conflictEligible`에도 같은 판별을 더했다.
+- 수집은 `feedCatalog.ts`의 「Sovereign Funds · Strategic Stakes」와 「US–China Investment Screening」 두 검색이 더한다.
+
 ## 서비스명 = conflict-view (임시, 2026-11-11)
 
 서비스명은 당분간 **conflict-view**다. 확정 이름이 아니므로 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch)은 화면에 남기지 않는다.

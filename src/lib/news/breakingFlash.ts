@@ -37,6 +37,7 @@ import {
   isSummitDiplomacyText,
 } from "@/lib/news/summitDiplomacyFlash";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import { isStrategicInvestmentNews } from "@/lib/news/strategicInvestment";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 
 export { isIranRelatedBreakingText };
@@ -695,10 +696,17 @@ export function shouldOpenBreakingFlash(
   }
 
   const priceThreat = isPriceThreatInfrastructureFlash(blob);
+  // 국부펀드·일대일로·미중이 얽힌 전략 분야 투자는 시장 뉴스가 아니라 지정학이다 (2026-12-16)
+  const strategicInvest = isStrategicInvestmentNews(blob);
 
   if (preferEconomy || hero.feedTopic === "economy") {
-    // 지경학 신속 속보(시장·연준·원자재)는 투자 화면과 함께 일단 내린다 (2026-10-20)
-    if (!SHOW_INVESTMENT_UI) return false;
+    // 지경학 신속 속보(시장·연준·원자재)는 투자 화면과 함께 일단 내린다 (2026-10-20).
+    // 전략 투자만 예외로 지정학 등급 창을 그대로 적용한다.
+    if (!SHOW_INVESTMENT_UI) {
+      if (!strategicInvest) return false;
+      if (rank === "S") return true;
+      return rank === "A" && grade >= 7 && age <= FLASH_A_MAX_AGE_MINUTES;
+    }
     // 지정학과 동일 등급 창 — 주제만 지경학 영향력으로 좁힘
     if (rank === "S") {
       return isGeoeconomicImpactFlash(blob) || priceThreat;
@@ -719,7 +727,7 @@ export function shouldOpenBreakingFlash(
   // 안보 재편·외교까지 분류된 주제는 전부 타전 (키네틱·초크 한정 폐지).
   // 단, 완전히 무관한(unknown) 텍스트는 가격위협이 아닌 한 계속 막는다.
   const conflictClass = detectConflictEventClass(blob);
-  const conflictEligible = conflictClass !== "unknown" || priceThreat;
+  const conflictEligible = conflictClass !== "unknown" || priceThreat || strategicInvest;
   if (rank === "S") {
     return conflictEligible;
   }

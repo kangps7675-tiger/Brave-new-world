@@ -1,0 +1,44 @@
+/**
+ * 지정학적으로 의미 있는 투자 뉴스 판별.
+ *
+ * 기업 실적이나 주가가 아니라 국가가 움직이는 큰 돈만 잡는다. 세 조건이 같이 맞아야 한다.
+ *   1) 돈이 움직인다: 투자·인수·지분·출자·펀딩, 또는 투자 심사·제한
+ *   2) 전략 분야다: 항만·반도체·핵심광물·해저케이블·데이터센터·조선·송유관
+ *   3) 국가가 주체이거나 미중이 얽힌다: 국부펀드·국영기업·일대일로·CFIUS·미중
+ * 투자 심사와 제한(CFIUS, 대외투자 규제)은 분야 단어가 없어도 중국이 같이 나오면 통과시킨다.
+ *
+ * 투자 화면(`SHOW_INVESTMENT_UI`)이 꺼져 있어도 이 판별을 통과한 경제 피드 기사는 지정학 속보로 본다.
+ */
+
+const MONEY_MOVE_RE =
+  /\b(invest(?:s|ed|ing|ment|ments)?|stakes?|acquir(?:e|es|ed|ing)|acquisition|takeover|buy(?:s|ing)?\s+(?:a\s+)?(?:majority|controlling)|fund(?:s|ed|ing)|bankroll(?:s|ed)?|fdi|pledg(?:e|es|ed)|concession|lease[sd]?)\b|투자|인수|지분|출자|유치|펀딩|조성|임차|운영권|사업권/i;
+
+const STRATEGIC_SECTOR_RE =
+  /\b((?:sea|container|deep[\s-]?water)?\s?ports?|terminals?|shipyards?|shipbuilding|semiconductors?|chips?|fabs?|foundr(?:y|ies)|critical\s?minerals?|rare\s?earths?|lithium|cobalt|nickel|graphite|subsea\s?cables?|undersea\s?cables?|submarine\s?cables?|data\s?cent(?:er|re)s?|ai\s?(?:chips?|compute|infrastructure)|pipelines?|lng\s?terminals?|power\s?grids?)\b|항만|항구|터미널|조선소|조선업|반도체|핵심\s?광물|희토류|리튬|코발트|니켈|흑연|해저\s?케이블|데이터\s?센터|송유관|가스관|전력망/i;
+
+const STATE_ACTOR_RE =
+  /\b(sovereign\s?wealth\s?funds?|swf\b|pif\b|public\s?investment\s?fund|qatar\s?investment\s?authority|qia\b|adia\b|abu\s?dhabi\s?investment\s?authority|mubadala|adq\b|china\s?investment\s?corp(?:oration)?|\bcic\b|temasek|gic\b|state[\s-]?owned|soe\b|soes\b|cosco|china\s?merchants|cmport|belt\s?and\s?road|bri\b|aiib|development\s?bank|export[\s-]?import\s?bank|exim|cfius|outbound\s?investment|investment\s?screening)\b|국부\s?펀드|국영|일대일로|국책\s?은행|수출입\s?은행|정부\s?(?:주도|지원)|투자\s?심사|대외\s?투자\s?(?:규제|제한)/i;
+
+const US_CHINA_RE =
+  /\b(?:u\.?s\.?|united\s?states|american|washington)\b[^.]{0,80}\b(?:china|chinese|beijing)\b|\b(?:china|chinese|beijing)\b[^.]{0,80}\b(?:u\.?s\.?|united\s?states|american|washington)\b|미중|미·중|미국[^.]{0,30}중국|중국[^.]{0,30}미국/i;
+
+/** 투자 심사·제한 — 분야 단어가 없어도 중국과 같이 나오면 지정학이다 */
+const SCREENING_RE =
+  /\b(cfius|reverse\s?cfius|outbound\s?investment|investment\s?screening|divest(?:iture|ment)?|forced\s?sale|blocked?\s+(?:the\s+)?(?:acquisition|takeover|deal))\b|투자\s?심사|대외\s?투자\s?(?:규제|제한)|강제\s?매각|인수\s?(?:차단|불허)/i;
+
+const CHINA_RE = /\b(china|chinese|beijing|prc)\b|중국|베이징/i;
+
+/** 투자라는 단어가 들어 있어도 지정학이 아닌 글 */
+const NOISE_RE =
+  /\b(crypto|bitcoin|meme\s?stock|real\s?estate\s?listing|celebrity|box\s?office|startup\s?round|series\s?[a-c]\b|ipo\s?pricing)\b|가상\s?자산|비트코인|연예|스타트업\s?투자\s?유치/i;
+
+export function isStrategicInvestmentNews(text: string): boolean {
+  if (!text.trim()) return false;
+  if (NOISE_RE.test(text)) return false;
+
+  if (SCREENING_RE.test(text) && CHINA_RE.test(text)) return true;
+
+  if (!MONEY_MOVE_RE.test(text)) return false;
+  if (!STRATEGIC_SECTOR_RE.test(text)) return false;
+  return STATE_ACTOR_RE.test(text) || US_CHINA_RE.test(text);
+}

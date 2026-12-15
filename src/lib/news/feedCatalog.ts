@@ -1412,6 +1412,26 @@ const SHARED_ECONOMY: NewsFeedDef[] = [
   },
   {
     url: G(
+      '("sovereign wealth fund" OR PIF OR "Qatar Investment Authority" OR ADIA OR Mubadala OR "China Investment Corporation" OR Temasek OR "state-owned") (port OR terminal OR semiconductor OR "critical minerals" OR "rare earth" OR "subsea cable" OR "data center" OR shipyard OR pipeline) (stake OR invest OR acquire OR acquisition)',
+    ),
+    name: "Google · Sovereign Funds · Strategic Stakes",
+    theater: "global",
+    topic: "economy",
+    econGenre: "infra",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(CFIUS OR "outbound investment" OR "reverse CFIUS" OR "investment screening" OR divestiture OR "Chinese investment" OR "Chinese acquisition") (China OR Chinese OR Beijing) (semiconductor OR port OR "critical minerals" OR "data center" OR "AI chips" OR shipbuilding OR battery)',
+    ),
+    name: "Google · US–China Investment Screening",
+    theater: "global",
+    topic: "economy",
+    econGenre: "macro",
+    unfiltered: true,
+  },
+  {
+    url: G(
       '(Japan OR Korea OR India OR ASEAN OR Taiwan OR "Bank of Japan" OR "Bank of Korea" OR RBI OR "Central Bank of Taiwan") (rate OR inflation OR GDP OR semiconductor OR supply chain OR FDI)',
     ),
     name: "Google · Asia Macro · Peers",

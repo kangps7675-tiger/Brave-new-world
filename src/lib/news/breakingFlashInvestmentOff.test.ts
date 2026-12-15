@@ -28,4 +28,13 @@ describe("투자 화면을 내린 기본 상태", () => {
   it("지정학 속보는 그대로 띄운다", () => {
     expect(shouldOpenBreakingFlash(hero("Missile strike hits port in Odesa"), false)).toBe(true);
   });
+
+  it("국부펀드·미중 전략 투자는 경제 피드에서 와도 띄운다", () => {
+    expect(shouldOpenBreakingFlash(hero("Saudi PIF takes stake in Asian data center operator", "economy"), true)).toBe(true);
+    expect(shouldOpenBreakingFlash(hero("CFIUS blocks Chinese acquisition of US chip firm", "economy"), true)).toBe(true);
+  });
+
+  it("일반 기업 투자 소식은 경제 피드에서 오면 계속 내린다", () => {
+    expect(shouldOpenBreakingFlash(hero("Local firm invests in new semiconductor fab", "economy"), true)).toBe(false);
+  });
 });
