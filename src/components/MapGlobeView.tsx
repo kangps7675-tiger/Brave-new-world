@@ -42,6 +42,7 @@ import {
 } from "@/lib/frontlineLayers";
 import { isMapOverlayClick } from "@/lib/mapOverlayClick";
 import dynamic from "next/dynamic";
+import StarField from "@/components/globe/StarField";
 import CelestialOverlay from "@/components/globe/CelestialOverlay";
 import Map, {
   Layer,
@@ -3402,6 +3403,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ) : contextLost ? (
         <WebglContextLostOverlay onRetry={handleContextRetry} />
       ) : null}
+      {basemapMode !== "terrain" && !ultraLite ? <StarField /> : null}
       <Map
         ref={mapRef}
         mapStyle={mapStyleUrl}
