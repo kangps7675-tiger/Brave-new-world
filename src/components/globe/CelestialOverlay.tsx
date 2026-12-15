@@ -40,13 +40,23 @@ export default function CelestialOverlay() {
     let moon: CelestialPoint = moonPoint(new Date());
 
     const place = () => {
+      try {
+        draw();
+      } catch {
+        /* 장식이다. 계산이 틀어져도 지도는 살린다 */
+      }
+    };
+
+    const draw = () => {
       const sunEl = sunRef.current;
       const moonEl = moonRef.current;
       if (!sunEl || !moonEl) return;
       const canvas = map.getCanvas();
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
-      const tr = (map as unknown as { transform: { worldSize: number; cameraToCenterDistance: number } }).transform;
+      // MapLibre v6 지도 객체는 transform을 내놓지 않는다. 공개된 줌·시야각으로 같은 값을 만든다.
+      const worldSize = 512 * Math.pow(2, map.getZoom());
+      const fovRad = map.getVerticalFieldOfView() * RAD;
       const center = map.getCenter();
       const cam: GlobeCamera = {
         width,
@@ -55,8 +65,8 @@ export default function CelestialOverlay() {
         centerLng: center.lng,
         bearing: map.getBearing(),
         pitch: map.getPitch(),
-        radiusPx: tr.worldSize / (2 * Math.PI) / Math.max(0.01, Math.cos(center.lat * RAD)),
-        cameraToCenterPx: tr.cameraToCenterDistance,
+        radiusPx: worldSize / (2 * Math.PI) / Math.max(0.01, Math.cos(center.lat * RAD)),
+        cameraToCenterPx: height / 2 / Math.tan(fovRad / 2),
       };
       const s = projectBody(sun, SUN_DISTANCE, cam);
       const m = projectBody(moon, MOON_DISTANCE, cam);
