@@ -126,6 +126,7 @@ import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
+import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
@@ -6519,10 +6520,12 @@ export function GlobeDashboard({
         title: layerPrefs.labelLanguage === "en" ? it.titleEn || it.title : it.title,
         lat: Number.isFinite(it.lat) ? it.lat : null,
         lng: Number.isFinite(it.lng) ? it.lng : null,
+        source: it.sourceLabel ?? null,
+        category: deskCategory(it, liveDeskShipIds.has(it.id)),
       })),
       db: liveTelemetryCounts,
     });
-  }, [deskItems, layerPrefs.labelLanguage, liveTelemetryCounts]);
+  }, [deskItems, layerPrefs.labelLanguage, liveDeskShipIds, liveTelemetryCounts]);
 
   /** 열린 속보가 미사일 발사 글이고 기종이 읽히면 그 속보 위치 기준 사거리 원을 지구본에 그린다 */
   const autoMissileRanges = useAutoMissileRanges(deskOpenId != null);
@@ -7944,12 +7947,19 @@ export function GlobeDashboard({
         intelStackRef={intelStackRef}
         layerPrefs={layerPrefs}
         liveTelemetry={
-          <LiveTelemetryStrip
-            lang={labelLanguage}
-            compact={isCompactUi}
-            counts={liveTelemetryCounts}
-            onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
-          />
+          <>
+            {/* 새 소식이 들어오면 화면 테두리가 먼저 반응한다 — 지도 위에 겹치는 고정 층이라 이 자리에서 띄운다 */}
+            <FlashAlertOverlay
+              lang={labelLanguage}
+              onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
+            />
+            <LiveTelemetryStrip
+              lang={labelLanguage}
+              compact={isCompactUi}
+              counts={liveTelemetryCounts}
+              onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
+            />
+          </>
         }
         externalLayerChips={
           <ExternalLayerChips

@@ -1,0 +1,220 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  BREAKING_BANNER_MS,
+  FLASH_NEWS_REASON,
+  clearFlashEdge,
+  dismissFlashBanner,
+  FLASH_EDGE_SOFT,
+  FLASH_EDGE_STRONG,
+  FLASH_PULSES,
+  FLASH_PULSE_MS,
+  FLASH_SAME_KIND_GAP_MS,
+  flashPulseDelays,
+  flashTotalMs,
+  getFlashAlertState,
+  pushFlashAlert,
+  resetFlashAlert,
+  shouldFlashEdge,
+  subscribeFlashAlert,
+  type FlashAlert,
+} from "./flashAlert";
+
+function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAlert {
+  return {
+    id: `${kind}:${at}`,
+    kind,
+    title,
+    source: null,
+    category: null,
+    lat: null,
+    lng: null,
+    at,
+  };
+}
+
+describe("번쩍임 시간", () => {
+  it("셋 다 세 번 튄다 — 한 번은 지나가고 두 번은 모자란다", () => {
+    expect(FLASH_PULSES.surge).toBe(3);
+    expect(FLASH_PULSES.drop).toBe(3);
+    expect(FLASH_PULSES.breaking).toBe(3);
+  });
+
+  it("1.2~1.4초 안에 끝난다 — 초당 3회를 넘지 않는 선(광과민 안전)", () => {
+    for (const kind of ["surge", "drop"] as const) {
+      expect(flashTotalMs(kind)).toBeGreaterThanOrEqual(1_100);
+      expect(flashTotalMs(kind)).toBeLessThanOrEqual(1_300);
+    }
+    expect(flashTotalMs("breaking")).toBeGreaterThanOrEqual(1_300);
+    expect(flashTotalMs("breaking")).toBeLessThanOrEqual(1_500);
+    // 1초에 3회를 넘는 섬광은 광과민 발작을 일으킨다 — 펄스 간격이 333ms 아래로 내려가면 안 된다
+    for (const kind of ["surge", "drop", "breaking"] as const) {
+      expect(FLASH_PULSE_MS[kind]).toBeGreaterThanOrEqual(334);
+      expect(1_000 / FLASH_PULSE_MS[kind]).toBeLessThan(3);
+    }
+  });
+
+  it("펄스는 겹치지 않게 한 번의 길이만큼씩 떨어진다", () => {
+    expect(flashPulseDelays("surge")).toEqual([0, FLASH_PULSE_MS.surge, FLASH_PULSE_MS.surge * 2]);
+    expect(flashPulseDelays("breaking")).toEqual([
+      0,
+      FLASH_PULSE_MS.breaking,
+      FLASH_PULSE_MS.breaking * 2,
+    ]);
+  });
+
+  it("속보 분류마다 «무슨 속보인가»를 한국어·영어로 갖고 있다", () => {
+    for (const [category, label] of Object.entries(FLASH_NEWS_REASON)) {
+      expect(category.length).toBeGreaterThan(0);
+      expect(label.ko.length).toBeGreaterThan(0);
+      expect(label.en.length).toBeGreaterThan(0);
+      expect(label.ko).toMatch(/[가-힣]/);
+      expect(label.en).not.toMatch(/[가-힣]/);
+    }
+  });
+
+  it("색은 종류마다 다르다 — 급등 초록, 급락 붉은색, 속보 호박빛", () => {
+    expect(FLASH_EDGE_STRONG.surge).toBe("#22C55E");
+    expect(FLASH_EDGE_STRONG.drop).toBe("#F43F5E");
+    expect(FLASH_EDGE_STRONG.breaking).toBe("#F59E0B");
+    const all = Object.values(FLASH_EDGE_STRONG).concat(Object.values(FLASH_EDGE_SOFT));
+    for (const color of all) expect(color).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+});
+
+describe("무엇을 먼저 그릴까", () => {
+  it("아무것도 없으면 그린다", () => {
+    expect(shouldFlashEdge(edgeOf("breaking", 1_000), null, 1_000)).toBe(true);
+  });
+
+  it("같은 종류가 곧바로 또 오면 삼킨다 — 한 사건이 여러 번 울리지 않게", () => {
+    const current = edgeOf("surge", 1_000);
+    expect(shouldFlashEdge(edgeOf("surge", 1_500), current, 1_500)).toBe(false);
+    expect(shouldFlashEdge(edgeOf("surge", 1_000 + FLASH_SAME_KIND_GAP_MS), current, 1_000 + FLASH_SAME_KIND_GAP_MS)).toBe(true);
+  });
+
+  it("폴리마켓은 속보를 이긴다 — 앞의 배너가 남아 있어도 테두리는 폴리마켓 색으로", () => {
+    const current = edgeOf("breaking", 1_000);
+    expect(shouldFlashEdge(edgeOf("surge", 1_100), current, 1_100)).toBe(true);
+    expect(shouldFlashEdge(edgeOf("drop", 1_100), current, 1_100)).toBe(true);
+  });
+
+  it("속보는 폴리마켓 테두리가 살아 있는 동안 끼어들지 못한다", () => {
+    const current = edgeOf("drop", 1_000);
+    expect(shouldFlashEdge(edgeOf("breaking", 1_200), current, 1_200)).toBe(false);
+  });
+
+  it("급등과 급락은 같은 세기 — 서로를 밀어내지 않지만 앞의 것이 끝나면 바뀐다", () => {
+    const current = edgeOf("surge", 1_000);
+    expect(shouldFlashEdge(edgeOf("drop", 1_100), current, 1_100)).toBe(false);
+    expect(shouldFlashEdge(edgeOf("drop", 2_900), current, 2_900)).toBe(true);
+  });
+
+  it("시계가 뒤로 갔으면 앞의 것을 오래된 것으로 보지 않는다", () => {
+    const current = edgeOf("breaking", 5_000);
+    expect(shouldFlashEdge(edgeOf("breaking", 4_000, "다른 소식"), current, 4_000)).toBe(false);
+  });
+});
+
+describe("알림 세우기", () => {
+  beforeEach(() => {
+    resetFlashAlert();
+  });
+
+  it("제목이 비면 아무것도 세우지 않는다", () => {
+    expect(pushFlashAlert({ kind: "breaking", title: "   " }, 1_000)).toBeNull();
+    expect(getFlashAlertState().edge).toBeNull();
+  });
+
+  it("속보는 테두리와 배너를 함께 세운다", () => {
+    const pushed = pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "호르무즈 통항 중단",
+        source: "Reuters",
+        category: "strike",
+        lat: 26.5,
+        lng: 56.2,
+      },
+      1_000,
+    );
+    expect(pushed).not.toBeNull();
+    const state = getFlashAlertState();
+    expect(state.edge?.title).toBe("호르무즈 통항 중단");
+    expect(state.banner?.source).toBe("Reuters");
+    expect(state.banner?.category).toBe("strike");
+    expect(state.banner?.lat).toBe(26.5);
+    expect(state.edgeSeq).toBe(1);
+    expect(state.bannerSeq).toBe(1);
+  });
+
+  it("폴리마켓은 테두리만 — 배너 자리는 건드리지 않는다", () => {
+    pushFlashAlert({ kind: "breaking", title: "속보 하나" }, 1_000);
+    pushFlashAlert({ kind: "surge", title: "호르무즈 봉쇄 확률" }, 3_000);
+    const state = getFlashAlertState();
+    expect(state.edge?.kind).toBe("surge");
+    expect(state.banner?.title).toBe("속보 하나");
+  });
+
+  it("폴리마켓이 속보를 이겨도 배너는 제 시간을 채운다", () => {
+    pushFlashAlert({ kind: "breaking", title: "속보 하나" }, 1_000);
+    pushFlashAlert({ kind: "drop", title: "확률 급락" }, 1_100);
+    expect(getFlashAlertState().banner?.title).toBe("속보 하나");
+    expect(BREAKING_BANNER_MS).toBe(6_000);
+  });
+
+  it("같은 속보가 곧바로 다시 와도 배너를 두 번 세우지 않는다", () => {
+    pushFlashAlert({ kind: "breaking", title: "같은 소식" }, 1_000);
+    pushFlashAlert({ kind: "breaking", title: "같은 소식" }, 1_300);
+    expect(getFlashAlertState().bannerSeq).toBe(1);
+  });
+
+  it("좌표가 숫자가 아니면 null로 둔다 — 지도에 엉뚱한 점을 찍지 않는다", () => {
+    pushFlashAlert(
+      { kind: "breaking", title: "좌표 없는 소식", lat: Number.NaN, lng: Number.POSITIVE_INFINITY },
+      1_000,
+    );
+    expect(getFlashAlertState().banner?.lat).toBeNull();
+    expect(getFlashAlertState().banner?.lng).toBeNull();
+  });
+
+  it("구독자에게 바뀐 것을 알린다", () => {
+    let calls = 0;
+    const off = subscribeFlashAlert(() => {
+      calls += 1;
+    });
+    pushFlashAlert({ kind: "breaking", title: "소식" }, 1_000);
+    expect(calls).toBe(1);
+    off();
+    pushFlashAlert({ kind: "surge", title: "급등" }, 3_000);
+    expect(calls).toBe(1);
+  });
+});
+
+describe("알림 내리기", () => {
+  beforeEach(() => {
+    resetFlashAlert();
+  });
+
+  it("배너만 내리고 테두리는 남긴다", () => {
+    pushFlashAlert({ kind: "breaking", title: "소식" }, 1_000);
+    dismissFlashBanner();
+    const state = getFlashAlertState();
+    expect(state.banner).toBeNull();
+    expect(state.edge).not.toBeNull();
+  });
+
+  it("그 사이에 새 배너가 섰으면 옛 id로는 내리지 않는다", () => {
+    pushFlashAlert({ kind: "breaking", title: "첫 소식" }, 1_000);
+    const firstId = getFlashAlertState().banner?.id;
+    pushFlashAlert({ kind: "breaking", title: "둘째 소식" }, 5_000);
+    dismissFlashBanner(firstId);
+    expect(getFlashAlertState().banner?.title).toBe("둘째 소식");
+  });
+
+  it("테두리도 같은 방식으로 내린다", () => {
+    pushFlashAlert({ kind: "surge", title: "급등" }, 1_000);
+    clearFlashEdge();
+    expect(getFlashAlertState().edge).toBeNull();
+    expect(getFlashAlertState().banner).toBeNull();
+  });
+});

@@ -212,7 +212,7 @@ describe("spikeTrigger", () => {
       now: NOW,
       lang: "ko",
     });
-    expect(line).toEqual({ kind: "unknown", text: "이유 미확인 · 뉴스 대기 중" });
+    expect(line).toEqual({ kind: "unknown", text: "원인 미확인 (관련 보도·큰손 없음)" });
   });
 
   it("근거를 못 받았으면 큰손이 보여도 «뉴스 아직 없음»이라고 하지 않는다", () => {
@@ -238,11 +238,11 @@ describe("spikeTrigger", () => {
   it("둘 다 없으면 미확인 문구", () => {
     expect(resolveSpikeTrigger({ evidence: evidence(), whales: whales([]), now: NOW, lang: "ko" })).toEqual({
       kind: "unknown",
-      text: "이유 미확인 · 뉴스 대기 중",
+      text: "원인 미확인 (관련 보도·큰손 없음)",
     });
     expect(resolveSpikeTrigger({ evidence: null, whales: null, now: NOW, lang: "en" })).toEqual({
       kind: "unknown",
-      text: "No clear trigger yet",
+      text: "Unverified cause (no data)",
     });
   });
 });

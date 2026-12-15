@@ -3,7 +3,8 @@
  *
  * 음원 파일을 받아 오지 않으므로 첫 알림이 늦지 않고, 라이선스도 붙지 않는다.
  * 급등은 밝게 올라가는 세 음, 급락은 낮게 내려가는 두 음. 두 소리는 첫 음부터 다르고
- * 방향도 반대라, 화면을 보지 않아도 어느 쪽인지 알 수 있다.
+ * 방향도 반대라, 화면을 보지 않아도 어느 쪽인지 알 수 있다. 음량과 어택은 "배경음"이 아니라
+ * "경보" 쪽으로 옮겼다 — 화면이 번쩍이는 순간 소리도 같이 때려야 하나의 사건으로 읽힌다.
  *
  * 브라우저는 사용자가 화면을 만지기 전까지 AudioContext를 잠가 둔다. 잠겨 있으면
  * 소리만 조용히 건너뛰고 콘솔에는 아무것도 남기지 않는다. 알림이 안 났다고 앱이
@@ -54,14 +55,17 @@ export const TICK_MIN_DELTA_PP = 0.1;
 /** 급변 알림음이 끝나고 이만큼은 틱을 참는다 — 두 소리가 겹치면 알림음이 뭉개진다 */
 export const TICK_AFTER_SPIKE_HOLD_MS = SPIKE_CHIME_MS + 500;
 
-/** 틱 음량 — 급변 알림음의 최대치(0.18 × 0.66 ≒ 0.12)보다 훨씬 아래 */
+/** 틱 음량 — 급변 알림음의 최대치(0.24 × 0.66 ≒ 0.16)보다 훨씬 아래 */
 const TICK_GAIN = 0.045;
 
 /** 상승은 살짝 맑게, 하락은 살짝 가라앉게 */
 const TICK_FREQ: Record<TickDirection, number> = { up: 1_050, down: 620 };
 
-/** 기본 음량 — 지구본 위 환경음보다 살짝 위, 놀라게 하지는 않을 만큼 */
-const MASTER_GAIN = 0.18;
+/**
+ * 기본 음량 — 이제 "놀라게 하지 않을 만큼"이 아니라 "확실히 고개를 돌리게"다.
+ * 0.18 → 0.24. 0.3을 넘기면 헤드폰에서 찌르고, 0.2 아래면 지구본 환경음에 묻힌다.
+ */
+const MASTER_GAIN = 0.24;
 
 /**
  * 급등: G5 → B5 → E6, 밝게 올라간다.
@@ -226,7 +230,8 @@ export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean 
       osc.type = kind === "spike" ? "triangle" : "sine";
       osc.frequency.setValueAtTime(note.freq, at);
       gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(peak, at + 0.012);
+      // 어택 5ms — 짧을수록 "탁" 하고 때리는 소리가 된다
+      gain.gain.exponentialRampToValueAtTime(peak, at + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0001, end);
 
       osc.connect(gain);

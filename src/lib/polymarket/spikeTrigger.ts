@@ -15,7 +15,11 @@ import { verdictKindOf, type TriggerFacts } from "@/lib/polymarket/trackRecord";
  *
  *   news    질문에 맞는 최근 48시간 보도가 있음 — `속보 뜸 · Reuters 12분 전`
  *   whale   맞는 보도는 없고 30분 안 큰손 체결이 있음 — `큰손 $5만 매수 · 뉴스 아직 없음`
- *   unknown 확인했는데 이유가 없거나, 응답을 못 받음 — `이유 미확인 · 뉴스 대기 중`
+ *   unknown 확인했는데 이유가 없음 — `원인 미확인 (관련 보도·큰손 없음)`
+ *           응답을 못 받음 — `원인 미확인 (근거 응답 없음)`
+ *
+ * «무엇 때문에 튀었나»를 카드가 직접 말해야 한다. 확률이 3%p 움직였다는 사실만으로는
+ * 읽는 사람이 그 폭의 뜻을 모른다. 다만 확인한 것과 못 한 것을 같은 글자로 쓰지 않는다.
  *
  * 숫자와 출처는 응답에 있는 것만 쓴다. 응답이 없을 때 «없음»이 아니라 «미확인»이다.
  * 보도를 «넓혀 셈»한 것(press.match === "fallback")은 여기서 뉴스로 세지 않는다. 질문과
@@ -50,9 +54,21 @@ export function checkingTriggerLine(lang: LabelLanguage): SpikeTriggerLine {
   return { kind: "checking", text: lang === "en" ? "Checking trigger" : "원인 확인 중" };
 }
 
-/** 응답 도착 전·실패 시 남는 한 줄 */
-export function unknownTriggerLine(lang: LabelLanguage): SpikeTriggerLine {
-  return { kind: "unknown", text: lang === "en" ? "No clear trigger yet" : "이유 미확인 · 뉴스 대기 중" };
+/**
+ * 이유를 못 찾았을 때의 한 줄.
+ *
+ * `checked`는 "근거 응답을 실제로 받아 봤다"는 뜻이다. 받아 봤으면 «관련 보도·큰손 없음»이라
+ * 단정할 수 있지만, 못 받았으면 «없다»가 아니라 «응답이 없다»고 적어야 한다. 둘을 같은
+ * 글자로 쓰면 응답 실패가 "아무 일도 없었다"로 둔갑한다.
+ */
+export function unknownTriggerLine(lang: LabelLanguage, checked = false): SpikeTriggerLine {
+  if (lang === "en") {
+    return {
+      kind: "unknown",
+      text: checked ? "Unverified cause (no matching press or whale)" : "Unverified cause (no data)",
+    };
+  }
+  return { kind: "unknown", text: checked ? "원인 미확인 (관련 보도·큰손 없음)" : "원인 미확인 (근거 응답 없음)" };
 }
 
 function trimZero(text: string): string {
@@ -191,7 +207,8 @@ export function resolveSpikeTrigger({ evidence, whales, now, lang }: SpikeTrigge
   if (kind === "whale" && facts.whaleUsd != null) {
     return { kind, text: whaleLine({ usd: facts.whaleUsd, side: facts.whaleSide ?? "buy" }, en) };
   }
-  return unknownTriggerLine(lang);
+  // 근거 응답을 받아 봤는가 — 받아 봤으면 «없음»이라 단정하고, 아니면 «응답 없음»이다
+  return unknownTriggerLine(lang, evidence != null);
 }
 
 type TriggerMarket = Pick<

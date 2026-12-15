@@ -88,9 +88,30 @@ describe("PolymarketSpikeCard", () => {
     expect(html).toContain("급락");
   });
 
+  it("배지가 ⚡와 함께 방향을 먼저 읽힌다 — 숫자를 읽기 전에 색과 글자로 안다", () => {
+    const surge = render("ko", alertWith("spike", 0.042));
+    expect(surge).toContain("⚡");
+    expect(surge).toContain("data-polymarket-spike-badge");
+    expect(surge).toContain("급등");
+
+    const drop = render("en", alertWith("drop", -0.038));
+    expect(drop).toContain("DROP");
+    expect(drop).toContain("▼");
+  });
+
+  it("카드가 스프링처럼 튀어나오고 테두리가 숨을 쉰다 — 모션 줄이기면 CSS가 멈춘다", () => {
+    const html = render("ko", alertWith("spike", 0.042));
+    expect(html).toContain("spike-card-pop");
+    expect(html).toContain("spike-card-glow");
+    expect(html).toContain("spike-badge-flash");
+    // 방향별 네온 색이 CSS 변수로 넘어간다
+    expect(html).toContain("--spike-edge:#22C55E");
+    expect(render("ko", alertWith("drop", -0.038))).toContain("--spike-edge:#F43F5E");
+  });
+
   it("영어 화면에서는 영어로 쓴다", () => {
     const html = render("en", alertWith("spike", 0.042));
-    expect(html).toContain("Spike");
+    expect(html).toContain("SURGE");
     expect(html).toContain("Open chart");
     expect(html).toContain("Auto-open chart");
     expect(html).not.toContain("그래프 열기");
@@ -114,7 +135,28 @@ describe("PolymarketSpikeCard", () => {
     expect(whale).toContain('data-polymarket-spike-trigger="whale"');
 
     const unknown = render("en", alertWith("spike", 0.042), unknownTriggerLine("en"));
-    expect(unknown).toContain("No clear trigger yet");
+    expect(unknown).toContain("Unverified cause (no data)");
     expect(unknown).toContain('data-polymarket-spike-trigger="unknown"');
+  });
+
+  it("«왜 튀었나»가 카드 안에 라벨과 함께 박혀 있다 — 숫자만으로는 폭의 뜻을 모른다", () => {
+    const news = render("ko", alertWith("spike", 0.042), { kind: "news", text: "속보 뜸 · Reuters 12분 전" });
+    expect(news).toContain("data-polymarket-spike-why");
+    expect(news).toContain("왜");
+    expect(news).toContain("속보 뜸 · Reuters 12분 전");
+    expect(news).toContain("+4.2%p");
+    expect(news).toContain("5분 만에");
+
+    const en = render("en", alertWith("drop", -0.038), { kind: "whale", text: "$50K whale sell · No news yet" });
+    expect(en).toContain("WHY");
+    expect(en).toContain("$50K whale sell · No news yet");
+    expect(en).toContain("-3.8%p");
+  });
+
+  it("이유를 못 찾았으면 «확인했지만 없음»과 «응답 없음»을 구분해 적는다", () => {
+    const checked = render("ko", alertWith("spike", 0.042), unknownTriggerLine("ko", true));
+    expect(checked).toContain("원인 미확인 (관련 보도·큰손 없음)");
+    const unreached = render("ko", alertWith("spike", 0.042), unknownTriggerLine("ko"));
+    expect(unreached).toContain("원인 미확인 (근거 응답 없음)");
   });
 });
