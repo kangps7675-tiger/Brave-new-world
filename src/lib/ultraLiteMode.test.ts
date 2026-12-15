@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { estimateWeakDeviceHint, hasStoredPerfPrefs } from "@/lib/ultraLiteMode";
+import { applyUltraLiteToLayerPrefs, estimateWeakDeviceHint, hasStoredPerfPrefs } from "@/lib/ultraLiteMode";
+import { DEFAULT_LAYER_PREFS } from "@/lib/layerPrefs";
 
 function setHardwareConcurrency(value: number | undefined) {
   Object.defineProperty(navigator, "hardwareConcurrency", {
@@ -59,5 +60,12 @@ describe("hasStoredPerfPrefs", () => {
   it("window가 없으면(SSR) false — 재수화 시 안전한 기본값", () => {
     expect(typeof window).toBe("undefined");
     expect(hasStoredPerfPrefs()).toBe(false);
+  });
+});
+
+describe("가벼운 모드의 구름", () => {
+  it("구름 레이어를 끈다 — 내장 GPU에서 그래픽 메모리를 많이 쓴다", () => {
+    const next = applyUltraLiteToLayerPrefs({ ...DEFAULT_LAYER_PREFS, showClouds: true });
+    expect(next.showClouds).toBe(false);
   });
 });

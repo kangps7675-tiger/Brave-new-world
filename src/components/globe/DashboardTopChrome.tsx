@@ -16,6 +16,7 @@ import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
 import type { SearchDoc } from "@/lib/unifiedSearch";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
+import { dockBadgeHint, leadershipDockBadge } from "@/lib/leadership/dockBadge";
 import type { EntryGate } from "@/components/globe/types";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
@@ -208,6 +209,7 @@ export function DashboardTopChrome({
    * 레이어 단추(`#layer-panel-toggle`)는 2026-12-15에 독에서 뺐다 — 다섯 레이어는
    * 지구본 위 칩(`#external-layer-chips`)이 맡는다.
    */
+  const leadershipBadge = leadershipDockBadge();
   const dockItems: LeftDockItem[] = [
     {
       id: "dock-polymarket",
@@ -237,9 +239,10 @@ export function DashboardTopChrome({
     {
       id: "dock-leadership",
       label: en ? "People" : "조직도",
-      hint: en ? "Open the org chart and people watch" : "주요국 조직도 및 인물동향 열기",
+      hint: dockBadgeHint(leadershipBadge, en),
       glyph: "🏛",
       href: "/leadership",
+      badge: leadershipBadge.count,
     },
     ...(onToggleMyIndex
       ? [

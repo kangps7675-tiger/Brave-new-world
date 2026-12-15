@@ -3337,7 +3337,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ) : contextLost ? (
         <WebglContextLostOverlay onRetry={handleContextRetry} />
       ) : null}
-      {basemapMode !== "terrain" && !ultraLite ? <StarField /> : null}
+      {basemapMode !== "terrain" && !ultraLite ? <StarField mapRef={mapRef} mapLoaded={mapLoaded} /> : null}
       <Map
         ref={mapRef}
         mapStyle={mapStyleUrl}
