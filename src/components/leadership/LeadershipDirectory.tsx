@@ -305,8 +305,9 @@ export function LeadershipDirectory() {
     <main className={styles.page} data-leadership-page>
       <div className={styles.wrap}>
         <nav aria-label={NAV_EXIT_GROUP_LABEL.leadership[lang]} className={styles.topbar}>
-          <Link href={GLOBE_ENTER_HREF} className={styles.crumbLink}>
-            {pick(lang, "지구본", "Globe")}
+          <Link href={GLOBE_ENTER_HREF} className={`${styles.crumbLink} ${styles.backBtn}`} data-back-to-globe>
+            <span aria-hidden="true">← </span>
+            {pick(lang, "지구본으로 돌아가기", "Back to globe")}
           </Link>
           <span aria-hidden="true" className={styles.slash}>
             /

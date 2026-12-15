@@ -25,6 +25,16 @@ describe("나가는 길이 보이게", () => {
     expect(rule(css, ".closeBtn")).toContain("width: 40px");
   });
 
+  it("지구본으로 돌아가는 단추가 두 페이지에서 채운 주 단추다", () => {
+    const lead = read("src/components/leadership/LeadershipDirectory.module.css");
+    expect(rule(lead, ".backBtn")).toContain("background: var(--navy)");
+    const tsx = read("src/components/leadership/LeadershipDirectory.tsx");
+    expect(tsx).toContain("data-back-to-globe");
+    expect(tsx).toContain("지구본으로 돌아가기");
+    const korea = read("src/components/korea/KoreaBrief.module.css");
+    expect(rule(korea, ".exitLink:first-child")).toContain("background: var(--accent)");
+  });
+
   it("내 나라에 닿는 것 창의 닫기는 글자가 붙은 단추다", () => {
     const src = read("src/components/globe/CountryImpactPanel.tsx");
     expect(src).toContain('{en ? "Close" : "닫기"}');

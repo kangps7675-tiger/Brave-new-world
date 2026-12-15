@@ -60,6 +60,19 @@
   border-color: var(--ink);
 }
 
+/* 지구본으로 돌아가는 주 단추 — 띠 안에서 제일 먼저 눈에 들어와야 한다 */
+.backBtn {
+  color: #fff;
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.backBtn:hover {
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
 .crumbNow {
   color: var(--ink);
 }
