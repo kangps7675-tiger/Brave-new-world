@@ -72,6 +72,9 @@ export const DESK_CATEGORY_ORDER: readonly DeskCategory[] = ["strike", "flash", 
  */
 export const PINNED_MARKET_GROUP = "market-linked" as const;
 export type DeskGroupId = DeskCategory | typeof PINNED_MARKET_GROUP;
+
+/** 수신함 위쪽 탭 — 속보 목록, 핵심 인물, 예측시장과 붙은 속보, 공식 문서·싱크탱크 */
+export type DeskTab = "flash" | "voices" | "market" | "reports";
 /** 위로 올릴 최대 건수 — 더 많으면 나머지는 제 분류 자리에 그대로 둔다 */
 export const PINNED_MARKET_LIMIT = 6;
 
@@ -188,6 +191,8 @@ type Props = {
   marketLinks?: ReadonlyMap<string, NewsMarketLink>;
   /** 딱지 아래 줄에서 그 마켓의 보고서를 연다 */
   onOpenMarket?: (marketId: string) => void;
+  /** 처음 열리는 탭. 기본은 속보 목록이다 */
+  initialTab?: DeskTab;
 };
 
 /**
@@ -227,6 +232,7 @@ export function LiveFlashDesk({
   onFlyToCoords,
   marketLinks,
   onOpenMarket,
+  initialTab = "flash",
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -464,6 +470,7 @@ export function LiveFlashDesk({
   }, [idx, item, sorted, onBackToInbox, onClose, onSelect]);
 
   const [minimized, setMinimized] = useState(false);
+  const [tab, setTab] = useState<DeskTab>(initialTab);
   const [shipPhotos, setShipPhotos] = useState<string[]>([]);
   const own = item ? photosOf(item) : [];
   useEffect(() => {
@@ -646,6 +653,16 @@ export function LiveFlashDesk({
     );
   }
 
+  const flashGroups = groups.filter((g) => g.cat !== PINNED_MARKET_GROUP);
+  const marketGroups = groups.filter((g) => g.cat === PINNED_MARKET_GROUP);
+  const listGroups = tab === "flash" ? flashGroups : tab === "market" ? marketGroups : [];
+  const deskTabs: Array<{ id: DeskTab; label: string; count?: number; alert?: boolean }> = [
+    { id: "flash", label: en ? "Flashes" : "속보", count: newCount, alert: true },
+    { id: "voices", label: en ? "People" : "인물", count: keyVoices.all.length },
+    { id: "market", label: en ? "Markets" : "예측시장", count: marketGroups[0]?.items.length ?? 0 },
+    { id: "reports", label: en ? "Reports" : "공식 문서" },
+  ];
+
   return (
     <>
       {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다.
@@ -678,90 +695,119 @@ export function LiveFlashDesk({
           </button>
         </header>
 
-        {/* 판정 집계 — 지금 목록이 얼마나 받쳐진 소식인지 한 줄로 */}
-        <p
-          className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-b px-3 py-1.5 text-meta"
-          style={{ borderColor: RULE }}
-          data-flash-verdict-summary
-        >
-          {VERDICT_ORDER.map((v) => (
-            <span key={v} className="inline-flex items-baseline gap-1" style={{ color: VERDICT_CHIP[v].ink }}>
-              <span className="font-bold">{flashVerdictLabel(v, en ? "en" : "ko")}</span>
-              <span className="font-mono tabular-nums">{verdictCounts[v]}</span>
-            </span>
-          ))}
-        </p>
-
-        {/*
-          핵심 인물 — 오늘 이름이 오간 현직자를 목록보다 위에 세운다.
-          사건을 열기 전에 “누가 말했는지”가 먼저 눈에 들어와야 하는 자리다.
-        */}
-        <KeyVoiceStrip
-          voices={keyVoices.strip}
-          total={keyVoices.all.length}
-          en={en}
-          now={now}
-          onOpenEvent={(voice: KeyVoice) => {
-            if (voice.lat != null && voice.lng != null) onFlyToCoords?.(voice.lat, voice.lng);
-            onSelect(voice.itemId);
-          }}
-        />
-
-        {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
-        <p className="flex shrink-0 items-start gap-1.5 border-b px-3 py-1.5 text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
-          <span aria-hidden className="mt-[4px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
-          <span className="min-w-0 flex-1">
-            {en ? "Tap an event for its sources. A big event opens the full cross-check." : "사건을 누르면 근거가 열립니다. 굵직한 사안은 검증표로 넓게 봅니다."}
-          </span>
-          {newCount > 0 ? (
-            <span className="shrink-0 font-mono text-micro font-bold tabular-nums" style={{ color: ALERT_INK }}>
-              {en ? `NEW ${newCount}` : `새 속보 ${newCount}`}
-            </span>
+        {/* 판정 집계 — 지금 목록이 얼마나 받쳐진 소식인지 막대 하나와 숫자 한 줄로 */}
+        <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: RULE }} data-flash-verdict-summary>
+          {sorted.length > 0 ? (
+            <div className="mb-1.5 flex h-1.5 w-full gap-px overflow-hidden" aria-hidden data-flash-verdict-bar>
+              {VERDICT_ORDER.filter((v) => verdictCounts[v] > 0).map((v) => (
+                <span
+                  key={v}
+                  className="h-full"
+                  style={{ flexGrow: verdictCounts[v], flexBasis: 0, background: VERDICT_CHIP[v].ink, opacity: v === "nodata" ? 0.35 : 1 }}
+                />
+              ))}
+            </div>
           ) : null}
-        </p>
-
-        {/*
-          메일 신청 — 지구본을 구경하다 나가는 사람이 마지막으로 볼 자리.
-          구경만 하고 나가도 매일 아침 한 통 받아 볼 수 있게, 목록 위에 한 번만 건다.
-        */}
-        {onOpenBriefingSignup ? (
-          <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: RULE, background: "rgb(var(--cv-paper-raised))" }}>
-            <button
-              type="button"
-              onClick={onOpenBriefingSignup}
-              className="flex w-full items-center justify-between gap-2 border px-2.5 py-1.5 text-left transition-colors hover:bg-[#F3E6C8]"
-              style={{ borderColor: INK, background: "transparent" }}
-              aria-haspopup="dialog"
-              data-desk-briefing-signup
-            >
-              <span className="min-w-0">
-                <span className="block text-caption font-bold leading-tight" style={{ color: INK }}>
-                  {en ? "Get it by email each morning" : "매일 아침 메일로 받기"}
-                </span>
-                <span className="mt-0.5 block text-micro leading-snug" style={{ color: MUTED }}>
-                  {en
-                    ? "One briefing at 7 a.m. KST. In-depth reports can be added to the same request."
-                    : "아침 7시(한국시간)에 한 통. 심층 보고서도 같은 신청에서 고를 수 있습니다."}
-                </span>
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-meta">
+            {VERDICT_ORDER.map((v) => (
+              <span key={v} className="inline-flex items-baseline gap-1" style={{ color: VERDICT_CHIP[v].ink }}>
+                <span className="font-bold">{flashVerdictLabel(v, en ? "en" : "ko")}</span>
+                <span className="font-mono tabular-nums">{verdictCounts[v]}</span>
               </span>
-              <span aria-hidden className="shrink-0 font-mono text-caption leading-none" style={{ color: INK }}>
-                →
-              </span>
-            </button>
-          </div>
-        ) : null}
+            ))}
+          </p>
+        </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto" aria-label={en ? "Latest flashes" : "최신 속보 목록"}>
-          {/* 싱크탱크·의회 청문·정보기관 발표 — 목록에 묻히지 않게 맨 위에 세운다 */}
-          <ThinkTankBriefStrip
-            items={newsPool ?? []}
-            docs={officialDocs}
-            signals={items}
-            en={en}
-            onOpenSignal={onSelect}
-          />
-          {loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} /> : null}
-          {groups.map((g) => (
+        {/* 탭 — 한 열에 다 쌓지 않고 속보·인물·예측시장·공식 문서로 나눈다 */}
+        <div
+          className="flex shrink-0 items-stretch gap-4 border-b px-3"
+          style={{ borderColor: RULE }}
+          role="tablist"
+          aria-label={en ? "Desk sections" : "속보 데스크 구분"}
+          data-desk-tabs
+        >
+          {deskTabs.map((t) => {
+            const on = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setTab(t.id)}
+                data-desk-tab={t.id}
+                className="-mb-px flex items-baseline gap-1 border-b-2 py-2 text-caption leading-none transition-colors"
+                style={{ borderColor: on ? INK : "transparent", color: on ? INK : MUTED, fontWeight: on ? 700 : 500 }}
+              >
+                <span>{t.label}</span>
+                {t.count != null && !(t.alert && t.count === 0) ? (
+                  <span
+                    className="font-mono text-micro tabular-nums"
+                    style={{ color: t.alert && t.count > 0 ? ALERT_INK : FAINT, fontWeight: t.alert ? 700 : 400 }}
+                  >
+                    {t.alert ? (en ? `new ${t.count}` : `새 ${t.count}`) : t.count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          className="min-h-0 flex-1 overflow-y-auto"
+          role="tabpanel"
+          aria-label={en ? "Latest flashes" : "최신 속보 목록"}
+          data-desk-panel={tab}
+        >
+          {/*
+            핵심 인물 — 오늘 이름이 오간 현직자. 사건을 열기 전에 “누가 말했는지”가 먼저 보이는 자리다.
+          */}
+          {tab === "voices" ? (
+            keyVoices.all.length > 0 ? (
+              <KeyVoiceStrip
+                voices={keyVoices.strip}
+                total={keyVoices.all.length}
+                en={en}
+                now={now}
+                onOpenEvent={(voice: KeyVoice) => {
+                  if (voice.lat != null && voice.lng != null) onFlyToCoords?.(voice.lat, voice.lng);
+                  onSelect(voice.itemId);
+                }}
+              />
+            ) : (
+              <DeskEmpty text={en ? "No current leaders are named in today's flashes." : "오늘 속보에 이름이 잡힌 현직 인물이 없습니다."} />
+            )
+          ) : null}
+          {/* 싱크탱크·의회 청문·정보기관 발표와 신규 공식 문서·외교 가닥 */}
+          {tab === "reports" ? (
+            <>
+              <ThinkTankBriefStrip
+                items={newsPool ?? []}
+                docs={officialDocs}
+                signals={items}
+                en={en}
+                onOpenSignal={onSelect}
+              />
+              <div className="px-3 pb-3">
+                <NewDocsNavGroup docs={newDocs} en={en} selectedId={openDoc?.id ?? null} onSelect={selectDoc} />
+                <DiplomacyNavGroup threads={diplomacyThreads} en={en} selectedId={openThread?.id ?? null} onSelect={selectThread} />
+              </div>
+            </>
+          ) : null}
+          {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
+          {tab === "flash" ? (
+            <p className="flex items-start gap-1.5 border-b px-3 py-1.5 text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
+              <span aria-hidden className="mt-[4px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
+              <span className="min-w-0 flex-1">
+                {en ? "Tap an event for its sources. A big event opens the full cross-check." : "사건을 누르면 근거가 열립니다. 굵직한 사안은 검증표로 넓게 봅니다."}
+              </span>
+            </p>
+          ) : null}
+          {tab === "market" && marketGroups.length === 0 ? (
+            <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
+          ) : null}
+          {tab === "flash" && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} /> : null}
+          {listGroups.map((g) => (
             <div key={g.cat}>
               <p
                 className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b bg-cv-paper px-3 py-1 font-mono text-micro uppercase tracking-[0.12em]"
@@ -1025,11 +1071,34 @@ export function LiveFlashDesk({
               </div>
             </div>
           ))}
-          <div className="px-3 pb-3">
-            <NewDocsNavGroup docs={newDocs} en={en} selectedId={openDoc?.id ?? null} onSelect={selectDoc} />
-            <DiplomacyNavGroup threads={diplomacyThreads} en={en} selectedId={openThread?.id ?? null} onSelect={selectThread} />
-          </div>
         </div>
+
+        {/*
+          메일 신청 — 구경만 하고 나가도 매일 아침 한 통 받아 볼 수 있게 맨 아래에 얇게 건다.
+          목록 위에 두면 첫 화면의 절반을 차지해서 아래로 내렸다.
+        */}
+        {onOpenBriefingSignup ? (
+          <button
+            type="button"
+            onClick={onOpenBriefingSignup}
+            className="flex w-full shrink-0 items-center justify-between gap-2 border-t px-3 py-2 text-left transition-colors hover:bg-[#F3E6C8]"
+            style={{ borderColor: INK, background: "rgb(var(--cv-paper-raised))" }}
+            title={
+              en
+                ? "One briefing at 7 a.m. KST. In-depth reports can be added to the same request."
+                : "아침 7시(한국시간)에 한 통. 심층 보고서도 같은 신청에서 고를 수 있습니다."
+            }
+            aria-haspopup="dialog"
+            data-desk-briefing-signup
+          >
+            <span className="text-caption font-bold leading-tight" style={{ color: INK }}>
+              {en ? "Get it by email each morning" : "매일 아침 메일로 받기"}
+            </span>
+            <span className="shrink-0 font-mono text-micro leading-none" style={{ color: MUTED }}>
+              {en ? "7:00 KST" : "07:00"} <span aria-hidden>→</span>
+            </span>
+          </button>
+        ) : null}
       </aside>
 
       {/*
@@ -1111,5 +1180,14 @@ export function LiveFlashDesk({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** 탭에 보여 줄 것이 없을 때 한 줄 */
+function DeskEmpty({ text }: { text: string }) {
+  return (
+    <p className="px-3 py-6 text-center text-micro leading-snug" style={{ color: MUTED }} data-desk-empty>
+      {text}
+    </p>
   );
 }
