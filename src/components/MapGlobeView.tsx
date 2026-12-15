@@ -192,6 +192,11 @@ import {
   type BasemapMapLike,
   type BasemapMode,
 } from "@/lib/basemapMode";
+import {
+  CITY_FOOTPRINT_LAYER_ID,
+  CITY_FOOTPRINT_SOURCE_ID,
+  cityFootprintLayer,
+} from "@/lib/cityFootprintLayer";
 import { osmBuildingsArmedNext, osmBuildingsEligible } from "@/lib/osmBuildings3d";
 import {
   applyCloudCover,
@@ -3452,6 +3457,22 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           attribution={AWS_TERRARIUM_ATTRIBUTION}
           {...({ encoding: "terrarium" } as Record<string, unknown>)}
         />
+
+        {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다 */}
+        {!ultraLite ? (
+          <Source
+            id={CITY_FOOTPRINT_SOURCE_ID}
+            type="vector"
+            url={OPENFREEMAP_PLANET_URL}
+            attribution={OPENFREEMAP_ATTRIBUTION}
+          >
+            <Layer
+              id={CITY_FOOTPRINT_LAYER_ID}
+              type="fill"
+              {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
+            />
+          </Source>
+        ) : null}
 
         {showOsmBuildings && ionToken ? (
           <OsmBuildingsOverlay accessToken={ionToken} />
