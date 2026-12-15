@@ -70,11 +70,11 @@ function CandidatePhoto({ name, verdict, en }: { name: string | null; verdict: S
       <img src={cur.url} alt={cur.title} loading="lazy" referrerPolicy="no-referrer" className="h-24 w-full object-cover" />
       {photos.length > 1 ? (
         <>
-          <button type="button" aria-label={en ? "Previous photo" : "이전 사진"} onClick={() => setIdx((i) => (i - 1 + photos.length) % photos.length)} className="absolute left-1 top-1/2 -translate-y-1/2 rounded-full bg-black/55 px-1.5 text-sm text-amber-50">‹</button>
-          <button type="button" aria-label={en ? "Next photo" : "다음 사진"} onClick={() => setIdx((i) => (i + 1) % photos.length)} className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full bg-black/55 px-1.5 text-sm text-amber-50">›</button>
+          <button type="button" aria-label={en ? "Previous photo" : "이전 사진"} onClick={() => setIdx((i) => (i - 1 + photos.length) % photos.length)} data-keep className="absolute left-1 top-1/2 -translate-y-1/2 rounded-full bg-black/55 px-1.5 text-sm text-amber-50">‹</button>
+          <button type="button" aria-label={en ? "Next photo" : "다음 사진"} onClick={() => setIdx((i) => (i + 1) % photos.length)} data-keep className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full bg-black/55 px-1.5 text-sm text-amber-50">›</button>
         </>
       ) : null}
-      <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-1.5 pb-0.5 pt-4 text-micro leading-tight text-amber-100/75">
+      <figcaption data-keep className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-1.5 pb-0.5 pt-4 text-micro leading-tight text-amber-100/75">
         {[
           verdict === "possible" ? (en ? "Candidate — not confirmed" : "후보 · 확정 아님") : null,
           en ? "Reference photo, not from the incident" : "참고용 사진 · 사건 당시 아님",
@@ -149,14 +149,27 @@ function Row({
  * 해상 피격 사건 → 후보 선박 패널. 피격 소식(UKMTO 경보)과 우리 AIS 매칭이 찍은 후보를 한 곳에 보여 주고,
  * 후보를 누르면 지도에서 그 배를 선택해 날아간다. 후보는 확정이 아니며 그 한계를 숨기지 않는다.
  */
+/**
+ * 이 패널은 어두운 면(사건 목록)용 밝은 호박색으로 쓰였다. 양피지 도크에서는 같은 글자가 바탕에 묻혀
+ * 안 보여서, 양피지에 얹을 때만 글자색을 먹색으로 덮어쓴다. 사진 위 덧글(`data-keep`)은 그대로 둔다.
+ */
+const PAPER_INK =
+  "[&_[class*=text-amber-50]:not([data-keep])]:text-[#2a1c0a] " +
+  "[&_[class*=text-amber-100]:not([data-keep])]:text-[#3d2a12] " +
+  "[&_[class*=text-amber-200]:not([data-keep])]:text-[#5b4426] " +
+  "[&_[class*=text-sky-100]]:text-[#1e4a73] [&_[class*=text-sky-200]]:text-[#1e4a73]";
+
 export function IncidentVesselPanel({
   lang,
   item,
   onFocusVessel,
+  onPaper = false,
 }: {
   lang: LabelLanguage;
   item: StackItem;
   onFocusVessel: (v: AisVessel) => void;
+  /** 양피지 바탕(사건 도크)에 얹을 때 true — 밝은 호박색 글자를 먹색 계열로 바꾼다 */
+  onPaper?: boolean;
 }) {
   const en = lang === "en";
   const caseId = caseIdOfStackItem(item.id);
@@ -194,7 +207,7 @@ export function IncidentVesselPanel({
     : "";
 
   return (
-    <div className="border-b border-amber-600/25 px-2.5 py-2" data-incident-vessel-panel>
+    <div className={`border-b border-amber-600/25 px-2.5 py-2 ${onPaper ? PAPER_INK : ""}`} data-incident-vessel-panel>
       <p className="text-micro font-medium text-amber-200/70">{en ? "Strike report" : "피격 소식"}</p>
       <p className="mt-0.5 text-meta leading-snug text-amber-50">{item.title}</p>
       {item.detail ? <p className="mt-0.5 line-clamp-3 text-micro leading-snug text-amber-100/65">{item.detail}</p> : null}

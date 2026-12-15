@@ -183,7 +183,7 @@ export function EventDock({ lang, shipItems, liveuaEvents, onGoToLocation, onFoc
         <>
           <ShipIncidentCard lang={lang} item={cur.item} />
           {cur.item.source === "ukmto" ? (
-            <IncidentVesselPanel lang={lang} item={cur.item} onFocusVessel={onFocusVessel} />
+            <IncidentVesselPanel lang={lang} item={cur.item} onFocusVessel={onFocusVessel} onPaper />
           ) : null}
         </>
       ) : (
