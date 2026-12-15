@@ -30,12 +30,22 @@ describe("지정학적으로 의미 있는 투자 뉴스", () => {
     expect(isStrategicInvestmentNews("Apple earnings beat estimates as iPhone sales rise")).toBe(false);
   });
 
-  it("미중이 아니어도 어느 나라든 정부·외국 자본이 전략 분야에 들어가면 통과한다", () => {
-    expect(isStrategicInvestmentNews("Japan government backs Rapidus chip fab with new subsidy")).toBe(true);
-    expect(isStrategicInvestmentNews("India approves semiconductor fab investment under state incentive scheme, ministry says")).toBe(true);
-    expect(isStrategicInvestmentNews("정부, 호주 리튬 광산 지분 투자 확대")).toBe(true);
-    expect(isStrategicInvestmentNews("Gulf and Chinese foreign investors race for Kenya port and rare earth deals")).toBe(true);
-    expect(isStrategicInvestmentNews("EU government funds subsea cable to cut reliance on Russia route")).toBe(true);
+  it("미중이 아니어도 어느 나라든 정부·외국 자본의 구체적 거래는 통과한다", () => {
+    expect(isStrategicInvestmentNews("Japan government backs Rapidus chip fab with $5 billion subsidy")).toBe(true);
+    expect(isStrategicInvestmentNews("India approves semiconductor fab investment, ministry signs $3 billion deal")).toBe(true);
+    expect(isStrategicInvestmentNews("정부, 호주 리튬 광산 지분 취득 체결 2조원 투자")).toBe(true);
+    expect(isStrategicInvestmentNews("Chinese and Gulf foreign investors sign Kenya port concession deal")).toBe(true);
+    expect(isStrategicInvestmentNews("EU government funds subsea cable, signs €400 million contract")).toBe(true);
+  });
+
+  it("일반 산업정책 기사는 정부와 투자라는 말이 있어도 걸러낸다", () => {
+    // 계획·전망·검토는 거래가 아니다
+    expect(isStrategicInvestmentNews("Government plans to invest in semiconductor industry, roadmap says")).toBe(false);
+    expect(isStrategicInvestmentNews("정부, 반도체 산업 투자 확대 방안 검토")).toBe(false);
+    expect(isStrategicInvestmentNews("Analysts say government subsidy for chip fabs could reshape outlook")).toBe(false);
+    // 금액도 거래 동사도 없는 말
+    expect(isStrategicInvestmentNews("Ministry discusses foreign investment in data center sector")).toBe(false);
+    expect(isStrategicInvestmentNews("정부 지원 반도체 투자 간담회 열려")).toBe(false);
   });
 
   it("국가나 국경이 없는 민간 투자는 어느 나라든 걸러낸다", () => {

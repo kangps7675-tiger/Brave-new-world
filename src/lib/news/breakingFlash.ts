@@ -697,7 +697,8 @@ export function shouldOpenBreakingFlash(
 
   const priceThreat = isPriceThreatInfrastructureFlash(blob);
   // 국부펀드·일대일로·미중이 얽힌 전략 분야 투자는 시장 뉴스가 아니라 지정학이다 (2026-12-16)
-  const strategicInvest = isStrategicInvestmentNews(blob);
+  // 출처가 Tier 1·2일 때만 인정한다. 정규식 판별 하나로 단독 출처 기사를 속보로 올리지 않는다.
+  const strategicInvest = hero.trustTier <= 2 && isStrategicInvestmentNews(blob);
 
   if (preferEconomy || hero.feedTopic === "economy") {
     // 지경학 신속 속보(시장·연준·원자재)는 투자 화면과 함께 일단 내린다 (2026-10-20).

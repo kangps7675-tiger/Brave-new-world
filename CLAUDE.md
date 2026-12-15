@@ -104,6 +104,8 @@
 
 투자 화면은 꺼져 있어 경제 피드의 시장 속보(연준·금리·실적)는 그대로 첫 화면에 안 올린다. 예외 하나: 정부·국부펀드·국영기업·외국 자본이 항만·반도체·핵심광물·해저케이블·데이터센터·조선·송유관에 돈을 넣거나, 투자 심사(CFIUS, 대외투자 규제)가 걸린 기사는 어느 나라 것이든 지정학으로 본다. 미중이 가장 크게 걸릴 뿐 별도 조건이 아니다.
 - 판별은 `src/lib/news/strategicInvestment.ts`. 돈이 움직이고, 전략 분야이고, 정부·국영·국부펀드 같은 국가 주체나 외국 자본이 있어야 통과한다(미중은 따로 한 번 더 잡는다). 투자 심사는 중국이 같이 나오면 분야 단어가 없어도 통과한다.
+- 오탐을 막는 장치. 정부·보조금·외국인 투자 같은 흔한 말만 있으면 통과하지 못하고, 금액이나 이미 벌어진 거래 동사가 같이 있어야 한다. 계획·전망·검토·해설 글은 탈락한다. 국부펀드·국영기업·CFIUS처럼 이름만으로 국가 자본이 분명한 주체는 이 조건 없이 통과한다. 속보로 올릴 때는 출처가 Tier 1·2일 때만 인정한다.
+- 사례집은 `strategicInvestment.cases.json`. 피드에서 오탐이나 누락을 보면 한 줄을 더하고 판별을 고친다. 테스트(`strategicInvestment.cases.test.ts`)가 그 줄을 그대로 돌린다.
 - `breakingFlash.ts`의 `shouldOpenBreakingFlash`가 경제 피드 기사 중 이 판별을 통과한 것만 지정학과 같은 등급 창(S, A 7 이상 25분)으로 띄운다. 정세 쪽 `conflictEligible`에도 같은 판별을 더했다.
 - 수집은 `feedCatalog.ts`의 「Sovereign Funds · Strategic Stakes」, 「US–China Investment Screening」, 「Strategic Investment · Emerging Regions」 세 검색이 더한다.
 

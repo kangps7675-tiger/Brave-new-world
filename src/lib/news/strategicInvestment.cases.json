@@ -1,0 +1,62 @@
+[
+  {
+    "text": "Saudi PIF takes stake in Asian data center operator",
+    "expect": true,
+    "why": "국부펀드가 데이터센터 지분을 샀다"
+  },
+  {
+    "text": "COSCO acquires stake in Hamburg port terminal",
+    "expect": true,
+    "why": "국영 해운사의 외국 항만 지분"
+  },
+  {
+    "text": "Japan government backs Rapidus chip fab with $5 billion subsidy",
+    "expect": true,
+    "why": "일본 정부의 금액이 있는 반도체 보조금"
+  },
+  {
+    "text": "CFIUS blocks Chinese acquisition of US chip firm",
+    "expect": true,
+    "why": "미국의 중국 인수 차단"
+  },
+  {
+    "text": "Chinese and Gulf foreign investors sign Kenya port concession deal",
+    "expect": true,
+    "why": "아프리카 항만 운영권 계약"
+  },
+  {
+    "text": "Government plans to invest in semiconductor industry, roadmap says",
+    "expect": false,
+    "why": "계획과 로드맵은 거래가 아니다"
+  },
+  {
+    "text": "정부, 반도체 산업 투자 확대 방안 검토",
+    "expect": false,
+    "why": "방안 검토는 거래가 아니다"
+  },
+  {
+    "text": "Ministry discusses foreign investment in data center sector",
+    "expect": false,
+    "why": "금액도 거래 동사도 없다"
+  },
+  {
+    "text": "Local firm invests in new semiconductor fab",
+    "expect": false,
+    "why": "국가 주체가 없는 민간 투자"
+  },
+  {
+    "text": "Saudi PIF invests in football club",
+    "expect": false,
+    "why": "전략 분야가 아니다"
+  },
+  {
+    "text": "Startup raises Series B to invest in AI chips",
+    "expect": false,
+    "why": "스타트업 투자 라운드"
+  },
+  {
+    "text": "Apple earnings beat estimates as iPhone sales rise",
+    "expect": false,
+    "why": "기업 실적"
+  }
+]
