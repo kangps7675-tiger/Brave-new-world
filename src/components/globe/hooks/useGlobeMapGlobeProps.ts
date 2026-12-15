@@ -153,6 +153,8 @@ export interface UseGlobeMapGlobePropsParams {
   globeTextures: GlobeTextureConfig;
   basemapMode: BasemapMode;
   ultraLite: boolean;
+  /** WebGL 컨텍스트가 죽었을 때(그래픽 메모리 부족 등) — 가벼운 모드로 내리는 데 쓴다 */
+  onWebglContextLost?: () => void;
   mapInteractiveLayerIds: readonly string[];
   showIslandChains: boolean;
   /** 열린 속보의 미사일 사거리(발사 글에서 기종이 읽힐 때만) */
@@ -274,6 +276,7 @@ export function buildGlobeMapProps(
     globeTextures,
     basemapMode,
     ultraLite,
+    onWebglContextLost,
     mapInteractiveLayerIds,
     showIslandChains,
     missileRangeFc,
@@ -375,6 +378,7 @@ export function buildGlobeMapProps(
     backgroundColor: globeTextures.backgroundColor,
     basemapMode,
     ultraLite,
+    onWebglContextLost,
     showCityLabels: historyOn ? false : showCityLabels,
     showClouds,
     showCelestial,

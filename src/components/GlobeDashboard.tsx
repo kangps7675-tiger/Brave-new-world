@@ -1622,6 +1622,16 @@ export function GlobeDashboard({
     [applyLayerPrefs, draftPrefs, isCompactUi, layerPrefs, showLeftPanel],
   );
 
+  /**
+   * WebGL 컨텍스트가 죽으면(그래픽 메모리 부족: 내장 GPU에서 레이어가 쌓일 때) 가벼운 모드로 내린다.
+   * 저장까지 하므로 다음 접속도 가볍게 열린다. 사용자가 일부러 끈 경우에도 같은 일이 또 일어나면
+   * 다시 내려간다 — 죽은 컨텍스트를 같은 무게로 되살리면 다시 죽는다.
+   */
+  const handleWebglContextLost = useCallback(() => {
+    if (ultraLiteRef.current) return;
+    handleUltraLiteToggle(true);
+  }, [handleUltraLiteToggle]);
+
   const handleShowLayerHoverInfoToggle = useCallback((on: boolean) => {
     setShowLayerHoverInfo(on);
     savePerfPrefs({ showLayerHoverInfo: on });
@@ -6515,6 +6525,7 @@ export function GlobeDashboard({
     globeTextures,
     basemapMode,
     ultraLite,
+    onWebglContextLost: handleWebglContextLost,
     mapInteractiveLayerIds,
     showIslandChains,
     missileRangeFc,
