@@ -885,6 +885,12 @@ export function LandingContent({
                     {item.label}
                   </a>
                 ))}
+                <a
+                  href="/corrections"
+                  className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/35 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                >
+                  {copy.footer.corrections}
+                </a>
               </nav>
             </div>
 
