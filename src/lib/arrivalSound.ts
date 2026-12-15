@@ -4,7 +4,7 @@
  * 음원 파일을 받지 않고 Web Audio로 그 자리에서 만든다. 두 벌이 있다.
  *  - 데이터 알림(`playArrivalTick`): 40ms짜리 나무 막대 소리 하나와 반음 위의 짧은 울림.
  *    지구본을 보고 있는 사람에게 "뭔가 왔다"만 알리고 시선을 빼앗지 않는다.
- *  - 속보 알림(`playArrivalBreaking`): 레이더 경보처럼 두 번 또박또박. 삐- 빽. 속보는 지금
+ *  - 속보 알림(`playArrivalBreaking`): 전신 키 소리. 탁 탁 탁 뚜-. 속보는 지금
  *    읽어야 하는 것이라 데이터 알림보다 확실히 높고 길다. 다만 급변 알림음(0.24)보다는
  *    아래에 둔다 — 폴리마켓 급변 카드가 화면을 잡을 때 속보음이 그 위를 덮으면 안 된다.
  *
@@ -34,7 +34,7 @@ export type ArrivalNote = {
 export const ARRIVAL_CHIME_MS = 210;
 
 /** 속보 두 음이 끝나는 시간 — 데이터 알림보다 살짝 길다 */
-export const ARRIVAL_BREAKING_MS = 300;
+export const ARRIVAL_BREAKING_MS = 500;
 
 /** 소리끼리 겹치지 않게 두는 간격 — 데이터 폴링은 몇 초마다 돌기 때문에 이 정도는 필요하다 */
 export const ARRIVAL_SOUND_COOLDOWN_MS = 8_000;
@@ -57,14 +57,38 @@ export function arrivalChimeNotes(): ArrivalNote[] {
 }
 
 /**
- * 속보 두 음 — 레이더 경보처럼 같은 결의 두 번. 삐- 빽.
- * 첫 음을 살짝 길게 둬서 "경보"로 들리고, 둘째 음에서 반음 위로 올려 "계속된다"는 느낌만 준다.
+ * 속보 전보음 — 전신 키를 치는 소리. 짧게 세 번 두드리고(탁 탁 탁) 길게 한 번 늘인다(뚜-).
+ * 세 번은 같은 높이로 또박또박, 마지막만 한 음 올려 "전문이 끝났다"는 느낌을 준다.
+ * 멜로디가 아니라 신호라서, 첫 박자부터 알림이라는 것이 들린다.
  */
 export function arrivalBreakingNotes(): ArrivalNote[] {
   return [
-    { freq: 1046.5, atMs: 0, durationMs: 90, gain: 0.66 },
-    { freq: 1567.98, atMs: 145, durationMs: 150, gain: 0.74 },
+    { freq: 1174.66, atMs: 0, durationMs: 55, gain: 0.7 },
+    { freq: 1174.66, atMs: 90, durationMs: 55, gain: 0.7 },
+    { freq: 1174.66, atMs: 180, durationMs: 55, gain: 0.7 },
+    { freq: 1396.91, atMs: 290, durationMs: 200, gain: 0.78 },
   ];
+}
+
+/** 이 이벤트들 중 하나가 오기 전까지 브라우저는 소리를 잠가 둔다 */
+const WAKE_EVENTS = ["pointerdown", "keydown", "touchstart"] as const;
+
+/**
+ * 첫 사용자 동작에서 소리를 깨워 둔다. 이게 없으면 속보가 와도 AudioContext가 잠겨 있어
+ * 화면만 번쩍이고 소리는 조용히 건너뛴다. 깨어난 것을 확인할 때까지 계속 시도하고,
+ * 부른 쪽이 돌려받은 함수로 정리한다.
+ */
+export function armArrivalAudioWake(): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const stop = () => {
+    for (const name of WAKE_EVENTS) window.removeEventListener(name, wake);
+  };
+  const wake = () => {
+    primeArrivalAudio();
+    if (context?.state === "running") stop();
+  };
+  for (const name of WAKE_EVENTS) window.addEventListener(name, wake, { passive: true });
+  return stop;
 }
 
 let context: AudioContext | null = null;

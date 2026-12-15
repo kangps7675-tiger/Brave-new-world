@@ -199,7 +199,9 @@ export function usePolymarketSpikeAlerts({
       const market = marketByTokenRef.current.get(move.tokenId);
       if (!market) continue;
       fresh.push({ key: `${market.id}:${move.at}`, market, move, shownAt: now });
-      playSpikeChime(move.direction);
+      playSpikeChime(move.direction, {
+        urgent: Math.abs(move.delta) >= (ruleRef.current.thresholdPp / 100) * 2,
+      });
     }
 
     setAlerts((list) => {
