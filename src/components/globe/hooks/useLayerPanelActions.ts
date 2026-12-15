@@ -66,7 +66,6 @@ export function useLayerPanelActions(opts: UseLayerPanelActionsOptions) {
     layerPanelReady,
     frozenPanelCategories,
     setFrozenPanelCategories,
-    setFrictionEpisodeBrief,
     setSelected,
     ultraLiteRef,
     layerPrefs,
@@ -75,11 +74,9 @@ export function useLayerPanelActions(opts: UseLayerPanelActionsOptions) {
     labelLanguage,
     setRegionNavSelection,
     setEconNavSelection,
-    setRegimeSelectedEpisodeId,
     setFrictionActiveStageId,
     historyImmersionRef,
     flyTo,
-    clearFrictionEpisodeTimer,
     layerCategories,
   } = opts;
 

@@ -105,7 +105,6 @@ export function useSessionOfferEffects(opts: UseSessionOfferEffectsOptions) {
     econNavSelection,
     layerLodTierRef,
     viewState,
-    flyTo,
     flyToBounds,
     layerViewState,
     polygonData,

@@ -138,7 +138,6 @@ import {
 } from "@/lib/overlayQueue";
 import {
   applyOverlayBudget,
-  canSpendOverlayBudget,
   markOverlayDismissed,
   markOverlayShown,
 } from "@/lib/overlayBudget";
