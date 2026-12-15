@@ -189,6 +189,7 @@ import {
   flamesFromLiveua,
   flamesFromNews,
   flamesFromNewfeeds,
+  flamesFromUkmto,
   mergeStrikeFlames,
   type StrikeFlame,
 } from "@/lib/strikeFlames";
@@ -1981,6 +1982,7 @@ export function GlobeDashboard({
             // 우선순위: liveuamap → NewFeeds → RSS (같은 사건은 앞쪽만)
             flamesFromLiveua(liveuaEvents, labelLanguage === "ko"),
             flamesFromNewfeeds(nfStrikeRaw),
+            flamesFromUkmto(ukmtoIncidents),
             flamesFromNews(
               [
                 ...(newsStreamPayload?.hero ? [newsStreamPayload.hero] : []),
@@ -2620,7 +2622,7 @@ export function GlobeDashboard({
         const fromFeed = f.origin === "liveuamap" || f.origin === "telegram";
         const ev = fromFeed ? liveuaEvents.find((e) => e.id === f.id) : undefined;
         const stackSource: StackItem["source"] =
-          f.origin === "newfeeds" ? "newfeeds" : f.origin === "rss" ? "rss" : "liveua";
+          f.origin === "newfeeds" ? "newfeeds" : f.origin === "rss" ? "rss" : f.origin === "ukmto" ? "ukmto" : "liveua";
         return {
           id: f.id,
           source: stackSource,
