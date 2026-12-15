@@ -11,6 +11,7 @@ import { RouteRiskDialog } from "@/components/globe/RouteRiskDialog";
 import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
+import { IndexIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
@@ -211,20 +212,13 @@ export function DashboardTopChrome({
    */
   const leadershipBadge = leadershipDockBadge();
   const dockItems: LeftDockItem[] = [
-    {
-      id: "dock-polymarket",
-      label: en ? "Market" : "시장",
-      hint: en ? "Prediction markets — live probability" : "예측 시장 — 지금 확률",
-      glyph: "📈",
-      node: polymarketChip,
-    },
     ...(showRouteRiskEntry
       ? [
           {
             id: "route-risk-open",
             label: en ? "Route" : "항로",
             hint: en ? "Open the route risk check for any two ports" : "전 세계 두 항구의 항로 위험도 열기",
-            glyph: "⚓",
+            icon: RouteIcon,
             onPress: () => setRouteRiskOpen(true),
           } satisfies LeftDockItem,
         ]
@@ -233,14 +227,14 @@ export function DashboardTopChrome({
       id: "deep-report-open",
       label: en ? "Deep" : "심층",
       hint: en ? "Open the deep report" : "심층 보고 열기",
-      glyph: "📜",
+      icon: ReportIcon,
       onPress: () => openDeepReport(null),
     },
     {
       id: "dock-leadership",
       label: en ? "People" : "조직도",
       hint: dockBadgeHint(leadershipBadge, en),
-      glyph: "🏛",
+      icon: OrgIcon,
       href: "/leadership",
       badge: leadershipBadge.count,
     },
@@ -250,12 +244,19 @@ export function DashboardTopChrome({
             id: "my-index-toggle",
             label: en ? "Index" : "색인함",
             hint: en ? "My index — highlights, notes, saved documents" : "내 색인함 — 형광펜·메모·저장한 문서",
-            glyph: "📑",
+            icon: IndexIcon,
             active: myIndexOpen,
             onPress: onToggleMyIndex,
           } satisfies LeftDockItem,
         ]
       : []),
+    // 예측시장은 맨 아래. 숫자가 늘 움직여서 맨 위에 두면 눈이 거기로 먼저 간다
+    {
+      id: "dock-polymarket",
+      label: en ? "Market" : "시장",
+      hint: en ? "Prediction markets — live probability" : "예측 시장 — 지금 확률",
+      node: polymarketChip,
+    },
   ].filter((item) => !(item.node === undefined && !item.onPress && !item.href));
 
   return (

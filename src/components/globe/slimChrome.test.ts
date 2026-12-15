@@ -12,6 +12,15 @@ const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
  *  ② 상단 바에 다시 글자 단추가 늘어나거나, 검색이 지명·기사만 찾는 옛 판으로 되돌아가지 않았다
  */
 describe("상단 슬림화와 왼쪽 독", () => {
+  it("독 칸은 선 아이콘을 쓰고 예측시장이 맨 아래다", () => {
+    const chrome = read("./DashboardTopChrome.tsx");
+    expect(chrome).not.toMatch(/glyph:/);
+    const dockSrc = chrome.slice(chrome.indexOf("const dockItems"), chrome.indexOf("].filter((item) => !(item.node"));
+    expect(dockSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u2693]/u);
+    expect(chrome.indexOf('id: "dock-polymarket"')).toBeGreaterThan(chrome.indexOf('id: "dock-leadership"'));
+    expect(read("./PolymarketNavChip.tsx")).not.toContain("📈\n");
+  });
+
   it("주요 도구는 왼쪽 세로 독에 있고, e2e가 찾는 id를 그대로 쓴다", () => {
     const dock = read("./DashboardTopChrome.tsx");
     expect(dock).toContain("<LeftIconDock");
