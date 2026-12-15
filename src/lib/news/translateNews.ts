@@ -18,10 +18,8 @@ async function translateNewsItem(
   item: NewsStreamItem,
   lang: LabelLanguage,
 ): Promise<NewsStreamItem> {
-  if (lang === "en") {
-    // EN: 원문 title/summary만 — KO 필드로 덮지 않음
-    return item;
-  }
+  // EN: 원문이 한글·히브리어 등이면 영문으로 옮긴다. 원문은 titleKo/bodyKo에 남긴다.
+  if (lang === "en") return translateItemToEnglish(item);
   const titleKo = item.titleKo?.trim()
     ? normalizeKoMilitaryTerms(fixKoreanTranslation(item.title, item.titleKo))
     : await translateText(item.title, "ko");
@@ -49,6 +47,13 @@ async function translateHero(
 /** 한국어 화면에서 읽을 수 없는 문자(히브리·아랍·키릴·태국·데바나가리)가 그대로 남은 제목 */
 const UNREADABLE_SCRIPT_RE = /[\u0590-\u05FF\u0600-\u06FF\u0400-\u04FF\u0E00-\u0E7F\u0900-\u097F]/;
 
+/**
+ * 라틴 문자 밖의 문자 — 영문 화면이 그대로 내보내면 읽을 수 없는 제목이다.
+ * 그리스·키릴·히브리·아랍·태국·데바나가리·가나·한자·한글을 한 묶음으로 본다.
+ */
+const NON_LATIN_SCRIPT_RE =
+  /[\u0370-\u052F\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0900-\u097F\u0E00-\u0E7F\u1100-\u11FF\u2E80-\u2FDF\u3040-\u30FF\u3130-\u318F\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
 function koDisplayTitle(item: Pick<NewsStreamItem, "title" | "titleKo">): string {
   return item.titleKo?.trim() || item.title;
 }
@@ -57,6 +62,55 @@ function koDisplayTitle(item: Pick<NewsStreamItem, "title" | "titleKo">): string
 export function isUntranslatedForKorean(item: Pick<NewsStreamItem, "title" | "titleKo">): boolean {
   const shown = koDisplayTitle(item);
   return UNREADABLE_SCRIPT_RE.test(shown) && !isMostlyKorean(shown);
+}
+
+/**
+ * 영문 화면에 라틴 문자 밖의 글자가 남은 제목인가.
+ * 2026-12-15 실서버 `?lang=en`의 `verified` 2번이 연합뉴스 북한의 한글 제목이었다.
+ */
+export function isUntranslatedForEnglish(item: Pick<NewsStreamItem, "title">): boolean {
+  return NON_LATIN_SCRIPT_RE.test(item.title ?? "");
+}
+
+/**
+ * 영문 화면에서, 영문으로 옮기지 못한 제목은 내보내지 않는다.
+ * 머리기사가 걸리면 남은 타전 중 첫 번째로 대신하고, 목록에서는 그 기사만 뺀다.
+ */
+export function dropUntranslatedForEnglish(payload: NewsStreamPayload): NewsStreamPayload {
+  const keep = <T extends NewsStreamItem>(item: T) => !isUntranslatedForEnglish(item);
+  const verified = payload.verified.filter(keep);
+  const stateMedia = payload.stateMedia.filter(keep);
+  const flashHeroes = payload.flashHeroes?.filter(keep);
+  const heroOk = payload.hero ? !isUntranslatedForEnglish(payload.hero) : true;
+  const hero = heroOk ? payload.hero : (flashHeroes?.[0] ?? null);
+  const unchanged =
+    heroOk &&
+    verified.length === payload.verified.length &&
+    stateMedia.length === payload.stateMedia.length &&
+    (flashHeroes?.length ?? 0) === (payload.flashHeroes?.length ?? 0);
+  if (unchanged) return payload;
+  return { ...payload, hero, flashHeroes, verified, stateMedia };
+}
+
+/**
+ * 영문 화면용 기사 하나 — 영문이 아닌 제목·요약만 옮긴다.
+ * 한국어 원문은 titleKo/bodyKo에 남겨 두어 한국어 화면이 같은 기사를 그대로 쓸 수 있게 한다.
+ */
+async function translateItemToEnglish(item: NewsStreamItem): Promise<NewsStreamItem> {
+  const titleNeeds = !isMostlyEnglish(item.title) || NON_LATIN_SCRIPT_RE.test(item.title);
+  const summary = item.summary;
+  const summaryNeeds = Boolean(
+    summary && (!isMostlyEnglish(summary) || NON_LATIN_SCRIPT_RE.test(summary)),
+  );
+  if (!titleNeeds && !summaryNeeds) return item;
+  const title = titleNeeds ? await translateText(item.title, "en") : item.title;
+  return {
+    ...item,
+    titleKo: item.titleKo || (isMostlyKorean(item.title) ? item.title : item.titleKo),
+    bodyKo: item.bodyKo || (summary && isMostlyKorean(summary) ? summary : item.bodyKo),
+    title,
+    summary: summaryNeeds && summary ? await translateText(summary, "en") : summary,
+  };
 }
 
 /**
@@ -79,7 +133,9 @@ export async function translateNewsStreamPayload(
   payload: NewsStreamPayload,
   lang: LabelLanguage = "ko",
 ): Promise<NewsStreamPayload> {
-  if (!isTranslationEnabled()) return lang === "ko" ? dropUntranslatedHeroes(payload) : payload;
+  if (!isTranslationEnabled()) {
+    return lang === "ko" ? dropUntranslatedHeroes(payload) : dropUntranslatedForEnglish(payload);
+  }
 
   const verified = await mapPool(payload.verified, (item) => translateNewsItem(item, lang), 6);
   const stateMedia = await mapPool(payload.stateMedia, (item) => translateNewsItem(item, lang), 4);
@@ -95,7 +151,9 @@ export async function translateNewsStreamPayload(
     verified,
     stateMedia,
   };
-  return lang === "ko" ? dropUntranslatedHeroes(translated) : translated;
+  return lang === "ko"
+    ? dropUntranslatedHeroes(translated)
+    : dropUntranslatedForEnglish(translated);
 }
 
 function collectTitles(payload: NewsStreamPayload): string[] {
@@ -122,49 +180,15 @@ export async function ensureKoreanNewsPayload(
 }
 
 /**
- * en 캐시: 원문 title이 한글이면 영문 번역해 title에 두고 titleKo는 보존.
+ * en 캐시: 영문이 아닌 제목·요약을 영문으로 옮기고, 옮기지 못한 제목은 빼다.
+ * 한 번 옮긴 문장은 `translateText` 안의 캐시에 남아 다음 빌드에서 다시 과금되지 않는다.
  */
 export async function ensureEnglishNewsPayload(
   payload: NewsStreamPayload,
 ): Promise<NewsStreamPayload> {
-  if (!isTranslationEnabled()) return payload;
-  const originals = [
-    ...(payload.hero ? [payload.hero.title] : []),
-    ...(payload.flashHeroes ?? []).map((i) => i.title),
-    ...payload.verified.map((i) => i.title),
-    ...payload.stateMedia.map((i) => i.title),
-  ].filter(Boolean);
-  if (originals.length === 0) return payload;
-  if (originals.every((t) => isMostlyEnglish(t))) return payload;
-
-  const translateEnItem = async (item: NewsStreamItem): Promise<NewsStreamItem> => {
-    if (isMostlyEnglish(item.title)) return item;
-    const title = await translateText(item.title, "en");
-    const summary = item.summary
-      ? isMostlyEnglish(item.summary)
-        ? item.summary
-        : await translateText(item.summary, "en")
-      : undefined;
-    return {
-      ...item,
-      titleKo: item.titleKo || (isMostlyKorean(item.title) ? item.title : item.titleKo),
-      bodyKo:
-        item.bodyKo ||
-        (item.summary && isMostlyKorean(item.summary) ? item.summary : item.bodyKo),
-      title,
-      summary,
-    };
-  };
-
-  return {
-    ...payload,
-    hero: payload.hero ? ((await translateEnItem(payload.hero)) as HeroBreakingItem) : null,
-    flashHeroes: payload.flashHeroes?.length
-      ? await mapPool(payload.flashHeroes, (item) => translateEnItem(item) as Promise<HeroBreakingItem>, 4)
-      : payload.flashHeroes,
-    verified: await mapPool(payload.verified, translateEnItem, 6),
-    stateMedia: await mapPool(payload.stateMedia, translateEnItem, 4),
-  };
+  if (!isTranslationEnabled()) return dropUntranslatedForEnglish(payload);
+  if (!needsLocalization(payload, "en")) return payload;
+  return translateNewsStreamPayload(payload, "en");
 }
 
 /** UI 언어에 맞춰 캐시 페이로드 언어를 강제 */
@@ -185,7 +209,8 @@ export function localizeCachedPayload(
   payload: NewsStreamPayload,
   lang: LabelLanguage,
 ): NewsStreamPayload {
-  if (lang === "en") return payload;
+  // 영문 화면: 번역은 기다리지 않고, 옮기지 못한 제목만 빼다
+  if (lang === "en") return dropUntranslatedForEnglish(payload);
   let changed = false;
   const fix = (item: NewsStreamItem): NewsStreamItem => {
     const titleKo = item.titleKo ? normalizeKoMilitaryTerms(fixKoreanTranslation(item.title, item.titleKo)) : item.titleKo;
@@ -222,5 +247,9 @@ export function needsLocalization(
     ...payload.verified.map((i) => i.title),
     ...payload.stateMedia.map((i) => i.title),
   ].filter(Boolean);
-  return originals.length > 0 && !originals.every((t) => isMostlyEnglish(t));
+  return (
+    originals.length > 0 &&
+    (!originals.every((t) => isMostlyEnglish(t)) ||
+      originals.some((t) => NON_LATIN_SCRIPT_RE.test(t)))
+  );
 }

@@ -11,6 +11,7 @@ import {
   type NewsFeedDef,
 } from "@/lib/news/feedCatalog";
 import { computeBreakingGrade } from "@/lib/news/breakingGrade";
+import { demoteLongformNews, isLongformNews } from "@/lib/news/featureAnalysisNoise";
 import { enrichNewsStreamImages } from "@/lib/news/enrichArticleImage";
 import { hasLampPhoto } from "@/lib/news/lampThumbnail";
 import { classifyMediaTier } from "@/lib/news/mediaTiers";
@@ -156,6 +157,8 @@ function pickHero(
       !SKIP_TITLE.test(item.title.trim()) &&
       // 스포츠·연예 기사는 제목의 clash·strike 때문에 급보 키워드가 붙어도 속보 후보가 아니다
       !isSportsOrEntertainmentText(`${item.title} ${item.summary ?? ""}`) &&
+      // 주말 특집·인물 기획은 신선해도 속보가 아니다 (2026-12-15 `The hunt for …`)
+      !isLongformNews(item) &&
       isHeroEligible(item),
   );
   if (eligible.length === 0) return null;
@@ -351,8 +354,9 @@ export async function buildNewsStream(
     budgetMs: 12_000,
   });
 
-  const verified = sortByRecency(enriched.filter((i) => i.trustTier <= 2));
-  const stateMedia = sortByRecency(enriched.filter((i) => i.trustTier === 3));
+  // 기획·해설은 지우지 않고 최신순 줄의 뒤로 미룬다 — 속보 자리를 먼저 채운다
+  const verified = demoteLongformNews(sortByRecency(enriched.filter((i) => i.trustTier <= 2)));
+  const stateMedia = demoteLongformNews(sortByRecency(enriched.filter((i) => i.trustTier === 3)));
   // 속보: 최근 6시간 우선. 너무 적으면 24시간으로 폴백.
   let heroCandidates = enriched.filter(
     (i) => parseAgeMinutes(i.pubDate) <= HERO_FRESH_MAX_MIN,
