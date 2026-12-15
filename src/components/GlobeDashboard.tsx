@@ -1763,6 +1763,7 @@ export function GlobeDashboard({
     showDisguisedVessels,
     showShippingLanes,
     showLsibBoundary,
+    showStrikeFlash,
     showSubmarineCables,
     showSubmarineTunnels,
     showOilPipelines,
@@ -2137,6 +2138,7 @@ export function GlobeDashboard({
   const setShowShippingLanes = (v: boolean) => togglePref("showShippingLanes", v);
   const setShowLsibBoundary = (v: boolean) => togglePref("showLsibBoundary", v);
   /** 밤 경계·야경 — 배경 조명 레이어, 다른 토글을 건드리지 않는다 */
+  const setShowStrikeFlash = (v: boolean) => togglePref("showStrikeFlash", v);
   const setShowSubmarineCables = (v: boolean) => togglePref("showSubmarineCables", v);
   const setShowSubmarineTunnels = (v: boolean) => togglePref("showSubmarineTunnels", v);
   const setShowOilPipelines = (v: boolean) => togglePref("showOilPipelines", v);
@@ -5170,6 +5172,8 @@ export function GlobeDashboard({
     neptunThreats,
     neptunArchivedThreats,
     visibleNeptunArchived,
+    showStrikeFlash,
+    setShowStrikeFlash,
   });
 
   /**
@@ -6554,6 +6558,7 @@ export function GlobeDashboard({
     setHoveredPath,
     handleGlobeClick,
     selectedAxisPathId: selectedAxisLink?.pathId ?? null,
+    showStrikeFlash,
   });
 
   /**

@@ -219,6 +219,8 @@ export interface UseGlobeMapGlobePropsParams {
   /** 실시간 구름(위성 적외) 체크박스 — 기본 OFF */
   showClouds: boolean;
   showCelestial: boolean;
+  /** 밤 쪽 폭발 섬광 체크박스 — 기본 ON */
+  showStrikeFlash: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -311,6 +313,7 @@ export function buildGlobeMapProps(
     showCityLabels,
     showClouds,
     showCelestial,
+    showStrikeFlash,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -354,6 +357,7 @@ export function buildGlobeMapProps(
     showCelestial,
     // 레이어 패널에서 끄지 못한다.
     showNightSide: true,
+    showStrikeFlash,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,
     missileRangeFc: missileRangeFc,

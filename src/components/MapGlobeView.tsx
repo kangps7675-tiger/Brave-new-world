@@ -113,6 +113,7 @@ import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { StrikeFlame } from "@/lib/strikeFlames";
+import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
 import {
   blocFeatureFromMapProps,
   isBlocCountryFillLayerId,
@@ -307,6 +308,7 @@ export interface MapGlobeViewProps {
   showClouds?: boolean;
   /** 지구본 둘레의 해와 달(장식). 기본 켜짐 */
   showCelestial?: boolean;
+  showStrikeFlash?: boolean;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -514,6 +516,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
   const showCelestial = props.showCelestial !== false;
+  const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
   const onGlobeMouseMove = props.onGlobeMouseMove as
     | ((coords: { lat: number; lng: number } | null) => void)
@@ -5071,6 +5074,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {htmlMarkerNodes}
         {showCelestial ? <CelestialOverlay /> : null}
+        {showStrikeFlash ? <StrikeFlashOverlay strikes={liveuaStrikesData} /> : null}
       </Map>
     </div>
   );
