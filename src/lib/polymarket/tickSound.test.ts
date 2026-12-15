@@ -26,6 +26,7 @@ type FakeParam = { value: number; peak: number };
 function fakeParam(): FakeParam & {
   setValueAtTime: (v: number, t: number) => void;
   exponentialRampToValueAtTime: (v: number, t: number) => void;
+  linearRampToValueAtTime: (v: number, t: number) => void;
 } {
   const param = {
     value: 0,
@@ -35,6 +36,10 @@ function fakeParam(): FakeParam & {
       param.peak = Math.max(param.peak, v);
     },
     exponentialRampToValueAtTime(v: number) {
+      param.value = v;
+      param.peak = Math.max(param.peak, v);
+    },
+    linearRampToValueAtTime(v: number) {
       param.value = v;
       param.peak = Math.max(param.peak, v);
     },

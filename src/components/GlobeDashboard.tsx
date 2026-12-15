@@ -127,6 +127,7 @@ import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
+import { armArrivalAudioWake } from "@/lib/arrivalSound";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
@@ -6520,6 +6521,9 @@ export function GlobeDashboard({
     }),
     [aisVessels.length, civAircraft.length, deskNewsPool.length, firmsFires.length, milAircraft.length],
   );
+
+  // 속보음은 첫 터치 뒤에야 난다 — 브라우저가 소리를 잠가 두기 때문이다
+  useEffect(() => armArrivalAudioWake(), []);
 
   /**
    * "방금 무엇이 왔나" — 속보 목록과 수량을 한 번 훑어 새로 온 것만 남긴다.

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   SPIKE_CHIME_MS,
+  SPIKE_URGENT_MS,
+  SIREN_GAIN,
+  sirenSweep,
+  spikeUrgentNotes,
   SPIKE_SOUND_COOLDOWN_MS,
   playSpikeChime,
   primeSpikeAudio,
@@ -60,5 +64,31 @@ describe("playSpikeChime", () => {
     primeSpikeAudio();
     expect(playSpikeChime("drop")).toBe(false);
     resetSpikeSoundSlot();
+  });
+});
+
+describe("spikeUrgentNotes", () => {
+  it("평소 소리를 한 번 더 두드리고, 급등은 위로 급락은 아래로 어긋난다", () => {
+    for (const kind of ["spike", "drop"] as const) {
+      const base = spikeChimeNotes(kind);
+      const urgent = spikeUrgentNotes(kind);
+      expect(urgent).toHaveLength(base.length * 2);
+      const echo = urgent[base.length]!;
+      if (kind === "spike") expect(echo.freq).toBeGreaterThan(base[0]!.freq);
+      else expect(echo.freq).toBeLessThan(base[0]!.freq);
+      for (const note of urgent) {
+        expect(note.gain).toBeLessThanOrEqual(1);
+        expect(note.atMs + note.durationMs).toBeLessThanOrEqual(SPIKE_URGENT_MS);
+      }
+    }
+  });
+});
+
+describe("공습 사이렌", () => {
+  it("알림음 밑에 깔릴 만큼 작고, 큰 급변이면 더 길다", () => {
+    const loudest = Math.max(...spikeChimeNotes("spike").map((n) => n.gain)) * 0.24;
+    expect(SIREN_GAIN).toBeLessThan(loudest * 0.5);
+    expect(sirenSweep(true).durationMs).toBeGreaterThan(sirenSweep(false).durationMs);
+    expect(sirenSweep(false).highHz).toBeGreaterThan(sirenSweep(false).lowHz);
   });
 });

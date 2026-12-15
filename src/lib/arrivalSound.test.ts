@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ARRIVAL_BREAKING_MS,
   ARRIVAL_CHIME_MS,
   ARRIVAL_SOUND_COOLDOWN_MS,
   arrivalBreakingNotes,
+  armArrivalAudioWake,
   arrivalChimeNotes,
   playArrivalBreaking,
   playArrivalTick,
@@ -52,11 +53,15 @@ describe("도착음", () => {
 });
 
 describe("속보 도착음", () => {
-  it("레이더 경보처럼 두 번 — 첫 음 뒤에 반음 위 두 번째 음", () => {
+  it("전신 키처럼 — 같은 높이로 세 번 두드리고 마지막 한 음만 길고 높다", () => {
     const notes = arrivalBreakingNotes();
-    expect(notes).toHaveLength(2);
-    expect(notes[1]!.atMs).toBeGreaterThan(notes[0]!.atMs + notes[0]!.durationMs - 1);
-    expect(notes[1]!.freq).toBeGreaterThan(notes[0]!.freq);
+    expect(notes).toHaveLength(4);
+    expect(new Set(notes.slice(0, 3).map((n) => n.freq)).size).toBe(1);
+    expect(notes[3]!.freq).toBeGreaterThan(notes[2]!.freq);
+    expect(notes[3]!.durationMs).toBeGreaterThan(notes[2]!.durationMs * 2);
+    for (let i = 1; i < notes.length; i += 1) {
+      expect(notes[i]!.atMs).toBeGreaterThan(notes[i - 1]!.atMs + notes[i - 1]!.durationMs - 1);
+    }
     for (const note of notes) {
       expect(note.atMs + note.durationMs).toBeLessThanOrEqual(ARRIVAL_BREAKING_MS);
     }
@@ -74,5 +79,22 @@ describe("속보 도착음", () => {
     expect(() => playArrivalBreaking()).not.toThrow();
     expect(playArrivalBreaking()).toBe(false);
     resetArrivalSound();
+  });
+});
+
+describe("소리 깨우기", () => {
+  it("첫 터치·키 입력에서 깨우고, 정리하면 리스너가 남지 않는다", () => {
+    const added: string[] = [];
+    const removed: string[] = [];
+    const fake = {
+      addEventListener: (name: string) => added.push(name),
+      removeEventListener: (name: string) => removed.push(name),
+    };
+    vi.stubGlobal("window", fake);
+    const stop = armArrivalAudioWake();
+    expect(added.sort()).toEqual(["keydown", "pointerdown", "touchstart"]);
+    stop();
+    expect(removed.sort()).toEqual(["keydown", "pointerdown", "touchstart"]);
+    vi.unstubAllGlobals();
   });
 });

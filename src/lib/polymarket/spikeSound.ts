@@ -31,6 +31,9 @@ export type ChimeNote = {
 /** 한 알림음의 전체 길이 */
 export const SPIKE_CHIME_MS = 620;
 
+/** 큰 급변의 알림음 길이 — 같은 소리를 한 번 더, 반음 넘게 치우쳐서 */
+export const SPIKE_URGENT_MS = 1_250;
+
 /** 여러 마켓이 한꺼번에 움직여도 소리가 겹치지 않게 두는 간격 */
 export const SPIKE_SOUND_COOLDOWN_MS = 2_500;
 
@@ -67,6 +70,9 @@ const TICK_FREQ: Record<TickDirection, number> = { up: 1_050, down: 620 };
  */
 const MASTER_GAIN = 0.24;
 
+/** 큰 급변 음량 — 0.3 아래. 넘으면 헤드폰에서 찌른다 */
+const URGENT_GAIN = 0.27;
+
 /**
  * 급등: G5 → B5 → E6, 밝게 올라간다.
  * 급락: E♭4 → B♭3, 낮게 내려간다. 마지막 음을 길게 두어 "내려앉는" 느낌을 낸다.
@@ -83,6 +89,31 @@ export function spikeChimeNotes(kind: SpikeChimeKind): ChimeNote[] {
     { freq: 311.13, atMs: 0, durationMs: 210, gain: 0.6 },
     { freq: 233.08, atMs: 175, durationMs: 430, gain: 0.66 },
   ];
+}
+
+/**
+ * 큰 급변의 긴박한 소리 — 평소 소리를 한 번 더 두드린다. 두 번째는 급등이면 한 음 높이,
+ * 급락이면 한 음 낮게 어긋나서 "더 간다"는 쪽이 귀에 남는다. 한 번 울리고 끝나는 소리와
+ * 달리 반복이 있어 놓치기 어렵다.
+ */
+export function spikeUrgentNotes(kind: SpikeChimeKind): ChimeNote[] {
+  const base = spikeChimeNotes(kind);
+  const shift = kind === "spike" ? 1.122 : 0.891;
+  const echoAt = 620;
+  return [
+    ...base,
+    ...base.map((note) => ({ ...note, freq: note.freq * shift, atMs: note.atMs + echoAt, gain: Math.min(1, note.gain * 1.15) })),
+  ];
+}
+
+/**
+ * 공습 사이렌 — 급변 알림음 밑에 깔리는 낮은 울음. 700Hz 둘레에서 올랐다 내려오는 한 번의 파도다.
+ * 방향은 위의 알림음이 말하고, 사이렌은 "큰 일"이라는 긴박감만 보탠다. 그래서 알림음보다 훨씬 작게
+ * (알림음 최대치의 3할 아래) 깔고, 시작과 끝은 천천히 줄여 소리가 뚝 끊기지 않게 한다.
+ */
+export const SIREN_GAIN = 0.07;
+export function sirenSweep(urgent: boolean): { lowHz: number; highHz: number; durationMs: number } {
+  return { lowHz: 520, highHz: 880, durationMs: urgent ? SPIKE_URGENT_MS : 900 };
 }
 
 /** 틱 한 음 — 방향에 따라 높낮이만 바뀌고 길이·음량은 같다 */
@@ -204,7 +235,7 @@ export function resetPolymarketSound(): void {
  * - AudioContext가 잠겨 있으면 깨워만 보고 false (에러를 던지지 않는다)
  * - `force`가 아니면 쿨다운 안의 두 번째 알림은 건너뛴다
  */
-export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean } = {}): boolean {
+export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean; urgent?: boolean } = {}): boolean {
   if (!readSoundEnabled() || !readSpikeSoundEnabled()) return false;
   if (!options.force && !takeSpikeSoundSlot(Date.now())) return false;
 
@@ -220,11 +251,11 @@ export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean 
     }
     const ctx = context;
     const start = ctx.currentTime + 0.01;
-    for (const note of spikeChimeNotes(kind)) {
+    for (const note of options.urgent ? spikeUrgentNotes(kind) : spikeChimeNotes(kind)) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const at = start + note.atMs / 1000;
-      const peak = Math.max(0.0001, MASTER_GAIN * note.gain);
+      const peak = Math.max(0.0001, (options.urgent ? URGENT_GAIN : MASTER_GAIN) * note.gain);
       const end = at + note.durationMs / 1000;
 
       osc.type = kind === "spike" ? "triangle" : "sine";
@@ -239,7 +270,31 @@ export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean 
       osc.start(at);
       osc.stop(end + 0.02);
     }
-    lastSpikeSoundedAt = Date.now();
+    {
+      const { lowHz, highHz, durationMs } = sirenSweep(Boolean(options.urgent));
+      const sirenEnd = start + durationMs / 1000;
+      const siren = ctx.createOscillator();
+      const sirenGain = ctx.createGain();
+      siren.type = "sine";
+      siren.frequency.setValueAtTime(lowHz, start);
+      // 큰 급변은 파도가 두 번 — 올랐다 내려오기를 한 번 더 한다
+      const waves = options.urgent ? 2 : 1;
+      for (let i = 0; i < waves; i += 1) {
+        const t1 = start + ((sirenEnd - start) * (i + 0.5)) / waves;
+        const t2 = start + ((sirenEnd - start) * (i + 1)) / waves;
+        siren.frequency.linearRampToValueAtTime(highHz, t1);
+        siren.frequency.linearRampToValueAtTime(lowHz, t2);
+      }
+      sirenGain.gain.setValueAtTime(0.0001, start);
+      sirenGain.gain.exponentialRampToValueAtTime(SIREN_GAIN, start + 0.12);
+      sirenGain.gain.setValueAtTime(SIREN_GAIN, Math.max(start + 0.12, sirenEnd - 0.2));
+      sirenGain.gain.exponentialRampToValueAtTime(0.0001, sirenEnd);
+      siren.connect(sirenGain);
+      sirenGain.connect(ctx.destination);
+      siren.start(start);
+      siren.stop(sirenEnd + 0.02);
+    }
+    lastSpikeSoundedAt = Date.now() + (options.urgent ? SPIKE_URGENT_MS - SPIKE_CHIME_MS : 0);
     return true;
   } catch {
     // 오디오 장치가 없거나 브라우저가 막은 경우 — 알림 카드는 그대로 뜬다
