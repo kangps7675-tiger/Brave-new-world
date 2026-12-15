@@ -118,9 +118,10 @@ describe("속보 데스크 연결", () => {
   const desk = readFileSync(new URL("./LiveFlashDesk.tsx", import.meta.url), "utf8");
   const strip = readFileSync(new URL("./KeyVoiceStrip.tsx", import.meta.url), "utf8");
 
-  it("목록보다 위에 선다", () => {
+  it("속보 데스크의 인물 탭에 선다", () => {
     expect(desk).toContain("<KeyVoiceStrip");
-    expect(desk.indexOf("<KeyVoiceStrip")).toBeLessThan(desk.indexOf("최신 속보 목록"));
+    expect(desk).toContain('tab === "voices"');
+    expect(desk.indexOf('tab === "voices"')).toBeLessThan(desk.indexOf("<KeyVoiceStrip"));
   });
 
   it("카드에도 핵심 인물 표시를 단다", () => {

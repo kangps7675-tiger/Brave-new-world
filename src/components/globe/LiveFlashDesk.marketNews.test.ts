@@ -31,7 +31,7 @@ const link: NewsMarketLink = {
   entity: "subject",
 };
 
-function render(lang: "ko" | "en", links?: ReadonlyMap<string, NewsMarketLink>): string {
+function render(lang: "ko" | "en", links?: ReadonlyMap<string, NewsMarketLink>, initialTab?: "flash" | "market"): string {
   return renderToStaticMarkup(
     createElement(LiveFlashDesk, {
       lang,
@@ -44,6 +44,7 @@ function render(lang: "ko" | "en", links?: ReadonlyMap<string, NewsMarketLink>):
       onGoToLocation: () => undefined,
       marketLinks: links,
       onOpenMarket: () => undefined,
+      initialTab,
     }),
   );
 }
@@ -55,8 +56,8 @@ function count(haystack: string, needle: string): number {
 const linked = new Map<string, NewsMarketLink>([["a", link]]);
 
 describe("LiveFlashDesk · 예측 시장 연동", () => {
-  it("맨 위에 연동 묶음을 세우고 그 카드에 딱지를 단다", () => {
-    const html = render("ko", linked);
+  it("예측시장 탭에 연동 묶음을 세우고 그 카드에 딱지를 단다", () => {
+    const html = render("ko", linked, "market");
     expect(html).toContain("예측시장 연동");
     expect(html).toContain("data-polymarket-news-badge");
     expect(html).toContain("Polymarket");
@@ -64,15 +65,19 @@ describe("LiveFlashDesk · 예측 시장 연동", () => {
     expect(html).toContain("data-polymarket-news-link");
   });
 
-  it("연동 묶음이 분류 묶음보다 먼저 온다", () => {
-    const html = render("ko", linked);
-    expect(html.indexOf("예측시장 연동")).toBeLessThan(html.indexOf(">속보<"));
+  it("속보 탭에는 연동 묶음이 없고, 붙은 카드는 예측시장 탭으로 간다", () => {
+    const flash = render("ko", linked, "flash");
+    expect(flash).not.toContain("예측시장 연동");
+    expect(count(flash, "Iran closes airspace to all flights")).toBe(0);
+    expect(count(flash, "Tankers rerouted near Hormuz")).toBe(1);
+    const market = render("ko", linked, "market");
+    expect(count(market, "Iran closes airspace to all flights")).toBe(1);
+    expect(count(market, "Tankers rerouted near Hormuz")).toBe(0);
   });
 
-  it("붙은 카드는 목록에 한 번만 나온다", () => {
+  it("예측시장 탭 이름 옆에 붙은 속보 수가 나온다", () => {
     const html = render("ko", linked);
-    expect(count(html, "Iran closes airspace to all flights")).toBe(1);
-    expect(count(html, "Tankers rerouted near Hormuz")).toBe(1);
+    expect(html).toMatch(/data-desk-tab="market"[^>]*>.*?<span>예측시장<\/span><span[^>]*>1<\/span>/);
   });
 
   it("연결이 없으면 딱지도 연동 묶음도 없다", () => {
@@ -83,7 +88,7 @@ describe("LiveFlashDesk · 예측 시장 연동", () => {
   });
 
   it("영문 화면에는 한글이 섞이지 않는다", () => {
-    const html = render("en", linked);
+    const html = render("en", linked, "market");
     expect(html).toContain("Market-linked");
     expect(html).not.toMatch(/[가-힣]/);
   });
