@@ -25,6 +25,7 @@ function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAl
     kind,
     title,
     source: null,
+    category: null,
     lat: null,
     lng: null,
     at,

@@ -2,14 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BreakingFlashBanner, FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
-import { pushFlashAlert, resetFlashAlert } from "@/lib/flashAlert";
+import { pushFlashAlert, resetFlashAlert, type FlashAlert } from "@/lib/flashAlert";
 
-const alert = {
+const alert: FlashAlert = {
   id: "breaking:1000",
-  kind: "breaking" as const,
+  kind: "breaking",
   title: "호르무즈 해협 통항 중단",
   source: "Reuters",
-  category: "strike" as const,
+  category: "strike",
   lat: 26.5,
   lng: 56.2,
   at: 1_000,
