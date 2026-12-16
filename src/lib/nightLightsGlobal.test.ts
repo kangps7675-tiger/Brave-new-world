@@ -98,17 +98,17 @@ describe("구운 자료 파일", () => {
 
   it("도시 점은 인구를, 도로는 등급 0~2를 갖고 큰 길 파일에는 등급 0만 있다", () => {
     const places = readJson("places.json").features;
-    expect(places.every((f: { properties: { p: number } }) => f.properties.p >= 30000)).toBe(true);
+    expect(places.every((f: { properties: { p: number } }) => f.properties.p >= 4000)).toBe(true);
     const major = readJson("roads.json").features;
     expect(major.every((f: { properties: { c: number } }) => f.properties.c === 0)).toBe(true);
     const minor = readJson("roads-minor.json").features;
     expect(minor.every((f: { properties: { c: number } }) => f.properties.c === 1 || f.properties.c === 2)).toBe(true);
   });
 
-  it("파일 크기 합이 10MB를 넘지 않는다", () => {
+  it("파일 크기 합이 12MB를 넘지 않는다", () => {
     const meta = readJson("meta.json");
     const total = Object.values(meta.bytes as Record<string, number>).reduce((a, b) => a + b, 0);
-    expect(total).toBeLessThan(10 * 1024 * 1024);
+    expect(total).toBeLessThan(12 * 1024 * 1024);
   });
 
   it("출처를 밝힌다", () => {

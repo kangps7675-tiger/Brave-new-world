@@ -28,9 +28,9 @@ from shapely.geometry import Point, shape
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "data" / "night-lights"
 
-URBAN_TOL = 0.006  # 도 단위 단순화 허용치(약 450m)
-URBAN_MIN_SQKM = 3.0  # 이보다 작은 면은 뺀다. 확대 구간은 바탕지도 타일이 맡는다.
-ROAD_TOL = 0.008
+URBAN_TOL = 0.004  # 도 단위 단순화 허용치(약 300m)
+URBAN_MIN_SQKM = 0.8  # 이보다 작은 면은 뺀다. 확대 구간은 바탕지도 타일이 맡는다.
+ROAD_TOL = 0.005
 
 # ── 리얼리티즘 ─────────────────────────────────────────────────────────────
 # 인구가 많다고 다 환하지 않다. 전력이 모자라거나 전쟁으로 꺼진 곳은 굽는 단계에서 줄인다.
@@ -40,7 +40,7 @@ ROAD_TOL = 0.008
 #     ACCESS_FULL(%) 이상이면 줄이지 않는다.
 #  ② 아래 COUNTRY_OVERRIDE: 접근률 통계가 «100%»라고 해도 위성 야경이 어두운 나라. 근거를 같이 적는다.
 # 도시 단위 CITY_OVERRIDES, 구역 단위 REGION_OVERRIDES는 나라 값 위에 덮어쓴다.
-PLACE_MIN_POP = 30000
+PLACE_MIN_POP = 4000  # 불빛 기준 인구. 이보다 작은 점은 뺀다.
 PREC = 3
 ACCESS_CSV = Path(__file__).resolve().parent / "data" / "wb-electricity-access-2024.csv"
 ACCESS_EXPONENT = 1.5
@@ -189,13 +189,14 @@ def area_light(geom, countries, anchors):
 
 
 def road_class(p):
+    """0 = 큰 길(고속도로·순환로), 1 = 간선, 2 = 그 밖의 도로. 길이 촘촘할수록 야경 그물이 살아난다."""
     t = p.get("type")
     rank = int(p.get("scalerank") or 9)
-    if t == "Major Highway":
-        return 0 if rank <= 6 else 1
-    if t == "Secondary Highway" and rank <= 7:
+    if t in ("Major Highway", "Beltway", "Bypass"):
+        return 0
+    if t == "Secondary Highway":
         return 1
-    if t == "Road" and rank <= 4:
+    if t == "Road" and rank <= 9:
         return 2
     return None
 
