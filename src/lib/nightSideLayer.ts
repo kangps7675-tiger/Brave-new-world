@@ -12,7 +12,7 @@
  *    거미줄로. 낮 쪽은 태양 고도로 지운다.
  *
  * ③ 낮 쪽 햇빛 — ①과 같은 타일에 같은 태양 고도 값으로 칠한다. 태양이 높은 곳이 은은하게
- *    밝고 경계 쪽은 호박빛이 옅게 낀다. 알파는 16~30%이고 이 타일은 핀과 글자 아래에 깔린다.
+ *    밝고 경계 쪽은 호박빛이 옅게 낀다. 알파는 10~18%이고 이 타일은 핀과 글자 아래에 깔린다.
  *    밤 음영과 한 장이라 낮/밤 경계가 어긋날 수 없다.
  *
  * ── 왜 타일을 다시 굽나 ──────────────────────────────────────────
@@ -93,7 +93,7 @@ export const NIGHT_WARM_ALPHA = 0.055;
  *  · 해가 낮은 구간(경계 쪽): 호박빛이 옅게 끼는 구간. 해 뜰 때와 질 때의 낮은 햇빛이다.
  *  · 해가 높은 구간: 따뜻한 흰빛이 직하점 쪽으로 갈수록 조금 더 밝다. 가장자리 어둑함(림 다크닝)의
  *    반대 방향이라 둥근 지구가 입체로 읽힌다.
- * 알파는 경계 쪽 16%, 직하점 30%까지다(2026-12-16에 은은한 수준에서 광채가 보이는 수준으로 올렸다).
+ * 알파는 경계 쪽 10%, 직하점 18%까지다(2026-12-16에 광채가 보이게 올렸다가 육지가 가려져 낮췄다).
  * 이 타일은 국경선·지명·핀 아래에 깔리므로 그것들은 씻기지 않고 땅과 바다만 밝아진다.
  */
 export const DAY_LIGHT_LOW_RGB: readonly [number, number, number] = [255, 190, 120];
@@ -101,9 +101,9 @@ export const DAY_LIGHT_HIGH_RGB: readonly [number, number, number] = [255, 247, 
 /** 낮은 해(호박빛)가 가장 짙은 고도 sin 값과 폭 */
 export const DAY_LIGHT_LOW_CENTER_SIN = 0.12;
 export const DAY_LIGHT_LOW_WIDTH_SIN = 0.16;
-export const DAY_LIGHT_LOW_ALPHA = 0.16;
+export const DAY_LIGHT_LOW_ALPHA = 0.1;
 /** 높은 해가 가장 밝은 쪽(직하점)에서의 알파와 곡선 지수 */
-export const DAY_LIGHT_HIGH_ALPHA = 0.3;
+export const DAY_LIGHT_HIGH_ALPHA = 0.18;
 export const DAY_LIGHT_HIGH_GAMMA = 1.6;
 
 /** 도시 불빛 색 — 바깥은 호박색, 심지는 따뜻한 금색(흰색으로 밀면 확대했을 때 도시가 회백색 덩어리로 뜬다) */
