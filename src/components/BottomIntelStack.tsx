@@ -115,6 +115,7 @@ import { canShowNudge, markNudgeShown } from "@/lib/onboardingBudget";
 import { visibleInterval } from "@/lib/visibleInterval";
 import { recordLivePacket } from "@/lib/liveTelemetry";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 const INTEL_DRAG_HINT_KEY = "straitdesk-intel-drag-hint-v1";
 
@@ -608,7 +609,7 @@ type IntelCompactBarProps = {
   /** 카메라 tween/드래그 중 티커 폴링·스크롤 일시정지 */
   pauseUpdates?: boolean;
   /**
-   * 모바일 우크라 전선 등 — 티커·투데이칩을 숨기고 📰/📈 FAB만 유지.
+   * 모바일 우크라 전선 등 — 티커·투데이칩을 숨기고 뉴스·시황 FAB만 유지.
    * 전선 지도 가독성을 지키면서 Intel 시트 진입 경로를 남긴다.
    */
   fabOnly?: boolean;
@@ -1019,7 +1020,7 @@ export function DynamicIntelStack({
             }`}
           >
             <span className="text-xl leading-none" aria-hidden>
-                {isEconomy ? "📈" : "📰"}
+                <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
                 {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
@@ -1079,7 +1080,7 @@ export function DynamicIntelStack({
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
-                {isEconomy ? "📈" : "📰"}
+                <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
                 {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
@@ -1272,7 +1273,7 @@ export function DynamicIntelStack({
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
-                {isEconomy ? "📈" : "📰"}
+                <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
                 {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}

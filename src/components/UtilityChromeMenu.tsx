@@ -10,6 +10,7 @@ import { buildSceneUrl } from "@/lib/sceneLink";
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import type { ViewerMode } from "@/lib/viewPackages";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 const DISCORD_INVITE =
   typeof process !== "undefined"
@@ -333,7 +334,7 @@ export function UtilityChromeMenu({
         className={itemClass}
         onClick={() => runAndClose(onTour)}
       >
-        <span aria-hidden>🎬</span>
+        <LineIcon name="play" />
         <span>{copy.tour}</span>
       </button>
 
@@ -344,7 +345,7 @@ export function UtilityChromeMenu({
           className={itemClass}
           onClick={() => runAndClose(onOpenRouteRisk)}
         >
-          <span aria-hidden>⚓</span>
+          <LineIcon name="anchor" />
           <span>{copy.routeRisk}</span>
         </button>
       ) : null}
@@ -356,7 +357,7 @@ export function UtilityChromeMenu({
           className={`${itemClass} text-[#c4b5fd]`}
           onClick={handleDiscord}
         >
-          <span aria-hidden>💬</span>
+          <LineIcon name="chat" />
           <span>{copy.discord}</span>
         </button>
       ) : null}
@@ -367,7 +368,7 @@ export function UtilityChromeMenu({
         className={itemClass}
         onClick={() => void handleSceneLink()}
       >
-        <span aria-hidden>🔗</span>
+        <LineIcon name="link" />
         <span>
           {sceneStatus === "ok"
             ? copy.sceneCopied
@@ -384,7 +385,7 @@ export function UtilityChromeMenu({
               className={itemClass}
               onClick={() => void handleShare()}
             >
-              <span aria-hidden>{shareBusy ? "⏳" : "📤"}</span>
+              <LineIcon name={shareBusy ? "clock" : "share"} />
               <span>{shareBusy ? copy.shareBusy : copy.share}</span>
             </button>
 
@@ -401,7 +402,7 @@ export function UtilityChromeMenu({
                   })();
                 }}
               >
-                <span aria-hidden>{recordClipBusy ? "⏳" : "⏺"}</span>
+                <LineIcon name={recordClipBusy ? "clock" : "record"} />
                 <span>
                   {recordClipBusy ? copy.recordClipBusy : copy.recordClip}
                 </span>
@@ -437,7 +438,7 @@ export function UtilityChromeMenu({
           className={`${itemClass} text-sky-200`}
           onClick={() => runAndClose(onOpenSources)}
         >
-          <span aria-hidden>📚</span>
+          <LineIcon name="books" />
           <span>{copy.sources}</span>
         </button>
       ) : null}
@@ -449,7 +450,7 @@ export function UtilityChromeMenu({
           className={`${itemClass} text-amber-100`}
           onClick={() => runAndClose(onOpenParchment)}
         >
-          <span aria-hidden>📜</span>
+          <LineIcon name="document" />
           <span>{copy.parchment}</span>
         </button>
       ) : null}

@@ -107,7 +107,7 @@ export interface DashboardTopChromeProps {
   situationPill?: ReactNode;
   /** 메뉴 안에 넣을 보조 도구 — 정치일정·분기점 쪽지처럼 늘 펼칠 필요 없는 것 */
   menuExtras?: ReactNode;
-  /** 내 색인함이 열려 있는가 — 독의 📑 단추가 켜진 모양이 된다 */
+  /** 내 색인함이 열려 있는가 — 독의 색인함 단추가 켜진 모양이 된다 */
   myIndexOpen?: boolean;
   onToggleMyIndex?: () => void;
   /** 내 색인함 창 — 열려 있을 때만 그린다 */
@@ -117,7 +117,7 @@ export interface DashboardTopChromeProps {
 /**
  * 상단 크롬 + 왼쪽 독 — LTR 읽기 순서.
  *
- * 1) 왼쪽 독: 예측 시장 · 항로 위험도 · 심층 보고 · 조직도 · 📑 내 색인함
+ * 1) 왼쪽 독: 예측 시장 · 항로 위험도 · 심층 보고 · 조직도 · 내 색인함
  *    (레이어 서랍 단추는 2026-12-15에 빠졌다 — 전선·군용기·민항기·선박·구름 다섯은
  *     지구본 위 칩으로 꺼내 두었고, 나머지 레이어는 「무엇을 볼까요 → 직접 설정」에서 연다)
  * 2) 상단 한 줄: [☰ 메뉴] ……… [상황 알약] [시계]
