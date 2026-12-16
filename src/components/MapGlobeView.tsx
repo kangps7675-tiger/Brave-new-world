@@ -13,6 +13,7 @@ import {
 } from "@/lib/flyTargetPulse";
 import {
   forwardRef,
+  type ComponentType,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -201,10 +202,15 @@ import {
   NIGHT_LIGHTS_LITE_MAX_ZOOM,
   NIGHT_LIGHTS_MAX_ZOOM,
   applyNightSide,
+  CITY_GLOW_COLOR,
+  CITY_GLOW_LITE_MAX_ZOOM,
+  CITY_GLOW_SPECS,
+  cityGlowSpecsFor,
+  cityGlowOpacity,
   registerNightTileProtocols,
   type NightLayerMap,
 } from "@/lib/nightSideLayer";
-import { subsolarPoint } from "@/lib/solarTerminator";
+import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 
@@ -298,6 +304,9 @@ function syncNightSide(map: BasemapMapLike, on: boolean, ultraLite: boolean): vo
     sun: subsolarPoint(Date.now()),
   });
 }
+
+/** 길·건물·면 불빛 레이어는 종류별 속성이 달라 느슨한 타입으로 넘긴다 */
+const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 
 function applyTerrainForMap(
   map: BasemapMapLike,
@@ -743,6 +752,41 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }, 900);
     return () => window.clearTimeout(settle);
   }, [mapLoaded, showNightSide, ultraLite]);
+
+  /**
+   * 시가지 면 불빛 세기 — 줌 7 넘게 확대하면 화면이 몇 도 안이라 지도 중심의 태양 고도를
+   * 화면 전체에 쓴다. 이동이 끝날 때와 1분마다 다시 맞춘다.
+   */
+  useEffect(() => {
+    if (!mapLoaded || !showNightSide) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const update = () => {
+      try {
+        const c = map.getCenter();
+        const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, subsolarPoint(Date.now())));
+        for (const spec of CITY_GLOW_SPECS) {
+          if (!map.getLayer(spec.id)) continue;
+          map.setPaintProperty(
+            spec.id,
+            spec.type === "line" ? "line-opacity" : "fill-opacity",
+            cityGlowOpacity(spec, weight) as never,
+          );
+        }
+      } catch {
+        /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
+      }
+    };
+    update();
+    const first = window.setTimeout(update, 1500);
+    map.on("moveend", update);
+    const id = window.setInterval(update, 60 * 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+      map.off("moveend", update);
+    };
+  }, [mapLoaded, showNightSide, extrasFit]);
 
   /**
    * 태양은 1분에 0.25° 움직인다. 1분마다 확인하고, 주소에 박은 0.5° 단위가 바뀔 때만
@@ -3485,18 +3529,57 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         />
 
         {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다 */}
-        {!ultraLite ? (
+        {!ultraLite || showNightSide ? (
           <Source
             id={CITY_FOOTPRINT_SOURCE_ID}
             type="vector"
             url={OPENFREEMAP_PLANET_URL}
             attribution={OPENFREEMAP_ATTRIBUTION}
           >
-            <Layer
-              id={CITY_FOOTPRINT_LAYER_ID}
-              type="fill"
-              {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
-            />
+            {!ultraLite ? (
+              <Layer
+                id={CITY_FOOTPRINT_LAYER_ID}
+                type="fill"
+                {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
+              />
+            ) : null}
+            {/* 확대하면 위성 야경이 깨지므로 길·건물·시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
+            {showNightSide
+              ? cityGlowSpecsFor(ultraLite || !extrasFit).map((spec) => {
+                  const layerProps: Record<string, unknown> =
+                    spec.type === "line"
+                      ? {
+                          layout: { "line-cap": "round", "line-join": "round" },
+                          paint: {
+                            "line-color": CITY_GLOW_COLOR,
+                            "line-opacity": cityGlowOpacity(spec, 0),
+                            "line-width": spec.width,
+                            "line-blur": spec.blur,
+                          },
+                        }
+                      : {
+                          paint: {
+                            "fill-color": CITY_GLOW_COLOR,
+                            "fill-opacity": cityGlowOpacity(spec, 0),
+                            "fill-antialias": true,
+                          },
+                        };
+                  return (
+                    <LooseLayer
+                      key={spec.id}
+                      {...({
+                        id: spec.id,
+                        type: spec.type,
+                        "source-layer": spec.sourceLayer,
+                        minzoom: spec.minzoom,
+                        ...(ultraLite || !extrasFit ? { maxzoom: CITY_GLOW_LITE_MAX_ZOOM } : {}),
+                        ...(spec.filter ? { filter: spec.filter } : {}),
+                        ...layerProps,
+                      } as Record<string, unknown>)}
+                    />
+                  );
+                })
+              : null}
           </Source>
         ) : null}
 

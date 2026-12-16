@@ -488,6 +488,40 @@ describe("낮 쪽 햇빛", () => {
   });
 });
 
+describe("확대 시 야경 교체", () => {
+  it("위성 야경은 줌 8.5에서 완전히 사라진다", async () => {
+    const m = await import("./nightSideLayer");
+    const expr = m.NIGHT_LIGHTS_RASTER_OPACITY as readonly unknown[];
+    expect(expr.slice(-2)).toEqual([8.5, 0]);
+  });
+
+  it("길·건물·시가지 불빛은 낮이면 0, 한밤이면 상한까지 오른다", async () => {
+    const m = await import("./nightSideLayer");
+    for (const spec of m.CITY_GLOW_SPECS) {
+      const peak = (w: number) => (m.cityGlowOpacity(spec, w) as unknown[])[6];
+      expect(peak(0)).toBe(0);
+      expect(peak(1)).toBe(spec.max);
+      expect(peak(2)).toBe(spec.max);
+    }
+  });
+
+  it("약한 기기는 큰 길과 중간 길만 올리고 줌 12까지만 그린다", async () => {
+    const m = await import("./nightSideLayer");
+    const ids = m.cityGlowSpecsFor(true).map((s) => s.id);
+    expect(ids).toEqual(["night-road-glow-major", "night-road-glow-mid"]);
+    expect(m.cityGlowSpecsFor(false).length).toBe(m.CITY_GLOW_SPECS.length);
+    expect(m.CITY_GLOW_LITE_MAX_ZOOM).toBe(12);
+  });
+
+  it("큰 길은 낮은 줌에서, 골목은 높은 줌에서 켜진다", async () => {
+    const m = await import("./nightSideLayer");
+    const at = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!.minzoom;
+    expect(at("night-road-glow-major")).toBeLessThan(at("night-road-glow-mid"));
+    expect(at("night-road-glow-mid")).toBeLessThan(at("night-road-glow-minor"));
+    expect(at("night-building-glow")).toBeGreaterThanOrEqual(14);
+  });
+});
+
 describe("applyNightSide — 야경 타일 줌 상한", () => {
   it("lightsMaxZoom을 주면 야경 소스의 maxzoom이 그 값이다", () => {
     const sources = new Map<string, Record<string, unknown>>();
