@@ -213,6 +213,13 @@ import {
   registerNightTileProtocols,
   type NightLayerMap,
 } from "@/lib/nightSideLayer";
+import {
+  WAR_DARKNESS_COORDINATES,
+  WAR_DARKNESS_LAYER_ID,
+  WAR_DARKNESS_SOURCE_ID,
+  WAR_DARKNESS_URL,
+  warDarknessOpacity,
+} from "@/lib/warDarkness";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
@@ -802,6 +809,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             spec.type === "line" ? "line-opacity" : spec.type === "symbol" ? "icon-opacity" : "fill-opacity",
             cityGlowOpacity(spec, weight) as never,
           );
+        }
+        if (map.getLayer(WAR_DARKNESS_LAYER_ID)) {
+          map.setPaintProperty(WAR_DARKNESS_LAYER_ID, "raster-opacity", warDarknessOpacity(weight) as never);
         }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
@@ -3624,6 +3634,28 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   );
                 })
               : null}
+          </Source>
+        ) : null}
+
+        {/* 전쟁 피해 지역의 불 꺼짐 — 누적 파손 추정을 구운 이미지 한 장. 불빛 레이어 위에 덮어 눌러 끈다 */}
+        {showNightSide ? (
+          <Source
+            id={WAR_DARKNESS_SOURCE_ID}
+            type="image"
+            url={WAR_DARKNESS_URL}
+            coordinates={WAR_DARKNESS_COORDINATES}
+          >
+            <LooseLayer
+              {...({
+                id: WAR_DARKNESS_LAYER_ID,
+                type: "raster",
+                paint: {
+                  "raster-opacity": warDarknessOpacity(0),
+                  "raster-resampling": "linear",
+                  "raster-fade-duration": 0,
+                },
+              } as Record<string, unknown>)}
+            />
           </Source>
         ) : null}
 
