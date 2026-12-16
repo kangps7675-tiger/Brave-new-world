@@ -437,10 +437,6 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     ko: "우크라이나가 러시아를 때렸다고 보도된 핫스팟입니다. 뉴스 스트림이 갱신되면 같이 최신화됩니다. 궤적은 미확인일 수 있습니다.",
     en: "Reported Ukraine→Russia strike hotspots. Updates with the news stream; trajectories may be unverified.",
   },
-  "hapi-conflict-casualties": {
-    ko: "ACLED/HAPI 전선 사망 레이어는 제품에서 제거되었습니다.",
-    en: "The ACLED/HAPI frontline fatalities layer has been removed from the product.",
-  },
   "reef-watch": {
     ko: "남중국해 암초·시설 관심 지점입니다. ReefWatch 공개 피처 기반입니다.",
     en: "South China Sea reef / feature watch points from ReefWatch.",

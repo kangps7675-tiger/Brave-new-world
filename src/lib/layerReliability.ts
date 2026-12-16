@@ -103,7 +103,6 @@ const PREFS_BY_LAYER: Record<string, string> = {
   "korea-missile-incidents": "showKoreaMissileIncidents",
   "ukraine-strikes-russia": "showRussiaStrikes",
   "china-theater-incidents": "showChinaTheaterIncidents",
-  "hapi-conflict-casualties": "showHapiCasualties",
   "nuclear-warheads": "showNuclearWarheads",
   "mediazona-casualties": "showMediazonaCasualties",
   "living-conflict-taiwan": "showLivingConflictTaiwan",
@@ -232,17 +231,11 @@ const OVERRIDES: Record<string, Override> = {
     caveatKo: "VIINA 기반 전선 표현(Produced Work). 원본 export 없음.",
     caveatEn: "VIINA-derived front rendering (Produced Work) — no raw export.",
   },
-  "hapi-conflict-casualties": {
-    evidenceTier: "reported",
-    freshnessClass: "daily",
-    caveatKo: "제품에서 제거됨 (ACLED/HAPI).",
-    caveatEn: "Removed from product (ACLED/HAPI).",
-  },
   "mediazona-casualties": {
     evidenceTier: "reported",
     freshnessClass: "daily",
-    caveatKo: "Mediazona 명의 전사(하한)+CSIS 부상 추정. HAPI 전선 사망과 정의가 다릅니다.",
-    caveatEn: "Mediazona named KIA (lower bound) + CSIS WIA est. — not HAPI front fatalities.",
+    caveatKo: "Mediazona 명의 전사(하한)+CSIS 부상 추정. 명의 확인분 기준이라 실제보다 적을 수 있습니다.",
+    caveatEn: "Mediazona named KIA (lower bound) + CSIS WIA est.",
   },
   "ucdp-events": {
     evidenceTier: "reported",

@@ -2101,7 +2101,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     };
 
     if (movingRef.current) {
-      // 실시간 레이어(ACLED·GDELT·선박 추적 등)가 끊임없이 갱신되는 화면에서는
+      // 실시간 레이어(GDELT·선박 추적 등)가 끊임없이 갱신되는 화면에서는
       // MapLibre의 네이티브 "idle" 이벤트가 사실상 영영 안 올 수 있다 — idle만
       // 믿고 기다리면 베이스맵 전환 시 위성 사진·terrain 과장이 영구히 안 씌워짐.
       // handleLoad와 동일하게 idle과 타임아웃 중 먼저 오는 쪽으로 반드시 적용한다.

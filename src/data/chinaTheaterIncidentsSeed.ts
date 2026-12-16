@@ -1,6 +1,6 @@
 /**
  * 중국 주변 해역 대치·마찰 핫스팟 (남중국해·동중국해·서태평양·대만해협).
- * HAPI/ACLED는 국가 단위 집계만 주므로, 지도 점은 IRONSIGHT·공개 대치 좌표 시드.
+ * 지도 점은 IRONSIGHT·공개 대치 좌표 시드.
  */
 
 export type ChinaTheaterDyad =

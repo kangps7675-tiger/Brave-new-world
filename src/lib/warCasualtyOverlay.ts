@@ -17,12 +17,12 @@ export type WarCasualtyOverlayInput = {
   elegyLines?: readonly [string, string];
   /** 부상 줄 호버 시 짧은 설명 (고정 추정치 등). 없으면 부상 전용 팁 없음 */
   woundedNote?: string;
-  /** true면 부상 줄 숨김 (HAPI/ACLED는 fatalities만 제공) */
+  /** true면 부상 줄 숨김 */
   hideWounded?: boolean;
   altitude?: number;
   /** 전장 박스 스팬(°) — 영토 대비 글자 크기 */
   territorySpanDeg?: number;
-  /** 마커 하단 상시 출처 한 줄 (ACLED 표기 정책) */
+  /** 마커 하단 상시 출처 한 줄 */
   sourceAttribution?: string;
 };
 

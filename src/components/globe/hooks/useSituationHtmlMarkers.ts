@@ -16,7 +16,6 @@ import type {
   TransportPath,
   UkraineSettlement,
 } from "@/data/geoTypes";
-import type { HapiConflictCasualtiesPayload } from "@/lib/hapiConflictCasualties";
 import type { MediazonaCasualtySnapshot } from "@/lib/mediazonaCasualties";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { GlobeLodTier } from "@/lib/globeLod";
@@ -65,7 +64,6 @@ export interface SituationHtmlMarkersParams {
   showTzevaAdom: boolean;
   showNewfeedsIranAttacks: boolean;
 
-  hapiCasualties: HapiConflictCasualtiesPayload;
   mediazonaCasualties: MediazonaCasualtySnapshot | null;
   showUcdpEvents: boolean;
   staticGlobePoints: StaticGlobePoint[];
@@ -114,7 +112,6 @@ export function useSituationHtmlMarkers(
     showDiplomaticTension,
     showTzevaAdom,
     showNewfeedsIranAttacks,
-    hapiCasualties,
     mediazonaCasualties,
     showUcdpEvents,
     staticGlobePoints,
@@ -128,7 +125,6 @@ export function useSituationHtmlMarkers(
     layerViewState,
   } = params;
   // 전선 사상자·UCDP 레이어 제거 — 호출부 시그니처 호환용
-  void hapiCasualties;
   void mediazonaCasualties;
   void showUcdpEvents;
   void staticGlobePoints;

@@ -229,7 +229,6 @@ export type TzevaAdomGlobePoint = Omit<TzevaAdomAlert, "lat" | "lng"> & {
 export type NewfeedsAttackGlobePoint = NewfeedsAttackPoint & {
   markerId: string;
   displayKind: "newfeeds-attack";
-  hapiTag?: string | null;
 };
 
 /** 우크라 전장 — 이란 NewFeeds와 동일 강도 원 스택 (시안) */
@@ -241,7 +240,6 @@ export type UkraineTheaterIntensityGlobePoint = {
   displayKind: "ukraine-theater-intensity";
   severity: import("@/lib/newfeeds").NewfeedsSeverity;
   title: string;
-  hapiTag?: string | null;
 };
 
 export type ChinaTheaterIncidentHtmlMarker = ChinaTheaterIncident &
@@ -311,7 +309,7 @@ export type CasualtySkullHtmlMarker = {
   woundedNote?: string;
   hideWounded?: boolean;
   territorySpanDeg: number;
-  /** 마커에 항상 보이는 출처 한 줄 (ACLED 표기 정책) */
+  /** 마커에 항상 보이는 출처 한 줄 */
   sourceAttribution?: string;
   admin1Name?: string;
 };
