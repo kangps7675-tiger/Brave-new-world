@@ -23,6 +23,7 @@
  */
 
 import { isLandingCurtainActive } from "@/lib/landingCurtainState";
+import type { MacroCountdownRow } from "@/lib/polymarket/macroMarkets";
 
 
 export type FlashAlertKind = "surge" | "drop" | "breaking";
@@ -149,10 +150,25 @@ export type FlashAlert = {
    * 없으면 null이고, 그때 배너는 속보 한 줄로 선다(값을 지어내지 않는다).
    */
   market: FlashMarketMove | null;
+  /**
+   * 매크로 일정 배너 — D-0·D-1 임박이나 연결된 매크로 시장 급변일 때만 실린다.
+   * 실리면 배너를 눌러 매크로 양피지 리포트를 연다. 보통 속보 배너면 null.
+   */
+  macro: FlashMacroBanner | null;
   /** 좌표 — 누르면 지구본이 그 자리로 간다. 없으면 null */
   lat: number | null;
   lng: number | null;
   at: number;
+};
+
+/**
+ * 매크로 일정 배너에 실리는 것.
+ * `row`는 배너를 눌렀을 때 여는 양피지 리포트의 자료 한 벌 그대로다.
+ */
+export type FlashMacroBanner = {
+  /** imminent = D-0·D-1 임박, spike = 연결된 매크로 시장 급변 */
+  trigger: "imminent" | "spike";
+  row: MacroCountdownRow;
 };
 
 /**
@@ -177,6 +193,8 @@ export type FlashAlertInput = {
   category?: FlashNewsCategory | null;
   /** 짝을 이룬 예측 마켓 — 없으면 시장 줄을 그리지 않는다 */
   market?: FlashMarketMove | null;
+  /** 매크로 일정 배너 — 없으면 보통 속보 배너 */
+  macro?: FlashMacroBanner | null;
   lat?: number | null;
   lng?: number | null;
   at?: number;
@@ -225,6 +243,13 @@ function normalizeMarket(market: FlashMarketMove | null | undefined): FlashMarke
   };
 }
 
+function normalizeMacro(macro: FlashMacroBanner | null | undefined): FlashMacroBanner | null {
+  if (!macro) return null;
+  if (!macro.row?.event?.id) return null;
+  if (macro.trigger !== "imminent" && macro.trigger !== "spike") return null;
+  return macro;
+}
+
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
   return {
@@ -234,6 +259,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     source,
     category: input.category ?? null,
     market: normalizeMarket(input.market),
+    macro: normalizeMacro(input.macro),
     lat: coord(input.lat),
     lng: coord(input.lng),
     at: now,

@@ -7,6 +7,7 @@ import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFo
 import { PolymarketListRow } from "@/components/globe/polymarket/PolymarketListRow";
 import { PolymarketTrackRecord } from "@/components/globe/polymarket/PolymarketTrackRecord";
 import { SpikeRuleControl } from "@/components/globe/polymarket/SpikeRuleControl";
+import { MacroCountdownStrip } from "@/components/globe/polymarket/MacroCountdownStrip";
 import type { SpikeRule } from "@/lib/polymarket/spikePrefs";
 import { PolymarketWhaleTape } from "@/components/globe/polymarket/PolymarketWhaleTape";
 import { KalshiListRow } from "@/components/globe/kalshi/KalshiListRow";
@@ -486,6 +487,9 @@ export function PolymarketPanel({
                   : ""}
         </span>
       </div>
+
+      {/* 마켓 탭 맨 위 — 다가오는 매크로 일정과 붙는 Polymarket 확률 그래프 */}
+      {view === "markets" ? <MacroCountdownStrip lang={lang} /> : null}
 
       {view === "tape" ? <PolymarketWhaleTape lang={lang} markets={markets} onOpenMarket={openMarket} /> : null}
       {view === "record" ? <PolymarketTrackRecord lang={lang} /> : null}

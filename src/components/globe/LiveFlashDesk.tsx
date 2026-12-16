@@ -45,6 +45,7 @@ import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
 import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
 import { PolymarketNewsBadge, PolymarketNewsLinkRow } from "@/components/globe/polymarket/PolymarketLinkedNews";
+import { MacroCountdownStrip } from "@/components/globe/polymarket/MacroCountdownStrip";
 import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
 import { pinMarketLinked } from "@/lib/liveDesk/pinMarketLinked";
 import {
@@ -806,6 +807,8 @@ export function LiveFlashDesk({
           aria-label={en ? "Latest flashes" : "최신 속보 목록"}
           data-desk-panel={tab}
         >
+          {/* 예측시장 탭 맨 위 — 다가오는 매크로 일정과 붙는 Polymarket 확률을 그래프로 */}
+          {tab === "market" ? <MacroCountdownStrip lang={lang} /> : null}
           {/*
             핵심 인물 — 오늘 이름이 오간 현직자. 사건을 열기 전에 “누가 말했는지”가 먼저 보이는 자리다.
           */}

@@ -127,6 +127,8 @@ import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
+import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
+import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { armArrivalAudioWake } from "@/lib/arrivalSound";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
@@ -8214,6 +8216,10 @@ export function GlobeDashboard({
       ) : null}
 
       </NewsStreamProvider>
+
+      {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다 */}
+      <MacroBannerWatcher lang={labelLanguage} enabled={!landingCurtainActive} />
+      <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
     </main>
     </LocaleProvider>
   );

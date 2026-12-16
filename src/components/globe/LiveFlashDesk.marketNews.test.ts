@@ -92,4 +92,11 @@ describe("LiveFlashDesk · 예측 시장 연동", () => {
     expect(html).toContain("Market-linked");
     expect(html).not.toMatch(/[가-힣]/);
   });
+
+  it("예측시장 탭 맨 위에 매크로 일정 그래프가 서고, 속보 탭에는 없다", () => {
+    const market = render("ko", linked, "market");
+    expect(market).toContain("data-macro-countdown");
+    const flash = render("ko", linked, "flash");
+    expect(flash).not.toContain("data-macro-countdown");
+  });
 });
