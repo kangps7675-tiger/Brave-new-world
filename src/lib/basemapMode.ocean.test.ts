@@ -163,6 +163,18 @@ describe("shouldEnableBasemapTerrain", () => {
     expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: TERRAIN_MIN_ZOOM })).toBe(true);
   });
 
+  it("regional zoom을 5.0까지 앞당겨 중동·한반도가 들어오는 순간 켠다", () => {
+    expect(TERRAIN_MIN_ZOOM).toBe(5);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 4.99 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 5 })).toBe(true);
+    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 5.4 })).toBe(true);
+  });
+
+  it("ultraLite intel은 줌 5를 넘겨도 계속 꺼 둔다", () => {
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 5, ultraLite: true })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 8, ultraLite: true })).toBe(false);
+  });
+
   it("stays off when zoom is unknown (boot)", () => {
     expect(shouldEnableBasemapTerrain({ mode: "terrain" })).toBe(false);
   });
@@ -184,5 +196,21 @@ describe("applyBasemapTerrain", () => {
     expect(map.setTerrain).toHaveBeenCalledWith(
       expect.objectContaining({ source: "terrain-dem", exaggeration: 1.35 }),
     );
+  });
+
+  it("일반 모드 intel은 줌 5.4에서도 DEM 기복을 켠다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 5.4 });
+    expect(map.setTerrain).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "terrain-dem", exaggeration: 1.35 }),
+    );
+  });
+
+  it("ultraLite intel은 줌 5.4에서도 DEM을 켜지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 5.4, ultraLite: true });
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
   });
 });

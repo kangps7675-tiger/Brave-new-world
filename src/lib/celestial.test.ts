@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { AU_KM, moonLitFraction, moonPoint, moonSunSeparation, planetPoints, sunPoint } from "./celestial";
+import {
+  AU_KM,
+  moonLitFraction,
+  moonPoint,
+  moonSunSeparation,
+  planetPoints,
+  sunAzimuthDeg,
+  sunPoint,
+} from "./celestial";
 
 describe("sunPoint", () => {
   it("12월 지점 무렵 적위는 약 -23.4도다", () => {
@@ -26,6 +34,48 @@ describe("sunPoint", () => {
     const d = (((b.lng - a.lng) % 360) + 360) % 360;
     expect(d).toBeGreaterThan(-95 + 360 - 5);
     expect(d).toBeLessThan(360 - 85);
+  });
+});
+
+describe("sunAzimuthDeg — 산맥 음영 빛 방향", () => {
+  it("적도에서 해가 동쪽·서쪽·북쪽에 있으면 방위각은 90·270·0이다", () => {
+    expect(sunAzimuthDeg(0, 0, { lat: 0, lon: 90 })).toBeCloseTo(90, 5);
+    expect(sunAzimuthDeg(0, 0, { lat: 0, lon: -90 })).toBeCloseTo(270, 5);
+    expect(sunAzimuthDeg(0, 0, { lat: 20, lon: 0 })).toBeCloseTo(0, 5);
+  });
+
+  it("남반구에서는 해가 남쪽(더 남은 직하점)에 있으면 방위각이 180이다", () => {
+    expect(sunAzimuthDeg(-30, 0, { lat: -40, lon: 0 })).toBeCloseTo(180, 5);
+    expect(sunAzimuthDeg(-30, 0, { lat: -20, lon: 0 })).toBeCloseTo(0, 5);
+  });
+
+  it("직하점이 지점과 겹치면 방향을 정할 수 없으니 0을 돌려준다", () => {
+    expect(sunAzimuthDeg(37.5, 127, { lat: 37.5, lon: 127 })).toBe(0);
+  });
+
+  it("결과는 항상 0 이상 360 미만이다", () => {
+    for (let lat = -80; lat <= 80; lat += 20) {
+      for (let lng = -180; lng < 180; lng += 45) {
+        const az = sunAzimuthDeg(lat, lng, { lat: -23.4, lon: 45 });
+        expect(az).toBeGreaterThanOrEqual(0);
+        expect(az).toBeLessThan(360);
+      }
+    }
+  });
+
+  it("서울 정오 무렵(12월)에는 해가 거의 정남쪽에 있다", () => {
+    // 2026-12-16 03:00 UTC = 서울 12:00 KST. 직하점은 남위 23.3도, 동경 135도 무렵
+    const sun = sunPoint(new Date("2026-12-16T03:00:00Z"));
+    const az = sunAzimuthDeg(37.5665, 126.978, { lat: sun.lat, lon: sun.lng });
+    // 서울이 직하점보다 서쪽이라 해는 정남에서 살짝 동쪽(180도 아래)에 있다
+    expect(az).toBeGreaterThan(170);
+    expect(az).toBeLessThan(185);
+  });
+
+  it("해가 움직이면 방위각도 시계 방향으로 따라 돈다", () => {
+    const morning = sunAzimuthDeg(36, 30, { lat: 20, lon: 60 });
+    const afternoon = sunAzimuthDeg(36, 30, { lat: 20, lon: 0 });
+    expect(afternoon).toBeGreaterThan(morning);
   });
 });
 

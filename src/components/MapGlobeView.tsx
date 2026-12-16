@@ -203,6 +203,7 @@ import {
   type NightLayerMap,
 } from "@/lib/nightSideLayer";
 import { subsolarPoint } from "@/lib/solarTerminator";
+import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 
 /** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
@@ -237,14 +238,37 @@ const INCIDENT_RING_PAINT = {
 const SYMBOL_SCALE: ExpressionSpecification = ["coalesce", ["get", "scale"], 1];
 
 /**
+ * 지도 중심에서 본 지금 태양의 방위각(도, 북 기준 시계 방향).
+ * 중심을 읽지 못하면 undefined — 그러면 산맥 음영은 북서쪽 기본 빛을 쓴다.
+ */
+function sunAzimuthForMap(map: BasemapMapLike): number | undefined {
+  try {
+    const center = map.getCenter?.();
+    if (!center) return undefined;
+    if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return undefined;
+    return sunAzimuthDeg(center.lat, center.lng, subsolarPoint(Date.now()));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * 대기·바다·지형 음영 — 스타일 로드·모드 전환·컨텍스트 복구마다 한 번에 다시 씌운다.
  * v6에는 setFog가 없으므로 setSky를 먼저 시도하고, 없는 빌드에서만 fog로 폴백한다.
+ * 산맥 음영의 빛 방향은 지금 지도 중심에 드는 해의 방위각을 따른다.
  */
-function applyBasemapAtmosphere(map: BasemapMapLike, mode: BasemapMode): void {
+function applyBasemapAtmosphere(
+  map: BasemapMapLike,
+  mode: BasemapMode,
+  ultraLite = false,
+): void {
   if (!applyBasemapSky(map, mode)) applyBasemapFog(map, mode);
   applyBasemapSpaceBackground(map, mode);
   applyBasemapOceanColors(map, mode);
-  applyBasemapHillshade(map, mode);
+  applyBasemapHillshade(map, mode, {
+    sunAzimuthDeg: sunAzimuthForMap(map),
+    ultraLite,
+  });
 }
 
 /**
@@ -766,7 +790,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       }
       applyBasemapGlobeProjection(m);
       if (map.isStyleLoaded() || tries > 80) {
-        applyBasemapAtmosphere(m, basemapModeRef.current);
+        applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
         window.clearInterval(id);
       }
     }, 250);
@@ -1893,9 +1917,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (!map) return;
       const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
-      applyBasemapAtmosphere(m, basemapModeRef.current);
+      applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
-      applyBasemapSatelliteImagery(m, basemapModeRef.current);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, {
+        ultraLite: ultraLiteRef.current,
+      });
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
@@ -2041,9 +2067,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
     const applyVisuals = () => {
       applyBasemapGlobeProjection(m);
-      applyBasemapAtmosphere(m, basemapModeRef.current);
+      applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
-      applyBasemapSatelliteImagery(m, basemapModeRef.current);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, {
+        ultraLite: ultraLiteRef.current,
+      });
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
@@ -2092,9 +2120,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (movingRef.current) return;
       const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
-      applyBasemapAtmosphere(m, basemapMode);
+      applyBasemapAtmosphere(m, basemapMode, ultraLite);
       applyTerrainForMap(m, basemapMode, ultraLite);
-      applyBasemapSatelliteImagery(m, basemapMode);
+      applyBasemapSatelliteImagery(m, basemapMode, { ultraLite });
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
@@ -2146,7 +2174,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
-      applyBasemapSatelliteImagery(m, basemapModeRef.current);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, {
+        ultraLite: ultraLiteRef.current,
+      });
     };
     // 80ms 지연 후 1차 시도, 그래도 movingRef가 걸려 있으면 idle을 기다리되
     // — 실시간 레이어 때문에 idle이 영영 안 올 수 있어 1.5s 타임아웃으로도 강제 재시도.
@@ -2158,7 +2188,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
-      applyBasemapSatelliteImagery(m, basemapModeRef.current);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, {
+        ultraLite: ultraLiteRef.current,
+      });
     }, 1500);
     map.once("idle", tryTerrain);
     return () => {
@@ -2178,9 +2210,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (movingRef.current) return;
       const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
-      applyBasemapAtmosphere(m, basemapModeRef.current);
+      applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       // 대기권(해양색)이 water fill을 다시 건드린 뒤에도 위성 페이드가 유지되게
-      applyBasemapSatelliteImagery(m, basemapModeRef.current);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, {
+        ultraLite: ultraLiteRef.current,
+      });
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
@@ -2195,17 +2229,27 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /**
    * 산맥 음영은 DEM 소스가 붙은 뒤에야 얹힌다 — JSX Source(DEM)는 스타일 로드 다음에 생기므로
    * 첫 적용은 비어 있을 수 있다. idle에서 한 번 더 확인해 붙인다.
+   * 빛 방향은 지도 중심에 드는 해의 방위각을 따른다. 지도를 멈췄을 때(moveend)와
+   * 10분마다만 다시 맞춰 드래그·줌 중에는 손대지 않는다.
    */
   useEffect(() => {
     if (!mapLoaded) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
     const m = map as unknown as BasemapMapLike;
-    const apply = () => applyBasemapHillshade(m, basemapModeRef.current);
+    const apply = () =>
+      applyBasemapHillshade(m, basemapModeRef.current, {
+        sunAzimuthDeg: sunAzimuthForMap(m),
+        ultraLite: ultraLiteRef.current,
+      });
     apply();
     map.once("idle", apply);
+    map.on("moveend", apply);
+    const id = window.setInterval(apply, 10 * 60 * 1000);
     return () => {
       map.off("idle", apply);
+      map.off("moveend", apply);
+      window.clearInterval(id);
     };
   }, [mapLoaded, mapStyleUrl, basemapMode]);
 
@@ -2222,8 +2266,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (movingRef.current) return;
       if (!isMercatorProjection(m)) return;
       applyBasemapGlobeProjection(m);
-      applyBasemapAtmosphere(m, basemapModeRef.current);
-      applyBasemapSatelliteImagery(m, basemapModeRef.current);
+      applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, {
+        ultraLite: ultraLiteRef.current,
+      });
     };
     ensureGlobe();
     map.on("styledata", ensureGlobe);
@@ -2883,9 +2929,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       // OpenFreeMap Liberty 등 projection 미포함 스타일은 Mercator로 리셋됨 → 지구본 재적용
       const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
-      applyBasemapAtmosphere(m, basemapModeRef.current);
+      applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
-      applyBasemapSatelliteImagery(m, basemapModeRef.current);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, {
+        ultraLite: ultraLiteRef.current,
+      });
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
