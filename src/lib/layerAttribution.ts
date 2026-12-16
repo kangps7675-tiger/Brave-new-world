@@ -65,6 +65,11 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
       url: "https://www.naturalearthdata.com/",
     },
     {
+      // 나라별 불빛 보정(전력 접근률)에 쓴 자료
+      label: "World Bank 전력 접근률 SDG 7.1.1 (CC BY 4.0)",
+      url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS",
+    },
+    {
       // 전쟁 피해 지역의 불 꺼짐(`warDarkness.ts`)에 쓴 자료
       label: "Dietrich · ETH Zurich 전쟁 피해 추정 (CC BY 4.0)",
       url: "https://zenodo.org/records/15088349",
