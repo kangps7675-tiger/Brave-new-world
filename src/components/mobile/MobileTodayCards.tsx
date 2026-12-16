@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LineIcon } from "@/components/ui/LineIcon";
 import type { MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import {
@@ -354,7 +355,7 @@ export function MobileTodayCards({
         style={{ color: MUTED }}
         data-mobile-mail-link
       >
-        <span aria-hidden>✉</span>
+        <LineIcon name="mail" size={12} />
         <span className="min-w-0 truncate">
           {en ? "Get this as one email at 7 a.m." : "이 흐름을 매일 아침 7시 메일 한 통으로"}
         </span>
