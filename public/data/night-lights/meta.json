@@ -5,16 +5,32 @@
     "urban": 11799,
     "roads": 8255,
     "roads-minor": 15162,
-    "places": 4992
+    "places": 4976
   },
   "bytes": {
-    "urban": 3471881,
-    "roads": 1389278,
-    "roads-minor": 2937063,
-    "places": 510013
+    "urban": 3471954,
+    "roads": 1389430,
+    "roads-minor": 2937231,
+    "places": 508353
   },
   "urbanMinSqkm": 3.0,
   "placeMinPop": 30000,
+  "lightAdjustments": {
+    "countryLight": {
+      "PRK": 0.1
+    },
+    "cityLightPop": [
+      {
+        "iso3": "PRK",
+        "name": "Pyongyang",
+        "lightPop": 300000
+      }
+    ],
+    "capitalAreaLight": {
+      "PRK": 0.45
+    },
+    "note": "e는 밝기 비율(없으면 1). p는 인구가 아니라 불빛 기준 인구. 근거는 이 스크립트 상단 주석."
+  },
   "roadClasses": {
     "0": "Major Highway(규모 6 이하)",
     "1": "그 밖의 Major·Secondary Highway",

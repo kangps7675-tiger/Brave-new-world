@@ -41,6 +41,25 @@ export const NIGHT_LIGHTS_GLOBAL_ATTRIBUTION_URL = "https://www.naturalearthdata
 /** 도시 점의 크기 계수 — 인구가 클수록 크지만 제곱근이라 대도시가 화면을 먹지는 않는다 */
 const SIZE_FACTOR: unknown[] = ["+", 0.35, ["sqrt", ["/", ["get", "p"], 8_000_000]]];
 
+/**
+ * 밝기 보정 — 자료의 `e`(0~1, 없으면 1)만큼 색의 알파를 줄인다. 전력난이 심한 곳(평양 바깥 북한 등)의
+ * 도시 면적·도로가 보통 도시처럼 환하지 않게 하려는 것이다. 값은 `scripts/build-night-lights-vector.py`가 굽는다.
+ */
+export function lightByE(hex: string): unknown[] {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) throw new Error(`lightByE: 잘못된 색 ${hex}`);
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16));
+  return [
+    "interpolate",
+    ["linear"],
+    ["coalesce", ["get", "e"], 1],
+    0,
+    `rgba(${r},${g},${b},0)`,
+    1,
+    `rgba(${r},${g},${b},1)`,
+  ];
+}
+
 function scaled(k: number): unknown[] {
   return ["*", SIZE_FACTOR, k];
 }
@@ -132,7 +151,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     ],
     max: 0.34,
     paint: {
-      "line-color": "#ff9a38",
+      "line-color": lightByE("#ff9a38"),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 2, 6, 7, 9, 16],
       "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 6, 9, 9, 22],
     },
@@ -150,7 +169,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     max: 0.3,
     lite: true,
     paint: {
-      "fill-color": CITY_GLOW_COLOR,
+      "fill-color": lightByE(CITY_GLOW_COLOR),
       "fill-antialias": true,
     },
   },
@@ -167,7 +186,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     max: 0.8,
     lite: true,
     paint: {
-      "line-color": "#ffb347",
+      "line-color": lightByE("#ffb347"),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0.4, 9, 1.4],
       "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.55, 6, 1, 9, 2.2],
     },
@@ -184,7 +203,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     ],
     max: 0.55,
     paint: {
-      "line-color": "#ffc873",
+      "line-color": lightByE("#ffc873"),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 0.3, 9, 1.1],
       "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.4, 8, 0.9, 10, 1.6],
     },

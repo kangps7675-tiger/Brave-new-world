@@ -5,6 +5,7 @@ import {
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
+  lightByE,
   nightLightsGlobalOpacity,
   nightLightsGlobalSpecsFor,
   nightLightsOpacityProp,
@@ -113,6 +114,53 @@ describe("구운 자료 파일", () => {
   it("출처를 밝힌다", () => {
     const meta = readJson("meta.json");
     expect(meta.source).toContain("Natural Earth");
+  });
+});
+
+describe("밝기 보정 — 리얼리티즘", () => {
+  it("lightByE는 e=0이면 투명, e=1이면 불투명한 색을 낸다", () => {
+    expect(lightByE("#ffc66e")).toEqual([
+      "interpolate",
+      ["linear"],
+      ["coalesce", ["get", "e"], 1],
+      0,
+      "rgba(255,198,110,0)",
+      1,
+      "rgba(255,198,110,1)",
+    ]);
+    expect(() => lightByE("red")).toThrow();
+  });
+
+  it("도시 면적·도로 레이어의 색은 모두 밝기 보정(e)을 읽는다", () => {
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.source !== "places")) {
+      const color = spec.paint["fill-color"] ?? spec.paint["line-color"];
+      expect(JSON.stringify(color)).toContain('"e"');
+    }
+  });
+
+  it("북한은 평양만 작은 도시 수준으로 밝고 나머지는 어둡게 구워졌다", () => {
+    const meta = readJson("meta.json");
+    expect(meta.lightAdjustments.countryLight.PRK).toBeLessThan(0.2);
+    const urban = readJson("urban.json").features as { properties: { e?: number; a: number } }[];
+    const dim = urban.filter((f) => f.properties.e !== undefined);
+    expect(dim.length).toBeGreaterThan(0);
+    expect(dim.every((f) => f.properties.e! <= 0.45)).toBe(true);
+    expect(dim.filter((f) => f.properties.e === 0.45)).toHaveLength(1);
+    const places = readJson("places.json").features as {
+      properties: { p: number };
+      geometry: { coordinates: number[] };
+    }[];
+    const pyongyang = places.find(
+      (f) => Math.abs(f.geometry.coordinates[0] - 125.75) < 0.1 && Math.abs(f.geometry.coordinates[1] - 39.02) < 0.1,
+    );
+    expect(pyongyang?.properties.p).toBe(300000);
+    // 300만 대도시가 불빛 기준 30만으로 내려갔다
+    expect(pyongyang!.properties.p).toBeLessThan(3_300_000 / 5);
+  });
+
+  it("보정이 없는 나라의 면적에는 e가 붙지 않는다", () => {
+    const urban = readJson("urban.json").features as { properties: { e?: number } }[];
+    expect(urban.filter((f) => f.properties.e === undefined).length).toBeGreaterThan(11000);
   });
 });
 
