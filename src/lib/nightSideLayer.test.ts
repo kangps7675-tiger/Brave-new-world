@@ -340,12 +340,17 @@ describe("확대 시 야경 교체", () => {
     }
   });
 
-  it("약한 기기는 큰 길과 중간 길만 올리고 줌 12까지만 그린다", async () => {
+  it("약한 기기는 길 선 세 종류와 큰 길 가로등만 올리고 줌 14까지만 그린다", async () => {
     const m = await import("./nightSideLayer");
     const ids = m.cityGlowSpecsFor(true).map((s) => s.id);
-    expect(ids).toEqual(["night-road-glow-major", "night-road-glow-mid"]);
+    expect(ids).toEqual([
+      "night-road-glow-major",
+      "night-road-glow-mid",
+      "night-road-glow-minor",
+      "night-lamps-major",
+    ]);
     expect(m.cityGlowSpecsFor(false).length).toBe(m.CITY_GLOW_SPECS.length);
-    expect(m.CITY_GLOW_LITE_MAX_ZOOM).toBe(12);
+    expect(m.CITY_GLOW_LITE_MAX_ZOOM).toBe(14);
   });
 
   it("큰 길은 낮은 줌에서, 골목은 높은 줌에서 켜진다", async () => {

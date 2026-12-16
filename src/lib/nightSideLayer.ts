@@ -103,10 +103,11 @@ export interface CityGlowSpec {
 }
 
 /**
- * 약한 기기·초경량 모드의 한도. 큰 길과 중간 길만 올리고, 이 줌을 넘으면 레이어가 사라져
- * 그 줌 위로는 바탕지도 타일을 이 소스에서 더 받지 않는다.
+ * 약한 기기·초경량 모드의 한도. 길 선 세 종류와 큰 길 가로등만 올리고, 이 줌을 넘으면 레이어가 사라져
+ * 그 줌 위로는 바탕지도 타일을 이 소스에서 더 받지 않는다. 타일 원본 줌(14)과 같아서
+ * 확대해도 새 타일을 더 받지 않는다. 지도 줌 상한(`MAPLIBRE_LITE_MAX_ZOOM`)도 같은 값이다.
  */
-export const CITY_GLOW_LITE_MAX_ZOOM = 12;
+export const CITY_GLOW_LITE_MAX_ZOOM = 14;
 
 /** 기기 등급에 맞는 불빛 레이어 목록 */
 export function cityGlowSpecsFor(lite: boolean): readonly CityGlowSpec[] {
@@ -185,6 +186,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     color: ["match", ["get", "class"], "service", "#e6f1ff", "#ffd9a0"],
     width: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.8, 15, 1.3, 18, 3],
     blur: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 17, 1.2],
+    lite: true,
   },
   {
     // 점묘 — 가로등. 간격은 화면 px가 아니라 거의 미터로 고정한다(줌이 하나 오르면 px 간격이 두 배).
@@ -238,6 +240,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
       size: ["interpolate", ["linear"], ["zoom"], 10.5, 0.24, 13.5, 0.4, 17, 0.7, 19, 0.95],
       image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "night-lamp-amber"],
     },
+    lite: true,
   },
   {
     // 건물마다 불 켜진 창 하나. 다각형 위의 점 배치는 건물당 한 점을 찍는다.

@@ -29,7 +29,7 @@ export const MAPLIBRE_GLOBE_MIN_ZOOM = 2.2;
 /** 타일은 줌 14까지고 그 위는 확대만 된다. 줌 16.2까지는 그려지지만 16.5에서는 타일이 통째로 사라져서(2026-12-17 실측) 16에서 멈춘다. */
 export const MAPLIBRE_MAX_ZOOM = 16;
 /** 약한 기기·초경량 모드의 줌 상한 */
-export const MAPLIBRE_LITE_MAX_ZOOM = 15;
+export const MAPLIBRE_LITE_MAX_ZOOM = 14;
 
 export function clampMapLibrePitch(pitch: number | undefined): number {
   if (pitch == null || !Number.isFinite(pitch)) return 0;
