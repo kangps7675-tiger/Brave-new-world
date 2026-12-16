@@ -126,7 +126,7 @@ export function UtilityChromeMenu({
   onOpenLayers,
   onOpenSettings,
   onOpenData,
-  siteName = "CONFLICT-VIEW",
+  siteName = "VerdictGlobe",
   menuAlign = "right",
   flat = false,
   onAction,

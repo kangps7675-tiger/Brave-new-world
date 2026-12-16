@@ -1,9 +1,10 @@
-# conflict-view
+# VerdictGlobe
 
 **근거로 확인하는 지정학 속보.** 지정학 속보를 3D 지구본 위에 찍고, 소식마다 출처와 확인 상태(확인·유력·자료 없음)를 붙입니다. 속보 하나에서 그 전선의 배경, 관련 공식 문서, 다음 공식 일정, 주요 인물 동향까지 이어서 볼 수 있습니다.
 
 - **상태:** 베타. 가입 없이 볼 수 있습니다. 무료 범위는 아직 정하지 않았습니다.
-- **이름:** 화면에 보이는 이름은 `CONFLICT-VIEW`(임시)이고, `src/lib/brand.ts`의 `BRAND_NAME`만 거쳐 씁니다. 인프라 식별자는 옛 이름 그대로 둡니다: 패키지명 `strait-desk`, localStorage 키 `straitdesk-*`, 설정 파일 `straitdesk.config.ts`, User-Agent `StraitDesk/…`. 바꾸면 방문자 설정이 초기화됩니다.
+- **이름:** 화면에 보이는 이름은 `VerdictGlobe`이고, `src/lib/brand.ts`의 `BRAND_NAME`만 거쳐 씁니다. 인프라 식별자는 옛 이름 그대로 둡니다: 패키지명 `strait-desk`, localStorage 키 `straitdesk-*`, 설정 파일 `straitdesk.config.ts`, User-Agent `StraitDesk/…`. 바꾸면 방문자 설정이 초기화됩니다.
+- **주소:** 도메인 `verdictglobe.com`을 2026-12-21에 사서 연결합니다. 그때까지 실제 서비스 주소는 `https://conflict-view.vercel.app`이고, `NEXT_PUBLIC_SITE_URL` 기본값도 이 주소입니다. 도메인을 붙이는 날 환경 변수만 바꾸면 canonical·OG·공유·메일 링크가 전부 따라옵니다(`src/lib/siteUrl.ts`).
 - **스택:** Next.js 14 · React 18 · TypeScript · MapLibre GL · Tailwind CSS · Cloudflare D1/R2 + 수집 워커(Cron) · Drizzle
 - **언어:** UI 기본 한국어, English 전환 가능
 - **작업 규칙:** [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) (문구 규칙, 새 레이어 추가 기준, 이름 규칙)
@@ -50,9 +51,9 @@
 | `/chokepoints/[slug]` | (주소마다 다름) |
 | `/corrections` | — |
 | `/e/[id]` | (주소마다 다름) |
-| `/investigate` | Article check · CONFLICT-VIEW |
+| `/investigate` | Article check · VerdictGlobe |
 | `/korea` | 한국 시사점 브리핑 |
-| `/landing` | CONFLICT-VIEW — 지정학 속보, 어디까지 확인됐을까 |
+| `/landing` | VerdictGlobe — 지정학 속보, 어디까지 확인됐을까 |
 | `/lead-record` | — |
 | `/leadership` | 주요국 조직도 및 인물동향 |
 | `/missile-tracker` | 북한 미사일 발표 추적 |

@@ -32,7 +32,7 @@ export function WhatsNewModal({ lang, update, onDismiss }: Props) {
       title={title}
       paragraphs={paragraphs}
       backMark={ko ? "새 소식" : "What's new"}
-      backSub={"CONFLICT-VIEW"}
+      backSub={"VerdictGlobe"}
       ctaLabel={ko ? (update.ctaKo ?? "알겠어요") : (update.ctaEn ?? "Got it")}
       onContinue={finish}
       titleId="whats-new-title"

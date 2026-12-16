@@ -769,7 +769,7 @@ export function landingCopy(lang: LabelLanguage) {
       ],
       backToTop: t("맨 위로", "Back to top"),
       corrections: t("정정 기록", "Corrections log"),
-      legal: t("© 2026 CONFLICT-VIEW · 공개 베타", "© 2026 CONFLICT-VIEW · public beta"),
+      legal: t("© 2026 VerdictGlobe · 공개 베타", "© 2026 VerdictGlobe · public beta"),
       independent: t(
         "정부·정보기관과 관계없는 독립 도구",
         "Independent tool · no government affiliation",

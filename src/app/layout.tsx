@@ -65,14 +65,14 @@ const jetbrainsMono = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "CONFLICT-VIEW — Geopolitical alerts, with the evidence, on a globe",
+  title: "VerdictGlobe — Geopolitical alerts, with the evidence, on a globe",
   description:
     "지정학 속보를 출처와 확인 상태와 함께 지구본 위에서 보는 서비스. A 3D globe that pins geopolitical alerts to where they happen, each with its sources and a check status.",
   alternates: { canonical: absoluteUrl("/") },
   openGraph: {
     type: "website",
-    siteName: "CONFLICT-VIEW",
-    title: "CONFLICT-VIEW — Geopolitical alerts, with the evidence, on a globe",
+    siteName: "VerdictGlobe",
+    title: "VerdictGlobe — Geopolitical alerts, with the evidence, on a globe",
     description:
       "전쟁·외교·선거 소식을 출처와 확인 상태와 함께. Conflict, diplomacy, and election alerts with their sources and a check status, on one globe.",
     url: "/",
@@ -85,13 +85,13 @@ export const metadata: Metadata = {
         url: "/brand/og-1200x630.png",
         width: 1200,
         height: 630,
-        alt: "CONFLICT-VIEW — a 3D globe of geopolitical alerts with evidence",
+        alt: "VerdictGlobe — a 3D globe of geopolitical alerts with evidence",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "CONFLICT-VIEW — Geopolitical alerts, with the evidence, on a globe",
+    title: "VerdictGlobe — Geopolitical alerts, with the evidence, on a globe",
     description:
       "Geopolitical alerts with their sources and check status, on a single interactive 3D globe.",
     images: ["/brand/og-1200x630.png"],
@@ -103,7 +103,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "CONFLICT-VIEW",
+    title: "VerdictGlobe",
   },
   other: {
     "mobile-web-app-capable": "yes",
