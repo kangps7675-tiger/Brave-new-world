@@ -113,7 +113,7 @@
 
 왼쪽 도구 독의 「조직도」 칸 모서리에 최근 30일 안 신임·역할 변동 건수를 숫자로 붙인다(`src/lib/leadership/dockBadge.ts`, 칸 컴포넌트는 `LeftIconDock`의 `badge`). 0이면 숫자를 달지 않는다. 세는 기준일은 오늘이 아니라 자료 확인일(`LEADERSHIP_AS_OF`)이라, 자료를 새로 확인하지 않으면 숫자가 그대로다. 마우스를 올리면 뜨는 설명에 건수, 교체 예정(지명만 된 자리) 건수, 자료 기준일이 같이 나온다.
 
-독 칸의 아이콘은 이모지가 아니라 `src/components/globe/dockIcons.tsx`의 선 아이콘이다(2026-12-16). 새 칸을 달 때도 이모지를 쓰지 않는다. 다른 단추의 이모지는 `src/components/ui/LineIcon.tsx`에서 이름으로 골라 바꾼다(2026-12-16에 유틸리티 메뉴와 아래 시트 버튼을 옮겼고, 이모지가 없다고 보장하는 파일은 `LineIcon.test.ts` 목록에 있다). 선택된 칸은 왼쪽 막대와 `cv-layer2` 면으로 보이고, 예측시장 칸은 맨 아래에 둔다. 예측시장 칸은 자체 단추(`PolymarketNavChip`)라 베이지 색을 그대로 쓰며, 이 색은 아직 `cv-*`로 옮기지 않았다.
+독 칸의 아이콘은 이모지가 아니라 `src/components/globe/dockIcons.tsx`의 선 아이콘이다(2026-12-16). 새 칸을 달 때도 이모지를 쓰지 않는다. 다른 단추의 이모지는 `src/components/ui/LineIcon.tsx`에서 이름으로 골라 바꾼다(2026-12-16에 유틸리티 메뉴와 아래 시트 버튼을 옮겼고, 이모지가 없다고 보장하는 파일은 `LineIcon.test.ts` 목록에 있다). 선택된 칸은 왼쪽 막대와 `cv-layer2` 면으로 보이고, 예측시장 칸은 맨 아래에 둔다. 예측시장 칸(`PolymarketNavChip`의 `rail`)도 같은 `cv-*` 면 색을 쓴다. 팝오버와 상단 칩(`chip`)은 아직 베이지다.
 
 ## 서비스명 = conflict-view (임시, 2026-11-11)
 
@@ -128,7 +128,7 @@
 - 2단계(완료, 2026-11-12): 묶음 PR로 죽은 코드를 지웠다. A(#426) 세슘 지구본·전용 훅·`satelliteLayers`, B(#428) `cesium` 패키지·에셋 스크립트·그리기 함수.
 - 3단계(2026-11-12): 위성 전용 관측대 UI(하루 스크러버·해협 투어·리플레이·센서 칩·범례)와 녹화(`cesiumRecordClip`)를 지웠다.
 - 4단계(완료): 위성 뷰어 모드 자체를 걷어냈다. `ViewerMode`에서 `"satellite"`를 빼고(`"live"`는 lab용으로 남김), GlobeDashboard와 훅의 `isSatelliteViewer`·`viewerMode === "satellite"` 분기, 세슘 핸들(`satelliteHandle.ts`)·관측 체험/페이월(`observeAccess.ts`, `ObservePaywallOverlay`)·확인 배너(`FlyToConfirmBanner`)를 지웠다. 속보·워치보드의 「위치로 가기」(`switchToObserveAndFly`, 이름만 옛것)는 이제 모드 전환 없이 지도에서 바로 flyTo만 한다. 옛 `?mode=satellite` 링크와 저장된 위성 모드는 지정학으로 열린다. `next.config.mjs`의 `swcMinify: false`도 뺐다(Next 14 기본값 true로 복귀).
-- 4단계 뒤에 남은 것: `satellite-eye` 패키지 id(`viewPackages.ts`), 어디서도 안 쓰이는 `LiveuaFlashToast`·`LiveuaFlashParchment`·`IntelDeskTipCard`·`TheaterSitrepBook`·`LiveuaEventFocusCard` 컴포넌트와 그 상태(`theaterSitrepRegion` 등), 항상 닫히는 `incidentSpace` 사건 창, `docs/` 옛 문서의 위성 설명(문서 상단에 제거 표시를 달았다). 별도 PR로 지운다.
+- 4단계 뒤에 남은 것: `satellite-eye` 패키지 id(`viewPackages.ts`), 안 쓰이던 컴포넌트 `LiveuaFlashParchment`·`IntelDeskTipCard`·`TheaterSitrepBook`·`LiveuaEventFocusCard`는 2026-12-16에 지웠다(`LiveuaFlashToast`는 GlobeDashboard가 쓰고 있어 남겼다). 그 상태(`theaterSitrepRegion` 등), 항상 닫히는 `incidentSpace` 사건 창, `docs/` 옛 문서의 위성 설명(문서 상단에 제거 표시를 달았다). 별도 PR로 지운다.
 
 ## 색 토큰 (2026-12-15)
 

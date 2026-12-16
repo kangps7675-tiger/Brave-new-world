@@ -13,7 +13,7 @@
 | `std` | 교차확인 | Watchboard + 보조 핀/경보 |
 | `high` | 탄탄함 | Watchboard 상단 + 강조 |
 
-유저 카피·첫 안내 카드는 `uxCopy.ts` / `IntelDeskTipCard` / Feature Guide(관측·지정학·지경학)를 본다.
+유저 카피·첫 안내 카드는 `uxCopy.ts` / Feature Guide(관측·지정학·지경학)를 본다.
 
 ## Gates (G0–G10)
 
