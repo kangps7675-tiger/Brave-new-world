@@ -22,6 +22,7 @@
  * 여기서는 시간만 알려 준다 — 어차피 같은 시간 동안 정지한 테두리를 두르는 데 쓴다.
  */
 
+import { hasRecentEventAlert, rememberEventAlert, resetEventMemory } from "@/lib/flashAlertEvents";
 import { isLandingCurtainActive } from "@/lib/landingCurtainState";
 import type { MacroCountdownRow } from "@/lib/polymarket/macroMarkets";
 
@@ -309,6 +310,8 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
   if (!input.title?.trim()) return null;
   if (isLandingCurtainActive()) return null;
   const alert = normalize(input, now);
+  // 같은 사건은 한 번만 — 다른 매체가 이어 냈거나 제목만 고쳐 다시 올라온 글은 새 알림이 아니다.
+  if (hasRecentEventAlert(alert, now)) return null;
   let next = state;
 
   if (alert.kind === "breaking") {
@@ -328,6 +331,7 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
 
   if (next === state) return null;
   state = next;
+  rememberEventAlert(alert, now);
   emit();
   return alert;
 }
@@ -361,6 +365,7 @@ export function subscribeFlashAlert(listener: () => void): () => void {
 
 /** 테스트 전용 */
 export function resetFlashAlert(): void {
+  resetEventMemory();
   state = EMPTY;
   listeners.clear();
 }
