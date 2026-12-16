@@ -1,8 +1,23 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
-import { BreakingFlashBanner, FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
-import { pushFlashAlert, resetFlashAlert, type FlashAlert } from "@/lib/flashAlert";
+import {
+  activateFlashBanner,
+  BreakingFlashBanner,
+  FlashAlertOverlay,
+} from "@/components/globe/FlashAlertOverlay";
+import {
+  getFlashAlertState,
+  pushFlashAlert,
+  resetFlashAlert,
+  type FlashAlert,
+} from "@/lib/flashAlert";
+import { upcomingAnnouncements } from "@/lib/announcementCalendar";
+import type { MacroCountdownRow } from "@/lib/polymarket/macroMarkets";
+import {
+  getMacroReportState,
+  resetMacroReport,
+} from "@/lib/macroReportStore";
 
 const alert: FlashAlert = {
   id: "breaking:1000",
@@ -11,6 +26,7 @@ const alert: FlashAlert = {
   source: "Reuters",
   category: "strike",
   market: null,
+  macro: null,
   lat: 26.5,
   lng: 56.2,
   at: 1_000,
@@ -117,6 +133,106 @@ describe("속보 배너", () => {
       expect(html).not.toContain("data-breaking-flash-market");
       expect(html).not.toContain("Polymarket");
     });
+  });
+});
+
+describe("매크로 일정 배너", () => {
+  const row: MacroCountdownRow = {
+    event: upcomingAnnouncements(new Date("2026-12-16T04:00:00Z"), 1)[0]!,
+    match: {
+      event: {
+        id: "ecb-dec",
+        slug: "ecb-dec",
+        title: "ECB Interest Rates: December 2026",
+        url: "https://polymarket.com/event/ecb-dec",
+        endDate: "2026-12-17T11:59:00Z",
+        volume24h: 78371,
+        outcomes: [
+          {
+            label: "25 bps increase",
+            probability: 0.775,
+            tokenId: "tok-ecb",
+            question: "Will the ECB announce a 25 bps increase at the December 2026 meeting?",
+          },
+        ],
+      },
+      outcome: {
+        label: "25 bps increase",
+        probability: 0.775,
+        tokenId: "tok-ecb",
+        question: "Will the ECB announce a 25 bps increase at the December 2026 meeting?",
+      },
+    },
+    liveProbability: null,
+  };
+
+  const macroAlert: FlashAlert = {
+    ...alert,
+    id: "breaking:2000",
+    title: "내일 ECB 금리 발표 · D-1",
+    source: null,
+    category: null,
+    market: { question: "ECB 금리 · 25bp 인상", probability: 0.775, change: null, url: "https://polymarket.com/event/ecb-dec" },
+    macro: { trigger: "imminent", row },
+    lat: null,
+    lng: null,
+  };
+
+  it("매크로 배너는 좌표가 없어도 누를 수 있고 «매크로 리포트 열기»가 선다", () => {
+    const ko = renderBanner("ko", macroAlert);
+    expect(ko).toContain("data-breaking-flash-open");
+    expect(ko).toContain("매크로 리포트 열기 →");
+    expect(ko).not.toContain("위치로 가기");
+    expect(ko).toContain("data-breaking-flash-macro");
+    expect(ko).toContain("매크로");
+    expect(ko).toContain("D-1 · 공식 일정");
+    expect(ko).toContain("ECB 금리 · 25bp 인상");
+    expect(ko).toContain("77.5%");
+  });
+
+  it("영어 매크로 배너에는 한국어가 남지 않는다", () => {
+    const en = renderBanner("en", {
+      ...macroAlert,
+      title: "ECB rate tomorrow · D-1",
+      market: { ...macroAlert.market!, question: "ECB rate · 25 bps increase" },
+    });
+    expect(en).toContain("Open macro report →");
+    expect(en).toContain("D-1 · official calendar");
+    expect(en).not.toMatch(/[가-힣]/);
+  });
+
+  it("매크로 배너를 누르면 같은 양피지 리포트가 열리고 배너는 내려간다", () => {
+    resetMacroReport();
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "내일 ECB 금리 발표 · D-1",
+        market: macroAlert.market,
+        macro: { trigger: "imminent", row },
+      },
+      2_000,
+    );
+    const banner = getFlashAlertState().banner!;
+    let flew = 0;
+    activateFlashBanner(banner, { onFlyTo: () => { flew += 1; } });
+    expect(getMacroReportState()?.row.event.id).toBe("ecb-2026-12");
+    expect(getMacroReportState()?.row.match?.outcome.probability).toBe(0.775);
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(flew).toBe(0);
+  });
+
+  it("보통 속보 배너는 리포트를 열지 않고 지구본을 좌표로 옮긴다", () => {
+    resetMacroReport();
+    pushFlashAlert(
+      { kind: "breaking", title: "호르무즈 통항 중단", lat: 26.5, lng: 56.2 },
+      3_000,
+    );
+    const banner = getFlashAlertState().banner!;
+    let fly: [number, number] | null = null;
+    activateFlashBanner(banner, { onFlyTo: (lat, lng) => { fly = [lat, lng]; } });
+    expect(fly).toEqual([26.5, 56.2]);
+    expect(getMacroReportState()).toBeNull();
+    expect(getFlashAlertState().banner).toBeNull();
   });
 });
 

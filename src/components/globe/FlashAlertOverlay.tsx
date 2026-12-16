@@ -9,6 +9,7 @@ import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketQuote } from "@/lib/flashBanner";
+import { openMacroReport } from "@/lib/macroReportStore";
 import { usePaperFlyOnUnmount } from "@/hooks/usePaperFlyOnUnmount";
 import { z, zc } from "@/lib/uiStack";
 import {
@@ -45,6 +46,23 @@ import { LineIcon } from "@/components/ui/LineIcon";
  *
  * 테두리와 배너는 따로 산다. 폴리마켓 번쩍임이 속보보다 세도, 이미 선 속보 배너는 제 시간을 채운다.
  */
+/**
+ * 속보 배너를 눌렀을 때 — 매크로 배너면 같은 양피지 리포트를 열고, 좌표가 있으면 그 자리로 간다.
+ * 어느 쪽이든 배너는 내린다. 누른 결과를 한 곳에 모아 단위 테스트가 그대로 부를 수 있게 한다.
+ */
+export function activateFlashBanner(
+  alert: FlashAlert,
+  handlers: { onFlyTo?: (lat: number, lng: number) => void } = {},
+): void {
+  if (alert.macro) {
+    openMacroReport(alert.macro.row);
+    dismissFlashBanner(alert.id);
+    return;
+  }
+  if (alert.lat != null && alert.lng != null) handlers.onFlyTo?.(alert.lat, alert.lng);
+  dismissFlashBanner(alert.id);
+}
+
 export function FlashAlertOverlay({
   lang,
   onFlyTo,
@@ -91,10 +109,7 @@ export function FlashAlertOverlay({
   const showBanner = banner != null && bannerOn === bannerSeq;
 
   const openBanner = useCallback(
-    (alert: FlashAlert) => {
-      if (alert.lat != null && alert.lng != null) onFlyTo?.(alert.lat, alert.lng);
-      dismissFlashBanner(alert.id);
-    },
+    (alert: FlashAlert) => activateFlashBanner(alert, { onFlyTo }),
     [onFlyTo],
   );
 
@@ -212,10 +227,36 @@ export function BreakingFlashBanner({
     { targets: ["[data-desk-inbox-toggle]", "[data-live-flash-desk]"], zIndex: z("toast") },
   );
   const hasCoords = alert.lat != null && alert.lng != null;
+  const macro = alert.macro ?? null;
+  const clickable = hasCoords || macro != null;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
   const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
   const reasonLine = [reason, alert.source].filter(Boolean).join(" · ");
+  /** 매크로 배너 한 줄 — 임박(D-0·D-1)인지, 연결된 시장의 급변인지 */
+  const macroLine = macro
+    ? macro.trigger === "imminent"
+      ? en
+        ? `D-${macro.row.event.daysUntil} · official calendar`
+        : `D-${macro.row.event.daysUntil} · 공식 일정`
+      : en
+        ? "Linked macro market moved sharply"
+        : "연결된 매크로 시장이 크게 움직였습니다"
+    : null;
+  const openLabel = macro
+    ? en
+      ? "Open macro report →"
+      : "매크로 리포트 열기 →"
+    : en
+      ? "Go to location →"
+      : "위치로 가기 →";
+  const openTitle = macro
+    ? en
+      ? "Open the macro report"
+      : "매크로 리포트 열기"
+    : en
+      ? "Fly to the new event"
+      : "새 사건 자리로 이동";
   /**
    * 시장 반응 줄 — 이 속보와 걸린 예측 마켓이 있을 때만 선다.
    * 질문은 번역해 보여 준다(영문 질문이 한국어 배너에 그대로 박히지 않게). 숫자는 받은 값 그대로다.
@@ -255,6 +296,20 @@ export function BreakingFlashBanner({
           </span>
         </span>
       ) : null}
+      {/* 매크로 일정 배너 — 임박(D-0·D-1) 또는 연결된 시장 급변일 때만 선다 */}
+      {macroLine ? (
+        <span className="mt-1 flex items-start gap-1" data-breaking-flash-macro>
+          <span
+            aria-hidden
+            className="mt-[1px] shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold uppercase leading-[1.35] tracking-[0.02em] text-cv-text2"
+          >
+            {en ? "Macro" : "매크로"}
+          </span>
+          <span className="min-w-0 flex-1 font-mono text-micro font-bold leading-snug text-cv-text2">
+            {macroLine}
+          </span>
+        </span>
+      ) : null}
       {coords ? (
         <span className="mt-1 block font-mono text-micro leading-none text-cv-text3">
           <span aria-hidden>⌖ </span>
@@ -277,17 +332,17 @@ export function BreakingFlashBanner({
         <LineIcon name="bolt" size={14} />
         {en ? "BREAKING" : "속보"}
       </span>
-      {hasCoords ? (
+      {clickable ? (
         <button
           type="button"
           onClick={onOpen}
           className="min-w-0 flex-1 text-left"
-          title={en ? "Fly to the new event" : "새 사건 자리로 이동"}
+          title={openTitle}
           data-breaking-flash-open
         >
           {body}
           <span className="mt-1.5 block font-mono text-micro font-bold leading-none text-cv-focus">
-            {en ? "Go to location →" : "위치로 가기 →"}
+            {openLabel}
           </span>
         </button>
       ) : (

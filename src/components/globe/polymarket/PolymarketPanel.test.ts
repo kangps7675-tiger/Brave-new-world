@@ -123,4 +123,10 @@ describe("PolymarketPanel 목록", () => {
     const en = renderToStaticMarkup(createElement(PolymarketPanel, { lang: "en", feed: feedWith() }));
     expect(en).toContain("Track record");
   });
+
+  it("마켓 화면 맨 위에 매크로 일정 카운트다운 그래프가 선다", () => {
+    const html = renderToStaticMarkup(createElement(PolymarketPanel, { lang: "ko", feed: feedWith() }));
+    expect(html).toContain("data-macro-countdown");
+    expect(html).toContain("매크로 일정");
+  });
 });

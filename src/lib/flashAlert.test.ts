@@ -28,6 +28,7 @@ function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAl
     source: null,
     category: null,
     market: null,
+    macro: null,
     lat: null,
     lng: null,
     at,
@@ -228,6 +229,39 @@ describe("알림 세우기", () => {
   it("마켓이 없으면 시장 줄은 null — 짝을 지어내지 않는다", () => {
     pushFlashAlert({ kind: "breaking", title: "속보 하나" }, 1_000);
     expect(getFlashAlertState().banner?.market).toBeNull();
+    expect(getFlashAlertState().banner?.macro).toBeNull();
+  });
+
+  it("매크로 배너 한 벌은 그대로 실리고, 일정 id가 없으면 버린다", () => {
+    const row = {
+      event: {
+        id: "ecb-2026-12",
+        kind: "ecb" as const,
+        label: { ko: "ECB 금리", en: "ECB rate" },
+        date: "2026-12-17",
+        daysUntil: 1,
+      },
+      match: null,
+      liveProbability: null,
+    };
+    pushFlashAlert(
+      { kind: "breaking", title: "내일 ECB 금리 발표 · D-1", macro: { trigger: "imminent", row } },
+      1_000,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.macro?.trigger).toBe("imminent");
+    expect(banner?.macro?.row.event.id).toBe("ecb-2026-12");
+
+    resetFlashAlert();
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "빈 매크로",
+        macro: { trigger: "imminent", row: { ...row, event: { ...row.event, id: "" } } },
+      },
+      2_000,
+    );
+    expect(getFlashAlertState().banner?.macro).toBeNull();
   });
 
   it("확률이 0~1 밖이거나 질문이 비면 시장 줄을 버린다 — 「142%」가 배너에 서면 안 된다", () => {

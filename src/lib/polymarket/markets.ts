@@ -17,6 +17,8 @@ import type {
 export type GammaMarket = {
   id?: string;
   question?: string;
+  /** 여러 결과가 한 사건에 묶인 마켓의 결과 이름("25 bps increase", "No change", "0.2%" …) */
+  groupItemTitle?: string;
   slug?: string;
   description?: string;
   endDate?: string;
