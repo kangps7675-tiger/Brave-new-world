@@ -26,7 +26,10 @@ export const MAPLIBRE_PITCH_MAX = 55;
  */
 export const MAPLIBRE_GLOBE_MIN_ZOOM = 2.2;
 
-export const MAPLIBRE_MAX_ZOOM = 13.8;
+/** 타일은 줌 14까지고 그 위는 확대만 된다. 가로등 점·3D 건물이 읽히도록 17까지 연다. */
+export const MAPLIBRE_MAX_ZOOM = 17;
+/** 약한 기기·초경량 모드의 줌 상한 */
+export const MAPLIBRE_LITE_MAX_ZOOM = 15;
 
 export function clampMapLibrePitch(pitch: number | undefined): number {
   if (pitch == null || !Number.isFinite(pitch)) return 0;
