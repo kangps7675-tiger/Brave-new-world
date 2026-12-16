@@ -6,6 +6,27 @@ import { isMostlyEnglish, isMostlyKorean, translateTextsBatch } from "@/lib/kore
 
 type TextEntry = { key: string; text: string };
 
+/**
+ * 이미 번역한 글 — 컴포넌트·재실행을 넘어 재사용한다.
+ *
+ * 목록이 조금씩 늘어날 때(속보 수신함 이어 그리기)마다 같은 제목을 다시 번역 요청하면
+ * 요청이 겹쳐 앞의 응답이 버려지고, 그만큼 API 요금만 나간다(2026-12-16).
+ */
+const translatedTextCache = new Map<string, string>();
+const TRANSLATED_CACHE_MAX = 2400;
+
+function cacheKeyOf(lang: LabelLanguage, text: string): string {
+  return `${lang}\u0000${text}`;
+}
+
+function rememberTranslation(lang: LabelLanguage, text: string, out: string): void {
+  translatedTextCache.set(cacheKeyOf(lang, text), out);
+  if (translatedTextCache.size > TRANSLATED_CACHE_MAX) {
+    const oldest = translatedTextCache.keys().next().value;
+    if (oldest) translatedTextCache.delete(oldest);
+  }
+}
+
 /** 사이드바·패널 표시용 — 제목·본문을 선택 언어로 번역 (캐시·배치) */
 export function useLocalizedTextMap(
   entriesInput: TextEntry[],
@@ -47,6 +68,11 @@ export function useLocalizedTextMap(
           next.set(entry.key, entry.text);
           continue;
         }
+        const cached = translatedTextCache.get(cacheKeyOf(lang, trimmed));
+        if (cached != null) {
+          next.set(entry.key, cached);
+          continue;
+        }
         needsWork.push(entry);
       }
 
@@ -61,7 +87,11 @@ export function useLocalizedTextMap(
           lang,
         );
         slice.forEach((entry, idx) => {
-          next.set(entry.key, translated[idx] ?? entry.text);
+          const out = translated[idx] ?? entry.text;
+          const source = entry.text.trim();
+          next.set(entry.key, out);
+          // 번역이 실패해 원문이 돌아온 건 담지 않는다 — 다음에 다시 시도해야 한다
+          if (out.trim() && out.trim() !== source) rememberTranslation(lang, source, out.trim());
         });
         // 배치마다 점진 반영 — 전체 완료까지 영문 고정 방지
         if (!cancelled) setMap(new Map(next));
