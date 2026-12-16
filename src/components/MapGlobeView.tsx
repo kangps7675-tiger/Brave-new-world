@@ -188,8 +188,6 @@ import {
 } from "@/lib/basemapMode";
 import {
   CITY_FOOTPRINT_LAYER_ID,
-  CITY_FOOTPRINT_CLASSES,
-  CITY_FOOTPRINT_MIN_ZOOM,
   CITY_FOOTPRINT_SOURCE_ID,
   cityFootprintLayer,
 } from "@/lib/cityFootprintLayer";
@@ -3564,8 +3562,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                         };
                   return (
                     <LooseLayer
+                      key={spec.id}
                       {...({
-                        key: spec.id,
                         id: spec.id,
                         type: spec.type,
                         "source-layer": spec.sourceLayer,
