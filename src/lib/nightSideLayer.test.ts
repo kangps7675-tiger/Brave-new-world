@@ -345,12 +345,12 @@ describe("낮 쪽 햇빛", () => {
     expect(daySunlightColor(NIGHT_FADE_DAY_SIN + 0.002).a).toBeLessThan(2);
   });
 
-  it("알파는 한 자릿수 퍼센트로 은은하다", async () => {
+  it("낮 쪽 광채는 눈에 띄되 40%를 넘지 않는다", async () => {
     const { daySunlightColor } = await import("@/lib/nightSideLayer");
     let max = 0;
     for (let sin = 0.03; sin <= 1; sin += 0.01) max = Math.max(max, daySunlightColor(sin).a);
-    expect(max).toBeGreaterThan(10);
-    expect(max / 255).toBeLessThanOrEqual(0.12);
+    expect(max / 255).toBeGreaterThan(0.2);
+    expect(max / 255).toBeLessThanOrEqual(0.4);
   });
 
   it("직하점 쪽이 경계 쪽보다 밝고, 경계 쪽은 따뜻한 빛이다", async () => {

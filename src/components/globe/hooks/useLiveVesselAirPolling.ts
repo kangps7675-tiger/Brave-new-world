@@ -15,6 +15,7 @@ import { dataPath } from "@/lib/dataProfile";
 import { getGlobeLod } from "@/lib/globeLod";
 import { filterCoreOperationalAircraft } from "@/lib/milAircraftRole";
 import { recordLivePacket } from "@/lib/liveTelemetry";
+import { createFirstCommitGate } from "@/lib/liveLayerStagger";
 import {
   airTrafficDistNm,
   liveAirTrafficFetchMax,
@@ -101,6 +102,16 @@ export function useLiveVesselAirPolling({
 }: UseLiveVesselAirPollingOptions) {
   const retryTimersRef = useRef(new Map<LivePollKey, number>());
   const runnersRef = useRef<Partial<Record<LivePollKey, () => void | Promise<void>>>>({});
+
+  /**
+   * 부팅 직후에는 응답이 거의 같은 순간에 도착한다 — 레이어마다 첫 커밋만
+   * 조금씩 늦춰 서로 다른 프레임에 앉힌다(두 번째 폴링부터는 즉시 반영).
+   */
+  const aisCommitRef = useRef(createFirstCommitGate("ais"));
+  const milCommitRef = useRef(createFirstCommitGate("mil"));
+  const civCommitRef = useRef(createFirstCommitGate("civ"));
+  const carriersCommitRef = useRef(createFirstCommitGate("carriers"));
+  const disguisedCommitRef = useRef(createFirstCommitGate("disguised"));
 
   /** 군용기 원본(전체) — 필터를 꺼도 다시 받지 않고 바로 펼칠 수 있게 들고 있는다. */
   const milAllRef = useRef<MilitaryAircraft[]>([]);
@@ -202,7 +213,7 @@ export function useLiveVesselAirPolling({
         const retryPayload = (await retry.json()) as { vessels?: AisVessel[] };
         vessels = (retryPayload.vessels || []).slice(0, max);
       }
-      setAisVessels(vessels);
+      aisCommitRef.current(() => setAisVessels(vessels));
       // 실제 응답이 왔다 — 지구본 아래 수신 점이 이 순간 번진다
       recordLivePacket("ais");
     } catch (error) {
@@ -233,7 +244,7 @@ export function useLiveVesselAirPolling({
       if (!response.ok || payload.error) {
         throw new Error(payload.error || `위장선박 요청 실패: ${response.status}`);
       }
-      setDisguisedVessels(payload.vessels || []);
+      disguisedCommitRef.current(() => setDisguisedVessels(payload.vessels || []));
     } catch (error) {
       setDisguisedError(error instanceof Error ? error.message : "위장선박 로드 실패");
     } finally {
@@ -267,7 +278,9 @@ export function useLiveVesselAirPolling({
 
       const all = (payload.aircraft || []).slice(0, max);
       milAllRef.current = all;
-      setMilAircraft(milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all);
+      milCommitRef.current(() =>
+        setMilAircraft(milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all),
+      );
       recordLivePacket("adsb");
     } catch (error) {
       setMilError(error instanceof Error ? error.message : "ADS-B mil 로드 실패");
@@ -331,16 +344,18 @@ export function useLiveVesselAirPolling({
           now,
         });
         if (verdict === "take") {
-          setCivAircraft(next);
+          civCommitRef.current(() => setCivAircraft(next));
           civFleetRef.current = payload.demo ? null : { at: now, count: next.length };
         }
       } else {
         // 근접 densify: 로컬 응답을 앞에 두어 slice가 새 기체를 자르지 않게 한다.
-        setCivAircraft((prev) => {
-          const localHex = new Set(next.map((ac) => ac.hex.toLowerCase()));
-          const fillers = prev.filter((ac) => !localHex.has(ac.hex.toLowerCase()));
-          return [...next, ...fillers].slice(0, Math.max(max, next.length));
-        });
+        civCommitRef.current(() =>
+          setCivAircraft((prev) => {
+            const localHex = new Set(next.map((ac) => ac.hex.toLowerCase()));
+            const fillers = prev.filter((ac) => !localHex.has(ac.hex.toLowerCase()));
+            return [...next, ...fillers].slice(0, Math.max(max, next.length));
+          }),
+        );
       }
     } catch (error) {
       setCivError(error instanceof Error ? error.message : "민간 항적 로드 실패");
@@ -377,7 +392,7 @@ export function useLiveVesselAirPolling({
       if (!response.ok || payload.error) {
         throw new Error(payload.error || "항모 데이터 로드 실패");
       }
-      setUsCarriers(payload.carriers || []);
+      carriersCommitRef.current(() => setUsCarriers(payload.carriers || []));
     } catch {
       // 마지막 성공 스냅샷 유지
     } finally {
