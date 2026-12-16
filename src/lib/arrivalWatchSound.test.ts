@@ -1,0 +1,69 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const sound = vi.hoisted(() => ({ breaking: vi.fn(() => true), tick: vi.fn(() => true) }));
+vi.mock("@/lib/arrivalSound", () => ({
+  playArrivalBreaking: sound.breaking,
+  playArrivalTick: sound.tick,
+}));
+
+import { ARRIVAL_SETTLE_MS, noteArrivalSnapshot, resetArrivalWatch } from "./arrivalWatch";
+import { resetFlashAlert } from "./flashAlert";
+import { setLandingCurtainActive } from "./landingCurtainState";
+
+const counts = () => ({ adsb: 0, ais: 0, firms: 0 });
+const news = (id: string, title: string) => ({ id, title, lat: null, lng: null });
+
+/** 소리는 화면에 배너가 선 속보에만 난다. 소리만 나고 배너가 없는 일이 없어야 한다. */
+describe("속보 도착음과 배너의 짝", () => {
+  const BASE = 1_000;
+  const later = BASE + ARRIVAL_SETTLE_MS;
+
+  beforeEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+    setLandingCurtainActive(false);
+    sound.breaking.mockClear();
+    sound.tick.mockClear();
+  });
+  afterEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+    setLandingCurtainActive(false);
+  });
+
+  it("배너가 서는 속보에는 속보음이 한 번 난다", () => {
+    noteArrivalSnapshot({ news: [news("a", "기존 소식")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [news("b", "호르무즈 통항 중단"), news("a", "기존 소식")], db: counts() },
+      later,
+    );
+    expect(sound.breaking).toHaveBeenCalledTimes(1);
+    expect(sound.tick).not.toHaveBeenCalled();
+  });
+
+  it("랜딩 막이 덮고 있어 배너가 안 서면 소리도 없다", () => {
+    setLandingCurtainActive(true);
+    noteArrivalSnapshot({ news: [news("a", "기존 소식")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [news("b", "호르무즈 통항 중단"), news("a", "기존 소식")], db: counts() },
+      later,
+    );
+    expect(sound.breaking).not.toHaveBeenCalled();
+  });
+
+  it("금융 시황만 다룬 기사는 배너가 없으므로 속보음 대신 데이터 알림음이 난다", () => {
+    noteArrivalSnapshot({ news: [news("a", "기존 소식")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          news("b", "Wall Street stocks close lower as Fed minutes weigh on Nasdaq"),
+          news("a", "기존 소식"),
+        ],
+        db: counts(),
+      },
+      later,
+    );
+    expect(sound.breaking).not.toHaveBeenCalled();
+    expect(sound.tick).toHaveBeenCalledTimes(1);
+  });
+});
