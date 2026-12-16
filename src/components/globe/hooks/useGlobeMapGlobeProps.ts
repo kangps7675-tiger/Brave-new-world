@@ -355,8 +355,8 @@ export function buildGlobeMapProps(
     showCityLabels,
     showClouds,
     showCelestial,
-    // 레이어 패널에서 끄지 못한다. 초경량 모드(그래픽 메모리 부담)에서만 꺼진다.
-    showNightSide: !ultraLite,
+    // 레이어 패널에서 끄지 못한다. 초경량 모드에서도 켜 두고, 야경 타일 줌만 낮춘다.
+    showNightSide: true,
     showStrikeFlash,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,

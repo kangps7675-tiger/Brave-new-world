@@ -201,6 +201,8 @@ import {
   type CloudLayerMap,
 } from "@/lib/cloudCoverLayer";
 import {
+  NIGHT_LIGHTS_LITE_MAX_ZOOM,
+  NIGHT_LIGHTS_MAX_ZOOM,
   applyNightSide,
   CITY_GLOW_COLOR,
   CITY_GLOW_SPECS,
@@ -291,12 +293,14 @@ function syncCloudCover(map: BasemapMapLike, on: boolean): void {
 /**
  * 밤 경계·야경 — 켜져 있으면 지금 태양 위치로 음영·도시 불빛을 맞춘다.
  * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
- * 초경량 모드에서는 음영만 남기고 야경 타일(네트워크·재굽기)은 끈다.
+ * 초경량 모드와 약한 기기에서도 야경은 남긴다. 다만 타일을 받는 줌을 낮춰(NIGHT_LIGHTS_LITE_MAX_ZOOM)
+ * 지구 전체를 볼 때 몇 장만 쓰게 하고, 확대해도 새 타일을 굽지 않는다.
  */
 function syncNightSide(map: BasemapMapLike, on: boolean, ultraLite: boolean): void {
   applyNightSide(map as unknown as NightLayerMap, {
     on,
-    lights: !ultraLite && deviceFitsExtras(),
+    lights: true,
+    lightsMaxZoom: ultraLite || !deviceFitsExtras() ? NIGHT_LIGHTS_LITE_MAX_ZOOM : NIGHT_LIGHTS_MAX_ZOOM,
     sun: subsolarPoint(Date.now()),
   });
 }

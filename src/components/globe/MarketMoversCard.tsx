@@ -1,0 +1,300 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { BreakingAssetChip } from "@/components/globe/FlashAlertOverlay";
+import { LineIcon } from "@/components/ui/LineIcon";
+import { useTr } from "@/hooks/useTr";
+import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
+import { formatSpreadPoints } from "@/lib/kalshi/match";
+import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
+import { pickMarketMovers, pickSpreadBadges, type MarketMover, type MoverNews } from "@/lib/marketMovers";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
+import type { StockTickerItem } from "@/lib/stockTickers";
+import { loadStockTickers } from "@/lib/stockTickersClient";
+import { zc } from "@/lib/uiStack";
+
+/**
+ * 첫 화면 「오늘 시장이 움직인 사안」 카드.
+ *
+ * 24시간 동안 예측시장 확률이 크게 움직인 사안 1~3건과, 같은 시간대에 그 질문에 걸린 속보,
+ * 그 사안에 걸리는 자산 칩을 한 줄씩 보여 준다. 속보가 원인이라고 말하지 않고, 걸린 속보가
+ * 없으면 「자료 없음」으로 적는다. 무엇을 사라는 말은 하지 않는다.
+ * 고르는 규칙은 `lib/marketMovers`에 있다.
+ */
+
+const COLLAPSE_KEY = "straitdesk-market-movers-collapsed";
+const TICKER_REFRESH_MS = 60_000;
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(value: boolean): void {
+  try {
+    window.localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
+  } catch {
+    /* 저장소가 막혀 있어도 카드는 그대로 동작한다 */
+  }
+}
+
+function ageLabel(hours: number, en: boolean): string {
+  if (hours < 1) return en ? "under 1h ago" : "1시간 안";
+  const h = Math.round(hours);
+  return en ? `${h}h ago` : `${h}시간 전`;
+}
+
+function deltaLabel(pp: number): string {
+  const abs = Math.abs(pp);
+  const text = Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
+  return `${pp >= 0 ? "+" : "−"}${text}%p`;
+}
+
+export function MarketMoversCard({
+  markets,
+  news,
+  lang,
+  onOpenMarket,
+}: {
+  markets: readonly PolymarketMarket[];
+  news: readonly MoverNews[];
+  lang: LabelLanguage;
+  onOpenMarket: (marketId: string) => void;
+}) {
+  const en = lang === "en";
+  const [collapsed, setCollapsed] = useState(false);
+  const [tickers, setTickers] = useState<StockTickerItem[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    setCollapsed(readCollapsed());
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const pull = () => {
+      void loadStockTickers()
+        .then((snapshot) => {
+          if (alive) setTickers(snapshot.tickers);
+        })
+        .catch(() => {});
+    };
+    pull();
+    const timer = window.setInterval(() => {
+      pull();
+      setNow(Date.now());
+    }, TICKER_REFRESH_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const movers = useMemo(
+    () => pickMarketMovers(markets, news, tickers, now),
+    [markets, news, tickers, now],
+  );
+
+  // 칼시는 따로 받는다. 늦거나 실패하면 괴리 줄만 빠지고 나머지는 그대로 뜬다.
+  const kalshi = useKalshiFeed({ active: true });
+  const spreads = useMemo(() => pickSpreadBadges(kalshi.matches, now), [kalshi.matches, now]);
+
+  const tr = useTr(
+    [
+      ...movers.flatMap((m) => [m.market.question, m.cause?.title]),
+      ...spreads.map((m) => m.polymarketQuestion),
+    ],
+    lang,
+  );
+
+  if (movers.length === 0 && spreads.length === 0) return null;
+
+  const toggle = () => {
+    setCollapsed((prev) => {
+      writeCollapsed(!prev);
+      return !prev;
+    });
+  };
+
+  return (
+    <aside
+      data-market-movers
+      aria-label={en ? "Markets that moved today" : "오늘 시장이 움직인 사안"}
+      className={`cv-desktop-only pointer-events-auto fixed left-16 top-16 w-[19.5rem] border border-cv-line/50 bg-cv-layer/90 text-cv-text shadow-xl backdrop-blur-xl ${zc("mapControl")}`}
+    >
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={!collapsed}
+        className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left"
+      >
+        <LineIcon name="trend" size={14} />
+        <span className="min-w-0 flex-1 text-caption font-bold leading-none">
+          {en ? "Markets that moved in 24h" : "오늘 시장이 움직인 사안"}
+        </span>
+        <span className="font-mono text-micro text-cv-text3">{movers.length + spreads.length}</span>
+      </button>
+      {collapsed ? null : (
+        <div className="border-t border-cv-line/40">
+          {spreads.length > 0 ? (
+            <ul className="divide-y divide-cv-warn/25 border-b border-cv-line/30 bg-cv-warn/10" data-market-spreads>
+              {spreads.map((match) => (
+                <SpreadRow key={match.polymarketId} match={match} en={en} tr={tr} onOpenMarket={onOpenMarket} />
+              ))}
+            </ul>
+          ) : null}
+          <ul className="divide-y divide-cv-line/30">
+            {movers.map((mover) => (
+              <MoverRow
+                key={mover.market.id}
+                mover={mover}
+                en={en}
+                lang={lang}
+                tr={tr}
+                now={now}
+                onOpenMarket={onOpenMarket}
+              />
+            ))}
+          </ul>
+          <p className="border-t border-cv-line/30 px-2.5 py-1.5 text-micro leading-snug text-cv-text3">
+            {en
+              ? "A linked headline is not proof it moved the price. Sources: Polymarket, Kalshi."
+              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 출처는 Polymarket과 Kalshi입니다."}
+          </p>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function MoverRow({
+  mover,
+  en,
+  lang,
+  tr,
+  now,
+  onOpenMarket,
+}: {
+  mover: MarketMover;
+  en: boolean;
+  lang: LabelLanguage;
+  tr: (s: string) => string;
+  now: number;
+  onOpenMarket: (marketId: string) => void;
+}) {
+  const { market, deltaPp, cause, chips } = mover;
+  const up = deltaPp >= 0;
+  return (
+    <li className="px-2.5 py-2" data-market-mover={market.id}>
+      <button
+        type="button"
+        onClick={() => onOpenMarket(market.id)}
+        className="block w-full text-left"
+        title={en ? "Open this market" : "이 마켓 열기"}
+      >
+        <span className="block text-caption font-semibold leading-snug text-cv-text">
+          {tr(market.question)}
+        </span>
+        <span className="mt-1 flex items-baseline gap-2 font-mono text-micro leading-none">
+          <span className="text-cv-text2">
+            Yes {Math.round(market.probability * 100)}%
+          </span>
+          <span className={`font-bold tabular-nums ${up ? "text-cv-ok" : "text-cv-danger"}`}>
+            {deltaLabel(deltaPp)}
+          </span>
+          <span className="text-cv-text3">{en ? "24h" : "24시간"}</span>
+        </span>
+      </button>
+      <p className="mt-1.5 text-micro leading-snug text-cv-text2">
+        {cause ? (
+          <>
+            <span className="font-bold text-cv-text">
+              {en ? "Headline in the same window" : "같은 시간대 속보"}
+            </span>
+            <span className="text-cv-text3">
+              {" · "}
+              {[cause.source, ageLabel(cause.ageHours, en)].filter(Boolean).join(" · ")}
+            </span>
+            <span className="mt-0.5 block text-cv-text2">{tr(cause.title)}</span>
+          </>
+        ) : (
+          <>
+            <span className="font-bold text-cv-text">{en ? "No data" : "자료 없음"}</span>
+            <span className="text-cv-text3">
+              {" · "}
+              {en ? "no linked headline in 24h" : "24시간 안에 이 질문에 걸린 속보가 없습니다"}
+            </span>
+          </>
+        )}
+      </p>
+      {chips.length > 0 ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          {chips.map((chip) => (
+            <BreakingAssetChip
+              key={chip.symbol}
+              chip={chip}
+              lang={lang === "en" ? "en" : "ko"}
+              onOpen={() =>
+                focusBreakingMarket({
+                  symbol: chip.symbol,
+                  at: cause?.at ?? now,
+                  title: cause?.title ?? market.question,
+                })
+              }
+            />
+          ))}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** 같은 질문을 두 시장이 다르게 값 매긴 짝 한 줄. 어느 쪽이 맞는지는 적지 않는다. */
+function SpreadRow({
+  match,
+  en,
+  tr,
+  onOpenMarket,
+}: {
+  match: KalshiSpreadMatch;
+  en: boolean;
+  tr: (s: string) => string;
+  onOpenMarket: (marketId: string) => void;
+}) {
+  const pct = (p: number) => `${Math.round(p * 100)}%`;
+  return (
+    <li className="px-2.5 py-2" data-market-spread={match.polymarketId}>
+      <span className="font-mono text-micro font-bold leading-none text-cv-warn">
+        {en ? "Two markets disagree" : "두 시장 값이 벌어짐"}
+      </span>
+      <button
+        type="button"
+        onClick={() => onOpenMarket(match.polymarketId)}
+        className="mt-1 block w-full text-left text-caption font-semibold leading-snug text-cv-text"
+        title={en ? "Open this market" : "이 마켓 열기"}
+      >
+        {tr(match.polymarketQuestion)}
+      </button>
+      <span className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono text-micro leading-snug">
+        <span className="text-cv-text2">
+          {en ? "Polymarket" : "폴리마켓"} {pct(match.polymarketProbability)}
+        </span>
+        <a
+          href={match.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-cv-text2 underline decoration-dotted underline-offset-2"
+          title={en ? "Open on Kalshi" : "Kalshi에서 열기"}
+        >
+          {en ? "Kalshi" : "칼시"} {pct(match.kalshiProbability)}
+        </a>
+        <span className="font-bold tabular-nums text-cv-warn">{formatSpreadPoints(match.spreadPp)}</span>
+      </span>
+    </li>
+  );
+}
