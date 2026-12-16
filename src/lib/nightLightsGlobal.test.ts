@@ -38,11 +38,20 @@ describe("전 세계 야경 레이어 목록", () => {
     }
   });
 
-  it("바탕지도 길·건물 불빛이 이어받는 줌에서는 이쪽이 모두 꺼진다", () => {
+  it("전 세계 층은 바탕지도 길 불빛이 켜진 뒤에야 서서히 꺼져 줌인 중에 디테일이 끊기지 않는다", async () => {
+    const { CITY_GLOW_SPECS } = await import("./nightSideLayer");
+    const majorStart = CITY_GLOW_SPECS.find((c) => c.id === "night-road-glow-major")!.fadeFrom;
+    const lampStart = CITY_GLOW_SPECS.find((c) => c.id === "night-lamps-major")!.fadeFrom;
     for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
-      expect(spec.stops[spec.stops.length - 1]).toEqual([expect.any(Number), 0]);
-      expect(spec.stops[spec.stops.length - 1][0]).toBeLessThanOrEqual(10.5);
+      const last = spec.stops[spec.stops.length - 1];
+      expect(last).toEqual([expect.any(Number), 0]);
+      expect(last[0]).toBeLessThanOrEqual(12);
+      // 바탕지도 큰 길 선이 이미 켜져 있는 줌에서 꺼지기 시작한다
+      const firstDrop = spec.stops.find((st, i) => i > 0 && st[1] < spec.stops[i - 1][1])!;
+      expect(firstDrop[0]).toBeGreaterThan(majorStart);
     }
+    // 점 불빛이 이어받는 줌이 전 세계 층이 완전히 꺼지는 줌보다 늦지 않다
+    expect(lampStart).toBeLessThanOrEqual(12);
   });
 
   it("낮이면 불투명도가 전부 0이고, 한밤이면 상한까지 오른다", () => {

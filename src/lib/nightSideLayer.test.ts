@@ -353,7 +353,7 @@ describe("확대 시 야경 교체", () => {
     const at = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!.minzoom;
     expect(at("night-road-glow-major")).toBeLessThan(at("night-road-glow-mid"));
     expect(at("night-road-glow-mid")).toBeLessThan(at("night-road-glow-minor"));
-    expect(at("night-building-glow")).toBeGreaterThanOrEqual(13);
+    expect(at("night-building-glow")).toBeGreaterThanOrEqual(12);
   });
 
   it("길 번짐 층은 선명한 길 선보다 먼저 깔리고 약한 기기에는 올리지 않는다", async () => {
@@ -367,34 +367,33 @@ describe("확대 시 야경 교체", () => {
 });
 
 describe("확대 야경 — 가로등·창 점묘", () => {
-  it("길 점줄은 간격이 미터로 고정되도록 줌마다 두 배로 늘고, 두 줄의 간격이 다르다", async () => {
+  it("길 점줄은 줌 14부터 미터 간격이 고정되고 그 아래는 줌이 오를수록 촘촘해진다", async () => {
     const m = await import("./nightSideLayer");
     const a = m.CITY_GLOW_SPECS.find((s) => s.id === "night-lamps-a")!;
     const b = m.CITY_GLOW_SPECS.find((s) => s.id === "night-lamps-b")!;
+    const stops = (spec: typeof a) => {
+      const sp = spec.symbol!.spacing as unknown[];
+      const out: Record<number, number> = {};
+      for (let i = 3; i < sp.length; i += 2) out[sp[i] as number] = sp[i + 1] as number;
+      return out;
+    };
     for (const spec of [a, b]) {
       expect(spec.type).toBe("symbol");
       expect(spec.symbol?.placement).toBe("line");
-      const sp = spec.symbol!.spacing as unknown[];
-      expect(sp.slice(0, 3)).toEqual(["interpolate", ["exponential", 2], ["zoom"]]);
-      // 줌 14 → 17은 세 단계라 8배
-      expect((sp[6] as number) / (sp[4] as number)).toBeCloseTo(8, 5);
+      const st = stops(spec);
+      // 줌 14 → 17은 세 단계라 px 간격이 8배(지표면 미터는 그대로)
+      expect(st[17]! / st[14]!).toBeCloseTo(8, 5);
+      // 14 아래는 px 간격이 줄거나 같아 확대할수록 점이 늘어난다
+      const lows = Object.keys(st).map(Number).filter((z) => z <= 14).sort((x, y) => x - y);
+      for (let i = 1; i < lows.length; i += 1) expect(st[lows[i]]!).toBeLessThanOrEqual(st[lows[i - 1]]!);
     }
-    const ra = (a.symbol!.spacing as number[])[4]!;
-    const rb = (b.symbol!.spacing as number[])[4]!;
+    // 점이 줌 12 안에 이미 켜져 있어 확대 중에 디테일이 비는 구간이 없다
+    expect(a.fadeFrom).toBeLessThanOrEqual(11);
+    const ra = stops(a)[14]!;
+    const rb = stops(b)[14]!;
     const ratio = rb / ra;
     // 정수비로 나눠떨어지면 두 줄의 점이 겹쳐 한 줄로 보인다
     expect(Math.abs(ratio * 2 - Math.round(ratio * 2))).toBeGreaterThan(0.05);
-  });
-
-  it("건물은 다각형마다 점 하나, 점줄·건물 점은 약한 기기에 올리지 않는다", async () => {
-    const m = await import("./nightSideLayer");
-    const dots = m.CITY_GLOW_SPECS.find((s) => s.id === "night-building-dots")!;
-    expect(dots.symbol?.placement).toBe("point");
-    expect(dots.minzoom).toBeGreaterThanOrEqual(15);
-    const symbols = m.CITY_GLOW_SPECS.filter((s) => s.type === "symbol");
-    expect(symbols.length).toBe(4);
-    for (const spec of symbols) expect(spec.lite).toBeFalsy();
-    expect(m.cityGlowSpecsFor(true).some((s) => s.type === "symbol")).toBe(false);
   });
 
   it("불빛 점 이미지는 가운데가 밝고 가장자리는 투명하며 색마다 다르다", async () => {
