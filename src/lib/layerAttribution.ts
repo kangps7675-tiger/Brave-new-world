@@ -61,8 +61,8 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   },
   showNightSide: [
     {
-      label: "NASA GIBS · VIIRS Black Marble",
-      url: "https://earthdata.nasa.gov/gibs",
+      label: "Natural Earth",
+      url: "https://www.naturalearthdata.com/",
     },
     {
       // 전쟁 피해 지역의 불 꺼짐(`warDarkness.ts`)에 쓴 자료

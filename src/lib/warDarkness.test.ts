@@ -59,9 +59,9 @@ describe("warDarkness", () => {
     expect(warDarknessOpacity(3)).toBe(1);
   });
 
-  it("야경이 켜져 있으면 위성 야경과 파괴 추정 출처가 함께 나온다", () => {
+  it("야경이 켜져 있으면 도시 불빛과 파괴 추정 출처가 함께 나온다", () => {
     const labels = activeSourceCredits({ showNightSide: true } as unknown as LayerPrefs).map((c) => c.label);
-    expect(labels.some((l) => l.includes("Black Marble"))).toBe(true);
+    expect(labels.some((l) => l.includes("Natural Earth"))).toBe(true);
     expect(labels.some((l) => l.includes("ETH Zurich") && l.includes("CC BY 4.0"))).toBe(true);
     expect(activeSourceCredits({ showNightSide: false } as unknown as LayerPrefs)).toEqual([]);
   });

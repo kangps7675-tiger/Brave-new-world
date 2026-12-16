@@ -306,19 +306,18 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "night-side",
-    source: "NASA GIBS VIIRS Black Marble (2016 연간 합성) + 자체 태양 위치 계산",
-    url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+    source: "Natural Earth 10m (도시 면적·도로·도시 점) + 바탕지도 벡터 + 자체 태양 위치 계산",
+    url: "https://www.naturalearthdata.com/",
     cadence:
-      "태양 위치 0.5°마다(2분) 타일 주소 갈아끼움 · 항상 켜짐(역사 모드 제외) · 브라우저가 타일 직접 요청",
-    attribution: "NASA GIBS · VIIRS Black Marble",
+      "태양 위치 0.5°마다(2분) 음영 타일 주소 갈아끼움 · 도시 불빛은 저장소의 정적 파일(public/data/night-lights) · 항상 켜짐",
+    attribution: "Natural Earth",
     notes:
-      "밤 반구는 태양 적위·그리니치 항성시로 직접 계산해 칠하고(외부 호출 0회), 도시 불빛은 Black Marble 타일을 받아 브라우저 안에서 다시 굽는다. 불빛 없는 육지·빙상은 타일마다 회색이 달라 픽셀별 주변 밝기를 빼서 지운다(src/lib/nightSideLayer.ts). 밤 음영은 지형·바다·도로 위, 국경선·지명·통제면 아래에 앉는다.",
+      "밤 반구는 태양 적위·그리니치 항성시로 직접 계산해 칠한다(외부 호출 0회). 도시 불빛은 위성 야경 타일을 쓰지 않고 Natural Earth의 도시 점·도시 면적·고속도로를 scripts/build-night-lights-vector.py로 줄여 벡터로 칠한다(src/lib/nightLightsGlobal.ts). 줌 7.5부터는 바탕지도 타일의 길·건물이 이어받는다(src/lib/nightSideLayer.ts). 도로 자료가 드문 지역은 도시 점과 면적만 보인다. 밤 음영은 지형·바다·도로 위, 국경선·지명·통제면 아래에 앉는다.",
     status: "shipped",
-    ingest: "live-api",
+    ingest: "static-build",
     dataLicense: "public-domain",
     commercialUse: "allowed",
-    commercialNote:
-      "NASA GIBS VIIRS Black Marble — 미 정부 공개 자료(퍼블릭 도메인). 상업 이용 가능, 출처 표기 요청.",
+    commercialNote: "Natural Earth — 퍼블릭 도메인. 출처 표기는 필수가 아니지만 레이어 출처에 올린다.",
   },
   {
     layerId: "tzeva-adom",
