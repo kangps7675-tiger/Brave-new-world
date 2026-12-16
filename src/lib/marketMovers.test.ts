@@ -4,8 +4,10 @@ import {
   isMoverCandidate,
   moverScore,
   pickMarketMovers,
+  pickSpreadBadges,
   type MoverNews,
 } from "@/lib/marketMovers";
+import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
 const NOW = Date.parse("2026-12-16T03:00:00Z");
@@ -155,5 +157,47 @@ describe("moverScore", () => {
     const a = market({ id: "a", question: "a", volume24h: 30_000 });
     const b = market({ id: "b", question: "b", volume24h: 3_000_000 });
     expect(moverScore(b)).toBeGreaterThan(moverScore(a));
+  });
+});
+
+function pair(id: string, pm: number, ka: number, over: Partial<KalshiSpreadMatch> = {}): KalshiSpreadMatch {
+  return {
+    polymarketId: id,
+    polymarketQuestion: `q-${id}`,
+    polymarketEndDate: "2027-03-01T00:00:00Z",
+    polymarketProbability: pm,
+    kalshiTicker: `K-${id}`,
+    kalshiEventTicker: `KE-${id}`,
+    kalshiQuestion: `kq-${id}`,
+    kalshiSubtitle: null,
+    kalshiCloseTime: null,
+    kalshiProbability: ka,
+    spreadPp: Math.round((pm - ka) * 1000) / 10,
+    url: "https://kalshi.com/x",
+    basis: { similarity: 0.8, deadlineGapDays: 1 },
+    ...over,
+  };
+}
+
+describe("pickSpreadBadges", () => {
+  it("5%p 이상 벌어진 짝만, 큰 순서로 최대 2건", () => {
+    const out = pickSpreadBadges(
+      [pair("a", 0.42, 0.51), pair("b", 0.3, 0.28), pair("c", 0.6, 0.4), pair("d", 0.2, 0.3)],
+      NOW,
+    );
+    expect(out.map((m) => m.polymarketId)).toEqual(["c", "d"]);
+  });
+  it("마감이 지난 짝과 값이 깨진 짝은 뺀다", () => {
+    const out = pickSpreadBadges(
+      [
+        pair("old", 0.6, 0.4, { polymarketEndDate: "2026-12-01T00:00:00Z" }),
+        pair("nan", Number.NaN, 0.4, { spreadPp: 20 }),
+      ],
+      NOW,
+    );
+    expect(out).toEqual([]);
+  });
+  it("max가 0이면 빈 배열", () => {
+    expect(pickSpreadBadges([pair("a", 0.6, 0.4)], NOW, 0)).toEqual([]);
   });
 });

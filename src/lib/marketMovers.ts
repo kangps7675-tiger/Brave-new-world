@@ -8,12 +8,14 @@
  *  - 원인은 단정하지 않는다. 마켓 질문에 사안으로 걸리는 속보가 있으면 «같은 시간대 속보»로만
  *    적고, 없으면 «자료 없음»이다. 「이 속보 때문에 올랐다」는 문장은 만들지 않는다.
  *  - 영향 자산 칩은 `/api/stock-tickers`에 실제로 있는 값만 쓴다(`pickBreakingMarketChips`).
+ *  - 두 시장 괴리(`pickSpreadBadges`)는 벌어진 크기만 적고 어느 쪽이 맞는지는 말하지 않는다.
  *  - 무엇을 사라는 말은 하지 않는다. 움직인 사안, 같은 시간대 속보, 걸리는 자산까지만 보여 준다.
  */
 
 import { pickBreakingMarketChips, type BreakingMarketChip } from "@/lib/breakingMarketLink";
 import { closeState } from "@/lib/polymarket/markets";
 import { issueMatchOf, prepareMarket } from "@/lib/polymarket/newsLinks";
+import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { StockTickerItem } from "@/lib/stockTickers";
 
@@ -147,4 +149,37 @@ export function pickMarketMovers(
     });
   }
   return out;
+}
+
+/** 두 시장 값이 이만큼(%p) 이상 벌어진 짝만 올린다 */
+export const SPREAD_MIN_PP = 5;
+/** 카드 맨 위에 올리는 최대 건수 */
+export const SPREAD_MAX = 2;
+
+/**
+ * 폴리마켓과 칼시에서 같은 질문의 값이 크게 벌어진 짝.
+ *
+ * 짝 판정은 `lib/kalshi/match`가 한다(질문 낱말 유사도와 마감 차이). 여기서는 벌어진 크기와
+ * 마감 여부만 거른다. 어느 쪽이 맞는지는 말하지 않는다.
+ */
+export function pickSpreadBadges(
+  matches: readonly KalshiSpreadMatch[],
+  now: number,
+  max: number = SPREAD_MAX,
+  minPp: number = SPREAD_MIN_PP,
+): KalshiSpreadMatch[] {
+  if (max <= 0) return [];
+  return matches
+    .filter((m) => {
+      if (!Number.isFinite(m.spreadPp) || Math.abs(m.spreadPp) < minPp) return false;
+      if (!Number.isFinite(m.polymarketProbability) || !Number.isFinite(m.kalshiProbability)) return false;
+      if (closeState(m.polymarketEndDate, now) === "passed") return false;
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        Math.abs(b.spreadPp) - Math.abs(a.spreadPp) ||
+        (a.polymarketId < b.polymarketId ? -1 : a.polymarketId > b.polymarketId ? 1 : 0),
+    )
+    .slice(0, max);
 }
