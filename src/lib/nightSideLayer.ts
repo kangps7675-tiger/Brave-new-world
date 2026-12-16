@@ -248,10 +248,10 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     minzoom: 12.5,
     fadeFrom: 12.5,
     fadeTo: 13.8,
-    max: 0.85,
+    max: 0.95,
     symbol: {
       placement: "point",
-      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.16, 13.8, 0.26, 15, 0.34, 17, 0.5, 19, 0.7],
+      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.2, 13.8, 0.34, 15, 0.55, 16, 0.75, 19, 1.2],
       image: ["match", ["%", ["round", ["+", ["coalesce", ["id"], 0], ["*", ["coalesce", ["get", "render_height"], 0], 13]]], 8], [0, 1], "night-lamp-sodium", [2, 3], "night-lamp-amber", [4, 5], "night-lamp-warm", 6, "night-lamp-cool", "night-lamp-green"],
     },
   },
@@ -263,8 +263,8 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     minzoom: 12.5,
     fadeFrom: 12.5,
     fadeTo: 14,
-    max: 0.34,
-    color: "#ffdca8",
+    max: 0.1,
+    color: "#c98a3c",
   },
 ];
 
