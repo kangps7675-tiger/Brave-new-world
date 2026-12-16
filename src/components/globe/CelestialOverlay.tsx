@@ -93,6 +93,11 @@ export default function CelestialOverlay() {
       const dy = sc[1] - c[1];
       const dz = sc[2] - c[2];
       const len = Math.hypot(dx, dy, dz) || 1;
+      // 해가 지구본 뒤쪽이어야(밤 반구가 카메라를 향할 때만) 표지를 보인다. 낮 쪽을 볼 때 해는 카메라 뒤다.
+      if (dz >= 0) {
+        el.style.opacity = "0";
+        return;
+      }
       let ux = dx / len;
       let uy = dy / len;
       let flat = Math.hypot(ux, uy);
@@ -105,8 +110,8 @@ export default function CelestialOverlay() {
       const rScreen = (cam.radiusPx * f) / depth;
       const cxs = cam.width / 2 + (f * c[0]) / depth;
       const cys = cam.height / 2 - (f * c[1]) / depth;
-      // 해가 카메라 쪽(낮면이 보이는 시점)이면 가장자리 안쪽, 뒤쪽이면 바깥쪽에 둔다
-      const reach = rScreen * (1.04 + 0.1 * Math.max(0, -dz / len));
+      // 해가 정확히 뒤에 가까울수록 가장자리에서 조금 더 떨어뜨린다
+      const reach = rScreen * (1.04 + 0.1 * (-dz / len));
       const px = BEACON_PX;
       const bx = cxs + (ux / flat) * reach;
       const by = cys - (uy / flat) * reach;

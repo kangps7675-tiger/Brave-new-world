@@ -14,4 +14,8 @@ describe("CelestialOverlay 해 방향 표지", () => {
     expect(src).toMatch(/placeBeacon\(s\.visible\)/);
     expect(src).toMatch(/if \(realSunVisible\)/);
   });
+
+  it("해가 지구본 앞쪽(낮 반구를 볼 때)이면 표지를 숨긴다", () => {
+    expect(src).toMatch(/if \(dz >= 0\) \{\s*el\.style\.opacity = "0";/);
+  });
 });
