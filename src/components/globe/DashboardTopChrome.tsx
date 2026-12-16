@@ -411,6 +411,7 @@ export function DashboardTopChrome({
                         linkClassName="rounded-lg border border-sky-200/20 bg-sky-400/5 px-2 py-1 text-meta text-sky-100/80 transition hover:border-sky-300/35 hover:bg-sky-400/10"
                         exitLinkClassName="rounded-lg border border-sky-100/45 bg-sky-400/15 px-2 py-1 text-meta font-semibold text-sky-50 transition hover:border-sky-50/65 hover:bg-sky-400/25"
                         omitKorea={en}
+                        omitExit
                       />
                       <Link
                         href="/leadership"
@@ -446,6 +447,14 @@ export function DashboardTopChrome({
                   </div>
                 )}
               </TopMenuDropdown>
+              {/* 나가기는 메뉴에 숨기지 않고 메뉴 옆에 바로 둔다(2026-12-16) */}
+              <ExitLinks
+                screen="globe"
+                lang={labelLanguage}
+                linkClassName=""
+                exitLinkClassName="rounded-lg border border-sky-100/45 bg-sky-400/15 px-2 py-1 text-meta font-semibold text-sky-50 transition hover:border-sky-50/65 hover:bg-sky-400/25"
+                onlyExit
+              />
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {isCompactUi ? polymarketChip : null}

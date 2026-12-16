@@ -3,7 +3,7 @@
  *
  * ── 무엇을 그리나 ────────────────────────────────────────────────
  * ① `night-side-shade` — 태양 고도로 계산한 밤 반구 음영. 경계가 아니라 넓게 번지는
- *    그라디언트다(태양 고도 +1.7° → −11°). 깊은 밤은 짙은 남색(알파 0.87)으로 지형을
+ *    그라디언트다(태양 고도 +1.7° → −11°). 깊은 밤은 짙은 남색(알파 0.94)으로 지형을
  *    눌러 버리고, 경계 쪽으로 갈수록 따뜻한 호박색 안개가 옅게 남는다. 지구본 위에서
  *    경계가 칼로 자른 띠로 보이지 않게 하려는 것이고, 극점을 감싸는 링을 그리고 있지
  *    않으므로 그린란드·남극이 대낮 색으로 남는 감김 사고도 없다.
@@ -11,8 +11,8 @@
  *    다시 굽는다. 검은 배경은 투명으로, 도시·도로·강줄기의 불빛은 호박금색 네온
  *    거미줄로. 낮 쪽은 태양 고도로 지운다.
  *
- * ③ 낮 쪽 햇빛 — ①과 같은 타일에 같은 태양 고도 값으로 칠한다. 태양이 높은 곳이 은은하게
- *    밝고 경계 쪽은 호박빛이 옅게 낀다. 알파는 10~18%이고 이 타일은 핀과 글자 아래에 깔린다.
+ * ③ 낮 쪽 햇빛 — ①과 같은 타일에 같은 태양 고도 값으로 칠한다. 태양이 높은 곳이 환하게
+ *    밝고 경계 쪽은 호박빛이 옅게 낀다. 알파는 16~30%이고 이 타일은 핀과 글자 아래에 깔린다.
  *    밤 음영과 한 장이라 낮/밤 경계가 어긋날 수 없다.
  *
  * ── 왜 타일을 다시 굽나 ──────────────────────────────────────────
@@ -66,11 +66,16 @@ export const NIGHT_TILE_PX = 256;
 export const NIGHT_SHADE_MAX_ZOOM = 5;
 /** Black Marble 자료 자체가 Level8까지다 */
 export const NIGHT_LIGHTS_MAX_ZOOM = 8;
+/**
+ * 초경량 모드·약한 기기의 야경 타일 상한. 지구 전체가 보이는 줌에서는 타일 몇 장이면 되고,
+ * 이 줌을 넘으면 같은 타일을 늘려 그려서 새 타일을 받지도, 새로 굽지도 않는다.
+ */
+export const NIGHT_LIGHTS_LITE_MAX_ZOOM = 4;
 
-/** 깊은 밤 음영 알파 — 지형을 눌러 도시 불빛이 떠 보이게 하는 값 */
-export const NIGHT_SHADE_ALPHA = 0.87;
+/** 깊은 밤 음영 알파 — 지형을 눌러 도시 불빛이 떠 보이게 하는 값(낮 지형이 밝아진 만큼 더 깊게 누른다) */
+export const NIGHT_SHADE_ALPHA = 0.94;
 /** 야경 래스터 불투명도 — 확대하면 도시 불빛이 넓게 번져 화면을 덮으므로 옅게 줄인다 */
-export const NIGHT_LIGHTS_OPACITY = 0.92;
+export const NIGHT_LIGHTS_OPACITY = 0.95;
 export const NIGHT_LIGHTS_RASTER_OPACITY = [
   "interpolate",
   ["linear"],
@@ -80,9 +85,9 @@ export const NIGHT_LIGHTS_RASTER_OPACITY = [
   4,
   0.9,
   6,
-  0.74,
+  0.7,
   9,
-  0.62,
+  0.58,
 ] as const;
 
 /** 깊은 밤 색 — 검정이 아니라 남색이라야 바다·육지가 남색 톤으로 남는다 */
@@ -109,31 +114,32 @@ export const NIGHT_WARM_ALPHA = 0.055;
  *  · 해가 낮은 구간(경계 쪽): 호박빛이 옅게 끼는 구간. 해 뜰 때와 질 때의 낮은 햇빛이다.
  *  · 해가 높은 구간: 따뜻한 흰빛이 직하점 쪽으로 갈수록 조금 더 밝다. 가장자리 어둑함(림 다크닝)의
  *    반대 방향이라 둥근 지구가 입체로 읽힌다.
- * 알파는 경계 쪽 10%, 직하점 18%까지다(2026-12-16에 광채가 보이게 올렸다가 육지가 가려져 낮췄다).
+ * 알파는 경계 쪽 16%, 직하점 30%까지다(2026-12-16에 "낮인 곳이 확 밝아야 한다"는 기준으로
+ * 올렸다 — 밤 음영도 같이 깊게 눌러 명암 차이를 낸다).
  * 이 타일은 국경선·지명·핀 아래에 깔리므로 그것들은 씻기지 않고 땅과 바다만 밝아진다.
  */
-export const DAY_LIGHT_LOW_RGB: readonly [number, number, number] = [255, 190, 120];
-export const DAY_LIGHT_HIGH_RGB: readonly [number, number, number] = [255, 247, 232];
-/** 낮은 해(호박빛)가 가장 짙은 고도 sin 값과 폭 */
-export const DAY_LIGHT_LOW_CENTER_SIN = 0.12;
-export const DAY_LIGHT_LOW_WIDTH_SIN = 0.16;
-export const DAY_LIGHT_LOW_ALPHA = 0.1;
-/** 높은 해가 가장 밝은 쪽(직하점)에서의 알파와 곡선 지수 */
-export const DAY_LIGHT_HIGH_ALPHA = 0.18;
-export const DAY_LIGHT_HIGH_GAMMA = 1.6;
+export const DAY_LIGHT_LOW_RGB: readonly [number, number, number] = [255, 202, 138];
+export const DAY_LIGHT_HIGH_RGB: readonly [number, number, number] = [255, 250, 238];
+/** 낮은 해(호박빛)가 가장 짙은 고도 sin 값과 폭 — 아침·저녁 햇빛이 넓게 번지도록 폭을 넓혔다 */
+export const DAY_LIGHT_LOW_CENTER_SIN = 0.14;
+export const DAY_LIGHT_LOW_WIDTH_SIN = 0.2;
+export const DAY_LIGHT_LOW_ALPHA = 0.16;
+/** 높은 해가 가장 밝은 쪽(직하점)에서의 알파와 곡선 지수 — 낮은 해 구간도 빠르게 밝아지게 1.3 */
+export const DAY_LIGHT_HIGH_ALPHA = 0.3;
+export const DAY_LIGHT_HIGH_GAMMA = 1.3;
 
 /** 도시 불빛 색 — 바깥은 호박색, 심지는 따뜻한 금색(흰색으로 밀면 확대했을 때 도시가 회백색 덩어리로 뜬다) */
 export const NIGHT_LIGHT_AMBER_RGB: readonly [number, number, number] = [255, 146, 44];
 export const NIGHT_LIGHT_CORE_RGB: readonly [number, number, number] = [255, 205, 120];
 /** 주변 밝기를 빼는 반경(px) — 이보다 넓으면 도시 덩어리가 통째로 깎인다 */
 export const NIGHT_LIGHT_BACKGROUND_RADIUS_PX = 10;
-/** 주변 대비 → 불빛 세기 곡선 (0~255 기준) */
-export const NIGHT_LIGHT_CONTRAST_FROM = 5;
-export const NIGHT_LIGHT_CONTRAST_TO = 150;
+/** 주변 대비 → 불빛 세기 곡선 (0~255 기준) — 저줌 타일에서도 도시 불빛이 도드라지게 잡되 배경 잔삼이 새지 않게 */
+export const NIGHT_LIGHT_CONTRAST_FROM = 4;
+export const NIGHT_LIGHT_CONTRAST_TO = 115;
 /** 심지 주변 번짐(블룸) 반경과 세기, 반복 횟수 */
 export const NIGHT_LIGHT_GLOW_RADIUS_PX = 2;
 export const NIGHT_LIGHT_GLOW_PASSES = 2;
-export const NIGHT_LIGHT_GLOW_STRENGTH = 0.55;
+export const NIGHT_LIGHT_GLOW_STRENGTH = 0.58;
 /** 심지 색으로 넘어가는 곡선 지수 */
 export const NIGHT_LIGHT_CORE_GAMMA = 0.65;
 
@@ -577,12 +583,13 @@ export function removeNightSide(map: NightLayerMap): void {
 
 /**
  * 밤 레이어를 켜고 끈다.
- * `lights`가 false면 음영만(초경량 모드·저사양), `sun`이 바뀌면 타일만 갈아 끼운다.
+ * `lights`가 false면 음영만, `lightsMaxZoom`은 야경 타일을 받는 줌 상한(초경량·약한 기기는 낮게).
+ * `sun`이 바뀌면 타일만 갈아 끼운다.
  * 실패해도 지도는 그대로 동작해야 하므로 전부 try 안에서 처리한다.
  */
 export function applyNightSide(
   map: NightLayerMap,
-  options: { on: boolean; lights: boolean; sun: SubsolarPoint },
+  options: { on: boolean; lights: boolean; sun: SubsolarPoint; lightsMaxZoom?: number },
 ): void {
   if (!options.on) {
     removeNightSide(map);
@@ -640,13 +647,20 @@ export function applyNightSide(
     }
 
     if (options.lights) {
+      const lightsMaxZoom = options.lightsMaxZoom ?? NIGHT_LIGHTS_MAX_ZOOM;
+      const existing = map.getSource(NIGHT_LIGHTS_SOURCE_ID) as { maxzoom?: number } | undefined;
+      // 초경량 모드를 켜고 끌 때 상한이 달라지면 소스를 새로 만든다
+      if (existing && existing.maxzoom !== undefined && existing.maxzoom !== lightsMaxZoom) {
+        if (map.getLayer(NIGHT_LIGHTS_LAYER_ID)) map.removeLayer?.(NIGHT_LIGHTS_LAYER_ID);
+        map.removeSource?.(NIGHT_LIGHTS_SOURCE_ID);
+      }
       if (!map.getSource(NIGHT_LIGHTS_SOURCE_ID)) {
         map.addSource?.(NIGHT_LIGHTS_SOURCE_ID, {
           type: "raster",
           tiles: [nightLightsTileUrl(options.sun)],
           tileSize: NIGHT_TILE_PX,
           minzoom: 0,
-          maxzoom: NIGHT_LIGHTS_MAX_ZOOM,
+          maxzoom: lightsMaxZoom,
           attribution: NIGHT_LIGHTS_ATTRIBUTION,
         });
       }
