@@ -78,7 +78,11 @@ function distanceToAltitude(distance: number): number {
 export function createMapGlobeMethods(
   mapRef: RefObject<MapRef | null>,
   changeListenersRef: MutableRefObject<Set<ChangeListener>>,
-  options?: { pulseTargetAt?: (lat: number, lng: number) => void },
+  options?: {
+    pulseTargetAt?: (lat: number, lng: number) => void;
+    /** 약한 기기에서 줌 상한을 낮춘다. 없으면 상한 없음 */
+    getMaxZoomCap?: () => number | undefined;
+  },
 ): MapGlobeMethods {
   const controlState: ControlState = {
     enableDamping: true,
@@ -139,7 +143,8 @@ export function createMapGlobeMethods(
         ? distanceToAltitude(controlState.minDistance)
         : MIN_GLOBE_ALTITUDE;
     const nextMinZoom = altitudeToMapLibreZoom(maxAlt);
-    const nextMaxZoom = altitudeToMapLibreZoom(minAlt);
+    const cap = options?.getMaxZoomCap?.();
+    const nextMaxZoom = cap != null ? Math.min(altitudeToMapLibreZoom(minAlt), cap) : altitudeToMapLibreZoom(minAlt);
     if (
       Number.isFinite(nextMinZoom) &&
       Number.isFinite(nextMaxZoom) &&

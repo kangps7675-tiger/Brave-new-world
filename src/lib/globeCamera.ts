@@ -2,7 +2,8 @@
  * globe.gl 고도: altitude = cameraDistance / 100 - 1
  * 너무 가까이 가면 지표면 클리핑·Z-fighting·텍스처 깨짐이 발생함
  */
-export const MIN_GLOBE_ALTITUDE = 0.14;
+/** 이 고도에서 지도 줌이 약 17이다(`altitudeToMapLibreZoom`). 야경 점묘·3D 건물이 읽히려면 줌 15 넘게 확대돼야 한다. */
+export const MIN_GLOBE_ALTITUDE = 0.04;
 
 /** 극저고도 — 이 아래에서는 지오메트리·bump를 추가로 줄임 */
 export const EXTREME_ZOOM_ALTITUDE = 0.18;

@@ -59,7 +59,7 @@ export const CITY_GLOW_LAYER_ID = "night-city-glow";
 /** 시가지 불빛의 따뜻한 색 — 야경 위성 사진의 나트륨등 색에 맞춘다 */
 export const CITY_GLOW_COLOR = "#ffc66e";
 /** 한밤의 시가지 바탕 면 불투명도 상한. 길·건물 불빛이 주인공이라 옅게 깐다 */
-export const CITY_GLOW_MAX_OPACITY = 0.2;
+export const CITY_GLOW_MAX_OPACITY = 0.08;
 
 /**
  * 확대 야경 — 위성 사진은 줌 8에서 끝나므로 그 위는 바탕지도 벡터로 그린다.
@@ -76,6 +76,9 @@ export interface CityGlowSpec {
   /** 불투명도가 0에서 max까지 차오르는 줌 구간 */
   fadeFrom: number;
   fadeTo: number;
+  /** 있으면 이 줌 구간에서 max에서 0으로 다시 꺼진다(면 칠처럼 확대하면 빠져야 하는 층) */
+  fadeOutFrom?: number;
+  fadeOutTo?: number;
   max: number;
   /** 색(문자열이나 `match` 식). 없으면 `CITY_GLOW_COLOR` */
   color?: string | unknown[];
@@ -118,7 +121,9 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["residential", "commercial", "retail", "industrial"]]],
     minzoom: 6.5,
     fadeFrom: 6.5,
-    fadeTo: 9,
+    fadeTo: 8.5,
+    fadeOutFrom: 10.5,
+    fadeOutTo: 12.5,
     max: CITY_GLOW_MAX_OPACITY,
     color: ["match", ["get", "class"], "residential", "#ffb15c", ["commercial", "retail"], "#d9ebff", "industrial", "#e4ffbf", "#ffc66e"],
   },
@@ -196,7 +201,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
       placement: "line",
       // 줌 14 아래는 한 칸이 너무 넓어 미터 간격을 지킬 수 없으니 px 간격을 조금씩 줄여 확대할수록 촘촘해지게 한다.
       spacing: ["interpolate", ["linear"], ["zoom"], 11, 5, 12, 4.2, 13, 3.6, 14, 3, 15, 6, 16, 12, 17, 24],
-      size: ["interpolate", ["linear"], ["zoom"], 11, 0.12, 13, 0.16, 14.5, 0.22, 17, 0.4, 19, 0.7],
+      size: ["interpolate", ["linear"], ["zoom"], 11, 0.2, 12, 0.3, 13.8, 0.42, 15, 0.5, 17, 0.62, 19, 0.8],
       image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "primary", "night-lamp-amber", "secondary", "night-lamp-amber", "tertiary", "night-lamp-warm", "minor", "night-lamp-warm", "night-lamp-cool"],
     },
   },
@@ -213,7 +218,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     symbol: {
       placement: "line",
       spacing: ["interpolate", ["linear"], ["zoom"], 12.5, 6.5, 13, 5.6, 14, 4.3, 15, 8.6, 16, 17.2, 17, 34.4],
-      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.12, 15, 0.2, 17, 0.36, 19, 0.62],
+      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.2, 13.8, 0.34, 15, 0.4, 17, 0.5, 19, 0.7],
       image: ["match", ["get", "class"], ["secondary", "tertiary"], "night-lamp-warm", "minor", "night-lamp-cool", "night-lamp-green"],
     },
   },
@@ -230,7 +235,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     symbol: {
       placement: "line",
       spacing: ["interpolate", ["linear"], ["zoom"], 10.5, 7, 12, 6, 14, 5, 15, 10, 16, 20, 17, 40],
-      size: ["interpolate", ["linear"], ["zoom"], 10.5, 0.14, 13.5, 0.25, 17, 0.5, 19, 0.85],
+      size: ["interpolate", ["linear"], ["zoom"], 10.5, 0.24, 13.5, 0.4, 17, 0.7, 19, 0.95],
       image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "night-lamp-amber"],
     },
   },
@@ -240,13 +245,13 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     type: "symbol",
     sourceLayer: "building",
     filter: null,
-    minzoom: 13.5,
-    fadeFrom: 13.5,
-    fadeTo: 15,
-    max: 0.75,
+    minzoom: 12.5,
+    fadeFrom: 12.5,
+    fadeTo: 13.8,
+    max: 0.85,
     symbol: {
       placement: "point",
-      size: ["interpolate", ["linear"], ["zoom"], 13.5, 0.12, 15, 0.18, 17, 0.34, 19, 0.6],
+      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.16, 13.8, 0.26, 15, 0.34, 17, 0.5, 19, 0.7],
       image: ["match", ["%", ["round", ["+", ["coalesce", ["id"], 0], ["*", ["coalesce", ["get", "render_height"], 0], 13]]], 8], [0, 1], "night-lamp-sodium", [2, 3], "night-lamp-amber", [4, 5], "night-lamp-warm", 6, "night-lamp-cool", "night-lamp-green"],
     },
   },
@@ -313,6 +318,9 @@ export function nightLampSprite(
 export function cityGlowOpacity(spec: CityGlowSpec, nightWeight: number): unknown {
   const w = Math.max(0, Math.min(1, nightWeight));
   const peak = Number((spec.max * w).toFixed(3));
+  if (spec.fadeOutFrom != null && spec.fadeOutTo != null) {
+    return ["interpolate", ["linear"], ["zoom"], spec.fadeFrom, 0, spec.fadeTo, peak, spec.fadeOutFrom, peak, spec.fadeOutTo, 0];
+  }
   return ["interpolate", ["linear"], ["zoom"], spec.fadeFrom, 0, spec.fadeTo, peak];
 }
 
