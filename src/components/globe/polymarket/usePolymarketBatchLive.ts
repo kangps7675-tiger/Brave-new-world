@@ -15,6 +15,7 @@ import {
 } from "@/lib/polymarket/liveBatch";
 import type { PolymarketListPayload } from "@/lib/polymarket/types";
 import { recordLivePacket } from "@/lib/liveTelemetry";
+import { recordWsFailed, recordWsOpened, wsAllowed } from "@/lib/polymarket/wsBreaker";
 
 /**
  * Polymarket market 채널 일괄 구독.
@@ -209,6 +210,11 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
 
     const connect = () => {
       if (disposed) return;
+      // 이 네트워크에서 소켓이 계속 안 열렸다면 한동안 시도하지 않고 폴링으로만 받는다
+      if (!wsAllowed()) {
+        startPolling();
+        return;
+      }
       status = attempt === 0 ? "connecting" : status;
       dirty = true;
       try {
@@ -218,8 +224,11 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
         return;
       }
       const socket = ws;
+      let everOpened = false;
       socket.onopen = () => {
         if (disposed || ws !== socket) return;
+        everOpened = true;
+        recordWsOpened();
         attempt = 0;
         status = "live";
         dirty = true;
@@ -235,6 +244,7 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
       socket.onclose = () => {
         if (disposed || ws !== socket) return;
         ws = null;
+        if (!everOpened) recordWsFailed();
         if (asOf != null && Date.now() / 1000 - asOf < 60) {
           // 방금까지 잘 받고 있었다 — 곧바로 다시 붙는다
           attempt = 0;
