@@ -36,6 +36,8 @@ export type PolymarketMarket = {
   probability: number;
   /** 24시간 변동(0~1 비율). 거래가 없어 값이 없으면 null */
   change24h: number | null;
+  /** 1주 변동(0~1 비율). 못 받았으면 없다 */
+  change1w?: number | null;
   volume24h: number | null;
   liquidity: number | null;
   /** 마켓 마감(ISO 8601) */

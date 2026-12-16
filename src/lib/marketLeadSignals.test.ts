@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLeadCandidate, pickLeadSignals } from "@/lib/marketLeadSignals";
+import { isLeadCandidate, leadReasons, pickLeadSignals } from "@/lib/marketLeadSignals";
 import type { MoverNews } from "@/lib/marketMovers";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
@@ -86,5 +86,29 @@ describe("pickLeadSignals", () => {
   });
   it("속보가 없으면 빈 배열", () => {
     expect(pickLeadSignals([iran], [], [], NOW)).toEqual([]);
+  });
+});
+
+describe("leadReasons", () => {
+  it("1주에 8%p 넘게 움직였으면 이미 반영됐을 수 있다고 적는다", () => {
+    const r = leadReasons(market({ id: "a", question: "q", change1w: 0.12 }), 3, "subject");
+    expect(r[0]).toEqual({ kind: "week-move", pp: 12 });
+  });
+  it("지역만 겹치면 그 사실을 적는다", () => {
+    expect(leadReasons(market({ id: "a", question: "q" }), 3, "region").some((r) => r.kind === "region-only")).toBe(true);
+  });
+  it("핵심어가 둘 이하면 관련이 약하다고 적는다", () => {
+    expect(leadReasons(market({ id: "a", question: "q" }), 2, "subject")).toContainEqual({ kind: "few-keywords", count: 2 });
+  });
+  it("마감이 90일 넘게 남으면 적고, 최대 두 줄이다", () => {
+    const r = leadReasons(market({ id: "a", question: "q", change1w: 0.2, daysToClose: 200 }), 1, "region");
+    expect(r).toHaveLength(2);
+  });
+  it("읽을 사실이 없으면 없다고 적는다", () => {
+    expect(leadReasons(market({ id: "a", question: "q", daysToClose: 10 }), 5, "subject")).toEqual([{ kind: "none" }]);
+  });
+  it("pickLeadSignals 결과에 이유가 붙는다", () => {
+    const out = pickLeadSignals([iran], [hit], [], NOW);
+    expect(out[0]?.reasons.length).toBeGreaterThan(0);
   });
 });
