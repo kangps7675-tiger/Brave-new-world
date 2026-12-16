@@ -3,15 +3,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { BreakingAssetChip } from "@/components/globe/FlashAlertOverlay";
 import { LineIcon } from "@/components/ui/LineIcon";
+import { useLeadPrices } from "@/hooks/useLeadPrices";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { pickLeadSignals, type LeadReason, type LeadSignal } from "@/lib/marketLeadSignals";
+import { hasTiming, leadTimingOf, TIMING_LOOKBACK_HOURS } from "@/lib/marketLeadTiming";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { formatSpreadPoints } from "@/lib/kalshi/match";
 import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
 import { pickMarketMovers, pickSpreadBadges, type MarketMover, type MoverNews } from "@/lib/marketMovers";
-import type { PolymarketMarket } from "@/lib/polymarket/types";
+import type { PolymarketHistoryPoint, PolymarketMarket } from "@/lib/polymarket/types";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import { zc } from "@/lib/uiStack";
@@ -106,6 +108,13 @@ export function MarketMoversCard({
     [markets, news, tickers, now, movers],
   );
 
+  // 잠잠한 줄만 분 단위 가격 이력을 받아 속보 앞뒤를 따로 잰다. 못 받으면 그 줄만 «자료 없음»이다.
+  const leadTargets = useMemo(
+    () => leads.map((l) => ({ marketId: l.market.id, tokenId: l.market.tokenId })),
+    [leads],
+  );
+  const leadPrices = useLeadPrices(leadTargets);
+
   // 칼시는 따로 받는다. 늦거나 실패하면 괴리 줄만 빠지고 나머지는 그대로 뜬다.
   const kalshi = useKalshiFeed({ active: true });
   const spreads = useMemo(() => pickSpreadBadges(kalshi.matches, now), [kalshi.matches, now]);
@@ -151,7 +160,16 @@ export function MarketMoversCard({
           {leads.length > 0 ? (
             <ul className="divide-y divide-cv-info/25 border-b border-cv-line/30 bg-cv-info/10" data-market-leads>
               {leads.map((lead) => (
-                <LeadRow key={lead.market.id} lead={lead} en={en} lang={lang} tr={tr} now={now} onOpenMarket={onOpenMarket} />
+                <LeadRow
+                  key={lead.market.id}
+                  lead={lead}
+                  prices={leadPrices[lead.market.id]}
+                  en={en}
+                  lang={lang}
+                  tr={tr}
+                  now={now}
+                  onOpenMarket={onOpenMarket}
+                />
               ))}
             </ul>
           ) : null}
@@ -177,8 +195,8 @@ export function MarketMoversCard({
           </ul>
           <p className="border-t border-cv-line/30 px-2.5 py-1.5 text-micro leading-snug text-cv-text3">
             {en
-              ? "A linked headline is not proof it moved the price. The reason lines are facts read from the data, not a verdict on cause. Sources: Polymarket, Kalshi."
-              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 잠잠한 이유 줄은 자료에서 읽은 사실이며 원인을 단정하지 않습니다. 출처는 Polymarket과 Kalshi입니다."}
+              ? "A linked headline is not proof it moved the price. The reason and timing lines are facts read from the data, not a verdict on cause. Headline time is when we received it, which can be later than the report. Sources: Polymarket, Kalshi."
+              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 잠잠한 이유·시점 줄은 자료에서 읽은 사실이며 원인을 단정하지 않습니다. 속보 시각은 우리가 받은 시각이라 실제 보도보다 늦을 수 있습니다. 출처는 Polymarket과 Kalshi입니다."}
           </p>
         </div>
       )}
@@ -294,9 +312,50 @@ function reasonText(reason: LeadReason, en: boolean): string {
   }
 }
 
+function ppLabel(pp: number): string {
+  if (pp === 0) return "0%p";
+  return deltaLabel(pp);
+}
+
+/** 속보 앞뒤 가격 변동 한 줄 묶음. 값을 못 읽은 구간은 그렇다고 적는다. */
+function timingLines(
+  prices: PolymarketHistoryPoint[] | null | undefined,
+  newsAt: number,
+  now: number,
+  en: boolean,
+): string[] | null {
+  if (prices === undefined) return null; // 받는 중에는 줄을 세우지 않는다
+  if (prices === null) {
+    return [en ? "Minute-level prices were not available." : "분 단위 가격 자료를 받지 못했습니다."];
+  }
+  const timing = leadTimingOf(prices, newsAt, now);
+  if (!hasTiming(timing)) {
+    return [en ? "Too few price points around the headline to read." : "속보 앞뒤로 읽을 가격 점이 모자랍니다."];
+  }
+  const lines: string[] = [];
+  if (timing.beforePp !== null) {
+    lines.push(
+      en
+        ? `${TIMING_LOOKBACK_HOURS}h before the headline: ${ppLabel(timing.beforePp)}${timing.movedBefore ? ", it had already moved" : ""}.`
+        : `속보 ${TIMING_LOOKBACK_HOURS}시간 전부터 속보 시각까지 ${ppLabel(timing.beforePp)}${timing.movedBefore ? ", 속보 전에 이미 움직였습니다" : ""}.`,
+    );
+  } else {
+    lines.push(en ? "Before the headline: no price data." : "속보 이전 구간은 가격 자료가 없습니다.");
+  }
+  if (timing.afterPp !== null && timing.afterMinutes !== null) {
+    lines.push(
+      en
+        ? `After the headline, ${timing.afterMinutes} min: ${ppLabel(timing.afterPp)}.`
+        : `속보 뒤 ${timing.afterMinutes}분 동안 ${ppLabel(timing.afterPp)}.`,
+    );
+  }
+  return lines;
+}
+
 /** 속보는 먼저 떴고 그 질문의 마켓은 24시간 동안 거의 안 움직인 사안 한 줄 */
 function LeadRow({
   lead,
+  prices,
   en,
   lang,
   tr,
@@ -304,6 +363,7 @@ function LeadRow({
   onOpenMarket,
 }: {
   lead: LeadSignal;
+  prices: PolymarketHistoryPoint[] | null | undefined;
   en: boolean;
   lang: LabelLanguage;
   tr: (s: string) => string;
@@ -311,6 +371,7 @@ function LeadRow({
   onOpenMarket: (marketId: string) => void;
 }) {
   const { market, news, deltaPp, chips, reasons } = lead;
+  const timing = timingLines(prices, news.at, now, en);
   const age = news.ageMinutes < 60 ? (en ? `${news.ageMinutes}m ago` : `${news.ageMinutes}분 전`) : ageLabel(news.ageMinutes / 60, en);
   return (
     <li className="px-2.5 py-2" data-market-lead={market.id}>
@@ -334,6 +395,13 @@ function LeadRow({
           <span className="text-cv-text3">{en ? "24h" : "24시간"}</span>
         </span>
       </button>
+      {timing ? (
+        <ul className="mt-1 space-y-0.5 font-mono text-micro leading-snug text-cv-text2" data-lead-timing>
+          {timing.map((line) => (
+            <li key={line}>· {line}</li>
+          ))}
+        </ul>
+      ) : null}
       <ul className="mt-1 space-y-0.5 text-micro leading-snug text-cv-text3" data-lead-reasons>
         {reasons.map((reason) => (
           <li key={reason.kind}>· {reasonText(reason, en)}</li>
