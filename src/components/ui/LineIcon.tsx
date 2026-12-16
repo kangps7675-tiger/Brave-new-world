@@ -30,6 +30,38 @@ const PATHS = {
     </>
   ),
   record: <circle cx="12" cy="12" r="6" />,
+  bolt: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
+  spark: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M16 16l4 4" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s6-5.5 6-10a6 6 0 0 0-12 0c0 4.5 6 10 6 10z" />
+      <circle cx="12" cy="11" r="2" />
+    </>
+  ),
+  bell: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5C9.5 18 8.5 15 8.5 12s1-6 3.5-8.5z" />
+    </>
+  ),
+  volume: <path d="M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />,
+  mute: <path d="M4 10v4h4l5 4V6l-5 4zM16 9.5l5 5M21 9.5l-5 5" />,
+  shield: <path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" />,
+  bookmark: <path d="M6 3h12v18l-6-4-6 4z" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  conflict: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
+    </>
+  ),
   chat: <path d="M4 5h16v11H9l-5 4z" />,
   link: (
     <>

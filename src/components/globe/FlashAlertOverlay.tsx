@@ -24,6 +24,7 @@ import {
   subscribeFlashAlert,
   type FlashAlert,
 } from "@/lib/flashAlert";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /**
  * 화면 가장자리 번쩍 + 위쪽 가운데 속보 배너.
@@ -179,7 +180,7 @@ export function FlashAlertOverlay({
 }
 
 /**
- * 위쪽 가운데 «⚡ 속보» 배너 — 한 줄 제목, 발행처, 좌표.
+ * 위쪽 가운데 «속보» 배너 — 한 줄 제목, 발행처, 좌표.
  *
  * 누르면 그 자리로 날아간다(지구본을 보던 사람의 시선을 좌표까지 옮기는 일).
  * 좌표가 없으면 누를 것이 없으므로 본문을 버튼이 아니라 글자로 둔다.
@@ -247,7 +248,7 @@ export function BreakingFlashBanner({
       <span
         className="flex shrink-0 items-center gap-1 self-start bg-cv-danger px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-cv-bg"
       >
-        <span aria-hidden>⚡</span>
+        <LineIcon name="bolt" size={14} />
         {en ? "BREAKING" : "속보"}
       </span>
       {hasCoords ? (

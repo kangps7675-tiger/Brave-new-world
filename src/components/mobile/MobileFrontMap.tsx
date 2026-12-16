@@ -145,7 +145,7 @@ export default function MobileFrontMap({
               p.kind === "choke" ? "text-cyan-200" : "text-amber-200"
             }`}
           >
-            {p.kind === "choke" ? "⚓ " : "▪ "}
+            {p.kind === "choke" ? "길목 " : "▪ "}
             {p.name}
           </span>
         </Marker>

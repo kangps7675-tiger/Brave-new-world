@@ -24,7 +24,7 @@ import { zc } from "@/lib/uiStack";
 type KindTab = "all" | "highlight" | "scrap";
 
 /**
- * 내 색인함 — 왼쪽 독의 📑 단추로 연다.
+ * 내 색인함 — 왼쪽 독의 색인함 단추로 연다.
  *
  * 위에서 거르고(말·색·갈래·태그), 아래에서 모아 본다. 항목 하나를 누르면 원문으로 간다:
  * 좌표가 있으면 지구본 그 자리로, 출처 주소가 있으면 원문으로. 태그와 메모는 여기서 고친다.
@@ -108,7 +108,7 @@ export function MyIndexPanel({
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sky-200/15 px-3 py-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold" id="my-index-title">
-            📑 {en ? "My index" : "내 색인함"}
+            {en ? "My index" : "내 색인함"}
           </p>
           <p className="text-micro text-sky-100/50">
             {en ? `${entries.length} saved · this browser only` : `${entries.length}건 · 이 브라우저에만 저장`}
@@ -249,7 +249,7 @@ export function MyIndexPanel({
                       className="line-clamp-3 w-full text-left text-meta leading-snug text-sky-50/90 hover:underline"
                       title={entry.quote}
                     >
-                      {entry.kind === "scrap" ? `📄 ${entry.docTitle || shortQuote(entry.quote, 60)}` : `“${shortQuote(entry.quote, 120)}”`}
+                      {entry.kind === "scrap" ? `${entry.docTitle || shortQuote(entry.quote, 60)}` : `“${shortQuote(entry.quote, 120)}”`}
                     </button>
                     {entry.note.trim() && editing !== entry.id ? (
                       <p className="mt-1 whitespace-pre-line text-micro leading-snug text-sky-100/70">{entry.note}</p>

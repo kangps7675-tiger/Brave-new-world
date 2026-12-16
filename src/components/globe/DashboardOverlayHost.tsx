@@ -186,6 +186,7 @@ import type { NavareaBriefingContent } from "@/lib/navareaSecurity";
 import type { BottomIntelStackHandle } from "@/components/BottomIntelStack";
 import type { NeptunStreamStatus } from "@/hooks/useNeptunStream";
 import { t } from "@/lib/uiStrings";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type FlyToFn = (
   lat: number,
@@ -993,7 +994,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               aria-pressed={showMobileAlertFeed}
               className="map-chrome-control tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cv-line/60 bg-cv-layer/70 text-[15px] text-cv-text shadow-sm transition hover:border-cv-lineStrong"
             >
-              🔔
+              <LineIcon name="bell" size={18} />
             </button>
             <TrustBadgeChip
               lang={labelLanguage}

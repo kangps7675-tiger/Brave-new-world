@@ -5,6 +5,7 @@ import { trackEvent } from "@/lib/trackClient";
 import { bumpVisitCountOncePerSession, getVisitCount } from "@/lib/visitPrefs";
 import { zc } from "@/lib/uiStack";
 import { isNativeApp } from "@/lib/native/nativeApp";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /**
  * 홈 화면 추가 유도 (모바일 컴팩트 UI 전용).
@@ -134,8 +135,8 @@ export function PwaInstallPrompt() {
       aria-label="홈 화면에 추가"
     >
       <div className="mx-auto flex w-[min(96vw,440px)] items-start gap-3 rounded-2xl border border-sky-300/25 bg-[#0a1428]/97 p-3.5 shadow-2xl backdrop-blur-xl">
-        <span aria-hidden className="mt-0.5 shrink-0 text-[20px]">
-          🛰️
+        <span aria-hidden className="mt-0.5 shrink-0 text-sky-100">
+          <LineIcon name="globe" size={20} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-body font-semibold text-sky-50">홈 화면에 추가</p>

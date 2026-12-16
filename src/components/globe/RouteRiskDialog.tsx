@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { RouteCheckBlock } from "@/components/globe/RouteCheckBlock";
 import { zc } from "@/lib/uiStack";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type Props = {
   lang: LabelLanguage;
@@ -57,7 +58,7 @@ export function RouteRiskDialog({ lang, onClose, onShowRoute }: Props) {
       >
         <header className="flex items-center justify-between gap-2 border-b border-sky-300/20 px-3 py-2">
           <div className="min-w-0">
-            <p className="text-caption font-semibold text-sky-100">⚓ {en ? "Route risk" : "항로 위험도"}</p>
+            <p className="text-caption font-semibold text-sky-100"><span className="inline-flex items-center gap-1"><LineIcon name="anchor" size={14} />{en ? "Route risk" : "항로 위험도"}</span></p>
             <p className="text-micro text-sky-100/55">
               {en
                 ? "Pick any two ports in the world. Distance, chokepoints and recent incidents."

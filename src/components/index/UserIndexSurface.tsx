@@ -22,6 +22,7 @@ import {
   paintHighlights,
 } from "@/lib/userIndexPaint";
 import { zc } from "@/lib/uiStack";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /** 본문 읽기 화면이 자기 자신을 색인함에 알려 주는 값 */
 export type IndexDocRef = {
@@ -363,7 +364,7 @@ export function UserIndexScrapButton({
           : { borderColor: "rgba(107,74,34,0.45)", background: "transparent", color: "#5B4F3D" }
       }
     >
-      <span aria-hidden>📑</span>
+      <LineIcon name="bookmark" />
       {already ? (en ? "Kept" : "담김") : en ? "Keep" : "담기"}
       {savedAt ? <span className="sr-only">{savedAt}</span> : null}
     </button>

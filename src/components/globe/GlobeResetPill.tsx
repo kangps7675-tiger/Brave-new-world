@@ -1,6 +1,7 @@
 "use client";
 
 import { z } from "@/lib/uiStack";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type Props = {
   en: boolean;
@@ -28,7 +29,7 @@ export function GlobeResetPill({ en, onReset }: Props) {
         onClick={onReset}
         className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a0e14]/85 px-2.5 py-1.5 text-meta font-semibold leading-none text-sky-50 shadow-lg backdrop-blur-md transition hover:border-sky-200/50 hover:bg-[#101823]/90"
       >
-        <span aria-hidden>🌍</span>
+        <LineIcon name="globe" />
         {en ? "Whole globe" : "전체 지구본 보기"}
       </button>
     </div>

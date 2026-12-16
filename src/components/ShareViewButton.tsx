@@ -6,6 +6,7 @@ import { useLocale } from "@/contexts/LocaleContext";
 import { brandName } from "@/lib/brand";
 import { captureMapAsImage, shareOrDownloadImageBlob } from "@/lib/captureShareImage";
 import { trackEvent } from "@/lib/trackClient";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type ShareViewButtonProps = {
   /**
@@ -65,7 +66,7 @@ export function ShareViewButton({
         disabled={busy}
         className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-sky-200/15 bg-[#1e3a5f]/55 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-200/30 hover:bg-[#254875]/65 disabled:opacity-60 ${className}`}
       >
-        <span aria-hidden>{busy ? "⏳" : "📤"}</span>
+        <LineIcon name={busy ? "clock" : "share"} />
         <span>{t("shareView")}</span>
       </button>
     </HoverHint>
