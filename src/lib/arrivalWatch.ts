@@ -197,12 +197,12 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
 
   if (arrivals.length > 0) {
     show({ kind: "news", at: now, items: arrivals });
-    playArrivalBreaking(now);
     // 화면 가장자리 번쩍 + 위쪽 배너 — 도착한 첫 건이 제목·발행처·좌표를 들고 간다.
     // 여러 건이 같이 왔으면 그중 «예측 마켓이 반응한» 건이 먼저다(규칙은 pickBannerArrival).
     const banner = pickBannerArrival(arrivals, snapshot.marketFor);
     if (banner) {
-      pushFlashAlert(
+      // 소리는 배너(또는 가장자리 번쩍임)가 실제로 선 건에만 낸다. 랜딩 막이 덮고 있어 배너가 안 서면 조용히 둔다.
+      const pushed = pushFlashAlert(
         {
           kind: "breaking",
           title: banner.item.title,
@@ -215,6 +215,10 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
         },
         now,
       );
+      if (pushed) playArrivalBreaking(now);
+    } else {
+      // 금융 시황만 다룬 기사는 배너가 없다. 한 줄 알림만 뜨므로 소리도 데이터 알림 수준으로 낮춘다.
+      playArrivalTick(now);
     }
     return;
   }

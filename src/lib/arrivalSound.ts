@@ -93,6 +93,7 @@ export function armArrivalAudioWake(): () => void {
 
 let context: AudioContext | null = null;
 let lastPlayedAt: number | null = null;
+let lastBreakingAt: number | null = null;
 
 function audioContextCtor(): typeof AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -114,6 +115,7 @@ export function takeArrivalSoundSlot(nowMs: number): boolean {
 /** 테스트·세션 초기화용 */
 export function resetArrivalSound(): void {
   lastPlayedAt = null;
+  lastBreakingAt = null;
   context = null;
 }
 
@@ -203,10 +205,21 @@ export function playArrivalTick(nowMs: number = Date.now()): boolean {
  * 속보 도착음 — 데이터 알림의 쿨다운을 이긴다.
  * 같은 8초 쿨다운 자체는 다시 채워, 이 소리 직후의 데이터 알림이 겹치지 않게 한다.
  */
+/** 도착 속보음 직후에 같은 속보로 열리는 창이 타전음을 한 번 더 내지 않게 하는 간격 */
+export const BREAKING_DISPATCH_QUIET_MS = 6_000;
+
+/** 속보 도착음이 방금(BREAKING_DISPATCH_QUIET_MS 안) 울렸으면 true */
+export function arrivalBreakingRecentlyPlayed(nowMs: number = Date.now()): boolean {
+  return lastBreakingAt != null && nowMs - lastBreakingAt < BREAKING_DISPATCH_QUIET_MS;
+}
+
 export function playArrivalBreaking(nowMs: number = Date.now()): boolean {
   if (!canSound()) return false;
   const ctx = liveContext();
   if (!ctx) return false;
-  if (Number.isFinite(nowMs)) lastPlayedAt = nowMs;
+  if (Number.isFinite(nowMs)) {
+    lastPlayedAt = nowMs;
+    lastBreakingAt = nowMs;
+  }
   return strikeNotes(ctx, arrivalBreakingNotes(), BREAKING_GAIN);
 }

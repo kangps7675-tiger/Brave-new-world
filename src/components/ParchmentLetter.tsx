@@ -1,5 +1,6 @@
 "use client";
 
+import { arrivalBreakingRecentlyPlayed } from "@/lib/arrivalSound";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import {
   useCallback,
@@ -210,7 +211,8 @@ export function ParchmentLetter({
   useEffect(() => {
     if (!playUnfoldSound && !playBreakingDispatch) return;
     if (playUnfoldSound) emitParchmentUnfoldSound();
-    if (playBreakingDispatch) {
+    // 속보 도착음이 방금 울렸으면 같은 속보의 타전음은 건너뛴다(소리가 두 번 겹치지 않게)
+    if (playBreakingDispatch && !arrivalBreakingRecentlyPlayed()) {
       emitBreakingDispatchSound({ bed: breakingDispatchBed });
     }
   }, [playUnfoldSound, playBreakingDispatch, breakingDispatchBed]);
