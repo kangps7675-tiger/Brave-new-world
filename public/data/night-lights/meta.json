@@ -2,19 +2,19 @@
   "source": "Natural Earth 10m (퍼블릭 도메인): urban areas, roads, populated places",
   "sourceUrl": "https://www.naturalearthdata.com/",
   "counts": {
-    "urban": 11799,
-    "roads": 8255,
-    "roads-minor": 15162,
-    "places": 4694
+    "urban": 11855,
+    "roads": 9925,
+    "roads-minor": 20556,
+    "places": 6391
   },
   "bytes": {
-    "urban": 3487440,
-    "roads": 1399396,
-    "roads-minor": 2968474,
-    "places": 479746
+    "urban": 3968266,
+    "roads": 1849670,
+    "roads-minor": 4551023,
+    "places": 651871
   },
-  "urbanMinSqkm": 3.0,
-  "placeMinPop": 30000,
+  "urbanMinSqkm": 0.8,
+  "placeMinPop": 4000,
   "lightAdjustments": {
     "accessSource": "World Bank SDG 7.1.1 (EG.ELC.ACCS.ZS) 2024, CC BY 4.0",
     "accessExponent": 1.5,
