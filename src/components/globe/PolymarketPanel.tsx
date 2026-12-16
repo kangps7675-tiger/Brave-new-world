@@ -9,14 +9,21 @@ import { PolymarketTrackRecord } from "@/components/globe/polymarket/PolymarketT
 import { SpikeRuleControl } from "@/components/globe/polymarket/SpikeRuleControl";
 import type { SpikeRule } from "@/lib/polymarket/spikePrefs";
 import { PolymarketWhaleTape } from "@/components/globe/polymarket/PolymarketWhaleTape";
+import { KalshiListRow } from "@/components/globe/kalshi/KalshiListRow";
+import { SpreadListRow } from "@/components/globe/kalshi/SpreadListRow";
+import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
+import type { KalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
+import type { FuturesQuotes } from "@/components/globe/markets/useFuturesQuotes";
+import type { FuturesQuote } from "@/lib/markets/futuresLink";
 import { PaperLabel } from "@/components/globe/polymarket/PolymarketReportBlocks";
-import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_ALERT, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { emitPinTickSound } from "@/components/SoundEffectsBridge";
 import type { PolymarketFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import { pickHeadlineMarket } from "@/lib/polymarket/markets";
+import { formatSpreadPoints } from "@/lib/kalshi/match";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
@@ -40,6 +47,16 @@ import type {
  */
 
 const FOCUS_DISMISS_KEY = "cv-polymarket-focus-dismissed-v1";
+
+/** 선물 시세를 아직 못 받았을 때 쓰는 빈 묶음 — 화면은 선물 줄을 그리지 않는다 */
+const NO_QUOTES: ReadonlyMap<string, FuturesQuote> = new Map();
+
+/** 목록 위쪽의 원천 칸 — Polymarket / Kalshi / 두 시장 괴리 */
+const SOURCE_LABEL = {
+  polymarket: { ko: "폴리마켓", en: "Polymarket" },
+  kalshi: { ko: "칼시", en: "Kalshi" },
+  spread: { ko: "괴리", en: "Spread" },
+} as const;
 
 function focusWasDismissed(): boolean {
   try {
@@ -79,6 +96,8 @@ export function PolymarketPanel({
   onToggleSpikeSound,
   spikeRule,
   onChangeSpikeRule,
+  kalshi = null,
+  futures = null,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
@@ -100,12 +119,20 @@ export function PolymarketPanel({
   onToggleSpikeSound?: () => void;
   spikeRule?: SpikeRule;
   onChangeSpikeRule?: (next: SpikeRule) => void;
+  /** Kalshi 목록과 Polymarket 짝 — 없으면 Polymarket만 보인다 */
+  kalshi?: KalshiFeed | null;
+  /** WTI·브렌트·VIX·금·달러지수 시세 — 없으면 선물 줄을 그리지 않는다 */
+  futures?: FuturesQuotes | null;
 }) {
   const en = lang === "en";
 
   const [topic, setTopic] = useState<PolymarketTopic | "all">("all");
   /** 목록 / 전체 고래 테이프 / 지난 판정 적중 기록 */
   const [view, setView] = useState<"markets" | "tape" | "record">("markets");
+  /** 어느 시장 목록을 볼지 — 두 시장을 각자 보고, 짝이 맞은 것만 모아 보기도 한다 */
+  const [source, setSource] = useState<"polymarket" | "kalshi" | "spread">("polymarket");
+  /** 근거를 펼친 Kalshi 마켓 ticker */
+  const [expandedKalshi, setExpandedKalshi] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusOpen, setFocusOpen] = useState(false);
   const [intervalId, setIntervalSel] = useState<PolymarketInterval>("1w");
@@ -125,6 +152,14 @@ export function PolymarketPanel({
     () => (topic === "all" ? markets : markets.filter((m) => m.topic === topic)),
     [markets, topic],
   );
+
+  const kalshiMarkets = kalshi?.markets ?? [];
+  const filteredKalshi = useMemo(
+    () => (topic === "all" ? kalshiMarkets : kalshiMarkets.filter((m) => m.topic === topic)),
+    [kalshiMarkets, topic],
+  );
+  const spreadMatches = kalshi?.matches ?? [];
+  const quotes = futures?.quotes ?? NO_QUOTES;
 
   // selected는 실시간 값이 바뀔 때마다 새 객체가 된다. 자료를 다시 받는 효과가
   // 250ms마다 돌지 않게, 효과는 마켓 id로만 다시 걸고 객체는 ref에서 꺼내 쓴다.
@@ -318,6 +353,8 @@ export function PolymarketPanel({
 
   const shownProbability = live.price ?? selected?.probability ?? null;
   const liveStatus = feed.live.status;
+  /** 지금 고른 Polymarket 마켓과 짝이 맞은 Kalshi 마켓 */
+  const selectedMatch = selected ? (kalshi?.matchForPolymarket(selected.id) ?? null) : null;
 
   return (
     <section
@@ -396,6 +433,29 @@ export function PolymarketPanel({
           );
         })}
         <span className="mx-0.5 h-3 w-[1px]" style={{ background: PM_RULE }} aria-hidden />
+        {view === "markets" ? (
+          <>
+            {(["polymarket", "kalshi", "spread"] as const).map((id) => {
+              const on = source === id;
+              const count = id === "spread" ? spreadMatches.length : null;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSource(id)}
+                  aria-pressed={on}
+                  className="border px-1.5 py-0.5 font-mono text-micro"
+                  style={on ? { borderColor: PM_INK, color: PM_INK } : { borderColor: PM_RULE, color: PM_MUTED }}
+                  data-pm-source={id}
+                >
+                  {en ? SOURCE_LABEL[id].en : SOURCE_LABEL[id].ko}
+                  {count != null && count > 0 ? ` ${count}` : ""}
+                </button>
+              );
+            })}
+            <span className="mx-0.5 h-3 w-[1px]" style={{ background: PM_RULE }} aria-hidden />
+          </>
+        ) : null}
         {view === "markets"
           ? (["all", "maritime", "conflict", "leadership"] as const).map((id) => {
               const on = topic === id;
@@ -415,14 +475,80 @@ export function PolymarketPanel({
             })
           : null}
         <span className="ml-auto font-mono text-micro" style={{ color: PM_FAINT }}>
-          {view === "markets" && payload ? `${filtered.length}/${markets.length}` : ""}
+          {view !== "markets"
+            ? ""
+            : source === "kalshi"
+              ? `${filteredKalshi.length}/${kalshiMarkets.length}`
+              : source === "spread"
+                ? `${spreadMatches.length}`
+                : payload
+                  ? `${filtered.length}/${markets.length}`
+                  : ""}
         </span>
       </div>
 
       {view === "tape" ? <PolymarketWhaleTape lang={lang} markets={markets} onOpenMarket={openMarket} /> : null}
       {view === "record" ? <PolymarketTrackRecord lang={lang} /> : null}
 
-      {view !== "markets" ? null : loading ? (
+      {view !== "markets" ? null : source === "kalshi" ? (
+        filteredKalshi.length === 0 ? (
+          <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
+            {kalshi?.loading
+              ? en
+                ? "Loading Kalshi markets…"
+                : "Kalshi 마켓을 불러오는 중…"
+              : kalshi?.error
+                ? en
+                  ? "Kalshi markets could not be loaded."
+                  : "Kalshi 마켓을 받지 못했습니다."
+                : en
+                  ? "No live geopolitics market in this group."
+                  : "이 갈래에서 지금 움직이는 Kalshi 마켓이 없습니다."}
+          </p>
+        ) : (
+          <ul className="max-h-[22rem] overflow-y-auto">
+            {filteredKalshi.map((market) => (
+              <KalshiListRow
+                key={market.ticker}
+                market={market}
+                en={en}
+                selected={expandedKalshi === market.ticker}
+                match={spreadMatches.find((row) => row.kalshiTicker === market.ticker) ?? null}
+                quotes={quotes}
+                onToggle={() => setExpandedKalshi((prev) => (prev === market.ticker ? null : market.ticker))}
+              />
+            ))}
+          </ul>
+        )
+      ) : view !== "markets" ? null : source === "spread" ? (
+        spreadMatches.length === 0 ? (
+          <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
+            {kalshi?.loading
+              ? en
+                ? "Comparing both markets…"
+                : "두 시장을 맞춰 보는 중…"
+              : en
+                ? "No question is asked by both markets right now."
+                : "지금 두 시장이 같은 질문을 묻는 마켓이 없습니다."}
+          </p>
+        ) : (
+          <ul className="max-h-[22rem] overflow-y-auto" data-pm-spread-list>
+            {spreadMatches.map((match) => (
+              <SpreadListRow
+                key={match.kalshiTicker}
+                match={match}
+                en={en}
+                quotes={quotes}
+                onOpenKalshi={() => {
+                  setSource("polymarket");
+                  setSelectedId(match.polymarketId);
+                  setFocusOpen(true);
+                }}
+              />
+            ))}
+          </ul>
+        )
+      ) : loading ? (
         <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
           {en ? "Loading markets…" : "마켓을 불러오는 중…"}
         </p>
@@ -448,6 +574,8 @@ export function PolymarketPanel({
               spark={feed.sparkFor(market.tokenId)}
               onOpen={() => openMarket(market)}
               onPrefetch={() => prefetch(market)}
+              kalshiMatch={kalshi?.matchForPolymarket(market.id) ?? null}
+              futures={futures?.quotes ?? null}
             />
           ))}
         </ul>
@@ -496,6 +624,39 @@ export function PolymarketPanel({
               <p className="mt-1 line-clamp-3 text-micro leading-snug" style={{ color: PM_BODY }}>
                 {evidence.conclusion}
               </p>
+            ) : null}
+            {selectedMatch || (futures && futures.quotes.size > 0) ? (
+              <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-micro" data-pm-spread-strip>
+                {selectedMatch ? (
+                  <>
+                    <span style={{ color: PM_MUTED }}>
+                      {en ? "Polymarket" : "폴리마켓"} {formatProbabilityPercent(shownProbability)}
+                    </span>
+                    <span aria-hidden style={{ color: PM_RULE }}>
+                      ·
+                    </span>
+                    <a
+                      href={selectedMatch.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline decoration-dotted underline-offset-2"
+                      style={{ color: PM_MUTED }}
+                    >
+                      {en ? "Kalshi" : "칼시"} {formatProbabilityPercent(selectedMatch.kalshiProbability)}
+                    </a>
+                    <span className="font-semibold tabular-nums" style={{ color: selectedMatch.spreadPp > 0 ? PM_OK : selectedMatch.spreadPp < 0 ? PM_ALERT : PM_FAINT }}>
+                      {formatSpreadPoints(selectedMatch.spreadPp)}
+                    </span>
+                  </>
+                ) : null}
+                <FuturesStrip
+                  text={`${selected.question} ${selected.eventTitle} ${selected.tags} ${selectedMatch?.kalshiQuestion ?? ""}`}
+                  quotes={quotes}
+                  en={en}
+                  max={2}
+                  className="ml-auto"
+                />
+              </div>
             ) : null}
           </div>
         </div>
