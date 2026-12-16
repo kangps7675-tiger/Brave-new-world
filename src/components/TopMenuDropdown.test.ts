@@ -22,7 +22,6 @@ function renderMenu(flat: boolean) {
       onOpenData: noop,
       onOpenControlsGuide: noop,
       onOpenSources: noop,
-      onOpenRouteRisk: noop,
     }),
   );
 }
@@ -64,7 +63,7 @@ describe("UtilityChromeMenu flat — 드롭다운 안 항목", () => {
     expect(html).not.toContain("max-h-[min(70vh");
     expect(html).toContain("레이어");
     expect(html).toContain("화면 설정");
-    expect(html).toContain("데이터·출처");
+    expect(html).toContain("데이터 레이어");
     expect(html).toContain("조작키");
   });
 });

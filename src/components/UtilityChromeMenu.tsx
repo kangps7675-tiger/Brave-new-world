@@ -41,8 +41,6 @@ type UtilityChromeMenuProps = {
   onOpenSources?: () => void;
   onOpenPurposeJob?: () => void;
   onOpenParchment?: () => void;
-  /** 상단 「항로 위험도」 — 전 세계 항구로 항로 위험도 창을 연다 */
-  onOpenRouteRisk?: () => void;
   /** 좌 서랍 — 레이어 / 설정 / 데이터 */
   onOpenLayers?: () => void;
   onOpenSettings?: () => void;
@@ -70,7 +68,7 @@ const MENU_COPY = {
     triggerAria: "유틸리티 메뉴 열기",
     layers: "레이어",
     settings: "화면 설정",
-    data: "데이터·출처",
+    data: "데이터 레이어",
     tour: "투어",
     discord: "디스코드",
     sceneLink: "장면 링크",
@@ -83,7 +81,6 @@ const MENU_COPY = {
     purposeJob: "무엇을 볼까요?",
     sources: "데이터 출처",
     parchment: "출처 양피지 (8)",
-    routeRisk: "항로 위험도",
     recordClip: "짧은 녹화",
     recordClipBusy: "녹화 중…",
   },
@@ -92,7 +89,7 @@ const MENU_COPY = {
     triggerAria: "Open utility menu",
     layers: "Layers",
     settings: "Display",
-    data: "Sources",
+    data: "Data layers",
     tour: "Tour",
     discord: "Discord",
     sceneLink: "Scene link",
@@ -105,7 +102,6 @@ const MENU_COPY = {
     purposeJob: "What to see?",
     sources: "Data sources",
     parchment: "Source guide (8)",
-    routeRisk: "Route risk",
     recordClip: "Short clip",
     recordClipBusy: "Recording…",
   },
@@ -127,7 +123,6 @@ export function UtilityChromeMenu({
   onOpenSources,
   onOpenPurposeJob,
   onOpenParchment,
-  onOpenRouteRisk,
   onOpenLayers,
   onOpenSettings,
   onOpenData,
@@ -337,18 +332,6 @@ export function UtilityChromeMenu({
         <LineIcon name="play" />
         <span>{copy.tour}</span>
       </button>
-
-      {onOpenRouteRisk ? (
-        <button
-          type="button"
-          role="menuitem"
-          className={itemClass}
-          onClick={() => runAndClose(onOpenRouteRisk)}
-        >
-          <LineIcon name="anchor" />
-          <span>{copy.routeRisk}</span>
-        </button>
-      ) : null}
 
       {DISCORD_INVITE ? (
         <button
