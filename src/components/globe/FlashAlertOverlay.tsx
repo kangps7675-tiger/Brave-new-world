@@ -1,5 +1,6 @@
 "use client";
 
+import { useTr } from "@/hooks/useTr";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -199,6 +200,7 @@ export function BreakingFlashBanner({
   onDismiss: () => void;
 }) {
   const en = lang === "en";
+  const tr = useTr([alert.title], lang);
   // 내려갈 때 속보 수신함으로 날아간다. 수신함이 열려 있으면 단추가 없으니 열린 창으로 간다
   const paperRef = useRef<HTMLDivElement>(null);
   usePaperFlyOnUnmount(
@@ -214,7 +216,7 @@ export function BreakingFlashBanner({
   const body = (
     <>
       <span className="mt-0.5 block font-sans text-body font-bold leading-[1.3] text-cv-text">
-        <span className="line-clamp-2">{alert.title}</span>
+        <span className="line-clamp-2">{tr(alert.title)}</span>
       </span>
       {reasonLine ? (
         <span className="mt-1 flex items-start gap-1" data-breaking-flash-reason>
