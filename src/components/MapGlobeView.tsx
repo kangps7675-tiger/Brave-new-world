@@ -81,7 +81,8 @@ if (typeof window !== "undefined") {
   setWorkerUrl(`/maplibre-gl/${process.env.NEXT_PUBLIC_MAPLIBRE_VERSION}/maplibre-gl-worker.mjs`);
 }
 import type { FeatureCollection } from "geojson";
-import { globeViewToMapLibre, mapLibreZoomToAltitude } from "@/lib/mapLibreBasemap";
+import { globeViewToMapLibre, mapLibreZoomToAltitude, MAPLIBRE_LITE_MAX_ZOOM } from "@/lib/mapLibreBasemap";
+import { nightBuildingColor } from "@/lib/nightBuildings";
 import { entryOrbitCamera } from "@/lib/entryOverview";
 import { createMapGlobeMethods, type MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
@@ -201,7 +202,7 @@ import {
 import {
   applyNightSide,
   CITY_GLOW_COLOR,
-  CITY_GLOW_LITE_MAX_ZOOM,
+  CITY_GLOW_LITE_LAYER_MAXZOOM,
   CITY_GLOW_SPECS,
   cityGlowSpecsFor,
   NIGHT_LAMP_PALETTES,
@@ -612,6 +613,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [mapLoaded, setMapLoaded] = useState(false);
   // 서버 렌더와 맞추려고 처음엔 true로 두고, 마운트 뒤에 기기 사양으로 정한다
   const [extrasFit, setExtrasFit] = useState(true);
+  // 약한 기기·초경량 모드의 줌 상한(`mapGlobeRef`가 읽는다)
+  const liteCapRef = useRef(ultraLite);
+  liteCapRef.current = ultraLite || !extrasFit;
   useEffect(() => {
     setExtrasFit(deviceFitsExtras());
   }, []);
@@ -812,6 +816,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           );
         }
         placeNightLightsAboveBlocs(map);
+        if (map.getLayer(BASEMAP_LAYER_IDS.buildings)) {
+          map.setPaintProperty(
+            BASEMAP_LAYER_IDS.buildings,
+            "fill-extrusion-color",
+            nightBuildingColor(basemapModeRef.current, weight) as never,
+          );
+        }
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (!map.getLayer(spec.id)) continue;
           map.setPaintProperty(spec.id, nightLightsOpacityProp(spec) as never, nightLightsGlobalOpacity(spec, weight) as never);
@@ -939,7 +950,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, []);
 
   const methods = useMemo(
-    () => createMapGlobeMethods(mapRef, changeListenersRef, { pulseTargetAt }),
+    () =>
+      createMapGlobeMethods(mapRef, changeListenersRef, {
+        pulseTargetAt,
+        getMaxZoomCap: () => (liteCapRef.current ? MAPLIBRE_LITE_MAX_ZOOM : undefined),
+      }),
     [pulseTargetAt],
   );
 
@@ -3662,7 +3677,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                         type: spec.type,
                         "source-layer": spec.sourceLayer,
                         minzoom: spec.minzoom,
-                        ...(ultraLite || !extrasFit ? { maxzoom: CITY_GLOW_LITE_MAX_ZOOM } : {}),
+                        ...(ultraLite || !extrasFit ? { maxzoom: CITY_GLOW_LITE_LAYER_MAXZOOM } : {}),
                         ...(spec.filter ? { filter: spec.filter } : {}),
                         ...layerProps,
                       } as Record<string, unknown>)}
