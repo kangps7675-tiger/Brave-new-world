@@ -28,6 +28,7 @@ import { brandName } from "@/lib/brand";
 import { zc } from "@/lib/uiStack";
 import { ImmersionDigitalClock } from "@/components/ImmersionDigitalClock";
 import { ExitLinks } from "@/components/nav/ExitLinks";
+import { LineIcon } from "@/components/ui/LineIcon";
 import { openDeepReport } from "@/lib/deepReportOpen";
 
 export interface DashboardTopChromeProps {
@@ -397,7 +398,7 @@ export function DashboardTopChrome({
                         aria-haspopup="dialog"
                         aria-label={en ? "Get the morning briefing by email" : "매일 아침 브리핑 메일 받기"}
                       >
-                        <span aria-hidden>✉</span>
+                        <LineIcon name="mail" />
                         <span>{en ? "Morning email" : "매일 아침 메일"}</span>
                       </button>
                     ) : null}

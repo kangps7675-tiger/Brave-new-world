@@ -246,7 +246,7 @@ export function UtilityChromeMenu({
               className={itemClass}
               onClick={() => runAndClose(onOpenLayers)}
             >
-              <span aria-hidden>▤</span>
+              <LineIcon name="layers" />
               <span>{copy.layers}</span>
             </button>
           ) : null}
@@ -257,7 +257,7 @@ export function UtilityChromeMenu({
               className={itemClass}
               onClick={() => runAndClose(onOpenSettings)}
             >
-              <span aria-hidden>⚙</span>
+              <LineIcon name="settings" />
               <span>{copy.settings}</span>
             </button>
           ) : null}
@@ -268,7 +268,7 @@ export function UtilityChromeMenu({
               className={itemClass}
               onClick={() => runAndClose(onOpenData)}
             >
-              <span aria-hidden>◎</span>
+              <LineIcon name="target" />
               <span>{copy.data}</span>
             </button>
           ) : null}
@@ -288,7 +288,7 @@ export function UtilityChromeMenu({
             className={`${itemClass} ${light ? "text-amber-800" : "text-[#f0d9a8]"}`}
             onClick={() => setTipsOpen((prev) => !prev)}
           >
-            <span aria-hidden>✦</span>
+            <LineIcon name="spark" />
             <span>{tipCopy.label}</span>
             <span aria-hidden className="ml-auto text-micro opacity-70">
               {tipsOpen ? "▴" : "▾"}
@@ -318,7 +318,7 @@ export function UtilityChromeMenu({
           className={itemClass}
           onClick={() => runAndClose(onOpenPurposeJob)}
         >
-          <span aria-hidden>◎</span>
+          <LineIcon name="target" />
           <span>{copy.purposeJob}</span>
         </button>
       ) : null}
@@ -398,7 +398,7 @@ export function UtilityChromeMenu({
               className={itemClass}
               onClick={() => runAndClose(onHelp)}
             >
-        <span aria-hidden>?</span>
+        <LineIcon name="help" />
         <span>{copy.help}</span>
       </button>
 
@@ -409,7 +409,7 @@ export function UtilityChromeMenu({
           className={itemClass}
           onClick={() => runAndClose(onOpenControlsGuide)}
         >
-          <span aria-hidden>⌨</span>
+          <LineIcon name="keyboard" />
           <span>{copy.controls}</span>
         </button>
       ) : null}
