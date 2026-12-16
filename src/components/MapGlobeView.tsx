@@ -203,7 +203,9 @@ import {
   NIGHT_LIGHTS_MAX_ZOOM,
   applyNightSide,
   CITY_GLOW_COLOR,
+  CITY_GLOW_LITE_MAX_ZOOM,
   CITY_GLOW_SPECS,
+  cityGlowSpecsFor,
   cityGlowOpacity,
   registerNightTileProtocols,
   type NightLayerMap,
@@ -3527,21 +3529,23 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         />
 
         {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다 */}
-        {!ultraLite ? (
+        {!ultraLite || showNightSide ? (
           <Source
             id={CITY_FOOTPRINT_SOURCE_ID}
             type="vector"
             url={OPENFREEMAP_PLANET_URL}
             attribution={OPENFREEMAP_ATTRIBUTION}
           >
-            <Layer
-              id={CITY_FOOTPRINT_LAYER_ID}
-              type="fill"
-              {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
-            />
+            {!ultraLite ? (
+              <Layer
+                id={CITY_FOOTPRINT_LAYER_ID}
+                type="fill"
+                {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
+              />
+            ) : null}
             {/* 확대하면 위성 야경이 깨지므로 길·건물·시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
-            {extrasFit && showNightSide
-              ? CITY_GLOW_SPECS.map((spec) => {
+            {showNightSide
+              ? cityGlowSpecsFor(ultraLite || !extrasFit).map((spec) => {
                   const layerProps: Record<string, unknown> =
                     spec.type === "line"
                       ? {
@@ -3568,6 +3572,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                         type: spec.type,
                         "source-layer": spec.sourceLayer,
                         minzoom: spec.minzoom,
+                        ...(ultraLite || !extrasFit ? { maxzoom: CITY_GLOW_LITE_MAX_ZOOM } : {}),
                         ...(spec.filter ? { filter: spec.filter } : {}),
                         ...layerProps,
                       } as Record<string, unknown>)}

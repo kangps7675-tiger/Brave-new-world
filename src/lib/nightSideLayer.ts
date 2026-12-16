@@ -122,6 +122,19 @@ export interface CityGlowSpec {
   /** line-width (줌별) — line 레이어만 */
   width?: unknown[];
   blur?: unknown[];
+  /** 약한 기기·초경량 모드에서도 올리는 레이어 */
+  lite?: boolean;
+}
+
+/**
+ * 약한 기기·초경량 모드의 한도. 큰 길과 중간 길만 올리고, 이 줌을 넘으면 레이어가 사라져
+ * 그 줌 위로는 바탕지도 타일을 이 소스에서 더 받지 않는다.
+ */
+export const CITY_GLOW_LITE_MAX_ZOOM = 12;
+
+/** 기기 등급에 맞는 불빛 레이어 목록 */
+export function cityGlowSpecsFor(lite: boolean): readonly CityGlowSpec[] {
+  return lite ? CITY_GLOW_SPECS.filter((s) => s.lite) : CITY_GLOW_SPECS;
 }
 
 export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
@@ -144,6 +157,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 7.5,
     fadeTo: 9.5,
     max: 0.75,
+    lite: true,
     width: ["interpolate", ["linear"], ["zoom"], 8, 0.7, 12, 2, 16, 5],
     blur: ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 2],
   },
@@ -156,6 +170,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 9.5,
     fadeTo: 11.5,
     max: 0.6,
+    lite: true,
     width: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 14, 1.4, 17, 3],
     blur: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 1.5],
   },
