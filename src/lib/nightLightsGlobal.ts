@@ -85,8 +85,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     source: "places",
     stops: [
       [0, 1],
-      [7, 1],
-      [9.5, 0],
+      [8.5, 1],
+      [12, 0],
     ],
     max: 0.8,
     lite: true,
@@ -115,8 +115,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     source: "places",
     stops: [
       [0, 1],
-      [7.5, 1],
-      [9.5, 0],
+      [9, 1],
+      [12, 0],
     ],
     max: 1,
     lite: true,
@@ -146,8 +146,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     stops: [
       [2.5, 0],
       [4, 1],
-      [7, 1],
-      [9, 0],
+      [8, 1],
+      [10.5, 0],
     ],
     max: 0.55,
     paint: {
@@ -163,8 +163,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     stops: [
       [3, 0],
       [4.5, 1],
-      [6.5, 1],
-      [8.5, 0],
+      [7.5, 1],
+      [10, 0],
     ],
     max: 0.5,
     lite: true,
@@ -180,8 +180,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     stops: [
       [2.5, 0],
       [3.5, 1],
-      [8.5, 1],
-      [10.5, 0],
+      [9, 1],
+      [11.5, 0],
     ],
     max: 0.95,
     lite: true,
@@ -198,8 +198,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     stops: [
       [5, 0],
       [6.2, 1],
-      [8.5, 1],
-      [10.5, 0],
+      [9, 1],
+      [11.5, 0],
     ],
     max: 0.8,
     paint: {
