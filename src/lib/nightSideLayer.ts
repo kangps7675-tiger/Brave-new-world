@@ -109,6 +109,9 @@ export interface CityGlowSpec {
  */
 export const CITY_GLOW_LITE_MAX_ZOOM = 14;
 
+/** 레이어의 `maxzoom`. MapLibre는 이 줌 이상에서 레이어를 숨기므로 상한 줌(14)과 같게 두면 맨 끝 줌에서 불빛이 꺼진다. */
+export const CITY_GLOW_LITE_LAYER_MAXZOOM = CITY_GLOW_LITE_MAX_ZOOM + 0.5;
+
 /** 기기 등급에 맞는 불빛 레이어 목록 */
 export function cityGlowSpecsFor(lite: boolean): readonly CityGlowSpec[] {
   return lite ? CITY_GLOW_SPECS.filter((s) => s.lite) : CITY_GLOW_SPECS;

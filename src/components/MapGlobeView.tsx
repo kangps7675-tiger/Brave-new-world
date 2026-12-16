@@ -202,7 +202,7 @@ import {
 import {
   applyNightSide,
   CITY_GLOW_COLOR,
-  CITY_GLOW_LITE_MAX_ZOOM,
+  CITY_GLOW_LITE_LAYER_MAXZOOM,
   CITY_GLOW_SPECS,
   cityGlowSpecsFor,
   NIGHT_LAMP_PALETTES,
@@ -3677,7 +3677,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                         type: spec.type,
                         "source-layer": spec.sourceLayer,
                         minzoom: spec.minzoom,
-                        ...(ultraLite || !extrasFit ? { maxzoom: CITY_GLOW_LITE_MAX_ZOOM } : {}),
+                        ...(ultraLite || !extrasFit ? { maxzoom: CITY_GLOW_LITE_LAYER_MAXZOOM } : {}),
                         ...(spec.filter ? { filter: spec.filter } : {}),
                         ...layerProps,
                       } as Record<string, unknown>)}

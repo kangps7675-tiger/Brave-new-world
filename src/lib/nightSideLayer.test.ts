@@ -351,6 +351,8 @@ describe("확대 시 야경 교체", () => {
     ]);
     expect(m.cityGlowSpecsFor(false).length).toBe(m.CITY_GLOW_SPECS.length);
     expect(m.CITY_GLOW_LITE_MAX_ZOOM).toBe(14);
+    // 레이어 maxzoom은 지도 줌 상한보다 커야 맨 끝 줌에서 꺼지지 않는다
+    expect(m.CITY_GLOW_LITE_LAYER_MAXZOOM).toBeGreaterThan(m.CITY_GLOW_LITE_MAX_ZOOM);
   });
 
   it("큰 길은 낮은 줌에서, 골목은 높은 줌에서 켜진다", async () => {
