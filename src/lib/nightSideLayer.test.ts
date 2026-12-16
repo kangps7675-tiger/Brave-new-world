@@ -518,7 +518,16 @@ describe("확대 시 야경 교체", () => {
     const at = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!.minzoom;
     expect(at("night-road-glow-major")).toBeLessThan(at("night-road-glow-mid"));
     expect(at("night-road-glow-mid")).toBeLessThan(at("night-road-glow-minor"));
-    expect(at("night-building-glow")).toBeGreaterThanOrEqual(14);
+    expect(at("night-building-glow")).toBeGreaterThanOrEqual(13);
+  });
+
+  it("길 번짐 층은 선명한 길 선보다 먼저 깔리고 약한 기기에는 올리지 않는다", async () => {
+    const m = await import("./nightSideLayer");
+    const ids = m.CITY_GLOW_SPECS.map((s) => s.id);
+    const bloom = m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-bloom")!;
+    expect(ids.indexOf("night-road-bloom")).toBeLessThan(ids.indexOf("night-road-glow-major"));
+    expect(bloom.lite).toBeFalsy();
+    expect(bloom.max).toBeLessThan(0.3);
   });
 });
 

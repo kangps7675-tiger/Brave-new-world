@@ -106,7 +106,7 @@ export const CITY_GLOW_MAX_OPACITY = 0.2;
 /**
  * 확대 야경 — 위성 사진은 줌 8에서 끝나므로 그 위는 바탕지도 벡터로 그린다.
  * 실제 야경은 가로등이 켜진 길의 그물이라 길을 가는 선으로 밝히고, 큰 길은 낮은 줌부터,
- * 골목은 높은 줌에서만 켠다. 건물 윤곽은 줌 14부터 약하게 얹는다.
+ * 골목은 높은 줌에서만 켠다. 건물 윤곽은 줌 13부터 약하게 얹는다.
  * 세기는 `nightWeight`(0 낮 ~ 1 한밤)를 곱해 낮에는 0이 된다.
  */
 export interface CityGlowSpec {
@@ -149,6 +149,23 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     max: CITY_GLOW_MAX_OPACITY,
   },
   {
+    // 길 둘레에 번지는 넓고 흐린 빛. 길이 촘촘한 시가지는 빛이 서로 겹쳐 한 덩어리로 밝아진다.
+    id: "night-road-bloom",
+    type: "line",
+    sourceLayer: "transportation",
+    filter: [
+      "in",
+      ["get", "class"],
+      ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]],
+    ],
+    minzoom: 9,
+    fadeFrom: 9,
+    fadeTo: 11.5,
+    max: 0.16,
+    width: ["interpolate", ["linear"], ["zoom"], 9, 2, 12, 5, 15, 10, 18, 18],
+    blur: ["interpolate", ["linear"], ["zoom"], 9, 3, 15, 7],
+  },
+  {
     id: "night-road-glow-major",
     type: "line",
     sourceLayer: "transportation",
@@ -179,22 +196,22 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     type: "line",
     sourceLayer: "transportation",
     filter: ["in", ["get", "class"], ["literal", ["minor", "service"]]],
-    minzoom: 11.5,
-    fadeFrom: 11.5,
-    fadeTo: 13,
-    max: 0.5,
-    width: ["interpolate", ["linear"], ["zoom"], 12, 0.3, 15, 1, 18, 2.5],
-    blur: ["interpolate", ["linear"], ["zoom"], 12, 0.3, 17, 1.2],
+    minzoom: 10,
+    fadeFrom: 10,
+    fadeTo: 12,
+    max: 0.6,
+    width: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.8, 15, 1.3, 18, 3],
+    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 17, 1.2],
   },
   {
     id: "night-building-glow",
     type: "fill",
     sourceLayer: "building",
     filter: null,
-    minzoom: 14,
-    fadeFrom: 14,
-    fadeTo: 15.5,
-    max: 0.3,
+    minzoom: 13,
+    fadeFrom: 13,
+    fadeTo: 14.5,
+    max: 0.34,
   },
 ];
 
