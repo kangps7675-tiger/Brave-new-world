@@ -95,6 +95,35 @@ export function sunPoint(date: Date): CelestialPoint {
   return toSubpoint(ra, dec, n, au * AU_KM);
 }
 
+/** 태양이 머리 위에 있는 점(직하점) — `sunAzimuthDeg`가 쓰는 좌표 */
+export type SunOverheadPoint = {
+  /** 적위(도) = 직하점 위도 */
+  lat: number;
+  /** 직하점 경도(도, -180~180) */
+  lon: number;
+};
+
+/**
+ * 지구 위의 한 지점에서 본 태양의 방위각(도, 0~360, 북에서 시계 방향).
+ * 태양이 바로 위에 있는 점(직하점)을 향하는 대권의 초기 방위각과 같다.
+ * 산맥 음영의 빛 방향을 태양 쪽으로 맞추는 데 쓴다.
+ *
+ * 직하점과 지점이 겹치면 방향이 정할 수 없으므로 0(북)을 돌려준다.
+ */
+export function sunAzimuthDeg(
+  latDeg: number,
+  lngDeg: number,
+  overhead: SunOverheadPoint,
+): number {
+  const lat1 = latDeg * RAD;
+  const lat2 = overhead.lat * RAD;
+  const dLng = (overhead.lon - lngDeg) * RAD;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  if (Math.abs(x) < 1e-12 && Math.abs(y) < 1e-12) return 0;
+  return norm360(Math.atan2(y, x) / RAD);
+}
+
 // Meeus 47장. 열 순서: D, M, M′, F, 계수(경도 항은 sin, 거리 항은 cos). 경도·위도는 1e-6도, 거리는 km.
 const MOON_LON_TERMS: ReadonlyArray<readonly [number, number, number, number, number]> = [
   [0, 0, 1, 0, 6288774], [2, 0, -1, 0, 1274027], [2, 0, 0, 0, 658314], [0, 0, 2, 0, 213618],

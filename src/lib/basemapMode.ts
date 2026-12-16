@@ -168,9 +168,10 @@ export const TERRAIN_OCEAN_FILL = "rgb(158, 189, 255)";
 
 /**
  * 이 줌 미만에서 globe+DEM 은 수역 fill을 삼키고(지명만 남음)
- * 메인 스레드를 수 초씩 멈춘다. 고줌에서만 기복이 보이므로 끈다.
+ * 메인 스레드를 수 초씩 멈춘다. 지구본 전체 뷰(줌 0~4)에서는 끄고,
+ * 중동·우크라이나·한반도가 들어오는 지역 뷰(줌 5)부터 산맥 기복을 입체로 켠다.
  */
-export const TERRAIN_MIN_ZOOM = 6.5;
+export const TERRAIN_MIN_ZOOM = 5.0;
 
 /** 저줌 Natural Earth 래스터 — 육지 음영을 살리고 바다는 벡터 fill이 받친다. */
 const TERRAIN_NE_RASTER_OPACITY = [
@@ -206,6 +207,8 @@ export type BasemapMapLike = {
   removeSource?: (id: string) => void;
   addLayer?: (layer: Record<string, unknown>, beforeId?: string) => void;
   removeLayer?: (id: string) => void;
+  setLayerZoomRange?: (layerId: string, minzoom: number, maxzoom: number) => void;
+  getCenter?: () => { lat: number; lng: number } | undefined;
 };
 
 /** Style / setProjection에 넣는 3D 지구본 투영 (줌과 무관). */
@@ -489,6 +492,25 @@ const HILLSHADE_EXAGGERATION_BY_ZOOM = [
   "interpolate",
   ["linear"],
   ["zoom"],
+  0,
+  0.32,
+  2.4,
+  0.42,
+  4,
+  0.56,
+  5,
+  0.64,
+  7,
+  0.74,
+  10,
+  0.85,
+] as const;
+
+/** 초경량 모드 — 저줌 보강을 빼고 예전 곡선을 그대로 쓴다 */
+const HILLSHADE_EXAGGERATION_ULTRA_LITE_BY_ZOOM = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
   2.4,
   0.25,
   4,
@@ -498,6 +520,9 @@ const HILLSHADE_EXAGGERATION_BY_ZOOM = [
   10,
   0.85,
 ] as const;
+
+/** 태양 방위각을 못 읽었을 때(초기 부트 등) 쓰는 기본 빛 방향 — 북서쪽 */
+export const HILLSHADE_FALLBACK_ILLUMINATION_DEG = 335;
 
 export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.90)";
 export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(148, 178, 214, 0.42)";
@@ -519,7 +544,30 @@ function hillshadeBeforeId(map: BasemapMapLike): string | undefined {
   return undefined;
 }
 
-export function applyBasemapHillshade(map: BasemapMapLike, mode: BasemapMode): void {
+export type BasemapHillshadeOptions = {
+  /**
+   * 지도 중심에서 본 태양의 방위각(도, 북 기준 시계 방향).
+   * 주면 빛 방향을 태양과 맞추고(지도 기준 고정), 없으면 북서쪽 고정 빛을 쓴다.
+   */
+  sunAzimuthDeg?: number;
+  /** 초경량 모드 — 저줌 과장 보강을 끄고 가벼운 곡선을 쓴다 */
+  ultraLite?: boolean;
+};
+
+/** 마지막으로 칠한 빛 방향 — 같은 값이면 다시 setPaint하지 않는다 */
+const appliedHillshadeLight = new WeakMap<object, string>();
+
+/** 도(度)를 0 이상 360 미만으로 접는다 */
+function normBearingDeg(deg: number): number {
+  const wrapped = deg % 360;
+  return wrapped < 0 ? wrapped + 360 : wrapped;
+}
+
+export function applyBasemapHillshade(
+  map: BasemapMapLike,
+  mode: BasemapMode,
+  opts?: BasemapHillshadeOptions,
+): void {
   const remove = () => {
     try {
       if (map.getLayer(BASEMAP_HILLSHADE_LAYER_ID)) {
@@ -528,6 +576,7 @@ export function applyBasemapHillshade(map: BasemapMapLike, mode: BasemapMode): v
     } catch {
       /* style 교체 중 */
     }
+    appliedHillshadeLight.delete(map as object);
   };
 
   if (mode !== "intel") {
@@ -536,13 +585,25 @@ export function applyBasemapHillshade(map: BasemapMapLike, mode: BasemapMode): v
   }
   if (!map.getSource(BASEMAP_SOURCE_IDS.terrain)) return;
 
+  const exaggeration = opts?.ultraLite
+    ? HILLSHADE_EXAGGERATION_ULTRA_LITE_BY_ZOOM
+    : HILLSHADE_EXAGGERATION_BY_ZOOM;
+  const hasSun =
+    typeof opts?.sunAzimuthDeg === "number" && Number.isFinite(opts.sunAzimuthDeg);
+  // 1도 단위로 맞춰 잦은 재적용에서도 같은 값이면 건너뛴다
+  const direction = hasSun
+    ? Math.round(normBearingDeg(opts!.sunAzimuthDeg!)) % 360
+    : HILLSHADE_FALLBACK_ILLUMINATION_DEG;
+  const anchor: "map" | "viewport" = hasSun ? "map" : "viewport";
+  const lightKey = `${direction}:${anchor}`;
+
   const paint = {
-    "hillshade-exaggeration": HILLSHADE_EXAGGERATION_BY_ZOOM,
+    "hillshade-exaggeration": exaggeration,
     "hillshade-shadow-color": BASEMAP_HILLSHADE_SHADOW,
     "hillshade-highlight-color": BASEMAP_HILLSHADE_HIGHLIGHT,
     "hillshade-accent-color": BASEMAP_HILLSHADE_ACCENT,
-    "hillshade-illumination-direction": 335,
-    "hillshade-illumination-anchor": "viewport",
+    "hillshade-illumination-direction": direction,
+    "hillshade-illumination-anchor": anchor,
   } as unknown as Record<string, unknown>;
 
   try {
@@ -550,8 +611,21 @@ export function applyBasemapHillshade(map: BasemapMapLike, mode: BasemapMode): v
       map.setPaintProperty?.(
         BASEMAP_HILLSHADE_LAYER_ID,
         "hillshade-exaggeration",
-        HILLSHADE_EXAGGERATION_BY_ZOOM,
+        exaggeration,
       );
+      if (appliedHillshadeLight.get(map as object) !== lightKey) {
+        map.setPaintProperty?.(
+          BASEMAP_HILLSHADE_LAYER_ID,
+          "hillshade-illumination-direction",
+          direction,
+        );
+        map.setPaintProperty?.(
+          BASEMAP_HILLSHADE_LAYER_ID,
+          "hillshade-illumination-anchor",
+          anchor,
+        );
+        appliedHillshadeLight.set(map as object, lightKey);
+      }
       return;
     }
     const beforeId = hillshadeBeforeId(map);
@@ -564,6 +638,7 @@ export function applyBasemapHillshade(map: BasemapMapLike, mode: BasemapMode): v
       },
       beforeId,
     );
+    appliedHillshadeLight.set(map as object, lightKey);
   } catch {
     /* hillshade unsupported — 나머지 지도는 그대로 동작 */
   }
@@ -816,8 +891,15 @@ export const SATELLITE_IMAGERY_MAX_NATIVE_ZOOM = 19;
  * 이 줌 아래에서는 위성 레이어를 아예 그리지 않는다.
  * 인텔은 투명도가 0이어도 레이어가 보이면 타일을 받아 오므로,
  * 저줌(지구본 전체)에서 대역폭·배터리를 쓰지 않게 레이어 minzoom으로 막는다.
+ * 지형 모드 기본값 — 지형은 저줌에서 벡터만 쓴다.
  */
 export const SATELLITE_LAYER_MIN_ZOOM = 4.5;
+
+/**
+ * 인텔 모드(일반)는 전역뷰(줌 0)부터 위성 지형을 은은하게 깐다.
+ * 초경량 모드에서는 위의 4.5를 그대로 써서 저줌 타일 다운로드를 늘리지 않는다.
+ */
+export const INTEL_SATELLITE_LAYER_MIN_ZOOM = 0;
 
 /**
  * 지형(terrain) — 저줌은 벡터만, 중줌부터 서서히 드러나고 고줌에서 풀 선명.
@@ -839,15 +921,22 @@ const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
 
 /**
  * 인텔 — 워룸 톤으로 눌러 둔 실제 지형색.
- * 줌 5까지는 다크 벡터(기존 화면 그대로), 6.5부터 산맥·하천·사막·숲의 색이 올라오고,
- * 12를 넘으면 0.75에서 멈춘다. 1로 올리지 않는 이유: 마커·전선·라벨이 위에서 읽혀야 한다.
+ * 전역뷰(줌 0~5)에서도 히말라야·사하라 같은 지형 질감이 보이도록 은은하게(0.20~0.32) 깔고,
+ * 지역 뷰(6.5)부터 0.45로 올라가 12를 넘으면 0.75에서 멈춘다.
+ * 1로 올리지 않는 이유: 마커·전선·라벨이 위에서 읽혀야 한다.
  */
 export const INTEL_SATELLITE_RASTER_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  5,
   0,
+  0.2,
+  2,
+  0.24,
+  4,
+  0.28,
+  5,
+  0.32,
   6.5,
   0.45,
   8.5,
@@ -905,24 +994,46 @@ const SATELLITE_FADE_OPACITY_EXPR = [
 
 /**
  * 인텔은 바다·도로·경계·라벨을 벡터 그대로 두고 **육지 피복만** 비운다.
- * 그래서 water는 여기 넣지 않는다 — 인텔 바다는 딥 네이비(INTEL_OCEAN_FILL)로 남고,
- * 위성은 산맥·사막·숲이 있는 육지에만 드러난다.
+ * 예전에는 저줌에서 피복을 꽉 채워 육지가 단색으로 보였는데, 이제 저줌에서도
+ * 피복을 옅게(0.25~0.42) 둬 아래의 위성 지형이 비친다. 8.5부터는 위성만 남는다.
  */
 export const INTEL_LAND_FADE_ID_RE =
   /^(landcover|landuse|park|sand|grass|wood|forest|wetland|residential|industrial|cemetery|pitch|school|hospital|aeroway-area|aeroway_area)/i;
-/** 줌 5.5까지는 그대로(기존 다크 지도), 7에서 급격히 걷히고, 8.5부터 위성만 */
+/** 저줌에서는 위성이 비치게 옅게, 7에서 급격히 걷히고, 8.5부터 위성만 */
 export const INTEL_LAND_FADE_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
   0,
-  1,
+  0.25,
+  3,
+  0.28,
+  5,
+  0.34,
   5.5,
-  1,
+  0.42,
   7,
   0.2,
   8.5,
   0,
+] as const;
+
+/**
+ * 인텔 바다 — 저줌(0~5)에서는 딥 네이비를 조금 비워 아래 위성 바다의 해구 음영이 은은히 비친다.
+ * 지역 줌(6.5)부터 다시 꽉 채워 INTEL_OCEAN_FILL 고유의 딥 네이비로 돌아간다.
+ */
+export const INTEL_WATER_FADE_OPACITY_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  0.55,
+  3,
+  0.62,
+  5,
+  0.82,
+  6.5,
+  1,
 ] as const;
 
 /**
@@ -950,7 +1061,16 @@ function satelliteBeforeId(map: BasemapMapLike): string | undefined {
   return undefined;
 }
 
-export function applyBasemapSatelliteImagery(map: BasemapMapLike, mode: BasemapMode): void {
+export type BasemapSatelliteOptions = {
+  /** 초경량 모드 — 저줌 위성 타일을 받지 않고 기존 minzoom(4.5)을 유지한다 */
+  ultraLite?: boolean;
+};
+
+export function applyBasemapSatelliteImagery(
+  map: BasemapMapLike,
+  mode: BasemapMode,
+  opts?: BasemapSatelliteOptions,
+): void {
   try {
     if (!map.getSource(SATELLITE_IMAGERY_SOURCE_ID)) {
       map.addSource?.(SATELLITE_IMAGERY_SOURCE_ID, {
@@ -961,6 +1081,8 @@ export function applyBasemapSatelliteImagery(map: BasemapMapLike, mode: BasemapM
         attribution: SATELLITE_IMAGERY_ATTRIBUTION,
       });
     }
+    const lowZoomImagery = mode === "intel" && !opts?.ultraLite;
+    const minZoom = lowZoomImagery ? INTEL_SATELLITE_LAYER_MIN_ZOOM : SATELLITE_LAYER_MIN_ZOOM;
     const paint = satelliteImageryPaint(mode);
     if (!map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) {
       map.addLayer?.(
@@ -968,12 +1090,13 @@ export function applyBasemapSatelliteImagery(map: BasemapMapLike, mode: BasemapM
           id: SATELLITE_IMAGERY_LAYER_ID,
           type: "raster",
           source: SATELLITE_IMAGERY_SOURCE_ID,
-          minzoom: SATELLITE_LAYER_MIN_ZOOM,
+          minzoom: minZoom,
           paint,
         },
         satelliteBeforeId(map),
       );
     } else {
+      map.setLayerZoomRange?.(SATELLITE_IMAGERY_LAYER_ID, minZoom, 24);
       map.setPaintProperty?.(SATELLITE_IMAGERY_LAYER_ID, "raster-opacity", paint["raster-opacity"]);
       // 모드 전환(지형 ↔ 인텔)에서 톤이 남지 않게 나머지 래스터 속성도 매번 맞춘다
       map.setPaintProperty?.(
@@ -1003,6 +1126,21 @@ export function applyBasemapSatelliteImagery(map: BasemapMapLike, mode: BasemapM
       if (layer.type !== "fill") continue;
       const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
       if (mode === "intel") {
+        const lowerId = layer.id.toLowerCase();
+        const isWaterFill =
+          lowerId === "water" ||
+          lowerId.startsWith("water_") ||
+          sourceLayer === "water" ||
+          lowerId.includes("ocean");
+        if (isWaterFill) {
+          // 저줌 위성을 켤 때만 바다를 비운다 — 초경량·지역 줌에서는 딥 네이비를 꽉 채운다
+          map.setPaintProperty?.(
+            layer.id,
+            "fill-opacity",
+            lowZoomImagery ? INTEL_WATER_FADE_OPACITY_EXPR : 1,
+          );
+          continue;
+        }
         if (
           !INTEL_LAND_FADE_ID_RE.test(layer.id) &&
           !INTEL_LAND_FADE_ID_RE.test(sourceLayer)
