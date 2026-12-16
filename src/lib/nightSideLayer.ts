@@ -363,9 +363,9 @@ export const DAY_LIGHT_HIGH_RGB: readonly [number, number, number] = [255, 250, 
 /** 낮은 해(호박빛)가 가장 짙은 고도 sin 값과 폭 — 아침·저녁 햇빛이 넓게 번지도록 폭을 넓혔다 */
 export const DAY_LIGHT_LOW_CENTER_SIN = 0.14;
 export const DAY_LIGHT_LOW_WIDTH_SIN = 0.2;
-export const DAY_LIGHT_LOW_ALPHA = 0.16;
+export const DAY_LIGHT_LOW_ALPHA = 0.09;
 /** 높은 해가 가장 밝은 쪽(직하점)에서의 알파와 곡선 지수 — 낮은 해 구간도 빠르게 밝아지게 1.3 */
-export const DAY_LIGHT_HIGH_ALPHA = 0.3;
+export const DAY_LIGHT_HIGH_ALPHA = 0.13;
 export const DAY_LIGHT_HIGH_GAMMA = 1.3;
 
 /** 태양 위치를 URL에 박는 단위(도) — 0.5°면 2분마다 한 번 갈아 끼운다 */

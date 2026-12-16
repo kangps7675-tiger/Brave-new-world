@@ -153,6 +153,39 @@ export const BASEMAP_SPACE_BACKGROUND = "#0b0c10";
  */
 export const BASEMAP_INTEL_LAND = "#161b23";
 
+/** 인텔 국경선 — 위성 사진 위에서도 읽히는 밝은 선. 어두운 기본색은 사진에 묻힌다 */
+export const INTEL_BOUNDARY_COLOR = "rgba(238, 242, 250, 0.7)";
+export const INTEL_BOUNDARY_WIDTH_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  0.5,
+  4,
+  0.9,
+  8,
+  1.3,
+  12,
+  1.8,
+] as const;
+
+function applyIntelBoundaryContrast(map: BasemapMapLike): void {
+  try {
+    for (const layer of map.getStyle()?.layers ?? []) {
+      if (isOwnMapLayerId(layer.id) || layer.type !== "line") continue;
+      const id = layer.id.toLowerCase();
+      const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
+      if (!(id.startsWith("boundary_") || id.includes("admin_boundary") || sourceLayer === "boundary")) continue;
+      // 분쟁선은 점선 색을 그대로 둔다
+      if (id.includes("disputed")) continue;
+      map.setPaintProperty?.(layer.id, "line-color", INTEL_BOUNDARY_COLOR);
+      map.setPaintProperty?.(layer.id, "line-width", INTEL_BOUNDARY_WIDTH_EXPR);
+    }
+  } catch {
+    /* paint unsupported */
+  }
+}
+
 /**
  * 인텔 바다 — 칠흑 대신 깊이 있는 딥 네이비.
  * 육지(#161b23)보다 어둡고 푸르게 두어 해안선이 은은하게 살아나고, 위에 얹히는
@@ -932,27 +965,27 @@ export const INTEL_SATELLITE_RASTER_OPACITY_EXPR = [
   ["linear"],
   ["zoom"],
   0,
-  0.42,
+  0.8,
   2,
-  0.46,
-  4,
-  0.5,
-  5,
-  0.54,
-  6.5,
-  0.64,
-  8.5,
-  0.78,
-  12,
   0.84,
+  4,
+  0.88,
+  5,
+  0.9,
+  6.5,
+  0.92,
+  8.5,
+  0.94,
+  12,
+  0.95,
 ] as const;
 
 /** 채도 — 워룸 회색빛을 걷고 낮 지형의 초록·모래색이 살아나게 살짝만 낮춘다 */
-export const INTEL_SATELLITE_RASTER_SATURATION = -0.12;
+export const INTEL_SATELLITE_RASTER_SATURATION = 0.08;
 /** 밝기 상한 — 대낮 지형이 환하게 남도록 거의 그대로 둔다(마커는 위 레이어라 묻히지 않는다) */
-export const INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX = 0.92;
+export const INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX = 1;
 /** 대비 — 조건 없이 흐릿한 회색이 되지 않게 조금 세운다 */
-export const INTEL_SATELLITE_RASTER_CONTRAST = 0.18;
+export const INTEL_SATELLITE_RASTER_CONTRAST = 0.12;
 
 /** 모드별 래스터 페인트 — 지형은 풀 컬러, 인텔은 밝기 상한을 거의 푼 대낮 톤(밤은 음영 레이어가 누른다) */
 export function satelliteImageryPaint(mode: BasemapMode): Record<string, unknown> {
@@ -1031,12 +1064,14 @@ export const INTEL_WATER_FADE_OPACITY_EXPR = [
   ["linear"],
   ["zoom"],
   0,
-  0.55,
+  0.2,
   3,
-  0.62,
+  0.24,
   5,
-  0.82,
+  0.4,
   6.5,
+  0.7,
+  8.5,
   1,
 ] as const;
 
@@ -1120,6 +1155,7 @@ export function applyBasemapSatelliteImagery(
       );
     }
 
+    if (mode === "intel") applyIntelBoundaryContrast(map);
     const layers = map.getStyle()?.layers ?? [];
     for (const layer of layers) {
       if (isOwnMapLayerId(layer.id) || layer.id === SATELLITE_IMAGERY_LAYER_ID) continue;
