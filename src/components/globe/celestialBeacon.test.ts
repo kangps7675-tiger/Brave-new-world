@@ -11,11 +11,16 @@ describe("CelestialOverlay 해 방향 표지", () => {
   });
 
   it("진짜 해가 보이면 표지를 숨긴다", () => {
-    expect(src).toMatch(/placeBeacon\(s\.visible\)/);
+    expect(src).toMatch(/placeBeacon\(beaconRef\.current, sunVec, s\.visible/);
     expect(src).toMatch(/if \(realSunVisible\)/);
   });
 
   it("해가 지구본 앞쪽(낮 반구를 볼 때)이면 표지를 숨긴다", () => {
     expect(src).toMatch(/if \(dz >= 0\) \{\s*el\.style\.opacity = "0";/);
+  });
+
+  it("달도 같은 방식의 표지를 쓴다", () => {
+    expect(src).toContain("data-moon-beacon");
+    expect(src).toMatch(/placeBeacon\(moonBeaconRef\.current, moonVec, m\.visible/);
   });
 });

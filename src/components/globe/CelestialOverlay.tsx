@@ -25,6 +25,7 @@ const MIN_DISC_PX = 6;
 const REFRESH_MS = 60_000;
 /** 해 방향 표지의 지름(px) */
 const BEACON_PX = 16;
+const MOON_BEACON_PX = 12;
 const SUN_GLOW =
   "0 0 10px 4px rgb(255 251 232 / 0.95), 0 0 36px 16px rgb(var(--cv-warn) / 0.6), 0 0 120px 56px rgb(var(--cv-warn) / 0.28)";
 
@@ -50,6 +51,7 @@ export default function CelestialOverlay() {
   const { current: mapRef } = useMap();
   const sunRef = useRef<HTMLDivElement>(null);
   const beaconRef = useRef<HTMLDivElement>(null);
+  const moonBeaconRef = useRef<HTMLDivElement>(null);
   const moonRef = useRef<HTMLDivElement>(null);
   const moonLitRef = useRef<SVGPathElement>(null);
   const moonSvgRef = useRef<SVGSVGElement>(null);
@@ -70,11 +72,15 @@ export default function CelestialOverlay() {
     };
 
     /**
-     * 진짜 해가 화면에 안 걸릴 때(대부분의 시점) 해가 있는 쪽 지구본 가장자리에 빛 방향 표지를 띄운다.
+     * 진짜 해·달이 화면에 안 걸릴 때 그 천체가 있는 쪽 지구본 가장자리에 빛 방향 표지를 띄운다.
      * 위치는 지구 중심에서 해로 향하는 방향을 화면에 옮긴 것이고 거리는 실제 비율이 아니다.
      */
-    const placeBeacon = (realSunVisible: boolean) => {
-      const el = beaconRef.current;
+    const placeBeacon = (
+      el: HTMLDivElement | null,
+      vec: V3,
+      realSunVisible: boolean,
+      px: number,
+    ) => {
       if (!el) return;
       if (realSunVisible) {
         el.style.opacity = "0";
@@ -83,7 +89,7 @@ export default function CelestialOverlay() {
       const cam = cameraFromMap(map);
       const f = cam.cameraToCenterPx;
       const c = worldToCamera([0, 0, 0], cam);
-      const sc = worldToCamera(sunVec, cam);
+      const sc = worldToCamera(vec, cam);
       const depth = -c[2];
       if (!(depth > 1)) {
         el.style.opacity = "0";
@@ -112,7 +118,6 @@ export default function CelestialOverlay() {
       const cys = cam.height / 2 - (f * c[1]) / depth;
       // 해가 정확히 뒤에 가까울수록 가장자리에서 조금 더 떨어뜨린다
       const reach = rScreen * (1.04 + 0.1 * (-dz / len));
-      const px = BEACON_PX;
       const bx = cxs + (ux / flat) * reach;
       const by = cys - (uy / flat) * reach;
       el.style.opacity = "1";
@@ -139,7 +144,8 @@ export default function CelestialOverlay() {
         el.style.transform = `translate3d(${b.x - px / 2}px, ${b.y - px / 2}px, 0)`;
       };
       put(sunEl, s, SUN_RADIUS_KM / EARTH_RADIUS_KM);
-      placeBeacon(s.visible);
+      placeBeacon(beaconRef.current, sunVec, s.visible, BEACON_PX);
+      placeBeacon(moonBeaconRef.current, moonVec, m.visible, MOON_BEACON_PX);
       put(moonEl, m, MOON_RADIUS_KM / EARTH_RADIUS_KM);
 
       if (m.visible && moonSvgRef.current) {
@@ -208,6 +214,18 @@ export default function CelestialOverlay() {
           boxShadow: SUN_GLOW,
         }}
         data-sun-beacon
+      />
+      <div
+        ref={moonBeaconRef}
+        className="absolute left-0 top-0 rounded-full"
+        style={{
+          opacity: 0,
+          width: MOON_BEACON_PX,
+          height: MOON_BEACON_PX,
+          background: "#e8edf5",
+          boxShadow: "0 0 8px 3px rgb(232 237 245 / 0.7), 0 0 28px 10px rgb(232 237 245 / 0.25)",
+        }}
+        data-moon-beacon
       />
       <div ref={moonRef} className="absolute left-0 top-0" style={{ opacity: 0 }}>
         <svg ref={moonSvgRef} viewBox="-1 -1 2 2" className="h-full w-full">
