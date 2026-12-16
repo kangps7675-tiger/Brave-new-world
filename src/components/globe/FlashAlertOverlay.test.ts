@@ -2,10 +2,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  activateBreakingAsset,
   activateFlashBanner,
   BreakingFlashBanner,
   FlashAlertOverlay,
 } from "@/components/globe/FlashAlertOverlay";
+import {
+  getBreakingMarketFocus,
+  resetBreakingMarketFocus,
+} from "@/lib/breakingMarketFocus";
+import { pickBreakingMarketChips } from "@/lib/breakingMarketLink";
+import type { StockTickerItem } from "@/lib/stockTickers";
 import {
   getFlashAlertState,
   pushFlashAlert,
@@ -32,16 +39,46 @@ const alert: FlashAlert = {
   at: 1_000,
 };
 
-function renderBanner(lang: "ko" | "en", value = alert) {
+function renderBanner(
+  lang: "ko" | "en",
+  value = alert,
+  extra: {
+    chips?: ReturnType<typeof pickBreakingMarketChips>;
+    onAssetOpen?: (symbol: string) => void;
+  } = {},
+) {
   return renderToStaticMarkup(
     createElement(BreakingFlashBanner, {
       lang,
       alert: value,
+      chips: extra.chips,
+      onAssetOpen: extra.onAssetOpen,
       onOpen: () => undefined,
       onDismiss: () => undefined,
     }),
   );
 }
+
+const CHIP_TICKERS: StockTickerItem[] = [
+  {
+    symbol: "BZ=F",
+    label: "Brent Crude",
+    price: 74.2,
+    changePercent: 3.2,
+    changeBasis: "prev-day",
+    asOf: null,
+    sparkline: [70, 71.5, 72.2, 73.9, 74.2],
+  },
+  {
+    symbol: "CL=F",
+    label: "WTI crude",
+    price: 70.1,
+    changePercent: 2.8,
+    changeBasis: "prev-day",
+    asOf: null,
+    sparkline: [66, 67.1, 68, 69.4, 70.1],
+  },
+];
 
 describe("속보 배너", () => {
   it("한국어 — ⚡ 속보, 제목, 발행처와 좌표, 닫기", () => {
@@ -132,6 +169,64 @@ describe("속보 배너", () => {
       const html = renderBanner("ko");
       expect(html).not.toContain("data-breaking-flash-market");
       expect(html).not.toContain("Polymarket");
+    });
+  });
+
+  describe("영향 자산 칩", () => {
+    const chips = pickBreakingMarketChips("이란 호르무즈 해협 봉쇄", CHIP_TICKERS);
+
+    it("심볼·등락률·미니 스파크라인을 배너 하단에 세운다", () => {
+      const html = renderBanner("ko", { ...alert, title: "이란 호르무즈 해협 봉쇄" }, { chips });
+      expect(html).toContain("data-breaking-flash-assets");
+      expect(html).toContain('data-breaking-asset="BZ=F"');
+      expect(html).toContain('data-breaking-asset="CL=F"');
+      expect(html).toContain("+3.2%");
+      expect(html).toContain("+2.8%");
+      expect(html.match(/data-breaking-asset-spark/g)?.length).toBe(2);
+    });
+
+    it("영어 화면의 자산 칩에 한국어가 남지 않는다", () => {
+      const html = renderBanner(
+        "en",
+        { ...alert, title: "Iran closes Strait of Hormuz" },
+        { chips },
+      );
+      expect(html).toContain("data-breaking-flash-assets");
+      expect(html).toContain("ASSETS");
+      expect(html).not.toMatch(/[가-힣]/);
+    });
+
+    it("칩이 없으면 자산 줄을 그리지 않는다 — 매칭이 없으면 조용히 빠진다", () => {
+      const html = renderBanner("ko", alert, { chips: [] });
+      expect(html).not.toContain("data-breaking-flash-assets");
+      expect(html).not.toContain("data-breaking-asset=");
+    });
+
+    it("자산 칩을 누르면 지구본을 옮기고 속보 시점 시세 창을 열고 배너를 내린다", () => {
+      resetBreakingMarketFocus();
+      pushFlashAlert(
+        {
+          kind: "breaking",
+          title: "이란 호르무즈 해협 봉쇄",
+          lat: 26.5,
+          lng: 56.2,
+        },
+        1_500,
+      );
+      const banner = getFlashAlertState().banner!;
+      let fly: [number, number] | null = null;
+      activateBreakingAsset(banner, "BZ=F", {
+        onFlyTo: (lat, lng) => {
+          fly = [lat, lng];
+        },
+      });
+      expect(fly).toEqual([26.5, 56.2]);
+      expect(getBreakingMarketFocus()).toMatchObject({
+        symbol: "BZ=F",
+        at: 1_500,
+        title: "이란 호르무즈 해협 봉쇄",
+      });
+      expect(getFlashAlertState().banner).toBeNull();
     });
   });
 });

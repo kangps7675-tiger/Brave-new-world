@@ -35,6 +35,11 @@ export type StockTickerItem = {
   asOf?: string | null;
   /** 최근 일봉 종가 — 전일대비 추세 스파크라인 */
   sparkline: number[];
+  /**
+   * 스파크라인 점의 시각(epoch ms) — `sparkline`과 같은 순서·길이.
+   * 소스가 시각을 주지 않으면 없거나 빈 배열이다. 속보 시점 핀은 이 값이 있어야만 찍는다.
+   */
+  sparklineAt?: number[];
 };
 
 /** 특정 사건(뉴스) 발생 시점 대비 지금까지의 가격 변동 — "사건-종목 연결" 카드용 */

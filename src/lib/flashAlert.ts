@@ -141,6 +141,11 @@ export type FlashAlert = {
   kind: FlashAlertKind;
   /** 한 줄 제목 — 폴리마켓은 마켓 질문, 속보는 속보 제목 */
   title: string;
+  /**
+   * 매칭 글 — 제목·본문·원문을 합친 것. 속보 배너의 영향 자산 칩(`breakingMarketLink`)이
+   * 제목만으로는 못 잡는 지역·사안 낱말을 읽는 데 쓴다. 없으면 제목만 본다.
+   */
+  text?: string | null;
   /** 어디서 왔는지 — 속보 발행처. 없으면 null */
   source: string | null;
   /** 속보의 성격 — «왜 맨 위로 튀었나». 폴리마켓 테두리에는 쓰지 않는다 */
@@ -189,6 +194,8 @@ export type FlashMarketMove = {
 export type FlashAlertInput = {
   kind: FlashAlertKind;
   title: string;
+  /** 매칭 글 — 제목·본문·원문. 없으면 제목으로만 맞춘다 */
+  text?: string | null;
   source?: string | null;
   category?: FlashNewsCategory | null;
   /** 짝을 이룬 예측 마켓 — 없으면 시장 줄을 그리지 않는다 */
@@ -252,10 +259,12 @@ function normalizeMacro(macro: FlashMacroBanner | null | undefined): FlashMacroB
 
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
+  const text = input.text?.trim() || null;
   return {
     id: `${input.kind}:${now}`,
     kind: input.kind,
     title: input.title.trim(),
+    text,
     source,
     category: input.category ?? null,
     market: normalizeMarket(input.market),

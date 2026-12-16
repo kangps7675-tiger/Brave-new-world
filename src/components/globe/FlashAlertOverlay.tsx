@@ -1,7 +1,7 @@
 "use client";
 
 import { useTr } from "@/hooks/useTr";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -10,6 +10,18 @@ import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketQuote } from "@/lib/flashBanner";
 import { openMacroReport } from "@/lib/macroReportStore";
+import {
+  pickBreakingMarketChips,
+  sparklinePoints,
+  type BreakingMarketChip,
+} from "@/lib/breakingMarketLink";
+import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
+import { loadStockTickers } from "@/lib/stockTickersClient";
+import {
+  formatTickerChangePercent,
+  tickerDisplayName,
+  type StockTickerItem,
+} from "@/lib/stockTickers";
 import { usePaperFlyOnUnmount } from "@/hooks/usePaperFlyOnUnmount";
 import { z, zc } from "@/lib/uiStack";
 import {
@@ -63,6 +75,22 @@ export function activateFlashBanner(
   dismissFlashBanner(alert.id);
 }
 
+/**
+ * 배너의 자산 칩을 눌렀을 때 — 지구본을 속보 자리로 옮기고, 속보 시점 시세 창을 연다.
+ * 창은 `focusBreakingMarket`이 세운 상태를 `BreakingMarketPinWindow`가 읽어 그린다.
+ * 시세가 없어 칩이 없으면 이 함수를 부를 일도 없다.
+ */
+export function activateBreakingAsset(
+  alert: FlashAlert,
+  symbol: string,
+  handlers: { onFlyTo?: (lat: number, lng: number) => void } = {},
+): void {
+  if (!symbol.trim()) return;
+  if (alert.lat != null && alert.lng != null) handlers.onFlyTo?.(alert.lat, alert.lng);
+  focusBreakingMarket({ symbol, at: alert.at, title: alert.title });
+  dismissFlashBanner(alert.id);
+}
+
 export function FlashAlertOverlay({
   lang,
   onFlyTo,
@@ -107,11 +135,33 @@ export function FlashAlertOverlay({
     return () => window.clearTimeout(timer);
   }, [banner, bannerSeq]);
   const showBanner = banner != null && bannerOn === bannerSeq;
+  /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다 */
+  const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
+  useEffect(() => {
+    if (!banner || banner.macro) return undefined;
+    let cancelled = false;
+    loadStockTickers()
+      .then((snapshot) => {
+        if (!cancelled) setTickers(snapshot.tickers);
+      })
+      .catch(() => {
+        // 시세를 못 받으면 칩을 만들지 않는다 — 빈 값을 지어내지 않는다
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [banner]);
 
   const openBanner = useCallback(
     (alert: FlashAlert) => activateFlashBanner(alert, { onFlyTo }),
     [onFlyTo],
   );
+  /** 속보 제목·본문에 실제로 걸리는 자산만 — 데이터가 없으면 빈 배열이다 */
+  const bannerChips = useMemo(() => {
+    if (!banner || banner.macro) return [];
+    const text = [banner.title, banner.text].filter(Boolean).join("\n");
+    return pickBreakingMarketChips(text, tickers ?? []);
+  }, [banner, tickers]);
 
   if (!mounted || typeof document === "undefined") return null;
   // 막이 다시 내려오면(랜딩으로 돌아가면) 이미 서 있던 것도 숨긴다
@@ -186,7 +236,9 @@ export function FlashAlertOverlay({
           <BreakingFlashBanner
             lang={en ? "en" : "ko"}
             alert={banner}
+            chips={bannerChips}
             onOpen={() => openBanner(banner)}
+            onAssetOpen={(symbol) => activateBreakingAsset(banner, symbol, { onFlyTo })}
             onDismiss={() => dismissFlashBanner(banner.id)}
           />
         </div>
@@ -207,12 +259,18 @@ export function FlashAlertOverlay({
 export function BreakingFlashBanner({
   lang,
   alert,
+  chips = [],
   onOpen,
+  onAssetOpen,
   onDismiss,
 }: {
   lang: LabelLanguage;
   alert: FlashAlert;
+  /** 속보와 걸린 실제 시세 칩 — 없으면 자산 줄을 그리지 않는다 */
+  chips?: readonly BreakingMarketChip[];
   onOpen: () => void;
+  /** 자산 칩을 눌렀을 때 — 그 심볼의 속보 시점 시세 창을 연다 */
+  onAssetOpen?: (symbol: string) => void;
   onDismiss: () => void;
 }) {
   const en = lang === "en";
@@ -332,22 +390,42 @@ export function BreakingFlashBanner({
         <LineIcon name="bolt" size={14} />
         {en ? "BREAKING" : "속보"}
       </span>
-      {clickable ? (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="min-w-0 flex-1 text-left"
-          title={openTitle}
-          data-breaking-flash-open
-        >
-          {body}
-          <span className="mt-1.5 block font-mono text-micro font-bold leading-none text-cv-focus">
-            {openLabel}
-          </span>
-        </button>
-      ) : (
-        <div className="min-w-0 flex-1 text-left">{body}</div>
-      )}
+      <div className="min-w-0 flex-1">
+        {clickable ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="block w-full min-w-0 text-left"
+            title={openTitle}
+            data-breaking-flash-open
+          >
+            {body}
+            <span className="mt-1.5 block font-mono text-micro font-bold leading-none text-cv-focus">
+              {openLabel}
+            </span>
+          </button>
+        ) : (
+          <div className="min-w-0 text-left">{body}</div>
+        )}
+        {chips.length > 0 ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1" data-breaking-flash-assets>
+            <span
+              aria-hidden
+              className="shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold leading-[1.35] text-cv-text2"
+            >
+              {en ? "ASSETS" : "자산"}
+            </span>
+            {chips.map((chip) => (
+              <BreakingAssetChip
+                key={chip.symbol}
+                chip={chip}
+                lang={en ? "en" : "ko"}
+                onOpen={onAssetOpen ? () => onAssetOpen(chip.symbol) : undefined}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
       <button
         type="button"
         onClick={onDismiss}
@@ -357,5 +435,95 @@ export function BreakingFlashBanner({
         ✕
       </button>
     </div>
+  );
+}
+
+const CHIP_SPARK_STROKE = {
+  up: "#34d399",
+  down: "#fb7185",
+  flat: "#94a3b8",
+} as const;
+
+const CHIP_TONE_TEXT = {
+  up: "text-emerald-400",
+  down: "text-rose-400",
+  flat: "text-cv-text2",
+} as const;
+
+/** 배너 칩 안의 미니 스파크라인 — 실제 응답의 일봉 점을 그대로 그린다 */
+function BreakingAssetSpark({ data, tone }: { data: number[]; tone: keyof typeof CHIP_SPARK_STROKE }) {
+  const width = 44;
+  const height = 14;
+  const points = sparklinePoints(data, width, height, 1.5);
+  if (!points) return null;
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="shrink-0"
+      aria-hidden
+      data-breaking-asset-spark
+    >
+      <polyline
+        fill="none"
+        stroke={CHIP_SPARK_STROKE[tone]}
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
+      />
+    </svg>
+  );
+}
+
+/**
+ * 속보 배너의 자산 칩 — 심볼 + 전일 대비 등락률 + 미니 스파크라인.
+ * 누르면 그 자산의 속보 시점 시세 창이 열린다(지구본도 속보 자리로 간다).
+ */
+function BreakingAssetChip({
+  chip,
+  lang,
+  onOpen,
+}: {
+  chip: BreakingMarketChip;
+  lang: "ko" | "en";
+  onOpen?: () => void;
+}) {
+  const name = tickerDisplayName(chip.symbol, lang);
+  const title =
+    lang === "en"
+      ? `${name} · ${chip.symbol} — open chart at breaking time`
+      : `${name} · ${chip.symbol} — 속보 시점 그래프 열기`;
+  const content = (
+    <>
+      <span className="font-bold leading-none text-cv-text">{chip.symbol}</span>
+      <span className={`font-bold leading-none tabular-nums ${CHIP_TONE_TEXT[chip.tone]}`}>
+        {formatTickerChangePercent(chip.changePercent)}
+      </span>
+      <BreakingAssetSpark data={chip.sparkline} tone={chip.tone} />
+    </>
+  );
+  if (!onOpen) {
+    return (
+      <span
+        data-breaking-asset={chip.symbol}
+        className="inline-flex items-center gap-1.5 border border-cv-line/70 bg-cv-layer2/60 px-1.5 py-1 font-mono text-micro leading-none"
+      >
+        {content}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={title}
+      aria-label={title}
+      data-breaking-asset={chip.symbol}
+      className="inline-flex items-center gap-1.5 border border-cv-line/70 bg-cv-layer2/60 px-1.5 py-1 font-mono text-micro leading-none transition hover:border-cv-focus focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+    >
+      {content}
+    </button>
   );
 }
