@@ -83,9 +83,21 @@ export function useLayerPrefsController(
         // localStorage 동기 write가 체크 입력과 겹치지 않게
         window.setTimeout(() => saveLayerPrefs(draftRef.current), 0);
       }
+      /**
+       * 사용자가 방금 누른 값(draft)은 화면이 바로 보여야 한다.
+       *
+       * 예전에는 setLayerPrefs·setDraftPrefs 를 함께 startTransition 안에 넣었다. 그래서
+       * 지구본 부팅이나 AIS 선박 그리기로 메인 스레드가 바쁘면(CI 웹킷 러너가 대표적)
+       * 칩의 aria-pressed 가 1초 넘게 그대로였다. 그 사이 같은 칩을 다시 누르면 화면에
+       * 남아 있던 옛 값을 한 번 더 보내 꺼지지도 않았다 — smoke ②가 재시도에서 "true"
+       * 그대로였던 이유다(2026-12-16).
+       *
+       * 지도 쪽(layerPrefs)은 transition 에 남긴다. 무거운 레이어 재계산이 클릭을 막지 않게 하는
+       * 원래 의도는 그대로 두고, 손가락이 닿는 스위치만 먼저 움직인다.
+       */
+      setDraftPrefs(clamped);
       startTransition(() => {
         setLayerPrefs(clamped);
-        setDraftPrefs(clamped);
         committedRef.current = clamped;
         // deferred(패널 체크)에서는 generation 강제 재계산을 건너뛰어 순간 정지를 줄임
         if (intent === "immediate") {

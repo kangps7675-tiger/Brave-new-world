@@ -7778,7 +7778,7 @@ export function GlobeDashboard({
         externalLayerChips={
           <ExternalLayerChips
             lang={labelLanguage}
-            prefs={layerPrefs}
+            prefs={draftPrefs}
             onToggle={togglePref}
             compact={isCompactUi}
           />
