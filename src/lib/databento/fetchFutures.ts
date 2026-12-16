@@ -49,9 +49,9 @@ function isoDateDaysAgo(days: number): string {
 async function fetchOhlcv1d(
   apiKey: string,
   yahooSymbol: DatabentoFuturesYahooSymbol,
-): Promise<number[]> {
+): Promise<{ closes: number[]; times: number[] }> {
   const inst = databentoInstrumentForYahoo(yahooSymbol);
-  if (!inst) return [];
+  if (!inst) return { closes: [], times: [] };
 
   const start = isoDateDaysAgo(SPARK_DAYS + 5);
   const end = isoDateDaysAgo(0);
@@ -78,24 +78,32 @@ async function fetchOhlcv1d(
       signal: controller.signal,
     });
     if (!res.ok) {
-      return [];
+      return { closes: [], times: [] };
     }
     const text = await res.text();
-    const closes: number[] = [];
+    const bars: Array<{ close: number; time: number }> = [];
     for (const line of text.split("\n")) {
       const trimmed = line.trim();
       if (!trimmed) continue;
       try {
         const row = JSON.parse(trimmed) as OhlcvJsonRow;
         const close = finiteNumber(row.close);
-        if (close != null) closes.push(normalizePrice(close));
+        const time = row.ts_event != null ? Date.parse(row.ts_event) : NaN;
+        if (close != null && Number.isFinite(time)) {
+          bars.push({ close: normalizePrice(close), time });
+        }
       } catch {
         // skip non-json lines
       }
     }
-    return closes;
+    // 스파크라인 축은 과거→미래 순 — 응답 순서가 달라도 시각으로 맞춘다
+    bars.sort((a, b) => a.time - b.time);
+    return {
+      closes: bars.map((bar) => bar.close),
+      times: bars.map((bar) => bar.time),
+    };
   } catch {
-    return [];
+    return { closes: [], times: [] };
   } finally {
     clearTimeout(timer);
   }
@@ -105,6 +113,7 @@ function toTickerItem(
   yahooSymbol: DatabentoFuturesYahooSymbol,
   label: string,
   sparkline: number[],
+  sparklineAt: number[] = [],
 ): StockTickerItem | null {
   if (sparkline.length < 1) return null;
   const price = sparkline[sparkline.length - 1]!;
@@ -119,6 +128,7 @@ function toTickerItem(
     changeBasis: "prev-day",
     asOf: new Date().toISOString().slice(0, 10),
     sparkline,
+    sparklineAt,
   };
 }
 
@@ -135,9 +145,9 @@ export async function fetchDatabentoFuturesTickers(
 
   await Promise.all(
     DATABENTO_FUTURES_YAHOO_SYMBOLS.map(async (yahooSymbol) => {
-      const sparkline = await fetchOhlcv1d(apiKey, yahooSymbol);
+      const { closes, times } = await fetchOhlcv1d(apiKey, yahooSymbol);
       const label = labelBySymbol.get(yahooSymbol) ?? yahooSymbol;
-      const item = toTickerItem(yahooSymbol, label, sparkline);
+      const item = toTickerItem(yahooSymbol, label, closes, times);
       if (item) out.set(yahooSymbol, item);
     }),
   );

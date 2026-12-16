@@ -106,10 +106,41 @@ function prevDayChangePercent(
   return null;
 }
 
+type DatedSparkline = { closes: number[]; times: number[] };
+
+function barTimeMs(value: unknown): number | null {
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (typeof value === "string" || typeof value === "number") {
+    const ms = new Date(value).getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
+/** 차트 봉 목록 → 같은 순서·길이의 종가와 시각. 닫은 값이나 시각이 깨진 봉은 둘 다 버린다 */
+function chartQuotesToSparkline(
+  quotes: Array<{ date?: Date | string | null; close?: number | null }>,
+): DatedSparkline {
+  const closes: number[] = [];
+  const times: number[] = [];
+  for (const bar of quotes) {
+    const close = finiteNumber(bar.close);
+    const time = barTimeMs(bar.date);
+    if (close == null || time == null) continue;
+    closes.push(close);
+    times.push(time);
+  }
+  return { closes, times };
+}
+
 function toTickerItem(
   config: StockTickerSymbol,
   quote: Record<string, unknown> | undefined,
   sparkline: number[],
+  sparklineAt: number[] = [],
 ): StockTickerItem {
   const price = finiteNumber(quote?.regularMarketPrice);
   const changePercent = prevDayChangePercent(quote, sparkline);
@@ -122,6 +153,7 @@ function toTickerItem(
     changeBasis: "prev-day",
     asOf: null,
     sparkline,
+    sparklineAt,
   };
 }
 
@@ -245,18 +277,16 @@ function chartQuotes(chart: unknown): Array<{ date?: Date | string | null; close
   return Array.isArray(quotes) ? (quotes as Array<{ date?: Date | string | null; close?: number | null }>) : [];
 }
 
-/** 일봉 종가 스파크라인 — 전일대비 추세와 같은 축 */
-async function fetchDailySparkline(symbol: string): Promise<number[]> {
+/** 일봉 종가 스파크라인 — 전일대비 추세와 같은 축. 봉 시각도 같이 들고 온다 */
+async function fetchDailySparkline(symbol: string): Promise<DatedSparkline> {
   try {
     const chart = await yahooFinance.chart(symbol, {
       period1: new Date(Date.now() - DAILY_SPARK_DAYS * 24 * 60 * 60 * 1000),
       interval: "1d",
     });
-    return chartQuotes(chart)
-      .map((bar) => finiteNumber(bar.close))
-      .filter((value): value is number => value != null);
+    return chartQuotesToSparkline(chartQuotes(chart));
   } catch {
-    return [];
+    return { closes: [], times: [] };
   }
 }
 
@@ -319,6 +349,10 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
           fred.sparkline.length > 0
             ? fred.sparkline
             : (bySymbol.get(config.symbol)?.sparkline ?? []),
+        sparklineAt:
+          fred.sparkline.length > 0
+            ? fred.sparklineAt
+            : (bySymbol.get(config.symbol)?.sparklineAt ?? []),
       });
     }
   }
@@ -393,7 +427,13 @@ async function fetchYahooTickers(
     if (symbol) quoteBySymbol.set(symbol, quote);
   }
 
-  return configs.map((config, index) =>
-    toTickerItem(config, quoteBySymbol.get(config.symbol), sparklines[index] ?? []),
-  );
+  return configs.map((config, index) => {
+    const spark = sparklines[index] ?? { closes: [], times: [] };
+    return toTickerItem(
+      config,
+      quoteBySymbol.get(config.symbol),
+      spark.closes,
+      spark.times,
+    );
+  });
 }

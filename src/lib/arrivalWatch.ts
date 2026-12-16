@@ -206,6 +206,7 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
         {
           kind: "breaking",
           title: banner.item.title,
+          text: banner.item.text ?? null,
           source: banner.item.source ?? null,
           category: banner.item.category ?? null,
           market: banner.market,

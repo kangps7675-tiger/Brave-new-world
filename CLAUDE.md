@@ -119,6 +119,15 @@
 - 못 받은 값은 비운다. 0%나 0bp로 채우지 않는다. 같은 이유로 새 사건 이름 규칙이 바뀌면 `ratePath.ts`의 정규식과 `docs/macro-intelligence.md`를 같이 고친다.
 - 다른 열린 PR과 부딪히지 않게 코드는 `src/lib/macro/*`·`src/app/api/macro-signals`·`src/components/globe/macro/*`에만 두고, `PolymarketPanel.tsx`는 마운트 한 줄만 건드린다.
 
+## 속보 ↔ 시세 연결 (2026-12-16)
+
+위쪽 속보 배너 아래에 그 속보와 걸리는 자산 1~2개를 심볼·전일 대비 등락률·미니 스파크라인 칩으로 붙이고, 칩을 누르면 속보가 들어온 시각에 세로선 핀을 꽂은 시세 창이 열린다.
+- 칩은 `src/lib/breakingMarketLink.ts`의 `pickBreakingMarketChips`가 고른다. 원자재 사안은 `macro/commodityReaction.ts`의 `themesInText`(중동·호르무즈 → 브렌트유·WTI, 우크라이나·흑해 → 밀, 중국·관세 → 구리, 유럽·LNG → 천연가스)를 쓰고, 금(`GC=F`)·VIX(`^VIX`)만 이 모듈 사전에 더한다.
+- 값은 `/api/stock-tickers` 응답에 실제로 있는 것만 쓴다. 등락률이 없거나 스파크라인 점이 2개 미만인 종목은 칩을 만들지 않고, 매칭이 없으면 자산 줄 자체가 서지 않는다.
+- 핀은 `sparklineAt`(스파크라인 점의 시각)으로 위치를 잰다. Yahoo 일봉·Databento `ts_event`·FRED 관측일에서 채우고, 응답 시각 `receivedAt`으로 마지막 점(오늘 아직 안 끝난 봉)의 시각을 맞춘다(`axisTimesWithQuote`). 시간축이 없거나 속보 시각이 범위 밖이면 핀을 찍지 않고 그 사실만 적는다.
+- 칩을 누르면 `focusBreakingMarket`이 상태를 세우고 `BreakingMarketPinWindow`(GlobeDashboard에 상시 마운트)가 창을 그린다. 같은 상태를 `IntelRelatedMarketsPanel`의 카드 스파크라인도 읽어 해당 자산 카드에 같은 핀을 꽂는다.
+- 배너의 매칭 글은 `flashAlert.text`(제목·본문·원문)다. `arrivalWatch`가 속보 도착 알림을 세울 때 같이 넘긴다.
+
 ## 조직도 칸 숫자 배지 (2026-12-16)
 
 왼쪽 도구 독의 「조직도」 칸 모서리에 최근 30일 안 신임·역할 변동 건수를 숫자로 붙인다(`src/lib/leadership/dockBadge.ts`, 칸 컴포넌트는 `LeftIconDock`의 `badge`). 0이면 숫자를 달지 않는다. 세는 기준일은 오늘이 아니라 자료 확인일(`LEADERSHIP_AS_OF`)이라, 자료를 새로 확인하지 않으면 숫자가 그대로다. 마우스를 올리면 뜨는 설명에 건수, 교체 예정(지명만 된 자리) 건수, 자료 기준일이 같이 나온다.
