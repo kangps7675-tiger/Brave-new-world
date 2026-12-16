@@ -245,5 +245,35 @@
     "issuerId": "md",
     "url": "https://mfa.gov.md/en/press/feed.xml",
     "label": "몰도바 외교부 보도자료(영문)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.federalreserve.gov/feeds/press_monetary.xml",
+    "label": "미국 연준 · 통화정책 발표(FOMC 성명·의사록·경제전망)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
+    "label": "미국 연준 · 이사 연설"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eia.gov/rss/press_rss.xml",
+    "label": "미국 에너지정보청(EIA) · 보도자료(단기 에너지 전망)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eia.gov/rss/todayinenergy.xml",
+    "label": "미국 에너지정보청(EIA) · Today in Energy(세계·가격·전망만)"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://www.ecb.europa.eu/rss/press.html",
+    "label": "유럽중앙은행(ECB) · 보도자료·연설(통화정책·경제만)"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
+    "label": "일본은행(BOJ) · 신착(통화정책·단칸만)"
   }
 ]

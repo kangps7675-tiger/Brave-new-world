@@ -73,6 +73,15 @@ export const TOPIC_LABELS: Record<string, { ko: string; en: string }> = {
   "critical-minerals": { ko: "핵심광물", en: "critical minerals" },
   "tech-supply-chain": { ko: "기술 공급망", en: "tech supply chain" },
   "biotech-quantum": { ko: "바이오·양자", en: "biotech/quantum" },
+  macro: { ko: "거시", en: "macro" },
+  "monetary-policy": { ko: "통화정책", en: "monetary policy" },
+  rates: { ko: "금리", en: "rates" },
+  inflation: { ko: "물가", en: "inflation" },
+  "labor-market": { ko: "고용", en: "labor market" },
+  growth: { ko: "경기", en: "growth" },
+  tariff: { ko: "관세", en: "tariffs" },
+  fiscal: { ko: "재정", en: "fiscal" },
+  energy: { ko: "에너지", en: "energy" },
 };
 
 /** StackItem.sea → 화면에 쓰는 해역 이름 */

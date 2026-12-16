@@ -12,10 +12,12 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 export const TOPIC_KO: Record<string, string> = {
   semiconductor: "반도체", "ai-compute": "AI 연산", "defense-industry": "방산", "export-control": "수출통제", sanctions: "제재",
   "investment-screening": "투자심사", "critical-minerals": "핵심광물", "tech-supply-chain": "기술 공급망", "biotech-quantum": "바이오·양자",
+  macro: "거시", "monetary-policy": "통화정책", rates: "금리", inflation: "물가", "labor-market": "고용", growth: "경기", tariff: "관세", fiscal: "재정", energy: "에너지",
 };
 export const TOPIC_EN: Record<string, string> = {
   semiconductor: "semiconductors", "ai-compute": "AI compute", "defense-industry": "defense", "export-control": "export controls", sanctions: "sanctions",
   "investment-screening": "investment screening", "critical-minerals": "critical minerals", "tech-supply-chain": "tech supply chain", "biotech-quantum": "biotech/quantum",
+  macro: "macro", "monetary-policy": "monetary policy", rates: "rates", inflation: "inflation", "labor-market": "labor market", growth: "growth", tariff: "tariffs", fiscal: "fiscal", energy: "energy",
 };
 
 /**

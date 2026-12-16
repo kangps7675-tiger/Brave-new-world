@@ -1,6 +1,7 @@
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
 import type { DocKind, DocWeight, IssuerId } from "@/data/officialDocs";
 import { classifyDocKind, weightOf } from "@/lib/officialDocs/classify";
+import { agencyDocVerdict } from "@/lib/officialDocs/macroAgencies";
 
 export type DocCandidate = {
   issuerId: IssuerId;
@@ -31,6 +32,21 @@ function linkOf(block: string): string {
   return href ?? tag(block, "link");
 }
 
+/**
+ * 피드 항목의 상대 주소를 절대 주소로 만든다(EIA 보도자료 피드는 `/pressroom/releases/press595.php` 꼴로 준다).
+ * 기준은 피드 주소이고, 절대 주소는 그대로 둔다.
+ */
+function absoluteUrl(url: string, base?: string): string {
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  if (!base) return url;
+  try {
+    return new URL(url, base).toString();
+  } catch {
+    return url;
+  }
+}
+
 function isoDay(value: string): string | null {
   if (!value) return null;
   const at = Date.parse(value);
@@ -41,14 +57,14 @@ function isoDay(value: string): string | null {
  * RSS·Atom을 후보로 바꾼다. 뉴스용 파서와 달리 제목을 자르지 않는다
  * ("Joint Statement - US and Japan" 같은 제목의 " - " 뒤를 매체명으로 오해하지 않는다).
  */
-export function parseOfficialFeed(xml: string, issuerId: IssuerId): DocCandidate[] {
+export function parseOfficialFeed(xml: string, issuerId: IssuerId, baseUrl?: string): DocCandidate[] {
   if (/^\s*<(!doctype\s+html|html)/i.test(xml)) return [];
   const blocks = Array.from(xml.matchAll(/<item[\s>]([\s\S]*?)<\/item>/gi)).map((m) => m[1]);
   const entries = blocks.length > 0 ? blocks : Array.from(xml.matchAll(/<entry[\s>]([\s\S]*?)<\/entry>/gi)).map((m) => m[1]);
   const out: DocCandidate[] = [];
   for (const block of entries) {
     const title = tag(block, "title");
-    const url = linkOf(block);
+    const url = absoluteUrl(linkOf(block).trim(), baseUrl);
     if (!title || !/^https?:\/\//i.test(url)) continue;
     const kind = classifyDocKind(title);
     out.push({
@@ -73,6 +89,10 @@ export function parseOfficialFeed(xml: string, issuerId: IssuerId): DocCandidate
  * 한국도 같다: 정책브리핑 RSS가 중단돼(2026-07-01) 외교부·국방부 보도자료 목록이 유일한 한국 수집원이고, 국문 제목은 분류기가 종류를 못 가른다.
  */
 export function worthKeeping(row: DocCandidate): boolean {
+  // 거시 기관(연준·EIA·ECB·일본은행) 문서는 종류와 상관없이 이 기관 규칙으로만 가른다.
+  // 통화정책 발표·연설은 분류기가 보도자료·발언으로 떨어뜨리는데, 그걸 버리면 금리·물가 근거가 통째로 사라진다.
+  const macro = agencyDocVerdict(row);
+  if (macro) return macro.keep;
   if (row.issuerId === "ru" || row.issuerId === "kr") return true;
   // 일본 방위성은 방위·북한 미사일 발표가 곧 정부 입장이라 모두 남긴다
   if (row.issuerId === "jp" && /(^|\.)mod\.go\.jp\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;

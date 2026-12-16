@@ -173,6 +173,15 @@ function topicLabelsOf(tags: string | undefined, en: boolean): string[] {
     "critical-minerals": en ? "critical minerals" : "핵심광물",
     "tech-supply-chain": en ? "tech supply chain" : "기술 공급망",
     "biotech-quantum": en ? "biotech and quantum" : "바이오·양자",
+    macro: en ? "macro" : "거시",
+    "monetary-policy": en ? "monetary policy" : "통화정책",
+    rates: en ? "rates" : "금리",
+    inflation: en ? "inflation" : "물가",
+    "labor-market": en ? "labor market" : "고용",
+    growth: en ? "growth" : "경기",
+    tariff: en ? "tariffs" : "관세",
+    fiscal: en ? "fiscal" : "재정",
+    energy: en ? "energy" : "에너지",
   };
   return tags
     .split(",")

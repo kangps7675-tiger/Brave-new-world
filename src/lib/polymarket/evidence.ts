@@ -2,6 +2,7 @@ import { MAJOR_SCHEDULES } from "@/data/majorSchedules";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { schedulePhase } from "@/lib/majorSchedule";
 import type { NewsTheater } from "@/lib/news/types";
+import { macroDocMatchesMarket } from "@/lib/officialDocs/macroAgencies";
 import { classifyTopic, matchKeywordIds, matchMarketFallback, matchMarketSignal, matchesCountry, signalTheaterIds, theaterSubjectsPresent } from "@/lib/polymarket/keywords";
 import { daysUntil } from "@/lib/polymarket/markets";
 import { questionPolarity } from "@/lib/polymarket/polarity";
@@ -152,6 +153,11 @@ function signalMarketOf(
  * 최근 14일 안에서 마켓의 주체와 사안이 둘 다 맞는 공식문서만 센다.
  * 주체만 겹치는 문서(`이란`이 들어간 일반 외교 단신)는 붙이지 않는다.
  *
+ * 거시 시장(금리·물가·경기·에너지)은 나라·행위자 사전에 걸리지 않아 이 규칙만으로는 0건이 된다.
+ * 그래서 같은 지역의 1차 기관 문서(연준·EIA·ECB·일본은행)를 사안으로 맞대는 길을 함께 본다
+ * (`macroDocMatchesMarket`) — "Fed rate cut" 질문에 FOMC 성명이, "ECB rate cut" 질문에는 ECB 결정이 붙고
+ * 다른 나라 중앙은행 문서는 붙지 않는다.
+ *
  * `fallbackWhenEmpty`를 켜면 정확히 맞는 문서가 0건일 때만 같은 주체·무대까지 넓혀 다시 센다.
  * 넓혀 센 사실은 `match: "fallback"`으로 남겨 화면이 구분해 적는다.
  */
@@ -165,7 +171,13 @@ export function officialDocsReviewed(
   const signalMarket = signalMarketOf(market);
   const inWindow = docs.filter((doc) => doc.publishedAt >= since);
   const byDate = (a: EvidenceDocItem, b: EvidenceDocItem) => (a.publishedAt < b.publishedAt ? 1 : -1);
-  const strict = inWindow.filter((doc) => matchMarketSignal(docText(doc), signalMarket).ok).sort(byDate);
+  const strict = inWindow
+    .filter(
+      (doc) =>
+        matchMarketSignal(docText(doc), signalMarket).ok ||
+        macroDocMatchesMarket(market.question ?? "", { url: doc.url, title: docText(doc) }),
+    )
+    .sort(byDate);
   if (strict.length > 0 || !fallbackWhenEmpty) {
     return { docs: strict, match: strict.length > 0 ? "strict" : "none" };
   }
