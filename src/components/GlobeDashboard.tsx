@@ -2650,6 +2650,16 @@ export function GlobeDashboard({
   const deskInboxToggleShown = showDeskInboxToggle(deskChromeState);
   const deskInboxStacked = stackInboxOverDock(deskChromeState);
 
+  // 수신함이 열리면 아래 가운데 크롬(수신 띠·레이어 칩)이 패널 밑으로 들어가지 않게 CSS가 위치를 옮긴다
+  useEffect(() => {
+    if (!deskInboxShown || isPhoneUi) return;
+    const root = document.documentElement;
+    root.dataset.deskInbox = "open";
+    return () => {
+      delete root.dataset.deskInbox;
+    };
+  }, [deskInboxShown, isPhoneUi]);
+
   /**
    * 수신함 속보 ↔ 예측 마켓 연결. 수신함이 떠 있을 때만 목록을 받는다.
    * 붙은 속보는 수신함 맨 위로 올라가고, 카드에 「Polymarket 42%」 딱지가 붙는다.

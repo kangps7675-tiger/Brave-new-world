@@ -1404,6 +1404,21 @@ html[data-layer-drawer="open"][data-device="desktop-wide"] .cv-bottom-chrome-abo
   max-width: calc(100vw - var(--intel-drawer-w) - 2.5rem);
 }
 
+/* 오른쪽 수신함(26rem + 양쪽 여백)이 열려 있고 화면이 좁으면 아래 가운데 크롬을 「패널 왼쪽 남은 공간」의 가운데로 옮긴다.
+   36rem 기둥이 화면 중앙에 서면 폭 1432px 아래에서 패널 밑으로 들어간다. */
+@media (max-width: 1432px) {
+  html[data-desk-inbox="open"][data-device="desktop"] .cv-bottom-chrome-above-stack,
+  html[data-desk-inbox="open"][data-device="desktop-wide"] .cv-bottom-chrome-above-stack {
+    left: calc((100vw - 27.5rem) / 2);
+    max-width: calc(100vw - 27.5rem - 4.5rem);
+  }
+  html[data-layer-drawer="open"][data-desk-inbox="open"][data-device="desktop"] .cv-bottom-chrome-above-stack,
+  html[data-layer-drawer="open"][data-desk-inbox="open"][data-device="desktop-wide"] .cv-bottom-chrome-above-stack {
+    left: calc(0.75rem + var(--intel-drawer-w) + (100vw - 0.75rem - var(--intel-drawer-w) - 27.5rem) / 2);
+    max-width: calc(100vw - var(--intel-drawer-w) - 27.5rem - 3rem);
+  }
+}
+
 /* 유일한 세로 스크롤 포트: 위·아래 터치 스크롤 (중첩 overflow-y-auto 금지) */
 .intel-scroll-y {
   -webkit-overflow-scrolling: touch;

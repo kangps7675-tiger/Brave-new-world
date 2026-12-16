@@ -33,3 +33,13 @@ describe("수신함은 도크 위에 겹쳐 서고, 도크는 제자리다", () 
     expect(Z.alert).toBeGreaterThan(Z.mapControl);
   });
 });
+
+describe("아래 가운데 크롬과 수신함", () => {
+  it("수신함이 열리면 html에 표시를 달고 CSS가 기둥을 옮긴다", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    const dash = readFileSync(new URL("../components/GlobeDashboard.tsx", import.meta.url), "utf8");
+    expect(dash).toContain('root.dataset.deskInbox = "open"');
+    expect(css).toContain('html[data-desk-inbox="open"][data-device="desktop"] .cv-bottom-chrome-above-stack');
+  });
+});
