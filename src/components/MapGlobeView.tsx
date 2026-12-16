@@ -3551,15 +3551,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                       ? {
                           layout: { "line-cap": "round", "line-join": "round" },
                           paint: {
-                            "line-color": CITY_GLOW_COLOR,
+                            "line-color": spec.color ?? CITY_GLOW_COLOR,
                             "line-opacity": cityGlowOpacity(spec, 0),
                             "line-width": spec.width,
                             "line-blur": spec.blur,
+                            ...(spec.dash ? { "line-dasharray": [...spec.dash] } : {}),
                           },
                         }
                       : {
                           paint: {
-                            "fill-color": CITY_GLOW_COLOR,
+                            "fill-color": spec.color ?? CITY_GLOW_COLOR,
                             "fill-opacity": cityGlowOpacity(spec, 0),
                             "fill-antialias": true,
                           },

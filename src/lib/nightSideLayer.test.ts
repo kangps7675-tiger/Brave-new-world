@@ -531,6 +531,32 @@ describe("확대 시 야경 교체", () => {
   });
 });
 
+describe("확대 야경 — 가로등 점묘", () => {
+  it("점줄은 점 길이가 거의 0이라 둥근 점으로 찍히고, 두 줄의 간격이 서로 다르다", async () => {
+    const m = await import("./nightSideLayer");
+    const lamps = m.CITY_GLOW_SPECS.filter((s) => s.id.startsWith("night-road-lamps"));
+    expect(lamps.length).toBe(2);
+    for (const lamp of lamps) {
+      expect(lamp.dash).toBeDefined();
+      expect(lamp.dash![0]).toBeLessThan(0.1);
+      expect(lamp.dash![1]).toBeGreaterThan(2);
+    }
+    // 주기가 맞으면 두 줄의 점이 겹쳐 한 줄로 보인다. 정수비로 나눠떨어지지 않아야 한다.
+    const [a, b] = lamps.map((l) => l.dash![1] + l.dash![0]);
+    const ratio = a! / b!;
+    expect(Math.abs(ratio * 10 - Math.round(ratio * 10))).toBeGreaterThan(0.01);
+  });
+
+  it("점줄은 골목 줌에서만 켜지고 약한 기기에는 올리지 않는다", async () => {
+    const m = await import("./nightSideLayer");
+    for (const lamp of m.CITY_GLOW_SPECS.filter((s) => s.id.startsWith("night-road-lamps"))) {
+      expect(lamp.minzoom).toBeGreaterThanOrEqual(12.5);
+      expect(lamp.lite).toBeFalsy();
+    }
+    expect(m.cityGlowSpecsFor(true).some((s) => s.id.startsWith("night-road-lamps"))).toBe(false);
+  });
+});
+
 describe("applyNightSide — 야경 타일 줌 상한", () => {
   it("lightsMaxZoom을 주면 야경 소스의 maxzoom이 그 값이다", () => {
     const sources = new Map<string, Record<string, unknown>>();

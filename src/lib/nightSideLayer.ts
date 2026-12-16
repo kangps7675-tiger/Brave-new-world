@@ -119,9 +119,16 @@ export interface CityGlowSpec {
   fadeFrom: number;
   fadeTo: number;
   max: number;
+  /** 색. 없으면 `CITY_GLOW_COLOR` */
+  color?: string;
   /** line-width (줌별) — line 레이어만 */
   width?: unknown[];
   blur?: unknown[];
+  /**
+   * line-dasharray([점 길이, 빈 길이], 선 너비의 배수). 점 길이를 거의 0으로 주고 끝을 둥글게 하면
+   * 길을 따라 가로등 점이 줄지어 찍힌다. 미리 굽는 데이터 없이 타일의 길 선만으로 된다.
+   */
+  dash?: readonly [number, number];
   /** 약한 기기·초경량 모드에서도 올리는 레이어 */
   lite?: boolean;
 }
@@ -202,6 +209,44 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     max: 0.6,
     width: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.8, 15, 1.3, 18, 3],
     blur: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 17, 1.2],
+  },
+  {
+    // 점묘 — 길 선 위에 가로등 점이 줄지어 찍힌다. 선 너비가 곧 점 크기이고 간격은 그 3배 남짓이다.
+    id: "night-road-lamps",
+    type: "line",
+    sourceLayer: "transportation",
+    filter: [
+      "in",
+      ["get", "class"],
+      ["literal", ["secondary", "tertiary", "minor", "service"]],
+    ],
+    minzoom: 12.5,
+    fadeFrom: 12.5,
+    fadeTo: 14,
+    max: 0.95,
+    color: "#fff1c9",
+    dash: [0.01, 3.2],
+    width: ["interpolate", ["linear"], ["zoom"], 13, 1.1, 16, 2.4, 19, 4.5],
+    blur: ["interpolate", ["linear"], ["zoom"], 13, 0.2, 19, 0.8],
+  },
+  {
+    // 같은 길에 간격이 다른 점줄을 한 겹 더 얹는다. 두 줄의 주기가 맞지 않아 점이 자로 잰 듯 서지 않는다.
+    id: "night-road-lamps-b",
+    type: "line",
+    sourceLayer: "transportation",
+    filter: [
+      "in",
+      ["get", "class"],
+      ["literal", ["secondary", "tertiary", "minor", "service"]],
+    ],
+    minzoom: 13,
+    fadeFrom: 13,
+    fadeTo: 14.5,
+    max: 0.7,
+    color: "#ffc978",
+    dash: [0.01, 4.7],
+    width: ["interpolate", ["linear"], ["zoom"], 13, 0.9, 16, 2, 19, 3.8],
+    blur: ["interpolate", ["linear"], ["zoom"], 13, 0.2, 19, 0.7],
   },
   {
     id: "night-building-glow",
