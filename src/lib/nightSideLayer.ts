@@ -91,17 +91,98 @@ export const NIGHT_LIGHTS_RASTER_OPACITY = [
   0,
 ] as const;
 
+/** 시가지 바탕 면 불빛 레이어 id (기존) */
 export const CITY_GLOW_LAYER_ID = "night-city-glow";
-/** 시가지 면 불빛의 따뜻한 색 — 야경 위성 사진의 나트륨등 색에 맞춘다 */
+/** 시가지 불빛의 따뜻한 색 — 야경 위성 사진의 나트륨등 색에 맞춘다 */
 export const CITY_GLOW_COLOR = "#ffc66e";
-/** 한밤의 시가지 면 불투명도 상한. 낮에는 밤의 정도를 곱해 0이 된다 */
-export const CITY_GLOW_MAX_OPACITY = 0.42;
+/** 한밤의 시가지 바탕 면 불투명도 상한. 길·건물 불빛이 주인공이라 옅게 깐다 */
+export const CITY_GLOW_MAX_OPACITY = 0.2;
 
-/** 밤의 정도(0~1)를 받아 시가지 면 불빛의 fill-opacity를 낸다. 줌 6.5부터 나타나고 9에서 다 찬다 */
-export function cityGlowOpacity(nightWeight: number): unknown {
+/**
+ * 확대 야경 — 위성 사진은 줌 8에서 끝나므로 그 위는 바탕지도 벡터로 그린다.
+ * 실제 야경은 가로등이 켜진 길의 그물이라 길을 가는 선으로 밝히고, 큰 길은 낮은 줌부터,
+ * 골목은 높은 줌에서만 켠다. 건물 윤곽은 줌 14부터 약하게 얹는다.
+ * 세기는 `nightWeight`(0 낮 ~ 1 한밤)를 곱해 낮에는 0이 된다.
+ */
+export interface CityGlowSpec {
+  id: string;
+  type: "fill" | "line";
+  sourceLayer: "landuse" | "transportation" | "building";
+  filter: unknown[] | null;
+  minzoom: number;
+  /** 불투명도가 0에서 max까지 차오르는 줌 구간 */
+  fadeFrom: number;
+  fadeTo: number;
+  max: number;
+  /** line-width (줌별) — line 레이어만 */
+  width?: unknown[];
+  blur?: unknown[];
+}
+
+export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
+  {
+    id: CITY_GLOW_LAYER_ID,
+    type: "fill",
+    sourceLayer: "landuse",
+    filter: ["in", ["get", "class"], ["literal", ["residential", "commercial", "retail", "industrial"]]],
+    minzoom: 6.5,
+    fadeFrom: 6.5,
+    fadeTo: 9,
+    max: CITY_GLOW_MAX_OPACITY,
+  },
+  {
+    id: "night-road-glow-major",
+    type: "line",
+    sourceLayer: "transportation",
+    filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]],
+    minzoom: 7.5,
+    fadeFrom: 7.5,
+    fadeTo: 9.5,
+    max: 0.75,
+    width: ["interpolate", ["linear"], ["zoom"], 8, 0.7, 12, 2, 16, 5],
+    blur: ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 2],
+  },
+  {
+    id: "night-road-glow-mid",
+    type: "line",
+    sourceLayer: "transportation",
+    filter: ["in", ["get", "class"], ["literal", ["secondary", "tertiary"]]],
+    minzoom: 9.5,
+    fadeFrom: 9.5,
+    fadeTo: 11.5,
+    max: 0.6,
+    width: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 14, 1.4, 17, 3],
+    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 1.5],
+  },
+  {
+    id: "night-road-glow-minor",
+    type: "line",
+    sourceLayer: "transportation",
+    filter: ["in", ["get", "class"], ["literal", ["minor", "service"]]],
+    minzoom: 11.5,
+    fadeFrom: 11.5,
+    fadeTo: 13,
+    max: 0.5,
+    width: ["interpolate", ["linear"], ["zoom"], 12, 0.3, 15, 1, 18, 2.5],
+    blur: ["interpolate", ["linear"], ["zoom"], 12, 0.3, 17, 1.2],
+  },
+  {
+    id: "night-building-glow",
+    type: "fill",
+    sourceLayer: "building",
+    filter: null,
+    minzoom: 14,
+    fadeFrom: 14,
+    fadeTo: 15.5,
+    max: 0.3,
+  },
+];
+
+/** 밤의 정도(0~1)를 받아 한 레이어의 불투명도 식을 낸다 */
+export function cityGlowOpacity(spec: CityGlowSpec, nightWeight: number): unknown {
   const w = Math.max(0, Math.min(1, nightWeight));
-  const peak = Number((CITY_GLOW_MAX_OPACITY * w).toFixed(3));
-  return ["interpolate", ["linear"], ["zoom"], 6.5, 0, 9, peak, 14, Number((peak * 0.7).toFixed(3))];
+  const peak = Number((spec.max * w).toFixed(3));
+  return ["interpolate", ["linear"], ["zoom"], spec.fadeFrom, 0, spec.fadeTo, peak];
 }
 
 /** 깊은 밤 색 — 검정이 아니라 남색이라야 바다·육지가 남색 톤으로 남는다 */

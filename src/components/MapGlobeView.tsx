@@ -13,6 +13,7 @@ import {
 } from "@/lib/flyTargetPulse";
 import {
   forwardRef,
+  type ComponentType,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -202,7 +203,7 @@ import {
 import {
   applyNightSide,
   CITY_GLOW_COLOR,
-  CITY_GLOW_LAYER_ID,
+  CITY_GLOW_SPECS,
   cityGlowOpacity,
   registerNightTileProtocols,
   type NightLayerMap,
@@ -299,6 +300,9 @@ function syncNightSide(map: BasemapMapLike, on: boolean, ultraLite: boolean): vo
     sun: subsolarPoint(Date.now()),
   });
 }
+
+/** 길·건물·면 불빛 레이어는 종류별 속성이 달라 느슨한 타입으로 넘긴다 */
+const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 
 function applyTerrainForMap(
   map: BasemapMapLike,
@@ -755,10 +759,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!map) return;
     const update = () => {
       try {
-        if (!map.getLayer(CITY_GLOW_LAYER_ID)) return;
         const c = map.getCenter();
-        const sin = solarSinElevation(c.lat, c.lng, subsolarPoint(Date.now()));
-        map.setPaintProperty(CITY_GLOW_LAYER_ID, "fill-opacity", cityGlowOpacity(nightShadeWeight(sin)) as never);
+        const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, subsolarPoint(Date.now())));
+        for (const spec of CITY_GLOW_SPECS) {
+          if (!map.getLayer(spec.id)) continue;
+          map.setPaintProperty(
+            spec.id,
+            spec.type === "line" ? "line-opacity" : "fill-opacity",
+            cityGlowOpacity(spec, weight) as never,
+          );
+        }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
       }
@@ -3527,21 +3537,42 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
             />
-            {/* 확대하면 위성 야경이 깨지므로, 같은 시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
-            {extrasFit && showNightSide ? (
-              <Layer
-                id={CITY_GLOW_LAYER_ID}
-                type="fill"
-                source-layer="landuse"
-                minzoom={CITY_FOOTPRINT_MIN_ZOOM}
-                filter={["in", ["get", "class"], ["literal", [...CITY_FOOTPRINT_CLASSES]]] as never}
-                paint={{
-                  "fill-color": CITY_GLOW_COLOR,
-                  "fill-opacity": cityGlowOpacity(0) as never,
-                  "fill-antialias": true,
-                }}
-              />
-            ) : null}
+            {/* 확대하면 위성 야경이 깨지므로 길·건물·시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
+            {extrasFit && showNightSide
+              ? CITY_GLOW_SPECS.map((spec) => {
+                  const layerProps: Record<string, unknown> =
+                    spec.type === "line"
+                      ? {
+                          layout: { "line-cap": "round", "line-join": "round" },
+                          paint: {
+                            "line-color": CITY_GLOW_COLOR,
+                            "line-opacity": cityGlowOpacity(spec, 0),
+                            "line-width": spec.width,
+                            "line-blur": spec.blur,
+                          },
+                        }
+                      : {
+                          paint: {
+                            "fill-color": CITY_GLOW_COLOR,
+                            "fill-opacity": cityGlowOpacity(spec, 0),
+                            "fill-antialias": true,
+                          },
+                        };
+                  return (
+                    <LooseLayer
+                      {...({
+                        key: spec.id,
+                        id: spec.id,
+                        type: spec.type,
+                        "source-layer": spec.sourceLayer,
+                        minzoom: spec.minzoom,
+                        ...(spec.filter ? { filter: spec.filter } : {}),
+                        ...layerProps,
+                      } as Record<string, unknown>)}
+                    />
+                  );
+                })
+              : null}
           </Source>
         ) : null}
 

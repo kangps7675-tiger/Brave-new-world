@@ -487,11 +487,21 @@ describe("확대 시 야경 교체", () => {
     expect(expr.slice(-2)).toEqual([8.5, 0]);
   });
 
-  it("시가지 면 불빛은 낮이면 0, 한밤이면 상한까지 오른다", async () => {
+  it("길·건물·시가지 불빛은 낮이면 0, 한밤이면 상한까지 오른다", async () => {
     const m = await import("./nightSideLayer");
-    const peak = (w: number) => (m.cityGlowOpacity(w) as unknown[])[6];
-    expect(peak(0)).toBe(0);
-    expect(peak(1)).toBe(m.CITY_GLOW_MAX_OPACITY);
-    expect(peak(2)).toBe(m.CITY_GLOW_MAX_OPACITY);
+    for (const spec of m.CITY_GLOW_SPECS) {
+      const peak = (w: number) => (m.cityGlowOpacity(spec, w) as unknown[])[6];
+      expect(peak(0)).toBe(0);
+      expect(peak(1)).toBe(spec.max);
+      expect(peak(2)).toBe(spec.max);
+    }
+  });
+
+  it("큰 길은 낮은 줌에서, 골목은 높은 줌에서 켜진다", async () => {
+    const m = await import("./nightSideLayer");
+    const at = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!.minzoom;
+    expect(at("night-road-glow-major")).toBeLessThan(at("night-road-glow-mid"));
+    expect(at("night-road-glow-mid")).toBeLessThan(at("night-road-glow-minor"));
+    expect(at("night-building-glow")).toBeGreaterThanOrEqual(14);
   });
 });
