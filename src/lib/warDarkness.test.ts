@@ -30,7 +30,7 @@ describe("warDarkness", () => {
 
   it("출처와 기간을 밝힌 메타가 있다", () => {
     expect(meta.source).toContain("CC BY 4.0");
-    expect(meta.coverage).toBe("2022-02 ~ 2024-02");
+    expect(meta.coverage).toBe("2021-02 ~ 2023-11 (분기 12개)");
   });
 
   it("파손 비율이 낮으면 0, 높으면 상한까지 오르고 단조 증가한다", () => {
