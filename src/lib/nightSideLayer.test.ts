@@ -531,29 +531,70 @@ describe("확대 시 야경 교체", () => {
   });
 });
 
-describe("확대 야경 — 가로등 점묘", () => {
-  it("점줄은 점 길이가 거의 0이라 둥근 점으로 찍히고, 두 줄의 간격이 서로 다르다", async () => {
+describe("확대 야경 — 가로등·창 점묘", () => {
+  it("길 점줄은 간격이 미터로 고정되도록 줌마다 두 배로 늘고, 두 줄의 간격이 다르다", async () => {
     const m = await import("./nightSideLayer");
-    const lamps = m.CITY_GLOW_SPECS.filter((s) => s.id.startsWith("night-road-lamps"));
-    expect(lamps.length).toBe(2);
-    for (const lamp of lamps) {
-      expect(lamp.dash).toBeDefined();
-      expect(lamp.dash![0]).toBeLessThan(0.1);
-      expect(lamp.dash![1]).toBeGreaterThan(2);
+    const a = m.CITY_GLOW_SPECS.find((s) => s.id === "night-lamps-a")!;
+    const b = m.CITY_GLOW_SPECS.find((s) => s.id === "night-lamps-b")!;
+    for (const spec of [a, b]) {
+      expect(spec.type).toBe("symbol");
+      expect(spec.symbol?.placement).toBe("line");
+      const sp = spec.symbol!.spacing as unknown[];
+      expect(sp.slice(0, 3)).toEqual(["interpolate", ["exponential", 2], ["zoom"]]);
+      // 줌 14 → 17은 세 단계라 8배
+      expect((sp[6] as number) / (sp[4] as number)).toBeCloseTo(8, 5);
     }
-    // 주기가 맞으면 두 줄의 점이 겹쳐 한 줄로 보인다. 정수비로 나눠떨어지지 않아야 한다.
-    const [a, b] = lamps.map((l) => l.dash![1] + l.dash![0]);
-    const ratio = a! / b!;
-    expect(Math.abs(ratio * 10 - Math.round(ratio * 10))).toBeGreaterThan(0.01);
+    const ra = (a.symbol!.spacing as number[])[4]!;
+    const rb = (b.symbol!.spacing as number[])[4]!;
+    const ratio = rb / ra;
+    // 정수비로 나눠떨어지면 두 줄의 점이 겹쳐 한 줄로 보인다
+    expect(Math.abs(ratio * 2 - Math.round(ratio * 2))).toBeGreaterThan(0.05);
   });
 
-  it("점줄은 골목 줌에서만 켜지고 약한 기기에는 올리지 않는다", async () => {
+  it("건물은 다각형마다 점 하나, 점줄·건물 점은 약한 기기에 올리지 않는다", async () => {
     const m = await import("./nightSideLayer");
-    for (const lamp of m.CITY_GLOW_SPECS.filter((s) => s.id.startsWith("night-road-lamps"))) {
-      expect(lamp.minzoom).toBeGreaterThanOrEqual(12.5);
-      expect(lamp.lite).toBeFalsy();
-    }
-    expect(m.cityGlowSpecsFor(true).some((s) => s.id.startsWith("night-road-lamps"))).toBe(false);
+    const dots = m.CITY_GLOW_SPECS.find((s) => s.id === "night-building-dots")!;
+    expect(dots.symbol?.placement).toBe("point");
+    expect(dots.minzoom).toBeGreaterThanOrEqual(15);
+    const symbols = m.CITY_GLOW_SPECS.filter((s) => s.type === "symbol");
+    expect(symbols.length).toBe(4);
+    for (const spec of symbols) expect(spec.lite).toBeFalsy();
+    expect(m.cityGlowSpecsFor(true).some((s) => s.type === "symbol")).toBe(false);
+  });
+
+  it("불빛 점 이미지는 가운데가 밝고 가장자리는 투명하며 색마다 다르다", async () => {
+    const m = await import("./nightSideLayer");
+    const img = m.nightLampSprite();
+    expect(img.width).toBe(m.NIGHT_LAMP_SPRITE_SIZE);
+    expect(img.data.length).toBe(img.width * img.height * 4);
+    const mid = Math.floor(img.width / 2);
+    const px = (i: ReturnType<typeof m.nightLampSprite>, x: number, y: number) => Array.from(i.data.slice((y * i.width + x) * 4, (y * i.width + x) * 4 + 4));
+    expect(px(img, mid, mid)[3]).toBeGreaterThan(200);
+    expect(px(img, 0, 0)[3]).toBe(0);
+    expect(px(img, mid, 0)[3]).toBeLessThan(px(img, mid, mid)[3]!);
+    // 색이 서로 다르다: 번짐 가장자리 쪽 색을 비교한다
+    const edge = (id: (typeof m.NIGHT_LAMP_SPRITE_IDS)[number]) => px(m.nightLampSprite(m.NIGHT_LAMP_PALETTES[id]), mid, mid + 6).slice(0, 3).join(",");
+    expect(new Set(m.NIGHT_LAMP_SPRITE_IDS.map(edge)).size).toBe(m.NIGHT_LAMP_SPRITE_IDS.length);
+  });
+
+  it("점 레이어가 고르는 이미지 이름은 모두 등록된 이미지다", async () => {
+    const m = await import("./nightSideLayer");
+    const names = new Set<string>();
+    const walk = (v: unknown) => {
+      if (typeof v === "string" && v.startsWith("night-lamp-")) names.add(v);
+      else if (Array.isArray(v)) v.forEach(walk);
+    };
+    for (const spec of m.CITY_GLOW_SPECS) if (spec.symbol) walk(spec.symbol.image);
+    expect(names.size).toBeGreaterThanOrEqual(4);
+    for (const name of names) expect(m.NIGHT_LAMP_SPRITE_IDS as string[]).toContain(name);
+  });
+
+  it("길·시가지 색은 종류에 따라 갈린다", async () => {
+    const m = await import("./nightSideLayer");
+    const colorOf = (id: string) => JSON.stringify(m.CITY_GLOW_SPECS.find((s) => s.id === id)!.color);
+    expect(colorOf(m.CITY_GLOW_LAYER_ID)).toContain("industrial");
+    expect(colorOf("night-road-glow-major")).toContain("motorway");
+    expect(colorOf(m.CITY_GLOW_LAYER_ID)).not.toBe(colorOf("night-road-glow-major"));
   });
 });
 
