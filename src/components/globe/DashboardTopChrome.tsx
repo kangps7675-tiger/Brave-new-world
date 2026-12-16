@@ -69,7 +69,7 @@ export interface DashboardTopChromeProps {
    * GlobeDashboard가 아직 넘기고 있지만 그 파일은 다른 PR이 잡고 있어 이 PR에서는 넘김을 정리하지 않는다.
    */
   onSceneStart?: () => void;
-  /** 「항로 위험도」 버튼·메뉴 항목을 둘지 (기본 둔다) */
+  /** 「항로 위험도」 독 칸과 창을 둘지 (기본 둔다) */
   showRouteRiskEntry?: boolean;
   onRouteRiskShownOnGlobe?: (lat: number, lng: number) => void;
   onOpenSources?: () => void;
@@ -347,7 +347,6 @@ export function DashboardTopChrome({
                       getScene={getSceneForShare}
                       onTour={() => setChromeCoachStep("nav")}
                       onHelp={() => setShowFeatureGuide(true)}
-                      onOpenRouteRisk={() => setRouteRiskOpen(true)}
                       onOpenSources={onOpenSources}
                       onOpenPurposeJob={onOpenPurposeJob}
                       onOpenSettings={onOpenSettings}

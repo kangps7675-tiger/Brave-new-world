@@ -251,7 +251,7 @@ const UI = {
   layerTabMain: { ko: "레이어 · 전선", en: "Layers · Front lines" },
   theaterCtaHint: { ko: "클릭하면 해당 전장 구역으로 확대됩니다", en: "Click to zoom into this theater" },
   layerTabSettings: { ko: "화면 설정", en: "Display" },
-  layerTabData: { ko: "데이터·출처", en: "Sources" },
+  layerTabData: { ko: "데이터 레이어", en: "Data layers" },
   /** 레이어 패널 — 심화 카테고리(지도 바탕·항적 등) */
   layerAdvanced: { ko: "고급", en: "Advanced" },
   layerAdvancedHint: {
