@@ -16,6 +16,7 @@ export const maxDuration = 30;
  *
  * Data API의 시계열(확률 이력)을 받아 급변 구간을 찾고, 그 시각에 맞는 뉴스·공식문서를
  * 핀으로 붙인다. 질문·사건 제목·태그는 마켓 핵심어를 다시 뽑는 데 쓴다.
+ * `pins=0`을 주면 핀을 붙이지 않고 가격 점만 돌려준다.
  */
 const DATA_API = "https://data-api.polymarket.com/v2/prices-history";
 const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
@@ -66,7 +67,12 @@ export async function GET(request: Request) {
 
     const kw = resolveMarketKeywords([question, title, tags]);
 
-    const [raw, ctx] = await Promise.all([fetchSeries(tokenId, interval), loadEvidenceContext()]);
+    // pins=0이면 뉴스·문서 핀을 붙이지 않는다. 가격 점만 필요한 호출(잠잠한 사안의 시점 읽기)이 쓴다.
+    const wantPins = searchParams.get("pins") !== "0";
+    const [raw, ctx] = await Promise.all([
+      fetchSeries(tokenId, interval),
+      wantPins ? loadEvidenceContext() : Promise.resolve({ news: [], docs: [] }),
+    ]);
     const fallback = lastGood.get(cacheKeyOf(tokenId, interval)) ?? null;
     const source = raw ? "data-api" : fallback ? "stale" : "error";
     const payload = buildHistoryPayload({
