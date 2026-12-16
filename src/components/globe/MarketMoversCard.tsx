@@ -7,7 +7,10 @@ import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { pickLeadSignals, type LeadSignal } from "@/lib/marketLeadSignals";
-import { pickMarketMovers, type MarketMover, type MoverNews } from "@/lib/marketMovers";
+import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
+import { formatSpreadPoints } from "@/lib/kalshi/match";
+import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
+import { pickMarketMovers, pickSpreadBadges, type MarketMover, type MoverNews } from "@/lib/marketMovers";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import { loadStockTickers } from "@/lib/stockTickersClient";
@@ -103,15 +106,20 @@ export function MarketMoversCard({
     [markets, news, tickers, now, movers],
   );
 
+  // 칼시는 따로 받는다. 늦거나 실패하면 괴리 줄만 빠지고 나머지는 그대로 뜬다.
+  const kalshi = useKalshiFeed({ active: true });
+  const spreads = useMemo(() => pickSpreadBadges(kalshi.matches, now), [kalshi.matches, now]);
+
   const tr = useTr(
     [
       ...movers.flatMap((m) => [m.market.question, m.cause?.title]),
       ...leads.flatMap((l) => [l.market.question, l.news.title]),
+      ...spreads.map((m) => m.polymarketQuestion),
     ],
     lang,
   );
 
-  if (movers.length === 0 && leads.length === 0) return null;
+  if (movers.length === 0 && leads.length === 0 && spreads.length === 0) return null;
 
   const toggle = () => {
     setCollapsed((prev) => {
@@ -136,7 +144,7 @@ export function MarketMoversCard({
         <span className="min-w-0 flex-1 text-caption font-bold leading-none">
           {en ? "Markets that moved in 24h" : "오늘 시장이 움직인 사안"}
         </span>
-        <span className="font-mono text-micro text-cv-text3">{movers.length + leads.length}</span>
+        <span className="font-mono text-micro text-cv-text3">{movers.length + leads.length + spreads.length}</span>
       </button>
       {collapsed ? null : (
         <div className="border-t border-cv-line/40">
@@ -144,6 +152,13 @@ export function MarketMoversCard({
             <ul className="divide-y divide-cv-info/25 border-b border-cv-line/30 bg-cv-info/10" data-market-leads>
               {leads.map((lead) => (
                 <LeadRow key={lead.market.id} lead={lead} en={en} lang={lang} tr={tr} now={now} onOpenMarket={onOpenMarket} />
+              ))}
+            </ul>
+          ) : null}
+          {spreads.length > 0 ? (
+            <ul className="divide-y divide-cv-warn/25 border-b border-cv-line/30 bg-cv-warn/10" data-market-spreads>
+              {spreads.map((match) => (
+                <SpreadRow key={match.polymarketId} match={match} en={en} tr={tr} onOpenMarket={onOpenMarket} />
               ))}
             </ul>
           ) : null}
@@ -162,8 +177,8 @@ export function MarketMoversCard({
           </ul>
           <p className="border-t border-cv-line/30 px-2.5 py-1.5 text-micro leading-snug text-cv-text3">
             {en
-              ? "A linked headline is not proof it moved the price. A quiet market may already price it in. Source: Polymarket."
-              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 잠잠한 마켓은 이미 값에 들어 있을 수도 있습니다. 출처는 Polymarket입니다."}
+              ? "A linked headline is not proof it moved the price. A quiet market may already price it in. Sources: Polymarket, Kalshi."
+              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 잠잠한 마켓은 이미 값에 들어 있을 수도 있습니다. 출처는 Polymarket과 Kalshi입니다."}
           </p>
         </div>
       )}
@@ -305,6 +320,52 @@ function LeadRow({
           ))}
         </div>
       ) : null}
+    </li>
+  );
+}
+
+
+/** 같은 질문을 두 시장이 다르게 값 매긴 짝 한 줄. 어느 쪽이 맞는지는 적지 않는다. */
+function SpreadRow({
+  match,
+  en,
+  tr,
+  onOpenMarket,
+}: {
+  match: KalshiSpreadMatch;
+  en: boolean;
+  tr: (s: string) => string;
+  onOpenMarket: (marketId: string) => void;
+}) {
+  const pct = (p: number) => `${Math.round(p * 100)}%`;
+  return (
+    <li className="px-2.5 py-2" data-market-spread={match.polymarketId}>
+      <span className="font-mono text-micro font-bold leading-none text-cv-warn">
+        {en ? "Two markets disagree" : "두 시장 값이 벌어짐"}
+      </span>
+      <button
+        type="button"
+        onClick={() => onOpenMarket(match.polymarketId)}
+        className="mt-1 block w-full text-left text-caption font-semibold leading-snug text-cv-text"
+        title={en ? "Open this market" : "이 마켓 열기"}
+      >
+        {tr(match.polymarketQuestion)}
+      </button>
+      <span className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono text-micro leading-snug">
+        <span className="text-cv-text2">
+          {en ? "Polymarket" : "폴리마켓"} {pct(match.polymarketProbability)}
+        </span>
+        <a
+          href={match.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-cv-text2 underline decoration-dotted underline-offset-2"
+          title={en ? "Open on Kalshi" : "Kalshi에서 열기"}
+        >
+          {en ? "Kalshi" : "칼시"} {pct(match.kalshiProbability)}
+        </a>
+        <span className="font-bold tabular-nums text-cv-warn">{formatSpreadPoints(match.spreadPp)}</span>
+      </span>
     </li>
   );
 }
