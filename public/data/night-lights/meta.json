@@ -5,30 +5,172 @@
     "urban": 11799,
     "roads": 8255,
     "roads-minor": 15162,
-    "places": 4976
+    "places": 4694
   },
   "bytes": {
-    "urban": 3471954,
-    "roads": 1389430,
-    "roads-minor": 2937231,
-    "places": 508353
+    "urban": 3487440,
+    "roads": 1399396,
+    "roads-minor": 2968474,
+    "places": 479746
   },
   "urbanMinSqkm": 3.0,
   "placeMinPop": 30000,
   "lightAdjustments": {
-    "countryLight": {
-      "PRK": 0.1
+    "accessSource": "World Bank SDG 7.1.1 (EG.ELC.ACCS.ZS) 2024, CC BY 4.0",
+    "accessExponent": 1.5,
+    "accessFullAbovePercent": 97.5,
+    "accessFloor": 0.05,
+    "countries": {
+      "AFG": 0.6,
+      "AGO": 0.413,
+      "BDI": 0.09,
+      "BEN": 0.453,
+      "BFA": 0.198,
+      "BOL": 0.949,
+      "BWA": 0.718,
+      "CAF": 0.078,
+      "CIV": 0.622,
+      "CMR": 0.611,
+      "COD": 0.107,
+      "COG": 0.386,
+      "COM": 0.878,
+      "CUB": 0.65,
+      "DJI": 0.576,
+      "ERI": 0.411,
+      "ETH": 0.426,
+      "FJI": 0.939,
+      "FSM": 0.838,
+      "GAB": 0.927,
+      "GHA": 0.881,
+      "GIN": 0.395,
+      "GMB": 0.573,
+      "GNB": 0.289,
+      "GNQ": 0.525,
+      "GRD": 0.935,
+      "GTM": 0.867,
+      "GUY": 0.897,
+      "HND": 0.933,
+      "HTI": 0.396,
+      "KEN": 0.676,
+      "LAO": 0.948,
+      "LBN": 0.6,
+      "LBR": 0.206,
+      "LBY": 0.681,
+      "LSO": 0.472,
+      "MDG": 0.277,
+      "MHL": 0.958,
+      "MLI": 0.348,
+      "MMR": 0.721,
+      "MOZ": 0.224,
+      "MRT": 0.377,
+      "MWI": 0.062,
+      "NAM": 0.457,
+      "NER": 0.098,
+      "NGA": 0.494,
+      "NIC": 0.835,
+      "PAK": 0.936,
+      "PAN": 0.941,
+      "PER": 0.948,
+      "PHL": 0.923,
+      "PNG": 0.285,
+      "PRK": 0.1,
+      "RWA": 0.611,
+      "SDN": 0.536,
+      "SEN": 0.755,
+      "SLB": 0.736,
+      "SLE": 0.245,
+      "SOM": 0.401,
+      "SSD": 0.05,
+      "STP": 0.685,
+      "SWZ": 0.844,
+      "SYR": 0.3,
+      "TCD": 0.05,
+      "TGO": 0.478,
+      "TLS": 0.916,
+      "TZA": 0.379,
+      "UGA": 0.411,
+      "UKR": 0.79,
+      "VEN": 0.6,
+      "VUT": 0.53,
+      "YEM": 0.47,
+      "ZAF": 0.857,
+      "ZMB": 0.392,
+      "ZWE": 0.488
     },
-    "cityLightPop": [
+    "countryOverrides": {
+      "PRK": {
+        "e": 0.1,
+        "note": "NASA 지구관측소(2012~2014): 평양의 희미한 빛 말고는 거의 불빛이 없다"
+      },
+      "YEM": {
+        "e": 0.47,
+        "note": "NASA Black Marble 월별 분석(Tarnas 외, 2026): 예멘 평균 야간광 -53.3%(2012~2022)"
+      },
+      "UKR": {
+        "e": 0.79,
+        "note": "같은 분석: 우크라이나 평균 야간광 -21.0%(2019~2024). 전선은 ETH 파괴 마스크가 따로 누른다"
+      },
+      "SYR": {
+        "e": 0.3,
+        "note": "2015년 인권단체 연합 위성 분석: 시리아 불빛 83% 소멸(알레포 -97%). 현재 값은 모른다: 추정"
+      },
+      "CUB": {
+        "e": 0.65,
+        "note": "Bloomberg(2026-02): 동부 도시 야간광이 평년 대비 최대 -50%, 전국 정전 반복"
+      },
+      "LBN": {
+        "e": 0.6,
+        "note": "Reuters(2026-04)가 전한 일 단위 위성 분석: 전쟁·인프라 붕괴로 큰 감소. 크기는 모른다: 추정"
+      },
+      "AFG": {
+        "e": 0.6,
+        "note": "같은 분석: 아프가니스탄의 큰 감소. 크기는 모른다: 추정"
+      },
+      "HTI": {
+        "e": 0.6,
+        "note": "같은 분석: 아이티는 경제 위기와 불안정한 전력으로 감소. 크기는 모른다: 추정"
+      },
+      "VEN": {
+        "e": 0.6,
+        "note": "같은 분석: 베네수엘라도 같은 이유로 감소. 접근률 통계는 100%라 소용없다: 추정"
+      }
+    },
+    "cityOverrides": [
       {
-        "iso3": "PRK",
+        "iso": "PRK",
         "name": "Pyongyang",
-        "lightPop": 300000
+        "pop": 300000,
+        "area_e": 0.45,
+        "note": "NASA: 평양의 빛은 한국의 작은 도시 수준"
+      },
+      {
+        "iso": "SDN",
+        "name": "Khartoum",
+        "pop_factor": 0.34,
+        "area_e": 0.34,
+        "note": "하르툼 야간광 -65~67%, 2025년 4분기에도 개전 전보다 66% 낮음(Payne Institute·Purdue 발표)"
+      },
+      {
+        "iso": "SDN",
+        "name": "Omdurman",
+        "pop_factor": 0.34,
+        "area_e": 0.34,
+        "note": "하르툼 대도시권. 같은 근거"
       }
     ],
-    "capitalAreaLight": {
-      "PRK": 0.45
-    },
+    "regionOverrides": [
+      {
+        "name": "Gaza Strip",
+        "bbox": [
+          34.2,
+          31.2,
+          34.6,
+          31.6
+        ],
+        "e": 0.15,
+        "note": "SARI Global(2025-06): 칸유니스·알샤티 등에서 검출되는 불빛이 85% 넘게 감소. 2025년 6월 기준 분석"
+      }
+    ],
     "note": "e는 밝기 비율(없으면 1). p는 인구가 아니라 불빛 기준 인구. 근거는 이 스크립트 상단 주석."
   },
   "roadClasses": {

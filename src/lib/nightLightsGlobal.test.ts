@@ -140,12 +140,18 @@ describe("밝기 보정 — 리얼리티즘", () => {
 
   it("북한은 평양만 작은 도시 수준으로 밝고 나머지는 어둡게 구워졌다", () => {
     const meta = readJson("meta.json");
-    expect(meta.lightAdjustments.countryLight.PRK).toBeLessThan(0.2);
-    const urban = readJson("urban.json").features as { properties: { e?: number; a: number } }[];
-    const dim = urban.filter((f) => f.properties.e !== undefined);
-    expect(dim.length).toBeGreaterThan(0);
-    expect(dim.every((f) => f.properties.e! <= 0.45)).toBe(true);
-    expect(dim.filter((f) => f.properties.e === 0.45)).toHaveLength(1);
+    expect(meta.lightAdjustments.countries.PRK).toBeLessThan(0.2);
+    const urban = readJson("urban.json").features as {
+      properties: { e?: number };
+      geometry: { coordinates: number[][][] | number[][][][] };
+    }[];
+    // 북한 영역(대략 상자)의 면적: 평양이 든 면적 하나만 0.45, 나머지는 0.1
+    const nk = urban.filter((f) => {
+      const ring = (f.geometry.coordinates as number[][][])[0] as unknown as number[][];
+      const pt = Array.isArray(ring[0][0]) ? (ring[0] as unknown as number[][])[0] : ring[0];
+      return pt[0] > 124.3 && pt[0] < 130.7 && pt[1] > 37.7 && pt[1] < 43 && f.properties.e !== undefined && f.properties.e <= 0.45;
+    });
+    expect(nk.filter((f) => f.properties.e === 0.45)).toHaveLength(1);
     const places = readJson("places.json").features as {
       properties: { p: number };
       geometry: { coordinates: number[] };
@@ -154,13 +160,47 @@ describe("밝기 보정 — 리얼리티즘", () => {
       (f) => Math.abs(f.geometry.coordinates[0] - 125.75) < 0.1 && Math.abs(f.geometry.coordinates[1] - 39.02) < 0.1,
     );
     expect(pyongyang?.properties.p).toBe(300000);
-    // 300만 대도시가 불빛 기준 30만으로 내려갔다
     expect(pyongyang!.properties.p).toBeLessThan(3_300_000 / 5);
+  });
+
+  it("전력 접근률이 낮은 나라는 접근률로, 통계가 못 잡는 나라는 근거 있는 값으로 줄었다", () => {
+    const { lightAdjustments: adj } = readJson("meta.json");
+    expect(adj.accessSource).toContain("World Bank");
+    // 접근률 5.4%인 남수단은 바닥값, 접근률 99% 이상인 나라는 싣지 않는다
+    expect(adj.countries.SSD).toBe(adj.accessFloor);
+    expect(adj.countries.CHL).toBeUndefined();
+    // 접근률 61.4%에서 (0.614)^1.5 = 0.481 이지만 북한은 근거 있는 값 0.1이 이긴다
+    expect(adj.countries.PRK).toBe(0.1);
+    // 접근률 통계는 100%인 나라도 위성 분석이 있으면 줄어든다
+    for (const iso of ["UKR", "CUB", "SYR", "YEM"]) {
+      expect(adj.countries[iso]).toBeLessThan(1);
+      expect(adj.countryOverrides[iso].note.length).toBeGreaterThan(10);
+    }
+    // 접근률에서 나온 값은 같은 식으로 다시 계산해도 같다
+    expect(adj.countries.NGA).toBeCloseTo(Math.pow(0.625, 1.5), 3);
+    // 모든 값은 0.05~1 사이
+    for (const e of Object.values(adj.countries) as number[]) {
+      expect(e).toBeGreaterThanOrEqual(adj.accessFloor);
+      expect(e).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("하르툼은 인구 대비 불빛이 줄고 가자 지구는 구역 값으로 줄었다", () => {
+    const places = readJson("places.json").features as {
+      properties: { p: number };
+      geometry: { coordinates: number[] };
+    }[];
+    const near = (lng: number, lat: number) =>
+      places.find((f) => Math.abs(f.geometry.coordinates[0] - lng) < 0.15 && Math.abs(f.geometry.coordinates[1] - lat) < 0.15);
+    const khartoum = near(32.53, 15.59);
+    expect(khartoum).toBeDefined();
+    expect(khartoum!.properties.p).toBeLessThan(4_754_000 * 0.4);
+    expect(readJson("meta.json").lightAdjustments.regionOverrides[0].e).toBe(0.15);
   });
 
   it("보정이 없는 나라의 면적에는 e가 붙지 않는다", () => {
     const urban = readJson("urban.json").features as { properties: { e?: number } }[];
-    expect(urban.filter((f) => f.properties.e === undefined).length).toBeGreaterThan(11000);
+    expect(urban.filter((f) => f.properties.e === undefined).length).toBeGreaterThan(8000);
   });
 });
 

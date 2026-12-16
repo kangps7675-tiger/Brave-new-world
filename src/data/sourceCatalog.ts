@@ -310,14 +310,14 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     url: "https://www.naturalearthdata.com/",
     cadence:
       "태양 위치 0.5°마다(2분) 음영 타일 주소 갈아끼움 · 도시 불빛은 저장소의 정적 파일(public/data/night-lights) · 항상 켜짐",
-    attribution: "Natural Earth",
+    attribution: "Natural Earth · World Bank (CC BY 4.0)",
     notes:
-      "밤 반구는 태양 적위·그리니치 항성시로 직접 계산해 칠한다(외부 호출 0회). 도시 불빛은 위성 야경 타일을 쓰지 않고 Natural Earth의 도시 점·도시 면적·고속도로를 scripts/build-night-lights-vector.py로 줄여 벡터로 칠한다(src/lib/nightLightsGlobal.ts). 줌 7.5부터는 바탕지도 타일의 길·건물이 이어받는다(src/lib/nightSideLayer.ts). 도로 자료가 드문 지역은 도시 점과 면적만 보인다. 밤 음영은 지형·바다·도로 위, 국경선·지명·통제면 아래에 앉는다.",
+      "밤 반구는 태양 적위·그리니치 항성시로 직접 계산해 칠한다(외부 호출 0회). 도시 불빛은 위성 야경 타일을 쓰지 않고 Natural Earth의 도시 점·도시 면적·고속도로를 scripts/build-night-lights-vector.py로 줄여 벡터로 칠한다(src/lib/nightLightsGlobal.ts). 줌 7.5부터는 바탕지도 타일의 길·건물이 이어받는다(src/lib/nightSideLayer.ts). 도로 자료가 드문 지역은 도시 점과 면적만 보인다. 나라별 밝기는 World Bank 전력 접근률(CC BY 4.0)과 위성 분석 보도로 줄였다(scripts/data/wb-electricity-access-2024.csv, 근거는 public/data/night-lights/meta.json). 밤 음영은 지형·바다·도로 위, 국경선·지명·통제면 아래에 앉는다.",
     status: "shipped",
     ingest: "static-build",
     dataLicense: "public-domain",
     commercialUse: "allowed",
-    commercialNote: "Natural Earth — 퍼블릭 도메인. 출처 표기는 필수가 아니지만 레이어 출처에 올린다.",
+    commercialNote: "Natural Earth — 퍼블릭 도메인. World Bank 전력 접근률은 CC BY 4.0이라 출처 표기가 필요하고 레이어 출처에 올린다.",
   },
   {
     layerId: "tzeva-adom",
