@@ -1,4 +1,5 @@
 import { ACTOR_OF_ISSUER } from "@/lib/officialDocs/match";
+import { macroConceptTopics, macroDocFlashMatch, isMacroAgencyUrl } from "@/lib/officialDocs/macroAgencies";
 import { topicsOf } from "@/lib/officialDocs/federalRegister";
 import { actorsOf, participantsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import { activeRivalPairs, rivalPairOf } from "@/lib/officialDocs/rivals";
@@ -188,6 +189,30 @@ export function polledDocsForFlash(
   const out: PolledDocMatch[] = [];
   for (const doc of docs) {
     if (opts.excludeUrls?.has(doc.url)) continue;
+    // 거시 기관(연준·EIA·ECB·일본은행) 문서는 금리·물가·경기 갈래의 속보에만 붙는다.
+    // 군사·전선 글에는 거시 사안 낱말이 없으므로 이 길로 붙지 않는다(`macroDocFlashMatch`).
+    const macroShared = macroDocFlashMatch(text, {
+      url: doc.url,
+      title: [doc.title, doc.titleEn ?? ""].filter(Boolean).join(" "),
+      summary: [doc.summary, doc.summaryEn ?? ""].filter(Boolean).join(" "),
+    });
+    if (macroShared.length > 0) {
+      // 이유는 화면에 그대로 적힌다 — 사안 이름(금리·물가)을 한국어·영어 라벨로 바꿀 수 있게 태그로 넘긴다
+      out.push({
+        doc,
+        score: MIN_SCORE,
+        reasons: {
+          places: [],
+          topics: [...new Set([...macroConceptTopics(macroShared), "macro"])],
+          terms: [],
+          families: [],
+          actor: actors.has(ACTOR_OF_ISSUER[doc.issuerId] ?? ""),
+        },
+      });
+      continue;
+    }
+    // 거시 기관 문서는 거시 갈래로만 붙인다. 군사·전선 속보에 금리·에너지 문서가 섞이지 않게.
+    if (isMacroAgencyUrl(doc.url)) continue;
     if (talksOnly && !talkSides.has(TALK_ACTOR_OF_ISSUER[doc.issuerId] ?? "")) continue;
     // 지역·주체가 다른 전선을 가리키는 문서는 낱말이 겹쳐도 붙이지 않는다
     if (regionMismatch(text, docTitleText(doc))) continue;

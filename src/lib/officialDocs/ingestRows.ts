@@ -2,6 +2,7 @@ import feedsJson from "@/data/officialFeeds.json";
 import listPagesJson from "@/data/officialListPages.json";
 import { ISSUERS } from "@/data/officialDocs";
 import { parseOfficialFeed, worthKeeping, type DocCandidate } from "@/lib/officialDocs/feed";
+import { agencyDocVerdict } from "@/lib/officialDocs/macroAgencies";
 import { parseFederalRegister } from "@/lib/officialDocs/federalRegister";
 import { parseListPage } from "@/lib/officialDocs/listPages";
 import { rareTagsOf } from "@/lib/news/eventScenarios";
@@ -54,6 +55,21 @@ async function sha1Hex(s: string): Promise<string> {
     .slice(0, 20);
 }
 
+/**
+ * 발행처·주제 태그를 붙인다. 거시 기관(연준·EIA·ECB·일본은행) 문서만 해당되고, 나머지는 그대로 둔다.
+ * 남길지(`keep`)는 여기서 따지지 않는다 — 한 건도 못 읽은 응답과 "이번에 쓸 문서가 없었다"를
+ * 워커가 구분해야 하므로 후보는 그대로 넘기고 `worthKeeping`이 가른다.
+ */
+function withAgencyMeta(candidate: DocCandidate): DocCandidate {
+  const macro = agencyDocVerdict(candidate);
+  if (!macro) return candidate;
+  return {
+    ...candidate,
+    agency: macro.agency,
+    topics: [...new Set([...(candidate.topics ?? []), ...macro.topics])],
+  };
+}
+
 /** 응답 본문 → 후보. 소스 종류(RSS·목록 페이지·연방관보 JSON)에 맞는 읽기 함수를 고른다. */
 export function candidatesOfBody(body: string, source: OfficialDocFeedSource): DocCandidate[] {
   if (source.format === "federal-register") {
@@ -63,7 +79,8 @@ export function candidatesOfBody(body: string, source: OfficialDocFeedSource): D
       return [];
     }
   }
-  return source.page ? parseListPage(body, source.url, source.issuerId) : parseOfficialFeed(body, source.issuerId);
+  const parsed = source.page ? parseListPage(body, source.url, source.issuerId) : parseOfficialFeed(body, source.issuerId, source.url);
+  return parsed.map(withAgencyMeta);
 }
 
 /** 피드 XML → 저장할 행 (테스트용으로 export) */
