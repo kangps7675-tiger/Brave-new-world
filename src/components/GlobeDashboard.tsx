@@ -138,6 +138,8 @@ import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { MarketMoversCard } from "@/components/globe/MarketMoversCard";
+import type { MoverNews } from "@/lib/marketMovers";
 import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { bannerMarketFor } from "@/lib/flashBanner";
 import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
@@ -2688,6 +2690,19 @@ export function GlobeDashboard({
    */
   const anyCaseWindowOpen =
     deskOpenId != null || strikeParchmentId != null || liveuaParchmentIndex != null;
+
+  /** 「오늘 시장이 움직인 사안」 카드가 원인 후보로 훑는 속보 — 매칭 글은 원문 영어를 함께 담는다 */
+  const moverNews = useMemo<MoverNews[]>(
+    () =>
+      liveDeskItems.map((item) => ({
+        id: item.id,
+        title: item.title,
+        at: item.at,
+        source: item.sourceLabel ?? null,
+        text: flashMatchText(item),
+      })),
+    [liveDeskItems],
+  );
 
   // 창을 다시 열면 권유는 끝 — 닫기 전에 떠 있던 단추가 뒤에서 살아나지 않게 지운다
   useEffect(() => {
@@ -8216,6 +8231,15 @@ export function GlobeDashboard({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
+      {/* 첫 화면 카드: 24시간 동안 예측시장이 크게 움직인 사안과 같은 시간대 속보 */}
+      {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (
+        <MarketMoversCard
+          markets={bannerMarkets}
+          news={moverNews}
+          lang={labelLanguage}
+          onOpenMarket={openDeskMarket}
+        />
+      )}
     </main>
     </LocaleProvider>
   );

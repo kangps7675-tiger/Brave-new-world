@@ -481,7 +481,7 @@ function BreakingAssetSpark({ data, tone }: { data: number[]; tone: keyof typeof
  * 속보 배너의 자산 칩 — 심볼 + 전일 대비 등락률 + 미니 스파크라인.
  * 누르면 그 자산의 속보 시점 시세 창이 열린다(지구본도 속보 자리로 간다).
  */
-function BreakingAssetChip({
+export function BreakingAssetChip({
   chip,
   lang,
   onOpen,
