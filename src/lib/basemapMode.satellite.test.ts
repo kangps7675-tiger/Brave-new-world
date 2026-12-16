@@ -11,6 +11,8 @@ import {
   INTEL_SATELLITE_RASTER_OPACITY_EXPR,
   INTEL_SATELLITE_RASTER_SATURATION,
   INTEL_WATER_FADE_OPACITY_EXPR,
+  INTEL_BOUNDARY_COLOR,
+  INTEL_BOUNDARY_WIDTH_EXPR,
   SATELLITE_IMAGERY_LAYER_ID,
   SATELLITE_LAYER_MIN_ZOOM,
   applyBasemapHillshade,
@@ -118,19 +120,14 @@ const DARK_LAYERS: LayerDef[] = [
 ];
 
 describe("인텔 위성 — 워룸 톤 실제 지형", () => {
-  it("전역뷰(0~5)에서도 대낮 지형이 환하게 깔리고 6.5에서 0.64, 8.5에서 0.78, 12부터 0.84", () => {
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 0)).toBeCloseTo(0.42, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 2)).toBeCloseTo(0.46, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 4)).toBeCloseTo(0.5, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5)).toBeCloseTo(0.54, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 6.5)).toBeCloseTo(0.64, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 8.5)).toBeCloseTo(0.78, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 12)).toBeCloseTo(0.84, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18)).toBeCloseTo(0.84, 5);
-    // 환해야 한다 — 전역뷰에서도 0.4 이상으로 낮 지형이 밝게 올라오고, 그래도 1은 아니라 마커가 읽힌다
-    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 1.5))).toBeGreaterThan(0.4);
-    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5))).toBeLessThan(0.6);
-    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18))).toBeLessThan(0.9);
+  it("전역뷰(0~5)부터 사진이 80% 넘게 깔리고, 마커가 읽히도록 1은 아니다", () => {
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 0)).toBeCloseTo(0.8, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 2)).toBeCloseTo(0.84, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5)).toBeCloseTo(0.9, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 12)).toBeCloseTo(0.95, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18)).toBeCloseTo(0.95, 5);
+    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 1.5))).toBeGreaterThan(0.75);
+    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18))).toBeLessThan(1);
   });
 
   it("밝기 상한을 거의 풀고 채도·대비를 올려 대낮 지형으로 보이게 한다", () => {
@@ -138,8 +135,8 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
     expect(paint["raster-saturation"]).toBe(INTEL_SATELLITE_RASTER_SATURATION);
     expect(paint["raster-brightness-max"]).toBe(INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX);
     expect(paint["raster-contrast"]).toBe(INTEL_SATELLITE_RASTER_CONTRAST);
-    expect(INTEL_SATELLITE_RASTER_SATURATION).toBeLessThan(0);
-    expect(INTEL_SATELLITE_RASTER_SATURATION).toBeGreaterThan(-0.3);
+    expect(INTEL_SATELLITE_RASTER_SATURATION).toBeGreaterThanOrEqual(0);
+    expect(INTEL_SATELLITE_RASTER_SATURATION).toBeLessThan(0.3);
     expect(INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeGreaterThan(0.85);
     expect(INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeLessThanOrEqual(1);
     expect(INTEL_SATELLITE_RASTER_CONTRAST).toBeGreaterThan(0);
@@ -203,16 +200,17 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
       expect(paints.get(id)?.["fill-opacity"]).toBeDefined();
     }
     expect(paints.get("water")?.["fill-opacity"]).toBe(INTEL_WATER_FADE_OPACITY_EXPR);
-    // 도로·경계·라벨은 손대지 않는다
+    // 도로·라벨은 손대지 않는다. 국경선은 사진 위에서 읽히도록 밝은 선으로 바꾼다
     expect(paints.get("highway_major_inner")).toBeUndefined();
-    expect(paints.get("boundary_country_z5-")).toBeUndefined();
     expect(paints.get("place_city")).toBeUndefined();
+    expect(paints.get("boundary_country_z5-")?.["line-color"]).toBe(INTEL_BOUNDARY_COLOR);
+    expect(paints.get("boundary_country_z5-")?.["line-width"]).toBe(INTEL_BOUNDARY_WIDTH_EXPR);
   });
 
-  it("바다 fill은 저줌에서 해구 음영이 비칠 만큼만 비우고 지역 줌에서 꽉 채운다", () => {
-    expect(Number(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 0))).toBeLessThan(0.7);
-    expect(Number(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 5))).toBeLessThan(0.9);
-    expect(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 6.5)).toBe(1);
+  it("바다 fill은 저줌에서 위성 바다(해구·얕은 바다)가 보일 만큼 비우고 8.5부터 꽉 채운다", () => {
+    expect(Number(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 0))).toBeLessThan(0.3);
+    expect(Number(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 5))).toBeLessThan(0.5);
+    expect(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 8.5)).toBe(1);
     expect(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 12)).toBe(1);
   });
 
