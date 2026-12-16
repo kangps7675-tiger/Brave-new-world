@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   liveNewfeedsPollMs,
   liveTelegramPollMs,
@@ -9,6 +9,7 @@ import {
   shouldDeferLiveNetworkRefresh,
 } from "@/lib/liveRenderGuard";
 import { runWhenIdle } from "@/lib/deferIdle";
+import { createFirstCommitGate } from "@/lib/liveLayerStagger";
 import type { TelegramAlert, TelegramAlertsPayload } from "@/lib/telegramAlerts";
 import type { TzevaAdomAlert, TzevaAdomPayload } from "@/lib/tzevaAdom";
 import type { NewfeedsAttackPoint, NewfeedsAttacksPayload } from "@/lib/newfeeds";
@@ -75,6 +76,8 @@ export function useLiveOsintPolling({
   setNewfeedsError,
   setNewfeedsStatus,
 }: UseLiveOsintPollingOptions) {
+  /** 텔레그램 마커의 첫 커밋만 한 프레임 뒤로 — 다른 레이어와 같은 틱에 겹치지 않게 */
+  const telegramCommitRef = useRef(createFirstCommitGate("telegram"));
   const refreshTelegramAlerts = useCallback(async () => {
     if (!viewerChromePreset.fetchTelegram) {
       setTelegramAlerts([]);
@@ -92,7 +95,7 @@ export function useLiveOsintPolling({
       ]);
       if (!alertsRes.ok) throw new Error(`HTTP ${alertsRes.status}`);
       const payload = (await alertsRes.json()) as TelegramAlertsPayload;
-      setTelegramAlerts(payload.alerts ?? []);
+      telegramCommitRef.current(() => setTelegramAlerts(payload.alerts ?? []));
       setTelegramLive(Boolean(payload.live) || (payload.alerts?.length ?? 0) > 0);
       if (statusRes.ok) {
         const status = (await statusRes.json()) as {

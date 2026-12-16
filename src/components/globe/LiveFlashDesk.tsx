@@ -47,6 +47,14 @@ import type { InboxStackBox } from "@/lib/rightRailLayout";
 import { PolymarketNewsBadge, PolymarketNewsLinkRow } from "@/components/globe/polymarket/PolymarketLinkedNews";
 import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
 import { pinMarketLinked } from "@/lib/liveDesk/pinMarketLinked";
+import {
+  DESK_INITIAL_ROWS,
+  DESK_ROW_STEP_MS,
+  initialDeskRows,
+  nextDeskRows,
+  revealRowsForIndex,
+  sliceDeskRows,
+} from "@/lib/liveDesk/progressiveRows";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -531,11 +539,41 @@ export function LiveFlashDesk({
     [openThread, en],
   );
 
+  /**
+   * 첫 화면에 그릴 장수 — 부팅 로딩이 걷히는 프레임에 카드 수십 장이 한꺼번에 서면
+   * 지구본이 몇 초 멈춘다(2026-12-16). 앞쪽 몇 장만 먼저 그리고 나머지는 프레임을 넘겨
+   * 이어 그린다. 목록·정렬·판정 집계는 그대로 전체를 쓴다 — 화면에 먼저 서는 장수만 나눈다.
+   */
+  const [visibleRows, setVisibleRows] = useState(DESK_INITIAL_ROWS);
+  const totalRows = sorted.length;
+  /** 지금 그릴 장수 — 목록이 줄면 같이 줄고, 늘려도 목록을 넘지 않는다 */
+  const rowBudget = Math.min(visibleRows, totalRows);
+  /** 고른 사건이 아직 안 그린 자리면 그 자리까지 펼친다(방향키로 화면 밖 사건이 열리지 않게) */
+  const revealRows = idx >= 0 ? revealRowsForIndex(rowBudget, totalRows, idx) : rowBudget;
+
+  // 탭을 바꾸면 그 탭도 앞쪽 몇 장부터 — 새 탭에서 카드가 한 번에 쏟아지지 않게
+  // (목록이 갱신될 때마다 되돌리면 목록이 매번 앞장으로 접힌다 — 탭이 바뀔 때만 되돌린다)
+  const totalRowsRef = useRef(totalRows);
+  totalRowsRef.current = totalRows;
+  useEffect(() => {
+    setVisibleRows(initialDeskRows(totalRowsRef.current));
+  }, [tab]);
+
+  // 남은 장수는 프레임을 넘겨 한 조각씩 이어 그린다
+  useEffect(() => {
+    if (revealRows >= totalRows) return;
+    const id = window.setTimeout(() => {
+      setVisibleRows((cur) => nextDeskRows(cur, totalRows));
+    }, DESK_ROW_STEP_MS);
+    return () => window.clearTimeout(id);
+  }, [revealRows, totalRows]);
+
   const tr = useTr(
     [
-      ...sorted.map((i) => i.title),
+      ...sorted.slice(0, revealRows).map((i) => i.title),
+      // 지금 그리는 카드의 요약도 같은 묶음에 — 화면에 먼저 서는 장수·상한만큼
       ...sorted
-        .slice(0, SUMMARY_TR_LIMIT)
+        .slice(0, Math.min(revealRows, SUMMARY_TR_LIMIT))
         .filter((i) => !i.liveua?.bodyKo?.trim())
         .map((i) => summaryOf(i, en)),
       item?.liveua?.titleKo?.trim() || item?.liveua?.title || "",
@@ -663,6 +701,8 @@ export function LiveFlashDesk({
   const flashGroups = groups.filter((g) => g.cat !== PINNED_MARKET_GROUP);
   const marketGroups = groups.filter((g) => g.cat === PINNED_MARKET_GROUP);
   const listGroups = tab === "flash" ? flashGroups : tab === "market" ? marketGroups : [];
+  /** 그릴 자리만 덜어 낸 묶음 — 머리글 숫자는 원래 묶음 장수를 그대로 적는다 */
+  const visibleList = sliceDeskRows(listGroups, revealRows);
   const deskTabs: Array<{ id: DeskTab; label: string; count?: number; alert?: boolean }> = [
     { id: "flash", label: en ? "Flashes" : "속보", count: newCount, alert: true },
     { id: "voices", label: en ? "People" : "인물", count: keyVoices.all.length },
@@ -814,7 +854,7 @@ export function LiveFlashDesk({
             <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
           ) : null}
           {tab === "flash" && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} /> : null}
-          {listGroups.map((g) => (
+          {visibleList.rows.map((g) => (
             <div key={g.cat}>
               <p
                 className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b bg-cv-paper px-3 py-1 font-mono text-micro uppercase tracking-[0.12em]"
@@ -822,7 +862,7 @@ export function LiveFlashDesk({
               >
                 <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: CAT_LABEL[g.cat].ink }} />
                 <span style={{ color: INK }}>{en ? CAT_LABEL[g.cat].en : CAT_LABEL[g.cat].ko}</span>
-                <span className="tabular-nums">{g.items.length}</span>
+                <span className="tabular-nums">{g.count}</span>
                 {g.cat === PINNED_MARKET_GROUP ? (
                   <span className="min-w-0 truncate normal-case tracking-normal" style={{ color: FAINT }}>
                     {en ? "· same subject and issue as a live market" : "· 지금 열린 마켓과 같은 주체·사안"}
@@ -851,7 +891,8 @@ export function LiveFlashDesk({
                     <div
                       key={it.id}
                       className={`border-b ${landedIds.has(it.id) ? "flash-card-hot" : ""}`}
-                      style={{ borderColor: RULE_ROW }}
+                      // 화면 밖 카드는 배치·그림을 건너뛴다 — 카드가 많아도 스크롤이 가볍다
+                      style={{ borderColor: RULE_ROW, contentVisibility: "auto", containIntrinsicSize: "132px" }}
                     >
                       <div className="group flex items-stretch">
                       <button
@@ -1078,6 +1119,14 @@ export function LiveFlashDesk({
               </div>
             </div>
           ))}
+          {/* 남은 카드는 프레임을 넘겨 이어 그린다 — 지금 몇 장 남았는지만 알린다 */}
+          {visibleList.shown < visibleList.total ? (
+            <p className="px-3 py-2 text-center text-micro leading-snug" style={{ color: MUTED }} data-desk-more>
+              {en
+                ? `${visibleList.total - visibleList.shown} more coming in`
+                : `${visibleList.total - visibleList.shown}건 더 불러오는 중`}
+            </p>
+          ) : null}
         </div>
 
         {/*

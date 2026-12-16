@@ -4,6 +4,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useRef,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/liveRenderGuard";
 import { filterFirmsToTheaters } from "@/lib/firmsTheaters";
 import { recordLivePacket } from "@/lib/liveTelemetry";
+import { createFirstCommitGate } from "@/lib/liveLayerStagger";
 import { VIEWPORT_RADIUS_BY_TIER, viewToBbox } from "@/lib/viewportCull";
 import type { ViewerChromePreset } from "@/lib/viewerChrome";
 import type { ViewState } from "@/components/globe/types";
@@ -143,6 +145,9 @@ export function useLiveGeoFeedPolling({
   setReefWatch,
   setReefWatchStatus,
 }: UseLiveGeoFeedPollingOptions) {
+  /** 열점의 첫 커밋만 한 프레임 뒤로 — 부팅 직후 다른 레이어와 같은 틱에 겹치지 않게 */
+  const firmsCommitRef = useRef(createFirstCommitGate("firms"));
+
   const refreshCyberEvents = useCallback(async () => {
     if (isClientApiStubMode()) {
       setCyberEvents([]);
@@ -268,9 +273,11 @@ export function useLiveGeoFeedPolling({
 
       const fires = filterFirmsToTheaters(payload.fires || []).slice(0, maxParam);
       recordLivePacket("firms");
-      startTransition(() => {
-        setFirmsFires(fires);
-      });
+      firmsCommitRef.current(() =>
+        startTransition(() => {
+          setFirmsFires(fires);
+        }),
+      );
     } catch (error) {
       setFirmsError(error instanceof Error ? error.message : "FIRMS 로드 실패");
       // 실패 시 빈 배열로 지우지 않음 — 재시도 루프/깜빡임 방지
