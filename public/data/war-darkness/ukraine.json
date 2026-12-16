@@ -1,0 +1,25 @@
+{
+  "bbox": [
+    22.0,
+    44.3,
+    40.4,
+    52.5
+  ],
+  "width": 920,
+  "height": 619,
+  "ramp": {
+    "from": 4.0,
+    "to": 35.0,
+    "gamma": 0.8,
+    "max": 0.85
+  },
+  "blurKm": 7.0,
+  "minBuildings": 300,
+  "skippedFeatures": 27,
+  "coverage": "2022-02 ~ 2024-02",
+  "source": "Dietrich (ETH Zurich), Sentinel-1 time series war destruction map, CC BY 4.0",
+  "sourceUrl": "https://zenodo.org/records/15088349",
+  "features": 1769,
+  "maxAlpha": 0.85,
+  "generatedAt": "2026-12-16T13:31:37+00:00"
+}

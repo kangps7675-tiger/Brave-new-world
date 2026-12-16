@@ -19,7 +19,7 @@ const OSM: SourceCredit = {
  * 상시 노출 바가 짧게 유지되도록 라벨은 짧게, 같은 출처는 상수로 공유해 dedupe한다.
  * 매핑 없는 키(도시라벨·철도 등 기본 표시)는 표기 생략.
  */
-const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
+const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[]>> = {
   // 실시간·이벤트
   showFirmsFires: { label: "NASA FIRMS", url: "https://firms.modaps.eosdis.nasa.gov/" },
   showMilitaryActivity: ADSB,
@@ -59,10 +59,17 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
     label: "NOAA/NESDIS GMGSI",
     url: "https://www.ospo.noaa.gov/products/imagery/gmgsi/",
   },
-  showNightSide: {
-    label: "NASA GIBS · VIIRS Black Marble",
-    url: "https://earthdata.nasa.gov/gibs",
-  },
+  showNightSide: [
+    {
+      label: "NASA GIBS · VIIRS Black Marble",
+      url: "https://earthdata.nasa.gov/gibs",
+    },
+    {
+      // 전쟁 피해 지역의 불 꺼짐(`warDarkness.ts`)에 쓴 자료
+      label: "Dietrich · ETH Zurich 전쟁 피해 추정 (CC BY 4.0)",
+      url: "https://zenodo.org/records/15088349",
+    },
+  ],
   // 우주·간섭
   showReconSatellites: { label: "CelesTrak", url: "https://celestrak.org/" },
   showSpaceLaunches: { label: "The Space Devs", url: "https://thespacedevs.com/" },
@@ -133,9 +140,10 @@ export function activeSourceCredits(prefs: LayerPrefs | null | undefined): Sourc
   if (!prefs) return [];
   const seen = new Set<string>();
   const out: SourceCredit[] = [];
-  for (const [key, credit] of Object.entries(PREF_SOURCE)) {
-    if (!credit) continue;
-    if ((prefs as Record<string, unknown>)[key] === true && !seen.has(credit.label)) {
+  for (const [key, entry] of Object.entries(PREF_SOURCE)) {
+    if (!entry || (prefs as Record<string, unknown>)[key] !== true) continue;
+    for (const credit of Array.isArray(entry) ? entry : [entry]) {
+      if (seen.has(credit.label)) continue;
       seen.add(credit.label);
       out.push(credit);
     }
