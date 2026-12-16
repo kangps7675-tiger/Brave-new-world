@@ -66,6 +66,11 @@ export const NIGHT_TILE_PX = 256;
 export const NIGHT_SHADE_MAX_ZOOM = 5;
 /** Black Marble 자료 자체가 Level8까지다 */
 export const NIGHT_LIGHTS_MAX_ZOOM = 8;
+/**
+ * 초경량 모드·약한 기기의 야경 타일 상한. 지구 전체가 보이는 줌에서는 타일 몇 장이면 되고,
+ * 이 줌을 넘으면 같은 타일을 늘려 그려서 새 타일을 받지도, 새로 굽지도 않는다.
+ */
+export const NIGHT_LIGHTS_LITE_MAX_ZOOM = 4;
 
 /** 깊은 밤 음영 알파 — 지형을 눌러 도시 불빛이 떠 보이게 하는 값 */
 export const NIGHT_SHADE_ALPHA = 0.87;
@@ -577,12 +582,13 @@ export function removeNightSide(map: NightLayerMap): void {
 
 /**
  * 밤 레이어를 켜고 끈다.
- * `lights`가 false면 음영만(초경량 모드·저사양), `sun`이 바뀌면 타일만 갈아 끼운다.
+ * `lights`가 false면 음영만, `lightsMaxZoom`은 야경 타일을 받는 줌 상한(초경량·약한 기기는 낮게).
+ * `sun`이 바뀌면 타일만 갈아 끼운다.
  * 실패해도 지도는 그대로 동작해야 하므로 전부 try 안에서 처리한다.
  */
 export function applyNightSide(
   map: NightLayerMap,
-  options: { on: boolean; lights: boolean; sun: SubsolarPoint },
+  options: { on: boolean; lights: boolean; sun: SubsolarPoint; lightsMaxZoom?: number },
 ): void {
   if (!options.on) {
     removeNightSide(map);
@@ -640,13 +646,20 @@ export function applyNightSide(
     }
 
     if (options.lights) {
+      const lightsMaxZoom = options.lightsMaxZoom ?? NIGHT_LIGHTS_MAX_ZOOM;
+      const existing = map.getSource(NIGHT_LIGHTS_SOURCE_ID) as { maxzoom?: number } | undefined;
+      // 초경량 모드를 켜고 끌 때 상한이 달라지면 소스를 새로 만든다
+      if (existing && existing.maxzoom !== undefined && existing.maxzoom !== lightsMaxZoom) {
+        if (map.getLayer(NIGHT_LIGHTS_LAYER_ID)) map.removeLayer?.(NIGHT_LIGHTS_LAYER_ID);
+        map.removeSource?.(NIGHT_LIGHTS_SOURCE_ID);
+      }
       if (!map.getSource(NIGHT_LIGHTS_SOURCE_ID)) {
         map.addSource?.(NIGHT_LIGHTS_SOURCE_ID, {
           type: "raster",
           tiles: [nightLightsTileUrl(options.sun)],
           tileSize: NIGHT_TILE_PX,
           minzoom: 0,
-          maxzoom: NIGHT_LIGHTS_MAX_ZOOM,
+          maxzoom: lightsMaxZoom,
           attribution: NIGHT_LIGHTS_ATTRIBUTION,
         });
       }

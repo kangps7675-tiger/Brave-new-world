@@ -479,3 +479,24 @@ describe("낮 쪽 햇빛", () => {
     expect(out[11]).toBeGreaterThan(200);
   });
 });
+
+describe("applyNightSide — 야경 타일 줌 상한", () => {
+  it("lightsMaxZoom을 주면 야경 소스의 maxzoom이 그 값이다", () => {
+    const sources = new Map<string, Record<string, unknown>>();
+    const layers = new Set<string>();
+    const map = {
+      getStyle: () => ({ layers: [] }),
+      getSource: (id: string) => sources.get(id),
+      getLayer: (id: string) => (layers.has(id) ? {} : undefined),
+      addSource: (id: string, source: Record<string, unknown>) => void sources.set(id, source),
+      removeSource: (id: string) => void sources.delete(id),
+      addLayer: (layer: Record<string, unknown>) => void layers.add(String(layer.id)),
+      removeLayer: (id: string) => void layers.delete(id),
+      moveLayer: () => undefined,
+    };
+    applyNightSide(map, { on: true, lights: true, sun, lightsMaxZoom: 4 });
+    expect(sources.get("night-city-lights-source")?.maxzoom).toBe(4);
+    applyNightSide(map, { on: true, lights: true, sun });
+    expect(sources.get("night-city-lights-source")?.maxzoom).toBe(8);
+  });
+});
