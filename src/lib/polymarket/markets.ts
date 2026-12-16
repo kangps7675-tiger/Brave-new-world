@@ -278,6 +278,7 @@ export function buildMarketList(options: {
       topic,
       probability: price,
       change24h: num(picked.market.oneDayPriceChange),
+      change1w: num(picked.market.oneWeekPriceChange),
       volume24h: num(picked.market.volume24hr) ?? num(event.volume24hr),
       liquidity: num(picked.market.liquidityNum) ?? num(event.liquidity),
       endDate,

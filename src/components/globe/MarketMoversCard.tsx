@@ -6,6 +6,7 @@ import { LineIcon } from "@/components/ui/LineIcon";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { pickLeadSignals, type LeadReason, type LeadSignal } from "@/lib/marketLeadSignals";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { formatSpreadPoints } from "@/lib/kalshi/match";
 import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
@@ -100,6 +101,11 @@ export function MarketMoversCard({
     [markets, news, tickers, now],
   );
 
+  const leads = useMemo(
+    () => pickLeadSignals(markets, news, tickers, now, new Set(movers.map((m) => m.market.id))),
+    [markets, news, tickers, now, movers],
+  );
+
   // 칼시는 따로 받는다. 늦거나 실패하면 괴리 줄만 빠지고 나머지는 그대로 뜬다.
   const kalshi = useKalshiFeed({ active: true });
   const spreads = useMemo(() => pickSpreadBadges(kalshi.matches, now), [kalshi.matches, now]);
@@ -107,12 +113,13 @@ export function MarketMoversCard({
   const tr = useTr(
     [
       ...movers.flatMap((m) => [m.market.question, m.cause?.title]),
+      ...leads.flatMap((l) => [l.market.question, l.news.title]),
       ...spreads.map((m) => m.polymarketQuestion),
     ],
     lang,
   );
 
-  if (movers.length === 0 && spreads.length === 0) return null;
+  if (movers.length === 0 && leads.length === 0 && spreads.length === 0) return null;
 
   const toggle = () => {
     setCollapsed((prev) => {
@@ -137,10 +144,17 @@ export function MarketMoversCard({
         <span className="min-w-0 flex-1 text-caption font-bold leading-none">
           {en ? "Markets that moved in 24h" : "오늘 시장이 움직인 사안"}
         </span>
-        <span className="font-mono text-micro text-cv-text3">{movers.length + spreads.length}</span>
+        <span className="font-mono text-micro text-cv-text3">{movers.length + leads.length + spreads.length}</span>
       </button>
       {collapsed ? null : (
         <div className="border-t border-cv-line/40">
+          {leads.length > 0 ? (
+            <ul className="divide-y divide-cv-info/25 border-b border-cv-line/30 bg-cv-info/10" data-market-leads>
+              {leads.map((lead) => (
+                <LeadRow key={lead.market.id} lead={lead} en={en} lang={lang} tr={tr} now={now} onOpenMarket={onOpenMarket} />
+              ))}
+            </ul>
+          ) : null}
           {spreads.length > 0 ? (
             <ul className="divide-y divide-cv-warn/25 border-b border-cv-line/30 bg-cv-warn/10" data-market-spreads>
               {spreads.map((match) => (
@@ -163,8 +177,8 @@ export function MarketMoversCard({
           </ul>
           <p className="border-t border-cv-line/30 px-2.5 py-1.5 text-micro leading-snug text-cv-text3">
             {en
-              ? "A linked headline is not proof it moved the price. Sources: Polymarket, Kalshi."
-              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 출처는 Polymarket과 Kalshi입니다."}
+              ? "A linked headline is not proof it moved the price. The reason lines are facts read from the data, not a verdict on cause. Sources: Polymarket, Kalshi."
+              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 잠잠한 이유 줄은 자료에서 읽은 사실이며 원인을 단정하지 않습니다. 출처는 Polymarket과 Kalshi입니다."}
           </p>
         </div>
       )}
@@ -253,6 +267,94 @@ function MoverRow({
     </li>
   );
 }
+
+/** 안 움직인 이유가 될 수 있는 사실 한 줄. 단정하지 않는다. */
+function reasonText(reason: LeadReason, en: boolean): string {
+  switch (reason.kind) {
+    case "week-move":
+      return en
+        ? `Moved ${reason.pp > 0 ? "+" : ""}${reason.pp}pp over the past week, so the news may already be priced in.`
+        : `지난 1주에 ${reason.pp > 0 ? "+" : ""}${reason.pp}%p 움직인 뒤라 이미 값에 들어 있을 수 있습니다.`;
+    case "region-only":
+      return en
+        ? "The headline names only the region, not the subject of the question."
+        : "속보에는 질문의 주체가 없고 지역만 겹칩니다.";
+    case "few-keywords":
+      return en
+        ? `Only ${reason.count} keyword${reason.count === 1 ? "" : "s"} overlap with the headline, so the link is weak.`
+        : `속보와 겹친 핵심어가 ${reason.count}개뿐이라 관련이 약합니다.`;
+    case "far-close":
+      return en
+        ? `Closes in ${reason.days} days, so a single headline may matter little.`
+        : `마감이 ${reason.days}일 남아 속보 하나의 영향이 작을 수 있습니다.`;
+    default:
+      return en
+        ? "No reason found in the data. Only that the price did not move."
+        : "자료에서 찾은 이유가 없습니다. 값이 안 움직였다는 사실만 확인됩니다.";
+  }
+}
+
+/** 속보는 먼저 떴고 그 질문의 마켓은 24시간 동안 거의 안 움직인 사안 한 줄 */
+function LeadRow({
+  lead,
+  en,
+  lang,
+  tr,
+  now,
+  onOpenMarket,
+}: {
+  lead: LeadSignal;
+  en: boolean;
+  lang: LabelLanguage;
+  tr: (s: string) => string;
+  now: number;
+  onOpenMarket: (marketId: string) => void;
+}) {
+  const { market, news, deltaPp, chips, reasons } = lead;
+  const age = news.ageMinutes < 60 ? (en ? `${news.ageMinutes}m ago` : `${news.ageMinutes}분 전`) : ageLabel(news.ageMinutes / 60, en);
+  return (
+    <li className="px-2.5 py-2" data-market-lead={market.id}>
+      <span className="font-mono text-micro font-bold leading-none text-cv-info">
+        {en ? "Headline first, market still quiet" : "속보는 떴고 마켓은 아직 잠잠"}
+      </span>
+      <p className="mt-1 text-micro leading-snug text-cv-text2">
+        <span className="text-cv-text3">{[news.source, age].filter(Boolean).join(" · ")}</span>
+        <span className="mt-0.5 block text-caption font-semibold text-cv-text">{tr(news.title)}</span>
+      </p>
+      <button
+        type="button"
+        onClick={() => onOpenMarket(market.id)}
+        className="mt-1.5 block w-full text-left"
+        title={en ? "Open this market" : "이 마켓 열기"}
+      >
+        <span className="block text-micro leading-snug text-cv-text2">{tr(market.question)}</span>
+        <span className="mt-0.5 flex items-baseline gap-2 font-mono text-micro leading-none">
+          <span className="text-cv-text2">Yes {Math.round(market.probability * 100)}%</span>
+          <span className="tabular-nums text-cv-text3">{deltaLabel(deltaPp)}</span>
+          <span className="text-cv-text3">{en ? "24h" : "24시간"}</span>
+        </span>
+      </button>
+      <ul className="mt-1 space-y-0.5 text-micro leading-snug text-cv-text3" data-lead-reasons>
+        {reasons.map((reason) => (
+          <li key={reason.kind}>· {reasonText(reason, en)}</li>
+        ))}
+      </ul>
+      {chips.length > 0 ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          {chips.map((chip) => (
+            <BreakingAssetChip
+              key={chip.symbol}
+              chip={chip}
+              lang={lang === "en" ? "en" : "ko"}
+              onOpen={() => focusBreakingMarket({ symbol: chip.symbol, at: news.at || now, title: news.title })}
+            />
+          ))}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 
 /** 같은 질문을 두 시장이 다르게 값 매긴 짝 한 줄. 어느 쪽이 맞는지는 적지 않는다. */
 function SpreadRow({
