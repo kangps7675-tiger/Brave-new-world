@@ -20,6 +20,8 @@ export function ExitLinks({
   linkClassName,
   exitLinkClassName,
   omitKorea = false,
+  omitExit = false,
+  onlyExit = false,
 }: {
   screen: NavExitScreen;
   lang: LabelLanguage;
@@ -31,9 +33,16 @@ export function ExitLinks({
    * 같은 문을 「메뉴」 안으로 옮겨 시선을 속보·검색에 남긴다(2026-12-13).
    */
   omitKorea?: boolean;
+  /** 랜딩으로 나가는 문(`나가기`)을 빼고 그린다. 같은 문을 따로 꺼내 둔 화면에서 두 번 그리지 않으려는 것이다. */
+  omitExit?: boolean;
+  /** 랜딩으로 나가는 문(`나가기`)만 그린다. 지구본 상단 줄이 메뉴 밖에 이 문만 꺼내 둘 때 쓴다. */
+  onlyExit?: boolean;
 }) {
   const links = NAV_EXIT_LINKS[screen].filter(
-    (link) => !(omitKorea && link.target === "korea"),
+    (link) =>
+      !(omitKorea && link.target === "korea") &&
+      !(omitExit && link.kind === "exit") &&
+      !(onlyExit && link.kind !== "exit"),
   );
   return (
     <>
