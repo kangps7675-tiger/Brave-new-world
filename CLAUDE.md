@@ -109,6 +109,16 @@
 - `breakingFlash.ts`의 `shouldOpenBreakingFlash`가 경제 피드 기사 중 이 판별을 통과한 것만 지정학과 같은 등급 창(S, A 7 이상 25분)으로 띄운다. 정세 쪽 `conflictEligible`에도 같은 판별을 더했다.
 - 수집은 `feedCatalog.ts`의 「Sovereign Funds · Strategic Stakes」, 「US–China Investment Screening」, 「Strategic Investment · Emerging Regions」 세 검색이 더한다.
 
+## 매크로 신호 (2026-12-16)
+
+예측 시장 팝오버(마켓 화면) 헤더 아래에 매크로 세 줄을 세운다. 연준 금리 경로, 미국 장단기 금리차(10Y-2Y), 사안별 원자재 반응이다.
+- 금리 경로는 폴리마켓 `fed`·`fomc` 태그의 `Fed Decision in <달>?` 사건만 읽는다(`src/lib/macro/ratePath.ts`). 결과 이름의 bp를 붙여 확률 합을 1로 맞추고, 기대 변화와 중앙값을 낸다. 계단선은 회의별 기대 변화를 더한 누적값이다.
+- 회의 결정일은 마감 ISO를 미국 동부 날짜로 옮긴 값이다. UTC 날짜는 하루 어긋날 때가 있다.
+- 금리차는 `fredgraph.csv?id=T10Y2Y`(키 없음, 3시간 캐시)에서 읽는다. 결측은 `.`이고, 없는 series는 404 HTML이라 `content-type`을 확인한다. 0 미만이면 역전, 마지막 역전일은 전체 이력에서 찾는다.
+- 원자재는 `/api/stock-tickers`와 **같은 캐시 키**를 쓰는 `src/lib/macro/commodityFeed.ts`에서 시세만 받고, 사안별 묶기는 화면이 지금 목록에 맞춰 한다(`commodityReaction.ts`).
+- 못 받은 값은 비운다. 0%나 0bp로 채우지 않는다. 같은 이유로 새 사건 이름 규칙이 바뀌면 `ratePath.ts`의 정규식과 `docs/macro-intelligence.md`를 같이 고친다.
+- 다른 열린 PR과 부딪히지 않게 코드는 `src/lib/macro/*`·`src/app/api/macro-signals`·`src/components/globe/macro/*`에만 두고, `PolymarketPanel.tsx`는 마운트 한 줄만 건드린다.
+
 ## 조직도 칸 숫자 배지 (2026-12-16)
 
 왼쪽 도구 독의 「조직도」 칸 모서리에 최근 30일 안 신임·역할 변동 건수를 숫자로 붙인다(`src/lib/leadership/dockBadge.ts`, 칸 컴포넌트는 `LeftIconDock`의 `badge`). 0이면 숫자를 달지 않는다. 세는 기준일은 오늘이 아니라 자료 확인일(`LEADERSHIP_AS_OF`)이라, 자료를 새로 확인하지 않으면 숫자가 그대로다. 마우스를 올리면 뜨는 설명에 건수, 교체 예정(지명만 된 자리) 건수, 자료 기준일이 같이 나온다.
