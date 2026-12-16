@@ -5,8 +5,11 @@ import { describe, expect, it } from "vitest";
 describe("속보 배너·토스트 제목 번역", () => {
   it("배너 제목이 useTr을 거친다", () => {
     const src = readFileSync(new URL("./FlashAlertOverlay.tsx", import.meta.url), "utf8");
-    expect(src).toContain("useTr([alert.title], lang)");
+    // 제목과 시장 질문이 같은 번역표를 지난다 — 배너 한 장에 영어가 섞이지 않게
+    expect(src).toMatch(/useTr\(\s*\[alert\.title/);
+    expect(src).toContain("alert.market?.question");
     expect(src).toContain("{tr(alert.title)}");
+    expect(src).toContain("tr(market.question)");
   });
 
   it("토스트 제목이 useTr을 거친다", () => {

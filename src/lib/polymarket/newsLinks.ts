@@ -49,17 +49,22 @@ export type NewsMarketLink = {
 /** 이 시간보다 오래된 속보에는 딱지를 달지 않는다 — 지난 기사에 지금 확률을 붙이면 거짓말이 된다 */
 export const LINK_WINDOW_HOURS = 48;
 
+export type MarketSignal = {
+  ids: string[];
+  subjectIds: string[];
+  /** 이 마켓의 나라 하나 — 질문이 다루는 주체 */
+  entityIds: string[];
+  actionIds: string[];
+  topic: PolymarketTopic;
+};
+
 export type PreparedMarket = {
   market: PolymarketMarket;
-  signal: {
-    ids: string[];
-    subjectIds: string[];
-    /** 이 마켓의 나라 하나 — 질문이 다루는 주체 */
-    entityIds: string[];
-    actionIds: string[];
-    topic: PolymarketTopic;
-  };
+  signal: MarketSignal;
 };
+
+/** `prepareMarket`이 실제로 읽는 칸 — 목록 한 건이 아니어도 이 세 칸만 있으면 풀 수 있다 */
+export type MarketQuestion = Pick<PolymarketMarket, "question" | "eventTitle" | "tags">;
 
 /**
  * 사안이 아니라 배경인 행위어 — 이것만 걸린 기사에는 딱지를 달지 않는다.
@@ -79,7 +84,7 @@ const BACKGROUND_ACTIONS = new Set([
  * 마켓 하나를 매칭 가능한 모양으로 한 번만 풀어 둔다.
  * 질문·사건 제목·태그에서 핵심어를 뽑는 일은 목록을 만들 때 서버가 한 것과 같은 함수다.
  */
-export function prepareMarket(market: PolymarketMarket): PreparedMarket {
+export function prepareMarket<M extends MarketQuestion>(market: M): { market: M; signal: MarketSignal } {
   const kw = resolveMarketKeywords([market.question, market.eventTitle, market.tags]);
   const entityIds = kw.primarySubjectId ? [kw.primarySubjectId] : kw.questionSubjectIds;
   return {
@@ -92,6 +97,28 @@ export function prepareMarket(market: PolymarketMarket): PreparedMarket {
       topic: kw.topic,
     },
   };
+}
+
+/**
+ * 글 하나가 이 신호에 «사안으로서» 걸리는가 — 걸리면 실제로 맞은 핵심어를 돌려준다.
+ *
+ * `bestMarketForNewsText`의 판정 그 자체다. 한 마켓만 놓고 볼 때(위쪽 배너의 원인 속보)도
+ * 같은 문턱을 쓰도록 밖으로 꺼냈다 — 여기서 느슨해지면 수신함에서는 딱지가 없는 기사가
+ * 배너에서는 원인으로 적힌다.
+ */
+export function issueMatchOf(
+  text: string,
+  signal: MarketSignal,
+): { matched: string[]; entity: "subject" | "region" } | null {
+  // 행위어가 없는 질문은 딱지 대상이 아니다(위 설명 2번)
+  if (signal.actionIds.length === 0) return null;
+  if (signal.entityIds.length === 0) return null;
+  const check = matchMarketSignal(text, signal);
+  if (!check.ok || !check.issue || check.entity == null) return null;
+  // 걸린 행위어가 직함뿐이면 사안이 아니다(위 설명 2번)
+  const eventIds = check.matched.filter((id) => isActionId(id) && !BACKGROUND_ACTIONS.has(id));
+  if (eventIds.length === 0) return null;
+  return { matched: check.matched, entity: check.entity };
 }
 
 /**
@@ -114,15 +141,8 @@ export function bestMarketForNewsText(
   } | null = null;
 
   for (const entry of markets) {
-    const { signal } = entry;
-    // 행위어가 없는 질문은 딱지 대상이 아니다(위 설명 2번)
-    if (signal.actionIds.length === 0) continue;
-    if (signal.entityIds.length === 0) continue;
-    const check = matchMarketSignal(text, signal);
-    if (!check.ok || !check.issue || check.entity == null) continue;
-    // 걸린 행위어가 직함뿐이면 사안이 아니다(위 설명 2번)
-    const eventIds = check.matched.filter((id) => isActionId(id) && !BACKGROUND_ACTIONS.has(id));
-    if (eventIds.length === 0) continue;
+    const check = issueMatchOf(text, entry.signal);
+    if (!check) continue;
     const score = check.matched.length * 10 + (check.entity === "subject" ? 5 : 0);
     const volume = entry.market.volume24h ?? 0;
     if (

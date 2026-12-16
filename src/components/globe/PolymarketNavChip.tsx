@@ -12,6 +12,8 @@ import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/p
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
+import { bestBannerCause, type BannerCauseItem } from "@/lib/flashBanner";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { MarketIcon } from "@/components/globe/dockIcons";
 
 /**
@@ -34,6 +36,7 @@ export function PolymarketNavChip({
   onFocusConsumed,
   autoOpen = true,
   variant = "chip",
+  causeNews = [],
 }: {
   lang: LabelLanguage;
   onGoToLocation?: (lat: number, lng: number) => void;
@@ -46,6 +49,8 @@ export function PolymarketNavChip({
    * 독에 꽂으면 팝오버를 오른쪽으로 열어야 한다 — 아래쪽으로 열면 화면 밖으로 나간다.
    */
   variant?: "chip" | "rail";
+  /** 급변 카드가 «왜 튀었나»로 붙일 최근 속보들 — 칩이 마켓과 걸린 글을 찾는다 */
+  causeNews?: readonly BannerCauseItem[];
 }) {
   const en = lang === "en";
   const [open, setOpen] = useState(false);
@@ -55,6 +60,14 @@ export function PolymarketNavChip({
   const [alertMarketId, setAlertMarketId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const feed = usePolymarketMarketsFeed({ active: open, focusTokenId, alertWatch: true });
+  /**
+   * 급변 카드의 «왜 튀었나» — 수신함 속보 중 이 마켓과 걸린 글을 찾는다.
+   * 근거 API를 기다리지 않고 이미 손에 있는 목록에서 찾으므로, 카드가 뜰 때 바로 적힌다.
+   */
+  const causeFor = useCallback(
+    (market: PolymarketMarket) => bestBannerCause(market, causeNews, Date.now()),
+    [causeNews],
+  );
   const { autoOpen: autoOpenOnSpike, soundOn, toggleAutoOpen, toggleSound, rule, changeRule } = usePolymarketSpikePrefs();
   const { alerts, dismiss, dismissAll, hold, release } = usePolymarketSpikeAlerts({
     markets: feed.markets,
@@ -64,6 +77,7 @@ export function PolymarketNavChip({
     autoOpen: autoOpenOnSpike,
     onAutoOpen: setAlertMarketId,
     rule,
+    causeFor,
   });
 
   // 바깥을 누르거나 Escape면 접는다

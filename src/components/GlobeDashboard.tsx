@@ -134,7 +134,9 @@ import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
-import { usePolymarketNewsLinks } from "@/components/globe/polymarket/usePolymarketNewsLinks";
+import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
+import { bannerMarketFor } from "@/lib/flashBanner";
+import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { DEEP_REPORT_OPEN_EVENT, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
 
 /** 심층 보고 사이드바는 처음 열 때만 청크를 받는다 — 지구본 첫 화면 무게를 늘리지 않는다 */
@@ -2665,11 +2667,23 @@ export function GlobeDashboard({
    * 붙은 속보는 수신함 맨 위로 올라가고, 카드에 「Polymarket 42%」 딱지가 붙는다.
    */
   const deskMarketLinks = usePolymarketNewsLinks(deskItems, { enabled: deskInboxShown });
+
   /** 딱지 아래 줄 — 그 마켓 보고서를 연다(사건 파일의 「추이 보기」와 같은 길) */
   const openDeskMarket = useCallback((marketId: string) => {
     setPredictFocusId(marketId);
     setDockOpenRequest({ id: "predict", nonce: Date.now() });
   }, []);
+
+  /**
+   * 위쪽 배너가 붙일 마켓 목록 — 수신함이 닫혀 있어도 받아 둔다.
+   * 목록을 한 번만 풀어 두고(prepareMarket), 배너가 설 때 그 속보 한 건만 훑는다.
+   * 받기 전이거나 목록이 비면 시장 줄 없이 선다 — 짝을 지어내지 않는다.
+   */
+  const bannerMarkets = useBannerMarkets({ enabled: !landingCurtainActive });
+  const bannerPrepared = useMemo<PreparedMarket[]>(
+    () => bannerMarkets.map((market) => prepareMarket(market)),
+    [bannerMarkets],
+  );
 
   /**
    * 「전체 지구본 보기」 단추를 띄울지 — 닫을 때 줌인 상태였다는 표시에 지금 상태를 겹쳐 본다.
@@ -6440,22 +6454,38 @@ export function GlobeDashboard({
   useEffect(() => armArrivalAudioWake(), []);
 
   /**
+   * 위쪽 배너·급변 카드가 쓰는 최근 속보 30건 — 표시 제목과 매칭 글을 함께 든다.
+   * 배너는 이 목록에서 「예측 마켓과 걸린 글」을 먼저 고르고(arrivalWatch), 급변 카드는
+   * 같은 목록에서 「지금 튄 마켓과 걸린 글」을 찾는다(flashBanner.bestBannerCause).
+   * 매번 다시 만들면 폴링마다 flashMatchText를 수십 번 부르게 되어 한 번만 만든다.
+   */
+  const bannerArrivals = useMemo(
+    () =>
+      deskItems.slice(0, 30).map((it) => ({
+        id: it.id,
+        title: layerPrefs.labelLanguage === "en" ? it.titleEn || it.title : it.title,
+        at: it.at,
+        lat: Number.isFinite(it.lat) ? it.lat : null,
+        lng: Number.isFinite(it.lng) ? it.lng : null,
+        source: it.sourceLabel ?? null,
+        category: deskCategory(it, liveDeskShipIds.has(it.id)),
+        text: flashMatchText(it),
+      })),
+    [deskItems, layerPrefs.labelLanguage, liveDeskShipIds],
+  );
+
+  /**
    * "방금 무엇이 왔나" — 속보 목록과 수량을 한 번 훑어 새로 온 것만 남긴다.
    * 첫 화면은 기준선일 뿐이라 아무 소리도 한 줄도 뜨지 않는다(규칙은 lib/arrivalWatch).
    */
   useEffect(() => {
     noteArrivalSnapshot({
-      news: deskItems.slice(0, 30).map((it) => ({
-        id: it.id,
-        title: layerPrefs.labelLanguage === "en" ? it.titleEn || it.title : it.title,
-        lat: Number.isFinite(it.lat) ? it.lat : null,
-        lng: Number.isFinite(it.lng) ? it.lng : null,
-        source: it.sourceLabel ?? null,
-        category: deskCategory(it, liveDeskShipIds.has(it.id)),
-      })),
+      news: bannerArrivals,
       db: liveTelemetryCounts,
+      /** 이 속보와 걸린 예측 마켓 — 매칭 글은 원문(영어)을 함께 넣어야 걸린다(`flashMatchText`) */
+      marketFor: (item) => bannerMarketFor(item.text || item.title, bannerPrepared),
     });
-  }, [deskItems, layerPrefs.labelLanguage, liveDeskShipIds, liveTelemetryCounts]);
+  }, [bannerArrivals, bannerPrepared, liveTelemetryCounts]);
 
   /** 열린 속보가 미사일 발사 글이고 기종이 읽히면 그 속보 위치 기준 사거리 원을 지구본에 그린다 */
   const autoMissileRanges = useAutoMissileRanges(deskOpenId != null);
@@ -6684,6 +6714,7 @@ export function GlobeDashboard({
             focusMarketId={predictFocusId}
             onFocusConsumed={() => setPredictFocusId(null)}
             autoOpen={!landingCurtainActive}
+            causeNews={bannerArrivals}
           />
         }
         situationPill={

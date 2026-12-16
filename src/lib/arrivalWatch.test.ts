@@ -8,10 +8,11 @@ import {
   newArrivalItems,
   NEWS_TITLE_MAX,
   noteArrivalSnapshot,
+  pickBannerArrival,
   resetArrivalWatch,
   type ArrivalItem,
 } from "./arrivalWatch";
-import { getFlashAlertState, resetFlashAlert } from "./flashAlert";
+import { getFlashAlertState, resetFlashAlert, type FlashMarketMove } from "./flashAlert";
 
 const item = (id: string, title = `사건 ${id}`): ArrivalItem => ({
   id,
@@ -253,5 +254,92 @@ describe("속보 도착 → 화면 번쩍임", () => {
     expect(getArrivalWatchState().notice?.kind).toBe("db");
     expect(getFlashAlertState().banner).toBeNull();
     expect(getFlashAlertState().edge).toBeNull();
+  });
+
+  it("예측 마켓이 걸린 속보는 마켓 값을 들고 선다 — 배너 둘째 줄", () => {
+    const move: FlashMarketMove = {
+      question: "호르무즈 해협 봉쇄",
+      probability: 0.42,
+      change: 0.14,
+      url: "https://polymarket.com/event/hormuz",
+    };
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [item("b", "이란 호르무즈 조건부 통항 발표"), item("a")],
+        db: counts(),
+        marketFor: (candidate) => (candidate.id === "b" ? move : null),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.title).toBe("이란 호르무즈 조건부 통항 발표");
+    expect(banner?.market).toEqual(move);
+  });
+
+  it("마켓 목록을 아직 못 받았으면 시장 줄 없이 선다 — 짝을 지어내지 않는다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot({ news: [item("b", "이란 호르무즈 조건부 통항 발표"), item("a")], db: counts() }, afterSettle);
+    expect(getFlashAlertState().banner?.title).toBe("이란 호르무즈 조건부 통항 발표");
+    expect(getFlashAlertState().banner?.market).toBeNull();
+  });
+
+  it("시황 기사만 들어왔으면 배너도 테두리도 세우지 않는다 — 다우가 배너를 차지하지 않는다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [item("b", "Dow Jones falls 320 points as Treasury yields climb"), item("a")], db: counts() },
+      afterSettle,
+    );
+    expect(getArrivalWatchState().notice?.kind).toBe("news");
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(getFlashAlertState().edge).toBeNull();
+  });
+
+  it("시황 기사와 지정학 속보가 같이 오면 지정학 속보가 배너로 간다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          item("stock", "Nvidia earnings beat estimates as data center revenue jumps"),
+          item("geo", "이란, 호르무즈 조건부 통항 방침 발표"),
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 조건부 통항 방침 발표");
+  });
+});
+
+describe("배너에 세울 한 건 고르기", () => {
+  const move: FlashMarketMove = { question: "호르무즈 봉쇄", probability: 0.42, change: 0.14, url: null };
+
+  it("예측 마켓과 걸린 글이 같은 순간의 다른 속보를 이긴다", () => {
+    const picked = pickBannerArrival(
+      [item("a", "새 소식 A"), item("b", "이란 호르무즈 조건부 통항 발표")],
+      (candidate) => (candidate.id === "b" ? move : null),
+    );
+    expect(picked?.item.id).toBe("b");
+    expect(picked?.market).toEqual(move);
+  });
+
+  it("걸린 글이 없으면 맨 앞의 지정학 속보 하나", () => {
+    const picked = pickBannerArrival([item("a", "새 소식 A"), item("b", "새 소식 B")]);
+    expect(picked?.item.id).toBe("a");
+    expect(picked?.market).toBeNull();
+  });
+
+  it("전부 시황 기사면 null — 그때는 배너를 세우지 않는다", () => {
+    expect(
+      pickBannerArrival([
+        item("a", "S&P 500 closes at record high"),
+        item("b", "US producer prices rise 0.4% in November"),
+      ]),
+    ).toBeNull();
+  });
+
+  it("빈 목록은 null", () => {
+    expect(pickBannerArrival([])).toBeNull();
   });
 });

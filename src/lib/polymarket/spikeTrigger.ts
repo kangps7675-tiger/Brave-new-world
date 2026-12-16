@@ -89,8 +89,8 @@ export function whaleMoney(usd: number, en: boolean): string {
 }
 
 /** 몇 분 전 — 한 시간이 넘으면 시간과 날로 바꾼다(«1800분 전»은 읽기 나쁘다) */
-export function relativeTime(at: string, now: number, en: boolean): string {
-  const ts = Date.parse(at);
+export function relativeTime(at: string | number, now: number, en: boolean): string {
+  const ts = typeof at === "number" ? at : Date.parse(at);
   if (!Number.isFinite(ts)) return "";
   const minutes = Math.floor((now - ts) / 60_000);
   if (minutes < 1) return en ? "just now" : "방금 전";

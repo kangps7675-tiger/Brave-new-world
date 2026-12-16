@@ -50,6 +50,7 @@ function alertWith(direction: "spike" | "drop", delta: number): PolymarketSpikeA
       at: 1_800_000_000_000,
     },
     shownAt: 1_800_000_000_000,
+    cause: null,
   };
 }
 
@@ -153,10 +154,44 @@ describe("PolymarketSpikeCard", () => {
     expect(en).toContain("-3.8%p");
   });
 
-  it("이유를 못 찾았으면 «확인했지만 없음»과 «응답 없음»을 구분해 적는다", () => {
-    const checked = render("ko", alertWith("spike", 0.042), unknownTriggerLine("ko", true));
+  it("이유를 못 찾았으면 «확인했지만 없음»과 «응답 없음»을 구분해 적는다", () => {    const checked = render("ko", alertWith("spike", 0.042), unknownTriggerLine("ko", true));
     expect(checked).toContain("원인 미확인 (관련 보도·큰손 없음)");
     const unreached = render("ko", alertWith("spike", 0.042), unknownTriggerLine("ko"));
     expect(unreached).toContain("원인 미확인 (근거 응답 없음)");
+  });
+
+  describe("연관 속보 — 수신함 쪽에서 걸린 기사가 있으면", () => {
+    const withCause = (lang: "ko" | "en", source: string | null = "Reuters"): PolymarketSpikeAlert => ({
+      ...alertWith("spike", 0.042),
+      market: lang === "en" ? { ...market, question: "Hormuz blockade" } : market,
+      cause: { title: lang === "en" ? "Iran sets conditional Hormuz transit terms" : "이란, 호르무즈 조건부 통항 발표", source, at: 1_800_000_000_000 - 12 * 60_000 },
+    });
+
+    it("카드가 기사 제목과 발행처·시각을 직접 적는다 — 다시 찾아 나서지 않게", () => {
+      const html = render("ko", withCause("ko"), { kind: "news", text: "속보 뜸 · Reuters 12분 전" });
+      expect(html).toContain("data-polymarket-spike-cause");
+      expect(html).toContain("이란, 호르무즈 조건부 통항 발표");
+      expect(html).toContain("Reuters · 12분 전");
+      expect(html).toContain("속보");
+    });
+
+    it("근거 API의 «왜» 줄 대신 선다 — 같은 말을 두 줄로 쓰지 않는다", () => {
+      const html = render("ko", withCause("ko"), { kind: "news", text: "속보 뜸 · Reuters 12분 전" });
+      expect(html).not.toContain("data-polymarket-spike-why");
+    });
+
+    it("영어 화면에서는 NEWS 배지로 영어로 쓴다", () => {
+      const html = render("en", withCause("en"), checkingTriggerLine("en"));
+      expect(html).toContain("data-polymarket-spike-cause");
+      expect(html).toContain("NEWS");
+      expect(html).toContain("Iran sets conditional Hormuz transit terms");
+      expect(html).not.toMatch(/[가-힣]/);
+    });
+
+    it("발행처가 없으면 시각만 남는다", () => {
+      const html = render("ko", withCause("ko", null));
+      expect(html).toContain("12분 전");
+      expect(html).not.toContain("Reuters");
+    });
   });
 });

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushFlashAlert } from "@/lib/flashAlert";
+import type { FlashCause } from "@/lib/flashBanner";
 import { playSpikeChime, primeSpikeAudio } from "@/lib/polymarket/spikeSound";
 import {
   createSpikeBook,
@@ -38,6 +39,12 @@ export type PolymarketSpikeAlert = {
   market: PolymarketMarket;
   move: SpikeMove;
   shownAt: number;
+  /**
+   * 같은 사안을 다룬 가장 최근 속보 — 없으면 null.
+   * 「왜 튀었나」를 카드가 직접 말할 수 있게, 마켓과 걸린 기사 제목을 미리 찾아 둔다
+   * (`flashBanner.bestBannerCause`). 원인이 아니라 «연관 속보»다 — 카드도 그렇게 쓴다.
+   */
+  cause: FlashCause | null;
 };
 
 export type PolymarketSpikeAlerts = {
@@ -56,6 +63,7 @@ export function usePolymarketSpikeAlerts({
   autoOpen = false,
   onAutoOpen,
   rule = SPIKE_RULE_DEFAULT,
+  causeFor,
 }: {
   markets: readonly PolymarketMarket[];
   prices: ReadonlyMap<string, { price: number }>;
@@ -66,6 +74,11 @@ export function usePolymarketSpikeAlerts({
   onAutoOpen?: (marketId: string) => void;
   /** 사용자가 고른 알림 규칙 — 기본은 3%p, 양방향 */
   rule?: SpikeRule;
+  /**
+   * 이 마켓과 걸린 가장 최근 속보 — 있으면 카드가 «왜» 줄에 기사 제목을 적는다.
+   * 없으면 카드는 지금처럼 근거 API를 조회해 원인을 적는다.
+   */
+  causeFor?: (market: PolymarketMarket) => FlashCause | null;
 }): PolymarketSpikeAlerts {
   const [alerts, setAlerts] = useState<PolymarketSpikeAlert[]>([]);
   const bookRef = useRef(createSpikeBook());
@@ -85,6 +98,8 @@ export function usePolymarketSpikeAlerts({
   autoOpenRef.current = autoOpen;
   const onAutoOpenRef = useRef(onAutoOpen);
   onAutoOpenRef.current = onAutoOpen;
+  const causeForRef = useRef(causeFor);
+  causeForRef.current = causeFor;
 
   const clearTimer = useCallback((key: string) => {
     const timer = timersRef.current.get(key);
@@ -198,7 +213,13 @@ export function usePolymarketSpikeAlerts({
     for (const move of moves) {
       const market = marketByTokenRef.current.get(move.tokenId);
       if (!market) continue;
-      fresh.push({ key: `${market.id}:${move.at}`, market, move, shownAt: now });
+      fresh.push({
+        key: `${market.id}:${move.at}`,
+        market,
+        move,
+        shownAt: now,
+        cause: causeForRef.current?.(market) ?? null,
+      });
       playSpikeChime(move.direction, {
         urgent: Math.abs(move.delta) >= (ruleRef.current.thresholdPp / 100) * 2,
       });
