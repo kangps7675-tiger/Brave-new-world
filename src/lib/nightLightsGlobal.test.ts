@@ -54,6 +54,25 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(lampStart).toBeLessThanOrEqual(12);
   });
 
+  it("줌 6~19 어디서나 켜진 층이 6개 아래로 내려가지 않는다(줌인 중 디테일이 움푹 꺼지지 않는다)", async () => {
+    const { CITY_GLOW_SPECS } = await import("./nightSideLayer");
+    const at = (stops: readonly (readonly [number, number])[], z: number) => {
+      if (z <= stops[0][0]) return stops[0][1];
+      for (let i = 1; i < stops.length; i += 1) {
+        if (z <= stops[i][0]) {
+          const [a, b] = [stops[i - 1], stops[i]];
+          return a[1] + ((b[1] - a[1]) * (z - a[0])) / (b[0] - a[0]);
+        }
+      }
+      return stops[stops.length - 1][1];
+    };
+    for (let z = 6; z <= 19; z += 0.25) {
+      const global = NIGHT_LIGHTS_GLOBAL_SPECS.filter((sp) => at(sp.stops, z) >= 0.5).length;
+      const base = CITY_GLOW_SPECS.filter((c) => (z - c.fadeFrom) / (c.fadeTo - c.fadeFrom) >= 0.5).length;
+      expect(global + base, `줌 ${z}`).toBeGreaterThanOrEqual(6);
+    }
+  });
+
   it("낮이면 불투명도가 전부 0이고, 한밤이면 상한까지 오른다", () => {
     for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
       const day = nightLightsGlobalOpacity(spec, 0) as unknown[];

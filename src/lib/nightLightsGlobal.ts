@@ -85,8 +85,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     source: "places",
     stops: [
       [0, 1],
-      [8, 1],
-      [11, 0],
+      [8.5, 1],
+      [12, 0],
     ],
     max: 0.8,
     lite: true,
@@ -115,8 +115,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     source: "places",
     stops: [
       [0, 1],
-      [8.5, 1],
-      [11.5, 0],
+      [9, 1],
+      [12, 0],
     ],
     max: 1,
     lite: true,
