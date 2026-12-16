@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LineIcon, type LineIconName } from "@/components/ui/LineIcon";
 import { getOrCreatePredictionDeviceId } from "@/lib/predictionDeviceId";
 import type { NewsReaction, ReactionCounts } from "@/lib/newsArticleReactions";
 
-const BUTTONS: Array<{ id: NewsReaction; emoji: string; ko: string; en: string }> = [
-  { id: "surprised", emoji: "😮", ko: "놀랐어요", en: "Surprised" },
-  { id: "interested", emoji: "✨", ko: "흥미로워요", en: "Interesting" },
-  { id: "more", emoji: "🔎", ko: "더 보고 싶어요", en: "See more" },
+const BUTTONS: Array<{ id: NewsReaction; icon: LineIconName; ko: string; en: string }> = [
+  { id: "surprised", icon: "bolt", ko: "놀랐어요", en: "Surprised" },
+  { id: "interested", icon: "spark", ko: "흥미로워요", en: "Interesting" },
+  { id: "more", icon: "search", ko: "더 보고 싶어요", en: "See more" },
 ];
 
 const ZERO: ReactionCounts = { surprised: 0, interested: 0, more: 0 };
@@ -108,7 +109,7 @@ export function ArticleReactions({ articleId, lang }: Props) {
                 : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"
             }`}
           >
-            <span aria-hidden>{button.emoji}</span> {en ? button.en : button.ko}
+            <LineIcon name={button.icon} size={14} /> {en ? button.en : button.ko}
             <span className="ml-1 tabular-nums">{counts[button.id]}</span>
           </button>
         );

@@ -7,6 +7,7 @@ import { trackShareScene } from "@/lib/analyticsEvents";
 import { trackEvent } from "@/lib/trackClient";
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import type { ViewerMode } from "@/lib/viewPackages";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type SceneLinkButtonProps = {
   getScene: () => {
@@ -67,7 +68,7 @@ export function SceneLinkButton({ getScene, className = "" }: SceneLinkButtonPro
       onClick={handleCopy}
       className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-sky-200/15 bg-[#1e3a5f]/55 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-200/30 hover:bg-[#254875]/65 ${className}`}
     >
-      <span aria-hidden>{copied ? "✓" : "🔗"}</span>
+      <LineIcon name={copied ? "check" : "link"} />
       <span>
         {copied
           ? lang === "en"

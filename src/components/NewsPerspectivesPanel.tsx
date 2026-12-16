@@ -9,6 +9,7 @@ import {
   useLocalizedTextMap,
 } from "@/hooks/useLocalizedTextMap";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 export type NewsPerspectiveView = {
   title: string;
@@ -95,7 +96,7 @@ export function NewsPerspectivesPanel({
               {en ? k.en : k.ko}
             </span>
             {placeLabel ? (
-              <span className="text-meta text-slate-400">📍 {placeLabel}</span>
+              <span className="text-meta text-slate-400"><span className="inline-flex items-center gap-0.5"><LineIcon name="pin" size={12} />{placeLabel}</span></span>
             ) : null}
             <span className="text-meta text-slate-500">
               · {en ? `${perspectives.length} sources` : `${perspectives.length}개 매체`}

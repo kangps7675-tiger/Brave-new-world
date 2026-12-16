@@ -7,6 +7,7 @@ import type { PolymarketGap, PolymarketWhalesPayload } from "@/lib/polymarket/ty
 import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
 import { PolymarketWalletInspector } from "@/components/globe/polymarket/PolymarketWalletInspector";
 import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /** 종이 위 작은 대문자 라벨 */
 export function PaperLabel({ children }: { children: React.ReactNode }) {
@@ -237,7 +238,7 @@ export function PolymarketWhales({
                               : "열린 포지션이 이 마켓 하나뿐"
                         }
                       >
-                        🔍 {trade.walletFlag === "new" ? (en ? "new wallet" : "신규 지갑") : en ? "concentrated" : "집중 지갑"}
+                        <LineIcon name="search" size={12} /> {trade.walletFlag === "new" ? (en ? "new wallet" : "신규 지갑") : en ? "concentrated" : "집중 지갑"}
                       </span>
                     ) : null}
                   </span>

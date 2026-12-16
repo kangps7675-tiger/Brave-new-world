@@ -88,9 +88,9 @@ describe("PolymarketSpikeCard", () => {
     expect(html).toContain("급락");
   });
 
-  it("배지가 ⚡와 함께 방향을 먼저 읽힌다 — 숫자를 읽기 전에 색과 글자로 안다", () => {
+  it("배지가 ▲와 함께 방향을 먼저 읽힌다 — 숫자를 읽기 전에 색과 글자로 안다", () => {
     const surge = render("ko", alertWith("spike", 0.042));
-    expect(surge).toContain("⚡");
+    expect(surge).toContain("▲");
     expect(surge).toContain("data-polymarket-spike-badge");
     expect(surge).toContain("급등");
 

@@ -115,7 +115,7 @@ const GUIDE_SECTIONS_KO: GuideSection[] = [
     steps: [
       "드래그하면 지구본이 돌고, 스크롤하면 확대·축소되며, 빈 바다를 두 번 클릭하면 그 지점으로 확대됩니다.",
       "카메라가 사선으로 눕혀졌을 때 Alt를 누른 채 드래그하면 기울기와 회전을 조절합니다. 좌우는 돌리기, 위아래는 눕히기·세우기입니다.",
-      "기사·속보 카드의 🎯(지도) 버튼을 누르면 창을 닫고 그 현장으로 화면이 날아갑니다.",
+      "기사·속보 카드의 「지도」 버튼을 누르면 창을 닫고 그 현장으로 화면이 날아갑니다.",
       "왼쪽 「메뉴」에는 레이어·화면 설정·데이터 출처·도움말이 들어 있습니다.",
     ],
   },
@@ -202,7 +202,7 @@ const GUIDE_SECTIONS_EN: GuideSection[] = [
     steps: [
       "Drag to rotate, scroll to zoom, double-click empty ocean to zoom into that point.",
       "When the camera is tilted, hold Alt and drag to adjust pitch and bearing: left/right spins, up/down tilts.",
-      "The 🎯 (map) button on a story card closes the window and flies to the spot.",
+      "The map button on a story card closes the window and flies to the spot.",
       "Left 「Menu」 holds What to show, Display, data sources, and help.",
     ],
   },
@@ -230,7 +230,7 @@ const ECONOMY_GUIDE_SECTIONS_KO: GuideSection[] = [
       "첫 화면: 초크포인트 · 항로 · 항구 · 가스/LNG · 무역 코리도 · 에너지·결제 축.",
       "상단 「레이어」 또는 왼쪽 「메뉴」에서 BRI/DFC·송유관·민간 AIS·제재 명단은 필요할 때만 켭니다.",
       "검색 옆 「묻기」로 호르무즈·수에즈를 물으면 물류·초크 레이어를 맞출 수 있습니다.",
-      "하단 📈·티커로 유가·VIX·지수를 보고, 허브를 고르면 관련 시장이 열립니다. (투자 권유 아님)",
+      "하단 시황 버튼·티커로 유가·VIX·지수를 보고, 허브를 고르면 관련 시장이 열립니다. (투자 권유 아님)",
     ],
   },
   {
@@ -252,7 +252,7 @@ const ECONOMY_GUIDE_SECTIONS_KO: GuideSection[] = [
     title: "하단 시세줄 · 경제 정보",
     steps: [
       "화면 아래 좁은 패널에 주요 증시·VIX(공포지수)·유가가 흐르는 시세 표시줄(티커)로 나옵니다.",
-      "📈 버튼을 누르면 경제 뉴스와 증시 화면을 모은 정보 요약 창(인텔 시트)이 열립니다.",
+      "시황 버튼을 누르면 경제 뉴스와 증시 화면을 모은 정보 요약 창(인텔 시트)이 열립니다.",
       "뉴스는 신뢰도 등급으로 나뉩니다. 공식·통신사, 시장 전문 매체, 아직 확인 안 된 속보.",
     ],
   },
@@ -297,7 +297,7 @@ const ECONOMY_GUIDE_SECTIONS_EN: GuideSection[] = [
       "First screen: chokepoints, shipping lanes, ports, gas/LNG, land logistics corridors, energy/payment axes.",
       "Use top 「Show」 or left 「Menu」 for BRI/DFC, oil pipelines, civilian AIS, sanctions list — only when needed.",
       "「Ask」 beside search aligns logistics layers for Hormuz, Suez, and lanes.",
-      "Use 📈 and the ticker for oil, VIX, and indices; hubs open related markets (not investment advice).",
+      "Use the markets button and the ticker for oil, VIX, and indices; hubs open related markets (not investment advice).",
     ],
   },
   {
@@ -319,7 +319,7 @@ const ECONOMY_GUIDE_SECTIONS_EN: GuideSection[] = [
     title: "Ticker strip · economy intel",
     steps: [
       "The bottom strip streams major indices, VIX, and oil as a ticker.",
-      "📈 opens an intel sheet with economy news and markets.",
+      "The markets button opens an intel sheet with economy news and markets.",
       "News is split by trust tier — official/wire · specialist market media · unverified breaking.",
     ],
   },

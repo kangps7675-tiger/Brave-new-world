@@ -3,6 +3,7 @@
 import { HoverHint } from "@/components/HoverHint";
 import { trustChipLabel, trustIntroLine, type TrustLang } from "@/data/newsTrustTiers";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type TrustBadgeChipProps = {
   lang: LabelLanguage;
@@ -37,7 +38,7 @@ export function TrustBadgeChip({ lang, onClick, compact = false }: TrustBadgeChi
             : "pointer-events-auto flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-sky-300/25 bg-[#1e3a5f]/55 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-300/45 hover:bg-[#254875]/65"
         }
       >
-        <span aria-hidden>🛡</span>
+        <LineIcon name="shield" />
         <span className="whitespace-nowrap tracking-tight">{compact ? short : title}</span>
       </button>
     </HoverHint>

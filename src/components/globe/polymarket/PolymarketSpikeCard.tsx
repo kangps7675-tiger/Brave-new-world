@@ -9,6 +9,7 @@ import { z, zc } from "@/lib/uiStack";
 import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /**
  * 급등·급락 알림 카드 — 화면 위쪽 가운데에 떠오른다.
@@ -21,7 +22,7 @@ import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
  *
  * 「번쩍」 — 급변은 숫자만 바뀌는 일이라 예전 카드는 눈에 잘 걸리지 않았다.
  * 지금은 카드가 스프링처럼 튀어나오고, 테두리 밖으로 네온 빛이 숨을 쉰다. 맨 윗줄은
- * ⚡ 급등 / ⚡ 급락 배지가 색으로 오르내린다. 모션 줄이기면 셋 다 멈추고 색만 남는다.
+ * 급등·급락 배지가 색으로 오르내린다. 모션 줄이기면 셋 다 멈추고 색만 남는다.
  *
  * 질문 아래 한 줄은 «왜 움직였나»다. 카드가 뜬 뒤에 따로 읽어 오므로(usePolymarketSpikeTrigger)
  * 카드가 뜨는 속도는 그대로다. 읽는 동안에는 «원인 확인 중»이 남는다.
@@ -105,7 +106,7 @@ export function PolymarketSpikeCard({
           style={{ background: accent, color: up ? "#052e1b" : "#2b0710" }}
         >
           <span aria-hidden>{up ? "▲" : "▼"}</span>
-          <span aria-hidden>⚡</span>
+          <LineIcon name="bolt" size={14} />
           {label}
         </span>
         <span className="font-mono text-caption font-extrabold tabular-nums" style={{ color: accent }}>

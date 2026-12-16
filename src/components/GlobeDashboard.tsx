@@ -1296,7 +1296,7 @@ export function GlobeDashboard({
   /** 양피지에서 「추이 보기」를 누르면 도크 「예측」 칸을 열고 그 마켓을 고른다 */
   const [dockOpenRequest, setDockOpenRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [predictFocusId, setPredictFocusId] = useState<string | null>(null);
-  /** 내 색인함 창 — 왼쪽 독의 📑 단추로 연다 */
+  /** 내 색인함 창 — 왼쪽 독의 색인함 단추로 연다 */
   const [myIndexOpen, setMyIndexOpen] = useState(false);
   const [landSelectedId, setLandSelectedId] = useState<string | null>(null);
   const landActivity = useLandActivityLayer({
@@ -7490,7 +7490,7 @@ export function GlobeDashboard({
           )
         )}
         {(() => {
-          /** 우크라 전선 포커스: 전체 스택 대신 📰 FAB만 — 데스크톱도 인텔 진입 유지 */
+          /** 우크라 전선 포커스: 전체 스택 대신 뉴스 FAB만 — 데스크톱도 인텔 진입 유지 */
           const fabOnly = Boolean(isUkraineTheaterFocus);
           const stackVisible = !intelSheetOpen && !showLeftPanel && !selected;
           return (

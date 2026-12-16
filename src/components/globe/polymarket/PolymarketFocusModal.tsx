@@ -31,6 +31,7 @@ import type {
   PolymarketMarket,
   PolymarketWhalesPayload,
 } from "@/lib/polymarket/types";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /**
  * 보고서 창 — Polymarket 마켓 하나를 사건 파일과 같은 종이 위에서 읽는다.
@@ -404,9 +405,7 @@ export function PolymarketFocusModal({
                 className="border px-2 py-1 text-micro leading-none"
                 style={{ borderColor: PM_RULE, color: soundMuted ? PM_FAINT : PM_INK }}
               >
-                <span aria-hidden className="text-meta">
-                  {soundMuted ? "🔇" : "🔊"}
-                </span>
+                <LineIcon name={soundMuted ? "mute" : "volume"} size={16} />
               </button>
               <button
                 type="button"
