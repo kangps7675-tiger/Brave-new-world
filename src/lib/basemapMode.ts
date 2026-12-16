@@ -1,8 +1,9 @@
 /**
  * Nav 베이스맵 모드 (둘 다 MapLibre 벡터 파이프라인 — WebGL 단일 컨텍스트)
  * - intel: OpenFreeMap Dark + DEM(1.35) + 다크 fog/우주색.
- *   줌 5 이후 Esri World Imagery를 워룸 톤(저채도·어둡게)으로 깔아 실제 지형색(산맥·하천·사막·숲)이
- *   드러나고, Dark의 토지피복 fill은 줌 5.5부터 사라진다. 바다·도로·국경·라벨은 벡터로 위에 남는다.
+ *   줌 5 이후 Esri World Imagery를 대낮 지형색(환하고 선명하게)으로 깔아 실제 지형색(산맥·하천·사막·숲)이
+ *   드러나고, Dark의 토지피복 fill은 줌 5.5부터 사라진다. 바다·도로·국경·라벨은 벡터로 위에 남고
+ *   낮/밤 명암은 night-side-shade가 밤 쪽을 눌러서 만든다.
  *   3D 건물(OpenFreeMap extrusion)은 줌 13부터 켠다.
  * - terrain(지형): OpenFreeMap Liberty + DEM(1.4) + 고줌 3D 건물.
  *   확대 시 Esri World Imagery가 바탕에 드러나고, 토지/수역 fill만 투명해져
@@ -920,38 +921,40 @@ const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
 ] as const;
 
 /**
- * 인텔 — 워룸 톤으로 눌러 둔 실제 지형색.
- * 전역뷰(줌 0~5)에서도 히말라야·사하라 같은 지형 질감이 보이도록 은은하게(0.20~0.32) 깔고,
- * 지역 뷰(6.5)부터 0.45로 올라가 12를 넘으면 0.75에서 멈춘다.
+ * 인텔 — 낮 쪽에서 대낮 지형이 환하게 읽히는 실제 지형색.
+ * 전역뷰(줌 0~5)에서도 사하라·아라비아 같은 낮 지형이 환하게(0.42~0.54) 깔리고,
+ * 지역 뷰(6.5)부터 0.64로 올라가 12를 넘으면 0.84에서 멈춘다.
  * 1로 올리지 않는 이유: 마커·전선·라벨이 위에서 읽혀야 한다.
+ * 낮/밤 명암은 이 위에 덮이는 night-side-shade가 밤 쪽을 눌러서 만든다.
  */
 export const INTEL_SATELLITE_RASTER_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
   0,
-  0.2,
+  0.42,
   2,
-  0.24,
+  0.46,
   4,
-  0.28,
+  0.5,
   5,
-  0.32,
+  0.54,
   6.5,
-  0.45,
+  0.64,
   8.5,
-  0.68,
+  0.78,
   12,
-  0.75,
+  0.84,
 ] as const;
 
-/** 채도 낮춤 — 주간 위성의 초록·청록을 워룸 팔레트에 맞춘다 */
-export const INTEL_SATELLITE_RASTER_SATURATION = -0.38;
-/** 밝기 상한 — 밝은 사막·구름·도시가 마커보다 튀지 않게 눌러 둔다 */
-export const INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX = 0.65;
-export const INTEL_SATELLITE_RASTER_CONTRAST = 0.14;
+/** 채도 — 워룸 회색빛을 걷고 낮 지형의 초록·모래색이 살아나게 살짝만 낮춘다 */
+export const INTEL_SATELLITE_RASTER_SATURATION = -0.12;
+/** 밝기 상한 — 대낮 지형이 환하게 남도록 거의 그대로 둔다(마커는 위 레이어라 묻히지 않는다) */
+export const INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX = 0.92;
+/** 대비 — 조건 없이 흐릿한 회색이 되지 않게 조금 세운다 */
+export const INTEL_SATELLITE_RASTER_CONTRAST = 0.18;
 
-/** 모드별 래스터 페인트 — 지형은 풀 컬러, 인텔은 위 워룸 톤 */
+/** 모드별 래스터 페인트 — 지형은 풀 컬러, 인텔은 밝기 상한을 거의 푼 대낮 톤(밤은 음영 레이어가 누른다) */
 export function satelliteImageryPaint(mode: BasemapMode): Record<string, unknown> {
   if (mode === "terrain") {
     return {
@@ -994,26 +997,27 @@ const SATELLITE_FADE_OPACITY_EXPR = [
 
 /**
  * 인텔은 바다·도로·경계·라벨을 벡터 그대로 두고 **육지 피복만** 비운다.
- * 예전에는 저줌에서 피복을 꽉 채워 육지가 단색으로 보였는데, 이제 저줌에서도
- * 피복을 옅게(0.25~0.42) 둬 아래의 위성 지형이 비친다. 8.5부터는 위성만 남는다.
+ * 육지 피복은 어두운 색이라 조금만 덮여도 낮 위성이 흐려진다. 저줌에서도
+ * 피복을 아주 옅게(0.10~0.20) 둬 아래의 위성 지형이 대낮 색으로 올라오게 한다.
+ * 8.5부터는 위성만 남는다.
  */
 export const INTEL_LAND_FADE_ID_RE =
   /^(landcover|landuse|park|sand|grass|wood|forest|wetland|residential|industrial|cemetery|pitch|school|hospital|aeroway-area|aeroway_area)/i;
-/** 저줌에서는 위성이 비치게 옅게, 7에서 급격히 걷히고, 8.5부터 위성만 */
+/** 저줌에서는 위성이 비치게 아주 옅게, 7에서 걷히고, 8.5부터 위성만 */
 export const INTEL_LAND_FADE_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
   0,
-  0.25,
+  0.1,
   3,
-  0.28,
+  0.12,
   5,
-  0.34,
+  0.15,
   5.5,
-  0.42,
-  7,
   0.2,
+  7,
+  0.1,
   8.5,
   0,
 ] as const;

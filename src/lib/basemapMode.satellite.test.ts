@@ -118,27 +118,31 @@ const DARK_LAYERS: LayerDef[] = [
 ];
 
 describe("인텔 위성 — 워룸 톤 실제 지형", () => {
-  it("전역뷰(0~5)에서도 은은하게 깔리고 6.5에서 0.45, 8.5에서 0.68, 12부터 0.75", () => {
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 0)).toBeCloseTo(0.2, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 2)).toBeCloseTo(0.24, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 4)).toBeCloseTo(0.28, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5)).toBeCloseTo(0.32, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 6.5)).toBeCloseTo(0.45, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 8.5)).toBeCloseTo(0.68, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 12)).toBeCloseTo(0.75, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18)).toBeCloseTo(0.75, 5);
-    // 은은해야 한다 — 0이면 평면 그대로, 0.35를 넘으면 마커·국경선이 묻힌다
-    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 1.5))).toBeGreaterThan(0.15);
-    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5))).toBeLessThan(0.35);
+  it("전역뷰(0~5)에서도 대낮 지형이 환하게 깔리고 6.5에서 0.64, 8.5에서 0.78, 12부터 0.84", () => {
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 0)).toBeCloseTo(0.42, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 2)).toBeCloseTo(0.46, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 4)).toBeCloseTo(0.5, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5)).toBeCloseTo(0.54, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 6.5)).toBeCloseTo(0.64, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 8.5)).toBeCloseTo(0.78, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 12)).toBeCloseTo(0.84, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18)).toBeCloseTo(0.84, 5);
+    // 환해야 한다 — 전역뷰에서도 0.4 이상으로 낮 지형이 밝게 올라오고, 그래도 1은 아니라 마커가 읽힌다
+    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 1.5))).toBeGreaterThan(0.4);
+    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5))).toBeLessThan(0.6);
+    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18))).toBeLessThan(0.9);
   });
 
-  it("낮은 채도·밝기 상한·약한 대비로 마커가 묻히지 않게 한다", () => {
+  it("밝기 상한을 거의 풀고 채도·대비를 올려 대낮 지형으로 보이게 한다", () => {
     const paint = satelliteImageryPaint("intel");
     expect(paint["raster-saturation"]).toBe(INTEL_SATELLITE_RASTER_SATURATION);
     expect(paint["raster-brightness-max"]).toBe(INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX);
     expect(paint["raster-contrast"]).toBe(INTEL_SATELLITE_RASTER_CONTRAST);
     expect(INTEL_SATELLITE_RASTER_SATURATION).toBeLessThan(0);
-    expect(INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeLessThan(0.7);
+    expect(INTEL_SATELLITE_RASTER_SATURATION).toBeGreaterThan(-0.3);
+    expect(INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeGreaterThan(0.85);
+    expect(INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeLessThanOrEqual(1);
+    expect(INTEL_SATELLITE_RASTER_CONTRAST).toBeGreaterThan(0);
   });
 
   it("지형 모드는 기존 풀 컬러 위성을 그대로 쓴다", () => {
@@ -212,16 +216,17 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
     expect(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 12)).toBe(1);
   });
 
-  it("육지 피복은 저줌에서 옅게 깔려 위성이 비치고, 7에서 0.2, 8.5부터 0", () => {
-    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 0)).toBeCloseTo(0.25, 5);
-    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 3)).toBeCloseTo(0.28, 5);
-    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 5)).toBeCloseTo(0.34, 5);
-    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 5.5)).toBeCloseTo(0.42, 5);
-    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 7)).toBeCloseTo(0.2, 5);
+  it("육지 피복은 저줌에서 아주 옅게 깔려 위성이 비치고, 7에서 0.1, 8.5부터 0", () => {
+    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 0)).toBeCloseTo(0.1, 5);
+    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 3)).toBeCloseTo(0.12, 5);
+    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 5)).toBeCloseTo(0.15, 5);
+    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 5.5)).toBeCloseTo(0.2, 5);
+    expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 7)).toBeCloseTo(0.1, 5);
     expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 8.5)).toBe(0);
     expect(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 13)).toBe(0);
-    // 저줌에서 육지 피복이 위성을 덮어 버리지 않는다
-    expect(Number(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 2))).toBeLessThan(0.4);
+    // 저줌에서 육지 피복이 위성을 덮어 낮 지형을 흐려 버리지 않는다
+    expect(Number(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 2))).toBeLessThan(0.2);
+    expect(Number(evalAtZoom(INTEL_LAND_FADE_OPACITY_EXPR, 5.5))).toBeLessThanOrEqual(0.25);
   });
 
   it("지형 모드에서도 같은 소스를 쓰고 수역 fill을 걷는다", () => {
