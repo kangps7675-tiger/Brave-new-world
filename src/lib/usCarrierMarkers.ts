@@ -20,8 +20,8 @@ export const CARRIER_MARKER_HOME_CLASS = "carrier-marker-home";
  */
 /** 첫 칸 — 함재기 실루엣 + 「작전중」 배지 + 함명 */
 const STACK_FIRST_GAP_PX = 64;
-/** 두 번째부터 — 아이콘 없이 「작전중」 배지 + 함명만 (한 칸 ≈ 38) */
-const STACK_NEXT_GAP_PX = 40;
+/** 두 번째부터 — 아이콘 없이 「작전중」 배지 + 함명만 (한 칸 ≈ 42) */
+const STACK_NEXT_GAP_PX = 44;
 
 /** 작전·배치 중인 항모만 (항구·정비 제외) */
 export function isOperationalCarrier(carrier: UsCarrier): boolean {
@@ -42,14 +42,24 @@ export function carrierPointColor(): string {
  * 첫 항모는 제자리(0), 같은 자리의 다음 항모부터 아래로 한 칸씩 내린다.
  * 아이콘을 반복하지 않으므로 첫 칸만 아이콘 높이를 더 준다.
  */
+/** 이 거리(도) 안에 든 항모는 한 무리로 보고 세로로 늘어놓는다. 줌과 무관한 고정값이다. */
+const CLUSTER_RADIUS_DEG = 1.5;
+
 export function carrierLabelOffsets(carriers: UsCarrier[]): Map<string, number> {
-  const seen = new Map<string, number>();
+  const clusters: { lat: number; lng: number; count: number }[] = [];
   const offsets = new Map<string, number>();
 
   for (const carrier of carriers) {
-    const key = `${carrier.lat.toFixed(2)}:${carrier.lng.toFixed(2)}`;
-    const index = seen.get(key) ?? 0;
-    seen.set(key, index + 1);
+    let cluster = clusters.find(
+      (c) =>
+        Math.abs(c.lat - carrier.lat) <= CLUSTER_RADIUS_DEG &&
+        Math.abs(c.lng - carrier.lng) <= CLUSTER_RADIUS_DEG,
+    );
+    if (!cluster) {
+      cluster = { lat: carrier.lat, lng: carrier.lng, count: 0 };
+      clusters.push(cluster);
+    }
+    const index = cluster.count++;
     offsets.set(
       carrier.id,
       index === 0 ? 0 : STACK_FIRST_GAP_PX + (index - 1) * STACK_NEXT_GAP_PX,
@@ -145,8 +155,8 @@ export function createUsCarrierBadge(
   const label = document.createElement("span");
   label.textContent = carrier.name;
   label.style.display = "block";
-  label.style.maxWidth = "72px";
-  label.style.fontSize = "9px";
+  label.style.maxWidth = "84px";
+  label.style.fontSize = "11px";
   label.style.fontWeight = "600";
   label.style.lineHeight = "1.2";
   label.style.letterSpacing = "0.01em";
