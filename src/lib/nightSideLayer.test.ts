@@ -7,7 +7,9 @@ import {
   NIGHT_SHADE_SOURCE_ID,
   applyNightCityLights,
   applyNightSide,
+  BLOC_COUNTRY_LAYER_IDS,
   nightAnchorId,
+  nightLightsAnchorId,
   nightLightsRasterUrl,
   nightLightsTileUrl,
   nightShadeColor,
@@ -240,6 +242,70 @@ describe("nightAnchorId — 끼워 넣을 자리", () => {
   });
 });
 
+const BLOC_STACK: FakeLayer[] = [
+  { id: "background", type: "background" },
+  { id: "water", type: "fill" },
+  { id: "boundary_state", type: "line" },
+  { id: "place_city", type: "symbol" },
+  { id: "map-polygons-fill", type: "fill" },
+  { id: "axis-satellite-countries-fill", type: "fill" },
+  { id: "axis-satellite-countries-outline", type: "line" },
+  { id: "axis-hub-countries-fill", type: "fill" },
+  { id: "axis-hub-countries-outline", type: "line" },
+  { id: "allied-bloc-countries-fill", type: "fill" },
+  { id: "allied-bloc-countries-outline", type: "line" },
+  { id: "geoecon-bloc-countries-fill", type: "fill" },
+  { id: "geoecon-bloc-countries-outline", type: "line" },
+  { id: "map-paths-solid", type: "line" },
+  { id: "map-crink-points-glow", type: "circle" },
+  { id: "flash-neon", type: "circle" },
+  { id: "ukraine-macro-fill", type: "fill" },
+  { id: "map-labels-text", type: "symbol" },
+];
+
+describe("nightLightsAnchorId — 야경 불빛은 진영 면 위·마커 아래", () => {
+  it("마지막 진영 면 바로 다음 레이어 앞 — 경로·마커·전선·라벨은 위에 남는다", () => {
+    const map = makeFakeMap(BLOC_STACK);
+    expect(nightLightsAnchorId(map)).toBe("map-paths-solid");
+    expect(nightAnchorId(map)).toBe("boundary_state");
+  });
+
+  it("진영 면 묶음이 일부만 켜져도 그 묶음 바로 위에 놓는다", () => {
+    const map = makeFakeMap([
+      { id: "boundary_state", type: "line" },
+      { id: "geoecon-bloc-countries-fill", type: "fill" },
+      { id: "geoecon-bloc-countries-outline", type: "line" },
+      { id: "map-paths-solid", type: "line" },
+    ]);
+    expect(nightLightsAnchorId(map)).toBe("map-paths-solid");
+  });
+
+  it("진영 면이 없으면 음영과 같은 국경선 앞으로 물러난다", () => {
+    const map = makeFakeMap([
+      { id: "background", type: "background" },
+      { id: "boundary_state", type: "line" },
+      { id: "place_city", type: "symbol" },
+    ]);
+    expect(nightLightsAnchorId(map)).toBe(nightAnchorId(map));
+    expect(nightLightsAnchorId(map)).toBe("boundary_state");
+  });
+
+  it("진영 면이 스타일의 마지막 레이어면 앞에 둘 레이어가 없다", () => {
+    const map = makeFakeMap([
+      { id: "boundary_state", type: "line" },
+      { id: "axis-hub-countries-fill", type: "fill" },
+    ]);
+    expect(nightLightsAnchorId(map)).toBeUndefined();
+  });
+
+  it("진영 면 레이어 목록은 MapGlobeView의 네 면과 여섯 경계를 모두 덮는다", () => {
+    expect(BLOC_COUNTRY_LAYER_IDS).toContain("axis-satellite-countries-fill");
+    expect(BLOC_COUNTRY_LAYER_IDS).toContain("axis-hub-countries-fill");
+    expect(BLOC_COUNTRY_LAYER_IDS).toContain("allied-bloc-countries-fill");
+    expect(BLOC_COUNTRY_LAYER_IDS).toContain("geoecon-bloc-countries-outline");
+  });
+});
+
 describe("applyNightSide — 지도에 올리고 내리기", () => {
   it("음영·야경 두 레이어를 국경선 앞에 차례로 얹는다", () => {
     const map = makeFakeMap([
@@ -260,6 +326,25 @@ describe("applyNightSide — 지도에 올리고 내리기", () => {
     ]);
     for (const entry of map.addedLayers) expect(entry.beforeId).toBe("boundary_state");
     expect(nightSideAppliedKey(map)).toBe(nightSunKey(sun));
+  });
+
+  it("음영은 국경선 앞, 야경 불빛은 진영 면 바로 위에 얹는다", () => {
+    const map = makeFakeMap(BLOC_STACK);
+    applyNightSide(map, { on: true, lights: true, sun });
+
+    const shade = map.addedLayers.find((entry) => entry.layer.id === NIGHT_SHADE_LAYER_ID);
+    const lights = map.addedLayers.find((entry) => entry.layer.id === NIGHT_LIGHTS_LAYER_ID);
+    expect(shade?.beforeId).toBe("boundary_state");
+    expect(lights?.beforeId).toBe("map-paths-solid");
+  });
+
+  it("다시 불러도 야경 불빛을 진영 면 바로 위 자리로 되돌린다", () => {
+    const map = makeFakeMap(BLOC_STACK);
+    applyNightSide(map, { on: true, lights: true, sun });
+    applyNightSide(map, { on: true, lights: true, sun });
+
+    expect(map.moved).toContainEqual({ id: NIGHT_SHADE_LAYER_ID, beforeId: "boundary_state" });
+    expect(map.moved).toContainEqual({ id: NIGHT_LIGHTS_LAYER_ID, beforeId: "map-paths-solid" });
   });
 
   it("야경 소스에 출처를 붙인다", () => {

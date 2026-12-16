@@ -938,6 +938,23 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.geoEconBlocCountriesGeoJson]);
 
+  /**
+   * 진영 면이 붙거나 사라지면 야경 불빛 자리를 다시 맞춘다.
+   * 불빛은 마지막 진영 면 위·경로와 마커 아래에 있어야 한다.
+   */
+  const blocLayerPresence = [
+    axisSatelliteCountriesGeoJson.features.length > 0,
+    axisHubCountriesGeoJson.features.length > 0,
+    alliedBlocCountriesGeoJson.features.length > 0,
+    geoEconBlocCountriesGeoJson.features.length > 0,
+  ].join("|");
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map || !showNightSideRef.current) return;
+    syncNightSide(map as unknown as BasemapMapLike, true, ultraLiteRef.current);
+  }, [mapLoaded, blocLayerPresence]);
+
   const interactiveLayerIds = useMemo(() => {
     const fromProps = props.interactiveLayerIds;
     const base =
@@ -3510,7 +3527,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#dc2626"],
-                "fill-opacity": blocFillOpacity(0.14),
+                "fill-opacity": blocFillOpacity(0.06),
                 "fill-antialias": true,
               }}
             />
@@ -3553,7 +3570,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#dc2626"],
-                "fill-opacity": blocFillOpacity(0.28),
+                "fill-opacity": blocFillOpacity(0.08),
                 "fill-antialias": true,
               }}
             />
@@ -3596,7 +3613,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#3b82f6"],
-                "fill-opacity": blocFillOpacity(0.16),
+                "fill-opacity": blocFillOpacity(0.07),
                 "fill-antialias": true,
               }}
             />
@@ -3639,7 +3656,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               paint={{
                 "fill-color": ["coalesce", ["get", "fill"], "#2563eb"],
-                "fill-opacity": blocFillOpacity(0.14),
+                "fill-opacity": blocFillOpacity(0.06),
                 "fill-antialias": true,
               }}
             />

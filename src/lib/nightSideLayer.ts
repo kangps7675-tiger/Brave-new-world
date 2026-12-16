@@ -44,6 +44,22 @@ export const NIGHT_SHADE_LAYER_ID = "night-side-shade";
 export const NIGHT_LIGHTS_SOURCE_ID = "night-city-lights-source";
 export const NIGHT_LIGHTS_LAYER_ID = "night-city-lights";
 
+/**
+ * 진영 면 레이어 — 야경 불빛은 이 묶음 위에 올라가야 은은한 진영 빛깔에 가리지 않는다.
+ * MapGlobeView가 그리는 순서(축 위성국 → 축 허브 → 동맹 → 지경학)의 면·경계 쌍이다.
+ */
+export const BLOC_COUNTRY_LAYER_IDS: readonly string[] = [
+  "axis-satellite-countries-fill",
+  "axis-satellite-countries-outline",
+  "axis-hub-countries-fill",
+  "axis-hub-countries-outline",
+  "allied-bloc-countries-fill",
+  "allied-bloc-countries-outline",
+  "geoecon-bloc-countries-fill",
+  "geoecon-bloc-countries-outline",
+];
+const BLOC_COUNTRY_LAYER_ID_SET = new Set(BLOC_COUNTRY_LAYER_IDS);
+
 /** 타일 한 장의 픽셀 크기 — GIBS Level8 행렬과 같은 256 */
 export const NIGHT_TILE_PX = 256;
 /** 음영은 매끄러운 스칼라 장이라 줌 5 위로는 타일을 더 받을 이유가 없다 */
@@ -135,8 +151,8 @@ export const NIGHT_LIGHTS_TEMPLATE =
   "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png";
 
 /**
- * 밤 레이어를 끼워 넣을 자리 — 스타일의 첫 국경선 레이어 앞.
- * 그 자리는 지형·바다·도로보다 위, 국경선·지명보다 아래다. 즉 밤 음영이 땅을 누르되
+ * 밤 음영을 끼워 넣을 자리 — 스타일의 첫 국경선 레이어 앞.
+ * 그 자리는 지형·바다·도로보다 위, 국경선·지명보다 아래다. 즉 밤 음영이 땅과 바다를 누르되
  * 국경선과 영토 통제면·전선·마커는 그 위에 그대로 남는다(`빛나는 국경선 유지`).
  */
 export function nightAnchorId(map: NightLayerMap): string | undefined {
@@ -155,6 +171,27 @@ export function nightAnchorId(map: NightLayerMap): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * 야경 도시 불빛을 끼워 넣을 자리 — 마지막 진영 면·경계 레이어 바로 위(다음 레이어 앞).
+ * 진영 면은 은은하지만 불빛은 그 위에 얹혀야 도시 거미줄이 진영 빛깔에 눌리지 않고,
+ * 경로·마커·전선·라벨은 그대로 불빛 위에 남는다. 진영 면이 없으면 음영과 같은 자리다.
+ */
+export function nightLightsAnchorId(map: NightLayerMap): string | undefined {
+  try {
+    const layers = map.getStyle()?.layers ?? [];
+    let lastBlocIndex = -1;
+    for (let i = 0; i < layers.length; i += 1) {
+      if (BLOC_COUNTRY_LAYER_ID_SET.has(layers[i].id)) lastBlocIndex = i;
+    }
+    if (lastBlocIndex >= 0) {
+      return layers[lastBlocIndex + 1]?.id;
+    }
+  } catch {
+    /* 스타일 조회 실패 — 음영 자리로 물러난다 */
+  }
+  return nightAnchorId(map);
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -583,6 +620,7 @@ export function applyNightSide(
       });
     }
     const anchor = nightAnchorId(map);
+    const lightsAnchor = nightLightsAnchorId(map);
     if (!map.getLayer(NIGHT_SHADE_LAYER_ID)) {
       map.addLayer?.(
         {
@@ -624,11 +662,11 @@ export function applyNightSide(
               "raster-fade-duration": 0,
             },
           },
-          anchor,
+          lightsAnchor,
         );
-      } else if (anchor) {
-        // 음영 아래·국경선 위를 지킨다. React 레이어가 늦게 붙어 밀렸으면 여기서 되돌린다.
-        map.moveLayer?.(NIGHT_LIGHTS_LAYER_ID, anchor);
+      } else {
+        // 진영 면 위·경로·마커·전선·라벨 아래를 지킨다. React 레이어가 늦게 붙어 밀렸으면 여기서 되돌린다.
+        map.moveLayer?.(NIGHT_LIGHTS_LAYER_ID, lightsAnchor);
       }
     } else if (map.getLayer(NIGHT_LIGHTS_LAYER_ID)) {
       map.removeLayer?.(NIGHT_LIGHTS_LAYER_ID);
