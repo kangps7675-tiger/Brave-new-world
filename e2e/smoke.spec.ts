@@ -300,14 +300,17 @@ test.describe("스모크", () => {
     await chip.evaluate((el) => (el as HTMLButtonElement).click());
 
     /**
-     * P1-1: leading-edge debounce(120ms)로 첫 토글은 즉시 반영된다.
-     * 예전에는 trailing 400ms라 여기서 400ms+를 기다려야 했다 —
-     * 도허티 임계와 같은 값이라 안전 마진이 0이었다.
+     * 칩의 켜짐 표시는 사용자가 방금 누른 값(draft)에서 바로 온다 — 지도(layerPrefs)만
+     * startTransition 에 남아 있다. 그래서 이 1초는 "기다려 주는" 시간이 아니라
+     * 클릭 이벤트가 도착했는지 보는 여유일 뿐이다. 웹킷 CI 에서 상태 갱신이 통째로
+     * 미뤄져 1초를 넘긴 적이 있다(2026-12-16, run 49687450847).
      */
     await expect(chip).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true", {
       timeout: 1_000,
     });
 
+    // 두 번째 누름은 화면에 보이는 값에서 뒤집혀야 한다 — 늦게 도착한 값에 덮여
+    // 같은 값을 한 번 더 보내면 꺼지지 않고 그대로 켜져 있게 된다
     await chip.evaluate((el) => (el as HTMLButtonElement).click());
     await expect(chip).toHaveAttribute("aria-pressed", before ?? "false", { timeout: 1_000 });
 

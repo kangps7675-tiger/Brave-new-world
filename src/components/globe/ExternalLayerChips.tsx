@@ -12,6 +12,10 @@ import { EXTERNAL_LAYER_CHIPS, isChipOn } from "@/lib/externalLayerChips";
  *
  * 켜짐/꺼짐은 색만으로 구분하지 않는다. 점이 채워지고 `aria-pressed`가 바뀌므로
  * 색을 구분하기 어려운 화면에서도 상태를 읽을 수 있다.
+ *
+ * `prefs`에는 지도에 이미 올라간 값(layerPrefs)이 아니라, 방금 누른 값(draftPrefs)을 받는다.
+ * 지도 상태는 startTransition 에서 한 박자 늦게 따라오므로 그걸 보여 주면 선박을 켜는 동안
+ * 칩이 1초씩 굳어 보인다(2026-12-16 웹킷 스모크 ②).
  */
 export function ExternalLayerChips({
   lang,
