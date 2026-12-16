@@ -1,5 +1,5 @@
 /**
- * 밤의 지구 — 실시간 낮/밤 경계 음영과 NASA VIIRS 야경 도시 불빛.
+ * 밤의 지구 — 실시간 낮/밤 경계 음영과 바탕지도 벡터 불빛.
  *
  * ── 무엇을 그리나 ────────────────────────────────────────────────
  * ① `night-side-shade` — 태양 고도로 계산한 밤 반구 음영. 경계가 아니라 넓게 번지는
@@ -7,20 +7,12 @@
  *    눌러 버리고, 경계 쪽으로 갈수록 따뜻한 호박색 안개가 옅게 남는다. 지구본 위에서
  *    경계가 칼로 자른 띠로 보이지 않게 하려는 것이고, 극점을 감싸는 링을 그리고 있지
  *    않으므로 그린란드·남극이 대낮 색으로 남는 감김 사고도 없다.
- * ② `night-city-lights` — NASA GIBS `VIIRS_Black_Marble` 타일을 받아 브라우저 안에서
- *    다시 굽는다. 검은 배경은 투명으로, 도시·도로·강줄기의 불빛은 호박금색 네온
- *    거미줄로. 낮 쪽은 태양 고도로 지운다.
- *
- * ③ 낮 쪽 햇빛 — ①과 같은 타일에 같은 태양 고도 값으로 칠한다. 태양이 높은 곳이 환하게
- *    밝고 경계 쪽은 호박빛이 옅게 낀다. 알파는 16~30%이고 이 타일은 핀과 글자 아래에 깔린다.
- *    밤 음영과 한 장이라 낮/밤 경계가 어긋날 수 없다.
- *
- * ── 왜 타일을 다시 굽나 ──────────────────────────────────────────
- * Black Marble 타일은 불투명하다. 그대로 얹으면 밤낮 할 것 없이 지구본이 검은 판으로
- * 덮인다. 게다가 "불빛 없는 육지"가 타일마다 다른 회색으로 채워져 있어(독일 30~46,
- * 그린란드 빙상 81) 고정 임계값으로는 어느 한쪽이 반드시 안개처럼 뜬다. 그래서 픽셀마다
- * **주변 밝기(반경 10px 블러)를 빼서** 배경을 0으로 만들고, 남은 대비만 불빛으로 쓴다.
- * 빙상처럼 고른 면은 통째로 투명해지고, 도시 불빛만 남는다.
+ * ② 낮 쪽 햇빛 — ①과 같은 타일에 같은 태양 고도 값으로 칠한다. 태양이 높은 곳이 환하게
+ *    밝고 경계 쪽은 호박빛이 옅게 낀다. 알파는 경계 쪽 10%, 직하점 18%까지다. 밤 음영과 한 장이라
+ *    낮/밤 경계가 어긋날 수 없다.
+ * ③ 도시 불빛 — 위성 야경 타일은 쓰지 않는다. 줌 10까지는 `nightLightsGlobal.ts`의 Natural Earth
+ *    벡터(도시 점·도시 면적·고속도로)가, 줌 7.5부터는 이 파일의 `CITY_GLOW_SPECS`(바탕지도 타일의
+ *    길·건물·가로등 점)가 맡는다. 둘 다 지도 컴포넌트가 직접 레이어로 올리고, 세기는 밤의 정도로 맞춘다.
  *
  * ── 갱신 ────────────────────────────────────────────────────────
  * 태양 위치는 1분에 0.25° 움직인다. 타일 URL에 태양 위치를 0.5° 단위로 박아 두고,
@@ -37,15 +29,12 @@ import {
 
 /** MapLibre 커스텀 프로토콜 — 밤 음영과 야경 타일 */
 export const NIGHT_SHADE_PROTOCOL = "nightshade";
-export const NIGHT_LIGHTS_PROTOCOL = "nightlights";
 
 export const NIGHT_SHADE_SOURCE_ID = "night-side-shade-source";
 export const NIGHT_SHADE_LAYER_ID = "night-side-shade";
-export const NIGHT_LIGHTS_SOURCE_ID = "night-city-lights-source";
-export const NIGHT_LIGHTS_LAYER_ID = "night-city-lights";
 
 /**
- * 진영 면 레이어 — 야경 불빛은 이 묶음 위에 올라가야 은은한 진영 빛깔에 가리지 않는다.
+ * 진영 면 레이어 — 도시 불빛은 이 묶음 위에 올라가야 은은한 진영 빛깔에 가리지 않는다(`placeNightLightsAboveBlocs`).
  * MapGlobeView가 그리는 순서(축 위성국 → 축 허브 → 동맹 → 지경학)의 면·경계 쌍이다.
  */
 export const BLOC_COUNTRY_LAYER_IDS: readonly string[] = [
@@ -58,44 +47,13 @@ export const BLOC_COUNTRY_LAYER_IDS: readonly string[] = [
   "geoecon-bloc-countries-fill",
   "geoecon-bloc-countries-outline",
 ];
-const BLOC_COUNTRY_LAYER_ID_SET = new Set(BLOC_COUNTRY_LAYER_IDS);
 
 /** 타일 한 장의 픽셀 크기 — GIBS Level8 행렬과 같은 256 */
 export const NIGHT_TILE_PX = 256;
 /** 음영은 매끄러운 스칼라 장이라 줌 5 위로는 타일을 더 받을 이유가 없다 */
 export const NIGHT_SHADE_MAX_ZOOM = 5;
-/** Black Marble 자료 자체가 Level8까지다 */
-export const NIGHT_LIGHTS_MAX_ZOOM = 8;
-/**
- * 초경량 모드·약한 기기의 야경 타일 상한. 지구 전체가 보이는 줌에서는 타일 몇 장이면 되고,
- * 이 줌을 넘으면 같은 타일을 늘려 그려서 새 타일을 받지도, 새로 굽지도 않는다.
- */
-export const NIGHT_LIGHTS_LITE_MAX_ZOOM = 4;
-
 /** 깊은 밤 음영 알파 — 지형을 눌러 도시 불빛이 떠 보이게 하는 값(낮 지형이 밝아진 만큼 더 깊게 누른다) */
 export const NIGHT_SHADE_ALPHA = 0.94;
-/** 야경 래스터 불투명도 — 확대하면 도시 불빛이 넓게 번져 화면을 덮으므로 옅게 줄인다 */
-export const NIGHT_LIGHTS_OPACITY = 0.95;
-export const NIGHT_LIGHTS_RASTER_OPACITY = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  0,
-  NIGHT_LIGHTS_OPACITY,
-  4,
-  0.9,
-  6,
-  0.7,
-  7,
-  0.6,
-  /*
-   * 원본이 줌 8 해상도(한 칸 약 500m)라 그 위로 키우면 깨진 이미지가 땅을 덮는다.
-   * 줌 7부터 서서히 걷고 8.5에서 완전히 지운다. 그 뒤는 길·건물 불빛(`CITY_GLOW_SPECS`)이 맡는다.
-   */
-  8.5,
-  0,
-] as const;
-
 /** 시가지 바탕 면 불빛 레이어 id (기존) */
 export const CITY_GLOW_LAYER_ID = "night-city-glow";
 /** 시가지 불빛의 따뜻한 색 — 야경 위성 사진의 나트륨등 색에 맞춘다 */
@@ -395,33 +353,8 @@ export const DAY_LIGHT_LOW_ALPHA = 0.16;
 export const DAY_LIGHT_HIGH_ALPHA = 0.3;
 export const DAY_LIGHT_HIGH_GAMMA = 1.3;
 
-/** 도시 불빛 색 — 바깥은 호박색, 심지는 따뜻한 금색(흰색으로 밀면 확대했을 때 도시가 회백색 덩어리로 뜬다) */
-export const NIGHT_LIGHT_AMBER_RGB: readonly [number, number, number] = [255, 146, 44];
-export const NIGHT_LIGHT_CORE_RGB: readonly [number, number, number] = [255, 205, 120];
-/** 주변 밝기를 빼는 반경(px) — 이보다 넓으면 도시 덩어리가 통째로 깎인다 */
-export const NIGHT_LIGHT_BACKGROUND_RADIUS_PX = 10;
-/** 주변 대비 → 불빛 세기 곡선 (0~255 기준) — 저줌 타일에서도 도시 불빛이 도드라지게 잡되 배경 잔삼이 새지 않게 */
-export const NIGHT_LIGHT_CONTRAST_FROM = 4;
-export const NIGHT_LIGHT_CONTRAST_TO = 115;
-/** 심지 주변 번짐(블룸) 반경과 세기, 반복 횟수 */
-export const NIGHT_LIGHT_GLOW_RADIUS_PX = 2;
-export const NIGHT_LIGHT_GLOW_PASSES = 2;
-export const NIGHT_LIGHT_GLOW_STRENGTH = 0.58;
-/** 심지 색으로 넘어가는 곡선 지수 */
-export const NIGHT_LIGHT_CORE_GAMMA = 0.65;
-
 /** 태양 위치를 URL에 박는 단위(도) — 0.5°면 2분마다 한 번 갈아 끼운다 */
 export const NIGHT_SUN_STEP_DEG = 0.5;
-
-export const NIGHT_LIGHTS_ATTRIBUTION = "NASA GIBS · VIIRS Black Marble";
-export const NIGHT_LIGHTS_ATTRIBUTION_URL = "https://earthdata.nasa.gov/gibs";
-
-/**
- * NASA GIBS WMTS — VIIRS Black Marble(2016 연간 합성). 키가 없고 CORS가 열려 있으며
- * 미 정부 공작물(퍼블릭 도메인)이다. URL 순서는 {z}/{y}/{x}다(GIBS 규칙).
- */
-export const NIGHT_LIGHTS_TEMPLATE =
-  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png";
 
 /**
  * 밤 음영을 끼워 넣을 자리 — 스타일의 첫 국경선 레이어 앞.
@@ -444,27 +377,6 @@ export function nightAnchorId(map: NightLayerMap): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-/**
- * 야경 도시 불빛을 끼워 넣을 자리 — 마지막 진영 면·경계 레이어 바로 위(다음 레이어 앞).
- * 진영 면은 은은하지만 불빛은 그 위에 얹혀야 도시 거미줄이 진영 빛깔에 눌리지 않고,
- * 경로·마커·전선·라벨은 그대로 불빛 위에 남는다. 진영 면이 없으면 음영과 같은 자리다.
- */
-export function nightLightsAnchorId(map: NightLayerMap): string | undefined {
-  try {
-    const layers = map.getStyle()?.layers ?? [];
-    let lastBlocIndex = -1;
-    for (let i = 0; i < layers.length; i += 1) {
-      if (BLOC_COUNTRY_LAYER_ID_SET.has(layers[i].id)) lastBlocIndex = i;
-    }
-    if (lastBlocIndex >= 0) {
-      return layers[lastBlocIndex + 1]?.id;
-    }
-  } catch {
-    /* 스타일 조회 실패 — 음영 자리로 물러난다 */
-  }
-  return nightAnchorId(map);
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -602,102 +514,6 @@ export function paintNightShadePixels(
   return data;
 }
 
-/** 분리형 박스 블러 (가로 → 세로). 경계는 가장자리 값을 늘린다 */
-function boxBlur(
-  source: Float32Array,
-  width: number,
-  height: number,
-  radius: number,
-): Float32Array {
-  if (radius <= 0) return source.slice();
-  const window = radius * 2 + 1;
-  const horizontal = new Float32Array(source.length);
-  for (let y = 0; y < height; y += 1) {
-    const row = y * width;
-    let sum = 0;
-    for (let x = -radius; x <= radius; x += 1) sum += source[row + clampIndex(x, width)];
-    for (let x = 0; x < width; x += 1) {
-      horizontal[row + x] = sum / window;
-      sum -= source[row + clampIndex(x - radius, width)];
-      sum += source[row + clampIndex(x + radius + 1, width)];
-    }
-  }
-  const out = new Float32Array(source.length);
-  for (let x = 0; x < width; x += 1) {
-    let sum = 0;
-    for (let y = -radius; y <= radius; y += 1) {
-      sum += horizontal[clampIndex(y, height) * width + x];
-    }
-    for (let y = 0; y < height; y += 1) {
-      out[y * width + x] = sum / window;
-      sum -= horizontal[clampIndex(y - radius, height) * width + x];
-      sum += horizontal[clampIndex(y + radius + 1, height) * width + x];
-    }
-  }
-  return out;
-}
-
-function clampIndex(value: number, length: number): number {
-  return value < 0 ? 0 : value >= length ? length - 1 : value;
-}
-
-/**
- * Black Marble RGBA → 호박금색 네온 거미줄 RGBA(제자리).
- *
- * `weights`는 픽셀별 밤 정도(0=낮, 1=한밤)다. 낮 쪽은 알파를 0으로 만들어 도시 불빛이
- * 대낮 화면에 뜨지 않게 한다. 주변 밝기를 뺀 대비가 곧 불빛 세기라, 빙상처럼 고른 면은
- * 남지 않고 도로·강줄기 같은 얇은 구조가 살아난다.
- */
-export function applyNightCityLights(
-  data: Uint8ClampedArray | number[],
-  width: number,
-  height: number,
-  weights: Float32Array | number[],
-): void {
-  const count = Math.min(width * height, Math.floor(data.length / 4));
-  const brightness = new Float32Array(count);
-  for (let i = 0; i < count; i += 1) {
-    const o = i * 4;
-    brightness[i] = Math.max(data[o], data[o + 1], data[o + 2]);
-  }
-
-  // 불빛 없는 육지·바다의 밝기는 타일마다 다르다 — 주변 밝기를 빼서 0으로 맞춘다
-  const background = boxBlur(brightness, width, height, NIGHT_LIGHT_BACKGROUND_RADIUS_PX);
-  const core = new Float32Array(count);
-  for (let i = 0; i < count; i += 1) {
-    const contrast = brightness[i] - background[i];
-    core[i] = smoothstep(NIGHT_LIGHT_CONTRAST_FROM, NIGHT_LIGHT_CONTRAST_TO, contrast);
-  }
-
-  let glow: Float32Array = core;
-  for (let pass = 0; pass < NIGHT_LIGHT_GLOW_PASSES; pass += 1) {
-    glow = boxBlur(glow, width, height, NIGHT_LIGHT_GLOW_RADIUS_PX);
-  }
-
-  const [amberR, amberG, amberB] = NIGHT_LIGHT_AMBER_RGB;
-  const [coreR, coreG, coreB] = NIGHT_LIGHT_CORE_RGB;
-  for (let i = 0; i < count; i += 1) {
-    const o = i * 4;
-    const seed = core[i];
-    const halo = glow[i] ?? 0;
-    const alpha = clamp(seed + halo * (1 - seed) * NIGHT_LIGHT_GLOW_STRENGTH, 0, 1);
-    const night = clamp(weights[i] ?? 0, 0, 1);
-    const outAlpha = alpha * night;
-    if (outAlpha <= 0.002) {
-      data[o] = 0;
-      data[o + 1] = 0;
-      data[o + 2] = 0;
-      data[o + 3] = 0;
-      continue;
-    }
-    const t = Math.pow(clamp(seed, 0, 1), NIGHT_LIGHT_CORE_GAMMA);
-    data[o] = Math.round(amberR * (1 - t) + coreR * t);
-    data[o + 1] = Math.round(amberG * (1 - t) + coreG * t);
-    data[o + 2] = Math.round(amberB * (1 - t) + coreB * t);
-    data[o + 3] = Math.round(outAlpha * 255);
-  }
-}
-
 /** 태양 위치 → 타일 URL 키 (0.5° 양자화). 같은 키면 같은 타일이라 캐시가 산다 */
 export function nightSunKey(sun: SubsolarPoint): string {
   const step = NIGHT_SUN_STEP_DEG;
@@ -718,10 +534,6 @@ export function nightShadeTileUrl(sun: SubsolarPoint): string {
   return `${NIGHT_SHADE_PROTOCOL}://sun/${nightSunKey(sun)}/{z}/{x}/{y}`;
 }
 
-export function nightLightsTileUrl(sun: SubsolarPoint): string {
-  return `${NIGHT_LIGHTS_PROTOCOL}://sun/${nightSunKey(sun)}/{z}/{x}/{y}`;
-}
-
 export type NightTileRef = { sun: SubsolarPoint; z: number; x: number; y: number };
 
 export function parseNightTileUrl(url: string, protocol: string): NightTileRef | null {
@@ -735,13 +547,6 @@ export function parseNightTileUrl(url: string, protocol: string): NightTileRef |
   const y = Number(match[4]);
   if (!Number.isFinite(z)) return null;
   return { sun, z, x, y };
-}
-
-/** 실제로 GET 하는 GIBS 주소 — {z}/{y}/{x} 순서 */
-export function nightLightsRasterUrl(z: number, x: number, y: number): string {
-  return NIGHT_LIGHTS_TEMPLATE.replace("{z}", String(z))
-    .replace("{y}", String(y))
-    .replace("{x}", String(x));
 }
 
 type ScratchCanvas = {
@@ -785,33 +590,6 @@ export const loadNightShadeTile: NightProtocolHandler = async (params) => {
   return { data: await createImageBitmap(scratch.canvas) };
 };
 
-/** 야경 타일 — GIBS 원본을 받아 브라우저 안에서 네온 거미줄로 다시 굽는다 */
-export const loadNightCityLightsTile: NightProtocolHandler = async (params, abortController) => {
-  const tile = parseNightTileUrl(params.url, NIGHT_LIGHTS_PROTOCOL);
-  if (!tile) throw new Error(`night lights tile: 잘못된 주소 ${params.url}`);
-  const response = await fetch(nightLightsRasterUrl(tile.z, tile.x, tile.y), {
-    signal: abortController?.signal,
-    credentials: "omit",
-    mode: "cors",
-  });
-  if (!response.ok) throw new Error(`night lights tile ${response.status}`);
-  const bitmap = await createImageBitmap(await response.blob());
-  try {
-    const scratch = createScratchCanvas(bitmap.width, bitmap.height);
-    if (!scratch) return { data: bitmap };
-    scratch.ctx.drawImage(bitmap, 0, 0);
-    const image = scratch.ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-    const weights = nightWeightsFromSines(
-      sinElevationForTile(tile.z, tile.x, tile.y, bitmap.width, bitmap.height, tile.sun),
-    );
-    applyNightCityLights(image.data, bitmap.width, bitmap.height, weights);
-    scratch.ctx.putImageData(image, 0, 0);
-    return { data: await createImageBitmap(scratch.canvas) };
-  } finally {
-    bitmap.close?.();
-  }
-};
-
 /** 3D 지구본 위에서도 무대가 되는 최소한의 MapLibre Map 표면 */
 export type NightLayerMap = {
   getStyle: () => { layers?: { id: string; type?: string }[] } | undefined;
@@ -836,12 +614,8 @@ function hasSetTiles(map: NightLayerMap, sourceId: string): boolean {
 
 export function removeNightSide(map: NightLayerMap): void {
   try {
-    for (const id of [NIGHT_LIGHTS_LAYER_ID, NIGHT_SHADE_LAYER_ID]) {
-      if (map.getLayer(id)) map.removeLayer?.(id);
-    }
-    for (const id of [NIGHT_LIGHTS_SOURCE_ID, NIGHT_SHADE_SOURCE_ID]) {
-      if (map.getSource(id)) map.removeSource?.(id);
-    }
+    if (map.getLayer(NIGHT_SHADE_LAYER_ID)) map.removeLayer?.(NIGHT_SHADE_LAYER_ID);
+    if (map.getSource(NIGHT_SHADE_SOURCE_ID)) map.removeSource?.(NIGHT_SHADE_SOURCE_ID);
   } catch {
     /* 스타일 교체(setStyle) 중이면 이미 정리됐을 수 있다 */
   }
@@ -849,15 +623,11 @@ export function removeNightSide(map: NightLayerMap): void {
 }
 
 /**
- * 밤 레이어를 켜고 끈다.
- * `lights`가 false면 음영만, `lightsMaxZoom`은 야경 타일을 받는 줌 상한(초경량·약한 기기는 낮게).
- * `sun`이 바뀌면 타일만 갈아 끼운다.
+ * 밤 음영 레이어를 켜고 끈다. `sun`이 바뀌면 타일 주소만 갈아 끼운다.
+ * 도시 불빛은 여기서 다루지 않는다. `nightLightsGlobal.ts`의 벡터 레이어를 지도 컴포넌트가 직접 올린다.
  * 실패해도 지도는 그대로 동작해야 하므로 전부 try 안에서 처리한다.
  */
-export function applyNightSide(
-  map: NightLayerMap,
-  options: { on: boolean; lights: boolean; sun: SubsolarPoint; lightsMaxZoom?: number },
-): void {
+export function applyNightSide(map: NightLayerMap, options: { on: boolean; sun: SubsolarPoint }): void {
   if (!options.on) {
     removeNightSide(map);
     return;
@@ -869,16 +639,12 @@ export function applyNightSide(
     if (applied !== undefined && applied !== key) {
       /*
        * 태양이 움직였다 — 타일 주소만 갈아 끼운다. setTiles가 없는 빌드에서는
-       * 음영·야경을 통째로 지우고 아래에서 같은 자리에 다시 얹는다(순서 유지).
+       * 음영을 통째로 지우고 아래에서 같은 자리에 다시 얹는다(순서 유지).
        */
       if (hasSetTiles(map, NIGHT_SHADE_SOURCE_ID)) {
         (map.getSource(NIGHT_SHADE_SOURCE_ID) as TiledSource).setTiles?.([
           nightShadeTileUrl(options.sun),
         ]);
-        const lightsSource = map.getSource(NIGHT_LIGHTS_SOURCE_ID) as TiledSource | undefined;
-        if (typeof lightsSource?.setTiles === "function") {
-          lightsSource.setTiles([nightLightsTileUrl(options.sun)]);
-        }
       } else {
         removeNightSide(map);
       }
@@ -894,7 +660,6 @@ export function applyNightSide(
       });
     }
     const anchor = nightAnchorId(map);
-    const lightsAnchor = nightLightsAnchorId(map);
     if (!map.getLayer(NIGHT_SHADE_LAYER_ID)) {
       map.addLayer?.(
         {
@@ -911,47 +676,6 @@ export function applyNightSide(
       );
     } else if (anchor) {
       map.moveLayer?.(NIGHT_SHADE_LAYER_ID, anchor);
-    }
-
-    if (options.lights) {
-      const lightsMaxZoom = options.lightsMaxZoom ?? NIGHT_LIGHTS_MAX_ZOOM;
-      const existing = map.getSource(NIGHT_LIGHTS_SOURCE_ID) as { maxzoom?: number } | undefined;
-      // 초경량 모드를 켜고 끌 때 상한이 달라지면 소스를 새로 만든다
-      if (existing && existing.maxzoom !== undefined && existing.maxzoom !== lightsMaxZoom) {
-        if (map.getLayer(NIGHT_LIGHTS_LAYER_ID)) map.removeLayer?.(NIGHT_LIGHTS_LAYER_ID);
-        map.removeSource?.(NIGHT_LIGHTS_SOURCE_ID);
-      }
-      if (!map.getSource(NIGHT_LIGHTS_SOURCE_ID)) {
-        map.addSource?.(NIGHT_LIGHTS_SOURCE_ID, {
-          type: "raster",
-          tiles: [nightLightsTileUrl(options.sun)],
-          tileSize: NIGHT_TILE_PX,
-          minzoom: 0,
-          maxzoom: lightsMaxZoom,
-          attribution: NIGHT_LIGHTS_ATTRIBUTION,
-        });
-      }
-      if (!map.getLayer(NIGHT_LIGHTS_LAYER_ID)) {
-        map.addLayer?.(
-          {
-            id: NIGHT_LIGHTS_LAYER_ID,
-            type: "raster",
-            source: NIGHT_LIGHTS_SOURCE_ID,
-            paint: {
-              "raster-opacity": NIGHT_LIGHTS_RASTER_OPACITY,
-              "raster-resampling": "linear",
-              "raster-fade-duration": 0,
-            },
-          },
-          lightsAnchor,
-        );
-      } else {
-        // 진영 면 위·경로·마커·전선·라벨 아래를 지킨다. React 레이어가 늦게 붙어 밀렸으면 여기서 되돌린다.
-        map.moveLayer?.(NIGHT_LIGHTS_LAYER_ID, lightsAnchor);
-      }
-    } else if (map.getLayer(NIGHT_LIGHTS_LAYER_ID)) {
-      map.removeLayer?.(NIGHT_LIGHTS_LAYER_ID);
-      if (map.getSource(NIGHT_LIGHTS_SOURCE_ID)) map.removeSource?.(NIGHT_LIGHTS_SOURCE_ID);
     }
 
     appliedSunKeys.set(map as object, key);
@@ -976,7 +700,6 @@ export function registerNightTileProtocols(host: ProtocolHost): void {
   if (protocolsRegistered) return;
   protocolsRegistered = true;
   host.addProtocol(NIGHT_SHADE_PROTOCOL, loadNightShadeTile);
-  host.addProtocol(NIGHT_LIGHTS_PROTOCOL, loadNightCityLightsTile);
 }
 
 /** 테스트용 — 등록 상태를 되돌린다 */

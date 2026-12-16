@@ -1,0 +1,245 @@
+/**
+ * 전 세계 야경 — 위성 사진 없이 벡터로 직접 깐다.
+ *
+ * 예전에는 NASA Black Marble 타일을 받아 다시 구웠다. 그 타일은 줌 8(한 칸 약 500m)에서 끝나서
+ * 키우면 네모 칸이 깨져 보였다. 이제는 Natural Earth(퍼블릭 도메인)의 도시 면적·고속도로·도시 점을
+ * `scripts/build-night-lights-vector.py`로 가볍게 줄여 `public/data/night-lights/`에 두고,
+ * 지도 위에서 선과 점과 면으로 칠한다. 벡터라 어디까지 키워도 깨지지 않는다.
+ *
+ * 줌 구간: 이 자료는 지구 전체~줌 10까지 맡고, 줌 7.5부터 바탕지도 타일의 길·건물 불빛
+ * (`CITY_GLOW_SPECS`)이 이어받는다. 겹치는 2.5줌 동안 이쪽이 서서히 꺼진다.
+ *
+ * 한계: Natural Earth의 도시 면적은 MODIS 토지피복에서 온 것이고 도로는 큰 길만 있다. 위성 야경이
+ * 보여 주던 시골 불빛, 어업 선단, 가스 불꽃은 없다. 도시와 고속도로가 있는 곳만 밝다.
+ * 도로 자료가 드문 지역(일부 아프리카·중앙아시아)은 도시 점과 면적만으로 이어 보인다.
+ */
+
+import { BLOC_COUNTRY_LAYER_IDS, CITY_GLOW_COLOR } from "@/lib/nightSideLayer";
+
+export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
+
+export const NIGHT_LIGHTS_SOURCE_URLS = {
+  places: `${NIGHT_LIGHTS_DATA_BASE}/places.json`,
+  urban: `${NIGHT_LIGHTS_DATA_BASE}/urban.json`,
+  roads: `${NIGHT_LIGHTS_DATA_BASE}/roads.json`,
+  roadsMinor: `${NIGHT_LIGHTS_DATA_BASE}/roads-minor.json`,
+} as const;
+
+export type NightLightsSourceKey = keyof typeof NIGHT_LIGHTS_SOURCE_URLS;
+
+export const NIGHT_LIGHTS_SOURCE_IDS: Record<NightLightsSourceKey, string> = {
+  places: "night-lights-places",
+  urban: "night-lights-urban",
+  roads: "night-lights-roads",
+  roadsMinor: "night-lights-roads-minor",
+};
+
+/** 아래 레이어 표시에 쓰는 출처 문구 */
+export const NIGHT_LIGHTS_GLOBAL_ATTRIBUTION = "Natural Earth";
+export const NIGHT_LIGHTS_GLOBAL_ATTRIBUTION_URL = "https://www.naturalearthdata.com/";
+
+/** 도시 점의 크기 계수 — 인구가 클수록 크지만 제곱근이라 대도시가 화면을 먹지는 않는다 */
+const SIZE_FACTOR: unknown[] = ["+", 0.35, ["sqrt", ["/", ["get", "p"], 8_000_000]]];
+
+function scaled(k: number): unknown[] {
+  return ["*", SIZE_FACTOR, k];
+}
+
+export type NightLightsGlobalSpec = {
+  id: string;
+  kind: "circle" | "fill" | "line";
+  source: NightLightsSourceKey;
+  /** 줌별 세기 비율(0~1). 곱하는 최대값은 `max` */
+  stops: readonly (readonly [number, number])[];
+  max: number;
+  /** 약한 기기·초경량 모드에서도 올리는 레이어 */
+  lite?: boolean;
+  /** 색·크기 등 불투명도를 뺀 paint */
+  paint: Record<string, unknown>;
+};
+
+export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
+  {
+    // 도시의 넓은 빛무리. 인구가 클수록 크게 번진다.
+    id: "night-places-halo",
+    kind: "circle",
+    source: "places",
+    stops: [
+      [0, 1],
+      [7, 1],
+      [9.5, 0],
+    ],
+    max: 0.5,
+    lite: true,
+    paint: {
+      "circle-color": "#ff9d3b",
+      "circle-blur": 1,
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        0,
+        scaled(2.4),
+        3,
+        scaled(6),
+        6,
+        scaled(18),
+        9,
+        scaled(44),
+      ],
+    },
+  },
+  {
+    // 도시 중심의 밝은 알맹이.
+    id: "night-places-core",
+    kind: "circle",
+    source: "places",
+    stops: [
+      [0, 1],
+      [7.5, 1],
+      [9.5, 0],
+    ],
+    max: 0.9,
+    lite: true,
+    paint: {
+      "circle-color": "#ffe3a6",
+      "circle-blur": 0.6,
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        0,
+        scaled(0.7),
+        3,
+        scaled(1.5),
+        6,
+        scaled(4.5),
+        9,
+        scaled(9),
+      ],
+    },
+  },
+  {
+    // 도시 면적을 따라 번지는 둘레 빛. 면이 작은 줌에서는 점 하나로 보이므로 선 폭을 넉넉히 준다.
+    id: "night-urban-halo",
+    kind: "line",
+    source: "urban",
+    stops: [
+      [2.5, 0],
+      [4, 1],
+      [7, 1],
+      [9, 0],
+    ],
+    max: 0.34,
+    paint: {
+      "line-color": "#ff9a38",
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 2, 6, 7, 9, 16],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 6, 9, 9, 22],
+    },
+  },
+  {
+    id: "night-urban-fill",
+    kind: "fill",
+    source: "urban",
+    stops: [
+      [3, 0],
+      [4.5, 1],
+      [6.5, 1],
+      [8.5, 0],
+    ],
+    max: 0.3,
+    lite: true,
+    paint: {
+      "fill-color": CITY_GLOW_COLOR,
+      "fill-antialias": true,
+    },
+  },
+  {
+    id: "night-roads-major",
+    kind: "line",
+    source: "roads",
+    stops: [
+      [2.5, 0],
+      [3.5, 1],
+      [8.5, 1],
+      [10.5, 0],
+    ],
+    max: 0.8,
+    lite: true,
+    paint: {
+      "line-color": "#ffb347",
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0.4, 9, 1.4],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.55, 6, 1, 9, 2.2],
+    },
+  },
+  {
+    id: "night-roads-minor",
+    kind: "line",
+    source: "roadsMinor",
+    stops: [
+      [5, 0],
+      [6.2, 1],
+      [8.5, 1],
+      [10.5, 0],
+    ],
+    max: 0.55,
+    paint: {
+      "line-color": "#ffc873",
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 0.3, 9, 1.1],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.4, 8, 0.9, 10, 1.6],
+    },
+  },
+];
+
+/** 기기 등급에 맞는 레이어 목록 */
+export function nightLightsGlobalSpecsFor(lite: boolean): readonly NightLightsGlobalSpec[] {
+  return lite ? NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.lite) : NIGHT_LIGHTS_GLOBAL_SPECS;
+}
+
+/** 등급에 맞는 목록이 실제로 쓰는 소스 키 — 안 쓰는 파일은 받지 않는다 */
+export function nightLightsSourceKeysFor(lite: boolean): NightLightsSourceKey[] {
+  return [...new Set(nightLightsGlobalSpecsFor(lite).map((s) => s.source))];
+}
+
+/** 한 레이어의 불투명도 속성 이름 */
+export function nightLightsOpacityProp(spec: NightLightsGlobalSpec): string {
+  return spec.kind === "circle" ? "circle-opacity" : spec.kind === "line" ? "line-opacity" : "fill-opacity";
+}
+
+/** 밤의 정도(0~1)를 받아 줌별 불투명도 식을 낸다. 낮에는 전부 0이다 */
+export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, nightWeight: number): unknown {
+  const w = Math.max(0, Math.min(1, nightWeight));
+  const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * w * ratio).toFixed(3))]);
+  return ["interpolate", ["linear"], ["zoom"], ...flat];
+}
+
+/** 지도에서 레이어 순서를 읽고 옮기는 데 필요한 최소 표면 */
+export type NightLightsOrderMap = {
+  getStyle: () => { layers?: { id: string }[] } | undefined;
+  getLayer: (id: string) => unknown;
+  moveLayer: (id: string, beforeId?: string) => void;
+};
+
+/**
+ * 도시 불빛은 은은한 진영 면 위에 얹혀야 진영 빛깔에 눌리지 않는다. React가 진영 면을 불빛보다 늦게 붙이므로
+ * 불빛 레이어가 마지막 진영 면보다 아래에 있으면 그 바로 위(다음 레이어 앞)로 옮긴다. 이미 위에 있으면 건드리지 않는다.
+ * 옮긴 레이어 수를 돌려준다.
+ */
+export function placeNightLightsAboveBlocs(map: NightLightsOrderMap): number {
+  try {
+    const layers = map.getStyle()?.layers ?? [];
+    let lastBloc = -1;
+    for (let i = 0; i < layers.length; i += 1) {
+      if (BLOC_COUNTRY_LAYER_IDS.includes(layers[i].id)) lastBloc = i;
+    }
+    if (lastBloc < 0) return 0;
+    const mine = NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id).filter((id) => map.getLayer(id));
+    const belowBloc = mine.some((id) => layers.findIndex((l) => l.id === id) < lastBloc);
+    if (!belowBloc) return 0;
+    const anchor = layers[lastBloc + 1]?.id;
+    for (const id of mine) map.moveLayer(id, anchor);
+    return mine.length;
+  } catch {
+    return 0;
+  }
+}

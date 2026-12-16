@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  NIGHT_LIGHTS_LAYER_ID,
-  NIGHT_LIGHTS_SOURCE_ID,
   NIGHT_SHADE_ALPHA,
   NIGHT_SHADE_LAYER_ID,
   NIGHT_SHADE_SOURCE_ID,
-  applyNightCityLights,
   applyNightSide,
-  BLOC_COUNTRY_LAYER_IDS,
   nightAnchorId,
-  nightLightsAnchorId,
-  nightLightsRasterUrl,
-  nightLightsTileUrl,
   nightShadeColor,
   nightShadeTileUrl,
   nightSideAppliedKey,
@@ -20,7 +13,6 @@ import {
   parseNightTileUrl,
   removeNightSide,
   sunFromNightKey,
-  NIGHT_LIGHTS_PROTOCOL,
   NIGHT_SHADE_PROTOCOL,
   type NightLayerMap,
 } from "@/lib/nightSideLayer";
@@ -136,51 +128,6 @@ describe("paintNightShadePixels — RGBA 버퍼", () => {
   });
 });
 
-describe("applyNightCityLights — 검은 배경 지우고 네온으로", () => {
-  function tile(width: number, height: number, fill: number) {
-    const data = new Uint8ClampedArray(width * height * 4);
-    for (let i = 0; i < width * height; i += 1) {
-      data[i * 4] = fill;
-      data[i * 4 + 1] = fill;
-      data[i * 4 + 2] = fill + 4;
-      data[i * 4 + 3] = 255;
-    }
-    return data;
-  }
-
-  it("불빛 없는 고른 면은 통째로 투명해진다 — 그린란드 빙상 방지", () => {
-    const data = tile(32, 32, 81);
-    const weights = new Float32Array(32 * 32).fill(1);
-    applyNightCityLights(data, 32, 32, weights);
-    let visible = 0;
-    for (let i = 0; i < 32 * 32; i += 1) if (data[i * 4 + 3] > 0) visible += 1;
-    expect(visible).toBe(0);
-  });
-
-  it("도시 불빛은 호박금색으로 남는다", () => {
-    const data = tile(32, 32, 30);
-    const weights = new Float32Array(32 * 32).fill(1);
-    // 한가운데 밝은 점
-    const center = (16 * 32 + 16) * 4;
-    data[center] = 250;
-    data[center + 1] = 245;
-    data[center + 2] = 232;
-    applyNightCityLights(data, 32, 32, weights);
-    expect(data[center + 3]).toBeGreaterThan(200);
-    expect(data[center]).toBeGreaterThan(200);
-    expect(data[center + 2]).toBeLessThan(data[center] + 40);
-  });
-
-  it("낮 쪽은 불빛을 지운다", () => {
-    const data = tile(16, 16, 30);
-    const weights = new Float32Array(16 * 16).fill(0);
-    const center = (8 * 16 + 8) * 4;
-    data[center] = 255;
-    applyNightCityLights(data, 16, 16, weights);
-    expect(data[center + 3]).toBe(0);
-  });
-});
-
 describe("타일 주소", () => {
   it("태양 위치를 0.5° 단위로 접는다", () => {
     const key = nightSunKey({ lat: 23.44, lon: -56.2 });
@@ -188,9 +135,8 @@ describe("타일 주소", () => {
     expect(sunFromNightKey(key)).toEqual({ lat: 23.5, lon: -56 });
   });
 
-  it("음영·야경 프로토콜 주소를 각각 만든다", () => {
+  it("음영 프로토콜 주소를 만든다", () => {
     expect(nightShadeTileUrl(sun)).toContain(`${NIGHT_SHADE_PROTOCOL}://sun/`);
-    expect(nightLightsTileUrl(sun)).toContain(`${NIGHT_LIGHTS_PROTOCOL}://sun/`);
   });
 
   it("주소를 거꾸로 풀면 태양 위치와 타일 좌표가 나온다", () => {
@@ -203,17 +149,10 @@ describe("타일 주소", () => {
   });
 
   it("다른 프로토콜 주소는 풀지 않는다", () => {
-    expect(parseNightTileUrl("nightshade://sun/1_2/0/0/0", NIGHT_LIGHTS_PROTOCOL)).toBeNull();
+    expect(parseNightTileUrl("nightshade://sun/1_2/0/0/0", "nightlights")).toBeNull();
     expect(parseNightTileUrl("", NIGHT_SHADE_PROTOCOL)).toBeNull();
   });
 
-  it("GIBS 주소는 {z}/{y}/{x} 순서다", () => {
-    const url = nightLightsRasterUrl(4, 6, 8);
-    expect(url).toContain("/4/8/6.png");
-    expect(url.startsWith("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/")).toBe(
-      true,
-    );
-  });
 });
 
 describe("nightAnchorId — 끼워 넣을 자리", () => {
@@ -243,168 +182,70 @@ describe("nightAnchorId — 끼워 넣을 자리", () => {
   });
 });
 
-const BLOC_STACK: FakeLayer[] = [
-  { id: "background", type: "background" },
-  { id: "water", type: "fill" },
-  { id: "boundary_state", type: "line" },
-  { id: "place_city", type: "symbol" },
-  { id: "map-polygons-fill", type: "fill" },
-  { id: "axis-satellite-countries-fill", type: "fill" },
-  { id: "axis-satellite-countries-outline", type: "line" },
-  { id: "axis-hub-countries-fill", type: "fill" },
-  { id: "axis-hub-countries-outline", type: "line" },
-  { id: "allied-bloc-countries-fill", type: "fill" },
-  { id: "allied-bloc-countries-outline", type: "line" },
-  { id: "geoecon-bloc-countries-fill", type: "fill" },
-  { id: "geoecon-bloc-countries-outline", type: "line" },
-  { id: "map-paths-solid", type: "line" },
-  { id: "map-crink-points-glow", type: "circle" },
-  { id: "flash-neon", type: "circle" },
-  { id: "ukraine-macro-fill", type: "fill" },
-  { id: "map-labels-text", type: "symbol" },
-];
-
-describe("nightLightsAnchorId — 야경 불빛은 진영 면 위·마커 아래", () => {
-  it("마지막 진영 면 바로 다음 레이어 앞 — 경로·마커·전선·라벨은 위에 남는다", () => {
-    const map = makeFakeMap(BLOC_STACK);
-    expect(nightLightsAnchorId(map)).toBe("map-paths-solid");
-    expect(nightAnchorId(map)).toBe("boundary_state");
-  });
-
-  it("진영 면 묶음이 일부만 켜져도 그 묶음 바로 위에 놓는다", () => {
-    const map = makeFakeMap([
-      { id: "boundary_state", type: "line" },
-      { id: "geoecon-bloc-countries-fill", type: "fill" },
-      { id: "geoecon-bloc-countries-outline", type: "line" },
-      { id: "map-paths-solid", type: "line" },
-    ]);
-    expect(nightLightsAnchorId(map)).toBe("map-paths-solid");
-  });
-
-  it("진영 면이 없으면 음영과 같은 국경선 앞으로 물러난다", () => {
-    const map = makeFakeMap([
-      { id: "background", type: "background" },
-      { id: "boundary_state", type: "line" },
-      { id: "place_city", type: "symbol" },
-    ]);
-    expect(nightLightsAnchorId(map)).toBe(nightAnchorId(map));
-    expect(nightLightsAnchorId(map)).toBe("boundary_state");
-  });
-
-  it("진영 면이 스타일의 마지막 레이어면 앞에 둘 레이어가 없다", () => {
-    const map = makeFakeMap([
-      { id: "boundary_state", type: "line" },
-      { id: "axis-hub-countries-fill", type: "fill" },
-    ]);
-    expect(nightLightsAnchorId(map)).toBeUndefined();
-  });
-
-  it("진영 면 레이어 목록은 MapGlobeView의 네 면과 여섯 경계를 모두 덮는다", () => {
-    expect(BLOC_COUNTRY_LAYER_IDS).toContain("axis-satellite-countries-fill");
-    expect(BLOC_COUNTRY_LAYER_IDS).toContain("axis-hub-countries-fill");
-    expect(BLOC_COUNTRY_LAYER_IDS).toContain("allied-bloc-countries-fill");
-    expect(BLOC_COUNTRY_LAYER_IDS).toContain("geoecon-bloc-countries-outline");
-  });
-});
-
 describe("applyNightSide — 지도에 올리고 내리기", () => {
-  it("음영·야경 두 레이어를 국경선 앞에 차례로 얹는다", () => {
+  const STACK: FakeLayer[] = [{ id: "background" }, { id: "boundary_state", type: "line" }];
+
+  it("음영 레이어를 국경선 앞에 얹는다", () => {
     const map = makeFakeMap([
       { id: "background", type: "background" },
       { id: "water", type: "fill" },
       { id: "boundary_state", type: "line" },
       { id: "place_city", type: "symbol" },
     ]);
-    applyNightSide(map, { on: true, lights: true, sun });
+    applyNightSide(map, { on: true, sun });
 
-    expect(map.added.map((entry) => entry.id)).toEqual([
-      NIGHT_SHADE_SOURCE_ID,
-      NIGHT_LIGHTS_SOURCE_ID,
-    ]);
-    expect(map.addedLayers.map((entry) => entry.layer.id)).toEqual([
-      NIGHT_SHADE_LAYER_ID,
-      NIGHT_LIGHTS_LAYER_ID,
-    ]);
-    for (const entry of map.addedLayers) expect(entry.beforeId).toBe("boundary_state");
+    expect(map.added.map((entry) => entry.id)).toEqual([NIGHT_SHADE_SOURCE_ID]);
+    expect(map.addedLayers.map((entry) => entry.layer.id)).toEqual([NIGHT_SHADE_LAYER_ID]);
+    expect(map.addedLayers[0]?.beforeId).toBe("boundary_state");
     expect(nightSideAppliedKey(map)).toBe(nightSunKey(sun));
   });
 
-  it("음영은 국경선 앞, 야경 불빛은 진영 면 바로 위에 얹는다", () => {
-    const map = makeFakeMap(BLOC_STACK);
-    applyNightSide(map, { on: true, lights: true, sun });
-
-    const shade = map.addedLayers.find((entry) => entry.layer.id === NIGHT_SHADE_LAYER_ID);
-    const lights = map.addedLayers.find((entry) => entry.layer.id === NIGHT_LIGHTS_LAYER_ID);
-    expect(shade?.beforeId).toBe("boundary_state");
-    expect(lights?.beforeId).toBe("map-paths-solid");
+  it("위성 야경 소스는 더 이상 올리지 않는다", () => {
+    const map = makeFakeMap(STACK);
+    applyNightSide(map, { on: true, sun });
+    expect(map.added.some((entry) => String(entry.id).includes("lights"))).toBe(false);
+    expect(map.added.some((entry) => JSON.stringify(entry.source).includes("earthdata.nasa.gov"))).toBe(false);
   });
 
-  it("다시 불러도 야경 불빛을 진영 면 바로 위 자리로 되돌린다", () => {
-    const map = makeFakeMap(BLOC_STACK);
-    applyNightSide(map, { on: true, lights: true, sun });
-    applyNightSide(map, { on: true, lights: true, sun });
-
+  it("다시 불러도 음영을 국경선 앞 자리로 되돌린다", () => {
+    const map = makeFakeMap(STACK);
+    applyNightSide(map, { on: true, sun });
+    applyNightSide(map, { on: true, sun });
     expect(map.moved).toContainEqual({ id: NIGHT_SHADE_LAYER_ID, beforeId: "boundary_state" });
-    expect(map.moved).toContainEqual({ id: NIGHT_LIGHTS_LAYER_ID, beforeId: "map-paths-solid" });
-  });
-
-  it("야경 소스에 출처를 붙인다", () => {
-    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
-    applyNightSide(map, { on: true, lights: true, sun });
-    const lights = map.added.find((entry) => entry.id === NIGHT_LIGHTS_SOURCE_ID);
-    expect(String(lights?.source.attribution)).toContain("NASA");
   });
 
   it("두 번 켜도 중복으로 만들지 않는다", () => {
-    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
-    applyNightSide(map, { on: true, lights: true, sun });
-    applyNightSide(map, { on: true, lights: true, sun });
-    expect(map.added).toHaveLength(2);
-    expect(map.addedLayers).toHaveLength(2);
+    const map = makeFakeMap(STACK);
+    applyNightSide(map, { on: true, sun });
+    applyNightSide(map, { on: true, sun });
+    expect(map.added).toHaveLength(1);
+    expect(map.addedLayers).toHaveLength(1);
   });
 
   it("끄면 레이어와 소스를 같이 지운다 — 타일 요청도 멈춘다", () => {
-    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
-    applyNightSide(map, { on: true, lights: true, sun });
-    applyNightSide(map, { on: false, lights: true, sun });
-    expect(map.removedLayers).toContain(NIGHT_SHADE_LAYER_ID);
-    expect(map.removedLayers).toContain(NIGHT_LIGHTS_LAYER_ID);
-    expect(map.removedSources).toContain(NIGHT_SHADE_SOURCE_ID);
-    expect(map.removedSources).toContain(NIGHT_LIGHTS_SOURCE_ID);
+    const map = makeFakeMap(STACK);
+    applyNightSide(map, { on: true, sun });
+    applyNightSide(map, { on: false, sun });
+    expect(map.removedLayers).toEqual([NIGHT_SHADE_LAYER_ID]);
+    expect(map.removedSources).toEqual([NIGHT_SHADE_SOURCE_ID]);
     expect(nightSideAppliedKey(map)).toBeUndefined();
   });
 
-  it("초경량(야경 끔)이면 음영만 얹는다", () => {
-    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
-    applyNightSide(map, { on: true, lights: false, sun });
-    expect(map.added).toHaveLength(1);
-    expect(map.addedLayers[0]?.layer.id).toBe(NIGHT_SHADE_LAYER_ID);
-  });
-
-  it("야경을 나중에 끄면 야경 레이어만 지운다", () => {
-    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
-    applyNightSide(map, { on: true, lights: true, sun });
-    applyNightSide(map, { on: true, lights: false, sun });
-    expect(map.removedLayers).toEqual([NIGHT_LIGHTS_LAYER_ID]);
-    expect(map.removedSources).toEqual([NIGHT_LIGHTS_SOURCE_ID]);
-  });
-
   it("태양이 움직이면 타일 주소만 갈아 끼운다", () => {
-    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
-    applyNightSide(map, { on: true, lights: true, sun });
+    const map = makeFakeMap(STACK);
+    applyNightSide(map, { on: true, sun });
     const later = subsolarPoint(Date.parse("2026-12-15T16:10:00Z"));
-    applyNightSide(map, { on: true, lights: true, sun: later });
+    applyNightSide(map, { on: true, sun: later });
 
-    expect(map.added).toHaveLength(2);
-    expect(map.setTilesCalls).toHaveLength(2);
+    expect(map.added).toHaveLength(1);
+    expect(map.setTilesCalls).toHaveLength(1);
     expect(map.setTilesCalls[0]?.tiles).toEqual([nightShadeTileUrl(later)]);
-    expect(map.setTilesCalls[1]?.tiles).toEqual([nightLightsTileUrl(later)]);
   });
 
   it("같은 태양 위치로 다시 부르면 아무 일도 하지 않는다", () => {
-    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
-    applyNightSide(map, { on: true, lights: true, sun });
-    applyNightSide(map, { on: true, lights: true, sun });
+    const map = makeFakeMap(STACK);
+    applyNightSide(map, { on: true, sun });
+    applyNightSide(map, { on: true, sun });
     expect(map.setTilesCalls).toHaveLength(0);
   });
 
@@ -417,7 +258,7 @@ describe("applyNightSide — 지도에 올리고 내리기", () => {
         throw new Error("style not loaded");
       },
     };
-    expect(() => applyNightSide(map, { on: true, lights: true, sun })).not.toThrow();
+    expect(() => applyNightSide(map, { on: true, sun })).not.toThrow();
     expect(() => removeNightSide(map)).not.toThrow();
   });
 });
@@ -489,12 +330,6 @@ describe("낮 쪽 햇빛", () => {
 });
 
 describe("확대 시 야경 교체", () => {
-  it("위성 야경은 줌 8.5에서 완전히 사라진다", async () => {
-    const m = await import("./nightSideLayer");
-    const expr = m.NIGHT_LIGHTS_RASTER_OPACITY as readonly unknown[];
-    expect(expr.slice(-2)).toEqual([8.5, 0]);
-  });
-
   it("길·건물·시가지 불빛은 낮이면 0, 한밤이면 상한까지 오른다", async () => {
     const m = await import("./nightSideLayer");
     for (const spec of m.CITY_GLOW_SPECS) {
@@ -595,26 +430,5 @@ describe("확대 야경 — 가로등·창 점묘", () => {
     expect(colorOf(m.CITY_GLOW_LAYER_ID)).toContain("industrial");
     expect(colorOf("night-road-glow-major")).toContain("motorway");
     expect(colorOf(m.CITY_GLOW_LAYER_ID)).not.toBe(colorOf("night-road-glow-major"));
-  });
-});
-
-describe("applyNightSide — 야경 타일 줌 상한", () => {
-  it("lightsMaxZoom을 주면 야경 소스의 maxzoom이 그 값이다", () => {
-    const sources = new Map<string, Record<string, unknown>>();
-    const layers = new Set<string>();
-    const map = {
-      getStyle: () => ({ layers: [] }),
-      getSource: (id: string) => sources.get(id),
-      getLayer: (id: string) => (layers.has(id) ? {} : undefined),
-      addSource: (id: string, source: Record<string, unknown>) => void sources.set(id, source),
-      removeSource: (id: string) => void sources.delete(id),
-      addLayer: (layer: Record<string, unknown>) => void layers.add(String(layer.id)),
-      removeLayer: (id: string) => void layers.delete(id),
-      moveLayer: () => undefined,
-    };
-    applyNightSide(map, { on: true, lights: true, sun, lightsMaxZoom: 4 });
-    expect(sources.get("night-city-lights-source")?.maxzoom).toBe(4);
-    applyNightSide(map, { on: true, lights: true, sun });
-    expect(sources.get("night-city-lights-source")?.maxzoom).toBe(8);
   });
 });

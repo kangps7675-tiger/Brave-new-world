@@ -1,0 +1,171 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  NIGHT_LIGHTS_GLOBAL_SPECS,
+  NIGHT_LIGHTS_SOURCE_IDS,
+  NIGHT_LIGHTS_SOURCE_URLS,
+  nightLightsGlobalOpacity,
+  nightLightsGlobalSpecsFor,
+  nightLightsOpacityProp,
+  nightLightsSourceKeysFor,
+  placeNightLightsAboveBlocs,
+  type NightLightsOrderMap,
+} from "@/lib/nightLightsGlobal";
+
+const ROOT = process.cwd();
+const dataFile = (name: string) => join(ROOT, "public", "data", "night-lights", name);
+const readJson = (name: string) => JSON.parse(readFileSync(dataFile(name), "utf-8"));
+
+describe("전 세계 야경 레이어 목록", () => {
+  it("레이어 id가 겹치지 않고 모두 아는 소스를 가리킨다", () => {
+    const ids = NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
+      expect(Object.keys(NIGHT_LIGHTS_SOURCE_IDS)).toContain(spec.source);
+    }
+  });
+
+  it("줌 구간은 오름차순이고 비율은 0~1이다", () => {
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
+      const zooms = spec.stops.map(([z]) => z);
+      expect(zooms).toEqual([...zooms].sort((a, b) => a - b));
+      for (const [, ratio] of spec.stops) {
+        expect(ratio).toBeGreaterThanOrEqual(0);
+        expect(ratio).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("바탕지도 길·건물 불빛이 이어받는 줌에서는 이쪽이 모두 꺼진다", () => {
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
+      expect(spec.stops[spec.stops.length - 1]).toEqual([expect.any(Number), 0]);
+      expect(spec.stops[spec.stops.length - 1][0]).toBeLessThanOrEqual(10.5);
+    }
+  });
+
+  it("낮이면 불투명도가 전부 0이고, 한밤이면 상한까지 오른다", () => {
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
+      const day = nightLightsGlobalOpacity(spec, 0) as unknown[];
+      const night = nightLightsGlobalOpacity(spec, 1) as unknown[];
+      const values = (expr: unknown[]) => expr.slice(3).filter((_, i) => i % 2 === 1) as number[];
+      expect(Math.max(...values(day))).toBe(0);
+      expect(Math.max(...values(night))).toBeCloseTo(spec.max, 3);
+      expect(Math.max(...values(nightLightsGlobalOpacity(spec, 5) as unknown[]))).toBeCloseTo(spec.max, 3);
+    }
+  });
+
+  it("불투명도 속성 이름은 레이어 종류에 맞는다", () => {
+    const byKind = Object.fromEntries(NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => [s.kind, nightLightsOpacityProp(s)]));
+    expect(byKind).toEqual({ circle: "circle-opacity", fill: "fill-opacity", line: "line-opacity" });
+  });
+
+  it("약한 기기는 도시 점·도시 면적·큰 고속도로만 올리고 작은 도로 파일은 받지 않는다", () => {
+    expect(nightLightsGlobalSpecsFor(true).map((s) => s.id)).toEqual([
+      "night-places-halo",
+      "night-places-core",
+      "night-urban-fill",
+      "night-roads-major",
+    ]);
+    expect(nightLightsSourceKeysFor(true).sort()).toEqual(["places", "roads", "urban"]);
+    expect(nightLightsSourceKeysFor(false).sort()).toEqual(["places", "roads", "roadsMinor", "urban"]);
+  });
+
+  it("위성 야경 타일 주소는 코드에 남아 있지 않다", () => {
+    for (const file of ["src/lib/nightSideLayer.ts", "src/lib/nightLightsGlobal.ts", "src/components/MapGlobeView.tsx"]) {
+      const text = readFileSync(join(ROOT, file), "utf-8");
+      expect(text).not.toContain("gibs.earthdata.nasa.gov/wmts");
+      expect(text).not.toContain("VIIRS_Black_Marble");
+    }
+  });
+});
+
+describe("구운 자료 파일", () => {
+  it("meta.json의 개수와 실제 파일이 맞는다", () => {
+    const meta = readJson("meta.json");
+    expect(readJson("urban.json").features).toHaveLength(meta.counts.urban);
+    expect(readJson("roads.json").features).toHaveLength(meta.counts.roads);
+    expect(readJson("roads-minor.json").features).toHaveLength(meta.counts["roads-minor"]);
+    expect(readJson("places.json").features).toHaveLength(meta.counts.places);
+  });
+
+  it("소스 주소가 가리키는 파일이 모두 있다", () => {
+    for (const url of Object.values(NIGHT_LIGHTS_SOURCE_URLS)) {
+      expect(() => readFileSync(join(ROOT, "public", url), "utf-8")).not.toThrow();
+    }
+  });
+
+  it("도시 점은 인구를, 도로는 등급 0~2를 갖고 큰 길 파일에는 등급 0만 있다", () => {
+    const places = readJson("places.json").features;
+    expect(places.every((f: { properties: { p: number } }) => f.properties.p >= 30000)).toBe(true);
+    const major = readJson("roads.json").features;
+    expect(major.every((f: { properties: { c: number } }) => f.properties.c === 0)).toBe(true);
+    const minor = readJson("roads-minor.json").features;
+    expect(minor.every((f: { properties: { c: number } }) => f.properties.c === 1 || f.properties.c === 2)).toBe(true);
+  });
+
+  it("파일 크기 합이 10MB를 넘지 않는다", () => {
+    const meta = readJson("meta.json");
+    const total = Object.values(meta.bytes as Record<string, number>).reduce((a, b) => a + b, 0);
+    expect(total).toBeLessThan(10 * 1024 * 1024);
+  });
+
+  it("출처를 밝힌다", () => {
+    const meta = readJson("meta.json");
+    expect(meta.source).toContain("Natural Earth");
+  });
+});
+
+describe("placeNightLightsAboveBlocs — 진영 면 위로", () => {
+  const BLOC = [
+    "axis-satellite-countries-fill",
+    "axis-satellite-countries-outline",
+    "allied-bloc-countries-fill",
+    "geoecon-bloc-countries-outline",
+  ];
+
+  function makeMap(order: string[]) {
+    const layers = order.map((id) => ({ id }));
+    const moved: { id: string; beforeId?: string }[] = [];
+    const map: NightLightsOrderMap & { moved: typeof moved } = {
+      getStyle: () => ({ layers }),
+      getLayer: (id) => (layers.some((l) => l.id === id) ? { id } : null),
+      moveLayer: (id, beforeId) => {
+        moved.push({ id, beforeId });
+      },
+      moved,
+    };
+    return map;
+  }
+
+  const mine = NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id);
+
+  it("불빛이 진영 면보다 아래면 마지막 진영 면 바로 다음 레이어 앞으로 옮긴다", () => {
+    const map = makeMap(["boundary_state", ...mine, ...BLOC, "map-paths-solid"]);
+    expect(placeNightLightsAboveBlocs(map)).toBe(mine.length);
+    expect(map.moved.map((m) => m.id)).toEqual(mine);
+    for (const m of map.moved) expect(m.beforeId).toBe("map-paths-solid");
+  });
+
+  it("이미 위에 있으면 건드리지 않는다", () => {
+    const map = makeMap(["boundary_state", ...BLOC, ...mine, "map-paths-solid"]);
+    expect(placeNightLightsAboveBlocs(map)).toBe(0);
+    expect(map.moved).toEqual([]);
+  });
+
+  it("진영 면이 없으면 아무것도 옮기지 않는다", () => {
+    const map = makeMap(["boundary_state", ...mine]);
+    expect(placeNightLightsAboveBlocs(map)).toBe(0);
+  });
+
+  it("지도가 던져도 밖으로 던지지 않는다", () => {
+    const map: NightLightsOrderMap = {
+      getStyle: () => {
+        throw new Error("no style");
+      },
+      getLayer: () => null,
+      moveLayer: () => undefined,
+    };
+    expect(placeNightLightsAboveBlocs(map)).toBe(0);
+  });
+});

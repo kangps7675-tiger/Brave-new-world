@@ -1,0 +1,23 @@
+{
+  "source": "Natural Earth 10m (퍼블릭 도메인): urban areas, roads, populated places",
+  "sourceUrl": "https://www.naturalearthdata.com/",
+  "counts": {
+    "urban": 11799,
+    "roads": 8255,
+    "roads-minor": 15162,
+    "places": 4992
+  },
+  "bytes": {
+    "urban": 3471881,
+    "roads": 1389278,
+    "roads-minor": 2937063,
+    "places": 510013
+  },
+  "urbanMinSqkm": 3.0,
+  "placeMinPop": 30000,
+  "roadClasses": {
+    "0": "Major Highway(규모 6 이하)",
+    "1": "그 밖의 Major·Secondary Highway",
+    "2": "Road(규모 4 이하)"
+  }
+}

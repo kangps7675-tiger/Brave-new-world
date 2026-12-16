@@ -199,8 +199,6 @@ import {
   type CloudLayerMap,
 } from "@/lib/cloudCoverLayer";
 import {
-  NIGHT_LIGHTS_LITE_MAX_ZOOM,
-  NIGHT_LIGHTS_MAX_ZOOM,
   applyNightSide,
   CITY_GLOW_COLOR,
   CITY_GLOW_LITE_MAX_ZOOM,
@@ -220,6 +218,16 @@ import {
   WAR_DARKNESS_URL,
   warDarknessOpacity,
 } from "@/lib/warDarkness";
+import {
+  NIGHT_LIGHTS_GLOBAL_SPECS,
+  NIGHT_LIGHTS_SOURCE_IDS,
+  NIGHT_LIGHTS_SOURCE_URLS,
+  nightLightsGlobalOpacity,
+  nightLightsGlobalSpecsFor,
+  nightLightsOpacityProp,
+  nightLightsSourceKeysFor,
+  placeNightLightsAboveBlocs,
+} from "@/lib/nightLightsGlobal";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
@@ -301,18 +309,11 @@ function syncCloudCover(map: BasemapMapLike, on: boolean): void {
 }
 
 /**
- * 밤 경계·야경 — 켜져 있으면 지금 태양 위치로 음영·도시 불빛을 맞춘다.
+ * 밤 경계 — 켜져 있으면 지금 태양 위치로 음영을 맞춘다. 도시 불빛은 벡터 레이어라 아래 JSX가 올린다.
  * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
- * 초경량 모드와 약한 기기에서도 야경은 남긴다. 다만 타일을 받는 줌을 낮춰(NIGHT_LIGHTS_LITE_MAX_ZOOM)
- * 지구 전체를 볼 때 몇 장만 쓰게 하고, 확대해도 새 타일을 굽지 않는다.
  */
-function syncNightSide(map: BasemapMapLike, on: boolean, ultraLite: boolean): void {
-  applyNightSide(map as unknown as NightLayerMap, {
-    on,
-    lights: true,
-    lightsMaxZoom: ultraLite || !deviceFitsExtras() ? NIGHT_LIGHTS_LITE_MAX_ZOOM : NIGHT_LIGHTS_MAX_ZOOM,
-    sun: subsolarPoint(Date.now()),
-  });
+function syncNightSide(map: BasemapMapLike, on: boolean): void {
+  applyNightSide(map as unknown as NightLayerMap, { on, sun: subsolarPoint(Date.now()) });
 }
 
 /** 길·건물·면 불빛 레이어는 종류별 속성이 달라 느슨한 타입으로 넘긴다 */
@@ -752,12 +753,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const map = mapRef.current?.getMap();
     if (!map) return;
     if (showNightSide) registerNightTileProtocols({ addProtocol });
-    syncNightSide(map as unknown as BasemapMapLike, showNightSide, ultraLite);
+    syncNightSide(map as unknown as BasemapMapLike, showNightSide);
     // React 레이어가 늦게 붙으면 국경선 앞자리가 밀린다 — 한 번 더 자리를 맞춘다
     const settle = window.setTimeout(() => {
       const settledMap = mapRef.current?.getMap();
       if (settledMap) {
-        syncNightSide(settledMap as unknown as BasemapMapLike, showNightSide, ultraLite);
+        syncNightSide(settledMap as unknown as BasemapMapLike, showNightSide);
       }
     }, 900);
     return () => window.clearTimeout(settle);
@@ -810,6 +811,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             cityGlowOpacity(spec, weight) as never,
           );
         }
+        placeNightLightsAboveBlocs(map);
+        for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
+          if (!map.getLayer(spec.id)) continue;
+          map.setPaintProperty(spec.id, nightLightsOpacityProp(spec) as never, nightLightsGlobalOpacity(spec, weight) as never);
+        }
         if (map.getLayer(WAR_DARKNESS_LAYER_ID)) {
           map.setPaintProperty(WAR_DARKNESS_LAYER_ID, "raster-opacity", warDarknessOpacity(weight) as never);
         }
@@ -837,7 +843,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const id = window.setInterval(() => {
       const map = mapRef.current?.getMap();
       if (!map) return;
-      syncNightSide(map as unknown as BasemapMapLike, true, ultraLiteRef.current);
+      syncNightSide(map as unknown as BasemapMapLike, true);
     }, 60 * 1000);
     return () => window.clearInterval(id);
   }, [mapLoaded, showNightSide]);
@@ -1064,7 +1070,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!mapLoaded) return;
     const map = mapRef.current?.getMap();
     if (!map || !showNightSideRef.current) return;
-    syncNightSide(map as unknown as BasemapMapLike, true, ultraLiteRef.current);
+    syncNightSide(map as unknown as BasemapMapLike, true);
   }, [mapLoaded, blocLayerPresence]);
 
   const interactiveLayerIds = useMemo(() => {
@@ -2014,7 +2020,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         showCityLabels: showCityLabelsRef.current,
       });
       syncCloudCover(m, showCloudsRef.current);
-      syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
+      syncNightSide(m, showNightSideRef.current);
       map.triggerRepaint();
     };
 
@@ -2164,7 +2170,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         showCityLabels: showCityLabelsRef.current,
       });
       syncCloudCover(m, showCloudsRef.current);
-      syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
+      syncNightSide(m, showNightSideRef.current);
     };
 
     const finishReady = () => {
@@ -2213,7 +2219,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapSatelliteImagery(m, basemapMode, { ultraLite });
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
       syncCloudCover(m, showCloudsRef.current);
-      syncNightSide(m, showNightSideRef.current, ultraLiteRef.current);
+      syncNightSide(m, showNightSideRef.current);
     };
 
     if (movingRef.current) {
@@ -3567,6 +3573,36 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           attribution={AWS_TERRARIUM_ATTRIBUTION}
           {...({ encoding: "terrarium" } as Record<string, unknown>)}
         />
+
+        {/* 전 세계 야경 — Natural Earth 도시 점·면적·고속도로를 벡터로 칠한다. 위성 타일이 아니라 확대해도 깨지지 않는다.
+            약한 기기는 도시 점·면적·큰 고속도로만 받는다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
+        {showNightSide
+          ? nightLightsSourceKeysFor(ultraLite || !extrasFit).map((key) => (
+              <Source
+                key={NIGHT_LIGHTS_SOURCE_IDS[key]}
+                id={NIGHT_LIGHTS_SOURCE_IDS[key]}
+                type="geojson"
+                data={NIGHT_LIGHTS_SOURCE_URLS[key]}
+              >
+                {nightLightsGlobalSpecsFor(ultraLite || !extrasFit)
+                  .filter((spec) => spec.source === key)
+                  .map((spec) => (
+                    <LooseLayer
+                      key={spec.id}
+                      {...({
+                        id: spec.id,
+                        type: spec.kind,
+                        ...(spec.kind === "line" ? { layout: { "line-cap": "round", "line-join": "round" } } : {}),
+                        paint: {
+                          ...spec.paint,
+                          [nightLightsOpacityProp(spec)]: nightLightsGlobalOpacity(spec, 0),
+                        },
+                      } as Record<string, unknown>)}
+                    />
+                  ))}
+              </Source>
+            ))
+          : null}
 
         {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다 */}
         {!ultraLite || showNightSide ? (
