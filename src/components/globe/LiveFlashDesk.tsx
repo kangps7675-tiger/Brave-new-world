@@ -136,6 +136,9 @@ function photosOf(item: StackItem): string[] {
   return ev?.imageUrls?.length ? ev.imageUrls : ev?.imageUrl ? [ev.imageUrl] : [];
 }
 
+/** 한국어 본문(bodyKo)이 없는 카드 요약을 번역에 보내는 건수 상한. 제목 번역과 같은 묶음으로 간다. */
+const SUMMARY_TR_LIMIT = 40;
+
 /** 카드에 한 줄로 보여 줄 요약 — 원문 본문에서 주소만 걷어 낸다 */
 function summaryOf(item: StackItem, en: boolean): string {
   const ev = item.liveua;
@@ -531,6 +534,10 @@ export function LiveFlashDesk({
   const tr = useTr(
     [
       ...sorted.map((i) => i.title),
+      ...sorted
+        .slice(0, SUMMARY_TR_LIMIT)
+        .filter((i) => !i.liveua?.bodyKo?.trim())
+        .map((i) => summaryOf(i, en)),
       item?.liveua?.titleKo?.trim() || item?.liveua?.title || "",
     ],
     lang,
@@ -831,7 +838,7 @@ export function LiveFlashDesk({
                   const on = it.id === item?.id;
                   const card = photoFor(it);
                   const thumbOk = card && !brokenThumbs.has(card.url);
-                  const summary = summaryOf(it, en);
+                  const summary = en ? summaryOf(it, en) : tr(summaryOf(it, en));
                   const crossBadges = crossBadgesById.get(it.id) ?? [];
                   const intel = intelById.get(it.id) ?? null;
                   const brief = briefById.get(it.id) ?? null;
