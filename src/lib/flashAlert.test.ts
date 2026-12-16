@@ -27,6 +27,7 @@ function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAl
     title,
     source: null,
     category: null,
+    market: null,
     lat: null,
     lng: null,
     at,
@@ -199,6 +200,49 @@ describe("알림 세우기", () => {
     );
     expect(getFlashAlertState().banner?.lat).toBeNull();
     expect(getFlashAlertState().banner?.lng).toBeNull();
+  });
+
+  it("속보에 짝이 맞은 예측 마켓을 함께 실었다 — 배너의 둘째 줄", () => {
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "이란 호르무즈 조건부 통항 발표",
+        market: {
+          question: "호르무즈 해협 봉쇄",
+          probability: 0.42,
+          change: 0.14,
+          url: "https://polymarket.com/event/hormuz",
+        },
+      },
+      1_000,
+    );
+    const market = getFlashAlertState().banner?.market;
+    expect(market).toEqual({
+      question: "호르무즈 해협 봉쇄",
+      probability: 0.42,
+      change: 0.14,
+      url: "https://polymarket.com/event/hormuz",
+    });
+  });
+
+  it("마켓이 없으면 시장 줄은 null — 짝을 지어내지 않는다", () => {
+    pushFlashAlert({ kind: "breaking", title: "속보 하나" }, 1_000);
+    expect(getFlashAlertState().banner?.market).toBeNull();
+  });
+
+  it("확률이 0~1 밖이거나 질문이 비면 시장 줄을 버린다 — 「142%」가 배너에 서면 안 된다", () => {
+    pushFlashAlert(
+      { kind: "breaking", title: "속보 하나", market: { question: "봉쇄", probability: 1.42, change: null, url: null } },
+      1_000,
+    );
+    expect(getFlashAlertState().banner?.market?.probability).toBeNull();
+
+    resetFlashAlert();
+    pushFlashAlert(
+      { kind: "breaking", title: "속보 둘", market: { question: "   ", probability: 0.4, change: 0.1, url: null } },
+      1_000,
+    );
+    expect(getFlashAlertState().banner?.market).toBeNull();
   });
 
   it("구독자에게 바뀐 것을 알린다", () => {

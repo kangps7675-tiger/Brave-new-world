@@ -8,6 +8,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { formatMarketQuote } from "@/lib/flashBanner";
 import { usePaperFlyOnUnmount } from "@/hooks/usePaperFlyOnUnmount";
 import { z, zc } from "@/lib/uiStack";
 import {
@@ -200,7 +201,10 @@ export function BreakingFlashBanner({
   onDismiss: () => void;
 }) {
   const en = lang === "en";
-  const tr = useTr([alert.title], lang);
+  const tr = useTr(
+    [alert.title, alert.market?.question].filter((text): text is string => Boolean(text)),
+    lang,
+  );
   // 내려갈 때 속보 수신함으로 날아간다. 수신함이 열려 있으면 단추가 없으니 열린 창으로 간다
   const paperRef = useRef<HTMLDivElement>(null);
   usePaperFlyOnUnmount(
@@ -212,6 +216,12 @@ export function BreakingFlashBanner({
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
   const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
   const reasonLine = [reason, alert.source].filter(Boolean).join(" · ");
+  /**
+   * 시장 반응 줄 — 이 속보와 걸린 예측 마켓이 있을 때만 선다.
+   * 질문은 번역해 보여 준다(영문 질문이 한국어 배너에 그대로 박히지 않게). 숫자는 받은 값 그대로다.
+   */
+  const market = alert.market;
+  const marketLine = market ? formatMarketQuote({ ...market, question: tr(market.question) }) : null;
 
   const body = (
     <>
@@ -228,6 +238,20 @@ export function BreakingFlashBanner({
           </span>
           <span className="min-w-0 flex-1 font-sans text-micro font-bold leading-snug text-cv-text2">
             {reasonLine}
+          </span>
+        </span>
+      ) : null}
+      {/* 사건과 시장 반응을 한 장에 — 「지정학 사건 → 예측시장이 이만큼 움직였다」가 이 배너의 값이다 */}
+      {marketLine ? (
+        <span className="mt-1 flex items-start gap-1" data-breaking-flash-market>
+          <span
+            aria-hidden
+            className="mt-[1px] shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold uppercase leading-[1.35] tracking-[0.02em] text-cv-text2"
+          >
+            Polymarket
+          </span>
+          <span className="min-w-0 flex-1 font-mono text-micro font-bold leading-snug tabular-nums text-cv-text">
+            {marketLine}
           </span>
         </span>
       ) : null}

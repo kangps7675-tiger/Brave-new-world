@@ -61,8 +61,7 @@ export type PolymarketNewsLinks = {
 export function usePolymarketNewsLinks(
   items: readonly StackItem[],
   { enabled = true }: { enabled?: boolean } = {},
-): PolymarketNewsLinks {
-  const [markets, setMarkets] = useState<PolymarketMarket[]>(() => cache?.markets ?? []);
+): PolymarketNewsLinks {  const [markets, setMarkets] = useState<PolymarketMarket[]>(() => cache?.markets ?? []);
   const [ready, setReady] = useState<boolean>(() => cache != null);
 
   useEffect(() => {
@@ -94,4 +93,34 @@ export function usePolymarketNewsLinks(
   );
 
   return { links, markets, ready };
+}
+
+/**
+ * 위쪽 배너가 쓸 마켓 목록 — 수신함이 닫혀 있어도 받아 둔다.
+ *
+ * 배너는 어느 화면에서도 선다. 속보 하나에 시장 반응을 붙이려면 목록이 있어야 하는데,
+ * 수신함이 열려 있을 때만 받으면 배너가 대부분의 시간을 «마켓 없는 속보»로 보낸다.
+ * 그래서 목록만 따로 받되, 받아 둔 것은 `usePolymarketNewsLinks`와 같은 캐시를 쓴다
+ * (10분에 한 번, 요청은 한 번). 연결 계산은 하지 않는다 — 배너는 속보 한 건씩만 본다.
+ */
+export function useBannerMarkets({ enabled = true }: { enabled?: boolean } = {}): PolymarketMarket[] {
+  const [markets, setMarkets] = useState<PolymarketMarket[]>(() => cache?.markets ?? []);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let alive = true;
+    const pull = () => {
+      void loadMarkets().then((next) => {
+        if (alive) setMarkets(next);
+      });
+    };
+    pull();
+    const timer = window.setInterval(pull, LINKS_REFRESH_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [enabled]);
+
+  return markets;
 }

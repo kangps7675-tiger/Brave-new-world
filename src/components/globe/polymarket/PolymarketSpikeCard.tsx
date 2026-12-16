@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import { usePaperFlyOnUnmount } from "@/hooks/usePaperFlyOnUnmount";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
+import { formatCauseSource } from "@/lib/flashBanner";
 import { z, zc } from "@/lib/uiStack";
 import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
@@ -75,6 +76,8 @@ export function PolymarketSpikeCard({
   const accent = neon.edge;
   const deltaText = formatChangePoints(alert.move.delta);
   const label = up ? (en ? "SURGE" : "급등") : en ? "DROP" : "급락";
+  /** 연관 속보의 발행처·시각 — 값이 없으면 그 줄을 그리지 않는다 */
+  const causeSource = alert.cause ? formatCauseSource(alert.cause, alert.shownAt, lang) : "";
 
   return (
     <article
@@ -140,27 +143,57 @@ export function PolymarketSpikeCard({
           «왜 튀었나» — 확률이 움직였다는 사실만으로는 그 폭의 뜻을 모른다.
           보도가 있었는지, 큰손이 움직였는지, 확인했는데 아무것도 없었는지를 한 줄로 못 박는다.
           확인 못 한 것은 «원인 미확인 (근거 응답 없음)»로 남긴다 — 지어내지 않는다.
+
+          수신함 속보 중에 이 마켓과 같은 주체·사안을 다룬 글이 있으면 그것을 먼저 적는다
+          (`alert.cause`). 「속보 뜸」만으로는 어느 기사인지가 남지 않아서, 읽는 사람이 다시
+          기사를 찾아 나서야 했다. 원인이라고 쓰지는 않는다 — 같은 사안을 다룬 «연관 속보»다.
         */}
-        <div
-          className="mt-1.5 flex items-start gap-1.5 border-l-2 pl-1.5"
-          style={{ borderColor: accent }}
-          data-polymarket-spike-why
-        >
-          <span
-            aria-hidden
-            className="mt-[1px] shrink-0 px-1 font-mono text-micro font-extrabold leading-[1.3]"
-            style={{ background: accent, color: up ? "#052e1b" : "#2b0710" }}
+        {alert.cause ? (
+          <div
+            className="mt-1.5 flex items-start gap-1.5 border-l-2 pl-1.5"
+            style={{ borderColor: accent }}
+            data-polymarket-spike-cause
           >
-            {en ? "WHY" : "왜"}
-          </span>
-          <span
-            className="min-w-0 flex-1 font-sans text-caption font-bold leading-snug"
-            style={{ color: trigger.kind === "unknown" || trigger.kind === "checking" ? PM_MUTED : PM_INK }}
-            data-polymarket-spike-trigger={trigger.kind}
+            <span
+              aria-hidden
+              className="mt-[1px] shrink-0 px-1 font-mono text-micro font-extrabold leading-[1.3]"
+              style={{ background: accent, color: up ? "#052e1b" : "#2b0710" }}
+            >
+              {en ? "NEWS" : "속보"}
+            </span>
+            <span className="min-w-0 flex-1 leading-snug" data-polymarket-spike-cause-text>
+              <span className="line-clamp-2 font-sans text-caption font-bold" style={{ color: PM_INK }}>
+                {alert.cause.title}
+              </span>
+              {causeSource ? (
+                <span className="mt-0.5 block font-mono text-micro" style={{ color: PM_MUTED }}>
+                  {causeSource}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        ) : (
+          <div
+            className="mt-1.5 flex items-start gap-1.5 border-l-2 pl-1.5"
+            style={{ borderColor: accent }}
+            data-polymarket-spike-why
           >
-            {trigger.text}
-          </span>
-        </div>
+            <span
+              aria-hidden
+              className="mt-[1px] shrink-0 px-1 font-mono text-micro font-extrabold leading-[1.3]"
+              style={{ background: accent, color: up ? "#052e1b" : "#2b0710" }}
+            >
+              {en ? "WHY" : "왜"}
+            </span>
+            <span
+              className="min-w-0 flex-1 font-sans text-caption font-bold leading-snug"
+              style={{ color: trigger.kind === "unknown" || trigger.kind === "checking" ? PM_MUTED : PM_INK }}
+              data-polymarket-spike-trigger={trigger.kind}
+            >
+              {trigger.text}
+            </span>
+          </div>
+        )}
         <div className="mt-1 flex items-baseline gap-2">
           <span className="font-mono text-xl font-semibold tabular-nums">{formatProbabilityPercent(alert.move.to)}</span>
           <span className="font-mono text-micro tabular-nums" style={{ color: PM_FAINT }}>

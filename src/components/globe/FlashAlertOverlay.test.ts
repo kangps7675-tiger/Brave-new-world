@@ -10,6 +10,7 @@ const alert: FlashAlert = {
   title: "호르무즈 해협 통항 중단",
   source: "Reuters",
   category: "strike",
+  market: null,
   lat: 26.5,
   lng: 56.2,
   at: 1_000,
@@ -75,6 +76,47 @@ describe("속보 배너", () => {
     const html = renderBanner("ko", { ...alert, source: null, category: null });
     expect(html).not.toContain("data-breaking-flash-reason");
     expect(html).toContain("호르무즈 해협 통항 중단");
+  });
+
+  describe("지정학 사건 + 예측시장 반응", () => {
+    const linked: FlashAlert = {
+      ...alert,
+      title: "이란 호르무즈 조건부 통항 발표",
+      market: { question: "호르무즈 해협 봉쇄", probability: 0.42, change: 0.14, url: "https://polymarket.com/e" },
+    };
+
+    it("배너 한 장에 제목과 시장 줄이 나란히 선다", () => {
+      const html = renderBanner("ko", linked);
+      expect(html).toContain("이란 호르무즈 조건부 통항 발표");
+      expect(html).toContain("data-breaking-flash-market");
+      expect(html).toContain("Polymarket");
+      expect(html).toContain("호르무즈 해협 봉쇄");
+      expect(html).toContain("42%");
+      expect(html).toContain("+14%p");
+    });
+
+    it("시장 줄은 «왜» 줄과 따로 선다 — 둘 다 남긴다", () => {
+      const html = renderBanner("ko", linked);
+      expect(html).toContain("data-breaking-flash-reason");
+      expect(html).toContain("타격 속보 · Reuters");
+    });
+
+    it("영어 화면에도 시장 줄이 영어로 선다", () => {
+      const html = renderBanner("en", {
+        ...linked,
+        title: "Iran sets conditional Hormuz transit terms",
+        market: { ...linked.market!, question: "Hormuz blockade" },
+      });
+      expect(html).toContain("data-breaking-flash-market");
+      expect(html).toContain("42%");
+      expect(html).not.toMatch(/[가-힣]/);
+    });
+
+    it("마켓이 없으면 시장 줄을 그리지 않는다", () => {
+      const html = renderBanner("ko");
+      expect(html).not.toContain("data-breaking-flash-market");
+      expect(html).not.toContain("Polymarket");
+    });
   });
 });
 

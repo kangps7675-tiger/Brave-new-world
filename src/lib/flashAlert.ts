@@ -13,6 +13,11 @@
  *  - 번쩍임은 상태가 아니라 사건이다. 그래서 이 모듈은 "지금 무엇을 그릴까"만 들고 있고,
  *    몇 번 튈지·얼마나 오래 남을지는 아래 상수가 정한다(그리는 일은 FlashAlertOverlay).
  *
+ * 배너는 두 줄이다 — 사건과 시장 반응.
+ * 속보는 그 자체로 배너가 되지만, 그 속보가 예측 마켓과 같은 주체·사안을 다루면 마켓의 확률과
+ * 24시간 변동이 함께 선다(`market`). 이 서비스의 쓸모가 «지정학 사건 + 시장이 어떻게 반응했나»
+ * 한 쌍이라서다. 다만 짝은 검증된 값일 때만 붙는다 — 마켓이 없으면 시장 줄은 아예 그리지 않는다.
+ *
  * 모션 줄이기(prefers-reduced-motion)는 부르는 쪽이 아니라 그리는 쪽이 판단한다.
  * 여기서는 시간만 알려 준다 — 어차피 같은 시간 동안 정지한 테두리를 두르는 데 쓴다.
  */
@@ -139,10 +144,30 @@ export type FlashAlert = {
   source: string | null;
   /** 속보의 성격 — «왜 맨 위로 튀었나». 폴리마켓 테두리에는 쓰지 않는다 */
   category: FlashNewsCategory | null;
+  /**
+   * 시장 반응 — 속보와 짝을 이룬 예측 마켓. 붙으면 배너 둘째 줄에 선다.
+   * 없으면 null이고, 그때 배너는 속보 한 줄로 선다(값을 지어내지 않는다).
+   */
+  market: FlashMarketMove | null;
   /** 좌표 — 누르면 지구본이 그 자리로 간다. 없으면 null */
   lat: number | null;
   lng: number | null;
   at: number;
+};
+
+/**
+ * 배너에 실리는 예측 마켓 값 — 받은 그대로다.
+ * 확률·변동을 모르면 null로 두고 화면이 그 자리를 비운다(0%나 «변동 없음»으로 채우지 않는다).
+ */
+export type FlashMarketMove = {
+  /** 마켓 질문 — 배너에 그대로 따옴표로 묻는다 */
+  question: string;
+  /** 0~1. 목록의 Yes 가격 */
+  probability: number | null;
+  /** 24시간 변동(0~1 비율). 거래가 없어 값이 없으면 null */
+  change: number | null;
+  /** 마켓 페이지 주소 */
+  url: string | null;
 };
 
 export type FlashAlertInput = {
@@ -150,6 +175,8 @@ export type FlashAlertInput = {
   title: string;
   source?: string | null;
   category?: FlashNewsCategory | null;
+  /** 짝을 이룬 예측 마켓 — 없으면 시장 줄을 그리지 않는다 */
+  market?: FlashMarketMove | null;
   lat?: number | null;
   lng?: number | null;
   at?: number;
@@ -180,6 +207,24 @@ function coord(value: number | null | undefined): number | null {
   return value;
 }
 
+/**
+ * 시장 반응을 그릴 수 있는 값만 남긴다.
+ * 질문이 비었거나 확률이 0~1 밖이면 그 줄 전체를 버린다 — 「142%」나 빈 따옴표가 배너에 서면
+ * 읽는 사람은 숫자 대신 고장을 본다.
+ */
+function normalizeMarket(market: FlashMarketMove | null | undefined): FlashMarketMove | null {
+  if (!market) return null;
+  const question = market.question?.trim();
+  if (!question) return null;
+  const probability = coord(market.probability);
+  return {
+    question,
+    probability: probability != null && probability >= 0 && probability <= 1 ? probability : null,
+    change: coord(market.change),
+    url: market.url?.trim() || null,
+  };
+}
+
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
   return {
@@ -188,6 +233,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     title: input.title.trim(),
     source,
     category: input.category ?? null,
+    market: normalizeMarket(input.market),
     lat: coord(input.lat),
     lng: coord(input.lng),
     at: now,

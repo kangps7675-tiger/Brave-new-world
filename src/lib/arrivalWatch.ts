@@ -3,6 +3,8 @@
  *
  * 두 갈래만 센다.
  *  - 새 속보: 처음 목록을 받은 뒤 새로 생긴 사건 id. 제목과 좌표를 들고 온다(누르면 그 자리로).
+ *    서너 건이 한꺼번에 오면 그중 «예측 마켓이 반응한 건»이 위쪽 배너로 먼저 간다. 시황 기사
+ *    (지수·실적·경기지표)는 배너 후보에서 빠진다 — 한 줄 띠에는 그대로 남는다(pickBannerArrival).
  *  - 새 데이터: 항공기·선박·열점 수가 늘어난 만큼(`+14 항공기`). 지도가 움직이면 수가 출렁이므로
  *    숫자가 줄거나 그대로면 아무 일도 없다.
  *
@@ -13,7 +15,8 @@
  */
 
 import { playArrivalBreaking, playArrivalTick } from "@/lib/arrivalSound";
-import { pushFlashAlert, type FlashNewsCategory } from "@/lib/flashAlert";
+import { pushFlashAlert, type FlashMarketMove, type FlashNewsCategory } from "@/lib/flashAlert";
+import { isFinanceOnlyBannerItem } from "@/lib/news/financeOnlyNoise";
 
 export type ArrivalItem = {
   id: string;
@@ -25,7 +28,15 @@ export type ArrivalItem = {
   source?: string | null;
   /** 속보의 성격(타격·전선·폴리마켓 등) — 배너에 «왜 튀었나»로 붙는다. 모르면 null */
   category?: FlashNewsCategory | null;
+  /**
+   * 매칭 글 — 제목·본문·원문을 합친 것(`flashMatchText`).
+   * 위쪽 배너가 «이 속보가 걸린 예측 마켓»을 찾을 때 쓴다. 없으면 제목으로만 찾는다.
+   */
+  text?: string | null;
 };
+
+/** 속보 한 건에 붙는 예측 마켓 — 부르는 쪽이 마켓 목록을 들고 판단한다 */
+export type ArrivalMarketLookup = (item: ArrivalItem) => FlashMarketMove | null;
 
 export type ArrivalDbCounts = { adsb: number; ais: number; firms: number };
 
@@ -33,6 +44,11 @@ export type ArrivalSnapshot = {
   /** 최신순 속보 목록 — 앞에서부터 센다 */
   news: readonly ArrivalItem[];
   db: ArrivalDbCounts;
+  /**
+   * 이 속보와 짝을 이룬 예측 마켓 — 위쪽 배너의 둘째 줄이다.
+   * 마켓 목록을 아직 못 받았으면 없어도 된다(그때 배너는 속보 한 줄로 선다).
+   */
+  marketFor?: ArrivalMarketLookup;
 };
 
 export type ArrivalNotice =
@@ -53,6 +69,33 @@ export const DB_NOTICE_COOLDOWN_MS = 9_000;
 export const NEWS_NOTICE_MAX = 3;
 /** 제목을 이만큼에서 자른다 — 한 줄이라 넘치면 지도가 가려진다 */
 export const NEWS_TITLE_MAX = 34;
+
+/**
+ * 위쪽 배너에 세울 한 건 — «지정학 사건 + 시장 반응»이 겹치는 쪽을 먼저 고른다.
+ *
+ * 규칙은 세 줄이다.
+ *  1. 시황 기사(지수·실적·경기지표만 말하는 글)는 후보에서 뺀다. 화면 전체를 번쩍이며
+ *     맨 위로 올릴 글은 「지금 세계 어디가 긴장하는가」뿐이다(`lib/news/financeOnlyNoise`).
+ *  2. 남은 것 중 예측 마켓과 걸린 글이 있으면 그것이 먼저다. 같은 순간에 여러 건이 들어왔을 때
+ *     시장이 반응한 사건이 곧 이 서비스가 답하는 질문이다.
+ *  3. 걸린 글이 없으면 가장 새 것 하나.
+ *
+ * 후보가 전부 시황 기사면 null — 그때는 배너도 테두리도 세우지 않는다.
+ */
+export function pickBannerArrival(
+  arrivals: readonly ArrivalItem[],
+  marketFor?: ArrivalMarketLookup,
+): { item: ArrivalItem; market: FlashMarketMove | null } | null {
+  const candidates = arrivals.filter((item) => !isFinanceOnlyBannerItem(item));
+  if (candidates.length === 0) return null;
+  if (marketFor) {
+    for (const item of candidates) {
+      const market = marketFor(item);
+      if (market) return { item, market };
+    }
+  }
+  return { item: candidates[0], market: null };
+}
 
 /** 처음 받은 목록은 기준선이라 세지 않는다. 그 뒤 새로 생긴 것만 앞에서부터 */
 export function newArrivalItems(
@@ -155,17 +198,19 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
   if (arrivals.length > 0) {
     show({ kind: "news", at: now, items: arrivals });
     playArrivalBreaking(now);
-    // 화면 가장자리 번쩍 + 위쪽 배너 — 도착한 첫 건이 제목·발행처·좌표를 들고 간다
-    const first = arrivals[0];
-    if (first) {
+    // 화면 가장자리 번쩍 + 위쪽 배너 — 도착한 첫 건이 제목·발행처·좌표를 들고 간다.
+    // 여러 건이 같이 왔으면 그중 «예측 마켓이 반응한» 건이 먼저다(규칙은 pickBannerArrival).
+    const banner = pickBannerArrival(arrivals, snapshot.marketFor);
+    if (banner) {
       pushFlashAlert(
         {
           kind: "breaking",
-          title: first.title,
-          source: first.source ?? null,
-          category: first.category ?? null,
-          lat: first.lat,
-          lng: first.lng,
+          title: banner.item.title,
+          source: banner.item.source ?? null,
+          category: banner.item.category ?? null,
+          market: banner.market,
+          lat: banner.item.lat,
+          lng: banner.item.lng,
         },
         now,
       );
