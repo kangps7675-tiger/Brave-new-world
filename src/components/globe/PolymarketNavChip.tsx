@@ -8,6 +8,8 @@ import { usePolymarketMarketsFeed } from "@/components/globe/polymarket/usePolym
 import { usePolymarketSpikeAlerts } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolymarketSpikePrefs";
 import { usePolymarketSpikeTrigger } from "@/components/globe/polymarket/usePolymarketSpikeTrigger";
+import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
+import { useFuturesQuotes } from "@/components/globe/markets/useFuturesQuotes";
 import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -68,6 +70,9 @@ export function PolymarketNavChip({
     (market: PolymarketMarket) => bestBannerCause(market, causeNews, Date.now()),
     [causeNews],
   );
+  // Kalshi와 선물 시세는 팝오버를 열 때만 받는다 — 닫혀 있어도 굳이 부르지 않는다
+  const kalshi = useKalshiFeed({ active: open });
+  const futures = useFuturesQuotes(open);
   const { autoOpen: autoOpenOnSpike, soundOn, toggleAutoOpen, toggleSound, rule, changeRule } = usePolymarketSpikePrefs();
   const { alerts, dismiss, dismissAll, hold, release } = usePolymarketSpikeAlerts({
     markets: feed.markets,
@@ -212,6 +217,8 @@ export function PolymarketNavChip({
           onToggleSpikeSound={toggleSound}
           spikeRule={rule}
           onChangeSpikeRule={changeRule}
+          kalshi={kalshi}
+          futures={futures}
         />
       </div>
 

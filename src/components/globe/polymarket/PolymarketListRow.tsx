@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { PolymarketSparkline } from "@/components/globe/polymarket/PolymarketSparkline";
 import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
 import { PM_ALERT, PM_FAINT, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_RULE_ROW } from "@/components/globe/polymarket/paper";
+import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
 import { changeTone, formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { closeState } from "@/lib/polymarket/markets";
+import { formatSpreadPoints } from "@/lib/kalshi/match";
+import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
+import type { FuturesQuote } from "@/lib/markets/futuresLink";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
 /**
@@ -35,6 +39,8 @@ export function PolymarketListRow({
   spark,
   onOpen,
   onPrefetch,
+  kalshiMatch = null,
+  futures,
 }: {
   market: PolymarketMarket;
   en: boolean;
@@ -43,6 +49,10 @@ export function PolymarketListRow({
   spark: readonly number[];
   onOpen: () => void;
   onPrefetch: () => void;
+  /** 짝이 맞은 Kalshi 마켓이 있으면 두 시장 확률을 같이 적는다 */
+  kalshiMatch?: KalshiSpreadMatch | null;
+  /** 관계있는 선물 시세 (없으면 아무것도 안 그린다) */
+  futures?: ReadonlyMap<string, FuturesQuote> | null;
 }) {
   const priceText = formatProbabilityPercent(market.probability);
   const typed = useTypedValue(priceText, { msPerChar: 24, maxMs: 190 });
@@ -91,6 +101,31 @@ export function PolymarketListRow({
             {dDayLabel(market, en)}
           </span>
         </div>
+        {kalshiMatch || (futures && futures.size > 0) ? (
+          <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-micro" data-pm-kalshi-row>
+            {kalshiMatch ? (
+              <span style={{ color: PM_FAINT }}>
+                {en ? "Kalshi" : "칼시"} {" "}
+                <span className="tabular-nums">{formatProbabilityPercent(kalshiMatch.kalshiProbability)}</span>{" "}
+                <span
+                  className="tabular-nums"
+                  style={{ color: kalshiMatch.spreadPp > 0 ? PM_OK : kalshiMatch.spreadPp < 0 ? PM_ALERT : PM_FAINT }}
+                >
+                  {formatSpreadPoints(kalshiMatch.spreadPp)}
+                </span>
+              </span>
+            ) : null}
+            {futures ? (
+              <FuturesStrip
+                text={`${market.question} ${market.eventTitle} ${market.tags}`}
+                quotes={futures}
+                en={en}
+                max={1}
+                className="ml-auto"
+              />
+            ) : null}
+          </div>
+        ) : null}
       </button>
     </li>
   );
