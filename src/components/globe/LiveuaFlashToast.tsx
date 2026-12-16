@@ -1,5 +1,6 @@
 "use client";
 
+import { useTr } from "@/hooks/useTr";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { flashVerdictLabel } from "@/lib/news/flashVerdict";
@@ -18,6 +19,7 @@ type Props = {
  * 한 번에 하나만 뜨고, 눌러서 닫는다.
  */
 export function LiveuaFlashToast({ lang, event, onDismiss }: Props) {
+  const tr = useTr([event?.title], lang);
   if (!event) return null;
   return (
     <button
@@ -38,7 +40,7 @@ export function LiveuaFlashToast({ lang, event, onDismiss }: Props) {
       <p className="mt-0.5 text-micro text-amber-100/80" data-breaking-toast-verdict>
         {event.status ? flashVerdictLabel(event.status, lang === "en" ? "en" : "ko") : lang === "en" ? "Checking" : "확인 중"}
       </p>
-      <p className="mt-0.5 line-clamp-2 text-meta text-amber-50">{event.title}</p>
+      <p className="mt-0.5 line-clamp-2 text-meta text-amber-50">{tr(event.title)}</p>
       <p className="mt-0.5 text-micro text-amber-200/55">{lang === "en" ? "Tap to dismiss" : "눌러서 닫기"}</p>
     </button>
   );
