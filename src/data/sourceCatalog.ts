@@ -1500,23 +1500,6 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
       "GDELT(공개)·NewFeeds(MIT) 부분은 상업 이용 가능하나, news-stream 병합분은 news-geopolitics-rss 항목과 동일한 매체별 RSS 약관 제약을 그대로 상속한다 — 유료 노출 전 그쪽 확인과 동일 조건 적용.",
   },
   {
-    layerId: "hapi-conflict-casualties",
-    source: "ACLED via HDX HAPI · conflict-events (removed)",
-    url: "/api/hapi-conflict-casualties (410 Gone)",
-    cadence: "Removed from product",
-    attribution: "—",
-    notes:
-      "ACLED / HDX HAPI conflict-events 레이어는 제품에서 제거됨. API는 410으로 빈 응답만 반환.",
-    status: "blocked",
-    blockedReason:
-      "ACLED / HDX HAPI conflict-events 레이어는 제품에서 제거됨 (ACLED EULA 상업 이용 금지). API는 410.",
-    ingest: "cached-api",
-    dataLicense: "upstream",
-    commercialUse: "prohibited",
-    commercialNote:
-      "ACLED EULA — 상업 이용 금지. 제품 노출 중단.",
-  },
-  {
     layerId: "nuclear-warheads",
     source: "Our World in Data — Nuclear warhead stockpiles",
     url: "https://ourworldindata.org/grapher/nuclear-warhead-stockpiles-lines",

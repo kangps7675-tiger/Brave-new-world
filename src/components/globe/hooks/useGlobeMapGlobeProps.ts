@@ -587,7 +587,6 @@ export function buildGlobeMapProps(
                     <strong>${escapeHtml(labelLanguage === "en" ? "Ukraine front intensity" : "우크라 전장 강도")}</strong><br/>
                     <span style="opacity:.9">${escapeHtml(sevLabel)}</span><br/>
                     ${escapeHtml(title)}
-                    ${point.hapiTag ? `<br/>HAPI · ${escapeHtml(point.hapiTag)}` : ""}
                   </div>
                 `;
       }

@@ -125,8 +125,6 @@ function parseRgba(color: string): { r: number; g: number; b: number; a: number 
 
 export type IranNewsNeonAttack = NewfeedsAttackPoint & {
   markerId: string;
-  /** 가장 가까운 HAPI IRN admin1 태그 */
-  hapiTag?: string | null;
 };
 
 export function createIranNewsNeonBadge(
@@ -148,10 +146,7 @@ export function createIranNewsNeonBadge(
   root.dataset.severity = attack.severity || "low";
   const title = localizeNewfeedsTitle(attack.title, lang);
   const location = localizeNewfeedsLocation(attack.location, lang);
-  const tagLine = attack.hapiTag
-    ? `HAPI · ${attack.hapiTag}`
-    : "";
-  root.title = [title, location, tagLine].filter(Boolean).join("\n");
+  root.title = [title, location].filter(Boolean).join("\n");
   root.setAttribute("role", "img");
   root.setAttribute(
     "aria-label",
@@ -193,21 +188,4 @@ export function createIranNewsNeonBadge(
   });
 
   return root;
-}
-
-/** NewFeeds 좌표 → 가장 가까운 이란 HAPI 전선 라벨 */
-export function nearestIranHapiTag(
-  lat: number,
-  lng: number,
-  fronts: Array<{ locationCode: string; admin1Name: string; lat: number; lng: number }>,
-  maxDeg = 3.5,
-): string | null {
-  let best: { name: string; d: number } | null = null;
-  for (const front of fronts) {
-    if (front.locationCode !== "IRN") continue;
-    const d = Math.hypot(lat - front.lat, lng - front.lng);
-    if (d > maxDeg) continue;
-    if (!best || d < best.d) best = { name: front.admin1Name, d };
-  }
-  return best?.name ?? null;
 }

@@ -104,7 +104,6 @@ describe("layerPrefGate — 사각지대 감시", () => {
     "world-stats",
     "mediazona-casualties",
     "living-conflict-taiwan",
-    "hapi-conflict-casualties",
     "reference-monitor",
     "crink-hub-monitor",
     "basemap-esri-world-imagery",

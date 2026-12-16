@@ -413,10 +413,6 @@ import type { ConflictTheater } from "@/lib/conflictEvents/types";
 import { CONFLICT_THEATER_PREF_KEY } from "@/lib/conflictEvents/theaterMeta";
 
 import {
-  HAPI_CASUALTY_SEED,
-  type HapiConflictCasualtiesPayload,
-} from "@/lib/hapiConflictCasualties";
-import {
   MEDIAZONA_CASUALTY_SEED,
   type MediazonaCasualtySnapshot,
 } from "@/lib/mediazonaCasualties";
@@ -1113,10 +1109,6 @@ export function GlobeDashboard({
       FeatureCollection["features"]
     >>
   >({});
-  const [hapiCasualties] = useState<HapiConflictCasualtiesPayload>(() => ({
-    ...HAPI_CASUALTY_SEED,
-    fronts: [],
-  }));
   const [mediazonaCasualties] = useState<MediazonaCasualtySnapshot>(MEDIAZONA_CASUALTY_SEED);
   const ukraineSettlementsLoadedRef = useRef(false);
   const ukraineSettlementsSourceRef = useRef<UkraineSettlement[]>([]);
@@ -4452,7 +4444,6 @@ export function GlobeDashboard({
     showDiplomaticTension,
     showTzevaAdom,
     showNewfeedsIranAttacks,
-    hapiCasualties,
     mediazonaCasualties,
     showUcdpEvents,
     staticGlobePoints,

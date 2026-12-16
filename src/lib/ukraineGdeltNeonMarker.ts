@@ -12,8 +12,6 @@ import { isInCombatTheater } from "@/lib/theaterCombat";
 export type UkraineGdeltNeonMarker = ScoredEvent & {
   markerId: string;
   displayKind: "ukraine-gdelt-neon";
-  /** 가장 가까운 HAPI UKR admin1 태그 */
-  hapiTag?: string | null;
 };
 
 export function isUkraineTheaterGdeltWar(event: ScoredEvent): boolean {
@@ -40,7 +38,6 @@ export function createUkraineGdeltNeonBadge(
 ): HTMLElement {
   const category = gdeltLocationTagLabel(event.eventTier, lang);
   const title = event.title || event.category || (lang === "en" ? "GDELT news" : "GDELT 뉴스");
-  const tagLine = event.hapiTag ? `HAPI · ${event.hapiTag}` : "";
   const aria =
     lang === "en"
       ? `Ukraine incident · ${title}`
@@ -51,7 +48,7 @@ export function createUkraineGdeltNeonBadge(
       markerId: event.markerId,
       accent: "cyan",
       intensity: intensityFromEvent(event),
-      title: [`${GDELT_NEWS_ALERT_LABEL} · ${category}`, title, tagLine]
+      title: [`${GDELT_NEWS_ALERT_LABEL} · ${category}`, title]
         .filter(Boolean)
         .join("\n"),
       ariaLabel: aria,
@@ -61,21 +58,4 @@ export function createUkraineGdeltNeonBadge(
       onClick: () => handlers?.onClick?.(event),
     },
   );
-}
-
-/** GDELT 좌표 → 가장 가까운 우크라 HAPI 전선 라벨 */
-export function nearestUkraineHapiTag(
-  lat: number,
-  lng: number,
-  fronts: Array<{ locationCode: string; admin1Name: string; lat: number; lng: number }>,
-  maxDeg = 2.8,
-): string | null {
-  let best: { name: string; d: number } | null = null;
-  for (const front of fronts) {
-    if (front.locationCode !== "UKR") continue;
-    const d = Math.hypot(lat - front.lat, lng - front.lng);
-    if (d > maxDeg) continue;
-    if (!best || d < best.d) best = { name: front.admin1Name, d };
-  }
-  return best?.name ?? null;
 }

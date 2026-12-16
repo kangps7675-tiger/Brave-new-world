@@ -42,14 +42,6 @@ async function stubNoisyApis(page: Page) {
       }),
     });
   });
-
-  await page.route("**/api/hapi-conflict-casualties**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ ok: true, data: [], stubbed: true }),
-    });
-  });
 }
 
 /** 데이터 출처 양피지(입장 게이트) — 8개 책갈피 열람·확인 후 통과 */

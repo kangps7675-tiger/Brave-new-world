@@ -79,7 +79,6 @@ import {
   provenanceMetaLine,
   type IncidentProvenance,
 } from "@/lib/eventProvenance";
-import { ACLED_HOME_URL, HAPI_ATTRIBUTION, HAPI_SOURCE_LINE } from "@/lib/hapiConflictCasualties";
 import { isMediazonaCasualtyId } from "@/lib/casualtySkullMarkers";
 import { gdeltNewsAlertLabel, formatGdeltNewsHeadline } from "@/lib/gdeltNewsAlert";
 import { gdeltLocationTagLabel } from "@/lib/gdeltLocationTags";
@@ -155,7 +154,7 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
       const id = "id" in p ? String(p.id) : "";
       if (isMediazonaCasualtyId(id)) return "mediazona-casualties";
       if (id.startsWith("ucdp")) return "ucdp-events";
-      return "hapi-conflict-casualties";
+      return null;
     }
     if (p.displayKind === "recon-sat-html") return "recon-satellites";
     if (p.displayKind === "telegram-neon") return "telegram-osint";
@@ -533,9 +532,6 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
           severityHint(sev, langKey),
           localizeNewfeedsCategory(hoveredPoint.category, labelLanguage),
           localizeNewfeedsLocation(hoveredPoint.location, labelLanguage),
-          hoveredPoint.hapiTag
-            ? `HAPI · ${hoveredPoint.hapiTag}`
-            : null,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -553,7 +549,6 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         title: hoveredPoint.title,
         detail: [
           lang === "en" ? "Ukraine front intensity" : "우크라 전장 강도",
-          hoveredPoint.hapiTag ? `HAPI · ${hoveredPoint.hapiTag}` : null,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -663,11 +658,11 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       }
       return {
         kind: "static",
-        title: lang === "en" ? `Active front · ${place}` : `열린 전선 · ${place}`,
-        detail: HAPI_ATTRIBUTION,
+        title: lang === "en" ? `Casualties · ${place}` : `사상자 · ${place}`,
+        detail: hoveredPoint.sourceAttribution || hoveredPoint.sourceHint,
         body: hoveredPoint.sourceHint,
-        meta: HAPI_SOURCE_LINE,
-        hint: lang === "en" ? `Cite ACLED · ${ACLED_HOME_URL}` : `출처 ACLED · ${ACLED_HOME_URL}`,
+        meta: hoveredPoint.killedLabel,
+        hint: lang === "en" ? "Casualty estimate" : "사상자 추정",
       };
     }
     if (hoveredPoint.displayKind === "ukraine-gdelt-neon") {
@@ -675,12 +670,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         kind: "event",
         badge: gdeltNewsAlertLabel(lang),
         title: formatGdeltNewsHeadline(hoveredPoint),
-        detail: [
-          gdeltLocationTagLabel(hoveredPoint.eventTier, lang),
-          hoveredPoint.hapiTag ? `HAPI · ${hoveredPoint.hapiTag}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        detail: gdeltLocationTagLabel(hoveredPoint.eventTier, lang),
         meta: [hoveredPoint.country, hoveredPoint.eventDate].filter(Boolean).join(" · ") || undefined,
         hint: HOVER.hintView(lang),
       };
