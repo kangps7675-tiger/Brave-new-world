@@ -489,7 +489,7 @@ describe("확대 시 야경 교체", () => {
 
   it("시가지 면 불빛은 낮이면 0, 한밤이면 상한까지 오른다", async () => {
     const m = await import("./nightSideLayer");
-    const peak = (w: number) => (m.cityGlowOpacity(w) as unknown[])[7];
+    const peak = (w: number) => (m.cityGlowOpacity(w) as unknown[])[6];
     expect(peak(0)).toBe(0);
     expect(peak(1)).toBe(m.CITY_GLOW_MAX_OPACITY);
     expect(peak(2)).toBe(m.CITY_GLOW_MAX_OPACITY);
