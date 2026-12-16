@@ -187,6 +187,8 @@ import {
 } from "@/lib/basemapMode";
 import {
   CITY_FOOTPRINT_LAYER_ID,
+  CITY_FOOTPRINT_CLASSES,
+  CITY_FOOTPRINT_MIN_ZOOM,
   CITY_FOOTPRINT_SOURCE_ID,
   cityFootprintLayer,
 } from "@/lib/cityFootprintLayer";
@@ -199,10 +201,13 @@ import {
 } from "@/lib/cloudCoverLayer";
 import {
   applyNightSide,
+  CITY_GLOW_COLOR,
+  CITY_GLOW_LAYER_ID,
+  cityGlowOpacity,
   registerNightTileProtocols,
   type NightLayerMap,
 } from "@/lib/nightSideLayer";
-import { subsolarPoint } from "@/lib/solarTerminator";
+import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 
@@ -739,6 +744,35 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }, 900);
     return () => window.clearTimeout(settle);
   }, [mapLoaded, showNightSide, ultraLite]);
+
+  /**
+   * 시가지 면 불빛 세기 — 줌 7 넘게 확대하면 화면이 몇 도 안이라 지도 중심의 태양 고도를
+   * 화면 전체에 쓴다. 이동이 끝날 때와 1분마다 다시 맞춘다.
+   */
+  useEffect(() => {
+    if (!mapLoaded || !showNightSide) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const update = () => {
+      try {
+        if (!map.getLayer(CITY_GLOW_LAYER_ID)) return;
+        const c = map.getCenter();
+        const sin = solarSinElevation(c.lat, c.lng, subsolarPoint(Date.now()));
+        map.setPaintProperty(CITY_GLOW_LAYER_ID, "fill-opacity", cityGlowOpacity(nightShadeWeight(sin)) as never);
+      } catch {
+        /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
+      }
+    };
+    update();
+    const first = window.setTimeout(update, 1500);
+    map.on("moveend", update);
+    const id = window.setInterval(update, 60 * 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+      map.off("moveend", update);
+    };
+  }, [mapLoaded, showNightSide, extrasFit]);
 
   /**
    * 태양은 1분에 0.25° 움직인다. 1분마다 확인하고, 주소에 박은 0.5° 단위가 바뀔 때만
@@ -3493,6 +3527,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="fill"
               {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
             />
+            {/* 확대하면 위성 야경이 깨지므로, 같은 시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
+            {extrasFit && showNightSide ? (
+              <Layer
+                id={CITY_GLOW_LAYER_ID}
+                type="fill"
+                source-layer="landuse"
+                minzoom={CITY_FOOTPRINT_MIN_ZOOM}
+                filter={["in", ["get", "class"], ["literal", [...CITY_FOOTPRINT_CLASSES]]] as never}
+                paint={{
+                  "fill-color": CITY_GLOW_COLOR,
+                  "fill-opacity": cityGlowOpacity(0) as never,
+                  "fill-antialias": true,
+                }}
+              />
+            ) : null}
           </Source>
         ) : null}
 

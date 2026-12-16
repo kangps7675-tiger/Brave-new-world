@@ -81,9 +81,28 @@ export const NIGHT_LIGHTS_RASTER_OPACITY = [
   0.9,
   6,
   0.74,
-  9,
+  7,
   0.62,
+  /*
+   * 원본이 줌 8 해상도(한 칸 약 500m)라 그 위로 키우면 깨진 이미지가 땅을 덮는다.
+   * 줌 7부터 서서히 걷고 8.5에서 완전히 지운다. 그 뒤는 시가지 면 불빛(`cityGlow*`)이 맡는다.
+   */
+  8.5,
+  0,
 ] as const;
+
+export const CITY_GLOW_LAYER_ID = "night-city-glow";
+/** 시가지 면 불빛의 따뜻한 색 — 야경 위성 사진의 나트륨등 색에 맞춘다 */
+export const CITY_GLOW_COLOR = "#ffc66e";
+/** 한밤의 시가지 면 불투명도 상한. 낮에는 밤의 정도를 곱해 0이 된다 */
+export const CITY_GLOW_MAX_OPACITY = 0.42;
+
+/** 밤의 정도(0~1)를 받아 시가지 면 불빛의 fill-opacity를 낸다. 줌 6.5부터 나타나고 9에서 다 찬다 */
+export function cityGlowOpacity(nightWeight: number): unknown {
+  const w = Math.max(0, Math.min(1, nightWeight));
+  const peak = Number((CITY_GLOW_MAX_OPACITY * w).toFixed(3));
+  return ["interpolate", ["linear"], ["zoom"], 6.5, 0, 9, peak, 14, Number((peak * 0.7).toFixed(3))];
+}
 
 /** 깊은 밤 색 — 검정이 아니라 남색이라야 바다·육지가 남색 톤으로 남는다 */
 export const NIGHT_NAVY_RGB: readonly [number, number, number] = [3, 6, 15];

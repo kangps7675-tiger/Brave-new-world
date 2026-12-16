@@ -479,3 +479,19 @@ describe("낮 쪽 햇빛", () => {
     expect(out[11]).toBeGreaterThan(200);
   });
 });
+
+describe("확대 시 야경 교체", () => {
+  it("위성 야경은 줌 8.5에서 완전히 사라진다", async () => {
+    const m = await import("./nightSideLayer");
+    const expr = m.NIGHT_LIGHTS_RASTER_OPACITY as readonly unknown[];
+    expect(expr.slice(-2)).toEqual([8.5, 0]);
+  });
+
+  it("시가지 면 불빛은 낮이면 0, 한밤이면 상한까지 오른다", async () => {
+    const m = await import("./nightSideLayer");
+    const peak = (w: number) => (m.cityGlowOpacity(w) as unknown[])[7];
+    expect(peak(0)).toBe(0);
+    expect(peak(1)).toBe(m.CITY_GLOW_MAX_OPACITY);
+    expect(peak(2)).toBe(m.CITY_GLOW_MAX_OPACITY);
+  });
+});
