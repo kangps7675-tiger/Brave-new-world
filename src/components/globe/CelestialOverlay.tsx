@@ -133,8 +133,13 @@ export default function CelestialOverlay() {
     <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden>
       <div
         ref={sunRef}
-        className="absolute left-0 top-0 rounded-full bg-cv-warn"
-        style={{ opacity: 0, boxShadow: "0 0 18px 7px rgb(var(--cv-warn) / 0.45)" }}
+        className="absolute left-0 top-0 rounded-full"
+        style={{
+          opacity: 0,
+          background: "#fffbe8",
+          boxShadow:
+            "0 0 10px 4px rgb(255 251 232 / 0.95), 0 0 36px 16px rgb(var(--cv-warn) / 0.6), 0 0 120px 56px rgb(var(--cv-warn) / 0.28)",
+        }}
       />
       <div ref={moonRef} className="absolute left-0 top-0" style={{ opacity: 0 }}>
         <svg ref={moonSvgRef} viewBox="-1 -1 2 2" className="h-full w-full">
