@@ -85,22 +85,19 @@ export function PolymarketNavChip({
     causeFor,
   });
 
-  // 바깥을 누르거나 Escape면 접는다
+  // Escape면 접는다. 바깥을 누르는 것은 뒤의 막(scrim)이 받는다
   useEffect(() => {
     if (!open) return undefined;
-    const onDown = (event: MouseEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
-    window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+
+  // 큰 창은 body로 포털을 열어야 한다. 칩이 왼쪽 독(transform 상자) 안에 있어 fixed가 화면 기준으로 안 잡힌다
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const headline = feed.headline;
   const toggle = useCallback(() => setOpen((v) => !v), []);
@@ -188,20 +185,36 @@ export function PolymarketNavChip({
       ) : null}
 
       {/*
-        팝오버는 닫혀 있어도 마운트해 둔다 — 첫 진입 자동 열기와 목록 로딩이 여기서 걸린다.
-        display:none 이면 화면·스크린리더에 남지 않고, 포털로 뜨는 보고서 창만 따로 뜬다.
+        큰 창. 닫혀 있어도 마운트해 둔다 — 첫 진입 자동 열기와 목록 로딩이 여기서 걸린다.
+        hidden 이면 화면·스크린리더에 남지 않고, 포털로 뜨는 보고서 창만 따로 뜬다.
+        작은 팝오버(26rem)에는 매크로 신호·일정·목록이 눌려 들어가 읽을 수 없어 가운데 큰 창으로 바꿨다.
       */}
-      <div
-        className={`absolute ${
-          variant === "rail" ? "left-full top-0 ml-1" : "right-0 top-full mt-1"
-        } w-[min(26rem,92vw)] border shadow-2xl ${open ? "" : "hidden"} ${zc("navMenu")}`}
-        style={{ borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
-        aria-hidden={open ? undefined : true}
-        data-pm-popover-open={open ? "" : undefined}
-      >
-        <PolymarketPanel
+      {mounted
+        ? createPortal(
+            <div className={open ? "" : "hidden"} aria-hidden={open ? undefined : true} data-pm-popover-open={open ? "" : undefined}>
+              <div
+                className={`fixed inset-0 bg-black/55 ${zc("panelScrim")}`}
+                onMouseDown={() => setOpen(false)}
+                aria-hidden
+              />
+              <div
+                role="dialog"
+                aria-label={en ? "Prediction markets" : "예측 시장"}
+                className={`fixed left-1/2 top-1/2 flex max-h-[88vh] w-[min(64rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-2xl ${zc("panel")}`}
+                style={{ borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label={en ? "Close" : "닫기"}
+                  className="absolute right-2 top-1.5 z-10 border px-2 py-0.5 font-mono text-meta"
+                  style={{ borderColor: PM_RULE, color: PM_INK, background: PM_PAPER }}
+                >
+                  ✕
+                </button>
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <PolymarketPanel
           lang={lang}
-          compact
           feed={feed}
           onGoToLocation={onGoToLocation}
           focusMarketId={focusMarketId ?? alertMarketId}
@@ -220,7 +233,12 @@ export function PolymarketNavChip({
           kalshi={kalshi}
           futures={futures}
         />
-      </div>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {/*
         급변 카드 — 가운데 위에 띄운다. 왼쪽 독·오른쪽 도크·아래 인텔 피드와 겹치지 않는 자리다.

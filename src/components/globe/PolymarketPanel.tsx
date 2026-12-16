@@ -514,7 +514,7 @@ export function PolymarketPanel({
                   : "이 갈래에서 지금 움직이는 Kalshi 마켓이 없습니다."}
           </p>
         ) : (
-          <ul className="max-h-[22rem] overflow-y-auto">
+          <ul className={`${compact ? "max-h-[22rem]" : "max-h-[42vh]"} overflow-y-auto`}>
             {filteredKalshi.map((market) => (
               <KalshiListRow
                 key={market.ticker}
@@ -540,7 +540,7 @@ export function PolymarketPanel({
                 : "지금 두 시장이 같은 질문을 묻는 마켓이 없습니다."}
           </p>
         ) : (
-          <ul className="max-h-[22rem] overflow-y-auto" data-pm-spread-list>
+          <ul className={`${compact ? "max-h-[22rem]" : "max-h-[42vh]"} overflow-y-auto`} data-pm-spread-list>
             {spreadMatches.map((match) => (
               <SpreadListRow
                 key={match.kalshiTicker}
@@ -571,7 +571,7 @@ export function PolymarketPanel({
               : "이 갈래에서 지금 움직이는 마켓이 없습니다."}
         </p>
       ) : (
-        <ul className="max-h-[22rem] overflow-y-auto">
+        <ul className={`${compact ? "max-h-[22rem]" : "max-h-[42vh]"} overflow-y-auto`}>
           {filtered.map((market) => (
             <PolymarketListRow
               key={market.id}
