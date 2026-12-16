@@ -136,6 +136,7 @@ import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
+import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { bannerMarketFor } from "@/lib/flashBanner";
@@ -1061,7 +1062,8 @@ export function GlobeDashboard({
   );
   const { data: eastAsiaAdizFc } = useLazyJsonObject<FeatureCollection>(
     "east-asia-adiz.geojson",
-    isConflictViewer && globeReady,
+    // 실험실 항목이라 화면에서 늘 꺼져 있고 데이터 파일도 저장소에 없다 — 받으면 404만 난다
+    !isLabPanelItem("east-asia-adiz") && isConflictViewer && globeReady,
     parseEastAsiaAdiz,
     { deferUntilIdle: true },
   );
