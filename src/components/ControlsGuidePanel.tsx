@@ -96,7 +96,7 @@ export function ControlsGuidePanel({ open, lang, onClose }: Props) {
                       {row.keys.map((k, i) => (
                         <span key={`${k}-${i}`} className="inline-flex items-center gap-1">
                           {i > 0 ? (
-                            <span className="text-[10px] text-sky-200/45">+</span>
+                            <span className="text-micro text-sky-200/45">+</span>
                           ) : null}
                           <KeyCap label={en && k === "입력창" ? "Text field" : k} />
                         </span>
@@ -110,7 +110,7 @@ export function ControlsGuidePanel({ open, lang, onClose }: Props) {
               </ul>
             </section>
           ))}
-          <p className="text-[10px] leading-snug text-sky-200/50">
+          <p className="text-micro leading-snug text-sky-200/60">
             {copy.reopenHint}
           </p>
         </div>
