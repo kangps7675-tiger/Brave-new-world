@@ -17,7 +17,7 @@ export const SUBMARINE_VIEWBOX = { width: 64, height: 64 } as const;
 
 export const SUBMARINE_REFERENCE = {
   description: "SSN/SSBN cigar hull — sail, fairwater planes, VLS, cruciform stern",
-  sourceNote: "conflict-view original paths (2026)",
+  sourceNote: "VerdictGlobe original paths (2026)",
 };
 
 /** AIS 마커 — 28~38px 구간에서 쓰는 기본 크기 */

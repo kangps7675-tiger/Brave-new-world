@@ -306,7 +306,7 @@ export function LandingContent({
               <span className="absolute inset-0 border border-cv-neon/10" aria-hidden="true" />
             </span>
             <span className={`hidden sm:inline ${mono} text-meta font-semibold tracking-[0.2em] text-cv-text`}>
-              CONFLICT<span className="text-cv-neon">·</span>VIEW
+              VERDICT<span className="text-cv-neon">·</span>GLOBE
             </span>
             <span className="sr-only">{BRAND_NAME[lang]}</span>
           </a>
@@ -870,7 +870,7 @@ export function LandingContent({
                   <span className="h-1 w-1 rounded-full bg-cv-neon" />
                 </span>
                 <span className={`${mono} text-meta font-semibold tracking-[0.2em] text-cv-text`}>
-                  CONFLICT<span className="text-cv-neon">·</span>VIEW
+                  VERDICT<span className="text-cv-neon">·</span>GLOBE
                 </span>
               </div>
               <p className="mt-3 max-w-sm text-meta leading-relaxed text-cv-text/55">{copy.footer.tagline}</p>

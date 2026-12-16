@@ -810,8 +810,8 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
             allowSectionsOnly: sections.length > 0,
             subject: straitOnly
               ? digestLang === "ko"
-                ? `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
-                : `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
+                ? `[VerdictGlobe] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
+                : `[VerdictGlobe] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
               : undefined,
           },
           digestLang,
@@ -1003,8 +1003,8 @@ export async function sendWelcomeBriefing(
         allowSectionsOnly: sections.length > 0,
         subject: straitOnly
           ? digestLang === "ko"
-            ? `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
-            : `[CONFLICT-VIEW] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
+            ? `[VerdictGlobe] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
+            : `[VerdictGlobe] ${straitSubjectTail(straitWatch, "en")} · ${formatUtcFull(now, "en").slice(0, 10)}`
           : undefined,
       },
       digestLang,

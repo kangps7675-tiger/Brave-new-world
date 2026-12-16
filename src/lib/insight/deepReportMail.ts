@@ -329,15 +329,15 @@ function renderWith(
 
   const subject = pick.news === 0 && pick.docs === 0
     ? ko
-      ? `[CONFLICT-VIEW] 심층 보고서 — ${label} · ${day} · 신규 없음`
-      : `[CONFLICT-VIEW] In-depth — ${label} · ${dateEn} · nothing new`
+      ? `[VerdictGlobe] 심층 보고서 — ${label} · ${day} · 신규 없음`
+      : `[VerdictGlobe] In-depth — ${label} · ${dateEn} · nothing new`
     : ko
-      ? `[CONFLICT-VIEW] 심층 보고서 — ${label} · ${day} · 소식 ${pick.news}건`
-      : `[CONFLICT-VIEW] In-depth — ${label} · ${dateEn} · ${pick.news} item(s)`;
+      ? `[VerdictGlobe] 심층 보고서 — ${label} · ${day} · 소식 ${pick.news}건`
+      : `[VerdictGlobe] In-depth — ${label} · ${dateEn} · ${pick.news} item(s)`;
 
   const foot = ko
-    ? "CONFLICT-VIEW · 심층 보고서는 고른 분야의 요일에 한 통씩 갑니다. 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다."
-    : "CONFLICT-VIEW · One in-depth report per weekday of the topics you picked. For reference only; not a basis for investment or navigation decisions.";
+    ? "VerdictGlobe · 심층 보고서는 고른 분야의 요일에 한 통씩 갑니다. 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다."
+    : "VerdictGlobe · One in-depth report per weekday of the topics you picked. For reference only; not a basis for investment or navigation decisions.";
 
   const hasAny = newsPick.items.length > 0 || docs.length > 0;
   const emptyLine = ko ? "현재 확인된 신규 항목 없음" : "Nothing new confirmed for this report";
@@ -384,7 +384,7 @@ function renderWith(
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheader)}</div>` +
-    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${esc(ko ? `심층 보고서 · ${label}` : `In-depth · ${label}`)}</span></div>` +
+    `<div ${a("band")}>VerdictGlobe<span ${a("bandDate")}>${esc(ko ? `심층 보고서 · ${label}` : `In-depth · ${label}`)}</span></div>` +
     `<div ${a("body")}>` +
     `<h1 ${a("mailTitle")}>${esc(label)}</h1>` +
     (!hasAny ? `<p ${a("quiet")}>${esc(emptyLine)}</p>` : "") +

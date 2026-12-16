@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-이 프로젝트(conflict-view, 임시 서비스명)에서 에이전트가 작업할 때 지켜야 할 규칙.
+이 프로젝트(VerdictGlobe, 2026-12-16까지 임시 이름은 conflict-view)에서 에이전트가 작업할 때 지켜야 할 규칙.
 
 ## 이 문서 갱신 (상시, 2026-12-15)
 
@@ -115,11 +115,13 @@
 
 독 칸의 아이콘은 이모지가 아니라 `src/components/globe/dockIcons.tsx`의 선 아이콘이다(2026-12-16). 새 칸을 달 때도 이모지를 쓰지 않는다. 다른 단추의 이모지는 `src/components/ui/LineIcon.tsx`에서 이름으로 골라 바꾼다(2026-12-16에 `src/components`의 그림 이모지를 모두 바꿨고, `LineIcon.test.ts`가 이 폴더에 다시 들어오는 것을 잡는다. ⚙·✓·▲ 같은 글자 기호는 허용한다). 선택된 칸은 왼쪽 막대와 `cv-layer2` 면으로 보이고, 예측시장 칸은 맨 아래에 둔다. 예측시장 칸(`PolymarketNavChip`의 `rail`)도 같은 `cv-*` 면 색을 쓴다. 팝오버와 상단 칩(`chip`)은 아직 베이지다.
 
-## 서비스명 = conflict-view (임시, 2026-11-11)
+## 서비스명 = VerdictGlobe (2026-12-16)
 
-서비스명은 당분간 **conflict-view**다. 확정 이름이 아니므로 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch)은 화면에 남기지 않는다.
-- 인프라 식별자는 바꾸지 않는다: localStorage·IndexedDB 키 `straitdesk-*`, 설정 파일 `src/config/straitdesk.config.ts`, 도메인 `straitdesk.app`, 외부 호출 User-Agent `StraitDesk/…`, npm 패키지명 `strait-desk`. 바꾸면 방문자 설정이 초기화된다.
-- 이미지로 구워진 이름은 코드로 못 바꾼다. `public/brand/og-1200x630.png`는 2026-12-12에 CONFLICT-VIEW로 다시 그렸다. 이름이 정해지면 다시 만든다.
+서비스명은 **VerdictGlobe**다. 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch·CONFLICT-VIEW)은 화면에 남기지 않는다.
+- 브랜드 표기(`CONFLICT-VIEW`)는 2026-12-16 PR에서 `VerdictGlobe`로 바꿨다. 코드·테스트·메일 제목·앱 표시 이름·OG 카드가 여기 해당한다.
+- **주소는 아직 옛 것을 쓴다.** 도메인 `verdictglobe.com`은 2026-12-21에 사서 연결한다. 그전에는 `NEXT_PUBLIC_SITE_URL` 기본값이 `https://conflict-view.vercel.app`이고, canonical·OG·공유·메일 링크·네이티브 앱이 여는 주소·User-Agent에 적힌 URL은 전부 이 값이다. 도메인을 붙이는 날 환경 변수만 바꾼다.
+- 인프라 식별자는 바꾸지 않는다: localStorage·IndexedDB 키 `straitdesk-*`, 설정 파일 `src/config/straitdesk.config.ts`, 도메인 `straitdesk.app`, 외부 호출 User-Agent `StraitDesk/…`·`ConflictViewBot/…`·`conflict-view/0.2`, npm 패키지명 `strait-desk`, Cloudflare 워커 `conflict-view-ingest`, D1 `conflict-view-db`, R2 `conflict-view-data`, 앱 id `com.philsolution.conflictview`. 바꾸면 방문자 설정·배포·스토어 등록이 끊긴다.
+- 이미지로 구워진 이름은 코드로 못 바꾼다. `public/brand/og-1200x630.png`는 2026-12-16에 VerdictGlobe로 다시 그렸다. 같은 방식(Playwright로 1200×630 캡처)으로 다시 만들 수 있다.
 
 ## 2026-11-06 세슘(위성) 제거
 

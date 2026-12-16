@@ -145,6 +145,6 @@ export function buildCitationBundle(
 
   lines.push("");
   lines.push(md ? `> ${NOTE[lang]}` : NOTE[lang]);
-  lines.push(md ? "> CONFLICT-VIEW" : "CONFLICT-VIEW");
+  lines.push(md ? "> VerdictGlobe" : "VerdictGlobe");
   return lines.join("\n");
 }

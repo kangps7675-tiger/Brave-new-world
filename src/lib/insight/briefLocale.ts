@@ -334,7 +334,7 @@ export function applyLocaleStrings(plan: LocalePlan, translated: unknown): Local
 export function localePromptSystem(lang: EmailLang): string {
   const language = LANG_ENGLISH_NAME[lang];
   return [
-    `You translate a daily geopolitical news briefing into ${language} for subscribers of conflict-view, a service that cross-checks breaking news against primary sources.`,
+    `You translate a daily geopolitical news briefing into ${language} for subscribers of VerdictGlobe, a service that cross-checks breaking news against primary sources.`,
     "Write like a wire-service desk editor: plain, dry, factual news-briefing prose in the target language. No marketing adjectives, no exclamation marks, no calls to action you were not given, no editorialising, no added explanation, no apologies or notes about being a translation.",
     "Keep every number, date, URL and organisation name exactly as given. Keep outlet and agency names (Reuters, AP, UKMTO, NATO, Federal Register) untranslated unless the target language has a long-standing conventional form; use the form a local newspaper would print for country and place names.",
     "Short interface labels (24h, Next, On file, Report, Archive) should be the natural short equivalent in the target language, not a sentence.",
@@ -617,7 +617,7 @@ function renderLocaleBriefMailOnce(
   const base = input.publicBase.replace(/\/+$/, "");
   const web = input.webUrl ?? `${base}/`;
   const date = localeDateLabel(now, plan.lang);
-  const subject = `[CONFLICT-VIEW] ${labels.band} · ${date}`;
+  const subject = `[VerdictGlobe] ${labels.band} · ${date}`;
   const preheader = labels.lead.length > 140 ? `${labels.lead.slice(0, 137)}…` : labels.lead;
 
   const text: string[] = [`${labels.band.toUpperCase()} — ${date}`, "", labels.lead, ""];
@@ -707,7 +707,7 @@ function renderLocaleBriefMailOnce(
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}${dir}>` +
     `<div ${a("pre")}>${esc(preheader)}</div>` +
-    `<div ${a("band")}>CONFLICT-VIEW<span ${a("bandDate")}>${esc(labels.band)} · ${esc(date)}</span></div>` +
+    `<div ${a("band")}>VerdictGlobe<span ${a("bandDate")}>${esc(labels.band)} · ${esc(date)}</span></div>` +
     `<div ${a("body")}>${html.join("")}` +
     `<hr ${a("hr")}><p ${a("foot")}><a href="${esc(web)}">${esc(labels.openGlobe)}</a> · <a href="${esc(input.unsubscribeUrl)}">${esc(labels.unsubscribe)}</a></p>` +
     `</div></div></div>`;

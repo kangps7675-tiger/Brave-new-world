@@ -12,7 +12,7 @@
 
 ## 프로젝트
 
-conflict-view는 지정학 속보를 지구본에 찍고 소식마다 출처와 확인 상태를 붙이는 Next.js 앱이다.
+VerdictGlobe는 지정학 속보를 지구본에 찍고 소식마다 출처와 확인 상태를 붙이는 Next.js 앱이다.
 `main`은 유저 화면, `dev`는 개발자 화면이다. 사용자에게 보이는 서비스명은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다.
 
 ## AI 문체 방지 (상시)

@@ -13,12 +13,12 @@ const COPY = {
   ko: {
     kicker: "영토분쟁 아카이브 · 진영 내부",
     parties: "당사국",
-    brand: "CONFLICT-VIEW",
+    brand: "VerdictGlobe",
   },
   en: {
     kicker: "Territorial archive · intra-bloc",
     parties: "Parties",
-    brand: "CONFLICT-VIEW",
+    brand: "VerdictGlobe",
   },
 } as const;
 

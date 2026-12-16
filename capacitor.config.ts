@@ -18,7 +18,7 @@ const APP_URL = (process.env.CAP_SERVER_URL || "https://conflict-view.vercel.app
 
 const config: CapacitorConfig = {
   appId: "com.philsolution.conflictview",
-  appName: "CONFLICT-VIEW",
+  appName: "VerdictGlobe",
   // 운영 웹을 띄우므로 번들에는 오프라인 화면만 들어간다.
   webDir: "native/www",
   backgroundColor: "#02040a",
