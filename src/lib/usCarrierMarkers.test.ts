@@ -32,7 +32,7 @@ describe("carrierLabelOffsets — 겹친 항모 펼치기", () => {
 
     expect(offsets.get("68")).toBe(0);
     expect(offsets.get("71")).toBe(64);
-    expect(offsets.get("77")).toBe(104);
+    expect(offsets.get("77")).toBe(108);
   });
 
   it("떨어진 항모는 제자리(0)에 그대로 둔다", () => {
@@ -57,5 +57,17 @@ describe("carrierLabelOffsets — 겹친 항모 펼치기", () => {
     expect(offsets.get("b")).toBe(64);
     expect(offsets.get("c")).toBe(0);
     expect(offsets.get("d")).toBe(64);
+  });
+
+  it("좌표가 달라도 1.5도 안에 붙은 항모는 같은 무리로 쌓는다", () => {
+    const offsets = carrierLabelOffsets([
+      carrier("a", 25.0, 55.0),
+      carrier("b", 25.9, 55.8),
+      carrier("c", 30.0, 60.0),
+    ]);
+
+    expect(offsets.get("a")).toBe(0);
+    expect(offsets.get("b")).toBe(64);
+    expect(offsets.get("c")).toBe(0);
   });
 });
