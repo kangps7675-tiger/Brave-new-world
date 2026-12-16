@@ -8,7 +8,7 @@ import { usePolymarketMarketsFeed } from "@/components/globe/polymarket/usePolym
 import { usePolymarketSpikeAlerts } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolymarketSpikePrefs";
 import { usePolymarketSpikeTrigger } from "@/components/globe/polymarket/usePolymarketSpikeTrigger";
-import { PM_ALERT, PM_FAINT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
@@ -99,30 +99,16 @@ export function PolymarketNavChip({
         aria-label={en ? "Open prediction markets" : "예측 시장 열기"}
         className={
           variant === "rail"
-            ? "flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition hover:brightness-[1.04]"
+            ? `group relative flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition ${
+                open
+                  ? "border-cv-line bg-cv-layer2 text-cv-text"
+                  : "border-transparent text-cv-text2 hover:border-cv-line/60 hover:bg-cv-layer2/60 hover:text-cv-text"
+              }`
             : "flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-meta transition"
         }
         style={
           variant === "rail"
-            ? open
-              ? {
-                  borderColor: PM_INK,
-                  background: PM_PAPER,
-                  color: PM_INK,
-                  boxShadow: "0 8px 22px rgba(4,12,28,0.55)",
-                }
-              : {
-                  /**
-                   * 독에서 이 칸만 종이색으로 채운다 — 첫 화면에서 제일 먼저 눌러야 하는
-                   * 동작이라 어두운 유리 타일들 사이에서 종이 한 장처럼 도드라진다.
-                   * 네온 대신 제품이 이미 쓰는 종이(PM_PAPER)와 짙은 잉크(PM_INK).
-                   */
-                  borderColor: "rgba(245,239,228,0.72)",
-                  background: "rgba(245,239,228,0.94)",
-                  color: PM_INK,
-                  boxShadow:
-                    "0 0 0 1px rgba(245,239,228,0.28), 0 6px 18px rgba(4,12,28,0.5)",
-                }
+            ? undefined
             : open
               ? { borderColor: PM_INK, background: PM_PAPER, color: PM_INK }
               : {
@@ -139,11 +125,7 @@ export function PolymarketNavChip({
             <span
               aria-hidden
               data-pm-live-dot
-              className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${headline ? "motion-safe:animate-pulse" : ""}`}
-              style={{
-                background: headline ? PM_OK : PM_FAINT,
-                boxShadow: headline ? "0 0 0 2px rgba(31,107,98,0.18)" : undefined,
-              }}
+              className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${headline ? "bg-cv-ok motion-safe:animate-pulse" : "bg-cv-text3"}`}
             />
             <span aria-hidden className="flex h-[22px] w-[22px] items-center justify-center">
               {MarketIcon}
