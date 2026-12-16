@@ -106,12 +106,12 @@ export const CITY_GLOW_MAX_OPACITY = 0.2;
 /**
  * 확대 야경 — 위성 사진은 줌 8에서 끝나므로 그 위는 바탕지도 벡터로 그린다.
  * 실제 야경은 가로등이 켜진 길의 그물이라 길을 가는 선으로 밝히고, 큰 길은 낮은 줌부터,
- * 골목은 높은 줌에서만 켠다. 건물 윤곽은 줌 14부터 약하게 얹는다.
+ * 골목은 높은 줌에서만 켠다. 건물 윤곽은 줌 13부터 약하게 얹는다.
  * 세기는 `nightWeight`(0 낮 ~ 1 한밤)를 곱해 낮에는 0이 된다.
  */
 export interface CityGlowSpec {
   id: string;
-  type: "fill" | "line";
+  type: "fill" | "line" | "symbol";
   sourceLayer: "landuse" | "transportation" | "building";
   filter: unknown[] | null;
   minzoom: number;
@@ -119,9 +119,24 @@ export interface CityGlowSpec {
   fadeFrom: number;
   fadeTo: number;
   max: number;
+  /** 색(문자열이나 `match` 식). 없으면 `CITY_GLOW_COLOR` */
+  color?: string | unknown[];
   /** line-width (줌별) — line 레이어만 */
   width?: unknown[];
   blur?: unknown[];
+  /**
+   * symbol 레이어 — 길 위(`line`)에는 일정 간격으로, 건물(`point`)에는 하나씩 불빛 점을 찍는다.
+   * 데이터를 따로 굽지 않고 바탕지도 타일의 길·건물에서 어디서나 그린다.
+   */
+  symbol?: {
+    placement: "line" | "point";
+    /** 점 간격(px, 줌별). 미터로 고정되도록 줌마다 두 배로 늘린다 */
+    spacing?: unknown[];
+    /** icon-size (줌별) */
+    size: unknown[];
+    /** icon-image 식. 길 종류나 건물마다 다른 색 점을 고른다 */
+    image: unknown;
+  };
   /** 약한 기기·초경량 모드에서도 올리는 레이어 */
   lite?: boolean;
 }
@@ -147,6 +162,25 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 6.5,
     fadeTo: 9,
     max: CITY_GLOW_MAX_OPACITY,
+    color: ["match", ["get", "class"], "residential", "#ffb15c", ["commercial", "retail"], "#d9ebff", "industrial", "#e4ffbf", "#ffc66e"],
+  },
+  {
+    // 길 둘레에 번지는 넓고 흐린 빛. 길이 촘촘한 시가지는 빛이 서로 겹쳐 한 덩어리로 밝아진다.
+    id: "night-road-bloom",
+    type: "line",
+    sourceLayer: "transportation",
+    filter: [
+      "in",
+      ["get", "class"],
+      ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]],
+    ],
+    minzoom: 9,
+    fadeFrom: 9,
+    fadeTo: 11.5,
+    max: 0.16,
+    color: ["match", ["get", "class"], ["motorway", "trunk"], "#ff9a3c", "primary", "#ffab55", "#ffb86a"],
+    width: ["interpolate", ["linear"], ["zoom"], 9, 2, 12, 5, 15, 10, 18, 18],
+    blur: ["interpolate", ["linear"], ["zoom"], 9, 3, 15, 7],
   },
   {
     id: "night-road-glow-major",
@@ -157,6 +191,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 7.5,
     fadeTo: 9.5,
     max: 0.75,
+    color: ["match", ["get", "class"], ["motorway", "trunk"], "#ffb347", "primary", "#ffd27a", "#ffe6b0"],
     lite: true,
     width: ["interpolate", ["linear"], ["zoom"], 8, 0.7, 12, 2, 16, 5],
     blur: ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 2],
@@ -170,6 +205,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 9.5,
     fadeTo: 11.5,
     max: 0.6,
+    color: ["match", ["get", "class"], "secondary", "#ffe1a0", "#fff0cf"],
     lite: true,
     width: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 14, 1.4, 17, 3],
     blur: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 1.5],
@@ -179,24 +215,140 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     type: "line",
     sourceLayer: "transportation",
     filter: ["in", ["get", "class"], ["literal", ["minor", "service"]]],
-    minzoom: 11.5,
-    fadeFrom: 11.5,
-    fadeTo: 13,
-    max: 0.5,
-    width: ["interpolate", ["linear"], ["zoom"], 12, 0.3, 15, 1, 18, 2.5],
-    blur: ["interpolate", ["linear"], ["zoom"], 12, 0.3, 17, 1.2],
+    minzoom: 10,
+    fadeFrom: 10,
+    fadeTo: 12,
+    max: 0.6,
+    color: ["match", ["get", "class"], "service", "#e6f1ff", "#ffd9a0"],
+    width: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.8, 15, 1.3, 18, 3],
+    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 17, 1.2],
+  },
+  {
+    // 점묘 — 가로등. 간격은 화면 px가 아니라 거의 미터로 고정한다(줌이 하나 오르면 px 간격이 두 배).
+    // 줌 14에서 3px, 17에서 24px이면 지표면 약 30m 간격이다. 숫자는 실측이 아니라 시작값이다.
+    id: "night-lamps-a",
+    type: "symbol",
+    sourceLayer: "transportation",
+    filter: ["in", ["get", "class"], ["literal", ["secondary", "tertiary", "minor", "service"]]],
+    minzoom: 14.5,
+    fadeFrom: 14.5,
+    fadeTo: 16,
+    max: 0.95,
+    symbol: {
+      placement: "line",
+      spacing: ["interpolate", ["exponential", 2], ["zoom"], 14, 3, 17, 24],
+      size: ["interpolate", ["linear"], ["zoom"], 14.5, 0.22, 17, 0.4, 19, 0.7],
+      image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "primary", "night-lamp-amber", "secondary", "night-lamp-amber", "tertiary", "night-lamp-warm", "minor", "night-lamp-warm", "night-lamp-cool"],
+    },
+  },
+  {
+    // 같은 길에 간격이 다른 점줄을 한 겹 더 얹는다(약 43m). 주기가 달라 자로 잰 듯 서지 않는다.
+    id: "night-lamps-b",
+    type: "symbol",
+    sourceLayer: "transportation",
+    filter: ["in", ["get", "class"], ["literal", ["secondary", "tertiary", "minor", "service"]]],
+    minzoom: 15,
+    fadeFrom: 15,
+    fadeTo: 16.5,
+    max: 0.7,
+    symbol: {
+      placement: "line",
+      spacing: ["interpolate", ["exponential", 2], ["zoom"], 14, 4.3, 17, 34.4],
+      size: ["interpolate", ["linear"], ["zoom"], 15, 0.2, 17, 0.36, 19, 0.62],
+      image: ["match", ["get", "class"], ["secondary", "tertiary"], "night-lamp-warm", "minor", "night-lamp-cool", "night-lamp-green"],
+    },
+  },
+  {
+    // 큰 길은 간격이 넓고 점이 크다(약 50m).
+    id: "night-lamps-major",
+    type: "symbol",
+    sourceLayer: "transportation",
+    filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]],
+    minzoom: 13.5,
+    fadeFrom: 13.5,
+    fadeTo: 15,
+    max: 0.95,
+    symbol: {
+      placement: "line",
+      spacing: ["interpolate", ["exponential", 2], ["zoom"], 14, 5, 17, 40],
+      size: ["interpolate", ["linear"], ["zoom"], 13.5, 0.25, 17, 0.5, 19, 0.85],
+      image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "night-lamp-amber"],
+    },
+  },
+  {
+    // 건물마다 불 켜진 창 하나. 다각형 위의 점 배치는 건물당 한 점을 찍는다.
+    id: "night-building-dots",
+    type: "symbol",
+    sourceLayer: "building",
+    filter: null,
+    minzoom: 15,
+    fadeFrom: 15,
+    fadeTo: 16.5,
+    max: 0.75,
+    symbol: {
+      placement: "point",
+      size: ["interpolate", ["linear"], ["zoom"], 15, 0.18, 17, 0.34, 19, 0.6],
+      image: ["match", ["%", ["round", ["+", ["coalesce", ["id"], 0], ["*", ["coalesce", ["get", "render_height"], 0], 13]]], 8], [0, 1], "night-lamp-sodium", [2, 3], "night-lamp-amber", [4, 5], "night-lamp-warm", 6, "night-lamp-cool", "night-lamp-green"],
+    },
   },
   {
     id: "night-building-glow",
     type: "fill",
     sourceLayer: "building",
     filter: null,
-    minzoom: 14,
-    fadeFrom: 14,
-    fadeTo: 15.5,
-    max: 0.3,
+    minzoom: 13,
+    fadeFrom: 13,
+    fadeTo: 14.5,
+    max: 0.34,
+    color: "#ffdca8",
   },
 ];
+
+/** 불빛 점 이미지 이름 — 색마다 하나. 실제 야경처럼 가로등·창의 색이 한 가지가 아니다 */
+export const NIGHT_LAMP_SPRITE_SIZE = 32;
+export type LampPalette = { bloom: readonly [number, number, number]; core: readonly [number, number, number] };
+export const NIGHT_LAMP_PALETTES = {
+  /** 고압나트륨등 — 큰 길의 짙은 주황 */
+  "night-lamp-sodium": { bloom: [255, 140, 40], core: [255, 215, 150] },
+  /** 호박색 — 간선도로 */
+  "night-lamp-amber": { bloom: [255, 185, 70], core: [255, 238, 190] },
+  /** 따뜻한 흰색 LED — 주거지 골목 */
+  "night-lamp-warm": { bloom: [255, 212, 145], core: [255, 248, 232] },
+  /** 차가운 흰색 LED — 상가·서비스 도로 */
+  "night-lamp-cool": { bloom: [175, 210, 255], core: [244, 250, 255] },
+  /** 수은등 같은 옅은 연두 — 공업·시설 */
+  "night-lamp-green": { bloom: [175, 235, 160], core: [244, 255, 232] },
+} as const satisfies Record<string, LampPalette>;
+export type NightLampSpriteId = keyof typeof NIGHT_LAMP_PALETTES;
+export const NIGHT_LAMP_SPRITE_IDS = Object.keys(NIGHT_LAMP_PALETTES) as NightLampSpriteId[];
+
+/**
+ * 불빛 점 이미지 — 가운데는 밝은 심지, 바깥으로 색 번짐이 부드럽게 지는 32×32 RGBA.
+ * 캔버스 없이 계산하므로 테스트에서도 값을 확인할 수 있다.
+ */
+export function nightLampSprite(
+  palette: LampPalette = NIGHT_LAMP_PALETTES["night-lamp-warm"],
+  size: number = NIGHT_LAMP_SPRITE_SIZE,
+): { width: number; height: number; data: Uint8ClampedArray } {
+  const data = new Uint8ClampedArray(size * size * 4);
+  const c = (size - 1) / 2;
+  const r = size / 2;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const d = Math.hypot(x - c, y - c) / r; // 0 가운데 ~ 1 가장자리
+      const core = Math.exp(-((d / 0.2) ** 2)); // 밝은 심지
+      const bloom = Math.exp(-((d / 0.55) ** 2)) * 0.55; // 번짐
+      const alpha = Math.max(0, Math.min(1, core + bloom)) * (d >= 1 ? 0 : 1);
+      const t = Math.min(1, core * 1.4); // 심지일수록 core 색에 가깝다
+      const i = (y * size + x) * 4;
+      data[i] = Math.round(palette.bloom[0] + (palette.core[0] - palette.bloom[0]) * t);
+      data[i + 1] = Math.round(palette.bloom[1] + (palette.core[1] - palette.bloom[1]) * t);
+      data[i + 2] = Math.round(palette.bloom[2] + (palette.core[2] - palette.bloom[2]) * t);
+      data[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  return { width: size, height: size, data };
+}
 
 /** 밤의 정도(0~1)를 받아 한 레이어의 불투명도 식을 낸다 */
 export function cityGlowOpacity(spec: CityGlowSpec, nightWeight: number): unknown {

@@ -206,6 +206,9 @@ import {
   CITY_GLOW_LITE_MAX_ZOOM,
   CITY_GLOW_SPECS,
   cityGlowSpecsFor,
+  NIGHT_LAMP_PALETTES,
+  NIGHT_LAMP_SPRITE_IDS,
+  nightLampSprite,
   cityGlowOpacity,
   registerNightTileProtocols,
   type NightLayerMap,
@@ -754,6 +757,33 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [mapLoaded, showNightSide, ultraLite]);
 
   /**
+   * 불빛 점 이미지 — 길·건물 위에 점을 찍는 symbol 레이어가 쓴다. 계산한 픽셀을 지도에 한 번 올리고,
+   * 바탕지도를 바꿔 스타일이 새로 로드되면 `styleimagemissing`으로 다시 올린다.
+   */
+  useEffect(() => {
+    if (!mapLoaded || !showNightSide) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const ensure = () => {
+      try {
+        for (const id of NIGHT_LAMP_SPRITE_IDS) {
+          if (!map.hasImage(id)) map.addImage(id, nightLampSprite(NIGHT_LAMP_PALETTES[id]), { pixelRatio: 2 });
+        }
+      } catch {
+        /* 스타일 교체 중이면 다음 기회에 */
+      }
+    };
+    ensure();
+    const onMissing = (event: { id?: string }) => {
+      if (event.id && (NIGHT_LAMP_SPRITE_IDS as string[]).includes(event.id)) ensure();
+    };
+    map.on("styleimagemissing", onMissing as never);
+    return () => {
+      map.off("styleimagemissing", onMissing as never);
+    };
+  }, [mapLoaded, showNightSide]);
+
+  /**
    * 시가지 면 불빛 세기 — 줌 7 넘게 확대하면 화면이 몇 도 안이라 지도 중심의 태양 고도를
    * 화면 전체에 쓴다. 이동이 끝날 때와 1분마다 다시 맞춘다.
    */
@@ -769,7 +799,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           if (!map.getLayer(spec.id)) continue;
           map.setPaintProperty(
             spec.id,
-            spec.type === "line" ? "line-opacity" : "fill-opacity",
+            spec.type === "line" ? "line-opacity" : spec.type === "symbol" ? "icon-opacity" : "fill-opacity",
             cityGlowOpacity(spec, weight) as never,
           );
         }
@@ -3547,23 +3577,37 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             {showNightSide
               ? cityGlowSpecsFor(ultraLite || !extrasFit).map((spec) => {
                   const layerProps: Record<string, unknown> =
-                    spec.type === "line"
+                    spec.type === "symbol"
                       ? {
-                          layout: { "line-cap": "round", "line-join": "round" },
-                          paint: {
-                            "line-color": CITY_GLOW_COLOR,
-                            "line-opacity": cityGlowOpacity(spec, 0),
-                            "line-width": spec.width,
-                            "line-blur": spec.blur,
+                          layout: {
+                            "icon-image": spec.symbol?.image,
+                            "icon-size": spec.symbol?.size,
+                            "symbol-placement": spec.symbol?.placement ?? "point",
+                            ...(spec.symbol?.spacing ? { "symbol-spacing": spec.symbol.spacing } : {}),
+                            "icon-allow-overlap": true,
+                            "icon-ignore-placement": true,
+                            "icon-rotation-alignment": "map",
+                            "icon-pitch-alignment": "map",
                           },
+                          paint: { "icon-opacity": cityGlowOpacity(spec, 0) },
                         }
-                      : {
-                          paint: {
-                            "fill-color": CITY_GLOW_COLOR,
-                            "fill-opacity": cityGlowOpacity(spec, 0),
-                            "fill-antialias": true,
-                          },
-                        };
+                      : spec.type === "line"
+                        ? {
+                            layout: { "line-cap": "round", "line-join": "round" },
+                            paint: {
+                              "line-color": spec.color ?? CITY_GLOW_COLOR,
+                              "line-opacity": cityGlowOpacity(spec, 0),
+                              "line-width": spec.width,
+                              "line-blur": spec.blur,
+                            },
+                          }
+                        : {
+                            paint: {
+                              "fill-color": spec.color ?? CITY_GLOW_COLOR,
+                              "fill-opacity": cityGlowOpacity(spec, 0),
+                              "fill-antialias": true,
+                            },
+                          };
                   return (
                     <LooseLayer
                       key={spec.id}
