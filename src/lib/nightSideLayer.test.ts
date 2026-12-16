@@ -84,9 +84,10 @@ function makeFakeMap(layers: FakeLayer[] = [{ id: "background" }]) {
 }
 
 describe("nightShadeColor — 밤 음영 한 픽셀", () => {
-  it("깊은 밤은 짙은 남색이고 알파가 0.87이다", () => {
+  it("깊은 밤은 짙은 남색이고 알파가 0.94다", () => {
     const color = nightShadeColor(1);
     expect(color.a).toBe(Math.round(NIGHT_SHADE_ALPHA * 255));
+    expect(NIGHT_SHADE_ALPHA).toBeGreaterThan(0.9);
     expect(color.r).toBeLessThan(20);
     expect(color.b).toBeLessThan(30);
   });
@@ -430,12 +431,19 @@ describe("낮 쪽 햇빛", () => {
     expect(daySunlightColor(NIGHT_FADE_DAY_SIN + 0.002).a).toBeLessThan(2);
   });
 
-  it("낮 쪽 광채는 눈에 띄되 25%를 넘지 않는다", async () => {
+  it("낮 쪽 광채는 눈에 띄게 밝고 35%를 넘지 않는다", async () => {
     const { daySunlightColor } = await import("@/lib/nightSideLayer");
     let max = 0;
     for (let sin = 0.03; sin <= 1; sin += 0.01) max = Math.max(max, daySunlightColor(sin).a);
-    expect(max / 255).toBeGreaterThan(0.12);
-    expect(max / 255).toBeLessThanOrEqual(0.25);
+    expect(max / 255).toBeGreaterThan(0.25);
+    expect(max / 255).toBeLessThanOrEqual(0.35);
+  });
+
+  it("해가 낮은 아침·저녁 구간도 따뜻한 햇빛이 뚜렷하다", async () => {
+    const { daySunlightColor } = await import("@/lib/nightSideLayer");
+    const morning = daySunlightColor(0.25);
+    expect(morning.a / 255).toBeGreaterThan(0.08);
+    expect(morning.b).toBeLessThan(morning.r);
   });
 
   it("직하점 쪽이 경계 쪽보다 밝고, 경계 쪽은 따뜻한 빛이다", async () => {
