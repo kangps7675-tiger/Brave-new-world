@@ -14,6 +14,7 @@ import {
   shouldEnableBasemapTerrain,
   fogForBasemapMode,
   skyForBasemapMode,
+  skyForSun,
   type BasemapMapLike,
 } from "@/lib/basemapMode";
 
@@ -212,5 +213,60 @@ describe("applyBasemapTerrain", () => {
     map.getSource = () => ({});
     applyBasemapTerrain(map, "intel", { zoom: 5.4, ultraLite: true });
     expect(map.setTerrain).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("해를 따르는 대기 (skyForSun)", () => {
+  const rgb = (css: string | undefined) => (css?.match(/\d+/g) ?? []).map(Number);
+
+  it("낮 쪽을 보면 후광이 더 밝고 푸르다", () => {
+    const night = skyForSun("intel", -0.5);
+    const day = skyForSun("intel", 0.8);
+    const [nr, , nb] = rgb(night["horizon-color"]);
+    const [dr, dg, db] = rgb(day["horizon-color"]);
+    expect(db!).toBeGreaterThan(nb!);
+    expect(dr! + dg! + db!).toBeGreaterThan(nr! + 62 + nb!);
+    expect(day["atmosphere-blend"]).toBeGreaterThan(night["atmosphere-blend"] ?? 0);
+  });
+
+  it("깊은 밤은 예전 어두운 후광 그대로다", () => {
+    expect(skyForSun("intel", -0.6)).toEqual(skyForBasemapMode("intel"));
+  });
+
+  it("우주색(sky-color)은 낮에도 건드리지 않는다", () => {
+    expect(skyForSun("intel", 0.9)["sky-color"]).toBe(skyForBasemapMode("intel")["sky-color"]);
+  });
+
+  it("낮밤 경계 가까이에서는 낮보다 붉다", () => {
+    const dusk = rgb(skyForSun("intel", -0.04)["horizon-color"]);
+    const noon = rgb(skyForSun("intel", 0.9)["horizon-color"]);
+    expect(dusk[0]! - dusk[2]!).toBeGreaterThan(noon[0]! - noon[2]!);
+  });
+
+  it("지형 모드와 잘못된 값은 기본 대기를 돌려준다", () => {
+    expect(skyForSun("terrain", 0.8)).toEqual(skyForBasemapMode("terrain"));
+    expect(skyForSun("intel", Number.NaN)).toEqual(skyForBasemapMode("intel"));
+  });
+
+  it("applyBasemapSky는 태양 고도를 주면 그 대기를, 안 주면 기본 대기를 쓴다", () => {
+    const map = { setSky: vi.fn(() => true) } as unknown as BasemapMapLike;
+    expect(applyBasemapSky(map, "intel", 0.8)).toBe(true);
+    expect(map.setSky).toHaveBeenLastCalledWith(skyForSun("intel", 0.8));
+    applyBasemapSky(map, "intel");
+    expect(map.setSky).toHaveBeenLastCalledWith(skyForBasemapMode("intel"));
+  });
+
+  it("낮 대기의 값은 모두 0~255 범위의 rgb 문자열이다", () => {
+    for (const sin of [-0.6, -0.15, -0.05, 0, 0.05, 0.3, 0.9]) {
+      const sky = skyForSun("intel", sin);
+      for (const key of ["horizon-color", "fog-color"] as const) {
+        const parts = rgb(sky[key]);
+        expect(parts).toHaveLength(3);
+        for (const c of parts) {
+          expect(c).toBeGreaterThanOrEqual(0);
+          expect(c).toBeLessThanOrEqual(255);
+        }
+      }
+    }
   });
 });
