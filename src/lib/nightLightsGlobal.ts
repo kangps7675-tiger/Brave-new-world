@@ -226,7 +226,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [8, 1],
       [10.5, 0],
     ],
-    max: 0.7,
+    max: 0.55,
     paint: {
       "line-color": nightRamp(0.9),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 2, 6, 7, 9, 16],
@@ -243,7 +243,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [7.5, 1],
       [10, 0],
     ],
-    max: 0.9,
+    max: 0.7,
     lite: true,
     paint: {
       "fill-color": nightRamp(),
