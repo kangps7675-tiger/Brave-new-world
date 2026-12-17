@@ -6,7 +6,7 @@
  * `scripts/build-night-lights-vector.py`로 가볍게 줄여 `public/data/night-lights/`에 두고,
  * 지도 위에서 선과 점과 면으로 칠한다. 벡터라 어디까지 키워도 깨지지 않는다.
  *
- * 지구 전체가 보이는 줌(0~4.5)은 도시 점을 히트맵으로 뭉쳐 NASA 위성 야경처럼 보이게 하고, 점·면·선은 그 뒤에 올라온다.
+ * 지구 전체가 보이는 줌(0~4.5)은 NASA 위성 야경을 구운 이미지(`nightLightsNasa.ts`)가 맡고, 이 벡터 점·면·선은 그 뒤에 올라온다.
  *
  * 줌 구간: 이 자료는 지구 전체~줌 10까지 맡고, 줌 7.5부터 바탕지도 타일의 길·건물 불빛
  * (`CITY_GLOW_SPECS`)이 이어받는다. 겹치는 2.5줌 동안 이쪽이 서서히 꺼진다.
@@ -17,6 +17,7 @@
  */
 
 import { BLOC_COUNTRY_LAYER_IDS, CITY_GLOW_COLOR } from "@/lib/nightSideLayer";
+import { NIGHT_LIGHTS_NASA_LAYER_ID } from "@/lib/nightLightsNasa";
 
 export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
 
@@ -68,7 +69,7 @@ function scaled(k: number): unknown[] {
 
 export type NightLightsGlobalSpec = {
   id: string;
-  kind: "circle" | "fill" | "line" | "heatmap";
+  kind: "circle" | "fill" | "line";
   source: NightLightsSourceKey;
   /** 줌별 세기 비율(0~1). 곱하는 최대값은 `max` */
   stops: readonly (readonly [number, number])[];
@@ -80,44 +81,6 @@ export type NightLightsGlobalSpec = {
 };
 
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
-  {
-    // 지구 전체가 보이는 줌의 주인공. 점이 아니라 도시가 모인 곳이 뭉쳐서 빛나고, 도시가 드문 곳은 어둡다.
-    // 줌 4.5부터 아래 점·면·선에 자리를 넘기며 꺼진다. 가중치는 불빛 기준 인구(`p`)와 밝기 비율(`e`)이다.
-    id: "night-places-heat",
-    kind: "heatmap",
-    source: "places",
-    stops: [
-      [0, 1],
-      [4.5, 1],
-      [7, 0],
-    ],
-    max: 0.95,
-    lite: true,
-    paint: {
-      "heatmap-weight": [
-        "*",
-        ["coalesce", ["get", "e"], 1],
-        ["min", 1, ["sqrt", ["/", ["get", "p"], 7_000_000]]],
-      ],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 3, 1.3, 6, 2],
-      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 5, 2, 11, 4, 24, 6, 46],
-      "heatmap-color": [
-        "interpolate",
-        ["linear"],
-        ["heatmap-density"],
-        0,
-        "rgba(255,150,40,0)",
-        0.05,
-        "rgba(140,55,12,0.30)",
-        0.2,
-        "rgba(255,140,45,0.62)",
-        0.5,
-        "rgba(255,196,105,0.85)",
-        1,
-        "rgba(255,244,214,1)",
-      ],
-    },
-  },
   {
     // 도시의 넓은 빛무리. 인구가 클수록 크게 번진다.
     id: "night-places-halo",
@@ -266,7 +229,6 @@ export function nightLightsSourceKeysFor(lite: boolean): NightLightsSourceKey[] 
 
 /** 한 레이어의 불투명도 속성 이름 */
 export function nightLightsOpacityProp(spec: NightLightsGlobalSpec): string {
-  if (spec.kind === "heatmap") return "heatmap-opacity";
   return spec.kind === "circle" ? "circle-opacity" : spec.kind === "line" ? "line-opacity" : "fill-opacity";
 }
 
@@ -297,7 +259,7 @@ export function placeNightLightsAboveBlocs(map: NightLightsOrderMap): number {
       if (BLOC_COUNTRY_LAYER_IDS.includes(layers[i].id)) lastBloc = i;
     }
     if (lastBloc < 0) return 0;
-    const mine = NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id).filter((id) => map.getLayer(id));
+    const mine = [NIGHT_LIGHTS_NASA_LAYER_ID, ...NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id)].filter((id) => map.getLayer(id));
     const belowBloc = mine.some((id) => layers.findIndex((l) => l.id === id) < lastBloc);
     if (!belowBloc) return 0;
     const anchor = layers[lastBloc + 1]?.id;

@@ -61,6 +61,11 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   },
   showNightSide: [
     {
+      // 지구 전체 줌의 야경(`nightLightsNasa.ts`)에 쓴 자료
+      label: "NASA Black Marble VNP46A4 · Román 외 2018",
+      url: "https://blackmarble.gsfc.nasa.gov/",
+    },
+    {
       label: "Natural Earth",
       url: "https://www.naturalearthdata.com/",
     },

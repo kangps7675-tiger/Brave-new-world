@@ -229,6 +229,13 @@ import {
   nightLightsSourceKeysFor,
   placeNightLightsAboveBlocs,
 } from "@/lib/nightLightsGlobal";
+import {
+  NIGHT_LIGHTS_NASA_COORDINATES,
+  NIGHT_LIGHTS_NASA_LAYER_ID,
+  NIGHT_LIGHTS_NASA_SOURCE_ID,
+  NIGHT_LIGHTS_NASA_URL,
+  nightLightsNasaOpacity,
+} from "@/lib/nightLightsNasa";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
@@ -826,6 +833,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (!map.getLayer(spec.id)) continue;
           map.setPaintProperty(spec.id, nightLightsOpacityProp(spec) as never, nightLightsGlobalOpacity(spec, weight) as never);
+        }
+        if (map.getLayer(NIGHT_LIGHTS_NASA_LAYER_ID)) {
+          map.setPaintProperty(NIGHT_LIGHTS_NASA_LAYER_ID, "raster-opacity", nightLightsNasaOpacity(weight) as never);
         }
         if (map.getLayer(WAR_DARKNESS_LAYER_ID)) {
           map.setPaintProperty(WAR_DARKNESS_LAYER_ID, "raster-opacity", warDarknessOpacity(weight) as never);
@@ -3588,6 +3598,28 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           attribution={AWS_TERRARIUM_ATTRIBUTION}
           {...({ encoding: "terrarium" } as Record<string, unknown>)}
         />
+
+        {/* 지구 전체 줌의 야경 — NASA Black Marble 2025 연간 합성을 구운 이미지. 줌 4.5~7에서 아래 벡터 야경에 넘긴다 */}
+        {showNightSide ? (
+          <Source
+            id={NIGHT_LIGHTS_NASA_SOURCE_ID}
+            type="image"
+            url={NIGHT_LIGHTS_NASA_URL}
+            coordinates={NIGHT_LIGHTS_NASA_COORDINATES}
+          >
+            <LooseLayer
+              {...({
+                id: NIGHT_LIGHTS_NASA_LAYER_ID,
+                type: "raster",
+                paint: {
+                  "raster-opacity": nightLightsNasaOpacity(0),
+                  "raster-resampling": "linear",
+                  "raster-fade-duration": 0,
+                },
+              } as Record<string, unknown>)}
+            />
+          </Source>
+        ) : null}
 
         {/* 전 세계 야경 — Natural Earth 도시 점·면적·고속도로를 벡터로 칠한다. 위성 타일이 아니라 확대해도 깨지지 않는다.
             약한 기기는 도시 점·면적·큰 고속도로만 받는다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
