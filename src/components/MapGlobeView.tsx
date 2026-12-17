@@ -318,6 +318,8 @@ function applyBasemapAtmosphere(
  * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
  */
 function syncCloudCover(map: BasemapMapLike, on: boolean): void {
+  // 밤 음영과 같은 이유로 소스를 넣기 전에 프로토콜을 등록한다(전역 한 번).
+  if (on) registerCloudTileProtocol({ addProtocol });
   applyCloudCover(map as unknown as CloudLayerMap, {
     on,
     frameMs: cloudFrameMs(Date.now()),
@@ -329,6 +331,10 @@ function syncCloudCover(map: BasemapMapLike, on: boolean): void {
  * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
  */
 function syncNightSide(map: BasemapMapLike, on: boolean): void {
+  // 스타일 로드·컨텍스트 복구 콜백은 `mapLoaded` 효과보다 먼저 불릴 수 있다. 타일 주소를 소스에
+  // 넣기 전에 프로토콜을 등록하지 않으면 지도가 `nightshade://`를 읽지 못해 요청이 줄줄이 실패한다.
+  // 등록은 전역 한 번이라 여러 번 불러도 된다.
+  if (on) registerNightTileProtocols({ addProtocol });
   applyNightSide(map as unknown as NightLayerMap, { on, sun: subsolarPoint(Date.now()) });
 }
 
