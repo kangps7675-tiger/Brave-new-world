@@ -11,7 +11,7 @@ export type LiveuaConfirmedStrike = {
   kind: LiveuaStrikeKind;
 };
 
-type StrikeText = Pick<
+export type StrikeText = Pick<
   LiveuamapEvent,
   "title" | "body" | "titleKo" | "bodyKo" | "tags" | "lat" | "lng"
 >;
@@ -66,7 +66,7 @@ const STRONG_IMPACT_RE =
   /\b(?:struck|strikes|slammed into|impacted|destroyed|damaged|set (?:ablaze|on fire)|(?:exploded|explosion|explosions|blast|blasts) (?:in|at|on|over))\b|\bhits?\b|타격|피격|명중|피폭|파괴|파손|폭발|불타|화재/i;
 
 /** 요격·격추 문장과 겹쳐도 지상 타격으로 남길 표현. 공중 폭발만으로는 넘기지 않는다. */
-const GROUND_HIT_RE =
+export const GROUND_HIT_RE =
   /\b(?:struck|strikes|slammed into|impacted|destroyed|damaged|set (?:ablaze|on fire))\b|\bhits?\b|타격|피격|명중|파괴|파손|불타|화재/i;
 
 /** 공격 표현. 요격·미확인·경보가 같이 있으면 이것만으로는 통과하지 않는다. */
@@ -74,14 +74,14 @@ const WEAK_IMPACT_RE =
   /\b(?:attack(?:s|ed)? (?:on|in)|strike on|airstrike on|drone attacks?|missile attacks?|uav attacks?|(?:drone|uav|missile|rocket)[- ]strikes?|strikes? (?:at|in|near)|(?:drones?|missiles?) (?:attacks?|targets?|targeted|targeting) |hitting|(?:drone|missile)s? (?:crash(?:es|ed)?|fell|fall)|drone raids?)\b|드론\s*(?:공격|타격)|무인기\s*(?:공격|타격)|미사일\s*(?:공격|타격|피격)|공습/i;
 
 /** 맞았다는 뜻으로 읽으면 안 되는 문맥. 지상 타격 단어가 있으면 넘긴다. */
-const SOFT_VETO_RE =
+export const SOFT_VETO_RE =
   /\b(?:intercept(?:ed|s|ion)?|shot down|downed|repelled|thwarted|foiled|neutrali[sz]ed|threatens?|warning of|prepares? to|plans? to|will (?:strike|launch|attack)|sirens?|air[- ]raid alert)\b|요격|격추|격퇴|저지|무력화|예고|위협|공습\s*경보|사이렌/i;
 
 /** 훈련·시험·빗나감·미확인은 타격 단어가 있어도 표시하지 않는다. */
-const HARD_VETO_RE =
+export const HARD_VETO_RE =
   /\b(?:missed|did not hit|didn't hit|failed to (?:hit|reach)|no impact|exercises?|drills?|test[- ]?fir(?:e|ing)|test launch|unconfirmed|possible|alleged)\b|빗나|군사\s*훈련|훈련\s*중|시험\s*발사|미확인|추정|가능성/i;
 
-const CONFIRMED_WORD_RE = /\b(?:confirmed|confirmation)\b|확인됐|확인된|확인됨/i;
+export const CONFIRMED_WORD_RE = /\b(?:confirmed|confirmation)\b|확인됐|확인된|확인됨/i;
 
 function hasMissile(text: string): boolean {
   const offensive = text.replace(
@@ -91,13 +91,13 @@ function hasMissile(text: string): boolean {
   return MISSILE_RE.test(offensive);
 }
 
-function strikeBlob(event: StrikeText, withTags = true): string {
+export function strikeBlob(event: StrikeText, withTags = true): string {
   return [event.title, event.body, event.titleKo, event.bodyKo, ...(withTags ? (event.tags ?? []) : [])]
     .filter((part) => typeof part === "string" && part.trim())
     .join("\n");
 }
 
-function hasStrikePoint(lat: number, lng: number): boolean {
+export function hasStrikePoint(lat: number, lng: number): boolean {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
   if (lat === 0 && lng === 0) return false;
@@ -120,6 +120,18 @@ const GROUND_FUTURE_RE =
 
 const GROUND_DONE_RE =
   /\b(?:attacked|assaulted|stormed|entered|seized|captured|overran|attack on|assault on)\b|공격했|돌격|진입|점령|진격|투입|탈환|돌파/i;
+
+/** 드론·미사일·유도폭탄 낱말이 한 번이라도 나오면 true. 이 기사는 위 판별이 맡고, 다른 판별이 다시 읽지 않는다. */
+export function mentionsDroneMissileBomb(text: string): boolean {
+  return (
+    DRONE_RE.test(text) ||
+    CYR_DRONE_RE.test(text) ||
+    hasMissile(text) ||
+    CYR_MISSILE_RE.test(text) ||
+    GUIDED_BOMB_RE.test(text) ||
+    CYR_BOMB_RE.test(text)
+  );
+}
 
 export type LiveuaGroundAssault = {
   kind: "ground";
