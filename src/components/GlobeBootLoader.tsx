@@ -12,6 +12,7 @@ import {
 } from "@/lib/bootLoadingProgress";
 import { GlobeLoadingScreen } from "@/components/GlobeLoadingScreen";
 import { LandingCurtain } from "@/components/landing/LandingCurtain";
+import { KeyboardGuide } from "@/components/globe/KeyboardGuide";
 import {
   detectMobileScreen,
   landingCurtainDecision,
@@ -359,6 +360,7 @@ export function GlobeBootLoader({
           }}
         />
       ) : null}
+      <KeyboardGuide />
       {showLoadingOverlay && curtainMode === false ? (
         <GlobeLoadingScreen
           progress={displayProgress}
