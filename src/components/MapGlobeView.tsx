@@ -44,6 +44,13 @@ import { isMapOverlayClick } from "@/lib/mapOverlayClick";
 import dynamic from "next/dynamic";
 import StarField from "@/components/globe/StarField";
 import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
+import {
+  applyOceanGlint,
+  OCEAN_GLINT_LAYER_ID,
+  registerOceanGlintProtocol,
+  removeOceanGlint,
+  type GlintLayerMap,
+} from "@/lib/oceanGlint";
 import CelestialOverlay from "@/components/globe/CelestialOverlay";
 import Map, {
   Layer,
@@ -208,6 +215,7 @@ import {
   cityGlowSpecsFor,
   NIGHT_LAMP_PALETTES,
   NIGHT_LAMP_SPRITE_IDS,
+  NIGHT_SHADE_LAYER_ID,
   nightLampSprite,
   cityGlowOpacity,
   registerNightTileProtocols,
@@ -774,6 +782,47 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }, 900);
     return () => window.clearTimeout(settle);
   }, [mapLoaded, showNightSide, ultraLite]);
+
+  /**
+   * 바다 반사광 — 해와 카메라 방향이 맞는 바다 자리만 번쩍인다. 해(0.5도)나 카메라 아래 점(2도)이
+   * 바뀔 때만 타일 주소를 갈아 끼운다. 약한 기기·초경량 모드에서는 올리지 않는다.
+   */
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!mapLoaded || !map) return;
+    if (!showNightSide || ultraLite || !extrasFit) {
+      removeOceanGlint(map as unknown as GlintLayerMap);
+      return;
+    }
+    registerOceanGlintProtocol({ addProtocol });
+    const update = () => {
+      try {
+        const c = map.getCenter();
+        applyOceanGlint(map as unknown as GlintLayerMap, {
+          on: true,
+          sun: subsolarPoint(Date.now()),
+          view: { lat: c.lat, lon: c.lng },
+          beforeId: NIGHT_SHADE_LAYER_ID,
+        });
+      } catch {
+        /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
+      }
+    };
+    const onStyle = () => {
+      if (!map.getLayer(OCEAN_GLINT_LAYER_ID)) update();
+    };
+    update();
+    const first = window.setTimeout(update, 1500);
+    map.on("moveend", update);
+    map.on("styledata", onStyle);
+    const id = window.setInterval(update, 2 * 60 * 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+      map.off("moveend", update);
+      map.off("styledata", onStyle);
+    };
+  }, [mapLoaded, showNightSide, ultraLite, extrasFit]);
 
   /**
    * 불빛 점 이미지 — 길·건물 위에 점을 찍는 symbol 레이어가 쓴다. 계산한 픽셀을 지도에 한 번 올리고,
