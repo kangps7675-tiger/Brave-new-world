@@ -116,8 +116,8 @@ describe("paintAxisSatelliteCountriesGeoJson", () => {
       role: "satellite",
     });
     expect(AXIS_SATELLITE_FILL).toBe(AXIS_HUB_FILL);
-    expect(AXIS_SATELLITE_FILL_OPACITY).toBeGreaterThanOrEqual(0.06);
-    expect(AXIS_SATELLITE_FILL_OPACITY).toBeLessThanOrEqual(0.09);
+    expect(AXIS_SATELLITE_FILL_OPACITY).toBeGreaterThanOrEqual(0.15);
+    expect(AXIS_SATELLITE_FILL_OPACITY).toBeLessThanOrEqual(0.26);
   });
 });
 
