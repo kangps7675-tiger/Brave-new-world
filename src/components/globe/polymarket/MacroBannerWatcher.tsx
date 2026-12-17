@@ -7,6 +7,13 @@ import {
   rememberMacroPrices,
   selectMacroBannerCandidates,
 } from "@/lib/macroAlert";
+import {
+  checkMacroResults,
+  imminentShownKey,
+  resultShownKey,
+  type ResultFetcher,
+} from "@/lib/macroResultAlert";
+import type { ReleaseResultResponse } from "@/lib/macro/releaseResult";
 import type { MacroMarketEvent } from "@/lib/polymarket/macroMarkets";
 
 /**
@@ -19,9 +26,49 @@ import type { MacroMarketEvent } from "@/lib/polymarket/macroMarkets";
  *
  * D-2 이상 남은 일정은 여기서 배너를 띄우지 않는다(수신함의 카운트다운 그래프가 맡는다).
  * 배너를 누르면 `MacroReportHost`가 같은 양피지 리포트를 연다.
+ *
+ * 발표가 나온 뒤에는 «오늘 발표» 대신 실제 결과 배너를 띄운다(`macroResultAlert.ts`). FOMC·CPI·고용·
+ * PCE·BOJ는 공식 원문에서 읽고, 나온 결과는 한 번만 띄운다. 이미 띄운 결과는 localStorage에 적어 두어
+ * 새로고침해도 다시 띄우지 않는다.
  */
 
 const REFRESH_MS = 60_000;
+const RESULT_SHOWN_STORAGE_KEY = "cv-macro-result-shown";
+const RESULT_SHOWN_KEEP = 40;
+
+/** 이미 결과를 띄운 일정 id — 저장소가 막혀 있으면 빈 목록 */
+function loadShownResultIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RESULT_SHOWN_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveShownResultId(id: string): void {
+  try {
+    const ids = [...loadShownResultIds().filter((x) => x !== id), id].slice(-RESULT_SHOWN_KEEP);
+    window.localStorage.setItem(RESULT_SHOWN_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // 저장이 안 되면 이번 탭에서만 한 번 띄운다
+  }
+}
+
+/** 저장된 결과 id를 `shown` 키로 풀어 넣는다 — 결과를 띄운 일정은 «오늘 발표»도 다시 띄우지 않는다 */
+function seedShown(shown: Set<string>): void {
+  for (const id of loadShownResultIds()) {
+    shown.add(resultShownKey(id));
+    shown.add(imminentShownKey(id));
+  }
+}
+
+const fetchReleaseResult: ResultFetcher = async (eventId) => {
+  const res = await fetch(`/api/macro-release?id=${encodeURIComponent(eventId)}`);
+  if (!res.ok) return null;
+  return (await res.json()) as ReleaseResultResponse;
+};
 
 type MacroFeedPayload = { events?: MacroMarketEvent[] };
 
@@ -101,11 +148,24 @@ export function MacroBannerWatcher({
       return undefined;
     }
     let alive = true;
+    seedShown(shownRef.current);
     const pull = async () => {
       try {
         const res = await fetch("/api/polymarket/macro");
         const json = (await res.json()) as MacroFeedPayload;
         if (!alive || !Array.isArray(json.events)) return;
+        // 결과가 먼저다 — 나온 일정은 «오늘 발표» 배너를 막고, 결과 배너가 그 자리에 선다
+        const before = new Set(shownRef.current);
+        await checkMacroResults({
+          lang: langRef.current,
+          markets: json.events,
+          shown: shownRef.current,
+          fetchResult: fetchReleaseResult,
+        });
+        for (const key of shownRef.current) {
+          if (key.startsWith("result:") && !before.has(key)) saveShownResultId(key.slice("result:".length));
+        }
+        if (!alive) return;
         checkMacroBanners({
           lang: langRef.current,
           markets: json.events,
