@@ -170,9 +170,10 @@ describe("전 세계 야경 레이어 목록", () => {
         expect(at(id, z), `${id} 줌 ${z}`).toBeLessThanOrEqual(0.01);
       }
     }
-    // 히트맵이 꺼지는 줌(7)에는 점이 이미 다 켜져 있다
+    // 줌 4.5를 넘어도 히트맵은 서서히 줄어든다. 줌 7에는 점이 이미 다 켜져 있고 히트맵도 아직 남아 빈 곳이 갑자기 어두워지지 않는다
     expect(at("night-places-halo", 7)).toBe(1);
-    expect(at("night-places-heat", 7)).toBe(0);
+    expect(at("night-places-heat", 7)).toBeGreaterThan(0.7);
+    expect(at("night-places-heat", 11)).toBe(0);
   });
 
   it("위성 야경 타일 주소는 코드에 남아 있지 않다", () => {
