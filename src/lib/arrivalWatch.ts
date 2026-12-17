@@ -18,6 +18,7 @@ import { playArrivalBreaking, playArrivalTick } from "@/lib/arrivalSound";
 import { pushFlashAlert, type FlashMarketMove, type FlashNewsCategory } from "@/lib/flashAlert";
 import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
 import { isFinanceOnlyBannerItem } from "@/lib/news/financeOnlyNoise";
+import { BANNER_ALERT_MIN_SEVERITY, bannerSeverity, isMajorMacroTitle } from "@/lib/bannerSeverity";
 
 export type ArrivalItem = {
   id: string;
@@ -75,30 +76,38 @@ export const NEWS_NOTICE_MAX = 3;
 export const NEWS_TITLE_MAX = 34;
 
 /**
- * 위쪽 배너에 세울 한 건 — «지정학 사건 + 시장 반응»이 겹치는 쪽을 먼저 고른다.
+ * 위쪽 가운데 경보에 세울 한 건 — 요란하게 띄울 만한 것만, 큰 것부터.
  *
- * 규칙은 세 줄이다.
- *  1. 시황 기사(지수·실적·경기지표만 말하는 글)는 후보에서 뺀다. 화면 전체를 번쩍이며
- *     맨 위로 올릴 글은 「지금 세계 어디가 긴장하는가」뿐이다(`lib/news/financeOnlyNoise`).
- *  2. 남은 것 중 예측 마켓과 걸린 글이 있으면 그것이 먼저다. 같은 순간에 여러 건이 들어왔을 때
- *     시장이 반응한 사건이 곧 이 서비스가 답하는 질문이다.
- *  3. 걸린 글이 없으면 가장 새 것 하나.
+ * 규칙은 네 줄이다.
+ *  1. 시황 기사(지수·실적·경기지표만 말하는 글)는 후보에서 뺀다(`lib/news/financeOnlyNoise`).
+ *     금리 결정·디폴트·증시 거래 정지처럼 사건이 제목에 있는 거시 속보는 시황이 아니라서 남긴다.
+ *  2. 심각도(`lib/bannerSeverity`)가 3 미만이면 후보에서 뺀다. 외교·훈련·선거·사이버 같은 소식은
+ *     아래 한 줄 알림에만 남는다.
+ *  3. 남은 것 중 심각도가 가장 큰 것이 먼저다. 같은 심각도면 예측 마켓과 걸린 글이 먼저다.
+ *  4. 그래도 같으면 가장 새 것 하나.
  *
- * 후보가 전부 시황 기사면 null — 그때는 배너도 테두리도 세우지 않는다.
+ * 후보가 없으면 null — 그때는 배너도 테두리도 세우지 않는다.
  */
 export function pickBannerArrival(
   arrivals: readonly ArrivalItem[],
   marketFor?: ArrivalMarketLookup,
 ): { item: ArrivalItem; market: FlashMarketMove | null } | null {
-  const candidates = arrivals.filter((item) => !isFinanceOnlyBannerItem(item));
-  if (candidates.length === 0) return null;
-  if (marketFor) {
-    for (const item of candidates) {
-      const market = marketFor(item);
-      if (market) return { item, market };
+  let best: { item: ArrivalItem; market: FlashMarketMove | null; severity: number } | null = null;
+  for (const item of arrivals) {
+    // 시황 기사는 뺀다. 금리 결정·디폴트·증시 거래 정지처럼 사건 이름이 제목에 있는 거시 속보는 시황이 아니다.
+    if (isFinanceOnlyBannerItem(item) && !isMajorMacroTitle(item.title)) continue;
+    const severity = bannerSeverity(item);
+    if (severity < BANNER_ALERT_MIN_SEVERITY) continue;
+    const market = marketFor ? marketFor(item) : null;
+    if (
+      best === null ||
+      severity > best.severity ||
+      (severity === best.severity && market !== null && best.market === null)
+    ) {
+      best = { item, market, severity };
     }
   }
-  return { item: candidates[0], market: null };
+  return best ? { item: best.item, market: best.market } : null;
 }
 
 /** 처음 받은 목록은 기준선이라 세지 않는다. 그 뒤 새로 생긴 것만 앞에서부터 */
@@ -232,7 +241,7 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
       );
       if (pushed) playArrivalBreaking(now);
     } else {
-      // 금융 시황만 다룬 기사는 배너가 없다. 한 줄 알림만 뜨므로 소리도 데이터 알림 수준으로 낮춘다.
+      // 시황 기사이거나 경보까지는 아닌 소식은 배너가 없다. 한 줄 알림만 뜨므로 소리도 데이터 알림 수준으로 낮춘다.
       playArrivalTick(now);
     }
     return;
