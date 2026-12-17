@@ -106,7 +106,8 @@
 - 두 번째 측정(2026-12-18, 배포 화면, 181초): 지도 비교 159번이 전부 다시 그리기였다. 아래 표(`params`)에서 8개가 대시보드 렌더 317번 모두 바뀌었다: `configureGlobe`, `conflictZoneFromPath`, `handleGlobeClick`, `handleGlobePointClick`, `handlePathClick`, `handlePolygonClick`(훅 안에서 그냥 `function`으로 선언돼 매 렌더 새 함수), `globeDisplayPoints`, `htmlOverlayMarkers`(`useMemo`인데 안쪽 입력이 불안정). 그 아래로 `conflictClusterRings`·`firmsCombatFireIds`·`firmsDisplayPoints` 84번, `aircraftSymbols`·`createHtmlOverlayElement` 40번, 라이브유에이 클릭 함수 묶음 36번이 이어진다.
 - 클릭 처리 함수 넷과 `configureGlobe`는 `src/lib/useStableCallback.ts`로 감쌌다. 겉으로 보이는 함수는 하나이고 부를 때만 최신 함수를 부른다. 이벤트 때만 불리는 함수에만 쓴다. 지도가 결과로 화면을 다시 계산하는 접근자(색·라벨)에 쓰면 바뀐 줄 몰라 화면이 낡는다. `conflictZoneFromPath`는 지도가 경로를 분류하는 데 쓰므로 `useCallback`으로 두고 `conflictZoneByPath`가 바뀔 때만 새로 만든다.
 - `useDepsProbe`(`src/lib/useDepsProbe.ts`)는 `useMemo`의 입력 중 무엇이 바뀌었는지를 같은 `params` 표에 `memo:<이름>.<입력>`으로 센다. 지금 `globeDisplayPoints`와 `htmlOverlayMarkers`에 달려 있다. 이 둘의 뿌리를 찾으면 떼어도 된다.
-- 위 수정이 렌더 횟수를 얼마나 줄였는지는 아직 재지 못했다. 배포 뒤 같은 방법으로 다시 잰다.
+- 세 번째 측정(2026-12-18, #861 배포 뒤): 위 여섯 개는 표에서 사라졌다. 매 렌더 바뀌는 건 `globeDisplayPoints`와 `htmlOverlayMarkers`(561번 중 561번)뿐이었고, `memo:` 줄이 뿌리 넷을 짚었다: `staticGlobePoints`, `airportPortHtmlMarkers`, `landActivityMarkers`, `navalActivityMarkers`(560번). 앞의 둘은 `useGlobeStaticLayers`에 넘기는 `gemShow`를 대시보드가 객체 리터럴로 매번 새로 만들어 `visibleStaticPoints`의 `useMemo`가 매번 다시 돈 탓이다. 뒤의 둘은 레이어가 꺼졌을 때 `: []`로 새 빈 배열을 넘긴 탓이다. `gemShow`는 `useMemo`로, 빈 목록은 모듈 상수 `EMPTY_LIST`로 바꿨다. 입력에 객체 리터럴이나 `[]`를 직접 쓰지 않는다(`stableMapInputs.test.ts`가 이 둘을 지킨다).
+- 이 수정이 렌더 횟수를 얼마나 줄였는지는 아직 재지 못했다. 배포 뒤 같은 방법으로 다시 잰다.
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
