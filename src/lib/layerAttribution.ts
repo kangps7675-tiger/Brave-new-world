@@ -74,6 +74,11 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
       label: "Dietrich · ETH Zurich 전쟁 피해 추정 (CC BY 4.0)",
       url: "https://zenodo.org/records/15088349",
     },
+    {
+      // 2023-11 이후 타격 보도 밀도 보조층(`warDarknessEvents.ts`)에 쓴 자료
+      label: "VIINA 2.0 · Zhukov & Ayers (ODbL 1.0)",
+      url: "https://github.com/zhukovyuri/VIINA",
+    },
   ],
   // 우주·간섭
   showReconSatellites: { label: "CelesTrak", url: "https://celestrak.org/" },

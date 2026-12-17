@@ -1,0 +1,24 @@
+{
+  "bbox": [
+    22.0,
+    44.3,
+    40.4,
+    52.5
+  ],
+  "width": 1840,
+  "height": 1239,
+  "ramp": {
+    "from": 1.0,
+    "to": 400.0,
+    "max": 0.3
+  },
+  "blurKm": 4.0,
+  "events": 46438,
+  "firstEvent": "20240101",
+  "lastEvent": "20261215",
+  "coverage": "20240101 ~ 20261215",
+  "source": "VIINA 2.0 (Zhukov & Ayers, Harvard), 뉴스 보도 기반 사건 자료, ODbL 1.0",
+  "sourceUrl": "https://github.com/zhukovyuri/VIINA",
+  "maxAlpha": 0.3,
+  "generatedAt": "2026-12-17T00:02:03+00:00"
+}

@@ -220,6 +220,13 @@ import {
   warDarknessOpacity,
 } from "@/lib/warDarkness";
 import {
+  WAR_DARKNESS_EVENTS_COORDINATES,
+  WAR_DARKNESS_EVENTS_LAYER_ID,
+  WAR_DARKNESS_EVENTS_SOURCE_ID,
+  WAR_DARKNESS_EVENTS_URL,
+  warDarknessEventsOpacity,
+} from "@/lib/warDarknessEvents";
+import {
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
@@ -829,6 +836,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
         if (map.getLayer(WAR_DARKNESS_LAYER_ID)) {
           map.setPaintProperty(WAR_DARKNESS_LAYER_ID, "raster-opacity", warDarknessOpacity(weight) as never);
+        }
+        if (map.getLayer(WAR_DARKNESS_EVENTS_LAYER_ID)) {
+          map.setPaintProperty(WAR_DARKNESS_EVENTS_LAYER_ID, "raster-opacity", warDarknessEventsOpacity(weight) as never);
         }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
@@ -3685,6 +3695,28 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   );
                 })
               : null}
+          </Source>
+        ) : null}
+
+        {/* 보조층: 2023-11 이후 타격 보도 밀도(VIINA). 건물 파손 층 바로 아래에 약하게 깐다 */}
+        {showNightSide ? (
+          <Source
+            id={WAR_DARKNESS_EVENTS_SOURCE_ID}
+            type="image"
+            url={WAR_DARKNESS_EVENTS_URL}
+            coordinates={WAR_DARKNESS_EVENTS_COORDINATES}
+          >
+            <LooseLayer
+              {...({
+                id: WAR_DARKNESS_EVENTS_LAYER_ID,
+                type: "raster",
+                paint: {
+                  "raster-opacity": warDarknessEventsOpacity(0),
+                  "raster-resampling": "linear",
+                  "raster-fade-duration": 0,
+                },
+              } as Record<string, unknown>)}
+            />
           </Source>
         ) : null}
 
