@@ -13,7 +13,6 @@ import {
 import dynamic from "@/lib/clientDynamic";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
-import { CursorHoverCard } from "@/components/CursorHoverCard";
 import { NewsPerspectivesPanel } from "@/components/NewsPerspectivesPanel";
 import {
   NewsInsightPanel,
@@ -85,7 +84,8 @@ import { useNeptunGlobeLayer } from "@/components/globe/hooks/useNeptunGlobeLaye
 import { useLiveOverlayMarkers } from "@/components/globe/hooks/useLiveOverlayMarkers";
 import { useReconSatelliteLayer } from "@/components/globe/hooks/useReconSatelliteLayer";
 import { useSituationHtmlMarkers } from "@/components/globe/hooks/useSituationHtmlMarkers";
-import { useHoverCard } from "@/components/globe/hooks/useHoverCard";
+import { HoverCardLayer } from "@/components/globe/HoverCardLayer";
+import { setHoverGlobeCoords, setHoverPointer } from "@/lib/hoverPointerStore";
 import { useGevLiveTrack } from "@/hooks/useGevLiveTrack";
 import { GevTrackHud } from "@/components/globe/GevTrackHud";
 
@@ -207,7 +207,6 @@ import { parseTime } from "@/lib/provenance";
 import { ngaSecurityStackItems } from "@/lib/incidentStack/ngaSecurity";
 import { parseNavareaApiPayload } from "@/lib/navareaHatch";
 import { buildMilitaryWarningZones } from "@/lib/militaryZonePolygons";
-import { MilitaryZoneHoverCard } from "@/components/globe/MilitaryZoneHoverCard";
 import { calloutFromStackItem, type EventCallout } from "@/lib/eventCallout";
 import { findStackItemForEventId } from "@/lib/eventDeeplink";
 import { isMostlyEnglish, translateTextToKorean } from "@/lib/koreanTranslate";
@@ -478,7 +477,6 @@ import {
 } from "@/lib/crossStraitSignal";
 import type { ReefWatchPayload } from "@/lib/reefWatch";
 
-import { LogisticsStressCard } from "@/components/LogisticsStressCard";
 import { stressForChokepoint } from "@/lib/chokepointStressForUi";
 
 import {
@@ -1154,10 +1152,8 @@ export function GlobeDashboard({
   );
   const [shipMovesBriefFocusId, setShipMovesBriefFocusId] = useState<string | null>(null);
   const mapSectionRef = useRef<HTMLElement>(null);
-  const [hoverPointer, setHoverPointer] = useState<{ x: number; y: number } | null>(null);
-  const [hoverGlobeCoords, setHoverGlobeCoords] = useState<{ lat: number; lng: number } | null>(
-    null,
-  );
+  // 마우스 위치·위경도는 상태가 아니다. 초당 60~120번 바뀌어 대시보드가 통째로 다시 돌기 때문에
+  // `hoverPointerStore`에 두고 `HoverCardLayer`만 읽는다.
   const [cyberEvents, setCyberEvents] = useState<ConflictEvent[]>([]);
   const [electionEvents, setElectionEvents] = useState<ConflictEvent[]>([]);
   const [firmsFires, setFirmsFires] = useState<FirmsFire[]>([]);
@@ -4598,24 +4594,6 @@ export function GlobeDashboard({
     rawGlobePaths,
   });
 
-  const hoverCard = useHoverCard({
-    hoveredCarrier,
-    hoveredMilAircraft,
-    civAircraft,
-    hoveredNeptunThreat,
-    hoveredPoint,
-    hoveredPolygon,
-    hoveredPath,
-    hoverGlobeCoords,
-    labelLanguage,
-    gpsJamDate,
-    ukmtoIncidents,
-    navareaFeatures,
-    displayMilitaryExercises,
-    disputeFromPath,
-    disputeOverviews,
-  });
-
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
@@ -7508,46 +7486,27 @@ export function GlobeDashboard({
         showUsCarriers={showUsCarriers}
         deployedCarrierCount={usCarriers.filter((c) => c.status === "deployed").length}
       />
-        {!showLeftPanel &&
-          !selected &&
-          !isCompactUi &&
-          showLayerHoverInfo &&
-          hoverPointer &&
-          // 아무것도 없는 바다·땅 위의 기본 지역명 카드는 화면만 가려서 띄우지 않는다
-          (hoverCard.kind !== "ocean" || hoveredChokepointStress) &&
-          (!regionNavSelection || hoveredPath?.kind === "axis-link") && (
-          hoveredChokepointStress && showLogisticsStress ? (
-            <CursorHoverCard visible x={hoverPointer.x} y={hoverPointer.y}>
-              <LogisticsStressCard
-                title={hoveredChokepointStress.title}
-                stress={hoveredChokepointStress.stress}
-                lang={labelLanguage}
-              />
-            </CursorHoverCard>
-          ) : hoverCard.kind === "military-zone" ? (
-            <CursorHoverCard visible x={hoverPointer.x} y={hoverPointer.y}>
-              <MilitaryZoneHoverCard
-                title={hoverCard.title}
-                badge={hoverCard.badge}
-                rows={hoverCard.rows}
-                meta={hoverCard.meta}
-                hint={hoverCard.hint}
-              />
-            </CursorHoverCard>
-          ) : (
-          <CursorHoverCard
-            visible
-            x={hoverPointer.x}
-            y={hoverPointer.y}
-            title={hoverCard.title}
-            detail={hoverCard.detail}
-            badge={"badge" in hoverCard ? hoverCard.badge : undefined}
-            meta={hoverCard.meta}
-            body={hoverCard.body}
-            hint={hoverCard.hint}
-          />
-          )
-        )}
+        <HoverCardLayer
+          blocked={showLeftPanel || Boolean(selected) || isCompactUi}
+          showLayerHoverInfo={showLayerHoverInfo}
+          hoveredChokepointStress={hoveredChokepointStress}
+          showLogisticsStress={showLogisticsStress}
+          regionNavSelectionActive={Boolean(regionNavSelection)}
+          hoveredCarrier={hoveredCarrier}
+          hoveredMilAircraft={hoveredMilAircraft}
+          civAircraft={civAircraft}
+          hoveredNeptunThreat={hoveredNeptunThreat}
+          hoveredPoint={hoveredPoint}
+          hoveredPolygon={hoveredPolygon}
+          hoveredPath={hoveredPath}
+          labelLanguage={labelLanguage}
+          gpsJamDate={gpsJamDate}
+          ukmtoIncidents={ukmtoIncidents}
+          navareaFeatures={navareaFeatures}
+          displayMilitaryExercises={displayMilitaryExercises}
+          disputeFromPath={disputeFromPath}
+          disputeOverviews={disputeOverviews}
+        />
         {(() => {
           /** 우크라 전선 포커스: 전체 스택 대신 뉴스 FAB만 — 데스크톱도 인텔 진입 유지 */
           const fabOnly = Boolean(isUkraineTheaterFocus);
