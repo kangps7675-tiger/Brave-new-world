@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo } from "react";
+import { useStableCallback } from "@/lib/useStableCallback";
 import { buildExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
 import { type AirRaidFocusTarget } from "@/components/TzevaAdomPanel";
 import { createDashboardHtmlOverlayElement } from "@/components/globe/markers/createDashboardHtmlOverlayElement";
@@ -428,7 +429,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     ],
   );
 
-  function handleGlobePointClick(point: GlobeDisplayPoint) {
+  function handleGlobePointClickImpl(point: GlobeDisplayPoint) {
     if (
       point.displayKind === "static" ||
       point.displayKind === "mil" ||
@@ -523,7 +524,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
   }
 
-  function handlePathClick(path: TransportPath) {
+  function handlePathClickImpl(path: TransportPath) {
     const pathCues = cuesForPathKind(path.kind);
     if (pathCues) {
       emitLayerClickSounds(pathCues, { altitude: layerAltitude });
@@ -630,7 +631,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     openIntelFromCoords(center.lat, center.lng, 0.88);
   }
 
-  function handlePolygonClick(feature: PolygonLayerFeature) {
+  function handlePolygonClickImpl(feature: PolygonLayerFeature) {
     if (feature.polygonLayer === "country") {
       openSelection({ kind: "country", item: feature });
       flyTo(feature.center.lat, feature.center.lng, 1.05);
@@ -686,7 +687,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
   }
 
-  function handleGlobeClick(coords: { lat: number; lng: number }) {
+  function handleGlobeClickImpl(coords: { lat: number; lng: number }) {
     if (skipNextGlobeClickRef.current) {
       skipNextGlobeClickRef.current = false;
       return;
@@ -720,6 +721,12 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
     lastGlobeClickAt.current = now;
   }
+
+  // 지도 속성으로 넘기는 클릭 처리 함수는 겉모양을 고정한다. 매 렌더 새 함수면 지도 전체가 다시 그려진다.
+  const handleGlobePointClick = useStableCallback(handleGlobePointClickImpl);
+  const handlePathClick = useStableCallback(handlePathClickImpl);
+  const handlePolygonClick = useStableCallback(handlePolygonClickImpl);
+  const handleGlobeClick = useStableCallback(handleGlobeClickImpl);
 
   return {
     openSelection,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useStableCallback } from "@/lib/useStableCallback";
 import {
   useCallback,
   useEffect,
@@ -190,7 +191,7 @@ export function useGlobeCamera({
     setGlobeReady(false);
   }, [setGlobeReady]);
 
-  function configureGlobe() {
+  function configureGlobeImpl() {
     if (configuredGlobe.current) return;
     const globe = globeRef.current;
     if (!globe) return;
@@ -603,6 +604,8 @@ export function useGlobeCamera({
     size.height,
     size.width,
   ]);
+
+  const configureGlobe = useStableCallback(configureGlobeImpl);
 
   return {
     configuredGlobe,

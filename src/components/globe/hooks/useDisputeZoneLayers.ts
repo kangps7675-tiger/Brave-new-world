@@ -272,14 +272,14 @@ export function useDisputeZoneLayers(opts: UseDisputeZoneLayersOptions) {
     return disputeByZonePath.get(match[1]);
   }, [disputeByZonePath]);
 
-  function conflictZoneFromPath(path: TransportPath): ConflictZoneFeature | undefined {
+  const conflictZoneFromPath = useCallback((path: TransportPath): ConflictZoneFeature | undefined => {
     const hatchMatch = path.id.match(/^conflict-hatch-(?:combat|gray|high|medium|low)-(.+)-\d+$/);
     if (hatchMatch) return conflictZoneByPath.get(hatchMatch[1]);
     if (path.kind !== "dispute-zone") return undefined;
     const frameMatch = path.id.match(/^dispute-zone-(.+)-\d+$/);
     if (!frameMatch) return undefined;
     return conflictZoneByPath.get(frameMatch[1]);
-  }
+  }, [conflictZoneByPath]);
 
   /** 뷰포트에 잡힌 분쟁 구역 수(고유 id) — MultiPolygon 외곽 path 개수와 구분 */
   const disputeZoneOutlineCount = useMemo(() => {

@@ -103,6 +103,11 @@
 - 첫 측정(2026-12-18, 배포 화면, 지구본을 가끔 돌리며 157초): 지도 비교 96번이 전부 다시 그리기로 끝났다. 막는 장치가 한 번도 못 막았다. 다시 그리게 한 속성은 함수 위주(`firmsLat`, `onGlobeClick`, `heatmapColorFn` 등) 70여 개가 96번 모두 바뀌었고, 데이터 속성(`pointsData` 등)도 96번이었다. `selectGlobeMapProps`가 입력(params)이 하나라도 바뀌면 속성 전체를 새로 만들어서 그 안의 함수가 전부 새 함수가 되기 때문이다. 표 아래 칸 `params`는 그 입력 가운데 무엇이 바뀌었는지 센다.
 - 표는 두 개가 나온다. 위(`reasons`)는 지도에 내려간 속성, 아래(`params`)는 그것을 새로 만들게 한 `GlobeDashboard` 쪽 입력이다. 고칠 자리는 아래 표에서 횟수가 많은 입력이다.
 
+- 두 번째 측정(2026-12-18, 배포 화면, 181초): 지도 비교 159번이 전부 다시 그리기였다. 아래 표(`params`)에서 8개가 대시보드 렌더 317번 모두 바뀌었다: `configureGlobe`, `conflictZoneFromPath`, `handleGlobeClick`, `handleGlobePointClick`, `handlePathClick`, `handlePolygonClick`(훅 안에서 그냥 `function`으로 선언돼 매 렌더 새 함수), `globeDisplayPoints`, `htmlOverlayMarkers`(`useMemo`인데 안쪽 입력이 불안정). 그 아래로 `conflictClusterRings`·`firmsCombatFireIds`·`firmsDisplayPoints` 84번, `aircraftSymbols`·`createHtmlOverlayElement` 40번, 라이브유에이 클릭 함수 묶음 36번이 이어진다.
+- 클릭 처리 함수 넷과 `configureGlobe`는 `src/lib/useStableCallback.ts`로 감쌌다. 겉으로 보이는 함수는 하나이고 부를 때만 최신 함수를 부른다. 이벤트 때만 불리는 함수에만 쓴다. 지도가 결과로 화면을 다시 계산하는 접근자(색·라벨)에 쓰면 바뀐 줄 몰라 화면이 낡는다. `conflictZoneFromPath`는 지도가 경로를 분류하는 데 쓰므로 `useCallback`으로 두고 `conflictZoneByPath`가 바뀔 때만 새로 만든다.
+- `useDepsProbe`(`src/lib/useDepsProbe.ts`)는 `useMemo`의 입력 중 무엇이 바뀌었는지를 같은 `params` 표에 `memo:<이름>.<입력>`으로 센다. 지금 `globeDisplayPoints`와 `htmlOverlayMarkers`에 달려 있다. 이 둘의 뿌리를 찾으면 떼어도 된다.
+- 위 수정이 렌더 횟수를 얼마나 줄였는지는 아직 재지 못했다. 배포 뒤 같은 방법으로 다시 잰다.
+
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
 새 레이어·패널·모드는 **케이스 파일(기사 확인)의 증거 또는 판정에 연결될 때만** 노출한다.
