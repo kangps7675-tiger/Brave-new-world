@@ -16,7 +16,7 @@
  * 도로 자료가 드문 지역(일부 아프리카·중앙아시아)은 도시 점과 면적만으로 이어 보인다.
  */
 
-import { BLOC_COUNTRY_LAYER_IDS, CITY_GLOW_COLOR } from "@/lib/nightSideLayer";
+import { BLOC_COUNTRY_LAYER_IDS } from "@/lib/nightSideLayer";
 import { NIGHT_FADE_DAY_SIN, NIGHT_FADE_DEEP_SIN } from "@/lib/solarTerminator";
 
 export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
@@ -60,6 +60,36 @@ export function lightByE(hex: string): unknown[] {
     `rgba(${r},${g},${b},0)`,
     1,
     `rgba(${r},${g},${b},1)`,
+  ];
+}
+
+/**
+ * NASA Black Marble의 색감: 어두운 곳은 갈색빛 주황, 중간은 호박색, 밝은 도심은 따뜻한 흰색으로 올라간다.
+ * 도시 면적은 밝기 비율 `e`에 도시 크기(`a`, km²)를 곱해 «큰 도시일수록 하얗게» 만든다. 400km²에서 크기 가중치가 1이 된다.
+ * 값은 화면을 보고 잡은 게 아니라 같은 곡선을 파이썬으로 세계 지도에 그려 NASA 야경 사진과 눈으로 맞춘 시작값이다.
+ */
+export const NIGHT_URBAN_BRIGHTNESS: unknown[] = [
+  "*",
+  ["coalesce", ["get", "e"], 1],
+  ["+", 0.5, ["*", 0.5, ["min", 1, ["sqrt", ["/", ["coalesce", ["get", "a"], 30], 400]]]]],
+];
+
+export function nightRamp(alphaScale = 1): unknown[] {
+  const a = (v: number) => Number((v * alphaScale).toFixed(3));
+  return [
+    "interpolate",
+    ["linear"],
+    NIGHT_URBAN_BRIGHTNESS,
+    0,
+    "rgba(110,45,8,0)",
+    0.12,
+    `rgba(150,62,12,${a(0.5)})`,
+    0.35,
+    `rgba(236,118,28,${a(0.8)})`,
+    0.65,
+    `rgba(255,184,86,${a(0.92)})`,
+    1,
+    `rgba(255,236,196,${a(1)})`,
   ];
 }
 
@@ -209,7 +239,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     ],
     max: 0.55,
     paint: {
-      "line-color": lightByE("#ffa23a"),
+      "line-color": nightRamp(0.9),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 2, 6, 7, 9, 16],
       "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 6, 9, 9, 22],
     },
@@ -224,10 +254,10 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [7.5, 1],
       [10, 0],
     ],
-    max: 0.5,
+    max: 0.7,
     lite: true,
     paint: {
-      "fill-color": lightByE(CITY_GLOW_COLOR),
+      "fill-color": nightRamp(),
       "fill-antialias": true,
     },
   },
@@ -241,7 +271,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [9, 1],
       [11.5, 0],
     ],
-    max: 0.95,
+    max: 0.6,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
@@ -259,7 +289,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [9, 1],
       [11.5, 0],
     ],
-    max: 0.8,
+    max: 0.5,
     paint: {
       "line-color": lightByE("#ffcf82"),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 0.3, 9, 1.1],
