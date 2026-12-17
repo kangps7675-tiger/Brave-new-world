@@ -251,7 +251,27 @@ def bake_places(folder: Path, countries, anchors):
     return out
 
 
+def _flat(c):
+    if isinstance(c[0], (int, float)):
+        yield c
+        return
+    for x in c:
+        yield from _flat(x)
+
+
+def with_center(feature):
+    """낮에는 불빛을 끄려면 지도가 점마다 그 자리의 태양 고도를 알아야 한다.
+    la·lo는 도형 바운딩 박스의 중심(소수 1자리, 약 11km)이다. 긴 도로는 중심 하나로 낮밤을 정한다."""
+    pts = list(_flat(feature["geometry"]["coordinates"]))
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    feature["properties"]["la"] = round((min(ys) + max(ys)) / 2, 1)
+    feature["properties"]["lo"] = round((min(xs) + max(xs)) / 2, 1)
+    return feature
+
+
 def write(name: str, features):
+    features = [with_center(f) for f in features]
     path = OUT / f"{name}.json"
     path.write_text(json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":")), encoding="utf-8")
     return path.stat().st_size

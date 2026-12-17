@@ -18,6 +18,29 @@ const ROOT = process.cwd();
 const dataFile = (name: string) => join(ROOT, "public", "data", "night-lights", name);
 const readJson = (name: string) => JSON.parse(readFileSync(dataFile(name), "utf-8"));
 
+
+/** MapLibre 식 중 이 파일이 쓰는 것만 푸는 작은 계산기 */
+function evalExpr(expr: unknown, props: Record<string, number>, vars: Record<string, number> = {}): number {
+  if (typeof expr === "number") return expr;
+  if (!Array.isArray(expr)) throw new Error(`식이 아님: ${JSON.stringify(expr)}`);
+  const [op, ...rest] = expr as [string, ...unknown[]];
+  const n = (x: unknown) => evalExpr(x, props, vars);
+  switch (op) {
+    case "get": return props[rest[0] as string];
+    case "var": return vars[rest[0] as string];
+    case "let": return evalExpr(rest[2], props, { ...vars, [rest[0] as string]: n(rest[1]) });
+    case "+": return n(rest[0]) + n(rest[1]);
+    case "-": return n(rest[0]) - n(rest[1]);
+    case "*": return n(rest[0]) * n(rest[1]);
+    case "/": return n(rest[0]) / n(rest[1]);
+    case "sin": return Math.sin(n(rest[0]));
+    case "cos": return Math.cos(n(rest[0]));
+    case "max": return Math.max(n(rest[0]), n(rest[1]));
+    case "min": return Math.min(n(rest[0]), n(rest[1]));
+    default: throw new Error(`모르는 연산: ${op}`);
+  }
+}
+
 describe("전 세계 야경 레이어 목록", () => {
   it("레이어 id가 겹치지 않고 모두 아는 소스를 가리킨다", () => {
     const ids = NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id);
@@ -73,14 +96,38 @@ describe("전 세계 야경 레이어 목록", () => {
     }
   });
 
-  it("낮이면 불투명도가 전부 0이고, 한밤이면 상한까지 오른다", () => {
+  it("태양 위치가 없으면 전부 꺼지고, 있으면 그 자리가 밤인 피처만 상한까지 오른다", () => {
+    const sun = { lat: 0, lon: 0 };
     for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
-      const day = nightLightsGlobalOpacity(spec, 0) as unknown[];
-      const night = nightLightsGlobalOpacity(spec, 1) as unknown[];
-      const values = (expr: unknown[]) => expr.slice(3).filter((_, i) => i % 2 === 1) as number[];
-      expect(Math.max(...values(day))).toBe(0);
-      expect(Math.max(...values(night))).toBeCloseTo(spec.max, 3);
-      expect(Math.max(...values(nightLightsGlobalOpacity(spec, 5) as unknown[]))).toBeCloseTo(spec.max, 3);
+      const off = nightLightsGlobalOpacity(spec, null) as unknown[];
+      expect(off.slice(3).filter((_, i) => i % 2 === 1).every((v) => v === 0)).toBe(true);
+      const expr = nightLightsGlobalOpacity(spec, sun) as unknown[];
+      const stops = expr.slice(3);
+      for (let i = 0; i < stops.length; i += 2) {
+        const ratio = spec.stops[i / 2][1];
+        // 태양 바로 아래(낮)는 0, 반대편(한밤)은 상한 × 비율
+        expect(evalExpr(stops[i + 1], { la: 0, lo: 0 })).toBeCloseTo(0, 5);
+        expect(evalExpr(stops[i + 1], { la: 0, lo: 180 })).toBeCloseTo(spec.max * ratio, 2);
+      }
+    }
+  });
+
+  it("같은 시각에 낮 쪽 도시는 꺼지고 밤 쪽 도시는 켜진다(지구 전체를 볼 때도)", () => {
+    const sun = { lat: 0, lon: 127 }; // 한국이 한낮
+    const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-places-halo")!;
+    const stop = (nightLightsGlobalOpacity(spec, sun) as unknown[])[4];
+    expect(evalExpr(stop, { la: 37.5, lo: 127 })).toBe(0); // 서울, 낮
+    expect(evalExpr(stop, { la: 40.7, lo: -74 })).toBeGreaterThan(spec.max * 0.9); // 뉴욕, 밤
+    expect(evalExpr(stop, { la: 51.5, lo: 0 })).toBeGreaterThan(0.1); // 런던, 한밤으로 가는 중
+  });
+
+  it("야경 자료의 모든 피처에 위치값(la·lo)이 있다", () => {
+    for (const name of ["places.json", "urban.json", "roads.json", "roads-minor.json"]) {
+      const features = readJson(name).features as { properties: { la?: number; lo?: number } }[];
+      for (const f of features) {
+        expect(typeof f.properties.la).toBe("number");
+        expect(typeof f.properties.lo).toBe("number");
+      }
     }
   });
 

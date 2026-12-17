@@ -15,6 +15,7 @@
  */
 
 import { BLOC_COUNTRY_LAYER_IDS, CITY_GLOW_COLOR } from "@/lib/nightSideLayer";
+import { NIGHT_FADE_DAY_SIN, NIGHT_FADE_DEEP_SIN } from "@/lib/solarTerminator";
 
 export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
 
@@ -225,10 +226,45 @@ export function nightLightsOpacityProp(spec: NightLightsGlobalSpec): string {
   return spec.kind === "circle" ? "circle-opacity" : spec.kind === "line" ? "line-opacity" : "fill-opacity";
 }
 
-/** 밤의 정도(0~1)를 받아 줌별 불투명도 식을 낸다. 낮에는 전부 0이다 */
-export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, nightWeight: number): unknown {
-  const w = Math.max(0, Math.min(1, nightWeight));
-  const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * w * ratio).toFixed(3))]);
+/** 태양 직하점(도). `subsolarPoint`가 돌려주는 값과 같다 */
+export type NightLightsSun = { lat: number; lon: number };
+
+/**
+ * 피처마다 «그 자리가 얼마나 밤인가»(0~1)를 지도 안에서 계산하는 식.
+ * 데이터의 `la`·`lo`(도형 중심)로 태양 고도의 sin을 구하고 `nightShadeWeight`와 같은 곡선을 쓴다.
+ * 지도 중심 하나로 밤낮을 정하면 지구 전체를 볼 때 낮 쪽 도시에도 불이 들어온다.
+ */
+export function nightWeightExpression(sun: NightLightsSun): unknown {
+  const k = Math.PI / 180;
+  const dec = sun.lat * k;
+  const sinEl = [
+    "+",
+    ["*", ["sin", ["*", ["get", "la"], k]], Number(Math.sin(dec).toFixed(5))],
+    [
+      "*",
+      ["*", ["cos", ["*", ["get", "la"], k]], Number(Math.cos(dec).toFixed(5))],
+      ["cos", ["*", ["-", ["get", "lo"], Number(sun.lon.toFixed(3))], k]],
+    ],
+  ];
+  const t = ["var", "t"];
+  return [
+    "let",
+    "t",
+    ["max", 0, ["min", 1, ["/", ["-", sinEl, NIGHT_FADE_DEEP_SIN], NIGHT_FADE_DAY_SIN - NIGHT_FADE_DEEP_SIN]]],
+    ["-", 1, ["*", ["*", t, t], ["-", 3, ["*", 2, t]]]],
+  ];
+}
+
+/**
+ * 줌별 불투명도 식. 태양 위치를 주면 피처마다 밤인 곳만 켜지고, 주지 않으면 전부 꺼진다.
+ * 낮 쪽 피처의 불투명도는 0이다.
+ */
+export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: NightLightsSun | null): unknown {
+  if (!sun) {
+    return ["interpolate", ["linear"], ["zoom"], ...spec.stops.flatMap(([zoom]) => [zoom, 0])];
+  }
+  const weight = nightWeightExpression(sun);
+  const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, ["*", Number((spec.max * ratio).toFixed(3)), weight]]);
   return ["interpolate", ["linear"], ["zoom"], ...flat];
 }
 
