@@ -1,0 +1,99 @@
+import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
+
+/**
+ * 공식 문서의 발행처를 독자가 읽는 이름으로 적는다.
+ *
+ * 문서 행의 `agency`는 연방관보·중앙은행 문서에만 차 있고, 나머지는 비어 있다. 그 자리에 `issuerId`(ISO 국가 코드)를
+ * 그대로 넣었더니 메일에 "ir가 12월 16일에 낸 보도자료", "[11] gb"처럼 코드가 찍혔다(2026-12-17 심층 보고서).
+ * 같은 나라라도 이란 국영 IRNA 통신과 이란 대통령실은 다른 발행처이므로, 나라 이름보다 원문 주소의 기관을 먼저 본다.
+ *
+ * 순서: 기관 이름(agency) → 원문 주소로 아는 기관 → 국제기구 이름 → "○○ 정부" → 코드 대문자.
+ */
+
+type Name = { ko: string; en: string };
+
+/** `src/data/officialFeeds.json`과 워커 내장 피드가 쓰는 원문 주소. 하위 도메인까지 맞춘다. */
+const HOSTS: ReadonlyArray<readonly [string, Name]> = [
+  ["en.irna.ir", { ko: "이란 국영 IRNA 통신", en: "IRNA (Iranian state news agency)" }],
+  ["irna.ir", { ko: "이란 국영 IRNA 통신", en: "IRNA (Iranian state news agency)" }],
+  ["president.ir", { ko: "이란 대통령실", en: "Office of the President of Iran" }],
+  ["state.gov", { ko: "미국 국무부", en: "U.S. Department of State" }],
+  ["whitehouse.gov", { ko: "백악관", en: "The White House" }],
+  ["defense.gov", { ko: "미국 국방부", en: "U.S. Department of Defense" }],
+  ["war.gov", { ko: "미국 국방부", en: "U.S. Department of Defense" }],
+  ["federalregister.gov", { ko: "미국 연방관보", en: "U.S. Federal Register" }],
+  ["federalreserve.gov", { ko: "미국 연방준비제도", en: "Federal Reserve" }],
+  ["eia.gov", { ko: "미국 에너지정보청(EIA)", en: "U.S. Energy Information Administration" }],
+  ["kremlin.ru", { ko: "크렘린(러시아 대통령실)", en: "The Kremlin" }],
+  ["mid.ru", { ko: "러시아 외무부", en: "Russian Ministry of Foreign Affairs" }],
+  ["mfa.gov.tr", { ko: "튀르키예 외교부", en: "Turkish Ministry of Foreign Affairs" }],
+  ["auswaertiges-amt.de", { ko: "독일 외무부", en: "German Federal Foreign Office" }],
+  ["bundesregierung.de", { ko: "독일 연방정부", en: "German Federal Government" }],
+  ["esteri.it", { ko: "이탈리아 외무부", en: "Italian Ministry of Foreign Affairs" }],
+  ["pib.gov.in", { ko: "인도 정부 공보국(PIB)", en: "Press Information Bureau of India" }],
+  ["gov.uk", { ko: "영국 정부", en: "UK Government" }],
+  ["europarl.europa.eu", { ko: "유럽의회", en: "European Parliament" }],
+  ["ecb.europa.eu", { ko: "유럽중앙은행", en: "European Central Bank" }],
+  ["ec.europa.eu", { ko: "유럽연합 집행위원회", en: "European Commission" }],
+  ["news.un.org", { ko: "유엔 뉴스", en: "UN News" }],
+  ["press.un.org", { ko: "유엔", en: "United Nations" }],
+  ["iaea.org", { ko: "국제원자력기구(IAEA)", en: "IAEA" }],
+  ["nato.int", { ko: "나토", en: "NATO" }],
+  ["president.gov.ua", { ko: "우크라이나 대통령실", en: "Office of the President of Ukraine" }],
+  ["foreignminister.gov.au", { ko: "호주 외교장관실", en: "Australian Minister for Foreign Affairs" }],
+  ["mfa.gov.lv", { ko: "라트비아 외교부", en: "Latvian Ministry of Foreign Affairs" }],
+  ["um.fi", { ko: "핀란드 외교부", en: "Finnish Ministry for Foreign Affairs" }],
+  ["mfa.gov.md", { ko: "몰도바 외교부", en: "Moldovan Ministry of Foreign Affairs" }],
+  ["boj.or.jp", { ko: "일본은행", en: "Bank of Japan" }],
+];
+
+/** `agency` 칸에 영어로 들어오는 기관 이름 가운데 한국어 표기가 정해진 것 */
+const AGENCY_KO: Record<string, string> = {
+  "Federal Reserve": "미국 연방준비제도",
+  "Energy Information Administration": "미국 에너지정보청(EIA)",
+  "European Central Bank": "유럽중앙은행",
+  "Bank of Japan": "일본은행",
+};
+
+const ORG_IDS = new Set(["nato", "eu", "un", "iaea", "icrc"]);
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+function byHost(url: string): Name | null {
+  const host = hostOf(url);
+  if (!host) return null;
+  for (const [suffix, name] of HOSTS) {
+    if (host === suffix || host.endsWith(`.${suffix}`)) return name;
+  }
+  return null;
+}
+
+/** 두세 글자 소문자 코드처럼 보이는 값은 이름으로 쓰지 않는다 */
+function looksLikeCode(value: string): boolean {
+  return /^[a-z]{2,4}$/.test(value);
+}
+
+export function docIssuerName(
+  doc: { agency?: string | null; issuerId?: string | null; url?: string | null },
+  lang: "ko" | "en",
+): string {
+  const ko = lang === "ko";
+  const agency = (doc.agency ?? "").trim();
+  if (agency && !looksLikeCode(agency)) return ko ? AGENCY_KO[agency] ?? agency : agency;
+
+  const host = byHost(doc.url ?? "");
+  if (host) return ko ? host.ko : host.en;
+
+  const id = (doc.issuerId || agency || "").trim().toLowerCase();
+  if (!id) return "";
+  const name = ko ? issuerNameKo(id) : issuerNameEn(id);
+  // 국가 이름을 못 찾으면 코드 대문자가 돌아온다 — 거기에 "정부"를 붙이지 않는다
+  if (ORG_IDS.has(id) || name === id.toUpperCase()) return name;
+  return ko ? `${name} 정부` : `Government of ${name}`;
+}

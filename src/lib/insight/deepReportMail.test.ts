@@ -356,3 +356,44 @@ describe("우크라이나 사건 지도 (전장·분쟁 분야)", () => {
     expect(mail.html).toContain("events were reported in Ukraine");
   });
 });
+
+describe("12월 17일 전장·분쟁 메일에서 나온 오역과 발행처 코드", () => {
+  const tass = news({
+    id: "tass",
+    title: "DPR reports 16 shelling attacks by Ukrainian troops, six injured in past day",
+    titleKo: "조선민주주의인민공화국(DPR)은 지난 하루 동안 우크라이나군의 16차례 포격 공격을 가해 6명이 사망했다고 보도했다.",
+    summary: "A teenage student is among the six injured.",
+    bodyKo: "또 10대 학생 등 6명이 부상을 입었다.",
+    link: "https://tass.com/emergencies/2236543",
+    source: "TASS",
+    theater: "russia-ukraine",
+  });
+  const irna = doc({
+    id: "irna",
+    issuerId: "ir",
+    agency: "",
+    title: "Tanker catches fire after striking sea mine near Strait of Hormuz",
+    titleKo: "호르무즈 해협 부근에서 기뢰를 공격한 유조선에 화재가 발생했습니다.",
+    url: "https://en.irna.ir/news/86351533/Tanker-catches-fire-after-striking-sea-mine-near-Strait-of-Hormuz",
+    summary: "Tehran, IRNA - A tanker caught fire after striking a sea mine, the navy said.",
+    tags: "topic:conflict",
+  });
+
+  it("DPR을 도네츠크인민공화국으로, 매체 줄임말을 정식 이름으로 싣는다", () => {
+    const picked = pickCategoryNews("battlefield", [tass], NOW, "ko");
+    expect(picked.items[0]?.title).toContain("도네츠크인민공화국(DPR)");
+    expect(picked.items[0]?.title).not.toContain("조선민주주의");
+    expect(picked.items[0]?.source).toBe("타스 통신");
+    expect(pickCategoryNews("battlefield", [tass], NOW, "en").items[0]?.source).toBe("TASS");
+  });
+
+  it("공식 문서 발행처를 국가 코드가 아니라 기관 이름으로 적는다", () => {
+    const docs = pickCategoryDocs("battlefield", [irna], NOW, "ko");
+    expect(docs[0]?.issuer).toBe("이란 국영 IRNA 통신");
+    const mail = buildDeepReportMail({ ...base, category: "battlefield", lang: "ko", news: [tass], docs: [irna], windowDays: 7 });
+    expect(mail.text).not.toMatch(/\bir가\b|\[\d+\] ir,/);
+    expect(mail.text).toContain("이란 국영 IRNA 통신");
+    expect(mail.text).not.toContain("조선민주주의인민공화국");
+  });
+});
+

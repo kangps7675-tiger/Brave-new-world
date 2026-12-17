@@ -4,6 +4,8 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { evidenceForRefs, type CardEvidence, type FactSentence, type JudgmentSentence } from "./koreaCard";
 import { isBriefWorthyDoc, keepsInBrief } from "./koreaBriefScope";
 import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
+import { outletName } from "@/lib/news/outletDisplay";
+import { docIssuerName } from "@/lib/officialDocs/issuerDisplay";
 
 /**
  * 「한국 시사점 브리핑」 — 각 전선·국제분쟁 뉴스와 외교 문서를 한 화면에 모아, 한국에 미치는 지정학적 시사점을 같이 읽게 한다.
@@ -406,7 +408,7 @@ export function buildKoreaBrief(input: {
     return {
       id: n.id,
       title,
-      source: (n.publisher || n.source).trim(),
+      source: outletName(n.publisher || n.source, en ? "en" : "ko"),
       link: n.link,
       at,
       age: ageLabel(at, now),
@@ -428,7 +430,7 @@ export function buildKoreaBrief(input: {
     return {
       id: d.id,
       title,
-      issuer: d.agency || d.issuerId,
+      issuer: docIssuerName(d, en ? "en" : "ko"),
       kind: d.kind,
       link: d.url,
       at,

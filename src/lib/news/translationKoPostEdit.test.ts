@@ -63,4 +63,38 @@ describe("번역 후처리 — 흔한 오역", () => {
       "이란 여자 역도 선수 3개 기록",
     );
   });
+
+  it("러-우 전쟁 기사의 DPR(도네츠크인민공화국)을 북한 이름으로 옮긴 것을 바로잡는다", () => {
+    // 2026-12-17 심층 보고서에 실제로 나간 TASS 기사 제목
+    expect(
+      fixKoreanTranslation(
+        "DPR reports 16 shelling attacks by Ukrainian troops, six injured in past day",
+        "조선민주주의인민공화국(DPR)은 지난 하루 동안 우크라이나군의 16차례 포격 공격을 가해 6명이 사망했다고 보도했다.",
+      ),
+    ).toBe("도네츠크인민공화국(DPR)은 지난 하루 동안 우크라이나군의 16차례 포격 공격을 가해 6명이 사망했다고 보도했다.");
+    expect(fixKoreanTranslation("Shelling in the DPR", "북한에서 포격")).toBe("도네츠크인민공화국에서 포격");
+  });
+
+  it("번역문에 DPR·LPR 약어만 남았으면 처음 한 번 풀어 쓴다", () => {
+    expect(fixKoreanTranslation("DPR says DPR forces held", "DPR, DPR 부대가 지켰다고 밝혀")).toBe(
+      "도네츠크인민공화국(DPR), DPR 부대가 지켰다고 밝혀",
+    );
+    expect(fixKoreanTranslation("LPR reports shelling", "LPR, 포격 보고")).toBe("루한스크인민공화국(LPR), 포격 보고");
+  });
+
+  it("LPR을 라오스로 옮긴 것과 루간스크 표기를 바로잡는다", () => {
+    expect(fixKoreanTranslation("LPR head visits Moscow", "라오스 인민민주공화국 수장, 모스크바 방문")).toBe(
+      "루한스크인민공화국 수장, 모스크바 방문",
+    );
+    expect(fixKoreanTranslation("Drone attack on Lugansk", "루간스크에 드론 공격")).toBe("루한스크에 드론 공격");
+  });
+
+  it("북한·라오스 기사는 건드리지 않는다", () => {
+    const nk = "조선민주주의인민공화국(DPRK), 미사일 발사";
+    expect(fixKoreanTranslation("DPRK launches missile", nk)).toBe(nk);
+    const nk2 = "북한, DPR 기술 이전 의혹";
+    expect(fixKoreanTranslation("North Korea denies DPR tech transfer", nk2)).toBe(nk2);
+    const lao = "라오스 인민민주공화국, 댐 준공";
+    expect(fixKoreanTranslation("Lao PDR opens dam", lao)).toBe(lao);
+  });
 });
