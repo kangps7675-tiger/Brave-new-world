@@ -806,7 +806,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const update = () => {
       try {
         const c = map.getCenter();
-        const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, subsolarPoint(Date.now())));
+        const sun = subsolarPoint(Date.now());
+        const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, sun));
         for (const spec of CITY_GLOW_SPECS) {
           if (!map.getLayer(spec.id)) continue;
           map.setPaintProperty(
@@ -825,7 +826,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (!map.getLayer(spec.id)) continue;
-          map.setPaintProperty(spec.id, nightLightsOpacityProp(spec) as never, nightLightsGlobalOpacity(spec, weight) as never);
+          map.setPaintProperty(spec.id, nightLightsOpacityProp(spec) as never, nightLightsGlobalOpacity(spec, sun) as never);
         }
         if (map.getLayer(WAR_DARKNESS_LAYER_ID)) {
           map.setPaintProperty(WAR_DARKNESS_LAYER_ID, "raster-opacity", warDarknessOpacity(weight) as never);
@@ -3610,7 +3611,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                         ...(spec.kind === "line" ? { layout: { "line-cap": "round", "line-join": "round" } } : {}),
                         paint: {
                           ...spec.paint,
-                          [nightLightsOpacityProp(spec)]: nightLightsGlobalOpacity(spec, 0),
+                          [nightLightsOpacityProp(spec)]: nightLightsGlobalOpacity(spec, null),
                         },
                       } as Record<string, unknown>)}
                     />
