@@ -1,10 +1,11 @@
 /**
- * 통합 검색 — 한 칸에 네 갈래를 같이 찾는다.
+ * 통합 검색 — 한 칸에 다섯 갈래를 같이 찾는다.
  *
  *   ① 지명·지역   : 이미 있는 `chromeSearch`의 장소 인덱스
  *   ② 속보·기사   : 이미 있는 `chromeSearch`의 기사 인덱스
  *   ③ 공식 자료   : `/api/official-docs`가 돌려주는 문서(조약·관보·성명·팩트시트)
  *   ④ 예측 시장   : `/api/polymarket`의 질문 20건
+ *   ⑤ 바로가기    : 사이트 안 페이지와 사건 파일 번호(`searchCommands`)
  *
  * 화면은 갈래 탭과 "전체" 한 줄을 같이 보여 준다. 갈래별 개수를 먼저 세는 이유는,
  * 지명이 12건 나오는 검색에서 공식 문서 1건이 맨 아래로 밀려 사라지지 않게 하기 위해서다.
@@ -14,6 +15,7 @@
 import Fuse from "fuse.js";
 import type { ChromeSearchNewsHit, ChromeSearchPlaceHit } from "@/lib/chromeSearch";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
+import type { CommandHit } from "@/lib/searchCommands";
 
 export type SearchDoc = {
   id: string;
@@ -31,13 +33,14 @@ export type SearchDoc = {
 export type DocSearchHit = { doc: SearchDoc; score: number };
 export type MarketSearchHit = { market: PolymarketMarket; score: number };
 
-export type UnifiedCategory = "place" | "news" | "doc" | "market";
+export type UnifiedCategory = "place" | "news" | "doc" | "market" | "command";
 
 export const UNIFIED_CATEGORY_LABEL: Record<UnifiedCategory, { ko: string; en: string }> = {
   place: { ko: "지명·지역", en: "Places" },
   news: { ko: "속보·기사", en: "News" },
   doc: { ko: "공식 자료", en: "Documents" },
   market: { ko: "예측 시장", en: "Markets" },
+  command: { ko: "바로가기", en: "Shortcuts" },
 };
 
 const DOC_KEYS = [
@@ -107,13 +110,16 @@ export type UnifiedResult = {
   news: ChromeSearchNewsHit[];
   doc: DocSearchHit[];
   market: MarketSearchHit[];
+  /** 페이지·사건 파일 바로가기. 없으면 비어 있는 것으로 본다 */
+  command?: CommandHit[];
 };
 
 export type UnifiedHit =
   | { category: "place"; hit: ChromeSearchPlaceHit }
   | { category: "news"; hit: ChromeSearchNewsHit }
   | { category: "doc"; hit: DocSearchHit }
-  | { category: "market"; hit: MarketSearchHit };
+  | { category: "market"; hit: MarketSearchHit }
+  | { category: "command"; hit: CommandHit };
 
 /** 갈래별 개수 — 탭에 숫자로 붙는다 */
 export function countByCategory(results: UnifiedResult): Record<UnifiedCategory, number> {
@@ -122,11 +128,13 @@ export function countByCategory(results: UnifiedResult): Record<UnifiedCategory,
     news: results.news.length,
     doc: results.doc.length,
     market: results.market.length,
+    command: results.command?.length ?? 0,
   };
 }
 
 export function totalCount(results: UnifiedResult): number {
-  return countByCategory(results).place + results.news.length + results.doc.length + results.market.length;
+  const c = countByCategory(results);
+  return c.place + c.news + c.doc + c.market + c.command;
 }
 
 /**
@@ -140,6 +148,8 @@ export function interleave(results: UnifiedResult): UnifiedHit[] {
   const places = results.place;
   const news = results.news;
   for (const hit of places) out.push({ category: "place", hit });
+  // 바로가기는 지명 바로 뒤. 페이지 이름을 정확히 쳤을 때 속보 기사에 밀리지 않게 한다.
+  for (const hit of results.command ?? []) out.push({ category: "command", hit });
   for (const hit of news) out.push({ category: "news", hit });
   for (const hit of results.doc) out.push({ category: "doc", hit });
   for (const hit of results.market) out.push({ category: "market", hit });
@@ -152,6 +162,7 @@ export function hitsForCategory(results: UnifiedResult, category: "all" | Unifie
   if (category === "place") return results.place.map((hit) => ({ category: "place" as const, hit }));
   if (category === "news") return results.news.map((hit) => ({ category: "news" as const, hit }));
   if (category === "doc") return results.doc.map((hit) => ({ category: "doc" as const, hit }));
+  if (category === "command") return (results.command ?? []).map((hit) => ({ category: "command" as const, hit }));
   return results.market.map((hit) => ({ category: "market" as const, hit }));
 }
 

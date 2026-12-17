@@ -87,6 +87,7 @@ export function UnifiedSearchResults({
     { id: "news", label: UNIFIED_CATEGORY_LABEL.news[en ? "en" : "ko"], count: counts.news },
     { id: "doc", label: UNIFIED_CATEGORY_LABEL.doc[en ? "en" : "ko"], count: counts.doc },
     { id: "market", label: UNIFIED_CATEGORY_LABEL.market[en ? "en" : "ko"], count: counts.market },
+    { id: "command", label: UNIFIED_CATEGORY_LABEL.command[en ? "en" : "ko"], count: counts.command },
   ];
 
   const nothing = total === 0 && keywordSuggestions.length === 0;
@@ -200,6 +201,7 @@ function rowKey(row: UnifiedHit): string {
   if (row.category === "place") return `place-${row.hit.place.id}`;
   if (row.category === "news") return `news-${row.hit.article.id}`;
   if (row.category === "doc") return `doc-${row.hit.doc.id}`;
+  if (row.category === "command") return `command-${row.hit.id}`;
   return `market-${row.hit.market.id}`;
 }
 
@@ -215,6 +217,7 @@ function rowTitle(row: UnifiedHit, en: boolean): string {
     const doc = row.hit.doc;
     return (!en && doc.titleKo?.trim()) || doc.title;
   }
+  if (row.category === "command") return en ? row.hit.title.en : row.hit.title.ko;
   return row.hit.market.question;
 }
 
@@ -231,6 +234,7 @@ function rowSub(row: UnifiedHit, en: boolean): string {
     const doc = row.hit.doc;
     return [doc.agency, doc.publishedAt?.slice(0, 10), en ? "opens the original" : "원문 열기"].filter(Boolean).join(" · ");
   }
+  if (row.category === "command") return `${en ? row.hit.hint.en : row.hit.hint.ko} · ${en ? "opens in a new tab" : "새 탭에서 열기"}`;
   const market = row.hit.market;
   const change = market.change24h;
   return [

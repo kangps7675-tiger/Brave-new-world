@@ -14,6 +14,7 @@ import {
   type SearchDoc,
   type UnifiedResult,
 } from "@/lib/unifiedSearch";
+import { searchCommands } from "@/lib/searchCommands";
 
 const DOCS: SearchDoc[] = [
   {
@@ -109,7 +110,7 @@ describe("통합 검색", () => {
       doc: searchDocHits("해양법", createDocSearchIndex(DOCS)),
       market: [],
     };
-    expect(countByCategory(results)).toEqual({ place: 1, news: 1, doc: 1, market: 0 });
+    expect(countByCategory(results)).toEqual({ place: 1, news: 1, doc: 1, market: 0, command: 0 });
     expect(totalCount(results)).toBe(3);
   });
 
@@ -121,6 +122,26 @@ describe("통합 검색", () => {
       market: searchMarketHits("Hormuz", createMarketSearchIndex([market({})])),
     };
     expect(interleave(results).map((row) => row.category)).toEqual(["place", "news", "doc", "market"]);
+  });
+
+  it("바로가기는 지명 뒤, 속보 앞에 서고 개수에 들어간다", () => {
+    const results: UnifiedResult = {
+      place: [placeHit],
+      news: [newsHit],
+      doc: [],
+      market: [],
+      command: searchCommands("정정"),
+    };
+    expect(interleave(results).map((row) => row.category)).toEqual(["place", "command", "news"]);
+    expect(countByCategory(results).command).toBe(1);
+    expect(totalCount(results)).toBe(3);
+    expect(hitsForCategory(results, "command").map((row) => row.category)).toEqual(["command"]);
+  });
+
+  it("바로가기 필드가 없어도 예전처럼 센다", () => {
+    const results: UnifiedResult = { place: [], news: [], doc: [], market: [] };
+    expect(countByCategory(results).command).toBe(0);
+    expect(hitsForCategory(results, "command")).toEqual([]);
   });
 
   it("탭 하나를 고르면 그 갈래만 나온다", () => {

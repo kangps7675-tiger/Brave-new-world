@@ -11,6 +11,7 @@ import { landingCopy } from "@/components/landing/landingCopy";
 import { LandingContent, type EnterPlace, type FlyPointHandler } from "@/components/landing/LandingContent";
 import { LANDING_FLY_ALTITUDE, type LandingFlyTarget } from "@/lib/landingFly";
 import { requestGlobeFlight } from "@/lib/globeFlightRequest";
+import { armKeyboardGuide } from "@/lib/keyboardGuide";
 import { publishLandingLanguage, readLandingLanguageChoice, useLandingLanguage } from "@/lib/landingLanguage";
 import {
   isLandingCurtainLifted,
@@ -165,6 +166,8 @@ export function LandingCurtain({
           altitude: target.altitude ?? LANDING_FLY_ALTITUDE,
         });
       }
+      // 누른 시각을 적어 둔다. 2초 뒤 키보드 안내 창이 같이 열린다(`@/lib/keyboardGuide`)
+      armKeyboardGuide();
       send({ type: "click", ready });
     },
     [ready, send],
