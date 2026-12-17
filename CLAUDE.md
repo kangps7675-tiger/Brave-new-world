@@ -108,8 +108,11 @@
 - `useDepsProbe`(`src/lib/useDepsProbe.ts`)는 `useMemo`의 입력 중 무엇이 바뀌었는지를 같은 `params` 표에 `memo:<이름>.<입력>`으로 센다. 지금 `globeDisplayPoints`와 `htmlOverlayMarkers`에 달려 있다. 이 둘의 뿌리를 찾으면 떼어도 된다.
 - 세 번째 측정(2026-12-18, #861 배포 뒤): 위 여섯 개는 표에서 사라졌다. 매 렌더 바뀌는 건 `globeDisplayPoints`와 `htmlOverlayMarkers`(561번 중 561번)뿐이었고, `memo:` 줄이 뿌리 넷을 짚었다: `staticGlobePoints`, `airportPortHtmlMarkers`, `landActivityMarkers`, `navalActivityMarkers`(560번). 앞의 둘은 `useGlobeStaticLayers`에 넘기는 `gemShow`를 대시보드가 객체 리터럴로 매번 새로 만들어 `visibleStaticPoints`의 `useMemo`가 매번 다시 돈 탓이다. 뒤의 둘은 레이어가 꺼졌을 때 `: []`로 새 빈 배열을 넘긴 탓이다. `gemShow`는 `useMemo`로, 빈 목록은 모듈 상수 `EMPTY_LIST`로 바꿨다. 입력에 객체 리터럴이나 `[]`를 직접 쓰지 않는다(`stableMapInputs.test.ts`가 이 둘을 지킨다).
 - 네 번째 측정(2026-12-18, #861·#862 배포 뒤, 168초): 지도 비교 136번 중 다시 그린 것은 106번(78%)이다. 이전 측정은 전부(100%)였다. 매 렌더 바뀌던 입력은 사라졌다. 남은 가장 큰 몫은 `memo:htmlOverlayMarkers.neptunHtmlMarkers` 82번이었다. 화면에 든 위협만 거르는 `visibleNeptunThreats`가 카메라가 움직일 때마다 내용이 같아도 새 배열이 되어 아래 마커 배열을 통째로 다시 만들었다. `src/lib/useStableArray.ts`가 내용(원소 참조)이 같으면 이전 배열을 돌려주게 했다. 거르는 함수가 원본 객체를 그대로 돌려줄 때만 소용이 있다. 원소를 매번 복사해 만드는 목록에는 쓰지 않는다.
-- 그 아래 입력들은 12~20번대이고 실제 데이터가 바뀌는 횟수로 보여 고치지 않았다. 이 수정으로 얼마나 더 줄었는지는 아직 재지 못했다. 배포 뒤 같은 방법으로 다시 잰다.
+- 그 아래 입력들은 12~20번대이고 실제 데이터가 바뀌는 횟수로 보여 고치지 않았다. 이 수정의 효과는 아래 다섯·여섯 번째 측정에서 쟀다.
 - 글꼴 404(2026-12-18): 지도 라벨 6곳(`MapGlobeView`)이 `Open Sans Regular`와 `Arial Unicode MS Regular`를 묶어 요청해서 OpenFreeMap 글리프 서버가 404를 돌려줬다(`Noto Sans Regular`는 200). 한 글꼴로 바꿨다. `osmTiles/style.ts`는 글리프 서버가 `demotiles.maplibre.org`라 Open Sans를 그대로 쓴다. 이 404가 끊김의 원인인지는 재지 못했고, 라벨 글자 모양이 바뀌었는지는 화면으로 보지 못했다.
+- 다섯·여섯 번째 측정(2026-12-18, #865 배포 뒤): 다섯 번째(144초)는 배포가 끝나기 전에 시작했을 수 있어 옛 빌드일 수 있다. 여섯 번째(117초)가 새 빌드다. 초당 다시 그린 횟수는 4차 0.63번, 5차 0.53번, 6차 0.33번이고 `neptunHtmlMarkers`는 0.49번, 0.31번, 0.11번이다. 비교 대비 다시 그린 비율은 67%로 4차(78%)와 비슷하다. 비교 횟수 자체가 줄었으므로 비율이 아니라 초당 횟수로 본다. 측정마다 돌린 정도와 시간이 달라 오차가 있다.
+- 남은 큰 줄: `conflictClusterRings`·`firmsCombatFireIds`·`firmsDisplayPoints`가 같이 31번, `staticGlobePoints`·`airportPortHtmlMarkers`가 26번이다. 앞의 셋은 함께 바뀌므로 뿌리가 하나로 보인다. 뒤의 둘은 정적 데이터인데 바뀌므로 카메라나 화면 범위를 따라가는 입력이 의심된다. 코드는 아직 보지 않았고 고치지 않았다.
+- 측정한 PC는 Intel i3-8145U(코어 2개, 스레드 4개), RAM 8GB, UHD 620이다. `deviceFitsExtras()`가 약한 기기로 잡는 사양이고, 측정 때 초경량 모드가 켜져 있었을 가능성이 높다(켰는지는 확인하지 못했다). 필성은 이 PC에서 잘 돌아간다고 했다. 초경량을 해제하면 이미지가 안 뜨고 지연이 심해서, 초경량 모드(자동 전환과 레이어 패널 토글)는 그대로 둔다. 해제했을 때 이미지가 안 뜨는 원인은 찾지 못했다. 끊김이 줄었는지는 프레임으로 재지 못했고 체감 말씀만 있다.
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
