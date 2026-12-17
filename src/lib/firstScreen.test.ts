@@ -29,7 +29,6 @@ const PROMISED = [
 const DEMOTED_BACKGROUND = [
   "showUsCarriers", // 항모 전단
   "showMilitaryActivity", // 군용기
-  "showAxisNetwork", // 축 관계망
   "showMilitaryBases",
   "showRokMilitaryBases",
   "showJapanMilitaryBases",
@@ -65,9 +64,16 @@ describe("속보 중심 첫 화면 (랜딩 약속)", () => {
     for (const k of DEMOTED_BACKGROUND) expect(layers[k], k).toBe(false);
   });
 
+  it("진영 면(축 허브·동맹 블록)은 첫 화면에서 켜지고, 실험실 층인 지경학 캠프는 꺼져 있다", () => {
+    const { layers } = mergeViewPackages([BREAKING_VIEWER_PACKAGE]);
+    expect(layers.showAxisNetwork).toBe(true);
+    expect(layers.showAlliedBlocs).toBe(true);
+    expect(layers.showGeoEconBlocs).toBe(false);
+  });
+
   it("다른 패키지와 겹치면 그 패키지가 켠 레이어는 끄지 않는다", () => {
     const { layers } = mergeViewPackages([BREAKING_VIEWER_PACKAGE, "frontline-live"]);
-    expect(layers.showAlliedBlocs).toBe(true); // 속보가 끄지만 전선이 켬
+    expect(layers.showAlliedBlocs).toBe(true);
   });
 
   it("첫 방문 히어로(언어 선택 직후)도 같은 레이어", () => {
@@ -106,13 +112,13 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
     for (const k of DEMOTED_BACKGROUND) expect(v[k], k).toBe(false);
-    // 켜져 있는 것은 사건·해운·영토 레이어뿐 — 지도 백과 레이어 수 제한
+    // 켜져 있는 것은 사건·해운·영토·진영 면(축 허브·동맹 블록)뿐 — 지도 백과 레이어 수 제한
     // 해와 달·밤 경계는 데이터 레이어가 아니라 지구본 자체의 빛이라 세지 않는다
     const ambient = new Set(["showCelestial", "showNightSide"]);
     const on = Object.entries(v).filter(
       ([key, value]) => key !== "labelLanguage" && !ambient.has(key) && value === true,
     );
-    expect(on.length).toBeLessThanOrEqual(24);
+    expect(on.length).toBeLessThanOrEqual(26);
   });
 
   it("재방문자 병합 기준(DEFAULT_LAYER_PREFS)은 건드리지 않는다", async () => {

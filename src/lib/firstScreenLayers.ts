@@ -121,6 +121,9 @@ export const FIRST_SCREEN_BREAKING_ON: Partial<Record<BooleanLayerKey, boolean>>
   showUkraineStrikesOnRussia: true,
   // 붉은 면 — 사건을 읽는 최소 맥락
   showUkraineControl: true,
+  // 진영 면 — 어느 나라가 어느 편인지 한눈에 읽히게 (축 허브·동맹 블록)
+  showAlliedBlocs: true,
+  showAxisNetwork: true,
   // 구름 — 적외 위성으로 지금 찍은 구름. 첫 방문자도 별도 조작 없이 본다
   showClouds: true,
   // 전장 필터 — 속보 핀이 어느 전장인지
@@ -161,10 +164,9 @@ export const FIRST_SCREEN_BREAKING_OFF: BooleanLayerKey[] = [
   "showMissileTestSites",
   "showMissileSiloFields",
   "showNuclearStockpiles",
-  // 진영·회랑·축 — 참조 오버레이
-  "showAlliedBlocs",
+  // 회랑·열도선·지경학 캠프 — 참조 오버레이 (축 허브·동맹 블록 면은 2026-12-17에 첫 화면으로 되돌렸다.
+  // 지경학 캠프는 layerLab에서 항상 꺼 두는 층이라 그대로 둔다)
   "showGeoEconBlocs",
-  "showAxisNetwork",
   "showIslandChains",
   "showSanctionsEvasionCorridors",
   "showSesChip",
