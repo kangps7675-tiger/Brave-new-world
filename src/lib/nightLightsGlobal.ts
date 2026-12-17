@@ -123,6 +123,13 @@ export const NIGHT_DOT_FILTER = [
   [">=", ["coalesce", ["get", "e"], 1], NIGHT_DOT_MIN_LIGHT],
 ] as const;
 
+/** 면적(폴리곤)이 있는 도시의 점 — 멀리서는 점으로 보이다가 줌이 오르면 면에 자리를 넘긴다 */
+export const NIGHT_CITY_DOT_FILTER = [
+  "all",
+  ["==", ["coalesce", ["get", "u"], 0], 1],
+  [">=", ["coalesce", ["get", "e"], 1], NIGHT_DOT_MIN_LIGHT],
+] as const;
+
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
     // 지구 전체가 보이는 줌의 주인공. 점이 아니라 도시가 모인 곳이 뭉쳐서 빛나고, 도시가 드문 곳은 어둡다.
@@ -165,15 +172,15 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     },
   },
   {
-    // 면적이 없는 작은 도시·마을의 빛무리. 지구 전체~줌 6.5에서는 점 대신 히트맵이 맡으므로 아직 꺼져 있다.
+    // 면적이 없는 작은 도시·마을의 빛무리. 멀리서 볼 때 점으로 보이고(줌 3~4.5에서 서서히 켜짐), 줌 11~12에서 바탕지도 길·가로등에 자리를 넘긴다.
     id: "night-places-halo",
     kind: "circle",
     source: "places",
     filter: NIGHT_DOT_FILTER,
     stops: [
       [0, 0],
-      [6.5, 0],
-      [8, 1],
+      [3, 0],
+      [4.5, 1],
       [11, 1],
       [12, 0],
     ],
@@ -186,6 +193,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         "interpolate",
         ["linear"],
         ["zoom"],
+        3,
+        scaled(3),
         6.5,
         scaled(6),
         9,
@@ -203,8 +212,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     filter: NIGHT_DOT_FILTER,
     stops: [
       [0, 0],
-      [6.5, 0],
-      [8, 1],
+      [3, 0],
+      [4.5, 1],
       [11, 1],
       [12, 0],
     ],
@@ -217,12 +226,75 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         "interpolate",
         ["linear"],
         ["zoom"],
+        3,
+        scaled(0.5),
         6.5,
         scaled(0.8),
         9,
         scaled(1.8),
         11,
         scaled(3),
+      ],
+    },
+  },
+  {
+    // 면적이 있는 도시도 멀리서는 점이다. 줌 3~4.5에서 켜졌다가 도시 면(줌 4~5.5)과 둘레 빛이 올라오는 동안 줌 5.5~8에서 꺼져 점이 면으로 번져 가듯 이어진다.
+    id: "night-city-dots-halo",
+    kind: "circle",
+    source: "places",
+    filter: NIGHT_CITY_DOT_FILTER,
+    stops: [
+      [0, 0],
+      [3, 0],
+      [4.5, 1],
+      [5.5, 1],
+      [8, 0],
+    ],
+    max: 0.45,
+    lite: true,
+    paint: {
+      "circle-color": "#ffa63d",
+      "circle-blur": 1,
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        3,
+        scaled(3),
+        6.5,
+        scaled(6),
+        8,
+        scaled(10),
+      ],
+    },
+  },
+  {
+    id: "night-city-dots-core",
+    kind: "circle",
+    source: "places",
+    filter: NIGHT_CITY_DOT_FILTER,
+    stops: [
+      [0, 0],
+      [3, 0],
+      [4.5, 1],
+      [5.5, 1],
+      [8, 0],
+    ],
+    max: 0.7,
+    lite: true,
+    paint: {
+      "circle-color": "#fff0c4",
+      "circle-blur": 0.6,
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        3,
+        scaled(0.5),
+        6.5,
+        scaled(0.9),
+        8,
+        scaled(1.4),
       ],
     },
   },
