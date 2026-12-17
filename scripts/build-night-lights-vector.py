@@ -15,6 +15,7 @@ ne_10m_admin_0_countries(나라별 밝기 보정에 쓴다), 그리고 `scripts/
 
 좌표는 소수점 셋째 자리(약 110m)로 줄이고 단순화한다. 원본을 그대로 담지 않는다.
 세기 규칙은 `src/lib/nightLightsGlobal.ts`가 갖고 있고, 여기서는 값만 굽는다.
+이 스크립트가 넣는 밝기 비율 `e`는 곧바로 `scripts/apply-nasa-brightness.py`가 NASA 위성 값으로 덮어쓴다. 모양과 인구(p)를 굽고 나서 그 스크립트를 돌린다.
 """
 
 import csv
