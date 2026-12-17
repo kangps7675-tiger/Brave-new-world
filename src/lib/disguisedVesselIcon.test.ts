@@ -17,10 +17,20 @@ describe("disguisedVesselIconSvg", () => {
     expect(svg).toMatch(/fill="#1e293b"[^>]*stroke="#f59e0b"/);
   });
 
-  it("함교 블록과 점선 중앙선을 포함한다", () => {
+  it("선미 거주구와 선수 점선 중앙선을 포함한다", () => {
     const svg = disguisedVesselIconSvg();
     expect(svg).toContain(`fill="${DISGUISED_DECKHOUSE_FILL}"`);
     expect(svg).toContain("stroke-dasharray=");
+  });
+
+  it("컨테이너 베이 15칸 중 가운데 열 세 칸만 주황 테두리로 찍는다", () => {
+    const svg = disguisedVesselIconSvg();
+    const paths = [...svg.matchAll(/<path\s+d="([^"]+)"[^>]*>/g)].map((m) => m[0]);
+    const bays = paths.find((p) => p.includes('opacity="0.9"'))!;
+    const cells = (bays.match(/M[\d.]+ [\d.]+ h/g) ?? []).length;
+    expect(cells).toBe(12);
+    const hidden = paths.find((p) => p.includes('stroke-width="0.6"') && p.includes(DISGUISED_WARNING_STROKE))!;
+    expect((hidden.match(/M[\d.]+ [\d.]+ h/g) ?? []).length).toBe(3);
   });
 
   it("오각 화살이 아니라 俯視 상선 헐 경로를 쓴다", () => {
