@@ -1,4 +1,6 @@
 import { liveuaConfirmedStrike, type LiveuaStrikeKind } from "@/lib/liveuamap/confirmedStrike";
+import { strikeBlast, type StrikeBlastKind } from "@/lib/strikeBlast";
+import type { StrikeText } from "@/lib/liveuamap/confirmedStrike";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import type { NewfeedsAttackPoint } from "@/lib/newfeeds";
 import { resolveNewsCoords } from "@/lib/news/newsStreamMapTags";
@@ -10,11 +12,19 @@ import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 
 /**
- * 지구 전역 공습 불꽃 — 드론·미사일·유도폭탄이 실제로 떨어진 곳.
+ * 지구 전역 공습 불꽃 — 드론·미사일·유도폭탄·공습·로켓·포격·폭발이 실제로 떨어진 곳.
  * 출처는 셋: liveuamap 속보, NewFeeds 공격 분류(이란·걸프·중동 일대), RSS 뉴스(지명을 좌표로 풀 수 있는 것).
  * 같은 사건은 한 번만 찍고, 가장 최신 것부터 상한까지 둔다.
  */
 export type StrikeOrigin = "liveuamap" | "telegram" | "newfeeds" | "rss" | "ukmto";
+
+/** 불꽃의 종류. 드론·미사일·유도폭탄은 기존 판별, 공습·로켓·포격·폭발은 `strikeBlast`가 정한다 */
+export type StrikeFlameKind = LiveuaStrikeKind | StrikeBlastKind;
+
+/** 기존 판별(드론·미사일·유도폭탄)을 먼저 보고, 아니면 공습·로켓·포격·폭발 판별을 본다 */
+function strikeHit(event: StrikeText): { kind: StrikeFlameKind } | null {
+  return liveuaConfirmedStrike(event) ?? strikeBlast(event);
+}
 
 export type StrikeFlame = {
   id: string;
@@ -23,7 +33,7 @@ export type StrikeFlame = {
   title: string;
   /** 큰 양피지에 싣는 사건 설명 */
   body: string;
-  kind: LiveuaStrikeKind;
+  kind: StrikeFlameKind;
   region: string;
   publishedAt: string;
   origin: StrikeOrigin;
@@ -53,7 +63,7 @@ export function flamesFromLiveua(
 ): StrikeFlame[] {
   const out: StrikeFlame[] = [];
   for (const ev of events) {
-    const hit = liveuaConfirmedStrike(ev);
+    const hit = strikeHit(ev);
     if (!hit || !Number.isFinite(ev.lat) || !Number.isFinite(ev.lng)) continue;
     const at = Date.parse(ev.publishedAt);
     if (Number.isFinite(at) && (now - at > STRIKE_FLAME_WINDOW_MS || at > now + 3_600_000)) continue;
@@ -84,7 +94,7 @@ export function flamesFromNewfeeds(
     if (!Number.isFinite(a.lat) || !Number.isFinite(a.lng)) continue;
     const at = a.publishedAt ? Date.parse(a.publishedAt) : Number.NaN;
     if (!Number.isFinite(at) || now - at > NEWFEEDS_MAX_AGE_MS || at > now + 3_600_000) continue;
-    const hit = liveuaConfirmedStrike({
+    const hit = strikeHit({
       title: a.title,
       body: a.summary,
       tags: [a.category],
@@ -189,7 +199,7 @@ export function flamesFromNews(
     if (!Number.isFinite(at) || now - at > RSS_MAX_AGE_MS || at > now + 3_600_000) continue;
     const coords = resolveStrikeCoords(item);
     if (!coords) continue;
-    const hit = liveuaConfirmedStrike({
+    const hit = strikeHit({
       title: item.title,
       body: item.summary ?? "",
       titleKo: item.titleKo,

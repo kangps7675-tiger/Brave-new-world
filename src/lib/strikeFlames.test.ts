@@ -114,3 +114,36 @@ describe("48시간 창 · 드론 타격 표현", () => {
     expect(STRIKE_FLAME_MAX).toBeGreaterThanOrEqual(400);
   });
 });
+
+describe("공습·로켓·포격·폭발 불꽃", () => {
+  it("공습·포격이 실제로 벌어진 NewFeeds 소식은 종류를 달아 불꽃이 된다", () => {
+    const flames = flamesFromNewfeeds(
+      [
+        nf({ id: "b1", title: "Israeli airstrike kills five in Gaza City", summary: "", category: "airstrike" }),
+        nf({ id: "b2", title: "Shelling of Pokrovsk wounds two civilians", summary: "", category: "shelling" }),
+      ],
+      NOW,
+    );
+    expect(flames.map((f) => f.kind)).toEqual(["airstrike", "shell"]);
+  });
+
+  it("가스 폭발·요격·경고처럼 전투가 아니거나 안 맞은 소식은 불꽃이 아니다", () => {
+    const flames = flamesFromNewfeeds(
+      [
+        nf({ id: "c1", title: "Gas explosion at a restaurant kills three", summary: "Army helps rescue.", category: "explosion" }),
+        nf({ id: "c2", title: "Rockets from Gaza intercepted over Ashkelon", summary: "", category: "rocket" }),
+        nf({ id: "c3", title: "Israel warns of airstrikes on Lebanon", summary: "", category: "airstrike" }),
+      ],
+      NOW,
+    );
+    expect(flames).toEqual([]);
+  });
+
+  it("드론이 나온 소식은 그대로 드론이다(공습 판별이 다시 읽지 않는다)", () => {
+    const flames = flamesFromNewfeeds(
+      [nf({ id: "d1", title: "Airstrike and drones struck a depot in Kharkiv", summary: "", category: "drone strike" })],
+      NOW,
+    );
+    expect(flames.map((f) => f.kind)).toEqual(["drone"]);
+  });
+});
