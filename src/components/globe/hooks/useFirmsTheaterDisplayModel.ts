@@ -1,5 +1,6 @@
 "use client";
 
+import { useDepsProbe } from "@/lib/useDepsProbe";
 import { useMemo } from "react";
 import type {
   ConflictZoneFeature,
@@ -291,6 +292,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
 
   /** 정적 포인트 + AI 전쟁지역 (FIRMS는 전용 불꽃 레이어) + 이란/우크라 전장 강도 원
    * UCDP는 원(네온점) 대신 사상자 HTML 라벨로만 표시 */
+  useDepsProbe("globeDisplayPoints", () => ({ conflictClusterPoints, newfeedsAttackDisplayPoints, staticGlobePoints, tzevaAdomDisplayPoints, ukraineTheaterIntensityPoints, tzevaAdomActive, newfeedsAttacks, ukraineGdeltNeonMarkers, gdeltTensionTags, scoredEvents }));
   const globeDisplayPoints = useMemo<GlobeDisplayPoint[]>(() => {
     const points: GlobeDisplayPoint[] = [
       ...staticGlobePoints.filter(

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDepsProbe } from "@/lib/useDepsProbe";
 import { useMemo } from "react";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { TransportPath } from "@/data/geoTypes";
@@ -268,6 +269,8 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       maritimeRoutePaths,
     ],
   );
+
+  useDepsProbe("htmlOverlayMarkers", () => ({ airportPortHtmlMarkers, chinaTheaterIncidentMarkers, koreaMissileIncidentMarkers, russiaStrikeIncidentMarkers, europeDroneIncidentMarkers, conflictEventMarkers, reconSatelliteMarkers, visibleCasualtySkullMarkers, exerciseHtmlMarkers, financialHubMarkers, reefWatchFeatureMarkers, reefWatchTrafficMarkers, frictionPinMarkers, frictionStageMarkers, shipMoveHtmlMarkers, navalActivityMarkers, landActivityMarkers, gdeltTagHtmlMarkers, newsStreamNeonMarkers, newsInsightCalloutMarkers, telegramNeonMarkers, globePoints, neptunHtmlMarkers, neptunImpactHtmlMarkers, nuclearStockpileMarkers, situationCalloutMarkers, ukraineSettlementHtmlMarkers, usCarrierHtmlMarkers, strategicPostureMarkers, strategicOverviewCalloutMarkers }));
 
   const htmlOverlayMarkers = useMemo<HtmlOverlayMarker[]>(() => {
     const markers: HtmlOverlayMarker[] = [
