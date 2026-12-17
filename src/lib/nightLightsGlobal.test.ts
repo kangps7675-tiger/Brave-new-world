@@ -116,7 +116,8 @@ describe("전 세계 야경 레이어 목록", () => {
   it("같은 시각에 낮 쪽 도시는 꺼지고 밤 쪽 도시는 켜진다(지구 전체를 볼 때도)", () => {
     const sun = { lat: 0, lon: 127 }; // 한국이 한낮
     const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-places-halo")!;
-    const stop = (nightLightsGlobalOpacity(spec, sun) as unknown[])[4];
+    // 줌 5.5(빛무리가 가장 센 지점)의 값. 줌 0~3.5는 히트맵이 맡아 0이다.
+    const stop = (nightLightsGlobalOpacity(spec, sun) as unknown[])[8];
     expect(evalExpr(stop, { la: 37.5, lo: 127 })).toBe(0); // 서울, 낮
     expect(evalExpr(stop, { la: 40.7, lo: -74 })).toBeGreaterThan(spec.max * 0.9); // 뉴욕, 밤
     expect(evalExpr(stop, { la: 51.5, lo: 0 })).toBeGreaterThan(0.1); // 런던, 한밤으로 가는 중
