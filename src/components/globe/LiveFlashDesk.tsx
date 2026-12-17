@@ -436,6 +436,8 @@ export function LiveFlashDesk({
    * 첫 화면에서는 울리지 않는다(이미 받은 목록이니 "도착"이 아니다).
    */
   const [landedIds, setLandedIds] = useState<ReadonlySet<string>>(() => new Set());
+  /** 카드 id → 깜빡임이 시작된 시각(ms). 카드가 다른 묶음으로 옮겨 다시 그려져도 이어서 돈다 */
+  const landedAtRef = useRef<Map<string, number>>(new Map());
   const landedTimersRef = useRef<Map<string, number>>(new Map());
   const firstArriveTimerRef = useRef<number | null>(null);
   useEffect(() => {
@@ -462,11 +464,14 @@ export function LiveFlashDesk({
       for (const id of fresh) next.add(id);
       return next;
     });
+    const startedAt = Date.now();
     for (const id of fresh) {
       const prev = landedTimersRef.current.get(id);
       if (prev != null) window.clearTimeout(prev);
+      landedAtRef.current.set(id, startedAt);
       const timer = window.setTimeout(() => {
         landedTimersRef.current.delete(id);
+        landedAtRef.current.delete(id);
         setLandedIds((cur) => {
           if (!cur.has(id)) return cur;
           const next = new Set(cur);
@@ -482,6 +487,7 @@ export function LiveFlashDesk({
     () => () => {
       for (const timer of landedTimersRef.current.values()) window.clearTimeout(timer);
       landedTimersRef.current.clear();
+      landedAtRef.current.clear();
       if (firstArriveTimerRef.current != null) window.clearTimeout(firstArriveTimerRef.current);
       firstArriveTimerRef.current = null;
     },
@@ -900,6 +906,10 @@ export function LiveFlashDesk({
                   const fresh = now - it.at <= NEW_WINDOW_MS;
                   const delay = arriveDelay.get(it.id);
                   const on = it.id === item?.id;
+                  // 새 카드 깜빡임은 시작 시각을 빼고 이어서 돈다 — 다른 묶음으로 옮겨져 다시 그려져도 처음부터 되풀이되지 않는다
+                  const landed = landedIds.has(it.id);
+                  const landedAt = landed ? (landedAtRef.current.get(it.id) ?? null) : null;
+                  const landedElapsed = landedAt != null ? Math.max(0, Date.now() - landedAt) : null;
                   const card = photoFor(it);
                   const thumbOk = card && !brokenThumbs.has(card.url);
                   const summary = en ? summaryOf(it, en) : tr(summaryOf(it, en));
@@ -914,9 +924,14 @@ export function LiveFlashDesk({
                   return (
                     <div
                       key={it.id}
-                      className={`border-b ${landedIds.has(it.id) ? "flash-card-hot" : ""}`}
+                      className={`border-b ${landed ? "flash-card-hot" : ""}`}
                       // 화면 밖 카드는 배치·그림을 건너뛴다 — 카드가 많아도 스크롤이 가볍다
-                      style={{ borderColor: RULE_ROW, contentVisibility: "auto", containIntrinsicSize: "132px" }}
+                      style={{
+                        borderColor: RULE_ROW,
+                        contentVisibility: "auto",
+                        containIntrinsicSize: "132px",
+                        animationDelay: landedElapsed != null ? `-${landedElapsed}ms` : undefined,
+                      }}
                     >
                       <div className="group flex items-stretch">
                       <button
@@ -925,11 +940,16 @@ export function LiveFlashDesk({
                         aria-current={on}
                         data-flash-card
                         className={`flex min-w-0 flex-1 gap-2.5 py-3 pl-3.5 pr-1.5 text-left transition-colors ${
-                          landedIds.has(it.id) ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
+                          landed ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
                         } ${on ? "bg-cv-paperRaised" : "hover:bg-cv-paperRaised"}`}
                         style={{
                           boxShadow: on ? `inset 2px 0 0 ${INK}` : fresh ? `inset 2px 0 0 ${ALERT_INK}` : undefined,
-                          animationDelay: delay != null ? `${delay}ms` : undefined,
+                          animationDelay:
+                            landedElapsed != null
+                              ? `-${Math.min(landedElapsed, 420)}ms`
+                              : delay != null
+                                ? `${delay}ms`
+                                : undefined,
                         }}
                       >
                       {thumbOk ? (
