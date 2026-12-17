@@ -27,6 +27,7 @@ import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
 import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
+import { takeFreshCardIds } from "@/lib/liveDesk/cardBlink";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { flashVerdictHint, flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
