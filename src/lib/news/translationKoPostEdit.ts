@@ -14,6 +14,8 @@ type Rule = {
   source: RegExp;
   /** 원문이 이 표현도 갖고 있으면 손대지 않는다(다른 뜻으로 쓰인 경우) */
   unless?: RegExp;
+  /** 번역문에 이미 이 표현이 있으면 손대지 않는다(약어를 한 번만 풀어 쓸 때) */
+  skipIfTranslated?: RegExp;
   from: RegExp;
   to: string;
 };
@@ -69,6 +71,42 @@ const RULES: readonly Rule[] = [
     to: "하르키우",
   },
   {
+    // DPR = 도네츠크인민공화국(러시아가 세운 점령지 행정 단위). 번역기가 DPRK(북한)로 읽어
+    // "조선민주주의인민공화국(DPR)"으로 옮겼다(2026-12-17 심층 보고서, TASS 기사). 원문이 북한 기사이면 손대지 않는다.
+    source: /\bDPR\b|Donetsk\s+People'?s\s+Republic|ДНР/,
+    unless: /\bDPRK\b|\bKorea|Pyongyang|Democratic\s+People'?s\s+Republic/i,
+    from: /(?:조선\s*)?민주주의\s*인민\s*공화국|북한/g,
+    to: "도네츠크인민공화국",
+  },
+  {
+    // 번역문에 DPR만 남았으면 처음 한 번 풀어 쓴다(약어는 처음 나올 때 뜻을 단다)
+    source: /\bDPR\b/,
+    unless: /\bDPRK\b|\bKorea|Pyongyang|Democratic\s+People'?s\s+Republic/i,
+    skipIfTranslated: /도네츠크/,
+    from: /(?<![A-Za-z(])DPR(?![A-Za-z)])/,
+    to: "도네츠크인민공화국(DPR)",
+  },
+  {
+    // LPR = 루한스크인민공화국. 라오스(Lao PDR)로 옮기는 일을 막는다.
+    source: /\bLPR\b|Lu[hg]ansk\s+People'?s\s+Republic|ЛНР/,
+    unless: /\bLaos?\b|\bLao\s+PDR\b/i,
+    from: /라오스?\s*인민\s*(?:민주\s*)?공화국|라오스/g,
+    to: "루한스크인민공화국",
+  },
+  {
+    source: /\bLPR\b/,
+    unless: /\bLaos?\b|\bLao\s+PDR\b/i,
+    skipIfTranslated: /루한스크|루간스크/,
+    from: /(?<![A-Za-z(])LPR(?![A-Za-z)])/,
+    to: "루한스크인민공화국(LPR)",
+  },
+  {
+    // 루간스크는 러시아어 발음. 한국 표기는 우크라이나어 발음을 따른다(키이우와 같은 원칙).
+    source: /Луганськ|Луганск|\bLuhansk\b|\bLugansk\b|\bLPR\b/i,
+    from: /루간스크/g,
+    to: "루한스크",
+  },
+  {
     // 반응성 = 제트. 「реактивний БпЛА」(제트 드론)를 화학 용어처럼 옮긴다.
     source: /реактивн|\bjet[- ]powered\b/i,
     from: /반응성/g,
@@ -92,6 +130,7 @@ export function fixKoreanTranslation(source: string, translated: string): string
   for (const rule of RULES) {
     if (!rule.source.test(src)) continue;
     if (rule.unless?.test(src)) continue;
+    if (rule.skipIfTranslated?.test(out)) continue;
     out = out.replace(rule.from, rule.to);
   }
   return out;

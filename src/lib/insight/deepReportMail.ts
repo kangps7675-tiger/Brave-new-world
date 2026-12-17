@@ -9,6 +9,10 @@ import type { UkraineEventSummary } from "../ukraineEvents/summary";
 import { esc } from "../emailLinkCard";
 import type { NewsStreamItem } from "../news/types";
 import type { PolledDoc } from "../officialDocs/matchPolled";
+import { docIssuerName } from "../officialDocs/issuerDisplay";
+import { fixKoreanTranslation } from "../news/translationKoPostEdit";
+import { outletName } from "../news/outletDisplay";
+import { normalizeKoMilitaryTerms } from "../militaryTerms";
 import {
   groundedDeepNarrative,
   type DeepDraftKey,
@@ -112,6 +116,11 @@ function normTitle(title: string): string {
   return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 40);
 }
 
+/** 한국어 번역문을 원문과 대조해 흔한 오역과 군사 약어를 바로잡는다(되풀이해도 결과가 같다) */
+function koFix(source: string, translated: string): string {
+  return normalizeKoMilitaryTerms(fixKoreanTranslation(source, translated));
+}
+
 export function deepReportCategory(id: DeepReportCategoryId) {
   return DEEP_REPORT_CATEGORIES.find((c) => c.id === id) ?? DEEP_REPORT_CATEGORIES[0];
 }
@@ -160,11 +169,14 @@ export function pickCategoryNews(
     const key = normTitle(row.title) || row.n.link;
     if (seen.has(key)) continue;
     seen.add(key);
-    const summary = ko ? row.n.bodyKo?.trim() || row.n.summary?.trim() : row.n.summary?.trim() || row.n.bodyKo?.trim();
+    const summaryRaw = ko ? row.n.bodyKo?.trim() || row.n.summary?.trim() : row.n.summary?.trim() || row.n.bodyKo?.trim();
+    // 저장된 번역이 예전 오역(DPR→조선민주주의인민공화국 등)을 달고 있어도 메일에 싣기 전에 원문과 대조해 바로잡는다
+    const title = ko ? koFix(row.n.title ?? "", row.title) : row.title;
+    const summary = ko && summaryRaw ? koFix(`${row.n.title ?? ""} ${row.n.summary ?? ""}`, summaryRaw) : summaryRaw;
     items.push({
       id: row.n.id,
-      title: row.title,
-      source: (row.n.publisher || row.n.source || "").trim(),
+      title,
+      source: outletName(row.n.publisher || row.n.source, lang),
       link: row.n.link,
       at: row.at,
       summary: summary ? summary.slice(0, MAX_MATERIAL_SUMMARY) : undefined,
@@ -205,11 +217,13 @@ export function pickCategoryDocs(
     const key = normTitle(row.title) || row.d.url;
     if (seen.has(key)) continue;
     seen.add(key);
-    const summary = ko ? row.d.summaryKo?.trim() || row.d.summary?.trim() : row.d.summaryEn?.trim() || row.d.summary?.trim();
+    const summaryRaw = ko ? row.d.summaryKo?.trim() || row.d.summary?.trim() : row.d.summaryEn?.trim() || row.d.summary?.trim();
+    const title = ko ? koFix(row.d.title ?? "", row.title) : row.title;
+    const summary = ko && summaryRaw ? koFix(`${row.d.title ?? ""} ${row.d.summary ?? ""}`, summaryRaw) : summaryRaw;
     out.push({
       id: row.d.id,
-      title: row.title,
-      issuer: (row.d.agency || row.d.issuerId || "").trim(),
+      title,
+      issuer: docIssuerName({ agency: row.d.agency, issuerId: row.d.issuerId, url: row.d.url }, lang),
       kind: row.d.kind,
       date: new Date(row.at).toISOString().slice(0, 10),
       link: row.d.url,
