@@ -12,6 +12,7 @@ import {
 } from "@/lib/caseFile/procedureChecklists";
 import { evidenceSourceKind } from "@/lib/caseFile/sourceKind";
 import { getCaseFile } from "@/lib/caseFile/store";
+import { buildVerdictHistory, formatElapsed, stepTitle } from "@/lib/caseFile/verdictHistory";
 import { effectiveClaimVerdict, explainCaseVerdict, VERDICT_LABEL as VERDICT_KO } from "@/lib/caseFile/verdict";
 import type { ClaimKind, Verdict } from "@/lib/caseFile/types";
 import { absoluteUrl } from "@/lib/siteUrl";
@@ -111,6 +112,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
 
   const { caseFile, revisions } = found;
   const explanation = explainCaseVerdict(caseFile);
+  const history = buildVerdictHistory(revisions);
   const evidenceCount = caseFile.claims.reduce(
     (n, c) => n + c.evidence.length,
     0,
@@ -371,6 +373,49 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
             );
           })}
         </section>
+
+        {history.steps.length > 0 ? (
+          <section className="mt-8" data-case-verdict-history>
+            <h2 className="text-sm font-semibold text-slate-100">판정이 바뀐 기록</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              수정할 때마다 그때의 판정이 남습니다. 지우거나 고쳐 쓰지 않고 뒤에 이어 붙입니다.
+              {history.msToFirstConfirmed !== null
+                ? ` 처음 기록에서 「확인」까지 ${formatElapsed(history.msToFirstConfirmed)} 걸렸습니다.`
+                : " 아직 「확인」에 이르지 못했습니다."}
+              {history.downgrades > 0 ? ` 「확인」에서 내려간 적이 ${history.downgrades}번 있습니다.` : ""}
+            </p>
+            <ol className="mt-3 space-y-3">
+              {history.steps.map((step) => (
+                <li key={step.rev} className="rounded-lg border border-white/8 bg-black/20 p-3">
+                  <p className="text-sm font-medium text-slate-100">{stepTitle(step)}</p>
+                  <p className="mt-0.5 font-mono text-xs text-slate-500">
+                    rev {step.rev} · {step.at}
+                  </p>
+                  {step.reason ? <p className="mt-1 text-xs text-slate-400">{step.reason}</p> : null}
+                  {step.addedEvidence.length > 0 ? (
+                    <ul className="mt-2 space-y-1 text-xs text-slate-400">
+                      {step.addedEvidence.map((e, i) => (
+                        <li key={`${step.rev}-${i}`}>
+                          {ROLE_KO[e.role] ?? e.role} ·{" "}
+                          {e.sourceKey} · 강도 {STRENGTH_KO[e.strength] ?? e.strength}
+                          {e.shows ? ` · ${e.shows}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {step.removedEvidenceCount > 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">빠진 근거 {step.removedEvidenceCount}건</p>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+            {history.unreadable > 0 ? (
+              <p className="mt-2 text-xs text-slate-500">
+                읽지 못한 수정 기록 {history.unreadable}건은 건너뛰었습니다.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
 
         {caseFile.article.text ? (
           <section className="mt-8">
