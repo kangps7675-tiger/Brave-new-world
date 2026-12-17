@@ -147,7 +147,7 @@ export function aisSurfaceCombatantIconId(facing: Facing): string {
 /** 잠수함 — 탑다운 헐 하나를 침로만큼 회전 (항모·위장선과 동일 방식) */
 export const AIS_SUBMARINE_ICON_ID = "ais-submarine-topdown-ink1";
 /** 위장·다크플리트 — 俯視 헐 하나를 침로만큼 `icon-rotate`로 돌린다. */
-export const AIS_DISGUISED_ICON_ID = "ais-disguised-topdown-ink1";
+export const AIS_DISGUISED_ICON_ID = "ais-disguised-alert1";
 
 function loadSvgImage(svg: string, width: number, height: number): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
