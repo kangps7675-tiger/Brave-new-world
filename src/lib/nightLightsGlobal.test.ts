@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  NIGHT_DOT_FILTER,
+  NIGHT_DOT_MIN_LIGHT,
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
@@ -78,7 +80,7 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(lampStart).toBeLessThanOrEqual(12);
   });
 
-  it("줌 6~19 어디서나 켜진 층이 6개 아래로 내려가지 않는다(줌인 중 디테일이 움푹 꺼지지 않는다)", async () => {
+  it("줌 6~19 어디서나 켜진 층이 5개 아래로 내려가지 않는다(줌인 중 디테일이 움푹 꺼지지 않는다. 도시 점을 줌 6.5 아래에서 뺀 뒤 6에서 5)", async () => {
     const { CITY_GLOW_SPECS } = await import("./nightSideLayer");
     const at = (stops: readonly (readonly [number, number])[], z: number) => {
       if (z <= stops[0][0]) return stops[0][1];
@@ -93,7 +95,7 @@ describe("전 세계 야경 레이어 목록", () => {
     for (let z = 6; z <= 19; z += 0.25) {
       const global = NIGHT_LIGHTS_GLOBAL_SPECS.filter((sp) => at(sp.stops, z) >= 0.5).length;
       const base = CITY_GLOW_SPECS.filter((c) => (z - c.fadeFrom) / (c.fadeTo - c.fadeFrom) >= 0.5).length;
-      expect(global + base, `줌 ${z}`).toBeGreaterThanOrEqual(6);
+      expect(global + base, `줌 ${z}`).toBeGreaterThanOrEqual(5);
     }
   });
 
@@ -170,10 +172,26 @@ describe("전 세계 야경 레이어 목록", () => {
         expect(at(id, z), `${id} 줌 ${z}`).toBeLessThanOrEqual(0.01);
       }
     }
-    // 줌 4.5를 넘어도 히트맵은 서서히 줄어든다. 줌 7에는 점이 이미 다 켜져 있고 히트맵도 아직 남아 빈 곳이 갑자기 어두워지지 않는다
-    expect(at("night-places-halo", 7)).toBe(1);
+    // 도시 점은 줌 6.5 아래에서는 어디서도 찍히지 않는다(점 네온 금지). 줌 8부터 다 켜진다
+    for (const z of [0, 2, 4, 5, 6, 6.5]) {
+      for (const id of ["night-places-halo", "night-places-core"]) expect(at(id, z), `${id} 줌 ${z}`).toBe(0);
+    }
+    expect(at("night-places-halo", 8)).toBe(1);
+    // 줌 4.5를 넘어도 히트맵은 서서히 줄어든다. 점이 켜지는 줌 7~8에도 히트맵이 남아 빈 곳이 갑자기 어두워지지 않는다
     expect(at("night-places-heat", 7)).toBeGreaterThan(0.7);
     expect(at("night-places-heat", 11)).toBe(0);
+  });
+
+  it("점은 면적이 없고 불이 켜진 작은 도시에만 찍힌다", () => {
+    for (const id of ["night-places-halo", "night-places-core"]) {
+      expect(NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!.filter).toBe(NIGHT_DOT_FILTER);
+    }
+    const features = readJson("places.json").features as { properties: { u?: number; e?: number } }[];
+    const dots = features.filter((f) => f.properties.u !== 1 && (f.properties.e ?? 1) >= NIGHT_DOT_MIN_LIGHT);
+    // 면적 안 도시는 점에서 빠지고 작은 도시·마을만 남는다. 숫자는 자료를 다시 구울 때 크게 바뀌면 이 범위를 같이 본다
+    expect(features.some((f) => f.properties.u === 1)).toBe(true);
+    expect(dots.length).toBeGreaterThan(500);
+    expect(dots.length).toBeLessThan(features.length * 0.6);
   });
 
   it("위성 야경 타일 주소는 코드에 남아 있지 않다", () => {
