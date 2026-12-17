@@ -4513,7 +4513,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "text-optional": true,
                 "text-allow-overlap": false,
                 "text-ignore-placement": false,
-                "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+                "text-font": ["Noto Sans Regular"],
                 "text-max-width": 8,
               }}
               paint={{
@@ -4604,7 +4604,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "text-optional": true,
                 "text-allow-overlap": false,
                 "text-ignore-placement": false,
-                "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+                "text-font": ["Noto Sans Regular"],
                 "text-max-width": 9,
               }}
               paint={{
@@ -4679,7 +4679,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "text-optional": true,
                 "text-allow-overlap": false,
                 "text-ignore-placement": false,
-                "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+                "text-font": ["Noto Sans Regular"],
                 "text-max-width": 9,
               }}
               paint={{
@@ -4831,7 +4831,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               minzoom={3.2}
               layout={{
                 "text-field": ["get", "facilityLabel"],
-                "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+                "text-font": ["Noto Sans Regular"],
                 "text-size": 11,
                 "text-anchor": "top",
                 "text-offset": [0, 0.9],
@@ -5257,7 +5257,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "text-size": LABEL_TEXT_SIZE_BY_ZOOM,
                 "text-offset": [0, 0.8],
                 "text-anchor": "top",
-                "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+                "text-font": ["Noto Sans Regular"],
               }}
               paint={{
                 "text-color": ["get", "color"],
@@ -5313,7 +5313,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 ],
                 "text-offset": [0, 1.05],
                 "text-anchor": "top",
-                "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+                "text-font": ["Noto Sans Regular"],
                 "text-allow-overlap": true,
                 "text-ignore-placement": true,
               }}
