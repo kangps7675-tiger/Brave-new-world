@@ -631,6 +631,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   // 약한 기기·초경량 모드의 줌 상한(`mapGlobeRef`가 읽는다)
   const liteCapRef = useRef(ultraLite);
   liteCapRef.current = ultraLite || !extrasFit;
+
+  /**
+   * 가만히 있는 지도에서 색만 바꾸는 맥동(속보 네온·FIRMS 불꽃·공습 불꽃)은 한 번 칠할 때마다 지도 전체가
+   * 다시 그려진다. 세 개를 합치면 초당 20번이 넘어서 약한 GPU에는 상시 부담이다. 초경량·약한 기기에서는 멈춘다.
+   */
+  const idlePulseOk = !props.ultraLite && extrasFit;
   useEffect(() => {
     setExtrasFit(deviceFitsExtras());
   }, []);
@@ -1787,7 +1793,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
   /** 속보 네온 깜빡임 — fresh 후광만 천천히 숨 쉬듯. 움직이는 중·숨김 탭·모션 줄이기에선 멈춘다 */
   useEffect(() => {
-    if (!mapLoaded || flashNeonData.length === 0 || prefersReducedMotion()) return;
+    if (!mapLoaded || flashNeonData.length === 0 || prefersReducedMotion() || !idlePulseOk) return;
     let raf = 0;
     let last = 0;
     const tick = (now: number) => {
@@ -1810,7 +1816,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [flashNeonData.length, mapLoaded]);
+  }, [flashNeonData.length, mapLoaded, idlePulseOk]);
 
   /**
    * 새 속보 고리 — 새로 들어온 최근 속보의 자리에 고리가 한 번 퍼진다(규칙은 lib/newItemPing).
@@ -3036,9 +3042,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
   useEffect(() => {
     if (!mapLoaded || firmsFiresData.length === 0) return;
-    if (
-      prefersReducedMotion()
-    ) {
+    if (prefersReducedMotion() || !idlePulseOk) {
       return;
     }
 
@@ -3067,7 +3071,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     };
     const id = window.setInterval(tick, FIRMS_PULSE_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [firmsFiresData.length, mapLoaded]);
+  }, [firmsFiresData.length, mapLoaded, idlePulseOk]);
 
   useEffect(() => {
     if (!mapLoaded || liveuaStrikesData.length === 0) return;
@@ -3077,7 +3081,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
   /** 공습 불꽃 네온 깜빡임 — 촛불처럼 불규칙하게 밝기만 흔든다 (크기는 고정) */
   useEffect(() => {
-    if (!mapLoaded || liveuaStrikesData.length === 0 || prefersReducedMotion()) return;
+    if (!mapLoaded || liveuaStrikesData.length === 0 || prefersReducedMotion() || !idlePulseOk) return;
     // 불꽃 깜빡임도 인터벌로 — 프레임 콜백을 60Hz로 깨울 이유가 없다
     const STRIKE_FLICKER_INTERVAL_MS = 90;
     const tick = () => {
@@ -3097,7 +3101,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     };
     const id = window.setInterval(tick, STRIKE_FLICKER_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [liveuaStrikesData.length, mapLoaded]);
+  }, [liveuaStrikesData.length, mapLoaded, idlePulseOk]);
 
   useEffect(() => {
     if (!mapLoaded) return;
