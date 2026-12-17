@@ -111,7 +111,8 @@
 - 그 아래 입력들은 12~20번대이고 실제 데이터가 바뀌는 횟수로 보여 고치지 않았다. 이 수정의 효과는 아래 다섯·여섯 번째 측정에서 쟀다.
 - 글꼴 404(2026-12-18): 지도 라벨 6곳(`MapGlobeView`)이 `Open Sans Regular`와 `Arial Unicode MS Regular`를 묶어 요청해서 OpenFreeMap 글리프 서버가 404를 돌려줬다(`Noto Sans Regular`는 200). 한 글꼴로 바꿨다. `osmTiles/style.ts`는 글리프 서버가 `demotiles.maplibre.org`라 Open Sans를 그대로 쓴다. 이 404가 끊김의 원인인지는 재지 못했고, 라벨 글자 모양이 바뀌었는지는 화면으로 보지 못했다.
 - 다섯·여섯 번째 측정(2026-12-18, #865 배포 뒤): 다섯 번째(144초)는 배포가 끝나기 전에 시작했을 수 있어 옛 빌드일 수 있다. 여섯 번째(117초)가 새 빌드다. 초당 다시 그린 횟수는 4차 0.63번, 5차 0.53번, 6차 0.33번이고 `neptunHtmlMarkers`는 0.49번, 0.31번, 0.11번이다. 비교 대비 다시 그린 비율은 67%로 4차(78%)와 비슷하다. 비교 횟수 자체가 줄었으므로 비율이 아니라 초당 횟수로 본다. 측정마다 돌린 정도와 시간이 달라 오차가 있다.
-- 남은 큰 줄: `conflictClusterRings`·`firmsCombatFireIds`·`firmsDisplayPoints`가 같이 31번, `staticGlobePoints`·`airportPortHtmlMarkers`가 26번이다. 앞의 셋은 함께 바뀌므로 뿌리가 하나로 보인다. 뒤의 둘은 정적 데이터인데 바뀌므로 카메라나 화면 범위를 따라가는 입력이 의심된다. 코드는 아직 보지 않았고 고치지 않았다.
+- 일곱 번째 측정(2026-12-18, 6차와 같은 빌드, 180초): 지도 비교 197번 중 127번 다시 그렸다. 초당 0.71번으로 6차(0.33번)보다 많은데, 코드가 같으므로 이번에 더 많이 돌리고 줌했기 때문으로 본다. 그래서 두 측정은 비교하지 않는다. 다시 그린 127번 가운데 `conflictClusterRings`·`firmsCombatFireIds`·`firmsDisplayPoints`가 92번, `staticGlobePoints`·`airportPortHtmlMarkers`가 85번 바뀌어 둘이 약 70%를 차지했다.
+- 뿌리 둘을 찾아 고쳤다. 앞의 셋은 `useFirmsTheaterDisplayModel`의 `visibleFirmsFires`가 카메라 위치를 입력으로 받아 화면 안 화재 점을 거르는데, 결과가 같아도 카메라가 움직일 때마다 새 배열이 되는 것이 원인이다. 뒤의 둘은 `useGlobeStaticLayers`의 `visibleStaticPoints`가 같은 이유로 새 배열이 되는 것이다(`staticGlobePoints`는 점마다 복사하므로 그 앞에서 감싼다). 둘 다 거르는 함수가 원본 객체를 그대로 돌려주는 것을 코드에서 확인하고 `useStableArray`로 감쌌다. 효과는 이 수정이 배포된 뒤 같은 방법으로 다시 잰다. 공항·항만은 지구본에서 이미 뗐으므로 `airportPortHtmlMarkers`는 이름만 남은 정적 마커 목록이다.
 - 측정한 PC는 Intel i3-8145U(코어 2개, 스레드 4개), RAM 8GB, UHD 620이다. `deviceFitsExtras()`가 약한 기기로 잡는 사양이고, 측정 때 초경량 모드가 켜져 있었을 가능성이 높다(켰는지는 확인하지 못했다). 필성은 이 PC에서 잘 돌아간다고 했다. 초경량을 해제하면 이미지가 안 뜨고 지연이 심해서, 초경량 모드(자동 전환과 레이어 패널 토글)는 그대로 둔다. 해제했을 때 이미지가 안 뜨는 원인은 찾지 못했다. 끊김이 줄었는지는 프레임으로 재지 못했고 체감 말씀만 있다.
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
