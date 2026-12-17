@@ -991,6 +991,41 @@ export const SATELLITE_IMAGERY_ATTRIBUTION =
 export const SATELLITE_IMAGERY_MAX_NATIVE_ZOOM = 19;
 
 /**
+ * 저줌 바탕 — NASA Blue Marble(음영 기복 + 해저 지형, GIBS).
+ *
+ * Esri 위성 사진은 지역마다 촬영 시기와 색이 달라 지구 전체를 한눈에 보면 이음새와 색 얼룩이 생긴다.
+ * Blue Marble은 한 장의 일관된 합성이라 땅 색이 고르고 바다가 수심에 따라 짙어진다.
+ * 타일 해상도가 줌 8(약 600m/px)에서 끝나므로 줌 3.5부터 Esri가 그 위로 올라오고 줌 8.5에서 이쪽이 사라진다.
+ *
+ * 주소는 GIBS WMTS 설명서(GoogleMapsCompatible_Level8, JPEG, 시간 차원 없음)에서 확인했다.
+ * NASA 자료라 퍼블릭 도메인이고 키가 필요 없다.
+ */
+export const BLUE_MARBLE_SOURCE_ID = "basemap-blue-marble";
+export const BLUE_MARBLE_LAYER_ID = "basemap-blue-marble-layer";
+export const BLUE_MARBLE_TILES = [
+  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+];
+export const BLUE_MARBLE_ATTRIBUTION = "Blue Marble © NASA Earth Observatory · GIBS";
+export const BLUE_MARBLE_MAX_NATIVE_ZOOM = 8;
+/** 이 줌 위에서는 레이어를 아예 그리지 않아 타일을 더 받지 않는다 */
+export const BLUE_MARBLE_LAYER_MAX_ZOOM = 9;
+/**
+ * 줌 7.5까지 꽉 차고 8.5에서 0. Esri가 0.9 안팎으로 올라온 뒤에 빠져야
+ * 두 사진이 겹치는 구간에서 바탕(검정)이 비쳐 순간적으로 어두워지지 않는다.
+ */
+export const BLUE_MARBLE_RASTER_OPACITY_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  1,
+  7.5,
+  1,
+  8.5,
+  0,
+] as const;
+
+/**
  * 이 줌 아래에서는 위성 레이어를 아예 그리지 않는다.
  * 인텔은 투명도가 0이어도 레이어가 보이면 타일을 받아 오므로,
  * 저줌(지구본 전체)에서 대역폭·배터리를 쓰지 않게 레이어 minzoom으로 막는다.
@@ -999,10 +1034,11 @@ export const SATELLITE_IMAGERY_MAX_NATIVE_ZOOM = 19;
 export const SATELLITE_LAYER_MIN_ZOOM = 4.5;
 
 /**
- * 인텔 모드(일반)는 전역뷰(줌 0)부터 위성 지형을 은은하게 깐다.
+ * 인텔 모드(일반)는 줌 0~3.5를 Blue Marble이 맡고, Esri 사진은 줌 3.5부터 받는다.
+ * 레이어가 보이면 투명도가 0이어도 타일을 받으므로, 쓰지 않는 줌에서는 아예 막는다.
  * 초경량 모드에서는 위의 4.5를 그대로 써서 저줌 타일 다운로드를 늘리지 않는다.
  */
-export const INTEL_SATELLITE_LAYER_MIN_ZOOM = 0;
+export const INTEL_SATELLITE_LAYER_MIN_ZOOM = 3.5;
 
 /**
  * 지형(terrain) — 저줌은 벡터만, 중줌부터 서서히 드러나고 고줌에서 풀 선명.
@@ -1023,9 +1059,9 @@ const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
 ] as const;
 
 /**
- * 인텔 — 낮 쪽에서 대낮 지형이 환하게 읽히는 실제 지형색.
- * 전역뷰(줌 0~5)에서도 사하라·아라비아 같은 낮 지형이 환하게(0.42~0.54) 깔리고,
- * 지역 뷰(6.5)부터 0.64로 올라가 12를 넘으면 0.84에서 멈춘다.
+ * 인텔 — Esri 사진은 Blue Marble 위로 줌 3.5~7에서 올라온다.
+ * 줌 3.5 아래는 레이어 자체가 꺼져 있고(타일을 받지 않는다), 5.5에서 0.5, 7에서 0.85,
+ * 8.5부터 Blue Marble이 사라지며 0.94~0.95로 선다.
  * 1로 올리지 않는 이유: 마커·전선·라벨이 위에서 읽혀야 한다.
  * 낮/밤 명암은 이 위에 덮이는 night-side-shade가 밤 쪽을 눌러서 만든다.
  */
@@ -1033,16 +1069,12 @@ export const INTEL_SATELLITE_RASTER_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
+  3.5,
   0,
-  0.8,
-  2,
-  0.84,
-  4,
-  0.88,
-  5,
-  0.9,
-  6.5,
-  0.92,
+  5.5,
+  0.5,
+  7,
+  0.85,
   8.5,
   0.94,
   12,
@@ -1125,7 +1157,7 @@ export const INTEL_LAND_FADE_OPACITY_EXPR = [
 ] as const;
 
 /**
- * 인텔 바다 — 저줌(0~5)에서는 딥 네이비를 조금 비워 아래 위성 바다의 해구 음영이 은은히 비친다.
+ * 인텔 바다 — 저줌(0~5)에서는 딥 네이비를 거의 비워 아래 Blue Marble 바다의 수심 색이 비친다.
  * 지역 줌(6.5)부터 다시 꽉 채워 INTEL_OCEAN_FILL 고유의 딥 네이비로 돌아간다.
  */
 export const INTEL_WATER_FADE_OPACITY_EXPR = [
@@ -1133,13 +1165,13 @@ export const INTEL_WATER_FADE_OPACITY_EXPR = [
   ["linear"],
   ["zoom"],
   0,
-  0.2,
+  0.1,
   3,
-  0.24,
+  0.12,
   5,
-  0.4,
+  0.28,
   6.5,
-  0.7,
+  0.65,
   8.5,
   1,
 ] as const;
@@ -1173,6 +1205,46 @@ export type BasemapSatelliteOptions = {
   /** 초경량 모드 — 저줌 위성 타일을 받지 않고 기존 minzoom(4.5)을 유지한다 */
   ultraLite?: boolean;
 };
+
+/**
+ * 저줌 Blue Marble을 Esri 사진 바로 아래에 깐다. 저줌 사진을 쓰는 인텔(일반)에서만 켜고,
+ * 지형 모드·초경량 모드는 예전처럼 저줌에 사진을 받지 않는다. 꺼야 하면 레이어를 내린다.
+ */
+function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
+  if (!enabled) {
+    if (map.getLayer(BLUE_MARBLE_LAYER_ID)) map.removeLayer?.(BLUE_MARBLE_LAYER_ID);
+    return;
+  }
+  if (!map.getSource(BLUE_MARBLE_SOURCE_ID)) {
+    map.addSource?.(BLUE_MARBLE_SOURCE_ID, {
+      type: "raster",
+      tiles: BLUE_MARBLE_TILES,
+      tileSize: 256,
+      minzoom: 0,
+      maxzoom: BLUE_MARBLE_MAX_NATIVE_ZOOM,
+      attribution: BLUE_MARBLE_ATTRIBUTION,
+    });
+  }
+  if (map.getLayer(BLUE_MARBLE_LAYER_ID)) {
+    map.setPaintProperty?.(BLUE_MARBLE_LAYER_ID, "raster-opacity", BLUE_MARBLE_RASTER_OPACITY_EXPR);
+    return;
+  }
+  map.addLayer?.(
+    {
+      id: BLUE_MARBLE_LAYER_ID,
+      type: "raster",
+      source: BLUE_MARBLE_SOURCE_ID,
+      minzoom: 0,
+      maxzoom: BLUE_MARBLE_LAYER_MAX_ZOOM,
+      paint: {
+        "raster-fade-duration": 0,
+        "raster-opacity": BLUE_MARBLE_RASTER_OPACITY_EXPR,
+        "raster-resampling": "linear",
+      },
+    },
+    map.getLayer(SATELLITE_IMAGERY_LAYER_ID) ? SATELLITE_IMAGERY_LAYER_ID : satelliteBeforeId(map),
+  );
+}
 
 export function applyBasemapSatelliteImagery(
   map: BasemapMapLike,
@@ -1223,6 +1295,8 @@ export function applyBasemapSatelliteImagery(
         paint["raster-contrast"] ?? 0,
       );
     }
+
+    applyBlueMarbleBase(map, lowZoomImagery);
 
     if (mode === "intel") applyIntelBoundaryContrast(map);
     const layers = map.getStyle()?.layers ?? [];
