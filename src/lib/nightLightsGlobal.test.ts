@@ -6,6 +6,7 @@ import {
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
   lightByE,
+  nightRamp,
   nightLightsGlobalOpacity,
   nightLightsGlobalSpecsFor,
   nightLightsOpacityProp,
@@ -174,6 +175,20 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(at("night-places-halo", 7)).toBe(1);
     expect(at("night-places-heat", 7)).toBeGreaterThan(0.7);
     expect(at("night-places-heat", 11)).toBe(0);
+  });
+
+  it("도시 면은 밝기가 오를수록 갈색빛 주황에서 따뜻한 흰색으로 올라간다", () => {
+    const ramp = nightRamp() as unknown[];
+    const stops = ramp.slice(3).filter((_, i) => i % 2 === 0) as number[];
+    const colors = ramp.slice(3).filter((_, i) => i % 2 === 1) as string[];
+    expect(stops).toEqual([...stops].sort((x, y) => x - y));
+    const rgb = (c: string) => c.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
+    const [r0, g0, b0] = rgb(colors[0]);
+    const [r1, g1, b1] = rgb(colors[colors.length - 1]);
+    expect(r0).toBeLessThan(r1);
+    expect(g1 - g0).toBeGreaterThan(150); // 초록 성분이 크게 올라야 노랗게 하얘진다
+    expect(b1).toBeGreaterThan(b0 + 150);
+    expect(r1).toBeGreaterThan(240);
   });
 
   it("위성 야경 타일 주소는 코드에 남아 있지 않다", () => {
