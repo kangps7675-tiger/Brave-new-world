@@ -2,6 +2,9 @@
 """
 NASA Black Marble 연간 야경(VNP46A4)을 지구본 전역뷰용 이미지 한 장으로 굽는다.
 
+주의: 지도는 이제 이 이미지가 아니라 `build-night-lights-tiles.py`가 구운 원본 해상도 타일을 쓴다. 이 파일은 타일 스크립트가
+곡선·색·잡음 기준 상수와 `strength` 함수를 가져다 쓰는 자리로 남아 있고, 단독으로 돌리면 8km 칸 이미지를 만든다(지도에 연결돼 있지 않다).
+
   python3 scripts/fetch-black-marble.py --out bm_out --year 2025   # 먼저 540타일을 받아 0.05도 합성본을 만든다
   python3 scripts/build-night-lights-nasa.py bm_out/blackmarble_2025_0.05deg.npz
 

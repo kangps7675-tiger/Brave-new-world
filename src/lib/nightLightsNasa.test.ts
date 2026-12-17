@@ -1,37 +1,45 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   NIGHT_LIGHTS_NASA_BBOX,
-  NIGHT_LIGHTS_NASA_COORDINATES,
-  NIGHT_LIGHTS_NASA_URL,
+  NIGHT_LIGHTS_NASA_MAX_TILE_ZOOM,
+  NIGHT_LIGHTS_NASA_TILE_SIZE,
+  NIGHT_LIGHTS_NASA_TILE_URL,
   nightLightsNasaOpacity,
 } from "@/lib/nightLightsNasa";
 
 const ROOT = process.cwd();
-const meta = JSON.parse(readFileSync(join(ROOT, "public", "data", "night-lights", "nasa-global.json"), "utf-8"));
+const DIR = join(ROOT, "public", "data", "night-lights", "nasa-tiles");
+const meta = JSON.parse(readFileSync(join(DIR, "meta.json"), "utf-8"));
 
-describe("NASA 야경 이미지", () => {
-  it("meta의 범위가 코드의 bbox와 같고 네 모서리가 그 범위를 돈다", () => {
+describe("NASA 야경 타일", () => {
+  it("meta의 범위·타일 크기·최대 줌이 코드와 같다", () => {
     expect(meta.bbox).toEqual([...NIGHT_LIGHTS_NASA_BBOX]);
-    const [w, s, e, n] = NIGHT_LIGHTS_NASA_BBOX;
-    expect(NIGHT_LIGHTS_NASA_COORDINATES).toEqual([
-      [w, n],
-      [e, n],
-      [e, s],
-      [w, s],
-    ]);
+    expect(meta.tileSize).toBe(NIGHT_LIGHTS_NASA_TILE_SIZE);
+    expect(meta.maxZoom).toBe(NIGHT_LIGHTS_NASA_MAX_TILE_ZOOM);
   });
 
-  it("이미지 파일이 있고 PNG 머리글의 크기가 meta와 맞는다", () => {
-    const buf = readFileSync(join(ROOT, "public", NIGHT_LIGHTS_NASA_URL));
+  it("주소 틀에 z·x·y가 있고, 기본은 public 아래 타일 폴더를 가리킨다", () => {
+    expect(NIGHT_LIGHTS_NASA_TILE_URL).toContain("{z}/{x}/{y}.png");
+    if (!process.env.NEXT_PUBLIC_NIGHT_TILES_URL) expect(NIGHT_LIGHTS_NASA_TILE_URL.startsWith("/data/night-lights/nasa-tiles/")).toBe(true);
+  });
+
+  it("레벨마다 meta가 센 타일 수만큼 PNG가 있고, 팔레트 PNG다", () => {
+    for (let z = 0; z <= NIGHT_LIGHTS_NASA_MAX_TILE_ZOOM; z += 1) {
+      const zdir = join(DIR, String(z));
+      expect(existsSync(zdir)).toBe(true);
+      let n = 0;
+      
+      for (const x of readdirSync(zdir)) n += readdirSync(join(zdir, x)).filter((f) => f.endsWith(".png")).length;
+      expect(n).toBe(meta.levels[String(z)].tiles);
+    }
+    const buf = readFileSync(join(DIR, "6", "54", "24.png"));
     expect(buf.subarray(1, 4).toString("ascii")).toBe("PNG");
-    expect(buf.readUInt32BE(16)).toBe(meta.size[0]);
-    expect(buf.readUInt32BE(20)).toBe(meta.size[1]);
-    // 웹 메르카토르 세로 길이: 경도 한 칸과 같은 라디안 폭으로 위도를 펴면 이 높이가 나온다
-    const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-    const [, s, , n] = NIGHT_LIGHTS_NASA_BBOX;
-    expect(meta.size[1]).toBeCloseTo(((y(n) - y(s)) / (2 * Math.PI)) * meta.size[0], 0);
+    expect(buf.readUInt32BE(16)).toBe(512);
+    expect(buf.readUInt32BE(20)).toBe(512);
+    expect(buf[24]).toBe(8); // 비트 깊이
+    expect(buf[25]).toBe(3); // 색 유형 3 = 팔레트
   });
 
   it("출처와 한계가 meta에 적혀 있다", () => {
@@ -47,7 +55,7 @@ describe("NASA 야경 이미지", () => {
     const night = vals(nightLightsNasaOpacity(1));
     expect(night[0]).toBe(1);
     for (let i = 1; i < night.length; i += 1) expect(night[i]).toBeLessThanOrEqual(night[i - 1]);
-    expect(night[night.length - 1]).toBeGreaterThan(0.2);
+    expect(night[night.length - 1]).toBeGreaterThan(0.4);
     expect(zooms(nightLightsNasaOpacity(1)).at(-1)).toBe(16);
     expect(vals(nightLightsNasaOpacity(9))).toEqual(night);
   });

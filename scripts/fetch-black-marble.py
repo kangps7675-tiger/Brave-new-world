@@ -68,7 +68,7 @@ def pick_layer(h5):
     raise RuntimeError(f"쓸 층을 못 찾았다. 2차원 데이터셋: {found[:12]}")
 
 
-def reduce_tile(path: Path) -> np.ndarray:
+def reduce_tile(path: Path, factor: int = FACTOR) -> np.ndarray:
     import h5py
 
     with h5py.File(path, "r") as h5:
@@ -77,8 +77,8 @@ def reduce_tile(path: Path) -> np.ndarray:
         raw = ds[:].astype(np.float32)  # 이미 nW/cm²/sr 단위(배율 1), 결측은 -999.9
     a = raw
     a[(a < 0) | ~np.isfinite(a)] = np.nan
-    n = a.shape[0] // FACTOR
-    blocks = a[: n * FACTOR, : n * FACTOR].reshape(n, FACTOR, n, FACTOR)
+    n = a.shape[0] // factor
+    blocks = a[: n * factor, : n * factor].reshape(n, factor, n, factor)
     with np.errstate(all="ignore"), __import__("warnings").catch_warnings():
         __import__("warnings").simplefilter("ignore")
         out = np.nanmean(blocks, axis=(1, 3))  # 전부 결측인 칸은 경고만 나고 NaN이 된다
@@ -104,12 +104,14 @@ def download(s: requests.Session, year: int, name: str, dest: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="bm_out")
+    ap.add_argument("--factor", type=int, default=FACTOR, help="2400칸을 몇 칸씩 묶을지. 12면 0.05도, 2면 약 0.0083도(타일 피라미드용). 2400을 나누어떨어뜨려야 한다")
     ap.add_argument("--workers", type=int, default=3, help="동시에 받을 타일 수")
     ap.add_argument("--max-seconds", type=int, default=0, help="이 시간이 지나면 새 타일을 시작하지 않고 멈춘다(0이면 끝까지). 같은 명령으로 이어 간다")
     ap.add_argument("--year", type=int, help="연도를 정하면 그 해만 쓴다. 없으면 최근 연도부터 거슬러 찾는다")
     args = ap.parse_args()
     out = Path(args.out)
-    (out / "tiles").mkdir(parents=True, exist_ok=True)
+    tiles_dir = out / ("tiles" if args.factor == FACTOR else f"tiles_f{args.factor}")
+    tiles_dir.mkdir(parents=True, exist_ok=True)
     s = session()
 
     years = [args.year] if args.year else list(range(time.gmtime().tm_year, 2018, -1))
@@ -128,7 +130,7 @@ def main() -> None:
 
     def work(name: str) -> str:
         m = TILE_RE.match(name)
-        npy = out / "tiles" / f"h{int(m.group(2)):02d}v{int(m.group(3)):02d}.npy"
+        npy = tiles_dir / f"h{int(m.group(2)):02d}v{int(m.group(3)):02d}.npy"
         if npy.exists():
             return "skip"
         if args.max_seconds and time.time() - t_start > args.max_seconds:
@@ -136,7 +138,7 @@ def main() -> None:
         h5 = out / name
         t0 = time.time()
         download(s, year, name, h5)
-        np.save(npy, reduce_tile(h5))
+        np.save(npy, reduce_tile(h5, args.factor).astype(np.float16))
         h5.unlink()
         print(f"{name} {time.time() - t0:.0f}초", flush=True)
         return "done"
@@ -149,11 +151,15 @@ def main() -> None:
         print("시간 제한으로 멈췄다. 같은 명령으로 이어 간다.")
         return
 
+    if args.factor != FACTOR:
+        print(f"끝. 타일 {len(names)}장을 {tiles_dir}에 두었다(전 세계 합성본은 0.05도일 때만 만든다).")
+        return
+
     grid = np.zeros((3600, 7200), dtype=np.float32)
     for name in names:
         m = TILE_RE.match(name)
         h, v = int(m.group(2)), int(m.group(3))
-        grid[v * 200 : (v + 1) * 200, h * 200 : (h + 1) * 200] = np.load(out / "tiles" / f"h{h:02d}v{v:02d}.npy")
+        grid[v * 200 : (v + 1) * 200, h * 200 : (h + 1) * 200] = np.load(tiles_dir / f"h{h:02d}v{v:02d}.npy")
 
     np.savez_compressed(out / f"blackmarble_{year}_0.05deg.npz", rad=grid.astype(np.float16), year=year)
     try:

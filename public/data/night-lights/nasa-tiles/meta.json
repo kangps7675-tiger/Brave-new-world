@@ -1,0 +1,45 @@
+{
+ "levels": {
+  "0": {
+   "tiles": 1,
+   "bytes": 14497
+  },
+  "1": {
+   "tiles": 4,
+   "bytes": 45832
+  },
+  "2": {
+   "tiles": 12,
+   "bytes": 136806
+  },
+  "3": {
+   "tiles": 34,
+   "bytes": 415753
+  },
+  "4": {
+   "tiles": 102,
+   "bytes": 1326116
+  },
+  "5": {
+   "tiles": 319,
+   "bytes": 4486571
+  },
+  "6": {
+   "tiles": 969,
+   "bytes": 15807853
+  }
+ },
+ "source": "NASA Black Marble VNP46A4(연간, 2025) · Román et al. 2018",
+ "tileSize": 512,
+ "maxZoom": 6,
+ "bbox": [
+  -180.0,
+  -56.0,
+  180.0,
+  72.0
+ ],
+ "format": "png8-palette-alpha",
+ "year": 2025,
+ "pxDeg": 0.01099,
+ "note": "원본 격자 약 900m. 2025년 연간 평균이라 그 뒤의 정전·피격은 들어 있지 않다."
+}

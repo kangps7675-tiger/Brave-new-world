@@ -230,10 +230,12 @@ import {
   placeNightLightsAboveBlocs,
 } from "@/lib/nightLightsGlobal";
 import {
-  NIGHT_LIGHTS_NASA_COORDINATES,
+  NIGHT_LIGHTS_NASA_BBOX,
   NIGHT_LIGHTS_NASA_LAYER_ID,
+  NIGHT_LIGHTS_NASA_MAX_TILE_ZOOM,
   NIGHT_LIGHTS_NASA_SOURCE_ID,
-  NIGHT_LIGHTS_NASA_URL,
+  NIGHT_LIGHTS_NASA_TILE_SIZE,
+  NIGHT_LIGHTS_NASA_TILE_URL,
   nightLightsNasaOpacity,
 } from "@/lib/nightLightsNasa";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
@@ -3599,13 +3601,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           {...({ encoding: "terrarium" } as Record<string, unknown>)}
         />
 
-        {/* 지구 전체 줌의 야경 — NASA Black Marble 2025 연간 합성을 구운 이미지. 줌 16까지 켜 두되 줌이 오르면 세기를 낮추고 그 위에 벡터 야경이 쌓인다 */}
+        {/* 지구 전체 줌의 야경 — NASA Black Marble 2025 연간 합성을 원본 해상도로 구운 타일. 줌 16까지 켜 두되 줌이 오르면 세기를 낮추고 그 위에 벡터 야경이 쌓인다 */}
         {showNightSide ? (
           <Source
             id={NIGHT_LIGHTS_NASA_SOURCE_ID}
-            type="image"
-            url={NIGHT_LIGHTS_NASA_URL}
-            coordinates={NIGHT_LIGHTS_NASA_COORDINATES}
+            type="raster"
+            tiles={[NIGHT_LIGHTS_NASA_TILE_URL]}
+            tileSize={NIGHT_LIGHTS_NASA_TILE_SIZE}
+            minzoom={0}
+            maxzoom={NIGHT_LIGHTS_NASA_MAX_TILE_ZOOM}
+            bounds={[...NIGHT_LIGHTS_NASA_BBOX]}
           >
             <LooseLayer
               {...({
