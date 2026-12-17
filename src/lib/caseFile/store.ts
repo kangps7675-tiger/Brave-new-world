@@ -5,7 +5,7 @@
  * - 동시 수정은 expectedRev로 거부
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
 import { caseRevisions, cases } from "@/db/schema";
 import {
@@ -210,4 +210,40 @@ export async function applyCaseRevision(
   }
 
   return { caseFile: next, sanitizeNotes: notes };
+}
+
+export type PublicCaseRow = {
+  id: string;
+  title: string | null;
+  verdict: string;
+  eventType: string;
+  updatedAt: string;
+};
+
+/** 검색에 나오는 사건만. 비공개 사건은 이 함수로 읽히지 않는다. */
+export async function listPublicCases(db: AppDb, limit = 200): Promise<PublicCaseRow[]> {
+  const rows = await db
+    .select({
+      id: cases.id,
+      title: cases.title,
+      verdict: cases.verdict,
+      eventType: cases.eventType,
+      updatedAt: cases.updatedAt,
+    })
+    .from(cases)
+    .where(eq(cases.isPublic, 1))
+    .orderBy(desc(cases.updatedAt))
+    .limit(limit);
+  return rows;
+}
+
+/** 공개 표시를 켜거나 끈다. 근거·판정이 아니라 노출 설정이라 수정 기록은 남기지 않는다. */
+export async function setCasePublic(
+  db: AppDb,
+  caseId: string,
+  isPublic: boolean,
+): Promise<void> {
+  const existing = await db.select({ id: cases.id }).from(cases).where(eq(cases.id, caseId)).limit(1);
+  if (!existing[0]) throw new CaseNotFoundError(caseId);
+  await db.update(cases).set({ isPublic: isPublic ? 1 : 0 }).where(eq(cases.id, caseId));
 }
