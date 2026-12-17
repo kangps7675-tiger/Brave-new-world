@@ -18,4 +18,12 @@ describe("og:image", () => {
     expect(out).toEqual({ "https://a.test/1": "https://img.test/a.jpg" });
     expect(calls.sort()).toEqual(["https://a.test/1", "https://b.test/2"]);
   });
+
+  it("로고·기본 배너·작은 썸네일이 og:image이면 대표 사진으로 쓰지 않는다", () => {
+    const wrap = (img: string) => `<meta property="og:image" content="${img}">`;
+    expect(parseOgImage(wrap("https://ex.com/static/logo.png"), "https://ex.com/a")).toBeNull();
+    expect(parseOgImage(wrap("https://ex.com/img/og-default.jpg"), "https://ex.com/a")).toBeNull();
+    expect(parseOgImage(wrap("https://ex.com/up/a-150x150.jpg"), "https://ex.com/a")).toBeNull();
+    expect(parseOgImage(wrap("https://ex.com/up/odesa-fire.jpg"), "https://ex.com/a")).toBe("https://ex.com/up/odesa-fire.jpg");
+  });
 });
