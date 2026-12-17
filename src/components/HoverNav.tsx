@@ -27,6 +27,7 @@ import {
   type UnifiedHit,
   type UnifiedResult,
 } from "@/lib/unifiedSearch";
+import { searchCommands } from "@/lib/searchCommands";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { getViewerChrome } from "@/lib/viewerChrome";
@@ -119,6 +120,7 @@ export function HoverNav({
   const [navOpen, setNavOpen] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const isEconomy = viewerMode === "economy";
   const light = useBasemapTone() === "light";
@@ -141,9 +143,34 @@ export function HoverNav({
       news: searchResults.filter((hit): hit is ChromeSearchNewsHit => hit.kind === "news").slice(0, 6),
       doc: searchDocHits(query, docIndex, 5),
       market: searchMarketHits(query, marketIndex, 4),
+      command: searchCommands(query, 4),
     }),
     [searchResults, query, docIndex, marketIndex],
   );
+
+  /**
+   * 검색창으로 바로 가는 키: Ctrl/⌘+K 와 «/».
+   * 입력칸·글상자에 글을 쓰는 중이면 «/»는 그대로 글자로 들어가게 둔다(Ctrl/⌘+K는 어디서나).
+   */
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing) return;
+      const input = searchInputRef.current;
+      if (!input) return;
+      const isChord = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
+      const target = event.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
+      const isSlash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing;
+      if (!isChord && !isSlash) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -179,7 +206,10 @@ export function HoverNav({
       handleSearchPick(row.hit);
       return;
     }
-    if (row.category === "doc") {
+    if (row.category === "command") {
+      // 지구본 상태를 잃지 않게 새 탭으로 연다
+      window.open(row.hit.href, "_blank", "noopener");
+    } else if (row.category === "doc") {
       onOpenDoc?.(row.hit.doc);
     } else {
       onOpenMarket?.(row.hit.market);
@@ -358,6 +388,7 @@ export function HoverNav({
               }`}
             />
             <input
+              ref={searchInputRef}
               value={query}
               onChange={(event) => {
                 const next = event.target.value;
