@@ -324,10 +324,11 @@ import {
 import { LAYER_ITEM_PREF_KEYS } from "@/lib/layerItemPrefKeys";
 import { markUserLayerToggle } from "@/lib/autoAlertBaseline";
 import {
-  applyNormalCapToLayerPrefs,
   applyUltraLiteToLayerPrefs,
   estimateWeakDeviceHint,
   hasStoredPerfPrefs,
+  layerPrefsEqual,
+  layerPrefsForUltraLiteToggle,
   loadPerfPrefs,
   savePerfPrefs,
 } from "@/lib/ultraLiteMode";
@@ -1589,7 +1590,13 @@ export function GlobeDashboard({
       setUltraLite(on);
       savePerfPrefs({ ultraLite: on });
       const base = showLeftPanel ? draftPrefs : layerPrefs;
-      applyLayerPrefs(on ? applyUltraLiteToLayerPrefs(base) : applyNormalCapToLayerPrefs(base));
+      const next = layerPrefsForUltraLiteToggle(base, on);
+      /**
+       * 끌 때는 강제 OFF를 풀지 않고 일반 상한으로만 자르므로 대부분 값이 그대로다.
+       * 그대로일 때 applyLayerPrefs를 부르면 applyGeneration까지 올라가 대시보드와 지도가 한 번 더 그려진다.
+       */
+      if (layerPrefsEqual(next, layerPrefs) && layerPrefsEqual(next, draftPrefs)) return;
+      applyLayerPrefs(next);
     },
     [applyLayerPrefs, draftPrefs, isCompactUi, layerPrefs, showLeftPanel],
   );

@@ -122,6 +122,34 @@ describe("useGlobeMapGlobeProps 메모 — params가 같으면 같은 props 객�
     const params = { ...baseParams(), showLeftPanel: true } as UseGlobeMapGlobePropsParams;
     expect(selectGlobeMapProps(null, params).props.interactionPaused).toBe(true);
   });
+
+  it("ultraLite만 바뀌면 접근자·콜백을 통째로 다시 만들지 않고 그 값만 바꾼다", () => {
+    const first = selectGlobeMapProps(null, baseParams());
+    const nextParams = { ...baseParams(), ultraLite: true } as UseGlobeMapGlobePropsParams;
+    const second = selectGlobeMapProps(first, nextParams);
+    expect(second).not.toBe(first);
+    expect(second.props).not.toBe(first.props);
+    expect(second.props.ultraLite).toBe(true);
+    const left = first.props as Record<string, unknown>;
+    const right = second.props as Record<string, unknown>;
+    for (const key of Object.keys(left)) {
+      if (key === "ultraLite") continue;
+      expect(right[key], key).toBe(left[key]);
+    }
+  });
+
+  it("ultraLite 말고 다른 값도 바뀌면 입력 전체로 다시 만든다", () => {
+    const first = selectGlobeMapProps(null, baseParams());
+    const nextParams = {
+      ...baseParams(),
+      ultraLite: true,
+      showCityLabels: false,
+    } as UseGlobeMapGlobePropsParams;
+    const second = selectGlobeMapProps(first, nextParams);
+    expect(second.props.ultraLite).toBe(true);
+    expect(second.props.showCityLabels).toBe(false);
+    expect(second.props.onPointHover).not.toBe(first.props.onPointHover);
+  });
 });
 
 describe("useGlobeMapGlobeProps 진단 — 속성을 새로 만들게 한 입력을 센다", () => {

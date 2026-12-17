@@ -249,6 +249,50 @@ describe("applyNightSide — 지도에 올리고 내리기", () => {
     expect(map.setTilesCalls).toHaveLength(0);
   });
 
+  it("밤 음영이 이미 국경선 바로 앞에 있으면 moveLayer를 다시 부르지 않는다", () => {
+    const moved: { id: string; beforeId?: string }[] = [];
+    const map: NightLayerMap = {
+      getStyle: () => ({
+        layers: [
+          { id: "background", type: "background" },
+          { id: NIGHT_SHADE_LAYER_ID, type: "raster" },
+          { id: "boundary_state", type: "line" },
+        ],
+      }),
+      getSource: () => ({}),
+      getLayer: (id) => ({ id }),
+      addSource: () => undefined,
+      addLayer: () => undefined,
+      moveLayer: (id, beforeId) => moved.push({ id, beforeId }),
+      removeLayer: () => undefined,
+      removeSource: () => undefined,
+    };
+    applyNightSide(map, { on: true, sun });
+    expect(moved).toEqual([]);
+  });
+
+  it("밤 음영이 국경선 뒤에 있으면 다시 앞으로 옮긴다", () => {
+    const moved: { id: string; beforeId?: string }[] = [];
+    const map: NightLayerMap = {
+      getStyle: () => ({
+        layers: [
+          { id: "background", type: "background" },
+          { id: "boundary_state", type: "line" },
+          { id: NIGHT_SHADE_LAYER_ID, type: "raster" },
+        ],
+      }),
+      getSource: () => ({}),
+      getLayer: (id) => ({ id }),
+      addSource: () => undefined,
+      addLayer: () => undefined,
+      moveLayer: (id, beforeId) => moved.push({ id, beforeId }),
+      removeLayer: () => undefined,
+      removeSource: () => undefined,
+    };
+    applyNightSide(map, { on: true, sun });
+    expect(moved).toEqual([{ id: NIGHT_SHADE_LAYER_ID, beforeId: "boundary_state" }]);
+  });
+
   it("지도가 소스 조작을 거부해도 던지지 않는다 — 밤 레이어 없이 지도는 돈다", () => {
     const map: NightLayerMap = {
       getStyle: () => ({ layers: [] }),

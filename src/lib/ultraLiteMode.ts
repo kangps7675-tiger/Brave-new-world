@@ -194,6 +194,26 @@ export function applyNormalCapToLayerPrefs(prefs: LayerPrefs): LayerPrefs {
   return clampPrefsToActiveCap(prefs, false);
 }
 
+/** 두 레이어 설정의 값이 같은지 본다. 참조가 다르면 새 렌더·저장을 하지 않기 위한 판정이다. */
+export function layerPrefsEqual(a: LayerPrefs, b: LayerPrefs): boolean {
+  if (a === b) return true;
+  const left = a as unknown as Record<string, unknown>;
+  const right = b as unknown as Record<string, unknown>;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) {
+    if (!Object.is(left[key], right[key])) return false;
+  }
+  return true;
+}
+
+/**
+ * Ultra-Lite 토글 때 지도에 적용할 레이어 설정.
+ * 켤 때는 강제 OFF 목록과 상한을 적용하고, 끌 때는 일반 상한으로만 다시 자른다.
+ */
+export function layerPrefsForUltraLiteToggle(prefs: LayerPrefs, on: boolean): LayerPrefs {
+  return on ? applyUltraLiteToLayerPrefs(prefs) : applyNormalCapToLayerPrefs(prefs);
+}
+
 export function ultraLiteGdeltPinScale(): number {
   return 0.35;
 }

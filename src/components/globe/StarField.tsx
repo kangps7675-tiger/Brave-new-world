@@ -30,6 +30,8 @@ function loadSky(): Promise<SkyData> {
 type Props = {
   mapRef: React.RefObject<MapRef | null>;
   mapLoaded: boolean;
+  /** false면 캔버스는 그대로 두고 그리기와 하늘 파일 요청만 쉰다 */
+  active?: boolean;
 };
 
 /**
@@ -37,13 +39,17 @@ type Props = {
  * 지금 시각의 항성시와 세차를 반영해 지구본 카메라와 같은 방향으로 그린다. 지도 캔버스보다
  * 아래에 깔려서 지구본이 하늘을 가린다. 클릭을 받지 않는다.
  */
-export default function StarField({ mapRef, mapLoaded }: Props) {
+export default function StarField({ mapRef, mapLoaded, active = true }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const map = mapLoaded ? mapRef.current?.getMap() : null;
     if (!canvas || !map) return;
+    if (!active) {
+      canvas.style.display = "none";
+      return;
+    }
 
     let data: SkyData | null = null;
     let raf = 0;
@@ -98,7 +104,7 @@ export default function StarField({ mapRef, mapLoaded }: Props) {
       window.clearInterval(timer);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [mapRef, mapLoaded]);
+  }, [mapRef, mapLoaded, active]);
 
   return (
     <canvas

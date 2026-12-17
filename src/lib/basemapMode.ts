@@ -234,6 +234,7 @@ export type BasemapMapLike = {
   setFog: (fog: BasemapFogSpec | null) => void;
   setSky?: (sky: BasemapSkySpec) => boolean | void;
   setTerrain: (terrain: { source: string; exaggeration?: number } | null) => void;
+  getTerrain?: () => { source?: string; exaggeration?: number } | null;
   getSource: (id: string) => unknown;
   getZoom?: () => number;
   setProjection?: (projection: { type: string }) => void;
@@ -657,8 +658,8 @@ export type BasemapHillshadeOptions = {
   ultraLite?: boolean;
 };
 
-/** 마지막으로 칠한 빛 방향 — 같은 값이면 다시 setPaint하지 않는다 */
-const appliedHillshadeLight = new WeakMap<object, string>();
+/** 마지막으로 칠한 산맥 음영 상태 — 같은 빛 방향과 과장이면 다시 setPaint하지 않는다 */
+const appliedHillshadeState = new WeakMap<object, { lightKey: string; exaggeration: unknown }>();
 
 /** 도(度)를 0 이상 360 미만으로 접는다 */
 function normBearingDeg(deg: number): number {
@@ -679,7 +680,7 @@ export function applyBasemapHillshade(
     } catch {
       /* style 교체 중 */
     }
-    appliedHillshadeLight.delete(map as object);
+    appliedHillshadeState.delete(map as object);
   };
 
   if (mode !== "intel") {
@@ -711,12 +712,15 @@ export function applyBasemapHillshade(
 
   try {
     if (map.getLayer(BASEMAP_HILLSHADE_LAYER_ID)) {
-      map.setPaintProperty?.(
-        BASEMAP_HILLSHADE_LAYER_ID,
-        "hillshade-exaggeration",
-        exaggeration,
-      );
-      if (appliedHillshadeLight.get(map as object) !== lightKey) {
+      const applied = appliedHillshadeState.get(map as object);
+      if (applied?.exaggeration !== exaggeration) {
+        map.setPaintProperty?.(
+          BASEMAP_HILLSHADE_LAYER_ID,
+          "hillshade-exaggeration",
+          exaggeration,
+        );
+      }
+      if (applied?.lightKey !== lightKey) {
         map.setPaintProperty?.(
           BASEMAP_HILLSHADE_LAYER_ID,
           "hillshade-illumination-direction",
@@ -727,7 +731,9 @@ export function applyBasemapHillshade(
           "hillshade-illumination-anchor",
           anchor,
         );
-        appliedHillshadeLight.set(map as object, lightKey);
+      }
+      if (applied?.exaggeration !== exaggeration || applied?.lightKey !== lightKey) {
+        appliedHillshadeState.set(map as object, { lightKey, exaggeration });
       }
       return;
     }
@@ -741,9 +747,22 @@ export function applyBasemapHillshade(
       },
       beforeId,
     );
-    appliedHillshadeLight.set(map as object, lightKey);
+    appliedHillshadeState.set(map as object, { lightKey, exaggeration });
   } catch {
     /* hillshade unsupported — 나머지 지도는 그대로 동작 */
+  }
+}
+
+/** getTerrain을 못 쓰는 지도용 — 마지막으로 적용한 지형 설정 키 */
+const lastTerrainKey = new WeakMap<object, string>();
+
+/** 현재 지형 설정. getTerrain이 없으면 undefined(알 수 없음), 꺼져 있으면 null */
+function currentTerrain(map: BasemapMapLike): { source?: string; exaggeration?: number } | null | undefined {
+  if (typeof map.getTerrain !== "function") return undefined;
+  try {
+    return map.getTerrain();
+  } catch {
+    return undefined;
   }
 }
 
@@ -753,6 +772,7 @@ export function applyBasemapTerrain(
   opts?: { ultraLite?: boolean; zoom?: number },
 ): void {
   const zoom = opts?.zoom ?? readMapZoom(map);
+  const current = currentTerrain(map);
   if (
     !shouldEnableBasemapTerrain({
       mode,
@@ -760,8 +780,12 @@ export function applyBasemapTerrain(
       ultraLite: opts?.ultraLite,
     })
   ) {
+    // MapLibre setTerrain은 호출마다 Terrain/렌더텍스처를 버리고 새로 만든다 — 이미 꺼져 있으면 건너뛴다
+    if (current === null) return;
+    if (current === undefined && lastTerrainKey.get(map as object) === "off") return;
     try {
       map.setTerrain(null);
+      lastTerrainKey.set(map as object, "off");
     } catch {
       /* terrain unsupported */
     }
@@ -774,11 +798,22 @@ export function applyBasemapTerrain(
   const exaggeration = opts?.ultraLite
     ? Math.min(0.55, TERRAIN_EXAGGERATION.intel)
     : TERRAIN_EXAGGERATION[mode];
+  const key = `${BASEMAP_SOURCE_IDS.terrain}:${exaggeration}`;
+  if (
+    current &&
+    current.source === BASEMAP_SOURCE_IDS.terrain &&
+    current.exaggeration === exaggeration
+  ) {
+    lastTerrainKey.set(map as object, key);
+    return;
+  }
+  if (current === undefined && lastTerrainKey.get(map as object) === key) return;
   try {
     map.setTerrain({
       source: BASEMAP_SOURCE_IDS.terrain,
       exaggeration,
     });
+    lastTerrainKey.set(map as object, key);
   } catch {
     /* terrain unsupported */
   }
@@ -1246,11 +1281,21 @@ function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
   );
 }
 
+/** 마지막으로 적용한 위성·저줌 바탕 조합. 같은 조합이면 레이어 수십 개의 paint를 다시 건드리지 않는다 */
+const appliedSatelliteSignature = new WeakMap<object, string>();
+
 export function applyBasemapSatelliteImagery(
   map: BasemapMapLike,
   mode: BasemapMode,
   opts?: BasemapSatelliteOptions,
 ): void {
+  const lowZoomImagery = mode === "intel" && !opts?.ultraLite;
+  const signature = `${mode}|${lowZoomImagery ? "low" : "std"}`;
+  const warm =
+    appliedSatelliteSignature.get(map as object) === signature &&
+    Boolean(map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) &&
+    Boolean(map.getLayer(BLUE_MARBLE_LAYER_ID)) === lowZoomImagery;
+  if (warm) return;
   try {
     if (!map.getSource(SATELLITE_IMAGERY_SOURCE_ID)) {
       map.addSource?.(SATELLITE_IMAGERY_SOURCE_ID, {
@@ -1261,7 +1306,6 @@ export function applyBasemapSatelliteImagery(
         attribution: SATELLITE_IMAGERY_ATTRIBUTION,
       });
     }
-    const lowZoomImagery = mode === "intel" && !opts?.ultraLite;
     const minZoom = lowZoomImagery ? INTEL_SATELLITE_LAYER_MIN_ZOOM : SATELLITE_LAYER_MIN_ZOOM;
     const paint = satelliteImageryPaint(mode);
     if (!map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) {
@@ -1338,6 +1382,7 @@ export function applyBasemapSatelliteImagery(
       }
       map.setPaintProperty?.(layer.id, "fill-opacity", SATELLITE_FADE_OPACITY_EXPR);
     }
+    appliedSatelliteSignature.set(map as object, signature);
   } catch {
     /* 소스/레이어 조작 실패 시 벡터 지형만 유지 (사진 없이도 지도는 정상 동작) */
   }

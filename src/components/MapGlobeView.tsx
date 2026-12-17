@@ -212,7 +212,6 @@ import {
   CITY_GLOW_COLOR,
   CITY_GLOW_LITE_LAYER_MAXZOOM,
   CITY_GLOW_SPECS,
-  cityGlowSpecsFor,
   NIGHT_LAMP_PALETTES,
   NIGHT_LAMP_SPRITE_IDS,
   NIGHT_SHADE_LAYER_ID,
@@ -226,7 +225,6 @@ import {
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
   nightLightsGlobalOpacity,
-  nightLightsGlobalSpecsFor,
   nightLightsOpacityProp,
   nightLightsSourceKeysFor,
   placeCityGlowAboveNightLights,
@@ -247,6 +245,9 @@ const SHOCKWAVE_LAYER = "flash-shockwave";
 /** 착지 지점 타겟 펄스 — 「먼저 날아간 뒤 창이 열리는」 시퀀스가 부른다 */
 const TARGET_PULSE_SOURCE = "fly-target-pulse-source";
 const TARGET_PULSE_LAYER = "fly-target-pulse";
+/** 야경 레이어는 초경량에서도 붙여 두고 보이기만 바꾼다 — 토글 때 레이어·소스를 다시 만들지 않는다 */
+const ALL_NIGHT_LIGHTS_SOURCE_KEYS = nightLightsSourceKeysFor(false);
+const EMPTY_NIGHT_LIGHTS_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 const OsmBuildingsOverlay = dynamic(
   () =>
     import("@/components/globe/OsmBuildingsOverlay").then(
@@ -656,6 +657,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
     return Math.min(dpr, ultraLite ? 1.5 : 2);
   }, [ultraLite]);
+  const pixelRatioRef = useRef(pixelRatio);
+  pixelRatioRef.current = pixelRatio;
   /** WASD / 화살표 이동, +/- 확대·축소 — 캔버스 포커스 없이도 동작 */
   useGlobeKeyboardNav(mapRef, mapLoaded);
   /** 수상전투함 8방위 실루엣용 — 5° 양자화 */
@@ -712,17 +715,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     basemapModeRef.current = basemapMode;
   }, [basemapMode]);
 
-  /** 지도가 뜬 뒤 모드를 바꿨을 때도 픽셀 비율 상한이 따라간다 (생성 시 옴션만으로는 못 바꿈) */
+  /**
+   * 픽셀 비율 상한은 지도가 처음 뜰 때 한 번만 맞춘다.
+   * 도중에 바꾸면 setPixelRatio가 캔버스 메모리를 다시 잡고 화면을 통째로 지워
+   * Ultra-Lite를 껐을 때 지도가 다시 그려지는 것처럼 보인다.
+   */
   useEffect(() => {
     if (!mapLoaded) return;
     const map = mapRef.current?.getMap();
     if (!map || typeof map.setPixelRatio !== "function") return;
     try {
-      map.setPixelRatio(pixelRatio);
+      map.setPixelRatio(pixelRatioRef.current);
     } catch {
       /* 스타일 전환 중 */
     }
-  }, [mapLoaded, pixelRatio]);
+  }, [mapLoaded]);
 
   useEffect(() => {
     ultraLiteRef.current = ultraLite;
@@ -793,7 +800,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       }
     }, 900);
     return () => window.clearTimeout(settle);
-  }, [mapLoaded, showNightSide, ultraLite]);
+  }, [mapLoaded, showNightSide]);
 
   /**
    * 바다 반사광 — 해와 카메라 방향이 맞는 바다 자리만 번쩍인다. 해(0.5도)나 카메라 아래 점(2도)이
@@ -866,17 +873,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /**
    * 시가지 면 불빛 세기 — 줌 7 넘게 확대하면 화면이 몇 도 안이라 지도 중심의 태양 고도를
    * 화면 전체에 쓴다. 이동이 끝날 때와 1분마다 다시 맞춘다.
+   * Ultra-Lite에서는 숨긴 레이어를 건드리지 않고, 끄는 순간 보이게 된 레이어의 세기를 바로 맞춘다.
    */
   useEffect(() => {
     if (!mapLoaded || !showNightSide) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
+    const liteMode = ultraLite || !extrasFit;
     const update = () => {
       try {
         const c = map.getCenter();
         const sun = subsolarPoint(Date.now());
         const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, sun));
         for (const spec of CITY_GLOW_SPECS) {
+          if (liteMode && !spec.lite) continue;
           if (!map.getLayer(spec.id)) continue;
           map.setPaintProperty(
             spec.id,
@@ -886,7 +896,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
         placeNightLightsAboveBlocs(map);
         placeCityGlowAboveNightLights(map);
-        if (map.getLayer(BASEMAP_LAYER_IDS.buildings)) {
+        if (!ultraLite && map.getLayer(BASEMAP_LAYER_IDS.buildings)) {
           map.setPaintProperty(
             BASEMAP_LAYER_IDS.buildings,
             "fill-extrusion-color",
@@ -894,6 +904,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           );
         }
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
+          if (liteMode && !spec.lite) continue;
           if (!map.getLayer(spec.id)) continue;
           map.setPaintProperty(spec.id, nightLightsOpacityProp(spec) as never, nightLightsGlobalOpacity(spec, sun) as never);
         }
@@ -910,7 +921,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       window.clearInterval(id);
       map.off("moveend", update);
     };
-  }, [mapLoaded, showNightSide, extrasFit]);
+  }, [mapLoaded, showNightSide, extrasFit, ultraLite]);
 
   /**
    * 태양은 1분에 0.25° 움직인다. 1분마다 확인하고, 주소에 박은 0.5° 단위가 바뀔 때만
@@ -988,7 +999,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    * 3D 건물 — 지정학(인텔 다크)·지형 모두 켠다. Ion 3D Tiles가 켜지면 상자 extrusion은 겹치지 않게 끈다.
    * 인텔은 다크 베이스라 한 단계 일찍(줌 13) 올라오고 밝은 회청색으로 윤곽이 읽히게 한다.
    */
-  const showVectorBuildings = !ultraLite && !showOsmBuildings;
+  const liteNightLights = ultraLite || !extrasFit;
+  const liteCityGlow = ultraLite || !extrasFit;
+  const showVectorBuildings = !showOsmBuildings;
   const vectorBuildingsMinZoom = basemapMode === "terrain" ? BUILDINGS_MIN_ZOOM : BUILDINGS_MIN_ZOOM - 1;
   const terrainWanted = shouldEnableBasemapTerrain({
     mode: basemapMode,
@@ -2283,9 +2296,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [emitGlobeReady, methods, publishZoom]);
 
   /**
-   * 베이스맵 모드 전환 후 globe 투영·fog·terrain exaggeration.
+   * 베이스맵 모드 전환 후 globe 투영·fog·지형·위성 사진.
    * 스타일 URL 교체 시 대부분의 style.json에 projection이 없어 Mercator로 떨어지므로
-   * 매번 globe를 다시 씌운다.
+   * 매번 globe를 다시 씌운다. Ultra-Lite 토글은 여기서 다시 돌지 않는다.
    */
   useEffect(() => {
     if (!mapLoaded) return;
@@ -2296,9 +2309,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (movingRef.current) return;
       const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
-      applyBasemapAtmosphere(m, basemapMode, ultraLite);
-      applyTerrainForMap(m, basemapMode, ultraLite);
-      applyBasemapSatelliteImagery(m, basemapMode, { ultraLite });
+      applyBasemapAtmosphere(m, basemapMode, ultraLiteRef.current);
+      applyTerrainForMap(m, basemapMode, ultraLiteRef.current);
+      applyBasemapSatelliteImagery(m, basemapMode, { ultraLite: ultraLiteRef.current });
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current);
@@ -2333,7 +2346,55 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
     apply();
     return undefined;
-  }, [basemapMode, mapLoaded, ultraLite, mapStyleUrl, showCityLabels]);
+  }, [basemapMode, mapLoaded, mapStyleUrl, showCityLabels]);
+
+  /**
+   * Ultra-Lite 켜기·끄기 — 스타일·레이어 트리를 다시 만들지 않고
+   * 산맥 음영 과장, 지형 과장, 저줌 위성 바탕만 제자리에서 맞춘다.
+   * 각 함수는 같은 설정이면 setPaint·setTerrain을 건너뛰므로 겹쳐 불러도 한 번만 반영된다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+
+    const apply = () => {
+      if (movingRef.current) return;
+      const m = map as unknown as BasemapMapLike;
+      applyBasemapHillshade(m, basemapModeRef.current, {
+        sunAzimuthDeg: sunAzimuthForMap(m),
+        ultraLite,
+      });
+      applyTerrainForMap(m, basemapModeRef.current, ultraLite);
+      applyBasemapSatelliteImagery(m, basemapModeRef.current, { ultraLite });
+    };
+
+    if (movingRef.current) {
+      let settled = false;
+      const onIdle = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(fallback);
+        map.off("idle", onIdle);
+        apply();
+      };
+      const fallback = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        map.off("idle", onIdle);
+        apply();
+      }, 1500);
+      map.on("idle", onIdle);
+      return () => {
+        settled = true;
+        window.clearTimeout(fallback);
+        map.off("idle", onIdle);
+      };
+    }
+
+    apply();
+    return undefined;
+  }, [mapLoaded, ultraLite]);
 
   /** terrain DEM 소스가 React로 붙은 뒤 setTerrain 재적용 */
   useEffect(() => {
@@ -2375,7 +2436,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       window.clearTimeout(forceRetry);
       map.off("idle", tryTerrain);
     };
-  }, [mapLoaded, basemapMode, ultraLite, mapStyleUrl, terrainWanted]);
+  }, [mapLoaded, basemapMode, mapStyleUrl, terrainWanted]);
 
   /** 스타일 로드 후 fog·globe 재적용 (URL 교체 시) */
   useEffect(() => {
@@ -3629,7 +3690,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ) : contextLost ? (
         <WebglContextLostOverlay onRetry={handleContextRetry} />
       ) : null}
-      {basemapMode !== "terrain" && !ultraLite && extrasFit ? <StarField mapRef={mapRef} mapLoaded={mapLoaded} /> : null}
+      {basemapMode !== "terrain" && extrasFit ? (
+        <StarField mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} />
+      ) : null}
       <Map
         ref={mapRef}
         mapStyle={mapStyleUrl}
@@ -3681,24 +3744,33 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         />
 
         {/* 전 세계 야경 — Natural Earth 도시 점·면적·고속도로를 벡터로 칠한다. 위성 타일이 아니라 확대해도 깨지지 않는다.
-            약한 기기는 도시 점·면적·큰 고속도로만 받는다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
+            약한 기기는 도시 점·면적·큰 고속도로만 받는다. 세기는 아래 effect가 밤의 정도로 맞춘다.
+            소스·레이어는 늘 붙여 두고 Ultra-Lite에서는 보이기와 받는 파일만 바꾼다 */}
         {showNightSide
-          ? nightLightsSourceKeysFor(ultraLite || !extrasFit).map((key) => (
+          ? ALL_NIGHT_LIGHTS_SOURCE_KEYS.map((key) => (
               <Source
                 key={NIGHT_LIGHTS_SOURCE_IDS[key]}
                 id={NIGHT_LIGHTS_SOURCE_IDS[key]}
                 type="geojson"
-                data={NIGHT_LIGHTS_SOURCE_URLS[key]}
+                data={
+                  liteNightLights && key === "roadsMinor"
+                    ? EMPTY_NIGHT_LIGHTS_FC
+                    : NIGHT_LIGHTS_SOURCE_URLS[key]
+                }
               >
-                {nightLightsGlobalSpecsFor(ultraLite || !extrasFit)
-                  .filter((spec) => spec.source === key)
-                  .map((spec) => (
+                {NIGHT_LIGHTS_GLOBAL_SPECS.filter((spec) => spec.source === key).map(
+                  (spec) => (
                     <LooseLayer
                       key={spec.id}
                       {...({
                         id: spec.id,
                         type: spec.kind,
-                        ...(spec.kind === "line" ? { layout: { "line-cap": "round", "line-join": "round" } } : {}),
+                        layout: {
+                          ...(spec.kind === "line"
+                            ? { "line-cap": "round", "line-join": "round" }
+                            : {}),
+                          visibility: liteNightLights && !spec.lite ? "none" : "visible",
+                        },
                         ...(spec.filter ? { filter: spec.filter } : {}),
                         paint: {
                           ...spec.paint,
@@ -3706,79 +3778,81 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                         },
                       } as Record<string, unknown>)}
                     />
-                  ))}
+                  ),
+                )}
               </Source>
             ))
           : null}
 
         {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다 */}
-        {!ultraLite || showNightSide ? (
-          <Source
-            id={CITY_FOOTPRINT_SOURCE_ID}
-            type="vector"
-            url={OPENFREEMAP_PLANET_URL}
-            attribution={OPENFREEMAP_ATTRIBUTION}
-          >
-            {!ultraLite ? (
-              <Layer
-                id={CITY_FOOTPRINT_LAYER_ID}
-                type="fill"
-                {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
-              />
-            ) : null}
-            {/* 확대하면 위성 야경이 깨지므로 길·건물·시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
-            {showNightSide
-              ? cityGlowSpecsFor(ultraLite || !extrasFit).map((spec) => {
-                  const layerProps: Record<string, unknown> =
-                    spec.type === "symbol"
+        <Source
+          id={CITY_FOOTPRINT_SOURCE_ID}
+          type="vector"
+          url={OPENFREEMAP_PLANET_URL}
+          attribution={OPENFREEMAP_ATTRIBUTION}
+        >
+          <Layer
+            id={CITY_FOOTPRINT_LAYER_ID}
+            type="fill"
+            layout={{ visibility: ultraLite ? "none" : "visible" }}
+            {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
+          />
+          {/* 확대하면 위성 야경이 깨지므로 길·건물·시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
+          {showNightSide
+            ? CITY_GLOW_SPECS.map((spec) => {
+                const visibility =
+                  liteCityGlow && !spec.lite ? "none" : "visible";
+                const layerProps: Record<string, unknown> =
+                  spec.type === "symbol"
+                    ? {
+                        layout: {
+                          visibility,
+                          "icon-image": spec.symbol?.image,
+                          "icon-size": spec.symbol?.size,
+                          "symbol-placement": spec.symbol?.placement ?? "point",
+                          ...(spec.symbol?.spacing ? { "symbol-spacing": spec.symbol.spacing } : {}),
+                          "icon-allow-overlap": true,
+                          "icon-ignore-placement": true,
+                          "icon-rotation-alignment": "map",
+                          "icon-pitch-alignment": "map",
+                        },
+                        paint: { "icon-opacity": cityGlowOpacity(spec, 0) },
+                      }
+                    : spec.type === "line"
                       ? {
-                          layout: {
-                            "icon-image": spec.symbol?.image,
-                            "icon-size": spec.symbol?.size,
-                            "symbol-placement": spec.symbol?.placement ?? "point",
-                            ...(spec.symbol?.spacing ? { "symbol-spacing": spec.symbol.spacing } : {}),
-                            "icon-allow-overlap": true,
-                            "icon-ignore-placement": true,
-                            "icon-rotation-alignment": "map",
-                            "icon-pitch-alignment": "map",
+                          layout: { visibility, "line-cap": "round", "line-join": "round" },
+                          paint: {
+                            "line-color": spec.color ?? CITY_GLOW_COLOR,
+                            "line-opacity": cityGlowOpacity(spec, 0),
+                            "line-width": spec.width,
+                            "line-blur": spec.blur,
                           },
-                          paint: { "icon-opacity": cityGlowOpacity(spec, 0) },
                         }
-                      : spec.type === "line"
-                        ? {
-                            layout: { "line-cap": "round", "line-join": "round" },
-                            paint: {
-                              "line-color": spec.color ?? CITY_GLOW_COLOR,
-                              "line-opacity": cityGlowOpacity(spec, 0),
-                              "line-width": spec.width,
-                              "line-blur": spec.blur,
-                            },
-                          }
-                        : {
-                            paint: {
-                              "fill-color": spec.color ?? CITY_GLOW_COLOR,
-                              "fill-opacity": cityGlowOpacity(spec, 0),
-                              "fill-antialias": true,
-                            },
-                          };
-                  return (
-                    <LooseLayer
-                      key={spec.id}
-                      {...({
-                        id: spec.id,
-                        type: spec.type,
-                        "source-layer": spec.sourceLayer,
-                        minzoom: spec.minzoom,
-                        ...(ultraLite || !extrasFit ? { maxzoom: CITY_GLOW_LITE_LAYER_MAXZOOM } : {}),
-                        ...(spec.filter ? { filter: spec.filter } : {}),
-                        ...layerProps,
-                      } as Record<string, unknown>)}
-                    />
-                  );
-                })
-              : null}
-          </Source>
-        ) : null}
+                      : {
+                          layout: { visibility },
+                          paint: {
+                            "fill-color": spec.color ?? CITY_GLOW_COLOR,
+                            "fill-opacity": cityGlowOpacity(spec, 0),
+                            "fill-antialias": true,
+                          },
+                        };
+                return (
+                  <LooseLayer
+                    key={spec.id}
+                    {...({
+                      id: spec.id,
+                      type: spec.type,
+                      "source-layer": spec.sourceLayer,
+                      minzoom: spec.minzoom,
+                      ...(liteCityGlow ? { maxzoom: CITY_GLOW_LITE_LAYER_MAXZOOM } : {}),
+                      ...(spec.filter ? { filter: spec.filter } : {}),
+                      ...layerProps,
+                    } as Record<string, unknown>)}
+                  />
+                );
+              })
+            : null}
+        </Source>
 
         {showOsmBuildings && ionToken ? (
           <OsmBuildingsOverlay accessToken={ionToken} />
@@ -3795,6 +3869,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             <Layer
               id={BASEMAP_LAYER_IDS.buildings}
               type="fill-extrusion"
+              layout={{ visibility: ultraLite ? "none" : "visible" }}
               {...({
                 "source-layer": "building",
                 minzoom: vectorBuildingsMinZoom,
@@ -5448,7 +5523,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {htmlMarkerNodes}
         {showCelestial ? <CelestialOverlay /> : null}
-        {showStrikeFlash ? <StrikeFlashOverlay strikes={liveuaStrikesData} /> : null}
+        <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
       </Map>
     </div>
   );

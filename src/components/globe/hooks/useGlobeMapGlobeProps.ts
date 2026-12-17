@@ -1375,6 +1375,23 @@ export function buildGlobeMapProps(
   };
 }
 
+/** ultraLite를 빼고 나머지 입력이 같은지 본다 — 켜고 끌 때 접근자·콜백 전체를 새로 만들지 않기 위한 판정 */
+function sameParamsExceptUltraLite(
+  prev: UseGlobeMapGlobePropsParams,
+  next: UseGlobeMapGlobePropsParams,
+): boolean {
+  const left = prev as unknown as Record<string, unknown>;
+  const right = next as unknown as Record<string, unknown>;
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) return false;
+  for (const key of leftKeys) {
+    if (key === "ultraLite") continue;
+    if (!Object.prototype.hasOwnProperty.call(right, key)) return false;
+    if (!Object.is(left[key], right[key])) return false;
+  }
+  return true;
+}
+
 /**
  * params가 얕게 같으면 지난 결과를 그대로 돌려준다.
  *
@@ -1382,12 +1399,22 @@ export function buildGlobeMapProps(
  * 모든 렌더마다 mapGlobeProps 전체가 새 참조가 되어 PausedMapGlobeView의 얕은 비교가
  * 절대 맞지 않는다 — 즉 지도와 무관한 UI 상태 변화(사이드바·호버·알림)마다 4,750줄짜리
  * MapGlobeView가 통째로 다시 그려진다. 값이 같으면 여기서 끊는다.
+ *
+ * ultraLite만 달라진 경우에는 나머지 접근자·콜백 참조를 그대로 두고 그 값만 바꾼다.
  */
 export function selectGlobeMapProps(
   cache: GlobeMapPropsCache | null,
   params: UseGlobeMapGlobePropsParams,
 ): GlobeMapPropsCache {
   if (cache && shallowPropsEqual(cache.params, params)) return cache;
+  if (
+    cache &&
+    cache.params.ultraLite !== params.ultraLite &&
+    sameParamsExceptUltraLite(cache.params, params)
+  ) {
+    if (isMapProbeOn()) recordParamChange(["ultraLite"]);
+    return { params, props: { ...cache.props, ultraLite: params.ultraLite } };
+  }
   if (cache && isMapProbeOn()) recordParamChange(changedPropKeys(cache.params, params));
   return { params, props: buildGlobeMapProps(params) };
 }

@@ -71,7 +71,14 @@ function ensureLayers(map: FlashMap): boolean {
  * 밤 쪽에서 확인된 공습이 방금 올라왔을 때, 그 자리에 은은한 불빛이 1.8초 번졌다 꺼진다.
  * 지구본 뒤편이면 MapLibre가 알아서 가린다. 소리는 없다. 지도를 죽이지 않도록 전체를 try/catch로 감싼다.
  */
-export function StrikeFlashOverlay({ strikes }: { strikes: readonly StrikeFlashCandidate[] }) {
+export function StrikeFlashOverlay({
+  strikes,
+  enabled = true,
+}: {
+  strikes: readonly StrikeFlashCandidate[];
+  /** false면 섬광을 만들지 않는다. 컴포넌트를 붙였다 떼지 않고 이 값만 바꾼다 */
+  enabled?: boolean;
+}) {
   const { current: ref } = useMap();
   const doneRef = useRef<Set<string>>(new Set());
   const activeRef = useRef<Active[]>([]);
@@ -81,7 +88,7 @@ export function StrikeFlashOverlay({ strikes }: { strikes: readonly StrikeFlashC
 
   useEffect(() => {
     const map = ref?.getMap() as unknown as FlashMap | undefined;
-    if (!map) return;
+    if (!map || !enabled) return;
 
     const frame = () => {
       rafRef.current = null;
@@ -129,8 +136,15 @@ export function StrikeFlashOverlay({ strikes }: { strikes: readonly StrikeFlashC
       window.clearInterval(timer);
       if (rafRef.current != null) window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+      // 끄는 순간 남아 있던 불꽃을 지운다. 레이어는 남겨 두어 다시 켤 때 새로 만들지 않는다
+      activeRef.current = [];
+      try {
+        map.getSource(SOURCE_ID)?.setData?.({ type: "FeatureCollection", features: [] });
+      } catch {
+        /* 스타일 교체 중 */
+      }
     };
-  }, [ref]);
+  }, [ref, enabled]);
 
   return null;
 }

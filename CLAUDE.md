@@ -113,7 +113,7 @@
 - 다섯·여섯 번째 측정(2026-12-18, #865 배포 뒤): 다섯 번째(144초)는 배포가 끝나기 전에 시작했을 수 있어 옛 빌드일 수 있다. 여섯 번째(117초)가 새 빌드다. 초당 다시 그린 횟수는 4차 0.63번, 5차 0.53번, 6차 0.33번이고 `neptunHtmlMarkers`는 0.49번, 0.31번, 0.11번이다. 비교 대비 다시 그린 비율은 67%로 4차(78%)와 비슷하다. 비교 횟수 자체가 줄었으므로 비율이 아니라 초당 횟수로 본다. 측정마다 돌린 정도와 시간이 달라 오차가 있다.
 - 일곱 번째 측정(2026-12-18, 6차와 같은 빌드, 180초): 지도 비교 197번 중 127번 다시 그렸다. 초당 0.71번으로 6차(0.33번)보다 많은데, 코드가 같으므로 이번에 더 많이 돌리고 줌했기 때문으로 본다. 그래서 두 측정은 비교하지 않는다. 다시 그린 127번 가운데 `conflictClusterRings`·`firmsCombatFireIds`·`firmsDisplayPoints`가 92번, `staticGlobePoints`·`airportPortHtmlMarkers`가 85번 바뀌어 둘이 약 70%를 차지했다.
 - 뿌리 둘을 찾아 고쳤다. 앞의 셋은 `useFirmsTheaterDisplayModel`의 `visibleFirmsFires`가 카메라 위치를 입력으로 받아 화면 안 화재 점을 거르는데, 결과가 같아도 카메라가 움직일 때마다 새 배열이 되는 것이 원인이다. 뒤의 둘은 `useGlobeStaticLayers`의 `visibleStaticPoints`가 같은 이유로 새 배열이 되는 것이다(`staticGlobePoints`는 점마다 복사하므로 그 앞에서 감싼다). 둘 다 거르는 함수가 원본 객체를 그대로 돌려주는 것을 코드에서 확인하고 `useStableArray`로 감쌌다. 효과는 이 수정이 배포된 뒤 같은 방법으로 다시 잰다. 공항·항만은 지구본에서 이미 뗐으므로 `airportPortHtmlMarkers`는 이름만 남은 정적 마커 목록이다.
-- 측정한 PC는 Intel i3-8145U(코어 2개, 스레드 4개), RAM 8GB, UHD 620이다. `deviceFitsExtras()`가 약한 기기로 잡는 사양이고, 측정 때 초경량 모드가 켜져 있었을 가능성이 높다(켰는지는 확인하지 못했다). 필성은 이 PC에서 잘 돌아간다고 했다. 초경량을 해제하면 이미지가 안 뜨고 지연이 심해서, 초경량 모드(자동 전환과 레이어 패널 토글)는 그대로 둔다. 해제했을 때 이미지가 안 뜨는 원인은 찾지 못했다. 끊김이 줄었는지는 프레임으로 재지 못했고 체감 말씀만 있다.
+- 측정한 PC는 Intel i3-8145U(코어 2개, 스레드 4개), RAM 8GB, UHD 620이다. `deviceFitsExtras()`가 약한 기기로 잡는 사양이고, 측정 때 초경량 모드가 켜져 있었을 가능성이 높다(켰는지는 확인하지 못했다). 필성은 이 PC에서 잘 돌아간다고 했다. 초경량을 해제하면 이미지가 안 뜨고 지연이 심해서, 초경량 모드(자동 전환과 레이어 패널 토글)는 그대로 둔다. 끊김이 줄었는지는 프레임으로 재지 못했고 체감 말씀만 있다. 2026-12-18에 해제 때 지도·레이어가 다시 만들어지던 원인들을 아래 「Ultra-Lite를 꺼도 지도를 다시 만들지 않는다」대로 고쳤다. 실제 필성 PC에서 나아졌는지는 아직 못 봤다.
 
 ## 가만히 있는 지도의 맥동은 약한 기기에서 멈춘다 (2026-12-18)
 
@@ -128,6 +128,18 @@
 - 맨 위 한 줄에 처음 기록에서 「확인」까지 걸린 시간과 「확인」에서 내려간 횟수를 적는다. 「확인」에 못 이르렀으면 그렇다고 적고 시간을 짓지 않는다. 판정을 못 읽는 수정 기록은 건너뛰고 건수를 밝힌다.
 - 편집자 override는 전체 판정(`caseFile.verdict`)에 들어간 값을 그대로 읽는다. override만 바뀐 수정도 판정이 달라지면 단계로 잡힌다.
 - 한계: 사건 파일은 `CASE_EDITOR_SECRET`을 가진 편집자가 만든 것만 있어서 이 이력도 그 사건에만 쌓인다. 피드의 속보 전체에는 이력이 없다. 실제 D1의 수정 기록으로는 확인하지 못했고 테스트용 스냅샷으로만 돌렸다. 화면 모습도 못 봤다.
+
+## Ultra-Lite를 꺼도 지도를 다시 만들지 않는다 (2026-12-18)
+
+Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙었다 떨어지던 자리를 걷어냈다. 켜는 동작과 보이는 모습은 그대로다.
+- **대시보드 한 번 더 그리기**: `handleUltraLiteToggle`이 끌 때 바뀌는 값이 없어도 `applyLayerPrefs`를 불러 `applyGeneration`이 올라갔다. 레이어 설정이 이미 같으면 건너뛴다(`layerPrefsEqual`, `layerPrefsForUltraLiteToggle`).
+- **지도 속성 전체 재생성**: `selectGlobeMapProps`가 `ultraLite`만 바뀌어도 접근자·콜백 100여 개를 새로 만들었다. 나머지 입력이 같으면 지난 props를 그대로 두고 `ultraLite`만 바꾼다. `mapRenderProbe`에는 `ultraLite` 한 건으로 센다.
+- **캔버스 크기 다시 잡기**: `setPixelRatio`가 캔버스를 지우고 다시 그렸다. 픽셀 비율 상한은 지도가 처음 뜰 때 한 번만 맞추고 토글 때는 바꾸지 않는다.
+- **레이어·소스 붙였다 떼기**: 밤하늘·공습 섬광·야경·도시 불빛·3D 건물을 조건부로 마운트하지 않고 늘 붙여 둔 채 `visibility`와 받는 파일만 바꾼다. 야경의 작은 도로 파일(`roadsMinor`)은 초경량에서 빈 FeatureCollection을 쓰고 끌 때 주소로 바꾼다.
+- **겹쳐 도는 효과**: 밤 음영 효과 의존성에서 `ultraLite`를 뺐다. 토글 전용 효과는 산맥 음영 과장·지형 과장·저줌 위성 바탕 셋만 제자리에서 맞춘다. `applyBasemapTerrain`, `applyBasemapHillshade`, `applyBasemapSatelliteImagery`는 같은 설정이면 다시 칠하거나 `setTerrain`을 부르지 않는다. `applyNightSide`는 레이어가 이미 국경선 바로 앞이면 `moveLayer`를 건너뛴다.
+- `useUltraLiteAutoOffer`는 `onApply` 참조가 바뀔 때마다 FPS 측정을 중단하고 다시 시작하지 않도록 콜백을 ref로 읽는다. 야경 불빛 세기 효과는 Ultra-Lite에서 숨긴 레이어를 건드리지 않고, 끄는 순간 보이게 된 레이어의 세기를 바로 맞춘다.
+- 회귀 검사: `src/lib/ultraLiteOffStability.test.ts`, `ultraLiteMode.test.ts`, `useGlobeMapGlobeProps.test.ts`, `basemapMode.ocean.test.ts`, `basemapMode.satellite.test.ts`, `nightSideLayer.test.ts`.
+- 한계: 실제 브라우저에서 토글 화면과 프레임은 보지 못했다(샌드박스에 WebGL이 없다). 맥동 셋(`idlePulseOk`)은 초경량을 끄면 다시 돌기 시작하며 이번 변경 대상이 아니다.
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
