@@ -95,4 +95,89 @@ describe("parseRssXml — 사진 자리에는 사진만", () => {
     );
     expect(items[0]!.imageUrl).toBeUndefined();
   });
+
+  it("피드 주소의 &amp;를 풀어서 싣는다 — 서명 쿼리가 깨지면 사진이 안 뜬다", () => {
+    const items = parseRssXml(
+      feed(`
+      <item>
+        <title>Port fire - Wire</title>
+        <link>https://ex.com/a</link>
+        <pubDate>Tue, 22 Oct 2026 10:00:00 GMT</pubDate>
+        <media:content url="https://cdn.ex.com/odesa.jpg?w=1200&amp;auth=abc&amp;h=630" medium="image" />
+      </item>`),
+    );
+    expect(items[0]!.imageUrl).toBe("https://cdn.ex.com/odesa.jpg?w=1200&auth=abc&h=630");
+  });
+
+  it("오디오·비디오 첨부와 작다고 밝힌 그림은 사진으로 쓰지 않는다", () => {
+    const items = parseRssXml(
+      feed(`
+      <item>
+        <title>Podcast: Odesa after the raid - Wire</title>
+        <link>https://ex.com/a</link>
+        <pubDate>Tue, 22 Oct 2026 10:00:00 GMT</pubDate>
+        <enclosure url="https://cdn.ex.com/stream/12345" type="audio/mpeg" />
+      </item>
+      <item>
+        <title>Video: port burns - Wire</title>
+        <link>https://ex.com/b</link>
+        <pubDate>Tue, 22 Oct 2026 10:00:00 GMT</pubDate>
+        <media:content url="https://cdn.ex.com/clip/9876" medium="video" />
+      </item>
+      <item>
+        <title>Tiny thumb only - Wire</title>
+        <link>https://ex.com/c</link>
+        <pubDate>Tue, 22 Oct 2026 10:00:00 GMT</pubDate>
+        <media:thumbnail url="https://cdn.ex.com/t/abc.jpg" width="96" height="54" />
+      </item>`),
+    );
+    expect(items.map((i) => i.imageUrl)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("첨부가 여럿이면 가장 넓은 사진을 고른다", () => {
+    const items = parseRssXml(
+      feed(`
+      <item>
+        <title>Port fire - Wire</title>
+        <link>https://ex.com/a</link>
+        <pubDate>Tue, 22 Oct 2026 10:00:00 GMT</pubDate>
+        <media:thumbnail url="https://cdn.ex.com/odesa-s.jpg" width="320" height="180" />
+        <media:content url="https://cdn.ex.com/odesa-l.jpg" medium="image" width="1280" height="720" />
+      </item>`),
+    );
+    expect(items[0]!.imageUrl).toBe("https://cdn.ex.com/odesa-l.jpg");
+  });
+
+  it("본문의 이모지·아바타·작은 아이콘·추적 이미지는 건너뛰고 그 뒤의 기사 사진을 고른다", () => {
+    const html =
+      '<img src="https://ex.com/a/emoji-smile.png" class="wp-smiley">' +
+      '<img src="https://ex.com/a/face.jpg" width="48" height="48">' +
+      '<img src="https://feeds.feedburner.com/~r/Wire/~4/abc">' +
+      '<img src="https://ex.com/a/authors/jane.jpg">' +
+      '<img src="https://ex.com/wp-content/uploads/odesa-port-fire.jpg" width="900" height="600" alt="Port fire">';
+    const items = parseRssXml(
+      feed(`
+      <item>
+        <title>Port fire - Wire</title>
+        <link>https://ex.com/a</link>
+        <pubDate>Tue, 22 Oct 2026 10:00:00 GMT</pubDate>
+        <description><![CDATA[${html}<p>Body</p>]]></description>
+      </item>`),
+    );
+    expect(items[0]!.imageUrl).toBe("https://ex.com/wp-content/uploads/odesa-port-fire.jpg");
+  });
+
+  it("description에 그림이 없고 content:encoded에만 있으면 거기서 찾는다", () => {
+    const items = parseRssXml(
+      feed(`
+      <item>
+        <title>Port fire - Wire</title>
+        <link>https://ex.com/a</link>
+        <pubDate>Tue, 22 Oct 2026 10:00:00 GMT</pubDate>
+        <description>Short text only</description>
+        <content:encoded><![CDATA[<img data-src="https://ex.com/up/odesa-fire.jpg" src="data:image/gif;base64,R0lGOD">]]></content:encoded>
+      </item>`),
+    );
+    expect(items[0]!.imageUrl).toBe("https://ex.com/up/odesa-fire.jpg");
+  });
 });

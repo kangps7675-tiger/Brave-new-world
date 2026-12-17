@@ -6,6 +6,8 @@
  * `scripts/build-night-lights-vector.py`로 가볍게 줄여 `public/data/night-lights/`에 두고,
  * 지도 위에서 선과 점과 면으로 칠한다. 벡터라 어디까지 키워도 깨지지 않는다.
  *
+ * 지구 전체가 보이는 줌(0~4.5)은 도시 점을 히트맵으로 뭉쳐 NASA 위성 야경처럼 보이게 하고, 점·면·선은 그 뒤에 올라온다.
+ *
  * 줌 구간: 이 자료는 지구 전체~줌 10까지 맡고, 줌 7.5부터 바탕지도 타일의 길·건물 불빛
  * (`CITY_GLOW_SPECS`)이 이어받는다. 겹치는 2.5줌 동안 이쪽이 서서히 꺼진다.
  *
@@ -15,6 +17,7 @@
  */
 
 import { BLOC_COUNTRY_LAYER_IDS, CITY_GLOW_COLOR } from "@/lib/nightSideLayer";
+import { NIGHT_FADE_DAY_SIN, NIGHT_FADE_DEEP_SIN } from "@/lib/solarTerminator";
 
 export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
 
@@ -66,7 +69,7 @@ function scaled(k: number): unknown[] {
 
 export type NightLightsGlobalSpec = {
   id: string;
-  kind: "circle" | "fill" | "line";
+  kind: "circle" | "fill" | "line" | "heatmap";
   source: NightLightsSourceKey;
   /** 줌별 세기 비율(0~1). 곱하는 최대값은 `max` */
   stops: readonly (readonly [number, number])[];
@@ -79,12 +82,54 @@ export type NightLightsGlobalSpec = {
 
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
+    // 지구 전체가 보이는 줌의 주인공. 점이 아니라 도시가 모인 곳이 뭉쳐서 빛나고, 도시가 드문 곳은 어둡다.
+    // 줌 4.5부터는 아래 점·면·선이 올라오지만 이 층도 곧장 끄지 않는다. 반경을 지도 위 거리로 비슷하게 키우며 줌 8까지 대부분 남기고 줌 11에서 꺼서
+    // 도시 점 사이의 빈 곳이 갑자기 어두워지지 않게 한다. 가중치는 불빛 기준 인구(`p`)와 밝기 비율(`e`, NASA 위성 값)이다.
+    id: "night-places-heat",
+    kind: "heatmap",
+    source: "places",
+    stops: [
+      [0, 1],
+      [4.5, 1],
+      [8, 0.75],
+      [11, 0],
+    ],
+    max: 0.95,
+    lite: true,
+    paint: {
+      "heatmap-weight": [
+        "*",
+        ["coalesce", ["get", "e"], 1],
+        ["min", 1, ["sqrt", ["/", ["get", "p"], 7_000_000]]],
+      ],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 3, 1.3, 6, 2, 10, 3],
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 5, 2, 11, 4, 24, 6, 46, 8, 100, 10, 190],
+      "heatmap-color": [
+        "interpolate",
+        ["linear"],
+        ["heatmap-density"],
+        0,
+        "rgba(255,150,40,0)",
+        0.05,
+        "rgba(140,55,12,0.30)",
+        0.2,
+        "rgba(255,140,45,0.62)",
+        0.5,
+        "rgba(255,196,105,0.85)",
+        1,
+        "rgba(255,244,214,1)",
+      ],
+    },
+  },
+  {
     // 도시의 넓은 빛무리. 인구가 클수록 크게 번진다.
     id: "night-places-halo",
     kind: "circle",
     source: "places",
     stops: [
-      [0, 1],
+      [0, 0],
+      [3.5, 0],
+      [5.5, 1],
       [8.5, 1],
       [12, 0],
     ],
@@ -114,7 +159,9 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     kind: "circle",
     source: "places",
     stops: [
-      [0, 1],
+      [0, 0],
+      [4, 0],
+      [6, 1],
       [9, 1],
       [12, 0],
     ],
@@ -144,8 +191,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     kind: "line",
     source: "urban",
     stops: [
-      [2.5, 0],
-      [4, 1],
+      [3.5, 0],
+      [5.5, 1],
       [8, 1],
       [10.5, 0],
     ],
@@ -161,8 +208,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     kind: "fill",
     source: "urban",
     stops: [
-      [3, 0],
-      [4.5, 1],
+      [4, 0],
+      [5.5, 1],
       [7.5, 1],
       [10, 0],
     ],
@@ -178,8 +225,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     kind: "line",
     source: "roads",
     stops: [
-      [2.5, 0],
-      [3.5, 1],
+      [3.5, 0],
+      [5, 1],
       [9, 1],
       [11.5, 0],
     ],
@@ -222,13 +269,49 @@ export function nightLightsSourceKeysFor(lite: boolean): NightLightsSourceKey[] 
 
 /** 한 레이어의 불투명도 속성 이름 */
 export function nightLightsOpacityProp(spec: NightLightsGlobalSpec): string {
+  if (spec.kind === "heatmap") return "heatmap-opacity";
   return spec.kind === "circle" ? "circle-opacity" : spec.kind === "line" ? "line-opacity" : "fill-opacity";
 }
 
-/** 밤의 정도(0~1)를 받아 줌별 불투명도 식을 낸다. 낮에는 전부 0이다 */
-export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, nightWeight: number): unknown {
-  const w = Math.max(0, Math.min(1, nightWeight));
-  const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * w * ratio).toFixed(3))]);
+/** 태양 직하점(도). `subsolarPoint`가 돌려주는 값과 같다 */
+export type NightLightsSun = { lat: number; lon: number };
+
+/**
+ * 피처마다 «그 자리가 얼마나 밤인가»(0~1)를 지도 안에서 계산하는 식.
+ * 데이터의 `la`·`lo`(도형 중심)로 태양 고도의 sin을 구하고 `nightShadeWeight`와 같은 곡선을 쓴다.
+ * 지도 중심 하나로 밤낮을 정하면 지구 전체를 볼 때 낮 쪽 도시에도 불이 들어온다.
+ */
+export function nightWeightExpression(sun: NightLightsSun): unknown {
+  const k = Math.PI / 180;
+  const dec = sun.lat * k;
+  const sinEl = [
+    "+",
+    ["*", ["sin", ["*", ["get", "la"], k]], Number(Math.sin(dec).toFixed(5))],
+    [
+      "*",
+      ["*", ["cos", ["*", ["get", "la"], k]], Number(Math.cos(dec).toFixed(5))],
+      ["cos", ["*", ["-", ["get", "lo"], Number(sun.lon.toFixed(3))], k]],
+    ],
+  ];
+  const t = ["var", "t"];
+  return [
+    "let",
+    "t",
+    ["max", 0, ["min", 1, ["/", ["-", sinEl, NIGHT_FADE_DEEP_SIN], NIGHT_FADE_DAY_SIN - NIGHT_FADE_DEEP_SIN]]],
+    ["-", 1, ["*", ["*", t, t], ["-", 3, ["*", 2, t]]]],
+  ];
+}
+
+/**
+ * 줌별 불투명도 식. 태양 위치를 주면 피처마다 밤인 곳만 켜지고, 주지 않으면 전부 꺼진다.
+ * 낮 쪽 피처의 불투명도는 0이다.
+ */
+export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: NightLightsSun | null): unknown {
+  if (!sun) {
+    return ["interpolate", ["linear"], ["zoom"], ...spec.stops.flatMap(([zoom]) => [zoom, 0])];
+  }
+  const weight = nightWeightExpression(sun);
+  const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, ["*", Number((spec.max * ratio).toFixed(3)), weight]]);
   return ["interpolate", ["linear"], ["zoom"], ...flat];
 }
 

@@ -62,10 +62,10 @@ const CAMP_STROKE: Record<GeoEconCamp, string> = {
   mixed: "rgba(250, 204, 21, 0.9)",
 };
 const CAMP_FILL_OPACITY: Record<GeoEconCamp, number> = {
-  "pro-western": 0.06,
-  "anti-western": 0.07,
-  "non-aligned": 0.06,
-  mixed: 0.06,
+  "pro-western": 0.18,
+  "anti-western": 0.2,
+  "non-aligned": 0.17,
+  mixed: 0.17,
 };
 
 function isGeoEconCamp(value: unknown): value is GeoEconCamp {

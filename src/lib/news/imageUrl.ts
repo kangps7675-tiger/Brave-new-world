@@ -14,6 +14,8 @@
  *  - 언론사 로고·파비콘·스프라이트·아바타·마스크헤드·배지 (경로 마디나 파일 이름 기준)
  *  - 기본 이미지·공유 카드(`default`, `og-default`, `noimage`)와 플레이스홀더 서비스
  *  - 1x1 추적 픽셀·스페이서·투명 gif, 분석 픽셀 호스트
+ *  - 피드 추적 이미지(feedburner 등)와 광고망·추천 위젯 호스트, 작성자 얼굴·광고 배너·이모지 경로
+ *  - 주소에 크기가 박힌 썸네일(`-150x150.jpg`, `?w=100`, `/100x100/`)과 광고 규격(728x90 등)·가로세로 비율이 극단적인 띠
  *
  * 막지 않는 것 — 오탐이 더 비싸다:
  *  - 언론사 CDN에 실린 정상 기사 사진. 파일 이름에 `gettyimages-1234`가 붙은 CNN 사진처럼
@@ -65,6 +67,28 @@ const PLACEHOLDER_HOSTS: readonly string[] = [
   "placekitten.com",
 ];
 
+/** 피드 추적 이미지·광고망·추천 위젯·아바타 서비스 — 이 호스트의 그림은 기사 사진이 아니다 */
+const NOISE_HOSTS: readonly string[] = [
+  "feeds.feedburner.com",
+  "feedproxy.google.com",
+  "feedblitz.com",
+  "pixel.wp.com",
+  "stats.wp.com",
+  "s.w.org",
+  "gravatar.com",
+  "addthis.com",
+  "sharethis.com",
+  "googlesyndication.com",
+  "googleadservices.com",
+  "adnxs.com",
+  "taboola.com",
+  "outbrain.com",
+  "revcontent.com",
+  "mgid.com",
+  "criteo.com",
+  "amazon-adsystem.com",
+];
+
 /** 로고·아이콘이 들어 있는 경로 마디. 경로를 `/`로 잘라 마디가 정확히 이 말일 때만 막는다 */
 const CHROME_SEGMENTS: ReadonlySet<string> = new Set([
   "logo",
@@ -87,6 +111,21 @@ const CHROME_SEGMENTS: ReadonlySet<string> = new Set([
   "branding",
   "spacer",
   "tracking",
+  "author",
+  "authors",
+  "byline",
+  "bylines",
+  "headshot",
+  "headshots",
+  "profile",
+  "profiles",
+  "ads",
+  "banner",
+  "banners",
+  "emoji",
+  "smilies",
+  "sponsor",
+  "sponsors",
 ]);
 
 /** 로고·기본 이미지가 들어 있는 파일 이름 토큰. 파일 이름을 낱말 경계로 잘라 볼 때만 막는다 */
@@ -108,6 +147,15 @@ const CHROME_FILE_TOKENS: ReadonlySet<string> = new Set([
   "wm",
   "noimage",
   "missing",
+  "headshot",
+  "byline",
+  "banner",
+  "emoji",
+  "smiley",
+  "smilies",
+  "sponsored",
+  "advert",
+  "advertisement",
 ]);
 
 /** 워터마크가 들어간 경로·쿼리 */
@@ -154,6 +202,76 @@ function tokensOf(value: string): string[] {
     .filter(Boolean);
 }
 
+/** 카드에 쓰기엔 너무 작은 변 길이. 썸네일 주소(`-150x150`, `?w=100`)가 걸린다 */
+const MIN_PHOTO_WIDTH = 240;
+const MIN_PHOTO_HEIGHT = 140;
+/** 가로세로 비율이 이보다 극단적이면 사진이 아니라 띠 배너다 */
+const MAX_ASPECT = 4;
+
+/** 광고 규격 — 이 크기로 잘린 그림은 광고 배너다 */
+const AD_SIZES: ReadonlySet<string> = new Set([
+  "300x250",
+  "728x90",
+  "970x250",
+  "970x90",
+  "320x50",
+  "320x100",
+  "160x600",
+  "120x600",
+  "300x600",
+  "468x60",
+  "336x280",
+  "234x60",
+]);
+
+function positiveInt(value: string | null): number | undefined {
+  if (!value || !/^\d{1,5}$/.test(value.trim())) return undefined;
+  const n = Number(value);
+  return n > 0 ? n : undefined;
+}
+
+/**
+ * 주소에 박힌 그림 크기. 모르면 빈 객체.
+ * 파일 이름 꼬리(`-150x150.jpg`) → 쿼리(`w=`·`h=`·`resize=1200,630`) → 경로 마디(`/100x100/`) 순으로 본다.
+ * 경로에 크기가 여럿(`crop/3000x2000+0+0/resize/1440x960`)이면 마지막이 최종 출력 크기다.
+ */
+export function explicitImageSize(parsed: URL, path: string): { w?: number; h?: number } {
+  const tail = path.match(/-(\d{2,4})x(\d{2,4})(?=\.[a-z0-9]{3,4}$)/i);
+  if (tail) return { w: Number(tail[1]), h: Number(tail[2]) };
+
+  const q = parsed.searchParams;
+  let w = positiveInt(q.get("w") ?? q.get("width") ?? q.get("maxwidth") ?? q.get("imwidth"));
+  let h = positiveInt(q.get("h") ?? q.get("height") ?? q.get("maxheight"));
+  for (const key of ["resize", "fit", "size", "dimensions"]) {
+    const value = q.get(key);
+    const m = value?.match(/^(\d{2,4})\D{1,3}(\d{2,4})$/);
+    if (m) {
+      w = w ?? Number(m[1]);
+      h = h ?? Number(m[2]);
+    }
+  }
+  if (w !== undefined || h !== undefined) return { w, h };
+
+  let last: RegExpMatchArray | null = null;
+  for (const m of path.matchAll(/(?:^|\/)(\d{2,4})x(\d{2,4})(?=\/|$|\+)/gi)) last = m;
+  if (last) return { w: Number(last[1]), h: Number(last[2]) };
+  return {};
+}
+
+/** 주소에 박힌 크기로 거르는 검사. 크기를 모르면 통과시킨다 */
+function sizeRejection(parsed: URL, path: string): string | null {
+  const size = explicitImageSize(parsed, path);
+  if (size.w !== undefined && size.h !== undefined && AD_SIZES.has(`${size.w}x${size.h}`)) return "ad-size";
+  if ((size.w !== undefined && size.w < MIN_PHOTO_WIDTH) || (size.h !== undefined && size.h < MIN_PHOTO_HEIGHT)) {
+    return "too-small";
+  }
+  if (size.w !== undefined && size.h !== undefined) {
+    const ratio = size.w / size.h;
+    if (ratio > MAX_ASPECT || ratio < 1 / MAX_ASPECT) return "banner-shape";
+  }
+  return null;
+}
+
 /**
  * 사진으로 쓸 수 없으면 그 까닭을, 쓸 수 있으면 null을 돌려준다.
  * 까닭은 로그·테스트에서 "왜 빠졌는지"를 가르는 데 쓴다.
@@ -176,6 +294,7 @@ export function articleImageRejection(url: string): string | null {
 
   if (STOCK_AGENCY_HOSTS.some((domain) => hostMatches(host, domain))) return "stock-agency";
   if (PLACEHOLDER_HOSTS.some((domain) => hostMatches(host, domain))) return "placeholder-host";
+  if (NOISE_HOSTS.some((domain) => hostMatches(host, domain))) return "ad-or-tracker";
 
   const path = decodePath(parsed.pathname || "");
   const search = parsed.search || "";
@@ -191,11 +310,11 @@ export function articleImageRejection(url: string): string | null {
   for (const segment of segments) if (CHROME_SEGMENTS.has(segment)) return "site-chrome";
 
   const file = segments.length > 0 ? segments[segments.length - 1]! : "";
-  if (!file) return null;
+  if (!file) return sizeRejection(parsed, path);
   if (TRACKING_FILE.test(file)) return "tracking";
   for (const token of tokensOf(file)) if (CHROME_FILE_TOKENS.has(token)) return "site-chrome";
 
-  return null;
+  return sizeRejection(parsed, path);
 }
 
 /** 기사 사진으로 쓸 만한 주소인가 */

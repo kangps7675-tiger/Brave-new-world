@@ -18,6 +18,29 @@ const ROOT = process.cwd();
 const dataFile = (name: string) => join(ROOT, "public", "data", "night-lights", name);
 const readJson = (name: string) => JSON.parse(readFileSync(dataFile(name), "utf-8"));
 
+
+/** MapLibre 식 중 이 파일이 쓰는 것만 푸는 작은 계산기 */
+function evalExpr(expr: unknown, props: Record<string, number>, vars: Record<string, number> = {}): number {
+  if (typeof expr === "number") return expr;
+  if (!Array.isArray(expr)) throw new Error(`식이 아님: ${JSON.stringify(expr)}`);
+  const [op, ...rest] = expr as [string, ...unknown[]];
+  const n = (x: unknown) => evalExpr(x, props, vars);
+  switch (op) {
+    case "get": return props[rest[0] as string];
+    case "var": return vars[rest[0] as string];
+    case "let": return evalExpr(rest[2], props, { ...vars, [rest[0] as string]: n(rest[1]) });
+    case "+": return n(rest[0]) + n(rest[1]);
+    case "-": return n(rest[0]) - n(rest[1]);
+    case "*": return n(rest[0]) * n(rest[1]);
+    case "/": return n(rest[0]) / n(rest[1]);
+    case "sin": return Math.sin(n(rest[0]));
+    case "cos": return Math.cos(n(rest[0]));
+    case "max": return Math.max(n(rest[0]), n(rest[1]));
+    case "min": return Math.min(n(rest[0]), n(rest[1]));
+    default: throw new Error(`모르는 연산: ${op}`);
+  }
+}
+
 describe("전 세계 야경 레이어 목록", () => {
   it("레이어 id가 겹치지 않고 모두 아는 소스를 가리킨다", () => {
     const ids = NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id);
@@ -46,7 +69,8 @@ describe("전 세계 야경 레이어 목록", () => {
       const last = spec.stops[spec.stops.length - 1];
       expect(last).toEqual([expect.any(Number), 0]);
       expect(last[0]).toBeLessThanOrEqual(12);
-      // 바탕지도 큰 길 선이 이미 켜져 있는 줌에서 꺼지기 시작한다
+      // 지구 전체용 히트맵은 줌 4.5부터 아래 점·면·선에 넘기며 일찍 꺼진다. 나머지는 바탕지도 큰 길 선이 켜진 뒤에 꺼진다
+      if (spec.kind === "heatmap") continue;
       const firstDrop = spec.stops.find((st, i) => i > 0 && st[1] < spec.stops[i - 1][1])!;
       expect(firstDrop[0]).toBeGreaterThan(majorStart);
     }
@@ -73,24 +97,55 @@ describe("전 세계 야경 레이어 목록", () => {
     }
   });
 
-  it("낮이면 불투명도가 전부 0이고, 한밤이면 상한까지 오른다", () => {
+  it("태양 위치가 없으면 전부 꺼지고, 있으면 그 자리가 밤인 피처만 상한까지 오른다", () => {
+    const sun = { lat: 0, lon: 0 };
     for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
-      const day = nightLightsGlobalOpacity(spec, 0) as unknown[];
-      const night = nightLightsGlobalOpacity(spec, 1) as unknown[];
-      const values = (expr: unknown[]) => expr.slice(3).filter((_, i) => i % 2 === 1) as number[];
-      expect(Math.max(...values(day))).toBe(0);
-      expect(Math.max(...values(night))).toBeCloseTo(spec.max, 3);
-      expect(Math.max(...values(nightLightsGlobalOpacity(spec, 5) as unknown[]))).toBeCloseTo(spec.max, 3);
+      const off = nightLightsGlobalOpacity(spec, null) as unknown[];
+      expect(off.slice(3).filter((_, i) => i % 2 === 1).every((v) => v === 0)).toBe(true);
+      const expr = nightLightsGlobalOpacity(spec, sun) as unknown[];
+      const stops = expr.slice(3);
+      for (let i = 0; i < stops.length; i += 2) {
+        const ratio = spec.stops[i / 2][1];
+        // 태양 바로 아래(낮)는 0, 반대편(한밤)은 상한 × 비율
+        expect(evalExpr(stops[i + 1], { la: 0, lo: 0 })).toBeCloseTo(0, 5);
+        expect(evalExpr(stops[i + 1], { la: 0, lo: 180 })).toBeCloseTo(spec.max * ratio, 2);
+      }
+    }
+  });
+
+  it("같은 시각에 낮 쪽 도시는 꺼지고 밤 쪽 도시는 켜진다(지구 전체를 볼 때도)", () => {
+    const sun = { lat: 0, lon: 127 }; // 한국이 한낮
+    const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-places-halo")!;
+    // 줌 5.5(빛무리가 가장 센 지점)의 값. 줌 0~3.5는 히트맵이 맡아 0이다.
+    const stop = (nightLightsGlobalOpacity(spec, sun) as unknown[])[8];
+    expect(evalExpr(stop, { la: 37.5, lo: 127 })).toBe(0); // 서울, 낮
+    expect(evalExpr(stop, { la: 40.7, lo: -74 })).toBeGreaterThan(spec.max * 0.9); // 뉴욕, 밤
+    expect(evalExpr(stop, { la: 51.5, lo: 0 })).toBeGreaterThan(0.1); // 런던, 한밤으로 가는 중
+  });
+
+  it("야경 자료의 모든 피처에 위치값(la·lo)이 있다", () => {
+    for (const name of ["places.json", "urban.json", "roads.json", "roads-minor.json"]) {
+      const features = readJson(name).features as { properties: { la?: number; lo?: number } }[];
+      for (const f of features) {
+        expect(typeof f.properties.la).toBe("number");
+        expect(typeof f.properties.lo).toBe("number");
+      }
     }
   });
 
   it("불투명도 속성 이름은 레이어 종류에 맞는다", () => {
     const byKind = Object.fromEntries(NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => [s.kind, nightLightsOpacityProp(s)]));
-    expect(byKind).toEqual({ circle: "circle-opacity", fill: "fill-opacity", line: "line-opacity" });
+    expect(byKind).toEqual({
+      heatmap: "heatmap-opacity",
+      circle: "circle-opacity",
+      fill: "fill-opacity",
+      line: "line-opacity",
+    });
   });
 
   it("약한 기기는 도시 점·도시 면적·큰 고속도로만 올리고 작은 도로 파일은 받지 않는다", () => {
     expect(nightLightsGlobalSpecsFor(true).map((s) => s.id)).toEqual([
+      "night-places-heat",
       "night-places-halo",
       "night-places-core",
       "night-urban-fill",
@@ -98,6 +153,27 @@ describe("전 세계 야경 레이어 목록", () => {
     ]);
     expect(nightLightsSourceKeysFor(true).sort()).toEqual(["places", "roads", "urban"]);
     expect(nightLightsSourceKeysFor(false).sort()).toEqual(["places", "roads", "roadsMinor", "urban"]);
+  });
+
+  it("지구 전체 줌에서는 히트맵이 주인공이고 점·면·선은 아직 꺼져 있다", () => {
+    const at = (id: string, z: number) => {
+      const st = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!.stops;
+      if (z <= st[0][0]) return st[0][1];
+      for (let i = 1; i < st.length; i += 1) {
+        if (z <= st[i][0]) return st[i - 1][1] + ((st[i][1] - st[i - 1][1]) * (z - st[i - 1][0])) / (st[i][0] - st[i - 1][0]);
+      }
+      return st[st.length - 1][1];
+    };
+    for (const z of [0, 1, 2, 3]) {
+      expect(at("night-places-heat", z)).toBe(1);
+      for (const id of ["night-places-halo", "night-places-core", "night-urban-halo", "night-urban-fill", "night-roads-major"]) {
+        expect(at(id, z), `${id} 줌 ${z}`).toBeLessThanOrEqual(0.01);
+      }
+    }
+    // 줌 4.5를 넘어도 히트맵은 서서히 줄어든다. 줌 7에는 점이 이미 다 켜져 있고 히트맵도 아직 남아 빈 곳이 갑자기 어두워지지 않는다
+    expect(at("night-places-halo", 7)).toBe(1);
+    expect(at("night-places-heat", 7)).toBeGreaterThan(0.7);
+    expect(at("night-places-heat", 11)).toBe(0);
   });
 
   it("위성 야경 타일 주소는 코드에 남아 있지 않다", () => {
@@ -166,29 +242,26 @@ describe("밝기 보정 — 리얼리티즘", () => {
     }
   });
 
-  it("북한은 평양만 작은 도시 수준으로 밝고 나머지는 어둡게 구워졌다", () => {
-    const meta = readJson("meta.json");
-    expect(meta.lightAdjustments.countries.PRK).toBeLessThan(0.2);
-    const urban = readJson("urban.json").features as {
-      properties: { e?: number };
-      geometry: { coordinates: number[][][] | number[][][][] };
-    }[];
-    // 북한 영역(대략 상자)의 면적: 평양이 든 면적 하나만 0.45, 나머지는 0.1
-    const nk = urban.filter((f) => {
-      const ring = (f.geometry.coordinates as number[][][])[0] as unknown as number[][];
-      const pt = Array.isArray(ring[0][0]) ? (ring[0] as unknown as number[][])[0] : ring[0];
-      return pt[0] > 124.3 && pt[0] < 130.7 && pt[1] > 37.7 && pt[1] < 43 && f.properties.e !== undefined && f.properties.e <= 0.45;
-    });
-    expect(nk.filter((f) => f.properties.e === 0.45)).toHaveLength(1);
+  it("평양은 인구를 줄인 점이고 밝기는 위성 값에서 왔다", () => {
     const places = readJson("places.json").features as {
-      properties: { p: number };
+      properties: { p: number; e?: number };
       geometry: { coordinates: number[] };
     }[];
-    const pyongyang = places.find(
-      (f) => Math.abs(f.geometry.coordinates[0] - 125.75) < 0.1 && Math.abs(f.geometry.coordinates[1] - 39.02) < 0.1,
-    );
+    const near = (lng: number, lat: number) =>
+      places.find((f) => Math.abs(f.geometry.coordinates[0] - lng) < 0.1 && Math.abs(f.geometry.coordinates[1] - lat) < 0.1);
+    const pyongyang = near(125.75, 39.02);
     expect(pyongyang?.properties.p).toBe(300000);
     expect(pyongyang!.properties.p).toBeLessThan(3_300_000 / 5);
+    // 위성이 본 평양은 같은 규모의 보통 도시보다 어둡다(밝기 비율이 붙어 있다)
+    expect(pyongyang!.properties.e).toBeLessThan(1);
+    // 서울·뉴욕·카이로는 25nW 이상이라 e가 붙지 않는다
+    for (const [lng, lat] of [
+      [126.98, 37.57],
+      [-74.0, 40.7],
+      [31.2, 30.05],
+    ]) {
+      expect(near(lng, lat)?.properties.e, `${lng},${lat}`).toBeUndefined();
+    }
   });
 
   it("전력 접근률이 낮은 나라는 접근률로, 통계가 못 잡는 나라는 근거 있는 값으로 줄었다", () => {
@@ -213,22 +286,40 @@ describe("밝기 보정 — 리얼리티즘", () => {
     }
   });
 
-  it("하르툼은 인구 대비 불빛이 줄고 가자 지구는 구역 값으로 줄었다", () => {
+  it("밝기 비율 e는 NASA 값에서 와서 0.05~1이고, 밝은 곳은 싣지 않는다", () => {
+    const meta = readJson("meta.json");
+    expect(meta.nasaBrightness.source).toContain("NASA Black Marble");
+    expect(meta.nasaBrightness.min).toBe(0.05);
+    for (const name of ["places", "urban", "roads", "roads-minor"]) {
+      const feats = readJson(`${name}.json`).features as { properties: { e?: number } }[];
+      const withE = feats.filter((f) => f.properties.e !== undefined);
+      expect(withE.length, name).toBeGreaterThan(0);
+      expect(withE.length, name).toBeLessThan(feats.length);
+      for (const f of withE) {
+        expect(f.properties.e).toBeGreaterThanOrEqual(0.05);
+        expect(f.properties.e).toBeLessThan(1);
+      }
+      expect(meta.nasaBrightness.dimmed[name]).toBe(withE.length);
+    }
+  });
+
+  it("하르툼과 가자는 인구를 줄인 점이고 위성이 본 밝기도 보통 도시보다 어둡다", () => {
     const places = readJson("places.json").features as {
-      properties: { p: number };
+      properties: { p: number; e?: number };
       geometry: { coordinates: number[] };
     }[];
+    // 가장 가까운 점. 가자 둘레에는 점이 여럿이라 가까운 순으로 고른다
     const near = (lng: number, lat: number) =>
-      places.find((f) => Math.abs(f.geometry.coordinates[0] - lng) < 0.15 && Math.abs(f.geometry.coordinates[1] - lat) < 0.15);
+      places.reduce((best, f) => {
+        const d = (f.geometry.coordinates[0] - lng) ** 2 + (f.geometry.coordinates[1] - lat) ** 2;
+        return d < best.d ? { d, f } : best;
+      }, { d: Infinity, f: places[0] }).f;
     const khartoum = near(32.53, 15.59);
     expect(khartoum).toBeDefined();
     expect(khartoum!.properties.p).toBeLessThan(4_754_000 * 0.4);
+    expect(khartoum!.properties.e).toBeLessThan(1);
+    expect(near(34.47, 31.5)?.properties.e).toBeLessThan(0.6);
     expect(readJson("meta.json").lightAdjustments.regionOverrides[0].e).toBe(0.15);
-  });
-
-  it("보정이 없는 나라의 면적에는 e가 붙지 않는다", () => {
-    const urban = readJson("urban.json").features as { properties: { e?: number } }[];
-    expect(urban.filter((f) => f.properties.e === undefined).length).toBeGreaterThan(8000);
   });
 });
 

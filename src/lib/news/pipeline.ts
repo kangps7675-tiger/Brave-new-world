@@ -17,13 +17,15 @@ import {
   newsNoiseBlob,
 } from "@/lib/news/domesticNonSecurityNoise";
 import { enrichNewsStreamImages } from "@/lib/news/enrichArticleImage";
+import { dropRepeatedImages } from "@/lib/news/imageRepeat";
 import { hasLampPhoto } from "@/lib/news/lampThumbnail";
 import { classifyMediaTier } from "@/lib/news/mediaTiers";
 import { fetchNewfeedsIranNewsItems } from "@/lib/news/newfeedsIranNews";
 import { isIranRelatedBreakingText } from "@/lib/news/breakingFlashNarrative";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 import { fetchRssFeed } from "@/lib/news/rssParser";
-import { resolveRssFlashPlace } from "@/lib/news/rssFlashPlace";
+import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
+import { resolveWorldPlace } from "@/lib/geo/worldPlaceMatch";
 import type {
   HeroBreakingItem,
   HeroStatus,
@@ -304,18 +306,29 @@ function buildFlashHeroes(
  * 제목·요약에 도시나 해협·해역 이름이 있으면 그 자리를 쓰고, 나라 이름만 있으면 붙이지 않는다(중심 좌표는 사건 자리가 아니다).
  * 이 좌표가 있어야 사건 파일의 위성 열원·항행경보·지도 핀이 이 사건에 붙는다.
  * 이미 좌표가 있는 건(라이브유에이맵 등)은 그대로 둔다.
+ *
+ * «(서울=연합뉴스)» 같은 머리말 도시가 본문 지명으로 잡히지 않도록 `flashLocation`이
+ * 머리말을 걷어 낸 뒤 제목 → 본문 순으로 다시 찾는다. 전장 사전에 없는 세계 도시·시험장도 같이 본다.
  */
 export function withFlashPlace(h: HeroBreakingItem | null): HeroBreakingItem | null {
   if (!h) return h;
-  if (typeof h.lat === "number" && typeof h.lng === "number" && Number.isFinite(h.lat) && Number.isFinite(h.lng)) {
-    return h;
-  }
-  const place = resolveRssFlashPlace(
-    [h.title, h.titleKo ?? ""].filter(Boolean).join("\n"),
-    [h.summary ?? "", h.imageCaption ?? "", h.bodyKo ?? ""].filter(Boolean).join("\n"),
-    h.theater,
+  const hasSource =
+    typeof h.lat === "number" &&
+    typeof h.lng === "number" &&
+    Number.isFinite(h.lat) &&
+    Number.isFinite(h.lng);
+  const located = resolveBreakingAlertLocation(
+    {
+      title: [h.title, h.titleKo ?? ""].filter(Boolean).join("\n"),
+      text: [h.summary ?? "", h.imageCaption ?? "", h.bodyKo ?? ""].filter(Boolean).join("\n"),
+      theater: h.theater,
+      sourceCoords: hasSource ? { lat: h.lat as number, lng: h.lng as number } : null,
+    },
+    resolveWorldPlace,
   );
-  return place ? { ...h, lat: place.lat, lng: place.lng } : h;
+  if (!located) return h;
+  if (located.from === "source") return h;
+  return { ...h, lat: located.lat, lng: located.lng };
 }
 
 function sortByRecency(items: NewsStreamItem[]): NewsStreamItem[] {
@@ -352,17 +365,21 @@ export async function buildNewsStream(
   });
 
   // RSS 이미지 있는 기사를 앞에 — og 보강이 느려도 등불이 사진을 바로 쓸 수 있음
-  const byRecency = sortByRecency(deduped);
+  // 같은 매체가 여러 기사에 되풀이하는 그림은 기본 배너다 — og 보강 전에 먼저 뗀다
+  const byRecency = sortByRecency(dropRepeatedImages(deduped));
   const photoFirst = [
     ...byRecency.filter((i) => hasLampPhoto(i.imageUrl)),
     ...byRecency.filter((i) => !hasLampPhoto(i.imageUrl)),
   ];
-  const enriched = await enrichNewsStreamImages(photoFirst, {
-    maxEnrich: 40,
-    concurrency: 5,
-    timeoutMs: 2_400,
-    budgetMs: 12_000,
-  });
+  // og:image 보강이 사이트 공통 기본 그림을 가져오는 경우가 있어 보강 뒤에 한 번 더 뗀다
+  const enriched = dropRepeatedImages(
+    await enrichNewsStreamImages(photoFirst, {
+      maxEnrich: 40,
+      concurrency: 5,
+      timeoutMs: 2_400,
+      budgetMs: 12_000,
+    }),
+  );
 
   // 국내 정치·지역 사건은 목록·속보·지구본 사건 핀에서 뺀다.
   // 지구본 핀은 `hero`·`verified`·`stateMedia`에서 모이므로, 여기서 빼면 세 자리가 함께 깨끗해진다.

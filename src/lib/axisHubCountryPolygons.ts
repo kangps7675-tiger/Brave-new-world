@@ -8,14 +8,14 @@ import type { FeatureCollection, Geometry } from "geojson";
 export const AXIS_HUB_ISOS: readonly AxisHubId[] = ["CHN", "RUS", "PRK", "IRN"];
 
 export const AXIS_HUB_FILL = "#dc2626";
-/** 지구본에서 은은한 진영 빛깔 — 경계선이 진하기를 맡는다 */
-export const AXIS_HUB_FILL_OPACITY = 0.08;
-export const AXIS_HUB_ACTIVE_FILL_OPACITY = 0.09;
+/** 지구본에서 진영이 읽히는 면 알파 */
+export const AXIS_HUB_FILL_OPACITY = 0.2;
+export const AXIS_HUB_ACTIVE_FILL_OPACITY = 0.26;
 export const AXIS_HUB_STROKE = "rgba(248, 113, 113, 0.9)";
 
 /** 위성국 — 허브와 같은 빨강, 덜 진하게 (한눈에 “같은 진영·하위 스포크”) */
 export const AXIS_SATELLITE_FILL = AXIS_HUB_FILL;
-export const AXIS_SATELLITE_FILL_OPACITY = 0.06;
+export const AXIS_SATELLITE_FILL_OPACITY = 0.15;
 export const AXIS_SATELLITE_STROKE = "rgba(248, 113, 113, 0.55)";
 
 /** 세슘 국경선 색. 위성 영상 위에서 읽히는 coral (observeSensorStyle과 정합). */

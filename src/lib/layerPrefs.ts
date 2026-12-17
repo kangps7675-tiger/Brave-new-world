@@ -339,7 +339,8 @@ export const PREF_MIGRATIONS: Record<string, (raw: SavedLayerPrefs) => SavedLaye
 export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showWarZones: false,
   showDiplomaticTension: false,
-  showCityLabels: false,
+  /** 도시 이름 — 기본 ON(2026-12-17). 낮 쪽 지도에서 도시가 읽혀야 한다. 저장된 값이 있으면 그대로 따른다 */
+  showCityLabels: true,
   /** 배경 분위기 레이어 — 기본 OFF. 지구본 위 「구름」 칩·레이어 패널에서 켠다 */
   showClouds: false,
   /** 해와 달 — 기본 ON. 레이어 패널 「배경」에서 끈다 */

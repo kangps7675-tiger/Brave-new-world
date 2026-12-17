@@ -248,6 +248,54 @@ describe("속보 도착 → 화면 번쩍임", () => {
     expect(getFlashAlertState().edge?.kind).toBe("breaking");
   });
 
+  it("추정 좌표가 속보 내용과 다르면 내용에서 찾은 곳으로 날아갈 좌표를 맞춘다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "b",
+            title: "키이우에 미사일 공쇽",
+            text: "키이우에 미사일 공쇽 — 서울에서 작성된 기사",
+            // 머리말 지명(서울)에서 잘못 붙은 좌표
+            lat: 37.5665,
+            lng: 126.978,
+            coordsFromSource: false,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.lat).toBeCloseTo(50.45, 1);
+    expect(banner?.lng).toBeCloseTo(30.52, 1);
+  });
+
+  it("출처가 직접 준 좌표는 내용이 다르게 읽혀도 그대로 둔다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "b",
+            title: "키이우에 미사일 공쇽",
+            lat: 49.99,
+            lng: 36.23,
+            coordsFromSource: true,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.lat).toBe(49.99);
+    expect(banner?.lng).toBe(36.23);
+  });
+
   it("데이터 수만 늘었을 때는 화면이 번쩍이지 않는다 — 지도가 움직인 것은 소식이 아니다", () => {
     noteArrivalSnapshot({ news: [], db: counts(100, 200, 30) }, BASE);
     noteArrivalSnapshot({ news: [], db: counts(120, 200, 30) }, afterSettle);

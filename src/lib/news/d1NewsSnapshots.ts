@@ -1,6 +1,8 @@
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { newsStreamItems, newsStreamSnapshots } from "@/db/schema";
+import { dropRepeatedImages } from "@/lib/news/imageRepeat";
+import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 
 /** D1 스냅샷을 신선하다고 볼 최대 나이 (기본 10분 — Cron 주기와 맞춤) */
@@ -200,7 +202,8 @@ export async function readNewsItemsByTierFromD1(
       .orderBy(desc(newsStreamItems.ingestedAt))
       .limit(limit);
 
-    return rows.map((row) => ({
+    // 필터를 고치기 전에 쌓인 행도 지금 기준으로 다시 거른다
+    const items = rows.map((row) => ({
       id: row.itemId,
       title: row.title,
       link: row.link,
@@ -214,9 +217,10 @@ export async function readNewsItemsByTierFromD1(
       feedTopic: (row.feedTopic as NewsStreamItem["feedTopic"]) || undefined,
       econGenre: (row.econGenre as NewsStreamItem["econGenre"]) || undefined,
       category: row.category ?? undefined,
-      imageUrl: row.imageUrl ?? undefined,
+      imageUrl: row.imageUrl && isPlausibleArticleImageUrl(row.imageUrl) ? row.imageUrl : undefined,
       summary: row.summary ?? undefined,
     }));
+    return dropRepeatedImages(items);
   } catch {
     return [];
   }

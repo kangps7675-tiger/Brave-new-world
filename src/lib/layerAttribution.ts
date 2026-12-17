@@ -65,6 +65,11 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
       url: "https://www.naturalearthdata.com/",
     },
     {
+      // 도시 점·면적·길의 밝기 비율(e)에 쓴 위성 값
+      label: "NASA Black Marble VNP46A4 · Román 외 2018",
+      url: "https://blackmarble.gsfc.nasa.gov/",
+    },
+    {
       // 나라별 불빛 보정(전력 접근률)에 쓴 자료
       label: "World Bank 전력 접근률 SDG 7.1.1 (CC BY 4.0)",
       url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS",
