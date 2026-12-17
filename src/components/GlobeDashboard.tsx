@@ -579,6 +579,7 @@ import {
   type StackItem,
 } from "@/lib/incidentStack/build";
 import { flashMatchText } from "@/lib/news/matchText";
+import { preloadFlashLocationWorld } from "@/lib/news/flashLocation";
 import { useBreakingFlashController } from "@/components/globe/hooks/useBreakingFlashController";
 import { useMapInteractionHandlers } from "@/components/globe/hooks/useMapInteractionHandlers";
 import { useEpisodePostureOverlays } from "@/components/globe/hooks/useEpisodePostureOverlays";
@@ -6463,6 +6464,10 @@ export function GlobeDashboard({
 
   // 속보음은 첫 터치 뒤에야 난다 — 브라우저가 소리를 잠가 두기 때문이다
   useEffect(() => armArrivalAudioWake(), []);
+  // 속보 배너가 날아갈 좌표를 내용에서 다시 맞출 때 쓸 세계 도시 사전을 미리 받아 둔다
+  useEffect(() => {
+    void preloadFlashLocationWorld();
+  }, []);
 
   /**
    * 위쪽 배너·급변 카드가 쓰는 최근 속보 30건 — 표시 제목과 매칭 글을 함께 든다.
@@ -6481,6 +6486,8 @@ export function GlobeDashboard({
         source: it.sourceLabel ?? null,
         category: deskCategory(it, liveDeskShipIds.has(it.id)),
         text: flashMatchText(it),
+        // 출처가 직접 보낸 좌표만 믿는다 — RSS 좌표는 제목·본문에서 추정한 값이라 속보 내용으로 다시 맞춘다
+        coordsFromSource: hasSourceLocation(it),
       })),
     [deskItems, layerPrefs.labelLanguage, liveDeskShipIds],
   );

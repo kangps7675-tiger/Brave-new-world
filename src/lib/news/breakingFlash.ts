@@ -22,7 +22,7 @@ import {
 } from "@/lib/news/breakingFlashNarrative";
 
 export { FLASH_KINETIC_RE, FLASH_SOFT_EXCLUDE_RE };
-import { resolveRssFlashPlace } from "@/lib/news/rssFlashPlace";
+import { resolveFlashLocationFromContent } from "@/lib/news/flashLocation";
 import type { HeroBreakingItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 import { S_GRADE_MIN } from "@/lib/news/breakingGrade";
 import {
@@ -927,13 +927,14 @@ export function buildBreakingFlashBriefing(
   if (signalNote) paragraphs = [signalNote, ...paragraphs];
 
   const liveua = hero.flashSource === "liveuamap";
+  // 기사 머리말(«(서울=연합뉴스)»)의 도시를 사건 자리로 잡지 않도록 flashLocation이 머리말을 걷어 내고 찾는다
   const namedPlace = liveua
     ? null
-    : resolveRssFlashPlace(
-        [titleText, hero.title].filter(Boolean).join("\n"),
-        [summaryRaw, hero.summary].filter(Boolean).join("\n"),
-        hero.theater,
-      );
+    : resolveFlashLocationFromContent({
+        title: [titleText, hero.title].filter(Boolean).join("\n"),
+        text: [summaryRaw, hero.summary].filter(Boolean).join("\n"),
+        theater: hero.theater,
+      });
   const coords = liveua
     ? typeof hero.lat === "number" &&
       typeof hero.lng === "number" &&

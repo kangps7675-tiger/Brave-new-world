@@ -424,45 +424,66 @@ export function LiveFlashDesk({
 
   /**
    * 새 카드가 들어온 순간을 잡아 도착 모션을 건다.
-   * 처음 열 때는 목록 위쪽 카드들이 차례로, 그 뒤에는 새로 들어온 id만 위에서 미끄러져 내려온다.
-   * (id별로 한 번만 붙으므로 다시 정렬돼도 애니메이션이 되풀이되지 않는다)
+   * 처음 목록에는 위쪽 카드들이 처음 한 번만 차례로 내려앉고(`flash-card-arrive`),
+   * 그 뒤에 처음 보는 카드에는 `flash-card-pop`과 `flash-card-hot`이 한 번만 붙는다.
+   * 이미 본 id는 줄지 않는 집합으로 기억해 폴링·정렬·탭 전환에서 다시 울리지 않는다.
    */
   const [arriveDelay, setArriveDelay] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const knownIdsRef = useRef<Set<string> | null>(null);
+  /** 한 번이라도 목록에 있던 카드 id — 폴링으로 빠졌다 돌아와도 다시 새 카드로 치지 않는다 */
+  const seenIdsRef = useRef<Set<string> | null>(null);
   /**
-   * 처음 목록을 받은 뒤에 새로 들어온 카드 — 4초 동안 테두리가 타오르고 NEW 배지가 뜀쭐한다.
+   * 새로 들어온 카드 — 4초 동안 테두리가 타오르고 NEW 배지가 뜀쭐한다.
    * 첫 화면에서는 울리지 않는다(이미 받은 목록이니 "도착"이 아니다).
    */
   const [landedIds, setLandedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const landedTimerRef = useRef<number | null>(null);
+  const landedTimersRef = useRef<Map<string, number>>(new Map());
+  const firstArriveTimerRef = useRef<number | null>(null);
   useEffect(() => {
     const ids = sorted.map((i) => i.id);
-    const prev = knownIdsRef.current;
-    knownIdsRef.current = new Set(ids);
-    if (prev === null) {
+    if (seenIdsRef.current === null) {
+      // 첫 목록은 기준선 — 위쪽 카드들이 처음 한 번만 차례로 내려앉는다
+      seenIdsRef.current = new Set(ids);
       const first = new Map<string, number>();
       sorted.slice(0, ARRIVE_STAGGER_MAX).forEach((it, i) => first.set(it.id, i * ARRIVE_STAGGER_MS));
       setArriveDelay(first);
+      if (firstArriveTimerRef.current != null) window.clearTimeout(firstArriveTimerRef.current);
+      // 첫 차례가 끝나면 클래스를 걷는다 — 탭을 오가거나 다시 정렬돼도 처음 모션이 되풀이되지 않게
+      firstArriveTimerRef.current = window.setTimeout(() => {
+        firstArriveTimerRef.current = null;
+        setArriveDelay(new Map());
+      }, ARRIVE_STAGGER_MAX * ARRIVE_STAGGER_MS + 400);
       return;
     }
-    const added = ids.filter((id) => !prev.has(id));
-    if (added.length === 0) return;
-    setArriveDelay((cur) => {
-      const next = new Map(cur);
-      added.forEach((id, i) => next.set(id, Math.min(i, ARRIVE_STAGGER_MAX - 1) * ARRIVE_STAGGER_MS));
+    // 처음 보는 id만 새 카드다 — 목록에서 빠졌다 돌아온 카드는 다시 깜빡이지 않는다
+    const fresh = takeFreshCardIds(seenIdsRef.current, ids);
+    if (fresh.length === 0) return;
+    setLandedIds((cur) => {
+      const next = new Set(cur);
+      for (const id of fresh) next.add(id);
       return next;
     });
-    setLandedIds(new Set(added));
-    if (landedTimerRef.current != null) window.clearTimeout(landedTimerRef.current);
-    landedTimerRef.current = window.setTimeout(() => {
-      landedTimerRef.current = null;
-      setLandedIds(new Set());
-    }, LANDED_HIGHLIGHT_MS);
+    for (const id of fresh) {
+      const prev = landedTimersRef.current.get(id);
+      if (prev != null) window.clearTimeout(prev);
+      const timer = window.setTimeout(() => {
+        landedTimersRef.current.delete(id);
+        setLandedIds((cur) => {
+          if (!cur.has(id)) return cur;
+          const next = new Set(cur);
+          next.delete(id);
+          return next;
+        });
+      }, LANDED_HIGHLIGHT_MS);
+      landedTimersRef.current.set(id, timer);
+    }
   }, [sorted]);
 
   useEffect(
     () => () => {
-      if (landedTimerRef.current != null) window.clearTimeout(landedTimerRef.current);
+      for (const timer of landedTimersRef.current.values()) window.clearTimeout(timer);
+      landedTimersRef.current.clear();
+      if (firstArriveTimerRef.current != null) window.clearTimeout(firstArriveTimerRef.current);
+      firstArriveTimerRef.current = null;
     },
     [],
   );

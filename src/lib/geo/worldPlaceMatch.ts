@@ -285,11 +285,34 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** 한글 지명 뒤에 붙는 조사·말꼬리 — «동해에서», «남중국해에»처럼 붙어 써도 지명이다 */
+const KOREAN_PARTICLE =
+  /^(?:에서|에게|으로|까지|부터|보다|처럼|은|는|이|가|을|를|에|께|로|와|과|도|의|만|쪽|방면|인근|근처)/;
+/** «황해북도»·«황해도»처럼 행정구역 이름의 앞 글자와 겹친 곳 — 바다 이름이 아니다 */
+const KOREAN_ADMIN_SUFFIX = /^(?:북도|남도|도|시|군|구역|주|성|현)/;
+/** «동해상에서»처럼 해상(海上)의 뜻으로 붙은 글자 */
+const KOREAN_SEA_SURFACE = /^상(?=$|[^가-힣]|에서|에게|으로|까지|부터|보다|처럼|은|는|이|가|을|를|에|의|도|와|과)/;
+
 /** 대문자로 시작하는 고유명사로서의 단어 경계 매칭 (대소문자 구분) */
 function findWord(text: string, word: string): number {
   if (!word || !text.includes(word)) return -1;
-  // 한글 이름은 "동해에서"처럼 조사가 붙어 단어 경계가 없다 — 포함 위치를 쓴다
-  if (/[가-힣]/.test(word)) return text.indexOf(word);
+  // 한글 이름은 "동해에서"처럼 조사가 붙어 단어 경계가 없다 — 포함 위치를 쓴다.
+  // 다만 «황해북도»의 «황해»처럼 다른 지명 조각이면 지명으로 보지 않는다.
+  if (/[가-힣]/.test(word)) {
+    let from = 0;
+    while (from <= text.length) {
+      const idx = text.indexOf(word, from);
+      if (idx < 0) return -1;
+      const after = text.slice(idx + word.length);
+      const ok =
+        !/^[가-힣]/.test(after) ||
+        KOREAN_SEA_SURFACE.test(after) ||
+        (!KOREAN_ADMIN_SUFFIX.test(after) && KOREAN_PARTICLE.test(after));
+      if (ok) return idx;
+      from = idx + 1;
+    }
+    return -1;
+  }
   const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(word)}(?![\\p{L}\\p{N}])`, "u");
   const m = re.exec(text);
   return m ? m.index : -1;
