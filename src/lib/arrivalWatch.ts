@@ -16,6 +16,7 @@
 
 import { playArrivalBreaking, playArrivalTick } from "@/lib/arrivalSound";
 import { pushFlashAlert, type FlashMarketMove, type FlashNewsCategory } from "@/lib/flashAlert";
+import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
 import { isFinanceOnlyBannerItem } from "@/lib/news/financeOnlyNoise";
 
 export type ArrivalItem = {
@@ -30,9 +31,12 @@ export type ArrivalItem = {
   category?: FlashNewsCategory | null;
   /**
    * 매칭 글 — 제목·본문·원문을 합친 것(`flashMatchText`).
-   * 위쪽 배너가 «이 속보가 걸린 예측 마켓»을 찾을 때 쓴다. 없으면 제목으로만 찾는다.
+   * 위쪽 배너가 «이 속보가 걸린 예측 마켓»을 찾을 때 쓰고,
+   * 날아갈 좌표도 이 글로 다시 맞춘다(«(서울=연합뉴스)» 머리말에 끌려가지 않게).
    */
   text?: string | null;
+  /** 좌표가 출처가 직접 보낸 값인가(Liveuamap·UKMTO·NGA·사건 파일). false면 제목·본문에서 추정한 값이다 */
+  coordsFromSource?: boolean;
 };
 
 /** 속보 한 건에 붙는 예측 마켓 — 부르는 쪽이 마켓 목록을 들고 판단한다 */
@@ -201,6 +205,17 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
     // 여러 건이 같이 왔으면 그중 «예측 마켓이 반응한» 건이 먼저다(규칙은 pickBannerArrival).
     const banner = pickBannerArrival(arrivals, snapshot.marketFor);
     if (banner) {
+      // 날아갈 좌표는 내용에서 다시 맞춘다 — 출처가 준 좌표는 그대로, 추정 좌표는 내용에 맞는 곳으로
+      const fallback =
+        banner.item.lat != null && banner.item.lng != null
+          ? { lat: banner.item.lat, lng: banner.item.lng }
+          : null;
+      const located = resolveBreakingAlertLocation({
+        title: banner.item.title,
+        text: banner.item.text ?? null,
+        sourceCoords: banner.item.coordsFromSource === false ? null : fallback,
+        fallback,
+      });
       // 소리는 배너(또는 가장자리 번쩍임)가 실제로 선 건에만 낸다. 랜딩 막이 덮고 있어 배너가 안 서면 조용히 둔다.
       const pushed = pushFlashAlert(
         {
@@ -210,8 +225,8 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
           source: banner.item.source ?? null,
           category: banner.item.category ?? null,
           market: banner.market,
-          lat: banner.item.lat,
-          lng: banner.item.lng,
+          lat: located?.lat ?? banner.item.lat,
+          lng: located?.lng ?? banner.item.lng,
         },
         now,
       );

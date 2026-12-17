@@ -24,7 +24,8 @@ import { fetchNewfeedsIranNewsItems } from "@/lib/news/newfeedsIranNews";
 import { isIranRelatedBreakingText } from "@/lib/news/breakingFlashNarrative";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 import { fetchRssFeed } from "@/lib/news/rssParser";
-import { resolveRssFlashPlace } from "@/lib/news/rssFlashPlace";
+import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
+import { resolveWorldPlace } from "@/lib/geo/worldPlaceMatch";
 import type {
   HeroBreakingItem,
   HeroStatus,
@@ -305,18 +306,29 @@ function buildFlashHeroes(
  * 제목·요약에 도시나 해협·해역 이름이 있으면 그 자리를 쓰고, 나라 이름만 있으면 붙이지 않는다(중심 좌표는 사건 자리가 아니다).
  * 이 좌표가 있어야 사건 파일의 위성 열원·항행경보·지도 핀이 이 사건에 붙는다.
  * 이미 좌표가 있는 건(라이브유에이맵 등)은 그대로 둔다.
+ *
+ * «(서울=연합뉴스)» 같은 머리말 도시가 본문 지명으로 잡히지 않도록 `flashLocation`이
+ * 머리말을 걷어 낸 뒤 제목 → 본문 순으로 다시 찾는다. 전장 사전에 없는 세계 도시·시험장도 같이 본다.
  */
 export function withFlashPlace(h: HeroBreakingItem | null): HeroBreakingItem | null {
   if (!h) return h;
-  if (typeof h.lat === "number" && typeof h.lng === "number" && Number.isFinite(h.lat) && Number.isFinite(h.lng)) {
-    return h;
-  }
-  const place = resolveRssFlashPlace(
-    [h.title, h.titleKo ?? ""].filter(Boolean).join("\n"),
-    [h.summary ?? "", h.imageCaption ?? "", h.bodyKo ?? ""].filter(Boolean).join("\n"),
-    h.theater,
+  const hasSource =
+    typeof h.lat === "number" &&
+    typeof h.lng === "number" &&
+    Number.isFinite(h.lat) &&
+    Number.isFinite(h.lng);
+  const located = resolveBreakingAlertLocation(
+    {
+      title: [h.title, h.titleKo ?? ""].filter(Boolean).join("\n"),
+      text: [h.summary ?? "", h.imageCaption ?? "", h.bodyKo ?? ""].filter(Boolean).join("\n"),
+      theater: h.theater,
+      sourceCoords: hasSource ? { lat: h.lat as number, lng: h.lng as number } : null,
+    },
+    resolveWorldPlace,
   );
-  return place ? { ...h, lat: place.lat, lng: place.lng } : h;
+  if (!located) return h;
+  if (located.from === "source") return h;
+  return { ...h, lat: located.lat, lng: located.lng };
 }
 
 function sortByRecency(items: NewsStreamItem[]): NewsStreamItem[] {
