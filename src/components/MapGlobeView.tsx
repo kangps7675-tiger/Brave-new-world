@@ -3609,6 +3609,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                         id: spec.id,
                         type: spec.kind,
                         ...(spec.kind === "line" ? { layout: { "line-cap": "round", "line-join": "round" } } : {}),
+                        ...(spec.filter ? { filter: spec.filter } : {}),
                         paint: {
                           ...spec.paint,
                           [nightLightsOpacityProp(spec)]: nightLightsGlobalOpacity(spec, null),

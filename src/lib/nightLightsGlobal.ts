@@ -76,9 +76,22 @@ export type NightLightsGlobalSpec = {
   max: number;
   /** 약한 기기·초경량 모드에서도 올리는 레이어 */
   lite?: boolean;
+  /** MapLibre 필터 식. 점이 설 자리를 고른다 */
+  filter?: unknown;
   /** 색·크기 등 불투명도를 뺀 paint */
   paint: Record<string, unknown>;
 };
+
+/**
+ * 점은 «점으로 보일 만한 곳»에만 찍는다. 도시 면적이 있는 도시(`u`=1)는 면 번짐과 길 선으로 보이고,
+ * 전력난·전쟁으로 어둡게 둔 곳(밝기 비율 `e` 0.2 미만)은 점도 찍지 않는다. 남는 것은 면으로 그릴 모양이 없는 작은 도시와 마을이다.
+ */
+export const NIGHT_DOT_MIN_LIGHT = 0.2;
+export const NIGHT_DOT_FILTER = [
+  "all",
+  ["!=", ["coalesce", ["get", "u"], 0], 1],
+  [">=", ["coalesce", ["get", "e"], 1], NIGHT_DOT_MIN_LIGHT],
+] as const;
 
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
@@ -122,18 +135,19 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     },
   },
   {
-    // 도시의 넓은 빛무리. 인구가 클수록 크게 번진다.
+    // 면적이 없는 작은 도시·마을의 빛무리. 지구 전체~줌 6.5에서는 점 대신 히트맵이 맡으므로 아직 꺼져 있다.
     id: "night-places-halo",
     kind: "circle",
     source: "places",
+    filter: NIGHT_DOT_FILTER,
     stops: [
       [0, 0],
-      [3.5, 0],
-      [5.5, 1],
-      [8.5, 1],
+      [6.5, 0],
+      [8, 1],
+      [11, 1],
       [12, 0],
     ],
-    max: 0.8,
+    max: 0.6,
     lite: true,
     paint: {
       "circle-color": "#ffa63d",
@@ -142,30 +156,29 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         "interpolate",
         ["linear"],
         ["zoom"],
-        0,
-        scaled(3.2),
-        3,
-        scaled(8),
-        6,
-        scaled(24),
+        6.5,
+        scaled(6),
         9,
-        scaled(56),
+        scaled(14),
+        11,
+        scaled(24),
       ],
     },
   },
   {
-    // 도시 중심의 밝은 알맹이.
+    // 작은 도시·마을 중심의 밝은 알맹이.
     id: "night-places-core",
     kind: "circle",
     source: "places",
+    filter: NIGHT_DOT_FILTER,
     stops: [
       [0, 0],
-      [4, 0],
-      [6, 1],
-      [9, 1],
+      [6.5, 0],
+      [8, 1],
+      [11, 1],
       [12, 0],
     ],
-    max: 1,
+    max: 0.9,
     lite: true,
     paint: {
       "circle-color": "#fff0c4",
@@ -174,14 +187,12 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         "interpolate",
         ["linear"],
         ["zoom"],
-        0,
-        scaled(0.9),
-        3,
-        scaled(2),
-        6,
-        scaled(5.5),
+        6.5,
+        scaled(0.8),
         9,
-        scaled(11),
+        scaled(1.8),
+        11,
+        scaled(3),
       ],
     },
   },
