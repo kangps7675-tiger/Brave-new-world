@@ -622,6 +622,9 @@ const DAILY_RANK_PANEL_KEY = "cv-daily-rank-panel-open";
  */
 const HOVER_CALLOUT_CLOSE_MS = 1200;
 
+/** 꺼진 레이어에 넘기는 빈 목록. 매번 `[]`를 새로 만들면 지도 속성이 매 렌더 바뀐다. */
+const EMPTY_LIST: never[] = [];
+
 export function GlobeDashboard({
   viinaMeta = null,
   initialViewConfig = null,
@@ -3823,21 +3826,9 @@ export function GlobeDashboard({
   // global(radiusDeg=0): 뷰포트 컷 없이 scalerank·거리 순으로 전 세계 균등 배분
   const pathRadiusDeg = globeLod.radiusDeg;
 
-  const staticLayers = useGlobeStaticLayers({
-    viewState: layerViewState,
-    globeTier: globeLod.tier,
-    radiusDeg: pathRadiusDeg,
-    viewerMode,
-    showDisputeBoundaries: showAnyDisputeOverlay && globeReady,
-    showLsibBoundary: showLsibBoundary && globeReady,
-    showShippingLanes,
-    showSubmarineCables,
-    showSubmarineTunnels,
-    showOilPipelines,
-    showGasPipelines,
-    showLngTerminals,
-    showSubseaPipelines,
-    gemShow: {
+  // 매 렌더 새 객체로 넘기면 보이는 고정 지점 계산이 매번 다시 돌고, 그 뒤로 이어지는 지도 속성이 전부 새로 만들어진다.
+  const gemShow = useMemo(
+    () => ({
       showGemCoalPlants,
       showGemCoalMines,
       showGemCoalTerminals,
@@ -3853,7 +3844,41 @@ export function GlobeDashboard({
       showGemCement,
       showGemSteel,
       showGemChemicals,
-    },
+    }),
+    [
+      showGemCoalPlants,
+      showGemCoalMines,
+      showGemCoalTerminals,
+      showGemNuclear,
+      showGemSolar,
+      showGemWind,
+      showGemHydro,
+      showGemGeothermal,
+      showGemBioenergy,
+      showGemOilGasPlants,
+      showGemOilGasExtraction,
+      showGemIronOre,
+      showGemCement,
+      showGemSteel,
+      showGemChemicals,
+    ],
+  );
+
+  const staticLayers = useGlobeStaticLayers({
+    viewState: layerViewState,
+    globeTier: globeLod.tier,
+    radiusDeg: pathRadiusDeg,
+    viewerMode,
+    showDisputeBoundaries: showAnyDisputeOverlay && globeReady,
+    showLsibBoundary: showLsibBoundary && globeReady,
+    showShippingLanes,
+    showSubmarineCables,
+    showSubmarineTunnels,
+    showOilPipelines,
+    showGasPipelines,
+    showLngTerminals,
+    showSubseaPipelines,
+    gemShow,
     showLogisticsRisk,
     showCriticalNodes,
     showMilitaryBases,
@@ -4551,8 +4576,8 @@ export function GlobeDashboard({
     reefWatchFeatureMarkers,
     reefWatchTrafficMarkers,
     shipMoveHtmlMarkers,
-    navalActivityMarkers: navalLayerOn ? navalActivity.markers : [],
-    landActivityMarkers: landLayerOn ? landActivity.markers : [],
+    navalActivityMarkers: navalLayerOn ? navalActivity.markers : EMPTY_LIST,
+    landActivityMarkers: landLayerOn ? landActivity.markers : EMPTY_LIST,
     chinaTheaterIncidentMarkers,
     koreaMissileIncidentMarkers,
     russiaStrikeIncidentMarkers,
