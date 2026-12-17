@@ -108,6 +108,7 @@
 - `useDepsProbe`(`src/lib/useDepsProbe.ts`)는 `useMemo`의 입력 중 무엇이 바뀌었는지를 같은 `params` 표에 `memo:<이름>.<입력>`으로 센다. 지금 `globeDisplayPoints`와 `htmlOverlayMarkers`에 달려 있다. 이 둘의 뿌리를 찾으면 떼어도 된다.
 - 세 번째 측정(2026-12-18, #861 배포 뒤): 위 여섯 개는 표에서 사라졌다. 매 렌더 바뀌는 건 `globeDisplayPoints`와 `htmlOverlayMarkers`(561번 중 561번)뿐이었고, `memo:` 줄이 뿌리 넷을 짚었다: `staticGlobePoints`, `airportPortHtmlMarkers`, `landActivityMarkers`, `navalActivityMarkers`(560번). 앞의 둘은 `useGlobeStaticLayers`에 넘기는 `gemShow`를 대시보드가 객체 리터럴로 매번 새로 만들어 `visibleStaticPoints`의 `useMemo`가 매번 다시 돈 탓이다. 뒤의 둘은 레이어가 꺼졌을 때 `: []`로 새 빈 배열을 넘긴 탓이다. `gemShow`는 `useMemo`로, 빈 목록은 모듈 상수 `EMPTY_LIST`로 바꿨다. 입력에 객체 리터럴이나 `[]`를 직접 쓰지 않는다(`stableMapInputs.test.ts`가 이 둘을 지킨다).
 - 이 수정이 렌더 횟수를 얼마나 줄였는지는 아직 재지 못했다. 배포 뒤 같은 방법으로 다시 잰다.
+- 글꼴 404(2026-12-18): 지도 라벨 6곳(`MapGlobeView`)이 `Open Sans Regular`와 `Arial Unicode MS Regular`를 묶어 요청해서 OpenFreeMap 글리프 서버가 404를 돌려줬다(`Noto Sans Regular`는 200). 한 글꼴로 바꿨다. `osmTiles/style.ts`는 글리프 서버가 `demotiles.maplibre.org`라 Open Sans를 그대로 쓴다. 이 404가 끊김의 원인인지는 재지 못했고, 라벨 글자 모양이 바뀌었는지는 화면으로 보지 못했다.
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
