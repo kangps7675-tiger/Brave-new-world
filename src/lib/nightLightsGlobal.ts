@@ -16,7 +16,11 @@
  * 도로 자료가 드문 지역(일부 아프리카·중앙아시아)은 도시 점과 면적만으로 이어 보인다.
  */
 
-import { BLOC_COUNTRY_LAYER_IDS } from "@/lib/nightSideLayer";
+import {
+  BLOC_COUNTRY_LAYER_IDS,
+  CITY_GLOW_LAYER_IDS,
+  NIGHT_LIGHTS_LAYER_ID_PREFIXES,
+} from "@/lib/nightSideLayer";
 import { NIGHT_FADE_DAY_SIN, NIGHT_FADE_DEEP_SIN } from "@/lib/solarTerminator";
 
 export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
@@ -271,12 +275,12 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [9, 1],
       [11.5, 0],
     ],
-    max: 0.6,
+    max: 0.7,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0.4, 9, 1.4],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 6, 1.3, 9, 2.6],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0.4, 9, 1.6],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 6, 1.5, 9, 3.2],
     },
   },
   {
@@ -289,11 +293,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [9, 1],
       [11.5, 0],
     ],
-    max: 0.5,
+    max: 0.6,
     paint: {
       "line-color": lightByE("#ffcf82"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 0.3, 9, 1.1],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.5, 8, 1.1, 10, 1.9],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 0.3, 9, 1.2],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.6, 8, 1.3, 10, 2.4],
     },
   },
 ];
@@ -380,6 +384,35 @@ export function placeNightLightsAboveBlocs(map: NightLightsOrderMap): number {
     const belowBloc = mine.some((id) => layers.findIndex((l) => l.id === id) < lastBloc);
     if (!belowBloc) return 0;
     const anchor = layers[lastBloc + 1]?.id;
+    for (const id of mine) map.moveLayer(id, anchor);
+    return mine.length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * 시가지 길·가로등 불빛(`CITY_GLOW_SPECS`)을 전 세계 야경 레이어 위로 올린다.
+ *
+ * 전 세계 야경의 도시 면적(`night-urban-fill`·`night-urban-halo`)은 Natural Earth의 큰 덩어리여서
+ * 줌 8~10에서 그 아래 길 선을 갈색 안개로 덮는다(2026-12-17: 확대했는데 점과 면만 보이고 길 선이
+ * 묻혔다는 지적). 둘은 줌 10~12에서 꺼지므로 위로 올려도 그 구간에서 같이 보이고, 그 위에서 길 그물이
+ * 또렷하게 읽힌다. 이미 위에 있으면 건드리지 않는다(드래그 중 레이어 이동이 반복되지 않게).
+ * 옮긴 레이어 수를 돌려준다.
+ */
+export function placeCityGlowAboveNightLights(map: NightLightsOrderMap): number {
+  try {
+    const layers = map.getStyle()?.layers ?? [];
+    let lastGlobal = -1;
+    for (let i = 0; i < layers.length; i += 1) {
+      if (NIGHT_LIGHTS_LAYER_ID_PREFIXES.some((prefix) => layers[i].id.startsWith(prefix))) lastGlobal = i;
+    }
+    if (lastGlobal < 0) return 0;
+    const mine = CITY_GLOW_LAYER_IDS.filter((id) => map.getLayer(id));
+    const below = mine.some((id) => layers.findIndex((l) => l.id === id) < lastGlobal);
+    if (!below) return 0;
+    // 위에 있는 레이어 자리 바로 앞에 두면 순서를 지키며 한군데로 모인다
+    const anchor = layers[lastGlobal + 1]?.id;
     for (const id of mine) map.moveLayer(id, anchor);
     return mine.length;
   } catch {

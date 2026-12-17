@@ -371,6 +371,69 @@ describe("확대 시 야경 교체", () => {
     expect(bloom.lite).toBeFalsy();
     expect(bloom.max).toBeLessThan(0.3);
   });
+
+  it("레이어 id 목록은 명세와 같은 순서로 맞는다", async () => {
+    const m = await import("./nightSideLayer");
+    expect(m.CITY_GLOW_LAYER_IDS).toEqual(m.CITY_GLOW_SPECS.map((s) => s.id));
+  });
+});
+
+describe("확대 야경 — 점과 섞여 읽히는 길 선 그물", () => {
+  /** 줌별 `interpolate` 값을 푼다 */
+  const at = (expr: unknown, zoom: number): number => {
+    const arr = expr as [string, unknown, unknown, number, number, number, number];
+    expect(arr[0]).toBe("interpolate");
+    const stops: [number, number][] = [];
+    for (let i = 3; i < arr.length; i += 2) stops.push([arr[i] as number, arr[i + 1] as number]);
+    if (zoom <= stops[0][0]) return stops[0][1];
+    for (let i = 1; i < stops.length; i += 1) {
+      if (zoom <= stops[i][0]) {
+        const [a, b] = [stops[i - 1], stops[i]];
+        return a[1] + ((b[1] - a[1]) * (zoom - a[0])) / (b[0] - a[0]);
+      }
+    }
+    return stops[stops.length - 1][1];
+  };
+
+  it("선 그물은 점이 도드라지는 줌 10~14에서 만해도 화면에 또렷한 폭과 농도로 그려진다", async () => {
+    const m = await import("./nightSideLayer");
+    const spec = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!;
+    // 폭 하한: 줌 10에서 0.7px 같은 실오라기 선은 점들 사이에 문힌다
+    expect(at(spec("night-road-glow-major").width!, 10)).toBeGreaterThanOrEqual(1);
+    expect(at(spec("night-road-glow-mid").width!, 10)).toBeGreaterThanOrEqual(0.7);
+    expect(at(spec("night-road-glow-minor").width!, 10)).toBeGreaterThanOrEqual(0.5);
+    // 높은 줌에서는 도로 폭만큼 두꺼워져야 한다
+    expect(at(spec("night-road-glow-major").width!, 16)).toBeGreaterThanOrEqual(6);
+    expect(at(spec("night-road-glow-mid").width!, 16)).toBeGreaterThanOrEqual(3);
+    expect(at(spec("night-road-glow-minor").width!, 16)).toBeGreaterThanOrEqual(2.5);
+    // 불투명도 상한은 밤 한과에서 거의 불투명해야 길 끝이 끊어지지 않는다
+    expect(spec("night-road-glow-major").max).toBeGreaterThanOrEqual(0.85);
+    expect(spec("night-road-glow-mid").max).toBeGreaterThanOrEqual(0.8);
+    expect(spec("night-road-glow-minor").max).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("선은 줌 9 전후로 먼저 다 차오르고, 넓은 번짐도 함께 깔린다", async () => {
+    const m = await import("./nightSideLayer");
+    const spec = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!;
+    // 줌 10진입과 동시에 선이 서서히 차오르면 그 줄을 점이 먼저 차지한다
+    expect(spec("night-road-glow-major").fadeTo).toBeLessThanOrEqual(9);
+    expect(spec("night-road-glow-mid").fadeTo).toBeLessThanOrEqual(10);
+    expect(spec("night-road-glow-minor").fadeTo).toBeLessThanOrEqual(10.5);
+    const bloom = spec("night-road-bloom");
+    expect(bloom.fadeFrom).toBeLessThanOrEqual(7.5);
+    expect(bloom.max).toBeGreaterThanOrEqual(0.25);
+    expect(at(bloom.width!, 12)).toBeGreaterThanOrEqual(6);
+  });
+
+  it("가로등·건물 점은 길 선보다 낮게 두어 선을 덮지 않는다", async () => {
+    const m = await import("./nightSideLayer");
+    const spec = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!;
+    const linePeak = spec("night-road-glow-major").max;
+    for (const id of ["night-lamps-a", "night-lamps-b", "night-lamps-major", "night-building-dots"]) {
+      expect(spec(id).max, id).toBeLessThan(linePeak);
+      expect(spec(id).max, id).toBeGreaterThanOrEqual(0.5);
+    }
+  });
 });
 
 describe("확대 야경 — 가로등·창 점묘", () => {
