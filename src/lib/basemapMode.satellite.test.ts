@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  BLUE_MARBLE_LAYER_ID,
+  BLUE_MARBLE_LAYER_MAX_ZOOM,
+  BLUE_MARBLE_RASTER_OPACITY_EXPR,
+  BLUE_MARBLE_SOURCE_ID,
+  BLUE_MARBLE_TILES,
   BASEMAP_HILLSHADE_HIGHLIGHT,
   BASEMAP_HILLSHADE_LAYER_ID,
   BASEMAP_HILLSHADE_SHADOW,
@@ -120,13 +125,13 @@ const DARK_LAYERS: LayerDef[] = [
 ];
 
 describe("인텔 위성 — 워룸 톤 실제 지형", () => {
-  it("전역뷰(0~5)부터 사진이 80% 넘게 깔리고, 마커가 읽히도록 1은 아니다", () => {
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 0)).toBeCloseTo(0.8, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 2)).toBeCloseTo(0.84, 5);
-    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5)).toBeCloseTo(0.9, 5);
+  it("Esri 사진은 Blue Marble 위로 3.5~7에서 올라오고, 마커가 읽히도록 1은 아니다", () => {
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 3.5)).toBe(0);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 5.5)).toBeCloseTo(0.5, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 7)).toBeCloseTo(0.85, 5);
+    expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 8.5)).toBeCloseTo(0.94, 5);
     expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 12)).toBeCloseTo(0.95, 5);
     expect(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18)).toBeCloseTo(0.95, 5);
-    expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 1.5))).toBeGreaterThan(0.75);
     expect(Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, 18))).toBeLessThan(1);
   });
 
@@ -155,22 +160,24 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
   it("인텔도 위성 레이어를 올리고 background 바로 위(바다 fill 아래)에 넣는다", () => {
     const { map, added } = makeMap(DARK_LAYERS);
     applyBasemapSatelliteImagery(map, "intel");
-    expect(added).toHaveLength(1);
-    expect(added[0]!.id).toBe(SATELLITE_IMAGERY_LAYER_ID);
-    expect(added[0]!.beforeId).toBe("water");
-    expect(added[0]!.paint?.["raster-saturation"]).toBe(INTEL_SATELLITE_RASTER_SATURATION);
+    const satellite = added.find((layer) => layer.id === SATELLITE_IMAGERY_LAYER_ID);
+    expect(satellite).toBeDefined();
+    expect(satellite!.beforeId).toBe("water");
+    expect(satellite!.paint?.["raster-saturation"]).toBe(INTEL_SATELLITE_RASTER_SATURATION);
   });
 
-  it("일반 모드 인텔은 전역뷰(줌 0)부터 위성 타일을 받는다", () => {
+  it("일반 모드 인텔은 줌 3.5부터 Esri 사진을 받고, 그 아래는 Blue Marble이 맡는다", () => {
     const { map, added } = makeMap(DARK_LAYERS);
     applyBasemapSatelliteImagery(map, "intel");
-    expect(added[0]!.minzoom).toBe(INTEL_SATELLITE_LAYER_MIN_ZOOM);
-    expect(INTEL_SATELLITE_LAYER_MIN_ZOOM).toBe(0);
+    const satellite = added.find((layer) => layer.id === SATELLITE_IMAGERY_LAYER_ID);
+    expect(satellite!.minzoom).toBe(INTEL_SATELLITE_LAYER_MIN_ZOOM);
+    expect(INTEL_SATELLITE_LAYER_MIN_ZOOM).toBe(3.5);
   });
 
   it("초경량 모드는 저줌 위성 타일을 받지 않고 기존 minzoom(4.5)을 지킨다", () => {
     const { map, added, paints } = makeMap(DARK_LAYERS);
     applyBasemapSatelliteImagery(map, "intel", { ultraLite: true });
+    expect(added).toHaveLength(1);
     expect(added[0]!.minzoom).toBe(SATELLITE_LAYER_MIN_ZOOM);
     expect(SATELLITE_LAYER_MIN_ZOOM).toBeGreaterThan(4);
     // 바다도 딥 네이비로 꽉 채워 예전 그대로 둔다
@@ -208,7 +215,7 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
   });
 
   it("바다 fill은 저줌에서 위성 바다(해구·얕은 바다)가 보일 만큼 비우고 8.5부터 꽉 채운다", () => {
-    expect(Number(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 0))).toBeLessThan(0.3);
+    expect(Number(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 0))).toBeLessThan(0.15);
     expect(Number(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 5))).toBeLessThan(0.5);
     expect(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 8.5)).toBe(1);
     expect(evalAtZoom(INTEL_WATER_FADE_OPACITY_EXPR, 12)).toBe(1);
@@ -242,6 +249,74 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
     expect(added[0]!.minzoom).toBe(SATELLITE_LAYER_MIN_ZOOM);
     expect(paints.get("water")?.["fill-opacity"]).toBeDefined();
     expect(paints.get("park")?.["fill-opacity"]).toBeDefined();
+  });
+});
+
+describe("저줌 바탕 — NASA Blue Marble", () => {
+  it("인텔(일반)은 Blue Marble을 Esri 사진 바로 아래에 올린다", () => {
+    const { map, added } = makeMap(DARK_LAYERS);
+    applyBasemapSatelliteImagery(map, "intel");
+    const blue = added.find((layer) => layer.id === BLUE_MARBLE_LAYER_ID);
+    expect(blue).toBeDefined();
+    expect(blue!.type).toBe("raster");
+    expect(blue!.minzoom).toBe(0);
+    // 같은 자리(바다 fill 아래)에 먼저 깔려야 Esri가 그 위에 쌓인다
+    expect(added.map((layer) => layer.id).indexOf(SATELLITE_IMAGERY_LAYER_ID)).toBeLessThan(
+      added.map((layer) => layer.id).indexOf(BLUE_MARBLE_LAYER_ID),
+    );
+    expect(blue!.beforeId).toBe("water");
+  });
+
+  it("GIBS 주소는 시간 차원 없는 Level8 JPEG이다", () => {
+    expect(BLUE_MARBLE_TILES).toHaveLength(1);
+    expect(BLUE_MARBLE_TILES[0]).toBe(
+      "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+    );
+    expect(BLUE_MARBLE_SOURCE_ID.startsWith("basemap-")).toBe(true);
+    expect(BLUE_MARBLE_LAYER_ID.startsWith("basemap-")).toBe(true);
+  });
+
+  it("줌 7.5까지 꽉 차고 8.5에서 사라지며, 9 위에서는 레이어를 그리지 않는다", () => {
+    expect(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 0)).toBe(1);
+    expect(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 7.5)).toBe(1);
+    expect(Number(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 8))).toBeGreaterThan(0);
+    expect(Number(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 8))).toBeLessThan(1);
+    expect(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 8.5)).toBe(0);
+    expect(BLUE_MARBLE_LAYER_MAX_ZOOM).toBeGreaterThanOrEqual(8.5);
+  });
+
+  it("두 사진이 겹치는 구간에서 바탕이 Esri 단독(0.94)보다 더 비치지 않는다", () => {
+    for (const zoom of [3.5, 4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5]) {
+      const blue = Number(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, zoom));
+      const esri = Number(evalAtZoom(INTEL_SATELLITE_RASTER_OPACITY_EXPR, zoom));
+      // 겹쳐 그릴 때 아래 사진이 비치는 정도: 1 - (1-blue)(1-esri)
+      expect(1 - (1 - blue) * (1 - esri)).toBeGreaterThanOrEqual(0.94);
+    }
+  });
+
+  it("초경량 모드와 지형 모드는 Blue Marble을 받지 않는다", () => {
+    for (const [mode, opts] of [
+      ["intel", { ultraLite: true }],
+      ["terrain", undefined],
+    ] as const) {
+      const { map, added } = makeMap(DARK_LAYERS);
+      applyBasemapSatelliteImagery(map, mode, opts);
+      expect(added.some((layer) => layer.id === BLUE_MARBLE_LAYER_ID)).toBe(false);
+    }
+  });
+
+  it("이미 올라간 Blue Marble은 다시 올리지 않고, 초경량으로 바뀌면 내린다", () => {
+    const layers: LayerDef[] = [...DARK_LAYERS, { id: BLUE_MARBLE_LAYER_ID, type: "raster" }];
+    const first = makeMap(layers);
+    applyBasemapSatelliteImagery(first.map, "intel");
+    expect(first.added.some((layer) => layer.id === BLUE_MARBLE_LAYER_ID)).toBe(false);
+    expect(first.paints.get(BLUE_MARBLE_LAYER_ID)?.["raster-opacity"]).toBe(BLUE_MARBLE_RASTER_OPACITY_EXPR);
+
+    const second = makeMap(layers);
+    const removeLayer = vi.fn();
+    second.map.removeLayer = removeLayer;
+    applyBasemapSatelliteImagery(second.map, "intel", { ultraLite: true });
+    expect(removeLayer).toHaveBeenCalledWith(BLUE_MARBLE_LAYER_ID);
   });
 });
 
