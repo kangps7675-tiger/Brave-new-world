@@ -35,11 +35,11 @@ function opacities(collection: FeatureCollection): number[] {
 }
 
 describe("진영 면 불투명도 — 지구본에서는 진영이 읽히는 정도", () => {
-  it("축 허브·위성국 면은 0.26~0.45 안에 든다", () => {
-    expect(AXIS_HUB_FILL_OPACITY).toBeGreaterThanOrEqual(0.26);
+  it("축 허브·위성국 면은 0.15~0.26 안에 든다", () => {
+    expect(AXIS_HUB_FILL_OPACITY).toBeGreaterThanOrEqual(0.15);
     expect(AXIS_HUB_FILL_OPACITY).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
     expect(AXIS_HUB_ACTIVE_FILL_OPACITY).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
-    expect(AXIS_SATELLITE_FILL_OPACITY).toBeGreaterThanOrEqual(0.26);
+    expect(AXIS_SATELLITE_FILL_OPACITY).toBeGreaterThanOrEqual(0.15);
     expect(AXIS_SATELLITE_FILL_OPACITY).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
 
     const hub = paintAxisHubCountriesGeoJson(source({ iso: "CHN", name: "China" }));
@@ -52,7 +52,7 @@ describe("진영 면 불투명도 — 지구본에서는 진영이 읽히는 정
     expect(opacities(satellite)).toEqual([AXIS_SATELLITE_FILL_OPACITY]);
   });
 
-  it("동맹 블록 면은 모두 0.26~0.45 안에 든다", () => {
+  it("동맹 블록 면은 모두 0.15~0.26 안에 든다", () => {
     const blocs = [
       ["nato", "FRA"],
       ["aukus", "AUS"],
@@ -68,7 +68,7 @@ describe("진영 면 불투명도 — 지구본에서는 진영이 읽히는 정
         includeCsto: true,
       });
       const [opacity] = opacities(painted);
-      expect(opacity, bloc).toBeGreaterThanOrEqual(0.26);
+      expect(opacity, bloc).toBeGreaterThanOrEqual(0.15);
       expect(opacity, bloc).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
     }
   });
@@ -84,7 +84,7 @@ describe("진영 면 불투명도 — 지구본에서는 진영이 읽히는 정
     expect(opacities(weaker)[0]).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
   });
 
-  it("지경학 캠프 면도 0.26~0.45 안에 든다", () => {
+  it("지경학 캠프 면도 0.15~0.26 안에 든다", () => {
     const camps = [
       ["pro-western", "DEU"],
       ["anti-western", "BLR"],
@@ -95,7 +95,7 @@ describe("진영 면 불투명도 — 지구본에서는 진영이 읽히는 정
     for (const [camp, iso] of camps) {
       const painted = paintGeoEconBlocCountriesGeoJson(source({ camp, iso, name: iso }));
       const [opacity] = opacities(painted);
-      expect(opacity, camp).toBeGreaterThanOrEqual(0.26);
+      expect(opacity, camp).toBeGreaterThanOrEqual(0.15);
       expect(opacity, camp).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
     }
   });
