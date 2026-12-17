@@ -113,6 +113,7 @@ import { NEWFEEDS_ATTRIBUTION_SHORT, severityColor, severityHint, severityLabel 
 import {
   theaterIntensityAngularRadius,
 } from "@/lib/theaterIntensityRadius";
+import { changedPropKeys, isMapProbeOn, recordParamChange } from "@/lib/mapRenderProbe";
 import { shippingLaneColor, shippingLaneStroke } from "@/lib/shippingLaneStyle";
 import {
   maritimeRouteColor,
@@ -1387,6 +1388,7 @@ export function selectGlobeMapProps(
   params: UseGlobeMapGlobePropsParams,
 ): GlobeMapPropsCache {
   if (cache && shallowPropsEqual(cache.params, params)) return cache;
+  if (cache && isMapProbeOn()) recordParamChange(changedPropKeys(cache.params, params));
   return { params, props: buildGlobeMapProps(params) };
 }
 

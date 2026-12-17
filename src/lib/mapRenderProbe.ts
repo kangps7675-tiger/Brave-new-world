@@ -13,6 +13,8 @@ export type MapProbeReport = {
   rerenders: number;
   /** 다시 그리게 만든 이유별 횟수, 많은 순 */
   reasons: Array<{ reason: string; count: number }>;
+  /** 지도 속성을 새로 만들게 한 입력(params)별 횟수, 많은 순 */
+  params: Array<{ param: string; count: number }>;
   /** 켠 뒤 지난 시간(초) */
   seconds: number;
 };
@@ -21,6 +23,7 @@ type ProbeState = {
   compares: number;
   rerenders: number;
   byReason: Map<string, number>;
+  byParam: Map<string, number>;
   startedAt: number;
 };
 
@@ -33,7 +36,7 @@ declare global {
 }
 
 function freshState(): ProbeState {
-  return { compares: 0, rerenders: 0, byReason: new Map(), startedAt: Date.now() };
+  return { compares: 0, rerenders: 0, byReason: new Map(), byParam: new Map(), startedAt: Date.now() };
 }
 
 let state = freshState();
@@ -64,14 +67,25 @@ export function recordMapCompare(rerender: boolean, reasons: string[]): void {
   }
 }
 
+/** 지도 속성을 새로 만들게 한 입력의 키를 기록한다(`selectGlobeMapProps`가 부른다). */
+export function recordParamChange(keys: string[]): void {
+  for (const key of keys) {
+    state.byParam.set(key, (state.byParam.get(key) ?? 0) + 1);
+  }
+}
+
 export function mapProbeReport(): MapProbeReport {
   const reasons = [...state.byReason.entries()]
     .map(([reason, count]) => ({ reason, count }))
     .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
+  const params = [...state.byParam.entries()]
+    .map(([param, count]) => ({ param, count }))
+    .sort((a, b) => b.count - a.count || a.param.localeCompare(b.param));
   return {
     compares: state.compares,
     rerenders: state.rerenders,
     reasons,
+    params,
     seconds: Math.round((Date.now() - state.startedAt) / 1000),
   };
 }
@@ -84,6 +98,7 @@ if (typeof window !== "undefined") {
   window.__cvMapProbeReport = () => {
     const report = mapProbeReport();
     console.table(report.reasons);
+    console.table(report.params);
     return report;
   };
   window.__cvMapProbeReset = resetMapProbe;

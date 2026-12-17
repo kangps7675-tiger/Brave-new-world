@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mapProbeReport, resetMapProbe } from "@/lib/mapRenderProbe";
 import {
   selectGlobeMapProps,
   type UseGlobeMapGlobePropsParams,
@@ -120,5 +121,46 @@ describe("useGlobeMapGlobeProps 메모 — params가 같으면 같은 props 객�
   it("얼림 플래그는 showLeftPanel → interactionPaused로 그대로 전달된다", () => {
     const params = { ...baseParams(), showLeftPanel: true } as UseGlobeMapGlobePropsParams;
     expect(selectGlobeMapProps(null, params).props.interactionPaused).toBe(true);
+  });
+});
+
+describe("useGlobeMapGlobeProps 진단 — 속성을 새로 만들게 한 입력을 센다", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetMapProbe();
+  });
+
+  it("켜면 바뀐 입력의 이름을 센다", () => {
+    vi.stubGlobal("window", { __CV_MAP_PROBE__: true });
+    resetMapProbe();
+    const params = baseParams();
+    const first = selectGlobeMapProps(null, params);
+    const second = selectGlobeMapProps(first, {
+      ...params,
+      showCityLabels: false,
+      globeDisplayPoints: [],
+    } as UseGlobeMapGlobePropsParams);
+    selectGlobeMapProps(second, { ...second.params, globeDisplayPoints: [] });
+    expect(mapProbeReport().params).toEqual([
+      { param: "globeDisplayPoints", count: 2 },
+      { param: "showCityLabels", count: 1 },
+    ]);
+  });
+
+  it("처음 만들 때와 입력이 같을 때는 세지 않는다", () => {
+    vi.stubGlobal("window", { __CV_MAP_PROBE__: true });
+    resetMapProbe();
+    const first = selectGlobeMapProps(null, baseParams());
+    selectGlobeMapProps(first, baseParams());
+    expect(mapProbeReport().params).toEqual([]);
+  });
+
+  it("꺼져 있으면 아무것도 세지 않는다", () => {
+    vi.stubGlobal("window", {});
+    resetMapProbe();
+    const params = baseParams();
+    const first = selectGlobeMapProps(null, params);
+    selectGlobeMapProps(first, { ...params, showCityLabels: false } as UseGlobeMapGlobePropsParams);
+    expect(mapProbeReport().params).toEqual([]);
   });
 });
