@@ -5,7 +5,9 @@ import {
   DISGUISED_HULL_PATH,
   DISGUISED_ICON_SIZE,
   DISGUISED_WARNING_STROKE,
+  disguisedVesselHullSvg,
   disguisedVesselIconSvg,
+  disguisedVesselMarkSvg,
 } from "@/lib/disguisedVesselIcon";
 
 describe("disguisedVesselIconSvg", () => {
@@ -24,6 +26,14 @@ describe("disguisedVesselIconSvg", () => {
     const svg = disguisedVesselIconSvg();
     expect(svg).toMatch(/<rect[^>]*fill="#ffffff"/);
     expect(svg).toMatch(/<circle[^>]*r="1.35"[^>]*fill="#ffffff"/);
+  });
+
+  it("지도용 헐은 느낌표가 없고, 느낌표는 헐 없이 따로 그린다", () => {
+    expect(disguisedVesselHullSvg()).not.toContain('fill="#ffffff"');
+    expect(disguisedVesselHullSvg()).toContain(DISGUISED_HULL_PATH);
+    const mark = disguisedVesselMarkSvg();
+    expect(mark).toContain('fill="#ffffff"');
+    expect(mark).not.toContain(DISGUISED_HULL_PATH);
   });
 
   it("요청한 크기로 그리고 기본은 34px", () => {

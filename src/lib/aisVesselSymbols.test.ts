@@ -5,6 +5,7 @@ import {
   aisSymbolBearingBucket,
   AIS_CARRIER_ICON_ID,
   AIS_DISGUISED_ICON_ID,
+  AIS_DISGUISED_MARK_ICON_ID,
   AIS_SUBMARINE_ICON_ID,
   buildAisSymbolModel,
   type AisSymbolInput,
@@ -159,16 +160,22 @@ describe("buildAisSymbolModel", () => {
     expect(f.properties?.opacity).toBe(0.72);
   });
 
-  it("위장 상선(disguised)은 heading 레이어 — 俯視 헐을 침로만큼 회전", () => {
+  it("위장 상선(disguised)은 heading 레이어 — 俯視 헐을 침로만큼 회전, 느낌표는 회전 없는 레이어", () => {
     const m = buildAisSymbolModel(
       [vessel({ disguised: true, category: "commercial", courseOverGround: 10 })],
       0,
     );
-    expect(m.aspectGeojson.features).toHaveLength(0);
     const f = m.headingGeojson.features[0];
     expect(f.properties?.icon).toBe(AIS_DISGUISED_ICON_ID);
     expect(f.properties?.rotate).toBe(10);
     expect(f.properties?.opacity).toBe(1);
+    // 느낌표는 같은 배(index)를 가리키되 회전하지 않아 남쪽으로 가도 뒤집히지 않는다
+    expect(m.aspectGeojson.features).toHaveLength(1);
+    const mark = m.aspectGeojson.features[0];
+    expect(mark.properties?.icon).toBe(AIS_DISGUISED_MARK_ICON_ID);
+    expect(mark.properties?.rotate).toBe(0);
+    expect(mark.properties?.index).toBe(f.properties?.index);
+    expect(mark.properties?.tag).toBe("");
   });
 
   it("위장선은 저속·정박 중에도 침로를 유지한다", () => {
@@ -233,7 +240,7 @@ describe("buildAisSymbolModel", () => {
     const headingIdx = m.headingGeojson.features.map((f) => Number(f.properties?.index));
     const aspectIdx = m.aspectGeojson.features.map((f) => Number(f.properties?.index));
     expect(headingIdx.sort()).toEqual([0, 2]);
-    expect(aspectIdx).toEqual([1]);
+    expect(aspectIdx.sort()).toEqual([1, 2]); // 2 = 위장선 느낌표(회전 없는 레이어)
     for (const idx of [...headingIdx, ...aspectIdx]) {
       expect(m.items[idx]).toBeDefined();
     }

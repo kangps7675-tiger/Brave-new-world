@@ -51,7 +51,8 @@ import {
 import { aisShipIconSvg, aisVesselHeadingDeg } from "@/lib/aisVesselMarkers";
 import {
   DISGUISED_ICON_SIZE,
-  disguisedVesselIconSvg,
+  disguisedVesselHullSvg,
+  disguisedVesselMarkSvg,
 } from "@/lib/disguisedVesselIcon";
 import { submarineTopDownIconSvg } from "@/lib/submarineDeckIcon";
 import {
@@ -148,6 +149,8 @@ export function aisSurfaceCombatantIconId(facing: Facing): string {
 export const AIS_SUBMARINE_ICON_ID = "ais-submarine-topdown-ink1";
 /** 위장·다크플리트 — 俯視 헐 하나를 침로만큼 `icon-rotate`로 돌린다. */
 export const AIS_DISGUISED_ICON_ID = "ais-disguised-alert1";
+/** 위장선 느낌표 — 회전 없는 레이어에 올려 배가 남쪽으로 가도 뒤집히지 않는다. */
+export const AIS_DISGUISED_MARK_ICON_ID = "ais-disguised-mark1";
 
 function loadSvgImage(svg: string, width: number, height: number): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -214,7 +217,13 @@ export async function ensureAisSymbolImages(map: MapLike): Promise<void> {
 
   add(
     AIS_DISGUISED_ICON_ID,
-    disguisedVesselIconSvg(DISGUISED_ICON_SIZE.width),
+    disguisedVesselHullSvg(DISGUISED_ICON_SIZE.width),
+    DISGUISED_ICON_SIZE.width,
+    DISGUISED_ICON_SIZE.height,
+  );
+  add(
+    AIS_DISGUISED_MARK_ICON_ID,
+    disguisedVesselMarkSvg(DISGUISED_ICON_SIZE.width),
     DISGUISED_ICON_SIZE.width,
     DISGUISED_ICON_SIZE.height,
   );
@@ -324,6 +333,21 @@ export function buildAisSymbolModel(
           selected,
           incident,
           tag,
+          scale,
+        },
+      });
+      aspectFeatures.push({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [lng, lat] },
+        properties: {
+          index,
+          icon: AIS_DISGUISED_MARK_ICON_ID,
+          rotate: 0,
+          opacity: incident || selected ? 1 : (heading == null ? 0.78 : 1) * dim,
+          // 사건 링·선택 표시는 헐 쪽이 이미 그린다. 여기서 또 그리면 겹쳐 두 번 칠해진다.
+          selected: 0,
+          incident: 0,
+          tag: "",
           scale,
         },
       });
