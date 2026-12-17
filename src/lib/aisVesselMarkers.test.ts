@@ -27,12 +27,12 @@ describe("aisTrackerKind", () => {
     expect(cargo).not.toContain("M16 1 L26 13.5");
   });
 
-  it("위장선은 빈 화살이 아니라 어두운 헐 + 주황 경고 테두리로 그린다", () => {
+  it("위장선은 빈 화살이 아니라 붉은 헐 + 밝은 경고 테두리로 그린다", () => {
     const svg = aisTrackerArrowSvg("disguised", "#F59E0B", 30);
     // 예전: fill="none" + rgba(15,23,42,0.55) 짙은 테두리 → 어두운 바다에서 비가시
     expect(svg).not.toContain("rgba(15,23,42,0.55)");
-    expect(svg).toContain('#1e293b');
-    expect(svg).toContain('#f59e0b');
+    expect(svg).toContain('#dc2626');
+    expect(svg).toContain('#fff1f2');
     expect(svg).toContain('width="30"');
     // 일반 상선 화살 실루엣을 그대로 쓰지 않는다 — 俯視 상선 헐
     expect(svg).not.toContain("M16 1.4 L25.2 30");

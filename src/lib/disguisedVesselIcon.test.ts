@@ -1,37 +1,44 @@
 import { describe, expect, it } from "vitest";
 import {
-  DISGUISED_DECKHOUSE_FILL,
+  DISGUISED_HALO_FILL,
   DISGUISED_HULL_FILL,
   DISGUISED_HULL_PATH,
   DISGUISED_ICON_SIZE,
   DISGUISED_WARNING_STROKE,
+  disguisedVesselHullSvg,
   disguisedVesselIconSvg,
+  disguisedVesselMarkSvg,
 } from "@/lib/disguisedVesselIcon";
 
 describe("disguisedVesselIconSvg", () => {
-  it("어두운 헐 + 주황 경고 테두리 — 빈 외곽선이 아니다", () => {
-    const svg = disguisedVesselIconSvg();
-    expect(svg).toContain(`fill="${DISGUISED_HULL_FILL}"`);
-    expect(svg).toContain(`stroke="${DISGUISED_WARNING_STROKE}"`);
-    // 헐 자체는 채워진다 — 예전 tracker처럼 외곽선만 두지 않는다
-    expect(svg).toMatch(/fill="#1e293b"[^>]*stroke="#f59e0b"/);
-  });
-
-  it("함교 블록과 점선 중앙선을 포함한다", () => {
-    const svg = disguisedVesselIconSvg();
-    expect(svg).toContain(`fill="${DISGUISED_DECKHOUSE_FILL}"`);
-    expect(svg).toContain("stroke-dasharray=");
-  });
-
-  it("오각 화살이 아니라 俯視 상선 헐 경로를 쓴다", () => {
+  it("붉은 헐에 밝은 테두리를 두른다 — 일반 상선(파랑)과 색 계열이 다르다", () => {
     const svg = disguisedVesselIconSvg();
     expect(svg).toContain(DISGUISED_HULL_PATH);
-    // 뱃머리가 위(+Y) — 코 좌표가 다른 어떤 마커와도 겹치지 않는 자체 경로
-    expect(svg).not.toContain("M16 1.4 L25.2 30");
+    expect(svg).toMatch(new RegExp(`fill="${DISGUISED_HULL_FILL}"[^>]*stroke="${DISGUISED_WARNING_STROKE}"`));
   });
 
-  it("요청한 크기로 그리고 기본은 30px", () => {
+  it("헐 뒤에 붉은 경고 후광이 깔린다", () => {
+    const svg = disguisedVesselIconSvg();
+    expect(svg).toContain(`fill="${DISGUISED_HALO_FILL}" fill-opacity="0.3"`);
+  });
+
+  it("헐 안에 흰 느낌표(막대 + 점)가 있다", () => {
+    const svg = disguisedVesselIconSvg();
+    expect(svg).toMatch(/<rect[^>]*fill="#ffffff"/);
+    expect(svg).toMatch(/<circle[^>]*r="1.35"[^>]*fill="#ffffff"/);
+  });
+
+  it("지도용 헐은 느낌표가 없고, 느낌표는 헐 없이 따로 그린다", () => {
+    expect(disguisedVesselHullSvg()).not.toContain('fill="#ffffff"');
+    expect(disguisedVesselHullSvg()).toContain(DISGUISED_HULL_PATH);
+    const mark = disguisedVesselMarkSvg();
+    expect(mark).toContain('fill="#ffffff"');
+    expect(mark).not.toContain(DISGUISED_HULL_PATH);
+  });
+
+  it("요청한 크기로 그리고 기본은 34px", () => {
     expect(disguisedVesselIconSvg()).toContain(`width="${DISGUISED_ICON_SIZE.width}"`);
+    expect(DISGUISED_ICON_SIZE.width).toBe(34);
     expect(disguisedVesselIconSvg(22)).toContain('width="22"');
     expect(disguisedVesselIconSvg(22)).toContain('height="22"');
   });
