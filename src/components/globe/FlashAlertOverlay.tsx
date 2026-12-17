@@ -33,6 +33,7 @@ import {
   FLASH_NEWS_REASON,
   FLASH_PULSE_MS,
   FLASH_SCAN_COLOR,
+  flashTone,
   flashPulseDelays,
   flashTotalMs,
   getFlashAlertState,
@@ -121,6 +122,7 @@ export function FlashAlertOverlay({
     return () => window.clearTimeout(timer);
   }, [edge, edgeSeq]);
   const showEdge = edge != null && edgeOn === edgeSeq;
+  const edgeTone = edge ? flashTone(edge) : "breaking";
 
   // ── 배너 ──────────────────────────────────────────────────────────
   const { banner, bannerSeq } = state;
@@ -185,8 +187,8 @@ export function FlashAlertOverlay({
               className="cv-flash-edge-hold absolute inset-0"
               style={
                 {
-                  "--flash-strong": FLASH_EDGE_STRONG[edge.kind],
-                  "--flash-soft": FLASH_EDGE_SOFT[edge.kind],
+                  "--flash-strong": FLASH_EDGE_STRONG[edgeTone],
+                  "--flash-soft": FLASH_EDGE_SOFT[edgeTone],
                 } as CSSProperties
               }
             />
@@ -197,9 +199,9 @@ export function FlashAlertOverlay({
                 className="cv-flash-scan absolute inset-0"
                 style={
                   {
-                    "--flash-strong": FLASH_EDGE_STRONG[edge.kind],
-                    "--flash-soft": FLASH_EDGE_SOFT[edge.kind],
-                    "--flash-scan": FLASH_SCAN_COLOR[edge.kind],
+                    "--flash-strong": FLASH_EDGE_STRONG[edgeTone],
+                    "--flash-soft": FLASH_EDGE_SOFT[edgeTone],
+                    "--flash-scan": FLASH_SCAN_COLOR[edgeTone],
                     "--flash-pulse-ms": `${flashTotalMs(edge.kind)}ms`,
                   } as CSSProperties
                 }
@@ -210,8 +212,8 @@ export function FlashAlertOverlay({
                   className="cv-flash-edge absolute inset-0"
                   style={
                     {
-                      "--flash-strong": FLASH_EDGE_STRONG[edge.kind],
-                      "--flash-soft": FLASH_EDGE_SOFT[edge.kind],
+                      "--flash-strong": FLASH_EDGE_STRONG[edgeTone],
+                      "--flash-soft": FLASH_EDGE_SOFT[edgeTone],
                       "--flash-pulse-ms": `${FLASH_PULSE_MS[edge.kind]}ms`,
                       animationDelay: `${delay}ms`,
                     } as CSSProperties
@@ -384,10 +386,10 @@ export function BreakingFlashBanner({
       ref={paperRef}
       role="alert"
       data-breaking-flash-banner
-      className="breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 border-cv-line border-l-cv-danger bg-cv-layer/95 px-3 py-2 shadow-2xl backdrop-blur-md"
+      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 border-cv-line ${macro ? "border-l-cv-info" : "border-l-cv-danger"} bg-cv-layer/95 px-3 py-2 shadow-2xl backdrop-blur-md`}
     >
       <span
-        className="flex shrink-0 items-center gap-1 self-start bg-cv-danger px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-cv-bg"
+        className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-cv-bg ${macro ? "bg-cv-info" : "bg-cv-danger"}`}
       >
         <LineIcon name="bolt" size={14} />
         {en ? "BREAKING" : "속보"}

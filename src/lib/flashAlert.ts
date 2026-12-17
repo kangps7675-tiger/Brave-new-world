@@ -93,27 +93,40 @@ export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
   breaking: 1,
 };
 
+/**
+ * 색 갈래. 종류(`kind`)가 세기·길이·배너 여부를 정하고, 색만 따로 갈린다.
+ * 거시경제 일정·결과·연결 시장 급변(`alert.macro`)은 지정학 속보의 주황·붉은색과 섞이지 않게 파란색이다.
+ */
+export type FlashTone = FlashAlertKind | "macro";
+
+export function flashTone(alert: { kind: FlashAlertKind; macro?: unknown }): FlashTone {
+  return alert.macro ? "macro" : alert.kind;
+}
+
 /** 테두리 색 — strong은 테두리 선, soft는 안쪽으로 번지는 빛 */
-export const FLASH_EDGE_STRONG: Record<FlashAlertKind, string> = {
+export const FLASH_EDGE_STRONG: Record<FlashTone, string> = {
   surge: "#22C55E",
   drop: "#F43F5E",
   breaking: "#F59E0B",
+  macro: "#4589FF",
 };
 
-export const FLASH_EDGE_SOFT: Record<FlashAlertKind, string> = {
+export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
   surge: "#10B981",
   drop: "#EF4444",
   breaking: "#EF4444",
+  macro: "#2563EB",
 };
 
 /**
  * 스캔라인 색 — 테두리와 같은 빛을 아주 옅게 깐다.
  * 불투명도는 낮게 둔다. 이 줄이 글자를 덮으면 아무리 짧아도 읽던 사람이 멈칫한다.
  */
-export const FLASH_SCAN_COLOR: Record<FlashAlertKind, string> = {
+export const FLASH_SCAN_COLOR: Record<FlashTone, string> = {
   surge: "rgba(34, 197, 94, 0.36)",
   drop: "rgba(244, 63, 94, 0.36)",
   breaking: "rgba(245, 158, 11, 0.34)",
+  macro: "rgba(69, 137, 255, 0.34)",
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
