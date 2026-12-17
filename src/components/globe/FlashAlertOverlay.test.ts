@@ -285,6 +285,17 @@ describe("매크로 일정 배너", () => {
     expect(ko).toContain("77.5%");
   });
 
+  it("매크로 배너는 파란색이고 지정학 속보는 붉은색이다", () => {
+    const macro = renderBanner("ko", macroAlert);
+    expect(macro).toContain("border-l-cv-info");
+    expect(macro).toContain("bg-cv-info");
+    expect(macro).not.toContain("cv-danger");
+    const geo = renderBanner("ko");
+    expect(geo).toContain("border-l-cv-danger");
+    expect(geo).toContain("bg-cv-danger");
+    expect(geo).not.toContain("cv-info");
+  });
+
   it("영어 매크로 배너에는 한국어가 남지 않는다", () => {
     const en = renderBanner("en", {
       ...macroAlert,

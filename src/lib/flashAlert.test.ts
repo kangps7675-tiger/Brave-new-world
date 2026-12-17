@@ -7,6 +7,8 @@ import {
   dismissFlashBanner,
   FLASH_EDGE_SOFT,
   FLASH_EDGE_STRONG,
+  FLASH_SCAN_COLOR,
+  flashTone,
   FLASH_PULSES,
   FLASH_PULSE_MS,
   FLASH_SAME_KIND_GAP_MS,
@@ -318,5 +320,19 @@ describe("알림 내리기", () => {
     clearFlashEdge();
     expect(getFlashAlertState().edge).toBeNull();
     expect(getFlashAlertState().banner).toBeNull();
+  });
+});
+
+describe("테두리 색 갈래 (flashTone)", () => {
+  it("매크로가 붙은 알림은 종류와 상관없이 macro, 나머지는 종류 그대로다", () => {
+    expect(flashTone({ kind: "breaking", macro: { trigger: "imminent" } })).toBe("macro");
+    expect(flashTone({ kind: "surge", macro: { trigger: "spike" } })).toBe("macro");
+    expect(flashTone({ kind: "breaking", macro: null })).toBe("breaking");
+    expect(flashTone({ kind: "drop" })).toBe("drop");
+  });
+  it("macro 색은 파란 계열이고 지정학 속보 색과 다르다", () => {
+    expect(FLASH_EDGE_STRONG.macro).not.toBe(FLASH_EDGE_STRONG.breaking);
+    expect(FLASH_EDGE_SOFT.macro).not.toBe(FLASH_EDGE_SOFT.breaking);
+    expect(FLASH_SCAN_COLOR.macro).toMatch(/^rgba\(69, 137, 255/);
   });
 });
