@@ -17,20 +17,22 @@ describe("disguisedVesselIconSvg", () => {
     expect(svg).toMatch(/fill="#1e293b"[^>]*stroke="#f59e0b"/);
   });
 
-  it("선미 거주구와 선수 점선 중앙선을 포함한다", () => {
+  it("선미 거주구와 굴뚝을 포함한다", () => {
     const svg = disguisedVesselIconSvg();
     expect(svg).toContain(`fill="${DISGUISED_DECKHOUSE_FILL}"`);
-    expect(svg).toContain("stroke-dasharray=");
+    expect(svg).toContain('fill="#334155"');
   });
 
-  it("컨테이너 베이 15칸 중 가운데 열 세 칸만 주황 테두리로 찍는다", () => {
+  it("컨테이너 18칸 중 가운데 열 두 칸에만 가는 주황 테두리를 두른다", () => {
     const svg = disguisedVesselIconSvg();
-    const paths = [...svg.matchAll(/<path\s+d="([^"]+)"[^>]*>/g)].map((m) => m[0]);
-    const bays = paths.find((p) => p.includes('opacity="0.9"'))!;
-    const cells = (bays.match(/M[\d.]+ [\d.]+ h/g) ?? []).length;
-    expect(cells).toBe(12);
-    const hidden = paths.find((p) => p.includes('stroke-width="0.6"') && p.includes(DISGUISED_WARNING_STROKE))!;
-    expect((hidden.match(/M[\d.]+ [\d.]+ h/g) ?? []).length).toBe(3);
+    const tones = ["#475569", "#52627a", "#3f4d63"];
+    const cells = tones
+      .map((t) => svg.match(new RegExp(`<path d="([^"]+)" fill="${t}"`))![1])
+      .reduce((n, d) => n + (d.match(/M[\d.]+ [\d.]+ h/g) ?? []).length, 0);
+    // 18칸 모두 그려진다(발사 셀도 겉으로는 보통 컨테이너와 같다)
+    expect(cells).toBe(18);
+    const outline = svg.match(/<path\s+d="([^"]+)"\s+fill="none"\s+stroke="#f59e0b"\s+stroke-width="0.45"/)!;
+    expect((outline[1].match(/M[\d.]+ [\d.]+ h/g) ?? []).length).toBe(2);
   });
 
   it("오각 화살이 아니라 俯視 상선 헐 경로를 쓴다", () => {
