@@ -1,8 +1,10 @@
 /**
- * 링크 미리보기 사진(og:image) 뽑기 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지).
+ * 링크 미리보기 사진(og:image) 뽑기 — 순수 함수만 둔다(워커·테스트 공용, 앱 별칭(@/) import 금지, 상대 경로 import만).
  * 메일의 링크 카드에 쓸 대표 사진을 상대 페이지의 og:image·twitter:image 태그에서 읽는다.
  * 네트워크는 호출하는 쪽이 주는 fetcher로만 나가므로, 여기서는 시간·개수 제한과 https 검사만 책임진다.
  */
+
+import { isPlausibleArticleImageUrl } from "./news/imageUrl";
 
 const META_RE = /<meta\b[^>]*>/gi;
 
@@ -24,7 +26,8 @@ export function parseOgImage(html: string, pageUrl: string): string | null {
   if (!raw) return null;
   try {
     const u = new URL(raw.replace(/&amp;/g, "&"), pageUrl);
-    return u.protocol === "https:" ? u.toString() : null;
+    // 로고·기본 배너·작은 썸네일·스톡 미리보기는 대표 사진이 아니다(`news/imageUrl.ts`와 같은 기준)
+    return u.protocol === "https:" && isPlausibleArticleImageUrl(u.toString()) ? u.toString() : null;
   } catch {
     return null;
   }
