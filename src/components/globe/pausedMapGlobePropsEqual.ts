@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import type { MapGlobeView } from "@/components/MapGlobeView";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
+import { changedPropKeys, isMapProbeOn, recordMapCompare } from "@/lib/mapRenderProbe";
 import { shallowPropsEqual } from "@/lib/shallowPropsEqual";
 
 export type PausedMapGlobeInnerProps = {
@@ -37,6 +38,29 @@ export const PAUSED_MAP_GLOBE_IMMEDIATE_PROPS = [
  *   지도와 무관한 상태 변화로 4,750줄짜리 MapGlobeView가 통째로 다시 그려지던 것을 막는다.
  */
 export function arePausedMapGlobePropsEqual(
+  prev: PausedMapGlobeInnerProps,
+  next: PausedMapGlobeInnerProps,
+): boolean {
+  const equal = comparePausedMapGlobeProps(prev, next);
+  if (isMapProbeOn()) recordMapCompare(!equal, equal ? [] : explainMapRerender(prev, next));
+  return equal;
+}
+
+/** 다시 그리기로 정한 이유. 진단 도구만 쓰고 판정에는 관여하지 않는다. */
+function explainMapRerender(
+  prev: PausedMapGlobeInnerProps,
+  next: PausedMapGlobeInnerProps,
+): string[] {
+  if (prev.forwardedRef !== next.forwardedRef) return ["(ref)"];
+  const immediate = PAUSED_MAP_GLOBE_IMMEDIATE_PROPS.filter(
+    (key) => !Object.is(prev.mapProps[key], next.mapProps[key]),
+  );
+  if (immediate.length > 0) return immediate.map((key) => `즉시 반영: ${key}`);
+  if (prev.interactionPaused !== next.interactionPaused) return ["(얼림 상태 바뀜)"];
+  return changedPropKeys(prev.mapProps, next.mapProps);
+}
+
+function comparePausedMapGlobeProps(
   prev: PausedMapGlobeInnerProps,
   next: PausedMapGlobeInnerProps,
 ): boolean {
