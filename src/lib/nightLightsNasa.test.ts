@@ -40,12 +40,15 @@ describe("NASA 야경 이미지", () => {
     expect(meta.note).toContain("2025년 연간 평균");
   });
 
-  it("낮이면 0이고 한밤이면 줌 0~16 내내 1이라 꺼지는 구간이 없다", () => {
+  it("낮이면 0이고, 한밤에는 줌이 오를수록 낮아지되 줌 16에서도 꺼지지 않는다", () => {
     const vals = (e: unknown) => (e as unknown[]).slice(3).filter((_, i) => i % 2 === 1) as number[];
     const zooms = (e: unknown) => (e as unknown[]).slice(3).filter((_, i) => i % 2 === 0) as number[];
-    expect(vals(nightLightsNasaOpacity(0))).toEqual([0, 0]);
-    expect(vals(nightLightsNasaOpacity(1))).toEqual([1, 1]);
-    expect(vals(nightLightsNasaOpacity(9))).toEqual([1, 1]);
-    expect(zooms(nightLightsNasaOpacity(1))).toEqual([0, 16]);
+    expect(Math.max(...vals(nightLightsNasaOpacity(0)))).toBe(0);
+    const night = vals(nightLightsNasaOpacity(1));
+    expect(night[0]).toBe(1);
+    for (let i = 1; i < night.length; i += 1) expect(night[i]).toBeLessThanOrEqual(night[i - 1]);
+    expect(night[night.length - 1]).toBeGreaterThan(0.2);
+    expect(zooms(nightLightsNasaOpacity(1)).at(-1)).toBe(16);
+    expect(vals(nightLightsNasaOpacity(9))).toEqual(night);
   });
 });

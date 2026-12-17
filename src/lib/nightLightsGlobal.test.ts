@@ -120,7 +120,7 @@ describe("전 세계 야경 레이어 목록", () => {
     }
     // NASA 이미지는 꺼지지 않고 줌 16까지 켜져 있고, 줌 7에는 점도 이미 다 켜져 있다
     expect(at("night-places-halo", 7)).toBe(1);
-    expect(NIGHT_LIGHTS_NASA_STOPS.every(([, ratio]) => ratio === 1)).toBe(true);
+    expect(NIGHT_LIGHTS_NASA_STOPS.every(([, ratio]) => ratio > 0)).toBe(true);
     expect(NIGHT_LIGHTS_NASA_STOPS[NIGHT_LIGHTS_NASA_STOPS.length - 1][0]).toBeGreaterThanOrEqual(16);
   });
 
