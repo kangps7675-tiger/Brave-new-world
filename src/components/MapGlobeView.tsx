@@ -3599,7 +3599,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           {...({ encoding: "terrarium" } as Record<string, unknown>)}
         />
 
-        {/* 지구 전체 줌의 야경 — NASA Black Marble 2025 연간 합성을 구운 이미지. 줌 4.5~7에서 아래 벡터 야경에 넘긴다 */}
+        {/* 지구 전체 줌의 야경 — NASA Black Marble 2025 연간 합성을 구운 이미지. 줌 16까지 계속 켜 두고 그 위에 벡터 야경이 쌓인다 */}
         {showNightSide ? (
           <Source
             id={NIGHT_LIGHTS_NASA_SOURCE_ID}

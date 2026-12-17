@@ -118,9 +118,10 @@ describe("전 세계 야경 레이어 목록", () => {
         expect(at(id, z), `${id} 줌 ${z}`).toBeLessThanOrEqual(0.01);
       }
     }
-    // NASA 이미지가 꺼지는 줌(7)에는 점이 이미 다 켜져 있다
+    // NASA 이미지는 꺼지지 않고 줌 16까지 켜져 있고, 줌 7에는 점도 이미 다 켜져 있다
     expect(at("night-places-halo", 7)).toBe(1);
-    expect(NIGHT_LIGHTS_NASA_STOPS[NIGHT_LIGHTS_NASA_STOPS.length - 1]).toEqual([7, 0]);
+    expect(NIGHT_LIGHTS_NASA_STOPS.every(([, ratio]) => ratio === 1)).toBe(true);
+    expect(NIGHT_LIGHTS_NASA_STOPS[NIGHT_LIGHTS_NASA_STOPS.length - 1][0]).toBeGreaterThanOrEqual(16);
   });
 
   it("위성 야경 타일 주소는 코드에 남아 있지 않다", () => {
