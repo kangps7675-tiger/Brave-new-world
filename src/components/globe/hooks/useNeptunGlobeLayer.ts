@@ -1,5 +1,6 @@
 "use client";
 
+import { useStableArray } from "@/lib/useStableArray";
 import { useMemo, type MutableRefObject } from "react";
 import { useNeptunStream } from "@/hooks/useNeptunStream";
 import { useNeptunPaths } from "@/components/globe/hooks/useNeptunPaths";
@@ -76,7 +77,7 @@ export function useNeptunGlobeLayer({
     [globeTier, neptunInTheater, showNeptun, theaterGate],
   );
 
-  const visibleNeptunThreats = useMemo(() => {
+  const visibleNeptunThreatsRaw = useMemo(() => {
     if (!showNeptun || !neptunShowsMarkers(neptunRenderMode)) return [];
     const max = NEPTUN_THREAT_MAX_BY_TIER[globeTier];
     if (
@@ -95,7 +96,7 @@ export function useNeptunGlobeLayer({
     theaterGate,
   ]);
 
-  const visibleNeptunArchived = useMemo(() => {
+  const visibleNeptunArchivedRaw = useMemo(() => {
     if (!showNeptun || !showNeptunPreviousTrails || !neptunShowsPaths(neptunRenderMode)) {
       return [];
     }
@@ -121,6 +122,10 @@ export function useNeptunGlobeLayer({
     showNeptunPreviousTrails,
     theaterGate,
   ]);
+
+  // 카메라가 움직여도 화면에 든 위협이 그대로면 같은 배열을 쓴다. 아래 마커 배열이 매번 새로 만들어지지 않게 한다.
+  const visibleNeptunThreats = useStableArray(visibleNeptunThreatsRaw);
+  const visibleNeptunArchived = useStableArray(visibleNeptunArchivedRaw);
 
   const maplibreShowNeptun = showNeptun && maplibreNeptunVisuals;
 
