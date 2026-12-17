@@ -255,8 +255,8 @@ describe("속보 도착 → 화면 번쩍임", () => {
         news: [
           {
             id: "b",
-            title: "키이우에 미사일 공쇽",
-            text: "키이우에 미사일 공쇽 — 서울에서 작성된 기사",
+            title: "키이우에 미사일 공습",
+            text: "키이우에 미사일 공습 — 서울에서 작성된 기사",
             // 머리말 지명(서울)에서 잘못 붙은 좌표
             lat: 37.5665,
             lng: 126.978,
@@ -280,7 +280,7 @@ describe("속보 도착 → 화면 번쩍임", () => {
         news: [
           {
             id: "b",
-            title: "키이우에 미사일 공쇽",
+            title: "키이우에 미사일 공습",
             lat: 49.99,
             lng: 36.23,
             coordsFromSource: true,
@@ -314,21 +314,21 @@ describe("속보 도착 → 화면 번쩍임", () => {
     noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
     noteArrivalSnapshot(
       {
-        news: [item("b", "이란 호르무즈 조건부 통항 발표"), item("a")],
+        news: [item("b", "이란, 호르무즈 해협 봉쇄 선언"), item("a")],
         db: counts(),
         marketFor: (candidate) => (candidate.id === "b" ? move : null),
       },
       afterSettle,
     );
     const banner = getFlashAlertState().banner;
-    expect(banner?.title).toBe("이란 호르무즈 조건부 통항 발표");
+    expect(banner?.title).toBe("이란, 호르무즈 해협 봉쇄 선언");
     expect(banner?.market).toEqual(move);
   });
 
   it("마켓 목록을 아직 못 받았으면 시장 줄 없이 선다 — 짝을 지어내지 않는다", () => {
     noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
-    noteArrivalSnapshot({ news: [item("b", "이란 호르무즈 조건부 통항 발표"), item("a")], db: counts() }, afterSettle);
-    expect(getFlashAlertState().banner?.title).toBe("이란 호르무즈 조건부 통항 발표");
+    noteArrivalSnapshot({ news: [item("b", "이란, 호르무즈 해협 봉쇄 선언"), item("a")], db: counts() }, afterSettle);
+    expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 해협 봉쇄 선언");
     expect(getFlashAlertState().banner?.market).toBeNull();
   });
 
@@ -349,14 +349,14 @@ describe("속보 도착 → 화면 번쩍임", () => {
       {
         news: [
           item("stock", "Nvidia earnings beat estimates as data center revenue jumps"),
-          item("geo", "이란, 호르무즈 조건부 통항 방침 발표"),
+          item("geo", "이란, 호르무즈 해협 봉쇄 선언"),
           item("a"),
         ],
         db: counts(),
       },
       afterSettle,
     );
-    expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 조건부 통항 방침 발표");
+    expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 해협 봉쇄 선언");
   });
 });
 
@@ -365,7 +365,7 @@ describe("배너에 세울 한 건 고르기", () => {
 
   it("예측 마켓과 걸린 글이 같은 순간의 다른 속보를 이긴다", () => {
     const picked = pickBannerArrival(
-      [item("a", "새 소식 A"), item("b", "이란 호르무즈 조건부 통항 발표")],
+      [item("a", "키이우에 미사일 공습으로 5명 사망"), item("b", "이란, 호르무즈 해협 봉쇄 선언")],
       (candidate) => (candidate.id === "b" ? move : null),
     );
     expect(picked?.item.id).toBe("b");
@@ -373,7 +373,7 @@ describe("배너에 세울 한 건 고르기", () => {
   });
 
   it("걸린 글이 없으면 맨 앞의 지정학 속보 하나", () => {
-    const picked = pickBannerArrival([item("a", "새 소식 A"), item("b", "새 소식 B")]);
+    const picked = pickBannerArrival([item("a", "키이우에 미사일 공습으로 5명 사망"), item("b", "하르키우 드론 공습으로 2명 사망")]);
     expect(picked?.item.id).toBe("a");
     expect(picked?.market).toBeNull();
   });
@@ -389,5 +389,55 @@ describe("배너에 세울 한 건 고르기", () => {
 
   it("빈 목록은 null", () => {
     expect(pickBannerArrival([])).toBeNull();
+  });
+});
+
+describe("위쪽 가운데 경보는 큰 것만, 큰 것부터", () => {
+  const BASE = 1_000;
+  const afterSettle = BASE + ARRIVAL_SETTLE_MS;
+
+  beforeEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+  afterEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  it("외교·훈련처럼 경보까지는 아닌 속보는 한 줄 알림만 뜨고 위쪽 경보는 없다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [item("b", "미국과 중국, 무역 협상 재개에 합의"), item("c", "한미 연합 훈련 시작"), item("a")],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    expect(getArrivalWatchState().notice?.kind).toBe("news");
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(getFlashAlertState().edge).toBeNull();
+  });
+
+  it("같은 순간에 여러 건이 오면 더 큰 사건이 경보가 된다", () => {
+    const picked = pickBannerArrival([
+      item("a", "한미 연합 훈련 시작"),
+      item("b", "이란, 호르무즈 해협 봉쇄 선언"),
+      item("c", "키이우에 미사일 공습으로 5명 사망"),
+    ]);
+    expect(picked?.item.id).toBe("b");
+  });
+
+  it("심각도가 같으면 예측 마켓과 걸린 글이 먼저다", () => {
+    const move: FlashMarketMove = { question: "키이우", probability: 0.3, change: 0.1, url: null };
+    const picked = pickBannerArrival(
+      [item("a", "하르키우 드론 공습으로 2명 사망"), item("b", "키이우에 미사일 공습으로 5명 사망")],
+      (c) => (c.id === "b" ? move : null),
+    );
+    expect(picked?.item.id).toBe("b");
+  });
+
+  it("경보 후보가 하나도 없으면 null", () => {
+    expect(pickBannerArrival([item("a", "한미 연합 훈련 시작"), item("b", "G20 정상회의 개막")])).toBeNull();
   });
 });
