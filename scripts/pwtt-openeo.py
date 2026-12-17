@@ -34,11 +34,12 @@ BACKEND = "openeo.dataspace.copernicus.eu"  # 파트너 자원을 자동으로 �
 
 def window_dates(war_start: str, window_end: str, post_days: int = 90, pre_days: int = 365):
     """전쟁 전 1년을 기준으로 두고, 기준일(window_end) 직전 post_days일을 «지금»으로 본다.
-    그러면 값이 «전쟁 전에 비해 지금까지 쌓인 변화»가 되어 분기마다 이어 붙일 수 있다."""
+    그러면 값이 «전쟁 전에 비해 지금까지 쌓인 변화»가 되어 분기마다 이어 붙일 수 있다.
+    후 기간 시작이 전쟁 시작보다 앞서면 전쟁 시작으로 자른다(전쟁 전 날이 섞여 변화가 옅어진다)."""
     ws = dt.date.fromisoformat(war_start)
     we = dt.date.fromisoformat(window_end)
     pre = (ws - dt.timedelta(days=pre_days), ws)
-    post = (we - dt.timedelta(days=post_days), we)
+    post = (max(we - dt.timedelta(days=post_days), ws), we)
     return pre, post
 
 
@@ -50,7 +51,7 @@ def build_cube(conn, bbox, period, orbit_state):
         spatial_extent={"west": west, "south": south, "east": east, "north": north, "crs": "EPSG:4326"},
         temporal_extent=[period[0].isoformat(), period[1].isoformat()],
         bands=["VV", "VH"],
-        properties={"sat:orbit_state": lambda v: v == orbit_state},
+        **({} if orbit_state == "BOTH" else {"properties": {"sat:orbit_state": lambda v: v == orbit_state}}),
     )
     cube = cube.sar_backscatter(coefficient="sigma0-ellipsoid")
     # 선형 → dB. ProcessBuilder의 log(base)를 쓴다.
@@ -111,6 +112,6 @@ if __name__ == "__main__":
     ap.add_argument("--bbox", nargs=4, type=float, required=True, metavar=("W", "S", "E", "N"))
     ap.add_argument("--war-start", default="2022-02-24")
     ap.add_argument("--window-end", required=True, help="후 기간 끝(이 날짜 전까지)")
-    ap.add_argument("--orbit", default="DESCENDING", choices=["ASCENDING", "DESCENDING"])
+    ap.add_argument("--orbit", default="BOTH", choices=["BOTH", "ASCENDING", "DESCENDING"])
     ap.add_argument("--out", default="out/pwtt")
     run(ap.parse_args())

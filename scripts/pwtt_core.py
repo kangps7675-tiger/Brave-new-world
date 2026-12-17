@@ -3,7 +3,7 @@
 방법은 Ballinger(2025, Remote Sensing of Environment)의 공개 설명을 보고 새로 짠 것이다.
 원 저장소의 코드는 가져오지 않았다. 설명에서 확인한 것은 세 가지뿐이다:
 전쟁 전 기간과 후 기간의 레이더 반사 평균을 픽셀마다 비교하고, 각 기간의 표준편차로
-나누며, 문턱값은 T > 3.3이다. 아래 구현은 Welch t(두 기간 표본 수가 달라도 쓰는 형태)를 고른
+나누며, 문턱값은 논문 설명에서 3.3, 우크라이나 권장은 1.63으로 갈린다. 아래 구현은 Welch t(두 기간 표본 수가 달라도 쓰는 형태)를 고른
 것이고, 원 구현과 같다고 확인한 적은 없다. 그래서 ETH 값과 맞춰 보는 단계가 반드시 필요하다.
 
 입력은 dB 단위 후방산란이다. 시간 축 합산(평균·표준편차·개수)은 openEO 서버에서 하고,
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-T_THRESHOLD = 3.3  # 원 설명의 기본 문턱값. 보정 전 시작값.
+T_THRESHOLD = 2.6  # 마리우폴·리비우 채점(2026-12-17)에서 FPR 약 4.5%가 되는 값. 논문 권장은 1.63(FPR 31%), 3.3은 TPR 16%.
 
 
 def welch_t(pre_mean, pre_sd, pre_n, post_mean, post_sd, post_n):
