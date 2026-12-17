@@ -109,6 +109,7 @@
 - 세 번째 측정(2026-12-18, #861 배포 뒤): 위 여섯 개는 표에서 사라졌다. 매 렌더 바뀌는 건 `globeDisplayPoints`와 `htmlOverlayMarkers`(561번 중 561번)뿐이었고, `memo:` 줄이 뿌리 넷을 짚었다: `staticGlobePoints`, `airportPortHtmlMarkers`, `landActivityMarkers`, `navalActivityMarkers`(560번). 앞의 둘은 `useGlobeStaticLayers`에 넘기는 `gemShow`를 대시보드가 객체 리터럴로 매번 새로 만들어 `visibleStaticPoints`의 `useMemo`가 매번 다시 돈 탓이다. 뒤의 둘은 레이어가 꺼졌을 때 `: []`로 새 빈 배열을 넘긴 탓이다. `gemShow`는 `useMemo`로, 빈 목록은 모듈 상수 `EMPTY_LIST`로 바꿨다. 입력에 객체 리터럴이나 `[]`를 직접 쓰지 않는다(`stableMapInputs.test.ts`가 이 둘을 지킨다).
 - 네 번째 측정(2026-12-18, #861·#862 배포 뒤, 168초): 지도 비교 136번 중 다시 그린 것은 106번(78%)이다. 이전 측정은 전부(100%)였다. 매 렌더 바뀌던 입력은 사라졌다. 남은 가장 큰 몫은 `memo:htmlOverlayMarkers.neptunHtmlMarkers` 82번이었다. 화면에 든 위협만 거르는 `visibleNeptunThreats`가 카메라가 움직일 때마다 내용이 같아도 새 배열이 되어 아래 마커 배열을 통째로 다시 만들었다. `src/lib/useStableArray.ts`가 내용(원소 참조)이 같으면 이전 배열을 돌려주게 했다. 거르는 함수가 원본 객체를 그대로 돌려줄 때만 소용이 있다. 원소를 매번 복사해 만드는 목록에는 쓰지 않는다.
 - 그 아래 입력들은 12~20번대이고 실제 데이터가 바뀌는 횟수로 보여 고치지 않았다. 이 수정으로 얼마나 더 줄었는지는 아직 재지 못했다. 배포 뒤 같은 방법으로 다시 잰다.
+- 글꼴 404(2026-12-18): 지도 라벨 6곳(`MapGlobeView`)이 `Open Sans Regular`와 `Arial Unicode MS Regular`를 묶어 요청해서 OpenFreeMap 글리프 서버가 404를 돌려줬다(`Noto Sans Regular`는 200). 한 글꼴로 바꿨다. `osmTiles/style.ts`는 글리프 서버가 `demotiles.maplibre.org`라 Open Sans를 그대로 쓴다. 이 404가 끊김의 원인인지는 재지 못했고, 라벨 글자 모양이 바뀌었는지는 화면으로 보지 못했다.
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
@@ -274,11 +275,21 @@
 ## 낮 쪽 지도는 사진 질감과 국경·도시가 읽힌다 (2026-12-17)
 
 인텔 베이스맵(`src/lib/basemapMode.ts`)에서 낮에 해가 비치는 쪽이 밋밋해 땅과 바다 질감, 국경, 도시가 안 읽혔다. 원인은 위성 사진이 42~54%만 깔린 것, 저줌에서 바다 남색 면이 55~82%로 위성 바다를 덮은 것, 햇빛 흰 안개가 최대 30%인 것, 국경선이 스타일 기본 어두운 색인 것, 도시 이름이 기본 꺼짐인 것이었다.
-- 위성 사진 불투명도는 줌 0에서 0.8, 줌 5에서 0.9, 줌 12 이상 0.95다. 1로 올리지 않는 이유는 마커·전선·라벨이 위에서 읽혀야 해서다. 채도는 +0.08, 밝기 상한은 1, 대비는 0.12.
-- 바다 면(`INTEL_WATER_FADE_OPACITY_EXPR`)은 줌 0에서 0.2, 줌 5에서 0.4, 6.5에서 0.7이고 8.5부터 꽉 채운다. 그 아래로 위성의 해구·얕은 바다 색이 비친다.
+- Esri 위성 사진 불투명도는 줌 3.5에서 0, 5.5에서 0.5, 7에서 0.85, 12 이상 0.95다(줌 3.5 아래는 아래 「저줌 바탕은 NASA Blue Marble」이 맡는다. 2026-12-18 전에는 줌 0에서 0.8, 5에서 0.9였다). 1로 올리지 않는 이유는 마커·전선·라벨이 위에서 읽혀야 해서다. 채도는 +0.08, 밝기 상한은 1, 대비는 0.12.
+- 바다 면(`INTEL_WATER_FADE_OPACITY_EXPR`)은 줌 0에서 0.1, 줌 5에서 0.28, 6.5에서 0.65이고 8.5부터 꽉 채운다(2026-12-18에 더 비웠다). 그 아래로 저줌은 Blue Marble의 수심 색이, 중줌은 위성의 해구·얕은 바다 색이 비친다.
 - 국경선은 `applyIntelBoundaryContrast`가 밝은 선(`INTEL_BOUNDARY_COLOR`)과 줌별 굵기로 바꾼다. 분쟁선은 건드리지 않는다.
 - 도시 이름 기본값은 켜짐이다(`DEFAULT_LAYER_PREFS.showCityLabels`). 이미 저장된 값이 있는 방문자는 그대로 따른다. 크기와 어느 줌에서 뜨는지는 스타일의 LOD가 정한다.
 - 이 숫자들은 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 타일을 막아 화면은 확인하지 못했다.
+
+## 저줌 바탕은 NASA Blue Marble (2026-12-18)
+
+지구 전체를 보는 줌(0~3.5)의 땅·바다를 Esri 위성 모자이크 대신 NASA Blue Marble(음영 기복과 해저 지형, GIBS WMTS)로 깐다. Esri 사진은 지역마다 촬영 시기와 색이 달라 멀리서 보면 이음새와 얼룩이 생겼다. 위 「낮 쪽 지도는 사진 질감과 국경·도시가 읽힌다」의 줌 0~5 Esri 불투명도와 바다 면 값은 이 항목이 대신해 거기도 고쳤다.
+- 코드는 `basemapMode.ts`의 `applyBlueMarbleBase`, 상수는 `BLUE_MARBLE_*`. 레이어 `basemap-blue-marble-layer`가 Esri 레이어 바로 아래에 선다. 주소는 `.../BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`이고, GIBS 설명서에서 시간 차원이 없는 JPEG임을 확인했다.
+- 줌별 불투명도: Blue Marble은 0~7.5에서 1, 8.5에서 0. Esri는 줌 3.5 아래에서는 레이어가 꺼져 타일을 받지 않고, 3.5에서 0, 5.5에서 0.5, 7에서 0.85, 8.5에서 0.94로 올라온다. 두 사진이 겹치는 구간에서 바탕이 Esri 단독(0.94)보다 더 비치지 않는지 테스트가 본다.
+- 바다 면(`INTEL_WATER_FADE_OPACITY_EXPR`)은 저줌에서 더 비웠다(줌 0에서 0.1, 5에서 0.28, 6.5에서 0.65, 8.5에서 1). Blue Marble 바다의 수심 색이 비치게 하려는 것이다.
+- 지형 모드와 초경량 모드는 이 레이어를 받지 않는다(예전처럼 저줌에 사진 없음). 초경량으로 바뀌면 레이어를 내린다.
+- GIBS가 막히면 저줌은 벡터 바탕만 남는다(Esri는 줌 3.5 아래에서 안 받는다). 출처는 `sourceCatalog.ts`의 `basemap-blue-marble`.
+- 줌 값과 불투명도는 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 타일을 막아 실제 모습은 못 봤다. 전환 구간(줌 3.5~8.5)에서 색이 튀면 `BLUE_MARBLE_RASTER_OPACITY_EXPR`와 `INTEL_SATELLITE_RASTER_OPACITY_EXPR`의 꺾는 점부터 만진다.
 
 ## 진영 면 색은 선명하게 (2026-12-17)
 

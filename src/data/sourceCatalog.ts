@@ -828,6 +828,20 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote: "Esri World Imagery — 출처 표기 필수. 상용 재배포 시 Esri 약관 확인.",
   },
   {
+    layerId: "basemap-blue-marble",
+    source: "NASA Blue Marble 음영 기복·해저 지형 (GIBS WMTS)",
+    url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+    cadence: "정적 합성(시간 차원 없음). 타일은 GIBS에서 브라우저가 직접 받는다",
+    attribution: "Blue Marble © NASA Earth Observatory · GIBS",
+    notes:
+      "지구 전체 줌(0~8.5)의 땅·바다 바탕. 한 장짜리 일관된 합성이라 Esri 사진의 지역별 색 얼룩이 없고 바다가 수심에 따라 짙어진다. 줌 3.5부터 Esri 사진이 위로 올라오고 8.5에서 이쪽이 빠진다. 지형 모드와 초경량 모드에서는 받지 않는다.",
+    status: "shipped",
+    ingest: "mapped-existing",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote: "NASA 자료(퍼블릭 도메인). 출처 표기를 유지한다.",
+  },
+  {
     layerId: "basemap-aws-terrarium",
     source: "AWS Terrain Tiles (Terrarium)",
     url: "https://registry.opendata.aws/terrain-tiles/",
