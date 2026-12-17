@@ -15,8 +15,22 @@ import {
   nightLightsOpacityProp,
   nightLightsSourceKeysFor,
   placeNightLightsAboveBlocs,
+  placeCityGlowAboveNightLights,
   type NightLightsOrderMap,
 } from "@/lib/nightLightsGlobal";
+
+const CITY_GLOW_IDS = [
+  "night-city-glow",
+  "night-road-bloom",
+  "night-road-glow-major",
+  "night-road-glow-mid",
+  "night-road-glow-minor",
+  "night-lamps-a",
+  "night-lamps-b",
+  "night-lamps-major",
+  "night-building-dots",
+  "night-building-glow",
+];
 
 const ROOT = process.cwd();
 const dataFile = (name: string) => join(ROOT, "public", "data", "night-lights", name);
@@ -420,5 +434,42 @@ describe("placeNightLightsAboveBlocs — 진영 면 위로", () => {
       moveLayer: () => undefined,
     };
     expect(placeNightLightsAboveBlocs(map)).toBe(0);
+    expect(placeCityGlowAboveNightLights(map)).toBe(0);
+  });
+});
+
+describe("placeCityGlowAboveNightLights — 바탕지도 길 불빛을 전 세계 야경 위로", () => {
+  const global = NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id);
+
+  function makeMap(order: string[]) {
+    const layers = order.map((id) => ({ id }));
+    const moved: { id: string; beforeId?: string }[] = [];
+    const map: NightLightsOrderMap & { moved: typeof moved } = {
+      getStyle: () => ({ layers }),
+      getLayer: (id) => (layers.some((l) => l.id === id) ? { id } : null),
+      moveLayer: (id, beforeId) => {
+        moved.push({ id, beforeId });
+      },
+      moved,
+    };
+    return map;
+  }
+
+  it("길 불빛이 전 세계 야경보다 아래면 마지막 야경 레이어 다음 자리로 옮긴다", () => {
+    const map = makeMap(["basemap-city-footprint-fill", ...CITY_GLOW_IDS, ...global, "map-points"]);
+    expect(placeCityGlowAboveNightLights(map)).toBe(CITY_GLOW_IDS.length);
+    expect(map.moved.map((m) => m.id)).toEqual(CITY_GLOW_IDS);
+    for (const m of map.moved) expect(m.beforeId).toBe("map-points");
+  });
+
+  it("이미 위에 있으면 건드리지 않는다(드래그 중 레이어 이동이 반복되지 않게)", () => {
+    const map = makeMap(["basemap-city-footprint-fill", ...global, ...CITY_GLOW_IDS, "map-points"]);
+    expect(placeCityGlowAboveNightLights(map)).toBe(0);
+    expect(map.moved).toEqual([]);
+  });
+
+  it("전 세계 야경 레이어가 없으면 아무것도 옮기지 않는다", () => {
+    const map = makeMap(["basemap-city-footprint-fill", ...CITY_GLOW_IDS]);
+    expect(placeCityGlowAboveNightLights(map)).toBe(0);
   });
 });

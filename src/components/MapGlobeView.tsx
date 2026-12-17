@@ -220,6 +220,7 @@ import {
   nightLightsGlobalSpecsFor,
   nightLightsOpacityProp,
   nightLightsSourceKeysFor,
+  placeCityGlowAboveNightLights,
   placeNightLightsAboveBlocs,
 } from "@/lib/nightLightsGlobal";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
@@ -810,6 +811,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           );
         }
         placeNightLightsAboveBlocs(map);
+        placeCityGlowAboveNightLights(map);
         if (map.getLayer(BASEMAP_LAYER_IDS.buildings)) {
           map.setPaintProperty(
             BASEMAP_LAYER_IDS.buildings,
