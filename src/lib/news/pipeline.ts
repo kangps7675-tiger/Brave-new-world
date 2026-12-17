@@ -17,6 +17,7 @@ import {
   newsNoiseBlob,
 } from "@/lib/news/domesticNonSecurityNoise";
 import { enrichNewsStreamImages } from "@/lib/news/enrichArticleImage";
+import { dropRepeatedImages } from "@/lib/news/imageRepeat";
 import { hasLampPhoto } from "@/lib/news/lampThumbnail";
 import { classifyMediaTier } from "@/lib/news/mediaTiers";
 import { fetchNewfeedsIranNewsItems } from "@/lib/news/newfeedsIranNews";
@@ -352,17 +353,21 @@ export async function buildNewsStream(
   });
 
   // RSS 이미지 있는 기사를 앞에 — og 보강이 느려도 등불이 사진을 바로 쓸 수 있음
-  const byRecency = sortByRecency(deduped);
+  // 같은 매체가 여러 기사에 되풀이하는 그림은 기본 배너다 — og 보강 전에 먼저 뗀다
+  const byRecency = sortByRecency(dropRepeatedImages(deduped));
   const photoFirst = [
     ...byRecency.filter((i) => hasLampPhoto(i.imageUrl)),
     ...byRecency.filter((i) => !hasLampPhoto(i.imageUrl)),
   ];
-  const enriched = await enrichNewsStreamImages(photoFirst, {
-    maxEnrich: 40,
-    concurrency: 5,
-    timeoutMs: 2_400,
-    budgetMs: 12_000,
-  });
+  // og:image 보강이 사이트 공통 기본 그림을 가져오는 경우가 있어 보강 뒤에 한 번 더 뗀다
+  const enriched = dropRepeatedImages(
+    await enrichNewsStreamImages(photoFirst, {
+      maxEnrich: 40,
+      concurrency: 5,
+      timeoutMs: 2_400,
+      budgetMs: 12_000,
+    }),
+  );
 
   // 국내 정치·지역 사건은 목록·속보·지구본 사건 핀에서 뺀다.
   // 지구본 핀은 `hero`·`verified`·`stateMedia`에서 모이므로, 여기서 빼면 세 자리가 함께 깨끗해진다.

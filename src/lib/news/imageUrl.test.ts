@@ -97,4 +97,57 @@ describe("기사 사진 주소인가", () => {
     }
     expect(isPlausibleArticleImageUrl("//cdn.example.org/a.jpg")).toBe(true);
   });
+
+  it("작성자 얼굴·광고·피드 추적 이미지·이모지는 사진이 아니다", () => {
+    const rejected = [
+      "https://www.example.com/wp-content/uploads/authors/jane-doe.jpg",
+      "https://www.example.com/img/headshots/jane.jpg",
+      "https://www.example.com/img/jane-headshot.jpg",
+      "https://www.example.com/uploads/byline/jane.png",
+      "https://www.example.com/ads/summer-sale.jpg",
+      "https://www.example.com/promo/top-banner.jpg",
+      "https://feeds.feedburner.com/~ff/ExampleFeed?d=yIl2AUoC8zA",
+      "https://feedproxy.google.com/~r/Example/~4/abc",
+      "https://pixel.wp.com/b.gif?v=wpcom",
+      "https://secure.gravatar.com/avatar/abc?s=96",
+      "https://s.w.org/images/core/emoji/14.0.0/72x72/1f600.png",
+      "https://images.taboola.com/taboola/image/fetch/abc.jpg",
+      "https://tpc.googlesyndication.com/simgad/123",
+    ];
+    for (const url of rejected) expect(isPlausibleArticleImageUrl(url), url).toBe(false);
+    expect(articleImageRejection("https://feeds.feedburner.com/~ff/X")).toBe("ad-or-tracker");
+  });
+
+  it("주소에 작은 크기가 박힌 썸네일은 사진이 아니다", () => {
+    const rejected = [
+      "https://www.example.com/wp-content/uploads/2026/12/odesa-150x150.jpg",
+      "https://www.example.com/wp-content/uploads/2026/12/odesa-100x100.jpg",
+      "https://cdn.example.com/photo.jpg?w=100",
+      "https://cdn.example.com/photo.jpg?width=120&height=80",
+      "https://cdn.example.com/thumbs/100x100/photo.jpg",
+      "https://cdn.example.com/photo.jpg?resize=120%2C80",
+      "https://cdn.example.com/photo.jpg?w=1200&h=90",
+    ];
+    for (const url of rejected) expect(isPlausibleArticleImageUrl(url), url).toBe(false);
+    expect(articleImageRejection("https://www.example.com/up/odesa-150x150.jpg")).toBe("too-small");
+  });
+
+  it("광고 규격과 띠 모양(가로세로 4배 넘는 그림)은 사진이 아니다", () => {
+    expect(articleImageRejection("https://cdn.example.com/up/promo-728x90.png")).toBe("ad-size");
+    expect(articleImageRejection("https://cdn.example.com/up/odesa-728x90.jpg")).toBe("ad-size");
+    expect(articleImageRejection("https://cdn.example.com/photo.jpg?w=300&h=250")).toBe("ad-size");
+    expect(articleImageRejection("https://cdn.example.com/photo.jpg?w=1600&h=300")).toBe("banner-shape");
+  });
+
+  it("큰 크기가 박힌 정상 사진은 통과한다", () => {
+    const photos = [
+      "https://www.example.com/wp-content/uploads/2026/12/odesa-1024x683.jpg",
+      "https://cdn.example.com/photo.jpg?w=1200&h=630",
+      "https://www.aljazeera.com/wp-content/uploads/2026/01/AP.jpg?resize=1200%2C630",
+      "https://i.guim.co.uk/img/media/abc/0_0_3000_1800/master/3000.jpg?width=620&quality=85",
+      "https://dims.apnews.com/dims4/default/abc/2147483647/strip/true/crop/3000x2000+0+0/resize/1440x960!/quality/90/?url=https%3A%2F%2Fassets.apnews.com%2F1a.jpg",
+      "https://cdn.example.com/photo.jpg?w=800",
+    ];
+    for (const url of photos) expect(articleImageRejection(url), url).toBeNull();
+  });
 });

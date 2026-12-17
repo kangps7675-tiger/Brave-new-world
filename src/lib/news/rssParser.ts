@@ -74,34 +74,94 @@ function isImageUrl(url: string): boolean {
  */
 function photoCandidate(url: string | undefined): string | undefined {
   if (!url) return undefined;
-  const trimmed = url.trim();
+  // 피드 XML 안의 주소는 `&amp;`로 이스케이프돼 온다. 그대로 쓰면 서명 쿼리가 깨져 사진이 안 뜬다
+  const trimmed = decodeHtmlEntities(url).trim();
   if (!trimmed) return undefined;
   const absolute = trimmed.startsWith("//") ? `https:${trimmed}` : trimmed;
   return isPlausibleArticleImageUrl(absolute) ? absolute : undefined;
 }
 
-function extractImageUrl(block: string, description: string): string | undefined {
-  const enclosure = block.match(/<enclosure[^>]+url=["']([^"']+)["'][^>]*>/i);
-  if (enclosure && isImageUrl(enclosure[1])) {
-    const ok = photoCandidate(enclosure[1]);
-    if (ok) return ok;
-  }
+/** 태그 속성 하나 — 따옴표 종류와 대소문자를 가리지 않는다 */
+function attrOf(tag: string, name: string): string | undefined {
+  const m = tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i"));
+  const value = m ? (m[1] ?? m[2]) : undefined;
+  return value === undefined ? undefined : value.trim();
+}
 
-  const media =
-    block.match(/<media:(?:content|thumbnail)[^>]+url=["']([^"']+)["'][^>]*>/i) ||
-    block.match(/<media:(?:content|thumbnail)[^>]+url=["']([^"']+)["']/i);
-  if (media && isImageUrl(media[1])) {
-    const ok = photoCandidate(media[1]);
-    if (ok) return ok;
+function pixelsOf(value: string | undefined): number | undefined {
+  if (!value || !/^\d{1,5}(?:px)?$/i.test(value)) return undefined;
+  const n = parseInt(value, 10);
+  return n > 0 ? n : undefined;
+}
+
+/** 이 크기보다 작다고 밝힌 그림은 아이콘·이모지·썸네일이다 */
+const FEED_IMG_MIN_WIDTH = 240;
+const FEED_IMG_MIN_HEIGHT = 140;
+/** 본문 `<img>`는 크기를 느슨하게 본다. 속성이 없으면 통과, 있으면 이 값 아래는 아이콘이다 */
+const BODY_IMG_MIN_WIDTH = 150;
+const BODY_IMG_MIN_HEIGHT = 100;
+
+/** 그림 자리에 올리면 안 되는 본문 `<img>`의 class·alt·id·title 낱말 */
+const BODY_IMG_CHROME = /\b(?:emoji|smiley|wp-smiley|avatar|gravatar|logo|icon|badge|button|share|sharing|sprite|advert|sponsored)\b/i;
+
+type FeedImageCandidate = { url: string; width: number; order: number };
+
+/**
+ * 피드가 준 첨부(enclosure·media:content·media:thumbnail) 중 사진 후보를 모은다.
+ * 오디오·비디오·문서이거나 크기를 작다고 밝힌 것은 뺀다. 여럿이면 가장 큰 쪽을 고른다.
+ */
+function mediaCandidates(block: string): FeedImageCandidate[] {
+  const out: FeedImageCandidate[] = [];
+  let order = 0;
+  for (const m of block.matchAll(/<(enclosure|media:content|media:thumbnail)\b([^>]*?)\/?>/gi)) {
+    const attrs = m[2] ?? "";
+    const raw = attrOf(attrs, "url");
+    if (!raw || !isImageUrl(raw)) continue;
+    const type = attrOf(attrs, "type")?.toLowerCase();
+    if (type && !type.startsWith("image/")) continue;
+    const medium = attrOf(attrs, "medium")?.toLowerCase();
+    if (medium && medium !== "image") continue;
+    const width = pixelsOf(attrOf(attrs, "width"));
+    const height = pixelsOf(attrOf(attrs, "height"));
+    if ((width !== undefined && width < FEED_IMG_MIN_WIDTH) || (height !== undefined && height < FEED_IMG_MIN_HEIGHT)) continue;
+    const ok = photoCandidate(raw);
+    if (ok) out.push({ url: ok, width: width ?? 0, order: order++ });
+  }
+  return out;
+}
+
+/** 본문 HTML의 `<img>` 중 사진 후보. 아이콘·이모지·아바타·작은 그림은 뺀다 */
+function bodyImageCandidates(html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = m[0];
+    const width = pixelsOf(attrOf(tag, "width"));
+    const height = pixelsOf(attrOf(tag, "height"));
+    if ((width !== undefined && width < BODY_IMG_MIN_WIDTH) || (height !== undefined && height < BODY_IMG_MIN_HEIGHT)) continue;
+    const label = `${attrOf(tag, "class") ?? ""} ${attrOf(tag, "alt") ?? ""} ${attrOf(tag, "id") ?? ""} ${attrOf(tag, "title") ?? ""}`;
+    if (BODY_IMG_CHROME.test(label)) continue;
+    // 지연 로딩 피드는 src에 투명 gif를 두고 진짜 주소를 data-src에 둔다
+    const src =
+      attrOf(tag, "data-src") ?? attrOf(tag, "data-lazy-src") ?? attrOf(tag, "data-original") ?? attrOf(tag, "src");
+    const ok = photoCandidate(src);
+    if (ok) out.push(ok);
+  }
+  return out;
+}
+
+function extractImageUrl(block: string, description: string): string | undefined {
+  const media = mediaCandidates(block);
+  if (media.length > 0) {
+    // 가장 넓은 것. 크기를 밝히지 않은 것끼리는 피드가 먼저 적은 순서
+    media.sort((a, b) => b.width - a.width || a.order - b.order);
+    return media[0]!.url;
   }
 
   const contentEncoded = tagContent(block, "content:encoded") || tagContent(block, "content");
-  const imgSource = description || contentEncoded;
-  for (const match of imgSource.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) {
-    const ok = photoCandidate(match[1]);
-    if (ok) return ok;
+  for (const html of [description, contentEncoded]) {
+    const found = bodyImageCandidates(html)[0];
+    if (found) return found;
   }
-
   return undefined;
 }
 
