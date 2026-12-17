@@ -83,14 +83,16 @@ export type NightLightsGlobalSpec = {
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
     // 지구 전체가 보이는 줌의 주인공. 점이 아니라 도시가 모인 곳이 뭉쳐서 빛나고, 도시가 드문 곳은 어둡다.
-    // 줌 4.5부터 아래 점·면·선에 자리를 넘기며 꺼진다. 가중치는 불빛 기준 인구(`p`)와 밝기 비율(`e`)이다.
+    // 줌 4.5부터는 아래 점·면·선이 올라오지만 이 층도 곧장 끄지 않는다. 반경을 지도 위 거리로 비슷하게 키우며 줌 8까지 대부분 남기고 줌 11에서 꺼서
+    // 도시 점 사이의 빈 곳이 갑자기 어두워지지 않게 한다. 가중치는 불빛 기준 인구(`p`)와 밝기 비율(`e`, NASA 위성 값)이다.
     id: "night-places-heat",
     kind: "heatmap",
     source: "places",
     stops: [
       [0, 1],
       [4.5, 1],
-      [7, 0],
+      [8, 0.75],
+      [11, 0],
     ],
     max: 0.95,
     lite: true,
@@ -100,8 +102,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["coalesce", ["get", "e"], 1],
         ["min", 1, ["sqrt", ["/", ["get", "p"], 7_000_000]]],
       ],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 3, 1.3, 6, 2],
-      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 5, 2, 11, 4, 24, 6, 46],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 3, 1.3, 6, 2, 10, 3],
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 5, 2, 11, 4, 24, 6, 46, 8, 100, 10, 190],
       "heatmap-color": [
         "interpolate",
         ["linear"],
