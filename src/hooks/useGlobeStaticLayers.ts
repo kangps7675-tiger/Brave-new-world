@@ -29,6 +29,7 @@ import {
   SHIPPING_LANE_MAX_BY_TIER,
 } from "@/lib/staticLayerLod";
 import { filterStaticPointsForView } from "@/lib/staticGlobe";
+import { useStableArray } from "@/lib/useStableArray";
 import { LOGISTICS_RISK_POINTS } from "@/data/logisticsRiskPoints";
 import { criticalNodesAsStaticPoints } from "@/data/criticalNodes";
 import {
@@ -1196,7 +1197,7 @@ export function useGlobeStaticLayers(options: {
     withPipelineAlt,
   ]);
 
-  const visibleStaticPoints = useMemo(() => {
+  const visibleStaticPointsRaw = useMemo(() => {
     const merged: StaticPoint[] = [];
     if (anyMilitaryBaseForceOn(options)) {
       merged.push(
@@ -1293,6 +1294,8 @@ export function useGlobeStaticLayers(options: {
     submarineTunnels,
     ucdpEvents,
   ]);
+  // 카메라가 움직일 때마다 새 배열이 되지만 내용은 그대로인 경우가 대부분이다.
+  const visibleStaticPoints = useStableArray(visibleStaticPointsRaw);
 
   const visibleMilitaryBaseAreas = useMemo(() => {
     if (!options.showMilitaryBases) return [];

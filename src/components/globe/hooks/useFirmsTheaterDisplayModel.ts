@@ -2,6 +2,7 @@
 
 import { useDepsProbe } from "@/lib/useDepsProbe";
 import { useMemo } from "react";
+import { useStableArray } from "@/lib/useStableArray";
 import type {
   ConflictZoneFeature,
   DisputeArea,
@@ -152,7 +153,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
     [milDisplayPoints, civDisplayPoints, selectedHex],
   );
 
-  const visibleFirmsFires = useMemo(() => {
+  const visibleFirmsFiresRaw = useMemo(() => {
     if (!showFirmsFires) return [];
     const radiusDeg = VIEWPORT_RADIUS_BY_TIER[globeLodTier];
     const maxCount = FIRMS_FIRE_MAX_BY_TIER[globeLodTier];
@@ -163,6 +164,8 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
       .sort((a, b) => (b.frp ?? 0) - (a.frp ?? 0))
       .slice(0, maxCount);
   }, [firmsFires, globeLodTier, layerViewState, showFirmsFires]);
+  // 화면에 든 화재 점이 그대로여도 카메라가 움직이면 새 배열이 된다. 내용이 같으면 이전 배열을 쓴다.
+  const visibleFirmsFires = useStableArray(visibleFirmsFiresRaw);
 
   const firmsCombatHotspots = useMemo(() => {
     // bomb 링·전투 분류는 FIRMS/전장 기하만 — GDELT war는 빨간 MapLibre 점으로만 표시
