@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { mapPool, translateText } from "@/lib/koreanTranslate";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
+import { TRANSLATE_MAX_REQUEST_CHARS, TRANSLATE_MAX_TEXT_CHARS } from "@/lib/translateGuard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,10 +14,15 @@ type Body = {
 };
 
 /**
- * 브라우저용 번역 프록시 — Google gtx를 서버에서만 호출 (CORS·약관 노출 최소화).
+ * 브라우저용 번역 프록시 — 서버에서만 번역 API를 부른다 (CORS·약관 노출 최소화).
  * 클라이언트는 이 엔드포인트만 호출한다.
+ *
+ * 비용 방어: 같은 글은 한 번만 번역하고, 글 하나·요청 하나의 글자 수에 상한을 둔다.
+ * 상한을 넘는 글은 번역하지 않고 원문을 그대로 돌려준다. 하루 상한과 D1 캐시는 koreanTranslate 쪽에 있다.
  */
 export async function POST(req: Request) {
+  const limited = enforceIpRateLimit(req, RATE_PRESETS.translateText);
+  if (limited) return limited;
   try {
     const body = (await req.json()) as Body;
     const lang: LabelLanguage = body.lang === "en" ? "en" : "ko";
@@ -25,10 +32,37 @@ export async function POST(req: Request) {
     if (texts.length === 0) {
       return NextResponse.json({ translations: [] }, { headers: NO_STORE_HEADERS });
     }
-    const translations = await mapPool(
-      texts,
-      (text) => translateText(text, lang),
-      6,
+
+    // 같은 글은 한 번만, 너무 긴 글과 요청 합계를 넘는 글은 건너뛴다
+    const unique = new Map<string, string | null>();
+    let budget = TRANSLATE_MAX_REQUEST_CHARS;
+    for (const raw of texts) {
+      const text = raw.trim();
+      if (!text || unique.has(text)) continue;
+      if (text.length > TRANSLATE_MAX_TEXT_CHARS || text.length > budget) {
+        unique.set(text, null);
+        continue;
+      }
+      budget -= text.length;
+      unique.set(text, "todo");
+    }
+    const todo = [...unique.entries()].filter(([, v]) => v === "todo").map(([k]) => k);
+    const done = await mapPool(todo, (text) => translateText(text, lang), 6);
+    todo.forEach((text, i) => unique.set(text, done[i] ?? text));
+
+    const translations = texts.map((raw) => {
+      const text = raw.trim();
+      return (text && unique.get(text)) || raw;
+    });
+    console.log(
+      JSON.stringify({
+        route: "translate-text",
+        lang,
+        texts: texts.length,
+        chars: texts.reduce((n, t) => n + t.length, 0),
+        translatedChars: todo.reduce((n, t) => n + t.length, 0),
+        skipped: unique.size - todo.length,
+      }),
     );
     return NextResponse.json({ translations }, { headers: NO_STORE_HEADERS });
   } catch (err) {

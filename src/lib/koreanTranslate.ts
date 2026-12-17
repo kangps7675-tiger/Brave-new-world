@@ -1,10 +1,16 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { translateWithProviders } from "@/lib/translateProviders";
+import {
+  readSharedTranslation,
+  reserveTranslateBudget,
+  usesPaidTranslation,
+  writeSharedTranslation,
+} from "@/lib/translateGuard";
 import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import { hasCyrillicMilitaryTerm, normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "@/lib/militaryTerms";
 
 const translationCache = new Map<string, string>();
-const MAX_CACHE_ENTRIES = 1200;
+const MAX_CACHE_ENTRIES = 3000;
 
 export function isKoreanTranslationEnabled(): boolean {
   // 한글 UI 뉴스·등불·RSS 번역은 항상 켠다 (env로 끄지 않음).
@@ -79,11 +85,22 @@ async function fetchTranslationDirect(
   text: string,
   targetLang: LabelLanguage,
 ): Promise<string> {
+  // 같은 글은 D1에 남은 번역을 쓴다. 워커 인스턴스가 달라도 요금이 한 번만 나간다.
+  const shared = await readSharedTranslation(targetLang, text);
+  if (shared) return shared;
+
+  // 요금이 드는 공식 API는 하루 글자 수 상한을 넘으면 부르지 않고 원문을 돌려준다.
+  const paid = usesPaidTranslation();
+  if (paid && !(await reserveTranslateBudget(text.length))) return text;
+
   // 공식 API 키가 있으면 DeepL → Google Cloud 순, 없거나 실패하면 비공식 gtx. (translateProviders.ts)
   const result = await translateWithProviders(text, targetLang, {
     userAgent: TRANSLATE_USER_AGENT,
   });
-  return result?.text ?? text;
+  if (!result) return text;
+  // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.
+  if (result.provider !== "gtx") await writeSharedTranslation(targetLang, text, result.text);
+  return result.text;
 }
 
 async function fetchTranslation(text: string, targetLang: LabelLanguage): Promise<string> {
@@ -103,29 +120,65 @@ export async function translateTextsBatch(
   if (typeof window === "undefined") {
     return mapPool(texts, (t) => translateText(t, targetLang), 6);
   }
+  // 이미 받은 번역은 다시 요청하지 않고, 같은 글은 한 번만 보낸다.
+  const out = texts.slice();
+  const pending = new Map<string, number[]>();
+  texts.forEach((t, i) => {
+    const trimmed = t.trim();
+    if (!trimmed) return;
+    const hit = translationCache.get(cacheKey(trimmed, targetLang));
+    if (hit) {
+      out[i] = hit;
+      return;
+    }
+    const slots = pending.get(trimmed);
+    if (slots) slots.push(i);
+    else pending.set(trimmed, [i]);
+  });
+  const unique = [...pending.keys()];
+  if (unique.length === 0) return out;
   try {
     const res = await fetch("/api/translate-text", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texts, lang: targetLang }),
+      body: JSON.stringify({ texts: unique, lang: targetLang }),
       cache: "no-store",
       signal: AbortSignal.timeout(20_000),
     });
-    if (!res.ok) return texts;
+    if (!res.ok) return out;
     const data = (await res.json()) as { translations?: unknown };
-    if (!Array.isArray(data.translations) || data.translations.length !== texts.length) {
-      return texts;
+    const list = data.translations;
+    if (!Array.isArray(list) || list.length !== unique.length) {
+      return out;
     }
-    return data.translations.map((t, i) =>
-      typeof t === "string" && t.trim() ? t.trim() : texts[i]!,
-    );
+    unique.forEach((source, j) => {
+      const t: unknown = list[j];
+      const done = typeof t === "string" && t.trim() ? t.trim() : source;
+      // 원문이 그대로 돌아온 건 실패로 보고 담지 않는다(다음에 다시 시도)
+      if (done !== source) rememberTranslation(cacheKey(source, targetLang), done);
+      for (const i of pending.get(source)!) out[i] = done;
+    });
+    return out;
   } catch {
-    return texts;
+    return out;
   }
 }
 
 function cacheKey(text: string, targetLang: LabelLanguage): string {
   return `${targetLang}:${text}`;
+}
+
+function rememberTranslation(key: string, value: string): void {
+  translationCache.set(key, value);
+  if (translationCache.size > MAX_CACHE_ENTRIES) {
+    const oldest = translationCache.keys().next().value;
+    if (oldest) translationCache.delete(oldest);
+  }
+}
+
+/** 테스트용: 메모리 캐시를 비운다 */
+export function __clearTranslationCacheForTests(): void {
+  translationCache.clear();
 }
 
 async function translateToTarget(text: string, targetLang: LabelLanguage): Promise<string> {
@@ -149,11 +202,7 @@ async function translateToTarget(text: string, targetLang: LabelLanguage): Promi
     const fixed = targetLang === "ko" ? fixKoreanTranslation(source, raw) : raw;
     // 한국어 문장에 남은 우크라이나어·라틴 약어를 군사 용어로 바꾼다(БпЛА·UAV·KAB)
     const result = targetLang === "ko" ? normalizeKoMilitaryTerms(fixed) : fixed;
-    translationCache.set(key, result);
-    if (translationCache.size > MAX_CACHE_ENTRIES) {
-      const oldest = translationCache.keys().next().value;
-      if (oldest) translationCache.delete(oldest);
-    }
+    rememberTranslation(key, result);
     return result;
   } catch {
     return text;
