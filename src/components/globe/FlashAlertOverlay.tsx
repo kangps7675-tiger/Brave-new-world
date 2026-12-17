@@ -293,7 +293,9 @@ export function BreakingFlashBanner({
   const reasonLine = [reason, alert.source].filter(Boolean).join(" · ");
   /** 매크로 배너 한 줄 — 임박(D-0·D-1)인지, 연결된 시장의 급변인지 */
   const macroLine = macro
-    ? macro.trigger === "imminent"
+    ? macro.trigger === "result"
+      ? [macro.result?.detail, macro.result?.source].filter(Boolean).join(" · ")
+      : macro.trigger === "imminent"
       ? en
         ? `D-${macro.row.event.daysUntil} · official calendar`
         : `D-${macro.row.event.daysUntil} · 공식 일정`

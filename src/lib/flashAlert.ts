@@ -172,9 +172,19 @@ export type FlashAlert = {
  * `row`는 배너를 눌렀을 때 여는 양피지 리포트의 자료 한 벌 그대로다.
  */
 export type FlashMacroBanner = {
-  /** imminent = D-0·D-1 임박, spike = 연결된 매크로 시장 급변 */
-  trigger: "imminent" | "spike";
+  /** imminent = D-0·D-1 임박, spike = 연결된 매크로 시장 급변, result = 발표된 실제 결과 */
+  trigger: "imminent" | "spike" | "result";
   row: MacroCountdownRow;
+  /** result일 때만 — 배너 둘째 줄과 출처. 공식 원문에서 읽은 값 그대로다 */
+  result?: FlashMacroResult | null;
+};
+
+export type FlashMacroResult = {
+  /** 둘째 줄 — 직전 값·표결·계산 방식 */
+  detail: string;
+  /** 출처 이름 */
+  source: string;
+  sourceUrl: string | null;
 };
 
 /**
@@ -254,6 +264,17 @@ function normalizeMarket(market: FlashMarketMove | null | undefined): FlashMarke
 function normalizeMacro(macro: FlashMacroBanner | null | undefined): FlashMacroBanner | null {
   if (!macro) return null;
   if (!macro.row?.event?.id) return null;
+  if (macro.trigger === "result") {
+    const detail = macro.result?.detail?.trim();
+    const source = macro.result?.source?.trim();
+    // 결과 배너는 값과 출처가 둘 다 있어야 선다 — 숫자만 있고 출처가 없는 배너는 만들지 않는다
+    if (!detail || !source) return null;
+    return {
+      trigger: "result",
+      row: macro.row,
+      result: { detail, source, sourceUrl: macro.result?.sourceUrl?.trim() || null },
+    };
+  }
   if (macro.trigger !== "imminent" && macro.trigger !== "spike") return null;
   return macro;
 }
