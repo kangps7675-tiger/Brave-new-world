@@ -46,7 +46,8 @@ describe("전 세계 야경 레이어 목록", () => {
       const last = spec.stops[spec.stops.length - 1];
       expect(last).toEqual([expect.any(Number), 0]);
       expect(last[0]).toBeLessThanOrEqual(12);
-      // 바탕지도 큰 길 선이 이미 켜져 있는 줌에서 꺼지기 시작한다
+      // 지구 전체용 히트맵은 줌 4.5부터 아래 점·면·선에 넘기며 일찍 꺼진다. 나머지는 바탕지도 큰 길 선이 켜진 뒤에 꺼진다
+      if (spec.kind === "heatmap") continue;
       const firstDrop = spec.stops.find((st, i) => i > 0 && st[1] < spec.stops[i - 1][1])!;
       expect(firstDrop[0]).toBeGreaterThan(majorStart);
     }
@@ -86,11 +87,17 @@ describe("전 세계 야경 레이어 목록", () => {
 
   it("불투명도 속성 이름은 레이어 종류에 맞는다", () => {
     const byKind = Object.fromEntries(NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => [s.kind, nightLightsOpacityProp(s)]));
-    expect(byKind).toEqual({ circle: "circle-opacity", fill: "fill-opacity", line: "line-opacity" });
+    expect(byKind).toEqual({
+      heatmap: "heatmap-opacity",
+      circle: "circle-opacity",
+      fill: "fill-opacity",
+      line: "line-opacity",
+    });
   });
 
   it("약한 기기는 도시 점·도시 면적·큰 고속도로만 올리고 작은 도로 파일은 받지 않는다", () => {
     expect(nightLightsGlobalSpecsFor(true).map((s) => s.id)).toEqual([
+      "night-places-heat",
       "night-places-halo",
       "night-places-core",
       "night-urban-fill",
@@ -98,6 +105,26 @@ describe("전 세계 야경 레이어 목록", () => {
     ]);
     expect(nightLightsSourceKeysFor(true).sort()).toEqual(["places", "roads", "urban"]);
     expect(nightLightsSourceKeysFor(false).sort()).toEqual(["places", "roads", "roadsMinor", "urban"]);
+  });
+
+  it("지구 전체 줌에서는 히트맵이 주인공이고 점·면·선은 아직 꺼져 있다", () => {
+    const at = (id: string, z: number) => {
+      const st = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!.stops;
+      if (z <= st[0][0]) return st[0][1];
+      for (let i = 1; i < st.length; i += 1) {
+        if (z <= st[i][0]) return st[i - 1][1] + ((st[i][1] - st[i - 1][1]) * (z - st[i - 1][0])) / (st[i][0] - st[i - 1][0]);
+      }
+      return st[st.length - 1][1];
+    };
+    for (const z of [0, 1, 2, 3]) {
+      expect(at("night-places-heat", z)).toBe(1);
+      for (const id of ["night-places-halo", "night-places-core", "night-urban-halo", "night-urban-fill", "night-roads-major"]) {
+        expect(at(id, z), `${id} 줌 ${z}`).toBeLessThanOrEqual(0.01);
+      }
+    }
+    // 히트맵이 꺼지는 줌(7)에는 점이 이미 다 켜져 있다
+    expect(at("night-places-halo", 7)).toBe(1);
+    expect(at("night-places-heat", 7)).toBe(0);
   });
 
   it("위성 야경 타일 주소는 코드에 남아 있지 않다", () => {
