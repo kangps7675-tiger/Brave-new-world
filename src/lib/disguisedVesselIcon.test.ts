@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DISGUISED_HALO_FILL,
   DISGUISED_HULL_FILL,
   DISGUISED_HULL_PATH,
   DISGUISED_ICON_SIZE,
@@ -17,9 +16,8 @@ describe("disguisedVesselIconSvg", () => {
     expect(svg).toMatch(new RegExp(`fill="${DISGUISED_HULL_FILL}"[^>]*stroke="${DISGUISED_WARNING_STROKE}"`));
   });
 
-  it("헐 뒤에 붉은 경고 후광이 깔린다", () => {
-    const svg = disguisedVesselIconSvg();
-    expect(svg).toContain(`fill="${DISGUISED_HALO_FILL}" fill-opacity="0.3"`);
+  it("후광 원은 없다 — 지도를 기울이면 타원으로 찌그러지기 때문", () => {
+    expect(disguisedVesselIconSvg()).not.toContain("<circle cx=\"16\" cy=\"16\"");
   });
 
   it("헐 안에 흰 느낌표(막대 + 점)가 있다", () => {
