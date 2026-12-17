@@ -7,7 +7,7 @@
  * 그대로, 줌 6에서 0. 경계선은 면이 빠진 뒤에도 남아 어디가 어느 편인지 읽히게 하되
  * 알파는 낮춘다.
  *
- * 지구본에서 면은 진영이 한눈에 읽히게 칠하되(2026-12-17에 0.09에서 0.26으로 올림) 지형이
+ * 지구본에서 면은 진영이 한눈에 읽히게 칠하되(2026-12-17에 0.09에서 0.26으로, 같은 날 어두운 바탕에서 흐려 보여 0.45로 올림) 지형이
  * 비치도록 상한을 둔다. 피처의 fillOpacity가 옛 값(0.14~0.38)을 들고 있어도
  * BLOC_FILL_MAX_OPACITY에서 막는다.
  *
@@ -17,7 +17,7 @@ export const BLOC_FILL_FADE_START_ZOOM = 4;
 export const BLOC_FILL_FADE_END_ZOOM = 6;
 
 /** 글로벌 뷰에서 진영 면이 낼 수 있는 최대 알파 — 진영이 한눈에 읽히되 지형이 비치는 정도 */
-export const BLOC_FILL_MAX_OPACITY = 0.26;
+export const BLOC_FILL_MAX_OPACITY = 0.45;
 
 /** 면이 빠진 뒤 경계선이 남기는 알파 — 축 위성국·허브, 동맹, 지경학이 모두 같다 */
 export const BLOC_OUTLINE_ZOOMED_OPACITY = 0.18;

@@ -50,19 +50,19 @@ function evalAtZoom(expr: unknown, zoom: number, props: Record<string, unknown> 
 }
 
 describe("blocFillOpacity — 국가 면은 줌 6에서 사라진다", () => {
-  it("줌 4에서는 피처의 fillOpacity를 쓰되 상한 0.26에서 막는다", () => {
+  it("줌 4에서는 피처의 fillOpacity를 쓰되 상한 0.45에서 막는다", () => {
     expect(evalAtZoom(blocFillOpacity(0.07), BLOC_FILL_FADE_START_ZOOM)).toBeCloseTo(0.07, 5);
     expect(evalAtZoom(blocFillOpacity(0.07), 3)).toBeCloseTo(0.07, 5);
-    expect(BLOC_FILL_MAX_OPACITY).toBeLessThanOrEqual(0.26);
-    expect(evalAtZoom(blocFillOpacity(0.28), 4)).toBeCloseTo(BLOC_FILL_MAX_OPACITY, 5);
+    expect(BLOC_FILL_MAX_OPACITY).toBeLessThanOrEqual(0.45);
+    expect(evalAtZoom(blocFillOpacity(0.5), 4)).toBeCloseTo(BLOC_FILL_MAX_OPACITY, 5);
   });
 
   it("피처가 옛 굵은 fillOpacity를 들고 있으면 상한에서 막는다", () => {
-    expect(evalAtZoom(blocFillOpacity(0.07), 4, { fillOpacity: 0.4 })).toBeCloseTo(
+    expect(evalAtZoom(blocFillOpacity(0.07), 4, { fillOpacity: 0.6 })).toBeCloseTo(
       BLOC_FILL_MAX_OPACITY,
       5,
     );
-    expect(evalAtZoom(blocFillOpacity(0.07), 4, { fillOpacity: 0.38 })).toBeCloseTo(
+    expect(evalAtZoom(blocFillOpacity(0.07), 4, { fillOpacity: 0.5 })).toBeCloseTo(
       BLOC_FILL_MAX_OPACITY,
       5,
     );
@@ -80,7 +80,7 @@ describe("blocFillOpacity — 국가 면은 줌 6에서 사라진다", () => {
     for (const fallback of [0.06, 0.07, 0.08]) {
       const atFour = Number(evalAtZoom(blocFillOpacity(fallback), 4));
       expect(atFour).toBeGreaterThanOrEqual(0.06);
-      expect(atFour).toBeLessThanOrEqual(0.26);
+      expect(atFour).toBeLessThanOrEqual(0.45);
       expect(evalAtZoom(blocFillOpacity(fallback), 6)).toBe(0);
     }
   });
