@@ -168,6 +168,7 @@ import {
   applyBasemapPlaceLabelScale,
   applyBasemapSatelliteImagery,
   applyBasemapSky,
+  skyForSun,
   applyBasemapSpaceBackground,
   applyBasemapTerrain,
   AWS_TERRARIUM_ATTRIBUTION,
@@ -273,6 +274,18 @@ function sunAzimuthForMap(map: BasemapMapLike): number | undefined {
   }
 }
 
+/** 지도 중심에서 본 지금 태양 고도의 sin. 중심을 읽지 못하면 undefined(기본 대기를 쓴다) */
+function sunSinForMap(map: BasemapMapLike): number | undefined {
+  try {
+    const center = map.getCenter?.();
+    if (!center) return undefined;
+    if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return undefined;
+    return solarSinElevation(center.lat, center.lng, subsolarPoint(Date.now()));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * 대기·바다·지형 음영 — 스타일 로드·모드 전환·컨텍스트 복구마다 한 번에 다시 씌운다.
  * v6에는 setFog가 없으므로 setSky를 먼저 시도하고, 없는 빌드에서만 fog로 폴백한다.
@@ -283,7 +296,7 @@ function applyBasemapAtmosphere(
   mode: BasemapMode,
   ultraLite = false,
 ): void {
-  if (!applyBasemapSky(map, mode)) applyBasemapFog(map, mode);
+  if (!applyBasemapSky(map, mode, sunSinForMap(map))) applyBasemapFog(map, mode);
   applyBasemapSpaceBackground(map, mode);
   applyBasemapOceanColors(map, mode);
   applyBasemapHillshade(map, mode, {
@@ -2350,6 +2363,32 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const id = window.setInterval(apply, 10 * 60 * 1000);
     return () => {
       map.off("idle", apply);
+      map.off("moveend", apply);
+      window.clearInterval(id);
+    };
+  }, [mapLoaded, mapStyleUrl, basemapMode]);
+
+  /**
+   * 대기 후광은 지도 중심에 드는 해를 따른다(`skyForSun`). 지도를 멈췄을 때(moveend)와 5분마다만
+   * 다시 맞추고, 색이 눈에 띄게 달라졌을 때만 setSky를 부른다(드래그 중에는 손대지 않는다).
+   */
+  useEffect(() => {
+    if (!mapLoaded || basemapMode === "terrain") return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const m = map as unknown as BasemapMapLike;
+    let lastKey = "";
+    const apply = () => {
+      const sin = sunSinForMap(m);
+      if (sin == null) return;
+      const key = JSON.stringify(skyForSun(basemapModeRef.current, sin));
+      if (key === lastKey) return;
+      if (applyBasemapSky(m, basemapModeRef.current, sin)) lastKey = key;
+    };
+    apply();
+    map.on("moveend", apply);
+    const id = window.setInterval(apply, 5 * 60 * 1000);
+    return () => {
       map.off("moveend", apply);
       window.clearInterval(id);
     };

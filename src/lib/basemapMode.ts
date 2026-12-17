@@ -16,6 +16,7 @@
  *   → 전부 intel (다크 벡터 워룸). 지형(terrain)은 수동 토글만.
  */
 
+import { nightShadeWeight } from "@/lib/solarTerminator";
 
 export type BasemapMode = "intel" | "terrain";
 
@@ -379,11 +380,79 @@ export function skyForBasemapMode(mode: BasemapMode): BasemapSkySpec {
   };
 }
 
-/** setSky 적용. v5 이전 빌드(setSky 없음)면 false — 호출부가 fog로 폴백한다. */
-export function applyBasemapSky(map: BasemapMapLike, mode: BasemapMode): boolean {
+type Rgb = readonly [number, number, number];
+
+/** 낮 쪽을 볼 때 테두리 후광 — 엷은 하늘색. sky-color는 우주색이라 그대로 둔다 */
+const SKY_DAY_HORIZON_RGB: Rgb = [96, 168, 238];
+const SKY_DAY_FOG_RGB: Rgb = [26, 54, 94];
+/** 낮밤 경계를 볼 때 후광에 섞이는 노을색 */
+const SKY_TWILIGHT_RGB: Rgb = [238, 126, 70];
+/** 노을이 가장 진한 태양 고도(sin, 약 −1.7°)와 한쪽 폭. 고도 +3.4° 위와 −6.9° 아래에서는 0 */
+const SKY_TWILIGHT_CENTER_SIN = -0.03;
+const SKY_TWILIGHT_WIDTH_SIN = 0.09;
+/** 노을이 후광 색을 덮는 최대 비율 */
+const SKY_TWILIGHT_MAX_MIX = 0.6;
+/** 낮 쪽 후광의 세기(atmosphere-blend) */
+const SKY_DAY_ATMOSPHERE_BLEND = 1;
+
+function parseRgb(css: string | undefined, fallback: Rgb): Rgb {
+  const m = css?.match(/(\d+)\D+(\d+)\D+(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : fallback;
+}
+
+function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  const k = Math.min(1, Math.max(0, t));
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * k),
+    Math.round(a[1] + (b[1] - a[1]) * k),
+    Math.round(a[2] + (b[2] - a[2]) * k),
+  ];
+}
+
+const rgbCss = (c: Rgb) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+
+/**
+ * 해를 따르는 대기. 지도 중심에서 본 태양 고도(sin)로 인텔의 후광 색과 세기를 돌린다.
+ * 낮 쪽을 보면 테두리가 엷은 하늘색으로 밝아지고, 밤 쪽을 보면 예전 어두운 후광이며,
+ * 낮밤 경계 가까이에서는 노을색이 섞인다. 지형 모드와 sin이 잘못 들어온 경우는 그대로다.
+ *
+ * MapLibre의 후광은 테두리 전체가 한 색이다. 그래서 중심 한 점의 태양 고도로 근사한 것이고,
+ * 한쪽만 밝고 한쪽만 노을인 테두리는 그리지 못한다.
+ * sky-color(우주색)는 건드리지 않는다. 밝히면 구 바깥까지 회색으로 떠서 입체감이 죽는다.
+ */
+export function skyForSun(mode: BasemapMode, sinElevation: number): BasemapSkySpec {
+  const night = skyForBasemapMode(mode);
+  if (mode === "terrain" || !Number.isFinite(sinElevation)) return night;
+
+  const weight = nightShadeWeight(sinElevation); // 0 = 낮, 1 = 밤
+  const day = 1 - weight;
+  const twilight =
+    Math.max(0, 1 - Math.abs(sinElevation - SKY_TWILIGHT_CENTER_SIN) / SKY_TWILIGHT_WIDTH_SIN) *
+    SKY_TWILIGHT_MAX_MIX;
+
+  const nightHorizon = parseRgb(night["horizon-color"], [26, 62, 96]);
+  const nightFog = parseRgb(night["fog-color"], [9, 20, 38]);
+  const horizon = mixRgb(mixRgb(nightHorizon, SKY_DAY_HORIZON_RGB, day), SKY_TWILIGHT_RGB, twilight);
+  const fog = mixRgb(mixRgb(nightFog, SKY_DAY_FOG_RGB, day), SKY_TWILIGHT_RGB, twilight * 0.4);
+  const nightBlend = night["atmosphere-blend"] ?? 0.9;
+
+  return {
+    ...night,
+    "horizon-color": rgbCss(horizon),
+    "fog-color": rgbCss(fog),
+    "atmosphere-blend": Math.round((nightBlend + (SKY_DAY_ATMOSPHERE_BLEND - nightBlend) * day) * 100) / 100,
+  };
+}
+
+/**
+ * setSky 적용. v5 이전 빌드(setSky 없음)면 false — 호출부가 fog로 폴백한다.
+ * `sinElevation`을 주면 지도 중심의 태양 고도에 맞춘 후광(`skyForSun`)을 쓴다.
+ */
+export function applyBasemapSky(map: BasemapMapLike, mode: BasemapMode, sinElevation?: number): boolean {
   if (typeof map.setSky !== "function") return false;
   try {
-    return map.setSky(skyForBasemapMode(mode)) !== false;
+    const sky = typeof sinElevation === "number" ? skyForSun(mode, sinElevation) : skyForBasemapMode(mode);
+    return map.setSky(sky) !== false;
   } catch {
     return false;
   }
