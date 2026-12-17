@@ -24,11 +24,6 @@ export type KeyboardGuideRow = {
 export const KEYBOARD_GUIDE_ROWS: KeyboardGuideRow[] = [
   { keys: ["Ctrl / ⌘", "K"], ko: "검색창으로 이동", en: "Jump to search" },
   { keys: ["/"], ko: "검색창으로 이동 (입력 중이 아닐 때)", en: "Jump to search (when not typing)" },
-  {
-    keys: ["case_…"],
-    ko: "검색창에 사건 번호를 치면 그 사건 파일 열기. 페이지 이름도 같은 칸에서 찾는다",
-    en: "Type a case number in search to open that case file. Page names work there too",
-  },
   { keys: ["Esc"], ko: "열린 창과 패널 닫기", en: "Close the open window or panel" },
   { keys: ["?"], ko: "이 안내 다시 보기", en: "Show this guide again" },
 ];
