@@ -38,6 +38,9 @@ export function useUltraLiteAutoOffer(
   const [visible, setVisible] = useState(false);
   const startedRef = useRef(false);
   const appliedRef = useRef(false);
+  /** 콜백 참조가 바뀔 때마다 FPS 측정이 중단·재시작되지 않게 최신 함수만 ref로 읽는다 */
+  const onApplyRef = useRef(onApply);
+  onApplyRef.current = onApply;
 
   useEffect(() => {
     if (!enabled || startedRef.current) return;
@@ -56,7 +59,7 @@ export function useUltraLiteAutoOffer(
       if (!canShowNudge("ultraLiteOffer")) return;
       markNudgeShown("ultraLiteOffer");
       savePerfPrefs({ ultraLite: true });
-      onApply(true);
+      onApplyRef.current(true);
       appliedRef.current = true;
       setVisible(true);
     });
@@ -65,7 +68,7 @@ export function useUltraLiteAutoOffer(
       controller.abort();
       if (!settled) startedRef.current = false;
     };
-  }, [enabled, onApply]);
+  }, [enabled]);
 
   const accept = useCallback(() => {
     setVisible(false);
@@ -74,11 +77,11 @@ export function useUltraLiteAutoOffer(
   const dismiss = useCallback(() => {
     if (appliedRef.current) {
       savePerfPrefs({ ultraLite: false });
-      onApply(false);
+      onApplyRef.current(false);
       appliedRef.current = false;
     }
     setVisible(false);
-  }, [onApply]);
+  }, []);
 
   return { visible, probe, accept, dismiss };
 }

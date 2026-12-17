@@ -320,6 +320,33 @@ describe("저줌 바탕 — NASA Blue Marble", () => {
   });
 });
 
+describe("applyBasemapSatelliteImagery 다시 부르기", () => {
+  it("같은 모드·같은 Ultra-Lite 값이면 레이어 paint를 두 번 칠하지 않는다", () => {
+    const layers: LayerDef[] = [...DARK_LAYERS];
+    const { map } = makeMap(layers);
+    const originalAddLayer = map.addLayer!;
+    map.addLayer = (layer, beforeId) => {
+      originalAddLayer(layer, beforeId);
+      layers.push({ id: String(layer.id), type: layer.type as string });
+    };
+    let paintCalls = 0;
+    const originalSetPaint = map.setPaintProperty!;
+    map.setPaintProperty = (id, name, value) => {
+      paintCalls += 1;
+      originalSetPaint(id, name, value);
+    };
+
+    applyBasemapSatelliteImagery(map, "intel", { ultraLite: true });
+    const afterFirst = paintCalls;
+    applyBasemapSatelliteImagery(map, "intel", { ultraLite: true });
+    expect(paintCalls).toBe(afterFirst);
+
+    // Ultra-Lite를 끄면 레이어가 달라지므로 다시 맞춘다
+    applyBasemapSatelliteImagery(map, "intel", { ultraLite: false });
+    expect(paintCalls).toBeGreaterThan(afterFirst);
+  });
+});
+
 describe("applyBasemapHillshade — 산맥 윤곽 강화", () => {
   it("저줌 2~5에도 산맥 요철이 살짝 읽히게 과장하고 줌 10에서 0.85로 세운다", () => {
     const { map, added } = makeMap(DARK_LAYERS);
@@ -386,20 +413,11 @@ describe("applyBasemapHillshade — 산맥 윤곽 강화", () => {
     expect(paints.get(BASEMAP_HILLSHADE_LAYER_ID)?.["hillshade-illumination-direction"]).toBe(200);
     expect(paints.get(BASEMAP_HILLSHADE_LAYER_ID)?.["hillshade-illumination-anchor"]).toBe("map");
 
-    // 같은 방향을 다시 줘도 setPaint를 반복하지 않는다
+    // 같은 방향·과장을 다시 줘도 setPaint를 반복하지 않는다
     const setPaint = vi.fn(map.setPaintProperty);
     map.setPaintProperty = setPaint;
     applyBasemapHillshade(map, "intel", { sunAzimuthDeg: 200.2 });
-    expect(setPaint).toHaveBeenCalledWith(
-      BASEMAP_HILLSHADE_LAYER_ID,
-      "hillshade-exaggeration",
-      expect.anything(),
-    );
-    expect(setPaint).not.toHaveBeenCalledWith(
-      BASEMAP_HILLSHADE_LAYER_ID,
-      "hillshade-illumination-direction",
-      expect.anything(),
-    );
+    expect(setPaint).not.toHaveBeenCalled();
 
     // 방향이 바뀌면 다시 돌린다 (360도 감김 포함: -10 → 350)
     applyBasemapHillshade(map, "intel", { sunAzimuthDeg: 350 });

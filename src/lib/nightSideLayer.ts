@@ -403,6 +403,19 @@ export function nightAnchorId(map: NightLayerMap): string | undefined {
   }
 }
 
+/** layerId 바로 다음 자리에 beforeId가 있는지 — 이미 있으면 moveLayer를 부를 이유가 없다 */
+function layerAlreadyBefore(map: NightLayerMap, layerId: string, beforeId: string): boolean {
+  try {
+    const layers = map.getStyle()?.layers ?? [];
+    const layerIndex = layers.findIndex((layer) => layer.id === layerId);
+    if (layerIndex < 0) return false;
+    const beforeIndex = layers.findIndex((layer) => layer.id === beforeId);
+    return beforeIndex >= 0 && layerIndex + 1 === beforeIndex;
+  } catch {
+    return false;
+  }
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -698,7 +711,8 @@ export function applyNightSide(map: NightLayerMap, options: { on: boolean; sun: 
         },
         anchor,
       );
-    } else if (anchor) {
+    } else if (anchor && !layerAlreadyBefore(map, NIGHT_SHADE_LAYER_ID, anchor)) {
+      // moveLayer는 매번 스타일 변경과 전체 다시 그리기를 부른다 — 이미 자리에 있으면 건드리지 않는다
       map.moveLayer?.(NIGHT_SHADE_LAYER_ID, anchor);
     }
 

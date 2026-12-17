@@ -156,6 +156,22 @@ describe("applyBasemapHillshade", () => {
     applyBasemapHillshade(map, "intel");
     expect(added).toHaveLength(0);
   });
+
+  it("같은 과장·빛 방향이면 다시 칠하지 않고 Ultra-Lite가 바뀔 때만 과장을 바꾼다", () => {
+    const withLayer = [...layers, { id: BASEMAP_HILLSHADE_LAYER_ID, type: "hillshade" }];
+    const { map } = makeMap(withLayer);
+    map.getSource = () => ({});
+    const paintCalls: { id: string; name: string }[] = [];
+    map.setPaintProperty = (id, name) => {
+      paintCalls.push({ id, name });
+    };
+    applyBasemapHillshade(map, "intel", { ultraLite: true });
+    applyBasemapHillshade(map, "intel", { ultraLite: true });
+    expect(paintCalls.filter((c) => c.name === "hillshade-exaggeration")).toHaveLength(1);
+
+    applyBasemapHillshade(map, "intel", { ultraLite: false });
+    expect(paintCalls.filter((c) => c.name === "hillshade-exaggeration")).toHaveLength(2);
+  });
 });
 
 describe("shouldEnableBasemapTerrain", () => {
@@ -212,6 +228,32 @@ describe("applyBasemapTerrain", () => {
     const { map } = makeMap([]);
     map.getSource = () => ({});
     applyBasemapTerrain(map, "intel", { zoom: 5.4, ultraLite: true });
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
+  });
+
+  it("같은 지형 설정을 다시 적용하면 setTerrain을 또 부르지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).toHaveBeenCalledTimes(1);
+  });
+
+  it("이미 꺼져 있으면 끄기를 다시 부르지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 3.2 });
+    applyBasemapTerrain(map, "intel", { zoom: 3.2 });
+    expect(map.setTerrain).toHaveBeenCalledTimes(1);
+  });
+
+  it("getTerrain이 현재 설정을 알려주면 같은 값은 건너뛰고 다른 값만 부른다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    map.getTerrain = () => ({ source: "terrain-dem", exaggeration: 1.35 });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).not.toHaveBeenCalled();
+    applyBasemapTerrain(map, "intel", { zoom: 7.2, ultraLite: true });
     expect(map.setTerrain).toHaveBeenCalledWith(null);
   });
 });
