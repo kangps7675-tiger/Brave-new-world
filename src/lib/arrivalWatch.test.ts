@@ -437,6 +437,12 @@ describe("위쪽 가운데 경보는 큰 것만, 큰 것부터", () => {
     expect(picked?.item.id).toBe("b");
   });
 
+  it("거시경제 큰 속보는 시황 필터에 걸리지 않고 경보 후보가 된다", () => {
+    const picked = pickBannerArrival([item("a", "Fed cuts interest rates by 25 basis points")]);
+    expect(picked?.item.id).toBe("a");
+    expect(pickBannerArrival([item("b", "Dow Jones falls 320 points as Treasury yields climb")])).toBeNull();
+  });
+
   it("경보 후보가 하나도 없으면 null", () => {
     expect(pickBannerArrival([item("a", "한미 연합 훈련 시작"), item("b", "G20 정상회의 개막")])).toBeNull();
   });

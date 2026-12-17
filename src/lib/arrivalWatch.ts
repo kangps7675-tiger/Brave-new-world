@@ -18,7 +18,7 @@ import { playArrivalBreaking, playArrivalTick } from "@/lib/arrivalSound";
 import { pushFlashAlert, type FlashMarketMove, type FlashNewsCategory } from "@/lib/flashAlert";
 import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
 import { isFinanceOnlyBannerItem } from "@/lib/news/financeOnlyNoise";
-import { BANNER_ALERT_MIN_SEVERITY, bannerSeverity } from "@/lib/bannerSeverity";
+import { BANNER_ALERT_MIN_SEVERITY, bannerSeverity, isMajorMacroTitle } from "@/lib/bannerSeverity";
 
 export type ArrivalItem = {
   id: string;
@@ -80,6 +80,7 @@ export const NEWS_TITLE_MAX = 34;
  *
  * 규칙은 네 줄이다.
  *  1. 시황 기사(지수·실적·경기지표만 말하는 글)는 후보에서 뺀다(`lib/news/financeOnlyNoise`).
+ *     금리 결정·디폴트·증시 거래 정지처럼 사건이 제목에 있는 거시 속보는 시황이 아니라서 남긴다.
  *  2. 심각도(`lib/bannerSeverity`)가 3 미만이면 후보에서 뺀다. 외교·훈련·선거·사이버 같은 소식은
  *     아래 한 줄 알림에만 남는다.
  *  3. 남은 것 중 심각도가 가장 큰 것이 먼저다. 같은 심각도면 예측 마켓과 걸린 글이 먼저다.
@@ -93,7 +94,8 @@ export function pickBannerArrival(
 ): { item: ArrivalItem; market: FlashMarketMove | null } | null {
   let best: { item: ArrivalItem; market: FlashMarketMove | null; severity: number } | null = null;
   for (const item of arrivals) {
-    if (isFinanceOnlyBannerItem(item)) continue;
+    // 시황 기사는 뺀다. 금리 결정·디폴트·증시 거래 정지처럼 사건 이름이 제목에 있는 거시 속보는 시황이 아니다.
+    if (isFinanceOnlyBannerItem(item) && !isMajorMacroTitle(item.title)) continue;
     const severity = bannerSeverity(item);
     if (severity < BANNER_ALERT_MIN_SEVERITY) continue;
     const market = marketFor ? marketFor(item) : null;

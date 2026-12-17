@@ -26,6 +26,34 @@ describe("bannerSeverity — 요란하게 띄울 것", () => {
     expect(loud("북한, 동해로 탄도미사일 발사")).toBe(true);
   });
 
+  it("신무기 시험·실전배치·전장 첫 사용·개발 발표", () => {
+    expect(loud("Russia test-fires new hypersonic missile from Kapustin Yar")).toBe(true);
+    expect(loud("Navy commissions first Block V destroyer, enters service")).toBe(true);
+    expect(loud("Ukraine's new long-range drone used in combat for the first time")).toBe(true);
+    expect(loud("한국, 신형 전투기 실전 배치")).toBe(true);
+    expect(loud("Army unveils new loitering munition prototype")).toBe(true);
+  });
+
+  it("군사교리·핵 사용 원칙 변경", () => {
+    expect(loud("Russia revises nuclear doctrine, lowers threshold for use")).toBe(true);
+    expect(loud("Japan unveils new national security strategy")).toBe(true);
+    expect(loud("북한, 핵 사용 원칙 법령 개정")).toBe(true);
+    expect(loud("중국, 국방 전략 백서 새로 공개")).toBe(true);
+  });
+
+  it("거시경제 큰 속보: 금리 결정·긴급 조치·디폴트·뱅크런·거래 정지", () => {
+    expect(loud("Fed cuts interest rates by 25 basis points")).toBe(true);
+    expect(loud("ECB holds rates steady, warns on inflation")).toBe(true);
+    expect(loud("연준, 기준금리 0.25%p 인하")).toBe(true);
+    expect(loud("한국은행 기준금리 동결")).toBe(true);
+    expect(loud("Fed announces emergency rate cut")).toBe(true);
+    expect(loud("Sovereign default declared as bond payment missed")).toBe(true);
+    expect(loud("Regional bank run spreads, trading halted in shares")).toBe(true);
+    expect(loud("코스피 서킷브레이커 발동")).toBe(true);
+    expect(loud("Oil surges 9% to record as supply cut announced")).toBe(true);
+    expect(loud("BOJ leaves rates unchanged as expected")).toBe(true);
+  });
+
   it("확인된 큰 타격 분류는 그대로 요란하다", () => {
     expect(loud("Update from the front", undefined, "strike")).toBe(true);
   });
@@ -37,6 +65,23 @@ describe("bannerSeverity — 띄우지 않을 것", () => {
     expect(loud("한미 연합 훈련 시작")).toBe(false);
     expect(loud("Opposition candidate announces presidential bid")).toBe(false);
     expect(loud("Iran nuclear talks resume in Vienna")).toBe(false);
+  });
+
+  it("거시경제라도 시황·전망·예고 기사는 경보가 아니다", () => {
+    expect(loud("Dow Jones falls 320 points as Treasury yields climb")).toBe(false);
+    expect(loud("Nvidia earnings beat estimates as data center revenue jumps")).toBe(false);
+    expect(loud("Fed expected to cut rates next week, markets bet")).toBe(false);
+    expect(loud("연준 금리 결정 앞두고 증시 관망")).toBe(false);
+    expect(loud("Fed to cut rates in March, economists say")).toBe(false);
+    expect(loud("Oil rises 1.2% on supply worries")).toBe(false);
+  });
+
+  it("교리 낱말만 있고 바뀐 일이 없으면 경보가 아니다", () => {
+    expect(loud("Think tank debates military doctrine at conference")).toBe(false);
+  });
+
+  it("신무기라도 계획·전망 제목이면 경보가 아니다", () => {
+    expect(loud("Navy plans to commission new destroyer next year")).toBe(false);
   });
 
   it("경고·위협·가능성처럼 아직 안 벌어진 이야기는 경보가 아니다", () => {
@@ -56,7 +101,7 @@ describe("bannerSeverity — 띄우지 않을 것", () => {
     expect(loud("Trade talks continue", "Last year an airstrike killed ten, officials recalled")).toBe(false);
   });
 
-  it("사이버·소요·신무기는 눈에 띄지만 경보까지는 아니다", () => {
+  it("사이버·소요는 눈에 띄지만 경보까지는 아니다", () => {
     expect(sev("Cyber attack hits ministry networks")).toBe(2);
     expect(sev("Mass protests spread across the capital")).toBe(2);
   });
