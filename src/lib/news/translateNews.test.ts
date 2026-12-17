@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 const translateState = vi.hoisted(() => ({ fail: false }));
 
 vi.mock("@/lib/translateProviders", () => ({
+  // translateGuard가 요금 대상인지 가릴 때 읽는다. 시험에서는 공식 키가 없는 쪽으로 둔다.
+  configuredProviders: () => ["gtx"],
   translateWithProviders: async (text: string) =>
     translateState.fail ? null : { text: `English rendering of ${text.length} chars`, provider: "mock" },
 }));

@@ -22,7 +22,8 @@ export type LlmCacheKind =
   | "deep-report-brief"
   | "official-doc-brief"
   | "dossier-claims"
-  | "lamp-narrative";
+  | "lamp-narrative"
+  | "translation";
 
 export type LlmCacheEntry<T> = {
   value: T;
