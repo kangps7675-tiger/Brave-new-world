@@ -241,29 +241,26 @@ describe("밝기 보정 — 리얼리티즘", () => {
     }
   });
 
-  it("북한은 평양만 작은 도시 수준으로 밝고 나머지는 어둡게 구워졌다", () => {
-    const meta = readJson("meta.json");
-    expect(meta.lightAdjustments.countries.PRK).toBeLessThan(0.2);
-    const urban = readJson("urban.json").features as {
-      properties: { e?: number };
-      geometry: { coordinates: number[][][] | number[][][][] };
-    }[];
-    // 북한 영역(대략 상자)의 면적: 평양이 든 면적 하나만 0.45, 나머지는 0.1
-    const nk = urban.filter((f) => {
-      const ring = (f.geometry.coordinates as number[][][])[0] as unknown as number[][];
-      const pt = Array.isArray(ring[0][0]) ? (ring[0] as unknown as number[][])[0] : ring[0];
-      return pt[0] > 124.3 && pt[0] < 130.7 && pt[1] > 37.7 && pt[1] < 43 && f.properties.e !== undefined && f.properties.e <= 0.45;
-    });
-    expect(nk.filter((f) => f.properties.e === 0.45)).toHaveLength(1);
+  it("평양은 인구를 줄인 점이고 밝기는 위성 값에서 왔다", () => {
     const places = readJson("places.json").features as {
-      properties: { p: number };
+      properties: { p: number; e?: number };
       geometry: { coordinates: number[] };
     }[];
-    const pyongyang = places.find(
-      (f) => Math.abs(f.geometry.coordinates[0] - 125.75) < 0.1 && Math.abs(f.geometry.coordinates[1] - 39.02) < 0.1,
-    );
+    const near = (lng: number, lat: number) =>
+      places.find((f) => Math.abs(f.geometry.coordinates[0] - lng) < 0.1 && Math.abs(f.geometry.coordinates[1] - lat) < 0.1);
+    const pyongyang = near(125.75, 39.02);
     expect(pyongyang?.properties.p).toBe(300000);
     expect(pyongyang!.properties.p).toBeLessThan(3_300_000 / 5);
+    // 위성이 본 평양은 같은 규모의 보통 도시보다 어둡다(밝기 비율이 붙어 있다)
+    expect(pyongyang!.properties.e).toBeLessThan(1);
+    // 서울·뉴욕·카이로는 25nW 이상이라 e가 붙지 않는다
+    for (const [lng, lat] of [
+      [126.98, 37.57],
+      [-74.0, 40.7],
+      [31.2, 30.05],
+    ]) {
+      expect(near(lng, lat)?.properties.e, `${lng},${lat}`).toBeUndefined();
+    }
   });
 
   it("전력 접근률이 낮은 나라는 접근률로, 통계가 못 잡는 나라는 근거 있는 값으로 줄었다", () => {
@@ -288,22 +285,40 @@ describe("밝기 보정 — 리얼리티즘", () => {
     }
   });
 
-  it("하르툼은 인구 대비 불빛이 줄고 가자 지구는 구역 값으로 줄었다", () => {
+  it("밝기 비율 e는 NASA 값에서 와서 0.05~1이고, 밝은 곳은 싣지 않는다", () => {
+    const meta = readJson("meta.json");
+    expect(meta.nasaBrightness.source).toContain("NASA Black Marble");
+    expect(meta.nasaBrightness.min).toBe(0.05);
+    for (const name of ["places", "urban", "roads", "roads-minor"]) {
+      const feats = readJson(`${name}.json`).features as { properties: { e?: number } }[];
+      const withE = feats.filter((f) => f.properties.e !== undefined);
+      expect(withE.length, name).toBeGreaterThan(0);
+      expect(withE.length, name).toBeLessThan(feats.length);
+      for (const f of withE) {
+        expect(f.properties.e).toBeGreaterThanOrEqual(0.05);
+        expect(f.properties.e).toBeLessThan(1);
+      }
+      expect(meta.nasaBrightness.dimmed[name]).toBe(withE.length);
+    }
+  });
+
+  it("하르툼과 가자는 인구를 줄인 점이고 위성이 본 밝기도 보통 도시보다 어둡다", () => {
     const places = readJson("places.json").features as {
-      properties: { p: number };
+      properties: { p: number; e?: number };
       geometry: { coordinates: number[] };
     }[];
+    // 가장 가까운 점. 가자 둘레에는 점이 여럿이라 가까운 순으로 고른다
     const near = (lng: number, lat: number) =>
-      places.find((f) => Math.abs(f.geometry.coordinates[0] - lng) < 0.15 && Math.abs(f.geometry.coordinates[1] - lat) < 0.15);
+      places.reduce((best, f) => {
+        const d = (f.geometry.coordinates[0] - lng) ** 2 + (f.geometry.coordinates[1] - lat) ** 2;
+        return d < best.d ? { d, f } : best;
+      }, { d: Infinity, f: places[0] }).f;
     const khartoum = near(32.53, 15.59);
     expect(khartoum).toBeDefined();
     expect(khartoum!.properties.p).toBeLessThan(4_754_000 * 0.4);
+    expect(khartoum!.properties.e).toBeLessThan(1);
+    expect(near(34.47, 31.5)?.properties.e).toBeLessThan(0.6);
     expect(readJson("meta.json").lightAdjustments.regionOverrides[0].e).toBe(0.15);
-  });
-
-  it("보정이 없는 나라의 면적에는 e가 붙지 않는다", () => {
-    const urban = readJson("urban.json").features as { properties: { e?: number } }[];
-    expect(urban.filter((f) => f.properties.e === undefined).length).toBeGreaterThan(8000);
   });
 });
 
