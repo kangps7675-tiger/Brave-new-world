@@ -2030,6 +2030,55 @@ export const THEATER_RELEVANCE: Record<NewsTheater, RegExp> = {
 const NOISE =
   /world.?cup|\bfifa\b|\bioc\b|olympic|premier.?league|champions.?league|super.?bowl|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|grammy|oscar|\bemmy|box.?office|celebrity|eurovision|\bsport(?:s)?\b|football|soccer|basketball|baseball|tennis|cricket|\bgolf\b|formula\s?1|\bf1\b|스포츠|축구|야구|농구|올림픽|월드컵|연예/i;
 
+/**
+ * 국책·전략 인프라 대형 투자 전용 Google News RSS —
+ * AI/하이퍼스케일 데이터센터 착공, CHIPS Act/IRA 반도체·배터리 보조금,
+ * 국부펀드(PIF·ADIA·GIC·테마섹) 투자, 원전·SMR·전력망 계약 등
+ * `strategicInvestmentFlash`가 골드 Flash 배너로 띄울 1차 소식을 기본 인텔 피드에서도 수신한다.
+ */
+const STRATEGIC_CAPEX_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(
+      '("data center" OR "AI factory" OR "Stargate" OR "sovereign AI") (construction OR "breaks ground" OR billion OR gigawatt OR approved OR contract)',
+    ),
+    name: "Google News · Data Center & Sovereign AI Capex",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("CHIPS Act" OR "EU Chips" OR "Inflation Reduction Act" OR "Critical Raw Materials") (subsidy OR grant OR award OR billion OR approved OR funding)',
+    ),
+    name: "Google News · CHIPS & Industrial Subsidies",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(PIF OR ADIA OR Mubadala OR Temasek OR GIC OR "sovereign wealth") (invests OR billion OR infrastructure OR "data center" OR semiconductor OR energy)',
+    ),
+    name: "Google News · Sovereign Wealth & State Capex",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(SMR OR "small modular reactor" OR "nuclear plant" OR "power grid" OR "subsea cable" OR HVDC) (contract OR approved OR billion OR construction OR "data center")',
+    ),
+    name: "Google News · Nuclear SMR & Grid Contracts",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(데이터센터 OR 반도체 클러스터 OR 원전 수주 OR 전력망 OR 국책사업) (착공 OR 확정 OR 투자 OR 조원 OR 계약)',
+    ),
+    name: "Google News · 국책·데이터센터 투자",
+    theater: "korea",
+    unfiltered: true,
+  },
+];
+
 export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...MIDDLE_EAST,
   ...RUSSIA_UKRAINE,
@@ -2049,6 +2098,7 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...EXERCISES_GOOGLE,
   ...CENTRAL_ASIA_GOOGLE,
   ...DIPLOMACY_GOOGLE,
+  ...STRATEGIC_CAPEX_GOOGLE,
   ...SHARED_DEFENSE,
 ]);
 
