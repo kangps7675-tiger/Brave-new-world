@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
-import { OfficialAgencySeal } from "./OfficialAgencySeal";
 
 const INK = "#17140f";
 const BODY = "#2e2920";
@@ -13,6 +12,37 @@ const FAINT = "#6b6150";
 const RULE = "#b9ae99";
 const PAPER = "#f6f2e9";
 const STAMP_RED = "#8e2a20";
+
+type DirectAgencyKind = "dod" | "ofac" | "federal-register" | "generic";
+
+type DirectAgencySpec = {
+  /** 기관별 잉크색 — 국방부 네이비, OFAC 딥그린, 연방관보 버건디 */
+  ink: string;
+  ko: string;
+  en: string;
+};
+
+const DIRECT_AGENCY: Record<DirectAgencyKind, DirectAgencySpec> = {
+  dod: { ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
+  ofac: { ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
+  "federal-register": { ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
+  generic: { ink: "#2e2920", ko: "공식 원문 직통", en: "OFFICIAL PUBLIC RECORD" },
+};
+
+/**
+ * 발행 기관 문자열에서 직통 출처 배지 종류를 고른다.
+ * sourceId가 세 출처 중 하나면 그대로 쓰고, 없거나 낯선 값이면 출처·기관 이름을 읽어 고른다.
+ */
+export function resolveDirectAgencyKind({ sourceId, source, agency }: { sourceId?: string | null; source?: string | null; agency?: string | null }): DirectAgencyKind {
+  const id = (sourceId ?? "").trim().toLowerCase();
+  if (id === "dod" || id === "ofac" || id === "federal-register") return id;
+
+  const text = `${sourceId ?? ""} ${source ?? ""} ${agency ?? ""}`;
+  if (/\b(ofac|office of foreign assets control)\b/i.test(text) || /\btreasury\b/i.test(text)) return "ofac";
+  if (/\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i.test(text)) return "dod";
+  if (/\bfederal register\b/i.test(text)) return "federal-register";
+  return "generic";
+}
 
 export type OfficialRecordA4ModalProps = {
   en: boolean;
@@ -61,6 +91,9 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
   const record = records[safeIndex]!;
   const countries = record.countries.map((c) => countryDisplayName(c, en ? "en" : "ko")).filter(Boolean);
   const stampLabel = en ? "PRIMARY OFFICIAL RECORD // ORIGINAL" : "PRIMARY OFFICIAL RECORD // 1차 공식 원문";
+  const directKind = resolveDirectAgencyKind({ sourceId: record.sourceId, source: record.source, agency: record.agency });
+  const direct = DIRECT_AGENCY[directKind];
+  const directLabel = en ? direct.en : direct.ko;
   const classLabel = en ? "CLASS: TIER-1" : "CLASS: TIER-1 (1등급)";
   const divider = "……………………………………………………………………………………";
 
@@ -99,25 +132,24 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           style={{ borderColor: INK, borderStyle: "double", borderBottomWidth: 4 }}
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
-              <OfficialAgencySeal
-                sourceId={record.sourceId}
-                source={record.source}
-                agency={record.agency}
-                className="h-14 w-14 shrink-0 sm:h-[4.25rem] sm:w-[4.25rem]"
-              />
-              <div className="min-w-0">
-                <p
-                  className="font-mono text-micro font-bold uppercase leading-tight tracking-[0.16em] sm:text-caption"
-                  style={{ color: INK }}
-                  data-a4-dispatch-head
-                >
-                  OFFICIAL DISPATCH // PRIMARY RECORD
-                </p>
-                <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
-                  {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
-                </p>
-              </div>
+            <div className="min-w-0">
+              <p
+                className="font-mono text-micro font-bold uppercase leading-tight tracking-[0.16em] sm:text-caption"
+                style={{ color: INK }}
+                data-a4-dispatch-head
+              >
+                OFFICIAL DISPATCH // PRIMARY RECORD
+              </p>
+              <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
+                {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
+              </p>
+              <span
+                className="mt-1.5 inline-block border-2 px-1.5 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                style={{ borderColor: direct.ink, color: direct.ink }}
+                data-agency-direct={directKind}
+              >
+                {directLabel}
+              </span>
             </div>
             <button
               type="button"
