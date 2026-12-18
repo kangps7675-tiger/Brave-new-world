@@ -21,9 +21,13 @@
  */
 
 import {
+  NIGHT_FADE_DEEP_SIN,
   NIGHT_FADE_DAY_SIN,
+  latitudeForTileRow,
+  longitudeForTileCol,
   nightWeightsFromSines,
   sinElevationForTile,
+  solarSinElevation,
   type SubsolarPoint,
 } from "@/lib/solarTerminator";
 
@@ -513,6 +517,26 @@ export function daySunlightColor(sinElevation: number): {
   };
 }
 
+type ShadeColor = { r: number; g: number; b: number; a: number };
+const DAY_LUT_STEPS = 512;
+const DAY_LUT_SPAN = 1 - NIGHT_FADE_DAY_SIN;
+
+/** 알파를 0~255로 양자화한 조회표 — 모듈 로드 때 한 번만 만든다(타일마다 다시 만들지 않는다) */
+const NIGHT_SHADE_LUT: readonly ShadeColor[] = (() => {
+  const lut: ShadeColor[] = [];
+  for (let step = 0; step <= 256; step += 1) lut.push(nightShadeColor(step / 256));
+  return lut;
+})();
+
+/** 낮 햇빛 조회표 — 고도 sin을 0.03~1에서 512단계로 나눈다. 역시 모듈 상수로 한 번만 만든다 */
+const DAY_LIGHT_LUT: readonly ShadeColor[] = (() => {
+  const lut: ShadeColor[] = [];
+  for (let step = 0; step <= DAY_LUT_STEPS; step += 1) {
+    lut.push(daySunlightColor(NIGHT_FADE_DAY_SIN + (step / DAY_LUT_STEPS) * DAY_LUT_SPAN));
+  }
+  return lut;
+})();
+
 /** 밤 정도 배열 → RGBA 버퍼. 캔버스 없이 돌아 vitest에서 그대로 검증한다 */
 export function paintNightShadePixels(
   weights: Float32Array | number[],
@@ -522,24 +546,13 @@ export function paintNightShadePixels(
 ): Uint8ClampedArray {
   const count = weights.length;
   const data = out ?? new Uint8ClampedArray(count * 4);
-  // 알파를 0~255로 양자화한 조회표 — 픽셀마다 smoothstep을 다시 풀지 않는다
-  const lut: { r: number; g: number; b: number; a: number }[] = [];
-  for (let step = 0; step <= 256; step += 1) lut.push(nightShadeColor(step / 256));
-  // 낮 햇빛 조회표 — 고도 sin을 0.03~1에서 512단계로 나눈다
-  const dayLut: { r: number; g: number; b: number; a: number }[] = [];
-  const daySpan = 1 - NIGHT_FADE_DAY_SIN;
-  if (sines) {
-    for (let step = 0; step <= 512; step += 1) {
-      dayLut.push(daySunlightColor(NIGHT_FADE_DAY_SIN + (step / 512) * daySpan));
-    }
-  }
   for (let i = 0; i < count; i += 1) {
-    let color = lut[Math.round(clamp(weights[i], 0, 1) * 256)] ?? lut[0];
+    let color = NIGHT_SHADE_LUT[Math.round(clamp(weights[i], 0, 1) * 256)] ?? NIGHT_SHADE_LUT[0];
     if (sines && weights[i] <= 0) {
       const sin = sines[i] ?? 0;
       if (sin > NIGHT_FADE_DAY_SIN) {
-        const idx = Math.round(clamp((sin - NIGHT_FADE_DAY_SIN) / daySpan, 0, 1) * 512);
-        color = dayLut[idx] ?? color;
+        const idx = Math.round(clamp((sin - NIGHT_FADE_DAY_SIN) / DAY_LUT_SPAN, 0, 1) * DAY_LUT_STEPS);
+        color = DAY_LIGHT_LUT[idx] ?? color;
       }
     }
     const o = i * 4;
@@ -549,6 +562,90 @@ export function paintNightShadePixels(
     data[o + 3] = color.a;
   }
   return data;
+}
+
+/**
+ * 밤 음영 타일을 굽는 해상도 — 256×256 대신 64×64로 굽고 캔버스 선형 보간으로 늘린다.
+ * 밤 음영은 "박명이 넓게 번지는 느낌"만 주면 되므로 픽셀 연산이 16배(65,536→4,096) 준다.
+ * 타일 주소·소스 tileSize는 그대로 256을 쓴다 — 결과 ImageBitmap만 256으로 늘려 돌려준다.
+ */
+export const NIGHT_SHADE_BAKE_PX = 64;
+export type NightShadeTileMode = "day" | "night" | "blend";
+const TILE_MODE_SAMPLES = 5;
+
+/**
+ * 타일 전체가 완전한 낮/밤인지 5×5 표본(모서리·변·가운데)으로 먼저 판정한다.
+ * 완전한 밤이면 단색 1×1, 완전한 낮이면 2×2 낮 햇빛 타일로 64×64 루프를 건너뛴다.
+ */
+export function nightShadeTileMode(
+  z: number,
+  x: number,
+  y: number,
+  sun: SubsolarPoint,
+): NightShadeTileMode {
+  let minSin = Infinity;
+  let maxSin = -Infinity;
+  const last = NIGHT_TILE_PX - 1;
+  for (let sy = 0; sy < TILE_MODE_SAMPLES; sy += 1) {
+    const row = Math.round((sy / (TILE_MODE_SAMPLES - 1)) * last);
+    const lat = latitudeForTileRow(z, y, row, NIGHT_TILE_PX);
+    for (let sx = 0; sx < TILE_MODE_SAMPLES; sx += 1) {
+      const col = Math.round((sx / (TILE_MODE_SAMPLES - 1)) * last);
+      const lon = longitudeForTileCol(z, x, col, NIGHT_TILE_PX);
+      const sin = solarSinElevation(lat, lon, sun);
+      if (sin < minSin) minSin = sin;
+      if (sin > maxSin) maxSin = sin;
+    }
+  }
+  if (maxSin <= NIGHT_FADE_DEEP_SIN) return "night";
+  if (minSin >= NIGHT_FADE_DAY_SIN) return "day";
+  return "blend";
+}
+
+/** 박명·경계 타일 한 장을 저해상도(기본 64×64)로 굽는다 — 순수 함수(테스트 대상) */
+export function paintNightShadeTilePixels(
+  z: number,
+  x: number,
+  y: number,
+  sun: SubsolarPoint,
+  size: number = NIGHT_SHADE_BAKE_PX,
+): Uint8ClampedArray {
+  const sines = sinElevationForTile(z, x, y, size, size, sun);
+  const weights = nightWeightsFromSines(sines);
+  return paintNightShadePixels(weights, undefined, sines);
+}
+
+/**
+ * 완전한 낮 타일의 2×2 햇빛 색(왼위·오른위·왼아래·오른아래). 낮에는 밤 음영이 0이라
+ * 낮 햇빛만 남는다 — 네 모서리 값이면 나머지는 GPU 선형 보간에 맡긴다.
+ */
+export function paintDayLightCorners(
+  z: number,
+  x: number,
+  y: number,
+  sun: SubsolarPoint,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(2 * 2 * 4);
+  const last = NIGHT_TILE_PX - 1;
+  const lats = [
+    latitudeForTileRow(z, y, 0, NIGHT_TILE_PX),
+    latitudeForTileRow(z, y, last, NIGHT_TILE_PX),
+  ];
+  const lons = [
+    longitudeForTileCol(z, x, 0, NIGHT_TILE_PX),
+    longitudeForTileCol(z, x, last, NIGHT_TILE_PX),
+  ];
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 2; col += 1) {
+      const c = daySunlightColor(solarSinElevation(lats[row], lons[col], sun));
+      const o = (row * 2 + col) * 4;
+      out[o] = c.r;
+      out[o + 1] = c.g;
+      out[o + 2] = c.b;
+      out[o + 3] = c.a;
+    }
+  }
+  return out;
 }
 
 /** 태양 위치 → 타일 URL 키 (0.5° 양자화). 같은 키면 같은 타일이라 캐시가 산다 */
@@ -612,19 +709,45 @@ type NightProtocolHandler = (
   abortController: AbortController,
 ) => Promise<{ data: ImageBitmap }>;
 
+async function bitmapFromPixels(
+  width: number,
+  height: number,
+  pixels: Uint8ClampedArray,
+): Promise<ImageBitmap> {
+  const scratch = createScratchCanvas(width, height);
+  if (!scratch) throw new Error("night shade tile: 캔버스를 만들 수 없습니다");
+  const image = scratch.ctx.createImageData(width, height);
+  image.data.set(pixels);
+  scratch.ctx.putImageData(image, 0, 0);
+  return createImageBitmap(scratch.canvas);
+}
+
 /** 밤 음영 타일 — 네트워크 없이 태양 고도만으로 칠한다 */
 export const loadNightShadeTile: NightProtocolHandler = async (params) => {
   const tile = parseNightTileUrl(params.url, NIGHT_SHADE_PROTOCOL);
   if (!tile) throw new Error(`night shade tile: 잘못된 주소 ${params.url}`);
-  const scratch = createScratchCanvas(NIGHT_TILE_PX, NIGHT_TILE_PX);
-  if (!scratch) throw new Error("night shade tile: 캔버스를 만들 수 없습니다");
-  const sines = sinElevationForTile(tile.z, tile.x, tile.y, NIGHT_TILE_PX, NIGHT_TILE_PX, tile.sun);
-  const weights = nightWeightsFromSines(sines);
-  const pixels = paintNightShadePixels(weights, undefined, sines);
-  const image = scratch.ctx.createImageData(NIGHT_TILE_PX, NIGHT_TILE_PX);
-  image.data.set(pixels);
-  scratch.ctx.putImageData(image, 0, 0);
-  return { data: await createImageBitmap(scratch.canvas) };
+  const mode = nightShadeTileMode(tile.z, tile.x, tile.y, tile.sun);
+  if (mode === "night") {
+    const c = nightShadeColor(1);
+    return { data: await bitmapFromPixels(1, 1, new Uint8ClampedArray([c.r, c.g, c.b, c.a])) };
+  }
+  if (mode === "day") {
+    return {
+      data: await bitmapFromPixels(2, 2, paintDayLightCorners(tile.z, tile.x, tile.y, tile.sun)),
+    };
+  }
+  const size = NIGHT_SHADE_BAKE_PX;
+  const pixels = paintNightShadeTilePixels(tile.z, tile.x, tile.y, tile.sun, size);
+  const low = createScratchCanvas(size, size);
+  const out = createScratchCanvas(NIGHT_TILE_PX, NIGHT_TILE_PX);
+  if (!low || !out) throw new Error("night shade tile: 캔버스를 만들 수 없습니다");
+  const lowImage = low.ctx.createImageData(size, size);
+  lowImage.data.set(pixels);
+  low.ctx.putImageData(lowImage, 0, 0);
+  out.ctx.imageSmoothingEnabled = true;
+  out.ctx.imageSmoothingQuality = "high";
+  out.ctx.drawImage(low.canvas, 0, 0, NIGHT_TILE_PX, NIGHT_TILE_PX);
+  return { data: await createImageBitmap(out.canvas) };
 };
 
 /** 3D 지구본 위에서도 무대가 되는 최소한의 MapLibre Map 표면 */

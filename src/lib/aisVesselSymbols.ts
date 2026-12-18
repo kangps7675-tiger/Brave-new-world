@@ -255,7 +255,7 @@ export type AisSymbolModel = {
   items: AisSymbolInput[];
 };
 
-const EMPTY_MODEL: AisSymbolModel = {
+export const EMPTY_AIS_SYMBOL_MODEL: AisSymbolModel = {
   headingGeojson: { type: "FeatureCollection", features: [] },
   aspectGeojson: { type: "FeatureCollection", features: [] },
   items: [],
@@ -265,6 +265,14 @@ const EMPTY_MODEL: AisSymbolModel = {
 export function aisSymbolBearingBucket(mapBearingDeg: number): number {
   const norm = ((mapBearingDeg % 360) + 360) % 360;
   return Math.round(norm / 5) * 5;
+}
+
+/**
+ * 모델을 다시 구울 때 쓸 방위 의존 값. AIS 레이어가 꺼져 있어 선박이 0척이면 0으로 고정해
+ * 지도를 5° 돌릴 때마다 빈 모델을 헛되이 다시 굽지 않게 한다(useMemo deps가 변하지 않는다).
+ */
+export function aisSymbolBearingFor(vessels: readonly AisSymbolInput[], mapBearingDeg: number): number {
+  return vessels.length === 0 ? 0 : aisSymbolBearingBucket(mapBearingDeg);
 }
 
 export type AisSymbolBuildOptions = {
@@ -288,7 +296,7 @@ export function buildAisSymbolModel(
   mapBearingDeg: number,
   options?: AisSymbolBuildOptions,
 ): AisSymbolModel {
-  if (vessels.length === 0) return EMPTY_MODEL;
+  if (vessels.length === 0) return EMPTY_AIS_SYMBOL_MODEL;
 
   const selectedMmsi = (options?.selectedMmsi || "").trim();
   const hasIncident = vessels.some((v) => v.incident === 1 || v.incident === 2);

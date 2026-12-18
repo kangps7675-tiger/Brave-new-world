@@ -15,6 +15,10 @@ export type StarCatalog = {
   mag: Float32Array;
   /** 색 구간 번호(`STAR_COLORS` 인덱스) */
   tint: Uint8Array;
+  /** 등급에서 미리 계산한 점 반지름(CSS px) — 매 프레임 다시 계산하지 않는다 */
+  radius: Float32Array;
+  /** 밝기 알파 단계(0..STAR_ALPHA_STEPS-1) — 색·알파 버킷으로 묶어 한 번에 그린다 */
+  alphaStep: Uint8Array;
 };
 
 export type MilkyWayCells = {
@@ -65,6 +69,8 @@ export function parseSkyData(rawStars: RawStars, rawMilkyWay: RawMilkyWay): SkyD
   const xyz = new Float32Array(n * 3);
   const mag = new Float32Array(n);
   const tint = new Uint8Array(n);
+  const radius = new Float32Array(n);
+  const alphaStep = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const [x, y, z] = eqToVec(rawStars.ra[i], rawStars.dec[i]);
     xyz[i * 3] = x;
@@ -73,6 +79,8 @@ export function parseSkyData(rawStars: RawStars, rawMilkyWay: RawMilkyWay): SkyD
     mag[i] = rawStars.mag[i];
     const bv = Number.isFinite(rawStars.bv[i]) ? rawStars.bv[i] : 0.6;
     tint[i] = Math.max(0, Math.min(31, Math.round(((bv - BV_MIN) / (BV_MAX - BV_MIN)) * 31)));
+    radius[i] = starRadius(rawStars.mag[i]);
+    alphaStep[i] = starAlphaStep(rawStars.mag[i]);
   }
   const m = rawMilkyWay.cells.length;
   const mxyz = new Float32Array(m * 3);
@@ -85,7 +93,7 @@ export function parseSkyData(rawStars: RawStars, rawMilkyWay: RawMilkyWay): SkyD
     mxyz[i * 3 + 2] = z;
     level[i] = lv;
   }
-  return { stars: { xyz, mag, tint }, milkyWay: { xyz: mxyz, level, step: rawMilkyWay.step } };
+  return { stars: { xyz, mag, tint, radius, alphaStep }, milkyWay: { xyz: mxyz, level, step: rawMilkyWay.step } };
 }
 
 /**
@@ -145,6 +153,22 @@ export const PLANET_STYLE: Record<PlanetName, PlanetStyle> = {
 
 const MW_GRID = 6;
 let mwCanvas: HTMLCanvasElement | null = null;
+let mwImage: ImageData | null = null;
+type MilkyWayScratch = { gw: number; gh: number; density: Float32Array };
+let mwScratch: MilkyWayScratch | null = null;
+
+/**
+ * 은하수 밀도 버퍼를 재사용한다 — 매 move 프레임 새 Float32Array를 만들면 GC가 계속 돈다.
+ * 크기가 바뀔 때만 새로 잡고, 같은 크기면 0으로 비워 돌려준다.
+ */
+export function acquireMilkyWayDensity(gw: number, gh: number): Float32Array {
+  if (!mwScratch || mwScratch.gw !== gw || mwScratch.gh !== gh) {
+    mwScratch = { gw, gh, density: new Float32Array(gw * gh) };
+  } else {
+    mwScratch.density.fill(0);
+  }
+  return mwScratch.density;
+}
 
 /**
  * 은하수는 작은 격자(6px)에 실수로 더해서 그린 뒤 늘려 붙인다. 겹치는 번짐을 8비트 캔버스에
@@ -158,7 +182,7 @@ function drawMilkyWay(
 ): void {
   const gw = Math.max(2, Math.ceil(cam.width / MW_GRID));
   const gh = Math.max(2, Math.ceil(cam.height / MW_GRID));
-  const density = new Float32Array(gw * gh);
+  const density = acquireMilkyWayDensity(gw, gh);
   const cellRad = cells.step * RAD;
   const f = cam.cameraToCenterPx;
   for (let i = 0; i < cells.level.length; i++) {
@@ -183,11 +207,16 @@ function drawMilkyWay(
     }
   }
   if (!mwCanvas) mwCanvas = document.createElement("canvas");
-  mwCanvas.width = gw;
-  mwCanvas.height = gh;
+  if (mwCanvas.width !== gw || mwCanvas.height !== gh) {
+    mwCanvas.width = gw;
+    mwCanvas.height = gh;
+  }
   const mctx = mwCanvas.getContext("2d");
   if (!mctx) return;
-  const img = mctx.createImageData(gw, gh);
+  if (!mwImage || mwImage.width !== gw || mwImage.height !== gh) {
+    mwImage = mctx.createImageData(gw, gh);
+  }
+  const img = mwImage;
   for (let i = 0; i < density.length; i++) {
     const a = 1 - Math.exp(-density[i]);
     img.data[i * 4] = 206;
@@ -208,6 +237,68 @@ export function starRadius(mag: number): number {
 
 export function starAlpha(mag: number): number {
   return Math.max(0.28, Math.min(1, 0.32 + 0.1 * (6 - mag)));
+}
+
+/**
+ * 별 밝기 알파를 32단계로 접는다. 별 5,044개를 하나씩 beginPath/arc/fill하면
+ * 프레임마다 5천 번의 캔버스 호출이 나므로, 같은 색·알파 버킷끼리 한 경로로 모아
+ * 버킷당 fill 한 번만 부른다. 알파 오차는 최대 0.012라 눈에 띄지 않는다.
+ */
+export const STAR_ALPHA_STEPS = 32;
+export const STAR_ALPHA_MIN = 0.28;
+export const STAR_ALPHA_MAX = 1;
+const STAR_ALPHA_SPAN = STAR_ALPHA_MAX - STAR_ALPHA_MIN;
+
+export function starAlphaStep(mag: number): number {
+  const t = (starAlpha(mag) - STAR_ALPHA_MIN) / STAR_ALPHA_SPAN;
+  return Math.max(0, Math.min(STAR_ALPHA_STEPS - 1, Math.round(t * (STAR_ALPHA_STEPS - 1))));
+}
+
+/** (색 구간 × 알파 단계)마다 미리 만들어 둔 fillStyle 문자열 — 매 별 문자열을 새로 만들지 않는다 */
+const STAR_FILL_STYLES: string[] = (() => {
+  const out: string[] = [];
+  for (let tint = 0; tint < STAR_COLORS.length; tint++) {
+    for (let step = 0; step < STAR_ALPHA_STEPS; step++) {
+      const alpha = STAR_ALPHA_MIN + (step / (STAR_ALPHA_STEPS - 1)) * STAR_ALPHA_SPAN;
+      out.push(`rgba(${STAR_COLORS[tint]}, ${alpha.toFixed(3)})`);
+    }
+  }
+  return out;
+})();
+
+const STAR_DRAW_BUCKETS = STAR_COLORS.length * STAR_ALPHA_STEPS;
+type StarDrawScratch = {
+  capacity: number;
+  xs: Float32Array;
+  ys: Float32Array;
+  rs: Float32Array;
+  /** 버킷마다 화면에 걸린 별의 인덱스 — 매 프레임 비우고 다시 채운다 */
+  buckets: number[][];
+};
+let starScratch: StarDrawScratch | null = null;
+
+function acquireStarDrawScratch(capacity: number): StarDrawScratch {
+  if (!starScratch || starScratch.capacity < capacity) {
+    starScratch = {
+      capacity,
+      xs: new Float32Array(capacity),
+      ys: new Float32Array(capacity),
+      rs: new Float32Array(capacity),
+      buckets: Array.from({ length: STAR_DRAW_BUCKETS }, () => []),
+    };
+    return starScratch;
+  }
+  for (const bucket of starScratch.buckets) bucket.length = 0;
+  return starScratch;
+}
+
+/**
+ * 같은 카메라·같은 시간 구간이면 하늘을 다시 그리지 않아도 된다는 판정 키.
+ * 별은 30초에 몇 px 움직이므로 시간 구간(bucket)을 넣어 주기 보정을 살린다.
+ */
+export function skyFrameKey(cam: GlobeCamera, nowMs: number, bucketMs = 30_000): string {
+  const bucket = Math.floor(nowMs / bucketMs);
+  return `${bucket}|${cam.width}|${cam.height}|${cam.centerLat}|${cam.centerLng}|${cam.bearing}|${cam.pitch}|${cam.radiusPx}|${cam.cameraToCenterPx}`;
 }
 
 export type DrawSkyOptions = {
@@ -247,14 +338,38 @@ export function drawSky(
     drawMilkyWay(ctx, cam, data.milkyWay, (x, y, z) => project(starToCam, x, y, z));
   }
 
-  const { xyz, mag, tint } = data.stars;
-  for (let i = 0; i < mag.length; i++) {
-    const p = project(starToCam, xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]);
-    if (!p || p.x < -margin || p.x > width + margin || p.y < -margin || p.y > height + margin) continue;
-    ctx.fillStyle = `rgba(${STAR_COLORS[tint[i]]}, ${starAlpha(mag[i])})`;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, starRadius(mag[i]), 0, Math.PI * 2);
-    ctx.fill();
+  const { xyz, mag, tint, radius, alphaStep } = data.stars;
+  const starCount = mag.length;
+  if (starCount > 0) {
+    const scratch = acquireStarDrawScratch(starCount);
+    const buckets = scratch.buckets;
+    let visible = 0;
+    for (let i = 0; i < starCount; i++) {
+      const p = project(starToCam, xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]);
+      if (!p || p.x < -margin || p.x > width + margin || p.y < -margin || p.y > height + margin) continue;
+      const bucket = tint[i] * STAR_ALPHA_STEPS + alphaStep[i];
+      buckets[bucket].push(visible);
+      scratch.xs[visible] = p.x;
+      scratch.ys[visible] = p.y;
+      scratch.rs[visible] = radius[i];
+      visible++;
+    }
+    const TWO_PI = Math.PI * 2;
+    for (let b = 0; b < buckets.length; b++) {
+      const list = buckets[b];
+      if (list.length === 0) continue;
+      ctx.fillStyle = STAR_FILL_STYLES[b];
+      ctx.beginPath();
+      for (let k = 0; k < list.length; k++) {
+        const idx = list[k];
+        const x = scratch.xs[idx];
+        const y = scratch.ys[idx];
+        const r = scratch.rs[idx];
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TWO_PI);
+      }
+      ctx.fill();
+    }
   }
 
   for (const planet of planetPoints(date)) {

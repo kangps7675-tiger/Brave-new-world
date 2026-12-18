@@ -19,6 +19,18 @@ export const OCEAN_GLINT_SOURCE_ID = "ocean-glint-source";
 export const OCEAN_GLINT_LAYER_ID = "ocean-glint";
 export const OCEAN_GLINT_TILE_PX = 256;
 export const OCEAN_GLINT_MAX_ZOOM = 4;
+/**
+ * 반사광 타일을 굽는 해상도 — 256×256 대신 64×64로 굽고 선형 보간으로 늘린다.
+ * 반사광은 "부드럽게 번지는 느낌"만 주면 되므로 픽셀 연산(삼각함수·pow·육지 보간)이 16배 준다.
+ */
+export const OCEAN_GLINT_BAKE_PX = 64;
+/** 이 줌 이상에서는 레이어 불투명도가 0이라 타일을 다시 구울 이유가 없다 */
+export const OCEAN_GLINT_HIDE_ZOOM = 6.5;
+
+/** 이 줌에서 반사광이 보이는가 — 아닌 줄에서는 setTiles 교체도 건너뛴다 */
+export function isOceanGlintVisibleAtZoom(zoom: number): boolean {
+  return zoom < OCEAN_GLINT_HIDE_ZOOM;
+}
 /** 해 위치를 주소에 박는 단위(도) */
 export const OCEAN_GLINT_SUN_STEP_DEG = 0.5;
 /** 카메라 아래 점을 주소에 박는 단위(도). 카메라를 돌릴 때마다 타일을 굽지 않게 거칠게 둔다 */
@@ -146,7 +158,7 @@ export function paintOceanGlintPixels(
   x: number,
   y: number,
   dirs: GlintDirections,
-  size = OCEAN_GLINT_TILE_PX,
+  size = OCEAN_GLINT_BAKE_PX,
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(size * size * 4);
   const lons = new Float64Array(size);
@@ -203,21 +215,50 @@ export function parseGlintTileUrl(url: string): (GlintKey & { z: number; x: numb
 
 type Protocol = (params: { url: string }, abort: AbortController) => Promise<{ data: ImageBitmap }>;
 
+type ScratchCanvas = {
+  canvas: OffscreenCanvas | HTMLCanvasElement;
+  ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+};
+
+function createScratchCanvas(width: number, height: number): ScratchCanvas | null {
+  if (typeof OffscreenCanvas !== "undefined") {
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+    if (ctx) return { canvas, ctx };
+  }
+  if (typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (ctx) return { canvas, ctx };
+  }
+  return null;
+}
+
 export const loadOceanGlintTile: Protocol = async (params) => {
   const tile = parseGlintTileUrl(params.url);
   if (!tile) throw new Error(`ocean glint tile: 잘못된 주소 ${params.url}`);
-  const size = OCEAN_GLINT_TILE_PX;
-  const canvas =
-    typeof OffscreenCanvas !== "undefined"
-      ? new OffscreenCanvas(size, size)
-      : Object.assign(document.createElement("canvas"), { width: size, height: size });
-  const ctx = (canvas as OffscreenCanvas).getContext("2d") as OffscreenCanvasRenderingContext2D | null;
-  if (!ctx) throw new Error("ocean glint tile: 캔버스를 만들 수 없습니다");
-  const image = ctx.createImageData(size, size);
   const dirs = glintDirections(tile.sun, tile.view);
-  if (dirs) image.data.set(paintOceanGlintPixels(tile.z, tile.x, tile.y, dirs, size));
-  ctx.putImageData(image, 0, 0);
-  return { data: await createImageBitmap(canvas as OffscreenCanvas) };
+  if (!dirs) {
+    // 해가 카메라 반대편이면 반사 자리가 없다 — 1×1 투명 타일로 끝낸다(선형 보간이 전체를 덮는다)
+    const tiny = createScratchCanvas(1, 1);
+    if (!tiny) throw new Error("ocean glint tile: 캔버스를 만들 수 없습니다");
+    const image = tiny.ctx.createImageData(1, 1);
+    tiny.ctx.putImageData(image, 0, 0);
+    return { data: await createImageBitmap(tiny.canvas as OffscreenCanvas) };
+  }
+  const bake = OCEAN_GLINT_BAKE_PX;
+  const low = createScratchCanvas(bake, bake);
+  const out = createScratchCanvas(OCEAN_GLINT_TILE_PX, OCEAN_GLINT_TILE_PX);
+  if (!low || !out) throw new Error("ocean glint tile: 캔버스를 만들 수 없습니다");
+  const image = low.ctx.createImageData(bake, bake);
+  image.data.set(paintOceanGlintPixels(tile.z, tile.x, tile.y, dirs, bake));
+  low.ctx.putImageData(image, 0, 0);
+  out.ctx.imageSmoothingEnabled = true;
+  out.ctx.imageSmoothingQuality = "high";
+  out.ctx.drawImage(low.canvas, 0, 0, OCEAN_GLINT_TILE_PX, OCEAN_GLINT_TILE_PX);
+  return { data: await createImageBitmap(out.canvas as OffscreenCanvas) };
 };
 
 export type GlintLayerMap = {
@@ -247,12 +288,21 @@ export function removeOceanGlint(map: GlintLayerMap): void {
  */
 export function applyOceanGlint(
   map: GlintLayerMap,
-  options: { on: boolean; sun: SubsolarPoint; view: { lat: number; lon: number }; beforeId?: string },
+  options: {
+    on: boolean;
+    sun: SubsolarPoint;
+    view: { lat: number; lon: number };
+    beforeId?: string;
+    /** 지금 지도 줌 — 투명 구간(6.5 이상)이면 타일 주소 교체·재굽기를 건너뛴다 */
+    zoom?: number;
+  },
 ): void {
   if (!options.on) {
     removeOceanGlint(map);
     return;
   }
+  // 레이어 불투명도가 0인 줌에서는 소스를 갈아 끼워도 보이지 않는다 — 타일을 다시 굽지 않는다
+  if (options.zoom != null && !isOceanGlintVisibleAtZoom(options.zoom)) return;
   const key = glintKey(options);
   try {
     const source = map.getSource(OCEAN_GLINT_SOURCE_ID) as { setTiles?: (t: string[]) => void } | undefined;

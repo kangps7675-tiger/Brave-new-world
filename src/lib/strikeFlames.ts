@@ -227,30 +227,99 @@ export function flamesFromNews(
 }
 
 const KM_PER_DEG = 111;
+const SAME_EVENT_WINDOW_MS = 12 * 3_600_000;
+const SAME_EVENT_RADIUS_KM = 30;
 
-function sameEvent(a: StrikeFlame, b: StrikeFlame): boolean {
-  if (Math.abs(Date.parse(a.publishedAt) - Date.parse(b.publishedAt)) > 12 * 3_600_000) return false;
+/**
+ * 같은 사건 판정 — 시간과 위치. `b`의 위도로 경도 거리를 보정하는 기존 식 그대로다.
+ * 비교마다 Date.parse·cos를 다시 풀지 않도록 미리 구한 시각과 cos 값을 받는다.
+ */
+function sameEventAt(
+  a: StrikeFlame,
+  aAt: number,
+  b: StrikeFlame,
+  bAt: number,
+  cosBLat: number,
+): boolean {
+  if (Math.abs(aAt - bAt) > SAME_EVENT_WINDOW_MS) return false;
   const dLat = (a.lat - b.lat) * KM_PER_DEG;
-  const dLng = (a.lng - b.lng) * KM_PER_DEG * Math.cos((b.lat * Math.PI) / 180);
-  return Math.hypot(dLat, dLng) < 30;
+  const dLng = (a.lng - b.lng) * KM_PER_DEG * cosBLat;
+  return Math.hypot(dLat, dLng) < SAME_EVENT_RADIUS_KM;
 }
 
 /**
  * 같은 사건(30km 안 · 12시간 안)이 여러 출처에 있으면 앞 그룹 것만 남긴다 — 순서가 곧 우선순위.
  * 결과는 최신순, 상한까지.
+ *
+ * `kept.slice(0, base).some(...)`의 O(N²) 비교를 줄이기 위해 앞 그룹에서 남긴 불꽃을
+ * 12시간 시각 버킷으로 나눠 둔다. 같은 사건은 12시간 안에만 겹치므로 같은 버킷과 앞뒤
+ * 버킷만 보면 결과가 기존과 정확히 같다. 시각을 못 읽는 항목(NaN)은 기존 규칙상 시간
+ * 조건을 통과하므로 따로 모아 늘 함께 본다.
  */
 export function mergeStrikeFlames(groups: StrikeFlame[][], max = STRIKE_FLAME_MAX): StrikeFlame[] {
   const kept: StrikeFlame[] = [];
+  const keptAt: number[] = [];
+  const byBucket = new Map<number, number[]>();
+  const unknownTime: number[] = [];
+
+  const pushKept = (flame: StrikeFlame, at: number) => {
+    const index = kept.length;
+    kept.push(flame);
+    keptAt.push(at);
+    if (!Number.isFinite(at)) {
+      unknownTime.push(index);
+      return;
+    }
+    const key = Math.floor(at / SAME_EVENT_WINDOW_MS);
+    const list = byBucket.get(key);
+    if (list) list.push(index);
+    else byBucket.set(key, [index]);
+  };
+
   for (const group of groups) {
     const base = kept.length;
     for (const f of group) {
-      if (!kept.slice(0, base).some((k) => sameEvent(k, f))) kept.push(f);
+      const fAt = Date.parse(f.publishedAt);
+      const cosLat = Math.cos((f.lat * Math.PI) / 180);
+      let duplicate = false;
+      if (!Number.isFinite(fAt)) {
+        for (let i = 0; i < base; i += 1) {
+          if (sameEventAt(kept[i]!, keptAt[i]!, f, fAt, cosLat)) {
+            duplicate = true;
+            break;
+          }
+        }
+      } else {
+        const key = Math.floor(fAt / SAME_EVENT_WINDOW_MS);
+        for (let k = key - 1; k <= key + 1 && !duplicate; k += 1) {
+          const list = byBucket.get(k);
+          if (!list) continue;
+          for (const index of list) {
+            if (index >= base) continue;
+            if (sameEventAt(kept[index]!, keptAt[index]!, f, fAt, cosLat)) {
+              duplicate = true;
+              break;
+            }
+          }
+        }
+        if (!duplicate) {
+          for (const index of unknownTime) {
+            if (index >= base) continue;
+            if (sameEventAt(kept[index]!, keptAt[index]!, f, fAt, cosLat)) {
+              duplicate = true;
+              break;
+            }
+          }
+        }
+      }
+      if (!duplicate) pushKept(f, fAt);
     }
   }
   return kept
-    .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .map((f, i) => ({ f, at: keptAt[i]! }))
+    .sort((a, b) => b.at - a.at)
     .slice(0, max)
-    .map((f) => {
+    .map(({ f }) => {
       if (f.facility) return f;
       const facility = strikeFacilityFor({ lat: f.lat, lng: f.lng, text: `${f.title} ${f.body}` });
       return facility ? { ...f, facility } : f;

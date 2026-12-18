@@ -155,11 +155,14 @@ import {
   AIS_ASPECT_SYMBOL_SOURCE_ID,
   AIS_HEADING_SYMBOL_LAYER_ID,
   AIS_HEADING_SYMBOL_SOURCE_ID,
-  aisSymbolBearingBucket,
+  aisSymbolBearingFor,
   buildAisSymbolModel,
+  EMPTY_AIS_SYMBOL_MODEL,
   ensureAisSymbolImages,
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
+import { htmlMarkerBearingDependency, htmlMarkerNeedsBearing } from "@/lib/htmlMarkerBearing";
+import { createIdlePulseScheduler, type IdlePulseScheduler } from "@/lib/idlePulseScheduler";
 import {
   islandChainsBasesGeoJson,
   islandChainsChinaGeoJson,
@@ -354,6 +357,192 @@ function applyTerrainForMap(
   });
 }
 
+type HtmlMarkerRenderContext = {
+  htmlLat: (point: unknown) => number;
+  htmlLng: (point: unknown) => number;
+  htmlRotation: (point: unknown) => number;
+  htmlRotationAlignment: (point: unknown) => "map" | "viewport" | "auto";
+  htmlElement: (point: unknown) => HTMLElement;
+  basemapMode: BasemapMode;
+  uiLang: "ko" | "en";
+};
+
+/**
+ * HTML 마커 한 개의 <Marker> JSX. 방위(bearingDeg)는 방위가 필요한 마커
+ * (ais-html·수상전함 옆모습)에만 의미가 있고, 나머지 마커는 0을 받아도 그림이 같다.
+ */
+function renderHtmlMarkerNode(
+  item: unknown,
+  index: number,
+  bearingDeg: number,
+  ctx: HtmlMarkerRenderContext,
+): React.ReactElement {
+  const {
+    htmlLat,
+    htmlLng,
+    htmlRotation,
+    htmlRotationAlignment,
+    htmlElement,
+    basemapMode,
+    uiLang,
+  } = ctx;
+
+                const displayKind = String(
+                  (item as { displayKind?: string }).displayKind ?? "",
+                );
+                // markerId만 키로 씀 — bare `id` 폴백은 종류 간 키 충돌로
+                // 사망자·콜아웃·뉴스 네온이 한 Marker에 묶이는 원인이 됨
+                const markerId = String(
+                  (item as { markerId?: string }).markerId ??
+                    `${displayKind || "html"}-${index}`,
+                );
+                const enriched =
+                  displayKind === "ais-html"
+                    ? { ...(item as object), mapBearingDeg: bearingDeg }
+                    : item;
+                const rotation = htmlRotation(enriched);
+                const alignment = htmlRotationAlignment(enriched);
+                const rotKey =
+                  alignment === "map" ? Math.round((((rotation % 360) + 360) % 360) / 5) * 5 : 0;
+                const milKind = String(
+                  (enriched as { militaryKind?: string | null }).militaryKind ?? "",
+                );
+                const disguised = Boolean((enriched as { disguised?: boolean }).disguised);
+                // 수상함만 옆모습 E/W — 항모·잠수함·위장선은 탑다운 헐 + 침로 회전
+                const sideProfileHull =
+                  !disguised &&
+                  (enriched as { category?: string }).category === "military" &&
+                  milKind !== "" &&
+                  milKind !== "unknown" &&
+                  milKind !== "carrier" &&
+                  milKind !== "submarine";
+                const headingRaw = Number(
+                  (enriched as { courseOverGround?: number; trueHeading?: number })
+                    .courseOverGround ??
+                    (enriched as { trueHeading?: number }).trueHeading ??
+                    0,
+                );
+                const relHeading = (((headingRaw - bearingDeg) % 360) + 360) % 360;
+                const headingKey = sideProfileHull
+                  ? relHeading > 180
+                    ? "w"
+                    : "e"
+                  : alignment === "map"
+                    ? String(rotKey)
+                    : "0";
+                // 전부 viewport — map pitch면 사망자만 기울며 같은 좌표의 콜아웃·네온과 한 덩어리처럼 보임
+                const pitchAlignment = "viewport" as const;
+                // MapLibre는 react-globe htmlAltitude를 무시 → 픽셀 오프셋으로 종류 분리
+                // (음수=왼쪽/위). 전장에서 사망자·콜아웃·네온이 겹쳐 묶이지 않게 함.
+                const markerOffset =
+                  displayKind === "casualty-skull"
+                    ? ([0, 30] as [number, number])
+                    : displayKind === "situation-callout"
+                      ? ([-8, -16] as [number, number])
+                      : displayKind === "news-stream-neon" ||
+                          displayKind === "ukraine-gdelt-neon" ||
+                          displayKind === "telegram-neon"
+                        ? ([18, 8] as [number, number])
+                        : undefined;
+                return (
+                <Marker
+                  /**
+                   * key는 **markerId만**. 이전에는 `-r${rotKey}-b${bearingKey}-h${headingKey}`가
+                   * 붙어 있어서, 지도를 5° 회전할 때마다 해당 마커가 통째로
+                   * 언마운트→재마운트됐다 (DOM 파괴 + htmlElement() 재호출 +
+                   * innerHTML 재파싱). 회전 드래그가 끊기던 주원인.
+                   *
+                   * 회전/침로 변화는 아래 ref 콜백의 data-markerSig가 이미
+                   * 정확히 감지해 필요한 경우에만 DOM을 다시 만든다 —
+                   * key가 그 방어를 무력화하고 있었다.
+                   */
+                  key={`html-marker-${markerId}`}
+                  longitude={htmlLng(item)}
+                  latitude={htmlLat(item)}
+                  anchor="center"
+                  offset={markerOffset}
+                  rotation={rotation}
+                  rotationAlignment={alignment}
+                  pitchAlignment={pitchAlignment}
+                  /**
+                   * 기본 0.2면 구체 뒤편(유럽 기지 등)이 한반도 쪽에서 비쳐 보임.
+                   *
+                   * ⚠️ 비용 주의: 이 값이 있으면 MapLibre가 마커마다 오클루전
+                   * 판정을 돌리고, terrain이 켜져 있으면 표고 조회까지 탄다.
+                   * 화면 마커가 수백 개이므로 프레임당 비용이 곱해진다.
+                   * → Ultra-Lite에서 terrain을 끄는 이유 (basemapMode.ts).
+                   * 근본 해결은 아이콘성 마커를 symbol 레이어로 옮기는 것.
+                   */
+                  opacityWhenCovered={0}
+                >
+                  <div
+                    ref={(node) => {
+                      if (!node) return;
+                      // markerId·본문까지 시그에 포함 — 종류별 공통 sig로 DOM이 재사용되며
+                      // 사망자/콜아웃/네온이 한 노드에 섞이던 문제 방지
+                      const typed = enriched as {
+                        markerId?: string;
+                        displayKind?: string;
+                        killed?: number;
+                        wounded?: number;
+                        warheads?: number;
+                        killedLabel?: string;
+                        title?: string;
+                        body?: string;
+                        accent?: string;
+                        link?: string;
+                        militaryKind?: string | null;
+                        headingDeg?: number;
+                        lat?: number;
+                        orbitLat?: number;
+                      };
+                      const reconHalo =
+                        (typed.displayKind ?? displayKind) === "recon-sat-html" &&
+                        typed.orbitLat != null &&
+                        typed.lat != null &&
+                        Math.abs(typed.orbitLat - typed.lat) > 0.12;
+                      const sig = [
+                        typed.markerId ?? markerId,
+                        typed.displayKind ?? displayKind,
+                        typed.killed ?? "",
+                        typed.wounded ?? "",
+                        typed.warheads ?? "",
+                        typed.killedLabel ?? "",
+                        typed.title ?? "",
+                        typed.body ?? "",
+                        typed.accent ?? "",
+                        typed.link ?? "",
+                        /**
+                         * 이전에는 bearingDeg·courseOverGround·trueHeading 원값을 넣었다.
+                         * 이 값들은 카메라를 5° 돌릴 때마다 바뀌므로, 실제 그림이 그대로인데도
+                         * 회전 내내 DOM을 다시 만들었다.
+                         *
+                         * headingKey는 **실제로 렌더되는 방향**만 담는다 —
+                         * 옆모습 실루엣은 "e"/"w" 둘 뿐이고, map-aligned는 5° 양자화,
+                         * 나머지는 "0". 즉 그림이 실제로 뒤집힐 때만 재생성된다.
+                         */
+                        headingKey,
+                        typed.militaryKind ?? "",
+                        reconHalo ? "halo" : "ground",
+                        typed.headingDeg != null
+                          ? String(Math.round((((typed.headingDeg % 360) + 360) % 360) / 15) * 15)
+                          : "",
+                        // 톤이 바뀌면 팔레트가 달라지므로 DOM을 다시 만들어야 함
+                        basemapMode,
+                        // 마커 문구는 만들 때의 언어로 굳는다. 언어가 바뀌면 DOM을 다시 만든다.
+                        uiLang,
+                      ].join("|");
+                      if (node.dataset.markerSig === sig && node.childElementCount > 0) return;
+                      node.replaceChildren();
+                      const el = htmlElement(enriched);
+                      node.appendChild(el);
+                      node.dataset.markerSig = sig;
+                    }}
+                  />
+                </Marker>
+                );
+}
+
 /**
  * GlobeLayerProps(Record)와 intersection하면 index signature가 콜백을 unknown으로 넓힙니다.
  * 명시 필드 + [key: string]: unknown 으로 레이어 props는 허용하고 콜백 시그니처를 유지합니다.
@@ -451,6 +640,11 @@ const SMALL_DOT_KINDS: ReadonlySet<string> = new Set(["military-base", "airport"
 const TINY_DOT_KINDS: ReadonlySet<string> = new Set(["airport", "port"]);
 
 type LiveuaStrikeMapItem = StrikeFlame;
+
+/** 방위 의존 HTML 마커가 없을 때 쓰는 고정 빈 배열 — 메모 deps가 매번 새로 생기지 않게 한다 */
+const EMPTY_HTML_MARKER_INDICES: number[] = [];
+/** props.aisSymbolVessels가 없을 때 쓰는 고정 빈 배열 */
+const EMPTY_AIS_VESSELS: AisSymbolInput[] = [];
 
 
 const INTERACTIVE_LAYERS = [
@@ -645,6 +839,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    * 다시 그려진다. 세 개를 합치면 초당 20번이 넘어서 약한 GPU에는 상시 부담이다. 초경량·약한 기기에서는 멈춘다.
    */
   const idlePulseOk = !props.ultraLite && extrasFit;
+  /**
+   * 속보 네온·FIRMS 불꽃·공습 불꽃의 맥동을 한 타이머(약 7Hz)에 묶는다.
+   * 셋이 각자 90~125ms 간격으로 깨어나면 초당 25번 가까이 지도 전체가 다시 칠해지고
+   * 그 위 backdrop-blur 패널이 매번 재합성된다 — 한 틱에 셋을 불러 재렌더 횟수를 줄인다.
+   */
+  const idlePulseSchedulerRef = useRef<IdlePulseScheduler | null>(null);
+  if (idlePulseSchedulerRef.current == null) {
+    idlePulseSchedulerRef.current = createIdlePulseScheduler();
+  }
   useEffect(() => {
     setExtrasFit(deviceFitsExtras());
   }, []);
@@ -823,6 +1026,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           sun: subsolarPoint(Date.now()),
           view: { lat: c.lat, lon: c.lng },
           beforeId: NIGHT_SHADE_LAYER_ID,
+          zoom: map.getZoom(),
         });
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
@@ -1657,15 +1861,23 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    * (mapBearingDeg, 바로 아래서 정의)에 좌우되므로 geojson을 여기서 굽는다.
    * 5° 단위로 양자화해 회전 중 재빌드 빈도를 억제한다 (aisSymbolBearingBucket).
    */
-  const aisSymbolVessels = (props.aisSymbolVessels as AisSymbolInput[] | undefined) ?? [];
+  const aisSymbolVessels = (props.aisSymbolVessels as AisSymbolInput[] | undefined) ?? EMPTY_AIS_VESSELS;
   const aisSymbolSelectedMmsi =
     typeof props.aisSymbolSelectedMmsi === "string" ? props.aisSymbolSelectedMmsi : null;
+  /**
+   * AIS 레이어가 꺼져 있으면(showAis OFF → 표시 선박 0척) 방위 의존 값을 0으로 고정한다.
+   * 지도를 5° 돌릴 때마다 useMemo가 헛돌아 빈 GeoJSON을 다시 굽지 않게 하고,
+   * 빈 상태는 모듈 상수 EMPTY_AIS_SYMBOL_MODEL을 그대로 돌려준다.
+   */
+  const aisSymbolBearing = aisSymbolBearingFor(aisSymbolVessels, mapBearingDeg);
   const aisSymbolModel = useMemo(
     () =>
-      buildAisSymbolModel(aisSymbolVessels, aisSymbolBearingBucket(mapBearingDeg), {
-        selectedMmsi: aisSymbolSelectedMmsi,
-      }),
-    [aisSymbolVessels, mapBearingDeg, aisSymbolSelectedMmsi],
+      aisSymbolVessels.length === 0
+        ? EMPTY_AIS_SYMBOL_MODEL
+        : buildAisSymbolModel(aisSymbolVessels, aisSymbolBearing, {
+            selectedMmsi: aisSymbolSelectedMmsi,
+          }),
+    [aisSymbolVessels, aisSymbolBearing, aisSymbolSelectedMmsi],
   );
   /**
    * 진단용 — 브라우저 콘솔에서 `__aisDebug()` 로 선박이 어느 단계에서 비는지 본다.
@@ -1834,12 +2046,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /** 속보 네온 깜빡임 — fresh 후광만 천천히 숨 쉬듯. 움직이는 중·숨김 탭·모션 줄이기에선 멈춘다 */
   useEffect(() => {
     if (!mapLoaded || flashNeonData.length === 0 || prefersReducedMotion() || !idlePulseOk) return;
-    let raf = 0;
-    let last = 0;
-    const tick = (now: number) => {
-      raf = window.requestAnimationFrame(tick);
-      if (now - last < 120 || movingRef.current || document.hidden) return;
-      last = now;
+    const scheduler = idlePulseSchedulerRef.current;
+    if (!scheduler) return;
+    return scheduler.subscribe((now) => {
+      if (movingRef.current || document.hidden) return;
       const map = mapRef.current?.getMap();
       if (!map?.getLayer("flash-neon-glow")) return;
       const breath = 0.5 + 0.5 * Math.sin(now / 1000 * 3.1);
@@ -1853,9 +2063,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       } catch {
         /* style swap mid-frame */
       }
-    };
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
+    });
   }, [flashNeonData.length, mapLoaded, idlePulseOk]);
 
   /**
@@ -3134,14 +3342,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       return;
     }
 
-    // 픽셀 하나 칠할 때마다(8Hz) 맵 전체 재렌더가 일어난다. 프레임 콜백 대신 인터벌을 쓰고,
+    // 픽셀 하나 칠할 때마다 맵 전체 재렌더가 일어난다. 공용 맥동 타이머 한 틱에 묶어 불고,
     // 이동 중·숨은 탭·레이어가 꺼져 있으면 아무것도 하지 않는다.
-    const FIRMS_PULSE_INTERVAL_MS = 125;
-    const tick = () => {
+    const scheduler = idlePulseSchedulerRef.current;
+    if (!scheduler) return;
+    return scheduler.subscribe((nowMs) => {
       if (movingRef.current || document.hidden) return;
       const map = mapRef.current?.getMap();
       if (!map || !isLayerVisible(map, "firms-flame")) return;
-      const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
+      const t = nowMs / 1000;
       const p0 = 0.94 + 0.06 * Math.sin(t * 3.2);
       const p1 = 0.94 + 0.06 * Math.sin(t * 3.2 + 2.1);
       const p2 = 0.94 + 0.06 * Math.sin(t * 3.2 + 4.2);
@@ -3156,9 +3365,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       } catch {
         /* style swap mid-frame */
       }
-    };
-    const id = window.setInterval(tick, FIRMS_PULSE_INTERVAL_MS);
-    return () => window.clearInterval(id);
+    });
   }, [firmsFiresData.length, mapLoaded, idlePulseOk]);
 
   useEffect(() => {
@@ -3170,13 +3377,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /** 공습 불꽃 네온 깜빡임 — 촛불처럼 불규칙하게 밝기만 흔든다 (크기는 고정) */
   useEffect(() => {
     if (!mapLoaded || liveuaStrikesData.length === 0 || prefersReducedMotion() || !idlePulseOk) return;
-    // 불꽃 깜빡임도 인터벌로 — 프레임 콜백을 60Hz로 깨울 이유가 없다
-    const STRIKE_FLICKER_INTERVAL_MS = 90;
-    const tick = () => {
+    // 불꽃 깜빡임도 공용 맥동 타이머 한 틱에 묶는다 — 프레임 콜백을 60Hz로 깨울 이유가 없다
+    const scheduler = idlePulseSchedulerRef.current;
+    if (!scheduler) return;
+    return scheduler.subscribe((nowMs) => {
       if (movingRef.current || document.hidden) return;
       const map = mapRef.current?.getMap();
       if (!map || !isLayerVisible(map, "liveua-strikes")) return;
-      const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
+      const t = nowMs / 1000;
       const flicker =
         0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 9.3)) * (0.6 + 0.4 * Math.sin(t * 23.7 + 1.3));
       try {
@@ -3186,9 +3394,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       } catch {
         /* style swap mid-frame */
       }
-    };
-    const id = window.setInterval(tick, STRIKE_FLICKER_INTERVAL_MS);
-    return () => window.clearInterval(id);
+    });
   }, [liveuaStrikesData.length, mapLoaded, idlePulseOk]);
 
   useEffect(() => {
@@ -3556,170 +3762,67 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    * 위치 접근자(htmlLat/Lng/Rotation/RotationAlignment)는 item만 보는 순수 함수라
    * ref로 최신값을 읽어도 안전하다 — deps에 넣으면 매 렌더 새 참조라 메모가 죽는다.
    */
+  /** 방위에 따라 그림이 바뀌는 마커의 인덱스 — 보통 비어 있다(항공기·선박은 symbol 레이어로 이동) */
+  const bearingMarkerIndices = useMemo(() => {
+    if (!htmlElement) return EMPTY_HTML_MARKER_INDICES;
+    const out: number[] = [];
+    for (let i = 0; i < htmlElementsData.length; i += 1) {
+      if (htmlMarkerNeedsBearing(htmlElementsData[i])) out.push(i);
+    }
+    return out.length > 0 ? out : EMPTY_HTML_MARKER_INDICES;
+  }, [htmlElementsData, htmlElement]);
+  const bearingMarkerIndexSet = useMemo(() => new Set(bearingMarkerIndices), [bearingMarkerIndices]);
+  /** 방위가 필요한 마커가 없으면 0으로 고정 — 지도 회전마다 전체 메모가 다시 돌지 않는다 */
+  const htmlMarkerBearing = htmlMarkerBearingDependency(htmlElementsData, mapBearingDeg);
+
+  /**
+   * HTML 마커 목록 — **메모이제이션 필수**.
+   *
+   * 이 map은 화면 마커 수만큼 <Marker> JSX를 만든다. GlobeDashboard는
+   * 상태가 64개라 티커·폴링 등 지도와 무관한 이유로도 자주 리렌더되는데,
+   * 그때마다 이 목록 전체가 재생성되고 React가 전부 diff했다.
+   *
+   * deps 설계:
+   *  - htmlElementsData : deconflict가 참조를 유지하므로(htmlOverlayDeconflict.ts)
+   *                       내용이 안 바뀌면 같은 배열 = 스킵된다. 두 최적화가 맞물린다.
+   *  - htmlElement      : GlobeDashboard의 useCallback. 언어·고도가 바뀌면 새로 생성되므로
+   *                       마커 DOM을 다시 만들어야 하는 시점과 정확히 일치한다.
+   *  - basemapMode      : 톤에 따라 팔레트가 달라짐
+   *  - bearingMarkerIndexSet : 방위가 필요한 마커가 바뀔 때만 바뀐다
+   *
+   * mapBearingDeg는 여기 묶지 않는다 — 방위가 필요한 마커는 아래 bearingHtmlMarkerNodes만
+   * 다시 만들고, 나머지 마커(대부분)는 5° 회전마다 재생성하지 않는다.
+   * 위치 접근자(htmlLat/Lng/Rotation/RotationAlignment)는 item만 보는 순수 함수라
+   * ref로 최신값을 읽어도 안전하다 — deps에 넣으면 매 렌더 새 참조라 메모가 죽는다.
+   */
   const htmlMarkerNodes = useMemo(() => {
     if (!htmlElement) return null;
-    const { htmlLat, htmlLng, htmlRotation, htmlRotationAlignment } =
-      htmlAccessorsRef.current;
-    return (
-            htmlElementsData.map((item, index) => {
-                const displayKind = String(
-                  (item as { displayKind?: string }).displayKind ?? "",
-                );
-                // markerId만 키로 씀 — bare `id` 폴백은 종류 간 키 충돌로
-                // 사망자·콜아웃·뉴스 네온이 한 Marker에 묶이는 원인이 됨
-                const markerId = String(
-                  (item as { markerId?: string }).markerId ??
-                    `${displayKind || "html"}-${index}`,
-                );
-                const enriched =
-                  displayKind === "ais-html"
-                    ? { ...(item as object), mapBearingDeg }
-                    : item;
-                const rotation = htmlRotation(enriched);
-                const alignment = htmlRotationAlignment(enriched);
-                const rotKey =
-                  alignment === "map" ? Math.round((((rotation % 360) + 360) % 360) / 5) * 5 : 0;
-                const milKind = String(
-                  (enriched as { militaryKind?: string | null }).militaryKind ?? "",
-                );
-                const disguised = Boolean((enriched as { disguised?: boolean }).disguised);
-                // 수상함만 옆모습 E/W — 항모·잠수함·위장선은 탑다운 헐 + 침로 회전
-                const sideProfileHull =
-                  !disguised &&
-                  (enriched as { category?: string }).category === "military" &&
-                  milKind !== "" &&
-                  milKind !== "unknown" &&
-                  milKind !== "carrier" &&
-                  milKind !== "submarine";
-                const headingRaw = Number(
-                  (enriched as { courseOverGround?: number; trueHeading?: number })
-                    .courseOverGround ??
-                    (enriched as { trueHeading?: number }).trueHeading ??
-                    0,
-                );
-                const relHeading = (((headingRaw - mapBearingDeg) % 360) + 360) % 360;
-                const headingKey = sideProfileHull
-                  ? relHeading > 180
-                    ? "w"
-                    : "e"
-                  : alignment === "map"
-                    ? String(rotKey)
-                    : "0";
-                // 전부 viewport — map pitch면 사망자만 기울며 같은 좌표의 콜아웃·네온과 한 덩어리처럼 보임
-                const pitchAlignment = "viewport" as const;
-                // MapLibre는 react-globe htmlAltitude를 무시 → 픽셀 오프셋으로 종류 분리
-                // (음수=왼쪽/위). 전장에서 사망자·콜아웃·네온이 겹쳐 묶이지 않게 함.
-                const markerOffset =
-                  displayKind === "casualty-skull"
-                    ? ([0, 30] as [number, number])
-                    : displayKind === "situation-callout"
-                      ? ([-8, -16] as [number, number])
-                      : displayKind === "news-stream-neon" ||
-                          displayKind === "ukraine-gdelt-neon" ||
-                          displayKind === "telegram-neon"
-                        ? ([18, 8] as [number, number])
-                        : undefined;
-                return (
-                <Marker
-                  /**
-                   * key는 **markerId만**. 이전에는 `-r${rotKey}-b${bearingKey}-h${headingKey}`가
-                   * 붙어 있어서, 지도를 5° 회전할 때마다 해당 마커가 통째로
-                   * 언마운트→재마운트됐다 (DOM 파괴 + htmlElement() 재호출 +
-                   * innerHTML 재파싱). 회전 드래그가 끊기던 주원인.
-                   *
-                   * 회전/침로 변화는 아래 ref 콜백의 data-markerSig가 이미
-                   * 정확히 감지해 필요한 경우에만 DOM을 다시 만든다 —
-                   * key가 그 방어를 무력화하고 있었다.
-                   */
-                  key={`html-marker-${markerId}`}
-                  longitude={htmlLng(item)}
-                  latitude={htmlLat(item)}
-                  anchor="center"
-                  offset={markerOffset}
-                  rotation={rotation}
-                  rotationAlignment={alignment}
-                  pitchAlignment={pitchAlignment}
-                  /**
-                   * 기본 0.2면 구체 뒤편(유럽 기지 등)이 한반도 쪽에서 비쳐 보임.
-                   *
-                   * ⚠️ 비용 주의: 이 값이 있으면 MapLibre가 마커마다 오클루전
-                   * 판정을 돌리고, terrain이 켜져 있으면 표고 조회까지 탄다.
-                   * 화면 마커가 수백 개이므로 프레임당 비용이 곱해진다.
-                   * → Ultra-Lite에서 terrain을 끄는 이유 (basemapMode.ts).
-                   * 근본 해결은 아이콘성 마커를 symbol 레이어로 옮기는 것.
-                   */
-                  opacityWhenCovered={0}
-                >
-                  <div
-                    ref={(node) => {
-                      if (!node) return;
-                      // markerId·본문까지 시그에 포함 — 종류별 공통 sig로 DOM이 재사용되며
-                      // 사망자/콜아웃/네온이 한 노드에 섞이던 문제 방지
-                      const typed = enriched as {
-                        markerId?: string;
-                        displayKind?: string;
-                        killed?: number;
-                        wounded?: number;
-                        warheads?: number;
-                        killedLabel?: string;
-                        title?: string;
-                        body?: string;
-                        accent?: string;
-                        link?: string;
-                        militaryKind?: string | null;
-                        headingDeg?: number;
-                        lat?: number;
-                        orbitLat?: number;
-                      };
-                      const reconHalo =
-                        (typed.displayKind ?? displayKind) === "recon-sat-html" &&
-                        typed.orbitLat != null &&
-                        typed.lat != null &&
-                        Math.abs(typed.orbitLat - typed.lat) > 0.12;
-                      const sig = [
-                        typed.markerId ?? markerId,
-                        typed.displayKind ?? displayKind,
-                        typed.killed ?? "",
-                        typed.wounded ?? "",
-                        typed.warheads ?? "",
-                        typed.killedLabel ?? "",
-                        typed.title ?? "",
-                        typed.body ?? "",
-                        typed.accent ?? "",
-                        typed.link ?? "",
-                        /**
-                         * 이전에는 mapBearingDeg·courseOverGround·trueHeading 원값을 넣었다.
-                         * 이 값들은 카메라를 5° 돌릴 때마다 바뀌므로, 실제 그림이 그대로인데도
-                         * 회전 내내 DOM을 다시 만들었다.
-                         *
-                         * headingKey는 **실제로 렌더되는 방향**만 담는다 —
-                         * 옆모습 실루엣은 "e"/"w" 둘 뿐이고, map-aligned는 5° 양자화,
-                         * 나머지는 "0". 즉 그림이 실제로 뒤집힐 때만 재생성된다.
-                         */
-                        headingKey,
-                        typed.militaryKind ?? "",
-                        reconHalo ? "halo" : "ground",
-                        typed.headingDeg != null
-                          ? String(Math.round((((typed.headingDeg % 360) + 360) % 360) / 15) * 15)
-                          : "",
-                        // 톤이 바뀌면 팔레트가 달라지므로 DOM을 다시 만들어야 함
-                        basemapMode,
-                        // 마커 문구는 만들 때의 언어로 굳는다. 언어가 바뀌면 DOM을 다시 만든다.
-                        uiLang,
-                      ].join("|");
-                      if (node.dataset.markerSig === sig && node.childElementCount > 0) return;
-                      node.replaceChildren();
-                      const el = htmlElement(enriched);
-                      node.appendChild(el);
-                      node.dataset.markerSig = sig;
-                    }}
-                  />
-                </Marker>
-                );
-              })
+    const ctx: HtmlMarkerRenderContext = {
+      ...htmlAccessorsRef.current,
+      htmlElement,
+      basemapMode,
+      uiLang,
+    };
+    return htmlElementsData.map((item, index) =>
+      bearingMarkerIndexSet.has(index) ? null : renderHtmlMarkerNode(item, index, 0, ctx),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [htmlElementsData, htmlElement, mapBearingDeg, basemapMode, uiLang]);
+  }, [htmlElementsData, htmlElement, basemapMode, uiLang, bearingMarkerIndexSet]);
+
+  /** 방위에 따라 그림이 바뀌는 마커만 5° 회전마다 다시 만든다 — 보통 비어 있어 아무 일도 안 한다 */
+  const bearingHtmlMarkerNodes = useMemo(() => {
+    if (!htmlElement || bearingMarkerIndices.length === 0) return null;
+    const ctx: HtmlMarkerRenderContext = {
+      ...htmlAccessorsRef.current,
+      htmlElement,
+      basemapMode,
+      uiLang,
+    };
+    return bearingMarkerIndices.map((index) =>
+      renderHtmlMarkerNode(htmlElementsData[index], index, mapBearingDeg, ctx),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bearingMarkerIndices, htmlElement, basemapMode, uiLang, htmlMarkerBearing]);
 
   /** entryOrbitCamera 와 동일 — 맵 마운트·configureGlobe 사이 카메라 점프 방지 */
   const initialCamera = globeViewToMapLibre(entryOrbitCamera());
@@ -5567,6 +5670,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         )}
 
         {htmlMarkerNodes}
+        {bearingHtmlMarkerNodes}
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
       </Map>
