@@ -9,7 +9,7 @@ import { sunPoint } from "./celestial";
 import { directionMatrix, globeDisc, worldVector, type GlobeCamera } from "./celestialView";
 
 /** 윤곽 바깥으로 번지는 두께(윤곽 반지름 대비) */
-export const ATMOSPHERE_OUTER = 0.075;
+export const ATMOSPHERE_OUTER = 0.1;
 /** 윤곽 안쪽으로 들어오는 두께(윤곽 반지름 대비) */
 export const ATMOSPHERE_INNER = 0.022;
 /** 둘레를 나누는 색 정지점 수 */
@@ -103,11 +103,11 @@ export function radialProfile(): Array<{ offset: number; alpha: number }> {
   const out = (k: number) => limb + (1 - limb) * k;
   return [
     { offset: 0, alpha: 0 },
-    { offset: limb * 0.55, alpha: 0.1 },
-    { offset: limb, alpha: 0.62 },
-    { offset: out(0.14), alpha: 0.42 },
-    { offset: out(0.38), alpha: 0.18 },
-    { offset: out(0.68), alpha: 0.05 },
+    { offset: limb * 0.55, alpha: 0.14 },
+    { offset: limb, alpha: 0.82 },
+    { offset: out(0.14), alpha: 0.6 },
+    { offset: out(0.38), alpha: 0.3 },
+    { offset: out(0.68), alpha: 0.09 },
     { offset: 1, alpha: 0 },
   ];
 }
