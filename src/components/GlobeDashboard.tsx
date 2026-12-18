@@ -147,6 +147,7 @@ import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { MarketMoversCard } from "@/components/globe/MarketMoversCard";
+import { GpsJamDeltaCard } from "@/components/globe/GpsJamDeltaCard";
 import type { MoverNews } from "@/lib/marketMovers";
 import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { bannerMarketFor } from "@/lib/flashBanner";
@@ -3669,11 +3670,20 @@ export function GlobeDashboard({
     polygons: gpsJamPolygons,
     date: gpsJamDate,
     status: gpsJamStatus,
+    mode: gpsJamMode,
+    surgeZones: gpsJamSurgeZones,
+    realtime: gpsJamRealtime,
   } = useGpsJamLayer({
     enabled: showGpsInterference,
     view: layerViewState,
     radiusDeg: VIEWPORT_RADIUS_BY_TIER[globeLod.tier] + 8,
   });
+
+  /** GPS 재밍 급증 권역 카드 — 누르면 그 권역으로 날아간다 */
+  const onGpsJamSurgeFly = useCallback(
+    (lat: number, lng: number) => unifiedFlyTo(lat, lng, 0.45, 900),
+    [unifiedFlyTo],
+  );
 
   const viinaDisplay = useMemo(
     () =>
@@ -8346,6 +8356,18 @@ export function GlobeDashboard({
           onOpenMarket={openDeskMarket}
         />
       )}
+      {/* GPS 재밍 레이어가 켜졌을 때만: 어제 대비 급증한 권역 카드 */}
+      {!landingCurtainActive && !isPhoneUi && !isEconomyViewer && !anyCaseWindowOpen && showGpsInterference ? (
+        <GpsJamDeltaCard
+          lang={labelLanguage}
+          status={gpsJamStatus}
+          mode={gpsJamMode}
+          date={gpsJamDate}
+          surgeZones={gpsJamSurgeZones}
+          realtime={gpsJamRealtime}
+          onFlyTo={onGpsJamSurgeFly}
+        />
+      ) : null}
     </main>
     </LocaleProvider>
   );

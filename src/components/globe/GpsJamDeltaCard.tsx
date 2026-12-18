@@ -1,0 +1,196 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import {
+  SURGE_DELTA_PP,
+  zoneCoordLabel,
+  type GpsJamMode,
+  type GpsJamRealtimeInfo,
+  type SurgeZone,
+} from "@/lib/gpsJamRealtime";
+import { zc } from "@/lib/uiStack";
+
+/**
+ * GPS 재밍 레이어가 켜졌을 때 지도에 뜨는 작은 급증 권역 카드.
+ *
+ * 어제 GPSJam 기준선보다 실시간 ADS-B NIC·NACp 저하 비율이 +20%p 넘게 오른 권역을
+ * 위에서부터 보여 준다. 권역을 누르면 지도가 그 자리로 날아간다. 실시간 표본을 못 받으면
+ * 빈 목록을 채우지 않고 「어제 기준만 보임」이라고 적는다. 출처는 ADS-B NIC/NACp · GPSJam.org.
+ */
+
+const COLLAPSE_KEY = "straitdesk-gps-jam-delta-collapsed";
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(value: boolean): void {
+  try {
+    window.localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
+  } catch {
+    /* 저장소가 막혀 있어도 카드는 그대로 돈다 */
+  }
+}
+
+function formatDeltaPp(value: number): string {
+  const abs = Math.abs(value);
+  return Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
+}
+
+function formatUtcTime(iso: string | null | undefined): string | null {
+  if (!iso || iso.length < 16) return null;
+  return `${iso.slice(11, 16)} UTC`;
+}
+
+export type GpsJamDeltaCardProps = {
+  lang: LabelLanguage;
+  status: "idle" | "loading" | "ok" | "error";
+  mode: GpsJamMode | null;
+  date: string | null;
+  surgeZones: readonly SurgeZone[];
+  realtime: GpsJamRealtimeInfo | null;
+  onFlyTo: (lat: number, lng: number) => void;
+};
+
+export function GpsJamDeltaCard({
+  lang,
+  status,
+  mode,
+  date,
+  surgeZones,
+  realtime,
+  onFlyTo,
+}: GpsJamDeltaCardProps) {
+  const en = lang === "en";
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    setCollapsed(readCollapsed());
+  }, []);
+
+  // 레이어가 꺼져 첫 요청 전이면 그리지 않는다
+  if (status === "idle") return null;
+
+  const toggle = () => {
+    setCollapsed((prev) => {
+      writeCollapsed(!prev);
+      return !prev;
+    });
+  };
+
+  const observed = formatUtcTime(realtime?.observedAt);
+  const csvOnly = mode !== "realtime+csv";
+
+  return (
+    <aside
+      data-gps-jam-delta
+      aria-label={en ? "GPS jamming surge zones" : "GPS 재밍 급증 권역"}
+      className={`cv-desktop-only pointer-events-auto fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 w-[min(18rem,calc(100vw-1.5rem))] border border-cv-line/50 bg-cv-layer/92 text-cv-text shadow-xl sm:left-4 ${zc("mapControl")}`}
+    >
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={!collapsed}
+        className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left"
+      >
+        <span className="min-w-0 flex-1 text-caption font-bold leading-none">
+          {en ? "GPS jam surges" : "GPS 재밍 급증"}
+        </span>
+        {status === "ok" && surgeZones.length > 0 ? (
+          <span className="rounded-full bg-cv-danger/20 px-1.5 py-0.5 font-mono text-micro font-semibold text-cv-danger">
+            {surgeZones.length}
+          </span>
+        ) : null}
+        <span aria-hidden className="font-mono text-micro text-cv-text3">
+          {collapsed ? "\u25B8" : "\u25BE"}
+        </span>
+      </button>
+
+      {collapsed ? null : (
+        <div className="border-t border-cv-line/40 px-2.5 pb-2 pt-1.5">
+          {status === "loading" ? (
+            <p className="text-micro leading-snug text-cv-text3">
+              {en
+                ? "Sampling live ADS-B (NIC/NACp)…"
+                : "실시간 ADS-B(NIC/NACp) 표본 확인 중…"}
+            </p>
+          ) : status === "error" ? (
+            <p className="text-micro leading-snug text-cv-text3">
+              {en ? "GPSJam data could not be loaded." : "GPSJam 자료를 불러오지 못했습니다."}
+            </p>
+          ) : csvOnly ? (
+            <p className="text-micro leading-snug text-cv-text3">
+              {en
+                ? "No live ADS-B sample right now — yesterday's map only."
+                : "실시간 ADS-B 표본이 없어 어제 기준 지도만 보입니다."}
+            </p>
+          ) : surgeZones.length > 0 ? (
+            <>
+              <p className="mb-1 text-micro leading-snug text-cv-text3">
+                {en
+                  ? `Up ${SURGE_DELTA_PP}pp or more vs yesterday (${date ?? "—"})`
+                  : `어제(${date ?? "—"}) 대비 +${SURGE_DELTA_PP}%p 이상`}
+              </p>
+              <ul className="flex flex-col divide-y divide-cv-line/30" data-gps-jam-surge-zones>
+                {surgeZones.slice(0, 5).map((zone) => (
+                  <li key={zone.id}>
+                    <button
+                      type="button"
+                      onClick={() => onFlyTo(zone.lat, zone.lng)}
+                      title={en ? "Fly to this zone" : "이 권역으로 이동"}
+                      className="flex w-full items-baseline gap-2 py-1.5 text-left transition hover:text-cv-warn"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-caption font-semibold">
+                        {(en ? zone.nameEn : zone.name) || zoneCoordLabel(zone.lat, zone.lng)}
+                      </span>
+                      <span className="shrink-0 font-mono text-caption font-semibold text-cv-danger">
+                        +{formatDeltaPp(zone.deltaPp)}%p
+                      </span>
+                      <span className="shrink-0 font-mono text-micro text-cv-text3">
+                        {en ? `${zone.total} ac` : `${zone.total}대`}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-micro leading-snug text-cv-text3">
+              {en
+                ? `No zone is up more than +${SURGE_DELTA_PP}pp vs yesterday.`
+                : `어제 대비 +${SURGE_DELTA_PP}%p 넘게 오른 권역이 없습니다.`}
+            </p>
+          )}
+
+          {status === "ok" && !csvOnly ? (
+            <p className="mt-1.5 border-t border-cv-line/30 pt-1.5 font-mono text-micro leading-snug text-cv-text3">
+              {observed
+                ? en
+                  ? `${realtime?.aircraft ?? 0} aircraft sampled · ${observed}`
+                  : `표본 ${realtime?.aircraft ?? 0}대 · ${observed}`
+                : en
+                  ? `${realtime?.aircraft ?? 0} aircraft sampled`
+                  : `표본 ${realtime?.aircraft ?? 0}대`}
+              {realtime?.rateLimited || (realtime?.failedRequests ?? 0) > 0
+                ? en
+                  ? " · partial"
+                  : " · 일부 실패"
+                : ""}
+            </p>
+          ) : null}
+
+          <p className="mt-1 font-mono text-micro leading-snug text-cv-text3">
+            {en
+              ? "Sources: ADS-B NIC/NACp (adsb.lol) · GPSJam.org"
+              : "출처: ADS-B NIC/NACp (adsb.lol) · GPSJam.org"}
+          </p>
+        </div>
+      )}
+    </aside>
+  );
+}
