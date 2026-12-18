@@ -139,10 +139,10 @@ export const NIGHT_CITY_DOT_FILTER = [
 /**
  * 도시 불빛이 지상에서 차지하는 반경(km)을 화면 px로 옮기는 식.
  * 줌 z에서 한 픽셀은 적도에서 40,075,017m / (512 × 2^z)이고, 도시가 몰린 위도 35도에서는 cos(35°)배로 줄어든다.
- * 점 하나는 NASA 격자(0.05도, 약 5km) 한 칸에서 뽑은 것이라 번짐 반경은 그 두세 칸인 12km로 잡았다(시작값). 도시권은 점이 모여서 커 보인다.
+ * 점 하나는 NASA 격자(0.05도, 약 5km) 한 칸에서 뽑은 것이라 번짐 반경은 7km로 잡았다. 12km일 때 위성 사진보다 알갱이가 커 보였다(시작값). 도시권은 점이 모여서 커 보인다.
  * 멀리서는 도시가 1~3px 점이 되고, 줌이 오르면 지상 크기 그대로 커진다. 반경은 줌 1 오를 때마다 2배다.
  */
-export const NIGHT_HEAT_GROUND_RADIUS_KM = 12;
+export const NIGHT_HEAT_GROUND_RADIUS_KM = 7;
 export const NIGHT_HEAT_REF_LAT_DEG = 35;
 /** 도시 불빛 반경이 몇 px인가. 렌더 비용 때문에 위로 100px, 아래로 2px(화면 점 하나의 번짐)에서 자른다. */
 export function nightHeatRadiusPx(zoom: number): number {
@@ -171,7 +171,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     paint: {
       // w는 heat.json이 도시 면·도로·작은 도시에서 뽑은 점마다 가진 값(0.1~1)이다. NASA 밝기 e와 도시 크기가 이미 들어 있다.
       "heatmap-weight": ["get", "w"],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.3, 4, 1.3, 6, 0.6, 8, 0.4, 10, 0.4],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.0, 4, 1.0, 6, 0.5, 8, 0.35, 10, 0.35],
       "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], ...HEAT_RADIUS_STOPS],
       "heatmap-color": [
         "interpolate",
@@ -213,13 +213,13 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["linear"],
         ["zoom"],
         3,
-        scaled(3),
+        scaled(1.65),
         6.5,
-        scaled(6),
+        scaled(3.3),
         9,
-        scaled(14),
+        scaled(7.7),
         11,
-        scaled(24),
+        scaled(13.2),
       ],
     },
   },
@@ -246,13 +246,13 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["linear"],
         ["zoom"],
         3,
-        scaled(0.5),
+        scaled(0.28),
         6.5,
-        scaled(0.8),
+        scaled(0.44),
         9,
-        scaled(1.8),
+        scaled(0.99),
         11,
-        scaled(3),
+        scaled(1.65),
       ],
     },
   },
@@ -279,11 +279,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["linear"],
         ["zoom"],
         3,
-        scaled(3),
+        scaled(1.65),
         6.5,
-        scaled(6),
+        scaled(3.3),
         8,
-        scaled(10),
+        scaled(5.5),
       ],
     },
   },
@@ -309,11 +309,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["linear"],
         ["zoom"],
         3,
-        scaled(0.5),
+        scaled(0.28),
         6.5,
-        scaled(0.9),
+        scaled(0.5),
         8,
-        scaled(1.4),
+        scaled(0.77),
       ],
     },
   },
@@ -331,8 +331,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     max: 0.55,
     paint: {
       "line-color": nightRamp(0.9),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 2, 6, 7, 9, 16],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 6, 9, 9, 22],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 1.2, 6, 4.2, 9, 10],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.5, 6, 5.5, 9, 14],
     },
   },
   {

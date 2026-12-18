@@ -506,13 +506,13 @@ describe("히트맵 반경은 지상 거리에서 나온다", () => {
     const { nightHeatRadiusPx } = await import("./nightLightsGlobal");
     expect(nightHeatRadiusPx(0)).toBe(2);
     expect(nightHeatRadiusPx(10)).toBe(100);
-    expect(nightHeatRadiusPx(5) / nightHeatRadiusPx(4)).toBeCloseTo(2, 5);
     expect(nightHeatRadiusPx(6) / nightHeatRadiusPx(5)).toBeCloseTo(2, 5);
+    expect(nightHeatRadiusPx(7) / nightHeatRadiusPx(6)).toBeCloseTo(2, 5);
   });
-  it("줌 6(카메라 약 1,650km)에서 12km는 약 12px이다", async () => {
+  it("줌 6(카메라 약 1,650km)에서 7km는 약 7px이다", async () => {
     const { nightHeatRadiusPx } = await import("./nightLightsGlobal");
-    expect(nightHeatRadiusPx(6)).toBeGreaterThan(11);
-    expect(nightHeatRadiusPx(6)).toBeLessThan(13);
+    expect(nightHeatRadiusPx(6)).toBeGreaterThan(6);
+    expect(nightHeatRadiusPx(6)).toBeLessThan(8);
   });
 });
 
