@@ -6779,6 +6779,7 @@ export function GlobeDashboard({
         setAskLayersOpen={setAskLayersOpen}
         handleViewerModeChange={handleViewerModeChange}
         globeRef={globeRef}
+        onFlyToCoords={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)}
         getSceneForShare={getSceneForShareResolved}
         captureFrameOverride={captureFrameResolved}
         setChromeCoachStep={setChromeCoachStep}
