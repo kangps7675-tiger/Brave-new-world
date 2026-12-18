@@ -1,6 +1,6 @@
 /**
  * 지구본 테두리의 대기 산란. 지구본 윤곽(`globeDisc`)을 따라 얇은 띠를 그리고, 띠 위 각 방향의 색을 해와
- * 이루는 각으로 정한다. 해 쪽은 푸른 빛, 낮밤 경계는 주황, 밤 쪽은 거의 꺼진다.
+ * 이루는 각으로 정한다. 해 쪽은 푸른 빛, 낮밤 경계는 옅은 앰버·피치, 밤 쪽은 거의 꺼진다.
  *
  * MapLibre 지도 안에서 계산하지 않고 2D 캔버스 하나로 그린다. 값이 모두 카메라와 해 위치뿐이라 지도가 움직일 때만
  * 다시 그리면 된다. 색·두께·세기는 화면을 보고 잡은 값이 아니라 시작값이다.
@@ -17,8 +17,16 @@ const SAMPLES = 72;
 
 type Rgb = readonly [number, number, number];
 const DAY_RGB: Rgb = [112, 172, 255];
-const TWILIGHT_RGB: Rgb = [255, 146, 72];
+/**
+ * 낮밤 경계의 노을 — 선명한 주황(예전 255,146,72)은 구름과 겹쳐 screen으로 얹히면 불덩이·폭격 구름처럼 튀었다.
+ * 채도와 밝기를 낮춘 소프트 앰버·피치 톤으로 은은하게 넘어가게 한다.
+ */
+const TWILIGHT_RGB: Rgb = [226, 172, 134];
 const NIGHT_RGB: Rgb = [40, 78, 150];
+/** 방향별 세기 — 낮 쪽이 가장 세고 경계 노을은 그보다 은은하다. 밤 쪽은 거의 꺼진다 */
+const DAY_WEIGHT = 0.95;
+const TWILIGHT_WEIGHT = 0.4;
+const NIGHT_WEIGHT = 0.1;
 
 export type LimbLight = {
   /** 해가 정면으로 비치는 쪽일수록 1 */
@@ -81,10 +89,9 @@ export function limbColorStops(cam: GlobeCamera, date: Date): LimbStop[] {
   for (let i = 0; i <= SAMPLES; i++) {
     const phi = (i / SAMPLES) * Math.PI * 2;
     const light = limbLightFromDot(limbDot(phi, sun, cam.radiusPx, disc.dist));
-    // 낮 쪽이 가장 세고 경계가 그다음이다. 밤 쪽은 아주 옅다.
-    const wDay = light.day * 0.95;
-    const wTw = light.twilight * 0.7;
-    const wNight = light.night * 0.1;
+    const wDay = light.day * DAY_WEIGHT;
+    const wTw = light.twilight * TWILIGHT_WEIGHT;
+    const wNight = light.night * NIGHT_WEIGHT;
     const total = wDay + wTw + wNight;
     const mix = (k: 0 | 1 | 2) => (DAY_RGB[k] * wDay + TWILIGHT_RGB[k] * wTw + NIGHT_RGB[k] * wNight) / (total || 1);
     const alpha = Math.min(1, total);

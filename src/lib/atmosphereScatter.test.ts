@@ -111,6 +111,21 @@ describe("limbColorStops", () => {
     const top = stops[54].rgba.match(/rgba\((\d+),(\d+),(\d+)/)!;
     expect(Number(top[1])).toBeGreaterThan(Number(top[3]));
   });
+
+  it("경계 노을은 불덩이처럼 튀지 않게 채도·밝기·알파를 낮춘 소프트 앰버다", () => {
+    const equinox = new Date("2026-03-20T12:00:00Z");
+    const stops = limbColorStops(sunOnRight(equinox), equinox);
+    const top = stops[54].rgba.match(/rgba\((\d+),(\d+),(\d+),([0-9.]+)\)/)!;
+    const [r, b] = [Number(top[1]), Number(top[3])];
+    const alpha = Number(top[4]);
+    // 은은하게 남을 만큼은 보이되, 예전 선명한 주황(알파 약 0.72)보다 낮다
+    expect(alpha).toBeGreaterThan(0.3);
+    expect(alpha).toBeLessThan(0.5);
+    // 빨강 우세는 유지하되 채도를 낮춰 빨강·파랑 간극을 줄인다(예전 약 173)
+    expect(r).toBeGreaterThan(b);
+    expect(r - b).toBeLessThan(120);
+    expect(r).toBeLessThan(255);
+  });
 });
 
 describe("radialProfile", () => {
