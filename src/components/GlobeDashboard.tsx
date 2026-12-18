@@ -188,6 +188,7 @@ import type { MobileAppTab } from "@/lib/mobileApp/tabs";
 import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
+import { InternetOutagePanel } from "@/components/globe/InternetOutagePanel";
 import {
   dockLayerFlags,
   isFrontViewId,
@@ -7373,6 +7374,21 @@ export function GlobeDashboard({
                     : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
                 content: (
         <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />
+                ),
+              },
+              {
+                id: "outage",
+                label: labelLanguage === "en" ? "Blackout" : "차단",
+                title:
+                  labelLanguage === "en"
+                    ? "Country-wide internet blackout alerts · IODA"
+                    : "국가 단위 인터넷 차단 경보 · IODA",
+                content: (
+                  <InternetOutagePanel
+                    lang={labelLanguage}
+                    compact={isPhoneUi}
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+                  />
                 ),
               },
             ]}
