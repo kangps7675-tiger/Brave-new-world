@@ -122,7 +122,7 @@ export function LiveTelemetryStrip({
           role="group"
           aria-label={label}
           title={label}
-          className={`pointer-events-none flex max-w-full flex-wrap items-center justify-center rounded-[2px] border border-cv-line/70 bg-cv-layer font-mono text-micro tabular-nums text-cv-text2 shadow-lg ${
+          className={`pointer-events-none flex max-w-full flex-wrap items-center justify-center rounded-[2px] border border-cv-termLine bg-cv-termBg font-mono text-micro tabular-nums text-cv-termText shadow-[0_8px_20px_rgba(0,0,0,0.55)] ${
             compact
               ? "gap-x-1 gap-y-0.5 px-2 py-0.5"
               : "gap-2 px-2.5 py-1"
@@ -137,7 +137,7 @@ export function LiveTelemetryStrip({
             return (
               <span key={channel} className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                 {index > 0 && !compact ? (
-                  <span aria-hidden className="mr-1 h-2.5 w-px shrink-0 bg-cv-line" />
+                  <span aria-hidden className="mr-1 h-2.5 w-px shrink-0 bg-cv-termLine" />
                 ) : null}
                 <span className="relative flex h-1.5 w-1.5 shrink-0 items-center justify-center">
                   {/* 응답이 올 때마다 key가 바뀌어 번짐이 처음부터 다시 돈다 */}
@@ -146,31 +146,31 @@ export function LiveTelemetryStrip({
                       key={lastAt ?? 0}
                       aria-hidden
                       data-live-pulse={channel}
-                      className="cv-live-dot-ping absolute inset-0 rounded-full bg-cv-ok"
+                      className="cv-live-dot-ping absolute inset-0 rounded-full bg-cv-up"
                     />
                   ) : null}
                   <span
                     aria-hidden
                     className={`relative h-1.5 w-1.5 rounded-full ${
-                      pulsing ? "bg-cv-ok" : "bg-cv-text3/60"
+                      pulsing ? "bg-cv-up" : "bg-cv-termMuted/50"
                     }`}
                   />
                 </span>
-                <span className="tracking-[0.06em] text-cv-text3">
+                <span className="tracking-[0.08em] text-cv-amberText">
                   {en ? meta.code : meta.ko}
                 </span>
-                {amount ? <span className="text-cv-text">{amount}</span> : null}
+                {amount ? <span className="tabular-nums text-cv-termText">{amount}</span> : null}
               </span>
             );
           })}
           {age ? (
             <span
-              className={`flex shrink-0 items-center gap-1 whitespace-nowrap text-cv-text3 ${
-                compact ? "" : "ml-auto border-l border-cv-line/70 pl-2"
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap text-cv-termMuted ${
+                compact ? "" : "ml-auto border-l border-cv-termLine pl-2"
               }`}
             >
               {compact ? null : (
-                <span aria-hidden className="text-cv-ok">
+                <span aria-hidden className="text-cv-up">
                   ⟳
                 </span>
               )}
@@ -192,11 +192,11 @@ export function LiveTelemetryStrip({
             onClick={noticeTarget}
             aria-live="polite"
             title={en ? "Fly to the new event" : "새 사건 자리로 이동"}
-            className="pointer-events-auto flex max-w-[min(92vw,26rem)] items-center gap-1.5 rounded-[2px] border border-cv-line/70 bg-cv-layer px-2.5 py-1 text-left font-mono text-micro text-cv-text shadow-lg transition hover:border-cv-lineStrong hover:bg-cv-layer2 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+            className="pointer-events-auto flex max-w-[min(92vw,26rem)] items-center gap-1.5 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2.5 py-1 text-left font-mono text-micro text-cv-termText shadow-[0_8px_20px_rgba(0,0,0,0.55)] transition hover:border-cv-amber/50 hover:bg-cv-termPanel focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
           >
-            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-warn" />
+            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-amber" />
             <span className="truncate">{noticeText}</span>
-            <span aria-hidden className="shrink-0 text-cv-text3">
+            <span aria-hidden className="shrink-0 text-cv-amberText">
               →
             </span>
           </button>
@@ -204,9 +204,9 @@ export function LiveTelemetryStrip({
           <p
             data-live-arrival-notice
             aria-live="polite"
-            className="pointer-events-none flex max-w-[min(92vw,26rem)] items-center gap-1.5 rounded-[2px] border border-cv-line/70 bg-cv-layer px-2.5 py-1 font-mono text-micro text-cv-text shadow-lg"
+            className="pointer-events-none flex max-w-[min(92vw,26rem)] items-center gap-1.5 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2.5 py-1 font-mono text-micro text-cv-termText shadow-[0_8px_20px_rgba(0,0,0,0.55)]"
           >
-            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-ok" />
+            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-up" />
             <span className="truncate">{noticeText}</span>
           </p>
         )

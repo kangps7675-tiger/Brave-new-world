@@ -67,13 +67,13 @@ export function SituationPill({
         aria-controls={panelId}
         aria-haspopup="dialog"
         data-situation-pill
-        className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-1 text-meta shadow-lg transition ${
+        className={`flex items-center gap-2 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-meta shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition ${
           open
-            ? "border-cv-focus/60 bg-cv-layer/90 text-cv-text"
-            : "border-cv-line/60 bg-cv-layer/70 text-cv-text hover:border-cv-lineStrong hover:bg-cv-layer/90"
+            ? "border-cv-amber/70 bg-cv-termBg text-cv-termText"
+            : "border-cv-termLine bg-cv-termBg/95 text-cv-termText hover:border-cv-amber/50"
         }`}
       >
-        <span className="font-semibold">{en ? "Situation" : "상황"}</span>
+        <span className="font-bold uppercase tracking-[0.08em] text-cv-amberText">{en ? "Situation" : "상황"}</span>
         {SITUATION_BUCKETS.map((bucket) => (
           <span
             key={bucket}
@@ -81,20 +81,20 @@ export function SituationPill({
             data-situation-bucket={bucket}
             title={`${en ? BUCKET_LABEL[bucket].en : BUCKET_LABEL[bucket].ko} ${counts[bucket]}${en ? "" : "건"}`}
           >
-            <span className="text-cv-text3">{en ? BUCKET_LABEL[bucket].short.en : BUCKET_LABEL[bucket].short.ko}</span>
+            <span className="text-cv-termMuted">{en ? BUCKET_LABEL[bucket].short.en : BUCKET_LABEL[bucket].short.ko}</span>
             <span className="font-semibold">{counts[bucket]}</span>
           </span>
         ))}
-        {total === 0 ? <span className="text-cv-text3">{en ? "no case yet" : "아직 사건 없음"}</span> : null}
+        {total === 0 ? <span className="text-cv-termMuted">{en ? "no case yet" : "아직 사건 없음"}</span> : null}
         {top?.changed ? (
           <span
             className="inline-block h-1.5 w-1.5 rounded-full"
-            style={{ background: "rgb(var(--cv-warn))" }}
+            style={{ background: "rgb(var(--cv-amber))" }}
             title={en ? `Indications: ${top.label.en} ${top.levelLabel.en}` : `징후 평가: ${top.label.ko} ${top.levelLabel.ko}`}
             aria-hidden
           />
         ) : null}
-        <span aria-hidden className="text-micro opacity-70">
+        <span aria-hidden className="text-micro text-cv-amberText">
           {open ? "▴" : "▾"}
         </span>
       </button>
@@ -105,11 +105,12 @@ export function SituationPill({
           role="dialog"
           data-situation-window
           aria-label={en ? "Intelligence briefing" : "정보 브리핑"}
-          className={`absolute right-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-cv-paperLine bg-cv-paper p-2 shadow-xl`}
+          className={`absolute right-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 text-cv-termText shadow-[0_18px_48px_rgba(0,0,0,0.7)]`}
         >
           <IntelBriefingPanel
             watch={watch}
             en={en}
+            tone="terminal"
             onOpenCase={(id) => {
               setOpen(false);
               onOpenCase(id);

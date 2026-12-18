@@ -39,6 +39,21 @@
   --cv-ink-2: 91 79 61; /* #5b4f3d */
   --cv-brown: 107 74 34; /* #6b4a22 */
   --cv-mark: 142 42 32; /* #8e2a20 */
+  /*
+   * 블룸버그 터미널 팔레트(2026-12-19) — 지구본 메인 HUD 전용.
+   * 흑요석 바탕·1px 헤어라인·호박색 섹션 머리·초록/빨강 등락. 기하(2px 모서리,
+   * 1px 선, 등폭 숫자)는 IBM Carbon을 따르고 색만 터미널로 바꾼 층이다.
+   * 종이색(cv-paper)은 사건 파일·공식 원문·심층 보고서 안에만 남긴다.
+   */
+  --cv-term-bg: 9 12 16; /* #090c10 흑요석 바탕 */
+  --cv-term-panel: 13 17 23; /* #0d1117 패널 머리·탭 바탕 */
+  --cv-term-line: 30 38 51; /* #1e2633 1px 헤어라인 */
+  --cv-term-text: 230 237 243; /* #e6edf3 본문 */
+  --cv-term-muted: 139 148 158; /* #8b949e 시각·보조 */
+  --cv-amber: 245 158 11; /* #f59e0b 단자 호박색 */
+  --cv-amber-text: 251 191 36; /* #fbbf24 호박색 글자 */
+  --cv-up: 34 197 94; /* #22c55e 상승 */
+  --cv-down: 239 68 68; /* #ef4444 하락 */
   /* MapLegend + intel stack clearance (collapsed default; expanded via JS measure) */
   --bottom-intel-stack-clearance: 3.5rem;
   --bottom-chrome-floor: calc(0.75rem + env(safe-area-inset-bottom, 0px));
@@ -2504,20 +2519,20 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   0% {
     box-shadow:
       inset 0 0 0 3px #ef4444,
-      inset 0 0 34px 6px rgba(245, 158, 11, 0.7),
-      inset 0 0 0 4px rgba(255, 255, 255, 0.3);
-    background-color: #fbe3c4;
+      inset 0 0 34px 6px rgba(245, 158, 11, 0.45),
+      inset 0 0 0 4px rgba(255, 255, 255, 0.14);
+    background-color: rgba(245, 158, 11, 0.16);
   }
   55% {
     box-shadow:
       inset 0 0 0 3px rgba(239, 68, 68, 0.8),
-      inset 0 0 26px 4px rgba(245, 158, 11, 0.4),
-      inset 0 0 0 4px rgba(255, 255, 255, 0.12);
-    background-color: rgba(251, 227, 196, 0.5);
+      inset 0 0 26px 4px rgba(245, 158, 11, 0.26),
+      inset 0 0 0 4px rgba(255, 255, 255, 0.06);
+    background-color: rgba(245, 158, 11, 0.08);
   }
   100% {
     box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0), inset 0 0 0 0 rgba(245, 158, 11, 0);
-    background-color: rgba(251, 227, 196, 0);
+    background-color: rgba(245, 158, 11, 0);
   }
 }
 
@@ -2530,8 +2545,8 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
 @media (prefers-reduced-motion: reduce) {
   .flash-card-hot {
     animation: none;
-    box-shadow: inset 0 0 0 2px #8e2a20;
-    background-color: #fbe3c4;
+    box-shadow: inset 0 0 0 2px #f59e0b;
+    background-color: rgba(245, 158, 11, 0.12);
   }
 }
 

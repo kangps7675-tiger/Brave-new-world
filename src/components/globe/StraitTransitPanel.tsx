@@ -47,14 +47,14 @@ function statusBadgeClass(status: StraitTransitStatus): string {
   if (status === "severe_drop") return "border-cv-danger/40 bg-cv-danger/15 text-cv-danger";
   if (status === "drop") return "border-cv-warn/40 bg-cv-warn/15 text-cv-warn";
   if (status === "normal") return "border-cv-ok/40 bg-cv-ok/15 text-cv-ok";
-  return "border-cv-line/60 bg-cv-layer2/60 text-cv-text3";
+  return "border-cv-termLine/60 bg-cv-termLine/30 text-cv-termMuted";
 }
 
 function statusPctClass(status: StraitTransitStatus): string {
   if (status === "severe_drop") return "text-cv-danger";
   if (status === "drop") return "text-cv-warn";
   if (status === "normal") return "text-cv-text2";
-  return "text-cv-text3";
+  return "text-cv-termMuted";
 }
 
 /**
@@ -74,16 +74,16 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
     <section
       aria-label={en ? "Strait transit drop index" : "해협 통과량 급감 지수"}
       data-strait-transit-panel
-      className="pointer-events-auto overflow-hidden rounded-[3px] border border-cv-line/60 bg-cv-bg/95 text-cv-text shadow-lg"
+      className="pointer-events-auto overflow-hidden rounded-[2px] border border-cv-termLine/60 bg-cv-termBg/95 text-cv-termText shadow-lg"
     >
-      <header className="flex items-center justify-between gap-2 border-b border-cv-line/40 bg-cv-layer/60 px-2.5 py-1.5">
+      <header className="flex items-center justify-between gap-2 border-b border-cv-termLine/40 bg-cv-termPanel/60 px-2.5 py-1.5">
         <h3 className="flex min-w-0 items-center gap-1.5 font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
           <span className="truncate">
             {en ? "Strait transit drop index" : "해협 통과량 급감 지수"}
           </span>
         </h3>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className={`${DESK_NUM} whitespace-nowrap text-micro text-cv-text3`}>
+          <span className={`${DESK_NUM} whitespace-nowrap text-micro text-cv-termMuted`}>
             {snapshot.latestDate
               ? en
                 ? `as of ${snapshot.latestDate}`
@@ -95,7 +95,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
               type="button"
               onClick={onClose}
               aria-label={en ? "Close" : "닫기"}
-              className="rounded-[3px] px-1 text-caption leading-none text-cv-text2 hover:bg-cv-layer2/70 hover:text-cv-text"
+              className="rounded-[2px] px-1 text-caption leading-none text-cv-text2 hover:bg-cv-termLine/35 hover:text-cv-termText"
             >
               ✕
             </button>
@@ -104,7 +104,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
       </header>
 
       {!snapshot.loaded ? (
-        <p className="px-2.5 py-2 text-micro text-cv-text3">
+        <p className="px-2.5 py-2 text-micro text-cv-termMuted">
           {en ? "Checking IMF PortWatch transits…" : "IMF PortWatch 통과량을 확인하는 중…"}
         </p>
       ) : !snapshot.ok ? (
@@ -117,11 +117,11 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
             : "지금은 IMF PortWatch 통과량을 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : rows.length === 0 ? (
-        <p className="px-2.5 py-2 text-micro leading-snug text-cv-text3" data-strait-transit-empty>
+        <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-strait-transit-empty>
           {en ? "No strait transit rows in the response." : "응답에 해협 통과량 행이 없습니다."}
         </p>
       ) : (
-        <ul className="divide-y divide-cv-line/30">
+        <ul className="divide-y divide-cv-termLine/30">
           {rows.map((s) => {
             const name = en ? s.name.en : s.name.ko;
             const status = s.status;
@@ -144,7 +144,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                 key={s.id}
                 data-strait-id={s.id}
                 data-strait-status={status}
-                className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-layer2/60"
+                className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
               >
                 <button
                   type="button"
@@ -159,11 +159,11 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="flex min-w-0 items-baseline gap-1.5">
                       <span
-                        className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${statusBadgeClass(status)}`}
+                        className={`shrink-0 rounded-[2px] border px-1 font-mono text-micro font-semibold ${statusBadgeClass(status)}`}
                       >
                         {statusLabel(status, en)}
                       </span>
-                      <span className="truncate text-meta font-semibold text-cv-text">{name}</span>
+                      <span className="truncate text-meta font-semibold text-cv-termText">{name}</span>
                     </span>
                     <span
                       className={`${DESK_NUM} shrink-0 text-micro font-semibold ${statusPctClass(status)}`}
@@ -186,7 +186,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                           </>
                         ) : null}
                       </span>
-                      <span className="mt-0.5 block text-micro text-cv-text3">
+                      <span className="mt-0.5 block text-micro text-cv-termMuted">
                         {en ? "Tankers " : "유조선 "}
                         <span className={DESK_NUM}>{fmtAvg(s.tanker.recentAvg)}</span>
                         {s.tanker.changePct != null ? (
@@ -204,7 +204,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                           </>
                         ) : null}
                       </span>
-                      <span className="mt-0.5 block text-micro text-cv-text3">
+                      <span className="mt-0.5 block text-micro text-cv-termMuted">
                         {en
                           ? `Latest day ${s.latestDate}: `
                           : `최신일 ${s.latestDate}: `}
@@ -225,7 +225,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                       </span>
                     </>
                   ) : (
-                    <span className="mt-0.5 block text-micro text-cv-text3">
+                    <span className="mt-0.5 block text-micro text-cv-termMuted">
                       {en
                         ? "No PortWatch rows for this strait."
                         : "이 해협의 PortWatch 자료가 없습니다."}
@@ -237,7 +237,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                   href={rowHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-text hover:underline"
+                  className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
                   aria-label={en ? `Open PortWatch source for ${name}` : `${name} PortWatch 출처 열기`}
                 >
                   PortWatch ↗
@@ -248,12 +248,12 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
         </ul>
       )}
 
-      <p className="border-t border-cv-line/40 px-2.5 py-1.5 text-micro leading-snug text-cv-text3">
+      <p className="border-t border-cv-termLine/40 px-2.5 py-1.5 text-micro leading-snug text-cv-termMuted">
         {en
           ? "7-day daily average against the normal baseline — the higher of the prior 90-day average and the same week a year ago. −20% or lower is a drop, −40% or lower a severe drop. Tap a row to fly there; the arrow opens the source."
           : "최근 7일 일평균을 평소 기준선(직전 90일 평균과 1년 전 같은 주 평균 중 높은 쪽)과 견줍니다. −20% 이하 급감, −40% 이하 심각 급감. 줄을 누르면 그 해협으로 날아가고, 화살표는 출처를 엽니다."}
       </p>
-      <p className="border-t border-cv-line/40 px-2.5 py-1 text-micro leading-snug text-cv-text3">
+      <p className="border-t border-cv-termLine/40 px-2.5 py-1 text-micro leading-snug text-cv-termMuted">
         {en ? "Source: " : "출처: "}
         {sourceName} · {STRAIT_TRANSIT_ATTRIBUTION}
       </p>

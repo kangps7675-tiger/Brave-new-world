@@ -61,7 +61,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
   };
 
   const fleetBlock = (
-    <div className="border-t border-cv-line/70 pt-3">
+    <div className="border-t border-cv-termLine/70 pt-3">
       <p className="mb-1 text-micro font-semibold text-cv-text2">{en ? "My ships" : "내 배"}</p>
       {alerts.length > 0 ? (
         <ul className="mb-2 space-y-1">
@@ -73,14 +73,14 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
           ))}
         </ul>
       ) : fleet.length > 0 ? (
-        <p className="mb-2 text-micro text-cv-text3">{en ? "No ship of yours is within 50 nm of a recent incident." : "최근 72시간 사건 50해리 안에 든 내 배는 없습니다."}</p>
+        <p className="mb-2 text-micro text-cv-termMuted">{en ? "No ship of yours is within 50 nm of a recent incident." : "최근 72시간 사건 50해리 안에 든 내 배는 없습니다."}</p>
       ) : null}
       {statuses.length > 0 ? (
         <ul className="mb-2 space-y-0.5 text-micro text-cv-text2">
           {statuses.map((s) => (
             <li key={`${s.entry.kind}:${s.entry.value}`} className="flex items-center gap-1">
               <span className="font-medium">{s.entry.value}</span>
-              <span className="text-cv-text3">
+              <span className="text-cv-termMuted">
                 {s.entry.kind === "imo" ? (en ? "IMO — AIS match not possible, use MMSI" : "IMO — AIS와 맞출 수 없음, MMSI로 등록") : s.vessel ? (en ? "on AIS" : "AIS 수신 중") : en ? "not on AIS now (no data)" : "지금 AIS에 없음 (자료 없음)"}
               </span>
               {s.vessel ? (
@@ -100,7 +100,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
         onChange={(e) => setFleetText(e.target.value)}
         rows={2}
         placeholder={en ? "MMSI (9 digits) or ship name, one per line" : "MMSI(9자리) 또는 선명, 줄바꿈으로 여러 척"}
-        className="w-full rounded-sm border border-cv-line/70 bg-cv-bg px-2 py-1 text-micro text-cv-text placeholder:text-cv-text3"
+        className="w-full rounded-sm border border-cv-termLine/70 bg-cv-termBg px-2 py-1 text-micro text-cv-termText placeholder:text-cv-termMuted"
       />
       <div className="mt-1 flex gap-1">
         <button
@@ -125,7 +125,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
           </button>
         ) : null}
       </div>
-      <p className="mt-1 text-micro text-cv-text3">
+      <p className="mt-1 text-micro text-cv-termMuted">
         {en ? "Stored in this browser only. Alerts work while this tab is open." : "이 브라우저에만 저장됩니다. 알림은 탭이 열려 있을 때만 갑니다."}
       </p>
     </div>
@@ -134,14 +134,14 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
   const st = brief ? STANCE[brief.stance] : null;
 
   const regionNav = (
-    <nav className="flex flex-wrap gap-1 border-b border-cv-line/70 px-2 py-1.5">
+    <nav className="flex flex-wrap gap-1 border-b border-cv-termLine/70 px-2 py-1.5">
       {SEA_REGIONS.map((r) => (
         <button
           key={r}
           type="button"
           onClick={() => pick(r)}
           aria-current={r === region}
-          className={`rounded-sm px-2 py-1 text-micro ${r === region ? "bg-cv-focus/25 font-semibold" : "bg-cv-bg hover:bg-cv-focus/15"}`}
+          className={`rounded-sm px-2 py-1 text-micro ${r === region ? "bg-cv-focus/25 font-semibold" : "bg-cv-termBg hover:bg-cv-amber/10"}`}
         >
           {en ? LABEL_EN[r] : WAR_RISK_REGION_LABEL_KO[r]}
         </button>
@@ -151,7 +151,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
 
   const seaBody = (
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
-      {loading && !brief ? <p className="text-meta text-cv-text3">{en ? "Loading…" : "불러오는 중…"}</p> : null}
+      {loading && !brief ? <p className="text-meta text-cv-termMuted">{en ? "Loading…" : "불러오는 중…"}</p> : null}
       {brief && st ? (
         <>
           <div className="flex items-center gap-2">
@@ -159,7 +159,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
             <span className="text-meta text-cv-text2">{en ? TREND[brief.trend].en : TREND[brief.trend].ko}</span>
           </div>
           {brief.anchorages.length > 0 ? (
-            <ul className="space-y-0.5 text-meta text-cv-text">
+            <ul className="space-y-0.5 text-meta text-cv-termText">
               {brief.anchorages.map((a) => (
                 <li key={a.nameKo}>
                   {en ? a.nameEn : a.nameKo} · {a.n}
@@ -168,7 +168,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
               ))}
             </ul>
           ) : null}
-          <ul className="list-disc space-y-1 pl-4 text-meta leading-snug text-cv-text">
+          <ul className="list-disc space-y-1 pl-4 text-meta leading-snug text-cv-termText">
             {brief.reasons.map((x) => (
               <li key={x}>{x}</li>
             ))}
@@ -182,7 +182,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
           </ul>
           <div>
             <p className="mb-1 text-micro font-semibold text-cv-text2">{en ? "What this cannot tell you" : "이 판단이 말해 주지 못하는 것"}</p>
-            <ul className="list-disc space-y-0.5 pl-4 text-micro leading-snug text-cv-text3">
+            <ul className="list-disc space-y-0.5 pl-4 text-micro leading-snug text-cv-termMuted">
               {brief.limits.map((x) => (
                 <li key={x}>{x}</li>
               ))}
@@ -210,7 +210,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
         type="button"
         onClick={() => setOpen(true)}
         data-sea-region-open
-        className={`pointer-events-auto fixed bottom-16 left-3 rounded-[2px] border border-cv-line/70 bg-cv-bg px-3 py-2 font-mono text-caption font-semibold text-cv-text shadow-lg hover:border-cv-focus hover:bg-cv-focus/15 ${zc("panel")}`}
+        className={`pointer-events-auto fixed bottom-16 left-3 rounded-[2px] border border-cv-termLine/70 bg-cv-termBg px-3 py-2 font-mono text-caption font-semibold text-cv-termText shadow-lg hover:border-cv-focus hover:bg-cv-amber/10 ${zc("panel")}`}
       >
         {en ? "Sea check" : "해역 판단"}
       </button>
@@ -219,13 +219,13 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
 
   return (
     <aside
-      className={`pointer-events-auto fixed ${stripOpen ? "bottom-[11.5rem]" : "bottom-16"} left-3 flex max-h-[70vh] transition-[bottom] duration-300 motion-reduce:transition-none w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[3px] border border-cv-line/70 bg-cv-bg text-cv-text shadow-2xl ${zc("panel")}`}
+      className={`pointer-events-auto fixed ${stripOpen ? "bottom-[11.5rem]" : "bottom-16"} left-3 flex max-h-[70vh] transition-[bottom] duration-300 motion-reduce:transition-none w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine/70 bg-cv-termBg text-cv-termText shadow-2xl ${zc("panel")}`}
       aria-label={en ? "Sea region check" : "해역 판단"}
       data-sea-region-panel
     >
-      <header className="flex items-center justify-between border-b border-cv-line/70 px-3 py-2">
+      <header className="flex items-center justify-between border-b border-cv-termLine/70 px-3 py-2">
         <span className="text-caption font-semibold">{en ? "Is this sea passable now?" : "이 바다, 지금 지나다닐 만한가"}</span>
-        <button type="button" onClick={() => setOpen(false)} aria-label={en ? "Close" : "닫기"} className="rounded-[2px] px-2 text-cv-text2 hover:bg-cv-focus/15 hover:text-cv-text">
+        <button type="button" onClick={() => setOpen(false)} aria-label={en ? "Close" : "닫기"} className="rounded-[2px] px-2 text-cv-text2 hover:bg-cv-amber/10 hover:text-cv-termText">
           ×
         </button>
       </header>

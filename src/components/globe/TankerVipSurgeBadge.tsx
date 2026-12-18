@@ -36,29 +36,29 @@ export function TankerVipSurgePanel({
 }) {
   const en = lang === "en";
   return (
-    <div className="text-cv-text">
+    <div className="text-cv-termText">
       <div className="mb-1 flex items-baseline justify-between gap-2 px-0.5">
         <span className={DESK_LABEL}>
           {en ? "Tanker · VIP government aircraft" : "공중급유기 · VIP 정부기"}
         </span>
-        <span className={`${DESK_NUM} text-micro text-cv-text3`}>{en ? "live ADS-B" : "실시간 ADS-B"}</span>
+        <span className={`${DESK_NUM} text-micro text-cv-termMuted`}>{en ? "live ADS-B" : "실시간 ADS-B"}</span>
       </div>
 
       {surges.map((surge) => (
         <div
           key={surge.regionId}
           data-tanker-vip-surge-region={surge.regionId}
-          className="mt-1 rounded-[3px] border border-cv-line/50 bg-cv-layer/40 p-1.5 first:mt-0"
+          className="mt-1 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-1.5 first:mt-0"
         >
           <button
             type="button"
             data-tanker-vip-surge-fly={surge.regionId}
             onClick={() => onFlyTo(surge.center.lat, surge.center.lng)}
             title={en ? "Fly to this region" : "이 권역으로 이동"}
-            className="flex w-full items-center gap-1.5 text-left text-meta font-semibold text-cv-text transition hover:text-cv-warn"
+            className="flex w-full items-center gap-1.5 text-left text-meta font-semibold text-cv-termText transition hover:text-cv-amberText"
           >
             <span className="truncate">{en ? surge.regionName.en : surge.regionName.ko}</span>
-            <span className={`${DESK_NUM} ml-auto shrink-0 text-micro font-normal text-cv-text3`}>
+            <span className={`${DESK_NUM} ml-auto shrink-0 text-micro font-normal text-cv-termMuted`}>
               {en ? "go →" : "이동 →"}
             </span>
           </button>
@@ -73,14 +73,14 @@ export function TankerVipSurgePanel({
             {surge.triggers.map((trigger) => (
               <span
                 key={trigger}
-                className="rounded-[3px] border border-cv-warn/40 px-1 text-cv-warn"
+                className="rounded-[2px] border border-cv-amber/45 px-1 text-cv-amberText"
               >
                 {triggerLabel(trigger, en)}
               </span>
             ))}
           </div>
 
-          <ul className="mt-1 divide-y divide-cv-line/30">
+          <ul className="mt-1 divide-y divide-cv-termLine/60">
             {surge.aircraft.map((contact) => (
               <li
                 key={contact.hex || contact.id}
@@ -88,17 +88,17 @@ export function TankerVipSurgePanel({
                 className="flex items-center gap-1.5 py-0.5 font-mono text-micro"
               >
                 <span
-                  className={`shrink-0 rounded-[3px] border px-1 ${
+                  className={`shrink-0 rounded-[2px] border px-1 ${
                     contact.kind === "vip"
                       ? "border-cv-info/40 bg-cv-info/15 text-cv-info"
-                      : "border-cv-warn/40 bg-cv-warn/15 text-cv-warn"
+                      : "border-cv-amber/45 bg-cv-amber/15 text-cv-amberText"
                   }`}
                 >
                   {kindLabel(contact.kind, en)}
                 </span>
-                <span className="truncate text-cv-text">{contactName(contact)}</span>
+                <span className="truncate text-cv-termText">{contactName(contact)}</span>
                 {contact.type ? (
-                  <span className="ml-auto shrink-0 text-cv-text3">{contact.type}</span>
+                  <span className="ml-auto shrink-0 text-cv-termMuted">{contact.type}</span>
                 ) : null}
               </li>
             ))}
@@ -106,7 +106,7 @@ export function TankerVipSurgePanel({
         </div>
       ))}
 
-      <p className="mt-1.5 px-0.5 text-micro leading-snug text-cv-text3">
+      <p className="mt-1.5 px-0.5 text-micro leading-snug text-cv-termMuted">
         {en
           ? "Counts only aircraft currently airborne and visible on ADS-B in each region. A surge is 3+ tankers, 2+ VIP aircraft, or 4+ combined."
           : "지금 ADS-B에 떠 있는 기체만 권역별로 셉니다. 급유기 3대 이상, VIP 2대 이상, 또는 합산 4대 이상이면 집결로 봅니다."}
@@ -184,13 +184,13 @@ export function TankerVipSurgeBadge({
             ? "Tanker / VIP government aircraft are clustering. Open details."
             : "공중급유기·VIP 정부기가 한 권역에 모였습니다. 눌러서 상세 보기"
         }
-        className={`flex items-center gap-1 whitespace-nowrap rounded-[3px] border px-2 py-1 text-meta shadow-lg transition ${
+        className={`flex items-center gap-1 whitespace-nowrap rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition ${
           open
-            ? "border-cv-warn/70 bg-cv-warn/20 text-cv-text"
-            : "border-cv-warn/50 bg-cv-bg/95 text-cv-text hover:border-cv-warn hover:bg-cv-warn/15"
+            ? "border-cv-amber/70 bg-cv-amber/15 text-cv-amberText"
+            : "border-cv-termLine bg-cv-termBg/95 text-cv-termText hover:border-cv-amber/60"
         }`}
       >
-        <span aria-hidden className="text-cv-warn">✈</span>
+        <span aria-hidden className="text-cv-amberText">✈</span>
         {compact ? (
           <span className="font-semibold tabular-nums">{surges.length}</span>
         ) : (
@@ -207,7 +207,7 @@ export function TankerVipSurgeBadge({
           role="dialog"
           aria-label={en ? "Tanker and VIP surge details" : "급유기·VIP 집결 상세"}
           data-tanker-vip-surge-panel
-          className={`absolute right-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,32rem)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[3px] border border-cv-line/60 bg-cv-bg/95 p-2 font-mono text-micro text-cv-text shadow-lg`}
+          className={`absolute right-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,32rem)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 font-mono text-micro text-cv-termText shadow-[0_12px_32px_rgba(0,0,0,0.65)]`}
         >
           <TankerVipSurgePanel
             lang={lang}

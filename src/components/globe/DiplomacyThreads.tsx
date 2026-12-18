@@ -56,24 +56,26 @@ export function DiplomacyNavGroup({
   if (threads.length === 0) return null;
   return (
     <div className="flex shrink-0 gap-1 sm:flex-col" data-diplomacy-nav>
-      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 text-micro font-semibold sm:sticky sm:top-0 sm:z-10 sm:bg-[#e9d9b4]">
-        <span className="rounded-sm bg-[#2a1c0a] px-1 bg-indigo-500/25 text-indigo-100">{en ? "Diplomacy" : "외교·협상"}</span>
-        <span className="tabular-nums text-[#5c4020]/75">{threads.length}</span>
+      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] sm:sticky sm:top-0 sm:z-10 sm:bg-[#0d1117]">
+        <span className="rounded-[2px] bg-indigo-500/20 px-1 text-indigo-300">{en ? "Diplomacy" : "외교·협상"}</span>
+        <span className="tabular-nums text-cv-termMuted">{threads.length}</span>
       </p>
       {threads.map((t) => (
         <button
           key={t.id}
           type="button"
           onClick={() => onSelect(t.id)}
-          className={`shrink-0 rounded-sm border px-2 py-1 text-left text-micro leading-snug sm:w-full ${
-            t.id === selectedId ? "border-[#6b4a22] bg-[#f7edd4]" : "border-[#6b4a22]/25 bg-[#efe0bc]/70 hover:bg-[#f3e6c8]"
+          className={`shrink-0 rounded-[2px] border px-2 py-1 text-left text-micro leading-snug transition-colors sm:w-full ${
+            t.id === selectedId
+              ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+              : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/40 hover:bg-[#0e141c]"
           }`}
           aria-pressed={t.id === selectedId}
           aria-haspopup="dialog"
           title={en ? "Open this thread full screen" : "전체 화면으로 열기"}
         >
           <span className="block font-semibold">{threadTitle(t, en)}</span>
-          <span className="block text-[#5c4020]/80">
+          <span className="block font-mono text-cv-termMuted">
             {t.topics.length > 0 ? `${t.topics.map((x) => topicLabel(x, en)).join(", ")} · ` : ""}
             {en ? `${t.docs.length} statements · ` : `성명·발표 ${t.docs.length}건 · `}
             {t.lastAt.slice(5)}

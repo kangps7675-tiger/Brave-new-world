@@ -261,7 +261,7 @@ describe("BgpRoutingSummaryView (차단 칸 안 사전 BGP 라우팅 경보)", (
     expect(html).toContain("▼ -4.2%");
     expect(html).toContain("2건");
     expect(html).not.toContain("data-bgp-calm");
-    expect(html).toContain("bg-cv-ok");
+    expect(html).toContain("bg-cv-up");
   });
 
   it("좌표 이동 함수가 있으면 국가 줄이 버튼이 된다", () => {

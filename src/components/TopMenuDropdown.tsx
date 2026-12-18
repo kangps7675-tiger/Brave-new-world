@@ -136,14 +136,14 @@ export function TopMenuDropdown({
       (visible
         ? "border-cyan-700/60 bg-cyan-700/15 text-slate-900"
         : "border-slate-400/50 bg-white/65 text-slate-900 hover:border-cyan-700/45 hover:bg-cyan-700/10")
-    : "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-meta font-semibold tracking-wide text-sky-50 shadow-none transition " +
+    : "whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-micro font-semibold uppercase tracking-[0.1em] shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition " +
       (visible
-        ? "border-sky-100/60 bg-sky-400/20"
-        : "border-sky-200/35 bg-[#0d1c33]/88 hover:border-sky-100/60 hover:bg-sky-400/15");
+        ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+        : "border-cv-termLine bg-cv-termBg/95 text-cv-termText hover:border-cv-amber/50 hover:text-cv-amberText");
 
   const panelClass = light
     ? "border-slate-300/70 bg-white/95"
-    : "border-sky-300/25 bg-[#071426]/90";
+    : "border-cv-termLine bg-cv-termBg text-cv-termText";
 
   const panel = (
     <div
@@ -153,7 +153,9 @@ export function TopMenuDropdown({
       aria-label={label}
       aria-hidden={!visible}
       data-top-menu-panel={visible ? "open" : "closed"}
-      className={`fixed ${zc("navMenu")} flex flex-col overflow-hidden rounded-2xl border shadow-[0_24px_60px_rgba(3,10,22,0.45)] transition-[opacity,transform] duration-150 ease-out ${
+      className={`fixed ${zc("navMenu")} flex flex-col overflow-hidden border transition-[opacity,transform] duration-150 ease-out ${
+        light ? "rounded-2xl shadow-[0_24px_60px_rgba(3,10,22,0.45)]" : "rounded-[2px] shadow-[0_18px_48px_rgba(0,0,0,0.7)]"
+      } ${
         visible
           ? "pointer-events-auto translate-y-0 opacity-100"
           : "pointer-events-none invisible -translate-y-1 opacity-0"
@@ -167,12 +169,12 @@ export function TopMenuDropdown({
     >
       <div
         className={`flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 ${
-          light ? "border-slate-200" : "border-sky-300/15"
+          light ? "border-slate-200" : "border-cv-termLine bg-cv-termPanel"
         }`}
       >
         <span
           className={`text-micro font-semibold uppercase tracking-[0.22em] ${
-            light ? "text-slate-500" : "text-sky-200/60"
+            light ? "text-slate-500" : "font-mono text-cv-amberText"
           }`}
         >
           {label}
@@ -184,10 +186,10 @@ export function TopMenuDropdown({
             triggerRef.current?.focus();
           }}
           aria-label={closeLabel}
-          className={`rounded-full px-1.5 text-meta leading-none transition ${
+          className={`px-1.5 text-meta leading-none transition ${
             light
-              ? "text-slate-500 hover:text-slate-900"
-              : "text-sky-200/60 hover:text-sky-50"
+              ? "rounded-full text-slate-500 hover:text-slate-900"
+              : "rounded-[2px] text-cv-termMuted hover:text-cv-amberText"
           }`}
         >
           {"\u2715"}

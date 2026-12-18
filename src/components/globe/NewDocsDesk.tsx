@@ -48,9 +48,9 @@ export function NewDocsNavGroup({
   const now = Date.now();
   return (
     <div className="flex shrink-0 gap-1 sm:flex-col" data-new-docs-nav>
-      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 text-micro font-semibold sm:sticky sm:top-0 sm:z-10 sm:bg-[#e9d9b4]">
-        <span className="rounded-sm bg-[#2a1c0a] px-1 bg-emerald-500/25 text-emerald-100">{en ? "New official docs" : "신규 공식 문서"}</span>
-        <span className="tabular-nums text-[#5c4020]/75">{docs.length}</span>
+      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] sm:sticky sm:top-0 sm:z-10 sm:bg-[#0d1117]">
+        <span className="rounded-[2px] bg-emerald-500/15 px-1 text-emerald-300">{en ? "New official docs" : "신규 공식 문서"}</span>
+        <span className="tabular-nums text-cv-termMuted">{docs.length}</span>
       </p>
       {docs.map((d) => {
         const shown = localizedDoc(d, en);
@@ -60,16 +60,18 @@ export function NewDocsNavGroup({
             key={d.id}
             type="button"
             onClick={() => onSelect(d.id)}
-            className={`w-44 shrink-0 rounded-sm border px-2 py-1 text-left text-micro leading-snug sm:w-full ${
-              d.id === selectedId ? "border-[#6b4a22] bg-[#f7edd4]" : "border-[#6b4a22]/25 bg-[#efe0bc]/70 hover:bg-[#f3e6c8]"
+            className={`w-44 shrink-0 rounded-[2px] border px-2 py-1 text-left text-micro leading-snug transition-colors sm:w-full ${
+              d.id === selectedId
+                ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+                : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/40 hover:bg-[#0e141c]"
             }`}
             aria-pressed={d.id === selectedId}
             aria-haspopup="dialog"
             title={en ? "Open this document full screen" : "전체 화면으로 열기"}
           >
-            <span className="flex items-center gap-1 text-[#5c4020]/80">
+            <span className="flex items-center gap-1 font-mono text-cv-termMuted">
               {issuerLabel(d.issuerId, en)} · {kindLabel(d.kind, en)}
-              {fresh ? <span className="rounded-sm bg-rose-600 px-1 text-white">NEW</span> : null}
+              {fresh ? <span className="rounded-[2px] bg-cv-down px-1 text-white">NEW</span> : null}
               <span className="ml-auto tabular-nums">{(d.publishedAt ?? "").slice(5, 10)}</span>
             </span>
             <span className="line-clamp-2 block font-medium">{shown.title}</span>

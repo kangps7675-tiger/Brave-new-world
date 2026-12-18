@@ -135,14 +135,14 @@ export function InternetOutagePanel({
             : "최근 24시간, 잡음 기준을 넘은 국가 단위 차단 경보가 없습니다."}
         </p>
       ) : (
-        <ul className="divide-y divide-cv-line/30">
+        <ul className="divide-y divide-cv-termLine/30">
           {state.outages.map((o) => {
             const at = parseTime(o.startedAt);
             const critical = o.level === "critical";
             const name = en ? o.countryNameEn || o.countryName : o.countryNameKo || o.countryName;
             const share = Math.round(o.dropRatio * 100);
             return (
-              <li key={o.id} data-outage-id={o.id} className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-layer2/60">
+              <li key={o.id} data-outage-id={o.id} className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30">
                 <button
                   type="button"
                   onClick={() => onGoToLocation(o.lat, o.lng)}
@@ -156,7 +156,7 @@ export function InternetOutagePanel({
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="flex min-w-0 items-baseline gap-1.5">
                       <span
-                        className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${
+                        className={`shrink-0 rounded-[2px] border px-1 font-mono text-micro font-semibold ${
                           critical
                             ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
                             : "border-cv-warn/40 bg-cv-warn/15 text-cv-warn"
@@ -164,7 +164,7 @@ export function InternetOutagePanel({
                       >
                         {critical ? (en ? "critical" : "심각") : en ? "warning" : "경고"}
                       </span>
-                      <span className="truncate text-meta font-semibold text-cv-text">{name}</span>
+                      <span className="truncate text-meta font-semibold text-cv-termText">{name}</span>
                     </span>
                     <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>
                       {en ? `${share}% of baseline` : `평소의 ${share}%`}
@@ -181,7 +181,7 @@ export function InternetOutagePanel({
                   href={o.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-text hover:underline"
+                  className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
                   aria-label={en ? `Open IODA page for ${name}` : `${name} IODA 페이지 열기`}
                 >
                   IODA ↗

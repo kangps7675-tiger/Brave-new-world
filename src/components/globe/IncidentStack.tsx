@@ -137,7 +137,7 @@ export function IncidentStack({
       {embedded ? null : (
         <button
           type="button"
-          className={`flex w-full items-center justify-between gap-2 bg-cv-layer/60 px-2 py-1 text-left transition hover:bg-cv-layer2 ${
+          className={`flex w-full items-center justify-between gap-2 bg-cv-termPanel px-2 py-1 text-left transition hover:bg-cv-termLine/40 ${
             collapsed ? "" : `border-b ${DESK_HAIRLINE}`
           }`}
           aria-expanded={!collapsed}
@@ -147,9 +147,9 @@ export function IncidentStack({
             <LiveDot on={items.length > 0} />
             {en ? "Vessel incidents" : "선박 사건"}
           </span>
-          <span className={`flex items-center gap-1.5 ${DESK_NUM} text-micro text-cv-text3`}>
+          <span className={`flex items-center gap-1.5 ${DESK_NUM} text-micro text-cv-termMuted`}>
             {unreadCount > 0 ? (
-              <span className="rounded-sm bg-cv-layer2 px-1 text-micro font-semibold text-cv-text">
+              <span className="rounded-[2px] bg-cv-amber/15 px-1 text-micro font-semibold text-cv-amberText">
                 {unreadCount}
               </span>
             ) : null}
@@ -181,10 +181,10 @@ export function IncidentStack({
                     key={s ?? "all"}
                     type="button"
                     aria-pressed={on}
-                    className={`rounded-[2px] border px-1.5 py-px font-mono text-micro uppercase tracking-wider ${
+                    className={`rounded-[2px] border px-1.5 py-px font-mono text-micro uppercase tracking-wider transition-colors ${
                       on
-                        ? "border-cv-focus/70 bg-cv-focus/20 text-cv-text"
-                        : "border-cv-line/60 text-cv-text2 hover:bg-cv-layer2"
+                        ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+                        : "border-cv-termLine text-cv-termMuted hover:bg-cv-termLine/40 hover:text-cv-termText"
                     }`}
                     onClick={() => setSea(s)}
                   >
@@ -196,13 +196,13 @@ export function IncidentStack({
           ) : null}
 
           {onMarkAllRead && unreadCount > 0 ? (
-            <div className={`flex items-center justify-between gap-2 border-b ${DESK_HAIRLINE} px-2 py-0.5 text-micro text-cv-text3`}>
+            <div className={`flex items-center justify-between gap-2 border-b ${DESK_HAIRLINE} px-2 py-0.5 text-micro text-cv-termMuted`}>
               <span className="tabular-nums">
                 {en ? `${unreadCount} not opened` : `안 연 사건 ${unreadCount}`}
               </span>
               <button
                 type="button"
-                className="rounded-sm px-1 text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
+                className="rounded-[2px] px-1 text-cv-termMuted transition-colors hover:bg-cv-termLine/40 hover:text-cv-amberText"
                 onClick={onMarkAllRead}
               >
                 {en ? "Mark all read" : "모두 읽음 처리"}
@@ -211,7 +211,7 @@ export function IncidentStack({
           ) : null}
 
           {visible.length === 0 ? (
-            <p className="px-2.5 py-2 text-micro text-cv-text3">
+            <p className="px-2.5 py-2 text-micro text-cv-termMuted">
               {en ? "No vessel incidents." : "선박 사건이 없습니다."}
             </p>
           ) : (
@@ -220,7 +220,7 @@ export function IncidentStack({
             >
               {groups.flatMap((g) => [
                 g.name ? (
-                  <li key={`anchorage-${g.id}`} className="border-b border-cv-line/40 px-2 py-1 text-micro font-semibold text-cv-text">
+                  <li key={`anchorage-${g.id}`} className="border-b border-cv-termLine/60 bg-cv-termPanel px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-amberText">
                     {g.name}
                   </li>
                 ) : null,
@@ -232,40 +232,40 @@ export function IncidentStack({
                     <button
                       type="button"
                       aria-expanded={open}
-                      className={`flex w-full items-start gap-2 border-b border-cv-line/30 px-2 py-1 text-left hover:bg-cv-layer2 ${
-                        open ? "bg-cv-layer2" : ""
+                      className={`flex w-full items-start gap-2 border-b border-cv-termLine/60 px-2 py-1 text-left transition-colors hover:bg-cv-termLine/30 ${
+                        open ? "bg-cv-termLine/40" : ""
                       } ${isRead && !open ? "opacity-55 hover:opacity-90" : ""}`}
                       onClick={() => onSelect(open ? null : it.id)}
                     >
                       <span className="min-w-0 flex flex-col items-start gap-0.5">
-                        <span className="flex items-center gap-1.5 text-micro font-medium tracking-tight text-cv-text3">
+                        <span className="flex items-center gap-1.5 text-micro font-medium tracking-tight text-cv-termMuted">
                           {!isRead && it.source === "liveua" ? (
                             <span
                               aria-hidden
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-focus"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-amber"
                             />
                           ) : null}
-                          <span className={`${DESK_NUM} text-cv-text2`}>{timeLabel(it.at, en)}</span>
+                          <span className={`${DESK_NUM} text-cv-termMuted`}>{timeLabel(it.at, en)}</span>
                           <span>{it.place}</span>
                           {it.source === "ukmto" ? (
-                            <span className="rounded-sm bg-cv-warn/20 px-1 text-cv-warn">
+                            <span className="rounded-[2px] bg-cv-amber/15 px-1 text-cv-amberText">
                               UKMTO
                             </span>
                           ) : null}
                           {it.source === "nga" ? (
-                            <span className="rounded-sm bg-cv-info/20 px-1 text-cv-focus">NGA</span>
+                            <span className="rounded-[2px] bg-cv-info/20 px-1 text-cv-focus">NGA</span>
                           ) : null}
                           {it.source === "case" ? (
-                            <span className="rounded-sm bg-cv-danger/20 px-1 text-cv-danger">
+                            <span className="rounded-[2px] bg-cv-danger/20 px-1 text-cv-danger">
                               {en ? "My case" : "내 케이스"}
                               {it.verdict ? ` · ${verdictText(it.verdict, en)}` : ""}
                             </span>
                           ) : null}
                           {isRead ? (
-                            <span className="text-cv-text3">✓ {en ? "Read" : "읽음"}</span>
+                            <span className="text-cv-termMuted/70">✓ {en ? "Read" : "읽음"}</span>
                           ) : null}
                         </span>
-                        <span className="line-clamp-1 text-meta font-medium tracking-tight text-cv-text">
+                        <span className="line-clamp-1 text-meta font-medium tracking-tight text-cv-termText">
                           {trRow(it.title)}
                         </span>
                       </span>
@@ -322,30 +322,30 @@ function IncidentCard({
   const tr = useTr([item.title, rawBody], en ? "en" : "ko");
   const body = tr(rawBody);
   const btn =
-    "rounded-sm border border-cv-brown/40 bg-[#efe0bc]/95 px-2 py-0.5 text-micro font-medium text-cv-ink hover:bg-[#e8d6a8]";
+    "rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-0.5 text-micro font-medium text-cv-termText transition-colors hover:border-cv-amber/45 hover:text-cv-amberText";
   return (
     <div
-      className="mx-2 mb-2 space-y-2 rounded-sm border border-cv-brown/45 bg-cv-paper p-2.5 text-cv-ink"
+      className="mx-2 mb-2 space-y-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 text-cv-termText"
       data-incident-card
     >
       <p className="text-meta font-semibold leading-snug">{tr(item.title)}</p>
-      {body ? <p className="text-micro leading-snug text-cv-ink">{body}</p> : null}
+      {body ? <p className="text-micro leading-snug text-cv-termMuted">{body}</p> : null}
       {item.source === "ukmto" ? (
-        <p className="text-micro text-cv-ink2/80">
+        <p className="text-micro text-cv-termMuted">
           {en
             ? "Source: UKMTO (UK Royal Navy). Vessel names are withheld."
             : "출처: UKMTO(영국 해군). 선박명은 공개되지 않습니다."}
         </p>
       ) : null}
       {item.source === "nga" ? (
-        <p className="text-micro text-cv-ink2/80">
+        <p className="text-micro text-cv-termMuted">
           {en
             ? "Source: US NGA maritime safety broadcast (HYDROPAC/HYDROLANT/NAVAREA)."
             : "출처: 미 NGA 항행안전 방송(HYDROPAC·HYDROLANT·NAVAREA). 선박명이 공개됩니다."}
         </p>
       ) : null}
       {item.times ? (
-        <dl className="space-y-0.5 text-micro text-cv-ink2/85">
+        <dl className="space-y-0.5 text-micro text-cv-termMuted">
           {provenanceLines(
             item.times,
             stackSourceName(item),
@@ -361,13 +361,13 @@ function IncidentCard({
       {item.caseId ? (
         <a
           href={`/case/${encodeURIComponent(item.caseId)}`}
-          className="block text-micro text-cv-ink underline underline-offset-2"
+          className="block text-micro text-cv-amberText underline underline-offset-2"
         >
           {en ? "Open case file" : "케이스 파일 열기"}
         </a>
       ) : null}
       {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
-        <p className="text-micro tabular-nums text-cv-ink2/80">
+        <p className="text-micro tabular-nums text-cv-termMuted">
           {item.lat.toFixed(3)}, {item.lng.toFixed(3)}
           {en ? " · approximate location" : " · 위치는 근사치"}
         </p>

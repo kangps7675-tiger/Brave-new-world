@@ -96,17 +96,18 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
 
   return (
     <section
-      className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[3px] border border-cv-line bg-cv-bg shadow-lg ${
+      className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)] ${
         compact ? "w-full" : `${DESK_COLUMN_WIDTH} self-end`
       }`}
       aria-label={en ? "Map dock" : "지도 옆 도크"}
       data-right-dock
     >
-      {/* 이름표 줄은 기둥이 좁아져도 절대 줄지 않는다 — 줄어들 몫은 아래 칸이 스크롤로 감당한다 */}
+      {/* 이름표 줄은 기둥이 좁아져도 절대 줄지 않는다 — 줄어들 몫은 아래 칸이 스크롤로 감당한다.
+          활성 탭은 터미널 호박색 밑줄과 글자로 표시한다. */}
       <div
         role="tablist"
         aria-label={en ? "Map dock panels" : "지도 옆 도크 칸"}
-        className="flex shrink-0 flex-wrap divide-x divide-cv-line"
+        className="flex shrink-0 flex-wrap divide-x divide-cv-termLine border-b border-cv-termLine bg-cv-termPanel"
       >
         {entries.map((entry) => {
           const on = active?.id === entry.id;
@@ -119,17 +120,21 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
               aria-selected={on}
               aria-controls={`right-dock-panel-${entry.id}`}
               title={entry.title ?? entry.label}
-              className={`flex min-w-0 flex-auto items-center justify-center gap-1 px-1.5 py-1.5 font-mono text-micro font-semibold tracking-[0.06em] transition motion-reduce:transition-none ${
+              className={`flex min-w-0 flex-auto items-center justify-center gap-1 px-1.5 py-1.5 font-mono text-micro font-semibold uppercase tracking-[0.08em] transition motion-reduce:transition-none ${
                 on
-                  ? "bg-cv-layer2 text-cv-text"
-                  : "bg-cv-layer text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
+                  ? "bg-cv-termBg text-cv-amberText shadow-[inset_0_-2px_0_0_rgb(var(--cv-amber))]"
+                  : "bg-cv-termPanel text-cv-termMuted hover:bg-[#111820] hover:text-cv-termText"
               }`}
               onClick={() => select(entry.id)}
             >
               <span className="truncate">{entry.label}</span>
               {typeof entry.count === "number" && entry.count > 0 ? (
                 <span
-                  className={`${DESK_NUM} shrink-0 rounded-sm bg-cv-line px-1 text-micro text-cv-text`}
+                  className={`${DESK_NUM} shrink-0 border px-1 text-micro leading-[1.3] ${
+                    on
+                      ? "border-cv-amber/45 bg-cv-amber/10 text-cv-amberText"
+                      : "border-cv-termLine bg-cv-termLine/40 text-cv-termMuted"
+                  }`}
                 >
                   {entry.count}
                 </span>
@@ -147,13 +152,13 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
           className={`min-h-0 flex-1 border-t ${DESK_HAIRLINE}`}
           data-right-dock-panel={active.id}
         >
-          <div className="flex justify-end border-b border-cv-line bg-cv-layer px-1.5 py-0.5">
+          <div className="flex justify-end border-b border-cv-termLine bg-cv-termPanel px-1.5 py-0.5">
             <button
               type="button"
               onClick={() => setExpanded(true)}
               aria-label={en ? "Enlarge this panel" : "이 칸을 크게 보기"}
               title={en ? "Enlarge" : "크게 보기"}
-              className="font-mono text-micro text-cv-text2 hover:text-cv-text"
+              className="font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-amberText transition-colors hover:text-amber-300"
               data-dock-expand
             >
               {en ? "Enlarge ⤢" : "크게 보기 ⤢"}
@@ -186,16 +191,16 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
                 role="dialog"
                 aria-modal="true"
                 aria-label={active?.title ?? active?.label}
-                className="flex min-h-0 w-full max-w-[64rem] flex-col overflow-hidden rounded-[3px] border border-cv-line bg-cv-bg shadow-2xl"
+                className="flex min-h-0 w-full max-w-[64rem] flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_16px_48px_rgba(0,0,0,0.7)]"
               >
-                <div className="flex items-center justify-between border-b border-cv-line bg-cv-layer px-3 py-1.5">
-                  <span className="font-mono text-caption font-semibold text-cv-text">
+                <div className="flex items-center justify-between border-b border-cv-termLine bg-cv-termPanel px-3 py-1.5">
+                  <span className="font-mono text-caption font-semibold uppercase tracking-[0.08em] text-cv-amberText">
                     {active?.title ?? active?.label}
                   </span>
                   <button
                     type="button"
                     onClick={() => setExpanded(false)}
-                    className="border border-cv-lineStrong px-2 py-0.5 font-mono text-micro text-cv-text hover:bg-cv-layer2"
+                    className="border border-cv-termLine px-2 py-0.5 font-mono text-micro text-cv-termText transition-colors hover:border-cv-amber/45 hover:text-cv-amberText"
                     data-dock-collapse
                   >
                     {en ? "Close ✕  (Esc)" : "닫기 ✕  (Esc)"}

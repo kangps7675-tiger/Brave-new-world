@@ -3,7 +3,12 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatProbabilityPercent } from "@/lib/polymarket/format";
 import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
-import { PM_INK, PM_PAPER, PM_WARN } from "@/components/globe/polymarket/paper";
+
+/** 터미널 수신함(흑요석) 위의 호박색 딱지 — Polymarket 확률과 마켓 줄 */
+const TERM_AMBER = "#fbbf24";
+const TERM_AMBER_BORDER = "rgba(245,158,11,0.5)";
+const TERM_AMBER_BG = "rgba(245,158,11,0.12)";
+const TERM_TEXT = "#e6edf3";
 
 /**
  * 수신함 카드에 붙는 「Polymarket 42%」 딱지와, 그 아래 마켓으로 나가는 줄.
@@ -30,7 +35,7 @@ export function PolymarketNewsBadge({
   return (
     <span
       className="border px-1 font-mono text-micro font-bold uppercase leading-[1.45] tracking-[0.02em]"
-      style={{ borderColor: PM_INK, background: PM_INK, color: PM_PAPER }}
+      style={{ borderColor: TERM_AMBER_BORDER, background: TERM_AMBER_BG, color: TERM_AMBER }}
       title={tip}
       data-polymarket-news-badge
     >
@@ -60,15 +65,15 @@ export function PolymarketNewsLinkRow({
           ? `Open the prediction market linked to this flash: ${link.question}`
           : `이 속보와 연결된 예측 시장 열기: ${link.question}`
       }
-      className="inline-flex max-w-full items-center gap-1 rounded-sm border px-1 py-0.5 text-left font-mono text-micro leading-[1.4] transition-colors hover:bg-[#F3E6C8]"
-      style={{ borderColor: PM_WARN, color: PM_WARN }}
+      className="inline-flex max-w-full items-center gap-1 rounded-[2px] border px-1 py-0.5 text-left font-mono text-micro leading-[1.4] transition-colors hover:bg-cv-amber/10"
+      style={{ borderColor: TERM_AMBER_BORDER, color: TERM_AMBER }}
       data-polymarket-news-link
     >
       <span aria-hidden className="shrink-0 font-bold">
         ▸
       </span>
       <span className="shrink-0">{en ? "Prediction market" : "예측시장"}</span>
-      <span className="min-w-0 truncate" style={{ color: PM_INK }}>
+      <span className="min-w-0 truncate" style={{ color: TERM_TEXT }}>
         {link.question}
       </span>
       <span aria-hidden className="shrink-0">

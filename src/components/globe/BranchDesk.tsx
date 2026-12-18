@@ -51,7 +51,7 @@ function CheckList({ checks, en, later }: { checks: readonly BranchCheck[]; en: 
   return (
     <ul className="mt-1 grid gap-1">
       {checks.map((check) => (
-        <li key={check.id} className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/80 px-2 py-1">
+        <li key={check.id} className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1">
           <p className="text-micro font-semibold">
             {en ? CHECK_EN[check.kind] : CHECK_KO[check.kind]}
             {" · "}
@@ -102,8 +102,8 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
     <section
       className={
         embedded
-          ? "pt-1.5 text-[#2a1c0a]"
-          : "pointer-events-auto w-full max-w-3xl rounded-[3px] border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
+          ? "pt-1.5 text-cv-termText"
+          : "pointer-events-auto w-full max-w-3xl rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
       }
       aria-label={en ? "Branch points" : "분기점"}
       data-branch-desk
@@ -173,7 +173,7 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
             <p className="px-1 text-micro">{en ? "No past branch point is waiting on a check." : "확인할 지난 분기점이 없습니다."}</p>
           ) : (
             after.map((row) => (
-              <article key={row.id} className="rounded-sm border border-[#6b4a22]/25 bg-[#efe0bc]/80 px-2 py-1.5">
+              <article key={row.id} className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1.5">
                 <p className="text-micro font-semibold">
                   {en ? "Aftermath. " : "사후. "}
                   {en ? row.titleEn : row.titleKo}
@@ -186,7 +186,7 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
         </div>
       ) : null}
       {panel === "card" && card ? (
-        <article className="mt-1.5 rounded-sm border border-[#6b4a22]/25 bg-[#efe0bc]/80 px-2 py-1.5">
+        <article className="mt-1.5 rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1.5">
           <div className="flex flex-wrap gap-1">
             {preview.concat(day, after).reduce<string[]>((ids, row) => (ids.includes(row.countryId) ? ids : [...ids, row.countryId]), []).map((id) => {
               const row = initiativeById(id);
@@ -195,7 +195,7 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
                 <button
                   key={id}
                   type="button"
-                  className={`rounded-sm px-1.5 py-0.5 text-micro underline ${id === card.id ? "bg-[#6b4a22]/15" : ""}`}
+                  className={`rounded-[2px] border border-cv-termLine px-1.5 py-0.5 text-micro text-cv-termMuted hover:text-cv-termText ${id === card.id ? "bg-cv-amber/15 text-cv-amberText" : ""}`}
                   onClick={() => setCountryId(id)}
                 >
                   {en ? row.countryEn : row.countryKo}
@@ -276,7 +276,7 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
               <CheckList checks={row.checks} en={en} later={false} />
             </div>
           ))}
-          <p className="mt-1.5 text-micro leading-snug text-[#5c4020]">
+          <p className="mt-1.5 text-micro leading-snug text-cv-termMuted">
             {en ? "The document is what that country put out." : "이 문서는 그 나라가 밖에 내놓은 말입니다."}
           </p>
         </article>

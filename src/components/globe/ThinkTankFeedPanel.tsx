@@ -110,7 +110,7 @@ export function ThinkTankFeedPanel({ lang, compact = false }: { lang: LabelLangu
       />
 
       {research.state === "loading" ? (
-        <p className="px-2.5 py-2 text-micro text-cv-text3">
+        <p className="px-2.5 py-2 text-micro text-cv-termMuted">
           {en ? "Reading think tank feeds…" : "싱크탱크 피드를 읽는 중…"}
         </p>
       ) : research.state === "failed" ? (
@@ -120,7 +120,7 @@ export function ThinkTankFeedPanel({ lang, compact = false }: { lang: LabelLangu
             : "지금은 싱크탱크 피드를 받지 못했습니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : rows.length === 0 ? (
-        <p className="px-2.5 py-2 text-micro leading-snug text-cv-text3" data-thinktank-feed-empty>
+        <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-thinktank-feed-empty>
           {en
             ? "No think tank analysis received in the last 14 days."
             : "최근 14일 동안 받은 싱크탱크 분석 글이 없습니다."}
@@ -129,16 +129,16 @@ export function ThinkTankFeedPanel({ lang, compact = false }: { lang: LabelLangu
         <div data-thinktank-feed-list>
           {visibleGroups.map((group) => (
             <div key={group.day || "unknown"}>
-              <p className={`border-b ${DESK_HAIRLINE} bg-cv-layer/40 px-2.5 py-1 font-mono text-micro tabular-nums text-cv-text3`}>
+              <p className={`border-b ${DESK_HAIRLINE} bg-cv-termPanel/40 px-2.5 py-1 font-mono text-micro tabular-nums text-cv-termMuted`}>
                 {group.day || (en ? "Date unknown" : "날짜 미확인")}
               </p>
-              <ul className="divide-y divide-cv-line/30">
+              <ul className="divide-y divide-cv-termLine/30">
                 {group.rows.map((row) => (
                   <li
                     key={row.url}
                     data-thinktank-feed-row
                     data-thinktank-feed-org={row.org}
-                    className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-layer2/60"
+                    className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
                   >
                     <button
                       type="button"
@@ -156,21 +156,21 @@ export function ThinkTankFeedPanel({ lang, compact = false }: { lang: LabelLangu
                     >
                       <span className="flex items-start gap-1.5">
                         {row.org ? (
-                          <span className="mt-[1px] max-w-[8.5rem] shrink-0 truncate rounded-[3px] border border-cv-line/60 bg-cv-layer/60 px-1 font-mono text-micro font-semibold text-cv-text2">
+                          <span className="mt-[1px] max-w-[8.5rem] shrink-0 truncate rounded-[2px] border border-cv-termLine/60 bg-cv-termPanel/60 px-1 font-mono text-micro font-semibold text-cv-text2">
                             {row.org}
                           </span>
                         ) : null}
-                        <span className="line-clamp-2 min-w-0 flex-1 text-meta font-semibold leading-snug text-cv-text">
+                        <span className="line-clamp-2 min-w-0 flex-1 text-meta font-semibold leading-snug text-cv-termText">
                           {row.title}
                         </span>
                       </span>
-                      <span className={`mt-0.5 block text-micro text-cv-text3 ${DESK_NUM}`}>{atLabel(row.at)}</span>
+                      <span className={`mt-0.5 block text-micro text-cv-termMuted ${DESK_NUM}`}>{atLabel(row.at)}</span>
                     </button>
                     <a
                       href={row.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-text hover:underline"
+                      className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
                       aria-label={en ? `Open the original for ${row.title} in a new tab` : `${row.title} 원문을 새 탭에서 열기`}
                     >
                       {en ? "Original ↗" : "원문 ↗"}
@@ -185,7 +185,7 @@ export function ThinkTankFeedPanel({ lang, compact = false }: { lang: LabelLangu
               type="button"
               onClick={() => setShowAll((v) => !v)}
               aria-expanded={showAll}
-              className={`w-full border-t ${DESK_HAIRLINE} px-2.5 py-1.5 text-left font-mono text-micro text-cv-text2 hover:text-cv-text`}
+              className={`w-full border-t ${DESK_HAIRLINE} px-2.5 py-1.5 text-left font-mono text-micro text-cv-text2 hover:text-cv-termText`}
             >
               {showAll
                 ? en
@@ -200,14 +200,14 @@ export function ThinkTankFeedPanel({ lang, compact = false }: { lang: LabelLangu
       )}
 
       {research.state === "ready" && research.failedSources > 0 ? (
-        <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text3`} data-thinktank-feed-partial>
+        <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`} data-thinktank-feed-partial>
           {en
             ? `${research.failedSources} sources did not return a feed this round.`
             : `기관 ${research.failedSources}곳이 이번에 피드를 주지 않았습니다.`}
         </p>
       ) : null}
 
-      <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text3`}>
+      <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`}>
         {en
           ? "Research-institute RSS, newest first. Tap a row to read the text in the parchment reader. If the text cannot be loaded, the original opens in a new tab."
           : "연구기관 RSS에서 받은 글을 최신순으로 모읍니다. 줄을 누르면 양피지 리더로 본문을 읽고, 본문을 못 불러오면 원문을 새 탭에서 엽니다."}

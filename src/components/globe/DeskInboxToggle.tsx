@@ -26,7 +26,7 @@ export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
     <button
       type="button"
       onClick={onOpen}
-      className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-cv-line bg-cv-bg px-2.5 py-1.5 text-left shadow-lg transition hover:border-cv-lineStrong hover:bg-cv-layer"
+      className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[2px] border border-cv-amber/45 bg-cv-termBg px-2.5 py-1.5 text-left shadow-[0_8px_20px_rgba(0,0,0,0.55)] transition hover:border-cv-amber/80 hover:bg-cv-termPanel"
       aria-label={
         en
           ? `Open live flashes${total > 0 ? `, ${total} items` : ""}`
@@ -34,24 +34,24 @@ export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
       }
       data-desk-inbox-toggle
     >
-      <span aria-hidden className="text-cv-text2">
+      <span aria-hidden className="text-cv-amberText">
         ▤
       </span>
-      <span className="font-mono text-micro font-semibold uppercase tracking-[0.1em] text-cv-text">
+      <span className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-amberText">
         {label}
       </span>
       {fresh > 0 ? (
         <span
-          className={`${DESK_NUM} rounded-sm bg-rose-600 px-1 text-micro font-bold text-white`}
+          className={`${DESK_NUM} rounded-[2px] bg-cv-down px-1 text-micro font-bold leading-[1.3] text-white`}
           aria-hidden
         >
           {fresh}
         </span>
       ) : null}
-      <span className={`${DESK_NUM} text-micro text-cv-text2`} aria-hidden>
+      <span className={`${DESK_NUM} text-micro text-cv-termMuted`} aria-hidden>
         {total}
       </span>
-      <span aria-hidden className="text-cv-text2">
+      <span aria-hidden className="text-cv-amberText">
         ›
       </span>
     </button>

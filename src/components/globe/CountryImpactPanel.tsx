@@ -85,7 +85,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         type="button"
         onClick={() => setOpen(true)}
         data-country-impact-open
-        className={`pointer-events-auto fixed bottom-[7.5rem] left-3 flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-cv-line/70 bg-cv-bg px-2.5 py-1.5 text-left shadow-lg transition hover:border-cv-focus hover:bg-cv-focus/15 ${zc("mapControl")}`}
+        className={`pointer-events-auto fixed bottom-[7.5rem] left-3 flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[2px] border border-cv-termLine/70 bg-cv-termBg px-2.5 py-1.5 text-left shadow-lg transition hover:border-cv-focus hover:bg-cv-amber/10 ${zc("mapControl")}`}
         aria-label={en ? "Open what reaches your country" : "내 나라에 닿는 것 열기"}
       >
         <span aria-hidden className="text-cv-text2">
@@ -94,7 +94,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         <span className="font-mono text-micro font-semibold uppercase tracking-[0.1em] text-cv-text2">
           {en ? "My country" : "내 나라 영향"}
         </span>
-        <span className="text-micro text-cv-text3" aria-hidden>
+        <span className="text-micro text-cv-termMuted" aria-hidden>
           {COUNTRY_PROFILE_BY_CODE[country].name[lang]} ›
         </span>
       </button>
@@ -120,16 +120,16 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         aria-modal="true"
         aria-label={en ? "What reaches your country" : "내 나라에 닿는 것"}
         data-country-impact-panel
-        className={`pointer-events-auto fixed flex flex-col overflow-hidden border border-cv-line/70 bg-cv-bg text-cv-text shadow-2xl ${zc("panel")} ${
+        className={`pointer-events-auto fixed flex flex-col overflow-hidden border border-cv-termLine/70 bg-cv-termBg text-cv-termText shadow-2xl ${zc("panel")} ${
           isPhone
             ? "inset-x-2 bottom-2 max-h-[86dvh] rounded-t-[3px]"
-            : "left-1/2 top-1/2 max-h-[86vh] w-[min(27rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[3px]"
+            : "left-1/2 top-1/2 max-h-[86vh] w-[min(27rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[2px]"
         }`}
       >
-        <header className="flex items-start justify-between gap-2 border-b border-cv-line/70 px-3 py-2">
+        <header className="flex items-start justify-between gap-2 border-b border-cv-termLine/70 px-3 py-2">
           <div>
-            <h2 className="text-caption font-semibold text-cv-text">{en ? "What reaches your country" : "내 나라에 닿는 것"}</h2>
-            <p className="text-micro text-cv-text3">
+            <h2 className="text-caption font-semibold text-cv-termText">{en ? "What reaches your country" : "내 나라에 닿는 것"}</h2>
+            <p className="text-micro text-cv-termMuted">
               {en ? "News and official documents that touch this country, sorted by rule." : "이 나라에 닿는 소식과 공식 문서만 규칙으로 골랐습니다."}
             </p>
           </div>
@@ -138,14 +138,14 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
             autoFocus
             onClick={close}
             aria-label={en ? "Close" : "닫기"}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-[2px] border border-cv-line/70 bg-cv-layer px-3 text-caption font-semibold text-cv-text hover:border-cv-focus hover:bg-cv-focus/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-[2px] border border-cv-termLine/70 bg-cv-termPanel px-3 text-caption font-semibold text-cv-termText hover:border-cv-focus hover:bg-cv-amber/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
           >
             <span>{en ? "Close" : "닫기"}</span>
             <span aria-hidden>×</span>
           </button>
         </header>
 
-        <nav aria-label={en ? "Country" : "나라"} className="flex flex-wrap gap-1 border-b border-cv-line/70 px-2 py-1.5">
+        <nav aria-label={en ? "Country" : "나라"} className="flex flex-wrap gap-1 border-b border-cv-termLine/70 px-2 py-1.5">
           {countryChoices(lang).map((choice) => (
             <button
               key={choice.code}
@@ -154,8 +154,8 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
               aria-current={choice.code === country ? "true" : undefined}
               className={`rounded-[2px] px-2 py-1 text-micro ${
                 choice.code === country
-                  ? "bg-cv-focus/15 font-semibold text-cv-text"
-                  : "bg-cv-bg text-cv-text2 hover:bg-cv-focus/15 hover:text-cv-text"
+                  ? "bg-cv-focus/15 font-semibold text-cv-termText"
+                  : "bg-cv-termBg text-cv-text2 hover:bg-cv-amber/10 hover:text-cv-termText"
               }`}
             >
               {choice.name}
@@ -164,7 +164,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         </nav>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
-          {loading && !brief ? <p className="text-meta text-cv-text/70">{en ? "Loading…" : "불러오는 중…"}</p> : null}
+          {loading && !brief ? <p className="text-meta text-cv-termText/70">{en ? "Loading…" : "불러오는 중…"}</p> : null}
           {failed.news || failed.docs ? (
             <p className="rounded-[2px] bg-cv-danger/10 px-2 py-1 text-micro text-cv-text2">
               {failed.news && failed.docs
@@ -183,8 +183,8 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
           {brief ? <BriefBody brief={brief} lang={lang} /> : null}
         </div>
 
-        <footer className="space-y-1 border-t border-cv-line/70 px-3 py-2">
-          <p className="text-micro leading-snug text-cv-text3">
+        <footer className="space-y-1 border-t border-cv-termLine/70 px-3 py-2">
+          <p className="text-micro leading-snug text-cv-termMuted">
             {en
               ? "Selected by rule from headlines and official documents. No model writes these lines. Judgement sentences are our reading."
               : "제목과 공식 문서를 규칙으로 골랐습니다. 고르는 데 모델을 쓰지 않습니다. 판단 문장은 우리 해석입니다."}
@@ -210,9 +210,9 @@ function BriefBody({ brief, lang }: { brief: CountryBrief; lang: LabelLanguage }
   return (
     <>
       <div className="space-y-1">
-        <p className="text-meta font-semibold text-cv-text">{brief.headline}</p>
+        <p className="text-meta font-semibold text-cv-termText">{brief.headline}</p>
         {brief.newestAt ? (
-          <p className="text-micro text-cv-text3">
+          <p className="text-micro text-cv-termMuted">
             {en ? "Newest item " : "가장 새 소식 "}
             {ageLabel(brief.newestAt, brief.generatedAt)}
           </p>
@@ -232,10 +232,10 @@ function BriefBody({ brief, lang }: { brief: CountryBrief; lang: LabelLanguage }
 function AxisBlock({ axis, lang }: { axis: CountryAxisResult; lang: LabelLanguage }) {
   const en = lang === "en";
   return (
-    <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-2" data-country-axis={axis.id}>
+    <section className="rounded-[2px] border border-cv-termLine/70 bg-cv-termBg p-2" data-country-axis={axis.id}>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-caption font-semibold text-cv-text">{axis.title}</h3>
-        <span className="shrink-0 font-mono text-micro text-cv-text3">
+        <h3 className="text-caption font-semibold text-cv-termText">{axis.title}</h3>
+        <span className="shrink-0 font-mono text-micro text-cv-termMuted">
           {axis.newsCount}
           {en ? "" : "건"}
         </span>
@@ -250,28 +250,28 @@ function AxisBlock({ axis, lang }: { axis: CountryAxisResult; lang: LabelLanguag
                 href={n.link}
                 target="_blank"
                 rel="noreferrer"
-                className="text-cv-text underline decoration-cv-line hover:decoration-cv-focus"
+                className="text-cv-termText underline decoration-cv-line hover:decoration-cv-focus"
               >
                 {n.title}
               </a>
-              <span className="ml-1 text-micro text-cv-text3">
+              <span className="ml-1 text-micro text-cv-termMuted">
                 {n.source} · {n.age}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-micro text-cv-text3">{en ? "No fresh report here right now." : "이 갈래에 새 소식이 아직 없습니다."}</p>
+        <p className="mt-1 text-micro text-cv-termMuted">{en ? "No fresh report here right now." : "이 갈래에 새 소식이 아직 없습니다."}</p>
       )}
 
       {axis.docs.length > 0 ? (
-        <ul className="mt-1.5 space-y-1 border-t border-cv-line/70 pt-1.5">
+        <ul className="mt-1.5 space-y-1 border-t border-cv-termLine/70 pt-1.5">
           {axis.docs.map((d) => (
             <li key={d.id} className="text-micro leading-snug">
-              <a href={d.link} target="_blank" rel="noreferrer" className="text-cv-text/90 underline decoration-cv-line hover:decoration-cv-focus">
+              <a href={d.link} target="_blank" rel="noreferrer" className="text-cv-termText/90 underline decoration-cv-line hover:decoration-cv-focus">
                 {d.title}
               </a>
-              <span className="ml-1 text-cv-text3">
+              <span className="ml-1 text-cv-termMuted">
                 {d.issuer} · {d.date}
                 {d.own ? (en ? " · this country" : " · 자국 발표") : ""}
                 {d.past ? (en ? " · older context" : " · 과거 근거") : ""}
@@ -282,10 +282,10 @@ function AxisBlock({ axis, lang }: { axis: CountryAxisResult; lang: LabelLanguag
       ) : null}
 
       {axis.deep ? (
-        <div className="mt-1.5 space-y-1 border-t border-cv-line/70 pt-1.5">
+        <div className="mt-1.5 space-y-1 border-t border-cv-termLine/70 pt-1.5">
           {axis.deep.facts.slice(0, 2).map((f, i) => (
             <p key={i} className="text-micro leading-snug text-cv-text2">
-              <span className="mr-1 rounded-[2px] bg-cv-layer2 px-1 text-cv-text2">{f.tag}</span>
+              <span className="mr-1 rounded-[2px] bg-cv-termPanel px-1 text-cv-text2">{f.tag}</span>
               {f.text}
             </p>
           ))}
@@ -299,13 +299,13 @@ function AxisBlock({ axis, lang }: { axis: CountryAxisResult; lang: LabelLanguag
           </p>
         </div>
       ) : (
-        <p className="mt-1.5 border-t border-cv-line/70 pt-1.5 text-micro leading-snug text-cv-danger">
+        <p className="mt-1.5 border-t border-cv-termLine/70 pt-1.5 text-micro leading-snug text-cv-danger">
           {en ? "First loss · " : "먼저 잃는 것 · "}
           {axis.risk}
         </p>
       )}
 
-      <p className="mt-1 text-micro leading-snug text-cv-text3">
+      <p className="mt-1 text-micro leading-snug text-cv-termMuted">
         {en ? "Watch · " : "볼 곳 · "}
         {axis.watch}
       </p>

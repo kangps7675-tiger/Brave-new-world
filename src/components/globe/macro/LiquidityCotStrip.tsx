@@ -82,7 +82,7 @@ const ZONE_TONE: Record<CotZone, string> = {
   "short-extreme": "text-cv-info",
   "long-stretch": "text-cv-warn",
   "short-stretch": "text-cv-info/80",
-  neutral: "text-cv-text3",
+  neutral: "text-cv-termMuted",
 };
 
 const ZONE_SPARK: Record<CotZone, string> = {
@@ -102,7 +102,7 @@ const DIRECTION_LABEL: Record<LiquidityDirection, { ko: string; en: string }> = 
 const DIRECTION_TONE: Record<LiquidityDirection, string> = {
   drain: "text-cv-warn",
   supply: "text-cv-ok",
-  flat: "text-cv-text3",
+  flat: "text-cv-termMuted",
 };
 
 function isExtreme(zone: CotZone): boolean {
@@ -111,9 +111,9 @@ function isExtreme(zone: CotZone): boolean {
 
 function BlockHeader({ label, right }: { label: string; right?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 border-b border-cv-line/20 pb-1">
+    <div className="flex items-baseline justify-between gap-2 border-b border-cv-termLine/20 pb-1">
       <span className={DESK_LABEL}>{label}</span>
-      {right ? <span className={`${DESK_NUM} shrink-0 whitespace-nowrap text-micro text-cv-text3`}>{right}</span> : null}
+      {right ? <span className={`${DESK_NUM} shrink-0 whitespace-nowrap text-micro text-cv-termMuted`}>{right}</span> : null}
     </div>
   );
 }
@@ -125,7 +125,7 @@ function SourceLink({ href, title, en }: { href: string; title: string; en: bool
       target="_blank"
       rel="noopener noreferrer"
       title={title}
-      className="shrink-0 whitespace-nowrap font-mono text-micro text-cv-text3 underline-offset-2 hover:text-cv-text hover:underline"
+      className="shrink-0 whitespace-nowrap font-mono text-micro text-cv-termMuted underline-offset-2 hover:text-cv-termText hover:underline"
       data-liquidity-source={href}
     >
       {en ? "source" : "원문"} ↗
@@ -146,7 +146,7 @@ function DeltaBits({ series, en }: { series: LiquiditySeries; en: boolean }) {
   }
   if (parts.length === 0) return null;
   return (
-    <span className={`${DESK_NUM} text-micro text-cv-text3`} data-liquidity-deltas>
+    <span className={`${DESK_NUM} text-micro text-cv-termMuted`} data-liquidity-deltas>
       {parts.join(" · ")}
     </span>
   );
@@ -171,18 +171,18 @@ function SeriesRow({
     <div className="py-1" data-liquidity-row={rowId} data-ok={series.ok ? "1" : "0"}>
       <div className="flex items-baseline gap-1.5">
         <span className="text-micro font-semibold text-cv-text2">{label}</span>
-        <span className="ml-auto font-mono text-micro tabular-nums text-cv-text3">
+        <span className="ml-auto font-mono text-micro tabular-nums text-cv-termMuted">
           {series.date ?? "—"}
         </span>
         <SourceLink href={series.sourceUrl} title={sourceTitle} en={en} />
       </div>
       {series.ok && series.value != null ? (
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className={`${DESK_NUM} text-meta font-semibold text-cv-text`}>{valueText}</span>
+          <span className={`${DESK_NUM} text-meta font-semibold text-cv-termText`}>{valueText}</span>
           <DeltaBits series={series} en={en} />
         </div>
       ) : (
-        <p className="text-micro text-cv-text3" data-liquidity-missing>
+        <p className="text-micro text-cv-termMuted" data-liquidity-missing>
           {en ? "No data received — left blank." : "자료를 받지 못했습니다 — 비워 둡니다."}
         </p>
       )}
@@ -201,7 +201,7 @@ function LiquidityBlock({
     return (
       <div data-liquidity-block>
         <BlockHeader label={en ? "Dollar liquidity" : "달러 유동성"} right="TGA · ON RRP · SOFR" />
-        <p className="px-2 py-1.5 text-micro leading-snug text-cv-text3" data-liquidity-missing>
+        <p className="px-2 py-1.5 text-micro leading-snug text-cv-termMuted" data-liquidity-missing>
           {en ? "No data received — left blank." : "자료를 받지 못했습니다 — 비워 둡니다."}
         </p>
       </div>
@@ -217,7 +217,7 @@ function LiquidityBlock({
   return (
     <div data-liquidity-block>
       <BlockHeader label={en ? "Dollar liquidity" : "달러 유동성"} right="TGA · ON RRP · SOFR" />
-      <div className="divide-y divide-cv-line/20">
+      <div className="divide-y divide-cv-termLine/20">
         <SeriesRow
           rowId="tga"
           label="TGA"
@@ -243,7 +243,7 @@ function LiquidityBlock({
           en={en}
         />
       </div>
-      <div className="mt-1 border-t border-cv-line/20 pt-1" data-liquidity-net data-direction={direction ?? "none"}>
+      <div className="mt-1 border-t border-cv-termLine/20 pt-1" data-liquidity-net data-direction={direction ?? "none"}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className={DESK_LABEL}>{en ? "Net liquidity · weekly" : "주간 순유동성 방향"}</span>
           {net.ok && direction && net.weeklyDrainBn != null ? (
@@ -251,12 +251,12 @@ function LiquidityBlock({
               {en ? DIRECTION_LABEL[direction].en : DIRECTION_LABEL[direction].ko} {formatSignedUsdBn(net.weeklyDrainBn)}
             </span>
           ) : (
-            <span className="ml-auto font-mono text-micro text-cv-text3">
+            <span className="ml-auto font-mono text-micro text-cv-termMuted">
               {en ? "needs TGA and ON RRP" : "TGA·ON RRP 둘 다 있어야 계산"}
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-micro leading-snug text-cv-text3">
+        <p className="mt-0.5 text-micro leading-snug text-cv-termMuted">
           {en
             ? "TGA + ON RRP weekly change only. Positive drains bank reserves, negative adds. Fed balance sheet (WALCL) is not included."
             : "TGA·ON RRP 주간 변화의 합만 봅니다. 플러스면 은행 준비금 흡수, 마이너스면 공급입니다. 연준 자산(WALCL)은 넣지 않았습니다."}
@@ -325,11 +325,11 @@ function CotPositionLine({
   return (
     <div data-cot-position>
       <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        {label ? <span className="text-micro text-cv-text3">{label}</span> : null}
-        <span className={`${DESK_NUM} text-micro font-semibold text-cv-text`}>
+        {label ? <span className="text-micro text-cv-termMuted">{label}</span> : null}
+        <span className={`${DESK_NUM} text-micro font-semibold text-cv-termText`}>
           {formatContracts(position.net)}
         </span>
-        <span className={`${DESK_NUM} text-micro text-cv-text3`}>{weekly}</span>
+        <span className={`${DESK_NUM} text-micro text-cv-termMuted`}>{weekly}</span>
         <span
           className={`ml-auto whitespace-nowrap font-mono text-micro font-semibold ${tone}`}
           title={`${en ? "Percentile within the sample window" : "표본 기간 안 백분위"} · ${sampleLabel}`}
@@ -353,7 +353,7 @@ function CotRow({ en, market, sampleLabel }: { en: boolean; market: CotMarket; s
   return (
     <li className="py-1.5" data-cot-market={market.id} data-cot-zone={position.zone}>
       <div className="flex items-center gap-1.5">
-        <span className="min-w-0 flex-1 truncate text-caption font-semibold text-cv-text">
+        <span className="min-w-0 flex-1 truncate text-caption font-semibold text-cv-termText">
           {en ? market.nameEn : market.nameKo}
         </span>
         <CotSparkline history={position.history} zone={position.zone} />
@@ -379,7 +379,7 @@ function CotBlock({ en, cot }: { en: boolean; cot: CftcCotPayload | null }) {
     return (
       <div data-cot-block>
         <BlockHeader label={en ? "COT speculative extremes" : "COT 투기 포지션 극단치"} right="CFTC" />
-        <p className="px-2 py-1.5 text-micro leading-snug text-cv-text3" data-cot-missing>
+        <p className="px-2 py-1.5 text-micro leading-snug text-cv-termMuted" data-cot-missing>
           {en ? "No CFTC data received — left blank." : "CFTC 자료를 받지 못했습니다 — 비워 둡니다."}
         </p>
       </div>
@@ -395,13 +395,13 @@ function CotBlock({ en, cot }: { en: boolean; cot: CftcCotPayload | null }) {
         label={en ? "COT speculative extremes" : "COT 투기 포지션 극단치"}
         right={cot.reportDate ? `${cot.reportDate}${en ? "" : " 기준"}` : "CFTC"}
       />
-      <ul className="divide-y divide-cv-line/20">
+      <ul className="divide-y divide-cv-termLine/20">
         {cot.markets.map((market) => (
           <CotRow key={market.id} en={en} market={market} sampleLabel={sampleLabel} />
         ))}
       </ul>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-cv-line/20 pt-1">
-        <p className="min-w-0 flex-1 text-micro leading-snug text-cv-text3">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-cv-termLine/20 pt-1">
+        <p className="min-w-0 flex-1 text-micro leading-snug text-cv-termMuted">
           {en
             ? `Non-commercial net (long − short) ranked against the last ${cot.windowWeeks} weekly reports. 90%ile or above long extreme, 10%ile or below short extreme.`
             : `비상업 순포지션(롱−숏)을 최근 ${cot.windowWeeks}주 주간 보고와 견준 백분위입니다. 90%ile 이상 롱 극단, 10%ile 이하 숏 극단.`}
@@ -467,13 +467,13 @@ export function LiquidityCotBody({
     <section
       aria-label={en ? "Dollar liquidity and COT extremes" : "달러 유동성 · COT 극단치"}
       data-liquidity-cot
-      className="border-t border-cv-line/30"
+      className="border-t border-cv-termLine/30"
     >
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-1.5 bg-cv-layer/40 px-2.5 py-1.5 text-left transition hover:bg-cv-layer2/50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+        className="flex w-full items-center gap-1.5 bg-cv-termPanel/40 px-2.5 py-1.5 text-left transition hover:bg-cv-termPanel/50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         data-liquidity-cot-toggle
       >
         <span className={`min-w-0 shrink-0 ${DESK_LABEL}`}>{en ? "Liquidity · COT extremes" : "달러 유동성 · COT 극단치"}</span>
@@ -484,14 +484,14 @@ export function LiquidityCotBody({
               : "불러오는 중…"
             : summary.join(" · ")}
         </span>
-        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-text3">
+        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
           {open ? "▾" : "▸"}
         </span>
       </button>
       {open ? (
         <div className="space-y-2 px-2.5 pb-2 pt-1.5" data-liquidity-cot-body>
           {loading && !liquidity && !cot ? (
-            <p className="text-micro text-cv-text3" data-liquidity-cot-loading>
+            <p className="text-micro text-cv-termMuted" data-liquidity-cot-loading>
               {en ? "Loading liquidity and COT…" : "달러 유동성과 COT를 불러오는 중…"}
             </p>
           ) : (

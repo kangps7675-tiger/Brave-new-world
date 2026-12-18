@@ -42,7 +42,7 @@ export function LeftIconDock({
   if (hidden || items.length === 0) return null;
   return (
     <nav
-      className={`cv-desktop-only pointer-events-auto fixed left-1.5 top-1/2 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-[3px] border border-cv-line/70 bg-cv-layer p-1 shadow-xl ${zc("nav")}`}
+      className={`cv-desktop-only pointer-events-auto fixed left-1.5 top-1/2 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg p-1 text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)] ${zc("nav")}`}
       aria-label={en ? "Main tools" : "주요 도구"}
       data-left-icon-dock
     >
@@ -50,7 +50,7 @@ export function LeftIconDock({
         const body = (
           <>
             {item.active ? (
-              <span aria-hidden className="absolute -left-1 top-2 h-7 w-0.5 rounded-none bg-cv-info" />
+              <span aria-hidden className="absolute -left-1 top-2 h-7 w-0.5 rounded-none bg-cv-amber" />
             ) : null}
             <span aria-hidden className="flex h-[22px] w-[22px] items-center justify-center">
               {item.icon}
@@ -60,20 +60,20 @@ export function LeftIconDock({
               <span
                 aria-hidden
                 data-left-dock-badge={item.id}
-                className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-[2px] border border-cv-bg bg-cv-warn px-1 text-center font-mono text-micro font-semibold leading-[1.1rem] tabular-nums text-cv-bg"
+                className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-[2px] border border-cv-termBg bg-cv-amber px-1 text-center font-mono text-micro font-semibold leading-[1.1rem] tabular-nums text-[#090c10]"
               >
                 {item.badge > 99 ? "99+" : item.badge}
               </span>
             ) : null}
           </>
         );
-        const base = `group relative flex h-11 w-11 flex-col items-center justify-center rounded-[2px] border transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-focus ${
+        const base = `group relative flex h-11 w-11 flex-col items-center justify-center rounded-[2px] border transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber ${
           item.active
-            ? "border-cv-focus bg-cv-focus/15 text-cv-text"
-            : "border-transparent text-cv-text2 hover:border-cv-line/70 hover:bg-cv-layer2 hover:text-cv-text"
+            ? "border-cv-amber/50 bg-cv-amber/10 text-cv-amberText"
+            : "border-transparent text-cv-termMuted hover:border-cv-termLine hover:bg-cv-termPanel hover:text-cv-amberText"
         }`;
         const tooltip = (
-          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-[2px] border border-cv-line bg-cv-layer px-2 py-1 font-mono text-micro text-cv-text shadow-lg group-hover:block group-focus-visible:block">
+          <span className="pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termText shadow-[0_8px_20px_rgba(0,0,0,0.6)] group-hover:block group-focus-visible:block">
             {item.hint}
           </span>
         );

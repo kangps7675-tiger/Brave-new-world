@@ -67,13 +67,13 @@ function CountryRow({
     <>
       <span className="flex items-baseline gap-1.5">
         <span
-          className="shrink-0 rounded-[3px] border border-cv-line/60 bg-cv-layer2 px-1 font-mono text-micro font-semibold text-cv-text2"
+          className="shrink-0 rounded-[2px] border border-cv-termLine/60 bg-cv-termPanel px-1 font-mono text-micro font-semibold text-cv-text2"
           aria-hidden
         >
           {country.code}
         </span>
-        <span className="truncate text-meta font-semibold text-cv-text">{name}</span>
-        <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text`}>
+        <span className="truncate text-meta font-semibold text-cv-termText">{name}</span>
+        <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termText`}>
           {count(country.v4)}
           <span className="ml-0.5 font-normal text-cv-text2">v4</span>
         </span>
@@ -100,7 +100,7 @@ function CountryRow({
             <span
               key={kind}
               data-bgp-alert={kind}
-              className={`rounded-[3px] border px-1 font-mono text-micro font-semibold ${
+              className={`rounded-[2px] border px-1 font-mono text-micro font-semibold ${
                 kind === "prefix-drop"
                   ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
                   : "border-cv-warn/40 bg-cv-warn/15 text-cv-warn"
@@ -117,7 +117,7 @@ function CountryRow({
   return (
     <li
       data-bgp-country={country.code}
-      className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-layer2/60"
+      className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
     >
       {onGoToLocation ? (
         <button
@@ -139,7 +139,7 @@ function CountryRow({
         href={country.sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-text hover:underline"
+        className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
         aria-label={en ? `Open RIPEstat data for ${name}` : `${name} RIPEstat 자료 열기`}
       >
         RIPEstat ↗
@@ -169,7 +169,7 @@ export function BgpRoutingSummaryView({
       data-bgp-routing-section
       className={`border-b ${DESK_HAIRLINE}`}
     >
-      <div className="flex items-center justify-between gap-2 bg-cv-layer px-2.5 pt-1.5 pb-1">
+      <div className="flex items-center justify-between gap-2 bg-cv-termPanel px-2.5 pt-1.5 pb-1">
         <h4 className={DESK_LABEL}>{en ? "BGP routing early warning" : "사전 BGP 라우팅 경보"}</h4>
         <span className="flex shrink-0 items-center gap-1 font-mono text-micro text-cv-text2">
           <LiveDot on={state.kind === "ok" && alertCount > 0} />
@@ -194,7 +194,7 @@ export function BgpRoutingSummaryView({
               {en ? "No routing stats came back for the six tracked countries." : "감시 국가 6곳의 라우팅 집계를 받지 못했습니다."}
             </p>
           ) : (
-            <ul className="divide-y divide-cv-line/30" data-bgp-country-list>
+            <ul className="divide-y divide-cv-termLine/30" data-bgp-country-list>
               {countries.map((country) => (
                 <CountryRow key={country.code} country={country} lang={lang} onGoToLocation={onGoToLocation} />
               ))}
@@ -203,7 +203,7 @@ export function BgpRoutingSummaryView({
           {payload && payload.failures.length > 0 ? (
             <p
               data-bgp-failures
-              className="border-t border-cv-line/30 px-2.5 py-1 text-micro leading-snug text-cv-text2"
+              className="border-t border-cv-termLine/30 px-2.5 py-1 text-micro leading-snug text-cv-text2"
             >
               {en
                 ? `No answer for ${payload.failures.map((f) => f.code).join(", ")} this cycle.`
@@ -211,7 +211,7 @@ export function BgpRoutingSummaryView({
             </p>
           ) : null}
           {alertCount === 0 && countries.length > 0 ? (
-            <p className="border-t border-cv-line/30 px-2.5 py-1 text-micro leading-snug text-cv-text2" data-bgp-calm>
+            <p className="border-t border-cv-termLine/30 px-2.5 py-1 text-micro leading-snug text-cv-text2" data-bgp-calm>
               {en
                 ? "No prefix or ASN move above the threshold in the last 48 hours."
                 : "최근 48시간, 기준을 넘은 프리픽스·ASN 변화가 없습니다."}

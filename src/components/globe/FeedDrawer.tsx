@@ -85,7 +85,7 @@ export function FeedDrawer({
 
   return (
     <section
-      className="pointer-events-auto flex min-h-0 w-[min(20rem,84vw)] flex-col overflow-hidden rounded-[3px] border border-cv-line/70 bg-cv-bg text-cv-text shadow-lg"
+      className="pointer-events-auto flex min-h-0 w-[min(20rem,84vw)] flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
       aria-label={en ? "Feeds" : "피드 서랍"}
       data-feed-drawer
     >
@@ -97,13 +97,13 @@ export function FeedDrawer({
           return (
             <li
               key={tab.id}
-              className={`flex min-h-0 flex-col border-t border-cv-line/70 first:border-t-0 ${open ? "flex-1" : ""}`}
+              className={`flex min-h-0 flex-col border-t border-cv-termLine first:border-t-0 ${open ? "flex-1" : ""}`}
             >
               <button
                 type="button"
                 aria-expanded={open}
-                className={`flex w-full shrink-0 items-center justify-between gap-2 px-2.5 py-1.5 text-left text-micro transition hover:bg-cv-focus/10 ${
-                  open ? "bg-cv-focus/15 text-cv-text" : "text-cv-text2"
+                className={`flex w-full shrink-0 items-center justify-between gap-2 px-2.5 py-1.5 text-left text-micro transition hover:bg-cv-amber/10 ${
+                  open ? "bg-cv-focus/15 text-cv-termText" : "text-cv-text2"
                 }`}
                 onClick={() => {
                   const next = nextOpenTab(activeTab, tab.id);
@@ -119,7 +119,7 @@ export function FeedDrawer({
                     />
                   ) : null}
                 </span>
-                <span className="flex items-center gap-1.5 tabular-nums text-cv-text3">
+                <span className="flex items-center gap-1.5 tabular-nums text-cv-termMuted">
                   {typeof count === "number" && count > 0 ? count : null}
                   <span aria-hidden className={`transition-transform ${open ? "rotate-90" : ""}`}>
                     ›
@@ -127,7 +127,7 @@ export function FeedDrawer({
                 </span>
               </button>
               {open ? (
-                <div className="intel-scroll-y max-h-[min(40vh,22rem)] min-h-0 overflow-y-auto border-t border-cv-line/70">
+                <div className="intel-scroll-y max-h-[min(40vh,22rem)] min-h-0 overflow-y-auto border-t border-cv-termLine">
                   {renderTab(tab.id)}
                 </div>
               ) : null}

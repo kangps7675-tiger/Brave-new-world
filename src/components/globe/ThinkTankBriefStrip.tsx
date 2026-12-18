@@ -20,12 +20,13 @@ import {
 } from "@/lib/intel/intelBriefEvidence";
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 
-/** 속보 데스크와 같은 종이·잉크 */
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const FAINT = "#665E50";
-const RULE = "#DDD4C3";
-const BRIEF_INK = "#2E5A78";
+/** 터미널 수신함(흑요석) 팔레트 — 섹션 머리는 호박색, 본문은 은백색, 시각은 슬레이트 */
+const INK = "#e6edf3";
+const AMBER = "#fbbf24";
+const MUTED = "#8b949e";
+const FAINT = "#8b949e";
+const RULE = "#1e2633";
+const BRIEF_INK = "#7dd3fc";
 
 function ageLabel(at: number, en: boolean): string {
   if (!Number.isFinite(at)) return "";
@@ -95,16 +96,16 @@ export function ThinkTankBriefStrip({
   return (
     <section
       className="border-b px-3 py-2"
-      style={{ borderColor: RULE, background: "#FBF6EA" }}
+      style={{ borderColor: RULE, background: "#090c10" }}
       aria-label={en ? INTEL_BRIEF_STRIP_LABEL.en : INTEL_BRIEF_STRIP_LABEL.ko}
       data-intel-brief-strip
     >
       <p
-        className="flex items-baseline gap-1.5 font-mono text-micro uppercase tracking-[0.12em]"
+        className="flex items-baseline gap-1.5 font-mono text-micro uppercase tracking-[0.14em]"
         style={{ color: MUTED }}
       >
-        <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: BRIEF_INK }} />
-        <span style={{ color: INK }}>{en ? INTEL_BRIEF_STRIP_LABEL.en : INTEL_BRIEF_STRIP_LABEL.ko}</span>
+        <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: AMBER }} />
+        <span style={{ color: AMBER }}>{en ? INTEL_BRIEF_STRIP_LABEL.en : INTEL_BRIEF_STRIP_LABEL.ko}</span>
         <span className="tabular-nums">{rows.length}</span>
       </p>
       <ul className="mt-1.5 space-y-2">
@@ -157,7 +158,7 @@ export function ThinkTankBriefStrip({
                   href={item.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 pt-[1px] font-mono text-micro leading-none underline-offset-2 hover:underline"
+                  className="shrink-0 pt-[1px] font-mono text-micro leading-none underline-offset-2 transition-colors hover:text-cv-amberText hover:underline"
                   style={{ color: MUTED }}
                   title={
                     en
@@ -212,7 +213,7 @@ function BriefEvidenceBlock({
         style={{ color: BRIEF_INK }}
       >
         <span aria-hidden>▸</span>
-        <span className="border px-1" style={{ borderColor: "rgba(46,90,120,0.35)", background: "#EDF2F6" }}>
+        <span className="border px-1" style={{ borderColor: "rgba(56,189,248,0.4)", background: "rgba(56,189,248,0.10)" }}>
           {summary}
         </span>
       </summary>

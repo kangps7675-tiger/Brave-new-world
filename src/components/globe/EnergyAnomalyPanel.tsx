@@ -62,7 +62,7 @@ export function EnergyAnomalyPanel({
       />
 
       {state.kind === "loading" ? (
-        <p className="px-2.5 py-2 text-micro text-cv-text3">
+        <p className="px-2.5 py-2 text-micro text-cv-termMuted">
           {en ? "Checking USGS and FIRMS…" : "USGS·FIRMS 자료를 확인하는 중…"}
         </p>
       ) : state.kind === "error" ? (
@@ -74,20 +74,20 @@ export function EnergyAnomalyPanel({
       ) : (
         <>
           {state.anomalies.length === 0 ? (
-            <p className="px-2.5 py-2 text-micro leading-snug text-cv-text3" data-energy-anomaly-empty>
+            <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-energy-anomaly-empty>
               {en
                 ? "No magnitude 5.0+ earthquake within 50 km or FRP 30 MW+ hotspot within 30 km of a tracked energy facility."
                 : "등록된 에너지 시설 반경 안에 규모 5.0 이상 지진이나 FRP 30MW 이상 열점이 없습니다."}
             </p>
           ) : (
-            <ul className="divide-y divide-cv-line/30" data-energy-anomaly-list>
+            <ul className="divide-y divide-cv-termLine/30" data-energy-anomaly-list>
               {state.anomalies.map((o) => (
                 <AnomalyRow key={o.id} anomaly={o} lang={lang} onGoToLocation={onGoToLocation} />
               ))}
             </ul>
           )}
           {!state.thermalAvailable ? (
-            <p className="border-t border-cv-line/30 px-2.5 py-1 text-micro leading-snug text-cv-text3" data-energy-anomaly-thermal-unavailable>
+            <p className="border-t border-cv-termLine/30 px-2.5 py-1 text-micro leading-snug text-cv-termMuted" data-energy-anomaly-thermal-unavailable>
               {en
                 ? "FIRMS thermal data did not load this cycle, so only earthquakes were checked."
                 : "이번에는 FIRMS 열점 자료를 받지 못해 지진만 확인했습니다."}
@@ -99,7 +99,7 @@ export function EnergyAnomalyPanel({
         </>
       )}
 
-      <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text3`}>
+      <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`}>
         {en
           ? "Tracked energy facilities: magnitude 5.0+ within 50 km, FRP 30 MW+ thermal hotspot within 30 km. Cause is not inferred. Tap a row to fly to the site."
           : "에너지 시설 반경 50km 안의 규모 5.0 이상 지진과 반경 30km 안의 FRP 30MW 이상 열점만 올립니다. 원인은 단정하지 않습니다. 줄을 누르면 그 시설로 이동합니다."}
@@ -131,7 +131,7 @@ function AnomalyRow({
   return (
     <li
       data-energy-anomaly-id={anomaly.id}
-      className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-layer2/60"
+      className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
     >
       <button
         type="button"
@@ -146,7 +146,7 @@ function AnomalyRow({
         <span className="flex items-baseline justify-between gap-2">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span
-              className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${
+              className={`shrink-0 rounded-[2px] border px-1 font-mono text-micro font-semibold ${
                 critical
                   ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
                   : "border-cv-warn/40 bg-cv-warn/15 text-cv-warn"
@@ -154,15 +154,15 @@ function AnomalyRow({
             >
               {sev}
             </span>
-            <span className="truncate text-meta font-semibold text-cv-text">{name}</span>
+            <span className="truncate text-meta font-semibold text-cv-termText">{name}</span>
             <span className="shrink-0 truncate text-micro text-cv-text2">{typeText}</span>
           </span>
-          <span className="shrink-0 rounded-[3px] border border-cv-line/50 bg-cv-layer2/60 px-1 font-mono text-micro text-cv-text2">
+          <span className="shrink-0 rounded-[2px] border border-cv-termLine/50 bg-cv-termLine/30 px-1 font-mono text-micro text-cv-text2">
             {kindText}
           </span>
         </span>
-        <span className="mt-0.5 block text-micro font-semibold text-cv-text">{summary}</span>
-        <span className="mt-0.5 block text-micro text-cv-text3">
+        <span className="mt-0.5 block text-micro font-semibold text-cv-termText">{summary}</span>
+        <span className="mt-0.5 block text-micro text-cv-termMuted">
           {at != null ? formatUtcFull(at, lang) : anomaly.occurredAt} · {src}
         </span>
       </button>
@@ -170,7 +170,7 @@ function AnomalyRow({
         href={anomaly.sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-text hover:underline"
+        className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
         aria-label={
           en ? `Open ${src} source for ${name}` : `${name} ${src} 출처 열기`
         }
@@ -192,11 +192,11 @@ function MajorQuakeList({
 }) {
   const en = lang === "en";
   return (
-    <div className="border-t border-cv-line/30" data-energy-major-quakes>
-      <p className="px-2.5 pt-1.5 pb-0.5 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-text3">
+    <div className="border-t border-cv-termLine/30" data-energy-major-quakes>
+      <p className="px-2.5 pt-1.5 pb-0.5 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-termMuted">
         {en ? `Global M5.5+ quakes · ${quakes.length}` : `세계 M5.5+ 대형 지진 · ${quakes.length}건`}
       </p>
-      <ul className="divide-y divide-cv-line/30">
+      <ul className="divide-y divide-cv-termLine/30">
         {quakes.map((q) => {
           const at = parseTime(q.occurredAt);
           const big = q.magnitude >= 6.0;
@@ -204,7 +204,7 @@ function MajorQuakeList({
             <li
               key={q.id}
               data-major-quake-id={q.id}
-              className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-layer2/60"
+              className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
             >
               <button
                 type="button"
@@ -218,17 +218,17 @@ function MajorQuakeList({
               >
                 <span className="flex items-baseline gap-1.5">
                   <span
-                    className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${
+                    className={`shrink-0 rounded-[2px] border px-1 font-mono text-micro font-semibold ${
                       big
                         ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
-                        : "border-cv-line/50 bg-cv-layer2/60 text-cv-text2"
+                        : "border-cv-termLine/50 bg-cv-termLine/30 text-cv-text2"
                     }`}
                   >
                     M{q.magnitude.toFixed(1)}
                   </span>
-                  <span className="truncate text-meta text-cv-text">{q.place || "—"}</span>
+                  <span className="truncate text-meta text-cv-termText">{q.place || "—"}</span>
                 </span>
-                <span className={`mt-0.5 block text-micro text-cv-text3 ${DESK_NUM}`}>
+                <span className={`mt-0.5 block text-micro text-cv-termMuted ${DESK_NUM}`}>
                   {at != null ? formatUtcFull(at, lang) : q.occurredAt}
                   {q.tsunami ? (en ? " · tsunami flag" : " · 쓰나미 표시") : ""}
                 </span>
@@ -237,7 +237,7 @@ function MajorQuakeList({
                 href={q.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-text hover:underline"
+                className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
                 aria-label={en ? "Open USGS event page" : "USGS 사건 페이지 열기"}
               >
                 USGS ↗

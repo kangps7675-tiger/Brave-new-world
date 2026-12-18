@@ -392,9 +392,9 @@ export function BreakingFlashBanner({
   /** 실물 시장 급변은 등락률 숫자만 초록/빨강 — 테두리·배지는 보라색 */
   const surgeTone = surge ? tickerChangeTone(surge.changePercent) : "flat";
   const surgeToneText = {
-    up: "text-emerald-400",
-    down: "text-rose-400",
-    flat: "text-cv-text2",
+    up: "text-cv-up",
+    down: "text-cv-down",
+    flat: "text-cv-termMuted",
   } as const;
   /**
    * 시장 반응 줄 — 이 속보와 걸린 예측 마켓이 있을 때만 선다.
@@ -501,16 +501,16 @@ export function BreakingFlashBanner({
       data-breaking-flash-banner
       className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
         filing
-          ? "rounded-[3px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-bg/95 shadow-2xl"
+          ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
           : gold
-            ? "rounded-[3px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-bg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+            ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
             : `border border-l-4 ${
                 surge
                   ? "border-violet-500/70 border-l-[#a855f7]"
                   : macro
-                    ? "border-cv-line border-l-cv-info"
-                    : "border-cv-line border-l-cv-danger"
-              } bg-cv-layer/95 shadow-2xl`
+                    ? "border-cv-termLine border-l-cv-info"
+                    : "border-cv-termLine border-l-cv-danger"
+              } bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]`
       }`}
     >
       <span
@@ -555,7 +555,7 @@ export function BreakingFlashBanner({
             data-breaking-flash-open
           >
             {body}
-            <span className={`mt-1.5 block font-mono text-micro font-bold leading-none ${gold ? "text-yellow-300" : "text-cv-focus"}`}>
+            <span className={`mt-1.5 block font-mono text-micro font-bold leading-none text-cv-amberText`}>
               {openLabel}
             </span>
           </button>
@@ -585,7 +585,7 @@ export function BreakingFlashBanner({
         type="button"
         onClick={onDismiss}
         aria-label={en ? "Close breaking banner" : "속보 배너 닫기"}
-        className="shrink-0 px-1.5 py-0.5 font-mono text-caption leading-none text-cv-text3 hover:text-cv-text"
+        className="shrink-0 px-1.5 py-0.5 font-mono text-caption leading-none text-cv-termMuted hover:text-cv-amberText"
       >
         ✕
       </button>
@@ -594,15 +594,15 @@ export function BreakingFlashBanner({
 }
 
 const CHIP_SPARK_STROKE = {
-  up: "#34d399",
-  down: "#fb7185",
+  up: "#22c55e",
+  down: "#ef4444",
   flat: "#94a3b8",
 } as const;
 
 const CHIP_TONE_TEXT = {
-  up: "text-emerald-400",
-  down: "text-rose-400",
-  flat: "text-cv-text2",
+  up: "text-cv-up",
+  down: "text-cv-down",
+  flat: "text-cv-termMuted",
 } as const;
 
 /** 배너 칩 안의 미니 스파크라인 — 실제 응답의 일봉 점을 그대로 그린다 */

@@ -85,13 +85,13 @@ describe("선물 · 옵션 · 환율 보드", () => {
     expect(html).not.toContain("data-market-asset=\"NQ=F\"");
   });
 
-  it("한국 주식 관례대로 상승은 빨강(#f87171), 하락은 파랑(#38bdf8) 스파크라인이다", () => {
+  it("블룸버그 터미널 관례대로 상승은 초록(#22c55e), 하락은 빨강(#ef4444) 스파크라인이다", () => {
     const html = render();
     expect(html).toContain("data-market-asset-spark");
-    expect(html).toContain("#f87171");
-    expect(html).toContain("#38bdf8");
-    expect(html).toContain("text-rose-400");
-    expect(html).toContain("text-sky-400");
+    expect(html).toContain("#22c55e");
+    expect(html).toContain("#ef4444");
+    expect(html).toContain("text-cv-up");
+    expect(html).toContain("text-cv-down");
   });
 
   it("보합은 회색으로 두고 화살표를 붙이지 않는다", () => {

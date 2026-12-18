@@ -66,12 +66,12 @@ export function ImmersionDigitalClock({
         aria-live="off"
         title={ko ? "로컬 시각" : "Local time"}
       >
-        <p className="font-data-mono text-center text-micro tabular-nums tracking-wide text-cyan-100/80">
-          <span className="text-cyan-200/55">{dateStr}</span>
-          <span className="mx-1.5 text-cyan-300/35" aria-hidden>
+        <p className="font-data-mono text-center text-micro tabular-nums tracking-wide text-cv-termText">
+          <span className="text-cv-termMuted">{dateStr}</span>
+          <span className="mx-1.5 text-cv-amber" aria-hidden>
             ·
           </span>
-          <span className="font-semibold text-cyan-50">
+          <span className="font-semibold text-cv-termText">
             {h}:{mi}:{s}
           </span>
         </p>
