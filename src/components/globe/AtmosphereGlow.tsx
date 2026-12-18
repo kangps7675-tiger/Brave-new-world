@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * 지구본 윤곽을 따라 번지는 대기 산란. 해 쪽은 푸른 빛, 낮밤 경계는 주황, 밤 쪽은 거의 꺼진다.
+ * 지구본 윤곽을 따라 번지는 대기 산란. 해 쪽은 푸른 빛, 낮밤 경계는 옅은 앰버·피치, 밤 쪽은 거의 꺼진다.
  * 지도 캔버스 위에 `screen` 혼합으로 얹고 클릭을 받지 않는다. 계산은 `src/lib/atmosphereScatter.ts`.
  */
 export default function AtmosphereGlow({ mapRef, mapLoaded, active = true, lite = false }: Props) {
