@@ -439,7 +439,11 @@ export function PipelineHealthStrip({ lang }: { lang: LabelLanguage }) {
       });
     };
     run();
-    return visibleInterval(run, HEALTH_POLL_MS, { immediateOnResume: false });
+    const stop = visibleInterval(run, HEALTH_POLL_MS, { immediateOnResume: false });
+    return () => {
+      alive = false;
+      stop();
+    };
   }, [loadHealth]);
 
   useEffect(
