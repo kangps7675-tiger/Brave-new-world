@@ -47,6 +47,31 @@ const NUCLEAR_STYLE: Record<"rhetoric" | "facility" | "posture", Palette> = {
   },
 };
 
+/** 터미널 수신함(흑요석) 위에서 읽히는 같은 단계의 색 — 종이 바탕(ParchmentDossier·모바일)은 위 팔레트를 그대로 쓴다 */
+const LEVEL_STYLE_TERMINAL: Record<1 | 2 | 3, Palette> = {
+  1: { fg: "#c9d1d9", bg: "transparent", border: "#30363d", icon: "#8b949e" },
+  2: { fg: "#fbbf24", bg: "rgba(245,158,11,0.10)", border: "rgba(245,158,11,0.55)", icon: "#f59e0b" },
+  3: {
+    fg: "#fb923c",
+    bg: "rgba(251,146,60,0.12)",
+    border: "rgba(251,146,60,0.6)",
+    icon: "#fb923c",
+    glow: "0 0 0 1px rgba(249,115,22,0.18), 0 0 8px rgba(249,115,22,0.32)",
+  },
+};
+
+const NUCLEAR_STYLE_TERMINAL: Record<"rhetoric" | "facility" | "posture", Palette> = {
+  rhetoric: { fg: "#d4a5a5", bg: "rgba(212,165,165,0.08)", border: "rgba(212,165,165,0.4)", icon: "#c9a6a6" },
+  facility: { fg: "#f87171", bg: "rgba(239,68,68,0.10)", border: "rgba(239,68,68,0.55)", icon: "#ef4444" },
+  posture: {
+    fg: "#fca5a5",
+    bg: "rgba(239,68,68,0.16)",
+    border: "rgba(239,68,68,0.7)",
+    icon: "#ef4444",
+    glow: "0 0 0 1px rgba(239,68,68,0.2), 0 0 8px rgba(239,68,68,0.35)",
+  },
+};
+
 /** 삼각형 안 느낌표 — 일반 확전 경보 */
 function AlertTriangleIcon({ color, size }: { color: string; size: number }) {
   return (
@@ -89,15 +114,21 @@ export function IntelEscalationBadge({
   en,
   iconSize = "sm",
   showAxes = true,
+  tone = "paper",
 }: {
   assessment: EscalationAssessment;
   en: boolean;
   /** sm 14px, md 16px */
   iconSize?: "sm" | "md";
   showAxes?: boolean;
+  /** paper — 종이 바탕(사건 파일·모바일). terminal — 흑요석 수신함 */
+  tone?: "paper" | "terminal";
 }) {
   const lang = en ? "en" : "ko";
-  const palette = assessment.kind === "nuclear" ? NUCLEAR_STYLE[assessment.nuclearStage ?? "rhetoric"] : LEVEL_STYLE[assessment.level];
+  const palette =
+    assessment.kind === "nuclear"
+      ? (tone === "terminal" ? NUCLEAR_STYLE_TERMINAL : NUCLEAR_STYLE)[assessment.nuclearStage ?? "rhetoric"]
+      : (tone === "terminal" ? LEVEL_STYLE_TERMINAL : LEVEL_STYLE)[assessment.level];
   const iconSizePx = iconSize === "md" ? 16 : 14;
   const icon =
     assessment.kind === "nuclear" ? (

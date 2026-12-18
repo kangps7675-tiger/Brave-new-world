@@ -18,15 +18,17 @@ import { keyVoiceLabels, type KeyVoice } from "@/lib/leadership/keyVoices";
  * 문구는 성별이 드러나는 호칭 대신 「핵심 인물」을 쓴다. 여성 인물도 같은 자리에 같은 크기로 선다.
  */
 
-const PAPER = "#F5EFE4";
-const INK = "#141310";
-const BODY = "#3A362E";
-const MUTED = "#5B4F3D";
-const FAINT = "#665E50";
-const RULE = "#DDD4C3";
-const PERSON_INK = "#8E2A20";
-const PERSON_BORDER = "#C08A80";
-const PERSON_BG = "#F7EDE9";
+/** 터미널 수신함(흑요석) 팔레트 — 종이색은 사건 파일 안에만 남긴다 */
+const PAPER = "#090c10";
+const INK = "#e6edf3";
+const AMBER = "#fbbf24";
+const BODY = "#aab6c3";
+const MUTED = "#8b949e";
+const FAINT = "#8b949e";
+const RULE = "#1e2633";
+const PERSON_INK = "#fbbf24";
+const PERSON_BORDER = "rgba(245,158,11,0.5)";
+const PERSON_BG = "rgba(245,158,11,0.10)";
 
 function agoLabel(at: number, now: number, en: boolean): string {
   const minutes = Math.max(0, Math.round((now - at) / 60_000));
@@ -78,7 +80,7 @@ export function KeyVoiceRow({
       <span className="mt-0.5 block truncate font-mono text-micro leading-tight" style={{ color: MUTED }}>
         {meta}
       </span>
-      <span className="mt-1 block font-parchment text-caption font-medium leading-[1.5]" style={{ color: BODY }}>
+      <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: BODY }}>
         <span className="line-clamp-2">{voice.headline}</span>
       </span>
       <span className="mt-1 flex flex-wrap items-baseline gap-1.5 font-mono text-micro leading-none" style={{ color: FAINT }}>
@@ -95,7 +97,7 @@ export function KeyVoiceRow({
     </>
   );
 
-  const box = "block min-w-0 flex-1 py-2 pl-2.5 pr-1.5 text-left transition-colors hover:bg-[#FBF6EA]";
+  const box = "block min-w-0 flex-1 py-2 pl-2.5 pr-1.5 text-left transition-colors hover:bg-[#0e141c]";
 
   return (
     <div className="flex items-start gap-1 border-t" style={{ borderColor: RULE }}>
@@ -132,7 +134,7 @@ export function KeyVoiceRow({
           rel="noopener noreferrer"
           aria-label={en ? "Open the original in a new tab" : "원문을 새 탭으로 열기"}
           title={en ? "Original source" : "원문"}
-          className="mt-2 flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-micro leading-none"
+          className="mt-2 flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-micro leading-none transition-colors hover:border-cv-amber/55 hover:text-cv-amberText"
           style={{ borderColor: RULE, color: MUTED, marginRight: 4 }}
           data-key-voice-source
         >
@@ -169,8 +171,8 @@ export function KeyVoiceStrip({
       data-key-voices
     >
       <div className="flex items-baseline gap-1.5 px-3 pt-2">
-        <span aria-hidden className="h-[6px] w-[6px] shrink-0 self-center" style={{ background: PERSON_INK }} />
-        <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: INK }}>
+        <span aria-hidden className="h-[6px] w-[6px] shrink-0 self-center" style={{ background: AMBER }} />
+        <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: AMBER }}>
           {t.eyebrow}
         </p>
         <span className="font-mono text-micro tabular-nums" style={{ color: FAINT }}>

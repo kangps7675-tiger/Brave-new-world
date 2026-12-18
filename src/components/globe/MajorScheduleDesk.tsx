@@ -31,7 +31,7 @@ type NoteTab = "branch" | "laws";
 function ConstitutionList({ en }: { en: boolean }) {
   return (
     <>
-      <p className="mt-1.5 px-1 text-micro leading-snug text-[#5c4020]">
+      <p className="mt-1.5 px-1 text-micro leading-snug text-cv-termMuted">
         {en
           ? "Constitutions of the main countries. The text opens on an official site. Where there is no single constitution, only the basic document named in that country's law is opened."
           : "주요 나라의 헌법입니다. 원문은 공식 사이트에서 엽니다. 한 권의 헌법전이 없는 나라는 그 법에 적힌 기본 문서만 엽니다."}
@@ -40,21 +40,21 @@ function ConstitutionList({ en }: { en: boolean }) {
         {[...NATIONAL_CONSTITUTIONS]
           .sort((a, b) => (en ? a.countryEn : a.countryKo).localeCompare(en ? b.countryEn : b.countryKo, en ? "en" : "ko"))
           .map((row) => (
-            <li key={row.id} className="rounded-sm border border-[#6b4a22]/25 bg-[#efe0bc]/80 px-2 py-1.5">
+            <li key={row.id} className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1.5 text-cv-termText">
               <p className="text-micro font-semibold">
                 {en ? row.countryEn : row.countryKo}
                 {" · "}
                 {en ? row.titleEn : row.titleKo}
               </p>
               {row.noteKo || row.noteEn ? (
-                <p className="mt-0.5 text-micro leading-snug">{en ? row.noteEn : row.noteKo}</p>
+                <p className="mt-0.5 text-micro leading-snug text-cv-termMuted">{en ? row.noteEn : row.noteKo}</p>
               ) : null}
-              <p className="mt-0.5 text-micro">
+              <p className="mt-0.5 text-micro text-cv-termMuted">
                 {en ? row.sourceNameEn : row.sourceNameKo}
                 {row.links.map((link) => (
                   <span key={link.url}>
                     {" · "}
-                    <a href={link.url} target="_blank" rel="noreferrer" className="underline">
+                    <a href={link.url} target="_blank" rel="noreferrer" className="underline hover:text-cv-amberText">
                       {en ? link.labelEn : link.labelKo}
                     </a>
                   </span>
@@ -98,7 +98,7 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
         {/* 접힌 상태: 크기가 늘 고정인 쪽지. 창이 열려도 높이가 바뀌지 않는다. */}
         <button
           type="button"
-          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[3px] border border-[#6b4a22]/45 bg-[#f3e6c8]/95 px-3 text-micro font-semibold text-[#2a1c0a] shadow-md hover:bg-[#f7ecd3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9923a]"
+          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-cv-amber/45 bg-cv-termBg px-3 font-mono text-micro font-semibold uppercase tracking-[0.06em] text-cv-amberText transition hover:border-cv-amber/80 hover:bg-cv-amber/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
           aria-expanded={open}
           aria-controls={windowId}
           onClick={() => setOpen((value) => !value)}
@@ -115,18 +115,18 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
               embedded
                 ? "relative mt-1 max-h-[min(46vh,26rem)] w-full"
                 : `absolute left-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))]`
-            } overflow-y-auto rounded-[3px] border border-[#6b4a22]/35 bg-[#f3e6c8]/98 p-2 text-[#2a1c0a] shadow-xl`}
+            } overflow-y-auto rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 text-cv-termText shadow-[0_12px_32px_rgba(0,0,0,0.65)]`}
             data-major-schedules-window
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="px-1 text-micro font-semibold leading-snug">
+              <p className="px-1 text-micro font-semibold leading-snug text-cv-termText">
                 {en
                   ? "Election and party congress dates are in the briefing's This week tab."
                   : "선거·당대회 날짜는 정보 브리핑의 「이번 주 일정」에 있습니다."}
               </p>
               <button
                 type="button"
-                className="-mt-0.5 shrink-0 rounded-sm px-2 py-0.5 text-sm leading-none text-[#2a1c0a] hover:bg-[#6b4a22]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9923a]"
+                className="-mt-0.5 shrink-0 rounded-[2px] px-2 py-0.5 text-sm leading-none text-cv-termMuted transition-colors hover:bg-cv-termLine/40 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
                 aria-label={en ? "Close" : "닫기"}
                 onClick={() => setOpen(false)}
                 data-major-schedules-close
@@ -141,8 +141,10 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  className={`rounded-sm px-2 py-0.5 text-micro ${
-                    tab === id ? "bg-[#6b4a22]/20 font-semibold" : "underline"
+                  className={`rounded-[2px] border px-2 py-0.5 font-mono text-micro uppercase tracking-[0.06em] transition-colors ${
+                    tab === id
+                      ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+                      : "border-cv-termLine text-cv-termMuted hover:text-cv-termText"
                   }`}
                   onClick={() => setTab(id)}
                 >
@@ -160,7 +162,7 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
 
   return (
     <section
-      className="pointer-events-auto w-full max-w-3xl rounded-[3px] border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
+      className="pointer-events-auto w-full max-w-3xl rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
       aria-label={en ? "Constitutions" : "헌법"}
       data-major-schedules
     >

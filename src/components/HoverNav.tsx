@@ -228,31 +228,31 @@ export function HoverNav({
       : "border-slate-400/25"
     : isEconomy
       ? "border-emerald-200/10"
-      : "border-cv-line/30";
+      : "border-cv-termLine";
   const bgTone = light
     ? "bg-white"
     : isEconomy
       ? "bg-[#0a1f18]/88"
-      : "bg-cv-layer/88";
+      : "bg-cv-termBg/95";
   const menuBg = light
     ? "bg-white"
     : isEconomy
       ? "bg-[#0a1f18]/90"
-      : "bg-cv-layer/85";
+      : "bg-cv-termBg";
   const accentHover = light
     ? isEconomy
       ? "hover:bg-emerald-700/10"
       : "hover:bg-cyan-700/10"
     : isEconomy
       ? "hover:bg-emerald-400/10"
-      : "hover:bg-cv-focus/10";
+      : "hover:bg-cv-amber/10";
   const accentActive = light
     ? isEconomy
       ? "bg-emerald-700/12 text-emerald-950 shadow-[inset_0_0_0_1px_rgba(4,120,87,0.35)]"
       : "bg-cyan-700/12 text-slate-900 shadow-[inset_0_0_0_1px_rgba(14,116,144,0.35)]"
     : isEconomy
       ? "bg-emerald-400/15 text-emerald-50 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
-      : "bg-cv-focus/15 text-cv-text shadow-[inset_0_0_0_1px_rgb(var(--cv-focus)/0.35)]";
+      : "bg-cv-amber/10 text-cv-amberText shadow-[inset_0_0_0_1px_rgb(var(--cv-amber)/0.35)]";
 
   const menuExpanded = isEconomy && navOpen;
 
@@ -376,18 +376,18 @@ export function HoverNav({
         } ${isEconomy ? "hover-nav--economy font-nav-economy" : "hover-nav--conflict"}`}
       >
         <div
-          className={`relative rounded-2xl border ${borderTone} ${bgTone} shadow-lg transition-all duration-300 ${
+          className={`relative border ${isEconomy ? "rounded-2xl" : "rounded-[2px]"} ${borderTone} ${bgTone} shadow-[0_8px_24px_rgba(0,0,0,0.55)] transition-all duration-300 ${
             menuExpanded ? "rounded-b-none border-b-0" : ""
           }`}
         >
-          <div className="flex flex-wrap items-center gap-1 px-2 py-1 sm:gap-x-2 sm:gap-y-1 sm:px-3 sm:py-2">
+          <div className="flex flex-wrap items-center gap-1 px-2 py-1 sm:gap-x-2 sm:gap-y-1 sm:px-3 sm:py-1.5">
             <SearchIcon
               className={`shrink-0 ${
                 light
                   ? "text-slate-500"
                   : isEconomy
                     ? "text-emerald-200/50"
-                    : "text-cv-text3"
+                    : "text-cv-amberText"
               }`}
             />
             <input
@@ -408,24 +408,26 @@ export function HoverNav({
               }
               autoComplete="off"
               spellCheck={false}
-              className={`min-w-[5.5rem] flex-1 bg-transparent text-xs outline-none placeholder:opacity-40 sm:text-sm ${
+              className={`min-w-[5.5rem] flex-1 bg-transparent outline-none placeholder:opacity-60 ${
                 light
-                  ? "text-slate-800 placeholder:text-slate-500"
+                  ? "text-xs text-slate-800 placeholder:text-slate-500 sm:text-sm"
                   : isEconomy
-                    ? "text-emerald-50/90 placeholder:text-emerald-100/35"
-                    : "text-cv-text placeholder:text-cv-text3"
+                    ? "text-xs text-emerald-50/90 placeholder:text-emerald-100/35 sm:text-sm"
+                    : "font-mono text-meta tracking-wide text-cv-termText placeholder:text-cv-termMuted"
               }`}
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => onQueryChange("")}
-                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs transition hover:opacity-90 ${
+                className={`shrink-0 px-1.5 py-0.5 text-xs transition hover:opacity-90 ${
+                  isEconomy ? "rounded-full" : "rounded-[2px]"
+                } ${
                   light
                     ? "text-slate-500 hover:text-slate-800"
                     : isEconomy
                       ? "text-emerald-100/40 hover:text-emerald-50"
-                      : "text-cv-text3 hover:text-cv-text"
+                      : "text-cv-termMuted hover:text-cv-amberText"
                 }`}
                 aria-label="검색어 지우기"
               >
@@ -440,14 +442,16 @@ export function HoverNav({
                 aria-haspopup="dialog"
                 aria-label={askLayersLabel || (isEconomy ? "Ask layers" : "묻기")}
                 title={askLayersLabel || (isEconomy ? "Ask → layers" : "묻기 → 레이어")}
-                className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
+                className={`flex h-7 shrink-0 items-center gap-1 border px-1.5 font-mono text-micro font-semibold uppercase tracking-[0.06em] transition sm:text-micro ${
+                  isEconomy ? "rounded-lg" : "rounded-[2px]"
+                } ${
                   light
                     ? isEconomy
                       ? "border-emerald-700/35 bg-emerald-700/10 text-emerald-950 hover:border-emerald-700/55 hover:bg-emerald-700/15"
                       : "border-cyan-700/35 bg-cyan-700/10 text-slate-900 hover:border-cyan-700/55 hover:bg-cyan-700/15"
                     : isEconomy
                       ? "border-emerald-300/35 bg-emerald-400/15 text-emerald-50 hover:border-emerald-300/55 hover:bg-emerald-400/25"
-                      : "border-cv-focus/40 bg-cv-focus/15 text-cv-text hover:border-cv-focus/60 hover:bg-cv-focus/25"
+                      : "border-cv-amber/45 bg-cv-amber/10 text-cv-amberText hover:border-cv-amber/70 hover:bg-cv-amber/20"
                 }`}
               >
                 <span aria-hidden>✧</span>

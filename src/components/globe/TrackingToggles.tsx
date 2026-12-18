@@ -38,11 +38,11 @@ export function TrackingToggles({
 }: Props) {
   const en = lang === "en";
   const row =
-    "pointer-events-auto flex cursor-pointer select-none items-center gap-1.5 px-2 py-1 font-mono text-micro uppercase tracking-wider text-cv-text2 transition hover:text-cv-text has-[:checked]:text-cv-text";
-  const box = "h-3 w-3 cursor-pointer accent-cv-focus";
+    "pointer-events-auto flex cursor-pointer select-none items-center gap-1.5 px-2 py-1 font-mono text-micro uppercase tracking-[0.08em] text-cv-termMuted transition hover:text-cv-termText has-[:checked]:text-cv-amberText";
+  const box = "h-3 w-3 cursor-pointer accent-cv-amber";
   return (
     <div
-      className="pointer-events-auto flex w-fit shrink-0 flex-col divide-y divide-cv-line self-end overflow-hidden rounded-[3px] border border-cv-line bg-cv-bg"
+      className="pointer-events-auto flex w-fit shrink-0 flex-col divide-y divide-cv-termLine self-end overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
       role="group"
       aria-label={en ? "Position tracking" : "위치 추적"}
     >

@@ -50,7 +50,7 @@ export function ExternalLayerChips({
       data-external-layer-chips
       role="group"
       aria-label={en ? "Map layers" : "지도 레이어"}
-      className="pointer-events-auto flex max-w-full flex-wrap items-stretch justify-center divide-x divide-cv-line/50 rounded-[2px] border border-cv-line bg-cv-bg"
+      className="pointer-events-auto flex max-w-full flex-wrap items-stretch justify-center divide-x divide-cv-termLine rounded-[2px] border border-cv-termLine bg-cv-termBg shadow-[0_8px_20px_rgba(0,0,0,0.55)]"
     >
       {chips.map((chip) => {
         const on = isChipOn(prefs, chip);
@@ -67,8 +67,8 @@ export function ExternalLayerChips({
             onClick={() => onToggle(chip.prefKey, !on)}
             className={`group flex shrink-0 items-center rounded-[2px] border transition ${label} ${control} ${
               on
-                ? "border-cv-focus bg-cv-focus/15 text-cv-text"
-                : "border-transparent text-cv-text2 hover:bg-cv-layer hover:text-cv-text"
+                ? "border-cv-amber/60 bg-cv-amber/15 text-cv-amberText"
+                : "border-transparent text-cv-termMuted hover:bg-cv-termPanel hover:text-cv-termText"
             }`}
           >
             <span
@@ -76,8 +76,8 @@ export function ExternalLayerChips({
               data-chip-box
               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[1px] border transition ${
                 on
-                  ? "border-cv-focus bg-cv-focus text-cv-void"
-                  : "border-cv-lineStrong bg-transparent text-transparent group-hover:border-cv-focus/70"
+                  ? "border-cv-amber bg-cv-amber text-[#090c10]"
+                  : "border-cv-termLine bg-transparent text-transparent group-hover:border-cv-amber/70"
               }`}
             >
               <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -95,11 +95,11 @@ export function ExternalLayerChips({
           onClick={onHideHud}
           aria-label={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
           title={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
-          className={`flex shrink-0 items-center rounded-[2px] border border-transparent text-cv-text2 transition hover:bg-cv-layer hover:text-cv-text ${label} ${control}`}
+          className={`flex shrink-0 items-center rounded-[2px] border border-transparent text-cv-termMuted transition hover:bg-cv-termPanel hover:text-cv-amberText ${label} ${control}`}
         >
           <LineIcon name="eyeOff" size={14} />
           <span className="whitespace-nowrap">{en ? "Hide UI" : "UI 숨김"}</span>
-          <kbd className="rounded-[1px] border border-cv-line/60 px-1 font-mono text-micro text-cv-text3">H</kbd>
+          <kbd className="rounded-[1px] border border-cv-termLine px-1 font-mono text-micro text-cv-termMuted">H</kbd>
         </button>
       ) : null}
     </div>

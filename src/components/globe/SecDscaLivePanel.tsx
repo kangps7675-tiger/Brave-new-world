@@ -26,7 +26,7 @@ import type { DscaFeedState, SecFeedState } from "@/components/globe/hooks/useSe
  * 한 패널 안에서 「전체 | SEC 8-K | DSCA FMS」 필터 칩으로 바꿔 본다(도크 탭은 하나).
  * 줄을 누르면 외부로 튕기지 않고 양피지 A4 원문 창(`OfficialRecordA4Modal`, 전보음)을 먼저
  * 띄운다 — 그 창 안의 「원문 열기 ↗」가 EDGAR·연방관보로 간다.
- * 터미널 말투(등폭 숫자·작은 대문자 라벨·1px 헤어라인)로 맞춘다. 바탕은 불투명 `bg-cv-bg`다
+ * 터미널 말투(등폭 숫자·작은 대문자 라벨·1px 헤어라인)로 맞춘다. 바탕은 불투명 `bg-cv-termBg`다
  * (2026-12-19 도크 면 불투명 규칙 — 뒤 지구본이 비치면 글자가 안 읽힌다).
  * 응답이 없으면 수치를 채우지 않고 미확인으로 비워 둔다.
  */
@@ -42,7 +42,7 @@ type Props = {
 };
 
 const FILTER_CHIP_CLASS =
-  "rounded-[3px] border px-1.5 py-0.5 font-mono text-micro font-semibold transition motion-reduce:transition-none";
+  "rounded-[2px] border px-1.5 py-0.5 font-mono text-micro font-semibold transition motion-reduce:transition-none";
 
 function secItemsOf(sec: SecFeedState): SecFilingItem[] {
   return sec.kind === "ok" ? sec.payload.items : [];
@@ -67,7 +67,7 @@ function dscaKindBadge(kind: DscaNoticeKind, en: boolean): { label: string; clas
   }
   return {
     label: en ? "Notice" : "통보",
-    className: "border-cv-line/60 bg-cv-layer2/60 text-cv-text2",
+    className: "border-cv-termLine/60 bg-cv-termLine/30 text-cv-text2",
   };
 }
 
@@ -119,7 +119,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
       <div
         role="group"
         aria-label={en ? "Filter disclosure feed" : "공시 피드 거르기"}
-        className="flex flex-wrap items-center gap-1 border-b border-cv-line/40 bg-cv-bg px-2.5 py-1.5"
+        className="flex flex-wrap items-center gap-1 border-b border-cv-termLine/40 bg-cv-termBg px-2.5 py-1.5"
         data-sec-dsca-filters
       >
         {filters.map((f) => {
@@ -133,8 +133,8 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
               onClick={() => setFilter(f.id)}
               className={`${FILTER_CHIP_CLASS} ${
                 on
-                  ? "border-cv-focus/60 bg-cv-focus/15 text-cv-text"
-                  : "border-cv-line/60 bg-cv-layer text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
+                  ? "border-cv-focus/60 bg-cv-focus/15 text-cv-termText"
+                  : "border-cv-termLine/60 bg-cv-termPanel text-cv-text2 hover:bg-cv-termPanel hover:text-cv-termText"
               } focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus`}
             >
               {f.label}
@@ -146,10 +146,10 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
       {/* ── SEC EDGAR 8-K / 6-K ─────────────────────────────── */}
       {showSec ? (
         <div
-          className={`${showDsca ? "border-b border-cv-line/40" : ""}`}
+          className={`${showDsca ? "border-b border-cv-termLine/40" : ""}`}
           data-sec-filings-section
         >
-          <div className="flex items-center justify-between gap-2 bg-cv-layer px-2.5 py-1">
+          <div className="flex items-center justify-between gap-2 bg-cv-termPanel px-2.5 py-1">
             <h4 className={`flex min-w-0 items-center gap-1.5 ${DESK_LABEL}`}>
               <LiveDot on={secCount != null && secCount > 0} />
               <span className="truncate">
@@ -162,7 +162,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
           </div>
 
           {sec.kind === "loading" ? (
-            <p className="px-2.5 py-2 text-micro text-cv-text3">
+            <p className="px-2.5 py-2 text-micro text-cv-termMuted">
               {en ? "Checking SEC EDGAR filings…" : "SEC EDGAR 공시를 확인하는 중…"}
             </p>
           ) : sec.kind === "error" ? (
@@ -172,11 +172,11 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
                 : "지금은 SEC EDGAR 공시를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
             </p>
           ) : secItems.length === 0 ? (
-            <p className="px-2.5 py-2 text-micro leading-snug text-cv-text3" data-sec-filings-empty>
+            <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-sec-filings-empty>
               {en ? "No 8-K/6-K filings in the response." : "응답에 8-K·6-K 공시가 없습니다."}
             </p>
           ) : (
-            <ul className="divide-y divide-cv-line/30" data-sec-filings-list>
+            <ul className="divide-y divide-cv-termLine/30" data-sec-filings-list>
               {secItems.map((item) => (
                 <SecFilingRow key={`${item.ticker}-${item.id}`} item={item} en={en} />
               ))}
@@ -184,7 +184,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
           )}
           {sec.kind === "ok" && secFailed.length > 0 ? (
             <p
-              className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro text-cv-text3`}
+              className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro text-cv-termMuted`}
               data-sec-filings-partial
             >
               {en ? "No response: " : "응답 없음: "}
@@ -197,7 +197,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
       {/* ── DSCA Foreign Military Sales ──────────────────────── */}
       {showDsca ? (
         <div data-dsca-fms-section>
-          <div className="flex items-center justify-between gap-2 bg-cv-layer px-2.5 py-1">
+          <div className="flex items-center justify-between gap-2 bg-cv-termPanel px-2.5 py-1">
             <h4 className={`flex min-w-0 items-center gap-1.5 ${DESK_LABEL}`}>
               <LiveDot on={dscaCount != null && dscaCount > 0} />
               <span className="truncate">
@@ -210,7 +210,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
           </div>
 
           {dsca.kind === "loading" ? (
-            <p className="px-2.5 py-2 text-micro text-cv-text3">
+            <p className="px-2.5 py-2 text-micro text-cv-termMuted">
               {en ? "Checking Federal Register DSCA notices…" : "연방관보 DSCA 통보를 확인하는 중…"}
             </p>
           ) : dsca.kind === "error" ? (
@@ -220,11 +220,11 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
                 : "지금은 DSCA FMS 통보를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
             </p>
           ) : dscaItems.length === 0 ? (
-            <p className="px-2.5 py-2 text-micro leading-snug text-cv-text3" data-dsca-fms-empty>
+            <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-dsca-fms-empty>
               {en ? "No DSCA arms sales notices in the response." : "응답에 DSCA FMS 통보가 없습니다."}
             </p>
           ) : (
-            <ul className="divide-y divide-cv-line/30" data-dsca-fms-list>
+            <ul className="divide-y divide-cv-termLine/30" data-dsca-fms-list>
               {dscaItems.map((item) => (
                 <DscaFmsRow key={item.id} item={item} en={en} />
               ))}
@@ -234,7 +234,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
       ) : null}
 
       {filter === "all" ? (
-        <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text3`}>
+        <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`}>
           {en
             ? "SEC EDGAR submissions — latest 3 8-K per company (TSM: 6-K), 10-min cache. DSCA FMS notices come from the Federal Register publication of the same DSCA 36(b) transmittals."
             : "SEC EDGAR 제출 이력에서 회사별 최근 8-K 3건(TSM은 6-K)을 10분 캐시로 읽습니다. DSCA FMS 통보는 같은 DSCA 36(b) 통보를 미 국방부가 연방관보(Federal Register)에 공식 게재한 원문에서 읽습니다."}
@@ -242,7 +242,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
       ) : null}
       {showDsca && dscaDirectBlocked ? (
         <p
-          className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text3`}
+          className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`}
           data-dsca-direct-blocked
         >
           {en
@@ -264,7 +264,7 @@ function SecFilingRow({ item, en }: { item: SecFilingItem; en: boolean }) {
       <button
         type="button"
         onClick={() => openFilingA4(secFilingToOfficialRecord(item))}
-        className="group flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-cv-layer2/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+        className="group flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-cv-termLine/30 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         aria-label={
           en
             ? `Open ${item.ticker} ${item.form} filed ${item.filingDate} on the A4 record`
@@ -275,10 +275,10 @@ function SecFilingRow({ item, en }: { item: SecFilingItem; en: boolean }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 items-baseline gap-1.5">
-              <span className="shrink-0 rounded-[3px] border border-cv-line/60 bg-cv-layer2/70 px-1 font-mono text-micro font-semibold text-cv-text">
+              <span className="shrink-0 rounded-[2px] border border-cv-termLine/60 bg-cv-termLine/35 px-1 font-mono text-micro font-semibold text-cv-termText">
                 {item.form}
               </span>
-              <span className={`${DESK_NUM} shrink-0 text-meta font-semibold text-cv-text`}>
+              <span className={`${DESK_NUM} shrink-0 text-meta font-semibold text-cv-termText`}>
                 {item.ticker}
               </span>
               <span className="truncate text-micro text-cv-text2">{item.company}</span>
@@ -292,19 +292,19 @@ function SecFilingRow({ item, en }: { item: SecFilingItem; en: boolean }) {
                 <span
                   key={code}
                   data-sec-item={code}
-                  className="rounded-[3px] border border-cv-line/50 px-1 font-mono text-micro text-cv-text2"
+                  className="rounded-[2px] border border-cv-termLine/50 px-1 font-mono text-micro text-cv-text2"
                 >
                   <span className={DESK_NUM}>{code}</span> {secItemLabel(code, en)}
                 </span>
               ))
             ) : (
-              <span className="text-micro text-cv-text3">
+              <span className="text-micro text-cv-termMuted">
                 {en ? `${item.form} exhibit filing` : `${item.form} 첨부 공시`}
               </span>
             )}
           </span>
 
-          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro text-cv-text3">
+          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro text-cv-termMuted">
             {item.reportDate ? (
               <span>
                 {en ? "event " : "사건일 "}
@@ -317,7 +317,7 @@ function SecFilingRow({ item, en }: { item: SecFilingItem; en: boolean }) {
 
         <span
           aria-hidden
-          className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 group-hover:text-cv-text"
+          className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 group-hover:text-cv-termText"
         >
           {en ? "A4 source ↗" : "A4 원문 ↗"}
         </span>
@@ -346,7 +346,7 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
       <button
         type="button"
         onClick={() => openFilingA4(dscaFmsToOfficialRecord(item))}
-        className="group flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-cv-layer2/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+        className="group flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-cv-termLine/30 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         aria-label={
           en
             ? `Open Federal Register DSCA notice for ${country} published ${item.publishedDate} on the A4 record`
@@ -358,14 +358,14 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
           <span className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 items-baseline gap-1.5">
               <span
-                className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${badge.className}`}
+                className={`shrink-0 rounded-[2px] border px-1 font-mono text-micro font-semibold ${badge.className}`}
               >
                 {badge.label}
               </span>
-              <span className="truncate text-meta font-semibold text-cv-text">{country}</span>
+              <span className="truncate text-meta font-semibold text-cv-termText">{country}</span>
             </span>
             <span
-              className={`${DESK_NUM} shrink-0 text-micro font-semibold text-cv-text`}
+              className={`${DESK_NUM} shrink-0 text-micro font-semibold text-cv-termText`}
               title={item.valueText || undefined}
             >
               {value || "—"}
@@ -374,10 +374,10 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
 
           <span className="mt-0.5 block text-micro text-cv-text2">{systemLine}</span>
           {item.summary ? (
-            <span className="mt-0.5 block text-micro leading-snug text-cv-text3">{item.summary}</span>
+            <span className="mt-0.5 block text-micro leading-snug text-cv-termMuted">{item.summary}</span>
           ) : null}
 
-          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro text-cv-text3">
+          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro text-cv-termMuted">
             <span>
               {en ? "published " : "게재 "}
               <span className={DESK_NUM}>{item.publishedDate}</span>
@@ -399,7 +399,7 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
 
         <span
           aria-hidden
-          className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 group-hover:text-cv-text"
+          className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 group-hover:text-cv-termText"
         >
           {en ? "A4 source ↗" : "A4 원문 ↗"}
         </span>

@@ -49,10 +49,10 @@ function MarketRow({ market, lang }: { market: PowerGridMarket; lang: LabelLangu
   return (
     <li
       data-power-grid-market={market.id}
-      className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-layer2/60"
+      className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
     >
       <span
-        className="mt-0.5 shrink-0 rounded-[3px] border border-cv-line/60 bg-cv-layer2 px-1 font-mono text-micro font-semibold text-cv-text2"
+        className="mt-0.5 shrink-0 rounded-[2px] border border-cv-termLine/60 bg-cv-termPanel px-1 font-mono text-micro font-semibold text-cv-text2"
         aria-hidden
       >
         {market.id.toUpperCase()}
@@ -60,7 +60,7 @@ function MarketRow({ market, lang }: { market: PowerGridMarket; lang: LabelLangu
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="sr-only">{name}</span>
-          <span className={`${DESK_NUM} text-body font-semibold text-cv-text`}>
+          <span className={`${DESK_NUM} text-body font-semibold text-cv-termText`}>
             {sym}
             {market.price.toFixed(2)}
             <span className="ml-0.5 text-micro font-normal text-cv-text2">/MWh</span>
@@ -82,7 +82,7 @@ function MarketRow({ market, lang }: { market: PowerGridMarket; lang: LabelLangu
             <span
               key={kind}
               data-power-grid-alert={kind}
-              className={`rounded-[3px] border px-1 font-mono text-micro font-semibold ${
+              className={`rounded-[2px] border px-1 font-mono text-micro font-semibold ${
                 kind === "negative"
                   ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
                   : "border-cv-warn/40 bg-cv-warn/15 text-cv-warn"
@@ -107,7 +107,7 @@ function MarketRow({ market, lang }: { market: PowerGridMarket; lang: LabelLangu
         href={market.sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-text hover:underline"
+        className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
         aria-label={
           en ? `Open ${market.sourceName} source for ${name}` : `${name} ${market.sourceName} 원문 열기`
         }
@@ -137,7 +137,7 @@ export function PowerGridSummaryView({
       data-power-grid-summary
       className={`border-b ${DESK_HAIRLINE}`}
     >
-      <div className="flex items-center justify-between gap-2 bg-cv-layer px-2.5 pt-1.5 pb-1">
+      <div className="flex items-center justify-between gap-2 bg-cv-termPanel px-2.5 pt-1.5 pb-1">
         <h4 className={DESK_LABEL}>{en ? "Wholesale power · live" : "전력 도매가 · 실시간"}</h4>
         <span className="flex shrink-0 items-center gap-1 font-mono text-micro text-cv-text2">
           <LiveDot on={state.kind === "ok"} />
@@ -158,7 +158,7 @@ export function PowerGridSummaryView({
       ) : (
         <>
           {markets.length > 0 ? (
-            <ul className="divide-y divide-cv-line/30">
+            <ul className="divide-y divide-cv-termLine/30">
               {markets.map((market) => (
                 <MarketRow key={market.id} market={market} lang={lang} />
               ))}
@@ -168,7 +168,7 @@ export function PowerGridSummaryView({
             <p
               key={id}
               data-power-grid-unavailable={id}
-              className="border-t border-cv-line/30 px-2.5 py-1 text-micro leading-snug text-cv-text2"
+              className="border-t border-cv-termLine/30 px-2.5 py-1 text-micro leading-snug text-cv-text2"
             >
               {id === "uk"
                 ? en

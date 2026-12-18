@@ -38,7 +38,7 @@ export function SegmentedDockPanel({
       <div
         role="tablist"
         aria-label={en ? "Panel views" : "칸 안 화면"}
-        className={`sticky top-0 z-10 flex flex-wrap gap-1 border-b ${DESK_HAIRLINE} bg-cv-bg px-1.5 py-1`}
+        className={`sticky top-0 z-10 flex flex-wrap gap-1 border-b ${DESK_HAIRLINE} bg-cv-termPanel px-1.5 py-1`}
       >
         {views.map((view) => {
           const on = view.id === current.id;
@@ -50,15 +50,21 @@ export function SegmentedDockPanel({
               aria-selected={on}
               onClick={() => onActiveChange(view.id)}
               data-dock-view={view.id}
-              className={`flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-micro transition motion-reduce:transition-none ${
+              className={`flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.06em] transition motion-reduce:transition-none ${
                 on
-                  ? "border-cv-focus bg-cv-layer2 text-cv-text"
-                  : "border-cv-line bg-cv-layer text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
+                  ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+                  : "border-cv-termLine bg-cv-termBg text-cv-termMuted hover:border-cv-termLine hover:bg-cv-termLine/40 hover:text-cv-termText"
               }`}
             >
               <span className="truncate">{view.label}</span>
               {typeof view.count === "number" && view.count > 0 ? (
-                <span className="rounded-sm bg-cv-line px-1 font-mono text-micro text-cv-text">{view.count}</span>
+                <span
+                  className={`rounded-[1px] px-1 font-mono text-micro tabular-nums ${
+                    on ? "bg-cv-amber/20 text-cv-amberText" : "bg-cv-termLine/60 text-cv-termMuted"
+                  }`}
+                >
+                  {view.count}
+                </span>
               ) : null}
             </button>
           );

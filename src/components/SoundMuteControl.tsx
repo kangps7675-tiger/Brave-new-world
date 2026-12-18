@@ -57,11 +57,11 @@ export function SoundMuteControl({
         aria-pressed={!soundEnabled}
         title={label}
         onClick={() => setSoundEnabled(!soundEnabled)}
-        className={`pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full border border-cv-line/60 bg-cv-layer/95 text-cv-text shadow-xl transition hover:border-cv-lineStrong hover:bg-cv-layer2 ${
-          soundEnabled ? "ring-2 ring-cv-focus/45" : "text-cv-text3"
+        className={`pointer-events-auto flex h-9 w-9 items-center justify-center rounded-[2px] border border-cv-amber/45 bg-cv-termBg text-cv-amberText shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition hover:border-cv-amber/80 hover:bg-cv-amber/10 ${
+          soundEnabled ? "" : "border-cv-termLine text-cv-termMuted"
         } ${className}`}
       >
-        <BellIcon muted={!soundEnabled} className="h-7 w-7" />
+        <BellIcon muted={!soundEnabled} className="h-5 w-5" />
       </button>
     );
   }

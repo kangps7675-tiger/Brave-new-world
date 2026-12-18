@@ -277,7 +277,7 @@ describe("실물 시장 급변 — 보라색(violet) 배너", () => {
     expect(html).toContain("data-flash-surge-main");
     expect(html).toContain("WTI 원유");
     expect(html).toContain("+4.2%");
-    expect(html).toContain("text-emerald-400");
+    expect(html).toContain("text-cv-up");
     expect(html).toContain("border-l-[#a855f7]");
     expect(html).toContain("bg-[#a855f7]");
     expect(html).toContain("실물시장 급변");
@@ -296,8 +296,8 @@ describe("실물 시장 급변 — 보라색(violet) 배너", () => {
       marketSurge: { ...surgeAlert.marketSurge!, changePercent: -3.1 },
     });
     expect(html).toContain("-3.1%");
-    expect(html).toContain("text-rose-400");
-    expect(html).not.toContain("text-emerald-400");
+    expect(html).toContain("text-cv-down");
+    expect(html).not.toContain("text-cv-up");
   });
 
   it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {
@@ -603,9 +603,9 @@ describe("국책·인프라 투자 — 금색(gold) 배너", () => {
     expect(html).toContain('data-flash-badge-tone="gold"');
     expect(html).toContain("border-yellow-400/55");
     expect(html).toContain("border-l-[#eab308]");
-    expect(html).toContain("bg-cv-bg/95");
-    expect(html).toContain("rounded-[3px]");
-    expect(html).toContain("text-yellow-300");
+    expect(html).toContain("bg-cv-termBg/95");
+    expect(html).toContain("rounded-[2px]");
+    expect(html).toContain("text-cv-amberText");
     expect(html).toContain("국책·인프라 투자 · Reuters");
     expect(html).toContain("Meta breaks ground on $2 billion AI data center in Louisiana");
     expect(html).toContain("사건 파일 열기");
@@ -664,10 +664,10 @@ describe("1차 공시·FMS — 시안(cyan) 배너", () => {
 
   it("한국어 — 시안 테두리·배지, 분류 문구, A4 원문 보기", () => {
     const html = renderBanner("ko", filingAlert);
-    expect(html).toContain("rounded-[3px]");
+    expect(html).toContain("rounded-[2px]");
     expect(html).toContain("border-cyan-400/55");
     expect(html).toContain("border-l-[#22d3ee]");
-    expect(html).toContain("bg-cv-bg/95");
+    expect(html).toContain("bg-cv-termBg/95");
     expect(html).toContain("text-cyan-300");
     expect(html).toContain("1차 공시·FMS");
     expect(html).toContain("data-breaking-flash-reason");

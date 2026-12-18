@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MacroCountdownChart } from "@/components/globe/polymarket/MacroCountdownChart";
+import { MacroCountdownChart, type MacroCountdownTone } from "@/components/globe/polymarket/MacroCountdownChart";
 import { usePolymarketBatchLive } from "@/components/globe/polymarket/usePolymarketBatchLive";
 import { upcomingAnnouncements } from "@/lib/announcementCalendar";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -28,10 +28,13 @@ export function MacroCountdownStrip({
   lang,
   now,
   macroMarkets,
+  tone = "paper",
 }: {
   lang: LabelLanguage;
   /** 기준 날짜(테스트가 고정할 때). 없으면 지금 시각 */
   now?: Date;
+  /** paper — 종이 패널(기본). terminal — 흑요석 수신함 */
+  tone?: MacroCountdownTone;
   /**
    * 시장 목록을 바깥에서 직접 넣을 때(테스트·스토리). 이 값을 주면 네트워크로 받지 않는다.
    * 아무것도 넘기지 않으면 `/api/polymarket/macro`에서 받는다.
@@ -78,5 +81,5 @@ export function MacroCountdownStrip({
     return price != null ? { ...row, liveProbability: price } : row;
   });
 
-  return <MacroCountdownChart lang={lang} rows={rows} onSelectRow={(row) => openMacroReport(row)} />;
+  return <MacroCountdownChart lang={lang} rows={rows} onSelectRow={(row) => openMacroReport(row)} tone={tone} />;
 }
