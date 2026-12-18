@@ -26,6 +26,7 @@ import { createGdeltLocationTagBadge } from "@/lib/gdeltLocationTagMarker";
 import { createInfraStaticBadge, isHtmlStaticKind } from "@/lib/infraStaticMarkers";
 import { createIranNewsNeonBadge, type IranNewsNeonAttack } from "@/lib/iranNewsNeonMarker";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { createEnergyAnomalyMarkerElement } from "@/lib/energyAnomalyMarker";
 import { createFrictionPinElement, createFrictionStageCalloutElement, createEventPinElement } from "@/lib/locationPinMarker";
 import { createFinancialHubMarkerElement } from "@/lib/financialMarketHubMarkers";
 import { createStrategicPostureElement } from "@/lib/strategicFormationMarkers";
@@ -645,6 +646,17 @@ export function createDashboardHtmlOverlayElement(
         if (stage) deps.selectFrictionStage(stage);
       },
       item.tone ?? "violet",
+    );
+  }
+  if (item.displayKind === "energy-anomaly-html") {
+    // 시설 좌표에 선 마커 — 누르면 그 시설로 시점을 옮긴다. 출처 링크는 마커 안 앵커가 연다.
+    return createEnergyAnomalyMarkerElement(
+      item,
+      deps.labelLanguage === "en" ? "en" : "ko",
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.flyTo(item.lat, item.lng, 0.45);
+      },
     );
   }
   if (item.displayKind === "static" && isHtmlStaticKind(item.kind)) {

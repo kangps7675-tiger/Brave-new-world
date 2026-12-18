@@ -78,6 +78,8 @@ export type UseGlobeOverlayModelOptions = {
   reconSatelliteMarkers: HtmlOverlayMarker[];
   strategicPostureMarkers: HtmlOverlayMarker[];
   strategicOverviewCalloutMarkers: HtmlOverlayMarker[];
+  /** 에너지 시설 지진·열점 이상 — 이상이 잡힌 시설 좌표에만 선다(평시 빈 배열) */
+  energyAnomalyMarkers: HtmlOverlayMarker[];
 };
 
 export type UseGlobeOverlayModelResult = {
@@ -165,6 +167,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     reconSatelliteMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
+    energyAnomalyMarkers,
   } = options;
 
   const globePoints = useMemo<GlobePoint[]>(() => {
@@ -270,7 +273,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     ],
   );
 
-  useDepsProbe("htmlOverlayMarkers", () => ({ airportPortHtmlMarkers, chinaTheaterIncidentMarkers, koreaMissileIncidentMarkers, russiaStrikeIncidentMarkers, europeDroneIncidentMarkers, conflictEventMarkers, reconSatelliteMarkers, visibleCasualtySkullMarkers, exerciseHtmlMarkers, financialHubMarkers, reefWatchFeatureMarkers, reefWatchTrafficMarkers, frictionPinMarkers, frictionStageMarkers, shipMoveHtmlMarkers, navalActivityMarkers, landActivityMarkers, gdeltTagHtmlMarkers, newsStreamNeonMarkers, newsInsightCalloutMarkers, telegramNeonMarkers, globePoints, neptunHtmlMarkers, neptunImpactHtmlMarkers, nuclearStockpileMarkers, situationCalloutMarkers, ukraineSettlementHtmlMarkers, usCarrierHtmlMarkers, strategicPostureMarkers, strategicOverviewCalloutMarkers }));
+  useDepsProbe("htmlOverlayMarkers", () => ({ airportPortHtmlMarkers, chinaTheaterIncidentMarkers, koreaMissileIncidentMarkers, russiaStrikeIncidentMarkers, europeDroneIncidentMarkers, conflictEventMarkers, reconSatelliteMarkers, visibleCasualtySkullMarkers, exerciseHtmlMarkers, financialHubMarkers, reefWatchFeatureMarkers, reefWatchTrafficMarkers, frictionPinMarkers, frictionStageMarkers, shipMoveHtmlMarkers, navalActivityMarkers, landActivityMarkers, gdeltTagHtmlMarkers, newsStreamNeonMarkers, newsInsightCalloutMarkers, telegramNeonMarkers, globePoints, neptunHtmlMarkers, neptunImpactHtmlMarkers, nuclearStockpileMarkers, situationCalloutMarkers, ukraineSettlementHtmlMarkers, usCarrierHtmlMarkers, strategicPostureMarkers, strategicOverviewCalloutMarkers, energyAnomalyMarkers }));
 
   const htmlOverlayMarkers = useMemo<HtmlOverlayMarker[]>(() => {
     const markers: HtmlOverlayMarker[] = [
@@ -305,6 +308,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...reconSatelliteMarkers,
       ...strategicPostureMarkers,
       ...strategicOverviewCalloutMarkers,
+      ...energyAnomalyMarkers,
     ];
     // MapLibre는 htmlAltitude 미지원 — 사망자·콜아웃·뉴스네온이 한 좌표에 묶이지 않게 분리
     // 좌표가 NaN/∞인 마커가 하나라도 <Marker>까지 가면 MapLibre setLngLat이 던져
@@ -346,6 +350,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     usCarrierHtmlMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
+    energyAnomalyMarkers,
   ]);
 
   return { globePoints, rawGlobePaths, htmlOverlayMarkers };
