@@ -9,19 +9,23 @@ import { atmosphereFrameKey, drawAtmosphere } from "@/lib/atmosphereScatter";
 const HIDE_ABOVE_ZOOM = 5.5;
 /** 해는 1분에 0.25도 움직인다. 이 주기면 눈에 띄지 않는다. */
 const REFRESH_MS = 60_000;
+/** 약한 기기에서 지도가 움직이는 동안 다시 그리는 최소 간격 */
+const LITE_MOVE_INTERVAL_MS = 200;
 
 type Props = {
   mapRef: React.RefObject<MapRef | null>;
   mapLoaded: boolean;
   /** false면 캔버스를 숨기고 그리기를 쉰다 */
   active?: boolean;
+  /** 약한 기기. 해상도를 1배로 묶고 움직이는 동안 0.2초에 한 번만 다시 그린다 */
+  lite?: boolean;
 };
 
 /**
  * 지구본 윤곽을 따라 번지는 대기 산란. 해 쪽은 푸른 빛, 낮밤 경계는 주황, 밤 쪽은 거의 꺼진다.
  * 지도 캔버스 위에 `screen` 혼합으로 얹고 클릭을 받지 않는다. 계산은 `src/lib/atmosphereScatter.ts`.
  */
-export default function AtmosphereGlow({ mapRef, mapLoaded, active = true }: Props) {
+export default function AtmosphereGlow({ mapRef, mapLoaded, active = true, lite = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -47,7 +51,7 @@ export default function AtmosphereGlow({ mapRef, mapLoaded, active = true }: Pro
       }
       const cam = cameraFromMap(map);
       if (cam.width < 2 || cam.height < 2) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = lite ? 1 : Math.min(2, window.devicePixelRatio || 1);
       const w = Math.round(cam.width * dpr);
       const h = Math.round(cam.height * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -69,7 +73,22 @@ export default function AtmosphereGlow({ mapRef, mapLoaded, active = true }: Pro
         canvas.style.display = "none";
       }
     };
+    let lastRunAt = 0;
+    let trailing = 0;
     const schedule = () => {
+      if (lite) {
+        const wait = LITE_MOVE_INTERVAL_MS - (performance.now() - lastRunAt);
+        if (wait > 0) {
+          if (!trailing) {
+            trailing = window.setTimeout(() => {
+              trailing = 0;
+              schedule();
+            }, wait);
+          }
+          return;
+        }
+        lastRunAt = performance.now();
+      }
       if (!raf) raf = requestAnimationFrame(render);
     };
 
@@ -83,8 +102,9 @@ export default function AtmosphereGlow({ mapRef, mapLoaded, active = true }: Pro
       map.off("resize", schedule);
       window.clearInterval(timer);
       if (raf) cancelAnimationFrame(raf);
+      if (trailing) window.clearTimeout(trailing);
     };
-  }, [mapRef, mapLoaded, active]);
+  }, [mapRef, mapLoaded, active, lite]);
 
   return (
     <canvas

@@ -5430,8 +5430,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
       </Map>
-      {basemapMode !== "terrain" && extrasFit ? (
-        <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} />
+      {basemapMode !== "terrain" ? (
+        <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />
       ) : null}
     </div>
   );
