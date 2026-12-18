@@ -9,6 +9,7 @@ import {
   DESK_NUM,
   DeskPanelHeader,
 } from "@/components/globe/desk/DeskPanel";
+import { BgpRoutingSection } from "@/components/globe/BgpRoutingSection";
 
 type OutageLayerPayload = {
   ok?: boolean;
@@ -113,6 +114,9 @@ export function InternetOutagePanel({
         }
         live={state.kind === "ok" && count > 0}
       />
+
+      {/* 사전 BGP 라우팅 경보 — 국가 단위 차단(IODA)보다 먼저 잡히는 프리픽스·ASN 급변 */}
+      <BgpRoutingSection lang={lang} compact={compact} onGoToLocation={onGoToLocation} />
 
       {state.kind === "loading" ? (
         <p className="px-2.5 py-2 text-micro text-cv-text2">

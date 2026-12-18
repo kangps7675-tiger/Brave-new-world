@@ -577,6 +577,20 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - 반짝임: 돌릴 때 반짝이는 것은 1px 안팎 점의 위치가 서브픽셀로 움직이는 탓으로 읽어, 점 크기의 하한을 올리고 세기를 낮췄다. 바다 반사광은 돌리는 동안 끈다(위 「해가 비치는 바다는 번쩍인다」). 원인은 코드에서 읽은 추정이고 화면으로 확인하지 못했다.
 - 한계: 샌드박스에 WebGL이 없어 지구본 위 모습은 못 봤다. 등장방형 2D로 같은 면·선을 그려 모양만 봤다. 줌 0~3에서 1px 선이 움직일 때 기어 다녀 보이는지는 실제 화면으로 봐야 한다. 숫자는 모두 시작값이다. 면이 없는 시골 불빛은 옅은 히트맵과 작은 점으로만 남는다.
 
+## 유럽 전력 도매가 · RIPEstat BGP 라우팅 감시 (2026-12-19)
+
+트레이더용 실물 신호 두 가지를 기존 칸에 얹었다. 오른쪽 도크 탭은 늘리지 않았다.
+- 전력: 영국 Elexon BMRS `balancing/pricing/market-index`(반시간 정산기간, £/MWh)와 독일 SMARD Day-ahead(차트 4169, 시간별, €/MWh). 2026-12-18 17:10 UTC 라이브 확인: 영국 £160.79(정산기간 34, 24시간 -1.7%, 24시간 고 £166.58·저 £129.86), 독일 €183.32(18:00 베를린, 24시간 -16.3%, 24시간 고 €218.94·저 €132.61). 두 끝점 모두 200.
+- BGP: RIPEstat `country-resource-stats`를 `resolution=1h`·최근 48시간으로 국가별(UA·IR·TW·IL·RU·PS) 여섯 번만 부른다. `country-routing-stats`는 자원을 쉼표로 묶으면 400으로 거절했고 기본 해상도가 주 단위라 쓰지 않았다. 2026-12-18 17:10 UTC 라이브 확인: 여섯 국가 200, 국가당 3~12KB, 4~10초에 응답. 경보 0건(UA IPv6 -3.8%는 평시 출렁임으로 통과).
+- 라우트: `GET /api/power-grid`(2분 캐시, CDN 2분, 경보 기준 쿼리 `?ukSpike=&deSpike=&changePct=`, 기본 £150·€150·±20%), `GET /api/bgp-routing`(5분 캐시, CDN 5분). 한 시장·한 국가가 죽으면 나머지로 답하고 `failures`에 남기며, 전부 죽으면 `ok:false`에 빈 목록이다. 코드는 `src/lib/powerGrid.ts`, `src/lib/bgpRouting.ts`, `src/lib/gridBgpFlash.ts`, `src/components/globe/PowerGridStrip.tsx`, `src/components/globe/BgpRoutingSection.tsx`, `src/components/globe/GridBgpFlashWatcher.tsx`다.
+- Elexon 파서: 같은 시각에 APXMIDP·N2EXMIDP 두 행이 오는데, 아직 발표 전인 정산기간은 N2EXMIDP만 `price 0·volume 0`으로 먼저 들어온다(라이브에서 이 행이 «-100% 급락»으로 잡혀 걸렀다). `price 0·volume 0` 행은 버리고, 시각마다 거래량이 큰 행 하나만 남긴다.
+- SMARD 파서: `index_hour.json`의 마지막 묶음 시각으로 `4169_DE_hour_<시각>.json`을 읽는다. 묶음에는 다음 날 시간까지 미리 실려 있어, 지금 시각 이전의 마지막 시간대를 고른다.
+- BGP 경보 기준(`bgpRouting.ts`의 `BGP_THRESHOLDS`): IPv4 24시간 -2%·-25개 이하 또는 최근 1시간 -1%·-20개 이하, IPv4 +5%·+25개 이상 급증, IPv6는 출렁임이 커서 -6%·-40개(급증 +10%·+50개), ASN 수 ±2%·±5개 이상. 라이브 48시간 관측에서 IPv4 시간별 최대 변동은 0.23%(UA), IPv6는 3.8%(UA), ASN은 2.4%·1개(PS)였다.
+- 화면: 전력 요약(`PowerGridStrip`)은 「에너지·지진」 칸(`EnergyAnomalyPanel`) 맨 위에 얇게, BGP 경보(`BgpRoutingSection`)는 「차단」 칸(`InternetOutagePanel`) 안에 붙였다. 국가 줄을 누르면 지구본이 그 나라로 간다. 원문 링크는 Elexon BMRS·SMARD·RIPEstat data API다.
+- flash: `GridBgpFlashWatcher`(GlobeDashboard, MarketSurgeWatcher 옆)가 두 라우트를 2분·5분마다 읽는다. 첫 스냅샷은 시장·국가별 기준선으로만 두고, 다음 스냅샷에 전에는 없던 경보가 새로 생기면 `pushFlashAlert`를 부른다. 전력은 기존 보라 톤(`kind: "market_surge"`), BGP는 기존 주황 속보 톤(`kind: "breaking"`, category `flash`, source `RIPEstat`)이다. `flashAlert.ts`와 `FlashAlertOverlay.tsx`는 손대지 않았다(다른 PR과 충돌을 피하려고). `marketSurge` 페이로드를 붙이면 기존 겹침 차트로 넘어가는데 그 차트가 전력 심볼을 모르기 때문에 붙이지 않았다. 그래서 전력 배너는 제목·좌표만 단 일반 배너로 서고, 화면 테두리만 보라색이다.
+- 라이선스: Elexon BMRS 공개 데이터는 상업 이용 가능(출처 표기 "Contains BMRS data © Elexon Limited copyright and database right <연도>"). SMARD는 CC BY 4.0("Bundesnetzagentur | SMARD.de"). RIPEstat은 약관 3.3에서 비상업 이용만 허용하고, 재포장과 유료 서비스 탑재는 RIPE NCC 서면 허가가 필요하다. 지금은 무료 티어만 켜져 있어 출처 표기와 함께 비상업으로 쓴다. 유료화를 켜기 전에 RIPE NCC(stat@ripe.net)에 문의하거나 BGP 칸을 유료 티어에서 빼야 한다.
+- 한계: 실제 브라우저 화면과 flash 배너·테두리는 못 봤다(샌드박스에 WebGL이 없다). 값은 로더(`loadPowerGrid`·`loadBgpRouting`) 라이브 실행과 단위 테스트로만 확인했다. RIPEstat은 시간별 집계 사이에 빈 시간이 있어 나라마다 최신 시각이 다르다(PS는 9시간 공백). Elexon·SMARD 경보 기준 150이 지금 시세(영국 130~167, 독일 132~219)보다 낮아 현재는 경고 딱지가 계속 켜져 있다. 기준은 쿼리로 조정하거나 상수를 올린다.
+
 ## 오른쪽 도크 「에너지·지진」 칸 (2026-12-19)
 
 오른쪽 도크의 `quake` 칸은 지진(`USGS`)만이 아니라 에너지 시설 주변 열점(`FIRMS`)도 함께 보여 주는데 이름표가 「지진」이라 지진만 담은 칸처럼 읽혔다(필성 지시). 이름표를 「에너지·지진」(`Energy·Quakes`)으로 바꿨다. 칸 `id`(`quake`)와 제목 줄(`에너지 시설 지진·열점 이상 · USGS · FIRMS`)은 그대로다.
