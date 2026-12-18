@@ -57,7 +57,7 @@ export function GevTrackHud({
       style={{ color: "rgba(226, 232, 240, 0.95)" }}
     >
       <div
-        className="rounded-md border px-3 py-2 shadow-lg backdrop-blur-md"
+        className="rounded-md border px-3 py-2 shadow-lg"
         style={{
           borderColor: `${hud.accent}55`,
           background: "rgba(2, 6, 14, 0.88)",
@@ -107,7 +107,7 @@ export function GevTrackHud({
       </div>
 
       {contacts.length > 0 ? (
-        <div className="max-h-44 overflow-y-auto rounded-md border border-slate-700/70 bg-black/75 px-2 py-1.5 backdrop-blur-md">
+        <div className="max-h-44 overflow-y-auto rounded-md border border-slate-700/70 bg-black/88 px-2 py-1.5">
           <p className="mb-1 px-1 text-micro uppercase tracking-[0.2em] text-slate-500">
             {contactsLabel} · {contacts.length}
           </p>

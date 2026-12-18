@@ -386,7 +386,7 @@ export function BreakingFlashBanner({
       ref={paperRef}
       role="alert"
       data-breaking-flash-banner
-      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 border-cv-line ${macro ? "border-l-cv-info" : "border-l-cv-danger"} bg-cv-layer/95 px-3 py-2 shadow-2xl backdrop-blur-md`}
+      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 border-cv-line ${macro ? "border-l-cv-info" : "border-l-cv-danger"} bg-cv-layer/95 px-3 py-2 shadow-2xl`}
     >
       <span
         className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-cv-bg ${macro ? "bg-cv-info" : "bg-cv-danger"}`}

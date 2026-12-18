@@ -652,7 +652,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             clearWeeklyRecapFolded(weeklyRecap.key);
             onSetWeeklyRecapCollapsed(false);
           }}
-          className="group flex items-center gap-1.5 rounded-r-md border border-l-0 border-[#6b4a22]/60 bg-[#e8d4a8]/95 py-2.5 pl-1.5 pr-2 text-[#3d2a18] shadow-[0_10px_28px_rgba(0,0,0,0.35)] backdrop-blur-md transition hover:bg-[#f3e6c4] hover:pl-2.5"
+          className="group flex items-center gap-1.5 rounded-r-md border border-l-0 border-[#6b4a22]/60 bg-[#e8d4a8]/95 py-2.5 pl-1.5 pr-2 text-[#3d2a18] shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition hover:bg-[#f3e6c4] hover:pl-2.5"
           aria-label={
             labelLanguage === "en" ? "Reopen weekly recap" : "지난주 회고 다시 펼치기"
           }
@@ -830,7 +830,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             top: "calc(var(--hover-nav-height, 4.5rem) + 0.45rem)",
           }}
         >
-          <div className="rounded-full border border-sky-300/25 bg-[#0a1830]/80 px-4 py-2 text-sm text-sky-100/90 shadow-lg backdrop-blur-md">
+          <div className="rounded-full border border-sky-300/25 bg-[#0a1830]/90 px-4 py-2 text-sm text-sky-100/90 shadow-lg">
             {showUkraineControl ? "우크라이나 전선으로 이동 중…" : "주요 분쟁 지역으로 이동 중…"}
           </div>
         </div>
@@ -841,7 +841,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           type="button"
           aria-label={t("ariaClosePanel", labelLanguage)}
           data-ui-dismiss
-          className="absolute inset-0 z-[500] bg-[#0a1528]/40 backdrop-blur-[1px]"
+          className="absolute inset-0 z-[500] bg-[#0a1528]/40"
           onClick={(event) => {
             // 백드롭 클릭이 지도로 흘러 더블클릭(0.12 줌인)으로 세어지지 않게
             event.stopPropagation();
@@ -1149,7 +1149,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             <button
               type="button"
               onClick={onEndLiveBriefing}
-              className="pointer-events-auto group flex max-w-[min(72vw,15rem)] items-center gap-2 rounded-full border border-amber-400/45 bg-[rgba(12,10,6,0.92)] px-3 py-2 text-left shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-md transition hover:border-amber-300/70 hover:bg-[rgba(20,16,8,0.95)]"
+              className="pointer-events-auto group flex max-w-[min(72vw,15rem)] items-center gap-2 rounded-full border border-amber-400/45 bg-[rgba(12,10,6,0.92)] px-3 py-2 text-left shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition hover:border-amber-300/70 hover:bg-[rgba(20,16,8,0.95)]"
               title={labelLanguage === "en" ? "End live briefing" : "실시간 중계 종료"}
             >
               <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -1339,7 +1339,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           className="cv-desktop-only pointer-events-auto fixed left-3 z-[600] flex flex-col items-stretch gap-2 sm:left-4 cv-chrome-daily-bottom w-fit"
         >
           {watchFocusLine && !watchFocusDismissed ? (
-            <div className="flex max-w-[min(92vw,20rem)] items-start gap-2 rounded-lg border border-amber-500/30 bg-[#0c1018]/90 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md">
+            <div className="flex max-w-[min(92vw,20rem)] items-start gap-2 rounded-lg border border-amber-500/30 bg-[#0c1018]/90 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
               <p className="min-w-0 flex-1 text-meta leading-snug tracking-[0.02em] text-amber-100/90 sm:text-caption">
                 {watchFocusLine}
               </p>

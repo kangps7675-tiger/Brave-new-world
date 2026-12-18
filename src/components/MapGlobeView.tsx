@@ -22,7 +22,6 @@ import {
   useState,
 } from "react";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
-import { idlePulseTickAllowed, isLayerVisible } from "@/lib/globeLayerAnim";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
 import { blocFillOpacity, blocOutlineOpacity } from "@/lib/globeOverlayFade";
 import {
@@ -162,7 +161,6 @@ import {
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
 import { htmlMarkerBearingDependency, htmlMarkerNeedsBearing } from "@/lib/htmlMarkerBearing";
-import { createIdlePulseScheduler, type IdlePulseScheduler } from "@/lib/idlePulseScheduler";
 import {
   islandChainsBasesGeoJson,
   islandChainsChinaGeoJson,
@@ -746,24 +744,6 @@ function axisLinkHoverGroupId(item: unknown): string | null {
   return typeof id === "string" && id ? id : null;
 }
 
-/** 도련선 점선 흐름 — MapLibre dasharray 시퀀스 */
-const CHINA_DASH_SEQUENCE: [number, number, number][] = [
-  [0, 4, 3],
-  [0.5, 4, 2.5],
-  [1, 4, 2],
-  [1.5, 4, 1.5],
-  [2, 4, 1],
-  [2.5, 4, 0.5],
-  [3, 4, 0.01],
-  [0, 0.5, 3.5],
-  [0, 1, 3],
-  [0, 1.5, 2.5],
-  [0, 2, 2],
-  [0, 2.5, 1.5],
-  [0, 3, 1],
-  [0, 3.5, 0.5],
-];
-
 export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(function MapGlobeView(
   props,
   ref,
@@ -835,19 +815,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   liteCapRef.current = ultraLite || !extrasFit;
 
   /**
-   * 가만히 있는 지도에서 색만 바꾸는 맥동(속보 네온·FIRMS 불꽃·공습 불꽃)은 한 번 칠할 때마다 지도 전체가
-   * 다시 그려진다. 세 개를 합치면 초당 20번이 넘어서 약한 GPU에는 상시 부담이다. 초경량·약한 기기에서는 멈춘다.
+   * 가만히 있는 지도의 색 맥동(속보 네온·FIRMS 불꽃·공습 불꽃·도련선·미사일 점선)은
+   * 한 번 칠할 때마다 지도 전체가 다시 그려져 저사양 GPU에는 상시 부담이다.
+   * 그래서 쓰지 않는다 — 레이어 paint 값은 정적으로 둔다.
    */
-  const idlePulseOk = !props.ultraLite && extrasFit;
-  /**
-   * 속보 네온·FIRMS 불꽃·공습 불꽃의 맥동을 한 타이머(약 7Hz)에 묶는다.
-   * 셋이 각자 90~125ms 간격으로 깨어나면 초당 25번 가까이 지도 전체가 다시 칠해지고
-   * 그 위 backdrop-blur 패널이 매번 재합성된다 — 한 틱에 셋을 불러 재렌더 횟수를 줄인다.
-   */
-  const idlePulseSchedulerRef = useRef<IdlePulseScheduler | null>(null);
-  if (idlePulseSchedulerRef.current == null) {
-    idlePulseSchedulerRef.current = createIdlePulseScheduler();
-  }
   useEffect(() => {
     setExtrasFit(deviceFitsExtras());
   }, []);
@@ -1965,11 +1936,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, []);
 
   /**
-   * 지도 이동 중 <html>에 `map-moving`을 걸어 backdrop-filter·무한 pulse
-   * 애니메이션을 잠시 끈다 (globals.css 하단 P-perf 블록).
-   *
-   * WebGL 캔버스 위의 backdrop-filter는 지도가 움직이는 동안 매 프레임
-   * 백드롭 읽기 + 블러 패스를 재실행한다 — 패널 수만큼 곱해진다.
+   * 지도 이동 중 <html>에 `map-moving`을 걸어 무한 pulse 애니메이션을 잠시
+   * 멈추고 패널 배경을 불투명하게 올린다 (globals.css 하단 P-perf 블록).
    * 토글은 드래그당 2회(시작/종료)뿐이라 스타일 재계산 비용은 무시할 만하다.
    */
   const movingClassRef = useRef(false);
@@ -2015,7 +1983,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (moveIdleTimerRef.current != null) {
         window.clearTimeout(moveIdleTimerRef.current);
       }
-      // 언마운트 시 클래스가 <html>에 남으면 다른 화면의 블러까지 죽는다
+      // 언마운트 시 클래스가 <html>에 남으면 다른 화면에서 패널 배경이 불투명하게 남는다
       if (typeof document !== "undefined") {
         document.documentElement.classList.remove("map-moving");
       }
@@ -2042,29 +2010,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const handleContextRetry = useCallback(() => {
     window.location.reload();
   }, []);
-
-  /** 속보 네온 깜빡임 — fresh 후광만 천천히 숨 쉬듯. 움직이는 중·숨김 탭·모션 줄이기에선 멈춘다 */
-  useEffect(() => {
-    if (!mapLoaded || flashNeonData.length === 0 || prefersReducedMotion() || !idlePulseOk) return;
-    const scheduler = idlePulseSchedulerRef.current;
-    if (!scheduler) return;
-    return scheduler.subscribe((now) => {
-      if (movingRef.current || document.hidden) return;
-      const map = mapRef.current?.getMap();
-      if (!map?.getLayer("flash-neon-glow")) return;
-      const breath = 0.5 + 0.5 * Math.sin(now / 1000 * 3.1);
-      try {
-        map.setPaintProperty("flash-neon-glow", "circle-opacity", [
-          "case",
-          ["==", ["get", "fresh"], 1],
-          0.35 + 0.35 * breath,
-          0.16,
-        ]);
-      } catch {
-        /* style swap mid-frame */
-      }
-    });
-  }, [flashNeonData.length, mapLoaded, idlePulseOk]);
 
   /**
    * 새 속보 고리 — 새로 들어온 최근 속보의 자리에 고리가 한 번 퍼진다(규칙은 lib/newItemPing).
@@ -3337,65 +3282,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [firmsFiresData.length, mapLoaded]);
 
   useEffect(() => {
-    if (!mapLoaded || firmsFiresData.length === 0) return;
-    if (prefersReducedMotion() || !idlePulseOk) {
-      return;
-    }
-
-    // 픽셀 하나 칠할 때마다 맵 전체 재렌더가 일어난다. 공용 맥동 타이머 한 틱에 묶어 불고,
-    // 이동 중·숨은 탭·레이어가 꺼져 있으면 아무것도 하지 않는다.
-    const scheduler = idlePulseSchedulerRef.current;
-    if (!scheduler) return;
-    return scheduler.subscribe((nowMs) => {
-      if (movingRef.current || document.hidden) return;
-      const map = mapRef.current?.getMap();
-      if (!map || !isLayerVisible(map, "firms-flame")) return;
-      const t = nowMs / 1000;
-      const p0 = 0.94 + 0.06 * Math.sin(t * 3.2);
-      const p1 = 0.94 + 0.06 * Math.sin(t * 3.2 + 2.1);
-      const p2 = 0.94 + 0.06 * Math.sin(t * 3.2 + 4.2);
-      const pulseByPhase = ["match", ["get", "phase"], 0, p0, 1, p1, p2];
-      try {
-        // icon-size is a zoom expression (FIRMS_ICON_SIZE_BY_ZOOM); only pulse opacity
-        map.setPaintProperty("firms-flame", "icon-opacity", [
-          "*",
-          ["get", "iconOpacity"],
-          ["+", 0.92, ["*", 0.08, pulseByPhase]],
-        ] as never);
-      } catch {
-        /* style swap mid-frame */
-      }
-    });
-  }, [firmsFiresData.length, mapLoaded, idlePulseOk]);
-
-  useEffect(() => {
     if (!mapLoaded || liveuaStrikesData.length === 0) return;
     const map = mapRef.current?.getMap();
     if (map) void ensureStrikeFlameImage(map).catch(() => undefined);
   }, [liveuaStrikesData.length, mapLoaded]);
-
-  /** 공습 불꽃 네온 깜빡임 — 촛불처럼 불규칙하게 밝기만 흔든다 (크기는 고정) */
-  useEffect(() => {
-    if (!mapLoaded || liveuaStrikesData.length === 0 || prefersReducedMotion() || !idlePulseOk) return;
-    // 불꽃 깜빡임도 공용 맥동 타이머 한 틱에 묶는다 — 프레임 콜백을 60Hz로 깨울 이유가 없다
-    const scheduler = idlePulseSchedulerRef.current;
-    if (!scheduler) return;
-    return scheduler.subscribe((nowMs) => {
-      if (movingRef.current || document.hidden) return;
-      const map = mapRef.current?.getMap();
-      if (!map || !isLayerVisible(map, "liveua-strikes")) return;
-      const t = nowMs / 1000;
-      const flicker =
-        0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 9.3)) * (0.6 + 0.4 * Math.sin(t * 23.7 + 1.3));
-      try {
-        map.setPaintProperty("liveua-strikes", "icon-opacity", 0.9 + 0.1 * flicker);
-        if (map.getLayer("liveua-strikes-bloom")) map.setPaintProperty("liveua-strikes-bloom", "circle-opacity", 0.26 + 0.3 * flicker);
-        if (map.getLayer("liveua-strikes-glow")) map.setPaintProperty("liveua-strikes-glow", "circle-opacity", 0.5 + 0.4 * flicker);
-      } catch {
-        /* style swap mid-frame */
-      }
-    });
-  }, [liveuaStrikesData.length, mapLoaded, idlePulseOk]);
 
   useEffect(() => {
     if (!mapLoaded) return;
@@ -3478,94 +3368,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     () => islandChainsRadarGeoJson(activeIslandBaseId),
     [activeIslandBaseId],
   );
-
-  /** 미사일 사거리 점선 흐름 — 도련선과 같은 dasharray 시퀀스. 움직임을 줄인 설정이면 정지한 점선 */
-  useEffect(() => {
-    if (!mapLoaded || !missileRangeFc || prefersReducedMotion()) return;
-    if (!idlePulseTickAllowed({ idlePulseOk, ultraLite })) return;
-    const map = mapRef.current?.getMap();
-    if (!map) return;
-    let step = 0;
-    const id = window.setInterval(() => {
-      const cur = mapRef.current?.getMap();
-      if (!cur) return;
-      if (
-        !idlePulseTickAllowed({
-          idlePulseOk,
-          ultraLite,
-          moving: movingRef.current,
-          hidden: document.hidden,
-          layerVisible: isLayerVisible(cur, "missile-range-line"),
-        })
-      ) {
-        return;
-      }
-      step = (step + 1) % CHINA_DASH_SEQUENCE.length;
-      try {
-        cur.setPaintProperty("missile-range-line", "line-dasharray", CHINA_DASH_SEQUENCE[step]!);
-      } catch {
-        /* 스타일 전환 중 */
-      }
-    }, 100);
-    return () => window.clearInterval(id);
-  }, [mapLoaded, missileRangeFc, idlePulseOk, ultraLite]);
-
-  /** 중국 도련선 점선 흐름 + 대만 펄스 — 100ms (내장 GPU 친화) */
-  useEffect(() => {
-    if (!mapLoaded || !showIslandChains) return;
-    if (prefersReducedMotion()) return;
-    if (!idlePulseTickAllowed({ idlePulseOk, ultraLite })) return;
-    const map = mapRef.current?.getMap();
-    if (!map) return;
-    let step = 0;
-    const id = window.setInterval(() => {
-      const cur = mapRef.current?.getMap();
-      if (!cur) return;
-      const chinaVisible = isLayerVisible(cur, "island-chains-china");
-      const taiwanVisible = isLayerVisible(cur, "island-chains-taiwan-pulse");
-      // 이동 중·숨은 탭·안 보이는 레이어에서는 paint 갱신을 건너뛴다 (호출마다 맵 전체 재렌더).
-      if (
-        !idlePulseTickAllowed({
-          idlePulseOk,
-          ultraLite,
-          moving: movingRef.current,
-          hidden: document.hidden,
-          layerVisible: chinaVisible || taiwanVisible,
-        })
-      ) {
-        return;
-      }
-      step = (step + 1) % CHINA_DASH_SEQUENCE.length;
-      const dash = CHINA_DASH_SEQUENCE[step]!;
-      try {
-        if (chinaVisible) {
-          cur.setPaintProperty("island-chains-china", "line-dasharray", dash);
-        }
-        if (taiwanVisible) {
-          const t = step / CHINA_DASH_SEQUENCE.length;
-          const wave = Math.abs(Math.sin(t * Math.PI * 2));
-          cur.setPaintProperty(
-            "island-chains-taiwan-pulse",
-            "circle-radius",
-            14 + wave * 22,
-          );
-          cur.setPaintProperty(
-            "island-chains-taiwan-pulse",
-            "circle-opacity",
-            0.12 + wave * 0.38,
-          );
-          cur.setPaintProperty(
-            "island-chains-taiwan-pulse",
-            "circle-stroke-opacity",
-            0.35 + wave * 0.55,
-          );
-        }
-      } catch {
-        /* style reload race */
-      }
-    }, 100);
-    return () => window.clearInterval(id);
-  }, [mapLoaded, showIslandChains, idlePulseOk, ultraLite]);
 
   useEffect(() => {
     if (!showIslandChains) setHoveredIslandBaseId(null);

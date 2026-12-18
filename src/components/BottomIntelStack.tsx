@@ -178,8 +178,8 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
   if (!visible) return null;
 
   const tone = economy
-    ? "border-emerald-300/28 bg-emerald-950/55 text-emerald-50"
-    : "border-sky-300/30 bg-sky-950/60 text-sky-50";
+    ? "border-emerald-300/28 bg-emerald-950/88 text-emerald-50"
+    : "border-sky-300/30 bg-sky-950/88 text-sky-50";
   const subTone = economy ? "text-emerald-100/78" : "text-sky-100/78";
   const btnTone = economy
     ? "border-emerald-300/35 text-emerald-100/90 hover:bg-emerald-400/12"
@@ -187,7 +187,7 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
   return (
     <div
-      className={`mx-3 flex shrink-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 shadow-lg backdrop-blur-sm ${tone}`}
+      className={`mx-3 flex shrink-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 shadow-lg ${tone}`}
       role="note"
     >
       <span className="mt-0.5 shrink-0 text-sm leading-none opacity-85" aria-hidden>
@@ -409,12 +409,12 @@ function formatPubAge(pubDate: string, lang: LabelLanguage = "ko"): string {
 
 function heroShellClass(status: HeroBreakingItem["heroStatus"], economy = false): string {
   if (economy) {
-    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950/30";
-    if (status === "unverified") return "border-amber-400/55 bg-amber-950/25";
-    return "border-emerald-300/40 bg-emerald-950/20";
+    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950/88";
+    if (status === "unverified") return "border-amber-400/55 bg-amber-950/88";
+    return "border-emerald-300/40 bg-emerald-950/88";
   }
   if (status === "confirmed") return "border-red-400/45 bg-[#140a0a]/90 hero-breaking-confirmed";
-  if (status === "unverified") return "border-amber-400/55 bg-amber-950/25 hero-breaking-unverified";
+  if (status === "unverified") return "border-amber-400/55 bg-amber-950/88 hero-breaking-unverified";
   return "border-rose-400/45 bg-[#140f0a]/88 hero-breaking-breaking";
 }
 
@@ -646,7 +646,7 @@ function TodayHotspotChip({
   const { t } = useLocale();
   return (
     <div
-      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl backdrop-blur-md ${
+      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl ${
         economy
           ? "border-emerald-400/25 bg-[#071018]/92"
           : "border-amber-400/30 bg-[#120e08]/92"
@@ -712,7 +712,7 @@ function HeroHeadlineBanner({
   const title = localizedTitle(hero);
   return (
     <div
-      className={`intel-hero-enter pointer-events-auto overflow-hidden rounded-t-2xl border border-b-0 shadow-2xl backdrop-blur-md ${heroShellClass(hero.heroStatus, economy)}`}
+      className={`intel-hero-enter pointer-events-auto overflow-hidden rounded-t-2xl border border-b-0 shadow-2xl ${heroShellClass(hero.heroStatus, economy)}`}
       role="status"
       aria-live="polite"
       aria-label={`${lang === "en" ? "Breaking" : "속보"}: ${title}`}
@@ -1021,7 +1021,7 @@ export function DynamicIntelStack({
             type="button"
             onClick={() => onOpenSheet("all")}
             aria-label={isEconomy ? t("hoverEconomyFabOpenAria") : t("hoverIntelFabOpenAria")}
-            className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg backdrop-blur-md transition ${
+            className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
               isEconomy
                 ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
                 : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
@@ -1047,7 +1047,7 @@ export function DynamicIntelStack({
           className="intel-stack intel-stack--collapsed pointer-events-none flex w-[min(94vw,420px)] flex-col items-stretch"
         >
         <div
-          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border px-3 py-2 shadow-2xl backdrop-blur-md ${
+          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border px-3 py-2 shadow-2xl ${
             isEconomy
               ? "border-emerald-300/20 bg-[#071018]/88"
               : "border-sky-300/20 bg-[#0a1428]/88"
@@ -1117,7 +1117,7 @@ export function DynamicIntelStack({
         <button
           type="button"
           onClick={onOpenCurrentLocationNews}
-          className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl backdrop-blur-md transition hover:brightness-110 active:scale-[0.99] ${
+          className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl transition hover:brightness-110 active:scale-[0.99] ${
             isEconomy
               ? "border-emerald-400/30 bg-[#071018]/92"
               : "border-sky-400/35 bg-[#0a1428]/92"
@@ -1172,7 +1172,7 @@ export function DynamicIntelStack({
       ) : null}
 
       <div
-        className={`intel-stack-panel pointer-events-auto flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-md ${
+        className={`intel-stack-panel pointer-events-auto flex flex-col overflow-hidden rounded-2xl border shadow-2xl ${
           isAlert
             ? isEconomy
               ? "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]/92"
@@ -1274,7 +1274,7 @@ export function DynamicIntelStack({
               type="button"
               onClick={() => onOpenSheet("all")}
               aria-label={isEconomy ? t("hoverEconomyFabOpenAria") : t("hoverIntelFabOpenAria")}
-              className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg backdrop-blur-md transition ${
+              className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
                   : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
@@ -2617,7 +2617,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           />
         ) : null}
 
-        <div className="flex shrink-0 items-center justify-center border-t border-sky-300/15 bg-[#050b14]/80 px-4 py-3 backdrop-blur-md">
+        <div className="flex shrink-0 items-center justify-center border-t border-sky-300/15 bg-[#050b14]/90 px-4 py-3">
           <HoverHint placement="top" title={t("closeNewsDock")} detail={t("hoverCloseNewsHint")}>
             <IntelNewsCloseButton
               onClick={closeNewsPanel}

@@ -25,7 +25,7 @@ export function LiveuaFlashToast({ lang, event, onDismiss }: Props) {
     <button
       type="button"
       onClick={onDismiss}
-      className={`pointer-events-auto fixed inset-x-3 ${zc("toast")} rounded-sm border border-amber-700/40 bg-[#1a140c]/94 px-3 py-2 text-left shadow-lg backdrop-blur-sm`}
+      className={`pointer-events-auto fixed inset-x-3 ${zc("toast")} rounded-sm border border-amber-700/40 bg-[#1a140c]/94 px-3 py-2 text-left shadow-lg`}
       style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
       role="status"
       aria-live="polite"

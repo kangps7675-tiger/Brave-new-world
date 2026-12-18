@@ -134,7 +134,7 @@ export function PwaInstallPrompt() {
       aria-modal="false"
       aria-label="홈 화면에 추가"
     >
-      <div className="mx-auto flex w-[min(96vw,440px)] items-start gap-3 rounded-2xl border border-sky-300/25 bg-[#0a1428]/97 p-3.5 shadow-2xl backdrop-blur-xl">
+      <div className="mx-auto flex w-[min(96vw,440px)] items-start gap-3 rounded-2xl border border-sky-300/25 bg-[#0a1428]/97 p-3.5 shadow-2xl">
         <span aria-hidden className="mt-0.5 shrink-0 text-sky-100">
           <LineIcon name="globe" size={20} />
         </span>

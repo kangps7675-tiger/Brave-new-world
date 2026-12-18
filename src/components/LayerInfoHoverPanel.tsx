@@ -16,7 +16,7 @@ export function LayerInfoHoverPanel({ content, lang, className }: Props) {
     <div
       className={
         className ??
-        "rounded-xl border border-sky-300/25 bg-[#0a1830]/94 px-3 py-2.5 text-xs shadow-xl backdrop-blur-md"
+        "rounded-xl border border-sky-300/25 bg-[#0a1830]/94 px-3 py-2.5 text-xs shadow-xl"
       }
       role="note"
     >

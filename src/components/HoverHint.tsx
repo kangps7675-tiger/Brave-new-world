@@ -139,7 +139,7 @@ export function HoverHint({
         ref={tipRef}
         id={tooltipId}
         role="tooltip"
-        className={`pointer-events-none fixed z-[300] w-max max-w-[min(88vw,300px)] whitespace-normal rounded-xl border border-sky-300/30 bg-[#0a1830]/96 px-3 py-2 text-left shadow-2xl backdrop-blur-md transition-all duration-150 ${visibleClass}`}
+        className={`pointer-events-none fixed z-[300] w-max max-w-[min(88vw,300px)] whitespace-normal rounded-xl border border-sky-300/30 bg-[#0a1830]/96 px-3 py-2 text-left shadow-2xl transition-all duration-150 ${visibleClass}`}
         style={
           coords
             ? { left: coords.left, top: coords.top }

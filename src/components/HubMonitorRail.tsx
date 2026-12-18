@@ -62,7 +62,7 @@ function HubCard({
       href={item.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex flex-col overflow-hidden rounded-xl border border-rose-400/20 bg-[#0a1020]/92 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:border-rose-300/40"
+      className="group flex flex-col overflow-hidden rounded-xl border border-rose-400/20 bg-[#0a1020]/92 shadow-lg transition hover:-translate-y-0.5 hover:border-rose-300/40"
     >
       <div className="relative h-[132px] w-full overflow-hidden bg-slate-900/80">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -75,7 +75,7 @@ function HubCard({
           onError={() => setImgIdx((n) => n + 1)}
         />
         <div className="absolute bottom-1.5 left-2 right-2 flex items-end justify-between gap-2">
-          <span className="rounded bg-black/55 px-1.5 py-0.5 text-micro text-slate-200 backdrop-blur-sm">
+          <span className="rounded bg-black/85 px-1.5 py-0.5 text-micro text-slate-200">
             {item.sourceLabel}
           </span>
           {item.thumbCredit ? (
@@ -157,7 +157,7 @@ export function HubMonitorRail({ hubId, labelLanguage, open }: HubMonitorRailPro
       className={`pointer-events-auto absolute right-3 top-[5.5rem] ${zc("panel")} flex max-h-[min(72vh,640px)] w-[min(92vw,300px)] flex-col gap-2 sm:right-4`}
       aria-label={title}
     >
-      <div className="rounded-xl border border-rose-400/25 bg-[#0b1020]/92 px-3 py-2 shadow-xl backdrop-blur-md">
+      <div className="rounded-xl border border-rose-400/25 bg-[#0b1020]/92 px-3 py-2 shadow-xl">
         <p className="text-micro font-semibold uppercase tracking-[0.18em] text-rose-200/80">
           {title}
         </p>

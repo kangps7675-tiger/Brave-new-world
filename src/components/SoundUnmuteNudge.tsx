@@ -58,7 +58,7 @@ export function SoundUnmuteNudge({ lang, ready }: Props) {
       aria-labelledby="sound-nudge-title"
       aria-describedby="sound-nudge-body"
     >
-      <div className="overflow-hidden rounded-xl border border-sky-400/30 bg-[#071120]/96 shadow-[0_18px_48px_rgba(0,0,0,0.5)] backdrop-blur-md">
+      <div className="overflow-hidden rounded-xl border border-sky-400/30 bg-[#071120]/96 shadow-[0_18px_48px_rgba(0,0,0,0.5)]">
         <div className="px-4 pt-3.5">
           <p id="sound-nudge-title" className="text-[15px] font-semibold text-sky-50">
             {t("soundNudgeTitle", lang)}

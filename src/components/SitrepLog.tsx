@@ -104,7 +104,7 @@ export function SitrepLog({ lang }: { lang: LabelLanguage }) {
   if (status === "error") return null;
 
   return (
-    <div className="pointer-events-auto w-[min(88vw,17rem)] overflow-hidden rounded-xl border border-amber-400/25 bg-[#0d0a06]/90 shadow-xl backdrop-blur-md">
+    <div className="pointer-events-auto w-[min(88vw,17rem)] overflow-hidden rounded-xl border border-amber-400/25 bg-[#0d0a06]/90 shadow-xl">
       <button
         type="button"
         onClick={() => setCollapsed((v) => !v)}

@@ -67,7 +67,7 @@ export function PurposeJobOverlay({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/92 p-4 backdrop-blur-sm outline-none`}
+      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/92 p-4 outline-none`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="purpose-job-title"

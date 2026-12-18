@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { NavSelection } from "@/data/navRegions";
-import { pickGdeltTierPins } from "@/lib/gdeltLocationTags";
+import { GDELT_PIN_DISPLAY_CAP, pickGdeltTierPins } from "@/lib/gdeltLocationTags";
 import { resolveBottomAlertPanel } from "@/lib/localOverlayPolicy";
 import { ultraLiteGdeltPinScale } from "@/lib/ultraLiteMode";
 import {
@@ -102,7 +102,7 @@ export function useAlertDisplayModel(opts: UseAlertDisplayModelOptions) {
       showProtest: showGdeltProtests,
       view: layerViewState,
     });
-    if (!ultraLite) return pins;
+    if (!ultraLite) return pins.slice(0, GDELT_PIN_DISPLAY_CAP);
     const max = Math.max(4, Math.ceil(pins.length * ultraLiteGdeltPinScale()));
     return pins.slice(0, Math.min(50, max));
   }, [layerViewState, scoredEvents, showGdeltAlliance, showGdeltProtests, ultraLite]);

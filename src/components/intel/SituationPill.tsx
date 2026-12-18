@@ -67,7 +67,7 @@ export function SituationPill({
         aria-controls={panelId}
         aria-haspopup="dialog"
         data-situation-pill
-        className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-1 text-meta shadow-lg backdrop-blur-xl transition ${
+        className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-1 text-meta shadow-lg transition ${
           open
             ? "border-cv-focus/60 bg-cv-layer/90 text-cv-text"
             : "border-cv-line/60 bg-cv-layer/70 text-cv-text hover:border-cv-lineStrong hover:bg-cv-layer/90"

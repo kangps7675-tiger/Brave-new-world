@@ -86,7 +86,7 @@ export function TourSequencer({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[700] flex justify-center px-4">
-      <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-amber-200/25 bg-[#0b1020]/90 px-5 py-4 shadow-2xl backdrop-blur-md">
+      <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-amber-200/25 bg-[#0b1020]/90 px-5 py-4 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <p className="text-micro font-semibold tracking-[0.3em] text-amber-200/70">
             {lang === "en" ? "TODAY'S TOUR" : "오늘의 투어"} · {index + 1}/{scenes.length}

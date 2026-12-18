@@ -39,7 +39,7 @@ export function LandingCasePreview() {
     <aside aria-label={card.aria} className="relative">
       {/* 한 겹 뒤로 비껴 선 테두리 — 종이를 살짝 어긋나게 겹친 느낌 */}
       <div className="absolute -inset-x-3 -top-3 hidden h-full border border-cv-hairline/40 sm:block" aria-hidden="true" />
-      <div className="relative border border-cv-hairline bg-[#0B0D0F]/90 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)] backdrop-blur">
+      <div className="relative border border-cv-hairline bg-[#0B0D0F]/90 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)]">
         <Reticle />
         <div className="flex items-center justify-between border-b border-cv-hairline/70 px-4 py-2.5">
           <span className={`${mono} text-micro uppercase tracking-[0.2em] text-cv-text/55`}>{card.file}</span>

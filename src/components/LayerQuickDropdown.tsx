@@ -97,7 +97,7 @@ export function LayerQuickDropdown({
         className={`map-chrome-control flex h-9 items-center gap-1.5 rounded-xl border px-3 text-meta font-medium shadow-md transition ${
           light
             ? "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
-            : "border-cv-line/20 bg-cv-layer/70 text-cv-text backdrop-blur-md hover:border-cv-focus/40 hover:bg-cv-layer/75"
+            : "border-cv-line/20 bg-cv-layer/90 text-cv-text hover:border-cv-focus/40 hover:bg-cv-layer/95"
         }`}
       >
         <span>{t("layers", lang)}</span>
@@ -116,7 +116,7 @@ export function LayerQuickDropdown({
           className={`absolute left-1/2 top-[calc(100%+0.45rem)] z-[300] flex w-[min(92vw,44rem)] max-h-[min(78vh,36rem)] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border shadow-2xl ${
             light
               ? "border-slate-200 bg-white text-slate-900"
-              : "border-cv-line/20 bg-cv-layer/95 text-cv-text backdrop-blur-xl"
+              : "border-cv-line/20 bg-cv-layer/95 text-cv-text"
           }`}
         >
           <div className="shrink-0 border-b border-cv-line/10 px-3 py-2">

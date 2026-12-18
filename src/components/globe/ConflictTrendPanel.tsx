@@ -218,7 +218,7 @@ export function ConflictTrendPanel({
   return (
     <section
       aria-label={en ? "Conflict trends" : "충돌 추세"}
-      className={`${flush ? "w-full" : "pointer-events-auto w-[min(20rem,84vw)] self-end rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94 shadow-lg backdrop-blur-md"} overflow-hidden ${compact ? "text-micro" : ""}`}
+      className={`${flush ? "w-full" : "pointer-events-auto w-[min(20rem,84vw)] self-end rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94 shadow-lg"} overflow-hidden ${compact ? "text-micro" : ""}`}
     >
       <DeskPanelHeader
         label={en ? "Conflict trends" : "충돌 추세"}

@@ -58,7 +58,7 @@ export type UseLiveOverlayMarkersOptions = {
   ultraLite?: boolean;
 };
 
-const AIS_WORLD_RADIUS_DEG = 400; // 뷰포트 컷 해제 — 선박은 symbol 레이어라 3000척까지 전 지구를 그린다
+const AIS_WORLD_RADIUS_DEG = 400; // 뷰포트 컷 해제 — 선박은 symbol 레이어라 LOD 상한까지 전 지구를 그린다
 
 export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
   const {
@@ -159,7 +159,7 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
     [visibleUsCarriers],
   );
 
-  // ADS-B(군용) — 지정학 지도 심볼 레이어. 3,000대까지 화면 안(없으면 가까운 순)으로 추린다.
+  // ADS-B(군용) — 지정학 지도 심볼 레이어. LOD 티어 상한(최대 1,200대) 안에서 화면 안(없으면 가까운 순)으로 추린다.
   const milDisplayPoints = useMemo<MilGlobePoint[]>(
     () =>
       showMilitaryActivity

@@ -151,7 +151,7 @@ export function UkraineFrontLegend({
   lodLabel,
   dockLow = false,
 }: UkraineFrontLegendProps) {
-  // opacity:0 만으로 숨기면 backdrop-blur 잔상이 남을 수 있음 — 비표시 시 언마운트
+  // 비표시 시 언마운트해 불필요한 DOM을 남기지 않는다
   if (!visible) return null;
 
   return (
@@ -162,7 +162,7 @@ export function UkraineFrontLegend({
           : "bottom-[calc(var(--bottom-intel-stack-clearance)+env(safe-area-inset-bottom,0px))]"
       }`}
     >
-      <div className="rounded-xl border border-sky-300/20 bg-[#07111f]/88 px-3.5 py-3 text-xs shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+      <div className="rounded-xl border border-sky-300/20 bg-[#07111f]/88 px-3.5 py-3 text-xs shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
         <UkraineFrontLegendContent controlDate={controlDate} lodLabel={lodLabel} />
       </div>
     </div>

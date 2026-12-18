@@ -81,7 +81,7 @@ export function Post2020ConflictsDropdown({
             aria-expanded={open}
             aria-haspopup="listbox"
             onClick={() => setOpen((v) => !v)}
-            className={`flex max-w-[min(92vw,220px)] items-center gap-2 border px-3 py-2 text-xs shadow-lg backdrop-blur-md transition-all duration-200 ${
+            className={`flex max-w-[min(92vw,220px)] items-center gap-2 border px-3 py-2 text-xs shadow-lg transition-all duration-200 ${
               activeId
                 ? "border-rose-400/45 bg-rose-950/85 text-rose-50"
                 : "border-rose-300/30 bg-[#180a0e]/88 text-rose-100/90 hover:border-rose-200/40"
@@ -107,7 +107,7 @@ export function Post2020ConflictsDropdown({
               : "pointer-events-none scale-[0.98] opacity-0"
           }`}
         >
-          <div className="overflow-hidden rounded-b-2xl rounded-tl-2xl border border-rose-300/25 border-t-0 bg-[#14080c]/96 shadow-2xl backdrop-blur-md">
+          <div className="overflow-hidden rounded-b-2xl rounded-tl-2xl border border-rose-300/25 border-t-0 bg-[#14080c]/96 shadow-2xl">
             {activeId && onClear ? (
               <div className="border-b border-rose-300/15 px-2 py-1.5">
                 <button

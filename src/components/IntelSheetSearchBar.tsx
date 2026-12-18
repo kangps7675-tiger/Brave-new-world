@@ -61,7 +61,7 @@ export function IntelSheetSearchBar({
 
       {showDropdown ? (
         <div
-          className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-xl border shadow-2xl backdrop-blur-md ${
+          className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-xl border shadow-2xl ${
             tone === "emerald"
               ? "border-emerald-400/20 bg-[#071018]/98"
               : "border-sky-300/15 bg-[#0a1428]/98"

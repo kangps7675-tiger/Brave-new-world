@@ -38,7 +38,7 @@ export function SegmentedDockPanel({
       <div
         role="tablist"
         aria-label={en ? "Panel views" : "칸 안 화면"}
-        className={`sticky top-0 z-10 flex flex-wrap gap-1 border-b ${DESK_HAIRLINE} bg-[#0d0a06]/96 px-1.5 py-1 backdrop-blur-md`}
+        className={`sticky top-0 z-10 flex flex-wrap gap-1 border-b ${DESK_HAIRLINE} bg-[#0d0a06]/96 px-1.5 py-1`}
       >
         {views.map((view) => {
           const on = view.id === current.id;

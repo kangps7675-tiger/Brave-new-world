@@ -47,7 +47,7 @@ export function NeptunPanel({
 
   return (
     <div
-      className={`pointer-events-auto absolute left-4 top-4 z-30 flex h-[calc(100vh-32px)] w-[min(92vw,384px)] flex-col overflow-hidden rounded-lg border backdrop-blur-md ${
+      className={`pointer-events-auto absolute left-4 top-4 z-30 flex h-[calc(100vh-32px)] w-[min(92vw,384px)] flex-col overflow-hidden rounded-lg border ${
         hasAlerts || hasThreats
           ? "border-orange-400/45 bg-[#1a1208]/90 shadow-[0_0_28px_rgba(255,120,0,0.28)]"
           : "border-[#45f3ff]/30 bg-[#1a1a2e]/85 shadow-[0_0_20px_rgba(69,243,255,0.12)]"

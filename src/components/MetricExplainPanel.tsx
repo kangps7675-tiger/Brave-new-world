@@ -22,7 +22,7 @@ export function MetricExplainPanel({ metricId, lang, onClose }: Props) {
 
   return (
     <div
-      className="pointer-events-auto flex max-h-[min(58vh,32rem)] flex-col overflow-hidden rounded-xl border border-sky-400/25 bg-[#071018]/95 shadow-2xl backdrop-blur-md"
+      className="pointer-events-auto flex max-h-[min(58vh,32rem)] flex-col overflow-hidden rounded-xl border border-sky-400/25 bg-[#071018]/95 shadow-2xl"
       role="dialog"
       aria-label={title}
       data-globe-keys="off"

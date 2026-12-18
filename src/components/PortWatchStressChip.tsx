@@ -51,7 +51,7 @@ export function PortWatchStressChip({ lang, className = "" }: Props) {
 
   return (
     <div
-      className={`portwatch-stress-chip tone-chip rounded-lg border border-violet-400/25 bg-[#0a0f1f]/88 px-2.5 py-1.5 shadow-lg backdrop-blur-md ${className}`}
+      className={`portwatch-stress-chip tone-chip rounded-lg border border-violet-400/25 bg-[#0a0f1f]/88 px-2.5 py-1.5 shadow-lg ${className}`}
       title={ko ? "IMF PortWatch · elevated 초크 수" : "IMF PortWatch · elevated chokes"}
     >
       <p

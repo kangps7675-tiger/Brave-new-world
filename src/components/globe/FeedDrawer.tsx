@@ -85,7 +85,7 @@ export function FeedDrawer({
 
   return (
     <section
-      className="pointer-events-auto flex min-h-0 w-[min(20rem,84vw)] flex-col overflow-hidden rounded-md border border-teal-500/35 bg-[#041018]/92 shadow-lg backdrop-blur-md"
+      className="pointer-events-auto flex min-h-0 w-[min(20rem,84vw)] flex-col overflow-hidden rounded-md border border-teal-500/35 bg-[#041018]/92 shadow-lg"
       aria-label={en ? "Feeds" : "피드 서랍"}
       data-feed-drawer
     >

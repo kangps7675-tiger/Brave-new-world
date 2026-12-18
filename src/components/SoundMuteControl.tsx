@@ -57,7 +57,7 @@ export function SoundMuteControl({
         aria-pressed={!soundEnabled}
         title={label}
         onClick={() => setSoundEnabled(!soundEnabled)}
-        className={`pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full border border-cv-line/60 bg-cv-layer/95 text-cv-text shadow-xl backdrop-blur-md transition hover:border-cv-lineStrong hover:bg-cv-layer2 ${
+        className={`pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full border border-cv-line/60 bg-cv-layer/95 text-cv-text shadow-xl transition hover:border-cv-lineStrong hover:bg-cv-layer2 ${
           soundEnabled ? "ring-2 ring-cv-focus/45" : "text-cv-text3"
         } ${className}`}
       >

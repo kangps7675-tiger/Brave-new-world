@@ -40,7 +40,7 @@ export function MapInitFailedOverlay({ onRetry }: { onRetry: () => void }) {
     <div
       role="alert"
       aria-live="assertive"
-      className="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-[#04070f]/92 px-6 text-center backdrop-blur-sm"
+      className="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-[#04070f]/92 px-6 text-center"
     >
       <p className="text-sm font-semibold text-slate-100">{copy.title}</p>
       <p className="max-w-xs text-xs leading-relaxed text-slate-400">{copy.body}</p>

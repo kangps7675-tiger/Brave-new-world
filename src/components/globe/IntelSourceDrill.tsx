@@ -52,7 +52,7 @@ export function IntelSourceDrill({
 
   return (
     <aside
-      className="pointer-events-auto flex max-h-[min(70vh,34rem)] w-[min(22rem,92vw)] flex-col overflow-hidden rounded-md border border-teal-500/35 bg-[#071018]/94 shadow-xl backdrop-blur-sm"
+      className="pointer-events-auto flex max-h-[min(70vh,34rem)] w-[min(22rem,92vw)] flex-col overflow-hidden rounded-md border border-teal-500/35 bg-[#071018]/94 shadow-xl"
       role="dialog"
       aria-label={INTEL_UX.drillTitle[L]}
       data-intel-source-drill

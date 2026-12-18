@@ -42,7 +42,7 @@ export function TrackingToggles({
   const box = "h-3 w-3 cursor-pointer accent-amber-400";
   return (
     <div
-      className="pointer-events-auto flex w-fit shrink-0 flex-col divide-y divide-amber-600/20 self-end overflow-hidden rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94 backdrop-blur-md"
+      className="pointer-events-auto flex w-fit shrink-0 flex-col divide-y divide-amber-600/20 self-end overflow-hidden rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94"
       role="group"
       aria-label={en ? "Position tracking" : "위치 추적"}
     >

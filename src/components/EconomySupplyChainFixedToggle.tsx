@@ -54,8 +54,8 @@ export function EconomySupplyChainFixedToggle({
                   ? "border-blue-400 bg-white text-slate-900"
                   : "border-slate-300 bg-white text-slate-800"
                 : showUsDfc
-                  ? "border-blue-300/55 bg-[#0a1830]/95 text-blue-50 backdrop-blur-md hover:border-blue-200/70"
-                  : "border-blue-300/35 bg-[#0a1830]/92 text-blue-100/90 backdrop-blur-md hover:border-blue-200/50"
+                  ? "border-blue-300/55 bg-[#0a1830]/95 text-blue-50 hover:border-blue-200/70"
+                  : "border-blue-300/35 bg-[#0a1830]/92 text-blue-100/90 hover:border-blue-200/50"
             }`}
           >
             <input
@@ -93,8 +93,8 @@ export function EconomySupplyChainFixedToggle({
                   ? "border-amber-400 bg-white text-slate-900"
                   : "border-slate-300 bg-white text-slate-800"
                 : showChinaBri
-                  ? "border-amber-300/55 bg-[#0a1830]/95 text-amber-50 backdrop-blur-md hover:border-amber-200/70"
-                  : "border-amber-300/35 bg-[#0a1830]/92 text-amber-100/90 backdrop-blur-md hover:border-amber-200/50"
+                  ? "border-amber-300/55 bg-[#0a1830]/95 text-amber-50 hover:border-amber-200/70"
+                  : "border-amber-300/35 bg-[#0a1830]/92 text-amber-100/90 hover:border-amber-200/50"
             }`}
           >
             <input
@@ -125,7 +125,7 @@ export function EconomySupplyChainFixedToggle({
       className={`map-chrome-control pointer-events-auto flex max-w-[calc(100vw-5.5rem)] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border px-3.5 py-2 text-xs shadow-md ${
         light
           ? "border-slate-300 bg-white text-slate-900"
-          : "border-sky-300/35 bg-[#0a1830]/92 text-sky-50 backdrop-blur-md"
+          : "border-sky-300/35 bg-[#0a1830]/92 text-sky-50"
       }`}
     >
       <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap">

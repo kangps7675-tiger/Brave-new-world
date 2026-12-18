@@ -210,7 +210,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
         type="button"
         onClick={() => setOpen(true)}
         data-sea-region-open
-        className={`pointer-events-auto fixed bottom-16 left-3 rounded-md border border-sky-300/40 bg-[#0c1a30]/90 px-3 py-2 text-caption font-semibold text-sky-50 shadow-lg backdrop-blur hover:bg-[#12274a] ${zc("panel")}`}
+        className={`pointer-events-auto fixed bottom-16 left-3 rounded-md border border-sky-300/40 bg-[#0c1a30]/90 px-3 py-2 text-caption font-semibold text-sky-50 shadow-lg hover:bg-[#12274a] ${zc("panel")}`}
       >
         {en ? "Sea check" : "해역 판단"}
       </button>
@@ -219,7 +219,7 @@ export function SeaRegionPanel({ lang, onGoToLocation, vessels = [], embedded = 
 
   return (
     <aside
-      className={`pointer-events-auto fixed ${stripOpen ? "bottom-[11.5rem]" : "bottom-16"} left-3 flex max-h-[70vh] transition-[bottom] duration-300 motion-reduce:transition-none w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-sky-300/25 bg-[#071422]/95 text-sky-50 shadow-2xl backdrop-blur ${zc("panel")}`}
+      className={`pointer-events-auto fixed ${stripOpen ? "bottom-[11.5rem]" : "bottom-16"} left-3 flex max-h-[70vh] transition-[bottom] duration-300 motion-reduce:transition-none w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-sky-300/25 bg-[#071422]/95 text-sky-50 shadow-2xl ${zc("panel")}`}
       aria-label={en ? "Sea region check" : "해역 판단"}
       data-sea-region-panel
     >

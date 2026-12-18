@@ -121,7 +121,7 @@ export function EscalationSignalPanel({
 
   return (
     <section
-      className="pointer-events-auto w-[min(94vw,34rem)] overflow-hidden rounded-md border border-amber-400/40 bg-[#12100a]/96 shadow-[0_18px_56px_rgba(60,40,0,0.5)] backdrop-blur-md"
+      className="pointer-events-auto w-[min(94vw,34rem)] overflow-hidden rounded-md border border-amber-400/40 bg-[#12100a]/96 shadow-[0_18px_56px_rgba(60,40,0,0.5)]"
       role="region"
       aria-label={copy.kicker}
     >

@@ -14,7 +14,7 @@ import { isFreshEvent, type ScoredEvent } from "@/data/eventTiers";
 import type { NewfeedsAttackPoint } from "@/lib/newfeeds";
 import type { TzevaAdomAlert } from "@/lib/tzevaAdom";
 import { conflictEventsReplaceLegacy } from "@/lib/conflictEvents/flags";
-import { pickGdeltTensionTags } from "@/lib/gdeltLocationTags";
+import { GDELT_TAG_DISPLAY_CAP, pickGdeltTensionTags } from "@/lib/gdeltLocationTags";
 import {
   isUkraineTheaterGdeltWar,
   type UkraineGdeltNeonMarker,
@@ -260,7 +260,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
       showOceanCompetition: showGdeltOceanCompetition,
       view: layerViewState,
     });
-    if (!ultraLite) return tags;
+    if (!ultraLite) return tags.slice(0, GDELT_TAG_DISPLAY_CAP);
     const max = Math.max(6, Math.ceil(tags.length * ultraLiteGdeltPinScale()));
     return tags.slice(0, Math.min(50, max));
   }, [

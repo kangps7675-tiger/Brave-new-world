@@ -86,7 +86,7 @@ export function PolymarketSpikeCard({
       data-ui-dismiss
       data-polymarket-spike-card={alert.move.direction}
       aria-label={`${alert.market.question} ${label} ${deltaText}`}
-      className={`spike-card-pop spike-card-glow pointer-events-auto w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden border-[3px] shadow-2xl backdrop-blur-md ${zc("panel")}`}
+      className={`spike-card-pop spike-card-glow pointer-events-auto w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden border-[3px] shadow-2xl ${zc("panel")}`}
       style={
         {
           "--spike-edge": neon.edge,

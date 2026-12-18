@@ -6,7 +6,7 @@
   --background: #0b0c10;
   --background-deep: #06070a;
   --foreground: #e8eef7;
-  --panel: rgba(15, 20, 28, 0.82);
+  --panel: rgba(15, 20, 28, 0.92);
   --panel-border: rgba(69, 243, 255, 0.14);
   --accent: rgba(0, 255, 204, 0.85);
   /*
@@ -530,8 +530,6 @@ main[data-ui-lang="en"]
     inset 1px 0 0 rgba(255, 255, 255, 0.28),
     inset -1px 0 0 rgba(139, 105, 20, 0.06),
     0 0 0 1px rgba(139, 105, 20, 0.08);
-  backdrop-filter: blur(12px) saturate(1.12);
-  -webkit-backdrop-filter: blur(12px) saturate(1.12);
   opacity: 0.9;
 }
 
@@ -719,18 +717,15 @@ main[data-ui-lang="en"]
 }
 
 .welcome-letter-scrim {
-  /* 편지 뒤 스크림 — 배경을 어둡게 깔고 블러 (전환은 아래 transition) */
-  background: rgba(2, 4, 10, 0.72);
-  backdrop-filter: blur(3px);
+  /* 편지 뒤 스크림 — 배경을 어둡게 깔기만 한다 (전환은 아래 transition) */
+  background: rgba(2, 4, 10, 0.76);
   transition:
     background 0.65s ease,
-    backdrop-filter 0.65s ease,
     opacity 0.85s ease;
 }
 
 .welcome-letter-scrim--exit {
   background: rgba(2, 4, 10, 0);
-  backdrop-filter: blur(0);
   opacity: 0;
   pointer-events: none;
 }
@@ -1004,11 +999,6 @@ main[data-ui-lang="en"]
   }
 
   /* ② 위험군 C — 무한 펄스·글로우 (①로도 멈추지만 의도를 명시) */
-  .gdelt-location-tag-pin,
-  .location-pin-marker.gdelt-news-pin,
-  .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg,
-  .carrier-marker-root.carrier-marker-deployed .carrier-status-badge,
-  .carrier-legend-deck-swatch,
   .intel-open-fab,
   .hero-breaking-breaking,
   .hero-breaking-confirmed,
@@ -1097,7 +1087,6 @@ main[data-ui-lang="en"]
   background: var(--tone-panel);
   border-color: var(--panel-border);
   box-shadow: var(--tone-panel-shadow);
-  backdrop-filter: blur(16px) saturate(1.1);
 }
 
 /* 패널 안 텍스트 — 밝은 지도에서 진한 글자 */
@@ -1186,7 +1175,6 @@ main[data-ui-lang="en"]
   color: #0f172a !important;
   border-color: rgba(15, 23, 42, 0.18) !important;
   box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14) !important;
-  backdrop-filter: none !important;
 }
 
 [data-basemap-tone="light"] .map-chrome-control span,
@@ -1432,7 +1420,6 @@ html[data-layer-drawer="open"][data-device="desktop-wide"] .cv-bottom-chrome-abo
   border: 1px solid var(--panel-border);
   background: var(--panel);
   box-shadow: 0 20px 60px rgba(4, 12, 28, 0.55);
-  backdrop-filter: blur(16px);
 }
 
 html[data-device="tablet"] .intel-sidebar-left {
@@ -1473,26 +1460,11 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
 }
 
 /*
- * 실시간 위치 태그(최대 수십 개)의 펄스는 opacity만 움직인다.
- * 예전엔 filter: drop-shadow(...)를 매 프레임 보간했는데, filter는 GPU 합성이 안 되는
- * 속성이라 마커마다 페인팅이 반복돼 지도 프레임을 갉아먹었다. 글로우는 각 마커의 정적 filter로 남는다.
+ * 실시간 위치 태그·항모 마커는 정적으로 둔다.
+ * 예전엔 opacity·filter를 무한히 흔드는 펄스를 돌렸지만, 가만히 있는 지도에서도
+ * 매 프레임 페인트·합성이 일어나 저사양 내장 그래픽을 갉아먹었다.
+ * 글로우는 각 마커의 정적 drop-shadow(filter)로만 남긴다.
  */
-.gdelt-location-tag-pin,
-.location-pin-marker.gdelt-news-pin {
-  animation: cyber-pulse 2.4s ease-in-out infinite;
-  will-change: opacity;
-}
-
-@keyframes cyber-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.62;
-  }
-}
-
 .hub-marker {
   will-change: transform, opacity;
 }
@@ -1512,11 +1484,7 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
 }
 
 .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg {
-  animation: carrier-deployed-pulse 2.2s ease-in-out infinite;
-}
-
-.carrier-marker-root.carrier-marker-deployed .carrier-status-badge {
-  animation: carrier-badge-pulse 2.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.55));
 }
 
 .carrier-marker-root.carrier-marker-home {
@@ -1526,27 +1494,6 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
 .carrier-legend-deck-swatch {
   display: inline-flex;
   line-height: 0;
-  animation: carrier-deployed-pulse 2.2s ease-in-out infinite;
-}
-
-@keyframes carrier-deployed-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.6;
-  }
-}
-
-@keyframes carrier-badge-pulse {
-  0%,
-  100% {
-    opacity: 0.88;
-  }
-  50% {
-    opacity: 1;
-  }
 }
 
 @keyframes intel-stack-focus-flash-keyframes {
@@ -1579,8 +1526,6 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   border-top: 1px solid rgba(125, 211, 252, 0.16);
   background: rgba(5, 11, 20, 0.94);
   box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   transition:
     transform 0.38s cubic-bezier(0.32, 0, 0.17, 1),
     visibility 0.38s step-end;
@@ -1863,7 +1808,6 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 70% 55% at 50% 45%, rgba(8, 10, 16, 0.72), rgba(2, 3, 6, 0.92));
-  backdrop-filter: blur(2px);
   transition: background 0.35s ease, opacity 0.35s ease;
 }
 .tension-spike-cut--cutting .tension-spike-cut__veil {
@@ -2176,42 +2120,12 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   .classification-watermark { font-size: 7px; letter-spacing: 0.14em; }
 }
 
-/* ══ WebKit 블러 하향 (P2-6) ══════════════════════════════════════════
- * Safari는 WebGL 캔버스 위 backdrop-filter 합성 비용이 특히 크다.
- * DEVICE_BOOT_SCRIPT가 html[data-engine="webkit"]를 심는다.
- */
-html[data-engine="webkit"] .glass,
-html[data-engine="webkit"] .intel-panel,
-html[data-engine="webkit"] .tone-panel {
-  backdrop-filter: blur(6px) saturate(1.05);
-  -webkit-backdrop-filter: blur(6px) saturate(1.05);
-}
-
-/* ══ 지도 이동 중 합성 비용 차단 (P-perf) ══════════════════════════════
+/* ══ 지도 이동 중 배경·애니메이션 부하 차단 (P-perf) ══════════════════════
  *
- * 문제: WebGL 지도 캔버스 **위에** 얹힌 `backdrop-filter: blur()`는 최악의
- * 조합이다. 지도가 움직이는 동안 백드롭이 매 프레임 dirty가 되므로, 화면에
- * 떠 있는 패널 수만큼 "백드롭 읽기 + 블러 패스"가 프레임마다 재실행된다.
- * 이 프로젝트는 100개 이상의 컴포넌트가 backdrop-blur를 쓴다.
- *
- * 해법: 카메라가 움직이는 동안만 블러를 끄고 불투명 배경으로 대체한다.
- * 드래그를 멈추면(420ms idle) 원래 유리 질감이 돌아온다. 정지 화면에서는
- * 디자인이 100% 동일하고, 움직이는 중에는 어차피 블러를 인지하기 어렵다.
- *
+ * 지도가 움직이는 동안에는 패널 배경을 불투명하게 올린다.
  * 클래스 토글은 MapGlobeView의 handleMove/idle 타이머가 <html>에 건다.
  * 토글 1회당 스타일 재계산 1회이므로 드래그당 2회로 끝난다.
- *
- * 참고(P2-6): 아래 none !important는 WebKit 하향(blur 6px)보다 우선한다.
- * 지도 드래그 중에는 엔진과 무관하게 블러를  altogether 끄는 것이 의도다.
  */
-html.map-moving *,
-html.map-moving *::before,
-html.map-moving *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-/* 블러가 빠지면 반투명 배경이 옅어 보이므로, 이동 중에는 패널 배경을 올린다 */
 html.map-moving .intel-panel,
 html.map-moving .tone-panel,
 html.map-moving .tone-surface,
@@ -2227,30 +2141,12 @@ html.map-moving .intel-stack-shell {
  *  reduced-motion 블록의 `animation:none 금지 목록`과 달리, 이들은
  *  시작 상태가 "보임"이 아니므로 멈춰도 사라지거나 남지 않는다.)
  */
-html.map-moving .gdelt-location-tag-pin,
-html.map-moving .location-pin-marker.gdelt-news-pin,
-html.map-moving .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg,
-html.map-moving .carrier-marker-root.carrier-marker-deployed .carrier-status-badge,
-html.map-moving .carrier-legend-deck-swatch,
 html.map-moving .intel-open-fab,
 html.map-moving .hero-breaking-breaking,
 html.map-moving .hero-breaking-confirmed,
 html.map-moving .hero-breaking-unverified,
 html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   animation-play-state: paused !important;
-}
-
-/*
- * Ultra-Lite(가벼운 모드) — 실시간 위치 태그·항모 마커의 장식 펄스를 아예 끈다.
- * GlobeDashboard가 html[data-ultra-lite]를 심는다. 정보(위치·색·라벨)는 그대로 남는다.
- */
-html[data-ultra-lite="1"] .gdelt-location-tag-pin,
-html[data-ultra-lite="1"] .location-pin-marker.gdelt-news-pin,
-html[data-ultra-lite="1"] .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg,
-html[data-ultra-lite="1"] .carrier-marker-root.carrier-marker-deployed .carrier-status-badge,
-html[data-ultra-lite="1"] .carrier-legend-deck-swatch {
-  animation: none !important;
-  will-change: auto;
 }
 
 /*

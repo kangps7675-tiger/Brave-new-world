@@ -74,7 +74,7 @@ export function CursorHoverCard({
       ref={ref}
       className={
         className ??
-        "pointer-events-none absolute z-[200] max-w-[min(88vw,340px)] rounded-xl border border-sky-300/25 bg-[#0a1830]/90 px-3 py-2 text-xs shadow-xl backdrop-blur-md"
+        "pointer-events-none absolute z-[200] max-w-[min(88vw,340px)] rounded-xl border border-sky-300/25 bg-[#0a1830]/90 px-3 py-2 text-xs shadow-xl"
       }
       style={{ left: position.left, top: position.top }}
     >
