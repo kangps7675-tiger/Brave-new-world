@@ -182,8 +182,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Sample maritime routes between ports/chokepoints (animated dashes) — not a live AIS track of one ship.",
   },
   countries: {
-    ko: "국가 영토 윤곽입니다. 진영(NATO·CRINK 등)이나 지경학 색칠과는 다른 기본 지도 레이어입니다.",
-    en: "Country territory outline — separate from alliance or geoeconomic camp fills.",
+    ko: "국가 영토 윤곽입니다. 진영(NATO·CRINK 등) 색칠과는 다른 기본 지도 레이어입니다.",
+    en: "Country territory outline — separate from alliance bloc fills.",
   },
   "crink-osm-infra": {
     ko: "CRINK권 OpenStreetMap 인프라(송전·파이프·철도·도로 등)입니다. 공개 지도 기반 스냅샷입니다.",

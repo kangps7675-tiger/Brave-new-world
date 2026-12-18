@@ -109,9 +109,6 @@ export const CLOUD_RELIEF_DENSITY = 0.28;
 /** 남동쪽 사면에 섞는 옅은 청회색 */
 export const CLOUD_SHADE_RGB: readonly [number, number, number] = [150, 166, 186];
 
-/** 옅은 청백색 — 다크 지구본 위에서 회색이 아니라 "구름"으로 읽히는 정도만 */
-export const CLOUD_TINT_RGB: readonly [number, number, number] = [244, 249, 255];
-
 /**
  * 높이별 색 — 적외 밝기는 구름 꼭대기 높이다. 낮은 구름(층운·해무)은 청회색으로 가라앉히고,
  * 높이 솟은 대류운·권운은 순백으로 띄워 한 장의 흰 막이 아니라 층이 읽히게 한다.
@@ -235,7 +232,7 @@ export function cloudPolarFade(z: number, y: number, height = 256): Float32Array
 }
 
 /**
- * RGBA 버퍼를 제자리에서 다시 굽는다 — 회색조 적외 → 옅은 청백색 + 밝기 알파.
+ * RGBA 버퍼를 제자리에서 다시 굽는다 — 회색조 적외 → 높이별 색 + 밝기 알파.
  * 캔버스 없이도 돌기 때문에 vitest에서 그대로 검증한다.
  *
  * `NOAA GMGSI` 합성 범위 밖은 **순백 채움색**이다. 그 경계가 그대로 남으면

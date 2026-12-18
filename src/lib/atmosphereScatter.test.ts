@@ -158,6 +158,21 @@ describe("drawAtmosphere", () => {
     const tiny = { ...cameraLookingAt(0, 0), radiusPx: 2 };
     expect(drawAtmosphere(ctx, tiny, DATE)).toBe(false);
   });
+
+  it("화면 네 모서리가 띠 안쪽 반지름보다 가까우면 채우지 않고 끝낸다", () => {
+    // 줌 4~5.5 구간: 윤곽은 화면 밖으로 크게 벗어나 띠가 화면에 닿지 않는다
+    const { ctx, calls } = fakeCtx(true);
+    const zoomedIn = { ...cameraLookingAt(0, 0), radiusPx: 2607, cameraToCenterPx: 950 };
+    expect(drawAtmosphere(ctx, zoomedIn, DATE)).toBe(false);
+    expect(calls.filter((c) => c.startsWith("fill:"))).toEqual([]);
+  });
+
+  it("띠가 화면 모서리에 조금이라도 걸치면 그린다", () => {
+    const { ctx, calls } = fakeCtx(true);
+    const zoomEdge = { ...cameraLookingAt(0, 0), radiusPx: 1304, cameraToCenterPx: 950 };
+    expect(drawAtmosphere(ctx, zoomEdge, DATE)).toBe(true);
+    expect(calls.filter((c) => c.startsWith("fill:"))).toEqual(["fill:source-over", "fill:destination-in"]);
+  });
 });
 
 describe("atmosphereFrameKey", () => {

@@ -176,7 +176,7 @@ export const VIEW_PACKAGES: ViewPackageDef[] = [
     id: "geo-trader",
     label: "경제·물류",
     tagline: "진영 · 항구 · 항로",
-    description: "지경학 진영 폴리곤 · 항구·항로·초크 · 에너지·DC는 패널에서",
+    description: "항구·항로·초크 · 에너지·DC는 패널에서",
     layers: {
       ...FIRST_SCREEN_ECONOMY_ON,
     },

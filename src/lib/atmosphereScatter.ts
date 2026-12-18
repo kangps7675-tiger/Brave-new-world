@@ -128,6 +128,11 @@ export function drawAtmosphere(ctx: Ctx, cam: GlobeCamera, date: Date): boolean 
   const r0 = disc.radius * (1 - ATMOSPHERE_INNER);
   const r1 = disc.radius * (1 + ATMOSPHERE_OUTER);
 
+  // 화면 네 모서리가 모두 띠 안쪽 반지름(r0) 안쪽이면 띠는 화면 밖이다 — 채우지 않고 끝낸다.
+  const farX = Math.max(disc.x, cam.width - disc.x);
+  const farY = Math.max(disc.y, cam.height - disc.y);
+  if (Math.hypot(farX, farY) < r0) return false;
+
   // 띠가 닿는 사각형만 채운다. 지구본이 작을 때 캔버스 전체를 두 번 채우지 않으려는 것이다.
   const bx = Math.max(0, Math.floor(disc.x - r1));
   const by = Math.max(0, Math.floor(disc.y - r1));

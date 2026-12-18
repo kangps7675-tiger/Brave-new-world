@@ -28,4 +28,14 @@ describe("진영색 마스터 스위치", () => {
     const src = read("src/components/globe/hooks/useBlocPolygonLayers.ts");
     expect(src).toMatch(/showFactionColors/);
   });
+
+  it("진영색 체크박스는 지정학 모드에서만 보인다", () => {
+    const src = read("src/components/globe/hooks/useLayerPanelCategories.tsx");
+    const start = src.indexOf('id: "faction-colors"');
+    const end = src.indexOf('id: "allied-blocs"', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const block = src.slice(start, end);
+    expect(block).toMatch(/modes: \["conflict"\]/);
+  });
 });

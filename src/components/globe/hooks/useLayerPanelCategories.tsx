@@ -2221,6 +2221,7 @@ export function useLayerPanelCategories({
             checked: layerPrefs.showFactionColors,
             onChange: setShowFactionColors,
             accent: "blue",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {
             id: "allied-blocs",

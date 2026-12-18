@@ -1898,7 +1898,7 @@ export function GlobeDashboard({
   } = layerPrefs;
 
   /**
-   * 진영색 마스터 스위치. 꺼지면 진영 음영(블록·CRINK 허브/위성국·지경학)과 전선 통제면을
+   * 진영색 마스터 스위치. 꺼지면 진영 음영(블록·CRINK 허브/위성국)과 전선 통제면을
    * 한꺼번에 끈 것으로 본다. 개별 설정값은 그대로라 다시 켜면 돌아온다.
    */
   const showFactionColors = layerPrefs.showFactionColors !== false;
