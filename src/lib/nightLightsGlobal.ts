@@ -129,13 +129,6 @@ export const NIGHT_DOT_FILTER = [
   [">=", ["coalesce", ["get", "e"], 1], NIGHT_DOT_MIN_LIGHT],
 ] as const;
 
-/** 면적(폴리곤)이 있는 도시의 점 — 멀리서는 점으로 보이다가 줌이 오르면 면에 자리를 넘긴다 */
-export const NIGHT_CITY_DOT_FILTER = [
-  "all",
-  ["==", ["coalesce", ["get", "u"], 0], 1],
-  [">=", ["coalesce", ["get", "e"], 1], NIGHT_DOT_MIN_LIGHT],
-] as const;
-
 /**
  * 도시 불빛이 지상에서 차지하는 반경(km)을 화면 px로 옮기는 식.
  * 줌 z에서 한 픽셀은 적도에서 40,075,017m / (512 × 2^z)이고, 도시가 몰린 위도 35도에서는 cos(35°)배로 줄어든다.
@@ -150,23 +143,22 @@ export function nightHeatRadiusPx(zoom: number): number {
   return Math.min(100, Math.max(2, (NIGHT_HEAT_GROUND_RADIUS_KM * 1000) / mPerPx));
 }
 /** 같은 식에서 뽑은 스타일 정지점. 지수 보간(밑 2)이 줌마다 2배 커지는 모양을 그대로 따른다. */
-export const HEAT_RADIUS_STOPS: readonly number[] = [0, 2, 3, 2, 4, nightHeatRadiusPx(4), 8, nightHeatRadiusPx(8), 10, 100];
+export const HEAT_RADIUS_STOPS: readonly number[] = [0, 4, 4, 4, 5, Math.max(4, nightHeatRadiusPx(5)), 8, nightHeatRadiusPx(8), 10, 100];
 
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
-    // 지구 전체가 보이는 줌의 주인공. 점이 아니라 도시가 모인 곳이 뭉쳐서 빛나고, 도시가 드문 곳은 어둡다.
-    // 줌 4.5부터는 아래 점·면·선이 올라오지만 이 층도 곧장 끄지 않는다. 반경을 지도 위 거리로 비슷하게 키우며 줌 8까지 대부분 남기고 줌 11에서 꺼서
-    // 도시 점 사이의 빈 곳이 갑자기 어두워지지 않게 한다. 가중치는 불빛 기준 인구(`p`)와 밝기 비율(`e`, NASA 위성 값)이다.
+    // 옅은 바닥칠. 도시 면(`night-urban-fill`·`night-urban-edge`)과 도로 선이 지구 전체 줌부터 주인공이라, 이 층은 면이 1px도 안 되는 작은 도시와
+    // 시골 불빛 자리를 메우는 정도로만 남기고 줌 5에서 줄여 줌 7에 끈다. 번져 보이던 광원은 여기서 왔다(2026-12-19, 필성 지시: 확대하면 나오는 폴리곤 느낌으로).
     id: "night-places-heat",
     kind: "heatmap",
     source: "heat",
     stops: [
       [0, 1],
-      [4.5, 1],
-      [8, 0.75],
-      [11, 0],
+      [3, 1],
+      [5, 0.4],
+      [7, 0],
     ],
-    max: 1,
+    max: 0.3,
     lite: true,
     paint: {
       // w는 heat.json이 도시 면·도로·작은 도시에서 뽑은 점마다 가진 값(0.1~1)이다. NASA 밝기 e와 도시 크기가 이미 들어 있다.
@@ -203,11 +195,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [11, 1],
       [12, 0],
     ],
-    max: 0.6,
+    max: 0.3,
     lite: true,
     paint: {
       "circle-color": "#ffa63d",
-      "circle-blur": 1,
+      "circle-blur": 0.7,
       "circle-radius": [
         "interpolate",
         ["linear"],
@@ -236,7 +228,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [11, 1],
       [12, 0],
     ],
-    max: 0.9,
+    max: 0.6,
     lite: true,
     paint: {
       "circle-color": "#fff0c4",
@@ -246,9 +238,9 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["linear"],
         ["zoom"],
         3,
-        scaled(0.28),
+        scaled(0.7),
         6.5,
-        scaled(0.44),
+        scaled(0.7),
         9,
         scaled(0.99),
         11,
@@ -257,95 +249,34 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     },
   },
   {
-    // 면적이 있는 도시도 멀리서는 점이다. 줌 3~4.5에서 켜졌다가 도시 면(줌 4~5.5)과 둘레 빛이 올라오는 동안 줌 5.5~8에서 꺼져 점이 면으로 번져 가듯 이어진다.
-    id: "night-city-dots-halo",
-    kind: "circle",
-    source: "places",
-    filter: NIGHT_CITY_DOT_FILTER,
-    stops: [
-      [0, 0],
-      [3, 0],
-      [4.5, 1],
-      [5.5, 1],
-      [8, 0],
-    ],
-    max: 0.45,
-    lite: true,
-    paint: {
-      "circle-color": "#ffa63d",
-      "circle-blur": 1,
-      "circle-radius": [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        3,
-        scaled(1.65),
-        6.5,
-        scaled(3.3),
-        8,
-        scaled(5.5),
-      ],
-    },
-  },
-  {
-    id: "night-city-dots-core",
-    kind: "circle",
-    source: "places",
-    filter: NIGHT_CITY_DOT_FILTER,
-    stops: [
-      [0, 0],
-      [3, 0],
-      [4.5, 1],
-      [5.5, 1],
-      [8, 0],
-    ],
-    max: 0.7,
-    lite: true,
-    paint: {
-      "circle-color": "#fff0c4",
-      "circle-blur": 0.6,
-      "circle-radius": [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        3,
-        scaled(0.28),
-        6.5,
-        scaled(0.5),
-        8,
-        scaled(0.77),
-      ],
-    },
-  },
-  {
-    // 도시 면적을 따라 번지는 둘레 빛. 면이 작은 줌에서는 점 하나로 보이므로 선 폭을 넉넉히 준다.
+    // 도시 면 둘레의 옅은 번짐. 줌 5.5부터 면이 커진 뒤에만 깔고 폭을 줄여 광원이 퍼져 보이지 않게 한다.
     id: "night-urban-halo",
     kind: "line",
     source: "urban",
     stops: [
-      [3.5, 0],
-      [5.5, 1],
+      [4.5, 0],
+      [6.5, 1],
       [8, 1],
       [10.5, 0],
     ],
-    max: 0.55,
+    max: 0.3,
     paint: {
       "line-color": nightRamp(0.9),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 1.2, 6, 4.2, 9, 10],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.5, 6, 5.5, 9, 14],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 4, 1, 6, 3, 9, 8],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.5, 6, 4, 9, 10],
     },
   },
   {
+    // 도시 면 모양 그대로의 칠. 줌 0부터 켠다. 면이 1px보다 작은 줌에서는 아래 테두리 선이 최소 크기를 받쳐 준다.
     id: "night-urban-fill",
     kind: "fill",
     source: "urban",
     stops: [
-      [4, 0],
-      [5.5, 1],
+      [0, 1],
       [7.5, 1],
       [10, 0],
     ],
-    max: 0.7,
+    max: 0.9,
     lite: true,
     paint: {
       "fill-color": nightRamp(),
@@ -353,21 +284,38 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     },
   },
   {
+    // 면의 테두리를 번짐 없이 같은 색으로 그린 가는 선. 폭이 줌과 상관없이 1px 안팎이라 지구 전체에서도 도시가 또렷한 점·면으로 남는다.
+    id: "night-urban-edge",
+    kind: "line",
+    source: "urban",
+    stops: [
+      [0, 1],
+      [8, 1],
+      [10.5, 0],
+    ],
+    max: 0.95,
+    lite: true,
+    paint: {
+      "line-color": nightRamp(),
+      "line-width": ["interpolate", ["linear"], ["zoom"], 0, 1.2, 4, 1.3, 8, 1.5],
+    },
+  },
+  {
     id: "night-roads-major",
     kind: "line",
     source: "roads",
     stops: [
-      [3.5, 0],
-      [5, 1],
+      [1.5, 0],
+      [3, 1],
       [9, 1],
       [11.5, 0],
     ],
-    max: 0.7,
+    max: 0.75,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0.4, 9, 1.6],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 6, 1.5, 9, 3.2],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1.2],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 1.5, 0.6, 3, 0.8, 6, 1.5, 9, 3.2],
     },
   },
   {
@@ -375,16 +323,16 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     kind: "line",
     source: "roadsMinor",
     stops: [
-      [5, 0],
-      [6.2, 1],
+      [3, 0],
+      [4.5, 1],
       [9, 1],
       [11.5, 0],
     ],
     max: 0.6,
     paint: {
       "line-color": lightByE("#ffcf82"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 5, 0.3, 9, 1.2],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.6, 8, 1.3, 10, 2.4],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 5, 0.6, 8, 1.3, 10, 2.4],
     },
   },
 ];
