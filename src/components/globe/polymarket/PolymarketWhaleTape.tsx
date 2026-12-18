@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { PolymarketMarket, PolymarketWhaleTapePayload, PolymarketWhaleTapeRow } from "@/lib/polymarket/types";
 import { PolymarketWalletInspector } from "@/components/globe/polymarket/PolymarketWalletInspector";
-import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 
 /**
  * 전체 고래 테이프 — 지정학 마켓 여러 곳의 큰손 체결을 한 줄기로 본다.
@@ -158,6 +158,25 @@ export function PolymarketWhaleTape({
                   <span className="font-mono text-micro" style={{ color: PM_FAINT }}>
                     @ ${row.price.toFixed(3)}
                   </span>
+                  {row.freshWallet === true ? (
+                    <span
+                      className="border px-1 font-mono text-micro font-bold"
+                      style={{ borderColor: PM_WARN, color: PM_WARN, background: "rgba(169,99,27,0.12)" }}
+                      title={
+                        row.walletPriorTrades != null
+                          ? en
+                            ? `Few trades before this one in the last 3 years (${row.walletPriorTrades} prior trade${row.walletPriorTrades === 1 ? "" : "s"})`
+                            : `최근 3년 거래가 이 체결 전 ${row.walletPriorTrades}건뿐인 지갑`
+                          : en
+                            ? "At most 5 prior trades in the last 3 years"
+                            : "최근 3년 거래가 5건 이하인 지갑"
+                      }
+                      data-pm-fresh-whale
+                    >
+                      {en ? "Fresh Whale" : "신규 큰손"}
+                      {row.walletPriorTrades != null ? (en ? ` · ${row.walletPriorTrades} prior` : ` · 이전 ${row.walletPriorTrades}건`) : null}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() =>
@@ -225,8 +244,8 @@ export function PolymarketWhaleTape({
       ) : null}
       <p className="mt-1 font-mono text-micro leading-snug" style={{ color: PM_FAINT }}>
         {en
-          ? "Large trades are read from Polymarket's public data API. A row opens that market's report; a wallet opens its positions."
-          : "큰손 체결은 Polymarket 공개 데이터 API에서 읽습니다. 줄을 누르면 그 마켓 보고서가, 지갑을 누르면 포지션이 열립니다."}
+          ? "Large trades are read from Polymarket's public data API. A row opens that market's report; a wallet opens its positions. «Fresh Whale» marks a wallet with at most 5 prior trades in the last 3 years; unchecked wallets show no badge."
+          : "큰손 체결은 Polymarket 공개 데이터 API에서 읽습니다. 줄을 누르면 그 마켓 보고서가, 지갑을 누르면 포지션이 열립니다. 「신규 큰손」은 최근 3년 거래가 이 체결 전 5건 이하인 지갑이고, 확인하지 못한 지갑에는 배지를 붙이지 않습니다."}
       </p>
     </div>
   );

@@ -4,7 +4,7 @@ import type {
   PolymarketWhaleTapeRow,
   PolymarketWhaleTrade,
 } from "@/lib/polymarket/types";
-import { parseTradeRows, TRADES_URL, WHALE_MIN_USD, type TradeRow } from "@/lib/polymarket/whales";
+import { annotateFreshWallets, parseTradeRows, TRADES_URL, WHALE_MIN_USD, type TradeRow } from "@/lib/polymarket/whales";
 
 /**
  * 전체 고래 테이프 — 지정학 마켓 여러 곳의 큰손 체결을 한 줄기로 모은다.
@@ -121,6 +121,8 @@ export async function fetchWhaleTape(options: {
     );
   }
   if (failed === targets.length) return emptyTapePayload(minUsd, "trades_unavailable");
+  // 줄에 오른 큰손 체결의 지갑부터 상한 5개까지 신규 큰손인지 본다. 실패한 지갑은 undefined로 남는다.
+  await annotateFreshWallets(rows);
 
   return {
     ok: true,

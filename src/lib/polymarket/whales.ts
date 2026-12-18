@@ -1,3 +1,4 @@
+import { getCached, setCached } from "@/lib/apiCache";
 import type { PolymarketWhaleTrade, PolymarketWhalesPayload } from "@/lib/polymarket/types";
 
 /**
@@ -29,6 +30,15 @@ const REQUEST_TIMEOUT_MS = 2_000;
 /** 신규로 부르는 기준 — 최근 3년(API가 주는 창) 활동이 이 수 이하이고 더 없음 */
 const NEW_WALLET_MAX_EVENTS = 5;
 
+/** 신규 큰손(Fresh Whale) — 이 체결 전 최근 3년 거래가 이 수 이하이고 더 없음 */
+export const FRESH_WHALE_MAX_PRIOR_TRADES = 5;
+/** 한 번에 신규 여부를 확인할 지갑 수 상한 (체결 목록 순서대로, 중복 제거) */
+export const FRESH_WHALE_MAX_WALLETS = 5;
+/** 지갑 거래 창 조회 결과 캐시 — 10분. 실패는 캐시하지 않는다 */
+export const FRESH_WALLET_CACHE_TTL_MS = 10 * 60_000;
+/** 한 페이지에 넉넉히 받아 «더 있음»과 «이게 전부»를 가른다 (5건 이하 + 이 체결 + 여유 1) */
+const FRESH_WALLET_ACTIVITY_LIMIT = FRESH_WHALE_MAX_PRIOR_TRADES + 2;
+
 export type TradeRow = {
   side?: string;
   outcome?: string;
@@ -40,6 +50,22 @@ export type TradeRow = {
   name?: string;
   pseudonym?: string;
   condition_id?: string;
+};
+
+export type FreshWalletWindow = {
+  /** 최근 3년(API가 주는 창) 거래 행 수 */
+  count: number;
+  /** 이 창 밖에도 거래가 더 있는지 */
+  hasMore: boolean;
+  /** 창 안 거래의 체결 해시 — 지금 체결 한 건을 빼는 데 쓴다 */
+  txHashes: string[];
+};
+
+export type FreshWalletVerdict = {
+  /** true = 신규 큰손, false = 신규 아님, undefined = 확인 못 함(추측하지 않는다) */
+  freshWallet: boolean | undefined;
+  /** 이 체결 전 최근 3년 거래 건수 — 창을 끝까지 본 경우에만 채운다 */
+  walletPriorTrades?: number;
 };
 
 function finite(n: unknown): number | null {
@@ -83,6 +109,7 @@ export function parseTradeRows(rows: readonly TradeRow[], minUsd = WHALE_MIN_USD
       wallet,
       alias: row.name?.trim() || row.pseudonym?.trim() || null,
       walletFlag: null,
+      ...(row.transaction_hash?.trim() ? { txHash: row.transaction_hash.trim() } : {}),
     });
   }
   // 최신 순. 같은 시각이면 금액 큰 쪽 먼저(정렬이 흔들리지 않게).
@@ -175,6 +202,102 @@ export async function walletFlagFor(wallet: string, conditionId: string): Promis
   });
 }
 
+/**
+ * 지갑의 최근 거래 창 → 신규 큰손 판정.
+ *  - 창을 끝까지 봤고(hasMore=false) 이 체결을 뺀 거래가 5건 이하 → true + 건수
+ *  - 더 있음(hasMore=true) → 그 창에만 8건 이상이므로 false (정확한 건수는 모르니 비운다)
+ *  - 응답이 없으면 undefined — 모르는 채로 true/false를 지어내지 않는다
+ */
+export function classifyFreshWallet(input: {
+  window: FreshWalletWindow | null;
+  currentTxHash?: string | null;
+}): FreshWalletVerdict {
+  const { window, currentTxHash } = input;
+  if (!window) return { freshWallet: undefined };
+  if (window.hasMore) return { freshWallet: false };
+  const tx = currentTxHash?.trim().toLowerCase();
+  // 같은 체결 해시가 여러 행으로 올 수 있어(한 주문이 여러 체결로 나뉨) 걸린 행을 모두 뺀다
+  const currentRows = tx ? window.txHashes.filter((hash) => hash.trim().toLowerCase() === tx).length : 0;
+  const prior = Math.max(0, window.count - currentRows);
+  return { freshWallet: prior <= FRESH_WHALE_MAX_PRIOR_TRADES, walletPriorTrades: prior };
+}
+
+function freshWalletCacheKey(wallet: string): string {
+  return `polymarket:fresh-wallet:${wallet.trim().toLowerCase()}`;
+}
+
+/** 첫 페이지 응답 → 창. `{ data, hasMore }` 꼴이 아니면 null */
+function freshWindowOf(raw: Record<string, unknown> | null): FreshWalletWindow | null {
+  const page = pageOf<{ transaction_hash?: string }>(raw);
+  if (!page) return null;
+  return {
+    count: page.data.length,
+    hasMore: page.hasMore,
+    txHashes: page.data
+      .map((row) => (typeof row.transaction_hash === "string" ? row.transaction_hash.trim() : ""))
+      .filter(Boolean),
+  };
+}
+
+/**
+ * 지갑 하나의 최근 거래 창을 읽는다. 성공한 창만 10분 캐시한다.
+ * 조회 실패·타임아웃·잘못된 주소는 null — 모르면 판정하지 않는다.
+ */
+export async function freshWalletWindowFor(wallet: string): Promise<FreshWalletWindow | null> {
+  const clean = wallet.trim().toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(clean)) return null;
+  const key = freshWalletCacheKey(clean);
+  const cached = getCached<FreshWalletWindow>(key);
+  if (cached) return cached;
+  const q = new URLSearchParams({
+    user: clean,
+    type: "TRADE",
+    limit: String(FRESH_WALLET_ACTIVITY_LIMIT),
+  });
+  const raw = await getJson(`${ACTIVITY_URL}?${q.toString()}`);
+  const window = freshWindowOf(raw);
+  if (!window) return null;
+  setCached(key, window, FRESH_WALLET_CACHE_TTL_MS);
+  return window;
+}
+
+/** 지갑 하나가 이 체결 기준으로 신규 큰손인지 본다. 조회 실패는 freshWallet: undefined. */
+export async function freshWalletFor(wallet: string, currentTxHash?: string | null): Promise<FreshWalletVerdict> {
+  const window = await freshWalletWindowFor(wallet);
+  return classifyFreshWallet({ window, currentTxHash });
+}
+
+/**
+ * 큰손 체결 목록에 신규 큰손 판정을 붙인다. 지갑 주소는 중복을 빼고 앞에서부터 상한 5개만 본다.
+ * 확인 못 한 체결과 상한 밖 지갑은 freshWallet을 undefined로 둔다(확인하지 않았으므로 모름).
+ */
+export async function annotateFreshWallets(
+  trades: ReadonlyArray<{ wallet: string; txHash?: string; freshWallet?: boolean; walletPriorTrades?: number }>,
+  maxWallets = FRESH_WHALE_MAX_WALLETS,
+): Promise<void> {
+  if (maxWallets <= 0 || trades.length === 0) return;
+  const wallets: string[] = [];
+  const seen = new Set<string>();
+  for (const trade of trades) {
+    const key = trade.wallet.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    wallets.push(trade.wallet.trim());
+    if (wallets.length >= maxWallets) break;
+  }
+  if (wallets.length === 0) return;
+  const windows = await Promise.all(wallets.map((wallet) => freshWalletWindowFor(wallet)));
+  const byWallet = new Map<string, FreshWalletWindow | null>();
+  wallets.forEach((wallet, i) => byWallet.set(wallet.toLowerCase(), windows[i] ?? null));
+  for (const trade of trades) {
+    const key = trade.wallet.trim().toLowerCase();
+    if (!byWallet.has(key)) continue;
+    const verdict = classifyFreshWallet({ window: byWallet.get(key) ?? null, currentTxHash: trade.txHash });
+    trade.freshWallet = verdict.freshWallet;
+    if (verdict.walletPriorTrades != null) trade.walletPriorTrades = verdict.walletPriorTrades;
+  }
+}
+
 export function emptyWhalesPayload(conditionId: string, minUsd: number, error: string): PolymarketWhalesPayload {
   return {
     ok: false,
@@ -226,6 +349,7 @@ export async function fetchWhales(options: {
     const byWallet = new Map(wallets.map((wallet, i) => [wallet, flags[i] ?? null]));
     for (const trade of trades) trade.walletFlag = byWallet.get(trade.wallet) ?? null;
   }
+  await annotateFreshWallets(trades);
 
   const { totalUsd, yesUsd, noUsd } = summarizeWhales(trades);
   return {

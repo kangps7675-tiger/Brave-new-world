@@ -224,7 +224,26 @@ export function PolymarketWhales({
                     >
                       {trade.alias ?? `${trade.wallet.slice(0, 6)}…${trade.wallet.slice(-4)}`}
                     </button>
-                    {trade.walletFlag ? (
+                    {trade.freshWallet === true ? (
+                      <span
+                        className="border px-1 font-mono text-micro font-bold"
+                        style={{ borderColor: PM_WARN, color: PM_WARN, background: "rgba(169,99,27,0.12)" }}
+                        title={
+                          trade.walletPriorTrades != null
+                            ? en
+                              ? `Few trades before this one in the last 3 years (${trade.walletPriorTrades} prior trade${trade.walletPriorTrades === 1 ? "" : "s"})`
+                              : `최근 3년 거래가 이 체결 전 ${trade.walletPriorTrades}건뿐인 지갑`
+                            : en
+                              ? "At most 5 prior trades in the last 3 years"
+                              : "최근 3년 거래가 5건 이하인 지갑"
+                        }
+                        data-pm-fresh-whale
+                      >
+                        {en ? "Fresh Whale" : "신규 큰손"}
+                        {trade.walletPriorTrades != null ? (en ? ` · ${trade.walletPriorTrades} prior` : ` · 이전 ${trade.walletPriorTrades}건`) : null}
+                      </span>
+                    ) : null}
+                    {trade.walletFlag && !(trade.freshWallet === true && trade.walletFlag === "new") ? (
                       <span
                         className="border px-1"
                         style={{ borderColor: PM_WARN, color: PM_WARN }}
