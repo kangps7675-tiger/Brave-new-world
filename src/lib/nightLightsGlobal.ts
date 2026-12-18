@@ -148,16 +148,17 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [8, 0.75],
       [11, 0],
     ],
-    max: 0.95,
+    max: 1,
     lite: true,
     paint: {
       "heatmap-weight": [
         "*",
         ["coalesce", ["get", "e"], 1],
-        ["min", 1, ["sqrt", ["/", ["get", "p"], 7_000_000]]],
+        // 작은 도시도 멀리서 보이게 바닥 0.22를 깔고 큰 도시가 1까지 오른다(시작값)
+        ["min", 1, ["+", 0.22, ["*", 0.9, ["sqrt", ["/", ["get", "p"], 7_000_000]]]]],
       ],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.4, 3, 1.7, 6, 2, 10, 3],
-      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 5, 2, 11, 4, 24, 6, 46, 8, 100, 10, 190],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 2.6, 3, 2.6, 6, 2.2, 10, 3],
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 8, 2, 17, 4, 28, 6, 46, 8, 100, 10, 190],
       "heatmap-color": [
         "interpolate",
         ["linear"],
