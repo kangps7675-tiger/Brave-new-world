@@ -359,7 +359,7 @@ describe("속보 도착 → 화면 번쩍임", () => {
     expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 해협서 유조선 피격");
   });
 
-  it("무력 없는 지정학 발표는 한 줄 알림에만 남고 위쪽 배너는 없다", () => {
+  it("봉쇄·쿠데타 같은 기존 중요 지정학 속보는 그대로 위쪽 배너를 세운다", () => {
     noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
     noteArrivalSnapshot(
       {
@@ -373,8 +373,25 @@ describe("속보 도착 → 화면 번쩍임", () => {
       afterSettle,
     );
     expect(getArrivalWatchState().notice?.kind).toBe("news");
-    expect(getFlashAlertState().banner).toBeNull();
-    expect(getFlashAlertState().edge).toBeNull();
+    expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 해협 봉쇄 선언");
+    expect(getFlashAlertState().edge).not.toBeNull();
+  });
+
+  it("같은 순간에 봉쇄·쿠데타와 전선 진격·후퇴·반격이 오면 전선 기동이 배너로 간다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          item("blockade", "이란, 호르무즈 해협 봉쇄 선언"),
+          item("counter", "우크라이나군 반격 개시"),
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    expect(getFlashAlertState().banner?.title).toBe("우크라이나군 반격 개시");
+    expect(getFlashAlertState().edge?.kind).toBe("breaking");
   });
 
   it("같은 순간에 탄도미사일 발사와 전선 타격이 오면 전선 타격이 배너로 간다", () => {
@@ -421,15 +438,32 @@ describe("배너에 세울 한 건 고르기", () => {
     ).toBe("strike");
   });
 
-  it("무력 없는 지정학 발표(봉쇄·교리·신무기·쿠데타)는 후보가 아니다", () => {
+  it("중요 지정학 속보(봉쇄·교리·신무기·쿠데타)는 그대로 경보 후보(3)다", () => {
+    expect(pickBannerArrival([item("blockade", "이란, 호르무즈 해협 봉쇄 선언")])?.item.id).toBe("blockade");
     expect(
-      pickBannerArrival([
-        item("blockade", "이란, 호르무즈 해협 봉쇄 선언"),
-        item("doctrine", "Russia revises nuclear doctrine, lowers threshold for use"),
-        item("weapons", "한국, 신형 전투기 실전 배치"),
-        item("coup", "대통령, 비상계엄 선포"),
-      ]),
-    ).toBeNull();
+      pickBannerArrival([item("doctrine", "Russia revises nuclear doctrine, lowers threshold for use")])?.item.id,
+    ).toBe("doctrine");
+    expect(pickBannerArrival([item("weapons", "한국, 신형 전투기 실전 배치")])?.item.id).toBe("weapons");
+    expect(pickBannerArrival([item("coup", "대통령, 비상계엄 선포")])?.item.id).toBe("coup");
+  });
+
+  it("전선 전투·기동(4)은 봉쇄·교리·신무기·쿠데타(3)보다 먼저 배너로 간다", () => {
+    const important: ArrivalItem[] = [
+      item("blockade", "이란, 호르무즈 해협 봉쇄 선언"),
+      item("doctrine", "Russia revises nuclear doctrine, lowers threshold for use"),
+      item("weapons", "한국, 신형 전투기 실전 배치"),
+      item("coup", "대통령, 비상계엄 선포"),
+    ];
+    for (const [id, title] of [
+      ["advance", "러시아군, 쿠르스크로 진격"],
+      ["retreat", "러시아군 전선 후퇴"],
+      ["counter", "우크라이나군 반격 개시"],
+      ["drone", "키이우에 드론 공격으로 2명 사망"],
+      ["bombing", "Russian bombing destroys hospital in Sumy"],
+      ["assault", "Russian assault on Avdiivka repelled"],
+    ] as const) {
+      expect(pickBannerArrival([...important, item(id, title)])?.item.id).toBe(id);
+    }
   });
 
   it("전선(front) 속보도 본문에 실제 타격이 있으면 후보가 된다", () => {
