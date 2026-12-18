@@ -205,7 +205,7 @@ export function DashboardTopChrome({
 
   /** 메뉴 안 항목 — 평평한 목록에 맞춘 클래스 (flat 모드의 UtilityChromeMenu와 같은 결) */
   const menuItem =
-    "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-meta text-sky-100/85 transition hover:bg-sky-400/10 hover:text-sky-50";
+    "flex w-full items-center gap-2 rounded-[2px] px-2.5 py-1.5 text-left text-meta text-cv-text2 transition hover:bg-cv-focus/15 hover:text-cv-text focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus";
 
   /**
    * 왼쪽 세로 독. 상단 바에 있던 글자 단추들이 여기로 내려왔다.
@@ -367,7 +367,7 @@ export function DashboardTopChrome({
 
                     {/* 분기점·정치일정 — 전에는 검색 아래 베이지 상자였다 */}
                     {menuExtras ? (
-                      <div className="border-t border-sky-300/15 pt-1.5">{menuExtras}</div>
+                      <div className="border-t border-cv-line/70 pt-1.5">{menuExtras}</div>
                     ) : null}
 
                     {/* 오늘 한눈에 — 도구 줄의 단추를 메뉴 항목으로 */}
@@ -398,7 +398,7 @@ export function DashboardTopChrome({
                           onOpenBriefingSignup();
                           closeMenu();
                         }}
-                        className={`${menuItem} text-amber-100`}
+                        className={`${menuItem} text-cv-warn`}
                         aria-haspopup="dialog"
                         aria-label={en ? "Get the morning briefing by email" : "매일 아침 브리핑 메일 받기"}
                       >
@@ -408,18 +408,18 @@ export function DashboardTopChrome({
                     ) : null}
 
                     {/* 다른 화면으로 나가는 문 — 상단 스트립을 걷어 내고 여기로 모았다 */}
-                    <div className="flex flex-wrap items-center gap-1 border-t border-sky-300/15 pt-1.5">
+                    <div className="flex flex-wrap items-center gap-1 border-t border-cv-line/70 pt-1.5">
                       <ExitLinks
                         screen="globe"
                         lang={labelLanguage}
-                        linkClassName="rounded-lg border border-sky-200/20 bg-sky-400/5 px-2 py-1 text-meta text-sky-100/80 transition hover:border-sky-300/35 hover:bg-sky-400/10"
-                        exitLinkClassName="rounded-lg border border-sky-100/45 bg-sky-400/15 px-2 py-1 text-meta font-semibold text-sky-50 transition hover:border-sky-50/65 hover:bg-sky-400/25"
+                        linkClassName="rounded-[2px] border border-cv-line/70 bg-cv-bg px-2 py-1 font-mono text-micro text-cv-text2 transition hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text"
+                        exitLinkClassName="rounded-[2px] border border-cv-focus bg-cv-focus/15 px-2 py-1 font-mono text-micro font-semibold text-cv-text transition hover:bg-cv-focus/25"
                         omitKorea={en}
                         omitExit
                       />
                       <Link
                         href="/leadership"
-                        className="rounded-lg border border-sky-200/20 bg-sky-400/5 px-2 py-1 text-meta text-sky-100/80 transition hover:border-sky-300/35 hover:bg-sky-400/10"
+                        className="rounded-[2px] border border-cv-line/70 bg-cv-bg px-2 py-1 font-mono text-micro text-cv-text2 transition hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text"
                         data-nav-exit="leadership"
                         data-nav-exit-from="globe"
                       >
@@ -427,7 +427,7 @@ export function DashboardTopChrome({
                       </Link>
                       <Link
                         href="/corrections"
-                        className="rounded-lg border border-sky-200/20 bg-sky-400/5 px-2 py-1 text-meta text-sky-100/80 transition hover:border-sky-300/35 hover:bg-sky-400/10"
+                        className="rounded-[2px] border border-cv-line/70 bg-cv-bg px-2 py-1 font-mono text-micro text-cv-text2 transition hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text"
                         data-nav-exit="corrections"
                         data-nav-exit-from="globe"
                       >
@@ -435,7 +435,7 @@ export function DashboardTopChrome({
                       </Link>
                       <Link
                         href="/lead-record"
-                        className="rounded-lg border border-sky-200/20 bg-sky-400/5 px-2 py-1 text-meta text-sky-100/80 transition hover:border-sky-300/35 hover:bg-sky-400/10"
+                        className="rounded-[2px] border border-cv-line/70 bg-cv-bg px-2 py-1 font-mono text-micro text-cv-text2 transition hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text"
                         data-nav-exit="lead-record"
                         data-nav-exit-from="globe"
                       >
@@ -446,7 +446,7 @@ export function DashboardTopChrome({
                     {/* DashboardOverlayHost가 포털로 넣는 왼쪽 레일 — 접힌 동안에도 마운트 유지 */}
                     <div
                       id={leftRailSlotId}
-                      className="cv-desktop-only mt-1 flex w-full flex-col items-start gap-2 border-t border-sky-300/15 pt-2"
+                      className="cv-desktop-only mt-1 flex w-full flex-col items-start gap-2 border-t border-cv-line/70 pt-2"
                     />
                   </div>
                 )}
@@ -456,7 +456,7 @@ export function DashboardTopChrome({
                 screen="globe"
                 lang={labelLanguage}
                 linkClassName=""
-                exitLinkClassName="rounded-lg border border-sky-100/45 bg-sky-400/15 px-2 py-1 text-meta font-semibold text-sky-50 transition hover:border-sky-50/65 hover:bg-sky-400/25"
+                exitLinkClassName="rounded-[2px] border border-cv-focus bg-cv-focus/15 px-2 py-1 font-mono text-micro font-semibold text-cv-text transition hover:bg-cv-focus/25"
                 onlyExit
               />
             </div>

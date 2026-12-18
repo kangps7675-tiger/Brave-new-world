@@ -113,7 +113,7 @@ export function EventCalloutCard({ callout, onClose, onOpen, onHoverChange, en =
           type="button"
           aria-label={en ? "Close" : "닫기"}
           onClick={onClose}
-          className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full text-sm leading-none"
+          className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-[2px] text-sm leading-none"
           style={{ color: "#3A3327", background: "rgba(20,19,16,0.06)" }}
         >
           ×

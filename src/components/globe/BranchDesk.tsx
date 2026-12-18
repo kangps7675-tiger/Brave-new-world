@@ -103,7 +103,7 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
       className={
         embedded
           ? "pt-1.5 text-[#2a1c0a]"
-          : "pointer-events-auto w-full max-w-3xl rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
+          : "pointer-events-auto w-full max-w-3xl rounded-[3px] border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
       }
       aria-label={en ? "Branch points" : "분기점"}
       data-branch-desk

@@ -35,13 +35,13 @@ export function HudHideToggle({ hidden, lang, onToggle }: Props) {
       style={{
         bottom: "calc(var(--bottom-intel-stack-clearance, 3.5rem) + env(safe-area-inset-bottom, 0px))",
       }}
-      className={`pointer-events-auto fixed left-1/2 flex h-9 -translate-x-1/2 items-center gap-2 rounded-full border border-cv-focus/60 bg-cv-layer px-4 text-sm font-medium text-cv-text shadow-lg transition-colors motion-reduce:transition-none hover:bg-cv-layer2 ${zc(
+      className={`pointer-events-auto fixed left-1/2 flex h-9 -translate-x-1/2 items-center gap-2 rounded-[2px] border border-cv-line/70 bg-cv-layer px-4 text-sm font-medium text-cv-text shadow-lg transition-colors motion-reduce:transition-none hover:border-cv-focus hover:bg-cv-focus/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus ${zc(
         "mapControl",
       )}`}
     >
       <LineIcon name="eye" size={16} />
       <span className="whitespace-nowrap">{en ? "Show UI" : "UI 보이기"}</span>
-      <kbd className="rounded border border-cv-line/60 px-1 font-mono text-micro text-cv-text2">H</kbd>
+      <kbd className="rounded-[2px] border border-cv-line/70 px-1 font-mono text-micro text-cv-text2">H</kbd>
     </button>
   );
 }

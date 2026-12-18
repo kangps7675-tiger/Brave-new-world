@@ -830,7 +830,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             top: "calc(var(--hover-nav-height, 4.5rem) + 0.45rem)",
           }}
         >
-          <div className="rounded-full border border-sky-300/25 bg-[#0a1830]/90 px-4 py-2 text-sm text-sky-100/90 shadow-lg">
+          <div className="rounded-[2px] border border-cv-line/70 bg-cv-bg px-4 py-2 font-mono text-sm text-cv-text shadow-lg">
             {showUkraineControl ? "우크라이나 전선으로 이동 중…" : "주요 분쟁 지역으로 이동 중…"}
           </div>
         </div>
@@ -893,7 +893,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                 <div className="group/chrome-stash pointer-events-auto relative flex shrink-0 items-start">
                   <button
                     type="button"
-                    className="map-chrome-control flex h-9 min-w-[2.35rem] items-center justify-center rounded-md border border-cv-line/60 bg-cv-layer/70 px-2 text-micro font-semibold uppercase tracking-[0.08em] text-cv-text2 shadow-sm transition group-hover/chrome-stash:border-cv-lineStrong group-hover/chrome-stash:text-cv-text"
+                    className="map-chrome-control flex h-9 min-w-[2.35rem] items-center justify-center rounded-[2px] border border-cv-line/70 bg-cv-layer px-2 font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2 shadow-sm transition group-hover/chrome-stash:border-cv-focus group-hover/chrome-stash:text-cv-text focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
                     aria-label={
                       labelLanguage === "en"
                         ? "Air alerts and tips"
@@ -992,7 +992,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               onClick={() => onSetShowMobileAlertFeed((prev) => !prev)}
               aria-label={labelLanguage === "en" ? "Alerts" : "알림"}
               aria-pressed={showMobileAlertFeed}
-              className="map-chrome-control tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cv-line/60 bg-cv-layer/70 text-[15px] text-cv-text shadow-sm transition hover:border-cv-lineStrong"
+              className="map-chrome-control tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-cv-line/70 bg-cv-layer text-[15px] text-cv-text shadow-sm transition hover:border-cv-focus hover:bg-cv-focus/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
             >
               <LineIcon name="bell" size={18} />
             </button>
@@ -1149,7 +1149,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             <button
               type="button"
               onClick={onEndLiveBriefing}
-              className="pointer-events-auto group flex max-w-[min(72vw,15rem)] items-center gap-2 rounded-full border border-amber-400/45 bg-[rgba(12,10,6,0.92)] px-3 py-2 text-left shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition hover:border-amber-300/70 hover:bg-[rgba(20,16,8,0.95)]"
+              className="pointer-events-auto group flex max-w-[min(72vw,15rem)] items-center gap-2 rounded-[2px] border border-cv-warn/50 bg-cv-bg px-3 py-2 text-left shadow-xl transition hover:border-cv-warn hover:bg-cv-layer focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
               title={labelLanguage === "en" ? "End live briefing" : "실시간 중계 종료"}
             >
               <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -1157,13 +1157,13 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-micro font-semibold uppercase tracking-[0.14em] text-amber-200/90">
+                <span className="block truncate font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-warn">
                   {labelLanguage === "en" ? "Live brief" : "실시간 중계"}
                 </span>
-                <span className="block truncate text-meta font-medium text-stone-100">
+                <span className="block truncate text-meta font-medium text-cv-text">
                   {labelLanguage === "en" ? liveBriefingSession.labelEn : liveBriefingSession.labelKo}
                 </span>
-                <span className="block text-micro text-stone-400 group-hover:text-amber-200/80">
+                <span className="block text-micro text-cv-text3 group-hover:text-cv-warn">
                   {labelLanguage === "en" ? "Tap to end" : "탭해서 중계 종료"}
                 </span>
               </span>
@@ -1339,8 +1339,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           className="cv-desktop-only pointer-events-auto fixed left-3 z-[600] flex flex-col items-stretch gap-2 sm:left-4 cv-chrome-daily-bottom w-fit"
         >
           {watchFocusLine && !watchFocusDismissed ? (
-            <div className="flex max-w-[min(92vw,20rem)] items-start gap-2 rounded-lg border border-amber-500/30 bg-[#0c1018]/90 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
-              <p className="min-w-0 flex-1 text-meta leading-snug tracking-[0.02em] text-amber-100/90 sm:text-caption">
+            <div className="flex max-w-[min(92vw,20rem)] items-start gap-2 rounded-[3px] border border-cv-warn/50 bg-cv-bg px-2.5 py-1.5 shadow-xl">
+              <p className="min-w-0 flex-1 text-meta leading-snug tracking-[0.02em] text-cv-text2 sm:text-caption">
                 {watchFocusLine}
               </p>
               <button
@@ -1348,7 +1348,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                 onClick={() => setWatchFocusDismissed(true)}
                 aria-label={labelLanguage === "en" ? "Dismiss watch reminder" : "지켜보기 알림 닫기"}
                 title={labelLanguage === "en" ? "Dismiss" : "닫기"}
-                className="tap-target flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-500/25 bg-slate-950/80 text-micro text-amber-100/70 transition hover:border-amber-300/50 hover:text-amber-50"
+                className="tap-target flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-cv-warn/50 bg-cv-bg text-micro text-cv-warn transition hover:border-cv-warn hover:bg-cv-warn/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
               >
                 ✕
               </button>

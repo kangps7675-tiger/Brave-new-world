@@ -25,23 +25,23 @@ export function MilitaryZoneHoverCard({
   hint,
 }: MilitaryZoneHoverCardProps) {
   return (
-    <div className="pointer-events-none absolute z-[200] w-[min(88vw,332px)] rounded-xl border border-amber-300/30 bg-[#0a1830]/92 px-3 py-2 text-xs shadow-xl">
+    <div className="pointer-events-none absolute z-[200] w-[min(88vw,332px)] rounded-[3px] border border-cv-warn/50 bg-cv-bg px-3 py-2 text-xs shadow-xl">
       {badge ? (
-        <span className="inline-flex rounded-full border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-micro font-medium text-amber-100">
+        <span className="inline-flex rounded-[2px] border border-cv-warn/50 bg-cv-warn/15 px-2 py-0.5 font-mono text-micro font-medium uppercase tracking-wider text-cv-warn">
           {badge}
         </span>
       ) : null}
-      <p className="mt-1 font-medium text-amber-50">{title}</p>
+      <p className="mt-1 font-medium text-cv-text">{title}</p>
       <dl className="mt-1.5 space-y-0.5">
         {rows.map((row) => (
           <div key={row.label} className="flex gap-2">
-            <dt className="w-7 shrink-0 text-micro text-sky-300/60">{row.label}</dt>
-            <dd className="min-w-0 flex-1 text-meta leading-4 text-sky-100/85">{row.value}</dd>
+            <dt className="w-7 shrink-0 text-micro text-cv-text3">{row.label}</dt>
+            <dd className="min-w-0 flex-1 text-meta leading-4 text-cv-text2">{row.value}</dd>
           </div>
         ))}
       </dl>
-      {meta ? <p className="mt-1 text-micro leading-4 text-sky-200/55">{meta}</p> : null}
-      {hint ? <p className="mt-0.5 text-micro text-sky-200/45">{hint}</p> : null}
+      {meta ? <p className="mt-1 text-micro leading-4 text-cv-text3">{meta}</p> : null}
+      {hint ? <p className="mt-0.5 text-micro text-cv-text3">{hint}</p> : null}
     </div>
   );
 }

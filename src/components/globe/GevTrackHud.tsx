@@ -57,10 +57,10 @@ export function GevTrackHud({
       style={{ color: "rgba(226, 232, 240, 0.95)" }}
     >
       <div
-        className="rounded-md border px-3 py-2 shadow-lg"
+        className="rounded-[3px] border px-3 py-2 shadow-lg"
         style={{
           borderColor: `${hud.accent}55`,
-          background: "rgba(2, 6, 14, 0.88)",
+          background: "rgb(var(--cv-bg))",
           boxShadow: followCamera
             ? `0 0 0 1px ${hud.accent}33, 0 0 24px ${hud.accent}22, 0 12px 40px rgba(0,0,0,0.45)`
             : `0 0 0 1px ${hud.accent}22, 0 12px 40px rgba(0,0,0,0.45)`,
@@ -68,7 +68,7 @@ export function GevTrackHud({
       >
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <span
-            className="text-micro uppercase tracking-[0.22em]"
+            className="font-mono text-micro font-semibold uppercase tracking-[0.12em]"
             style={{ color: hud.accent }}
           >
             {trackBadge}
@@ -79,7 +79,7 @@ export function GevTrackHud({
             <button
               type="button"
               onClick={onToggleFollow}
-              className="rounded px-1.5 py-0.5 text-micro uppercase tracking-wider transition hover:bg-white/10"
+              className="rounded-[2px] px-1.5 py-0.5 font-mono text-micro uppercase tracking-wider transition hover:bg-cv-focus/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
               style={{
                 color: followCamera ? hud.accent : "rgba(148,163,184,0.9)",
                 border: `1px solid ${followCamera ? hud.accent : "rgba(148,163,184,0.35)"}`,
@@ -90,7 +90,7 @@ export function GevTrackHud({
             <button
               type="button"
               onClick={onStop}
-              className="rounded border border-slate-600/80 px-1.5 py-0.5 text-micro uppercase tracking-wider text-slate-400 transition hover:border-slate-400 hover:text-slate-200"
+              className="rounded-[2px] border border-cv-line/70 px-1.5 py-0.5 font-mono text-micro uppercase tracking-wider text-cv-text2 transition hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
             >
               {stopLabel}
             </button>
@@ -99,16 +99,16 @@ export function GevTrackHud({
         <p className="whitespace-pre-wrap break-words text-meta font-semibold" style={{ color: hud.accent }}>
           {hud.lines[0]}
         </p>
-        <p className="mt-0.5 text-slate-300">{hud.lines[1]}</p>
-        <p className="mt-0.5 text-slate-500">{hud.lines[2]}</p>
-        <p className="mt-2 border-t border-white/10 pt-1.5 text-micro leading-relaxed text-slate-400">
+        <p className="mt-0.5 text-cv-text2">{hud.lines[1]}</p>
+        <p className="mt-0.5 text-cv-text3">{hud.lines[2]}</p>
+        <p className="mt-2 border-t border-cv-line/70 pt-1.5 text-micro leading-relaxed text-cv-text3">
           {hint}
         </p>
       </div>
 
       {contacts.length > 0 ? (
-        <div className="max-h-44 overflow-y-auto rounded-md border border-slate-700/70 bg-black/88 px-2 py-1.5">
-          <p className="mb-1 px-1 text-micro uppercase tracking-[0.2em] text-slate-500">
+        <div className="max-h-44 overflow-y-auto rounded-[3px] border border-cv-line/70 bg-cv-bg px-2 py-1.5">
+          <p className="mb-1 px-1 font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
             {contactsLabel} · {contacts.length}
           </p>
           <ul className="space-y-0.5">
@@ -117,9 +117,9 @@ export function GevTrackHud({
                 <button
                   type="button"
                   onClick={() => onSelectContact(row)}
-                  className="flex w-full items-baseline justify-between gap-2 rounded px-1 py-0.5 text-left transition hover:bg-white/5"
+                  className="flex w-full items-baseline justify-between gap-2 rounded-[2px] px-1 py-0.5 text-left transition hover:bg-cv-focus/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
                 >
-                  <span className="min-w-0 truncate text-slate-200">
+                  <span className="min-w-0 truncate text-cv-text">
                     <span
                       className="mr-1.5 inline-block w-7 shrink-0 text-micro uppercase tracking-wider"
                       style={{

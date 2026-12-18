@@ -147,7 +147,7 @@ export function MacroCountdownChart({
                 <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2" style={{ background: PM_RULE }} />
                 <span
                   aria-hidden
-                  className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full"
+                  className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-none"
                   style={{ width: `${pos}%`, background: tone }}
                   data-macro-proximity
                 />

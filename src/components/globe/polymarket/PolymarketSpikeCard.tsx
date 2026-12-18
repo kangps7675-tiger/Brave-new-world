@@ -216,7 +216,7 @@ export function PolymarketSpikeCard({
         >
           <span
             aria-hidden
-            className="inline-block h-2.5 w-4 rounded-full border"
+            className="inline-block h-2.5 w-4 rounded-[1px] border"
             style={{
               borderColor: autoOpen ? accent : PM_RULE,
               background: autoOpen ? accent : "transparent",

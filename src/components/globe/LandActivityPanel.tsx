@@ -503,7 +503,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-micro font-medium transition-colors"
+      className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-micro font-medium transition-colors"
       style={{
         borderColor: active ? INK : "rgba(20,19,16,0.22)",
         backgroundColor: active ? INK : muted ? "rgba(20,19,16,0.03)" : "transparent",

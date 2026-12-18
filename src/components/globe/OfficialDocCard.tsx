@@ -28,12 +28,12 @@ const TONE = {
     link: "text-[#4a2e10]",
   },
   dark: {
-    box: "rounded-lg border border-slate-600/50 bg-slate-800/60 px-3 py-2 text-slate-200",
-    chip: "ml-1 rounded bg-sky-500/15 px-1 font-normal text-sky-100",
-    sub: "text-slate-400",
-    faint: "text-slate-500",
-    pre: "bg-slate-900/70",
-    link: "text-sky-200",
+    box: "rounded-[3px] border border-cv-line/70 bg-cv-bg px-3 py-2 text-cv-text2",
+    chip: "ml-1 rounded-[2px] border border-cv-line/70 bg-cv-layer px-1 font-mono text-micro font-normal uppercase tracking-wider text-cv-text2",
+    sub: "text-cv-text3",
+    faint: "text-cv-text3",
+    pre: "bg-cv-layer",
+    link: "text-cv-focus",
   },
 } as const;
 

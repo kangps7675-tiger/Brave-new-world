@@ -54,12 +54,12 @@ export function RouteRiskDialog({ lang, onClose, onShowRoute }: Props) {
         aria-modal="true"
         tabIndex={-1}
         aria-label={en ? "Route risk" : "항로 위험도"}
-        className="relative my-auto w-full max-w-3xl rounded-xl border border-sky-300/25 bg-[#06101f] text-sky-50 shadow-2xl outline-none"
+        className="relative my-auto w-full max-w-3xl rounded-[3px] border border-cv-line/70 bg-cv-bg text-cv-text shadow-2xl outline-none"
       >
-        <header className="flex items-center justify-between gap-2 border-b border-sky-300/20 px-3 py-2">
+        <header className="flex items-center justify-between gap-2 border-b border-cv-line/70 px-3 py-2">
           <div className="min-w-0">
-            <p className="text-caption font-semibold text-sky-100"><span className="inline-flex items-center gap-1"><LineIcon name="anchor" size={14} />{en ? "Route risk" : "항로 위험도"}</span></p>
-            <p className="text-micro text-sky-100/55">
+            <p className="text-caption font-semibold text-cv-text"><span className="inline-flex items-center gap-1"><LineIcon name="anchor" size={14} />{en ? "Route risk" : "항로 위험도"}</span></p>
+            <p className="text-micro text-cv-text3">
               {en
                 ? "Pick any two ports in the world. Distance, chokepoints and recent incidents."
                 : "전 세계 아무 항구나 두 곳을 고르면 거리·길목·최근 사건을 함께 봅니다."}
@@ -69,7 +69,7 @@ export function RouteRiskDialog({ lang, onClose, onShowRoute }: Props) {
             type="button"
             onClick={onClose}
             aria-label={en ? "Close" : "닫기"}
-            className="shrink-0 rounded-md px-2 py-1 text-caption text-sky-200/80 hover:bg-sky-500/20"
+            className="shrink-0 rounded-[2px] px-2 py-1 text-caption text-cv-text2 hover:bg-cv-focus/15 hover:text-cv-text"
           >
             ✕
           </button>

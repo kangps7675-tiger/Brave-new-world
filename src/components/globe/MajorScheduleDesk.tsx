@@ -115,7 +115,7 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
               embedded
                 ? "relative mt-1 max-h-[min(46vh,26rem)] w-full"
                 : `absolute left-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))]`
-            } overflow-y-auto rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/98 p-2 text-[#2a1c0a] shadow-xl`}
+            } overflow-y-auto rounded-[3px] border border-[#6b4a22]/35 bg-[#f3e6c8]/98 p-2 text-[#2a1c0a] shadow-xl`}
             data-major-schedules-window
           >
             <div className="flex items-start justify-between gap-2">
@@ -160,7 +160,7 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
 
   return (
     <section
-      className="pointer-events-auto w-full max-w-3xl rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
+      className="pointer-events-auto w-full max-w-3xl rounded-[3px] border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
       aria-label={en ? "Constitutions" : "헌법"}
       data-major-schedules
     >

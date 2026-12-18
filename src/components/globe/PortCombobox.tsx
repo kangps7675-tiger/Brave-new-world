@@ -15,9 +15,9 @@ type Props = {
 };
 
 const FIELD =
-  "w-full rounded-sm border border-sky-300/25 bg-black/40 px-2 py-1 text-micro text-sky-50 placeholder:text-sky-100/40";
+  "w-full rounded-[2px] border border-cv-line/70 bg-cv-bg px-2 py-1 font-mono text-micro text-cv-text placeholder:text-cv-text3 focus:border-cv-focus focus:outline-none";
 const LIST =
-  "absolute left-0 right-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-md border border-sky-300/25 bg-[#06101f] shadow-2xl";
+  "absolute left-0 right-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-[3px] border border-cv-line/70 bg-cv-bg shadow-2xl";
 
 function toRoutePort(r: PortSearchResult): RoutePort {
   return {
@@ -187,7 +187,7 @@ export function PortCombobox({ lang, label, placeholder, value, onSelect }: Prop
             type="button"
             onClick={clear}
             aria-label={en ? "Clear" : "지우기"}
-            className="absolute right-1 top-1/2 -translate-y-1/2 rounded px-1 text-micro text-sky-200/70 hover:bg-sky-500/20"
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded px-1 text-micro text-cv-text2 hover:bg-cv-focus/15"
           >
             ×
           </button>
@@ -196,7 +196,7 @@ export function PortCombobox({ lang, label, placeholder, value, onSelect }: Prop
       {focused ? (
         <ul id={listId} role="listbox" aria-label={label} className={LIST}>
           {results.length === 0 && !loading ? (
-            <li className="px-2 py-1.5 text-micro text-sky-100/60">
+            <li className="px-2 py-1.5 text-micro text-cv-text3">
               {en ? "No match. Try another spelling." : "찾지 못했습니다. 다른 이름으로 입력해 보세요."}
             </li>
           ) : null}
@@ -214,18 +214,18 @@ export function PortCombobox({ lang, label, placeholder, value, onSelect }: Prop
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(r)}
                   className={`flex w-full items-baseline justify-between gap-2 px-2 py-1.5 text-left text-micro ${
-                    i === active ? "bg-sky-500/25" : "hover:bg-sky-500/15"
-                  } ${r.routeable ? "text-sky-50" : "text-sky-100/40"}`}
+                    i === active ? "bg-cv-focus/20" : "hover:bg-cv-focus/10"
+                  } ${r.routeable ? "text-cv-text" : "text-cv-text3"}`}
                 >
                   <span className="min-w-0 truncate">
                     {name}
                     {r.source === "geocode" ? (
-                      <span className="ml-1 rounded-sm border border-sky-300/25 px-1 text-micro text-sky-200/60">
+                      <span className="ml-1 rounded-sm border border-cv-line/70 px-1 text-micro text-cv-text3">
                         {en ? "search" : "검색"}
                       </span>
                     ) : null}
                   </span>
-                  <span className="shrink-0 text-micro text-sky-100/55">
+                  <span className="shrink-0 text-micro text-cv-text3">
                     {!r.routeable ? (en ? "inland" : "내륙") : country}
                   </span>
                 </button>
@@ -233,10 +233,10 @@ export function PortCombobox({ lang, label, placeholder, value, onSelect }: Prop
             );
           })}
           {loading ? (
-            <li className="px-2 py-1.5 text-micro text-sky-100/55">{en ? "Searching…" : "찾는 중…"}</li>
+            <li className="px-2 py-1.5 text-micro text-cv-text3">{en ? "Searching…" : "찾는 중…"}</li>
           ) : null}
           {attribution ? (
-            <li className="border-t border-sky-300/15 px-2 py-1 text-micro text-sky-100/40">
+            <li className="border-t border-cv-line/70 px-2 py-1 text-micro text-cv-text3">
               {en ? "Place search © OpenStreetMap contributors" : "지명 검색 © OpenStreetMap contributors"}
             </li>
           ) : null}

@@ -98,7 +98,7 @@ export default function IncidentFlatMap({
         </Marker>
         {callout ? (
           <Marker latitude={lat} longitude={lng} anchor="bottom" offset={[0, -14]}>
-            <span className="pointer-events-none block max-w-[12rem] rounded-md border border-red-300/50 bg-[#1a0c0c]/92 px-2 py-1 text-micro leading-snug text-red-50 shadow-lg">
+            <span className="pointer-events-none block max-w-[12rem] rounded-[2px] border border-cv-danger/50 bg-cv-bg px-2 py-1 text-micro leading-snug text-cv-text shadow-lg">
               <span className="block font-semibold">{callout.title}</span>
               {callout.subtitle ? <span className="block text-micro text-red-200/80">{callout.subtitle}</span> : null}
             </span>

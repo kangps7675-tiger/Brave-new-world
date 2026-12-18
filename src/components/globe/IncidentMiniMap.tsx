@@ -51,7 +51,7 @@ export function IncidentMiniMap({ item, others = [], lang, kindLabel, heightClas
   if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
     return (
       <div
-        className={`${heightClass} flex w-full items-center justify-center rounded-md border border-white/10 bg-[#0b1724] text-micro text-stone-400`}
+        className={`${heightClass} flex w-full items-center justify-center rounded-[3px] border border-cv-line/70 bg-cv-bg text-micro text-cv-text3`}
         data-incident-mini-map
       >
         {lang === "en" ? "Location unknown" : "위치 정보 없음"}
@@ -59,7 +59,7 @@ export function IncidentMiniMap({ item, others = [], lang, kindLabel, heightClas
     );
   }
   return (
-    <div className={`${heightClass} w-full overflow-hidden rounded-md border border-white/10`} data-incident-mini-map>
+    <div className={`${heightClass} w-full overflow-hidden rounded-[3px] border border-cv-line/70`} data-incident-mini-map>
       <IncidentFlatMap
         lat={item.lat}
         lng={item.lng}
