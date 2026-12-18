@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CentralBankFeedStrip } from "@/components/globe/macro/CentralBankFeedStrip";
 import { MacroSignalStrip } from "@/components/globe/macro/MacroSignalStrip";
 import { PolymarketChart } from "@/components/globe/polymarket/PolymarketChart";
 import { PolymarketFocusModal } from "@/components/globe/polymarket/PolymarketFocusModal";
@@ -409,6 +410,8 @@ export function PolymarketPanel({
 
       {/* 매크로 신호 — 회의별 금리 경로, 장단기 금리차, 사안별 원자재 */}
       <MacroSignalStrip lang={lang} markets={filtered} />
+      {/* 중앙은행 직통 — Fed·ECB·BOJ 공식 RSS 발표 */}
+      <CentralBankFeedStrip lang={lang} onGoToLocation={onGoToLocation} />
 
       <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5" style={{ borderColor: PM_RULE }}>
         {(["markets", "tape", "record"] as const).map((id) => {
