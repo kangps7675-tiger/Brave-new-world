@@ -11,6 +11,7 @@ import {
   lightByE,
   nightRamp,
   nightLightsGlobalOpacity,
+  nightLightsHeatWeight,
   nightLightsGlobalSpecsFor,
   nightLightsOpacityProp,
   nightLightsSourceKeysFor,
@@ -120,6 +121,7 @@ describe("전 세계 야경 레이어 목록", () => {
     for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
       const off = nightLightsGlobalOpacity(spec, null) as unknown[];
       expect(off.slice(3).filter((_, i) => i % 2 === 1).every((v) => v === 0)).toBe(true);
+      if (spec.kind === "heatmap") continue; // 히트맵은 아래 따로 본다
       const expr = nightLightsGlobalOpacity(spec, sun) as unknown[];
       const stops = expr.slice(3);
       for (let i = 0; i < stops.length; i += 2) {
@@ -129,6 +131,19 @@ describe("전 세계 야경 레이어 목록", () => {
         expect(evalExpr(stops[i + 1], { la: 0, lo: 180 })).toBeCloseTo(spec.max * ratio, 2);
       }
     }
+  });
+
+  it("히트맵 불투명도는 피처 데이터 없이 줌만 쓰고, 밤낮은 가중치가 가른다", () => {
+    const heat = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.kind === "heatmap")!;
+    const sun = { lat: 0, lon: 0 };
+    const op = nightLightsGlobalOpacity(heat, sun) as unknown[];
+    expect(JSON.stringify(op)).not.toContain('"get"');
+    // 줌 0(지구 전체)에서 이미 상한 값이다
+    expect(op[3]).toBe(0);
+    expect(op[4]).toBeCloseTo(heat.max, 3);
+    const w = nightLightsHeatWeight(heat, sun);
+    expect(JSON.stringify(w)).toContain('"la"');
+    expect(nightLightsHeatWeight(heat, null)).toBe(heat.paint["heatmap-weight"]);
   });
 
   it("같은 시각에 낮 쪽 도시는 꺼지고 밤 쪽 도시는 켜진다(지구 전체를 볼 때도)", () => {
