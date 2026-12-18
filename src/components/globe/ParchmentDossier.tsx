@@ -75,6 +75,7 @@ import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 import { BRAND_NAME } from "@/lib/brand";
 import { emitParchmentPageTurnSound } from "@/components/SoundEffectsBridge";
+import { OfficialRecordA4Button } from "@/components/globe/OfficialRecordA4Button";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -898,6 +899,11 @@ export function ParchmentDossier({
           <p className="min-w-0 flex-1 text-caption leading-[1.6]" style={{ color: MUTED }}>
             {flashVerdictBasis(verdict.info, lang)}
           </p>
+        </div>
+
+        {/* 1등급 공식 원문이 이 사건과 실제로 맞을 때만 나오는 「공식 원문 A4」 단추 */}
+        <div className="mt-2 empty:hidden">
+          <OfficialRecordA4Button en={en} item={item} />
         </div>
       </header>
 

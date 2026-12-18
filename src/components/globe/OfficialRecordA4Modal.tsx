@@ -1,0 +1,450 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useDialog } from "@/hooks/useDialog";
+import { zc } from "@/lib/uiStack";
+import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
+
+const INK = "#17140f";
+const BODY = "#2e2920";
+const MUTED = "#554c3d";
+const FAINT = "#6b6150";
+const RULE = "#b9ae99";
+const PAPER = "#f6f2e9";
+const STAMP_RED = "#8e2a20";
+
+type DirectAgencyKind = "dod" | "ofac" | "federal-register" | "generic";
+
+export type DirectAgencyBadge = {
+  /** data-agency-direct 값으로 쓰는 배지 종류 */
+  kind: string;
+  /** 기관별 잉크색 — 국방부·국무부 네이비, OFAC·재무부·연준 딥그린, 백악관·연방관보 버건디 */
+  ink: string;
+  ko: string;
+  en: string;
+};
+
+const DIRECT_AGENCY: Record<DirectAgencyKind, DirectAgencyBadge> = {
+  dod: { kind: "dod", ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
+  ofac: { kind: "ofac", ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
+  "federal-register": { kind: "federal-register", ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
+  generic: { kind: "generic", ink: "#2e2920", ko: "공식 원문 직통", en: "OFFICIAL PUBLIC RECORD" },
+};
+
+/** 실제 문서를 발행한 당사자 기관(record.agency)을 먼저 읽어 직통 배지를 고른다. */
+const AGENCY_BADGE_RULES: ReadonlyArray<{ re: RegExp; badge: DirectAgencyBadge }> = [
+  {
+    re: /\b(ofac|office of foreign assets control)\b/i,
+    badge: { kind: "ofac", ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
+  },
+  {
+    re: /\b(department of state|state department)\b/i,
+    badge: { kind: "state", ink: "#1b365d", ko: "미 국무부 직통", en: "U.S. DEPT. OF STATE DIRECT" },
+  },
+  {
+    re: /\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i,
+    badge: { kind: "dod", ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
+  },
+  {
+    re: /\bdepartment of the treasury\b|\btreasury\b/i,
+    badge: { kind: "treasury", ink: "#1b4d3e", ko: "미 재무부 직통", en: "U.S. TREASURY DIRECT" },
+  },
+  {
+    re: /\b(department of commerce|bureau of industry and security|industry and security)\b/i,
+    badge: { kind: "commerce", ink: "#1b365d", ko: "미 상무부 직통", en: "U.S. DEPT. OF COMMERCE DIRECT" },
+  },
+  {
+    re: /\bdepartment of energy\b/i,
+    badge: { kind: "energy", ink: "#1b365d", ko: "미 에너지부 직통", en: "U.S. DEPT. OF ENERGY DIRECT" },
+  },
+  {
+    re: /\b(executive office of the president|white house)\b/i,
+    badge: { kind: "whitehouse", ink: "#6b1d2f", ko: "미 백악관 직통", en: "U.S. WHITE HOUSE DIRECT" },
+  },
+  {
+    re: /\bfederal reserve\b/i,
+    badge: { kind: "fed", ink: "#1b4d3e", ko: "미 연준(Fed) 직통", en: "U.S. FEDERAL RESERVE DIRECT" },
+  },
+  {
+    re: /\bfederal register\b/i,
+    badge: { kind: "federal-register", ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
+  },
+];
+
+/**
+ * 발행 기관 문자열에서 직통 출처 배지 종류를 고른다.
+ * sourceId가 세 출처 중 하나면 그대로 쓰고, 없거나 낯선 값이면 출처·기관 이름을 읽어 고른다.
+ * agency가 비었을 때의 fallback이다.
+ */
+export function resolveDirectAgencyKind({ sourceId, source, agency }: { sourceId?: string | null; source?: string | null; agency?: string | null }): DirectAgencyKind {
+  const id = (sourceId ?? "").trim().toLowerCase();
+  if (id === "dod" || id === "ofac" || id === "federal-register") return id;
+
+  const text = `${sourceId ?? ""} ${source ?? ""} ${agency ?? ""}`;
+  if (/\b(ofac|office of foreign assets control)\b/i.test(text) || /\btreasury\b/i.test(text)) return "ofac";
+  if (/\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i.test(text)) return "dod";
+  if (/\bfederal register\b/i.test(text)) return "federal-register";
+  return "generic";
+}
+
+/**
+ * 직통 출처 배지 — 실제 문서를 낸 당사자 기관(record.agency)을 우선한다.
+ * 기관명이 없을 때만 sourceId 기준(국방부·OFAC·연방관보·기본)으로 떨어진다.
+ */
+export function resolveAgencyDirectBadge({ sourceId, source, agency }: { sourceId?: string | null; source?: string | null; agency?: string | null }): DirectAgencyBadge {
+  const issuer = (agency ?? "").trim();
+  if (issuer) {
+    const matched = AGENCY_BADGE_RULES.find((rule) => rule.re.test(issuer));
+    if (matched) return matched.badge;
+    return { kind: "agency", ink: "#2e2920", ko: `${issuer} 직통`, en: `${issuer.toUpperCase()} DIRECT` };
+  }
+  return DIRECT_AGENCY[resolveDirectAgencyKind({ sourceId, source, agency })];
+}
+
+/**
+ * 원문 링크는 빈 값이나 http(s)가 아닌 주소를 그리지 않는다.
+ */
+export function safeHttpUrl(value: string | null | undefined): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export type OfficialRecordA4ModalProps = {
+  en: boolean;
+  /** 매칭된 1등급 공식 원문 — 한 건 이상 */
+  records: readonly OfficialRecord[];
+  initialIndex?: number;
+  onClose: () => void;
+};
+
+function utcStamp(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  return `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+/**
+ * A4 공식 원문 창 — 화면 가운데에 세로 A4 비율의 종이를 띄운다.
+ *
+ * 전보 타자기(OFFICIAL DISPATCH)로 찍어 낸 종이처럼 고정폭 글자, 미색 바탕, 검은 잉크,
+ * 이중 테두리와 구분선으로 짠다. 위에서부터 전보식 머리말(OFFICIAL DISPATCH // PRIMARY RECORD),
+ * FROM·SOURCE·DOC NO·DATE·CLASS, 잉크 스탬프, 제목·요약·원문 발췌, 아래에 뚜렷한 출처 이름과
+ * 원문 확인 링크가 온다. 가짜 기밀 표시(CLASSIFIED)는 쓰지 않는다.
+ */
+export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }: OfficialRecordA4ModalProps) {
+  const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, records.length - 1)));
+  const open = records.length > 0;
+  const dialogRef = useDialog<HTMLDivElement>({ open, onClose });
+
+  /**
+   * 바깥 사건 파일의 useDialog도 document 캡처에서 Escape를 듣는다.
+   * 그보다 먼저(window 캡처) 닫아야 A4 창만 닫히고 사건 파일은 그대로 남는다.
+   */
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const safeIndex = Math.min(Math.max(0, index), records.length - 1);
+  const record = records[safeIndex]!;
+  const countries = record.countries.map((c) => countryDisplayName(c, en ? "en" : "ko")).filter(Boolean);
+  const stampLabel = en ? "PRIMARY OFFICIAL RECORD // ORIGINAL" : "PRIMARY OFFICIAL RECORD // 1차 공식 원문";
+  const direct = resolveAgencyDirectBadge({ sourceId: record.sourceId, source: record.source, agency: record.agency });
+  const directKind = direct.kind;
+  const directLabel = en ? direct.en : direct.ko;
+  const sourceHref = safeHttpUrl(record.sourceUrl);
+  const classLabel = en ? "CLASS: TIER-1" : "CLASS: TIER-1 (1등급)";
+  const divider = "……………………………………………………………………………………";
+
+  return (
+    <div
+      className={`fixed inset-0 flex items-center justify-center bg-black/70 p-3 ${zc("toast")}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      data-official-record-a4-backdrop
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={en ? `Official dispatch ${record.docNumber}` : `공식 원문 전보 ${record.docNumber}`}
+        tabIndex={-1}
+        data-official-record-a4
+        data-a4-doc-number={record.docNumber}
+        className="flex aspect-[1/1.414] max-w-[92vw] flex-col overflow-hidden border-4 border-double font-mono shadow-2xl outline-none"
+        style={{
+          height: "min(85vh, 130vw)",
+          aspectRatio: "1 / 1.414",
+          maxWidth: "92vw",
+          background: PAPER,
+          backgroundColor: PAPER,
+          backgroundImage:
+            "repeating-linear-gradient(0deg, rgba(23,20,15,0.028) 0px, rgba(23,20,15,0.028) 1px, transparent 1px, transparent 4px)",
+          color: INK,
+          borderColor: "#1d1a14",
+        }}
+      >
+        {/* 전보 머리말 — OFFICIAL DISPATCH // PRIMARY RECORD */}
+        <div
+          className="relative shrink-0 border-b-2 px-4 pb-2.5 pt-2 sm:px-6"
+          style={{ borderColor: INK, borderStyle: "double", borderBottomWidth: 4 }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p
+                className="font-mono text-micro font-bold uppercase leading-tight tracking-[0.16em] sm:text-caption"
+                style={{ color: INK }}
+                data-a4-dispatch-head
+              >
+                OFFICIAL DISPATCH // PRIMARY RECORD
+              </p>
+              <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
+                {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span
+                  className="inline-block border-2 px-1.5 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                  style={{ borderColor: direct.ink, color: direct.ink }}
+                  data-agency-direct={directKind}
+                >
+                  {directLabel}
+                </span>
+                {sourceHref ? (
+                  <a
+                    href={sourceHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 border-2 px-2 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                    style={{ borderColor: INK, color: INK, background: PAPER }}
+                    data-a4-head-source-link
+                  >
+                    {en ? "OPEN ORIGINAL ↗" : "원문 열기 ↗"}
+                  </a>
+                ) : null}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={en ? "Close official record" : "공식 원문 닫기"}
+              className="flex h-7 w-7 shrink-0 items-center justify-center border font-mono text-caption leading-none"
+              style={{ borderColor: INK, color: INK }}
+              data-a4-close
+            >
+              ×
+            </button>
+          </div>
+
+          {/* 잉크 스탬프 */}
+          <div className="mt-2 flex justify-end pr-1">
+            <span
+              className="inline-block rotate-[-4deg] border-2 px-2 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em] opacity-80"
+              style={{ borderColor: STAMP_RED, color: STAMP_RED, borderStyle: "double", borderWidth: 3 }}
+              data-a4-stamp
+            >
+              {stampLabel}
+            </span>
+          </div>
+
+          <dl className="mt-2 space-y-0.5 font-mono text-micro leading-snug sm:text-meta" style={{ color: INK }}>
+            <div className="flex gap-2">
+              <dt className="w-[4.6rem] shrink-0 font-bold" style={{ color: MUTED }}>
+                FROM:
+              </dt>
+              <dd className="min-w-0" data-a4-agency>
+                {record.agency}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-[4.6rem] shrink-0 font-bold" style={{ color: MUTED }}>
+                SOURCE:
+              </dt>
+              <dd className="min-w-0 font-bold" data-a4-source>
+                {record.source}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-[4.6rem] shrink-0 font-bold" style={{ color: MUTED }}>
+                DOC NO:
+              </dt>
+              <dd className="min-w-0 tabular-nums" data-a4-doc-number>
+                {record.docNumber}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-[4.6rem] shrink-0 font-bold" style={{ color: MUTED }}>
+                DATE:
+              </dt>
+              <dd className="min-w-0 tabular-nums" data-a4-date>
+                {utcStamp(record.publishedAt)}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-[4.6rem] shrink-0 font-bold" style={{ color: MUTED }}>
+                CLASS:
+              </dt>
+              <dd className="min-w-0" data-a4-tier>
+                <span
+                  className="inline-block border px-1.5 font-bold leading-tight"
+                  style={{ borderColor: STAMP_RED, color: STAMP_RED }}
+                >
+                  {classLabel}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4">
+          <p className="select-none overflow-hidden whitespace-nowrap font-mono text-micro leading-none" style={{ color: RULE }} aria-hidden>
+            {divider}
+          </p>
+
+          <p className="mt-2 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+            {en ? "SUBJECT // TITLE" : "제목 // SUBJECT"}
+          </p>
+          <h2 className="mt-1 font-mono text-caption font-bold uppercase leading-snug sm:text-base" style={{ color: INK }} data-a4-title>
+            {record.title}
+          </h2>
+
+          {record.summary ? (
+            <section className="mt-3" data-a4-summary>
+              <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+                {en ? "SUMMARY" : "요약 // SUMMARY"}
+              </p>
+              <p className="mt-1 font-mono text-micro leading-relaxed sm:text-meta" style={{ color: BODY }}>
+                {record.summary}
+              </p>
+            </section>
+          ) : null}
+
+          <p className="mt-3 select-none overflow-hidden whitespace-nowrap font-mono text-micro leading-none" style={{ color: RULE }} aria-hidden>
+            {divider}
+          </p>
+
+          <section className="mt-2" data-a4-excerpt>
+            <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+              {en ? "TEXT EXCERPT // ORIGINAL" : "원문 발췌 // TEXT EXCERPT"}
+            </p>
+            {record.excerpt ? (
+              <blockquote
+                className="mt-1 whitespace-pre-wrap border-l-2 pl-2.5 font-mono text-micro leading-relaxed sm:text-meta"
+                style={{ borderColor: INK, color: INK }}
+              >
+                {`>> ${record.excerpt}`}
+              </blockquote>
+            ) : (
+              <p className="mt-1 font-mono text-micro leading-relaxed" style={{ color: MUTED }}>
+                {en
+                  ? ">> NO EXCERPT IN THE FEED. OPEN THE OFFICIAL SOURCE BELOW."
+                  : ">> 발행처가 실어 보낸 발췌가 없습니다. 아래 원문 링크에서 확인하세요."}
+              </p>
+            )}
+          </section>
+
+          {countries.length > 0 || record.matchedKeywords.length > 0 ? (
+            <div className="mt-3 space-y-0.5 border-t pt-2 font-mono text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
+              {countries.length > 0 ? (
+                <p data-a4-countries>
+                  <span className="font-bold" style={{ color: INK }}>
+                    {en ? "COUNTRIES: " : "국가: "}
+                  </span>
+                  {countries.join(", ")}
+                </p>
+              ) : null}
+              {record.matchedKeywords.length > 0 ? (
+                <p data-a4-keywords>
+                  <span className="font-bold" style={{ color: INK }}>
+                    {en ? "TAGS: " : "핵심어: "}
+                  </span>
+                  {record.matchedKeywords.slice(0, 4).join(" · ")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* 원문 출처 — 출처 이름과 클릭 가능한 링크를 종이 아래에 확실히 둔다 */}
+          <section
+            className="mt-4 border-2 px-3 py-2.5"
+            style={{ borderColor: INK, borderStyle: "double", borderWidth: 3, background: "rgba(23,20,15,0.035)" }}
+            data-a4-source-block
+          >
+            <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+              {en ? "SOURCE OF RECORD" : "출처 // SOURCE OF RECORD"}
+            </p>
+            <p className="mt-1 font-mono text-caption font-bold uppercase leading-snug" style={{ color: INK }} data-a4-source-name>
+              {record.source}
+            </p>
+            <p className="mt-0.5 font-mono text-micro leading-snug" style={{ color: MUTED }}>
+              {en ? "Issuer: " : "발행 기관: "}
+              {record.agency}
+            </p>
+            {sourceHref ? (
+              <a
+                href={sourceHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex items-center gap-1 border-2 px-3 py-1.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                style={{ borderColor: INK, color: INK, background: PAPER }}
+                data-a4-source-link
+              >
+                {en ? "OPEN OFFICIAL SOURCE ↗" : "원문 출처 열기 ↗"}
+              </a>
+            ) : null}
+          </section>
+
+          <p className="mt-3 text-center font-mono text-micro uppercase tracking-[0.14em]" style={{ color: FAINT }}>
+            {en ? "-- END OF DISPATCH --" : "-- 전보 끝 --"}
+          </p>
+          <p className="mt-1 text-center font-mono text-micro leading-snug" style={{ color: FAINT }}>
+            {en
+              ? "Collected automatically from the issuer's public record, not reviewed. The excerpt belongs to the publisher."
+              : "발행처 공개 원문을 자동 수집한 것이며 검수 전입니다. 발췌의 권리는 발행처에 있습니다."}
+          </p>
+        </div>
+
+        {records.length > 1 ? (
+          <div
+            className="flex shrink-0 items-center justify-between gap-2 border-t-2 px-4 py-1.5 font-mono sm:px-6"
+            style={{ borderColor: INK, borderStyle: "double", borderTopWidth: 3 }}
+            data-a4-pager
+          >
+            <button
+              type="button"
+              onClick={() => setIndex((i) => (i - 1 + records.length) % records.length)}
+              className="text-micro font-bold uppercase underline decoration-1 underline-offset-2"
+              style={{ color: INK }}
+            >
+              {en ? "← PREV" : "← 이전"}
+            </button>
+            <span className="text-micro tabular-nums" style={{ color: MUTED }}>
+              {safeIndex + 1} / {records.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIndex((i) => (i + 1) % records.length)}
+              className="text-micro font-bold uppercase underline decoration-1 underline-offset-2"
+              style={{ color: INK }}
+            >
+              {en ? "NEXT →" : "다음 →"}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

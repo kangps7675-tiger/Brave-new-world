@@ -16,6 +16,7 @@ import Link from "next/link";
 import { leaderPanelHref, leadersInNewsText } from "@/lib/leadership/leaderIndex";
 import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
 import { NewDocsNavGroup, useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
+import { OfficialRecordsStrip } from "@/components/globe/OfficialRecordsStrip";
 import { DiplomacyNavGroup, DiplomacyThreadView, threadTitle, useDiplomacyThreads } from "@/components/globe/DiplomacyThreads";
 import { DocOriginalBlock, DocOriginalReader, OurReadingSection } from "@/components/globe/DocOriginalReader";
 import { DeskFullscreenSheet } from "@/components/globe/DeskFullscreenSheet";
@@ -863,6 +864,7 @@ export function LiveFlashDesk({
           {/* 싱크탱크·의회 청문·정보기관 발표와 신규 공식 문서·외교 가닥 */}
           {tab === "reports" ? (
             <>
+              <OfficialRecordsStrip en={en} />
               <ThinkTankBriefStrip
                 items={newsPool ?? []}
                 docs={officialDocs}
