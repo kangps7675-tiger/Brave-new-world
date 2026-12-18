@@ -8,16 +8,19 @@ import { isStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
  *
  * 새 속보가 들어올 때마다 화면 테두리가 타오르고 배너가 서면 정작 큰 일이 묻힌다.
  * 그래서 속보마다 심각도를 매기고, 가장 큰 것만 위쪽 가운데로 올린다.
- *   3  요란하게 띄운다: 핵 실험·경보, 실제로 벌어진 타격·침공·학살, 봉쇄·통항 중단,
- *      쿠데타·계엄·테러, 북한 탄도미사일 시험발사, 신무기(시험·실전배치·첫 사용·개발 발표),
- *      군사교리·핵 사용 원칙 변경, 거시경제 큰 속보(금리 결정, 긴급 인하·인상, 디폴트·뱅크런, 증시 급락 정지), 확인된 큰 타격,
+ *   4  전선의 실제 전투·타격·피해·기동: 공습·폭격·포격·미사일·드론 타격·총격·교전·기습·돌격·공세,
+ *      폭발·사상·파괴·격추·격침, 전선 진격·돌파·점령·탈환·후퇴·철수·반격·포위·고립·도하·상륙.
+ *      같은 순간에 다른 속보가 함께 와도 이것이 먼저 올라간다.
+ *   3  요란하게 띄운다: 핵 실험·경보, 북한 탄도미사일 발사, 쿠데타·계엄·테러·인질,
+ *      신무기(시험·실전배치·첫 사용·개발 발표), 군사교리·핵 사용 원칙 변경, 봉쇄·통항 중단,
+ *      거시경제 큰 속보(금리 결정, 긴급 인하·인상, 디폴트·뱅크런, 증시 급락 정지), 확인된 큰 타격,
  *      국책·전략 인프라 대형 투자(반도체·AI 데이터센터·국부펀드·원전/전력망 계약 — 금색 배너, `lib/strategicInvestmentFlash`)
  *   2  눈에 띄지만 경보까지는 아니다: 사이버·해저케이블, 소요
  *   1  그 밖의 정세(외교·훈련·선거·배치)
  *   0  띄우지 않는다: 스포츠·연예·사설, 일상 포격·미확인 보도
  * 3보다 낮은 속보는 아래 한 줄 알림에만 남는다.
  */
-export type BannerSeverity = 0 | 1 | 2 | 3;
+export type BannerSeverity = 0 | 1 | 2 | 3 | 4;
 
 /** 이 값 이상일 때만 위쪽 가운데 경보를 세운다 */
 export const BANNER_ALERT_MIN_SEVERITY: BannerSeverity = 3;
@@ -36,9 +39,112 @@ const NOT_YET_RE =
 const NUCLEAR_ALARM_RE =
   /\bnuclear\s?(?:test|alert|strike|attack|detonation|explosion|missile\s?launch)|\bicbm\b.{0,24}\b(?:launch\w*|fired|test\w*)|\bdefcon\b|\bnuclear\s?(?:power\s?)?plant\b.{0,30}\b(?:struck|hit|attacked|shelled|fire|drone)|핵\s?(?:실험|경보|공격|타격)|ICBM.{0,12}발사|원전.{0,10}(?:타격|피격|공격)/i;
 
-/** 실제로 벌어진 전투를 말하는 낱말 */
-const KINETIC_EVENT_RE =
-  /\b(?:air\s?strikes?|airstrikes?|missile\s?(?:strikes?|attacks?)|drone\s?(?:strikes?|attacks?)|rocket\s?attacks?|bombard\w*|shelling|invaded|invasion|massacre|genocide|explosions?|killed|dead|casualt\w*|assassinat\w*)\b|\b(?:missiles?|rockets?|drones?|bombs?|shells?|strikes?)\s+(?:hit|hits|struck|slammed)\b|공습|폭격|포격|침공|학살|암살|사망|사상|타격|피격|폭발|미사일\s?공격|드론\s?공격/i;
+/**
+ * 실제로 벌어진 전선 전투·타격·피해·기동을 말하는 낱말.
+ * 위쪽 가운데 배너는 «공습·폭격·피격·전선 진격·후퇴·반격처럼 전선에서 벌어진 일»을 먼저 올린다.
+ */
+const KINETIC_EVENT_RE = new RegExp(
+  [
+    // English — 공습·폭격·포격·미사일·드론·로켓·박격포·포병
+    String.raw`\b(?:air[\s-]?strikes?|airstrikes?|air[\s-]?raids?|missile\s?(?:strikes?|attacks?|barrage)|drone\s?(?:strikes?|attacks?)|rocket\s?(?:attacks?|strikes?|fire)|mortar\s?(?:attacks?|fire|shells?|strikes?)|artillery\s?(?:strikes?|shelling|fire|attacks?|barrage)|barrage\s+of\s+(?:missiles?|rockets?|drones?|shells?)|bombard\w*|bombs?|bombed|bombing|bombings?|shells?|shell(?:ing|ed)|invad(?:ed|es|ing)|invasion|massacre|genocide|explosions?|exploded|blasts?|assassinat\w*)\b`,
+    // English — 총격·교전·기습·매복·시가전
+    String.raw`\b(?:gunfire|firefights?|shootouts?|ambush(?:es|ed|ing)?|clashes?)\b`,
+    String.raw`\b(?:heavy|fierce|intense|street|urban|close[\s-]?quarters|active)\s+fighting\b|\bfighting\s+(?:rages?|continues?|erupts?|intensifies?|breaks?\s+out)\b|\b(?:fierce|heavy|intense)\s+battles?\b|\bbattles?\s+(?:rages?|continues?|erupts?)\b|\b(?:frontline|front[\s-]?line)\s+(?:battles?|fighting|combat)\b|\bblown\s+up\b|\bsurround(?:s|ed|ing)?\b`,
+    // English — 공세·돌격·기습 침투·급습
+    String.raw`\b(?:offensives?|assault(?:s|ed|ing)?|storm(?:ed|ing)|incursions?|raids?|raided)\b`,
+    // English — 폭탄·미사일·드론 등이 맞히거나 피격
+    String.raw`\b(?:bombs?|bombed|bombing|bombings?|shells?|rockets?|missiles?|drones?|strikes?|airstrikes?|air\s?raids?|attacks?|artillery|mortar)\s+(?:hit|hits|struck|slammed)\b`,
+    String.raw`\b(?:hit|hits|struck|slammed)\s+by\s+(?:a\s+|an\s+|the\s+)?(?:missile|rocket|drone|bomb|shell|airstrike|air\s?strike|strike|artillery|attack|warplane|jet|fighter\s?jet)\b`,
+    String.raw`\b(?:hit|hits|hitting|struck|strikes?|attacks?|shells?|bombs?)\b[^.]{0,30}\bwith\s+(?:airstrikes?|missiles?|drones?|glide\s?bombs?|bombs?|rockets?|shells?|artillery)\b`,
+    // English — 격추·격침·피격·사상·파괴
+    String.raw`\b(?:downs?|downed)\s+(?:[a-z0-9-]+\s+){0,2}(?:drones?|missiles?|rockets?|aircraft|jets?|helicopters?|uavs?|warplanes?)\b`,
+    String.raw`\b(?:drones?|missiles?|rockets?|aircraft|jets?|helicopters?|uavs?|warplanes?|warships?)\s+(?:was\s+|were\s+|has\s+been\s+|have\s+been\s+|is\s+|are\s+)?(?:downed|shot\s+down|sunk|sank)\b`,
+    String.raw`\b(?:strikes?|attacks?|attacked|attacking|kills?|killed|dead|wounded|casualt(?:y|ies)|destroy(?:s|ed|ing)?|damag(?:e|es|ed|ing)|shot\s?down|sunk|sank|ablaze)\b`,
+    // English — 전선 기동: 진격·돌파·점령·탈환·후퇴·철수·반격·포위·고립·도하·상륙
+    String.raw`\b(?:push(?:es|ed|ing)?\s+forward|breakthroughs?|(?:re)?captur(?:e|es|ed|ing)|seiz(?:e|es|ed|ing)|liberat(?:e|es|ed|ing)|retook|retak(?:e|es|en|ing)|retreat(?:s|ed|ing)?|withdrew|withdraw(?:al|als|ing|s)?|pullback|pull(?:s|ed|ing)?\s+back|fell\s+back|counter[\s-]?offensives?|counter[\s-]?attacks?|encircl(?:e|es|ed|ing|ement)|cut\s+off|river\s+crossings?|amphibious|landings?|beachheads?|(?:gains?|gained|gaining)\s+(?:ground|territory|land|more\s+(?:ground|territory)))\b`,
+    // English — «troops advance»·«troops storm»·«troops push into»·«advance on» (기술·회담 문맥의 advance 오탐을 피하려 군사 주어·방향 전치사와 함께일 때만)
+    String.raw`\b(?:troops?|forces?|soldiers?|army|armies|military|units?|tanks?|columns?|insurgents?|rebels?|militia|militants?|fighters?|marines?|commandos?|paratroopers?|russians?|ukrainians?|israelis?)\s+(?:have\s+|has\s+|had\s+|are\s+|were\s+)?(?:storm(?:s|ed)?|advanced|advances?|advancing|push(?:es|ed|ing)?\s+(?:forward|back|into|toward|towards|deeper))\b`,
+    String.raw`\b(?:advance[sd]?|advancing)\s+(?:on|toward|towards|into|across|through|deeper\s+into|further\s+into|past|beyond)\b`,
+    // English — 주요 군사·인프라 표적 피해 (표적 + 타격·화재·파괴)
+    String.raw`\b(?:warships?|airbases?|air\s?base|airfields?|depots?|ammunition\s?(?:depot|dump)s?|fuel\s?depots?|refiner(?:y|ies)|oil\s?terminals?|power\s?(?:plants?|stations?)|substations?|bridges?)\b[^.]{0,40}\b(?:hit|hits|struck|slammed|attack\w*|destroy\w*|damag\w*|ablaze|on\s+fire|in\s+flames|burning|blown\s+up|sunk|sank|knocked\s+out|disabled|shelled|bombed)\b`,
+    String.raw`\b(?:hit|hits|struck|slammed|ablaze|on\s+fire|in\s+flames|burning|blown\s+up|sunk|sank|knocked\s+out|disabled)\b[^.]{0,30}\b(?:warships?|airbases?|air\s?base|airfields?|depots?|refiner(?:y|ies)|oil\s?terminals?|power\s?(?:plants?|stations?)|substations?|bridges?)\b`,
+    // 한국어 — 공습·폭격·포격·총격·교전·폭발·피해·사상·파괴·격추·격침
+    String.raw`공습|폭격|포격|총격|교전|포화|폭탄|피해|파괴|격추|격침|요격|타격|피격|폭발|침공|사상|사망|사살|부상자|전사자|학살|암살|공격|전투(?!기)|격돌`,
+    // 한국어 — 전선 기동: 진격·돌파·점령·장악·탈환·수복·후퇴·철수·반격·역습·포위·고립·도하·상륙·교두보·공세·돌격·기습·침투·격전·전소
+    String.raw`전선\s?(?:진격|후퇴|교전)|진격|돌파(?!구)|점령|장악|탈환|수복|후퇴|철수|반격|역습|포위|고립|도하|상륙|교두보|공세|돌격|기습|침투|격전|전소`,
+  ].join("|"),
+  "i",
+);
+
+/**
+ * «strike»·«attack»·«폭발» 같은 낱말이 충돌이 아닌 다른 뜻으로 쓰인 구절.
+ * 키네틱으로 읽기 전에 지운다 — 노동 파업, 거래 타결, 사이버 공격, 폭탄 소동, 폭격기, 훈련, 기록 경신.
+ */
+const KINETIC_FALSE_FRIEND_RE = new RegExp(
+  [
+    // 사이버·의학적 공격 — 무력 충돌이 아니다
+    String.raw`\b(?:cyber\s?attacks?|cyberattack\w*|phishing\s?attacks?|ransomware\s?attacks?|heart\s?attacks?|panic\s?attacks?|asthma\s?attacks?)\b`,
+    // 말·정치 공격, «공격적» 발언
+    String.raw`\b(?:political|verbal|smear|personal|offensive)\s?attacks?\b|\battack\s?ads?\b|\battacks?\s+(?:on|against)\s+(?:character|reputation)\b|\bcharacter\s+assassinat\w*\b|\b(?:remarks?|comments?|tweets?|posts?|language|behaviou?r|content)\s+(?:that\s+)?(?:are\s+|were\s+|is\s+|was\s+)?offensive\b|\boffensive\s+(?:remarks?|comments?|tweets?|posts?|language|behaviou?r|content|ads?|statements?|gestures?|line)\b`,
+    // 폭탄 소동·위협·해체
+    String.raw`\b(?:bomb\s?(?:threat|scare|hoax|squad|plot|making|maker)s?|bombing\s?plots?|bomb\s?disposal|unexploded\s+bomb|pipe\s+bomb)\b`,
+    // 노동 파업
+    String.raw`\b(?:hunger|general|nationwide|nation[\s-]?wide|labor|labour|union|workers?|employees?|teachers?|doctors?|nurses?|pilots?|miners?|rail(?:way)?|transit|bus|truck(?:ers)?|dock|port|steel|actors?|writers?|screenwriters?|hollywood|farmers?|civil\s?servants?)[’']?\s+strikes?\b`,
+    // 거래 타결·파업 관련
+    String.raw`\bstrikes?\s+(?:(?:a|an|new|trade|peace|climate|brexit|tentative|historic)\s+)*(?:deal|accord|agreement|pact|bargain|vote|action|pay|fund|ban|law|deadline)\b`,
+    String.raw`\bstrike[\s-]?(?:breaker|breakers|price|prices|force|forces)\b`,
+    String.raw`\b(?:on|join(?:s|ed)?|call(?:s|ed)?|begin(?:s|ing)?|end(?:s|ed)?|avert(?:s|ed)?|avoid(?:s|ed)?)\s+(?:a\s+)?strike\b`,
+    String.raw`\bstrikes?\s+(?:loom|looms|threat|threatens?|averted|ends?|continues?|enters?|over)\b|\bstruck\s+(?:a\s+)?(?:deal|agreement|accord|pact|bargain)\b|\bdebt\s+strike\b`,
+    // 시위대·경찰 충돌
+    String.raw`\b(?:police|protesters?|demonstrators?|street|student|protest)\s+clashes?\b|\bclashes?\s+(?:with|between)\s+(?:police|protesters?|demonstrators?)\b`,
+    // 훈련·연습을 가리키는 공격·상륙
+    String.raw`\b(?:airstrikes?|air\s?strikes?|strikes?|bombing|shelling|amphibious|landing|assault|raid|incursion|offensive|invasion|missile|drone)\s+(?:[a-z]+\s+){0,2}(?:drill|drills|exercise|exercises|training|maneuvers?|manoeuvres?)\b`,
+    String.raw`\b(?:drill|drills|exercise|exercises|training|maneuvers?|manoeuvres?)\s+(?:in|on|for|of)\s+(?:amphibious|landing|assault|invasion|airstrikes?|strikes?|bombing|shelling)\b`,
+    // 시위대의 «점거»·법 집행 «급습»·성범죄 «폭행»·회담의 «진전»
+    String.raw`\b(?:protesters?|demonstrators?|rioters?|crowds?|supporters?|fans?|students?|workers?|mob)\s+storm(?:ed|ing)\b|\bstorm(?:ed|ing)\s+(?:the\s+)?(?:parliament|court|capitol|presidential|government|ministry|embassy|headquarters|police\s+station|tv\s+station|airport\s+terminal)\b|\bstorm(?:ed|ing)\s+out\b|\bsurrounded\s+by\s+(?:protesters?|reporters?|journalists?|fans?|supporters?|crowds?|police)\b`,
+    String.raw`\b(?:police|fbi|dea|atf|tax|customs|immigration|drug|anti[-\s]?drug|security|law\s+enforcement)\s+raids?\b|\braids?\s+(?:on|at)\s+(?:a\s+)?(?:home|house|office|business|residence|apartment)\b`,
+    String.raw`\b(?:sexual|domestic|physical|common|indecent|verbal|alleged)\s+assaults?\b|\bassault\s+(?:charges?|case|allegations?|trial|conviction|sentence|victims?|weapons?|rifles?|guns?)\b`,
+    String.raw`\b(?:talks?|negotiations?|peace\s+talks?|trade\s+talks?|diplomatic|tech(?:nology)?|technological|scientific|medical|research|career|political|policy)\s+advances?\b|\badvances?\s+(?:in|on)\s+(?:talks?|negotiations?|technology|science|medicine|research|ai|trade)\b`,
+    String.raw`\b(?:scientific|medical|tech(?:nology)?|technological|research|diplomatic|cancer|ai)\s+breakthroughs?\b|\bbreakthroughs?\s+(?:in|for)\s+(?:cancer|medicine|science|technology|ai|disease|treatment)\b`,
+    // 체포·압수·해방·후퇴·철수의 다른 뜻
+    String.raw`\b(?:suspect|suspects|gunman|shooter|fugitive|criminal|smuggler)\s+captured\b|\bcaptured\s+on\s+(?:video|camera|film|tape)\b|\bcaptured\s+the\s+(?:moment|market|audience|imagination|attention|headlines?)\b`,
+    String.raw`\b(?:police|customs|authorities|officials|prosecutors)\s+(?:have\s+|has\s+)?seized\b|\bseized\s+(?:drugs?|cocaine|heroin|fentanyl|meth|methamphetamine|contraband|cash|assets?|property|funds?|bank\s+accounts?|records?|phones?|computers?|documents?|migrants?|power|control\s+of\s+the\s+government)\b`,
+    String.raw`\bliberated\s+from\s+(?:prison|slavery|debt|poverty)\b`,
+    String.raw`\b(?:economic|market|consumer|business|investor|sales|profit|spending|policy)\s+retreat(?:s|ed)?\b|\bretreat(?:s|ed)?\s+from\s+(?:talks?|negotiations?|peace\s+talks?|the\s+deal|the\s+agreement|the\s+treaty|paris|commitments?|alliance|nato)\b`,
+    String.raw`\bwithdraw(?:al|s|n)?\s+from\s+(?:talks?|negotiations?|peace\s+talks?|ceasefire\s+talks?|the\s+deal|the\s+agreement|the\s+treaty|paris\s+agreement|nato|the\s+un|the\s+eu|the\s+wto|the\s+race|the\s+market|competition|the\s+sale|lawsuit|charges|the\s+case)\b|\bwithdraw(?:al|n)\s+of\s+(?:charges?|indictments?|lawsuit|application|complaint|bill|nomination|candidacy)\b`,
+    // 시세 하락·전력 차단·항공기 착륙
+    String.raw`\b(?:stocks?|shares?|prices?|oil|gold|bitcoin|markets?|index|indices|yields?|dollar|euro|futures?|profits?|sales?|revenue|earnings|investors?|tech)\b[^.]{0,30}\b(?:pullback|pulled\s+back|pulls?\s+back|fell\s+back|falls?\s+back|falling\s+back|sank|sunk|gain(?:s|ed|ing)?\s+ground)\b|\b(?:pullback|pulled\s+back|fell\s+back)\b[^.]{0,20}\b(?:stocks?|shares?|prices?|markets?|profits?|sales?|revenue)\b|\bsunk\s+costs?\b`,
+    String.raw`\b(?:gas|oil|power|electricity|water|internet|heat|funding|aid|communications?|phone\s+service)\s+(?:is\s+|are\s+|was\s+|were\s+|has\s+been\s+|have\s+been\s+)?cut\s+off\b|\bcut\s+off\s+(?:gas|oil|power|electricity|water|internet|heat|funding|aid)\b`,
+    String.raw`\b(?:emergency|forced|safe|moon|lunar|smooth|hard|soft|crash)\s+landings?\b|\blanding\s+gear\b|\b(?:plane|aircraft|jet|airliner|flight|rocket|capsule|spacecraft|drone)\s+(?:has\s+|have\s+)?land(?:ed|s|ing)\b`,
+    String.raw`\bblast\s?off\b|\bblast\s?furnace\b|\bdead\s+sea\b|\bdead\s+heat\b`,
+    String.raw`\bshell\s+(?:compan\w*|corporation\w*|corp\w*|entit\w*|firm\w*|account\w*|bank\w*|out|game\w*)\b|\b(?:airstrikes?|air\s?strikes?|air\s?raids?|missile|drone)\s+(?:alert|alerts|siren|sirens|warning|warnings)\b`,
+    // «피해 없음»·«사상자 없음» 보도
+    String.raw`\b(?:no|without|zero|reportedly\s+no)\s+(?:casualties|deaths?|fatalities|injuries|wounded|killed)\b`,
+    // 기록 경신·시세
+    String.raw`\b(?:strikes?|hits?|hitting|tops?|smashes?|reaches?)\s+(?:a\s+|an\s+|new\s+|fresh\s+|all[\s-]?time\s+)?record(?:\s?(?:high|low|level)s?)?\b|\b(?:record\s?highs?|all[\s-]?time\s?highs?)\b`,
+    // 한국어 — 사이버·말 공격·폭탄 소동·훈련·기록
+    String.raw`사이버\s?(?:공격|테러)|피싱\s?공격|랜섬\s?공격|디도스\s?공격|악성코드\s?공격`,
+    String.raw`공격\s?광고|인신\s?공격|비방\s?공격|공격적\w*`,
+    String.raw`포화\s?상태|교전\s?(?:규칙|수칙|법|권)|폭발적\w*|(?:사상\s?(?:최고|최대)|최고치|신고가|최대치|기록)\s?(?:돌파|경신)|사상\s?(?:최고|최대|최저|최초|최악|최다|돌파|기록)`,
+    String.raw`폭탄\s?(?:발언|세일|주가|매수|해체|위협|소동|버튼)|가짜\s?폭탄`,
+    String.raw`폭격기|(?:폭격|포격|공습)\s?(?:훈련|시험|경보|대피)|(?:공습|폭격|포격|상륙|돌격|기습|침투|공세|타격|전투)\s?(?:훈련|연습|모의)|피해\s?(?:보상|배상|구제|지원|신고)`,
+    String.raw`(?:기업|회사|브랜드|사업|투자|자본|시장|매장|공장)\s?(?:[가-힣A-Za-z]{1,8}\s?)?(?:철수|후퇴)|(?:경기|주가|증시|소비|매출|실적|성장|투자)\s?(?:[가-힣A-Za-z]{1,8}\s?)?(?:후퇴|위축)|(?:시장|업계|여론|미디어|언론|소셜|온라인)\s?(?:점령|장악)|(?:경제|외교|정치|사회|디지털|정보)\s?(?:적\s?)?고립|(?:시장|자본|기업|상업)\s?침투`,
+  ].join("|"),
+  "gi",
+);
+
+/** 사이버 공격 기사 — «피해»·«공격» 같은 낱말만으로 무력 충돌로 읽지 않는다 */
+const CYBER_CONTEXT_RE =
+  /\b(?:cyber\s?attacks?|cyberattack\w*|hacking|hacked|phishing|ransomware|malware|ddos)\b|사이버\s?(?:공격|테러|전쟁)|해킹|피싱|랜섬웨어|악성코드|디도스/i;
+/** 사이버 문맥에서도 실제 무력 타격이 있다고 볼 낱말 */
+const HARD_KINETIC_RE = new RegExp(
+  [
+    String.raw`\b(?:air[\s-]?strikes?|airstrikes?|air[\s-]?raids?|missile\s?(?:strikes?|attacks?|barrage)|drone\s?(?:strikes?|attacks?)|rocket\s?(?:attacks?|strikes?|fire)|bombard\w*|shell(?:ing|ed)|invad(?:ed|es|ing)|invasion|massacre|genocide|explosions?|exploded|blasts?|gunfire|firefights?|shootouts?|ambush(?:es|ed|ing)?|clashes?|bombs?|bombed|bombing|bombings?|strikes?|attacks?|attacked|attacking|kills?|killed|dead|wounded|casualt(?:y|ies)|shot\s?down|downed|sunk|sank|ablaze|offensives?|assault(?:s|ed|ing)?|stormed|incursions?|raids?|breakthroughs?|(?:re)?captur(?:e|es|ed|ing)|seiz(?:e|es|ed|ing)|retreat(?:s|ed|ing)?|withdrew|withdraw(?:al|als|ing|s)?|counter[\s-]?offensives?|counter[\s-]?attacks?|encircl(?:e|es|ed|ing|ement)|cut\s+off|amphibious|landings?|beachheads?)\b`,
+    String.raw`\b(?:bombs?|missiles?|rockets?|drones?|shells?)\s+(?:hit|hits|struck|slammed)\b`,
+    String.raw`공습|폭격|포격|총격|교전|폭탄|격추|격침|침공|미사일\s?공격|드론\s?공격|타격|피격|폭발|학살|암살|요격|전선\s?(?:진격|후퇴|교전)|진격|돌파(?!구)|점령|탈환|수복|후퇴|철수|반격|역습|포위|고립|도하|상륙|교두보|공세|돌격|기습|침투|격전|전소`,
+  ].join("|"),
+  "i",
+);
 
 const BLOCKADE_ALARM_RE =
   /\b(?:blockade|strait\s?closed|closed\s?strait|transit\s?(?:halted|suspended)|shipping\s?(?:halted|suspended))\b|봉쇄|해협\s?폐쇄|통항\s?(?:중단|금지)|항행\s?중단/i;
@@ -91,6 +197,16 @@ export function isMajorMacroTitle(title: string): boolean {
   return PRICE_SHOCK_RE.test(t);
 }
 
+/** 충돌이 아닌 뜻으로 쓰인 낱말을 지운 뒤 전선 전투·타격·피해·기동 낱말이 남는가 */
+function isKineticText(text: string): boolean {
+  if (!text) return false;
+  const cleaned = text.replace(KINETIC_FALSE_FRIEND_RE, " ");
+  if (!KINETIC_EVENT_RE.test(cleaned)) return false;
+  // 사이버 공격 기사의 «피해·공격»은 무력 타격이 아니다 — 실제 무기 타격 낱말이 함께 있을 때만 키네틱
+  if (CYBER_CONTEXT_RE.test(text) && !HARD_KINETIC_RE.test(cleaned)) return false;
+  return true;
+}
+
 export function bannerSeverity(item: SeverityInput): BannerSeverity {
   const blob = `${item.title} ${item.text ?? ""}`.trim();
   if (!blob) return 0;
@@ -104,20 +220,30 @@ export function bannerSeverity(item: SeverityInput): BannerSeverity {
   // 제목에 «경고·위협·가능성»이 있으면 실제로 벌어진 일이 아니다. 본문 한 줄 때문에 놓치지 않도록 제목만 본다.
   const hypothetical = NOT_YET_RE.test(item.title);
 
-  if (item.category === "strike" && !hypothetical) return 3;
+  // 확인된 타격 분류 — 실제로 벌어진 타격 속보다
+  if (item.category === "strike" && !hypothetical) return 4;
+
+  const { eventClass, polarity } = classifyConflictFlash(blob);
+
+  if (!hypothetical) {
+    // 기존 중요 지정학 속보 — 테러·쿠데타·계엄은 그대로 요란하다(3).
+    // «Terror attack»의 «attack» 같은 낱말이 전선 타격(4)으로 덮어쓰이지 않게 먼저 본다.
+    if (COUP_TERROR_RE.test(blob)) return 3;
+
+    // 전선의 실제 전투·타격·피해·기동 — 기존 중요 속보(3)보다 위다.
+    // 제목이 먼저이고, 전선 속보(«front»)만 본문까지 본다.
+    // 타격은 제목이 말해야 한다. 본문 어딘가의 «hit»·«killed» 한 낱말로는 경보를 세우지 않는다.
+    if (isKineticText(item.title) || (item.category === "front" && isKineticText(blob))) return 4;
+  }
 
   // 거시경제 큰 속보: 금리 결정·긴급 조치·디폴트·뱅크런·증시 거래 정지. «경고»가 결과 뒤에 붙는 제목이 많아
   // 위의 hypothetical 검사를 거치지 않고 자체 미래형 검사(isMajorMacroTitle)만 쓴다.
   if (isMajorMacroTitle(item.title)) return 3;
 
-  const { eventClass, polarity } = classifyConflictFlash(blob);
-
   if (!hypothetical) {
+    // 아래는 기존에 심각도 3으로 띄우던 중요 지정학 속보다
     if (NUCLEAR_ALARM_RE.test(blob)) return 3;
     if (DPRK_BALLISTIC_RE.test(blob) && /ballistic|icbm|탄도|발사|launch/i.test(blob)) return 3;
-    if (COUP_TERROR_RE.test(blob)) return 3;
-    // 타격은 제목이 말해야 한다. 본문 어딘가의 «hit»·«killed» 한 낱말로는 경보를 세우지 않는다.
-    if (classifyConflictFlash(item.title).eventClass === "kinetic" && KINETIC_EVENT_RE.test(item.title)) return 3;
     // 군사교리·핵 사용 원칙이 바뀐 속보: 교리 낱말과 바꿨다는 동사가 제목에 같이 있어야 한다
     if (DOCTRINE_NOUN_RE.test(item.title) && DOCTRINE_CHANGE_RE.test(item.title)) return 3;
     // 신무기: 시험발사·실전배치·전장 첫 사용·개발 발표 (`isWeaponsFlashText`). «극초음속»이 핵 분류에 먼저 걸리므로 분류가 아니라 제목으로 본다

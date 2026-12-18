@@ -34,7 +34,7 @@ describe("속보 도착음과 배너의 짝", () => {
   it("배너가 서는 속보에는 속보음이 한 번 난다", () => {
     noteArrivalSnapshot({ news: [news("a", "기존 소식")], db: counts() }, BASE);
     noteArrivalSnapshot(
-      { news: [news("b", "호르무즈 통항 중단"), news("a", "기존 소식")], db: counts() },
+      { news: [news("b", "키이우에 미사일 공습으로 5명 사망"), news("a", "기존 소식")], db: counts() },
       later,
     );
     expect(sound.breaking).toHaveBeenCalledTimes(1);
@@ -45,7 +45,7 @@ describe("속보 도착음과 배너의 짝", () => {
     setLandingCurtainActive(true);
     noteArrivalSnapshot({ news: [news("a", "기존 소식")], db: counts() }, BASE);
     noteArrivalSnapshot(
-      { news: [news("b", "호르무즈 통항 중단"), news("a", "기존 소식")], db: counts() },
+      { news: [news("b", "키이우에 미사일 공습으로 5명 사망"), news("a", "기존 소식")], db: counts() },
       later,
     );
     expect(sound.breaking).not.toHaveBeenCalled();
