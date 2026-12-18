@@ -139,6 +139,7 @@ import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
 import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
+import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { armArrivalAudioWake } from "@/lib/arrivalSound";
@@ -8355,6 +8356,8 @@ export function GlobeDashboard({
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}
       <MarketSurgeWatcher enabled={!landingCurtainActive} />
+      {/* 유럽 전력 도매가 급등(보라)·BGP 프리픽스 급락(주황) 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
+      <GridBgpFlashWatcher enabled={!landingCurtainActive} />
       <CommodityPolymarketChart lang={labelLanguage} />
       {/* 왼쪽 사이드 중앙 아래 — 예측시장·선물옵션환율 창과 GPS 재밍 급증 카드를 한 기둥에 쌓는다 */}
       {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (

@@ -19,6 +19,10 @@ export const RATE_PRESETS = {
   freight: { key: "freight", limit: 30, windowMs: 60_000 },
   radar: { key: "radar", limit: 20, windowMs: 60_000 },
   internetOutages: { key: "internet-outages", limit: 20, windowMs: 60_000 },
+  /** 전력 도매가 — 서버 캐시(2분)가 1차 방어, 이 한도는 남용 방지용 */
+  powerGrid: { key: "power-grid", limit: 30, windowMs: 60_000 },
+  /** RIPEstat BGP — 서버 캐시(5분)가 1차 방어, 상류 동시 8요청 제한을 넘지 않게 */
+  bgpRouting: { key: "bgp-routing", limit: 20, windowMs: 60_000 },
   notam: { key: "notam", limit: 20, windowMs: 60_000 },
   /** 사건 파일 천층 진동 — 서버 캐시(10분)가 1차 방어, 이 한도는 남용 방지용 */
   /** 인물 조직도 동향 보고서 — 서버 캐시(30분)가 1차 방어 */

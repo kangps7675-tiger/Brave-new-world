@@ -16,6 +16,7 @@ import {
   DESK_NUM,
   DeskPanelHeader,
 } from "@/components/globe/desk/DeskPanel";
+import { PowerGridStrip } from "@/components/globe/PowerGridStrip";
 
 /**
  * 지구본 옆 상황판 「지진」 — USGS 지진과 NASA FIRMS 열점이 에너지 시설 반경 안에서 잡힐 때만 올린다.
@@ -46,6 +47,8 @@ export function EnergyAnomalyPanel({
       data-energy-anomaly-panel
       className={`w-full ${compact ? "text-micro" : ""}`}
     >
+      {/* 유럽·영국 전력 도매가 실시간 요약 — 이 칸 맨 위의 얇은 줄 */}
+      <PowerGridStrip lang={lang} compact={compact} />
       <DeskPanelHeader
         label={en ? "Quakes · energy sites" : "지진·에너지 시설"}
         right={
