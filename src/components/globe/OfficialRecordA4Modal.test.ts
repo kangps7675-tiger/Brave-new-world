@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { OfficialRecordA4Modal } from "./OfficialRecordA4Modal";
+import { resolveAgencySealKind } from "./OfficialAgencySeal";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
 function record(over: Partial<OfficialRecord> = {}): OfficialRecord {
@@ -72,5 +73,71 @@ describe("A4 공식 원문 전보 창", () => {
     const html = render(false, [record(), record({ id: "fr:2026-25813", docNumber: "2026-25813", source: "Federal Register" })]);
     expect(html).toContain("data-a4-pager");
     expect(html).toContain("1 / 2");
+  });
+
+  it("발행 기관마다 제 잉크색과 고리 문장을 가진 문장을 찍는다", () => {
+    const ofac = render(false, [record()]);
+    expect(ofac).toContain('data-agency-seal="ofac"');
+    expect(ofac).toContain("U.S. TREASURY · OFAC");
+    expect(ofac).toContain("#1b4d3e");
+    expect(ofac).toContain("#8f6f2b");
+
+    const dod = render(false, [
+      record({
+        id: "dod:2026-1",
+        sourceId: "dod",
+        source: "U.S. DoD",
+        agency: "U.S. Department of War (DoD)",
+        sourceUrl: "https://www.war.gov/News/2026/1",
+      }),
+    ]);
+    expect(dod).toContain('data-agency-seal="dod"');
+    expect(dod).toContain("UNITED STATES · DEPT. OF DEFENSE");
+    expect(dod).toContain("#1b365d");
+    expect(dod).toContain("#8f6f2b");
+
+    const federalRegister = render(false, [
+      record({
+        id: "fr:2026-25813",
+        docNumber: "2026-25813",
+        sourceId: "federal-register",
+        source: "Federal Register",
+        agency: "Federal Register",
+      }),
+    ]);
+    expect(federalRegister).toContain('data-agency-seal="federal-register"');
+    expect(federalRegister).toContain("FEDERAL REGISTER · U.S.A.");
+    expect(federalRegister).toContain("#6b1d2f");
+    expect(federalRegister).toContain("#1b365d");
+  });
+
+  it("문장은 쨍한 원색 없이 종이에 스며든 잉크처럼 반투명·곱하기 혼합으로 얹는다", () => {
+    const html = render(false, [record()]);
+    expect(html).toContain("opacity:0.9");
+    expect(html).toContain("mix-blend-mode:multiply");
+    expect(html).toContain("<svg");
+    expect(html).toContain('viewBox="0 0 120 120"');
+  });
+
+  it("모르는 기관은 기본 공문서 문장으로 떨어뜨린다", () => {
+    const html = render(false, [
+      record({
+        id: "other:1",
+        sourceId: "other" as never,
+        source: "Some Agency Wire",
+        agency: "Some Agency",
+      }),
+    ]);
+    expect(html).toContain('data-agency-seal="generic"');
+    expect(html).toContain("U.S. FEDERAL OFFICIAL RECORD");
+  });
+
+  it("sourceId가 없어도 출처·기관 문자열로 문장을 고른다", () => {
+    expect(resolveAgencySealKind({ source: "war.gov", agency: "U.S. Department of War" })).toBe("dod");
+    expect(resolveAgencySealKind({ agency: "U.S. Department of Defense" })).toBe("dod");
+    expect(resolveAgencySealKind({ source: "U.S. Treasury OFAC" })).toBe("ofac");
+    expect(resolveAgencySealKind({ agency: "Office of Foreign Assets Control" })).toBe("ofac");
+    expect(resolveAgencySealKind({ source: "Federal Register" })).toBe("federal-register");
+    expect(resolveAgencySealKind({ source: "Unknown Wire" })).toBe("generic");
   });
 });

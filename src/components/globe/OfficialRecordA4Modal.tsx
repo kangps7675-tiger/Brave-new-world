@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
+import { OfficialAgencySeal } from "./OfficialAgencySeal";
 
 const INK = "#17140f";
 const BODY = "#2e2920";
@@ -98,17 +99,25 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           style={{ borderColor: INK, borderStyle: "double", borderBottomWidth: 4 }}
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p
-                className="font-mono text-micro font-bold uppercase leading-tight tracking-[0.16em] sm:text-caption"
-                style={{ color: INK }}
-                data-a4-dispatch-head
-              >
-                OFFICIAL DISPATCH // PRIMARY RECORD
-              </p>
-              <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
-                {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
-              </p>
+            <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+              <OfficialAgencySeal
+                sourceId={record.sourceId}
+                source={record.source}
+                agency={record.agency}
+                className="h-14 w-14 shrink-0 sm:h-[4.25rem] sm:w-[4.25rem]"
+              />
+              <div className="min-w-0">
+                <p
+                  className="font-mono text-micro font-bold uppercase leading-tight tracking-[0.16em] sm:text-caption"
+                  style={{ color: INK }}
+                  data-a4-dispatch-head
+                >
+                  OFFICIAL DISPATCH // PRIMARY RECORD
+                </p>
+                <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
+                  {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
+                </p>
+              </div>
             </div>
             <button
               type="button"
