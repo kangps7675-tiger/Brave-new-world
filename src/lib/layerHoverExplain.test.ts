@@ -42,6 +42,15 @@ describe("layerHoverExplain", () => {
     expect(body).toContain("GEM");
   });
 
+  it("국가 윤곽 설명에 삭제된 지경학 색칠을 언급하지 않는다", () => {
+    const ko = explainLayer("countries", "ko");
+    const en = explainLayer("countries", "en");
+    expect(ko).toContain("진영");
+    expect(ko).not.toContain("지경학");
+    expect(en).toContain("alliance");
+    expect(en).not.toContain("geoeconomic");
+  });
+
   it("does not overwrite existing body", () => {
     const card: HoverCard = {
       kind: "path",

@@ -281,7 +281,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     cadence: "1시간 합성 · 자료 지연 2~3시간 · showClouds ON일 때만 브라우저가 타일 직접 요청",
     attribution: "NOAA/NESDIS GMGSI",
     notes:
-      "GOES-18/19 · Meteosat-9/10 · Himawari-9 를 한 장으로 합성한 장파 적외(≈12µm) — 위도 ±72.7°, 약 3km. WMS 타일은 알파가 없는 회색조라, 받은 브라우저 안에서 밝기→알파·옅은 청백색으로 다시 구워 쓴다(MapLibre 커스텀 프로토콜, src/lib/cloudCoverLayer.ts). 순백(255)은 합성 범위 밖의 자료 없음 채움색이라 지운다. 키·프록시·서버 비용 없음.",
+      "GOES-18/19 · Meteosat-9/10 · Himawari-9 를 한 장으로 합성한 장파 적외(≈12µm) — 위도 ±72.7°, 약 3km. WMS 타일은 알파가 없는 회색조라, 받은 브라우저 안에서 밝기→알파·높이별 색(낮은 구름은 청회색, 높은 구름은 순백)으로 다시 구워 쓴다(MapLibre 커스텀 프로토콜, src/lib/cloudCoverLayer.ts). 순백(255)은 합성 범위 밖의 자료 없음 채움색이라 지운다. 키·프록시·서버 비용 없음.",
     status: "shipped",
     ingest: "live-api",
     dataLicense: "public-domain",
