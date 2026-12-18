@@ -205,6 +205,17 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 못 받은 값은 비운다. 0%나 0bp로 채우지 않는다. 같은 이유로 새 사건 이름 규칙이 바뀌면 `ratePath.ts`의 정규식과 `docs/macro-intelligence.md`를 같이 고친다.
 - 다른 열린 PR과 부딪히지 않게 코드는 `src/lib/macro/*`·`src/app/api/macro-signals`·`src/components/globe/macro/*`에만 두고, `PolymarketPanel.tsx`는 마운트 한 줄만 건드린다.
 
+## 중앙은행 직통 발표 피드 (2026-12-18)
+
+예측 시장 창의 매크로 신호 아래에 Fed·ECB·BOJ 공식 RSS 발표를 바로 읽는 줄을 붙였다(`CentralBankFeedStrip`).
+- 피드: Fed `press_monetary.xml` + `press_all.xml`, ECB `rss/press.html`, BOJ `en/rss/whatsnew.xml`. 키 없이 열리고 2026-12-18 19:40 KST에 `curl`과 로더로 세 기관 모두 200과 항목을 확인했다(기관마다 최근 10건, 발표 시각은 UTC ISO).
+- 코드: `src/lib/centralBankFeed.ts`(파싱·분류), `src/app/api/central-banks/route.ts`(5분 메모리 캐시 + CDN 5분, 실패 시 `no-store`), `src/components/globe/macro/CentralBankFeedStrip.tsx`·`useCentralBankFeed.ts`. 마운트는 `PolymarketPanel.tsx`의 `MacroSignalStrip` 아래 한 줄이다.
+- `Promise.allSettled`로 기관별로 따로 읽는다. 한 기관이 죽으면 그 기관만 빼고 `sources`에 `ok:false`를 남기며, 셋 다 실패하면 `ok:false`와 빈 배열이다. 받은 값이 없으면 화면은 빈칸이라고 적는다.
+- Fed 전체 피드는 규제·집행 조치가 대부분이라 통화정책·긴급 유동성·스왑·외환·QT/QE 항목만 더한다. 기관별 최근 10건만 싣는다.
+- `tier: "high"`는 금리 결정(FOMC 성명·의사록·경제 전망, ECB 통화정책 결정·성명, BOJ Money Market Operations 지침 변경·보완예금기관 약관 개정), 긴급 유동성·스왑·외환 개입, QT/QE다. 연구논문(`(Research Paper)`)과 통계 표는 제목에 ETF 매입 같은 말이 있어도 normal이다. 핵심어는 `centralBankFeed.ts`의 사전에서 최대 4개를 뽑는다.
+- 화면: 기관 배지(FED·ECB·BOJ), `중요` 딱지, 발표 시각(UTC), 원문 링크, 핵심어 태그, 기관 필터와 「본부 위치」 단추(워싱턴 DC·프랑크푸르트·도쿄 좌표로 `onGoToLocation` 호출). 한/영 문구를 둔다. 처음 6건만 보이고 나머지는 펼친다.
+- 한계: 실제 화면은 브라우저로 못 봤다. 테스트는 픽스처로 파싱·분류·부분 실패·전체 실패를 지키고, 라이브 확인은 로더(`loadCentralBankFeed`)를 스크립트로 한 번 돌린 것뿐이다.
+
 ## 속보 ↔ 시세 연결 (2026-12-16)
 
 위쪽 속보 배너 아래에 그 속보와 걸리는 자산 1~2개를 심볼·전일 대비 등락률·미니 스파크라인 칩으로 붙이고, 칩을 누르면 속보가 들어온 시각에 세로선 핀을 꽂은 시세 창이 열린다.
