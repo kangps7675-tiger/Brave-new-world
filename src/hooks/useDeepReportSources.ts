@@ -37,8 +37,8 @@ export type DeepSourcesState = {
   failedSources: number;
 };
 
-let cache: { at: number; value: DeepSourcesState } | null = null;
-let inflight: Promise<DeepSourcesState> | null = null;
+const caches = new Map<number, { at: number; value: DeepSourcesState }>();
+const inflights = new Map<number, Promise<DeepSourcesState>>();
 
 function toItem(row: RawRow): ResearchItem | null {
   const url = typeof row.url === "string" ? row.url.trim() : "";
@@ -61,9 +61,12 @@ function toItem(row: RawRow): ResearchItem | null {
   };
 }
 
-function load(): Promise<DeepSourcesState> {
+function load(days: number): Promise<DeepSourcesState> {
+  const cache = caches.get(days);
   if (cache && Date.now() - cache.at < TTL_MS) return Promise.resolve(cache.value);
-  inflight ??= fetch("/api/deep-report-sources?days=30", { cache: "no-store" })
+  const pending = inflights.get(days);
+  if (pending) return pending;
+  const request = fetch(`/api/deep-report-sources?days=${days}`, { cache: "no-store" })
     .then((res) => (res.ok ? (res.json() as Promise<Payload>) : null))
     .then((json): DeepSourcesState => {
       const items = (json?.items ?? []).map(toItem).filter((item): item is ResearchItem => Boolean(item));
@@ -75,27 +78,30 @@ function load(): Promise<DeepSourcesState> {
         failedSources,
       };
       // 못 받은 결과는 기억하지 않는다 — 다음에 열면 바로 다시 시도한다
-      if (state.state === "ready") cache = { at: Date.now(), value: state };
+      if (state.state === "ready") caches.set(days, { at: Date.now(), value: state });
       return state;
     })
     .catch((): DeepSourcesState => ({ items: [], state: "failed", failedSources: 0 }))
     .finally(() => {
-      inflight = null;
+      inflights.delete(days);
     });
-  return inflight;
+  inflights.set(days, request);
+  return request;
 }
 
-export function useDeepReportSources(enabled = true): DeepSourcesState {
-  const [value, setValue] = useState<DeepSourcesState>(() => cache?.value ?? { items: [], state: "loading", failedSources: 0 });
+export function useDeepReportSources(enabled = true, days = 30): DeepSourcesState {
+  const [value, setValue] = useState<DeepSourcesState>(
+    () => caches.get(days)?.value ?? { items: [], state: "loading", failedSources: 0 },
+  );
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    void load().then((next) => {
+    void load(days).then((next) => {
       if (alive) setValue(next);
     });
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, days]);
   return value;
 }

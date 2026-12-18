@@ -142,8 +142,12 @@ import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
+import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
+import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { armArrivalAudioWake } from "@/lib/arrivalSound";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
+import type { FlashAlert } from "@/lib/flashAlert";
+import { newsStreamItemForAlert } from "@/lib/news/flashAlertDossier";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
@@ -6441,11 +6445,17 @@ export function GlobeDashboard({
    * 하단 뉴스 창에서 기사를 골랐을 때 — 외부 원문으로 나가지 않고 그 사건의 양피지 사건 파일을 연다.
    * 이미 속보 목록에 있는 기사는 그 ID로 바로 열고, 없는 RSS 기사는 제목·요약·출처·시각·원문 URL로
    * 즉석 사건을 만들어 목록에 끼워 넣는다(원문은 사건 파일 안의 원문 링크로 연다).
+   *
+   * `options.point`는 제목에서 읽은 좌표 대신 쓸 자리다(위쪽 속보 배너는 배너가 맞춘 좌표를 넘긴다).
+   * `options.fly === false`면 부르는 쪽이 지도는 이미 옮겼으므로 다시 날지 않고 사건 파일만 바로 연다.
    */
   const openNewsDossier = useCallback(
-    (article: NewsStreamItem) => {
+    (
+      article: NewsStreamItem,
+      options: { point?: { lat: number; lng: number } | null; fly?: boolean } = {},
+    ) => {
       const ko = labelLanguage !== "en";
-      const point = resolveNewsCoords(article);
+      const point = options.point !== undefined ? options.point : resolveNewsCoords(article);
       const built = stackItemFromNewsItem(article, ko, point ?? undefined);
       if (!built) return;
       dismissLayerPanel(true);
@@ -6462,6 +6472,10 @@ export function GlobeDashboard({
         if (isMobileFeedViewport) openMobileFeedItem(targetId);
         else revealDeskItem(targetId);
       };
+      if (options.fly === false) {
+        after();
+        return;
+      }
       // 좌표를 아는 기사는 지도가 먼저 착지한 뒤 사건 파일이 열린다(모르면 지금처럼 바로)
       flyThenOpen({
         coords: hasStackLocation(built) ? { lat: built.lat, lng: built.lng } : null,
@@ -6480,6 +6494,25 @@ export function GlobeDashboard({
       openMobileFeedItem,
       revealDeskItem,
     ],
+  );
+
+  /**
+   * 위쪽 속보 배너를 눌렀을 때 — 배너가 가리킨 속보의 양피지 사건 파일을 바로 연다.
+   * 지도 이동은 배너의 onFlyTo가 이미 했으므로 여기서는 다시 날지 않는다(fly: false).
+   * 같은 속보를 뉴스 목록에서 id·원문 주소·제목으로 찾고, 없으면 배너가 들고 있는 값으로 즉석에서 만든다.
+   * 좌표는 배너가 내용에서 다시 맞춘 값이므로 제목에서 추정한 좌표 대신 그 값을 사건 파일 핀에 쓴다.
+   */
+  const openAlertDossier = useCallback(
+    (alert: FlashAlert) => {
+      const item = newsStreamItemForAlert(alert, deskNewsPool);
+      const lat = alert.lat;
+      const lng = alert.lng;
+      openNewsDossier(item, {
+        fly: false,
+        ...(lat != null && lng != null ? { point: { lat, lng } } : {}),
+      });
+    },
+    [deskNewsPool, openNewsDossier],
   );
 
   /**
@@ -6558,18 +6591,24 @@ export function GlobeDashboard({
    */
   const bannerArrivals = useMemo(
     () =>
-      deskItems.slice(0, 30).map((it) => ({
-        id: it.id,
-        title: layerPrefs.labelLanguage === "en" ? it.titleEn || it.title : it.title,
-        at: it.at,
-        lat: Number.isFinite(it.lat) ? it.lat : null,
-        lng: Number.isFinite(it.lng) ? it.lng : null,
-        source: it.sourceLabel ?? null,
-        category: deskCategory(it, liveDeskShipIds.has(it.id)),
-        text: flashMatchText(it),
-        // 출처가 직접 보낸 좌표만 믿는다 — RSS 좌표는 제목·본문에서 추정한 값이라 속보 내용으로 다시 맞춘다
-        coordsFromSource: hasSourceLocation(it),
-      })),
+      deskItems.slice(0, 30).map((it) => {
+        const pub = it.times?.publishedAt;
+        return {
+          id: it.id,
+          title: layerPrefs.labelLanguage === "en" ? it.titleEn || it.title : it.title,
+          at: it.at,
+          lat: Number.isFinite(it.lat) ? it.lat : null,
+          lng: Number.isFinite(it.lng) ? it.lng : null,
+          source: it.sourceLabel ?? null,
+          category: deskCategory(it, liveDeskShipIds.has(it.id)),
+          text: flashMatchText(it),
+          // 출처가 직접 보낸 좌표만 믿는다 — RSS 좌표는 제목·본문에서 추정한 값이라 속보 내용으로 다시 맞춘다
+          coordsFromSource: hasSourceLocation(it),
+          // 배너를 누르면 이 속보의 양피지 사건 파일을 연다 — 같은 글을 찾을 단서와 발행 시각을 함께 싣는다
+          url: it.url ?? null,
+          publishedAt: new Date(Number.isFinite(pub) ? (pub as number) : it.at).toISOString(),
+        };
+      }),
     [deskItems, layerPrefs.labelLanguage, liveDeskShipIds],
   );
 
@@ -7292,7 +7331,7 @@ export function GlobeDashboard({
               },
               {
                 id: "quake",
-                label: labelLanguage === "en" ? "Quakes" : "지진",
+                label: labelLanguage === "en" ? "Energy·Quakes" : "에너지·지진",
                 title:
                   labelLanguage === "en"
                     ? "Energy facility earthquakes & thermal hotspots · USGS · FIRMS"
@@ -7439,6 +7478,15 @@ export function GlobeDashboard({
                     onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
                   />
                 ),
+              },
+              {
+                id: "thinktank",
+                label: labelLanguage === "en" ? "Think" : "싱크탱크",
+                title:
+                  labelLanguage === "en"
+                    ? "Think tank analysis · CSIS, ISW, RUSI, Beyond Parallel and more"
+                    : "싱크탱크 분석 · CSIS·ISW·RUSI·비욘드 패러렐 등 연구기관 보고서",
+                content: <ThinkTankFeedPanel lang={labelLanguage} compact={isPhoneUi} />,
               },
             ]}
           />
@@ -7938,6 +7986,7 @@ export function GlobeDashboard({
             <FlashAlertOverlay
               lang={labelLanguage}
               onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
+              onOpenBreakingDossier={openAlertDossier}
             />
             <LiveTelemetryStrip
               lang={labelLanguage}
@@ -8352,6 +8401,8 @@ export function GlobeDashboard({
       {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다 */}
       <MacroBannerWatcher lang={labelLanguage} enabled={!landingCurtainActive} />
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
+      {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
+      <ThinkTankReaderModal lang={labelLanguage} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}

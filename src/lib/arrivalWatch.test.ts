@@ -12,7 +12,7 @@ import {
   resetArrivalWatch,
   type ArrivalItem,
 } from "./arrivalWatch";
-import { getFlashAlertState, resetFlashAlert, type FlashMarketMove } from "./flashAlert";
+import { flashTone, getFlashAlertState, resetFlashAlert, type FlashMarketMove } from "./flashAlert";
 
 const item = (id: string, title = `사건 ${id}`): ArrivalItem => ({
   id,
@@ -248,6 +248,33 @@ describe("속보 도착 → 화면 번쩍임", () => {
     expect(getFlashAlertState().edge?.kind).toBe("breaking");
   });
 
+  it("배너에 원본 속보 id·원문 주소·발행 시각을 함께 싣는다 — 누르면 사건 파일을 찾을 단서", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "news-42",
+            title: "호르무즈 통항 중단",
+            lat: 26.5,
+            lng: 56.2,
+            source: "Reuters",
+            category: "strike" as const,
+            url: "https://example.com/story",
+            publishedAt: "2026-12-18T20:00:00.000Z",
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.newsId).toBe("news-42");
+    expect(banner?.url).toBe("https://example.com/story");
+    expect(banner?.publishedAt).toBe("2026-12-18T20:00:00.000Z");
+  });
+
   it("추정 좌표가 속보 내용과 다르면 내용에서 찾은 곳으로 날아갈 좌표를 맞춘다", () => {
     noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
     noteArrivalSnapshot(
@@ -314,21 +341,21 @@ describe("속보 도착 → 화면 번쩍임", () => {
     noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
     noteArrivalSnapshot(
       {
-        news: [item("b", "이란, 호르무즈 해협 봉쇄 선언"), item("a")],
+        news: [item("b", "호르무즈 해협서 유조선 피격, 선원 2명 사망"), item("a")],
         db: counts(),
         marketFor: (candidate) => (candidate.id === "b" ? move : null),
       },
       afterSettle,
     );
     const banner = getFlashAlertState().banner;
-    expect(banner?.title).toBe("이란, 호르무즈 해협 봉쇄 선언");
+    expect(banner?.title).toBe("호르무즈 해협서 유조선 피격, 선원 2명 사망");
     expect(banner?.market).toEqual(move);
   });
 
   it("마켓 목록을 아직 못 받았으면 시장 줄 없이 선다 — 짝을 지어내지 않는다", () => {
     noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
-    noteArrivalSnapshot({ news: [item("b", "이란, 호르무즈 해협 봉쇄 선언"), item("a")], db: counts() }, afterSettle);
-    expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 해협 봉쇄 선언");
+    noteArrivalSnapshot({ news: [item("b", "호르무즈 해협서 유조선 피격, 선원 2명 사망"), item("a")], db: counts() }, afterSettle);
+    expect(getFlashAlertState().banner?.title).toBe("호르무즈 해협서 유조선 피격, 선원 2명 사망");
     expect(getFlashAlertState().banner?.market).toBeNull();
   });
 
@@ -349,14 +376,65 @@ describe("속보 도착 → 화면 번쩍임", () => {
       {
         news: [
           item("stock", "Nvidia earnings beat estimates as data center revenue jumps"),
-          item("geo", "이란, 호르무즈 해협 봉쇄 선언"),
+          item("geo", "이란, 호르무즈 해협서 유조선 피격"),
           item("a"),
         ],
         db: counts(),
       },
       afterSettle,
     );
+    expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 해협서 유조선 피격");
+  });
+
+  it("봉쇄·쿠데타 같은 기존 중요 지정학 속보는 그대로 위쪽 배너를 세운다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          item("b", "이란, 호르무즈 해협 봉쇄 선언"),
+          item("c", "Military coup underway in capital, president detained"),
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    expect(getArrivalWatchState().notice?.kind).toBe("news");
     expect(getFlashAlertState().banner?.title).toBe("이란, 호르무즈 해협 봉쇄 선언");
+    expect(getFlashAlertState().edge).not.toBeNull();
+  });
+
+  it("같은 순간에 봉쇄·쿠데타와 전선 진격·후퇴·반격이 오면 전선 기동이 배너로 간다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          item("blockade", "이란, 호르무즈 해협 봉쇄 선언"),
+          item("counter", "우크라이나군 반격 개시"),
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    expect(getFlashAlertState().banner?.title).toBe("우크라이나군 반격 개시");
+    expect(getFlashAlertState().edge?.kind).toBe("breaking");
+  });
+
+  it("같은 순간에 탄도미사일 발사와 전선 타격이 오면 전선 타격이 배너로 간다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          item("dprk", "북한, 동해로 탄도미사일 발사"),
+          item("hit", "키이우에 미사일 공습으로 5명 사망"),
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    expect(getFlashAlertState().banner?.title).toBe("키이우에 미사일 공습으로 5명 사망");
   });
 });
 
@@ -365,11 +443,64 @@ describe("배너에 세울 한 건 고르기", () => {
 
   it("예측 마켓과 걸린 글이 같은 순간의 다른 속보를 이긴다", () => {
     const picked = pickBannerArrival(
-      [item("a", "키이우에 미사일 공습으로 5명 사망"), item("b", "이란, 호르무즈 해협 봉쇄 선언")],
+      [item("a", "하르키우 드론 공습으로 2명 사망"), item("b", "키이우에 미사일 공습으로 5명 사망")],
       (candidate) => (candidate.id === "b" ? move : null),
     );
     expect(picked?.item.id).toBe("b");
     expect(picked?.market).toEqual(move);
+  });
+
+  it("전선의 실제 타격이 북한 탄도미사일 발사·거시 속보보다 먼저다", () => {
+    expect(
+      pickBannerArrival([
+        item("dprk", "북한, 동해로 탄도미사일 발사"),
+        item("strike", "키이우에 미사일 공습으로 5명 사망"),
+      ])?.item.id,
+    ).toBe("strike");
+    expect(
+      pickBannerArrival([
+        item("macro", "Fed cuts interest rates by 25 basis points"),
+        item("strike", "러시아군, 하르키우 대규모 포격으로 민간인 피해"),
+      ])?.item.id,
+    ).toBe("strike");
+  });
+
+  it("중요 지정학 속보(봉쇄·교리·신무기·쿠데타)는 그대로 경보 후보(3)다", () => {
+    expect(pickBannerArrival([item("blockade", "이란, 호르무즈 해협 봉쇄 선언")])?.item.id).toBe("blockade");
+    expect(
+      pickBannerArrival([item("doctrine", "Russia revises nuclear doctrine, lowers threshold for use")])?.item.id,
+    ).toBe("doctrine");
+    expect(pickBannerArrival([item("weapons", "한국, 신형 전투기 실전 배치")])?.item.id).toBe("weapons");
+    expect(pickBannerArrival([item("coup", "대통령, 비상계엄 선포")])?.item.id).toBe("coup");
+  });
+
+  it("전선 전투·기동(4)은 봉쇄·교리·신무기·쿠데타(3)보다 먼저 배너로 간다", () => {
+    const important: ArrivalItem[] = [
+      item("blockade", "이란, 호르무즈 해협 봉쇄 선언"),
+      item("doctrine", "Russia revises nuclear doctrine, lowers threshold for use"),
+      item("weapons", "한국, 신형 전투기 실전 배치"),
+      item("coup", "대통령, 비상계엄 선포"),
+    ];
+    for (const [id, title] of [
+      ["advance", "러시아군, 쿠르스크로 진격"],
+      ["retreat", "러시아군 전선 후퇴"],
+      ["counter", "우크라이나군 반격 개시"],
+      ["drone", "키이우에 드론 공격으로 2명 사망"],
+      ["bombing", "Russian bombing destroys hospital in Sumy"],
+      ["assault", "Russian assault on Avdiivka repelled"],
+    ] as const) {
+      expect(pickBannerArrival([...important, item(id, title)])?.item.id).toBe(id);
+    }
+  });
+
+  it("전선(front) 속보도 본문에 실제 타격이 있으면 후보가 된다", () => {
+    const front: ArrivalItem = {
+      ...item("f", "전선 상황"),
+      text: "아브디이우카 인근에서 포격으로 2명 사망",
+      category: "front",
+    };
+    expect(pickBannerArrival([front])?.item.id).toBe("f");
+    expect(pickBannerArrival([{ ...front, text: "훈련이 이어지고 있다" }])).toBeNull();
   });
 
   it("걸린 글이 없으면 맨 앞의 지정학 속보 하나", () => {
@@ -425,7 +556,7 @@ describe("위쪽 가운데 경보는 큰 것만, 큰 것부터", () => {
       item("b", "이란, 호르무즈 해협 봉쇄 선언"),
       item("c", "키이우에 미사일 공습으로 5명 사망"),
     ]);
-    expect(picked?.item.id).toBe("b");
+    expect(picked?.item.id).toBe("c");
   });
 
   it("심각도가 같으면 예측 마켓과 걸린 글이 먼저다", () => {
@@ -445,5 +576,124 @@ describe("위쪽 가운데 경보는 큰 것만, 큰 것부터", () => {
 
   it("경보 후보가 하나도 없으면 null", () => {
     expect(pickBannerArrival([item("a", "한미 연합 훈련 시작"), item("b", "G20 정상회의 개막")])).toBeNull();
+  });
+});
+
+describe("국책·전략 인프라 투자 도착 → 금색(gold) 배너", () => {
+  const BASE = 1_000;
+  const afterSettle = BASE + ARRIVAL_SETTLE_MS;
+
+  beforeEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  afterEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  it("AI 데이터센터 착공 속보는 분류가 capex로 바뀌고 금색 톤으로 선다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "b",
+            title: "Meta breaks ground on $2 billion AI data center in Louisiana",
+            lat: 30.5,
+            lng: -91.2,
+            source: "Reuters",
+            category: "flash" as const,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.kind).toBe("breaking");
+    expect(banner?.category).toBe("capex");
+    expect(flashTone(banner!)).toBe("gold");
+    expect(getFlashAlertState().edge?.category).toBe("capex");
+    expect(flashTone(getFlashAlertState().edge!)).toBe("gold");
+  });
+
+  it("CHIPS Act 보조금·국부펀드 계약·원전 수주도 금색 배너로 선다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          item("b", "Commerce awards Micron $6.1 billion under CHIPS Act"),
+          item("c", "두산에너빌리티, 체코 원전 24조원 수주"),
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.category).toBe("capex");
+    expect(flashTone(banner!)).toBe("gold");
+    expect([
+      "Commerce awards Micron $6.1 billion under CHIPS Act",
+      "두산에너빌리티, 체코 원전 24조원 수주",
+    ]).toContain(banner?.title);
+  });
+
+  it("주가 기사 모양이어도 확정된 대형 투자가 제목에 있으면 시황 필터를 통과해 금색으로 선다", () => {
+    // isFinanceOnlyBannerItem은 «stock» + «jumps» 때문에 시황으로 보지만, 커밋 $80B는 사건이다
+    const title = "Nvidia stock jumps after committing $80 billion to AI data centers";
+    const picked = pickBannerArrival([item("a", title)]);
+    expect(picked?.item.id).toBe("a");
+
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [{ id: "b", title, lat: 37.3, lng: -121.9, source: "CNBC" }, item("a")], db: counts() },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.category).toBe("capex");
+    expect(flashTone(banner!)).toBe("gold");
+  });
+
+  it("루머·검토·전망과 주가 반응 기사는 금색 배너로 서지 않는다", () => {
+    const rumored = [
+      "Samsung may build $10 billion chip plant in Texas",
+      "EU considering $5 billion CHIPS Act subsidy",
+      "PIF in talks to invest $50 billion in AI data centers",
+      "정부, AI 데이터센터 10조원 투자 검토 중",
+      "국내 반도체 보조금 5조원 전망",
+      "Chip stocks surge on CHIPS Act optimism",
+      "반도체주 급등… CHIPS Act 수혜 기대감",
+    ];
+    for (const title of rumored) {
+      expect(pickBannerArrival([item("x", title)])).toBeNull();
+    }
+  });
+
+  it("분류가 «타격»인 속보는 capex 판별이 걸려도 타격 분류를 유지한다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "b",
+            title: "Russian missile strike hits $10 billion semiconductor plant in Kyiv",
+            lat: 50.45,
+            lng: 30.52,
+            source: "Reuters",
+            category: "strike" as const,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.category).toBe("strike");
+    expect(flashTone(banner!)).toBe("breaking");
   });
 });

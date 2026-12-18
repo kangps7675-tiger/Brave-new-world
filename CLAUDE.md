@@ -328,6 +328,16 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 거시경제 일정 경보(FOMC·CPI·고용·PCE·ECB·BOJ·OPEC+ 발표 D-0·D-1)는 `MacroBannerWatcher`가 `announcementCalendar.ts`로 따로 세우고, 이 기준을 거치지 않는다. 폴리마켓 급등·급락 경보(`usePolymarketSpikeAlerts`)도 마찬가지다.
 - 낱말 목록과 3이라는 문턱은 사례 몇 개로 잡은 시작값이다. 피드에서 큰 사건이 안 뜨거나 작은 일이 뜨면 `bannerSeverity.test.ts`에 제목을 한 줄 더하고 고친다. 실제 피드로는 확인하지 못했다.
 
+## 속보 배너를 누르면 사건 파일도 바로 열린다 (2026-12-19)
+
+위쪽 속보 배너를 누르면 지구본이 그 자리로 날아가는 것과 함께 그 속보의 양피지 사건 파일이 바로 열린다. 매크로 배너(`alert.macro`)를 누르면 매크로 리포트가, 실물 시장 급변 배너(`alert.marketSurge`)를 누르면 겹침 차트가 열리는 동작은 그대로다.
+- 누른 뒤 할 일은 `FlashAlertOverlay.tsx`의 `activateFlashBanner`에 모여 있다. 속보 배너는 `onFlyTo`(좌표가 있을 때)와 `onOpenBreakingDossier`를 차례로 부르고 배너를 내린다. 좌표가 없어도 사건 파일은 열린다.
+- 배너는 `arrivalWatch`가 `pushFlashAlert`로 세우면서 원본 속보 id(`newsId`), 원문 주소(`url`), 발행 시각(`publishedAt`)을 함께 싣는다. `deskItems`의 `url`과 `times.publishedAt`을 그대로 넘긴 값이다.
+- `GlobeDashboard`의 `openAlertDossier`가 `src/lib/news/flashAlertDossier.ts`로 뉴스 목록(`deskNewsPool`)에서 같은 속보를 id → 원문 주소 → 제목 순으로 찾고, 없으면 배너가 들고 있는 값으로 `NewsStreamItem`을 하나 만들어 `openNewsDossier`로 연다. 라이부아맵·UKMTO처럼 뉴스 목록에 없는 속보는 사건 스택에 같은 id가 있어 그 사건 파일이 열린다.
+- 지도 이동은 배너의 `onFlyTo`가 이미 하므로 `openNewsDossier`는 `fly: false`로 부른다. 사건 파일 핀 좌표는 제목에서 다시 읽지 않고 배너가 맞춘 좌표를 넘긴다(`options.point`).
+- 속보 배너의 버튼 글자는 «위치로 가기»에서 «사건 파일 열기»로 바꿨다. 좌표가 없던 속보도 이제 누를 수 있다.
+- 한계: 실제 배너를 띄워 사건 파일이 열리는 모습은 화면으로 보지 못했고 단위 테스트로만 확인했다.
+
 ## 거시 일정 경보는 결과까지 띄운다 (2026-12-17)
 
 일정 경보(`MacroBannerWatcher`, D-0·D-1)는 «오늘 발표»까지만 알리고 숫자를 말하지 않았다. 발표가 나오면 실제 결과를 위쪽 가운데 배너로 한 번 띄운다. 코드는 `src/lib/macroResultAlert.ts`(고르기·띄우기), `src/lib/macro/releaseResult.ts`(원문 해석), `releaseResultFetch.ts`(서버에서 읽기), `/api/macro-release?id=<일정 id>`다.
@@ -566,3 +576,9 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - flash: `GridBgpFlashWatcher`(GlobeDashboard, MarketSurgeWatcher 옆)가 두 라우트를 2분·5분마다 읽는다. 첫 스냅샷은 시장·국가별 기준선으로만 두고, 다음 스냅샷에 전에는 없던 경보가 새로 생기면 `pushFlashAlert`를 부른다. 전력은 기존 보라 톤(`kind: "market_surge"`), BGP는 기존 주황 속보 톤(`kind: "breaking"`, category `flash`, source `RIPEstat`)이다. `flashAlert.ts`와 `FlashAlertOverlay.tsx`는 손대지 않았다(다른 PR과 충돌을 피하려고). `marketSurge` 페이로드를 붙이면 기존 겹침 차트로 넘어가는데 그 차트가 전력 심볼을 모르기 때문에 붙이지 않았다. 그래서 전력 배너는 제목·좌표만 단 일반 배너로 서고, 화면 테두리만 보라색이다.
 - 라이선스: Elexon BMRS 공개 데이터는 상업 이용 가능(출처 표기 "Contains BMRS data © Elexon Limited copyright and database right <연도>"). SMARD는 CC BY 4.0("Bundesnetzagentur | SMARD.de"). RIPEstat은 약관 3.3에서 비상업 이용만 허용하고, 재포장과 유료 서비스 탑재는 RIPE NCC 서면 허가가 필요하다. 지금은 무료 티어만 켜져 있어 출처 표기와 함께 비상업으로 쓴다. 유료화를 켜기 전에 RIPE NCC(stat@ripe.net)에 문의하거나 BGP 칸을 유료 티어에서 빼야 한다.
 - 한계: 실제 브라우저 화면과 flash 배너·테두리는 못 봤다(샌드박스에 WebGL이 없다). 값은 로더(`loadPowerGrid`·`loadBgpRouting`) 라이브 실행과 단위 테스트로만 확인했다. RIPEstat은 시간별 집계 사이에 빈 시간이 있어 나라마다 최신 시각이 다르다(PS는 9시간 공백). Elexon·SMARD 경보 기준 150이 지금 시세(영국 130~167, 독일 132~219)보다 낮아 현재는 경고 딱지가 계속 켜져 있다. 기준은 쿼리로 조정하거나 상수를 올린다.
+
+## 오른쪽 도크 「에너지·지진」 칸 (2026-12-19)
+
+오른쪽 도크의 `quake` 칸은 지진(`USGS`)만이 아니라 에너지 시설 주변 열점(`FIRMS`)도 함께 보여 주는데 이름표가 「지진」이라 지진만 담은 칸처럼 읽혔다(필성 지시). 이름표를 「에너지·지진」(`Energy·Quakes`)으로 바꿨다. 칸 `id`(`quake`)와 제목 줄(`에너지 시설 지진·열점 이상 · USGS · FIRMS`)은 그대로다.
+- 이름표는 26rem 한 줄에 들어가도록 두 글자로 짧게 쓰는 규칙(`RightDockEntry.label` 주석)을 이 칸만 넘는다. 좁아지면 줄이 접히고(`flex-wrap`) 넘치면 이름표가 잘린다(`truncate`).
+- 한계: 실제 화면에서 이름표 줄이 한 줄에 들어가는지 보지 못했다(샌드박스에 WebGL이 없다).
