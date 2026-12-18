@@ -67,6 +67,25 @@ export function topLayerItemIds(
 export const CATEGORY_SEED_RECOMMENDED: Record<string, string[]> = {
   conflict: ["ukraine", "disputes", "gdelt-war"],
   energy: ["oil-pipelines", "gas-pipelines", "lng-terminals"],
-  transport: ["shipping-lanes", "ais", "critical-nodes"],
-  military: ["military-bases", "us-carriers", "adsb"],
+  transport: ["air-traffic", "ais", "shipping"],
+  military: ["military-air", "military-bases", "allied-blocs"],
 };
+
+/**
+ * 카테고리를 접어 보여 줄 때 "더 보기" 뒤로 숨기지 않는 항공·선박 토글.
+ * 지정학 모드에서 민항기 · 군용기 · 선박을 바로 켤 수 있게 한다.
+ */
+export const PINNED_LAYER_ITEM_IDS: readonly string[] = ["air-traffic", "military-air", "ais"];
+
+/**
+ * 접힌 카테고리에서 보여 줄 항목 — 추천/켜진 항목에 더해 고정 항목은 항상 남긴다.
+ */
+export function pickCollapsedVisibleItems<T extends { id: string; checked: boolean }>(
+  items: T[],
+  recommendedIds: Iterable<string>,
+  pinnedIds: readonly string[] = PINNED_LAYER_ITEM_IDS,
+): T[] {
+  const recommended = new Set(recommendedIds);
+  const pinned = new Set(pinnedIds);
+  return items.filter((item) => recommended.has(item.id) || item.checked || pinned.has(item.id));
+}

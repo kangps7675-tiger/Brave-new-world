@@ -16,6 +16,7 @@ import { getGlobeLod } from "@/lib/globeLod";
 import { filterCoreOperationalAircraft } from "@/lib/milAircraftRole";
 import { recordLivePacket } from "@/lib/liveTelemetry";
 import { createFirstCommitGate } from "@/lib/liveLayerStagger";
+import { sameAircraftList, sameAisVesselList } from "@/lib/liveSnapshotDedupe";
 import {
   airTrafficDistNm,
   liveAirTrafficFetchMax,
@@ -121,6 +122,23 @@ export function useLiveVesselAirPolling({
   milCoreOnlyRef.current = showMilitaryAirCoreOnly;
 
   /**
+   * 이미 한 번이라도 데이터를 받았는지 — 첫 로딩에만 loading 표시를 토글한다.
+   * 매 폴링마다 set*Loading(true/false)을 왕복하면 대시보드가 폴링마다 두 번씩 다시 그려진다.
+   */
+  const aisLoadedRef = useRef(false);
+  const milLoadedRef = useRef(false);
+  const civLoadedRef = useRef(false);
+  /** 응답을 기다리는 사이 레이어가 꺼졌는지 확인용 — 꺼졌으면 늦게 온 응답을 버린다 */
+  const showAisRef = useRef(showAis);
+  showAisRef.current = showAis;
+  const showMilRef = useRef(showMilitaryActivity);
+  showMilRef.current = showMilitaryActivity;
+  const showCivRef = useRef(showAirTraffic);
+  showCivRef.current = showAirTraffic;
+  const economyRef = useRef(isEconomyViewer);
+  economyRef.current = isEconomyViewer;
+
+  /**
    * 카메라 조작·백그라운드 탭이면 이번 새로고침을 미룬다.
    * 예전엔 그냥 버려서, 첫 로드·드래그 직후엔 다음 폴링(최대 ~1분)까지 항적이 비어 보였다.
    * 카메라 때문에 미룬 건 짧게 다시 시도하고, 숨겨진 탭은 복귀 시 되살린다(아래 effect).
@@ -161,9 +179,11 @@ export function useLiveVesselAirPolling({
   } | null>(null);
 
   const refreshAis = useCallback(async () => {
+    if (!showAis) return;
     if (deferOrRetry("ais")) return;
-    setAisLoading(true);
-    setAisError(null);
+    const firstLoad = !aisLoadedRef.current;
+    if (firstLoad) setAisLoading(true);
+    setAisError((prev) => (prev === null ? prev : null));
 
     try {
       const max = liveAisFetchMax();
@@ -213,13 +233,22 @@ export function useLiveVesselAirPolling({
         const retryPayload = (await retry.json()) as { vessels?: AisVessel[] };
         vessels = (retryPayload.vessels || []).slice(0, max);
       }
-      aisCommitRef.current(() => setAisVessels(vessels));
+      // 응답을 기다리는 사이 레이어가 꺼졌으면 버린다
+      if (!showAisRef.current) return;
+      aisCommitRef.current(() => {
+        if (!showAisRef.current) return;
+        aisLoadedRef.current = true;
+        // 위치·식별자·상태가 직전과 같으면 setState를 건너뛴다 (같은 배열을 돌려주면 React가 리렌더를 건너뛴다)
+        setAisVessels((prev) => (sameAisVesselList(prev, vessels) ? prev : vessels));
+      });
       // 실제 응답이 왔다 — 지구본 아래 수신 점이 이 순간 번진다
       recordLivePacket("ais");
     } catch (error) {
-      setAisError(error instanceof Error ? error.message : "AIS 로드 실패");
+      if (!showAisRef.current) return;
+      const message = error instanceof Error ? error.message : "AIS 로드 실패";
+      setAisError((prev) => (prev === message ? prev : message));
     } finally {
-      setAisLoading(false);
+      if (firstLoad) setAisLoading(false);
     }
   }, [
     deferOrRetry,
@@ -229,6 +258,7 @@ export function useLiveVesselAirPolling({
     setAisError,
     setAisLoading,
     setAisVessels,
+    showAis,
   ]);
 
   const refreshDisguisedVessels = useCallback(async () => {
@@ -253,14 +283,11 @@ export function useLiveVesselAirPolling({
   }, [deferOrRetry, setDisguisedError, setDisguisedLoading, setDisguisedVessels]);
 
   const refreshMilAircraft = useCallback(async () => {
-    if (isEconomyViewer) {
-      milAllRef.current = [];
-      setMilAircraft([]);
-      return;
-    }
+    if (isEconomyViewer || !showMilitaryActivity) return;
     if (deferOrRetry("mil")) return;
-    setMilLoading(true);
-    setMilError(null);
+    const firstLoad = !milLoadedRef.current;
+    if (firstLoad) setMilLoading(true);
+    setMilError((prev) => (prev === null ? prev : null));
 
     try {
       const max = liveMilFetchMax();
@@ -276,30 +303,46 @@ export function useLiveVesselAirPolling({
         throw new Error(payload.error || `ADS-B mil 요청 실패: ${response.status}`);
       }
 
+      if (economyRef.current || !showMilRef.current) return;
       const all = (payload.aircraft || []).slice(0, max);
+      const nextList = milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all;
       milAllRef.current = all;
-      milCommitRef.current(() =>
-        setMilAircraft(milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all),
-      );
+      milCommitRef.current(() => {
+        if (economyRef.current || !showMilRef.current) return;
+        milLoadedRef.current = true;
+        setMilAircraft((prev) => (sameAircraftList(prev, nextList) ? prev : nextList));
+      });
       recordLivePacket("adsb");
     } catch (error) {
-      setMilError(error instanceof Error ? error.message : "ADS-B mil 로드 실패");
+      if (economyRef.current || !showMilRef.current) return;
+      const message = error instanceof Error ? error.message : "ADS-B mil 로드 실패";
+      setMilError((prev) => (prev === message ? prev : message));
     } finally {
-      setMilLoading(false);
+      if (firstLoad) setMilLoading(false);
     }
-  }, [deferOrRetry, isEconomyViewer, setMilAircraft, setMilError, setMilLoading]);
+  }, [
+    deferOrRetry,
+    isEconomyViewer,
+    setMilAircraft,
+    setMilError,
+    setMilLoading,
+    showMilitaryActivity,
+  ]);
 
   /** 필터를 바꾸면 받아 둔 목록에서 바로 다시 고른다 (새로 요청하지 않는다). */
   useEffect(() => {
     const all = milAllRef.current;
     if (all.length === 0) return;
-    setMilAircraft(showMilitaryAirCoreOnly ? filterCoreOperationalAircraft(all) : all);
+    const nextList = showMilitaryAirCoreOnly ? filterCoreOperationalAircraft(all) : all;
+    setMilAircraft((prev) => (sameAircraftList(prev, nextList) ? prev : nextList));
   }, [showMilitaryAirCoreOnly, setMilAircraft]);
 
   const refreshCivAircraft = useCallback(async () => {
+    if (!showAirTraffic) return;
     if (deferOrRetry("civ")) return;
-    setCivLoading(true);
-    setCivError(null);
+    const firstLoad = !civLoadedRef.current;
+    if (firstLoad) setCivLoading(true);
+    setCivError((prev) => (prev === null ? prev : null));
 
     try {
       const max = liveAirTrafficFetchMax();
@@ -331,6 +374,7 @@ export function useLiveVesselAirPolling({
         throw new Error(payload.error || `ADS-B traffic 요청 실패: ${response.status}`);
       }
 
+      if (!showCivRef.current) return;
       const next = (payload.aircraft || []).slice(0, max);
       recordLivePacket("adsb");
       if (!densify) {
@@ -344,23 +388,34 @@ export function useLiveVesselAirPolling({
           now,
         });
         if (verdict === "take") {
-          civCommitRef.current(() => setCivAircraft(next));
+          civCommitRef.current(() => {
+            if (!showCivRef.current) return;
+            civLoadedRef.current = true;
+            setCivAircraft((prevList) =>
+              sameAircraftList(prevList, next) ? prevList : next,
+            );
+          });
           civFleetRef.current = payload.demo ? null : { at: now, count: next.length };
         }
       } else {
         // 근접 densify: 로컬 응답을 앞에 두어 slice가 새 기체를 자르지 않게 한다.
-        civCommitRef.current(() =>
-          setCivAircraft((prev) => {
+        civCommitRef.current(() => {
+          if (!showCivRef.current) return;
+          civLoadedRef.current = true;
+          setCivAircraft((prevList) => {
             const localHex = new Set(next.map((ac) => ac.hex.toLowerCase()));
-            const fillers = prev.filter((ac) => !localHex.has(ac.hex.toLowerCase()));
-            return [...next, ...fillers].slice(0, Math.max(max, next.length));
-          }),
-        );
+            const fillers = prevList.filter((ac) => !localHex.has(ac.hex.toLowerCase()));
+            const merged = [...next, ...fillers].slice(0, Math.max(max, next.length));
+            return sameAircraftList(prevList, merged) ? prevList : merged;
+          });
+        });
       }
     } catch (error) {
-      setCivError(error instanceof Error ? error.message : "민간 항적 로드 실패");
+      if (!showCivRef.current) return;
+      const message = error instanceof Error ? error.message : "민간 항적 로드 실패";
+      setCivError((prev) => (prev === message ? prev : message));
     } finally {
-      setCivLoading(false);
+      if (firstLoad) setCivLoading(false);
     }
   }, [
     deferOrRetry,
@@ -369,6 +424,7 @@ export function useLiveVesselAirPolling({
     setCivAircraft,
     setCivError,
     setCivLoading,
+    showAirTraffic,
   ]);
 
   const refreshUsCarriers = useCallback(async () => {
@@ -487,7 +543,7 @@ export function useLiveVesselAirPolling({
   useEffect(() => {
     if (isEconomyViewer || !showMilitaryActivity) {
       milAllRef.current = [];
-      setMilAircraft([]);
+      setMilAircraft((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     void refreshMilAircraft();
@@ -500,7 +556,7 @@ export function useLiveVesselAirPolling({
   useEffect(() => {
     if (!showAirTraffic) {
       civFleetRef.current = null;
-      setCivAircraft([]);
+      setCivAircraft((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     void refreshCivAircraft();

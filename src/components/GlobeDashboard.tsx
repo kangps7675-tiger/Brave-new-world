@@ -1528,6 +1528,11 @@ export function GlobeDashboard({
     setActiveBasemapTone(basemapTone);
   }, [basemapTone]);
 
+  /** Ultra-Lite면 html[data-ultra-lite]로 알려 — 실시간 위치 태그의 장식 펄스를 CSS에서 멈춘다 */
+  useEffect(() => {
+    document.documentElement.dataset.ultraLite = ultraLite ? "1" : "0";
+  }, [ultraLite]);
+
   const tonedPathColors = useMemo(() => pathLayerColors(basemapTone), [basemapTone]);
   const tonedInfraColors = useMemo(() => infraColors(basemapTone), [basemapTone]);
   const tonedArmsEmbargoStroke = useMemo(

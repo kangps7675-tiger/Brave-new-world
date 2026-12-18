@@ -11,6 +11,7 @@ import {
   localizeLayerCategories,
   type LayerPanelLang,
 } from "@/lib/layerPanel/layerPanelLabels";
+import { LAYER_PANEL_MODE_ONLY } from "@/lib/layerPanel/modeVisibility";
 import { CRINK_INFRA_LAYERS, isAnyCrinkInfraEnabled } from "@/lib/crinkInfraCatalog";
 import type { CrinkInfraCategory } from "@/lib/crinkInfraLayers";
 import { type LabelLanguage, type LayerPrefs } from "@/lib/layerPrefs";
@@ -1641,8 +1642,36 @@ export function useLayerPanelCategories({
         title: "운송 · 통신",
         hint: isEconomyViewer
           ? "초크 · 항로 · 코리도 (시장 리스크)"
-          : "항로 · 해저 케이블 · 요충지",
+          : "민항기 · 선박 · 항로 · 해저 케이블",
         items: [
+          {
+            id: "air-traffic",
+            label: labelLanguage === "en" ? "Civil aircraft" : "민항기",
+            detail: showAirTraffic
+              ? labelLanguage === "en"
+                ? "Shown"
+                : "표시"
+              : labelLanguage === "en"
+                ? "Off · OpenSky global (with key)"
+                : "꺼짐 · OpenSky 전세계(자격증 있으면)",
+            checked: layerPrefs.showAirTraffic,
+            onChange: setShowAirTraffic,
+            accent: "blue",
+          },
+          {
+            id: "ais",
+            label: labelLanguage === "en" ? "Vessels (AIS)" : "선박 (AIS)",
+            detail: showAis
+              ? labelLanguage === "en"
+                ? "Shown"
+                : "표시"
+              : labelLanguage === "en"
+                ? "Off"
+                : "꺼짐",
+            checked: layerPrefs.showAis,
+            onChange: setShowAis,
+            accent: "blue",
+          },
           {
             id: "shipping",
             label: "해상 항로",
@@ -1808,20 +1837,6 @@ export function useLayerPanelCategories({
             onChange: setShowCriticalNodes,
             accent: "orange",
           },
-          {
-            id: "ais",
-            label: labelLanguage === "en" ? "Vessels (AIS)" : "선박 (AIS)",
-            detail: showAis
-              ? labelLanguage === "en"
-                ? "Shown"
-                : "표시"
-              : labelLanguage === "en"
-                ? "Off"
-                : "꺼짐",
-            checked: layerPrefs.showAis,
-            onChange: setShowAis,
-            accent: "blue",
-          },
           ...(isEconomyViewer || isLiveViewer
             ? []
             : [
@@ -1890,9 +1905,29 @@ export function useLayerPanelCategories({
                 },
               ]),
         ],
+        footer: (
+          <>
+            <button
+              type="button"
+              onClick={() => startTransition(() => void refreshCivAircraft())}
+              disabled={civLoading || !showAirTraffic}
+              className="w-full rounded-lg border border-sky-300/30 bg-sky-300/10 px-3 py-2 text-xs text-sky-100 transition hover:border-sky-200 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {civLoading
+                ? labelLanguage === "en"
+                  ? "Loading civil tracks…"
+                  : "민간 항적 불러오는 중…"
+                : labelLanguage === "en"
+                  ? "Refresh civil tracks"
+                  : "민간 항적 새로고침"}
+            </button>
+            {civError ? <p className="mt-2 text-xs leading-5 text-red-200">{civError}</p> : null}
+          </>
+        ),
         onToggleAll: (enabled) =>
           toggleCategoryPrefs({
             showShippingLanes: enabled,
+            showAirTraffic: enabled,
             ...(isEconomyViewer
               ? {
                   showBriTradeConnectivity: enabled,
@@ -1922,6 +1957,29 @@ export function useLayerPanelCategories({
         title: "군사 · 안보",
         hint: "기지, 항공, 정찰위성, 난민",
         items: [
+          {
+            id: "military-air",
+            label: labelLanguage === "en" ? "Military aircraft" : "군용기",
+            detail: showMilitaryActivity ? `표시 ${milAircraft.length.toLocaleString()}대` : "꺼짐",
+            checked: layerPrefs.showMilitaryActivity,
+            onChange: setShowMilitaryActivity,
+            accent: "red",
+            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
+            /** 세부 필터 — 헬기·경량기를 빼고 정찰·급유·수송·전투만 */
+            id: "military-air-core",
+            label: "핵심 작전 기체만",
+            detail: !showMilitaryActivity
+              ? "군용기를 켜면 적용"
+              : showMilitaryAirCoreOnly
+                ? `정찰·급유·수송·전투 ${milAircraft.length.toLocaleString()}대`
+                : "꺼짐 · 헬기·경량기까지 전부",
+            checked: layerPrefs.showMilitaryAirCoreOnly,
+            onChange: setShowMilitaryAirCoreOnly,
+            accent: "red",
+            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
+          },
           {
             id: "military-bases",
             label: "군사기지",
@@ -2108,29 +2166,6 @@ export function useLayerPanelCategories({
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {
-            id: "military-air",
-            label: "군사 항공기",
-            detail: showMilitaryActivity ? `표시 ${milAircraft.length.toLocaleString()}대` : "꺼짐",
-            checked: layerPrefs.showMilitaryActivity,
-            onChange: setShowMilitaryActivity,
-            accent: "red",
-            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
-          },
-          {
-            /** 세부 필터 — 헬기·경량기를 빼고 정찰·급유·수송·전투만 */
-            id: "military-air-core",
-            label: "핵심 작전 기체만",
-            detail: !showMilitaryActivity
-              ? "군사 항공기를 켜면 적용"
-              : showMilitaryAirCoreOnly
-                ? `정찰·급유·수송·전투 ${milAircraft.length.toLocaleString()}대`
-                : "꺼짐 · 헬기·경량기까지 전부",
-            checked: layerPrefs.showMilitaryAirCoreOnly,
-            onChange: setShowMilitaryAirCoreOnly,
-            accent: "red",
-            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
-          },
-          {
             id: "intel",
             label: "정보·감시 거점",
             detail: showIntelHotspots ? "정찰·감시 거점" : "꺼짐",
@@ -2309,14 +2344,6 @@ export function useLayerPanelCategories({
           : "허브, 데이터센터, 제재",
         items: [
           {
-            id: "air-traffic",
-            label: "항공기 운항",
-            detail: showAirTraffic ? "표시" : "꺼짐 · OpenSky 전세계(자격증 있으면)",
-            checked: layerPrefs.showAirTraffic,
-            onChange: setShowAirTraffic,
-            accent: "blue",
-          },
-          {
             id: "economic",
             label: "경제 중심지",
             detail: showEconomicCenters ? "금융·무역 허브" : "꺼짐",
@@ -2357,28 +2384,8 @@ export function useLayerPanelCategories({
             accent: "fuchsia",
           },
         ],
-        footer: (
-          <>
-            <button
-              type="button"
-              onClick={() => startTransition(() => void refreshCivAircraft())}
-              disabled={civLoading || !showAirTraffic}
-              className="w-full rounded-lg border border-sky-300/30 bg-sky-300/10 px-3 py-2 text-xs text-sky-100 transition hover:border-sky-200 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {civLoading
-                ? labelLanguage === "en"
-                  ? "Loading civil tracks…"
-                  : "민간 항적 불러오는 중…"
-                : labelLanguage === "en"
-                  ? "Refresh civil tracks"
-                  : "민간 항적 새로고침"}
-            </button>
-            {civError ? <p className="mt-2 text-xs leading-5 text-red-200">{civError}</p> : null}
-          </>
-        ),
         onToggleAll: (enabled) =>
           toggleCategoryPrefs({
-            showAirTraffic: enabled,
             showEconomicCenters: enabled,
             showAiDataCenters: enabled,
             showSanctionsEntities: enabled,
@@ -2391,52 +2398,6 @@ export function useLayerPanelCategories({
       : isEconomyViewer
         ? "economy"
         : "conflict";
-    const MODE_ONLY: Record<string, Array<"conflict" | "economy" | "live">> = {
-      "military-bases": ["conflict"],
-      "military-bases-us": ["conflict"],
-      "military-bases-rok": ["conflict"],
-      "military-bases-japan": ["conflict"],
-      "military-bases-philippines": ["conflict"],
-      "military-bases-eastern-nato": ["conflict"],
-      "military-air": ["conflict", "live"],
-      intel: ["conflict"],
-      "recon-satellites": ["conflict"],
-      "gps-interference": ["live"],
-      "disguised-vessels": ["conflict"],
-      "weekly-ship-moves": ["conflict"],
-      "gdelt-war": ["conflict"],
-      "gdelt-protest": ["conflict"],
-      "telegram-osint": ["conflict"],
-      neptun: ["conflict"],
-      "tzeva-adom": ["conflict"],
-      /** 전선·점령·타격 — 지정학 전용 */
-      ukraine: ["conflict"],
-      "ukraine-strikes-russia": ["conflict"],
-      "conflict-events": ["conflict"],
-      "war-zones": ["conflict"],
-      "conflict-zones": ["conflict"],
-      "ai-dc": ["economy"],
-      economic: ["economy"],
-      sanctions: ["economy"],
-      "air-traffic": ["economy", "live"],
-      "us-dfc-supply": ["economy"],
-      "bri-trade": ["economy"],
-      "gta-interventions": ["economy"],
-      "strategic-corridors": ["economy", "conflict"],
-      "sanctions-evasion-corridors": ["conflict"],
-      "ses-gauge": ["conflict"],
-      "gscpi-gauge": ["economy"],
-      ais: ["conflict", "economy", "live"],
-      shipping: ["conflict", "economy"],
-      "critical-nodes": ["conflict", "economy"],
-      "logistics-stress": ["conflict", "economy"],
-      "logistics-risk": ["economy"],
-      ports: ["economy", "conflict"],
-      airports: ["conflict", "economy"],
-      cables: ["conflict", "economy"],
-      "submarine-tunnels": ["conflict"],
-      "lsib-boundary": ["conflict"],
-    };
     const hideLegacy = conflictEventsReplaceLegacy();
     const hideLegacyIds = new Set<string>(LEGACY_CONFLICT_LAYER_IDS);
     const filterItems = (items: LayerToggleItem[]): LayerToggleItem[] =>
@@ -2444,7 +2405,7 @@ export function useLayerPanelCategories({
         .map((item) => {
           if (hideLegacy && hideLegacyIds.has(item.id)) return null;
           if (isLabPanelItem(item.id)) return null;
-          const modes = item.modes ?? MODE_ONLY[item.id];
+          const modes = item.modes ?? LAYER_PANEL_MODE_ONLY[item.id];
           if (modes && !modes.includes(mode)) return null;
           if (item.options?.length) {
             return { ...item, options: filterItems(item.options) };

@@ -1472,18 +1472,24 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   }
 }
 
+/*
+ * 실시간 위치 태그(최대 수십 개)의 펄스는 opacity만 움직인다.
+ * 예전엔 filter: drop-shadow(...)를 매 프레임 보간했는데, filter는 GPU 합성이 안 되는
+ * 속성이라 마커마다 페인팅이 반복돼 지도 프레임을 갉아먹었다. 글로우는 각 마커의 정적 filter로 남는다.
+ */
 .gdelt-location-tag-pin,
 .location-pin-marker.gdelt-news-pin {
   animation: cyber-pulse 2.4s ease-in-out infinite;
+  will-change: opacity;
 }
 
 @keyframes cyber-pulse {
   0%,
   100% {
-    filter: drop-shadow(0 0 4px rgba(0, 255, 204, 0.35));
+    opacity: 1;
   }
   50% {
-    filter: drop-shadow(0 0 10px rgba(0, 255, 204, 0.75));
+    opacity: 0.62;
   }
 }
 
@@ -1526,10 +1532,10 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
 @keyframes carrier-deployed-pulse {
   0%,
   100% {
-    filter: drop-shadow(0 0 4px rgba(220, 38, 38, 0.45));
+    opacity: 1;
   }
   50% {
-    filter: drop-shadow(0 0 12px rgba(220, 38, 38, 0.95));
+    opacity: 0.6;
   }
 }
 
@@ -2232,6 +2238,19 @@ html.map-moving .hero-breaking-confirmed,
 html.map-moving .hero-breaking-unverified,
 html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   animation-play-state: paused !important;
+}
+
+/*
+ * Ultra-Lite(가벼운 모드) — 실시간 위치 태그·항모 마커의 장식 펄스를 아예 끈다.
+ * GlobeDashboard가 html[data-ultra-lite]를 심는다. 정보(위치·색·라벨)는 그대로 남는다.
+ */
+html[data-ultra-lite="1"] .gdelt-location-tag-pin,
+html[data-ultra-lite="1"] .location-pin-marker.gdelt-news-pin,
+html[data-ultra-lite="1"] .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg,
+html[data-ultra-lite="1"] .carrier-marker-root.carrier-marker-deployed .carrier-status-badge,
+html[data-ultra-lite="1"] .carrier-legend-deck-swatch {
+  animation: none !important;
+  will-change: auto;
 }
 
 /*
