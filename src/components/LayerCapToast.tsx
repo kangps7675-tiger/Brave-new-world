@@ -72,7 +72,7 @@ export function LayerCapToast({ lang, suppressed = false }: Props) {
       role="status"
       className={`pointer-events-auto fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+1rem+env(safe-area-inset-bottom,0px))] left-1/2 ${Z_ABOVE_NAV} w-[min(92vw,26rem)] -translate-x-1/2`}
     >
-      <div className="rounded-xl border border-sky-400/35 bg-[#071018]/96 px-4 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.5)] backdrop-blur-md">
+      <div className="rounded-xl border border-sky-400/35 bg-[#071018]/96 px-4 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.5)]">
         <p className="text-body font-semibold text-sky-50">
           {t("layerEvictTitle", lang)}
         </p>

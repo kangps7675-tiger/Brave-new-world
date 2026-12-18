@@ -53,7 +53,7 @@ export function DomainGateOverlay({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/95 p-4 outline-none backdrop-blur-sm`}
+      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/95 p-4 outline-none`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="domain-gate-title"

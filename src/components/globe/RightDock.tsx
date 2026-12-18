@@ -96,7 +96,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
 
   return (
     <section
-      className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94 shadow-lg backdrop-blur-md ${
+      className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94 shadow-lg ${
         compact ? "w-full" : `${DESK_COLUMN_WIDTH} self-end`
       }`}
       aria-label={en ? "Map dock" : "지도 옆 도크"}
@@ -176,7 +176,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
       {isExpanded && typeof document !== "undefined"
         ? createPortal(
             <div
-              className="fixed inset-0 z-[600] flex items-stretch justify-center bg-black/65 p-2 backdrop-blur-[2px] sm:p-6"
+              className="fixed inset-0 z-[600] flex items-stretch justify-center bg-black/65 p-2 sm:p-6"
               onMouseDown={(event) => {
                 if (event.target === event.currentTarget) setExpanded(false);
               }}

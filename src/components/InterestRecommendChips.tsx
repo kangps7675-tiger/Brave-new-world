@@ -51,7 +51,7 @@ export function InterestRecommendChips({
 
   return (
     <div
-      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-lg backdrop-blur-md ${
+      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-lg ${
         economy
           ? "border-emerald-400/20 bg-[#071018]/88"
           : "border-violet-400/25 bg-[#0c1020]/90"

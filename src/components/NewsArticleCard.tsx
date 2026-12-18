@@ -123,7 +123,7 @@ export function NewsArticleCard({
 
   return (
     <article
-      className={`news-article-card group flex shrink-0 flex-col overflow-hidden rounded-xl border bg-[#0a1428]/90 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-xl ${
+      className={`news-article-card group flex shrink-0 flex-col overflow-hidden rounded-xl border bg-[#0a1428]/90 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${
         hubMode ? "w-[min(92vw,280px)]" : "w-[min(72vw,220px)]"
       } ${
         tier3
@@ -170,12 +170,12 @@ export function NewsArticleCard({
           )}
           <div className="absolute left-2 top-2 flex items-center gap-1.5">
             <span
-              className={`rounded-full border px-1.5 py-0.5 text-micro font-bold backdrop-blur-sm ${tierBadgeClass(item.trustTier, tier3)}`}
+              className={`rounded-full border px-1.5 py-0.5 text-micro font-bold ${tierBadgeClass(item.trustTier, tier3)}`}
             >
               {tierLabel}
             </span>
             {tier3 ? (
-              <span className="rounded-full border border-amber-400/35 bg-black/45 px-1.5 py-0.5 text-micro text-amber-100 backdrop-blur-sm">
+              <span className="rounded-full border border-amber-400/35 bg-black/85 px-1.5 py-0.5 text-micro text-amber-100">
                 {lang === "en" ? "Unverified" : "미확인"}
               </span>
             ) : null}

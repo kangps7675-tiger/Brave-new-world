@@ -85,7 +85,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         type="button"
         onClick={() => setOpen(true)}
         data-country-impact-open
-        className={`pointer-events-auto fixed bottom-[7.5rem] left-3 flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-500/10 ${zc("mapControl")}`}
+        className={`pointer-events-auto fixed bottom-[7.5rem] left-3 flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg transition hover:border-amber-400/60 hover:bg-amber-500/10 ${zc("mapControl")}`}
         aria-label={en ? "Open what reaches your country" : "내 나라에 닿는 것 열기"}
       >
         <span aria-hidden className="text-amber-200/70">
@@ -111,7 +111,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
   const modal = (
     <>
       <div
-        className={`pointer-events-auto fixed inset-0 bg-black/35 backdrop-blur-[1px] ${zc("panelScrim")}`}
+        className={`pointer-events-auto fixed inset-0 bg-black/35 ${zc("panelScrim")}`}
         onClick={close}
         aria-hidden
       />
@@ -120,7 +120,7 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         aria-modal="true"
         aria-label={en ? "What reaches your country" : "내 나라에 닿는 것"}
         data-country-impact-panel
-        className={`pointer-events-auto fixed flex flex-col overflow-hidden border border-amber-600/35 bg-[#0d0a06]/97 text-amber-50 shadow-2xl backdrop-blur-md ${zc("panel")} ${
+        className={`pointer-events-auto fixed flex flex-col overflow-hidden border border-amber-600/35 bg-[#0d0a06]/97 text-amber-50 shadow-2xl ${zc("panel")} ${
           isPhone
             ? "inset-x-2 bottom-2 max-h-[86dvh] rounded-t-lg"
             : "left-1/2 top-1/2 max-h-[86vh] w-[min(27rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-md"

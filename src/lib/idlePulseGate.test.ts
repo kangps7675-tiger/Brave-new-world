@@ -4,24 +4,29 @@ import { describe, expect, it } from "vitest";
 
 const src = readFileSync(join(__dirname, "../components/MapGlobeView.tsx"), "utf8");
 
-describe("가만히 있는 지도의 맥동은 약한 기기에서 멈춘다", () => {
-  it("속보 네온·FIRMS 불꽃·공습 불꽃 효과가 idlePulseOk를 본다", () => {
-    expect(src).toContain("const idlePulseOk = !props.ultraLite && extrasFit;");
-    for (const dep of [
-      "[flashNeonData.length, mapLoaded, idlePulseOk]",
-      "[firmsFiresData.length, mapLoaded, idlePulseOk]",
-      "[liveuaStrikesData.length, mapLoaded, idlePulseOk]",
-    ]) {
-      expect(src).toContain(dep);
-    }
+describe("가만히 있는 지도의 맥동 루프는 두지 않는다", () => {
+  it("속보 네온·FIRMS 불꽃·공습 불꽃은 정적 paint 값만 쓰고 주기적으로 다시 칠하지 않는다", () => {
+    expect(src).not.toContain("idlePulseOk");
+    expect(src).not.toContain("idlePulseScheduler");
+    expect(src).not.toContain("createIdlePulseScheduler");
+    expect(src).not.toContain('setPaintProperty("flash-neon-glow"');
+    expect(src).not.toContain('setPaintProperty("firms-flame"');
+    expect(src).not.toContain('setPaintProperty("liveua-strikes"');
+    // 정적 paint 값은 그대로 남는다
+    expect(src).toContain('"circle-opacity": ["case", ["==", ["get", "fresh"], 1], 0.55, 0.16]');
+    expect(src).toContain('"icon-opacity": ["get", "iconOpacity"]');
+    expect(src).toContain('"icon-opacity": ["get", "flameOpacity"]');
   });
 
-  it("100ms 도련선·미사일 사거리 점선도 idlePulseOk·ultraLite·레이어 가시성으로 막는다", () => {
-    expect(src).toContain("[mapLoaded, showIslandChains, idlePulseOk, ultraLite]");
-    expect(src).toContain("[mapLoaded, missileRangeFc, idlePulseOk, ultraLite]");
-    expect(src).toContain("isLayerVisible(cur, \"island-chains-china\")");
-    expect(src).toContain("isLayerVisible(cur, \"island-chains-taiwan-pulse\")");
-    expect(src).toContain("isLayerVisible(cur, \"missile-range-line\")");
+  it("도련선·미사일 사거리 점선도 흐름 애니메이션을 돌리지 않는다", () => {
+    expect(src).not.toContain("CHINA_DASH_SEQUENCE");
+    expect(src).not.toContain("idlePulseTickAllowed");
+    expect(src).not.toContain("isLayerVisible");
+    expect(src).not.toContain('setPaintProperty("island-chains-china"');
+    expect(src).not.toContain('setPaintProperty("island-chains-taiwan-pulse"');
+    expect(src).not.toContain('setPaintProperty("missile-range-line"');
+    // 정지한 점선 모양은 레이어 정의에 남는다
+    expect(src).toContain('"line-dasharray": [0, 4, 3]');
   });
 
   it("도시 불빛·야경 불투명도는 이전 값과 같으면 setPaintProperty를 건너뛴다", () => {

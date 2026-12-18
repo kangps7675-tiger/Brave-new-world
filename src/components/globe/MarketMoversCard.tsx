@@ -141,7 +141,7 @@ export function MarketMoversCard({
     <aside
       data-market-movers
       aria-label={en ? "Markets that moved today" : "오늘 시장이 움직인 사안"}
-      className={`cv-desktop-only pointer-events-auto fixed left-16 top-16 w-[19.5rem] border border-cv-line/50 bg-cv-layer/90 text-cv-text shadow-xl backdrop-blur-xl ${zc("mapControl")}`}
+      className={`cv-desktop-only pointer-events-auto fixed left-16 top-16 w-[19.5rem] border border-cv-line/50 bg-cv-layer/90 text-cv-text shadow-xl ${zc("mapControl")}`}
     >
       <button
         type="button"

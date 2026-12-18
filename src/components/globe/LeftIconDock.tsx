@@ -42,7 +42,7 @@ export function LeftIconDock({
   if (hidden || items.length === 0) return null;
   return (
     <nav
-      className={`cv-desktop-only pointer-events-auto fixed left-1.5 top-1/2 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-2xl border border-cv-line/40 bg-cv-layer/60 p-1 shadow-xl backdrop-blur-xl ${zc("nav")}`}
+      className={`cv-desktop-only pointer-events-auto fixed left-1.5 top-1/2 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-2xl border border-cv-line/40 bg-cv-layer/88 p-1 shadow-xl ${zc("nav")}`}
       aria-label={en ? "Main tools" : "주요 도구"}
       data-left-icon-dock
     >

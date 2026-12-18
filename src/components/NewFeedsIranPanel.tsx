@@ -150,12 +150,12 @@ export function NewFeedsIranPanel({
         }}
         className={
           compact
-            ? `relative flex h-11 w-11 items-center justify-center rounded-full border text-caption font-semibold shadow-lg backdrop-blur-md transition ${
+            ? `relative flex h-11 w-11 items-center justify-center rounded-full border text-caption font-semibold shadow-lg transition ${
                 urgent
                   ? "animate-pulse border-red-400/50 bg-[#2a0c12]/85 text-red-50"
                   : "border-red-300/25 bg-[#1a0c10]/7 text-red-100/90"
               }`
-            : `flex max-w-[min(52vw,280px)] items-center gap-2 rounded-full border px-3 py-2 text-xs shadow-lg backdrop-blur-md transition ${
+            : `flex max-w-[min(52vw,280px)] items-center gap-2 rounded-full border px-3 py-2 text-xs shadow-lg transition ${
                 urgent
                   ? "border-red-400/45 bg-[#2a0c12]/72 text-red-50"
                   : "border-red-300/20 bg-[#1a0c10]/55 text-red-100/90 hover:border-red-300/35"
@@ -181,7 +181,7 @@ export function NewFeedsIranPanel({
 
       {open ? (
         <div
-          className={`absolute right-0 z-[200] mt-0 w-[min(18rem,calc(100vw-5rem))] overflow-hidden border border-red-400/25 bg-[#1a0c10]/95 text-red-50 shadow-xl backdrop-blur-md ${
+          className={`absolute right-0 z-[200] mt-0 w-[min(18rem,calc(100vw-5rem))] overflow-hidden border border-red-400/25 bg-[#1a0c10]/95 text-red-50 shadow-xl ${
             compact ? "bottom-full mb-1.5 rounded-2xl" : "top-full rounded-b-2xl rounded-tl-2xl border-t-0"
           }`}
         >

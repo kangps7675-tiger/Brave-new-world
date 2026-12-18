@@ -163,7 +163,7 @@ export function PushOptInBanner() {
       aria-modal="false"
       aria-label={en ? "Situation change alerts" : "상황 변화 알림"}
     >
-      <div className="mx-auto flex w-[min(96vw,420px)] items-start gap-3 rounded-2xl border border-amber-300/30 bg-[#12100c]/96 p-3.5 shadow-2xl backdrop-blur-xl sm:mx-0">
+      <div className="mx-auto flex w-[min(96vw,420px)] items-start gap-3 rounded-2xl border border-amber-300/30 bg-[#12100c]/96 p-3.5 shadow-2xl sm:mx-0">
         <span aria-hidden className="mt-0.5 shrink-0 text-[18px] text-amber-100/90">
           ●
         </span>

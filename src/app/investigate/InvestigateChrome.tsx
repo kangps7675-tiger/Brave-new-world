@@ -58,7 +58,7 @@ export function InvestigateChrome({ children }: { children: React.ReactNode }) {
             "Paste a URL or the body. Place and time are pulled out, then split into what the map can check and what it cannot.",
           )}
         </p>
-        <div className="mt-8 rounded-lg border border-white/10 bg-black/45 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-sm sm:p-5">
+        <div className="mt-8 rounded-lg border border-white/10 bg-black/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:p-5">
           {children}
         </div>
         <ul className="mt-8 space-y-2 text-sm text-slate-500">

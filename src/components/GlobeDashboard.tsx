@@ -1528,11 +1528,6 @@ export function GlobeDashboard({
     setActiveBasemapTone(basemapTone);
   }, [basemapTone]);
 
-  /** Ultra-Lite면 html[data-ultra-lite]로 알려 — 실시간 위치 태그의 장식 펄스를 CSS에서 멈춘다 */
-  useEffect(() => {
-    document.documentElement.dataset.ultraLite = ultraLite ? "1" : "0";
-  }, [ultraLite]);
-
   const tonedPathColors = useMemo(() => pathLayerColors(basemapTone), [basemapTone]);
   const tonedInfraColors = useMemo(() => infraColors(basemapTone), [basemapTone]);
   const tonedArmsEmbargoStroke = useMemo(
@@ -7007,7 +7002,7 @@ export function GlobeDashboard({
               />
             )}
             <div
-              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border border-white/20 bg-[#0b0d12]/92 py-1.5 pl-4 pr-1.5 shadow-2xl backdrop-blur-md font-sans`}
+              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border border-white/20 bg-[#0b0d12]/92 py-1.5 pl-4 pr-1.5 shadow-2xl font-sans`}
             >
               <div className="min-w-0">
                 <p className="text-micro uppercase tracking-[0.18em] text-amber-200/80">
@@ -7036,7 +7031,7 @@ export function GlobeDashboard({
               aria-hidden
             />
             <div
-              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border bg-[#0b0d12]/92 py-1.5 pl-4 pr-1.5 shadow-2xl backdrop-blur-md border-violet-300/45`}
+              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border bg-[#0b0d12]/92 py-1.5 pl-4 pr-1.5 shadow-2xl border-violet-300/45`}
             >
               <div className="min-w-0">
                 <p
@@ -8217,7 +8212,7 @@ export function GlobeDashboard({
 
       {economyAttackReaction && isEconomyViewer ? (
         <aside
-          className="pointer-events-auto absolute left-3 top-[5.75rem] z-[600] w-[min(94vw,360px)] overflow-hidden rounded-2xl border border-amber-400/25 bg-[#0b1020]/95 shadow-2xl backdrop-blur-xl sm:left-4"
+          className="pointer-events-auto absolute left-3 top-[5.75rem] z-[600] w-[min(94vw,360px)] overflow-hidden rounded-2xl border border-amber-400/25 bg-[#0b1020]/95 shadow-2xl sm:left-4"
           role="dialog"
           aria-label={labelLanguage === "en" ? "Event market reaction" : "사건 시장 반응"}
         >

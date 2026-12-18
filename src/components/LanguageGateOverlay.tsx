@@ -21,7 +21,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[800] flex items-center justify-center overflow-y-auto bg-[#02040a]/96 p-4 backdrop-blur-sm outline-none"
+      className="fixed inset-0 z-[800] flex items-center justify-center overflow-y-auto bg-[#02040a]/96 p-4 outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="lang-gate-title"

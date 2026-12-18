@@ -29,7 +29,7 @@ export function NatoPerimeterAlertChip({ cross, lang, onDismiss }: Props) {
       role="status"
       aria-live="polite"
     >
-      <div className="flex items-start gap-2 rounded-md border border-rose-400/45 bg-[#1a080c]/92 px-3 py-2 shadow-[0_12px_36px_rgba(60,0,10,0.45)] backdrop-blur-md">
+      <div className="flex items-start gap-2 rounded-md border border-rose-400/45 bg-[#1a080c]/92 px-3 py-2 shadow-[0_12px_36px_rgba(60,0,10,0.45)]">
         <div className="min-w-0 flex-1">
           <p className="text-meta font-semibold tracking-wide text-rose-100">{headline}</p>
           <p className="mt-0.5 text-meta leading-snug text-rose-100/75">{body}</p>

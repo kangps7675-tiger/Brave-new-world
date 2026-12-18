@@ -369,7 +369,7 @@ export function FeatureGuidePanel({
       <button
         type="button"
         aria-label={en ? "Close guide" : "사용 안내 닫기"}
-        className={`fixed inset-0 ${zc("panelScrim")} bg-[#0a1528]/50 backdrop-blur-[1px]`}
+        className={`fixed inset-0 ${zc("panelScrim")} bg-[#0a1528]/50`}
         onClick={onClose}
       />
       <aside
@@ -492,7 +492,7 @@ export function FeatureGuideButton({
         id="feature-guide-button"
         aria-label={t("hoverHelpOpenAria")}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/55 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-200/30 hover:bg-[#254875]/65"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/88 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
       >
         {t("hoverHelp")}
       </button>

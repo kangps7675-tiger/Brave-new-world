@@ -136,14 +136,13 @@ export function createStrategicPostureElement(
       "padding:2px 7px",
       "border-radius:999px",
       `border:1px dashed ${accent.border}`,
-      "background:rgba(15,23,42,0.72)",
+      "background:rgba(15,23,42,0.88)",
       `color:${accent.fg}`,
       "font-size:9.5px",
       "font-weight:600",
       "letter-spacing:0.02em",
       "white-space:nowrap",
       `box-shadow:0 0 8px ${accent.glow}`,
-      "backdrop-filter:blur(2px)",
     ].join(";");
     chip.textContent = name;
     root.appendChild(chip);

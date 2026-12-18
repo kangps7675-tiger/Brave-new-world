@@ -25,7 +25,7 @@ export function MilitaryZoneHoverCard({
   hint,
 }: MilitaryZoneHoverCardProps) {
   return (
-    <div className="pointer-events-none absolute z-[200] w-[min(88vw,332px)] rounded-xl border border-amber-300/30 bg-[#0a1830]/92 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+    <div className="pointer-events-none absolute z-[200] w-[min(88vw,332px)] rounded-xl border border-amber-300/30 bg-[#0a1830]/92 px-3 py-2 text-xs shadow-xl">
       {badge ? (
         <span className="inline-flex rounded-full border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-micro font-medium text-amber-100">
           {badge}

@@ -28,7 +28,7 @@ export function ServerDonateChip({ lang }: ServerDonateChipProps) {
           aria-label={title}
           aria-expanded={open}
           onClick={() => setOpen(true)}
-          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#2a1e0f]/82 px-3.5 py-2 text-xs font-medium text-amber-50 shadow-lg backdrop-blur-md transition hover:border-amber-300/50 hover:bg-[#3a2a15]/88"
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#2a1e0f]/90 px-3.5 py-2 text-xs font-medium text-amber-50 shadow-lg transition hover:border-amber-300/50 hover:bg-[#3a2a15]/88"
         >
           <span aria-hidden>☕</span>
           <span className="whitespace-nowrap tracking-tight">

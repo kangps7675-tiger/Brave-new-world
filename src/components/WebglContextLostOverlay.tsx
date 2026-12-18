@@ -46,7 +46,7 @@ export function WebglContextLostOverlay({ onRetry }: { onRetry: () => void }) {
     <div
       role="status"
       aria-live="polite"
-      className="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-[#04070f]/92 px-6 text-center backdrop-blur-sm"
+      className="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-[#04070f]/92 px-6 text-center"
     >
       <div
         aria-hidden

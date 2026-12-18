@@ -252,12 +252,12 @@ export function UnifiedAirRaidDropdown({
         }}
         className={
           compact
-            ? `relative flex h-11 w-11 items-center justify-center border shadow-lg backdrop-blur-md transition-all duration-200 ${
+            ? `relative flex h-11 w-11 items-center justify-center border shadow-lg transition-all duration-200 ${
                 hasActive
                   ? "rounded-full border-red-400/50 bg-[#2a0c12]/85 text-red-50"
                   : "rounded-full border-red-300/25 bg-[#1a0c10]/7 text-red-100/90"
               }`
-            : `flex max-w-[min(56vw,300px)] items-center gap-2 border px-3 py-2 text-xs shadow-lg backdrop-blur-md transition-all duration-200 ${
+            : `flex max-w-[min(56vw,300px)] items-center gap-2 border px-3 py-2 text-xs shadow-lg transition-all duration-200 ${
                 hasActive
                   ? "border-red-400/45 bg-[#2a0c12]/72 text-red-50"
                   : "border-red-300/20 bg-[#1a0c10]/55 text-red-100/90 hover:border-red-300/35"
@@ -330,7 +330,7 @@ export function UnifiedAirRaidDropdown({
           className={
             inline
               ? "overflow-hidden"
-              : `overflow-hidden border border-red-400/25 bg-[#1a0c10]/95 shadow-2xl backdrop-blur-md ${
+              : `overflow-hidden border border-red-400/25 bg-[#1a0c10]/95 shadow-2xl ${
                   compact ? "rounded-2xl" : "rounded-b-2xl rounded-tl-2xl border-t-0"
                 }`
           }
@@ -348,7 +348,7 @@ export function UnifiedAirRaidDropdown({
             {/* —— 상단: 우크라이나 —— */}
             {showUkraine ? (
               <section className="border-b border-red-400/20">
-                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-[#220e14]/95 px-3 py-2 backdrop-blur-sm">
+                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-[#220e14]/95 px-3 py-2">
                   <div>
                     <p className="text-micro font-semibold uppercase tracking-[0.16em] text-red-100/90">
                       {t("ukraine", lang)}
@@ -413,7 +413,7 @@ export function UnifiedAirRaidDropdown({
             {/* —— 하단: 이스라엘 —— */}
             {showIsrael ? (
               <section>
-                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-[#220e14]/95 px-3 py-2 backdrop-blur-sm">
+                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-[#220e14]/95 px-3 py-2">
                   <div>
                     <p className="text-micro font-semibold uppercase tracking-[0.16em] text-red-100/90">
                       {t("israel", lang)}

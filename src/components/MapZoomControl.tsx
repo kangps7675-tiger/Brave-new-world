@@ -104,7 +104,7 @@ export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
 
   const skin = light
     ? "bg-white text-slate-800 hover:bg-slate-50 active:bg-slate-100"
-    : "bg-[#0c1220]/85 text-slate-100 backdrop-blur-md hover:bg-[#141b2c]/90 active:bg-[#0c1220]";
+    : "bg-[#0c1220]/85 text-slate-100 hover:bg-[#141b2c]/90 active:bg-[#0c1220]";
   const containerSkin = light
     ? "border border-slate-300 divide-y divide-slate-200"
     : "border border-white/15 divide-y divide-white/10";

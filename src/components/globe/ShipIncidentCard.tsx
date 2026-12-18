@@ -206,7 +206,7 @@ export function ShipIncidentCard({ lang, item }: { lang: LabelLanguage; item: St
                   aria-label={en ? "Previous photo" : "이전 사진"}
                   onClick={() => step(-1)}
                   tabIndex={flipped ? -1 : 0}
-                  className="absolute left-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/75"
+                  className="absolute left-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/92"
                 >
                   ‹
                 </button>
@@ -215,7 +215,7 @@ export function ShipIncidentCard({ lang, item }: { lang: LabelLanguage; item: St
                   aria-label={en ? "Next photo" : "다음 사진"}
                   onClick={() => step(1)}
                   tabIndex={flipped ? -1 : 0}
-                  className="absolute right-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/75"
+                  className="absolute right-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/92"
                 >
                   ›
                 </button>
@@ -263,7 +263,7 @@ export function ShipIncidentCard({ lang, item }: { lang: LabelLanguage; item: St
       </div>
 
       <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5">
-        <span className="rounded-sm bg-black/60 px-1.5 py-0.5 text-micro font-medium text-amber-100">
+        <span className="rounded-sm bg-black/85 px-1.5 py-0.5 text-micro font-medium text-amber-100">
           {sourceTag(item, en)}
         </span>
       </div>
@@ -272,7 +272,7 @@ export function ShipIncidentCard({ lang, item }: { lang: LabelLanguage; item: St
         type="button"
         onClick={flip}
         aria-pressed={flipped}
-        className="absolute right-2 top-2 z-10 rounded-sm border border-amber-300/40 bg-black/60 px-2 py-0.5 text-micro font-medium text-amber-50 backdrop-blur-sm hover:bg-black/75"
+        className="absolute right-2 top-2 z-10 rounded-sm border border-amber-300/40 bg-black/85 px-2 py-0.5 text-micro font-medium text-amber-50 hover:bg-black/92"
       >
         {flipped ? (en ? "Photo" : "사진 보기") : en ? "Map" : "위치 지도"} ⇄
       </button>

@@ -60,7 +60,7 @@ export function FreightStressChip({ lang, className = "" }: Props) {
 
   return (
     <div
-      className={`freight-stress-chip tone-chip rounded-lg border border-sky-400/25 bg-[#071225]/88 px-2.5 py-1.5 shadow-lg backdrop-blur-md ${className}`}
+      className={`freight-stress-chip tone-chip rounded-lg border border-sky-400/25 bg-[#071225]/88 px-2.5 py-1.5 shadow-lg ${className}`}
       title={ko ? "해운 프록시(BDRY) · Yahoo 종가 전일대비" : "Shipping proxy (BDRY) · Yahoo close"}
     >
       <p

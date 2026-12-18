@@ -183,7 +183,7 @@ function TickerRow({
 
 function alertStripClass(mode: IntelStackMode, alertTone?: HeroStatus): string {
   if (mode !== "alert" || !alertTone) {
-    return "border-y border-white/10 bg-[#0b0c10]/60";
+    return "border-y border-white/10 bg-[#0b0c10]/88";
   }
   if (alertTone === "confirmed") return "stock-ticker-strip--alert-confirmed border-y";
   if (alertTone === "unverified") return "stock-ticker-strip--alert-unverified border-y";
@@ -243,7 +243,7 @@ export function StockTickerStrip({
 
   return (
     <div
-      className={`pointer-events-auto w-full overflow-hidden backdrop-blur-md ${alertStripClass(mode, alertTone)} ${
+      className={`pointer-events-auto w-full overflow-hidden ${alertStripClass(mode, alertTone)} ${
         showHeader ? "rounded-b-2xl" : "h-10 rounded-none"
       }`}
       aria-label={t("hoverStockTickerTheater", lang)}

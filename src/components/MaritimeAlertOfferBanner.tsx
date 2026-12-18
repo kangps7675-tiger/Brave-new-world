@@ -66,8 +66,8 @@ export function MaritimeAlertOfferBanner({ offer, lang, onAccept, onDismiss }: P
       <div
         className={
           violet
-            ? "relative overflow-hidden rounded-md border border-violet-400/55 bg-[#14081c]/95 shadow-[0_18px_56px_rgba(60,0,80,0.5)] backdrop-blur-md"
-            : "relative overflow-hidden rounded-md border border-zinc-400/45 bg-[#0c0c0e]/95 shadow-[0_18px_56px_rgba(0,0,0,0.55)] backdrop-blur-md"
+            ? "relative overflow-hidden rounded-md border border-violet-400/55 bg-[#14081c]/95 shadow-[0_18px_56px_rgba(60,0,80,0.5)]"
+            : "relative overflow-hidden rounded-md border border-zinc-400/45 bg-[#0c0c0e]/95 shadow-[0_18px_56px_rgba(0,0,0,0.55)]"
         }
       >
         <div

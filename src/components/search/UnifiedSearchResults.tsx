@@ -94,7 +94,7 @@ export function UnifiedSearchResults({
 
   return (
     <div
-      className={`absolute left-0 right-0 top-full z-[400] max-h-[22rem] overflow-y-auto rounded-b-2xl border border-t-0 shadow-2xl backdrop-blur-xl ${
+      className={`absolute left-0 right-0 top-full z-[400] max-h-[22rem] overflow-y-auto rounded-b-2xl border border-t-0 shadow-2xl ${
         light ? "border-slate-300/50 bg-white" : economy ? "border-emerald-200/12 bg-[#0a1f18]/85" : "border-sky-200/12 bg-[#162a48]/85"
       }`}
       role="listbox"

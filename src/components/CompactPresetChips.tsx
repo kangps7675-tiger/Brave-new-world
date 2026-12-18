@@ -38,14 +38,14 @@ export function CompactPresetChips({
             type="button"
             aria-pressed={active}
             onClick={() => onSelect(chip.id)}
-            className={`tap-target min-h-[44px] min-w-[4.5rem] rounded-full border px-3 py-2 text-caption font-semibold tracking-tight shadow-lg backdrop-blur-md transition ${
+            className={`tap-target min-h-[44px] min-w-[4.5rem] rounded-full border px-3 py-2 text-caption font-semibold tracking-tight shadow-lg transition ${
               active
                 ? economy
                   ? "border-emerald-300/55 bg-emerald-500/25 text-emerald-50"
                   : "border-sky-300/55 bg-sky-500/25 text-sky-50"
                 : economy
-                  ? "border-emerald-400/20 bg-[#0a1a14]/75 text-emerald-100/80 hover:border-emerald-300/40"
-                  : "border-sky-400/20 bg-[#0a1830]/75 text-sky-100/80 hover:border-sky-300/40"
+                  ? "border-emerald-400/20 bg-[#0a1a14]/88 text-emerald-100/80 hover:border-emerald-300/40"
+                  : "border-sky-400/20 bg-[#0a1830]/88 text-sky-100/80 hover:border-sky-300/40"
             }`}
           >
             {label}

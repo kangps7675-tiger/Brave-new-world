@@ -101,7 +101,7 @@ export function MyIndexPanel({
 
   return (
     <aside
-      className={`fixed bottom-3 left-[3.4rem] top-16 flex w-[min(23rem,calc(100vw-4.5rem))] flex-col overflow-hidden rounded-xl border border-sky-200/20 bg-[#0b1a2e]/92 text-sky-50 shadow-2xl backdrop-blur-xl ${zc("panel")}`}
+      className={`fixed bottom-3 left-[3.4rem] top-16 flex w-[min(23rem,calc(100vw-4.5rem))] flex-col overflow-hidden rounded-xl border border-sky-200/20 bg-[#0b1a2e]/92 text-sky-50 shadow-2xl ${zc("panel")}`}
       aria-label={en ? "My index" : "내 색인함"}
       data-my-index-panel
     >

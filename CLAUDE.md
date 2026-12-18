@@ -130,7 +130,7 @@
 - Tzeva·NewFeeds 레이어가 꺼져 있으면 파생 점 목록이 모듈 상수의 빈 배열을 돌려줘 대시보드 쪽으로 전파되지 않는다. 자동 경보로 레이어를 켜는 백그라운드 폴링은 그대로 둔다.
 - FIRMS는 카메라 위치를 ref로 읽어 이동할 때마다 인터벌이 해제·재등록되지 않게 했고, 데이터가 한 번 온 뒤에는 폴링 때 loading을 왕복하지 않는다.
 - 수신함 「새 속보」 수는 1분마다 다시 세지 않고 30분 창을 넘기는 시각에만 다시 센다.
-- `pollingDedupe.test.ts`·`paintCache.test.ts`·`globeLayerAnim.test.ts`·`idlePulseGate.test.ts`·`pollingDedupeWiring.test.ts`가 비교 규칙과 각 훅의 연결을 지킨다. 실제 화면에서 렌더 횟수가 얼마나 줄었는지는 재지 못했다.
+- `pollingDedupe.test.ts`·`paintCache.test.ts`·`idlePulseGate.test.ts`·`pollingDedupeWiring.test.ts`가 비교 규칙과 각 훅의 연결을 지킨다. 실제 화면에서 렌더 횟수가 얼마나 줄었는지는 재지 못했다.
 
 ## 사건 파일의 판정 이력 (2026-12-18)
 

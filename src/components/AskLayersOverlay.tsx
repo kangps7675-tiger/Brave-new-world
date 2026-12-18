@@ -210,7 +210,7 @@ export function AskLayersOverlay({
       <button
         type="button"
         aria-label={en ? "Close" : "닫기"}
-        className="absolute inset-0 bg-slate-950/55 backdrop-blur-md"
+        className="absolute inset-0 bg-slate-950/55"
         onClick={onClose}
       />
       <div
@@ -219,7 +219,7 @@ export function AskLayersOverlay({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-[1] w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900/75 p-4 shadow-2xl backdrop-blur-xl sm:p-5"
+        className="relative z-[1] w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900/90 p-4 shadow-2xl sm:p-5"
         onClick={(ev) => ev.stopPropagation()}
       >
         <div className="mb-3 flex items-start justify-between gap-3">

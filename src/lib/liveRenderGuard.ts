@@ -5,45 +5,33 @@ import { isClientApiStubMode } from "@/lib/runtimeConfig.client";
 
 const LIVE = STRAITDESK_CONFIG.polling;
 
-/** 줌아웃일수록 HTML 마커(ADS-B/AIS) DOM 비용을 강하게 컷 */
-const MIL_HTML_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = {
-  // Cesium billboard 기준 — 전 세계 군용기가 줌아웃에서도 보이게 (fetch max 3000까지)
-  global: 3000,
-  continent: 3000,
-  regional: 3000,
-  near: 3000,
-  village: 3000,
+/**
+ * 동시 표시 상한 — LOD 티어별. 예전엔 모든 티어가 3000이었다.
+ *
+ * 항공기·선박은 MapLibre symbol 레이어라도 충돌 판정(collision index)이 CPU에서
+ * 피처 수에 비례해 비용이 든다. 일반 모드에서도 저사양 내장 그래픽 PC가 버티도록
+ * 줌 단계에 맞는 밀도로만 자른다. Ultra-Lite는 여기에 0.4배를 한 번 더 건다.
+ */
+const SYMBOL_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = {
+  global: 400,
+  continent: 600,
+  regional: 800,
+  near: 1000,
+  village: 1200,
 };
+
+/** 줌아웃일수록 마커 밀도를 강하게 컷 */
+const MIL_HTML_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = SYMBOL_DISPLAY_BY_TIER;
 
 /**
- * Cesium AIS billboard 예산.
- * 줌아웃에서도 전 지구 함선 트랙이 보이도록 global/continent를 크게 둔다.
- * (과거 HTML 마커 시절 32/48은 Cesium billboard 대비 과도하게 빡셌음)
+ * Cesium AIS billboard 예산 — 표시 상한은 공용 LOD 표를 따른다.
  */
-const AIS_HTML_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = {
-  global: 3000,
-  continent: 3000,
-  regional: 3000,
-  near: 3000,
-  village: 3000,
-};
-
-/** fetch max(liveAisFetchMax)와 맞춤 — display가 fetch에 막히지 않게 */
-const AIS_DISPLAY_CEILING = 3000;
+const AIS_HTML_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = SYMBOL_DISPLAY_BY_TIER;
 
 /**
- * Cesium 민항 billboard 예산 (이름은 과거 HTML 마커 시절 잔재).
- * 줌아웃은 전 지구 균등 샘플이 보이도록 AIS와 비슷한 규모.
- * 렉 기둥(폴링 간격·fetch cap)은 유지.
+ * Cesium 민항 billboard 예산 (이름은 과거 HTML 마커 시절 잔재) — 공용 LOD 표를 따른다.
  */
-const AIR_HTML_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = {
-  // fetch max(3000)까지 — 전 지구 균등 샘플이 줌아웃에서도 촘촘히 보이게
-  global: 3000,
-  continent: 3000,
-  regional: 3000,
-  near: 3000,
-  village: 3000,
-};
+const AIR_HTML_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = SYMBOL_DISPLAY_BY_TIER;
 
 /**
  * Ultra-Lite 배수 — 내장 그래픽·8GB RAM 대상.
@@ -129,10 +117,10 @@ export function liveAisFetchMax(): number {
   return isClientApiStubMode() ? 280 : 3000;
 }
 
-/** 화면 AIS 마커 상한 (Cesium billboard — 줌아웃에서도 전 지구 트랙 유지) */
+/** 화면 AIS 마커 상한 (Cesium billboard — LOD 표를 따르고 Ultra-Lite는 0.4배) */
 export function liveAisDisplayMax(tier: GlobeLodTier, ultraLite?: boolean): number {
   return applyUltraLite(
-    Math.min(AIS_DISPLAY_CEILING, AIS_HTML_DISPLAY_BY_TIER[tier]),
+    Math.min(liveAisFetchMax(), AIS_HTML_DISPLAY_BY_TIER[tier]),
     ultraLite,
   );
 }

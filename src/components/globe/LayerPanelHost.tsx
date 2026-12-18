@@ -261,7 +261,7 @@ export function LayerPanelHost({
         <div
           role="dialog"
           aria-label={t("layerApplyConfirm", labelLanguage)}
-          className="-mx-1 rounded-xl border border-cv-focus/40 bg-cv-layer/96 px-3 py-2.5 shadow-lg backdrop-blur-md"
+          className="-mx-1 rounded-xl border border-cv-focus/40 bg-cv-layer/96 px-3 py-2.5 shadow-lg"
         >
           <p className="text-body font-semibold text-cv-text">
             {t("layerApplyConfirm", labelLanguage)}
@@ -629,7 +629,7 @@ export function LayerPanelHost({
             <LayerInfoHoverPanel
               content={layerInfoContent}
               lang={labelLanguage}
-              className="pointer-events-auto rounded-xl border border-cv-focus/25 bg-cv-layer/94 px-3 py-2.5 text-xs shadow-xl backdrop-blur-md"
+              className="pointer-events-auto rounded-xl border border-cv-focus/25 bg-cv-layer/94 px-3 py-2.5 text-xs shadow-xl"
             />
           </div>
         </>

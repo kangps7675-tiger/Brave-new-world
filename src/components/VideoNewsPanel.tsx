@@ -165,7 +165,7 @@ export function VideoNewsPanel({
 
       {playing ? (
         <div
-          className="fixed inset-0 z-[600] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[600] flex items-center justify-center bg-black/85 p-4"
           role="dialog"
           aria-modal
           aria-label={titleOf(playing)}

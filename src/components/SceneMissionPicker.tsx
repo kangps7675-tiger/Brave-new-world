@@ -34,7 +34,7 @@ export function SceneMissionPicker({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`pointer-events-auto fixed inset-0 ${zc("gate")} flex items-end justify-center bg-[#02040a]/55 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none backdrop-blur-[2px] sm:items-center`}
+      className={`pointer-events-auto fixed inset-0 ${zc("gate")} flex items-end justify-center bg-[#02040a]/55 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:items-center`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="scene-mission-title"
@@ -96,7 +96,7 @@ export function ReturnToGlobeChip({ lang, onClick }: ReturnToGlobeChipProps) {
       <button
         type="button"
         onClick={onClick}
-        className="rounded-full border border-sky-300/40 bg-[#0a1428]/92 px-4 py-2 text-caption font-semibold tracking-wide text-sky-50 shadow-lg backdrop-blur-md hover:border-sky-200/60 hover:bg-sky-500/20"
+        className="rounded-full border border-sky-300/40 bg-[#0a1428]/92 px-4 py-2 text-caption font-semibold tracking-wide text-sky-50 shadow-lg hover:border-sky-200/60 hover:bg-sky-500/20"
       >
         {t("returnToGlobe", lang)}
       </button>

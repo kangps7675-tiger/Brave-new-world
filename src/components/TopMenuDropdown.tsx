@@ -132,18 +132,18 @@ export function TopMenuDropdown({
   const closeLabel = lang === "en" ? "Close menu" : "메뉴 닫기";
 
   const triggerClass = light
-    ? "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-meta font-semibold tracking-wide shadow-none backdrop-blur-md transition " +
+    ? "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-meta font-semibold tracking-wide shadow-none transition " +
       (visible
         ? "border-cyan-700/60 bg-cyan-700/15 text-slate-900"
         : "border-slate-400/50 bg-white/65 text-slate-900 hover:border-cyan-700/45 hover:bg-cyan-700/10")
-    : "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-meta font-semibold tracking-wide text-sky-50 shadow-none backdrop-blur-md transition " +
+    : "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-meta font-semibold tracking-wide text-sky-50 shadow-none transition " +
       (visible
         ? "border-sky-100/60 bg-sky-400/20"
-        : "border-sky-200/35 bg-[#0d1c33]/45 hover:border-sky-100/60 hover:bg-sky-400/15");
+        : "border-sky-200/35 bg-[#0d1c33]/88 hover:border-sky-100/60 hover:bg-sky-400/15");
 
   const panelClass = light
-    ? "border-slate-300/70 bg-white/80"
-    : "border-sky-300/25 bg-[#071426]/80";
+    ? "border-slate-300/70 bg-white/95"
+    : "border-sky-300/25 bg-[#071426]/90";
 
   const panel = (
     <div
@@ -153,7 +153,7 @@ export function TopMenuDropdown({
       aria-label={label}
       aria-hidden={!visible}
       data-top-menu-panel={visible ? "open" : "closed"}
-      className={`fixed ${zc("navMenu")} flex flex-col overflow-hidden rounded-2xl border shadow-[0_24px_60px_rgba(3,10,22,0.45)] backdrop-blur-xl transition-[opacity,transform] duration-150 ease-out ${
+      className={`fixed ${zc("navMenu")} flex flex-col overflow-hidden rounded-2xl border shadow-[0_24px_60px_rgba(3,10,22,0.45)] transition-[opacity,transform] duration-150 ease-out ${
         visible
           ? "pointer-events-auto translate-y-0 opacity-100"
           : "pointer-events-none invisible -translate-y-1 opacity-0"

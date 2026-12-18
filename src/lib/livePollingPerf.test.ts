@@ -49,27 +49,30 @@ describe("라이브 폴링 재렌더 방지", () => {
   });
 });
 
-describe("실시간 위치 태그 펄스는 합성 가능한 속성만 움직인다", () => {
+describe("실시간 위치 태그·항모 마커는 무한 펄스 없이 정적으로 둔다", () => {
   const css = read("src/app/globals.css");
 
-  it("cyber-pulse는 filter 대신 opacity를 쓴다", () => {
-    const block = cssBlock(css, "@keyframes cyber-pulse");
-    expect(block).toContain("opacity");
-    expect(block).not.toContain("filter");
-    expect(block).not.toContain("drop-shadow");
+  it("위치 태그·항모 펄스 키프레임과 무한 animation을 두지 않는다", () => {
+    expect(css).not.toContain("@keyframes cyber-pulse");
+    expect(css).not.toContain("@keyframes carrier-deployed-pulse");
+    expect(css).not.toContain("@keyframes carrier-badge-pulse");
+    expect(css).not.toContain("animation: cyber-pulse");
+    expect(css).not.toContain("animation: carrier-deployed-pulse");
+    expect(css).not.toContain("animation: carrier-badge-pulse");
   });
 
-  it("carrier-deployed-pulse도 filter 대신 opacity를 쓴다", () => {
-    const block = cssBlock(css, "@keyframes carrier-deployed-pulse");
-    expect(block).toContain("opacity");
-    expect(block).not.toContain("filter");
-    expect(block).not.toContain("drop-shadow");
+  it("항모 마커 글로우는 정적 drop-shadow로 남긴다", () => {
+    const block = cssBlock(
+      css,
+      ".carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg",
+    );
+    expect(block).toContain("drop-shadow");
+    expect(block).not.toContain("animation");
   });
 
-  it("Ultra-Lite에서는 장식 펄스를 끈다", () => {
-    expect(css).toContain('html[data-ultra-lite="1"] .gdelt-location-tag-pin');
-    expect(css).toContain('html[data-ultra-lite="1"] .location-pin-marker.gdelt-news-pin');
+  it("Ultra-Lite 전용 펄스 분기(html[data-ultra-lite])는 남기지 않는다", () => {
+    expect(css).not.toContain('html[data-ultra-lite="1"]');
     const shell = read("src/components/GlobeDashboard.tsx");
-    expect(shell).toContain('document.documentElement.dataset.ultraLite = ultraLite ? "1" : "0";');
+    expect(shell).not.toContain("dataset.ultraLite");
   });
 });

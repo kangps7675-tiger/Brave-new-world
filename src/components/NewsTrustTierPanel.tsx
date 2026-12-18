@@ -42,7 +42,7 @@ export function NewsTrustTierPanel({ open, onClose, lang, embedded = false }: Ne
       <button
         type="button"
         aria-label={isEn ? "Close trust grades panel" : "신뢰도 패널 닫기"}
-        className="absolute inset-0 z-[500] bg-[#0a1528]/50 backdrop-blur-[1px]"
+        className="absolute inset-0 z-[500] bg-[#0a1528]/50"
         onClick={onClose}
       />
       )}

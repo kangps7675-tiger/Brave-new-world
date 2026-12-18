@@ -298,7 +298,7 @@ export function LandingContent({
       style={{ wordBreak: lang === "en" ? "normal" : "keep-all" }}
     >
       {/* NAV */}
-      <header className="sticky top-0 z-40 border-b border-cv-hairline/80 bg-cv-void/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-cv-hairline/80 bg-cv-void/85">
         <div className={`${WRAP} flex h-14 items-center gap-4`}>
           <a href="#top" className="group flex shrink-0 items-center gap-2.5 text-cv-text no-underline">
             <span className="relative flex h-6 w-6 items-center justify-center border border-cv-neon/40">

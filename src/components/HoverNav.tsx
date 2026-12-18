@@ -232,12 +232,12 @@ export function HoverNav({
   const bgTone = light
     ? "bg-white"
     : isEconomy
-      ? "bg-[#0a1f18]/45"
-      : "bg-cv-layer/55";
+      ? "bg-[#0a1f18]/88"
+      : "bg-cv-layer/88";
   const menuBg = light
     ? "bg-white"
     : isEconomy
-      ? "bg-[#0a1f18]/75"
+      ? "bg-[#0a1f18]/90"
       : "bg-cv-layer/85";
   const accentHover = light
     ? isEconomy
@@ -376,7 +376,7 @@ export function HoverNav({
         } ${isEconomy ? "hover-nav--economy font-nav-economy" : "hover-nav--conflict"}`}
       >
         <div
-          className={`relative rounded-2xl border ${borderTone} ${bgTone} shadow-lg backdrop-blur-xl transition-all duration-300 ${
+          className={`relative rounded-2xl border ${borderTone} ${bgTone} shadow-lg transition-all duration-300 ${
             menuExpanded ? "rounded-b-none border-b-0" : ""
           }`}
         >
@@ -501,7 +501,7 @@ export function HoverNav({
 
         {isEconomy ? (
           <div
-            className={`absolute left-0 right-0 top-full z-[400] overflow-hidden rounded-b-2xl border ${borderTone} border-t-0 ${menuBg} shadow-xl backdrop-blur-xl transition-all duration-300 ease-out ${
+            className={`absolute left-0 right-0 top-full z-[400] overflow-hidden rounded-b-2xl border ${borderTone} border-t-0 ${menuBg} shadow-xl transition-all duration-300 ease-out ${
               navOpen ? "max-h-[80vh] opacity-100" : "pointer-events-none max-h-0 opacity-0"
             }`}
           >

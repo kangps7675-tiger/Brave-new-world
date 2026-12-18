@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
  * 색은 Carbon 토큰(cv-*)만 쓴다. 호박색 팔레트는 2026-12-15에 걷었다.
  */
 export const DESK_PANEL =
-  "pointer-events-auto overflow-hidden rounded-[3px] border border-cv-line/60 bg-cv-bg/95 shadow-lg backdrop-blur-md";
+  "pointer-events-auto overflow-hidden rounded-[3px] border border-cv-line/60 bg-cv-bg/95 shadow-lg";
 export const DESK_HAIRLINE = "border-cv-line/40";
 /**
  * 데스크톱 우측 도크(과 그 위 사건 카드)의 폭.

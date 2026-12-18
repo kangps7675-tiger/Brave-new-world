@@ -102,10 +102,6 @@ export function createAirportPortBadge(
     0 0 10px ${palette.glow},
     0 4px 10px rgba(2, 8, 20, 0.35)
   `;
-  el.style.backdropFilter = isRoundHub ? "none" : "blur(4px)";
-  if (!isRoundHub) {
-    el.style.setProperty("-webkit-backdrop-filter", "blur(4px)");
-  }
   el.style.color = palette.ink;
   el.style.fontSize = "12px";
   el.style.lineHeight = "1";
@@ -195,7 +191,6 @@ export function createSituationCalloutBadge(
     "font-weight:600",
     "line-height:1.5",
     "box-shadow:0 2px 8px rgba(0,0,0,0.4)",
-    "backdrop-filter:blur(2px)",
     "pointer-events:auto",
   ].join(";");
 

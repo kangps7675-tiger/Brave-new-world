@@ -229,7 +229,7 @@ export function UserIndexSurface({
           data-index-toolbar
         >
           <div
-            className="w-[196px] rounded-lg border p-1.5 shadow-2xl backdrop-blur"
+            className="w-[196px] rounded-lg border p-1.5 shadow-2xl"
             style={{ borderColor: "rgba(20,19,16,0.35)", background: "rgba(250,246,236,0.97)" }}
             role="toolbar"
             aria-label="형광펜과 메모"

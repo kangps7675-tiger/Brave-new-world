@@ -26,7 +26,7 @@ export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
     <button
       type="button"
       onClick={onOpen}
-      className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-500/10"
+      className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[3px] border border-amber-600/35 bg-[#0d0a06]/94 px-2.5 py-1.5 text-left shadow-lg transition hover:border-amber-400/60 hover:bg-amber-500/10"
       aria-label={
         en
           ? `Open live flashes${total > 0 ? `, ${total} items` : ""}`

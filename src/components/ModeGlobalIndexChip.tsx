@@ -184,7 +184,7 @@ export function ModeGlobalIndexChip({
                   aria-expanded={explainId === "gscpi"}
                   aria-label={lang === "en" ? "Explain supply-chain pressure" : "공급망 압력 설명"}
                 >
-                  <GscpiGaugeFromData lang={lang} compact className="shadow-lg backdrop-blur-md" />
+                  <GscpiGaugeFromData lang={lang} compact className="shadow-lg" />
                 </button>
               ) : null}
               <div className="flex flex-wrap justify-end gap-1.5">
@@ -241,7 +241,7 @@ export function ModeGlobalIndexChip({
                   asOf={wtiAsOf}
                   isEstimate={Boolean(wtiIsEstimate)}
                   lang={lang}
-                  className="w-full max-w-full shadow-lg backdrop-blur-md"
+                  className="w-full max-w-full shadow-lg"
                 />
               </button>
               {showSesChip ? (
@@ -257,7 +257,7 @@ export function ModeGlobalIndexChip({
                       setExplainId(null);
                       setSesPanelOpen((v) => !v);
                     }}
-                    className="w-full max-w-full shadow-lg backdrop-blur-md"
+                    className="w-full max-w-full shadow-lg"
                   />
                   <button
                     type="button"
@@ -277,7 +277,7 @@ export function ModeGlobalIndexChip({
               onClick={() => openExplain("swpc")}
               aria-expanded={explainId === "swpc"}
             >
-              <SwpcStatusChip lang={lang} className="shadow-lg backdrop-blur-md" />
+              <SwpcStatusChip lang={lang} className="shadow-lg" />
             </button>
           ) : null}
         </div>
@@ -338,7 +338,7 @@ export function ModeGlobalIndexChip({
 
         {showShippingRail ? (
           <div
-            className="mt-0.5 w-full max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-[#071018]/88 shadow-lg backdrop-blur-md"
+            className="mt-0.5 w-full max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-[#071018]/88 shadow-lg"
             data-chrome-obstacle="shipping-rail"
           >
             <div className="border-b border-emerald-400/15 px-2.5 py-1.5">
