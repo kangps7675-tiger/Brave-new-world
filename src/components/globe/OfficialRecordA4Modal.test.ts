@@ -178,14 +178,50 @@ describe("A4 공식 원문 전보 창", () => {
     expect(ko("Department of the Treasury")).toBe("미 재무부 직통");
     expect(en("Department of the Treasury")).toBe("U.S. TREASURY DIRECT");
     expect(ko("Department of Commerce")).toBe("미 상무부 직통");
-    expect(ko("Bureau of Industry and Security")).toBe("미 상무부 직통");
-    expect(en("Bureau of Industry and Security")).toBe("U.S. DEPT. OF COMMERCE DIRECT");
+    expect(ko("Bureau of Industry and Security")).toBe("미 상무부(BIS) 직통");
+    expect(en("Bureau of Industry and Security")).toBe("U.S. DEPT. OF COMMERCE (BIS) DIRECT");
+    expect(ko("Commerce Department · Industry and Security Bureau")).toBe("미 상무부(BIS) 직통");
+    expect(ko("industry-and-security-bureau")).toBe("미 상무부(BIS) 직통");
+    expect(ko("BIS")).toBe("미 상무부(BIS) 직통");
     expect(ko("Department of Energy")).toBe("미 에너지부 직통");
     expect(ko("Executive Office of the President")).toBe("미 백악관 직통");
     expect(ko("White House")).toBe("미 백악관 직통");
     expect(en("White House")).toBe("U.S. WHITE HOUSE DIRECT");
     expect(ko("Federal Reserve")).toBe("미 연준(Fed) 직통");
     expect(en("Federal Reserve")).toBe("U.S. FEDERAL RESERVE DIRECT");
+  });
+
+  it("BIS 수출통제 문서는 A4 머리말에 BIS 직통 배지와 수출통제 표시를 함께 단다", () => {
+    const html = render(false, [
+      record({
+        id: "federal-register:2026-23999",
+        docNumber: "2026-23999",
+        sourceId: "federal-register",
+        source: "Federal Register",
+        agency: "Commerce Department · Industry and Security Bureau",
+        title: "Additions to the Entity List",
+        sourceUrl: "https://www.federalregister.gov/documents/2026/11/25/2026-23999/additions-to-the-entity-list",
+        bisExportControl: { matched: true, entityList: true, topics: ["entity-list", "ear"], score: 7 },
+      }),
+    ]);
+    expect(html).toContain('data-agency-direct="bis"');
+    expect(html).toContain("미 상무부(BIS) 직통");
+    expect(html).toContain("data-bis-export-control-badge=\"entity-list\"");
+    expect(html).toContain("BIS 수출통제 · Entity List");
+
+    const en = render(true, [
+      record({
+        id: "federal-register:2026-23999",
+        docNumber: "2026-23999",
+        sourceId: "federal-register",
+        source: "Federal Register",
+        agency: "Commerce Department · Industry and Security Bureau",
+        bisExportControl: { matched: true, entityList: false, topics: ["semiconductor"], score: 3 },
+      }),
+    ]);
+    expect(en).toContain("U.S. DEPT. OF COMMERCE (BIS) DIRECT");
+    expect(en).toContain("BIS EXPORT CONTROL");
+    expect(en).not.toContain("BIS 수출통제");
   });
 
   it("매핑에 없는 기관명은 기관 원문 그대로 직통 배지를 만든다", () => {

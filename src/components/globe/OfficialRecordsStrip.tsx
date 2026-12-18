@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useOfficialRecords } from "@/hooks/useOfficialRecords";
 import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
+import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
 
 // 양피지 사건 파일(ParchmentDossier)과 같은 색팔레트
 const INK = "#141310";
@@ -19,7 +20,20 @@ const WELL = "#E4DACA";
  */
 export function OfficialRecordsStrip({ en }: { en: boolean }) {
   const records = useOfficialRecords(true);
-  const tier1 = useMemo(() => records.filter((r) => r.tier === 1).slice(0, 6), [records]);
+  const tier1 = useMemo(() => {
+    // BIS 수출통제(Entity List·EAR·반도체·AI) 문서를 먼저 세워 일반 관보에 묻히지 않게 한다.
+    return records
+      .filter((r) => r.tier === 1)
+      .map((r, idx) => ({ r, idx }))
+      .sort((a, b) => {
+        const ab = a.r.bisExportControl?.matched ? 1 : 0;
+        const bb = b.r.bisExportControl?.matched ? 1 : 0;
+        if (ab !== bb) return bb - ab;
+        return b.r.publishedAt.localeCompare(a.r.publishedAt) || a.idx - b.idx;
+      })
+      .slice(0, 6)
+      .map((x) => x.r);
+  }, [records]);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   if (tier1.length === 0) return null;
@@ -41,11 +55,14 @@ export function OfficialRecordsStrip({ en }: { en: boolean }) {
             title={en ? "Open the A4 official record" : "A4 공식 원문으로 열기"}
             data-official-record-strip-item
           >
-            <span className="flex items-baseline gap-1.5 font-mono text-micro leading-none" style={{ color: FAINT }}>
+            <span className="flex flex-wrap items-center gap-1.5 font-mono text-micro leading-none" style={{ color: FAINT }}>
               <span className="border px-1 font-bold" style={{ borderColor: MUTED, color: MUTED }}>
                 A4
               </span>
-              <span className="truncate" style={{ color: MUTED }}>
+              {record.bisExportControl?.matched ? (
+                <BisExportControlBadge signal={record.bisExportControl} en={en} />
+              ) : null}
+              <span className="min-w-0 truncate" style={{ color: MUTED }}>
                 {record.source}
               </span>
               <span className="ml-auto shrink-0 tabular-nums">{record.publishedAt.slice(5, 10)}</span>

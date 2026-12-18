@@ -6,6 +6,7 @@ import { emitOfficialRecordTelegraphSound } from "@/components/SoundEffectsBridg
 import { zc } from "@/lib/uiStack";
 import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
+import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
 
 export { safeHttpUrl };
 
@@ -59,7 +60,11 @@ const AGENCY_BADGE_RULES: ReadonlyArray<{ re: RegExp; badge: DirectAgencyBadge }
     badge: { kind: "treasury", ink: "#1b4d3e", ko: "미 재무부 직통", en: "U.S. TREASURY DIRECT" },
   },
   {
-    re: /\b(department of commerce|bureau of industry and security|industry and security)\b/i,
+    re: /\b(bureau of industry and security|industry and security bureau|industry-and-security-bureau|bis)\b/i,
+    badge: { kind: "bis", ink: "#1b365d", ko: "미 상무부(BIS) 직통", en: "U.S. DEPT. OF COMMERCE (BIS) DIRECT" },
+  },
+  {
+    re: /\bdepartment of commerce\b/i,
     badge: { kind: "commerce", ink: "#1b365d", ko: "미 상무부 직통", en: "U.S. DEPT. OF COMMERCE DIRECT" },
   },
   {
@@ -232,6 +237,9 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
                 >
                   {directLabel}
                 </span>
+                {record.bisExportControl?.matched ? (
+                  <BisExportControlBadge signal={record.bisExportControl} en={en} />
+                ) : null}
                 {sourceHref ? (
                   <a
                     href={sourceHref}
