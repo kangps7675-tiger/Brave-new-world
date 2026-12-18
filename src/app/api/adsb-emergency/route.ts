@@ -18,7 +18,8 @@ import { CDN_CACHE, NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCache
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TTL_MS = 30_000;
+/** 무료 원천(adsb.lol)이지만 트래픽을 엣지·메모리 캐시로 흡수한다 — CDN s-maxage(45초)와 같은 길이 */
+const TTL_MS = 45_000;
 const CACHE_KEY = "adsb-emergency:sqk";
 const ADSB_CDN = publicCacheHeaders(CDN_CACHE.adsb);
 const USER_AGENT = "StraitDesk/1.0 (+https://straitdesk.app; ADS-B emergency squawk)";

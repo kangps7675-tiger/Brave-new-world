@@ -31,10 +31,10 @@ export const CDN_CACHE = {
   firms: { sMaxAge: 90, swr: 180 } satisfies PublicCacheOpts,
   /** GDELT poll ~20min */
   gdelt: { sMaxAge: 300, swr: 600 } satisfies PublicCacheOpts,
-  /** AIS poll ~90s */
-  ais: { sMaxAge: 30, swr: 60 } satisfies PublicCacheOpts,
-  /** ADS-B mil/civ ~55–75s */
-  adsb: { sMaxAge: 25, swr: 50 } satisfies PublicCacheOpts,
+  /** AIS poll ~90s — 유료 원천 응답은 엣지가 60초 이상 흡수한다 */
+  ais: { sMaxAge: 60, swr: 180 } satisfies PublicCacheOpts,
+  /** ADS-B mil/civ ~55–75s — 상한·과금 방어로 엣지에 45초 둔다 */
+  adsb: { sMaxAge: 45, swr: 90 } satisfies PublicCacheOpts,
   /** Telegram ~30s */
   telegram: { sMaxAge: 12, swr: 30 } satisfies PublicCacheOpts,
   /** Tzeva ~15s */

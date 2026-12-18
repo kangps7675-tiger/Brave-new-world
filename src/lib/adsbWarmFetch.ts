@@ -18,6 +18,7 @@ import {
   pickHubBatch,
   thinWorldwide,
 } from "@/lib/adsbWorld";
+import { reservePaidApiCall } from "@/lib/paidApiGuard";
 
 const ADSBX_ALL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/all";
 
@@ -60,6 +61,8 @@ export async function fetchAdsbMilitary(max = 400): Promise<{
   aircraft: TrackedAircraft[];
   provider: string;
   error?: string;
+  /** 유료 원천(adsbx) 일일 상한에 닿아 그 후보를 건너뛰었는가 */
+  capped?: boolean;
 }> {
   const apiKey = getAdsbApiKey();
   const primary = milUrl();
@@ -67,7 +70,17 @@ export async function fetchAdsbMilitary(max = 400): Promise<{
   const candidates: Array<{ url: string; source: "adsbx" | "adsb.lol" }> =
     primary.source === "adsbx" ? [primary, { url: ADSB_LOL_MIL_URL, source: "adsb.lol" }] : [primary];
   let lastError: string | undefined;
+  let capped = false;
   for (const { url, source } of candidates) {
+    if (source === "adsbx") {
+      // 유료 상한에 닿았으면 upstream 을 부르지 않고 무료 ODbL 후보로 내려간다
+      const decision = await reservePaidApiCall("adsb");
+      if (!decision.allowed) {
+        capped = true;
+        lastError = "ADS-B paid daily cap reached";
+        continue;
+      }
+    }
     try {
       const response = await fetch(url, {
         cache: "no-store",
@@ -88,12 +101,17 @@ export async function fetchAdsbMilitary(max = 400): Promise<{
         all.push(item);
       }
       const aircraft = thinWorldwide(all, { cellDeg: 10, perCell: 40, max });
-      return { aircraft, provider: source };
+      return { aircraft, provider: source, ...(capped ? { capped: true } : {}) };
     } catch (error) {
       lastError = error instanceof Error ? error.message : "mil fetch failed";
     }
   }
-  return { aircraft: [], provider: candidates[candidates.length - 1]!.source, error: lastError };
+  return {
+    aircraft: [],
+    provider: candidates[candidates.length - 1]!.source,
+    error: lastError,
+    ...(capped ? { capped: true } : {}),
+  };
 }
 
 export async function fetchAdsbCivilianHubs(options?: {
@@ -109,6 +127,8 @@ export async function fetchAdsbCivilianHubs(options?: {
   hubsOk: number;
   errors: string[];
   provider: string;
+  /** 유료 원천(adsbx) 일일 상한에 닿아 paid 호출을 건너뛰었는가 */
+  capped?: boolean;
 }> {
   const maxPerHub = options?.maxPerHub ?? 40;
   const maxTotal = options?.maxTotal ?? 1200;
@@ -122,34 +142,40 @@ export async function fetchAdsbCivilianHubs(options?: {
   // RapidAPI 키는 사용자가 보는 뷰포트·군용기 조회에만 쓴다.
   const rapid = isRapidApiKey(apiKey);
 
+  let capped = false;
   if (apiKey && !rapid) {
-    try {
-      const response = await fetch(ADSBX_ALL_URL, {
-        cache: "no-store",
-        headers: adsbAuthHeaders(apiKey),
-        signal: AbortSignal.timeout(12_000),
-      });
-      if (response.ok) {
-        const payload = (await readAdsbJsonBody(response)) as {
-          ac?: unknown[];
-          aircraft?: unknown[];
-        };
-        const all: MilitaryAircraft[] = [];
-        for (const raw of extractAircraftList(payload as never)) {
-          const item = normalizeAdsbAircraft(raw, { excludeMilitary: true });
-          if (item) all.push(item);
-        }
-        if (all.length > 0) {
-          return {
-            aircraft: thinWorldwide(all, { cellDeg: 8, perCell: 12, max: maxTotal }),
-            hubsOk: hubs.length,
-            errors: [],
-            provider: "adsbx-all",
+    const decision = await reservePaidApiCall("adsb");
+    if (!decision.allowed) {
+      capped = true;
+    } else {
+      try {
+        const response = await fetch(ADSBX_ALL_URL, {
+          cache: "no-store",
+          headers: adsbAuthHeaders(apiKey),
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (response.ok) {
+          const payload = (await readAdsbJsonBody(response)) as {
+            ac?: unknown[];
+            aircraft?: unknown[];
           };
+          const all: MilitaryAircraft[] = [];
+          for (const raw of extractAircraftList(payload as never)) {
+            const item = normalizeAdsbAircraft(raw, { excludeMilitary: true });
+            if (item) all.push(item);
+          }
+          if (all.length > 0) {
+            return {
+              aircraft: thinWorldwide(all, { cellDeg: 8, perCell: 12, max: maxTotal }),
+              hubsOk: hubs.length,
+              errors: [],
+              provider: "adsbx-all",
+            };
+          }
         }
+      } catch {
+        // 전 세계 한 방이 실패하면 격자 폴링으로 내려간다
       }
-    } catch {
-      // 전 세계 한 방이 실패하면 격자 폴링으로 내려간다
     }
   }
 
@@ -164,9 +190,19 @@ export async function fetchAdsbCivilianHubs(options?: {
   for (let i = 0; i < hubs.length; i += 1) {
     const hub = hubs[i]!;
     if (i > 0 && spacingMs > 0) await new Promise((r) => setTimeout(r, spacingMs));
-    const { url, source } = rapid
+    let { url, source } = rapid
       ? adsbLolTrafficUrl(hub.lat, hub.lng, hub.distNm)
       : civilianTrafficUrl(hub.lat, hub.lng, hub.distNm);
+    if (source === "adsbx") {
+      // 유료 상한에 닿았으면 이 허브는 무료 ODbL 원으로 대신 부른다
+      const decision = await reservePaidApiCall("adsb");
+      if (!decision.allowed) {
+        capped = true;
+        const lol = adsbLolTrafficUrl(hub.lat, hub.lng, hub.distNm);
+        url = lol.url;
+        source = lol.source;
+      }
+    }
     try {
       const response = await fetch(url, {
         cache: "no-store",
@@ -215,6 +251,7 @@ export async function fetchAdsbCivilianHubs(options?: {
     hubsOk,
     errors,
     provider: "adsb-world-hubs",
+    ...(capped ? { capped: true } : {}),
   };
 }
 

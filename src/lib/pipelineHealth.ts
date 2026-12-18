@@ -1,4 +1,5 @@
 import { buildIodaAlertsUrl, IODA_SITE } from "@/lib/internetOutages";
+import { readPaidApiGuardStatus, type PaidApiGuardStatus } from "@/lib/paidApiGuard";
 
 /**
  * 실시간 파이프라인 생존 상태 — 무료 1차 출처 다섯 곳을 실제로 찔러 결과를 적는다.
@@ -83,6 +84,11 @@ export type PipelineHealthPayload = {
   cacheTtlMs: number;
   sources: PipelineSourceHealth[];
   summary: PipelineHealthSummary;
+  /**
+   * 유료 API 일일 상한 상태(UTC) — 유료 원천이 상한에 닿았는지 상태줄이 읽는다.
+   * 가드가 꺼져 있거나 저장소를 못 읽으면 null. 이 필드가 없던 응답도 받는다.
+   */
+  paidApi?: PaidApiGuardStatus | null;
 };
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -316,6 +322,9 @@ export async function getPipelineHealth(
   const summary: PipelineHealthSummary = { total: sources.length, ok: 0, degraded: 0, down: 0 };
   for (const source of sources) summary[source.status] += 1;
 
+  // 유료 API 상한 상태는 상류를 찌르지 않고 D1 카운터만 읽는다 (가드 꺼짐·저장소 실패면 null)
+  const paidApi = await readPaidApiGuardStatus({ now: nowMs });
+
   const payload: PipelineHealthPayload = {
     ok: true,
     allOk: summary.ok === summary.total,
@@ -324,6 +333,7 @@ export async function getPipelineHealth(
     cacheTtlMs: HEALTH_CACHE_TTL_MS,
     sources,
     summary,
+    paidApi,
   };
   cache = { at: nowMs, payload };
   return payload;

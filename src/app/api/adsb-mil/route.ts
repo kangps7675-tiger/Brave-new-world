@@ -151,6 +151,55 @@ export async function GET(request: Request) {
         provider: mil.provider,
         source: "live",
         mode: "military",
+        ...(mil.capped ? { capped: true } : {}),
+      },
+      { headers: ADSB_CDN },
+    );
+  }
+
+  if (mil.capped) {
+    // 유료 상한 도달 — 무료 폴백도 비었으면 마지막 성공 스냅샷(D1)이라도 보여 준다
+    const snapshot = await readAdsbFromD1({ mode: "mil", max: scanMax });
+    if (snapshot && snapshot.count > 0) {
+      const shaped = shapeAircraft(snapshot.aircraft, { max, scope });
+      return NextResponse.json(
+        {
+          receivedAt: snapshot.receivedAt,
+          count: shaped.count,
+          aircraft: shaped.aircraft,
+          roleCounts: shaped.roleCounts,
+          coreCount: shaped.coreCount,
+          totalCount: shaped.totalCount,
+          tankerVipSurges: shaped.tankerVipSurges,
+          scope,
+          attribution: `ADS-B (via Cloudflare D1 cron warm) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
+          source: "d1",
+          provider: "d1",
+          mode: "military",
+          cached: true,
+          capped: true,
+        },
+        { headers: ADSB_CDN },
+      );
+    }
+    const shaped = shapeAircraft([], { max, scope });
+    return NextResponse.json(
+      {
+        ok: false,
+        capped: true,
+        receivedAt: new Date().toISOString(),
+        count: 0,
+        aircraft: [],
+        roleCounts: shaped.roleCounts,
+        coreCount: 0,
+        totalCount: 0,
+        tankerVipSurges: [],
+        scope,
+        attribution: `ADS-B mil (daily paid API cap reached) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
+        source: "capped",
+        provider: "capped",
+        mode: "military",
+        note: "paid daily cap reached — upstream call skipped",
       },
       { headers: ADSB_CDN },
     );

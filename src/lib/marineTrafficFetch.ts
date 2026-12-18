@@ -1,5 +1,6 @@
 import type { AisVessel } from "@/data/geoTypes";
 import { enrichAisClassification } from "@/lib/aisVesselClass";
+import { reservePaidApiCall } from "@/lib/paidApiGuard";
 
 const MT_BASE = "https://services.marinetraffic.com/api";
 
@@ -34,16 +35,29 @@ export function getMarineTrafficApiKey(): string | null {
   return key || null;
 }
 
-/** MarineTraffic exportvessels — 민간(화물·탱커·여객) shiptype 6/7/8 */
+/**
+ * MarineTraffic exportvessels — 민간(화물·탱커·여객) shiptype 6/7/8.
+ *
+ * shiptype 한 번 조회가 유료 호출 1회다. upstream 직전에 유료 API 일일 상한 가드를 거쳐,
+ * 상한에 닿으면 그 자리에서 멈추고 지금까지 받은 배만 돌려준다.
+ */
 export async function fetchMarineTrafficCommercial(
   apiKey: string,
   max: number,
-): Promise<AisVessel[]> {
+): Promise<{ vessels: AisVessel[]; calls: number; capped: boolean }> {
   const shiptypes = [6, 7, 8];
   const out: AisVessel[] = [];
+  let calls = 0;
+  let capped = false;
 
   for (const shiptype of shiptypes) {
     if (out.length >= max) break;
+    const decision = await reservePaidApiCall("marinetraffic");
+    if (!decision.allowed) {
+      capped = true;
+      break;
+    }
+    calls += 1;
     const url = new URL(`${MT_BASE}/exportvessels/${encodeURIComponent(apiKey)}`);
     url.searchParams.set("v", "8");
     url.searchParams.set("timespan", "10");
@@ -96,5 +110,5 @@ export async function fetchMarineTrafficCommercial(
     }
   }
 
-  return out;
+  return { vessels: out, calls, capped };
 }

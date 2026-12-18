@@ -1663,6 +1663,30 @@ export const llmResultCache = sqliteTable(
 );
 
 /**
+ * 유료 API 원천별 UTC 일자 호출 수 (drizzle/0058).
+ * 트래픽 폭증 때 유료 원천 호출이 방문자 수만큼 늘지 않게, upstream 요청 직전에
+ * src/lib/paidApiGuard.ts 가 calls 를 1 늘리고 상한(cap)에 닿으면 호출을 멈춘다.
+ * 인메모리가 아니라 D1 이라 서버리스 인스턴스가 함께 쓴다.
+ */
+export const paidApiDailyUsage = sqliteTable(
+  "paid_api_daily_usage",
+  {
+    /** adsb | marinetraffic | datalastic | opensky */
+    source: text("source").notNull(),
+    /** UTC YYYY-MM-DD */
+    day: text("day").notNull(),
+    calls: integer("calls").notNull().default(0),
+    /** 처음 상한에 닿은 시각 (UTC ISO). 안 닿았으면 null */
+    cappedAt: text("capped_at"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.source, t.day] }),
+    dayIdx: index("idx_paid_api_daily_usage_day").on(t.day),
+  }),
+);
+
+/**
  * 속보·급변 판정 적중 기록표 — 알림이 울린 순간의 판정과 그때의 확률 (drizzle/0056).
  *
  * append-only. 고치지 않고, 채점 결과는 `verdict_track_checkpoint`에 따로 쌓는다.

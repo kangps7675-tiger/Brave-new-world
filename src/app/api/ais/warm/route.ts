@@ -39,13 +39,19 @@ export async function POST(request: Request) {
   );
 
   try {
-    const vessels = await fetchMarineTrafficCommercial(mtKey, max);
+    const result = await fetchMarineTrafficCommercial(mtKey, max);
+    const vessels = result.vessels;
     const written = await writeAisToD1(vessels, "marinetraffic");
     return NextResponse.json({
       ok: written > 0,
       written,
       fetched: vessels.length,
+      calls: result.calls,
+      capped: result.capped,
       provider: "marinetraffic",
+      ...(result.capped
+        ? { error: "paid daily cap reached — remaining shiptypes skipped" }
+        : {}),
       receivedAt: new Date().toISOString(),
     });
   } catch (error) {

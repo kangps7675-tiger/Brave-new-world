@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { RISK_MARINE_REGIONS, type MarineRegion } from "@/lib/marineWeather/zones";
 import { fetchSeaWeather, seaWeatherPoint, type SeaWeatherNow } from "@/lib/seaWeather/datalastic";
+import { reservePaidApiCall } from "@/lib/paidApiGuard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +33,23 @@ export async function GET(request: Request) {
       { enabled: true, region, point, now: hit.now, fetchedAt: new Date(hit.at).toISOString() },
       { headers: { "Cache-Control": "public, s-maxage=1200, stale-while-revalidate=600" } },
     );
+  }
+
+  // Datalastic 은 유료 크레딧 원천 — upstream 직전에 일일 상한을 확인한다
+  if ((process.env.DATALASTIC_API_KEY ?? "").trim()) {
+    const guard = await reservePaidApiCall("datalastic");
+    if (!guard.allowed) {
+      if (hit) {
+        return NextResponse.json(
+          { enabled: true, stale: true, capped: true, region, point, now: hit.now, fetchedAt: new Date(hit.at).toISOString() },
+          { headers: { "Cache-Control": "public, s-maxage=60" } },
+        );
+      }
+      return NextResponse.json(
+        { enabled: true, capped: true, reason: "capped", region, point, now: null },
+        { headers: { "Cache-Control": "public, s-maxage=60" } },
+      );
+    }
   }
 
   const r = await fetchSeaWeather(point.lat, point.lng);

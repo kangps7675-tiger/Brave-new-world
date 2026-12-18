@@ -51,4 +51,31 @@ describe("ReefWatch upstream failures", () => {
     expect(payload.sourceHealth.opensky.status).toBe("error");
     expect(payload.errors.length).toBeGreaterThan(0);
   });
+
+  it("OpenSky 일일 상한에 닿으면 OpenSky 를 부르지 않고 capped 로 답한다", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const guard = await import("@/lib/paidApiGuard");
+    guard.__resetPaidApiGuardForTests();
+    guard.__setPaidApiStoreForTests({
+      async reserve({ cap }) {
+        return { allowed: false, calls: cap, cappedAt: new Date().toISOString() };
+      },
+      async readDay() {
+        return [];
+      },
+    });
+    try {
+      const { GET } = await import("./route");
+      const response = await GET(new Request("http://localhost/api/reefwatch"));
+      const payload = await response.json();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("X-ReefWatch-Cache")).toBe("capped");
+      expect(payload.sourceHealth.opensky.message).toBe("OpenSky daily cap reached");
+      expect(payload.features.length).toBeGreaterThan(0);
+    } finally {
+      guard.__resetPaidApiGuardForTests();
+    }
+  });
 });
