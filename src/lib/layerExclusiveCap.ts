@@ -28,6 +28,8 @@ const CAP_EXEMPT_KEYS = new Set<keyof LayerPrefs>([
   "showLogisticsStress",
   /** 레이어가 아니라 군사 항공기 안의 표시 필터 */
   "showMilitaryAirCoreOnly",
+  /** 진영색 마스터 스위치 — 지도 데이터가 아니라 음영 표시를 한꺼번에 끄는 스위치 */
+  "showFactionColors",
   /**
    * 밤 경계·야경 — 화면 위 데이터가 아니라 배경 조명이다. 슬롯을 쓰면 기본 ON이라
    * 모든 사용자가 레이어 하나를 잃는다(일반 30 · Ultra 16 상한).

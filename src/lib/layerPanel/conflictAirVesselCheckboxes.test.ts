@@ -103,7 +103,7 @@ describe("지정학 모드 민항기 · 군용기 · 선박 체크박스", () =>
   });
 
   it("접힌 카테고리에서도 고정 항목은 '더 보기' 뒤로 숨지 않는다", () => {
-    expect([...PINNED_LAYER_ITEM_IDS].sort()).toEqual([...AIR_VESSEL_IDS].sort());
+    expect([...PINNED_LAYER_ITEM_IDS].sort()).toEqual([...AIR_VESSEL_IDS, "faction-colors"].sort());
 
     const militaryItems = [
       { id: "military-bases", checked: false },

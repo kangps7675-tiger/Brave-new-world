@@ -1817,9 +1817,9 @@ export function GlobeDashboard({
     showGscpiGauge,
     showCriticalNodes,
     showMilitaryBases,
-    showAlliedBlocs,
+    showAlliedBlocs: showAlliedBlocsPref,
     showCstoBloc,
-    showGeoEconBlocs,
+    showGeoEconBlocs: showGeoEconBlocsPref,
     showRokMilitaryBases,
     showJapanMilitaryBases,
     showTaiwanMilitaryBases,
@@ -1852,7 +1852,7 @@ export function GlobeDashboard({
     showCyberIncidents,
     showElectionEvents,
     showFirmsFires,
-    showUkraineControl,
+    showUkraineControl: showUkraineControlPref,
     showGdeltWar,
     showGdeltDiplomatic,
     showGdeltAlliance,
@@ -1902,6 +1902,15 @@ export function GlobeDashboard({
     showUsDfcSupplyChain,
     labelLanguage,
   } = layerPrefs;
+
+  /**
+   * 진영색 마스터 스위치. 꺼지면 진영 음영(블록·CRINK 허브/위성국·지경학)과 전선 통제면을
+   * 한꺼번에 끈 것으로 본다. 개별 설정값은 그대로라 다시 켜면 돌아온다.
+   */
+  const showFactionColors = layerPrefs.showFactionColors !== false;
+  const showAlliedBlocs = showAlliedBlocsPref && showFactionColors;
+  const showGeoEconBlocs = showGeoEconBlocsPref && showFactionColors;
+  const showUkraineControl = showUkraineControlPref && showFactionColors;
 
   /** 올리기 직전 반증 탐색용 — RSS·LiveUA 텍스트. 없으면 게이트가 queried:false */
   const intelDisconfirmCorpus = useMemo(
@@ -2182,6 +2191,7 @@ export function GlobeDashboard({
   const setShowCriticalNodes = (v: boolean) => togglePref("showCriticalNodes", v);
   const setShowMilitaryBases = (v: boolean) => togglePref("showMilitaryBases", v);
   const setShowAlliedBlocs = (v: boolean) => togglePref("showAlliedBlocs", v);
+  const setShowFactionColors = (v: boolean) => togglePref("showFactionColors", v);
   const setShowCstoBloc = (v: boolean) => togglePref("showCstoBloc", v);
   const setShowGeoEconBlocs = (v: boolean) => togglePref("showGeoEconBlocs", v);
   const setShowRokMilitaryBases = (v: boolean) => togglePref("showRokMilitaryBases", v);
@@ -3763,8 +3773,10 @@ export function GlobeDashboard({
   const mapInteractiveLayerIds = useMemo(() => {
     const blocFills: string[] = [];
     if (isConflictViewer) {
-      blocFills.push("axis-satellite-countries-fill");
-      blocFills.push("axis-hub-countries-fill");
+      if (showFactionColors) {
+        blocFills.push("axis-satellite-countries-fill");
+        blocFills.push("axis-hub-countries-fill");
+      }
       if (showAlliedBlocs) blocFills.push("allied-bloc-countries-fill");
     } else if (showGeoEconBlocs) {
       blocFills.push("geoecon-bloc-countries-fill");
@@ -3787,6 +3799,7 @@ export function GlobeDashboard({
     isConflictViewer,
     isViinaCloseZoom,
     showAlliedBlocs,
+    showFactionColors,
     showGeoEconBlocs,
     showUkraineControl,
   ]);
@@ -4052,6 +4065,7 @@ export function GlobeDashboard({
     showCstoBloc,
     showGeoEconBlocs,
     showUkraineControl,
+    showFactionColors,
     activeHubId,
     isCameraMoving,
     axisHubCountriesSource,
@@ -5168,6 +5182,7 @@ export function GlobeDashboard({
     showCstoBloc,
     showGeoEconBlocs,
     setShowAlliedBlocs,
+    setShowFactionColors,
     setShowCstoBloc,
     setShowGeoEconBlocs,
     setShowRokMilitaryBases,
