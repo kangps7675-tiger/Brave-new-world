@@ -1,6 +1,12 @@
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { describeMedia } from "@/lib/news/mediaTiers";
-import { actorsOf, rareTagsOf, sameEventText } from "@/lib/news/eventScenarios";
+import {
+  actorsOf,
+  eventTextMark,
+  marksSameEvent,
+  rareTagsOf,
+  type EventTextMark,
+} from "@/lib/news/eventScenarios";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { coreOverlapPasses, isStandingMeta, regionMismatch, withinMatchWindow } from "@/lib/officialDocs/strictMatch";
 
@@ -75,30 +81,111 @@ export type RelatedArticle = {
   summary?: string;
 };
 
-/** 같은 사건을 다룬 최근 기사. 매체 등급을 같이 준다. 속보 자체와 같은 주소는 뺀다. */
+type PreparedPoolRow = {
+  row: NewsStreamItem;
+  at: number;
+  title: string;
+  url: string;
+  source: string;
+  mark: EventTextMark;
+};
+
+/**
+ * 뉴스풀 한 벌을 같은 사건 후보로 찾아 들어갈 색인.
+ * 불꽃 수백 개가 같은 풀을 수백 번 선형 순회하던 것을, 희귀 지명 / (당사자 × 행동)
+ * 표로 후보만 꺼내 보게 바꾼다. 찾는 규칙(`sameEvent`)은 하나도 바꾸지 않는다.
+ */
+type NewsPoolIndex = {
+  length: number;
+  rows: PreparedPoolRow[];
+  byRare: Map<string, number[]>;
+  byActorAction: Map<string, number[]>;
+};
+
+const newsPoolIndexCache = new WeakMap<readonly NewsStreamItem[], NewsPoolIndex>();
+
+function addIndex(map: Map<string, number[]>, key: string, index: number): void {
+  const list = map.get(key);
+  if (list) list.push(index);
+  else map.set(key, [index]);
+}
+
+function buildNewsPoolIndex(pool: readonly NewsStreamItem[]): NewsPoolIndex {
+  const rows: PreparedPoolRow[] = [];
+  const byRare = new Map<string, number[]>();
+  const byActorAction = new Map<string, number[]>();
+  for (const row of pool) {
+    if (!row.title?.trim() || !/^https?:\/\//i.test(row.link)) continue;
+    const m = eventTextMark(row.title);
+    const index = rows.length;
+    rows.push({
+      row,
+      at: Date.parse(row.pubDate),
+      title: row.title.trim(),
+      url: row.link,
+      source: (row.publisher || row.source).trim(),
+      mark: m,
+    });
+    for (const rare of m.rare) addIndex(byRare, rare, index);
+    for (const actor of m.actors) {
+      for (const action of m.actions) addIndex(byActorAction, `${actor}\u0000${action}`, index);
+    }
+  }
+  return { length: pool.length, rows, byRare, byActorAction };
+}
+
+function newsPoolIndex(pool: readonly NewsStreamItem[]): NewsPoolIndex {
+  const cached = newsPoolIndexCache.get(pool);
+  if (cached && cached.length === pool.length) return cached;
+  const built = buildNewsPoolIndex(pool);
+  newsPoolIndexCache.set(pool, built);
+  return built;
+}
+
+/**
+ * 같은 사건을 다룬 최근 기사. 매체 등급을 같이 준다. 속보 자체와 같은 주소는 뺀다.
+ * 풀을 매번 선형 순회하지 않고 색인으로 후보만 꺼낸 뒤 풀 순서대로 판정한다 — 결과는 같다.
+ */
 export function articlesForFlash(
   text: string,
   at: number,
   pool: readonly NewsStreamItem[],
   ownUrl?: string,
 ): RelatedArticle[] {
+  if (pool.length === 0) return [];
+  const index = newsPoolIndex(pool);
+  const query = eventTextMark(text);
+  const candidates = new Set<number>();
+  for (const rare of query.rare) {
+    const list = index.byRare.get(rare);
+    if (list) for (const i of list) candidates.add(i);
+  }
+  for (const actor of query.actors) {
+    for (const action of query.actions) {
+      const list = index.byActorAction.get(`${actor}\u0000${action}`);
+      if (list) for (const i of list) candidates.add(i);
+    }
+  }
+  const ordered = Array.from(candidates).sort((a, b) => a - b);
   const seen = new Set<string>();
   const out: RelatedArticle[] = [];
-  for (const row of pool) {
-    if (!row.title?.trim() || !/^https?:\/\//i.test(row.link) || row.link === ownUrl || seen.has(row.link)) continue;
-    const rowAt = Date.parse(row.pubDate);
+  for (const i of ordered) {
+    const row = index.rows[i]!;
+    if (row.url === ownUrl || seen.has(row.url)) continue;
+    const rowAt = row.at;
     if (!Number.isFinite(rowAt) || Math.abs(rowAt - at) > ARTICLE_WINDOW_MS) continue;
-    if (!sameEventText(text, row.title)) continue;
-    seen.add(row.link);
+    if (!marksSameEvent(query, row.mark)) continue;
+    seen.add(row.url);
+    const media = describeMedia(row.row.source, row.url);
     out.push({
-      title: row.title.trim(),
-      url: row.link,
-      source: (row.publisher || row.source).trim(),
+      title: row.title,
+      url: row.url,
+      source: row.source,
       at: rowAt,
-      tier: row.trustTier,
-      label: describeMedia(row.source, row.link).label,
-      labelEn: describeMedia(row.source, row.link).labelEn,
-      summary: row.summary,
+      tier: row.row.trustTier,
+      label: media.label,
+      labelEn: media.labelEn,
+      summary: row.row.summary,
     });
   }
   return out.sort((a, b) => a.tier - b.tier || b.at - a.at).slice(0, MAX_ARTICLES);

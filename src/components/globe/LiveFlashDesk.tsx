@@ -254,6 +254,19 @@ export function LiveFlashDesk({
     return () => window.clearInterval(t);
   }, []);
 
+  /**
+   * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
+   * (목록이 갱신될 때만 다시 돌고, 판정 변경 배지도 이 결과에서 나온다)
+   *
+   * 정렬(묶음 안 확인→유력→단독→자료 없음)과 카드 표시가 같은 값을 쓰므로 여기서
+   * 항목당 한 번만 계산해 `sorted/groups`가 재사용한다 — 전수 호출을 두 번 하지 않는다.
+   */
+  const verdictById = useMemo(() => {
+    const out = new Map<string, FlashVerdict>();
+    for (const it of items) out.set(it.id, flashVerdictFor(it, newsPool).info.verdict);
+    return out;
+  }, [items, newsPool]);
+
   // 카테고리별로 묶고(타격 → 선박 → 정세 → 전선), 각 묶음 안은 최신순. 이전/다음·방향키도 이 순서뿐 아니라
   // 수신함 카드 순서도 이 순서를 따른다.
   const { sorted, groups } = useMemo(() => {
@@ -268,7 +281,7 @@ export function LiveFlashDesk({
     // 묶음 안에서는 확인 → 유력 → 단독 → 자료 없음 순으로 올리고, 같은 판정끼리는 최신순을 지킨다.
     // 자료 없음을 숨기지는 않는다. 아래로 내릴 뿐이다.
     const rank = new Map<string, number>();
-    for (const i of rest) rank.set(i.id, VERDICT_ORDER.indexOf(flashVerdictFor(i, newsPool).info.verdict));
+    for (const i of rest) rank.set(i.id, VERDICT_ORDER.indexOf(verdictById.get(i.id) ?? "nodata"));
     const gs: Array<{ cat: DeskGroupId; items: StackItem[] }> = DESK_CATEGORY_ORDER.map((cat) => ({
       cat,
       items: rest
@@ -279,7 +292,7 @@ export function LiveFlashDesk({
       sorted: [...pinned, ...gs.flatMap((g) => g.items)],
       groups: pinned.length > 0 ? [{ cat: PINNED_MARKET_GROUP as DeskGroupId, items: pinned }, ...gs] : gs,
     };
-  }, [items, shipIds, marketLinks, newsPool]);
+  }, [items, shipIds, marketLinks, verdictById]);
 
   /**
    * 카드마다 붙는 기관 확인 딱지 — 싱크탱크·의회 청문·정보기관 발표만.
@@ -347,15 +360,6 @@ export function LiveFlashDesk({
     return out;
   }, [sorted, fires, iodaOutages, countries, en, shipIds]);
 
-  /**
-   * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
-   * (목록이 갱신될 때만 다시 돌고, 판정 변경 배지도 이 결과에서 나온다)
-   */
-  const verdictById = useMemo(() => {
-    const out = new Map<string, FlashVerdict>();
-    for (const it of sorted) out.set(it.id, flashVerdictFor(it, newsPool).info.verdict);
-    return out;
-  }, [sorted, newsPool]);
   const verdictCounts = useMemo(() => {
     const out: Record<FlashVerdict, number> = { confirmed: 0, likely: 0, solo: 0, nodata: 0 };
     for (const v of verdictById.values()) out[v] += 1;

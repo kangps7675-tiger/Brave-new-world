@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { cameraFromMap } from "@/lib/celestialCamera";
-import { drawSky, parseSkyData, type SkyData } from "@/lib/skyRender";
+import { drawSky, parseSkyData, skyFrameKey, type SkyData } from "@/lib/skyRender";
 
 /** 이 줌보다 가까우면 지도가 화면을 다 덮어서 하늘을 그리지 않는다 */
 const HIDE_ABOVE_ZOOM = 7;
@@ -54,6 +54,8 @@ export default function StarField({ mapRef, mapLoaded, active = true }: Props) {
     let data: SkyData | null = null;
     let raf = 0;
     let disposed = false;
+    /** 마지막으로 그린 카메라·시간 구간 키 — 같은 상태면 캔버스를 다시 그리지 않는다 */
+    let lastFrameKey = "";
 
     const render = () => {
       raf = 0;
@@ -74,9 +76,14 @@ export default function StarField({ mapRef, mapLoaded, active = true }: Props) {
       }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      // move 이벤트가 같은 카메라로 겹쳐 들어와도 캔버스를 헛되이 다시 그리지 않는다.
+      // 30초 갱신 타이머는 시간 구간이 넘어가 새 키를 만들고, 크기 변경은 w×h로 잡는다.
+      const frameKey = `${skyFrameKey(cam, Date.now(), REFRESH_MS)}|${w}x${h}`;
+      if (frameKey === lastFrameKey) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       try {
         drawSky(ctx, cam, new Date(), data);
+        lastFrameKey = frameKey;
       } catch {
         /* 배경 장식이다. 계산이 틀어져도 지도는 살린다 */
       }

@@ -14,9 +14,23 @@ import {
   removeNightSide,
   sunFromNightKey,
   NIGHT_SHADE_PROTOCOL,
+  NIGHT_TILE_PX,
+  NIGHT_SHADE_BAKE_PX,
+  nightShadeTileMode,
+  paintNightShadeTilePixels,
+  paintDayLightCorners,
+  daySunlightColor,
   type NightLayerMap,
 } from "@/lib/nightSideLayer";
-import { subsolarPoint } from "@/lib/solarTerminator";
+import {
+  latitudeForTileRow,
+  longitudeForTileCol,
+  nightWeightsFromSines,
+  NIGHT_FADE_DAY_SIN,
+  sinElevationForTile,
+  solarSinElevation,
+  subsolarPoint,
+} from "@/lib/solarTerminator";
 
 const sun = subsolarPoint(Date.parse("2026-12-15T15:40:00Z"));
 
@@ -543,5 +557,73 @@ describe("확대 야경 — 가로등·창 점묘", () => {
     expect(colorOf(m.CITY_GLOW_LAYER_ID)).toContain("industrial");
     expect(colorOf("night-road-glow-major")).toContain("motorway");
     expect(colorOf(m.CITY_GLOW_LAYER_ID)).not.toBe(colorOf("night-road-glow-major"));
+  });
+});
+
+
+describe("밤 음영 타일 최적화 — LUT 재사용·저해상도 굽기·빠른 경로", () => {
+  const equinoxSun = { lat: 0, lon: 0 };
+
+  it("타일 굽는 해상도는 64×64 — 256×256보다 픽셀 수가 16배 적다", () => {
+    expect(NIGHT_SHADE_BAKE_PX).toBe(64);
+    expect(NIGHT_TILE_PX).toBe(256);
+    expect(NIGHT_SHADE_BAKE_PX * 4).toBe(NIGHT_TILE_PX);
+  });
+
+  it("픽셀 룩업표는 모듈 상수로 재사용하므로 가중치마다 nightShadeColor와 정확히 같다", () => {
+    const weights = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
+    const px = paintNightShadePixels(weights);
+    weights.forEach((w, i) => {
+      // 가중치는 256단계로 양자화한 뒤 룩업표를 읽는다
+      const c = nightShadeColor(Math.round(w * 256) / 256);
+      expect([px[i * 4], px[i * 4 + 1], px[i * 4 + 2], px[i * 4 + 3]]).toEqual([c.r, c.g, c.b, c.a]);
+    });
+  });
+
+  it("완전한 밤·완전한 낮·박명 경계 타일을 표본으로 갈라낸다", () => {
+    // 적도분점 태양(0°, 0°) 기준 z=3 타일: x=0은 한밤(-180~-135°), x=3은 대낮(-45~0°),
+    // x=1은 종단선(-90°)에 걸친다
+    expect(nightShadeTileMode(3, 0, 3, equinoxSun)).toBe("night");
+    expect(nightShadeTileMode(3, 3, 3, equinoxSun)).toBe("day");
+    expect(nightShadeTileMode(3, 1, 3, equinoxSun)).toBe("blend");
+  });
+
+  it("저해상도 타일 픽셀은 64×64 크기로 기존 paintNightShadePixels와 같은 값을 낸다", () => {
+    const z = 2;
+    const x = 1;
+    const y = 3;
+    const sun = { lat: 10, lon: 20 };
+    const sines = sinElevationForTile(z, x, y, NIGHT_SHADE_BAKE_PX, NIGHT_SHADE_BAKE_PX, sun);
+    const weights = nightWeightsFromSines(sines);
+    const expected = paintNightShadePixels(weights, undefined, sines);
+    const got = paintNightShadeTilePixels(z, x, y, sun);
+    expect(got).toHaveLength(NIGHT_SHADE_BAKE_PX * NIGHT_SHADE_BAKE_PX * 4);
+    expect(Array.from(got)).toEqual(Array.from(expected));
+  });
+
+  it("완전한 낮 타일의 2×2 햇빛 색은 모서리 태양 고도 sin의 낮 햇빛 색과 같다", () => {
+    const z = 3;
+    const x = 4;
+    const y = 3;
+    const corners = paintDayLightCorners(z, x, y, equinoxSun);
+    expect(corners).toHaveLength(16);
+    const last = NIGHT_TILE_PX - 1;
+    const lats = [latitudeForTileRow(z, y, 0, NIGHT_TILE_PX), latitudeForTileRow(z, y, last, NIGHT_TILE_PX)];
+    const lons = [longitudeForTileCol(z, x, 0, NIGHT_TILE_PX), longitudeForTileCol(z, x, last, NIGHT_TILE_PX)];
+    let maxAlpha = 0;
+    for (let row = 0; row < 2; row += 1) {
+      for (let col = 0; col < 2; col += 1) {
+        const sin = solarSinElevation(lats[row], lons[col], equinoxSun);
+        expect(sin).toBeGreaterThanOrEqual(NIGHT_FADE_DAY_SIN);
+        const expected = daySunlightColor(sin);
+        const o = (row * 2 + col) * 4;
+        expect([corners[o], corners[o + 1], corners[o + 2], corners[o + 3]]).toEqual([
+          expected.r, expected.g, expected.b, expected.a,
+        ]);
+        maxAlpha = Math.max(maxAlpha, corners[o + 3]);
+      }
+    }
+    expect(maxAlpha).toBeGreaterThan(0);
+    expect(maxAlpha / 255).toBeLessThanOrEqual(0.15);
   });
 });

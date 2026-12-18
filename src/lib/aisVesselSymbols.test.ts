@@ -3,6 +3,8 @@ import type { AisVessel } from "@/data/geoTypes";
 import {
   aisGenericIconId,
   aisSymbolBearingBucket,
+  aisSymbolBearingFor,
+  EMPTY_AIS_SYMBOL_MODEL,
   AIS_CARRIER_ICON_ID,
   AIS_DISGUISED_ICON_ID,
   AIS_DISGUISED_MARK_ICON_ID,
@@ -309,5 +311,28 @@ describe("incident 표시", () => {
   it("사건 선박이 없으면 흐리게 하지 않는다", () => {
     const m = buildAisSymbolModel([vessel({ mmsi: "a" })], 0);
     expect(m.headingGeojson.features[0].properties?.opacity).toBe(1);
+  });
+});
+
+
+describe("aisSymbolBearingFor — AIS 레이어가 꺼져 있으면 방위 의존 값이 0으로 고정된다", () => {
+  it("선박이 0척이면 방위가 5°씩 돌아도 의존 값이 0이다", () => {
+    expect(aisSymbolBearingFor([], 0)).toBe(0);
+    expect(aisSymbolBearingFor([], 45)).toBe(0);
+    expect(aisSymbolBearingFor([], 270)).toBe(0);
+  });
+
+  it("선박이 있으면 5° 양자화한 방위를 그대로 돌려준다", () => {
+    expect(aisSymbolBearingFor([vessel()], 47)).toBe(aisSymbolBearingBucket(47));
+    expect(aisSymbolBearingFor([vessel()], 183)).toBe(aisSymbolBearingBucket(183));
+    expect(aisSymbolBearingFor([vessel()], 183)).not.toBe(0);
+  });
+
+  it("빈 모델은 모듈 상수 하나를 돌려주고 features가 비어 있다", () => {
+    expect(EMPTY_AIS_SYMBOL_MODEL.headingGeojson.features).toEqual([]);
+    expect(EMPTY_AIS_SYMBOL_MODEL.aspectGeojson.features).toEqual([]);
+    expect(EMPTY_AIS_SYMBOL_MODEL.items).toEqual([]);
+    expect(buildAisSymbolModel([], 0)).toBe(EMPTY_AIS_SYMBOL_MODEL);
+    expect(buildAisSymbolModel([], 90)).toBe(EMPTY_AIS_SYMBOL_MODEL);
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { MAX_ARTICLES, articlesForFlash, docsForFlash } from "@/lib/officialDocs/match";
 import type { NewsStreamItem } from "@/lib/news/types";
+import { sameEventText } from "@/lib/news/eventScenarios";
 
 const doc = (
   id: string,
@@ -115,5 +116,95 @@ describe("속보에 붙는 관련 기사 — 넓힌 상한", () => {
     const out = articlesForFlash("Tanker seized in Hormuz", now, pool);
     expect(out).toHaveLength(MAX_ARTICLES);
     expect(MAX_ARTICLES).toBe(12);
+  });
+});
+
+
+describe("articlesForFlash — 뉴스풀 색인이 기존 선형 순회와 같은 기사를 고른다", () => {
+  const now = Date.parse("2026-11-12T00:00:00Z");
+  const row = (
+    title: string,
+    link: string,
+    hoursAgo: number,
+    trustTier: 1 | 2 | 3 = 1,
+    source = "S",
+    publisher?: string,
+  ): NewsStreamItem =>
+    ({
+      id: link,
+      title,
+      link,
+      pubDate: new Date(now - hoursAgo * 3_600_000).toISOString(),
+      source,
+      publisher,
+      trustTier,
+      summary: `summary ${title}`,
+    }) as NewsStreamItem;
+
+  const pool: NewsStreamItem[] = [
+    row("Iran says it seized a ship in the Strait of Hormuz", "https://a.com/1", 2, 3, "IRNA"),
+    row("Hormuz ship seizure condemned by allies", "https://b.com/2", 3, 1, "Reuters"),
+    row("Hormuz ship seizure condemned by allies", "https://b.com/2", 3, 1, "Reuters"), // 중복 링크
+    row("Russia and Ukraine trade strikes near Kharkiv", "https://c.com/3", 5, 2, "AP"),
+    row("Drone strike reported in Kharkiv", "https://d.com/4", 1, 1, "AFP"),
+    row("Unrelated football news", "https://e.com/5", 1, 1),
+    row("Hormuz report from last month", "https://f.com/6", 24 * 30, 1),
+    row("Hormuz own report", "https://own.com/7", 1, 1),
+    row("Bad link", "ftp://g.com/8", 1, 1),
+    row("", "https://h.com/9", 1, 1),
+    row("Strait of Hormuz tanker attacked", "https://i.com/10", 10, 2, "BBC"),
+    row("Gaza strike kills several", "https://j.com/11", 4, 1, "Al Jazeera"),
+    row("Gaza ceasefire talks resume", "https://k.com/12", 6, 3, "Xinhua"),
+  ];
+
+  function naiveArticles(text: string, at: number, poolArg: readonly NewsStreamItem[], ownUrl?: string) {
+    const seen = new Set<string>();
+    const out: Array<{ title: string; url: string; source: string; at: number; tier: number; label: string | null; labelEn?: string | null; summary?: string }> = [];
+    for (const item of poolArg) {
+      if (!item.title?.trim() || !/^https?:\/\//i.test(item.link) || item.link === ownUrl || seen.has(item.link)) continue;
+      const rowAt = Date.parse(item.pubDate);
+      if (!Number.isFinite(rowAt) || Math.abs(rowAt - at) > 72 * 3_600_000) continue;
+      if (!sameEventText(text, item.title)) continue;
+      seen.add(item.link);
+      // 화면에 쓰는 필드만 비교한다(describeMedia 라벨 포함)
+      out.push({
+        title: item.title.trim(),
+        url: item.link,
+        source: (item.publisher || item.source).trim(),
+        at: rowAt,
+        tier: item.trustTier,
+        label: null,
+        summary: item.summary,
+      });
+    }
+    return out.sort((a, b) => a.tier - b.tier || b.at - a.at).slice(0, MAX_ARTICLES);
+  }
+
+  const queries = [
+    "Tanker seized in Hormuz",
+    "Iran says it seized a ship in the Strait of Hormuz",
+    "Drone strike reported in Kharkiv",
+    "Russia and Ukraine trade strikes near Kharkiv",
+    "Gaza strike kills several",
+    "Gaza ceasefire talks resume",
+    "Football match result",
+    "Iran and Israel trade threats",
+  ];
+
+  for (const q of queries) {
+    it(`질의 "${q}" 결과가 기존 방식과 같다`, () => {
+      const got = articlesForFlash(q, now, pool, "https://own.com/7");
+      const naive = naiveArticles(q, now, pool, "https://own.com/7");
+      expect(got.map((r) => r.url)).toEqual(naive.map((r) => r.url));
+      expect(got.map((r) => ({ title: r.title, source: r.source, at: r.at, tier: r.tier, summary: r.summary })))
+        .toEqual(naive.map((r) => ({ title: r.title, source: r.source, at: r.at, tier: r.tier, summary: r.summary })));
+    });
+  }
+
+  it("같은 풀을 여러 번 조회해도 색인 캐시가 결과를 바꾸지 않는다", () => {
+    const first = articlesForFlash("Tanker seized in Hormuz", now, pool).map((r) => r.url);
+    const second = articlesForFlash("Tanker seized in Hormuz", now, pool).map((r) => r.url);
+    expect(second).toEqual(first);
+    expect(second).toEqual(articlesForFlash("Tanker seized in Hormuz", now, [...pool]).map((r) => r.url));
   });
 });

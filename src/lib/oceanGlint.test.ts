@@ -6,8 +6,11 @@ import {
   glintIntensity,
   glintKey,
   landFraction,
+  OCEAN_GLINT_BAKE_PX,
+  OCEAN_GLINT_HIDE_ZOOM,
   OCEAN_GLINT_LAYER_ID,
   OCEAN_GLINT_SOURCE_ID,
+  isOceanGlintVisibleAtZoom,
   oceanGlintTileUrl,
   paintOceanGlintPixels,
   parseGlintTileUrl,
@@ -153,5 +156,49 @@ describe("레이어 켜고 끄기 (applyOceanGlint)", () => {
     f.layers.push({ id: "night-side-shade" });
     applyOceanGlint(f.map, { on: true, sun, view, beforeId: "night-side-shade" });
     expect(f.layers.find((l) => l.id === OCEAN_GLINT_LAYER_ID)?.before).toBe("night-side-shade");
+  });
+});
+
+
+describe("바다 반사광 최적화 — 64×64 굽기와 투명 줌 구간 건너뛰기", () => {
+  it("굽는 해상도는 64×64 — 256×256보다 픽셀 연산이 16배 적다", () => {
+    expect(OCEAN_GLINT_BAKE_PX).toBe(64);
+    expect(OCEAN_GLINT_BAKE_PX * 4).toBe(256);
+    const d = glintDirections({ lat: 0, lon: -20 }, { lat: 0, lon: -20 })!;
+    expect(paintOceanGlintPixels(0, 0, 0, d)).toHaveLength(OCEAN_GLINT_BAKE_PX * OCEAN_GLINT_BAKE_PX * 4);
+    const px = paintOceanGlintPixels(0, 0, 0, d);
+    let max = 0;
+    for (let i = 3; i < px.length; i += 4) max = Math.max(max, px[i]);
+    expect(max).toBeGreaterThan(80);
+    expect(max).toBeLessThanOrEqual(Math.round(0.55 * 255));
+  });
+
+  it("줌 6.5 이상에서는 불투명도가 0이라 반사광을 보지 않는다", () => {
+    expect(OCEAN_GLINT_HIDE_ZOOM).toBe(6.5);
+    expect(isOceanGlintVisibleAtZoom(0)).toBe(true);
+    expect(isOceanGlintVisibleAtZoom(5)).toBe(true);
+    expect(isOceanGlintVisibleAtZoom(6.49)).toBe(true);
+    expect(isOceanGlintVisibleAtZoom(6.5)).toBe(false);
+    expect(isOceanGlintVisibleAtZoom(9)).toBe(false);
+  });
+
+  it("투명 줌 구간에서는 setTiles로 타일 주소를 갈아 끼우지 않는다", () => {
+    const f = fakeMap();
+    const view = { lat: 10, lon: 20 };
+    applyOceanGlint(f.map, { on: true, sun, view, zoom: 5 });
+    expect(f.setTilesCalls).toHaveLength(0);
+    // 줌 8로 이동해 카메라가 2도 넘게 움직여도, 불투명도 0이라 재굽기(setTiles)를 건너뛴다
+    applyOceanGlint(f.map, { on: true, sun, view: { lat: 10, lon: 30 }, zoom: 8 });
+    expect(f.setTilesCalls).toHaveLength(0);
+    // 다시 보이는 줌으로 돌아오면 그때 최신 주소로 갈아 끼운다
+    applyOceanGlint(f.map, { on: true, sun, view: { lat: 10, lon: 30 }, zoom: 5 });
+    expect(f.setTilesCalls).toHaveLength(1);
+  });
+
+  it("투명 줌 구간에서는 소스·레이어를 새로 올리지도 않는다", () => {
+    const f = fakeMap();
+    applyOceanGlint(f.map, { on: true, sun, view: { lat: 10, lon: 20 }, zoom: 8 });
+    expect(f.sources.size).toBe(0);
+    expect(f.layers).toHaveLength(0);
   });
 });

@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { daysSinceJ2000, greenwichSiderealDeg } from "./celestial";
+import { daysSinceJ2000, greenwichSiderealDeg, planetPoints } from "./celestial";
 import { directionMatrix, directionToScreen, type GlobeCamera } from "./celestialView";
-import { bvToRgb, equatorialToGlobe, parseSkyData, precessionMatrix, starRadius } from "./skyRender";
+import {
+  acquireMilkyWayDensity,
+  bvToRgb,
+  drawSky,
+  equatorialToGlobe,
+  parseSkyData,
+  precessionMatrix,
+  skyFrameKey,
+  starAlphaStep,
+  starRadius,
+  STAR_ALPHA_STEPS,
+} from "./skyRender";
 import stars from "../../public/sky/stars.json";
 import milkyWay from "../../public/sky/milkyway.json";
 
@@ -148,5 +159,105 @@ describe("별 색과 크기", () => {
   it("밝은 별일수록 크게 그린다", () => {
     expect(starRadius(-1.4)).toBeGreaterThan(starRadius(2));
     expect(starRadius(2)).toBeGreaterThan(starRadius(6));
+  });
+});
+
+
+describe("하늘 그리기 최적화 — 별 묶어 그리기·버퍼 재사용·중복 프레임 건너뛰기", () => {
+  it("별 5천 개를 같은 색·알파 버킷 경로로 묶어 훨씬 적은 fill로 그린다", () => {
+    const data = parseSkyData(stars, milkyWay);
+    const cam: GlobeCamera = {
+      width: 1600, height: 900, centerLat: 35, centerLng: 128, bearing: 0, pitch: 0,
+      radiusPx: 300, cameraToCenterPx: 600,
+    };
+    const date = new Date("2026-12-16T00:00:00Z");
+    const calls = { arcs: [] as Array<{ x: number; y: number; r: number }>, fills: 0, fillStyles: [] as string[], clears: 0 };
+    let fillStyle = "";
+    const ctx = {
+      get fillStyle() { return fillStyle; },
+      set fillStyle(v: string) { fillStyle = String(v); },
+      clearRect() { calls.clears += 1; },
+      beginPath() {},
+      moveTo() {},
+      arc(x: number, y: number, r: number) { calls.arcs.push({ x, y, r }); },
+      fill() { calls.fills += 1; calls.fillStyles.push(fillStyle); },
+    } as unknown as CanvasRenderingContext2D;
+
+    drawSky(ctx, cam, date, data, { milkyWay: false });
+
+    // 기존 방식과 같은 별이 (화면 안에) 그려지는지 — 기대 개수를 직접 계산해 맞춘다
+    const mul3 = (a: number[], b: number[]) => {
+      const o = new Array<number>(9).fill(0);
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) o[r * 3 + c] += a[r * 3 + k] * b[k * 3 + c];
+      return o;
+    };
+    const toGlobe = equatorialToGlobe(greenwichSiderealDeg(date));
+    const starToCam = mul3(directionMatrix(cam), mul3(toGlobe, precessionMatrix(daysSinceJ2000(date))));
+    let expected = 0;
+    for (let i = 0; i < data.stars.mag.length; i++) {
+      const v = apply(starToCam, [data.stars.xyz[i * 3], data.stars.xyz[i * 3 + 1], data.stars.xyz[i * 3 + 2]]);
+      const p = directionToScreen(v[0], v[1], v[2], cam);
+      if (!p || p.x < -12 || p.x > cam.width + 12 || p.y < -12 || p.y > cam.height + 12) continue;
+      expected += 1;
+    }
+    // 행성도 점으로 하나씩 그려진다 — 화면에 걸린 행성 수를 더한다
+    const ofDate = mul3(directionMatrix(cam), toGlobe);
+    let planets = 0;
+    for (const planet of planetPoints(date)) {
+      const [px, py, pz] = eq(planet.ra, planet.dec);
+      const v = apply(ofDate, [px, py, pz]);
+      const p = directionToScreen(v[0], v[1], v[2], cam);
+      if (p && p.x >= -12 && p.x <= cam.width + 12 && p.y >= -12 && p.y <= cam.height + 12) planets += 1;
+    }
+    expect(calls.clears).toBe(1);
+    expect(calls.arcs).toHaveLength(expected + planets);
+    expect(expected).toBeGreaterThan(100);
+    // 별마다 fill하지 않고 (색 32 × 알파 32) 버킷 수 이하로만 칠한다
+    expect(calls.fills).toBeLessThanOrEqual(32 * STAR_ALPHA_STEPS);
+    expect(calls.fills).toBeLessThan(calls.arcs.length);
+    // 반지름은 미리 계산된 값 그대로다(Float32 저장 오차·행성 반지름 포함)
+    for (const arc of calls.arcs) {
+      expect(arc.r).toBeGreaterThanOrEqual(0.39);
+      expect(arc.r).toBeLessThanOrEqual(3.5);
+    }
+    // 두 번째 호출도 버퍼를 재사용해 같은 결과를 낸다
+    const before = calls.arcs.length;
+    drawSky(ctx, cam, date, data, { milkyWay: false });
+    expect(calls.arcs.length).toBe(before * 2);
+  });
+
+  it("은하수 밀도 버퍼를 같은 크기면 비워서 재사용하고, 크기가 바뀔 때만 새로 잡는다", () => {
+    const a = acquireMilkyWayDensity(10, 8);
+    expect(a).toHaveLength(80);
+    a[0] = 7;
+    a[79] = 9;
+    const b = acquireMilkyWayDensity(10, 8);
+    expect(b).toBe(a);
+    expect(b[0]).toBe(0);
+    expect(b[79]).toBe(0);
+    const c = acquireMilkyWayDensity(12, 8);
+    expect(c).not.toBe(a);
+    expect(c).toHaveLength(96);
+  });
+
+  it("천체 카탈로그가 별 반지름과 알파 단계를 미리 계산해 둔다", () => {
+    const data = parseSkyData(stars, milkyWay);
+    for (let i = 0; i < 40; i += 1) {
+      expect(data.stars.radius[i]).toBeCloseTo(starRadius(data.stars.mag[i]), 5);
+      expect(data.stars.alphaStep[i]).toBe(starAlphaStep(data.stars.mag[i]));
+    }
+  });
+
+  it("같은 카메라·같은 시간 구간이면 같은 프레임 키, 카메라나 구간이 바뀌면 다른 키", () => {
+    const cam: GlobeCamera = {
+      width: 1600, height: 900, centerLat: 35, centerLng: 128, bearing: 0, pitch: 0,
+      radiusPx: 300, cameraToCenterPx: 1300,
+    };
+    const base = skyFrameKey(cam, 1_000_000);
+    expect(skyFrameKey({ ...cam }, 1_010_000)).toBe(base);
+    expect(skyFrameKey({ ...cam, centerLng: 128.1 }, 1_000_000)).not.toBe(base);
+    expect(skyFrameKey({ ...cam, bearing: 5 }, 1_000_000)).not.toBe(base);
+    expect(skyFrameKey(cam, 1_000_000 + 60_000)).not.toBe(base);
   });
 });

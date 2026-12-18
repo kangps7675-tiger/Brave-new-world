@@ -131,6 +131,20 @@ function sameEvent(a: Mark, b: Mark): boolean {
   return false;
 }
 
+/**
+ * 글이 가진 사건 표식(희귀 지명·당사자·행동). 같은 표식을 여러 번 뽑지 않도록
+ * 뉴스풀 인덱스를 만들 때 한 번만 계산하려고 밖으로 연다.
+ */
+export type EventTextMark = Mark;
+
+export function eventTextMark(text: string): EventTextMark {
+  return mark(text);
+}
+
+export function marksSameEvent(a: EventTextMark, b: EventTextMark): boolean {
+  return sameEvent(a, b);
+}
+
 /** 두 글이 같은 사건을 말하는지(희귀 지명 하나, 또는 같은 나라+같은 행동). 속보와 기사·문서를 잇는 데 쓴다. */
 export function sameEventText(a: string, b: string): boolean {
   return sameEvent(mark(a), mark(b));

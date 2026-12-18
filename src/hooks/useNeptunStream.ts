@@ -34,6 +34,8 @@ type StreamEnvelope =
   | { type: "heartbeat"; ts: string };
 
 const EMPTY_ALERTS: NeptunAlerts = { raions: [], oblasts: [] };
+/** 위협이 없을 때 state가 늘 같은 빈 배열을 가리키게 하는 모듈 상수 */
+export const EMPTY_LIVE_THREATS: NeptunLiveThreat[] = [];
 const STUB_POLL_MS = 120_000;
 /** WS 모드에서도 경보 해제를 놓치지 않도록 REST alerts 주기 확인 */
 const ALERTS_REST_POLL_MS = 30_000;
@@ -66,6 +68,34 @@ function withPrediction(threats: NeptunThreat[], nowMs: number): NeptunLiveThrea
         flying: p.flying,
       };
     });
+}
+
+export type LiveThreatsStep = {
+  next: NeptunLiveThreat[];
+  /** 이번 결과에 표시할 위협이 없다 */
+  empty: boolean;
+  /** React state에 반영해야 하는가 — 비어 있고 이전도 비어 있으면 false(헛 setState 방지) */
+  changed: boolean;
+};
+
+/**
+ * 220ms 루프마다 불릴 publish를 한 단계로 계산한다.
+ * 위협이 없으면 매번 새 빈 배열을 setState에 넘겨 대시보드 전체를 다시 그리던 것을 막는다 —
+ * 이미 비어 있으면 같은 모듈 상수 EMPTY_LIVE_THREATS를 그대로 들고 changed=false를 돌려준다.
+ */
+export function liveThreatsTransition(
+  threats: ReadonlyMap<string, NeptunThreat>,
+  nowMs: number,
+  previousEmpty: boolean,
+): LiveThreatsStep {
+  if (threats.size === 0) {
+    return { next: EMPTY_LIVE_THREATS, empty: true, changed: !previousEmpty };
+  }
+  const next = withPrediction(Array.from(threats.values()), nowMs);
+  if (next.length === 0) {
+    return { next: EMPTY_LIVE_THREATS, empty: true, changed: !previousEmpty };
+  }
+  return { next, empty: false, changed: true };
 }
 
 function hasArchivableTrail(threat: NeptunThreat): boolean {
@@ -105,7 +135,7 @@ type NeptunStreamOptions = {
 export function useNeptunStream(enabled: boolean, options: NeptunStreamOptions = {}) {
   const pausePublish = options.pausePublish ?? false;
   const [impactFlashes, setImpactFlashes] = useState<NeptunImpactFlash[]>([]);
-  const [threats, setThreats] = useState<NeptunLiveThreat[]>([]);
+  const [threats, setThreats] = useState<NeptunLiveThreat[]>(EMPTY_LIVE_THREATS);
   const [archivedThreats, setArchivedThreats] = useState<NeptunArchivedThreat[]>([]);
   const [alerts, setAlerts] = useState<NeptunAlerts>(EMPTY_ALERTS);
   const [live, setLive] = useState(false);
@@ -114,6 +144,8 @@ export function useNeptunStream(enabled: boolean, options: NeptunStreamOptions =
   const [serverTime, setServerTime] = useState<string | null>(null);
 
   const threatsRef = useRef<Map<string, NeptunThreat>>(new Map());
+  /** 현재 threats state가 빈 배열인가 — 220ms publish에서 헛 setState를 막는다 */
+  const threatsEmptyRef = useRef(true);
   const archivedRef = useRef<Map<string, NeptunArchivedThreat>>(new Map());
   const rafRef = useRef<number | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -159,7 +191,9 @@ export function useNeptunStream(enabled: boolean, options: NeptunStreamOptions =
   );
 
   const publishLiveNow = useCallback((nowMs: number) => {
-    setThreats(withPrediction(Array.from(threatsRef.current.values()), nowMs));
+    const step = liveThreatsTransition(threatsRef.current, nowMs, threatsEmptyRef.current);
+    threatsEmptyRef.current = step.empty;
+    if (step.changed) setThreats(step.next);
     pendingRef.current.live = false;
   }, []);
 
@@ -410,7 +444,8 @@ export function useNeptunStream(enabled: boolean, options: NeptunStreamOptions =
       archivedRef.current.clear();
       impactsRef.current = [];
       sessionReadyRef.current = false;
-      setThreats([]);
+      if (!threatsEmptyRef.current) setThreats(EMPTY_LIVE_THREATS);
+      threatsEmptyRef.current = true;
       setArchivedThreats([]);
       setImpactFlashes([]);
       setAlerts(EMPTY_ALERTS);
