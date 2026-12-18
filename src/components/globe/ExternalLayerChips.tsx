@@ -11,6 +11,11 @@ import { LineIcon } from "@/components/ui/LineIcon";
  * 표시가 있어서 켜짐과 꺼짐이 색을 보지 않아도 읽힌다. 단추 본체는 그대로 토글 단추라
  * `aria-pressed`가 바뀐다.
  *
+ * 생김새는 IBM Carbon 터미널 말투다 — 각진 `rounded-[2px]` 판, 불투명 `bg-cv-bg`, 1px
+ * `border-cv-line` 헤어라인, 그림자 없음, `font-mono text-micro tracking-wider` 라벨.
+ * 칸 사이는 `divide-x` 헤어라인으로 가르고, 켜진 칸은 `border-cv-focus bg-cv-focus/15`
+ * 로 표시한다(2026-12-19, 둥근 알약을 쓰던 줄을 필성 지시로 맞췄다).
+ *
  * 맨 오른쪽 「UI 숨김」은 화면의 다른 UI를 한 번에 감춘다(단축키 H). 숨기고 나면 이 줄도
  * 사라지므로 복귀 단추는 `HudHideToggle`이 따로 그린다.
  *
@@ -37,15 +42,15 @@ export function ExternalLayerChips({
 }) {
   const en = lang === "en";
   const chips = chipsForMode(mode);
+  const control = compact ? "h-7 gap-1 px-1.5" : "h-7 gap-1.5 px-2";
+  const label = "font-mono text-micro font-semibold uppercase tracking-wider";
   return (
     <div
       id="external-layer-chips"
       data-external-layer-chips
       role="group"
       aria-label={en ? "Map layers" : "지도 레이어"}
-      className={`pointer-events-auto flex max-w-full flex-wrap items-center justify-center rounded-2xl border border-cv-line/50 bg-cv-layer/92 shadow-lg ${
-        compact ? "gap-0 p-0.5" : "gap-0.5 p-1"
-      }`}
+      className="pointer-events-auto flex max-w-full flex-wrap items-stretch justify-center divide-x divide-cv-line/50 rounded-[2px] border border-cv-line bg-cv-bg"
     >
       {chips.map((chip) => {
         const on = isChipOn(prefs, chip);
@@ -60,21 +65,19 @@ export function ExternalLayerChips({
             aria-label={en ? chip.hintEn : chip.hintKo}
             title={en ? chip.hintEn : chip.hintKo}
             onClick={() => onToggle(chip.prefKey, !on)}
-            className={`flex shrink-0 items-center rounded-xl border font-medium transition ${
-              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-1.5 px-2 text-sm"
-            } ${
+            className={`group flex shrink-0 items-center rounded-[2px] border transition ${label} ${control} ${
               on
-                ? "border-cv-focus/50 bg-cv-focus/15 text-cv-text"
-                : "border-transparent text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
+                ? "border-cv-focus bg-cv-focus/15 text-cv-text"
+                : "border-transparent text-cv-text2 hover:bg-cv-layer hover:text-cv-text"
             }`}
           >
             <span
               aria-hidden
               data-chip-box
-              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition ${
+              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[1px] border transition ${
                 on
                   ? "border-cv-focus bg-cv-focus text-cv-void"
-                  : "border-cv-text3/70 bg-transparent text-transparent"
+                  : "border-cv-lineStrong bg-transparent text-transparent group-hover:border-cv-focus/70"
               }`}
             >
               <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -86,23 +89,18 @@ export function ExternalLayerChips({
         );
       })}
       {onHideHud ? (
-        <>
-          <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-cv-line/60" />
-          <button
-            type="button"
-            data-hud-hide-in-bar
-            onClick={onHideHud}
-            aria-label={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
-            title={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
-            className={`flex shrink-0 items-center rounded-xl border border-transparent font-medium text-cv-text2 transition hover:bg-cv-layer2 hover:text-cv-text ${
-              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-1.5 px-2 text-sm"
-            }`}
-          >
-            <LineIcon name="eyeOff" size={16} />
-            <span className="whitespace-nowrap">{en ? "Hide UI" : "UI 숨김"}</span>
-            <kbd className="rounded border border-cv-line/60 px-1 font-mono text-micro text-cv-text3">H</kbd>
-          </button>
-        </>
+        <button
+          type="button"
+          data-hud-hide-in-bar
+          onClick={onHideHud}
+          aria-label={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
+          title={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
+          className={`flex shrink-0 items-center rounded-[2px] border border-transparent text-cv-text2 transition hover:bg-cv-layer hover:text-cv-text ${label} ${control}`}
+        >
+          <LineIcon name="eyeOff" size={14} />
+          <span className="whitespace-nowrap">{en ? "Hide UI" : "UI 숨김"}</span>
+          <kbd className="rounded-[1px] border border-cv-line/60 px-1 font-mono text-micro text-cv-text3">H</kbd>
+        </button>
       ) : null}
     </div>
   );
