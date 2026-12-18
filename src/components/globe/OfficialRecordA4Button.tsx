@@ -6,9 +6,11 @@ import { useOfficialRecords } from "@/hooks/useOfficialRecords";
 import { matchOfficialRecordsForEvent, officialEventFromStackItem } from "@/lib/officialRecords";
 import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
 
+// 양피지 사건 파일(ParchmentDossier)과 같은 색팔레트
 const INK = "#141310";
 const MUTED = "#5B4F3D";
-const RULE = "#D6CCB8";
+const RULE = "#DDD4C3";
+const WELL = "#E4DACA";
 
 /**
  * 사건 파일 머리말의 「공식 원문 A4」 단추.
@@ -37,7 +39,7 @@ export function OfficialRecordA4Button({ en, item }: { en: boolean; item: StackI
         type="button"
         onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1.5 border px-2 py-1 text-micro font-semibold leading-none"
-        style={{ borderColor: RULE, background: "rgba(239,224,188,0.65)", color: INK }}
+        style={{ borderColor: RULE, background: WELL, color: INK }}
         aria-label={en ? "Open the original official record on A4" : "공식 원문 A4 창 열기"}
         data-official-record-a4-button
       >

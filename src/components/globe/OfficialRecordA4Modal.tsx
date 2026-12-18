@@ -5,13 +5,18 @@ import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
 
-const INK = "#17140f";
-const BODY = "#2e2920";
-const MUTED = "#554c3d";
-const FAINT = "#6b6150";
-const RULE = "#b9ae99";
-const PAPER = "#f6f2e9";
-const STAMP_RED = "#8e2a20";
+// 양피지 사건 파일(ParchmentDossier)·심층 보고서(DeepReportSidebar)와 같은 색팔레트
+const INK = "#141310";
+const BODY = "#3A362E";
+const MUTED = "#5B4F3D";
+const FAINT = "#665E50";
+const RULE = "#DDD4C3";
+const RULE_ROW = "#E8E0D1";
+const PAPER = "#F5EFE4";
+const PAPER_HEAD = "#F1E8D5";
+const WELL = "#E4DACA";
+const QUOTE_BORDER = "#C8B995";
+const STAMP_RED = "#8E2A20";
 
 type DirectAgencyKind = "dod" | "ofac" | "federal-register" | "generic";
 
@@ -28,7 +33,7 @@ const DIRECT_AGENCY: Record<DirectAgencyKind, DirectAgencyBadge> = {
   dod: { kind: "dod", ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
   ofac: { kind: "ofac", ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
   "federal-register": { kind: "federal-register", ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
-  generic: { kind: "generic", ink: "#2e2920", ko: "공식 원문 직통", en: "OFFICIAL PUBLIC RECORD" },
+  generic: { kind: "generic", ink: BODY, ko: "공식 원문 직통", en: "OFFICIAL PUBLIC RECORD" },
 };
 
 /** 실제 문서를 발행한 당사자 기관(record.agency)을 먼저 읽어 직통 배지를 고른다. */
@@ -96,7 +101,7 @@ export function resolveAgencyDirectBadge({ sourceId, source, agency }: { sourceI
   if (issuer) {
     const matched = AGENCY_BADGE_RULES.find((rule) => rule.re.test(issuer));
     if (matched) return matched.badge;
-    return { kind: "agency", ink: "#2e2920", ko: `${issuer} 직통`, en: `${issuer.toUpperCase()} DIRECT` };
+    return { kind: "agency", ink: BODY, ko: `${issuer} 직통`, en: `${issuer.toUpperCase()} DIRECT` };
   }
   return DIRECT_AGENCY[resolveDirectAgencyKind({ sourceId, source, agency })];
 }
@@ -193,15 +198,15 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           background: PAPER,
           backgroundColor: PAPER,
           backgroundImage:
-            "repeating-linear-gradient(0deg, rgba(23,20,15,0.028) 0px, rgba(23,20,15,0.028) 1px, transparent 1px, transparent 4px)",
+            "repeating-linear-gradient(0deg, rgba(20,19,16,0.028) 0px, rgba(20,19,16,0.028) 1px, transparent 1px, transparent 4px)",
           color: INK,
-          borderColor: "#1d1a14",
+          borderColor: INK,
         }}
       >
         {/* 전보 머리말 — OFFICIAL DISPATCH // PRIMARY RECORD */}
         <div
           className="relative shrink-0 border-b-2 px-4 pb-2.5 pt-2 sm:px-6"
-          style={{ borderColor: INK, borderStyle: "double", borderBottomWidth: 4 }}
+          style={{ borderColor: INK, borderStyle: "double", borderBottomWidth: 4, background: PAPER_HEAD }}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -343,7 +348,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
             {record.excerpt ? (
               <blockquote
                 className="mt-1 whitespace-pre-wrap border-l-2 pl-2.5 font-mono text-micro leading-relaxed sm:text-meta"
-                style={{ borderColor: INK, color: INK }}
+                style={{ borderColor: QUOTE_BORDER, color: INK }}
               >
                 {`>> ${record.excerpt}`}
               </blockquote>
@@ -357,7 +362,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           </section>
 
           {countries.length > 0 || record.matchedKeywords.length > 0 ? (
-            <div className="mt-3 space-y-0.5 border-t pt-2 font-mono text-micro leading-snug" style={{ borderColor: RULE, color: MUTED }}>
+            <div className="mt-3 space-y-0.5 border-t pt-2 font-mono text-micro leading-snug" style={{ borderColor: RULE_ROW, color: MUTED }}>
               {countries.length > 0 ? (
                 <p data-a4-countries>
                   <span className="font-bold" style={{ color: INK }}>
@@ -380,7 +385,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           {/* 원문 출처 — 출처 이름과 클릭 가능한 링크를 종이 아래에 확실히 둔다 */}
           <section
             className="mt-4 border-2 px-3 py-2.5"
-            style={{ borderColor: INK, borderStyle: "double", borderWidth: 3, background: "rgba(23,20,15,0.035)" }}
+            style={{ borderColor: QUOTE_BORDER, borderStyle: "double", borderWidth: 3, background: WELL }}
             data-a4-source-block
           >
             <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>

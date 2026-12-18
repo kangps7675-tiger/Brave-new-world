@@ -47,6 +47,7 @@ import AtmosphereGlow from "@/components/globe/AtmosphereGlow";
 import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import {
   applyOceanGlint,
+  OCEAN_GLINT_OPACITY_EXPR,
   OCEAN_GLINT_LAYER_ID,
   registerOceanGlintProtocol,
   removeOceanGlint,
@@ -1007,15 +1008,30 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const onStyle = () => {
       if (!map.getLayer(OCEAN_GLINT_LAYER_ID)) update();
     };
+    // 돌리는 동안은 반사광을 서서히 끈다. 멈춘 뒤 새 자리로 타일을 갈고 서서히 켠다. 즉시 갈면 깜빡인다.
+    const fadeTo = (opacity: unknown) => {
+      try {
+        if (map.getLayer(OCEAN_GLINT_LAYER_ID)) map.setPaintProperty(OCEAN_GLINT_LAYER_ID, "raster-opacity", opacity as never);
+      } catch {
+        /* 스타일 교체 중이면 건너뛴다 */
+      }
+    };
+    const onMoveStart = () => fadeTo(0);
+    const onMoveEnd = () => {
+      update();
+      fadeTo(OCEAN_GLINT_OPACITY_EXPR as unknown);
+    };
     update();
     const first = window.setTimeout(update, 1500);
-    map.on("moveend", update);
+    map.on("movestart", onMoveStart);
+    map.on("moveend", onMoveEnd);
     map.on("styledata", onStyle);
     const id = window.setInterval(update, 2 * 60 * 1000);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(id);
-      map.off("moveend", update);
+      map.off("movestart", onMoveStart);
+      map.off("moveend", onMoveEnd);
       map.off("styledata", onStyle);
     };
   }, [mapLoaded, showNightSide, ultraLite, extrasFit]);

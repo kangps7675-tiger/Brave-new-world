@@ -6,6 +6,8 @@
   python3 scripts/apply-nasa-brightness.py bm_out/blackmarble_2025_0.05deg.npz   # 그 위에 e를 덮어쓴다
   python3 scripts/apply-nasa-brightness.py bm_ua/blackmarble_2026_m9-10-11_0.05deg.npz --base bm_out/blackmarble_2025_0.05deg.npz
       # 월간 합성을 일부 타일(--bbox)만 받았을 때: 받은 타일 안은 월간 값, 밖은 연간 값을 쓴다
+  python3 scripts/apply-nasa-brightness.py bm_ua/blackmarble_2026_m9-10-11_0.05deg.npz --keep-outside
+      # 연간 합성본이 없을 때: 받은 타일에 걸친 지물만 다시 계산하고 나머지는 지금 파일의 e를 그대로 둔다
 
 도시 점·면적·길이 위성이 본 밝기를 따라가게 한다. 전력 접근률로 나라별 e를 줄이던 보정은 위성이 이미 본 어둠(북한·분쟁지)과
 겹치므로 e에서는 쓰지 않는다. 그 표는 meta.json의 `lightAdjustments`에 기록으로만 남고, 인구(p) 보정은 그대로다.
@@ -82,10 +84,24 @@ def vertices(geom):
                 yield from part
 
 
-def apply(path: Path, sampler: Sampler) -> dict:
+def in_covered(cov: np.ndarray, geom) -> bool:
+    """꼭짓점 하나라도 받은 타일의 칸에 놓이면 참"""
+    h, w = cov.shape
+    for lng, lat in vertices(geom):
+        col = int((lng + 180.0) / STEP)
+        row = int((90.0 - lat) / STEP)
+        if 0 <= row < h and 0 <= col < w and cov[row, col]:
+            return True
+    return False
+
+
+def apply(path: Path, sampler: Sampler, cov: "np.ndarray | None" = None) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
-    n_dark = n_full = 0
+    n_dark = n_full = n_kept = 0
     for f in data["features"]:
+        if cov is not None and not in_covered(cov, f["geometry"]):
+            n_kept += 1
+            continue
         best_L, best_lat = 0.0, 0.0
         for lng, lat in vertices(f["geometry"]):
             L = sampler.radiance(lng, lat)
@@ -99,35 +115,49 @@ def apply(path: Path, sampler: Sampler) -> dict:
             f["properties"]["e"] = e
             n_dark += 1
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    return {"features": len(data["features"]), "dimmed": n_dark, "full": n_full, "bytes": path.stat().st_size}
+    n_dark = sum(1 for f in data["features"] if "e" in f["properties"])
+    n_full = len(data["features"]) - n_dark
+    out = {"features": len(data["features"]), "dimmed": n_dark, "full": n_full, "bytes": path.stat().st_size}
+    if cov is not None:
+        out["kept"] = n_kept
+    return out
 
 
-def load_grid(argv: list[str]) -> tuple[np.ndarray, dict]:
-    """합성본을 읽는다. 일부 타일만 담긴 합성본(`covered`)은 `--base` 연간 합성본이 있어야 쓴다."""
+def load_grid(argv: list[str]) -> tuple[np.ndarray, dict, "np.ndarray | None"]:
+    """합성본을 읽는다. 일부 타일만 담긴 합성본(`covered`)은 `--base` 연간 합성본이나 `--keep-outside`가 있어야 쓴다."""
     path = argv[0]
     base_path = argv[argv.index("--base") + 1] if "--base" in argv else None
+    keep_outside = "--keep-outside" in argv
     z = np.load(path)
     grid = z["rad"].astype(np.float32)
+    cov = None
     info = {"year": int(z["year"]), "product": str(z["product"]) if "product" in z.files else "A4"}
     if "months" in z.files:
         info["months"] = [int(m) for m in z["months"]]
-    if "covered" in z.files:
+    if "covered" in z.files and keep_outside:
+        if base_path:
+            sys.exit("--base와 --keep-outside는 같이 쓰지 않는다.")
+        cov = z["covered"].astype(bool)
+        meta = json.loads((OUT / "meta.json").read_text(encoding="utf-8"))
+        info["baseYear"] = int(meta.get("nasaBrightness", {}).get("year", 0)) or None
+        info["regionalTiles"] = int(cov.sum() // (200 * 200))
+    elif "covered" in z.files:
         if not base_path:
-            sys.exit("이 합성본은 일부 타일만 담았다. --base <연간 npz>를 같이 준다.")
+            sys.exit("이 합성본은 일부 타일만 담았다. --base <연간 npz>나 --keep-outside를 같이 준다.")
         b = np.load(base_path)
         grid = np.where(z["covered"], grid, b["rad"].astype(np.float32))
         info["baseYear"] = int(b["year"])
         info["regionalTiles"] = int(z["covered"].sum() // (200 * 200))
-    return grid, info
+    return grid, info, cov
 
 
 def main() -> None:
-    grid, info = load_grid(sys.argv[1:])
+    grid, info, cov = load_grid(sys.argv[1:])
     sampler = Sampler(grid)
     year = info["year"]
     stats = {}
     for name in ("places", "urban", "roads", "roads-minor"):
-        stats[name] = apply(OUT / f"{name}.json", sampler)
+        stats[name] = apply(OUT / f"{name}.json", sampler, cov)
         print(name, stats[name])
     meta_path = OUT / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -139,7 +169,7 @@ def main() -> None:
         "refNw": E_REF,
         "noiseFloorNw": NOISE_FLOOR,
         "min": E_MIN,
-        "note": ("e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 월간 합성은 받은 타일 안에서만 쓰고 나머지는 baseYear 연간 평균이다." if info["product"] == "A3" else "e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 2025년 연간 평균이라 2026년 정전은 없다."),
+        "note": ("e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 월간 합성은 받은 타일 안에서만 쓰고 나머지는 baseYear 연간 평균이다(--keep-outside면 타일 밖 지물은 이전 e를 그대로 둔다)." if info["product"] == "A3" else "e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 2025년 연간 평균이라 2026년 정전은 없다."),
         "dimmed": {k: v["dimmed"] for k, v in stats.items()},
     }
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
