@@ -23,7 +23,6 @@ export const FIRST_SCREEN_CONFLICT_ON: Partial<Record<BooleanLayerKey, boolean>>
  * 항구·공항 마커는 2026-12-13에 지구본에서 뗐다.
  */
 export const FIRST_SCREEN_ECONOMY_ON: Partial<Record<BooleanLayerKey, boolean>> = {
-  showGeoEconBlocs: true,
   showShippingLanes: true,
   showLogisticsRisk: true,
 };
@@ -165,8 +164,7 @@ export const FIRST_SCREEN_BREAKING_OFF: BooleanLayerKey[] = [
   "showMissileSiloFields",
   "showNuclearStockpiles",
   // 회랑·열도선·지경학 캠프 — 참조 오버레이 (축 허브·동맹 블록 면은 2026-12-17에 첫 화면으로 되돌렸다.
-  // 지경학 캠프는 layerLab에서 항상 꺼 두는 층이라 그대로 둔다)
-  "showGeoEconBlocs",
+  // 지경학 캠프는 2026-12-18에 지웠다)
   "showIslandChains",
   "showSanctionsEvasionCorridors",
   "showSesChip",

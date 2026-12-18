@@ -48,10 +48,6 @@ describe("buildDomainOverviewPrefs — 첫 화면 레이어 예산", () => {
     expect(prefs.showUkraineControl || prefs.showWarZones).toBeTruthy();
   });
 
-  it("economy 모드 최우선 레이어(지경학 진영)는 예산 안에서도 살아남는다", () => {
-    const prefs = buildDomainOverviewPrefs("economy");
-    expect(prefs.showGeoEconBlocs).toBeTruthy();
-  });
 
   it("지정학 첫 화면은 영토·분쟁·진영 폴리곤만", () => {
     const prefs = buildDomainOverviewPrefs("conflict");
@@ -83,7 +79,6 @@ describe("buildDomainOverviewPrefs — 첫 화면 레이어 예산", () => {
 
   it("지경학 첫 화면은 진영·항로·초크 (에너지·항적은 패널)", () => {
     const prefs = buildDomainOverviewPrefs("economy");
-    expect(prefs.showGeoEconBlocs).toBe(true);
     expect(prefs.showLogisticsRisk).toBe(true);
     expect(prefs.showShippingLanes).toBe(true);
     expect(prefs.showGasPipelines).toBe(false);

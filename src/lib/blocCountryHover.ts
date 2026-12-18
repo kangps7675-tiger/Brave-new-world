@@ -1,5 +1,5 @@
 /**
- * MapLibre 진영·지경학·축허브 국가 면 → PolygonLayerFeature.
+ * MapLibre 진영·축허브 국가 면 → PolygonLayerFeature.
  * (index 없는 properties 기반 피킹)
  */
 
@@ -8,11 +8,6 @@ import {
   ALLIED_BLOC_LABEL,
   type AlliedBloc,
 } from "@/lib/alliedBlocCountryPolygons";
-import {
-  GEOECON_CAMP_LABEL,
-  GEOECON_MEMBERSHIP_LABEL,
-  type GeoEconCamp,
-} from "@/lib/geoeconBlocCountryPolygons";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 const ALLIED_BLOCS = new Set<string>([
@@ -25,13 +20,6 @@ const ALLIED_BLOCS = new Set<string>([
   "us-security-partner",
 ]);
 
-const GEOECON_CAMPS = new Set<string>([
-  "pro-western",
-  "anti-western",
-  "non-aligned",
-  "mixed",
-]);
-
 const AXIS_HUB_NAME: Record<string, { ko: string; en: string }> = {
   CHN: { ko: "중국", en: "China" },
   RUS: { ko: "러시아", en: "Russia" },
@@ -41,7 +29,6 @@ const AXIS_HUB_NAME: Record<string, { ko: string; en: string }> = {
 
 export const BLOC_COUNTRY_FILL_LAYER_IDS = [
   "allied-bloc-countries-fill",
-  "geoecon-bloc-countries-fill",
   "axis-satellite-countries-fill",
   "axis-hub-countries-fill",
 ] as const;
@@ -75,23 +62,6 @@ export function blocFeatureFromMapProps(
     };
   }
 
-  if (layerId === "geoecon-bloc-countries-fill") {
-    const camp = properties.camp;
-    if (typeof camp !== "string" || !GEOECON_CAMPS.has(camp)) return null;
-    const memberships = Array.isArray(properties.memberships)
-      ? properties.memberships.filter((m): m is string => typeof m === "string")
-      : typeof properties.memberships === "string"
-        ? properties.memberships.split(",").map((s) => s.trim()).filter(Boolean)
-        : [];
-    return {
-      polygonLayer: "geoecon-bloc",
-      name,
-      iso,
-      camp: camp as GeoEconCamp,
-      memberships,
-    };
-  }
-
   if (layerId === "axis-hub-countries-fill") {
     if (!iso) return null;
     return {
@@ -115,15 +85,6 @@ export function blocFeatureFromMapProps(
 
 export function alliedBlocAffiliationDetail(bloc: AlliedBloc, lang: LabelLanguage): string {
   return lang === "en" ? ALLIED_BLOC_LABEL[bloc].en : ALLIED_BLOC_LABEL[bloc].ko;
-}
-
-export function geoeconCampDetail(camp: GeoEconCamp, lang: LabelLanguage): string {
-  return lang === "en" ? GEOECON_CAMP_LABEL[camp].en : GEOECON_CAMP_LABEL[camp].ko;
-}
-
-export function geoeconMembershipsMeta(memberships: string[]): string | undefined {
-  if (!memberships.length) return undefined;
-  return memberships.map((m) => GEOECON_MEMBERSHIP_LABEL[m] ?? m).join(" · ");
 }
 
 export function axisHubDisplayName(iso: string, fallback: string, lang: LabelLanguage): string {
@@ -167,30 +128,5 @@ export function alliedBlocMeaning(bloc: AlliedBloc, lang: LabelLanguage): string
       return "미국과 양자 상호방위조약을 맺은 나라입니다(예: 한국·필리핀·태국).";
     case "us-security-partner":
       return "미군 기지가 있으나 정식 상호방위조약은 없는 안보 파트너입니다(예: 카타르·바레인).";
-  }
-}
-
-export function geoeconCampMeaning(camp: GeoEconCamp, lang: LabelLanguage): string {
-  if (lang === "en") {
-    switch (camp) {
-      case "pro-western":
-        return "Geoeconomic camp: Western-aligned trade/finance platforms (G7, EU, CPTPP, etc.).";
-      case "anti-western":
-        return "Geoeconomic camp: anti-Western / CRINK-linked platforms (EAEU, SCO, BRI, INSTC).";
-      case "non-aligned":
-        return "Geoeconomic camp: non-aligned regional blocs (ASEAN, NAM, AfCFTA, Mercosur).";
-      case "mixed":
-        return "Mixed memberships (e.g. RCEP / SCO India–Pakistan) — not a single camp.";
-    }
-  }
-  switch (camp) {
-    case "pro-western":
-      return "지경학 진영: 서방·우호권 경제협력(G7·EU·CPTPP 등) 회원국으로 칠해져 있습니다.";
-    case "anti-western":
-      return "지경학 진영: 반서방·CRINK 연계 플랫폼(EAEU·SCO·BRI·INSTC) 쪽입니다.";
-    case "non-aligned":
-      return "지경학 진영: 비동맹·지역 블록(ASEAN·NAM·AfCFTA·Mercosur) 쪽입니다.";
-    case "mixed":
-      return "혼합 소속(RCEP·SCO 인도/파키스탄 등)이라 한 진영으로만 보기 어렵습니다.";
   }
 }

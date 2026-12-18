@@ -89,10 +89,8 @@ export type LayerPrefs = {
   showAlliedBlocs: boolean;
   /** showAlliedBlocs 안의 CSTO(반서방 연계) 표시 여부 — 아르메니아 등 소속 논쟁 있어 기본 꺼짐, 별도 토글. */
   showCstoBloc: boolean;
-  /** 지경학 진영(서방·반서방·비동맹) 국가 음영 — 지경학 모드 전용, 기본 켜짐. */
-  showGeoEconBlocs: boolean;
   /**
-   * 진영색 마스터 스위치(2026-12-18). 끄면 진영 블록·CRINK 허브/위성국·지경학 음영과
+   * 진영색 마스터 스위치(2026-12-18). 끄면 진영 블록·CRINK 허브/위성국 음영과
    * 전선 통제면(점령·빗금)을 한꺼번에 숨긴다. 개별 설정(showAlliedBlocs 등)은 건드리지 않아
    * 다시 켜면 그대로 돌아온다. 기본 켜짐.
    */
@@ -389,7 +387,6 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showMilitaryBases: true,
   showAlliedBlocs: true,
   showCstoBloc: false,
-  showGeoEconBlocs: true,
   showFactionColors: true,
   showRokMilitaryBases: true,
   showJapanMilitaryBases: true,

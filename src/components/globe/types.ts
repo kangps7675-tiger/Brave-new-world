@@ -110,13 +110,6 @@ export type PolygonLayerFeature =
       disputed?: boolean;
     }
   | {
-      polygonLayer: "geoecon-bloc";
-      name: string;
-      iso: string;
-      camp: import("@/lib/geoeconBlocCountryPolygons").GeoEconCamp;
-      memberships: string[];
-    }
-  | {
       polygonLayer: "axis-hub";
       name: string;
       iso: string;

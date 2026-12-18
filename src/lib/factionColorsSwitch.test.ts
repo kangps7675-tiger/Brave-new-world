@@ -18,10 +18,9 @@ describe("진영색 마스터 스위치", () => {
     expect(PINNED_LAYER_ITEM_IDS).toContain("faction-colors");
   });
 
-  it("대시보드는 개별 설정을 건드리지 않고 마스터가 꺼지면 동맹·지경학·전선 통제면의 실효값을 끈다", () => {
+  it("대시보드는 개별 설정을 건드리지 않고 마스터가 꺼지면 동맹·전선 통제면의 실효값을 끈다", () => {
     const src = read("src/components/GlobeDashboard.tsx");
     expect(src).toMatch(/showAlliedBlocs = showAlliedBlocsPref && showFactionColors/);
-    expect(src).toMatch(/showGeoEconBlocs = showGeoEconBlocsPref && showFactionColors/);
     expect(src).toMatch(/showUkraineControl = showUkraineControlPref && showFactionColors/);
   });
 

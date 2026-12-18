@@ -39,7 +39,6 @@ const DEMOTED_BACKGROUND = [
   "showMissileSilos", // PLARF 사일로
   "showStrategicMissileBases", // RVSN 전략자세
   "showNuclearStockpiles", // 핵탄두 보유량
-  "showGeoEconBlocs",
   "showSanctionsEvasionCorridors",
   "showSesChip",
   "showIslandChains",
@@ -64,11 +63,10 @@ describe("속보 중심 첫 화면 (랜딩 약속)", () => {
     for (const k of DEMOTED_BACKGROUND) expect(layers[k], k).toBe(false);
   });
 
-  it("진영 면(축 허브·동맹 블록)은 첫 화면에서 켜지고, 실험실 층인 지경학 캠프는 꺼져 있다", () => {
+  it("진영 면(축 허브·동맹 블록)은 첫 화면에서 켜진다", () => {
     const { layers } = mergeViewPackages([BREAKING_VIEWER_PACKAGE]);
     expect(layers.showAxisNetwork).toBe(true);
     expect(layers.showAlliedBlocs).toBe(true);
-    expect(layers.showGeoEconBlocs).toBe(false);
   });
 
   it("다른 패키지와 겹치면 그 패키지가 켠 레이어는 끄지 않는다", () => {

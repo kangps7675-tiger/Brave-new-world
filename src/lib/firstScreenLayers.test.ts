@@ -38,7 +38,6 @@ describe("첫 화면 Compact 장면", () => {
     expect(next.showAxisNetwork).toBe(false);
     expect(next.showAirTraffic).toBe(false);
     expect(next.showAiDataCenters).toBe(false);
-    expect(next.showGeoEconBlocs).toBe(false);
   });
 
   it("저장된 prefs는 FORCE_OFF 대상이 아니면 덮이지 않는다", () => {
@@ -101,7 +100,6 @@ describe("첫 화면 Compact 장면", () => {
     expect(next.showTzevaAdom).toBe(false);
     expect(next.showMilitaryBases).toBe(false);
     expect(next.showMilitaryActivity).toBe(false);
-    expect(next.showGeoEconBlocs).toBe(true);
     expect(next.showGscpiGauge).toBe(true);
     expect(next.showLogisticsRisk).toBe(true);
     expect(next.showShippingLanes).toBe(true);

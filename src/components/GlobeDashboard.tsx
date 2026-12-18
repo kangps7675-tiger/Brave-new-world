@@ -1814,7 +1814,6 @@ export function GlobeDashboard({
     showMilitaryBases,
     showAlliedBlocs: showAlliedBlocsPref,
     showCstoBloc,
-    showGeoEconBlocs: showGeoEconBlocsPref,
     showRokMilitaryBases,
     showJapanMilitaryBases,
     showTaiwanMilitaryBases,
@@ -1904,7 +1903,6 @@ export function GlobeDashboard({
    */
   const showFactionColors = layerPrefs.showFactionColors !== false;
   const showAlliedBlocs = showAlliedBlocsPref && showFactionColors;
-  const showGeoEconBlocs = showGeoEconBlocsPref && showFactionColors;
   const showUkraineControl = showUkraineControlPref && showFactionColors;
 
   /** 올리기 직전 반증 탐색용 — RSS·LiveUA 텍스트. 없으면 게이트가 queried:false */
@@ -2188,7 +2186,6 @@ export function GlobeDashboard({
   const setShowAlliedBlocs = (v: boolean) => togglePref("showAlliedBlocs", v);
   const setShowFactionColors = (v: boolean) => togglePref("showFactionColors", v);
   const setShowCstoBloc = (v: boolean) => togglePref("showCstoBloc", v);
-  const setShowGeoEconBlocs = (v: boolean) => togglePref("showGeoEconBlocs", v);
   const setShowRokMilitaryBases = (v: boolean) => togglePref("showRokMilitaryBases", v);
   const setShowJapanMilitaryBases = (v: boolean) => togglePref("showJapanMilitaryBases", v);
   const setShowTaiwanMilitaryBases = (v: boolean) => togglePref("showTaiwanMilitaryBases", v);
@@ -3323,17 +3320,6 @@ export function GlobeDashboard({
     parseAlliedBlocCountries,
     { deferUntilIdle: true, idleTimeoutMs: 5_500 },
   );
-  const parseGeoEconBlocCountries = useCallback(
-    (raw: unknown) => raw as FeatureCollection,
-    [],
-  );
-  /** 지경학 진영 음영 — 첫 프레임 양보 후 (idle, 상한 5.5s) */
-  const { data: geoEconBlocCountriesSource } = useLazyJsonObject<FeatureCollection>(
-    "geoecon-bloc-countries.json",
-    isEconomyViewer && showGeoEconBlocs && globeReady,
-    parseGeoEconBlocCountries,
-    { deferUntilIdle: true, idleTimeoutMs: 5_500 },
-  );
   const { layerViewState, mapZoom } = useCameraViewport(filterCenter, layerAltitude);
 
   const selectedReconMarkerId =
@@ -3773,8 +3759,6 @@ export function GlobeDashboard({
         blocFills.push("axis-hub-countries-fill");
       }
       if (showAlliedBlocs) blocFills.push("allied-bloc-countries-fill");
-    } else if (showGeoEconBlocs) {
-      blocFills.push("geoecon-bloc-countries-fill");
     }
     const core =
       isViinaCloseZoom && showUkraineControl
@@ -3795,7 +3779,6 @@ export function GlobeDashboard({
     isViinaCloseZoom,
     showAlliedBlocs,
     showFactionColors,
-    showGeoEconBlocs,
     showUkraineControl,
   ]);
 
@@ -4048,7 +4031,6 @@ export function GlobeDashboard({
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
-    geoEconBlocCountriesGeoJson,
   } = useBlocPolygonLayers({
     isEconomyViewer,
     isConflictViewer,
@@ -4058,7 +4040,6 @@ export function GlobeDashboard({
     immediateUntilRef,
     showAlliedBlocs,
     showCstoBloc,
-    showGeoEconBlocs,
     showUkraineControl,
     showFactionColors,
     activeHubId,
@@ -4066,7 +4047,6 @@ export function GlobeDashboard({
     axisHubCountriesSource,
     axisSatelliteCountriesSource,
     alliedBlocCountriesSource,
-    geoEconBlocCountriesSource,
     viinaDisplay,
     countryPolygonData,
     overlayPolygonData,
@@ -5175,11 +5155,9 @@ export function GlobeDashboard({
     visibleMilitaryBaseAreas,
     setShowMilitaryBases,
     showCstoBloc,
-    showGeoEconBlocs,
     setShowAlliedBlocs,
     setShowFactionColors,
     setShowCstoBloc,
-    setShowGeoEconBlocs,
     setShowRokMilitaryBases,
     setShowJapanMilitaryBases,
     setShowTaiwanMilitaryBases,
@@ -6647,7 +6625,6 @@ export function GlobeDashboard({
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
-    geoEconBlocCountriesGeoJson,
     neptunPathElevation,
     tonedPathColors,
     tonedInfraColors,

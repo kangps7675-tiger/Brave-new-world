@@ -116,7 +116,6 @@ export const LAYER_ITEM_PREF_KEYS: Partial<Record<string, keyof LayerPrefs>> = {
   "faction-colors": "showFactionColors",
   "allied-blocs": "showAlliedBlocs",
   "csto-bloc": "showCstoBloc",
-  "geoecon-blocs": "showGeoEconBlocs",
   "europe-drone-incidents": "showEuropeDroneIncidents",
   "allied-logistics-corridors": "showAlliedLogisticsCorridors",
   "sanctions-evasion-corridors": "showSanctionsEvasionCorridors",

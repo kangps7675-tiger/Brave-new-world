@@ -4,7 +4,6 @@ import type { PolygonLayerFeature } from "@/components/globe/types";
 
 type BlocCountryPolygonLayer =
   | "allied-bloc"
-  | "geoecon-bloc"
   | "axis-hub"
   | "axis-satellite";
 
@@ -13,7 +12,6 @@ export function isBlocCountryPolygonLayer(
 ): layer is BlocCountryPolygonLayer {
   return (
     layer === "allied-bloc" ||
-    layer === "geoecon-bloc" ||
     layer === "axis-hub" ||
     layer === "axis-satellite"
   );
@@ -23,7 +21,6 @@ export function isBlocCountryPolygonLayer(
 export function polygonFeatureKey(feature: PolygonLayerFeature): string {
   switch (feature.polygonLayer) {
     case "allied-bloc":
-    case "geoecon-bloc":
     case "axis-hub":
     case "axis-satellite":
       return feature.iso;
@@ -38,7 +35,6 @@ export function polygonFeatureGeometry(
 ): GeoJsonGeometry | null {
   switch (feature.polygonLayer) {
     case "allied-bloc":
-    case "geoecon-bloc":
     case "axis-hub":
     case "axis-satellite":
       return null;

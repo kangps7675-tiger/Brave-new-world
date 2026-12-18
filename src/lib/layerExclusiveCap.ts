@@ -49,7 +49,6 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showWarZones",
   "showDiplomaticTension",
   "showAlliedBlocs",
-  "showGeoEconBlocs",
   "showEastAsiaAdiz",
   "showIslandChains",
   "showAxisNetwork",

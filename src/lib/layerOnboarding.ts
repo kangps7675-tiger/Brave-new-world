@@ -62,11 +62,6 @@ export const PREF_TO_LAYER_META: Partial<
     titleKo: "방공식별구역(ADIZ)",
     titleEn: "East Asia ADIZ",
   },
-  showGeoEconBlocs: {
-    layerId: "geoecon-blocs",
-    titleKo: "경제협력 진영",
-    titleEn: "Geoeconomic camps",
-  },
   showShippingLanes: {
     layerId: "shipping",
     titleKo: "해상 항로",

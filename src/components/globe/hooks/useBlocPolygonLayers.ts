@@ -5,7 +5,6 @@ import { overlayPolygonsEqual } from "@/components/globe/overlayPolygons";
 import type { PolygonLayerFeature } from "@/components/globe/types";
 import { paintAlliedBlocCountriesGeoJson } from "@/lib/alliedBlocCountryPolygons";
 import { paintAxisHubCountriesGeoJson, paintAxisSatelliteCountriesGeoJson } from "@/lib/axisHubCountryPolygons";
-import { paintGeoEconBlocCountriesGeoJson } from "@/lib/geoeconBlocCountryPolygons";
 import { emptyUkraineFrontGeoJson, buildUkraineMacroGeoJson, buildUkraineMacroSeedGeoJson, buildUkraineMicroGeoJson, buildUkraineMicroSeedGeoJson } from "@/lib/ukraineFrontGeojson";
 
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from "geojson";
@@ -37,7 +36,6 @@ export type UseBlocPolygonLayersOptions = {
   immediateUntilRef: MutableRefObject<number>;
   showAlliedBlocs: boolean;
   showCstoBloc: boolean;
-  showGeoEconBlocs: boolean;
   showUkraineControl: boolean;
   /** 진영색 마스터 스위치 — 꺼지면 축 허브·위성국 음영도 비운다 */
   showFactionColors: boolean;
@@ -46,7 +44,6 @@ export type UseBlocPolygonLayersOptions = {
   axisHubCountriesSource: FeatureCollection<Geometry, GeoJsonProperties> | null;
   axisSatelliteCountriesSource: FeatureCollection<Geometry, GeoJsonProperties> | null;
   alliedBlocCountriesSource: FeatureCollection<Geometry, GeoJsonProperties> | null;
-  geoEconBlocCountriesSource: FeatureCollection<Geometry, GeoJsonProperties> | null;
   viinaDisplay: ViinaPolygonLayers;
   countryPolygonData: PolygonLayerFeature[];
   overlayPolygonData: PolygonLayerFeature[];
@@ -66,7 +63,6 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
     immediateUntilRef,
     showAlliedBlocs,
     showCstoBloc,
-    showGeoEconBlocs,
     showUkraineControl,
     showFactionColors,
     activeHubId,
@@ -74,7 +70,6 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
     axisHubCountriesSource,
     axisSatelliteCountriesSource,
     alliedBlocCountriesSource,
-    geoEconBlocCountriesSource,
     viinaDisplay,
     countryPolygonData,
     overlayPolygonData,
@@ -203,13 +198,6 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
     });
   }, [alliedBlocCountriesSource, isEconomyViewer, showAlliedBlocs, showCstoBloc]);
 
-  const geoEconBlocCountriesGeoJson = useMemo(() => {
-    if (!isEconomyViewer || !showGeoEconBlocs) {
-      return paintGeoEconBlocCountriesGeoJson(null);
-    }
-    return paintGeoEconBlocCountriesGeoJson(geoEconBlocCountriesSource);
-  }, [geoEconBlocCountriesSource, isEconomyViewer, showGeoEconBlocs]);
-
   return {
     polygonData,
     ukraineMacroGeoJson,
@@ -218,6 +206,5 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
-    geoEconBlocCountriesGeoJson,
   };
 }
