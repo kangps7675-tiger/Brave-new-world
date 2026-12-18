@@ -1,5 +1,6 @@
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
 import type { StackItem } from "@/lib/incidentStack/build";
+import { detectBisExportControl, type BisExportControlSignal } from "@/lib/bisExportControl";
 
 /**
  * 1차 공식 원문 피드 — 키 없이 무료로 읽는 세 출처(연방관보·OFAC·미 국방부)를 한 모양으로 모은다.
@@ -33,12 +34,15 @@ export type OfficialRecord = {
   /** ISO 3166-1 alpha-2 국가 코드 */
   countries: string[];
   matchedKeywords: string[];
+  /** BIS(상무부 산업안보국) 수출통제·Entity List 문서면 판별 결과를 함께 싣는다 */
+  bisExportControl?: BisExportControlSignal;
 };
 
 export type OfficialClassification = {
   importanceTier: OfficialTier;
   matchedKeywords: string[];
   countries: string[];
+  bisExportControl?: BisExportControlSignal;
 };
 
 export type OfficialSourceStatus = {
@@ -425,6 +429,27 @@ export function classifyOfficialImportance(input: ClassifyInput): OfficialClassi
     /\bsanctions\b/i.test(input.category ?? "");
   if (sanctionsContext) collectMatches(text, { id: "sanctions-designation", re: SANCTIONS_DESIGNATION_RE }, keywords, seen);
 
+  // BIS 수출통제(Entity List·EAR·반도체·AI)는 일반 관보에 묻히지 않게 1등급으로 따로 태그한다.
+  const bis = detectBisExportControl({
+    title: input.title,
+    summary: input.summary,
+    excerpt: input.excerpt,
+    agency: input.agency,
+  });
+  if (bis.matched) {
+    const merged: string[] = ["bis-export-control"];
+    if (bis.entityList) merged.push("entity list");
+    for (const kw of keywords) {
+      if (!merged.includes(kw)) merged.push(kw);
+    }
+    return {
+      importanceTier: 1,
+      matchedKeywords: merged.slice(0, MAX_KEYWORDS),
+      countries,
+      bisExportControl: bis,
+    };
+  }
+
   if (keywords.length > 0) {
     return { importanceTier: 1, matchedKeywords: keywords.slice(0, MAX_KEYWORDS), countries };
   }
@@ -483,6 +508,7 @@ export function toOfficialRecord(candidate: OfficialRecordCandidate): OfficialRe
     sourceUrl: candidate.sourceUrl,
     countries: cls.countries,
     matchedKeywords: cls.matchedKeywords,
+    ...(cls.bisExportControl ? { bisExportControl: cls.bisExportControl } : {}),
   };
 }
 
@@ -655,6 +681,9 @@ const FR_AGENCIES = [
   "commerce-department",
   "homeland-security-department",
 ] as const;
+/** BIS(산업안보국) 전용 조회 — 상무부 전체 조회는 100건에서 잘려 BIS 수출통제 규칙이 묻힌다 */
+export const BIS_AGENCY_SLUG = "industry-and-security-bureau";
+const BIS_LOOKBACK_DAYS = 30;
 const OFAC_DETAIL_LIMIT = 4;
 
 async function fetchText(url: string, accept: string, userAgent: string = UA): Promise<string> {
@@ -677,10 +706,39 @@ export function federalRegisterApiUrl(now: Date = new Date()): string {
   return `https://www.federalregister.gov/api/v1/documents.json?${params.toString()}`;
 }
 
+/**
+ * BIS(산업안보국) 문서만 따로 받는 연방관보 조회.
+ * 상무부 전체 조회에 BIS를 섞으면 100건 상한에 밀려 Entity List·EAR 규칙이 빠질 수 있어,
+ * 최근 30일 BIS 문서를 별도 조회해 합친다.
+ */
+export function federalRegisterBisApiUrl(now: Date = new Date()): string {
+  const params = new URLSearchParams();
+  params.set("per_page", "50");
+  params.set("order", "newest");
+  const since = new Date(now.getTime() - BIS_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  params.set("conditions[publication_date][gte]", since);
+  params.append("conditions[agencies][]", BIS_AGENCY_SLUG);
+  return `https://www.federalregister.gov/api/v1/documents.json?${params.toString()}`;
+}
+
 async function loadFederalRegister(): Promise<OfficialRecord[]> {
-  const text = await fetchText(federalRegisterApiUrl(), "application/json");
-  const json = JSON.parse(text) as unknown;
-  return parseFederalRegisterDocuments(json).map(toOfficialRecord);
+  const settled = await Promise.allSettled(
+    [federalRegisterApiUrl(), federalRegisterBisApiUrl()].map(async (url) => {
+      const text = await fetchText(url, "application/json");
+      return parseFederalRegisterDocuments(JSON.parse(text) as unknown);
+    }),
+  );
+  const byDoc = new Map<string, OfficialRecordCandidate>();
+  let okCount = 0;
+  for (const result of settled) {
+    if (result.status !== "fulfilled") continue;
+    okCount += 1;
+    for (const candidate of result.value) {
+      if (!byDoc.has(candidate.docNumber)) byDoc.set(candidate.docNumber, candidate);
+    }
+  }
+  if (okCount === 0) throw new Error("Federal Register 응답 없음");
+  return [...byDoc.values()].map(toOfficialRecord);
 }
 
 async function loadOfac(): Promise<OfficialRecord[]> {
@@ -964,7 +1022,16 @@ export function filterOfficialRecords(
   const q = (filter.q ?? "").trim().toLowerCase();
   if (q) {
     out = out.filter((r) => {
-      const haystack = [r.title, r.summary, r.agency, r.docNumber, r.source, r.countries.join(" "), r.matchedKeywords.join(" ")]
+      const haystack = [
+        r.title,
+        r.summary,
+        r.agency,
+        r.docNumber,
+        r.source,
+        r.countries.join(" "),
+        r.matchedKeywords.join(" "),
+        (r.bisExportControl?.topics ?? []).join(" "),
+      ]
         .join(" ")
         .toLowerCase();
       return haystack.includes(q);
