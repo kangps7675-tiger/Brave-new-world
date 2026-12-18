@@ -39,6 +39,8 @@ export type UseBlocPolygonLayersOptions = {
   showCstoBloc: boolean;
   showGeoEconBlocs: boolean;
   showUkraineControl: boolean;
+  /** 진영색 마스터 스위치 — 꺼지면 축 허브·위성국 음영도 비운다 */
+  showFactionColors: boolean;
   activeHubId: "IRN" | "CHN" | "RUS" | "PRK" | null;
   isCameraMoving: boolean;
   axisHubCountriesSource: FeatureCollection<Geometry, GeoJsonProperties> | null;
@@ -66,6 +68,7 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
     showCstoBloc,
     showGeoEconBlocs,
     showUkraineControl,
+    showFactionColors,
     activeHubId,
     isCameraMoving,
     axisHubCountriesSource,
@@ -176,20 +179,20 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
   const axisHubCountriesGeoJson = useMemo(() => {
     // 지정학 전용 — NE 10m 고정밀 소스만 사용 (저정밀 countries.json 폴백 금지)
     // 역사·지경학에서는 CRINK 빨간 국토 fill 숨김 (캐시 잔존 방지)
-    if (!isConflictViewer) {
+    if (!isConflictViewer || !showFactionColors) {
       return paintAxisHubCountriesGeoJson(null);
     }
     return paintAxisHubCountriesGeoJson(axisHubCountriesSource, {
       activeIso: activeHubId ?? null,
     });
-  }, [activeHubId, axisHubCountriesSource, isConflictViewer]);
+  }, [activeHubId, axisHubCountriesSource, isConflictViewer, showFactionColors]);
 
   const axisSatelliteCountriesGeoJson = useMemo(() => {
-    if (!isConflictViewer) {
+    if (!isConflictViewer || !showFactionColors) {
       return paintAxisSatelliteCountriesGeoJson(null);
     }
     return paintAxisSatelliteCountriesGeoJson(axisSatelliteCountriesSource);
-  }, [axisSatelliteCountriesSource, isConflictViewer]);
+  }, [axisSatelliteCountriesSource, isConflictViewer, showFactionColors]);
 
   const alliedBlocCountriesGeoJson = useMemo(() => {
     if (isEconomyViewer || !showAlliedBlocs) {

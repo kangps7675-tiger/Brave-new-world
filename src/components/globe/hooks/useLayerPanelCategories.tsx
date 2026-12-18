@@ -283,6 +283,7 @@ export type UseLayerPanelCategoriesArgs = {
   visibleMilitaryBaseAreas: unknown[];
   setShowMilitaryBases: (v: boolean) => void;
   setShowAlliedBlocs: (v: boolean) => void;
+  setShowFactionColors: (v: boolean) => void;
   showCstoBloc: boolean;
   setShowCstoBloc: (v: boolean) => void;
   showGeoEconBlocs: boolean;
@@ -587,6 +588,7 @@ export function useLayerPanelCategories({
   visibleMilitaryBaseAreas,
   setShowMilitaryBases,
   setShowAlliedBlocs,
+  setShowFactionColors,
   setShowCstoBloc,
   showGeoEconBlocs,
   setShowGeoEconBlocs,
@@ -2214,6 +2216,16 @@ export function useLayerPanelCategories({
                 },
               ]
             : []),
+          {
+            id: "faction-colors",
+            label: "진영색",
+            detail: layerPrefs.showFactionColors
+              ? "진영 음영과 전선 통제면을 보입니다"
+              : "꺼짐 · 진영 음영과 전선 통제면을 한꺼번에 숨김",
+            checked: layerPrefs.showFactionColors,
+            onChange: setShowFactionColors,
+            accent: "blue",
+          },
           {
             id: "allied-blocs",
             label: "진영 블록 (NATO·AUKUS·QUAD·CRINK·양자동맹)",

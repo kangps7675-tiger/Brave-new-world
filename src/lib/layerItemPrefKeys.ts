@@ -113,6 +113,7 @@ export const LAYER_ITEM_PREF_KEYS: Partial<Record<string, keyof LayerPrefs>> = {
   "east-asia-adiz": "showEastAsiaAdiz",
   "island-chains": "showIslandChains",
   "axis-network": "showAxisNetwork",
+  "faction-colors": "showFactionColors",
   "allied-blocs": "showAlliedBlocs",
   "csto-bloc": "showCstoBloc",
   "geoecon-blocs": "showGeoEconBlocs",

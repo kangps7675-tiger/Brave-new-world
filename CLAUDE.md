@@ -152,6 +152,15 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 회귀 검사: `src/lib/ultraLiteOffStability.test.ts`, `ultraLiteMode.test.ts`, `useGlobeMapGlobeProps.test.ts`, `basemapMode.ocean.test.ts`, `basemapMode.satellite.test.ts`, `nightSideLayer.test.ts`.
 - 한계: 실제 브라우저에서 토글 화면과 프레임은 보지 못했다(샌드박스에 WebGL이 없다). 맥동 셋(`idlePulseOk`)은 초경량을 끄면 다시 돌기 시작하며 이번 변경 대상이 아니다.
 
+## 진영색 한 번에 켜고 끄기 (2026-12-18)
+
+레이어 패널 「군사」 맨 위에 「진영색」 체크박스를 달았다(`showFactionColors`, 기본 켜짐, 위쪽 고정). 끄면 진영 면(축 허브·위성국, 동맹 블록, 지경학 캠프)과 전선 통제면(`showUkraineControl`)이 함께 사라진다.
+- 개별 설정(`showAlliedBlocs` 등)은 건드리지 않는다. `GlobeDashboard`가 설정값과 마스터를 곱한 실효값만 아래로 내리므로, 다시 켜면 끄기 전 상태 그대로 돌아온다.
+- 허브·위성국 면은 전에 설정 게이트가 없어 늘 그려졌다. 이제 마스터가 끄면 `useBlocPolygonLayers`가 빈 면을 돌려주고, 클릭 대상 목록에서도 빠진다.
+- 전선 통제면은 `showUkraineControl`이 VIINA·해칭·수집까지 같이 묶고 있어, 끄면 그 계산도 같이 멈춘다.
+- 레이어 칸 수에 세지 않는다(`CAP_EXEMPT_KEYS`). 첫 화면 레이어 수 테스트도 이 키를 세지 않는다.
+- 한계: 화면에서 눌러 보지 못했다. 테스트(`factionColorsSwitch.test.ts`)는 연결만 지킨다.
+
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
 새 레이어·패널·모드는 **케이스 파일(기사 확인)의 증거 또는 판정에 연결될 때만** 노출한다.
