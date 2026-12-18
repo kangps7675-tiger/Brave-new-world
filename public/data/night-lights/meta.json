@@ -8,10 +8,10 @@
   "places": 6391
  },
  "bytes": {
-  "places": 820163,
-  "urban": 4272329,
-  "roads": 2086196,
-  "roads-minor": 5073416
+  "places": 844661,
+  "urban": 4272389,
+  "roads": 2086203,
+  "roads-minor": 5073685
  },
  "urbanMinSqkm": 0.8,
  "placeMinPop": 4000,
@@ -179,17 +179,24 @@
   "2": "Road(규모 4 이하)"
  },
  "nasaBrightness": {
-  "source": "NASA Black Marble VNP46A4(연간) · Román et al. 2018",
-  "year": 2025,
+  "source": "NASA Black Marble VNP46A3(월간 중앙값) · Román et al. 2018",
+  "year": 2026,
+  "months": [
+   9,
+   10,
+   11
+  ],
+  "baseYear": 2025,
+  "regionalTiles": 6,
   "refNw": 25.0,
   "noiseFloorNw": 0.5,
   "min": 0.05,
-  "note": "e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 2025년 연간 평균이라 2026년 정전은 없다.",
+  "note": "e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 월간 합성은 받은 타일 안에서만 쓰고 나머지는 baseYear 연간 평균이다(--keep-outside면 타일 밖 지물은 이전 e를 그대로 둔다).",
   "dimmed": {
-   "places": 4092,
-   "urban": 8791,
-   "roads": 4519,
-   "roads-minor": 14815
+   "places": 4098,
+   "urban": 8798,
+   "roads": 4520,
+   "roads-minor": 14841
   }
  }
 }
