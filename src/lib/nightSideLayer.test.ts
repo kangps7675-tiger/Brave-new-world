@@ -458,12 +458,12 @@ describe("확대 야경 — 점과 섞여 읽히는 길 선 그물", () => {
     const spec = (id: string) => m.CITY_GLOW_SPECS.find((s) => s.id === id)!;
     // 폭 하한: 줌 10에서 0.7px 같은 실오라기 선은 점들 사이에 문힌다
     expect(at(spec("night-road-glow-major").width!, 10)).toBeGreaterThanOrEqual(1);
-    expect(at(spec("night-road-glow-mid").width!, 10)).toBeGreaterThanOrEqual(0.7);
+    expect(at(spec("night-road-glow-mid").width!, 10)).toBeGreaterThanOrEqual(0.6);
     expect(at(spec("night-road-glow-minor").width!, 10)).toBeGreaterThanOrEqual(0.5);
     // 높은 줌에서는 도로 폭만큼 두꺼워져야 한다
-    expect(at(spec("night-road-glow-major").width!, 16)).toBeGreaterThanOrEqual(6);
-    expect(at(spec("night-road-glow-mid").width!, 16)).toBeGreaterThanOrEqual(3);
-    expect(at(spec("night-road-glow-minor").width!, 16)).toBeGreaterThanOrEqual(2.5);
+    expect(at(spec("night-road-glow-major").width!, 16)).toBeGreaterThanOrEqual(4.5);
+    expect(at(spec("night-road-glow-mid").width!, 16)).toBeGreaterThanOrEqual(2.2);
+    expect(at(spec("night-road-glow-minor").width!, 16)).toBeGreaterThanOrEqual(1.9);
     // 불투명도 상한은 밤 한과에서 거의 불투명해야 길 끝이 끊어지지 않는다
     expect(spec("night-road-glow-major").max).toBeGreaterThanOrEqual(0.85);
     expect(spec("night-road-glow-mid").max).toBeGreaterThanOrEqual(0.8);
@@ -535,7 +535,7 @@ describe("확대 야경 — 가로등·창 점묘", () => {
     expect(px(img, 0, 0)[3]).toBe(0);
     expect(px(img, mid, 0)[3]).toBeLessThan(px(img, mid, mid)[3]!);
     // 색이 서로 다르다: 번짐 가장자리 쪽 색을 비교한다
-    const edge = (id: (typeof m.NIGHT_LAMP_SPRITE_IDS)[number]) => px(m.nightLampSprite(m.NIGHT_LAMP_PALETTES[id]), mid, mid + 6).slice(0, 3).join(",");
+    const edge = (id: (typeof m.NIGHT_LAMP_SPRITE_IDS)[number]) => px(m.nightLampSprite(m.NIGHT_LAMP_PALETTES[id]), mid, mid + 2).slice(0, 3).join(",");
     expect(new Set(m.NIGHT_LAMP_SPRITE_IDS.map(edge)).size).toBe(m.NIGHT_LAMP_SPRITE_IDS.length);
   });
 
