@@ -5,7 +5,7 @@
  * - 동시 수정은 expectedRev로 거부
  */
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
 import { caseRevisions, cases } from "@/db/schema";
 import {
@@ -246,4 +246,73 @@ export async function setCasePublic(
   const existing = await db.select({ id: cases.id }).from(cases).where(eq(cases.id, caseId)).limit(1);
   if (!existing[0]) throw new CaseNotFoundError(caseId);
   await db.update(cases).set({ isPublic: isPublic ? 1 : 0 }).where(eq(cases.id, caseId));
+}
+
+export const EDITOR_CASE_LIST_DEFAULT_LIMIT = 100;
+export const EDITOR_CASE_LIST_MAX_LIMIT = 200;
+
+export type EditorCaseListItem = {
+  id: string;
+  title: string | null;
+  verdict: string;
+  eventType: string;
+  isPublic: boolean;
+  rev: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type EditorCaseListPage = {
+  items: EditorCaseListItem[];
+  total: number;
+};
+
+/**
+ * 편집자용 전체 사건 목록 — 공개·비공개를 모두 읽는다.
+ * 근거·본문(snapshotJson)은 싣지 않는다. 인증은 라우트가 먼저 맡는다.
+ */
+export async function listAllCaseFilesForEditor(
+  db: AppDb,
+  opts: { limit?: number; offset?: number } = {},
+): Promise<EditorCaseListPage> {
+  const rawLimit = opts.limit ?? EDITOR_CASE_LIST_DEFAULT_LIMIT;
+  const rawOffset = opts.offset ?? 0;
+  const limit = Math.min(
+    Math.max(Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : EDITOR_CASE_LIST_DEFAULT_LIMIT, 1),
+    EDITOR_CASE_LIST_MAX_LIMIT,
+  );
+  const offset = Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0);
+
+  const rows = await db
+    .select({
+      id: cases.id,
+      title: cases.title,
+      verdict: cases.verdict,
+      eventType: cases.eventType,
+      isPublic: cases.isPublic,
+      rev: cases.rev,
+      createdAt: cases.createdAt,
+      updatedAt: cases.updatedAt,
+    })
+    .from(cases)
+    .orderBy(desc(cases.updatedAt), desc(cases.id))
+    .limit(limit)
+    .offset(offset);
+
+  const totalRows = await db.select({ value: count() }).from(cases);
+  const total = Number(totalRows[0]?.value ?? 0);
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      verdict: row.verdict,
+      eventType: row.eventType,
+      isPublic: row.isPublic === 1,
+      rev: row.rev,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    })),
+    total,
+  };
 }
