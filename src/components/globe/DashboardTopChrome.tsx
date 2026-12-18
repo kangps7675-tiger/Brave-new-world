@@ -91,6 +91,8 @@ export interface DashboardTopChromeProps {
   wtiIsEstimate?: boolean | null;
   showSesChip?: boolean;
   showGscpi?: boolean;
+  /** 해협 통과량 패널에서 해협을 누를 때 — 지구본을 그 좌표로 옮긴다 (unifiedFlyTo) */
+  onFlyToCoords?: (lat: number, lng: number, altitude?: number) => void;
   /** 좌측 레일 슬롯 — OverlayHost가 포털하거나 children 대신 비움 */
   leftRailSlotId?: string;
   /** 거시 요약본 창 토글 */
@@ -171,6 +173,7 @@ export function DashboardTopChrome({
   wtiIsEstimate = null,
   showSesChip = true,
   showGscpi = true,
+  onFlyToCoords,
   leftRailSlotId = "chrome-left-rail-slot",
   macroBriefingOpen = false,
   onToggleMacroBriefing,
@@ -289,6 +292,7 @@ export function DashboardTopChrome({
           showShippingRail={showShippingRail}
           embedded
           onPanelOpenChange={setRightMetricsPinned}
+          onFlyToCoords={onFlyToCoords}
         />
       </HoverSideDrawer>
       ) : null}
