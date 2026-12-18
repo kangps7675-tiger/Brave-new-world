@@ -1,17 +1,18 @@
 "use client";
 
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
-import { EXTERNAL_LAYER_CHIPS, isChipOn } from "@/lib/externalLayerChips";
+import { chipsForMode, isChipOn, type ExternalLayerChipMode } from "@/lib/externalLayerChips";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /**
- * 지구본 위 레이어 칩 다섯 — 전선 · 군용기 · 민항기 · 선박 · 구름.
+ * 지구본 아래 가운데 체크박스 줄 — 선박 · 민항기 · 군용기 · 진영색 · 전선 · 구름.
  *
- * 레이어 서랍을 열지 않고, 보면서 바로 켜고 끄는 것만 꺼내 두었다. 슬림한 유리 막대
- * 하나에 담아 지구본 아래 가운데(시간 막대 위)에 세운다 — 위쪽 검색 줄·왼쪽 독·
- * 오른쪽 도크·아래 시트 어느 것과도 겹치지 않는 자리다.
+ * 레이어 서랍을 열지 않고, 보면서 바로 켜고 끄는 것만 꺼내 두었다. 칸마다 네모 체크
+ * 표시가 있어서 켜짐과 꺼짐이 색을 보지 않아도 읽힌다. 단추 본체는 그대로 토글 단추라
+ * `aria-pressed`가 바뀐다.
  *
- * 켜짐/꺼짐은 색만으로 구분하지 않는다. 점이 채워지고 `aria-pressed`가 바뀌므로
- * 색을 구분하기 어려운 화면에서도 상태를 읽을 수 있다.
+ * 맨 오른쪽 「UI 숨김」은 화면의 다른 UI를 한 번에 감춘다(단축키 H). 숨기고 나면 이 줄도
+ * 사라지므로 복귀 단추는 `HudHideToggle`이 따로 그린다.
  *
  * `prefs`에는 지도에 이미 올라간 값(layerPrefs)이 아니라, 방금 누른 값(draftPrefs)을 받는다.
  * 지도 상태는 startTransition 에서 한 박자 늦게 따라오므로 그걸 보여 주면 선박을 켜는 동안
@@ -21,25 +22,32 @@ export function ExternalLayerChips({
   lang,
   prefs,
   onToggle,
+  mode = "conflict",
+  onHideHud,
   compact = false,
 }: {
   lang: LabelLanguage;
   prefs: LayerPrefs;
   onToggle: (key: keyof LayerPrefs, next: boolean) => void;
+  /** 진영색처럼 지정학 모드에서만 뜻이 있는 칸을 거른다 */
+  mode?: ExternalLayerChipMode;
+  /** 있으면 맨 오른쪽에 「UI 숨김」 단추를 단다 */
+  onHideHud?: () => void;
   compact?: boolean;
 }) {
   const en = lang === "en";
+  const chips = chipsForMode(mode);
   return (
     <div
       id="external-layer-chips"
       data-external-layer-chips
       role="group"
       aria-label={en ? "Map layers" : "지도 레이어"}
-      className={`pointer-events-auto flex max-w-full items-center gap-0.5 rounded-full border border-cv-line/40 bg-cv-layer/88 shadow-lg ${
-        compact ? "p-0.5" : "p-1"
+      className={`pointer-events-auto flex max-w-full flex-wrap items-center justify-center rounded-2xl border border-cv-line/50 bg-cv-layer/92 shadow-lg ${
+        compact ? "gap-0 p-0.5" : "gap-0.5 p-1"
       }`}
     >
-      {EXTERNAL_LAYER_CHIPS.map((chip) => {
+      {chips.map((chip) => {
         const on = isChipOn(prefs, chip);
         return (
           <button
@@ -52,28 +60,50 @@ export function ExternalLayerChips({
             aria-label={en ? chip.hintEn : chip.hintKo}
             title={en ? chip.hintEn : chip.hintKo}
             onClick={() => onToggle(chip.prefKey, !on)}
-            className={`flex h-7 shrink-0 items-center rounded-full border font-medium transition ${
-              compact ? "gap-0 px-1.5 text-micro" : "gap-1 px-2 text-micro"
+            className={`flex shrink-0 items-center rounded-xl border font-medium transition ${
+              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-2 px-2.5 text-sm"
             } ${
               on
                 ? "border-cv-focus/50 bg-cv-focus/15 text-cv-text"
-                : "border-transparent text-cv-text3 hover:bg-cv-layer2 hover:text-cv-text"
+                : "border-transparent text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
             }`}
           >
-            {/* 좁은 화면(390)에서는 점을 빼고 색만 남긴다 — 오른쪽 아래 FAB와 6px까지 붙는 폭이라
-                점 다섯 개(50px)가 곧 겹침이 된다. 넓은 화면에서는 점이 켜짐을 한 번 더 알린다. */}
-            {compact ? null : (
-              <span
-                aria-hidden
-                className={`h-1.5 w-1.5 shrink-0 rounded-full transition ${
-                  on ? "bg-cv-ok" : "bg-cv-text3/40"
-                }`}
-              />
-            )}
+            <span
+              aria-hidden
+              data-chip-box
+              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition ${
+                on
+                  ? "border-cv-focus bg-cv-focus text-cv-void"
+                  : "border-cv-text3/70 bg-transparent text-transparent"
+              }`}
+            >
+              <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3.5 8.5l3 3 6-6.5" />
+              </svg>
+            </span>
             <span className="whitespace-nowrap">{en ? chip.en : chip.ko}</span>
           </button>
         );
       })}
+      {onHideHud ? (
+        <>
+          <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-cv-line/60" />
+          <button
+            type="button"
+            data-hud-hide-in-bar
+            onClick={onHideHud}
+            aria-label={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
+            title={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
+            className={`flex shrink-0 items-center rounded-xl border border-transparent font-medium text-cv-text2 transition hover:bg-cv-layer2 hover:text-cv-text ${
+              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-2 px-2.5 text-sm"
+            }`}
+          >
+            <LineIcon name="eyeOff" size={16} />
+            <span className="whitespace-nowrap">{en ? "Hide UI" : "UI 숨김"}</span>
+            <kbd className="rounded border border-cv-line/60 px-1 font-mono text-micro text-cv-text3">H</kbd>
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

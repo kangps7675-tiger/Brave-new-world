@@ -497,9 +497,9 @@ RSS·기사 페이지 og:image·메일 링크 카드·연관 사진·등불 카�
 
 ## HUD 숨김은 지구본만 남긴다 (2026-12-18)
 
-단축키 `H`나 왼쪽 아래 눈 단추(`HudHideToggle`)로 화면 UI를 한 번에 감춘다. 다시 누르면 그대로 돌아온다.
+단축키 `H`나 지구본 아래 체크박스 줄 맨 오른쪽 「UI 숨김」 단추로 화면 UI를 한 번에 감춘다. 다시 누르면 그대로 돌아온다. 숨긴 동안 돌아오는 단추(`HudHideToggle`)는 지구본 아래 가운데의 「UI 보이기 H」 알약이다(2026-12-19, 예전 왼쪽 아래 작은 눈 아이콘은 반투명이라 숨긴 뒤 찾기 어려웠다). 숨기지 않은 동안 이 컴포넌트는 아무것도 그리지 않는다.
 - 상태는 `src/lib/hudHide.ts`(`toggleHudHidden`·`isHudHideKey`·`shouldIgnoreHudHideKey`)가 정한다. `GlobeDashboard`가 `hudHidden`을 들고 `document.body`의 `data-hud-hidden`을 맞춘다.
-- 숨김은 `globals.css`가 맡는다. `body[data-hud-hidden="true"] *`에 `visibility: hidden !important`를 걸고 `data-hud-keep`가 붙은 지구본 캔버스(`GlobeMapCanvas`의 `.globe-shell`)와 복귀 단추만 다시 보인다. 패널을 언마운트하지 않아 열어 둔 창·레이어 상태는 그대로 남는다. 숨김 중에는 `.globe-shell`의 아래 이동을 풀어 화면을 꽉 채운다.
+- 숨김은 `globals.css`가 맡는다. `body[data-hud-hidden="true"] *`에 `visibility: hidden !important`를 걸고 `data-hud-keep`가 붙은 지구본 캔버스(`GlobeMapCanvas`의 `.globe-shell`)와 복귀 알약만 다시 보인다. 패널을 언마운트하지 않아 열어 둔 창·레이어 상태는 그대로 남는다. 숨김 중에는 `.globe-shell`의 아래 이동을 풀어 화면을 꽉 채운다.
 - `H`는 `<input>`·`<textarea>`·`<select>`·`contentEditable`·`role=textbox` 안에서는 듣지 않고, Ctrl/⌘/Alt 조합·키 반복·IME 조합 중에도 듣지 않는다. 폰 UI(`isPhoneUi`)에는 지구본이 없어 단추와 단축키를 켜지 않는다.
 - 한계: 실제 브라우저 화면은 못 봤다. `visibility` 방식이라 숨김 중에도 숨은 패널의 타이머·폴링은 그대로 돈다.
 
@@ -525,3 +525,10 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 지구 전체~줌 5 화면에서 야경 불빛 하나하나가 위성 사진보다 훨씬 크고 뭉쳐 보였다(필성이 화면 사진으로 지적). 도시 점 번짐·알맹이(`night-places-*`, `night-city-dots-*`) 반경을 0.55배로, 히트맵 지상 반경(`NIGHT_HEAT_GROUND_RADIUS_KM`)을 12km에서 7km로, 히트맵 세기를 1.3에서 1.0으로, 도시 둘레 빛(`night-urban-halo`) 선 폭·번짐을 0.6배로 줄였다.
 - 숫자는 화면을 보고 잡은 값이 아니라 시작값이다. 실제 지구본 위에서 위성 야경처럼 알갱이로 읽히는지 못 봤다. 아직 크면 `NIGHT_HEAT_GROUND_RADIUS_KM`부터, 너무 어두워지면 세기부터 되돌린다.
 - 줌 4 아래에서는 히트맵 반경이 바닥(2px)에 걸려 지상 반경을 줄여도 달라지지 않는다. 그 구간은 세기와 점 반경이 좌우한다.
+
+## 지구본 아래 체크박스 줄 (2026-12-19)
+
+지구본 아래 가운데 줄(`ExternalLayerChips`, 정의는 `src/lib/externalLayerChips.ts`)을 선박 · 민항기 · 군용기 · 진영색 · 전선 · 구름 순으로 바꾸고, 칸마다 네모 체크 표시를 달았다(필성 지시: 선박, 민항기, 군용기, 진영색 순서). 단추 본체는 그대로 토글 단추라 `aria-pressed`와 `data-layer-chip`을 e2e가 계속 읽는다.
+- 진영색은 `showFactionColors`를 켜고 끈다. 저장값에 키가 없으면 켜진 것으로 본다(`defaultOn`). 경제·라이브 모드에는 진영 면이 없어 이 칸을 뺀다(`chipsForMode`, 레이어 패널의 `modes: ["conflict"]`와 같은 기준). 전선과 구름은 지시에 없었지만 원래 있던 칸이라 뒤에 그대로 뒀다. 빼려면 `EXTERNAL_LAYER_CHIPS`에서 지운다.
+- 맨 오른쪽 「UI 숨김 H」는 HUD 숨김 단추다. 폰 화면과 뉴스 시트가 열린 동안은 이 줄이 그려지지 않아 그때는 `H` 키만 된다.
+- 한계: 화면에서 눌러 보지 못했다(샌드박스에 WebGL이 없다). 칸 크기와 글자 크기(`text-sm`, 높이 32px)는 보고 잡은 값이 아니라 시작값이고, 좁은 화면에서는 줄이 두 줄로 접힌다(`flex-wrap`).

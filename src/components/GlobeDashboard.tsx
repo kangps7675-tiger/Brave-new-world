@@ -7952,6 +7952,8 @@ export function GlobeDashboard({
             lang={labelLanguage}
             prefs={draftPrefs}
             onToggle={togglePref}
+            mode={isLiveViewer ? "live" : isEconomyViewer ? "economy" : "conflict"}
+            onHideHud={() => setHudHidden(toggleHudHidden)}
             compact={isCompactUi}
           />
         }
