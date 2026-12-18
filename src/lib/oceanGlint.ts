@@ -35,10 +35,12 @@ export function isOceanGlintVisibleAtZoom(zoom: number): boolean {
 export const OCEAN_GLINT_SUN_STEP_DEG = 0.5;
 /** 카메라 아래 점을 주소에 박는 단위(도). 카메라를 돌릴 때마다 타일을 굽지 않게 거칠게 둔다 */
 export const OCEAN_GLINT_VIEW_STEP_DEG = 2;
-/** 거울 반사 지수. 클수록 번쩍이는 자리가 좁다. 파도 있는 바다처럼 넓게 퍼지도록 150(반값 반경 약 5도) */
-export const OCEAN_GLINT_EXPONENT = 150;
+/** 거울 반사 지수. 클수록 번쩍이는 자리가 좁다. 220(반값 반경 약 4도). 2026-12-19에 150에서 올려 번쩍임을 좁혔다 */
+export const OCEAN_GLINT_EXPONENT = 220;
 /** 반사광 최대 알파 */
-export const OCEAN_GLINT_MAX_ALPHA = 0.55;
+export const OCEAN_GLINT_MAX_ALPHA = 0.38;
+/** 타일을 갈아 끼우거나 돌리기 시작·멈출 때 반사광이 켜지고 꺼지는 시간(ms). 0이면 타일이 바뀔 때 깜빡인다 */
+export const OCEAN_GLINT_FADE_MS = 450;
 /** 반사광 색(따뜻한 흰색) */
 export const OCEAN_GLINT_RGB = { r: 255, g: 238, b: 208 } as const;
 
@@ -328,7 +330,8 @@ export function applyOceanGlint(
           paint: {
             "raster-opacity": OCEAN_GLINT_OPACITY_EXPR,
             "raster-resampling": "linear",
-            "raster-fade-duration": 0,
+            "raster-fade-duration": OCEAN_GLINT_FADE_MS,
+            "raster-opacity-transition": { duration: OCEAN_GLINT_FADE_MS, delay: 0 },
           },
         },
         options.beforeId && map.getLayer(options.beforeId) ? options.beforeId : undefined,

@@ -77,19 +77,19 @@ describe("타일 칠하기 (paintOceanGlintPixels)", () => {
     const sea = paintOceanGlintPixels(0, 0, 0, d, 64);
     let seaMax = 0;
     for (let i = 3; i < sea.length; i += 4) seaMax = Math.max(seaMax, sea[i]);
-    expect(seaMax).toBeGreaterThan(80);
+    expect(seaMax).toBeGreaterThan(55);
     const landD = glintDirections({ lat: 0, lon: 20 }, { lat: 0, lon: 20 })!; // 중앙 아프리카
     const land = paintOceanGlintPixels(0, 0, 0, landD, 64);
     let landMax = 0;
     for (let i = 3; i < land.length; i += 4) landMax = Math.max(landMax, land[i]);
     expect(landMax).toBeLessThan(seaMax * 0.35);
   });
-  it("알파는 최대 0.55를 넘지 않는다", () => {
+  it("알파는 최대 0.38을 넘지 않는다", () => {
     const d = glintDirections({ lat: 0, lon: -150 }, { lat: 0, lon: -150 })!;
     const px = paintOceanGlintPixels(0, 0, 0, d, 64);
     let max = 0;
     for (let i = 3; i < px.length; i += 4) max = Math.max(max, px[i]);
-    expect(max).toBeLessThanOrEqual(Math.round(0.55 * 255));
+    expect(max).toBeLessThanOrEqual(Math.round(0.38 * 255));
   });
 });
 
@@ -169,8 +169,8 @@ describe("바다 반사광 최적화 — 64×64 굽기와 투명 줌 구간 건�
     const px = paintOceanGlintPixels(0, 0, 0, d);
     let max = 0;
     for (let i = 3; i < px.length; i += 4) max = Math.max(max, px[i]);
-    expect(max).toBeGreaterThan(80);
-    expect(max).toBeLessThanOrEqual(Math.round(0.55 * 255));
+    expect(max).toBeGreaterThan(55);
+    expect(max).toBeLessThanOrEqual(Math.round(0.38 * 255));
   });
 
   it("줌 6.5 이상에서는 불투명도가 0이라 반사광을 보지 않는다", () => {
