@@ -57,6 +57,10 @@ import type {
   ViewState,
 } from "@/components/globe/types";
 
+/** 레이어가 꺼졌을 때 매번 새 []를 만들지 않는다 — 파생 목록의 참조를 고정한다 */
+const EMPTY_TZEVA_ADOM_POINTS: TzevaAdomGlobePoint[] = [];
+const EMPTY_NEWFEEDS_ATTACK_POINTS: NewfeedsAttackGlobePoint[] = [];
+
 export type UseFirmsTheaterDisplayModelOptions = {
   milDisplayPoints: MilGlobePoint[];
   civDisplayPoints: MilitaryAircraft[];
@@ -221,7 +225,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
   );
 
   const tzevaAdomDisplayPoints = useMemo<TzevaAdomGlobePoint[]>(() => {
-    if (!showTzevaAdom) return [];
+    if (!showTzevaAdom) return EMPTY_TZEVA_ADOM_POINTS;
     // 활성 경보만 — history fallback은 해제 후에도 빨간 마커가 남는 원인
     // 좌표 없는 경보(사전 미매칭)는 지도에 찍지 않음 — 가짜 좌표 금지
     return tzevaAdomActive
@@ -237,7 +241,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
   }, [showTzevaAdom, tzevaAdomActive]);
 
   const newfeedsAttackDisplayPoints = useMemo<NewfeedsAttackGlobePoint[]>(() => {
-    if (conflictEventsReplaceLegacy() || !showNewfeedsIranAttacks) return [];
+    if (conflictEventsReplaceLegacy() || !showNewfeedsIranAttacks) return EMPTY_NEWFEEDS_ATTACK_POINTS;
     // NewFeeds = 이란 국영·공식 매체 → 빨간 구체
     return newfeedsAttacks.map((attack) => ({
       ...attack,

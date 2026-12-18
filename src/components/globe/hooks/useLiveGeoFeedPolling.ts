@@ -35,6 +35,7 @@ import { VIEWPORT_RADIUS_BY_TIER, viewToBbox } from "@/lib/viewportCull";
 import type { ViewerChromePreset } from "@/lib/viewerChrome";
 import type { ViewState } from "@/components/globe/types";
 import { visibleInterval } from "@/lib/visibleInterval";
+import { emptyArray, reuseEmpty, sameContent } from "@/lib/pollingDedupe";
 
 type BasicStatus = "idle" | "loading" | "ok" | "error";
 
@@ -147,6 +148,13 @@ export function useLiveGeoFeedPolling({
 }: UseLiveGeoFeedPollingOptions) {
   /** 열점의 첫 커밋만 한 프레임 뒤로 — 부팅 직후 다른 레이어와 같은 틱에 겹치지 않게 */
   const firmsCommitRef = useRef(createFirstCommitGate("firms"));
+  /** 카메라 이동마다 FIRMS 인터벌이 해제·재등록되지 않게 최신 시점을 ref로 읽는다 */
+  const layerViewStateRef = useRef(layerViewState);
+  layerViewStateRef.current = layerViewState;
+  const layerAltitudeRef = useRef(layerAltitude);
+  layerAltitudeRef.current = layerAltitude;
+  /** 데이터가 한 번 들어온 뒤에는 폴링 중 loading 왕복을 하지 않는다 */
+  const firmsHasDataRef = useRef(false);
 
   const refreshCyberEvents = useCallback(async () => {
     if (isClientApiStubMode()) {
@@ -243,13 +251,14 @@ export function useLiveGeoFeedPolling({
     if (shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)) return;
     if (firmsFetchBusyRef.current) return;
     firmsFetchBusyRef.current = true;
-    setFirmsLoading(true);
-    setFirmsError(null);
+    const initialLoad = !firmsHasDataRef.current;
+    if (initialLoad) setFirmsLoading(true);
+    setFirmsError((prev) => (prev === null ? prev : null));
 
     try {
-      const lod = getGlobeLod(layerAltitude);
+      const lod = getGlobeLod(layerAltitudeRef.current);
       const radiusDeg = VIEWPORT_RADIUS_BY_TIER[lod.tier];
-      const bbox = viewToBbox(layerViewState, radiusDeg);
+      const bbox = viewToBbox(layerViewStateRef.current, radiusDeg);
       const maxParam = firmsLiveFetchMax(lod.tier);
       const params = new URLSearchParams({
         west: String(bbox.west),
@@ -271,25 +280,26 @@ export function useLiveGeoFeedPolling({
         throw new Error(payload.error || `FIRMS 요청 실패: ${response.status}`);
       }
 
-      const fires = filterFirmsToTheaters(payload.fires || []).slice(0, maxParam);
+      const fires = reuseEmpty(filterFirmsToTheaters(payload.fires || []).slice(0, maxParam));
       recordLivePacket("firms");
+      firmsHasDataRef.current = true;
       firmsCommitRef.current(() =>
         startTransition(() => {
-          setFirmsFires(fires);
+          // 내용이 같으면 이전 배열을 그대로 둔다
+          setFirmsFires((prev) => (sameContent(prev, fires) ? prev : fires));
         }),
       );
     } catch (error) {
-      setFirmsError(error instanceof Error ? error.message : "FIRMS 로드 실패");
+      const message = error instanceof Error ? error.message : "FIRMS 로드 실패";
+      setFirmsError((prev) => (prev === message ? prev : message));
       // 실패 시 빈 배열로 지우지 않음 — 재시도 루프/깜빡임 방지
     } finally {
       firmsFetchBusyRef.current = false;
-      setFirmsLoading(false);
+      if (initialLoad) setFirmsLoading(false);
     }
   }, [
     firmsFetchBusyRef,
     isCameraMovingRef,
-    layerAltitude,
-    layerViewState,
     setFirmsError,
     setFirmsFires,
     setFirmsLoading,
@@ -455,8 +465,9 @@ export function useLiveGeoFeedPolling({
       const res = await fetch("/api/ukmto", { cache: "no-store" });
       if (!res.ok) throw new Error(`ukmto HTTP ${res.status}`);
       const payload = (await res.json()) as { incidents?: UkmtoIncidentPoint[] };
-      setUkmtoIncidents(payload.incidents ?? []);
-      setUkmtoStatus("ok");
+      const next = reuseEmpty(payload.incidents);
+      setUkmtoIncidents((prev) => (sameContent(prev, next) ? prev : next));
+      setUkmtoStatus((prev) => (prev === "ok" ? prev : "ok"));
     } catch {
       setUkmtoStatus("error");
     }
@@ -469,8 +480,8 @@ export function useLiveGeoFeedPolling({
    */
   useEffect(() => {
     if (!showUkmtoIncidents) {
-      setUkmtoIncidents([]);
-      setUkmtoStatus("idle");
+      setUkmtoIncidents((prev) => (prev.length === 0 ? prev : emptyArray<UkmtoIncidentPoint>()));
+      setUkmtoStatus((prev) => (prev === "idle" ? prev : "idle"));
       return;
     }
     void refreshUkmto({ force: true });
@@ -499,8 +510,9 @@ export function useLiveGeoFeedPolling({
       const res = await fetch("/api/navarea", { cache: "no-store" });
       if (!res.ok) throw new Error(`navarea HTTP ${res.status}`);
       const payload = await res.json();
-      setNavareaFeatures(parseNavareaApiPayload(payload));
-      setNavareaStatus("ok");
+      const next = reuseEmpty(parseNavareaApiPayload(payload));
+      setNavareaFeatures((prev) => (sameContent(prev, next) ? prev : next));
+      setNavareaStatus((prev) => (prev === "ok" ? prev : "ok"));
     } catch {
       setNavareaStatus("error");
     }
@@ -512,8 +524,8 @@ export function useLiveGeoFeedPolling({
    */
   useEffect(() => {
     if (!showNavareaWarnings && !showMilitaryWarningZones) {
-      setNavareaFeatures([]);
-      setNavareaStatus("idle");
+      setNavareaFeatures((prev) => (prev.length === 0 ? prev : emptyArray<NavareaFeaturePoint>()));
+      setNavareaStatus((prev) => (prev === "idle" ? prev : "idle"));
       return;
     }
     void refreshNavarea({ force: true });
@@ -543,8 +555,9 @@ export function useLiveGeoFeedPolling({
       const res = await fetch("/api/military-exercises", { cache: "no-store" });
       if (!res.ok) throw new Error(`military-exercises HTTP ${res.status}`);
       const payload = (await res.json()) as { exercises?: MilitaryExercise[] };
-      setMilitaryExercises(Array.isArray(payload.exercises) ? payload.exercises : []);
-      setMilitaryExercisesStatus("ok");
+      const next = reuseEmpty(Array.isArray(payload.exercises) ? payload.exercises : []);
+      setMilitaryExercises((prev) => (sameContent(prev, next) ? prev : next));
+      setMilitaryExercisesStatus((prev) => (prev === "ok" ? prev : "ok"));
     } catch {
       setMilitaryExercisesStatus("error");
     }
@@ -569,7 +582,8 @@ export function useLiveGeoFeedPolling({
    */
   useEffect(() => {
     if (!showFirmsFires) {
-      setFirmsFires([]);
+      firmsHasDataRef.current = false;
+      setFirmsFires((prev) => (prev.length === 0 ? prev : emptyArray<FirmsFire>()));
       firmsBboxRef.current = "";
       return;
     }

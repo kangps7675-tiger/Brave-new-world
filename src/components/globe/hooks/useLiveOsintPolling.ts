@@ -14,6 +14,8 @@ import type { TelegramAlert, TelegramAlertsPayload } from "@/lib/telegramAlerts"
 import type { TzevaAdomAlert, TzevaAdomPayload } from "@/lib/tzevaAdom";
 import type { NewfeedsAttackPoint, NewfeedsAttacksPayload } from "@/lib/newfeeds";
 import type { ViewerChromePreset } from "@/lib/viewerChrome";
+import { reuseEmpty, sameContent } from "@/lib/pollingDedupe";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 type TelegramStatus = "idle" | "loading" | "ok" | "error" | "stub" | "waiting";
 type TzevaAdomStatus = "idle" | "loading" | "ok" | "error" | "stub" | "geo-blocked";
@@ -201,14 +203,23 @@ export function useLiveOsintPolling({
       const res = await fetch("/api/tzeva-adom", { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const payload = (await res.json()) as TzevaAdomPayload;
-      setTzevaAdomActive(payload.active ?? []);
-      setTzevaAdomHistory(payload.history ?? []);
-      setTzevaAdomLive(Boolean(payload.live));
-      setTzevaAdomGeoRestricted(Boolean(payload.geoRestricted));
-      setTzevaAdomError(payload.error ?? null);
-      setTzevaAdomStatus(
-        payload.stub ? "stub" : payload.geoRestricted ? "geo-blocked" : "ok",
-      );
+      const nextActive = reuseEmpty(payload.active);
+      const nextHistory = reuseEmpty(payload.history);
+      const nextLive = Boolean(payload.live);
+      const nextGeoRestricted = Boolean(payload.geoRestricted);
+      const nextError = payload.error ?? null;
+      const nextStatus: TzevaAdomStatus = payload.stub
+        ? "stub"
+        : payload.geoRestricted
+          ? "geo-blocked"
+          : "ok";
+      // 내용이 같은 폴링 응답으로 state 참조를 바꾸지 않는다 (레이어 꺼짐 시 전파 차단)
+      setTzevaAdomActive((prev) => (sameContent(prev, nextActive) ? prev : nextActive));
+      setTzevaAdomHistory((prev) => (sameContent(prev, nextHistory) ? prev : nextHistory));
+      setTzevaAdomLive((prev) => (prev === nextLive ? prev : nextLive));
+      setTzevaAdomGeoRestricted((prev) => (prev === nextGeoRestricted ? prev : nextGeoRestricted));
+      setTzevaAdomError((prev) => (prev === nextError ? prev : nextError));
+      setTzevaAdomStatus((prev) => (prev === nextStatus ? prev : nextStatus));
     } catch {
       setTzevaAdomStatus("error");
     }
@@ -226,11 +237,7 @@ export function useLiveOsintPolling({
   useEffect(() => {
     if (isEconomyViewer || !globeReady) return;
     void refreshTzevaAdom();
-    const pollMs = liveTzevaPollMs();
-    const timer = window.setInterval(() => {
-      void refreshTzevaAdom();
-    }, pollMs);
-    return () => window.clearInterval(timer);
+    return visibleInterval(() => void refreshTzevaAdom(), liveTzevaPollMs());
   }, [globeReady, isEconomyViewer, refreshTzevaAdom]);
 
   const refreshNewfeedsIran = useCallback(async () => {
@@ -240,15 +247,21 @@ export function useLiveOsintPolling({
       const attacksRes = await fetch("/api/newfeeds-attacks?iran=1", { cache: "no-store" });
       if (!attacksRes.ok) throw new Error(`attacks HTTP ${attacksRes.status}`);
       const attacksPayload = (await attacksRes.json()) as NewfeedsAttacksPayload;
-      setNewfeedsAttacks(attacksPayload.attacks ?? []);
-      setNewfeedsThreatLabel(attacksPayload.threatLabel ?? null);
-      setNewfeedsLive(Boolean(attacksPayload.live));
-      setNewfeedsError(attacksPayload.error ?? null);
-      setNewfeedsStatus("ok");
+      const nextAttacks = reuseEmpty(attacksPayload.attacks);
+      const nextThreatLabel = attacksPayload.threatLabel ?? null;
+      const nextLive = Boolean(attacksPayload.live);
+      const nextError = attacksPayload.error ?? null;
+      // 내용이 같은 폴링 응답으로 state 참조를 바꾸지 않는다 (레이어 꺼짐 시 전파 차단)
+      setNewfeedsAttacks((prev) => (sameContent(prev, nextAttacks) ? prev : nextAttacks));
+      setNewfeedsThreatLabel((prev) => (prev === nextThreatLabel ? prev : nextThreatLabel));
+      setNewfeedsLive((prev) => (prev === nextLive ? prev : nextLive));
+      setNewfeedsError((prev) => (prev === nextError ? prev : nextError));
+      setNewfeedsStatus((prev) => (prev === "ok" ? prev : "ok"));
     } catch (err) {
-      setNewfeedsStatus("error");
-      setNewfeedsLive(false);
-      setNewfeedsError(err instanceof Error ? err.message : "newfeeds fetch failed");
+      const nextError = err instanceof Error ? err.message : "newfeeds fetch failed";
+      setNewfeedsStatus((prev) => (prev === "error" ? prev : "error"));
+      setNewfeedsLive((prev) => (prev === false ? prev : false));
+      setNewfeedsError((prev) => (prev === nextError ? prev : nextError));
     }
   }, [
     isCameraMovingRef,
@@ -263,10 +276,7 @@ export function useLiveOsintPolling({
   useEffect(() => {
     if (isEconomyViewer || !globeReady) return;
     void refreshNewfeedsIran();
-    const timer = window.setInterval(() => {
-      void refreshNewfeedsIran();
-    }, liveNewfeedsPollMs());
-    return () => window.clearInterval(timer);
+    return visibleInterval(() => void refreshNewfeedsIran(), liveNewfeedsPollMs());
   }, [globeReady, isEconomyViewer, refreshNewfeedsIran]);
 
   return {

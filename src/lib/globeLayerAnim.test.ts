@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLayerVisible } from "@/lib/globeLayerAnim";
+import { idlePulseTickAllowed, isLayerVisible } from "@/lib/globeLayerAnim";
 
 function fakeMap(opts: {
   layers?: string[];
@@ -58,5 +58,29 @@ describe("isLayerVisible — 애니메이션 루프를 돌릴지 판정", () => 
     expect(
       isLayerVisible(fakeMap({ layers: ["firms-flame"], throwOnLayout: true }), "firms-flame"),
     ).toBe(true);
+  });
+});
+
+describe("idlePulseTickAllowed — 약한 기기·꺼진 레이어의 100ms 맥동을 멈춘다", () => {
+  it("기본 조건이 모두 좋으면 참", () => {
+    expect(idlePulseTickAllowed({ idlePulseOk: true, layerVisible: true })).toBe(true);
+  });
+
+  it("idlePulseOk가 거짓이면 거짓 — 약한 기기·초경량", () => {
+    expect(idlePulseTickAllowed({ idlePulseOk: false })).toBe(false);
+  });
+
+  it("ultraLite면 거짓", () => {
+    expect(idlePulseTickAllowed({ idlePulseOk: true, ultraLite: true })).toBe(false);
+  });
+
+  it("모션 줄임·카메라 이동 중·숨은 탭이면 거짓", () => {
+    expect(idlePulseTickAllowed({ idlePulseOk: true, reducedMotion: true })).toBe(false);
+    expect(idlePulseTickAllowed({ idlePulseOk: true, moving: true })).toBe(false);
+    expect(idlePulseTickAllowed({ idlePulseOk: true, hidden: true })).toBe(false);
+  });
+
+  it("안 보이는 레이어면 거짓", () => {
+    expect(idlePulseTickAllowed({ idlePulseOk: true, layerVisible: false })).toBe(false);
   });
 });
