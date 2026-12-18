@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BreakingAssetChip } from "@/components/globe/FlashAlertOverlay";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { LineIcon } from "@/components/ui/LineIcon";
+import { LiquidityCotStrip } from "@/components/globe/macro/LiquidityCotStrip";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
@@ -284,6 +285,8 @@ export function MarketMoversCard({
             onFilterChange={setAssetFilter}
             onSelect={selectAsset}
           />
+          {/* 달러 유동성(TGA·ON RRP·SOFR)과 CFTC COT 극단치 — 접히는 Intel 줄 */}
+          <LiquidityCotStrip lang={lang} />
         </div>
       )}
     </aside>
