@@ -17,6 +17,10 @@ import { TICKER_SPIKE_THRESHOLD_PERCENT, type IntelStackMode } from "@/lib/news/
 import { liveTickerPollMs } from "@/lib/liveRenderGuard";
 import { useLocale } from "@/contexts/LocaleContext";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import {
+  commodityOverlayConfig,
+  openCommodityOverlay,
+} from "@/lib/commodityPolymarketOverlay";
 import { t } from "@/lib/uiStrings";
 import type { ViewerMode } from "@/lib/viewPackages";
 
@@ -151,13 +155,16 @@ function TickerRow({
   if (dualLens) titleBits.push(dualLensTickerNote(lang));
   if (item.asOf) titleBits.push(lang === "en" ? `as of ${item.asOf}` : `${item.asOf} 관측`);
   titleBits.push(lang === "en" ? "change vs prior day" : "등락은 전일 대비");
-
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ${
-        highlighted ? (spikeBadge ? "ticker-row--spike" : "ticker-row--highlight") : ""
-      }`}
-    >
+  /** 원자재·달러·금리 다섯 심볼은 누르면 원자재×폴리마켓 겹침 차트가 열린다 */
+  const overlay = commodityOverlayConfig(item.symbol);
+  if (overlay) {
+    titleBits.push(lang === "en" ? "open commodity × Polymarket chart" : "원자재·폴리마켓 겹침 차트 열기");
+  }
+  const rowClass = `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ${
+    highlighted ? (spikeBadge ? "ticker-row--spike" : "ticker-row--highlight") : ""
+  }`;
+  const content = (
+    <>
       <span className={highlighted ? "font-semibold text-rose-100" : "text-slate-300"} title={titleBits.join(" · ")}>
         {dualLens ? (
           <span className="mr-0.5 text-cyan-300/80" aria-hidden="true" title={dualLensTickerNote(lang)}>
@@ -177,8 +184,24 @@ function TickerRow({
       ) : (
         <span className={TONE_CLASS[tone]}>{changeText}</span>
       )}
-    </span>
+    </>
   );
+
+  if (overlay) {
+    return (
+      <button
+        type="button"
+        onClick={() => openCommodityOverlay(item.symbol)}
+        title={titleBits.join(" · ")}
+        aria-label={lang === "en" ? `Open ${name} × Polymarket chart` : `${name} · 폴리마켓 겹침 차트 열기`}
+        data-commodity-overlay-trigger={item.symbol}
+        className={`${rowClass} -mx-1 cursor-pointer rounded-sm border-b border-dotted border-violet-400/60 px-1 transition hover:bg-violet-500/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus`}
+      >
+        {content}
+      </button>
+    );
+  }
+  return <span className={rowClass}>{content}</span>;
 }
 
 function alertStripClass(mode: IntelStackMode, alertTone?: HeroStatus): string {

@@ -11,6 +11,11 @@ import {
   getBreakingMarketFocus,
   resetBreakingMarketFocus,
 } from "@/lib/breakingMarketFocus";
+import {
+  closeCommodityOverlay,
+  getCommodityOverlayFocus,
+  resetCommodityOverlayFocus,
+} from "@/lib/commodityPolymarketOverlay";
 import { pickBreakingMarketChips } from "@/lib/breakingMarketLink";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import {
@@ -34,6 +39,7 @@ const alert: FlashAlert = {
   category: "strike",
   market: null,
   macro: null,
+  marketSurge: null,
   lat: 26.5,
   lng: 56.2,
   at: 1_000,
@@ -228,6 +234,98 @@ describe("속보 배너", () => {
       });
       expect(getFlashAlertState().banner).toBeNull();
     });
+  });
+});
+
+describe("실물 시장 급변 — 보라색(violet) 배너", () => {
+  const surgeAlert: FlashAlert = {
+    ...alert,
+    id: "market_surge:3000",
+    kind: "market_surge",
+    title: "market surge CL=F",
+    source: null,
+    category: null,
+    market: {
+      question: "Will WTI hit $85 in December?",
+      probability: 0.37,
+      change: null,
+      url: "https://polymarket.com/event/what-price-will-wti-hit-in-december-2026",
+    },
+    marketSurge: {
+      symbol: "CL=F",
+      changePercent: 4.2,
+      price: 83.4,
+      probability: 0.37,
+      question: "Will WTI hit $85 in December?",
+    },
+    lat: null,
+    lng: null,
+  };
+
+  it("한국어 — 테두리·배지는 보라색(#a855f7), 등락률 숫자만 초록색으로 선다", () => {
+    const html = renderBanner("ko", surgeAlert);
+    expect(html).toContain("data-flash-surge-main");
+    expect(html).toContain("WTI 원유");
+    expect(html).toContain("+4.2%");
+    expect(html).toContain("text-emerald-400");
+    expect(html).toContain("border-l-[#a855f7]");
+    expect(html).toContain("bg-[#a855f7]");
+    expect(html).toContain("실물시장 급변");
+    expect(html).toContain("겹침 차트 열기 →");
+    expect(html).toContain("data-breaking-flash-open");
+    expect(html).toContain("data-breaking-flash-market");
+    expect(html).toContain("37%");
+    // 지정학 속보의 붉은 배지·매크로의 파란 배지는 이 배너에 없다
+    expect(html).not.toContain("bg-cv-danger");
+    expect(html).not.toContain("bg-cv-info");
+  });
+
+  it("하락은 등락률 숫자만 빨간색이다", () => {
+    const html = renderBanner("ko", {
+      ...surgeAlert,
+      marketSurge: { ...surgeAlert.marketSurge!, changePercent: -3.1 },
+    });
+    expect(html).toContain("-3.1%");
+    expect(html).toContain("text-rose-400");
+    expect(html).not.toContain("text-emerald-400");
+  });
+
+  it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {
+    const html = renderBanner("en", {
+      ...surgeAlert,
+      market: { ...surgeAlert.market!, question: "Will WTI hit $85 in December?" },
+    });
+    expect(html).toContain("MARKET SURGE");
+    expect(html).toContain("WTI crude");
+    expect(html).toContain("Open overlap chart →");
+    expect(html).not.toMatch(/[\uAC00-\uD7A3]/);
+  });
+
+  it("보라색 배너를 누르면 겹침 차트 창이 열리고 배너는 내려간다", () => {
+    resetFlashAlert();
+    resetCommodityOverlayFocus();
+    pushFlashAlert(
+      {
+        kind: "market_surge",
+        title: "market surge CL=F",
+        marketSurge: {
+          symbol: "CL=F",
+          changePercent: 4.2,
+          price: 83.4,
+          probability: 0.37,
+          question: "Will WTI hit $85 in December?",
+        },
+      },
+      3_000,
+    );
+    const banner = getFlashAlertState().banner!;
+    expect(banner.kind).toBe("market_surge");
+    let flew = 0;
+    activateFlashBanner(banner, { onFlyTo: () => { flew += 1; } });
+    expect(getCommodityOverlayFocus()).toMatchObject({ symbol: "CL=F" });
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(flew).toBe(0);
+    closeCommodityOverlay();
   });
 });
 

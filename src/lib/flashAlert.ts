@@ -1,10 +1,12 @@
 /**
  * 화면 가장자리 번쩍 — 새 소식이 들어온 순간 화면 테두리가 몇 번 타올랐다 사라진다.
  *
- * 두 갈래만 울린다.
+ * 세 갈래가 울린다.
  *  - 폴리마켓 급등·급락: 가장 세게. 초록(급등) · 붉은색(급락)이 세 번 팍팍 튄다. 테두리 안쪽에
  *    스캔라인이 한 번 더 지나가 "화면이 반응했다"를 각인시킨다.
- *  - 새 속보: 그보다 한 단계 낮게. 호박빛에서 붉은색으로 세 번. 위쪽 가운데에 배너도 함께 선다.
+ *  - 실물 시장 급변(WTI·브렌트·금·달러 인덱스·미 10년물): 보라색(violet)이 세 번. 위쪽에 보라 배지
+ *    배너가 서고, 누르면 원자재×폴리마켓 겹침 차트가 열린다.
+ *  - 새 속보: 폴리마켓보다 한 단계 낮게. 호박빛에서 붉은색으로 여섯 번. 위쪽 가운데에 배너도 함께 선다.
  *
  * 시끄러워지지 않게 지키는 것
  *  - 첫 화면은 울리지 않는다. 부르는 쪽(도착 감시·급변 감시)이 "이미 있던 것"을 걸러서 부른다.
@@ -27,7 +29,7 @@ import { isLandingCurtainActive } from "@/lib/landingCurtainState";
 import type { MacroCountdownRow } from "@/lib/polymarket/macroMarkets";
 
 
-export type FlashAlertKind = "surge" | "drop" | "breaking";
+export type FlashAlertKind = "surge" | "drop" | "breaking" | "market_surge";
 
 /**
  * 속보의 성격 — «왜 이게 맨 위로 튀었나»의 절반이다.
@@ -66,41 +68,51 @@ export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: stri
  * 세계보건기구(WHO)와 WCAG 2.3.1은 1초에 3회를 넘는 섬광을 금지한다(광과민 발작).
  * 세 번에 1.2~1.4초면 초당 2.2~2.5회로, "빠르지만 몸에 해롭지 않은" 선 안쪽이다.
  * 더 짧게 돌리면 화면이 아프고, 더 길게 두면 소식이 지나간 뒤에야 눈에 걸린다.
+ * 실물 시장 급변(market_surge)도 폴리마켓과 같은 세 박자다.
  */
 export const FLASH_PULSE_MS: Record<FlashAlertKind, number> = {
   surge: 400,
   drop: 400,
   breaking: 460,
+  market_surge: 400,
 };
 
 /**
- * 몇 번 튀는가 — 폴리마켓은 셋, 속보는 여섯.
+ * 몇 번 튀는가 — 폴리마켓·실물시장은 셋, 속보는 여섯.
  * 속보는 한 번의 길이를 그대로 두고 횟수만 늘려 2.8초 동안 이어 간다. 속도를 올리면 초당 3회 선을 넘는다.
  */
 export const FLASH_PULSES: Record<FlashAlertKind, number> = {
   surge: 3,
   drop: 3,
   breaking: 6,
+  market_surge: 3,
 };
 
 /**
  * 세기 — 숫자가 클수록 화면을 오래 잡는다.
- * 폴리마켓(2)이 속보(1)를 이긴다. 급등과 급락은 같은 세기라 서로를 밀어내지 않는다.
+ * 폴리마켓·실물시장(2)이 속보(1)를 이긴다. 급등과 급락, 실물 시장 급변은 같은 세기라
+ * 서로를 밀어내지 않지만 앞의 것이 끝나면 바뀐다.
  */
 export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
   surge: 2,
   drop: 2,
   breaking: 1,
+  market_surge: 2,
 };
 
 /**
  * 색 갈래. 종류(`kind`)가 세기·길이·배너 여부를 정하고, 색만 따로 갈린다.
- * 거시경제 일정·결과·연결 시장 급변(`alert.macro`)은 지정학 속보의 주황·붉은색과 섞이지 않게 파란색이다.
+ *  - 지정학 속보: 호박→붉은색
+ *  - 폴리마켓 급등·급락: 초록/빨강
+ *  - 거시 일정·결과·연결 시장 급변(`alert.macro`): 파랑
+ *  - 원자재·달러·미 10년물 등 실물 시장 급변(`market_surge`): 보라(violet)
  */
-export type FlashTone = FlashAlertKind | "macro";
+export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet";
 
 export function flashTone(alert: { kind: FlashAlertKind; macro?: unknown }): FlashTone {
-  return alert.macro ? "macro" : alert.kind;
+  if (alert.kind === "market_surge") return "violet";
+  if (alert.macro) return "macro";
+  return alert.kind;
 }
 
 /** 테두리 색 — strong은 테두리 선, soft는 안쪽으로 번지는 빛 */
@@ -109,6 +121,7 @@ export const FLASH_EDGE_STRONG: Record<FlashTone, string> = {
   drop: "#F43F5E",
   breaking: "#F59E0B",
   macro: "#4589FF",
+  violet: "#a855f7",
 };
 
 export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
@@ -116,6 +129,7 @@ export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
   drop: "#EF4444",
   breaking: "#EF4444",
   macro: "#2563EB",
+  violet: "#7c3aed",
 };
 
 /**
@@ -127,6 +141,7 @@ export const FLASH_SCAN_COLOR: Record<FlashTone, string> = {
   drop: "rgba(244, 63, 94, 0.36)",
   breaking: "rgba(245, 158, 11, 0.34)",
   macro: "rgba(69, 137, 255, 0.34)",
+  violet: "rgba(168, 85, 247, 0.38)",
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
@@ -174,6 +189,11 @@ export type FlashAlert = {
    * 실리면 배너를 눌러 매크로 양피지 리포트를 연다. 보통 속보 배너면 null.
    */
   macro: FlashMacroBanner | null;
+  /**
+   * 실물 시장 급변 — WTI·브렌트·금·달러 인덱스·미 10년물의 전일 대비 등락.
+   * 실리면 테두리·배너가 보라색이 되고, 누르면 원자재×폴리마켓 겹침 차트가 열린다.
+   */
+  marketSurge: FlashMarketSurge | null;
   /** 좌표 — 누르면 지구본이 그 자리로 간다. 없으면 null */
   lat: number | null;
   lng: number | null;
@@ -204,6 +224,22 @@ export type FlashMacroResult = {
  * 배너에 실리는 예측 마켓 값 — 받은 그대로다.
  * 확률·변동을 모르면 null로 두고 화면이 그 자리를 비운다(0%나 «변동 없음»으로 채우지 않는다).
  */
+/**
+ * 실물 시장 급변 값 — 받은 그대로다.
+ * 등락률은 필수(숫자 없이는 알림을 만들지 않는다), 가격·폴리마켓 확률은 모르면 null.
+ */
+export type FlashMarketSurge = {
+  /** Yahoo 심볼 (CL=F·BZ=F·GC=F·DX-Y.NYB·^TNX) */
+  symbol: string;
+  /** 전일 대비 등락률(%) — 부호 포함 */
+  changePercent: number;
+  price: number | null;
+  /** 연결된 Polymarket Yes 확률(0~1) */
+  probability: number | null;
+  /** 연결된 Polymarket 질문 */
+  question: string | null;
+};
+
 export type FlashMarketMove = {
   /** 마켓 질문 — 배너에 그대로 따옴표로 묻는다 */
   question: string;
@@ -226,6 +262,8 @@ export type FlashAlertInput = {
   market?: FlashMarketMove | null;
   /** 매크로 일정 배너 — 없으면 보통 속보 배너 */
   macro?: FlashMacroBanner | null;
+  /** 실물 시장 급변 — 있으면 보라색(violet) 테두리·배너 */
+  marketSurge?: FlashMarketSurge | null;
   lat?: number | null;
   lng?: number | null;
   at?: number;
@@ -274,6 +312,26 @@ function normalizeMarket(market: FlashMarketMove | null | undefined): FlashMarke
   };
 }
 
+function normalizeMarketSurge(
+  surge: FlashMarketSurge | null | undefined,
+): FlashMarketSurge | null {
+  if (!surge) return null;
+  const symbol = surge.symbol?.trim();
+  if (!symbol) return null;
+  const changePercent = coord(surge.changePercent);
+  if (changePercent == null) return null;
+  const price = coord(surge.price);
+  const probability = coord(surge.probability);
+  return {
+    symbol,
+    changePercent,
+    price: price != null && price > 0 ? price : null,
+    probability:
+      probability != null && probability >= 0 && probability <= 1 ? probability : null,
+    question: surge.question?.trim() || null,
+  };
+}
+
 function normalizeMacro(macro: FlashMacroBanner | null | undefined): FlashMacroBanner | null {
   if (!macro) return null;
   if (!macro.row?.event?.id) return null;
@@ -304,6 +362,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     category: input.category ?? null,
     market: normalizeMarket(input.market),
     macro: normalizeMacro(input.macro),
+    marketSurge: normalizeMarketSurge(input.marketSurge),
     lat: coord(input.lat),
     lng: coord(input.lng),
     at: now,
@@ -348,10 +407,11 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
   if (hasRecentEventAlert(alert, now)) return null;
   let next = state;
 
-  if (alert.kind === "breaking") {
+  if (alert.kind === "breaking" || alert.kind === "market_surge") {
     const current = state.banner;
     const sameStory =
       current != null &&
+      current.kind === alert.kind &&
       current.title === alert.title &&
       now - current.at < FLASH_SAME_KIND_GAP_MS;
     if (!sameStory) {
