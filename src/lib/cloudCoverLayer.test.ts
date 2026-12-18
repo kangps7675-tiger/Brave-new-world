@@ -13,6 +13,9 @@ import {
   applyCloudCover,
   cloudBeforeId,
   cloudAlphaForLuma,
+  cloudTintForLuma,
+  CLOUD_LOW_TINT_RGB,
+  CLOUD_HIGH_TINT_RGB,
   cloudFrameMs,
   cloudFrameIso,
   cloudPolarFade,
@@ -107,6 +110,22 @@ describe("cloudAlphaForLuma — 밝기를 구름 알파로", () => {
   });
 });
 
+describe("cloudTintForLuma — 구름 높이별 색", () => {
+  it("낮은 구름은 청회색, 높은 구름은 순백이다", () => {
+    expect(cloudTintForLuma(120)).toEqual([...CLOUD_LOW_TINT_RGB]);
+    expect(cloudTintForLuma(240)).toEqual([...CLOUD_HIGH_TINT_RGB]);
+  });
+
+  it("밝을수록 R·G·B가 모두 단조롭게 밝아진다", () => {
+    let prev = [-1, -1, -1];
+    for (let luma = 100; luma <= 245; luma += 5) {
+      const tint = cloudTintForLuma(luma);
+      for (let c = 0; c < 3; c += 1) expect(tint[c]).toBeGreaterThanOrEqual(prev[c]);
+      prev = tint;
+    }
+  });
+});
+
 describe("applyCloudAlpha — 타일 RGBA 다시 굽기", () => {
   function tile(width: number, height: number, lumaAt: (x: number, y: number) => number) {
     const data = new Uint8ClampedArray(width * height * 4);
@@ -123,11 +142,12 @@ describe("applyCloudAlpha — 타일 RGBA 다시 굽기", () => {
     return data;
   }
 
-  it("회색조 픽셀을 청백색 + 밝기 알파로 바꾼다", () => {
+  it("회색조 픽셀을 높이별 색 + 밝기 알파로 바꾼다", () => {
     const data = tile(8, 8, () => 200);
     applyCloudAlpha(data, 8, 8);
+    const expected = cloudTintForLuma(200).map((v) => Math.round(v));
     for (let i = 0; i < data.length; i += 4) {
-      expect([data[i], data[i + 1], data[i + 2]]).toEqual([244, 249, 255]);
+      expect([data[i], data[i + 1], data[i + 2]]).toEqual(expected);
       expect(data[i + 3]).toBeGreaterThan(100);
       expect(data[i + 3]).toBeLessThan(150);
     }
