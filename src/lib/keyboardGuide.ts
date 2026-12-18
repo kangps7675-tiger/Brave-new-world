@@ -26,6 +26,7 @@ export const KEYBOARD_GUIDE_ROWS: KeyboardGuideRow[] = [
   { keys: ["/"], ko: "검색창으로 이동 (입력 중이 아닐 때)", en: "Jump to search (when not typing)" },
   { keys: ["Esc"], ko: "열린 창과 패널 닫기", en: "Close the open window or panel" },
   { keys: ["?"], ko: "이 안내 다시 보기", en: "Show this guide again" },
+  { keys: ["H"], ko: "화면 UI 숨기기 · 다시 보기", en: "Hide or show the interface" },
 ];
 
 let open = false;
