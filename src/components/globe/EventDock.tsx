@@ -142,7 +142,7 @@ export function EventDock({ lang, shipItems, liveuaEvents, onGoToLocation, onFoc
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-md border border-[#6b4a22]/60 bg-[#f3e6c8] px-3 py-2 text-left text-micro font-semibold text-[#2a1c0a] shadow-lg"
+        className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-[3px] border border-[#6b4a22]/60 bg-[#f3e6c8] px-3 py-2 text-left text-micro font-semibold text-[#2a1c0a] shadow-lg"
         aria-label={en ? "Open event detail" : "사건 상세 열기"}
         data-event-dock
       >
@@ -159,7 +159,7 @@ export function EventDock({ lang, shipItems, liveuaEvents, onGoToLocation, onFoc
 
   return (
     <section
-      className={`pointer-events-auto flex flex-col overflow-hidden rounded-md border border-[#6b4a22]/50 bg-[#f3e6c8] text-[#2a1c0a] shadow-lg ${
+      className={`pointer-events-auto flex flex-col overflow-hidden rounded-[3px] border border-[#6b4a22]/50 bg-[#f3e6c8] text-[#2a1c0a] shadow-lg ${
         compact ? "max-h-[55dvh] w-full overflow-y-auto" : `${DESK_COLUMN_WIDTH} self-end`
       }`}
       aria-label={en ? "Event detail" : "사건 상세"}

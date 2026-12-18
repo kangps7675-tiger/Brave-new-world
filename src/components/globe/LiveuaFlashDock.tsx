@@ -41,15 +41,15 @@ export function LiveuaFlashDock({
       className={
         bare
           ? "pointer-events-auto flex flex-col overflow-hidden"
-          : "pointer-events-auto flex max-w-[min(18rem,70vw)] flex-col overflow-hidden rounded-md border border-amber-600/35 bg-[#120e08]/92"
+          : "pointer-events-auto flex max-w-[min(18rem,70vw)] flex-col overflow-hidden rounded-[3px] border border-cv-line/70 bg-cv-bg"
       }
       aria-label={en ? "Frontline flash inbox" : "전선 속보함"}
     >
       {!bare ? (
         <button
           type="button"
-          className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-micro text-amber-100/90 transition hover:bg-amber-500/10 ${
-            expanded ? "border-b border-amber-600/25" : ""
+          className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-micro text-cv-text2 transition hover:bg-cv-focus/10 ${
+            expanded ? "border-b border-cv-line/70" : ""
           }`}
           aria-expanded={expanded}
           onClick={() => setOpen((v) => !v)}
@@ -57,9 +57,9 @@ export function LiveuaFlashDock({
           <span className="font-medium tracking-wide">
             {en ? "Energy · routes" : "유가·항로"}
           </span>
-          <span className="flex items-center gap-1.5 tabular-nums text-amber-200/70">
+          <span className="flex items-center gap-1.5 tabular-nums text-cv-warn">
             {unreadCount > 0 ? (
-              <span className="rounded-sm bg-amber-600/80 px-1 text-micro text-black">
+              <span className="rounded-sm bg-cv-warn/80 px-1 text-micro text-black">
                 {unreadCount}
               </span>
             ) : null}
@@ -75,7 +75,7 @@ export function LiveuaFlashDock({
       >
         <div className={`min-h-0 overflow-hidden ${expanded ? "" : "pointer-events-none"}`}>
           {events.length === 0 ? (
-            <p className="px-2.5 py-2 text-micro text-amber-200/50">
+            <p className="px-2.5 py-2 text-micro text-cv-text3">
               {en
                 ? "No oil · gas · chokepoint flashes yet."
                 : "유가·가스·해협 속보가 아직 없습니다."}
@@ -83,14 +83,14 @@ export function LiveuaFlashDock({
           ) : (
             <>
             {onMarkAllRead && unopenedCount > 0 ? (
-              <div className="flex items-center justify-between gap-2 border-b border-amber-600/20 px-2.5 py-1 text-micro text-amber-200/60">
+              <div className="flex items-center justify-between gap-2 border-b border-cv-line/70 px-2.5 py-1 text-micro text-cv-text3">
                 <span className="tabular-nums">
                   {en ? `${unopenedCount} not opened` : `안 연 속보 ${unopenedCount}`}
                 </span>
                 <button
                   type="button"
                   tabIndex={expanded ? 0 : -1}
-                  className="rounded-sm px-1 text-amber-200/80 hover:bg-amber-500/15 hover:text-amber-50"
+                  className="rounded-sm px-1 text-cv-text2 hover:bg-cv-focus/15 hover:text-cv-text"
                   onClick={onMarkAllRead}
                 >
                   {en ? "Mark all read" : "모두 읽음 처리"}
@@ -108,7 +108,7 @@ export function LiveuaFlashDock({
                     <button
                       type="button"
                       tabIndex={expanded ? 0 : -1}
-                      className={`flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-amber-500/10 ${
+                      className={`flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-cv-focus/10 ${
                         isRead ? "opacity-55 hover:opacity-90" : ""
                       }`}
                       aria-label={isRead ? `${title} (${en ? "read" : "읽음"})` : undefined}
@@ -124,21 +124,21 @@ export function LiveuaFlashDock({
                         />
                       ) : null}
                       <span className="min-w-0 flex flex-col items-start gap-0.5">
-                        <span className="flex items-center gap-1.5 text-micro font-medium tracking-tight text-amber-300/75">
+                        <span className="flex items-center gap-1.5 text-micro font-medium tracking-tight text-cv-warn">
                           {readIds && !isRead ? (
                             <span
                               aria-hidden
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-warn"
                             />
                           ) : null}
                           {ev.regionId}
                           {isRead ? (
-                            <span className="text-amber-200/60">
+                            <span className="text-cv-text3">
                               ✓ {en ? "Read" : "읽음"}
                             </span>
                           ) : null}
                         </span>
-                        <span className="line-clamp-2 text-meta font-medium tracking-tight text-amber-50">
+                        <span className="line-clamp-2 text-meta font-medium tracking-tight text-cv-text">
                           {title}
                         </span>
                       </span>

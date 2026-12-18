@@ -48,7 +48,7 @@ export function BriefingSignupDialog({
           type="button"
           onClick={onClose}
           aria-label={en ? "Close the sign-up" : "신청 창 닫기"}
-          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#05080d]/80 text-base leading-none text-[#d7e0e6] hover:border-white/60 hover:text-white"
+          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-[2px] border border-cv-line/70 bg-cv-bg text-base leading-none text-cv-text2 hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         >
           ×
         </button>

@@ -27,7 +27,7 @@ export function GlobeResetPill({ en, onReset }: Props) {
       <button
         type="button"
         onClick={onReset}
-        className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a0e14]/85 px-2.5 py-1.5 text-meta font-semibold leading-none text-sky-50 shadow-lg transition hover:border-sky-200/50 hover:bg-[#101823]/90"
+        className="pointer-events-auto flex items-center gap-1.5 rounded-[2px] border border-cv-line/70 bg-cv-bg px-2.5 py-1.5 font-mono text-meta font-semibold leading-none text-cv-text shadow-lg transition hover:border-cv-focus hover:bg-cv-focus/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
       >
         <LineIcon name="globe" />
         {en ? "Whole globe" : "전체 지구본 보기"}

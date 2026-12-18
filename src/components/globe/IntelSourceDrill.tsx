@@ -52,17 +52,17 @@ export function IntelSourceDrill({
 
   return (
     <aside
-      className="pointer-events-auto flex max-h-[min(70vh,34rem)] w-[min(22rem,92vw)] flex-col overflow-hidden rounded-md border border-teal-500/35 bg-[#071018]/94 shadow-xl"
+      className="pointer-events-auto flex max-h-[min(70vh,34rem)] w-[min(22rem,92vw)] flex-col overflow-hidden rounded-[3px] border border-cv-line/70 bg-cv-bg shadow-xl"
       role="dialog"
       aria-label={INTEL_UX.drillTitle[L]}
       data-intel-source-drill
     >
-      <header className="flex items-start justify-between gap-2 border-b border-teal-500/25 px-3 py-2">
+      <header className="flex items-start justify-between gap-2 border-b border-cv-line/70 px-3 py-2">
         <div className="min-w-0">
-          <p className="text-micro tracking-wide text-teal-200/70">
+          <p className="text-micro tracking-wide text-cv-text2">
             {INTEL_UX.drillTitle[L]}
           </p>
-          <h2 className="mt-0.5 line-clamp-2 text-meta font-semibold text-teal-50">
+          <h2 className="mt-0.5 line-clamp-2 text-meta font-semibold text-cv-text">
             {title}
           </h2>
         </div>
@@ -70,7 +70,7 @@ export function IntelSourceDrill({
           <IntelGradeBadge grade={gate.grade} lang={lang} />
           <button
             type="button"
-            className="rounded-sm border border-white/20 px-1.5 py-0.5 text-micro text-white/80"
+            className="rounded-sm border border-cv-line/70 px-1.5 py-0.5 text-micro text-cv-text2"
             onClick={onClose}
             aria-label={en ? "Close" : "닫기"}
           >
@@ -79,18 +79,18 @@ export function IntelSourceDrill({
         </div>
       </header>
 
-      <div className="intel-scroll-y min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2 text-micro text-teal-100/90">
-        <p className="rounded-sm border border-teal-500/20 bg-teal-950/35 px-2 py-1.5 text-micro leading-snug text-teal-100/75">
+      <div className="intel-scroll-y min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2 text-micro text-cv-text2">
+        <p className="rounded-sm border border-cv-line/70 bg-cv-layer px-2 py-1.5 text-micro leading-snug text-cv-text2">
           {en
             ? "Why this item is worth a look on the map — and how sure you can be. Not a forecast."
             : "지도에서 왜 눈에 띄는지, 얼마나 믿을지 짧게 정리합니다. 예측이 아닙니다."}
         </p>
 
         <section>
-          <p className="font-semibold text-teal-200/80">
+          <p className="font-semibold text-cv-text2">
             {INTEL_UX.drillWhyHeader[L]}
           </p>
-          <ol className="mt-1 list-decimal space-y-1 pl-4 text-micro leading-snug text-teal-100/85">
+          <ol className="mt-1 list-decimal space-y-1 pl-4 text-micro leading-snug text-cv-text2">
             {why.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -101,7 +101,7 @@ export function IntelSourceDrill({
 
         {claim ? (
           <section>
-            <p className="font-semibold text-teal-200/80">
+            <p className="font-semibold text-cv-text2">
               {INTEL_UX.drillClaim[L]}
             </p>
             <p className="mt-0.5 leading-snug">{claim}</p>
@@ -109,17 +109,17 @@ export function IntelSourceDrill({
         ) : null}
 
         <section>
-          <p className="font-semibold text-teal-200/80">
+          <p className="font-semibold text-cv-text2">
             {INTEL_UX.drillHow[L]}
           </p>
-          <p className="mt-1 text-teal-100/80">
+          <p className="mt-1 text-cv-text2">
             {INTEL_UX.drillIndependence[L](
               bundle.independenceCount,
               bundle.modalityCount,
             )}
           </p>
           {okCount > 0 ? (
-            <p className="mt-0.5 text-teal-100/65">
+            <p className="mt-0.5 text-cv-text3">
               {en
                 ? `${okCount} check(s) lined up with open sources.`
                 : `공개 출처 기준 ${okCount}가지가 맞아떨어집니다.`}
@@ -129,14 +129,14 @@ export function IntelSourceDrill({
 
         {softReasons.length > 0 ? (
           <section>
-            <p className="font-semibold text-teal-200/80">
+            <p className="font-semibold text-cv-text2">
               {INTEL_UX.drillReasons[L]}
             </p>
             <ul className="mt-1.5 space-y-1">
               {softReasons.map((r) => (
                 <li
                   key={`${r.code}:${r.detailKo}`}
-                  className="text-amber-200/90"
+                  className="text-cv-warn"
                 >
                   {reasonLine(r, en)}
                 </li>
@@ -146,13 +146,13 @@ export function IntelSourceDrill({
         ) : null}
 
         <section>
-          <p className="font-semibold text-teal-200/80">
+          <p className="font-semibold text-cv-text2">
             {INTEL_UX.drillSources[L]}
           </p>
           <ul className="mt-1 space-y-1.5">
             {bundle.observations.slice(0, 12).map((o) => (
               <li key={o.id} className="leading-snug">
-                <span className="text-teal-300/70">
+                <span className="text-cv-text2">
                   [{modalityLabel(o.modality, en)}]
                 </span>{" "}
                 {o.label || o.sourceKey}
@@ -163,7 +163,7 @@ export function IntelSourceDrill({
                       href={o.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="underline decoration-teal-400/40 underline-offset-2"
+                      className="underline decoration-cv-line underline-offset-2"
                     >
                       {en ? "open source" : "원문 보기"}
                     </a>
@@ -176,7 +176,7 @@ export function IntelSourceDrill({
 
         {bundle.killCriteria.length > 0 ? (
           <section>
-            <p className="font-semibold text-teal-200/80">
+            <p className="font-semibold text-cv-text2">
               {INTEL_UX.drillKill[L]}
             </p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
@@ -189,7 +189,7 @@ export function IntelSourceDrill({
 
         {bundle.altHypothesis ? (
           <section>
-            <p className="font-semibold text-teal-200/80">
+            <p className="font-semibold text-cv-text2">
               {INTEL_UX.drillAlt[L]}
             </p>
             <p className="mt-0.5">
@@ -198,7 +198,7 @@ export function IntelSourceDrill({
           </section>
         ) : null}
 
-        <p className="border-t border-teal-500/20 pt-2 text-micro text-teal-200/55">
+        <p className="border-t border-cv-line/70 pt-2 text-micro text-cv-text3">
           {INTEL_UX.drillFoot[L]}
         </p>
       </div>

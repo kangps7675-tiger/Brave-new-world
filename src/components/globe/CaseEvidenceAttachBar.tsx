@@ -121,7 +121,7 @@ export function CaseEvidenceAttachBar({
 
   if (!caseFile) {
     return (
-      <p className="mt-3 rounded-lg border border-rose-400/25 bg-rose-950/30 px-3 py-2 text-xs text-rose-100/70">
+      <p className="mt-3 rounded-[3px] border border-cv-danger/50 bg-cv-danger/10 px-3 py-2 text-xs text-cv-text2">
         {en
           ? "Open a case and set incident place/time in the Case tab to attach this as evidence."
           : "관측 책갈피 「사건」탭에서 사건을 열고 위치·시각을 설정하면 이 대상을 근거로 붙일 수 있습니다."}
@@ -211,21 +211,21 @@ export function CaseEvidenceAttachBar({
   };
 
   return (
-    <div className="mt-3 rounded-lg border border-rose-400/35 bg-rose-950/40 p-3">
+    <div className="mt-3 rounded-[3px] border border-cv-danger/50 bg-cv-danger/10 p-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-rose-200/70">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-danger">
             {en ? "Case evidence" : "사건 근거"}
           </p>
-          <p className="mt-1 text-sm text-rose-50/90 line-clamp-2">{target.label}</p>
-          <p className="mt-0.5 text-xs text-white/45">{caseFile.title || caseFile.id}</p>
+          <p className="mt-1 text-sm text-cv-text line-clamp-2">{target.label}</p>
+          <p className="mt-0.5 text-xs text-cv-text3">{caseFile.title || caseFile.id}</p>
         </div>
         {!open ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => setOpen(true)}
-            className="shrink-0 rounded-md border border-rose-300/40 bg-rose-500/25 px-2.5 py-1.5 text-xs font-semibold text-rose-50 hover:bg-rose-500/35 disabled:opacity-40"
+            className="shrink-0 rounded-[2px] border border-cv-danger/50 bg-cv-danger/15 px-2.5 py-1.5 text-xs font-semibold text-cv-danger hover:bg-cv-danger/25 disabled:opacity-40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
           >
             {en ? "Add to case" : "이 사건 근거로 추가"}
           </button>
@@ -234,12 +234,12 @@ export function CaseEvidenceAttachBar({
 
       {open ? (
         <div className="mt-2 flex flex-col gap-2">
-          <label className="block text-xs text-white/55">
+          <label className="block text-xs text-cv-text2">
             {en ? "Claim" : "세부 주장"}
             <select
               value={claimId}
               onChange={(e) => setClaimId(e.target.value)}
-              className="mt-1 w-full rounded-md border border-white/15 bg-black/40 px-2 py-1.5 text-xs text-white"
+              className="mt-1 w-full rounded-[2px] border border-cv-line/70 bg-cv-bg px-2 py-1.5 text-xs text-cv-text focus:border-cv-focus focus:outline-none"
             >
               {caseFile.claims.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -248,12 +248,12 @@ export function CaseEvidenceAttachBar({
               ))}
             </select>
           </label>
-          <label className="block text-xs text-white/55">
+          <label className="block text-xs text-cv-text2">
             {en ? "Role" : "역할"}
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as EvidenceRole)}
-              className="mt-1 w-full rounded-md border border-white/15 bg-black/40 px-2 py-1.5 text-xs text-white"
+              className="mt-1 w-full rounded-[2px] border border-cv-line/70 bg-cv-bg px-2 py-1.5 text-xs text-cv-text focus:border-cv-focus focus:outline-none"
             >
               <option value="supports">{en ? "Supports" : "뒷받침"}</option>
               <option value="contradicts">{en ? "Contradicts" : "반박"}</option>
@@ -265,7 +265,7 @@ export function CaseEvidenceAttachBar({
               type="button"
               disabled={busy}
               onClick={() => void onAttach()}
-              className="flex-1 rounded-md border border-rose-300/40 bg-rose-500/30 px-2 py-1.5 text-xs font-semibold text-rose-50 disabled:opacity-40"
+              className="flex-1 rounded-[2px] border border-cv-danger/50 bg-cv-danger/20 px-2 py-1.5 text-xs font-semibold text-cv-danger disabled:opacity-40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
             >
               {busy ? "…" : en ? "Confirm" : "추가"}
             </button>
@@ -273,7 +273,7 @@ export function CaseEvidenceAttachBar({
               type="button"
               disabled={busy}
               onClick={() => setOpen(false)}
-              className="rounded-md border border-white/15 px-2 py-1.5 text-xs text-white/70"
+              className="rounded-[2px] border border-cv-line/70 px-2 py-1.5 text-xs text-cv-text2 hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text"
             >
               {en ? "Cancel" : "취소"}
             </button>
@@ -281,8 +281,8 @@ export function CaseEvidenceAttachBar({
         </div>
       ) : null}
 
-      {msg ? <p className="mt-2 text-xs text-emerald-200/85">{msg}</p> : null}
-      {err ? <p className="mt-2 text-xs text-rose-300">{err}</p> : null}
+      {msg ? <p className="mt-2 text-xs text-cv-ok">{msg}</p> : null}
+      {err ? <p className="mt-2 text-xs text-cv-danger">{err}</p> : null}
     </div>
   );
 }

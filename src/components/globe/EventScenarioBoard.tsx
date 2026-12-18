@@ -116,7 +116,7 @@ export function EventScenarioBoard({ lang, items, variant = "panel" }: Props) {
 
   return (
     <section
-      className="pointer-events-auto w-full max-w-3xl rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
+      className="pointer-events-auto w-full max-w-3xl rounded-[3px] border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
       aria-label={en ? "Scenarios for one event" : "한 사건의 시나리오"}
       data-event-scenarios
     >

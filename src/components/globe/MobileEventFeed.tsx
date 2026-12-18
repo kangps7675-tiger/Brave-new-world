@@ -468,7 +468,7 @@ export function MobileEventFeed({
         onClick={() => setFilter(id)}
         aria-pressed={on}
         data-mobile-feed-filter={id}
-        className="shrink-0 rounded-full border px-2.5 py-1 text-micro font-semibold transition-colors motion-reduce:transition-none"
+        className="shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-micro font-semibold transition-colors motion-reduce:transition-none"
         style={{
           borderColor: on ? INK : RULE,
           background: on ? INK : "transparent",
@@ -497,7 +497,7 @@ export function MobileEventFeed({
         style={{ borderColor: RULE, background: overMap ? "rgba(245,239,228,0.94)" : PAPER }}
       >
         <div className="flex items-center gap-2">
-          <p className="min-w-0 truncate text-caption font-semibold">
+          <p className="min-w-0 truncate font-mono text-micro font-semibold uppercase tracking-[0.12em]">
             {en ? "Event feed" : "사건 피드"}
             <span className="ml-1.5 font-normal tabular-nums" style={{ color: MUTED }}>
               {showLoading ? "…" : counts.all}
@@ -506,7 +506,7 @@ export function MobileEventFeed({
           <div
             role="group"
             aria-label={en ? "Switch between feed and map" : "피드와 지도 전환"}
-            className={`ml-auto flex shrink-0 items-center rounded-full border p-0.5 ${showPaneToggle ? "" : "hidden"}`}
+            className={`ml-auto flex shrink-0 items-center rounded-[2px] border p-0.5 ${showPaneToggle ? "" : "hidden"}`}
             style={{ borderColor: INK, background: overMap ? PAPER : PAPER_RAIL }}
           >
             <button
@@ -514,7 +514,7 @@ export function MobileEventFeed({
               onClick={() => onPaneChange("feed")}
               aria-pressed={pane === "feed"}
               data-mobile-feed-toggle="feed"
-              className="rounded-full px-2.5 py-1 text-micro font-semibold"
+              className="rounded-[2px] px-2.5 py-1 font-mono text-micro font-semibold"
               style={{ background: pane === "feed" ? INK : "transparent", color: pane === "feed" ? PAPER : INK }}
             >
               {mobileFeedPaneLabel("feed", surface, en)}
@@ -524,7 +524,7 @@ export function MobileEventFeed({
               onClick={() => onPaneChange("map")}
               aria-pressed={pane === "map"}
               data-mobile-feed-toggle="map"
-              className="rounded-full px-2.5 py-1 text-micro font-semibold"
+              className="rounded-[2px] px-2.5 py-1 font-mono text-micro font-semibold"
               style={{ background: pane === "map" ? INK : "transparent", color: pane === "map" ? PAPER : INK }}
             >
               {mapLabel}

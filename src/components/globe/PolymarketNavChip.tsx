@@ -115,12 +115,12 @@ export function PolymarketNavChip({
         aria-label={en ? "Open prediction markets" : "예측 시장 열기"}
         className={
           variant === "rail"
-            ? `group relative flex h-11 w-11 flex-col items-center justify-center rounded-xl border transition ${
+            ? `group relative flex h-11 w-11 flex-col items-center justify-center rounded-[2px] border transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-focus ${
                 open
-                  ? "border-cv-line bg-cv-layer2 text-cv-text"
-                  : "border-transparent text-cv-text2 hover:border-cv-line/60 hover:bg-cv-layer2/60 hover:text-cv-text"
+                  ? "border-cv-focus bg-cv-focus/15 text-cv-text"
+                  : "border-transparent text-cv-text2 hover:border-cv-line/70 hover:bg-cv-layer2 hover:text-cv-text"
               }`
-            : "flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-meta transition"
+            : "flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-meta transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         }
         style={
           variant === "rail"

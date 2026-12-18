@@ -70,8 +70,8 @@ function CandidatePhoto({ name, verdict, en }: { name: string | null; verdict: S
       <img src={cur.url} alt={cur.title} loading="lazy" referrerPolicy="no-referrer" className="h-24 w-full object-cover" />
       {photos.length > 1 ? (
         <>
-          <button type="button" aria-label={en ? "Previous photo" : "이전 사진"} onClick={() => setIdx((i) => (i - 1 + photos.length) % photos.length)} data-keep className="absolute left-1 top-1/2 -translate-y-1/2 rounded-full bg-black/55 px-1.5 text-sm text-amber-50">‹</button>
-          <button type="button" aria-label={en ? "Next photo" : "다음 사진"} onClick={() => setIdx((i) => (i + 1) % photos.length)} data-keep className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full bg-black/55 px-1.5 text-sm text-amber-50">›</button>
+          <button type="button" aria-label={en ? "Previous photo" : "이전 사진"} onClick={() => setIdx((i) => (i - 1 + photos.length) % photos.length)} data-keep className="absolute left-1 top-1/2 -translate-y-1/2 rounded-[2px] bg-black/55 px-1.5 text-sm text-amber-50">‹</button>
+          <button type="button" aria-label={en ? "Next photo" : "다음 사진"} onClick={() => setIdx((i) => (i + 1) % photos.length)} data-keep className="absolute right-1 top-1/2 -translate-y-1/2 rounded-[2px] bg-black/55 px-1.5 text-sm text-amber-50">›</button>
         </>
       ) : null}
       <figcaption data-keep className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-1.5 pb-0.5 pt-4 text-micro leading-tight text-amber-100/75">

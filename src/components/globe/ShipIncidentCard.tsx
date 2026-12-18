@@ -206,7 +206,7 @@ export function ShipIncidentCard({ lang, item }: { lang: LabelLanguage; item: St
                   aria-label={en ? "Previous photo" : "이전 사진"}
                   onClick={() => step(-1)}
                   tabIndex={flipped ? -1 : 0}
-                  className="absolute left-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/92"
+                  className="absolute left-1 top-1/2 z-10 -translate-y-1/2 rounded-[2px] bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/92"
                 >
                   ‹
                 </button>
@@ -215,7 +215,7 @@ export function ShipIncidentCard({ lang, item }: { lang: LabelLanguage; item: St
                   aria-label={en ? "Next photo" : "다음 사진"}
                   onClick={() => step(1)}
                   tabIndex={flipped ? -1 : 0}
-                  className="absolute right-1 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/92"
+                  className="absolute right-1 top-1/2 z-10 -translate-y-1/2 rounded-[2px] bg-black/55 px-1.5 py-0.5 text-sm text-amber-50 hover:bg-black/92"
                 >
                   ›
                 </button>

@@ -1295,7 +1295,7 @@ export function useLayerPanelCategories({
         footer: (
           <>
             {showUkraineControl && !isEconomyViewer ? (
-              <div className="mb-2 rounded-lg border border-red-300/15 bg-red-950/20 px-2.5 py-2.5">
+              <div className="mb-2 rounded-[2px] border border-cv-danger/40 bg-cv-danger/10 px-2.5 py-2.5">
                 <UkraineFrontLegendContent
                   compact
                   controlDate={ukraineControlDate}
@@ -1315,7 +1315,7 @@ export function useLayerPanelCategories({
                   type="button"
                   onClick={() => startTransition(() => void refreshGdeltEvents())}
                   disabled={gdeltLoading}
-                  className="w-full rounded-lg border border-orange-300/30 bg-orange-300/10 px-3 py-2 text-xs text-orange-100 transition hover:border-orange-200 disabled:cursor-wait disabled:opacity-60"
+                  className="w-full rounded-[2px] border border-cv-warn/50 bg-cv-warn/10 px-3 py-2 text-xs text-cv-warn transition hover:border-cv-warn hover:bg-cv-warn/20 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
                 >
                   {gdeltLoading ? "뉴스 불러오는 중…" : "뉴스 새로고침"}
                 </button>
@@ -1909,7 +1909,7 @@ export function useLayerPanelCategories({
               type="button"
               onClick={() => startTransition(() => void refreshCivAircraft())}
               disabled={civLoading || !showAirTraffic}
-              className="w-full rounded-lg border border-sky-300/30 bg-sky-300/10 px-3 py-2 text-xs text-sky-100 transition hover:border-sky-200 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-[2px] border border-cv-info/50 bg-cv-info/10 px-3 py-2 text-xs text-cv-info transition hover:border-cv-info hover:bg-cv-info/20 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
             >
               {civLoading
                 ? labelLanguage === "en"
@@ -2261,7 +2261,7 @@ export function useLayerPanelCategories({
               type="button"
               onClick={() => startTransition(() => void refreshMilAircraft())}
               disabled={milLoading || !showMilitaryActivity}
-              className="w-full rounded-lg border border-red-300/30 bg-red-300/10 px-3 py-2 text-xs text-red-100 transition hover:border-red-200 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-[2px] border border-cv-danger/50 bg-cv-danger/10 px-3 py-2 text-xs text-cv-danger transition hover:border-cv-danger hover:bg-cv-danger/20 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
             >
               {milLoading ? "군사 항공기 불러오는 중…" : "군사 항공기 새로고침"}
             </button>
