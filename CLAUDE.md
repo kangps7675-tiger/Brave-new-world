@@ -476,3 +476,14 @@ RSS·기사 페이지 og:image·메일 링크 카드·연관 사진·등불 카�
 - 숨김은 `globals.css`가 맡는다. `body[data-hud-hidden="true"] *`에 `visibility: hidden !important`를 걸고 `data-hud-keep`가 붙은 지구본 캔버스(`GlobeMapCanvas`의 `.globe-shell`)와 복귀 단추만 다시 보인다. 패널을 언마운트하지 않아 열어 둔 창·레이어 상태는 그대로 남는다. 숨김 중에는 `.globe-shell`의 아래 이동을 풀어 화면을 꽉 채운다.
 - `H`는 `<input>`·`<textarea>`·`<select>`·`contentEditable`·`role=textbox` 안에서는 듣지 않고, Ctrl/⌘/Alt 조합·키 반복·IME 조합 중에도 듣지 않는다. 폰 UI(`isPhoneUi`)에는 지구본이 없어 단추와 단축키를 켜지 않는다.
 - 한계: 실제 브라우저 화면은 못 봤다. `visibility` 방식이라 숨김 중에도 숨은 패널의 타이머·폴링은 그대로 돈다.
+
+## GPS 재밍 실시간 표본과 급증 권역 (2026-12-18)
+
+GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 adsb.lol 실시간 NIC·NACp 표본을 붙였다. 응답에 `realtimeCells`, `surgeZones`, `mode`(`realtime+csv` | `csv-only`)가 늘었다.
+- 원천은 adsb.lol(ODbL)이다. 2026-12-18 응답의 `/v2/mil`·`/v2/point/{lat}/{lng}/{dist}` 항공기 객체에 `nic`, `nac_p`가 들어 있는 것을 확인했다. `mlat`·`tisb_*`·`mode_s`는 수신기가 계산했거나 트랜스폰더가 아니라 뺀다(발트해 표본: mlat 11대 모두 nic 0). 고도 500ft 아래·고도 없음·위치가 180초 넘게 묵은 기체도 뺀다.
+- 저하 판정은 NIC ≤ 4 또는 NACp ≤ 5다(시작값). 비율은 GPSJam 공개 공식처럼 `max(0, bad - 1) / total`이고, 셀은 H3 res 2에서 표본 5대 이상만 인정한다. 250NM 원 하나에서 res 4는 표본 5대를 거의 못 넘겨서다.
+- 기준선은 어제 CSV의 res 4 행을 H3 부모로 합친 res 2 비율이다. 실시간 비율이 기준선보다 +20%p 이상 높은 셀을 급증으로 보고, H3 이웃(1칸)인 셀을 한 권역으로 묶는다. 기준선이 없는 권역은 델타를 만들지 않는다.
+- 실시간 표본은 30분 캐시로, 어제 핫스팟 상위 4곳(450km 간격)의 250NM 원과 전 세계 `/v2/mil` 한 번만 받는다. adsb.lol 무료 한도가 하루 500회라 전 세계 실시간 비율이 아니다. 429가 오면 남은 요청을 멈추고 받은 것만 쓴다.
+- 표본을 못 받으면 `mode: "csv-only"`, `realtimeCells: []`, `surgeZones: []`다. CSV도 없으면 502다. 빈 목록을 추정값으로 채우지 않는다.
+- 화면은 `GpsJamDeltaCard`(지구본 왼쪽 아래, 데스크톱)다. GPS 재밍 레이어가 켜졌을 때만 뜨고, 권역을 누르면 `unifiedFlyTo`로 이동한다. 출처는 ADS-B NIC/NACp · GPSJam.org다.
+- 한계: 기준선은 24시간 합산, 실시간은 순간 표본이라 시간 폭이 다르다. 2026-12-18 라이브 확인에서 어제 상위 권역 2곳(걸프·튀르키예) 표본은 279대·저하 9대, res 2 셀 2개, 급증 0곳이었다. 실제 화면 모습은 못 봤다(샌드박스에 WebGL이 없다).

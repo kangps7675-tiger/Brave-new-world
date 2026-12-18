@@ -469,10 +469,11 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     layerId: "gps-interference",
     source: "GPSJam.org (John Wiseman)",
     url: "/api/gps-jam",
-    cadence: "Daily CSV (~04:00 UTC) · CDN 6–12h",
-    attribution: "GPS interference: GPSJam.org (John Wiseman) · ADS-B Exchange",
-      notes:
-      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
+    cadence: "Daily CSV (~04:00 UTC) · realtime ADS-B NIC/NACp sample every 30 min (CDN 15 min)",
+    attribution:
+      "GPS interference: GPSJam.org (John Wiseman) · ADS-B Exchange · ADS-B NIC/NACp (adsb.lol, ODbL)",
+    notes:
+      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Realtime sample: adsb.lol /v2/mil + 250NM circles at the top 4 yesterday hotspots, NIC<=4 or NACp<=5, H3 res-2, min 5 aircraft, surge = +20pp vs yesterday. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",
