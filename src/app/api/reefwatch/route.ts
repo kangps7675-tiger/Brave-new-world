@@ -4,6 +4,7 @@ import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { logApiRoute } from "@/lib/apiRouteLog";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { fetchOpenSky } from "@/lib/openSkyAuth";
+import { reservePaidApiCall } from "@/lib/paidApiGuard";
 import { coolingDown, describeCooldown, noteUpstreamFailure, noteUpstreamSuccess } from "@/lib/upstreamCooldown";
 import {
   SCS_BBOX,
@@ -146,6 +147,31 @@ export async function GET(request: Request) {
       headers: {
         "Cache-Control": "s-maxage=30, stale-while-revalidate=60",
         "X-ReefWatch-Cache": "cooldown",
+      },
+    });
+  }
+
+  // OpenSky 크레딧 일일 상한 — 상한에 닿았으면 부르지 않고 마지막 항적을 보여 준다
+  const guard = await reservePaidApiCall("opensky");
+  if (!guard.allowed) {
+    const stale = cache && Date.now() - cache.at < STALE_TTL_MS ? cache.payload : null;
+    errors.push("opensky: daily cap reached");
+    const payload = buildReefWatchPayload({
+      traffic: stale?.traffic ?? [],
+      openskyStatus: {
+        status: "rate_limited",
+        latestObservationAt: stale?.sourceHealth.opensky.latestObservationAt ?? null,
+        observationCount: stale?.traffic.length ?? 0,
+        querySeconds: null,
+        message: "OpenSky daily cap reached",
+      },
+      errors,
+      features,
+    });
+    return NextResponse.json(payload, {
+      headers: {
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+        "X-ReefWatch-Cache": "capped",
       },
     });
   }

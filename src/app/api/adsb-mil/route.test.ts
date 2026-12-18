@@ -1,0 +1,244 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PaidApiStore } from "@/lib/paidApiGuard";
+import type { MilitaryAircraft } from "@/data/geoTypes";
+
+/**
+ * GET /api/adsb-mil — 유료 ADS-B(RapidAPI/gateway) 호출 가드.
+ *
+ *  - 가드 허용이면 RapidAPI 주소를 부르고 응답 캐시 헤더(s-maxage=45)를 준다.
+ *  - 상한에 닿으면 유료 호스트는 부르지 않는다. 무료 폴백(adsb.lol)이나 D1 스냅샷으로 답하고,
+ *    둘 다 없으면 ok:false + capped 로 답한다.
+ *  - live=1 이어도 D1 스냅샷이 있으면 그걸로 버틴다.
+ */
+
+const readAdsbFromD1 = vi.fn();
+const readAdsbFromIngestWorker = vi.fn();
+
+vi.mock("@/lib/d1MaritimeAir", () => ({
+  readAdsbFromD1: (...args: unknown[]) => readAdsbFromD1(...args),
+  readAdsbFromIngestWorker: (...args: unknown[]) => readAdsbFromIngestWorker(...args),
+}));
+
+const RAPID = "0123456789msh0123456789abcdefp0123456jsn0123456789abcdef";
+
+function fakeStore(): PaidApiStore {
+  const rows = new Map<string, { calls: number; cappedAt: string | null }>();
+  const key = (source: string, day: string) => `${source}:${day}`;
+  return {
+    async reserve({ source, day, cap, nowIso }) {
+      const k = key(source, day);
+      const row = rows.get(k) ?? { calls: 0, cappedAt: null };
+      if (row.calls >= cap) {
+        row.cappedAt = row.cappedAt ?? nowIso;
+        rows.set(k, row);
+        return { allowed: false, calls: row.calls, cappedAt: row.cappedAt };
+      }
+      if (cap <= 0) return { allowed: false, calls: row.calls, cappedAt: row.cappedAt };
+      row.calls += 1;
+      if (row.calls >= cap) row.cappedAt = row.cappedAt ?? nowIso;
+      rows.set(k, row);
+      return { allowed: true, calls: row.calls, cappedAt: row.cappedAt };
+    },
+    async readDay(day) {
+      const out: Array<{ source: string; calls: number; cappedAt: string | null }> = [];
+      for (const [k, row] of rows) {
+        const [source, rowDay] = k.split(":");
+        if (rowDay === day) out.push({ source: source!, calls: row.calls, cappedAt: row.cappedAt });
+      }
+      return out;
+    },
+  };
+}
+
+/** 모듈을 새로 불러와 저장소를 꽂는다 — 라우트와 같은 인스턴스여야 한다 */
+async function loadWithStore(store: PaidApiStore) {
+  const guard = await import("@/lib/paidApiGuard");
+  guard.__resetPaidApiGuardForTests();
+  guard.__setPaidApiStoreForTests(store);
+  const route = await import("./route");
+  return { guard, GET: route.GET };
+}
+
+function snapshotAircraft(): MilitaryAircraft {
+  return {
+    id: "af351f",
+    hex: "af351f",
+    callsign: "SNAP1",
+    registration: null,
+    lat: 25.77,
+    lng: 56.75,
+    altitude: 20000,
+    altitudeGeom: null,
+    groundSpeed: 488,
+    indicatedAirspeed: null,
+    trueAirspeed: null,
+    mach: null,
+    track: null,
+    trackRate: null,
+    roll: null,
+    magHeading: null,
+    trueHeading: null,
+    baroRate: null,
+    geomRate: null,
+    squawk: null,
+    emergency: null,
+    type: "F35",
+    category: null,
+    dbFlags: 1,
+    windDirection: null,
+    windSpeed: null,
+    navAltitudeMcp: null,
+    navHeading: null,
+    navModes: null,
+    seen: null,
+    seenPos: null,
+    rssi: null,
+    acasAdvisory: null,
+    timestamp: "2026-12-19T02:00:00.000Z",
+  };
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function get(query = ""): Request {
+  return new Request(`http://localhost/api/adsb-mil${query}`);
+}
+
+/** 상한 1회를 이미 써서 오늘 상한에 닿게 만든다 */
+async function capReached(guard: typeof import("@/lib/paidApiGuard")) {
+  vi.stubEnv("PAID_API_DAILY_CAP_ADSB", "1");
+  const first = await guard.reservePaidApiCall("adsb");
+  expect(first.allowed).toBe(true);
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.unstubAllEnvs();
+  readAdsbFromD1.mockReset();
+  readAdsbFromIngestWorker.mockReset();
+  readAdsbFromD1.mockResolvedValue(null);
+  readAdsbFromIngestWorker.mockResolvedValue(null);
+  vi.stubEnv("API_STUB_MODE", "false");
+  vi.stubEnv("ADSBEXCHANGE_API_KEY", RAPID);
+  vi.stubEnv("ADSBEXCHANGE_MIL_URL", "");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("GET /api/adsb-mil 유료 가드", () => {
+  it("가드 허용이면 RapidAPI 를 부르고 CDN 캐시 헤더를 준다", async () => {
+    vi.stubEnv("PAID_API_DAILY_CAP_ADSB", "10");
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return jsonResponse({
+          ac: [{ hex: "af351f", t: "F35", lat: 25.77, lon: 56.75, dbFlags: 1, alt_baro: 20000, gs: 488 }],
+        });
+      }),
+    );
+    const { GET } = await loadWithStore(fakeStore());
+    const res = await GET(get("?live=1"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { provider: string; count: number; capped?: boolean };
+    expect(urls[0]).toContain("rapidapi");
+    expect(body.provider).toBe("adsbx");
+    expect(body.count).toBeGreaterThan(0);
+    expect(body.capped).toBeUndefined();
+    expect(res.headers.get("Cache-Control")).toContain("s-maxage=45");
+  });
+
+  it("상한에 닿으면 RapidAPI 를 부르지 않고 무료 폴백(adsb.lol)으로 답한다", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return jsonResponse({
+          ac: [{ hex: "af351f", t: "F35", lat: 25.77, lon: 56.75, dbFlags: 1, alt_baro: 20000, gs: 488 }],
+        });
+      }),
+    );
+    const { guard, GET } = await loadWithStore(fakeStore());
+    await capReached(guard);
+    const res = await GET(get("?live=1"));
+    const body = (await res.json()) as { provider: string; capped?: boolean };
+    expect(urls.some((u) => u.includes("rapidapi"))).toBe(false);
+    expect(urls[0]).toContain("api.adsb.lol");
+    expect(body.provider).toBe("adsb.lol");
+    expect(body.capped).toBe(true);
+  });
+
+  it("상한에 닿고 무료 폴백도 비면 live=1 이어도 D1 스냅샷으로 답한다", async () => {
+    readAdsbFromD1.mockResolvedValue({
+      source: "d1",
+      receivedAt: "2026-12-19T02:00:00.000Z",
+      count: 1,
+      aircraft: [snapshotAircraft()],
+    });
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return jsonResponse({ ac: [] });
+      }),
+    );
+    const { guard, GET } = await loadWithStore(fakeStore());
+    await capReached(guard);
+    const res = await GET(get("?live=1"));
+    const body = (await res.json()) as { source: string; count: number; capped?: boolean; provider: string };
+    expect(urls.some((u) => u.includes("rapidapi"))).toBe(false);
+    expect(body.source).toBe("d1");
+    expect(body.provider).toBe("d1");
+    expect(body.capped).toBe(true);
+    expect(body.count).toBe(1);
+  });
+
+  it("상한에 닿고 무료 폴백·D1 스냅샷이 모두 없으면 ok:false + capped 로 답한다", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return new Response("fail", { status: 503 });
+      }),
+    );
+    const { guard, GET } = await loadWithStore(fakeStore());
+    await capReached(guard);
+    const res = await GET(get("?live=1"));
+    const body = (await res.json()) as { ok: boolean; capped: boolean; source: string; count: number };
+    expect(urls.some((u) => u.includes("rapidapi"))).toBe(false);
+    expect(body.ok).toBe(false);
+    expect(body.capped).toBe(true);
+    expect(body.source).toBe("capped");
+    expect(body.count).toBe(0);
+  });
+
+  it("live 가 아니면 유료 호출 없이 D1 스냅샷을 그대로 준다", async () => {
+    readAdsbFromD1.mockResolvedValue({
+      source: "d1",
+      receivedAt: "2026-12-19T02:00:00.000Z",
+      count: 1,
+      aircraft: [snapshotAircraft()],
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await loadWithStore(fakeStore());
+    const res = await GET(get());
+    const body = (await res.json()) as { source: string; count: number };
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(body.source).toBe("d1");
+    expect(body.count).toBe(1);
+  });
+});

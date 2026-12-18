@@ -21,6 +21,7 @@ import {
 } from "@/lib/httpCacheHeaders";
 import { fetchOpenSky, openSkyCredentialsFromEnv } from "@/lib/openSkyAuth";
 import { fetchOpenSkyWorldwideCivil } from "@/lib/openSkyWorld";
+import { reservePaidApiCall } from "@/lib/paidApiGuard";
 import { coolingDown, noteUpstreamFailure, noteUpstreamSuccess } from "@/lib/upstreamCooldown";
 import {
   hasOpenSkyCredentials,
@@ -82,6 +83,8 @@ type WorldCivCache = {
   at: number;
   aircraft: TrackedAircraft[];
   provider: string;
+  /** 유료 adsbx 후보를 상한 때문에 건너뛰었는가 */
+  capped?: boolean;
 };
 
 let openSkyCache: OpenSkyCache | null = null;
@@ -117,6 +120,10 @@ async function fetchOpenSkyTraffic(
   if (pendingOpenSky) return null;
   // One server process may serve many users. Bound total OpenSky credit burn.
   if (now - lastOpenSkyFetchAt < OPENSKY_MIN_UPSTREAM_INTERVAL_MS) return null;
+
+  // 일일 상한(유료·크레딧 원천) — 상한에 닿았으면 OpenSky 를 부르지 않는다
+  const guard = await reservePaidApiCall("opensky");
+  if (!guard.allowed) return null;
 
   lastOpenSkyFetchAt = now;
   const promise = (async () => {
@@ -195,6 +202,13 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
     return null;
   }
 
+  // 일일 상한 — 상한에 닿았으면 OpenSky 전세계 스냅숏을 부르지 않는다
+  const worldGuard = await reservePaidApiCall("opensky");
+  if (!worldGuard.allowed) {
+    lastOpenSkyWorldNote = "capped";
+    return null;
+  }
+
   lastOpenSkyWorldFetchAt = now;
   const promise = (async () => {
     try {
@@ -260,6 +274,7 @@ async function fetchWorldwideCiv(max: number): Promise<WorldCivCache | null> {
       at: Date.now(),
       aircraft: civ.aircraft.slice(0, max),
       provider: civ.provider,
+      ...(civ.capped ? { capped: true } : {}),
     };
     worldCivCache = entry;
     return entry;
@@ -373,11 +388,13 @@ export async function GET(request: Request) {
           openskyNote: lastOpenSkyWorldNote,
           excluded: "military (dbFlags & 1)",
           cached: Date.now() - liveWorld.at > 1_000,
+          ...(liveWorld.capped ? { capped: true } : {}),
         },
         { headers: ADSB_CDN },
       );
     }
     const demo = demoCivAircraft().slice(0, max);
+    const worldCapped = lastOpenSkyWorldNote === "capped";
     return NextResponse.json(
       {
         receivedAt: new Date().toISOString(),
@@ -389,6 +406,7 @@ export async function GET(request: Request) {
         mode: "civilian",
         scope: "world",
         demo: true,
+        ...(worldCapped ? { capped: true, ok: false } : {}),
         note: "worldwide live empty — showing demo seeds",
       },
       { headers: NO_STORE_HEADERS },
@@ -468,7 +486,16 @@ export async function GET(request: Request) {
   const candidates: Array<{ url: string; source: "adsbx" | "adsb.lol" }> =
     primary.source === "adsbx" ? [primary, adsbLolTrafficUrl(lat, lng, dist)] : [primary];
 
+  let capped = false;
   for (const { url, source } of candidates) {
+    if (source === "adsbx") {
+      // 유료 상한에 닿았으면 upstream 을 부르지 않고 무료 ODbL 후보로 내려간다
+      const guard = await reservePaidApiCall("adsb");
+      if (!guard.allowed) {
+        capped = true;
+        continue;
+      }
+    }
     try {
       const response = await fetch(url, {
         cache: "no-store",
@@ -499,6 +526,7 @@ export async function GET(request: Request) {
             provider: source,
             mode: "civilian",
             excluded: "military (dbFlags & 1)",
+            ...(capped ? { capped: true } : {}),
           },
           { headers: ADSB_CDN },
         );
@@ -506,6 +534,47 @@ export async function GET(request: Request) {
     } catch {
       // 다음 후보로
     }
+  }
+
+  if (capped) {
+    // 유료 상한 도달 — 마지막 성공 스냅샷(D1)이라도 보여 준다. live 요청이면 위에서 D1 을 건너뛰었다
+    if (preferLive) {
+      const snapshot = await readAdsbFromD1({ mode: "civ", max, ...bbox });
+      if (snapshot && snapshot.count > 0) {
+        return NextResponse.json(
+          {
+            receivedAt: snapshot.receivedAt,
+            count: snapshot.count,
+            aircraft: snapshot.aircraft,
+            attribution: "ADS-B civilian hubs (via Cloudflare D1 cron warm)",
+            source: "d1",
+            provider: "d1",
+            mode: "civilian",
+            excluded: "military (dbFlags & 1)",
+            cached: true,
+            capped: true,
+            bbox,
+          },
+          { headers: ADSB_CDN },
+        );
+      }
+    }
+    return NextResponse.json(
+      {
+        ok: false,
+        capped: true,
+        receivedAt: new Date().toISOString(),
+        count: 0,
+        aircraft: [],
+        attribution: "ADS-B (daily paid API cap reached)",
+        source: "capped",
+        provider: "capped",
+        mode: "civilian",
+        bbox,
+        note: "paid daily cap reached — upstream call skipped",
+      },
+      { headers: ADSB_CDN },
+    );
   }
 
   const demo = demoCivAircraft().slice(0, max);

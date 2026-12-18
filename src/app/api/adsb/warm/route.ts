@@ -1,6 +1,7 @@
 import { authorizeCronRequest } from "@/lib/auth/cronAuth";
 import { NextResponse } from "next/server";
 import { fetchAdsbCivilianHubs, fetchAdsbMilitary } from "@/lib/adsbWarmFetch";
+import { reservePaidApiCall } from "@/lib/paidApiGuard";
 import { writeAdsbToD1 } from "@/lib/d1MaritimeAir";
 import { openSkyCredentialsFromEnv } from "@/lib/openSkyAuth";
 import { fetchOpenSkyWorldwideCivil } from "@/lib/openSkyWorld";
@@ -37,6 +38,10 @@ async function writeOpenSkyWorldwide(max: number): Promise<{
   if (!credentials) {
     return { written: 0, states: 0, fetched: 0, error: "no-credentials" };
   }
+  const guard = await reservePaidApiCall("opensky");
+  if (!guard.allowed) {
+    return { written: 0, states: 0, fetched: 0, error: "capped" };
+  }
   const result = await fetchOpenSkyWorldwideCivil({ credentials, max });
   if (result.error) {
     return { written: 0, states: result.states, fetched: 0, error: result.error };
@@ -71,6 +76,7 @@ export async function POST(request: Request) {
   let civWritten = 0;
   let civFetched = 0;
   let hubsOk = 0;
+  let civCapped = false;
   let civErrors: string[] = [];
   let world: Awaited<ReturnType<typeof writeOpenSkyWorldwide>> | null = null;
   if (!skipCiv) {
@@ -87,6 +93,7 @@ export async function POST(request: Request) {
     });
     civFetched = civ.aircraft.length;
     hubsOk = civ.hubsOk;
+    civCapped = Boolean(civ.capped);
     civErrors = civ.errors;
     civWritten = await writeAdsbToD1(civ.aircraft, "civ", "adsb-world-hubs");
   }
@@ -98,6 +105,7 @@ export async function POST(request: Request) {
       fetched: mil.aircraft.length,
       provider: mil.provider,
       error: mil.error,
+      ...(mil.capped ? { capped: true } : {}),
     },
     world: world
       ? { written: world.written, fetched: world.fetched, states: world.states, error: world.error }
@@ -106,6 +114,7 @@ export async function POST(request: Request) {
       written: civWritten,
       fetched: civFetched,
       hubsOk,
+      capped: civCapped,
       errors: civErrors,
     },
     receivedAt: new Date().toISOString(),

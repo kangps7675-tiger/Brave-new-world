@@ -245,4 +245,32 @@ describe("getPipelineHealth", () => {
     expect(again.cached).toBe(false);
     expect(calls).toHaveLength(10);
   });
+
+  it("유료 API 상한 상태를 저장소 카운터에서 읽어 payload.paidApi 로 싣는다", async () => {
+    const guard = await import("./paidApiGuard");
+    guard.__resetPaidApiGuardForTests();
+    guard.__setPaidApiStoreForTests({
+      async reserve() {
+        return { allowed: true, calls: 1, cappedAt: null };
+      },
+      async readDay(day) {
+        return [
+          { source: "adsb", calls: 4000, cappedAt: "2026-12-18T09:00:00.000Z" },
+          { source: "marinetraffic", calls: 12, cappedAt: null },
+        ].filter(() => day === "2026-12-18");
+      },
+    });
+    try {
+      const payload = await getPipelineHealth({ fetchImpl: okFetch(), nowMs: NOW });
+      expect(payload.paidApi?.day).toBe("2026-12-18");
+      expect(payload.paidApi?.sources).toHaveLength(4);
+      const adsb = payload.paidApi?.sources.find((s) => s.source === "adsb");
+      expect(adsb).toMatchObject({ calls: 4000, cap: 4000, capped: true });
+      const marinetraffic = payload.paidApi?.sources.find((s) => s.source === "marinetraffic");
+      expect(marinetraffic).toMatchObject({ calls: 12, capped: false });
+      expect(payload.paidApi?.cappedCount).toBe(1);
+    } finally {
+      guard.__resetPaidApiGuardForTests();
+    }
+  });
 });

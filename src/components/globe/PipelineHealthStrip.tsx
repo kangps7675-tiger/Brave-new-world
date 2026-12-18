@@ -258,6 +258,8 @@ export function PipelineHealthStripView({
   const summary = ready ? payload.summary : null;
   const age = ready ? formatCheckedAge(payload.checkedAt, nowMs, en) : null;
   const checkedClock = ready ? formatClock(payload.checkedAt) : null;
+  const paidApi = ready ? payload.paidApi ?? null : null;
+  const cappedPaid = paidApi ? paidApi.sources.filter((source) => source.capped) : [];
 
   const head = !ready
     ? state === "loading"
@@ -325,6 +327,16 @@ export function PipelineHealthStripView({
             </span>
           </>
         ) : null}
+        {cappedPaid.length > 0 ? (
+          <>
+            <span aria-hidden className="text-cv-text3">
+              ·
+            </span>
+            <span className="whitespace-nowrap text-cv-warn" data-pipeline-paid-cap>
+              {en ? "Paid source cap reached (D1 cache shown)" : "유료 원천 상한 도달(D1 캐시 표시)"}
+            </span>
+          </>
+        ) : null}
       </button>
 
       {open ? (
@@ -388,6 +400,32 @@ export function PipelineHealthStripView({
                 <SourceRow key={source.id} source={source} en={en} />
               ))}
             </ul>
+          ) : null}
+
+          {paidApi ? (
+            <div className="mt-3 border-t border-cv-line/40 pt-2" data-pipeline-paid-api>
+              <p className="text-cv-text2">
+                {en ? "Paid API daily cap (UTC)" : "유료 API 일일 상한(UTC)"}
+                {" · "}
+                <span className="tabular-nums text-cv-text3">{paidApi.day}</span>
+              </p>
+              <ul className="mt-1">
+                {paidApi.sources.map((source) => (
+                  <li
+                    key={source.source}
+                    className="flex items-center justify-between gap-2 py-0.5"
+                    data-pipeline-paid-source={source.source}
+                    data-capped={source.capped ? "1" : "0"}
+                  >
+                    <span className="text-cv-text2">{en ? source.nameEn : source.nameKo}</span>
+                    <span className={`tabular-nums ${source.capped ? "text-cv-warn" : "text-cv-text3"}`}>
+                      {`${source.calls}/${source.cap}`}
+                      {source.capped ? (en ? " · capped" : " · 상한 도달") : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
 
           <TransparencyBlock en={en} lang={lang} track={track} trackState={trackState} />

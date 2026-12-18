@@ -330,6 +330,68 @@ describe("PipelineHealthStrip 투명성 블록", () => {
   });
 });
 
+describe("PipelineHealthStrip 유료 API 상한 표시", () => {
+  const PAID_API = {
+    day: "2026-12-19",
+    cappedCount: 1,
+    sources: [
+      {
+        source: "adsb" as const,
+        nameKo: "ADS-B Exchange",
+        nameEn: "ADS-B Exchange",
+        calls: 4000,
+        cap: 4000,
+        capped: true,
+        cappedAt: new Date(NOW).toISOString(),
+      },
+      {
+        source: "marinetraffic" as const,
+        nameKo: "MarineTraffic AIS",
+        nameEn: "MarineTraffic AIS",
+        calls: 10,
+        cap: 2000,
+        capped: false,
+        cappedAt: null,
+      },
+    ],
+  };
+
+  it("상한에 닿으면 알약에 짧은 표시를 띄우고 패널에 원천별 호출 수를 적는다", () => {
+    const html = render({ payload: makePayload(SEEDS, { paidApi: PAID_API }) });
+    expect(html).toContain("1차 출처 5/5 정상");
+    expect(html).toContain("data-pipeline-paid-cap");
+    expect(html).toContain("유료 원천 상한 도달(D1 캐시 표시)");
+
+    const open = render({ open: true, payload: makePayload(SEEDS, { paidApi: PAID_API }) });
+    expect(open).toContain("data-pipeline-paid-api");
+    expect(open).toContain("유료 API 일일 상한(UTC)");
+    expect(open).toContain('data-pipeline-paid-source="adsb"');
+    expect(open).toContain('data-capped="1"');
+    expect(open).toContain("4000/4000 · 상한 도달");
+    expect(open).toContain('data-pipeline-paid-source="marinetraffic"');
+    expect(open).toContain("10/2000");
+  });
+
+  it("상한에 닿지 않았으면 알약에 상한 문구를 넣지 않는다", () => {
+    const belowCap = {
+      ...PAID_API,
+      cappedCount: 0,
+      sources: PAID_API.sources.map((s) => ({ ...s, calls: s.capped ? 0 : s.calls, capped: false, cappedAt: null })),
+    };
+    const html = render({ payload: makePayload(SEEDS, { paidApi: belowCap }) });
+    expect(html).not.toContain("data-pipeline-paid-cap");
+    expect(html).not.toContain("유료 원천 상한 도달");
+  });
+
+  it("유료 상한 표시에도 영어 화면에 한국어가 남지 않는다", () => {
+    const html = render({ lang: "en", open: true, payload: makePayload(SEEDS, { paidApi: PAID_API }) });
+    expect(html).toContain("Paid source cap reached (D1 cache shown)");
+    expect(html).toContain("Paid API daily cap (UTC)");
+    expect(html).toContain("4000/4000 · capped");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+});
+
 describe("formatCheckedAge", () => {
   it("방금·분·시간·일 단위로 한국어와 영어를 가른다", () => {
     expect(formatCheckedAge(new Date(NOW).toISOString(), NOW + 10_000, false)).toBe("방금 확인");
