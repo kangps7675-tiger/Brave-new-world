@@ -30,6 +30,7 @@
 import { hasRecentEventAlert, rememberEventAlert, resetEventMemory } from "@/lib/flashAlertEvents";
 import { isLandingCurtainActive } from "@/lib/landingCurtainState";
 import type { MacroCountdownRow } from "@/lib/polymarket/macroMarkets";
+import type { OfficialRecord } from "@/lib/officialRecords";
 
 
 export type FlashAlertKind = "surge" | "drop" | "breaking" | "market_surge";
@@ -49,7 +50,8 @@ export type FlashNewsCategory =
   | "exercise"
   | "charge"
   | "closure"
-  | "capex";
+  | "capex"
+  | "filing";
 
 /**
  * 분류별 «무슨 속보인가» — 배지 옆 한 줄에 그대로 붙는다.
@@ -66,6 +68,7 @@ export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: stri
   charge: { ko: "기소·처분", en: "Charges" },
   closure: { ko: "폐쇄·항의", en: "Closure or protest" },
   capex: { ko: "국책·인프라 투자", en: "Strategic Capex" },
+  filing: { ko: "1차 공시·FMS", en: "Filing · FMS" },
 };
 
 /**
@@ -113,8 +116,9 @@ export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
  *  - 거시 일정·결과·연결 시장 급변(`alert.macro`): 파랑
  *  - 원자재·달러·미 10년물 등 실물 시장 급변(`market_surge`): 보라(violet)
  *  - 국책·전략 인프라 대형 투자(`category: "capex"`): 금색(gold) — 호박빛 속보(breaking)와 구별된다
+ *  - 1차 공시·FMS (`category: "filing"`): 시안(cyan, #22d3ee)
  */
-export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet" | "gold";
+export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet" | "gold" | "cyan";
 
 export function flashTone(alert: {
   kind: FlashAlertKind;
@@ -122,6 +126,7 @@ export function flashTone(alert: {
   category?: FlashNewsCategory | null;
 }): FlashTone {
   if (alert.kind === "market_surge") return "violet";
+  if (alert.category === "filing") return "cyan";
   if (alert.macro) return "macro";
   if (alert.category === "capex") return "gold";
   return alert.kind;
@@ -135,6 +140,7 @@ export const FLASH_EDGE_STRONG: Record<FlashTone, string> = {
   macro: "#4589FF",
   violet: "#a855f7",
   gold: "#EAB308",
+  cyan: "#22D3EE",
 };
 
 export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
@@ -144,6 +150,7 @@ export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
   macro: "#2563EB",
   violet: "#7c3aed",
   gold: "#FACC15",
+  cyan: "#67E8F9",
 };
 
 /**
@@ -157,6 +164,7 @@ export const FLASH_SCAN_COLOR: Record<FlashTone, string> = {
   macro: "rgba(69, 137, 255, 0.34)",
   violet: "rgba(168, 85, 247, 0.38)",
   gold: "rgba(234, 179, 8, 0.36)",
+  cyan: "rgba(34, 211, 238, 0.34)",
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
@@ -209,6 +217,10 @@ export type FlashAlert = {
    * 실리면 테두리·배너가 보라색이 되고, 누르면 원자재×폴리마켓 겹침 차트가 열린다.
    */
   marketSurge: FlashMarketSurge | null;
+  /**
+   * 1차 공시·FMS 배너를 누르면 여는 A4 원문 레코드. 있으면 외부 링크가 아니라 A4 창을 먼저 띄운다.
+   */
+  officialRecord?: OfficialRecord | null;
   /** 좌표 — 누르면 지구본이 그 자리로 간다. 없으면 null */
   lat: number | null;
   lng: number | null;
@@ -218,7 +230,7 @@ export type FlashAlert = {
    * 폴리마켓·매크로 배너에는 없다(undefined).
    */
   newsId?: string | null;
-  /** 원문 주소 — id로 못 찾았을 때 같은 주소의 기사를 찾는 데 쓴다 */
+  /** 원문 주소 — id로 못 찾았을 때 같은 주소의 기사를 찾고, 1차 공시·FMS 배너가 A4 레코드 없이 눌리면 새 탭으로 연다 */
   url?: string | null;
   /** 원문 발행 시각(ISO) — 뉴스 목록에 없어 즉석 사건을 만들 때 발행 시각으로 쓴다 */
   publishedAt?: string | null;
@@ -288,12 +300,14 @@ export type FlashAlertInput = {
   macro?: FlashMacroBanner | null;
   /** 실물 시장 급변 — 있으면 보라색(violet) 테두리·배너 */
   marketSurge?: FlashMarketSurge | null;
+  /** 1차 공시·FMS A4 원문 레코드 — 있으면 누를 때 A4 창을 먼저 띄운다 */
+  officialRecord?: OfficialRecord | null;
   lat?: number | null;
   lng?: number | null;
   at?: number;
   /** 원본 속보 id — 배너를 누르면 이 속보의 양피지 사건 파일을 연다 */
   newsId?: string | null;
-  /** 원문 주소 */
+  /** 원문 주소 — 1차 공시·FMS 배너가 A4 레코드 없이 눌릴 때는 새 탭으로 연다 */
   url?: string | null;
   /** 원문 발행 시각(ISO) */
   publishedAt?: string | null;
@@ -398,6 +412,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     market: normalizeMarket(input.market),
     macro: normalizeMacro(input.macro),
     marketSurge: normalizeMarketSurge(input.marketSurge),
+    officialRecord: input.officialRecord ?? null,
     lat: coord(input.lat),
     lng: coord(input.lng),
     at: now,

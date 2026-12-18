@@ -10,6 +10,8 @@ import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketQuote } from "@/lib/flashBanner";
 import { openMacroReport } from "@/lib/macroReportStore";
+import { openFilingA4 } from "@/lib/filingA4Store";
+import { openFilingsDock } from "@/lib/filingDockStore";
 import {
   pickBreakingMarketChips,
   sparklinePoints,
@@ -77,6 +79,19 @@ export function activateFlashBanner(
     onOpenBreakingDossier?: (alert: FlashAlert) => void;
   } = {},
 ): void {
+  // 1차 공시·FMS — 외부 링크로 바로 튕기지 않고 A4 원문 창을 먼저 띄운다.
+  // A4 레코드가 없으면 원문 주소를 새 탭으로, 그것도 없으면 도크의 「공시·FMS」 칸을 연다.
+  if (alert.category === "filing") {
+    if (alert.officialRecord) {
+      openFilingA4(alert.officialRecord);
+    } else if (alert.url) {
+      if (typeof window !== "undefined") window.open(alert.url, "_blank", "noopener,noreferrer");
+    } else {
+      openFilingsDock();
+    }
+    dismissFlashBanner(alert.id);
+    return;
+  }
   if (alert.marketSurge) {
     openCommodityOverlay(alert.marketSurge.symbol);
     dismissFlashBanner(alert.id);
@@ -163,7 +178,7 @@ export function FlashAlertOverlay({
   /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다 */
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
   useEffect(() => {
-    if (!banner || banner.macro || banner.marketSurge) return undefined;
+    if (!banner || banner.macro || banner.marketSurge || banner.category === "filing") return undefined;
     let cancelled = false;
     loadStockTickers()
       .then((snapshot) => {
@@ -183,7 +198,7 @@ export function FlashAlertOverlay({
   );
   /** 속보 제목·본문에 실제로 걸리는 자산만 — 데이터가 없으면 빈 배열이다 */
   const bannerChips = useMemo(() => {
-    if (!banner || banner.macro || banner.marketSurge) return [];
+    if (!banner || banner.macro || banner.marketSurge || banner.category === "filing") return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
     return pickBreakingMarketChips(text, tickers ?? []);
   }, [banner, tickers]);
@@ -317,7 +332,9 @@ export function BreakingFlashBanner({
   const opensDossier = !surge && !macro && alert.kind !== "market_surge";
   /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
   const gold = !surge && !macro && flashTone(alert) === "gold";
-  const clickable = hasCoords || macro != null || surge != null || opensDossier;
+  /** 1차 공시·FMS — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
+  const filing = alert.category === "filing";
+  const clickable = hasCoords || macro != null || surge != null || opensDossier || filing;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
   const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
@@ -334,7 +351,19 @@ export function BreakingFlashBanner({
         ? "Linked macro market moved sharply"
         : "연결된 매크로 시장이 크게 움직였습니다"
     : null;
-  const openLabel = surge
+  const openLabel = filing
+    ? alert.officialRecord
+      ? en
+        ? "Open A4 record →"
+        : "A4 원문 보기 →"
+      : alert.url
+        ? en
+          ? "Open original →"
+          : "원문 열기 →"
+        : en
+          ? "Open 8-K·FMS →"
+          : "공시·FMS 열기 →"
+    : surge
     ? en
       ? "Open overlap chart →"
       : "겹침 차트 열기 →"
@@ -345,7 +374,11 @@ export function BreakingFlashBanner({
       : en
         ? "Open case file →"
         : "사건 파일 열기 →";
-  const openTitle = surge
+  const openTitle = filing
+    ? en
+      ? "Open the primary record on A4"
+      : "A4 원문 창으로 열기"
+    : surge
     ? en
       ? "Open commodity × Polymarket overlap chart"
       : "원자재·폴리마켓 겹침 차트 열기"
@@ -466,43 +499,51 @@ export function BreakingFlashBanner({
       ref={paperRef}
       role="alert"
       data-breaking-flash-banner
-      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 ${
-        gold
-          ? "rounded-[3px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-bg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
-          : `border border-l-4 ${
-              surge
-                ? "border-violet-500/70 border-l-[#a855f7]"
-                : macro
-                  ? "border-cv-line border-l-cv-info"
-                  : "border-cv-line border-l-cv-danger"
-            } bg-cv-layer/95 shadow-2xl`
+      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
+        filing
+          ? "rounded-[3px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-bg/95 shadow-2xl"
+          : gold
+            ? "rounded-[3px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-bg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+            : `border border-l-4 ${
+                surge
+                  ? "border-violet-500/70 border-l-[#a855f7]"
+                  : macro
+                    ? "border-cv-line border-l-cv-info"
+                    : "border-cv-line border-l-cv-danger"
+              } bg-cv-layer/95 shadow-2xl`
       }`}
     >
       <span
         className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] ${
-          gold
-            ? "rounded-[2px] border border-yellow-400/70 bg-yellow-400/15 text-yellow-300"
-            : surge
-              ? "bg-[#a855f7] text-[#160a2a]"
-              : macro
-                ? "bg-cv-info text-cv-bg"
-                : "bg-cv-danger text-cv-bg"
+          filing
+            ? "border border-cyan-400/60 bg-cyan-400/10 text-cyan-300"
+            : gold
+              ? "rounded-[2px] border border-yellow-400/70 bg-yellow-400/15 text-yellow-300"
+              : surge
+                ? "bg-[#a855f7] text-[#160a2a]"
+                : macro
+                  ? "bg-cv-info text-cv-bg"
+                  : "bg-cv-danger text-cv-bg"
         }`}
         data-breaking-flash-badge
         data-flash-badge-tone={gold ? "gold" : undefined}
       >
         <LineIcon name={gold ? "trend" : "bolt"} size={14} />
-        {gold
+        {filing
           ? en
-            ? "STRATEGIC CAPEX"
-            : "국책 투자"
-          : surge
+            ? "FILING · FMS"
+            : "1차 공시·FMS"
+          : gold
             ? en
-              ? "MARKET SURGE"
-              : "실물시장 급변"
-            : en
-              ? "BREAKING"
-              : "속보"}
+              ? "STRATEGIC CAPEX"
+              : "국책 투자"
+            : surge
+              ? en
+                ? "MARKET SURGE"
+                : "실물시장 급변"
+              : en
+                ? "BREAKING"
+                : "속보"}
       </span>
       <div className="min-w-0 flex-1">
         {clickable ? (

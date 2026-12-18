@@ -143,6 +143,8 @@ import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWat
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
+import { FilingA4Host } from "@/components/globe/FilingA4Host";
+import { subscribeFilingsDock, getFilingsDockRequest } from "@/lib/filingDockStore";
 import { armArrivalAudioWake } from "@/lib/arrivalSound";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
 import type { FlashAlert } from "@/lib/flashAlert";
@@ -628,6 +630,9 @@ import {
   type DeskInboxChromeState,
 } from "@/lib/deskInboxVisibility";
 import { EnergyAnomalyPanel } from "@/components/globe/EnergyAnomalyPanel";
+import { SecDscaLivePanel } from "@/components/globe/SecDscaLivePanel";
+import { useSecDscaLive } from "@/components/globe/hooks/useSecDscaLive";
+import { noteFilingSnapshot } from "@/lib/filingWatch";
 import { useEnergyAnomalies } from "@/components/globe/hooks/useEnergyAnomalies";
 import { energyAnomalyToHtmlMarkers } from "@/lib/energyAnomalyMarker";
 
@@ -4592,6 +4597,24 @@ export function GlobeDashboard({
 
   /** 에너지 시설 지진·열점 이상 — 지도 마커와 상황판 패널이 같은 응답을 쓴다. 평시에는 빈 목록이다. */
   const energyAnomalies = useEnergyAnomalies();
+  /**
+   * 1차 공시·FMS — 우측 도크 「공시·FMS」 칸과 시안 Flash 감시자가 같은 응답을 쓴다.
+   * 도크 칸을 열지 않아도 새 8-K·FMS가 들어오면 시안 배너로 알리려고 여기서 받는다.
+   */
+  const filingLive = useSecDscaLive();
+  useEffect(() => {
+    noteFilingSnapshot({
+      sec: filingLive.sec.kind === "ok" ? filingLive.sec.payload.items : null,
+      dsca: filingLive.dsca.kind === "ok" ? filingLive.dsca.payload.items : null,
+    });
+  }, [filingLive.sec, filingLive.dsca]);
+  /** 시안 Flash 배너에 원문·A4 레코드가 없으면 「공시·FMS」 도크 칸을 연다 */
+  useEffect(() => {
+    return subscribeFilingsDock(() => {
+      const req = getFilingsDockRequest();
+      if (req) setDockOpenRequest({ id: req.id, nonce: req.nonce });
+    });
+  }, []);
   const energyAnomalyMarkers = useMemo(
     () =>
       energyAnomalyToHtmlMarkers(
@@ -7487,6 +7510,21 @@ export function GlobeDashboard({
                     : "싱크탱크 분석 · CSIS·ISW·RUSI·비욘드 패러렐 등 연구기관 보고서",
                 content: <ThinkTankFeedPanel lang={labelLanguage} compact={isPhoneUi} />,
               },
+              {
+                id: "filings",
+                label: labelLanguage === "en" ? "8-K·FMS" : "공시·FMS",
+                title:
+                  labelLanguage === "en"
+                    ? "SEC 8-K material events (EDGAR) · DSCA foreign military sales notices"
+                    : "SEC 8-K 중대 사건 공시(EDGAR) · DSCA 대외군사판매(FMS) 통보",
+                content: (
+                  <SecDscaLivePanel
+                    lang={labelLanguage}
+                    sec={filingLive.sec}
+                    dsca={filingLive.dsca}
+                  />
+                ),
+              },
             ]}
           />
         </div>
@@ -8402,6 +8440,8 @@ export function GlobeDashboard({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
+      {/* 1차 공시·FMS(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
+      <FilingA4Host lang={labelLanguage} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}

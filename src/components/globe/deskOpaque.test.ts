@@ -13,6 +13,7 @@ const SURFACES = [
   "src/components/globe/ConflictTrendPanel.tsx",
   "src/components/globe/CountryImpactPanel.tsx",
   "src/components/SitrepLog.tsx",
+  "src/components/globe/SecDscaLivePanel.tsx",
 ];
 
 describe("지구본 위 도크 면은 불투명하다", () => {
