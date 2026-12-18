@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "@/contexts/LocaleContext";
 import {
   CATEGORY_SEED_RECOMMENDED,
+  pickCollapsedVisibleItems,
   topLayerItemIds,
 } from "@/lib/layerTogglePopularity";
 
@@ -678,7 +679,7 @@ export function LayerCategoryPanel({
                     leafItems.length <= RECOMMENDED_N;
                   const visible = expanded
                     ? leafItems
-                    : leafItems.filter((i) => recommended.has(i.id) || i.checked);
+                    : pickCollapsedVisibleItems(leafItems, recommended);
                   const hiddenCount = leafItems.length - visible.length;
                   return (
                     <>

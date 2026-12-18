@@ -274,19 +274,19 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "NASA FIRMS satellite heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
   },
   ais: {
-    ko: "AIS로 위치를 보내는 선박입니다. 지정학 모드에서는 군함만, 지경학 모드에서는 민간·상선만 보입니다. 끈 배나 위장 송신은 빠지거나 틀릴 수 있습니다.",
-    en: "Vessels broadcasting AIS. Conflict mode shows military ships only; economy mode shows civilian/commercial. Dark or spoofed ships may be missing or wrong.",
+    ko: "AIS로 위치를 보내는 선박입니다. 군함·상선을 함께 보여 주며, 끈 배나 위장 송신은 빠지거나 틀릴 수 있습니다.",
+    en: "Vessels broadcasting AIS — military and merchant ships together. Dark or spoofed ships may be missing or wrong.",
   },
   "disguised-vessels": {
     ko: "위장·다크플리트로 관심 있는 선박 시드입니다. 법적 확정이 아닙니다.",
     en: "Watchlist matches for disguised / dark-fleet vessels — not a legal finding.",
   },
   "air-traffic": {
-    ko: "민간 항공기 공개 항적(ADS-B)입니다. 수신 범위 밖은 안 보입니다. 항공기를 누르면 국가·기종 정보가 옆에 열립니다.",
+    ko: "민항기 공개 항적(ADS-B)입니다. 수신 범위 밖은 안 보입니다. 항공기를 누르면 국가·기종 정보가 옆에 열립니다.",
     en: "Public civilian ADS-B tracks — outside coverage may be missing. Click an aircraft for country and airframe info.",
   },
   "military-activity": {
-    ko: "군사 항공기 공개 항적입니다. 항공기를 누르면 국가와 군사자산 정보가 옆에 열립니다.",
+    ko: "군용기 공개 항적입니다. 항공기를 누르면 국가와 군사자산 정보가 옆에 열립니다.",
     en: "Military aircraft on public tracks. Click one for country and asset details.",
   },
   neptun: {
