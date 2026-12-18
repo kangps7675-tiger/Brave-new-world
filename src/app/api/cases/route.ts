@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { authorizeCaseEditor, unauthorizedResponse } from "@/lib/caseFile/auth";
+import {
+  authorizeCaseEditor,
+  hasCaseEditorSecret,
+  unauthorizedResponse,
+} from "@/lib/caseFile/auth";
 import { draftToCaseFileInput } from "@/lib/caseFile/buildDraft";
-import { createCaseFile } from "@/lib/caseFile/store";
+import {
+  createCaseFile,
+  EDITOR_CASE_LIST_DEFAULT_LIMIT,
+  EDITOR_CASE_LIST_MAX_LIMIT,
+  listAllCaseFilesForEditor,
+} from "@/lib/caseFile/store";
 import type {
   CaseEventType,
   CaseFile,
@@ -78,6 +87,50 @@ type CreateBody = {
     claims: Claim[];
   };
 };
+
+function parseEditorListLimit(raw: string | null): number {
+  if (raw == null || raw.trim() === "") return EDITOR_CASE_LIST_DEFAULT_LIMIT;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return EDITOR_CASE_LIST_DEFAULT_LIMIT;
+  return Math.min(Math.trunc(n), EDITOR_CASE_LIST_MAX_LIMIT);
+}
+
+function parseEditorListOffset(raw: string | null): number {
+  if (raw == null || raw.trim() === "") return 0;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.trunc(n);
+}
+
+/**
+ * GET /api/cases?limit=&offset= — 편집자용 사건 목록(공개·비공개 모두).
+ * Authorization: Bearer CASE_EDITOR_SECRET
+ * 시크릿이 비어 있으면 개발·테스트 환경에서도 열지 않는다(fail-closed).
+ */
+export async function GET(request: Request) {
+  if (!hasCaseEditorSecret() || !authorizeCaseEditor(request)) {
+    return unauthorizedResponse();
+  }
+
+  const url = new URL(request.url);
+  const limit = parseEditorListLimit(url.searchParams.get("limit"));
+  const offset = parseEditorListOffset(url.searchParams.get("offset"));
+
+  try {
+    const db = await getDb();
+    const { items, total } = await listAllCaseFilesForEditor(db, { limit, offset });
+    return NextResponse.json(
+      { items, total, fetchedAt: new Date().toISOString() },
+      { headers: NO_STORE_HEADERS },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "read failed";
+    return NextResponse.json(
+      { error: message },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+}
 
 /**
  * POST /api/cases — 초안/사건 스냅샷을 rev=1로 저장.
