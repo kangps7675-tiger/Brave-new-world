@@ -14,7 +14,7 @@ import {
   type DualAxis,
 } from "@/lib/commodityPolymarketOverlay";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
-import { formatTickerChangePercent, formatTickerPrice } from "@/lib/stockTickers";
+import { formatTickerPrice } from "@/lib/stockTickers";
 import { zc } from "@/lib/uiStack";
 
 const CHART_W = 360;
