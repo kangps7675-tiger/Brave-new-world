@@ -28,15 +28,16 @@ import { zc } from "@/lib/uiStack";
 const CHART_W = 320;
 const CHART_H = 96;
 
+/** 한국 주식 관례 — 상승 빨강, 하락 파랑, 보합 회색 (좌측 자산 보드와 같은 색) */
 const CHART_TONE_STROKE = {
-  up: "#34d399",
-  down: "#fb7185",
-  flat: "#94a3b8",
+  up: "#f87171",
+  down: "#38bdf8",
+  flat: "#8d8d8d",
 } as const;
 
 const CHART_TONE_TEXT = {
-  up: "text-emerald-400",
-  down: "text-rose-400",
+  up: "text-rose-400",
+  down: "text-sky-400",
   flat: "text-cv-text2",
 } as const;
 

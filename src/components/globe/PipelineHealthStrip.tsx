@@ -13,6 +13,7 @@ import type {
   PolymarketTrackRecordPayload,
 } from "@/lib/polymarket/types";
 import { TRACK_HORIZONS, heldShareText, tallyText } from "@/lib/polymarket/trackRecord";
+import { DESK_LABEL } from "@/components/globe/desk/DeskPanel";
 
 /**
  * 1차 출처 생존 상태줄 + 원천 영수증·정직성 패널.
@@ -288,8 +289,10 @@ export function PipelineHealthStripView({
         aria-label={title}
         title={title}
         data-pipeline-health-toggle
-        className={`pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full border border-cv-line/40 bg-cv-layer/60 px-2.5 py-0.5 font-mono text-micro text-cv-text2 shadow-lg backdrop-blur-xl transition hover:border-cv-lineStrong hover:bg-cv-layer2 ${
-          open ? "border-cv-lineStrong" : ""
+        className={`pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-[3px] border px-2.5 py-1 font-mono text-micro tabular-nums text-cv-text2 shadow-lg transition ${
+          open
+            ? "border-cv-lineStrong bg-cv-bg/95"
+            : "border-cv-line/60 bg-cv-bg/95 hover:border-cv-lineStrong hover:bg-cv-layer/95"
         }`}
       >
         <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${pillToneClass(payload, state)}`} />
@@ -330,11 +333,11 @@ export function PipelineHealthStripView({
           role="region"
           aria-label={title}
           data-pipeline-health-panel
-          className="pointer-events-auto absolute bottom-full left-1/2 z-20 mb-1.5 flex max-h-[min(68dvh,30rem)] w-[min(92vw,26rem)] -translate-x-1/2 flex-col overflow-y-auto rounded-2xl border border-cv-line/60 bg-cv-layer/95 p-3 font-mono text-micro text-cv-text shadow-2xl backdrop-blur-xl"
+          className="pointer-events-auto absolute bottom-full left-1/2 z-20 mb-1.5 flex max-h-[min(68dvh,30rem)] w-[min(92vw,26rem)] -translate-x-1/2 flex-col overflow-y-auto rounded-[3px] border border-cv-line/60 bg-cv-bg/95 p-3 font-mono text-micro tabular-nums text-cv-text shadow-2xl"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-cv-text2">{title}</p>
+              <p className={DESK_LABEL}>{title}</p>
               {ready && checkedClock ? (
                 <p className="mt-0.5 text-cv-text3 tabular-nums">
                   {en ? `Last checked ${checkedClock}` : `마지막 확인 ${checkedClock}`}
@@ -347,7 +350,7 @@ export function PipelineHealthStripView({
                 <button
                   type="button"
                   onClick={onRefresh}
-                  className="rounded border border-cv-line/50 px-1.5 py-0.5 text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
+                  className="rounded-[3px] border border-cv-line/50 px-1.5 py-0.5 text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
                   data-pipeline-health-refresh
                 >
                   {en ? "Recheck" : "다시 확인"}
@@ -357,7 +360,7 @@ export function PipelineHealthStripView({
                 type="button"
                 onClick={onClose ?? onToggle}
                 aria-label={en ? "Close source health panel" : "출처 상태 패널 닫기"}
-                className="rounded border border-cv-line/50 px-1.5 py-0.5 text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
+                className="rounded-[3px] border border-cv-line/50 px-1.5 py-0.5 text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
                 data-pipeline-health-close
               >
                 ✕
@@ -365,7 +368,7 @@ export function PipelineHealthStripView({
             </div>
           </div>
 
-          <p className="mt-2 rounded-lg border border-cv-line/40 bg-cv-layer2/60 px-2 py-1.5 leading-snug text-cv-text2" data-pipeline-principle>
+          <p className="mt-2 rounded-[3px] border border-cv-line/40 bg-cv-layer2/60 px-2 py-1.5 leading-snug text-cv-text2" data-pipeline-principle>
             {en
               ? "When a source has no data, we leave it blank as unconfirmed. We never fill gaps with invented values or timestamps."
               : "자료가 없으면 미확인으로 비워 둡니다. 없는 값을 추정하거나 지어내 채우지 않습니다."}

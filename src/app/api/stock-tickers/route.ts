@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     }
 
     const { data, cached } = await cachedFetchJson(
-      "stock-tickers-v12-mode-databento",
+      "stock-tickers-v13-futures-options-fx",
       TTL_MS,
       fetchStockTickers,
     );

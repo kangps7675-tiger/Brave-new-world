@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM, LiveDot } from "@/components/globe/desk/DeskPanel";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   SURGE_DELTA_PP,
@@ -17,6 +18,9 @@ import { zc } from "@/lib/uiStack";
  * 어제 GPSJam 기준선보다 실시간 ADS-B NIC·NACp 저하 비율이 +20%p 넘게 오른 권역을
  * 위에서부터 보여 준다. 권역을 누르면 지도가 그 자리로 날아간다. 실시간 표본을 못 받으면
  * 빈 목록을 채우지 않고 「어제 기준만 보임」이라고 적는다. 출처는 ADS-B NIC/NACp · GPSJam.org.
+ *
+ * `stacked`로 부르면 왼쪽 도크 기둥에서 예측시장 창 아래에 붙는다 — 단독일 때는
+ * 왼쪽 아래에 고정된다.
  */
 
 const COLLAPSE_KEY = "straitdesk-gps-jam-delta-collapsed";
@@ -55,6 +59,8 @@ export type GpsJamDeltaCardProps = {
   surgeZones: readonly SurgeZone[];
   realtime: GpsJamRealtimeInfo | null;
   onFlyTo: (lat: number, lng: number) => void;
+  /** true면 왼쪽 도크 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
+  stacked?: boolean;
 };
 
 export function GpsJamDeltaCard({
@@ -65,6 +71,7 @@ export function GpsJamDeltaCard({
   surgeZones,
   realtime,
   onFlyTo,
+  stacked = false,
 }: GpsJamDeltaCardProps) {
   const en = lang === "en";
   const [collapsed, setCollapsed] = useState(false);
@@ -85,34 +92,43 @@ export function GpsJamDeltaCard({
 
   const observed = formatUtcTime(realtime?.observedAt);
   const csvOnly = mode !== "realtime+csv";
+  const hasSurge = status === "ok" && surgeZones.length > 0;
 
   return (
     <aside
       data-gps-jam-delta
       aria-label={en ? "GPS jamming surge zones" : "GPS 재밍 급증 권역"}
-      className={`cv-desktop-only pointer-events-auto fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 w-[min(18rem,calc(100vw-1.5rem))] border border-cv-line/50 bg-cv-layer/92 text-cv-text shadow-xl sm:left-4 ${zc("mapControl")}`}
+      className={`cv-desktop-only pointer-events-auto flex max-h-[min(30vh,20rem)] min-h-0 w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[3px] border border-cv-line/60 bg-cv-bg/95 text-cv-text shadow-lg ${
+        stacked
+          ? "relative"
+          : `fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 sm:left-4 ${zc("mapControl")}`
+      }`}
     >
       <button
         type="button"
         onClick={toggle}
         aria-expanded={!collapsed}
-        className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left"
+        className={`flex w-full shrink-0 items-center gap-1.5 border-b ${DESK_HAIRLINE} bg-cv-layer/60 px-2.5 py-1.5 text-left`}
       >
-        <span className="min-w-0 flex-1 text-caption font-bold leading-none">
+        {hasSurge ? <LiveDot on /> : null}
+        <span className={`min-w-0 flex-1 truncate ${DESK_LABEL}`}>
           {en ? "GPS jam surges" : "GPS 재밍 급증"}
         </span>
-        {status === "ok" && surgeZones.length > 0 ? (
-          <span className="rounded-full bg-cv-danger/20 px-1.5 py-0.5 font-mono text-micro font-semibold text-cv-danger">
+        {hasSurge ? (
+          <span
+            data-gps-jam-surge-count
+            className={`${DESK_NUM} shrink-0 rounded-[3px] border border-cv-danger/40 bg-cv-danger/15 px-1 text-micro font-semibold leading-none text-cv-danger`}
+          >
             {surgeZones.length}
           </span>
         ) : null}
-        <span aria-hidden className="font-mono text-micro text-cv-text3">
+        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-text3">
           {collapsed ? "\u25B8" : "\u25BE"}
         </span>
       </button>
 
       {collapsed ? null : (
-        <div className="border-t border-cv-line/40 px-2.5 pb-2 pt-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2 pt-1.5">
           {status === "loading" ? (
             <p className="text-micro leading-snug text-cv-text3">
               {en
@@ -131,12 +147,12 @@ export function GpsJamDeltaCard({
             </p>
           ) : surgeZones.length > 0 ? (
             <>
-              <p className="mb-1 text-micro leading-snug text-cv-text3">
+              <p className={`mb-1 text-micro leading-snug text-cv-text3 ${DESK_NUM}`}>
                 {en
                   ? `Up ${SURGE_DELTA_PP}pp or more vs yesterday (${date ?? "—"})`
                   : `어제(${date ?? "—"}) 대비 +${SURGE_DELTA_PP}%p 이상`}
               </p>
-              <ul className="flex flex-col divide-y divide-cv-line/30" data-gps-jam-surge-zones>
+              <ul className="flex flex-col divide-y divide-cv-line/40" data-gps-jam-surge-zones>
                 {surgeZones.slice(0, 5).map((zone) => (
                   <li key={zone.id}>
                     <button
@@ -148,10 +164,10 @@ export function GpsJamDeltaCard({
                       <span className="min-w-0 flex-1 truncate text-caption font-semibold">
                         {(en ? zone.nameEn : zone.name) || zoneCoordLabel(zone.lat, zone.lng)}
                       </span>
-                      <span className="shrink-0 font-mono text-caption font-semibold text-cv-danger">
+                      <span className={`${DESK_NUM} shrink-0 text-caption font-semibold text-cv-danger`}>
                         +{formatDeltaPp(zone.deltaPp)}%p
                       </span>
-                      <span className="shrink-0 font-mono text-micro text-cv-text3">
+                      <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text3`}>
                         {en ? `${zone.total} ac` : `${zone.total}대`}
                       </span>
                     </button>
@@ -168,7 +184,7 @@ export function GpsJamDeltaCard({
           )}
 
           {status === "ok" && !csvOnly ? (
-            <p className="mt-1.5 border-t border-cv-line/30 pt-1.5 font-mono text-micro leading-snug text-cv-text3">
+            <p className={`mt-1.5 border-t ${DESK_HAIRLINE} pt-1.5 font-mono text-micro leading-snug text-cv-text3`}>
               {observed
                 ? en
                   ? `${realtime?.aircraft ?? 0} aircraft sampled · ${observed}`
