@@ -528,6 +528,14 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - 숫자는 화면을 보고 잡은 값이 아니라 시작값이다. 실제 지구본 위에서 위성 야경처럼 알갱이로 읽히는지 못 봤다. 아직 크면 `NIGHT_HEAT_GROUND_RADIUS_KM`부터, 너무 어두워지면 세기부터 되돌린다.
 - 줌 4 아래에서는 히트맵 반경이 바닥(2px)에 걸려 지상 반경을 줄여도 달라지지 않는다. 그 구간은 세기와 점 반경이 좌우한다.
 
+## 지구본 위에 뜨는 도크 면은 불투명하다 (2026-12-19)
+
+오른쪽 도크(속보 수신함·칸 이름표·칸 안 화면 탭·「속보 알림」 체크 상자)가 바탕 94%와 70% 이하 투명 글자라, 밝은 낮 쪽 지구본과 겹치면 창 경계도 글자도 안 읽혔다(필성이 화면 사진으로 지적). 바탕을 `bg-cv-bg`(불투명 #161616)로, 이름표·탭·글자를 `cv-layer`·`cv-layer2`·`cv-text`·`cv-text2`로 바꿨다. 호박색 `amber-*`와 `#0d0a06`은 이 면들에서 뺐다.
+- 같이 불투명으로 맞춘 면: `DESK_PANEL`과 `DeskPanelHeader`(`DeskPanel.tsx`), `ConflictTrendPanel`, `CountryImpactPanel`, `SitrepLog`. 크게 보기 창의 뒤 막은 65%에서 80%로 올렸다.
+- `InternetOutagePanel`의 보조 글자를 `text-cv-text3`에서 `text-cv-text2`로 올렸다. 도크 안 다른 칸(`LiveFlashDesk` 양피지 등)의 글자색은 이번에 손대지 않았다.
+- `deskOpaque.test.ts`가 이 파일들에 반투명 바탕(`bg-[#0d0a06]/..`, `bg-cv-bg/..`)과 도크 이름표의 `text-amber-*/..`가 돌아오는 것을 잡는다.
+- 한계: 실제 화면에서 대비를 보지 못했다(샌드박스에 WebGL이 없다). 도크 밖 반투명 면(레이어 패널·상단 띠 등)은 그대로다. 같은 문제가 보이면 면 하나씩 같은 방식으로 옮긴다.
+
 ## 지구본 아래 체크박스 줄 (2026-12-19)
 
 지구본 아래 가운데 줄(`ExternalLayerChips`, 정의는 `src/lib/externalLayerChips.ts`)을 선박 · 민항기 · 군용기 · 진영색 · 전선 · 구름 순으로 바꾸고, 칸마다 네모 체크 표시를 달았다(필성 지시: 선박, 민항기, 군용기, 진영색 순서). 단추 본체는 그대로 토글 단추라 `aria-pressed`와 `data-layer-chip`을 e2e가 계속 읽는다.

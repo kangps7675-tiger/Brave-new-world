@@ -96,7 +96,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
 
   return (
     <section
-      className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[3px] border border-amber-600/30 bg-[#0d0a06]/94 shadow-lg ${
+      className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[3px] border border-cv-line bg-cv-bg shadow-lg ${
         compact ? "w-full" : `${DESK_COLUMN_WIDTH} self-end`
       }`}
       aria-label={en ? "Map dock" : "지도 옆 도크"}
@@ -106,7 +106,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
       <div
         role="tablist"
         aria-label={en ? "Map dock panels" : "지도 옆 도크 칸"}
-        className="flex shrink-0 flex-wrap divide-x divide-amber-600/20"
+        className="flex shrink-0 flex-wrap divide-x divide-cv-line"
       >
         {entries.map((entry) => {
           const on = active?.id === entry.id;
@@ -121,15 +121,15 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
               title={entry.title ?? entry.label}
               className={`flex min-w-0 flex-auto items-center justify-center gap-1 px-1.5 py-1.5 font-mono text-micro font-semibold tracking-[0.06em] transition motion-reduce:transition-none ${
                 on
-                  ? "bg-amber-500/20 text-amber-50"
-                  : "bg-amber-500/[0.04] text-amber-200/70 hover:bg-amber-500/10 hover:text-amber-50"
+                  ? "bg-cv-layer2 text-cv-text"
+                  : "bg-cv-layer text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
               }`}
               onClick={() => select(entry.id)}
             >
               <span className="truncate">{entry.label}</span>
               {typeof entry.count === "number" && entry.count > 0 ? (
                 <span
-                  className={`${DESK_NUM} shrink-0 rounded-sm bg-amber-500/25 px-1 text-micro text-amber-50`}
+                  className={`${DESK_NUM} shrink-0 rounded-sm bg-cv-line px-1 text-micro text-cv-text`}
                 >
                   {entry.count}
                 </span>
@@ -147,13 +147,13 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
           className={`min-h-0 flex-1 border-t ${DESK_HAIRLINE}`}
           data-right-dock-panel={active.id}
         >
-          <div className="flex justify-end border-b border-amber-600/15 bg-amber-500/[0.03] px-1.5 py-0.5">
+          <div className="flex justify-end border-b border-cv-line bg-cv-layer px-1.5 py-0.5">
             <button
               type="button"
               onClick={() => setExpanded(true)}
               aria-label={en ? "Enlarge this panel" : "이 칸을 크게 보기"}
               title={en ? "Enlarge" : "크게 보기"}
-              className="font-mono text-micro text-amber-200/70 hover:text-amber-50"
+              className="font-mono text-micro text-cv-text2 hover:text-cv-text"
               data-dock-expand
             >
               {en ? "Enlarge ⤢" : "크게 보기 ⤢"}
@@ -176,7 +176,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
       {isExpanded && typeof document !== "undefined"
         ? createPortal(
             <div
-              className="fixed inset-0 z-[600] flex items-stretch justify-center bg-black/65 p-2 sm:p-6"
+              className="fixed inset-0 z-[600] flex items-stretch justify-center bg-black/80 p-2 sm:p-6"
               onMouseDown={(event) => {
                 if (event.target === event.currentTarget) setExpanded(false);
               }}
@@ -186,16 +186,16 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
                 role="dialog"
                 aria-modal="true"
                 aria-label={active?.title ?? active?.label}
-                className="flex min-h-0 w-full max-w-[64rem] flex-col overflow-hidden rounded-[3px] border border-amber-600/40 bg-[#0d0a06] shadow-2xl"
+                className="flex min-h-0 w-full max-w-[64rem] flex-col overflow-hidden rounded-[3px] border border-cv-line bg-cv-bg shadow-2xl"
               >
-                <div className="flex items-center justify-between border-b border-amber-600/25 bg-amber-500/10 px-3 py-1.5">
-                  <span className="font-mono text-caption font-semibold text-amber-50">
+                <div className="flex items-center justify-between border-b border-cv-line bg-cv-layer px-3 py-1.5">
+                  <span className="font-mono text-caption font-semibold text-cv-text">
                     {active?.title ?? active?.label}
                   </span>
                   <button
                     type="button"
                     onClick={() => setExpanded(false)}
-                    className="border border-amber-500/40 px-2 py-0.5 font-mono text-micro text-amber-100 hover:bg-amber-500/20"
+                    className="border border-cv-lineStrong px-2 py-0.5 font-mono text-micro text-cv-text hover:bg-cv-layer2"
                     data-dock-collapse
                   >
                     {en ? "Close ✕  (Esc)" : "닫기 ✕  (Esc)"}

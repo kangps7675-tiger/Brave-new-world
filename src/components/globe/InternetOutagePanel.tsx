@@ -115,7 +115,7 @@ export function InternetOutagePanel({
       />
 
       {state.kind === "loading" ? (
-        <p className="px-2.5 py-2 text-micro text-cv-text3">
+        <p className="px-2.5 py-2 text-micro text-cv-text2">
           {en ? "Checking IODA alerts…" : "IODA 경보를 확인하는 중…"}
         </p>
       ) : state.kind === "error" ? (
@@ -125,7 +125,7 @@ export function InternetOutagePanel({
             : "지금은 IODA 경보를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : state.outages.length === 0 ? (
-        <p className="px-2.5 py-2 text-micro leading-snug text-cv-text3" data-outage-empty>
+        <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-outage-empty>
           {en
             ? "No country-wide outage alert above the noise threshold in the last 24 hours."
             : "최근 24시간, 잡음 기준을 넘은 국가 단위 차단 경보가 없습니다."}
@@ -166,7 +166,7 @@ export function InternetOutagePanel({
                       {en ? `${share}% of baseline` : `평소의 ${share}%`}
                     </span>
                   </span>
-                  <span className="mt-0.5 block text-micro text-cv-text3">
+                  <span className="mt-0.5 block text-micro text-cv-text2">
                     {at != null ? formatUtcFull(at, lang) : o.startedAt} · {o.datasource} ·{" "}
                     <span className={DESK_NUM}>
                       {o.observedValue}/{o.baselineValue}
@@ -188,7 +188,7 @@ export function InternetOutagePanel({
         </ul>
       )}
 
-      <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text3`}>
+      <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text2`}>
         {en
           ? "Country-level drops IODA flags above the noise threshold (traffic under half of baseline). Cause is not inferred. Tap a row to fly there."
           : "IODA가 국가 단위로 포착한 급락(평소 트래픽의 절반 아래)만 추립니다. 원인은 단정하지 않습니다. 줄을 누르면 그 나라로 이동합니다."}
