@@ -134,8 +134,11 @@ import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
+import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
+import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
+import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { armArrivalAudioWake } from "@/lib/arrivalSound";
@@ -147,6 +150,7 @@ import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { MarketMoversCard } from "@/components/globe/MarketMoversCard";
+import { GpsJamDeltaCard } from "@/components/globe/GpsJamDeltaCard";
 import type { MoverNews } from "@/lib/marketMovers";
 import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { bannerMarketFor } from "@/lib/flashBanner";
@@ -175,6 +179,8 @@ import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { BranchDesk } from "@/components/globe/BranchDesk";
 import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
 import { SituationPill } from "@/components/intel/SituationPill";
+import { TankerVipSurgeBadge } from "@/components/globe/TankerVipSurgeBadge";
+import type { TankerVipSurge } from "@/lib/tankerVipSurge";
 import { MyIndexPanel } from "@/components/index/MyIndexPanel";
 import type { IndexEntry } from "@/lib/userIndexStore";
 import type { SearchDoc } from "@/lib/unifiedSearch";
@@ -186,6 +192,7 @@ import type { MobileAppTab } from "@/lib/mobileApp/tabs";
 import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
+import { InternetOutagePanel } from "@/components/globe/InternetOutagePanel";
 import {
   dockLayerFlags,
   isFrontViewId,
@@ -616,6 +623,9 @@ import {
   stackInboxOverDock,
   type DeskInboxChromeState,
 } from "@/lib/deskInboxVisibility";
+import { EnergyAnomalyPanel } from "@/components/globe/EnergyAnomalyPanel";
+import { useEnergyAnomalies } from "@/components/globe/hooks/useEnergyAnomalies";
+import { energyAnomalyToHtmlMarkers } from "@/lib/energyAnomalyMarker";
 
 export type { GlobeDashboardProps } from "@/components/globe/types";
 
@@ -1162,6 +1172,7 @@ export function GlobeDashboard({
   const [aisLoading, setAisLoading] = useState(false);
   const [aisError, setAisError] = useState<string | null>(null);
   const [milAircraft, setMilAircraft] = useState<MilitaryAircraft[]>([]);
+  const [tankerVipSurges, setTankerVipSurges] = useState<TankerVipSurge[]>([]);
   const [civAircraft, setCivAircraft] = useState<MilitaryAircraft[]>([]);
   const [milLoading, setMilLoading] = useState(false);
   const [civLoading, setCivLoading] = useState(false);
@@ -3662,11 +3673,20 @@ export function GlobeDashboard({
     polygons: gpsJamPolygons,
     date: gpsJamDate,
     status: gpsJamStatus,
+    mode: gpsJamMode,
+    surgeZones: gpsJamSurgeZones,
+    realtime: gpsJamRealtime,
   } = useGpsJamLayer({
     enabled: showGpsInterference,
     view: layerViewState,
     radiusDeg: VIEWPORT_RADIUS_BY_TIER[globeLod.tier] + 8,
   });
+
+  /** GPS 재밍 급증 권역 카드 — 누르면 그 권역으로 날아간다 */
+  const onGpsJamSurgeFly = useCallback(
+    (lat: number, lng: number) => unifiedFlyTo(lat, lng, 0.45, 900),
+    [unifiedFlyTo],
+  );
 
   const viinaDisplay = useMemo(
     () =>
@@ -4566,6 +4586,16 @@ export function GlobeDashboard({
     [labelPlaces],
   );
 
+  /** 에너지 시설 지진·열점 이상 — 지도 마커와 상황판 패널이 같은 응답을 쓴다. 평시에는 빈 목록이다. */
+  const energyAnomalies = useEnergyAnomalies();
+  const energyAnomalyMarkers = useMemo(
+    () =>
+      energyAnomalyToHtmlMarkers(
+        energyAnomalies.state.kind === "ok" ? energyAnomalies.state.anomalies : null,
+      ),
+    [energyAnomalies.state],
+  );
+
   /** 분리 3단계 — points/paths/html 조립 memos → useGlobeOverlayModel */
   const { globePoints, rawGlobePaths, htmlOverlayMarkers } = useGlobeOverlayModel({
     gdeltTierPins,
@@ -4632,6 +4662,7 @@ export function GlobeDashboard({
     reconSatelliteMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
+    energyAnomalyMarkers,
   });
 
   /**
@@ -4709,6 +4740,7 @@ export function GlobeDashboard({
     setMilAircraft,
     setMilLoading,
     setMilError,
+    setTankerVipSurges,
     setCivAircraft,
     setCivLoading,
     setCivError,
@@ -6760,6 +6792,7 @@ export function GlobeDashboard({
         setAskLayersOpen={setAskLayersOpen}
         handleViewerModeChange={handleViewerModeChange}
         globeRef={globeRef}
+        onFlyToCoords={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)}
         getSceneForShare={getSceneForShareResolved}
         captureFrameOverride={captureFrameResolved}
         setChromeCoachStep={setChromeCoachStep}
@@ -6783,13 +6816,21 @@ export function GlobeDashboard({
           />
         }
         situationPill={
-          <SituationPill
-            lang={labelLanguage === "en" ? "en" : "ko"}
-            items={liveDeskItems}
-            newsPool={deskNewsPool}
-            updatedAt={liveUpdatedAt || data.generatedAt || null}
-            onOpenCase={selectDeskItem}
-          />
+          <>
+            <TankerVipSurgeBadge
+              lang={labelLanguage}
+              surges={tankerVipSurges}
+              compact={isCompactUi}
+              onFlyTo={(lat, lng) => unifiedFlyTo(lat, lng, 0.75)}
+            />
+            <SituationPill
+              lang={labelLanguage === "en" ? "en" : "ko"}
+              items={liveDeskItems}
+              newsPool={deskNewsPool}
+              updatedAt={liveUpdatedAt || data.generatedAt || null}
+              onOpenCase={selectDeskItem}
+            />
+          </>
         }
         menuExtras={
           viewerMode === "conflict" ? (
@@ -7249,6 +7290,26 @@ export function GlobeDashboard({
                 ),
               },
               {
+                id: "quake",
+                label: labelLanguage === "en" ? "Quakes" : "지진",
+                title:
+                  labelLanguage === "en"
+                    ? "Energy facility earthquakes & thermal hotspots · USGS · FIRMS"
+                    : "에너지 시설 지진·열점 이상 · USGS · FIRMS",
+                count:
+                  energyAnomalies.state.kind === "ok"
+                    ? energyAnomalies.state.anomalies.length
+                    : 0,
+                content: (
+                  <EnergyAnomalyPanel
+                    lang={labelLanguage}
+                    compact={isPhoneUi}
+                    state={energyAnomalies.state}
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+                  />
+                ),
+              },
+              {
                 id: "maritime",
                 label: labelLanguage === "en" ? "Maritime" : "해양",
                 title:
@@ -7361,6 +7422,21 @@ export function GlobeDashboard({
                     : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
                 content: (
         <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />
+                ),
+              },
+              {
+                id: "outage",
+                label: labelLanguage === "en" ? "Blackout" : "차단",
+                title:
+                  labelLanguage === "en"
+                    ? "Country-wide internet blackout alerts · IODA"
+                    : "국가 단위 인터넷 차단 경보 · IODA",
+                content: (
+                  <InternetOutagePanel
+                    lang={labelLanguage}
+                    compact={isPhoneUi}
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+                  />
                 ),
               },
             ]}
@@ -7868,6 +7944,7 @@ export function GlobeDashboard({
               counts={liveTelemetryCounts}
               onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
             />
+            <PipelineHealthStrip lang={labelLanguage} />
           </>
         }
         externalLayerChips={
@@ -8274,6 +8351,9 @@ export function GlobeDashboard({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
+      {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}
+      <MarketSurgeWatcher enabled={!landingCurtainActive} />
+      <CommodityPolymarketChart lang={labelLanguage} />
       {/* 첫 화면 카드: 24시간 동안 예측시장이 크게 움직인 사안과 같은 시간대 속보 */}
       {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (
         <MarketMoversCard
@@ -8283,6 +8363,18 @@ export function GlobeDashboard({
           onOpenMarket={openDeskMarket}
         />
       )}
+      {/* GPS 재밍 레이어가 켜졌을 때만: 어제 대비 급증한 권역 카드 */}
+      {!landingCurtainActive && !isPhoneUi && !isEconomyViewer && !anyCaseWindowOpen && showGpsInterference ? (
+        <GpsJamDeltaCard
+          lang={labelLanguage}
+          status={gpsJamStatus}
+          mode={gpsJamMode}
+          date={gpsJamDate}
+          surgeZones={gpsJamSurgeZones}
+          realtime={gpsJamRealtime}
+          onFlyTo={onGpsJamSurgeFly}
+        />
+      ) : null}
     </main>
     </LocaleProvider>
   );

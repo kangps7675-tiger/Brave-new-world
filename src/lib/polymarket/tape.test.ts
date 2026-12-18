@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildTapeRows, fetchWhaleTape, mergeTapeRows } from "@/lib/polymarket/tape";
 import type { PolymarketWhaleTapeRow, PolymarketWhaleTrade } from "@/lib/polymarket/types";
 
@@ -72,6 +72,10 @@ describe("mergeTapeRows", () => {
 });
 
 describe("fetchWhaleTape", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("조건 id가 있는 마켓이 없으면 네트워크를 부르지 않고 ok:false", async () => {
     const payload = await fetchWhaleTape({
       markets: [{ id: "1", conditionId: null, question: "q", url: "u" }],
@@ -79,5 +83,47 @@ describe("fetchWhaleTape", () => {
     expect(payload.ok).toBe(false);
     expect(payload.error).toBe("no_markets");
     expect(payload.rows).toEqual([]);
+  });
+
+  it("테이프 줄의 지갑이 신규 큰손인지 붙인다", async () => {
+    const wallet = "0x" + "a".repeat(40);
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/v2/trades")) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                proxy_wallet: wallet,
+                side: "BUY",
+                outcome: "Yes",
+                size: 20000,
+                price: 0.5,
+                timestamp: 1797583090,
+                transaction_hash: "0xtape",
+              },
+            ],
+            pagination: { has_more: false },
+          }),
+        } as unknown as Response;
+      }
+      // type=TRADE 활동 조회 — 이 체결 하나뿐
+      return {
+        ok: true,
+        json: async () => ({
+          data: [{ transaction_hash: "0xtape" }],
+          pagination: { has_more: false },
+        }),
+      } as unknown as Response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const payload = await fetchWhaleTape({
+      markets: [{ id: "1", conditionId: CONDITION_A, question: "Will X happen?", url: "u" }],
+    });
+    expect(payload.ok).toBe(true);
+    expect(payload.rows).toHaveLength(1);
+    expect(payload.rows[0]).toMatchObject({ freshWallet: true, walletPriorTrades: 0, txHash: "0xtape" });
   });
 });

@@ -469,10 +469,11 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     layerId: "gps-interference",
     source: "GPSJam.org (John Wiseman)",
     url: "/api/gps-jam",
-    cadence: "Daily CSV (~04:00 UTC) · CDN 6–12h",
-    attribution: "GPS interference: GPSJam.org (John Wiseman) · ADS-B Exchange",
-      notes:
-      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
+    cadence: "Daily CSV (~04:00 UTC) · realtime ADS-B NIC/NACp sample every 30 min (CDN 15 min)",
+    attribution:
+      "GPS interference: GPSJam.org (John Wiseman) · ADS-B Exchange · ADS-B NIC/NACp (adsb.lol, ODbL)",
+    notes:
+      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Realtime sample: adsb.lol /v2/mil + 250NM circles at the top 4 yesterday hotspots, NIC<=4 or NACp<=5, H3 res-2, min 5 aircraft, surge = +20pp vs yesterday. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",
@@ -1602,10 +1603,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     layerId: "internet-outages",
     source: "IODA (Georgia Tech Internet Outage Detection & Analysis)",
     url: "/api/internet-outages",
-    cadence: "Client poll · server cache 120s · upstream window 7d",
+    cadence: "Client poll · server cache 120s · upstream window 7d (사건 신호) · 5min cache · 24h window (/api/layers/internet-outages 상황판)",
     attribution: "IODA · CAIDA/Georgia Tech https://ioda.inetintel.cc.gatech.edu/",
     notes:
-      "국가 단위 인터넷 장애 신호. IODA가 BGP·ping-slash24·merit-nt·gtr 시계열에서 자동 생성한 alert(critical·warning)를 7일 창으로 받아, 정상 표본을 버리고 나라별로 묶어 보여 준다. 장애의 원인·규모를 단정하지 않고 'IODA가 신호를 냈다'까지만 말한다. 상류가 죽으면 마지막 성공 응답을 degraded로 표시해 1시간까지 재사용한다.",
+      "국가 단위 인터넷 장애 신호. IODA가 BGP·ping-slash24·merit-nt·gtr 시계열에서 자동 생성한 alert(critical·warning)를 7일 창으로 받아, 정상 표본을 버리고 나라별로 묶어 보여 준다. 장애의 원인·규모를 단정하지 않고 'IODA가 신호를 냈다'까지만 말한다. 상류가 죽으면 마지막 성공 응답을 degraded로 표시해 1시간까지 재사용한다. 지구본 옆 상황판 「차단」은 /api/layers/internet-outages 에서 하루 창 표본을 받아 관측값이 평소값의 절반 아래로 떨어진 국가 단위 경보만 남기고, 국가 좌표와 점수를 붙여 보여 준다.",
     status: "shipped",
     ingest: "live-api",
     dataLicense: "unknown",

@@ -32,17 +32,24 @@ export function gpsJamLevel(ratio: number): GpsJamLevel {
   return "low";
 }
 
+/** CSV 한 줄 — H3 res-4 셀의 정상·이상 항공기 수. 기준선 합산에 그대로 쓴다 */
+export type GpsJamCsvRow = {
+  hex: string;
+  good: number;
+  bad: number;
+  total: number;
+};
+
 /**
- * CSV 텍스트 → 신뢰할 만한 재밍 셀 목록.
- * 표본 부족(MIN_AIRCRAFT 미만)·재밍 없음(low)은 기본 제외해 페이로드를 줄인다.
+ * CSV 텍스트 → 표본을 채운 전체 행(재밍 없음 행도 포함).
+ * 실시간 표본과 비교할 어제 기준선을 H3 상위 셀로 합칠 때는 low 행도 필요하다.
  */
-export function parseGpsJamCsv(
+export function parseGpsJamCsvRows(
   csv: string,
-  opts?: { minAircraft?: number; includeLow?: boolean },
-): GpsJamCell[] {
+  opts?: { minAircraft?: number },
+): GpsJamCsvRow[] {
   const minAircraft = opts?.minAircraft ?? MIN_AIRCRAFT;
-  const includeLow = opts?.includeLow ?? false;
-  const out: GpsJamCell[] = [];
+  const out: GpsJamCsvRow[] = [];
   const lines = csv.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i].trim();
@@ -56,10 +63,27 @@ export function parseGpsJamCsv(
     if (!hex || !Number.isFinite(good) || !Number.isFinite(bad)) continue;
     const total = good + bad;
     if (total < minAircraft) continue; // 표본 부족 → 노이즈 제외
-    const ratio = total > 0 ? bad / total : 0;
+    out.push({ hex, good, bad, total });
+  }
+  return out;
+}
+
+/**
+ * CSV 텍스트 → 신뢰할 만한 재밍 셀 목록.
+ * 표본 부족(MIN_AIRCRAFT 미만)·재밍 없음(low)은 기본 제외해 페이로드를 줄인다.
+ */
+export function parseGpsJamCsv(
+  csv: string,
+  opts?: { minAircraft?: number; includeLow?: boolean },
+): GpsJamCell[] {
+  const minAircraft = opts?.minAircraft ?? MIN_AIRCRAFT;
+  const includeLow = opts?.includeLow ?? false;
+  const out: GpsJamCell[] = [];
+  for (const row of parseGpsJamCsvRows(csv, { minAircraft })) {
+    const ratio = row.total > 0 ? row.bad / row.total : 0;
     const level = gpsJamLevel(ratio);
     if (!includeLow && level === "low") continue; // 재밍 거의 없는 셀 제외
-    out.push({ hex, ratio, level, total });
+    out.push({ hex: row.hex, ratio, level, total: row.total });
   }
   // 강한 재밍 먼저
   out.sort((a, b) => b.ratio - a.ratio);

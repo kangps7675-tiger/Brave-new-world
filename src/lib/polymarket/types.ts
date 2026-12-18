@@ -166,6 +166,12 @@ export type PolymarketWhaleTrade = {
   alias: string | null;
   /** 이 지갑의 최근 활동이 극히 적거나 이 마켓에 몰려 있는지. 확인 못 했으면 null */
   walletFlag: "new" | "concentrated" | null;
+  /** 신규 큰손 — 최근 3년 거래가 5건 이하이고 더 없음. 확인 못 했으면 undefined(추측하지 않는다) */
+  freshWallet?: boolean;
+  /** 이 체결 전 최근 3년 거래 건수 — 창을 끝까지 본 경우에만 채운다 */
+  walletPriorTrades?: number;
+  /** 원본 체결 해시 — 신규 지갑 판정에서 현재 체결 한 건을 빼는 데만 쓴다 */
+  txHash?: string;
 };
 
 export type PolymarketWhalesPayload = {

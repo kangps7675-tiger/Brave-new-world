@@ -17,6 +17,7 @@ import {
   filterCoreOperationalAircraft,
   withMilitaryRoles,
 } from "@/lib/milAircraftRole";
+import { detectTankerVipSurges, type TankerVipSurge } from "@/lib/tankerVipSurge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ function shapeAircraft(
   roleCounts: ReturnType<typeof countMilitaryRoles>;
   coreCount: number;
   totalCount: number;
+  tankerVipSurges: TankerVipSurge[];
 } {
   const tagged = withMilitaryRoles(aircraft);
   const selected = opts.scope === "core" ? filterCoreOperationalAircraft(tagged) : tagged;
@@ -46,8 +48,16 @@ function shapeAircraft(
     roleCounts: countMilitaryRoles(tagged),
     coreCount: coreOperationalCount(tagged),
     totalCount: tagged.length,
+    // 화면에 자른 목록이 아니라 받아 온 전체에서 센다 — 권역 밖 기체 때문에 집결이 잘리지 않게
+    tankerVipSurges: detectTankerVipSurges(tagged),
   };
 }
+
+/**
+ * 집결 신호는 화면 응답 상한과 별개로 넉넉한 목록에서 센다.
+ * 군용기 전체가 보통 수백 대라 800이면 전 세계를 덮는다.
+ */
+const SURGE_SCAN_MIN = 800;
 
 /** 지정학 — 군용기만 (D1 클라우드 로그 우선 → 라이브 → 데모) */
 export async function GET(request: Request) {
@@ -68,9 +78,10 @@ export async function GET(request: Request) {
   const max = parsed.data.max;
   const scope = parsed.data.scope;
   const preferLive = Boolean(parsed.data.live);
+  const scanMax = Math.max(max, SURGE_SCAN_MIN);
 
   if (!preferLive) {
-    const fromD1 = await readAdsbFromD1({ mode: "mil", max });
+    const fromD1 = await readAdsbFromD1({ mode: "mil", max: scanMax });
     if (fromD1 && fromD1.count > 0) {
       const shaped = shapeAircraft(fromD1.aircraft, { max, scope });
       return NextResponse.json(
@@ -81,6 +92,7 @@ export async function GET(request: Request) {
           roleCounts: shaped.roleCounts,
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
+          tankerVipSurges: shaped.tankerVipSurges,
           scope,
           attribution: `ADS-B (via Cloudflare D1 cron warm) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
           source: "d1",
@@ -91,7 +103,7 @@ export async function GET(request: Request) {
         { headers: ADSB_CDN },
       );
     }
-    const fromWorker = await readAdsbFromIngestWorker({ mode: "mil", max });
+    const fromWorker = await readAdsbFromIngestWorker({ mode: "mil", max: scanMax });
     if (fromWorker && fromWorker.count > 0) {
       const shaped = shapeAircraft(fromWorker.aircraft, { max, scope });
       return NextResponse.json(
@@ -102,6 +114,7 @@ export async function GET(request: Request) {
           roleCounts: shaped.roleCounts,
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
+          tankerVipSurges: shaped.tankerVipSurges,
           scope,
           attribution: `ADS-B mil (via Cloudflare cron worker) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
           source: "ingest-worker",
@@ -114,7 +127,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const mil = await fetchAdsbMilitary(max);
+  const mil = await fetchAdsbMilitary(scanMax);
   if (mil.aircraft.length > 0) {
     const liveAttr =
       mil.provider === "adsbx"
@@ -132,6 +145,7 @@ export async function GET(request: Request) {
         roleCounts: shaped.roleCounts,
         coreCount: shaped.coreCount,
         totalCount: shaped.totalCount,
+        tankerVipSurges: shaped.tankerVipSurges,
         scope,
         attribution: `${liveAttr} · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
         provider: mil.provider,
@@ -152,6 +166,8 @@ export async function GET(request: Request) {
       roleCounts: shaped.roleCounts,
       coreCount: shaped.coreCount,
       totalCount: shaped.totalCount,
+      // 데모 시드로는 집결 경보를 만들지 않는다
+      tankerVipSurges: [],
       scope,
       attribution: `ADS-B mil demo · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
       source: "demo",

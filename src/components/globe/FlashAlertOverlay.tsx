@@ -19,9 +19,12 @@ import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import {
   formatTickerChangePercent,
+  formatTickerPrice,
+  tickerChangeTone,
   tickerDisplayName,
   type StockTickerItem,
 } from "@/lib/stockTickers";
+import { openCommodityOverlay } from "@/lib/commodityPolymarketOverlay";
 import { usePaperFlyOnUnmount } from "@/hooks/usePaperFlyOnUnmount";
 import { z, zc } from "@/lib/uiStack";
 import {
@@ -50,7 +53,8 @@ import { LineIcon } from "@/components/ui/LineIcon";
  * 좌우 독의 transform에 휘둘려 fixed가 어긋나는 일을 막는다.
  *
  * 두 가지를 그린다.
- *  - 테두리: 종류마다 색이 다르고(급등 초록 · 급락 붉은색 · 속보 호박빛) 폴리마켓은 세 번, 속보는 여섯 번 튄다.
+ *  - 테두리: 종류마다 색이 다르고(급등 초록 · 급락 붉은색 · 속보 호박빛 · 실물시장 급변 보라 · 매크로 파랑)
+ *    폴리마켓·실물시장은 세 번, 속보는 여섯 번 튄다.
  *    한 겹이 아니라 여러 겹을 시간차로 겹쳐 그려서 "팍, 팍, 팍" 하고 끊어지게 만든다.
  *  - 속보 배너: 제목·발행처·좌표를 10초 동안 들고 선다. 누르면 그 자리로 날아가고, 닫을 수 있다.
  *
@@ -67,6 +71,11 @@ export function activateFlashBanner(
   alert: FlashAlert,
   handlers: { onFlyTo?: (lat: number, lng: number) => void } = {},
 ): void {
+  if (alert.marketSurge) {
+    openCommodityOverlay(alert.marketSurge.symbol);
+    dismissFlashBanner(alert.id);
+    return;
+  }
   if (alert.macro) {
     openMacroReport(alert.macro.row);
     dismissFlashBanner(alert.id);
@@ -140,7 +149,7 @@ export function FlashAlertOverlay({
   /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다 */
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
   useEffect(() => {
-    if (!banner || banner.macro) return undefined;
+    if (!banner || banner.macro || banner.marketSurge) return undefined;
     let cancelled = false;
     loadStockTickers()
       .then((snapshot) => {
@@ -160,7 +169,7 @@ export function FlashAlertOverlay({
   );
   /** 속보 제목·본문에 실제로 걸리는 자산만 — 데이터가 없으면 빈 배열이다 */
   const bannerChips = useMemo(() => {
-    if (!banner || banner.macro) return [];
+    if (!banner || banner.macro || banner.marketSurge) return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
     return pickBreakingMarketChips(text, tickers ?? []);
   }, [banner, tickers]);
@@ -288,7 +297,9 @@ export function BreakingFlashBanner({
   );
   const hasCoords = alert.lat != null && alert.lng != null;
   const macro = alert.macro ?? null;
-  const clickable = hasCoords || macro != null;
+  /** 실물 시장 급변 — 보라색 테두리·배지, 누르면 원자재×폴리마켓 겹침 차트 */
+  const surge = alert.marketSurge ?? null;
+  const clickable = hasCoords || macro != null || surge != null;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
   const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
@@ -305,20 +316,35 @@ export function BreakingFlashBanner({
         ? "Linked macro market moved sharply"
         : "연결된 매크로 시장이 크게 움직였습니다"
     : null;
-  const openLabel = macro
+  const openLabel = surge
     ? en
-      ? "Open macro report →"
-      : "매크로 리포트 열기 →"
-    : en
-      ? "Go to location →"
-      : "위치로 가기 →";
-  const openTitle = macro
+      ? "Open overlap chart →"
+      : "겹침 차트 열기 →"
+    : macro
+      ? en
+        ? "Open macro report →"
+        : "매크로 리포트 열기 →"
+      : en
+        ? "Go to location →"
+        : "위치로 가기 →";
+  const openTitle = surge
     ? en
-      ? "Open the macro report"
-      : "매크로 리포트 열기"
-    : en
-      ? "Fly to the new event"
-      : "새 사건 자리로 이동";
+      ? "Open commodity × Polymarket overlap chart"
+      : "원자재·폴리마켓 겹침 차트 열기"
+    : macro
+      ? en
+        ? "Open the macro report"
+        : "매크로 리포트 열기"
+      : en
+        ? "Fly to the new event"
+        : "새 사건 자리로 이동";
+  /** 실물 시장 급변은 등락률 숫자만 초록/빨강 — 테두리·배지는 보라색 */
+  const surgeTone = surge ? tickerChangeTone(surge.changePercent) : "flat";
+  const surgeToneText = {
+    up: "text-emerald-400",
+    down: "text-rose-400",
+    flat: "text-cv-text2",
+  } as const;
   /**
    * 시장 반응 줄 — 이 속보와 걸린 예측 마켓이 있을 때만 선다.
    * 질문은 번역해 보여 준다(영문 질문이 한국어 배너에 그대로 박히지 않게). 숫자는 받은 값 그대로다.
@@ -326,7 +352,43 @@ export function BreakingFlashBanner({
   const market = alert.market;
   const marketLine = market ? formatMarketQuote({ ...market, question: tr(market.question) }) : null;
 
-  const body = (
+  const body = surge ? (
+    <>
+      <span
+        className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-sans text-body font-bold leading-[1.3] text-cv-text"
+        data-flash-surge-main
+      >
+        <span>{tickerDisplayName(surge.symbol, en ? "en" : "ko")}</span>
+        <span className="font-mono text-micro font-bold text-violet-300" dir="ltr">
+          {surge.symbol}
+        </span>
+        {surge.price != null ? (
+          <span className="font-mono text-meta font-medium tabular-nums text-cv-text2">
+            {formatTickerPrice(surge.price)}
+          </span>
+        ) : null}
+        <span
+          className={`font-mono text-body font-extrabold tabular-nums ${surgeToneText[surgeTone]}`}
+          data-flash-surge-change
+        >
+          {formatTickerChangePercent(surge.changePercent)}
+        </span>
+      </span>
+      {marketLine ? (
+        <span className="mt-1 flex items-start gap-1" data-breaking-flash-market>
+          <span
+            aria-hidden
+            className="mt-[1px] shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold uppercase leading-[1.35] tracking-[0.02em] text-cv-text2"
+          >
+            Polymarket
+          </span>
+          <span className="min-w-0 flex-1 font-mono text-micro font-bold leading-snug tabular-nums text-cv-text">
+            {marketLine}
+          </span>
+        </span>
+      ) : null}
+    </>
+  ) : (
     <>
       <span className="mt-0.5 block font-sans text-body font-bold leading-[1.3] text-cv-text">
         <span className="line-clamp-2">{tr(alert.title)}</span>
@@ -386,13 +448,26 @@ export function BreakingFlashBanner({
       ref={paperRef}
       role="alert"
       data-breaking-flash-banner
-      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 border-cv-line ${macro ? "border-l-cv-info" : "border-l-cv-danger"} bg-cv-layer/95 px-3 py-2 shadow-2xl`}
+      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 ${
+        surge
+          ? "border-violet-500/70 border-l-[#a855f7]"
+          : macro
+            ? "border-cv-line border-l-cv-info"
+            : "border-cv-line border-l-cv-danger"
+      } bg-cv-layer/95 px-3 py-2 shadow-2xl`}
     >
       <span
-        className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] text-cv-bg ${macro ? "bg-cv-info" : "bg-cv-danger"}`}
+        className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] ${
+          surge
+            ? "bg-[#a855f7] text-[#160a2a]"
+            : macro
+              ? "bg-cv-info text-cv-bg"
+              : "bg-cv-danger text-cv-bg"
+        }`}
+        data-breaking-flash-badge
       >
         <LineIcon name="bolt" size={14} />
-        {en ? "BREAKING" : "속보"}
+        {surge ? (en ? "MARKET SURGE" : "실물시장 급변") : en ? "BREAKING" : "속보"}
       </span>
       <div className="min-w-0 flex-1">
         {clickable ? (
