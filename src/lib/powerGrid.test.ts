@@ -13,8 +13,6 @@ import {
   type PowerPoint,
 } from "@/lib/powerGrid";
 
-const DAY = 24 * 60 * 60_000;
-
 function ukRow(
   startTime: string,
   price: number,
