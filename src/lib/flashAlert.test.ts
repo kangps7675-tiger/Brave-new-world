@@ -11,6 +11,7 @@ import {
   flashTone,
   FLASH_PULSES,
   FLASH_PULSE_MS,
+  FLASH_PRIORITY,
   FLASH_SAME_KIND_GAP_MS,
   flashPulseDelays,
   flashTotalMs,
@@ -31,6 +32,7 @@ function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAl
     category: null,
     market: null,
     macro: null,
+    marketSurge: null,
     lat: null,
     lng: null,
     at,
@@ -38,21 +40,22 @@ function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAl
 }
 
 describe("번쩍임 시간", () => {
-  it("급등·급락은 세 번, 속보는 여섯 번 튄다", () => {
+  it("급등·급락·실물시장 급변은 세 번, 속보는 여섯 번 튄다", () => {
     expect(FLASH_PULSES.surge).toBe(3);
     expect(FLASH_PULSES.drop).toBe(3);
     expect(FLASH_PULSES.breaking).toBe(6);
+    expect(FLASH_PULSES.market_surge).toBe(3);
   });
 
   it("급등·급락은 1.2~1.3초, 속보는 2.5~3초 안에 끝난다. 초당 3회를 넘지 않는 선(광과민 안전)", () => {
-    for (const kind of ["surge", "drop"] as const) {
+    for (const kind of ["surge", "drop", "market_surge"] as const) {
       expect(flashTotalMs(kind)).toBeGreaterThanOrEqual(1_100);
       expect(flashTotalMs(kind)).toBeLessThanOrEqual(1_300);
     }
     expect(flashTotalMs("breaking")).toBeGreaterThanOrEqual(2_500);
     expect(flashTotalMs("breaking")).toBeLessThanOrEqual(3_000);
     // 1초에 3회를 넘는 섬광은 광과민 발작을 일으킨다 — 펄스 간격이 333ms 아래로 내려가면 안 된다
-    for (const kind of ["surge", "drop", "breaking"] as const) {
+    for (const kind of ["surge", "drop", "breaking", "market_surge"] as const) {
       expect(FLASH_PULSE_MS[kind]).toBeGreaterThanOrEqual(334);
       expect(1_000 / FLASH_PULSE_MS[kind]).toBeLessThan(3);
     }
@@ -80,12 +83,26 @@ describe("번쩍임 시간", () => {
     }
   });
 
-  it("색은 종류마다 다르다 — 급등 초록, 급락 붉은색, 속보 호박빛", () => {
+  it("색은 종류마다 다르다 — 급등 초록, 급락 붉은색, 속보 호박빛, 실물시장 급변 보라", () => {
     expect(FLASH_EDGE_STRONG.surge).toBe("#22C55E");
     expect(FLASH_EDGE_STRONG.drop).toBe("#F43F5E");
     expect(FLASH_EDGE_STRONG.breaking).toBe("#F59E0B");
+    expect(FLASH_EDGE_STRONG.violet).toBe("#a855f7");
     const all = Object.values(FLASH_EDGE_STRONG).concat(Object.values(FLASH_EDGE_SOFT));
     for (const color of all) expect(color).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+
+  it("market_surge는 보라(violet) 톤이다 — 거시(macro)가 붙어도 실물 급변이 먼저다", () => {
+    expect(flashTone({ kind: "market_surge" })).toBe("violet");
+    expect(flashTone({ kind: "market_surge", macro: {} })).toBe("violet");
+    expect(flashTone({ kind: "breaking", macro: {} })).toBe("macro");
+    expect(flashTone({ kind: "surge" })).toBe("surge");
+  });
+
+  it("실물시장 급변 배너는 세기 2 — 속보를 이기고 폴리마켓과 같은 세기다", () => {
+    expect(FLASH_PRIORITY.market_surge).toBe(2);
+    expect(shouldFlashEdge(edgeOf("market_surge", 1_100), edgeOf("breaking", 1_000), 1_100)).toBe(true);
+    expect(shouldFlashEdge(edgeOf("market_surge", 1_100), edgeOf("surge", 1_000), 1_100)).toBe(false);
   });
 });
 

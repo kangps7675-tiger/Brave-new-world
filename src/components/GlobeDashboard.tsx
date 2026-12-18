@@ -136,6 +136,8 @@ import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
+import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
+import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { armArrivalAudioWake } from "@/lib/arrivalSound";
@@ -8274,6 +8276,9 @@ export function GlobeDashboard({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
+      {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}
+      <MarketSurgeWatcher enabled={!landingCurtainActive} />
+      <CommodityPolymarketChart lang={labelLanguage} />
       {/* 첫 화면 카드: 24시간 동안 예측시장이 크게 움직인 사안과 같은 시간대 속보 */}
       {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (
         <MarketMoversCard
