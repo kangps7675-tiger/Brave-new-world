@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OfficialRecordA4Modal, resolveDirectAgencyKind } from "./OfficialRecordA4Modal";
+import { OfficialRecordA4Modal, resolveAgencyDirectBadge, resolveDirectAgencyKind, safeHttpUrl } from "./OfficialRecordA4Modal";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
 function record(over: Partial<OfficialRecord> = {}): OfficialRecord {
@@ -111,7 +111,7 @@ describe("A4 공식 원문 전보 창", () => {
         id: "other:1",
         sourceId: "other" as never,
         source: "Some Agency Wire",
-        agency: "Some Agency",
+        agency: "",
       }),
     ]);
     expect(generic).toContain('data-agency-direct="generic"');
@@ -136,10 +136,83 @@ describe("A4 공식 원문 전보 창", () => {
     expect(federalRegister).toContain("FEDERAL REGISTER DIRECT");
 
     const generic = render(true, [
-      record({ id: "other:1", sourceId: "other" as never, source: "Some Agency Wire", agency: "Some Agency" }),
+      record({ id: "other:1", sourceId: "other" as never, source: "Some Agency Wire", agency: "" }),
     ]);
     expect(generic).toContain('data-agency-direct="generic"');
     expect(generic).toContain("OFFICIAL PUBLIC RECORD");
+  });
+
+  it("연방관보에 실렸어도 문서를 낸 당사자 기관을 직통 배지로 쓴다", () => {
+    const state = render(false, [
+      record({
+        id: "fr:state-1",
+        sourceId: "federal-register",
+        source: "Federal Register",
+        agency: "Department of State",
+      }),
+    ]);
+    expect(state).toContain('data-agency-direct="state"');
+    expect(state).toContain("미 국무부 직통");
+    expect(state).not.toContain("미 연방관보 직통");
+
+    const stateEn = render(true, [
+      record({
+        id: "fr:state-1",
+        sourceId: "federal-register",
+        source: "Federal Register",
+        agency: "Department of State",
+      }),
+    ]);
+    expect(stateEn).toContain("U.S. DEPT. OF STATE DIRECT");
+    expect(stateEn).not.toContain("FEDERAL REGISTER DIRECT");
+  });
+
+  it("주요 발행 기관을 한국어·영문 직통 배지로 매핑한다", () => {
+    const ko = (agency: string) => resolveAgencyDirectBadge({ agency }).ko;
+    const en = (agency: string) => resolveAgencyDirectBadge({ agency }).en;
+
+    expect(ko("Department of State")).toBe("미 국무부 직통");
+    expect(en("Department of State")).toBe("U.S. DEPT. OF STATE DIRECT");
+    expect(ko("U.S. Department of War (DoD)")).toBe("미 국방부(DoD) 직통");
+    expect(ko("U.S. Department of the Treasury · Office of Foreign Assets Control (OFAC)")).toBe("미 재무부(OFAC) 직통");
+    expect(ko("Department of the Treasury")).toBe("미 재무부 직통");
+    expect(en("Department of the Treasury")).toBe("U.S. TREASURY DIRECT");
+    expect(ko("Department of Commerce")).toBe("미 상무부 직통");
+    expect(ko("Bureau of Industry and Security")).toBe("미 상무부 직통");
+    expect(en("Bureau of Industry and Security")).toBe("U.S. DEPT. OF COMMERCE DIRECT");
+    expect(ko("Department of Energy")).toBe("미 에너지부 직통");
+    expect(ko("Executive Office of the President")).toBe("미 백악관 직통");
+    expect(ko("White House")).toBe("미 백악관 직통");
+    expect(en("White House")).toBe("U.S. WHITE HOUSE DIRECT");
+    expect(ko("Federal Reserve")).toBe("미 연준(Fed) 직통");
+    expect(en("Federal Reserve")).toBe("U.S. FEDERAL RESERVE DIRECT");
+  });
+
+  it("매핑에 없는 기관명은 기관 원문 그대로 직통 배지를 만든다", () => {
+    const ita = render(false, [
+      record({
+        id: "fr:ita-1",
+        sourceId: "federal-register",
+        source: "Federal Register",
+        agency: "International Trade Administration",
+      }),
+    ]);
+    expect(ita).toContain('data-agency-direct="agency"');
+    expect(ita).toContain("International Trade Administration 직통");
+    expect(ita).not.toContain("연방관보");
+
+    const coastGuard = resolveAgencyDirectBadge({ agency: "Coast Guard" });
+    expect(coastGuard.ko).toBe("Coast Guard 직통");
+    expect(coastGuard.en).toBe("COAST GUARD DIRECT");
+  });
+
+  it("당사자 기관이 비었을 때만 sourceId 기준으로 직통 배지를 떨어뜨린다", () => {
+    expect(resolveAgencyDirectBadge({ sourceId: "federal-register", agency: "" }).ko).toBe("미 연방관보 직통");
+    expect(resolveAgencyDirectBadge({ sourceId: "federal-register", agency: "   " }).en).toBe("FEDERAL REGISTER DIRECT");
+    expect(resolveAgencyDirectBadge({ sourceId: "dod", agency: null }).ko).toBe("미 국방부(DoD) 직통");
+    expect(resolveAgencyDirectBadge({ sourceId: "ofac", agency: null }).ko).toBe("미 재무부(OFAC) 직통");
+    expect(resolveAgencyDirectBadge({ sourceId: "ofac", agency: null }).en).toBe("U.S. TREASURY (OFAC) DIRECT");
+    expect(resolveAgencyDirectBadge({ sourceId: "other" as never, agency: null }).ko).toBe("공식 원문 직통");
   });
 
   it("기관 인장 그림 없이 텍스트 배지와 타자기 헤더만 남긴다", () => {
@@ -156,5 +229,31 @@ describe("A4 공식 원문 전보 창", () => {
     expect(resolveDirectAgencyKind({ agency: "Office of Foreign Assets Control" })).toBe("ofac");
     expect(resolveDirectAgencyKind({ source: "Federal Register" })).toBe("federal-register");
     expect(resolveDirectAgencyKind({ source: "Unknown Wire" })).toBe("generic");
+  });
+
+  it("머리말 직통 배지 옆에 원문 바로가기 버튼을 단다", () => {
+    const ko = render(false, [record()]);
+    expect(ko).toContain("data-a4-head-source-link");
+    expect(ko).toContain("원문 열기 ↗");
+    expect(ko).toMatch(/<a[^>]*href="https:\/\/ofac\.treasury\.gov\/recent-actions\/20261217"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*data-a4-head-source-link/);
+    expect(ko).not.toContain(">https://ofac.treasury.gov/recent-actions/20261217<");
+
+    const en = render(true, [record()]);
+    expect(en).toContain("data-a4-head-source-link");
+    expect(en).toContain("OPEN ORIGINAL ↗");
+  });
+
+  it("원문 주소가 비었거나 http(s)가 아니면 머리말·하단 링크를 그리지 않는다", () => {
+    for (const bad of ["", "   ", "javascript:alert(1)", "data:text/html,hi", "/relative/path"]) {
+      const html = render(false, [record({ sourceUrl: bad })]);
+      expect(html).not.toContain("data-a4-head-source-link");
+      expect(html).not.toContain("data-a4-source-link");
+      expect(html).not.toContain("javascript:");
+      expect(html).not.toContain("원문 열기 ↗");
+    }
+    expect(safeHttpUrl("https://www.war.gov/News/2026/1")).toBe("https://www.war.gov/News/2026/1");
+    expect(safeHttpUrl("http://example.com/a")).toBe("http://example.com/a");
+    expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
+    expect(safeHttpUrl("  ")).toBeNull();
   });
 });

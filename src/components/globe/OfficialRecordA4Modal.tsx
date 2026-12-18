@@ -15,23 +15,66 @@ const STAMP_RED = "#8e2a20";
 
 type DirectAgencyKind = "dod" | "ofac" | "federal-register" | "generic";
 
-type DirectAgencySpec = {
-  /** 기관별 잉크색 — 국방부 네이비, OFAC 딥그린, 연방관보 버건디 */
+export type DirectAgencyBadge = {
+  /** data-agency-direct 값으로 쓰는 배지 종류 */
+  kind: string;
+  /** 기관별 잉크색 — 국방부·국무부 네이비, OFAC·재무부·연준 딥그린, 백악관·연방관보 버건디 */
   ink: string;
   ko: string;
   en: string;
 };
 
-const DIRECT_AGENCY: Record<DirectAgencyKind, DirectAgencySpec> = {
-  dod: { ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
-  ofac: { ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
-  "federal-register": { ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
-  generic: { ink: "#2e2920", ko: "공식 원문 직통", en: "OFFICIAL PUBLIC RECORD" },
+const DIRECT_AGENCY: Record<DirectAgencyKind, DirectAgencyBadge> = {
+  dod: { kind: "dod", ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
+  ofac: { kind: "ofac", ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
+  "federal-register": { kind: "federal-register", ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
+  generic: { kind: "generic", ink: "#2e2920", ko: "공식 원문 직통", en: "OFFICIAL PUBLIC RECORD" },
 };
+
+/** 실제 문서를 발행한 당사자 기관(record.agency)을 먼저 읽어 직통 배지를 고른다. */
+const AGENCY_BADGE_RULES: ReadonlyArray<{ re: RegExp; badge: DirectAgencyBadge }> = [
+  {
+    re: /\b(ofac|office of foreign assets control)\b/i,
+    badge: { kind: "ofac", ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
+  },
+  {
+    re: /\b(department of state|state department)\b/i,
+    badge: { kind: "state", ink: "#1b365d", ko: "미 국무부 직통", en: "U.S. DEPT. OF STATE DIRECT" },
+  },
+  {
+    re: /\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i,
+    badge: { kind: "dod", ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
+  },
+  {
+    re: /\bdepartment of the treasury\b|\btreasury\b/i,
+    badge: { kind: "treasury", ink: "#1b4d3e", ko: "미 재무부 직통", en: "U.S. TREASURY DIRECT" },
+  },
+  {
+    re: /\b(department of commerce|bureau of industry and security|industry and security)\b/i,
+    badge: { kind: "commerce", ink: "#1b365d", ko: "미 상무부 직통", en: "U.S. DEPT. OF COMMERCE DIRECT" },
+  },
+  {
+    re: /\bdepartment of energy\b/i,
+    badge: { kind: "energy", ink: "#1b365d", ko: "미 에너지부 직통", en: "U.S. DEPT. OF ENERGY DIRECT" },
+  },
+  {
+    re: /\b(executive office of the president|white house)\b/i,
+    badge: { kind: "whitehouse", ink: "#6b1d2f", ko: "미 백악관 직통", en: "U.S. WHITE HOUSE DIRECT" },
+  },
+  {
+    re: /\bfederal reserve\b/i,
+    badge: { kind: "fed", ink: "#1b4d3e", ko: "미 연준(Fed) 직통", en: "U.S. FEDERAL RESERVE DIRECT" },
+  },
+  {
+    re: /\bfederal register\b/i,
+    badge: { kind: "federal-register", ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
+  },
+];
 
 /**
  * 발행 기관 문자열에서 직통 출처 배지 종류를 고른다.
  * sourceId가 세 출처 중 하나면 그대로 쓰고, 없거나 낯선 값이면 출처·기관 이름을 읽어 고른다.
+ * agency가 비었을 때의 fallback이다.
  */
 export function resolveDirectAgencyKind({ sourceId, source, agency }: { sourceId?: string | null; source?: string | null; agency?: string | null }): DirectAgencyKind {
   const id = (sourceId ?? "").trim().toLowerCase();
@@ -42,6 +85,34 @@ export function resolveDirectAgencyKind({ sourceId, source, agency }: { sourceId
   if (/\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i.test(text)) return "dod";
   if (/\bfederal register\b/i.test(text)) return "federal-register";
   return "generic";
+}
+
+/**
+ * 직통 출처 배지 — 실제 문서를 낸 당사자 기관(record.agency)을 우선한다.
+ * 기관명이 없을 때만 sourceId 기준(국방부·OFAC·연방관보·기본)으로 떨어진다.
+ */
+export function resolveAgencyDirectBadge({ sourceId, source, agency }: { sourceId?: string | null; source?: string | null; agency?: string | null }): DirectAgencyBadge {
+  const issuer = (agency ?? "").trim();
+  if (issuer) {
+    const matched = AGENCY_BADGE_RULES.find((rule) => rule.re.test(issuer));
+    if (matched) return matched.badge;
+    return { kind: "agency", ink: "#2e2920", ko: `${issuer} 직통`, en: `${issuer.toUpperCase()} DIRECT` };
+  }
+  return DIRECT_AGENCY[resolveDirectAgencyKind({ sourceId, source, agency })];
+}
+
+/**
+ * 원문 링크는 빈 값이나 http(s)가 아닌 주소를 그리지 않는다.
+ */
+export function safeHttpUrl(value: string | null | undefined): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? raw : null;
+  } catch {
+    return null;
+  }
 }
 
 export type OfficialRecordA4ModalProps = {
@@ -91,9 +162,10 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
   const record = records[safeIndex]!;
   const countries = record.countries.map((c) => countryDisplayName(c, en ? "en" : "ko")).filter(Boolean);
   const stampLabel = en ? "PRIMARY OFFICIAL RECORD // ORIGINAL" : "PRIMARY OFFICIAL RECORD // 1차 공식 원문";
-  const directKind = resolveDirectAgencyKind({ sourceId: record.sourceId, source: record.source, agency: record.agency });
-  const direct = DIRECT_AGENCY[directKind];
+  const direct = resolveAgencyDirectBadge({ sourceId: record.sourceId, source: record.source, agency: record.agency });
+  const directKind = direct.kind;
   const directLabel = en ? direct.en : direct.ko;
+  const sourceHref = safeHttpUrl(record.sourceUrl);
   const classLabel = en ? "CLASS: TIER-1" : "CLASS: TIER-1 (1등급)";
   const divider = "……………………………………………………………………………………";
 
@@ -143,13 +215,27 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
               <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
                 {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
               </p>
-              <span
-                className="mt-1.5 inline-block border-2 px-1.5 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
-                style={{ borderColor: direct.ink, color: direct.ink }}
-                data-agency-direct={directKind}
-              >
-                {directLabel}
-              </span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span
+                  className="inline-block border-2 px-1.5 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                  style={{ borderColor: direct.ink, color: direct.ink }}
+                  data-agency-direct={directKind}
+                >
+                  {directLabel}
+                </span>
+                {sourceHref ? (
+                  <a
+                    href={sourceHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 border-2 px-2 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                    style={{ borderColor: INK, color: INK, background: PAPER }}
+                    data-a4-head-source-link
+                  >
+                    {en ? "OPEN ORIGINAL ↗" : "원문 열기 ↗"}
+                  </a>
+                ) : null}
+              </div>
             </div>
             <button
               type="button"
@@ -307,19 +393,18 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
               {en ? "Issuer: " : "발행 기관: "}
               {record.agency}
             </p>
-            <a
-              href={record.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center gap-1 border-2 px-3 py-1.5 font-mono text-micro font-bold uppercase underline decoration-1 underline-offset-2"
-              style={{ borderColor: INK, color: INK, background: PAPER }}
-              data-a4-source-link
-            >
-              {en ? "OPEN OFFICIAL SOURCE ↗" : "원문 출처 열기 ↗"}
-            </a>
-            <p className="mt-1.5 break-all font-mono text-micro leading-snug" style={{ color: FAINT }} data-a4-source-url>
-              {record.sourceUrl}
-            </p>
+            {sourceHref ? (
+              <a
+                href={sourceHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex items-center gap-1 border-2 px-3 py-1.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                style={{ borderColor: INK, color: INK, background: PAPER }}
+                data-a4-source-link
+              >
+                {en ? "OPEN OFFICIAL SOURCE ↗" : "원문 출처 열기 ↗"}
+              </a>
+            ) : null}
           </section>
 
           <p className="mt-3 text-center font-mono text-micro uppercase tracking-[0.14em]" style={{ color: FAINT }}>
