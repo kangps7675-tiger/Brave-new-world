@@ -64,12 +64,18 @@ import { LineIcon } from "@/components/ui/LineIcon";
  * 테두리와 배너는 따로 산다. 폴리마켓 번쩍임이 속보보다 세도, 이미 선 속보 배너는 제 시간을 채운다.
  */
 /**
- * 속보 배너를 눌렀을 때 — 매크로 배너면 같은 양피지 리포트를 열고, 좌표가 있으면 그 자리로 간다.
+ * 속보 배너를 눌렀을 때 — 실물 시장 급변이면 겹침 차트를, 매크로 배너면 매크로 리포트를 연다.
+ * 그 밖의 속보 배너는 좌표가 있으면 지구본을 그 자리로 옮기고(`onFlyTo`),
+ * 배너가 가리킨 속보의 양피지 사건 파일(근거·교차검증)도 함께 연다(`onOpenBreakingDossier`).
  * 어느 쪽이든 배너는 내린다. 누른 결과를 한 곳에 모아 단위 테스트가 그대로 부를 수 있게 한다.
  */
 export function activateFlashBanner(
   alert: FlashAlert,
-  handlers: { onFlyTo?: (lat: number, lng: number) => void } = {},
+  handlers: {
+    onFlyTo?: (lat: number, lng: number) => void;
+    /** 속보 배너를 눌렀을 때 그 속보의 양피지 사건 파일을 연다 */
+    onOpenBreakingDossier?: (alert: FlashAlert) => void;
+  } = {},
 ): void {
   if (alert.marketSurge) {
     openCommodityOverlay(alert.marketSurge.symbol);
@@ -82,6 +88,11 @@ export function activateFlashBanner(
     return;
   }
   if (alert.lat != null && alert.lng != null) handlers.onFlyTo?.(alert.lat, alert.lng);
+  // 속보 배너는 지도로 가는 것과 함께 그 속보의 양피지 사건 파일을 바로 연다.
+  // 실물 시장 급변인데 값이 비어(정규화에서 버려져) 일반 속보처럼 남은 건은 열지 않는다.
+  if (alert.kind !== "market_surge" && alert.title.trim()) {
+    handlers.onOpenBreakingDossier?.(alert);
+  }
   dismissFlashBanner(alert.id);
 }
 
@@ -104,10 +115,13 @@ export function activateBreakingAsset(
 export function FlashAlertOverlay({
   lang,
   onFlyTo,
+  onOpenBreakingDossier,
 }: {
   lang: LabelLanguage;
   /** 배너를 눌렀을 때 그 좌표로 — 없으면 배너는 닫기만 된다 */
   onFlyTo?: (lat: number, lng: number) => void;
+  /** 속보 배너를 눌렀을 때 그 속보의 양피지 사건 파일을 연다 */
+  onOpenBreakingDossier?: (alert: FlashAlert) => void;
 }) {
   const en = lang === "en";
   const reducedMotion = useReducedMotion();
@@ -164,8 +178,8 @@ export function FlashAlertOverlay({
   }, [banner]);
 
   const openBanner = useCallback(
-    (alert: FlashAlert) => activateFlashBanner(alert, { onFlyTo }),
-    [onFlyTo],
+    (alert: FlashAlert) => activateFlashBanner(alert, { onFlyTo, onOpenBreakingDossier }),
+    [onFlyTo, onOpenBreakingDossier],
   );
   /** 속보 제목·본문에 실제로 걸리는 자산만 — 데이터가 없으면 빈 배열이다 */
   const bannerChips = useMemo(() => {
@@ -299,7 +313,9 @@ export function BreakingFlashBanner({
   const macro = alert.macro ?? null;
   /** 실물 시장 급변 — 보라색 테두리·배지, 누르면 원자재×폴리마켓 겹침 차트 */
   const surge = alert.marketSurge ?? null;
-  const clickable = hasCoords || macro != null || surge != null;
+  /** 보통 속보는 좌표가 없어도 누르면 양피지 사건 파일이 열린다 */
+  const opensDossier = !surge && !macro && alert.kind !== "market_surge";
+  const clickable = hasCoords || macro != null || surge != null || opensDossier;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
   const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
@@ -325,8 +341,8 @@ export function BreakingFlashBanner({
         ? "Open macro report →"
         : "매크로 리포트 열기 →"
       : en
-        ? "Go to location →"
-        : "위치로 가기 →";
+        ? "Open case file →"
+        : "사건 파일 열기 →";
   const openTitle = surge
     ? en
       ? "Open commodity × Polymarket overlap chart"
@@ -336,8 +352,8 @@ export function BreakingFlashBanner({
         ? "Open the macro report"
         : "매크로 리포트 열기"
       : en
-        ? "Fly to the new event"
-        : "새 사건 자리로 이동";
+        ? "Open the case file"
+        : "양피지 사건 파일 열기";
   /** 실물 시장 급변은 등락률 숫자만 초록/빨강 — 테두리·배지는 보라색 */
   const surgeTone = surge ? tickerChangeTone(surge.changePercent) : "flat";
   const surgeToneText = {

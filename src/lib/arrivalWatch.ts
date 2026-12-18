@@ -38,6 +38,10 @@ export type ArrivalItem = {
   text?: string | null;
   /** 좌표가 출처가 직접 보낸 값인가(Liveuamap·UKMTO·NGA·사건 파일). false면 제목·본문에서 추정한 값이다 */
   coordsFromSource?: boolean;
+  /** 원문 주소 — 배너를 눌렀을 때 같은 주소의 기사로 사건 파일을 찾는다. 없으면 null */
+  url?: string | null;
+  /** 원문 발행 시각(ISO) — 뉴스 목록에 없을 때 즉석 사건의 발행 시각으로 쓴다. 없으면 null */
+  publishedAt?: string | null;
 };
 
 /** 속보 한 건에 붙는 예측 마켓 — 부르는 쪽이 마켓 목록을 들고 판단한다 */
@@ -236,6 +240,10 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
           market: banner.market,
           lat: located?.lat ?? banner.item.lat,
           lng: located?.lng ?? banner.item.lng,
+          // 배너를 누르면 이 속보의 양피지 사건 파일을 연다 — 같은 글을 찾을 단서를 함께 싣는다
+          newsId: banner.item.id,
+          url: banner.item.url ?? null,
+          publishedAt: banner.item.publishedAt ?? null,
         },
         now,
       );

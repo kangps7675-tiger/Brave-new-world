@@ -248,6 +248,33 @@ describe("속보 도착 → 화면 번쩍임", () => {
     expect(getFlashAlertState().edge?.kind).toBe("breaking");
   });
 
+  it("배너에 원본 속보 id·원문 주소·발행 시각을 함께 싣는다 — 누르면 사건 파일을 찾을 단서", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "news-42",
+            title: "호르무즈 통항 중단",
+            lat: 26.5,
+            lng: 56.2,
+            source: "Reuters",
+            category: "strike" as const,
+            url: "https://example.com/story",
+            publishedAt: "2026-12-18T20:00:00.000Z",
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.newsId).toBe("news-42");
+    expect(banner?.url).toBe("https://example.com/story");
+    expect(banner?.publishedAt).toBe("2026-12-18T20:00:00.000Z");
+  });
+
   it("추정 좌표가 속보 내용과 다르면 내용에서 찾은 곳으로 날아갈 좌표를 맞춘다", () => {
     noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
     noteArrivalSnapshot(
