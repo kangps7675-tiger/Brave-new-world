@@ -38,7 +38,7 @@ export function SegmentedDockPanel({
       <div
         role="tablist"
         aria-label={en ? "Panel views" : "칸 안 화면"}
-        className={`sticky top-0 z-10 flex flex-wrap gap-1 border-b ${DESK_HAIRLINE} bg-[#0d0a06]/96 px-1.5 py-1`}
+        className={`sticky top-0 z-10 flex flex-wrap gap-1 border-b ${DESK_HAIRLINE} bg-cv-bg px-1.5 py-1`}
       >
         {views.map((view) => {
           const on = view.id === current.id;
@@ -52,13 +52,13 @@ export function SegmentedDockPanel({
               data-dock-view={view.id}
               className={`flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-micro transition motion-reduce:transition-none ${
                 on
-                  ? "border-amber-500/60 bg-amber-500/20 text-amber-50"
-                  : "border-amber-600/25 text-amber-200/60 hover:text-amber-50"
+                  ? "border-cv-focus bg-cv-layer2 text-cv-text"
+                  : "border-cv-line bg-cv-layer text-cv-text2 hover:bg-cv-layer2 hover:text-cv-text"
               }`}
             >
               <span className="truncate">{view.label}</span>
               {typeof view.count === "number" && view.count > 0 ? (
-                <span className="rounded-sm bg-amber-500/25 px-1 font-mono text-micro text-amber-50">{view.count}</span>
+                <span className="rounded-sm bg-cv-line px-1 font-mono text-micro text-cv-text">{view.count}</span>
               ) : null}
             </button>
           );
