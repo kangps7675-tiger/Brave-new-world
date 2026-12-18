@@ -43,6 +43,12 @@ const IntelNewsSheet = dynamic(
   { ssr: false },
 );
 import { MapAttributionBar } from "@/components/MapAttributionBar";
+import { HudHideToggle } from "@/components/globe/HudHideToggle";
+import {
+  shouldToggleHudHideOnKeyDown,
+  syncHudHiddenAttribute,
+  toggleHudHidden,
+} from "@/lib/hudHide";
 
 import { useCompactUi } from "@/hooks/useCompactUi";
 import { usePhoneUi } from "@/hooks/usePhoneUi";
@@ -784,6 +790,8 @@ export function GlobeDashboard({
   const isCompactUi = useCompactUi();
   // 폰: 지구본을 mount하지 않고 텍스트/알림 뷰만. 태블릿/데스크톱만 3D 지구본.
   const isPhoneUi = usePhoneUi();
+  /** HUD 숨기기 — 지구본만 남기고 화면 UI를 감춘다 (H 키 또는 왼쪽 아래 눈 단추) */
+  const [hudHidden, setHudHidden] = useState(false);
   /** 768px 미만 — 첫 화면을 지구본 대신 사건 카드 피드로 (폰은 MobileHomeView의 첫 탭) */
   const isMobileFeedViewport = useMobileFeedViewport();
   const [mobileFeedPane, setMobileFeedPane] = useState<MobileFeedPane>("feed");
@@ -809,6 +817,23 @@ export function GlobeDashboard({
   const [purposeJobDone, setPurposeJobDone] = useState(false);
   const [purposeJobChecked, setPurposeJobChecked] = useState(false);
   const [purposeJobForced, setPurposeJobForced] = useState(false);
+
+  // HUD 숨김 상태를 body 속성에 반영한다 — 숨김 중에는 지구본과 복귀 단추만 보인다
+  useEffect(() => {
+    syncHudHiddenAttribute(hudHidden);
+    return () => syncHudHiddenAttribute(false);
+  }, [hudHidden]);
+
+  // H 키로 HUD 숨김을 뒤집는다 — 입력창·contentEditable 안에서는 듣지 않는다
+  useEffect(() => {
+    if (isPhoneUi) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!shouldToggleHudHideOnKeyDown(event, event.target, document.activeElement)) return;
+      setHudHidden(toggleHudHidden);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isPhoneUi]);
 
   /** 오늘의 투어 — 분쟁 상위 장면 순차 재생 */
   const [tourActive, setTourActive] = useState(false);
@@ -7618,6 +7643,14 @@ export function GlobeDashboard({
           <div className={`absolute inset-0 ${zc("mapControl")}`} data-mobile-feed-host>
             {mobileEventFeedNode}
           </div>
+        ) : null}
+
+        {!isPhoneUi ? (
+          <HudHideToggle
+            hidden={hudHidden}
+            lang={labelLanguage}
+            onToggle={() => setHudHidden(toggleHudHidden)}
+          />
         ) : null}
       </section>
         </div>

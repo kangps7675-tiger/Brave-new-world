@@ -467,3 +467,11 @@ RSS·기사 페이지 og:image·메일 링크 카드·연관 사진·등불 카�
 - 알파 곡선의 지수를 1.35에서 1.7로 올렸다. 얇은 구름은 더 비치고, 두꺼운 핵은 상한(0.92)까지 같게 올라간다.
 - 숫자 모두 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 NOAA 타일을 받지 못해 실제 모습은 못 봤다. 구름이 너무 탁하거나 하얗게 날면 `CLOUD_LOW_TINT_RGB`, `CLOUD_TINT_LOW_LUMA`, `CLOUD_ALPHA_GAMMA`부터 만진다.
 - 한계: 밤 쪽 구름은 여전히 밤 음영 위에 그려져서 낮 쪽과 같은 밝기다. 구름이 야경 불빛을 가리지도 않는다. 레이어 순서를 바꿔야 하는 일이라 이 변경에 넣지 않았다.
+
+## HUD 숨김은 지구본만 남긴다 (2026-12-18)
+
+단축키 `H`나 왼쪽 아래 눈 단추(`HudHideToggle`)로 화면 UI를 한 번에 감춘다. 다시 누르면 그대로 돌아온다.
+- 상태는 `src/lib/hudHide.ts`(`toggleHudHidden`·`isHudHideKey`·`shouldIgnoreHudHideKey`)가 정한다. `GlobeDashboard`가 `hudHidden`을 들고 `document.body`의 `data-hud-hidden`을 맞춘다.
+- 숨김은 `globals.css`가 맡는다. `body[data-hud-hidden="true"] *`에 `visibility: hidden !important`를 걸고 `data-hud-keep`가 붙은 지구본 캔버스(`GlobeMapCanvas`의 `.globe-shell`)와 복귀 단추만 다시 보인다. 패널을 언마운트하지 않아 열어 둔 창·레이어 상태는 그대로 남는다. 숨김 중에는 `.globe-shell`의 아래 이동을 풀어 화면을 꽉 채운다.
+- `H`는 `<input>`·`<textarea>`·`<select>`·`contentEditable`·`role=textbox` 안에서는 듣지 않고, Ctrl/⌘/Alt 조합·키 반복·IME 조합 중에도 듣지 않는다. 폰 UI(`isPhoneUi`)에는 지구본이 없어 단추와 단축키를 켜지 않는다.
+- 한계: 실제 브라우저 화면은 못 봤다. `visibility` 방식이라 숨김 중에도 숨은 패널의 타이머·폴링은 그대로 돈다.

@@ -32,6 +32,7 @@ export function GlobeMapCanvas({
   return (
     <div
       ref={containerRef}
+      data-hud-keep="true"
       className="globe-shell relative z-0 isolate h-full w-full overflow-hidden"
       style={{
         backgroundColor: containerBackgroundColor,
