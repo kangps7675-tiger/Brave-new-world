@@ -79,20 +79,51 @@ describe("전 세계 야경 레이어 목록", () => {
     }
   });
 
-  it("전 세계 층은 바탕지도 길 불빛이 켜진 뒤에야 서서히 꺼져 줌인 중에 디테일이 끊기지 않는다", async () => {
+  it("전 세계 층은 바탕지도 불빛과 빈틈없이 겹치며 서서히 꺼져 줌인 중에 디테일이 끊기지 않는다", async () => {
     const { CITY_GLOW_SPECS } = await import("./nightSideLayer");
-    const majorStart = CITY_GLOW_SPECS.find((c) => c.id === "night-road-glow-major")!.fadeFrom;
+    const glowStart = Math.min(...CITY_GLOW_SPECS.map((c) => c.fadeFrom));
+    const roadStart = CITY_GLOW_SPECS.find((c) => c.id === "night-road-glow-major")!.fadeFrom;
     const lampStart = CITY_GLOW_SPECS.find((c) => c.id === "night-lamps-major")!.fadeFrom;
+    const ratioAt = (spec: (typeof NIGHT_LIGHTS_GLOBAL_SPECS)[number], z: number) => {
+      const st = spec.stops;
+      if (z <= st[0][0]) return st[0][1];
+      for (let i = 1; i < st.length; i += 1) {
+        if (z <= st[i][0]) {
+          const [a, b] = [st[i - 1], st[i]];
+          return a[1] + ((b[1] - a[1]) * (z - a[0])) / (b[0] - a[0]);
+        }
+      }
+      return st[st.length - 1][1];
+    };
+    const byId = (id: string) => NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!;
+    // 바탕지도 불빛은 줌 7.5 전(6.5)부터 켜지기 시작한다
+    expect(glowStart).toBeLessThanOrEqual(7.5);
     for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
       const last = spec.stops[spec.stops.length - 1];
       expect(last).toEqual([expect.any(Number), 0]);
       expect(last[0]).toBeLessThanOrEqual(12);
-      // 지구 전체용 히트맵은 줌 7에서 꺼진다. 나머지는 바탕지도 큰 길 선이 켜진 뒤에 꺼진다
-      if (spec.kind === "heatmap") continue;
-      const firstDrop = spec.stops.find((st, i) => i > 0 && st[1] < spec.stops[i - 1][1])!;
-      expect(firstDrop[0]).toBeGreaterThan(majorStart);
+      // 바탕지도 불빛이 켜지기 시작하는 줌에도 전역 층이 살아 있어야 중간에 비지 않는다
+      expect(ratioAt(spec, glowStart), `${spec.id} 줌 ${glowStart}`).toBeGreaterThan(0);
+      // 꺼지는 구간(줌 5~12)에 정지점이 촘촘하다
+      const fadeStops = spec.stops.filter(([z]) => z >= 5 && z <= 12).length;
+      expect(fadeStops, `${spec.id} 정지점`).toBeGreaterThanOrEqual(4);
+      // 꺼지는 층은 줌 5 이후에 줄기 시작해 확대와 함께 서서히 옅어진다
+      if (spec.kind !== "heatmap") {
+        const firstDrop = spec.stops.find((st, i) => i > 0 && st[1] < spec.stops[i - 1][1])!;
+        expect(firstDrop[0], spec.id).toBeGreaterThanOrEqual(4.5);
+      }
     }
-    // 점 불빛이 이어받는 줌이 전 세계 층이 완전히 꺼지는 줌보다 늦지 않다
+    // 큰 길·작은 도로·도심 코어·도시 테두리는 바탕지도 길 불빛이 켜진 뒤에도 남아 겹쳐 교대한다
+    for (const id of ["night-places-halo", "night-places-core", "night-urban-edge", "night-roads-major", "night-roads-minor"]) {
+      expect(ratioAt(byId(id), roadStart), `${id} 줌 ${roadStart}`).toBeGreaterThan(0.5);
+      expect(ratioAt(byId(id), 8.5), `${id} 줌 8.5`).toBeGreaterThan(0);
+    }
+    // 지구 전체용 히트맵은 줌 5부터 줄어 바탕지도 길 불빛이 다 켜질 때(10.5) 끝난다
+    const heat = byId("night-places-heat");
+    expect(ratioAt(heat, 5)).toBeLessThan(1);
+    expect(ratioAt(heat, 7.5)).toBeGreaterThan(0);
+    expect(ratioAt(heat, 10.5)).toBe(0);
+    // 가로등 점 불빛이 이어받는 줌이 전 세계 층이 완전히 꺼지는 줌보다 늦지 않다
     expect(lampStart).toBeLessThanOrEqual(12);
   });
 
@@ -148,7 +179,7 @@ describe("전 세계 야경 레이어 목록", () => {
   it("같은 시각에 낮 쪽 도시는 꺼지고 밤 쪽 도시는 켜진다(지구 전체를 볼 때도)", () => {
     const sun = { lat: 0, lon: 127 }; // 한국이 한낮
     const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-places-halo")!;
-    // 줌 5.5(빛무리가 가장 센 지점)의 값. 줌 0~3.5는 히트맵이 맡아 0이다.
+    // 줌 4.5(빛무리가 가장 센 지점)의 값. 줌 0~3은 히트맵이 맡아 0이다.
     const stop = (nightLightsGlobalOpacity(spec, sun) as unknown[])[8];
     expect(evalExpr(stop, { la: 37.5, lo: 127 })).toBe(0); // 서울, 낮
     expect(evalExpr(stop, { la: 40.7, lo: -74 })).toBeGreaterThan(spec.max * 0.9); // 뉴욕, 밤
@@ -170,9 +201,10 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(byKind).toEqual({
       heatmap: "heatmap-opacity",
       circle: "circle-opacity",
-      fill: "fill-opacity",
       line: "line-opacity",
     });
+    // 면 레이어는 이 목록에서 뺐지만 속성 이름 규칙은 남아 있다
+    expect(nightLightsOpacityProp({ kind: "fill" } as Parameters<typeof nightLightsOpacityProp>[0])).toBe("fill-opacity");
   });
 
   it("약한 기기는 도시 점·도시 면적·큰 고속도로만 올리고 작은 도로 파일은 받지 않는다", () => {
@@ -180,7 +212,6 @@ describe("전 세계 야경 레이어 목록", () => {
       "night-places-heat",
       "night-places-halo",
       "night-places-core",
-      "night-urban-fill",
       "night-urban-edge",
       "night-roads-major",
     ]);
@@ -188,7 +219,7 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(nightLightsSourceKeysFor(false).sort()).toEqual(["heat", "places", "roads", "roadsMinor", "urban"]);
   });
 
-  it("지구 전체 줌(0~3)에서는 도시 면·테두리·큰 도로가 주인공이고 히트맵은 옅은 바닥칠이다", () => {
+  it("지구 전체 줌(0~3)에서는 도시 테두리·큰 도로가 도시 모양을 이루고 히트맵은 옅은 바닥칠이며 면 채우기는 없다", () => {
     const at = (id: string, z: number) => {
       const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!;
       const st = spec.stops;
@@ -203,14 +234,17 @@ describe("전 세계 야경 레이어 목록", () => {
         }
       return r * spec.max;
     };
+    const has = (id: string) => NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.id === id);
+    // 2026-12-19 필성 지시 "면 채우기는 빼": 주황 폴리곤 면 레이어는 없다
+    expect(has("night-urban-fill")).toBe(false);
     const heat = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.kind === "heatmap")!;
-    expect(heat.max).toBeLessThanOrEqual(0.5);
+    expect(heat.max).toBeLessThanOrEqual(0.15);
     for (const z of [0, 1, 2, 3]) {
-      expect(at("night-urban-fill", z), `면 줌 ${z}`).toBeGreaterThanOrEqual(0.8);
-      expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeGreaterThanOrEqual(0.9);
+      expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeGreaterThanOrEqual(0.3);
+      expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeLessThanOrEqual(0.35);
       expect(at("night-places-heat", z), `히트맵 줌 ${z}`).toBeLessThan(at("night-urban-edge", z));
     }
-    // 큰 도로는 줌 3에서 다 켜지고, 작은 도시·마을 점은 줌 3~4.5에서 켜져 줌 11~12에 바탕지도에 넘긴다
+    // 큰 도로는 줌 3에서 다 켜지고, 작은 도시·마을 점은 줌 3~4.5에서 켜져 줌 12에 바탕지도에 넘긴다
     expect(at("night-roads-major", 3)).toBeGreaterThan(0.7);
     for (const id of ["night-places-halo", "night-places-core"]) {
       for (const z of [0, 2, 3]) expect(at(id, z), `${id} 줌 ${z}`).toBe(0);
@@ -218,13 +252,47 @@ describe("전 세계 야경 레이어 목록", () => {
       expect(at(id, 8), id).toBeGreaterThan(0);
       expect(at(id, 12), id).toBe(0);
     }
-    // 번지는 광원은 줌 7에서 끝난다
-    expect(at("night-places-heat", 7)).toBe(0);
     // 도시 둘레 번짐은 면이 커진 뒤(줌 5 이후)에만 깔린다
     for (const z of [0, 2, 4]) expect(at("night-urban-halo", z)).toBe(0);
     // 테두리 선은 번짐이 없다
     const edge = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-urban-edge")!;
     expect(edge.paint["line-blur"]).toBeUndefined();
+  });
+
+  it("광원(히트맵·작은 도시 빛무리·도시 면 번짐)을 확실히 줄이고 면 채우기는 빼며 도심 코어·도로는 또렷하게 남긴다", () => {
+    const byId = (id: string) => NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!;
+    const heat = byId("night-places-heat");
+    const halo = byId("night-places-halo");
+    const core = byId("night-places-core");
+    const urbanHalo = byId("night-urban-halo");
+    const edge = byId("night-urban-edge");
+    const alphaOf = (colors: unknown[]) =>
+      colors.filter((_, i) => i % 2 === 1).map((c) => Number(String(c).match(/,([0-9.]+)\)$/)![1]));
+
+    // 2026-12-19 "광원 확실히 줄여야해": 히트맵·작은 도시 빛무리 상한 0.3→0.12, 도시 면 번짐 상한 0.3→0.15
+    expect(heat.max).toBeCloseTo(0.12, 3);
+    expect(halo.max).toBeCloseTo(0.12, 3);
+    expect(urbanHalo.max).toBeCloseTo(0.15, 3);
+    // 주황 폴리곤 면 채우기는 뺐다(면 종류 레이어가 하나도 없다)
+    expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.kind === "fill")).toBe(false);
+    expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.id === "night-urban-fill")).toBe(false);
+    // 히트맵 세기와 저밀도 알파를 낮춰 옅은 주황 안개가 끼지 않는다
+    expect(JSON.stringify(heat.paint["heatmap-intensity"])).toContain("0.7");
+    expect(alphaOf((heat.paint["heatmap-color"] as unknown[]).slice(3))[1]).toBeLessThanOrEqual(0.12);
+    // 빛무리는 번짐이 0.4로 줄고 반경도 이전(1.65·3.3·7.7·13.2)의 2/3 수준이다
+    expect(Number(halo.paint["circle-blur"])).toBeLessThanOrEqual(0.4);
+    const radiusStops = (halo.paint["circle-radius"] as unknown[]).slice(3);
+    const radiusKnobs: number[] = [];
+    for (let i = 1; i < radiusStops.length; i += 2) radiusKnobs.push((radiusStops[i] as unknown[])[2] as number);
+    expect(radiusKnobs).toEqual([1.1, 2.2, 5, 8.6]);
+    // 도심 코어는 빛무리보다 4배 넘게 밝고 번짐도 적어 또렷하다
+    expect(core.max).toBeGreaterThanOrEqual(halo.max * 4);
+    expect(Number(core.paint["circle-blur"])).toBeLessThanOrEqual(0.45);
+    // 도시 테두리는 번짐 없는 선만 아주 옅게 남긴다(상한 0.35, 알파 배율 0.7 → 실제 최대 0.245)
+    expect(edge.max).toBeLessThanOrEqual(0.35);
+    expect(edge.max).toBeLessThan(byId("night-roads-major").max);
+    expect(alphaOf((nightRamp(0.7) as unknown[]).slice(3))).toEqual([0, 0.35, 0.56, 0.644, 0.7]);
+    expect(alphaOf((nightRamp(0.5) as unknown[]).slice(3))).toEqual([0, 0.25, 0.4, 0.46, 0.5]);
   });
 
   it("도시 면은 밝기가 오를수록 갈색빛 주황에서 따뜻한 흰색으로 올라간다", () => {
