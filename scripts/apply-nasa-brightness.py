@@ -4,6 +4,8 @@
 
   python3 scripts/build-night-lights-vector.py <natural-earth-폴더>      # 모양과 인구(p)를 굽는다
   python3 scripts/apply-nasa-brightness.py bm_out/blackmarble_2025_0.05deg.npz   # 그 위에 e를 덮어쓴다
+  python3 scripts/apply-nasa-brightness.py bm_ua/blackmarble_2026_m9-10-11_0.05deg.npz --base bm_out/blackmarble_2025_0.05deg.npz
+      # 월간 합성을 일부 타일(--bbox)만 받았을 때: 받은 타일 안은 월간 값, 밖은 연간 값을 쓴다
 
 도시 점·면적·길이 위성이 본 밝기를 따라가게 한다. 전력 접근률로 나라별 e를 줄이던 보정은 위성이 이미 본 어둠(북한·분쟁지)과
 겹치므로 e에서는 쓰지 않는다. 그 표는 meta.json의 `lightAdjustments`에 기록으로만 남고, 인구(p) 보정은 그대로다.
@@ -100,10 +102,29 @@ def apply(path: Path, sampler: Sampler) -> dict:
     return {"features": len(data["features"]), "dimmed": n_dark, "full": n_full, "bytes": path.stat().st_size}
 
 
+def load_grid(argv: list[str]) -> tuple[np.ndarray, dict]:
+    """합성본을 읽는다. 일부 타일만 담긴 합성본(`covered`)은 `--base` 연간 합성본이 있어야 쓴다."""
+    path = argv[0]
+    base_path = argv[argv.index("--base") + 1] if "--base" in argv else None
+    z = np.load(path)
+    grid = z["rad"].astype(np.float32)
+    info = {"year": int(z["year"]), "product": str(z["product"]) if "product" in z.files else "A4"}
+    if "months" in z.files:
+        info["months"] = [int(m) for m in z["months"]]
+    if "covered" in z.files:
+        if not base_path:
+            sys.exit("이 합성본은 일부 타일만 담았다. --base <연간 npz>를 같이 준다.")
+        b = np.load(base_path)
+        grid = np.where(z["covered"], grid, b["rad"].astype(np.float32))
+        info["baseYear"] = int(b["year"])
+        info["regionalTiles"] = int(z["covered"].sum() // (200 * 200))
+    return grid, info
+
+
 def main() -> None:
-    z = np.load(sys.argv[1])
-    sampler = Sampler(z["rad"].astype(np.float32))
-    year = int(z["year"])
+    grid, info = load_grid(sys.argv[1:])
+    sampler = Sampler(grid)
+    year = info["year"]
     stats = {}
     for name in ("places", "urban", "roads", "roads-minor"):
         stats[name] = apply(OUT / f"{name}.json", sampler)
@@ -112,12 +133,13 @@ def main() -> None:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["bytes"] = {k: v["bytes"] for k, v in stats.items()}
     meta["nasaBrightness"] = {
-        "source": "NASA Black Marble VNP46A4(연간) · Román et al. 2018",
+        "source": ("NASA Black Marble VNP46A3(월간 중앙값) · Román et al. 2018" if info["product"] == "A3" else "NASA Black Marble VNP46A4(연간) · Román et al. 2018"),
         "year": year,
+        **{k: v for k, v in info.items() if k in ("months", "baseYear", "regionalTiles")},
         "refNw": E_REF,
         "noiseFloorNw": NOISE_FLOOR,
         "min": E_MIN,
-        "note": "e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 2025년 연간 평균이라 2026년 정전은 없다.",
+        "note": ("e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 월간 합성은 받은 타일 안에서만 쓰고 나머지는 baseYear 연간 평균이다." if info["product"] == "A3" else "e는 위성이 본 밝기에서 온다. lightAdjustments의 나라별 e 표는 기록으로만 남는다. 2025년 연간 평균이라 2026년 정전은 없다."),
         "dimmed": {k: v["dimmed"] for k, v in stats.items()},
     }
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
