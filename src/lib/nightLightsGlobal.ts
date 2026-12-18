@@ -151,6 +151,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     // 옅은 바닥칠. 도시 테두리(`night-urban-edge`)와 도로 선이 지구 전체 줌부터 주인공이라, 이 층은 면이 1px도 안 되는 작은 도시와
     // 시골 불빛 자리를 메우는 정도로만 남긴다. 번져 보이던 광원은 여기서 왔다(2026-12-19, 필성 지시).
     // 같은 날 02:56 "광원 확실히 줄여야해"로 상한을 0.3→0.12, 세기·저밀도 알파·반경을 더 조였다.
+    // 03:20 "광원 더 높여. nasa처럼 보이게 하되 막 번지지 않게": 번짐 억제는 반경·저밀도 알파·줌 페이드를 그대로 두고,
+    // 상한 0.12→0.28, 세기 0.7→1.05, 고밀도 색 알파 0.52→0.78·0.8→1.0으로 올려 도심·도로만 NASA Black Marble처럼 밝게 만든다.
     // 면 채우기를 뺀 뒤로는 줌 5부터 10.5까지 바탕지도 길·건물 불빛(CITY_GLOW_SPECS 6.5~11+)과 겹치는 동안 서서히 옅어져 중간에 끊기지 않는다.
     id: "night-places-heat",
     kind: "heatmap",
@@ -164,12 +166,12 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [9, 0.14],
       [10.5, 0],
     ],
-    max: 0.12,
+    max: 0.28,
     lite: true,
     paint: {
       // w는 heat.json이 도시 면·도로·작은 도시에서 뽑은 점마다 가진 값(0.1~1)이다. NASA 밝기 e와 도시 크기가 이미 들어 있다.
       "heatmap-weight": ["get", "w"],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.7, 4, 0.7, 6, 0.35, 8, 0.25, 10, 0.25],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.05, 4, 1.05, 6, 0.35, 8, 0.25, 10, 0.25],
       "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], ...HEAT_RADIUS_STOPS],
       "heatmap-color": [
         "interpolate",
@@ -178,19 +180,20 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         0,
         "rgba(255,200,120,0)",
         0.04,
-        "rgba(160,105,50,0.1)",
+        "rgba(160,105,50,0.06)",
         0.2,
         "rgba(240,172,98,0.28)",
         0.5,
-        "rgba(255,216,152,0.52)",
+        "rgba(255,216,152,0.78)",
         1,
-        "rgba(255,246,225,0.8)",
+        "rgba(255,246,225,1)",
       ],
     },
   },
   {
     // 면적이 없는 작은 도시·마을의 빛무리. 멀리서 볼 때 점으로 보이고(줌 3~4.5에서 서서히 켜짐), 줌 12에서 바탕지도 길·가로등에 자리를 넘긴다.
     // 2026-12-19 광원 축소: 상한 0.3→0.12, 번짐 0.7→0.4, 반경 약 1/3 줄여 넓은 주황 덩어리 대신 작은 점으로 남긴다.
+    // 03:20 상향: 반경은 그대로 두고 상한 0.12→0.24, 번짐 0.4→0.35로 더 또렷하게 올린다(넓게 퍼지지 않는다).
     // 줌 6부터 12까지 촘촘히 줄어들며 바탕지도 CITY_GLOW_SPECS(6.5~11+)와 겹쳐 교대한다.
     id: "night-places-halo",
     kind: "circle",
@@ -206,11 +209,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [10.5, 0.12],
       [12, 0],
     ],
-    max: 0.12,
+    max: 0.24,
     lite: true,
     paint: {
       "circle-color": "#ffa63d",
-      "circle-blur": 0.4,
+      "circle-blur": 0.35,
       "circle-radius": [
         "interpolate",
         ["linear"],
@@ -228,6 +231,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   },
   {
     // 작은 도시·마을 중심의 밝은 알맹이. 빛무리를 줄인 만큼 상한을 조금 올리고 번짐을 줄여 또렷하게 남긴다.
+    // 2026-12-19 03:20 "nasa처럼": 상한 0.7→0.92, 번짐 0.45→0.35로 도심 알맹이를 밝고 선명하게 올린다.
     // 빛무리보다 오래(줌 7.5까지 거의 그대로) 남았다가 줌 12에서 바탕지도 불빛에 자리를 넘긴다.
     id: "night-places-core",
     kind: "circle",
@@ -243,11 +247,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [10.5, 0.25],
       [12, 0],
     ],
-    max: 0.7,
+    max: 0.92,
     lite: true,
     paint: {
       "circle-color": "#fff0c4",
-      "circle-blur": 0.45,
+      "circle-blur": 0.35,
       "circle-radius": [
         "interpolate",
         ["linear"],
@@ -308,6 +312,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   },
   {
     // 큰 길. 큼직한 도로 그물은 확대해도 바탕지도 길 불빛과 겹쳐 끊기지 않도록 줌 7.5부터 12까지 서서히 옅어진다.
+    // 2026-12-19 03:20 "nasa처럼": 상한 0.75→0.90으로 도로 거미줄을 더 또렷하게 올린다(선 굵기·번짐은 그대로).
     id: "night-roads-major",
     kind: "line",
     source: "roads",
@@ -321,7 +326,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [11.5, 0.12],
       [12, 0],
     ],
-    max: 0.75,
+    max: 0.9,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
@@ -331,6 +336,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   },
   {
     // 작은 길. 줌 4.5부터 켜져 큰 길 그물 사이를 채우고, 바탕지도 골목 불빛과 겹치는 동안 줌 12까지 서서히 끈다.
+    // 2026-12-19 03:20 "nasa처럼": 상한 0.60→0.72로 올린다.
     id: "night-roads-minor",
     kind: "line",
     source: "roadsMinor",
@@ -344,7 +350,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [11.5, 0.1],
       [12, 0],
     ],
-    max: 0.6,
+    max: 0.72,
     paint: {
       "line-color": lightByE("#ffcf82"),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1],

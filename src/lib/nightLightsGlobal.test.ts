@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  HEAT_RADIUS_STOPS,
   NIGHT_DOT_FILTER,
   NIGHT_DOT_MIN_LIGHT,
   NIGHT_LIGHTS_GLOBAL_SPECS,
@@ -219,7 +220,7 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(nightLightsSourceKeysFor(false).sort()).toEqual(["heat", "places", "roads", "roadsMinor", "urban"]);
   });
 
-  it("지구 전체 줌(0~3)에서는 도시 테두리·큰 도로가 도시 모양을 이루고 히트맵은 옅은 바닥칠이며 면 채우기는 없다", () => {
+  it("지구 전체 줌(0~3)에서는 도시 테두리·큰 도로가 도시 모양을 이루고 히트맵은 바닥칠로 받치며 면 채우기는 없다", () => {
     const at = (id: string, z: number) => {
       const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!;
       const st = spec.stops;
@@ -238,7 +239,9 @@ describe("전 세계 야경 레이어 목록", () => {
     // 2026-12-19 필성 지시 "면 채우기는 빼": 주황 폴리곤 면 레이어는 없다
     expect(has("night-urban-fill")).toBe(false);
     const heat = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.kind === "heatmap")!;
-    expect(heat.max).toBeLessThanOrEqual(0.15);
+    // 2026-12-19 03:20 "광원 더 높여. nasa처럼": 히트맵 상한을 0.12→0.28로 올렸고, 도시 테두리(0.35)보다는 옅다
+    expect(heat.max).toBeCloseTo(0.28, 3);
+    expect(heat.max).toBeLessThan(0.35);
     for (const z of [0, 1, 2, 3]) {
       expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeGreaterThanOrEqual(0.3);
       expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeLessThanOrEqual(0.35);
@@ -259,38 +262,57 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(edge.paint["line-blur"]).toBeUndefined();
   });
 
-  it("광원(히트맵·작은 도시 빛무리·도시 면 번짐)을 확실히 줄이고 면 채우기는 빼며 도심 코어·도로는 또렷하게 남긴다", () => {
+  it("NASA 톤 상향: 번짐(반경·저밀도 알파·줌 페이드)은 그대로 두고 도심·도로 밝기만 올리며 면 채우기는 없다", () => {
     const byId = (id: string) => NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!;
     const heat = byId("night-places-heat");
     const halo = byId("night-places-halo");
     const core = byId("night-places-core");
     const urbanHalo = byId("night-urban-halo");
     const edge = byId("night-urban-edge");
+    const major = byId("night-roads-major");
+    const minor = byId("night-roads-minor");
     const alphaOf = (colors: unknown[]) =>
       colors.filter((_, i) => i % 2 === 1).map((c) => Number(String(c).match(/,([0-9.]+)\)$/)![1]));
 
-    // 2026-12-19 "광원 확실히 줄여야해": 히트맵·작은 도시 빛무리 상한 0.3→0.12, 도시 면 번짐 상한 0.3→0.15
-    expect(heat.max).toBeCloseTo(0.12, 3);
-    expect(halo.max).toBeCloseTo(0.12, 3);
+    // 2026-12-19 03:20 "광원 더 높여. nasa처럼 보이게 하되 막 번지지 않게":
+    // 히트맵 상한 0.12→0.28, 빛무리 0.12→0.24, 코어 0.7→0.92, 큰 길 0.75→0.90, 작은 길 0.60→0.72. 도시 면 번짐은 0.15 그대로다
+    expect(heat.max).toBeCloseTo(0.28, 3);
+    expect(halo.max).toBeCloseTo(0.24, 3);
+    expect(core.max).toBeCloseTo(0.92, 3);
+    expect(major.max).toBeCloseTo(0.9, 3);
+    expect(minor.max).toBeCloseTo(0.72, 3);
     expect(urbanHalo.max).toBeCloseTo(0.15, 3);
-    // 주황 폴리곤 면 채우기는 뺐다(면 종류 레이어가 하나도 없다)
+    // 주황 폴리곤 면 채우기는 뺀 채다(면 종류 레이어가 하나도 없다)
     expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.kind === "fill")).toBe(false);
     expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.id === "night-urban-fill")).toBe(false);
-    // 히트맵 세기와 저밀도 알파를 낮춰 옅은 주황 안개가 끼지 않는다
-    expect(JSON.stringify(heat.paint["heatmap-intensity"])).toContain("0.7");
-    expect(alphaOf((heat.paint["heatmap-color"] as unknown[]).slice(3))[1]).toBeLessThanOrEqual(0.12);
-    // 빛무리는 번짐이 0.4로 줄고 반경도 이전(1.65·3.3·7.7·13.2)의 2/3 수준이다
-    expect(Number(halo.paint["circle-blur"])).toBeLessThanOrEqual(0.4);
+
+    // 히트맵: 반경은 그대로(번짐 최소)이고 저밀도 알파는 0.08 이하로 억제, 세기 0.7→1.05, 고밀도 색만 0.78·1.0으로 올린다
+    const heatRadius = (heat.paint["heatmap-radius"] as unknown[]).slice(3);
+    expect(heatRadius).toEqual([...HEAT_RADIUS_STOPS]); // 반경 정지점은 손대지 않는다(줌 0·4 모두 3px로 좁다)
+    const heatIntensity = JSON.stringify(heat.paint["heatmap-intensity"]);
+    const heatIntensityKnobs = (heat.paint["heatmap-intensity"] as unknown[]).slice(3);
+    expect(heatIntensity).toContain("1.05"); // 저줌(0~4) 세기 0.7→1.05
+    expect(heatIntensityKnobs[1]).toBeCloseTo(1.05, 3);
+    expect(heatIntensityKnobs[3]).toBeCloseTo(1.05, 3);
+    expect(heatIntensity).not.toContain("0.7");
+    const heatAlphas = alphaOf((heat.paint["heatmap-color"] as unknown[]).slice(3));
+    expect(heatAlphas[1]).toBeLessThanOrEqual(0.08); // 0.04 밀도 알파: 빈 시골은 어둡게
+    expect(heatAlphas[1]).toBeLessThan(0.1);
+    expect(heatAlphas[3]).toBeCloseTo(0.78, 3); // 0.5 밀도: 따뜻한 금빛
+    expect(heatAlphas[4]).toBeCloseTo(1, 3); // 1 밀도: 도심 흰빛
+
+    // 빛무리: 반경은 이전(1.1·2.2·5·8.6) 그대로, 번짐은 0.4→0.35로 더 또렷하게
+    expect(Number(halo.paint["circle-blur"])).toBeCloseTo(0.35, 3);
     const radiusStops = (halo.paint["circle-radius"] as unknown[]).slice(3);
     const radiusKnobs: number[] = [];
     for (let i = 1; i < radiusStops.length; i += 2) radiusKnobs.push((radiusStops[i] as unknown[])[2] as number);
     expect(radiusKnobs).toEqual([1.1, 2.2, 5, 8.6]);
-    // 도심 코어는 빛무리보다 4배 넘게 밝고 번짐도 적어 또렷하다
-    expect(core.max).toBeGreaterThanOrEqual(halo.max * 4);
-    expect(Number(core.paint["circle-blur"])).toBeLessThanOrEqual(0.45);
+    // 도심 코어는 빛무리보다 3.5배 넘게 밝고 번짐(0.35)도 같거나 적어 또렷하다
+    expect(core.max).toBeGreaterThan(halo.max * 3.5);
+    expect(Number(core.paint["circle-blur"])).toBeCloseTo(0.35, 3);
     // 도시 테두리는 번짐 없는 선만 아주 옅게 남긴다(상한 0.35, 알파 배율 0.7 → 실제 최대 0.245)
     expect(edge.max).toBeLessThanOrEqual(0.35);
-    expect(edge.max).toBeLessThan(byId("night-roads-major").max);
+    expect(edge.max).toBeLessThan(major.max);
     expect(alphaOf((nightRamp(0.7) as unknown[]).slice(3))).toEqual([0, 0.35, 0.56, 0.644, 0.7]);
     expect(alphaOf((nightRamp(0.5) as unknown[]).slice(3))).toEqual([0, 0.25, 0.4, 0.46, 0.5]);
   });
