@@ -156,7 +156,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["coalesce", ["get", "e"], 1],
         ["min", 1, ["sqrt", ["/", ["get", "p"], 7_000_000]]],
       ],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 3, 1.3, 6, 2, 10, 3],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.4, 3, 1.7, 6, 2, 10, 3],
       "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 5, 2, 11, 4, 24, 6, 46, 8, 100, 10, 190],
       "heatmap-color": [
         "interpolate",
@@ -427,9 +427,29 @@ export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: Nigh
   if (!sun) {
     return ["interpolate", ["linear"], ["zoom"], ...spec.stops.flatMap(([zoom]) => [zoom, 0])];
   }
+  if (spec.kind === "heatmap") {
+    // 히트맵 불투명도는 줌만 받는다. 피처 데이터(la·lo)가 든 식을 넣으면 MapLibre가 거부해 0으로 남는다.
+    // 밤낮은 `nightLightsHeatWeight`가 가중치로 가린다.
+    return [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      ...spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * ratio).toFixed(3))]),
+    ];
+  }
   const weight = nightWeightExpression(sun);
   const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, ["*", Number((spec.max * ratio).toFixed(3)), weight]]);
   return ["interpolate", ["linear"], ["zoom"], ...flat];
+}
+
+/**
+ * 히트맵의 가중치 식. 원래 가중치(인구·밝기)에 «그 자리가 밤인 정도»를 곱한다.
+ * 태양 위치가 없으면 원래 가중치 그대로다(불투명도가 0이라 어차피 안 보인다).
+ */
+export function nightLightsHeatWeight(spec: NightLightsGlobalSpec, sun?: NightLightsSun | null): unknown {
+  const base = spec.paint?.["heatmap-weight"];
+  if (!base || !sun) return base;
+  return ["*", base, nightWeightExpression(sun)];
 }
 
 /** 지도에서 레이어 순서를 읽고 옮기는 데 필요한 최소 표면 */

@@ -229,6 +229,7 @@ import {
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
   nightLightsGlobalOpacity,
+  nightLightsHeatWeight,
   nightLightsOpacityProp,
   nightLightsSourceKeysFor,
   placeCityGlowAboveNightLights,
@@ -1125,6 +1126,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (liteMode && !spec.lite) continue;
           applyPaint(spec.id, nightLightsOpacityProp(spec), nightLightsGlobalOpacity(spec, sun));
+          if (spec.kind === "heatmap") applyPaint(spec.id, "heatmap-weight", nightLightsHeatWeight(spec, sun));
         }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
