@@ -186,8 +186,8 @@ describe("전 세계 야경 레이어 목록", () => {
       "night-urban-fill",
       "night-roads-major",
     ]);
-    expect(nightLightsSourceKeysFor(true).sort()).toEqual(["places", "roads", "urban"]);
-    expect(nightLightsSourceKeysFor(false).sort()).toEqual(["places", "roads", "roadsMinor", "urban"]);
+    expect(nightLightsSourceKeysFor(true).sort()).toEqual(["heat", "places", "roads", "urban"]);
+    expect(nightLightsSourceKeysFor(false).sort()).toEqual(["heat", "places", "roads", "roadsMinor", "urban"]);
   });
 
   it("지구 전체 줌(0~3)에서는 히트맵이 주인공이고 점·면·선은 아직 꺼져 있다", () => {
@@ -269,6 +269,18 @@ describe("구운 자료 파일", () => {
     expect(readJson("places.json").features).toHaveLength(meta.counts.places);
   });
 
+  it("히트맵 점 파일은 MultiPoint 묶음이고 가중치 w와 칸 중심 위경도를 가진다", () => {
+    const feats = readJson("heat.json").features;
+    expect(feats.length).toBeGreaterThan(1000);
+    for (const f of feats) {
+      expect(f.geometry.type).toBe("MultiPoint");
+      expect(f.properties.w).toBeGreaterThan(0);
+      expect(f.properties.w).toBeLessThanOrEqual(1);
+      expect(typeof f.properties.la).toBe("number");
+      expect(typeof f.properties.lo).toBe("number");
+    }
+  });
+
   it("소스 주소가 가리키는 파일이 모두 있다", () => {
     for (const url of Object.values(NIGHT_LIGHTS_SOURCE_URLS)) {
       expect(() => readFileSync(join(ROOT, "public", url), "utf-8")).not.toThrow();
@@ -311,7 +323,7 @@ describe("밝기 보정 — 리얼리티즘", () => {
   });
 
   it("도시 면적·도로 레이어의 색은 모두 밝기 보정(e)을 읽는다", () => {
-    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.source !== "places")) {
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.source !== "places" && s.source !== "heat")) {
       const color = spec.paint["fill-color"] ?? spec.paint["line-color"];
       expect(JSON.stringify(color)).toContain('"e"');
     }
@@ -497,10 +509,10 @@ describe("히트맵 반경은 지상 거리에서 나온다", () => {
     expect(nightHeatRadiusPx(5) / nightHeatRadiusPx(4)).toBeCloseTo(2, 5);
     expect(nightHeatRadiusPx(6) / nightHeatRadiusPx(5)).toBeCloseTo(2, 5);
   });
-  it("줌 6(카메라 약 1,650km)에서 25km는 약 25px이다", async () => {
+  it("줌 6(카메라 약 1,650km)에서 12km는 약 12px이다", async () => {
     const { nightHeatRadiusPx } = await import("./nightLightsGlobal");
-    expect(nightHeatRadiusPx(6)).toBeGreaterThan(23);
-    expect(nightHeatRadiusPx(6)).toBeLessThan(27);
+    expect(nightHeatRadiusPx(6)).toBeGreaterThan(11);
+    expect(nightHeatRadiusPx(6)).toBeLessThan(13);
   });
 });
 

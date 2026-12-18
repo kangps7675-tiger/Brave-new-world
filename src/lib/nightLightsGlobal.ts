@@ -27,6 +27,7 @@ export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
 
 export const NIGHT_LIGHTS_SOURCE_URLS = {
   places: `${NIGHT_LIGHTS_DATA_BASE}/places.json`,
+  heat: `${NIGHT_LIGHTS_DATA_BASE}/heat.json`,
   urban: `${NIGHT_LIGHTS_DATA_BASE}/urban.json`,
   roads: `${NIGHT_LIGHTS_DATA_BASE}/roads.json`,
   roadsMinor: `${NIGHT_LIGHTS_DATA_BASE}/roads-minor.json`,
@@ -36,6 +37,7 @@ export type NightLightsSourceKey = keyof typeof NIGHT_LIGHTS_SOURCE_URLS;
 
 export const NIGHT_LIGHTS_SOURCE_IDS: Record<NightLightsSourceKey, string> = {
   places: "night-lights-places",
+  heat: "night-lights-heat",
   urban: "night-lights-urban",
   roads: "night-lights-roads",
   roadsMinor: "night-lights-roads-minor",
@@ -137,10 +139,10 @@ export const NIGHT_CITY_DOT_FILTER = [
 /**
  * 도시 불빛이 지상에서 차지하는 반경(km)을 화면 px로 옮기는 식.
  * 줌 z에서 한 픽셀은 적도에서 40,075,017m / (512 × 2^z)이고, 도시가 몰린 위도 35도에서는 cos(35°)배로 줄어든다.
- * 큰 도시의 불빛 면적은 반경 20~30km(서울·도쿄급)라 기준을 25km로 잡았다(시작값).
+ * 점 하나는 NASA 격자(0.05도, 약 5km) 한 칸에서 뽑은 것이라 번짐 반경은 그 두세 칸인 12km로 잡았다(시작값). 도시권은 점이 모여서 커 보인다.
  * 멀리서는 도시가 1~3px 점이 되고, 줌이 오르면 지상 크기 그대로 커진다. 반경은 줌 1 오를 때마다 2배다.
  */
-export const NIGHT_HEAT_GROUND_RADIUS_KM = 25;
+export const NIGHT_HEAT_GROUND_RADIUS_KM = 12;
 export const NIGHT_HEAT_REF_LAT_DEG = 35;
 /** 도시 불빛 반경이 몇 px인가. 렌더 비용 때문에 위로 100px, 아래로 2px(화면 점 하나의 번짐)에서 자른다. */
 export function nightHeatRadiusPx(zoom: number): number {
@@ -148,7 +150,7 @@ export function nightHeatRadiusPx(zoom: number): number {
   return Math.min(100, Math.max(2, (NIGHT_HEAT_GROUND_RADIUS_KM * 1000) / mPerPx));
 }
 /** 같은 식에서 뽑은 스타일 정지점. 지수 보간(밑 2)이 줌마다 2배 커지는 모양을 그대로 따른다. */
-export const HEAT_RADIUS_STOPS: readonly number[] = [0, 2, 2, 2, 3, nightHeatRadiusPx(3), 8, nightHeatRadiusPx(8), 10, 100];
+export const HEAT_RADIUS_STOPS: readonly number[] = [0, 2, 3, 2, 4, nightHeatRadiusPx(4), 8, nightHeatRadiusPx(8), 10, 100];
 
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
@@ -157,7 +159,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     // 도시 점 사이의 빈 곳이 갑자기 어두워지지 않게 한다. 가중치는 불빛 기준 인구(`p`)와 밝기 비율(`e`, NASA 위성 값)이다.
     id: "night-places-heat",
     kind: "heatmap",
-    source: "places",
+    source: "heat",
     stops: [
       [0, 1],
       [4.5, 1],
@@ -167,13 +169,9 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     max: 1,
     lite: true,
     paint: {
-      "heatmap-weight": [
-        "*",
-        ["coalesce", ["get", "e"], 1],
-        // 큰 도시만 확 밝고 작은 도시는 희미한 점으로 남게 바닥을 0.06으로 낮췄다(시작값). 인구 1만은 0.10, 80만은 0.38, 700만은 1이다.
-        ["min", 1, ["+", 0.06, ["*", 0.94, ["sqrt", ["/", ["get", "p"], 7_000_000]]]]],
-      ],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 2.2, 3, 2.2, 6, 2.3, 10, 2.8],
+      // w는 heat.json이 도시 면·도로·작은 도시에서 뽑은 점마다 가진 값(0.1~1)이다. NASA 밝기 e와 도시 크기가 이미 들어 있다.
+      "heatmap-weight": ["get", "w"],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.3, 4, 1.3, 6, 0.6, 8, 0.4, 10, 0.4],
       "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], ...HEAT_RADIUS_STOPS],
       "heatmap-color": [
         "interpolate",
