@@ -76,6 +76,7 @@ import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapsho
 import { BRAND_NAME } from "@/lib/brand";
 import { emitParchmentPageTurnSound } from "@/components/SoundEffectsBridge";
 import { OfficialRecordA4Button } from "@/components/globe/OfficialRecordA4Button";
+import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -275,9 +276,12 @@ function VaultDocLink({ doc, en }: { doc: DossierDocRow; en: boolean }) {
 function VaultDocList({
   rows,
   en,
+  openInReader = false,
 }: {
   rows: readonly (DossierDocRow & { supports?: string | null })[];
   en: boolean;
+  /** 싱크탱크·연구 묶음이면 제목을 누를 때 앱 안 양피지 리더로 본문을 연다 */
+  openInReader?: boolean;
 }) {
   return (
     <ul>
@@ -286,9 +290,30 @@ function VaultDocList({
           <p className="font-mono text-micro tabular-nums leading-snug" style={{ color: FAINT }}>
             {[doc.issuer, doc.date, doc.kindLabel].filter(Boolean).join(" · ")}
           </p>
-          <p className="mt-0.5 text-meta font-semibold leading-snug" style={{ color: INK }}>
-            {doc.title}
-          </p>
+          {openInReader ? (
+            <button
+              type="button"
+              onClick={() =>
+                openThinkTankReader({
+                  title: doc.title,
+                  url: doc.href,
+                  org: doc.issuer,
+                  publishedAt: doc.date,
+                  summary: doc.summaryExcerpt ?? null,
+                })
+              }
+              className="mt-0.5 block w-full text-left text-meta font-semibold leading-snug hover:underline"
+              style={{ color: INK }}
+              aria-label={en ? `Read in the parchment reader: ${doc.title}` : `양피지 리더로 읽기: ${doc.title}`}
+              data-dossier-doc-reader
+            >
+              {doc.title}
+            </button>
+          ) : (
+            <p className="mt-0.5 text-meta font-semibold leading-snug" style={{ color: INK }}>
+              {doc.title}
+            </p>
+          )}
           {doc.note ? (
             <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
               {doc.note}
@@ -405,7 +430,7 @@ function EvidenceGroupBlock({ group, en }: { group: EvidenceGroup; en: boolean }
           showNoDataLine={group.tier !== "research"}
         />
       ) : (
-        <VaultDocList rows={shown} en={en} />
+        <VaultDocList rows={shown} en={en} openInReader={group.tier === "research"} />
       )}
       {hiddenCount > 0 ? (
         <button
