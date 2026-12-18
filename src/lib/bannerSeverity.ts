@@ -1,6 +1,7 @@
 import { classifyConflictFlash, FLASH_ROUTINE_SHELLING_RE, isWeaponsFlashText } from "@/lib/news/breakingFlash";
 import { FLASH_SOFT_EXCLUDE_RE } from "@/lib/news/breakingFlashNarrative";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
+import { isStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
 
 /**
  * 위쪽 가운데 경보를 띄울 만한 속보인가.
@@ -12,7 +13,8 @@ import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise"
  *      같은 순간에 다른 속보가 함께 와도 이것이 먼저 올라간다.
  *   3  요란하게 띄운다: 핵 실험·경보, 북한 탄도미사일 발사, 쿠데타·계엄·테러·인질,
  *      신무기(시험·실전배치·첫 사용·개발 발표), 군사교리·핵 사용 원칙 변경, 봉쇄·통항 중단,
- *      거시경제 큰 속보(금리 결정, 긴급 인하·인상, 디폴트·뱅크런, 증시 급락 정지), 확인된 큰 타격
+ *      거시경제 큰 속보(금리 결정, 긴급 인하·인상, 디폴트·뱅크런, 증시 급락 정지), 확인된 큰 타격,
+ *      국책·전략 인프라 대형 투자(반도체·AI 데이터센터·국부펀드·원전/전력망 계약 — 금색 배너, `lib/strategicInvestmentFlash`)
  *   2  눈에 띄지만 경보까지는 아니다: 사이버·해저케이블, 소요
  *   1  그 밖의 정세(외교·훈련·선거·배치)
  *   0  띄우지 않는다: 스포츠·연예·사설, 일상 포격·미확인 보도
@@ -210,6 +212,10 @@ export function bannerSeverity(item: SeverityInput): BannerSeverity {
   if (!blob) return 0;
   if (FLASH_SOFT_EXCLUDE_RE.test(blob) || isSportsOrEntertainmentText(blob)) return 0;
   if (FLASH_ROUTINE_SHELLING_RE.test(blob)) return 0;
+
+  // 국책·전략 인프라 대형 투자 — 승인·체결·착공·보조금처럼 이미 확정된 수주·투자만 경보로 올린다.
+  // 루머·검토 단계와 주가 반응 기사는 판별기가 먼저 걸러 낸다. «예고·전망» 낱말 검사보다 먼저 본다.
+  if (isStrategicInvestmentFlash(item.title, item.text)) return 3;
 
   // 제목에 «경고·위협·가능성»이 있으면 실제로 벌어진 일이 아니다. 본문 한 줄 때문에 놓치지 않도록 제목만 본다.
   const hypothetical = NOT_YET_RE.test(item.title);

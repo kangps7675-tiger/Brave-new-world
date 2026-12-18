@@ -141,6 +141,8 @@ import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarket
 import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
+import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
+import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { armArrivalAudioWake } from "@/lib/arrivalSound";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
@@ -7291,7 +7293,7 @@ export function GlobeDashboard({
               },
               {
                 id: "quake",
-                label: labelLanguage === "en" ? "Quakes" : "지진",
+                label: labelLanguage === "en" ? "Energy·Quakes" : "에너지·지진",
                 title:
                   labelLanguage === "en"
                     ? "Energy facility earthquakes & thermal hotspots · USGS · FIRMS"
@@ -7438,6 +7440,15 @@ export function GlobeDashboard({
                     onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
                   />
                 ),
+              },
+              {
+                id: "thinktank",
+                label: labelLanguage === "en" ? "Think" : "싱크탱크",
+                title:
+                  labelLanguage === "en"
+                    ? "Think tank analysis · CSIS, ISW, RUSI, Beyond Parallel and more"
+                    : "싱크탱크 분석 · CSIS·ISW·RUSI·비욘드 패러렐 등 연구기관 보고서",
+                content: <ThinkTankFeedPanel lang={labelLanguage} compact={isPhoneUi} />,
               },
             ]}
           />
@@ -7952,6 +7963,8 @@ export function GlobeDashboard({
             lang={labelLanguage}
             prefs={draftPrefs}
             onToggle={togglePref}
+            mode={isLiveViewer ? "live" : isEconomyViewer ? "economy" : "conflict"}
+            onHideHud={() => setHudHidden(toggleHudHidden)}
             compact={isCompactUi}
           />
         }
@@ -8349,6 +8362,8 @@ export function GlobeDashboard({
       {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다 */}
       <MacroBannerWatcher lang={labelLanguage} enabled={!landingCurtainActive} />
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
+      {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
+      <ThinkTankReaderModal lang={labelLanguage} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}

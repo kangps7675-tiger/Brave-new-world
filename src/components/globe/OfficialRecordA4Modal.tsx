@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
+import { emitOfficialRecordTelegraphSound } from "@/components/SoundEffectsBridge";
 import { zc } from "@/lib/uiStack";
 import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
+
+export { safeHttpUrl };
 
 // 양피지 사건 파일(ParchmentDossier)·심층 보고서(DeepReportSidebar)와 같은 색팔레트
 const INK = "#141310";
@@ -109,16 +113,6 @@ export function resolveAgencyDirectBadge({ sourceId, source, agency }: { sourceI
 /**
  * 원문 링크는 빈 값이나 http(s)가 아닌 주소를 그리지 않는다.
  */
-export function safeHttpUrl(value: string | null | undefined): string | null {
-  const raw = (value ?? "").trim();
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === "http:" || parsed.protocol === "https:" ? raw : null;
-  } catch {
-    return null;
-  }
-}
 
 export type OfficialRecordA4ModalProps = {
   en: boolean;
@@ -146,6 +140,16 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, records.length - 1)));
   const open = records.length > 0;
   const dialogRef = useDialog<HTMLDivElement>({ open, onClose });
+  const wasOpenRef = useRef(false);
+
+  /**
+   * A4 전보가 화면에 뜨는 순간 전보음을 울린다.
+   * 열림(true)이 되는 전환마다 한 번 — 처음부터 열려 마운트돼도 울리고, 닫았다 다시 열면 또 울린다.
+   */
+  useEffect(() => {
+    if (open && !wasOpenRef.current) emitOfficialRecordTelegraphSound();
+    wasOpenRef.current = open;
+  }, [open]);
 
   /**
    * 바깥 사건 파일의 useDialog도 document 캡처에서 Escape를 듣는다.

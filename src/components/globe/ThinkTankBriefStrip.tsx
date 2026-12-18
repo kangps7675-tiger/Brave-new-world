@@ -18,6 +18,7 @@ import {
   evidenceSummaryLabel,
   type BriefEvidence,
 } from "@/lib/intel/intelBriefEvidence";
+import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 
 /** 속보 데스크와 같은 종이·잉크 */
 const INK = "#141310";
@@ -113,36 +114,66 @@ export function ThinkTankBriefStrip({
           const age = ageLabel(Date.parse(item.pubDate), en);
           return (
             <li key={item.id} data-intel-brief-row={signal.org.id}>
-              <a
-                href={item.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-start gap-1.5"
-                title={
-                  en
-                    ? `${intelOrgLongName(signal.org, "en")} · opens in a new tab`
-                    : `${intelOrgLongName(signal.org, "ko")} · 새 탭에서 열기`
-                }
-              >
-                <span
-                  className="mt-[1px] shrink-0 border px-1 font-mono text-micro font-bold leading-[1.45]"
-                  style={{ borderColor: BRIEF_INK, color: BRIEF_INK }}
+              <div className="flex items-start gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openThinkTankReader({
+                      title: (en ? item.title : item.titleKo?.trim() || item.title) ?? "",
+                      url: item.link,
+                      org: intelOrgLongName(signal.org, en ? "en" : "ko"),
+                      publishedAt: item.pubDate,
+                      summary: en ? item.summary : item.bodyKo?.trim() || item.summary,
+                    })
+                  }
+                  className="group flex min-w-0 flex-1 items-start gap-1.5 text-left"
+                  title={
+                    en
+                      ? `${intelOrgLongName(signal.org, "en")} · read in the parchment reader`
+                      : `${intelOrgLongName(signal.org, "ko")} · 양피지 리더로 읽기`
+                  }
+                  data-intel-brief-open
                 >
-                  {intelOrgName(signal.org, en ? "en" : "ko")}
-                </span>
-                <span className="min-w-0 flex-1">
                   <span
-                    className="line-clamp-2 block font-sans text-caption font-semibold leading-[1.4] group-hover:underline"
-                    style={{ color: INK }}
+                    className="mt-[1px] shrink-0 border px-1 font-mono text-micro font-bold leading-[1.45]"
+                    style={{ borderColor: BRIEF_INK, color: BRIEF_INK }}
                   >
-                    {title}
+                    {intelOrgName(signal.org, en ? "en" : "ko")}
                   </span>
-                  <span className="mt-0.5 block font-mono text-micro leading-none" style={{ color: FAINT }}>
-                    {kind}
-                    {age ? ` · ${age}` : ""}
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className="line-clamp-2 block font-sans text-caption font-semibold leading-[1.4] group-hover:underline"
+                      style={{ color: INK }}
+                    >
+                      {title}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-micro leading-none" style={{ color: FAINT }}>
+                      {kind}
+                      {age ? ` · ${age}` : ""}
+                    </span>
                   </span>
-                </span>
-              </a>
+                </button>
+                <a
+                  href={item.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 pt-[1px] font-mono text-micro leading-none underline-offset-2 hover:underline"
+                  style={{ color: MUTED }}
+                  title={
+                    en
+                      ? `${intelOrgLongName(signal.org, "en")} · opens in a new tab`
+                      : `${intelOrgLongName(signal.org, "ko")} · 새 탭에서 열기`
+                  }
+                  aria-label={
+                    en
+                      ? `${intelOrgLongName(signal.org, "en")} · opens in a new tab`
+                      : `${intelOrgLongName(signal.org, "ko")} · 새 탭에서 열기`
+                  }
+                  data-intel-brief-source
+                >
+                  {en ? "Original ↗" : "원문 ↗"}
+                </a>
+              </div>
               <BriefEvidenceBlock evidence={evidence} en={en} onOpenSignal={onOpenSignal} />
             </li>
           );

@@ -1603,7 +1603,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
             isCompactUi
               ? "w-[min(96vw,28rem)]"
-              : "w-[min(92vw,36rem)]"
+              : "w-[min(92vw,25rem)]"
           }`}
         >
           {liveTelemetry}
