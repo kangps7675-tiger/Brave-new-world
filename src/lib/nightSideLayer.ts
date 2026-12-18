@@ -154,7 +154,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeTo: 9.5,
     max: 0.28,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ff9a3c", "primary", "#ffab55", "#ffb86a"],
-    width: ["interpolate", ["linear"], ["zoom"], 9, 3.2, 12, 8, 15, 14, 18, 24],
+    width: ["interpolate", ["linear"], ["zoom"], 9, 2.4, 12, 6, 15, 10.5, 18, 18],
     blur: ["interpolate", ["linear"], ["zoom"], 9, 4, 12, 6, 15, 9],
   },
   {
@@ -168,7 +168,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     max: 0.9,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ffc061", "primary", "#ffe3a6", "#fff0cf"],
     lite: true,
-    width: ["interpolate", ["linear"], ["zoom"], 8, 1.2, 12, 2.8, 16, 6.5],
+    width: ["interpolate", ["linear"], ["zoom"], 8, 0.9, 12, 2.1, 16, 4.9],
     blur: ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 2],
   },
   {
@@ -182,7 +182,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     max: 0.85,
     color: ["match", ["get", "class"], "secondary", "#ffe9bd", "#fff6e2"],
     lite: true,
-    width: ["interpolate", ["linear"], ["zoom"], 10, 0.9, 14, 2.2, 17, 4],
+    width: ["interpolate", ["linear"], ["zoom"], 10, 0.68, 14, 1.65, 17, 3],
     blur: ["interpolate", ["linear"], ["zoom"], 10, 0.5, 16, 1.6],
   },
   {
@@ -195,7 +195,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeTo: 10,
     max: 0.8,
     color: ["match", ["get", "class"], "service", "#eef6ff", "#ffe3b8"],
-    width: ["interpolate", ["linear"], ["zoom"], 10, 0.7, 13, 1.2, 15, 2, 18, 4],
+    width: ["interpolate", ["linear"], ["zoom"], 10, 0.53, 13, 0.9, 15, 1.5, 18, 3],
     blur: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 17, 1.4],
     lite: true,
   },
@@ -214,7 +214,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
       placement: "line",
       // 줌 14 아래는 한 칸이 너무 넓어 미터 간격을 지킬 수 없으니 px 간격을 조금씩 줄여 확대할수록 촘촘해지게 한다.
       spacing: ["interpolate", ["linear"], ["zoom"], 11, 5, 12, 4.2, 13, 3.6, 14, 3, 15, 6, 16, 12, 17, 24],
-      size: ["interpolate", ["linear"], ["zoom"], 11, 0.16, 12, 0.24, 13.8, 0.34, 15, 0.42, 17, 0.56, 19, 0.72],
+      size: ["interpolate", ["linear"], ["zoom"], 11, 0.32, 12, 0.48, 13.8, 0.68, 15, 0.84, 17, 1.12, 19, 1.44],
       image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "primary", "night-lamp-amber", "secondary", "night-lamp-amber", "tertiary", "night-lamp-warm", "minor", "night-lamp-warm", "night-lamp-cool"],
     },
   },
@@ -231,7 +231,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     symbol: {
       placement: "line",
       spacing: ["interpolate", ["linear"], ["zoom"], 12.5, 6.5, 13, 5.6, 14, 4.3, 15, 8.6, 16, 17.2, 17, 34.4],
-      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.16, 13.8, 0.28, 15, 0.34, 17, 0.44, 19, 0.62],
+      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.32, 13.8, 0.56, 15, 0.68, 17, 0.88, 19, 1.24],
       image: ["match", ["get", "class"], ["secondary", "tertiary"], "night-lamp-warm", "minor", "night-lamp-cool", "night-lamp-green"],
     },
   },
@@ -248,7 +248,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     symbol: {
       placement: "line",
       spacing: ["interpolate", ["linear"], ["zoom"], 10.5, 7, 12, 6, 14, 5, 15, 10, 16, 20, 17, 40],
-      size: ["interpolate", ["linear"], ["zoom"], 10.5, 0.2, 13.5, 0.34, 17, 0.6, 19, 0.85],
+      size: ["interpolate", ["linear"], ["zoom"], 10.5, 0.4, 13.5, 0.68, 17, 1.2, 19, 1.7],
       image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "night-lamp-amber"],
     },
     lite: true,
@@ -265,7 +265,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     max: 0.85,
     symbol: {
       placement: "point",
-      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.18, 13.8, 0.3, 15, 0.48, 16, 0.66, 19, 1.05],
+      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.36, 13.8, 0.6, 15, 0.96, 16, 1.32, 19, 2.1],
       image: ["match", ["%", ["round", ["+", ["coalesce", ["id"], 0], ["*", ["coalesce", ["get", "render_height"], 0], 13]]], 8], [0, 1], "night-lamp-sodium", [2, 3], "night-lamp-amber", [4, 5], "night-lamp-warm", 6, "night-lamp-cool", "night-lamp-green"],
     },
   },
@@ -286,7 +286,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
 export const CITY_GLOW_LAYER_IDS: readonly string[] = CITY_GLOW_SPECS.map((s) => s.id);
 
 /** 불빛 점 이미지 이름 — 색마다 하나. 실제 야경처럼 가로등·창의 색이 한 가지가 아니다 */
-export const NIGHT_LAMP_SPRITE_SIZE = 32;
+export const NIGHT_LAMP_SPRITE_SIZE = 12;
 export type LampPalette = { bloom: readonly [number, number, number]; core: readonly [number, number, number] };
 export const NIGHT_LAMP_PALETTES = {
   /** 고압나트륨등 — 큰 길의 짙은 주황 */
