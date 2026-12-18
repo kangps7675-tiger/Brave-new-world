@@ -93,7 +93,7 @@ describe("속보 배너", () => {
     expect(html).toContain("호르무즈 해협 통항 중단");
     expect(html).toContain("Reuters");
     expect(html).toContain("26.50°N 56.20°E");
-    expect(html).toContain("위치로 가기");
+    expect(html).toContain("사건 파일 열기");
     expect(html).toContain("속보 배너 닫기");
     expect(html).toContain('role="alert"');
   });
@@ -101,16 +101,17 @@ describe("속보 배너", () => {
   it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {
     const html = renderBanner("en", { ...alert, title: "Hormuz transit halted" });
     expect(html).toContain("BREAKING");
-    expect(html).toContain("Go to location");
+    expect(html).toContain("Open case file");
     expect(html).toContain("Close breaking banner");
     expect(html).not.toMatch(/[가-힣]/);
   });
 
-  it("좌표가 없으면 누를 것이 없다 — 글자로만 둔다", () => {
+  it("좌표가 없어도 누르면 사건 파일이 열린다 — 좌표 줄만 빠진다", () => {
     const html = renderBanner("ko", { ...alert, lat: null, lng: null });
     expect(html).toContain("호르무즈 해협 통항 중단");
-    expect(html).not.toContain("위치로 가기");
-    expect(html).not.toContain("data-breaking-flash-open");
+    expect(html).toContain("data-breaking-flash-open");
+    expect(html).toContain("사건 파일 열기");
+    expect(html).not.toContain("26.50°N");
   });
 
   it("발행처가 없으면 좌표만 남는다", () => {
@@ -321,10 +322,15 @@ describe("실물 시장 급변 — 보라색(violet) 배너", () => {
     const banner = getFlashAlertState().banner!;
     expect(banner.kind).toBe("market_surge");
     let flew = 0;
-    activateFlashBanner(banner, { onFlyTo: () => { flew += 1; } });
+    let opened = 0;
+    activateFlashBanner(banner, {
+      onFlyTo: () => { flew += 1; },
+      onOpenBreakingDossier: () => { opened += 1; },
+    });
     expect(getCommodityOverlayFocus()).toMatchObject({ symbol: "CL=F" });
     expect(getFlashAlertState().banner).toBeNull();
     expect(flew).toBe(0);
+    expect(opened).toBe(0);
     closeCommodityOverlay();
   });
 });
@@ -375,7 +381,7 @@ describe("매크로 일정 배너", () => {
     const ko = renderBanner("ko", macroAlert);
     expect(ko).toContain("data-breaking-flash-open");
     expect(ko).toContain("매크로 리포트 열기 →");
-    expect(ko).not.toContain("위치로 가기");
+    expect(ko).not.toContain("사건 파일 열기");
     expect(ko).toContain("data-breaking-flash-macro");
     expect(ko).toContain("매크로");
     expect(ko).toContain("D-1 · 공식 일정");
@@ -418,14 +424,19 @@ describe("매크로 일정 배너", () => {
     );
     const banner = getFlashAlertState().banner!;
     let flew = 0;
-    activateFlashBanner(banner, { onFlyTo: () => { flew += 1; } });
+    let opened = 0;
+    activateFlashBanner(banner, {
+      onFlyTo: () => { flew += 1; },
+      onOpenBreakingDossier: () => { opened += 1; },
+    });
     expect(getMacroReportState()?.row.event.id).toBe("ecb-2026-12");
     expect(getMacroReportState()?.row.match?.outcome.probability).toBe(0.775);
     expect(getFlashAlertState().banner).toBeNull();
     expect(flew).toBe(0);
+    expect(opened).toBe(0);
   });
 
-  it("보통 속보 배너는 리포트를 열지 않고 지구본을 좌표로 옮긴다", () => {
+  it("보통 속보 배너는 매크로 리포트를 열지 않고 지구본을 옮기며 사건 파일도 연다", () => {
     resetMacroReport();
     pushFlashAlert(
       { kind: "breaking", title: "호르무즈 통항 중단", lat: 26.5, lng: 56.2 },
@@ -433,10 +444,116 @@ describe("매크로 일정 배너", () => {
     );
     const banner = getFlashAlertState().banner!;
     let fly: [number, number] | null = null;
-    activateFlashBanner(banner, { onFlyTo: (lat, lng) => { fly = [lat, lng]; } });
+    const dossiers: FlashAlert[] = [];
+    activateFlashBanner(banner, {
+      onFlyTo: (lat, lng) => { fly = [lat, lng]; },
+      onOpenBreakingDossier: (value) => { dossiers.push(value); },
+    });
     expect(fly).toEqual([26.5, 56.2]);
+    expect(dossiers).toHaveLength(1);
+    expect(dossiers[0]!.id).toBe(banner.id);
+    expect(dossiers[0]!.title).toBe("호르무즈 통항 중단");
     expect(getMacroReportState()).toBeNull();
     expect(getFlashAlertState().banner).toBeNull();
+  });
+});
+
+describe("속보 배너 → 양피지 사건 파일", () => {
+  beforeEach(() => {
+    resetFlashAlert();
+    resetMacroReport();
+    resetCommodityOverlayFocus();
+  });
+
+  it("배너에 원본 속보 메타데이터(newsId·url·publishedAt)가 실린다", () => {
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "호르무즈 해협 통항 중단",
+        source: "Reuters",
+        lat: 26.5,
+        lng: 56.2,
+        newsId: " news-123 ",
+        url: " https://example.com/story ",
+        publishedAt: "2026-12-18T20:00:00.000Z",
+      },
+      1_000,
+    );
+    const banner = getFlashAlertState().banner!;
+    expect(banner.newsId).toBe("news-123");
+    expect(banner.url).toBe("https://example.com/story");
+    expect(banner.publishedAt).toBe("2026-12-18T20:00:00.000Z");
+  });
+
+  it("메타데이터가 없으면 null로 둔다 — 지어내지 않는다", () => {
+    pushFlashAlert({ kind: "breaking", title: "속보 하나", lat: 26.5, lng: 56.2 }, 1_000);
+    const banner = getFlashAlertState().banner!;
+    expect(banner.newsId).toBeNull();
+    expect(banner.url).toBeNull();
+    expect(banner.publishedAt).toBeNull();
+  });
+
+  it("속보 배너를 누르면 지구본을 옮기고 그 배너로 사건 파일 핸들러를 부른다", () => {
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "호르무즈 해협 통항 중단",
+        source: "Reuters",
+        lat: 26.5,
+        lng: 56.2,
+        newsId: "news-123",
+        url: "https://example.com/story",
+        publishedAt: "2026-12-18T20:00:00.000Z",
+      },
+      1_000,
+    );
+    const banner = getFlashAlertState().banner!;
+    const order: string[] = [];
+    const dossiers: FlashAlert[] = [];
+    activateFlashBanner(banner, {
+      onFlyTo: (lat, lng) => order.push(`fly:${lat},${lng}`),
+      onOpenBreakingDossier: (value) => {
+        order.push("dossier");
+        dossiers.push(value);
+      },
+    });
+    expect(order).toEqual(["fly:26.5,56.2", "dossier"]);
+    expect(dossiers).toHaveLength(1);
+    expect(dossiers[0]!.newsId).toBe("news-123");
+    expect(dossiers[0]!.url).toBe("https://example.com/story");
+    expect(dossiers[0]!.publishedAt).toBe("2026-12-18T20:00:00.000Z");
+    expect(getFlashAlertState().banner).toBeNull();
+  });
+
+  it("좌표가 없으면 날지 않고 사건 파일 핸들러만 부른다", () => {
+    pushFlashAlert({ kind: "breaking", title: "좌표 없는 속보", newsId: "news-9" }, 1_000);
+    const banner = getFlashAlertState().banner!;
+    let flew = 0;
+    const dossiers: FlashAlert[] = [];
+    activateFlashBanner(banner, {
+      onFlyTo: () => { flew += 1; },
+      onOpenBreakingDossier: (value) => { dossiers.push(value); },
+    });
+    expect(flew).toBe(0);
+    expect(dossiers).toHaveLength(1);
+    expect(dossiers[0]!.newsId).toBe("news-9");
+    expect(getFlashAlertState().banner).toBeNull();
+  });
+
+  it("매크로·실물 시장 급변 배너는 사건 파일 핸들러를 부르지 않는다", () => {
+    pushFlashAlert(
+      {
+        kind: "market_surge",
+        title: "market surge CL=F",
+        marketSurge: { symbol: "CL=F", changePercent: 4.2, price: 83.4, probability: null, question: null },
+      },
+      1_000,
+    );
+    const surge = getFlashAlertState().banner!;
+    let opened = 0;
+    activateFlashBanner(surge, { onOpenBreakingDossier: () => { opened += 1; } });
+    expect(opened).toBe(0);
+    closeCommodityOverlay();
   });
 });
 
@@ -483,7 +600,7 @@ describe("국책·인프라 투자 — 금색(gold) 배너", () => {
     expect(html).toContain("text-yellow-300");
     expect(html).toContain("국책·인프라 투자 · Reuters");
     expect(html).toContain("Meta breaks ground on $2 billion AI data center in Louisiana");
-    expect(html).toContain("위치로 가기");
+    expect(html).toContain("사건 파일 열기");
     // 지정학 속보의 붉은 배지·보라색 배지는 이 배너에 없다
     expect(html).not.toContain("bg-cv-danger");
     expect(html).not.toContain("border-l-cv-danger");

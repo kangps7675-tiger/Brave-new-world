@@ -213,6 +213,15 @@ export type FlashAlert = {
   lat: number | null;
   lng: number | null;
   at: number;
+  /**
+   * 원본 속보 id — 누르면 이 속보의 양피지 사건 파일을 연다. 뉴스 목록에서 같은 id로 찾는 데 쓴다.
+   * 폴리마켓·매크로 배너에는 없다(undefined).
+   */
+  newsId?: string | null;
+  /** 원문 주소 — id로 못 찾았을 때 같은 주소의 기사를 찾는 데 쓴다 */
+  url?: string | null;
+  /** 원문 발행 시각(ISO) — 뉴스 목록에 없어 즉석 사건을 만들 때 발행 시각으로 쓴다 */
+  publishedAt?: string | null;
 };
 
 /**
@@ -282,6 +291,12 @@ export type FlashAlertInput = {
   lat?: number | null;
   lng?: number | null;
   at?: number;
+  /** 원본 속보 id — 배너를 누르면 이 속보의 양피지 사건 파일을 연다 */
+  newsId?: string | null;
+  /** 원문 주소 */
+  url?: string | null;
+  /** 원문 발행 시각(ISO) */
+  publishedAt?: string | null;
 };
 
 export type FlashAlertState = {
@@ -365,6 +380,11 @@ function normalizeMacro(macro: FlashMacroBanner | null | undefined): FlashMacroB
   return macro;
 }
 
+function trimOrNull(value: string | null | undefined): string | null {
+  const t = typeof value === "string" ? value.trim() : "";
+  return t ? t : null;
+}
+
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
   const text = input.text?.trim() || null;
@@ -381,6 +401,9 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     lat: coord(input.lat),
     lng: coord(input.lng),
     at: now,
+    newsId: trimOrNull(input.newsId),
+    url: trimOrNull(input.url),
+    publishedAt: trimOrNull(input.publishedAt),
   };
 }
 
