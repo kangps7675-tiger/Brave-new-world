@@ -7,6 +7,9 @@
  *  - 실물 시장 급변(WTI·브렌트·금·달러 인덱스·미 10년물): 보라색(violet)이 세 번. 위쪽에 보라 배지
  *    배너가 서고, 누르면 원자재×폴리마켓 겹침 차트가 열린다.
  *  - 새 속보: 폴리마켓보다 한 단계 낮게. 호박빛에서 붉은색으로 여섯 번. 위쪽 가운데에 배너도 함께 선다.
+ *  - 국책·전략 인프라 대형 투자(분류 `capex`): 같은 속보라도 금색(gold)으로 튼다.
+ *    호박빛 «속보»와 겹쳐 보이지 않게 더 밝고 푸른 기가 도는 금(#EAB308 / #FACC15)을 쓴다.
+ *    위쪽 배너도 금 테두리·금 배지로 선다(판별은 `lib/strategicInvestmentFlash`).
  *
  * 시끄러워지지 않게 지키는 것
  *  - 첫 화면은 울리지 않는다. 부르는 쪽(도착 감시·급변 감시)이 "이미 있던 것"을 걸러서 부른다.
@@ -33,8 +36,9 @@ export type FlashAlertKind = "surge" | "drop" | "breaking" | "market_surge";
 
 /**
  * 속보의 성격 — «왜 이게 맨 위로 튀었나»의 절반이다.
- * 값은 수신함 분류(LiveFlashDesk의 DeskCategory)와 같다. 라이브러리라 컴포넌트 타입을
- * 가져오지 않고 같은 유니온을 여기서 선언한다(부르는 쪽이 그대로 넘길 수 있게).
+ * 값은 수신함 분류(LiveFlashDesk의 DeskCategory)와 같고, `capex`만 배너 전용 분류다.
+ * 라이브러리라 컴포넌트 타입을 가져오지 않고 같은 유니온을 여기서 선언한다(부르는 쪽이 그대로 넘길 수 있게).
+ * `capex`(국책·인프라 투자)는 `lib/strategicInvestmentFlash`가 판별해 arrivalWatch가 붙인다 — 금색(gold) 톤.
  */
 export type FlashNewsCategory =
   | "flash"
@@ -44,7 +48,8 @@ export type FlashNewsCategory =
   | "front"
   | "exercise"
   | "charge"
-  | "closure";
+  | "closure"
+  | "capex";
 
 /**
  * 분류별 «무슨 속보인가» — 배지 옆 한 줄에 그대로 붙는다.
@@ -60,6 +65,7 @@ export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: stri
   exercise: { ko: "훈련 공지", en: "Exercise notice" },
   charge: { ko: "기소·처분", en: "Charges" },
   closure: { ko: "폐쇄·항의", en: "Closure or protest" },
+  capex: { ko: "국책·인프라 투자", en: "Strategic Capex" },
 };
 
 /**
@@ -106,12 +112,18 @@ export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
  *  - 폴리마켓 급등·급락: 초록/빨강
  *  - 거시 일정·결과·연결 시장 급변(`alert.macro`): 파랑
  *  - 원자재·달러·미 10년물 등 실물 시장 급변(`market_surge`): 보라(violet)
+ *  - 국책·전략 인프라 대형 투자(`category: "capex"`): 금색(gold) — 호박빛 속보(breaking)와 구별된다
  */
-export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet";
+export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet" | "gold";
 
-export function flashTone(alert: { kind: FlashAlertKind; macro?: unknown }): FlashTone {
+export function flashTone(alert: {
+  kind: FlashAlertKind;
+  macro?: unknown;
+  category?: FlashNewsCategory | null;
+}): FlashTone {
   if (alert.kind === "market_surge") return "violet";
   if (alert.macro) return "macro";
+  if (alert.category === "capex") return "gold";
   return alert.kind;
 }
 
@@ -122,6 +134,7 @@ export const FLASH_EDGE_STRONG: Record<FlashTone, string> = {
   breaking: "#F59E0B",
   macro: "#4589FF",
   violet: "#a855f7",
+  gold: "#EAB308",
 };
 
 export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
@@ -130,6 +143,7 @@ export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
   breaking: "#EF4444",
   macro: "#2563EB",
   violet: "#7c3aed",
+  gold: "#FACC15",
 };
 
 /**
@@ -142,6 +156,7 @@ export const FLASH_SCAN_COLOR: Record<FlashTone, string> = {
   breaking: "rgba(245, 158, 11, 0.34)",
   macro: "rgba(69, 137, 255, 0.34)",
   violet: "rgba(168, 85, 247, 0.38)",
+  gold: "rgba(234, 179, 8, 0.36)",
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
