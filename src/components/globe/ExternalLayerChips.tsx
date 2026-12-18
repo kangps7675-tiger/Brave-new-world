@@ -61,7 +61,7 @@ export function ExternalLayerChips({
             title={en ? chip.hintEn : chip.hintKo}
             onClick={() => onToggle(chip.prefKey, !on)}
             className={`flex shrink-0 items-center rounded-xl border font-medium transition ${
-              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-2 px-2.5 text-sm"
+              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-1.5 px-2 text-sm"
             } ${
               on
                 ? "border-cv-focus/50 bg-cv-focus/15 text-cv-text"
@@ -95,7 +95,7 @@ export function ExternalLayerChips({
             aria-label={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
             title={en ? "Hide the interface (H)" : "화면 UI 숨기기 (H)"}
             className={`flex shrink-0 items-center rounded-xl border border-transparent font-medium text-cv-text2 transition hover:bg-cv-layer2 hover:text-cv-text ${
-              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-2 px-2.5 text-sm"
+              compact ? "h-8 gap-1.5 px-2 text-xs" : "h-8 gap-1.5 px-2 text-sm"
             }`}
           >
             <LineIcon name="eyeOff" size={16} />
