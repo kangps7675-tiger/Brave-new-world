@@ -1,12 +1,19 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activateBreakingAsset,
   activateFlashBanner,
   BreakingFlashBanner,
   FlashAlertOverlay,
 } from "@/components/globe/FlashAlertOverlay";
+import {
+  closeFilingA4,
+  getFilingA4State,
+  resetFilingA4,
+} from "@/lib/filingA4Store";
+import { getFilingsDockRequest, resetFilingsDock } from "@/lib/filingDockStore";
+import type { OfficialRecord } from "@/lib/officialRecords";
 import {
   getBreakingMarketFocus,
   resetBreakingMarketFocus,
@@ -40,6 +47,8 @@ const alert: FlashAlert = {
   market: null,
   macro: null,
   marketSurge: null,
+  url: null,
+  officialRecord: null,
   lat: 26.5,
   lng: 56.2,
   at: 1_000,
@@ -561,7 +570,6 @@ describe("번쩍임 층", () => {
   beforeEach(() => {
     resetFlashAlert();
   });
-
   it("처음 화면에서는 아무것도 그리지 않는다 — 첫 화면은 도착이 아니다", () => {
     const html = renderToStaticMarkup(
       createElement(FlashAlertOverlay, { lang: "ko", onFlyTo: () => undefined }),
@@ -620,5 +628,129 @@ describe("국책·인프라 투자 — 금색(gold) 배너", () => {
     expect(gold).toContain("border-l-[#eab308]");
     expect(geo).toContain("border-l-cv-danger");
     expect(gold).not.toBe(geo);
+  });
+});
+
+describe("1차 공시·FMS — 시안(cyan) 배너", () => {
+  const record: OfficialRecord = {
+    id: "sec:0001628280-26-066780",
+    docNumber: "0001628280-26-066780",
+    agency: "SEC EDGAR · LMT",
+    source: "SEC 8-K",
+    sourceId: "sec",
+    publishedAt: "2026-10-22",
+    tier: 1,
+    importanceTier: 1,
+    title: "LMT 8-K — 2.02 Results; 9.01 Statements/exhibits",
+    summary: "Lockheed Martin (LMT) Form 8-K filed 2026-10-22.",
+    excerpt: "",
+    sourceUrl: "https://www.sec.gov/Archives/edgar/data/936468/000162828026066780/lmt-20261022.htm",
+    countries: [],
+    matchedKeywords: ["8-K", "2.02", "9.01"],
+  };
+
+  const filingAlert: FlashAlert = {
+    ...alert,
+    id: "breaking:4000",
+    kind: "breaking",
+    title: "LMT 8-K · Results",
+    source: "SEC EDGAR",
+    category: "filing",
+    url: record.sourceUrl,
+    officialRecord: record,
+    lat: null,
+    lng: null,
+  };
+
+  it("한국어 — 시안 테두리·배지, 분류 문구, A4 원문 보기", () => {
+    const html = renderBanner("ko", filingAlert);
+    expect(html).toContain("rounded-[3px]");
+    expect(html).toContain("border-cyan-400/55");
+    expect(html).toContain("border-l-[#22d3ee]");
+    expect(html).toContain("bg-cv-bg/95");
+    expect(html).toContain("text-cyan-300");
+    expect(html).toContain("1차 공시·FMS");
+    expect(html).toContain("data-breaking-flash-reason");
+    expect(html).toContain("1차 공시·FMS · SEC EDGAR");
+    expect(html).toContain("A4 원문 보기 →");
+    expect(html).toContain("LMT 8-K · Results");
+    expect(html).not.toContain("bg-cv-danger");
+    expect(html).not.toContain("bg-cv-info");
+  });
+
+  it("영어 화면에는 한국어가 남지 않는다", () => {
+    const html = renderBanner("en", filingAlert);
+    expect(html).toContain("FILING · FMS");
+    expect(html).toContain("Filing · FMS · SEC EDGAR");
+    expect(html).toContain("Open A4 record →");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("시안 배너를 누르면 A4 원문 창이 열리고 배너는 내려간다", () => {
+    resetFlashAlert();
+    resetFilingA4();
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "LMT 8-K · Results",
+        source: "SEC EDGAR",
+        category: "filing",
+        url: record.sourceUrl,
+        officialRecord: record,
+      },
+      4_000,
+    );
+    const banner = getFlashAlertState().banner!;
+    expect(banner.category).toBe("filing");
+    expect(banner.officialRecord?.docNumber).toBe("0001628280-26-066780");
+    let flew = 0;
+    activateFlashBanner(banner, {
+      onFlyTo: () => {
+        flew += 1;
+      },
+    });
+    expect(getFilingA4State()?.records[0]?.docNumber).toBe("0001628280-26-066780");
+    expect(getFilingA4State()?.records[0]?.agency).toBe("SEC EDGAR · LMT");
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(flew).toBe(0);
+    closeFilingA4();
+  });
+
+  it("A4 레코드가 없고 원문 url만 있으면 새 탭으로 원문을 연다", () => {
+    resetFlashAlert();
+    resetFilingsDock();
+    const open = vi.fn();
+    vi.stubGlobal("window", { open });
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "TSM 6-K",
+        source: "SEC EDGAR",
+        category: "filing",
+        url: "https://www.sec.gov/x",
+      },
+      5_000,
+    );
+    activateFlashBanner(getFlashAlertState().banner!);
+    expect(open).toHaveBeenCalledWith("https://www.sec.gov/x", "_blank", "noopener,noreferrer");
+    expect(getFlashAlertState().banner).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("원문도 A4 레코드도 없으면 「공시·FMS」 도크 칸을 연다", () => {
+    resetFlashAlert();
+    resetFilingsDock();
+    pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "DSCA 통보",
+        source: "DSCA · Federal Register",
+        category: "filing",
+      },
+      6_000,
+    );
+    activateFlashBanner(getFlashAlertState().banner!);
+    expect(getFilingsDockRequest()).toEqual({ id: "filings", nonce: expect.any(Number) });
+    expect(getFlashAlertState().banner).toBeNull();
   });
 });

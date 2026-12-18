@@ -12,7 +12,7 @@ import type { StackItem } from "@/lib/incidentStack/build";
  */
 
 export type OfficialTier = 1 | 2 | 3;
-export type OfficialSourceId = "federal-register" | "ofac" | "dod";
+export type OfficialSourceId = "federal-register" | "ofac" | "dod" | "sec" | "dsca";
 
 export type OfficialRecord = {
   id: string;
@@ -60,6 +60,8 @@ export const OFFICIAL_SOURCE_NAME: Record<OfficialSourceId, string> = {
   "federal-register": "Federal Register",
   ofac: "U.S. Treasury OFAC",
   dod: "U.S. DoD",
+  sec: "SEC EDGAR",
+  dsca: "DSCA FMS",
 };
 
 /* ── 국가 이름 → ISO2 ─────────────────────────────────────────── */

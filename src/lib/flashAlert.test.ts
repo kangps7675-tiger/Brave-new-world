@@ -33,6 +33,8 @@ function edgeOf(kind: FlashAlert["kind"], at: number, title = "사건"): FlashAl
     market: null,
     macro: null,
     marketSurge: null,
+    url: null,
+    officialRecord: null,
     lat: null,
     lng: null,
     at,
@@ -83,13 +85,25 @@ describe("번쩍임 시간", () => {
     }
   });
 
-  it("색은 종류마다 다르다 — 급등 초록, 급락 붉은색, 속보 호박빛, 실물시장 급변 보라", () => {
+  it("색은 종류마다 다르다 — 급등 초록, 급락 붉은색, 속보 호박빛, 실물시장 급변 보라, 1차 공시 시안", () => {
     expect(FLASH_EDGE_STRONG.surge).toBe("#22C55E");
     expect(FLASH_EDGE_STRONG.drop).toBe("#F43F5E");
     expect(FLASH_EDGE_STRONG.breaking).toBe("#F59E0B");
     expect(FLASH_EDGE_STRONG.violet).toBe("#a855f7");
+    expect(FLASH_EDGE_STRONG.cyan).toBe("#22D3EE");
+    expect(FLASH_EDGE_SOFT.cyan).toBe("#67E8F9");
+    expect(FLASH_SCAN_COLOR.cyan).toBe("rgba(34, 211, 238, 0.34)");
     const all = Object.values(FLASH_EDGE_STRONG).concat(Object.values(FLASH_EDGE_SOFT));
     for (const color of all) expect(color).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+
+  it("1차 공시·FMS(category filing)는 시안(cyan) 톤이다", () => {
+    expect(FLASH_NEWS_REASON.filing).toEqual({ ko: "1차 공시·FMS", en: "Filing · FMS" });
+    expect(flashTone({ kind: "breaking", category: "filing" })).toBe("cyan");
+    expect(flashTone({ kind: "breaking", category: "filing", macro: {} })).toBe("cyan");
+    expect(flashTone({ kind: "breaking", category: "strike" })).toBe("breaking");
+    // 실물 시장 급변은 어떤 분류보다 먼저다
+    expect(flashTone({ kind: "market_surge", category: "filing" })).toBe("violet");
   });
 
   it("market_surge는 보라(violet) 톤이다 — 거시(macro)가 붙어도 실물 급변이 먼저다", () => {
