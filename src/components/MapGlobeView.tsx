@@ -672,7 +672,6 @@ const INTERACTIVE_LAYERS = [
   "ukraine-micro-combat-circle",
   "island-chains-bases",
   "allied-bloc-countries-fill",
-  "geoecon-bloc-countries-fill",
   "axis-satellite-countries-fill",
   "axis-hub-countries-fill",
   SAFECAST_CIRCLE_LAYER_ID,
@@ -1344,10 +1343,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.alliedBlocCountriesGeoJson as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.alliedBlocCountriesGeoJson]);
-  const geoEconBlocCountriesGeoJson = useMemo(() => {
-    const raw = props.geoEconBlocCountriesGeoJson as GeoJSON.FeatureCollection | undefined;
-    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
-  }, [emptyUkraineFc, props.geoEconBlocCountriesGeoJson]);
 
   /**
    * 진영 면이 붙거나 사라지면 야경 불빛 자리를 다시 맞춘다.
@@ -1357,7 +1352,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     axisSatelliteCountriesGeoJson.features.length > 0,
     axisHubCountriesGeoJson.features.length > 0,
     alliedBlocCountriesGeoJson.features.length > 0,
-    geoEconBlocCountriesGeoJson.features.length > 0,
   ].join("|");
   useEffect(() => {
     if (!mapLoaded) return;
@@ -3997,49 +3991,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   1.3,
                 ],
                 "line-opacity": blocOutlineOpacity(0.85),
-              }}
-            />
-          </Source>
-        ) : null}
-
-        {geoEconBlocCountriesGeoJson.features.length > 0 ? (
-          <Source
-            id="geoecon-bloc-countries-source"
-            type="geojson"
-            data={geoEconBlocCountriesGeoJson}
-            tolerance={0}
-            buffer={64}
-          >
-            <Layer
-              id="geoecon-bloc-countries-fill"
-              type="fill"
-              paint={{
-                "fill-color": ["coalesce", ["get", "fill"], "#2563eb"],
-                "fill-opacity": blocFillOpacity(0.06),
-                "fill-antialias": true,
-              }}
-            />
-            <Layer
-              id="geoecon-bloc-countries-outline"
-              type="line"
-              layout={{
-                "line-join": "round",
-                "line-cap": "round",
-              }}
-              paint={{
-                "line-color": ["coalesce", ["get", "stroke"], "rgba(96,165,250,0.85)"],
-                "line-width": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  2,
-                  0.5,
-                  6,
-                  0.9,
-                  10,
-                  1.3,
-                ],
-                "line-opacity": blocOutlineOpacity(0.8),
               }}
             />
           </Source>

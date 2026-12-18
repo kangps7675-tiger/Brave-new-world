@@ -8,7 +8,6 @@ import {
   paintAxisSatelliteCountriesGeoJson,
 } from "@/lib/axisHubCountryPolygons";
 import { paintAlliedBlocCountriesGeoJson } from "@/lib/alliedBlocCountryPolygons";
-import { paintGeoEconBlocCountriesGeoJson } from "@/lib/geoeconBlocCountryPolygons";
 import { BLOC_FILL_MAX_OPACITY } from "@/lib/globeOverlayFade";
 
 const SQUARE: Geometry = {
@@ -84,19 +83,4 @@ describe("진영 면 불투명도 — 지구본에서는 진영이 읽히는 정
     expect(opacities(weaker)[0]).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
   });
 
-  it("지경학 캠프 면도 0.15~0.26 안에 든다", () => {
-    const camps = [
-      ["pro-western", "DEU"],
-      ["anti-western", "BLR"],
-      ["non-aligned", "IDN"],
-      ["mixed", "IND"],
-    ] as const;
-
-    for (const [camp, iso] of camps) {
-      const painted = paintGeoEconBlocCountriesGeoJson(source({ camp, iso, name: iso }));
-      const [opacity] = opacities(painted);
-      expect(opacity, camp).toBeGreaterThanOrEqual(0.15);
-      expect(opacity, camp).toBeLessThanOrEqual(BLOC_FILL_MAX_OPACITY);
-    }
-  });
 });

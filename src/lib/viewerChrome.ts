@@ -161,7 +161,6 @@ const CONFLICT_FORCE_OFF: Partial<LayerPrefs> = {
   showGscpiGauge: false,
   showGdeltProtests: false,
   showGdeltOceanCompetition: false,
-  showGeoEconBlocs: false,
   /** GPSJam은 항적(live) 모드 홈 — 전쟁·안보에서 강제 OFF */
   showGpsInterference: false,
   /** 도시명 — 레이어 체크박스 ON 전까지 숨김 */
@@ -393,7 +392,6 @@ const LIVE_FORCE_OFF: Partial<LayerPrefs> = {
   showLogisticsRisk: false,
   showShippingLanes: false,
   showStrategicCorridors: false,
-  showGeoEconBlocs: false,
   showAiDataCenters: false,
   showEconomicCenters: false,
   showSanctionsEntities: false,

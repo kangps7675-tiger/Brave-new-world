@@ -48,8 +48,6 @@ export const BLOC_COUNTRY_LAYER_IDS: readonly string[] = [
   "axis-hub-countries-outline",
   "allied-bloc-countries-fill",
   "allied-bloc-countries-outline",
-  "geoecon-bloc-countries-fill",
-  "geoecon-bloc-countries-outline",
 ];
 
 /** 타일 한 장의 픽셀 크기 — GIBS Level8 행렬과 같은 256 */

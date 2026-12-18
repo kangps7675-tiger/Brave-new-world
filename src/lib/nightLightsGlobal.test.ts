@@ -403,7 +403,7 @@ describe("placeNightLightsAboveBlocs — 진영 면 위로", () => {
     "axis-satellite-countries-fill",
     "axis-satellite-countries-outline",
     "allied-bloc-countries-fill",
-    "geoecon-bloc-countries-outline",
+    "allied-bloc-countries-outline",
   ];
 
   function makeMap(order: string[]) {

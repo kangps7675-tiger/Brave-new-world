@@ -286,8 +286,6 @@ export type UseLayerPanelCategoriesArgs = {
   setShowFactionColors: (v: boolean) => void;
   showCstoBloc: boolean;
   setShowCstoBloc: (v: boolean) => void;
-  showGeoEconBlocs: boolean;
-  setShowGeoEconBlocs: (v: boolean) => void;
   setShowRokMilitaryBases: (v: boolean) => void;
   setShowJapanMilitaryBases: (v: boolean) => void;
   setShowTaiwanMilitaryBases: (v: boolean) => void;
@@ -590,8 +588,6 @@ export function useLayerPanelCategories({
   setShowAlliedBlocs,
   setShowFactionColors,
   setShowCstoBloc,
-  showGeoEconBlocs,
-  setShowGeoEconBlocs,
   setShowRokMilitaryBases,
   setShowJapanMilitaryBases,
   setShowTaiwanMilitaryBases,
@@ -2361,16 +2357,6 @@ export function useLayerPanelCategories({
             detail: showEconomicCenters ? "금융·무역 허브" : "꺼짐",
             checked: layerPrefs.showEconomicCenters,
             onChange: setShowEconomicCenters,
-            accent: "emerald",
-          },
-          {
-            id: "geoecon-blocs",
-            label: "지경학 진영 (서방·반서방·비동맹·혼합)",
-            detail: showGeoEconBlocs
-              ? "G7·EU·Chip4·MSP·I2U2 / EAEU·SCO·BRI·INSTC / ASEAN·NAM·AfCFTA / RCEP혼합 — 기본 켜짐"
-              : "꺼짐",
-            checked: layerPrefs.showGeoEconBlocs,
-            onChange: setShowGeoEconBlocs,
             accent: "emerald",
           },
           {

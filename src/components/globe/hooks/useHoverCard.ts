@@ -102,9 +102,6 @@ import {
   alliedBlocAffiliationDetail,
   alliedBlocMeaning,
   axisHubDisplayName,
-  geoeconCampDetail,
-  geoeconCampMeaning,
-  geoeconMembershipsMeta,
 } from "@/lib/blocCountryHover";
 
 export interface HoverCardParams {
@@ -174,7 +171,6 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
     const pl = String(params.hoveredPolygon.polygonLayer ?? "");
     if (pl === "country") return "countries";
     if (pl === "allied-bloc") return "allied-blocs";
-    if (pl === "geoecon-bloc") return "geoecon-blocs";
     if (pl === "axis-hub") return "axis-hub";
     if (pl === "axis-satellite") return "axis-satellite";
     if (pl.includes("ukmto")) return "ukmto-incidents";
@@ -748,19 +744,6 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         hint: HOVER.hintDetail(lang),
       };
     }
-    if (hoveredPolygon.polygonLayer === "geoecon-bloc") {
-      const camp = geoeconCampDetail(hoveredPolygon.camp, lang);
-      const mem = geoeconMembershipsMeta(hoveredPolygon.memberships);
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: camp,
-        badge: lang === "en" ? "Geoeconomic camp" : "지경학 진영",
-        meta: [hoveredPolygon.iso, mem].filter(Boolean).join(" · ") || undefined,
-        body: geoeconCampMeaning(hoveredPolygon.camp, lang),
-        hint: HOVER.hintDetail(lang),
-      };
-    }
     if (hoveredPolygon.polygonLayer === "axis-hub") {
       const title = axisHubDisplayName(hoveredPolygon.iso, hoveredPolygon.name, lang);
       return {
@@ -804,8 +787,8 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         meta: [hoveredPolygon.isoA3, hoveredPolygon.continent].filter(Boolean).join(" · ") || undefined,
         body:
           lang === "en"
-            ? "Country outline on the basemap. Not an alliance or camp fill — those are separate layers (Allied blocs / Geoeconomic camps)."
-            : "지도 위 국가 윤곽입니다. 진영·지경학 색칠과는 별개이며, 동맹/경제권은 ‘진영 블록’·‘지경학 진영’ 레이어에서 봅니다.",
+            ? "Country outline on the basemap. Not an alliance fill — that is a separate layer (Allied blocs)."
+            : "지도 위 국가 윤곽입니다. 진영 색칠과는 별개이며, 동맹 소속은 ‘진영 블록’ 레이어에서 봅니다.",
       };
     }
     if (hoveredPolygon.polygonLayer === "military-base") {
