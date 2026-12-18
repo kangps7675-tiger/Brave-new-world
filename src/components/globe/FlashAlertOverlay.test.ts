@@ -577,3 +577,48 @@ describe("번쩍임 층", () => {
     expect(html).toBe("");
   });
 });
+
+describe("국책·인프라 투자 — 금색(gold) 배너", () => {
+  const capexAlert: FlashAlert = {
+    ...alert,
+    id: "breaking:5000",
+    title: "Meta breaks ground on $2 billion AI data center in Louisiana",
+    source: "Reuters",
+    category: "capex",
+    lat: 30.5,
+    lng: -91.2,
+  };
+
+  it("한국어 — 금색 테두리·금 배지·금색 글씨, 호박빛 속보 배지는 없다", () => {
+    const html = renderBanner("ko", capexAlert);
+    expect(html).toContain("국책 투자");
+    expect(html).toContain('data-flash-badge-tone="gold"');
+    expect(html).toContain("border-yellow-400/55");
+    expect(html).toContain("border-l-[#eab308]");
+    expect(html).toContain("bg-cv-bg/95");
+    expect(html).toContain("rounded-[3px]");
+    expect(html).toContain("text-yellow-300");
+    expect(html).toContain("국책·인프라 투자 · Reuters");
+    expect(html).toContain("Meta breaks ground on $2 billion AI data center in Louisiana");
+    expect(html).toContain("사건 파일 열기");
+    // 지정학 속보의 붉은 배지·보라색 배지는 이 배너에 없다
+    expect(html).not.toContain("bg-cv-danger");
+    expect(html).not.toContain("border-l-cv-danger");
+    expect(html).not.toContain("bg-[#a855f7]");
+  });
+
+  it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {
+    const html = renderBanner("en", capexAlert);
+    expect(html).toContain("STRATEGIC CAPEX");
+    expect(html).toContain("Strategic Capex · Reuters");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("금색 테두리는 속보의 붉은 배지·매크로의 파란 배지와 다르다", () => {
+    const gold = renderBanner("ko", capexAlert);
+    const geo = renderBanner("ko");
+    expect(gold).toContain("border-l-[#eab308]");
+    expect(geo).toContain("border-l-cv-danger");
+    expect(gold).not.toBe(geo);
+  });
+});

@@ -12,7 +12,7 @@ import {
   resetArrivalWatch,
   type ArrivalItem,
 } from "./arrivalWatch";
-import { getFlashAlertState, resetFlashAlert, type FlashMarketMove } from "./flashAlert";
+import { flashTone, getFlashAlertState, resetFlashAlert, type FlashMarketMove } from "./flashAlert";
 
 const item = (id: string, title = `사건 ${id}`): ArrivalItem => ({
   id,
@@ -472,5 +472,124 @@ describe("위쪽 가운데 경보는 큰 것만, 큰 것부터", () => {
 
   it("경보 후보가 하나도 없으면 null", () => {
     expect(pickBannerArrival([item("a", "한미 연합 훈련 시작"), item("b", "G20 정상회의 개막")])).toBeNull();
+  });
+});
+
+describe("국책·전략 인프라 투자 도착 → 금색(gold) 배너", () => {
+  const BASE = 1_000;
+  const afterSettle = BASE + ARRIVAL_SETTLE_MS;
+
+  beforeEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  afterEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  it("AI 데이터센터 착공 속보는 분류가 capex로 바뀌고 금색 톤으로 선다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "b",
+            title: "Meta breaks ground on $2 billion AI data center in Louisiana",
+            lat: 30.5,
+            lng: -91.2,
+            source: "Reuters",
+            category: "flash" as const,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.kind).toBe("breaking");
+    expect(banner?.category).toBe("capex");
+    expect(flashTone(banner!)).toBe("gold");
+    expect(getFlashAlertState().edge?.category).toBe("capex");
+    expect(flashTone(getFlashAlertState().edge!)).toBe("gold");
+  });
+
+  it("CHIPS Act 보조금·국부펀드 계약·원전 수주도 금색 배너로 선다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          item("b", "Commerce awards Micron $6.1 billion under CHIPS Act"),
+          item("c", "두산에너빌리티, 체코 원전 24조원 수주"),
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.category).toBe("capex");
+    expect(flashTone(banner!)).toBe("gold");
+    expect([
+      "Commerce awards Micron $6.1 billion under CHIPS Act",
+      "두산에너빌리티, 체코 원전 24조원 수주",
+    ]).toContain(banner?.title);
+  });
+
+  it("주가 기사 모양이어도 확정된 대형 투자가 제목에 있으면 시황 필터를 통과해 금색으로 선다", () => {
+    // isFinanceOnlyBannerItem은 «stock» + «jumps» 때문에 시황으로 보지만, 커밋 $80B는 사건이다
+    const title = "Nvidia stock jumps after committing $80 billion to AI data centers";
+    const picked = pickBannerArrival([item("a", title)]);
+    expect(picked?.item.id).toBe("a");
+
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [{ id: "b", title, lat: 37.3, lng: -121.9, source: "CNBC" }, item("a")], db: counts() },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.category).toBe("capex");
+    expect(flashTone(banner!)).toBe("gold");
+  });
+
+  it("루머·검토·전망과 주가 반응 기사는 금색 배너로 서지 않는다", () => {
+    const rumored = [
+      "Samsung may build $10 billion chip plant in Texas",
+      "EU considering $5 billion CHIPS Act subsidy",
+      "PIF in talks to invest $50 billion in AI data centers",
+      "정부, AI 데이터센터 10조원 투자 검토 중",
+      "국내 반도체 보조금 5조원 전망",
+      "Chip stocks surge on CHIPS Act optimism",
+      "반도체주 급등… CHIPS Act 수혜 기대감",
+    ];
+    for (const title of rumored) {
+      expect(pickBannerArrival([item("x", title)])).toBeNull();
+    }
+  });
+
+  it("분류가 «타격»인 속보는 capex 판별이 걸려도 타격 분류를 유지한다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "b",
+            title: "Russian missile strike hits $10 billion semiconductor plant in Kyiv",
+            lat: 50.45,
+            lng: 30.52,
+            source: "Reuters",
+            category: "strike" as const,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.category).toBe("strike");
+    expect(flashTone(banner!)).toBe("breaking");
   });
 });

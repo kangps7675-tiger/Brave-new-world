@@ -53,7 +53,7 @@ import { LineIcon } from "@/components/ui/LineIcon";
  * 좌우 독의 transform에 휘둘려 fixed가 어긋나는 일을 막는다.
  *
  * 두 가지를 그린다.
- *  - 테두리: 종류마다 색이 다르고(급등 초록 · 급락 붉은색 · 속보 호박빛 · 실물시장 급변 보라 · 매크로 파랑)
+ *  - 테두리: 종류마다 색이 다르고(급등 초록 · 급락 붉은색 · 속보 호박빛 · 실물시장 급변 보라 · 매크로 파랑 · 국책투자 금색)
  *    폴리마켓·실물시장은 세 번, 속보는 여섯 번 튄다.
  *    한 겹이 아니라 여러 겹을 시간차로 겹쳐 그려서 "팍, 팍, 팍" 하고 끊어지게 만든다.
  *  - 속보 배너: 제목·발행처·좌표를 10초 동안 들고 선다. 누르면 그 자리로 날아가고, 닫을 수 있다.
@@ -315,6 +315,8 @@ export function BreakingFlashBanner({
   const surge = alert.marketSurge ?? null;
   /** 보통 속보는 좌표가 없어도 누르면 양피지 사건 파일이 열린다 */
   const opensDossier = !surge && !macro && alert.kind !== "market_surge";
+  /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
+  const gold = !surge && !macro && flashTone(alert) === "gold";
   const clickable = hasCoords || macro != null || surge != null || opensDossier;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
@@ -464,26 +466,43 @@ export function BreakingFlashBanner({
       ref={paperRef}
       role="alert"
       data-breaking-flash-banner
-      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 border border-l-4 ${
-        surge
-          ? "border-violet-500/70 border-l-[#a855f7]"
-          : macro
-            ? "border-cv-line border-l-cv-info"
-            : "border-cv-line border-l-cv-danger"
-      } bg-cv-layer/95 px-3 py-2 shadow-2xl`}
+      className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 ${
+        gold
+          ? "rounded-[3px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-bg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+          : `border border-l-4 ${
+              surge
+                ? "border-violet-500/70 border-l-[#a855f7]"
+                : macro
+                  ? "border-cv-line border-l-cv-info"
+                  : "border-cv-line border-l-cv-danger"
+            } bg-cv-layer/95 shadow-2xl`
+      }`}
     >
       <span
         className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] ${
-          surge
-            ? "bg-[#a855f7] text-[#160a2a]"
-            : macro
-              ? "bg-cv-info text-cv-bg"
-              : "bg-cv-danger text-cv-bg"
+          gold
+            ? "rounded-[2px] border border-yellow-400/70 bg-yellow-400/15 text-yellow-300"
+            : surge
+              ? "bg-[#a855f7] text-[#160a2a]"
+              : macro
+                ? "bg-cv-info text-cv-bg"
+                : "bg-cv-danger text-cv-bg"
         }`}
         data-breaking-flash-badge
+        data-flash-badge-tone={gold ? "gold" : undefined}
       >
-        <LineIcon name="bolt" size={14} />
-        {surge ? (en ? "MARKET SURGE" : "실물시장 급변") : en ? "BREAKING" : "속보"}
+        <LineIcon name={gold ? "trend" : "bolt"} size={14} />
+        {gold
+          ? en
+            ? "STRATEGIC CAPEX"
+            : "국책 투자"
+          : surge
+            ? en
+              ? "MARKET SURGE"
+              : "실물시장 급변"
+            : en
+              ? "BREAKING"
+              : "속보"}
       </span>
       <div className="min-w-0 flex-1">
         {clickable ? (
@@ -495,7 +514,7 @@ export function BreakingFlashBanner({
             data-breaking-flash-open
           >
             {body}
-            <span className="mt-1.5 block font-mono text-micro font-bold leading-none text-cv-focus">
+            <span className={`mt-1.5 block font-mono text-micro font-bold leading-none ${gold ? "text-yellow-300" : "text-cv-focus"}`}>
               {openLabel}
             </span>
           </button>

@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
  * 색은 Carbon 토큰(cv-*)만 쓴다. 호박색 팔레트는 2026-12-15에 걷었다.
  */
 export const DESK_PANEL =
-  "pointer-events-auto overflow-hidden rounded-[3px] border border-cv-line/60 bg-cv-bg/95 shadow-lg";
+  "pointer-events-auto overflow-hidden rounded-[3px] border border-cv-line bg-cv-bg shadow-lg";
 export const DESK_HAIRLINE = "border-cv-line/40";
 /**
  * 데스크톱 우측 도크(과 그 위 사건 카드)의 폭.
@@ -41,7 +41,7 @@ export function DeskPanelHeader({
 }) {
   return (
     <header
-      className={`flex items-center justify-between gap-3 border-b ${DESK_HAIRLINE} bg-cv-layer/60 px-2.5 py-1.5`}
+      className={`flex items-center justify-between gap-3 border-b ${DESK_HAIRLINE} bg-cv-layer px-2.5 py-1.5`}
     >
       {/* 이름이 길어도 오른쪽 건수·스위치는 밀리지 않는다 — 이름 쪽이 먼저 줄어든다 */}
       <h3 className={`flex min-w-0 items-center gap-1.5 ${DESK_LABEL}`}>
@@ -49,7 +49,7 @@ export function DeskPanelHeader({
         <span className="truncate">{label}</span>
       </h3>
       {right ? (
-        <span className={`${DESK_NUM} shrink-0 whitespace-nowrap text-micro text-cv-text3`}>
+        <span className={`${DESK_NUM} shrink-0 whitespace-nowrap text-micro text-cv-text2`}>
           {right}
         </span>
       ) : null}
