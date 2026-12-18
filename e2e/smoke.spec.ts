@@ -320,7 +320,8 @@ test.describe("스모크", () => {
     const box = await strip.boundingBox();
     expect(box, "칩 줄에 크기가 없다").not.toBeNull();
     expect(box!.width).toBeGreaterThan(120);
-    expect(box!.height).toBeLessThan(56);
+    // 칸 여섯과 「UI 숨김」이 25rem 안에서 두 줄로 접힌다(2026-12-19). 한 줄 폭은 오른쪽 도크 쪽으로 넘어가 겹친다.
+    expect(box!.height).toBeLessThan(112);
 
     /**
      * 2026-12-15 사용자 지시 — "UI 깔끔하게 배치해야해".

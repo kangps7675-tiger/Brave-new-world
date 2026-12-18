@@ -95,20 +95,30 @@ describe("HUD 숨김 연결", () => {
     expect(read("src/components/GlobeDashboard.tsx")).toContain("shouldToggleHudHideOnKeyDown");
   });
 
-  it("토글 단추는 숨김 상태에 따라 아이콘과 눌림 상태를 바꾼다", () => {
+  it("복귀 단추는 숨긴 동안에만 글자 달린 알약으로 뜬다", () => {
     const shown = renderToStaticMarkup(
       createElement(HudHideToggle, { hidden: false, lang: "ko", onToggle: () => {} }),
     );
-    expect(shown).toContain('aria-pressed="false"');
-    expect(shown).toContain("화면 UI 숨기기 (H)");
-    expect(shown).toContain(`${HUD_KEEP_ATTR}="true"`);
-    expect(shown).not.toContain("M3 3l18 18");
+    expect(shown).toBe("");
 
-    const hidden = renderToStaticMarkup(
+    const hiddenKo = renderToStaticMarkup(
+      createElement(HudHideToggle, { hidden: true, lang: "ko", onToggle: () => {} }),
+    );
+    expect(hiddenKo).toContain('aria-pressed="true"');
+    expect(hiddenKo).toContain("UI 보이기");
+    expect(hiddenKo).toContain("화면 UI 보이기 (H)");
+    expect(hiddenKo).toContain(`${HUD_KEEP_ATTR}="true"`);
+
+    const hiddenEn = renderToStaticMarkup(
       createElement(HudHideToggle, { hidden: true, lang: "en", onToggle: () => {} }),
     );
-    expect(hidden).toContain('aria-pressed="true"');
-    expect(hidden).toContain("Show the interface (H)");
-    expect(hidden).toContain("M3 3l18 18");
+    expect(hiddenEn).toContain("Show the interface (H)");
+  });
+
+  it("숨기는 단추는 체크박스 줄 맨 오른쪽에 있고 대시보드가 같은 상태를 쓴다", () => {
+    const chips = read("src/components/globe/ExternalLayerChips.tsx");
+    expect(chips).toContain("onHideHud");
+    expect(chips).toContain("UI 숨김");
+    expect(read("src/components/GlobeDashboard.tsx")).toContain("onHideHud={() => setHudHidden(toggleHudHidden)}");
   });
 });

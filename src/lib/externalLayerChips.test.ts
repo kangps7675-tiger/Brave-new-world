@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   EXTERNAL_CHIP_LAYER_IDS,
   EXTERNAL_LAYER_CHIPS,
+  chipsForMode,
   isChipOn,
 } from "@/lib/externalLayerChips";
 import { DEFAULT_LAYER_PREFS, type LayerPrefs } from "@/lib/layerPrefs";
@@ -11,36 +12,61 @@ import { PREF_TO_LAYER_META } from "@/lib/layerOnboarding";
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 /**
- * 2026-12-15 — 레이어 서랍의 체크박스 목록 대신 지구본 위에 꺼내 둔 칩 다섯.
+ * 2026-12-15 — 레이어 서랍의 체크박스 목록 대신 지구본 위에 꺼내 둔 칩.
+ * 2026-12-19 — 선박·민항기·군용기·진영색 순으로 맞추고 전선·구름을 뒤에 붙였다.
  * 여기서 지키려는 것:
- *  ① 다섯 개, 정한 순서(전선·군용기·민항기·선박·구름)
+ *  ① 여섯 개, 정한 순서(선박·민항기·군용기·진영색·전선·구름)
  *  ② 각 칩이 실제로 존재하는 프리퍼런스를 켠다 (오타·없는 키 → 눌러도 아무 일 없음)
  *  ③ 켤 때 설명 코치가 이 칩을 가리킨다 (레이어 id가 패널과 같은 이름)
  *  ④ 좁은 화면에서도 한 줄에 들어가는 길이
  */
 describe("지구본 위 레이어 칩", () => {
-  it("다섯 개, 정한 순서대로", () => {
+  it("여섯 개, 정한 순서대로", () => {
     expect(EXTERNAL_LAYER_CHIPS.map((chip) => chip.id)).toEqual([
-      "frontline",
-      "milair",
-      "civair",
       "vessels",
+      "civair",
+      "milair",
+      "factions",
+      "frontline",
       "clouds",
     ]);
     expect(EXTERNAL_LAYER_CHIPS.map((chip) => chip.ko)).toEqual([
-      "전선",
-      "군용기",
-      "민항기",
       "선박",
+      "민항기",
+      "군용기",
+      "진영색",
+      "전선",
       "구름",
     ]);
+  });
+
+  it("진영색은 지정학 모드에서만 보인다", () => {
+    expect(chipsForMode("conflict").map((chip) => chip.id)).toContain("factions");
+    expect(chipsForMode("economy").map((chip) => chip.id)).not.toContain("factions");
+    expect(chipsForMode("live").map((chip) => chip.id)).not.toContain("factions");
+    expect(chipsForMode("economy").map((chip) => chip.id)).toEqual([
+      "vessels",
+      "civair",
+      "milair",
+      "frontline",
+      "clouds",
+    ]);
+  });
+
+  it("진영색은 저장값에 키가 없으면 켜진 것으로 본다", () => {
+    const factions = EXTERNAL_LAYER_CHIPS.find((chip) => chip.id === "factions")!;
+    const missing = { ...DEFAULT_LAYER_PREFS } as Partial<LayerPrefs>;
+    delete missing.showFactionColors;
+    expect(isChipOn(missing, factions)).toBe(true);
+    expect(isChipOn({ ...DEFAULT_LAYER_PREFS, showFactionColors: false }, factions)).toBe(false);
+    expect(isChipOn({ ...DEFAULT_LAYER_PREFS, showFactionColors: true }, factions)).toBe(true);
   });
 
   it("누르는 프리퍼런스가 실제로 있다 — 없는 키를 켜면 눌러도 아무 일이 없다", () => {
     for (const chip of EXTERNAL_LAYER_CHIPS) {
       expect(Object.hasOwn(DEFAULT_LAYER_PREFS, chip.prefKey)).toBe(true);
     }
-    // 기본값은 다섯 다 boolean 이어야 한다 (칩의 켜짐/꺼짐이 곧 지도 상태)
+    // 기본값은 여섯 다 boolean 이어야 한다 (칩의 켜짐/꺼짐이 곧 지도 상태)
     for (const chip of EXTERNAL_LAYER_CHIPS) {
       expect(typeof DEFAULT_LAYER_PREFS[chip.prefKey]).toBe("boolean");
     }
@@ -93,6 +119,9 @@ describe("칩 줄의 화면 계약", () => {
     expect(src).toContain('data-layer-toggle={chip.layerId}');
     // 색 구분이 어려운 화면에서도 상태를 읽을 수 있게
     expect(src).toContain("aria-pressed={on}");
+    // 네모 체크 표시와 맨 오른쪽 UI 숨김 단추
+    expect(src).toContain("data-chip-box");
+    expect(src).toContain("data-hud-hide-in-bar");
     // 두 언어 라벨
     expect(src).toContain("en ? chip.en : chip.ko");
   });
