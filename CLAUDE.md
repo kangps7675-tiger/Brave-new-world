@@ -370,7 +370,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 코드는 `basemapMode.ts`의 `applyBlueMarbleBase`, 상수는 `BLUE_MARBLE_*`. 레이어 `basemap-blue-marble-layer`가 Esri 레이어 바로 아래에 선다. 주소는 `.../BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`이고, GIBS 설명서에서 시간 차원이 없는 JPEG임을 확인했다.
 - 줌별 불투명도: Blue Marble은 0~7.5에서 1, 8.5에서 0. Esri는 줌 3.5 아래에서는 레이어가 꺼져 타일을 받지 않고, 3.5에서 0, 5.5에서 0.5, 7에서 0.85, 8.5에서 0.94로 올라온다. 두 사진이 겹치는 구간에서 바탕이 Esri 단독(0.94)보다 더 비치지 않는지 테스트가 본다.
 - 바다 면(`INTEL_WATER_FADE_OPACITY_EXPR`)은 저줌에서 더 비웠다(줌 0에서 0.1, 5에서 0.28, 6.5에서 0.65, 8.5에서 1). Blue Marble 바다의 수심 색이 비치게 하려는 것이다.
-- 지형 모드와 초경량 모드는 이 레이어를 받지 않는다(예전처럼 저줌에 사진 없음). 초경량으로 바뀌면 레이어를 내린다.
+- 지형 모드만 이 레이어를 받지 않는다(예전처럼 저줌에 사진 없음). 초경량·저사양 모드에서도 인텔이면 Blue Marble과 저줌 위성 페이드(줌 3.5부터 Esri, 바다·육지 피복 비움)를 그대로 켜 저줌 육지·바다 색감을 유지한다(2026-12-18, 필성 지시).
 - GIBS가 막히면 저줌은 벡터 바탕만 남는다(Esri는 줌 3.5 아래에서 안 받는다). 출처는 `sourceCatalog.ts`의 `basemap-blue-marble`.
 - 줌 값과 불투명도는 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 타일을 막아 실제 모습은 못 봤다. 전환 구간(줌 3.5~8.5)에서 색이 튀면 `BLUE_MARBLE_RASTER_OPACITY_EXPR`와 `INTEL_SATELLITE_RASTER_OPACITY_EXPR`의 꺾는 점부터 만진다.
 

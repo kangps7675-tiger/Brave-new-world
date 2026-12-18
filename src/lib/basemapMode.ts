@@ -1069,9 +1069,10 @@ export const BLUE_MARBLE_RASTER_OPACITY_EXPR = [
 export const SATELLITE_LAYER_MIN_ZOOM = 4.5;
 
 /**
- * 인텔 모드(일반)는 줌 0~3.5를 Blue Marble이 맡고, Esri 사진은 줌 3.5부터 받는다.
+ * 인텔 모드는 줌 0~3.5를 Blue Marble이 맡고, Esri 사진은 줌 3.5부터 받는다.
  * 레이어가 보이면 투명도가 0이어도 타일을 받으므로, 쓰지 않는 줌에서는 아예 막는다.
- * 초경량 모드에서는 위의 4.5를 그대로 써서 저줌 타일 다운로드를 늘리지 않는다.
+ * 초경량 모드에서도 인텔이면 저줌 Blue Marble 색감을 유지하도록 같은 3.5를 쓴다.
+ * 지형 모드만 위의 4.5를 그대로 쓴다.
  */
 export const INTEL_SATELLITE_LAYER_MIN_ZOOM = 3.5;
 
@@ -1237,13 +1238,14 @@ function satelliteBeforeId(map: BasemapMapLike): string | undefined {
 }
 
 export type BasemapSatelliteOptions = {
-  /** 초경량 모드 — 저줌 위성 타일을 받지 않고 기존 minzoom(4.5)을 유지한다 */
+  /** 호출부 호환용 — 초경량 모드에서도 인텔 저줌 Blue Marble은 끄지 않는다 */
   ultraLite?: boolean;
 };
 
 /**
- * 저줌 Blue Marble을 Esri 사진 바로 아래에 깐다. 저줌 사진을 쓰는 인텔(일반)에서만 켜고,
- * 지형 모드·초경량 모드는 예전처럼 저줌에 사진을 받지 않는다. 꺼야 하면 레이어를 내린다.
+ * 저줌 Blue Marble을 Esri 사진 바로 아래에 깐다. 인텔 모드면 초경량·저사양에서도
+ * 켜 두어 저줌 육지·바다 색감을 유지한다. 지형 모드는 예전처럼 저줌에 사진을 받지 않는다.
+ * 꺼야 하면 레이어를 내린다.
  */
 function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
   if (!enabled) {
@@ -1289,7 +1291,9 @@ export function applyBasemapSatelliteImagery(
   mode: BasemapMode,
   opts?: BasemapSatelliteOptions,
 ): void {
-  const lowZoomImagery = mode === "intel" && !opts?.ultraLite;
+  // 초경량에서도 인텔이면 저줌 Blue Marble을 항상 켠다 — 저사양에서도 바다·육지 색감 유지
+  void opts;
+  const lowZoomImagery = mode === "intel";
   const signature = `${mode}|${lowZoomImagery ? "low" : "std"}`;
   const warm =
     appliedSatelliteSignature.get(map as object) === signature &&
@@ -1360,12 +1364,8 @@ export function applyBasemapSatelliteImagery(
           sourceLayer === "water" ||
           lowerId.includes("ocean");
         if (isWaterFill) {
-          // 저줌 위성을 켤 때만 바다를 비운다 — 초경량·지역 줌에서는 딥 네이비를 꽉 채운다
-          map.setPaintProperty?.(
-            layer.id,
-            "fill-opacity",
-            lowZoomImagery ? INTEL_WATER_FADE_OPACITY_EXPR : 1,
-          );
+          // 저줌에서는 바다를 비워 아래 Blue Marble의 수심 색이 비치게 한다(초경량 포함)
+          map.setPaintProperty?.(layer.id, "fill-opacity", INTEL_WATER_FADE_OPACITY_EXPR);
           continue;
         }
         if (

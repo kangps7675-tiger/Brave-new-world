@@ -174,14 +174,19 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
     expect(INTEL_SATELLITE_LAYER_MIN_ZOOM).toBe(3.5);
   });
 
-  it("초경량 모드는 저줌 위성 타일을 받지 않고 기존 minzoom(4.5)을 지킨다", () => {
+  it("초경량 모드에서도 인텔이면 Blue Marble과 저줌 위성 페이드를 그대로 켠다", () => {
     const { map, added, paints } = makeMap(DARK_LAYERS);
     applyBasemapSatelliteImagery(map, "intel", { ultraLite: true });
-    expect(added).toHaveLength(1);
-    expect(added[0]!.minzoom).toBe(SATELLITE_LAYER_MIN_ZOOM);
-    expect(SATELLITE_LAYER_MIN_ZOOM).toBeGreaterThan(4);
-    // 바다도 딥 네이비로 꽉 채워 예전 그대로 둔다
-    expect(paints.get("water")?.["fill-opacity"]).toBe(1);
+    const satellite = added.find((layer) => layer.id === SATELLITE_IMAGERY_LAYER_ID);
+    const blue = added.find((layer) => layer.id === BLUE_MARBLE_LAYER_ID);
+    expect(satellite!.minzoom).toBe(INTEL_SATELLITE_LAYER_MIN_ZOOM);
+    expect(INTEL_SATELLITE_LAYER_MIN_ZOOM).toBe(3.5);
+    expect(blue).toBeDefined();
+    expect(blue!.minzoom).toBe(0);
+    expect(blue!.paint?.["raster-opacity"]).toBe(BLUE_MARBLE_RASTER_OPACITY_EXPR);
+    // 바다·육지 피복도 저줌에서 비워 아래 Blue Marble 색감이 그대로 비친다
+    expect(paints.get("water")?.["fill-opacity"]).toBe(INTEL_WATER_FADE_OPACITY_EXPR);
+    expect(paints.get("landcover_wood")?.["fill-opacity"]).toBe(INTEL_LAND_FADE_OPACITY_EXPR);
   });
 
   it("산맥 음영이 이미 있으면 그 아래로 넣어 음영이 위에서 빛을 만든다", () => {
@@ -294,18 +299,17 @@ describe("저줌 바탕 — NASA Blue Marble", () => {
     }
   });
 
-  it("초경량 모드와 지형 모드는 Blue Marble을 받지 않는다", () => {
-    for (const [mode, opts] of [
-      ["intel", { ultraLite: true }],
-      ["terrain", undefined],
-    ] as const) {
-      const { map, added } = makeMap(DARK_LAYERS);
-      applyBasemapSatelliteImagery(map, mode, opts);
-      expect(added.some((layer) => layer.id === BLUE_MARBLE_LAYER_ID)).toBe(false);
-    }
+  it("지형 모드는 Blue Marble을 받지 않고, 초경량 인텔은 받는다", () => {
+    const terrain = makeMap(DARK_LAYERS);
+    applyBasemapSatelliteImagery(terrain.map, "terrain");
+    expect(terrain.added.some((layer) => layer.id === BLUE_MARBLE_LAYER_ID)).toBe(false);
+
+    const lite = makeMap(DARK_LAYERS);
+    applyBasemapSatelliteImagery(lite.map, "intel", { ultraLite: true });
+    expect(lite.added.some((layer) => layer.id === BLUE_MARBLE_LAYER_ID)).toBe(true);
   });
 
-  it("이미 올라간 Blue Marble은 다시 올리지 않고, 초경량으로 바뀌면 내린다", () => {
+  it("이미 올라간 Blue Marble은 다시 올리지 않고, 초경량으로 바뀌어도 유지한다", () => {
     const layers: LayerDef[] = [...DARK_LAYERS, { id: BLUE_MARBLE_LAYER_ID, type: "raster" }];
     const first = makeMap(layers);
     applyBasemapSatelliteImagery(first.map, "intel");
@@ -316,12 +320,14 @@ describe("저줌 바탕 — NASA Blue Marble", () => {
     const removeLayer = vi.fn();
     second.map.removeLayer = removeLayer;
     applyBasemapSatelliteImagery(second.map, "intel", { ultraLite: true });
-    expect(removeLayer).toHaveBeenCalledWith(BLUE_MARBLE_LAYER_ID);
+    expect(removeLayer).not.toHaveBeenCalled();
+    expect(second.paints.get(BLUE_MARBLE_LAYER_ID)?.["raster-opacity"]).toBe(BLUE_MARBLE_RASTER_OPACITY_EXPR);
+    expect(second.paints.get("water")?.["fill-opacity"]).toBe(INTEL_WATER_FADE_OPACITY_EXPR);
   });
 });
 
 describe("applyBasemapSatelliteImagery 다시 부르기", () => {
-  it("같은 모드·같은 Ultra-Lite 값이면 레이어 paint를 두 번 칠하지 않는다", () => {
+  it("같은 모드면 Ultra-Lite 값이 달라도 레이어 paint를 두 번 칠하지 않는다", () => {
     const layers: LayerDef[] = [...DARK_LAYERS];
     const { map } = makeMap(layers);
     const originalAddLayer = map.addLayer!;
@@ -341,8 +347,12 @@ describe("applyBasemapSatelliteImagery 다시 부르기", () => {
     applyBasemapSatelliteImagery(map, "intel", { ultraLite: true });
     expect(paintCalls).toBe(afterFirst);
 
-    // Ultra-Lite를 끄면 레이어가 달라지므로 다시 맞춘다
+    // 인텔은 초경량을 꺼도 저줌 바탕이 같아 레이어를 다시 맞추지 않는다
     applyBasemapSatelliteImagery(map, "intel", { ultraLite: false });
+    expect(paintCalls).toBe(afterFirst);
+
+    // 지형으로 바꾸면 레이어 구성이 달라지므로 다시 맞춘다
+    applyBasemapSatelliteImagery(map, "terrain");
     expect(paintCalls).toBeGreaterThan(afterFirst);
   });
 });
