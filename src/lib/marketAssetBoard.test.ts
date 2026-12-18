@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import {
+  MARKET_ASSET_FILTERS,
+  MARKET_ASSET_GROUPS,
+  buildMarketAssetGroups,
+  formatMarketAssetChange,
+  marketAssetFilterCount,
+  marketAssetTone,
+  marketAssetSymbols,
+} from "@/lib/marketAssetBoard";
+import { STOCK_TICKER_SYMBOLS, TICKER_DISPLAY_NAMES, type StockTickerItem } from "@/lib/stockTickers";
+
+function ticker(symbol: string, price: number | null, changePercent: number | null, sparkline: number[] = [10, 11, 12]): StockTickerItem {
+  return {
+    symbol,
+    label: symbol,
+    price,
+    changePercent,
+    changeBasis: "prev-day",
+    asOf: null,
+    sparkline,
+  };
+}
+
+describe("선물·옵션·환율 보드 자산 목록", () => {
+  it("모든 보드 심볼이 시세 카탈로그와 표시 이름에 등록되어 있다", () => {
+    const catalog = new Set(STOCK_TICKER_SYMBOLS.map((entry) => entry.symbol));
+    for (const group of MARKET_ASSET_GROUPS) {
+      for (const symbol of group.symbols) {
+        expect(catalog.has(symbol), `${symbol} not in STOCK_TICKER_SYMBOLS`).toBe(true);
+        const name = TICKER_DISPLAY_NAMES[symbol];
+        expect(name, `${symbol} has no display name`).toBeDefined();
+        expect(name.ko.trim().length).toBeGreaterThan(0);
+        expect(name.en.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("그룹 사이에 겹치는 심볼이 없다", () => {
+    const all = MARKET_ASSET_GROUPS.flatMap((group) => [...group.symbols]);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("요청한 선물·옵션·환율 심볼을 모두 포함한다", () => {
+    const futures = MARKET_ASSET_GROUPS.find((group) => group.id === "futures")!.symbols;
+    const options = MARKET_ASSET_GROUPS.find((group) => group.id === "options")!.symbols;
+    const fx = MARKET_ASSET_GROUPS.find((group) => group.id === "fx")!.symbols;
+    for (const symbol of ["ES=F", "NQ=F", "YM=F", "RTY=F", "HO=F", "RB=F", "PL=F", "PA=F", "ZS=F", "ZB=F", "ZN=F", "CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F", "ZW=F", "ZC=F"]) {
+      expect(futures).toContain(symbol);
+    }
+    for (const symbol of ["^VIX", "^VXN", "^OVX", "^GVZ", "^SKEW"]) {
+      expect(options).toContain(symbol);
+    }
+    for (const symbol of ["DX-Y.NYB", "KRW=X", "JPY=X", "EURUSD=X", "CNY=X", "GBPUSD=X", "CHF=X", "TWD=X", "ILS=X", "TRY=X", "AUDUSD=X"]) {
+      expect(fx).toContain(symbol);
+    }
+  });
+
+  it("탭은 전체·선물·옵션·환율 네 개이고 개수가 심볼 수와 맞다", () => {
+    expect(MARKET_ASSET_FILTERS.map((filter) => filter.id)).toEqual(["all", "futures", "options", "fx"]);
+    expect(marketAssetFilterCount("all")).toBe(marketAssetSymbols("all").length);
+    expect(marketAssetFilterCount("futures")).toBe(19);
+    expect(marketAssetFilterCount("options")).toBe(5);
+    expect(marketAssetFilterCount("fx")).toBe(11);
+  });
+});
+
+describe("전일 대비 등락 표시", () => {
+  it("상승은 ▲와 +, 소수 둘째 자리", () => {
+    expect(formatMarketAssetChange(1.244)).toEqual({ direction: "up", arrow: "▲", text: "+1.24%" });
+  });
+
+  it("하락은 ▼와 -", () => {
+    expect(formatMarketAssetChange(-0.854)).toEqual({ direction: "down", arrow: "▼", text: "-0.85%" });
+  });
+
+  it("거의 0이면 보합 0.00%로 둔다", () => {
+    expect(formatMarketAssetChange(0.004)).toEqual({ direction: "flat", arrow: "", text: "0.00%" });
+    expect(formatMarketAssetChange(0)).toEqual({ direction: "flat", arrow: "", text: "0.00%" });
+  });
+
+  it("값이 없으면 0%가 아니라 —로 둔다", () => {
+    expect(formatMarketAssetChange(null)).toEqual({ direction: "none", arrow: "", text: "—" });
+    expect(formatMarketAssetChange(Number.NaN)).toEqual({ direction: "none", arrow: "", text: "—" });
+    expect(marketAssetTone("none")).toBe("flat");
+  });
+});
+
+describe("보드 행 묶기", () => {
+  const tickers: StockTickerItem[] = [
+    ticker("ES=F", 5800.5, 1.24),
+    ticker("CL=F", 81.32, -0.85),
+    ticker("^VIX", 18.98, 2.1),
+    ticker("KRW=X", 1344.36, -0.32),
+    ticker("GBPUSD=X", null, null, []),
+  ];
+
+  it("전체는 선물 → 옵션 → 환율 순이고 가격이 있는 행만 만든다", () => {
+    const groups = buildMarketAssetGroups(tickers, "all");
+    expect(groups.map((group) => group.id)).toEqual(["futures", "options", "fx"]);
+    const futures = groups[0]!;
+    expect(futures.rows.map((row) => row.symbol)).toEqual(["CL=F", "ES=F"]);
+    expect(futures.missing).toBe(17);
+    expect(futures.total).toBe(19);
+    expect(groups[1]!.rows.map((row) => row.symbol)).toEqual(["^VIX"]);
+    expect(groups[2]!.rows.map((row) => row.symbol)).toEqual(["KRW=X"]);
+    // GBPUSD=X는 가격이 null이라 행에서 빠지고 missing에 든다
+    expect(groups[2]!.missing).toBe(10);
+  });
+
+  it("필터를 고르면 그 그룹만 온다", () => {
+    const fx = buildMarketAssetGroups(tickers, "fx");
+    expect(fx).toHaveLength(1);
+    expect(fx[0]!.id).toBe("fx");
+  });
+});

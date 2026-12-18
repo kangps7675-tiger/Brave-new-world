@@ -8354,27 +8354,34 @@ export function GlobeDashboard({
       {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}
       <MarketSurgeWatcher enabled={!landingCurtainActive} />
       <CommodityPolymarketChart lang={labelLanguage} />
-      {/* 첫 화면 카드: 24시간 동안 예측시장이 크게 움직인 사안과 같은 시간대 속보 */}
+      {/* 왼쪽 사이드 중앙 아래 — 예측시장·선물옵션환율 창과 GPS 재밍 급증 카드를 한 기둥에 쌓는다 */}
       {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (
-        <MarketMoversCard
-          markets={bannerMarkets}
-          news={moverNews}
-          lang={labelLanguage}
-          onOpenMarket={openDeskMarket}
-        />
+        <div
+          data-left-markets-dock
+          className={`cv-desktop-only pointer-events-none fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 ${zc("mapControl")} flex max-h-[calc(100dvh-var(--bottom-intel-stack-clearance,3.25rem)-3.5rem-5.5rem)] flex-col items-start gap-2 sm:left-4`}
+        >
+          <MarketMoversCard
+            markets={bannerMarkets}
+            news={moverNews}
+            lang={labelLanguage}
+            onOpenMarket={openDeskMarket}
+            stacked
+          />
+          {/* GPS 재밍 레이어가 켜졌을 때만: 어제 대비 급증한 권역 카드 */}
+          {!isEconomyViewer && showGpsInterference ? (
+            <GpsJamDeltaCard
+              lang={labelLanguage}
+              status={gpsJamStatus}
+              mode={gpsJamMode}
+              date={gpsJamDate}
+              surgeZones={gpsJamSurgeZones}
+              realtime={gpsJamRealtime}
+              onFlyTo={onGpsJamSurgeFly}
+              stacked
+            />
+          ) : null}
+        </div>
       )}
-      {/* GPS 재밍 레이어가 켜졌을 때만: 어제 대비 급증한 권역 카드 */}
-      {!landingCurtainActive && !isPhoneUi && !isEconomyViewer && !anyCaseWindowOpen && showGpsInterference ? (
-        <GpsJamDeltaCard
-          lang={labelLanguage}
-          status={gpsJamStatus}
-          mode={gpsJamMode}
-          date={gpsJamDate}
-          surgeZones={gpsJamSurgeZones}
-          realtime={gpsJamRealtime}
-          onFlyTo={onGpsJamSurgeFly}
-        />
-      ) : null}
     </main>
     </LocaleProvider>
   );

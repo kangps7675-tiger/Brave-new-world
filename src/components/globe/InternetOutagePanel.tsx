@@ -152,10 +152,10 @@ export function InternetOutagePanel({
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="flex min-w-0 items-baseline gap-1.5">
                       <span
-                        className={`shrink-0 rounded-sm border px-1 font-mono text-micro font-semibold ${
+                        className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${
                           critical
-                            ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
-                            : "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                            ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
+                            : "border-cv-warn/40 bg-cv-warn/15 text-cv-warn"
                         }`}
                       >
                         {critical ? (en ? "critical" : "심각") : en ? "warning" : "경고"}

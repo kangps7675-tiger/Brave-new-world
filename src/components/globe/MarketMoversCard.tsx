@@ -2,11 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BreakingAssetChip } from "@/components/globe/FlashAlertOverlay";
+import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
+import { sparklinePoints } from "@/lib/breakingMarketLink";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import {
+  buildMarketAssetGroups,
+  formatMarketAssetChange,
+  marketAssetFilterCount,
+  marketAssetFilterLabel,
+  marketAssetTone,
+  MARKET_ASSET_FILTERS,
+  type MarketAssetFilter,
+  type MarketAssetGroupRows,
+  type MarketAssetRow,
+  type MarketAssetTone,
+} from "@/lib/marketAssetBoard";
 import { pickLeadSignals, type LeadReason, type LeadSignal } from "@/lib/marketLeadSignals";
 import { hasTiming, leadTimingOf, TIMING_LOOKBACK_HOURS } from "@/lib/marketLeadTiming";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
@@ -14,21 +28,49 @@ import { formatSpreadPoints } from "@/lib/kalshi/match";
 import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
 import { pickMarketMovers, pickSpreadBadges, type MarketMover, type MoverNews } from "@/lib/marketMovers";
 import type { PolymarketHistoryPoint, PolymarketMarket } from "@/lib/polymarket/types";
-import type { StockTickerItem } from "@/lib/stockTickers";
+import {
+  formatTickerPrice,
+  tickerDisplayName,
+  type StockTickerItem,
+} from "@/lib/stockTickers";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import { zc } from "@/lib/uiStack";
 
 /**
- * 첫 화면 「오늘 시장이 움직인 사안」 카드.
+ * 좌측 시장 창 — 첫 화면 「오늘 시장이 움직인 사안」 카드.
  *
- * 24시간 동안 예측시장 확률이 크게 움직인 사안 1~3건과, 같은 시간대에 그 질문에 걸린 속보,
- * 그 사안에 걸리는 자산 칩을 한 줄씩 보여 준다. 속보가 원인이라고 말하지 않고, 걸린 속보가
- * 없으면 「자료 없음」으로 적는다. 무엇을 사라는 말은 하지 않는다.
- * 고르는 규칙은 `lib/marketMovers`에 있다.
+ * 위쪽은 예전 그대로 24시간 동안 예측시장 확률이 크게 움직인 사안 1~3건과, 같은 시간대에
+ * 그 질문에 걸린 속보, 그 사안에 걸리는 자산 칩을 보여 준다. 속보가 원인이라고 말하지 않고,
+ * 걸린 속보가 없으면 「자료 없음」으로 적는다. 무엇을 사라는 말은 하지 않는다.
+ *
+ * 아래쪽에는 「선물 · 옵션 · 환율」 보드를 붙인다. 자산마다 이름·현재가·일봉 스파크라인·
+ * 전일 대비 등락률을 한 줄에 놓고, 한국 주식 관례대로 상승은 빨강·하락은 파랑으로 칠한다.
+ * 가격이 없는 자산은 행을 만들지 않고 미확인으로 센다.
+ *
+ * 자리는 왼쪽 사이드 중앙 아래다. `stacked`로 부르면 같은 자리의 왼쪽 세로 기둥
+ * (GlobeDashboard의 도크) 안에 들어가고, 아니면 예전처럼 왼쪽 아래에 단독으로 고정된다.
  */
 
 const COLLAPSE_KEY = "straitdesk-market-movers-collapsed";
 const TICKER_REFRESH_MS = 60_000;
+
+/** 한국 주식 관례 — 상승 빨강, 하락 파랑, 보합 회색 */
+export const ASSET_TONE_TEXT: Record<MarketAssetTone, string> = {
+  up: "text-rose-400",
+  down: "text-sky-400",
+  flat: "text-cv-text3",
+};
+
+export const ASSET_SPARK_STROKE: Record<MarketAssetTone, string> = {
+  up: "#f87171",
+  down: "#38bdf8",
+  flat: "#8d8d8d",
+};
+
+const SPARK_W = 46;
+const SPARK_H = 16;
+
+type StockTickersState = "loading" | "ready" | "failed";
 
 function readCollapsed(): boolean {
   try {
@@ -63,15 +105,20 @@ export function MarketMoversCard({
   news,
   lang,
   onOpenMarket,
+  stacked = false,
 }: {
   markets: readonly PolymarketMarket[];
   news: readonly MoverNews[];
   lang: LabelLanguage;
   onOpenMarket: (marketId: string) => void;
+  /** true면 왼쪽 도크 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
+  stacked?: boolean;
 }) {
   const en = lang === "en";
   const [collapsed, setCollapsed] = useState(false);
   const [tickers, setTickers] = useState<StockTickerItem[]>([]);
+  const [tickersState, setTickersState] = useState<StockTickersState>("loading");
+  const [assetFilter, setAssetFilter] = useState<MarketAssetFilter>("all");
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -83,9 +130,15 @@ export function MarketMoversCard({
     const pull = () => {
       void loadStockTickers()
         .then((snapshot) => {
-          if (alive) setTickers(snapshot.tickers);
+          if (!alive) return;
+          setTickers(snapshot.tickers);
+          setTickersState("ready");
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!alive) return;
+          // 한 번 받아 둔 시세가 있으면 그대로 둔다. 없을 때만 실패로 적는다.
+          setTickersState((prev) => (prev === "ready" ? prev : "failed"));
+        });
     };
     pull();
     const timer = window.setInterval(() => {
@@ -128,7 +181,13 @@ export function MarketMoversCard({
     lang,
   );
 
-  if (movers.length === 0 && leads.length === 0 && spreads.length === 0) return null;
+  const assetGroups = useMemo(
+    () => buildMarketAssetGroups(tickers, assetFilter),
+    [tickers, assetFilter],
+  );
+
+  const total = movers.length + leads.length + spreads.length;
+  const hasMarketBlock = total > 0;
 
   const toggle = () => {
     setCollapsed((prev) => {
@@ -137,26 +196,41 @@ export function MarketMoversCard({
     });
   };
 
+  const selectAsset = (symbol: string) => {
+    focusBreakingMarket({
+      symbol,
+      at: Date.now(),
+      title: tickerDisplayName(symbol, lang),
+    });
+  };
+
   return (
     <aside
       data-market-movers
       aria-label={en ? "Markets that moved today" : "오늘 시장이 움직인 사안"}
-      className={`cv-desktop-only pointer-events-auto fixed left-16 top-16 w-[19.5rem] border border-cv-line/50 bg-cv-layer/90 text-cv-text shadow-xl ${zc("mapControl")}`}
+      className={`cv-desktop-only pointer-events-auto flex max-h-[min(58vh,32rem)] min-h-0 w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[3px] border border-cv-line/60 bg-cv-bg/95 text-cv-text shadow-lg ${
+        stacked
+          ? "relative"
+          : `fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 sm:left-4 ${zc("mapControl")}`
+      }`}
     >
       <button
         type="button"
         onClick={toggle}
         aria-expanded={!collapsed}
-        className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left"
+        className={`flex w-full shrink-0 items-center gap-1.5 border-b ${DESK_HAIRLINE} bg-cv-layer/60 px-2.5 py-1.5 text-left`}
       >
-        <LineIcon name="trend" size={14} />
-        <span className="min-w-0 flex-1 text-caption font-bold leading-none">
+        <LineIcon name="trend" size={13} />
+        <span className={`min-w-0 flex-1 truncate ${DESK_LABEL}`}>
           {en ? "Markets that moved in 24h" : "오늘 시장이 움직인 사안"}
         </span>
-        <span className="font-mono text-micro text-cv-text3">{movers.length + leads.length + spreads.length}</span>
+        <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text3`}>{total}</span>
+        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-text3">
+          {collapsed ? "\u25B8" : "\u25BE"}
+        </span>
       </button>
       {collapsed ? null : (
-        <div className="border-t border-cv-line/40">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {leads.length > 0 ? (
             <ul className="divide-y divide-cv-info/25 border-b border-cv-line/30 bg-cv-info/10" data-market-leads>
               {leads.map((lead) => (
@@ -180,27 +254,245 @@ export function MarketMoversCard({
               ))}
             </ul>
           ) : null}
-          <ul className="divide-y divide-cv-line/30">
-            {movers.map((mover) => (
-              <MoverRow
-                key={mover.market.id}
-                mover={mover}
-                en={en}
-                lang={lang}
-                tr={tr}
-                now={now}
-                onOpenMarket={onOpenMarket}
-              />
-            ))}
-          </ul>
-          <p className="border-t border-cv-line/30 px-2.5 py-1.5 text-micro leading-snug text-cv-text3">
-            {en
-              ? "A linked headline is not proof it moved the price. The reason and timing lines are facts read from the data, not a verdict on cause. Headline time is when we received it, which can be later than the report. Sources: Polymarket, Kalshi."
-              : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 잠잠한 이유·시점 줄은 자료에서 읽은 사실이며 원인을 단정하지 않습니다. 속보 시각은 우리가 받은 시각이라 실제 보도보다 늦을 수 있습니다. 출처는 Polymarket과 Kalshi입니다."}
-          </p>
+          {movers.length > 0 ? (
+            <ul className="divide-y divide-cv-line/30">
+              {movers.map((mover) => (
+                <MoverRow
+                  key={mover.market.id}
+                  mover={mover}
+                  en={en}
+                  lang={lang}
+                  tr={tr}
+                  now={now}
+                  onOpenMarket={onOpenMarket}
+                />
+              ))}
+            </ul>
+          ) : null}
+          {hasMarketBlock ? (
+            <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1.5 text-micro leading-snug text-cv-text3`}>
+              {en
+                ? "A linked headline is not proof it moved the price. The reason and timing lines are facts read from the data, not a verdict on cause. Headline time is when we received it, which can be later than the report. Sources: Polymarket, Kalshi."
+                : "붙은 속보가 가격을 움직였다는 뜻은 아닙니다. 잠잠한 이유·시점 줄은 자료에서 읽은 사실이며 원인을 단정하지 않습니다. 속보 시각은 우리가 받은 시각이라 실제 보도보다 늦을 수 있습니다. 출처는 Polymarket과 Kalshi입니다."}
+            </p>
+          ) : null}
+          <MarketAssetBoardView
+            lang={lang}
+            filter={assetFilter}
+            groups={assetGroups}
+            state={tickersState}
+            onFilterChange={setAssetFilter}
+            onSelect={selectAsset}
+          />
         </div>
       )}
     </aside>
+  );
+}
+
+/**
+ * 「선물 · 옵션 · 환율」 보드 — 순수 화면(훅 없음).
+ * 탭으로 전체/선물/옵션/환율을 고르고, 가격이 있는 자산만 한 줄씩 그린다.
+ */
+export function MarketAssetBoardView({
+  lang,
+  filter,
+  groups,
+  state,
+  onFilterChange,
+  onSelect,
+}: {
+  lang: LabelLanguage;
+  filter: MarketAssetFilter;
+  groups: readonly MarketAssetGroupRows[];
+  state: StockTickersState;
+  onFilterChange: (filter: MarketAssetFilter) => void;
+  onSelect: (symbol: string) => void;
+}) {
+  const en = lang === "en";
+  const liveCount = groups.reduce((sum, group) => sum + group.rows.length, 0);
+  const missingCount = groups.reduce((sum, group) => sum + group.missing, 0);
+  const shownTotal = groups.reduce((sum, group) => sum + group.total, 0);
+
+  return (
+    <section
+      data-market-asset-board
+      aria-label={en ? "Futures, options and FX" : "선물·옵션·환율"}
+      className={`border-t ${DESK_HAIRLINE}`}
+    >
+      <div className="flex items-baseline justify-between gap-2 bg-cv-layer/60 px-2.5 py-1">
+        <span className={DESK_LABEL}>{en ? "Futures · Options · FX" : "선물 · 옵션 · 환율"}</span>
+        <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text3`}>
+          {state === "ready"
+            ? en
+              ? `${liveCount} live`
+              : `${liveCount}개 확인`
+            : en
+              ? "prev-day %"
+              : "전일 대비"}
+        </span>
+      </div>
+
+      <div
+        aria-label={en ? "Asset class" : "자산 분류"}
+        className="flex flex-wrap gap-1 px-2.5 py-1.5"
+        data-market-asset-filters
+      >
+        {MARKET_ASSET_FILTERS.map((item) => {
+          const active = filter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              data-asset-filter={item.id}
+              onClick={() => onFilterChange(item.id)}
+              className={`rounded-[3px] border px-1.5 py-0.5 font-mono text-micro leading-none transition ${
+                active
+                  ? "border-cv-lineStrong bg-cv-layer2 text-cv-text"
+                  : "border-cv-line/50 bg-transparent text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
+              }`}
+            >
+              {marketAssetFilterLabel(item.id, lang)}{" "}
+              <span className={`${DESK_NUM} text-cv-text3`}>{marketAssetFilterCount(item.id)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {state === "loading" ? (
+        <p className="px-2.5 pb-2 font-mono text-micro leading-snug text-cv-text3" data-market-asset-loading>
+          {en ? "Checking prices… unconfirmed" : "가격을 확인하는 중… 미확인"}
+        </p>
+      ) : state === "failed" ? (
+        <p className="px-2.5 pb-2 font-mono text-micro leading-snug text-cv-text3" data-market-asset-failed>
+          {en
+            ? "Price data is unavailable — unconfirmed. No values are filled in."
+            : "가격 자료를 받을 수 없습니다 — 미확인. 값을 지어내지 않습니다."}
+        </p>
+      ) : liveCount === 0 ? (
+        <p className="px-2.5 pb-2 font-mono text-micro leading-snug text-cv-text3" data-market-asset-empty>
+          {en
+            ? `No live price for these ${shownTotal} symbols — unconfirmed.`
+            : `이 ${shownTotal}개 심볼의 가격을 확인하지 못했습니다 — 미확인.`}
+        </p>
+      ) : (
+        groups.map((group) => (
+          <div key={group.id} data-market-asset-group={group.id}>
+            {group.rows.length > 0 ? (
+              <>
+                <p className="flex items-baseline justify-between gap-2 border-y border-cv-line/30 bg-cv-layer/40 px-2.5 py-1">
+                  <span className={DESK_LABEL}>{en ? group.labelEn : group.labelKo}</span>
+                  <span className={`${DESK_NUM} text-micro text-cv-text3`}>
+                    {group.rows.length}/{group.total}
+                  </span>
+                </p>
+                <ul className="divide-y divide-cv-line/20">
+                  {group.rows.map((row) => (
+                    <MarketAssetRowView key={row.symbol} row={row} lang={lang} onSelect={onSelect} />
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {group.missing > 0 ? (
+              <p
+                className={`px-2.5 py-1 font-mono text-micro leading-snug text-cv-text3 ${
+                  group.rows.length > 0 ? "border-t border-cv-line/20" : "border-y border-cv-line/30"
+                }`}
+                data-market-asset-unconfirmed={group.id}
+              >
+                {en ? `unconfirmed ${group.missing}` : `미확인 ${group.missing}`}
+              </p>
+            ) : null}
+          </div>
+        ))
+      )}
+
+      {state === "ready" && liveCount > 0 && missingCount > 0 ? (
+        <p
+          className="border-t border-cv-line/30 px-2.5 py-1 font-mono text-micro text-cv-text3"
+          data-market-asset-missing
+        >
+          {en ? `${missingCount} without data (unconfirmed)` : `응답 없음 ${missingCount}개 (미확인)`}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function MarketAssetSparkline({ data, tone }: { data: readonly number[]; tone: MarketAssetTone }) {
+  const points = sparklinePoints(data, SPARK_W, SPARK_H, 1.5);
+  if (!points) {
+    return (
+      <span
+        aria-hidden
+        data-market-asset-spark-none
+        className="inline-block w-[46px] shrink-0 text-right font-mono text-micro leading-none text-cv-text3"
+      >
+        —
+      </span>
+    );
+  }
+  return (
+    <svg
+      width={SPARK_W}
+      height={SPARK_H}
+      viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+      className="shrink-0"
+      aria-hidden
+      data-market-asset-spark
+      data-spark-tone={tone}
+    >
+      <polyline
+        fill="none"
+        stroke={ASSET_SPARK_STROKE[tone]}
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
+      />
+    </svg>
+  );
+}
+
+function MarketAssetRowView({
+  row,
+  lang,
+  onSelect,
+}: {
+  row: MarketAssetRow;
+  lang: LabelLanguage;
+  onSelect: (symbol: string) => void;
+}) {
+  const en = lang === "en";
+  const name = tickerDisplayName(row.symbol, lang);
+  const change = formatMarketAssetChange(row.changePercent);
+  const tone = marketAssetTone(change.direction);
+  const price = formatTickerPrice(row.price);
+  const changeLabel = change.arrow ? `${change.arrow} ${change.text}` : change.text;
+  const title = `${name} · ${row.symbol} — ${en ? "open breaking-time chart" : "속보 시점 차트 열기"}`;
+
+  return (
+    <li data-market-asset={row.symbol} data-asset-tone={tone}>
+      <button
+        type="button"
+        onClick={() => onSelect(row.symbol)}
+        title={title}
+        aria-label={`${name} ${row.symbol}, ${price}, ${changeLabel}`}
+        className="flex w-full items-center gap-2 px-2.5 py-1 text-left transition hover:bg-cv-layer2/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+      >
+        <span className="min-w-0 flex-1 truncate text-caption font-semibold leading-tight text-cv-text">
+          {name}
+        </span>
+        <MarketAssetSparkline data={row.sparkline} tone={tone} />
+        <span className={`${DESK_NUM} w-[4.4rem] shrink-0 text-right text-micro text-cv-text2`}>{price}</span>
+        <span
+          className={`${DESK_NUM} w-[4.7rem] shrink-0 whitespace-nowrap text-right text-micro font-bold ${ASSET_TONE_TEXT[tone]}`}
+        >
+          {changeLabel}
+        </span>
+      </button>
+    </li>
   );
 }
 

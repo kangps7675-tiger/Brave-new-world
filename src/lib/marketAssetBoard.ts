@@ -1,0 +1,194 @@
+/**
+ * 좌측 예측시장 창 안의 「선물 · 옵션 · 환율」 보드 — 자산 묶음과 등락 표시 규칙.
+ *
+ * 여기 있는 심볼은 전부 `STOCK_TICKER_SYMBOLS` · `TICKER_DISPLAY_NAMES`에 등록되어 있고,
+ * 2026-12-18 기준 Yahoo Finance 실시간 시세와 일봉 응답으로 값이 오는 것을 확인했다.
+ * 가격이 없는 자산은 숫자를 지어내지 않고 행에서 빼되, 몇 개가 빠졌는지는 함께 센다.
+ */
+
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import type { StockTickerItem } from "@/lib/stockTickers";
+
+export type MarketAssetGroupId = "futures" | "options" | "fx";
+export type MarketAssetFilter = "all" | MarketAssetGroupId;
+
+export type MarketAssetGroup = {
+  id: MarketAssetGroupId;
+  labelKo: string;
+  labelEn: string;
+  symbols: readonly string[];
+};
+
+export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
+  {
+    id: "futures",
+    labelKo: "선물",
+    labelEn: "Futures",
+    symbols: [
+      // 에너지
+      "CL=F",
+      "BZ=F",
+      "NG=F",
+      "HO=F",
+      "RB=F",
+      // 금속
+      "GC=F",
+      "SI=F",
+      "HG=F",
+      "PL=F",
+      "PA=F",
+      // 곡물
+      "ZW=F",
+      "ZC=F",
+      "ZS=F",
+      // 지수
+      "ES=F",
+      "NQ=F",
+      "YM=F",
+      "RTY=F",
+      // 국채
+      "ZB=F",
+      "ZN=F",
+    ],
+  },
+  {
+    id: "options",
+    labelKo: "옵션",
+    labelEn: "Options",
+    // 변동성 지수와 꼬리위험 지수 — 옵션 가격에 붙는 기대변동성·비대칭도
+    symbols: ["^VIX", "^VXN", "^OVX", "^GVZ", "^SKEW"],
+  },
+  {
+    id: "fx",
+    labelKo: "환율",
+    labelEn: "FX",
+    symbols: [
+      "DX-Y.NYB",
+      "KRW=X",
+      "JPY=X",
+      "CNY=X",
+      "EURUSD=X",
+      "GBPUSD=X",
+      "CHF=X",
+      "AUDUSD=X",
+      "TWD=X",
+      "ILS=X",
+      "TRY=X",
+    ],
+  },
+];
+
+export const MARKET_ASSET_FILTERS: readonly {
+  id: MarketAssetFilter;
+  labelKo: string;
+  labelEn: string;
+}[] = [
+  { id: "all", labelKo: "전체", labelEn: "All" },
+  ...MARKET_ASSET_GROUPS.map((group) => ({
+    id: group.id,
+    labelKo: group.labelKo,
+    labelEn: group.labelEn,
+  })),
+];
+
+export function marketAssetFilterLabel(filter: MarketAssetFilter, lang: LabelLanguage): string {
+  const entry = MARKET_ASSET_FILTERS.find((item) => item.id === filter);
+  if (!entry) return filter;
+  return lang === "en" ? entry.labelEn : entry.labelKo;
+}
+
+/** 필터에 걸리는 심볼 목록 — 그룹 순서(선물 → 옵션 → 환율)대로 */
+export function marketAssetSymbols(filter: MarketAssetFilter): string[] {
+  const groups =
+    filter === "all" ? MARKET_ASSET_GROUPS : MARKET_ASSET_GROUPS.filter((group) => group.id === filter);
+  return groups.flatMap((group) => [...group.symbols]);
+}
+
+/** 탭에 붙는 심볼 수 — 자료가 아직 없어도 목록 크기는 안다 */
+export function marketAssetFilterCount(filter: MarketAssetFilter): number {
+  return marketAssetSymbols(filter).length;
+}
+
+export type MarketAssetTone = "up" | "down" | "flat";
+export type MarketAssetDirection = MarketAssetTone | "none";
+
+export type MarketAssetChange = {
+  direction: MarketAssetDirection;
+  arrow: "▲" | "▼" | "";
+  /** 소수 둘째 자리, 부호 포함: `+1.24%` · `-0.85%` · `0.00%`. 값이 없으면 `—` */
+  text: string;
+};
+
+/**
+ * 전일 대비 등락률 표기 — 한국 주식 관례(상승 빨강·하락 파랑)의 화살표와 부호 있는 퍼센트.
+ * 값이 없으면 방향 none, `—`를 돌려준다(0%와 구분한다).
+ */
+export function formatMarketAssetChange(changePercent: number | null | undefined): MarketAssetChange {
+  if (changePercent == null || !Number.isFinite(changePercent)) {
+    return { direction: "none", arrow: "", text: "—" };
+  }
+  const rounded = Math.round(changePercent * 100) / 100;
+  if (Math.abs(rounded) < 0.005) return { direction: "flat", arrow: "", text: "0.00%" };
+  const abs = Math.abs(rounded).toFixed(2);
+  if (rounded > 0) return { direction: "up", arrow: "▲", text: `+${abs}%` };
+  return { direction: "down", arrow: "▼", text: `-${abs}%` };
+}
+
+export function marketAssetTone(direction: MarketAssetDirection): MarketAssetTone {
+  return direction === "up" || direction === "down" ? direction : "flat";
+}
+
+export type MarketAssetRow = StockTickerItem & {
+  group: MarketAssetGroupId;
+  groupLabelKo: string;
+  groupLabelEn: string;
+};
+
+export type MarketAssetGroupRows = {
+  id: MarketAssetGroupId;
+  labelKo: string;
+  labelEn: string;
+  /** 실제 가격이 있는 행만 */
+  rows: MarketAssetRow[];
+  /** 가격을 못 읽은 심볼 수 (가격 null 또는 응답에 없음) */
+  missing: number;
+  total: number;
+};
+
+/**
+ * 필터에 해당하는 그룹별 행 목록.
+ * 가격(`price`)이 null이거나 유한한 숫자가 아니면 행을 만들지 않고 missing으로 센다.
+ */
+export function buildMarketAssetGroups(
+  tickers: readonly StockTickerItem[],
+  filter: MarketAssetFilter,
+): MarketAssetGroupRows[] {
+  const bySymbol = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
+  const groups =
+    filter === "all" ? MARKET_ASSET_GROUPS : MARKET_ASSET_GROUPS.filter((group) => group.id === filter);
+  return groups.map((group) => {
+    const rows: MarketAssetRow[] = [];
+    let missing = 0;
+    for (const symbol of group.symbols) {
+      const ticker = bySymbol.get(symbol);
+      if (!ticker || ticker.price == null || !Number.isFinite(ticker.price)) {
+        missing += 1;
+        continue;
+      }
+      rows.push({
+        ...ticker,
+        group: group.id,
+        groupLabelKo: group.labelKo,
+        groupLabelEn: group.labelEn,
+      });
+    }
+    return {
+      id: group.id,
+      labelKo: group.labelKo,
+      labelEn: group.labelEn,
+      rows,
+      missing,
+      total: group.symbols.length,
+    };
+  });
+}

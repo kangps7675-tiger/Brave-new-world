@@ -143,7 +143,7 @@ function AnomalyRow({
         <span className="flex items-baseline justify-between gap-2">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span
-              className={`shrink-0 rounded-sm border px-1 font-mono text-micro font-semibold ${
+              className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${
                 critical
                   ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
                   : "border-cv-warn/40 bg-cv-warn/15 text-cv-warn"
@@ -154,7 +154,7 @@ function AnomalyRow({
             <span className="truncate text-meta font-semibold text-cv-text">{name}</span>
             <span className="shrink-0 truncate text-micro text-cv-text2">{typeText}</span>
           </span>
-          <span className="shrink-0 rounded-sm border border-cv-line/50 bg-cv-layer2/60 px-1 font-mono text-micro text-cv-text2">
+          <span className="shrink-0 rounded-[3px] border border-cv-line/50 bg-cv-layer2/60 px-1 font-mono text-micro text-cv-text2">
             {kindText}
           </span>
         </span>
@@ -215,7 +215,7 @@ function MajorQuakeList({
               >
                 <span className="flex items-baseline gap-1.5">
                   <span
-                    className={`shrink-0 rounded-sm border px-1 font-mono text-micro font-semibold ${
+                    className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${
                       big
                         ? "border-cv-danger/40 bg-cv-danger/15 text-cv-danger"
                         : "border-cv-line/50 bg-cv-layer2/60 text-cv-text2"

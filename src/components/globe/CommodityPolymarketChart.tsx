@@ -15,6 +15,7 @@ import {
 } from "@/lib/commodityPolymarketOverlay";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { formatTickerPrice } from "@/lib/stockTickers";
+import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { zc } from "@/lib/uiStack";
 
 const CHART_W = 360;
@@ -46,7 +47,7 @@ function signedPct(value: number | null): string {
 
 function toneClass(value: number | null): string {
   if (value == null || !Number.isFinite(value) || Math.abs(value) < 0.05) return "text-cv-text2";
-  return value > 0 ? "text-emerald-400" : "text-rose-400";
+  return value > 0 ? "text-cv-ok" : "text-cv-danger";
 }
 
 function unavailableReason(entry: CommodityOverlayUnavailable, en: boolean): string {
@@ -77,8 +78,8 @@ export function CommodityOverlayUnavailable({
   unavailable: readonly CommodityOverlayUnavailable[];
 }) {
   return (
-    <div className="px-3 py-4" data-commodity-overlay-unavailable>
-      <p className="font-mono text-meta font-extrabold uppercase tracking-[0.18em] text-violet-300">
+    <div className="px-2.5 py-4" data-commodity-overlay-unavailable>
+      <p className={`${DESK_LABEL} text-meta`}>
         {en ? "Unconfirmed" : "미확인"}
       </p>
       <p className="mt-1.5 font-sans text-meta leading-snug text-cv-text2">
@@ -140,23 +141,23 @@ export function CommodityOverlayChartSvg({
       data-commodity-overlay-chart
     >
       {/* 가로 눈금 */}
-      <line x1={PAD_L} x2={CHART_W - PAD_R} y1={PAD_T} y2={PAD_T} stroke="rgba(148,163,184,0.22)" strokeWidth="1" />
-      <line x1={PAD_L} x2={CHART_W - PAD_R} y1={midY} y2={midY} stroke="rgba(148,163,184,0.14)" strokeWidth="1" strokeDasharray="2 3" />
-      <line x1={PAD_L} x2={CHART_W - PAD_R} y1={PAD_T + innerH} y2={PAD_T + innerH} stroke="rgba(148,163,184,0.22)" strokeWidth="1" />
+      <line x1={PAD_L} x2={CHART_W - PAD_R} y1={PAD_T} y2={PAD_T} stroke="rgba(141,141,141,0.28)" strokeWidth="1" />
+      <line x1={PAD_L} x2={CHART_W - PAD_R} y1={midY} y2={midY} stroke="rgba(141,141,141,0.18)" strokeWidth="1" strokeDasharray="2 3" />
+      <line x1={PAD_L} x2={CHART_W - PAD_R} y1={PAD_T + innerH} y2={PAD_T + innerH} stroke="rgba(141,141,141,0.28)" strokeWidth="1" />
 
       {/* 왼쪽 축 — 원자재 가격 */}
-      <text x={PAD_L - 6} y={PAD_T + 4} textAnchor="end" fontSize="9" fill="#c4b5fd" fontFamily="ui-monospace, monospace" data-axis-left>
+      <text x={PAD_L - 6} y={PAD_T + 4} textAnchor="end" fontSize="9" fill="#c6c6c6" fontFamily="ui-monospace, monospace" data-axis-left>
         {axisNumber(axis.commodityAxis.max, symbol)}
       </text>
-      <text x={PAD_L - 6} y={PAD_T + innerH + 3} textAnchor="end" fontSize="9" fill="#c4b5fd" fontFamily="ui-monospace, monospace">
+      <text x={PAD_L - 6} y={PAD_T + innerH + 3} textAnchor="end" fontSize="9" fill="#c6c6c6" fontFamily="ui-monospace, monospace">
         {axisNumber(axis.commodityAxis.min, symbol)}
       </text>
 
       {/* 오른쪽 축 — Polymarket 확률 */}
-      <text x={CHART_W - PAD_R + 6} y={PAD_T + 4} textAnchor="start" fontSize="9" fill="#67e8f9" fontFamily="ui-monospace, monospace" data-axis-right>
+      <text x={CHART_W - PAD_R + 6} y={PAD_T + 4} textAnchor="start" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace" data-axis-right>
         {formatProbabilityPercent(axis.probabilityAxis.max)}
       </text>
-      <text x={CHART_W - PAD_R + 6} y={PAD_T + innerH + 3} textAnchor="start" fontSize="9" fill="#67e8f9" fontFamily="ui-monospace, monospace">
+      <text x={CHART_W - PAD_R + 6} y={PAD_T + innerH + 3} textAnchor="start" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace">
         {formatProbabilityPercent(axis.probabilityAxis.min)}
       </text>
 
@@ -184,10 +185,10 @@ export function CommodityOverlayChartSvg({
       <circle cx={xOf(pts.length - 1)} cy={yOf(last.commodityNorm)} r="2.6" fill={COMMODITY_LINE_COLOR} />
       <circle cx={xOf(pts.length - 1)} cy={yOf(last.probabilityNorm)} r="2.6" fill={PROBABILITY_LINE_COLOR} />
 
-      <text x={PAD_L} y={CHART_H - 5} textAnchor="start" fontSize="9" fill="#94a3b8" fontFamily="ui-monospace, monospace">
+      <text x={PAD_L} y={CHART_H - 5} textAnchor="start" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace">
         {shortUtcDate(first.t)}
       </text>
-      <text x={CHART_W - PAD_R} y={CHART_H - 5} textAnchor="end" fontSize="9" fill="#94a3b8" fontFamily="ui-monospace, monospace">
+      <text x={CHART_W - PAD_R} y={CHART_H - 5} textAnchor="end" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace">
         {shortUtcDate(last.t)}
       </text>
     </svg>
@@ -224,32 +225,32 @@ export function CommodityOverlayBody({
   const unit = en ? payload.unit.en : payload.unit.ko;
 
   return (
-    <div className="px-3 py-3">
+    <div className="px-2.5 py-3">
       {/* 최신 값 — 원자재 가격·변동률, 폴리마켓 확률·변동 */}
       <div className="flex items-start justify-between gap-2" data-commodity-overlay-latest>
         <div className="min-w-0">
-          <p className="font-mono text-micro leading-none text-violet-300">
+          <p className={`${DESK_LABEL} leading-none`}>
             {en ? "Commodity (left)" : "원자재 (좌축)"}
           </p>
           <p className="mt-1 flex items-baseline gap-1.5">
-            <span className="font-mono text-base font-medium tabular-nums text-cv-text">
+            <span className={`${DESK_NUM} text-base font-medium text-cv-text`}>
               {formatTickerPrice(last.commodity)}
             </span>
             <span className="font-mono text-micro leading-none text-cv-text3">{unit}</span>
-            <span className={`font-mono text-meta font-bold tabular-nums ${toneClass(commodityChangePct)}`}>
+            <span className={`${DESK_NUM} text-meta font-bold ${toneClass(commodityChangePct)}`}>
               {signedPct(commodityChangePct)}
             </span>
           </p>
         </div>
         <div className="min-w-0 text-right">
-          <p className="font-mono text-micro leading-none text-cyan-300">
+          <p className={`${DESK_LABEL} leading-none`}>
             {en ? "Polymarket (right)" : "폴리마켓 확률 (우축)"}
           </p>
           <p className="mt-1 flex items-baseline justify-end gap-1.5">
-            <span className="font-mono text-base font-medium tabular-nums text-cv-text">
+            <span className={`${DESK_NUM} text-base font-medium text-cv-text`}>
               {formatProbabilityPercent(last.probability)}
             </span>
-            <span className={`font-mono text-meta font-bold tabular-nums ${toneClass(probabilityChange)}`}>
+            <span className={`${DESK_NUM} text-meta font-bold ${toneClass(probabilityChange)}`}>
               {formatChangePoints(probabilityChange)}
             </span>
           </p>
@@ -263,24 +264,24 @@ export function CommodityOverlayBody({
 
       <div className="mt-1 flex items-center justify-between gap-2 font-mono text-micro leading-none text-cv-text3">
         <span className="inline-flex items-center gap-1">
-          <span aria-hidden className="inline-block h-1.5 w-3 rounded-sm" style={{ background: COMMODITY_LINE_COLOR }} />
+          <span aria-hidden className="inline-block h-1.5 w-3 rounded-[3px]" style={{ background: COMMODITY_LINE_COLOR }} />
           {name}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span aria-hidden className="inline-block h-1.5 w-3 rounded-sm" style={{ background: PROBABILITY_LINE_COLOR }} />
+          <span aria-hidden className="inline-block h-1.5 w-3 rounded-[3px]" style={{ background: PROBABILITY_LINE_COLOR }} />
           {en ? "Polymarket probability" : "폴리마켓 확률"}
         </span>
       </div>
 
       {/* 최근 괴리 요약 */}
-      <div className="mt-2.5 border border-violet-500/40 bg-violet-500/10 px-2.5 py-2" data-commodity-overlay-summary>
-        <p className="font-mono text-micro font-extrabold uppercase tracking-[0.14em] text-violet-200">
+      <div className={`mt-2.5 rounded-[3px] border border-cv-line/60 bg-cv-layer/60 px-2.5 py-2`} data-commodity-overlay-summary>
+        <p className={DESK_LABEL}>
           {en ? "Recent gap" : "최근 괴리"}
         </p>
         <p className="mt-1 font-sans text-meta font-bold leading-snug text-cv-text" data-commodity-overlay-summary-text>
           {en ? divergence.en : divergence.ko}
         </p>
-        <p className="mt-1 font-mono text-micro leading-none text-cv-text3" data-commodity-overlay-summary-nums>
+        <p className={`mt-1 font-mono text-micro leading-none text-cv-text3 ${DESK_NUM}`} data-commodity-overlay-summary-nums>
           {en
             ? `${payload.aligned.length} UTC days · commodity ${signedPct(divergence.commodityChangePct)} · probability ${formatChangePoints((divergence.probabilityChangePp ?? 0) / 100)}`
             : `${payload.aligned.length}일(UTC) · 원자재 ${signedPct(divergence.commodityChangePct)} · 확률 ${formatChangePoints((divergence.probabilityChangePp ?? 0) / 100)}`}
@@ -289,7 +290,7 @@ export function CommodityOverlayBody({
 
       {/* 연결 마켓 */}
       {poly ? (
-        <div className="mt-2 border-t border-cv-line pt-2" data-commodity-overlay-market>
+        <div className={`mt-2 border-t ${DESK_HAIRLINE} pt-2`} data-commodity-overlay-market>
           <p className="font-sans text-micro font-bold leading-snug text-cv-text2">
             <span className="mr-1 bg-cv-layer2 px-1 font-mono text-micro font-extrabold uppercase leading-[1.35] tracking-[0.02em] text-cv-text2">
               Polymarket
@@ -377,12 +378,11 @@ export function CommodityPolymarketChart({ lang }: { lang: LabelLanguage }) {
       aria-label={aria}
       data-commodity-overlay-window
       data-commodity-overlay-symbol={focus.symbol}
-      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto w-auto max-w-[26rem] border border-violet-400/40 bg-cv-layer/95 text-cv-text shadow-2xl sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[26rem] ${zc("panel")}`}
+      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto w-auto max-w-[26rem] rounded-[3px] border border-cv-line/60 bg-cv-bg/95 text-cv-text shadow-lg sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[26rem] ${zc("panel")}`}
     >
-      <div className="flex items-start justify-between gap-2 border-b border-cv-line px-3 py-2">
+      <div className={`flex items-start justify-between gap-2 border-b ${DESK_HAIRLINE} bg-cv-layer/60 px-2.5 py-1.5`}>
         <div className="min-w-0">
-          <p className="truncate font-sans text-meta font-bold leading-tight text-cv-text">
-            <span className="mr-1 text-violet-300">◆</span>
+          <p className="truncate font-mono text-meta font-semibold leading-tight text-cv-text">
             {title}
           </p>
           <p className="mt-0.5 font-mono text-micro leading-none text-cv-text3">

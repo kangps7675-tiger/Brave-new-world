@@ -44,15 +44,15 @@ function statusLabel(status: StraitTransitStatus, en: boolean): string {
 }
 
 function statusBadgeClass(status: StraitTransitStatus): string {
-  if (status === "severe_drop") return "border-rose-400/40 bg-rose-500/15 text-rose-200";
-  if (status === "drop") return "border-amber-400/40 bg-amber-500/15 text-amber-200";
-  if (status === "normal") return "border-emerald-400/35 bg-emerald-500/10 text-emerald-200";
+  if (status === "severe_drop") return "border-cv-danger/40 bg-cv-danger/15 text-cv-danger";
+  if (status === "drop") return "border-cv-warn/40 bg-cv-warn/15 text-cv-warn";
+  if (status === "normal") return "border-cv-ok/40 bg-cv-ok/15 text-cv-ok";
   return "border-cv-line/60 bg-cv-layer2/60 text-cv-text3";
 }
 
 function statusPctClass(status: StraitTransitStatus): string {
-  if (status === "severe_drop") return "text-rose-300";
-  if (status === "drop") return "text-amber-300";
+  if (status === "severe_drop") return "text-cv-danger";
+  if (status === "drop") return "text-cv-warn";
   if (status === "normal") return "text-cv-text2";
   return "text-cv-text3";
 }
@@ -95,7 +95,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
               type="button"
               onClick={onClose}
               aria-label={en ? "Close" : "닫기"}
-              className="rounded px-1 text-caption leading-none text-cv-text2 hover:bg-cv-layer2/70 hover:text-cv-text"
+              className="rounded-[3px] px-1 text-caption leading-none text-cv-text2 hover:bg-cv-layer2/70 hover:text-cv-text"
             >
               ✕
             </button>
@@ -159,7 +159,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="flex min-w-0 items-baseline gap-1.5">
                       <span
-                        className={`shrink-0 rounded-sm border px-1 font-mono text-micro font-semibold ${statusBadgeClass(status)}`}
+                        className={`shrink-0 rounded-[3px] border px-1 font-mono text-micro font-semibold ${statusBadgeClass(status)}`}
                       >
                         {statusLabel(status, en)}
                       </span>
