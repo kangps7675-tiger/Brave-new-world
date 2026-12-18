@@ -4,10 +4,12 @@ import { useMemo, useState } from "react";
 import { useOfficialRecords } from "@/hooks/useOfficialRecords";
 import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
 
+// 양피지 사건 파일(ParchmentDossier)과 같은 색팔레트
 const INK = "#141310";
 const MUTED = "#5B4F3D";
 const FAINT = "#665E50";
 const RULE = "#DDD4C3";
+const WELL = "#E4DACA";
 
 /**
  * 속보 데스크 「공식 문서」 탭 맨 위의 1등급 공식 원문 줄.
@@ -35,7 +37,7 @@ export function OfficialRecordsStrip({ en }: { en: boolean }) {
             type="button"
             onClick={() => setOpenIndex(i)}
             className="border px-2 py-1.5 text-left transition-colors hover:brightness-95"
-            style={{ borderColor: "rgba(107,74,34,0.3)", background: "rgba(239,224,188,0.45)", color: INK }}
+            style={{ borderColor: RULE, background: WELL, color: INK }}
             title={en ? "Open the A4 official record" : "A4 공식 원문으로 열기"}
             data-official-record-strip-item
           >
