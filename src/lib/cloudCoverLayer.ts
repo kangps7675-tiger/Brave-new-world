@@ -17,7 +17,7 @@
  * ── 타일이 불투명한 문제 ─────────────────────────────────────────
  * GMGSI 타일은 **알파가 없는 회색조 PNG**다(맑은 하늘도 중간 회색). 그대로 얹으면
  * 지구본 전체에 회색 막이 씌워진다. 그래서 타일을 받은 브라우저 안에서
- *  ① 밝기(구름 상단 고도) → 알파, ② 색은 옅은 청백색 한 가지로 고정
+ *  ① 밝기(구름 상단 고도) → 알파, ② 색은 높이에 따라 청회색~순백(`cloudTintForLuma`)
  * 으로 다시 구워 쓴다. MapLibre 커스텀 프로토콜(`addProtocol`)이 ImageBitmap을
  * 돌려주는 경로라 서버·프록시가 필요 없다(타일 한 장 45~65ms, 512px).
  *
@@ -76,7 +76,7 @@ export const CLOUD_ATTRIBUTION_URL =
 /** 휘도→알파 곡선: 이 아래는 맑은 하늘, 이 위는 꼭대기 */
 export const CLOUD_CLEAR_LUMA = 118;
 export const CLOUD_FULL_LUMA = 238;
-export const CLOUD_ALPHA_GAMMA = 1.35;
+export const CLOUD_ALPHA_GAMMA = 1.7;
 /** 타일 안에서 굽는 알파 상한 — 실제 표시는 raster-opacity가 한 번 더 곱한다 */
 export const CLOUD_PEAK_ALPHA = 0.92;
 /** 자료 없음(순백) 채움색을 지우는 구간 */
@@ -111,6 +111,16 @@ export const CLOUD_SHADE_RGB: readonly [number, number, number] = [150, 166, 186
 
 /** 옅은 청백색 — 다크 지구본 위에서 회색이 아니라 "구름"으로 읽히는 정도만 */
 export const CLOUD_TINT_RGB: readonly [number, number, number] = [244, 249, 255];
+
+/**
+ * 높이별 색 — 적외 밝기는 구름 꼭대기 높이다. 낮은 구름(층운·해무)은 청회색으로 가라앉히고,
+ * 높이 솟은 대류운·권운은 순백으로 띄워 한 장의 흰 막이 아니라 층이 읽히게 한다.
+ * 이 구간 밖에서는 각각 낮은 색·높은 색 한 가지다. 숫자는 화면을 보고 잡은 값이 아니라 시작값이다.
+ */
+export const CLOUD_LOW_TINT_RGB: readonly [number, number, number] = [196, 210, 228];
+export const CLOUD_HIGH_TINT_RGB: readonly [number, number, number] = [255, 255, 255];
+export const CLOUD_TINT_LOW_LUMA = 150;
+export const CLOUD_TINT_HIGH_LUMA = 214;
 
 /**
  * 줌별 표시 불투명도. 지구본 전역에서 0.52를 넘기지 않고(2026-12-15 0.34에서 올림: 구름 색이 바다에 묻혀 약했다),
@@ -178,6 +188,27 @@ const CLOUD_ALPHA_LUT = (() => {
   return table;
 })();
 
+/** 0~255 밝기 → 구름 기본색(R,G,B). 픽셀마다 보간하지 않도록 한 번만 만든다 */
+export function cloudTintForLuma(luma: number): [number, number, number] {
+  const t = smoothstep(CLOUD_TINT_LOW_LUMA, CLOUD_TINT_HIGH_LUMA, luma);
+  return [
+    CLOUD_LOW_TINT_RGB[0] + (CLOUD_HIGH_TINT_RGB[0] - CLOUD_LOW_TINT_RGB[0]) * t,
+    CLOUD_LOW_TINT_RGB[1] + (CLOUD_HIGH_TINT_RGB[1] - CLOUD_LOW_TINT_RGB[1]) * t,
+    CLOUD_LOW_TINT_RGB[2] + (CLOUD_HIGH_TINT_RGB[2] - CLOUD_LOW_TINT_RGB[2]) * t,
+  ];
+}
+
+const CLOUD_TINT_LUT = (() => {
+  const table = new Float32Array(256 * 3);
+  for (let value = 0; value < 256; value += 1) {
+    const [r, g, b] = cloudTintForLuma(value);
+    table[value * 3] = r;
+    table[value * 3 + 1] = g;
+    table[value * 3 + 2] = b;
+  }
+  return table;
+})();
+
 /**
  * 메르카토르 타일 행 → 위도(도).
  * z/x/y 타일의 row번째 행(0=타일 위)이 지구 어느 위도인지 돌려준다.
@@ -228,12 +259,14 @@ export function applyCloudAlpha(
    * 채움(순백) 픽셀이 하나도 없는 타일이 흔하므로 그때는 페더 블러를 통째로 건너뛴다.
    */
   const body = new Float32Array(count);
+  const lumaIndex = new Uint8Array(count);
   const fill = new Float32Array(count);
   let fillPixels = 0;
   for (let i = 0; i < count; i += 1) {
     const o = i * 4;
     const luma = data[o] * 0.299 + data[o + 1] * 0.587 + data[o + 2] * 0.114;
     body[i] = CLOUD_ALPHA_LUT[luma | 0] ?? 0;
+    lumaIndex[i] = luma > 255 ? 255 : luma | 0;
     if (luma >= CLOUD_FILL_FROM) {
       fill[i] = 1;
       fillPixels += 1;
@@ -254,7 +287,6 @@ export function applyCloudAlpha(
     }
   }
 
-  const [tintR, tintG, tintB] = CLOUD_TINT_RGB;
   const [shadowR, shadowG, shadowB] = CLOUD_SHADOW_RGB;
   const [shadeR, shadeG, shadeB] = CLOUD_SHADE_RGB;
   const dx = CLOUD_SHADOW_OFFSET_PX;
@@ -306,6 +338,10 @@ export function applyCloudAlpha(
       const shade = light < 0 ? -light * CLOUD_RELIEF_SHADE : 0;
       // 빛 받는 면은 살짝 짙게, 그늘면은 살짝 옅게 — 볼록함은 밀도 차이에서 온다
       const dense = Math.max(0, Math.min(1, alpha * (1 + light * CLOUD_RELIEF_DENSITY)));
+      const tintOffset = lumaIndex[i] * 3;
+      const tintR = CLOUD_TINT_LUT[tintOffset];
+      const tintG = CLOUD_TINT_LUT[tintOffset + 1];
+      const tintB = CLOUD_TINT_LUT[tintOffset + 2];
       const cloudR = tintR + (255 - tintR) * lit + (shadeR - tintR) * shade;
       const cloudG = tintG + (255 - tintG) * lit + (shadeG - tintG) * shade;
       const cloudB = tintB + (255 - tintB) * lit + (shadeB - tintB) * shade;
