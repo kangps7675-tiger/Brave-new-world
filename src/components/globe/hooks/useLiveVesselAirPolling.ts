@@ -18,6 +18,11 @@ import { recordLivePacket } from "@/lib/liveTelemetry";
 import { createFirstCommitGate } from "@/lib/liveLayerStagger";
 import { sameAircraftList, sameAisVesselList } from "@/lib/liveSnapshotDedupe";
 import {
+  detectTankerVipSurges,
+  sameTankerVipSurgeList,
+  type TankerVipSurge,
+} from "@/lib/tankerVipSurge";
+import {
   airTrafficDistNm,
   liveAirTrafficFetchMax,
   liveAirTrafficPollMs,
@@ -63,6 +68,8 @@ type UseLiveVesselAirPollingOptions = {
   setMilAircraft: Dispatch<SetStateAction<MilitaryAircraft[]>>;
   setMilLoading: Dispatch<SetStateAction<boolean>>;
   setMilError: Dispatch<SetStateAction<string | null>>;
+  /** 급유기·VIP 정부기 이상 집결 — 군용기 응답에서 계산한 것 */
+  setTankerVipSurges: Dispatch<SetStateAction<TankerVipSurge[]>>;
   setCivAircraft: Dispatch<SetStateAction<MilitaryAircraft[]>>;
   setCivLoading: Dispatch<SetStateAction<boolean>>;
   setCivError: Dispatch<SetStateAction<string | null>>;
@@ -95,6 +102,7 @@ export function useLiveVesselAirPolling({
   setMilAircraft,
   setMilLoading,
   setMilError,
+  setTankerVipSurges,
   setCivAircraft,
   setCivLoading,
   setCivError,
@@ -297,6 +305,9 @@ export function useLiveVesselAirPolling({
       const payload = (await response.json()) as {
         aircraft?: MilitaryAircraft[];
         error?: string;
+        demo?: boolean;
+        stub?: boolean;
+        tankerVipSurges?: TankerVipSurge[];
       };
 
       if (!response.ok && !(payload.aircraft && payload.aircraft.length > 0)) {
@@ -306,11 +317,20 @@ export function useLiveVesselAirPolling({
       if (economyRef.current || !showMilRef.current) return;
       const all = (payload.aircraft || []).slice(0, max);
       const nextList = milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all;
+      const nextSurges: TankerVipSurge[] =
+        payload.demo || payload.stub
+          ? []
+          : Array.isArray(payload.tankerVipSurges)
+            ? payload.tankerVipSurges
+            : detectTankerVipSurges(all);
       milAllRef.current = all;
       milCommitRef.current(() => {
         if (economyRef.current || !showMilRef.current) return;
         milLoadedRef.current = true;
         setMilAircraft((prev) => (sameAircraftList(prev, nextList) ? prev : nextList));
+        setTankerVipSurges((prev) =>
+          sameTankerVipSurgeList(prev, nextSurges) ? prev : nextSurges,
+        );
       });
       recordLivePacket("adsb");
     } catch (error) {
@@ -326,6 +346,7 @@ export function useLiveVesselAirPolling({
     setMilAircraft,
     setMilError,
     setMilLoading,
+    setTankerVipSurges,
     showMilitaryActivity,
   ]);
 
@@ -544,6 +565,8 @@ export function useLiveVesselAirPolling({
     if (isEconomyViewer || !showMilitaryActivity) {
       milAllRef.current = [];
       setMilAircraft((prev) => (prev.length === 0 ? prev : []));
+      // 레이어를 끄면 낡은 집결 배지가 남지 않게 같이 비운다
+      setTankerVipSurges((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     void refreshMilAircraft();
@@ -551,7 +574,13 @@ export function useLiveVesselAirPolling({
       void refreshMilAircraft();
     }, liveMilPollMs());
     return () => window.clearInterval(timer);
-  }, [isEconomyViewer, refreshMilAircraft, setMilAircraft, showMilitaryActivity]);
+  }, [
+    isEconomyViewer,
+    refreshMilAircraft,
+    setMilAircraft,
+    setTankerVipSurges,
+    showMilitaryActivity,
+  ]);
 
   useEffect(() => {
     if (!showAirTraffic) {

@@ -175,6 +175,8 @@ import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
 import { BranchDesk } from "@/components/globe/BranchDesk";
 import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
 import { SituationPill } from "@/components/intel/SituationPill";
+import { TankerVipSurgeBadge } from "@/components/globe/TankerVipSurgeBadge";
+import type { TankerVipSurge } from "@/lib/tankerVipSurge";
 import { MyIndexPanel } from "@/components/index/MyIndexPanel";
 import type { IndexEntry } from "@/lib/userIndexStore";
 import type { SearchDoc } from "@/lib/unifiedSearch";
@@ -1162,6 +1164,7 @@ export function GlobeDashboard({
   const [aisLoading, setAisLoading] = useState(false);
   const [aisError, setAisError] = useState<string | null>(null);
   const [milAircraft, setMilAircraft] = useState<MilitaryAircraft[]>([]);
+  const [tankerVipSurges, setTankerVipSurges] = useState<TankerVipSurge[]>([]);
   const [civAircraft, setCivAircraft] = useState<MilitaryAircraft[]>([]);
   const [milLoading, setMilLoading] = useState(false);
   const [civLoading, setCivLoading] = useState(false);
@@ -4709,6 +4712,7 @@ export function GlobeDashboard({
     setMilAircraft,
     setMilLoading,
     setMilError,
+    setTankerVipSurges,
     setCivAircraft,
     setCivLoading,
     setCivError,
@@ -6783,13 +6787,21 @@ export function GlobeDashboard({
           />
         }
         situationPill={
-          <SituationPill
-            lang={labelLanguage === "en" ? "en" : "ko"}
-            items={liveDeskItems}
-            newsPool={deskNewsPool}
-            updatedAt={liveUpdatedAt || data.generatedAt || null}
-            onOpenCase={selectDeskItem}
-          />
+          <>
+            <TankerVipSurgeBadge
+              lang={labelLanguage}
+              surges={tankerVipSurges}
+              compact={isCompactUi}
+              onFlyTo={(lat, lng) => unifiedFlyTo(lat, lng, 0.75)}
+            />
+            <SituationPill
+              lang={labelLanguage === "en" ? "en" : "ko"}
+              items={liveDeskItems}
+              newsPool={deskNewsPool}
+              updatedAt={liveUpdatedAt || data.generatedAt || null}
+              onOpenCase={selectDeskItem}
+            />
+          </>
         }
         menuExtras={
           viewerMode === "conflict" ? (
