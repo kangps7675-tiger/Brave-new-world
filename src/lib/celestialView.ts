@@ -110,6 +110,20 @@ export function projectBody(
   return projectWorld(worldVector(point.lat, point.lng, distanceInRadii), cam);
 }
 
+/**
+ * 화면에 보이는 지구본 원판: 중심의 투영점과, 카메라에서 접선으로 본 윤곽 반지름(px).
+ * 카메라가 지구본 안에 있으면(거리 <= 반지름) 반지름은 0이다. `dist`는 카메라에서 지구 중심까지 px 거리다.
+ */
+export function globeDisc(cam: GlobeCamera): { x: number; y: number; radius: number; dist: number } {
+  const f = cam.cameraToCenterPx;
+  const cz = -cam.radiusPx * Math.cos(cam.pitch * RAD) - f;
+  const cy = -cam.radiusPx * Math.sin(cam.pitch * RAD);
+  const cdepth = -cz;
+  const dist = Math.hypot(cy, cz);
+  const radius = dist > cam.radiusPx ? (f * cam.radiusPx) / Math.sqrt(dist * dist - cam.radiusPx * cam.radiusPx) : 0;
+  return { x: cam.width / 2, y: cam.height / 2 - (f * cy) / cdepth, radius, dist };
+}
+
 /** 지구 중심 좌표의 점을 화면으로 옮기고, 지구본에 가려지는지 본다 */
 export function projectWorld(v: V3, cam: GlobeCamera): ScreenBody {
   const f = cam.cameraToCenterPx;
@@ -120,13 +134,7 @@ export function projectWorld(v: V3, cam: GlobeCamera): ScreenBody {
   const sy = cam.height / 2 - (f * y) / depth;
 
   // 지구본 그림자 원: 중심의 투영점과, 접선 시선이 만드는 반지름
-  const cz = -cam.radiusPx * Math.cos(cam.pitch * RAD) - f;
-  const cy = -cam.radiusPx * Math.sin(cam.pitch * RAD);
-  const cdepth = -cz;
-  const dist = Math.hypot(cy, cz);
-  const silhouette = dist > cam.radiusPx ? (f * cam.radiusPx) / Math.sqrt(dist * dist - cam.radiusPx * cam.radiusPx) : 0;
-  const gx = cam.width / 2;
-  const gy = cam.height / 2 - (f * cy) / cdepth;
+  const { x: gx, y: gy, radius: silhouette } = globeDisc(cam);
   const insideGlobe = Math.hypot(sx - gx, sy - gy) < silhouette;
 
   const margin = 40;

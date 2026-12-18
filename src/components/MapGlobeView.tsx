@@ -43,6 +43,7 @@ import {
 import { isMapOverlayClick } from "@/lib/mapOverlayClick";
 import dynamic from "next/dynamic";
 import StarField from "@/components/globe/StarField";
+import AtmosphereGlow from "@/components/globe/AtmosphereGlow";
 import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import {
   applyOceanGlint,
@@ -5429,6 +5430,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
       </Map>
+      {basemapMode !== "terrain" && extrasFit ? (
+        <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} />
+      ) : null}
     </div>
   );
 });
