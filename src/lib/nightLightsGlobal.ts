@@ -157,8 +157,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         // 큰 도시만 확 밝고 작은 도시는 희미한 점으로 남게 바닥을 0.06으로 낮췄다(시작값). 인구 1만은 0.10, 80만은 0.38, 700만은 1이다.
         ["min", 1, ["+", 0.06, ["*", 0.94, ["sqrt", ["/", ["get", "p"], 7_000_000]]]]],
       ],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.8, 3, 1.8, 6, 1.9, 10, 2.6],
-      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 3, 2, 6, 3, 8, 4, 11, 6, 24, 8, 60, 10, 150],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 2.2, 3, 2.2, 6, 2.3, 10, 2.8],
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 2, 2, 3.5, 3, 4, 4, 6, 6, 14, 8, 40, 10, 120],
       "heatmap-color": [
         "interpolate",
         ["linear"],
