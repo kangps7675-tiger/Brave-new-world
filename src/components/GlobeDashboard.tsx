@@ -616,6 +616,9 @@ import {
   stackInboxOverDock,
   type DeskInboxChromeState,
 } from "@/lib/deskInboxVisibility";
+import { EnergyAnomalyPanel } from "@/components/globe/EnergyAnomalyPanel";
+import { useEnergyAnomalies } from "@/components/globe/hooks/useEnergyAnomalies";
+import { energyAnomalyToHtmlMarkers } from "@/lib/energyAnomalyMarker";
 
 export type { GlobeDashboardProps } from "@/components/globe/types";
 
@@ -4566,6 +4569,16 @@ export function GlobeDashboard({
     [labelPlaces],
   );
 
+  /** 에너지 시설 지진·열점 이상 — 지도 마커와 상황판 패널이 같은 응답을 쓴다. 평시에는 빈 목록이다. */
+  const energyAnomalies = useEnergyAnomalies();
+  const energyAnomalyMarkers = useMemo(
+    () =>
+      energyAnomalyToHtmlMarkers(
+        energyAnomalies.state.kind === "ok" ? energyAnomalies.state.anomalies : null,
+      ),
+    [energyAnomalies.state],
+  );
+
   /** 분리 3단계 — points/paths/html 조립 memos → useGlobeOverlayModel */
   const { globePoints, rawGlobePaths, htmlOverlayMarkers } = useGlobeOverlayModel({
     gdeltTierPins,
@@ -4632,6 +4645,7 @@ export function GlobeDashboard({
     reconSatelliteMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
+    energyAnomalyMarkers,
   });
 
   /**
@@ -7245,6 +7259,26 @@ export function GlobeDashboard({
                         ),
                       },
                     ]}
+                  />
+                ),
+              },
+              {
+                id: "quake",
+                label: labelLanguage === "en" ? "Quakes" : "지진",
+                title:
+                  labelLanguage === "en"
+                    ? "Energy facility earthquakes & thermal hotspots · USGS · FIRMS"
+                    : "에너지 시설 지진·열점 이상 · USGS · FIRMS",
+                count:
+                  energyAnomalies.state.kind === "ok"
+                    ? energyAnomalies.state.anomalies.length
+                    : 0,
+                content: (
+                  <EnergyAnomalyPanel
+                    lang={labelLanguage}
+                    compact={isPhoneUi}
+                    state={energyAnomalies.state}
+                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
                   />
                 ),
               },

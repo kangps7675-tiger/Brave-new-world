@@ -23,6 +23,7 @@ import type { RussiaStrikeIncident } from "@/data/russiaStrikeIncidentsSeed";
 import type { EuropeDroneIncident } from "@/data/europeDroneIncursionSeed";
 import type { ProvenanceFields } from "@/lib/eventProvenance";
 import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
+import type { EnergyAnomalyHtmlMarker } from "@/lib/energyAnomalyMarker";
 import type { SituationCallout } from "@/data/situationCalloutTypes";
 import type { MissileBeltArea } from "@/data/koreaMissileBeltSeed";
 import type { FirmsSoundKind } from "@/lib/firmsSoundClassify";
@@ -462,7 +463,8 @@ export type HtmlOverlayMarker =
   | NewsStreamNeonMarker
   | TelegramNeonMarker
   | NewsInsightCalloutMarker
-  | ReconSatelliteMarker;
+  | ReconSatelliteMarker
+  | EnergyAnomalyHtmlMarker;
 
 export type HoverCard =
   | {
