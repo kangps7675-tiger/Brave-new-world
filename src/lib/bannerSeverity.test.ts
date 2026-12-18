@@ -5,40 +5,45 @@ const sev = (title: string, text?: string, category?: string) => bannerSeverity(
 const loud = (title: string, text?: string, category?: string) => sev(title, text, category) >= BANNER_ALERT_MIN_SEVERITY;
 
 describe("bannerSeverity — 요란하게 띄울 것", () => {
-  it("실제로 벌어진 타격·침공·학살", () => {
-    expect(loud("Russian missile strike kills 12 in Kharkiv")).toBe(true);
-    expect(loud("Russian missiles hit Kharkiv power plant")).toBe(true);
-    expect(loud("Israeli airstrikes hit Beirut suburb, dozens dead")).toBe(true);
-    expect(loud("키이우 미사일 공습으로 5명 사망")).toBe(true);
-    expect(loud("러시아, 우크라이나 북부 침공")).toBe(true);
+  it("실제로 벌어진 타격·침공·학살은 최우선(4)이다", () => {
+    expect(sev("Russian missile strike kills 12 in Kharkiv")).toBe(4);
+    expect(sev("Russian missiles hit Kharkiv power plant")).toBe(4);
+    expect(sev("Israeli airstrikes hit Beirut suburb, dozens dead")).toBe(4);
+    expect(sev("키이우 미사일 공습으로 5명 사망")).toBe(4);
+    expect(sev("러시아, 우크라이나 북부 침공")).toBe(4);
   });
 
-  it("봉쇄·통항 중단", () => {
-    expect(loud("이란, 호르무즈 해협 봉쇄 선언")).toBe(true);
-    expect(loud("호르무즈 통항 중단")).toBe(true);
-    expect(loud("Houthis announce blockade of Red Sea shipping")).toBe(true);
+  it("전선의 총격·교전·폭격·피해를 잡는다", () => {
+    expect(sev("Heavy gunfire erupts near Avdiivka")).toBe(4);
+    expect(sev("Firefight reported on the front line in Zaporizhzhia")).toBe(4);
+    expect(sev("Shootout kills three soldiers near border")).toBe(4);
+    expect(sev("Troops ambushed on the road to Kherson")).toBe(4);
+    expect(sev("Armed clashes reported near the front line")).toBe(4);
+    expect(sev("Russian bombing destroys hospital in Sumy")).toBe(4);
+    expect(sev("Village shelled near Kharkiv, two wounded")).toBe(4);
+    expect(sev("Drone struck oil depot in Bryansk")).toBe(4);
+    expect(sev("Missile hit residential building in Kyiv")).toBe(4);
+    expect(sev("Russian forces shell Kherson, one dead")).toBe(4);
+    expect(sev("Russia hits Kharkiv with glide bombs")).toBe(4);
+    expect(sev("Ukraine downs 20 drones over Kyiv")).toBe(4);
+    expect(sev("Russia launches barrage of missiles at Kyiv")).toBe(4);
+    expect(sev("아브디이우카 인근에서 총격과 교전 발생")).toBe(4);
+    expect(sev("러시아군, 하르키우 대규모 포격으로 민간인 피해")).toBe(4);
+    expect(sev("전선 마을에 폭탄 떨어져 피해, 드론 격추")).toBe(4);
+    expect(sev("키이우에 미사일 공격, 사상자 다수")).toBe(4);
   });
 
-  it("핵 실험·경보, 쿠데타·계엄·테러, 북한 탄도미사일", () => {
-    expect(loud("North Korea conducts nuclear test")).toBe(true);
-    expect(loud("Military coup underway in capital, president detained")).toBe(true);
-    expect(loud("대통령, 비상계엄 선포")).toBe(true);
-    expect(loud("북한, 동해로 탄도미사일 발사")).toBe(true);
+  it("전선 속보(front)는 제목이 평범해도 본문에 실제 타격이 있으면 올린다", () => {
+    expect(sev("전선 상황 업데이트", "아브디이우카 인근에서 포격으로 2명 사망", "front")).toBe(4);
+    expect(sev("Front line update", "Artillery shelling wounded two civilians near Kupiansk", "front")).toBe(4);
+    expect(loud("Front line update", "Military drills continue in the area", "front")).toBe(false);
   });
 
-  it("신무기 시험·실전배치·전장 첫 사용·개발 발표", () => {
-    expect(loud("Russia test-fires new hypersonic missile from Kapustin Yar")).toBe(true);
-    expect(loud("Navy commissions first Block V destroyer, enters service")).toBe(true);
-    expect(loud("Ukraine's new long-range drone used in combat for the first time")).toBe(true);
-    expect(loud("한국, 신형 전투기 실전 배치")).toBe(true);
-    expect(loud("Army unveils new loitering munition prototype")).toBe(true);
-  });
-
-  it("군사교리·핵 사용 원칙 변경", () => {
-    expect(loud("Russia revises nuclear doctrine, lowers threshold for use")).toBe(true);
-    expect(loud("Japan unveils new national security strategy")).toBe(true);
-    expect(loud("북한, 핵 사용 원칙 법령 개정")).toBe(true);
-    expect(loud("중국, 국방 전략 백서 새로 공개")).toBe(true);
+  it("폭력 테러·핵 실험·북한 탄도미사일은 3이다", () => {
+    expect(sev("North Korea conducts nuclear test")).toBe(3);
+    expect(sev("Terror attack reported at Kabul market")).toBe(3);
+    expect(sev("Suicide bomber targets Kabul cafe")).toBe(3);
+    expect(sev("북한, 동해로 탄도미사일 발사")).toBe(3);
   });
 
   it("거시경제 큰 속보: 금리 결정·긴급 조치·디폴트·뱅크런·거래 정지", () => {
@@ -55,7 +60,42 @@ describe("bannerSeverity — 요란하게 띄울 것", () => {
   });
 
   it("확인된 큰 타격 분류는 그대로 요란하다", () => {
+    expect(sev("Update from the front", undefined, "strike")).toBe(4);
     expect(loud("Update from the front", undefined, "strike")).toBe(true);
+  });
+});
+
+describe("bannerSeverity — 실제 타격이 없는 지정학 발표는 경보에서 내린다(2)", () => {
+  it("무력 없는 봉쇄·통항 중단", () => {
+    expect(sev("이란, 호르무즈 해협 봉쇄 선언")).toBe(2);
+    expect(sev("호르무즈 통항 중단")).toBe(2);
+    expect(sev("Houthis announce blockade of Red Sea shipping")).toBe(2);
+    // 실제 공격이 함께 오면 다시 경보 대상이다
+    expect(sev("Houthis attack tanker in Red Sea and announce blockade")).toBe(4);
+  });
+
+  it("군사교리·핵 사용 원칙 변경", () => {
+    expect(sev("Russia revises nuclear doctrine, lowers threshold for use")).toBe(2);
+    expect(sev("Japan unveils new national security strategy")).toBe(2);
+    expect(sev("북한, 핵 사용 원칙 법령 개정")).toBe(2);
+    expect(sev("중국, 국방 전략 백서 새로 공개")).toBe(2);
+  });
+
+  it("실제 타격이 없는 신무기 시험·실전배치·전장 첫 사용·개발 발표", () => {
+    expect(sev("Russia test-fires new hypersonic missile from Kapustin Yar")).toBe(2);
+    expect(sev("Navy commissions first Block V destroyer, enters service")).toBe(2);
+    expect(sev("Ukraine's new long-range drone used in combat for the first time")).toBe(2);
+    expect(sev("한국, 신형 전투기 실전 배치")).toBe(2);
+    expect(sev("Army unveils new loitering munition prototype")).toBe(2);
+    // 실제 타격이 함께면 최우선
+    expect(sev("Ukrainian drone used in combat for the first time destroys Russian tank")).toBe(4);
+  });
+
+  it("폭력 없는 쿠데타·계엄은 내린다 — 폭탄·테러·총격이 함께면 올린다", () => {
+    expect(sev("Military coup underway in capital, president detained")).toBe(2);
+    expect(sev("대통령, 비상계엄 선포")).toBe(2);
+    expect(loud("Coup underway as gunfire erupts in capital")).toBe(true);
+    expect(loud("Martial law declared after bombing in capital")).toBe(true);
   });
 });
 
@@ -99,6 +139,16 @@ describe("bannerSeverity — 띄우지 않을 것", () => {
   it("본문에만 타격 낱말이 있고 제목은 평범하면 경보가 아니다", () => {
     expect(loud("Offensive remarks hit stocks", "The offensive tweet was hit by backlash")).toBe(false);
     expect(loud("Trade talks continue", "Last year an airstrike killed ten, officials recalled")).toBe(false);
+  });
+
+  it("파업·거래 타결·사이버 공격·훈련은 타격으로 읽지 않는다", () => {
+    expect(loud("Nurses strike enters second week")).toBe(false);
+    expect(loud("US and China strike trade deal")).toBe(false);
+    expect(loud("한미, 폭격 훈련 실시")).toBe(false);
+    expect(loud("사이버 공격으로 피해 발생")).toBe(false);
+    expect(loud("북한 해킹 조직, 금융망 공격")).toBe(false);
+    expect(loud("Airstrike alert issued across Ukraine")).toBe(false);
+    expect(loud("Shell company tied to sanctions network")).toBe(false);
   });
 
   it("사이버·소요는 눈에 띄지만 경보까지는 아니다", () => {
