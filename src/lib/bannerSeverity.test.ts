@@ -106,3 +106,37 @@ describe("bannerSeverity — 띄우지 않을 것", () => {
     expect(sev("Mass protests spread across the capital")).toBe(2);
   });
 });
+
+describe("bannerSeverity — 국책·전략 인프라 대형 투자(금색 경보)", () => {
+  it("데이터센터 착공·소버린 AI 클라우드는 심각도 3이다", () => {
+    expect(sev("Meta breaks ground on $2 billion AI data center in Louisiana")).toBe(3);
+    expect(sev("Oracle begins construction of 1GW AI data center campus in Texas")).toBe(3);
+    expect(sev("Stargate breaks ground on $500 billion AI gigafactory in Texas")).toBe(3);
+    expect(sev("정부, AI 데이터센터 10조원 투자 확정")).toBe(3);
+    expect(sev("Saudi Arabia launches sovereign AI cloud with $10 billion PIF backing")).toBe(3);
+  });
+
+  it("CHIPS Act·반도체 보조금 지급은 심각도 3이다", () => {
+    expect(sev("Commerce awards Micron $6.1 billion under CHIPS Act")).toBe(3);
+    expect(sev("EU approves €10 billion subsidy for semiconductor fab in Dresden")).toBe(3);
+    expect(sev("미국, 삼성전자 반도체 보조금 6조원 승인")).toBe(3);
+  });
+
+  it("국부펀드 인프라 계약·원전/전력망 수주는 심각도 3이다", () => {
+    expect(sev("Saudi PIF signs $50 billion agreement to build AI data centers")).toBe(3);
+    expect(sev("Mubadala commits $10 billion to subsea cable network")).toBe(3);
+    expect(sev("Korea signs contract to build two SMR reactors in Czech Republic worth 24 trillion won")).toBe(3);
+    expect(sev("두산에너빌리티, 체코 원전 24조원 수주")).toBe(3);
+  });
+
+  it("루머·검토·전망과 주가 반응 기사는 경보가 아니다", () => {
+    expect(loud("Samsung may build $10 billion chip plant in Texas")).toBe(false);
+    expect(loud("EU considering $5 billion CHIPS Act subsidy")).toBe(false);
+    expect(loud("PIF in talks to invest $50 billion in AI data centers")).toBe(false);
+    expect(loud("정부, AI 데이터센터 10조원 투자 검토 중")).toBe(false);
+    expect(loud("국내 반도체 보조금 5조원 전망")).toBe(false);
+    expect(loud("Chip stocks surge on CHIPS Act optimism")).toBe(false);
+    expect(loud("TSMC shares rise as AI data center demand grows")).toBe(false);
+    expect(loud("반도체주 급등… CHIPS Act 수혜 기대감")).toBe(false);
+  });
+});

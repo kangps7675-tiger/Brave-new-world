@@ -353,3 +353,41 @@ describe("테두리 색 갈래 (flashTone)", () => {
     expect(FLASH_SCAN_COLOR.macro).toMatch(/^rgba\(69, 137, 255/);
   });
 });
+
+describe("국책·인프라 투자 금색 톤 (gold)", () => {
+  beforeEach(() => {
+    resetFlashAlert();
+  });
+
+  it("분류가 capex인 속보는 금색(gold)이고 호박빛 속보(breaking)와 다르다", () => {
+    expect(flashTone({ kind: "breaking", category: "capex" })).toBe("gold");
+    expect(flashTone({ kind: "breaking", category: "flash" })).toBe("breaking");
+    expect(flashTone({ kind: "breaking" })).toBe("breaking");
+    // 거시 배너가 붙으면 macro가 먼저다 — 시장 흐름이 우선
+    expect(flashTone({ kind: "breaking", macro: {}, category: "capex" })).toBe("macro");
+  });
+
+  it("금색은 밝은 금(#EAB308 / #FACC15)이고 속보의 호박빛과 구별된다", () => {
+    expect(FLASH_EDGE_STRONG.gold).toBe("#EAB308");
+    expect(FLASH_EDGE_SOFT.gold).toBe("#FACC15");
+    expect(FLASH_EDGE_STRONG.gold).not.toBe(FLASH_EDGE_STRONG.breaking);
+    expect(FLASH_EDGE_SOFT.gold).not.toBe(FLASH_EDGE_SOFT.breaking);
+    expect(FLASH_SCAN_COLOR.gold).toMatch(/^rgba\(234, 179, 8/);
+    expect(FLASH_NEWS_REASON.capex).toEqual({ ko: "국책·인프라 투자", en: "Strategic Capex" });
+  });
+
+  it("pushFlashAlert에 capex 분류가 실리면 배너·테두리 알림이 금색이다", () => {
+    const pushed = pushFlashAlert(
+      {
+        kind: "breaking",
+        title: "Meta breaks ground on $2 billion AI data center in Louisiana",
+        category: "capex",
+      },
+      1_000,
+    );
+    expect(pushed?.category).toBe("capex");
+    expect(flashTone(pushed!)).toBe("gold");
+    expect(getFlashAlertState().banner?.category).toBe("capex");
+    expect(getFlashAlertState().edge?.category).toBe("capex");
+  });
+});
