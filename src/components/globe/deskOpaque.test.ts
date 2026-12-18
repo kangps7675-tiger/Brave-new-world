@@ -10,6 +10,7 @@ const SURFACES = [
   "src/components/globe/TrackingToggles.tsx",
   "src/components/globe/DeskInboxToggle.tsx",
   "src/components/globe/desk/DeskPanel.tsx",
+  "src/components/globe/ExternalLayerChips.tsx",
   "src/components/globe/ConflictTrendPanel.tsx",
   "src/components/globe/CountryImpactPanel.tsx",
   "src/components/SitrepLog.tsx",

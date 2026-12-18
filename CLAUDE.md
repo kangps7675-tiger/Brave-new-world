@@ -566,7 +566,8 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - 진영색은 `showFactionColors`를 켜고 끈다. 저장값에 키가 없으면 켜진 것으로 본다(`defaultOn`). 경제·라이브 모드에는 진영 면이 없어 이 칸을 뺀다(`chipsForMode`, 레이어 패널의 `modes: ["conflict"]`와 같은 기준). 전선과 구름은 지시에 없었지만 원래 있던 칸이라 뒤에 그대로 뒀다. 빼려면 `EXTERNAL_LAYER_CHIPS`에서 지운다.
 - 맨 오른쪽 「UI 숨김 H」는 HUD 숨김 단추다. 폰 화면과 뉴스 시트가 열린 동안은 이 줄이 그려지지 않아 그때는 `H` 키만 된다.
 - 줄 폭은 25rem(`DashboardOverlayHost`)이라 데스크톱에서 두 줄로 접힌다(높이 약 76px, e2e는 112px 미만을 본다). 한 줄(약 590px)로 펴면 1280px 화면에서 오른쪽 도크(왼쪽 끝 852px)와 겹친다. 36rem일 때 두 줄 높이가 56px 상한을 넘겨 e2e가 빨개졌다.
-- 한계: 화면에서 눌러 보지 못했다(샌드박스에 WebGL이 없다). 칸 크기와 글자 크기(`text-sm`, 높이 32px)는 보고 잡은 값이 아니라 시작값이고, 좁은 화면에서는 줄이 두 줄로 접힌다(`flex-wrap`).
+- 생김새는 각진 IBM Carbon 터미널 말투다(2026-12-19, 필성 지시): 바깥 면은 `rounded-[2px] border border-cv-line bg-cv-bg`(불투명, 그림자 없음)에 칸 사이는 `divide-x divide-cv-line/50` 헤어라인, 칸과 「UI 숨김」 단추도 `rounded-[2px]`·`font-mono text-micro tracking-wider`, 체크 네모는 `rounded-[1px]`에 켜짐 `border-cv-focus bg-cv-focus text-cv-void`·꺼짐 `border-cv-lineStrong bg-transparent`, 켜진 칸은 `border-cv-focus bg-cv-focus/15 text-cv-text`. 칸 높이는 28px(`h-7`). `deskOpaque.test.ts`가 이 줄의 불투명 바탕을 지킨다.
+- 한계: 실제 화면에서 눌러 보지 못했다(샌드박스에 WebGL이 없다). 높이 28px과 11px 라벨은 IBM Carbon 창 기준으로 잡은 값이고, 좁은 화면에서는 줄이 두 줄로 접힌다(`flex-wrap`).
 
 ## 전역 야경은 도시 면 모양 그대로 (2026-12-19)
 

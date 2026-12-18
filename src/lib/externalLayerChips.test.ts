@@ -126,6 +126,22 @@ describe("칩 줄의 화면 계약", () => {
     expect(src).toContain("en ? chip.en : chip.ko");
   });
 
+  it("칩 줄은 각진 IBM Carbon 터미널 면을 쓴다", () => {
+    const src = read("../components/globe/ExternalLayerChips.tsx");
+    expect(src).toContain("rounded-[2px]");
+    expect(src).toContain("rounded-[1px]");
+    expect(src).toContain("border border-cv-line bg-cv-bg");
+    expect(src).toContain("divide-x divide-cv-line/50");
+    expect(src).toContain("font-mono text-micro");
+    expect(src).toContain("tracking-wider");
+    expect(src).toContain("border-cv-focus bg-cv-focus/15 text-cv-text");
+    expect(src).not.toContain("rounded-2xl");
+    expect(src).not.toContain("rounded-xl");
+    expect(src).not.toContain("shadow-");
+    expect(src).not.toMatch(/bg-cv-bg\/\d+/);
+    expect(src).not.toContain("bg-cv-layer/92");
+  });
+
   it("선박·항공기 스위치는 오른쪽 도크에서 지구본 칩으로 옮겨 갔다 — 두 곳에 서지 않는다", () => {
     const shell = read("../components/GlobeDashboard.tsx");
     const tracking = shell.slice(
