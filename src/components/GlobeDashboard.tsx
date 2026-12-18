@@ -7291,7 +7291,7 @@ export function GlobeDashboard({
               },
               {
                 id: "quake",
-                label: labelLanguage === "en" ? "Quakes" : "지진",
+                label: labelLanguage === "en" ? "Energy·Quakes" : "에너지·지진",
                 title:
                   labelLanguage === "en"
                     ? "Energy facility earthquakes & thermal hotspots · USGS · FIRMS"
