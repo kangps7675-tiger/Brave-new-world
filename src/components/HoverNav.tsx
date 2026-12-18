@@ -28,6 +28,8 @@ import {
   type UnifiedResult,
 } from "@/lib/unifiedSearch";
 import { searchCommands } from "@/lib/searchCommands";
+import { searchPublicCases } from "@/lib/caseFile/publicCaseSearch";
+import { usePublicCases } from "@/lib/caseFile/usePublicCases";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { getViewerChrome } from "@/lib/viewerChrome";
@@ -135,6 +137,7 @@ export function HoverNav({
     query,
     active: !isEconomy && query.trim().length > 0,
   });
+  const publicCases = usePublicCases(!isEconomy && query.trim().length >= 2);
   const docIndex = useMemo(() => createDocSearchIndex(extras.docs), [extras.docs]);
   const marketIndex = useMemo(() => createMarketSearchIndex(extras.markets), [extras.markets]);
   const unifiedResults = useMemo<UnifiedResult>(
@@ -143,9 +146,9 @@ export function HoverNav({
       news: searchResults.filter((hit): hit is ChromeSearchNewsHit => hit.kind === "news").slice(0, 6),
       doc: searchDocHits(query, docIndex, 5),
       market: searchMarketHits(query, marketIndex, 4),
-      command: searchCommands(query, 4),
+      command: [...searchCommands(query, 4), ...searchPublicCases(publicCases, query, 4)],
     }),
-    [searchResults, query, docIndex, marketIndex],
+    [searchResults, query, docIndex, marketIndex, publicCases],
   );
 
   /**

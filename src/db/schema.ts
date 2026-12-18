@@ -952,12 +952,15 @@ export const cases = sqliteTable(
     verdict: text("verdict").notNull(),
     rev: integer("rev").notNull().default(1),
     snapshotJson: text("snapshot_json").notNull(),
+    /** 1이면 검색에 나온다. 편집자만 켠다(기본 0) */
+    isPublic: integer("is_public").notNull().default(0),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
   (t) => ({
     updatedIdx: index("idx_cases_updated").on(t.updatedAt),
     verdictIdx: index("idx_cases_verdict").on(t.verdict, t.updatedAt),
+    publicIdx: index("idx_cases_public").on(t.isPublic, t.updatedAt),
   }),
 );
 
