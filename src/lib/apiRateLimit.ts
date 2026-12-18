@@ -57,6 +57,8 @@ export const RATE_PRESETS = {
   /** 화면 번역 프록시 — 요청 하나가 최대 40건이라 한 IP가 분당 이만큼이면 사람이 읽는 속도를 넘는다 */
   translateText: { key: "translate-text", limit: 30, windowMs: 60_000 },
   polymarketTrackRecordWrite: { key: "pm-track-record-write", limit: 20, windowMs: 60_000 },
+  /** 1차 출처 생존 상태 — 5분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
+  pipelineHealth: { key: "pipeline-health", limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export function clientIpFromRequest(request: Request): string {

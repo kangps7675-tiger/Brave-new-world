@@ -1,0 +1,342 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  PipelineHealthStripView,
+  formatCheckedAge,
+  type PipelineHealthStripViewProps,
+} from "./PipelineHealthStrip";
+import type {
+  PipelineHealthPayload,
+  PipelineHealthStatus,
+  PipelineSourceHealth,
+  PipelineSourceId,
+} from "@/lib/pipelineHealth";
+import type { PolymarketTrackRecordPayload } from "@/lib/polymarket/types";
+import { emptyTally, type TrackTally } from "@/lib/polymarket/trackRecord";
+
+/**
+ * 1차 출처 생존 상태줄·원천 영수증 패널 가드.
+ *
+ * 여기서 보려는 것
+ *  - 닫힌 알약: 「1차 출처 5/5 정상 · 방금 확인 · 가짜 데이터 0건」, 실패하면 「확인 불가」
+ *  - 펼친 패널: 출처별 상태·지연·확인 시각·갱신 주기·원문 API 직통 링크·「자료 없으면 미확인」 원칙
+ *  - 투명성: 실측 기록이 없으면 「실측 누적 중」, 있으면 오탐(되돌림)·미확인까지 숨기지 않고 셈
+ *  - 영어 화면에 한국어가 새지 않는다
+ */
+
+const NOW = Date.parse("2026-12-18T10:00:00Z");
+
+type SourceSeed = {
+  id: PipelineSourceId;
+  nameKo: string;
+  nameEn: string;
+  siteUrl: string;
+  apiUrl: string;
+  status: PipelineHealthStatus;
+  latencyMs: number | null;
+  error?: string | null;
+};
+
+const SEEDS: SourceSeed[] = [
+  {
+    id: "usgs",
+    nameKo: "USGS 지진",
+    nameEn: "USGS Earthquakes",
+    siteUrl: "https://earthquake.usgs.gov/",
+    apiUrl: "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=1",
+    status: "ok",
+    latencyMs: 84,
+  },
+  {
+    id: "federal-register",
+    nameKo: "미국 연방관보",
+    nameEn: "U.S. Federal Register",
+    siteUrl: "https://www.federalregister.gov/",
+    apiUrl: "https://www.federalregister.gov/api/v1/documents.json?per_page=1",
+    status: "ok",
+    latencyMs: 120,
+  },
+  {
+    id: "ioda",
+    nameKo: "IODA 인터넷 차단",
+    nameEn: "IODA Internet Outages",
+    siteUrl: "https://ioda.inetintel.cc.gatech.edu/",
+    apiUrl: "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/alerts?limit=1",
+    status: "ok",
+    latencyMs: 210,
+  },
+  {
+    id: "polymarket-gamma",
+    nameKo: "Polymarket Gamma",
+    nameEn: "Polymarket Gamma",
+    siteUrl: "https://polymarket.com/",
+    apiUrl: "https://gamma-api.polymarket.com/events?limit=1",
+    status: "ok",
+    latencyMs: 95,
+  },
+  {
+    id: "adsb-lol",
+    nameKo: "ADSB.lol 군용기",
+    nameEn: "ADSB.lol Military",
+    siteUrl: "https://adsb.lol/",
+    apiUrl: "https://api.adsb.lol/v2/mil",
+    status: "ok",
+    latencyMs: 311,
+  },
+];
+
+function sourceFrom(seed: SourceSeed, checkedAt: string): PipelineSourceHealth {
+  return {
+    id: seed.id,
+    nameKo: seed.nameKo,
+    nameEn: seed.nameEn,
+    siteUrl: seed.siteUrl,
+    apiUrl: seed.apiUrl,
+    cadenceKo: "지진 발생 즉시",
+    cadenceEn: "Continuous",
+    useKo: "지진 교차검증",
+    useEn: "Quake cross-check",
+    status: seed.status,
+    ok: seed.status === "ok",
+    httpStatus: seed.status === "down" ? 503 : 200,
+    latencyMs: seed.status === "down" ? null : seed.latencyMs,
+    checkedAt,
+    error: seed.error ?? (seed.status === "down" ? "http_503" : seed.status === "degraded" ? "slow" : null),
+  };
+}
+
+function makePayload(
+  seeds: SourceSeed[] = SEEDS,
+  over: Partial<PipelineHealthPayload> = {},
+): PipelineHealthPayload {
+  const checkedAt = over.checkedAt ?? new Date(NOW).toISOString();
+  const sources = seeds.map((seed) => sourceFrom(seed, checkedAt));
+  const summary = { total: sources.length, ok: 0, degraded: 0, down: 0 };
+  for (const s of sources) summary[s.status] += 1;
+  return {
+    ok: true,
+    allOk: summary.ok === summary.total,
+    checkedAt,
+    cached: false,
+    cacheTtlMs: 300_000,
+    sources,
+    summary,
+    ...over,
+  };
+}
+
+function failingSeeds(): SourceSeed[] {
+  return SEEDS.map((seed) => {
+    if (seed.id === "ioda") return { ...seed, status: "degraded", error: "slow", latencyMs: 5_100 };
+    if (seed.id === "adsb-lol") return { ...seed, status: "down", error: "http_503", latencyMs: null };
+    return seed;
+  });
+}
+
+function trackPayload(overall: Partial<TrackTally> | null, horizon = 24): PolymarketTrackRecordPayload {
+  const summary =
+    overall === null
+      ? []
+      : [
+          {
+            horizonHours: horizon,
+            overall: { ...emptyTally(), ...overall },
+            byKind: {
+              news: emptyTally(),
+              whale: emptyTally(),
+              unknown: emptyTally(),
+            },
+          },
+        ];
+  return {
+    ok: true,
+    fetchedAt: new Date(NOW).toISOString(),
+    algoVersion: "v1",
+    rows: overall === null ? [] : [],
+    summary,
+  };
+}
+
+function render(over: Partial<PipelineHealthStripViewProps> & { lang?: "ko" | "en" } = {}): string {
+  const props: PipelineHealthStripViewProps = {
+    lang: over.lang ?? "ko",
+    payload: makePayload(),
+    state: "ready",
+    open: false,
+    nowMs: NOW + 10_000,
+    onToggle: () => {},
+    onClose: () => {},
+    onRefresh: () => {},
+    track: null,
+    trackState: "idle",
+    ...over,
+  };
+  return renderToStaticMarkup(createElement(PipelineHealthStripView, props));
+}
+
+describe("PipelineHealthStrip 알약", () => {
+  it("정상이면 「1차 출처 5/5 정상 · 방금 확인 · 가짜 데이터 0건」을 작게 보여 준다", () => {
+    const html = render();
+    expect(html).toContain("data-pipeline-health-strip");
+    expect(html).toContain("1차 출처 5/5 정상");
+    expect(html).toContain("방금 확인");
+    expect(html).toContain("가짜 데이터 0건");
+    expect(html).not.toContain("data-pipeline-health-panel");
+  });
+
+  it("저하·중단이 있으면 정상 수와 함께 저하·중단을 따로 적는다", () => {
+    const html = render({ payload: makePayload(failingSeeds()), nowMs: NOW + 3 * 60_000 });
+    expect(html).toContain("1차 출처 3/5 정상");
+    expect(html).toContain("저하 1");
+    expect(html).toContain("중단 1");
+    expect(html).toContain("3분 전");
+  });
+
+  it("응답을 받지 못하면 「정상」으로 채우지 않고 확인 불가로 적는다", () => {
+    const html = render({ payload: null, state: "failed" });
+    expect(html).toContain("1차 출처 상태 확인 불가");
+    expect(html).not.toContain("5/5 정상");
+    expect(html).not.toContain("가짜 데이터 0건");
+  });
+
+  it("읽는 중에는 확인 중으로 적는다", () => {
+    const html = render({ payload: null, state: "loading" });
+    expect(html).toContain("1차 출처 확인 중");
+    expect(html).not.toContain("정상");
+  });
+
+  it("영어 화면에는 한국어가 남지 않는다", () => {
+    const html = render({ lang: "en", payload: makePayload(failingSeeds()), nowMs: NOW + 120_000 });
+    expect(html).toContain("Primary sources 3/5 live");
+    expect(html).toContain("degraded 1");
+    expect(html).toContain("down 1");
+    expect(html).toContain("2m ago");
+    expect(html).toContain("0 synthetic records");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+});
+
+describe("PipelineHealthStrip 패널", () => {
+  it("펼치면 출처별 상태·지연·확인 시각·갱신 주기·원문 API 직통 링크와 원칙을 보여 준다", () => {
+    const html = render({ open: true, payload: makePayload(SEEDS, { cached: true }) });
+    expect(html).toContain("data-pipeline-health-panel");
+    expect(html).toContain("1차 출처 생존 상태와 영수증");
+    expect(html).toContain("자료가 없으면 미확인으로 비워 둡니다");
+    expect(html).toContain("가짜 상태는 만들지 않습니다");
+    expect(html).not.toMatch(/https:\/\/(sk-|ghp_)/);
+
+    expect(html).toContain('data-pipeline-source="usgs"');
+    expect(html).toContain('data-pipeline-status="ok"');
+    expect(html).toContain("USGS 지진");
+    expect(html).toContain("84ms · HTTP 200");
+    expect(html).toContain("지진 발생 즉시");
+    expect(html).toContain("지진 교차검증");
+    expect(html).toContain('href="https://api.adsb.lol/v2/mil"');
+    expect(html).toContain('href="https://earthquake.usgs.gov/"');
+    expect(html).toContain("원문 API 직통");
+    expect(html).toContain("원천 사이트");
+    expect(html).toContain("최대 5분 캐시");
+  });
+
+  it("저하·중단 출처는 상태와 이유를 그대로 적는다", () => {
+    const html = render({ open: true, payload: makePayload(failingSeeds()) });
+    expect(html).toContain('data-pipeline-source="ioda"');
+    expect(html).toContain('data-pipeline-status="degraded"');
+    expect(html).toContain("저하 · slow");
+    expect(html).toContain("5100ms · HTTP 200");
+    expect(html).toContain('data-pipeline-source="adsb-lol"');
+    expect(html).toContain('data-pipeline-status="down"');
+    expect(html).toContain("중단 · http_503");
+    expect(html).toContain("— · HTTP 503");
+  });
+
+  it("패널을 못 받았으면 실패 문구를 적고 출처 목록을 만들지 않는다", () => {
+    const html = render({ open: true, payload: null, state: "failed", trackState: "failed" });
+    expect(html).toContain("data-pipeline-health-failed");
+    expect(html).toContain("「모두 정상」이 아닙니다");
+    expect(html).not.toContain("data-pipeline-source-list");
+  });
+
+  it("영어 패널에는 한국어가 남지 않는다", () => {
+    const html = render({
+      lang: "en",
+      open: true,
+      payload: makePayload(failingSeeds()),
+      track: trackPayload({
+        total: 14,
+        held: 6,
+        partial: 2,
+        reverted: 3,
+        resolved: 1,
+        unknown: 1,
+        waiting: 1,
+        decided: 12,
+      }),
+      trackState: "ready",
+    });
+    expect(html).toContain("Primary source health and receipts");
+    expect(html).toContain("When a source has no data, we leave it blank as unconfirmed.");
+    expect(html).toContain("Direct API");
+    expect(html).toContain("Source site");
+    expect(html).toContain("degraded 1");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+});
+
+describe("PipelineHealthStrip 투명성 블록", () => {
+  it("실제 기록이 없으면 적중률을 지어내지 않고 「실측 누적 중」으로 둔다", () => {
+    const html = render({ open: true, track: trackPayload(null), trackState: "ready" });
+    expect(html).toContain("data-pipeline-track-collecting");
+    expect(html).toContain("실측 누적 중");
+    expect(html).not.toContain("가 절반 이상 남음");
+  });
+
+  it("기록이 있으면 오탐(되돌림)·미확인·대기까지 숨기지 않고 실측 수치만 적는다", () => {
+    const html = render({
+      open: true,
+      track: trackPayload({
+        total: 14,
+        held: 6,
+        partial: 2,
+        reverted: 3,
+        resolved: 1,
+        unknown: 1,
+        waiting: 1,
+        decided: 12,
+      }),
+      trackState: "ready",
+    });
+    expect(html).toContain('data-pipeline-track-horizon="24"');
+    expect(html).toContain("판정 12건: 유지 7 · 일부 2 · 되돌림 3");
+    expect(html).toContain("58%가 절반 이상 남음");
+    expect(html).toContain("되돌림(오탐) 3");
+    expect(html).toContain("미확인 1");
+    expect(html).toContain("대기 1");
+    expect(html).toContain("숨기지 않고 따로 셉니다");
+  });
+
+  it("기록을 못 받았으면 「기록 없음」과 구분해 적고 비율을 만들지 않는다", () => {
+    const html = render({ open: true, track: null, trackState: "failed" });
+    expect(html).toContain("data-pipeline-track-unavailable");
+    expect(html).toContain("적중 기록을 받지 못했습니다");
+    expect(html).not.toContain("실측 누적 중");
+    expect(html).not.toContain("가 절반 이상 남음");
+  });
+
+  it("읽는 중에는 실측 기록을 읽는 중으로 적는다", () => {
+    const html = render({ open: true, track: null, trackState: "loading" });
+    expect(html).toContain("실측 적중 기록을 읽는 중");
+  });
+});
+
+describe("formatCheckedAge", () => {
+  it("방금·분·시간·일 단위로 한국어와 영어를 가른다", () => {
+    expect(formatCheckedAge(new Date(NOW).toISOString(), NOW + 10_000, false)).toBe("방금 확인");
+    expect(formatCheckedAge(new Date(NOW).toISOString(), NOW + 10_000, true)).toBe("just now");
+    expect(formatCheckedAge(new Date(NOW).toISOString(), NOW + 5 * 60_000, false)).toBe("5분 전");
+    expect(formatCheckedAge(new Date(NOW).toISOString(), NOW + 2 * 3_600_000, true)).toBe("2h ago");
+    expect(formatCheckedAge(new Date(NOW).toISOString(), NOW + 26 * 3_600_000, false)).toBe("1일 전");
+    expect(formatCheckedAge("not-a-date", NOW, false)).toBeNull();
+  });
+});
