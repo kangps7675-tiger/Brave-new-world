@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { __resetRateLimitBucketsForTests } from "@/lib/apiRateLimit";
+import type { PipelineHealthPayload } from "@/lib/pipelineHealth";
+
+/**
+ * 파이프라인 생존 상태 경로 — 모듈을 세워 두고 «무엇을 내려 주고, 실패를 어떻게 적는가»만 본다.
+ *
+ * 핵심 계약
+ *  - 상태 보고서를 그대로 내려 주고 캐시하지 않는다(no-store).
+ *  - 모듈이 터지면 「정상」이 아니라 503·ok:false로 답한다. 빈 sources로 가짜 상태를 만들지 않는다.
+ *  - 한 IP가 분당 한도를 넘기면 429로 막는다.
+ */
+const getPipelineHealth = vi.fn();
+
+vi.mock("@/lib/pipelineHealth", () => ({
+  getPipelineHealth: (...args: unknown[]) => getPipelineHealth(...args),
+  HEALTH_CACHE_TTL_MS: 300_000,
+}));
+
+const NOW = Date.parse("2026-12-18T10:00:00Z");
+
+function samplePayload(): PipelineHealthPayload {
+  return {
+    ok: true,
+    allOk: true,
+    checkedAt: new Date(NOW).toISOString(),
+    cached: false,
+    cacheTtlMs: 300_000,
+    sources: [
+      {
+        id: "usgs",
+        nameKo: "USGS 지진",
+        nameEn: "USGS Earthquakes",
+        siteUrl: "https://earthquake.usgs.gov/",
+        apiUrl: "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson",
+        cadenceKo: "지진 발생 즉시",
+        cadenceEn: "Continuous",
+        useKo: "지진 교차검증",
+        useEn: "Quake cross-check",
+        status: "ok",
+        ok: true,
+        httpStatus: 200,
+        latencyMs: 84,
+        checkedAt: new Date(NOW).toISOString(),
+        error: null,
+      },
+    ],
+    summary: { total: 1, ok: 1, degraded: 0, down: 0 },
+  };
+}
+
+function get(ip = "203.0.113.70"): Request {
+  return new Request("http://localhost/api/pipeline-health", {
+    headers: { "x-forwarded-for": ip },
+  });
+}
+
+beforeEach(() => {
+  __resetRateLimitBucketsForTests();
+  getPipelineHealth.mockReset();
+  getPipelineHealth.mockResolvedValue(samplePayload());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("GET /api/pipeline-health", () => {
+  it("상태 보고서를 그대로 내려 주고 브라우저·CDN에 캐시하지 않는다", async () => {
+    const { GET } = await import("./route");
+    const res = await GET(get());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    const body = (await res.json()) as PipelineHealthPayload;
+    expect(body.ok).toBe(true);
+    expect(body.sources).toHaveLength(1);
+    expect(body.sources[0]?.id).toBe("usgs");
+    expect(body.summary).toEqual({ total: 1, ok: 1, degraded: 0, down: 0 });
+    expect(getPipelineHealth).toHaveBeenCalledTimes(1);
+  });
+
+  it("상태가 하나라도 down이면 allOk는 false지만 보고서는 그대로 내려 준다", async () => {
+    const payload = samplePayload();
+    payload.allOk = false;
+    payload.sources[0] = {
+      ...payload.sources[0],
+      status: "down",
+      ok: false,
+      httpStatus: 503,
+      latencyMs: null,
+      error: "http_503",
+    };
+    payload.summary = { total: 1, ok: 0, degraded: 0, down: 1 };
+    getPipelineHealth.mockResolvedValue(payload);
+
+    const { GET } = await import("./route");
+    const res = await GET(get("203.0.113.71"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as PipelineHealthPayload;
+    expect(body.ok).toBe(true);
+    expect(body.allOk).toBe(false);
+    expect(body.sources[0]?.ok).toBe(false);
+    expect(body.sources[0]?.status).toBe("down");
+  });
+
+  it("모듈이 터지면 503·ok:false로 답하고 가짜 상태를 만들지 않는다", async () => {
+    getPipelineHealth.mockRejectedValue(new Error("boom"));
+    const { GET } = await import("./route");
+    const res = await GET(get("203.0.113.72"));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(false);
+    expect(body.allOk).toBe(false);
+    expect(body.sources).toEqual([]);
+    expect(body.summary).toEqual({ total: 0, ok: 0, degraded: 0, down: 0 });
+    expect(body.error).toBe("unavailable");
+  });
+
+  it("한 IP가 분당 한도를 넘기면 429로 막는다", async () => {
+    const { GET } = await import("./route");
+    for (let i = 0; i < 30; i += 1) {
+      const res = await GET(get("203.0.113.73"));
+      expect(res.status).toBe(200);
+    }
+    const blocked = await GET(get("203.0.113.73"));
+    expect(blocked.status).toBe(429);
+    expect(getPipelineHealth).toHaveBeenCalledTimes(30);
+  });
+});

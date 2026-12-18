@@ -134,6 +134,7 @@ import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
+import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
@@ -7868,6 +7869,7 @@ export function GlobeDashboard({
               counts={liveTelemetryCounts}
               onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
             />
+            <PipelineHealthStrip lang={labelLanguage} />
           </>
         }
         externalLayerChips={
