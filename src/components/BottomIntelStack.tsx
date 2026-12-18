@@ -47,6 +47,7 @@ import type { MenuCoreAlert } from "@/lib/regionFilter";
 import type { ViinaFrontEvent } from "@/lib/viinaFrontEvents";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
+import { sameNewsStreamPayload } from "@/lib/pollingDedupe";
 import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
 import {
   localizedDisplayText,
@@ -455,6 +456,8 @@ export function NewsStreamProvider({
   const langKey = labelLanguage;
   const onPayloadChangeRef = useRef(onPayloadChange);
   onPayloadChangeRef.current = onPayloadChange;
+  /** 마지막으로 화면에 올린 응답 — fetchedAt만 다른 응답은 다시 올리지 않는다 */
+  const lastPayloadRef = useRef<NewsStreamPayload | null>(null);
 
   const refresh = useCallback(async (options?: { live?: boolean }) => {
     try {
@@ -471,14 +474,19 @@ export function NewsStreamProvider({
       const next = newsRes.ok ? data : { ...emptyPayload(), error: data.error };
       // 받은 응답이 실제로 있을 때만 수신 시각을 적는다(오류 응답은 세지 않는다)
       if (newsRes.ok) recordLivePacket("news");
-      setPayload(next);
-      onPayloadChangeRef.current?.(next);
-    } catch {
-      setPayload((prev) => {
-        const next = prev ?? emptyPayload();
+      // 내용이 같으면(대기 중 재시도 응답은 예외) 이전 payload 참조를 유지한다
+      if (!sameNewsStreamPayload(lastPayloadRef.current, next)) {
+        lastPayloadRef.current = next;
+        setPayload(next);
         onPayloadChangeRef.current?.(next);
-        return next;
-      });
+      }
+    } catch {
+      if (lastPayloadRef.current == null) {
+        const next = emptyPayload();
+        lastPayloadRef.current = next;
+        setPayload(next);
+        onPayloadChangeRef.current?.(next);
+      }
     }
   }, [labelLanguage, viewPackages]);
 

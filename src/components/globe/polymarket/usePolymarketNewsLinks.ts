@@ -5,6 +5,7 @@ import { flashMatchText } from "@/lib/news/matchText";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { linkNewsToMarkets, type NewsLinkItem, type NewsMarketLink } from "@/lib/polymarket/newsLinks";
 import type { PolymarketListPayload, PolymarketMarket } from "@/lib/polymarket/types";
+import { sameContent } from "@/lib/pollingDedupe";
 
 /**
  * 수신함 속보 ↔ 지금 올라와 있는 예측 마켓 연결.
@@ -70,8 +71,9 @@ export function usePolymarketNewsLinks(
     const pull = () => {
       void loadMarkets().then((next) => {
         if (!alive) return;
-        setMarkets(next);
-        setReady(true);
+        // 같은 목록이면 이전 배열 참조를 유지한다
+        setMarkets((prev) => (sameContent(prev, next) ? prev : next));
+        setReady((prev) => (prev ? prev : true));
       });
     };
     pull();
@@ -111,7 +113,7 @@ export function useBannerMarkets({ enabled = true }: { enabled?: boolean } = {})
     let alive = true;
     const pull = () => {
       void loadMarkets().then((next) => {
-        if (alive) setMarkets(next);
+        if (alive) setMarkets((prev) => (sameContent(prev, next) ? prev : next));
       });
     };
     pull();

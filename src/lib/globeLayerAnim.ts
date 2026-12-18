@@ -28,3 +28,25 @@ export function isLayerVisible(map: unknown, layerId: string): boolean {
     return true;
   }
 }
+
+export type IdlePulseTickInput = {
+  /** 약한 기기가 아니고 초경량이 아닐 때만 true */
+  idlePulseOk: boolean;
+  ultraLite?: boolean;
+  reducedMotion?: boolean;
+  moving?: boolean;
+  hidden?: boolean;
+  layerVisible?: boolean;
+};
+
+/**
+ * 상시 맥동(100ms 안팎) 한 틱을 칠해도 되는지.
+ * 약한 기기·초경량·모션 줄임·이동 중·숨은 탭·안 보이는 레이어에서는 멈춘다.
+ */
+export function idlePulseTickAllowed(input: IdlePulseTickInput): boolean {
+  if (input.reducedMotion) return false;
+  if (!input.idlePulseOk || input.ultraLite) return false;
+  if (input.moving || input.hidden) return false;
+  if (input.layerVisible === false) return false;
+  return true;
+}

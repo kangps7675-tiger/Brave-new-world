@@ -22,7 +22,8 @@ import {
   useState,
 } from "react";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
-import { isLayerVisible } from "@/lib/globeLayerAnim";
+import { idlePulseTickAllowed, isLayerVisible } from "@/lib/globeLayerAnim";
+import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
 import { blocFillOpacity, blocOutlineOpacity } from "@/lib/globeOverlayFade";
 import {
   FRONTLINE_ADVANCE_DASH,
@@ -880,6 +881,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const map = mapRef.current?.getMap();
     if (!map) return;
     const liteMode = ultraLite || !extrasFit;
+    /** 이전에 넣은 paint 값 — 같은 값이면 setPaintProperty를 건너뛴다 */
+    const paintCache = new globalThis.Map<string, string>();
+    const applyPaint = (layerId: string, prop: string, value: unknown) => {
+      if (!map.getLayer(layerId)) {
+        clearPaintCacheForLayer(paintCache, layerId);
+        return;
+      }
+      setPaintPropertyIfChanged(
+        map as unknown as { setPaintProperty: (id: string, name: string, v: unknown) => unknown },
+        paintCache,
+        layerId,
+        prop,
+        value,
+      );
+    };
     const update = () => {
       try {
         const c = map.getCenter();
@@ -887,41 +903,46 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, sun));
         for (const spec of CITY_GLOW_SPECS) {
           if (liteMode && !spec.lite) continue;
-          if (!map.getLayer(spec.id)) continue;
-          map.setPaintProperty(
+          applyPaint(
             spec.id,
             spec.type === "line" ? "line-opacity" : spec.type === "symbol" ? "icon-opacity" : "fill-opacity",
-            cityGlowOpacity(spec, weight) as never,
+            cityGlowOpacity(spec, weight),
           );
         }
         placeNightLightsAboveBlocs(map);
         placeCityGlowAboveNightLights(map);
-        if (!ultraLite && map.getLayer(BASEMAP_LAYER_IDS.buildings)) {
-          map.setPaintProperty(
+        if (!ultraLite) {
+          applyPaint(
             BASEMAP_LAYER_IDS.buildings,
             "fill-extrusion-color",
-            nightBuildingColor(basemapModeRef.current, weight) as never,
+            nightBuildingColor(basemapModeRef.current, weight),
           );
         }
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (liteMode && !spec.lite) continue;
-          if (!map.getLayer(spec.id)) continue;
-          map.setPaintProperty(spec.id, nightLightsOpacityProp(spec) as never, nightLightsGlobalOpacity(spec, sun) as never);
+          applyPaint(spec.id, nightLightsOpacityProp(spec), nightLightsGlobalOpacity(spec, sun));
         }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
       }
     };
+    /** setStyle 뒤에는 레이어가 새로 만들어지므로 캐시를 버리고 다시 맞춘다 */
+    const onStyleLoad = () => {
+      paintCache.clear();
+      update();
+    };
     update();
     const first = window.setTimeout(update, 1500);
     map.on("moveend", update);
+    map.on("style.load", onStyleLoad);
     const id = window.setInterval(update, 60 * 1000);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(id);
       map.off("moveend", update);
+      map.off("style.load", onStyleLoad);
     };
-  }, [mapLoaded, showNightSide, extrasFit, ultraLite]);
+  }, [mapLoaded, showNightSide, extrasFit, ultraLite, basemapMode]);
 
   /**
    * 태양은 1분에 0.25° 움직인다. 1분마다 확인하고, 주소에 박은 0.5° 단위가 바뀔 때만
@@ -3255,55 +3276,79 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /** 미사일 사거리 점선 흐름 — 도련선과 같은 dasharray 시퀀스. 움직임을 줄인 설정이면 정지한 점선 */
   useEffect(() => {
     if (!mapLoaded || !missileRangeFc || prefersReducedMotion()) return;
+    if (!idlePulseTickAllowed({ idlePulseOk, ultraLite })) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
     let step = 0;
     const id = window.setInterval(() => {
-      if (movingRef.current || document.hidden) return;
-      if (!map.getLayer("missile-range-line")) return;
+      const cur = mapRef.current?.getMap();
+      if (!cur) return;
+      if (
+        !idlePulseTickAllowed({
+          idlePulseOk,
+          ultraLite,
+          moving: movingRef.current,
+          hidden: document.hidden,
+          layerVisible: isLayerVisible(cur, "missile-range-line"),
+        })
+      ) {
+        return;
+      }
       step = (step + 1) % CHINA_DASH_SEQUENCE.length;
       try {
-        map.setPaintProperty("missile-range-line", "line-dasharray", CHINA_DASH_SEQUENCE[step]!);
+        cur.setPaintProperty("missile-range-line", "line-dasharray", CHINA_DASH_SEQUENCE[step]!);
       } catch {
         /* 스타일 전환 중 */
       }
     }, 100);
     return () => window.clearInterval(id);
-  }, [mapLoaded, missileRangeFc]);
+  }, [mapLoaded, missileRangeFc, idlePulseOk, ultraLite]);
 
   /** 중국 도련선 점선 흐름 + 대만 펄스 — 100ms (내장 GPU 친화) */
   useEffect(() => {
     if (!mapLoaded || !showIslandChains) return;
-    if (
-      prefersReducedMotion()
-    ) {
-      return;
-    }
+    if (prefersReducedMotion()) return;
+    if (!idlePulseTickAllowed({ idlePulseOk, ultraLite })) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
     let step = 0;
     const id = window.setInterval(() => {
-      // 이동 중·숨은 탭에서는 paint 갱신을 건너뛴다 (호출마다 맵 전체 재렌더).
-      if (movingRef.current || document.hidden) return;
-      if (!map.getLayer("island-chains-china")) return;
+      const cur = mapRef.current?.getMap();
+      if (!cur) return;
+      const chinaVisible = isLayerVisible(cur, "island-chains-china");
+      const taiwanVisible = isLayerVisible(cur, "island-chains-taiwan-pulse");
+      // 이동 중·숨은 탭·안 보이는 레이어에서는 paint 갱신을 건너뛴다 (호출마다 맵 전체 재렌더).
+      if (
+        !idlePulseTickAllowed({
+          idlePulseOk,
+          ultraLite,
+          moving: movingRef.current,
+          hidden: document.hidden,
+          layerVisible: chinaVisible || taiwanVisible,
+        })
+      ) {
+        return;
+      }
       step = (step + 1) % CHINA_DASH_SEQUENCE.length;
       const dash = CHINA_DASH_SEQUENCE[step]!;
       try {
-        map.setPaintProperty("island-chains-china", "line-dasharray", dash);
-        if (map.getLayer("island-chains-taiwan-pulse")) {
+        if (chinaVisible) {
+          cur.setPaintProperty("island-chains-china", "line-dasharray", dash);
+        }
+        if (taiwanVisible) {
           const t = step / CHINA_DASH_SEQUENCE.length;
           const wave = Math.abs(Math.sin(t * Math.PI * 2));
-          map.setPaintProperty(
+          cur.setPaintProperty(
             "island-chains-taiwan-pulse",
             "circle-radius",
             14 + wave * 22,
           );
-          map.setPaintProperty(
+          cur.setPaintProperty(
             "island-chains-taiwan-pulse",
             "circle-opacity",
             0.12 + wave * 0.38,
           );
-          map.setPaintProperty(
+          cur.setPaintProperty(
             "island-chains-taiwan-pulse",
             "circle-stroke-opacity",
             0.35 + wave * 0.55,
@@ -3314,7 +3359,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       }
     }, 100);
     return () => window.clearInterval(id);
-  }, [mapLoaded, showIslandChains]);
+  }, [mapLoaded, showIslandChains, idlePulseOk, ultraLite]);
 
   useEffect(() => {
     if (!showIslandChains) setHoveredIslandBaseId(null);

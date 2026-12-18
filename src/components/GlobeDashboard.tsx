@@ -86,6 +86,8 @@ import { useReconSatelliteLayer } from "@/components/globe/hooks/useReconSatelli
 import { useSituationHtmlMarkers } from "@/components/globe/hooks/useSituationHtmlMarkers";
 import { HoverCardLayer } from "@/components/globe/HoverCardLayer";
 import { setHoverGlobeCoords, setHoverPointer } from "@/lib/hoverPointerStore";
+import { emptyArray, nextFreshExpiry, reuseEmpty, sameContent } from "@/lib/pollingDedupe";
+import { visibleInterval } from "@/lib/visibleInterval";
 import { useGevLiveTrack } from "@/hooks/useGevLiveTrack";
 import { GevTrackHud } from "@/components/globe/GevTrackHud";
 
@@ -1313,21 +1315,25 @@ export function GlobeDashboard({
    * NGA 항행경보 중 "보안 사건"(피습) — UKMTO와 달리 선박명이 적혀 있다.
    * 항행경보 레이어(지도)와 별개로, 선박 사건 스택용으로 10분마다 읽는다.
    */
-  const [ngaSecurityRaw, setNgaSecurityRaw] = useState<ReturnType<typeof parseNavareaApiPayload>>([]);
+  const [ngaSecurityRaw, setNgaSecurityRaw] = useState<ReturnType<typeof parseNavareaApiPayload>>(() => emptyArray());
   useEffect(() => {
     let alive = true;
-    const pull = () =>
+    const pull = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetch("/api/navarea", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((payload) => {
-          if (alive && payload) setNgaSecurityRaw(parseNavareaApiPayload(payload));
+          if (!alive || !payload) return;
+          const next = reuseEmpty(parseNavareaApiPayload(payload));
+          setNgaSecurityRaw((prev) => (sameContent(prev, next) ? prev : next));
         })
         .catch(() => undefined);
+    };
     void pull();
-    const timer = window.setInterval(pull, 10 * 60_000);
+    const stop = visibleInterval(pull, 10 * 60_000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, []);
   /**
@@ -1445,19 +1451,27 @@ export function GlobeDashboard({
   const liveDeskShipIds = useMemo(() => new Set(incidentStackItems.map((i) => i.id)), [incidentStackItems]);
   /**
    * 수신함 재열기 버튼의 「새 속보」 수 — 최근 30분에 들어온 사건.
-   * 시계는 마운트 뒤에만 돌린다(서버 렌더와 숫자가 어긋나지 않게).
+   * 1분마다 무조건 깨우지 않고, 30분 창을 넘기는 가장 이른 시각에만 다시 센다.
+   * (초기값 0은 서버 렌더와 맞추기 위한 것이고 마운트 뒤 effect에서 바로 센다.)
    */
-  const [deskClock, setDeskClock] = useState(0);
+  const DESK_FRESH_WINDOW_MS = 30 * 60_000;
+  const [deskFreshCount, setDeskFreshCount] = useState(0);
   useEffect(() => {
-    const tick = () => setDeskClock(Date.now());
-    tick();
-    const t = window.setInterval(tick, 60_000);
-    return () => window.clearInterval(t);
-  }, []);
-  const deskFreshCount = useMemo(
-    () => (deskClock > 0 ? deskItems.filter((i) => deskClock - i.at <= 30 * 60_000).length : 0),
-    [deskClock, deskItems],
-  );
+    let timer: number | null = null;
+    const recount = () => {
+      const now = Date.now();
+      const count = deskItems.filter((item) => now - item.at <= DESK_FRESH_WINDOW_MS).length;
+      setDeskFreshCount((prev) => (prev === count ? prev : count));
+      const nextExpiry = nextFreshExpiry(deskItems, now, DESK_FRESH_WINDOW_MS);
+      if (nextExpiry != null) {
+        timer = window.setTimeout(recount, Math.max(1000, nextExpiry - now + 50));
+      }
+    };
+    recount();
+    return () => {
+      if (timer != null) window.clearTimeout(timer);
+    };
+  }, [deskItems]);
   /** 체크박스·카테고리 토글 = 유저 의도 → 전장 soft-apply가 덮지 않게 고정 */
   const togglePref = useCallback(
     ((key, value) => {
@@ -1942,22 +1956,26 @@ export function GlobeDashboard({
    * 걸프·사우디·이라크 등 이란 외 지역의 공습 소식 — NewFeeds 전체 공격 분류를 10분마다 읽는다.
    * (이란 관련만 보는 "중동 공격 소식" 레이어와 별개로, 불꽃 표시용으로 필터 없이 받는다.)
    */
-  const [nfStrikeRaw, setNfStrikeRaw] = useState<NewfeedsAttackPoint[]>([]);
+  const [nfStrikeRaw, setNfStrikeRaw] = useState<NewfeedsAttackPoint[]>(() => emptyArray());
   useEffect(() => {
     let alive = true;
-    const pull = () =>
+    const pull = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetch("/api/newfeeds-attacks?iran=0", { cache: "no-store" })
         .then((r) => (r.ok ? (r.json() as Promise<{ attacks?: NewfeedsAttackPoint[] }>) : null))
         .then((p) => {
-          if (alive && p && Array.isArray(p.attacks)) setNfStrikeRaw(p.attacks);
+          if (!alive || !p || !Array.isArray(p.attacks)) return;
+          const next = reuseEmpty(p.attacks);
+          setNfStrikeRaw((prev) => (sameContent(prev, next) ? prev : next));
         })
         .catch(() => undefined);
+    };
     void pull();
     // 최신성: NewFeeds 스냅샷은 서버 크론(5분)이 갱신하므로 화면은 3분마다 읽는다
-    const timer = window.setInterval(pull, 3 * 60_000);
+    const stop = visibleInterval(pull, 3 * 60_000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, []);
 
@@ -3507,6 +3525,7 @@ export function GlobeDashboard({
     setUkraineOccupiedStatus((prev) => (prev === "ok" ? prev : "loading"));
 
     const pullTerritory = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       await Promise.all(
         regions.map(async (region) => {
           try {
@@ -3534,22 +3553,23 @@ export function GlobeDashboard({
       const fc: FeatureCollection | null = features.length
         ? { type: "FeatureCollection", features }
         : null;
-      setLiveuaControlGeoJson(fc);
+      // 60초마다 같은 통제면이 와도 GeoJSON 참조를 바꾸지 않는다
+      setLiveuaControlGeoJson((prev) => (sameContent(prev, fc) ? prev : fc));
       if (fc) {
-        setUkraineOccupiedGeoJson(fc);
-        setUkraineOccupiedStatus("ok");
+        setUkraineOccupiedGeoJson((prev) => (sameContent(prev, fc) ? prev : fc));
+        setUkraineOccupiedStatus((prev) => (prev === "ok" ? prev : "ok"));
       } else {
-        setUkraineOccupiedStatus("error");
+        setUkraineOccupiedStatus((prev) => (prev === "error" ? prev : "error"));
       }
     };
 
     void pullTerritory();
-    const timer = window.setInterval(() => {
+    const stop = visibleInterval(() => {
       void pullTerritory();
     }, 60_000);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      stop();
     };
   }, [globeReady, showUkraineControl]);
 

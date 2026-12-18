@@ -120,6 +120,17 @@
 지구본을 건드리지 않아도 지도가 계속 다시 그려지는 원인 셋을 찾았다. 속보 네온(120ms마다), FIRMS 불꽃(125ms마다), 공습 불꽃(90ms마다)이 `setPaintProperty`로 색만 바꾸는데, 한 번 칠할 때마다 지도 전체가 다시 그려져서 합치면 초당 25번쯤 된다. 코드는 `MapGlobeView`의 `idlePulseOk`(초경량이 아니고 `deviceFitsExtras()`가 true일 때만 켜짐)다. 초경량·약한 기기에서는 세 맥동을 멈추고 아이콘은 정지한 채로 보인다.
 - 일반 기기에서는 그대로 돈다. 이 값이 프레임에 얼마나 영향을 주는지는 재지 못했다(클라우드 브라우저에 WebGL이 없다). 필성 PC에서 초경량을 켠 채 Chrome 성능 기록으로 확인해야 한다.
 - `idlePulseGate.test.ts`가 세 효과의 의존성에서 이 값이 빠지는 것을 잡는다.
+- 같은 게이트를 중국 도련선 점선 흐름과 미사일 사거리 점선(둘 다 100ms)에도 붙였다. 틱마다 `isLayerVisible`로 레이어가 실제로 보이는지 확인한다. 도시 불빛·야경 불투명도 갱신은 `src/lib/paintCache.ts`로 이전에 넣은 값과 같으면 `setPaintProperty`를 건너뛴다.
+
+## 폴링 응답은 내용이 같으면 state를 덮어쓰지 않는다 (2026-12-18)
+
+15초·150초·180초·300초 폴러가 응답 내용이 그대로여도 새 JSON 객체와 배열로 state를 바꿨다. 그러면 `GlobeDashboard`와 `MapGlobeView`가 다시 돌고 GeoJSON을 다시 만든다. 비교 헬퍼는 `src/lib/pollingDedupe.ts`에 두고 각 폴러가 쓴다.
+- 비교할 때 `fetchedAt`처럼 매번 달라지는 시각 필드는 뺀다. 빈 목록은 모듈 상수 `EMPTY`를 같이 쓴다.
+- LiveUA 15초, Tzeva Adom, NewFeeds 이란, news-stream 150초, NGA·NewFeeds 인라인 폴러, 우크라이나 통제면, FIRMS·UKMTO·NAVAREA·군사훈련, 폴리마켓 뉴스 연결 목록이 내용 비교를 거친다. 숨은 탭에서는 `visibleInterval`이나 `document.hidden`으로 폴링을 건너뛴다.
+- Tzeva·NewFeeds 레이어가 꺼져 있으면 파생 점 목록이 모듈 상수의 빈 배열을 돌려줘 대시보드 쪽으로 전파되지 않는다. 자동 경보로 레이어를 켜는 백그라운드 폴링은 그대로 둔다.
+- FIRMS는 카메라 위치를 ref로 읽어 이동할 때마다 인터벌이 해제·재등록되지 않게 했고, 데이터가 한 번 온 뒤에는 폴링 때 loading을 왕복하지 않는다.
+- 수신함 「새 속보」 수는 1분마다 다시 세지 않고 30분 창을 넘기는 시각에만 다시 센다.
+- `pollingDedupe.test.ts`·`paintCache.test.ts`·`globeLayerAnim.test.ts`·`idlePulseGate.test.ts`·`pollingDedupeWiring.test.ts`가 비교 규칙과 각 훅의 연결을 지킨다. 실제 화면에서 렌더 횟수가 얼마나 줄었는지는 재지 못했다.
 
 ## 사건 파일의 판정 이력 (2026-12-18)
 
