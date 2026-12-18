@@ -488,3 +488,19 @@ describe("placeCityGlowAboveNightLights — 바탕지도 길 불빛을 전 세�
     expect(placeCityGlowAboveNightLights(map)).toBe(0);
   });
 });
+
+describe("히트맵 반경은 지상 거리에서 나온다", () => {
+  it("줌이 1 오를 때마다 반경이 2배가 되고 위아래로 잘린다", async () => {
+    const { nightHeatRadiusPx } = await import("./nightLightsGlobal");
+    expect(nightHeatRadiusPx(0)).toBe(2);
+    expect(nightHeatRadiusPx(10)).toBe(100);
+    expect(nightHeatRadiusPx(5) / nightHeatRadiusPx(4)).toBeCloseTo(2, 5);
+    expect(nightHeatRadiusPx(6) / nightHeatRadiusPx(5)).toBeCloseTo(2, 5);
+  });
+  it("줌 6(카메라 약 1,650km)에서 25km는 약 25px이다", async () => {
+    const { nightHeatRadiusPx } = await import("./nightLightsGlobal");
+    expect(nightHeatRadiusPx(6)).toBeGreaterThan(23);
+    expect(nightHeatRadiusPx(6)).toBeLessThan(27);
+  });
+});
+

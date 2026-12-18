@@ -134,6 +134,22 @@ export const NIGHT_CITY_DOT_FILTER = [
   [">=", ["coalesce", ["get", "e"], 1], NIGHT_DOT_MIN_LIGHT],
 ] as const;
 
+/**
+ * 도시 불빛이 지상에서 차지하는 반경(km)을 화면 px로 옮기는 식.
+ * 줌 z에서 한 픽셀은 적도에서 40,075,017m / (512 × 2^z)이고, 도시가 몰린 위도 35도에서는 cos(35°)배로 줄어든다.
+ * 큰 도시의 불빛 면적은 반경 20~30km(서울·도쿄급)라 기준을 25km로 잡았다(시작값).
+ * 멀리서는 도시가 1~3px 점이 되고, 줌이 오르면 지상 크기 그대로 커진다. 반경은 줌 1 오를 때마다 2배다.
+ */
+export const NIGHT_HEAT_GROUND_RADIUS_KM = 25;
+export const NIGHT_HEAT_REF_LAT_DEG = 35;
+/** 도시 불빛 반경이 몇 px인가. 렌더 비용 때문에 위로 100px, 아래로 2px(화면 점 하나의 번짐)에서 자른다. */
+export function nightHeatRadiusPx(zoom: number): number {
+  const mPerPx = (40_075_016.686 / (512 * 2 ** zoom)) * Math.cos((NIGHT_HEAT_REF_LAT_DEG * Math.PI) / 180);
+  return Math.min(100, Math.max(2, (NIGHT_HEAT_GROUND_RADIUS_KM * 1000) / mPerPx));
+}
+/** 같은 식에서 뽑은 스타일 정지점. 지수 보간(밑 2)이 줌마다 2배 커지는 모양을 그대로 따른다. */
+export const HEAT_RADIUS_STOPS: readonly number[] = [0, 2, 2, 2, 3, nightHeatRadiusPx(3), 8, nightHeatRadiusPx(8), 10, 100];
+
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
     // 지구 전체가 보이는 줌의 주인공. 점이 아니라 도시가 모인 곳이 뭉쳐서 빛나고, 도시가 드문 곳은 어둡다.
@@ -158,7 +174,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
         ["min", 1, ["+", 0.06, ["*", 0.94, ["sqrt", ["/", ["get", "p"], 7_000_000]]]]],
       ],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 2.2, 3, 2.2, 6, 2.3, 10, 2.8],
-      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 2, 2, 3.5, 3, 4, 4, 6, 6, 14, 8, 40, 10, 120],
+      "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], ...HEAT_RADIUS_STOPS],
       "heatmap-color": [
         "interpolate",
         ["linear"],
