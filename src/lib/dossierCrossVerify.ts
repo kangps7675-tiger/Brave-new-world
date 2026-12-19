@@ -74,6 +74,7 @@ import {
 } from "@/lib/dprkOsint";
 import { DPRK_SITE_KIND_LABEL, type DprkSite } from "@/data/dprkStrategicSites";
 import { buildChinaWatch, type ChinaWatchBlock } from "@/lib/chinaOsintWatch";
+import { buildIranWatch, type IranWatchBlock } from "@/lib/iranOsintWatch";
 import {
   ALLIED_NUCLEAR_CAVEAT,
   ALLIED_NUCLEAR_TITLE,
@@ -146,7 +147,11 @@ export type CrossAxisId =
   | "grid"
   | "filings"
   | "navarea"
-  | "alliednuclear";
+  | "alliednuclear"
+  | "cyber"
+  | "internal"
+  | "covert"
+  | "sanctions";
 
 export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> = {
   firms: { ko: "위성 열점", en: "Satellite heat" },
@@ -165,6 +170,10 @@ export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> =
   filings: { ko: "공시·정책", en: "Filings · policy" },
   navarea: { ko: "NAVAREA 경보", en: "NAVAREA warning" },
   alliednuclear: { ko: "동맹국 핵 임계", en: "Allied nuclear threshold" },
+  cyber: { ko: "사이버 경보", en: "Cyber advisory" },
+  internal: { ko: "내부 균열", en: "Internal strain" },
+  covert: { ko: "해외 공작", en: "Overseas plots" },
+  sanctions: { ko: "제재·밀수", en: "Sanctions · smuggling" },
 };
 
 export type CrossAxisState = "hit" | "clear" | "unknown";
@@ -1731,7 +1740,17 @@ export function filingsAxis(
 
 /* ── 블록 ────────────────────────────────────────────────────── */
 
-export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context" | "dprk" | "china" | "alliednuclear";
+export type CrossBlockId =
+  | "statement"
+  | "strike"
+  | "maritime"
+  | "crackdown"
+  | "market"
+  | "context"
+  | "dprk"
+  | "china"
+  | "alliednuclear"
+  | "iran";
 
 export type CrossBlock = {
   id: CrossBlockId;
@@ -1753,6 +1772,7 @@ const BLOCK_LABEL: Record<CrossBlockId, { ko: string; en: string }> = {
   dprk: { ko: "북한\n특화 신호", en: "DPRK\nsignals" },
   china: { ko: "중국\n맥락", en: "china\ncontext" },
   alliednuclear: { ko: "동맹국\n핵 도미노", en: "allied\nnuclear" },
+  iran: { ko: "이란\n맥락", en: "iran\ncontext" },
 };
 
 function namesOf(axes: readonly CrossAxis[], lang: CrossLang): string {
@@ -2530,6 +2550,8 @@ export type CrossVerifyResult = {
   /** 대중국 특화 맥락 — 거점·센서가 걸릴 때만 만든다. 없으면 null */
   china?: ChinaWatchBlock | null;
   alliedNuclear: AlliedNuclearCheck | null;
+  /** 대이란 특화 맥락 — 거점·센서·문구가 걸릴 때만 만든다. 없으면 null */
+  iran?: IranWatchBlock | null;
 };
 
 export function buildCrossVerify(args: {
@@ -2651,6 +2673,40 @@ export function buildCrossVerify(args: {
     chinaBlock,
     alliedNuclear?.block,
   ].filter((block): block is CrossBlock => Boolean(block));
+
+  // 대이란 특화 맥락 — 이란·저항의 축 거점 반경이나 제목의 이란 관련 문구가 있을 때만.
+  const iran = buildIranWatch({
+    lat: args.item.lat,
+    lng: args.item.lng,
+    at: args.item.at,
+    text: dossierEventText(args.item),
+    signals: { heat: args.signals.heat, loadedFires: args.signals.loaded.fires },
+    outages: args.signals.outages,
+    ais: args.ais,
+    aircraft: args.aircraft,
+    quakes: args.quakes,
+    ukmto: args.ukmto,
+    notam: args.notam,
+    lang: args.lang,
+  });
+  if (iran) {
+    blocks.push({
+      id: "iran",
+      label: iran.label,
+      headline: iran.headline,
+      detail: iran.detail,
+      axes: iran.axes.map((row) => ({
+        id: row.id,
+        state: row.state,
+        detail: row.detail,
+        href: null,
+        raw: row.raw,
+        at: row.at,
+      })),
+      tone: iran.tone,
+    });
+  }
+
   const candidates: CrossBadge[] = [];
   if (statement?.verdict === "mismatch") {
     candidates.push({
@@ -2738,6 +2794,7 @@ export function buildCrossVerify(args: {
     dprk,
     china,
     alliedNuclear,
+    iran,
   };
 }
 

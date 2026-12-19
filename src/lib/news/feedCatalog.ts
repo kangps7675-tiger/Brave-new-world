@@ -184,6 +184,155 @@ const MIDDLE_EAST: NewsFeedDef[] = [
   },
 ];
 
+/**
+ * 대이란 심층 OSINT — 핵 사찰·공식 제재·이란 업데이트·사이버 권고·내부 균열·그림자 유조선단·공습 회랑 검색 쿼리.
+ * 무료 Google News RSS와 공개 RSS만 쓴다(추가 유료 API 없음). 발행처가 원문을 감추므로 제목·요약으로만 읽는다.
+ */
+const IRAN_OSINT_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G('site:iaea.org (Iran OR Natanz OR Fordow OR Isfahan OR Parchin OR enrichment OR "verification and monitoring")'),
+    name: "IAEA · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G("site:centcom.mil Iran (IRGC OR Hormuz OR strike OR tanker OR drone)"),
+    name: "CENTCOM · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(OFAC OR "Treasury sanctions") Iran (tanker OR IRGC OR drone OR missile OR oil) (designates OR sanctions OR designated)'),
+    name: "Google News · OFAC Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:understandingwar.org "Iran Update"'),
+    name: "ISW · Iran Update",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:criticalthreats.org "Iran Update"'),
+    name: "CTP · Iran Update",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G("site:isis-online.org (Iran OR Natanz OR Fordow OR Parchin OR Isfahan OR enrichment OR centrifuge)"),
+    name: "ISIS · Iran nuclear",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  { url: "https://www.iranintl.com/en/feed", name: "Iran International", theater: "middle-east", unfiltered: true },
+  { url: "https://en.irna.ir/rss", name: "IRNA", theater: "middle-east", unfiltered: true },
+  {
+    url: G("site:tasnimnews.com/en (IRGC OR nuclear OR missile OR Hormuz OR Iran)"),
+    name: "Tasnim · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:cisa.gov (Iran OR IRGC OR "CyberAv3ngers" OR "APT33" OR "APT34" OR "MOIS")'),
+    name: "CISA · Iran cyber",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:fbi.gov Iran (IRGC OR "CyberAv3ngers" OR plot OR assassination OR smuggling OR drone)'),
+    name: "FBI · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(CISA OR FBI OR NCSC) Iran (IRGC OR "APT33" OR "APT34" OR "CyberAv3ngers") (advisory OR warning OR hacked OR compromise OR "power grid" OR "water system")'),
+    name: "Google News · Iran Cyber Advisory",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(MI5 OR MI6 OR "Scotland Yard" OR "Crown Prosecution Service") Iran (plot OR assassination OR espionage OR covert OR "terror plot")'),
+    name: "Google News · Iran UK Covert Plots",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Europol OR police OR prosecutor) Iran (IRGC OR plot OR assassination OR espionage OR smuggling) (arrest OR charged OR busted OR seized)'),
+    name: "Google News · Iran Europe Plots",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (crude OR oil) (Malaysia OR Malacca OR "ship-to-ship" OR STS OR Shandong OR teapot) (tanker OR sanctions OR smuggling OR refinery)'),
+    name: "Google News · Iran STS · Shandong",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('("shadow fleet" OR "dark fleet" OR tanker) Iran (OFAC OR sanctions OR designation OR seized) (crude OR oil OR shipment)'),
+    name: "Google News · OFAC Iran Tankers",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (rial OR currency OR "exchange rate") (collapse OR slump OR plunge OR "record low" OR crash)'),
+    name: "Google News · Iran Rial",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (power outage OR blackout OR "power shortage" OR "gas shortage" OR "electricity shortage" OR "energy crisis") (Tehran OR cities OR winter)'),
+    name: "Google News · Iran Power · Gas Shortage",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (anti-government OR protests OR "general strike" OR unrest OR demonstrations) (Tehran OR cities OR students OR bazaar)'),
+    name: "Google News · Iran Protests",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Iran OR Israel OR Iraq OR Syria OR Jordan) (NOTAM OR "airspace closed" OR "airspace restriction" OR "flight ban" OR diversion) (strike OR missile OR drone OR attack)'),
+    name: "Google News · Iran Strike Corridor NOTAM",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Iraq OR Syria OR Jordan OR Iran) (airspace OR flights OR airlines) (divert OR suspended OR cancelled OR rerouted) (strike OR war OR Israel OR missile)'),
+    name: "Google News · Iran Corridor Flight Diversions",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Shahed OR "Iranian drone" OR IRGC) (smuggling OR "smuggled components" OR procurement OR "export control" OR "Western electronics") (sanctions OR seized OR busted OR charged)'),
+    name: "Google News · Shahed Parts Smuggling",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
 /** 전 세계 그림자함대·제재 회피 유조선 — 지정학(defense) 전용 */
 const SHADOW_FLEET_GOOGLE: NewsFeedDef[] = [
   {
@@ -739,6 +888,118 @@ const CHINA_OSINT_GOOGLE: NewsFeedDef[] = [
     name: "Google News · Taiwan Blockade Signals",
     theater: "china-taiwan",
     topic: "defense",
+    unfiltered: true,
+  },
+];
+
+/**
+ * 대러시아 심층 OSINT 피드 (2026-12-20 추가) — 전문 OSINT·제재·전시경제·사이버·아프리카·북극·우주.
+ * 주소는 src/data/russiaOsintSources.ts에서 이 환경 응답을 확인한 것만 쓴다.
+ * ISW·EU 이사회는 직접 페이지가 403이라 Google News 사이트 질의로 받는다.
+ */
+const RUSSIA_OSINT_FEEDS: NewsFeedDef[] = [
+  {
+    url: G('site:understandingwar.org ("Russian Offensive Campaign Assessment" OR Ukraine OR Russia)'),
+    name: "Google News · ISW 러시아 공세 평가",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('site:csis.org (Russia OR Ukraine OR "Russia and Eurasia") (military OR sanctions OR economy)'),
+    name: "Google News · CSIS 러시아·유라시아",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('site:chathamhouse.org (Russia OR Ukraine OR "Russia and Eurasia")'),
+    name: "Google News · Chatham House 러시아",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: "https://ofac.treasury.gov/rss.xml",
+    name: "OFAC · Recent Actions",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G("site:consilium.europa.eu Russia sanctions OR restrictive measures OR shadow fleet OR price cap"),
+    name: "Google News · EU 대러 제재",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.cbr.ru/rss/RssNews",
+    name: "Bank of Russia · CBR",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('("Urals crude" OR "Russian oil revenue" OR "oil price cap" OR "shadow fleet" OR "refinery outage") (Russia OR Russian OR discount OR refinery)'),
+    name: "Google News · 우랄유·러시아 정유",
+    theater: "russia-ukraine",
+    topic: "economy",
+    unfiltered: true,
+  },
+  {
+    url: G('(Russia OR Russian) (rupee OR rouble OR dirham OR lira OR vostro OR re-export OR "third-country" OR "shadow insurance" OR Ingosstrakh OR "price cap") (India OR UAE OR Turkey OR Türkiye OR sanctions OR payment)'),
+    name: "Google News · 러시아 우회 결제·그림자 보험",
+    theater: "global",
+    topic: "economy",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.cisa.gov/news.xml",
+    name: "CISA · News",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.ncsc.gov.uk/api/1/services/v1/news-rss-feed.xml",
+    name: "UK NCSC · News",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('(Sandworm OR APT28 OR APT29 OR "Fancy Bear" OR "Cozy Bear" OR "Midnight Blizzard" OR "Forest Blizzard") (cyber OR malware OR wiper OR espionage OR "power grid" OR telecom)'),
+    name: "Google News · GRU·SVR 사이버(샌드웜·APT28·APT29)",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('("Africa Corps" OR "Африканский корпус" OR Wagner) (Mali OR Niger OR "Burkina Faso" OR "Central African Republic" OR Libya) (Russia OR Russian OR mercenary OR mining OR gold)'),
+    name: "Google News · 아프리카 군단·바그너",
+    theater: "africa",
+    unfiltered: true,
+  },
+  {
+    url: G('(Tartus OR Khmeimim OR Latakia OR Hmeimim) (Russia OR Russian) (navy OR "air base" OR logistics OR withdrawal OR "Il-76" OR transport)'),
+    name: "Google News · 타르투스·흐메이밈 병참",
+    theater: "middle-east",
+    unfiltered: true,
+  },
+  {
+    url: G('("Northern Sea Route" OR "Северный морской путь" OR NSR OR "nuclear icebreaker" OR Rosatomflot OR "Project 22220") (Russia OR Russian OR transit OR convoy OR sanctions)'),
+    name: "Google News · 북극항로·원자력 쇄빙선",
+    theater: "arctic",
+    unfiltered: true,
+  },
+  {
+    url: G('(Nagurskoye OR "Alexandra Land" OR Kotelny OR Tiksi OR "Franz Josef Land" OR "New Siberian Islands") (Russia OR Russian OR military OR "air base" OR Arctic)'),
+    name: "Google News · 러시아 북극 전진기지",
+    theater: "arctic",
+    unfiltered: true,
+  },
+  {
+    url: G('(Kosmos OR Cosmos) (satellite OR ASAT OR "close approach" OR conjunction OR debris OR inspection) (Russia OR Russian OR military OR space)'),
+    name: "Google News · 코스모스 위성·ASAT",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('(sabotage OR arson OR "hybrid attack") ("defense plant" OR "drone factory" OR "military logistics" OR railway OR "undersea cable" OR "GPS spoofing") (Russia OR Russian OR Baltic OR Poland OR Germany OR Estonia OR Lithuania)'),
+    name: "Google News · 러시아 하이브리드 사보타주",
+    theater: "global",
     unfiltered: true,
   },
 ];
@@ -2513,7 +2774,9 @@ const ALLIED_NUCLEAR_GOOGLE: NewsFeedDef[] = [
 
 export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...MIDDLE_EAST,
+  ...IRAN_OSINT_GOOGLE,
   ...RUSSIA_UKRAINE,
+  ...RUSSIA_OSINT_FEEDS,
   ...CHINA_TAIWAN,
   ...KOREA,
   ...CRINK_THEATER_NEWS,

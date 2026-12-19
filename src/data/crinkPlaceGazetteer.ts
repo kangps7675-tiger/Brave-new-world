@@ -7,6 +7,8 @@ import type { AxisHubId } from "@/data/axisNetwork";
 import rawReef from "@/data/reefWatchTargetFeatures.raw.json";
 import { DPRK_STRATEGIC_SITES, type DprkSite } from "@/data/dprkStrategicSites";
 import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
+import { IRAN_CRINK_DEDUPE_IDS, IRAN_OSINT_PLACES } from "@/data/iranOsintPlaces";
+import { RUSSIA_OSINT_PLACES } from "@/data/russiaOsintPlaces";
 
 export type CrinkPlace = {
   id: string;
@@ -104,8 +106,32 @@ function chinaOsintPlaces(): CrinkPlace[] {
     labelKo: p.nameKo,
     lat: p.lat,
     lng: p.lng,
+
     aliases: p.aliases.filter((a) => a.length >= 3),
     layers: p.group === "rocket" ? ["missile" as const] : ["military" as const],
+  }));
+}
+
+/**
+ * 대러시아 전략 거점 — `russiaOsintPlaces.ts`가 SSOT다.
+ * 아프리카·시리아 거점은 유럽·중동 뉴스 매칭에 섞이지 않게 제외한다.
+ */
+function russiaCrinkPlaces(): CrinkPlace[] {
+  const layersOf = (group: string): CrinkPlace["layers"] => {
+    if (group === "nuclear-strategic") return ["nuclear", "missile"];
+    if (group === "defense-industry" || group === "pacific-far-east" || group === "arctic-nsr") return ["military"];
+    return undefined;
+  };
+  return RUSSIA_OSINT_PLACES.filter((p) => p.group !== "africa-syria").map((p) => ({
+    id: p.id,
+    hub: "RUS" as const,
+    label: p.nameEn,
+    labelKo: p.nameKo,
+    lat: p.lat,
+    lng: p.lng,
+
+    aliases: [...p.aliases],
+    ...(layersOf(p.group) ? { layers: layersOf(p.group) } : {}),
   }));
 }
 
@@ -183,7 +209,33 @@ export const CRINK_PLACES: CrinkPlace[] = [
   },
   ...reefPlaces(),
   ...chinaOsintPlaces(),
+  ...iranOsintPlaces(),
+  ...russiaCrinkPlaces(),
 ];
+
+/**
+ * 대이란 OSINT 거점(핵·원유/해상·미사일/우주·저항의 축·방공·공습 회랑·그림자 유조선단)을
+ * CRINK 장소 사전에 합친다. 나탄즈·포르도·이스파한·부셰르 4곳은 위에 이미 같은 시설이 있어 뺀다.
+ */
+function iranOsintPlaces(): CrinkPlace[] {
+  return IRAN_OSINT_PLACES.filter(
+    (p) => p.precision !== "region" && !IRAN_CRINK_DEDUPE_IDS.has(p.id),
+  ).map((p) => ({
+    id: p.id,
+    hub: "IRN" as const,
+    label: p.nameEn,
+    labelKo: p.nameKo,
+    lat: p.lat,
+    lng: p.lng,
+    aliases: p.aliases.filter((a) => a.length >= 3),
+    layers:
+      p.group === "nuclear"
+        ? (["nuclear"] as const)
+        : p.group === "missile-space"
+          ? (["missile"] as const)
+          : (["military"] as const),
+  }));
+}
 
 export type CrinkPlaceHit = {
   placeId: string;
