@@ -55,7 +55,7 @@ const AGENCY_KO: Record<string, string> = {
   "Bank of Japan": "일본은행",
 };
 
-const ORG_IDS = new Set(["nato", "eu", "un", "iaea", "icrc"]);
+const ORG_IDS = new Set(["nato", "eu", "un", "iaea", "imo", "opec", "imf", "icrc"]);
 
 function hostOf(url: string): string {
   try {

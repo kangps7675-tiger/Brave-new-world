@@ -73,10 +73,17 @@ export type CountryId =
   | "al"
   | "ba"
   | "mk"
-  | "me";
+  | "me"
+  /** 국제기구: 유엔·IAEA·EU·OPEC·IMF·IMO */
+  | "un"
+  | "iaea"
+  | "eu"
+  | "opec"
+  | "imf"
+  | "imo";
 
-/** 지도 탭에서 나라를 묶는 단위 */
-export type RegionId = "americas" | "east-asia" | "eurasia" | "europe" | "middle-east" | "south-asia" | "southeast-asia";
+/** 지도 탭에서 나라를 묶는 단위. 국제기구는 `intl`로 따로 묶는다 */
+export type RegionId = "americas" | "east-asia" | "eurasia" | "europe" | "middle-east" | "south-asia" | "southeast-asia" | "intl";
 
 export type RegionProfile = {
   id: RegionId;

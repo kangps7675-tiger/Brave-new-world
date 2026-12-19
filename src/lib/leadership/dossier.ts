@@ -127,6 +127,12 @@ export const COUNTERPART_COUNTRY: Record<CountryId, CountryId> = {
   ba: "ru",
   mk: "ru",
   me: "ru",
+  un: "us",
+  iaea: "ir",
+  eu: "ru",
+  opec: "sa",
+  imf: "us",
+  imo: "cn",
 };
 
 /** 같은 나라에서 같이 일하는 사람. 위 사람 → 같은 파트 → 나머지 순서 */

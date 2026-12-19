@@ -52,6 +52,12 @@ const ISSUER_COUNTRY: Record<string, CountryId> = {
   sa: "sa",
   ae: "ae",
   nato: "nato",
+  un: "un",
+  iaea: "iaea",
+  eu: "eu",
+  opec: "opec",
+  imf: "imf",
+  imo: "imo",
 };
 
 /** 말한 기록: "~가 말했다/밝혔다", 영어 says/warned 같은 동사 */

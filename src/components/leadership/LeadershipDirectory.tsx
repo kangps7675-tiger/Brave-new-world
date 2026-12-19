@@ -344,8 +344,8 @@ export function LeadershipDirectory() {
           <p className={styles.lede}>
             {pick(
               lang,
-              `${COUNTRIES.length}개국·기구의 국가원수부터 외교·국방·정보 수뇌부, 전구 사령관까지 한 장에 담았습니다. 카드를 누르면 그 사람을 다룬 최근 속보와 공식문서가 나옵니다.`,
-              `Heads of state, foreign, defense and intelligence chiefs, and theater commanders across ${COUNTRIES.length} countries and bodies. Open a card to see recent coverage and official documents that name the person or the post.`,
+              `${COUNTRIES.length}개국·기구의 수장과 외교·국방·정보 수뇌부를 한 장에 담았습니다. 유엔·IAEA·EU·OPEC·IMF·IMO 같은 국제기구는 「국제기구」 탭에 모았습니다. 카드를 누르면 그 사람을 다룬 최근 속보와 공식문서가 나옵니다.`,
+              `Heads of state and government, foreign, defense and intelligence chiefs across ${COUNTRIES.length} countries and bodies. International organizations such as the UN, IAEA, EU, OPEC, IMF and IMO are gathered under the International organizations tab. Open a card to see recent coverage and official documents that name the person or the post.`,
             )}
           </p>
           <p className={styles.asOf}>
@@ -477,11 +477,17 @@ export function LeadershipDirectory() {
                 {pick(lang, "조직도", "Org chart")}
               </h2>
               <p className={styles.hint}>
-                {pick(
-                  lang,
-                  "행정부·외교부·국방부·정보부처 네 칸으로 나눴습니다. 윗줄에 국가원수와 정부 수반, 아래로 갈수록 실무 부처입니다.",
-                  "Four columns: executive, foreign affairs, defense, intelligence. Heads of state and government sit at the top of each column, ministries below.",
-                )}
+                {countryMeta.region === "intl"
+                  ? pick(
+                      lang,
+                      "국제기구는 사무국의 수장·부수장을 행정부 칸에, 대외·법률 부서를 외교부 칸에, 군사·안전 부서를 국방부 칸에, 감시·보안 부서를 정보부처 칸에 놓았습니다. 윗줄에 수장, 아래로 갈수록 실무 부서입니다.",
+                      "For international bodies, the chief and deputies sit in the executive column, external and legal offices in foreign affairs, military and safety offices in defense, and monitoring or security offices in intelligence.",
+                    )
+                  : pick(
+                      lang,
+                      "행정부·외교부·국방부·정보부처 네 칸으로 나눴습니다. 윗줄에 국가원수와 정부 수반, 아래로 갈수록 실무 부처입니다.",
+                      "Four columns: executive, foreign affairs, defense, intelligence. Heads of state and government sit at the top of each column, ministries below.",
+                    )}
               </p>
             </div>
             <label className={styles.switch}>
@@ -538,7 +544,12 @@ export function LeadershipDirectory() {
           </div>
 
           <div className={styles.countryHead}>
-            <h3 className={styles.countryName}>{lang === "ko" ? countryMeta.nameKo : countryMeta.nameEn}</h3>
+            <div className={styles.countryTitleRow}>
+              <h3 className={styles.countryName}>{lang === "ko" ? countryMeta.nameKo : countryMeta.nameEn}</h3>
+              {countryMeta.region === "intl" ? (
+                <span className={styles.intlTag}>{pick(lang, "국제기구", "International organization")}</span>
+              ) : null}
+            </div>
             <p className={styles.countryLine}>{lang === "ko" ? countryMeta.lineKo : countryMeta.lineEn}</p>
             <p className={styles.countryStats}>
               {pick(lang, `${visibleCount}명`, `${visibleCount} people`)}
