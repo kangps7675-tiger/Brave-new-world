@@ -47,6 +47,7 @@ import { issueBriefInput } from "@/lib/issues/brief";
 import { useIssueReport, type IssueReportLoad } from "@/hooks/useIssues";
 import { useWebBrief } from "@/hooks/useWebBrief";
 import { MobileBriefBody, MobileBriefThesis } from "@/components/mobile/MobileBriefBody";
+import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 
 const PAPER_HEAD = "#F1E8D5";
 const CARD = "#FBF6EA";
@@ -557,16 +558,47 @@ function MaterialRow({
             <span className="ml-auto shrink-0">{en ? "Read" : "읽음"}</span>
           ) : null}
         </p>
-        <a
-          href={row.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => markRead(key)}
-          className="mt-0.5 block font-parchment text-meta font-bold leading-snug"
-          style={{ color: read ? MUTED : INK }}
-        >
-          {issueTitleOf(row, en)}
-        </a>
+        {row.kind === "research" && row.url ? (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                openThinkTankReader({
+                  title: issueTitleOf(row, en),
+                  url: row.url,
+                  org: issueSourceName(row, en),
+                  publishedAt: row.publishedAt || row.firstSeenAt,
+                })
+              }
+              className="mt-0.5 block text-left font-parchment text-meta font-bold leading-snug"
+              style={{ color: read ? MUTED : INK }}
+              data-issue-material-reader
+            >
+              {issueTitleOf(row, en)}
+            </button>
+            <a
+              href={row.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => markRead(key)}
+              className="mt-0.5 inline-block text-micro underline decoration-dotted underline-offset-2"
+              style={{ color: MUTED }}
+            >
+              {en ? "Original ↗" : "원문 ↗"}
+            </a>
+          </>
+        ) : (
+          <a
+            href={row.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => markRead(key)}
+            className="mt-0.5 block font-parchment text-meta font-bold leading-snug"
+            style={{ color: read ? MUTED : INK }}
+          >
+            {issueTitleOf(row, en)}
+          </a>
+        )}
         {row.quote ? (
           <p
             className="mt-1 line-clamp-4 text-micro leading-relaxed"
