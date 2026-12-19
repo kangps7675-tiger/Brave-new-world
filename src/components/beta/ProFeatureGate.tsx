@@ -12,6 +12,7 @@ import {
   subscribeBetaFunnel,
   unlockProPreview,
 } from "@/lib/betaFunnel";
+import { trackProFreePreviewClick, trackProGateClick } from "@/lib/proFunnelClient";
 
 /**
  * 3단 · Pro 신호 맛보기 잠금(Beta Pro Preview).
@@ -20,7 +21,9 @@ import {
  * 터미널 잠금 줄 뒤에 둔다. 잠금 줄에서 갈 수 있는 곳은 둘 중 하나다.
  *  - Polar.sh 체크아웃 링크(`NEXT_PUBLIC_POLAR_CHECKOUT_URL`)가 있으면 → 얼리버드 결제 창
  *  - 아직 없으면 → 「베타 테스터 무료 열기」로 이 기기에서 바로 열거나, 얼리버드 $29 예약 창
- * 잠금 상태는 이 기기의 localStorage(`vg_pro_preview_unlocked`)에만 저장한다 — 서버에는 아무것도 보내지 않는다.
+ * 잠금 상태는 이 기기의 localStorage(`vg_pro_preview_unlocked`)에만 저장한다 — 서버에 저장하지 않는다.
+ * 단추를 누르면 Pro 퍼널 계측(`pro_gate_click` · `pro_free_preview_click`, 익명)만 `/api/track`으로
+ * fire-and-forget 전송한다 — 실패해도 화면 동작은 그대로다.
  */
 export function ProFeatureGate({
   lang,
@@ -46,6 +49,7 @@ export function ProFeatureGate({
   );
   const unlocked = unlockedOverride ?? snapshot.previewUnlocked;
   const en = lang === "en";
+  const labelLang = en ? "en" : "ko";
   const polarConfigured = polarCheckoutUrl() !== null;
 
   if (unlocked) {
@@ -86,7 +90,10 @@ export function ProFeatureGate({
             <button
               type="button"
               data-pro-earlybird-open={feature}
-              onClick={() => openProEarlyBirdModal()}
+              onClick={() => {
+                trackProGateClick(feature, labelLang);
+                openProEarlyBirdModal();
+              }}
               className="rounded-[2px] border border-cv-amber/70 bg-cv-amber/15 px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] text-cv-amberText transition hover:border-cv-amber hover:bg-cv-amber/25 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
             >
               {`EARLY BIRD $${BETA_FUNNEL.earlyBirdPriceUsd}/mo →`}
@@ -96,7 +103,10 @@ export function ProFeatureGate({
               <button
                 type="button"
                 data-pro-beta-unlock={feature}
-                onClick={() => unlockProPreview()}
+                onClick={() => {
+                  trackProFreePreviewClick(feature, labelLang);
+                  unlockProPreview();
+                }}
                 className="rounded-[2px] border border-cv-amber/70 bg-cv-amber/15 px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] text-cv-amberText transition hover:border-cv-amber hover:bg-cv-amber/25 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
               >
                 {en ? "Open free as a beta tester" : "베타 테스터 무료 열기"}
@@ -104,7 +114,10 @@ export function ProFeatureGate({
               <button
                 type="button"
                 data-pro-earlybird-open={feature}
-                onClick={() => openProEarlyBirdModal()}
+                onClick={() => {
+                  trackProGateClick(feature, labelLang);
+                  openProEarlyBirdModal();
+                }}
                 className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1 font-mono text-micro uppercase tracking-[0.06em] text-cv-termText2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
               >
                 {en

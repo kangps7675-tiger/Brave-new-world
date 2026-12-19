@@ -4,6 +4,15 @@ import { getDb } from "@/db";
 import { uiEvents } from "@/db/schema";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
+import {
+  PRO_FUNNEL_EVENTS,
+  isProFunnelEvent,
+  sanitizeProFunnelMeta,
+} from "@/lib/proFunnelStats";
+import {
+  resolveVisitorHashSalt,
+  visitorHashFromRequest,
+} from "@/lib/proFunnelVisitorHash";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +46,7 @@ const ALLOWED_EVENTS = new Set([
   "axis_link_cta_news",
   "axis_link_cta_deals",
   "axis_link_dismiss",
+  ...PRO_FUNNEL_EVENTS,
 ]);
 
 const trackBodySchema = z.object({
@@ -91,7 +101,11 @@ async function insertViaIngestWorker(payload: TrackPayload): Promise<boolean> {
 
 /**
  * 경량 UI 이벤트 로거 — 공유 버튼 등 바이럴 기능의 실제 채택률 확인용.
- * 개인식별 정보(세션/유저 id, IP 등) 저장하지 않음. 실패해도 클라이언트에 절대 영향 없음.
+ * 개인식별 정보(세션/유저 id, IP 원문 등) 저장하지 않음. 실패해도 클라이언트에 절대 영향 없음.
+ *
+ * Pro 퍼널 이벤트(pro_*)만 예외적으로 요청 IP+UA를 서버 비밀 salt와 함께 단방향
+ * SHA-256(`visitorHash`)으로 접어 `meta_json`에 넣는다 — "몇 명이 눌렀는지(고유 인원)"를
+ * 세기 위해서고, 원문 IP·UA는 어디에도 남기지 않는다. 클라이언트가 보낸 visitorHash는 버린다.
  *
  * 이 앱은 Vercel에 배포되고 D1은 Cloudflare(별도 cron 워커)가 붙잡고 있어 네이티브 D1
  * 바인딩이 없다 — 그래서 D1 직접 쓰기를 먼저 시도(로컬 wrangler·향후 CF 배포 대비)하고,
@@ -117,7 +131,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false });
     }
 
-    const payload: TrackPayload = parsed.data;
+    let payload: TrackPayload = parsed.data;
+    if (isProFunnelEvent(payload.event)) {
+      const visitorHash = visitorHashFromRequest(request, resolveVisitorHashSalt());
+      payload = {
+        ...payload,
+        meta: { ...sanitizeProFunnelMeta(payload.meta), visitorHash },
+      };
+    }
     const ok = (await insertViaD1Binding(payload)) || (await insertViaIngestWorker(payload));
 
     return NextResponse.json({ ok });
