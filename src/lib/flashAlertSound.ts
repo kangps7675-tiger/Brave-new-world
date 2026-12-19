@@ -29,12 +29,17 @@ export function flashAlertSoundKind(alert: FlashAlert): "surge" | "drop" | "brea
   return "breaking";
 }
 
+/** 이 Flash가 쓰는 급변 알림음 갈래 — spikeSound는 "spike" | "drop" 둘만 안다 */
+function spikeChimeKind(kind: "surge" | "drop"): "spike" | "drop" {
+  return kind === "drop" ? "drop" : "spike";
+}
+
 /** Flash 알림 소리 하나를 울린다. 실제로 소리를 걸었으면(또는 이미 울렸으면) true */
 export function playFlashAlertSound(alert: FlashAlert): boolean {
   if (!readSoundEnabled()) return false;
   const kind = flashAlertSoundKind(alert);
   if (kind === "surge" || kind === "drop") {
-    return playSpikeChime(kind, { force: true });
+    return playSpikeChime(spikeChimeKind(kind), { force: true });
   }
   // 방금 arrivalWatch가 같은 속보로 이미 속보음을 울렸으면 겹쳐 울리지 않는다
   if (arrivalBreakingRecentlyPlayed()) return true;

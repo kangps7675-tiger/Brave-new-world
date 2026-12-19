@@ -5,6 +5,7 @@ import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import { chokeGlowRingSeed } from "@/data/logisticsRiskPoints";
 import { pickFairByCell, pickFairVesselsByCell } from "@/lib/aisGlobalSample";
 import { mergeCarriersWithAisPositions } from "@/lib/aisCarrierMatch";
+import { isDeepInlandPoint } from "@/lib/maritimeAlertCoords";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import { isHtmlStaticKind } from "@/lib/infraStaticMarkers";
 import {
@@ -230,7 +231,9 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
     const incidentMmsi = new Set(incidentVessels.map((v) => v.mmsi));
     const seen = new Set(live.map((v) => v.mmsi));
     const base = [...live, ...disguised.filter((v) => !seen.has(v.mmsi))].filter((v) => !incidentMmsi.has(v.mmsi));
-    return [...base, ...(showAis ? incidentVessels : [])].map((vessel) => ({
+    // 사건에 걸린 배라도 좌표가 명백히 내륙 깊숙이 있으면(원천 오타) 지도 핀으로 찍지 않는다
+    const incidentSea = incidentVessels.filter((v) => !isDeepInlandPoint(v.lat, v.lng));
+    return [...base, ...(showAis ? incidentSea : [])].map((vessel) => ({
       ...vessel,
       markerId: vessel.disguised ? `disguised-${vessel.mmsi}` : `ais-${vessel.mmsi}`,
       displayKind: "ais" as const,
