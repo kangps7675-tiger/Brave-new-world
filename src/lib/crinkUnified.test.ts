@@ -182,3 +182,28 @@ describe("사건 교차검증( dossierCrossVerify )에 CRINK 블록이 붙는다
     expect(cyber?.detail.ko).toContain("확정 판결이 아닙니다");
   });
 });
+
+describe("crinkUnified — 상황실 카드 영상 연결", () => {
+  it("호르무즈 문장이 걸리면 호르무즈 카드 영상이 watch.videos 와 CrossBlock 에 붙는다", () => {
+    const watch = buildCrinkUnifiedWatch({
+      text: "Tanker traffic through the Strait of Hormuz; Iran and China talks",
+    });
+    expect(watch).toBeTruthy();
+    const ids = watch!.videos.map((v) => v.id);
+    expect(ids).toContain("clip-ir-hormuz-niovi");
+    expect(ids).toContain("clip-ir-hormuz-sirocco");
+    const block = toCrossBlock(watch!);
+    expect(block.videos?.map((v) => v.id)).toEqual(ids);
+    expect(block.videos?.every((v) => /^https:\/\//.test(v.sourceUrl))).toBe(true);
+    expect(block.videos?.every((v) => v.kind === "clip" || v.kind === "youtube")).toBe(true);
+  });
+
+  it("영상이 붙은 카드가 없는 문장이면 videos 는 빈 배열이다", () => {
+    const watch = buildCrinkUnifiedWatch({
+      text: "US sanctions China and Russia over Sandworm cyber attacks",
+    });
+    expect(watch).toBeTruthy();
+    expect(watch!.videos).toEqual([]);
+    expect(toCrossBlock(watch!).videos).toEqual([]);
+  });
+});

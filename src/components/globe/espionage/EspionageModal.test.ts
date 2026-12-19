@@ -287,3 +287,76 @@ describe("EspionageModal — 연결과 스타일", () => {
     expect(src).toContain("stroke=\"currentColor\"");
   });
 });
+
+describe("EspionageModal — 🎬 영상 연동 (2026-12-20)", () => {
+  it("필터 칩과 카드 배지가 영상 있는 카드에 붙는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(EspionageModal, { open: true, onClose: noop, lang: "ko", onFlyTo: noop }),
+    );
+    expect(html).toContain("data-espionage-video-filter");
+    expect(html).toContain("🎬 영상");
+    expect(html).toContain("data-video-badge");
+    // 기본 노출 카드 중 영상이 붙은 카드
+    for (const id of ["uae-swap", "qatar-gaza", "turkey-istanbul", "ru-gru-leipzig", "cn-mss-isf"]) {
+      expect(html, id).toContain(`data-espionage-card="${id}"`);
+    }
+  });
+
+  it("카드 상세에 관련 영상 카드가 붙는다 (UAE 포로 교환 → UN 우크라이나 브리핑)", () => {
+    const card = findEspionageCard("uae-swap")!;
+    const html = renderToStaticMarkup(
+      createElement(EspionageCardDetail, {
+        card,
+        en: false,
+        onBack: noop,
+        onOpenAgency: noop,
+        onOpenCard: noop,
+        onFlyTo: noop,
+        onPlayVideo: noop,
+        onClose: noop,
+      }),
+    );
+    expect(html).toContain('data-espionage-videos="uae-swap"');
+    expect(html).toContain("관련 영상 (1)");
+    expect(html).toContain('data-video-card="yt-un-ukraine-briefing"');
+    expect(html).toContain("https://i.ytimg.com/vi/48KHgbXqo3k/hqdefault.jpg");
+    expect(html).toContain("United Nations");
+  });
+
+  it("빈 IAEA 카드에는 IAEA 안전조치・기자회견・이란 성명・유엔 핵시설 발언 영상 4편이 붙는다", () => {
+    const card = findEspionageCard("vienna-iaea")!;
+    const html = renderToStaticMarkup(
+      createElement(EspionageCardDetail, {
+        card,
+        en: false,
+        onBack: noop,
+        onOpenAgency: noop,
+        onOpenCard: noop,
+        onClose: noop,
+      }),
+    );
+    expect(html).toContain('data-espionage-videos="vienna-iaea"');
+    expect(html).toContain("관련 영상 (4)");
+    for (const id of [
+      "yt-un-iran-nuclear-bombing",
+      "yt-iaea-safeguards-inspection",
+      "yt-iaea-grossi-presser",
+      "yt-iaea-iran-statement",
+    ]) {
+      expect(html, id).toContain(`data-video-card="${id}"`);
+    }
+    // onPlayVideo 가 없으면 원본 링크로 연다
+    expect(html).toContain('href="https://www.youtube.com/watch?v=QoVHru46GzQ"');
+    expect(html).toContain('rel="noopener noreferrer"');
+  });
+
+  it("소스: VideoPreviewModal・영상 필터・상세 재생을 연결한다", () => {
+    const src = read("./EspionageModal.tsx");
+    expect(src).toContain("import { VideoCountBadge, VideoPreviewModal, VideoThumb }");
+    expect(src).toContain("data-espionage-video-filter");
+    expect(src).toContain("<VideoPreviewModal");
+    expect(src).toContain("onPlayVideo={(v) => setVideo(v)}");
+    expect(src).toContain("intelVideosForEspionageCard");
+    expect(src).not.toContain("autoPlay");
+  });
+});

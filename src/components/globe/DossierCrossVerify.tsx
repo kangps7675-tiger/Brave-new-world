@@ -168,6 +168,27 @@ function BlockView({ block, en }: { block: CrossBlock; en: boolean }) {
           {block.detail[lang]}
         </p>
         <AxisList axes={block.axes} en={en} />
+        {block.videos && block.videos.length > 0 ? (
+          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-micro" data-cross-videos>
+            <span className="uppercase tracking-[0.09em]" style={{ color: FAINT }}>
+              {en ? "Video" : "영상"}
+            </span>
+            {block.videos.map((v) => (
+              <a
+                key={v.id}
+                href={v.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cross-video={v.id}
+                className="font-semibold underline decoration-1 underline-offset-2"
+                style={{ color: INK }}
+              >
+                {v.kind === "youtube" ? "▶ " : ""}
+                {v.title[lang]} ↗
+              </a>
+            ))}
+          </p>
+        ) : null}
       </div>
     </div>
   );

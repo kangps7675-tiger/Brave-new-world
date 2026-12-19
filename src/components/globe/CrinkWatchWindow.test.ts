@@ -179,3 +179,41 @@ describe("CrinkInboxSection — 속보수신함 CRINK 필터 칩", () => {
     expect(mobile).toContain("중국·러시아·이란·북한(CRINK) · 외교 협상 · 핵 · 사보타주");
   });
 });
+
+describe("CrinkWatchWindow — 🎬 영상 연동 (2026-12-20)", () => {
+  it("헤더 영상 필터와 요약 영상 줄에 공식・퍼블릭 도메인 영상이 뜬다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "ko", news, quakes, now: NOW }),
+    );
+    expect(html).toContain("data-crink-video-filter");
+    expect(html).toContain("🎬 영상");
+    expect(html).toContain("data-crink-videos");
+    expect(html).toContain("영상 · 공식 기관 · 퍼블릭 도메인 클립");
+    expect(html).toContain('data-video-card="clip-ir-hormuz-niovi"');
+    expect(html).toContain('data-video-card="clip-kp-icbm-bombers"');
+    expect(html).toContain('data-video-card="yt-un-iran-nuclear-bombing"');
+    expect(html).toContain("https://i.ytimg.com/vi/-ps3Eg8qIWE/hqdefault.jpg");
+    expect(html).toContain("preload=none");
+  });
+
+  it("영문 화면에서도 영상 라벨이 나온다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "en", news: null, quakes: null, now: NOW }),
+    );
+    expect(html).toContain("🎬 Video");
+    expect(html).toContain("Video · official agencies &amp; public-domain clips");
+    expect(html).toContain("data-crink-video-filter");
+  });
+
+  it("소스: 카드・상세 영상 단추・「영상만」 필터・VideoPreviewModal 이 연결된다", () => {
+    const src = read("./CrinkWatchWindow.tsx");
+    expect(src).toContain("import { VideoCountBadge, VideoPreviewModal, VideoThumb }");
+    expect(src).toContain("data-crink-video={card.id}");
+    expect(src).toContain("data-crink-video-filter");
+    expect(src).toContain("onPlayVideo={setVideo}");
+    expect(src).toContain("<VideoPreviewModal video={video}");
+    expect(src).toContain("intelVideosForSituationCard");
+    expect(src).toContain("situationRoomVideos");
+    expect(src).not.toContain("autoPlay");
+  });
+});

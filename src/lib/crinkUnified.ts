@@ -20,6 +20,7 @@ import {
   CRINK_WATCH_CARDS,
   type CrinkCountryId,
 } from "@/data/crinkWatch";
+import { intelVideosForSituationCard, type IntelVideo } from "@/data/intelVideos";
 
 export type CrinkCyberActor = {
   id: string;
@@ -316,6 +317,16 @@ export type CrinkUnifiedWatch = {
   aiCyber: AiCyberHit | null;
   /** 0~5km 천층 지진이 감시 반경 안에 있으면 그 카드 이름 */
   quakeCards: string[];
+  /** 이 사건 문장·좌표에 걸린 상황실 카드들에 붙은 공식/퍼블릭 도메인 영상 */
+  videos: IntelVideo[];
+};
+
+export type CrinkVideoLink = {
+  id: string;
+  title: { ko: string; en: string };
+  org: string;
+  sourceUrl: string;
+  kind: IntelVideo["kind"];
 };
 
 const OFAC_SEARCH = "https://sanctionssearch.ofac.treas.gov/";
@@ -481,6 +492,26 @@ export function buildCrinkUnifiedWatch(args: {
     });
   }
 
+  // 사건 문장 키워드·감시 반경 안 카드·외교 채널 카드에 붙은 영상을 모은다.
+  const low = text.toLowerCase();
+  const textMatchedCards = CRINK_WATCH_CARDS.filter((card) =>
+    card.keywords.some((k) => k.length >= 3 && low.includes(k.toLowerCase())),
+  );
+  const matchedCardIds = new Set<string>([
+    ...near.map((n) => n.card.id),
+    ...textMatchedCards.map((c) => c.id),
+    ...diplomacy.map((d) => d.id),
+  ]);
+  const videos: IntelVideo[] = [];
+  const seenVideos = new Set<string>();
+  for (const cardId of matchedCardIds) {
+    for (const v of intelVideosForSituationCard(cardId)) {
+      if (seenVideos.has(v.id)) continue;
+      seenVideos.add(v.id);
+      videos.push(v);
+    }
+  }
+
   const hitCount = axes.filter((a) => a.state === "hit").length;
   const tone: CrinkUnifiedWatch["tone"] = hitCount >= 2 ? "alert" : hitCount === 1 ? "steady" : "muted";
   const headlineKo =
@@ -516,6 +547,7 @@ export function buildCrinkUnifiedWatch(args: {
     cyber: cyberHit,
     aiCyber,
     quakeCards: shallowQuakeCards,
+    videos,
   };
 }
 
@@ -535,6 +567,13 @@ export function toCrossBlock(watch: CrinkUnifiedWatch): CrossBlock {
       at: a.at,
     })),
     tone: watch.tone,
+    videos: watch.videos.map((v) => ({
+      id: v.id,
+      title: v.title,
+      org: v.org,
+      sourceUrl: v.sourceUrl,
+      kind: v.kind,
+    })),
   };
 }
 
