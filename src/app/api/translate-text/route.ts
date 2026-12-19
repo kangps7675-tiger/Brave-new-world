@@ -4,6 +4,7 @@ import { normalizeKoMilitaryTerms } from "@/lib/militaryTerms";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { TRANSLATE_MAX_REQUEST_CHARS, TRANSLATE_MAX_TEXT_CHARS } from "@/lib/translateGuard";
 
 export const runtime = "nodejs";
@@ -22,6 +23,8 @@ type Body = {
  * 상한을 넘는 글은 번역하지 않고 원문을 그대로 돌려준다. 하루 상한과 D1 캐시는 koreanTranslate 쪽에 있다.
  */
 export async function POST(req: Request) {
+  const guard = await guardAiRoute(req);
+  if (guard) return guard;
   const limited = enforceIpRateLimit(req, RATE_PRESETS.translateText);
   if (limited) return limited;
   try {

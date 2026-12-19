@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rewriteAirRaidBrief } from "@/lib/llm/airRaidNarrative";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
+import { checkIpRateLimit, RATE_PRESETS, rateLimitJsonResponse } from "@/lib/apiRateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +22,11 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const guard = await guardAiRoute(req);
+  if (guard) return guard;
+  const limited = checkIpRateLimit(req, RATE_PRESETS.airRaidBrief);
+  if (!limited.ok) return rateLimitJsonResponse(limited, "Too many air raid brief requests");
+
   let json: unknown;
   try {
     json = await req.json();

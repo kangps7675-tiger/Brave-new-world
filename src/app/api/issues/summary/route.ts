@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { issueMaterials, issueSummaries } from "@/db/schema";
 import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/apiRateLimit";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { getAnthropicLightModel, getServerAnthropicApiKey, isLlmIssueSummaryEnabled } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
@@ -61,6 +62,8 @@ function fromRow(row: typeof issueSummaries.$inferSelect): IssueSummary | null {
  * 키가 없거나 꺼져 있거나 자료가 3건 미만이면 `{ ok: false, reason }` — 화면은 요약 칸을 숨긴다.
  */
 export async function GET(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
   const url = new URL(request.url);
   const id = url.searchParams.get("id") ?? "";
   const lang: IssueSummaryLang = url.searchParams.get("lang") === "en" ? "en" : "ko";

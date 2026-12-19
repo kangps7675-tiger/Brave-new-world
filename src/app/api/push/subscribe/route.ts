@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +46,9 @@ const bodySchema = z.object({
 
 /** POST /api/push/subscribe — 브라우저 PushSubscription → ingest Worker D1 */
 export async function POST(request: Request) {
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.pushSubscribe);
+  if (limited) return limited;
+
   try {
     const raw = await request.json();
     const parsed = bodySchema.safeParse(raw);

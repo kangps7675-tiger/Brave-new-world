@@ -75,6 +75,22 @@ export const RATE_PRESETS = {
   treasuryAuctions: { key: "treasury-auctions", limit: 30, windowMs: 60_000 },
   /** 기관 매크로 데스크(FRED·Yahoo·TGA·RRP) — 30분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
   macroDesk: { key: "macro-desk", limit: 30, windowMs: 60_000 },
+  /** 공습경보 AI 브리핑 — 서버 키 Claude·30분 캐시가 1차 방어, 이 한도는 남용 방지용 */
+  airRaidBrief: { key: "air-raid-brief", limit: 20, windowMs: 60_000 },
+  /** 레이어 질문 — 규칙 응답은 무료, LLM 은 별도 하루 상한이 있다. 이 한도는 요청 폭주 방어 */
+  askLayers: { key: "ask-layers", limit: 30, windowMs: 60_000 },
+  /** 패닉 지수 투표 — D1 쓰기, 남용 방지용 */
+  bunkerSentiment: { key: "bunker-sentiment", limit: 30, windowMs: 60_000 },
+  /** 이메일 구독 신청 — 확인 메일 발송 증폭 방지 */
+  emailSubscribe: { key: "email-subscribe", limit: 10, windowMs: 60_000 },
+  /** 웹 푸시 구독 등록 — D1 구독 테이블 증식 방지 */
+  pushSubscribe: { key: "push-subscribe", limit: 20, windowMs: 60_000 },
+  /** 네이티브 FCM 토큰 등록 — D1 토큰 테이블 증식 방지 */
+  pushNative: { key: "push-native", limit: 20, windowMs: 60_000 },
+  /** UI 이벤트 로거 — 화면 한 번에 여러 번 불린다, 넉넉히 */
+  trackEvent: { key: "track", limit: 120, windowMs: 60_000 },
+  /** 교차 조건 경보 원클릭 해지 — 메일 서버가 대신 부른다, 넉넉히 */
+  conditionalAlertsUnsubscribe: { key: "conditional-alerts-unsubscribe", limit: 60, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export function clientIpFromRequest(request: Request): string {

@@ -1,4 +1,6 @@
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
+import { checkIpRateLimit, RATE_PRESETS, rateLimitJsonResponse } from "@/lib/apiRateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getCached, setCached } from "@/lib/apiCache";
 import { isApiStubMode } from "@/lib/apiStubMode";
@@ -106,6 +108,11 @@ function toResponse(
  * 질문 → 의도 → 레이어 패치. 규칙은 무료, LLM은 IP당 일 8회.
  */
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
+  const limited = checkIpRateLimit(request, RATE_PRESETS.askLayers);
+  if (!limited.ok) return rateLimitJsonResponse(limited, "Too many layer questions");
+
   let body: Record<string, unknown> = {};
   try {
     body = (await request.json()) as Record<string, unknown>;

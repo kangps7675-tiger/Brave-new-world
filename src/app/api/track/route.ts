@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { uiEvents } from "@/db/schema";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -101,6 +102,9 @@ async function insertViaIngestWorker(payload: TrackPayload): Promise<boolean> {
  * 데이터는 계속 쌓여야 하기 때문. 로컬 개발 노이즈만 차단한다.
  */
 export async function POST(request: Request) {
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.trackEvent);
+  if (limited) return limited;
+
   if (process.env.NODE_ENV !== "production") {
     return NextResponse.json({ ok: true, dev: true });
   }

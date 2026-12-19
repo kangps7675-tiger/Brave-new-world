@@ -14,6 +14,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/apiRateLimit";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { getAnthropicModel, getServerAnthropicApiKey, isLlmDeepBriefEnabled } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
@@ -72,6 +73,9 @@ function noStore(body: unknown, status = 200): NextResponse {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
+
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return noStore({ ok: false, reason: "body-too-large", brief: null, sources: [] }, 413);

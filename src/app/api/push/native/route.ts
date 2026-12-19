@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 import { isNativePushPlatform, isValidFcmToken, normalizePushLang } from "@/lib/native/pushToken";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +18,9 @@ const bodySchema = z.object({
  * 토큰 말고는 받지 않는다(기기 정보·계정 없음).
  */
 export async function POST(request: Request) {
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.pushNative);
+  if (limited) return limited;
+
   try {
     const raw = await request.json().catch(() => null);
     const parsed = bodySchema.safeParse(raw);
