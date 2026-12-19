@@ -25,7 +25,6 @@ export type UseGlobeOverlayModelOptions = {
   axisNetworkPaths: TransportPath[];
   briTradePaths: TransportPath[];
   gtaTradePaths: TransportPath[];
-  strategicCorridorBackgroundPaths: TransportPath[];
   strategicCorridorPaths: TransportPath[];
   alliedLogisticsCorridorPaths: TransportPath[];
   sanctionsEvasionCorridorPaths: TransportPath[];
@@ -116,7 +115,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     axisNetworkPaths,
     briTradePaths,
     gtaTradePaths,
-    strategicCorridorBackgroundPaths,
     strategicCorridorPaths,
     alliedLogisticsCorridorPaths,
     sanctionsEvasionCorridorPaths,
@@ -217,7 +215,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...axisNetworkPaths,
       ...briTradePaths,
       ...gtaTradePaths,
-      ...strategicCorridorBackgroundPaths,
       ...strategicCorridorPaths,
       ...alliedLogisticsCorridorPaths,
       ...sanctionsEvasionCorridorPaths,
@@ -244,7 +241,6 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       axisNetworkPaths,
       briTradePaths,
       gtaTradePaths,
-      strategicCorridorBackgroundPaths,
       strategicCorridorPaths,
       alliedLogisticsCorridorPaths,
       sanctionsEvasionCorridorPaths,
