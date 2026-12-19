@@ -892,6 +892,118 @@ const CHINA_OSINT_GOOGLE: NewsFeedDef[] = [
   },
 ];
 
+/**
+ * 대러시아 심층 OSINT 피드 (2026-12-20 추가) — 전문 OSINT·제재·전시경제·사이버·아프리카·북극·우주.
+ * 주소는 src/data/russiaOsintSources.ts에서 이 환경 응답을 확인한 것만 쓴다.
+ * ISW·EU 이사회는 직접 페이지가 403이라 Google News 사이트 질의로 받는다.
+ */
+const RUSSIA_OSINT_FEEDS: NewsFeedDef[] = [
+  {
+    url: G('site:understandingwar.org ("Russian Offensive Campaign Assessment" OR Ukraine OR Russia)'),
+    name: "Google News · ISW 러시아 공세 평가",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('site:csis.org (Russia OR Ukraine OR "Russia and Eurasia") (military OR sanctions OR economy)'),
+    name: "Google News · CSIS 러시아·유라시아",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('site:chathamhouse.org (Russia OR Ukraine OR "Russia and Eurasia")'),
+    name: "Google News · Chatham House 러시아",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: "https://ofac.treasury.gov/rss.xml",
+    name: "OFAC · Recent Actions",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G("site:consilium.europa.eu Russia sanctions OR restrictive measures OR shadow fleet OR price cap"),
+    name: "Google News · EU 대러 제재",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.cbr.ru/rss/RssNews",
+    name: "Bank of Russia · CBR",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('("Urals crude" OR "Russian oil revenue" OR "oil price cap" OR "shadow fleet" OR "refinery outage") (Russia OR Russian OR discount OR refinery)'),
+    name: "Google News · 우랄유·러시아 정유",
+    theater: "russia-ukraine",
+    topic: "economy",
+    unfiltered: true,
+  },
+  {
+    url: G('(Russia OR Russian) (rupee OR rouble OR dirham OR lira OR vostro OR re-export OR "third-country" OR "shadow insurance" OR Ingosstrakh OR "price cap") (India OR UAE OR Turkey OR Türkiye OR sanctions OR payment)'),
+    name: "Google News · 러시아 우회 결제·그림자 보험",
+    theater: "global",
+    topic: "economy",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.cisa.gov/news.xml",
+    name: "CISA · News",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.ncsc.gov.uk/api/1/services/v1/news-rss-feed.xml",
+    name: "UK NCSC · News",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('(Sandworm OR APT28 OR APT29 OR "Fancy Bear" OR "Cozy Bear" OR "Midnight Blizzard" OR "Forest Blizzard") (cyber OR malware OR wiper OR espionage OR "power grid" OR telecom)'),
+    name: "Google News · GRU·SVR 사이버(샌드웜·APT28·APT29)",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('("Africa Corps" OR "Африканский корпус" OR Wagner) (Mali OR Niger OR "Burkina Faso" OR "Central African Republic" OR Libya) (Russia OR Russian OR mercenary OR mining OR gold)'),
+    name: "Google News · 아프리카 군단·바그너",
+    theater: "africa",
+    unfiltered: true,
+  },
+  {
+    url: G('(Tartus OR Khmeimim OR Latakia OR Hmeimim) (Russia OR Russian) (navy OR "air base" OR logistics OR withdrawal OR "Il-76" OR transport)'),
+    name: "Google News · 타르투스·흐메이밈 병참",
+    theater: "middle-east",
+    unfiltered: true,
+  },
+  {
+    url: G('("Northern Sea Route" OR "Северный морской путь" OR NSR OR "nuclear icebreaker" OR Rosatomflot OR "Project 22220") (Russia OR Russian OR transit OR convoy OR sanctions)'),
+    name: "Google News · 북극항로·원자력 쇄빙선",
+    theater: "arctic",
+    unfiltered: true,
+  },
+  {
+    url: G('(Nagurskoye OR "Alexandra Land" OR Kotelny OR Tiksi OR "Franz Josef Land" OR "New Siberian Islands") (Russia OR Russian OR military OR "air base" OR Arctic)'),
+    name: "Google News · 러시아 북극 전진기지",
+    theater: "arctic",
+    unfiltered: true,
+  },
+  {
+    url: G('(Kosmos OR Cosmos) (satellite OR ASAT OR "close approach" OR conjunction OR debris OR inspection) (Russia OR Russian OR military OR space)'),
+    name: "Google News · 코스모스 위성·ASAT",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('(sabotage OR arson OR "hybrid attack") ("defense plant" OR "drone factory" OR "military logistics" OR railway OR "undersea cable" OR "GPS spoofing") (Russia OR Russian OR Baltic OR Poland OR Germany OR Estonia OR Lithuania)'),
+    name: "Google News · 러시아 하이브리드 사보타주",
+    theater: "global",
+    unfiltered: true,
+  },
+];
+
 const CHINA_TAIWAN: NewsFeedDef[] = [
   { url: "https://feeds.bbci.co.uk/news/world/asia/rss.xml", name: "BBC", theater: "china-taiwan" },
   { url: "https://rss.nytimes.com/services/xml/rss/nyt/AsiaPacific.xml", name: "NYT", theater: "china-taiwan" },
@@ -2592,6 +2704,7 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...MIDDLE_EAST,
   ...IRAN_OSINT_GOOGLE,
   ...RUSSIA_UKRAINE,
+  ...RUSSIA_OSINT_FEEDS,
   ...CHINA_TAIWAN,
   ...KOREA,
   ...CRINK_THEATER_NEWS,

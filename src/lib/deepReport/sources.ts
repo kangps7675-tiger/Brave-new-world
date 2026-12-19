@@ -90,6 +90,8 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   { id: "nkleadershipwatch", org: "nkleadershipwatch", label: "North Korea Leadership Watch", url: "https://www.nkleadershipwatch.org/feed/", region: "north-america", focus: ["politics", "diplomacy", "nuclear"], verifiedAt: "2026-12-19" },
   { id: "dailynk", org: "dailynk", label: "Daily NK (English)", url: "https://www.dailynk.com/english/feed/", region: "asia-pacific", focus: ["politics", "diplomacy", "sanctions"], verifiedAt: "2026-12-19" },
   { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
+  // 러시아·유라시아 — Chatham House RSS는 2026-12-20에 이 환경에서 열림을 확인했다(CSIS·RUSI·ISW는 위에 이미 있다)
+  { id: "chathamhouse", org: "chathamhouse", label: "Chatham House", url: "https://www.chathamhouse.org/path/whatsnew.xml", region: "europe", focus: ["diplomacy", "military", "sanctions"], verifiedAt: "2026-12-20" },
 ];
 
 export function feedOrgLabel(id: string): string {
