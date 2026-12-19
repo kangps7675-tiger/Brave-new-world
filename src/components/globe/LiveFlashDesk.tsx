@@ -747,10 +747,12 @@ export function LiveFlashDesk({
 
   if (minimized && item) {
     return (
+      // 접힌 단추도 데스크와 같은 패널 층(panel)이다. alert(900)에 두면 상황실·첩보전 게이트(800)나
+      // 인물 조직도(immersive 700) 위로 떠서 그 창의 오른쪽 아래를 가린다(2026-12-20).
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className={`pointer-events-auto fixed inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-[2px] border border-cv-termLine bg-cv-termBg px-3 py-2 text-left text-micro font-semibold text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.65)] sm:left-auto sm:right-3 sm:w-80 ${zc("alert")}`}
+        className={`pointer-events-auto fixed inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-[2px] border border-cv-termLine bg-cv-termBg px-3 py-2 text-left text-micro font-semibold text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.65)] sm:left-auto sm:right-3 sm:w-80 ${zc("panel")}`}
         aria-label={en ? "Open case file" : "사건 파일 열기"}
       >
         <span className="min-w-0 truncate">
@@ -780,11 +782,15 @@ export function LiveFlashDesk({
   return (
     <>
       {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다.
-          데스크톱(stackAboveDock)에서는 도크 기둥과 같은 자리에 겹쳐 서서 도크를 덮는다. 닫으면 도크가 보인다. */}
+          데스크톱(stackAboveDock)에서는 도크 기둥과 같은 자리에 겹쳐 서서 도크를 덮는다. 닫으면 도크가 보인다.
+          층은 패널(panel 600)이다 — 도크·지도 컨트롤(mapControl 200)보다는 위, 그러나
+          전체화면 연출(immersive 700)·상황실/첩보전 게이트(gate 800)보다는 아래여야 한다.
+          예전엔 alert(900)여서 게이트 창의 오른쪽 220~416px과 모바일 창 전체를 덮었다(2026-12-20).
+          데스크에서 여는 전체 화면 사건 파일·문서 창은 게이트 위 alert(900)에 그대로 둔다. */}
       <aside
         className={`flash-desk-enter pointer-events-auto fixed inset-x-0 bottom-0 top-12 flex flex-col overflow-hidden rounded-t-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_12px_36px_rgba(0,0,0,0.65)] sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-16 sm:rounded-[2px] ${
           stackAboveDock ? "" : narrow ? "sm:w-[20rem]" : "sm:w-[23rem]"
-        } ${item ? "invisible" : ""} ${zc("alert")}`}
+        } ${item ? "invisible" : ""} ${zc("panel")}`}
         style={stackAboveDock ? stackBox : undefined}
         aria-hidden={item ? true : undefined}
         aria-label={en ? "Live flash desk" : "실시간 속보 데스크"}
@@ -1470,7 +1476,9 @@ export function LiveFlashDesk({
         </DeskFullscreenSheet>
       ) : null}
 
-      {/* 브리핑 — 사건을 누르면 화면을 가득 채우는 양피지 사건 파일 */}
+      {/* 브리핑 — 사건을 누르면 화면을 가득 채우는 양피지 사건 파일.
+          데스크 창(panel 600)과 달리 화면을 막는 모달이므로 게이트(800) 위 alert(900)에 둔다 —
+          속보 데스크가 게이트 아래로 내려가도 사건 파일과 문서 창은 그대로 화면을 덮는다. */}
       {item ? (
         <div
           ref={briefingRef}

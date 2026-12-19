@@ -60,7 +60,7 @@ describe("신청 창이 위쪽에서 잘리지 않는다", () => {
     expect(dialog).toContain('className="relative my-auto w-full max-w-[36rem]"');
   });
 
-  it("속보 수신함(z 900)까지 덮는 최상단 레이어(toast)에 뜬다", () => {
+  it("속보 수신함(panel 600)까지 덮는 최상단 레이어(toast)에 뜬다", () => {
     expect(dialog).toContain('zc("toast")');
     expect(dialog).not.toContain('zc("alert")');
   });

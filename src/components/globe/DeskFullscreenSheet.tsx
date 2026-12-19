@@ -13,6 +13,9 @@ const FAINT = "#665E50";
  *
  * 사건 브리핑(data-desk-briefing)과 같은 형식이다. 화면을 덮고, 안쪽은 max-w-[96rem] 종이 한 장이며,
  * Escape·닫기 버튼·초점 가둠을 useDialog가 맡는다. 좁은 사이드 창과 달리 본문을 넓게 읽을 수 있다.
+ *
+ * 속보 데스크 창 자체는 panel(600)이지만, 이 창은 화면을 막는 전체 화면 모달이므로 게이트(800) 위
+ * alert(900)에 둔다 — 데스크에서 연 문서·외교 가닥 창은 게이트 위에서 화면을 덮는다.
  */
 export function DeskFullscreenSheet({
   open,

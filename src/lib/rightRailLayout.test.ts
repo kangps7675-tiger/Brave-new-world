@@ -29,8 +29,8 @@ describe("수신함은 도크 위에 겹쳐 서고, 도크는 제자리다", () 
     expect(rightRailTop(true)).toContain("13rem");
   });
 
-  it("수신함 층(alert)이 도크 층(mapControl)보다 위다 — 그래서 수신함이 도크를 덮는다", () => {
-    expect(Z.alert).toBeGreaterThan(Z.mapControl);
+  it("수신함 층(panel)이 도크 층(mapControl)보다 위다 — 그래서 수신함이 도크를 덮는다", () => {
+    expect(Z.panel).toBeGreaterThan(Z.mapControl);
   });
 });
 
