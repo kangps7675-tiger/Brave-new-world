@@ -73,6 +73,23 @@ const fetchReleaseResult: ResultFetcher = async (eventId) => {
 type MacroFeedPayload = { events?: MacroMarketEvent[] };
 
 /**
+ * 급변 배너의 미니 그래프 — 직전에 받아 둔 확률과 지금 확률, 실제 두 점만 잇는다.
+ * 임박(D-0·D-1) 배너는 움직임이 없으니 그래프를 그리지 않는다.
+ */
+function macroCandidateSparkline(candidate: {
+  trigger: string;
+  market: { probability: number; change: number | null } | null;
+}): number[] | null {
+  if (candidate.trigger !== "spike" || !candidate.market) return null;
+  const change = candidate.market.change;
+  if (typeof change !== "number" || !Number.isFinite(change)) return null;
+  const current = candidate.market.probability;
+  const previous = current - change;
+  if (![previous, current].every((p) => Number.isFinite(p) && p >= 0 && p <= 1)) return null;
+  return [previous, current];
+}
+
+/**
  * 한 번 훑어서 배너를 세운다. React 없이 부를 수 있게 따로 내보낸다 — 단위 테스트가 쓴다.
  * 실제로 배너가 선 후보 수를 돌려준다.
  */
@@ -97,6 +114,7 @@ export function checkMacroBanners({
   // 한 번에 배너 하나 — 같은 순간에 둘 이상이 걸려도 배너를 연달아 덮어쓰지 않는다.
   // 남은 후보는 shown에 없으니 다음 차례에 선다.
   for (const candidate of candidates) {
+    const sparkline = macroCandidateSparkline(candidate);
     const alert = push(
       {
         kind: "breaking",
@@ -105,6 +123,7 @@ export function checkMacroBanners({
         category: null,
         market: candidate.market,
         macro: { trigger: candidate.trigger, row: candidate.row },
+        ...(sparkline ? { sparkline } : {}),
         lat: null,
         lng: null,
       },

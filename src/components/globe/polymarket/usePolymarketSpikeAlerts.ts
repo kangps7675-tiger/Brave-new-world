@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushFlashAlert } from "@/lib/flashAlert";
 import type { FlashCause } from "@/lib/flashBanner";
+import { validSparkline } from "@/lib/breakingMarketLink";
 import { playSpikeChime, primeSpikeAudio } from "@/lib/polymarket/spikeSound";
 import {
   createSpikeBook,
@@ -64,6 +65,7 @@ export function usePolymarketSpikeAlerts({
   onAutoOpen,
   rule = SPIKE_RULE_DEFAULT,
   causeFor,
+  sparkFor,
 }: {
   markets: readonly PolymarketMarket[];
   prices: ReadonlyMap<string, { price: number }>;
@@ -79,6 +81,11 @@ export function usePolymarketSpikeAlerts({
    * 없으면 카드는 지금처럼 근거 API를 조회해 원인을 적는다.
    */
   causeFor?: (market: PolymarketMarket) => FlashCause | null;
+  /**
+   * 마켓 목록의 미니 그래프 점 — 서버가 되짚은 기준선에 실시간 꼬리를 이어 붙인 값.
+   * 급변 알림에 실어 두면 Flash 배너가 같은 추이를 그대로 그린다(추가 요청 없음).
+   */
+  sparkFor?: (tokenId: string) => readonly number[] | null | undefined;
 }): PolymarketSpikeAlerts {
   const [alerts, setAlerts] = useState<PolymarketSpikeAlert[]>([]);
   const bookRef = useRef(createSpikeBook());
@@ -100,6 +107,8 @@ export function usePolymarketSpikeAlerts({
   onAutoOpenRef.current = onAutoOpen;
   const causeForRef = useRef(causeFor);
   causeForRef.current = causeFor;
+  const sparkForRef = useRef(sparkFor);
+  sparkForRef.current = sparkFor;
 
   const clearTimer = useCallback((key: string) => {
     const timer = timersRef.current.get(key);
@@ -255,11 +264,15 @@ export function usePolymarketSpikeAlerts({
     // 화면 가장자리 번짝 — 카드가 남아 있는 경우에만. 창이 스스로 열렸으면 그 창이 이미 답이다.
     const loudest = [...fresh].sort((a, b) => Math.abs(b.move.delta) - Math.abs(a.move.delta))[0];
     if (loudest) {
+      const sparkline =
+        validSparkline(sparkForRef.current?.(loudest.market.tokenId)) ??
+        validSparkline(loudest.market.spark);
       pushFlashAlert(
         {
           kind: loudest.move.direction === "spike" ? "surge" : "drop",
           title: loudest.market.question,
           source: null,
+          ...(sparkline ? { sparkline } : {}),
         },
         now,
       );

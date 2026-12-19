@@ -59,6 +59,7 @@ function renderBanner(
   value = alert,
   extra: {
     chips?: ReturnType<typeof pickBreakingMarketChips>;
+    sparkline?: readonly number[] | null;
     onAssetOpen?: (symbol: string) => void;
   } = {},
 ) {
@@ -67,6 +68,7 @@ function renderBanner(
       lang,
       alert: value,
       chips: extra.chips,
+      sparkline: extra.sparkline,
       onAssetOpen: extra.onAssetOpen,
       onOpen: () => undefined,
       onDismiss: () => undefined,
@@ -129,22 +131,60 @@ describe("속보 배너", () => {
     expect(html).not.toContain("Reuters");
   });
 
-  it("«왜 맨 위로 튀었나» — 분류와 발행처를 배지 옆에 적는다", () => {
+  it("«왜 맨 위로 튀었나» — 해협·자산 신호가 걸리면 맥락 한 줄, 없으면 분류와 발행처", () => {
     const ko = renderBanner("ko");
     expect(ko).toContain("data-breaking-flash-reason");
     expect(ko).toContain("왜");
-    expect(ko).toContain("타격 속보 · Reuters");
+    expect(ko).toContain("data-flash-reason-kind=\"insight\"");
+    expect(ko).toContain("호르무즈 · 원유/방산 연관 · Reuters");
+    expect(ko).not.toContain("타격 속보 · Reuters");
 
     const en = renderBanner("en", { ...alert, title: "Hormuz transit halted" });
     expect(en).toContain("WHY");
-    expect(en).toContain("Strike report · Reuters");
+    expect(en).toContain("Hormuz · Oil/Defense linked · Reuters");
     expect(en).not.toMatch(/[가-힣]/);
+
+    const fallback = renderBanner("ko", {
+      ...alert,
+      title: "정부, 새 정책 발표",
+      source: "Reuters",
+      category: "charge",
+      lat: null,
+      lng: null,
+    });
+    expect(fallback).toContain("data-flash-reason-kind=\"fallback\"");
+    expect(fallback).toContain("기소·처분 · Reuters");
+
+    const fallbackEn = renderBanner("en", {
+      ...alert,
+      title: "Government announces new policy",
+      source: "Reuters",
+      category: "charge",
+      lat: null,
+      lng: null,
+    });
+    expect(fallbackEn).toContain("Charges · Reuters");
+    expect(fallbackEn).not.toMatch(/[가-힣]/);
   });
 
-  it("분류·발행처가 둘 다 없으면 «왜» 줄을 그리지 않는다", () => {
-    const html = renderBanner("ko", { ...alert, source: null, category: null });
+  it("분류·발행처가 없고 걸리는 신호도 없으면 «왜» 줄을 그리지 않는다", () => {
+    const html = renderBanner("ko", {
+      ...alert,
+      title: "정부 새 정책 발표",
+      source: null,
+      category: null,
+      lat: null,
+      lng: null,
+    });
     expect(html).not.toContain("data-breaking-flash-reason");
-    expect(html).toContain("호르무즈 해협 통항 중단");
+    expect(html).toContain("정부 새 정책 발표");
+  });
+
+  it("분류·발행처가 없어도 해협·자산 신호가 걸리면 맥락 줄이 선다", () => {
+    const html = renderBanner("ko", { ...alert, source: null, category: null });
+    expect(html).toContain("data-breaking-flash-reason");
+    expect(html).toContain("data-flash-reason-kind=\"insight\"");
+    expect(html).toContain("호르무즈 · 원유 연관");
   });
 
   describe("지정학 사건 + 예측시장 반응", () => {
@@ -167,7 +207,8 @@ describe("속보 배너", () => {
     it("시장 줄은 «왜» 줄과 따로 선다 — 둘 다 남긴다", () => {
       const html = renderBanner("ko", linked);
       expect(html).toContain("data-breaking-flash-reason");
-      expect(html).toContain("타격 속보 · Reuters");
+      expect(html).toContain("호르무즈 · 원유/방산 연관 · Polymarket 24h +14%p · Reuters");
+      expect(html).toContain("data-breaking-flash-market");
     });
 
     it("영어 화면에도 시장 줄이 영어로 선다", () => {
@@ -247,6 +288,58 @@ describe("속보 배너", () => {
   });
 });
 
+describe("배너 안 미니 등락 스파크라인", () => {
+  const neutral: FlashAlert = {
+    ...alert,
+    title: "정부 새 정책 발표",
+    source: null,
+    category: null,
+    lat: null,
+    lng: null,
+  };
+
+  it("알림에 실제 점이 2개 이상 실리면 그래프를 그리고, 오르면 빨강(#ef4444)이다", () => {
+    const html = renderBanner("ko", { ...neutral, sparkline: [0.31, 0.33, 0.32, 0.42] });
+    expect(html).toContain("data-flash-banner-spark");
+    expect(html).toContain('data-flash-spark-tone="up"');
+    expect(html).toContain('stroke="#ef4444"');
+    expect(html).toContain('data-flash-spark-points="4"');
+    // 최고·최저 범위 점선과 마지막 점 표시
+    expect(html).toContain('stroke-dasharray="2 2"');
+    expect(html).toContain("<circle");
+  });
+
+  it("내리면 파랑(#3b82f6)으로 그린다", () => {
+    const html = renderBanner("ko", { ...neutral, sparkline: [74, 72.5, 71.8, 70.1] });
+    expect(html).toContain("data-flash-banner-spark");
+    expect(html).toContain('data-flash-spark-tone="down"');
+    expect(html).toContain('stroke="#3b82f6"');
+  });
+
+  it("점이 1개거나 빠졌거나 깨진 점이 섞이면 그래프를 그리지 않는다", () => {
+    expect(renderBanner("ko", neutral)).not.toContain("data-flash-banner-spark");
+    expect(renderBanner("ko", { ...neutral, sparkline: [5] })).not.toContain("data-flash-banner-spark");
+    expect(renderBanner("ko", { ...neutral, sparkline: [5, Number.NaN] })).not.toContain(
+      "data-flash-banner-spark",
+    );
+  });
+
+  it("오버레이가 찾은 점이 있으면 알림에 점이 없어도 그린다", () => {
+    const html = renderBanner("ko", neutral, { sparkline: [10, 10.5, 11.2] });
+    expect(html).toContain("data-flash-banner-spark");
+    expect(html).toContain('data-flash-spark-tone="up"');
+  });
+
+  it("속보에 붙은 첫 자산 칩의 스파크라인을 배너 그래프로도 그린다", () => {
+    const chips = pickBreakingMarketChips("이란 호르무즈 해협 봉쇄", CHIP_TICKERS);
+    const html = renderBanner("ko", { ...alert, title: "이란 호르무즈 해협 봉쇄" }, { chips });
+    expect(html.match(/data-flash-banner-spark/g)?.length).toBe(1);
+    expect(html).toContain('data-flash-spark-tone="up"');
+    // 기존 자산 칩 스파크라인 두 개는 그대로 남는다
+    expect(html.match(/data-breaking-asset-spark/g)?.length).toBe(2);
+  });
+});
+
 describe("실물 시장 급변 — 보라색(violet) 배너", () => {
   const surgeAlert: FlashAlert = {
     ...alert,
@@ -298,6 +391,31 @@ describe("실물 시장 급변 — 보라색(violet) 배너", () => {
     expect(html).toContain("-3.1%");
     expect(html).toContain("text-cv-down");
     expect(html).not.toContain("text-cv-up");
+  });
+
+  it("실물 시장 급변 배너 안에 등락 방향 색의 미니 스파크라인을 그린다", () => {
+    const up = renderBanner("ko", {
+      ...surgeAlert,
+      sparkline: [78.1, 79.4, 80.2, 83.4],
+    });
+    expect(up).toContain("data-flash-banner-spark");
+    expect(up).toContain('data-flash-spark-tone="up"');
+    expect(up).toContain('stroke="#ef4444"');
+
+    const down = renderBanner("ko", {
+      ...surgeAlert,
+      marketSurge: { ...surgeAlert.marketSurge!, changePercent: -3.1 },
+      sparkline: [86.2, 85.0, 84.1, 83.4],
+    });
+    expect(down).toContain("data-flash-banner-spark");
+    expect(down).toContain('data-flash-spark-tone="down"');
+    expect(down).toContain('stroke="#3b82f6"');
+  });
+
+  it("실물 시장 급변 배너에 점이 없으면 그래프 자리를 두지 않는다", () => {
+    const html = renderBanner("ko", surgeAlert);
+    expect(html).not.toContain("data-flash-banner-spark");
+    expect(html).toContain("data-flash-surge-main");
   });
 
   it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {

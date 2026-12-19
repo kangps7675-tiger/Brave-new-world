@@ -59,6 +59,27 @@ describe("실물 시장 급변 후보", () => {
     const tomorrow = NOW + 86_400_000;
     expect(selectMarketSurgeCandidate([ticker("CL=F", -3.8)], shown, tomorrow)?.symbol).toBe("CL=F");
   });
+
+  it("시세 응답에 실린 스파크라인을 후보와 배너 입력까지 그대로 넘긴다", () => {
+    const candidate = selectMarketSurgeCandidate(
+      [{ ...ticker("CL=F", 4.2, 83.4), sparkline: [78.1, 79.4, 80.2, 83.4] }],
+      new Set(),
+      NOW,
+    );
+    expect(candidate?.sparkline).toEqual([78.1, 79.4, 80.2, 83.4]);
+    const input = buildMarketSurgeInput(candidate!, null);
+    expect(input.sparkline).toEqual([78.1, 79.4, 80.2, 83.4]);
+  });
+
+  it("스파크라인 점이 2개 미만이면 싣지 않는다", () => {
+    const candidate = selectMarketSurgeCandidate(
+      [{ ...ticker("CL=F", 4.2, 83.4), sparkline: [83.4] }],
+      new Set(),
+      NOW,
+    );
+    expect(candidate?.sparkline).toBeUndefined();
+    expect(buildMarketSurgeInput(candidate!, null).sparkline).toBeUndefined();
+  });
 });
 
 describe("보라색 경보 입력", () => {

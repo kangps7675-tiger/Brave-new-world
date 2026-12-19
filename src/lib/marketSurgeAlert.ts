@@ -9,6 +9,7 @@
  */
 
 import { commodityOverlayConfig } from "@/lib/commodityPolymarketOverlay";
+import { validSparkline } from "@/lib/breakingMarketLink";
 import type { FlashAlertInput } from "@/lib/flashAlert";
 import type { StockTickerItem } from "@/lib/stockTickers";
 
@@ -25,6 +26,8 @@ export type MarketSurgeCandidate = {
   direction: "up" | "down";
   /** `YYYY-MM-DD:SYMBOL:up|down` */
   key: string;
+  /** 같은 응답에 실려 온 일봉 스파크라인 — 점이 2개 미만이면 빈 값 */
+  sparkline?: number[];
 };
 
 /** UTC 날짜 — 시세가 하루 단위 지표라 경계도 UTC로 맞춘다 */
@@ -59,12 +62,14 @@ export function selectMarketSurgeCandidate(
     const key = marketSurgeCandidateKey(ticker.symbol, direction, now);
     if (shown.has(key)) continue;
     if (!best || Math.abs(change) > Math.abs(best.changePercent)) {
+      const sparkline = validSparkline(ticker.sparkline);
       best = {
         symbol: ticker.symbol,
         price: ticker.price,
         changePercent: change,
         direction,
         key,
+        ...(sparkline ? { sparkline } : {}),
       };
     }
   }
@@ -82,11 +87,13 @@ export function buildMarketSurgeInput(
   const question = linked?.question?.trim() || null;
   const probability =
     linked?.probability != null && Number.isFinite(linked.probability) ? linked.probability : null;
+  const sparkline = validSparkline(candidate.sparkline);
   return {
     kind: "market_surge",
     title: `market surge ${candidate.symbol}`,
     source: null,
     category: null,
+    ...(sparkline ? { sparkline } : {}),
     market: question
       ? { question, probability, change: null, url: linked?.url ?? null }
       : null,

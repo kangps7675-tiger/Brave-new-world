@@ -214,6 +214,8 @@ describe("checkMacroBanners · 위쪽 배너 배출", () => {
     expect(banner?.macro?.row.event.id).toBe("ecb-2026-12");
     expect(banner?.macro?.row.match?.event.id).toBe("ecb-dec");
     expect(banner?.lat).toBeNull();
+    // 임박 배너는 움직임이 없으니 스파크라인을 지어내지 않는다
+    expect(banner?.sparkline).toBeNull();
     // 다음 비교를 기준 확률을 적어 둔다
     expect(previous.get("tok-ecb")).toBe(0.9975);
     expect(previous.get("tok-boj")).toBe(0.9965);
@@ -249,6 +251,8 @@ describe("checkMacroBanners · 위쪽 배너 배출", () => {
     expect(banner?.macro?.trigger).toBe("spike");
     expect(banner?.macro?.row.event.id).toBe("boj-2026-12");
     expect(banner?.market?.change).toBeCloseTo(0.9 - 0.9965);
+    // 직전에 받아 둔 확률과 지금 확률, 실제 두 점만 그래프에 쓴다
+    expect(banner?.sparkline).toEqual([0.9965, 0.9]);
   });
 
   it("rememberMacroPrices는 붙은 시장의 대표 토큰 확률만 적는다", () => {

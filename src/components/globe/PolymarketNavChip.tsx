@@ -146,6 +146,7 @@ export function PolymarketNavChip({
     onAutoOpen: setAlertMarketId,
     rule,
     causeFor,
+    sparkFor: feed.sparkFor,
   });
 
   // Escape면 접는다. 바깥을 누르는 것은 뒤의 막(scrim)이 받는다
