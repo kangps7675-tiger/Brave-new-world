@@ -8562,8 +8562,10 @@ export function GlobeDashboard({
         />
       )}
       {/* 왼쪽 사이드 중앙 아래 — 「내 나라 영향」 국가 칩과 GPS 재밍 급증 권역 카드를 왼쪽 아이콘 도크 오른쪽(4.5rem) 기둥에 쌓는다.
-          예전에는 left-3(12px)이라 시장 카드가 도크 아이콘 위에 덮였다(2026-12-19 HUD 겹침). */}
-      {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (
+          예전에는 left-3(12px)이라 시장 카드가 도크 아이콘 위에 덮였다(2026-12-19 HUD 겹침).
+          시장 보드도 같은 4.5rem 자리에 화면 높이 가운데로 서서, 둘이 같이 뜨면 보드 아래쪽이 이 카드들에 덮였다.
+          보드를 열어 둔 동안에는 이 기둥을 그리지 않고, 보드를 닫으면 그대로 돌아온다(2026-12-19, 필성 지시). */}
+      {landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen ? null : (
         <div
           data-left-markets-dock
           className={`cv-desktop-only pointer-events-none fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-[4.5rem] ${zc("mapControl")} flex max-h-[calc(100dvh-var(--bottom-intel-stack-clearance,3.25rem)-3.5rem-5.5rem)] flex-col items-start gap-2`}

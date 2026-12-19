@@ -81,6 +81,17 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     expect(dock).not.toContain("<MarketMoversCard");
   });
 
+  it("보드를 열어 둔 동안에는 같은 왼쪽 자리의 「내 나라 영향」·GPS 재밍 기둥을 그리지 않는다 — 둘이 겹치지 않는다", () => {
+    const dash = read("../GlobeDashboard.tsx");
+    const at = dash.indexOf("data-left-markets-dock");
+    const guard = dash.slice(dash.lastIndexOf("{landingCurtainActive", at), at);
+    expect(guard).toContain("landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen ? null : (");
+    // 보드와 기둥은 같은 4.5rem 자리를 쓴다 — 그래서 함께 띄우지 않는다
+    const card = read("./MarketMoversCard.tsx");
+    expect(card).toContain("fixed left-[4.5rem] top-1/2 -translate-y-1/2");
+    expect(dash.slice(at, at + 300)).toContain("left-[4.5rem]");
+  });
+
   it("큰 창(호가창 격자 · 폴리마켓·칼시)은 독의 칸이 아니라 보드 머리의 「전체 창」이 연다", () => {
     const dash = read("../GlobeDashboard.tsx");
     expect(dash).toContain("const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false)");
