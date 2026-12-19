@@ -438,11 +438,6 @@ export function buildGlobeMapProps(
     firmsLng: (fire: FirmsFireGlobePoint) => fire.lng,
     firmsCause: (fire: FirmsFireGlobePoint) => fire.soundKind,
     firmsFrp: (fire: FirmsFireGlobePoint) => fire.frp,
-    firmsAngularRadius: (fire: FirmsFireGlobePoint) => {
-      const frp = fire.frp ?? 0;
-      const base = frp >= 50 ? 0.28 : frp >= 20 ? 0.22 : 0.17;
-      return base * getZoomOutScale(viewState.altitude);
-    },
     pointLat: (point: GlobeDisplayPoint) => point.lat,
     pointLng: (point: GlobeDisplayPoint) => point.lng,
     pointColor: (point: GlobeDisplayPoint) => {

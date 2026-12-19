@@ -1402,10 +1402,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
   const firmsLat = asFn<unknown, number>(props.firmsLat ?? props.pointLat, () => 0);
   const firmsLng = asFn<unknown, number>(props.firmsLng ?? props.pointLng, () => 0);
-  const firmsAngularRadius = asFn<unknown, number>(
-    props.firmsAngularRadius ?? props.pointRadius,
-    () => 0.2,
-  );
   const firmsCause = asFn<unknown, string>(props.firmsCause, () => "none");
   const firmsFrp = asFn<unknown, number | null | undefined>(props.firmsFrp, () => null);
 
@@ -1483,7 +1479,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     pointRadius,
     firmsLat,
     firmsLng,
-    firmsAngularRadius,
     firmsCause,
     firmsFrp,
     pathPoints,
@@ -1513,7 +1508,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     pointRadius,
     firmsLat,
     firmsLng,
-    firmsAngularRadius,
     firmsCause,
     firmsFrp,
     pathPoints,
@@ -1797,7 +1791,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       lng: a.firmsLng,
       cause: a.firmsCause,
       frp: a.firmsFrp,
-      angularRadius: a.firmsAngularRadius,
       iconId: (item) => firmsFireIconId(a.firmsCause(item)),
     });
   }, [firmsFiresData]);
@@ -5013,7 +5006,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "icon-size": FIRMS_ICON_SIZE_BY_ZOOM,
                 "icon-allow-overlap": true,
                 "icon-ignore-placement": true,
-                "icon-anchor": "bottom",
+                "icon-anchor": "center",
                 "icon-pitch-alignment": "viewport",
                 "icon-rotation-alignment": "viewport",
               }}
