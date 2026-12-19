@@ -18,16 +18,13 @@ afterEach(() => {
 
 function gate(opts: { en?: boolean; unlocked?: boolean } = {}): string {
   return renderToStaticMarkup(
-    createElement(
-      ProFeatureGate,
-      {
-        lang: opts.en ? "en" : "ko",
-        feature: "demo-panel",
-        preview: createElement("span", { "data-demo-preview": "1" }, "TOP METRIC 42"),
-        unlocked: opts.unlocked,
-      },
-      createElement("span", { "data-demo-locked": "1" }, "FULL HISTORY"),
-    ),
+    createElement(ProFeatureGate, {
+      lang: opts.en ? "en" : "ko",
+      feature: "demo-panel",
+      preview: createElement("span", { "data-demo-preview": "1" }, "TOP METRIC 42"),
+      unlocked: opts.unlocked,
+      children: createElement("span", { "data-demo-locked": "1" }, "FULL HISTORY"),
+    }),
   );
 }
 
