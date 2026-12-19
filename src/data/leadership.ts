@@ -16,6 +16,7 @@ import { EXPANSION_COUNTRIES, EXPANSION_LEADERS } from "./leadershipExpansion";
 import { EASTERN_EUROPE_COUNTRIES, EASTERN_EUROPE_LEADERS } from "./leadershipEasternEurope";
 import { INTL_ORG_COUNTRIES, INTL_ORG_LEADERS } from "./leadershipIntlOrgs";
 import { DPRK_COUNTRIES, DPRK_LEADERS } from "./leadershipDprk";
+import { IRAN_ALIAS_PATCH, IRAN_LEADERS } from "./leadershipIran";
 import { SOUTH_EUROPE_COUNTRIES, SOUTH_EUROPE_LEADERS } from "./leadershipEuropeSouth";
 import { WEST_EUROPE_COUNTRIES, WEST_EUROPE_LEADERS } from "./leadershipEuropeWest";
 import { CHINA_ALIAS_PATCH, CHINA_LEADERS } from "./leadershipChina";
@@ -1217,23 +1218,15 @@ const CORE_LEADERS: readonly Leader[] = [
     country: "ir",
     nameKo: "마지드 에브놀레자",
     nameEn: "Majid Ebn al-Reza",
-    titleKo: "국방장관 직무대행",
-    titleEn: "Acting Minister of Defense",
+    titleKo: "국방부 차관",
+    titleEn: "Deputy Minister of Defense",
     tier: 2,
-    reportsTo: "pezeshkian",
+    reportsTo: "akhlaghi",
     role: "defense",
-    since: "2026-03-02",
-    predecessor: {
-      nameKo: "아지즈 나시르자데",
-      nameEn: "Aziz Nasirzadeh",
-      endedAt: "2026-02-28",
-      reasonKo: "공습으로 사망",
-      reasonEn: "killed in airstrike",
-    },
-    summaryKo: "국방부를 대행으로 맡는다. 정식 장관 지명은 아직 없다.",
-    summaryEn: "Runs the defense ministry in an acting capacity. No permanent nominee has been put forward.",
+    since: "2026-10-18",
+    summaryKo: "국방부 차관을 맡는다. 3월부터 10월까지 국방장관을 대행했고, 10월 18일 아크라기 장관 취임 뒤 차관이 됐다.",
+    summaryEn: "Serves as deputy defense minister after acting as defense minister from March to October 2026, when Akhlaghi took office.",
     aliases: ["에브놀레자", "마지드 에브놀레자", "Majid Ebn al-Reza", "Ebn al-Reza", "Ben Reza"],
-    acting: true,
     wikiUrl: "https://en.wikipedia.org/wiki/Ministry_of_Defense_and_Armed_Forces_Logistics",
   },
   {
@@ -3522,6 +3515,17 @@ export const COUNTRIES: readonly CountryProfile[] = [
   ...INTL_ORG_COUNTRIES,
 ];
 
+/** 기존 이란 인물의 별칭에 페르시아어·다른 로마자 표기를 더한다(별도 파일의 패치 표) */
+function withIranAliasPatch(leaders: readonly Leader[]): Leader[] {
+  return leaders.map((leader) => {
+    const extra = leader.country === "ir" ? IRAN_ALIAS_PATCH[leader.id] : undefined;
+    if (!extra) return leader;
+    const merged = [...leader.aliases];
+    for (const alias of extra) if (!merged.includes(alias)) merged.push(alias);
+    return { ...leader, aliases: merged };
+  });
+}
+
 /** 화면과 보고서 매칭이 쓰는 전체 인물 목록 */
 /** 기존 중국 인물의 별칭에 병음·중문 표기를 더한다(별도 파일의 패치 표) */
 function withChinaAliasPatch(leaders: readonly Leader[]): Leader[] {
@@ -3535,9 +3539,10 @@ function withChinaAliasPatch(leaders: readonly Leader[]): Leader[] {
 }
 
 export const LEADERS: readonly Leader[] = [
-  ...withChinaAliasPatch(CORE_LEADERS),
+  ...withIranAliasPatch(withChinaAliasPatch(CORE_LEADERS)),
   ...DPRK_LEADERS,
   ...CHINA_LEADERS,
+  ...IRAN_LEADERS,
   ...EXPANSION_LEADERS,
   ...EASTERN_EUROPE_LEADERS,
   ...WEST_EUROPE_LEADERS,
