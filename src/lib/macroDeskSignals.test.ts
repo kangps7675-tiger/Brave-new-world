@@ -13,6 +13,9 @@ import {
   fredObservationsToPoints,
   inflationRegime,
   liquidityRegime,
+  MACRO_DESK_CADENCE,
+  MACRO_DESK_CADENCE_BY_SOURCE,
+  MACRO_DESK_NOTES,
   MACRO_DESK_SOURCE_URLS,
   MACRO_DESK_THRESHOLDS,
   macroFredApiUrl,
@@ -617,11 +620,13 @@ describe("fetchMacroDeskSignals", () => {
     expect(net.unit).toBe("usd_tn");
     expect(net.date).toBe("2026-12-18");
     expect(net.weeklyChange).toBe(0.05);
+    expect(net.cadenceId).toBe("mixed-weekly-daily");
     expect(liquidity!.regime?.id).toBe("expansion");
     expect(liquidity!.ladders).toHaveLength(1);
     // 구성 계열: WALCL($T) · TGA($T) · ON RRP($B)
     const walcl = liquidity!.series.find((s) => s.sourceId === "fred-walcl")!;
     expect(walcl.value).toBe(6.6);
+    expect(walcl.cadenceId).toBe("fed-weekly-thursday");
     const tga = liquidity!.series.find((s) => s.sourceId === "treasury-tga")!;
     expect(tga.value).toBe(0.9);
     const rrp = liquidity!.series.find((s) => s.sourceId === "nyfed-rrp")!;
@@ -631,14 +636,17 @@ describe("fetchMacroDeskSignals", () => {
     const move = risk!.series.find((s) => s.sourceId === "yahoo-move")!;
     expect(move.ok).toBe(true);
     expect(move.value).toBe(87);
+    expect(move.cadenceId).toBe("yahoo-delayed-15m");
     const hy = risk!.series.find((s) => s.sourceId === "fred-hy-oas")!;
     expect(hy.value).toBe(3.71);
+    expect(hy.cadenceId).toBe("fed-daily-close");
     expect(risk!.regime?.id).toBe("calm");
     expect(risk!.ladders).toHaveLength(2);
 
     const t10y2y = curve!.series.find((s) => s.sourceId === "fred-t10y2y")!;
     expect(t10y2y.unit).toBe("bps");
     expect(t10y2y.value).toBe(17);
+    expect(t10y2y.cadenceId).toBe("fed-daily-close");
     expect(curve!.regime?.id).toBe("normal");
     const dfii10 = curve!.series.find((s) => s.sourceId === "fred-dfii10")!;
     expect(dfii10.value).toBe(2.86);
@@ -650,6 +658,7 @@ describe("fetchMacroDeskSignals", () => {
     const ratio = inflation!.series.find((s) => s.sourceId === "derived-copper-gold")!;
     expect(ratio.ok).toBe(true);
     expect(ratio.value).toBe(0.001487);
+    expect(ratio.cadenceId).toBe("yahoo-delayed-15m");
     expect(inflation!.secondaryRegime?.id).toBe("copper-gold-up");
   });
 
@@ -740,6 +749,32 @@ describe("fetchMacroDeskSignals", () => {
     expect(dead.sources.every((s) => !s.ok)).toBe(true);
     expect(dead.indicators.every((i) => !i.ok)).toBe(true);
     expect(dead.indicators.every((i) => i.ladders.length === 0 && i.regime === null)).toBe(true);
+  });
+
+  it("발표 주기·지연을 계열마다 붙이고 notes에 알아보기 쉬운 출처로 적는다", () => {
+    const notes = MACRO_DESK_NOTES.join(" ");
+    expect(notes).toContain("15 minutes delayed");
+    expect(notes).toContain("business-day official closes");
+    expect(notes).toContain("every Thursday");
+    expect(notes).toContain("US Federal Reserve (St. Louis Fed)");
+    expect(notes).not.toMatch(/\bFRED\b/);
+
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["yahoo-move"]).toBe("yahoo-delayed-15m");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["yahoo-copper"]).toBe("yahoo-delayed-15m");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["yahoo-gold"]).toBe("yahoo-delayed-15m");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["fred-t10y2y"]).toBe("fed-daily-close");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["fred-dfii10"]).toBe("fed-daily-close");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["fred-t10yie"]).toBe("fed-daily-close");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["fred-hy-oas"]).toBe("fed-daily-close");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["fred-walcl"]).toBe("fed-weekly-thursday");
+    expect(MACRO_DESK_CADENCE_BY_SOURCE["derived-net-liquidity"]).toBe("mixed-weekly-daily");
+
+    expect(MACRO_DESK_CADENCE["yahoo-delayed-15m"].shortKo).toBe("약 15분 지연");
+    expect(MACRO_DESK_CADENCE["fed-daily-close"].longKo).toContain("미 연준(세인트루이스 연은) 공식 일간");
+    expect(MACRO_DESK_CADENCE["fed-daily-close"].longKo).toContain("영업일 종가");
+    expect(MACRO_DESK_CADENCE["fed-weekly-thursday"].longKo).toContain("매주 목요일");
+    expect(MACRO_DESK_CADENCE["yahoo-delayed-15m"].longEn).toContain("~15m delayed");
+    expect(MACRO_DESK_CADENCE["fed-daily-close"].longEn).toContain("US Federal Reserve (St. Louis Fed)");
   });
 
   it("URL 조립 — FRED CSV·API, Yahoo chart, RRP 기간", () => {

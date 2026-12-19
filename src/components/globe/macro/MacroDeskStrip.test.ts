@@ -321,6 +321,12 @@ describe("기관 매크로 데스크 — 접힌 줄과 지표 줄", () => {
     expect(html).toContain("data-macro-desk-regime=\"contained\"");
     expect(html).toContain("data-macro-desk-regime=\"copper-gold-up\"");
     expect((html.match(/data-macro-desk-spark/g) ?? []).length).toBe(4);
+    // 데이터 주기·지연을 지표 줄마다 적는다
+    expect(html).toContain("data-macro-desk-row-cadence=\"liquidity\"");
+    expect(html).toContain("주간 발표(목) + 일간");
+    expect(html).toContain("약 15분 지연 · 일간 종가");
+    expect(html).toContain("일간 종가 (하루~이틀 지연)");
+    expect(html).toContain("일간 종가 · 약 15분 지연");
     // 줄을 누르기 전에는 상세가 열리지 않는다
     expect(html).not.toContain("data-macro-desk-detail");
     expect(html).not.toContain("data-macro-desk-chart");
@@ -356,6 +362,17 @@ describe("기관 매크로 데스크 — 접힌 줄과 지표 줄", () => {
     // 호가창 잔량이 아니라는 단서
     expect(html).toContain("data-macro-desk-ladder-note");
     expect(html).toContain("실시간 호가 잔량이 아닙니다");
+    // 발표 주기·지연과 알아보기 쉬운 출처 표기
+    expect(html).toContain("data-macro-desk-timing=\"liquidity\"");
+    expect(html).toContain("발표 주기 · 지연");
+    expect(html).toContain("미 연준(세인트루이스 연은) 주간 발표(매주 목요일)");
+    expect(html).toContain("WALCL 주간 발표(매주 목요일)에 TGA·ON RRP 일간 값을 반영");
+    expect(html).toContain("미 재무부 일간 공시(Daily Treasury Statement)");
+    expect(html).toContain("data-macro-desk-cadence=\"fed-weekly-thursday\"");
+    expect(html).toContain("data-macro-desk-cadence=\"mixed-weekly-daily\"");
+    expect(html).toContain("title=\"미 연준(세인트루이스 연은) 공식 발표 — WALCL 연준 총자산 (주간 발표, 매주 목요일)\"");
+    // 생짜 FRED 라벨은 쓰지 않는다
+    expect(html).not.toMatch(/FRED/);
   });
 
   it("위험 지표를 펼치면 임계선(110 · 4.0%)이 래더와 차트에 들어간다", () => {
@@ -372,6 +389,13 @@ describe("기관 매크로 데스크 — 접힌 줄과 지표 줄", () => {
     expect(html).toContain("data-macro-desk-chart-threshold=\"110\"");
     expect(html).toContain("data-macro-desk-chart-threshold=\"4\"");
     expect(html).toContain("data-macro-desk-legend");
+    // 야후는 약 15분 지연, 미 연준 일간은 영업일 종가
+    expect(html).toContain("data-macro-desk-cadence=\"yahoo-delayed-15m\"");
+    expect(html).toContain("data-macro-desk-cadence=\"fed-daily-close\"");
+    expect(html).toContain("약 15분 지연");
+    expect(html).toContain("Yahoo Finance 장중 시세(약 15분 지연)");
+    expect(html).toContain("미 연준(세인트루이스 연은) 공식 일간(영업일 종가, 하루~이틀 지연)");
+    expect(html).not.toMatch(/FRED/);
   });
 
   it("금리차·인플레 지표를 펼치면 각각 두 래더와 두 축 차트가 나온다", () => {
@@ -453,6 +477,12 @@ describe("자료 없음 · 불러오는 중 · 영어", () => {
     expect(html).toContain("Stress line");
     expect(html).toContain("Not live order-book depth".replace("Not", "not"));
     expect(html).toContain("source");
+    // 영어 모드의 주기·출처 표기
+    expect(html).toContain("Release cadence · delay");
+    expect(html).toContain("US Federal Reserve (St. Louis Fed)");
+    expect(html).toContain("~15m delayed");
+    expect(html).toContain("Weekly (Thu)");
+    expect(html).toContain("Daily close");
     expect(html).not.toContain("기관 매크로 데스크");
     expect(html).not.toContain("연준 순유동성");
   });
