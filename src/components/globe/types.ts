@@ -498,6 +498,8 @@ export type HoverCard =
       rows: { label: string; value: string }[];
       meta?: string;
       hint?: string;
+      /** 구분 색 — 항행경보 구역은 앰버, 훈련 구역은 해상/육상/합동 색 */
+      tone?: "amber" | "maritime" | "land" | "joint";
     }
   | { kind: "path"; title: string; detail: string; meta?: string; body?: string; hint?: string }
   | { kind: "ocean"; title: string; detail: string; meta?: string; body?: string; hint?: string };

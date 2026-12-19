@@ -13,6 +13,14 @@ export type ExercisePlace = {
   lng: number;
   /** 해역·해협처럼 좁은 지명일수록 높다 — 같은 기사에 국가명이 같이 나와도 해역을 고른다 */
   weight: number;
+  /** 이 지명이 가리키는 훈련 성격 — 해역이면 해상, 훈련장·국가면 육상 */
+  domain: "maritime" | "land";
+  /**
+   * 지명 성격 한 줄 — 무엇을 기준으로 잡은 대표점인지 밝힌다(실시간 훈련 수치가 아니다).
+   * 예: "미 육군 국립훈련센터(NTC) — 기갑·기계화 여단 순환 훈련장"
+   */
+  noteKo?: string;
+  noteEn?: string;
   keys: RegExp[];
 };
 
@@ -25,6 +33,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 24.2,
     lng: 119.6,
     weight: 100,
+    domain: "maritime",
     keys: [/taiwan\s*strait/i, /대만\s*해협/, /타이완\s*해협/],
   },
   {
@@ -34,6 +43,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 12.5,
     lng: 114.5,
     weight: 95,
+    domain: "maritime",
     keys: [/south\s*china\s*sea/i, /\bSCS\b/, /남중국해/, /남중국\s*해/],
   },
   {
@@ -43,6 +53,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 29.0,
     lng: 125.0,
     weight: 95,
+    domain: "maritime",
     keys: [/east\s*china\s*sea/i, /동중국해/],
   },
   {
@@ -52,6 +63,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 36.0,
     lng: 123.5,
     weight: 95,
+    domain: "maritime",
     keys: [/yellow\s*sea/i, /서해(?!\s*안)/],
   },
   {
@@ -61,6 +73,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 38.0,
     lng: 131.5,
     weight: 90,
+    domain: "maritime",
     keys: [/(?<!중)동해(?!\s*안)/, /sea\s*of\s*japan/i, /\beast\s*sea\b/i],
   },
   {
@@ -70,6 +83,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 18.0,
     lng: 133.5,
     weight: 90,
+    domain: "maritime",
     keys: [/philippine\s*sea/i, /필리핀해/],
   },
   {
@@ -79,6 +93,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 20.5,
     lng: 121.0,
     weight: 90,
+    domain: "maritime",
     keys: [/luzon\s*strait/i, /루손\s*해협/],
   },
   {
@@ -88,6 +103,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 32.6,
     lng: 127.6,
     weight: 85,
+    domain: "maritime",
     keys: [/제주\s*(?:남|동|서)?(?:방)?\s*(?:해역|해상|공해상|앞바다)?/, /jeju/i],
   },
   {
@@ -97,6 +113,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 26.3,
     lng: 127.8,
     weight: 80,
+    domain: "maritime",
     keys: [/okinawa/i, /오키나와/],
   },
   {
@@ -106,6 +123,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 33.16,
     lng: 129.72,
     weight: 75,
+    domain: "maritime",
     keys: [/sasebo/i, /사세보/],
   },
   {
@@ -115,6 +133,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 35.29,
     lng: 139.67,
     weight: 75,
+    domain: "maritime",
     keys: [/yokosuka/i, /요코스카/],
   },
   {
@@ -124,6 +143,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 22.27,
     lng: 113.58,
     weight: 75,
+    domain: "maritime",
     keys: [/zhuhai/i, /주하이/],
   },
   {
@@ -133,6 +153,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 19.2,
     lng: 109.7,
     weight: 75,
+    domain: "maritime",
     keys: [/hainan/i, /하이난/],
   },
   {
@@ -142,6 +163,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 24.5,
     lng: 118.5,
     weight: 70,
+    domain: "maritime",
     keys: [/fujian/i, /푸젠|푸지엔|복건/],
   },
   {
@@ -151,6 +173,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 13.44,
     lng: 144.66,
     weight: 80,
+    domain: "maritime",
     keys: [/\bguam\b/i, /괌/],
   },
   {
@@ -160,6 +183,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 37.8,
     lng: 127.5,
     weight: 60,
+    domain: "land",
     keys: [/한반도/, /korean\s*peninsula/i],
   },
   {
@@ -169,6 +193,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 35.1,
     lng: 129.05,
     weight: 70,
+    domain: "maritime",
     keys: [/부산/, /\bbusan\b/i],
   },
   {
@@ -178,6 +203,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 36.02,
     lng: 129.4,
     weight: 70,
+    domain: "maritime",
     keys: [/포항/, /\bpohang\b/i],
   },
   {
@@ -187,6 +213,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 37.95,
     lng: 124.7,
     weight: 85,
+    domain: "maritime",
     keys: [/백령도/, /서해\s*북방한계선/, /\bNLL\b/, /연평도/],
   },
 
@@ -198,6 +225,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 57.5,
     lng: 19.0,
     weight: 95,
+    domain: "maritime",
     keys: [/baltic/i, /발트해/],
   },
   {
@@ -207,6 +235,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 43.4,
     lng: 34.0,
     weight: 95,
+    domain: "maritime",
     keys: [/black\s*sea/i, /흑해/],
   },
   {
@@ -216,6 +245,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 35.0,
     lng: 18.0,
     weight: 90,
+    domain: "maritime",
     keys: [/mediterranean/i, /지중해/],
   },
   {
@@ -225,6 +255,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 56.0,
     lng: 3.0,
     weight: 90,
+    domain: "maritime",
     keys: [/north\s*sea/i, /북해(?!\s*안)/],
   },
   {
@@ -234,6 +265,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 72.0,
     lng: 30.0,
     weight: 80,
+    domain: "maritime",
     keys: [/arctic/i, /북극해|북극권/],
   },
   {
@@ -243,6 +275,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 70.0,
     lng: 35.0,
     weight: 85,
+    domain: "maritime",
     keys: [/barents/i, /바렌츠해/],
   },
   {
@@ -252,6 +285,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 20.0,
     lng: 38.5,
     weight: 95,
+    domain: "maritime",
     keys: [/red\s*sea/i, /홍해/],
   },
   {
@@ -261,6 +295,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 12.5,
     lng: 47.0,
     weight: 95,
+    domain: "maritime",
     keys: [/gulf\s*of\s*aden/i, /아덴만/],
   },
   {
@@ -270,6 +305,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 26.5,
     lng: 56.2,
     weight: 95,
+    domain: "maritime",
     keys: [/persian\s*gulf/i, /hormuz/i, /호르무즈/, /페르시아만/],
   },
   {
@@ -279,6 +315,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 17.2,
     lng: 63.8,
     weight: 90,
+    domain: "maritime",
     keys: [/arabian\s*sea/i, /아라비아해/],
   },
   {
@@ -288,6 +325,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: -5.0,
     lng: 75.0,
     weight: 75,
+    domain: "maritime",
     keys: [/indian\s*ocean/i, /인도양/],
   },
   {
@@ -297,6 +335,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 10.0,
     lng: 95.0,
     weight: 90,
+    domain: "maritime",
     keys: [/andaman/i, /안다만해/],
   },
   {
@@ -306,6 +345,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 15.0,
     lng: 88.0,
     weight: 85,
+    domain: "maritime",
     keys: [/bay\s*of\s*bengal/i, /벵골만/],
   },
 
@@ -317,6 +357,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 18.0,
     lng: 135.0,
     weight: 70,
+    domain: "maritime",
     keys: [/western\s*pacific/i, /westpac/i, /서태평양/, /인도[-·\s]?태평양/],
   },
   {
@@ -326,6 +367,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 21.35,
     lng: -157.95,
     weight: 75,
+    domain: "maritime",
     keys: [/hawaii/i, /하와이/],
   },
   {
@@ -335,6 +377,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 61.0,
     lng: -150.0,
     weight: 75,
+    domain: "land",
     keys: [/alaska/i, /알래스카/],
   },
   {
@@ -344,6 +387,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 32.7,
     lng: -117.2,
     weight: 70,
+    domain: "maritime",
     keys: [/san\s*diego/i, /샌디에이고|샌디에고/],
   },
   {
@@ -353,6 +397,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 36.91,
     lng: -76.31,
     weight: 70,
+    domain: "maritime",
     keys: [/norfolk/i, /노퍽/],
   },
 
@@ -364,6 +409,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 23.7,
     lng: 120.9,
     weight: 40,
+    domain: "land",
     keys: [/taiwan/i, /대만|타이완/],
   },
   {
@@ -373,6 +419,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 36.5,
     lng: 138.0,
     weight: 35,
+    domain: "land",
     keys: [/japan/i, /일본(?!\s*해)/],
   },
   {
@@ -382,6 +429,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 32.0,
     lng: 110.0,
     weight: 30,
+    domain: "land",
     keys: [/china/i, /중국(?!\s*해)/, /중공군/],
   },
   {
@@ -391,6 +439,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 58.0,
     lng: 50.0,
     weight: 30,
+    domain: "land",
     keys: [/russia/i, /러시아/],
   },
   {
@@ -400,6 +449,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 39.5,
     lng: 127.0,
     weight: 35,
+    domain: "land",
     keys: [/north\s*korea/i, /북한|조선민주주의/],
   },
   {
@@ -409,6 +459,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 36.5,
     lng: 127.8,
     weight: 35,
+    domain: "land",
     keys: [/south\s*korea/i, /한국|대한민국/],
   },
   {
@@ -418,6 +469,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 12.9,
     lng: 122.0,
     weight: 40,
+    domain: "land",
     keys: [/philippines/i, /필리핀/],
   },
   {
@@ -427,6 +479,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: -2.5,
     lng: 118.0,
     weight: 40,
+    domain: "land",
     keys: [/indonesia/i, /인도네시아/],
   },
   {
@@ -436,6 +489,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 12.6,
     lng: 104.9,
     weight: 40,
+    domain: "land",
     keys: [/cambodia/i, /캄보디아/],
   },
   {
@@ -445,6 +499,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 16.0,
     lng: 107.8,
     weight: 40,
+    domain: "land",
     keys: [/vietnam/i, /베트남/],
   },
   {
@@ -454,6 +509,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: -25.0,
     lng: 134.0,
     weight: 40,
+    domain: "land",
     keys: [/australia/i, /호주/],
   },
   {
@@ -463,6 +519,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 22.0,
     lng: 79.0,
     weight: 35,
+    domain: "land",
     keys: [/india/i, /인도(?!양|네시아)/],
   },
   {
@@ -472,6 +529,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 52.0,
     lng: 19.5,
     weight: 40,
+    domain: "land",
     keys: [/poland/i, /폴란드/],
   },
   {
@@ -481,6 +539,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 57.5,
     lng: 25.0,
     weight: 45,
+    domain: "land",
     keys: [/estonia/i, /latvia/i, /lithuania/i, /에스토니아/, /라트비아/, /리투아니아/],
   },
   {
@@ -490,6 +549,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 49.0,
     lng: 32.0,
     weight: 40,
+    domain: "land",
     keys: [/ukraine/i, /우크라이나/],
   },
   {
@@ -499,6 +559,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 53.5,
     lng: 28.0,
     weight: 40,
+    domain: "land",
     keys: [/belarus/i, /벨라루스/],
   },
   {
@@ -508,6 +569,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 32.5,
     lng: 53.0,
     weight: 35,
+    domain: "land",
     keys: [/iran/i, /이란/],
   },
   {
@@ -517,6 +579,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 31.5,
     lng: 35.0,
     weight: 35,
+    domain: "land",
     keys: [/israel/i, /이스라엘/],
   },
   {
@@ -526,6 +589,7 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 15.5,
     lng: 47.5,
     weight: 35,
+    domain: "land",
     keys: [/yemen/i, /예멘/],
   },
   {
@@ -535,7 +599,252 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
     lat: 39.0,
     lng: 35.0,
     weight: 40,
+    domain: "land",
     keys: [/t[uü]rkiye/i, /turkey/i, /튀르키예|터키/],
+  },
+
+  // ── 주요 해상 훈련 해역 (대표점 — 실제 훈련 경계가 아니다)
+  {
+    id: "sea-of-okhotsk",
+    labelKo: "오호츠크해",
+    labelEn: "Sea of Okhotsk",
+    lat: 54.5,
+    lng: 149.5,
+    weight: 90,
+    domain: "maritime",
+    noteKo: "러시아 태평양함대·중국 해군 연합 순찰이 보고되는 해역 대표점",
+    noteEn: "Representative point for the Sea of Okhotsk, where Russian Pacific Fleet and Chinese naval patrols are reported",
+    keys: [/sea\s*of\s*okhotsk/i, /오호츠크해/],
+  },
+  {
+    id: "bering-sea",
+    labelKo: "베링해",
+    labelEn: "Bering Sea",
+    lat: 58.0,
+    lng: -178.0,
+    weight: 85,
+    domain: "maritime",
+    noteKo: "미·러 해안경비·해군 활동이 겹치는 북태평양 해역 대표점",
+    noteEn: "Representative point for the Bering Sea, where US and Russian coast guard and naval activity overlap",
+    keys: [/bering\s*sea/i, /베링해/],
+  },
+  {
+    id: "norwegian-sea",
+    labelKo: "노르웨이해",
+    labelEn: "Norwegian Sea",
+    lat: 66.0,
+    lng: 2.0,
+    weight: 90,
+    domain: "maritime",
+    noteKo: "나토 북부 해상 훈련·러시아 북해함대 통과가 잦은 해역 대표점",
+    noteEn: "Representative point for the Norwegian Sea — frequent NATO northern drills and Russian Northern Fleet transits",
+    keys: [/norwegian\s*sea/i, /노르웨이해/],
+  },
+  {
+    id: "gulf-of-finland",
+    labelKo: "핀란드만",
+    labelEn: "Gulf of Finland",
+    lat: 60.0,
+    lng: 26.0,
+    weight: 88,
+    domain: "maritime",
+    noteKo: "발트해 동쪽 — 핀란드·에스토니아·러시아 함정이 마주치는 해역 대표점",
+    noteEn: "Representative point for the eastern Baltic gateway where Finnish, Estonian and Russian vessels meet",
+    keys: [/gulf\s*of\s*finland/i, /핀란드만/],
+  },
+  {
+    id: "sea-of-azov",
+    labelKo: "아조우해",
+    labelEn: "Sea of Azov",
+    lat: 46.0,
+    lng: 36.5,
+    weight: 88,
+    domain: "maritime",
+    noteKo: "흑해 북동쪽 — 러시아·우크라이나 해상 긴장이 겹치는 해역 대표점",
+    noteEn: "Representative point for the Sea of Azov, a Russia–Ukraine maritime flashpoint off the Black Sea",
+    keys: [/sea\s*of\s*azov|azov\s*sea/i, /아조우해|아조프해/],
+  },
+  {
+    id: "korea-strait",
+    labelKo: "대한해협",
+    labelEn: "Korea Strait",
+    lat: 33.9,
+    lng: 128.9,
+    weight: 85,
+    domain: "maritime",
+    noteKo: "한국·일본 사이 통로 — 한미일 해상훈련이 잦은 해역 대표점",
+    noteEn: "Representative point for the Korea Strait between Korea and Japan — frequent trilateral naval drills",
+    keys: [/korea\s*strait|tsushima\s*strait/i, /대한해협|쓰시마\s*해협/],
+  },
+  {
+    id: "senkaku",
+    labelKo: "센카쿠 열도",
+    labelEn: "Senkaku / Diaoyu Islands",
+    lat: 25.75,
+    lng: 124.0,
+    weight: 88,
+    domain: "maritime",
+    noteKo: "중·일 해경·해군 접촉이 보고되는 동중국해 남단 해역 대표점",
+    noteEn: "Representative point for the southern East China Sea around the Senkaku/Diaoyu islands",
+    keys: [/senkaku|diaoyu/i, /센카쿠|댜오위다오|조어도/],
+  },
+  {
+    id: "scarborough-shoal",
+    labelKo: "스카버러 암초",
+    labelEn: "Scarborough Shoal",
+    lat: 15.15,
+    lng: 117.75,
+    weight: 88,
+    domain: "maritime",
+    noteKo: "남중국해 서부 — 중국 해경·필리핀 선박 대치가 잦은 해역 대표점",
+    noteEn: "Representative point for Scarborough Shoal in the South China Sea",
+    keys: [/scarborough\s*shoal/i, /스카버러/],
+  },
+  {
+    id: "gulf-of-thailand",
+    labelKo: "타이만",
+    labelEn: "Gulf of Thailand",
+    lat: 10.2,
+    lng: 101.5,
+    weight: 85,
+    domain: "maritime",
+    noteKo: "동남아 해군 훈련이 자주 열리는 해역 대표점",
+    noteEn: "Representative point for the Gulf of Thailand, a common Southeast Asian naval drill area",
+    keys: [/gulf\s*of\s*thailand/i, /타이만|태국만/],
+  },
+  {
+    id: "gulf-of-oman",
+    labelKo: "오만만",
+    labelEn: "Gulf of Oman",
+    lat: 24.5,
+    lng: 58.5,
+    weight: 88,
+    domain: "maritime",
+    noteKo: "호르무즈 밖 — 미·이란·중국 함정이 겹치는 해역 대표점",
+    noteEn: "Representative point for the Gulf of Oman outside Hormuz, where US, Iranian and Chinese vessels overlap",
+    keys: [/gulf\s*of\s*oman/i, /오만만/],
+  },
+  {
+    id: "strait-of-malacca",
+    labelKo: "말라카해협",
+    labelEn: "Strait of Malacca",
+    lat: 3.0,
+    lng: 100.5,
+    weight: 88,
+    domain: "maritime",
+    noteKo: "인도양·태평양을 잇는 길목 — 해상 경계·호송 훈련 해역 대표점",
+    noteEn: "Representative point for the Strait of Malacca, the Indian–Pacific chokepoint",
+    keys: [/malacca/i, /말라카/],
+  },
+  {
+    id: "kuril",
+    labelKo: "쿠릴 열도",
+    labelEn: "Kuril Islands",
+    lat: 46.0,
+    lng: 152.0,
+    weight: 85,
+    domain: "maritime",
+    noteKo: "러시아·일본 영유권 긴장 구역 — 러시아 해군 훈련이 보고되는 해역 대표점",
+    noteEn: "Representative point for the Kuril Islands, a Russia–Japan dispute where Russian naval drills are reported",
+    keys: [/kuril/i, /쿠릴/],
+  },
+
+  // ── 주요 육상 훈련장 (대표점 — 훈련장 좌표는 편집 참조점이고 공식 경계가 아니다)
+  {
+    id: "grafenwoehr",
+    labelKo: "그라펜뵈어 훈련장",
+    labelEn: "Grafenwoehr Training Area",
+    lat: 49.7,
+    lng: 11.93,
+    weight: 78,
+    domain: "land",
+    noteKo: "독일 바이에른 — 미 육군·나토 다국적 지상 훈련이 열리는 훈련장 대표점",
+    noteEn: "Bavaria, Germany — US Army and NATO multinational ground training area",
+    keys: [/grafenw(?:oe|ö)hr/i, /그라펜뵈어|그라펜뵈르/],
+  },
+  {
+    id: "salisbury-plain",
+    labelKo: "솔즈베리 플레인",
+    labelEn: "Salisbury Plain",
+    lat: 51.2,
+    lng: -1.75,
+    weight: 76,
+    domain: "land",
+    noteKo: "영국 육군 최대 훈련장 — 기갑·보병 기동 훈련 대표점",
+    noteEn: "Britain's largest army training area — armoured and infantry manoeuvre drills",
+    keys: [/salisbury\s*plain/i, /솔즈베리\s*플레인/],
+  },
+  {
+    id: "orzysz",
+    labelKo: "오르지시 훈련장",
+    labelEn: "Orzysz Training Area",
+    lat: 53.81,
+    lng: 21.95,
+    weight: 76,
+    domain: "land",
+    noteKo: "폴란드 북동부 — 나토 동부 기갑·포병 훈련장(베모보 피스키 인근) 대표점",
+    noteEn: "Northeastern Poland — NATO eastern-flank armoured and artillery training area near Bemowo Piskie",
+    keys: [/orzysz|bemowo\s*piskie|orzycka/i, /오르지시|베모보\s*피스키/],
+  },
+  {
+    id: "fort-irwin",
+    labelKo: "포트 어윈 국립훈련센터",
+    labelEn: "Fort Irwin NTC",
+    lat: 35.26,
+    lng: -116.68,
+    weight: 77,
+    domain: "land",
+    noteKo: "미 캘리포니아 모하비 — 육군 국립훈련센터(NTC) 기갑·기계화 여단 순환 훈련장 대표점",
+    noteEn: "Mojave Desert, California — US Army National Training Center (NTC) rotational ground exercise area",
+    keys: [/fort\s*irwin/i, /national\s+training\s+center|\bntc\b/i, /포트\s*어윈/],
+  },
+  {
+    id: "fort-johnson",
+    labelKo: "포트 존슨 합동훈련센터",
+    labelEn: "Fort Johnson JRTC",
+    lat: 31.04,
+    lng: -93.03,
+    weight: 74,
+    domain: "land",
+    noteKo: "미 루이지애나 — 합동훈련센터(JRTC) 육상·기동 훈련장 대표점",
+    noteEn: "Louisiana — US Army Joint Readiness Training Center (JRTC) ground exercise area",
+    keys: [/fort\s*johnson|fort\s*polk/i, /jrtc|joint\s+readiness\s+training\s+center/i, /포트\s*존슨|포트\s*폴크/],
+  },
+  {
+    id: "fort-cavazos",
+    labelKo: "포트 카바조스",
+    labelEn: "Fort Cavazos",
+    lat: 31.13,
+    lng: -97.78,
+    weight: 74,
+    domain: "land",
+    noteKo: "미 텍사스 — 기갑·포병 대규모 기동 훈련이 보고되는 기지 대표점",
+    noteEn: "Texas — US Army armoured and artillery manoeuvre base",
+    keys: [/fort\s*cavazos|fort\s*hood/i, /포트\s*카바조스|포트\s*후드/],
+  },
+  {
+    id: "yuma",
+    labelKo: "유마 시험장",
+    labelEn: "Yuma Proving Ground",
+    lat: 32.86,
+    lng: -114.4,
+    weight: 72,
+    domain: "land",
+    noteKo: "미 애리조나 — 육상 장비·포병 시험 훈련장 대표점",
+    noteEn: "Arizona — US Army ground equipment and artillery proving ground",
+    keys: [/yuma\s+proving/i, /유마\s*시험장/],
+  },
+  {
+    id: "darwin",
+    labelKo: "다윈",
+    labelEn: "Darwin",
+    lat: 12.46,
+    lng: 130.85,
+    weight: 70,
+    domain: "land",
+    noteKo: "호주 북부 — 미 해병 순환 배치·다국적 육상 훈련이 열리는 기지 대표점",
+    noteEn: "Northern Australia — US Marine rotational force and multinational land exercise area",
+    keys: [/\bdarwin\b/i, /다윈/],
   },
 ];
 

@@ -118,6 +118,7 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
           rows={hoverCard.rows}
           meta={hoverCard.meta}
           hint={hoverCard.hint}
+          tone={hoverCard.tone}
         />
       </CursorHoverCard>
     );

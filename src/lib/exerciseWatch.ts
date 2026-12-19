@@ -10,6 +10,7 @@ import type { MilitaryExercise } from "@/lib/militaryExercises";
 import {
   inferActorsFromText,
   inferCoalition,
+  inferExerciseDomain,
   theaterFromExerciseCoords,
 } from "@/lib/militaryExercises";
 import { findExercisePlace } from "@/lib/exerciseGeoIndex";
@@ -38,7 +39,7 @@ const PLAN_ONLY =
 
 const DRILL_WORD = /훈련|연습|실사격|war\s*game|live[- ]?fire|exercise|drill/i;
 const MILITARY_WORD =
-  /해군|공군|육군|해병|국방부|합참|합동참모|군사|장병|전투기|폭격기|구축함|호위함|상륙함|항모|항공모함|잠수함|군함|군용기|무인기|드론|미사일|미군|주한미군|주일미군|자위대|인민해방군|PLA|NATO|나토|연합훈련|합동훈련|해경|함대|\bnavy\b|\barmy\b|\bair force\b|\bmarines?\b|\bmilitary\b|\btroops\b|\bwarship|\bfighter\b|\bbomber\b|\bdrone|\bmissile|\bsoldiers?\b|\bfleet\b|\bcarrier\b|\btanks?\b|\blive[- ]fire\b/i;
+  /해군|공군|육군|해병|국방부|합참|합동참모|군사|장병|전투기|폭격기|구축함|호위함|상륙함|항모|항공모함|잠수함|군함|군용기|무인기|드론|미사일|미군|주한미군|주일미군|자위대|인민해방군|PLA|NATO|나토|연합훈련|합동훈련|해경|함대|기갑|포병|전차|장갑차|상륙|사단|여단|대대|기동훈련|\bnavy\b|\barmy\b|\bair force\b|\bmarines?\b|\bmilitary\b|\btroops\b|\bwarship|\bfighter\b|\bbomber\b|\bdrone|\bmissile|\bsoldiers?\b|\bfleet\b|\bcarrier\b|\btanks?\b|\barmo(?:u)?red\b|\bartillery\b|\binfantry\b|\bamphibious\b|brigade|division|battalion|mechani[sz]ed|\bhowitzer|\bmortar|\bmlrs\b|\bhimars\b|ground\s+(?:forces?|troops?)|\blive[- ]fire\b/i;
 /** 이미 끝난 훈련을 가리키는 과거형 — 계획 기사와 갈라내는 데만 쓴다 */
 const PAST_EVENT =
   /실시했|실시한|개최했|개최한|진행했|돌입했|종료했|벌였|벌인|conducted|\bheld\b|took place|kicked off/i;
@@ -201,14 +202,16 @@ export function deriveWatchedExercises(
     const planOnly = isPlanOnly(title) || isPlanOnly(primary.summary ?? "");
     if (planOnly && !official) continue;
 
-    const place = findExercisePlace(`${title} ${primary.summary ?? ""}`);
+    const blob = `${title} ${primary.summary ?? ""}`;
+    const place = findExercisePlace(blob);
     if (!place) continue;
     if (overlapsExisting(place.lat, place.lng, title, opts.existing)) continue;
 
     const announcedAt = Number.isFinite(Date.parse(primary.pubDate))
       ? new Date(Date.parse(primary.pubDate)).toISOString()
       : ingestedAt;
-    const actors = inferActorsFromText(`${title} ${primary.summary ?? ""}`);
+    const actors = inferActorsFromText(blob);
+    const domain = inferExerciseDomain(blob, place.domain);
     const sources = ordered.slice(0, 4).map((item) => ({
       name: item.publisher?.trim() || "뉴스 보도",
       url: item.link,
@@ -222,6 +225,7 @@ export function deriveWatchedExercises(
       performer: null,
       exerciseKind: official ? "official_statement" : "news_reported",
       locationLabel: place.labelKo,
+      domain,
       actors,
       coalition: inferCoalition(actors),
       theater: theaterFromExerciseCoords(place.lat, place.lng),

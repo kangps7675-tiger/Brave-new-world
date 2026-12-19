@@ -15,6 +15,8 @@ export const FIRST_SCREEN_CONFLICT_ON: Partial<Record<BooleanLayerKey, boolean>>
   showAlliedBlocs: true,
   // 선박 사건 스택(우측)의 1차 출처 — UKMTO 상선 피습·나포 경보
   showUkmtoIncidents: true,
+  // 각국 해상·육상 훈련 구역 — 폴리곤 + 작은 콜아웃
+  showMilitaryExercises: true,
 };
 
 /**
@@ -54,6 +56,8 @@ export const FIRST_SCREEN_MARITIME_ON: Partial<Record<BooleanLayerKey, boolean>>
   showNavareaWarnings: true,
   // 항행경보 안에서도 훈련·사격 통제구역은 앰버 면으로 따로 보이게 (해운 위험 첫 화면)
   showMilitaryWarningZones: true,
+  // 각국 해상·육상 훈련 구역 — 해운 첫 화면에서도 해상 훈련 구역을 본다
+  showMilitaryExercises: true,
   showAis: true,
   showAisMilitary: true,
   showAisCommercial: true,
@@ -113,6 +117,8 @@ export const FIRST_SCREEN_BREAKING_ON: Partial<Record<BooleanLayerKey, boolean>>
   showNavareaWarnings: true,
   // 항행경보 중 훈련·사격 구역만 — 앰버 빗금 면으로 바로 보이게 (등대·부표는 제외)
   showMilitaryWarningZones: true,
+  // 각국 해상·육상 군사훈련 구역 — 청록/주황 다각형 + 작은 콜아웃
+  showMilitaryExercises: true,
   // 사건이 찍힌 자리 — 깜빡이는 점 · 불꽃
   showConflictEvents: true,
   showFirmsFires: true,

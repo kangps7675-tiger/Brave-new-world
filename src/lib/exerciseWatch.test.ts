@@ -170,3 +170,47 @@ describe("dedupeWatchedExercises", () => {
     expect(merged[0].sources).toHaveLength(2);
   });
 });
+
+describe("deriveWatchedExercises — 해상·육상·합동 구분", () => {
+  it("육상 훈련장 기사는 육상으로 분류한다", () => {
+    const [ex] = deriveWatchedExercises(
+      [
+        candidate({
+          title: "U.S. Army artillery drill begins at Fort Irwin",
+          publisher: "DVIDS",
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(ex?.locationLabel).toBe("포트 어윈 국립훈련센터");
+    expect(ex?.domain).toBe("land");
+  });
+
+  it("해군·해역 기사는 해상으로 분류한다", () => {
+    const [ex] = deriveWatchedExercises(
+      [
+        candidate({
+          title: "U.S. Navy destroyer holds naval exercise in the Sea of Okhotsk",
+          publisher: "US Navy",
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(ex?.locationLabel).toBe("오호츠크해");
+    expect(ex?.domain).toBe("maritime");
+  });
+
+  it("상륙처럼 해·육이 섞인 기사는 합동으로 분류한다", () => {
+    const [ex] = deriveWatchedExercises(
+      [
+        candidate({
+          title: "U.S. Army and marines begin amphibious exercise near Darwin",
+          publisher: "DVIDS",
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(ex?.locationLabel).toBe("다윈");
+    expect(ex?.domain).toBe("joint");
+  });
+});

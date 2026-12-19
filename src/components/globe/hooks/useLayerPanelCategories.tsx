@@ -1112,7 +1112,7 @@ export function useLayerPanelCategories({
                 ? "불러오는 중…"
                 : militaryExercisesStatus === "error"
                   ? "피드 오류"
-                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 청록 구역 · 공시·OSINT`
+                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 해상·육상 구역 · 공시·OSINT`
               : "꺼짐 · 공시·OSINT · 항적은 보너스",
             checked: layerPrefs.showMilitaryExercises,
             onChange: setShowMilitaryExercises,
@@ -1597,7 +1597,7 @@ export function useLayerPanelCategories({
                 ? "불러오는 중…"
                 : militaryExercisesStatus === "error"
                   ? "피드 오류"
-                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 해상·공역 제약 신호`
+                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 해상·육상 훈련 구역`
               : "꺼짐 · 공시 기반 훈련 구역",
             checked: layerPrefs.showMilitaryExercises,
             onChange: setShowMilitaryExercises,

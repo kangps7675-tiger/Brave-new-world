@@ -582,23 +582,27 @@ export function createDashboardHtmlOverlayElement(
     return createFrictionPinElement(item.color, item.label);
   }
   if (item.displayKind === "military-exercise-html") {
-    return createMilitaryExerciseMarkerElement(item, () => {
-      deps.skipNextGlobeClickRef.current = true;
-      const exercise = deps.displayMilitaryExercises.find((candidate) => candidate.id === item.id);
-      const brief = exercise
-        ? buildExerciseBriefingContent(exercise, deps.labelLanguage === "en" ? "en" : "ko")
-        : null;
-      // 훈련 브리프도 지도가 먼저 날아가 착지한 뒤 열린다 — 창이 먼저 지도를 덮지 않게
-      if (brief && deps.flyThenOpen) {
-        deps.flyThenOpen({
-          coords: { lat: item.lat, lng: item.lng },
-          open: () => deps.setExerciseBriefing(brief),
-        });
-        return;
-      }
-      if (brief) deps.setExerciseBriefing(brief);
-      deps.flyTo(item.lat, item.lng, 0.72);
-    });
+    return createMilitaryExerciseMarkerElement(
+      item,
+      deps.labelLanguage === "en" ? "en" : "ko",
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        const exercise = deps.displayMilitaryExercises.find((candidate) => candidate.id === item.id);
+        const brief = exercise
+          ? buildExerciseBriefingContent(exercise, deps.labelLanguage === "en" ? "en" : "ko")
+          : null;
+        // 훈련 브리프도 지도가 먼저 날아가 착지한 뒤 열린다 — 창이 먼저 지도를 덮지 않게
+        if (brief && deps.flyThenOpen) {
+          deps.flyThenOpen({
+            coords: { lat: item.lat, lng: item.lng },
+            open: () => deps.setExerciseBriefing(brief),
+          });
+          return;
+        }
+        if (brief) deps.setExerciseBriefing(brief);
+        deps.flyTo(item.lat, item.lng, 0.72);
+      },
+    );
   }
   if (item.displayKind === "financial-hub-html") {
     return createFinancialHubMarkerElement(

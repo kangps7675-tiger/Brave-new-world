@@ -5,8 +5,16 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   EXERCISE_ACTOR_LABEL,
   EXERCISE_CONFIDENCE_LABEL,
+  exerciseDomain,
   type MilitaryExercise,
 } from "@/lib/militaryExercises";
+import {
+  exerciseApproxNote,
+  exerciseBriefSummaryLine,
+  exerciseDomainLabel,
+  exerciseSourcesLine,
+} from "@/lib/militaryExerciseDisplay";
+import { exerciseAnchor } from "@/lib/militaryExerciseHatch";
 
 export type ExerciseBriefingContent = {
   exerciseId: string;
@@ -20,16 +28,23 @@ export function buildExerciseBriefingContent(
   ex: MilitaryExercise,
   lang: LabelLanguage,
 ): ExerciseBriefingContent | null {
-  const lat = ex.lat;
-  const lng = ex.lng;
-  if (lat == null || lng == null) return null;
+  const anchor = exerciseAnchor(ex);
+  if (!anchor) return null;
+  const lat = anchor.lat;
+  const lng = anchor.lng;
 
   const en = lang === "en";
   const conf = EXERCISE_CONFIDENCE_LABEL[ex.confidence];
   const actors = ex.actors
     .map((a) => (en ? EXERCISE_ACTOR_LABEL[a].en : EXERCISE_ACTOR_LABEL[a].ko))
     .join(en ? ", " : "·");
-  const sources = ex.sources.map((s) => s.name).filter(Boolean).join(" · ") || (en ? "—" : "—");
+  const sources = exerciseSourcesLine(ex, 4) || (en ? "—" : "—");
+  const sourceLinks = ex.sources
+    .map((s) => s.url)
+    .filter((url): url is string => Boolean(url))
+    .slice(0, 2)
+    .join(" ");
+  const domainLabel = exerciseDomainLabel(exerciseDomain(ex), lang === "en" ? "en" : "ko");
 
   const paragraphs = [
     en
@@ -38,12 +53,16 @@ export function buildExerciseBriefingContent(
     en
       ? `Who: ${actors || "unknown"}${ex.coalition ? ` (${ex.coalition})` : ""}.`
       : `누가: ${actors || "미상"}${ex.coalition ? ` (${ex.coalition})` : ""}.`,
+    exerciseBriefSummaryLine(ex, lang === "en" ? "en" : "ko"),
     ex.summary
       ? ex.summary.slice(0, 900)
       : en
         ? "Official or open-source summary unavailable."
         : "공시나 공개 요약이 없습니다.",
-    en ? `Sources: ${sources}` : `출처: ${sources}`,
+    sourceLinks
+      ? (en ? `Sources: ${sources} — ${sourceLinks}` : `출처: ${sources} — ${sourceLinks}`)
+      : (en ? `Sources: ${sources}` : `출처: ${sources}`),
+    exerciseApproxNote(lang === "en" ? "en" : "ko"),
     ex.rfGapNote ||
       (en
         ? "North Korea, China, Russia, and Iran often hide radio tracks — treat any track as a bonus signal only."
@@ -52,7 +71,7 @@ export function buildExerciseBriefingContent(
 
   return {
     exerciseId: ex.id,
-    title: en ? `Military exercise · ${ex.title}` : `군사 훈련 · ${ex.title}`,
+    title: en ? `${domainLabel} · ${ex.title}` : `${domainLabel} · ${ex.title}`,
     paragraphs,
     lat,
     lng,

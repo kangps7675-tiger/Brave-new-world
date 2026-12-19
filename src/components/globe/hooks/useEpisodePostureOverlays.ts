@@ -295,7 +295,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     return militaryWarningZones.flatMap((zone) => militaryZoneToPaths(zone));
   }, [militaryWarningZones, showMilitaryWarningZones]);
 
-  /** 군사 훈련 → 청록 폴리곤 */
+  /** 군사 훈련 → 해상(청록)·육상(주황)·합동(보라) 폴리곤 */
   const exerciseHatchPaths = useMemo<TransportPath[]>(() => {
     if (!showMilitaryExercises || combinedMilitaryExercises.length === 0) return [];
     return militaryExercisesToPaths(combinedMilitaryExercises);
@@ -337,12 +337,13 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     showMilitaryActivity,
   ]);
 
+  /** 훈련 구역 작은 콜아웃 — 레이어를 끄면 마커도 함께 꺼진다. 줌에 맞춰 상위 활성 구역만. */
   const exerciseHtmlMarkers = useMemo(
     () =>
       showMilitaryExercises
-        ? militaryExerciseHtmlMarkers(displayMilitaryExercises)
+        ? militaryExerciseHtmlMarkers(displayMilitaryExercises, { zoom: mapZoom })
         : [],
-    [displayMilitaryExercises, showMilitaryExercises],
+    [displayMilitaryExercises, mapZoom, showMilitaryExercises],
   );
 
   useEffect(() => {
