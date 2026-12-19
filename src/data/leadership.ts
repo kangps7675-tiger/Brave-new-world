@@ -18,6 +18,7 @@ import { INTL_ORG_COUNTRIES, INTL_ORG_LEADERS } from "./leadershipIntlOrgs";
 import { DPRK_COUNTRIES, DPRK_LEADERS } from "./leadershipDprk";
 import { SOUTH_EUROPE_COUNTRIES, SOUTH_EUROPE_LEADERS } from "./leadershipEuropeSouth";
 import { WEST_EUROPE_COUNTRIES, WEST_EUROPE_LEADERS } from "./leadershipEuropeWest";
+import { CHINA_ALIAS_PATCH, CHINA_LEADERS } from "./leadershipChina";
 
 /** 자료를 확인한 날. 화면 머리말과 신임 배지 계산에 함께 쓴다. */
 export const LEADERSHIP_AS_OF = "2026-12-19";
@@ -3522,9 +3523,21 @@ export const COUNTRIES: readonly CountryProfile[] = [
 ];
 
 /** 화면과 보고서 매칭이 쓰는 전체 인물 목록 */
+/** 기존 중국 인물의 별칭에 병음·중문 표기를 더한다(별도 파일의 패치 표) */
+function withChinaAliasPatch(leaders: readonly Leader[]): Leader[] {
+  return leaders.map((leader) => {
+    const extra = leader.country === "cn" ? CHINA_ALIAS_PATCH[leader.id] : undefined;
+    if (!extra) return leader;
+    const merged = [...leader.aliases];
+    for (const alias of extra) if (!merged.includes(alias)) merged.push(alias);
+    return { ...leader, aliases: merged };
+  });
+}
+
 export const LEADERS: readonly Leader[] = [
-  ...CORE_LEADERS,
+  ...withChinaAliasPatch(CORE_LEADERS),
   ...DPRK_LEADERS,
+  ...CHINA_LEADERS,
   ...EXPANSION_LEADERS,
   ...EASTERN_EUROPE_LEADERS,
   ...WEST_EUROPE_LEADERS,

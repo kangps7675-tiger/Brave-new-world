@@ -1,6 +1,7 @@
 import type { CountryId, Leader, LeaderMention, LeadershipFeedItem } from "./types";
 import { aliasAllowed } from "./disambiguate";
 import { normalizeText } from "./trends";
+import { isChinaSeniorWatchActivity } from "./chinaSeniorWatch";
 
 /**
  * 인물 정밀 보고서에 넣을 기록을 가린다.
@@ -196,7 +197,9 @@ export function classifyHeadline(title: string, leader: Leader): "statement" | "
   if (KR_POLITICS_NOISE.test(haystack)) return null;
   if (COMMENTARY_TITLE.test(haystack)) return null;
   if (isSomebodyElsesLine(haystack, name)) return null;
-  const kind = rawKind(haystack, name);
+  // 중국 최고위급: 전구·로켓군 시찰, 정치국·중앙군사위 회의, 순방, 숙청·부재 표현은 「한 일」로 잡는다
+  let kind = rawKind(haystack, name);
+  if (!kind && leader.country === "cn" && isChinaSeniorWatchActivity(haystack)) kind = "activity";
   if (!kind || !isSubjectPosition(haystack, name, kind)) return null;
   if (kind === "activity" && NOT_DONE.test(haystack)) return null;
   if (kind === "activity" && OBJECT_MEETING.test(haystack.slice(name.end, name.end + 24))) return null;

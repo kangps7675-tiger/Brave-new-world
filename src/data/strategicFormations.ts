@@ -15,6 +15,7 @@
  */
 
 import type { SituationCallout } from "@/data/situationCalloutTypes";
+import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
 
 export type StrategicPostureVariant = "facility-allied" | "facility-crink" | "formation";
 
@@ -241,9 +242,36 @@ export const STRATEGIC_FORMATION_LABELS: StrategicPostureSeed[] = [
   },
 ];
 
+/**
+ * 대중국 OSINT 거점(로켓군 사일로·발사장·5대 전구·해군·조선소·대만해협·남중국해 암초·해외기지)을
+ * 「CRINK측 시설」 스타 마커로 합친다. 기존에 같은 자리로 있던 잔장·위린은 뺀다.
+ * 반도체·희토류·비축유 같은 산업 인프라는 이 군사 거점 레이어에 넣지 않는다(별도 chinaOsintPlaces 레이어).
+ */
+const CRINK_EXISTING_FACILITY_KEYS = new Set(["cn-zhanjiang", "cn-sanya-yulin"]);
+const STRATEGIC_CHINA_GROUPS = new Set(["amphibious", "rocket", "maritime", "lac", "overseas", "nuclear-test"]);
+
+function chinaOsintFacilitySeeds(): StrategicPostureSeed[] {
+  return CHINA_OSINT_PLACES.filter(
+    (p) =>
+      p.precision !== "region" &&
+      !CRINK_EXISTING_FACILITY_KEYS.has(p.id) &&
+      STRATEGIC_CHINA_GROUPS.has(p.group),
+  ).map((p) => ({
+    id: `fac-${p.id}`,
+    variant: "facility-crink" as const,
+    lat: p.lat,
+    lng: p.lng,
+    nameKo: p.nameKo,
+    nameEn: p.nameEn,
+    descKo: p.noteKo,
+    descEn: p.noteEn,
+  }));
+}
+
 export const ALL_STRATEGIC_POSTURE_SEEDS: StrategicPostureSeed[] = [
   ...ALLIED_STRATEGIC_FACILITIES,
   ...CRINK_STRATEGIC_FACILITIES,
+  ...chinaOsintFacilitySeeds(),
   ...STRATEGIC_FORMATION_LABELS,
 ];
 

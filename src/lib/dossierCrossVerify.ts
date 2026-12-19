@@ -73,6 +73,7 @@ import {
   westSeaGpsJamming,
 } from "@/lib/dprkOsint";
 import { DPRK_SITE_KIND_LABEL, type DprkSite } from "@/data/dprkStrategicSites";
+import { buildChinaWatch, type ChinaWatchBlock } from "@/lib/chinaOsintWatch";
 
 export type CrossLang = "ko" | "en";
 
@@ -1701,7 +1702,7 @@ export function filingsAxis(
 
 /* ── 블록 ────────────────────────────────────────────────────── */
 
-export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context" | "dprk";
+export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context" | "dprk" | "china";
 
 export type CrossBlock = {
   id: CrossBlockId;
@@ -1721,6 +1722,7 @@ const BLOCK_LABEL: Record<CrossBlockId, { ko: string; en: string }> = {
   market: { ko: "시장\n현장", en: "market\nvs signals" },
   context: { ko: "주변\n맥락", en: "context\naround" },
   dprk: { ko: "북한\n특화 신호", en: "DPRK\nsignals" },
+  china: { ko: "중국\n맥락", en: "china\ncontext" },
 };
 
 function namesOf(axes: readonly CrossAxis[], lang: CrossLang): string {
@@ -2421,6 +2423,8 @@ export type CrossVerifyResult = {
   market: MarketCheck | null;
   context: ContextCheck | null;
   dprk: DprkCheck | null;
+  /** 대중국 특화 맥락 — 거점·센서가 걸릴 때만 만든다. 없으면 null */
+  china?: ChinaWatchBlock | null;
 };
 
 export function buildCrossVerify(args: {
@@ -2488,6 +2492,36 @@ export function buildCrossVerify(args: {
     lang: args.lang,
   });
 
+  // 대중국 특화 맥락 — 중국 거점 반경에 들거나 제목에 중국 거점·수출통제 문구가 있을 때만.
+  const china = buildChinaWatch({
+    lat: args.item.lat,
+    lng: args.item.lng,
+    at: args.item.at,
+    text: dossierEventText(args.item),
+    signals: { heat: args.signals.heat, loadedFires: args.signals.loaded.fires },
+    ais: args.ais,
+    aircraft: args.aircraft,
+    quakes: args.quakes,
+    lang: args.lang,
+  });
+  const chinaBlock: CrossBlock | null = china
+    ? {
+        id: "china",
+        label: china.label,
+        headline: china.headline,
+        detail: china.detail,
+        axes: china.axes.map((row) => ({
+          id: row.id,
+          state: row.state,
+          detail: row.detail,
+          href: null,
+          raw: row.raw,
+          at: row.at,
+        })),
+        tone: china.tone,
+      }
+    : null;
+
   const context = buildContextCheck({
     item: args.item,
     energyAnomalies: args.energyAnomalies,
@@ -2508,8 +2542,8 @@ export function buildCrossVerify(args: {
     market?.block,
     context?.block,
     dprk?.block,
+    chinaBlock,
   ].filter((block): block is CrossBlock => Boolean(block));
-
   const candidates: CrossBadge[] = [];
   if (statement?.verdict === "mismatch") {
     candidates.push({
@@ -2587,6 +2621,7 @@ export function buildCrossVerify(args: {
     market,
     context,
     dprk,
+    china,
   };
 }
 
