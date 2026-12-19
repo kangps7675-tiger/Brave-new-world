@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { BreakingAssetChip } from "@/components/globe/FlashAlertOverlay";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { LineIcon } from "@/components/ui/LineIcon";
@@ -11,10 +12,21 @@ import { M2LiquidityChart } from "@/components/globe/macro/M2LiquidityChart";
 import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
 import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
+import { AssetDetailCard } from "@/components/globe/markets/AssetDetailCard";
+import { LeadLagBadge, LeadLagRadarStrip } from "@/components/globe/markets/LeadLagRadarStrip";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
+import { useLeadLagSignals } from "@/hooks/useLeadLagSignals";
 import { useDeferredMount } from "@/hooks/useDeferredMount";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
+import { openDeepReport } from "@/lib/deepReportOpen";
+import type { AssetDeepReportTarget } from "@/lib/assetSignalLink";
+import {
+  evaluateLeadLagForMarkets,
+  leadLagByMarketId,
+  type LeadLagNewsItem,
+  type MarketLeadLag,
+} from "@/lib/marketLeadLag";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
@@ -64,6 +76,15 @@ import { zc } from "@/lib/uiStack";
  * 호가창과 1개월 확률 이력, 선물·옵션·환율·방산 주식 줄은 최근 30일 일봉 종가 분포 사다리와 가격
  * 그래프다. 실시간 호가가 아닌 값은 «실시간 호가 아님»으로 밝힌다. 보드 아래에는 M2 통화량
  * 유동성 그래프를 붙인다.
+ *
+ * 2026-12-19 트레이더 보드 1단계 — 세 가지를 더 붙였다.
+ *  - 「실물 선행신호 ↔ 시장 시차」 띠: 해협 통항·EU 가스·영국·독일 전력·1차 공식 문서·전선 속보가
+ *    걸린 마켓의 24시간 변동이 아직 작으면 「선행신호 N건 · 시장 +1.1%p」로, 이미 함께 움직였으면
+ *    「동반 반응」으로 가른다. 신호 개수는 지금 받아 온 피드에서만 센다.
+ *  - 차트 촉발 마커와 고래 체결 테이프: 호가창 차트 위에 공식 문서·속보·$50K 이상 체결을 시각에
+ *    맞춰 꽂고, 차트 아래에 「$84K YES @ 64¢ · 3분 전」 꼴의 체결을 적는다.
+ *  - 개별 자산 상세 카드: 선물·옵션·환율·방산주식 줄을 누르면 넓은 판이 열린다. 큰 차트,
+ *    그 자산에 바로 닿는 신호, 「심층 보고서 열기 →」(장기 사안)까지 한 화면에 둔다.
  *
  * 자리는 왼쪽 독 바로 오른쪽(4.5rem — 왼쪽 아이콘 도크를 가리지 않는 자리)이다 — 독과 같이 화면 높이 가운데에 서고,
  * 안에서 스크롤한다(2026-12-19 왼쪽 HUD 겹침 수정과 같은 왼쪽 기준).
@@ -137,6 +158,8 @@ export function MarketMoversCard({
   const [assetFilter, setAssetFilter] = useState<MarketAssetFilter>("all");
   // 펼쳐 둔 호가창 스타일 차트 한 줄 — 같은 줄을 다시 누르면 접힌다
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  // 개별 자산 상세 카드로 크게 연 심볼
+  const [detailSymbol, setDetailSymbol] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -203,6 +226,18 @@ export function MarketMoversCard({
   );
   const marketById = useMemo(() => new Map(markets.map((market) => [market.id, market])), [markets]);
 
+  // 실물 선행신호(Lead-Lag) — 받아 온 피드에서만 세고, 마켓별로 묶어 띠와 줄 배지에 쓴다
+  const leadLag = useLeadLagSignals({ enabled: true, lang, news });
+  const leadLagSignalKey = leadLag.signals;
+  const leadLagTop = useMemo(
+    () => evaluateLeadLagForMarkets(markets, leadLagSignalKey, now, en ? "en" : "ko", 3),
+    [markets, leadLagSignalKey, now, en],
+  );
+  const leadLagByMarket = useMemo(
+    () => leadLagByMarketId(markets, leadLagSignalKey, now, en ? "en" : "ko"),
+    [markets, leadLagSignalKey, now, en],
+  );
+
   const toggleExpand = (key: string) => {
     setExpandedKey((prev) => (prev === key ? null : key));
   };
@@ -267,6 +302,13 @@ export function MarketMoversCard({
       <div className="min-h-0 flex-1 overflow-y-auto">
           {/* 교차 조건 경보 — 트레이더가 세운 조합이 맞선 순간을 보드 안에서 세운다 */}
           <ConditionalAlertsPanel lang={lang} />
+          <LeadLagRadarStrip
+            evaluations={leadLagTop}
+            lang={lang}
+            variant="terminal"
+            onOpenMarket={onOpenMarket}
+            tr={tr}
+          />
           {leads.length > 0 ? (
             <ul className="divide-y divide-cv-info/25 border-b border-cv-termLine/60 bg-cv-info/10" data-market-leads>
               {leads.map((lead) => (
@@ -281,6 +323,8 @@ export function MarketMoversCard({
                   expanded={expandedKey === `lead:${lead.market.id}`}
                   onToggle={() => toggleExpand(`lead:${lead.market.id}`)}
                   onOpenMarket={onOpenMarket}
+                  leadLag={leadLagByMarket.get(lead.market.id) ?? null}
+                  catalystNews={news}
                 />
               ))}
             </ul>
@@ -298,6 +342,8 @@ export function MarketMoversCard({
                   expanded={expandedKey === `spread:${match.polymarketId}`}
                   onToggle={() => toggleExpand(`spread:${match.polymarketId}`)}
                   onOpenMarket={onOpenMarket}
+                  leadLag={leadLagByMarket.get(match.polymarketId) ?? null}
+                  catalystNews={news}
                 />
               ))}
             </ul>
@@ -315,6 +361,8 @@ export function MarketMoversCard({
                   expanded={expandedKey === `mover:${mover.market.id}`}
                   onToggle={() => toggleExpand(`mover:${mover.market.id}`)}
                   onOpenMarket={onOpenMarket}
+                  leadLag={leadLagByMarket.get(mover.market.id) ?? null}
+                  catalystNews={news}
                 />
               ))}
             </ul>
@@ -333,9 +381,37 @@ export function MarketMoversCard({
             state={tickersState}
             onFilterChange={setAssetFilter}
             onSelect={selectAsset}
+            onOpenDetail={setDetailSymbol}
             expandedSymbol={expandedSymbol}
             onToggleSymbol={(symbol) => toggleExpand(`asset:${symbol}`)}
           />
+          {detailSymbol
+            ? (() => {
+                const detailRow = tickers.find((ticker) => ticker.symbol === detailSymbol && ticker.price != null) ?? null;
+                if (!detailRow || typeof document === "undefined") return null;
+                return createPortal(
+                  <AssetDetailCard
+                    row={detailRow}
+                    lang={lang}
+                    signals={leadLag.signals}
+                    dispatches={leadLag.records}
+                    news={news}
+                    now={now}
+                    onClose={() => setDetailSymbol(null)}
+                    onOpenBreaking={() => {
+                      const symbol = detailRow.symbol;
+                      setDetailSymbol(null);
+                      selectAsset(symbol);
+                    }}
+                    onOpenDeepReport={(target: AssetDeepReportTarget) => {
+                      setDetailSymbol(null);
+                      openDeepReport(target);
+                    }}
+                  />,
+                  document.body,
+                );
+              })()
+            : null}
           {/* 미국 M2 통화량 — 미 연준 공식 통계 24개월 영역 그래프 */}
           <M2LiquidityChart
             lang={lang}
@@ -368,6 +444,7 @@ export function MarketAssetBoardView({
   state,
   onFilterChange,
   onSelect,
+  onOpenDetail,
   expandedSymbol = null,
   onToggleSymbol,
 }: {
@@ -377,6 +454,8 @@ export function MarketAssetBoardView({
   state: StockTickersState;
   onFilterChange: (filter: MarketAssetFilter) => void;
   onSelect: (symbol: string) => void;
+  /** 자산 줄을 누르면 개별 자산 상세 카드를 연다 — 없으면 그 자리에서 펼친다 */
+  onOpenDetail?: (symbol: string) => void;
   /** 호가창 스타일 차트를 펼쳐 둔 심볼 */
   expandedSymbol?: string | null;
   onToggleSymbol?: (symbol: string) => void;
@@ -470,6 +549,7 @@ export function MarketAssetBoardView({
                       onSelect={onSelect}
                       expanded={expandedSymbol === row.symbol}
                       onToggle={() => onToggleSymbol?.(row.symbol)}
+                      onOpenDetail={onOpenDetail ? () => onOpenDetail(row.symbol) : undefined}
                     />
                   ))}
                 </ul>
@@ -542,12 +622,14 @@ function MarketAssetRowView({
   onSelect,
   expanded = false,
   onToggle,
+  onOpenDetail,
 }: {
   row: MarketAssetRow;
   lang: LabelLanguage;
   onSelect: (symbol: string) => void;
   expanded?: boolean;
   onToggle?: () => void;
+  onOpenDetail?: () => void;
 }) {
   const en = lang === "en";
   const name = tickerDisplayName(row.symbol, lang);
@@ -567,9 +649,10 @@ function MarketAssetRowView({
     >
       <button
         type="button"
-        onClick={() => onToggle?.()}
+        onClick={() => (onOpenDetail ? onOpenDetail() : onToggle?.())}
         title={title}
         aria-expanded={expanded}
+        aria-haspopup={onOpenDetail ? "dialog" : undefined}
         aria-label={`${name} ${row.symbol}, ${price}, ${changeLabel}`}
         className={`flex w-full items-center gap-2 px-2.5 py-1 text-left transition hover:bg-cv-termLine/40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber ${
           expanded ? "bg-cv-termPanel/70" : ""
@@ -602,6 +685,8 @@ export function MoverRow({
   expanded = false,
   onToggle,
   onOpenMarket,
+  leadLag = null,
+  catalystNews,
 }: {
   mover: MarketMover;
   en: boolean;
@@ -611,6 +696,9 @@ export function MoverRow({
   expanded?: boolean;
   onToggle?: () => void;
   onOpenMarket: (marketId: string) => void;
+  /** 실물 선행신호 ↔ 시장 시차 평가 — 걸린 신호가 있을 때만 배지·인사이트가 붙는다 */
+  leadLag?: MarketLeadLag | null;
+  catalystNews?: readonly LeadLagNewsItem[];
 }) {
   const { market, deltaPp, cause, chips } = mover;
   const up = deltaPp >= 0;
@@ -640,8 +728,9 @@ export function MoverRow({
           <span className="text-cv-termMuted">{en ? "24h" : "24시간"}</span>
         </span>
       </button>
+      <LeadLagBadge evaluation={leadLag} lang={lang} variant="terminal" />
       {expanded ? (
-        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} />
+        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} news={catalystNews} now={now} />
       ) : null}
       <p className="mt-1.5 text-micro leading-snug text-cv-text2">
         {cause ? (
@@ -764,6 +853,8 @@ export function LeadRow({
   expanded = false,
   onToggle,
   onOpenMarket,
+  leadLag = null,
+  catalystNews,
 }: {
   lead: LeadSignal;
   prices: PolymarketHistoryPoint[] | null | undefined;
@@ -774,6 +865,8 @@ export function LeadRow({
   expanded?: boolean;
   onToggle?: () => void;
   onOpenMarket: (marketId: string) => void;
+  leadLag?: MarketLeadLag | null;
+  catalystNews?: readonly LeadLagNewsItem[];
 }) {
   const { market, news, deltaPp, chips, reasons } = lead;
   const timing = timingLines(prices, news.at, now, en);
@@ -805,8 +898,9 @@ export function LeadRow({
           <span className="text-cv-termMuted">{en ? "24h" : "24시간"}</span>
         </span>
       </button>
+      <LeadLagBadge evaluation={leadLag} lang={lang} variant="terminal" />
       {expanded ? (
-        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} />
+        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} news={catalystNews} now={now} />
       ) : null}
       {timing ? (
         <ul className="mt-1 space-y-0.5 font-mono text-micro leading-snug text-cv-text2" data-lead-timing>
@@ -847,6 +941,9 @@ export function SpreadRow({
   expanded = false,
   onToggle,
   onOpenMarket,
+  leadLag = null,
+  catalystNews,
+  now,
 }: {
   match: KalshiSpreadMatch;
   /** 폴리마켓 tokenId를 얻기 위한 마켓 — 목록에 없으면 null */
@@ -857,6 +954,10 @@ export function SpreadRow({
   expanded?: boolean;
   onToggle?: () => void;
   onOpenMarket: (marketId: string) => void;
+  leadLag?: MarketLeadLag | null;
+  catalystNews?: readonly LeadLagNewsItem[];
+  /** 차트 촉발 마커·테이프의 상대 시각 기준 */
+  now?: number;
 }) {
   const pct = (p: number) => `${Math.round(p * 100)}%`;
   return (
@@ -878,8 +979,9 @@ export function SpreadRow({
         {tr(match.polymarketQuestion)}
       </button>
       {expanded ? (
-        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} />
+        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} news={catalystNews} now={now} />
       ) : null}
+      <LeadLagBadge evaluation={leadLag} lang={lang} variant="terminal" />
       <span className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono text-micro leading-snug">
         <span className="text-cv-text2">
           {en ? "Polymarket" : "폴리마켓"} {pct(match.polymarketProbability)}

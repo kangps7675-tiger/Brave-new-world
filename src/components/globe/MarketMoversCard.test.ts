@@ -5,6 +5,7 @@ import { LeadRow, MarketAssetBoardView, MoverRow, SpreadRow } from "./MarketMove
 import { buildMarketAssetGroups } from "@/lib/marketAssetBoard";
 import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
 import type { LeadSignal } from "@/lib/marketLeadSignals";
+import type { MarketLeadLag } from "@/lib/marketLeadLag";
 import type { MarketMover } from "@/lib/marketMovers";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -385,5 +386,94 @@ describe("Polymarket 줄의 호가창 스타일 차트 펼침", () => {
     );
     expect(withoutMarket).toContain('data-orderbook-panel="polymarket-missing"');
     expect(withoutMarket).toContain("차트를 열지 못했습니다");
+  });
+});
+
+describe("실물 선행신호 시차 배지 — 예측시장 줄", () => {
+  const leadLag: MarketLeadLag = {
+    market: polymarketMarket({ change24h: 0.011 }),
+    deltaPp: 1.1,
+    state: "muted",
+    signals: [
+      {
+        id: "chokepoint:choke-hormuz",
+        kind: "chokepoint",
+        tags: ["hormuz"],
+        subjects: ["hormuz"],
+        actions: [],
+        terms: [],
+        label: "호르무즈 통항 −23.5%",
+        detail: "최근 7일 일평균 45.2척 · 기준선 59.1척 대비 −23.5%",
+        statement: "호르무즈 통항 7일 평균이 기준선 59.1척 대비 −23.5%(45.2척)입니다.",
+        source: "IMF PortWatch",
+        at: NOW - 3_600_000,
+        tone: "alert",
+        weight: 23.5,
+        url: null,
+      },
+    ],
+    count: 1,
+    badge: "선행신호 1건 · 시장 +1.1%p",
+    insight: "호르무즈 통항 7일 평균이 기준선 59.1척 대비 −23.5%(45.2척)입니다. 이 마켓은 24시간 +1.1%p에 머물렀습니다.",
+  };
+
+  it("잠잠한 사안 줄에 «선행신호 1건 · 시장 +1.1%p»와 인사이트가 붙는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(LeadRow, {
+        lead: lead(),
+        prices: null,
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        now: NOW,
+        onOpenMarket: () => {},
+        leadLag,
+      }),
+    );
+    expect(html).toContain('data-leadlag-badge="muted"');
+    expect(html).toContain("선행신호 1건 · 시장 +1.1%p");
+    expect(html).toContain("이 마켓은 24시간 +1.1%p에 머물렀습니다.");
+    expect(html).toContain('data-leadlag-insight');
+  });
+
+  it("움직인 사안 줄과 괴리 줄에도 같은 배지가 붙고, 평가가 없으면 붙지 않는다", () => {
+    const moverHtml = renderToStaticMarkup(
+      createElement(MoverRow, {
+        mover: mover(),
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        now: NOW,
+        onOpenMarket: () => {},
+        leadLag: { ...leadLag, state: "priced-in", badge: "동반 반응 · 시장 +8.2%p" },
+      }),
+    );
+    expect(moverHtml).toContain('data-leadlag-state="priced-in"');
+    expect(moverHtml).toContain("동반 반응 · 시장 +8.2%p");
+
+    const spreadHtml = renderToStaticMarkup(
+      createElement(SpreadRow, {
+        match: SPREAD,
+        market: polymarketMarket(),
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        onOpenMarket: () => {},
+        leadLag,
+      }),
+    );
+    expect(spreadHtml).toContain('data-leadlag-badge="muted"');
+
+    const without = renderToStaticMarkup(
+      createElement(MoverRow, {
+        mover: mover(),
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        now: NOW,
+        onOpenMarket: () => {},
+      }),
+    );
+    expect(without).not.toContain("data-leadlag");
   });
 });
