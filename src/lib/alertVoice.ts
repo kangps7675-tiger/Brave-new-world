@@ -1,12 +1,12 @@
 /**
- * Flash 경보음 — 종류마다 다른 소리. 지정학 모스는 2초, 나머지는 0.5초 안에 끝난다.
+ * Flash 경보음 — 종류마다 다른 소리. 지정학 모스는 4초, 나머지는 0.5초 안에 끝난다.
  *
  * 음원 파일을 받지 않고 Web Audio로 그 자리에서 합성한다. 첫 경보가 늦지 않고 라이선스도 붙지 않는다.
  * 길고 요란한 소리는 몇 번 듣고 나면 끄게 된다. 그래서 짧게 때리고 빨리 사라지게 만들고,
  * 소리만 듣고도 무슨 경보인지 알 수 있게 네 갈래의 첫 소리를 서로 다르게 했다.
  *
- *  - 지정학 속보(`geo`): 모스 타전음 2초(필성 지시, 2026-12-19). 1kHz 높은 신호음으로
- *    «FLASH»를 모스 부호로 친다(..-. .-.. .- ... ....). 한 점이 약 42ms라 빠르고 또박또박하다.
+ *  - 지정학 속보(`geo`): 모스 타전음 4초(필성 지시, 2026-12-19 — 2초에서 4초로 늘림). 1kHz 높은 신호음으로
+ *    «FLASH»를 모스 부호로 친다(..-. .-.. .- ... ....). 한 점이 약 85ms라 또박또박하다.
  *  - 거시경제·투자(`macro`): 돈이 들어오는 소리. «차-칭». 동전이 쓸리는 짧은 잡음 뒤에
  *    높은 종 두 개가 4도 위로 올라간다. 매크로 발표 결과·연결 시장 급변, 거시 큰 속보,
  *    국책·인프라 투자, 1차 공시·FMS가 쓴다.
@@ -62,8 +62,8 @@ export type VoiceLayer = ToneLayer | NoiseLayer;
 /** 지정학 모스를 뺀 경보음은 이 안에서 끝난다 */
 export const ALERT_VOICE_MAX_MS = 500;
 
-/** 지정학 속보 모스 타전 길이 */
-export const MORSE_FLASH_MS = 2_000;
+/** 지정학 속보 모스 타전 길이 — 상단 Flash «지정학 속보»의 모스가 이만큼 길게 울린다 */
+export const MORSE_FLASH_MS = 4_000;
 
 /** 갈래별 기본 음량 — 층 하나의 꼭대기는 이 값 × 층의 gain */
 export const ALERT_VOICE_GAIN: Record<AlertSoundFamily, number> = {
@@ -124,7 +124,7 @@ function coinBell(atMs: number, freq: number, durationMs: number, gain: number):
 }
 
 function geoVoice(grade: AlertSoundGrade): VoiceLayer[] {
-  // «FLASH» 다섯 글자 47단위를 2초에. 작은 경보는 첫 글자 F만 같은 빠르기로
+  // «FLASH» 다섯 글자 47단위를 4초에. 작은 경보는 첫 글자 F만 같은 빠르기로
   if (grade === "flash") return morseVoice("FLASH", MORSE_FLASH_MS, 1);
   return morseVoice("F", Math.round((MORSE_FLASH_MS * 9) / 47), 0.85);
 }
