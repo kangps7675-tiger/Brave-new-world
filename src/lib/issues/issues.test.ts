@@ -78,6 +78,12 @@ describe("matchesIssue", () => {
     expect(issuesOf(ISSUE_CANDIDATES, { title: "Standoff at Scarborough Shoal" })).toContain("south-china-sea");
     expect(issuesOf(ISSUE_CANDIDATES, { title: "Venezuela after the strikes" })).toContain("venezuela");
   });
+
+  it("matches the allied nuclear threshold issue only with allied nuclear wording", () => {
+    expect(matchesIssue(issue("allied-nuclear"), { title: "Poland seeks NATO nuclear sharing" })).toBe(true);
+    expect(matchesIssue(issue("allied-nuclear"), { title: "Japan reviews non-nuclear principles" })).toBe(true);
+    expect(matchesIssue(issue("allied-nuclear"), { title: "South Korea exports semiconductors" })).toBe(false);
+  });
 });
 
 describe("collect", () => {

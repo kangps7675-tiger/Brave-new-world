@@ -19,6 +19,7 @@ import type { CentralBankItem } from "@/lib/centralBankFeed";
 import type { EuGasStoragePayload } from "@/lib/euGasStorage";
 import {
   aisAxis,
+  buildAlliedNuclearCheck,
   buildCrossVerify,
   buildMaritimeCheck,
   buildStatementCheck,
@@ -1164,5 +1165,51 @@ describe("대북한 특화 교차감시", () => {
     expect(axes.find((axis) => axis.id === "gpsjam")?.state).toBe("hit");
     expect(axes.find((axis) => axis.id === "adsb")?.state).toBe("hit");
     expect(result.badges.map((badge) => badge.id)).toContain("dprk-signal");
+  });
+});
+
+describe("동맹국 핵 임계·핵확산 도미노 블록", () => {
+  it("CRINK 핵·미사일 도발 사건에 동맹국 핵 도미노 맥락과 검증 원문 링크를 붙인다", () => {
+    const kr = item({
+      title: "North Korea ICBM test raises doubts over US extended deterrence in South Korea",
+      place: "south-korea",
+      lat: 37.55,
+      lng: 126.99,
+    });
+    const result = buildCrossVerify({ item: kr, signals: signalSet(), lang: "ko" });
+    expect(result.alliedNuclear).not.toBeNull();
+    const block = result.blocks.find((row) => row.id === "alliednuclear");
+    expect(block).toBeTruthy();
+    expect(block?.headline.ko).toContain("직접 인과는 미확인");
+    const axis = block?.axes.find((row) => row.id === "alliednuclear");
+    expect(axis?.state).toBe("hit");
+    expect(axis?.detail.ko).toContain("확장억제 균열에 따른 동맹국 핵 논의 연동 가능성");
+    expect(axis?.detail.ko).toContain("직접 인과는 미확인");
+    expect(axis?.links?.length).toBeGreaterThanOrEqual(3);
+    expect(axis?.links?.every((link) => link.url.startsWith("https://"))).toBe(true);
+    expect(axis?.raw).toContain("https://");
+    expect(result.badges.some((badge) => badge.id === "allied-nuclear-ripple")).toBe(true);
+  });
+
+  it("동맹국 핵과 무관한 사건에는 블록을 만들지 않는다", () => {
+    const result = buildCrossVerify({
+      item: item({ title: "Airstrike hits ammunition depot near Homs", place: "syria" }),
+      signals: signalSet(),
+      lang: "ko",
+    });
+    expect(result.alliedNuclear).toBeNull();
+    expect(result.blocks.some((row) => row.id === "alliednuclear")).toBe(false);
+    expect(buildAlliedNuclearCheck({ item: item(), lang: "en" })).toBeNull();
+  });
+
+  it("영어 사건 글에는 영어로만 적는다", () => {
+    const result = buildCrossVerify({
+      item: item({ title: "Poland asks for NATO nuclear sharing and a French nuclear umbrella", place: "poland" }),
+      signals: signalSet(),
+      lang: "en",
+    });
+    const block = result.blocks.find((row) => row.id === "alliednuclear");
+    expect(block?.headline.en).toContain("no direct causal link confirmed");
+    expect(block?.axes[0]?.detail.en).not.toMatch(/[가-힣]/);
   });
 });

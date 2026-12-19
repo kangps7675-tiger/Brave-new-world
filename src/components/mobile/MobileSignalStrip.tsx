@@ -25,6 +25,7 @@ import { BgpRoutingSection, type BgpRoutingFeedState } from "@/components/globe/
 import { SecDscaLivePanel } from "@/components/globe/SecDscaLivePanel";
 import { useSecDscaLive } from "@/components/globe/hooks/useSecDscaLive";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
+import { AlliedNuclearWatchPanel } from "@/components/globe/AlliedNuclearWatchPanel";
 import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
 import type { EuGasStoragePayload } from "@/lib/euGasStorage";
 import type { PowerGridPayload } from "@/lib/powerGrid";
@@ -41,7 +42,7 @@ const WARN = "#B03A2E";
 /** A4 원문 창에 세울 1등급 공식 원문 수 — 폰에서 이전·다음으로 넘겨 보기 좋은 만큼 */
 export const MOBILE_A4_RECORDS_LIMIT = 12;
 
-export type MobileSignalSheetKind = "energy" | "bgp" | "filings" | "thinktank";
+export type MobileSignalSheetKind = "energy" | "bgp" | "filings" | "thinktank" | "alliednuclear";
 
 /**
  * 첫 화면이 뜬 뒤에만 데이터를 묻는다. 폰 첫 부팅(사건 목록·지도)이 끝나기 전에
@@ -249,6 +250,30 @@ export function MobileSignalStripView({
         </span>
       </button>
 
+      <button
+        type="button"
+        onClick={() => onOpenSheet("alliednuclear")}
+        className={rowButton}
+        style={{ borderColor: RULE }}
+        data-mobile-signal="alliednuclear"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-1.5 text-micro">
+            <span className="font-bold" style={{ color: INK }}>
+              {en ? "Allied nuclear threshold" : "동맹국 핵 임계 감시"}
+            </span>
+            <span className="ml-auto shrink-0 text-micro" style={{ color: MUTED }} aria-hidden>
+              ›
+            </span>
+          </span>
+          <span className="mt-0.5 block truncate text-micro leading-snug" style={{ color: BODY }}>
+            {en
+              ? "Korea · Japan · Poland · Germany/EU · Saudi Arabia · Taiwan — verified sources"
+              : "한국·일본·폴란드·독일/EU·사우디·대만 — 정책 논의·시그널·임계점과 원문 링크"}
+          </span>
+        </span>
+      </button>
+
       {capex.length > 0 ? (
         <ul className="border-t" style={{ borderColor: RULE }} data-mobile-signal-capex-list>
           {capex.map((signal) => (
@@ -296,6 +321,7 @@ const SHEET_TITLE: Record<MobileSignalSheetKind, { ko: string; en: string }> = {
   bgp: { ko: "BGP 라우팅 경보", en: "BGP routing early warning" },
   filings: { ko: "긴급공시·무기수출 · 원문 A4", en: "Filings · Arms sales · A4" },
   thinktank: { ko: "싱크탱크 분석", en: "Think tank analysis" },
+  alliednuclear: { ko: "동맹국 핵 임계 감시", en: "Allied nuclear threshold" },
 };
 
 function MobileSignalSheet({
@@ -351,6 +377,7 @@ function MobileSignalSheet({
           {kind === "bgp" ? <BgpRoutingSection lang={lang} compact /> : null}
           {kind === "filings" ? <FilingsSheetBody lang={lang} /> : null}
           {kind === "thinktank" ? <ThinkTankFeedPanel lang={lang} compact /> : null}
+          {kind === "alliednuclear" ? <AlliedNuclearWatchPanel en={en} compact /> : null}
         </div>
       </div>
     </div>

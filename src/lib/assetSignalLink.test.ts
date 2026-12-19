@@ -217,4 +217,14 @@ describe("deepReportTargetForAsset — 심층 보고서로 이어지는 사안",
     expect(newsMatchesAsset("CL=F", "Iran launches missile strikes on Gulf shipping routes")).toBe(true);
     expect(newsMatchesAsset("CL=F", "Fed holds rates steady")).toBe(false);
   });
+
+  it("방산 자산은 동맹국 핵 임계 감시 지역과 장기 사안에 닿는다", () => {
+    expect(assetProfileFor("LMT").dispatchRegions).toEqual(
+      expect.arrayContaining(["south-korea", "japan", "poland", "germany", "saudi", "taiwan"]),
+    );
+    expect(recordMatchesAsset("LMT", { badge: "OTHER", subjects: ["poland"] })).toBe(true);
+    expect(recordMatchesAsset("LMT", { badge: "OTHER", subjects: ["germany"] })).toBe(true);
+    expect(deepReportTargetForAsset("LMT", [])).toEqual({ kind: "issue", id: "allied-nuclear" });
+    expect(deepReportTargetForAsset("012450.KS", [])).toEqual({ kind: "issue", id: "dprk-nuclear" });
+  });
 });

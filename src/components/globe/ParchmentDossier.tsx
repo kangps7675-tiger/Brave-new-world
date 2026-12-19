@@ -61,6 +61,7 @@ import { dossierEventText } from "@/lib/dossierContext";
 import { RussiaOsintSection } from "@/components/globe/RussiaOsintSection";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
 import { DossierFlashBrief } from "@/components/globe/DossierFlashBrief";
+import { alliedNuclearEvidenceRows } from "@/lib/alliedNuclear";
 import { dossierDepthFor } from "@/lib/dossier/depth";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
 import { PhysicalCorroboration } from "@/components/globe/PhysicalCorroboration";
@@ -778,6 +779,27 @@ export function ParchmentDossier({
     () => analysisForFlash(verdict.text, item.at, analysisItems),
     [verdict.text, item.at, analysisItems],
   );
+  const alliedNuclearText = useMemo(
+    () =>
+      [
+        item.title,
+        item.titleEn,
+        item.detail,
+        item.detailEn,
+        item.liveua?.bodyKo,
+        item.liveua?.body,
+        eventCountry?.name,
+        eventCountry?.nameLong,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.title, item.titleEn, item.detail, item.detailEn, item.liveua?.bodyKo, item.liveua?.body, eventCountry],
+  );
+  const alliedNuclearRows = useMemo(
+    () => alliedNuclearEvidenceRows(alliedNuclearText, en, 6),
+    [alliedNuclearText, en],
+  );
   const evidence = useMemo(
     () =>
       buildDossierEvidence({
@@ -786,10 +808,11 @@ export function ParchmentDossier({
         rows,
         polledDocs: polledMatches,
         analyses: analysisMatches,
+        extraResearch: alliedNuclearRows,
         en,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [item.id, vault, verdict.articles, rows, polledMatches, analysisMatches, en],
+    [item.id, vault, verdict.articles, rows, polledMatches, analysisMatches, alliedNuclearRows, en],
   );
 
   const [openRow, setOpenRow] = useState<string | null>(null);

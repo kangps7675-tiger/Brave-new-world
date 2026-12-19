@@ -1,4 +1,5 @@
 import type { DeepReportCategoryId } from "@/lib/deepReportCategories";
+import { alliedNuclearIssueBasis } from "@/lib/alliedNuclear";
 
 /**
  * 장기 사안 — 몇 달에서 몇 해 이어지는 사안 하나. 심층 보고서는 속보 한 건이 아니라 이 사안에 쌓인 자료를 읽는다.
@@ -218,6 +219,26 @@ export const ISSUE_CANDIDATES: readonly IssueDef[] = [
       { label: "CFR Preventive Priorities Survey 2026", url: CFR_URL, noteKo: "최상위 등급(가능성 높음·파장 큼)", noteEn: "top tier (highly likely, high impact)" },
     ],
     categories: ["military", "sanctions", "diplomacy"],
+  },
+  {
+    id: "allied-nuclear",
+    ko: "미 동맹국 핵 임계·핵확산 도미노",
+    en: "Allied nuclear threshold and proliferation dominoes",
+    scopeKo: "한국·일본·폴란드·독일/EU·사우디·대만의 핵무장·핵공유·핵연료주기 논의와 확장억제 신뢰 균열",
+    scopeEn: "Nuclear armament, sharing and fuel-cycle debates in South Korea, Japan, Poland, Germany/EU, Saudi Arabia and Taiwan, and strains in extended deterrence",
+    rareTags: [],
+    terms: [
+      /\b(?:nuclear sharing|extended deterrence|nuclear umbrella|nuclear latency|nuclear cascade|nuclear hedging|nuclear armament|forward deterrence|three non-nuclear principles|non-nuclear principles|nuclear consultative group|ncg|dual-capable aircraft|rokkasho|nuclear-powered submarine|123 agreement)\b/i,
+      /(?:south korea|republic of korea|rok|seoul|japan|tokyo|poland|warsaw|germany|berlin|saudi arabia|riyadh|taiwan|taipei)[^.\n]{0,80}(?:nuclear weapon|nuclear bomb|nuclear deterrence|nuclear umbrella|nuclear sharing|enrichment|reprocessing|plutonium|extended deterrence)/i,
+      /(?:한국|일본|폴란드|독일|사우디|대만)[^.\n!?]{0,50}(?:핵무장|핵무기|핵공유|핵우산|확장억제|농축|재처리|플루토늄|핵잠재력)/i,
+      /(?:핵공유|확장억제|핵우산|핵무장론|핵잠재력|비핵\s*3원칙|핵협의그룹|전방\s*억지|롯카쇼|분리\s*플루토늄)/i,
+    ],
+    support: [
+      /\b(?:south korea|japan|poland|germany|saudi arabia|taiwan|nato|iaea|sipri|fas|csis|rokkasho|ncg)\b|한국|일본|폴란드|독일|사우디|대만|나토|국제원자력기구/i,
+      /\b(?:nuclear|plutonium|enrichment|reprocessing|deterrence|missile)\b|핵|플루토늄|농축|재처리|억제|미사일/i,
+    ],
+    basis: alliedNuclearIssueBasis(),
+    categories: ["nuclear", "diplomacy", "military"],
   },
 ];
 
