@@ -36,6 +36,15 @@ main에 하나 더 올려서, 같은 코드를 프로덕션에서 두 번씩 빌
 운영 주소는 바로 앞 머지 배포에 그대로 붙어 있다. 머지 빌드가 실패하면 README 커밋이 다시 빌드해 주지
 않으므로, 그때는 머지 배포를 Vercel에서 다시 배포한다.
 
+### PR 브랜치는 Vercel이 배포하지 않는다 (2026-12-19)
+
+`vercel.json`의 `git.deploymentEnabled`가 `main`과 `dev`만 켜고 나머지 브랜치(`**`)는 끈다. 12월 19일 0시 22분부터 오후 1시 53분까지 Vercel 배포 100번 중 61번이 PR 브랜치 미리보기였다(브랜치 36개, 한 브랜치에 최대 5번). 필성이 끄기로 정했다.
+
+- PR에는 Vercel 미리보기 주소와 「Vercel Preview Comments」 검사가 더는 붙지 않는다. GitHub 검사(lint·테스트·e2e·보안)와 Cloudflare Workers Builds는 그대로 돈다.
+- 미리보기가 꼭 필요하면 그 브랜치를 `dev`에 올려 개발자 화면으로 보거나, `vercel deploy`로 손으로 한 번 배포한다.
+- 같은 브랜치 이름이 켜는 규칙과 끄는 규칙에 함께 걸리면 Vercel은 배포한다. 그래서 `main`·`dev`는 `**`에 걸려도 배포된다. 브랜치 이름에 `/`가 들어가므로 `*`가 아니라 `**`를 쓴다.
+- Cloudflare Workers Builds의 브랜치 빌드는 Cloudflare 대시보드 설정이라 이 파일로 못 끈다.
+
 ## 2. D1이 없는 환경(Vercel)에서는 조용히 빈 목록
 
 `getDb()`는 D1 바인딩도 HTTP 자격 증명도 없으면 `D1UnavailableError`를 던진다.
