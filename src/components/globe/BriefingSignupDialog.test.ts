@@ -73,3 +73,16 @@ describe("신청 창이 위쪽에서 잘리지 않는다", () => {
     expect(dialogAt).toBeGreaterThan(deskAt);
   });
 });
+
+describe("신청 창의 터미널 머리띠", () => {
+  const dialog = read("src/components/globe/BriefingSignupDialog.tsx");
+
+  it("맨 위에 VERDICTGLOBE // MORNING BRIEF 다크 배지를 단다", () => {
+    expect(dialog).toContain('data-briefing-signup-band');
+    expect(dialog).toContain("bg-[#02040a]");
+    expect(dialog).toContain(">VERDICTGLOBE<");
+    expect(dialog).toContain("MORNING BRIEF");
+    expect(dialog).toContain("text-[#22d3ee]");
+    expect(dialog).toContain("text-cv-warn");
+  });
+});

@@ -3,7 +3,7 @@ import {
   weekdayLabel,
   type DeepReportCategoryId,
 } from "../deepReportCategories";
-import { EMAIL_CSS, a, mailBytes, MAIL_BYTES_MAX } from "../emailTheme";
+import { EMAIL_CSS, a, mailBand, mailBytes, MAIL_BYTES_MAX } from "../emailTheme";
 import { ukraineEventMailBlock } from "../ukraineEvents/mailBlock";
 import type { UkraineEventSummary } from "../ukraineEvents/summary";
 import { esc } from "../emailLinkCard";
@@ -398,7 +398,7 @@ function renderWith(
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${esc(preheader)}</div>` +
-    `<div ${a("band")}>VerdictGlobe<span ${a("bandDate")}>${esc(ko ? `심층 보고서 · ${label}` : `In-depth · ${label}`)}</span></div>` +
+    `${mailBand("WEEKLY INTEL", ko ? `심층 보고서 · ${label}` : `In-depth · ${label}`)}` +
     `<div ${a("body")}>` +
     `<h1 ${a("mailTitle")}>${esc(label)}</h1>` +
     (!hasAny ? `<p ${a("quiet")}>${esc(emptyLine)}</p>` : "") +
@@ -417,7 +417,7 @@ function renderWith(
     `<h2 ${a("h2")}>${esc(narrative.sourcesHeading)}</h2>` +
     sourceHtml +
     `<p ${a("quiet")}>${esc(nextLine)}</p>` +
-    `<p ${a("ctaWrap")}><a href="${esc(`${base}/?enter=1`)}" ${a("cta")}>${esc(ko ? "지구본에서 직접 보기" : "See it on the globe")} →</a></p>` +
+    `<p ${a("ctaWrap")}><a href="${esc(`${base}/?enter=1`)}" ${a("cta")}>${esc(ko ? "실시간 호가창·고래 알림 터미널 열기" : "Open the live terminal — order book & whale alerts")} →</a></p>` +
     `<hr ${a("hr")}><p ${a("foot")}>${esc(foot)}<br>` +
     `<a href="${esc(`${base}/korea`)}">${esc(ko ? "웹에서 보기" : "Read on the web")}</a> · ` +
     (input.prefsUrl

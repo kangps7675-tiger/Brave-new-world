@@ -44,6 +44,19 @@ export function BriefingSignupDialog({
       data-briefing-signup-dialog
     >
       <div className="relative my-auto w-full max-w-[36rem]">
+        <div
+          className="flex flex-wrap items-center gap-x-2 border border-b-0 border-cv-line bg-[#02040a] px-3 py-2 font-mono text-micro uppercase tracking-[0.12em] text-cv-text"
+          data-briefing-signup-band
+        >
+          <span className="border border-cv-line px-1 font-bold">VERDICTGLOBE</span>
+          <span aria-hidden className="text-[#22d3ee]">
+            {"//"}
+          </span>
+          <span className="font-bold tracking-[0.14em] text-cv-warn">MORNING BRIEF</span>
+          <span className="ml-auto normal-case tracking-[0.04em] text-cv-text3">
+            {en ? "Trader intelligence" : "매일 아침 브리핑"}
+          </span>
+        </div>
         <button
           type="button"
           onClick={onClose}

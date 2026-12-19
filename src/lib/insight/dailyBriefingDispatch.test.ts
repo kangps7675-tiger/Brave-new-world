@@ -778,3 +778,210 @@ describe("확인 직후 보내는 아침 브리핑", () => {
     expect(sent).toHaveLength(0);
   });
 });
+
+/**
+ * 트레이더 인텔리전스 브리핑 — 매일 아침 메일 맨 앞의 세 칸(예측시장 급변 · 물리/매크로 · 1차 공식 원문 A4).
+ * 사이트 읽기 API가 실제 숫자를 돌려준 날과, 못 돌려준 날을 나눠 확인한다.
+ */
+function traderFetch(options: { withTrader?: boolean } = {}): typeof fetch {
+  const withTrader = options.withTrader !== false;
+  return (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    const traderPaths = [
+      "/api/polymarket",
+      "/api/kalshi",
+      "/api/portwatch",
+      "/api/eu-gas-storage",
+      "/api/power-grid",
+      "/api/treasury-auctions",
+      "/api/dollar-liquidity",
+      "/api/macro-desk",
+      "/api/official-records",
+    ];
+    // 트레이더 자료를 모조리 못 받은 날 — 예전 브리핑 본문만 나가야 한다
+    if (!withTrader && traderPaths.includes(url.pathname)) return new Response("upstream down", { status: 503 });
+    if (url.pathname === "/api/polymarket") {
+      return json({
+        ok: true,
+        markets: [
+          {
+            id: "m1",
+            eventId: "e1",
+            eventSlug: "s1",
+            eventTitle: "Russia x Ukraine Ceasefire",
+            question: "Russia x Ukraine ceasefire by December 31, 2026?",
+            tags: "Geopolitics",
+            topic: "conflict",
+            probability: 0.068,
+            change24h: 0.044,
+            volume24h: 265000,
+            liquidity: 100000,
+            endDate: "2027-01-01T00:00:00.000Z",
+            daysToClose: 13,
+            tokenId: "1",
+            noTokenId: "2",
+            conditionId: "0xm1",
+            url: "https://polymarket.com/event/russia-x-ukraine-ceasefire-by",
+            focus: null,
+            theater: null,
+            keywordIds: [],
+            subjects: { ko: [], en: [] },
+            evidence: null,
+            resolution: null,
+          },
+        ],
+      });
+    }
+    if (url.pathname === "/api/kalshi") return json({ ok: true, matches: [] });
+    if (url.pathname === "/api/polymarket/evidence") {
+      return json({
+        ok: true,
+        marketId: "m1",
+        lang: "en",
+        official: { status: "none", closeDate: null, daysToClose: null, docCount: 0, docWindowDays: 14, docs: [], upcoming: [] },
+        physical: { status: "none", theater: null, windowDays: 14, days: 0, mentions: null, mentionsLast3d: null, mentionsPrevDays: null, changePct: null, fireCount: null, telegramCount: null, firmsFires: null, trend: "none" },
+        press: {
+          status: "ok",
+          match: "strict",
+          windowHours: 48,
+          total: 1,
+          diplomacy: 1,
+          escalation: 0,
+          lead: "diplomacy",
+          samples: [{ title: "Zelenskyy says truces offer a good chance", titleKo: "젤렌스키, 휴전 좋은 기회", source: "The Guardian", url: "https://news.test/g", at: iso(NOW - 3 * 3_600_000) }],
+        },
+        conclusion: null,
+        gap: { kind: "none", detected: false, headline: "", summary: "", basis: [] },
+        whalePosts: [],
+        dataState: "full",
+        fetchedAt: iso(NOW),
+        notes: [],
+      });
+    }
+    if (url.pathname === "/api/portwatch") {
+      return json({ transits: { "choke-hormuz": { recentAvg: 3.714, baselineAvg: 2.633, changePct: 41.05, latestDate: "2026-12-13" } } });
+    }
+    if (url.pathname === "/api/eu-gas-storage") {
+      return json({ ok: true, gasDay: "2026-12-17", eu: { ok: true, fillPct: 56.16, fillChangePctPt: -0.33, netWithdrawalGwhD: 4319.2, gasDay: "2026-12-17" } });
+    }
+    if (url.pathname === "/api/official-records") {
+      return json({
+        ok: true,
+        records: [
+          {
+            id: "unsc:SC16550",
+            docNumber: "SC16550",
+            agency: "UN Security Council",
+            source: "UN Security Council",
+            sourceId: "unsc",
+            publishedAt: iso(NOW - 7 * 3_600_000),
+            tier: 1,
+            importanceTier: 1,
+            title: "Security Council renews MONUSCO mandate",
+            summary: "",
+            excerpt: "",
+            sourceUrl: "https://press.un.org/en/2026/sc16550.doc.htm",
+            countries: [],
+            matchedKeywords: [],
+          },
+        ],
+      });
+    }
+    if (url.pathname === "/api/power-grid" || url.pathname === "/api/treasury-auctions" || url.pathname === "/api/dollar-liquidity" || url.pathname === "/api/macro-desk") {
+      return json({ ok: false });
+    }
+    const payload = briefFeeds();
+    const body = url.pathname.includes("official-docs") ? payload["official-docs"] : payload["news-stream"];
+    return json(body);
+  }) as unknown as typeof fetch;
+}
+
+describe("트레이더 인텔리전스 브리핑이 붙은 아침 메일", () => {
+  it("한국 판 — 터미널 머리띠 · 예측시장 급변 · 물리/매크로 · 공식 원문 A4 · 터미널 CTA가 본문 앞에 붙는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing(baseOptions(db, send, traderFetch()));
+    expect(result.mode).toBe("brief");
+    expect(sent).toHaveLength(1);
+    const html = sent[0]!.html;
+    const text = sent[0]!.text;
+    // 1번 시안 터미널 머리띠
+    expect(html).toContain("background:#02040a");
+    expect(html).toContain("border-bottom:1px solid #334155");
+    expect(html).toContain(">VERDICTGLOBE<");
+    expect(html).toContain(">MORNING BRIEF<");
+    expect(html).toContain("#22d3ee");
+    expect(html).toContain("#f59e0b");
+    // 트레이더 브리핑 세 칸이 전선별 브리핑보다 앞
+    const traderAt = html.indexOf("오늘의 트레이더 브리핑");
+    expect(traderAt).toBeGreaterThan(0);
+    expect(traderAt).toBeLessThan(html.indexOf("한국 시사점 브리핑"));
+    expect(html).toContain("Russia x Ukraine ceasefire by December 31, 2026?");
+    expect(html).toContain("+4.4%p");
+    expect(html).toContain("이유");
+    expect(html).toContain("The Guardian");
+    expect(html).toContain("호르무즈 통항");
+    expect(html).toContain("+41.0%");
+    expect(html).toContain("EU 가스 저장고");
+    expect(html).toContain("UN Security Council");
+    expect(html).toContain("https://site.test/?enter=1&amp;record=unsc%3ASC16550");
+    expect(html).toContain("실시간 호가창·고래 알림 터미널 열기");
+    expect(html).toContain('href="https://site.test/?enter=1"');
+    // 텍스트판에도 같은 순서로
+    expect(text.indexOf("TRADER INTELLIGENCE BRIEF")).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf("TRADER INTELLIGENCE BRIEF")).toBeLessThan(text.indexOf("한국 시사점 브리핑"));
+    expect(text).toContain("+4.4%p");
+    expect(text).toContain("실시간 호가창·고래 알림 터미널 열기");
+    // 기존 구독·해지 문구는 그대로
+    expect(html).toContain("수신 해지");
+    expect(sent[0]!.headers["List-Unsubscribe"]).toBe(`<https://site.test/email/unsubscribe?token=${TOKEN_KO}>`);
+  });
+
+  it("영어 구독자는 영어 트레이더 브리핑을, 한국 구독자는 한국어를 받는다 — 사이트 호출은 한 번 더 늘지 않는다", async () => {
+    const db = new FakeDb([
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+      { email: "en@test.com", lang: "en", country: "US", status: "active", unsub_token: TOKEN_EN },
+    ]);
+    const { sent, send } = recorder();
+    let polymarketCalls = 0;
+    const inner = traderFetch();
+    const counting = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname === "/api/polymarket") polymarketCalls += 1;
+      return (inner as (a: RequestInfo | URL, b?: RequestInit) => Promise<Response>)(input, init);
+    }) as unknown as typeof fetch;
+    const result = await runDailyBriefing(baseOptions(db, send, counting));
+    expect(result.sent).toBe(2);
+    expect(polymarketCalls).toBe(1); // 판이 둘이어도 원응답은 한 번만 받는다
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    expect(byTo.get("ko@test.com")!.html).toContain("오늘의 트레이더 브리핑");
+    expect(byTo.get("en@test.com")!.html).toContain("Today's Trader Brief");
+    expect(byTo.get("en@test.com")!.html).toContain("Open the live terminal — order book &amp; whale alerts".replace("&amp;", "&amp;"));
+    expect(byTo.get("en@test.com")!.html).toContain("Open on A4 in VerdictGlobe");
+    expect(byTo.get("ko@test.com")!.html).not.toContain("Today's Trader Brief");
+  });
+
+  it("트레이더 자료를 전부 못 받으면 맨 앞 칸 없이 예전 브리핑 그대로 나간다 — 빈 껍데기를 얹지 않는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO }]);
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing(baseOptions(db, send, traderFetch({ withTrader: false })));
+    expect(result.mode).toBe("brief");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).not.toContain("오늘의 트레이더 브리핑");
+    expect(sent[0]!.html).toContain("한국 시사점 브리핑");
+  });
+
+  it("확인 직후 브리핑에도 같은 트레이더 칸이 붙는다", async () => {
+    const db = new FakeDb([]);
+    const { sent, send } = recorder();
+    const result = await sendWelcomeBriefing(baseOptions(db, send, traderFetch()), {
+      email: "new@test.com",
+      lang: "ko",
+      country: "KR",
+      unsubToken: TOKEN_KO,
+    });
+    expect(result.sent).toBe(true);
+    expect(sent[0]!.html).toContain("오늘의 트레이더 브리핑");
+    expect(sent[0]!.html).toContain("실시간 호가창·고래 알림 터미널 열기");
+  });
+});

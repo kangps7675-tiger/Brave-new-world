@@ -13,12 +13,17 @@ import {
 import { haptic } from "@/lib/mobileApp/haptics";
 import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot";
 
-const CARD = "#FBF6EA";
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const BODY = "#3A3327";
-const DEEP_CARD = "#F6F0E1";
+/** 2026-12-19 1번 시안 — 맨 위 #02040a 터미널 다크바, 아래는 깔끔한 라이트 카드 */
+const HEAD = "#02040A";
+const CARD = "#FFFFFF";
+const INK = "#0F172A";
+const MUTED = "#64748B";
+const RULE = "#E2E8F0";
+const BODY = "#334155";
+const DEEP_CARD = "#F8FAFC";
+const ACCENT = "#B45309";
+const OK = "#047857";
+const ERR = "#B91C1C";
 
 export type MobileEmailSignupProps = {
   en: boolean;
@@ -148,18 +153,33 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
 
   return (
     <section
-      className="border-b px-3 py-2.5"
+      className="m-2 overflow-hidden rounded-[6px] border"
       style={{ borderColor: RULE, background: CARD }}
       aria-label={en ? "Morning briefing email" : "아침 브리핑 메일"}
       data-mobile-email-signup
     >
-      <h2 className="text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
-        {en ? "Morning briefing email" : "아침 브리핑 메일"}
+      <div
+        className="flex flex-wrap items-center gap-x-2 border-b px-3 py-2 font-mono text-micro uppercase tracking-[0.12em]"
+        style={{ borderColor: "#334155", background: HEAD, color: "#F8FAFC" }}
+      >
+        <span className="border px-1 font-bold" style={{ borderColor: "#334155" }}>
+          VERDICTGLOBE
+        </span>
+        <span aria-hidden style={{ color: "#22D3EE" }}>
+          {"//"}
+        </span>
+        <span className="font-bold tracking-[0.14em]" style={{ color: "#F59E0B" }}>
+          MORNING BRIEF
+        </span>
+      </div>
+      <div className="px-3 py-2.5">
+      <h2 className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: ACCENT }}>
+        {en ? "Trader intelligence email" : "트레이더 인텔리전스 메일"}
       </h2>
       <p className="mt-1 text-meta leading-snug" style={{ color: BODY }}>
         {en
-          ? "One email at 7 a.m. New front-by-front news and the primary documents behind it, in the language you choose."
-          : "매일 아침 7시, 전선별 새 소식과 공식 문서 원문을 고른 언어로 한 통에 보내 드립니다."}
+          ? "One email at 7 a.m. — Polymarket / Kalshi top movers with their cause, leading physical & macro signals, first-party official dispatches, and front-by-front news, in the language you choose."
+          : "매일 아침 7시, 폴리마켓·칼시 급변 상위 3과 이유 한 줄, 선행 물리·매크로 신호, 1차 공식 원문(DoD·OFAC·BIS·UN·IAEA), 전선별 새 소식을 고른 언어로 한 통에 보내 드립니다."}
       </p>
 
       <form ref={formRef} onSubmit={onSubmit} className="mt-2 flex flex-col gap-1.5">
@@ -181,7 +201,7 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
               if (next) setPicked(next);
             }}
             className="rounded-sm border px-1.5 py-0.5 text-meta"
-            style={{ borderColor: RULE, background: "#FFFDF7", color: INK }}
+            style={{ borderColor: RULE, background: CARD, color: INK }}
           >
             {EMAIL_LANGS.map((code) => (
               <option key={code} value={code}>
@@ -207,7 +227,7 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           aria-label={en ? "Email address" : "메일 주소"}
           onChange={() => phase !== "sending" && setPhase("idle")}
           className="w-full rounded-sm border px-2 py-1.5 text-meta"
-          style={{ borderColor: RULE, background: "#FFFDF7", color: INK }}
+          style={{ borderColor: RULE, background: CARD, color: INK }}
         />
 
         <input
@@ -348,8 +368,8 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
         <button
           type="submit"
           disabled={phase === "sending"}
-          className="mt-0.5 w-full rounded-sm border py-2 text-caption font-bold disabled:opacity-60"
-          style={{ borderColor: INK, background: INK, color: "#F5EFE4" }}
+          className="mt-0.5 w-full rounded-[4px] border py-2 font-mono text-caption font-bold uppercase tracking-[0.08em] disabled:opacity-60"
+          style={{ borderColor: "#F59E0B", background: HEAD, color: "#F8FAFC" }}
           data-mobile-email-submit
         >
           {phase === "sending"
@@ -363,37 +383,37 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
 
         <p aria-live="polite" className="min-h-[1.1rem] text-micro leading-relaxed">
           {phase === "sent" ? (
-            <span style={{ color: "#1F4630" }}>
+            <span style={{ color: OK }}>
               {en
                 ? "Open the confirmation link in your inbox to start. If you already signed up, we will not send it again."
                 : "받은편지함에서 확인 링크를 눌러 주세요. 이미 신청하셨다면 메일이 다시 가지 않습니다."}
             </span>
           ) : null}
           {phase === "sentDeep" ? (
-            <span style={{ color: "#1F4630" }}>
+            <span style={{ color: OK }}>
               {en
                 ? "Open the confirmation link in your inbox and both the briefing and one report per topic you picked arrive right away; after that the weekday schedule takes over."
                 : "받은편지함의 확인 링크를 누르면 아침 브리핑과 고르신 심층 보고서가 한 통씩 바로 도착하고, 그 뒤로는 정해진 요일 일정으로 이어집니다."}
             </span>
           ) : null}
-          {phase === "consent" ? <span style={{ color: "#8A2F2A" }}>{copy.required}</span> : null}
+          {phase === "consent" ? <span style={{ color: ERR }}>{copy.required}</span> : null}
           {phase === "deepCategories" ? (
-            <span style={{ color: "#8A2F2A" }}>
+            <span style={{ color: ERR }}>
               {en ? "Pick at least one topic for the in-depth reports." : "심층 보고서로 받을 분야를 하나 이상 골라 주세요."}
             </span>
           ) : null}
           {phase === "deepConsent" ? (
-            <span style={{ color: "#8A2F2A" }}>
+            <span style={{ color: ERR }}>
               {en ? "Please tick the in-depth report consent box." : "심층 보고서 신청에 동의해 주세요."}
             </span>
           ) : null}
           {phase === "invalid" ? (
-            <span style={{ color: "#8A2F2A" }}>
+            <span style={{ color: ERR }}>
               {en ? "Check the email address and try again." : "메일 주소를 다시 확인해 주세요."}
             </span>
           ) : null}
           {phase === "down" ? (
-            <span style={{ color: "#8A2F2A" }}>
+            <span style={{ color: ERR }}>
               {en
                 ? "Sign-up is unavailable right now. Try again in a moment."
                 : "지금은 신청을 받지 못하고 있어요. 잠시 뒤 다시 시도해 주세요."}
@@ -401,6 +421,7 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           ) : null}
         </p>
       </form>
+      </div>
     </section>
   );
 }

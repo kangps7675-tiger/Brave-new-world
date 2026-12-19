@@ -88,10 +88,10 @@ describe("한국 시사점 브리핑 메일", () => {
     expect(mail.html.indexOf("먼저 결론만")).toBeLessThan(mail.html.indexOf("한국 시점 ·"));
   });
 
-  it("미색 종이·짙은 잉크와 사실/판단 태그, 지켜볼 신호 라벨로 나간다", () => {
+  it("라이트 카드·남색 잉크와 사실/판단 태그, 지켜볼 신호 라벨로 나간다", () => {
     const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [], now: NOW }), opts)!;
-    expect(mail.html).toContain("background:#f5efe4");
-    expect(mail.html).toContain("#141310");
+    expect(mail.html).toContain("background:#ffffff");
+    expect(mail.html).toContain("#0f172a");
     expect(mail.html).toContain("cv-tagFact");
     expect(mail.html).toContain("cv-tagJudge");
     expect(mail.html).toContain("판단 · 확신도");

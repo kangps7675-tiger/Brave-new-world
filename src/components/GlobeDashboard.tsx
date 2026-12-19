@@ -154,6 +154,7 @@ import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
+import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink";
 import { subscribeFilingsDock, getFilingsDockRequest } from "@/lib/filingDockStore";
 import { armAlertAudioWake } from "@/lib/soundWake";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
@@ -8539,6 +8540,8 @@ export function GlobeDashboard({
       <ThinkTankReaderModal lang={labelLanguage} />
       {/* 1차 공시·FMS(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
       <FilingA4Host lang={labelLanguage} />
+      {/* 메일의 「A4로 열기」 링크(/?enter=1&record=<id>) — 그 문서의 A4 전보 창을 바로 연다 */}
+      <OfficialRecordA4DeepLink lang={labelLanguage} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 — 첫 화면 뒤에 켠다 */}

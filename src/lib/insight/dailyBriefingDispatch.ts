@@ -43,6 +43,8 @@ import type { CountryBrief, CountryCode } from "../countryBrief/types";
 import { COUNTRY_CODES } from "../countryBrief/types";
 import { normalizeCountry } from "../emailGeo";
 import { formatUtcFull } from "../provenance";
+import { buildTraderIntel, renderTraderBrief, type TraderIntelRaw } from "./traderBrief";
+import { loadTraderIntelRaw } from "./traderBriefLoad";
 
 /**
  * 하루 한 번 가는 메일의 발송 순서 — 접수·확인·해지와 분리해 여기서만 정한다.
@@ -98,6 +100,8 @@ export type DispatchOptions = {
   retryOnly?: boolean;
   briefEnabled?: boolean;
   digestEnabled?: boolean;
+  /** 트레이더 인텔리전스 브리핑(예측시장·물리/매크로·공식 원문)을 맨 앞에 붙일지 — 기본 켬 */
+  traderBriefEnabled?: boolean;
   /**
    * 언어별 번역 — 서버 Anthropic 키. 없으면 비영어 구독자는 글로벌 영어 판 그대로 받는다(발송은 계속된다).
    * `enabled: false`는 번역을 끄는 스위치(비용 점검용).
@@ -572,28 +576,17 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     const recipients = subs.results ?? [];
     const krRecipients = recipients.filter((sub) => resolveBriefEdition(sub.country, sub.lang) === "kr");
     const globalRecipients = recipients.filter((sub) => resolveBriefEdition(sub.country, sub.lang) === "global-en");
+    const siteBase = options.feedBase ? trimBase(options.feedBase) : base;
 
     // 2) 판별 브리핑 — 화면(/korea)과 같은 재료. 글로벌 판은 영어 뉴스 스냅샷(?lang=en)으로 세운다.
     const koLoaded: BriefLoad =
       options.briefEnabled === false || (krRecipients.length === 0 && recipients.length > 0)
         ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
-        : await loadDailyBrief(
-            options.feedBase ? trimBase(options.feedBase) : base,
-            now,
-            fetchImpl,
-            "ko",
-            retryDelayMs,
-          );
+        : await loadDailyBrief(siteBase, now, fetchImpl, "ko", retryDelayMs);
     const globalLoaded: BriefLoad =
       options.briefEnabled === false || globalRecipients.length === 0
         ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
-        : await loadDailyBrief(
-            options.feedBase ? trimBase(options.feedBase) : base,
-            now,
-            fetchImpl,
-            "en",
-            retryDelayMs,
-          );
+        : await loadDailyBrief(siteBase, now, fetchImpl, "en", retryDelayMs);
     for (const [name, load] of [["kr", koLoaded], ["global-en", globalLoaded]] as const) {
       if (load.error) log(`brief unavailable (${name}): ${load.error}`);
     }
@@ -604,6 +597,23 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       ? countGlobalBriefItems(briefForEmail(globalLoaded.brief, now))
       : { news: 0, docs: 0 };
     const counts = koLoaded.brief ? koCounts : globalCounts;
+
+    // 2-0) 트레이더 인텔리전스 브리핑 — 예측시장 24시간 급변 · 선행 물리/매크로 신호 · 1차 공식 원문(A4).
+    //      원응답은 한 번만 받고 판(ko/en)별로 나눠 렌더한다. 전부 못 받으면 leading은 비고 예전 본문만 나간다.
+    const traderRaw: TraderIntelRaw | null =
+      recipients.length === 0 || options.traderBriefEnabled === false
+        ? null
+        : await loadTraderIntelRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
+    const traderLead = (lang: "ko" | "en"): { text: string; html: string }[] | undefined => {
+      if (!traderRaw) return undefined;
+      const intel = buildTraderIntel(traderRaw, { lang, now, publicBase: base });
+      const rendered = renderTraderBrief(intel, base);
+      return rendered ? [rendered] : undefined;
+    };
+    const leadKo = traderLead("ko");
+    const leadEn = traderLead("en");
+    const traderHasContent = Boolean(leadKo || leadEn);
+
     // 실을 내용이 있는지 먼저 확인한다 — 빈 브리핑으로 발송을 시작하지 않는다.
     const koProbe = koLoaded.brief
       ? buildBriefMail({
@@ -613,6 +623,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           primarySources: koLoaded.primarySources,
           unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
           now,
+          leading: leadKo,
         })
       : null;
     const globalProbe = globalLoaded.brief
@@ -621,6 +632,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           publicBase: base,
           unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
           now,
+          leading: leadEn,
         })
       : null;
     const useKr = koProbe !== null;
@@ -678,7 +690,6 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
 
     // 3-2) 나라별 시사점 — 지구본·웹이 쓰는 같은 API. 구독자가 있는 (나라, 언어)만 부른다.
     //      못 받으면 그 칸만 빠지고 메일은 그대로 나간다.
-    const siteBase = options.feedBase ? trimBase(options.feedBase) : base;
     const countryBriefs = new Map<string, CountryBrief | null>();
     const countryKeys = new Set<string>();
     for (const sub of recipients) {
@@ -715,7 +726,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     const fallbackEmpty = incidentCount === 0 && quotes.length === 0;
     const straitHasContent = straitWatch ? hasStraitContent(straitWatch) : false;
 
-    if (!anyBrief && fallbackEmpty && !straitHasContent) {
+    if (!anyBrief && fallbackEmpty && !straitHasContent && !traderHasContent) {
       await finish({ incidents: 0, quotes: 0, recipients: recipients.length, sent: 0, error: lastBriefError, done: true });
       return {
         skipped: false,
@@ -764,7 +775,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       let sentAs: "kr" | "global-en" | "maritime" = "maritime";
       let sentLang: EmailLang | null = null;
       if (edition === "kr" && useKr && koLoaded.brief) {
-        // 한국 판 — 기존 한국 시점 양피지 브리핑 그대로
+        // 한국 판 — 트레이더 브리핑(leadKo) 뒤에 한국 시점 시사점 브리핑 본문
         mail = buildBriefMail({
           brief: koLoaded.brief,
           publicBase: base,
@@ -772,6 +783,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           primarySources: koLoaded.primarySources,
           unsubscribeUrl: unsub,
           now,
+          leading: leadKo,
           sections,
         });
         if (mail) sentAs = "kr";
@@ -779,7 +791,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
         // 그 언어로 번역해 둔 판이 있으면 그것으로 — 같은 날 같은 언어는 한 번만 번역한 본문을 나눠 쓴다
         const plan = localePlans.get(subLang);
         if (plan) {
-          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now, sections });
+          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now, leading: leadEn, sections });
           if (mail) sentLang = subLang;
         }
         if (!mail) {
@@ -789,6 +801,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
             publicBase: base,
             unsubscribeUrl: unsub,
             now,
+            leading: leadEn,
             sections,
           });
         }
@@ -799,15 +812,18 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       if (!mail) {
         const otherIncidents = (digestLang === "en" ? enIncidents : koIncidents).filter((i) => !isStraitRegion(i.region));
         const otherQuotes = quotes.filter((q) => !isStraitRegion(q.region));
-        const straitOnly = otherIncidents.length === 0 && otherQuotes.length === 0 && straitHasContent && straitWatch;
+        const traderFallback = [...(digestLang === "ko" ? leadKo ?? [] : leadEn ?? [])];
+        const fallbackSections = [...traderFallback, ...sections];
+        const straitOnly =
+          otherIncidents.length === 0 && otherQuotes.length === 0 && traderFallback.length === 0 && straitHasContent && straitWatch;
         mail = buildDigest(
           {
             incidents: otherIncidents,
             quotes: otherQuotes,
             unsubscribeUrl: unsub,
             now,
-            sections,
-            allowSectionsOnly: sections.length > 0,
+            sections: fallbackSections,
+            allowSectionsOnly: fallbackSections.length > 0,
             subject: straitOnly
               ? digestLang === "ko"
                 ? `[VerdictGlobe] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`
@@ -938,6 +954,16 @@ export async function sendWelcomeBriefing(
       : await loadDailyBrief(siteBase, now, fetchImpl, mailLang, retryDelayMs);
   if (loaded.error) log(`welcome brief unavailable: ${loaded.error}`);
 
+  // 1-1) 트레이더 인텔리전스 브리핑 — 정기 발송과 같은 재료·같은 렌더러. 전부 못 받으면 leading은 빈 값.
+  const traderRaw: TraderIntelRaw | null =
+    options.traderBriefEnabled === false
+      ? null
+      : await loadTraderIntelRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
+  const traderRendered = traderRaw
+    ? renderTraderBrief(buildTraderIntel(traderRaw, { lang: mailLang, now, publicBase: base }), base)
+    : null;
+  const leading = traderRendered ? [traderRendered] : undefined;
+
   // 2) 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협) — 정기 발송과 같은 순서.
   const sections: { text: string; html: string }[] = [];
   const country = subscriberCountry(sub);
@@ -963,6 +989,7 @@ export async function sendWelcomeBriefing(
         primarySources: loaded.primarySources,
         unsubscribeUrl: unsub,
         now,
+        leading,
         sections,
       });
     } else {
@@ -970,11 +997,11 @@ export async function sendWelcomeBriefing(
       if (apiKey && needsTranslation(subLang)) {
         const plan = buildLocalePlan(loaded.brief, now, subLang);
         const translated = plan ? await translateLocalePlan(plan, { apiKey, model: options.translation?.model, fetchImpl }) : null;
-        if (translated) mail = renderLocaleBriefMail({ plan: translated, publicBase: base, unsubscribeUrl: unsub, now, sections });
+        if (translated) mail = renderLocaleBriefMail({ plan: translated, publicBase: base, unsubscribeUrl: unsub, now, leading, sections });
         else if (plan) log(`welcome locale translation unavailable (${subLang}) — sending English`);
       }
       if (!mail) {
-        mail = buildGlobalBriefMail({ brief: loaded.brief, publicBase: base, unsubscribeUrl: unsub, now, sections });
+        mail = buildGlobalBriefMail({ brief: loaded.brief, publicBase: base, unsubscribeUrl: unsub, now, leading, sections });
       }
     }
   }
@@ -992,15 +1019,16 @@ export async function sendWelcomeBriefing(
     const [incidents, quotes] = await Promise.all([loadIncidents(db, window, digestLang), loadQuotes(db, window)]);
     const otherIncidents = incidents.filter((i) => !isStraitRegion(i.region));
     const otherQuotes = quotes.filter((q) => !isStraitRegion(q.region));
-    const straitOnly = otherIncidents.length === 0 && otherQuotes.length === 0 && hasStraits;
+    const fallbackSections = [...(leading ?? []), ...sections];
+    const straitOnly = otherIncidents.length === 0 && otherQuotes.length === 0 && !leading && hasStraits;
     mail = buildDigest(
       {
         incidents: otherIncidents,
         quotes: otherQuotes,
         unsubscribeUrl: unsub,
         now,
-        sections,
-        allowSectionsOnly: sections.length > 0,
+        sections: fallbackSections,
+        allowSectionsOnly: fallbackSections.length > 0,
         subject: straitOnly
           ? digestLang === "ko"
             ? `[VerdictGlobe] ${straitSubjectTail(straitWatch, "ko")} · ${koreaDateLabel(now)}`

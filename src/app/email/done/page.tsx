@@ -6,11 +6,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** 확인·해지 결과 쪽지 — 메일과 같은 미색 종이(#F5EFE4)·짙은 잉크(#141310). 링크를 누른 사람이 바로 읽는 화면이다. */
-const PAPER = "#F5EFE4";
-const INK = "#141310";
-const LINE = "#DDD4C3";
-const MUTE = "#665E50";
+/**
+ * 확인·해지 결과 쪽지 — 메일과 같은 1번 시안: 맨 위 #02040a 터미널 다크바, 아래는 깔끔한 라이트 카드
+ * (#ffffff 바탕 · #0f172a 잉크 · #e2e8f0 테두리). 링크를 누른 사람이 바로 읽는 화면이다.
+ */
+const PAPER = "#FFFFFF";
+const INK = "#0F172A";
+const LINE = "#E2E8F0";
+const MUTE = "#64748B";
+const HEAD = "#02040A";
 
 export default function EmailDonePage({
   searchParams,
@@ -18,17 +22,25 @@ export default function EmailDonePage({
   searchParams: { result?: string };
 }) {
   return (
-    <main className="flex min-h-[70dvh] flex-col justify-center px-4 py-14 sm:px-6" style={{ background: PAPER, color: INK }}>
+    <main className="flex min-h-[70dvh] flex-col justify-center px-4 py-14 sm:px-6" style={{ background: "#EEF2F7", color: INK }}>
       <div
-        className="mx-auto w-full max-w-xl overflow-hidden rounded-[4px] border"
+        className="mx-auto w-full max-w-xl overflow-hidden rounded-[6px] border"
         style={{ borderColor: LINE, background: PAPER }}
       >
         <div
-          className="flex items-baseline justify-between border-b-2 px-5 pb-2.5 pt-3.5 font-mono text-micro uppercase tracking-[0.22em]"
-          style={{ borderColor: INK }}
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-5 py-3 font-mono text-micro uppercase tracking-[0.12em]"
+          style={{ borderColor: "#334155", background: HEAD, color: "#F8FAFC" }}
         >
-          <span>VerdictGlobe</span>
-          <span className="normal-case tracking-[0.06em]" style={{ color: MUTE }}>
+          <span className="border px-1.5 py-0.5 font-bold" style={{ borderColor: "#334155" }}>
+            VERDICTGLOBE
+          </span>
+          <span aria-hidden style={{ color: "#22D3EE" }}>
+            {"//"}
+          </span>
+          <span className="font-bold tracking-[0.14em]" style={{ color: "#F59E0B" }}>
+            MORNING BRIEF
+          </span>
+          <span className="ml-auto text-micro normal-case tracking-[0.04em]" style={{ color: "#94A3B8" }}>
             매일 아침 브리핑
           </span>
         </div>
@@ -36,6 +48,9 @@ export default function EmailDonePage({
           <EmailDoneCopy result={searchParams.result} />
         </div>
       </div>
+      <p className="mx-auto mt-4 w-full max-w-xl px-1 font-mono text-micro uppercase tracking-[0.12em]" style={{ color: MUTE }}>
+        VerdictGlobe · 매일 아침 한 통
+      </p>
     </main>
   );
 }

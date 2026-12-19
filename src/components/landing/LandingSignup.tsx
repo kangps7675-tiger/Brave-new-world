@@ -127,8 +127,8 @@ export function LandingSignup() {
         <p className={`mt-2 text-meta leading-relaxed ${MUTED}`}>
           {pick(
             lang,
-            "전선별 새 소식과 공식 문서 원문을 고르신 언어로 매일 아침 7시에 한 통 보내 드려요. 한국어 판에는 한국 시사점이 붙습니다.",
-            "Front-by-front news and the primary documents behind it, one email at 7 a.m. KST, in the language you choose.",
+            "예측시장 24시간 급변과 이유 한 줄, 선행 물리·매크로 신호, 1차 공식 원문(A4)을 고르신 언어로 매일 아침 7시에 한 통 보내 드려요. 전선별 새 소식과 한국어 판 한국 시사점이 뒤에 붙습니다.",
+            "Polymarket / Kalshi top movers with a one-line cause, leading physical & macro signals, first-party official dispatches (A4) and front-by-front news — one email at 7 a.m. KST, in the language you choose.",
           )}
         </p>
       </div>

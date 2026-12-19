@@ -92,15 +92,16 @@ describe("이메일 다이제스트", () => {
     expect(d.text).not.toContain("시세가 아니라");
   });
 
-  it("확인 메일은 미색 종이·짙은 잉크와 누를 수 있는 버튼, 맨주소·플레인 텍스트를 함께 준다", () => {
+  it("확인 메일은 라이트 카드·남색 잉크와 누를 수 있는 버튼, 맨주소·플레인 텍스트를 함께 준다", () => {
     const mail = (lang: "ko" | "en") =>
       buildConfirmMail({ confirmUrl: "https://w.example/email/confirm?token=abc" }, lang);
     for (const lang of ["ko", "en"] as const) {
       const d = mail(lang);
-      // 테마 토큰(미색 종이·잉크·괘선)을 그대로 쓴다 — 날것의 <a> 한 줄이 아니다
-      expect(d.html).toContain("#f5efe4");
-      expect(d.html).toContain("#141310");
-      expect(d.html).toContain("#ddd4c3");
+      // 테마 토큰(라이트 카드·남색 잉크·실선·터미널 헤더)을 그대로 쓴다 — 날것의 <a> 한 줄이 아니다
+      expect(d.html).toContain("#ffffff");
+      expect(d.html).toContain("#0f172a");
+      expect(d.html).toContain("#e2e8f0");
+      expect(d.html).toContain("#02040a");
       // 버튼은 <a>로 만들고, 좁은 화면·다크 모드 규칙을 같이 넣는다
       expect(d.html).toMatch(/<a href="https:\/\/w\.example\/email\/confirm\?token=abc"[^>]*class="cv-cta"/);
       expect(d.html).toContain("@media (prefers-color-scheme: dark)");
