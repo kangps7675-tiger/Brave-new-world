@@ -1,3 +1,7 @@
+import { eq, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { translateDailyUsage } from "@/db/schema";
+import type { AppDb } from "@/db/client";
 import { configuredProviders } from "@/lib/translateProviders";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -7,6 +11,8 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  * 다시 번역하면 3일에 30만 원이 나갔다(2026-12). 여기서 세 가지를 막는다.
  *  1) 같은 글은 한 번만 번역한다: D1(`llm_result_cache`, 종류 translation)에 결과를 남겨 워커가 여럿이어도 재사용한다.
  *  2) 하루에 번역하는 글자 수에 상한을 둔다. 넘으면 번역하지 않고 원문을 그대로 돌려준다.
+ *     사용량은 D1(`translate_daily_usage`, drizzle/0059)에서 원자적으로 센다 — 인스턴스가 여럿이어도
+ *     한도를 함께 지킨다. 예전처럼 인메모리로 세고 30초마다 맞추면 그 사이 인스턴스 수만큼 초과했다.
  *  3) 요청 하나의 글자 수를 제한한다(라우트가 쓴다).
  *
  * 공식 키가 없어 비공식 gtx만 쓰는 배포는 요금이 없으므로 상한을 적용하지 않는다.
@@ -20,8 +26,8 @@ export const TRANSLATE_MAX_REQUEST_CHARS = 12_000;
 export const TRANSLATE_DEFAULT_DAILY_CHARS = 200_000;
 /** 번역 결과를 남겨 두는 기간 */
 const SHARED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/** D1에 쌓인 사용량을 다시 읽는 간격 */
-const BUDGET_SYNC_MS = 30_000;
+/** D1 저장소가 없거나 실패한 뒤 이만큼은 다시 붙여 보지 않는다 */
+const UNAVAILABLE_RETRY_MS = 60_000;
 
 type Env = Record<string, string | undefined>;
 
@@ -57,37 +63,198 @@ export async function writeSharedTranslation(lang: LabelLanguage, text: string, 
   await writeLlmCache("translation", await sharedTranslationKey(lang, text), out, { ttlMs: SHARED_TTL_MS });
 }
 
-type Usage = { day: string; used: number; syncedAt: number };
-let usage: Usage = { day: "", used: 0, syncedAt: 0 };
+/* ───────────────────────── 하루 글자 수 상한 (D1 원자적 카운터) ───────────────────────── */
+
+/** 원자적 예약 한 번의 결과 */
+export type TranslateBudgetReserveResult = { allowed: boolean; usedChars: number; cappedAt: string | null };
+
+export type TranslateBudgetReserveInput = {
+  /** UTC YYYY-MM-DD */
+  day: string;
+  /** 이번에 예약할 글자 수 */
+  chars: number;
+  /** 오늘 상한 */
+  cap: number;
+  /** 예약 시각 (UTC ISO) */
+  nowIso: string;
+};
+
+/** 저장소 — 테스트가 갈아 끼울 수 있게 좁게 잡는다 */
+export type TranslateBudgetStore = {
+  /**
+   * 그날 사용량에 `chars` 를 원자적으로 더한다. `used + chars` 가 상한을 넘으면 더하지 않고
+   * allowed:false 와 현재 사용량을 돌려준다. 동시에 불려도 상한을 넘겨 허용하지 않는다.
+   */
+  reserve(input: TranslateBudgetReserveInput): Promise<TranslateBudgetReserveResult>;
+};
+
+/**
+ * D1(`translate_daily_usage`)을 쓰는 저장소. 테스트가 가짜 D1(인메모리 SQLite)을 끼워
+ * SQL 자체를 그대로 돌려 볼 수 있게 따로 내보낸다.
+ *
+ * 증가는 INSERT … ON CONFLICT DO UPDATE … WHERE used_chars + excluded.used_chars <= cap 한 문장으로
+ * 한다. D1 이 행 단위로 직렬화하므로 동시 요청이 몰려도 상한을 넘겨 허용하는 경우가 없다.
+ */
+export function createTranslateBudgetStore(db: AppDb): TranslateBudgetStore {
+  return {
+    async reserve({ day, chars, cap, nowIso }) {
+      if (cap <= 0 || chars > cap) {
+        const rows = await db
+          .select({ usedChars: translateDailyUsage.usedChars, cappedAt: translateDailyUsage.cappedAt })
+          .from(translateDailyUsage)
+          .where(eq(translateDailyUsage.day, day))
+          .limit(1);
+        return {
+          allowed: false,
+          usedChars: rows[0]?.usedChars ?? 0,
+          cappedAt: rows[0]?.cappedAt ?? null,
+        };
+      }
+
+      // 첫 요청은 INSERT, 이후는 used_chars + chars <= cap 일 때만 UPDATE — D1 이 행 단위로 직렬화하므로 원자적이다.
+      const inserted = await db
+        .insert(translateDailyUsage)
+        .values({
+          day,
+          usedChars: chars,
+          cappedAt: chars >= cap ? nowIso : null,
+          updatedAt: nowIso,
+        })
+        .onConflictDoUpdate({
+          target: [translateDailyUsage.day],
+          set: {
+            usedChars: sql`${translateDailyUsage.usedChars} + ${chars}`,
+            cappedAt: sql`CASE WHEN ${translateDailyUsage.usedChars} + ${chars} >= ${cap} THEN COALESCE(${translateDailyUsage.cappedAt}, ${nowIso}) ELSE ${translateDailyUsage.cappedAt} END`,
+            updatedAt: nowIso,
+          },
+          setWhere: sql`${translateDailyUsage.usedChars} + ${chars} <= ${cap}`,
+        })
+        .returning({ usedChars: translateDailyUsage.usedChars, cappedAt: translateDailyUsage.cappedAt });
+
+      if (inserted.length > 0) {
+        const row = inserted[0]!;
+        return { allowed: true, usedChars: row.usedChars, cappedAt: row.cappedAt };
+      }
+
+      // 상한에 막혀 갱신이 건너뛰어졌다 — 현재 값을 읽고 처음 닿은 시각을 남긴다
+      const rows = await db
+        .select({ usedChars: translateDailyUsage.usedChars, cappedAt: translateDailyUsage.cappedAt })
+        .from(translateDailyUsage)
+        .where(eq(translateDailyUsage.day, day))
+        .limit(1);
+      const usedChars = rows[0]?.usedChars ?? 0;
+      let cappedAt = rows[0]?.cappedAt ?? null;
+      if (!cappedAt) {
+        cappedAt = nowIso;
+        await db
+          .update(translateDailyUsage)
+          .set({ cappedAt, updatedAt: nowIso })
+          .where(eq(translateDailyUsage.day, day));
+      }
+      return { allowed: false, usedChars, cappedAt };
+    },
+  };
+}
+
+type Usage = { day: string; usedChars: number };
+let memoryUsage: Usage = { day: "", usedChars: 0 };
+let lastKnownUsage: Usage = { day: "", usedChars: 0 };
+let storeOverride: TranslateBudgetStore | null = null;
+let unavailableUntil = 0;
+const warned = new Set<string>();
+
+/**
+ * D1 카운터를 쓸 수 있는 환경인가.
+ * - TRANSLATE_BUDGET_D1=on/off 로 강제할 수 있다(테스트·로컬).
+ * - 지정이 없으면 프로덕션(Workers 바인딩)이거나 HTTP D1 자격 증명이 다 있을 때만 켠다.
+ *   next dev 에서는 wrangler 프록시를 띄우게 되므로 건드리지 않는다.
+ */
+export function isTranslateBudgetD1Enabled(): boolean {
+  const flag = process.env.TRANSLATE_BUDGET_D1?.trim().toLowerCase();
+  if (flag === "off" || flag === "false" || flag === "0") return false;
+  if (flag === "on" || flag === "true" || flag === "1") return true;
+  if (process.env.NODE_ENV === "production") return true;
+  return Boolean(
+    process.env.CLOUDFLARE_ACCOUNT_ID?.trim() &&
+      process.env.CLOUDFLARE_D1_DATABASE_ID?.trim() &&
+      process.env.CLOUDFLARE_D1_API_TOKEN?.trim(),
+  );
+}
+
+function warnOnce(scope: string, error: unknown): void {
+  if (warned.has(scope)) return;
+  warned.add(scope);
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(JSON.stringify({ route: "translate-guard", level: "warn", scope, message }));
+}
+
+async function budgetStore(): Promise<TranslateBudgetStore | null> {
+  if (storeOverride) return storeOverride;
+  if (!isTranslateBudgetD1Enabled()) return null;
+  if (Date.now() < unavailableUntil) return null;
+  try {
+    // 바인딩이 없으면 getDb 가 던진다 — 그때는 잠시 쉬고 메모리 카운터로 막는다
+    return createTranslateBudgetStore(await getDb());
+  } catch (error) {
+    unavailableUntil = Date.now() + UNAVAILABLE_RETRY_MS;
+    warnOnce("unavailable", error);
+    return null;
+  }
+}
+
+/** D1 없이 이 인스턴스 안에서만 세는 폴백(로컬·테스트·저장소 장애) */
+function reserveInMemory(day: string, chars: number, cap: number): TranslateBudgetReserveResult {
+  const used = memoryUsage.day === day ? memoryUsage.usedChars : 0;
+  memoryUsage = { day, usedChars: used };
+  if (cap <= 0 || used + chars > cap) return { allowed: false, usedChars: used, cappedAt: null };
+  memoryUsage = { day, usedChars: used + chars };
+  return { allowed: true, usedChars: used + chars, cappedAt: null };
+}
 
 /**
  * 오늘 번역할 글자 수를 `chars`만큼 잡는다. 상한을 넘으면 false.
- * 사용량은 인스턴스 메모리에 세고, 30초마다 D1 값과 맞춘다. 인스턴스끼리 동시에 쓰면 조금 덜 세므로
- * 상한은 정확한 한도가 아니라 폭주를 막는 안전망이다.
+ *
+ * D1 카운터에 원자적으로 더해 인스턴스가 여럿이어도 한도를 함께 지킨다. 저장소를 못 쓰면
+ * 이 인스턴스 메모리로만 세어 막는다(fail-open 하면 유료 요금이 그대로 나간다).
+ * 상한은 "정확한 예산표"가 아니라 폭주를 막는 안전망이므로, 예약 뒤 공급자가 실패해도 되돌리지 않는다.
  */
 export async function reserveTranslateBudget(chars: number, now: number = Date.now(), env: Env = process.env): Promise<boolean> {
   const day = dayKey(now);
-  if (usage.day !== day) usage = { day, used: 0, syncedAt: 0 };
-  const key = `translation-budget:${day}`;
-  if (now - usage.syncedAt > BUDGET_SYNC_MS) {
-    usage.syncedAt = now;
-    const remote = await readLlmCache<{ used?: number }>("translation", key, now);
-    const used = Number(remote?.value?.used);
-    if (Number.isFinite(used) && used > usage.used) usage.used = used;
+  const cap = dailyCharBudget(env);
+  const cost = Math.max(0, Math.ceil(chars));
+  if (cost === 0) return true;
+
+  const nowIso = new Date(now).toISOString();
+  const target = await budgetStore();
+  if (target) {
+    try {
+      const result = await target.reserve({ day, chars: cost, cap, nowIso });
+      lastKnownUsage = { day, usedChars: result.usedChars };
+      return result.allowed;
+    } catch (error) {
+      warnOnce("reserve", error);
+      // 저장소 호출이 실패하면 이 인스턴스 메모리 카운터로 막는다
+    }
   }
-  if (usage.used + chars > dailyCharBudget(env)) return false;
-  usage.used += chars;
-  // 쓰기는 동기화 때와 같은 간격으로만 한다. 호출마다 쓰면 D1 쓰기가 번역 건수만큼 는다
-  if (usage.syncedAt === now) {
-    await writeLlmCache("translation", key, { used: usage.used }, { ttlMs: 2 * 24 * 60 * 60 * 1000, now });
-  }
-  return true;
+
+  const result = reserveInMemory(day, cost, cap);
+  lastKnownUsage = { day, usedChars: result.usedChars };
+  return result.allowed;
 }
 
 export function usedTranslateChars(): number {
-  return usage.used;
+  return lastKnownUsage.usedChars;
 }
 
 export function resetTranslateGuardForTests(): void {
-  usage = { day: "", used: 0, syncedAt: 0 };
+  memoryUsage = { day: "", usedChars: 0 };
+  lastKnownUsage = { day: "", usedChars: 0 };
+  storeOverride = null;
+  unavailableUntil = 0;
+  warned.clear();
+}
+
+/** 테스트가 저장소를 갈아 끼우거나 되돌릴 때 */
+export function __setTranslateBudgetStoreForTests(store: TranslateBudgetStore | null): void {
+  storeOverride = store;
 }
