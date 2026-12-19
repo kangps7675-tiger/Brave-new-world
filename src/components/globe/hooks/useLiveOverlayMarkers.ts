@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import { chokeGlowRingSeed } from "@/data/logisticsRiskPoints";
+import { pickFairByCell, pickFairVesselsByCell } from "@/lib/aisGlobalSample";
 import { mergeCarriersWithAisPositions } from "@/lib/aisCarrierMatch";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import { isHtmlStaticKind } from "@/lib/infraStaticMarkers";
@@ -185,18 +186,18 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
    */
 
   // ADS-B(민간) — 지정학 지도 심볼 레이어.
-  const civDisplayPoints = useMemo<MilitaryAircraft[]>(
-    () =>
-      showAirTraffic
-        ? pickInViewOrNearest(
-            civAircraft,
-            layerViewState,
-            VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 4,
-            liveAirTrafficDisplayMax(globeLodTier, ultraLite),
-          )
-        : [],
-    [civAircraft, globeLodTier, layerViewState, showAirTraffic, ultraLite],
-  );
+  // 전역뷰는 한 대륙 공항에 몰리지 않게 위경도 셀 균등 표본, 확대하면 화면 안(없으면 가까운 순).
+  const civDisplayPoints = useMemo<MilitaryAircraft[]>(() => {
+    if (!showAirTraffic) return [];
+    const displayMax = liveAirTrafficDisplayMax(globeLodTier, ultraLite);
+    if (globeLodTier === "global") return pickFairByCell(civAircraft, displayMax);
+    return pickInViewOrNearest(
+      civAircraft,
+      layerViewState,
+      VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 4,
+      displayMax,
+    );
+  }, [civAircraft, globeLodTier, layerViewState, showAirTraffic, ultraLite]);
 
   // AIS — 지정학 지도(MapLibre) 전용. 모드는 하나라 군함·상선을 모두 보이고,
   // 군/민 세부 토글(showAisMilitary/showAisCommercial)로만 거른다. 바닷길 보기도 같은 경로.
@@ -204,17 +205,18 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
   const aisDisplayPoints = useMemo<AisGlobePoint[]>(() => {
     // 군·민 세부 토글이 둘 다 꺼진 저장값은 의도된 상태가 아니다 — 전부 걸러 빈 화면이 되므로 둘 다 켠 것으로 본다
     const subBothOff = !showAisMilitary && !showAisCommercial;
+    const displayMax = liveAisDisplayMax(globeLodTier, ultraLite);
+    const liveFiltered = aisVessels
+      .filter((vessel) => !carrierAisMerge.matchedMmsi.has(vessel.mmsi))
+      .filter((vessel) =>
+        subBothOff || (vessel.category === "military" ? showAisMilitary : showAisCommercial),
+      );
+    // 전역뷰는 유럽·동아시아 같은 빽빽한 해역이 400자리를 다 먹지 않게 위경도 셀 균등 표본으로 고른다.
+    // 확대(대륙·지역·근접)에서는 카메라 화면 안 우선 → 가까운 순을 그대로 쓴다.
     const live = showAis
-      ? pickInViewOrNearest(
-          aisVessels
-            .filter((vessel) => !carrierAisMerge.matchedMmsi.has(vessel.mmsi))
-            .filter((vessel) =>
-              subBothOff || (vessel.category === "military" ? showAisMilitary : showAisCommercial),
-            ),
-          layerViewState,
-          AIS_WORLD_RADIUS_DEG,
-          liveAisDisplayMax(globeLodTier, ultraLite),
-        )
+      ? globeLodTier === "global"
+        ? pickFairVesselsByCell(liveFiltered, displayMax)
+        : pickInViewOrNearest(liveFiltered, layerViewState, AIS_WORLD_RADIUS_DEG, displayMax)
       : [];
     const disguised = showDisguisedVessels
       ? pickInViewOrNearest(

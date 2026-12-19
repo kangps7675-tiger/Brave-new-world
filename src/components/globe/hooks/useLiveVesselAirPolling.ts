@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import { isClientApiStubMode } from "@/lib/apiStubMode";
+import { pickFairByCell, pickFairVesselsByCell } from "@/lib/aisGlobalSample";
 import { decideCivFleet } from "@/lib/civFleetKeep";
 import { dataPath } from "@/lib/dataProfile";
 import { getGlobeLod } from "@/lib/globeLod";
@@ -232,14 +233,17 @@ export function useLiveVesselAirPolling({
         throw new Error(payload.error || `AIS 요청 실패: ${response.status}`);
       }
 
-      let vessels = (payload.vessels || []).slice(0, max);
+      // 전역뷰는 한 해역이 상한을 먹지 않도록 위경도 셀 균등 표본으로 고른다
+      const shapeVessels = (list: AisVessel[]) =>
+        lod === "global" ? pickFairVesselsByCell(list, max) : list.slice(0, max);
+      let vessels = shapeVessels(payload.vessels || []);
       // military만 비면 all로 한 번 더 (체크 ON 보장)
       if (isConflictViewer && vessels.length === 0) {
         const retryQs = new URLSearchParams(qs);
         retryQs.set("class", "all");
         const retry = await fetch(`/api/ais?${retryQs.toString()}`, { cache: "no-store" });
         const retryPayload = (await retry.json()) as { vessels?: AisVessel[] };
-        vessels = (retryPayload.vessels || []).slice(0, max);
+        vessels = shapeVessels(retryPayload.vessels || []);
       }
       // 응답을 기다리는 사이 레이어가 꺼졌으면 버린다
       if (!showAisRef.current) return;
@@ -396,7 +400,10 @@ export function useLiveVesselAirPolling({
       }
 
       if (!showCivRef.current) return;
-      const next = (payload.aircraft || []).slice(0, max);
+      const next =
+        lod === "global"
+          ? pickFairByCell(payload.aircraft || [], max)
+          : (payload.aircraft || []).slice(0, max);
       recordLivePacket("adsb");
       if (!densify) {
         const prev = civFleetRef.current;
