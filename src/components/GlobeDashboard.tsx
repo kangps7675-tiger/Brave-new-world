@@ -1402,7 +1402,7 @@ export function GlobeDashboard({
    * M2·유동성·매크로 데스크를 한 판에 모은다(2026-12-19). 닫혀 있으면 왼쪽 화면을 비워 둔다.
    */
   const [marketBoardOpen, setMarketBoardOpen] = useState(false);
-  /** 예측시장 전체 창(PolymarketPanel: 20건 목록·칼시 괴리·거시 신호) — 시장 보드의 「Polymarket 전체」가 연다 */
+  /** 예측시장 전체 창(PolymarketPanel: 20건 목록·칼시 괴리·거시 신호) — 시장 보드의 「전체 창」이 연다(그 창의 「폴리마켓·칼시」 칸) */
   const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false);
   // Escape키 — 시장 보드를 닫는다. 예측시장 전체 창이 떠 있으면 그 창이 먼저 닫히도록 건드리지 않는다.
   useEffect(() => {

@@ -292,7 +292,7 @@ export function DashboardTopChrome({
     // 예측시장은 맨 아래. 숫자가 늘 움직여서 맨 위에 두면 눈이 거기로 먼저 간다
     // 2026-12-19: 예측시장 칸은 여닫는 단추가 됐다 — 누르면 왼쪽 독 바로 오른쪽에 시장 호가창 보드
     // (MarketMoversCard: 오늘 움직인 사안·호가창·선물옵션환율·방산주식·M2·유동성·매크로 데스크)가 열린다.
-    // 전에는 PolymarketNavChip이 이 자리에 꽂혀 전체 창을 바로 열었다(그 창은 보드 안 「Polymarket 전체」로).
+    // 전에는 PolymarketNavChip이 이 자리에 꽂혀 전체 창을 바로 열었다(그 창은 보드 안 「전체 창」으로).
     {
       id: "dock-polymarket",
       label: en ? "Markets" : "예측시장",
@@ -517,7 +517,7 @@ export function DashboardTopChrome({
             <div className="flex shrink-0 items-center gap-2">
               {/*
                * 예측시장 전체 창·급변 카드의 훅(PolymarketNavChip). 독이 보이는 데스크톱에서는 단추 없이
-               * (headless) 숨은 자리에 마운트해 두고 보드 안 「Polymarket 전체」가 연다. 독이 숨는
+               * (headless) 숨은 자리에 마운트해 두고 보드 안 「전체 창」이 연다. 독이 숨는
                * 컴팩트 화면에서는 예전처럼 이 자리의 칩이 전체 창을 연다.
                */}
               {polymarketChip ? (

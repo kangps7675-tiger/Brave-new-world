@@ -12,7 +12,7 @@ const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
  * 화면 렌더가 아니라 **연결**과 **정리**를 본다(이 프로젝트의 다른 구조 테스트와 같은 방식).
  *  ① 독의 「예측시장」 칸이 누를 수 있는 단추이고, 열림 상태가 선택 표시로 이어진다
  *  ② GlobeDashboard가 그 단추로 MarketMoversCard를 열고 닫으며, 닫혀 있으면 아무것도 그리지 않는다
- *  ③ 예측시장 전체 창(PolymarketPanel)은 보드 머리의 「Polymarket 전체」에서 연다
+ *  ③ 큰 창(호가창 격자 · 폴리마켓·칼시)은 보드 머리의 「전체 창」에서 연다
  *  ④ 하단 뉴스 시트의 「방산」 탭과 방산 티커 띠는 사라졌고, 방산 종목은 보드의 「방산·주식」 탭에 있다
  */
 describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫기", () => {
@@ -81,7 +81,7 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     expect(dock).not.toContain("<MarketMoversCard");
   });
 
-  it("예측시장 전체 창(PolymarketPanel)은 독의 칸이 아니라 보드 머리의 「Polymarket 전체」가 연다", () => {
+  it("큰 창(호가창 격자 · 폴리마켓·칼시)은 독의 칸이 아니라 보드 머리의 「전체 창」이 연다", () => {
     const dash = read("../GlobeDashboard.tsx");
     expect(dash).toContain("const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false)");
     // 독이 보이는 데스크톱에서는 단추 없는 headless로 늘 마운트, 컴팩트 화면은 예전처럼 상단 칩
