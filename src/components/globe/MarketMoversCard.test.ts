@@ -85,20 +85,20 @@ describe("선물 · 옵션 · 환율 보드", () => {
     expect(html).not.toContain("data-market-asset=\"NQ=F\"");
   });
 
-  it("블룸버그 터미널 관례대로 상승은 초록(#22c55e), 하락은 빨강(#ef4444) 스파크라인이다", () => {
+  it("터미널 관례대로 상승은 ok 초록(#34d399), 하락은 danger 빨강(#ef4444) 스파크라인이다", () => {
     const html = render();
     expect(html).toContain("data-market-asset-spark");
-    expect(html).toContain("#22c55e");
+    expect(html).toContain("#34d399");
     expect(html).toContain("#ef4444");
     expect(html).toContain("text-cv-up");
     expect(html).toContain("text-cv-down");
   });
 
-  it("보합은 회색으로 두고 화살표를 붙이지 않는다", () => {
+  it("보합은 muted 회색으로 두고 화살표를 붙이지 않는다", () => {
     const html = render();
     expect(html).toContain("data-market-asset=\"NG=F\" data-asset-tone=\"flat\"");
     expect(html).toContain(">0.00%</span>");
-    expect(html).toContain("#8d8d8d");
+    expect(html).toContain("#64748b");
   });
 
   it("확인 못 한 자산 수를 미확인으로 센다", () => {

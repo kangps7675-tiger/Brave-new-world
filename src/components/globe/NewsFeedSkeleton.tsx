@@ -26,7 +26,7 @@ const TONE: Record<Tone, { card: string; rule: string; bar: string; text: string
     head: "rgba(224, 242, 254, 0.72)",
   },
   /** 블룸버그 터미널 흑요석 바탕 — 호박색 머리, 슬레이트 골격 */
-  terminal: { card: "#0d1117", rule: "#1e2633", bar: "#1b2431", text: "#8b949e", faint: "#8b949e", head: "#fbbf24" },
+  terminal: { card: "#0f172a", rule: "#334155", bar: "#1e293b", text: "#64748b", faint: "#64748b", head: "#f59e0b" },
 };
 
 export type NewsFeedSkeletonProps = {

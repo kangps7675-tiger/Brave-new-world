@@ -154,10 +154,10 @@ export function CommodityOverlayChartSvg({
       </text>
 
       {/* 오른쪽 축 — Polymarket 확률 */}
-      <text x={CHART_W - PAD_R + 6} y={PAD_T + 4} textAnchor="start" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace" data-axis-right>
+      <text x={CHART_W - PAD_R + 6} y={PAD_T + 4} textAnchor="start" fontSize="9" fill="#64748b" fontFamily="ui-monospace, monospace" data-axis-right>
         {formatProbabilityPercent(axis.probabilityAxis.max)}
       </text>
-      <text x={CHART_W - PAD_R + 6} y={PAD_T + innerH + 3} textAnchor="start" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace">
+      <text x={CHART_W - PAD_R + 6} y={PAD_T + innerH + 3} textAnchor="start" fontSize="9" fill="#64748b" fontFamily="ui-monospace, monospace">
         {formatProbabilityPercent(axis.probabilityAxis.min)}
       </text>
 
@@ -185,10 +185,10 @@ export function CommodityOverlayChartSvg({
       <circle cx={xOf(pts.length - 1)} cy={yOf(last.commodityNorm)} r="2.6" fill={COMMODITY_LINE_COLOR} />
       <circle cx={xOf(pts.length - 1)} cy={yOf(last.probabilityNorm)} r="2.6" fill={PROBABILITY_LINE_COLOR} />
 
-      <text x={PAD_L} y={CHART_H - 5} textAnchor="start" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace">
+      <text x={PAD_L} y={CHART_H - 5} textAnchor="start" fontSize="9" fill="#64748b" fontFamily="ui-monospace, monospace">
         {shortUtcDate(first.t)}
       </text>
-      <text x={CHART_W - PAD_R} y={CHART_H - 5} textAnchor="end" fontSize="9" fill="#8d8d8d" fontFamily="ui-monospace, monospace">
+      <text x={CHART_W - PAD_R} y={CHART_H - 5} textAnchor="end" fontSize="9" fill="#64748b" fontFamily="ui-monospace, monospace">
         {shortUtcDate(last.t)}
       </text>
     </svg>

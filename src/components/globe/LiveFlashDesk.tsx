@@ -31,10 +31,9 @@ import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
 import { takeFreshCardIds } from "@/lib/liveDesk/cardBlink";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
-import { flashVerdictHint, flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
+import { flashVerdictHint, flashVerdictLabel, flashVerdictRule, type FlashVerdict } from "@/lib/news/flashVerdict";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
-import { BRAND_NAME } from "@/lib/brand";
 import { quickCrossAxisStates, quickCrossBadges, type CrossBadge } from "@/lib/dossierCrossVerify";
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
@@ -89,42 +88,50 @@ export type DeskTab = "flash" | "voices" | "market" | "reports";
 /** 위로 올릴 최대 건수 — 더 많으면 나머지는 제 분류 자리에 그대로 둔다 */
 export const PINNED_MARKET_LIMIT = 6;
 
-/** 판정 칩 색 — 블룸버그 터미널 흑요석 바탕 위에서 읽히는 값. 확인은 초록, 유력은 호박색,
- * 단독·자료 없음은 눈에 덜 띄게 슬레이트로 둔다. */
-const VERDICT_CHIP: Record<FlashVerdict, { ink: string; border: string; bg: string; dashed?: boolean }> = {
-  confirmed: { ink: "#22c55e", border: "rgba(34,197,94,0.55)", bg: "rgba(34,197,94,0.10)" },
-  likely: { ink: "#fbbf24", border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.10)" },
-  solo: { ink: "#c9d1d9", border: "#30363d", bg: "rgba(139,148,158,0.10)" },
-  nodata: { ink: "#8b949e", border: "#30363d", bg: "transparent", dashed: true },
+/** 판정 칩 색 — Figma 「오른쪽 패널 개선안」의 신호색만 쓴다.
+ * 확인 #34d399 · 유력 #f59e0b · 단독 보도 #ef4444 · 자료 없음 #64748b.
+ * 칩은 꽉 찬 색판(어두운 잉크), 집계 막대·라벨은 어두운 바탕 위 신호색 글자다. */
+const VERDICT_CHIP: Record<
+  FlashVerdict,
+  { fill: string; ink: string; bar: string; dashed?: boolean }
+> = {
+  confirmed: { fill: "#34d399", ink: "#02040a", bar: "#34d399" },
+  likely: { fill: "#f59e0b", ink: "#02040a", bar: "#f59e0b" },
+  solo: { fill: "#ef4444", ink: "#02040a", bar: "#ef4444" },
+  nodata: { fill: "rgba(51,65,85,0.55)", ink: "#94a3b8", bar: "#64748b", dashed: true },
 };
 const VERDICT_ORDER: FlashVerdict[] = ["confirmed", "likely", "solo", "nodata"];
 
-/** 분류 이름과 색 — 수신함에서는 이름표가 아니라 작은 색 점과 글자만 쓴다 */
+/** 분류 이름과 색 — 수신함에서는 이름표가 아니라 작은 색 점과 글자만 쓴다.
+ * Figma 신호색 한 벌(ok·warn·danger·info·text-3)로만 가른다. */
 const CAT_LABEL: Record<DeskGroupId, { ko: string; en: string; ink: string }> = {
   [PINNED_MARKET_GROUP]: { ko: "예측시장 연동", en: "Market-linked", ink: "#f59e0b" },
-  flash: { ko: "속보", en: "Flash", ink: "#f87171" },
-  ship: { ko: "선박", en: "Ship", ink: "#60a5fa" },
-  strike: { ko: "타격", en: "Strike", ink: "#fb923c" },
-  charge: { ko: "기소", en: "Charge", ink: "#c084fc" },
-  exercise: { ko: "훈련", en: "Exercise", ink: "#2dd4bf" },
-  closure: { ko: "폐쇄·항의", en: "Closure", ink: "#facc15" },
+  flash: { ko: "속보", en: "Flash", ink: "#ef4444" },
+  ship: { ko: "선박", en: "Ship", ink: "#38bdf8" },
+  strike: { ko: "타격", en: "Strike", ink: "#f59e0b" },
+  charge: { ko: "기소", en: "Charge", ink: "#f59e0b" },
+  exercise: { ko: "훈련", en: "Exercise", ink: "#34d399" },
+  closure: { ko: "폐쇄·항의", en: "Closure", ink: "#f59e0b" },
   posture: { ko: "정세", en: "Posture", ink: "#38bdf8" },
   front: { ko: "전선", en: "Front", ink: "#94a3b8" },
 };
 
 /**
- * 터미널 수신함 팔레트(2026-12-19) — 메인 HUD는 흑요석 바탕·호박색 머리·은백색 본문·슬레이트 시각.
+ * 터미널 수신함 팔레트(2026-12-19, Figma 색 정리 시안) — 바탕 #02040a · 표면 #0f172a ·
+ * 올린 표면 #1e293b · 1px 헤어라인 #334155 · 글자 #f1f5f9/#cbd5e1/#94a3b8/#64748b.
  * 종이와 잉크(cv-paper·cv-ink)는 사건 파일(ParchmentDossier)·공식 원문 창 안에만 남긴다.
  */
-const TERM_PANEL = "#0d1117";
-const TERM_LINE = "#1e2633";
-const TERM_ROW = "#141a22";
-const TERM_TEXT = "#e6edf3";
-const TERM_BODY = "#aab6c3";
-const TERM_MUTED = "#8b949e";
-const TERM_AMBER = "#fbbf24";
+const TERM_PANEL = "#0f172a";
+const TERM_RAISED = "#1e293b";
+const TERM_LINE = "#334155";
+const TERM_ROW = "rgba(51,65,85,0.7)";
+const TERM_TEXT = "#f1f5f9";
+const TERM_BODY = "#cbd5e1";
+const TERM_MUTED = "#64748b";
+const TERM_AMBER = "#f59e0b";
 const TERM_AMBER_SOLID = "#f59e0b";
 const TERM_ALERT = "#ef4444";
+const TERM_INFO = "#38bdf8";
 
 /** 이 시간 안에 들어온 속보에 NEW 표시를 단다 (지나면 저절로 사라진다) */
 const NEW_WINDOW_MS = 30 * 60_000;
@@ -137,6 +144,13 @@ const ARRIVE_STAGGER_MAX = 6;
  * 지금은 4초 동안 붉은 테두리와 호박빛 안쪽 빛이 함께 살아 있다.
  */
 const LANDED_HIGHLIGHT_MS = 4_000;
+
+/** Figma 오른쪽 패널의 시각 표기 — 「12-15 21:51」(UTC) */
+function utcStamp(at: number): string {
+  const d = new Date(at);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
 
 function ago(at: number, now: number, en: boolean): string {
   const m = Math.max(0, Math.round((now - at) / 60_000));
@@ -741,11 +755,14 @@ export function LiveFlashDesk({
   const listGroups = tab === "flash" ? flashGroups : tab === "market" ? marketGroups : [];
   /** 그릴 자리만 덜어 낸 묶음 — 머리글 숫자는 원래 묶음 장수를 그대로 적는다 */
   const visibleList = sliceDeskRows(listGroups, revealRows);
+  /** 「지금 가장 중요」 — 속보 탭 맨 위 한 건. 나머지는 「새 소식」 목록으로 이어진다. */
+  const featuredItem =
+    tab === "flash" && visibleList.rows[0]?.items[0] ? visibleList.rows[0].items[0] : null;
   const deskTabs: Array<{ id: DeskTab; label: string; count?: number; alert?: boolean }> = [
     { id: "flash", label: en ? "Flashes" : "속보", count: newCount, alert: true },
     { id: "voices", label: en ? "People" : "인물", count: keyVoices.all.length },
     { id: "market", label: en ? "Markets" : "예측시장", count: marketGroups[0]?.items.length ?? 0 },
-    { id: "reports", label: en ? "Reports" : "공식 문서" },
+    { id: "reports", label: en ? "Reports" : "보고서함" },
   ];
 
   return (
@@ -763,42 +780,43 @@ export function LiveFlashDesk({
         data-desk-stacked={stackAboveDock ? "1" : undefined}
       >
         <header
-          className="flex shrink-0 items-baseline gap-2 border-b border-cv-termLine bg-cv-termPanel px-3 py-2"
+          className="flex shrink-0 items-center gap-2 border-b border-cv-termLine bg-cv-termPanel px-3 py-2"
           style={{ boxShadow: `inset 0 2px 0 0 ${TERM_AMBER_SOLID}` }}
         >
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-cv-down" aria-hidden />
-          <p className="shrink-0 font-mono text-micro font-bold uppercase leading-none tracking-[0.18em] text-cv-amberText">{BRAND_NAME[en ? "en" : "ko"].toUpperCase()}</p>
-          <p className="truncate font-mono text-micro font-bold uppercase leading-none tracking-[0.08em] text-cv-termText">{en ? "Live flashes" : "실시간 속보"}</p>
-          <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: TERM_MUTED }}>
-            {sorted.length}
+          <p className="shrink-0 font-mono text-micro font-bold uppercase leading-none tracking-[0.12em] text-cv-amberText">
+            {en ? "Live flashes" : "실시간 속보"}
+          </p>
+          <span className="shrink-0 font-mono text-micro tabular-nums leading-none text-cv-termMuted" data-desk-total>
+            {sorted.length}{en ? "" : "건"}
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label={en ? "Close the desk" : "속보 데스크 닫기"}
-            className="flex h-6 w-6 shrink-0 items-center justify-center text-caption leading-none transition-colors hover:text-cv-amberText"
-            style={{ color: TERM_MUTED }}
+            className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center text-caption leading-none text-cv-termMuted transition-colors hover:text-cv-amberText"
           >
             ×
           </button>
         </header>
 
-        {/* 판정 집계 — 지금 목록이 얼마나 받쳐진 소식인지 막대 하나와 숫자 한 줄로 */}
-        <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: TERM_LINE }} data-flash-verdict-summary>
+        {/* 판정 집계 — 지금 목록이 얼마나 받쳐진 소식인지 막대 하나와 숫자 한 줄로.
+            Figma 색: 확인 #34d399 · 유력 #f59e0b · 단독 보도 #ef4444 · 자료 없음 #64748b */}
+        <div className="shrink-0 border-b border-cv-termLine px-3 py-2" data-flash-verdict-summary>
           {sorted.length > 0 ? (
             <div className="mb-1.5 flex h-1.5 w-full gap-px overflow-hidden" aria-hidden data-flash-verdict-bar>
               {VERDICT_ORDER.filter((v) => verdictCounts[v] > 0).map((v) => (
                 <span
                   key={v}
                   className="h-full"
-                  style={{ flexGrow: verdictCounts[v], flexBasis: 0, background: VERDICT_CHIP[v].ink, opacity: v === "nodata" ? 0.45 : 1 }}
+                  style={{ flexGrow: verdictCounts[v], flexBasis: 0, background: VERDICT_CHIP[v].fill }}
                 />
               ))}
             </div>
           ) : null}
           <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-meta tabular-nums">
             {VERDICT_ORDER.map((v) => (
-              <span key={v} className="inline-flex items-baseline gap-1" style={{ color: VERDICT_CHIP[v].ink }}>
+              <span key={v} className="inline-flex items-baseline gap-1" style={{ color: VERDICT_CHIP[v].bar }}>
                 <span className="font-bold uppercase tracking-[0.04em]">{flashVerdictLabel(v, en ? "en" : "ko")}</span>
                 <span className="font-mono tabular-nums">{verdictCounts[v]}</span>
               </span>
@@ -806,10 +824,9 @@ export function LiveFlashDesk({
           </p>
         </div>
 
-        {/* 탭 — 한 열에 다 쌓지 않고 속보·인물·예측시장·공식 문서로 나눈다. 활성 탭은 호박색 밑줄 */}
+        {/* 탭 — 속보·인물·예측시장·보고서함. 활성 탭은 호박색 밑줄과 글자로 표시한다. */}
         <div
-          className="flex shrink-0 items-stretch gap-4 border-b px-3"
-          style={{ borderColor: TERM_LINE }}
+          className="flex shrink-0 items-stretch gap-4 border-b border-cv-termLine px-3"
           role="tablist"
           aria-label={en ? "Desk sections" : "속보 데스크 구분"}
           data-desk-tabs
@@ -824,8 +841,11 @@ export function LiveFlashDesk({
                 aria-selected={on}
                 onClick={() => setTab(t.id)}
                 data-desk-tab={t.id}
-                className="-mb-px flex items-baseline gap-1 border-b-2 py-2 font-mono text-meta uppercase leading-none tracking-[0.08em] transition-colors"
-                style={{ borderColor: on ? TERM_AMBER_SOLID : "transparent", color: on ? TERM_AMBER : TERM_MUTED, fontWeight: on ? 700 : 500 }}
+                className={`-mb-px flex items-baseline gap-1 border-b-2 py-2 font-mono text-meta uppercase leading-none tracking-[0.08em] transition-colors ${
+                  on
+                    ? "border-cv-amber font-bold text-cv-amberText"
+                    : "border-transparent font-medium text-cv-termMuted hover:text-cv-termText"
+                }`}
               >
                 <span>{t.label}</span>
                 {t.count != null && !(t.alert && t.count === 0) ? (
@@ -898,7 +918,155 @@ export function LiveFlashDesk({
             <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
           ) : null}
           {tab === "flash" && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} tone="terminal" /> : null}
-          {visibleList.rows.map((g) => (
+          {/* 「지금 가장 중요」 — 속보 탭 맨 위 한 건. 올린 표면(#1e293b)에 1px #334155 테두리,
+              판정 칩·시각·출처와 두 개의 짧은 길(위치로 가기 → · 보고서함에서 보기 →)을 단다. */}
+          {featuredItem
+            ? (() => {
+                const it = featuredItem;
+                const v = verdictById.get(it.id) ?? "nodata";
+                const chip = VERDICT_CHIP[v];
+                const fresh = now - it.at <= NEW_WINDOW_MS;
+                const landed = landedIds.has(it.id);
+                const summary = en ? summaryOf(it, en) : tr(summaryOf(it, en));
+                const original = deskCardOriginalUrl(it);
+                const hasLoc = hasStackLocation(it);
+                const brief = briefById.get(it.id) ?? null;
+                const flip = flips.get(it.id) ?? null;
+                return (
+                  <article
+                    className={`border-b border-cv-termLine p-3 ${landed ? "flash-card-hot" : ""}`}
+                    style={{ background: TERM_RAISED }}
+                    data-flash-featured
+                  >
+                    <div className="flex items-center gap-1.5 font-mono text-micro leading-none">
+                      <span className="shrink-0 font-bold uppercase tracking-[0.14em] text-cv-amberText">
+                        {en ? "Top priority" : "지금 가장 중요"}
+                      </span>
+                      <span
+                        className="shrink-0 border px-1.5 py-[2px] font-sans text-meta font-bold leading-none"
+                        style={{
+                          borderColor: chip.fill,
+                          borderStyle: chip.dashed ? "dashed" : "solid",
+                          color: chip.ink,
+                          background: chip.fill,
+                        }}
+                        title={flashVerdictHint(v, en ? "en" : "ko")}
+                        data-flash-verdict={v}
+                      >
+                        {flashVerdictLabel(v, en ? "en" : "ko")}
+                      </span>
+                      {brief ? (
+                        <span
+                          className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                          style={{ borderColor: "rgba(56,189,248,0.55)", color: TERM_INFO, background: "rgba(56,189,248,0.10)" }}
+                          title={
+                            en
+                              ? `${intelOrgName(brief.org, "en")} — verified as this organization's own publication`
+                              : `${intelOrgName(brief.org, "ko")} — 이 기관이 직접 낸 자료로 확인`
+                          }
+                          data-intel-brief-badge
+                        >
+                          {intelBriefKindLabel(brief.org.kind, en ? "en" : "ko")}
+                        </span>
+                      ) : null}
+                      {fresh ? (
+                        <span
+                          className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                          style={{ borderColor: "rgba(239,68,68,0.6)", color: TERM_ALERT, background: "rgba(239,68,68,0.10)" }}
+                          data-flash-new-badge
+                        >
+                          NEW
+                        </span>
+                      ) : null}
+                      {flip ? (
+                        <span
+                          className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                          style={{ borderColor: "rgba(245,158,11,0.5)", color: TERM_AMBER, background: "rgba(245,158,11,0.14)" }}
+                          title={
+                            en
+                              ? `Verdict flipped: ${flashVerdictLabel(flip.from, "en")} → ${flashVerdictLabel(flip.to, "en")}. New documents or cross-coverage changed it.`
+                              : `판정 변경: ${flashVerdictLabel(flip.from, "ko")} → ${flashVerdictLabel(flip.to, "ko")}. 새 공식 문서·교차 보도로 달라졌습니다.`
+                          }
+                          data-verdict-flip
+                        >
+                          <span aria-hidden>↕ </span>
+                          {en ? "Flipped" : "판정 변경"}
+                        </span>
+                      ) : null}
+                      <span className="ml-auto shrink-0 font-mono text-micro tabular-nums text-cv-termMuted">
+                        {ago(it.at, now, en)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(it.id)}
+                      aria-current={it.id === item?.id}
+                      data-flash-card
+                      className={`mt-2 block w-full text-left ${landed ? "flash-card-pop" : ""}`}
+                    >
+                      <span className="block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-termText">
+                        <span className="line-clamp-3">{tr(it.title)}</span>
+                      </span>
+                      {summary ? (
+                        <span className="mt-1 block font-sans text-caption leading-[1.5] text-cv-termText2">
+                          <span className="line-clamp-2">{summary}</span>
+                        </span>
+                      ) : null}
+                    </button>
+                    <p className="mt-1.5 font-mono text-micro tabular-nums leading-snug text-cv-termMuted">
+                      {utcStamp(it.at)} UTC · {it.sourceLabel ?? (en ? "source unknown" : "출처 미확인")} ·{" "}
+                      {flashVerdictRule(v, en ? "en" : "ko")}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro">
+                      {hasLoc ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onFlyToCoords) onFlyToCoords(it.lat, it.lng);
+                            else onGoToLocation(it);
+                          }}
+                          className="font-semibold text-cv-info hover:underline"
+                          data-flash-featured-locate
+                        >
+                          {en ? "Go to location →" : "위치로 가기 →"}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => onSelect(it.id)}
+                        className="font-semibold text-cv-termText2 transition-colors hover:text-cv-amberText"
+                        data-flash-featured-open
+                      >
+                        {en ? "Open in report box →" : "보고서함에서 보기 →"}
+                      </button>
+                      {original ? (
+                        <a
+                          href={original}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-cv-termMuted transition-colors hover:text-cv-amberText"
+                          data-flash-featured-original
+                        >
+                          {en ? "Original ↗" : "원문 ↗"}
+                        </a>
+                      ) : null}
+                    </div>
+                  </article>
+                );
+              })()
+            : null}
+          {featuredItem ? (
+            <p
+              className="border-b border-cv-termLine bg-cv-termBg px-3 py-1.5 font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-termMuted"
+              data-flash-latest-label
+            >
+              {en ? "Latest" : "새 소식"}
+            </p>
+          ) : null}
+          {visibleList.rows.map((g) => {
+            const items = featuredItem ? g.items.filter((it) => it.id !== featuredItem.id) : g.items;
+            if (items.length === 0) return null;
+            return (
             <div key={g.cat}>
               <p
                 className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b px-3 py-1 font-mono text-micro uppercase tracking-[0.14em]"
@@ -914,7 +1082,7 @@ export function LiveFlashDesk({
                 ) : null}
               </p>
               <div>
-                {g.items.map((it) => {
+                {items.map((it) => {
                   const c = deskCategory(it, shipIds.has(it.id));
                   const marketLink = marketLinks?.get(it.id) ?? null;
                   const fresh = now - it.at <= NEW_WINDOW_MS;
@@ -955,7 +1123,7 @@ export function LiveFlashDesk({
                         data-flash-card
                         className={`flex min-w-0 flex-1 gap-2.5 py-3 pl-3.5 pr-1.5 text-left transition-colors ${
                           landed ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
-                        } ${on ? "bg-[#111a24]" : "hover:bg-[#0e141c]"}`}
+                        } ${on ? "bg-[#1e293b]" : "hover:bg-[#1e293b]"}`}
                         style={{
                           boxShadow: on ? `inset 2px 0 0 ${TERM_AMBER_SOLID}` : fresh ? `inset 2px 0 0 ${TERM_ALERT}` : undefined,
                           animationDelay:
@@ -983,12 +1151,12 @@ export function LiveFlashDesk({
                                 : undefined
                             }
                             className="h-16 w-[5.5rem] object-cover"
-                            style={{ background: "#11161d" }}
+                            style={{ background: "#0f172a" }}
                           />
                           {card.kind === "article" ? (
                             <span
                               className="absolute bottom-0 left-0 px-1 font-mono text-micro leading-[1.4]"
-                              style={{ background: "rgba(9,12,16,0.9)", color: TERM_MUTED }}
+                              style={{ background: "rgba(2,4,10,0.9)", color: TERM_MUTED }}
                             >
                               {en ? "article" : "기사"}
                             </span>
@@ -996,7 +1164,8 @@ export function LiveFlashDesk({
                         </span>
                       ) : null}
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline gap-1.5 font-mono text-micro leading-none">
+                        <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
+                          <span className="shrink-0 tabular-nums text-cv-termMuted">{utcStamp(it.at)}</span>
                           {(() => {
                             const v = verdictById.get(it.id) ?? "nodata";
                             const chip = VERDICT_CHIP[v];
@@ -1004,10 +1173,10 @@ export function LiveFlashDesk({
                               <span
                                 className="shrink-0 border px-1.5 py-[2px] font-sans text-meta font-bold leading-none"
                                 style={{
-                                  borderColor: chip.border,
+                                  borderColor: chip.fill,
                                   borderStyle: chip.dashed ? "dashed" : "solid",
                                   color: chip.ink,
-                                  background: chip.bg,
+                                  background: chip.fill,
                                 }}
                                 title={flashVerdictHint(v, en ? "en" : "ko")}
                                 data-flash-verdict={v}
@@ -1019,15 +1188,10 @@ export function LiveFlashDesk({
                           <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                             {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                           </span>
-                          {it.sourceLabel ? (
-                            <span className="min-w-0 truncate" style={{ color: "#9db2c7" }}>
-                              · {it.sourceLabel}
-                            </span>
-                          ) : null}
                           {brief ? (
                             <span
                               className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                              style={{ borderColor: "rgba(56,189,248,0.55)", color: "#7dd3fc", background: "rgba(56,189,248,0.10)" }}
+                              style={{ borderColor: "rgba(56,189,248,0.55)", color: "#38bdf8", background: "rgba(56,189,248,0.10)" }}
                               title={
                                 en
                                   ? `${intelOrgName(brief.org, "en")} — verified as this organization's own publication`
@@ -1042,7 +1206,7 @@ export function LiveFlashDesk({
                             landedIds.has(it.id) ? (
                               <span
                                 className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                                style={{ borderColor: "rgba(239,68,68,0.6)", color: "#f87171", background: "rgba(239,68,68,0.10)" }}
+                                style={{ borderColor: "rgba(239,68,68,0.6)", color: "#ef4444", background: "rgba(239,68,68,0.10)" }}
                                 data-flash-new-badge
                               >
                                 NEW
@@ -1056,7 +1220,7 @@ export function LiveFlashDesk({
                           {flip ? (
                             <span
                               className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                              style={{ borderColor: "rgba(245,158,11,0.5)", color: "#fbbf24", background: "rgba(245,158,11,0.10)" }}
+                              style={{ borderColor: "rgba(245,158,11,0.5)", color: "#f59e0b", background: "rgba(245,158,11,0.14)" }}
                               title={
                                 en
                                   ? `Verdict flipped: ${flashVerdictLabel(flip.from, "en")} → ${flashVerdictLabel(flip.to, "en")}. New documents or cross-coverage changed it.`
@@ -1082,6 +1246,10 @@ export function LiveFlashDesk({
                             <span className="line-clamp-2">{summary}</span>
                           </span>
                         ) : null}
+                        {/* 출처 — Figma 「새 소식」 행의 셋째 줄, muted */}
+                        <span className="mt-1 block truncate font-mono text-micro leading-none text-cv-termMuted">
+                          {it.sourceLabel ?? (en ? "Source unknown" : "출처 미확인")}
+                        </span>
                         {/* 교차검증 결론 딱지 — 열기 전에 1~2개만, 근거는 사건 파일 안에 있다 */}
                         {intel || crossBadges.length > 0 || marketLink ? (
                           <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-intel-row>
@@ -1094,9 +1262,9 @@ export function LiveFlashDesk({
                                     key={badge.id}
                                     className="border px-1 font-mono text-micro font-semibold leading-[1.45]"
                                     style={{
-                                      borderColor: badge.tone === "alert" ? "rgba(239,68,68,0.6)" : "rgba(34,197,94,0.55)",
-                                      color: badge.tone === "alert" ? "#f87171" : "#22c55e",
-                                      background: badge.tone === "alert" ? "rgba(239,68,68,0.10)" : "rgba(34,197,94,0.10)",
+                                      borderColor: badge.tone === "alert" ? "rgba(239,68,68,0.6)" : "rgba(52,211,153,0.55)",
+                                      color: badge.tone === "alert" ? "#ef4444" : "#34d399",
+                                      background: badge.tone === "alert" ? "rgba(239,68,68,0.10)" : "rgba(52,211,153,0.10)",
                                     }}
                                     title={badge.title[en ? "en" : "ko"]}
                                     data-flash-cross-badge={badge.id}
@@ -1176,7 +1344,8 @@ export function LiveFlashDesk({
                 })}
               </div>
             </div>
-          ))}
+            );
+          })}
           {/* 남은 카드는 프레임을 넘겨 이어 그린다 — 지금 몇 장 남았는지만 알린다 */}
           {visibleList.shown < visibleList.total ? (
             <p className="px-3 py-2 text-center font-mono text-micro leading-snug" style={{ color: TERM_MUTED }} data-desk-more>
@@ -1205,10 +1374,10 @@ export function LiveFlashDesk({
             data-desk-briefing-signup
           >
             <span className="font-mono text-caption font-bold uppercase leading-tight tracking-[0.06em] text-cv-termText">
-              {en ? "Get it by email each morning" : "매일 아침 메일로 받기"}
+              {en ? "Get the 07:00 briefing" : "매일 07:00 브리핑 받기"}
             </span>
             <span className="shrink-0 font-mono text-micro leading-none text-cv-amberText">
-              {en ? "7:00 KST" : "07:00"} <span aria-hidden>→</span>
+              <span aria-hidden>→</span>
             </span>
           </button>
         ) : null}

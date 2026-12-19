@@ -38,7 +38,7 @@ describe("속보 데스크 첫 화면", () => {
   it("메일 신청 줄은 맨 아래에 한 번만 건다", () => {
     const html = desk({ loading: true, signup: true });
     expect(html).toContain("data-desk-briefing-signup");
-    expect(html).toContain("매일 아침 메일로 받기");
+    expect(html).toContain("매일 07:00 브리핑 받기");
     expect(html.match(/data-desk-briefing-signup/g)?.length).toBe(1);
   });
 

@@ -76,7 +76,7 @@ export function ExternalLayerChips({
               data-chip-box
               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[1px] border transition ${
                 on
-                  ? "border-cv-amber bg-cv-amber text-[#090c10]"
+                  ? "border-cv-amber bg-cv-amber text-[#02040a]"
                   : "border-cv-termLine bg-transparent text-transparent group-hover:border-cv-amber/70"
               }`}
             >

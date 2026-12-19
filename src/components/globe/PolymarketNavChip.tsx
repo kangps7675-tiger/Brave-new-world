@@ -115,12 +115,17 @@ export function PolymarketNavChip({
         aria-label={en ? "Open prediction markets" : "예측 시장 열기"}
         className={
           variant === "rail"
-            ? `group relative flex h-11 w-11 flex-col items-center justify-center rounded-[2px] border transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber ${
+            ? `group relative flex h-11 w-12 flex-col items-center justify-center rounded-[2px] border transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-info ${
                 open
-                  ? "border-cv-amber/50 bg-cv-amber/10 text-cv-amberText"
-                  : "border-transparent text-cv-termMuted hover:border-cv-termLine hover:bg-cv-termPanel hover:text-cv-amberText"
+                  ? "border-cv-info/60 bg-cv-termRaised text-cv-termText shadow-[inset_0_0_0_1px_rgb(var(--cv-info)/0.25)]"
+                  : "border-transparent text-cv-termMuted hover:border-cv-termLine hover:bg-cv-termPanel hover:text-cv-termText"
               }`
             : "flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-meta transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+        }
+        title={
+          variant === "rail" && headline
+            ? `${headline.question} · ${formatProbabilityPercent(headline.probability)}`
+            : undefined
         }
         style={
           variant === "rail"
@@ -137,17 +142,19 @@ export function PolymarketNavChip({
       >
         {variant === "rail" ? (
           <>
+            {/* 선택 표시 — 열려 있을 때 왼쪽 2px 막대(파랑 #38bdf8) */}
+            {open ? <span aria-hidden className="absolute -left-1 top-2 h-7 w-[2px] rounded-none bg-cv-info" /> : null}
             {/* 살아 있는 값인지 한눈에 — 값이 도착하면 점이 켜진다 */}
             <span
               aria-hidden
               data-pm-live-dot
-              className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${headline ? "bg-cv-ok motion-safe:animate-pulse" : "bg-cv-text3"}`}
+              className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${headline ? "bg-cv-ok motion-safe:animate-pulse" : "bg-cv-termMuted"}`}
             />
-            <span aria-hidden className="flex h-[22px] w-[22px] items-center justify-center">
+            <span aria-hidden className="flex h-6 w-6 items-center justify-center">
               {MarketIcon}
             </span>
-            <span className="mt-0.5 text-micro font-semibold leading-[1.05] tabular-nums">
-              {headline ? formatProbabilityPercent(headline.probability) : en ? "PM" : "시장"}
+            <span className="mt-0.5 text-center text-micro font-medium leading-[1.05]">
+              {en ? "Markets" : "예측시장"}
             </span>
           </>
         ) : (

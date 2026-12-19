@@ -21,6 +21,28 @@ describe("상단 슬림화와 왼쪽 독", () => {
     expect(read("./PolymarketNavChip.tsx")).not.toContain("📈\n");
   });
 
+  it("독 순서는 Figma 「독 개선안」 그대로 — 속보 → 항로 → 심층 → 조직도 → 색인함 → 예측시장", () => {
+    const chrome = read("./DashboardTopChrome.tsx");
+    const order = [
+      'id: "dock-live-desk"',
+      'id: "route-risk-open"',
+      'id: "deep-report-open"',
+      'id: "dock-leadership"',
+      'id: "my-index-toggle"',
+      'id: "dock-polymarket"',
+    ];
+    const at = order.map((needle) => chrome.indexOf(needle));
+    for (const idx of at) expect(idx).toBeGreaterThan(-1);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(chrome).toContain('label: en ? "Flash" : "속보"');
+    expect(chrome).toContain('label: en ? "Markets" : "예측시장"');
+    // 선 아이콘은 24px 격자, 라벨은 11px(text-micro) — 아이콘을 22px 상자에 넣지 않는다
+    const icons = read("./dockIcons.tsx");
+    expect(icons).toContain('width="24"');
+    expect(icons).toContain('height="24"');
+    expect(icons).toContain("FlashIcon");
+  });
+
   it("주요 도구는 왼쪽 세로 독에 있고, e2e가 찾는 id를 그대로 쓴다", () => {
     const dock = read("./DashboardTopChrome.tsx");
     expect(dock).toContain("<LeftIconDock");

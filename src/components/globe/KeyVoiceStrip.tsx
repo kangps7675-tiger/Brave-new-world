@@ -19,16 +19,16 @@ import { keyVoiceLabels, type KeyVoice } from "@/lib/leadership/keyVoices";
  */
 
 /** 터미널 수신함(흑요석) 팔레트 — 종이색은 사건 파일 안에만 남긴다 */
-const PAPER = "#090c10";
-const INK = "#e6edf3";
-const AMBER = "#fbbf24";
-const BODY = "#aab6c3";
-const MUTED = "#8b949e";
-const FAINT = "#8b949e";
-const RULE = "#1e2633";
-const PERSON_INK = "#fbbf24";
+const PAPER = "#02040a";
+const INK = "#f1f5f9";
+const AMBER = "#f59e0b";
+const BODY = "#cbd5e1";
+const MUTED = "#64748b";
+const FAINT = "#64748b";
+const RULE = "#334155";
+const PERSON_INK = "#f59e0b";
 const PERSON_BORDER = "rgba(245,158,11,0.5)";
-const PERSON_BG = "rgba(245,158,11,0.10)";
+const PERSON_BG = "rgba(245,158,11,0.14)";
 
 function agoLabel(at: number, now: number, en: boolean): string {
   const minutes = Math.max(0, Math.round((now - at) / 60_000));
@@ -97,7 +97,7 @@ export function KeyVoiceRow({
     </>
   );
 
-  const box = "block min-w-0 flex-1 py-2 pl-2.5 pr-1.5 text-left transition-colors hover:bg-[#0e141c]";
+  const box = "block min-w-0 flex-1 py-2 pl-2.5 pr-1.5 text-left transition-colors hover:bg-[#1e293b]";
 
   return (
     <div className="flex items-start gap-1 border-t" style={{ borderColor: RULE }}>

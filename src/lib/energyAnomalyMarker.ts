@@ -315,7 +315,7 @@ export function createEnergyAnomalyMarkerElement(
   summaryEl.style.cssText = "font-weight:600;";
   const timeEl = document.createElement("span");
   timeEl.textContent = timeText;
-  timeEl.style.cssText = "color:#8d8d8d;font-weight:400;";
+  timeEl.style.cssText = "color:#64748b;font-weight:400;";
   const link = document.createElement("a");
   link.href = marker.sourceUrl;
   link.target = "_blank";

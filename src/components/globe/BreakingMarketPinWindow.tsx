@@ -32,7 +32,7 @@ const CHART_H = 96;
 const CHART_TONE_STROKE = {
   up: "#f87171",
   down: "#38bdf8",
-  flat: "#8d8d8d",
+  flat: "#64748b",
 } as const;
 
 const CHART_TONE_TEXT = {

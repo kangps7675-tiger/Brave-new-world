@@ -74,11 +74,11 @@ function formatClock(checkedAtIso: string): string | null {
 }
 
 function pillToneClass(payload: PipelineHealthPayload | null, state: PipelineHealthViewState): string {
-  if (state === "loading") return "bg-cv-text3/60";
+  if (state === "loading") return "bg-cv-termMuted/60";
   if (state !== "ready" || !payload || payload.ok !== true) return "bg-cv-danger";
   if (payload.summary.down > 0) return "bg-cv-danger";
   if (payload.summary.degraded > 0) return "bg-cv-warn";
-  if (payload.summary.total === 0) return "bg-cv-text3/60";
+  if (payload.summary.total === 0) return "bg-cv-termMuted/60";
   return "bg-cv-ok";
 }
 
@@ -110,13 +110,13 @@ function TransparencyBlock({
 
   if (trackState === "idle" || trackState === "loading") {
     body = (
-      <p className="mt-1 text-cv-text3">
+      <p className="mt-1 text-cv-termMuted">
         {en ? "Reading the measured track record…" : "실측 적중 기록을 읽는 중…"}
       </p>
     );
   } else if (trackState === "failed" || !track || track.ok !== true) {
     body = (
-      <p className="mt-1 text-cv-text3" data-pipeline-track-unavailable>
+      <p className="mt-1 text-cv-termMuted" data-pipeline-track-unavailable>
         {en
           ? "The track record could not be loaded. This is not the same as «no records yet»."
           : "적중 기록을 받지 못했습니다. 「기록 없음」과는 다릅니다."}
@@ -131,7 +131,7 @@ function TransparencyBlock({
 
     if (entries.length === 0) {
       body = (
-        <p className="mt-1 text-cv-text3" data-pipeline-track-collecting>
+        <p className="mt-1 text-cv-termMuted" data-pipeline-track-collecting>
           {en
             ? "Collecting live measurements — no scored records yet. No hit rate is shown until there is one."
             : "실측 누적 중 — 아직 채점된 기록이 없습니다. 기록이 없을 때 적중률은 지어내지 않습니다."}
@@ -145,15 +145,15 @@ function TransparencyBlock({
             const share = heldShareText(tally, lang);
             return (
               <div key={hours} className="mt-1.5" data-pipeline-track-horizon={hours}>
-                <p className="text-cv-text2">
-                  <span className="text-cv-text">
+                <p className="text-cv-termText2">
+                  <span className="text-cv-termText">
                     {hours === 24 ? (en ? "24h" : "24시간") : en ? "7d" : "7일"}
                   </span>
                   {" · "}
                   <span>{tallyText(tally, lang)}</span>
-                  {share ? <span className="text-cv-text2">{` · ${share}`}</span> : null}
+                  {share ? <span className="text-cv-termText2">{` · ${share}`}</span> : null}
                 </p>
-                <p className="mt-0.5 flex flex-wrap gap-x-2 text-cv-text3" data-pipeline-track-errors>
+                <p className="mt-0.5 flex flex-wrap gap-x-2 text-cv-termMuted" data-pipeline-track-errors>
                   <span>{en ? `faded (false alarm) ${tally.reverted}` : `되돌림(오탐) ${tally.reverted}`}</span>
                   <span>{en ? `unconfirmed ${tally.unknown}` : `미확인 ${tally.unknown}`}</span>
                   <span>{en ? `waiting ${tally.waiting}` : `대기 ${tally.waiting}`}</span>
@@ -161,7 +161,7 @@ function TransparencyBlock({
               </div>
             );
           })}
-          <p className="mt-1 text-cv-text3">
+          <p className="mt-1 text-cv-termMuted">
             {en
               ? "Faded calls and unconfirmed rows are counted, not hidden. The share uses only judged rows as the denominator."
               : "되돌림(오탐)과 미확인은 숨기지 않고 따로 셉니다. 비율은 판정이 끝난 건만 분모로 씁니다."}
@@ -173,11 +173,11 @@ function TransparencyBlock({
 
   return (
     <div
-      className="mt-3 border-t border-cv-line/40 pt-2"
+      className="mt-3 border-t border-cv-termLine pt-2"
       data-pipeline-transparency
       data-pipeline-transparency-state={trackState}
     >
-      <p className="text-cv-text2">
+      <p className="text-cv-termText2">
         {en ? "Transparency · early calls, false alarms, unconfirmed" : "투명성 · 선행 포착과 오탐"}
       </p>
       {body}
@@ -189,35 +189,35 @@ function SourceRow({ source, en }: { source: PipelineSourceHealth; en: boolean }
   const clock = formatClock(source.checkedAt);
   return (
     <li
-      className="border-t border-cv-line/25 py-1.5 first:border-t-0 first:pt-0"
+      className="border-t border-cv-termLine/60 py-1.5 first:border-t-0 first:pt-0"
       data-pipeline-source={source.id}
       data-pipeline-status={source.status}
     >
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass(source.status)}`} />
-        <span className="text-cv-text">{en ? source.nameEn : source.nameKo}</span>
-        <span className="text-cv-text2">
+        <span className="text-cv-termText">{en ? source.nameEn : source.nameKo}</span>
+        <span className="text-cv-termText2">
           {statusLabel(source.status, en)}
           {source.ok ? "" : source.error ? ` · ${source.error}` : ""}
         </span>
-        <span className="ml-auto text-cv-text3 tabular-nums">
+        <span className="ml-auto text-cv-termMuted tabular-nums">
           {source.latencyMs != null ? `${source.latencyMs}ms` : "—"}
           {source.httpStatus != null ? ` · HTTP ${source.httpStatus}` : ""}
         </span>
       </div>
-      <p className="mt-0.5 text-cv-text3">
+      <p className="mt-0.5 text-cv-termMuted">
         {en ? "Updates " : "갱신 "}
         {en ? source.cadenceEn : source.cadenceKo}
         {" · "}
         {en ? source.useEn : source.useKo}
       </p>
-      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-cv-text3">
+      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-cv-termMuted">
         {clock ? <span className="tabular-nums">{en ? `Checked ${clock}` : `확인 ${clock}`}</span> : null}
         <a
           href={source.apiUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-cv-text2 underline underline-offset-2 hover:text-cv-text"
+          className="text-cv-termText2 underline underline-offset-2 hover:text-cv-amberText"
           data-pipeline-api-link={source.id}
         >
           {en ? "Direct API ↗" : "원문 API 직통 ↗"}
@@ -226,7 +226,7 @@ function SourceRow({ source, en }: { source: PipelineSourceHealth; en: boolean }
           href={source.siteUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-cv-text2 underline underline-offset-2 hover:text-cv-text"
+          className="text-cv-termText2 underline underline-offset-2 hover:text-cv-amberText"
           data-pipeline-site-link={source.id}
         >
           {en ? "Source site ↗" : "원천 사이트 ↗"}
@@ -291,14 +291,14 @@ export function PipelineHealthStripView({
         aria-label={title}
         title={title}
         data-pipeline-health-toggle
-        className={`pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-[3px] border px-2.5 py-1 font-mono text-micro tabular-nums text-cv-text2 shadow-lg transition ${
+        className={`pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-[2px] border px-2.5 py-1 font-mono text-micro tabular-nums text-cv-termText2 shadow-lg transition ${
           open
-            ? "border-cv-lineStrong bg-cv-bg/95"
-            : "border-cv-line/60 bg-cv-bg/95 hover:border-cv-lineStrong hover:bg-cv-layer/95"
+            ? "border-cv-amber/70 bg-cv-termBg"
+            : "border-cv-termLine bg-cv-termBg hover:border-cv-amber/70 hover:bg-cv-termPanel"
         }`}
       >
         <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${pillToneClass(payload, state)}`} />
-        <span className="whitespace-nowrap text-cv-text">{head}</span>
+        <span className="whitespace-nowrap text-cv-termText">{head}</span>
         {ready && summary && summary.degraded > 0 ? (
           <span className="whitespace-nowrap text-cv-warn">
             {en ? `degraded ${summary.degraded}` : `저하 ${summary.degraded}`}
@@ -311,25 +311,25 @@ export function PipelineHealthStripView({
         ) : null}
         {age ? (
           <>
-            <span aria-hidden className="text-cv-text3">
+            <span aria-hidden className="text-cv-termMuted">
               ·
             </span>
-            <span className="whitespace-nowrap text-cv-text3">{age}</span>
+            <span className="whitespace-nowrap text-cv-termMuted">{age}</span>
           </>
         ) : null}
         {ready ? (
           <>
-            <span aria-hidden className="text-cv-text3">
+            <span aria-hidden className="text-cv-termMuted">
               ·
             </span>
-            <span className="whitespace-nowrap text-cv-text2">
+            <span className="whitespace-nowrap text-cv-termText2">
               {en ? "0 synthetic records" : "가짜 데이터 0건"}
             </span>
           </>
         ) : null}
         {cappedPaid.length > 0 ? (
           <>
-            <span aria-hidden className="text-cv-text3">
+            <span aria-hidden className="text-cv-termMuted">
               ·
             </span>
             <span className="whitespace-nowrap text-cv-warn" data-pipeline-paid-cap>
@@ -345,13 +345,13 @@ export function PipelineHealthStripView({
           role="region"
           aria-label={title}
           data-pipeline-health-panel
-          className="pointer-events-auto absolute bottom-full left-1/2 z-20 mb-1.5 flex max-h-[min(68dvh,30rem)] w-[min(92vw,26rem)] -translate-x-1/2 flex-col overflow-y-auto rounded-[3px] border border-cv-line/60 bg-cv-bg/95 p-3 font-mono text-micro tabular-nums text-cv-text shadow-2xl"
+          className="pointer-events-auto absolute bottom-full left-1/2 z-20 mb-1.5 flex max-h-[min(68dvh,30rem)] w-[min(92vw,26rem)] -translate-x-1/2 flex-col overflow-y-auto rounded-[2px] border border-cv-termLine bg-cv-termPanel p-3 font-mono text-micro tabular-nums text-cv-termText shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className={DESK_LABEL}>{title}</p>
               {ready && checkedClock ? (
-                <p className="mt-0.5 text-cv-text3 tabular-nums">
+                <p className="mt-0.5 text-cv-termMuted tabular-nums">
                   {en ? `Last checked ${checkedClock}` : `마지막 확인 ${checkedClock}`}
                   {payload.cached ? (en ? " · cached up to 5 min" : " · 최대 5분 캐시") : ""}
                 </p>
@@ -362,7 +362,7 @@ export function PipelineHealthStripView({
                 <button
                   type="button"
                   onClick={onRefresh}
-                  className="rounded-[3px] border border-cv-line/50 px-1.5 py-0.5 text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
+                  className="rounded-[2px] border border-cv-termLine px-1.5 py-0.5 text-cv-termText2 hover:border-cv-amber/60 hover:text-cv-amberText"
                   data-pipeline-health-refresh
                 >
                   {en ? "Recheck" : "다시 확인"}
@@ -372,7 +372,7 @@ export function PipelineHealthStripView({
                 type="button"
                 onClick={onClose ?? onToggle}
                 aria-label={en ? "Close source health panel" : "출처 상태 패널 닫기"}
-                className="rounded-[3px] border border-cv-line/50 px-1.5 py-0.5 text-cv-text2 hover:border-cv-lineStrong hover:text-cv-text"
+                className="rounded-[2px] border border-cv-termLine px-1.5 py-0.5 text-cv-termText2 hover:border-cv-amber/60 hover:text-cv-amberText"
                 data-pipeline-health-close
               >
                 ✕
@@ -380,7 +380,7 @@ export function PipelineHealthStripView({
             </div>
           </div>
 
-          <p className="mt-2 rounded-[3px] border border-cv-line/40 bg-cv-layer2/60 px-2 py-1.5 leading-snug text-cv-text2" data-pipeline-principle>
+          <p className="mt-2 rounded-[2px] border border-cv-termLine bg-cv-termRaised px-2 py-1.5 leading-snug text-cv-termText2" data-pipeline-principle>
             {en
               ? "When a source has no data, we leave it blank as unconfirmed. We never fill gaps with invented values or timestamps."
               : "자료가 없으면 미확인으로 비워 둡니다. 없는 값을 추정하거나 지어내 채우지 않습니다."}
@@ -403,11 +403,11 @@ export function PipelineHealthStripView({
           ) : null}
 
           {paidApi ? (
-            <div className="mt-3 border-t border-cv-line/40 pt-2" data-pipeline-paid-api>
-              <p className="text-cv-text2">
+            <div className="mt-3 border-t border-cv-termLine pt-2" data-pipeline-paid-api>
+              <p className="text-cv-termText2">
                 {en ? "Paid API daily cap (UTC)" : "유료 API 일일 상한(UTC)"}
                 {" · "}
-                <span className="tabular-nums text-cv-text3">{paidApi.day}</span>
+                <span className="tabular-nums text-cv-termMuted">{paidApi.day}</span>
               </p>
               <ul className="mt-1">
                 {paidApi.sources.map((source) => (
@@ -417,8 +417,8 @@ export function PipelineHealthStripView({
                     data-pipeline-paid-source={source.source}
                     data-capped={source.capped ? "1" : "0"}
                   >
-                    <span className="text-cv-text2">{en ? source.nameEn : source.nameKo}</span>
-                    <span className={`tabular-nums ${source.capped ? "text-cv-warn" : "text-cv-text3"}`}>
+                    <span className="text-cv-termText2">{en ? source.nameEn : source.nameKo}</span>
+                    <span className={`tabular-nums ${source.capped ? "text-cv-warn" : "text-cv-termMuted"}`}>
                       {`${source.calls}/${source.cap}`}
                       {source.capped ? (en ? " · capped" : " · 상한 도달") : ""}
                     </span>
@@ -430,7 +430,7 @@ export function PipelineHealthStripView({
 
           <TransparencyBlock en={en} lang={lang} track={track} trackState={trackState} />
 
-          <p className="mt-2 text-cv-text3 leading-snug">
+          <p className="mt-2 text-cv-termMuted leading-snug">
             {en
               ? "Status comes from live requests to each primary source (5-minute cache). No fake status is generated."
               : "상태는 각 1차 출처에 실제로 요청한 응답에서만 나옵니다(5분 캐시). 가짜 상태는 만들지 않습니다."}

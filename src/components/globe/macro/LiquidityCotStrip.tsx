@@ -86,11 +86,11 @@ const ZONE_TONE: Record<CotZone, string> = {
 };
 
 const ZONE_SPARK: Record<CotZone, string> = {
-  "long-extreme": "#f87171",
+  "long-extreme": "#ef4444",
   "short-extreme": "#38bdf8",
-  "long-stretch": "#fbbf24",
-  "short-stretch": "#7dd3fc",
-  neutral: "#8d8d8d",
+  "long-stretch": "#f59e0b",
+  "short-stretch": "#38bdf8",
+  neutral: "#64748b",
 };
 
 const DIRECTION_LABEL: Record<LiquidityDirection, { ko: string; en: string }> = {

@@ -594,7 +594,7 @@ export function BreakingFlashBanner({
 }
 
 const CHIP_SPARK_STROKE = {
-  up: "#22c55e",
+  up: "#34d399",
   down: "#ef4444",
   flat: "#94a3b8",
 } as const;
