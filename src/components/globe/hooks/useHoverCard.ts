@@ -174,7 +174,7 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
       return "viina-ukraine-control";
     }
     const pl = String(params.hoveredPolygon.polygonLayer ?? "");
-    if (pl === "country") return "countries";
+    // 국가 영토(country)는 호버 대상이 아니다 — 설명 카드가 지도를 가려서 뺐다(2026-12-19).
     if (pl === "allied-bloc") return "allied-blocs";
     if (pl === "axis-hub") return "axis-hub";
     if (pl === "axis-satellite") return "axis-satellite";
@@ -728,6 +728,15 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
   }
 
   if (hoveredPolygon) {
+    // 국가 영토(country) 호버 카드는 띄우지 않는다 — 카드가 지도를 가린다(2026-12-19 필성 지시).
+    // HoverCardLayer가 숨기는 기본(ocean) 카드로 돌려보낸다. 진영·기지·자원·재밍 등 다른 폴리곤 카드는 그대로 둔다.
+    if (hoveredPolygon.polygonLayer === "country") {
+      return {
+        kind: "ocean",
+        title: HOVER.ocean(lang),
+        detail: HOVER.oceanDetail(lang),
+      };
+    }
     if (hoveredPolygon.polygonLayer === "allied-bloc") {
       const affiliation = alliedBlocAffiliationDetail(hoveredPolygon.bloc, lang);
       return {
@@ -782,18 +791,6 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
             ? "Painted in the same red family as CRINK hubs, but lighter — a partner/spoke in the axis sketch, not a formal CRINK member."
             : "CRINK 허브와 같은 빨강 계열이지만 더 옅게 칠합니다. 축 관계망의 연계·협력국이며, CRINK 본국은 아닙니다.",
         hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "country") {
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: hoveredPolygon.nameLong || HOVER.country(lang),
-        meta: [hoveredPolygon.isoA3, hoveredPolygon.continent].filter(Boolean).join(" · ") || undefined,
-        body:
-          lang === "en"
-            ? "Country outline on the basemap. Not an alliance fill — that is a separate layer (Allied blocs)."
-            : "지도 위 국가 윤곽입니다. 진영 색칠과는 별개이며, 동맹 소속은 ‘진영 블록’ 레이어에서 봅니다.",
       };
     }
     if (hoveredPolygon.polygonLayer === "military-base") {

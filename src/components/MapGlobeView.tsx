@@ -22,6 +22,7 @@ import {
   useState,
 } from "react";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
+import { isHoverablePolygonFeature } from "@/lib/globeHoverTargets";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
 import { blocFillOpacity, blocOutlineOpacity } from "@/lib/globeOverlayFade";
 import {
@@ -3183,6 +3184,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           if (index == null) continue;
           const item = resolveFeature(layerId, Number(index));
           if (!item) continue;
+          // 국가 영토는 호버 카드 대상에서 뺀다 — 카드가 지도를 가린다(2026-12-19 필성 지시).
+          // 다음 피처에 진영·기지·재밍 같은 오버레이 폴리곤이 있으면 그 카드는 그대로 띄운다.
+          if (!isHoverablePolygonFeature(item)) continue;
           onPolygonHover?.(item);
           onPointHover?.(null);
           onPathHover?.(null);
