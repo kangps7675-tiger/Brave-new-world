@@ -67,6 +67,10 @@ export const RATE_PRESETS = {
   dollarLiquidity: { key: "dollar-liquidity", limit: 30, windowMs: 60_000 },
   /** CFTC COT — 6시간 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
   cftcCot: { key: "cftc-cot", limit: 30, windowMs: 60_000 },
+  /** GIE AGSI+ 유럽 가스 저장고 — 30분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
+  euGasStorage: { key: "eu-gas-storage", limit: 30, windowMs: 60_000 },
+  /** 미 국채 입찰 — 30분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
+  treasuryAuctions: { key: "treasury-auctions", limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export function clientIpFromRequest(request: Request): string {

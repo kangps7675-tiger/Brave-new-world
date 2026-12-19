@@ -21,6 +21,15 @@ import {
   type DollarLiquidityPayload,
   type LiquiditySeries,
 } from "@/lib/dollarLiquidity";
+import {
+  TREASURY_AUCTIONS_SOURCE_URL,
+  type TreasuryAuctionsPayload,
+} from "@/lib/treasuryAuctions";
+
+/** React SSR은 이웃한 텍스트 노드 사이에 <!-- --> 를 넣는다 — 문구를 찾을 땐 걷어 낸다 */
+function text(html: string): string {
+  return html.replace(/<!-- -->/g, "");
+}
 
 function series(over: Partial<LiquiditySeries>): LiquiditySeries {
   return {
@@ -308,3 +317,90 @@ describe("달러 유동성 · COT 극단치 줄", () => {
 // CotZone 타입 확인
 const _zones: CotZone[] = ["long-extreme", "short-extreme", "long-stretch", "short-stretch", "neutral"];
 void _zones;
+
+const AUCTIONS: TreasuryAuctionsPayload = {
+  ok: true,
+  available: true,
+  fetchedAt: "2026-12-19T03:30:00.000Z",
+  auctions: [
+    {
+      termId: "5Y",
+      securityType: "Note",
+      securityTermRaw: "5-Year",
+      auctionDate: "2026-09-23",
+      issueDate: "2026-09-30",
+      cusip: "91282CRN3",
+      reopening: false,
+      highYieldPct: 5.033,
+      bidToCover: 2.21,
+      offeringBn: 70,
+      totalAcceptedBn: 80.5,
+      indirectPct: 47,
+      directPct: 25.9,
+      dealerPct: 13.6,
+      tailBps: null,
+      weakDemand: true,
+      weakReasons: ["bid-to-cover"],
+      previousAuctionDate: "2026-08-26",
+      previousBidToCover: 2.37,
+      bidToCoverChange: -0.16,
+      sourceUrl: TREASURY_AUCTIONS_SOURCE_URL,
+    },
+  ],
+  missingTerms: ["2Y", "10Y", "30Y"],
+  weakCount: 1,
+  thresholds: { weakBidToCover: 2.35, weakTailBps: 1.5 },
+  notes: [],
+};
+
+function renderWithAuctions(over: {
+  lang?: "ko" | "en";
+  auctions?: TreasuryAuctionsPayload | null;
+  open?: boolean;
+} = {}): string {
+  return text(
+    renderToStaticMarkup(
+      createElement(LiquidityCotBody, {
+        lang: over.lang ?? "ko",
+        liquidity: LIQUIDITY,
+        cot: COT,
+        auctions: over.auctions === undefined ? AUCTIONS : over.auctions,
+        open: over.open ?? true,
+        loading: false,
+        onToggle: () => {},
+      }),
+    ),
+  );
+}
+
+describe("달러 유동성 줄 안 미 국채 입찰", () => {
+  it("접힌 줄 요약에 국채 입찰 약세 수를 넣는다", () => {
+    const html = renderWithAuctions({ open: false });
+    expect(html).toContain("흡수 +$118.2B");
+    expect(html).toContain("국채 입찰 약세 1");
+    expect(html).toContain("COT 극단 1");
+    expect(html).not.toContain("data-treasury-block");
+  });
+
+  it("펼치면 달러 유동성 아래, COT 위에 미 국채 입찰 블록이 붙는다", () => {
+    const html = renderWithAuctions();
+    expect(html).toContain("data-treasury-block");
+    expect(html).toContain("미 국채 입찰 · 최근");
+    expect(html).toContain('data-treasury-auction="5Y"');
+    expect(html).toContain("B/C 2.21x");
+    expect(html).toContain("5.033%");
+    expect(html).toContain("약세");
+    expect(html).toContain(`href="${TREASURY_AUCTIONS_SOURCE_URL}"`);
+    expect(html.indexOf("data-liquidity-block")).toBeLessThan(html.indexOf("data-treasury-block"));
+    expect(html.indexOf("data-treasury-block")).toBeLessThan(html.indexOf("data-cot-block"));
+  });
+
+  it("국채 입찰을 못 받으면 요약과 몸통에 자료 없음으로 적는다", () => {
+    const closed = renderWithAuctions({ open: false, auctions: null });
+    expect(closed).toContain("국채 입찰 자료 없음");
+    const openHtml = renderWithAuctions({ open: true, auctions: null });
+    expect(openHtml).toContain("data-treasury-missing");
+    expect(openHtml).toContain("미 국채 입찰 자료를 받지 못했습니다 — 비워 둡니다.");
+    expect(openHtml).not.toContain('data-treasury-auction="5Y"');
+  });
+});

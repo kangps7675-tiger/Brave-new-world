@@ -15,6 +15,8 @@ import {
   type LiquidityDirection,
   type LiquiditySeries,
 } from "@/lib/dollarLiquidity";
+import type { TreasuryAuctionsPayload } from "@/lib/treasuryAuctions";
+import { TreasuryAuctionsBlock } from "@/components/globe/macro/TreasuryAuctionsBlock";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
@@ -25,6 +27,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  * 펼치면:
  *  - TGA 잔액, ON RRP 잔액, SOFR — 최신값·직전 대비·1주 전 대비·기준일·원문 링크
  *  - 주간 순유동성 방향 (TGA·ON RRP 변화 합만. 연준 자산은 제외)
+ *  - 미 국채 입찰(2Y·5Y·10Y·30Y) — 응찰배율·고수익률·낙찰 비중·약세 딱지
  *  - 주요 선물 6종의 비상업 순포지션·주간 변화·5년 표본 백분위(극단 표시), 상품 3종은 관리형 머니
  *
  * 받은 값만 그린다. 못 받은 계열은 값을 만들지 않고 「자료 없음」으로 둔다.
@@ -421,6 +424,7 @@ export type LiquidityCotBodyProps = {
   lang: LabelLanguage;
   liquidity: DollarLiquidityPayload | null;
   cot: CftcCotPayload | null;
+  auctions?: TreasuryAuctionsPayload | null;
   loading?: boolean;
   open: boolean;
   onToggle: () => void;
@@ -431,6 +435,7 @@ export function LiquidityCotBody({
   lang,
   liquidity,
   cot,
+  auctions = null,
   loading = false,
   open,
   onToggle,
@@ -438,6 +443,7 @@ export function LiquidityCotBody({
   const en = lang === "en";
   const liqOk = !!liquidity && liquidity.ok;
   const cotOk = !!cot && cot.ok && cot.markets.length > 0;
+  const auctionsOk = !!auctions && auctions.ok && auctions.auctions.length > 0;
   const extremes = cotOk
     ? cot!.markets.filter((m) => isExtreme(m.nonCommercial.zone))
     : [];
@@ -452,6 +458,19 @@ export function LiquidityCotBody({
     summary.push(en ? "liquidity n/a" : "유동성 자료 없음");
   } else if (!loading && !showNet) {
     summary.push(en ? "liquidity partial" : "유동성 일부 없음");
+  }
+  if (auctionsOk) {
+    summary.push(
+      auctions!.weakCount > 0
+        ? en
+          ? `UST auction weak ${auctions!.weakCount}`
+          : `국채 입찰 약세 ${auctions!.weakCount}`
+        : en
+          ? "UST auctions no weak"
+          : "국채 입찰 약세 없음",
+    );
+  } else if (!loading && !auctionsOk) {
+    summary.push(en ? "UST auctions n/a" : "국채 입찰 자료 없음");
   }
   if (cotOk) {
     summary.push(
@@ -497,6 +516,7 @@ export function LiquidityCotBody({
           ) : (
             <>
               <LiquidityBlock en={en} liquidity={liquidity} />
+              <TreasuryAuctionsBlock lang={lang} auctions={auctions} />
               <CotBlock en={en} cot={cot} />
             </>
           )}
@@ -508,12 +528,13 @@ export function LiquidityCotBody({
 
 export function LiquidityCotStrip({ lang }: { lang: LabelLanguage }) {
   const [open, setOpen] = useState(false);
-  const { liquidity, cot, loading } = useLiquidityCotFeed();
+  const { liquidity, cot, auctions, loading } = useLiquidityCotFeed();
   return (
     <LiquidityCotBody
       lang={lang}
       liquidity={liquidity}
       cot={cot}
+      auctions={auctions}
       loading={loading}
       open={open}
       onToggle={() => setOpen((value) => !value)}
