@@ -27,6 +27,7 @@
 import { josa } from "@/lib/koreanJosa";
 import { withDeskStyle } from "@/lib/llm/deskStyle";
 import { scrubAiTells } from "@/lib/officialDocs/docBrief";
+import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
 
 export type WebBriefLang = "ko" | "en";
 
@@ -661,9 +662,15 @@ function plainOf(row: string): string {
 
 /**
  * 문장마다 번호표·인용 표지를 조립하고, 규칙을 어긴 문장만 뺀다.
- * 없는 번호를 단 문장, 근거 없는 인용 표지, 확인되지 않은 직접 인용이 든 문장은 지어냈을 수 있어 통째로 뺀다.
+ * 없는 번호를 단 문장, 근거 없는 인용 표지, 확인되지 않은 직접 인용이 든 문장, 근거 밖의 URL·수치·출처가 든 문장은 뺀다.
+ * "~로 확인됨" 같은 미검증 단정은 중립 표현으로 바꾼 문장을 남긴다.
  */
-function keptSentences(raw: string, sources: readonly WebBriefSource[]): { text: string; issues: string[] } {
+function keptSentences(
+  raw: string,
+  sources: readonly WebBriefSource[],
+  grounding: string,
+  lang: WebBriefLang,
+): { text: string; issues: string[] } {
   const kept: string[] = [];
   const issues: string[] = [];
   for (const sentence of raw.split(SENTENCE_END)) {
@@ -677,23 +684,50 @@ function keptSentences(raw: string, sources: readonly WebBriefSource[]): { text:
       issues.push("unverified-quote");
       continue;
     }
+    const grounded = sanitizeGroundedText(assembled.text, { sourceText: grounding, lang });
+    if (grounded.violations.length > 0) {
+      const hard = grounded.violations.filter((v) => v.kind !== "unverified-claim");
+      if (hard.length > 0) {
+        for (const kind of new Set(hard.map((v) => `grounding:${v.kind}`))) issues.push(kind);
+      }
+      if (!grounded.text || grounded.text.length < 8) continue;
+      kept.push(grounded.text);
+      continue;
+    }
     kept.push(assembled.text);
   }
   return { text: kept.join(" ").trim(), issues };
 }
 
-function paragraphsOf(value: unknown, sources: readonly WebBriefSource[]): { paragraphs: string[]; issues: string[] } {
+function paragraphsOf(
+  value: unknown,
+  sources: readonly WebBriefSource[],
+  grounding: string,
+  lang: WebBriefLang,
+): { paragraphs: string[]; issues: string[] } {
   if (!Array.isArray(value)) return { paragraphs: [], issues: ["missing-section"] };
   const paragraphs: string[] = [];
   const issues: string[] = [];
   for (const row of value.slice(0, 6)) {
     if (typeof row !== "string") continue;
-    const built = keptSentences(plainOf(row), sources);
+    const built = keptSentences(plainOf(row), sources, grounding, lang);
     issues.push(...built.issues);
     if (built.text.length < 8) continue;
     paragraphs.push(built.text.slice(0, MAX_PARAGRAPH));
   }
   return { paragraphs, issues };
+}
+
+/** 번호 근거의 제목·요약·인용·날짜·주소를 한 덩어리로 묶는다 — 사후 검사의 허용 근거 */
+function webBriefSourceGrounding(sources: readonly WebBriefSource[]): string {
+  return sources
+    .map((s) => [s.n, s.kind, s.org, s.title, s.summary ?? "", s.quote ?? "", s.date, s.url ?? ""].join(" "))
+    .join("\n");
+}
+
+/** 라우트가 모델 응답 사후 검사에 쓰는 허용 근거 — 입력 전체와 번호 근거 목록 */
+export function webBriefGroundingTextOf(input: WebBriefInput, sources: readonly WebBriefSource[]): string {
+  return [JSON.stringify(input), webBriefSourceGrounding(sources)].join("\n");
 }
 
 function fillTo<T>(rows: T[], n: number, filler: T): T[] {
@@ -711,7 +745,9 @@ export function parseWebBriefResponse(
   text: string,
   sources: readonly WebBriefSource[],
   lang: WebBriefLang = "ko",
+  groundingText?: string,
 ): { brief: WebBriefBody; issues: string[] } | null {
+  const grounding = groundingText ?? webBriefSourceGrounding(sources);
   const body = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
   const start = body.indexOf("{");
   const end = body.lastIndexOf("}");
@@ -728,23 +764,39 @@ export function parseWebBriefResponse(
   const summaryRaw = clean(plainOf(typeof raw.summary === "string" ? raw.summary : ""), MAX_SUMMARY);
   if (!thesisRaw || !summaryRaw) return null;
 
-  const thesis = keptSentences(thesisRaw, sources);
-  const summary = keptSentences(summaryRaw, sources);
+  const thesis = keptSentences(thesisRaw, sources, grounding, lang);
+  const summary = keptSentences(summaryRaw, sources, grounding, lang);
   issues.push(...thesis.issues, ...summary.issues);
   if (!thesis.text || summary.text.length < 40) return null;
 
   const rawSections = (raw.sections ?? {}) as Record<string, unknown>;
   const sections: { id: WebBriefSectionId; paragraphs: string[] }[] = [];
   for (const def of WEB_BRIEF_SECTIONS) {
-    const built = paragraphsOf(rawSections[def.id], sources);
+    const built = paragraphsOf(rawSections[def.id], sources, grounding, lang);
     issues.push(...built.issues);
     if (built.paragraphs.length === 0) return null;
     sections.push({ id: def.id, paragraphs: built.paragraphs });
   }
 
   const en = lang === "en";
+  // 신호·한계 문장도 라우트가 입력 전체를 근거로 넘긴 경우에만 같은 기준으로 검사한다
+  const groundItem = (row: string): string => {
+    if (!groundingText) return row;
+    const grounded = sanitizeGroundedText(row, { sourceText: grounding, lang });
+    if (grounded.violations.length > 0) {
+      const hard = grounded.violations.filter((v) => v.kind !== "unverified-claim");
+      if (hard.length > 0) {
+        for (const kind of new Set(hard.map((v) => `grounding:${v.kind}`))) issues.push(kind);
+      }
+    }
+    return grounded.text;
+  };
   const watchRows = Array.isArray(raw.watch)
-    ? raw.watch.map((row) => clean(scrubAiTells(typeof row === "string" ? row : ""), MAX_WATCH)).filter(Boolean)
+    ? raw.watch
+        .map((row) => clean(scrubAiTells(typeof row === "string" ? row : ""), MAX_WATCH))
+        .filter(Boolean)
+        .map(groundItem)
+        .filter(Boolean)
     : [];
   if (watchRows.length < 2) return null;
   const watch = fillTo(
@@ -756,6 +808,8 @@ export function parseWebBriefResponse(
   const limitRows = Array.isArray(raw.limits)
     ? raw.limits
         .map((row) => clean(scrubAiTells(typeof row === "string" ? row : ""), MAX_LIMIT))
+        .filter(Boolean)
+        .map(groundItem)
         .filter(Boolean)
         .slice(0, MAX_BULLETS)
     : [];

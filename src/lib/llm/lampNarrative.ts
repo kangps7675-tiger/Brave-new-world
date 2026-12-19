@@ -10,6 +10,7 @@ import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import { KOREAN_PROSE_RULES_PROMPT } from "@/lib/koreanProseRules";
 import { deskStyle } from "@/lib/llm/deskStyle";
+import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
 
 export type LampNarrativeInput = {
   mode: "conflict" | "economy";
@@ -140,8 +141,16 @@ export async function rewriteLampNarrative(
 
   try {
     const parsed = lampOutputSchema.parse(extractJson(result.text));
+    // 입력 원고 밖의 URL·수치·출처·단정 표현을 출력 직전에 걷어 낸다
+    const sourceText = JSON.stringify({ title: input.title, paragraphs: input.paragraphs });
+    const groundedTitle = sanitizeGroundedText(parsed.title, { sourceText, lang: input.lang }).text.slice(0, 240);
+    const groundedParagraphs = parsed.paragraphs
+      .map((p) => sanitizeGroundedText(p, { sourceText, lang: input.lang }).text.slice(0, 1_100))
+      .filter(Boolean);
+    if (groundedParagraphs.length < 2) return fallback(input);
     const enhanced: LampNarrativeResult = {
-      ...parsed,
+      title: groundedTitle || input.title,
+      paragraphs: groundedParagraphs,
       llmEnhanced: true,
       model: result.model,
     };

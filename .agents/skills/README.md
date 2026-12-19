@@ -9,6 +9,7 @@ AI 에이전트(Claude Code, Codex, Cursor)가 읽는 스킬을 모아 두는 �
 | [trailofbits/skills](https://github.com/trailofbits/skills) | 플러그인 48개, 스킬 98개 | `.agents/skills/trailofbits/<플러그인>/` | CC BY-SA 4.0 (`trailofbits/LICENSE`) |
 | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | 53개 | `.agents/skills/<이름>/` | MIT (스킬마다 `LICENSE`) |
 | blader/humanizer (기존) | 1개 | `.agents/skills/humanizer/` | 원본 `humanizer/LICENSE` |
+| 저장소 자체 | 1개 | `.agents/skills/verification-before-completion/` | 해당 없음(이 저장소 자작) |
 
 trailofbits만 플러그인 폴더 구조를 그대로 둔다. 스킬 여러 개가 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 `../../` 상대 경로로 읽기 때문이다. 나머지 세 팩은 원본 `skills/<이름>/` 폴더를 `.agents/skills/<이름>/`로 바로 옮겼다.
 
@@ -170,4 +171,10 @@ Anthropic이 공개한 스킬. 프런트엔드 디자인, 문서(docx·pdf·pptx
 | `zeroize-audit` | `zeroize-audit` |
 
 `code-improver/tests/fixtures/` 안의 `panel-review`, `review-pr`는 테스트 픽스처라 스킬로 세지 않았다.
+
+## 저장소 자체 스킬
+
+공개 팩에서 온 것이 아니라 이 저장소가 직접 쓰려고 둔 스킬이다.
+
+- `verification-before-completion` (`.agents/skills/verification-before-completion/SKILL.md`) — 작업 완료·사실 보고 전에 실제 도구 출력, 테스트 결과, 파일 원문으로 주장을 확인하는 절차. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
 

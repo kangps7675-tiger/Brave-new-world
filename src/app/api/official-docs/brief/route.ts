@@ -21,18 +21,20 @@ import { getAnthropicLightModel, getServerAnthropicApiKey, isLlmDocBriefEnabled 
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import { reserveLlmDailyCall, withLlmSingleFlight } from "@/lib/llm/llmCallGuard";
-import { buildDocBriefSystem, buildDocBriefUser } from "@/lib/llm/docBriefPrompt";
+import { buildDocBriefSystem, buildDocBriefUser, docBriefGroundingText } from "@/lib/llm/docBriefPrompt";
 import { briefCacheKey, getCachedBrief, setCachedBrief } from "@/lib/officialDocs/briefCache";
 import type { CrossSignalReport } from "@/lib/officialDocs/briefCrossSignals";
 import { collectBriefCrossSignals } from "@/lib/officialDocs/briefCrossSignalsLoad";
 import {
   fallbackDocBrief,
+  groundDocBrief,
   parseDocBriefText,
   sanitizeBriefRequest,
   type DocBrief,
   type DocBriefInput,
   type DocBriefResponse,
 } from "@/lib/officialDocs/docBrief";
+import { summarizeGroundingViolations } from "@/lib/aiGroundingGuard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -173,15 +175,32 @@ export async function POST(request: NextRequest) {
       return { kind: "rule-fallback", reason, cross };
     }
 
-    const brief = parseDocBriefText(result.text);
-    if (!brief) {
+    const parsedBrief = parseDocBriefText(result.text);
+    if (!parsedBrief) {
       setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
       return { kind: "rule-fallback", reason: "invalid-response", cross };
     }
 
-    setCachedBrief(key, brief, result.model);
-    await writeLlmCache("official-doc-brief", key, brief, { model: result.model, ttlMs: D1_CACHE_TTL_MS });
-    return { kind: "claude", brief, model: result.model };
+    // 모델에 건넨 자료 밖의 URL·수치·출처·단정 표현을 출력 직전에 걷어 낸다
+    const grounded = groundDocBrief(parsedBrief, docBriefGroundingText(input, lang, cross), lang);
+    if (grounded.changed) {
+      console.warn(
+        JSON.stringify({
+          route: "/api/official-docs/brief",
+          level: "warn",
+          message: "ai-grounding",
+          violations: summarizeGroundingViolations(grounded.violations),
+        }),
+      );
+    }
+    if (!grounded.brief) {
+      setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
+      return { kind: "rule-fallback", reason: "ungrounded-response", cross };
+    }
+
+    setCachedBrief(key, grounded.brief, result.model);
+    await writeLlmCache("official-doc-brief", key, grounded.brief, { model: result.model, ttlMs: D1_CACHE_TTL_MS });
+    return { kind: "claude", brief: grounded.brief, model: result.model };
   });
 
   if (outcome.kind === "rule-fallback") return ruleFallback(outcome.reason, input, lang, outcome.cross);

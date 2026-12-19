@@ -9,6 +9,7 @@ import {
   isLlmWhyMattersServerEnabled,
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { sanitizeGroundedText, summarizeGroundingViolations } from "@/lib/aiGroundingGuard";
 import {
   buildWhyMattersQuickSystem,
   buildWhyMattersSystem,
@@ -119,6 +120,38 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  // 모델에 넘긴 기사 자료 밖의 링크·수치·단정 표현을 출력 직전에 걷어 낸다
+  const groundingSource = [input.title, input.source ?? "", input.link ?? "", input.focusLabel ?? "", input.excerpt ?? ""].join("\n");
+  const ground = (text: string, billing: string): string => {
+    const grounded = sanitizeGroundedText(text, {
+      sourceText: groundingSource,
+      allowedUrls: input.link ? [input.link] : [],
+      lang,
+    });
+    if (grounded.changed) {
+      console.warn(
+        JSON.stringify({
+          route: "/api/claude/why-matters",
+          level: "warn",
+          message: "ai-grounding",
+          billing,
+          violations: summarizeGroundingViolations(grounded.violations),
+          droppedSentences: grounded.droppedSentences,
+        }),
+      );
+    }
+    return grounded.text;
+  };
+  const templateResponse = () =>
+    NextResponse.json({
+      ok: true,
+      stub: false,
+      mode: "template",
+      text: templateWhyMattersText(input),
+      model: "template",
+      billing: "none",
+    });
+
   const userKey = extractUserKey(request, body);
 
   // —— BYOK 심층 ——
@@ -171,11 +204,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const text = ground(result.text, "user-byok");
+    if (!text) return templateResponse();
+
     return NextResponse.json({
       ok: true,
       stub: false,
       mode: "deep",
-      text: result.text,
+      text,
       model: result.model,
       billing: "user-byok",
       usage: {
@@ -213,11 +249,13 @@ export async function POST(request: NextRequest) {
     });
 
     if (result.ok) {
+      const text = ground(result.text, "server-short");
+      if (!text) return templateResponse();
       return NextResponse.json({
         ok: true,
         stub: false,
         mode: "quick",
-        text: result.text,
+        text,
         model: result.model,
         billing: "server-short",
         usage: {

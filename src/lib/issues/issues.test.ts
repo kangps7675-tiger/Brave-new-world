@@ -246,4 +246,29 @@ describe("summary", () => {
     expect(parseIssueSummary(JSON.stringify({ sentences: [{ text: "하나뿐인 문장입니다.", refs: [1] }] }), 3)).toBeNull();
     expect(parseIssueSummary("not json", 3)).toBeNull();
   });
+
+  it("drops sentences with numbers outside the passed sources", async () => {
+    const { parseIssueSummary } = await import("./summary");
+    const text = JSON.stringify({
+      sentences: [
+        { text: "RAND는 휴전 협상 조건을 다뤘습니다.", refs: [1] },
+        { text: "사상자는 73% 늘었습니다.", refs: [2] },
+        { text: "CSIS는 전선 상황을 다뤘습니다.", refs: [3] },
+      ],
+    });
+    const grounding = {
+      sourceText: JSON.stringify([
+        { n: 1, source: "RAND", title: "휴전 협상 조건", url: "https://example.org/rand", publishedAt: "2026-12-10", quote: "" },
+        { n: 2, source: "CSIS", title: "전선 상황", url: "https://example.org/csis", publishedAt: "2026-12-09", quote: "진전은 제한적이다." },
+        { n: 3, source: "CSIS", title: "전선 상황 정리", url: "https://example.org/csis2", publishedAt: "2026-12-08", quote: "" },
+      ]),
+      lang: "ko" as const,
+    };
+    const out = parseIssueSummary(text, 3, grounding);
+    expect(out).toEqual([
+      { text: "RAND는 휴전 협상 조건을 다뤘습니다.", refs: [1] },
+      { text: "CSIS는 전선 상황을 다뤘습니다.", refs: [3] },
+    ]);
+    expect(out!.map((s) => s.text).join(" ")).not.toContain("73%");
+  });
 });

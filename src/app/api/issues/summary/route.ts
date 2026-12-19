@@ -143,7 +143,10 @@ export async function GET(request: NextRequest) {
       timeoutMs: 45_000,
     });
     if (!result.ok) break;
-    const sentences = parseIssueSummary(result.text, sources.length);
+    const sentences = parseIssueSummary(result.text, sources.length, {
+      sourceText: JSON.stringify(sources),
+      lang,
+    });
     if (!sentences) continue;
     const summary: IssueSummary = {
       issueId: id,

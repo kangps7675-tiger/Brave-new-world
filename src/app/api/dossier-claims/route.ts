@@ -164,7 +164,8 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    const matrix = parseClaimMatrixText(result.text);
+    // 모델에 건넨 사건 자료 밖의 URL·수치·출처·단정 표현을 출력 직전에 걷어 낸다
+    const matrix = parseClaimMatrixText(result.text, JSON.stringify(facts), facts.lang);
     if (!matrix) return { kind: "fallback", reason: "invalid-response" };
 
     cacheSet(key, matrix, result.model);

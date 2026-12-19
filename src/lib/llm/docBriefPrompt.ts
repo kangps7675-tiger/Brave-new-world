@@ -53,8 +53,8 @@ export function buildDocBriefSystem(lang: "ko" | "en"): string {
   return withDeskStyle(rules, lang);
 }
 
-export function buildDocBriefUser(input: DocBriefInput, lang: "ko" | "en", cross?: CrossSignalReport | null): string {
-  const material = {
+export function docBriefMaterial(input: DocBriefInput, lang: "ko" | "en", cross?: CrossSignalReport | null) {
+  return {
     document: {
       title: input.title,
       issuer: input.issuerName,
@@ -69,6 +69,15 @@ export function buildDocBriefUser(input: DocBriefInput, lang: "ko" | "en", cross
     },
     crossSignals: cross ? crossPromptPayload(cross, lang === "en") : null,
   };
+}
+
+/** 모델에 건넬 자료만 JSON으로 묶는다 — 출력 사후 검사(aiGroundingGuard)의 허용 근거로도 쓴다. */
+export function docBriefGroundingText(input: DocBriefInput, lang: "ko" | "en", cross?: CrossSignalReport | null): string {
+  return JSON.stringify(docBriefMaterial(input, lang, cross));
+}
+
+export function buildDocBriefUser(input: DocBriefInput, lang: "ko" | "en", cross?: CrossSignalReport | null): string {
+  const material = docBriefMaterial(input, lang, cross);
   return [
     `언어: ${lang === "en" ? "English (write every sentence in English)" : "한국어 (모든 문장을 한국어로)"}`,
     "",

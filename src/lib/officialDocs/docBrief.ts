@@ -8,6 +8,7 @@
  */
 
 import type { DocKind } from "@/data/officialDocs";
+import { sanitizeGroundedText, type GroundingViolation } from "@/lib/aiGroundingGuard";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import {
   CROSS_AXIS_LABEL,
@@ -377,6 +378,32 @@ export function parseDocBriefText(text: string): DocBrief | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * 모델이 쓴 세 칸을 모델에 건넨 자료(sourceText)에 묶는다.
+ * 자료에 없는 URL·수치·출처·단정 표현은 걷어 내고, 필수 칸이 비면 null을 돌려준다(라우트는 규칙 폴백으로 간다).
+ */
+export function groundDocBrief(
+  brief: DocBrief,
+  sourceText: string,
+  lang: DocBriefLang,
+): { brief: DocBrief | null; changed: boolean; violations: GroundingViolation[] } {
+  const violations: GroundingViolation[] = [];
+  const clean = (text: string): string => {
+    const out = sanitizeGroundedText(text, { sourceText, lang });
+    violations.push(...out.violations);
+    return out.text;
+  };
+  const what = clean(brief.what);
+  const outlook = clean(brief.outlook);
+  const points = brief.points.map(clean).filter(Boolean);
+  const watch = brief.watch.map(clean).filter(Boolean);
+  const changed = violations.length > 0 || what !== brief.what || outlook !== brief.outlook;
+  if (!what || !outlook || points.length === 0) {
+    return { brief: null, changed, violations };
+  }
+  return { brief: { what, points, outlook, watch }, changed, violations };
 }
 
 /** 라우트로 들어온 본문을 잠근다. 길이와 모양만 보고, 내용은 공개 자료라 그대로 쓴다. */

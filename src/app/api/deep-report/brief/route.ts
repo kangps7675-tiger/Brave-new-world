@@ -29,6 +29,7 @@ import {
   sanitizeWebBriefInput,
   webBriefKey,
   webBriefSourcesOf,
+  webBriefGroundingTextOf,
   type WebBrief,
 } from "@/lib/deepReport/webBrief";
 
@@ -166,6 +167,8 @@ export async function POST(request: NextRequest) {
 
     const system = buildWebBriefSystem(input.lang);
     const user = buildWebBriefUser(input, sources);
+    // 모델에 넘긴 입력·근거 전체 — 응답 문장이 이 밖의 URL·수치·출처를 지어내지 않았는지 사후 검사한다
+    const groundingText = webBriefGroundingTextOf(input, sources);
     let lastReason = "invalid-response";
     /** 규칙을 어긴 문장만 빼고 쓸 수 있었던 응답. 다시 써도 더 나아지지 않으면 이것을 쓴다 */
     let usable: { brief: WebBrief; model?: string; dropped: string } | null = null;
@@ -203,7 +206,7 @@ export async function POST(request: NextRequest) {
             : "upstream-error";
         break;
       }
-      const parsed = parseWebBriefResponse(result.text, sources, input.lang);
+      const parsed = parseWebBriefResponse(result.text, sources, input.lang, groundingText);
       if (!parsed) {
         lastReason = "invalid-response";
         continue;

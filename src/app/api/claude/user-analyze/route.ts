@@ -4,6 +4,7 @@ import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
 import { getAnthropicModel } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { sanitizeGroundedText, summarizeGroundingViolations } from "@/lib/aiGroundingGuard";
 import {
   buildUserAnalyzeSystem,
   buildUserAnalyzeUserMessage,
@@ -152,10 +153,32 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const grounded = sanitizeGroundedText(result.text, {
+    sourceText: [input.title, input.source ?? "", input.link ?? "", input.theater ?? "", input.excerpt ?? ""].join("\n"),
+    allowedUrls: input.link ? [input.link] : [],
+    lang,
+  });
+  if (grounded.changed) {
+    console.warn(
+      JSON.stringify({
+        route: "/api/claude/user-analyze",
+        level: "warn",
+        message: "ai-grounding",
+        violations: summarizeGroundingViolations(grounded.violations),
+        droppedSentences: grounded.droppedSentences,
+      }),
+    );
+  }
+  const text =
+    grounded.text ||
+    (lang === "en"
+      ? "Analysis withheld: the reply could not be grounded in the provided source. Check the original article."
+      : "제공된 원문에서 확인되지 않는 내용이 섞여 분석문을 비웠습니다. 원문을 직접 확인해 주세요.");
+
   return NextResponse.json({
     ok: true,
     stub: false,
-    text: result.text,
+    text,
     model: result.model,
     billing: "user-byok",
     usage: {
