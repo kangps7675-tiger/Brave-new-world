@@ -97,6 +97,26 @@ export const RUSSIA_OSINT_CONTEXT: Record<RussiaOsintGroup, { ko: string; en: st
   },
 };
 
+/**
+ * 지구본 「전략 거점」 레이어와 상황실 도감이 함께 쓰는 군사·전략 거점군.
+ * 중국 쪽 `STRATEGIC_CHINA_GROUPS`처럼 산업 거점(원유·LNG 수출항·가스프롬 본사 같은
+ * `energy-trade`)은 군사 거점이 아니므로 뺀다. 정부·군 공개 자료의 좌표만 쓴다.
+ */
+export const RUSSIA_STRATEGIC_GROUPS: readonly RussiaOsintGroup[] = [
+  "nuclear-strategic",
+  "defense-industry",
+  "pacific-far-east",
+  "command",
+  "arctic-nsr",
+  "africa-syria",
+];
+
+const RUSSIA_STRATEGIC_GROUP_SET = new Set<RussiaOsintGroup>(RUSSIA_STRATEGIC_GROUPS);
+
+export function isRussiaStrategicGroup(group: RussiaOsintGroup): boolean {
+  return RUSSIA_STRATEGIC_GROUP_SET.has(group);
+}
+
 export const RUSSIA_OSINT_PLACES: readonly RussiaOsintPlace[] = [
   /* ── 핵·전략 ─────────────────────────────────────────────── */
   {
