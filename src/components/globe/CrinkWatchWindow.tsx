@@ -29,7 +29,7 @@ import {
   type CrinkOpsWatchItem,
   type CrinkPrimarySource,
 } from "@/data/crinkWatch";
-import { ESPIONAGE_CARDS, agencyAbbrLine, findEspionageCard } from "@/data/espionageBlocs";
+import { agencyAbbrLine, findEspionageCard } from "@/data/espionageBlocs";
 import { openEspionage } from "@/lib/espionageOpen";
 import { requestGlobeLayers } from "@/lib/globeLayerOpen";
 import { crinkWatchPhotoById, type CrinkWatchPhoto } from "@/data/crinkWatchPhotos";
