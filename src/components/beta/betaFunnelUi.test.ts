@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement } from "react";
+import { createElement, type FC, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProFeatureGate } from "@/components/beta/ProFeatureGate";
@@ -16,15 +16,27 @@ afterEach(() => {
   else process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = PREV_POLAR;
 });
 
+type GateProps = {
+  lang: "ko" | "en";
+  feature: string;
+  preview: ReactNode;
+  unlocked?: boolean;
+};
+
 function gate(opts: { en?: boolean; unlocked?: boolean } = {}): string {
+  // children 이 필수 prop 인 컴포넌트는 createElement 3번째 인자와 타입이 겹치지 않아 FC 로 좁혀 그린다
+  const Gate = ProFeatureGate as unknown as FC<GateProps>;
   return renderToStaticMarkup(
-    createElement(ProFeatureGate, {
-      lang: opts.en ? "en" : "ko",
-      feature: "demo-panel",
-      preview: createElement("span", { "data-demo-preview": "1" }, "TOP METRIC 42"),
-      unlocked: opts.unlocked,
-      children: createElement("span", { "data-demo-locked": "1" }, "FULL HISTORY"),
-    }),
+    createElement(
+      Gate,
+      {
+        lang: opts.en ? "en" : "ko",
+        feature: "demo-panel",
+        preview: createElement("span", { "data-demo-preview": "1" }, "TOP METRIC 42"),
+        unlocked: opts.unlocked,
+      },
+      createElement("span", { "data-demo-locked": "1" }, "FULL HISTORY"),
+    ),
   );
 }
 
