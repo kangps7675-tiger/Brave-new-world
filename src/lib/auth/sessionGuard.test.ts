@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { guardAiRoute, hasValidSessionCookie, isAiRouteAuthorized } from "@/lib/auth/sessionGuard";
 import { SESSION_COOKIE_NAME, issueSessionToken } from "@/lib/auth/sessionToken";
 
@@ -22,10 +22,11 @@ function req(headers: Record<string, string> = {}): Request {
 describe("sessionGuard — 프로덕션 모드", () => {
   beforeEach(() => {
     for (const key of FALLBACK_KEYS) delete process.env[key];
-    process.env.NODE_ENV = "production";
+    vi.stubEnv("NODE_ENV", "production");
     process.env.INGEST_CRON_SECRET = "prod-ingest-secret";
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     process.env = { ...SAVED };
   });
 
@@ -84,16 +85,17 @@ describe("sessionGuard — 프로덕션 모드", () => {
 
 describe("sessionGuard — 테스트 환경 우회", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     process.env = { ...SAVED };
   });
 
   it("NODE_ENV=test 에서는 쿠키 없는 기존 단위 테스트 호출을 통과시킨다", async () => {
-    process.env.NODE_ENV = "test";
+    vi.stubEnv("NODE_ENV", "test");
     expect(await guardAiRoute(req())).toBeNull();
   });
 
   it("VG_SESSION_GUARD_STRICT=1 이면 테스트에서도 가드를 강제한다", async () => {
-    process.env.NODE_ENV = "test";
+    vi.stubEnv("NODE_ENV", "test");
     process.env.VG_SESSION_GUARD_STRICT = "1";
     process.env.INGEST_CRON_SECRET = "prod-ingest-secret";
     const res = await guardAiRoute(req());

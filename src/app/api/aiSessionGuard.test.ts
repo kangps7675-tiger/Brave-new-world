@@ -43,7 +43,7 @@ function buildRequest(method: "POST" | "GET", url: string, headers: Record<strin
 
 describe("AI 라우트 세션 가드 — 프로덕션", () => {
   beforeEach(() => {
-    process.env.NODE_ENV = "production";
+    vi.stubEnv("NODE_ENV", "production");
     process.env.INGEST_CRON_SECRET = "prod-ingest-secret";
     process.env.API_STUB_MODE = "true";
     delete process.env.SESSION_SIGNING_SECRET;
@@ -53,6 +53,7 @@ describe("AI 라우트 세션 가드 — 프로덕션", () => {
     __clearTranslationCacheForTests();
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     process.env = { ...SAVED };
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
