@@ -45,6 +45,12 @@ const HOSTS: ReadonlyArray<readonly [string, Name]> = [
   ["um.fi", { ko: "핀란드 외교부", en: "Finnish Ministry for Foreign Affairs" }],
   ["mfa.gov.md", { ko: "몰도바 외교부", en: "Moldovan Ministry of Foreign Affairs" }],
   ["boj.or.jp", { ko: "일본은행", en: "Bank of Japan" }],
+  ["mnd.gov.tw", { ko: "대만 국방부", en: "Taiwan Ministry of National Defense" }],
+  ["mod.go.jp", { ko: "일본 방위성·통합막료감부", en: "Japan Ministry of Defense / Joint Staff" }],
+  ["pacom.mil", { ko: "미 인도태평양사령부", en: "US Indo-Pacific Command" }],
+  ["airuniversity.af.edu", { ko: "미 공군대학 CASI", en: "US Air Force CASI" }],
+  ["mofcom.gov.cn", { ko: "중국 상무부", en: "China Ministry of Commerce" }],
+  ["msa.gov.cn", { ko: "중국 해사국", en: "China Maritime Safety Administration" }],
 ];
 
 /** `agency` 칸에 영어로 들어오는 기관 이름 가운데 한국어 표기가 정해진 것 */

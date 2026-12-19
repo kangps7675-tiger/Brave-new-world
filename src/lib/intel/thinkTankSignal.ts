@@ -12,7 +12,7 @@
  * - 화면에 쓰는 이름·설명은 한국어와 영어를 따로 둔다. 영어 화면에 한국어를 섞지 않는다.
  */
 
-export type IntelBriefKind = "think-tank" | "hearing" | "intel-agency";
+export type IntelBriefKind = "think-tank" | "hearing" | "intel-agency" | "official";
 
 export type IntelBriefOrg = {
   id: string;
@@ -351,6 +351,58 @@ export const INTEL_BRIEF_ORGS: readonly IntelBriefOrg[] = [
     pathPrefixes: ["/government/organisations/ministry-of-defence", "/government/people/"],
     publisherAliases: ["ministry of defence", "uk mod", "mod"],
   },
+  // ── 외국 정부·군 공개 발표 (대중국 OSINT) ──────────────
+  {
+    id: "taiwan-mnd",
+    kind: "official",
+    nameEn: "Taiwan MND",
+    nameKo: "대만 국방부",
+    longNameEn: "Republic of China (Taiwan) Ministry of National Defense",
+    longNameKo: "대만 국방부",
+    hosts: ["mnd.gov.tw"],
+    publisherAliases: ["ministry of national defense", "taiwan mnd", "國防部"],
+  },
+  {
+    id: "japan-mod",
+    kind: "official",
+    nameEn: "Japan MoD",
+    nameKo: "일본 방위성",
+    longNameEn: "Japan Ministry of Defense / Joint Staff",
+    longNameKo: "일본 방위성·통합막료감부",
+    hosts: ["mod.go.jp"],
+    publisherAliases: ["ministry of defense", "joint staff", "統合幕僚監部", "防衛省"],
+  },
+  {
+    id: "indopacom",
+    kind: "official",
+    nameEn: "INDOPACOM",
+    nameKo: "미 인도태평양사령부",
+    longNameEn: "US Indo-Pacific Command",
+    longNameKo: "미국 인도태평양사령부",
+    hosts: ["pacom.mil"],
+    publisherAliases: ["indopacom", "u.s. indo-pacific command", "pacific command"],
+  },
+  {
+    id: "casi-usaf",
+    kind: "think-tank",
+    nameEn: "CASI",
+    nameKo: "CASI(미 공군 중국항공우주연구소)",
+    longNameEn: "China Aerospace Studies Institute (US Air Force)",
+    longNameKo: "미 공군 중국항공우주연구소",
+    hosts: ["airuniversity.af.edu"],
+    pathPrefixes: ["/casi"],
+    publisherAliases: ["casi", "china aerospace studies institute"],
+  },
+  {
+    id: "china-mnd",
+    kind: "official",
+    nameEn: "China MND",
+    nameKo: "중국 국방부",
+    longNameEn: "Ministry of National Defense of the PRC",
+    longNameKo: "중화인민공화국 국방부",
+    hosts: ["eng.mod.gov.cn", "mod.gov.cn"],
+    publisherAliases: ["ministry of national defense", "china military online", "中国国防部"],
+  },
   {
     id: "nis",
     kind: "intel-agency",
@@ -536,6 +588,7 @@ const KIND_LABEL: Record<IntelBriefKind, { ko: string; en: string }> = {
   "think-tank": { ko: "싱크탱크", en: "Think tank" },
   hearing: { ko: "의회 청문", en: "Congressional hearing" },
   "intel-agency": { ko: "정보기관 발표", en: "Intel agency" },
+  official: { ko: "정부·군 발표", en: "Official release" },
 };
 
 export function intelOrgName(org: IntelBriefOrg, lang: "ko" | "en"): string {

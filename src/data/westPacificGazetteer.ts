@@ -21,6 +21,36 @@ export type GazetteerEntry = {
   defaultPrecisionKm: number;
 };
 
+import { CHINA_OSINT_PLACES, type ChinaOsintPlace } from "@/data/chinaOsintPlaces";
+
+/** 이미 이 사전이 같은 좌표로 가진 중국 거점(중복 방지) */
+const WEST_PACIFIC_CHINA_SKIP = new Set([
+  "cn-qingdao",
+  "cn-sanya-yulin",
+  "cn-miyako-strait",
+  "cn-osumi-strait",
+]);
+
+function chinaOsintGazetteerKind(p: ChinaOsintPlace): GazetteerKind {
+  if (p.category === "strait" || p.category === "reef" || p.category === "gas-field") return "axis";
+  return "point";
+}
+
+function chinaOsintGazetteer(): GazetteerEntry[] {
+  return CHINA_OSINT_PLACES.filter(
+    (p) => p.precision !== "region" && !WEST_PACIFIC_CHINA_SKIP.has(p.id),
+  ).map((p) => ({
+    id: p.id,
+    nameKo: p.nameKo,
+    nameEn: p.nameEn,
+    aliases: p.aliases,
+    lat: p.lat,
+    lng: p.lng,
+    kind: chinaOsintGazetteerKind(p),
+    defaultPrecisionKm: p.precisionKm,
+  }));
+}
+
 export const WEST_PACIFIC_GAZETTEER: GazetteerEntry[] = [
   {
     id: "kume-island",
@@ -222,6 +252,7 @@ export const WEST_PACIFIC_GAZETTEER: GazetteerEntry[] = [
     kind: "sea",
     defaultPrecisionKm: 220,
   },
+  ...chinaOsintGazetteer(),
 ];
 
 function normalizeAlias(s: string): string {

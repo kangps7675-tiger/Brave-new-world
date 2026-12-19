@@ -6,6 +6,7 @@
  */
 
 import type { StackItem } from "@/lib/incidentStack/build";
+import { chinaBriefingLine } from "@/lib/chinaOsintWatch";
 import { stackSourceName } from "@/lib/incidentStack/build";
 import type { CheckSlot } from "@/lib/crossCheck/incidentSlots";
 import {
@@ -315,7 +316,18 @@ export function buildDossierVault(args: {
     .slice(0, SEQUENCE_MAX)
     .sort((a, b) => (a.at ?? Number.MAX_SAFE_INTEGER) - (b.at ?? Number.MAX_SAFE_INTEGER));
 
-  return { filings, statements, research: [], sequence: sequenceShown, nextChecks: nextChecks(slots, en) };
+  const checks = nextChecks(slots, en);
+  // 대중국 OSINT 맥락 — 사건 좌표·제목이 중국 거점 반경에 들 때만 다음 확인 지점에 한 줄로 붙인다.
+  // 거점 맥락은 "가능성"이며 직접 인과는 미확인이다(문구에 함께 적힌다).
+  const chinaLine = chinaBriefingLine({
+    lat: item.lat,
+    lng: item.lng,
+    text: `${item.title} ${item.detail ?? ""}`,
+    lang: en ? "en" : "ko",
+  });
+  if (chinaLine && checks.length < 5) checks.push(chinaLine);
+
+  return { filings, statements, research: [], sequence: sequenceShown, nextChecks: checks };
 }
 
 /**

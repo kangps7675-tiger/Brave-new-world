@@ -6,6 +6,7 @@
 import type { AxisHubId } from "@/data/axisNetwork";
 import rawReef from "@/data/reefWatchTargetFeatures.raw.json";
 import { DPRK_STRATEGIC_SITES, type DprkSite } from "@/data/dprkStrategicSites";
+import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
 
 export type CrinkPlace = {
   id: string;
@@ -78,6 +79,34 @@ function reefPlaces(): CrinkPlace[] {
       ],
       layers: ["reef" as const],
     }));
+}
+
+/**
+ * 대중국 OSINT 거점(위성 열점·로켓군·대만해협·남중국해·해외기지)을 CRINK 장소 사전에 합친다.
+ * 환초 5곳은 아래 reefPlaces()가 이미 같은 좌표로 갖고 있어 뺀다.
+ */
+const CHINA_OSINT_IN_REEF = new Set([
+  "cn-fiery-cross",
+  "cn-woody-island",
+  "cn-mischief-reef",
+  "cn-subi-reef",
+  "cn-scarborough",
+  "cn-second-thomas",
+]);
+
+function chinaOsintPlaces(): CrinkPlace[] {
+  return CHINA_OSINT_PLACES.filter(
+    (p) => p.precision !== "region" && !CHINA_OSINT_IN_REEF.has(p.id),
+  ).map((p) => ({
+    id: p.id,
+    hub: "CHN" as const,
+    label: p.nameEn,
+    labelKo: p.nameKo,
+    lat: p.lat,
+    lng: p.lng,
+    aliases: p.aliases.filter((a) => a.length >= 3),
+    layers: p.group === "rocket" ? ["missile" as const] : ["military" as const],
+  }));
 }
 
 export const CRINK_PLACES: CrinkPlace[] = [
@@ -153,6 +182,7 @@ export const CRINK_PLACES: CrinkPlace[] = [
     layers: ["military"],
   },
   ...reefPlaces(),
+  ...chinaOsintPlaces(),
 ];
 
 export type CrinkPlaceHit = {

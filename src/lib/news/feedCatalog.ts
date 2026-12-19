@@ -651,6 +651,98 @@ const RUSSIA_UKRAINE: NewsFeedDef[] = [
   { url: G("Ukraine front line offensive Russia"), name: "Google News", theater: "russia-ukraine", unfiltered: true },
 ];
 
+/**
+ * 대중국 심층 OSINT — 싱크탱크·공식 발표·정찰/봉쇄 신호 검색 쿼리.
+ * 무료 Google News RSS 검색만 쓴다(유료 API 없음). 발행처가 원문을 감추므로 제목·요약으로만 읽는다.
+ */
+const CHINA_OSINT_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G('site:amti.csis.org (South China Sea OR Taiwan OR Spratly OR Paracel OR "Fiery Cross")'),
+    name: "AMTI (CSIS)",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:chinapower.csis.org (PLA OR Taiwan OR military OR "South China Sea")'),
+    name: "ChinaPower (CSIS)",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:airuniversity.af.edu/CASI (PLA OR China OR "Rocket Force" OR Taiwan)'),
+    name: "CASI (USAF)",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:jamestown.org "China Brief" (PLA OR Taiwan OR military)'),
+    name: "Jamestown China Brief",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:mnd.gov.tw (PLA OR incursion OR "Taiwan Strait" OR ADIZ OR exercise)'),
+    name: "Taiwan MND",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:mod.go.jp (China OR Taiwan OR "Miyako" OR "Osumi" OR "PLA Navy" OR "joint exercise")'),
+    name: "Japan MoD · JS",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:pacom.mil (China OR Taiwan OR "South China Sea" OR "Taiwan Strait")'),
+    name: "INDOPACOM",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:mod.gov.cn (Taiwan OR "South China Sea" OR exercise OR "Rocket Force" OR spokesperson)'),
+    name: "China MND · KO",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(MOFCOM OR 商务部) (export control OR rare earth OR gallium OR germanium OR antimony OR graphite OR semiconductor)'),
+    name: "Google News · China Export Controls",
+    theater: "china-taiwan",
+    topic: "economy",
+    econGenre: "macro",
+    unfiltered: true,
+  },
+  {
+    url: G('(MSA OR 海事局 OR 航行警告) (live-fire OR "navigation warning" OR "firing zone" OR Taiwan Strait OR "South China Sea")'),
+    name: "Google News · China Navigation Warnings",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('("Rocket Force" OR PLARF OR "silo field" OR "Yumen" OR "Hami" OR "Jilantai") (missile OR test OR ICBM OR silo)'),
+    name: "Google News · PLARF",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Taiwan OR "Taiwan Strait") ("blockade" OR "quarantine" OR "live-fire" OR ADIZ OR "median line" OR "incursion") (China OR PLA)'),
+    name: "Google News · Taiwan Blockade Signals",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
 const CHINA_TAIWAN: NewsFeedDef[] = [
   { url: "https://feeds.bbci.co.uk/news/world/asia/rss.xml", name: "BBC", theater: "china-taiwan" },
   { url: "https://rss.nytimes.com/services/xml/rss/nyt/AsiaPacific.xml", name: "NYT", theater: "china-taiwan" },
@@ -744,6 +836,7 @@ const CHINA_TAIWAN: NewsFeedDef[] = [
     topic: "defense",
     unfiltered: true,
   },
+  ...CHINA_OSINT_GOOGLE,
 ];
 
 const KOREA: NewsFeedDef[] = [
