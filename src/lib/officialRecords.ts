@@ -82,7 +82,7 @@ export const OFFICIAL_SOURCE_NAME: Record<OfficialSourceId, string> = {
   ofac: "U.S. Treasury OFAC",
   dod: "U.S. DoD",
   sec: "SEC EDGAR",
-  dsca: "DSCA FMS",
+  dsca: "US Arms Sales Notices",
   "dod-contracts": "U.S. DoD Contracts",
   unsc: "UN Security Council",
   iaea: "IAEA",

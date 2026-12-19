@@ -73,7 +73,7 @@ const CHART_TONE_COLOR: Record<MacroDeskRegimeTone, string> = {
   muted: "#64748b",
 };
 
-const INDICATOR_TITLE: Record<MacroDeskIndicatorId, { ko: string; en: string; sub: string }> = {
+export const INDICATOR_TITLE: Record<MacroDeskIndicatorId, { ko: string; en: string; sub: string }> = {
   liquidity: { ko: "연준 순유동성", en: "Fed net liquidity", sub: "WALCL−TGA−RRP" },
   risk: { ko: "MOVE · 하이일드", en: "MOVE · High yield", sub: "^MOVE · HY OAS" },
   curve: { ko: "금리차 · 실질금리", en: "Curve · Real yield", sub: "10Y−2Y · 10Y TIPS" },
@@ -148,7 +148,7 @@ const SERIES_SOURCE_TITLE: Record<string, { ko: string; en: string }> = {
 };
 
 /** 지표 줄에 붙는 짧은 주기 표 — 실시간으로 오인되지 않게 */
-const INDICATOR_CADENCE_SHORT: Record<MacroDeskIndicatorId, { ko: string; en: string }> = {
+export const INDICATOR_CADENCE_SHORT: Record<MacroDeskIndicatorId, { ko: string; en: string }> = {
   liquidity: { ko: "주간 발표(목) + 일간", en: "Weekly (Thu) + daily" },
   risk: { ko: "약 15분 지연 · 일간 종가", en: "~15m delayed · daily close" },
   curve: { ko: "일간 종가 (하루~이틀 지연)", en: "Daily close (1–2d lag)" },
@@ -656,12 +656,17 @@ export function MacroDeskChart({
   chartId,
   series,
   en,
+  width,
+  height,
 }: {
   chartId: string;
   series: readonly MacroChartSeries[];
   en: boolean;
+  /** 큰 창에서는 넓게 그린다 — 없으면 기본 크기(320×132) */
+  width?: number;
+  height?: number;
 }) {
-  const geo = buildMacroChartGeometry(series);
+  const geo = buildMacroChartGeometry(series, width != null || height != null ? { width, height } : undefined);
   if (!geo) return null;
   const lastOf = (s: MacroChartSeries) => s.points[s.points.length - 1]?.value ?? null;
 
@@ -821,15 +826,19 @@ function ComponentSeriesRow({ series, en }: { series: MacroDeskSeries; en: boole
   );
 }
 
-function IndicatorDetail({
+export function IndicatorDetail({
   indicator,
   en,
   tasteLock = false,
+  chartWidth,
+  chartHeight,
 }: {
   indicator: MacroDeskIndicator;
   en: boolean;
   /** 베타 퍼널 3단 — 실제 지표 줄·머리글은 보여 주고, 래더·1년 추이 이하만 잠근다 */
   tasteLock?: boolean;
+  chartWidth?: number;
+  chartHeight?: number;
 }) {
   if (!indicator.ok) {
     return (
@@ -891,7 +900,7 @@ function IndicatorDetail({
             {en ? " series" : "개 계열"}
           </span>
         </div>
-        <MacroDeskChart chartId={indicator.id} series={chartSeries} en={en} />
+        <MacroDeskChart chartId={indicator.id} series={chartSeries} en={en} width={chartWidth} height={chartHeight} />
       </div>
     ) : null;
 
@@ -1073,6 +1082,8 @@ export type MacroDeskBodyProps = {
   onToggleIndicator: (id: MacroDeskIndicatorId) => void;
   /** 베타 퍼널 3단 맛보기 잠금 — 지표 줄은 그대로, 펼친 상세(래더·1년 추이)만 잠근다 */
   tasteLock?: boolean;
+  /** 「전체 창」 — 큰 창의 기관 매크로 데스크를 연다 */
+  onOpenFull?: () => void;
 };
 
 /** 받은 값만 그리는 몸통 — 테스트가 고정 자료로 접힌·펼친 모습을 직접 그려 본다 */
@@ -1085,6 +1096,7 @@ export function MacroDeskBody({
   expanded,
   onToggleIndicator,
   tasteLock = false,
+  onOpenFull,
 }: MacroDeskBodyProps) {
   const en = lang === "en";
   const indicators = payload?.indicators ?? [];
@@ -1098,45 +1110,59 @@ export function MacroDeskBody({
       data-macro-desk
       className="border-t border-cv-termLine/30"
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        data-macro-desk-toggle
-        className="flex w-full items-center gap-1.5 bg-cv-termPanel/40 px-2.5 py-1.5 text-left transition hover:bg-cv-termPanel/50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
-      >
-        <span className={`min-w-0 shrink-0 ${DESK_LABEL}`}>
-          {en ? "Institutional macro desk" : "기관 매크로 데스크"}
-        </span>
-        <span
-          className="ml-auto min-w-0 truncate text-right font-mono text-micro"
-          data-macro-desk-summary
+      <div className="flex items-center gap-1.5 bg-cv-termPanel/40 px-2.5 py-1.5 transition hover:bg-cv-termPanel/50">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          data-macro-desk-toggle
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         >
-          {!payload ? (
-            <span className="text-cv-termMuted">
-              {loading ? (en ? "loading…" : "불러오는 중…") : en ? "no data" : "자료 없음"}
-            </span>
-          ) : summaryBadges.length === 0 ? (
-            <span className="text-cv-termMuted">{en ? "no data" : "자료 없음"}</span>
-          ) : (
-            summaryBadges.map(({ id, regime }, index) => (
-              <span key={id} className="inline-flex items-baseline gap-1">
-                {index > 0 ? (
-                  <span className="text-cv-termMuted" aria-hidden>
-                    ·
-                  </span>
-                ) : null}
-                <span className={`${DESK_NUM} whitespace-nowrap font-semibold ${REGIME_TONE_TEXT[regime.tone]}`}>
-                  {en ? regime.labelEn : regime.labelKo}
-                </span>
+          <span className={`min-w-0 shrink-0 ${DESK_LABEL}`}>
+            {en ? "Institutional macro desk" : "기관 매크로 데스크"}
+          </span>
+          <span
+            className="ml-auto min-w-0 truncate text-right font-mono text-micro"
+            data-macro-desk-summary
+          >
+            {!payload ? (
+              <span className="text-cv-termMuted">
+                {loading ? (en ? "loading…" : "불러오는 중…") : en ? "no data" : "자료 없음"}
               </span>
-            ))
-          )}
-        </span>
-        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
-          {open ? "▾" : "▸"}
-        </span>
-      </button>
+            ) : summaryBadges.length === 0 ? (
+              <span className="text-cv-termMuted">{en ? "no data" : "자료 없음"}</span>
+            ) : (
+              summaryBadges.map(({ id, regime }, index) => (
+                <span key={id} className="inline-flex items-baseline gap-1">
+                  {index > 0 ? (
+                    <span className="text-cv-termMuted" aria-hidden>
+                      ·
+                    </span>
+                  ) : null}
+                  <span className={`${DESK_NUM} whitespace-nowrap font-semibold ${REGIME_TONE_TEXT[regime.tone]}`}>
+                    {en ? regime.labelEn : regime.labelKo}
+                  </span>
+                </span>
+              ))
+            )}
+          </span>
+          <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
+            {open ? "▾" : "▸"}
+          </span>
+        </button>
+        {onOpenFull ? (
+          <button
+            type="button"
+            onClick={onOpenFull}
+            data-macro-desk-full-open
+            aria-haspopup="dialog"
+            title={en ? "Open the full institutional macro desk" : "기관 매크로 데스크 전체 창 열기"}
+            className="shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+          >
+            {en ? "Full view ↗" : "전체 창"}
+          </button>
+        ) : null}
+      </div>
 
       {open ? (
         <div data-macro-desk-body>
@@ -1168,7 +1194,7 @@ export function MacroDeskBody({
   );
 }
 
-export function MacroDeskStrip({ lang }: { lang: LabelLanguage }) {
+export function MacroDeskStrip({ lang, onOpenFull }: { lang: LabelLanguage; onOpenFull?: () => void }) {
   // 첫 화면에는 접어 둔다 — 펼칠 때만 자료를 받는다(2026-12-19 첫 화면 경량화)
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<MacroDeskIndicatorId[]>([]);
@@ -1188,6 +1214,7 @@ export function MacroDeskStrip({ lang }: { lang: LabelLanguage }) {
       expanded={expanded}
       onToggleIndicator={toggleIndicator}
       tasteLock
+      onOpenFull={onOpenFull}
     />
   );
 }

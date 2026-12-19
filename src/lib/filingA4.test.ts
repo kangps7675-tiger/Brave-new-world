@@ -46,13 +46,13 @@ const DSCA_ITEM: DscaFmsItem = {
 };
 
 describe("secFilingToOfficialRecord", () => {
-  it("SEC 8-K를 A4 원문 레코드로 옮긴다 — 기관·출처·문서번호·날짜·제목·요약·원문 주소", () => {
+  it("미 상장사 긴급공시(8-K)를 A4 원문 레코드로 옮긴다 — 기관·출처·문서번호·날짜·제목·요약·원문 주소", () => {
     const record = secFilingToOfficialRecord(SEC_ITEM);
     expect(record).toMatchObject({
       id: "sec:0001628280-26-066780",
       docNumber: "0001628280-26-066780",
-      agency: "SEC EDGAR · LMT",
-      source: "SEC 8-K",
+      agency: "U.S. Securities and Exchange Commission (SEC) · LMT",
+      source: "US Corporate Filings (8-K)",
       sourceId: "sec",
       publishedAt: "2026-10-22",
       tier: 1,
@@ -76,21 +76,21 @@ describe("secFilingToOfficialRecord", () => {
       accessionNumber: "0001046179-26-000878",
       documentUrl: "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000878/a20261217.htm",
     });
-    expect(record.agency).toBe("SEC EDGAR · TSM");
-    expect(record.source).toBe("SEC 6-K");
+    expect(record.agency).toBe("U.S. Securities and Exchange Commission (SEC) · TSM");
+    expect(record.source).toBe("US Corporate Filings (6-K)");
     expect(record.title).toBe("TSM 6-K — Exhibit filing");
     expect(record.summary).toContain("6-K exhibit filing.");
   });
 });
 
 describe("dscaFmsToOfficialRecord", () => {
-  it("DSCA FMS 제안 통보를 A4 원문 레코드로 옮긴다", () => {
+  it("무기수출 제안 공고를 A4 원문 레코드로 옮긴다", () => {
     const record = dscaFmsToOfficialRecord(DSCA_ITEM);
     expect(record).toMatchObject({
       id: "dsca:2026-23656",
       docNumber: "2026-23656",
-      agency: "U.S. DSCA (FMS)",
-      source: "DSCA FMS",
+      agency: "U.S. Defense Security Cooperation Agency (DSCA)",
+      source: "US Arms Sales Notices",
       sourceId: "dsca",
       publishedAt: "2026-11-20",
       tier: 1,

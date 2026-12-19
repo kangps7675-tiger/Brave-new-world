@@ -75,7 +75,7 @@ export type MobileSignalStripViewProps = {
  *  · 1차 공식 원문 A4(한글 자동 번역): 누르면 OfficialRecordA4Modal이 바로 열린다
  *  · 에너지·전력·가스: EU 가스 저장고·영국/독일 도매가 한 줄 → 누르면 전체 표
  *  · BGP 라우팅: 경보 건수 한 줄 → 누르면 국가별 표
- *  · 공시·FMS: SEC 8-K·DSCA → 누르면 원문 A4 목록
+ *  · 긴급공시·무기수출: 미 상장사 긴급공시·미 해외 무기수출 공고 → 누르면 원문 A4 목록
  *  · 싱크탱크: 누르면 양피지 리더로 읽을 글 목록
  *  · 국책·데이터센터 투자: 최대 두 건, 누르면 사건 파일
  *
@@ -211,7 +211,7 @@ export function MobileSignalStripView({
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5 text-micro">
             <span className="font-bold" style={{ color: INK }}>
-              {en ? "Disclosures · FMS" : "공시·FMS"}
+              {en ? "Filings · Arms sales" : "긴급공시·무기수출"}
             </span>
             <span className="ml-auto shrink-0 text-micro" style={{ color: MUTED }} aria-hidden>
               ›
@@ -219,8 +219,8 @@ export function MobileSignalStripView({
           </span>
           <span className="mt-0.5 block truncate text-micro leading-snug" style={{ color: BODY }}>
             {en
-              ? "SEC 8-K · US DoD DSCA arms sales notices — open as A4"
-              : "SEC 8-K · 미 국방부 DSCA 대외군사판매 통보 — 원문 A4로 열기"}
+              ? "US corporate filings · US arms sales notices — open as A4"
+              : "미 상장사 긴급공시 · 미 해외 무기수출 공고 — 원문 A4로 열기"}
           </span>
         </span>
       </button>
@@ -285,7 +285,7 @@ export function MobileSignalStripView({
   );
 }
 
-/** 시트 안에서만 부르는 공시·FMS 몸통 — 시트를 열 때 처음 요청이 나간다 */
+/** 시트 안에서만 부르는 긴급공시·무기수출 몸통 — 시트를 열 때 처음 요청이 나간다 */
 function FilingsSheetBody({ lang }: { lang: LabelLanguage }) {
   const { sec, dsca } = useSecDscaLive();
   return <SecDscaLivePanel lang={lang} sec={sec} dsca={dsca} />;
@@ -294,7 +294,7 @@ function FilingsSheetBody({ lang }: { lang: LabelLanguage }) {
 const SHEET_TITLE: Record<MobileSignalSheetKind, { ko: string; en: string }> = {
   energy: { ko: "에너지·전력·가스", en: "Energy · power · gas" },
   bgp: { ko: "BGP 라우팅 경보", en: "BGP routing early warning" },
-  filings: { ko: "공시·FMS · 원문 A4", en: "Disclosures · FMS · A4" },
+  filings: { ko: "긴급공시·무기수출 · 원문 A4", en: "Filings · Arms sales · A4" },
   thinktank: { ko: "싱크탱크 분석", en: "Think tank analysis" },
 };
 

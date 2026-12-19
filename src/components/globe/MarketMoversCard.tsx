@@ -7,6 +7,7 @@ import { LineIcon } from "@/components/ui/LineIcon";
 import { LiquidityCotStrip } from "@/components/globe/macro/LiquidityCotStrip";
 import { MacroDeskStrip } from "@/components/globe/macro/MacroDeskStrip";
 import { M2LiquidityChart } from "@/components/globe/macro/M2LiquidityChart";
+import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
 import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
@@ -67,9 +68,11 @@ import { zc } from "@/lib/uiStack";
  * 안에서 스크롤한다(2026-12-19 왼쪽 HUD 겹침 수정과 같은 왼쪽 기준).
  * `stacked`로 부르면 부모 기둥 안에 들어가 스스로 fixed 되지 않는다.
  *
- * 머리 오른쪽 「전체 창」은 가운데 큰 창을 연다. 그 창은 두 칸이다(2026-12-19): 「호가창」은
+ * 머리 오른쪽 「전체 창」은 가운데 큰 창을 연다. 그 창은 세 칸이다(2026-12-19): 「호가창」은
  * 선물·옵션·환율·방산주식 차트를 탭 없이 격자로 깐 화면(`MarketGridDesk`), 「폴리마켓·칼시」는
- * 예전 예측시장 전체 창(PolymarketPanel, 20건 목록·칼시 괴리·거시 신호)이다. 보드에서 열면 호가창부터 보인다.
+ * 예전 예측시장 전체 창(PolymarketPanel, 20건 목록·칼시 괴리·거시 신호), 「매크로 데스크」는
+ * 아래 세 매크로 줄(M2 · 달러 유동성·COT · 기관 매크로)을 전체 폭으로 보는 화면(`MacroDeskTerminal`)이다.
+ * 보드에서 열면 호가창부터 보인다. 각 매크로 줄 머리의 「전체 창」은 그 줄의 칸을 바로 연다.
  */
 
 const TICKER_REFRESH_MS = 60_000;
@@ -111,6 +114,7 @@ export function MarketMoversCard({
   onOpenMarket,
   onClose,
   onOpenPolymarket,
+  onOpenMacroDesk,
   stacked = false,
 }: {
   markets: readonly PolymarketMarket[];
@@ -119,8 +123,10 @@ export function MarketMoversCard({
   onOpenMarket: (marketId: string) => void;
   /** 보드 닫기 — 왼쪽 독 「예측시장」 칸을 다시 누르거나 머리의 ✕로도 닫힌다 */
   onClose?: () => void;
-  /** 큰 창(호가창 격자 · 폴리마켓·칼시) 열기 — 머리 오른쪽 「전체 창」 */
+  /** 큰 창(호가창 격자 · 폴리마켓·칼시 · 매크로 데스크) 열기 — 머리 오른쪽 「전체 창」 */
   onOpenPolymarket?: () => void;
+  /** 매크로 줄 머리의 「전체 창」 — 큰 창의 매크로 데스크 칸을 그 구분으로 연다 */
+  onOpenMacroDesk?: (section: MacroDeskSection) => void;
   /** true면 부모 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
   stacked?: boolean;
 }) {
@@ -237,8 +243,8 @@ export function MarketMoversCard({
             onClick={onOpenPolymarket}
             data-market-board-full
             aria-haspopup="dialog"
-            aria-label={en ? "Open the full window: order book grid and Polymarket · Kalshi" : "큰 창 열기: 호가창 격자와 폴리마켓·칼시"}
-            title={en ? "Open the full window: order book grid and Polymarket · Kalshi" : "큰 창 열기: 호가창 격자와 폴리마켓·칼시"}
+            aria-label={en ? "Open the full window: order book grid, Polymarket · Kalshi and macro desks" : "큰 창 열기: 호가창 격자 · 폴리마켓·칼시 · 매크로 데스크"}
+            title={en ? "Open the full window: order book grid, Polymarket · Kalshi and macro desks" : "큰 창 열기: 호가창 격자 · 폴리마켓·칼시 · 매크로 데스크"}
             className="shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
           >
             {en ? "Full view ↗" : "전체 창"}
@@ -328,11 +334,20 @@ export function MarketMoversCard({
             onToggleSymbol={(symbol) => toggleExpand(`asset:${symbol}`)}
           />
           {/* 미국 M2 통화량 — 미 연준 공식 통계 24개월 영역 그래프 */}
-          <M2LiquidityChart lang={lang} />
+          <M2LiquidityChart
+            lang={lang}
+            onOpenFull={onOpenMacroDesk ? () => onOpenMacroDesk("m2") : undefined}
+          />
           {/* 달러 유동성(TGA·ON RRP·SOFR)과 CFTC COT 극단치 — 접히는 Intel 줄 */}
-          <LiquidityCotStrip lang={lang} />
+          <LiquidityCotStrip
+            lang={lang}
+            onOpenFull={onOpenMacroDesk ? () => onOpenMacroDesk("liquidity") : undefined}
+          />
           {/* 기관 매크로 데스크 — 순유동성·MOVE·금리차·기대인플레(호가창형 레짐 래더 + 다중 시계열 차트) */}
-          <MacroDeskStrip lang={lang} />
+          <MacroDeskStrip
+            lang={lang}
+            onOpenFull={onOpenMacroDesk ? () => onOpenMacroDesk("institutional") : undefined}
+          />
       </div>
     </aside>
   );

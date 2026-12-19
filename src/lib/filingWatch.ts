@@ -1,8 +1,8 @@
 /**
- * 1차 공시·FMS 시안 Flash 감시 — 첫 기준선 뒤 새로 들어온 것만 울린다.
+ * 긴급공시·무기수출 시안 Flash 감시 — 첫 기준선 뒤 새로 들어온 것만 울린다.
  *
- *  - SEC EDGAR 8-K·6-K 공시 한 건
- *  - 미 국방부 DSCA 대외군사판매(FMS) 통보 한 건
+ *  - 미 상장사 긴급공시(SEC EDGAR 8-K·6-K) 한 건
+ *  - 미 해외 무기수출 공고(미 국방부 DSCA 대외군사판매) 한 건
  *
  * 첫 응답은 기준선이다(아무것도 울리지 않는다). 기준선이 빈 목록이면 아직 데이터가 없는 것으로
  * 보고 다음 응답을 기준선으로 잡는다 — 부팅 직후의 빈 응답이 뒤따르는 정상 목록을 «새 공시»로
@@ -22,23 +22,23 @@ export const FILING_ALERT_SOURCE_DSCA = "DSCA · Federal Register";
 let secBaseline: Set<string> | null = null;
 let dscaBaseline: Set<string> | null = null;
 
-/** SEC 공시 배너 제목 — 예: "LMT 8-K · Results" */
+/** 긴급공시 배너 제목 — 예: "LMT corporate filing · Results" */
 export function secFilingAlertTitle(item: SecFilingItem): string {
   const material = item.items.filter((code) => code !== "9.01");
   const chosen = (material.length > 0 ? material : item.items).slice(0, 2);
   const what =
     chosen.length > 0 ? chosen.map((code) => secItemLabel(code, true)).join(" · ") : "Exhibit filing";
-  return `${item.ticker} ${item.form} · ${what}`;
+  return `${item.ticker} corporate filing · ${what}`;
 }
 
-/** DSCA 통보 배너 제목 — 예: "Australia FMS · Tomahawk Capability Development · $300M" */
+/** 무기수출 공고 배너 제목 — 예: "Australia arms sales notice · Tomahawk Capability Development · $300M" */
 export function dscaFmsAlertTitle(item: DscaFmsItem): string {
   const country = item.country || item.purchaser || "DSCA";
   const what =
     item.system ||
     (item.kind === "sensitivity" ? "Sensitivity of technology update" : "Arms sales notification");
   const value = formatUsdCompact(item.valueUsd);
-  return `${country} FMS · ${what}${value ? ` · ${value}` : ""}`;
+  return `${country} arms sales notice · ${what}${value ? ` · ${value}` : ""}`;
 }
 
 export type FilingWatchSnapshot = {

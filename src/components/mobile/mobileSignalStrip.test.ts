@@ -99,7 +99,8 @@ describe("폰 「핵심 신호」 줄", () => {
     expect(html).toContain('data-mobile-signal="bgp"');
     expect(html).toContain("경보 2건 · 우크라이나 2");
     expect(html).toContain('data-mobile-signal="filings"');
-    expect(html).toContain("SEC 8-K · 미 국방부 DSCA");
+    expect(html).toContain("긴급공시·무기수출");
+    expect(html).toContain("미 상장사 긴급공시 · 미 해외 무기수출 공고");
     expect(html).toContain('data-mobile-signal="thinktank"');
     expect(html).toContain('data-mobile-signal="capex"');
     expect(html).toContain('data-mobile-capex-kind="data_center"');
@@ -120,7 +121,8 @@ describe("폰 「핵심 신호」 줄", () => {
     const html = view({ en: true, capex: [{ ...capex, kindLabel: "Data center · AI" }] });
     expect(html).toContain("Primary official records · A4");
     expect(html).toContain("Energy · power · gas");
-    expect(html).toContain("Disclosures · FMS");
+    expect(html).toContain("Filings · Arms sales");
+    expect(html).toContain("US corporate filings · US arms sales notices");
     expect(html).toContain("Think tank analysis");
     expect(html).not.toMatch(/[가-힣]/);
   });

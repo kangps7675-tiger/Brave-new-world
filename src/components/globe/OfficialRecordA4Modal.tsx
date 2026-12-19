@@ -101,6 +101,14 @@ const AGENCY_BADGE_RULES: ReadonlyArray<{ re: RegExp; badge: DirectAgencyBadge }
     re: /\bfederal register\b/i,
     badge: { kind: "federal-register", ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
   },
+  {
+    re: /\b(sec|securities and exchange commission)\b/i,
+    badge: { kind: "sec", ink: "#1b365d", ko: "미 증권거래위원회(SEC) 직통", en: "U.S. SEC DIRECT" },
+  },
+  {
+    re: /\b(dsca|defense security cooperation agency)\b/i,
+    badge: { kind: "dsca", ink: "#1b365d", ko: "미 국방부(DSCA) 직통", en: "U.S. DSCA DIRECT" },
+  },
 ];
 
 /**

@@ -87,18 +87,21 @@ const okDsca: DscaFeedState = { kind: "ok", payload: DSCA_PAYLOAD };
 describe("SecDscaLivePanel", () => {
   it("처음에는 두 줄기 모두 확인 중으로 그린다", () => {
     const html = render("ko", loadingSec, loadingDsca);
-    expect(html).toContain("SEC 8-K · DSCA FMS 실시간 공시");
-    expect(html).toContain("SEC EDGAR 공시를 확인하는 중…");
-    expect(html).toContain("연방관보 DSCA 통보를 확인하는 중…");
+    expect(html).toContain("긴급 공시 · 무기수출 공고");
+    expect(html).toContain("미 상장사 긴급공시를 확인하는 중…");
+    expect(html).toContain("미 해외 무기수출 공고를 확인하는 중…");
     expect(html).toContain("data-sec-dsca-panel");
+    // 생짜 약어는 화면에 남기지 않는다
+    expect(html).not.toContain("SEC 8-K");
+    expect(html).not.toContain("DSCA FMS");
   });
 
   it("실패하면 추측하지 않고 비워 둔다는 문구를 보여 준다", () => {
     const html = render("ko", errorSec, errorDsca);
     expect(html).toContain("data-sec-filings-unverified");
-    expect(html).toContain("지금은 SEC EDGAR 공시를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다.");
+    expect(html).toContain("지금은 미 상장사 긴급공시를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다.");
     expect(html).toContain("data-dsca-fms-unverified");
-    expect(html).toContain("지금은 DSCA FMS 통보를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다.");
+    expect(html).toContain("지금은 미 해외 무기수출 공고를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다.");
   });
 
   it("빈 응답이면 없다고 적는다", () => {
@@ -130,14 +133,18 @@ describe("SecDscaLivePanel", () => {
     expect(html).toContain("data-sec-open-a4");
     expect(html).toContain("A4 원문 ↗");
     expect(html).not.toContain(`href="${SEC_ITEM.documentUrl}"`);
-    expect(html).toContain("8-K 1 · FMS 1");
+    expect(html).toContain("공시 1 · 무기수출 1");
+    expect(html).toContain("미 상장사 긴급공시");
+    expect(html).toContain("title=\"8-K 긴급공시 양식\"");
   });
 
   it("DSCA 행에 나라·유형·무기·금액·전달번호·의회 통보일·연방관보 링크를 그린다", () => {
     const html = render("ko", okSec, okDsca);
     expect(html).toContain('data-dsca-document="2026-23656"');
     expect(html).toContain('data-dsca-kind="proposed"');
-    expect(html).toContain("36(b)(1) 제안");
+    expect(html).toContain("수출 제안");
+    expect(html).toContain("title=\"36(b)(1) 무기수출 제안\"");
+    expect(html).toContain("미 해외 무기수출 공고");
     expect(html).toContain("Australia");
     expect(html).toContain("Tomahawk Capability Development");
     expect(html).toContain("$300M");
@@ -156,25 +163,29 @@ describe("SecDscaLivePanel", () => {
 
   it("영어 화면에는 영어 이름표와 문구를 쓴다", () => {
     const html = render("en", okSec, okDsca);
-    expect(html).toContain("SEC 8-K · DSCA FMS live");
-    expect(html).toContain("SEC 8-K / 6-K material events");
-    expect(html).toContain("DSCA foreign military sales");
-    expect(html).toContain("36(b)(1) proposal");
+    expect(html).toContain("Corporate Filings · Arms Sales");
+    expect(html).toContain("US corporate filings");
+    expect(html).toContain("US arms sales notices");
+    expect(html).toContain("Sale proposal");
+    expect(html).toContain("US Corporate Filings");
+    expect(html).toContain("US Arms Sales Notices");
     expect(html).toContain("Results");
     expect(html).toContain("A4 source ↗");
     expect(html).toContain("Congress ");
     expect(html).toMatch(/Transmittal <span[^>]*>26-103<\/span>/);
+    expect(html).not.toContain("SEC 8-K");
+    expect(html).not.toContain("DSCA FMS");
   });
 
-  it("「전체 | SEC 8-K | DSCA FMS」 필터 칩을 그린다", () => {
+  it("「전체 | 미 상장사 긴급공시 | 미 해외 무기수출 공고」 필터 칩을 그린다", () => {
     const html = render("ko", okSec, okDsca);
     expect(html).toContain("data-sec-dsca-filters");
     expect(html).toContain('data-sec-dsca-filter="all"');
     expect(html).toContain('data-sec-dsca-filter="sec"');
     expect(html).toContain('data-sec-dsca-filter="dsca"');
     expect(html).toContain("전체");
-    expect(html).toContain("SEC 8-K");
-    expect(html).toContain("DSCA FMS");
+    expect(html).toContain("미 상장사 긴급공시");
+    expect(html).toContain("미 해외 무기수출 공고");
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("data-sec-filings-section");
     expect(html).toContain("data-dsca-fms-section");

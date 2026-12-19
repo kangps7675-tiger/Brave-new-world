@@ -98,8 +98,8 @@ describe("번쩍임 시간", () => {
     for (const color of all) expect(color).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
-  it("1차 공시·FMS(category filing)는 시안(cyan) 톤이다", () => {
-    expect(FLASH_NEWS_REASON.filing).toEqual({ ko: "1차 공시·FMS", en: "Filing · FMS" });
+  it("긴급공시·무기수출(category filing)은 시안(cyan) 톤이다", () => {
+    expect(FLASH_NEWS_REASON.filing).toEqual({ ko: "긴급공시·무기수출", en: "Corporate Filings · Arms Sales" });
     expect(flashTone({ kind: "breaking", category: "filing" })).toBe("cyan");
     expect(flashTone({ kind: "breaking", category: "filing", macro: {} })).toBe("cyan");
     expect(flashTone({ kind: "breaking", category: "strike" })).toBe("breaking");

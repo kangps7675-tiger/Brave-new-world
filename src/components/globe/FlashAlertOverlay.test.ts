@@ -631,12 +631,12 @@ describe("국책·인프라 투자 — 금색(gold) 배너", () => {
   });
 });
 
-describe("1차 공시·FMS — 시안(cyan) 배너", () => {
+describe("긴급공시·무기수출 — 시안(cyan) 배너", () => {
   const record: OfficialRecord = {
     id: "sec:0001628280-26-066780",
     docNumber: "0001628280-26-066780",
-    agency: "SEC EDGAR · LMT",
-    source: "SEC 8-K",
+    agency: "U.S. Securities and Exchange Commission (SEC) · LMT",
+    source: "US Corporate Filings (8-K)",
     sourceId: "sec",
     publishedAt: "2026-10-22",
     tier: 1,
@@ -653,7 +653,7 @@ describe("1차 공시·FMS — 시안(cyan) 배너", () => {
     ...alert,
     id: "breaking:4000",
     kind: "breaking",
-    title: "LMT 8-K · Results",
+    title: "LMT corporate filing · Results",
     source: "SEC EDGAR",
     category: "filing",
     url: record.sourceUrl,
@@ -669,19 +669,21 @@ describe("1차 공시·FMS — 시안(cyan) 배너", () => {
     expect(html).toContain("border-l-[#22d3ee]");
     expect(html).toContain("bg-cv-termBg/95");
     expect(html).toContain("text-cyan-300");
-    expect(html).toContain("1차 공시·FMS");
+    expect(html).toContain("긴급공시·무기수출");
     expect(html).toContain("data-breaking-flash-reason");
-    expect(html).toContain("1차 공시·FMS · SEC EDGAR");
+    expect(html).toContain("긴급공시·무기수출 · SEC EDGAR");
     expect(html).toContain("A4 원문 보기 →");
-    expect(html).toContain("LMT 8-K · Results");
+    expect(html).toContain("LMT corporate filing · Results");
+    expect(html).not.toContain("1차 공시·FMS");
+    expect(html).not.toContain("FILING · FMS");
     expect(html).not.toContain("bg-cv-danger");
     expect(html).not.toContain("bg-cv-info");
   });
 
   it("영어 화면에는 한국어가 남지 않는다", () => {
     const html = renderBanner("en", filingAlert);
-    expect(html).toContain("FILING · FMS");
-    expect(html).toContain("Filing · FMS · SEC EDGAR");
+    expect(html).toContain("FILINGS · ARMS SALES");
+    expect(html).toContain("Corporate Filings · Arms Sales · SEC EDGAR");
     expect(html).toContain("Open A4 record →");
     expect(html).not.toMatch(/[가-힣]/);
   });
@@ -692,7 +694,7 @@ describe("1차 공시·FMS — 시안(cyan) 배너", () => {
     pushFlashAlert(
       {
         kind: "breaking",
-        title: "LMT 8-K · Results",
+        title: "LMT corporate filing · Results",
         source: "SEC EDGAR",
         category: "filing",
         url: record.sourceUrl,
@@ -710,7 +712,7 @@ describe("1차 공시·FMS — 시안(cyan) 배너", () => {
       },
     });
     expect(getFilingA4State()?.records[0]?.docNumber).toBe("0001628280-26-066780");
-    expect(getFilingA4State()?.records[0]?.agency).toBe("SEC EDGAR · LMT");
+    expect(getFilingA4State()?.records[0]?.agency).toBe("U.S. Securities and Exchange Commission (SEC) · LMT");
     expect(getFlashAlertState().banner).toBeNull();
     expect(flew).toBe(0);
     closeFilingA4();
@@ -737,7 +739,7 @@ describe("1차 공시·FMS — 시안(cyan) 배너", () => {
     vi.unstubAllGlobals();
   });
 
-  it("원문도 A4 레코드도 없으면 「공시·FMS」 도크 칸을 연다", () => {
+  it("원문도 A4 레코드도 없으면 「긴급공시·무기수출」 도크 칸을 연다", () => {
     resetFlashAlert();
     resetFilingsDock();
     pushFlashAlert(
