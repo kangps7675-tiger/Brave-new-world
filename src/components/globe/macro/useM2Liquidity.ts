@@ -33,12 +33,16 @@ export function resetM2LiquidityFeedCacheForTest(): void {
   inflight = null;
 }
 
-export function useM2Liquidity(): { payload: M2LiquidityPayload | null; loading: boolean } {
+export function useM2Liquidity(
+  /** false면 아직 부르지 않는다 — 접힌 줄·첫 화면 뒤로 미룰 때 */
+  enabled: boolean = true,
+): { payload: M2LiquidityPayload | null; loading: boolean } {
   const cached = cache && Date.now() - cache.at < TTL_MS ? cache.payload : null;
   const [payload, setPayload] = useState<M2LiquidityPayload | null>(cached);
   const [loading, setLoading] = useState(cached === null);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     if (cache && Date.now() - cache.at < TTL_MS) {
       setPayload(cache.payload);
       setLoading(false);
@@ -58,7 +62,7 @@ export function useM2Liquidity(): { payload: M2LiquidityPayload | null; loading:
     return () => {
       alive = false;
     };
-  }, []);
+  }, [enabled]);
 
   return { payload, loading };
 }

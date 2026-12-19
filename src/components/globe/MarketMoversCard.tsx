@@ -10,6 +10,7 @@ import { M2LiquidityChart } from "@/components/globe/macro/M2LiquidityChart";
 import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
+import { useDeferredMount } from "@/hooks/useDeferredMount";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
@@ -181,7 +182,9 @@ export function MarketMoversCard({
   const leadPrices = useLeadPrices(leadTargets);
 
   // 칼시는 따로 받는다. 늦거나 실패하면 괴리 줄만 빠지고 나머지는 그대로 뜬다.
-  const kalshi = useKalshiFeed({ active: true });
+  // 첫 화면이 그려진 뒤로 미룬다 — 첫 페인트에 요청을 하나라도 덜 겹치게(2026-12-19).
+  const lateFeed = useDeferredMount({ delayMs: 2_000, timeoutMs: 5_000 });
+  const kalshi = useKalshiFeed({ active: lateFeed });
   const spreads = useMemo(() => pickSpreadBadges(kalshi.matches, now), [kalshi.matches, now]);
 
   const tr = useTr(

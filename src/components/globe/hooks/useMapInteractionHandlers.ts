@@ -688,6 +688,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
   }
 
   function handleGlobeClickImpl(coords: { lat: number; lng: number }) {
+    void coords;
     if (skipNextGlobeClickRef.current) {
       skipNextGlobeClickRef.current = false;
       return;
@@ -715,11 +716,15 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     setSelectedCorridor(null);
     setArmsHighlightPair(null);
 
-    const now = Date.now();
-    if (now - lastGlobeClickAt.current < 320) {
-      flyTo(coords.lat, coords.lng, 0.12);
-    }
-    lastGlobeClickAt.current = now;
+    /**
+     * 320ms 안의 두 번 클릭을 더블클릭으로 보고 0.12(지도 줌 ~16, 위성 사진 바닥)까지
+     * 꽂히던 길을 걷었다(2026-12-19 사용자 보고 "콜아웃창 잘못 누르면 위성뷰로 빠진다").
+     * 콜아웃·카드를 잘못 눌러 닫힌 바로 그 클릭이 지도로 떨어지면, 두 번 클릭으로 세어져
+     * 화면이 위성 사진으로 내려앉았다. 명시적으로 확대(휠·확대 버튼)를 누르기 전에는
+     * 지금 보고 있는 인텔 뷰를 유지한다. 더블클릭 확대는 지도 라이브러리 기본 동작
+     * (한 단계씩)에만 맡긴다.
+     */
+    lastGlobeClickAt.current = Date.now();
   }
 
   // 지도 속성으로 넘기는 클릭 처리 함수는 겉모양을 고정한다. 매 렌더 새 함수면 지도 전체가 다시 그려진다.

@@ -229,7 +229,11 @@ export function PolymarketNavChip({
             onFocusConsumed?.();
             setAlertMarketId(null);
           }}
-          autoOpenHeadline={autoOpen}
+          // 첫 진입에 마켓 보고서 창을 저절로 열지 않는다(2026-12-19).
+          // 첫 방문마다 거래가 큰 마켓 하나의 보고서(큰 창)가 화면을 덮어 지구본이 보이지 않았고,
+          // 근거·보유자·큰손·시계열 요청이 한꺼번에 나가 로딩을 무겁게 했다.
+          // 마켓 보고서는 사용자가 칩을 누를 때만 연다.
+          autoOpenHeadline={false}
           onLiveFocusChange={setFocusTokenId}
           autoOpenAlerts={autoOpenOnSpike}
           onToggleAutoOpenAlerts={toggleAutoOpen}

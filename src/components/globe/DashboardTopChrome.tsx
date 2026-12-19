@@ -118,6 +118,12 @@ export interface DashboardTopChromeProps {
   /** 속보 수신함(실시간 속보 데스크)이 열려 있는가 — 독 맨 위 「속보」 칸의 선택 표시가 된다 */
   liveDeskOpen?: boolean;
   onToggleLiveDesk?: () => void;
+  /**
+   * 조직도·인물동향을 지구본을 내리지 않고 그 위에 창으로 연다(2026-12-19
+   * "인물조직도에서 지구본으로 나가면 로딩이 또 걸림"). 페이지 이동을 하면 지구본이
+   * 언마운트되고 돌아올 때 로딩이 처음부터 다시 걸린다. 없으면 예전처럼 /leadership으로 이동한다.
+   */
+  onOpenLeadership?: () => void;
 }
 
 /**
@@ -163,6 +169,7 @@ export function DashboardTopChrome({
   onRouteRiskShownOnGlobe,
   onOpenSources,
   onOpenBriefingSignup,
+  onOpenLeadership,
   onOpenPurposeJob,
   onOpenSettings,
   onOpenData,
@@ -257,7 +264,9 @@ export function DashboardTopChrome({
       label: en ? "People" : "조직도",
       hint: dockBadgeHint(leadershipBadge, en),
       icon: OrgIcon,
-      href: "/leadership",
+      // 지구본 위 창으로 연다(지구본을 내리지 않는다) — 없으면 예전처럼 페이지로 간다
+      href: onOpenLeadership ? undefined : "/leadership",
+      onPress: onOpenLeadership,
       badge: leadershipBadge.count,
     },
     ...(onToggleMyIndex
@@ -435,14 +444,26 @@ export function DashboardTopChrome({
                         omitKorea={en}
                         omitExit
                       />
-                      <Link
-                        href="/leadership"
-                        className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termMuted transition hover:border-cv-amber/50 hover:text-cv-amberText"
-                        data-nav-exit="leadership"
-                        data-nav-exit-from="globe"
-                      >
-                        {en ? "Org chart & people" : "주요국 조직도 및 인물동향"}
-                      </Link>
+                      {onOpenLeadership ? (
+                        <button
+                          type="button"
+                          onClick={onOpenLeadership}
+                          className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termMuted transition hover:border-cv-amber/50 hover:text-cv-amberText"
+                          data-nav-exit="leadership"
+                          data-nav-exit-from="globe"
+                        >
+                          {en ? "Org chart & people" : "주요국 조직도 및 인물동향"}
+                        </button>
+                      ) : (
+                        <Link
+                          href="/leadership"
+                          className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termMuted transition hover:border-cv-amber/50 hover:text-cv-amberText"
+                          data-nav-exit="leadership"
+                          data-nav-exit-from="globe"
+                        >
+                          {en ? "Org chart & people" : "주요국 조직도 및 인물동향"}
+                        </Link>
+                      )}
                       <Link
                         href="/corrections"
                         className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termMuted transition hover:border-cv-amber/50 hover:text-cv-amberText"

@@ -141,8 +141,23 @@ export function decideFlyThenOpen(req: FlyOpenRequest): FlyOpenDecision {
     return { kind: "open-now", reason: "reduced-motion" };
   }
 
-  const targetAltitude = Math.max(0.14, req.targetAltitude ?? 0.5);
+  const requested = Math.max(0.14, req.targetAltitude ?? 0.5);
   const camera = req.camera;
+  /**
+   * 착지 고도는 "지금 보고 있는 높이"를 유지한다(2026-12-19 사용자 보고
+   * "콜아웃창 잘못 누르면 위성뷰로 빠진다").
+   *
+   * 예전에는 언제나 0.5(지도 줌 ~11 = Esri 위성 사진이 화면을 채우는 높이)로 꽂혔다.
+   * 그래서 콜아웃을 잘못 눌러 사건 파일이 열리기만 해도 지구본이 사라지고
+   * 위성 사진이 떴다. 이제는 카메라를 그 자리로 옮기기만 하고 고도는 사용자가
+   * 휠·확대 단추로 정한 높이 그대로 둔다 — 명시적으로 확대하지 않는 한
+   * 인텔(일반) 뷰가 유지된다. requested는 더 멀리서 보게 만드는 데만 쓰고,
+   * 그보다 가까이 들어가지 않는다.
+   */
+  const targetAltitude = Math.max(
+    0.14,
+    Number.isFinite(camera.altitude) ? camera.altitude : requested,
+  );
   const distanceKm = flightDistanceKm(camera, { lat: lat as number, lng: lng as number });
   const sameSpot =
     Number.isFinite(distanceKm) &&

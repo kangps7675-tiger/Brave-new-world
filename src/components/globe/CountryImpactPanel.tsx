@@ -16,6 +16,11 @@ type Props = {
   lang: LabelLanguage;
   /** 나라를 고르면 지구본을 그 나라로 옮긴다 */
   onFocus?: (lat: number, lng: number, altitude: number) => void;
+  /**
+   * 왼쪽 시장 기둥 안에 쌓는다 — 고정(fixed) 대신 제자리(relative)로 앉아
+   * 시장 카드·왼쪽 도크와 서로 가리지 않는다(2026-12-19 HUD 겹침 수정).
+   */
+  stacked?: boolean;
 };
 
 /**
@@ -25,7 +30,7 @@ type Props = {
  * 나라를 바꿔도 서버를 다시 부르지 않는다. 받아 둔 속보·문서에서 그 자리에서 다시 고른다.
  * 한국을 고르면 이 칸에서도 전체 브리핑(/korea)으로 넘어갈 수 있다.
  */
-export function CountryImpactPanel({ lang, onFocus }: Props) {
+export function CountryImpactPanel({ lang, onFocus, stacked = false }: Props) {
   const en = lang === "en";
   const isPhone = usePhoneUi();
   const [open, setOpen] = useState(false);
@@ -85,7 +90,11 @@ export function CountryImpactPanel({ lang, onFocus }: Props) {
         type="button"
         onClick={() => setOpen(true)}
         data-country-impact-open
-        className={`pointer-events-auto fixed bottom-[7.5rem] left-3 flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[2px] border border-cv-termLine/70 bg-cv-termBg px-2.5 py-1.5 text-left shadow-lg transition hover:border-cv-focus hover:bg-cv-amber/10 ${zc("mapControl")}`}
+        className={`pointer-events-auto ${
+          stacked
+            ? "relative shrink-0"
+            : `fixed bottom-[7.5rem] left-3 ${zc("mapControl")}`
+        } flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[2px] border border-cv-termLine/70 bg-cv-termBg px-2.5 py-1.5 text-left shadow-lg transition hover:border-cv-focus hover:bg-cv-amber/10`}
         aria-label={en ? "Open what reaches your country" : "내 나라에 닿는 것 열기"}
       >
         <span aria-hidden className="text-cv-text2">

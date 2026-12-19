@@ -13,10 +13,10 @@ describe("랜딩 막의 층", () => {
     expect(src).not.toMatch(/zIndex:\s*70[01]/);
   });
 
-  it("예측 시장 자동 열기는 랜딩 막이 걷힌 뒤에만 켠다", () => {
+  it("첫 진입에 예측 시장 보고서 창을 저절로 열지 않고, 급변 감시만 랜딩 막이 걷힌 뒤에 켠다", () => {
     const dash = read("../GlobeDashboard.tsx");
     expect(dash).toContain("autoOpen={!landingCurtainActive}");
     const chip = read("../globe/PolymarketNavChip.tsx");
-    expect(chip).toContain("autoOpenHeadline={autoOpen}");
+    expect(chip).toContain("autoOpenHeadline={false}");
   });
 });

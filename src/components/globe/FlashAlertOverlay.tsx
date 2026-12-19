@@ -46,6 +46,7 @@ import {
   type FlashAlert,
 } from "@/lib/flashAlert";
 import { LineIcon } from "@/components/ui/LineIcon";
+import { playFlashAlertSound } from "@/lib/flashAlertSound";
 
 /**
  * 화면 가장자리 번쩍 + 위쪽 가운데 속보 배너.
@@ -129,10 +130,13 @@ export function activateBreakingAsset(
 
 export function FlashAlertOverlay({
   lang,
+  suspended = false,
   onFlyTo,
   onOpenBreakingDossier,
 }: {
   lang: LabelLanguage;
+  /** 로딩 중 — 배너·테두리·소리를 모두 내린다(2026-12-19 사용자 지시 "로딩중에 flash 속보 뜨지 않아야 함") */
+  suspended?: boolean;
   /** 배너를 눌렀을 때 그 좌표로 — 없으면 배너는 닫기만 된다 */
   onFlyTo?: (lat: number, lng: number) => void;
   /** 속보 배너를 눌렀을 때 그 속보의 양피지 사건 파일을 연다 */
@@ -144,6 +148,28 @@ export function FlashAlertOverlay({
   const landingCurtainActive = useLandingCurtainActive();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  /**
+   * Flash 소리 — 새 Flash가 설 때마다 종류별로 한 번 울린다.
+   * 폴리마켓 급변은 이미 소리가 있었지만 속보·매크로·전력/BGP·공시·국책 투자처럼
+   * pushFlashAlert만 부르던 감시자들은 조용했다(2026-12-19 "flash 알람 뜰 때 소리가
+   * 하나도 안 들려"). 여기 한 자리에서 모든 Flash에 소리를 붙인다.
+   * 같은 id가 테두리와 배너에 같이 올 수 있어 id로 한 번만 울린다.
+   */
+  const soundedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (suspended) return;
+    const alerts = [state.edge, state.banner].filter((a): a is FlashAlert => a != null);
+    for (const alert of alerts) {
+      if (soundedRef.current.has(alert.id)) continue;
+      soundedRef.current.add(alert.id);
+      if (soundedRef.current.size > 40) {
+        const first = soundedRef.current.values().next().value;
+        if (first != null) soundedRef.current.delete(first);
+      }
+      playFlashAlertSound(alert);
+    }
+  }, [state.edge, state.banner, suspended]);
 
   // ── 테두리 ────────────────────────────────────────────────────────
   const { edge, edgeSeq } = state;
@@ -205,7 +231,7 @@ export function FlashAlertOverlay({
 
   if (!mounted || typeof document === "undefined") return null;
   // 막이 다시 내려오면(랜딩으로 돌아가면) 이미 서 있던 것도 숨긴다
-  if (landingCurtainActive) return null;
+  if (landingCurtainActive || suspended) return null;
   if (!showEdge && !showBanner) return null;
 
   return createPortal(
