@@ -1,6 +1,13 @@
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { detectBisExportControl, type BisExportControlSignal } from "@/lib/bisExportControl";
+import { loadDodContractsFeed } from "@/lib/dodContracts";
+import { loadUnscIaeaFeed } from "@/lib/unscIaea";
+import {
+  dodContractAwardToOfficialRecord,
+  dodContractDayToOfficialRecord,
+  unscIaeaItemToOfficialRecord,
+} from "@/lib/dodUnscIa4";
 
 /**
  * 1차 공식 원문 피드 — 키 없이 무료로 읽는 세 출처(연방관보·OFAC·미 국방부)를 한 모양으로 모은다.
@@ -13,7 +20,15 @@ import { detectBisExportControl, type BisExportControlSignal } from "@/lib/bisEx
  */
 
 export type OfficialTier = 1 | 2 | 3;
-export type OfficialSourceId = "federal-register" | "ofac" | "dod" | "sec" | "dsca";
+export type OfficialSourceId =
+  | "federal-register"
+  | "ofac"
+  | "dod"
+  | "sec"
+  | "dsca"
+  | "dod-contracts"
+  | "unsc"
+  | "iaea";
 
 export type OfficialRecord = {
   id: string;
@@ -36,6 +51,8 @@ export type OfficialRecord = {
   matchedKeywords: string[];
   /** BIS(상무부 산업안보국) 수출통제·Entity List 문서면 판별 결과를 함께 싣는다 */
   bisExportControl?: BisExportControlSignal;
+  /** 급한 항목(무기·탄약·방공 계약, 안보리 제재·휴전·핵, IAEA 핵시설·사찰)이면 켠다. 정렬에만 쓴다 */
+  urgent?: boolean;
 };
 
 export type OfficialClassification = {
@@ -66,6 +83,9 @@ export const OFFICIAL_SOURCE_NAME: Record<OfficialSourceId, string> = {
   dod: "U.S. DoD",
   sec: "SEC EDGAR",
   dsca: "DSCA FMS",
+  "dod-contracts": "U.S. DoD Contracts",
+  unsc: "UN Security Council",
+  iaea: "IAEA",
 };
 
 /* ── 국가 이름 → ISO2 ─────────────────────────────────────────── */
@@ -786,14 +806,41 @@ function errorText(err: unknown): string {
   return String(err ?? "unknown");
 }
 
-/** 세 출처를 동시에 읽는다. 실패한 출처는 상태만 남기고 건너뛴다. 3등급(제외) 행은 싣지 않는다. */
+/** 국방부 일일 계약 공고 → 1등급 레코드. 본문이 막히면 일자 공고 제목만 싣는다 */
+async function loadDodContracts(): Promise<OfficialRecord[]> {
+  const feed = await loadDodContractsFeed();
+  if (!feed.ok) throw new Error("DoD 계약 공고 응답 없음");
+  const awards = feed.items.map(dodContractAwardToOfficialRecord);
+  if (awards.length > 0) return awards;
+  return feed.days.slice(0, 2).map(dodContractDayToOfficialRecord);
+}
+
+/** UN 안보리·IAEA 발표 → 1등급 레코드 (출처별로 나눠 돌려준다) */
+async function loadUnscIaea(): Promise<{ unsc: OfficialRecord[]; iaea: OfficialRecord[] }> {
+  const feed = await loadUnscIaeaFeed();
+  if (!feed.ok) throw new Error("UN 안보리·IAEA 응답 없음");
+  const records = feed.items.map(unscIaeaItemToOfficialRecord);
+  return {
+    unsc: records.filter((r) => r.sourceId === "unsc"),
+    iaea: records.filter((r) => r.sourceId === "iaea"),
+  };
+}
+
+/** 여러 출처를 동시에 읽는다. 실패한 출처는 상태만 남기고 건너뛴다. 3등급(제외) 행은 싣지 않는다. */
 export async function loadOfficialRecords(): Promise<OfficialRecordsPayload> {
   const specs: ReadonlyArray<{ id: OfficialSourceId; load: () => Promise<OfficialRecord[]> }> = [
     { id: "federal-register", load: loadFederalRegister },
     { id: "ofac", load: loadOfac },
     { id: "dod", load: loadDod },
+    { id: "dod-contracts", load: loadDodContracts },
   ];
-  const settled = await Promise.allSettled(specs.map((s) => s.load()));
+  const [settled, unscIaea] = await Promise.all([
+    Promise.allSettled(specs.map((s) => s.load())),
+    loadUnscIaea().then(
+      (value) => ({ ok: true as const, value }),
+      (reason: unknown) => ({ ok: false as const, reason }),
+    ),
+  ]);
   const sources: OfficialSourceStatus[] = [];
   const byId = new Map<string, OfficialRecord>();
 
@@ -810,6 +857,20 @@ export async function loadOfficialRecords(): Promise<OfficialRecordsPayload> {
     }
     sources.push({ id: spec.id, name, ok: true, count: kept.length });
   });
+
+  if (!unscIaea.ok) {
+    const error = errorText(unscIaea.reason);
+    sources.push({ id: "unsc", name: OFFICIAL_SOURCE_NAME.unsc, ok: false, count: 0, error });
+    sources.push({ id: "iaea", name: OFFICIAL_SOURCE_NAME.iaea, ok: false, count: 0, error });
+  } else {
+    const unsc = unscIaea.value.unsc.filter((r) => r.tier !== 3);
+    const iaea = unscIaea.value.iaea.filter((r) => r.tier !== 3);
+    for (const record of [...unsc, ...iaea]) {
+      if (!byId.has(record.id)) byId.set(record.id, record);
+    }
+    sources.push({ id: "unsc", name: OFFICIAL_SOURCE_NAME.unsc, ok: true, count: unsc.length });
+    sources.push({ id: "iaea", name: OFFICIAL_SOURCE_NAME.iaea, ok: true, count: iaea.length });
+  }
 
   const records = [...byId.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   return {
@@ -928,6 +989,9 @@ const AGENCY_HINTS: ReadonlyArray<{ sourceId: OfficialSourceId; re: RegExp }> = 
   { sourceId: "ofac", re: /\b(ofac|treasury|sdn|sanctions?|designation)\b/i },
   { sourceId: "dod", re: /\b(dod|defense|pentagon|war department|military|army|navy|air force)\b/i },
   { sourceId: "federal-register", re: /\b(federal register|final rule|proposed rule|notice of)\b/i },
+  { sourceId: "dod-contracts", re: /\b(contracts?|award(?:ed|s)?|pentagon|defense|dod|munitions?|missiles?|lockheed|raytheon|northrop|boeing|general dynamics)\b/i },
+  { sourceId: "unsc", re: /\b(united nations|security council|unsc|resolution|ceasefire|arms embargo)\b/i },
+  { sourceId: "iaea", re: /\b(iaea|atomic energy|nuclear|safeguards?|zaporizh\w*|enrichment)\b/i },
 ];
 
 /**

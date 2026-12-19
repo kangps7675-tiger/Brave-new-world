@@ -279,6 +279,77 @@ describe("A4 공식 원문 전보 창", () => {
     expect(en).toContain("OPEN ORIGINAL ↗");
   });
 
+  it("국방부 조달·UN 안보리·IAEA 직통 배지를 더 단다", () => {
+    const contracts = resolveAgencyDirectBadge({ agency: "U.S. Department of Defense · Contracts" });
+    expect(contracts).toMatchObject({ kind: "dod-contracts", ko: "미 국방부 조달 직통", en: "U.S. DOD CONTRACTS DIRECT" });
+    const unsc = resolveAgencyDirectBadge({ agency: "UN Security Council" });
+    expect(unsc).toMatchObject({ kind: "unsc", ko: "UN 안보리 직통", en: "UN SECURITY COUNCIL DIRECT" });
+    const iaea = resolveAgencyDirectBadge({ agency: "International Atomic Energy Agency (IAEA)" });
+    expect(iaea).toMatchObject({ kind: "iaea", ko: "IAEA 직통", en: "IAEA DIRECT" });
+
+    expect(resolveDirectAgencyKind({ sourceId: "dod-contracts" })).toBe("dod-contracts");
+    expect(resolveDirectAgencyKind({ sourceId: "unsc" })).toBe("unsc");
+    expect(resolveDirectAgencyKind({ sourceId: "iaea" })).toBe("iaea");
+    expect(resolveDirectAgencyKind({ source: "U.S. DoD Contracts" })).toBe("dod-contracts");
+    expect(resolveDirectAgencyKind({ agency: "UN Security Council" })).toBe("unsc");
+    expect(resolveDirectAgencyKind({ agency: "IAEA" })).toBe("iaea");
+
+    const ko = render(false, [
+      record({
+        id: "dod-contracts:4681998:04",
+        sourceId: "dod-contracts",
+        source: "U.S. DoD Contracts",
+        agency: "U.S. Department of Defense · Contracts",
+      }),
+    ]);
+    expect(ko).toContain('data-agency-direct="dod-contracts"');
+    expect(ko).toContain("미 국방부 조달 직통");
+    expect(ko).toContain("원문 열기 ↗");
+
+    const unscKo = render(false, [
+      record({ id: "unsc:SC16550", sourceId: "unsc", source: "UN Security Council", agency: "UN Security Council" }),
+    ]);
+    expect(unscKo).toContain('data-agency-direct="unsc"');
+    expect(unscKo).toContain("UN 안보리 직통");
+
+    const iaeaKo = render(false, [
+      record({
+        id: "iaea:290877",
+        sourceId: "iaea",
+        source: "IAEA",
+        agency: "International Atomic Energy Agency (IAEA)",
+      }),
+    ]);
+    expect(iaeaKo).toContain('data-agency-direct="iaea"');
+    expect(iaeaKo).toContain("IAEA 직통");
+
+    const en = render(true, [
+      record({
+        id: "dod-contracts:4681998:04",
+        sourceId: "dod-contracts",
+        source: "U.S. DoD Contracts",
+        agency: "U.S. Department of Defense · Contracts",
+      }),
+    ]);
+    expect(en).toContain("U.S. DOD CONTRACTS DIRECT");
+  });
+
+  it("한국어 화면에는 번역 보기·원문 보기 토글을 두고 번역 보기가 기본이다", () => {
+    const ko = render(false, [record()]);
+    expect(ko).toContain("data-a4-view-toggle");
+    expect(ko).toContain('data-a4-view="translated"');
+    expect(ko).toContain('data-a4-view="original"');
+    expect(ko).toContain("번역 보기");
+    expect(ko).toContain("원문 보기");
+    // 서버 첫 렌더에서는 번역이 오기 전이라 원문을 보여 주고, 번역 보기 단추가 눌린 상태다
+    expect(ko).toMatch(/data-a4-view="translated"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-a4-view="translated"/);
+    expect(ko).toContain("Venezuela-related Designation Removal");
+
+    const en = render(true, [record()]);
+    expect(en).not.toContain("data-a4-view-toggle");
+    expect(en).not.toContain("번역 보기");
+  });
+
   it("원문 주소가 비었거나 http(s)가 아니면 머리말·하단 링크를 그리지 않는다", () => {
     for (const bad of ["", "   ", "javascript:alert(1)", "data:text/html,hi", "/relative/path"]) {
       const html = render(false, [record({ sourceUrl: bad })]);
