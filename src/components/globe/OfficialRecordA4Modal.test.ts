@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OfficialRecordA4Modal, resolveAgencyDirectBadge, resolveDirectAgencyKind, safeHttpUrl } from "./OfficialRecordA4Modal";
+import { OfficialRecordA4Modal, resolveAgencyDirectBadge, resolveDirectAgencyKind, safeHttpUrl, splitTranslationChunks } from "./OfficialRecordA4Modal";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
 function record(over: Partial<OfficialRecord> = {}): OfficialRecord {
@@ -348,6 +348,20 @@ describe("A4 공식 원문 전보 창", () => {
     const en = render(true, [record()]);
     expect(en).not.toContain("data-a4-view-toggle");
     expect(en).not.toContain("번역 보기");
+  });
+
+  it("긴 원문 발췌는 번역 글자 상한 안의 문장 덩어리로 나누고 합치면 원문과 같다", () => {
+    const sentences = Array.from({ length: 30 }, (_, i) => `Sentence ${i + 1} describes the contract award in detail.`);
+    const text = sentences.join(" ");
+    expect(text.length).toBeGreaterThan(1100);
+    const chunks = splitTranslationChunks(text, 400);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((c) => c.length <= 400)).toBe(true);
+    expect(chunks.join(" ")).toBe(text);
+    expect(splitTranslationChunks("short text")).toEqual(["short text"]);
+    expect(splitTranslationChunks("   ")).toEqual([]);
+    const longWord = "A".repeat(900);
+    expect(splitTranslationChunks(longWord, 400).every((c) => c.length <= 400)).toBe(true);
   });
 
   it("원문 주소가 비었거나 http(s)가 아니면 머리말·하단 링크를 그리지 않는다", () => {
