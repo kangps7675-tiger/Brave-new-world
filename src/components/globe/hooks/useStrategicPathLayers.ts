@@ -8,12 +8,11 @@ import { filterArmsForHub, armsPairsToPaths } from "@/lib/axisArmsPaths";
 import { axisNetworkToPaths } from "@/lib/axisNetworkPaths";
 import { briTradePathsToTransport } from "@/lib/briTradePaths";
 import { getCorridorLod } from "@/lib/corridorLod";
-import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
 import { isEastAsiaAdizVisibleAtAltitude, eastAsiaAdizToPaths } from "@/lib/eastAsiaAdiz";
 import type { GtaIntervention } from "@/lib/gta";
 import { gtaInterventionsToTransport } from "@/lib/gtaTradePaths";
 import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
-import { strategicCorridorPathsForLod, strategicCorridorBackgroundPathsForLod, sanctionsEvasionCorridorPathsForLod } from "@/lib/strategicCorridorPaths";
+import { strategicCorridorPathsForLod, sanctionsEvasionCorridorPathsForLod } from "@/lib/strategicCorridorPaths";
 import { usDfcSupplyPathsToTransport } from "@/lib/usDfcSupplyPaths";
 
 import type { AxisArmsPayload } from "@/lib/axisArmsPaths";
@@ -195,20 +194,6 @@ export function useStrategicPathLayers(opts: UseStrategicPathLayersOptions) {
   ]);
 
   /**
-   * 전략 회랑 상시 배경 레이어 — 토글(showStrategicCorridors 등)과 무관하게 항상 켜져
-   * 있는 영구 인프라 배경. 위 토글 레이어들과 달리 체크박스로 끄고 켤 수 없고, 무채색
-   * 톤이라 CRINK 축·무기거래 등 토글 레이어와 시각적으로 경쟁하지 않는다.
-   */
-  const strategicCorridorBackgroundPaths = useMemo<TransportPath[]>(() => {
-    // 전역 줌에서는 회랑 폭이 7.5–12px로 남아 대륙을 회색 띠로 덮는다 — 한 단계 들어가면 다시 그린다.
-    if (isGlobalOverviewZoom(mapZoom)) return [];
-    return strategicCorridorBackgroundPathsForLod(corridorLod, {
-      lat: layerViewState.lat,
-      lng: layerViewState.lng,
-    });
-  }, [corridorLod, layerViewState.lat, layerViewState.lng, mapZoom]);
-
-  /**
    * 동맹 물류 회랑(military-logistics) — 기본 꺼짐.
    * 북-이란·예멘·쿠바 등 추정 군수해상로가 첫 화면을 어지럽혀서 레이어 패널에서 켠다.
    */
@@ -268,7 +253,6 @@ export function useStrategicPathLayers(opts: UseStrategicPathLayersOptions) {
     gtaInterventions,
     gtaTradePaths,
     strategicCorridorPaths,
-    strategicCorridorBackgroundPaths,
     alliedLogisticsCorridorPaths,
     sanctionsEvasionCorridorPaths,
     usDfcSupplyPaths,
