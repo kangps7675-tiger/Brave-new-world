@@ -184,7 +184,6 @@ import {
   applyBasemapTerrain,
   AWS_TERRARIUM_ATTRIBUTION,
   AWS_TERRARIUM_TILES,
-  BASEMAP_HIGH_ZOOM_MERCATOR_FROM,
   BASEMAP_LAYER_IDS,
   BASEMAP_SOURCE_IDS,
   BUILDINGS_MIN_ZOOM,
@@ -196,7 +195,6 @@ import {
   OPENFREEMAP_PLANET_URL,
   parseBasemapMode,
   readMapZoom,
-  setHighZoomMercator,
   shouldEnableBasemapTerrain,
   type BasemapMapLike,
   type BasemapMode,
@@ -881,8 +879,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [hoveredAxisLinkGroupId, setHoveredAxisLinkGroupId] = useState<string | null>(null);
   /** onMove는 프레임마다 오므로 zoom→GeoJSON 재빌드는 idle 시에만 */
   const mapZoomRef = useRef(2);
-  /** 지금 map이 고줌 mercator 투영으로 그려지는 중인가(렌더마다 setProjection을 부르지 않게) */
-  const highZoomMercatorRef = useRef(false);
   const mapBearingRef = useRef(0);
   const lastZoomPublishAtRef = useRef(0);
   const pendingZoomPublishRef = useRef<number | null>(null);
@@ -1197,11 +1193,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         w.__STRAITDESK_MAP_PROJECTION = () => map.getProjection?.();
         w.__STRAITDESK_FORCE_GLOBE = () => {
           applyBasemapGlobeProjection(m);
-          try {
-            map.setProjection?.({ type: "vertical-perspective" });
-          } catch {
-            /* ignore */
-          }
         };
       } catch {
         /* ignore */
@@ -1225,19 +1216,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   useEffect(() => {
     setOsmBuildingsArmed((prev) => osmBuildingsArmedNext(prev, mapZoom, osmEligible));
   }, [mapZoom, osmEligible]);
-  /**
-   * 주택 수준 고줌(15.5+)에서만 mercator 투영 — vertical-perspective는 줌 16.4에서 절두체가 NaN이 되어
-   * 타일이 통째로 사라진다. 드래그·휠 중에는 handleMove가 바로 바꾸고, 이 효과는 상태 동기화용이다.
-   */
-  useEffect(() => {
-    if (!mapLoaded) return;
-    const map = mapRef.current?.getMap();
-    if (!map) return;
-    const on = mapZoom >= BASEMAP_HIGH_ZOOM_MERCATOR_FROM;
-    if (on === highZoomMercatorRef.current) return;
-    highZoomMercatorRef.current = on;
-    setHighZoomMercator(map as unknown as BasemapMapLike, on);
-  }, [mapLoaded, mapZoom]);
   useEffect(() => {
     if (!osmEligible) return;
     void import("@/components/globe/OsmBuildingsOverlay");
@@ -1992,15 +1970,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     (event: { viewState: { zoom: number; bearing?: number } }) => {
       setMovingClass(true);
       mapZoomRef.current = event.viewState.zoom;
-      // 주택 수준 고줌(15.5+)은 mercator로 그린다 — vertical-perspective는 줌 16.4에서 타일이 통째로 사라진다
-      const nextHighZoomMercator = event.viewState.zoom >= BASEMAP_HIGH_ZOOM_MERCATOR_FROM;
-      if (nextHighZoomMercator !== highZoomMercatorRef.current) {
-        const map = mapRef.current?.getMap();
-        if (map) {
-          highZoomMercatorRef.current = nextHighZoomMercator;
-          setHighZoomMercator(map as unknown as BasemapMapLike, nextHighZoomMercator);
-        }
-      }
       const rawBearing = event.viewState.bearing ?? mapRef.current?.getMap()?.getBearing() ?? 0;
       const quantized =
         Math.round((((rawBearing % 360) + 360) % 360) / 5) * 5;
@@ -2328,8 +2297,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const map = mapRef.current?.getMap();
       if (!map) return;
       const m = map as unknown as BasemapMapLike;
-      highZoomMercatorRef.current = mapZoomRef.current >= BASEMAP_HIGH_ZOOM_MERCATOR_FROM;
-      setHighZoomMercator(m, highZoomMercatorRef.current);
       applyBasemapGlobeProjection(m);
       applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
@@ -2421,11 +2388,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       w.__STRAITDESK_MAP_PROJECTION = () => map.getProjection?.();
       w.__STRAITDESK_FORCE_GLOBE = () => {
         applyBasemapGlobeProjection(m);
-        try {
-          map.setProjection?.({ type: "vertical-perspective" });
-        } catch {
-          /* ignore */
-        }
       };
     } catch {
       /* SSR / opaque */
@@ -2435,7 +2397,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
     /**
      * react-map-gl Map 타입에 transformStyle가 없어 JSX로 못 넘긴다.
-     * 이후 setStyle 호출마다 vertical-perspective를 주입한다.
+     * 이후 setStyle 호출마다 적응형 globe 투영을 주입한다.
      * (이미 로드된 style을 다시 setStyle 하지 않음 — onLoad 레이스 방지)
      */
     const hooked = map as typeof map & { __globeStyleHook?: boolean };
@@ -2449,13 +2411,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             ...options,
             transformStyle: (prev, next) => {
               const mid = userTransform ? userTransform(prev, next) : next;
-              // 주택 수준 고줌에서 베이스맵을 바꾸면 첫 프레임부터 mercator여야 타일이 살아 있다
-              if (highZoomMercatorRef.current) {
-                return {
-                  ...(mid as unknown as Record<string, unknown>),
-                  projection: { type: "mercator" },
-                } as typeof next;
-              }
               return injectGlobeProjection(
                 mid as unknown as Record<string, unknown>,
               ) as typeof next;
@@ -2487,9 +2442,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     });
 
     const applyVisuals = () => {
-      // 첫 진입부터 주택 수준 고줌 딥링크(예: alt=0.004)면 바로 mercator로 그린다
-      highZoomMercatorRef.current = mapZoomRef.current >= BASEMAP_HIGH_ZOOM_MERCATOR_FROM;
-      setHighZoomMercator(m, highZoomMercatorRef.current);
       applyBasemapGlobeProjection(m);
       applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
@@ -3388,8 +3340,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const onStyle = () => {
       // OpenFreeMap Liberty 등 projection 미포함 스타일은 Mercator로 리셋됨 → 지구본 재적용
       const m = map as unknown as BasemapMapLike;
-      highZoomMercatorRef.current = mapZoomRef.current >= BASEMAP_HIGH_ZOOM_MERCATOR_FROM;
-      setHighZoomMercator(m, highZoomMercatorRef.current);
       applyBasemapGlobeProjection(m);
       applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);

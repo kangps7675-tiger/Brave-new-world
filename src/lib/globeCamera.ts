@@ -5,8 +5,7 @@
 /**
  * 이 고도에서 지도 줌이 약 20이다(`altitudeToMapLibreZoom`).
  * 예전에는 0.08(줌 약 16)에서 멈췄지만, 주택 수준까지 당길 수 있게 2026-12-19에 내렸다.
- * 줌 15.5 이상은 바탕지도가 mercator 투영으로 바뀐다(`BASEMAP_HIGH_ZOOM_MERCATOR_FROM`) —
- * vertical-perspective(항상 구)는 줌 16.4 언저리에서 타일이 사라지기 때문이다.
+ * 바탕지도 투영은 MapLibre 적응형 `globe`다 — 줌 11~12부터 mercator로 넘어가 줌 20까지 타일이 산다.
  */
 export const MIN_GLOBE_ALTITUDE = 0.004;
 

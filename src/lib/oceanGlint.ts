@@ -17,7 +17,7 @@
  * 따라오지 못했고(movestart에서 알파를 0으로 껐다), 줌 6.5 위에서는 아예 숨겼다.
  * 이제 MapLibre 커스텀 레이어(`ocean-glint`)가 매 프레임 화면 전체에 프래그먼트
  * 셰이더 한 장을 그린다.
- *   · 프레임마다 지도의 투영 행렬(globe: 단위 구 → 클립, zoom과 무관한 vertical-perspective)의
+ *   · 프레임마다 지도의 투영 행렬(적응형 globe의 구 렌더링 구간 — 줌 11 아래 vertical-perspective: 단위 구 → 클립)의
  *     역행렬로 화면 픽셀의 시선 광선을 만들고, 단위 구(지구)와 교차시켜 그 픽셀의
  *     법선 n과 카메라 방향 V를 정확히 구한다. 중심·베어링·피치·고도가 모두 행렬에
  *     들어 있으므로 드래그·회전·줌 중에도 반사광이 표면에 붙어 실시간으로 미끄러진다.
@@ -1150,7 +1150,7 @@ export class OceanGlintLayer implements CustomLayerInterface {
   render(gl: WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     const map = this.map;
     if (!this.program || !this.vao || !this.texGlobal || !map) return;
-    // 수직 투영(vertical-perspective) globe만 — 도시 3D 건물용 mercator 전환 중에는 비운다
+    // 지구본(globe) 렌더링 구간에만 — 적응형 globe가 mercator로 넘어가면(shader variant 'mercator') 비운다
     const variant = options.shaderData?.variantName;
     const mainMatrix = options.defaultProjectionData?.mainMatrix;
     if (variant && variant !== "globe") return;

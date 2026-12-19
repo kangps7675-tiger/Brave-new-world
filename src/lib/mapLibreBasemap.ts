@@ -20,7 +20,7 @@ export type MapLibreCamera = {
 export const MAPLIBRE_PITCH_MAX = 55;
 
 /**
- * vertical-perspective 타일 커버링이 살아 있는 줌 하한.
+ * 지구본(적응형 globe — 줌 11 아래는 vertical-perspective) 타일 커버링이 살아 있는 줌 하한.
  * 0.85까지 열면(고도 12) 구는 남고 벡터 타일이 0건이 되어 베이스맵만 빈다.
  * 예전 궤도 상한 7.2 ≈ zoom 2.53 이 실사용에서 안전했다.
  */
@@ -30,10 +30,10 @@ export const MAPLIBRE_GLOBE_MIN_ZOOM = 2.2;
  * 주택·건물 수준(줌 20)까지 당길 수 있는 줌 상한.
  * 벡터 타일은 줌 14까지라 그 위는 확대(overzoom)이고, Esri 위성은 줌 19가 실측 타일 마지막이다.
  *
- * 예전에는 16에서 멈췄다 — vertical-perspective(항상 구)에서 줌 16.4부터 카메라 절두체가 NaN이 되어
- * 타일이 통째로 사라졌기 때문이다(16.3까지 그려지고 16.4에서 타일 0, 2026-12-19 재실측).
- * 그래서 바탕지도는 줌 15.5부터 mercator 투영으로 바뀐다(`BASEMAP_HIGH_ZOOM_MERCATOR_FROM`).
- * 고줌에서는 구와 평면이 사실상 같아 보이고, mercator에서는 줌 20에서도 타일이 살아 있다(실측).
+ * 예전에는 16에서 멈췄다 — 당시 모든 줌을 vertical-perspective(항상 구)로 고정했는데, 그 투영은
+ * 줌 16.4부터 카메라 절두체가 NaN이 되어 타일이 통째로 사라졌기 때문이다(16.3까지 그려지고
+ * 16.4에서 타일 0, 2026-12-19 재실측). 지금은 MapLibre 적응형 `globe`를 쓴다 — 줌 11~12부터
+ * mercator로 넘어가고, mercator에서는 줌 20에서도 타일이 살아 있다(실측).
  */
 export const MAPLIBRE_MAX_ZOOM = 20;
 /** 약한 기기·초경량 모드의 줌 상한 */

@@ -13,7 +13,9 @@
  *   드러나고, 토지/수역 fill은 비워진다. 국경·라벨은 벡터로 남는다(도로망 레이어는 숨김).
  *   줌 ≥ 14에서 Cesium OSM Buildings (3D Tiles, deck.gl Tile3DLayer)가 형태·높이·창문 패턴을 그린다.
  *   세슘 뷰어는 쓰지 않음 — MapLibre WebGL 컨텍스트를 공유한다.
- * - 줌 15.5 이상은 바탕지도를 mercator 투영으로 그린다(주택 수준 20줌까지 — `BASEMAP_HIGH_ZOOM_MERCATOR_FROM`).
+ * - 투영은 MapLibre 적응형 `globe`다 — 줌 11 아래는 3D 구(vertical-perspective), 줌 11~12에 mercator로
+ *   넘어가 주택 수준 20줌까지 그린다. 3D DEM terrain은 vertical-perspective에서 깨지므로(6.17 미지원)
+ *   `vertical-perspective`를 직접 쓰지 않는다(`BASEMAP_GLOBE_PROJECTION`).
  *
  * 모드 선택은 하단 「인텔 | 지형」 토글이 정하고 PerfPrefs(`basemapMode`)에 저장된다.
  * 상단 viewerMode(지정학·역사·지경학·항적)가 바꿔도 사용자가 고른 베이스맵을 되돌리지 않는다.
@@ -251,9 +253,20 @@ export type BasemapMapLike = {
   getCenter?: () => { lat: number; lng: number } | undefined;
 };
 
-/** Style / setProjection에 넣는 3D 지구본 투영 (줌과 무관). */
+/**
+ * Style / setProjection에 넣는 3D 지구본 투영 — MapLibre 적응형 `globe` 프리셋.
+ *
+ * 줌 11 아래는 `vertical-perspective`(3D 구)로, 줌 11~12에서 매끄럽게 mercator로 넘어가
+ * 줌 20까지 평면으로 그린다. 구의 곡률은 줌 11(화면 폭 1440px 기준 약 1.5px) 아래에서만 보인다.
+ *
+ * `vertical-perspective`를 직접 쓰지 않는 이유: MapLibre GL 6.17은 vertical-perspective 위의
+ * 3D terrain(DEM)을 지원하지 않는다(`vertical_perspective_transform.ts` — 'terrain is not fully
+ * supported on vertical perspective projection'). 일반 모드가 줌 6.5 이상에서 setTerrain을 켜면
+ * 타일이 거대한 쐐기·검은 면으로 찢어져 확대·회전 중 화면이 깨진다. 적응형 `globe`는 같은 구
+ * 렌더링을 쓰면서도 terrain이 정상 동작한다(실측).
+ */
 export const BASEMAP_GLOBE_PROJECTION = {
-  type: "vertical-perspective",
+  type: "globe",
 } as const;
 
 /**
@@ -291,57 +304,17 @@ export function setCityBuildingsMercator(map: BasemapMapLike, on: boolean): void
 }
 
 /**
- * 이 줌 이상부터 바탕지도를 평면(mercator) 투영으로 그린다 — 주택 수준 확대.
+ * 스타일 교체 후 Mercator 리셋 방지 — 3D 지구본 투영(적응형 `globe`).
  *
- * `vertical-perspective`(줌과 무관하게 구)는 줌 16.4부터 카메라 절두체가 NaN이 되어
- * 타일이 통째로 사라진다(16.3까지 그려지고 16.4에서 타일 0 — 2026-12-19 실측).
- * 고줌에서는 구와 평면이 사실상 같아 보이고, MapLibre 기본 `globe` 투영도 줌 11~12에서
- * mercator로 넘어간다. 이 투영 전환으로 줌 19~20까지 타일이 살아 있다(실측).
- */
-export const BASEMAP_HIGH_ZOOM_MERCATOR_FROM = 15.5;
-
-/** 고줌 mercator로 그리는 중인 맵 */
-const highZoomMercatorMaps = new WeakSet<object>();
-
-/**
- * 고줌 mercator 전환 상태. 켜면 바로 mercator로 바꾸고, 끄면 지구본 투영으로 돌아간다.
- * 같은 상태를 다시 주면 아무 일도 하지 않는다. `applyBasemapGlobeProjection`도 이 상태를 존중한다.
- */
-export function setHighZoomMercator(map: BasemapMapLike, on: boolean): void {
-  const wasOn = highZoomMercatorMaps.has(map as object);
-  if (on) highZoomMercatorMaps.add(map as object);
-  else highZoomMercatorMaps.delete(map as object);
-  if (on) {
-    if (wasOn) return;
-    try {
-      map.setProjection?.({ type: "mercator" });
-    } catch {
-      /* projection unsupported */
-    }
-    return;
-  }
-  if (!wasOn) return;
-  applyBasemapGlobeProjection(map);
-}
-
-/** 이 맵이 고줌 mercator 전환 상태인가 */
-export function isHighZoomMercator(map: BasemapMapLike): boolean {
-  return highZoomMercatorMaps.has(map as object);
-}
-
-/**
- * 스타일 교체 후 Mercator 리셋 방지 — 항상 3D 지구본 투영.
+ * MapLibre v6의 `globe`는 줌 11~12에 mercator로 넘어가는 적응형 프리셋이다. 이 프리셋이
+ * 3D DEM terrain을 지원하는 지구본 투영이라(vertical-perspective는 terrain에서 타일이 찢어진다)
+ * `globe`를 우선 적용하고, 지구본을 모르는 빌드만 `vertical-perspective`로 폴백한다.
  *
- * MapLibre v6에서 `globe`는 z≈11–12에 mercator로 넘어가는 **적응형 프리셋**이다.
- * 전역 뷰에서 납작한 세계지도로 보이는 회귀를 막기 위해
- * `vertical-perspective`(줌과 무관하게 구)를 우선 적용한다.
- * 미지원 빌드만 `globe`로 폴백.
- *
- * OSM 3D 건물이 켜져 있거나 주택 수준 고줌(15.5+)이면 mercator를 유지한다.
+ * OSM 3D 건물(deck.gl Tile3DLayer)이 켜져 있으면 mercator를 유지한다.
  */
 export function applyBasemapGlobeProjection(map: BasemapMapLike): void {
   if (!map.setProjection) return;
-  if (cityBuildingsMercatorMaps.has(map) || highZoomMercatorMaps.has(map as object)) {
+  if (cityBuildingsMercatorMaps.has(map)) {
     // 이미 mercator면 다시 부르지 않는다 — styledata·idle마다 불릴 수 있다
     if (readProjectionType(map) === "mercator") return;
     try {
@@ -352,18 +325,21 @@ export function applyBasemapGlobeProjection(map: BasemapMapLike): void {
     return;
   }
 
-  const apply = (type: "vertical-perspective" | "globe") => {
+  // 이미 적응형 globe면 다시 부르지 않는다 — styledata·idle마다 불릴 수 있다
+  if (readProjectionType(map) === "globe") return;
+
+  const apply = (type: "globe" | "vertical-perspective") => {
     map.setProjection?.({ type });
   };
 
   try {
-    apply("vertical-perspective");
-    const type = readProjectionType(map);
-    if (type === "vertical-perspective" || type === "globe") return;
     apply("globe");
+    const type = readProjectionType(map);
+    if (type === "globe" || type === "vertical-perspective") return;
+    apply("vertical-perspective");
   } catch {
     try {
-      apply("globe");
+      apply("vertical-perspective");
     } catch {
       /* projection unsupported */
     }
@@ -819,7 +795,12 @@ export function applyBasemapTerrain(
 ): void {
   const zoom = opts?.zoom ?? readMapZoom(map);
   const current = currentTerrain(map);
+  // MapLibre 6.17의 vertical-perspective는 3D terrain을 지원하지 않는다 — 켜면 타일이 거대한
+  // 쐐기·검은 면으로 찢어진다('terrain is not fully supported on vertical perspective projection').
+  // 기본 투영은 terrain을 지원하는 적응형 globe이고, 여기서는 폴백 빌드만 막는다.
+  const terrainUnsupportedProjection = readProjectionType(map) === "vertical-perspective";
   if (
+    terrainUnsupportedProjection ||
     !shouldEnableBasemapTerrain({
       mode,
       zoom,

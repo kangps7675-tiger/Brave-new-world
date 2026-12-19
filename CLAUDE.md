@@ -453,6 +453,13 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - viewerMode(지정학·역사·지경학·항적)를 바꿔도 저장된 `basemapMode`를 되돌리지 않는다(예전 `basemapMode="intel"` 강제 효과 제거).
 - 이 숫자·색은 화면을 보고 잡은 값이 아니라 시작값이다. 실제 Vercel 배포 화면 확인 전이다.
 
+## 일반 모드 확대·회전 화면 깨짐은 3D terrain × vertical-perspective였다 (2026-12-20)
+
+강필성 님이 2026-12-20 01:36 KST에 "일반모드 돌릴때 화면 확대나 돌릴때 깨지는 이유 알아내서 수정"이라고 지시해 독립 MapLibre 6.17 하네스(headless Chromium + SwiftShader, `/workspace/normalglitch`)로 재현했다.
+- **원인**: 일반 모드(`ultraLite=false`)는 줌 6.5 이상에서 3D DEM terrain(`setTerrain`)을 켜고, 투영은 `vertical-perspective`(항상 구)로 고정돼 있었다. MapLibre GL JS 6.17은 vertical-perspective 위의 3D terrain을 지원하지 않는다(`vertical_perspective_transform.ts` — `warnOnce('terrain is not fully supported on vertical perspective projection.')`). 이 조합에서 RTT 지형 메쉬가 타일을 잘못 감싸 벡터 fill이 거대한 쐐기·검은 면으로 찢어지고(줌 7~12 정지 화면에서도, 회전·피치 중에는 화면 대부분이 검게 사라짐, `before-vp-2.png`), terrain을 끄거나 `globe`/`mercator`로 바꾸면 정상이다. ultraLite는 terrain이 꺼져 있어 이 깨짐이 없었다.
+- **수정**: `BASEMAP_GLOBE_PROJECTION`을 MapLibre 적응형 `globe`로 바꿨다. 줌 11 아래는 같은 vertical-perspective 구 렌더링이고 줌 11~12에 mercator로 넘어간다(구의 곡률은 줌 11에서도 1440px 화면 기준 1.5px 이하). 적응형 globe는 같은 구 셰이더를 쓰면서 terrain이 정상 동작한다(줌 8·9.5·10.5·11.5·12·17 실측). 폴백 빌드가 vertical-perspective로 끝나면 `applyBasemapTerrain`이 terrain을 켜지 않는다.
+- **함께 제거**: PR #960의 줌 15.5 `globe ↔ mercator` 전환(`setHighZoomMercator`·`handleMove`의 setProjection)은 vertical-perspective의 줌 16.4 절두체 NaN을 피하려던 것이다. 적응형 globe는 줌 11~12부터 이미 mercator라 이 전환이 필요 없고, `setProjection`이 모든 tileManager를 reload해 줌 도중 타일이 비던 문제도 없어졌다.
+
 ## 낮 쪽 지도는 사진 질감과 국경·도시가 읽힌다 (2026-12-17)
 
 지형(terrain) 위성 베이스맵(`src/lib/basemapMode.ts`)에서 낮에 해가 비치는 쪽이 밋밋해 땅과 바다 질감, 국경, 도시가 안 읽혔다. 원인은 위성 사진이 42~54%만 깔린 것, 저줌에서 바다 남색 면이 55~82%로 위성 바다를 덮은 것, 햇빛 흰 안개가 최대 30%인 것, 국경선이 스타일 기본 어두운 색인 것, 도시 이름이 기본 꺼짐인 것이었다.
