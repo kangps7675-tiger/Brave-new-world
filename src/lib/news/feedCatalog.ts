@@ -354,6 +354,203 @@ const EXERCISES_GOOGLE: NewsFeedDef[] = [
 ];
 
 /**
+ * 실시간 전선·군사작전 — 교전·진격·공세·돌파·반격·역습·탈환·후퇴·철수·기습·침투·포위·도하·상륙.
+ * 기존 지역 피드는 매체 일반 뉴스여서 전선의 작전 소식이 늦게 걸린다. 전술 동작 낱말과
+ * 전선 지역을 함께 묶어 Google News에서 받는다. 제목에 전선 기동 낱말이 있으면
+ * `bannerSeverity`가 4로 올리고, 속보 목록·지구본 핀에도 바로 올라간다.
+ * 지역만 구글이고 사이트는 news.google.com이다 — 발행처는 제목 끝에서 뽑아 매체 등급을 매긴다.
+ */
+const FRONTLINE_OPS_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(
+      '(Ukraine OR Russia OR Ukrainian OR Russian) (frontline OR "front line") (clashes OR clash OR fighting OR battle OR firefight OR skirmish OR assault OR offensive OR advance OR retreat OR counterattack)',
+    ),
+    name: "Google News · Frontline · Ukraine Combat",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Ukraine OR Russia) (advance OR advances OR advancing OR assault OR breakthrough OR encirclement OR encircled OR "river crossing" OR amphibious) (Kupiansk OR Pokrovsk OR Lyman OR Bakhmut OR Avdiivka OR Kharkiv OR Kursk OR Zaporizhzhia OR Donetsk OR Luhansk OR Kherson OR Sumy OR Vovchansk OR Toretsk OR Siversk)',
+    ),
+    name: "Google News · Frontline · Ukraine Maneuver",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Ukraine OR Ukrainian OR Russia OR Russian) ("counter-offensive" OR counteroffensive OR counterattack OR "counter-attack" OR recapture OR recaptured OR liberated OR retreat OR retreating OR withdrew OR withdrawal OR "pulled back" OR "fell back" OR "defense line" OR "defence line")',
+    ),
+    name: "Google News · Frontline · Ukraine Counterattack & Retreat",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Ukraine OR Russia) (ambush OR raid OR "special forces" OR sabotage OR "behind enemy lines" OR infiltration OR "deep strike") (Crimea OR Donetsk OR Zaporizhzhia OR Belgorod OR Kursk OR Kherson OR Luhansk OR frontline OR "front line")',
+    ),
+    name: "Google News · Frontline · Ukraine Raids & Ambush",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Gaza OR Rafah OR "Khan Younis" OR Lebanon OR "south Lebanon" OR "Blue Line") (IDF OR Israel OR Israeli OR Hezbollah OR Hamas) (clashes OR fighting OR raid OR incursion OR airstrike OR ambush OR advance OR withdrawal OR "pulled out" OR "pulled back")',
+    ),
+    name: "Google News · Frontline · Gaza & Lebanon",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("Red Sea" OR Yemen OR Houthi OR Houthis OR Marib OR Taiz OR "Bab el-Mandeb" OR "Saudi-led coalition") (attack OR attacks OR strike OR strikes OR drone OR missile OR raid OR ambush OR offensive OR clashes OR naval OR "military operation")',
+    ),
+    name: "Google News · Frontline · Yemen & Red Sea",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Syria OR Iraq) (clashes OR ambush OR raid OR offensive OR incursion OR airstrike OR "military operation" OR "drone attack") (militia OR army OR SDF OR "Islamic State" OR PKK OR "Turkish military" OR "US troops")',
+    ),
+    name: "Google News · Frontline · Syria & Iraq",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Iran OR IRGC) (retaliation OR counterstrike OR "air defense" OR interception OR "missile strike" OR "drone strike") (Israel OR "United States" OR Gulf OR Hormuz) -talks -negotiations',
+    ),
+    name: "Google News · Frontline · Iran Strikes & Air Defense",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("Taiwan Strait" OR Taiwan OR Kinmen OR Matsu OR Penghu) (PLA OR PLAN OR China OR Chinese) (blockade OR invasion OR "military operation" OR incursion OR "live-fire" OR "amphibious landing" OR "carrier group" OR "war drill" OR "exercise")',
+    ),
+    name: "Google News · Frontline · Taiwan Strait Ops",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("North Korea" OR DPRK OR "South Korean military" OR "South Korea military") (DMZ OR "border" OR "Yellow Sea" OR "NLL" OR "Northern Limit Line" OR "buffer zone") (incursion OR violation OR clashes OR "warning shots" OR "fire" OR "drill" OR "mine") -Xbox -game',
+    ),
+    name: "Google News · Frontline · Korean Peninsula",
+    theater: "korea",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(Myanmar OR Burma OR Tatmadaw OR "Arakan Army" OR "Kachin Independence Army" OR "People's Defence Force" OR "resistance forces") (offensive OR clashes OR ambush OR captured OR recaptured OR retreats OR airstrike OR "military operation" OR siege) ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Myanmar",
+    theater: "southeast-asia",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(Sudan OR RSF OR "Rapid Support Forces" OR "Sudanese army" OR Darfur OR Khartoum OR "El Fasher" OR "El Obeid" OR Kordofan) (offensive OR clashes OR advance OR retreat OR captures OR recaptures OR ambush OR airstrike OR siege OR "military operation") ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Sudan",
+    theater: "africa",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(Mali OR "Burkina Faso" OR Niger OR Nigeria OR "Boko Haram" OR ISWAP OR JNIM OR "al-Shabaab" OR Somalia) (ambush OR offensive OR clashes OR "military operation" OR raid OR attack) (soldiers OR troops OR army OR fighters OR militants) ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Sahel & Somalia",
+    theater: "africa",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(M23 OR Goma OR Bukavu OR Sake OR "DR Congo" OR "Congo army" OR "Congolese army") (advance OR offensive OR clashes OR captured OR recaptured OR retreat OR ambush OR airstrike) ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Congo & M23",
+    theater: "africa",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("front line" OR frontline) (advance OR advances OR offensive OR breakthrough OR "push forward" OR "gains ground" OR "gained ground" OR retreat OR "pulled back" OR "fell back") (Ukraine OR Russia OR Gaza OR Sudan OR Myanmar OR Syria OR Lebanon OR Yemen)',
+    ),
+    name: "Google News · Frontline · Global Front Advances",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("counter-offensive" OR counteroffensive OR counterattack OR "counter-attack") (Ukraine OR Ukrainian OR Russia OR Russian OR Syria OR Sudan OR Myanmar OR Gaza)',
+    ),
+    name: "Google News · Frontline · Global Counterattacks",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(ambush OR ambushed OR "special forces raid" OR "commando raid" OR "night raid" OR "behind enemy lines" OR infiltration) (Ukraine OR Russia OR Gaza OR Lebanon OR Yemen OR Syria OR Sudan OR Myanmar OR Iraq OR Mali OR Somalia) (soldiers OR troops OR fighters OR militants OR army OR forces OR rebels) -trial -NFL -"video game"',
+    ),
+    name: "Google News · Frontline · Global Ambush & Raids",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(retreat OR retreating OR "pulled back" OR "fell back" OR "lines collapsed" OR "front collapsed" OR "defense line") (Ukraine OR Russia OR Syria OR Sudan OR Myanmar OR Gaza OR Lebanon OR Yemen) (troops OR forces OR army OR soldiers OR fighters)',
+    ),
+    name: "Google News · Frontline · Global Retreats",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(encirclement OR encircled OR "cauldron" OR "pocket" OR "river crossing" OR "amphibious landing") (Ukraine OR Ukrainian OR Russia OR Russian) (front OR frontline OR Donetsk OR Zaporizhzhia OR Kharkiv OR Kherson OR Kupiansk OR Pokrovsk OR Lyman OR Kursk OR "Dnipro River")',
+    ),
+    name: "Google News · Frontline · Encirclement & River Crossings",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
+/**
+ * 실시간 전선 전문 매체 — 전선·군사작전을 직접 다루는 공개 RSS.
+ * 매체별 RSS 약관은 `sourceCatalog.ts`의 `news-geopolitics-rss` 항목과 같고(제목·220자 요약·링크만),
+ * 유료 노출 전에는 그 항목의 조건을 그대로 따른다.
+ */
+const FRONTLINE_OPS_FEEDS: NewsFeedDef[] = [
+  { url: "https://militarnyi.com/en/feed/", name: "Militarnyi", theater: "russia-ukraine", unfiltered: true },
+  { url: "https://militaryland.net/feed", name: "MilitaryLand", theater: "russia-ukraine", unfiltered: true },
+  { url: "https://www.thedefensepost.com/feed/", name: "The Defense Post", theater: "global" },
+  { url: "https://defence-blog.com/feed/", name: "Defence Blog", theater: "global" },
+  { url: "https://defensescoop.com/feed/", name: "DefenseScoop", theater: "global" },
+  { url: "https://www.irrawaddy.com/feed", name: "The Irrawaddy", theater: "southeast-asia", unfiltered: true },
+  { url: "https://myanmar-now.org/en/feed/", name: "Myanmar Now", theater: "southeast-asia", unfiltered: true },
+  { url: "https://www.dabangasudan.org/en/feed", name: "Radio Dabanga", theater: "africa", unfiltered: true },
+];
+
+/**
  * 하이브리드전·사보타주 — 해저케이블·파이프라인·사이버·GPS재밍·정보작전 등 회색지대.
  * 전쟁 피드만으로는 안 잡히는 인프라 공격·비대칭 위협을 지정학 RSS에 보강.
  */
@@ -2096,6 +2293,8 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...HYBRID_WARFARE_GOOGLE,
   ...WEAPONS_GOOGLE,
   ...EXERCISES_GOOGLE,
+  ...FRONTLINE_OPS_GOOGLE,
+  ...FRONTLINE_OPS_FEEDS,
   ...CENTRAL_ASIA_GOOGLE,
   ...DIPLOMACY_GOOGLE,
   ...STRATEGIC_CAPEX_GOOGLE,
