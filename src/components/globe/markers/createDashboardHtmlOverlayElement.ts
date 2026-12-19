@@ -26,7 +26,10 @@ import { createGdeltLocationTagBadge } from "@/lib/gdeltLocationTagMarker";
 import { createInfraStaticBadge, isHtmlStaticKind } from "@/lib/infraStaticMarkers";
 import { createIranNewsNeonBadge, type IranNewsNeonAttack } from "@/lib/iranNewsNeonMarker";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { createEnergyAnomalyMarkerElement } from "@/lib/energyAnomalyMarker";
+import {
+  createEnergyAnomalyMarkerElement,
+  type EnergyAnomalyHtmlMarker,
+} from "@/lib/energyAnomalyMarker";
 import { createFrictionPinElement, createFrictionStageCalloutElement, createEventPinElement } from "@/lib/locationPinMarker";
 import { createFinancialHubMarkerElement } from "@/lib/financialMarketHubMarkers";
 import { createStrategicPostureElement } from "@/lib/strategicFormationMarkers";
@@ -48,7 +51,10 @@ import {
 import { createReconSatelliteBadge } from "@/lib/reconSatelliteMarkers";
 import { createReefWatchFeatureMarkerElement, createReefWatchTrafficMarkerElement } from "@/lib/reefWatchMarkers";
 import { createShipMovementPinElement, trailGroupKey } from "@/lib/shipMovements/globeOverlay";
-import { createNavalActivityPinElement } from "@/lib/maritime/navalActivityMarkers";
+import {
+  createNavalActivityPinElement,
+  type NavalActivityHtmlMarker,
+} from "@/lib/maritime/navalActivityMarkers";
 import { createLandActivityPinElement } from "@/lib/land/landActivityMarkers";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import { createUkraineGdeltNeonBadge } from "@/lib/ukraineGdeltNeonMarker";
@@ -131,6 +137,21 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   setShipMovesFocusGroupKey?: (key: string | null) => void;
   /** 육상 활동 마커를 누르면 패널에서 그 항목을 고른다 */
   setLandActivitySelectedId?: (id: string | null) => void;
+  /**
+   * 「먼저 날아간 뒤 → 창」 시퀀스(hooks/useFlyThenOpen). 주면 지도 마커를 누를 때도
+   * 창이 먼저 뜨지 않고 지도가 날아가 착지한 뒤 창이 열린다. 없으면 예전 순서 그대로.
+   */
+  flyThenOpen?: (req: {
+    coords?: { lat?: number | null; lng?: number | null } | null;
+    open: () => void;
+    altitude?: number;
+    pitch?: number;
+    bearing?: number;
+  }) => void;
+  /** 에너지 시설 이상 마커를 누르면 — 좌표로 날아간 뒤 상세 창을 연다 */
+  openEnergyAnomalyDetail?: (marker: EnergyAnomalyHtmlMarker) => void;
+  /** 5대양 해양활동 핀을 누르면 — 좌표로 날아간 뒤 상세 창을 연다 */
+  openNavalActivityDetail?: (marker: NavalActivityHtmlMarker) => void;
 };
 
 /**
@@ -564,13 +585,18 @@ export function createDashboardHtmlOverlayElement(
     return createMilitaryExerciseMarkerElement(item, () => {
       deps.skipNextGlobeClickRef.current = true;
       const exercise = deps.displayMilitaryExercises.find((candidate) => candidate.id === item.id);
-      if (exercise) {
-        const brief = buildExerciseBriefingContent(
-          exercise,
-          deps.labelLanguage === "en" ? "en" : "ko",
-        );
-        if (brief) deps.setExerciseBriefing(brief);
+      const brief = exercise
+        ? buildExerciseBriefingContent(exercise, deps.labelLanguage === "en" ? "en" : "ko")
+        : null;
+      // 훈련 브리프도 지도가 먼저 날아가 착지한 뒤 열린다 — 창이 먼저 지도를 덮지 않게
+      if (brief && deps.flyThenOpen) {
+        deps.flyThenOpen({
+          coords: { lat: item.lat, lng: item.lng },
+          open: () => deps.setExerciseBriefing(brief),
+        });
+        return;
       }
+      if (brief) deps.setExerciseBriefing(brief);
       deps.flyTo(item.lat, item.lng, 0.72);
     });
   }
@@ -618,6 +644,11 @@ export function createDashboardHtmlOverlayElement(
       item.color,
       () => {
         deps.skipNextGlobeClickRef.current = true;
+        // 핀을 누르면 그 좌표로 날아가 착지한 뒤 해양활동 상세 창이 열린다
+        if (deps.openNavalActivityDetail) {
+          deps.openNavalActivityDetail(item);
+          return;
+        }
         deps.flyTo(item.lat, item.lng, 1.0);
       },
       item.kind === "hazardous-operations" || item.kind === "carrier-deployment",
@@ -649,12 +680,16 @@ export function createDashboardHtmlOverlayElement(
     );
   }
   if (item.displayKind === "energy-anomaly-html") {
-    // 시설 좌표에 선 마커 — 누르면 그 시설로 시점을 옮긴다. 출처 링크는 마커 안 앵커가 연다.
+    // 시설 좌표에 선 마커 — 누르면 그 시설로 날아가 착지한 뒤 상세 창이 열린다. 출처 링크는 마커 안 앵커가 연다.
     return createEnergyAnomalyMarkerElement(
       item,
       deps.labelLanguage === "en" ? "en" : "ko",
       () => {
         deps.skipNextGlobeClickRef.current = true;
+        if (deps.openEnergyAnomalyDetail) {
+          deps.openEnergyAnomalyDetail(item);
+          return;
+        }
         deps.flyTo(item.lat, item.lng, 0.45);
       },
     );

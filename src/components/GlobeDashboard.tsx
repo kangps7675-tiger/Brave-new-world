@@ -659,11 +659,22 @@ import {
   type DeskInboxChromeState,
 } from "@/lib/deskInboxVisibility";
 import { EnergyAnomalyPanel } from "@/components/globe/EnergyAnomalyPanel";
+import { MapCardDetailParchment } from "@/components/globe/MapCardDetailParchment";
+import {
+  buildBgpRoutingDetail,
+  buildEnergyAnomalyDetail,
+  buildInternetOutageDetail,
+  buildMajorQuakeDetail,
+  buildNavalActivityDetail,
+  type MapCardDetail,
+} from "@/lib/mapCardDetail";
 import { SecDscaLivePanel } from "@/components/globe/SecDscaLivePanel";
 import { useSecDscaLive } from "@/components/globe/hooks/useSecDscaLive";
 import { noteFilingSnapshot } from "@/lib/filingWatch";
 import { useEnergyAnomalies } from "@/components/globe/hooks/useEnergyAnomalies";
 import { energyAnomalyToHtmlMarkers } from "@/lib/energyAnomalyMarker";
+import type { EnergyAnomalyHtmlMarker } from "@/lib/energyAnomalyMarker";
+import type { NavalActivityHtmlMarker } from "@/lib/maritime/navalActivityMarkers";
 
 export type { GlobeDashboardProps } from "@/components/globe/types";
 
@@ -2570,6 +2581,23 @@ export function GlobeDashboard({
     globeReady: globeReady && !isPhoneUi,
     flyTo,
   });
+
+  /**
+   * 지도 카드(에너지 시설 이상 · 5대양 해양활동 · 인터넷 차단 · BGP 경보)의 상세 창.
+   * 카드를 누르면 창을 바로 띄우지 않는다 — 지도가 그 좌표로 먼저 날아가 착지하고
+   * 타겟 펄스를 두른 뒤 창이 열린다(flyThenOpen). 좌표가 없는 항목은 바로 열린다.
+   */
+  const [mapCardDetail, setMapCardDetail] = useState<MapCardDetail | null>(null);
+  const openMapCardDetail = useCallback(
+    (detail: MapCardDetail) => {
+      flyThenOpen({
+        coords: { lat: detail.lat, lng: detail.lng },
+        altitude: 0.6,
+        open: () => setMapCardDetail(detail),
+      });
+    },
+    [flyThenOpen],
+  );
 
   /**
    * 소개 막에서 고른 자리로 카메라를 옮긴다 — 「카드/길목을 눌렀는데 왜 안 날아가냐」 (2026-12-15).
@@ -5706,6 +5734,7 @@ export function GlobeDashboard({
     ukmtoIncidents,
     aisVessels,
     flyTo,
+    flyThenOpen,
     patchLayerPrefsSoft,
     layerPrefsLiveRef,
     skipNextGlobeClickRef,
@@ -6192,6 +6221,59 @@ export function GlobeDashboard({
   }
 
   /**
+   * 지도 위 마커(에너지 시설 이상 칩 · 5대양 핀)를 누르면 — 지도가 그 좌표로 날아가 착지한 뒤
+   * 상세 창이 열린다. 목록 카드(패널)와 같은 창·같은 순서를 쓴다.
+   */
+  const openEnergyAnomalyDetail = useCallback(
+    (marker: EnergyAnomalyHtmlMarker) => {
+      const state = energyAnomalies.state;
+      const anomaly =
+        state.kind === "ok" ? state.anomalies.find((a) => a.id === marker.anomalyId) : undefined;
+      if (anomaly) {
+        openMapCardDetail(buildEnergyAnomalyDetail(anomaly, labelLanguage));
+        return;
+      }
+      // 목록이 갱신돼 빠진 마커 — 마커가 들고 있는 값으로 창을 연다(없는 값을 지어내지 않는다)
+      openMapCardDetail(
+        buildEnergyAnomalyDetail(
+          {
+            id: marker.anomalyId,
+            kind: marker.kind,
+            facilityId: marker.facilityId,
+            facilityName: marker.facilityName,
+            facilityNameKo: marker.facilityNameKo,
+            facilityType: marker.facilityType,
+            countryCode: marker.countryCode,
+            severity: marker.severity,
+            magnitudeOrFrp: marker.magnitudeOrFrp,
+            distanceKm: marker.distanceKm,
+            lat: marker.lat,
+            lng: marker.lng,
+            eventLat: marker.lat,
+            eventLng: marker.lng,
+            occurredAt: marker.occurredAt,
+            sourceUrl: marker.sourceUrl,
+          },
+          labelLanguage,
+        ),
+      );
+    },
+    [energyAnomalies.state, labelLanguage, openMapCardDetail],
+  );
+
+  const openNavalActivityDetail = useCallback(
+    (marker: NavalActivityHtmlMarker) => {
+      const item = navalActivity.items.find((x) => x.id === marker.id);
+      if (item) {
+        openMapCardDetail(buildNavalActivityDetail(item, labelLanguage));
+        return;
+      }
+      unifiedFlyTo(marker.lat, marker.lng, 1.0);
+    },
+    [labelLanguage, navalActivity.items, openMapCardDetail, unifiedFlyTo],
+  );
+
+  /**
    * 지도·글로브 클릭/호버 핸들러 (openSelection · 공습 포커스 · 선택/호버 · point/path/polygon/globe 클릭) —
    * useMapInteractionHandlers 훅으로 추출 (분리 Phase C).
    * src/components/globe/hooks/useMapInteractionHandlers.ts
@@ -6268,6 +6350,9 @@ export function GlobeDashboard({
     setShipMovesSelectedId,
     setShipMovesFocusGroupKey,
     setLandActivitySelectedId: setLandSelectedId,
+    flyThenOpen,
+    openEnergyAnomalyDetail,
+    openNavalActivityDetail,
   });
 
   /**
@@ -6600,8 +6685,9 @@ export function GlobeDashboard({
   );
 
   /**
-   * 위쪽 속보 배너를 눌렀을 때 — 배너가 가리킨 속보의 양피지 사건 파일을 바로 연다.
-   * 지도 이동은 배너의 onFlyTo가 이미 했으므로 여기서는 다시 날지 않는다(fly: false).
+   * 위쪽 속보 배너를 눌렀을 때 — 배너가 가리킨 속보의 양피지 사건 파일을 연다.
+   * 다른 카드와 같은 순서다: 지도가 그 좌표로 먼저 날아가 착지하고 타겟 펄스를 두른 뒤 사건 파일이
+   * 열린다(flyThenOpen). 배너의 onFlyTo도 같은 자리로 날리지만, 여기서 시작하는 비행이 이어받는다.
    * 같은 속보를 뉴스 목록에서 id·원문 주소·제목으로 찾고, 없으면 배너가 들고 있는 값으로 즉석에서 만든다.
    * 좌표는 배너가 내용에서 다시 맞춘 값이므로 제목에서 추정한 좌표 대신 그 값을 사건 파일 핀에 쓴다.
    */
@@ -6610,10 +6696,10 @@ export function GlobeDashboard({
       const item = newsStreamItemForAlert(alert, deskNewsPool);
       const lat = alert.lat;
       const lng = alert.lng;
-      openNewsDossier(item, {
-        fly: false,
-        ...(lat != null && lng != null ? { point: { lat, lng } } : {}),
-      });
+      openNewsDossier(
+        item,
+        lat != null && lng != null ? { point: { lat, lng } } : {},
+      );
     },
     [deskNewsPool, openNewsDossier],
   );
@@ -7470,6 +7556,12 @@ export function GlobeDashboard({
                     compact={isPhoneUi}
                     state={energyAnomalies.state}
                     onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+                    onOpenAnomaly={(anomaly) =>
+                      openMapCardDetail(buildEnergyAnomalyDetail(anomaly, labelLanguage))
+                    }
+                    onOpenMajorQuake={(quake) =>
+                      openMapCardDetail(buildMajorQuakeDetail(quake, labelLanguage))
+                    }
                   />
                 ),
               },
@@ -7505,15 +7597,24 @@ export function GlobeDashboard({
                             unreadCount={stackUnread}
                             selectedId={stackSelectedId}
                             onSelect={(id) => {
-                              setStackSelectedId(id);
-                              const picked = incidentStackItems.find((x) => x.id === id);
-                              if (picked?.source === "liveua") markLiveuaRead(picked.id);
-                              if (!picked) return;
-                              // 한 건을 누르면 큰 양피지로 — 좌표가 있으면 지도가 먼저 착지한 뒤 열린다
+                              const picked =
+                                id != null
+                                  ? incidentStackItems.find((x) => x.id === id)
+                                  : undefined;
+                              if (!picked) {
+                                setStackSelectedId(id);
+                                return;
+                              }
+                              if (picked.source === "liveua") markLiveuaRead(picked.id);
+                              // 한 건을 누르면 큰 양피지로 — 좌표가 있으면 지도가 먼저 날아가 착지한 뒤
+                              // 펼침과 양피지가 함께 열린다(UKMTO·NGA·내 케이스 포함)
                               flyThenOpen({
                                 coords: { lat: picked.lat, lng: picked.lng },
                                 altitude: 0.5,
-                                open: () => setStackParchmentId(picked.id),
+                                open: () => {
+                                  setStackSelectedId(picked.id);
+                                  setStackParchmentId(picked.id);
+                                },
                               });
                             }}
                             onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
@@ -7569,6 +7670,9 @@ export function GlobeDashboard({
                             layerOn={navalLayerOn}
                             onToggleLayer={setNavalLayerOn}
                             onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.1)}
+                            onOpenItem={(item) =>
+                              openMapCardDetail(buildNavalActivityDetail(item, labelLanguage))
+                            }
                             onRetry={() => void navalActivity.refresh()}
                           />
                         ),
@@ -7600,6 +7704,12 @@ export function GlobeDashboard({
                     lang={labelLanguage}
                     compact={isPhoneUi}
                     onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
+                    onOpenOutage={(outage) =>
+                      openMapCardDetail(buildInternetOutageDetail(outage, labelLanguage))
+                    }
+                    onOpenCountry={(country) =>
+                      openMapCardDetail(buildBgpRoutingDetail(country, labelLanguage))
+                    }
                   />
                 ),
               },
@@ -7679,6 +7789,14 @@ export function GlobeDashboard({
               );
             })()
           : null}
+
+        {mapCardDetail ? (
+          <MapCardDetailParchment
+            detail={mapCardDetail}
+            lang={labelLanguage}
+            onDismiss={() => setMapCardDetail(null)}
+          />
+        ) : null}
 
         {deskInboxShown ? (
           <LiveFlashDesk

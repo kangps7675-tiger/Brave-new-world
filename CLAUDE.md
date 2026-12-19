@@ -365,15 +365,28 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 거시경제 일정 경보(FOMC·CPI·고용·PCE·ECB·BOJ·OPEC+ 발표 D-0·D-1)는 `MacroBannerWatcher`가 `announcementCalendar.ts`로 따로 세우고, 이 기준을 거치지 않는다. 폴리마켓 급등·급락 경보(`usePolymarketSpikeAlerts`)도 마찬가지다.
 - 낱말 목록과 3이라는 문턱은 사례 몇 개로 잡은 시작값이다. 피드에서 큰 사건이 안 뜨거나 작은 일이 뜨면 `bannerSeverity.test.ts`에 제목을 한 줄 더하고 고친다. 실제 피드로는 확인하지 못했다.
 
-## 속보 배너를 누르면 사건 파일도 바로 열린다 (2026-12-19)
+## 속보 배너를 누르면 사건 파일도 열린다 (2026-12-19)
 
-위쪽 속보 배너를 누르면 지구본이 그 자리로 날아가는 것과 함께 그 속보의 양피지 사건 파일이 바로 열린다. 매크로 배너(`alert.macro`)를 누르면 매크로 리포트가, 실물 시장 급변 배너(`alert.marketSurge`)를 누르면 겹침 차트가 열리는 동작은 그대로다.
+위쪽 속보 배너를 누르면 지구본이 그 자리로 날아가 착지한 뒤 그 속보의 양피지 사건 파일이 열린다. 매크로 배너(`alert.macro`)를 누르면 매크로 리포트가, 실물 시장 급변 배너(`alert.marketSurge`)를 누르면 겹침 차트가 열리는 동작은 그대로다.
 - 누른 뒤 할 일은 `FlashAlertOverlay.tsx`의 `activateFlashBanner`에 모여 있다. 속보 배너는 `onFlyTo`(좌표가 있을 때)와 `onOpenBreakingDossier`를 차례로 부르고 배너를 내린다. 좌표가 없어도 사건 파일은 열린다.
 - 배너는 `arrivalWatch`가 `pushFlashAlert`로 세우면서 원본 속보 id(`newsId`), 원문 주소(`url`), 발행 시각(`publishedAt`)을 함께 싣는다. `deskItems`의 `url`과 `times.publishedAt`을 그대로 넘긴 값이다.
 - `GlobeDashboard`의 `openAlertDossier`가 `src/lib/news/flashAlertDossier.ts`로 뉴스 목록(`deskNewsPool`)에서 같은 속보를 id → 원문 주소 → 제목 순으로 찾고, 없으면 배너가 들고 있는 값으로 `NewsStreamItem`을 하나 만들어 `openNewsDossier`로 연다. 라이부아맵·UKMTO처럼 뉴스 목록에 없는 속보는 사건 스택에 같은 id가 있어 그 사건 파일이 열린다.
-- 지도 이동은 배너의 `onFlyTo`가 이미 하므로 `openNewsDossier`는 `fly: false`로 부른다. 사건 파일 핀 좌표는 제목에서 다시 읽지 않고 배너가 맞춘 좌표를 넘긴다(`options.point`).
+- `openNewsDossier`가 `flyThenOpen`으로 좌표를 넘기므로 사건 파일은 착지·펄스 뒤에 열린다. 배너의 `onFlyTo`가 먼저 같은 자리로 날려도 `flyThenOpen`의 비행이 이어받는다. 사건 파일 핀 좌표는 제목에서 다시 읽지 않고 배너가 맞춘 좌표를 넘긴다(`options.point`).
 - 속보 배너의 버튼 글자는 «위치로 가기»에서 «사건 파일 열기»로 바꿨다. 좌표가 없던 속보도 이제 누를 수 있다.
 - 한계: 실제 배너를 띄워 사건 파일이 열리는 모습은 화면으로 보지 못했고 단위 테스트로만 확인했다.
+
+## 지도 카드도 날아간 뒤 멈추고 창이 열린다 (2026-12-19)
+
+「먼저 날아간 뒤 → 착지 펄스 → 창」 순서(§속보 배너 위의 flyThenOpen)를 속보 수신함·지도 마커 밖의 카드에도 넓혔다. 순서는 `src/lib/flyThenOpenSequence.ts`가 잡고, `hooks/useFlyThenOpen`이 지도·DOM을 이어 준다.
+- 착지 신호는 카메라 `change`(목표 자세 도달)와 MapLibre `moveend` 둘 다 받는다. 두 다리 아크의 첫 `moveend`는 목표 자세가 아니라 거른다. 상한 타이머(`FLY_OPEN.capMs`, 900ms)가 남아 있고, 다른 카드를 누르면 앞 시퀀스는 버린다(창은 열지 않는다). 지도 클릭·ESC는 연기를 건너뛴다.
+- 상세 창은 `src/components/globe/MapCardDetailParchment.tsx`(ParchmentLetter)이고, 문구는 `src/lib/mapCardDetail.ts`의 builder가 만든다. 새 사실을 만들지 않는다 — 자료에 없는 값은 비우거나 «명시되지 않음»으로 적는다.
+- **에너지 시설 지진·열점 이상**(`EnergyAnomalyPanel` 줄과 대형 지진 줄, 지도 위 energy-anomaly 마커) → `buildEnergyAnomalyDetail` / `buildMajorQuakeDetail`.
+- **5대양 군사 해양활동**(`NavalActivityPanel` 카드, 지도 위 naval-activity 핀) → `buildNavalActivityDetail`. 카드를 누르면 그 자리에서 펼치지 않고 창이 뜬다(예전 inline 펼침은 `onOpenItem`이 없을 때만).
+- **인터넷 차단 경보(IODA)·사전 BGP 라우팅 경보**(`InternetOutagePanel`, `BgpRoutingSection`) → `buildInternetOutageDetail` / `buildBgpRoutingDetail`.
+- **UKMTO·NAVAREA·군사훈련 통제구역 브리프**(`useMaritimeAlertBriefs`의 `openUkmtoBrief`·`openNavareaBrief`·`openMilitaryZoneBrief`) → `flyThenOpen`으로 연다. UKMTO 빗금 클릭·해상 경보 동의 수락 모두 이 길이다. 선박 사건(UKMTO 포함) 줄을 누르면 펼침(`stackSelectedId`)과 양피지가 착지 뒤에 함께 열린다.
+- **군사 훈련 마커**(`military-exercise-html`) → `flyThenOpen`으로 훈련 브리프 양피지를 연다. 예전에는 창이 먼저 열리고 지도가 따라갔다.
+- 속보 수신함 「핵심 인물」 카드는 `onSelect`만 부른다. `onFlyToCoords`를 함께 부르면 비행이 두 번 걸려 착지 전에 창이 떴다.
+- 창이 열리는 카드는 `onOpen*` 핸들러가 없으면 예전처럼 `onGoToLocation`으로 이동만 한다(SSR 테스트 호환).
 
 ## 거시 일정 경보는 결과까지 띄운다 (2026-12-17)
 

@@ -31,11 +31,16 @@ export function EnergyAnomalyPanel({
   compact = false,
   state,
   onGoToLocation,
+  onOpenAnomaly,
+  onOpenMajorQuake,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
   state: EnergyAnomaliesState;
   onGoToLocation: (lat: number, lng: number) => void;
+  /** 카드에 상세 창이 연결돼 있으면 — 지도가 먼저 그 시설로 날아가 착지한 뒤 창이 열린다 */
+  onOpenAnomaly?: (anomaly: EnergyAnomaly) => void;
+  onOpenMajorQuake?: (quake: MajorQuake) => void;
 }) {
   const en = lang === "en";
   const anomalies = state.kind === "ok" ? state.anomalies : [];
@@ -89,7 +94,13 @@ export function EnergyAnomalyPanel({
           ) : (
             <ul className="divide-y divide-cv-termLine/30" data-energy-anomaly-list>
               {state.anomalies.map((o) => (
-                <AnomalyRow key={o.id} anomaly={o} lang={lang} onGoToLocation={onGoToLocation} />
+                <AnomalyRow
+                  key={o.id}
+                  anomaly={o}
+                  lang={lang}
+                  onGoToLocation={onGoToLocation}
+                  onOpenAnomaly={onOpenAnomaly}
+                />
               ))}
             </ul>
           )}
@@ -101,15 +112,28 @@ export function EnergyAnomalyPanel({
             </p>
           ) : null}
           {majorQuakes.length > 0 ? (
-            <MajorQuakeList quakes={majorQuakes} lang={lang} onGoToLocation={onGoToLocation} />
+            <MajorQuakeList
+              quakes={majorQuakes}
+              lang={lang}
+              onGoToLocation={onGoToLocation}
+              onOpenMajorQuake={onOpenMajorQuake}
+            />
           ) : null}
         </>
       )}
 
       <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`}>
         {en
-          ? "Tracked energy facilities: magnitude 5.0+ within 50 km, FRP 30 MW+ thermal hotspot within 30 km. Cause is not inferred. Tap a row to fly to the site."
-          : "에너지 시설 반경 50km 안의 규모 5.0 이상 지진과 반경 30km 안의 FRP 30MW 이상 열점만 올립니다. 원인은 단정하지 않습니다. 줄을 누르면 그 시설로 이동합니다."}
+          ? `Tracked energy facilities: magnitude 5.0+ within 50 km, FRP 30 MW+ thermal hotspot within 30 km. Cause is not inferred. ${
+              onOpenAnomaly || onOpenMajorQuake
+                ? "Tap a row to fly there and open its detail."
+                : "Tap a row to fly to the site."
+            }`
+          : `에너지 시설 반경 50km 안의 규모 5.0 이상 지진과 반경 30km 안의 FRP 30MW 이상 열점만 올립니다. 원인은 단정하지 않습니다. ${
+              onOpenAnomaly || onOpenMajorQuake
+                ? "줄을 누르면 그 시설로 날아간 뒤 상세가 열립니다."
+                : "줄을 누르면 그 시설로 이동합니다."
+            }`}
       </p>
     </section>
   );
@@ -119,10 +143,12 @@ function AnomalyRow({
   anomaly,
   lang,
   onGoToLocation,
+  onOpenAnomaly,
 }: {
   anomaly: EnergyAnomaly;
   lang: LabelLanguage;
   onGoToLocation: (lat: number, lng: number) => void;
+  onOpenAnomaly?: (anomaly: EnergyAnomaly) => void;
 }) {
   const en = lang === "en";
   const name = energyAnomalyMarkerFacilityName(anomaly, lang);
@@ -142,12 +168,24 @@ function AnomalyRow({
     >
       <button
         type="button"
-        onClick={() => onGoToLocation(anomaly.lat, anomaly.lng)}
+        onClick={() =>
+          onOpenAnomaly
+            ? onOpenAnomaly(anomaly)
+            : onGoToLocation(anomaly.lat, anomaly.lng)
+        }
         className="block min-w-0 flex-1 text-left"
         aria-label={
           en
-            ? `${name}, ${typeText}, ${sev}, ${summary}. Move the globe to this facility.`
-            : `${name} ${typeText}, ${sev}, ${summary}. 이 시설로 시점을 옮깁니다.`
+            ? `${name}, ${typeText}, ${sev}, ${summary}. ${
+                onOpenAnomaly
+                  ? "Fly to this facility and open its detail."
+                  : "Move the globe to this facility."
+              }`
+            : `${name} ${typeText}, ${sev}, ${summary}. ${
+                onOpenAnomaly
+                  ? "이 시설로 날아간 뒤 상세를 엽니다."
+                  : "이 시설로 시점을 옮깁니다."
+              }`
         }
       >
         <span className="flex items-baseline justify-between gap-2">
@@ -192,10 +230,12 @@ function MajorQuakeList({
   quakes,
   lang,
   onGoToLocation,
+  onOpenMajorQuake,
 }: {
   quakes: MajorQuake[];
   lang: LabelLanguage;
   onGoToLocation: (lat: number, lng: number) => void;
+  onOpenMajorQuake?: (quake: MajorQuake) => void;
 }) {
   const en = lang === "en";
   return (
@@ -215,12 +255,24 @@ function MajorQuakeList({
             >
               <button
                 type="button"
-                onClick={() => onGoToLocation(q.lat, q.lng)}
+                onClick={() =>
+                  onOpenMajorQuake
+                    ? onOpenMajorQuake(q)
+                    : onGoToLocation(q.lat, q.lng)
+                }
                 className="block min-w-0 flex-1 text-left"
                 aria-label={
                   en
-                    ? `Magnitude ${q.magnitude.toFixed(1)} earthquake, ${q.place}. Move the globe to its epicenter.`
-                    : `규모 ${q.magnitude.toFixed(1)} 지진, ${q.place || "위치 미상"}. 진앙으로 시점을 옮깁니다.`
+                    ? `Magnitude ${q.magnitude.toFixed(1)} earthquake, ${q.place}. ${
+                        onOpenMajorQuake
+                          ? "Fly to its epicenter and open its detail."
+                          : "Move the globe to its epicenter."
+                      }`
+                    : `규모 ${q.magnitude.toFixed(1)} 지진, ${q.place || "위치 미상"}. ${
+                        onOpenMajorQuake
+                          ? "진앙으로 날아간 뒤 상세를 엽니다."
+                          : "진앙으로 시점을 옮깁니다."
+                      }`
                 }
               >
                 <span className="flex items-baseline gap-1.5">

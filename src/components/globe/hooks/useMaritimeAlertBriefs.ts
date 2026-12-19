@@ -54,6 +54,18 @@ type UseMaritimeAlertBriefsOptions = {
   /** 현재 수신 AIS — UKMTO 브리핑에 선박 교차 대조를 붙인다 */
   aisVessels?: AisVessel[];
   flyTo: FlyToFn;
+  /**
+   * 「먼저 날아간 뒤 → 창」 시퀀스(hooks/useFlyThenOpen). 주면 UKMTO·NAVAREA·군사훈련 통제구역
+   * 브리프도 지도가 그 좌표로 날아가 착지하고 타겟 펄스를 두른 뒤 열린다.
+   * 없으면 예전처럼 900ms 비행 + 780ms 타이머로 연다.
+   */
+  flyThenOpen?: (req: {
+    coords?: { lat?: number | null; lng?: number | null } | null;
+    open: () => void;
+    altitude?: number;
+    pitch?: number;
+    bearing?: number;
+  }) => void;
   patchLayerPrefsSoft: (patch: Partial<LayerPrefs>) => void;
   layerPrefsLiveRef: MutableRefObject<LayerPrefs>;
   skipNextGlobeClickRef: MutableRefObject<boolean>;
@@ -79,6 +91,7 @@ export function useMaritimeAlertBriefs({
   ukmtoIncidents,
   aisVessels,
   flyTo,
+  flyThenOpen,
   patchLayerPrefsSoft,
   layerPrefsLiveRef,
   skipNextGlobeClickRef,
@@ -105,15 +118,29 @@ export function useMaritimeAlertBriefs({
       setUkmtoBriefing(null);
       setNavareaBriefing(null);
       setMaritimeOffer(null);
-      flyTo(incident.lat, incident.lng, 0.52, 900, { pitch: 48, bearing: -12 });
-      ukmtoBriefTimerRef.current = setTimeout(() => {
-        ukmtoBriefTimerRef.current = null;
+      const show = () => {
         setUkmtoBriefing(
           buildUkmtoBriefingContent(incident, labelLanguage, aisVesselsRef.current),
         );
+      };
+      // 지도가 먼저 그 자리로 날아가 착지하고 타겟 펄스를 두른 뒤 전보 양피지가 열린다
+      if (flyThenOpen) {
+        flyThenOpen({
+          coords: { lat: incident.lat, lng: incident.lng },
+          altitude: 0.52,
+          pitch: 48,
+          bearing: -12,
+          open: show,
+        });
+        return;
+      }
+      flyTo(incident.lat, incident.lng, 0.52, 900, { pitch: 48, bearing: -12 });
+      ukmtoBriefTimerRef.current = setTimeout(() => {
+        ukmtoBriefTimerRef.current = null;
+        show();
       }, 780);
     },
-    [flyTo, labelLanguage, skipNextGlobeClickRef],
+    [flyThenOpen, flyTo, labelLanguage, skipNextGlobeClickRef],
   );
 
   /** NAVAREA 구역 클릭 또는 동의 수락 — fly → 전보음 양피지 */
@@ -129,13 +156,23 @@ export function useMaritimeAlertBriefs({
       setNavareaBriefing(null);
       setUkmtoBriefing(null);
       setMaritimeOffer(null);
+      if (flyThenOpen) {
+        flyThenOpen({
+          coords: { lat: brief.lat, lng: brief.lng },
+          altitude: 0.55,
+          pitch: 48,
+          bearing: -10,
+          open: () => setNavareaBriefing(brief),
+        });
+        return;
+      }
       flyTo(brief.lat, brief.lng, 0.55, 900, { pitch: 48, bearing: -10 });
       navareaBriefTimerRef.current = setTimeout(() => {
         navareaBriefTimerRef.current = null;
         setNavareaBriefing(brief);
       }, 780);
     },
-    [flyTo, labelLanguage, skipNextGlobeClickRef],
+    [flyThenOpen, flyTo, labelLanguage, skipNextGlobeClickRef],
   );
 
   /** 군사훈련 통제구역 클릭 또는 동의 수락 — 같은 양피지에 국가·경보·발효를 담아 띄운다 */
@@ -151,13 +188,23 @@ export function useMaritimeAlertBriefs({
       setNavareaBriefing(null);
       setUkmtoBriefing(null);
       setMaritimeOffer(null);
+      if (flyThenOpen) {
+        flyThenOpen({
+          coords: { lat: brief.lat, lng: brief.lng },
+          altitude: 0.55,
+          pitch: 48,
+          bearing: -10,
+          open: () => setNavareaBriefing(brief),
+        });
+        return;
+      }
       flyTo(brief.lat, brief.lng, 0.55, 900, { pitch: 48, bearing: -10 });
       navareaBriefTimerRef.current = setTimeout(() => {
         navareaBriefTimerRef.current = null;
         setNavareaBriefing(brief);
       }, 780);
     },
-    [flyTo, labelLanguage, skipNextGlobeClickRef],
+    [flyThenOpen, flyTo, labelLanguage, skipNextGlobeClickRef],
   );
 
   const dismissMaritimeOffer = useCallback(() => {
