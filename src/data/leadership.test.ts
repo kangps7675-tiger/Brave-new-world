@@ -22,10 +22,10 @@ import { isWithinDays, recentChanges } from "@/lib/leadership/trends";
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 describe("나라·지역", () => {
-  it("지역 7개와 나라 64곳이 있다", () => {
-    expect(REGIONS).toHaveLength(7);
-    expect(COUNTRY_ORDER).toHaveLength(65);
-    expect(new Set(COUNTRY_ORDER).size).toBe(65);
+  it("지역 8개와 나라·기구 71곳이 있다", () => {
+    expect(REGIONS).toHaveLength(8);
+    expect(COUNTRY_ORDER).toHaveLength(71);
+    expect(new Set(COUNTRY_ORDER).size).toBe(71);
     expect(new Set(COUNTRIES.map((c) => c.id))).toEqual(new Set(COUNTRY_ORDER));
   });
 
@@ -130,6 +130,24 @@ describe("인물", () => {
       const leader = byId.get(id);
       expect(leader, id).toBeTruthy();
       expect(leader!.since <= LEADERSHIP_AS_OF).toBe(true);
+    }
+  });
+
+  it("2026년 12월 현직으로 확인한 국제기구 수장을 넣었다", () => {
+    const byId = new Map(LEADERS.map((l) => [l.id, l]));
+    const orgs = COUNTRIES.filter((c) => c.region === "intl").map((c) => c.id);
+    expect([...orgs].sort()).toEqual(["eu", "iaea", "imf", "imo", "opec", "un"]);
+    for (const id of ["guterres", "grossi", "vonderleyen", "alghais", "georgieva", "dominguez"]) {
+      const leader = byId.get(id);
+      expect(leader, id).toBeTruthy();
+      expect(leader!.tier).toBe(0);
+      expect(leader!.since <= LEADERSHIP_AS_OF).toBe(true);
+    }
+    // 국제기구마다 수장 1명과 그 밑의 보직이 있다
+    for (const org of orgs) {
+      const rows = LEADERS.filter((l) => l.country === org);
+      expect(rows.length, org).toBeGreaterThanOrEqual(4);
+      expect(rows.filter((l) => l.tier === 0), org).toHaveLength(1);
     }
   });
 

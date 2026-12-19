@@ -468,6 +468,23 @@
   margin-top: 16px;
 }
 
+.countryTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.intlTag {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--seal);
+  border: 1px solid var(--seal);
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
 .countryName {
   margin: 0;
   font-family: var(--font-parchment-en), "Noto Serif KR", Georgia, serif;

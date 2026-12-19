@@ -34,6 +34,7 @@ describe("조직도 화면", () => {
   it("지역 탭과 나라 탭, 최근 교체 필터를 둔다", () => {
     expect(html).toContain("동아시아");
     expect(html).toContain("중동");
+    expect(html).toContain("국제기구");
     expect(html).toContain("최근 교체만 보기");
     expect(html).toContain("최근 교체");
   });

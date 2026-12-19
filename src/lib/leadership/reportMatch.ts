@@ -72,6 +72,12 @@ const COUNTRY_TERMS: Record<CountryId, string[]> = {
   ba: ["bosnia", "bosnian", "sarajevo", "보스니아"],
   mk: ["north macedonia", "macedonian", "skopje", "북마케도니아"],
   me: ["montenegro", "montenegrin", "podgorica", "몬테네그로"],
+  un: ["united nations", "u.n.", "un secretariat", "유엔"],
+  iaea: ["iaea", "international atomic energy agency", "국제원자력기구"],
+  eu: ["european union", "european commission", "european council", "eeas", "유럽연합"],
+  opec: ["opec", "오펙", "석유수출국기구"],
+  imf: ["imf", "international monetary fund", "국제통화기금"],
+  imo: ["imo", "international maritime organization", "국제해사기구"],
 };
 
 function includesWord(haystack: string, term: string): boolean {
