@@ -9,7 +9,13 @@
  * 지금은 장기 사안(`MobileIssueDossier`)이 쓴다. 사건 보고서는 사진·추세·교차 확인 막대를 장마다 붙여서 따로 그린다.
  */
 
-import { WEB_BRIEF_SECTIONS, type WebBriefBody, type WebBriefSource } from "@/lib/deepReport/webBrief";
+import {
+  WEB_BRIEF_ABSTRACT_LABEL,
+  WEB_BRIEF_REFERENCES_LABEL,
+  WEB_BRIEF_SECTIONS,
+  type WebBriefBody,
+  type WebBriefSource,
+} from "@/lib/deepReport/webBrief";
 import type { WebBriefView } from "@/hooks/useWebBrief";
 
 const PAPER_HEAD = "#F1EADA";
@@ -93,10 +99,10 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
         ) : null}
       </div>
 
-      {/* 한 문단 요약 */}
+      {/* 초록 (Abstract) */}
       <section className="mt-4" data-brief-section="summary">
         <h3 className="border-b pb-1 text-caption font-bold" style={{ borderColor: RULE, color: INK }}>
-          {en ? "Summary" : "한 문단 요약"}
+          {WEB_BRIEF_ABSTRACT_LABEL[en ? "en" : "ko"]}
         </h3>
         {body ? (
           body.summary.split(/\n{2,}/).map((para, i) => <CitedParagraph key={`s-${i}`} text={para} onJump={jumpTo} />)
@@ -120,7 +126,7 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
                 {section.paragraphs.map((para, i) => (
                   <CitedParagraph key={`${section.id}-${i}`} text={para} onJump={jumpTo} />
                 ))}
-                {section.id === "analysis" && body.watch.length > 0 ? (
+                {section.id === "conclusion" && body.watch.length > 0 ? (
                   <div
                     className="mt-2 border px-2 py-1.5"
                     style={{ borderColor: RULE, background: PAPER_HEAD }}
@@ -160,10 +166,10 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
         )}
       </section>
 
-      {/* 출처 — 본문 [n]과 짝을 맞춘다 */}
+      {/* 참고문헌 — 본문 [n]과 짝을 맞춘다 */}
       <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-brief-section="sources">
         <h3 className="text-caption font-bold" style={{ color: INK }}>
-          {en ? "Sources" : "출처"}
+          {WEB_BRIEF_REFERENCES_LABEL[en ? "en" : "ko"]}
         </h3>
         {sources.length === 0 ? (
           <EmptyLine text={en ? "No source was tied to this matter." : "이 사안에 붙은 근거가 없습니다."} />

@@ -74,11 +74,11 @@ function modelText(overrides: Record<string, unknown> = {}): string {
     summary:
       "러시아 측이 오리히우 점령을 주장했지만, 독립 기관은 그 지역 지상 활동을 보고하지 않았다. 어느 쪽도 결정적 근거를 내지 못한 상태다.",
     sections: {
-      what: ["러시아 측은 점령했다고 주장했다[[1]][[2]]."],
-      independent: ["미국 연구기관은 {{q:3}}라고 썼다."],
-      divide: ["기관마다 강조점이 다르다[[3]]."],
-      consensus: ["올해 뚜렷한 전진이 없었다는 데는 여러 기관이 같은 결론에 닿는다."],
-      analysis: ["이 부분은 위 근거에서 이끌어 낸 추론이다. 점령 주장은 보고 단계에 머문다."],
+      market: ["러시아 측은 점령했다고 주장했다[[1]][[2]]."],
+      empirical: ["이 사안에는 실시간으로 확인된 실물·거시 지표가 없다."],
+      official: ["미국 연구기관은 {{q:3}}라고 썼다."],
+      counter: ["현장 영상이 확인되어 주장과 어긋나면 가설이 반증된다[[1]]."],
+      conclusion: ["점령 주장은 아직 보고 단계에 머문다[[1]]."],
     },
     watch: ["현장 영상이 나오는가", "양측이 발표하는가", "공격 기록이 이어지는가"],
     limits: ["근거 3건으로 썼다.", "제목과 요약만 봤다.", "자료 없음은 아무 일도 없었다는 뜻이 아니다."],
@@ -118,8 +118,8 @@ describe("POST /api/deep-report/brief", () => {
     const { POST } = await import("./route");
     const first = (await (await POST(request(body))).json()) as { source: string; brief: { sections: { paragraphs: string[] }[] } };
     expect(first.source).toBe("claude");
-    expect(first.brief.sections[1]!.paragraphs[0]).toContain("[3]");
-    expect(first.brief.sections[1]!.paragraphs[0]).not.toContain("Neither Russian");
+    expect(first.brief.sections[2]!.paragraphs[0]).toContain("[3]");
+    expect(first.brief.sections[2]!.paragraphs[0]).not.toContain("Neither Russian");
     const second = (await (await POST(request(body))).json()) as { source: string };
     expect(second.source).toBe("cache");
   });
@@ -128,11 +128,11 @@ describe("POST /api/deep-report/brief", () => {
     env.key = "test-key";
     claude.text = modelText({
       sections: {
-        what: ["없는 근거를 인용했다[[9]]. 러시아 측은 점령했다고 주장했다[[1]]."],
-        independent: ["미국 연구기관은 {{q:3}}라고 썼다."],
-        divide: ["기관마다 강조점이 다르다[[3]]."],
-        consensus: ["뚜렷한 전진이 없었다는 데는 여러 기관이 같은 결론에 닿는다."],
-        analysis: ["이 부분은 위 근거에서 이끌어 낸 추론이다."],
+        market: ["없는 근거를 인용했다[[9]]. 러시아 측은 점령했다고 주장했다[[1]]."],
+        empirical: ["이 사안에는 실시간으로 확인된 실물·거시 지표가 없다."],
+        official: ["미국 연구기관은 {{q:3}}라고 썼다."],
+        counter: ["현장 영상이 확인되면 가설이 반증된다[[1]]."],
+        conclusion: ["점령 주장은 보고 단계에 머문다[[1]]."],
       },
     });
     const { POST } = await import("./route");
@@ -150,11 +150,11 @@ describe("POST /api/deep-report/brief", () => {
     env.key = "test-key";
     claude.text = modelText({
       sections: {
-        what: ["없는 근거를 인용했다[[9]]."],
-        independent: ["{{q:3}}"],
-        divide: ["기관마다 강조점이 다르다."],
-        consensus: ["뚜렷한 전진이 없었다는 데는 여러 기관이 같은 결론에 닿는다."],
-        analysis: ["이 부분은 위 근거에서 이끌어 낸 추론이다."],
+        market: ["없는 근거를 인용했다[[9]]."],
+        empirical: ["{{q:3}}"],
+        official: ["기관마다 강조점이 다르다."],
+        counter: ["뚜렷한 전진이 없었다는 데는 여러 기관이 같은 결론에 닿는다."],
+        conclusion: ["이 부분은 위 근거에서 이끌어 낸 추론이다."],
       },
     });
     const { POST } = await import("./route");
@@ -192,11 +192,11 @@ describe("POST /api/deep-report/brief", () => {
         thesis: "점령 주장을 뒷받침하는 독립 근거는 아직 없다.",
         summary: "러시아 측이 점령을 주장했지만 독립 기관은 지상 활동을 보고하지 않았다.",
         sections: [
-          { id: "what", paragraphs: ["러시아 측은 점령했다고 주장했다[1]."] },
-          { id: "independent", paragraphs: ["미국 연구기관은 그 지역 활동을 보고하지 않았다고 썼다[3]."] },
-          { id: "divide", paragraphs: ["기관마다 강조점이 다르다[3]."] },
-          { id: "consensus", paragraphs: ["뚜렷한 전진이 없었다는 데는 여러 기관이 같은 결론에 닿는다."] },
-          { id: "analysis", paragraphs: ["이 부분은 위 근거에서 이끌어 낸 추론이다."] },
+          { id: "market", paragraphs: ["러시아 측은 점령했다고 주장했다[1]."] },
+          { id: "empirical", paragraphs: ["이 사안에는 실시간 실물·거시 지표가 없다."] },
+          { id: "official", paragraphs: ["미국 연구기관은 그 지역 활동을 보고하지 않았다고 썼다[3]."] },
+          { id: "counter", paragraphs: ["현장 영상이 확인되면 가설이 반증된다[1]."] },
+          { id: "conclusion", paragraphs: ["점령 주장은 보고 단계에 머문다[1]."] },
         ],
         watch: ["현장 영상이 나오는가", "양측이 발표하는가", "공격 기록이 이어지는가"],
         limits: ["근거 3건으로 썼다.", "제목과 요약만 봤다."],
@@ -230,5 +230,72 @@ describe("POST /api/deep-report/brief", () => {
     const [kind, , , options] = cacheWrite.mock.calls[0] as [string, string, unknown, { ttlMs: number }];
     expect(kind).toBe("deep-report-brief");
     expect(options.ttlMs).toBeGreaterThan(6 * 60 * 60_000);
+  });
+
+  it("실시간 논문 요청도 받고, 같은 스냅샷은 캐시로 답하며 수치가 바뀐 새 스냅샷은 모델을 다시 부른다", async () => {
+    env.key = "test-key";
+    cacheRead.mockResolvedValue(null);
+    claude.text = JSON.stringify({
+      thesis: "호르무즈 확률 급등은 실물 지표와 공식 문서가 어긋난 상태다.",
+      summary: "Polymarket은 확률을 34.0%로 매기고 24시간 12.4%p 움직였다. Kalshi와는 7.0%p 차이를 보였다. 실물 지표와 공식 문서를 견줘 검증한다.",
+      sections: {
+        market: ["Polymarket 확률은 24시간 12.4%p 올랐고 Kalshi와는 7.0%p 차이를 보였다[[1]]."],
+        empirical: ["국제통화기금 PortWatch에 따르면 호르무즈 통항은 기준선 대비 41.0% 늘었다[[2]]."],
+        official: ["1차 공식 문서는 제재 현행 유지에 머문다[[3]]."],
+        counter: ["확률이 21.6%로 되돌아가면 일시적 충격으로 읽는다[[1]]."],
+        conclusion: ["확률 34.0%가 유지되는지가 다음 관측 지표다[[1]]."],
+      },
+      watch: ["확률이 되돌아가는지", "해협 통과량 다음 갱신", "새 공식 문서가 나오는지"],
+      limits: ["근거 4건으로 썼다.", "실시간 값은 스냅샷 시각 기준이다."],
+    });
+    const liveBody = {
+      lang: "ko",
+      anchorKind: "live",
+      title: "호르무즈 봉쇄가 1월 안에 발표될까?",
+      dateLabel: "2026-12-19 16:20 KST",
+      counts: { checked: 0, confirmed: 0, likely: 0, noData: 0, articles: 1, official: 1, research: 0, markets: 1, signals: 1 },
+      marketRows: [
+        {
+          venue: "Polymarket",
+          question: "호르무즈 봉쇄가 1월 안에 발표될까?",
+          url: "https://polymarket.com/e/hormuz",
+          probabilityPct: 34,
+          changePp24h: 12.4,
+          volumeUsd: 1_200_000,
+          causeKind: "news",
+          cause: "Reuters",
+          kalshiProbabilityPct: 27,
+          kalshiSpreadPp: 7,
+          kalshiUrl: null,
+          daysToClose: 12,
+        },
+      ],
+      signalRows: [
+        { label: "호르무즈 통항", value: "+41.0%", detail: "최근 7일 일평균 21.0척", source: "IMF PortWatch", url: "https://site.test/chokepoints", tone: "alert" },
+      ],
+      marketState: "ok",
+      signalState: "ok",
+      snapshotId: "live:m1:aaa",
+      officialDocs: [{ org: "미국 재무부 해외자산통제국(OFAC)", title: "Iran Sanctions Update", date: "2026-12-18", url: "https://example.gov/ofac", summary: null }],
+      researchItems: [],
+      articles: [{ org: "Reuters", title: "Iran closes strait", date: "2026-12-19", url: "https://news.test/a", summary: null }],
+      gaps: [],
+      checks: ["확률이 되돌아가는지", "해협 통과량 다음 갱신", "새 공식 문서"],
+    };
+    const { POST } = await import("./route");
+    const first = (await (await POST(request(liveBody))).json()) as { source: string; brief: { sections: { id: string }[] } };
+    expect(first.source).toBe("claude");
+    expect(first.brief.sections.map((s) => s.id)).toEqual(["market", "empirical", "official", "counter", "conclusion"]);
+    expect(claudeCall).toHaveBeenCalledTimes(1);
+
+    const again = (await (await POST(request(liveBody))).json()) as { source: string };
+    expect(again.source).toBe("cache");
+    expect(claudeCall).toHaveBeenCalledTimes(1);
+
+    const moved = (await (
+      await POST(request({ ...liveBody, title: "호르무즈 봉쇄가 1월 안에 발표될까? 다시", snapshotId: "live:m1:bbb" }))
+    ).json()) as { source: string };
+    expect(moved.source).toBe("claude");
+    expect(claudeCall).toHaveBeenCalledTimes(2);
   });
 });

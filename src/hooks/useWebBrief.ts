@@ -43,7 +43,10 @@ export function useWebBrief(input: WebBriefInput | null): WebBriefView {
   const [loading, setLoading] = useState(false);
   const [remoteSource, setRemoteSource] = useState<string | null>(null);
   const requestKey = useMemo(
-    () => (input ? `${input.anchorKind}:${input.title}:${sources.map((s) => s.url ?? s.title).join(",")}` : ""),
+    () =>
+      input
+        ? `${input.anchorKind}:${input.title}:${input.snapshotId ?? ""}:${sources.map((s) => s.url ?? s.title).join(",")}`
+        : "",
     [input, sources],
   );
 

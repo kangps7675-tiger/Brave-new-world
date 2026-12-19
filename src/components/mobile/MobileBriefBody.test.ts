@@ -9,11 +9,11 @@ const brief: WebBriefView = {
     thesis: "핵심 한 줄입니다.",
     summary: "요약 첫 문단입니다[1].",
     sections: [
-      { id: "what", paragraphs: ["미국이 문서를 냈습니다[1]."] },
-      { id: "independent", paragraphs: ["CSIS는 이렇게 썼습니다[2]."] },
-      { id: "divide", paragraphs: ["갈리는 곳입니다."] },
-      { id: "consensus", paragraphs: ["합의와 쟁점입니다."] },
-      { id: "analysis", paragraphs: ["분석입니다."] },
+      { id: "market", paragraphs: ["질문이 시장에서 움직였습니다[1]."] },
+      { id: "empirical", paragraphs: ["실물 지표입니다."] },
+      { id: "official", paragraphs: ["CSIS는 이렇게 썼습니다[2]."] },
+      { id: "counter", paragraphs: ["반증 조건입니다."] },
+      { id: "conclusion", paragraphs: ["결론입니다."] },
     ],
     watch: ["첫 신호", "둘째 신호", "셋째 신호"],
     limits: ["한계 한 줄"],
@@ -32,9 +32,19 @@ const render = (over: Record<string, unknown> = {}) =>
   renderToString(createElement(MobileBriefBody, { en: false, brief, idPrefix: "t-src", ...over }));
 
 describe("모바일 심층 본문", () => {
-  it("웹과 같은 장 이름을 같은 순서로 그린다", () => {
+  it("웹과 같은 논문형 6단 장 이름을 같은 순서로 그린다", () => {
     const html = render();
-    const order = ["한 문단 요약", "무슨 일이 있었나", "독립 분석은 무엇이라고 하나", "큰 그림에서 기관들이 갈리는 곳", "어디까지가 합의이고 어디부터가 쟁점인가", "이 보고서를 쓴 쪽의 분석", "앞으로 확인할 신호", "이 보고서의 한계", "출처"];
+    const order = [
+      "초록 (Abstract)",
+      "문제 제기와 시장 가격 반영",
+      "실물·거시 실증 근거",
+      "1차 공식 문서와 연구기관 대조",
+      "반론 및 대안 가설",
+      "결론·검증 기준 및 참고문헌",
+      "앞으로 확인할 신호",
+      "이 보고서의 한계",
+      "참고문헌",
+    ];
     let at = -1;
     for (const label of order) {
       const next = html.indexOf(label, at + 1);
@@ -61,7 +71,9 @@ describe("모바일 심층 본문", () => {
 
   it("영어 화면은 한국어 틀 말을 남기지 않는다", () => {
     const html = render({ en: true, brief: { ...brief, body: { ...brief.body!, thesis: "x", summary: "Summary text[1].", sections: brief.body!.sections.map((s) => ({ ...s, paragraphs: ["Para."] })), watch: ["a", "b", "c"], limits: ["l"] }, sources: brief.sources.map((s) => ({ ...s, org: "US", date: "Dec 9, 2026" })) } });
-    expect(html).toContain("What happened");
+    expect(html).toContain("Thesis and market pricing");
+    expect(html).toContain("Abstract");
+    expect(html).toContain("References");
     expect(html).not.toMatch(/[가-힣]/);
   });
 });

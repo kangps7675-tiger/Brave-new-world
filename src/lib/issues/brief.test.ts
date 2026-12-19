@@ -70,8 +70,9 @@ describe("장기 사안 → 심층 보고서 요청", () => {
     expect(input).not.toBeNull();
     const brief = fallbackWebBrief(input!, webBriefSourcesOf(input!));
     expect(brief.sections.map((s) => s.paragraphs.length > 0)).toEqual([true, true, true, true, true]);
-    expect(brief.sections[1]!.paragraphs.join(" ")).not.toContain("Tehran has kept enrichment above 60 percent.");
-    expect(brief.sections[1]!.paragraphs.join(" ")).toContain("[3]");
+    // 3장(1차 공식 문서와 연구기관 대조)에 근거 번호가 서고, 확인된 인용문은 본문이 아니라 참고문헌에 있다
+    expect(brief.sections[2]!.paragraphs.join(" ")).not.toContain("Tehran has kept enrichment above 60 percent.");
+    expect(brief.sections[2]!.paragraphs.join(" ")).toContain("[3]");
   });
 
   it("규칙 글: '가장 최근 자료'는 종류와 상관없이 발행이 가장 늦은 글이다", () => {
