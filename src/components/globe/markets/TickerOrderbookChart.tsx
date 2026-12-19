@@ -190,8 +190,8 @@ export function TickerOrderbookChartPanel({
       ) : null}
       <p className="mt-1 font-mono text-micro leading-snug text-cv-termMuted">
         {en
-          ? "Values: prior close, daily bars (Yahoo Finance · FRED). Bars count daily closes, not order-book size."
-          : "값: 전일 대비 일봉(Yahoo Finance · FRED). 막대는 일봉 종가 횟수이며 호가 잔량이 아닙니다."}
+          ? "Values: prior close, daily bars (Yahoo Finance · US Federal Reserve). Bars count daily closes, not order-book size."
+          : "값: 전일 대비 일봉(Yahoo Finance · 미 연준 공식 통계). 막대는 일봉 종가 횟수이며 호가 잔량이 아닙니다."}
       </p>
     </div>
   );

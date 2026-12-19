@@ -116,7 +116,8 @@ describe("TickerOrderbookChartPanel — 선물·옵션·환율 호가창 스타�
     expect(html).toContain("▲ +6.00%"); // 100 → 106
     expect(html).toContain("data-ob-stats");
     expect(html).toContain("일간 변동성 σ");
-    expect(html).toContain("일봉(Yahoo Finance · FRED)");
+    expect(html).toContain("일봉(Yahoo Finance · 미 연준 공식 통계)");
+    expect(html).not.toContain("FRED");
   });
 
   it("속보 시점 차트 열기 버튼은 콜백을 줬을 때만 나온다", () => {

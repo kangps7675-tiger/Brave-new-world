@@ -90,6 +90,12 @@ describe("M2 유동성 그래프", () => {
     expect(html).toContain("data-m2-weekly");
     expect(html).toContain("$23.40T");
     expect(html).toContain("https://fred.stlouisfed.org/series/M2SL");
+    expect(html).toContain("미 연준 공식 통계 (M2 통화량)");
+    expect(html).toContain("미 연준(세인트루이스 연은) 원문 ↗");
+    expect(html).toContain("주간 M2");
+    expect(html).not.toContain("FRED");
+    expect(html).not.toContain("M2SL ");
+    expect(html).not.toContain("WM2NS");
   });
 
   it("YoY가 마이너스면 빨강으로 칠한다", () => {
@@ -151,7 +157,9 @@ describe("M2 유동성 그래프", () => {
     expect(html).toContain("M2 liquidity");
     expect(html).toContain("3M ann.");
     expect(html).toContain("base 2025-10");
-    expect(html).toContain("FRED M2SL");
+    expect(html).toContain("US Federal Reserve (M2 Money Supply)");
+    expect(html).toContain("US Federal Reserve Source ↗");
+    expect(html).not.toContain("FRED");
     expect(html).not.toMatch(/[가-힣]/);
   });
 

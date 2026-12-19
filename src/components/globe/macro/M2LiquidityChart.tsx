@@ -14,7 +14,7 @@ import { areaChartGeometry, type AreaChartGeometry } from "@/lib/orderbookChart"
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 /**
- * M2 통화량 유동성 — 미국 M2(FRED M2SL) 최신 조 달러·YoY·3개월 연환산을 터미널 영역 그래프로.
+ * M2 통화량 유동성 — 미 연준 공식 통계(M2 통화량, FRED M2SL)의 최신 조 달러·YoY·3개월 연환산을 터미널 영역 그래프로.
  *
  * 위 칸은 접히는 한 줄(요약: `$23.53T · YoY +4.4%`), 펼치면 24개월 영역 그래프와
  * YoY 보조 스파크라인이 나온다. 주간 WM2NS는 받았을 때만 한 줄 덧붙인다.
@@ -288,7 +288,7 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
 
       {payload.weekly.ok && payload.weekly.latestTrillion != null ? (
         <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 font-mono text-micro" data-m2-weekly>
-          <span className={DESK_LABEL}>WM2NS</span>
+          <span className={DESK_LABEL}>{en ? "Weekly M2" : "주간 M2"}</span>
           <span className={`${DESK_NUM} text-cv-text2`}>{formatM2Trillion(payload.weekly.latestTrillion)}</span>
           <span className={`${DESK_NUM} text-cv-termMuted`}>{payload.weekly.latestDate}</span>
           {payload.weekly.weeklyChangeBn != null ? (
@@ -302,8 +302,8 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
 
       <p className="mt-1 text-micro leading-snug text-cv-termMuted">
         {en
-          ? "FRED M2SL monthly, by observation month. Released with a lag of several weeks. 3M ann. = (latest ÷ three months earlier)^4 − 1."
-          : "FRED M2SL 월간, 관측월 기준. 발표는 몇 주 늦습니다. 3개월 연환산 = (최신 ÷ 3개월 전)^4 − 1."}{" "}
+          ? "US Federal Reserve (M2 Money Supply) monthly, by observation month. Released with a lag of several weeks. 3M ann. = (latest ÷ three months earlier)^4 − 1."
+          : "미 연준 공식 통계 (M2 통화량) 월간, 관측월 기준. 발표는 몇 주 늦습니다. 3개월 연환산 = (최신 ÷ 3개월 전)^4 − 1."}{" "}
         <a
           href={M2_SERIES_URL}
           target="_blank"
@@ -311,7 +311,7 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
           className="underline decoration-dotted underline-offset-2 hover:text-cv-termText"
           data-m2-source
         >
-          {en ? "FRED M2SL ↗" : "FRED M2SL 원문 ↗"}
+          {en ? "US Federal Reserve Source ↗" : "미 연준(세인트루이스 연은) 원문 ↗"}
         </a>
       </p>
     </>
