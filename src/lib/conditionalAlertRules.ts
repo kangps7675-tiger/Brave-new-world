@@ -900,6 +900,33 @@ export type ParsedConditionalRules = {
   dropped: number;
 };
 
+/**
+ * 규칙 객체 하나를 읽는다 — 저장된 JSON과 서버 구독 API가 같은 검사를 쓴다.
+ * 깨진 규칙은 null이다.
+ */
+export function parseConditionalRuleObject(raw: unknown): ConditionalRule | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Record<string, unknown>;
+  const id = typeof item.id === "string" && item.id.trim() ? item.id.trim().slice(0, 64) : null;
+  const label = typeof item.label === "string" && item.label.trim() ? item.label.trim() : null;
+  const legsRaw = Array.isArray(item.legs) ? item.legs : [];
+  const first = parseLeg(legsRaw[0]);
+  const second = legsRaw.length > 1 ? parseLeg(legsRaw[1]) : undefined;
+  if (!id || !label || !first || (legsRaw.length > 1 && !second)) return null;
+  const cooldownMs = finiteNumber(item.cooldownMs);
+  return {
+    id,
+    label: label.slice(0, 80),
+    enabled: item.enabled !== false,
+    createdAt: finiteNumber(item.createdAt) ?? 0,
+    cooldownMs: cooldownMs != null && cooldownMs >= 0 ? cooldownMs : DEFAULT_RULE_COOLDOWN_MS,
+    lastTriggeredAt: finiteNumber(item.lastTriggeredAt),
+    triggerCount: Math.max(0, Math.trunc(finiteNumber(item.triggerCount) ?? 0)),
+    presetId: typeof item.presetId === "string" && item.presetId ? item.presetId.slice(0, 64) : null,
+    legs: second ? [first, second] : [first],
+  };
+}
+
 /** 저장된 JSON 하나를 규칙 목록으로 읽는다. 깨진 규칙은 버리고 수를 센다 */
 export function parseConditionalRules(raw: string | null | undefined): ParsedConditionalRules {
   if (!raw) return { rules: [], dropped: 0 };
@@ -914,32 +941,12 @@ export function parseConditionalRules(raw: string | null | undefined): ParsedCon
   const rules: ConditionalRule[] = [];
   let dropped = 0;
   for (const item of box.rules) {
-    if (!item || typeof item !== "object") {
+    const rule = parseConditionalRuleObject(item);
+    if (!rule) {
       dropped += 1;
       continue;
     }
-    const raw = item as Record<string, unknown>;
-    const id = typeof raw.id === "string" && raw.id.trim() ? raw.id : null;
-    const label = typeof raw.label === "string" && raw.label.trim() ? raw.label : null;
-    const legsRaw = Array.isArray(raw.legs) ? raw.legs : [];
-    const first = parseLeg(legsRaw[0]);
-    const second = legsRaw.length > 1 ? parseLeg(legsRaw[1]) : undefined;
-    if (!id || !label || !first || (legsRaw.length > 1 && !second)) {
-      dropped += 1;
-      continue;
-    }
-    const cooldownMs = finiteNumber(raw.cooldownMs);
-    rules.push({
-      id,
-      label: label.slice(0, 80),
-      enabled: raw.enabled !== false,
-      createdAt: finiteNumber(raw.createdAt) ?? 0,
-      cooldownMs: cooldownMs != null && cooldownMs >= 0 ? cooldownMs : DEFAULT_RULE_COOLDOWN_MS,
-      lastTriggeredAt: finiteNumber(raw.lastTriggeredAt),
-      triggerCount: Math.max(0, Math.trunc(finiteNumber(raw.triggerCount) ?? 0)),
-      presetId: typeof raw.presetId === "string" && raw.presetId ? raw.presetId : null,
-      legs: second ? [first, second] : [first],
-    });
+    rules.push(rule);
   }
   // 같은 id가 두 번 있으면 뒤엣것을 버린다 — 목록 키가 겹치지 않게
   const seen = new Set<string>();

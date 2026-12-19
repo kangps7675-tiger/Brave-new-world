@@ -66,6 +66,15 @@ import {
 } from "../../../src/lib/native/pushToken";
 import { dispatchSitrepDigestPush } from "./sitrepPush";
 import {
+  disableConditionalAlerts,
+  listConditionalAlerts,
+  renderConditionalUnsubscribePage,
+  runConditionalAlerts,
+  subscribeConditionalAlert,
+  unsubscribeConditionalAlert,
+  type ConditionalUnsubscribeResult,
+} from "./conditionalAlerts";
+import {
   appendAisHistory,
   appendMilAdsbHistory,
   pruneTrackHistory,
@@ -270,6 +279,19 @@ async function runFastAlerts(env: IngestEnv): Promise<void> {
   if (live) out.push(`liveuamap=${live.ok ? "ok" : "fail"}`);
   const feeds = await warmEndpoint(env.NEWFEEDS_SYNC_URL, env, "newfeeds-iran");
   if (feeds) out.push(`newfeeds=${feeds.ok ? "ok" : "fail"}`);
+  try {
+    // 창을 닫아도 울리는 교차 조건 경보 — 활성 구독이 없으면 D1 한 번 읽고 끝난다
+    const cond = await runConditionalAlerts(env);
+    if (cond.evaluated > 0 || cond.failed > 0 || cond.disabled > 0 || cond.skipped) {
+      out.push(
+        `condAlerts=eval${cond.evaluated} trig${cond.triggered} push${cond.pushSent} mail${cond.emailSent} fail${cond.failed}` +
+          (cond.disabled > 0 ? ` off${cond.disabled}` : "") +
+          (cond.skipped ? ` skip=${cond.skipped}` : ""),
+      );
+    }
+  } catch (error) {
+    out.push(`condAlertsErr=${error instanceof Error ? error.message : "failed"}`);
+  }
   console.log(`[fast-alerts] ${out.join(" ")}`);
 }
 
@@ -1048,6 +1070,14 @@ const worker = {
           pushUnsubscribe: "POST /push/unsubscribe (body endpoint)",
           pushNativeSubscribe: "POST /push/native/subscribe (public; body token,platform=android|ios,lang)",
           pushSend: "POST /push/send (Bearer INGEST_CRON_SECRET; body title,body,url,tag)",
+          conditionalAlertsSubscribe:
+            "POST /conditional-alerts/subscribe (public; body clientKey,rule,channel=push|email,pushEndpoint?,email?,lang?)",
+          conditionalAlertsList: "GET /conditional-alerts/subscribe?clientKey= (활성 구독 목록)",
+          conditionalAlertsDisable: "DELETE /conditional-alerts/subscribe (body clientKey,ruleId?,channel?)",
+          conditionalAlertsUnsubscribe:
+            "GET or POST /conditional-alerts/unsubscribe?token= (메일 원클릭 해지)",
+          conditionalAlertsEvaluate:
+            "POST /conditional-alerts/evaluate (Bearer INGEST_CRON_SECRET; body dryRun? — 지금 바로 판정·발송)",
           emailSubscribe: "POST /email/subscribe (public; body email,lang)",
           emailConfirm: "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다)",
           emailUnsubscribe: "GET or POST /email/unsubscribe?token= (일간 브리핑 열쇠는 일간만, 심층 보고서 열쇠는 심층만 해지)",
@@ -1175,6 +1205,86 @@ const worker = {
       } catch (error) {
         return Response.json(
           { ok: false, error: error instanceof Error ? error.message : "send failed" },
+          { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/conditional-alerts/subscribe") {
+      try {
+        if (request.method === "POST") {
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") {
+            return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+          }
+          const result = await subscribeConditionalAlert(env.DB, body);
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        if (request.method === "GET") {
+          const result = await listConditionalAlerts(env.DB, url.searchParams.get("clientKey") ?? "");
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        if (request.method === "DELETE") {
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") {
+            return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+          }
+          const result = await disableConditionalAlerts(env.DB, body);
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "conditional alerts failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
+        );
+      }
+    }
+
+    if (
+      url.pathname === "/conditional-alerts/unsubscribe" &&
+      (request.method === "GET" || request.method === "POST")
+    ) {
+      try {
+        const token = (url.searchParams.get("token") ?? "").trim();
+        const result: ConditionalUnsubscribeResult = await unsubscribeConditionalAlert(env.DB, token);
+        const wantJson =
+          request.method === "POST" ||
+          url.searchParams.get("format") === "json" ||
+          (request.headers.get("accept") || "").includes("application/json");
+        if (wantJson) {
+          return Response.json(
+            { ok: result.state === "unsubscribed", state: result.state },
+            { status: result.state === "unsubscribed" ? 200 : 404, headers: { "cache-control": "no-store" } },
+          );
+        }
+        return new Response(renderConditionalUnsubscribePage(result), {
+          status: result.state === "unsubscribed" ? 200 : 404,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "referrer-policy": "no-referrer",
+            "cache-control": "no-store",
+          },
+        });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "unsubscribe failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
+        );
+      }
+    }
+
+    if (url.pathname === "/conditional-alerts/evaluate" && request.method === "POST") {
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      try {
+        const body = (await request.json().catch(() => null)) as { dryRun?: unknown } | null;
+        const result = await runConditionalAlerts(env, { dryRun: body?.dryRun === true });
+        return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "evaluate failed" },
           { status: 500 },
         );
       }

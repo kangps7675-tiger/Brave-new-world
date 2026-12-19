@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   BETA_FUNNEL,
   getBetaFunnelServerSnapshot,
@@ -37,6 +37,7 @@ import {
   subscribeConditionalRules,
 } from "@/lib/conditionalRulesStore";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { ConditionalAlertsDeliveryPanel } from "@/components/globe/ConditionalAlertsDeliveryPanel";
 import { LineIcon } from "@/components/ui/LineIcon";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
@@ -332,6 +333,7 @@ export function ConditionalAlertsView({
   onToggleRule,
   onRemoveRule,
   onOpenPro,
+  deliverySlot,
 }: {
   lang: LabelLanguage;
   rules: readonly ConditionalRule[];
@@ -343,6 +345,8 @@ export function ConditionalAlertsView({
   onToggleRule: (id: string, enabled: boolean) => void;
   onRemoveRule: (id: string) => void;
   onOpenPro: () => void;
+  /** 「창 닫아도 알림 받기」 칸 — 저장소와 붙은 패널이 넣고, SSR 테스트는 비워 둔다 */
+  deliverySlot?: ReactNode;
 }) {
   const en = lang === "en";
   const limit = proPreview ? Number.POSITIVE_INFINITY : FREE_RULE_LIMIT;
@@ -451,6 +455,8 @@ export function ConditionalAlertsView({
           );
         })}
       </div>
+
+      {deliverySlot}
 
       {rules.length === 0 ? (
         <p className="px-2.5 pb-2 font-mono text-micro leading-snug text-cv-termMuted" data-conditional-empty>
@@ -791,6 +797,7 @@ export function ConditionalAlertsPanel({ lang }: { lang: LabelLanguage }) {
       onToggleRule={(id, enabled) => setConditionalRuleEnabled(id, enabled)}
       onRemoveRule={(id) => removeConditionalRule(id)}
       onOpenPro={() => openProEarlyBirdModal()}
+      deliverySlot={<ConditionalAlertsDeliveryPanel rules={rules} lang={lang} />}
     />
   );
 }

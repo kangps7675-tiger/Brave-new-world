@@ -60,6 +60,8 @@ export const RATE_PRESETS = {
   /** 적중 기록표 쓰기 — 급변 알림이 울릴 때만 불린다(마켓당 3분 쉼이 이미 있다) */
   /** 화면 번역 프록시 — 요청 하나가 최대 40건이라 한 IP가 분당 이만큼이면 사람이 읽는 속도를 넘는다 */
   translateText: { key: "translate-text", limit: 30, windowMs: 60_000 },
+  /** 교차 조건 경보 서버 구독 — 규칙 저장·목록·해지. 남용·D1 증식 방지용 */
+  conditionalAlerts: { key: "conditional-alerts", limit: 30, windowMs: 60_000 },
   polymarketTrackRecordWrite: { key: "pm-track-record-write", limit: 20, windowMs: 60_000 },
   /** 1차 출처 생존 상태 — 5분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
   pipelineHealth: { key: "pipeline-health", limit: 30, windowMs: 60_000 },

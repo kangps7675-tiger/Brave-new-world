@@ -680,3 +680,14 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - **발동**: `pushFlashAlert({kind:"breaking", category:"rule"})` — 하늘색(sky, `#38bdf8`) 톤, 분류 이름 「교차 조건 경보」, 소리는 거시 «차-칭». 배너를 누르면 시장 보드를 열어 이 칸을 보여 준다(`conditionalRulesFocus`). 브라우저 알림은 이미 허용된 경우에만 함께 띄우고 스스로 권한을 묻지 않는다. 랜딩 막·부팅 로딩 중에는 발동을 미룬다(기록도 하지 않는다).
 - **무료 범위**: 무료는 규칙 2개(`FREE_RULE_LIMIT`)까지이고, 넘으면 프로 안내만 붙인다(이미 만든 규칙은 잠그지 않는다). 베타 테스터(Pro 미리보기)는 제한이 없다.
 - **한계**: 실제 화면에서 만들어 보고 발동시켜 보지 못했다(샌드박스에 WebGL이 없다). 마켓 조건은 목록 상위 20건 안에서만 찾으므로 그 밖으로 밀려난 마켓 id 규칙은 「마켓 없음」으로 남는다(프리셋은 키워드로 찾아 목록이 바뀌어도 이어진다). Flash 중복 제거(6시간)가 같은 제목의 발동을 삼킬 수 있고, 그때도 쉬는 시간은 기록된다. 폰 UI에는 시장 보드가 없어 배너를 눌러도 칸이 열리지 않는다(배너의 값은 그대로 보인다). 숫자 임계값은 모두 사람이 정한 시작값이다.
+
+### 창 닫아도 알림 받기 — 서버 푸시·메일 (2026-12-19)
+
+탭을 닫아도 울리게, 켜 둔 규칙을 ingest Worker D1에 올려 두고 5분 크론이 대신 판정해 Web Push 또는 이메일로 보낸다. 브라우저 localStorage 규칙은 그대로 원본이고, 「창 닫아도 알림 받기」 칸(`ConditionalAlertsDeliveryPanel`, 판넬 프리셋 아래)으로 연결한 규칙만 서버에 올라간다.
+
+- **D1** `drizzle/0061_conditional_alert_subscriptions.sql` · `conditionalAlertSubscriptions`(schema.ts): `client_key`, `rule_id`, `rule_json`, `channel`(push|email), `push_endpoint`, `email`, `lang`, `unsubscribe_token`, `enabled`, `last_triggered_at`, `cooldown_until`(UTC ISO). 인덱스 `(enabled, cooldown_until)`·`(unsubscribe_token)`·`(push_endpoint)`·`(email)`·유일 `(client_key, rule_id, channel)`.
+- **API**: `POST/GET/DELETE /api/conditional-alerts`(Next 라우트 → Worker `/conditional-alerts/subscribe`), `GET/POST /api/conditional-alerts/unsubscribe?token=`(Worker가 만든 해지 쪽지·JSON, RFC 8058 `List-Unsubscribe-Post`). IP 분당 30회(`RATE_PRESETS.conditionalAlerts`). 푸시 endpoint는 `push_subscriptions`에 이미 저장된 허용 호스트만, 키는 `push_subscriptions`에서 읽는다.
+- **화면** `src/lib/conditionalAlertDelivery.ts` + `ConditionalAlertsDeliveryPanel.tsx`: 웹 푸시는 `ensurePushSubscription({requestIfNeeded:true})`로 권한·구독을 받은 뒤 켜 둔 규칙을 올린다. 이메일은 주소 + 동의 체크. 규칙을 새로 켜거나 끄면 `reconcileConditionalDelivery`가 올리고 내린다. 메일 해지 링크로 서버에서 꺼지면 다음 확인 때 `notice:"unsubscribed"`로 알리고 스스로 다시 올리지 않는다.
+- **크론** `workers/cron-ingest/src/conditionalAlerts.ts` → `runFastAlerts`(5분): 쿨다운이 끝난 활성 구독만 읽고, 규칙이 쓰는 갈래만 사이트의 기존 읽기 API(`/api/polymarket`·`layers/strait-transit`·`power-grid`·`eu-gas-storage`·`macro-desk`·`stock-tickers`·`official-records?tier=1`·`dsca-fms`)에서 받아 화면과 같은 `evaluateConditionalRule`로 판정한다. 추가 유료 API 호출 없음. 수동 트리거 `POST /conditional-alerts/evaluate`(Bearer `INGEST_CRON_SECRET`, `dryRun`).
+- **발송**: push는 `sendPushToSubscription`(구독 하나만, 404·410이면 `push_subscriptions` 삭제 + 구독 끔), email은 `sendMail`(Resend, 다크 터미널 헤더+라이트 카드, `List-Unsubscribe` 헤더와 본문 링크). 보내면 `cooldown_until`을 6시간 뒤로, 한 번 발동 규칙(`cooldownMs=0`)은 끈다. 실패는 30분 뒤 재시도. 남용 방어로 구독자당 5규칙·이메일당 5규칙·표 전체 5,000행·1회 평가 500행.
+- **한계**: 실제 브라우저 권한·푸시 서비스 수신과 Resend 실발송은 샌드박스에서 확인하지 못했고, 단위·라우트 테스트로만 검증했다.

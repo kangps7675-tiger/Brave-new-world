@@ -256,6 +256,12 @@ export type IngestEnv = {
    * 비우면 구독 접수 시점의 워커 주소를 쓰고, 하루 발송은 건너뛴다.
    */
   EMAIL_PUBLIC_BASE?: string;
+  /**
+   * 교차 조건 경보가 판정에 쓰는 시세·통계·공고를 받아 올 사이트 주소.
+   * 비우면 EMAIL_BRIEF_FEED_BASE, 그것도 비면 EMAIL_PUBLIC_BASE를 쓴다.
+   * 부르는 곳은 사이트가 이미 화면에 뿌리는 읽기 전용 API(같은 캐시)라 추가 유료 호출이 없다.
+   */
+  CONDITIONAL_ALERT_FEED_BASE?: string;
   /** "false"/"0"/"off"면 하루 다이제스트를 보내지 않는다. 구독 접수·확인은 그대로다. */
   EMAIL_DIGEST_ENABLED?: string;
   /**
