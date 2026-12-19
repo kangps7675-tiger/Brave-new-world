@@ -1,4 +1,4 @@
-import { translateWithProviders } from "@/lib/translateProviders";
+import { translateWithGuard } from "@/lib/translateGuard";
 import { isMostlyEnglish, isMostlyKorean, mapPool } from "@/lib/koreanTranslate";
 import type { PersonRecord } from "./attribution";
 
@@ -8,7 +8,8 @@ import type { PersonRecord } from "./attribution";
  * 화면이 한국어면 영어·중국어·러시아어·일본어 기사도 한국어로, 영어면 비영어 기사를 영어로 옮긴다.
  * 지어내지 않는다. 번역 공급자(DeepL → Google Cloud → gtx, 화면 요청이라 값이 드는 Anthropic은 쓰지 않는다)가 답하지 못하면
  * 원문을 그대로 두고 번역 칸을 비운다. 화면은 그때 원문 제목을 보여주고, 브라우저 번역으로 한 번 더 시도한다.
- * 한 사람을 열 때마다 같은 제목을 다시 번역하지 않도록 프로세스 안에 기억한다.
+ * 한 사람을 열 때마다 같은 제목을 다시 번역하지 않도록 프로세스 안에 기억하고, 그 바깥은 화면 번역과 같은
+ * 길목(translateWithGuard — D1 30일 캐시 · 동시 요청 합치기 · 하루 글자 수 상한)을 지난다.
  */
 const USER_AGENT = "ConflictViewBot/1.0 (leadership statement translation)";
 const MAX_CACHE = 4000;
@@ -29,14 +30,14 @@ async function translate(text: string, lang: Target, deadline: number): Promise<
   if (remembered) return remembered;
   if (Date.now() > deadline) return null;
   try {
-    const out = await translateWithProviders(trimmed, lang, { userAgent: USER_AGENT });
-    if (!out?.text) return null;
-    cache.set(key, out.text);
+    const res = await translateWithGuard({ text: trimmed, target: lang, userAgent: USER_AGENT });
+    if (!res?.text) return null;
+    cache.set(key, res.text);
     if (cache.size > MAX_CACHE) {
       const oldest = cache.keys().next().value;
       if (oldest) cache.delete(oldest);
     }
-    return out.text;
+    return res.text;
   } catch {
     return null;
   }

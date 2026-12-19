@@ -1,11 +1,5 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { translateWithProviders } from "@/lib/translateProviders";
-import {
-  readSharedTranslation,
-  reserveTranslateBudget,
-  usesPaidTranslation,
-  writeSharedTranslation,
-} from "@/lib/translateGuard";
+import { translateWithGuard } from "@/lib/translateGuard";
 import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import { hasCyrillicMilitaryTerm, normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "@/lib/militaryTerms";
 
@@ -105,22 +99,10 @@ async function fetchTranslationDirect(
   text: string,
   targetLang: LabelLanguage,
 ): Promise<string> {
-  // 같은 글은 D1에 남은 번역을 쓴다. 워커 인스턴스가 달라도 요금이 한 번만 나간다.
-  const shared = await readSharedTranslation(targetLang, text);
-  if (shared) return shared;
-
-  // 요금이 드는 공식 API는 하루 글자 수 상한을 넘으면 부르지 않고 원문을 돌려준다.
-  const paid = usesPaidTranslation();
-  if (paid && !(await reserveTranslateBudget(text.length))) return text;
-
-  // 공식 API 키가 있으면 DeepL → Google Cloud 순, 없거나 실패하면 비공식 gtx. (translateProviders.ts)
-  const result = await translateWithProviders(text, targetLang, {
-    userAgent: TRANSLATE_USER_AGENT,
-  });
-  if (!result) return text;
-  // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.
-  if (result.provider !== "gtx") await writeSharedTranslation(targetLang, text, result.text);
-  return result.text;
+  // D1 30일 캐시 → 동시 요청 합치기 → 유료 공급자면 하루 글자 수 상한 → 공급자 호출을 한 길목으로 지난다.
+  // 상한에 막히면 원문을 그대로 돌려준다.
+  const result = await translateWithGuard({ text, target: targetLang, userAgent: TRANSLATE_USER_AGENT });
+  return result?.text ?? text;
 }
 
 async function fetchTranslation(text: string, targetLang: LabelLanguage): Promise<string> {

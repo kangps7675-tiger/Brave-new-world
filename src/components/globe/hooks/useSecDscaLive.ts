@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { visibleInterval } from "@/lib/visibleInterval";
 import type { DscaFmsFeedPayload } from "@/lib/dscaFms";
 import type { SecFilingsFeedPayload } from "@/lib/secFilings";
 
@@ -107,14 +108,15 @@ export function useSecDscaLive(enabled: boolean = true): { sec: SecFeedState; ds
 
     void loadSec();
     void loadDsca();
-    const timer = window.setInterval(() => {
+    // 배경 탭에서는 멈추고, 돌아오면 바로 한 번 갱신한다
+    const stop = visibleInterval(() => {
       void loadSec();
       void loadDsca();
     }, REFRESH_MS);
 
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

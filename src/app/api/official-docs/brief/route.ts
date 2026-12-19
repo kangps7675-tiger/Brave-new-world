@@ -6,6 +6,8 @@
  *   묶어 쓴다. 신호는 `collectBriefCrossSignals`가 짧은 타임아웃으로 모으고, 못 본 축은 못 봤다고 남긴다.
  * - 같은 문서 + 언어는 2시간 칸 캐시에 두어 중복 과금을 막는다(교차 신호가 낡지 않을 만큼만).
  *   메모리 캐시가 비어 있으면 D1(llm_result_cache)에서 먼저 찾는다 — 워커 인스턴스가 달라도 같은 글을 다시 사 오지 않는다.
+ * - 캐시가 빈 순간에 같은 문서 요청이 몰려도 이 프로세스에서는 한 번만 부른다(단일 실행 합치기).
+ *   모든 인스턴스를 합쳐 하루 Claude 호출 수(LLM_DAILY_CAP, 기본 100)를 넘기면 규칙 폴백으로 돌려준다.
  * - 세 칸으로 줄이는 경량 작업이라 경량 모델(ANTHROPIC_LIGHT_MODEL, 기본 Haiku)을 쓴다.
  * - 키 없음·스텁·타임아웃·형식 오류는 모두 `rule-fallback` 이고, 이때도 교차 신호 숫자로 만든 규칙 폴백
  *   문장을 함께 돌려준다. 화면이 빈 칸으로 남지 않는다.
@@ -17,6 +19,7 @@ import { isApiStubMode } from "@/lib/apiStubMode";
 import { getAnthropicLightModel, getServerAnthropicApiKey, isLlmDocBriefEnabled } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
+import { reserveLlmDailyCall, withLlmSingleFlight } from "@/lib/llm/llmCallGuard";
 import { buildDocBriefSystem, buildDocBriefUser } from "@/lib/llm/docBriefPrompt";
 import { briefCacheKey, getCachedBrief, setCachedBrief } from "@/lib/officialDocs/briefCache";
 import type { CrossSignalReport } from "@/lib/officialDocs/briefCrossSignals";
@@ -110,44 +113,80 @@ export async function POST(request: NextRequest) {
   }
 
   // 교차 신호는 API 키와 상관없이 모은다. 폴백 문장도 이 숫자로 쓴다.
-  const cross = await collectBriefCrossSignals(input);
+  type BriefOutcome =
+    | { kind: "claude"; brief: DocBrief; model: string }
+    | { kind: "cache"; brief: DocBrief; model?: string; rule?: boolean }
+    | { kind: "rule-fallback"; reason: string; cross: CrossSignalReport };
 
-  const apiKey = getServerAnthropicApiKey();
-  if (!apiKey) {
-    const response = ruleFallback("no-server-key", input, lang, cross);
-    setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
-    return response;
-  }
-  if (!isLlmDocBriefEnabled()) {
-    const response = ruleFallback("disabled", input, lang, cross);
-    setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
-    return response;
-  }
+  // 같은 문서·언어를 동시에 수백 명이 열어도 이 프로세스에서는 Claude 호출과 교차 신호 수집이 한 번만 돈다.
+  const outcome = await withLlmSingleFlight<BriefOutcome>(`official-doc-brief:${key}`, async () => {
+    const raced = getCachedBrief(key);
+    if (raced) {
+      return {
+        kind: "cache",
+        brief: raced.brief,
+        model: raced.model,
+        ...(raced.model === "rule" ? { rule: true } : {}),
+      };
+    }
+    const racedStored = await readLlmCache<DocBrief>("official-doc-brief", key);
+    if (racedStored) {
+      setCachedBrief(key, racedStored.value, racedStored.model ?? "cache");
+      return { kind: "cache", brief: racedStored.value, model: racedStored.model ?? undefined };
+    }
 
-  const result = await callClaudeMessages({
-    apiKey,
-    system: buildDocBriefSystem(lang),
-    user: buildDocBriefUser(input, lang, cross),
-    // 문서 하나를 세 칸으로 줄이는 경량 작업 — 긴 서사가 필요 없다
-    model: getAnthropicLightModel(),
-    maxTokens: 1100,
+    const cross = await collectBriefCrossSignals(input);
+
+    const apiKey = getServerAnthropicApiKey();
+    if (!apiKey) {
+      setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
+      return { kind: "rule-fallback", reason: "no-server-key", cross };
+    }
+    if (!isLlmDocBriefEnabled()) {
+      setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
+      return { kind: "rule-fallback", reason: "disabled", cross };
+    }
+
+    // 하루 전체 Claude 호출 상한 — 넘으면 크레딧을 더 쓰지 않고 규칙 폴백으로 돌려준다.
+    // 규칙 폴백은 2시간 칸 메모리 캐시에 둔다 — 상한에 걸린 동안 방문자마다 교차 신호를 다시 모으지 않게.
+    if (!(await reserveLlmDailyCall())) {
+      setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
+      return { kind: "rule-fallback", reason: "daily-llm-cap", cross };
+    }
+
+    const result = await callClaudeMessages({
+      apiKey,
+      system: buildDocBriefSystem(lang),
+      user: buildDocBriefUser(input, lang, cross),
+      // 문서 하나를 세 칸으로 줄이는 경량 작업 — 긴 서사가 필요 없다
+      model: getAnthropicLightModel(),
+      maxTokens: 1100,
+    });
+
+    if (!result.ok) {
+      const reason = result.rateLimited ? "upstream-rate-limited" : result.insufficientFunds ? "upstream-billing" : "upstream-error";
+      setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
+      return { kind: "rule-fallback", reason, cross };
+    }
+
+    const brief = parseDocBriefText(result.text);
+    if (!brief) {
+      setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
+      return { kind: "rule-fallback", reason: "invalid-response", cross };
+    }
+
+    setCachedBrief(key, brief, result.model);
+    await writeLlmCache("official-doc-brief", key, brief, { model: result.model, ttlMs: D1_CACHE_TTL_MS });
+    return { kind: "claude", brief, model: result.model };
   });
 
-  if (!result.ok) {
-    const reason = result.rateLimited ? "upstream-rate-limited" : result.insufficientFunds ? "upstream-billing" : "upstream-error";
-    const response = ruleFallback(reason, input, lang, cross);
-    setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
-    return response;
-  }
-
-  const brief = parseDocBriefText(result.text);
-  if (!brief) {
-    const response = ruleFallback("invalid-response", input, lang, cross);
-    setCachedBrief(key, fallbackDocBrief(input, lang === "en", cross), "rule");
-    return response;
-  }
-
-  setCachedBrief(key, brief, result.model);
-  await writeLlmCache("official-doc-brief", key, brief, { model: result.model, ttlMs: D1_CACHE_TTL_MS });
-  return noStore({ ok: true, source: "claude", brief, model: result.model });
+  if (outcome.kind === "rule-fallback") return ruleFallback(outcome.reason, input, lang, outcome.cross);
+  const cachedRule = outcome.kind === "cache" && outcome.rule === true;
+  return noStore({
+    ok: true,
+    source: cachedRule ? "rule-fallback" : outcome.kind,
+    ...(cachedRule ? { reason: "cached-rule" } : {}),
+    brief: outcome.brief,
+    ...(outcome.model ? { model: outcome.model } : {}),
+  });
 }

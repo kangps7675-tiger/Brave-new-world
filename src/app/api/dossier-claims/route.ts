@@ -3,6 +3,8 @@
  *
  * - 서버 키(ANTHROPIC_API_KEY)만 쓴다. 유저 BYOK 헤더는 받지 않는다(과금 경로 혼용 금지).
  * - 같은 eventId + 언어는 6시간 서버 캐시에 두어 중복 과금을 막는다(프로세스 수명 LRU + D1).
+ * - 캐시가 빈 순간에 같은 사건 요청이 몰려도 이 프로세스에서는 한 번만 부른다(단일 실행 합치기).
+ *   모든 인스턴스를 합쳐 하루 Claude 호출 수(LLM_DAILY_CAP, 기본 100)를 넘기면 규칙 폴백으로 돌려준다.
  * - 사건 하나를 쟁점 몇 줄로 나누는 경량 작업이라 경량 모델(ANTHROPIC_LIGHT_MODEL, 기본 Haiku)을 쓴다.
  * - 키 없음·스텁·타임아웃·형식 오류는 모두 `rule-fallback` — 화면은 규칙 표를 그대로 유지한다.
  */
@@ -17,6 +19,7 @@ import {
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
+import { reserveLlmDailyCall, withLlmSingleFlight } from "@/lib/llm/llmCallGuard";
 import {
   buildDossierClaimsSystem,
   buildDossierClaimsUser,
@@ -120,28 +123,56 @@ export async function POST(request: NextRequest) {
   if (!apiKey) return ruleFallback("no-server-key");
   if (!isLlmDossierClaimsEnabled()) return ruleFallback("disabled");
 
-  const result = await callClaudeMessages({
-    apiKey,
-    system: buildDossierClaimsSystem(),
-    user: buildDossierClaimsUser(facts),
-    model: getAnthropicLightModel(),
-    maxTokens: 1600,
+  type ClaimOutcome =
+    | { kind: "claude"; matrix: ClaimMatrix; model: string }
+    | { kind: "cache"; matrix: ClaimMatrix; model?: string }
+    | { kind: "fallback"; reason: string };
+
+  // 같은 사건·언어를 동시에 수백 명이 열어도 이 프로세스에서는 Claude 호출이 한 번만 나간다.
+  const outcome = await withLlmSingleFlight<ClaimOutcome>(`dossier-claims:${key}`, async () => {
+    const raced = cacheGet(key);
+    if (raced) return { kind: "cache", matrix: raced.matrix, model: raced.model };
+    const racedStored = await readLlmCache<ClaimMatrix>("dossier-claims", key);
+    if (racedStored) {
+      cacheSet(key, racedStored.value, racedStored.model ?? "cache");
+      return { kind: "cache", matrix: racedStored.value, model: racedStored.model ?? undefined };
+    }
+
+    // 하루 전체 Claude 호출 상한 — 넘으면 크레딧을 더 쓰지 않고 규칙 표로 돌려준다
+    if (!(await reserveLlmDailyCall())) return { kind: "fallback", reason: "daily-llm-cap" };
+
+    const result = await callClaudeMessages({
+      apiKey,
+      system: buildDossierClaimsSystem(),
+      user: buildDossierClaimsUser(facts),
+      model: getAnthropicLightModel(),
+      maxTokens: 1600,
+    });
+
+    if (!result.ok) {
+      return {
+        kind: "fallback",
+        reason: result.rateLimited
+          ? "upstream-rate-limited"
+          : result.insufficientFunds
+            ? "upstream-billing"
+            : "upstream-error",
+      };
+    }
+
+    const matrix = parseClaimMatrixText(result.text);
+    if (!matrix) return { kind: "fallback", reason: "invalid-response" };
+
+    cacheSet(key, matrix, result.model);
+    await writeLlmCache("dossier-claims", key, matrix, { model: result.model, ttlMs: CACHE_TTL_MS });
+    return { kind: "claude", matrix, model: result.model };
   });
 
-  if (!result.ok) {
-    return ruleFallback(
-      result.rateLimited
-        ? "upstream-rate-limited"
-        : result.insufficientFunds
-          ? "upstream-billing"
-          : "upstream-error",
-    );
-  }
-
-  const matrix = parseClaimMatrixText(result.text);
-  if (!matrix) return ruleFallback("invalid-response");
-
-  cacheSet(key, matrix, result.model);
-  await writeLlmCache("dossier-claims", key, matrix, { model: result.model, ttlMs: CACHE_TTL_MS });
-  return noStore({ ok: true, source: "claude", matrix, model: result.model });
+  if (outcome.kind === "fallback") return ruleFallback(outcome.reason);
+  return noStore({
+    ok: true,
+    source: outcome.kind,
+    matrix: outcome.matrix,
+    ...(outcome.model ? { model: outcome.model } : {}),
+  });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   frictionEpisodeById,
   frictionEpisodeWarGeometry,
@@ -346,8 +347,8 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
 
   useEffect(() => {
     if (!isEconomyViewer) return;
-    const timer = window.setInterval(() => setFinancialHubTick((n) => n + 1), 60_000);
-    return () => window.clearInterval(timer);
+    // 배경 탭에서는 멈춘다 — 금융 거점 마커 시각은 돌아올 때 한 번 바로 맞춘다
+    return visibleInterval(() => setFinancialHubTick((n) => n + 1), 60_000, { immediateOnResume: false });
   }, [isEconomyViewer]);
 
   const financialHubMarkers = useMemo(

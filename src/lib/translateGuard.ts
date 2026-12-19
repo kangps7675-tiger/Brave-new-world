@@ -2,7 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { translateDailyUsage } from "@/db/schema";
 import type { AppDb } from "@/db/client";
-import { configuredProviders } from "@/lib/translateProviders";
+import { configuredProviders, translateWithProviders } from "@/lib/translateProviders";
+import type { TranslateProvider } from "@/lib/translateProviders";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
@@ -36,9 +37,14 @@ export function dailyCharBudget(env: Env = process.env): number {
   return Number.isFinite(raw) && raw >= 0 && env.TRANSLATE_DAILY_CHAR_BUDGET?.trim() ? Math.floor(raw) : TRANSLATE_DEFAULT_DAILY_CHARS;
 }
 
+/** 요금이 드는 공급자가 첫째로 잡히는가. `paid: true` 면 값이 드는 Anthropic 도 후보에 들어간다 */
+export function usesPaidProvider(env: Env = process.env, opts: { paid?: boolean } = {}): boolean {
+  return configuredProviders(env, opts)[0] !== "gtx";
+}
+
 /** 요금이 드는 공식 공급자가 첫째로 잡히는가 */
 export function usesPaidTranslation(env: Env = process.env): boolean {
-  return configuredProviders(env)[0] !== "gtx";
+  return usesPaidProvider(env, { paid: false });
 }
 
 function dayKey(now: number): string {
@@ -61,6 +67,75 @@ export async function readSharedTranslation(lang: LabelLanguage, text: string): 
 
 export async function writeSharedTranslation(lang: LabelLanguage, text: string, out: string): Promise<void> {
   await writeLlmCache("translation", await sharedTranslationKey(lang, text), out, { ttlMs: SHARED_TTL_MS });
+}
+
+/* ──────────────── 서버 번역 공통 길목 — D1 캐시 · 동시 요청 합치기 · 하루 글자 수 상한 ──────────────── */
+
+/** 길목을 지난 번역 결과. provider 가 cache 면 D1 에 있던 글이다 */
+export type GuardedTranslateResult = { text: string; provider: TranslateProvider | "cache" };
+
+export type GuardedTranslateOptions = {
+  text: string;
+  target: LabelLanguage;
+  userAgent: string;
+  env?: Env;
+  fetchImpl?: typeof fetch;
+  /** 값이 드는 Anthropic 까지 허용할지. 결과를 D1·DB에 저장하는 서버 경로만 켠다 */
+  paid?: boolean;
+  now?: number;
+};
+
+/**
+ * 같은 글을 지금 다른 요청이 번역 중이면 그 약속을 나눠 쓴다.
+ * 공식 문서 제목(translateOnRead)·인물 발언(translateRecords)·화면 번역(koreanTranslate)이
+ * 서로 다른 길로 들어와도 이 지도 하나를 지난다 — 동시에 500명이 같은 제목을 열어도 공급자는 한 번만 불린다.
+ */
+const sharedInFlight = new Map<string, Promise<GuardedTranslateResult | null>>();
+
+/**
+ * 서버에서 번역을 부르는 모든 길이 지나야 하는 길목.
+ *  1) D1 30일 공용 캐시(같은 글은 어느 인스턴스에서도 다시 번역하지 않는다)
+ *  2) 진행 중인 같은 글의 약속 공유(동시 유료 호출 합치기)
+ *  3) 요금이 드는 공급자면 D1 원자적 하루 글자 수 상한 예약 — 넘으면 부르지 않고 null
+ *  4) 공식 API 결과는 D1 에 남긴다(gtx 결과는 남기지 않는다 — 키를 넣은 뒤에도 계속 쓰이면 안 된다)
+ *
+ * 상한에 막히거나 공급자가 실패하면 null. 부르는 쪽이 원문을 그대로 둔다.
+ */
+export async function translateWithGuard(opts: GuardedTranslateOptions): Promise<GuardedTranslateResult | null> {
+  const text = opts.text.trim();
+  if (!text) return null;
+  const key = `${opts.target}:${opts.paid ? "paid" : "std"}:${text}`;
+  const running = sharedInFlight.get(key);
+  if (running) return running;
+
+  const task = (async (): Promise<GuardedTranslateResult | null> => {
+    const env = opts.env ?? process.env;
+    const shared = await readSharedTranslation(opts.target, text);
+    if (shared) return { text: shared, provider: "cache" };
+
+    if (usesPaidProvider(env, { paid: opts.paid })) {
+      const allowed = await reserveTranslateBudget(text.length, opts.now, env);
+      if (!allowed) return null;
+    }
+
+    const result = await translateWithProviders(text, opts.target, {
+      env,
+      fetchImpl: opts.fetchImpl,
+      userAgent: opts.userAgent,
+      paid: opts.paid,
+    });
+    if (!result) return null;
+    // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.
+    if (result.provider !== "gtx") await writeSharedTranslation(opts.target, text, result.text);
+    return result;
+  })();
+
+  sharedInFlight.set(key, task);
+  try {
+    return await task;
+  } finally {
+    if (sharedInFlight.get(key) === task) sharedInFlight.delete(key);
+  }
 }
 
 /* ───────────────────────── 하루 글자 수 상한 (D1 원자적 카운터) ───────────────────────── */
@@ -252,6 +327,7 @@ export function resetTranslateGuardForTests(): void {
   storeOverride = null;
   unavailableUntil = 0;
   warned.clear();
+  sharedInFlight.clear();
 }
 
 /** 테스트가 저장소를 갈아 끼우거나 되돌릴 때 */

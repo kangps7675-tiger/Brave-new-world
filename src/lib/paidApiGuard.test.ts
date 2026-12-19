@@ -70,10 +70,10 @@ afterEach(() => {
 });
 
 describe("상한 기본값과 환경변수", () => {
-  it("기본 상한은 ADS-B 4,000회/일 · MarineTraffic 2,000회/일이다", () => {
-    expect(PAID_API_DEFAULT_DAILY_CAPS.adsb).toBe(4_000);
+  it("기본 상한은 ADS-B 25회/일 · MarineTraffic 2,000회/일이다", () => {
+    expect(PAID_API_DEFAULT_DAILY_CAPS.adsb).toBe(25);
     expect(PAID_API_DEFAULT_DAILY_CAPS.marinetraffic).toBe(2_000);
-    expect(dailyCapFor("adsb", {})).toBe(4_000);
+    expect(dailyCapFor("adsb", {})).toBe(25);
     expect(dailyCapFor("marinetraffic", {})).toBe(2_000);
   });
 
@@ -84,8 +84,8 @@ describe("상한 기본값과 환경변수", () => {
   });
 
   it("숫자가 아니거나 음수인 환경변수는 무시하고 기본값으로 돌아간다", () => {
-    expect(dailyCapFor("adsb", { PAID_API_DAILY_CAP_ADSB: "abc" })).toBe(4_000);
-    expect(dailyCapFor("adsb", { PAID_API_DAILY_CAP_ADSB: "-3" })).toBe(4_000);
+    expect(dailyCapFor("adsb", { PAID_API_DAILY_CAP_ADSB: "abc" })).toBe(25);
+    expect(dailyCapFor("adsb", { PAID_API_DAILY_CAP_ADSB: "-3" })).toBe(25);
     expect(dailyCapFor("adsb", { PAID_API_DAILY_CAP_ADSB: "0" })).toBe(0);
   });
 

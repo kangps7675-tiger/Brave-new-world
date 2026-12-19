@@ -288,4 +288,33 @@ describe("POST /api/official-docs/brief", () => {
     expect(callClaudeMessages).not.toHaveBeenCalled();
     expect(cacheRead).toHaveBeenCalledWith("official-doc-brief", expect.any(String));
   });
+
+  it("같은 문서 요청 5개가 동시에 들어와도 Claude 는 한 번만 부른다", async () => {
+    callClaudeMessages.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return { ok: true, text: JSON.stringify(VALID_BRIEF), model: "claude-haiku-test" };
+    });
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => post(body({ sourceId: "us:concurrent" }))),
+    );
+    expect(callClaudeMessages).toHaveBeenCalledTimes(1);
+    expect(results.every((r) => r.json.source === "claude")).toBe(true);
+  });
+
+  it("하루 전체 Claude 호출 상한에 닿으면 Claude 를 부르지 않고 규칙 폴백으로 답한다", async () => {
+    callClaudeMessages.mockResolvedValue({ ok: true, text: JSON.stringify(VALID_BRIEF), model: "claude-haiku-test" });
+    process.env.LLM_DAILY_CAP = "0";
+    try {
+      const res = await post(body({ sourceId: "us:daily-cap" }));
+      expect(res.json.source).toBe("rule-fallback");
+      expect(res.json.reason).toBe("daily-llm-cap");
+      expect(callClaudeMessages).not.toHaveBeenCalled();
+      // 상한에 걸린 동안은 규칙 폴백을 2시간 칸 메모리 캐시에 둔다 — 다음 요청은 교차 신호를 다시 모으지 않는다
+      const second = await post(body({ sourceId: "us:daily-cap" }));
+      expect(second.json.source).toBe("rule-fallback");
+      expect(second.json.reason).toBe("cached-rule");
+    } finally {
+      delete process.env.LLM_DAILY_CAP;
+    }
+  });
 });

@@ -229,13 +229,13 @@ export async function GET(request: Request) {
           note: DB_UNAVAILABLE_NOTE,
           ...(url.searchParams.get("debug") ? { error: message } : {}),
         },
-        { status: 200, headers: { "Cache-Control": "public, s-maxage=60" } },
+        { status: 200, headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } },
       );
     }
     console.error("[official-docs] 조회 실패:", message);
     return NextResponse.json(
       { docs: [], fetchedAt: new Date().toISOString(), ...(url.searchParams.get("debug") ? { error: message } : {}) },
-      { status: 200, headers: { "Cache-Control": "public, s-maxage=60" } },
+      { status: 200, headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } },
     );
   }
 }

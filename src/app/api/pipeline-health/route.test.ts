@@ -6,7 +6,8 @@ import type { PipelineHealthPayload } from "@/lib/pipelineHealth";
  * 파이프라인 생존 상태 경로 — 모듈을 세워 두고 «무엇을 내려 주고, 실패를 어떻게 적는가»만 본다.
  *
  * 핵심 계약
- *  - 상태 보고서를 그대로 내려 주고 캐시하지 않는다(no-store).
+ *  - 상태 보고서를 그대로 내려 주고, 엣지 CDN 에는 5분(swr 10분) 캐시한다(수십만 트래픽 방어).
+ *    실패(503)는 캐시하지 않는다(no-store).
  *  - 모듈이 터지면 「정상」이 아니라 503·ok:false로 답한다. 빈 sources로 가짜 상태를 만들지 않는다.
  *  - 한 IP가 분당 한도를 넘기면 429로 막는다.
  */
@@ -66,11 +67,15 @@ afterEach(() => {
 });
 
 describe("GET /api/pipeline-health", () => {
-  it("상태 보고서를 그대로 내려 주고 브라우저·CDN에 캐시하지 않는다", async () => {
+  it("상태 보고서를 그대로 내려 주고 엣지 CDN 에 5분 캐시한다", async () => {
     const { GET } = await import("./route");
     const res = await GET(get());
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    const cacheControl = res.headers.get("Cache-Control") ?? "";
+    expect(cacheControl).toContain("public");
+    expect(cacheControl).toContain("s-maxage=300");
+    expect(cacheControl).toContain("stale-while-revalidate=600");
+    expect(cacheControl).not.toContain("no-store");
     const body = (await res.json()) as PipelineHealthPayload;
     expect(body.ok).toBe(true);
     expect(body.sources).toHaveLength(1);
