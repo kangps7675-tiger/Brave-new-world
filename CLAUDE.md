@@ -744,3 +744,14 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - **크론** `workers/cron-ingest/src/conditionalAlerts.ts` → `runFastAlerts`(5분): 쿨다운이 끝난 활성 구독만 읽고, 규칙이 쓰는 갈래만 사이트의 기존 읽기 API(`/api/polymarket`·`layers/strait-transit`·`power-grid`·`eu-gas-storage`·`macro-desk`·`stock-tickers`·`official-records?tier=1`·`dsca-fms`)에서 받아 화면과 같은 `evaluateConditionalRule`로 판정한다. 추가 유료 API 호출 없음. 수동 트리거 `POST /conditional-alerts/evaluate`(Bearer `INGEST_CRON_SECRET`, `dryRun`).
 - **발송**: push는 `sendPushToSubscription`(구독 하나만, 404·410이면 `push_subscriptions` 삭제 + 구독 끔), email은 `sendMail`(Resend, 다크 터미널 헤더+라이트 카드, `List-Unsubscribe` 헤더와 본문 링크). 보내면 `cooldown_until`을 6시간 뒤로, 한 번 발동 규칙(`cooldownMs=0`)은 끈다. 실패는 30분 뒤 재시도. 남용 방어로 구독자당 5규칙·이메일당 5규칙·표 전체 5,000행·1회 평가 500행.
 - **한계**: 실제 브라우저 권한·푸시 서비스 수신과 Resend 실발송은 샌드박스에서 확인하지 못했고, 단위·라우트 테스트로만 검증했다.
+
+## 「PRIMARY RECORD · VERIFIED OSINT」 공식 1차 원문 스탬프 (2026-12-20)
+
+실제 공식 1차 원문을 보여 주는 자리에만 「PRIMARY RECORD · VERIFIED OSINT」 / 「1차 공식 원문 · 검증 출처」 스탬프와 기관명·공개 원문(PUBLIC RECORD) 한 줄을 단다. 가짜 기밀 표시(대외비·CONFIDENTIAL·TOP SECRET)와 정부 기관 인장·문양은 쓰지 않는다. 글자와 각진 이중 테두리(`rounded-none border-2 border-double`), 터미널 호박색·양피지 도장 붉은색만 쓴다.
+
+- **스탬프 문구** `src/lib/primaryRecordSource.ts`: `PRIMARY_RECORD_STAMP_EN`·`PRIMARY_RECORD_STAMP_KO`·`PRIMARY_RECORD_PUBLIC_LABEL`. 영어 화면은 `PUBLIC RECORD`, 한국어 화면은 「공개 원문」을 적고 한국어 화면에만 한국어 줄을 더한다.
+- **호스트 판별** `classifyPrimaryRecordUrl(url)`: 나라별 정부·군 도메인은 `officialSites.ts`의 `officialSiteFromHost`를 그대로 쓰고, 그 규칙 밖의 국제기구(CTBTO·OPCW·IMF·IMF PortWatch·UKMTO 등)·검찰·경찰(police.uk·generalbundesanwalt.de 등)·싱크탱크(CSIS·38 North·Chatham House·RUSI·Crisis Group·Carnegie·AGSI 등)만 따로 목록에 둔다. 일반 언론·통신·커뮤니티(Wikipedia·Wikimedia·Wikidata)·기업·행사 사이트는 null이다. 확실하지 않으면 null — 정부가 아닌 곳에는 달지 않는다. 판별은 호스트만 본다(주소 안 문구나 org 이름은 보지 않는다).
+- **공용 배지** `src/components/ui/PrimaryRecordBadge.tsx`: `href`가 http(s)면 배지 전체가 새 탭 원문 링크고, 없으면 링크 없는 span이다. 버튼·링크 안에 넣을 때는 `href`를 빼서 링크 안에 링크를 두지 않는다. `tone`은 dark(터미널 패널)·parchment(양피지 사건 파일·A4 전보).
+- **붙인 곳**: A4 공식 원문 창(`OfficialRecordA4Modal`) 머리말 도장(기존 `PRIMARY OFFICIAL RECORD // …` 도장을 바꿈)·「1등급 공식 원문 · A4」 줄 카드(`OfficialRecordsStrip`)·공식 문서 카드(`OfficialDocCard`)·사건 파일 「연관 근거」 1차 발표 묶음과 출처 각주·교차검증 축(`DossierCrossVerify`)·상황실 「1차 원문 근거」(`CrinkWatchWindow`)·첩보전 「공개 1차 근거」와 기관 수장 근거(`EspionageModal`). 사건 파일 보도·싱크탱크 묶음과 일반 매체 출처에는 달지 않는다.
+- **검증**: `src/lib/primaryRecordSource.test.ts`가 공식·비공식 호스트와 상황실·첩보전 실제 데이터를, `src/components/ui/PrimaryRecordBadge.test.ts`가 SSR 문구·링크·금지 표시·각 화면 적용을 지킨다.
+- **한계**: 실제 브라우저 화면(특히 A4 머리말 3줄 도장과 좁은 줄 카드 높이)은 보지 못했다(샌드박스에 WebGL 없음). 판별은 호스트 기준이라 정부가 아닌 새 도메인이나 정부 산하 기관의 별도 도메인은 목록에 넣기 전까지 배지가 빠진다(단정하지 않는 쪽을 택했다). `thebulletin.org`와 국영 통신(AA·WAM·QNA·신화)은 공식 원문으로 넣지 않았다.

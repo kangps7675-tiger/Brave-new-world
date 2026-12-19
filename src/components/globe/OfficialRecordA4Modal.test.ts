@@ -35,7 +35,12 @@ describe("A4 공식 원문 전보 창", () => {
     const html = render(false, [record()]);
     expect(html).toContain("data-official-record-a4");
     expect(html).toContain("OFFICIAL DISPATCH // PRIMARY RECORD");
-    expect(html).toContain("PRIMARY OFFICIAL RECORD // 1차 공식 원문");
+    expect(html).toContain("PRIMARY RECORD · VERIFIED OSINT");
+    expect(html).toContain("1차 공식 원문 · 검증 출처");
+    expect(html).toContain("data-primary-record-badge");
+    expect(html).toContain("data-primary-record-link=\"true\"");
+    expect(html).toContain("공개 원문");
+    expect(html).toContain("data-a4-stamp");
     expect(html).toContain("FROM:");
     expect(html).toContain("U.S. Department of the Treasury · Office of Foreign Assets Control (OFAC)");
     expect(html).toContain("SOURCE:");

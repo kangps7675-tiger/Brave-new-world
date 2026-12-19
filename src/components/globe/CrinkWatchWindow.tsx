@@ -18,6 +18,7 @@ import {
   crinkCardById,
   type CrinkAssetId,
   type CrinkCountryId,
+  type CrinkPrimarySource,
 } from "@/data/crinkWatch";
 import { crinkWatchPhotoById, type CrinkWatchPhoto } from "@/data/crinkWatchPhotos";
 import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
@@ -43,6 +44,8 @@ import {
 import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
 import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
 import type { NewsStreamItem } from "@/lib/news/types";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 
 const TERM = {
   bg: "#02040a",
@@ -99,6 +102,42 @@ function StatusBadge({ status, en }: { status: CrinkStatus; en: boolean }) {
       <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
       {CRINK_STATUS_LABEL[status][en ? "en" : "ko"]}
     </span>
+  );
+}
+
+/**
+ * 「1차 원문 근거」 목록 — 정부·군·국제기구·싱크탱크 공식 원문 호스트에만
+ * 「PRIMARY RECORD · VERIFIED OSINT」 스탬프를 단다. Wikipedia·Wikimedia·언론 주소는 그대로 둔다.
+ */
+function CrinkPrimarySourceList({ sources, en }: { sources: readonly CrinkPrimarySource[]; en: boolean }) {
+  return (
+    <ul className="space-y-1.5">
+      {sources.map((s) => {
+        const record = classifyPrimaryRecordUrl(s.url);
+        return (
+          <li key={s.url} className="flex flex-col items-start gap-1">
+            {record ? (
+              <PrimaryRecordBadge
+                en={en}
+                issuer={record.issuer}
+                href={s.url}
+                tone="dark"
+                size="sm"
+                authority={record.authority}
+              />
+            ) : null}
+            <a
+              href={s.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-micro leading-snug text-cv-termText2 underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+            >
+              {s.label} ↗
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -745,20 +784,7 @@ export function CrinkWatchWindow({
               <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
                 {en ? "Primary sources" : "1차 원문 근거"}
               </p>
-              <ul className="space-y-1">
-                {card.primarySources.map((s) => (
-                  <li key={s.url}>
-                    <a
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-micro leading-snug text-cv-termText2 underline decoration-1 underline-offset-2 hover:text-cv-amberText"
-                    >
-                      {s.label} ↗
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <CrinkPrimarySourceList sources={card.primarySources} en={en} />
               <p className="mt-2 font-mono text-micro leading-relaxed text-cv-termMuted">{safetyNote(en)}</p>
             </div>
           </div>
@@ -875,20 +901,7 @@ export function CrinkWatchWindow({
               <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
                 {en ? "Primary sources" : "1차 원문 근거"}
               </p>
-              <ul className="space-y-1">
-                {card.primarySources.map((s) => (
-                  <li key={s.url}>
-                    <a
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-micro leading-snug text-cv-termText2 underline decoration-1 underline-offset-2 hover:text-cv-amberText"
-                    >
-                      {s.label} ↗
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <CrinkPrimarySourceList sources={card.primarySources} en={en} />
               <p className="mt-2 font-mono text-micro leading-relaxed text-cv-termMuted">{safetyNote(en)}</p>
             </div>
           </div>

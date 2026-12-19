@@ -11,6 +11,8 @@ import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import { isMostlyEnglish } from "@/lib/koreanTranslate";
 import { recordA4Open } from "@/lib/betaFunnel";
 import { splitTranslationChunks } from "@/lib/translationChunks";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 
 export { safeHttpUrl };
 
@@ -261,7 +263,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
     else if (changed.length > 0) translationHint = "자동 번역 · 원문은 원문 보기";
   }
   const countries = record.countries.map((c) => countryDisplayName(c, en ? "en" : "ko")).filter(Boolean);
-  const stampLabel = en ? "PRIMARY OFFICIAL RECORD // ORIGINAL" : "PRIMARY OFFICIAL RECORD // 1차 공식 원문";
+  const primaryMatch = classifyPrimaryRecordUrl(record.sourceUrl);
   const direct = resolveAgencyDirectBadge({ sourceId: record.sourceId, source: record.source, agency: record.agency });
   const directKind = direct.kind;
   const directLabel = en ? direct.en : direct.ko;
@@ -352,15 +354,17 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
             </button>
           </div>
 
-          {/* 잉크 스탬프 */}
-          <div className="mt-2 flex justify-end pr-1">
-            <span
-              className="inline-block rotate-[-4deg] border-2 px-2 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em] opacity-80"
-              style={{ borderColor: STAMP_RED, color: STAMP_RED, borderStyle: "double", borderWidth: 3 }}
-              data-a4-stamp
-            >
-              {stampLabel}
-            </span>
+          {/* 잉크 스탬프 — PRIMARY RECORD · VERIFIED OSINT */}
+          <div className="mt-2 flex justify-end pr-1" data-a4-stamp>
+            <PrimaryRecordBadge
+              en={en}
+              issuer={record.agency}
+              href={sourceHref}
+              tone="parchment"
+              size="md"
+              authority={primaryMatch?.authority}
+              className="rotate-[-3deg] opacity-90"
+            />
           </div>
 
           <dl className="mt-2 space-y-0.5 font-mono text-micro leading-snug sm:text-meta" style={{ color: INK }}>

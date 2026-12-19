@@ -80,6 +80,8 @@ import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapsho
 import { BRAND_NAME } from "@/lib/brand";
 import { emitParchmentPageTurnSound } from "@/components/SoundEffectsBridge";
 import { OfficialRecordA4Button } from "@/components/globe/OfficialRecordA4Button";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 
 /**
@@ -281,19 +283,35 @@ function VaultDocList({
   rows,
   en,
   openInReader = false,
+  primaryRecord = false,
 }: {
   rows: readonly (DossierDocRow & { supports?: string | null })[];
   en: boolean;
   /** 싱크탱크·연구 묶음이면 제목을 누를 때 앱 안 양피지 리더로 본문을 연다 */
   openInReader?: boolean;
+  /** 「1차 발표 — 정부·군·국제기구」 묶음이면 공식 원문 호스트에만 스탬프를 단다 */
+  primaryRecord?: boolean;
 }) {
   return (
     <ul>
-      {rows.map((doc) => (
+      {rows.map((doc) => {
+        const primaryMatch = primaryRecord ? classifyPrimaryRecordUrl(doc.href) : null;
+        return (
         <li key={doc.id} className="border-b py-2 first:pt-0" style={{ borderColor: RULE_ROW }} data-dossier-doc>
           <p className="font-mono text-micro tabular-nums leading-snug" style={{ color: FAINT }}>
             {[doc.issuer, doc.date, doc.kindLabel].filter(Boolean).join(" · ")}
           </p>
+          {primaryMatch ? (
+            <PrimaryRecordBadge
+              en={en}
+              issuer={doc.issuer}
+              href={doc.href}
+              tone="parchment"
+              size="sm"
+              authority={primaryMatch.authority}
+              className="mt-1"
+            />
+          ) : null}
           {openInReader ? (
             <button
               type="button"
@@ -343,7 +361,8 @@ function VaultDocList({
           ) : null}
           <VaultDocLink doc={doc} en={en} />
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -434,7 +453,7 @@ function EvidenceGroupBlock({ group, en }: { group: EvidenceGroup; en: boolean }
           showNoDataLine={group.tier !== "research"}
         />
       ) : (
-        <VaultDocList rows={shown} en={en} openInReader={group.tier === "research"} />
+        <VaultDocList rows={shown} en={en} openInReader={group.tier === "research"} primaryRecord={group.tier === "primary"} />
       )}
       {hiddenCount > 0 ? (
         <button
@@ -1116,6 +1135,7 @@ export function ParchmentDossier({
                 <ul className="sm:columns-2 sm:gap-x-8">
                   {rows.map((row, i) => {
                     const expanded = openRow === row.id;
+                    const sourceMatch = classifyPrimaryRecordUrl(row.href);
                     return (
                       <li
                         key={row.id}
@@ -1139,6 +1159,17 @@ export function ParchmentDossier({
                                 {row.sourceType}
                               </span>
                             </p>
+                            {sourceMatch ? (
+                              <PrimaryRecordBadge
+                                en={en}
+                                issuer={row.preview.outlet || row.sourceType}
+                                href={row.href}
+                                tone="parchment"
+                                size="sm"
+                                authority={sourceMatch.authority}
+                                className="mt-1"
+                              />
+                            ) : null}
                             <p className="mt-1 text-body font-semibold leading-[1.5]" style={{ color: INK }}>
                               {tr(row.claim)}
                             </p>

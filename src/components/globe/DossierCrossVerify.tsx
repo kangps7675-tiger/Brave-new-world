@@ -8,6 +8,8 @@ import {
   type CrossBlock,
   type CrossVerifyResult,
 } from "@/lib/dossierCrossVerify";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 
 /**
  * 양피지 사건 파일의 교차검증 칸.
@@ -47,6 +49,11 @@ function AxisRow({ axis, en }: { axis: CrossAxis; en: boolean }) {
   const lang = en ? "en" : "ko";
   const label = CROSS_AXIS_LABEL[axis.id][lang];
   const state = CROSS_AXIS_STATE_LABEL[axis.state][lang];
+  // 교차검증에 붙은 링크 가운데 정부·군·국제기구·싱크탱크 공식 원문 호스트가 있을 때만 스탬프를 단다
+  const primaryUrl =
+    axis.links?.map((link) => link.url).find((url) => classifyPrimaryRecordUrl(url)) ??
+    (classifyPrimaryRecordUrl(axis.href) ? axis.href : null);
+  const primaryMatch = primaryUrl ? classifyPrimaryRecordUrl(primaryUrl) : null;
   return (
     <li className="border-b py-1.5" style={{ borderColor: RULE_ROW }} data-cross-axis={axis.id} data-cross-state={axis.state}>
       <p className="flex items-baseline gap-2">
@@ -63,6 +70,18 @@ function AxisRow({ axis, en }: { axis: CrossAxis; en: boolean }) {
       <p className="mt-0.5 text-micro leading-snug" style={{ color: axis.state === "unknown" ? MUTED : BODY }}>
         {axis.detail[lang]}
       </p>
+      {primaryMatch && primaryUrl ? (
+        <div className="mt-1">
+          <PrimaryRecordBadge
+            en={en}
+            issuer={primaryMatch.issuer}
+            href={primaryUrl}
+            tone="parchment"
+            size="sm"
+            authority={primaryMatch.authority}
+          />
+        </div>
+      ) : null}
       <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         {axis.links && axis.links.length > 0 ? (
           axis.links.map((link) => (

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useOfficialRecords } from "@/hooks/useOfficialRecords";
 import { OfficialRecordA4Modal, resolveAgencyDirectBadge } from "@/components/globe/OfficialRecordA4Modal";
 import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
 // 터미널 수신함(흑요석) 팔레트 — 종이색은 A4 공식 원문 창 안에만 남긴다
@@ -71,6 +73,14 @@ export function OfficialRecordsStrip({ en }: { en: boolean }) {
               title={en ? "Open the A4 official record" : "A4 공식 원문으로 열기"}
               data-official-record-strip-item
             >
+              <PrimaryRecordBadge
+                en={en}
+                issuer={record.agency}
+                tone="dark"
+                size="sm"
+                authority={classifyPrimaryRecordUrl(record.sourceUrl)?.authority}
+                className="mb-1"
+              />
               <span className="flex flex-wrap items-center gap-1.5 font-mono text-micro leading-none" style={{ color: FAINT }}>
                 <span className="border px-1 font-bold" style={{ borderColor: "rgba(245,158,11,0.5)", color: AMBER }}>
                   A4
