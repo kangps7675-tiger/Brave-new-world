@@ -358,3 +358,83 @@ describe("표기 도우미", () => {
     expect(coordLabel(-33.9, -70.6)).toBe("33.90°S 70.60°W");
   });
 });
+
+describe("AI 사이버 해킹 — 상황실 사이버 카드·속보수신함 사이버 필터", () => {
+  const aiCards = CRINK_WATCH_CARDS.filter((c) => c.kind === "cyber");
+
+  it("4국에 AI 사이버 카드가 하나씩 있고 공개 보고 기준을 밝힌다", () => {
+    expect(aiCards.map((c) => c.id).sort()).toEqual(
+      ["cn-ai-cyber", "ir-ai-cyber", "kp-ai-cyber", "ru-ai-cyber"].sort(),
+    );
+    expect(new Set(aiCards.map((c) => c.country))).toEqual(new Set(["kp", "cn", "ru", "ir"]));
+    for (const card of aiCards) {
+      expect(card.unconfirmedKo, card.id).toMatch(
+        /확정 판결이 아닙니다|법원 판결이 아닙니다|확정 귀속이 아닙니다|단정이 아닙니다/,
+      );
+      expect(card.keywords.length, card.id).toBeGreaterThan(5);
+    }
+  });
+
+  it("AI 악용 보도가 걸리면 상황실 카드가 경보로 서고 타임라인이 붙는다", () => {
+    const cn = CRINK_WATCH_CARDS.find((c) => c.id === "cn-ai-cyber")!;
+    const view = buildCardView(
+      cn,
+      [
+        news({
+          id: "ai1",
+          title: "China-Linked Hackers Use ARTEX AI Agents in ConnectWise Supply Chain Attack",
+          pubDate: "2026-12-19T21:00:00Z",
+        }),
+      ],
+      [],
+    );
+    expect(view.status).toBe("alert");
+    expect(view.news.map((n) => n.id)).toEqual(["ai1"]);
+
+    const kp = CRINK_WATCH_CARDS.find((c) => c.id === "kp-ai-cyber")!;
+    const kpView = buildCardView(
+      kp,
+      [
+        news({
+          id: "ai2",
+          title: "FBI: North Korean hackers use deepfake video calls to steal crypto",
+          pubDate: "2026-12-19T20:30:00Z",
+        }),
+      ],
+      [],
+    );
+    expect(kpView.status).toBe("alert");
+  });
+
+  it("속보수신함 사이버 필터가 AI 악용 헤드라인을 잡는다", () => {
+    const tags = crinkInboxTags("China-linked Storm-0940 used ARTEX AI agents in ConnectWise supply chain attack");
+    expect(tags).toContain("cyber");
+    expect(tags).toContain("crink");
+    expect(crinkCountryOfText("China-linked Storm-0940 used ARTEX AI agents")).toBe("cn");
+
+    const deepfake = crinkInboxTags("FBI: North Korean hackers use deepfake video calls to steal $400M in crypto");
+    expect(deepfake).toContain("cyber");
+    expect(deepfake).toContain("crink");
+
+    const rows = buildCrinkInboxRows({
+      items: [],
+      news: [
+        news({
+          id: "ai-cn",
+          title: "China-linked hackers use ARTEX AI agents in supply chain attack",
+          pubDate: "2026-12-19T22:00:00Z",
+        }),
+        news({
+          id: "ai-kp",
+          title: "North Korean hackers use deepfake video calls in crypto theft",
+          pubDate: "2026-12-19T21:00:00Z",
+        }),
+        news({ id: "plain", title: "AI chip sales grow in fourth quarter", pubDate: "2026-12-19T20:00:00Z" }),
+      ],
+      limit: 20,
+    });
+    const cyber = filterInboxRowsByTag(rows, "cyber");
+    expect(cyber.map((r) => r.id).sort()).toEqual(["ai-cn", "ai-kp"]);
+    expect(countInboxRowsByTag(rows).cyber).toBe(2);
+  });
+});

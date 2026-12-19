@@ -9,6 +9,7 @@ import {
   detectCrinkDiplomacy,
   toCrossBlock,
 } from "./crinkUnified";
+import { AI_CYBER_ATTRIBUTION_NOTE, classifyAiCyber } from "./aiCyber";
 import { buildCrossVerify } from "./dossierCrossVerify";
 import type { StackItem } from "./incidentStack/build";
 
@@ -30,7 +31,19 @@ describe("CRINK 사이버 공개 귀속 표", () => {
     expect(classifyCrinkCyber("CISA: Volt Typhoon prepositions in water systems")?.actor.id).toBe("volt-typhoon");
     expect(classifyCrinkCyber("Lazarus Group stole crypto")?.actor.id).toBe("lazarus");
     expect(classifyCrinkCyber("CyberAv3ngers targeted PLCs")?.actor.id).toBe("cyberav3ngers");
+    expect(classifyCrinkCyber("Storm-0940 used agentic AI against cloud systems")?.actor.id).toBe("storm-0940");
+    expect(classifyCrinkCyber("Proofpoint: TA419 phishes AI policy experts")?.actor.id).toBe("ta419");
+    expect(classifyCrinkCyber("Sapphire Sleet deepfake video calls")?.actor.id).toBe("lazarus");
     expect(classifyCrinkCyber("Nothing cyber here")).toBeNull();
+  });
+
+  it("AI 악용 사이버 해킹 기법을 읽고 공개 보고 기준임을 붙인다", () => {
+    expect(classifyAiCyber("FBI: North Korean hackers used deepfake video calls to steal crypto")?.tactic).toBe(
+      "deepfake",
+    );
+    expect(classifyAiCyber("China-aligned TA419 AI phishing targets policy experts")?.tactic).toBe("phishing");
+    expect(classifyAiCyber("Storm-0940 uses ARTEX agentic AI in supply chain attack")?.tactic).toBe("supply-chain");
+    expect(AI_CYBER_ATTRIBUTION_NOTE.ko).toContain("확정 판결이 아닙니다");
   });
 
   it("4국 언급·외교 채널·해협을 문장에서 읽는다", () => {
@@ -86,6 +99,32 @@ describe("buildCrinkUnifiedWatch — 통합 교차감시", () => {
     expect(quakeAxis?.detail.ko).toContain("영변");
     expect(watch!.quakeCards).toContain("영변 핵단지");
   });
+
+  it("AI 악용 사이버 해킹 문구만 있어도 사이버 축을 hit로 달고 귀속 유의를 적는다", () => {
+    const watch = buildCrinkUnifiedWatch({
+      text: "Chinese 'Terminator' bot ARTEX breaches 81 US government servers in AI crime wave",
+    });
+    expect(watch).toBeTruthy();
+    expect(watch!.aiCyber?.tactic).toBe("ai-enabled");
+    const cyber = watch!.axes.find((a) => a.id === "cyber");
+    expect(cyber?.state).toBe("hit");
+    expect(cyber?.detail.ko).toContain("AI 악용 사이버 해킹 신호");
+    expect(cyber?.detail.ko).toContain("확정 판결이 아닙니다");
+    expect(cyber?.detail.en).toContain("not a court finding");
+    const solo = buildCrinkUnifiedWatch({
+      text: "AI hacking tool ARTEX breached servers",
+    });
+    expect(solo?.aiCyber?.tactic).toBe("ai-enabled");
+    expect(solo?.headline.ko).toContain("AI");
+    expect(solo?.headline.en).toContain("AI");
+
+    const deepfake = buildCrinkUnifiedWatch({
+      text: "North Korean Lazarus hackers use deepfake meetings as malware traps",
+    });
+    expect(deepfake?.aiCyber?.tactic).toBe("deepfake");
+    expect(deepfake?.cyber?.actor.id).toBe("lazarus");
+    expect(deepfake?.axes.some((a) => a.id === "cyber" && a.raw?.includes("ai-cyber: deepfake"))).toBe(true);
+  });
 });
 
 describe("사건 교차검증( dossierCrossVerify )에 CRINK 블록이 붙는다", () => {
@@ -124,6 +163,22 @@ describe("사건 교차검증( dossierCrossVerify )에 CRINK 블록이 붙는다
       lang: "ko",
     });
     expect(result.crink).toBeNull();
+    expect(result.aiCyber).toBeNull();
     expect(result.blocks.some((b) => b.id === "crink")).toBe(false);
+  });
+
+  it("AI 악용 사이버 해킹 사건이면 aiCyber와 사이버 축이 함께 붙는다", () => {
+    const result = buildCrossVerify({
+      item: baseItem("China-linked Storm-0940 used ARTEX AI agents in ConnectWise supply chain attack"),
+      signals: signals as never,
+      lang: "ko",
+    });
+    expect(result.aiCyber?.tactic).toBe("supply-chain");
+    expect(result.crink?.aiCyber?.tactic).toBe("supply-chain");
+    expect(result.crink?.cyber?.actor.id).toBe("storm-0940");
+    const block = result.blocks.find((b) => b.id === "crink")!;
+    const cyber = block.axes.find((a) => a.id === "cyber");
+    expect(cyber?.state).toBe("hit");
+    expect(cyber?.detail.ko).toContain("확정 판결이 아닙니다");
   });
 });

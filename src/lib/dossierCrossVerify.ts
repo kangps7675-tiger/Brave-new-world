@@ -86,6 +86,7 @@ import {
   type AlliedNuclearMatch,
 } from "@/lib/alliedNuclear";
 import { buildCrinkUnifiedWatch, toCrossBlock, type CrinkUnifiedWatch } from "@/lib/crinkUnified";
+import { classifyAiCyber, type AiCyberHit } from "@/lib/aiCyber";
 
 export type CrossLang = "ko" | "en";
 
@@ -2563,6 +2564,8 @@ export type CrossVerifyResult = {
   iran?: IranWatchBlock | null;
   /** CRINK 통합 교차감시 — 4국 공조·사이버 귀속·제재·PortWatch가 걸릴 때만 만든다. 없으면 null */
   crink?: CrinkUnifiedWatch | null;
+  /** AI 악용 사이버 해킹 신호(AI 피싱·딥페이크·자동 익스플로잇·AI 공급망) — 공개 보안기관·위협인텔 평가 기준. 없으면 null */
+  aiCyber?: AiCyberHit | null;
 };
 
 export function buildCrossVerify(args: {
@@ -2720,8 +2723,10 @@ export function buildCrossVerify(args: {
 
   const candidates: CrossBadge[] = [];
   // CRINK 통합 교차감시 — 4국 공조·사이버 공개 귀속·제재·PortWatch가 걸릴 때만 붙인다.
+  const eventText = dossierEventText(args.item);
+  const aiCyber = classifyAiCyber(eventText);
   const crink = buildCrinkUnifiedWatch({
-    text: dossierEventText(args.item),
+    text: eventText,
     lat: args.item.lat,
     lng: args.item.lng,
     quakes: args.quakes,
@@ -2816,6 +2821,7 @@ export function buildCrossVerify(args: {
     alliedNuclear,
     iran,
     crink,
+    aiCyber,
   };
 }
 

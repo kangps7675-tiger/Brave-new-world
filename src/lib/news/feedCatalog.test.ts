@@ -153,3 +153,74 @@ describe("feedCatalog — 전선 기사 판별", () => {
     ).toBe(true);
   });
 });
+
+describe("feedCatalog — AI 사이버 해킹 / AI-enabled Cyber Ops RSS", () => {
+  const direct = [
+    ["Google Threat Intelligence · Mandiant", "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/"],
+    ["Microsoft Security Blog", "https://www.microsoft.com/en-us/security/blog/feed/"],
+    ["The Record", "https://therecord.media/feed"],
+    ["BleepingComputer", "https://www.bleepingcomputer.com/feed/"],
+    ["Krebs on Security", "https://krebsonsecurity.com/feed/"],
+    ["The Hacker News", "https://feeds.feedburner.com/TheHackersNews"],
+  ] as const;
+
+  it("직접 RSS 6개와 Google News 질의가 등록되고 aiCyber로 표시된다", () => {
+    for (const [name, url] of direct) {
+      const feed = feedNamed(name);
+      expect(feed.url, name).toBe(url);
+      expect(feed.aiCyber, name).toBe(true);
+      expect(feed.url.startsWith("https://"), name).toBe(true);
+    }
+    const queries = ALL_NEWS_FEEDS.filter((f) => f.name.startsWith("Google News · AI Cyber ·"));
+    expect(queries.length).toBeGreaterThanOrEqual(8);
+    expect(queries.map((f) => f.name)).toEqual(
+      expect.arrayContaining([
+        "Google News · AI Cyber · State-Backed AI Attacks",
+        "Google News · AI Cyber · AI-enabled Cyber Ops",
+        "Google News · AI Cyber · Deepfake Intrusion",
+        "Google News · AI Cyber · Prompt Injection & AI Supply Chain",
+        "Google News · AI Cyber · GTI & Microsoft Research",
+        "Google News · AI Cyber · APT AI Phishing",
+        "Google News · AI Cyber · Official Advisories",
+        "Google News · AI Cyber · 한국어 보도",
+      ]),
+    );
+    for (const feed of queries) {
+      expect(feed.aiCyber, feed.name).toBe(true);
+      expect(feed.theater, feed.name).toBe("global");
+      expect(feed.url.startsWith("https://news.google.com/rss/search?q="), feed.name).toBe(true);
+    }
+  });
+
+  it("AI 사이버 피드는 지정학 속보 패키지에 실려 나간다", () => {
+    const names = feedsForPackages(["breaking"]).map((f) => f.name);
+    expect(names).toContain("Microsoft Security Blog");
+    expect(names).toContain("Google Threat Intelligence · Mandiant");
+    expect(names).toContain("Google News · AI Cyber · State-Backed AI Attacks");
+  });
+
+  it("AI 낱말과 사이버 낱말이 함께 있는 제목만 통과시킨다", () => {
+    const feed = feedNamed("Microsoft Security Blog");
+    expect(
+      isFeedItemRelevant(
+        "China-Linked Hackers Use ARTEX AI Agents in ConnectWise Supply Chain Attack",
+        undefined,
+        feed,
+      ),
+    ).toBe(true);
+    expect(
+      isFeedItemRelevant(
+        "FBI Says North Korean Hackers Stole Over $400 Million in Crypto Using Deepfake Video Calls",
+        undefined,
+        feed,
+      ),
+    ).toBe(true);
+    expect(isFeedItemRelevant("Artificial intelligence chip sales grow in fourth quarter", undefined, feed)).toBe(false);
+    expect(isFeedItemRelevant("Akira ransomware group disrupted in sweeping global crackdown", undefined, feed)).toBe(
+      false,
+    );
+    // 다른 일반 피드에는 aiCyber 필터가 적용되지 않는다
+    const other = feedNamed("Breaking Defense");
+    expect(isFeedItemRelevant("Pentagon awards missile contract", undefined, other)).toBe(true);
+  });
+});

@@ -36,6 +36,7 @@ import {
   type CrinkWatchCard,
 } from "@/data/crinkWatch";
 import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
+import { isAiCyberText } from "@/lib/aiCyber";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
 
@@ -446,7 +447,7 @@ const COUNTRY_PATTERNS: ReadonlyArray<{ id: CrinkCountryId; re: RegExp }> = [
 ];
 
 const CYBER_RE =
-  /\b(cyber|cyberattack|ransomware|malware|spyware|zero[- ]?day|apt\d+|hack(?:er|ed|ing)?|intrusion|data breach|cisa|fbi|ncsc|nsa|doj|indict(?:ed|ment)?|sanction(?:s|ed)?\s+.*(?:hack|cyber)|volt typhoon|salt typhoon|sandworm|cyberav3ngers|kimsuky|lazarus|apt28|apt29|apt33|apt34|muddywater|charming kitten)\b|사이버|해킹|랜섬웨어|악성코드|정보 유출|보안 권고|사이버 권고|기소/i;
+  /\b(cyber\s?attacks?|cyberattacks?|ransomware|malware|spyware|zero[- ]?day|apt\d+|hack(?:er|ers|ed|ing)?|intrusion|breach(?:ed|es)?|data breach|cisa|fbi|ncsc|nsa|doj|indict(?:ed|ment)?|sanction(?:s|ed)?\s+.*(?:hack|cyber)|volt typhoon|salt typhoon|sandworm|cyberav3ngers|kimsuky|lazarus|apt28|apt29|apt33|apt34|muddywater|charming kitten|storm-0940|ta419)\b|사이버|해킹|랜섬웨어|악성코드|정보 유출|보안 권고|사이버 권고|기소/i;
 
 const DIPLOMACY_RE =
   /\b(summit|talks?|meeting|met with|visit(?:s|ed|ing)?|state visit|agreement|ceasefire|truce|peace plan|negotiat(?:e|ion|ions|ing)|dialogue|normalization|normalisation|hotline|mediat(?:e|ion|or)|envoy|delegation|sanctions relief|detente)\b|정상회담|회담|협상|종전|휴전|평화 협정|정상화|대화|방중|방러|방미|순방|중재|실무 접촉|제재 완화|외교부|외무상|외교장관/i;
@@ -464,7 +465,8 @@ export function crinkCountryOfText(text: string): CrinkCountryId | null {
 export function crinkInboxTags(text: string): CrinkInboxTag[] {
   const tags: CrinkInboxTag[] = [];
   if (crinkCountryOfText(text)) tags.push("crink");
-  if (CYBER_RE.test(text)) tags.push("cyber");
+  // AI 악용 사이버 해킹(AI 피싱·딥페이크·자동 익스플로잇·AI 공급망)도 같은 사이버 칩으로 잡는다
+  if (CYBER_RE.test(text) || isAiCyberText(text)) tags.push("cyber");
   if (DIPLOMACY_RE.test(text)) tags.push("diplomacy");
   if (NUCLEAR_SABOTAGE_RE.test(text)) tags.push("nuclear-sabotage");
   return tags;

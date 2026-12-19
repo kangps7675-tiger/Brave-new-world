@@ -42,10 +42,10 @@ describe("EspionageModal — SSR 렌더", () => {
     expect(html).toContain("data-espionage-bloc=\"west\"");
     expect(html).toContain("data-espionage-bloc=\"neutral\"");
     expect(html).toContain("data-espionage-bloc=\"antiwest\"");
-    expect(html).toContain("전체 18");
+    expect(html).toContain("전체 19");
     expect(html).toContain("서방 6");
     expect(html).toContain("중립지대 7");
-    expect(html).toContain("반서방 5");
+    expect(html).toContain("반서방 6");
 
     // 한 줄 필터 칩 5개
     expect(html).toContain("data-espionage-filter=\"all\"");
@@ -88,13 +88,14 @@ describe("EspionageModal — SSR 렌더", () => {
       "india-raw",
       "singapore-sid",
       "ir-mois-vacant",
+      "ai-cyber-ops",
     ]) {
       expect(html, hidden).not.toContain(`data-espionage-card="${hidden}"`);
     }
     expect(html).toContain("data-espionage-more=\"west\"");
     expect(html).toContain("더 보기 (2장)");
     expect(html).toContain("더 보기 (3장)");
-    expect(html).toContain("더 보기 (1장)");
+    expect(html).toContain("data-espionage-more=\"antiwest\"");
 
     // 기관 명부 칩 — 수장 이름과 「미확인」
     expect(html).toContain("data-espionage-agency-chip=\"cia\"");

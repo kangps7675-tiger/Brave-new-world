@@ -10,6 +10,7 @@ import {
   cardsForScope,
   cardsOfAgency,
   chiefLabel,
+  classifyEspionageCyber,
   findEspionageAgency,
   findEspionageCard,
   findEspionageHub,
@@ -97,7 +98,7 @@ describe("espionageBlocs — 3대 진영 데이터", () => {
   it("카드 id 는 겹치지 않고 진영·분류·기관·거점을 모두 실제로 가리킨다", () => {
     const ids = ESPIONAGE_CARDS.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ESPIONAGE_CARDS.length).toBe(18);
+    expect(ESPIONAGE_CARDS.length).toBe(19);
     for (const card of ESPIONAGE_CARDS) {
       expect(ESPIONAGE_BLOCS.some((b) => b.id === card.bloc)).toBe(true);
       expect(ESPIONAGE_CATEGORIES.some((c) => c.id === card.category)).toBe(true);
@@ -151,10 +152,10 @@ describe("espionageBlocs — 3대 진영 데이터", () => {
   });
 
   it("진영별 카드 수와 필터 조합이 맞다", () => {
-    expect(cardsForScope("all", "all")).toHaveLength(18);
+    expect(cardsForScope("all", "all")).toHaveLength(19);
     expect(cardsForScope("west", "all")).toHaveLength(6);
     expect(cardsForScope("neutral", "all")).toHaveLength(7);
-    expect(cardsForScope("antiwest", "all")).toHaveLength(5);
+    expect(cardsForScope("antiwest", "all")).toHaveLength(6);
     expect(cardsForScope("all", "mediation").map((c) => c.id)).toEqual([
       "uae-swap",
       "qatar-gaza",
@@ -165,6 +166,7 @@ describe("espionageBlocs — 3대 진영 데이터", () => {
       "west-covert-networks",
       "cn-mss-isf",
       "kp-rgb-it",
+      "ai-cyber-ops",
     ]);
     expect(cardsForScope("all", "verify").map((c) => c.id)).toEqual([
       "west-chiefs-open",
@@ -197,5 +199,23 @@ describe("espionageBlocs — 3대 진영 데이터", () => {
     for (const banned of ["혁신적", "압도적", "완벽한", "차세대", "강력한", "~를 통해", "를 통해", "첫째", "둘째"]) {
       expect(all, banned).not.toContain(banned);
     }
+  });
+
+  it("AI 악용 사이버 해킹 카드가 사이버 분류에 있고 공개 보안기관·위협인텔 기준을 밝힌다", () => {
+    const card = findEspionageCard("ai-cyber-ops")!;
+    expect(card.category).toBe("cyber");
+    expect(card.bloc).toBe("antiwest");
+    expect(card.summary.ko).toContain("확정 판결이 아닙니다");
+    expect(card.sources.length).toBeGreaterThanOrEqual(4);
+    // AI 피싱·딥페이크·자동 침투 문장이 사이버 분류로 매칭된다
+    const hit = classifyEspionageCyber("Chinese AI-enabled cyberattack suspects linked to TA419 AI phishing");
+    expect(hit?.category).toBe("cyber");
+    expect(hit?.hit.tactic).toBe("phishing");
+    expect(hit?.note.ko).toContain("확정 판결이 아닙니다");
+    expect(classifyEspionageCyber("North Korean hackers use deepfake video calls in crypto theft")?.hit.tactic).toBe(
+      "deepfake",
+    );
+    expect(classifyEspionageCyber("Minor road closure in Oslo")).toBeNull();
+    expect(classifyEspionageCyber("AI chip sales grow in fourth quarter")).toBeNull();
   });
 });

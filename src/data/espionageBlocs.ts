@@ -7,6 +7,12 @@
  *  - 기소·수사 단계의 내용은 「확인된 사실」과 「미확인 · 경계」를 나눠 적는다. 유죄 판결이 아닌 것을 판결처럼 쓰지 않는다.
  *  - 사진은 Wikimedia Commons 에서 라이선스와 주소를 확인한 파일만 쓴다(2026-12-20 HTTP 200 확인).
  */
+import {
+  AI_CYBER_ATTRIBUTION_NOTE,
+  classifyAiCyber,
+  type AiCyberHit,
+} from "@/lib/aiCyber";
+
 export type EspionageLocalized = { ko: string; en: string };
 export type EspionageBlocId = "west" | "neutral" | "antiwest";
 export type EspionageCategoryId = "counterintel" | "cyber" | "mediation" | "verify";
@@ -132,7 +138,10 @@ export const ESPIONAGE_CATEGORIES: readonly EspionageCategory[] = [
   {
     id: "cyber",
     label: { ko: "사이버", en: "Cyber" },
-    hint: { ko: "국가 연계 해킹·경유망·IT 인력 파견", en: "State-linked hacking, relay networks, IT worker schemes" },
+    hint: {
+      ko: "국가 연계 해킹·경유망·IT 인력 파견·AI 악용",
+      en: "State-linked hacking, relay networks, IT worker schemes and AI abuse",
+    },
   },
   {
     id: "mediation",
@@ -1601,6 +1610,93 @@ export const ESPIONAGE_CARDS: readonly EspionageCard[] = [
     ],
     globe: { lat: 35.6892, lng: 51.389, label: { ko: "테헤란", en: "Tehran" } },
   },
+  {
+    id: "ai-cyber-ops",
+    bloc: "antiwest",
+    category: "cyber",
+    date: "2026-11-25",
+    title: {
+      ko: "국가배후 APT의 AI 악용 — 딥페이크·AI 피싱·자동 침투",
+      en: "State-backed APTs weaponise AI — deepfakes, AI phishing and automated intrusion",
+    },
+    summary: {
+      ko: "공개 위협인텔 보고서는 중국·러시아·이란·북한 연계 행위자가 LLM 기반 피싱·딥페이크 화상회의·에이전트형 자동 침투 도구로 공격을 가속한다고 적습니다. 귀속은 각 보고서의 평가이며 정부 확정 판결이 아닙니다.",
+      en: "Public threat-intelligence reports describe China-, Russia-, Iran- and North Korea-linked actors accelerating attacks with LLM-assisted phishing, deepfake video calls and agentic automated intrusion tools. Attribution is each report's assessment, not a government or court finding.",
+    },
+    agencies: ["mss", "svr", "irgc", "rgb"],
+    photo: PHOTOS.mss,
+    verified: [
+      {
+        ko: "마이크로소프트 위협인텔은 2026-10-21·11-25 보고서에서 중국 연계 Storm-0940과 Onyx Sleet·Pearl Sleet·Crystal Typhoon·Salt Typhoon 등이 에이전트형 AI 침투 도구 ARTEX를 도구 체계에 넣었다고 밝혔습니다.",
+        en: "In reports dated 21 October and 25 November 2026, Microsoft Threat Intelligence said China-state-aligned Storm-0940 and actors including Onyx Sleet, Pearl Sleet, Crystal Typhoon and Salt Typhoon had integrated the agentic AI tool ARTEX into their operations.",
+      },
+      {
+        ko: "프루프포인트는 2026-10-01 보고서에서 중국 연계 TA419가 AI 정책 전문가를 겨낭해 백악관 OSTP 전 직원과 앤스로픽 인사를 사칭한 자격증명 피싱 캠페인을 벌였다고 밝혔습니다.",
+        en: "On 1 October 2026 Proofpoint reported that China-aligned TA419 ran credential phishing against U.S. AI policy experts while impersonating a former White House OSTP official and an Anthropic employee.",
+      },
+      {
+        ko: "더 레코드는 2026-09-11 앤스로픽 보고서를 인용해 미드나이트 블리자드(APT29·SVR 연계 공개 귀속)와 일치하는 행위자가 클로드 기반 AI 에이전트로 정찰·피싱·침투·데이터 탈취를 자동화했다고 보도했습니다.",
+        en: "On 11 September 2026 The Record cited an Anthropic report saying activity consistent with Midnight Blizzard (publicly attributed to APT29/SVR) automated reconnaissance, phishing, intrusion and data theft using Claude-based AI agents.",
+      },
+      {
+        ko: "FBI IC3는 2026-11-12 FLASH에서 북한 연계 행위자(Sapphire Sleet·UNC1069·APT38·BlueNoroff 등)가 탈취한 웹캠 영상과 SI(초지능) 딥페이크로 가짜 화상회의를 열어 약 18개월간 4억 달러 이상의 암호화폐를 탈취했다고 밝혔습니다.",
+        en: "In a 12 November 2026 FLASH, the FBI IC3 said North Korea-linked actors (Sapphire Sleet, UNC1069, APT38, BlueNoroff and others) staged fake video meetings with stolen webcam footage and SI-generated deepfakes to steal more than $400 million in cryptocurrency over about 18 months.",
+      },
+    ],
+    unverified: [
+      {
+        ko: "위협인텔·보안기업 평가(마이크로소프트·프루프포인트·앤스로픽·위드시큐어·드라고스)이며 정부 확정 귀속이나 법원 판결이 아닙니다.",
+        en: "These are threat-intelligence and security-vendor assessments (Microsoft, Proofpoint, Anthropic, WithSecure, Dragos), not government attribution or a court finding.",
+      },
+      {
+        ko: "드라고스는 이란 수도시설 공격에 쓰인 TURNTAG가 LLM로 작성됐을 가능성을 제시했지만 국가·CyberAv3ngers 연계를 입증하지 않았고, LLM 작성 비중을 측정한 공개 근거도 없습니다.",
+        en: "Dragos suggested the Iran-linked water-utility malware TURNTAG was likely written with an LLM but did not establish a state or CyberAv3ngers link, and no public measure of how much code an LLM wrote exists.",
+      },
+      {
+        ko: "Storm-0940·TA419는 기업 추적 명칭이고, 해당 행위자의 특정 부대 소속은 공개 문서만으로 단정하기 어렵습니다.",
+        en: "Storm-0940 and TA419 are vendor tracking names; public documents alone cannot establish which specific military or intelligence unit a given actor belongs to.",
+      },
+    ],
+    sources: [
+      {
+        label: { ko: "Storm-0940의 ARTEX 활용과 커넥트와이즈 공급망 침해", en: "Storm-0940 uses ARTEX in ConnectWise supply chain compromise" },
+        org: "Microsoft Security Blog",
+        date: "2026-10-21",
+        url: "https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/",
+      },
+      {
+        label: { ko: "방어자가 알아야 할 ARTEX — 위협 행위자가 악용하는 에이전트형 AI 프레임워크", en: "What defenders need to know about ARTEX, the agentic AI framework threat actors abuse" },
+        org: "Microsoft Security Blog",
+        date: "2026-11-25",
+        url: "https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/",
+      },
+      {
+        label: { ko: "중국 연계 TA419, 미국 AI 정책권 사칭 피싱", en: "China-aligned TA419 impersonates its way into US AI policy circles" },
+        org: "Proofpoint",
+        date: "2026-10-01",
+        url: "https://www.proofpoint.com/us/blog/threat-insight/hallucinating-credibility-china-aligned-ta419-impersonates-its-way-us-ai-policy",
+      },
+      {
+        label: { ko: "앤스로픽, 러시아 연계 해커의 Claude 악용 관측", en: "Anthropic caught Russia-linked spies using Claude in hacking operations" },
+        org: "The Record",
+        date: "2026-09-11",
+        url: "https://therecord.media/anthropic-russia-hackers-claude",
+      },
+      {
+        label: { ko: "FBI IC3 FLASH — 북한 연계 FaceStealer 딥페이크 화상회의", en: "FBI IC3 FLASH — North Korea-linked FaceStealer deepfake video calls" },
+        org: "FBI IC3",
+        date: "2026-11-12",
+        url: "https://www.ic3.gov/CSA/2026/261112.pdf",
+      },
+      {
+        label: { ko: "이란 수도시설 공격 악성코드, 단순하고 AI 작성 가능성", en: "The malware Iran used to hack US water utilities was likely AI-coded" },
+        org: "WIRED",
+        date: "2026-12-09",
+        url: "https://www.wired.com/story/the-malware-iran-used-to-hack-us-water-utilities-was-disruptive-simple-and-likely-ai-coded/",
+      },
+    ],
+    globe: { lat: 39.9042, lng: 116.4074, label: { ko: "베이징", en: "Beijing" } },
+  },
 ] as const;
 
 const CARD_BY_ID = new Map(ESPIONAGE_CARDS.map((card) => [card.id, card]));
@@ -1660,4 +1756,42 @@ export function blocById(id: EspionageBlocId): EspionageBloc {
 
 export function categoryById(id: EspionageCategoryId): EspionageCategory {
   return ESPIONAGE_CATEGORIES.find((cat) => cat.id === id) ?? ESPIONAGE_CATEGORIES[0];
+}
+
+/** AI 악용 사이버 해킹 키워드 — 공개 보안기관·위협인텔 보고서 표현 기준 */
+export const ESPIONAGE_CYBER_KEYWORDS: readonly string[] = [
+  "ai-enabled cyber",
+  "ai-fueled cyberattack",
+  "ai cyberattack",
+  "llm-assisted",
+  "llm-powered malware",
+  "ai phishing",
+  "ai spearphishing",
+  "deepfake",
+  "voice cloning",
+  "prompt injection",
+  "model poisoning",
+  "ai supply chain",
+  "agentic ai",
+  "artex",
+  "promptsteal",
+  "turntag",
+  "facestealer",
+  "ai 해킹",
+  "ai 사이버",
+  "딥페이크",
+] as const;
+
+/**
+ * 「첩보전」 사이버 분류 매칭 — 제목·요약에서 AI 악용 사이버 해킹 신호를 읽어 사이버 분류에 잇는다.
+ * 귀속·기법은 공개 보안기관·위협인텔 보고서 기준이며 단정하지 않는다(AI_CYBER_ATTRIBUTION_NOTE).
+ */
+export function classifyEspionageCyber(text: string | null | undefined): {
+  category: "cyber";
+  hit: AiCyberHit;
+  note: typeof AI_CYBER_ATTRIBUTION_NOTE;
+} | null {
+  const hit = classifyAiCyber(text);
+  if (!hit) return null;
+  return { category: "cyber", hit, note: AI_CYBER_ATTRIBUTION_NOTE };
 }
