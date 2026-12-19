@@ -46,7 +46,9 @@ import {
 } from "@/lib/licensing/telegramOsintPolicy";
 import {
   FREESOUND_ATTRIBUTIONS,
+  FREESOUND_CC0_LINK_REQUESTS,
   formatFreesoundCredit,
+  formatFreesoundLinkRequestCredit,
 } from "@/lib/audioAttribution";
 import { FONT_ATTRIBUTIONS } from "@/lib/fontAttribution";
 import {
@@ -267,10 +269,35 @@ export function MethodologySourcesPanel({
             </h3>
             <p className="mt-2 text-caption leading-5 text-sky-100/80">
               {isEn
-                ? "Only CC-BY / CC-BY-NC samples are listed. CC0 (public domain dedication) assets are omitted — no attribution obligation."
-                : "CC-BY · CC-BY-NC 만 수록합니다. CC0(저작권 포기) 음원은 명시 의무가 없어 제외했습니다."}
+                ? "CC-BY / CC-BY-NC samples are listed — attribution required. CC0 needs no credit, but samples whose uploader asks for a page link are listed first."
+                : "CC-BY · CC-BY-NC 음원은 저작물 명시가 필요해 수록합니다. CC0는 명시 의무가 없지만, 업로더가 페이지 링크 표기를 요청한 음원은 함께 적습니다."}
             </p>
             <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto text-meta leading-5 text-sky-100/75">
+              {FREESOUND_CC0_LINK_REQUESTS.map((credit) => (
+                <li key={credit.url}>
+                  <a
+                    href={credit.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline decoration-sky-400/40 underline-offset-2 hover:text-sky-50"
+                  >
+                    {formatFreesoundLinkRequestCredit(credit)}
+                  </a>
+                  <span className="mt-0.5 block text-micro leading-4 text-sky-100/55">
+                    {isEn
+                      ? `Link included at the uploader's request · ${credit.usageEn}`
+                      : `업로더 요청으로 페이지 링크 표기 · ${credit.usageKo}`}{" · "}
+                    <a
+                      href={credit.licenseUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline decoration-sky-400/40 underline-offset-2 hover:text-sky-50"
+                    >
+                      CC0 1.0
+                    </a>
+                  </span>
+                </li>
+              ))}
               {FREESOUND_ATTRIBUTIONS.map((credit) => (
                 <li key={credit.freesoundId}>
                   <a
