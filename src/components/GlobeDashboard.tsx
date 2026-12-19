@@ -7401,18 +7401,7 @@ export function GlobeDashboard({
             lang={labelLanguage}
             layerPrefs={layerPrefs}
             basemapMode={basemapMode}
-            extraCredits={[
-              ...(showNorthKoreaMissileTests
-                ? [
-                    { label: "KCNA", url: "http://www.kcna.kp/" },
-                    { label: "Daily NK", url: "https://www.dailynk.com/" },
-                    { label: "Yonhap", url: "https://en.yna.co.kr/" },
-                  ]
-                : []),
-            ]}
             onOpenSources={() => setShowSourcesPanel(true)}
-            onOpenParchment={() => setShowDataSourceParchment(true)}
-            onOpenTrust={() => setShowTrustPanel(true)}
           />
         ) : null}
 

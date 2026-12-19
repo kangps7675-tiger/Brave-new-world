@@ -185,7 +185,7 @@ export function MethodologySourcesPanel({
                   onClick={onOpenParchment}
                   className="rounded-lg border border-amber-300/35 bg-amber-500/10 px-3 py-2 text-caption font-medium text-amber-50 transition hover:border-amber-200/50 hover:bg-amber-500/15"
                 >
-                  {isEn ? "8 bookmark parchment guide →" : "8개 책갈피 양피지 →"}
+                  {isEn ? "Source guide →" : "출처 가이드 →"}
                 </button>
               ) : null}
               {onOpenTrust ? (
@@ -194,7 +194,7 @@ export function MethodologySourcesPanel({
                   onClick={onOpenTrust}
                   className="rounded-lg border border-sky-300/25 bg-sky-500/10 px-3 py-2 text-caption font-medium text-sky-50 transition hover:border-sky-200/40 hover:bg-sky-500/15"
                 >
-                  {isEn ? "News trust grades →" : "뉴스 신뢰도 등급 →"}
+                  {isEn ? "Data trust →" : "데이터 신뢰도 →"}
                 </button>
               ) : null}
             </div>
