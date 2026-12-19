@@ -880,7 +880,8 @@ export function LiveFlashDesk({
                 en={en}
                 now={now}
                 onOpenEvent={(voice: KeyVoice) => {
-                  if (voice.lat != null && voice.lng != null) onFlyToCoords?.(voice.lat, voice.lng);
+                  // 사건 파일과 같은 길로 — 좌표가 있으면 지도가 먼저 날아가 착지한 뒤 창이 열린다.
+                  // (여기서 onFlyToCoords를 또 부르면 비행이 두 번 걸려 착지 전에 창이 뜬다)
                   onSelect(voice.itemId);
                 }}
               />

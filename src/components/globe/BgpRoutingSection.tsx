@@ -52,10 +52,12 @@ function CountryRow({
   country,
   lang,
   onGoToLocation,
+  onOpenCountry,
 }: {
   country: BgpCountrySnapshot;
   lang: LabelLanguage;
   onGoToLocation?: (lat: number, lng: number) => void;
+  onOpenCountry?: (country: BgpCountrySnapshot) => void;
 }) {
   const en = lang === "en";
   const name = en ? country.nameEn : country.nameKo;
@@ -119,10 +121,14 @@ function CountryRow({
       data-bgp-country={country.code}
       className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
     >
-      {onGoToLocation ? (
+      {onGoToLocation || onOpenCountry ? (
         <button
           type="button"
-          onClick={() => onGoToLocation(country.lat, country.lng)}
+          onClick={() =>
+            onOpenCountry
+              ? onOpenCountry(country)
+              : onGoToLocation?.(country.lat, country.lng)
+          }
           className="block min-w-0 flex-1 text-left"
           aria-label={
             en
@@ -154,11 +160,13 @@ export function BgpRoutingSummaryView({
   lang,
   state,
   onGoToLocation,
+  onOpenCountry,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
   state: BgpRoutingFeedState;
   onGoToLocation?: (lat: number, lng: number) => void;
+  onOpenCountry?: (country: BgpCountrySnapshot) => void;
 }) {
   const en = lang === "en";
   const payload = state.kind === "ok" ? state.payload : null;
@@ -201,7 +209,13 @@ export function BgpRoutingSummaryView({
           ) : (
             <ul className="divide-y divide-cv-termLine/30" data-bgp-country-list>
               {countries.map((country) => (
-                <CountryRow key={country.code} country={country} lang={lang} onGoToLocation={onGoToLocation} />
+                <CountryRow
+                  key={country.code}
+                  country={country}
+                  lang={lang}
+                  onGoToLocation={onGoToLocation}
+                  onOpenCountry={onOpenCountry}
+                />
               ))}
             </ul>
           )}
@@ -238,10 +252,13 @@ export function BgpRoutingSection({
   lang,
   compact = false,
   onGoToLocation,
+  onOpenCountry,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
   onGoToLocation?: (lat: number, lng: number) => void;
+  /** 있으면 카드를 누를 때 상세 창을 연다(지도가 먼저 날아가 착지) */
+  onOpenCountry?: (country: BgpCountrySnapshot) => void;
 }) {
   const [state, setState] = useState<BgpRoutingFeedState>({ kind: "loading" });
 
@@ -277,5 +294,13 @@ export function BgpRoutingSection({
     };
   }, [pull]);
 
-  return <BgpRoutingSummaryView lang={lang} compact={compact} state={state} onGoToLocation={onGoToLocation} />;
+  return (
+    <BgpRoutingSummaryView
+      lang={lang}
+      compact={compact}
+      state={state}
+      onGoToLocation={onGoToLocation}
+      onOpenCountry={onOpenCountry}
+    />
+  );
 }

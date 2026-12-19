@@ -39,6 +39,11 @@ type Props = {
   layerOn: boolean;
   onToggleLayer: (next: boolean) => void;
   onGoToLocation?: (lat: number, lng: number) => void;
+  /**
+   * 카드를 눌렀을 때 — 있으면 지도가 먼저 그 좌표로 날아가 착지한 뒤 상세 창이 열린다.
+   * 없으면 예전처럼 그 자리에서 펼쳐진다(inline).
+   */
+  onOpenItem?: (item: NavalActivityItem) => void;
   onRetry?: () => void;
 };
 
@@ -76,6 +81,7 @@ export function NavalActivityPanel({
   layerOn,
   onToggleLayer,
   onGoToLocation,
+  onOpenItem,
   onRetry,
 }: Props) {
   const en = lang === "en";
@@ -258,8 +264,17 @@ export function NavalActivityPanel({
                   <li key={item.id} className={`border-t ${HAIRLINE}`}>
                     <button
                       type="button"
-                      onClick={() => setOpenId(open ? null : item.id)}
-                      aria-expanded={open}
+                      onClick={() => {
+                        if (!onOpenItem) {
+                          setOpenId(open ? null : item.id);
+                          return;
+                        }
+                        // 카드를 누르면 지도가 먼저 날아가 착지한 뒤 상세 창이 열린다 — 여기서 창을 열지 않는다
+                        if (open) setOpenId(null);
+                        else onOpenItem(item);
+                      }}
+                      aria-expanded={onOpenItem ? undefined : open}
+                      aria-haspopup={onOpenItem ? "dialog" : undefined}
                       className="flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-[#141310]/[0.04]"
                     >
                       <span

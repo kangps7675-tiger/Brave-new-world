@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { InternetOutage } from "@/lib/internetOutages";
+import type { BgpCountrySnapshot } from "@/lib/bgpRouting";
 import { formatUtcFull, parseTime } from "@/lib/provenance";
 import {
   DESK_HAIRLINE,
@@ -56,10 +57,15 @@ export function InternetOutagePanel({
   lang,
   compact = false,
   onGoToLocation,
+  onOpenOutage,
+  onOpenCountry,
 }: {
   lang: LabelLanguage;
   compact?: boolean;
   onGoToLocation: (lat: number, lng: number) => void;
+  /** 카드에 상세 창이 연결돼 있으면 — 지도가 먼저 그 나라로 날아가 착지한 뒤 창이 열린다 */
+  onOpenOutage?: (outage: InternetOutage) => void;
+  onOpenCountry?: (country: BgpCountrySnapshot) => void;
 }) {
   const en = lang === "en";
   const [state, setState] = useState<LoadState>({ kind: "loading" });
@@ -118,7 +124,12 @@ export function InternetOutagePanel({
       />
 
       {/* 사전 BGP 라우팅 경보 — 국가 단위 차단(IODA)보다 먼저 잡히는 프리픽스·ASN 급변 */}
-      <BgpRoutingSection lang={lang} compact={compact} onGoToLocation={onGoToLocation} />
+      <BgpRoutingSection
+        lang={lang}
+        compact={compact}
+        onGoToLocation={onGoToLocation}
+        onOpenCountry={onOpenCountry}
+      />
 
       {state.kind === "loading" ? (
         <p className="px-2.5 py-2 text-micro text-cv-text2">
@@ -149,7 +160,9 @@ export function InternetOutagePanel({
               <li key={o.id} data-outage-id={o.id} className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30">
                 <button
                   type="button"
-                  onClick={() => onGoToLocation(o.lat, o.lng)}
+                  onClick={() =>
+                    onOpenOutage ? onOpenOutage(o) : onGoToLocation(o.lat, o.lng)
+                  }
                   className="block min-w-0 flex-1 text-left"
                   aria-label={
                     en
@@ -202,8 +215,16 @@ export function InternetOutagePanel({
 
       <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text2`}>
         {en
-          ? "Country-level drops that Georgia Tech IODA flags above the noise threshold (traffic under half of baseline). Cause is not inferred. Tap a row to fly there."
-          : "조지아텍 인터넷 차단 감시(IODA)가 국가 단위로 포착한 급락(평소 트래픽의 절반 아래)만 추립니다. 원인은 단정하지 않습니다. 줄을 누르면 그 나라로 이동합니다."}
+          ? `Country-level drops that Georgia Tech IODA flags above the noise threshold (traffic under half of baseline). Cause is not inferred. ${
+              onOpenOutage
+                ? "Tap a row to fly there and open its detail."
+                : "Tap a row to fly there."
+            }`
+          : `조지아텍 인터넷 차단 감시(IODA)가 국가 단위로 포착한 급락(평소 트래픽의 절반 아래)만 추립니다. 원인은 단정하지 않습니다. ${
+              onOpenOutage
+                ? "줄을 누르면 그 나라로 날아간 뒤 상세가 열립니다."
+                : "줄을 누르면 그 나라로 이동합니다."
+            }`}
       </p>
     </section>
   );

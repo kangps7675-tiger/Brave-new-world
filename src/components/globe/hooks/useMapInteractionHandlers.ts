@@ -96,6 +96,9 @@ export type UseMapInteractionHandlersOptions = Pick<
   | "setShipMovesSelectedId"
   | "setShipMovesFocusGroupKey"
   | "setLandActivitySelectedId"
+  | "flyThenOpen"
+  | "openEnergyAnomalyDetail"
+  | "openNavalActivityDetail"
 > & {
   isConflictViewer: boolean;
   /** 최신 레이어 prefs — 공습 사이렌 조건 판정용 */
@@ -197,6 +200,9 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     setShipMovesSelectedId,
     setShipMovesFocusGroupKey,
     setLandActivitySelectedId,
+    flyThenOpen,
+    openEnergyAnomalyDetail,
+    openNavalActivityDetail,
   } = opts;
 
   /** 군사훈련 통제구역 — 항해경보 스냅샷에서 군사성 경보만 골라 묶은 것 */
@@ -400,6 +406,9 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         setShipMovesSelectedId,
         setShipMovesFocusGroupKey,
         setLandActivitySelectedId,
+        flyThenOpen,
+        openEnergyAnomalyDetail,
+        openNavalActivityDetail,
       }),
     [
       activeFrictionEpisode,
@@ -426,6 +435,9 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       layerAltitude,
       setShipMovesFocusGroupKey,
       setLandActivitySelectedId,
+      flyThenOpen,
+      openEnergyAnomalyDetail,
+      openNavalActivityDetail,
     ],
   );
 
