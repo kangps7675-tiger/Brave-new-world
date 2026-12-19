@@ -82,7 +82,7 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     // 상단 안내 — 기준일과 근거·인용 건수
     expect(html).toContain("data-deep-notice");
     expect(html).toContain("기준일");
-    expect(html).toContain("한 문단 요약");
+    expect(html).toContain("초록 (Abstract)");
     expect(html).toContain("VerdictGlobe");
     expect(html).toContain("근거 0건 중 0건 확인");
     // 다섯 장은 웹 `WEB_BRIEF_SECTIONS`와 같은 이름·같은 순서
@@ -95,9 +95,10 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     expect(html).toContain("data-deep-trend");
     expect(html).toContain("data-deep-signals");
     expect(html).toContain("앞으로 확인할 신호");
-    // 한계와 출처
+    // 한계와 참고문헌
     expect(html).toContain("이 보고서의 한계");
     expect(html).toContain("data-deep-sources");
+    expect(html).toContain("참고문헌");
     expect(html).toContain("이 사안에 붙은 근거가 없습니다");
     // 목록으로 돌아가는 길이 남아 있다
     expect(html).toContain("목록으로 돌아가기");

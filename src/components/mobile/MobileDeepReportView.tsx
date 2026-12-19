@@ -44,7 +44,12 @@ import {
   type SignalBar,
   type TrendTarget,
 } from "@/lib/deepReport/webExtras";
-import { WEB_BRIEF_SECTIONS, type WebBriefSource } from "@/lib/deepReport/webBrief";
+import {
+  WEB_BRIEF_ABSTRACT_LABEL,
+  WEB_BRIEF_REFERENCES_LABEL,
+  WEB_BRIEF_SECTIONS,
+  type WebBriefSource,
+} from "@/lib/deepReport/webBrief";
 import { buildRuleBasedClaimMatrix, type ClaimMatrix } from "@/lib/dossierClaims";
 import { GIBS_ATTRIBUTION, buildSatelliteSnapshots, satelliteLimits, type SatelliteSnapshots } from "@/lib/satelliteSnapshot";
 import type { TrendSeries } from "@/lib/conflictTrends";
@@ -731,9 +736,9 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               ) : null}
             </div>
 
-            {/* 한 문단 요약 */}
+            {/* 초록 (Abstract) */}
             <section className="mt-4" data-deep-summary>
-              <SectionHead label={en ? "Summary" : "한 문단 요약"} />
+              <SectionHead label={WEB_BRIEF_ABSTRACT_LABEL[en ? "en" : "ko"]} />
               {body ? (
                 body.summary.split(/\n{2,}/).map((para, i) => <CitedParagraph key={`s-${i}`} text={para} onJump={jumpTo} />)
               ) : (
@@ -760,11 +765,11 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                         <CitedParagraph key={`${section.id}-${i}`} text={para} onJump={jumpTo} />
                       ))}
 
-                      {section.id === "what" ? <PhotoBlock en={en} satellite={satellite} photos={photos} /> : null}
-                      {section.id === "independent" ? <TrendBlock en={en} target={trendTarget} series={trendSeries} /> : null}
-                      {section.id === "divide" ? <SignalBlock en={en} bars={bars} /> : null}
+                      {section.id === "empirical" ? <PhotoBlock en={en} satellite={satellite} photos={photos} /> : null}
+                      {section.id === "market" ? <TrendBlock en={en} target={trendTarget} series={trendSeries} /> : null}
+                      {section.id === "official" ? <SignalBlock en={en} bars={bars} /> : null}
 
-                      {section.id === "analysis" && body.watch.length > 0 ? (
+                      {section.id === "conclusion" && body.watch.length > 0 ? (
                         <div className="mt-2 border px-2 py-1.5" style={{ borderColor: RULE, background: PAPER_HEAD }} data-deep-watch>
                           <p className="text-micro font-semibold" style={{ color: INK }}>
                             {en ? "Signals to check next" : "앞으로 확인할 신호"}
@@ -808,7 +813,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
             {/* 출처 — 본문 [n]과 짝을 맞춘다 */}
             <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-sources>
               <h3 className="text-caption font-bold" style={{ color: INK }}>
-                {en ? "Sources" : "출처"}
+                {WEB_BRIEF_REFERENCES_LABEL[en ? "en" : "ko"]}
               </h3>
               {sources.length === 0 ? (
                 <EmptyLine text={en ? "No source was tied to this matter." : "이 사안에 붙은 근거가 없습니다."} />

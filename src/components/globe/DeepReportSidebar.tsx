@@ -3,10 +3,12 @@
 /**
  * 웹 전용 심층 보고서 — 화면 오른쪽에서 양피지 편집 지면처럼 열리는 사이드바.
  *
- * 기본 지면은 장기 사안이다. 몇 달~몇 해 이어지는 사안 하나에 쌓인 공식 문서·연구기관 글 가운데 최근 것으로
- * 사건 심층과 같은 차례의 글(한 문단 요약 · 무슨 일이 있었나 · 독립 분석 · 기관들이 갈리는 곳 · 합의와 쟁점 · 분석)을
- * 받고, 앞에 「지난번 이후」, 뒤에 센 숫자와 쌓인 자료를 붙인다(`IssueDossier`의 조각들, `issueBriefInput`).
- * 속보 한 건·공식 문서·연구 글을 고르면 그 한 건을 같은 차례의 글로 읽는다.
+ * 기본 지면은 「실시간 논문」이다. 지난 24시간 가장 크게 움직인 예측시장 질문 하나를 중심에 두고
+ * 예측시장 가격(Polymarket·Kalshi) · 실물·거시 지표 · 1차 공식 원문 · 연구기관 글을 물려
+ * 논문형 6단(초록 · 문제 제기와 시장 가격 반영 · 실물·거시 실증 근거 · 1차 공식 문서와 연구기관 대조 ·
+ * 반론 및 대안 가설 · 결론·검증 기준 및 참고문헌)으로 받는다(`liveBrief` → `useWebBrief`).
+ * 장기 사안(몇 달~몇 해 쌓인 사안)과 속보 한 건·공식 문서·연구 글은 「아카이브」 탭으로 옮겼고,
+ * 같은 논문형 6단 차례로 읽는다(`IssueDossier`의 조각들, `issueBriefInput`, `briefInputFromSheet`).
  * 속보 카드에서 「심층 보고」로 들어오면(initialAnchor) 그 속보 글이 먼저 열린다.
  *
  * 자료
@@ -29,6 +31,8 @@ import { useDeepReportSources } from "@/hooks/useDeepReportSources";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { useTrendPayload } from "@/hooks/useTrendPayload";
 import { useWebBrief } from "@/hooks/useWebBrief";
+import { useLiveBriefIntel } from "@/hooks/useLiveBriefIntel";
+import { buildLivePapers } from "@/lib/deepReport/liveBrief";
 import { briefInputFromSheet } from "@/lib/deepReport/briefInput";
 import { flashVerdictFor, type FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import { flashMatchText } from "@/lib/news/matchText";
@@ -49,6 +53,8 @@ import {
 import { buildRuleBasedClaimMatrix, type ClaimMatrix } from "@/lib/dossierClaims";
 import { GIBS_ATTRIBUTION, buildSatelliteSnapshots, satelliteLimits, type SatelliteSnapshots } from "@/lib/satelliteSnapshot";
 import {
+  WEB_BRIEF_ABSTRACT_LABEL,
+  WEB_BRIEF_REFERENCES_LABEL,
   WEB_BRIEF_SECTIONS,
   type WebBriefSectionId,
   type WebBriefSource,
@@ -187,14 +193,12 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
   /** 접어 둔 장 — 기본은 펼침. 인쇄에서는 접힌 장도 그대로 나온다(print:block) */
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
-  const [anchor, setAnchor] = useState<DeepAnchor | null>(() => {
-    if (initialAnchor) return initialAnchor;
-    const first = items[0];
-    return first ? { kind: "case", id: first.id } : null;
-  });
+  const [anchor, setAnchor] = useState<DeepAnchor | null>(() => initialAnchor ?? null);
 
-  /** 장기 사안을 읽는 중이면 그 id. 기본 지면이다. 속보·문서·연구 글을 고르면 null */
-  const [issueId, setIssueId] = useState<string | null>(() => (initialAnchor ? null : (FIXED_ISSUES[0]?.id ?? null)));
+  /** 지면 탭 — 기본은 실시간 논문, 고정 장기 사안·속보·문서·연구 글은 아카이브에 있다 */
+  const [tab, setTab] = useState<"live" | "archive">(() => (initialAnchor ? "archive" : "live"));
+  /** 장기 사안을 읽는 중이면 그 id. 속보·문서·연구 글을 고르면 null */
+  const [issueId, setIssueId] = useState<string | null>(null);
   const lineup = useIssueLineup();
   const issueOptions = useMemo(() => lineupIssues(lineup), [lineup]);
   const issue = useMemo(() => (issueId ? issueById(issueId) : null), [issueId]);
@@ -202,10 +206,43 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
   /** 지금 고른 사안의 자료가 도착했으면 그 보고서. 사안을 바꾼 직후 이전 사안 자료는 쓰지 않는다 */
   const issueReport = issue && issueLoaded.state === "ok" && issueLoaded.issueId === issue.id ? issueLoaded : null;
 
+  /** 실시간 논문 — 열 때만 사이트 읽기 API에서 급변·지표·공식 원문을 받는다 */
+  const liveIntel = useLiveBriefIntel(tab === "live");
+  const livePapers = useMemo(() => {
+    if (!liveIntel.raw) return null;
+    return buildLivePapers({
+      raw: liveIntel.raw,
+      research: research.items,
+      lang: en ? "en" : "ko",
+      now: liveIntel.now,
+      publicBase: typeof window !== "undefined" ? window.location.origin : "",
+    });
+  }, [liveIntel.raw, liveIntel.now, research.items, en]);
+  /** 실시간 논문에서 고른 급변 질문 id. 비어 있으면 가장 크게 움직인 질문(첫 번째) */
+  const [livePick, setLivePick] = useState<string>("");
+  const liveIndex = useMemo(() => {
+    if (!livePapers) return 0;
+    const at = livePapers.options.findIndex((row) => row.id === livePick);
+    return at >= 0 ? at : 0;
+  }, [livePapers, livePick]);
+  const liveInput = tab === "live" ? (livePapers?.papers[liveIndex] ?? null) : null;
+  const liveOption = livePapers?.options[liveIndex] ?? null;
+
+  const showTab = useCallback(
+    (next: "live" | "archive") => {
+      setTab(next);
+      if (next === "archive" && !issueId && !anchor) {
+        setIssueId(issueOptions[0]?.id ?? FIXED_ISSUES[0]?.id ?? null);
+      }
+    },
+    [issueId, anchor, issueOptions],
+  );
+
   useEffect(() => {
     if (initialAnchor) {
       setAnchor(initialAnchor);
       setIssueId(null);
+      setTab("archive");
     }
   }, [initialAnchor]);
 
@@ -223,8 +260,8 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     verdict: FlashVerdictBundle | null;
     matrix: ClaimMatrix | null;
   } | null>(() => {
-    // 장기 사안 지면에서는 한 건짜리 보고서를 세우지 않는다(본문 요청도 나가지 않는다)
-    if (issueId || !anchor) return null;
+    // 실시간 탭·장기 사안 지면에서는 한 건짜리 보고서를 세우지 않는다(본문 요청도 나가지 않는다)
+    if (tab !== "archive" || issueId || !anchor) return null;
     if (anchor.kind === "case") {
       const row = cases.find((c) => c.item.id === anchor.id) ?? cases[0];
       if (!row) return null;
@@ -248,10 +285,11 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     const item = research.items.find((r) => r.url === anchor.id) ?? researchRows[0];
     if (!item) return null;
     return { sheet: buildResearchSheet({ item, siblings: [], docs, en }), verdict: null, matrix: null };
-  }, [issueId, anchor, cases, docs, analysis, newsPool, research.items, researchRows, docRows, en]);
+  }, [tab, issueId, anchor, cases, docs, analysis, newsPool, research.items, researchRows, docRows, en]);
 
   const input = useMemo(() => {
-    // 장기 사안도 사건 심층과 같은 차례의 글로 받는다. 쌓인 자료 가운데 최근 것만 넘긴다
+    if (tab === "live") return liveInput;
+    // 장기 사안도 사건 심층과 같은 논문형 6단 글로 받는다. 쌓인 자료 가운데 최근 것만 넘긴다
     if (issueId) return issue && issueReport ? issueBriefInput(issue, issueReport.report, en) : null;
     if (!built) return null;
     return briefInputFromSheet({
@@ -261,7 +299,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
       verdict: built.verdict,
       matrix: built.matrix,
     });
-  }, [issueId, issue, issueReport, built, anchor, en]);
+  }, [tab, liveInput, issueId, issue, issueReport, built, anchor, en]);
 
   const brief = useWebBrief(input);
   const body = brief.body;
@@ -316,10 +354,17 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
     if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
   }, []);
 
-  const title = built?.sheet.title ?? (en ? "Deep report" : "심층 보고서");
+  const title =
+    tab === "live"
+      ? (liveInput?.title ?? (en ? "Live paper" : "실시간 논문"))
+      : (built?.sheet.title ?? (issue ? (en ? issue.en : issue.ko) : en ? "Deep report" : "심층 보고서"));
   /** 화면의 본문을 AI가 썼는가(서버 모델 글이거나 그 캐시). 규칙 글이면 false */
   const aiWritten = brief.aiWritten;
   const verdictTone = built?.sheet.verdict?.tone ?? null;
+  /** 실시간 논문 머리의 예측시장 한 줄 */
+  const livePrimary = tab === "live" ? (liveInput?.marketRows?.[0] ?? null) : null;
+  const reportDateLabel =
+    tab === "live" ? (liveInput?.dateLabel ?? new Date().toISOString().slice(0, 10)) : new Date().toISOString().slice(0, 10);
 
   return (
     <aside
@@ -344,48 +389,98 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
         <span aria-hidden className="text-micro" style={{ color: RULE }}>
           |
         </span>
-        <label className="sr-only" htmlFor="deep-report-pick">
-          {en ? "Choose a matter" : "사안 고르기"}
-        </label>
-        <select
-          id="deep-report-pick"
-          value={issueId ? `issue:${issueId}` : anchor ? `${anchor.kind}:${anchor.id}` : ""}
-          onChange={(event) => {
-            const [kind, ...rest] = event.target.value.split(":");
-            const id = rest.join(":");
-            if (kind === "issue") {
-              setIssueId(id);
-              return;
-            }
-            if (kind === "case" || kind === "doc" || kind === "research") {
-              setIssueId(null);
-              setAnchor({ kind, id });
-            }
-          }}
-          className="min-w-0 flex-1 border bg-transparent px-1.5 py-0.5 text-micro font-semibold"
-          style={{ borderColor: RULE, color: INK, background: PAPER }}
+        <div
+          role="group"
+          aria-label={en ? "Deep report views" : "심층 보고 지면"}
+          className="flex items-center border"
+          style={{ borderColor: RULE }}
         >
-          <optgroup label={en ? "Long-running issues" : "장기 사안"}>
-            {issueOptions.map((issue) => (
-              <option key={issue.id} value={`issue:${issue.id}`}>
-                {en ? issue.en : issue.ko}
-              </option>
-            ))}
-          </optgroup>
-          {(["case", "doc", "research"] as const).map((kind) => {
-            const rows = entries.filter((entry) => entry.anchor.kind === kind);
-            if (rows.length === 0) return null;
-            return (
-              <optgroup key={kind} label={DEEP_KIND_LABEL[kind][en ? "en" : "ko"]}>
-                {rows.map((entry) => (
-                  <option key={`${entry.anchor.kind}:${entry.anchor.id}`} value={`${entry.anchor.kind}:${entry.anchor.id}`}>
-                    {entry.title.length > 70 ? `${entry.title.slice(0, 70)}…` : entry.title}
+          <button
+            type="button"
+            aria-pressed={tab === "live"}
+            onClick={() => showTab("live")}
+            className="px-2 py-0.5 text-micro font-semibold"
+            style={tab === "live" ? { background: INK, color: PAPER } : { color: MUTED }}
+          >
+            {en ? "Live paper" : "실시간 논문"}
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab === "archive"}
+            onClick={() => showTab("archive")}
+            className="px-2 py-0.5 text-micro font-semibold"
+            style={tab === "archive" ? { background: INK, color: PAPER } : { color: MUTED }}
+          >
+            {en ? "Archive" : "아카이브"}
+          </button>
+        </div>
+        {tab === "live" ? (
+          livePapers && livePapers.options.length > 0 ? (
+            <>
+              <label className="sr-only" htmlFor="deep-report-live-pick">
+                {en ? "Choose the question" : "질문 고르기"}
+              </label>
+              <select
+                id="deep-report-live-pick"
+                value={liveOption?.id ?? ""}
+                onChange={(event) => setLivePick(event.target.value)}
+                className="min-w-0 flex-1 border bg-transparent px-1.5 py-0.5 text-micro font-semibold"
+                style={{ borderColor: RULE, color: INK, background: PAPER }}
+              >
+                {livePapers.options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.title.length > 70 ? `${option.title.slice(0, 70)}…` : option.title}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null
+        ) : (
+          <>
+            <label className="sr-only" htmlFor="deep-report-pick">
+              {en ? "Choose a matter" : "사안 고르기"}
+            </label>
+            <select
+              id="deep-report-pick"
+              value={issueId ? `issue:${issueId}` : anchor ? `${anchor.kind}:${anchor.id}` : ""}
+              onChange={(event) => {
+                const [kind, ...rest] = event.target.value.split(":");
+                const id = rest.join(":");
+                if (kind === "issue") {
+                  setIssueId(id);
+                  return;
+                }
+                if (kind === "case" || kind === "doc" || kind === "research") {
+                  setIssueId(null);
+                  setAnchor({ kind, id });
+                }
+              }}
+              className="min-w-0 flex-1 border bg-transparent px-1.5 py-0.5 text-micro font-semibold"
+              style={{ borderColor: RULE, color: INK, background: PAPER }}
+            >
+              <optgroup label={en ? "Long-running issues" : "장기 사안"}>
+                {issueOptions.map((issue) => (
+                  <option key={issue.id} value={`issue:${issue.id}`}>
+                    {en ? issue.en : issue.ko}
                   </option>
                 ))}
               </optgroup>
-            );
-          })}
-        </select>
+              {(["case", "doc", "research"] as const).map((kind) => {
+                const rows = entries.filter((entry) => entry.anchor.kind === kind);
+                if (rows.length === 0) return null;
+                return (
+                  <optgroup key={kind} label={DEEP_KIND_LABEL[kind][en ? "en" : "ko"]}>
+                    {rows.map((entry) => (
+                      <option key={`${entry.anchor.kind}:${entry.anchor.id}`} value={`${entry.anchor.kind}:${entry.anchor.id}`}>
+                        {entry.title.length > 70 ? `${entry.title.slice(0, 70)}…` : entry.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+            </select>
+          </>
+        )}
         <button
           type="button"
           onClick={() => window.print()}
@@ -409,7 +504,15 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
         {/* 보고서 본문도 형광펜 판 — 사건 파일과 같은 색인함에 쌓인다 */}
         <UserIndexSurface
           doc={{
-            docId: `deep-report:${issueId ?? (initialAnchor ? `${initialAnchor.kind}:${initialAnchor.id}` : "latest")}`,
+            docId: `deep-report:${
+              tab === "live"
+                ? `live:${liveOption?.id ?? "latest"}`
+                : issueId
+                  ? `issue:${issueId}`
+                  : anchor
+                    ? `${anchor.kind}:${anchor.id}`
+                    : "latest"
+            }`,
             docKind: "report",
             docTitle: title,
             sourceLabel: en ? "Deep report" : "심층 보고",
@@ -419,7 +522,27 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
           className="min-w-0"
           ariaLabel={en ? "Deep report body" : "심층 보고 본문"}
         >
-        {issueId && !issueReport ? (
+        {tab === "live" && liveIntel.state === "loading" && !liveInput ? (
+          <p className="py-10 text-center text-meta" style={{ color: MUTED }}>
+            {en ? "Loading the live market, physical and macro snapshot…" : "실시간 시장·실물·거시 스냅샷을 불러오는 중입니다."}
+          </p>
+        ) : tab === "live" && !liveInput ? (
+          <div className="py-10 text-center">
+            <p className="text-meta leading-relaxed" style={{ color: MUTED }}>
+              {en
+                ? "No live move or indicator came through right now. The long-running issues and earlier reports are in the archive."
+                : "지금은 실시간 급변·지표 자료를 받지 못했습니다. 장기 사안과 지난 보고서는 아카이브에 있습니다."}
+            </p>
+            <button
+              type="button"
+              onClick={() => showTab("archive")}
+              className="mt-2 border px-2 py-0.5 text-micro font-semibold"
+              style={{ borderColor: RULE, color: INK }}
+            >
+              {en ? "Open the archive" : "아카이브 열기"}
+            </button>
+          </div>
+        ) : tab === "archive" && issueId && !issueReport ? (
           <>
             {issue ? (
               <header>
@@ -428,7 +551,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
             ) : null}
             <IssueStatus en={en} loaded={issueLoaded} />
           </>
-        ) : !issueId && !built ? (
+        ) : tab === "archive" && !issueId && !built ? (
           <p className="py-10 text-center text-meta" style={{ color: MUTED }}>
             {en ? "No report can be opened from this selection." : "이 선택으로 열 수 있는 보고서가 없습니다."}
           </p>
@@ -436,9 +559,9 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
           <>
             {/* 제목 · 판정 · 기준일 */}
             <header>
-              {issue && issueReport ? (
+              {tab === "archive" && issue && issueReport ? (
                 <IssueHead en={en} issue={issue} lineup={lineup} loaded={issueReport} />
-              ) : built ? (
+              ) : tab === "archive" && built ? (
                 <>
                   <p className="font-mono text-micro uppercase tracking-[0.16em]" style={{ color: FAINT }}>
                     {built.sheet.kicker}
@@ -461,6 +584,47 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                     </p>
                   ) : null}
                 </>
+              ) : tab === "live" && liveInput ? (
+                <>
+                  <p className="font-mono text-micro uppercase tracking-[0.16em]" style={{ color: FAINT }}>
+                    {en ? "Live thesis paper · market, physical, macro and official record" : "실시간 논문형 심층 보고서 · 시장·실물·거시·공식 원문"}
+                  </p>
+                  <h1 className="mt-1.5 font-parchment text-[1.45rem] font-bold leading-[1.25]" style={{ color: INK }}>
+                    {liveInput.title}
+                  </h1>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta" style={{ color: MUTED }}>
+                    <span>{liveInput.dateLabel}</span>
+                    {liveInput.place ? <span>{liveInput.place}</span> : null}
+                  </p>
+                  {livePrimary ? (
+                    <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta font-semibold" style={{ color: INK }}>
+                      <span>{livePrimary.venue}</span>
+                      {livePrimary.probabilityPct !== null ? <span>{livePrimary.probabilityPct.toFixed(1)}%</span> : null}
+                      {livePrimary.changePp24h !== null ? (
+                        <span style={{ color: livePrimary.changePp24h >= 0 ? TONE_COLOR.confirmed : ACCENT }}>
+                          {livePrimary.changePp24h > 0 ? "+" : ""}
+                          {livePrimary.changePp24h.toFixed(1)}%p · 24h
+                        </span>
+                      ) : null}
+                      {livePrimary.kalshiProbabilityPct !== null ? (
+                        <span className="font-normal" style={{ color: MUTED }}>
+                          Kalshi {livePrimary.kalshiProbabilityPct.toFixed(1)}%
+                          {livePrimary.kalshiSpreadPp !== null
+                            ? ` (${en ? "spread" : "괴리"} ${livePrimary.kalshiSpreadPp > 0 ? "+" : ""}${livePrimary.kalshiSpreadPp.toFixed(1)}%p)`
+                            : ""}
+                        </span>
+                      ) : null}
+                      {livePrimary.volumeUsd !== null ? (
+                        <span className="font-normal" style={{ color: MUTED }}>
+                          {livePrimary.volumeUsd >= 1_000_000
+                            ? `$${(livePrimary.volumeUsd / 1_000_000).toFixed(1)}M`
+                            : `$${Math.round(livePrimary.volumeUsd / 1000)}K`}{" "}
+                          {en ? "24h volume" : "24h 거래대금"}
+                        </span>
+                      ) : null}
+                    </p>
+                  ) : null}
+                </>
               ) : null}
               {body ? (
                 <p className="mt-2.5 border-l-2 pl-3 font-parchment text-[1.02rem] leading-[1.75]" style={{ borderColor: "#C8B995", color: INK }}>
@@ -469,7 +633,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
               ) : null}
             </header>
 
-            {issue && issueReport ? (
+            {tab === "archive" && issue && issueReport ? (
               <IssueSince en={en} issue={issue} report={issueReport.report} seenBefore={issueReport.seenBefore} />
             ) : null}
 
@@ -482,14 +646,14 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                     : "This report was assembled by rules from the material we hold, not a newsletter."}{" "}
                   Quotations are inserted only
                   where an original sentence was verified; the rest is our summary. Base date{" "}
-                  {new Date().toISOString().slice(0, 10)}. {shownSources.length} sources, {shownSources.filter((s) => s.quote).length} with a
+                  {reportDateLabel}. {shownSources.length} sources, {shownSources.filter((s) => s.quote).length} with a
                   verified quote.
                 </>
               ) : (
                 <>
                   {aiWritten ? "AI가 받아 둔 자료를 읽고 쓴 보고서입니다." : "받아 둔 자료를 규칙에 따라 이어 붙인 보고서입니다."} 메일로
                   보내는 글과 같지 않습니다. 인용문은 원문 문장을 확인한 자리에만 넣었고,
-                  나머지는 요약입니다. 기준일 {new Date().toISOString().slice(0, 10)}. 근거 {shownSources.length}건 가운데 인용을 확인한
+                  나머지는 요약입니다. 기준일 {reportDateLabel}. 근거 {shownSources.length}건 가운데 인용을 확인한
                   근거 {shownSources.filter((s) => s.quote).length}건.
                 </>
               )}
@@ -503,7 +667,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
               <ol className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-micro">
                 <li>
                   <button type="button" onClick={() => scrollToSection("summary")} className="underline decoration-1 underline-offset-2" style={{ color: MUTED }}>
-                    {en ? "Summary" : "한 문단 요약"}
+                    {WEB_BRIEF_ABSTRACT_LABEL[en ? "en" : "ko"]}
                   </button>
                 </li>
                 {WEB_BRIEF_SECTIONS.map((section, i) => (
@@ -525,7 +689,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                 </li>
                 <li>
                   <button type="button" onClick={() => scrollToSection("sources")} className="underline decoration-1 underline-offset-2" style={{ color: MUTED }}>
-                    {en ? "Sources" : "출처"}
+                    {WEB_BRIEF_REFERENCES_LABEL[en ? "en" : "ko"]}
                   </button>
                 </li>
               </ol>
@@ -540,9 +704,9 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
               ) : null}
             </nav>
 
-            {/* 한 문단 요약 */}
+            {/* 초록 (Abstract) */}
             <section id="deep-sec-summary" className="mt-5 scroll-mt-4">
-              <SectionHead label={en ? "Summary" : "한 문단 요약"} />
+              <SectionHead label={WEB_BRIEF_ABSTRACT_LABEL[en ? "en" : "ko"]} />
               {body ? (
                 body.summary.split(/\n{2,}/).map((para, i) => (
                   <CitedParagraph key={`s-${i}`} text={para} onJump={jumpTo} />
@@ -571,17 +735,17 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
                         <CitedParagraph key={`${section.id}-${i}`} text={para} onJump={jumpTo} />
                       ))}
 
-                      {section.id === "what" && !issueId ? (
+                      {section.id === "empirical" && !issueId ? (
                         <PhotoBlock en={en} satellite={satellite} photos={photos} />
                       ) : null}
 
-                      {section.id === "independent" && !issueId ? (
+                      {section.id === "market" && !issueId ? (
                         <TrendBlock en={en} target={trendTarget} series={trendSeries} />
                       ) : null}
 
-                      {section.id === "divide" && !issueId ? <SignalBlock en={en} bars={bars} /> : null}
+                      {section.id === "official" && !issueId ? <SignalBlock en={en} bars={bars} /> : null}
 
-                      {section.id === "analysis" && body.watch.length > 0 ? (
+                      {section.id === "conclusion" && body.watch.length > 0 ? (
                         <div className="mt-3 border px-3 py-2" style={{ borderColor: RULE, background: PAPER_HEAD }}>
                           <p className="text-micro font-semibold" style={{ color: INK }}>
                             {en ? "Signals to check next" : "앞으로 확인할 신호"}
@@ -619,7 +783,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
 
             {/* 출처 */}
             <section id="deep-sec-sources" className="mt-6 scroll-mt-4 border-t pt-3" style={{ borderColor: RULE }}>
-              <SectionHead label={en ? "Sources" : "출처"} />
+              <SectionHead label={WEB_BRIEF_REFERENCES_LABEL[en ? "en" : "ko"]} />
               {shownSources.length === 0 ? (
                 <p className="mt-1.5 text-meta" style={{ color: MUTED }}>
                   {en ? "No source was tied to this matter." : "이 사안에 붙은 근거가 없습니다."}
@@ -633,7 +797,7 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
               )}
             </section>
 
-            {issueReport ? <IssueArchive en={en} report={issueReport.report} /> : null}
+            {tab === "archive" && issueReport ? <IssueArchive en={en} report={issueReport.report} /> : null}
 
             <p className="mt-5 border-t pt-2.5 text-meta leading-[1.6]" style={{ borderColor: RULE, color: FAINT }}>
               {en

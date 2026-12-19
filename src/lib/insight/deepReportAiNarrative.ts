@@ -167,6 +167,7 @@ CONTEXT AND EXPLANATION
 - Do not copy titles and summaries source by source. "A reported X. B said Y." leaves the reader without a view of what matters. Write the difference between reports, the question a document answers and the angle a research group takes as connected sentences.
 - Part 2 uses only the research quotations given to you. If only one institute is quoted, say so and do not compare it with others.
 - Part 3 names a division only where the material actually shows one. If the material does not show institutes differing, say that.
+- Write it as a thesis paper. The summary states the central thesis first. Part 5 states the inference and the concrete conditions that would falsify it, such as which observation or which datum returning to its earlier level would overturn the reading. Do not settle for a generic list of risks.
 - Part 5 is inference drawn from the material. Say in its first sentence that it is inference, and never write it as a claim by a quoted institute. Do not invent causes, intentions or forecasts the sources do not support.
 - Do not invent numbers, dates, casualty counts, units or institute names. Where the material is silent, write that it is silent.
 - Keep apart what a party claims and what independent sources establish. "It happened" and "it was reported to have happened" are different sentences.
@@ -207,6 +208,7 @@ Return one JSON object and nothing else:
 - 근거를 하나씩 옮겨 적지 않는다. "A는 …라고 보도했다. B는 …라고 밝혔다."를 이어 붙이면 독자는 무엇이 중요한지 알 수 없다. 보도 사이의 차이, 문서가 답하는 질문, 연구기관이 보는 각도를 문장으로 잇는다.
 - 2번 절은 넘겨받은 연구기관 인용만 쓴다. 기관이 한 곳이면 그렇다고 적고 다른 기관과 견주지 않는다.
 - 3번 절은 자료가 실제로 보여 주는 차이만 적는다. 자료에 갈리는 대목이 없으면 갈리지 않는다고 쓴다.
+- 논문처럼 쓴다. 한 문단 요약에서 중심 가설을 먼저 세우고, 5번 절에서 그 가설이 틀렸다고 드러날 구체적인 조건(어떤 관측이 나오거나 어떤 수치가 이전 수준으로 되돌아가면 반증인지)을 함께 적는다. "반대 의견이 있을 수 있다" 같은 일반론으로 대신하지 않는다.
 - 5번 절은 근거에서 이끌어 낸 추론이다. 첫 문장에서 추론임을 밝히고, 인용된 기관의 주장처럼 쓰지 않는다. 근거가 받쳐 주지 않는 원인·의도·전망을 지어내지 않는다.
 - 근거에 없는 수치·날짜·사망자 수·인원·기관명을 만들지 않는다. 자료가 비어 있는 대목은 비어 있다고 쓴다.
 - 당사자가 주장한 것과 독립 근거가 세운 것을 나눈다. "일어났다"와 "일어났다고 보도했다"는 다른 문장이다.
