@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -5,6 +6,8 @@ import { MobileDeepReportView } from "@/components/mobile/MobileDeepReportView";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { WEB_BRIEF_SECTIONS } from "@/lib/deepReport/webBrief";
+
+const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 const item: StackItem = {
   id: "flash-1",
@@ -113,5 +116,24 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     for (const section of WEB_BRIEF_SECTIONS) expect(html).toContain(section.en);
     expect(html).toContain("Limits of this report");
     expect(html).not.toContain("이 보고서의 한계");
+  });
+
+  it("1차 공식 원문 A4 묶음이 따로 서고, 받기 전에는 없다고 적는다", () => {
+    const html = render({});
+    expect(html).toContain("1차 공식 원문 · A4");
+    expect(html).toContain("미 재무부(OFAC)·연방관보·미 국방부·국방부 조달·미 상무부 산업안보국(BIS)·UN 안보리·국제원자력기구(IAEA)");
+    expect(html).toContain("받아 둔 1차 공식 원문이 아직 없습니다.");
+    expect(html.indexOf("정부·국제기구가 낸 문서")).toBeLessThan(html.indexOf("1차 공식 원문 · A4"));
+    expect(html.indexOf("1차 공식 원문 · A4")).toBeLessThan(html.indexOf("연구기관·싱크탱크 분석"));
+  });
+
+  it("연구기관 목록은 양피지 리더로 바로 읽게 하고, 출처 줄에도 리더 단추를 둔다", () => {
+    const src = read("./MobileDeepReportView.tsx");
+    // 목록 줄을 누르면 양피지 리더가 열린다
+    expect(src).toContain("openThinkTankReader({");
+    expect(src).toContain("data-deep-open-reader");
+    expect(src).toContain("data-deep-source-reader");
+    expect(src).toContain("OfficialRecordA4Modal");
+    expect(src).toContain("data-deep-official-a4-row");
   });
 });

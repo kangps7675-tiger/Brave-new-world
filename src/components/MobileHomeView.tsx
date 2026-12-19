@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { SharedSceneCard } from "@/components/SharedSceneCard";
 import { usePhoneSceneLanding } from "@/hooks/usePhoneSceneLanding";
@@ -37,6 +38,15 @@ import {
   mobileAppTabTitle,
   type MobileAppTab,
 } from "@/lib/mobileApp/tabs";
+
+/**
+ * 「핵심 신호」 줄(공식 원문 A4·에너지·BGP·공시·싱크탱크·국책 투자) — 첫 화면이 뜬 뒤에만 따로 받는다.
+ * 사건 탭 첫 번들에 터미널 컴포넌트들을 얹지 않으려고 코드 분할한다.
+ */
+const MobileSignalStrip = dynamic(
+  () => import("@/components/mobile/MobileSignalStrip").then((m) => m.MobileSignalStrip),
+  { ssr: false },
+);
 
 const PAPER = "#F5EFE4";
 const INK = "#141310";
@@ -308,6 +318,13 @@ export function MobileHomeView({
               photos={todayPhotos}
               intelById={todayIntel}
             />
+            {/* 핵심 신호 — 한 줄씩만 보이고 상세 표·원문은 탭했을 때 창으로 연다 */}
+            <MobileSignalStrip
+              en={en}
+              lang={labelLanguage}
+              items={mapItems}
+              onOpenCase={onOpenCase}
+            />
             {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
             <button
               type="button"
@@ -388,8 +405,9 @@ export function MobileHomeView({
           title={en ? "Markets and logistics" : "증시·물류"}
           backLabel={en ? "More" : "더보기"}
           onBack={() => setSub(null)}
+          tone="terminal"
         >
-          <MobileMarketDesk lang={labelLanguage} />
+          <MobileMarketDesk lang={labelLanguage} items={mapItems} />
         </MobileSubScreen>
       ) : null}
 

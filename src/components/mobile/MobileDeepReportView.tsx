@@ -16,6 +16,10 @@ import type { IssueDef } from "@/lib/issues/registry";
 import type { LineupEntry } from "@/lib/issues/lineup";
 import type { IssueSummaryRow } from "@/lib/issues/report";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { useOfficialRecords } from "@/hooks/useOfficialRecords";
+import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
+import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
+import { mobileOfficialRecordsOrder } from "@/lib/mobileApp/signalStrip";
 import { flashVerdictFor, type FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import { mobileFeedRowFrom } from "@/lib/mobileFeed/feedModel";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -75,6 +79,9 @@ const STATUS_INK: Record<string, string> = {
   nodata: "#665E50",
 };
 
+/** 심층 보고서 목록에 세우는 1차 공식 원문 A4 수 */
+const DEEP_A4_LIMIT = 8;
+
 export type MobileDeepReportViewProps = {
   en: boolean;
   /** 사건 목록 — 사건 탭과 같은 피드 */
@@ -117,9 +124,17 @@ type Entry = { anchor: DeepAnchor; title: string; note: string; at: number };
  */
 export function MobileDeepReportView({ en, items, newsPool, onBack, initialAnchor = null, initialIssueId = null }: MobileDeepReportViewProps) {
   const docs = usePolledOfficialDocs();
+  const officialRecords = useOfficialRecords(true);
   const analysis = useAnalysisItems();
   const research = useDeepReportSources();
   const progress = useDeepReportProgress();
+
+  /** 1차 공식 원문 A4 — DoD·OFAC·연방관보·BIS·국방부 조달·UN 안보리·IAEA를 한 줄씩 */
+  const officialA4 = useMemo(
+    () => mobileOfficialRecordsOrder(officialRecords).slice(0, DEEP_A4_LIMIT),
+    [officialRecords],
+  );
+  const [a4OpenIndex, setA4OpenIndex] = useState<number | null>(null);
 
   const issueIndex = useIssueIndex();
   const issueRows = useMemo(() => lineupIssues(issueIndex.lineup), [issueIndex.lineup]);
@@ -314,6 +329,12 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
   const readInSheet = sheet ? progress.countIn(sheet.evidenceKeys) : 0;
   const sheetTotal = sheet?.evidenceKeys.length ?? 0;
 
+  /** 연구기관 보고서를 펼치고 있으면 — 양피지 리더(본문 읽기 창)로 바로 넘긴다 */
+  const researchTarget = useMemo(() => {
+    if (!sheet || sheet.kind !== "research") return null;
+    return research.items.find((item) => item.url === anchor?.id) ?? null;
+  }, [sheet, research.items, anchor?.id]);
+
   /** 각주 [n]을 누르면 그 출처 줄로 내려간다 */
   const jumpTo = (n: number) => {
     const el = document.getElementById(`deep-src-${n}`);
@@ -491,6 +512,59 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               </ul>
             )}
 
+            {/* 2-b. 1차 공식 원문 A4 — 한 줄을 누르면 한글 자동 번역으로 A4가 열린다 */}
+            <GroupHead
+              title={en ? "Primary official records · A4" : "1차 공식 원문 · A4"}
+              note={
+                en
+                  ? "What the issuing agency published: Treasury OFAC, Federal Register, DoD, DoD contracts, BIS export controls, UN Security Council and IAEA. Tap a row to read it with Korean translation."
+                  : "발행 기관이 직접 낸 원문입니다. 미 재무부(OFAC)·연방관보·미 국방부·국방부 조달·미 상무부 산업안보국(BIS)·UN 안보리·국제원자력기구(IAEA). 줄을 누르면 한글 번역으로 A4가 열립니다."
+              }
+            />
+            {officialA4.length === 0 ? (
+              <EmptyLine
+                text={en ? "No primary official record available yet." : "받아 둔 1차 공식 원문이 아직 없습니다."}
+              />
+            ) : (
+              <ul className="space-y-1" data-deep-official-a4>
+                {officialA4.map((record, index) => (
+                  <li key={record.id}>
+                    <button
+                      type="button"
+                      onClick={() => setA4OpenIndex(index)}
+                      className="tap-target flex w-full items-start gap-2 border px-2.5 py-1.5 text-left"
+                      style={{ borderColor: RULE, background: CARD }}
+                      data-deep-official-a4-row={record.id}
+                      aria-label={
+                        en
+                          ? `Open official record on A4: ${record.title}`
+                          : `공식 원문 A4 열기: ${record.title}`
+                      }
+                    >
+                      <span
+                        className="mt-0.5 shrink-0 border px-1 font-mono text-micro font-bold leading-[1.4]"
+                        style={{ borderColor: MUTED, color: MUTED }}
+                      >
+                        A4
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 block text-micro font-semibold leading-snug" style={{ color: INK }}>
+                          {record.title}
+                        </span>
+                        <span className="mt-0.5 block truncate text-micro" style={{ color: MUTED }}>
+                          {record.source}
+                          {record.publishedAt ? ` · ${formatDay(record.publishedAt, en)}` : ""}
+                        </span>
+                      </span>
+                      <span aria-hidden className="shrink-0 text-caption" style={{ color: MUTED }}>
+                        →
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             {/* 3. 연구기관 */}
             <GroupHead
               title={en ? "Research institutes" : "연구기관·싱크탱크 분석"}
@@ -518,10 +592,15 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                         en={en}
                         title={item.title}
                         meta={[item.source, formatDay(item.at, en)]}
-                        right={item.citations.length > 0 ? (en ? "quote" : "인용 있음") : ""}
+                        right={en ? "Read in reader" : "양피지 리더로 읽기"}
                         onClick={() => {
-                          setAnchor({ kind: "research", id: item.url });
-                          setPdfOpen({});
+                          // 누르면 앱 안 양피지 리더가 바로 열린다(상세 보고서는 「이어 읽기」에서도 남는다)
+                          openThinkTankReader({
+                            title: item.title,
+                            url: item.url,
+                            org: item.source,
+                            publishedAt: item.at,
+                          });
                         }}
                       />
                     </li>
@@ -590,6 +669,25 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                 </span>
               </div>
             </header>
+
+            {researchTarget ? (
+              <button
+                type="button"
+                onClick={() =>
+                  openThinkTankReader({
+                    title: researchTarget.title,
+                    url: researchTarget.url,
+                    org: researchTarget.source,
+                    publishedAt: researchTarget.at,
+                  })
+                }
+                className="tap-target mt-2 w-full border px-2.5 py-1.5 text-left text-micro font-semibold"
+                style={{ borderColor: RULE, background: CARD, color: INK }}
+                data-deep-open-reader
+              >
+                {en ? "Read the original in the parchment reader →" : "양피지 리더로 원문 읽기 →"}
+              </button>
+            ) : null}
 
             {body?.thesis ? (
               <p className="mt-2 border-l-2 pl-2 font-serif text-meta leading-relaxed" style={{ borderColor: "#C8B995", color: BODY }}>
@@ -782,6 +880,14 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
           </article>
         ) : null}
       </div>
+      {a4OpenIndex != null && officialA4.length > 0 ? (
+        <OfficialRecordA4Modal
+          en={en}
+          records={officialA4}
+          initialIndex={a4OpenIndex}
+          onClose={() => setA4OpenIndex(null)}
+        />
+      ) : null}
     </MobileSubScreen>
   );
 }
@@ -1244,6 +1350,7 @@ function SourceRow({
   onTogglePdf: (() => void) | null;
 }) {
   const pdf = pdfDoc?.pdfDoc?.fileAvailable ? pdfDoc.pdfDoc : null;
+  const readerUrl = source.kind === "research" ? source.url : null;
   return (
     <li id={`deep-src-${source.n}`} className="border-b pb-1.5 text-micro leading-relaxed" style={{ borderColor: RULE_ROW, color: BODY }}>
       <p>
@@ -1280,6 +1387,24 @@ function SourceRow({
         </p>
       ) : null}
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {readerUrl ? (
+          <button
+            type="button"
+            onClick={() =>
+              openThinkTankReader({
+                title: source.title,
+                url: readerUrl,
+                org: source.org,
+                publishedAt: source.at ?? null,
+              })
+            }
+            className="tap-target border px-2 py-0.5 text-micro font-semibold"
+            style={{ borderColor: RULE, color: INK }}
+            data-deep-source-reader
+          >
+            {en ? "Read in parchment reader" : "양피지 리더로 읽기"}
+          </button>
+        ) : null}
         {pdf && onTogglePdf ? (
           <button
             type="button"

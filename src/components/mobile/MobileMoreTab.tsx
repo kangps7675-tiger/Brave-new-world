@@ -209,7 +209,7 @@ export function MobileMoreTab({
           <li>
             <RowButton
               title={en ? "Markets and logistics" : "증시·물류"}
-              note={en ? "Indices, rates, geo-economics gauges, chokepoint transits" : "지수·금리·지경학 지표·해협 통과량"}
+              note={en ? "Prediction markets, M2, liquidity, Treasury auctions, macro desk" : "예측시장·M2 유동성·국채 입찰·매크로 데스크"}
               onClick={() => onOpenSub("markets")}
             />
           </li>
