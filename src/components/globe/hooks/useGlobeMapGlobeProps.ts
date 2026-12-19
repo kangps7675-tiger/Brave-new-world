@@ -528,7 +528,7 @@ export function buildGlobeMapProps(
         const isBomb = firmsCombatFireIds.includes(point.id);
         return `
                   <div style="max-width: 280px">
-                    <strong>${isBomb ? "폭격·화재 추정 (NASA FIRMS)" : "위성 화재 탐지 (NASA FIRMS)"}</strong><br/>
+                    <strong>${isBomb ? "폭격·화재 추정 (미 항공우주국(NASA) 위성 열점)" : "위성 화재 탐지 (미 항공우주국(NASA) 위성 열점)"}</strong><br/>
                     ${isBomb ? "전쟁 뉴스 인근 열감지<br/>" : ""}
                     ${point.acqDate ? `관측 ${escapeHtml(point.acqDate)}` : "관측 시각 미상"}
                     ${point.acqTime ? ` ${escapeHtml(point.acqTime)} UTC` : ""}

@@ -159,7 +159,10 @@ export function PolymarketEvidenceSection({
               )
             }
           />
-          <Row label={en ? "FIRMS fires · 7d" : "화재 지점 · 7일"} value={physical.firmsFires == null ? "—" : num(physical.firmsFires)} />
+          <Row
+            label={en ? "NASA Satellite Thermal · 7d" : "위성 열점 · 7일"}
+            value={physical.firmsFires == null ? "—" : num(physical.firmsFires)}
+          />
           <Row label={en ? "Telegram alerts · 7d" : "텔레그램 경보 · 7일"} value={physical.telegramCount == null ? "—" : num(physical.telegramCount)} />
         </AxisShell>
 

@@ -83,7 +83,7 @@ describe("EuGasStorageView (에너지·지진 칸 전력 도매가 아래 가스
   it("EU 전체 충전율·하루 변화·순인출·저장량과 주요국 값을 그린다", () => {
     const html = render({ kind: "ok", payload: PAYLOAD });
     expect(html).toContain("data-eu-gas-summary");
-    expect(html).toContain("EU 가스 저장고 · AGSI+");
+    expect(html).toContain("EU 가스 저장고 · 유럽 가스인프라협회(GIE)");
     expect(html).toContain("56.16%");
     expect(html).toContain("▼ −0.33%p");
     expect(html).toContain("순인출 4,319 GWh/d");
@@ -101,10 +101,10 @@ describe("EuGasStorageView (에너지·지진 칸 전력 도매가 아래 가스
     expect(deRow).toContain("▼ −0.19%p");
     expect(deRow).toContain("순인출 475 GWh/d");
 
-    expect(html).toContain("GIE AGSI+");
+    expect(html).toContain("유럽 가스인프라협회(GIE)");
     expect(html).toContain('href="https://agsi.gie.eu/"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain("GIE AGSI+ (Aggregated Gas Storage Inventory)");
+    expect(html).toContain("유럽 가스인프라협회(GIE) 가스 저장고 통계(AGSI+)");
   });
 
   it("충전이 늘고 순주입이면 ▲와 주입으로 적는다", () => {
@@ -123,7 +123,7 @@ describe("EuGasStorageView (에너지·지진 칸 전력 도매가 아래 가스
 
   it("영어 화면에는 영어 이름과 문구를 쓴다", () => {
     const html = render({ kind: "ok", payload: PAYLOAD }, "en");
-    expect(html).toContain("EU gas storage · AGSI+");
+    expect(html).toContain("EU gas storage · Gas Infrastructure Europe (GIE)");
     expect(html).toContain("Net withdrawal 4,319 GWh/d");
     expect(html).toContain("d/d");
     expect(html).toContain("Germany");
@@ -134,7 +134,7 @@ describe("EuGasStorageView (에너지·지진 칸 전력 도매가 아래 가스
 
   it("확인 중과 실패 상태에서는 값을 지어내지 않는다", () => {
     const loading = render({ kind: "loading" });
-    expect(loading).toContain("GIE AGSI+ 저장고 충전율을 확인하는 중");
+    expect(loading).toContain("유럽 가스인프라협회(GIE) 저장고 충전율을 확인하는 중");
     expect(loading).not.toContain("data-eu-gas-eu");
 
     const error = render({ kind: "error" });

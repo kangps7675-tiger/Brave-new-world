@@ -158,7 +158,7 @@ describe("TreasuryAuctionsBlock (달러 유동성 몸통 안 미 국채 입찰)"
     const html = render(PAYLOAD);
     expect(html).toContain("응찰배율 2.35x 미만");
     expect(html).toContain("꼬리 1.5bp 초과");
-    expect(html).toContain("when-issued 수익률이 필요하지만 재무부 Fiscal Data에 없어 비워 둡니다");
+    expect(html).toContain("when-issued 수익률이 필요하지만 미 재무부 공식 발표에 없어 비워 둡니다");
     expect(html).toContain(`href="${TREASURY_AUCTIONS_SOURCE_URL}"`);
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("원문");

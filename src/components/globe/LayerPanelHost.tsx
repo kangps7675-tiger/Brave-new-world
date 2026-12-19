@@ -598,7 +598,10 @@ export function LayerPanelHost({
           <Metric label="MarineTraffic AIS" value={aisVesselsCount.toLocaleString()} />
           <Metric label="ADS-B mil" value={milAircraftCount.toLocaleString()} />
           <Metric label="ADS-B civ" value={civAircraftCount.toLocaleString()} />
-          <Metric label="NASA FIRMS" value={visibleFirmsFiresCount.toLocaleString()} />
+          <Metric
+            label={labelLanguage === "en" ? "NASA Satellite Thermal" : "미 항공우주국(NASA) 위성 열점"}
+            value={visibleFirmsFiresCount.toLocaleString()}
+          />
           <Metric label={t("layerMetricCountries", labelLanguage)} value={countriesCount.toLocaleString()} />
           <Metric label={t("layerMetricCityLabels", labelLanguage)} value={labelPlacesCount.toLocaleString()} />
         </dl>

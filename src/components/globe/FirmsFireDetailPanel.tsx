@@ -19,7 +19,7 @@ export function FirmsFireDetailPanel({ fire, lang, onClose, footer }: Props) {
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-cv-warn">
-            NASA FIRMS
+            {en ? "NASA Satellite Thermal" : "미 항공우주국(NASA) 위성 열점"}
           </p>
           <h2 className="mt-2 text-xl font-semibold text-cv-text">
             {en ? "Thermal hotspot" : "열점·화재 후보"}

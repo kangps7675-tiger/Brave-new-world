@@ -132,14 +132,14 @@ export function TreasuryAuctionsBlock({
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-cv-termLine/20 pt-1">
             <p className="min-w-0 flex-1 text-micro leading-snug text-cv-termMuted">
               {en
-                ? `Weak flag: bid-to-cover under ${auctions!.thresholds.weakBidToCover.toFixed(2)}x (or tail over ${auctions!.thresholds.weakTailBps.toFixed(1)}bp). Tail needs the when-issued yield, which Treasury Fiscal Data does not publish, so it is left blank. Shares are of total accepted.`
-                : `약세 기준: 응찰배율 ${auctions!.thresholds.weakBidToCover.toFixed(2)}x 미만(또는 꼬리 ${auctions!.thresholds.weakTailBps.toFixed(1)}bp 초과). 꼬리는 when-issued 수익률이 필요하지만 재무부 Fiscal Data에 없어 비워 둡니다. 비중은 총 낙찰액 대비입니다.`}
+                ? `Weak flag: bid-to-cover under ${auctions!.thresholds.weakBidToCover.toFixed(2)}x (or tail over ${auctions!.thresholds.weakTailBps.toFixed(1)}bp). Tail needs the when-issued yield, which the US Department of the Treasury does not publish, so it is left blank. Shares are of total accepted.`
+                : `약세 기준: 응찰배율 ${auctions!.thresholds.weakBidToCover.toFixed(2)}x 미만(또는 꼬리 ${auctions!.thresholds.weakTailBps.toFixed(1)}bp 초과). 꼬리는 when-issued 수익률이 필요하지만 미 재무부 공식 발표에 없어 비워 둡니다. 비중은 총 낙찰액 대비입니다.`}
             </p>
             <a
               href={TREASURY_AUCTIONS_SOURCE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              title="U.S. Treasury Fiscal Data — Treasury Securities Auctions Data"
+              title="US Department of the Treasury — Treasury Securities Auctions Data"
               className="shrink-0 whitespace-nowrap font-mono text-micro text-cv-termMuted underline-offset-2 hover:text-cv-termText hover:underline"
               data-treasury-source
             >

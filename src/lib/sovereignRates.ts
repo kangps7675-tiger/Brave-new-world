@@ -154,4 +154,4 @@ export type SovereignRateRow = {
 };
 
 export const SOVEREIGN_RATES_ATTRIBUTION =
-  "FRED · St. Louis Fed · OECD interest-rate series · not investment advice";
+  "US Federal Reserve (St. Louis Fed) · OECD interest-rate series · not investment advice";

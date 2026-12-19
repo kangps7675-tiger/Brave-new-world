@@ -62,7 +62,7 @@ describe("GET /api/bgp-routing", () => {
     expect(body.countries.map((c: { code: string }) => c.code)).toEqual(["UA", "IR", "TW", "IL", "RU", "PS"]);
     expect(body.countries[0].v4).toBe(11546);
     expect(body.alertCount).toBe(0);
-    expect(body.attribution).toBe("RIPEstat · RIPE NCC");
+    expect(body.attribution).toBe("RIPE NCC (RIPEstat)");
   });
 
   it("두 번째 호출은 메모리 캐시로 답한다", async () => {

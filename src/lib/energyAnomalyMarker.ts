@@ -80,8 +80,9 @@ export function energyAnomalySummary(
     : `고열점 이상 · FRP ${frp}MW · 반경 ${km}km`;
 }
 
-export function energyAnomalySourceLabel(kind: EnergyAnomalyKind): string {
-  return kind === "seismic" ? "USGS" : "FIRMS";
+export function energyAnomalySourceLabel(kind: EnergyAnomalyKind, lang: "ko" | "en" = "ko"): string {
+  if (kind === "seismic") return lang === "en" ? "US Geological Survey (USGS)" : "미 지질조사국(USGS)";
+  return lang === "en" ? "NASA Satellite Thermal" : "미 항공우주국(NASA) 위성 열점";
 }
 
 /** "12-18 10:12 UTC" */
@@ -116,7 +117,7 @@ export function energyAnomalyMarkerTitle(
         ? ` · +${marker.extraCount} more`
         : ` · 외 ${marker.extraCount}건`
       : "";
-  const source = energyAnomalySourceLabel(marker.kind);
+  const source = energyAnomalySourceLabel(marker.kind, lang);
   return lang === "en"
     ? `${name} (${type}) · ${sev} · ${summary} · ${time}${extra} · ${source}`
     : `${name} (${type}) · ${sev} · ${summary} · ${time}${extra} · 출처 ${source}`;
@@ -215,7 +216,7 @@ export function createEnergyAnomalyMarkerElement(
   const typeText = facilityTypeLabel(marker.facilityType, lang);
   const summary = energyAnomalySummary(marker, lang);
   const timeText = formatAnomalyUtcShort(marker.occurredAt);
-  const sourceText = energyAnomalySourceLabel(marker.kind);
+  const sourceText = energyAnomalySourceLabel(marker.kind, lang);
   const extraText =
     marker.extraCount > 0 ? (en ? ` +${marker.extraCount}` : ` 외 ${marker.extraCount}건`) : "";
   const title = energyAnomalyMarkerTitle(marker, lang);

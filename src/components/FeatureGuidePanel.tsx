@@ -213,7 +213,7 @@ const ECONOMY_GUIDE_SECTIONS_KO: GuideSection[] = [
     title: "지경학 데스크",
     steps: [
       "같은 터미널의 시장 창입니다. 지정학(GTS·전선·제재 회피)과 짝을 이루며, 초크·에너지·항로로 ‘돈이 어디서 막히는가’를 봅니다.",
-      "GSCPI·PortWatch·해운 프록시는 막힘 강도. 지도는 그 원인이 어디인지 보여 줍니다.",
+      "GSCPI·IMF 항만 물동량·해운 프록시는 막힘 강도. 지도는 그 원인이 어디인지 보여 줍니다.",
     ],
   },
   {
@@ -280,7 +280,7 @@ const ECONOMY_GUIDE_SECTIONS_EN: GuideSection[] = [
     title: "Geoeconomics desk",
     steps: [
       "The markets desk — pairs with geopolitics (GTS, fronts, sanctions-evasion intensity) for chokepoints, energy, and shipping stress.",
-      "GSCPI, PortWatch, and shipping proxies measure congestion; the map shows where it comes from.",
+      "GSCPI, IMF PortWatch, and shipping proxies measure congestion; the map shows where it comes from.",
     ],
   },
   {

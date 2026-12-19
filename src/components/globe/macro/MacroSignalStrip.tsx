@@ -81,7 +81,7 @@ export function MacroSignalBody({
           {en ? "Macro signals" : "매크로 신호"}
         </span>
         <span className="ml-auto font-mono text-micro" style={{ color: PM_FAINT }}>
-          Polymarket · FRED
+          Polymarket · {en ? "US Federal Reserve (St. Louis Fed)" : "미 연준(세인트루이스 연은)"}
         </span>
       </div>
 

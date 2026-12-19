@@ -326,10 +326,10 @@ describe("buildDossierSignals · 문장", () => {
     });
     expect(signals.matched).toBe(true);
     expect(signalsSummaryLine(signals, "ko")).toBe(
-      "반경 30km 내 열원 1건 · 인접 항행경보 1건 · IODA 장애 신호 1건",
+      "반경 30km 내 열원 1건 · 인접 항행경보 1건 · 조지아텍 인터넷 차단 감시(IODA) 장애 신호 1건",
     );
     expect(signalsSummaryLine(signals, "en")).toBe(
-      "1 heat detection within 30 km · 1 nearby navigational warning · 1 IODA outage signal",
+      "1 heat detection within 30 km · 1 nearby navigational warning · 1 Georgia Tech IODA outage signal",
     );
   });
 

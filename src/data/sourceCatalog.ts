@@ -96,23 +96,23 @@ export type PrimaryLiveSource = {
 export const PRIMARY_LIVE_SOURCES: PrimaryLiveSource[] = [
   {
     id: "nasa-firms",
-    nameKo: "NASA FIRMS",
-    nameEn: "NASA Fire Information for Resource Management System",
+    nameKo: "미 항공우주국(NASA) 위성 열점",
+    nameEn: "NASA Satellite Thermal (FIRMS)",
     product: "VIIRS NRT (NOAA-20 / SNPP)",
     url: "https://firms.modaps.eosdis.nasa.gov/",
     layers: "위성 화재·폭격 추정 (/api/firms-fires)",
     noteKo:
-      "근실시간 위성 열원 탐지. Cron → D1 → 공개 /firms 폴백. 지도 표기: NASA FIRMS.",
+      "근실시간 위성 열원 탐지. Cron → D1 → 공개 /firms 폴백. 지도 표기: 미 항공우주국(NASA) 위성 열점.",
   },
   {
     id: "adsb",
-    nameKo: "ADS-B",
-    nameEn: "Automatic Dependent Surveillance–Broadcast",
-    product: "adsb.lol · ADSBexchange",
+    nameKo: "항공기 실시간 항적(ADS-B)",
+    nameEn: "Aircraft tracking (OpenSky / ADS-B)",
+    product: "항공기 실시간 항적(OpenSky / ADS-B)",
     url: "https://www.adsbexchange.com/",
     layers: "군용기·민간 항적 (/api/adsb-mil, /api/adsb-traffic)",
     noteKo:
-      "ADS-B 항적. 워커는 Worker IP 호환 소스(adsb.lol 등) 우선, 키 있으면 ADSBexchange. 군용 ICAO hex는 Bellingcat Turnstone(adsb-history) modes.csv로 보강. 출처: https://github.com/bellingcat/adsb-history.git · 지도 표기: ADS-B.",
+      "항공기 실시간 항적(ADS-B). 공개 항적망을 우선 쓰고, 키가 있으면 ADSBexchange를 씁니다. 군용 ICAO hex는 Bellingcat Turnstone(adsb-history) modes.csv로 보강. 출처: https://github.com/bellingcat/adsb-history.git · 지도 표기: 항공기 실시간 항적(ADS-B).",
   },
   {
     id: "marinetraffic",
@@ -172,11 +172,11 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "military-activity",
-    source: "ADS-B (군용기) + Bellingcat Turnstone hex DB",
+    source: "항공기 실시간 항적(ADS-B) (군용기) + Bellingcat Turnstone hex DB",
     url: "/api/adsb-mil",
     cadence: "Cron warm ~10m · toggle on-demand D1",
     attribution:
-      "ADS-B · adsb.lol (ODbL) / ADSBexchange · Military hex: https://github.com/bellingcat/adsb-history.git (MIT)",
+      "항공기 실시간 항적(ADS-B) · Military hex: https://github.com/bellingcat/adsb-history.git (MIT)",
     notes:
       "Military aircraft via ADS-B. Cron → D1 `adsb_aircraft` (mode=mil). ICAO hex military flags enriched from Bellingcat/Turnstone modes.csv (adsb-history, MIT). User toggle reads D1 first; ?live=1 forces upstream.",
     status: "shipped",
@@ -188,11 +188,11 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "reef-watch",
-    source: "ReefWatch feature registry + OpenSky Network",
+    source: "ReefWatch feature registry + 항공기 실시간 항적(OpenSky)",
     url: "/api/reefwatch",
     cadence: "Client poll 3 min while ON · server cache 90s · one combined SCS bbox request",
     attribution:
-      "ReefWatch (MIT) https://github.com/NinhGhoster/ReefWatch · OpenSky Network https://opensky-network.org/",
+      "ReefWatch (MIT) https://github.com/NinhGhoster/ReefWatch · 항공기 실시간 항적(OpenSky) https://opensky-network.org/",
     notes:
       "Feature-centric SCS monitoring bridge. Renders 77 Spratly/Paracel features from ReefWatch target_features.json. Polls OpenSky once over the combined bbox (quick_check policy) and attributes aircraft only within ±0.15° (~16.7 km) of a feature. Not a live battlefield truth engine; Planet/imagery ingest stays optional upstream.",
     status: "shipped",
@@ -204,10 +204,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "air-traffic",
-    source: "ADS-B (민간 항적)",
+    source: "항공기 실시간 항적(ADS-B) (민간 항적)",
     url: "/api/adsb-traffic",
     cadence: "Cron hub warm ~10m · toggle on-demand D1",
-    attribution: "ADS-B · adsb.lol (ODbL) / ADSBexchange",
+    attribution: "항공기 실시간 항적(ADS-B)",
     notes:
       "Civilian ADS-B traffic (exclude dbFlags&1 and Bellingcat military hex). Cron warms hub grids into D1; viewport query prefers D1 bbox then live.",
     status: "shipped",
@@ -262,17 +262,17 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "firms-fires",
-    source: "NASA FIRMS (VIIRS NRT)",
+    source: "미 항공우주국(NASA) 위성 열점 (VIIRS NRT)",
     url: "/api/firms-fires",
     cadence: "Cron ~10m · viewport bbox",
-    attribution: "NASA FIRMS",
+    attribution: "미 항공우주국(NASA) 위성 열점",
     notes:
-      "Near-real-time satellite fire detections (VIIRS NOAA-20 / SNPP NRT). Cron → D1 → /api/firms-fires. Map attribution: NASA FIRMS.",
+      "Near-real-time satellite fire detections (VIIRS NOAA-20 / SNPP NRT). Cron → D1 → /api/firms-fires. Map attribution: 미 항공우주국(NASA) 위성 열점.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "public-domain",
     commercialUse: "allowed",
-    commercialNote: "NASA FIRMS — 미 정부 저작물, 퍼블릭 도메인.",
+    commercialNote: "미 항공우주국(NASA) 위성 열점 — 미 정부 저작물, 퍼블릭 도메인.",
   },
   {
     layerId: "cloud-cover",
@@ -471,9 +471,9 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     url: "/api/gps-jam",
     cadence: "Daily CSV (~04:00 UTC) · realtime ADS-B NIC/NACp sample every 30 min (CDN 15 min)",
     attribution:
-      "GPS interference: GPSJam.org (John Wiseman) · ADS-B Exchange · ADS-B NIC/NACp (adsb.lol, ODbL)",
+      "GPS interference: GPSJam.org (John Wiseman) · 항공기 실시간 항적(ADS-B) NIC/NACp",
     notes:
-      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Realtime sample: adsb.lol /v2/mil + 250NM circles at the top 4 yesterday hotspots, NIC<=4 or NACp<=5, H3 res-2, min 5 aircraft, surge = +20pp vs yesterday. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
+      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Realtime sample: 항공기 실시간 항적(ADS-B) + 250NM circles at the top 4 yesterday hotspots, NIC<=4 or NACp<=5, H3 res-2, min 5 aircraft, surge = +20pp vs yesterday. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",
@@ -692,10 +692,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "adsb-emergency",
-    source: "adsb.lol /sqk/",
+    source: "항공기 실시간 항적(ADS-B) · 긴급 스쿽",
     url: "/api/adsb-emergency",
     cadence: "~45s poll",
-    attribution: "ADS-B emergency squawk: adsb.lol",
+    attribution: "ADS-B emergency squawk · 항공기 실시간 항적(ADS-B)",
     notes: "Squawk 7700/7600/7500 emergency contacts — auto flyTo + siren + banner.",
     status: "shipped",
     ingest: "cached-api",
@@ -901,10 +901,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "logistics-risk",
-    source: "IMF PortWatch (IMF/Oxford) · curated choke atlas",
+    source: "국제통화기금(IMF) 항만 물동량 (IMF/Oxford) · curated choke atlas",
     url: "/api/portwatch",
     cadence: "PortWatch weekly (Tue); atlas project-versioned",
-    attribution: "Chokepoint transits: IMF PortWatch (IMF/Oxford)",
+    attribution: "Chokepoint transits: 국제통화기금(IMF) 항만 물동량 (IMF/Oxford)",
     notes:
       "Maritime chokepoints (Suez, Hormuz, Malacca, etc.). B-grade transit stress from IMF PortWatch daily volumes (7d vs 30d baseline); A-grade from UKMTO. Oil volatility (C) not connected. Hover/click shows LogisticsStressCard.",
     status: "shipped",
@@ -1212,13 +1212,13 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     source: "Static build (mapped to resources)",
     url: "/data/{profile}/resources.json",
     cadence: "Project versioned",
-    attribution: "USGS / public datasets",
+    attribution: "US Geological Survey (USGS) / public datasets",
     notes: "Key critical mineral deposits and processing sites (mapped to resources).",
     status: "shipped",
     ingest: "mapped-existing",
     dataLicense: "public-domain",
     commercialUse: "allowed",
-    commercialNote: "USGS — 미 정부 저작물, 퍼블릭 도메인.",
+    commercialNote: "미 지질조사국(USGS) — 미 정부 저작물, 퍼블릭 도메인.",
   },
   {
     layerId: "resource-deposits",
@@ -1559,10 +1559,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "strait-replay-portwatch",
-    source: "IMF PortWatch (IMF/Oxford)",
+    source: "국제통화기금(IMF) 항만 물동량 (IMF/Oxford)",
     url: "https://portwatch.imf.org/",
     cadence: "Weekly PortWatch refresh · backfill into D1",
-    attribution: "Chokepoint transits: IMF PortWatch (IMF/Oxford)",
+    attribution: "Chokepoint transits: 국제통화기금(IMF) 항만 물동량 (IMF/Oxford)",
     notes:
       "Strait event history replay — daily vessel counts for Hormuz / Red Sea–Suez / Malacca. Read-only API /api/strait-replay. Outcomes are not EvidenceBundle observations.",
     status: "shipped",
@@ -1573,10 +1573,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "strait-replay-fred",
-    source: "FRED (Federal Reserve Bank of St. Louis)",
+    source: "US Federal Reserve (St. Louis Fed)",
     url: "https://fred.stlouisfed.org/",
-    cadence: "Daily series backfill (FRED API)",
-    attribution: "FRED® Federal Reserve Bank of St. Louis",
+    cadence: "Daily series backfill (Federal Reserve economic data)",
+    attribution: "US Federal Reserve (St. Louis Fed) · FRED®",
     notes:
       "Price outcome cache only (Brent DCOILBRENTEU, DTWEXBGS, VIXCLS). Never used as gate/EvidenceBundle observation. Yahoo/CME not used for backfill.",
     status: "shipped",
@@ -1601,12 +1601,12 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "internet-outages",
-    source: "IODA (Georgia Tech Internet Outage Detection & Analysis)",
+    source: "조지아텍 인터넷 차단 감시(IODA) (Georgia Tech Internet Outage Detection & Analysis)",
     url: "/api/internet-outages",
     cadence: "Client poll · server cache 120s · upstream window 7d (사건 신호) · 5min cache · 24h window (/api/layers/internet-outages 상황판)",
-    attribution: "IODA · CAIDA/Georgia Tech https://ioda.inetintel.cc.gatech.edu/",
+    attribution: "Georgia Tech IODA · CAIDA https://ioda.inetintel.cc.gatech.edu/",
     notes:
-      "국가 단위 인터넷 장애 신호. IODA가 BGP·ping-slash24·merit-nt·gtr 시계열에서 자동 생성한 alert(critical·warning)를 7일 창으로 받아, 정상 표본을 버리고 나라별로 묶어 보여 준다. 장애의 원인·규모를 단정하지 않고 'IODA가 신호를 냈다'까지만 말한다. 상류가 죽으면 마지막 성공 응답을 degraded로 표시해 1시간까지 재사용한다. 지구본 옆 상황판 「차단」은 /api/layers/internet-outages 에서 하루 창 표본을 받아 관측값이 평소값의 절반 아래로 떨어진 국가 단위 경보만 남기고, 국가 좌표와 점수를 붙여 보여 준다.",
+      "국가 단위 인터넷 장애 신호. 조지아텍 인터넷 차단 감시(IODA)가 BGP·ping-slash24·merit-nt·gtr 시계열에서 자동 생성한 alert(critical·warning)를 7일 창으로 받아, 정상 표본을 버리고 나라별로 묶어 보여 준다. 장애의 원인·규모를 단정하지 않고 '조지아텍 인터넷 차단 감시(IODA)가 신호를 냈다'까지만 말한다. 상류가 죽으면 마지막 성공 응답을 degraded로 표시해 1시간까지 재사용한다. 지구본 옆 상황판 「차단」은 /api/layers/internet-outages 에서 하루 창 표본을 받아 관측값이 평소값의 절반 아래로 떨어진 국가 단위 경보만 남기고, 국가 좌표와 점수를 붙여 보여 준다.",
     status: "shipped",
     ingest: "live-api",
     dataLicense: "unknown",

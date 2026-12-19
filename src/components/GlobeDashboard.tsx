@@ -7372,8 +7372,8 @@ export function GlobeDashboard({
                 label: labelLanguage === "en" ? "Energy·Quakes" : "에너지·지진",
                 title:
                   labelLanguage === "en"
-                    ? "Energy facility earthquakes & thermal hotspots · USGS · FIRMS"
-                    : "에너지 시설 지진·열점 이상 · USGS · FIRMS",
+                    ? "Energy facility earthquakes & thermal hotspots · US Geological Survey (USGS) · NASA Satellite Thermal"
+                    : "에너지 시설 지진·열점 이상 · 미 지질조사국(USGS) · 미 항공우주국(NASA) 위성 열점",
                 count:
                   energyAnomalies.state.kind === "ok"
                     ? energyAnomalies.state.anomalies.length
@@ -7507,8 +7507,8 @@ export function GlobeDashboard({
                 label: labelLanguage === "en" ? "Blackout" : "차단",
                 title:
                   labelLanguage === "en"
-                    ? "Country-wide internet blackout alerts · IODA"
-                    : "국가 단위 인터넷 차단 경보 · IODA",
+                    ? "Country-wide internet blackout alerts · Georgia Tech IODA"
+                    : "국가 단위 인터넷 차단 경보 · 조지아텍 인터넷 차단 감시(IODA)",
                 content: (
                   <InternetOutagePanel
                     lang={labelLanguage}
@@ -8281,7 +8281,7 @@ export function GlobeDashboard({
                         pickId: selected.item.id,
                         fromDate: selected.item.acqDate,
                         toDate: selected.item.acqDate,
-                        label: `FIRMS ${selected.item.id}`,
+                        label: `미 항공우주국(NASA) 위성 열점 ${selected.item.id}`,
                       }}
                     />
                   }

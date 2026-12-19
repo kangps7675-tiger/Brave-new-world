@@ -168,7 +168,7 @@ export function MethodologySourcesPanel({
                 ).
               </li>
               <li>
-                {isEn ? "Corridor ranks" : "코리도 점수"} — PortWatch {corridorPipeline.portwatchHits} · Eurostat{" "}
+                {isEn ? "Corridor ranks" : "코리도 점수"} — {isEn ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량"} {corridorPipeline.portwatchHits} · Eurostat{" "}
                 {corridorPipeline.railFreightHits} · Comtrade {corridorPipeline.comtradeHits} · LSBCI{" "}
                 {corridorPipeline.lsbciHits}
               </li>
@@ -234,8 +234,8 @@ export function MethodologySourcesPanel({
             </h3>
             <p className="mt-1.5 text-caption leading-5 text-sky-100/80">
               {isEn
-                ? `Built ${corridorPipeline.generatedAt.slice(0, 10)} — PortWatch ${corridorPipeline.portwatchHits}, Eurostat rail ${corridorPipeline.railFreightHits}, Comtrade ${corridorPipeline.comtradeHits}, UNCTAD ${corridorPipeline.unctadHits}, LSBCI ${corridorPipeline.lsbciHits}. Click a corridor for indicator n/m coverage.`
-                : `빌드 ${corridorPipeline.generatedAt.slice(0, 10)} — PortWatch ${corridorPipeline.portwatchHits}건, Eurostat 철도 ${corridorPipeline.railFreightHits}건, Comtrade ${corridorPipeline.comtradeHits}건, UNCTAD ${corridorPipeline.unctadHits}건, LSBCI ${corridorPipeline.lsbciHits}건. 회랑 클릭 시 지표 n/m을 표시합니다.`}
+                ? `Built ${corridorPipeline.generatedAt.slice(0, 10)} — IMF PortWatch ${corridorPipeline.portwatchHits}, Eurostat rail ${corridorPipeline.railFreightHits}, Comtrade ${corridorPipeline.comtradeHits}, UNCTAD ${corridorPipeline.unctadHits}, LSBCI ${corridorPipeline.lsbciHits}. Click a corridor for indicator n/m coverage.`
+                : `빌드 ${corridorPipeline.generatedAt.slice(0, 10)} — 국제통화기금(IMF) 항만 물동량 ${corridorPipeline.portwatchHits}건, Eurostat 철도 ${corridorPipeline.railFreightHits}건, Comtrade ${corridorPipeline.comtradeHits}건, UNCTAD ${corridorPipeline.unctadHits}건, LSBCI ${corridorPipeline.lsbciHits}건. 회랑 클릭 시 지표 n/m을 표시합니다.`}
             </p>
           </section>
 
@@ -350,12 +350,12 @@ export function MethodologySourcesPanel({
             <p className="mt-2 text-caption leading-5 text-sky-100/80">
               {isEn
                 ? "Observation-based estimate at maritime chokepoints. Grade and siren require A-grade (UKMTO) only. B-grade vessel transit comes from IMF PortWatch (live). Oil volatility (C) is not connected yet."
-                : "해상 초크포인트 관측 기반 추정. 등급·사이렌은 A급(UKMTO)만으로 확정합니다. B급 통과량은 IMF PortWatch 실측입니다. 유가 변동성(C)은 아직 미연결입니다."}
+                : "해상 초크포인트 관측 기반 추정. 등급·사이렌은 A급(UKMTO)만으로 확정합니다. B급 통과량은 국제통화기금(IMF) 항만 물동량 실측입니다. 유가 변동성(C)은 아직 미연결입니다."}
             </p>
             <p className="mt-2 text-meta leading-5 text-sky-100/65">
               {isEn
                 ? "Chokepoint transits: IMF PortWatch (IMF/Oxford) · UKMTO(A·live) · oil volatility(C) pending"
-                : "Chokepoint transits: IMF PortWatch (IMF/Oxford) · UKMTO(A·실측) · 유가변동성(C) 미연결"}
+                : "Chokepoint transits: 국제통화기금(IMF) 항만 물동량 (IMF/Oxford) · UKMTO(A·실측) · 유가변동성(C) 미연결"}
             </p>
           </section>
           <section className="rounded-xl border border-violet-800/40 bg-violet-950/20 p-3">
@@ -417,7 +417,7 @@ export function MethodologySourcesPanel({
           <section className="rounded-xl border border-emerald-800/40 bg-emerald-950/20 p-3">
             <h3 className="text-sm font-medium text-emerald-100">주요 출처</h3>
             <p className="mt-1.5 text-meta leading-5 text-sky-100/65">
-              실시간 관측 레이어의 1차 출처입니다. 지도·패널에 NASA FIRMS · ADS-B ·
+              실시간 관측 레이어의 1차 출처입니다. 지도·패널에 미 항공우주국(NASA) 위성 열점 · 항공기 실시간 항적(ADS-B) ·
               MarineTraffic · Liveuamap을 명시합니다.
             </p>
             <ul className="mt-3 space-y-3">

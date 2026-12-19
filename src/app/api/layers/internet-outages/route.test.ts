@@ -70,7 +70,7 @@ describe("GET /api/layers/internet-outages", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("public, s-maxage=300, stale-while-revalidate=600");
     expect(body.ok).toBe(true);
-    expect(body.source).toBe("IODA (Georgia Tech)");
+    expect(body.source).toBe("Georgia Tech IODA");
     expect(Number.isFinite(Date.parse(body.receivedAt))).toBe(true);
     expect(body.count).toBe(1);
     expect(body.outages).toHaveLength(1);
@@ -136,7 +136,7 @@ describe("GET /api/layers/internet-outages", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(body.ok).toBe(false);
-    expect(body.source).toBe("IODA (Georgia Tech)");
+    expect(body.source).toBe("Georgia Tech IODA");
     expect(body.count).toBe(0);
     expect(body.outages).toEqual([]);
   });

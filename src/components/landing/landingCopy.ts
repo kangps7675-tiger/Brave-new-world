@@ -131,8 +131,8 @@ export function landingCopy(lang: LabelLanguage) {
       titleAccent: t("자주 틀립니다", "often wrong"),
       titleTrail: t(".", "."),
       body: t(
-        "세 채널이 같은 유조선을 두고 서로 다른 말을 할 때, 어느 쪽이 맞는지 알려 주는 곳은 없습니다. 여기서는 그 셋을 3D 지구본 위에 나란히 올리고, 위성 열점과 AIS·USGS, 관보·부처 원문으로 확인되는 것만 남깁니다. 확인, 유력, 단독 보도, 자료 없음.",
-        "Three channels can describe the same tanker three ways, and none of them tells you which one holds. Here all three go on one 3D globe, and only what satellite heat, AIS, USGS and official documents support stays: confirmed, likely, single report, no data.",
+        "세 채널이 같은 유조선을 두고 서로 다른 말을 할 때, 어느 쪽이 맞는지 알려 주는 곳은 없습니다. 여기서는 그 셋을 3D 지구본 위에 나란히 올리고, 위성 열점과 AIS·미 지질조사국(USGS), 관보·부처 원문으로 확인되는 것만 남깁니다. 확인, 유력, 단독 보도, 자료 없음.",
+        "Three channels can describe the same tanker three ways, and none of them tells you which one holds. Here all three go on one 3D globe, and only what satellite heat, AIS, the US Geological Survey (USGS) and official documents support stays: confirmed, likely, single report, no data.",
       ),
       ctaBriefing: t("07:00 브리핑 받기", "Get the 07:00 briefing"),
       ctaAll: t("제공 범위 전부 보기", "See everything it does"),
@@ -160,8 +160,8 @@ export function landingCopy(lang: LabelLanguage) {
         { state: "hit", label: t("보도·통신", "Press & wires"), value: t("3곳", "3 sources") },
         { state: "hit", label: t("위성 열점", "Satellite heat"), value: t("1건", "1 detection") },
         { state: "hit", label: t("해운 (UKMTO·AIS)", "Maritime (UKMTO, AIS)"), value: t("2건", "2 records") },
-        { state: "none", label: t("통신 (IODA)", "Connectivity (IODA)"), value: t("자료 없음", "No data") },
-        { state: "none", label: t("지진 (USGS)", "Seismic (USGS)"), value: t("자료 없음", "No data") },
+        { state: "none", label: t("통신 (조지아텍 IODA)", "Connectivity (Georgia Tech IODA)"), value: t("자료 없음", "No data") },
+        { state: "none", label: t("지진 (미 지질조사국)", "Seismic (US Geological Survey)"), value: t("자료 없음", "No data") },
       ],
       tableTitle: t("주장 대조", "Claim comparison"),
       rows: [
@@ -251,10 +251,10 @@ export function landingCopy(lang: LabelLanguage) {
         title: t("서로 다른 다섯 축", "Five independent axes"),
         rows: [
           { id: "report", label: t("보도·통신", "Press & wires"), note: t("통신사·주요 언론 보도, 현지 텔레그램", "Wires, major outlets, local Telegram channels") },
-          { id: "heat", label: t("위성 열점", "Satellite heat"), note: t("NASA FIRMS 열 감지", "NASA FIRMS heat detections") },
+          { id: "heat", label: t("위성 열점", "Satellite heat"), note: t("미 항공우주국(NASA) 위성 열점", "NASA Satellite Thermal heat detections") },
           { id: "sea", label: t("해운", "Maritime"), note: t("UKMTO 경보, AIS 위치·단절, NAVAREA 항행경보", "UKMTO advisories, AIS tracks and gaps, NAVAREA warnings") },
-          { id: "network", label: t("통신", "Connectivity"), note: t("IODA 인터넷 장애 신호", "IODA internet outage signals") },
-          { id: "quake", label: t("지진", "Seismic"), note: t("USGS 지진 기록", "USGS earthquake records") },
+          { id: "network", label: t("통신", "Connectivity"), note: t("조지아텍 인터넷 차단 감시(IODA) 장애 신호", "Georgia Tech IODA internet outage signals") },
+          { id: "quake", label: t("지진", "Seismic"), note: t("미 지질조사국(USGS) 지진 기록", "US Geological Survey (USGS) earthquake records") },
         ],
       },
       labels: {
@@ -332,8 +332,8 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("물리 근거 일곱", "Seven physical sources"),
               note: t(
-                "FIRMS 열점, USGS 지진, IODA 통신 장애, GPS 재밍 추정, NAVAREA 항행경보, UKMTO 해상 경보, 군용기 ADS-B와 긴급 스쿽.",
-                "FIRMS heat, USGS seismic, IODA outages, GPS-jamming estimates, NAVAREA warnings, UKMTO maritime advisories, military ADS-B and emergency squawks.",
+                "미 항공우주국(NASA) 위성 열점, 미 지질조사국(USGS) 지진, 조지아텍 인터넷 차단 감시(IODA) 통신 장애, GPS 재밍 추정, NAVAREA 항행경보, UKMTO 해상 경보, 군용기 ADS-B와 긴급 스쿽.",
+                "NASA Satellite Thermal heat, US Geological Survey (USGS) seismic, Georgia Tech IODA outages, GPS-jamming estimates, NAVAREA warnings, UKMTO maritime advisories, military ADS-B and emergency squawks.",
               ),
             },
             {
@@ -496,8 +496,8 @@ export function landingCopy(lang: LabelLanguage) {
             {
               name: t("기사 확인", "Article check"),
               note: t(
-                "기사나 글을 붙여 넣으면 장소와 시각을 뽑아 FIRMS·AIS·USGS와 맞춰 봅니다. 확인된 것과 빈칸을 나눠 보여 줍니다.",
-                "Paste an article or post. Place and time come out, get checked against FIRMS, AIS and USGS, then split into found and blank.",
+                "기사나 글을 붙여 넣으면 장소와 시각을 뽑아 미 항공우주국(NASA) 위성 열점·AIS·미 지질조사국(USGS) 자료와 맞춰 봅니다. 확인된 것과 빈칸을 나눠 보여 줍니다.",
+                "Paste an article or post. Place and time come out, get checked against NASA Satellite Thermal, AIS and the US Geological Survey (USGS), then split into found and blank.",
               ),
             },
             {
@@ -597,8 +597,8 @@ export function landingCopy(lang: LabelLanguage) {
           "Place and time are extracted, not guessed. If a location cannot be resolved, it says so.",
         ),
         t(
-          "그 시각 창에 맞춰 FIRMS·AIS·USGS를 조회합니다.",
-          "Physical checks run against FIRMS, AIS and USGS for that window.",
+          "그 시각 창에 맞춰 미 항공우주국(NASA) 위성 열점·AIS·미 지질조사국(USGS)을 조회합니다.",
+          "Physical checks run against NASA Satellite Thermal, AIS and the US Geological Survey (USGS) for that window.",
         ),
         t(
           "확인되지 않은 것은 판정으로 올리지 않고 그대로 남깁니다.",
@@ -620,7 +620,7 @@ export function landingCopy(lang: LabelLanguage) {
         rows: [
           { state: "ok", label: t("장소 확인", "Place resolved"), value: t("반다르아바스, 호르무즈간", "Bandar Abbas, Hormuzgan") },
           { state: "ok", label: t("시각 확인", "Time resolved"), value: t("12월 14일 · 03:40 UTC", "14 Dec · 03:40 UTC") },
-          { state: "ok", label: t("위성 열점", "Thermal anomaly"), value: t("FIRMS · 반경 30km 안 1건", "FIRMS · 1 detection within 30 km") },
+          { state: "ok", label: t("위성 열점", "Thermal anomaly"), value: t("미 항공우주국(NASA) 위성 열점 · 반경 30km 안 1건", "NASA Satellite Thermal · 1 detection within 30 km") },
           { state: "warn", label: t("AIS 창", "AIS in window"), value: t("선박 14척 · 단절 2건", "14 vessels · 2 gaps") },
           { state: "none", label: t("공식 기록", "Official record"), value: t("없음", "None found") },
         ],
@@ -720,8 +720,8 @@ export function landingCopy(lang: LabelLanguage) {
         {
           q: t("근거는 어디서 오나요?", "Where does the evidence come from?"),
           a: t(
-            "통신사·주요 언론 보도와 현지 텔레그램, NASA FIRMS 열 감지, UKMTO 경보와 AIS, NAVAREA 항행경보, IODA 인터넷 장애 신호, USGS 지진 기록, 그리고 각국 관보·부처·국제기구 문서입니다. 문서는 제목·날짜·링크만 붙이고 본문을 복사하지 않습니다.",
-            "Wires and major outlets, local Telegram channels, NASA FIRMS heat detections, UKMTO advisories and AIS, NAVAREA warnings, IODA outage signals, USGS earthquake records, and documents from registers, ministries and international bodies. Documents are attached by title, date and link only; no body text is copied.",
+            "통신사·주요 언론 보도와 현지 텔레그램, 미 항공우주국(NASA) 위성 열점, UKMTO 경보와 AIS, NAVAREA 항행경보, 조지아텍 인터넷 차단 감시(IODA) 장애 신호, 미 지질조사국(USGS) 지진 기록, 그리고 각국 관보·부처·국제기구 문서입니다. 문서는 제목·날짜·링크만 붙이고 본문을 복사하지 않습니다.",
+            "Wires and major outlets, local Telegram channels, NASA Satellite Thermal heat detections, UKMTO advisories and AIS, NAVAREA warnings, Georgia Tech IODA outage signals, US Geological Survey (USGS) earthquake records, and documents from registers, ministries and international bodies. Documents are attached by title, date and link only; no body text is copied.",
           ),
         },
         {

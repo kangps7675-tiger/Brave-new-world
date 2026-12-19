@@ -234,8 +234,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Nuclear-related sites from public lists (IAEA, NTI, and similar).",
   },
   "critical-minerals": {
-    ko: "주요 광물·자원 관련 지점입니다. USGS(미국지질조사소) 등 공개 자료를 참고합니다.",
-    en: "Mineral / resource points informed by USGS and public datasets.",
+    ko: "주요 광물·자원 관련 지점입니다. 미 지질조사국(USGS) 등 공개 자료를 참고합니다.",
+    en: "Mineral / resource points informed by the US Geological Survey (USGS) and public datasets.",
   },
   "resource-deposits": {
     ko: "자원 매장 범위의 개략 윤곽입니다. 우리가 정리한 외곽선이며 정확한 매장량이 아닙니다.",
@@ -270,8 +270,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Historical conflict events from UCDP (Uppsala Conflict Data Program) — not live breaking news.",
   },
   "firms-fires": {
-    ko: "NASA FIRMS 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
-    en: "NASA FIRMS satellite heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
+    ko: "미 항공우주국(NASA) 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
+    en: "NASA Satellite Thermal heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
   },
   ais: {
     ko: "AIS로 위치를 보내는 선박입니다. 군함·상선을 함께 보여 주며, 끈 배나 위장 송신은 빠지거나 틀릴 수 있습니다.",
@@ -394,8 +394,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Regional news dens — conflict mode shows war/tension (red neon); economy mode shows macro/market only (green neon).",
   },
   firms: {
-    ko: "NASA FIRMS 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
-    en: "NASA FIRMS satellite heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
+    ko: "미 항공우주국(NASA) 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
+    en: "NASA Satellite Thermal heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
   },
   "cloud-cover": {
     ko: "NOAA/NESDIS GMGSI 장파 적외(약 12µm) 전 지구 구름 합성입니다. 구름 꼭대기가 차가울수록 밝게 나오고, 맑은 하늘은 비워 둔니다. 1시간 간격이며 자료 지연은 2~3시간, 위성 고도 한계로 위도 ±72° 너머는 비어 있습니다.",

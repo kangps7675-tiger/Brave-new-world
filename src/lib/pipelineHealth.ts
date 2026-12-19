@@ -118,8 +118,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const PROBE_SPECS: readonly ProbeSpec[] = [
   {
     id: "usgs",
-    nameKo: "USGS 지진",
-    nameEn: "USGS Earthquakes",
+    nameKo: "미 지질조사국(USGS) 지진",
+    nameEn: "US Geological Survey (USGS) Earthquakes",
     siteUrl: "https://earthquake.usgs.gov/",
     cadenceKo: "지진 발생 즉시 · FDSN 실시간 피드",
     cadenceEn: "Continuous · FDSN live feed",
@@ -144,8 +144,8 @@ const PROBE_SPECS: readonly ProbeSpec[] = [
   },
   {
     id: "ioda",
-    nameKo: "IODA 인터넷 차단",
-    nameEn: "IODA Internet Outages",
+    nameKo: "조지아텍 인터넷 차단 감시(IODA)",
+    nameEn: "Georgia Tech IODA Internet Outages",
     siteUrl: `${IODA_SITE}/`,
     cadenceKo: "10분 간격 표본",
     cadenceEn: "10-minute samples",
@@ -157,8 +157,8 @@ const PROBE_SPECS: readonly ProbeSpec[] = [
   },
   {
     id: "polymarket-gamma",
-    nameKo: "Polymarket Gamma",
-    nameEn: "Polymarket Gamma",
+    nameKo: "Polymarket 예측시장",
+    nameEn: "Polymarket prediction market",
     siteUrl: "https://polymarket.com/",
     cadenceKo: "실시간 호가·확률",
     cadenceEn: "Live odds and prices",
@@ -169,8 +169,8 @@ const PROBE_SPECS: readonly ProbeSpec[] = [
   },
   {
     id: "adsb-lol",
-    nameKo: "ADSB.lol 군용기",
-    nameEn: "ADSB.lol Military",
+    nameKo: "항공기 실시간 항적(ADS-B) 군용기",
+    nameEn: "Military aircraft tracking (ADS-B)",
     siteUrl: "https://adsb.lol/",
     cadenceKo: "수초~수십초 · ADS-B 수신",
     cadenceEn: "Every few seconds · ADS-B receivers",

@@ -223,8 +223,8 @@ export function SovereignRatesPanel({ compact }: { compact?: boolean }) {
       ) : needsFredKey ? (
         <p className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100/90">
           {lang === "en"
-            ? "Set FRED_API_KEY on the server to load official policy/bond rates and spreads."
-            : "서버에 FRED_API_KEY 를 넣으면 주요국 기준·채권금리와 장단기차 그래프가 채워집니다."}
+            ? "Set FRED_API_KEY on the server to load official US Federal Reserve (St. Louis Fed) policy/bond rates and spreads."
+            : "서버에 FRED_API_KEY를 넣으면 미 연준(세인트루이스 연은) 공식 기준·채권금리와 장단기차 그래프가 채워집니다."}
         </p>
       ) : error ? (
         <p className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-100/85">

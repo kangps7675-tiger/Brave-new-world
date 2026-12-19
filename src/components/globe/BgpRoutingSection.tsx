@@ -140,9 +140,11 @@ function CountryRow({
         target="_blank"
         rel="noopener noreferrer"
         className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
-        aria-label={en ? `Open RIPEstat data for ${name}` : `${name} RIPEstat 자료 열기`}
+        aria-label={
+          en ? `Open RIPE NCC data for ${name}` : `${name} 유럽 인터넷망 관리기구(RIPE NCC) 자료 열기`
+        }
       >
-        RIPEstat ↗
+        {en ? "RIPE NCC" : "유럽 인터넷망 관리기구(RIPE NCC)"} ↗
       </a>
     </li>
   );
@@ -173,19 +175,22 @@ export function BgpRoutingSummaryView({
         <h4 className={DESK_LABEL}>{en ? "BGP routing early warning" : "사전 BGP 라우팅 경보"}</h4>
         <span className="flex shrink-0 items-center gap-1 font-mono text-micro text-cv-text2">
           <LiveDot on={state.kind === "ok" && alertCount > 0} />
-          {state.kind === "ok" ? `${alertCount}${en ? "" : "건"} · ` : ""}RIPEstat
+          {state.kind === "ok" ? `${alertCount}${en ? "" : "건"} · ` : ""}
+          {en ? "RIPE NCC" : "유럽 인터넷망 관리기구(RIPE NCC)"}
         </span>
       </div>
 
       {state.kind === "loading" ? (
         <p className="px-2.5 py-2 text-micro text-cv-text2">
-          {en ? "Checking RIPEstat routing stats…" : "RIPEstat 라우팅 집계를 확인하는 중…"}
+          {en
+            ? "Checking RIPE NCC routing stats…"
+            : "유럽 인터넷망 관리기구(RIPE NCC) 라우팅 집계를 확인하는 중…"}
         </p>
       ) : state.kind === "error" ? (
         <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-bgp-unverified>
           {en
-            ? "Could not confirm RIPEstat routing stats right now. Nothing is shown rather than guessing."
-            : "지금은 RIPEstat 라우팅 집계를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
+            ? "Could not confirm RIPE NCC routing stats right now. Nothing is shown rather than guessing."
+            : "지금은 유럽 인터넷망 관리기구(RIPE NCC) 라우팅 집계를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : (
         <>
@@ -222,8 +227,8 @@ export function BgpRoutingSummaryView({
 
       <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text2`}>
         {en
-          ? "RIPEstat country-resource-stats, hourly, RIPE RIS peers. Cause is not inferred. Alerts: 24h IPv4 prefix −2% / −25 (IPv6 −6% / −40), latest hour −1% / −20, surge IPv4 +5% / +25 (IPv6 +10% / +50), ASN ±2% / ±5. RIPEstat data is for non-commercial use (written RIPE NCC permission needed before paid tiers)."
-          : "RIPEstat country-resource-stats 시간별 집계(RIPE RIS 관측 피어 기준). 원인은 단정하지 않습니다. 경보: IPv4 프리픽스 24시간 −2%·−25개(IPv6 −6%·−40개), 최근 1시간 −1%·−20개, 급증 IPv4 +5%·+25개(IPv6 +10%·+50개), ASN ±2%·±5개 이상. RIPEstat 자료는 비상업 이용만 허용합니다."}
+          ? "RIPE NCC — RIPEstat country-resource-stats, hourly, RIPE RIS peers. Cause is not inferred. Alerts: 24h IPv4 prefix −2% / −25 (IPv6 −6% / −40), latest hour −1% / −20, surge IPv4 +5% / +25 (IPv6 +10% / +50), ASN ±2% / ±5. RIPE NCC data is for non-commercial use (written RIPE NCC permission needed before paid tiers)."
+          : "유럽 인터넷망 관리기구(RIPE NCC)의 RIPEstat country-resource-stats 시간별 집계(RIPE RIS 관측 피어 기준). 원인은 단정하지 않습니다. 경보: IPv4 프리픽스 24시간 −2%·−25개(IPv6 −6%·−40개), 최근 1시간 −1%·−20개, 급증 IPv4 +5%·+25개(IPv6 +10%·+50개), ASN ±2%·±5개 이상. RIPE NCC 자료는 비상업 이용만 허용합니다."}
       </p>
     </section>
   );

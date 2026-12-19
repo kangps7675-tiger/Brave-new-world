@@ -8,7 +8,7 @@ const GEM: SourceCredit = {
   label: "Global Energy Monitor",
   url: "https://globalenergymonitor.org/",
 };
-const ADSB: SourceCredit = { label: "ADS-B", url: "https://www.adsbexchange.com/" };
+const ADSB: SourceCredit = { label: "항공기 실시간 항적(ADS-B)", url: "https://www.adsbexchange.com/" };
 const OSM: SourceCredit = {
   label: "OpenStreetMap",
   url: "https://www.openstreetmap.org/copyright",
@@ -21,7 +21,7 @@ const OSM: SourceCredit = {
  */
 const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[]>> = {
   // 실시간·이벤트
-  showFirmsFires: { label: "NASA FIRMS", url: "https://firms.modaps.eosdis.nasa.gov/" },
+  showFirmsFires: { label: "미 항공우주국(NASA) 위성 열점", url: "https://firms.modaps.eosdis.nasa.gov/" },
   showMilitaryActivity: ADSB,
   showAirTraffic: ADSB,
   showAis: { label: "MarineTraffic · AIS", url: "https://www.marinetraffic.com/" },
@@ -54,7 +54,7 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showMilitaryWarningZones: { label: "NGA · JHOD NAVAREA (훈련·사격 구역)" },
   showMilitaryExercises: { label: "NAVAREA · open reporting" },
   showTelegramOsint: { label: "Telegram (IRONSIGHT)" },
-  showReefWatch: { label: "ReefWatch · OpenSky" },
+  showReefWatch: { label: "ReefWatch · 항공기 실시간 항적(OpenSky)" },
   showClouds: {
     label: "NOAA/NESDIS GMGSI",
     url: "https://www.ospo.noaa.gov/products/imagery/gmgsi/",
@@ -80,8 +80,8 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showSpaceLaunches: { label: "The Space Devs", url: "https://thespacedevs.com/" },
   showGpsInterference: { label: "GPSJam.org", url: "https://gpsjam.org/" },
   // 물류·경제
-  showLogisticsRisk: { label: "IMF PortWatch", url: "https://portwatch.imf.org/" },
-  showLogisticsStress: { label: "IMF PortWatch · UKMTO" },
+  showLogisticsRisk: { label: "국제통화기금(IMF) 항만 물동량", url: "https://portwatch.imf.org/" },
+  showLogisticsStress: { label: "국제통화기금(IMF) 항만 물동량 · UKMTO" },
   showGscpiGauge: {
     label: "NY Fed GSCPI",
     url: "https://www.newyorkfed.org/research/policy/gscpi",
@@ -129,7 +129,7 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showEasternNatoMilitaryBases: OSM,
   showSubmarineCables: { label: "public datasets" },
   showNuclearSites: { label: "IAEA · NTI" },
-  showResources: { label: "USGS" },
+  showResources: { label: "미 지질조사국(USGS)" },
   showRefugeeCamps: { label: "UNHCR" },
   // ⚠️ shipped 데이터가 PeeringDB 로 교체될 때까지 표기하지 않는다 (P0-3).
   // `npm run peeringdb:fetch` 실행 후 label 을 "PeeringDB (CC BY 4.0)" 로 되돌릴 것.
