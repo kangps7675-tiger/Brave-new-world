@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
@@ -13,6 +13,11 @@ import {
   polarCheckoutUrl,
   type EarlyBirdMode,
 } from "@/lib/betaFunnel";
+import {
+  trackProCheckoutClick,
+  trackProEarlyBirdModalOpen,
+  trackProWaitlistSubmit,
+} from "@/lib/proFunnelClient";
 
 /**
  * 3·4단 · 얼리버드 창(무료 vs 베타 Pro 비교 + Polar.sh 체크아웃 자리).
@@ -53,11 +58,19 @@ export function ProEarlyBirdModal({
   const ref = useDialog<HTMLDivElement>({ open, onClose });
   const [phase, setPhase] = useState<Phase>("idle");
   const [consent, setConsent] = useState(false);
+  const checkoutUrl = polarCheckoutUrl();
+  const mode: EarlyBirdMode = checkoutUrl ? "checkout" : "waitlist";
+  const labelLang = lang === "en" ? "en" : "ko";
+
+  // 창이 열릴 때마다 한 번 — 상단 PRO 배지·잠금 줄 어디서 열었든 여기서 잡힌다(익명, 실패해도 무시)
+  useEffect(() => {
+    if (!open) return;
+    trackProEarlyBirdModalOpen(mode, labelLang);
+  }, [open, mode, labelLang]);
+
   if (!open) return null;
 
   const en = lang === "en";
-  const checkoutUrl = polarCheckoutUrl();
-  const mode: EarlyBirdMode = checkoutUrl ? "checkout" : "waitlist";
   const safeCheckoutUrl = safeHttpUrl(checkoutUrl);
   const copy = EMAIL_CONSENT[en ? "en" : "ko"];
 
@@ -69,6 +82,7 @@ export function ProEarlyBirdModal({
       setPhase("consent");
       return;
     }
+    trackProWaitlistSubmit(labelLang);
     const data = new FormData(form);
     setPhase("sending");
     try {
@@ -191,6 +205,7 @@ export function ProEarlyBirdModal({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-earlybird-checkout-link
+                onClick={() => trackProCheckoutClick(labelLang)}
                 className="inline-flex items-center gap-2 rounded-[2px] border border-cv-amber bg-cv-amber/20 px-3 py-2 font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText transition hover:bg-cv-amber/30 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
               >
                 {en ? "Start Early Bird on Polar.sh" : "Polar.sh에서 얼리버드 시작"} →

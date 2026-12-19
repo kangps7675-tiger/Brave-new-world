@@ -905,6 +905,12 @@ const ALLOWED_TRACK_EVENTS = new Set([
   "push_subscribed",
   "push_subscribe_denied",
   "push_opened",
+  // Pro 버튼 퍼널(2026-12-19) — Vercel /api/track이 익명 visitorHash를 붙여 넘긴다
+  "pro_gate_click",
+  "pro_free_preview_click",
+  "pro_earlybird_modal_open",
+  "pro_checkout_click",
+  "pro_waitlist_submit",
 ]);
 
 /** 브라우저 벤더 푸시 서비스 호스트 화이트리스트. */
@@ -1066,6 +1072,8 @@ const worker = {
           dailyRanks:
             "GET /daily-ranks?date=YYYY-MM-DD&kind=theater|chokepoint&limit=5",
           track: "POST /track (Bearer INGEST_CRON_SECRET, D1-less hosts like Vercel forward here)",
+          proFunnelStats:
+            "GET /pro-funnel-stats?limit= (Bearer INGEST_CRON_SECRET; Pro 버튼 퍼널 ui_events 행)",
           pushSubscribe: "POST /push/subscribe (public; body endpoint,keys)",
           pushUnsubscribe: "POST /push/unsubscribe (body endpoint)",
           pushNativeSubscribe: "POST /push/native/subscribe (public; body token,platform=android|ios,lang)",
@@ -1315,6 +1323,52 @@ const worker = {
       } catch (error) {
         return Response.json(
           { ok: false, error: error instanceof Error ? error.message : "track insert failed" },
+          { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/pro-funnel-stats" && request.method === "GET") {
+      // 관리자 조회(/api/admin/pro-funnel-stats)가 Vercel에서 D1 없이 부르는 폴백 — Bearer INGEST_CRON_SECRET
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      try {
+        const limitRaw = Number(url.searchParams.get("limit"));
+        const limit =
+          Number.isFinite(limitRaw) && limitRaw > 0
+            ? Math.min(Math.floor(limitRaw), 50000)
+            : 50000;
+        const result = await env.DB.prepare(
+          `SELECT id, event, meta_json, created_at FROM ui_events
+           WHERE event IN (?, ?, ?, ?, ?)
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?`,
+        )
+          .bind(
+            "pro_gate_click",
+            "pro_free_preview_click",
+            "pro_earlybird_modal_open",
+            "pro_checkout_click",
+            "pro_waitlist_submit",
+            limit,
+          )
+          .all<{
+            id: number;
+            event: string;
+            meta_json: string | null;
+            created_at: string;
+          }>();
+        const rows = (result.results ?? []).map((r) => ({
+          id: r.id,
+          event: r.event,
+          metaJson: r.meta_json,
+          createdAt: r.created_at,
+        }));
+        return Response.json({ ok: true, rows }, { headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "pro funnel stats failed" },
           { status: 500 },
         );
       }

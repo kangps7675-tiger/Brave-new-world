@@ -103,10 +103,12 @@ describe("ProFeatureGate — 베타 Pro 맛보기 잠금", () => {
     expect(html).not.toMatch(/[가-힣]/);
   });
 
-  it("잠금 줄의 단추는 기기 저장소만 건드린다 — 서버로 아무것도 보내지 않는다", () => {
+  it("잠금 줄의 단추는 기기 저장소를 바꾸고 익명 Pro 이벤트만 남긴다 — 직접 fetch 는 없다", () => {
     const src = read("src/components/beta/ProFeatureGate.tsx");
     expect(src).toContain("unlockProPreview()");
     expect(src).toContain("openProEarlyBirdModal()");
+    expect(src).toContain("trackProGateClick(feature, labelLang)");
+    expect(src).toContain("trackProFreePreviewClick(feature, labelLang)");
     expect(src).not.toContain("fetch(");
   });
 });
