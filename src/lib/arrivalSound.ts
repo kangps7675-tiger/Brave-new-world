@@ -4,8 +4,9 @@
  * 음원 파일을 받지 않고 Web Audio로 그 자리에서 만든다. 두 벌이 있다.
  *  - 데이터 알림(`playArrivalTick`): 40ms짜리 나무 막대 소리 하나와 반음 위의 짧은 울림.
  *    지구본을 보고 있는 사람에게 "뭔가 왔다"만 알리고 시선을 빼앗지 않는다.
- *  - Flash 경보음(`playArrivalVoice`): 위쪽 경보가 선 소식에만 난다. 지정학 속보는 금속성 2연타,
- *    거시경제·투자는 «차-칭» 입금음, 폭락은 하강음, 급등은 올라가는 두 음(`lib/alertVoice`).
+ *  - Flash 경보음(`playArrivalVoice`): 위쪽 경보가 선 소식에만 난다. 지정학 속보는 4초 모스 «FLASH»
+ *    전보음과 군용 비상경보(`/sounds/military-alarm.mp3`)를 동시에, 거시경제·투자는 «차-칭» 입금음,
+ *    폭락은 하강음, 급등은 올라가는 두 음(`lib/alertVoice`).
  *    어느 소리를 낼지는 `lib/alertSoundFamily`가 고른다.
  *
  * 규칙
@@ -19,6 +20,7 @@
  */
 
 import { strikeAlertVoice, type AlertSoundFamily, type AlertSoundGrade } from "@/lib/alertVoice";
+import { playMilitaryAlarm, preloadMilitaryAlarm } from "@/lib/militaryAlarmSound";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 
 export type ArrivalNote = {
@@ -105,6 +107,8 @@ export function resetArrivalSound(): void {
 
 /** 사용자 제스처 안에서 잠긴 AudioContext를 깨워 둔다 — 첫 도착음이 조용히 지나가지 않게 */
 export function primeArrivalAudio(): void {
+  // 지정학 Flash 군용 비상경보 음원도 미리 받아 둔다 — 경보 순간 모스와 어긋나지 않게
+  preloadMilitaryAlarm();
   const Ctor = audioContextCtor();
   if (!Ctor) return;
   try {
@@ -220,7 +224,12 @@ export function playArrivalVoice(
   if (!canSound()) return false;
   const ctx = liveContext();
   if (!ctx) return false;
-  if (!strikeAlertVoice(ctx, family, options.grade ?? "flash")) return false;
+  const grade = options.grade ?? "flash";
+  if (!strikeAlertVoice(ctx, family, grade)) return false;
+  // 지정학 Flash — 4초 모스 «FLASH»와 군용 비상경보를 같은 순간에 겹쳐 울린다.
+  // 음원: "Military Alarm & Noise" by qubodup, CC0 / US Government Public Domain
+  // https://freesound.org/people/qubodup/sounds/184357/ (공개 음원, 원본은 public/sounds/ATTRIBUTION.md)
+  if (family === "geo" && grade === "flash") playMilitaryAlarm();
   if (Number.isFinite(nowMs)) {
     lastPlayedAt = nowMs;
     lastBreakingAt = nowMs;
