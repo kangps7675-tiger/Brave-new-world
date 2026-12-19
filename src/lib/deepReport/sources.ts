@@ -85,8 +85,10 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   { id: "criticalthreats", org: "criticalthreats", label: "Critical Threats Project (AEI)", url: "https://www.criticalthreats.org/", html: { listUrl: "https://www.criticalthreats.org/", linkPattern: "^/analysis/[a-z0-9-]+$" }, region: "north-america", focus: ["battlefield", "military", "politics"], verifiedAt: V },
   // 아산정책연구원 — 글 주소 형태를 확인하지 못해 추정한 패턴이다(WordPress /contents/<slug>/). 맞지 않으면 sources에 0건으로 드러난다
   { id: "asan", org: "asan", label: "Asan Institute for Policy Studies", url: "https://en.asaninst.org/", html: { listUrl: "https://en.asaninst.org/", linkPattern: "^/contents/(?!category/)[a-z0-9-]+/?$" }, region: "asia-pacific", focus: ["diplomacy", "nuclear", "military", "politics"], verifiedAt: null },
-  // 북한 전문. 사용자가 추천했으나 이 환경에서는 열리지 않았다(WordPress 표준 주소). 운영 sources 상태로 확인한다
-  { id: "38north", org: "38north", label: "38 North (Stimson Center)", url: "https://www.38north.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy", "politics"], verifiedAt: null },
+  // 북한 전문. 38 North는 2026-12-19에 이 환경에서 RSS가 열리는 것을 확인했다. Beyond Parallel·38 North는 제목·요약·링크 인용만 한다
+  { id: "38north", org: "38north", label: "38 North (Stimson Center)", url: "https://www.38north.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy", "politics"], verifiedAt: "2026-12-19" },
+  { id: "nkleadershipwatch", org: "nkleadershipwatch", label: "North Korea Leadership Watch", url: "https://www.nkleadershipwatch.org/feed/", region: "north-america", focus: ["politics", "diplomacy", "nuclear"], verifiedAt: "2026-12-19" },
+  { id: "dailynk", org: "dailynk", label: "Daily NK (English)", url: "https://www.dailynk.com/english/feed/", region: "asia-pacific", focus: ["politics", "diplomacy", "sanctions"], verifiedAt: "2026-12-19" },
   { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
 ];
 

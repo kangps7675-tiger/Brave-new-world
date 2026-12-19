@@ -9,6 +9,7 @@ import { matchLeaderText, normalizeText } from "./trends";
 const COUNTRY_TERMS: Record<CountryId, string[]> = {
   us: ["united states", "u.s.", "american", "pentagon", "washington"],
   kr: ["south korea", "south korean", "seoul", "한국"],
+  kp: ["north korea", "north korean", "pyongyang", "dprk", "북한"],
   jp: ["japan", "japanese", "tokyo", "일본"],
   cn: ["china", "chinese", "beijing", "pla", "prc", "ccp", "중국"],
   ru: ["russia", "russian", "kremlin", "moscow", "러시아"],

@@ -22,10 +22,10 @@ import { isWithinDays, recentChanges } from "@/lib/leadership/trends";
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 describe("나라·지역", () => {
-  it("지역 8개와 나라·기구 71곳이 있다", () => {
+  it("지역 8개와 나라·기구 72곳이 있다", () => {
     expect(REGIONS).toHaveLength(8);
-    expect(COUNTRY_ORDER).toHaveLength(71);
-    expect(new Set(COUNTRY_ORDER).size).toBe(71);
+    expect(COUNTRY_ORDER).toHaveLength(72);
+    expect(new Set(COUNTRY_ORDER).size).toBe(72);
     expect(new Set(COUNTRIES.map((c) => c.id))).toEqual(new Set(COUNTRY_ORDER));
   });
 
@@ -131,6 +131,37 @@ describe("인물", () => {
       expect(leader, id).toBeTruthy();
       expect(leader!.since <= LEADERSHIP_AS_OF).toBe(true);
     }
+  });
+
+  it("2026년 12월 현직으로 확인한 북한 지도부를 넣었다", () => {
+    const byId = new Map(LEADERS.map((l) => [l.id, l]));
+    const kp = COUNTRIES.find((c) => c.id === "kp");
+    expect(kp?.region).toBe("east-asia");
+    expect(COUNTRY_ORDER.indexOf("kp")).toBeGreaterThan(-1);
+    for (const id of [
+      "kim-jong-un",
+      "pak-thae-song",
+      "jo-yong-won",
+      "ri-il-hwan",
+      "kim-yo-jong",
+      "choe-son-hui",
+      "kim-song-nam",
+      "pak-jong-chon",
+      "jong-kyong-thaek",
+      "ri-yong-gil",
+      "kim-song-gi",
+      "jo-chun-ryong",
+      "jang-chang-ha",
+      "ri-chang-ho",
+    ]) {
+      const leader = byId.get(id);
+      expect(leader, id).toBeTruthy();
+      expect(leader!.country).toBe("kp");
+      expect(leader!.since <= LEADERSHIP_AS_OF, id).toBe(true);
+    }
+    expect(byId.get("kim-jong-un")!.tier).toBe(0);
+    expect(byId.get("kim-song-gi")!.titleKo).toBe("국방상");
+    expect(byId.get("no-kwang-chol")).toBeUndefined();
   });
 
   it("2026년 12월 현직으로 확인한 국제기구 수장을 넣었다", () => {

@@ -810,6 +810,76 @@ const KOREA: NewsFeedDef[] = [
     theater: "korea",
     unfiltered: true,
   },
+  // —— 대북한 심층 OSINT·공식 피드 (2026-12-19 추가) ——
+  // 통일부북한정보포털·보도, 합참·국방부 발표, 일본 방위성·해상보안청, 38 North·Beyond Parallel,
+  // UN·OFAC 대북 제재, 핵·미사일 거점 동향을 구글 뉴스 사이트 질의로 받는다.
+  {
+    url: G("site:unikorea.go.kr (북한 OR 대북 OR 통일 OR 북한이탈주민)"),
+    name: "통일부 · 북한정보포털",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(합참 OR "Joint Chiefs of Staff" OR 국방부) (북한 OR 북한군) (미사일 OR 발사 OR 탐지 OR 훈련)'),
+    name: "Google News · 합참·국방부 대북",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("(site:mod.go.jp OR site:kaiho.mlit.go.jp) 北朝鮮 (ミサイル OR 弾道 OR 衛星 OR 航行警報)"),
+    name: "Google News · 일본 방위성·해상보안청",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('("38 North" OR "Beyond Parallel" OR "NK News" OR "Daily NK" OR "NK Leadership Watch") (North Korea OR DPRK) (missile OR nuclear OR satellite OR Kim OR enrichment)'),
+    name: "Google News · DPRK OSINT",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(North Korea OR DPRK) (UN sanctions OR OFAC OR "1718 Committee" OR "Panel of Experts" OR sanctions)'),
+    name: "Google News · 대북 제재",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("북한 (우라늄 농축 OR 핵시설 OR 영변 OR 풍계리 OR 동창리 OR 신포 OR 나진 OR 강선) (위성 OR 열점 OR 움직임 OR 가동 OR 환적)"),
+    name: "Google News · 북한 핵·미사일 거점",
+    theater: "korea",
+    unfiltered: true,
+  },
+  // —— 북한 사이버 자금줄·현지지도·장마당·북중 국경 (2026-12-20) ——
+  {
+    url: G('(CISA OR FBI OR KISA OR "보호나라") (Lazarus OR Andariel OR Kimsuky OR "Hidden Cobra" OR TraderTraitor OR APT38 OR "North Korea") (cyber OR crypto OR ransomware OR advisory OR hacking OR theft)'),
+    name: "Google News · 북한 사이버 권고(CISA·FBI·KISA)",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(Lazarus OR Andariel OR Kimsuky OR TraderTraitor OR "Hidden Cobra" OR BlueNoroff) (crypto OR exchange OR wallet OR "defense" OR hacking OR theft) (North Korea OR DPRK OR 북한)'),
+    name: "Google News · 북한 해킹 자금줄",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("김정은 현지지도 (군수 OR 미사일 OR 핵 OR 경제 OR 공장 OR 농장 OR 민생 OR 주택)"),
+    name: "Google News · 김정은 현지지도",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(데일리NK OR RFA OR 자유아시아방송 OR "Daily NK") (북한 OR 장마당 OR 물가 OR 환율 OR 쌀값 OR 국경 OR 밀수 OR 돈주)'),
+    name: "Google News · 북한 장마당·물가",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("(단둥 OR 신의주 OR 훈춘 OR 원정 OR 두만강 OR 압록강) (통관 OR 국경 OR 물류 OR 교역 OR 화물) (북한 OR 북중)"),
+    name: "Google News · 북중 국경 물류",
+    theater: "korea",
+    unfiltered: true,
+  },
 ];
 
 /** CRINK theater-news 보조 (허브 모니터와 분리 — 속보 스트림용) */

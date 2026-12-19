@@ -35,4 +35,12 @@ describe("crinkPlaceGazetteer", () => {
     expect(crinkPlaceById("fordow")?.labelKo).toBe("포르도");
     expect(CRINK_PLACES.length).toBeGreaterThan(8);
   });
+
+  it("북한 전략 거점을 제목에서 잡는다", () => {
+    expect(resolveCrinkPlace("North Korea launches missile from Sunan airport", "PRK")?.placeId).toBe("sunan");
+    expect(resolveCrinkPlace("Kangson enrichment facility expands", "PRK")?.placeId).toBe("kangson");
+    expect(resolveCrinkPlace("Ship-to-ship transfer at Rajin port", "PRK")?.placeId).toBe("rajin");
+    expect(resolveCrinkPlace("South Korea jams GPS near Yeonpyeongdo", "PRK")?.placeId).toBe("yeonpyeong");
+    expect(CRINK_PLACES.filter((p) => p.hub === "PRK").length).toBeGreaterThanOrEqual(16);
+  });
 });

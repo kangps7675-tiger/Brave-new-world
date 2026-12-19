@@ -1118,3 +1118,51 @@ describe("주변 맥락 블록", () => {
     expect(result.blocks.some((row) => row.id === "context")).toBe(false);
   });
 });
+
+describe("대북한 특화 교차감시", () => {
+  const dprkItem = (patch: Partial<StackItem> = {}) =>
+    item({
+      title: "North Korea fires ballistic missile from Sunan toward the East Sea",
+      place: "sunan",
+      lat: 39.2,
+      lng: 125.67,
+      ...patch,
+    });
+
+  it("북한 사건에는 북한 특화 블록을, 다른 나라 사건에는 붙이지 않는다", () => {
+    const kp = buildCrossVerify({
+      item: dprkItem(),
+      signals: signalSet({
+        navarea: [{ id: "XI-26-0539", region: "XI", date: "2026-12-06", description: "BALLISTIC MISSILE LAUNCHING", areaHint: "East Sea", km: 40, inside: false }],
+      }),
+      lang: "ko",
+    });
+    expect(kp.dprk).toBeTruthy();
+    expect(kp.blocks.some((block) => block.id === "dprk")).toBe(true);
+    const nav = kp.dprk!.block.axes.find((axis) => axis.id === "navarea");
+    expect(nav?.state).toBe("hit");
+    expect(kp.dprk!.block.detail.ko).toContain("직접 인과는 미확인");
+
+    const syria = buildCrossVerify({ item: item(), signals: signalSet(), lang: "ko" });
+    expect(syria.dprk).toBeNull();
+    expect(syria.blocks.some((block) => block.id === "dprk")).toBe(false);
+  });
+
+  it("서해 NLL GPS 교란 셀과 한반도 정찰기를 잡아 배지를 단다", () => {
+    const cell = latLngToCell(37.7, 125.4, 4);
+    const result = buildCrossVerify({
+      item: dprkItem({ title: "North Korea jams GPS near Yeonpyeong", lat: 37.67, lng: 125.7 }),
+      signals: signalSet(),
+      gpsJam: { date: "2026-12-06", cells: [jamming(cell, 0.31, 44)] },
+      aircraft: [
+        milPlane({ hex: "ae01", callsign: "COBRA11", type: "RC135S", squawk: null, emergency: null, lat: 37.9, lng: 127.0, role: undefined }),
+        milPlane({ hex: "ae02", callsign: "KAL123", type: "B77W", squawk: null, emergency: null, lat: 37.9, lng: 127.0, role: undefined }),
+      ],
+      lang: "ko",
+    });
+    const axes = result.dprk!.block.axes;
+    expect(axes.find((axis) => axis.id === "gpsjam")?.state).toBe("hit");
+    expect(axes.find((axis) => axis.id === "adsb")?.state).toBe("hit");
+    expect(result.badges.map((badge) => badge.id)).toContain("dprk-signal");
+  });
+});

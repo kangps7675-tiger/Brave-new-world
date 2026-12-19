@@ -147,6 +147,19 @@ export function buildNavareaBriefingContent(
     summarizeBody(feature.description),
     lang,
   );
+  // NAVAREA XI(일본 해상보안청) 탄도미사일·발사체 경보가 한반도 주변 해역이면 북한 특화 맥락을 한 줄 덧붙인다.
+  // 어느 쪽이 쐈는지는 경보 본문이 말하지 않으면 단정하지 않는다.
+  const koreaMissileWarning =
+    feature.region === "XI" &&
+    kind === "missile" &&
+    coords.lat >= 33 &&
+    coords.lat <= 43 &&
+    coords.lng >= 122 &&
+    coords.lng <= 133;
+  const dprkNoteKo =
+    "한반도 주변 해역의 탄도미사일·발사체 경보입니다. 북한 발사·연소·낙하 가능성은 있으나 직접 인과는 미확인입니다.";
+  const dprkNoteEn =
+    "Ballistic missile or launch hazard warning in waters around the Korean Peninsula. A North Korean launch, combustion or splash is possible; a direct link is unconfirmed.";
 
   if (lang === "en") {
     return {
@@ -158,6 +171,7 @@ export function buildNavareaBriefingContent(
           : "Treat as an active military exercise / gunnery closure until cancelled.",
         when ? `Message time (UTC): ${when}.` : "Message time not stated.",
         body || "Full text not available in this snapshot.",
+        ...(koreaMissileWarning ? [dprkNoteEn] : []),
         "Official JHOD/NGA text — verify against primary sources before operational use.",
       ],
       lat: coords.lat,
@@ -176,6 +190,7 @@ export function buildNavareaBriefingContent(
         : "군사 훈련·사격 폐쇄 해역으로 보고 만료·취소될 때까지 유의하세요.",
       when ? `메시지 시각(UTC): ${when}.` : "메시지 시각은 명시되지 않았습니다.",
       body || "본문 스냅샷이 비어 있습니다.",
+      ...(koreaMissileWarning ? [dprkNoteKo] : []),
       "JHOD/NGA 공식 TXT 기반 — 작전에 쓰기 전 1차 출처로 교차확인하세요.",
     ],
     lat: coords.lat,

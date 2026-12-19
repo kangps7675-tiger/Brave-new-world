@@ -29,6 +29,9 @@ export const EXERCISE_NEWS_QUERIES: ExerciseNewsQuery[] = [
   { category: "rok", lang: "ko", query: '합참 자체훈련 OR "태극연습" OR "호국훈련" 발표 when:14d' },
   { category: "ru", lang: "ko", query: '"러시아 국방부" 훈련 OR "Russian Ministry of Defence" exercise when:14d' },
   { category: "trilateral", lang: "ko", query: '한미일 훈련 OR "Freedom Edge" OR "Freedom Shield" 발표 when:14d' },
+  // 대북한 훈련·발표 질의 (2026-12-19 추가) — 북한군 훈련·합참 탐지 보도
+  { category: null, lang: "ko", query: '북한군 훈련 OR 북한 군사훈련 OR "조선인민군" 훈련 OR 북한 포병 훈련 when:14d' },
+  { category: null, lang: "en", query: '"Korean People\'s Army" exercise OR drill OR "firing drill" when:14d' },
   { category: null, lang: "ko", query: "군사훈련 실시 when:7d" },
   { category: null, lang: "ko", query: "연합훈련 OR 합동훈련 국방부 when:7d" },
   { category: null, lang: "ko", query: "육군 기갑 OR 포병 훈련 when:7d" },

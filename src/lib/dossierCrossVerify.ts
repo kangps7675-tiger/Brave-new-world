@@ -64,6 +64,15 @@ import {
   type CentralBankItem,
 } from "@/lib/centralBankFeed";
 import { AGSI_SITE_URL, type EuGasStoragePayload } from "@/lib/euGasStorage";
+import {
+  DPRK_DISCLAIMER,
+  buildDprkOsintContext,
+  dprkReconAircraftNear,
+  isMissileNavareaText,
+  needsDprkContext,
+  westSeaGpsJamming,
+} from "@/lib/dprkOsint";
+import { DPRK_SITE_KIND_LABEL, type DprkSite } from "@/data/dprkStrategicSites";
 
 export type CrossLang = "ko" | "en";
 
@@ -124,7 +133,8 @@ export type CrossAxisId =
   | "energy"
   | "exercise"
   | "grid"
-  | "filings";
+  | "filings"
+  | "navarea";
 
 export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> = {
   firms: { ko: "위성 열점", en: "Satellite heat" },
@@ -141,6 +151,7 @@ export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> =
   exercise: { ko: "군사훈련 구역", en: "Military exercise" },
   grid: { ko: "전력·BGP", en: "Grid · BGP" },
   filings: { ko: "공시·정책", en: "Filings · policy" },
+  navarea: { ko: "NAVAREA 경보", en: "NAVAREA warning" },
 };
 
 export type CrossAxisState = "hit" | "clear" | "unknown";
@@ -1690,7 +1701,7 @@ export function filingsAxis(
 
 /* ── 블록 ────────────────────────────────────────────────────── */
 
-export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context";
+export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context" | "dprk";
 
 export type CrossBlock = {
   id: CrossBlockId;
@@ -1709,6 +1720,7 @@ const BLOCK_LABEL: Record<CrossBlockId, { ko: string; en: string }> = {
   crackdown: { ko: "계엄·진압\n통신", en: "crackdown\nnetworks" },
   market: { ko: "시장\n현장", en: "market\nvs signals" },
   context: { ko: "주변\n맥락", en: "context\naround" },
+  dprk: { ko: "북한\n특화 신호", en: "DPRK\nsignals" },
 };
 
 function namesOf(axes: readonly CrossAxis[], lang: CrossLang): string {
@@ -2222,7 +2234,8 @@ export type CrossBadgeId =
   | "satellite-heat"
   | "outage-seen"
   | "market-nervous"
-  | "maritime-axes";
+  | "maritime-axes"
+  | "dprk-signal";
 
 export type CrossBadge = {
   id: CrossBadgeId;
@@ -2230,6 +2243,173 @@ export type CrossBadge = {
   tone: "alert" | "steady" | "muted";
   title: { ko: string; en: string };
 };
+
+export type DprkCheck = {
+  sites: DprkSite[];
+  /** 확인된 북한 특화 축 수 */
+  confirmed: number;
+  block: CrossBlock;
+};
+
+function dprkSitesLabel(sites: readonly DprkSite[], lang: CrossLang): string {
+  return sites
+    .slice(0, 3)
+    .map((site) => `${lang === "en" ? site.labelEn : site.labelKo} (${DPRK_SITE_KIND_LABEL[site.kind][lang]})`)
+    .join(" · ");
+}
+
+/**
+ * 대북한 특화 교차감시 블록 — 거점 · 위성 열점 · 서해/NLL GPS 교란 · 한반도 정찰기 · NAVAREA XI.
+ * 교전·발언 사건의 기존 블록과 따로 붙는다. 같은 자리·같은 때의 관측일 뿐이고 인과는 단정하지 않는다.
+ */
+export function buildDprkCheck(args: {
+  item: StackItem;
+  signals: DossierSignalSet;
+  gpsJam?: { date: string | null; cells: readonly GpsJamCell[] } | null;
+  aircraft?: readonly MilitaryAircraft[] | null;
+  lang: CrossLang;
+}): DprkCheck | null {
+  const text = dossierEventText(args.item);
+  const { lang } = args;
+  const ctx = buildDprkOsintContext({
+    text,
+    lat: args.item.lat,
+    lng: args.item.lng,
+    gpsJam: args.gpsJam,
+    aircraft: args.aircraft,
+    heat: Boolean(args.signals.heat),
+  });
+  // 북한 사안이거나, 한미·주일·괌 기지 주변 전략자산이 잡혔을 때만 붙인다.
+  if (!needsDprkContext({ text, lat: args.item.lat, lng: args.item.lng }) && ctx.strategic.length === 0) return null;
+  const axes: CrossAxis[] = [];
+
+  // 1) 위성 열점 — 사건 반경 기준
+  axes.push(firmsAxis(args.item, args.signals, lang));
+
+  // 2) GPS 교란 — 서해5도·NLL 권역 셀이 잡히면 그 사실을 먼저 적고, 없으면 사건 격자를 본다
+  const jam = westSeaGpsJamming(args.gpsJam?.cells);
+  if (jam && jam.count > 0) {
+    const pct = jam.worst ? Math.round(jam.worst.ratio * 100) : null;
+    const raw = [
+      `${lang === "en" ? "cell" : "격자"} ${jam.worst?.hex ?? ""}`,
+      pct != null ? `${lang === "en" ? "abnormal" : "이상"} ${pct}%` : "",
+      args.gpsJam?.date ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    axes.push(
+      axis(
+        "gpsjam",
+        "hit",
+        {
+          ko: `서해5도·NLL 권역 GPS 교란 셀 ${jam.count}개${pct != null ? `. 최대 이상 보고 ${pct}%` : ""}${args.gpsJam?.date ? `, ${args.gpsJam.date} 자료` : ""}. 전파교란 가능성은 있으나 직접 인과는 미확인입니다.`,
+          en: `${jam.count} GPS jamming cell${jam.count === 1 ? "" : "s"} in the West Sea NLL area${pct != null ? `; worst ${pct}% abnormal` : ""}${args.gpsJam?.date ? `, ${args.gpsJam.date} data` : ""}. Interference is possible; a direct link is unconfirmed.`,
+        },
+        { raw: raw || null },
+      ),
+    );
+  } else {
+    axes.push(gpsJamAxis(args.item, args.gpsJam, lang));
+  }
+
+  // 3) 한반도 주변 정찰기·전략자산 — 스냅샷이다
+  if (args.aircraft) {
+    const recon = dprkReconAircraftNear(args.aircraft);
+    const strategic = ctx.strategic;
+    if (recon.length > 0 || strategic.length > 0) {
+      const names = [...recon.map((row) => row.label), ...strategic.map((row) => `${row.label}(${row.base.labelKo})`)]
+        .slice(0, 4)
+        .join(" · ");
+      const bases = Array.from(new Set(strategic.map((row) => row.base.labelKo))).join(" · ");
+      axes.push(
+        axis(
+          "adsb",
+          "hit",
+          {
+            ko: `한반도·주변 기지에서 정찰기·공중급유기·전략자산 ${recon.length + strategic.length}대가 지금 잡혀 있습니다(${names})${bases ? `. 기지 권역: ${bases}` : ""}. 사건 시각이 아니라 현재 화면의 위치 스냅샷이며 출동 목적은 확인되지 않았습니다.`,
+            en: `${recon.length + strategic.length} recon, tanker or strategic aircraft tracked around the Korean Peninsula and nearby bases now (${names})${bases ? `. Base areas: ${bases}` : ""}. This is the current snapshot, not the event time, and the mission is not confirmed.`,
+          },
+          { raw: names || null },
+        ),
+      );
+    } else {
+      axes.push(
+        axis("adsb", "clear", {
+          ko: "지금 화면에서 한반도 주변 정찰기·공중급유기(RC-135·RQ-4·U-2·P-8·KC-135·KC-46 등)가 잡히지 않았습니다.",
+          en: "No recon or tanker aircraft (RC-135, RQ-4, U-2, P-8, KC-135, KC-46 and similar) tracked around the Korean Peninsula in the current snapshot.",
+        }),
+      );
+    }
+  } else {
+    axes.push(
+      axis("adsb", "unknown", {
+        ko: "항공기 위치 자료를 받지 못했습니다.",
+        en: "Aircraft position data did not load.",
+      }),
+    );
+  }
+
+  // 4) NAVAREA 경보 — 탄도미사일·발사체 경보가 사건 권역에 있으면 확인
+  const missileNav = args.signals.navarea.find(
+    (nav) => isMissileNavareaText(`${nav.description} ${nav.areaHint}`) && (nav.inside || nav.km <= 300),
+  );
+  if (missileNav) {
+    axes.push(
+      axis(
+        "navarea",
+        "hit",
+        {
+          ko: `사건 권역에 NAVAREA ${missileNav.region} 탄도미사일·발사체 경보(${missileNav.id})가 유효합니다. 발사·낙하 가능성은 있으나 직접 인과는 미확인입니다.`,
+          en: `A NAVAREA ${missileNav.region} ballistic missile or launch hazard warning (${missileNav.id}) is in force in the event area. A launch or splash is possible; a direct link is unconfirmed.`,
+        },
+        { raw: `${missileNav.id} · ${missileNav.date}` },
+      ),
+    );
+  } else if (args.signals.loaded.navarea) {
+    axes.push(
+      axis("navarea", "clear", {
+        ko: "사건 반경 300km 안에 탄도미사일·발사체 NAVAREA 경보가 없습니다.",
+        en: "No ballistic missile or launch hazard NAVAREA warning within 300 km of the event.",
+      }),
+    );
+  }
+
+  const confirmed = axes.filter((row) => row.state === "hit").length;
+  const siteText = dprkSitesLabel(ctx.sites, lang);
+  const nearText =
+    !siteText && ctx.nearestSite
+      ? lang === "en"
+        ? `Near ${ctx.nearestSite.site.labelEn} (${Math.round(ctx.nearestSite.km)} km)`
+        : `${ctx.nearestSite.site.labelKo} 인근 ${Math.round(ctx.nearestSite.km)}km`
+      : siteText;
+  const headline =
+    confirmed > 0
+      ? {
+          ko: `북한 특화 신호 ${confirmed}축 확인${nearText ? ` · ${nearText}` : ""}`,
+          en: `DPRK signals: ${confirmed} axe${confirmed === 1 ? "" : "s"} seen${nearText ? ` · ${nearText}` : ""}`,
+        }
+      : {
+          ko: `북한 권역: 확인된 신호 없음${nearText ? ` · ${nearText}` : ""}`,
+          en: `DPRK area: no signal seen${nearText ? ` · ${nearText}` : ""}`,
+        };
+  const detail = {
+    ko: `발사·연소·환적·전파교란 가능성은 있으나 ${DPRK_DISCLAIMER.ko}`,
+    en: `A launch, combustion, transshipment or jamming link is possible, but ${DPRK_DISCLAIMER.en.charAt(0).toLowerCase()}${DPRK_DISCLAIMER.en.slice(1)}`,
+  };
+
+  return {
+    sites: ctx.sites,
+    confirmed,
+    block: {
+      id: "dprk",
+      label: BLOCK_LABEL.dprk,
+      headline,
+      detail,
+      axes,
+      tone: confirmed > 0 ? "steady" : "muted",
+    },
+  };
+}
 
 export type CrossVerifyResult = {
   blocks: CrossBlock[];
@@ -2240,6 +2420,7 @@ export type CrossVerifyResult = {
   crackdown: CrackdownCheck | null;
   market: MarketCheck | null;
   context: ContextCheck | null;
+  dprk: DprkCheck | null;
 };
 
 export function buildCrossVerify(args: {
@@ -2299,6 +2480,13 @@ export function buildCrossVerify(args: {
     emergencyAircraft: args.emergencyAircraft,
     lang: args.lang,
   });
+  const dprk = buildDprkCheck({
+    item: args.item,
+    signals: args.signals,
+    gpsJam: args.gpsJam,
+    aircraft: args.aircraft,
+    lang: args.lang,
+  });
 
   const context = buildContextCheck({
     item: args.item,
@@ -2319,6 +2507,7 @@ export function buildCrossVerify(args: {
     crackdown?.block,
     market?.block,
     context?.block,
+    dprk?.block,
   ].filter((block): block is CrossBlock => Boolean(block));
 
   const candidates: CrossBadge[] = [];
@@ -2379,6 +2568,14 @@ export function buildCrossVerify(args: {
       title: maritime.block.headline,
     });
   }
+  if (dprk && dprk.confirmed > 0 && candidates.length < 2) {
+    candidates.push({
+      id: "dprk-signal",
+      label: { ko: `북한 특화 신호 ${dprk.confirmed}축`, en: `DPRK signals ${dprk.confirmed}` },
+      tone: "steady",
+      title: dprk.block.headline,
+    });
+  }
 
   return {
     blocks,
@@ -2389,6 +2586,7 @@ export function buildCrossVerify(args: {
     crackdown,
     market,
     context,
+    dprk,
   };
 }
 
