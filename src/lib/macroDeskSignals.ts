@@ -77,6 +77,8 @@ export type MacroDeskSeries = {
   sourceUrl: string;
   unit: MacroDeskUnit;
   digits: number;
+  /** 데이터 발표 주기·지연 구분 */
+  cadenceId: MacroDeskCadenceId;
   value: number | null;
   date: string | null;
   previous: number | null;
@@ -182,6 +184,90 @@ export const MACRO_DESK_THRESHOLDS = {
   breakevenTargetPct: 2.0,
   breakevenElevatedPct: 2.5,
 } as const;
+
+/**
+ * 데이터 발표 주기·지연 — 실시간처럼 오인되지 않게 화면과 응답에 그대로 적는다.
+ *  - Yahoo Finance(^MOVE·HG=F·GC=F): 장중 시세, 약 15분 지연
+ *  - 미 연준 공식 일간(T10Y2Y·DFII10·T10YIE·BAMLH0A0HYM2): 영업일 종가, 하루~이틀 지연
+ *  - 미 연준 주간(WALCL): 매주 목요일 발표
+ */
+export type MacroDeskCadenceId =
+  | "fed-weekly-thursday"
+  | "fed-daily-close"
+  | "yahoo-delayed-15m"
+  | "treasury-daily"
+  | "nyfed-daily"
+  | "mixed-weekly-daily";
+
+export type MacroDeskCadence = {
+  id: MacroDeskCadenceId;
+  /** 줄·배지 옆에 붙는 짧은 표 */
+  shortKo: string;
+  shortEn: string;
+  /** 출처 줄에 적는 전체 설명 */
+  longKo: string;
+  longEn: string;
+};
+
+export const MACRO_DESK_CADENCE: Record<MacroDeskCadenceId, MacroDeskCadence> = {
+  "fed-weekly-thursday": {
+    id: "fed-weekly-thursday",
+    shortKo: "주간 발표 (목)",
+    shortEn: "Weekly (Thu)",
+    longKo: "미 연준(세인트루이스 연은) 주간 발표(매주 목요일)",
+    longEn: "US Federal Reserve (St. Louis Fed) weekly release (Thursdays)",
+  },
+  "fed-daily-close": {
+    id: "fed-daily-close",
+    shortKo: "일간 종가",
+    shortEn: "Daily close",
+    longKo: "미 연준(세인트루이스 연은) 공식 일간(영업일 종가, 하루~이틀 지연)",
+    longEn: "US Federal Reserve (St. Louis Fed) official daily close (1–2 business day lag)",
+  },
+  "yahoo-delayed-15m": {
+    id: "yahoo-delayed-15m",
+    shortKo: "약 15분 지연",
+    shortEn: "~15m delayed",
+    longKo: "Yahoo Finance 장중 시세(약 15분 지연)",
+    longEn: "Yahoo Finance intraday quote (~15m delayed)",
+  },
+  "treasury-daily": {
+    id: "treasury-daily",
+    shortKo: "일간 공시",
+    shortEn: "Daily",
+    longKo: "미 재무부 일간 공시(Daily Treasury Statement)",
+    longEn: "U.S. Treasury Daily Treasury Statement (daily, published after each business day)",
+  },
+  "nyfed-daily": {
+    id: "nyfed-daily",
+    shortKo: "일간",
+    shortEn: "Daily",
+    longKo: "뉴욕 연은 일간 운영 결과",
+    longEn: "NY Fed daily operation results",
+  },
+  "mixed-weekly-daily": {
+    id: "mixed-weekly-daily",
+    shortKo: "주간(목) + 일간",
+    shortEn: "Weekly (Thu) + daily",
+    longKo: "WALCL 주간 발표(매주 목요일)에 TGA·ON RRP 일간 값을 반영",
+    longEn: "Weekly WALCL release (Thursdays) combined with daily TGA and ON RRP",
+  },
+};
+
+export const MACRO_DESK_CADENCE_BY_SOURCE: Record<MacroDeskSourceId, MacroDeskCadenceId> = {
+  "fred-walcl": "fed-weekly-thursday",
+  "fred-hy-oas": "fed-daily-close",
+  "fred-t10y2y": "fed-daily-close",
+  "fred-dfii10": "fed-daily-close",
+  "fred-t10yie": "fed-daily-close",
+  "yahoo-move": "yahoo-delayed-15m",
+  "yahoo-copper": "yahoo-delayed-15m",
+  "yahoo-gold": "yahoo-delayed-15m",
+  "treasury-tga": "treasury-daily",
+  "nyfed-rrp": "nyfed-daily",
+  "derived-net-liquidity": "mixed-weekly-daily",
+  "derived-copper-gold": "yahoo-delayed-15m",
+};
 
 const FRED_CSV_BASE = "https://fred.stlouisfed.org/graph/fredgraph.csv";
 const FRED_API_BASE = "https://api.stlouisfed.org/fred/series/observations";
@@ -380,6 +466,7 @@ export type MacroDeskSeriesMeta = {
   sourceUrl: string;
   unit: MacroDeskUnit;
   digits: number;
+  cadenceId?: MacroDeskCadenceId;
   windowDays?: number;
   historyLimit?: number;
 };
@@ -391,6 +478,7 @@ export function failedMacroSeries(meta: MacroDeskSeriesMeta, error: string): Mac
     sourceUrl: meta.sourceUrl,
     unit: meta.unit,
     digits: meta.digits,
+    cadenceId: meta.cadenceId ?? MACRO_DESK_CADENCE_BY_SOURCE[meta.sourceId],
     value: null,
     date: null,
     previous: null,
@@ -430,6 +518,7 @@ export function summarizeMacroSeries(
     sourceUrl: meta.sourceUrl,
     unit: meta.unit,
     digits: meta.digits,
+    cadenceId: meta.cadenceId ?? MACRO_DESK_CADENCE_BY_SOURCE[meta.sourceId],
     value: round(latest.value, meta.digits),
     date: latest.date,
     previous: previous ? round(previous.value, meta.digits) : null,
@@ -960,9 +1049,10 @@ const T10YIE_THRESHOLDS: readonly MacroDeskThreshold[] = [
 ];
 
 export const MACRO_DESK_NOTES = [
-  "Net liquidity ($T) = WALCL (FRED, weekly Wednesdays, millions USD → $T) − TGA (U.S. Treasury DTS closing balance) − ON RRP (FRBNY totalAmtAccepted). WALCL is carried forward to TGA/RRP dates; computed only when all three series are present.",
+  "Data timing — Yahoo Finance (^MOVE, HG=F, GC=F): intraday quotes, about 15 minutes delayed (~15m delayed). US Federal Reserve (St. Louis Fed) official daily series (T10Y2Y, DFII10, T10YIE, BAMLH0A0HYM2): business-day official closes, one to two business days behind. US Federal Reserve (St. Louis Fed) weekly series (WALCL, Fed total assets): weekly release published every Thursday. U.S. Treasury TGA: Daily Treasury Statement closing balance (daily). NY Fed ON RRP: daily operation results.",
+  "Net liquidity ($T) = WALCL (weekly, millions USD → $T) − TGA − ON RRP; WALCL is carried forward to TGA/RRP dates and computed only when all three series are present. The WALCL leg updates on Thursdays; TGA and ON RRP change daily.",
   "T10Y2Y is shown in basis points (percent × 100).",
-  "Copper/gold ratio = HG=F ÷ GC=F front-month futures closes from Yahoo Finance, matched by date.",
+  "Copper/gold ratio = HG=F ÷ GC=F front-month futures closes from Yahoo Finance (~15m delayed), matched by date.",
   "Regime lines: ^MOVE > 110 or HY OAS > 4.0% → stress; T10Y2Y < 0 → inverted; DFII10 ≥ 2.0% → restrictive real yield, < 0 → accommodative; T10YIE ≥ 2.5% → elevated (2.0% marked as target line).",
   "Ladder bars show the share of the last-year observations at or beyond each level. They are not live order-book depth.",
 ] as const;

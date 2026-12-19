@@ -8,6 +8,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   formatMacroDeskDelta,
   formatMacroDeskValue,
+  MACRO_DESK_CADENCE,
   MACRO_DESK_THRESHOLDS,
   type MacroDeskIndicator,
   type MacroDeskIndicatorId,
@@ -34,6 +35,10 @@ import {
  *  2) 다중 시계열 터미널 SVG 차트 — 지표별 2~3개 계열을 왼쪽·오른쪽 축에 나눠 그린다.
  *
  * 받은 값만 그린다. 못 받은 계열은 값을 만들지 않고 「자료 없음」으로 둔다.
+ *
+ * 데이터 주기·지연을 지표 줄과 상세의 출처 줄에 적는다: ^MOVE·HG=F·GC=F는 Yahoo Finance
+ * 장중 시세(약 15분 지연), T10Y2Y·DFII10·T10YIE·BAMLH0A0HYM2는 미 연준(세인트루이스 연은)
+ * 공식 일간(영업일 종가), WALCL은 미 연준 주간 발표(매주 목요일).
  */
 
 const SPARK_W = 46;
@@ -75,27 +80,85 @@ const INDICATOR_TITLE: Record<MacroDeskIndicatorId, { ko: string; en: string; su
 };
 
 const SERIES_LABEL: Record<string, { ko: string; en: string }> = {
+  "derived-net-liquidity": { ko: "순유동성", en: "Net liquidity" },
   "fred-walcl": { ko: "WALCL (연준 총자산)", en: "WALCL (Fed total assets)" },
   "treasury-tga": { ko: "TGA (재무부 계좌)", en: "TGA (Treasury account)" },
   "nyfed-rrp": { ko: "ON RRP (역환매)", en: "ON RRP (reverse repo)" },
+  "yahoo-move": { ko: "^MOVE", en: "^MOVE" },
+  "fred-hy-oas": { ko: "하이일드 OAS", en: "High-yield OAS" },
+  "fred-t10y2y": { ko: "10Y–2Y 금리차", en: "10Y–2Y spread" },
+  "fred-dfii10": { ko: "10Y 실질금리", en: "10Y real yield" },
+  "fred-t10yie": { ko: "10Y 기대인플레", en: "10Y breakeven" },
+  "derived-copper-gold": { ko: "구리/금 비율", en: "Copper/gold ratio" },
   "yahoo-copper": { ko: "구리 HG=F", en: "Copper HG=F" },
   "yahoo-gold": { ko: "금 GC=F", en: "Gold GC=F" },
 };
 
-const SERIES_SOURCE_TITLE: Record<string, string> = {
-  "fred-walcl": "FRED — WALCL, Assets: Total Assets (weekly)",
-  "treasury-tga": "U.S. Treasury Fiscal Data — Daily Treasury Statement Operating Cash Balance (TGA)",
-  "nyfed-rrp": "Federal Reserve Bank of New York — ON RRP operations",
-  "yahoo-copper": "Yahoo Finance — Copper futures (HG=F)",
-  "yahoo-gold": "Yahoo Finance — Gold futures (GC=F)",
-  "fred-t10y2y": "FRED — T10Y2Y, 10-Year minus 2-Year Treasury spread",
-  "fred-dfii10": "FRED — DFII10, 10-Year TIPS real yield",
-  "fred-t10yie": "FRED — T10YIE, 10-Year breakeven inflation rate",
-  "fred-hy-oas": "FRED — BAMLH0A0HYM2, ICE BofA US High Yield OAS",
-  "yahoo-move": "Yahoo Finance — ^MOVE, ICE BofA MOVE Index",
-  "derived-net-liquidity": "FRED WALCL − U.S. Treasury TGA − FRBNY ON RRP",
-  "derived-copper-gold": "Yahoo Finance — HG=F ÷ GC=F",
+/** 원문 링크 툴팃 — 주기·지연을 함께 적는다. 생짜 FRED 대신 미 연준(세인트루이스 연은)으로 표기 */
+const SERIES_SOURCE_TITLE: Record<string, { ko: string; en: string }> = {
+  "fred-walcl": {
+    ko: "미 연준(세인트루이스 연은) 공식 발표 — WALCL 연준 총자산 (주간 발표, 매주 목요일)",
+    en: "US Federal Reserve (St. Louis Fed) — WALCL total assets (weekly release, Thursdays)",
+  },
+  "fred-hy-oas": {
+    ko: "미 연준(세인트루이스 연은) 공식 일간 종가 — BAMLH0A0HYM2, 미 하이일드 채권 OAS (하루~이틀 지연)",
+    en: "US Federal Reserve (St. Louis Fed) — BAMLH0A0HYM2, ICE BofA US High Yield OAS (daily official close, 1–2 day lag)",
+  },
+  "fred-t10y2y": {
+    ko: "미 연준(세인트루이스 연은) 공식 일간 종가 — T10Y2Y, 10년물−2년물 미 국채 금리차 (하루~이틀 지연)",
+    en: "US Federal Reserve (St. Louis Fed) — T10Y2Y, 10Y minus 2Y Treasury spread (daily official close, 1–2 day lag)",
+  },
+  "fred-dfii10": {
+    ko: "미 연준(세인트루이스 연은) 공식 일간 종가 — DFII10, 10년물 TIPS 실질금리 (하루~이틀 지연)",
+    en: "US Federal Reserve (St. Louis Fed) — DFII10, 10Y TIPS real yield (daily official close, 1–2 day lag)",
+  },
+  "fred-t10yie": {
+    ko: "미 연준(세인트루이스 연은) 공식 일간 종가 — T10YIE, 10년 기대인플레 (하루~이틀 지연)",
+    en: "US Federal Reserve (St. Louis Fed) — T10YIE, 10Y breakeven inflation (daily official close, 1–2 day lag)",
+  },
+  "yahoo-move": {
+    ko: "Yahoo Finance — ^MOVE, ICE BofA MOVE 채권 변동성 지수 (장중 시세, 약 15분 지연)",
+    en: "Yahoo Finance — ^MOVE, ICE BofA MOVE Index (~15m delayed intraday quote)",
+  },
+  "yahoo-copper": {
+    ko: "Yahoo Finance — 구리 선물 HG=F (장중 시세, 약 15분 지연)",
+    en: "Yahoo Finance — Copper futures HG=F (~15m delayed intraday quote)",
+  },
+  "yahoo-gold": {
+    ko: "Yahoo Finance — 금 선물 GC=F (장중 시세, 약 15분 지연)",
+    en: "Yahoo Finance — Gold futures GC=F (~15m delayed intraday quote)",
+  },
+  "treasury-tga": {
+    ko: "미 재무부 Fiscal Data — Daily Treasury Statement TGA 잔액 (일간 공시)",
+    en: "U.S. Treasury Fiscal Data — Daily Treasury Statement TGA balance (daily)",
+  },
+  "nyfed-rrp": {
+    ko: "뉴욕 연은 — ON RRP 운영 결과 (일간)",
+    en: "Federal Reserve Bank of New York — ON RRP operations (daily)",
+  },
+  "derived-net-liquidity": {
+    ko: "미 연준(세인트루이스 연은) WALCL 주간 발표 − 미 재무부 TGA − 뉴욕 연은 ON RRP",
+    en: "US Federal Reserve (St. Louis Fed) weekly WALCL − U.S. Treasury TGA − NY Fed ON RRP",
+  },
+  "derived-copper-gold": {
+    ko: "Yahoo Finance — 구리 HG=F ÷ 금 GC=F (장중 시세, 약 15분 지연)",
+    en: "Yahoo Finance — Copper HG=F ÷ Gold GC=F (~15m delayed intraday quote)",
+  },
 };
+
+/** 지표 줄에 붙는 짧은 주기 표 — 실시간으로 오인되지 않게 */
+const INDICATOR_CADENCE_SHORT: Record<MacroDeskIndicatorId, { ko: string; en: string }> = {
+  liquidity: { ko: "주간 발표(목) + 일간", en: "Weekly (Thu) + daily" },
+  risk: { ko: "약 15분 지연 · 일간 종가", en: "~15m delayed · daily close" },
+  curve: { ko: "일간 종가 (하루~이틀 지연)", en: "Daily close (1–2d lag)" },
+  inflation: { ko: "일간 종가 · 약 15분 지연", en: "Daily close · ~15m delayed" },
+};
+
+function sourceTitleFor(sourceId: string, en: boolean): string {
+  const entry = SERIES_SOURCE_TITLE[sourceId];
+  if (!entry) return sourceId;
+  return en ? entry.en : entry.ko;
+}
 
 // ── 차트 기하 ────────────────────────────────────────────────────
 
@@ -719,14 +782,22 @@ export function MacroDeskChart({
 
 function ComponentSeriesRow({ series, en }: { series: MacroDeskSeries; en: boolean }) {
   const label = SERIES_LABEL[series.sourceId] ?? { ko: series.sourceId, en: series.sourceId };
-  const sourceTitle = SERIES_SOURCE_TITLE[series.sourceId] ?? series.sourceId;
+  const sourceTitle = sourceTitleFor(series.sourceId, en);
+  const cadence = MACRO_DESK_CADENCE[series.cadenceId];
   return (
     <div className="py-1" data-macro-desk-series={series.sourceId} data-ok={series.ok ? "1" : "0"}>
-      <div className="flex items-baseline gap-1.5">
+      <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <span className="min-w-0 truncate text-micro font-semibold text-cv-text2">
           {en ? label.en : label.ko}
         </span>
         <span className={`${DESK_NUM} ml-auto shrink-0 text-micro text-cv-termMuted`}>{series.date ?? "—"}</span>
+        <span
+          data-macro-desk-cadence={series.cadenceId}
+          title={en ? cadence.longEn : cadence.longKo}
+          className="shrink-0 whitespace-nowrap font-mono text-micro text-cv-termMuted"
+        >
+          {en ? cadence.shortEn : cadence.shortKo}
+        </span>
         <SourceLink href={series.sourceUrl} title={sourceTitle} en={en} />
       </div>
       {series.ok && series.value != null ? (
@@ -774,14 +845,24 @@ function IndicatorDetail({ indicator, en }: { indicator: MacroDeskIndicator; en:
     >
       {indicator.ladders.map((ladder) => {
         const series = indicator.series.find((s) => s.sourceId === ladder.sourceId);
-        const sourceTitle = SERIES_SOURCE_TITLE[ladder.sourceId] ?? ladder.sourceId;
+        const sourceTitle = sourceTitleFor(ladder.sourceId, en);
+        const cadence = series ? MACRO_DESK_CADENCE[series.cadenceId] : null;
         return (
           <div key={ladder.sourceId} data-macro-desk-ladder-block={ladder.sourceId}>
-            <div className="flex items-baseline justify-between gap-2 border-b border-cv-termLine/20 pb-0.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 border-b border-cv-termLine/20 pb-0.5">
               <span className={`min-w-0 truncate ${DESK_LABEL}`}>{en ? ladder.labelEn : ladder.labelKo}</span>
               <span className="flex shrink-0 items-baseline gap-1.5">
                 {series?.date ? (
                   <span className={`${DESK_NUM} text-micro text-cv-termMuted`}>{series.date}</span>
+                ) : null}
+                {cadence ? (
+                  <span
+                    data-macro-desk-cadence={cadence.id}
+                    title={en ? cadence.longEn : cadence.longKo}
+                    className="whitespace-nowrap font-mono text-micro text-cv-termMuted"
+                  >
+                    {en ? cadence.shortEn : cadence.shortKo}
+                  </span>
                 ) : null}
                 {series ? <SourceLink href={series.sourceUrl} title={sourceTitle} en={en} /> : null}
               </span>
@@ -816,6 +897,27 @@ function IndicatorDetail({ indicator, en }: { indicator: MacroDeskIndicator; en:
           ))}
         </div>
       ) : null}
+
+      <div className="border-t border-cv-termLine/20 pt-1" data-macro-desk-timing={indicator.id}>
+        <p className={DESK_LABEL}>{en ? "Release cadence · delay" : "발표 주기 · 지연"}</p>
+        <ul className="mt-0.5 space-y-0.5">
+          {indicator.series.map((series) => {
+            const label = SERIES_LABEL[series.sourceId] ?? { ko: series.sourceId, en: series.sourceId };
+            const cadence = MACRO_DESK_CADENCE[series.cadenceId];
+            return (
+              <li
+                key={series.sourceId}
+                data-macro-desk-timing-source={series.sourceId}
+                className="text-micro leading-snug text-cv-termMuted"
+              >
+                <span className="text-cv-text2">{en ? label.en : label.ko}</span>
+                {" · "}
+                {en ? cadence.longEn : cadence.longKo}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       <p className="text-micro leading-snug text-cv-termMuted" data-macro-desk-ladder-note>
         {en
@@ -866,6 +968,12 @@ function IndicatorRow({
             ) : null}
             {indicator.regime ? <RegimeBadge regime={indicator.regime} en={en} /> : null}
             {indicator.secondaryRegime ? <RegimeBadge regime={indicator.secondaryRegime} en={en} /> : null}
+          </span>
+          <span
+            className="mt-0.5 block font-mono text-micro leading-snug text-cv-termMuted"
+            data-macro-desk-row-cadence={indicator.id}
+          >
+            {en ? INDICATOR_CADENCE_SHORT[indicator.id].en : INDICATOR_CADENCE_SHORT[indicator.id].ko}
           </span>
         </span>
         {primary?.ok ? (
