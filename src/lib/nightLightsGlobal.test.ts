@@ -5,6 +5,10 @@ import {
   HEAT_RADIUS_STOPS,
   NIGHT_DOT_FILTER,
   NIGHT_DOT_MIN_LIGHT,
+  NIGHT_HEAT_LITE_FILTER,
+  NIGHT_HEAT_LITE_MIN_W,
+  NIGHT_HEAT_LITE_WEIGHT,
+  NIGHT_HEAT_LITE_WEIGHT_SCALE,
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
@@ -103,8 +107,11 @@ describe("전 세계 야경 레이어 목록", () => {
       const last = spec.stops[spec.stops.length - 1];
       expect(last).toEqual([expect.any(Number), 0]);
       expect(last[0]).toBeLessThanOrEqual(12);
-      // 바탕지도 불빛이 켜지기 시작하는 줌에도 전역 층이 살아 있어야 중간에 비지 않는다
-      expect(ratioAt(spec, glowStart), `${spec.id} 줌 ${glowStart}`).toBeGreaterThan(0);
+      // 바탕지도 불빛이 켜지기 시작하는 줌에도 전역 층이 살아 있어야 중간에 비지 않는다.
+      // 길(roads)은 2026-12-19 13:37 지시로 우주·국가 줌에서 일부러 0이므로 아래에서 따로 본다.
+      if (!spec.id.startsWith("night-roads-")) {
+        expect(ratioAt(spec, glowStart), `${spec.id} 줌 ${glowStart}`).toBeGreaterThan(0);
+      }
       // 꺼지는 구간(줌 5~12)에 정지점이 촘촘하다
       const fadeStops = spec.stops.filter(([z]) => z >= 5 && z <= 12).length;
       expect(fadeStops, `${spec.id} 정지점`).toBeGreaterThanOrEqual(4);
@@ -114,11 +121,29 @@ describe("전 세계 야경 레이어 목록", () => {
         expect(firstDrop[0], spec.id).toBeGreaterThanOrEqual(4.5);
       }
     }
-    // 큰 길·작은 도로·도심 코어·도시 테두리는 바탕지도 길 불빛이 켜진 뒤에도 남아 겹쳐 교대한다
-    for (const id of ["night-places-halo", "night-places-core", "night-urban-edge", "night-roads-major", "night-roads-minor"]) {
+    // 도심 코어·도시 테두리는 바탕지도 길 불빛이 켜진 뒤에도 남아 겹쳐 교대한다
+    for (const id of ["night-places-halo", "night-places-core", "night-urban-edge"]) {
       expect(ratioAt(byId(id), roadStart), `${id} 줌 ${roadStart}`).toBeGreaterThan(0.5);
       expect(ratioAt(byId(id), 8.5), `${id} 줌 8.5`).toBeGreaterThan(0);
     }
+    // 2026-12-19 13:37 "우주에서 야경으로 길이 보일리도 없고": 길은 줌 7.5 미만에서 0이다.
+    // 7.5~9.5 도시권 접근에서 큰 길만 아주 옅게(9.5에서 0.18~0.28) 스치고, 지선은 9.5부터 켜진다.
+    const majorRoad = byId("night-roads-major");
+    const minorRoad = byId("night-roads-minor");
+    for (const z of [0, 3, 5, 6.5, 7.2, 7.4]) {
+      expect(majorRoad.max * ratioAt(majorRoad, z), `major 줌 ${z}`).toBe(0);
+      expect(minorRoad.max * ratioAt(minorRoad, z), `minor 줌 ${z}`).toBe(0);
+    }
+    const majorAt95 = majorRoad.max * ratioAt(majorRoad, 9.5);
+    expect(majorAt95).toBeGreaterThanOrEqual(0.18);
+    expect(majorAt95).toBeLessThanOrEqual(0.28);
+    expect(majorRoad.max * ratioAt(majorRoad, 8.5)).toBeGreaterThan(0.08);
+    expect(majorRoad.max * ratioAt(majorRoad, 8.5)).toBeLessThanOrEqual(0.15);
+    expect(majorRoad.max * ratioAt(majorRoad, 10.5)).toBeGreaterThan(majorAt95);
+    expect(majorRoad.max * ratioAt(majorRoad, 11.25)).toBeCloseTo(0.55, 3);
+    expect(minorRoad.max * ratioAt(minorRoad, 9.4)).toBe(0);
+    expect(minorRoad.max * ratioAt(minorRoad, 10.5)).toBeGreaterThan(0.08);
+    expect(minorRoad.max * ratioAt(minorRoad, 11.25)).toBeCloseTo(0.22, 3);
     // 지구 전체용 히트맵은 줌 5부터 줄어 바탕지도 길 불빛이 다 켜질 때(10.5) 끝난다
     const heat = byId("night-places-heat");
     expect(ratioAt(heat, 5)).toBeLessThan(1);
@@ -128,7 +153,7 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(lampStart).toBeLessThanOrEqual(12);
   });
 
-  it("줌 6~19 어디서나 켜진 층이 5개 아래로 내려가지 않는다(줌인 중 디테일이 움푹 꺼지지 않는다. 도시 점을 줌 6.5 아래에서 뺀 뒤 6에서 5)", async () => {
+  it("줌 6~19 어디서나 켜진 층이 유지된다(줌 7.5 미만은 길이 꺼져 4개, 그 위는 5개 이상)", async () => {
     const { CITY_GLOW_SPECS } = await import("./nightSideLayer");
     const at = (stops: readonly (readonly [number, number])[], z: number) => {
       if (z <= stops[0][0]) return stops[0][1];
@@ -143,7 +168,8 @@ describe("전 세계 야경 레이어 목록", () => {
     for (let z = 6; z <= 19; z += 0.25) {
       const global = NIGHT_LIGHTS_GLOBAL_SPECS.filter((sp) => at(sp.stops, z) >= 0.5).length;
       const base = CITY_GLOW_SPECS.filter((c) => (z - c.fadeFrom) / (c.fadeTo - c.fadeFrom) >= 0.5).length;
-      expect(global + base, `줌 ${z}`).toBeGreaterThanOrEqual(5);
+      // 2026-12-19 13:37 지시로 길은 줌 7.5 미만에서 0이다. 그 구간에도 도시 불빛 층(히트맵·빛무리·코어·도시 윤곽)은 4개가 남는다
+      expect(global + base, `줌 ${z}`).toBeGreaterThanOrEqual(z < 7.5 ? 4 : 5);
     }
   });
 
@@ -247,8 +273,10 @@ describe("전 세계 야경 레이어 목록", () => {
       expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeLessThanOrEqual(0.35);
       expect(at("night-places-heat", z), `히트맵 줌 ${z}`).toBeLessThan(at("night-urban-edge", z));
     }
-    // 큰 도로는 줌 3에서 다 켜지고, 작은 도시·마을 점은 줌 3~4.5에서 켜져 줌 12에 바탕지도에 넘긴다
-    expect(at("night-roads-major", 3)).toBeGreaterThan(0.7);
+    // 2026-12-19 13:37 "우주에서 야경으로 길이 보일리도 없고": 큰 길·작은 길 모두 우주·국가 줌(0~3)에서는 보이지 않는다
+    expect(at("night-roads-major", 3)).toBe(0);
+    expect(at("night-roads-minor", 3)).toBe(0);
+    // 작은 도시·마을 점은 줌 3~4.5에서 켜져 줌 12에 바탕지도에 넘긴다
     for (const id of ["night-places-halo", "night-places-core"]) {
       for (const z of [0, 2, 3]) expect(at(id, z), `${id} 줌 ${z}`).toBe(0);
       expect(at(id, 4.5), id).toBeGreaterThan(0);
@@ -275,12 +303,13 @@ describe("전 세계 야경 레이어 목록", () => {
       colors.filter((_, i) => i % 2 === 1).map((c) => Number(String(c).match(/,([0-9.]+)\)$/)![1]));
 
     // 2026-12-19 03:20 "광원 더 높여. nasa처럼 보이게 하되 막 번지지 않게":
-    // 히트맵 상한 0.12→0.28, 빛무리 0.12→0.24, 코어 0.7→0.92, 큰 길 0.75→0.90, 작은 길 0.60→0.72. 도시 면 번짐은 0.15 그대로다
+    // 히트맵 상한 0.12→0.28, 빛무리 0.12→0.24, 코어 0.7→0.92. 도시 면 번짐은 0.15 그대로다.
+    // 길은 13:37 "우주에서 야경으로 길이 보일리도 없고" 지시로 우주·국가 줌에서 빼고 도심에서만 은은하게(큰 길 0.55·작은 길 0.22)
     expect(heat.max).toBeCloseTo(0.28, 3);
     expect(halo.max).toBeCloseTo(0.24, 3);
     expect(core.max).toBeCloseTo(0.92, 3);
-    expect(major.max).toBeCloseTo(0.9, 3);
-    expect(minor.max).toBeCloseTo(0.72, 3);
+    expect(major.max).toBeCloseTo(0.55, 3);
+    expect(minor.max).toBeCloseTo(0.22, 3);
     expect(urbanHalo.max).toBeCloseTo(0.15, 3);
     // 주황 폴리곤 면 채우기는 뺀 채다(면 종류 레이어가 하나도 없다)
     expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.kind === "fill")).toBe(false);
@@ -353,6 +382,46 @@ describe("전 세계 야경 레이어 목록", () => {
   });
 });
 
+describe("약한 기기(lite) 히트맵 감량", () => {
+  it("옅은 점(w<0.3)은 빼고 남은 가중치를 1.45배로 올려 점 수를 절반 아래로 줄인다", () => {
+    const feats = readJson("heat.json").features as { properties: { w: number }; geometry: { coordinates: number[][] } }[];
+    let allPts = 0;
+    let allWeight = 0;
+    let litePts = 0;
+    let liteWeight = 0;
+    for (const f of feats) {
+      const n = f.geometry.coordinates.length;
+      const w = f.properties.w;
+      allPts += n;
+      allWeight += w * n;
+      if (w >= NIGHT_HEAT_LITE_MIN_W) {
+        litePts += n;
+        liteWeight += w * n;
+      }
+    }
+    expect(litePts / allPts).toBeLessThan(0.45);
+    expect(litePts / allPts).toBeGreaterThan(0.3);
+    // 가중치를 1.45배로 올리면 전체 가중치 합이 5% 안으로 맞는다(밝기 차이 −0.9~−1.5%)
+    expect((liteWeight * NIGHT_HEAT_LITE_WEIGHT_SCALE) / allWeight).toBeGreaterThan(0.95);
+    expect((liteWeight * NIGHT_HEAT_LITE_WEIGHT_SCALE) / allWeight).toBeLessThan(1.05);
+    expect(JSON.stringify(NIGHT_HEAT_LITE_FILTER)).toBe('[">=",["get","w"],0.3]');
+  });
+
+  it("heatmap-weight는 lite일 때만 1.45배 가중치를 쓰고 밤낮 가중치는 그대로 곱한다", () => {
+    const heat = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.kind === "heatmap")!;
+    const sun = { lat: 0, lon: 0 };
+    const full = nightLightsHeatWeight(heat, sun);
+    const lite = nightLightsHeatWeight(heat, sun, true);
+    expect(JSON.stringify(full)).not.toContain("1.45");
+    expect(JSON.stringify(lite)).toContain("1.45");
+    expect(JSON.stringify(lite)).toContain('"la"');
+    expect(JSON.stringify(lite)).toContain('"lo"');
+    // 태양 위치가 없으면 가중치 식은 base 그대로다
+    expect(nightLightsHeatWeight(heat, null, true)).toEqual(NIGHT_HEAT_LITE_WEIGHT);
+    expect(nightLightsHeatWeight(heat, null)).toBe(heat.paint["heatmap-weight"]);
+  });
+});
+
 describe("구운 자료 파일", () => {
   it("meta.json의 개수와 실제 파일이 맞는다", () => {
     const meta = readJson("meta.json");
@@ -387,6 +456,154 @@ describe("구운 자료 파일", () => {
     expect(pts).toBe(heat.points);
     // Natural Earth 도시 면·도로에서 뽑던 9만 5천 점보다 촘촘하다
     expect(pts).toBeGreaterThan(300_000);
+  });
+
+  it("히트맵 좌표는 소수 둘째 자리까지만 싣는다(0.05도 격자 반올림)", () => {
+    const feats = readJson("heat.json").features as { geometry: { coordinates: number[][] } }[];
+    let worst = 0;
+    for (const f of feats) {
+      for (const [lo, la] of f.geometry.coordinates) {
+        worst = Math.max(worst, Math.abs(lo * 100 - Math.round(lo * 100)), Math.abs(la * 100 - Math.round(la * 100)));
+      }
+    }
+    expect(worst).toBeLessThan(1e-4);
+  });
+
+  it("히트맵에는 동네(places.json) 옆이 아닌 고립 1~2칸 반점(잔여 구름·플레어)이 없다", () => {
+    const feats = readJson("heat.json").features as { geometry: { coordinates: number[][] } }[];
+    const gx = (lo: number) => Math.round((lo + 180) / 0.05 - 0.5);
+    const gy = (la: number) => Math.round((90 - la) / 0.05 - 0.5);
+    const key = (x: number, y: number) => y * 100_000 + x;
+    const pts: [number, number][] = [];
+    const grid = new Set<number>();
+    for (const f of feats) {
+      for (const [lo, la] of f.geometry.coordinates) {
+        pts.push([lo, la]);
+        grid.add(key(gx(lo), gy(la)));
+      }
+    }
+    const places = readJson("places.json").features as { geometry: { coordinates: number[] } }[];
+    const placeArr = places.map((p) => [p.geometry.coordinates[0], p.geometry.coordinates[1]] as const);
+    // 좌표를 소수 둘째 자리로 반올림하며 생기는 최대 0.005도 이동을 감안해 0.01도를 더 본다
+    const nearPlace = (lo: number, la: number) => {
+      for (const [plo, pla] of placeArr) {
+        const dy = pla - la;
+        if (Math.abs(dy) > 0.16) continue;
+        const dx = (plo - lo) * Math.cos((pla * Math.PI) / 180);
+        if (dx * dx + dy * dy <= 0.16 * 0.16) return true;
+      }
+      return false;
+    };
+    const degree = (x: number, y: number) => {
+      let n = 0;
+      let nx = x;
+      let ny = y;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) continue;
+          if (grid.has(key(x + dx, y + dy))) {
+            n += 1;
+            nx = x + dx;
+            ny = y + dy;
+          }
+        }
+      }
+      return { n, nx, ny };
+    };
+    let lonely = 0;
+    for (const [lo, la] of pts) {
+      const x = gx(lo);
+      const y = gy(la);
+      const d = degree(x, y);
+      const isLonely = d.n === 0 || (d.n === 1 && degree(d.nx, d.ny).n === 1);
+      if (!isLonely) continue;
+      lonely += 1;
+      // 남아 있는 고립 반점은 동네 바로 옆(0.15도 안)의 작은 마을 불빛뿐이다
+      expect(nearPlace(lo, la), `${lo},${la}`).toBe(true);
+    }
+    expect(lonely).toBeGreaterThan(0); // 동네 옆 1~2칸 마을 불빛은 남는다
+    expect(lonely).toBeLessThan(4000); // 고립 반점 대신 동네 옆 마을만 남았다
+  });
+
+  it("북위 60도 이상 히트맵 점은 도시 반경 안에만 있고 야말 유정·가스 불꽃은 없다", () => {
+    const feats = readJson("heat.json").features as { geometry: { coordinates: number[][] } }[];
+    const places = readJson("places.json").features as { properties: { p: number }; geometry: { coordinates: number[] } }[];
+    const placeArr = places.map((p) => ({
+      lo: p.geometry.coordinates[0],
+      la: p.geometry.coordinates[1],
+      p: p.properties.p,
+    }));
+    const radius = (p: number) => 0.3 + 0.7 * Math.sqrt(Math.min(p, 1_000_000) / 1_000_000);
+    // 소수 둘째 자리 반올림 이동(최대 0.005도)을 감안해 반경에 0.01도를 더 본다
+    const nearCity = (lo: number, la: number) => {
+      for (const pl of placeArr) {
+        const dy = pl.la - la;
+        if (Math.abs(dy) > 1.02) continue;
+        const dx = (pl.lo - lo) * Math.cos((pl.la * Math.PI) / 180);
+        const r = radius(pl.p) + 0.01;
+        if (dx * dx + dy * dy <= r * r) return true;
+      }
+      return false;
+    };
+    let hi = 0;
+    for (const f of feats) {
+      for (const [lo, la] of f.geometry.coordinates) {
+        if (la < 60) continue;
+        hi += 1;
+        expect(nearCity(lo, la), `${lo},${la}`).toBe(true);
+      }
+    }
+    expect(hi).toBeGreaterThan(3000);
+    // 야말반도 유정·가스전(Bovanenkovo 70.4,68.4 · Sabetta 71.3,72.1 · 동부 67.8,83.3 · 중부 67.8,72.6) 불꽃 반점은 없다
+    for (const [lo, la] of [
+      [68.4, 70.4], [72.06, 71.27], [83.3, 67.8], [72.58, 67.78],
+      [73.83, 70.97], [68.33, 70.42], [66.98, 71.12],
+    ]) {
+      const hit = feats.some((f) =>
+        f.geometry.coordinates.some(([x, y]) => Math.abs(x - lo) < 0.12 && Math.abs(y - la) < 0.12),
+      );
+      expect(hit, `${lo},${la}`).toBe(false);
+    }
+    // 실제 극지 도시 불빛은 남는다
+    for (const [name, lo, la] of [
+      ["Reykjavik", -21.94, 64.14],
+      ["Helsinki", 24.93, 60.16],
+      ["Murmansk", 33.1, 68.97],
+      ["Tromso", 18.99, 69.64],
+      ["Norilsk", 88.22, 69.34],
+      ["Fairbanks", -147.71, 64.84],
+      ["StPetersburg", 30.31, 59.94],
+    ] as const) {
+      const near = feats.some((f) =>
+        f.geometry.coordinates.some(([x, y]) => Math.abs(x - lo) < 0.3 && Math.abs(y - la) < 0.3),
+      );
+      expect(near, name).toBe(true);
+    }
+  });
+
+  it("meta.json에 정리 필터 기록이 있고 점 수가 맞는다", () => {
+    const meta = readJson("meta.json");
+    const heat = meta.heat as {
+      filters: {
+        isolatedMaxCells: number;
+        isolatedPlaceDeg: number;
+        arcticLatFrom: number;
+        litCells: number;
+        droppedIsolatedCells: number;
+        droppedArcticCells: number;
+        droppedTotalCells: number;
+      };
+    };
+    expect(heat.filters.isolatedMaxCells).toBe(2);
+    expect(heat.filters.isolatedPlaceDeg).toBeCloseTo(0.15, 5);
+    expect(heat.filters.arcticLatFrom).toBe(60);
+    expect(heat.filters.droppedIsolatedCells).toBeGreaterThan(10_000);
+    expect(heat.filters.droppedArcticCells).toBeGreaterThan(10_000);
+    const pts = (readJson("heat.json").features as { geometry: { coordinates: number[][] } }[]).reduce(
+      (n, f) => n + f.geometry.coordinates.length,
+      0,
+    );
+    expect(pts).toBe(heat.filters.litCells - heat.filters.droppedTotalCells);
   });
 
   it("소스 주소가 가리키는 파일이 모두 있다", () => {

@@ -239,10 +239,22 @@
   "noiseFloorNw": 0.5,
   "refNw": 25.0,
   "levels": 10,
-  "points": 381827,
-  "features": 12357,
-  "bytes": 6953099,
-  "gzipBytes": 1108828,
-  "note": "heat.json의 점 하나는 이 격자 한 칸(0.05도)이다. w는 위성이 본 밝기에서 온다. 12장의 날짜별 중앙값이며 2026년 연간 합성이 아니다."
+  "points": 319379,
+  "features": 10886,
+  "bytes": 5864079,
+  "gzipBytes": 915719,
+  "filters": {
+   "isolatedMaxCells": 2,
+   "isolatedPlaceDeg": 0.15,
+   "arcticLatFrom": 60.0,
+   "arcticCityBaseDeg": 0.3,
+   "arcticCityExtraDeg": 0.7,
+   "arcticCityFullPop": 1000000,
+   "litCells": 381827,
+   "droppedIsolatedCells": 31663,
+   "droppedArcticCells": 30785,
+   "droppedTotalCells": 62448
+  },
+  "note": "heat.json의 점 하나는 이 격자 한 칸(0.05도)이다. w는 위성이 본 밝기에서 온다. 12장의 날짜별 중앙값이며 2026년 연간 합성이 아니다. 고립된 1~2칸 반점(잔여 구름·플레어)과 북위 60도 이상 도시 밖 유정·가스 플레어는 뺐다. 유정 화재는 energyAnomalies(NASA FIRMS) 레이어에서 따로 본다."
  }
 }

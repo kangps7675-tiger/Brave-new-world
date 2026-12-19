@@ -9,6 +9,9 @@
  * 지구 전체가 보이는 줌(0~4.5)은 히트맵(`heat.json`)으로 뭉쳐 NASA 위성 야경처럼 보이게 하고, 점·도시 윤곽·선은 그 뒤에 올라온다.
  * `heat.json`의 점은 2026년 NASA GIBS VIIRS(Suomi NPP 계열 NOAA-20) 주야간 밴드 일일 복사휘도
  * (`VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance`) 0.05도 격자 한 칸에서 바로 뽑는다(2026-12-19).
+ * 고립된 1~2칸 반점(잔여 구름·플레어)과 북위 60도 이상 도시 밖 유정·가스 플레어는 굽는 단계에서 뺐다.
+ * 유정 화재는 이 히트맵이 아니라 전용 energyAnomalies(NASA FIRMS) 레이어에서 본다.
+ * 약한 기기(lite)에서는 옅은 점 61%를 빼고 남은 가중치를 1.45배로 올려 점 39%만 그린다(NIGHT_HEAT_LITE_*).
  *
  * 줌 구간: 이 자료는 지구 전체~줌 12까지 맡고, 바탕지도 타일의 시가지·길·건물 불빛
  * (`CITY_GLOW_SPECS`, 줌 6.5부터)이 켜지는 동안 겹쳐 서서히 자리를 넘긴다. 도시 면 채우기는 2026-12-19
@@ -130,6 +133,21 @@ export const NIGHT_DOT_FILTER = [
   "all",
   ["!=", ["coalesce", ["get", "u"], 0], 1],
   [">=", ["coalesce", ["get", "e"], 1], NIGHT_DOT_MIN_LIGHT],
+] as const;
+
+/**
+ * 약한 기기(lite) 히트맵 감량 — 가중치 0.3 미만의 옅은 점(전체 점의 약 61%)은 그리지 않고,
+ * 남은 점의 가중치를 1.45배로 올려 전체 밀도를 맞춘다.
+ * 2026-12-19 데이터 정리 후 점 319,379개 중 123,358개(38.6%)만 그려도 줌별 밝기 차이가
+ * −0.85~−1.48% 안이었고 도시 벨트 밀도는 같은 것을 하네스 캡처로 확인했다(payload는 그대로 받고 GPU만 덜 쓴다).
+ */
+export const NIGHT_HEAT_LITE_MIN_W = 0.3;
+export const NIGHT_HEAT_LITE_WEIGHT_SCALE = 1.45;
+export const NIGHT_HEAT_LITE_FILTER = [">=", ["get", "w"], NIGHT_HEAT_LITE_MIN_W] as const;
+export const NIGHT_HEAT_LITE_WEIGHT = [
+  "min",
+  1,
+  ["*", ["get", "w"], NIGHT_HEAT_LITE_WEIGHT_SCALE],
 ] as const;
 
 /**
@@ -313,22 +331,24 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     },
   },
   {
-    // 큰 길. 큼직한 도로 그물은 확대해도 바탕지도 길 불빛과 겹쳐 끊기지 않도록 줌 7.5부터 12까지 서서히 옅어진다.
-    // 2026-12-19 03:20 "nasa처럼": 상한 0.75→0.90으로 도로 거미줄을 더 또렷하게 올린다(선 굵기·번짐은 그대로).
+    // 큰 길. 2026-12-19 13:37 필성 지시("우주에서 야경으로 길이 보일리도 없고. 현실적으로")로
+    // 우주·국가 줌(7.5 미만)에서는 아예 0이다. 도시권으로 다가가는 7.5~9.5에서만 아주 옅게 스치기 시작해
+    // (8.5에서 0.12, 9.5에서 0.25) 시내로 내려오면 간선도로 불빛이 은은하게 살아나고 최대 0.55,
+    // 줌 12에서 바탕지도 길·건물 불빛(CITY_GLOW_SPECS)에 자리를 넘긴다(선 굵기·번짐은 그대로).
     id: "night-roads-major",
     kind: "line",
     source: "roads",
     stops: [
-      [1.5, 0],
-      [3, 1],
-      [6, 1],
-      [7.5, 1],
-      [9, 0.82],
-      [10.5, 0.45],
-      [11.5, 0.12],
+      [0, 0],
+      [7.5, 0],
+      [8.5, 0.22],
+      [9.5, 0.45],
+      [10.5, 0.72],
+      [11.25, 1],
+      [11.75, 0.45],
       [12, 0],
     ],
-    max: 0.9,
+    max: 0.55,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
@@ -337,22 +357,20 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     },
   },
   {
-    // 작은 길. 줌 4.5부터 켜져 큰 길 그물 사이를 채우고, 바탕지도 골목 불빛과 겹치는 동안 줌 12까지 서서히 끈다.
-    // 2026-12-19 03:20 "nasa처럼": 상한 0.60→0.72로 올린다.
+    // 작은 길. 2026-12-19 13:37 필성 지시로 도시 확대(줌 9.5 이상)에서만 은은하게 켜진다(최대 0.22).
+    // 그 아래 줌(우주·국가·도시권 접근)에서는 0이라 도시 불빛 군집만 보인다.
     id: "night-roads-minor",
     kind: "line",
     source: "roadsMinor",
     stops: [
-      [3, 0],
-      [4.5, 1],
-      [6, 1],
-      [7.5, 1],
-      [9, 0.8],
-      [10.5, 0.4],
-      [11.5, 0.1],
+      [0, 0],
+      [9.5, 0],
+      [10.5, 0.55],
+      [11.25, 1],
+      [11.75, 0.45],
       [12, 0],
     ],
-    max: 0.72,
+    max: 0.22,
     paint: {
       "line-color": lightByE("#ffcf82"),
       "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1],
@@ -433,8 +451,12 @@ export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: Nigh
  * 히트맵의 가중치 식. 원래 가중치(인구·밝기)에 «그 자리가 밤인 정도»를 곱한다.
  * 태양 위치가 없으면 원래 가중치 그대로다(불투명도가 0이라 어차피 안 보인다).
  */
-export function nightLightsHeatWeight(spec: NightLightsGlobalSpec, sun?: NightLightsSun | null): unknown {
-  const base = spec.paint?.["heatmap-weight"];
+export function nightLightsHeatWeight(
+  spec: NightLightsGlobalSpec,
+  sun?: NightLightsSun | null,
+  lite = false,
+): unknown {
+  const base = lite ? NIGHT_HEAT_LITE_WEIGHT : spec.paint?.["heatmap-weight"];
   if (!base || !sun) return base;
   return ["*", base, nightWeightExpression(sun)];
 }
