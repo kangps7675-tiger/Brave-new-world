@@ -6,6 +6,7 @@ import {
   glintDirections,
   glintIntensity,
   glintIntensityAtNormal,
+  glintRippleParams,
   glintZoomStrength,
   invertMat4,
   latToMercatorY,
@@ -20,8 +21,13 @@ import {
   OCEAN_GLINT_LIMB_FADE,
   OCEAN_GLINT_MAX_ALPHA,
   OCEAN_GLINT_REGION_MIN_ZOOM,
+  OCEAN_GLINT_RIPPLE,
   OCEAN_GLINT_SUN_FADE,
   OCEAN_GLINT_WATER_MASK_URL,
+  OCEAN_GLINT_WATERWAY_INTERMITTENT_FACTOR,
+  OCEAN_GLINT_WATERWAY_MAX_PX,
+  OCEAN_GLINT_WATERWAY_MIN_PX,
+  OCEAN_GLINT_WATERWAY_MIN_ZOOM,
   OCEAN_GLINT_ZOOM_STOPS,
   OceanGlintLayer,
   paintWaterFeatures,
@@ -355,7 +361,7 @@ describe("지역 물 마스크 그리기 (paintWaterFeatures)", () => {
         ],
       },
     };
-    const n = paintWaterFeatures(ctx as never, [polygon], rect, 1024, { degPerPxLon: 0.01, centerLat: 5 });
+    const n = paintWaterFeatures(ctx as never, [polygon], rect, 1024, { degPerPxLon: 0.01, centerLat: 5, zoom: 12 });
     expect(n).toBe(1);
     expect(ctx.ops[0]).toContain("fillRect");
     expect(ctx.fills).toHaveLength(1);
@@ -378,7 +384,7 @@ describe("지역 물 마스크 그리기 (paintWaterFeatures)", () => {
         coordinates: [[[-2, 1], [6, 1], [6, 9], [-2, 9], [-2, 1]]],
       },
     };
-    paintWaterFeatures(ctx as never, [polygon], rect, 1024, { degPerPxLon: 0.01, centerLat: 5 });
+    paintWaterFeatures(ctx as never, [polygon], rect, 1024, { degPerPxLon: 0.01, centerLat: 5, zoom: 12 });
     const xs = ctx.fills[0].subpaths[0].map((p) => p[0]);
     expect(Math.min(...xs)).toBeLessThan(0); // -2도는 사각형 왼쪽 밖
     expect(Math.max(...xs)).toBeLessThan(1024);
@@ -391,26 +397,97 @@ describe("지역 물 마스크 그리기 (paintWaterFeatures)", () => {
       properties: { class: "river" },
       geometry: { type: "MultiLineString", coordinates: [[[1, 5], [5, 5], [9, 5]]] },
     };
-    const n = paintWaterFeatures(ctx as never, [river], rect, 1024, { degPerPxLon: 0.01, centerLat: 5 });
+    const n = paintWaterFeatures(ctx as never, [river], rect, 1024, { degPerPxLon: 0.001, centerLat: 5, zoom: 12 });
     expect(n).toBe(1);
     expect(ctx.strokes).toHaveLength(1);
-    expect(ctx.strokes[0].width).toBeGreaterThan(1);
+    expect(ctx.strokes[0].width).toBeGreaterThan(0.5);
     expect(ctx.strokeStyle).toBe("#ffffff");
   });
 
   it("빈 피처는 아무것도 안 긋는다", () => {
     const ctx = fakeCtx();
-    expect(paintWaterFeatures(ctx as never, [{}], rect, 1024, { degPerPxLon: 0.01, centerLat: 0 })).toBe(0);
+    expect(paintWaterFeatures(ctx as never, [{}], rect, 1024, { degPerPxLon: 0.01, centerLat: 0, zoom: 12 })).toBe(0);
     expect(ctx.fills).toHaveLength(0);
     expect(ctx.strokes).toHaveLength(0);
   });
 
-  it("하천 굵기 — river가 stream보다 굵고 1.1~36px 안이다", () => {
-    const river = riverMaskWidthPx({ properties: { class: "river" } }, 0.01, 0);
-    const stream = riverMaskWidthPx({ properties: { class: "stream" } }, 0.01, 0);
-    expect(river).toBeGreaterThan(stream);
-    expect(stream).toBeGreaterThanOrEqual(1.1);
-    expect(riverMaskWidthPx({ properties: { class: "river" } }, 1e-6, 0)).toBeLessThanOrEqual(36);
+  it("낮은 줌에서는 작은 수로(stream/drain/ditch)와 터널 구간을 아예 긋지 않는다", () => {
+    const rect9 = regionFromBounds(fakeBounds(126, 37, 127, 38), 1);
+    const ctx = fakeCtx();
+    const feats: WaterFeatureLike[] = [
+      { properties: { class: "stream" }, geometry: { type: "LineString", coordinates: [[126.2, 37.5], [126.8, 37.5]] } },
+      { properties: { class: "drain" }, geometry: { type: "LineString", coordinates: [[126.2, 37.6], [126.8, 37.6]] } },
+      { properties: { class: "ditch" }, geometry: { type: "LineString", coordinates: [[126.2, 37.7], [126.8, 37.7]] } },
+      { properties: { class: "river", brunnel: "tunnel" }, geometry: { type: "LineString", coordinates: [[126.2, 37.4], [126.8, 37.4]] } },
+      { properties: { class: "river" }, geometry: { type: "LineString", coordinates: [[126.2, 37.3], [126.8, 37.3]] } },
+    ];
+    const n = paintWaterFeatures(ctx as never, feats, rect9, 1024, { degPerPxLon: 0.0020667, centerLat: 37.5, zoom: 9.5 });
+    expect(n).toBe(1);
+    expect(ctx.strokes).toHaveLength(1);
+    expect(ctx.strokes[0].width).toBeLessThan(1.0);
+    expect(ctx.strokes[0].width).toBeGreaterThan(0.3);
+  });
+});
+
+describe("하천 선폭 — class·줌에 비례한 굵기 (riverMaskWidthPx)", () => {
+  // zoom 12의 서울 부근 확대 배율(한 픽셀 ≈ 0.032km; 시야 사각형 너비 0.00588/2^2.5 메르카토르)
+  const degPerPxAtZoom = (zoom: number) => 0.0003654 / Math.pow(2, zoom - 12);
+  const width = (cls: string, zoom: number, extra: Record<string, unknown> = {}) =>
+    riverMaskWidthPx({ properties: { class: cls, ...extra } }, degPerPxAtZoom(zoom), 37.5, zoom);
+
+  it("class 순서: river > canal > stream > drain > ditch", () => {
+    const widths = ["river", "canal", "stream", "drain", "ditch"].map((c) => width(c, 12));
+    expect(widths[0]).toBeGreaterThan(widths[1]);
+    expect(widths[1]).toBeGreaterThan(widths[2]);
+    expect(widths[2]).toBeGreaterThan(widths[3]);
+    expect(widths[3]).toBeGreaterThan(widths[4]);
+    expect(widths[4]).toBeGreaterThanOrEqual(OCEAN_GLINT_WATERWAY_MIN_PX);
+  });
+
+  it("같은 class는 줌이 한 단계 오르면 굵어지고, 상한을 넘지 않는다", () => {
+    expect(width("river", 12)).toBeCloseTo(width("river", 11) * 2, 1);
+    expect(width("river", 14)).toBeGreaterThan(width("river", 12));
+    expect(riverMaskWidthPx({ properties: { class: "river" } }, 1e-9, 0, 20)).toBeLessThanOrEqual(
+      OCEAN_GLINT_WATERWAY_MAX_PX,
+    );
+  });
+
+  it("작은 수로는 정해진 줌 아래에서 0(생략)이다", () => {
+    const streamMin = OCEAN_GLINT_WATERWAY_MIN_ZOOM.stream;
+    const drainMin = OCEAN_GLINT_WATERWAY_MIN_ZOOM.drain;
+    const ditchMin = OCEAN_GLINT_WATERWAY_MIN_ZOOM.ditch;
+    expect(streamMin).toBeGreaterThanOrEqual(10);
+    expect(ditchMin).toBeGreaterThanOrEqual(drainMin);
+    expect(ditchMin).toBeGreaterThanOrEqual(11);
+    expect(width("stream", streamMin - 0.1)).toBe(0);
+    expect(width("stream", streamMin + 1)).toBeGreaterThan(0);
+    expect(width("drain", drainMin - 0.1)).toBe(0);
+    expect(width("drain", drainMin + 0.1)).toBeGreaterThan(0);
+    expect(width("ditch", ditchMin - 0.1)).toBe(0);
+    expect(width("ditch", ditchMin + 0.1)).toBeGreaterThan(0);
+    expect(width("river", 9.5)).toBeGreaterThan(0);
+    expect(width("canal", 9.5)).toBeGreaterThan(0);
+  });
+
+  it("계절 하천(intermittent)은 같은 class보다 가늘다", () => {
+    const wet = width("river", 12);
+    const dry = width("river", 12, { intermittent: 1 });
+    expect(dry).toBeLessThan(wet);
+    expect(dry).toBeGreaterThan(0);
+    expect(dry / wet).toBeLessThanOrEqual(OCEAN_GLINT_WATERWAY_INTERMITTENT_FACTOR + 0.05);
+  });
+
+  it("지하 터널 구간은 지표수가 아니라 선을 긋지 않는다", () => {
+    expect(width("canal", 12, { brunnel: "tunnel" })).toBe(0);
+    expect(width("river", 12, { brunnel: "bridge" })).toBeGreaterThan(0);
+  });
+
+  it("한강 줌 9.5에서 지류 선은 본류 폴리곤과 견줄 만큼 굵지 않다(예전 8.8px → 1px 미만)", () => {
+    // 실제 서울 시야 지역 사각형 비율: 1024px에 약 0.00588 메르카토르 단위 = 0.002067도/px
+    const degPerPx = (0.0058785 * 360) / 1024;
+    const w = riverMaskWidthPx({ properties: { class: "river" } }, degPerPx, 37.55, 9.5);
+    expect(w).toBeLessThan(1.0);
+    expect(w).toBeGreaterThan(0.3);
   });
 });
 
@@ -520,6 +597,11 @@ describe("셰이더 — 실시간 픽셀 계산과 두 갈래 프로필", () => 
     expect(GLINT_GLSL_FRAGMENT).toContain("u_water_global");
     expect(GLINT_GLSL_FRAGMENT).toContain("u_water_region");
     expect(GLINT_GLSL_FRAGMENT).toContain("u_zoom_strength");
+    expect(GLINT_GLSL_FRAGMENT).toContain("uniform vec2 u_ripple");
+    expect(GLINT_GLSL_FRAGMENT).toContain("vec3 wn = normalize(n + u_ripple.y * ripple)");
+    expect(GLINT_GLSL_FRAGMENT).toContain("dot(wn, h)");
+    expect(GLINT_GLSL_FRAGMENT).toContain("RIPPLE_SHIMMER_GAIN = 5.0");
+    expect(GLINT_GLSL_FRAGMENT).toContain("1.0 + crest * u_ripple.y * RIPPLE_SHIMMER_GAIN");
     // 예전처럼 줌 6.5에서 알파를 0으로 만들지 않는다
     expect(GLINT_GLSL_FRAGMENT).not.toContain("6.5");
     // 미리 곱한 알파 출력
@@ -541,6 +623,38 @@ describe("셰이더 — 실시간 픽셀 계산과 두 갈래 프로필", () => 
   });
   it("물 마스크 경로는 같은 출처 정적 파일이다", () => {
     expect(OCEAN_GLINT_WATER_MASK_URL).toBe("/data/water-mask-4096.png");
+  });
+});
+
+describe("미세 물결 파라미터 (glintRippleParams)", () => {
+  it("궤도(2,000km)에서는 잔잔한 진폭의 미세 반짝임이다", () => {
+    const orbit = glintRippleParams(OCEAN_GLINT_RIPPLE.orbitZoom);
+    expect(orbit.freq).toBe(OCEAN_GLINT_RIPPLE.baseFreq);
+    expect(orbit.amp).toBeCloseTo(OCEAN_GLINT_RIPPLE.minAmp, 6);
+    expect(orbit.amp).toBeGreaterThan(0);
+  });
+
+  it("줌이 올라가면 파수는 2배씩, 진폭은 완만히 커지고 상한을 넘지 않는다", () => {
+    const z9 = glintRippleParams(9.5);
+    const z10 = glintRippleParams(10.5);
+    expect(z10.freq / z9.freq).toBeCloseTo(2, 5);
+    // 가까이 들어가면 파장을 살짝 늘린다(파수 감쇠) — 순수한 2배보다는 작다
+    expect(z9.freq).toBeLessThan(OCEAN_GLINT_RIPPLE.baseFreq * Math.pow(2, 9.5 - OCEAN_GLINT_RIPPLE.orbitZoom));
+    expect(z10.amp).toBeGreaterThanOrEqual(z9.amp);
+    expect(z9.amp).toBeCloseTo(OCEAN_GLINT_RIPPLE.maxAmp, 6);
+    const extreme = glintRippleParams(20);
+    expect(extreme.freq).toBeLessThanOrEqual(OCEAN_GLINT_RIPPLE.maxFreq);
+    expect(extreme.amp).toBeLessThanOrEqual(OCEAN_GLINT_RIPPLE.maxAmp);
+    expect(extreme.amp).toBeGreaterThan(OCEAN_GLINT_RIPPLE.minAmp);
+  });
+
+  it("잘못된 줌 값에서도 유한한 기본값을 돌려준다", () => {
+    for (const z of [Number.NaN, -3, Number.POSITIVE_INFINITY]) {
+      const p = glintRippleParams(z);
+      expect(Number.isFinite(p.freq)).toBe(true);
+      expect(Number.isFinite(p.amp)).toBe(true);
+      expect(p.amp).toBeGreaterThanOrEqual(OCEAN_GLINT_RIPPLE.minAmp);
+    }
   });
 });
 
