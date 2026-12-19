@@ -1,6 +1,7 @@
 "use client";
 
 import { LAB_UI } from "@/lib/labFlag";
+import { LegalDisclaimerFooter } from "@/components/LegalDisclaimerFooter";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -1396,10 +1397,13 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               확전 신호 — 자동 fly-to 를 하지 않는다.
               공습경보와 달리 "지금 대피하라"가 아니라 "이걸 읽어보라"이므로
               사용자가 보던 화면을 뺏지 않는다.
+              속보 배너(FlashAlertOverlay, data-flash-banner)와 같은 위쪽 가운데 자리라
+              배너가 떠 있는 동안은 `cv-escalation-slot` CSS가 이 창을 감춘다.
             */}
             {show("escalation") && escalationOffer ? (
               <div
-                className={`pointer-events-none fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] ${zc("gate")} -translate-x-1/2`}
+                className={`cv-escalation-slot pointer-events-none fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] ${zc("gate")} -translate-x-1/2`}
+                data-escalation-slot
               >
                 <EscalationSignalPanel
                   signal={escalationOffer.top.signal}
@@ -1594,7 +1598,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       ) : null}
 
       {/*
-        아래 가운데 한 기둥 — 실시간 수신 띠가 맨 위, 레이어 칩이 그 아래, 시간 막대가 맨 아래.
+        아래 가운데 한 기둥 — 실시간 수신 띠가 맨 위, 레이어 칩이 그 아래, 시간 막대, 맨 아래가 면책 한 줄.
         셋 다 폭이 정해진 가운데 정렬이라 왼쪽 독·오른쪽 도크와 만나지 않는다.
         칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
         「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
@@ -1620,6 +1624,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               compact={isCompactUi}
             />
           ) : null}
+          {/* 상시 면책 한 줄 — 이 기둥 맨 아래에 붙어 도크·서랍을 피하는 자리를 같이 쓴다 */}
+          <LegalDisclaimerFooter lang={labelLanguage} />
         </div>
       ) : null}
 

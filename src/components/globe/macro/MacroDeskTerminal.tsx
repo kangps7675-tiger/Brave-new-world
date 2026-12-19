@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { DESK_LABEL, DESK_NUM, LiveDot } from "@/components/globe/desk/DeskPanel";
+import { FreightSupplyDesk, SovereignRatesDesk } from "@/components/globe/macro/RatesFreightDesk";
 import { TreasuryAuctionsBlock } from "@/components/globe/macro/TreasuryAuctionsBlock";
 import { formatM2Month, formatM2SignedPct, formatM2Trillion } from "@/components/globe/macro/M2LiquidityChart";
 import {
@@ -42,6 +43,8 @@ import type { TreasuryAuctionsPayload } from "@/lib/treasuryAuctions";
  *  · M2 데스크        — 미 연준 공식 M2 통화량: 24개월 영역 차트와 지표표, 주간 M2
  *  · 달러 유동성 · COT — TGA · ON RRP · SOFR, 주간 순유동성 방향, 미 국채 입찰, CFTC COT 여섯 계약
  *  · 기관 매크로 데스크 — 연준 순유동성 · MOVE/하이일드 · 금리차/실질금리 · 기대인플레/구리·금
+ *  · 주요국 금리      — 8개국 기준금리 · 단기 · 10년 · 장단기차 표 (`RatesFreightDesk.tsx`)
+ *  · 운임 · 공급망    — 해운 운임 대리 종목 · IMF PortWatch 해협 통과량 · 뉴욕 연은 GSCPI (`RatesFreightDesk.tsx`)
  *
  * 값은 각 줄과 같은 훅(useM2Liquidity · useLiquidityCotFeed · useMacroDeskFeed)에서 받는다.
  * 못 받은 계열은 값을 지어내지 않고 「자료를 받지 못했습니다」로 비워 둔다.
@@ -50,7 +53,7 @@ import type { TreasuryAuctionsPayload } from "@/lib/treasuryAuctions";
  * 2px 모서리를 쓴다.
  */
 
-export type MacroDeskSection = "m2" | "liquidity" | "institutional";
+export type MacroDeskSection = "m2" | "liquidity" | "institutional" | "rates" | "freight";
 
 export const MACRO_DESK_SECTIONS: readonly {
   id: MacroDeskSection;
@@ -60,6 +63,8 @@ export const MACRO_DESK_SECTIONS: readonly {
   { id: "m2", labelKo: "M2 데스크", labelEn: "M2 desk" },
   { id: "liquidity", labelKo: "달러 유동성 · COT", labelEn: "Dollar liquidity · COT" },
   { id: "institutional", labelKo: "기관 매크로 데스크", labelEn: "Institutional macro desk" },
+  { id: "rates", labelKo: "주요국 금리", labelEn: "Sovereign rates" },
+  { id: "freight", labelKo: "운임 · 공급망", labelEn: "Freight · supply chain" },
 ];
 
 const UP = "#34d399";
@@ -928,7 +933,7 @@ export function MacroDeskTerminal({
   return (
     <section
       data-macro-desk-terminal
-      aria-label={en ? "Macro desks: M2, dollar liquidity, institutional macro" : "매크로 데스크 — M2 · 달러 유동성 · 기관 매크로"}
+      aria-label={en ? "Macro desks: M2, dollar liquidity, institutional macro, rates, freight" : "매크로 데스크 — M2 · 달러 유동성 · 기관 매크로 · 금리 · 운임"}
       className="bg-cv-termBg text-cv-termText"
     >
       <div
@@ -958,7 +963,9 @@ export function MacroDeskTerminal({
           );
         })}
         <span className={`${DESK_NUM} ml-auto text-micro text-cv-termMuted`}>
-          {en ? "Sources: US Fed · US Treasury · NY Fed · CFTC · Yahoo" : "출처: 미 연준 · 미 재무부 · 뉴욕 연은 · CFTC · Yahoo"}
+          {en
+            ? "Sources: US Fed · US Treasury · NY Fed · CFTC · OECD · IMF · Yahoo"
+            : "출처: 미 연준 · 미 재무부 · 뉴욕 연은 · CFTC · OECD · IMF · Yahoo"}
         </span>
       </div>
 
@@ -973,6 +980,10 @@ export function MacroDeskTerminal({
             auctions={liq.auctions}
             loading={liq.loading}
           />
+        ) : section === "rates" ? (
+          <SovereignRatesDesk lang={lang} active={active} />
+        ) : section === "freight" ? (
+          <FreightSupplyDesk lang={lang} active={active} />
         ) : (
           <InstitutionalMacroFullView lang={lang} payload={macro.payload} loading={macro.loading} />
         )}

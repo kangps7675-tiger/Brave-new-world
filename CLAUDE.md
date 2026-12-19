@@ -515,6 +515,18 @@ RSS·기사 페이지 og:image·메일 링크 카드·연관 사진·등불 카�
 - 새로 이상한 사진이 보이면 `imageUrl.test.ts`에 그 주소를 한 줄 더하고 규칙을 고친다. 주소만으로 못 거르는 경우(파일 이름이 평범한 기본 그림)는 반복 검사가 잡는다.
 - 한계: 라이브 피드로는 확인하지 못했다. 샌드박스가 뉴스 호스트를 막는다. 사진 내용이 기사와 맞는지(엉뚱한 사건의 사진)는 주소로 알 수 없어 거르지 못한다.
 
+## 실험실에서 다시 올린 트레이더 화면 (2026-12-19)
+
+필성이 꺼져 있던 기능 중 여섯 개를 골라 일반 화면으로 올렸다(타깃은 트레이더).
+- 시장 반응 판정 카드(`EventMarketReactionCard`): `SHOW_INVESTMENT_UI` 게이트를 뺐다. 이름표는 「사건 ↔ 시장」이다. 판정이 «영향»·«약한 반응»일 때만 종목 표를 펼치고, 반응이 없으면 한 줄로 접는다(아래 인텔 띠가 커지지 않게). 반사실 투자 카드는 그대로 숨긴다.
+- 주요국 금리와 운임 · 공급망: 시장 큰 창 「매크로 데스크」에 구분 둘을 더했다(`src/components/globe/macro/RatesFreightDesk.tsx`). 왼쪽 시장 보드 맨 아래 두 단추가 그 구분을 바로 연다. 금리는 8개국 기준금리·단기·10년·장단기차(bp) 표이고, `/api/sovereign-rates`는 이제 `FRED_API_KEY`가 없어도 fredgraph.csv로 받는다(`macroDeskSignals.fetchFredObservations` 공용 경로, 동시 요청 4개). 운임 · 공급망은 Yahoo 해운 종목(BDRY·ZIM·SBLK, 운임 지수 자체가 아님), IMF PortWatch 해협 아홉 곳의 7일 평균 대 30일 기준, 뉴욕 연은 GSCPI다.
+- GSCPI는 저장소 파일(`public/data/gscpi.json`, `npm run gscpi:build`)을 읽는다. 마지막 값이 3개월 넘게 묵으면 화면이 그렇다고 밝힌다. 2026-12-19 기준 마지막 값은 2026년 6월이다.
+- 해운 운임 띠(`FinintTicker`)도 게이트를 빼서 폰 시장 데스크 「지경학 지표」 칸에 뜬다.
+- 확전 신호 배너: `LAB_LAYER_KEYS`·실험실 패널 목록에서 뺐다. 그동안 저장본에 남은 OFF는 `settleEscalationDefaultOn`이 한 번 ON으로 되돌린다. 속보 배너와 같은 위쪽 가운데 자리라, 속보 배너가 떠 있는 동안은 `body:has([data-flash-banner]) .cv-escalation-slot` CSS가 감춘다. 면 색은 `cv-*` 토큰으로 옮겼다.
+- 쟁점별 검증표는 이미 사건 파일(`ParchmentDossier`)이 조각(`ClaimMatrixTable` 등)으로 그리고 있어 손대지 않았다. 단신(`depth=flash`)에는 열리지 않는다.
+- 상시 면책 한 줄(`LegalDisclaimerFooter`): 데스크톱은 지구본 아래 가운데 기둥(`cv-bottom-chrome-above-stack`) 맨 아래, 폰은 시장 데스크 맨 아래에 붙는다. 따로 fixed로 띄우지 않는다. e2e ③이 칩 줄 아래에 서는지와 오른쪽 도크와 겹치지 않는지를 잰다.
+- 한계: 샌드박스에서 FRED·Yahoo·IMF에 닿지 못해 실제 값으로 표를 보지 못했다. 단위 테스트는 가짜 응답으로 돌렸다.
+
 ## 오늘 시장이 움직인 사안 카드 (2026-12-16)
 
 첫 화면 왼쪽 사이드 중앙 아래에 예측시장이 24시간 안에 크게 움직인 사안 1~3건을 카드로 세운다(`MarketMoversCard`, 고르는 규칙은 `src/lib/marketMovers.ts`). 한 줄은 질문, Yes 확률과 24시간 변동(%p), 같은 시간대 속보, 걸리는 자산 칩이다.

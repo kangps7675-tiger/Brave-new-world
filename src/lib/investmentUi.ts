@@ -6,5 +6,8 @@ import { LAB_UI } from "@/lib/labFlag";
  *
  * 2026-10-20 결정: 해운 위험 판단 도구에 집중하기 위해 일단 화면에서 내린다.
  * 코드는 지우지 않고 실험실 플래그(NEXT_PUBLIC_LAB=1)일 때만 보인다.
+ *
+ * 2026-12-19: 시장 반응 판정 카드(`EventMarketReactionCard`)와 해운 운임 띠(`FinintTicker`)는
+ * 트레이더 타깃에 맞춰 이 플래그에서 뺐다. 나머지(반사실 투자 카드 등)는 그대로 숨긴다.
  */
 export const SHOW_INVESTMENT_UI = LAB_UI;

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FinintTicker } from "@/components/FinintTicker";
 import { GscpiGaugeFromData } from "@/components/GscpiGaugeFromData";
+import { LegalDisclaimerFooter } from "@/components/LegalDisclaimerFooter";
 import { SovereignRatesPanel } from "@/components/SovereignRatesPanel";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { LiquidityCotBody } from "@/components/globe/macro/LiquidityCotStrip";
@@ -883,6 +884,10 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
           </ul>
         )}
       </FoldBlock>
+      {/* 상시 면책 한 줄 — 데스크톱은 지구본 아래 기둥, 폰은 시장 화면 맨 아래 */}
+      <div className="px-2.5 pb-3 pt-2">
+        <LegalDisclaimerFooter lang={lang} />
+      </div>
     </div>
   );
 }

@@ -2030,40 +2030,12 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   bottom: max(1.85rem, calc(1.55rem + env(safe-area-inset-bottom, 0px)));
 }
 
-.legal-disclaimer-footer {
-  pointer-events: none;
-  position: fixed;
-  left: 50%;
-  bottom: max(0.2rem, env(safe-area-inset-bottom, 0px));
-  z-index: 46;
-  width: min(96vw, 52rem);
-  transform: translateX(-50%);
-  padding: 0.15rem 0.5rem 0.25rem;
-  text-align: center;
-  font-family: var(--font-data-mono);
-  user-select: none;
-}
-
-.legal-disclaimer-footer__text {
-  margin: 0;
-  font-size: 8px;
-  line-height: 1.35;
-  letter-spacing: 0.02em;
-  color: rgba(148, 163, 184, 0.55);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+/* 확전 신호 창은 속보 배너와 같은 위쪽 가운데에 선다. 배너가 떠 있는 몇 초 동안은 감춰 두 창이 겹치지 않게 한다 */
+body:has([data-flash-banner]) .cv-escalation-slot {
+  visibility: hidden;
 }
 
 @media (max-width: 640px) {
-  .legal-disclaimer-footer {
-    width: min(98vw, 100%);
-    padding-inline: 0.35rem;
-  }
-
-  .legal-disclaimer-footer__text {
-    font-size: 7px;
-    line-height: 1.3;
-  }
-
   .classification-watermark--bottom {
     bottom: max(2.15rem, calc(1.9rem + env(safe-area-inset-bottom, 0px)));
   }

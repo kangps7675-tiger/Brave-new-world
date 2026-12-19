@@ -220,15 +220,11 @@ export function SovereignRatesPanel({ compact }: { compact?: boolean }) {
             <div key={i} className="h-36 animate-pulse rounded-xl bg-white/5" />
           ))}
         </div>
-      ) : needsFredKey ? (
-        <p className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100/90">
+      ) : needsFredKey || error ? (
+        <p className="rounded-[2px] border border-cv-line bg-cv-bg px-3 py-2 text-xs text-cv-text2" data-sovereign-rates-missing>
           {lang === "en"
-            ? "Set FRED_API_KEY on the server to load official US Federal Reserve (St. Louis Fed) policy/bond rates and spreads."
-            : "서버에 FRED_API_KEY를 넣으면 미 연준(세인트루이스 연은) 공식 기준·채권금리와 장단기차 그래프가 채워집니다."}
-        </p>
-      ) : error ? (
-        <p className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-100/85">
-          {error}
+            ? "Sovereign rate data was not received. Left blank."
+            : "주요국 금리 자료를 받지 못했습니다. 비워 둡니다."}
         </p>
       ) : rows && rows.length > 0 ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">

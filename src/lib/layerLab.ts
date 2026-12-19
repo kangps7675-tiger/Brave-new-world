@@ -36,7 +36,6 @@ export const LAB_LAYER_KEYS = [
   "showEasternNatoMilitaryBases",
   "showEconomicCenters",
   "showElectionEvents",
-  "showEscalationSignals",
   "showEuropeDroneIncidents",
   "showGasPipelines",
   "showGdeltAlliance",
@@ -122,7 +121,7 @@ export function enforceLabTier(prefs: LayerPrefs, _lab: boolean = LAB_UI): Layer
 const LAB_PANEL_ITEM_IDS: ReadonlySet<string> = new Set([
   "china-taiwan-incidents", "china-japan-incidents", "china-philippines-incidents",
   "us-china-incidents", "europe-drone-incidents", "nk-missile-tests", "lsib-boundary",
-  "diplomatic-tension", "island-chains", "escalation-signals", "conflict-zones", "arms-embargo",
+  "diplomatic-tension", "island-chains", "conflict-zones", "arms-embargo",
   "gdelt-diplomatic", "gdelt-ocean", "gdelt-protest", "subsea-pipelines", "resources",
   "gem-resources", "crink-osm-infra", "gta-interventions", "strategic-corridors",
   "allied-logistics-corridors", "sanctions-evasion-corridors", "logistics-stress", "gscpi-gauge",

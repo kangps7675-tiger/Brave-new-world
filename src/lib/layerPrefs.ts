@@ -21,6 +21,8 @@ export type LabelLanguage = "en" | "ko";
 /** 축 관계망 — 구 기본 ON·친화도 unlock 잔존을 한 번 OFF로 내린다 */
 const AXIS_NETWORK_DEFAULT_OFF_KEY = "straitdesk-axis-network-default-off-v1";
 const TELEGRAM_DEFAULT_ON_KEY = "straitdesk-telegram-default-on-v1";
+/** 확전 신호 배너 — 실험실에서 빠지며(2026-12-19) 저장본에 남은 OFF를 1회 ON으로 되돌린다 */
+const ESCALATION_DEFAULT_ON_KEY = "straitdesk-escalation-default-on-v1";
 /** 물류망·CRINK 인프라 — 구 기본 ON을 1회 OFF로 정착 (레이어 패널에서 수동 ON) */
 const LOGISTICS_INFRA_DEFAULT_OFF_KEY = "straitdesk-logistics-infra-default-off-v1";
 
@@ -671,6 +673,23 @@ function settleTelegramDefaultOn(prefs: LayerPrefs): LayerPrefs {
   return prefs;
 }
 
+/**
+ * 확전 신호 배너 — 2026-10~12월에는 실험실 목록이 이 키를 늘 OFF로 덮어써 저장본에도 false가 남았다.
+ * 일반 화면에 다시 올리면서 저장본을 1회 ON으로 맞춘다. 그 뒤 사용자가 끄면 그대로 둔다.
+ */
+function settleEscalationDefaultOn(prefs: LayerPrefs): LayerPrefs {
+  if (!shouldPersistLayerPrefs()) return prefs;
+  try {
+    if (!localStorage.getItem(ESCALATION_DEFAULT_ON_KEY)) {
+      localStorage.setItem(ESCALATION_DEFAULT_ON_KEY, "1");
+      return { ...prefs, showEscalationSignals: true };
+    }
+  } catch {
+    /* ignore */
+  }
+  return prefs;
+}
+
 /** 물류망·CRINK 인프라 — 구 기본 ON 저장본을 1회 OFF (이후 사용자 토글 유지) */
 function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
   if (!shouldPersistLayerPrefs()) return prefs;
@@ -703,7 +722,7 @@ function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
 function settleLayerPrefDefaults(prefs: LayerPrefs): LayerPrefs {
   return stripLegacyConflictPrefs(
     settleLogisticsInfraDefaultOff(
-      settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs)),
+      settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
     ),
   );
 }
