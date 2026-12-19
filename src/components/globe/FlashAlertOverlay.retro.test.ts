@@ -52,6 +52,9 @@ function energyMatch(): RetroFollowupMatch {
     at: NOW - 5 * 60_000,
     url: "https://news.test/amuay-fire",
     publishedAt: new Date(NOW - 5 * 60_000).toISOString(),
+    text: "아무아이 정유에서 화재 발생",
+    lat: 11.78,
+    lng: -70.15,
   };
   return {
     entry: { ...entry, status: "fired", firedAt: NOW, firedNewsId: news.id, firedNews: news },
@@ -125,6 +128,11 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
     expect(html).toContain("같은 지역·시간창 보도 — 직접 인과는 아직 확인되지 않음");
     expect(html).toContain("평시 가동·별개 사안일 가능성 있음");
     expect(html).toContain("지구본에서 교차확인");
+    // «왜 연관됐을 가능성이 있는지» — 거리·시간차·걸린 키워드로 만든 1줄
+    expect(html).toContain("data-flash-retro-insight");
+    expect(html).toContain("같은 시설 반경 7km 안에서 55분 뒤");
+    expect(html).toContain("화재");
+    expect(html).toContain("앞선 열점이 초기 이상 신호였을 가능성이 있습니다.");
   });
 
   it("영어 배너도 같은 기준의 문구를 쓴다", () => {
@@ -136,6 +144,8 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
     expect(html).toContain("Same area and time window — direct cause not confirmed");
     expect(html).toContain("Could be routine operation or an unrelated event");
     expect(html).toContain("Open original");
+    expect(html).toContain("Within 7km of the same facility, a report mentioning");
+    expect(html).toContain("appeared 55m later — the earlier thermal hotspot may have been an early anomaly signal.");
   });
 
   it("예측시장 선행 신호는 «연관 가능성 (미확인)» 문구로 선다", () => {
@@ -145,8 +155,22 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
     expect(html).toContain("후속 속보와 연관 가능성 (미확인)");
     expect(html).toContain("+8.2%p 급등");
     expect(html).toContain("평시 가동·별개 사안일 가능성 있음");
+    // 인사이트: 32분 먼저 +8.2%p 상승 → 같은 사안 보도, 선행 매수 가능성
+    expect(html).toContain("data-flash-retro-insight");
+    expect(html).toContain("시장 확률이 32분 먼저 +8.2%p 상승한 뒤 같은 사안 보도가 나와");
+    expect(html).toContain("선행 매수가 먼저 반영됐을 가능성이 있습니다.");
     // «원인» 단정 표현이 없다
     expect(html).not.toContain("의 원인");
+  });
+
+  it("인사이트 문장은 원문 번역이 아니라 만든 언어 그대로 나간다 (한 배너엔 한글, 영 배너엔 영문)", () => {
+    const ko = renderBanner("ko", pushFlashAlert(retroMatchToFlashInput(marketMatch()), NOW)!);
+    const en = renderBanner("en", pushFlashAlert(retroMatchToFlashInput(marketMatch()), NOW)!);
+    expect(ko).toContain("시장 확률이 32분 먼저");
+    expect(ko).not.toContain("Market odds");
+    expect(en).toContain("Market odds rose +8.2%p 32m before the same-issue report");
+    expect(en).toContain("may have been priced in first.");
+    expect(en).not.toContain("시장 확률이");
   });
 
   it("같은 속보가 이미 일반 속보 배너로 떴어도 후속 교차확인 배너가 그 위에 선다", () => {

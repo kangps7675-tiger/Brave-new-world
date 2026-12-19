@@ -7,6 +7,7 @@
 
 import type { FlashAlertInput } from "./flashAlert";
 import {
+  buildRetroInsight,
   retroKindLabel,
   retroRelationOf,
   type RetroFollowupMatch,
@@ -19,6 +20,9 @@ import {
  */
 export function retroMatchToFlashInput(match: RetroFollowupMatch): FlashAlertInput {
   const { entry, news } = match;
+  // 기존 #983의 매칭에 있던 값을 그대로 넣는다 — 저장된 후속 속보에 글·좌표가 없으면 그 항목만 빼고 말한다
+  const insightKo = buildRetroInsight(entry, news, false);
+  const insightEn = buildRetroInsight(entry, news, true);
   return {
     kind: "breaking",
     title: news.title,
@@ -53,6 +57,8 @@ export function retroMatchToFlashInput(match: RetroFollowupMatch): FlashAlertInp
       },
       marketId: entry.kind === "market" ? entry.market?.id ?? null : null,
       marketQuestion: entry.kind === "market" ? entry.market?.question ?? null : null,
+      insightKo,
+      insightEn,
     },
   };
 }

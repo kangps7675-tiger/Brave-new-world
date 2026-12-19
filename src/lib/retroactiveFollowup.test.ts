@@ -3,15 +3,19 @@ import {
   RETRO_COPY,
   RETRO_FOLLOWUP_TTL_MS,
   adsbEmergencyEntry,
+  buildRetroInsight,
   composeRetroPushMessage,
   energyAnomalyEntry,
   enqueueRetroSignal,
   firmsHotspotEntry,
+  formatRetroDistanceKm,
+  formatRetroGap,
   formatRetroNewsSource,
   formatRetroSignalLine,
   hasRelatedNewsAtSignal,
   hasRetroEventKeyword,
   marketFollowupEntry,
+  matchRetroEventKeyword,
   parseRetroQueueJson,
   pruneRetroQueue,
   retroFollowupMatch,
@@ -575,5 +579,289 @@ describe("대기열 — 12시간 보관·중복 방지·저장 복원", () => {
     expect(hasRetroEventKeyword("incident", "ceasefire holds as exports rise")).toBe(false);
     expect(hasRetroEventKeyword("aviation", "항공기 비상 착륙")).toBe(true);
     expect(hasRetroEventKeyword("market", "anything")).toBe(false);
+  });
+});
+
+describe("1줄 인사이트 — 가진 값(시간차·거리·키워드·방향)만으로 «왜 연관됐을 가능성이 있는지»", () => {
+  it("시간차·거리 표기는 1분 미만·없는 좌표를 지어내지 않는다", () => {
+    expect(formatRetroGap(30 * 1000, false)).toBe("");
+    expect(formatRetroGap(40 * MIN, false)).toBe("40분");
+    expect(formatRetroGap(90 * MIN, false)).toBe("1시간 30분");
+    expect(formatRetroGap(2 * HOUR, true)).toBe("2h");
+    expect(formatRetroGap(90 * MIN, true)).toBe("1h 30m");
+    expect(formatRetroDistanceKm(4.24)).toBe("4.2");
+    expect(formatRetroDistanceKm(7.02)).toBe("7");
+    expect(formatRetroDistanceKm(41.7)).toBe("42");
+  });
+
+  it("예측시장 급변 — 시간차·방향·변동폭을 쓰고 «가능성» 어조로 끝난다 (한·영)", () => {
+    const entry = marketEntry();
+    const insight = buildRetroInsight(entry, { title: "Iran closes Strait", at: NOW + 35 * MIN }, false);
+    expect(insight).toBe(
+      "시장 확률이 35분 먼저 +8.2%p 상승한 뒤 같은 사안 보도가 나와, 일부 현장 정보나 선행 매수가 먼저 반영됐을 가능성이 있습니다.",
+    );
+    expect(insight).toContain("가능성");
+    expect(insight).not.toContain("의 원인");
+    expect(insight).not.toContain("km");
+
+    const en = buildRetroInsight(entry, { title: "Iran closes Strait", at: NOW + 35 * MIN }, true);
+    expect(en).toBe(
+      "Market odds rose +8.2%p 35m before the same-issue report — some field information or early positioning may have been priced in first.",
+    );
+    expect(en).toContain("may have");
+    expect(en).not.toMatch(/\bconfirmed\b/i);
+  });
+
+  it("예측시장 — 하락 방향, 옛 저장 기록의 제목 추출, 방향조차 없을 때", () => {
+    const drop = marketFollowupEntry({
+      market: { ...HORMUZ_MARKET, id: "m-drop" },
+      direction: "drop",
+      delta: -0.05,
+      at: NOW,
+    });
+    const dropText = buildRetroInsight(drop, { title: "x", at: NOW + 10 * MIN }, false);
+    expect(dropText).toContain("10분 먼저 -5.0%p 하락한");
+    expect(dropText).toContain("가능성");
+
+    // move 필드가 없는 옛 기록도 제목에 남은 변동폭을 읽어 같은 문장을 만든다
+    const legacy: RetroFollowupEntry = { ...marketEntry(), moveDirection: null, moveDelta: null };
+    expect(buildRetroInsight(legacy, { title: "x", at: NOW + 35 * MIN }, false)).toContain(
+      "+8.2%p 상승한",
+    );
+
+    // 제목에도 방향·숫자가 없으면 «움직인»으로만 말하고 퍼센트를 만들지 않는다
+    const bare: RetroFollowupEntry = { ...legacy, titleKo: "Strait closure", titleEn: "Strait closure" };
+    const bareText = buildRetroInsight(bare, { title: "x", at: NOW + 35 * MIN }, false);
+    expect(bareText).toContain("움직인");
+    expect(bareText).not.toContain("%p");
+    expect(bareText).not.toContain("상승");
+    expect(bareText).not.toContain("하락");
+  });
+
+  it("에너지 시설 — 같은 시설 반경 거리·시간차·걸린 키워드를 넣는다", () => {
+    const entry = energyAnomalyEntry(AMUAY, NOW);
+    const hit = news({
+      id: "n-fire",
+      title: "아무아이 정유에서 화재 발생",
+      text: "아무아이 정유에서 화재 발생",
+      at: NOW + HOUR,
+      lat: 11.78,
+      lng: -70.15,
+    });
+    const fired = scanRetroFollowups([entry], [hit], NOW + HOUR).fired[0].entry;
+    expect(fired.firedNews?.lat).toBe(11.78);
+    expect(fired.firedNews?.text).toContain("화재");
+
+    const insight = buildRetroInsight(fired, fired.firedNews!, false);
+    expect(insight).toBe(
+      "같은 시설 반경 7km 안에서 1시간 뒤 '화재' 보도가 나와, 앞선 열점이 초기 이상 신호였을 가능성이 있습니다.",
+    );
+    expect(insight).toContain("가능성");
+    expect(insight).not.toContain("확인됨");
+
+    const enHit = news({
+      id: "n-fire-en",
+      title: "Fire at Amuay refinery",
+      text: "Fire at Amuay refinery",
+      at: NOW + 2 * HOUR,
+      lat: 11.78,
+      lng: -70.15,
+    });
+    const en = buildRetroInsight(entry, enHit, true);
+    expect(en).toBe(
+      "Within 7km of the same facility, a report mentioning 'fire' appeared 2h later — the earlier thermal hotspot may have been an early anomaly signal.",
+    );
+    expect(en).toContain("may have");
+  });
+
+  it("좌표가 없는 보도 — 거리를 지어내지 않고 같은 시설 언급으로만 말한다", () => {
+    const entry = energyAnomalyEntry(AMUAY, NOW);
+    const insight = buildRetroInsight(
+      entry,
+      { title: "아무아이 정유에서 화재", text: "아무아이 정유에서 화재", at: NOW + 40 * MIN },
+      false,
+    );
+    expect(insight).toBe(
+      "40분 뒤 같은 시설을 언급한 '화재' 보도가 나와, 앞선 열점이 초기 이상 신호였을 가능성이 있습니다.",
+    );
+    expect(insight).not.toContain("km");
+    expect(insight).not.toContain("반경");
+
+    // 글·좌표가 모두 없는 옛 기록 — 키워드도 거리도 없이 «관련 보도»로만
+    const legacy = buildRetroInsight(entry, { title: "보도", at: NOW + HOUR }, false);
+    expect(legacy).toBe("1시간 뒤 관련 보도가 나와, 앞선 열점이 초기 이상 신호였을 가능성이 있습니다.");
+    expect(legacy).not.toContain("km");
+    expect(legacy).not.toContain("'");
+  });
+
+  it("지진·NASA FIRMS 열점 — 신호 종류에 맞는 이름으로 말한다", () => {
+    const quake = energyAnomalyEntry(
+      {
+        ...AMUAY,
+        id: "seismic:q1",
+        kind: "seismic",
+        facilityId: "zaporizhzhia-npp",
+        facilityNameKo: "자포리자 원전",
+        facilityName: "Zaporizhzhia NPP",
+        magnitudeOrFrp: 5.2,
+        lat: 47.512,
+        lng: 34.585,
+      },
+      NOW,
+    );
+    const q = buildRetroInsight(
+      quake,
+      { title: "자포리자 원전 인근 지진", text: "자포리자 원전 인근 지진", at: NOW + 30 * MIN },
+      false,
+    );
+    expect(q).toContain("앞선 지진 관측이 초기 이상 신호였을 가능성이 있습니다");
+    expect(q).toContain("'지진'");
+
+    const firms = firmsHotspotEntry({ id: "f1", lat: 11.75, lng: -70.21, frp: 142.3 }, NOW);
+    const f = buildRetroInsight(
+      firms,
+      {
+        title: "Blast and fire reported at industrial site",
+        text: "Blast and fire reported at industrial site",
+        at: NOW + HOUR,
+        lat: 11.76,
+        lng: -70.22,
+      },
+      false,
+    );
+    expect(f).toContain("같은 지점 반경 1.6km 안에서");
+    expect(f).toContain("'Blast' 보도가");
+    expect(f).toContain("앞선 위성 열점이 초기 이상 신호였을 가능성이 있습니다");
+  });
+
+  it("UKMTO 해상 — 같은 해역 이름과 거리·키워드를 넣고, 없으면 해역 이름을 지어내지 않는다", () => {
+    const entry = ukmtoIncidentEntry(
+      {
+        id: "ukmto-301",
+        incidentNumber: 301,
+        incidentTypeName: "Attack",
+        lat: 12.2,
+        lng: 45.1,
+        region: "Gulf of Aden",
+        place: "Gulf of Aden (Yemen)",
+      },
+      NOW,
+    );
+    const ko = buildRetroInsight(
+      entry,
+      {
+        title: "아덴만에서 유조선 피격… 선원 대피",
+        text: "아덴만에서 유조선 피격… 선원 대피",
+        at: NOW + HOUR,
+        lat: 12.25,
+        lng: 45.15,
+      },
+      false,
+    );
+    expect(ko).toContain("신호 포착 지점 7.8km 안");
+    expect(ko).toContain("같은 해역(아덴만)");
+    expect(ko).toContain("1시간 뒤 '피격' 속보가 올라와, 동일 사안일 가능성이 있습니다.");
+
+    const en = buildRetroInsight(
+      entry,
+      {
+        title: "Attack on tanker in Gulf of Aden",
+        text: "Attack on tanker in Gulf of Aden",
+        at: NOW + HOUR,
+        lat: 12.25,
+        lng: 45.15,
+      },
+      true,
+    );
+    expect(en).toBe(
+      "A report mentioning 'attack' appeared 1h later within 7.8km of the signal in the same waters (Gulf of Aden) — possibly the same incident.",
+    );
+
+    // 좌표가 없으면 거리를 빼고 «같은 해역»만, 글에 지명이 없으면 해역 이름도 빼고 «동일 사안»만
+    const noCoords = buildRetroInsight(
+      entry,
+      { title: "아덴만 유조선 피격", text: "아덴만 유조선 피격", at: NOW + 30 * MIN },
+      false,
+    );
+    expect(noCoords).toBe("같은 해역(아덴만)에서 30분 뒤 '피격' 속보가 올라와, 동일 사안일 가능성이 있습니다.");
+    expect(noCoords).not.toContain("km");
+    const bare = buildRetroInsight(entry, { title: "보도", at: NOW + 30 * MIN }, false);
+    expect(bare).toBe("30분 뒤 관련 속보가 올라와, 동일 사안일 가능성이 있습니다.");
+    expect(bare).not.toContain("해역");
+  });
+
+  it("항공기 7700 비상 스쿽 — 스쿽 지점 거리·콜사인·키워드를 넣는다", () => {
+    const entry = adsbEmergencyEntry(
+      {
+        key: "abc123-7700-1",
+        squawk: "7700",
+        aircraft: { hex: "abc123", callsign: "KAL001", lat: 37.46, lng: 126.44 },
+      },
+      NOW,
+    );
+    const ko = buildRetroInsight(
+      entry,
+      {
+        title: "KAL001 aircraft declares emergency, diverts to Incheon",
+        text: "KAL001 aircraft declares emergency, diverts to Incheon",
+        at: NOW + 20 * MIN,
+        lat: 37.47,
+        lng: 126.45,
+      },
+      false,
+    );
+    expect(ko).toBe(
+      "신호 지점 1.4km 안·같은 기체(KAL001)에서 20분 뒤 'emergency' 속보가 올라와, 동일 사안일 가능성이 있습니다.",
+    );
+    expect(ko).toContain("가능성");
+    const en = buildRetroInsight(
+      entry,
+      {
+        title: "KAL001 aircraft declares emergency, diverts to Incheon",
+        text: "KAL001 aircraft declares emergency, diverts to Incheon",
+        at: NOW + 20 * MIN,
+        lat: 37.47,
+        lng: 126.45,
+      },
+      true,
+    );
+    expect(en).toContain("within 1.4km of the signal and matching aircraft KAL001");
+    expect(en).toContain("possibly the same incident");
+  });
+
+  it("걸린 키워드는 화면 언어에 맞게 인용한다 (한·영 제목이 섞인 글)", () => {
+    const mixed = "Fire at Amuay refinery\n아무아이 정유에서 화재 발생";
+    expect(matchRetroEventKeyword("incident", mixed, "ko")).toBe("화재");
+    expect(matchRetroEventKeyword("incident", mixed, "en")).toBe("Fire");
+    expect(matchRetroEventKeyword("incident", "평시 생산 확대 기사", "ko")).toBeNull();
+  });
+
+  it("웹 푸시 본문에도 같은 1줄 인사이트가 실린다", () => {
+    const entry = energyAnomalyEntry(AMUAY, NOW);
+    const message = composeRetroPushMessage(
+      entry,
+      {
+        id: "n-1",
+        title: "아무아이 정유에서 화재",
+        source: "Reuters",
+        at: NOW + 40 * MIN,
+        url: null,
+        publishedAt: null,
+        text: "아무아이 정유에서 화재",
+        lat: 11.78,
+        lng: -70.15,
+      },
+      "ko",
+      NOW + 40 * MIN,
+    );
+    expect(message.body).toContain(
+      "같은 시설 반경 7km 안에서 40분 뒤 '화재' 보도가 나와, 앞선 열점이 초기 이상 신호였을 가능성이 있습니다.",
+    );
+    expect(message.body).toContain("직접 인과는 아직 확인되지 않음");
+
+    // 글·좌표·시설명이 모두 없는 옛 대기열 항목도 시간차만으로 문장이 성립한다
+    const sparse = composeRetroPushMessage(entry, { id: "n-2", title: "보도", source: "AP", at: NOW + 40 * MIN, url: null, publishedAt: null }, "ko", NOW + 40 * MIN);
+    expect(sparse.body).toContain("40분 뒤 관련 보도가 나와");
+    expect(sparse.body).not.toContain("km");
   });
 });

@@ -225,6 +225,9 @@ export type FlashRetroFollowup = {
   /** 예측시장 선행 신호면 그 마켓 id — 누르면 시장 창을 연다 */
   marketId: string | null;
   marketQuestion: string | null;
+  /** «왜 연관됐을 가능성이 있는지» 1줄 — 보유 값(시간차·거리·키워드·방향)만 조합했고, 없으면 빈 문자열 */
+  insightKo: string;
+  insightEn: string;
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
@@ -526,6 +529,8 @@ function normalizeRetro(
     },
     marketId: trimOrNull(retro.marketId),
     marketQuestion: trimOrNull(retro.marketQuestion),
+    insightKo: retro.insightKo?.trim() || "",
+    insightEn: retro.insightEn?.trim() || "",
   };
 }
 
