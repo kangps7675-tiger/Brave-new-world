@@ -7,6 +7,7 @@ import {
   isLlmDailyLampEnabled,
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
 import {
   formatAlertIssuedAt,
   inferIsraelApproachHint,
@@ -172,6 +173,20 @@ export async function rewriteAirRaidBrief(
         deskStyle("en"),
       ].join("\n");
 
+  const facts = {
+    kind: input.kind,
+    region: input.region,
+    locationDetail: input.locationDetail ?? null,
+    title: input.title ?? null,
+    issuedAt: formatAlertIssuedAt(input.since, input.lang),
+    lat: input.lat,
+    lng: input.lng,
+    threatLabel: input.threatLabel ?? null,
+    approachFrom: input.approachFrom ?? null,
+    activeCount: input.activeCount ?? null,
+  };
+  const draftFacts = { title: draft.title, paragraphs: draft.paragraphs };
+
   const result = await callClaudeMessages({
     apiKey,
     // 제목 한 줄과 문단 2~4개짜리 속보 요약 — 매번 여러 건 나가는 경량 작업이다
@@ -182,19 +197,8 @@ export async function rewriteAirRaidBrief(
       task: korean
         ? "제목 1개와 문단 2~4개. 언제·어디·방면·위협유형을 줄글로."
         : "One title and 2-4 paragraphs weaving when/where/approach/threat type.",
-      facts: {
-        kind: input.kind,
-        region: input.region,
-        locationDetail: input.locationDetail ?? null,
-        title: input.title ?? null,
-        issuedAt: formatAlertIssuedAt(input.since, input.lang),
-        lat: input.lat,
-        lng: input.lng,
-        threatLabel: input.threatLabel ?? null,
-        approachFrom: input.approachFrom ?? null,
-        activeCount: input.activeCount ?? null,
-      },
-      draft: { title: draft.title, paragraphs: draft.paragraphs },
+      facts,
+      draft: draftFacts,
     }),
   });
 
@@ -202,8 +206,17 @@ export async function rewriteAirRaidBrief(
 
   try {
     const parsed = outputSchema.parse(extractJson(result.text));
+    // 입력 사실·초안 밖의 URL·수치·출처·단정 표현을 출력 직전에 걷어 낸다
+    const sourceText = JSON.stringify({ facts, draft: draftFacts });
+    const lang = input.lang === "en" ? "en" : "ko";
+    const groundedTitle = sanitizeGroundedText(parsed.title, { sourceText, lang }).text.slice(0, 200);
+    const groundedParagraphs = parsed.paragraphs
+      .map((p) => sanitizeGroundedText(p, { sourceText, lang }).text.slice(0, 1_100))
+      .filter(Boolean);
+    if (groundedParagraphs.length < 2) return draft;
     const enhanced: AirRaidBriefResult = {
-      ...parsed,
+      title: groundedTitle || draft.title,
+      paragraphs: groundedParagraphs,
       llmEnhanced: true,
       model: result.model,
     };

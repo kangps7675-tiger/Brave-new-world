@@ -18,6 +18,7 @@ import {
   type NewsInsightRequestInput,
 } from "@/lib/llm/newsInsightPrompt";
 import { parseAndSanitizeNewsInsight } from "@/lib/llm/newsInsightValidate";
+import { sanitizeGroundedText, summarizeGroundingViolations } from "@/lib/aiGroundingGuard";
 import type { NewsInsightMode } from "@/data/newsInsightCatalog";
 
 export const runtime = "nodejs";
@@ -211,6 +212,27 @@ export async function POST(request: NextRequest) {
     }
     const sanitized = parseAndSanitizeNewsInsight(result.text, corpus, mode);
     const payload = sanitized ?? emptySafePayload(input);
+    if (payload.insight) {
+      // 기사 본문·제목 밖의 URL·수치·단정 표현이 인사이트에 섞이면 걷어 낸다
+      const grounded = sanitizeGroundedText(payload.insight, {
+        sourceText: [corpus, input.title, input.url, input.source ?? "", input.publishedAt ?? ""].join("\n"),
+        allowedUrls: [input.url],
+        lang,
+      });
+      if (grounded.changed) {
+        console.warn(
+          JSON.stringify({
+            route: "/api/claude/news-insight",
+            level: "warn",
+            message: "ai-grounding",
+            billing,
+            violations: summarizeGroundingViolations(grounded.violations),
+            droppedSentences: grounded.droppedSentences,
+          }),
+        );
+      }
+      payload.insight = grounded.text;
+    }
     if (!payload.insight) {
       payload.insight = fallbackInsightOnError(input);
     }

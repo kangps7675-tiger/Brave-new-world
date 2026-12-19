@@ -11,6 +11,7 @@ import {
   sanitizeWebBriefInput,
   webBriefKey,
   webBriefSourcesOf,
+  webBriefGroundingTextOf,
   type WebBriefInput,
 } from "@/lib/deepReport/webBrief";
 import { deskStyleTells } from "@/lib/llm/deskStyle";
@@ -420,6 +421,30 @@ describe("웹 심층 보고서 응답 다듬기 — 논문형 6단", () => {
     const two = parseWebBriefResponse(JSON.stringify({ ...raw, watch: ["가", "나"] }), sources);
     expect(two!.brief.watch).toHaveLength(3);
     expect(parseWebBriefResponse(JSON.stringify({ ...raw, watch: ["가"] }), sources)).toBeNull();
+  });
+
+  it("근거에 없는 URL·수치가 든 문장은 빼고 issues에 남긴다", () => {
+    const base = input();
+    const sources = webBriefSourcesOf(base);
+    const raw = JSON.parse(validModel) as Record<string, unknown>;
+    const sections = { ...(raw.sections as Record<string, unknown>) };
+    sections.market = ["러시아 측은 점령했다고 주장했다[[1]]. 자세한 내용은 https://fake.example/x 에서 확인한다."];
+    sections.conclusion = ["수출은 73% 줄었다[[1]]. 점령 주장은 보고 단계에 머문다[[1]]."];
+    const parsed = parseWebBriefResponse(
+      JSON.stringify({ ...raw, sections }),
+      sources,
+      "ko",
+      webBriefGroundingTextOf(base, sources),
+    );
+    expect(parsed).not.toBeNull();
+    expect(parsed!.issues).toContain("grounding:fabricated-url");
+    expect(parsed!.issues).toContain("grounding:unsupported-number");
+    const market = parsed!.brief.sections[0]!.paragraphs.join(" ");
+    expect(market).not.toContain("fake.example");
+    expect(market).toContain("점령했다고 주장했다[1]");
+    const conclusion = parsed!.brief.sections[4]!.paragraphs.join(" ");
+    expect(conclusion).not.toContain("73%");
+    expect(conclusion).toContain("보고 단계에 머문다[1]");
   });
 });
 

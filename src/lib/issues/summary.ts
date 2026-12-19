@@ -1,4 +1,5 @@
 import { scrubAiTells } from "@/lib/officialDocs/docBrief";
+import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
 import { KOREAN_PROSE_RULES_PROMPT } from "@/lib/koreanProseRules";
 import { withDeskStyle } from "@/lib/llm/deskStyle";
 import { materialTime, sortTimeline, type IssueMaterial } from "./materials";
@@ -134,8 +135,12 @@ function extractJson(text: string): unknown {
   }
 }
 
-/** 모델 응답을 문장 목록으로. 근거 번호가 맞는 문장만 남긴다. 둘 미만이면 null */
-export function parseIssueSummary(text: string, sourceCount: number): IssueSummarySentence[] | null {
+/** 모델 응답을 문장 목록으로. 근거 번호가 맞고, 넘긴 자료에 묶이는 문장만 남긴다. 둘 미만이면 null */
+export function parseIssueSummary(
+  text: string,
+  sourceCount: number,
+  grounding?: { sourceText: string; lang?: IssueSummaryLang },
+): IssueSummarySentence[] | null {
   const raw = extractJson(text);
   if (!raw || typeof raw !== "object") return null;
   const list = (raw as { sentences?: unknown }).sentences;
@@ -149,7 +154,17 @@ export function parseIssueSummary(text: string, sourceCount: number): IssueSumma
     if (refs.length === 0 || refs.some((n) => n < 1 || n > sourceCount)) continue;
     const cleaned = scrubAiTells(row.text.replace(/\[\[?\d+\]?\]/g, "")).replace(/\s+/g, " ").trim();
     if (cleaned.length < 8 || cleaned.length > MAX_SENTENCE_CHARS) continue;
-    out.push({ text: cleaned, refs: refs.sort((a, b) => a - b) });
+    let finalText = cleaned;
+    if (grounding) {
+      // 넘긴 자료 밖의 URL·수치·출처·단정 표현을 문장 단위로 걷어 낸다
+      const grounded = sanitizeGroundedText(cleaned, {
+        sourceText: grounding.sourceText,
+        lang: grounding.lang ?? "ko",
+      });
+      finalText = grounded.text;
+      if (!finalText || finalText.length < 8 || finalText.length > MAX_SENTENCE_CHARS) continue;
+    }
+    out.push({ text: finalText, refs: refs.sort((a, b) => a - b) });
     if (out.length >= MAX_SENTENCES) break;
   }
   return out.length >= 2 ? out : null;

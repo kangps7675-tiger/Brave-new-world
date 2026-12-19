@@ -13,6 +13,7 @@
  */
 
 import type { StackItem } from "@/lib/incidentStack/build";
+import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
 import { stackSourceName } from "@/lib/incidentStack/build";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { ACTOR_OF_ISSUER, type RelatedArticle } from "@/lib/officialDocs/match";
@@ -863,7 +864,7 @@ function parseActors(raw: unknown): ClaimActor[] {
  * 모델이 돌려준 JSON → 표. 형식이 어긋나면 null(호출부는 규칙 표를 유지한다).
  * 결론의 세 숫자는 모델 값을 믿지 않고 행에서 다시 센다.
  */
-export function parseClaimMatrix(raw: unknown): ClaimMatrix | null {
+export function parseClaimMatrix(raw: unknown, groundingText?: string, lang: "ko" | "en" = "ko"): ClaimMatrix | null {
   const body = asRecord(raw);
   if (!body) return null;
   const target = asRecord(body.targetClaim);
@@ -918,6 +919,48 @@ export function parseClaimMatrix(raw: unknown): ClaimMatrix | null {
   if (containsStockPhrase(spoken)) return null;
   const counts = claimRowCounts(rows);
 
+  const matrix: ClaimMatrix = {
+    targetClaim: { claim, context },
+    rows,
+    nextChecks,
+    actors,
+    conclusion: {
+      confirmedCount: counts.confirmedCount,
+      likelyCount: counts.likelyCount,
+      noDataCount: counts.noDataCount,
+      summary,
+    },
+  };
+  // 모델에 건넨 사건 자료 밖의 URL·수치·출처·단정 표현을 출력 직전에 걷어 낸다
+  if (groundingText) return groundClaimMatrix(matrix, groundingText, lang);
+  return matrix;
+}
+
+/** 모델이 쓴 쟁점표의 글을 넘긴 사건 자료에 묶는다. 행·표가 모자라면 null(호출부는 규칙 표를 유지한다). */
+function groundClaimMatrix(matrix: ClaimMatrix, sourceText: string, lang: "ko" | "en"): ClaimMatrix | null {
+  const clean = (text: string): string => (text ? sanitizeGroundedText(text, { sourceText, lang }).text : "");
+  const claim = clean(matrix.targetClaim.claim);
+  if (!claim) return null;
+  const context = clean(matrix.targetClaim.context);
+
+  const rows = matrix.rows
+    .map((row) => ({ ...row, claim: clean(row.claim), summary: clean(row.summary) }))
+    .filter((row) => row.claim && row.summary);
+  if (rows.length < CLAIM_ROWS_MIN || rows.length > CLAIM_ROWS_MAX) return null;
+
+  const nextChecks = matrix.nextChecks
+    .map((row) => ({ label: clean(row.label), target: clean(row.target), statusText: clean(row.statusText) }))
+    .filter((row) => row.label && row.target && row.statusText);
+  if (nextChecks.length < CLAIM_NEXT_MIN || nextChecks.length > CLAIM_NEXT_MAX) return null;
+
+  const summary = clean(matrix.conclusion.summary);
+  if (!summary) return null;
+
+  const actors = matrix.actors
+    .map((actor) => ({ ...actor, why: clean(actor.why), moves: clean(actor.moves) }))
+    .filter((actor) => actor.why && actor.moves);
+
+  const counts = claimRowCounts(rows);
   return {
     targetClaim: { claim, context },
     rows,
@@ -945,7 +988,7 @@ export function extractJsonBlock(text: string): string | null {
 }
 
 /** 모델 텍스트 → 검증된 표. 파싱·형식 오류는 모두 null. */
-export function parseClaimMatrixText(text: string): ClaimMatrix | null {
+export function parseClaimMatrixText(text: string, groundingText?: string, lang: "ko" | "en" = "ko"): ClaimMatrix | null {
   const block = extractJsonBlock(text);
   if (!block) return null;
   let raw: unknown;
@@ -954,7 +997,7 @@ export function parseClaimMatrixText(text: string): ClaimMatrix | null {
   } catch {
     return null;
   }
-  return parseClaimMatrix(raw);
+  return parseClaimMatrix(raw, groundingText, lang);
 }
 
 export type ClaimMatrixSource = "claude" | "cache" | "rule-fallback" | "loading";

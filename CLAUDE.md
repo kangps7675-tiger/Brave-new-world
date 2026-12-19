@@ -45,8 +45,30 @@
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
 - **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
 - **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
+- **저장소 자체** (1개, `.agents/skills/verification-before-completion/SKILL.md`): `verification-before-completion` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 주장을 확인하는 절차.
 
 trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
+
+## 완료·사실 보고 전 검증 (2026-12-19)
+
+작업이 끝났다고 말하거나 사실을 보고하기 전에 `.agents/skills/verification-before-completion/SKILL.md`를 따른다. 돌리지 않은 테스트를 통과했다고 쓰지 않고, 읽지 않은 파일 내용을 단정하지 않는다. PR·CI 상태는 `gh pr view`·`gh pr checks` 출력으로 확인한다. 확인하지 못한 것은 "미확인"으로 적는다.
+
+## AI 출력 무근거 차단 가드 (2026-12-19)
+
+모델에 건넨 자료에 없는 URL·출처·수치·단정 표현이 AI 요약·보고서 출력에 섞이지 않게, 출력 직전에 코드로 다시 검사한다. 코드는 `src/lib/aiGroundingGuard.ts`이고 테스트는 `aiGroundingGuard.test.ts`다.
+
+- **지어낸 URL**: sourceText와 `allowedUrls`에 없는 주소를 지운다. 주소만 남은 문장은 문장째 뺀다. 같은 호스트라도 경로가 다르면 막고, 경로 없는 루트 주소만 같은 호스트를 허용한다.
+- **지어낸 출처**: Reuters·Bloomberg·CSIS·IMF처럼 널리 인용되는 매체·기관 이름이 근거에 없는데 나오면 "공개 자료"로 바꾼다. 목록은 `SOURCE_GROUPS`다.
+- **지어낸 수치**: sourceText에 없는 숫자·퍼센트·날짜·시각을 단 문장은 문장째 뺀다. 숫자는 sourceText 값과 그 값에서 바로 더하고 빼고 평균 낸 값, 반올림 값까지만 허용한다. 비율 계산은 넣지 않았다. 실험에서 34/(34+12.4)*100의 반올림 값 73이 지어낸 73%를 통과시켰다.
+- **미검증 단정**: "확인되었다"·"입증되었다"·"밝혀졌다"·"때문이다"·"원인이다"는 "보도되었지만 아직 확인되지 않았다"·"때문으로 추정된다" 같은 표현으로 바꾼다. "틀림없다"·"명백하다"처럼 바꾸면 문법이 깨지는 표현은 문장을 뺀다. 세부 규칙은 `KO_CLAIM_RULES`·`EN_CLAIM_RULES`다.
+- **인용 번호·목록 번호·서수**("1)", "3차", "[4]", "3가지")는 수치로 보지 않는다. 문장 분리는 줄바꿈과 문장부호 기준이다.
+
+이 가드를 거치는 곳: `/api/claude/why-matters`, `/api/claude/news-insight`(insight), `/api/claude/user-analyze`, `/api/deep-report/brief`(문장·신호·한계), `/api/official-docs/brief`(세 칸), `/api/issues/summary`(문장), `/api/dossier-claims`(쟁점표 글), 등불 원고 풀이(`lampNarrative.ts`), 공습경보 브리핑(`airRaidNarrative.ts`). 새 AI 글 생성 경로를 만들면 `sanitizeGroundedText(text, { sourceText, lang })`를 출력 직전에 붙이고, sourceText에는 모델에 건넨 자료를 그대로 넣는다.
+
+한계
+- 수치 검사는 근거 값과 더하기·빼기·평균·반올림까지만 허용한다. 비율·퍼센트 계산을 허용하면 지어낸 퍼센트가 통과하고, 막으면 정상 계산도 걸려서 넣지 않았다.
+- 출처 검사는 `SOURCE_GROUPS` 목록에 있는 이름만 잡는다. 목록 밖 기관을 지어내면 이 가드가 아니라 번호 근거 규칙이 잡는다.
+- 이 가드는 문장 표면을 본다. 문장이 근거 자료와 의미상 맞는지까지 대조하지는 않는다.
 
 ## 유저 인사이트 / 브리핑 설명 톤
 

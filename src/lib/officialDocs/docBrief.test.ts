@@ -3,6 +3,7 @@ import {
   briefInputOfDoc,
   briefInputOfThread,
   fallbackDocBrief,
+  groundDocBrief,
   normalizeDocBrief,
   parseDocBriefText,
   sanitizeBriefRequest,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/officialDocs/docBrief";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { DiplomacyThread } from "@/lib/officialDocs/threads";
-import { buildDocBriefSystem, buildDocBriefUser } from "@/lib/llm/docBriefPrompt";
+import { buildDocBriefSystem, buildDocBriefUser, docBriefGroundingText } from "@/lib/llm/docBriefPrompt";
 
 const DOC: PolledDoc = {
   id: "us:fr-2026-12-06-1",
@@ -231,5 +232,37 @@ describe("프롬프트 문체 규칙", () => {
     expect(system).toContain("자료만 쓴다");
     expect(system).toContain("outlook");
     expect(buildDocBriefUser(INPUT, "ko")).toContain("홍해 해양 안보 공동성명");
+  });
+});
+
+describe("groundDocBrief — 모델 응답을 건넨 자료에 묶는다", () => {
+  const grounding = docBriefGroundingText(INPUT, "ko");
+  const brief = {
+    what: "미국과 영국이 공동성명을 냈다. 자세한 내용은 https://fake.example/doc 에서 확인한다.",
+    points: ["상선 공격 중단을 요구했다.", "호위 함정은 73% 늘어난다."],
+    outlook: "호위 약속이 실제 배치로 이어지는지가 다음 관찰점이다.",
+    watch: ["호위 함정 배치"],
+  };
+
+  it("지어낸 URL·수치가 든 문장은 빼고 근거 있는 문장은 남긴다", () => {
+    const out = groundDocBrief(brief, grounding, "ko");
+    expect(out.changed).toBe(true);
+    expect(out.brief).not.toBeNull();
+    expect(out.brief!.what).not.toContain("fake.example");
+    expect(out.brief!.what).toContain("미국과 영국이 공동성명을 냈다.");
+    expect(out.brief!.points.join(" ")).not.toContain("73%");
+    expect(out.brief!.points).toContain("상선 공격 중단을 요구했다.");
+    const kinds = out.violations.map((v) => v.kind);
+    expect(kinds).toContain("fabricated-url");
+    expect(kinds).toContain("unsupported-number");
+  });
+
+  it("필수 칸이 통째로 비면 null을 돌려주고 라우트는 규칙 폴백으로 간다", () => {
+    const out = groundDocBrief(
+      { ...brief, what: "근거는 https://fake.example/only 입니다." },
+      grounding,
+      "ko",
+    );
+    expect(out.brief).toBeNull();
   });
 });

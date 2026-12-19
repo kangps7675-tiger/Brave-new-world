@@ -10,6 +10,7 @@
 - `.cursor/rules/korean-prose.mdc` — 한국어 줄글의 어순·조사·종결 규칙. 단일 소스는 `src/lib/koreanProseRules.ts`.
 - `.cursor/skills/humanizer/SKILL.md` — 유저가 읽는 글을 쓰거나 고칠 때 적용하는 humanizer 절차.
 - `.agents/skills/README.md` — `.agents/skills`에 둔 핵심 스킬 목록과 출처·라이선스.
+- `.agents/skills/verification-before-completion/SKILL.md` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 확인하는 절차(할루시네이션 방지).
 
 ## 에이전트 스킬 (2026-12-19)
 
@@ -19,6 +20,7 @@
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
 - **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
 - **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
+- **저장소 자체** (1개, `.agents/skills/verification-before-completion/SKILL.md`): `verification-before-completion` — 작업이 끝났다고 말하기 전, 사실을 보고하기 전에 실제 도구 출력으로 확인한다. 테스트를 돌리지 않고 통과했다고 쓰지 않는다.
 
 trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
 
@@ -62,6 +64,8 @@ UI 카피, 안내 문구, 브리핑·양피지·심층 보고서, 문서, 커밋
 
 E2E는 `npm run test:e2e:chromium`. CI(`.github/workflows/ci.yml`)가 같은 명령을 돌리므로 로컬에서 먼저 확인한다.
 화면 문구를 바꿨으면 `src/lib/firstScreen.test.ts`처럼 랜딩 약속과 화면 문구를 맞추는 테스트도 같이 본다.
+
+**보고하기 전** `.agents/skills/verification-before-completion/SKILL.md`를 따른다. 실제로 돌린 명령과 출력에 있는 결과만 적고, 확인하지 못한 것은 "미확인"으로 적는다.
 
 ## 깃
 
