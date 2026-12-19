@@ -127,10 +127,11 @@ describe("matchWarHistoryAnalogs — 현재 사안 매칭", () => {
     expect(r.mode).toBe("matched");
     expect(r.matchedTags).toEqual(["chokepoint_blockade"]);
     expect(r.top.map((m) => m.analog.id)).toEqual(["red-sea-2023", "suez-1956", "punic-wars-264bc"]);
-    // 두괄식 한 문장 — 마침표는 끝에 하나
-    expect(r.insight.ko.match(/\./g)?.length ?? 0).toBe(1);
+    // 두괄식 결론 — 반복된 규칙 한 문장, 가장 닮은 사례 한 문장
+    expect(r.insight.ko.match(/\./g)?.length ?? 0).toBe(2);
+    expect(r.insight.ko).toContain("가장 닮은 사례는");
     expect(r.insight.ko).toContain("홍해 위기");
-    expect(r.insight.en.match(/\./g)?.length ?? 0).toBe(1);
+    expect(r.insight.en.match(/\./g)?.length ?? 0).toBe(2);
     expect(r.insight.en).toContain("Red Sea Crisis");
   });
 
@@ -177,9 +178,9 @@ describe("matchWarHistoryAnalogs — 현재 사안 매칭", () => {
     const r = matchWarHistoryAnalogs(null);
     expect(r.mode).toBe("browse");
     expect(r.top.map((m) => m.analog.id)).toEqual(["cuban-missile-1962", "gulf-war-1991", "red-sea-2023"]);
-    expect(r.insight.ko).toContain("가장 닮은 과거는");
-    expect(r.insight.ko.match(/\./g)?.length ?? 0).toBe(1);
-    expect(r.insight.en.match(/\./g)?.length ?? 0).toBe(1);
+    expect(r.insight.ko).toContain("가장 닮은 사례는");
+    expect(r.insight.ko.match(/\./g)?.length ?? 0).toBe(2);
+    expect(r.insight.en.match(/\./g)?.length ?? 0).toBe(2);
   });
 
   it("글에서 신호를 뽑지 못한 태그-only 입력은 browse로 떨어진다", () => {
@@ -190,6 +191,16 @@ describe("matchWarHistoryAnalogs — 현재 사안 매칭", () => {
     expect(extractWarHistorySignalTags("특별한 단서가 없는 문장")).toEqual([]);
   });
 
+  it("두괄식 결론이 기계적 연결 문구 없이 사람 말투로 읽힌다", () => {
+    const samples = [matchWarHistoryAnalogs(null), ...WAR_HISTORY_SIGNAL_ORDER.map((tag) => matchWarHistoryAnalogs({ tags: [tag] }))];
+    for (const r of samples) {
+      for (const text of [r.insight.ko, r.insight.en]) {
+        expect(text).not.toMatch(/견줍|견줘|나눠 본|결말을 알려/);
+        expect(text).not.toMatch(/했으며|였으며|남았으며/);
+      }
+    }
+  });
+
   it("모든 결과는 과거가 결말을 보장하지 않는다는 반례를 빠짐없이 싣는다", () => {
     for (const tag of WAR_HISTORY_SIGNAL_ORDER) {
       const r = matchWarHistoryAnalogs({ tags: [tag] });
@@ -198,9 +209,9 @@ describe("matchWarHistoryAnalogs — 현재 사안 매칭", () => {
         expect(m.analog.counterThesis.ko.trim().length, `${tag}:${m.analog.id}`).toBeGreaterThan(10);
         expect(m.analog.counterThesis.en.trim().length, `${tag}:${m.analog.id}`).toBeGreaterThan(10);
       }
-      // 두괄식 결론은 한 문장
-      expect(r.insight.ko.match(/\./g)?.length ?? 0).toBe(1);
-      expect(r.insight.en.match(/\./g)?.length ?? 0).toBe(1);
+      // 두괄식 결론은 두 문장
+      expect(r.insight.ko.match(/\./g)?.length ?? 0).toBe(2);
+      expect(r.insight.en.match(/\./g)?.length ?? 0).toBe(2);
     }
   });
 });

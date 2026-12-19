@@ -546,6 +546,15 @@ describe("웹 심층 보고서 폴백 — 논문형 6단", () => {
     expect(user).toContain("- 센 값");
   });
 
+  it("폴백 문장에 기계적 연결 문구가 남지 않는다", () => {
+    const live = fallbackWebBrief(liveInput(), webBriefSourcesOf(liveInput()));
+    const all = JSON.stringify(live);
+    expect(all).not.toContain("이 글은");
+    expect(all).not.toContain("나눠 본다");
+    expect(all).not.toContain("견줬고");
+    expect(all).not.toContain("첫 약점");
+  });
+
   it("보도·문서 요약을 근거 줄에 함께 넘긴다", () => {
     const base = input({ articles: [{ org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: "Russia's top general said the town fell" }] });
     const user = buildWebBriefUser(base, webBriefSourcesOf(base));

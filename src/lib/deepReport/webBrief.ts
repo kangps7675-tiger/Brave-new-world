@@ -936,18 +936,18 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
           primary.probabilityPct !== null
             ? `${venue} puts the probability at ${pct(primary.probabilityPct)}${primary.changePp24h !== null ? `, a ${signedPp(primary.changePp24h)} move over 24 hours` : ""}.`
             : `${venue} carries no current probability in the feed.`;
-        thesis = `${first}${spread} This paper tests whether the move rests on physical, macro or official evidence, and what would falsify that reading.`;
+        thesis = `${first}${spread} The test is whether the move rests on physical, macro or official evidence, and what would falsify that reading.`;
       } else {
         const first =
           primary.probabilityPct !== null
             ? `${josa(venue, "은/는")} 이 질문의 확률을 ${pct(primary.probabilityPct)}로 매기고${primary.changePp24h !== null ? ` 24시간 동안 ${signedPp(primary.changePp24h)} 움직였다` : " 있다"}.`
             : `${josa(venue, "은/는")} 이 질문의 현재 확률을 제공하지 않았다.`;
-        thesis = `${first}${spread} 이 글은 그 움직임이 실물 지표와 공식 문서로 뒷받침되는지, 어떤 조건에서 반증되는지 나눠 본다.`;
+        thesis = `${first}${spread} 이 움직임이 실물 지표와 공식 문서로 뒷받침되는지, 어떤 조건에서 반증되는지 짚는다.`;
       }
     } else if (en) {
       thesis = "No prediction market moved beyond the threshold in the last 24 hours, so this paper reads the physical, macro and official material that did change.";
     } else {
-      thesis = "최근 24시간 안에 기준을 넘어 크게 움직인 예측시장 질문이 없다. 이 글은 대신 새로 잡힌 실물·거시 지표와 공식 원문으로 판단을 세운다.";
+      thesis = "최근 24시간 안에 기준을 넘어 크게 움직인 예측시장 질문이 없다. 대신 새로 잡힌 실물·거시 지표와 공식 원문으로 판단을 세운다.";
     }
   } else {
     thesis =
@@ -978,7 +978,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
         primary.changePp24h !== null
           ? en
             ? `, ${signedPp(primary.changePp24h)} over 24 hours`
-            : `, 24시간 변화는 ${signedPp(primary.changePp24h)}다`
+            : `. 24시간 변화는 ${signedPp(primary.changePp24h)}다`
           : "";
       const k =
         primary.kalshiProbabilityPct !== null && primary.kalshiSpreadPp !== null
@@ -987,7 +987,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
             : ` Kalshi는 ${pct(primary.kalshiProbabilityPct)}로 매겨 괴리는 ${signedText(primary.kalshiSpreadPp)}%p다`
           : "";
       abstractParts.push(`${p}${c}[${markets[0]!.n}].${k ? `${k}.` : ""}`);
-      abstractParts.push(en ? "This paper asks whether that move is backed by physical, macro and official evidence." : "이 글은 그 움직임이 실물·거시 지표와 1차 공식 문서로 뒷받침되는지 검증한다.");
+      abstractParts.push(en ? "The question is whether that move is backed by physical, macro and official evidence." : "그 움직임이 실물·거시 지표와 1차 공식 문서로 뒷받침되는지 확인한다.");
     } else if (marketState === "unavailable") {
       abstractParts.push(en ? "The prediction-market feed was unavailable, so no market-implied probability is given here." : "예측시장 자료를 받지 못해 시장이 매긴 확률을 적지 못했다.");
     } else {
@@ -1006,8 +1006,8 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
     }
     abstractParts.push(
       en
-        ? `The paper compares ${official.length} official document${official.length === 1 ? "" : "s"} and ${research.length} research piece${research.length === 1 ? "" : "s"}, then sets out what would falsify the reading.`
-        : `1차 공식 문서 ${official.length}건과 연구기관 글 ${research.length}건을 견줬고, 판단을 뒤집을 반증 조건을 4장에 두었다.`,
+        ? `The report compares ${official.length} official document${official.length === 1 ? "" : "s"} and ${research.length} research piece${research.length === 1 ? "" : "s"}, then sets out what would falsify the reading in part 4.`
+        : `1차 공식 문서 ${official.length}건과 연구기관 글 ${research.length}건을 대조했고, 반증 조건은 4장에 적었다.`,
     );
   } else {
     const summaryParts: string[] = [];
@@ -1061,7 +1061,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
         if (row.changePp24h !== null) parts.push(`24시간 변화는 ${signedPp(row.changePp24h)}다`);
         if (vol) parts.push(`24시간 거래대금은 ${vol}다`);
         if (row.daysToClose !== null) parts.push(`마감까지 ${row.daysToClose}일 남았다`);
-        line = `${parts.join(", ")}[${src.n}].`;
+        line = `${parts.join(". ")}[${src.n}].`;
       }
       if (row.kalshiProbabilityPct !== null && row.kalshiSpreadPp !== null) {
         line += en
@@ -1153,7 +1153,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
       market.push(
         en
           ? "A summary on a news item is the outlet's own short description, not its article text, so how the event unfolded and who is responsible still has to be read at the original."
-          : "매체 요약은 기사 본문이 아니라 매체가 직접 단 짧은 설명이라, 사건이 어떻게 진행됐고 책임이 어디에 있는지는 원문에서 확인해야 합니다.",
+          : "매체 요약은 기사와 별도로 매체가 직접 단 짧은 설명이라, 사건이 어떻게 진행됐고 책임이 어디에 있는지는 원문에서 확인해야 합니다.",
       );
     }
     if (news.length === 0 && official.length === 0) {
@@ -1200,7 +1200,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
         "These readings are levels and changes in the official feeds. They are not yet proof that the market move and the physical data share one cause; part 4 sets out what would break that link.",
       );
     } else {
-      empirical.push("이 수치는 공식 피드의 수준과 변화다. 시장의 움직임과 실물 수치가 같은 원인을 가리킨다는 증거까지 되는 것은 아니며, 그 연결을 끊는 조건은 4장에 적었다.");
+      empirical.push("이 수치는 공식 피드의 수준과 변화다. 시장의 움직임과 실물 수치가 같은 원인을 가리킨다는 증거는 아니다. 그 연결을 끊는 조건은 4장에 적었다.");
     }
   } else if (live) {
     empirical.push(
@@ -1268,7 +1268,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
     officialSection.push(
       en
         ? `Those who have written on this are ${named.join(", ")}. This report compares their titles, summaries and verified sentences; it does not decide whose conclusion is right. Where two accounts conflict, the original at each note is where to check.`
-        : `이 사안을 두고 글을 낸 곳은 ${named.join(", ")}입니다. 이 보고서는 제목과 요약, 확인된 문장을 견줬고 어느 기관의 결론이 맞는지는 가리지 않았습니다. 같은 사실을 두고 서로 어긋나는 서술이 있으면 각 번호의 원문에서 확인해야 합니다.`,
+        : `이 사안을 두고 글을 낸 곳은 ${named.join(", ")}입니다. 이 보고서는 제목과 요약, 확인된 문장을 대조했고 어느 기관의 결론이 맞는지는 가리지 않았습니다. 같은 사실을 두고 서로 어긋나는 서술이 있으면 각 번호의 원문에서 확인해야 합니다.`,
     );
   } else {
     officialSection.push(
@@ -1288,8 +1288,8 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
       if (row.causeKind === "news") {
         counter.push(
           en
-            ? "The first weakness in this thesis is causation. A report was cited as the trigger, but timing alone does not tie the headline to the price move. If another outlet explains the same move differently, or an official record contradicts the report, the primary reading weakens."
-            : "1차 가설의 첫 약점은 인과다. 보도가 촉발 요인으로 지목됐지만 시점이 맞는다고 보도 내용과 가격 변화가 이어졌다고 단정할 수 없다. 다른 매체가 같은 움직임을 다르게 설명하거나 공식 원문이 보도 내용을 부정하면 이 가설은 약해진다.",
+            ? "The weak link in this thesis is causation. A report was cited as the trigger, but timing alone does not tie the headline to the price move. If another outlet explains the same move differently, or an official record contradicts the report, the primary reading weakens."
+            : "1차 가설에서 약한 곳은 인과다. 보도가 촉발 요인으로 지목됐지만 시점이 맞는다고 보도 내용과 가격 변화가 이어졌다고 단정할 수 없다. 다른 매체가 같은 움직임을 다르게 설명하거나 공식 원문이 보도 내용을 부정하면 이 가설은 약해진다.",
         );
       } else if (row.causeKind === "whale") {
         counter.push(
@@ -1300,8 +1300,8 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
       } else {
         counter.push(
           en
-            ? "The first weakness in this thesis is its trigger. The probability moved sharply but no matching report or whale fill was confirmed. That leaves room for a liquidity or position-unwind move instead of a shift in expectations. A later report or whale fill explaining the move would weaken this alternative."
-            : "1차 가설의 첫 약점은 촉발 요인이다. 확률은 크게 움직였지만 맞는 보도나 큰손 체결이 확인되지 않았다. 이 경우 기대가 바뀐 것과 유동성이나 포지션 청산으로 움직인 것을 가를 수 없다. 뒤늦게라도 관련 보도나 큰손 체결이 확인되면 이 대안 가설은 약해진다.",
+            ? "The weak link in this thesis is the trigger. The probability moved sharply but no matching report or whale fill was confirmed. That leaves room for a liquidity or position-unwind move instead of a shift in expectations. A later report or whale fill explaining the move would weaken this alternative."
+            : "1차 가설에서 약한 곳은 촉발 요인이다. 확률은 크게 움직였지만 맞는 보도나 큰손 체결이 확인되지 않았다. 이 경우 기대가 바뀐 것과 유동성이나 포지션 청산으로 움직인 것을 가를 수 없다. 뒤늦게라도 관련 보도나 큰손 체결이 확인되면 이 대안 가설은 약해진다.",
         );
       }
       if (row.probabilityPct !== null) {
@@ -1310,7 +1310,7 @@ export function fallbackWebBrief(input: WebBriefInput, sources: readonly WebBrie
           counter.push(
             en
               ? `The price test is simple: if the probability returns toward ${before.toFixed(1)}%, the move is better read as a temporary shock than a repricing.`
-              : `가격 반증 조건은 분명하다. 확률이 변동 전 수준인 ${before.toFixed(1)}%로 되돌아가면 이번 움직임은 재평가가 아니라 일시적 충격으로 읽는 편이 맞다.`,
+              : `가격으로 반증할 조건은 분명하다. 확률이 변동 전 수준인 ${before.toFixed(1)}%로 되돌아가면 이번 움직임은 일시적 충격으로 읽는 편이 맞다.`,
           );
         }
       }
