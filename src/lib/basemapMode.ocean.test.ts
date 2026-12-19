@@ -180,16 +180,20 @@ describe("shouldEnableBasemapTerrain", () => {
     expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: TERRAIN_MIN_ZOOM })).toBe(true);
   });
 
-  it("regional zoom을 5.0까지 앞당겨 중동·한반도가 들어오는 순간 켠다", () => {
-    expect(TERRAIN_MIN_ZOOM).toBe(5);
+  it("regional zoom을 6.5까지 올려 저줌(지구본 전체~대륙)에서는 DEM 메쉬를 굽지 않는다", () => {
+    expect(TERRAIN_MIN_ZOOM).toBe(6.5);
     expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 4.99 })).toBe(false);
-    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 5 })).toBe(true);
-    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 5.4 })).toBe(true);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 5 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 6.49 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 6.5 })).toBe(true);
+    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 5.4 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 6.5 })).toBe(true);
   });
 
-  it("ultraLite intel은 줌 5를 넘겨도 계속 꺼 둔다", () => {
+  it("ultraLite는 지형 모드여도 줌 6.5를 넘겨도 DEM을 켜지 않는다", () => {
     expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 5, ultraLite: true })).toBe(false);
     expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 8, ultraLite: true })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 8, ultraLite: true })).toBe(false);
   });
 
   it("stays off when zoom is unknown (boot)", () => {
@@ -206,7 +210,7 @@ describe("applyBasemapTerrain", () => {
     expect(map.setTerrain).toHaveBeenCalledWith(null);
   });
 
-  it("enables DEM once zoomed in", () => {
+  it("enables DEM once zoomed in past 6.5", () => {
     const { map } = makeMap([]);
     map.getSource = () => ({});
     applyBasemapTerrain(map, "intel", { zoom: 7.2 });
@@ -215,13 +219,22 @@ describe("applyBasemapTerrain", () => {
     );
   });
 
-  it("일반 모드 intel은 줌 5.4에서도 DEM 기복을 켠다", () => {
+  it("저줌(6.5 미만)에서는 지형 모드여도 DEM을 켜지 않는다", () => {
     const { map } = makeMap([]);
     map.getSource = () => ({});
     applyBasemapTerrain(map, "intel", { zoom: 5.4 });
-    expect(map.setTerrain).toHaveBeenCalledWith(
-      expect.objectContaining({ source: "terrain-dem", exaggeration: 1.35 }),
-    );
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
+    const terrain = makeMap([]);
+    terrain.map.getSource = () => ({});
+    applyBasemapTerrain(terrain.map, "terrain", { zoom: 6.4 });
+    expect(terrain.map.setTerrain).toHaveBeenCalledWith(null);
+  });
+
+  it("ultraLite는 지형 모드라도 줌 7.2에서 DEM을 켜지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "terrain", { zoom: 7.2, ultraLite: true });
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
   });
 
   it("ultraLite intel은 줌 5.4에서도 DEM을 켜지 않는다", () => {

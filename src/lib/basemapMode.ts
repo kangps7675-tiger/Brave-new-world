@@ -206,10 +206,10 @@ export const TERRAIN_OCEAN_FILL = "rgb(158, 189, 255)";
 
 /**
  * 이 줌 미만에서 globe+DEM 은 수역 fill을 삼키고(지명만 남음)
- * 메인 스레드를 수 초씩 멈춘다. 지구본 전체 뷰(줌 0~4)에서는 끄고,
- * 중동·우크라이나·한반도가 들어오는 지역 뷰(줌 5)부터 산맥 기복을 입체로 켠다.
+ * 메인 스레드를 수 초씩 멈춘다. 지구본 전체~대륙이 한눈에 드는 저줌에서는 DEM 메쉬 굽기를
+ * 건너뛰고(setTerrain(null)), 산맥·고도가 실제로 눈에 들어오는 확대 구간(줌 6.5)부터 입체로 켠다.
  */
-export const TERRAIN_MIN_ZOOM = 5.0;
+export const TERRAIN_MIN_ZOOM = 6.5;
 
 /** 저줌 Natural Earth 래스터 — 육지 음영을 살리고 바다는 벡터 fill이 받친다. */
 const TERRAIN_NE_RASTER_OPACITY = [
@@ -232,6 +232,7 @@ export type BasemapMapLike = {
     layers?: { id: string; type?: string; "source-layer"?: string }[];
   } | undefined;
   setLayoutProperty: (layerId: string, name: string, value: unknown) => void;
+  getLayoutProperty?: (layerId: string, name: string) => unknown;
   setPaintProperty?: (layerId: string, name: string, value: unknown) => void;
   getLayer: (id: string) => unknown;
   setFog: (fog: BasemapFogSpec | null) => void;
@@ -540,7 +541,8 @@ export function shouldEnableBasemapTerrain(opts: {
   zoom?: number;
   ultraLite?: boolean;
 }): boolean {
-  if (opts.ultraLite && opts.mode !== "terrain") return false;
+  // 초경량 모드는 지형 모드여도 DEM 메쉬를 굽지 않는다 — 저사양에서 3D 고도가 가장 무겁다
+  if (opts.ultraLite) return false;
   const zoom = opts.zoom;
   if (zoom == null || !Number.isFinite(zoom) || zoom < TERRAIN_MIN_ZOOM) return false;
   return true;
@@ -1258,12 +1260,40 @@ export type BasemapSatelliteOptions = {
 };
 
 /**
+ * 위성·Blue Marble 래스터 레이어를 지우지 않고 visibility만 바꾼다.
+ * removeLayer로 지우면 소스와 MapLibre 타일·텍스처 캐시가 통째로 버려져
+ * 지형으로 돌아올 때 같은 타일을 처음부터 다시 받아 굽는다.
+ * 이미 같은 상태면 setLayoutProperty를 부르지 않는다(불필요한 레이아웃 재계산 방지).
+ */
+function setSatelliteLayerVisibility(
+  map: BasemapMapLike,
+  layerId: string,
+  visible: boolean,
+): void {
+  if (!map.getLayer(layerId)) return;
+  const next = visible ? "visible" : "none";
+  let current: unknown;
+  try {
+    current = map.getLayoutProperty?.(layerId, "visibility");
+  } catch {
+    current = undefined;
+  }
+  // 레이어를 만들 때 visibility를 적지 않으면 기본값은 visible이다
+  if ((current ?? "visible") === next) return;
+  try {
+    map.setLayoutProperty(layerId, "visibility", next);
+  } catch {
+    /* layout unsupported */
+  }
+}
+
+/**
  * 저줌 Blue Marble을 Esri 사진 바로 아래에 깐다. 지형(terrain) 모드면 초경량·저사양에서도
- * 켜 두어 저줌 육지·바다 색감을 유지한다. 꺼야 하면 레이어를 내린다.
+ * 켜 두어 저줌 육지·바다 색감을 유지한다. 꺼야 하면 레이어를 지우지 않고 숨김만 한다.
  */
 function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
   if (!enabled) {
-    if (map.getLayer(BLUE_MARBLE_LAYER_ID)) map.removeLayer?.(BLUE_MARBLE_LAYER_ID);
+    setSatelliteLayerVisibility(map, BLUE_MARBLE_LAYER_ID, false);
     return;
   }
   if (!map.getSource(BLUE_MARBLE_SOURCE_ID)) {
@@ -1277,6 +1307,7 @@ function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
     });
   }
   if (map.getLayer(BLUE_MARBLE_LAYER_ID)) {
+    setSatelliteLayerVisibility(map, BLUE_MARBLE_LAYER_ID, true);
     map.setPaintProperty?.(BLUE_MARBLE_LAYER_ID, "raster-opacity", BLUE_MARBLE_RASTER_OPACITY_EXPR);
     return;
   }
@@ -1307,7 +1338,8 @@ const appliedSatelliteSignature = new WeakMap<object, string>();
  *   비워 위성이 대낮 지형색으로 드러나고, 국경선은 밝게, 바탕지도 도로망은 숨긴다.
  *   야경·구름·국경·라벨·열점·속보 핀·항모는 그대로 위에 남는다.
  * - intel: 위성 지형을 쓰지 않는다. 시커먼 다크 벡터 지구본(MapLibre 기본 다크 톤) 위에
- *   야경·구름과 오버레이만 올라간다. 혹시 남아 있는 위성 레이어가 있으면 내린다.
+ *   야경·구름과 오버레이만 올라간다. 남아 있는 위성 레이어는 지우지 않고 visibility none으로
+ *   숨겨 둔다 — 지형으로 돌아올 때 같은 소스·레이어의 타일/텍스처 캐시를 그대로 다시 쓴다.
  */
 export function applyBasemapSatelliteImagery(
   map: BasemapMapLike,
@@ -1316,17 +1348,10 @@ export function applyBasemapSatelliteImagery(
 ): void {
   void opts;
   if (mode !== "terrain") {
-    try {
-      if (map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) {
-        map.removeLayer?.(SATELLITE_IMAGERY_LAYER_ID);
-      }
-      if (map.getLayer(BLUE_MARBLE_LAYER_ID)) {
-        map.removeLayer?.(BLUE_MARBLE_LAYER_ID);
-      }
-    } catch {
-      /* style 교체 중 */
-    }
-    appliedSatelliteSignature.delete(map as object);
+    // removeLayer 대신 숨김 — 레이어를 지우면 소스 타일 캐시가 버려져 지형 복귀 때 다시 받는다.
+    // 마지막 지형 서명은 지우지 않는다. 레이어가 살아 있으면 지형 복귀 시 visibility만 되살린다.
+    setSatelliteLayerVisibility(map, SATELLITE_IMAGERY_LAYER_ID, false);
+    setSatelliteLayerVisibility(map, BLUE_MARBLE_LAYER_ID, false);
     return;
   }
 
@@ -1335,7 +1360,12 @@ export function applyBasemapSatelliteImagery(
     appliedSatelliteSignature.get(map as object) === signature &&
     Boolean(map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) &&
     Boolean(map.getLayer(BLUE_MARBLE_LAYER_ID));
-  if (warm) return;
+  if (warm) {
+    // 숨겨 뒀던 레이어면 보이기만 되살린다 — paint·소스·타일은 손대지 않는다
+    setSatelliteLayerVisibility(map, SATELLITE_IMAGERY_LAYER_ID, true);
+    setSatelliteLayerVisibility(map, BLUE_MARBLE_LAYER_ID, true);
+    return;
+  }
   try {
     if (!map.getSource(SATELLITE_IMAGERY_SOURCE_ID)) {
       map.addSource?.(SATELLITE_IMAGERY_SOURCE_ID, {
@@ -1359,6 +1389,7 @@ export function applyBasemapSatelliteImagery(
         satelliteBeforeId(map),
       );
     } else {
+      setSatelliteLayerVisibility(map, SATELLITE_IMAGERY_LAYER_ID, true);
       map.setLayerZoomRange?.(SATELLITE_IMAGERY_LAYER_ID, TERRAIN_SATELLITE_LAYER_MIN_ZOOM, 24);
       map.setPaintProperty?.(SATELLITE_IMAGERY_LAYER_ID, "raster-opacity", paint["raster-opacity"]);
       // 톤이 남지 않게 나머지 래스터 속성도 매번 맞춘다

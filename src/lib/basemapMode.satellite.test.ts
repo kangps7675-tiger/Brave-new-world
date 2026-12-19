@@ -48,6 +48,7 @@ function makeMap(layers: LayerDef[]) {
       cur[name] = value;
       layouts.set(id, cur);
     }),
+    getLayoutProperty: (id: string, name: string) => layouts.get(id)?.[name],
     setPaintProperty: (id, name, value) => {
       const cur = paints.get(id) ?? {};
       cur[name] = value;
@@ -205,17 +206,61 @@ describe("지형(terrain) 위성 — 위성 지형 바탕", () => {
     expect(added).toHaveLength(0);
   });
 
-  it("인텔로 바꾸면 남아 있던 위성·Blue Marble 레이어를 내린다", () => {
+  it("인텔로 바꾸면 위성·Blue Marble 레이어를 지우지 않고 visibility none으로 숨긴다 (캐시 유지)", () => {
     const layers: LayerDef[] = [
       ...LIBERTY_LAYERS,
       { id: SATELLITE_IMAGERY_LAYER_ID, type: "raster" },
       { id: BLUE_MARBLE_LAYER_ID, type: "raster" },
     ];
-    const { map, removedLayers, added } = makeMap(layers);
+    const { map, removedLayers, added, layouts } = makeMap(layers);
     applyBasemapSatelliteImagery(map, "intel");
-    expect(removedLayers).toContain(SATELLITE_IMAGERY_LAYER_ID);
-    expect(removedLayers).toContain(BLUE_MARBLE_LAYER_ID);
+    expect(removedLayers).toHaveLength(0);
     expect(added).toHaveLength(0);
+    expect(layouts.get(SATELLITE_IMAGERY_LAYER_ID)?.["visibility"]).toBe("none");
+    expect(layouts.get(BLUE_MARBLE_LAYER_ID)?.["visibility"]).toBe("none");
+    // 레이어와 소스는 그대로 남아 있어 타일/텍스처 캐시를 다시 쓴다
+    expect(map.getLayer(SATELLITE_IMAGERY_LAYER_ID)).toBeDefined();
+    expect(map.getLayer(BLUE_MARBLE_LAYER_ID)).toBeDefined();
+  });
+
+  it("숨긴 뒤 지형으로 돌아오면 다시 받지 않고 visibility만 visible로 되살린다", () => {
+    const layers: LayerDef[] = [...LIBERTY_LAYERS];
+    const { map, added, layouts } = makeMap(layers);
+    const originalAddLayer = map.addLayer!;
+    map.addLayer = (layer, beforeId) => {
+      originalAddLayer(layer, beforeId);
+      layers.push({ id: String(layer.id), type: layer.type as string });
+    };
+    applyBasemapSatelliteImagery(map, "terrain");
+    const addedOnFirstTerrain = added.length;
+    expect(layouts.get(SATELLITE_IMAGERY_LAYER_ID)?.["visibility"]).toBeUndefined();
+
+    applyBasemapSatelliteImagery(map, "intel");
+    expect(layouts.get(SATELLITE_IMAGERY_LAYER_ID)?.["visibility"]).toBe("none");
+    expect(layouts.get(BLUE_MARBLE_LAYER_ID)?.["visibility"]).toBe("none");
+
+    const setPaint = vi.fn(map.setPaintProperty);
+    map.setPaintProperty = setPaint;
+    applyBasemapSatelliteImagery(map, "terrain");
+    // 레이어를 새로 올리거나 paint를 다시 칠하지 않고 보이기만 되살린다
+    expect(added).toHaveLength(addedOnFirstTerrain);
+    expect(setPaint).not.toHaveBeenCalled();
+    expect(layouts.get(SATELLITE_IMAGERY_LAYER_ID)?.["visibility"]).toBe("visible");
+    expect(layouts.get(BLUE_MARBLE_LAYER_ID)?.["visibility"]).toBe("visible");
+  });
+
+  it("이미 숨긴 레이어를 또 숨기거나 보이는 레이어를 또 보이게 하지 않는다", () => {
+    const layers: LayerDef[] = [
+      ...LIBERTY_LAYERS,
+      { id: SATELLITE_IMAGERY_LAYER_ID, type: "raster" },
+      { id: BLUE_MARBLE_LAYER_ID, type: "raster" },
+    ];
+    const { map } = makeMap(layers);
+    applyBasemapSatelliteImagery(map, "intel");
+    const setLayout = map.setLayoutProperty as unknown as ReturnType<typeof vi.fn>;
+    setLayout.mockClear();
+    applyBasemapSatelliteImagery(map, "intel");
+    expect(setLayout).not.toHaveBeenCalled();
   });
 
   it("산맥 음영이 이미 있으면 그 아래로 넣어 음영이 위성 위에서 빛을 만든다", () => {
@@ -359,10 +404,12 @@ describe("applyBasemapSatelliteImagery 다시 부르기", () => {
     applyBasemapSatelliteImagery(map, "terrain", { ultraLite: false });
     expect(paintCalls).toBe(afterFirst);
 
-    // 인텔로 바꾸면 위성 레이어를 내린다
+    // 인텔로 바꾸면 위성 레이어를 지우지 않고 숨긴다
     applyBasemapSatelliteImagery(map, "intel");
-    expect(map.getLayer(SATELLITE_IMAGERY_LAYER_ID)).toBeUndefined();
-    expect(map.getLayer(BLUE_MARBLE_LAYER_ID)).toBeUndefined();
+    expect(map.getLayer(SATELLITE_IMAGERY_LAYER_ID)).toBeDefined();
+    expect(map.getLayer(BLUE_MARBLE_LAYER_ID)).toBeDefined();
+    expect(map.getLayoutProperty?.(SATELLITE_IMAGERY_LAYER_ID, "visibility")).toBe("none");
+    expect(map.getLayoutProperty?.(BLUE_MARBLE_LAYER_ID, "visibility")).toBe("none");
   });
 });
 

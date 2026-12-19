@@ -363,6 +363,11 @@ function syncNightSide(
 /** 길·건물·면 불빛 레이어는 종류별 속성이 달라 느슨한 타입으로 넘긴다 */
 const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 
+/**
+ * 3D DEM 지형 — 저줌(지구본 전체)·초경량에서는 setTerrain(null)로 메쉬 굽기를 건너뛰고
+ * 확대 구간(TERRAIN_MIN_ZOOM 6.5 이상, 비초경량)에서만 켠다. 지금 상태와 같으면
+ * applyBasemapTerrain이 no-op 처리하므로 줌 프레임마다 불려도 setTerrain은 경계를 넘을 때만 불린다.
+ */
 function applyTerrainForMap(
   map: BasemapMapLike,
   mode: BasemapMode,
@@ -2660,6 +2665,24 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       map.off("idle", tryTerrain);
     };
   }, [mapLoaded, basemapMode, mapStyleUrl, terrainWanted]);
+
+  /**
+   * 저줌(지구본 전체)↔확대 경계를 넘을 때 3D DEM을 켜고 끈다.
+   * 줌 이벤트는 이동 중 매 프레임 오지만, applyBasemapTerrain의 현재 상태 비교 가드
+   * (getTerrain 또는 lastTerrainKey)가 이미 켜져/꺼져 있으면 no-op이므로 경계를 넘는 순간 한 번만 바뀐다.
+   * 상태(state)로 기다리지 않고 바로 반영해, 줌을 멈추기 전에도 확대 구간에서 산맥 기복이 살아난다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const m = map as unknown as BasemapMapLike;
+    const apply = () => applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
+    map.on("zoom", apply);
+    return () => {
+      map.off("zoom", apply);
+    };
+  }, [mapLoaded, mapStyleUrl]);
 
   /** 스타일 로드 후 fog·globe 재적용 (URL 교체 시) */
   useEffect(() => {
