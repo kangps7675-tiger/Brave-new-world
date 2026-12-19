@@ -8,7 +8,10 @@
  *  - 지정학 속보(`geo`): 모스 타전음 2초(필성 지시, 2026-12-19). 1kHz 높은 신호음으로
  *    «FLASH»를 모스 부호로 친다(..-. .-.. .- ... ....). 한 점이 약 42ms라 빠르고 또박또박하다.
  *  - 거시경제·투자(`macro`): 돈이 들어오는 소리. «차-칭». 동전이 쓸리는 짧은 잡음 뒤에
- *    높은 종 두 개가 4도 위로 올라간다. 매크로 발표·결과, 국책·인프라 투자, 1차 공시·FMS가 쓴다.
+ *    높은 종 두 개가 4도 위로 올라간다. 매크로 발표 결과·연결 시장 급변, 거시 큰 속보,
+ *    국책·인프라 투자, 1차 공시·FMS가 쓴다.
+ *  - 거시 일정(`schedule`): 발표 당일·전날 알림. 초인종처럼 «딩동» 두 음이 장3도 아래로 내려간다
+ *    (필성 지시, 2026-12-19). 일정은 결과가 아니라 예고라 입금음보다 순하게 둔다.
  *  - 폭락(`crash`): 뚝 떨어지는 하강음. 톱니파가 1.3kHz에서 110Hz로 0.34초에 내려앉고,
  *    끝에서 낮은 «쿵»이 받친다. 폴리마켓 급락, 실물 시장 급락, 증시 거래 정지 같은 속보가 쓴다.
  *  - 급등(`surge`): 맑게 위로 꺾여 올라가는 두 음. 폭락과 방향이 반대다.
@@ -21,7 +24,7 @@
  * 음량은 가장 큰 봉우리가 0.3을 넘지 않게 묶었다. 넘으면 헤드폰에서 찌른다.
  */
 
-export type AlertSoundFamily = "geo" | "macro" | "crash" | "surge";
+export type AlertSoundFamily = "geo" | "macro" | "schedule" | "crash" | "surge";
 export type AlertSoundGrade = "flash" | "urgent";
 
 export type ToneLayer = {
@@ -66,6 +69,7 @@ export const MORSE_FLASH_MS = 2_000;
 export const ALERT_VOICE_GAIN: Record<AlertSoundFamily, number> = {
   geo: 0.24,
   macro: 0.22,
+  schedule: 0.2,
   crash: 0.27,
   surge: 0.24,
 };
@@ -136,6 +140,16 @@ function macroVoice(grade: AlertSoundGrade): VoiceLayer[] {
   return [...cha, ...coinBell(50, 2_793.8, 260, 0.9)];
 }
 
+function scheduleVoice(grade: AlertSoundGrade): VoiceLayer[] {
+  // 딩(E6) — 동(C6). 맑은 종에 옥타브를 옅게 얹는다
+  const chime = (atMs: number, freq: number, durationMs: number, gain: number): VoiceLayer[] => [
+    { type: "tone", atMs, durationMs, freq, wave: "sine", gain: 0.7 * gain, attackMs: 4 },
+    { type: "tone", atMs, durationMs: Math.round(durationMs * 0.5), freq: freq * 2, wave: "sine", gain: 0.15 * gain, attackMs: 4 },
+  ];
+  if (grade === "flash") return [...chime(0, 1_318.5, 260, 1), ...chime(190, 1_046.5, 310, 1)];
+  return chime(0, 1_318.5, 280, 0.9);
+}
+
 function crashVoice(grade: AlertSoundGrade): VoiceLayer[] {
   if (grade === "flash") {
     return [
@@ -172,6 +186,8 @@ export function alertVoiceLayers(family: AlertSoundFamily, grade: AlertSoundGrad
       return geoVoice(grade);
     case "macro":
       return macroVoice(grade);
+    case "schedule":
+      return scheduleVoice(grade);
     case "crash":
       return crashVoice(grade);
     case "surge":

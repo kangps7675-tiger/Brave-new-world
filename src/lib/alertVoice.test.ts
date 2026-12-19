@@ -12,7 +12,7 @@ import {
   type ToneLayer,
 } from "./alertVoice";
 
-const FAMILIES: AlertSoundFamily[] = ["geo", "macro", "crash", "surge"];
+const FAMILIES: AlertSoundFamily[] = ["geo", "macro", "schedule", "crash", "surge"];
 const GRADES: AlertSoundGrade[] = ["flash", "urgent"];
 const tones = (family: AlertSoundFamily, grade: AlertSoundGrade = "flash") =>
   alertVoiceLayers(family, grade).filter((l): l is ToneLayer => l.type === "tone");
@@ -21,7 +21,7 @@ describe("Flash 경보음 길이와 음량", () => {
   it("지정학 모스는 2초, 나머지는 0.5초 안에 끝난다", () => {
     expect(alertVoiceEndMs("geo", "flash")).toBeGreaterThan(MORSE_FLASH_MS - 60);
     expect(alertVoiceEndMs("geo", "flash")).toBeLessThanOrEqual(MORSE_FLASH_MS);
-    for (const family of ["macro", "crash", "surge"] as const) {
+    for (const family of ["macro", "schedule", "crash", "surge"] as const) {
       for (const grade of GRADES) expect(alertVoiceEndMs(family, grade)).toBeLessThanOrEqual(ALERT_VOICE_MAX_MS);
     }
   });
@@ -68,6 +68,13 @@ describe("갈래마다 다른 소리", () => {
     expect(bells[1]!.atMs).toBeGreaterThan(bells[0]!.atMs);
     expect(bells[1]!.freq).toBeGreaterThan(bells[0]!.freq);
     expect(bells[0]!.freq).toBeGreaterThan(2_000);
+  });
+
+  it("거시 일정은 초인종처럼 딩동 — 두 음이 장3도 아래로 내려간다", () => {
+    const base = tones("schedule").filter((t) => t.freq < 2_000);
+    expect(base).toHaveLength(2);
+    expect(base[1]!.atMs).toBeGreaterThan(base[0]!.atMs);
+    expect(base[0]!.freq / base[1]!.freq).toBeCloseTo(1.26, 2);
   });
 
   it("폭락은 높은 데서 바닥으로 뚝 떨어지고, 급등은 위로 올라간다", () => {

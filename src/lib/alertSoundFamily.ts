@@ -26,6 +26,8 @@ export function alertSoundFamily(alert: AlertSoundInput): AlertSoundFamily {
   }
   const title = alert.title ?? "";
   const macroTitle = isMajorMacroTitle(title);
+  // 거시 일정(발표 당일·전날)은 결과가 아니라 예고다 — 딩동
+  if (alert.macro?.trigger === "imminent") return "schedule";
   if ((alert.macro || macroTitle) && CRASH_TITLE_RE.test(title)) return "crash";
   if (alert.macro || macroTitle) return "macro";
   if (alert.category === "capex" || alert.category === "filing") return "macro";

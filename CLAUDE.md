@@ -339,9 +339,10 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 
 ## Flash 경보음은 종류마다 다르다 (2026-12-19)
 
-필성 지시로 Flash 경보음을 네 갈래로 나눴다. 모두 Web Audio 합성이고 음원 파일은 없다. 소리는 `src/lib/alertVoice.ts`가 만들고, 어느 갈래인지는 `src/lib/alertSoundFamily.ts`가 고른다.
+필성 지시로 Flash 경보음을 다섯 갈래로 나눴다. 모두 Web Audio 합성이고 음원 파일은 없다. 소리는 `src/lib/alertVoice.ts`가 만들고, 어느 갈래인지는 `src/lib/alertSoundFamily.ts`가 고른다.
 - 지정학 속보(`geo`): 모스 타전음 2초. 1kHz 신호음으로 «FLASH»를 모스 부호로 친다. BGP 경보도 여기다.
-- 거시경제·투자(`macro`): 입금음 «차-칭». 동전 쓸리는 잡음 뒤에 높은 종 두 개가 4도 위로 올라간다. 매크로 일정·결과(`alert.macro`), 거시 큰 속보(`isMajorMacroTitle`), 국책 투자(`capex`), 1차 공시·FMS(`filing`)가 쓴다.
+- 거시경제·투자(`macro`): 입금음 «차-칭». 동전 쓸리는 잡음 뒤에 높은 종 두 개가 4도 위로 올라간다. 매크로 결과·연결 시장 급변(`alert.macro`의 `result`·`spike`), 거시 큰 속보(`isMajorMacroTitle`), 국책 투자(`capex`), 1차 공시·FMS(`filing`)가 쓴다.
+- 거시 일정(`schedule`): 발표 당일·전날 알림(`alert.macro.trigger === "imminent"`)은 초인종 «딩동». E6에서 C6로 내려가는 두 음, 0.5초.
 - 폭락(`crash`): 1.3kHz에서 110Hz로 뚝 떨어지는 하강음과 끝의 낮은 «쿵». 폴리마켓 급락, 실물 시장 급락, 거래 정지·뱅크런 같은 거시 속보.
 - 급등(`surge`): 위로 꺾여 올라가는 두 음. 폴리마켓 급등, 실물 시장 급등.
 - 세기는 둘이다. 위쪽 경보가 선 것은 `flash`(온전한 소리), 폴리마켓 카드만 뜨는 작은 급변은 `urgent`(같은 음색 한 번, 작게). 경보가 안 선 소식은 예전처럼 데이터 알림음(`playArrivalTick`)만 난다. 모스를 뺀 소리는 0.5초 안에 끝나고, 층 하나의 봉우리는 0.3 아래다.

@@ -45,7 +45,12 @@ describe("Flash 소리 갈래", () => {
     expect(flashAlertSoundKind(alertOf({ title: "BGP 경로 급감 · 이란", category: "flash", source: "RIPEstat" }))).toBe("geo");
   });
 
-  it("거시 발표·거시 큰 속보·국책 투자·1차 공시는 입금음(macro)이다", () => {
+  it("거시 일정(발표 당일·전날)은 딩동(schedule)이다", () => {
+    const imminent = { trigger: "imminent" } as unknown as FlashAlert["macro"];
+    expect(flashAlertSoundKind(alertOf({ title: "오늘 FOMC 발표", macro: imminent }))).toBe("schedule");
+  });
+
+  it("거시 결과·거시 큰 속보·국책 투자·1차 공시는 입금음(macro)이다", () => {
     const macro = { trigger: "result" } as unknown as FlashAlert["macro"];
     expect(flashAlertSoundKind(alertOf({ title: "FOMC 결과", macro }))).toBe("macro");
     expect(flashAlertSoundKind(alertOf({ title: "Fed cuts rates by 50 basis points" }))).toBe("macro");
