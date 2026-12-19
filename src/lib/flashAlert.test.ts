@@ -18,6 +18,7 @@ import {
   getFlashAlertState,
   pushFlashAlert,
   resetFlashAlert,
+  setFlashAlertBootHold,
   shouldFlashEdge,
   subscribeFlashAlert,
   type FlashAlert,
@@ -403,5 +404,31 @@ describe("국책·인프라 투자 금색 톤 (gold)", () => {
     expect(flashTone(pushed!)).toBe("gold");
     expect(getFlashAlertState().banner?.category).toBe("capex");
     expect(getFlashAlertState().edge?.category).toBe("capex");
+  });
+});
+
+describe("부팅 로딩 중 Flash 보류 (2026-12-19)", () => {
+  beforeEach(() => {
+    resetFlashAlert();
+  });
+  afterEach(() => {
+    setFlashAlertBootHold(false);
+  });
+
+  it("로딩 중에는 배너·테두리를 세우지 않는다", () => {
+    setFlashAlertBootHold(true);
+    const pushed = pushFlashAlert({ kind: "breaking", title: "로딩 중에 들어온 속보" }, 2_000);
+    expect(pushed).toBeNull();
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(getFlashAlertState().edge).toBeNull();
+  });
+
+  it("로딩이 걷히면 뒤에 들어온 속보는 그대로 Flash로 선다", () => {
+    setFlashAlertBootHold(true);
+    expect(pushFlashAlert({ kind: "breaking", title: "로딩 중 속보" }, 2_000)).toBeNull();
+    setFlashAlertBootHold(false);
+    const pushed = pushFlashAlert({ kind: "breaking", title: "로딩 뒤 새 속보" }, 3_000);
+    expect(pushed).not.toBeNull();
+    expect(getFlashAlertState().banner?.title).toBe("로딩 뒤 새 속보");
   });
 });

@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { ConflictEvent, FirmsFire } from "@/data/geoTypes";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
+import { repairMaritimeAlert } from "@/lib/maritimeAlertCoords";
 import { parseNavareaApiPayload, type NavareaFeaturePoint } from "@/lib/navareaHatch";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
 import type { CrossStraitSignalPayload } from "@/lib/crossStraitSignal";
@@ -465,7 +466,12 @@ export function useLiveGeoFeedPolling({
       const res = await fetch("/api/ukmto", { cache: "no-store" });
       if (!res.ok) throw new Error(`ukmto HTTP ${res.status}`);
       const payload = (await res.json()) as { incidents?: UkmtoIncidentPoint[] };
-      const next = reuseEmpty(payload.incidents);
+      // 원천이 좌표를 잘못 적어 육지에 찍히는 경보(#248)는 detail·place로 해상 좌표를 복원한다.
+      // 복원할 수 없으면 pinHidden — 목록·원문은 그대로 돌리고 지도 핀만 숨긴다.
+      const repaired = Array.isArray(payload.incidents)
+        ? payload.incidents.map((incident) => repairMaritimeAlert(incident))
+        : payload.incidents;
+      const next = reuseEmpty(repaired);
       setUkmtoIncidents((prev) => (sameContent(prev, next) ? prev : next));
       setUkmtoStatus((prev) => (prev === "ok" ? prev : "ok"));
     } catch {

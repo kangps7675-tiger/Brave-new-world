@@ -269,6 +269,8 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     const radiusDeg = ukmtoRadiusDegForZoom(mapZoom ?? 0);
     const out: TransportPath[] = [];
     for (const incident of ukmtoIncidents) {
+      // 복원 불가능한 육지 좌표(원천 오타)는 지도 핀만 찍지 않는다
+      if (incident.pinHidden) continue;
       out.push(...ukmtoIncidentToHatchPaths(incident, radiusDeg));
     }
     return out;

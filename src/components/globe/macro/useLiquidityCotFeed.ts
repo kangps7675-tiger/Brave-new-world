@@ -57,12 +57,16 @@ export function resetLiquidityCotFeedCacheForTest(): void {
   inflight = null;
 }
 
-export function useLiquidityCotFeed(): FeedState & { loading: boolean } {
+export function useLiquidityCotFeed(
+  /** false면 아직 부르지 않는다 — 접힌 줄·첫 화면 뒤로 미룰 때 */
+  enabled: boolean = true,
+): FeedState & { loading: boolean } {
   const cached = cache && Date.now() - cache.at < TTL_MS ? cache.state : null;
   const [state, setState] = useState<FeedState>(cached ?? { liquidity: null, cot: null, auctions: null });
   const [loading, setLoading] = useState(cached === null);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     if (cache && Date.now() - cache.at < TTL_MS) {
       setState(cache.state);
       setLoading(false);
@@ -82,7 +86,7 @@ export function useLiquidityCotFeed(): FeedState & { loading: boolean } {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [enabled]);
 
   return { ...state, loading };
 }

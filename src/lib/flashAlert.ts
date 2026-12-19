@@ -455,6 +455,7 @@ export function shouldFlashEdge(
 export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now()): FlashAlert | null {
   if (!input.title?.trim()) return null;
   if (isLandingCurtainActive()) return null;
+  if (bootHold) return null;
   const alert = normalize(input, now);
   // 같은 사건은 한 번만 — 다른 매체가 이어 냈거나 제목만 고쳐 다시 올라온 글은 새 알림이 아니다.
   if (hasRecentEventAlert(alert, now)) return null;
@@ -510,9 +511,29 @@ export function subscribeFlashAlert(listener: () => void): () => void {
   };
 }
 
+/**
+ * 부팅 로딩이 끝나기 전 — Flash를 세우지 않는다(2026-12-19 사용자 지시
+ * "로딩중에 flash 속보 뜨지 않아야 함").
+ *
+ * 로딩 중에는 지구본·데이터가 채워지며 목록이 여러 번 바뀌엔 오탐과 묵은 소식이 섞인다.
+ * 그때 배너·테두리·소리가 터지면 첫 화면이 소음이 된다. 로딩이 걷힌(Http 로딩 화면이
+ * 내려가고 지구본·첫 데이터가 준비된) 뒤에 새로 들어오는 변화만 Flash로 띄운다.
+ * 이 함수는 순수 모듈 상태를 안 바꿀 뿐이고, 화면(FlashAlertOverlay)은 suspended로 따로 막는다.
+ */
+let bootHold = false;
+
+export function setFlashAlertBootHold(hold: boolean): void {
+  bootHold = hold;
+}
+
+export function isFlashAlertBootHold(): boolean {
+  return bootHold;
+}
+
 /** 테스트 전용 */
 export function resetFlashAlert(): void {
   resetEventMemory();
   state = EMPTY;
   listeners.clear();
+  bootHold = false;
 }

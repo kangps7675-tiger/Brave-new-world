@@ -11,7 +11,15 @@ import {
   type ChromeSearchHit,
 } from "@/lib/chromeSearch";
 import dynamic from "@/lib/clientDynamic";
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { NewsPerspectivesPanel } from "@/components/NewsPerspectivesPanel";
 import {
@@ -52,6 +60,7 @@ import {
 
 import { useCompactUi } from "@/hooks/useCompactUi";
 import { usePhoneUi } from "@/hooks/usePhoneUi";
+import { useDeferredMount } from "@/hooks/useDeferredMount";
 import { useDeviceProfile } from "@/hooks/deviceProfile";
 import {
   buildCompactPrefs,
@@ -146,9 +155,14 @@ import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
 import { subscribeFilingsDock, getFilingsDockRequest } from "@/lib/filingDockStore";
-import { armArrivalAudioWake } from "@/lib/arrivalSound";
+import { armAlertAudioWake } from "@/lib/soundWake";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
-import type { FlashAlert } from "@/lib/flashAlert";
+import {
+  clearFlashEdge,
+  dismissFlashBanner,
+  setFlashAlertBootHold,
+  type FlashAlert,
+} from "@/lib/flashAlert";
 import { newsStreamItemForAlert } from "@/lib/news/flashAlertDossier";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
@@ -172,6 +186,14 @@ const DeepReportSidebar = dynamic(
 /** 메일 신청 창 — 누를 때만 받는다. 첫 화면 청크에 랜딩 폼을 싣지 않는다 */
 const BriefingSignupDialog = dynamic(
   () => import("@/components/globe/BriefingSignupDialog").then((m) => m.BriefingSignupDialog),
+  { ssr: false },
+);
+/**
+ * 조직도·인물동향 — 페이지로 나가지 않고 지구본 위에 창으로 연다(누를 때만 청크를 받는다).
+ * 지구본을 내리지 않으므로 돌아올 때 로딩이 다시 걸리지 않는다(2026-12-19).
+ */
+const LeadershipOverlay = dynamic(
+  () => import("@/components/leadership/LeadershipOverlay").then((m) => m.LeadershipOverlay),
   { ssr: false },
 );
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
@@ -810,6 +832,15 @@ export function GlobeDashboard({
   const isCompactUi = useCompactUi();
   // 폰: 지구본을 mount하지 않고 텍스트/알림 뷰만. 태블릿/데스크톱만 3D 지구본.
   const isPhoneUi = usePhoneUi();
+  /**
+   * 첫 화면이 그려진 뒤에 켜는 무거운 감시자·보조 자료 — 첫 페인트에 요청이 몰리지 않게 한다
+   * (2026-12-19 "초기 로딩이 체감상 여전히 크다" — 첫 3초에 50개 넘는 API가 겹쳤다).
+   */
+  const deferredHeavyReady = useDeferredMount({ delayMs: 1_800, timeoutMs: 5_000 });
+  /** 조직도·인물동향 창 — 지구본 위에 띄운다(페이지를 옮기지 않아 지구본이 살아 있다) */
+  const [leadershipOpen, setLeadershipOpen] = useState(false);
+  const openLeadership = useCallback(() => setLeadershipOpen(true), []);
+  const closeLeadership = useCallback(() => setLeadershipOpen(false), []);
   /** HUD 숨기기 — 지구본만 남기고 화면 UI를 감춘다 (H 키 또는 왼쪽 아래 눈 단추) */
   const [hudHidden, setHudHidden] = useState(false);
   /** 768px 미만 — 첫 화면을 지구본 대신 사건 카드 피드로 (폰은 MobileHomeView의 첫 탭) */
@@ -1003,6 +1034,26 @@ export function GlobeDashboard({
   const [globeReady, setGlobeReady] = useState(false);
   const [showIntroHint, setShowIntroHint] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /**
+   * 부팅 로딩이 끝나기 전에는 Flash 속보(배너·테두리·소리)를 띄우지 않는다
+   * (2026-12-19 사용자 지시 "로딩중에 flash 속보 뜨지 않아야 함").
+   * 로딩 중에는 목록이 여러 번 바뀌어 묵은 소식·오탐이 섞이므로, 지구본과 첫 데이터가
+   * 준비된 뒤에 새로 들어오는 변화만 Flash로 띄운다. 폰은 지구본을 안 띄우므로
+   * globeReady를 기다리지 않는다.
+   */
+  const flashBootHold =
+    bootOverlayUp ||
+    landingCurtainActive ||
+    isLoading ||
+    (!isPhoneUi && !globeReady && !loadError);
+  useEffect(() => {
+    setFlashAlertBootHold(flashBootHold);
+    if (flashBootHold) {
+      dismissFlashBanner();
+      clearFlashEdge();
+    }
+    return () => setFlashAlertBootHold(false);
+  }, [flashBootHold]);
   const showLanguageGate =
     langChoiceChecked &&
     !langChoiceDone &&
@@ -1944,12 +1995,17 @@ export function GlobeDashboard({
   } = layerPrefs;
 
   /**
-   * 진영색 마스터 스위치. 꺼지면 진영 음영(블록·CRINK 허브/위성국)과 전선 통제면을
-   * 한꺼번에 끈 것으로 본다. 개별 설정값은 그대로라 다시 켜면 돌아온다.
+   * 진영색 스위치 — 진영 음영(블록·CRINK 허브/위성국 면)만 끈다.
+   * 개별 설정값은 그대로라 다시 켜면 돌아온다.
+   *
+   * 전선(showUkraineControl)은 진영색과 따로 산다(2026-12-19 사용자 지시).
+   * 예전에는 진영색을 끄면 전선·점령 경계까지 같이 사라졌고, 그 상태에서 하단
+   * 「전선」 체크박스를 눌러도 켜지지 않았다("진영색 끄면 다 꺼진다").
+   * 영토 채우기와 전선 선·경계는 다른 것이므로 스위치를 나눈다.
    */
   const showFactionColors = layerPrefs.showFactionColors !== false;
   const showAlliedBlocs = showAlliedBlocsPref && showFactionColors;
-  const showUkraineControl = showUkraineControlPref && showFactionColors;
+  const showUkraineControl = showUkraineControlPref;
 
   /** 올리기 직전 반증 탐색용 — RSS·LiveUA 텍스트. 없으면 게이트가 queried:false */
   const intelDisconfirmCorpus = useMemo(
@@ -4596,13 +4652,15 @@ export function GlobeDashboard({
     [labelPlaces],
   );
 
-  /** 에너지 시설 지진·열점 이상 — 지도 마커와 상황판 패널이 같은 응답을 쓴다. 평시에는 빈 목록이다. */
-  const energyAnomalies = useEnergyAnomalies();
+  /** 에너지 시설 지진·열점 이상 — 지도 마커와 상황판 패널이 같은 응답을 쓴다. 평시에는 빈 목록이다.
+   * 첫 화면 뒤로 미룬다(첫 페인트 때 /api/layers/energy-anomalies 요청을 겹치지 않게). */
+  const energyAnomalies = useEnergyAnomalies(deferredHeavyReady);
   /**
    * 1차 공시·FMS — 우측 도크 「공시·FMS」 칸과 시안 Flash 감시자가 같은 응답을 쓴다.
    * 도크 칸을 열지 않아도 새 8-K·FMS가 들어오면 시안 배너로 알리려고 여기서 받는다.
+   * 두 응답은 첫 화면이 그려진 뒤로 미룬다.
    */
-  const filingLive = useSecDscaLive();
+  const filingLive = useSecDscaLive(deferredHeavyReady);
   useEffect(() => {
     noteFilingSnapshot({
       sec: filingLive.sec.kind === "ok" ? filingLive.sec.payload.items : null,
@@ -6599,8 +6657,9 @@ export function GlobeDashboard({
     [aisVessels.length, civAircraft.length, deskNewsPool.length, firmsFires.length, milAircraft.length],
   );
 
-  // 속보음은 첫 터치 뒤에야 난다 — 브라우저가 소리를 잠가 두기 때문이다
-  useEffect(() => armArrivalAudioWake(), []);
+  // 속보·급변·Flash 알림음은 첫 터치 뒤에야 난다 — 브라우저가 모든 AudioContext를 잠가 둔다.
+  // 두 소리 문맥(arrivalSound·spikeSound)을 한 자리에서 첫 제스처마다 깨워 둔다.
+  useEffect(() => armAlertAudioWake(), []);
   // 속보 배너가 날아갈 좌표를 내용에서 다시 맞출 때 쓸 세계 도시 사전을 미리 받아 둔다
   useEffect(() => {
     void preloadFlashLocationWorld();
@@ -6837,6 +6896,7 @@ export function GlobeDashboard({
       {!isPhoneUi ? (
       <DashboardTopChrome
         intelSheetOpen={intelSheetOpen}
+        onOpenLeadership={openLeadership}
         entryGate={entryGate}
         showModePicker={showModePicker || showSceneMissionPicker || showPurposeJobGate}
         viewerMode={viewerMode}
@@ -7557,9 +7617,8 @@ export function GlobeDashboard({
 
 
         {/* 내 나라에 닿는 것 — 오른쪽 컨트롤 묶음 밖에 둔다. 묶음은 상단 바·수신함에 가려 클릭이 막힌다 */}
-        {!landingCurtainActive && deskOpenId == null ? (
-          <CountryImpactPanel lang={labelLanguage} onFocus={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)} />
-        ) : null}
+        {/* 「내 나라 영향」 한 줄 국가 칩 — 기본은 접힌 칩만 두고, 누를 때만 나라 카드를 연다.
+            왼쪽 시장 기둥 안에 쌓아 두어 왼쪽 도크·시장 카드를 가리지 않는다(2026-12-19). */}
 
         {strikeParchmentId != null
           ? (() => {
@@ -8038,6 +8097,7 @@ export function GlobeDashboard({
             {/* 새 소식이 들어오면 화면 테두리가 먼저 반응한다 — 지도 위에 겹치는 고정 층이라 이 자리에서 띄운다 */}
             <FlashAlertOverlay
               lang={labelLanguage}
+              suspended={flashBootHold}
               onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
               onOpenBreakingDossier={openAlertDossier}
             />
@@ -8047,7 +8107,7 @@ export function GlobeDashboard({
               counts={liveTelemetryCounts}
               onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
             />
-            <PipelineHealthStrip lang={labelLanguage} />
+            {deferredHeavyReady ? <PipelineHealthStrip lang={labelLanguage} /> : null}
           </>
         }
         externalLayerChips={
@@ -8451,8 +8511,11 @@ export function GlobeDashboard({
 
       </NewsStreamProvider>
 
-      {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다 */}
-      <MacroBannerWatcher lang={labelLanguage} enabled={!landingCurtainActive} />
+      {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다.
+          첫 화면이 그려진 뒤에 켠다 — 마운트 즉시 요청을 쏘는 감시자들이 첫 페인트에 몰리지 않게. */}
+      {deferredHeavyReady ? (
+        <MacroBannerWatcher lang={labelLanguage} enabled={!landingCurtainActive} />
+      ) : null}
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
@@ -8460,17 +8523,24 @@ export function GlobeDashboard({
       <FilingA4Host lang={labelLanguage} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
-      {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 */}
-      <MarketSurgeWatcher enabled={!landingCurtainActive} />
+      {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 — 첫 화면 뒤에 켠다 */}
+      {deferredHeavyReady ? <MarketSurgeWatcher enabled={!landingCurtainActive} /> : null}
       {/* 유럽 전력 도매가 급등(보라)·BGP 프리픽스 급락(주황) 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
-      <GridBgpFlashWatcher enabled={!landingCurtainActive} />
-      <CommodityPolymarketChart lang={labelLanguage} />
+      {deferredHeavyReady ? <GridBgpFlashWatcher enabled={!landingCurtainActive} /> : null}
+      {deferredHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}
       {/* 왼쪽 사이드 중앙 아래 — 예측시장·선물옵션환율 창과 GPS 재밍 급증 카드를 한 기둥에 쌓는다 */}
+      {/* 왼쪽 아이콘 도크(왼쪽 6px + 58px)를 가리지 않도록 그 오른쪽(4.5rem)에서 시작한다.
+          예전에는 left-3(12px)이라 시장 카드가 도크 아이콘 위에 덮였다(2026-12-19 HUD 겹침). */}
       {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (
         <div
           data-left-markets-dock
-          className={`cv-desktop-only pointer-events-none fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 ${zc("mapControl")} flex max-h-[calc(100dvh-var(--bottom-intel-stack-clearance,3.25rem)-3.5rem-5.5rem)] flex-col items-start gap-2 sm:left-4`}
+          className={`cv-desktop-only pointer-events-none fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-[4.5rem] ${zc("mapControl")} flex max-h-[calc(100dvh-var(--bottom-intel-stack-clearance,3.25rem)-3.5rem-5.5rem)] flex-col items-start gap-2`}
         >
+          <CountryImpactPanel
+            lang={labelLanguage}
+            stacked
+            onFocus={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)}
+          />
           <MarketMoversCard
             markets={bannerMarkets}
             news={moverNews}
@@ -8493,6 +8563,12 @@ export function GlobeDashboard({
           ) : null}
         </div>
       )}
+      {/* 조직도·인물동향 — 지구본을 내리지 않고 그 위에 포털로 띄운다. 닫으면 즉시 지구본 */}
+      {leadershipOpen ? (
+        <Suspense fallback={null}>
+          <LeadershipOverlay onClose={closeLeadership} />
+        </Suspense>
+      ) : null}
     </main>
     </LocaleProvider>
   );

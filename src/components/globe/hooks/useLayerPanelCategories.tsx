@@ -2216,8 +2216,8 @@ export function useLayerPanelCategories({
             id: "faction-colors",
             label: "진영색",
             detail: layerPrefs.showFactionColors
-              ? "진영 음영과 전선 통제면을 보입니다"
-              : "꺼짐 · 진영 음영과 전선 통제면을 한꺼번에 숨김",
+              ? "진영별 영토 음영을 보입니다 (전선은 따로)"
+              : "꺼짐 · 진영 음영을 숨김 (전선은 따로 켜짐)",
             checked: layerPrefs.showFactionColors,
             onChange: setShowFactionColors,
             accent: "blue",

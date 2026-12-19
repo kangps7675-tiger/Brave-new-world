@@ -528,7 +528,8 @@ export function LiquidityCotBody({
 
 export function LiquidityCotStrip({ lang }: { lang: LabelLanguage }) {
   const [open, setOpen] = useState(false);
-  const { liquidity, cot, auctions, loading } = useLiquidityCotFeed();
+  // 접혀 있는 동안에는 부르지 않는다 — 펼칠 때 받는다
+  const { liquidity, cot, auctions, loading } = useLiquidityCotFeed(open);
   return (
     <LiquidityCotBody
       lang={lang}

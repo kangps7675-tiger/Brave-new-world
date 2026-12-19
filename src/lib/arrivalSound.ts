@@ -9,15 +9,14 @@
  *    아래에 둔다 — 폴리마켓 급변 카드가 화면을 잡을 때 속보음이 그 위를 덮으면 안 된다.
  *
  * 규칙
- *  - 앱 음소거(cv-sound-enabled)와 모션 줄이기를 모두 따른다. 움직임을 줄이려는 사람에게
- *    소리로 놀라게 하지 않는다.
+ *  - 앱 음소거(cv-sound-enabled)를 따른다. 모션 줄이기는 번짐·펄스 모션에만 적용하고
+ *    소리는 막지 않는다.
  *  - 브라우저가 AudioContext를 잠가 두면(사용자가 아직 화면을 만지지 않았다) 조용히
  *    건너뛰고 false. 에러도 콘솔도 남기지 않는다. 화면 표시는 그대로 뜬다.
  *  - 데이터 알림은 소리 쿨다운을 이 모듈이 혼자 지킨다. 여러 채널이 한꺼번에 도착해도 한 번만.
  *    속보 알림은 그 쿨다운을 이긴다 — 방금 데이터 알림이 울렸어도 속보는 읽어야 한다.
  */
 
-import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 
 export type ArrivalNote = {
@@ -162,9 +161,10 @@ function strikeNotes(ctx: AudioContext, notes: ArrivalNote[], master: number): b
 }
 
 function canSound(): boolean {
-  if (!readSoundEnabled()) return false;
-  if (prefersReducedMotion()) return false;
-  return true;
+  // 소리는 "모션 줄이기"의 대상이 아니다(2026-12-19) — 번짐·펄스 같은 움직임만 줄이고,
+  // "알림이 왔다"는 소리는 음소거를 누르지 않은 한 낸다. 예전에는 OS의 모션 줄이기가 켜져
+  // 있으면 도착 알림음이 통째로 꺼져 Flash 알림이 조용했다.
+  return readSoundEnabled();
 }
 
 /**

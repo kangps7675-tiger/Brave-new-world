@@ -146,10 +146,11 @@ describe("M2 유동성 그래프", () => {
     expect(html).not.toContain("data-m2-chart");
   });
 
-  it("전체 컴포넌트의 첫 렌더(서버)는 불러오는 중이다", () => {
+  it("전체 컴포넌트의 첫 렌더(서버)는 접힌 한 줄이다 — 펼칠 때만 자료를 받는다", () => {
     const html = renderToStaticMarkup(createElement(M2LiquidityChart, { lang: "ko" }));
     expect(html).toContain("data-m2-liquidity");
-    expect(html).toContain("data-m2-loading");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("data-m2-loading");
   });
 
   it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {

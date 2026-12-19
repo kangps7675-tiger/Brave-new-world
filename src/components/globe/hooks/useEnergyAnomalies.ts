@@ -78,7 +78,7 @@ function sameOkState(a: EnergyAnomaliesState, b: EnergyAnomaliesState): boolean 
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export function useEnergyAnomalies(): { state: EnergyAnomaliesState; refresh: () => void } {
+export function useEnergyAnomalies(enabled: boolean = true): { state: EnergyAnomaliesState; refresh: () => void } {
   const [state, setState] = useState<EnergyAnomaliesState>({ kind: "loading" });
   const aliveRef = useRef(true);
 
@@ -117,6 +117,8 @@ export function useEnergyAnomalies(): { state: EnergyAnomaliesState; refresh: ()
   }, []);
 
   useEffect(() => {
+    // false면 아직 부르지 않는다 — 첫 화면이 그려진 뒤에 켜진다
+    if (!enabled) return undefined;
     aliveRef.current = true;
     void pull();
     const timer = window.setInterval(() => void pull(), REFRESH_MS);
@@ -124,7 +126,7 @@ export function useEnergyAnomalies(): { state: EnergyAnomaliesState; refresh: ()
       aliveRef.current = false;
       window.clearInterval(timer);
     };
-  }, [pull]);
+  }, [pull, enabled]);
 
   const refresh = useCallback(() => {
     void pull();

@@ -320,13 +320,14 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
 
 export function M2LiquidityChart({
   lang,
-  defaultOpen = true,
+  /** 첫 화면에는 접어 둔다 — 펼칠 때만 자료를 받는다(2026-12-19 첫 화면 경량화) */
+  defaultOpen = false,
 }: {
   lang: LabelLanguage;
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const { payload, loading } = useM2Liquidity();
+  const { payload, loading } = useM2Liquidity(open);
   return (
     <M2LiquidityChartBody
       lang={lang}

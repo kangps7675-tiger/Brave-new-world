@@ -54,14 +54,27 @@ describe("decideFlyThenOpen — 언제 연기하고 언제 바로 여는가", ()
     expect(d).toEqual({ kind: "open-now", reason: "already-there" });
   });
 
-  it("같은 좌표라도 멀리서 보고 있으면 날아간다", () => {
+  it("멀리서 보고 있으면 날아간다 — 다만 지금 높이를 유지한다(위성 바닥으로 꽂지 않는다)", () => {
     const d = decideFlyThenOpen({
-      coords: { lat: HORMUZ.lat, lng: HORMUZ.lng },
-      camera: { ...HORMUZ, altitude: 4 },
+      coords: HORMUZ,
+      camera: SEOUL,
       globeReady: true,
       reducedMotion: false,
     });
     expect(d.kind).toBe("fly-then-open");
+    if (d.kind !== "fly-then-open") return;
+    expect(d.altitude).toBe(SEOUL.altitude);
+    expect(d.altitude).toBeGreaterThanOrEqual(2.9);
+  });
+
+  it("같은 자리에서 제자리면 지도를 흔들지 않고 연다", () => {
+    const d = decideFlyThenOpen({
+      coords: HORMUZ,
+      camera: { ...HORMUZ, altitude: 4 },
+      globeReady: true,
+      reducedMotion: false,
+    });
+    expect(d).toEqual({ kind: "open-now", reason: "already-there" });
   });
 
   it("먼 카드는 900ms 안에 착지하고, 35~45° 틸트로 꽂힌다", () => {
@@ -78,7 +91,7 @@ describe("decideFlyThenOpen — 언제 연기하고 언제 바로 여는가", ()
     expect(d.durationMs).toBeLessThanOrEqual(FLY_OPEN.maxMs);
     expect(d.pitch).toBeGreaterThanOrEqual(LANDING_PITCH_MIN);
     expect(d.pitch).toBeLessThanOrEqual(LANDING_PITCH_MAX);
-    expect(d.altitude).toBe(0.5);
+    expect(d.altitude).toBe(SEOUL.altitude);
     // 먼 이동은 이동 방향을 바라보고 착지한다(지구를 돌려 세운다)
     expect(d.bearing).toBeGreaterThan(180);
     expect(d.bearing).toBeLessThan(300);

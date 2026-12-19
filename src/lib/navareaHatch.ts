@@ -2,6 +2,7 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { GeoJsonGeometry, TransportPath } from "@/data/geoTypes";
 import { geometryToAccentOutlineAndHatch } from "@/lib/disputeHatch";
 import type { MilitaryWarningZone } from "@/lib/militaryZonePolygons";
+import { isDeepInlandPoint } from "@/lib/maritimeAlertCoords";
 
 /**
  * NAVAREA in-force → 보라색 폴리곤/선 (UKMTO 흑백 원 빗금과 구분).
@@ -138,6 +139,8 @@ export function navareaFeaturesToPaths(
 ): TransportPath[] {
   const out: TransportPath[] = [];
   for (const f of features) {
+    // 해양 경보인데 명백히 내륙 깊숙한 좌표(원천 오타)는 지도에 찍지 않는다(2026-12-19)
+    if (typeof f.lat === "number" && typeof f.lng === "number" && isDeepInlandPoint(f.lat, f.lng)) continue;
     out.push(...featureToPaths(f));
   }
   return out;

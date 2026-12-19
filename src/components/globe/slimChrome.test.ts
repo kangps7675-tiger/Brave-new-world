@@ -49,8 +49,9 @@ describe("상단 슬림화와 왼쪽 독", () => {
     for (const id of ["route-risk-open", "deep-report-open", "my-index-toggle"]) {
       expect(dock).toContain(`id: "${id}"`);
     }
-    // 조직도는 링크로 남는다
-    expect(dock).toContain('href: "/leadership"');
+    // 조직도는 지구본 위 창으로 열 수 있게 onPress를 받고, 없으면 예전처럼 /leadership 링크로 남는다
+    expect(dock).toContain('href: onOpenLeadership ? undefined : "/leadership"');
+    expect(dock).toContain("onOpenLeadership");
   });
 
   it("레이어 서랍 단추는 독에서 빠지고, 다섯 레이어는 지구본 위 칩이 맡는다", () => {

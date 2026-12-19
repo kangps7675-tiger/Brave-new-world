@@ -52,7 +52,7 @@ export function resetSecDscaLiveCacheForTest(): void {
   dscaInflight = null;
 }
 
-export function useSecDscaLive(): { sec: SecFeedState; dsca: DscaFeedState } {
+export function useSecDscaLive(enabled: boolean = true): { sec: SecFeedState; dsca: DscaFeedState } {
   const [sec, setSec] = useState<SecFeedState>(() => {
     const cached = fresh(secCache);
     return cached ? { kind: "ok", payload: cached } : { kind: "loading" };
@@ -63,6 +63,8 @@ export function useSecDscaLive(): { sec: SecFeedState; dsca: DscaFeedState } {
   });
 
   useEffect(() => {
+    // false면 아직 부르지 않는다 — 첫 화면이 그려진 뒤에 켜진다
+    if (!enabled) return undefined;
     let alive = true;
 
     const loadSec = (): Promise<void> => {
@@ -114,7 +116,7 @@ export function useSecDscaLive(): { sec: SecFeedState; dsca: DscaFeedState } {
       alive = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [enabled]);
 
   return { sec, dsca };
 }

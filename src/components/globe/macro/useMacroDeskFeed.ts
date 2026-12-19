@@ -33,12 +33,16 @@ export function resetMacroDeskFeedCacheForTest(): void {
   inflight = null;
 }
 
-export function useMacroDeskFeed(): { payload: MacroDeskPayload | null; loading: boolean } {
+export function useMacroDeskFeed(
+  /** false면 아직 부르지 않는다 — 접힌 줄·첫 화면 뒤로 미룰 때 */
+  enabled: boolean = true,
+): { payload: MacroDeskPayload | null; loading: boolean } {
   const cached = cache && Date.now() - cache.at < TTL_MS ? cache.payload : null;
   const [payload, setPayload] = useState<MacroDeskPayload | null>(cached);
   const [loading, setLoading] = useState(cached === null);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     if (cache && Date.now() - cache.at < TTL_MS) {
       setPayload(cache.payload);
       setLoading(false);
@@ -60,7 +64,7 @@ export function useMacroDeskFeed(): { payload: MacroDeskPayload | null; loading:
     return () => {
       alive = false;
     };
-  }, []);
+  }, [enabled]);
 
   return { payload, loading };
 }

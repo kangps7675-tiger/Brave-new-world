@@ -1100,9 +1100,10 @@ export function MacroDeskBody({
 }
 
 export function MacroDeskStrip({ lang }: { lang: LabelLanguage }) {
-  const [open, setOpen] = useState(true);
+  // 첫 화면에는 접어 둔다 — 펼칠 때만 자료를 받는다(2026-12-19 첫 화면 경량화)
+  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<MacroDeskIndicatorId[]>([]);
-  const { payload, loading } = useMacroDeskFeed();
+  const { payload, loading } = useMacroDeskFeed(open);
 
   const toggleIndicator = (id: MacroDeskIndicatorId) => {
     setExpanded((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));

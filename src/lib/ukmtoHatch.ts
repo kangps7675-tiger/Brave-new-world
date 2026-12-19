@@ -45,6 +45,16 @@ export type UkmtoIncidentPoint = {
   firstSeenAt?: string | null;
   /** 우리가 마지막으로 확인한 시각 */
   ingestedAt?: string | null;
+  /**
+   * 원천 좌표가 육지(예: #248 알제리 사하라)여서 detail·place로 해상 좌표를 복원한 경우.
+   * 지도 핀은 복원한 lat·lng에 찍힌다(maritimeAlertCoords.ts).
+   */
+  coordRepaired?: boolean;
+  /** 복원 전 원천 좌표 — 카드에 작게 표시한다 */
+  rawLat?: number;
+  rawLng?: number;
+  /** 정말 복원할 수 없어 지도 핀만 숨긴다(목록·원문은 그대로) */
+  pinHidden?: boolean;
 };
 
 /** 사건 유형별 기준 강도(0~1) — 1이 가장 진한 검정, 0에 가까울수록 흰색 */
@@ -346,6 +356,9 @@ function buildUkmtoBriefingBase(
         when ? `UTC time of incident: ${when}.` : "Incident time not stated.",
         detail ||
           "Treat as an advisory signal from UKMTO reporting; verify against primary sources before operational use.",
+        ...(incident.coordRepaired
+          ? [`Source coordinates (${incident.rawLat}, ${incident.rawLng}) fell on land; the map pin is placed at the sea position read from this detail line.`]
+          : []),
         num ? `UKMTO incident № ${num}.` : "Incident number not assigned in this feed.",
       ],
       lat: incident.lat,
@@ -362,6 +375,9 @@ function buildUkmtoBriefingBase(
       when ? `사건 시각(UTC): ${when}.` : "사건 시각은 명시되지 않았습니다.",
       detail ||
         "UKMTO 보고 신호로 취급하고, 작전에 쓰기 전 1차 출처로 교차확인하세요.",
+      ...(incident.coordRepaired
+        ? [`원천 좌표(위도 ${incident.rawLat}, 경도 ${incident.rawLng})가 육지로 잘못 들어와, 상세 문구의 위치대로 해상 좌표를 보정해 지도에 찍었습니다.`]
+        : []),
       num ? `UKMTO 사건 번호 ${num}.` : "사건 번호는 이 피드에 없습니다.",
     ],
     lat: incident.lat,
