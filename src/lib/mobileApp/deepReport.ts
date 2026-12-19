@@ -35,6 +35,10 @@ import { buildRuleBasedClaimMatrix, type ClaimMatrix } from "@/lib/dossierClaims
 import { weightOf } from "@/lib/officialDocs/classify";
 import { flashVerdictBasis, flashVerdictHint, flashVerdictLabel } from "@/lib/news/flashVerdict";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
+import {
+  ALLIED_NUCLEAR_TITLE,
+  alliedNuclearSourcesForText,
+} from "@/lib/alliedNuclear";
 
 /**
  * 심층 보고서가 모델에 넘기는 근거의 속 내용 한도.
@@ -467,6 +471,39 @@ export type CaseSheetArgs = {
   en: boolean;
 };
 
+/** 동맹국 핵 임계·핵확산 도미노 문맥에 닿을 때만 붙는 검증 원문 — 클릭 가능한 원문 링크를 그대로 싣는다 */
+function alliedNuclearDeepEvidence(
+  text: string,
+  en: boolean,
+  limit = 4,
+  exclude?: ReadonlySet<string>,
+): DeepEvidence[] {
+  const sources = alliedNuclearSourcesForText(text, limit + (exclude?.size ?? 0));
+  const out: DeepEvidence[] = [];
+  for (const source of sources) {
+    if (exclude?.has(source.url)) continue;
+    out.push({
+      key: researchEvidenceKey(source.url),
+      family: "research",
+      title: source.title,
+      org: source.publisher,
+      kindLabel: en ? "Allied nuclear watch · verified source" : "동맹국 핵 감시 · 검증 원문",
+      weightLabel: weightLabel("analysis", en),
+      date: source.publishedAt ? formatDay(source.publishedAt, en) : null,
+      url: source.url,
+      quote: null,
+      summary: (en ? source.noteEn : source.noteKo).slice(0, MAX_EVIDENCE_SUMMARY) || null,
+      note: en
+        ? `Linked from the allied nuclear threshold watch dataset: ${ALLIED_NUCLEAR_TITLE.en}`
+        : `동맹국 핵 임계 감시 데이터에서 연결: ${ALLIED_NUCLEAR_TITLE.ko}`,
+      guide: researchReadGuide(en),
+      pdfDoc: null,
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /** 사건 하나 — 속보 한 줄을 근거 위에 올려 읽는 보고서 */
 export function buildCaseSheet({ item, verdict, docs, research, en }: CaseSheetArgs): DeepReportSheet {
   const matrix: ClaimMatrix = buildRuleBasedClaimMatrix({
@@ -486,6 +523,14 @@ export function buildCaseSheet({ item, verdict, docs, research, en }: CaseSheetA
       en ? "Shares places and wording with this case" : "이 사건과 지명·낱말이 겹치는 글",
     ),
   );
+  const alliedText = `${verdict.text} ${item.title} ${item.titleEn ?? ""} ${item.detail ?? ""} ${item.place ?? ""}`;
+  const alliedRows = alliedNuclearDeepEvidence(
+    alliedText,
+    en,
+    4,
+    new Set(researchRows.map((row) => row.url).filter((url): url is string => Boolean(url))),
+  );
+  researchRows.push(...alliedRows);
 
   const { confirmedCount, likelyCount, noDataCount } = matrix.conclusion;
   const conclusion = [
@@ -648,6 +693,14 @@ export function buildDocSheet({ doc, bundle, research, en }: DocSheetArgs): Deep
       en ? "Shares places and wording with this document" : "이 문서와 지명·낱말이 겹치는 글",
     ),
   );
+  const docText = `${shown.title} ${summary} ${doc.title} ${doc.summary ?? ""} ${doc.tags ?? ""}`;
+  const alliedRows = alliedNuclearDeepEvidence(
+    docText,
+    en,
+    3,
+    new Set(researchRows.map((row) => row.url).filter((url): url is string => Boolean(url))),
+  );
+  researchRows.push(...alliedRows);
 
   const rivalCount = deepDocMatches(bundle.docs).filter((m) => m.reasons.rival).length;
   const copyLine = doc.fileAvailable
@@ -755,6 +808,13 @@ export function buildResearchSheet({ item, siblings, docs, en }: ResearchSheetAr
     .filter((s) => s.url !== item.url)
     .slice(0, 2)
     .map((s) => researchEvidenceFrom(s, en, en ? "Shares wording, different institute" : "낱말이 겹치는 다른 기관 글"));
+  const pieceText = `${item.title} ${item.citations.map((c) => c.quote).join(" ")}`;
+  const alliedRows = alliedNuclearDeepEvidence(
+    pieceText,
+    en,
+    3,
+    new Set([item.url, ...others.map((row) => row.url)].filter((url): url is string => Boolean(url))),
+  );
 
   const conclusion = [
     en ? `Written by: ${item.source}` : `쓴 곳: ${item.source}`,
@@ -810,7 +870,7 @@ export function buildResearchSheet({ item, siblings, docs, en }: ResearchSheetAr
       ? "A research piece is an argument. It is not evidence that the argument is right."
       : "연구기관 글은 주장입니다. 그 주장이 맞다는 증거는 아닙니다.",
     official,
-    research: [self, ...others],
+    research: [self, ...others, ...alliedRows],
     researchNote: en
       ? "Sibling pieces share wording; that is not a guarantee of the same story."
       : "함께 실린 글은 낱말이 겹칠 뿐 같은 사안이라는 보장은 없습니다.",

@@ -172,9 +172,11 @@ export function buildDossierEvidence(args: {
   polledDocs?: readonly PolledDocMatch[];
   /** 싱크탱크 분석 글 */
   analyses?: readonly AnalysisMatch[];
+  /** 문맥에 맞을 때만 붙는 검증 원문 — 동맹국 핵 임계 감시 등 */
+  extraResearch?: readonly EvidenceRow[];
   en: boolean;
 }): EvidenceGroup[] {
-  const { vault, articles = [], rows = [], polledDocs = [], analyses = [], en } = args;
+  const { vault, articles = [], rows = [], polledDocs = [], analyses = [], extraResearch = [], en } = args;
 
   const supportsFor = (href: string | null | undefined): string | null => {
     const key = hrefKey(href);
@@ -217,6 +219,10 @@ export function buildDossierEvidence(args: {
   }
   for (const match of analyses) {
     const row = analysisRow(match, en, supportsFor(match.item.url));
+    if (take(row)) research.push(row);
+  }
+  for (const extra of extraResearch) {
+    const row: EvidenceRow = { ...extra, supports: extra.supports ?? supportsFor(extra.href) };
     if (take(row)) research.push(row);
   }
 

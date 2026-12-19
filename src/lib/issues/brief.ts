@@ -10,6 +10,7 @@
 
 import type { WebBriefInput } from "@/lib/deepReport/webBrief";
 import { formatDay } from "@/lib/mobileApp/deepReport";
+import { ALLIED_NUCLEAR_SOURCES } from "@/lib/alliedNuclear";
 import { issueSourceName, issueTitleOf } from "./display";
 import { materialTime, type IssueMaterial } from "./materials";
 import { linksProse, momentumProse } from "./prose";
@@ -60,6 +61,54 @@ export function issueBriefInput(issue: IssueDef, report: IssueReport, en: boolea
       : "수집처가 늘거나 줄어도 건수가 움직이고, 두 사안에 함께 걸렸다는 것은 한 글이 둘을 같이 다뤘다는 뜻일 뿐입니다.",
   ];
 
+  // 동맹국 핵 임계 사안 — 검증한 원문 링크를 근거 목록 맨 앞에 세워 심층 보고서에서도 바로 열 수 있게 한다
+  const alliedVerified = issue.id === "allied-nuclear" ? ALLIED_NUCLEAR_SOURCES : [];
+  const alliedOfficial = alliedVerified
+    .filter((source) => source.kind === "official" || source.kind === "legislature")
+    .slice(0, 4)
+    .map((source) => ({
+      org: source.publisher,
+      title: source.title,
+      date: source.publishedAt ?? "",
+      url: source.url,
+      summary: en ? source.noteEn : source.noteKo,
+    }));
+  const alliedResearch = alliedVerified
+    .filter((source) => source.kind !== "official" && source.kind !== "legislature")
+    .slice(0, 4)
+    .map((source) => ({
+      org: source.publisher,
+      title: source.title,
+      date: source.publishedAt ?? "",
+      url: source.url,
+      quote: null,
+      summary: en ? source.noteEn : source.noteKo,
+      bodySeen: false as const,
+    }));
+  const officialDocs = [
+    ...alliedOfficial,
+    ...official.map((row) => ({
+      org: issueSourceName(row, en),
+      title: issueTitleOf(row, en),
+      date: dayOf(row, en),
+      url: row.url || null,
+      summary: row.quote || null,
+      ...isoOf(row),
+    })),
+  ].filter((row, i, arr) => arr.findIndex((r) => r.url === row.url) === i).slice(0, MAX_OFFICIAL);
+  const researchItems = [
+    ...alliedResearch,
+    ...research.map((row) => ({
+      org: issueSourceName(row, en),
+      title: issueTitleOf(row, en),
+      date: dayOf(row, en),
+      url: row.url || null,
+      quote: row.quote || null,
+      bodySeen: false,
+      ...isoOf(row),
+    })),
+  ].filter((row, i, arr) => arr.findIndex((r) => r.url === row.url) === i).slice(0, MAX_RESEARCH);
+
   return {
     lang: en ? "en" : "ko",
     anchorKind: "issue",
@@ -73,26 +122,11 @@ export function issueBriefInput(issue: IssueDef, report: IssueReport, en: boolea
       likely: 0,
       noData: 0,
       articles: 0,
-      official: official.length,
-      research: research.length,
+      official: officialDocs.length,
+      research: researchItems.length,
     },
-    officialDocs: official.map((row) => ({
-      org: issueSourceName(row, en),
-      title: issueTitleOf(row, en),
-      date: dayOf(row, en),
-      url: row.url || null,
-      summary: row.quote || null,
-      ...isoOf(row),
-    })),
-    researchItems: research.map((row) => ({
-      org: issueSourceName(row, en),
-      title: issueTitleOf(row, en),
-      date: dayOf(row, en),
-      url: row.url || null,
-      quote: row.quote || null,
-      bodySeen: false,
-      ...isoOf(row),
-    })),
+    officialDocs,
+    researchItems,
     articles: [],
     gaps: [],
     checks: [],

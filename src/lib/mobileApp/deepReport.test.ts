@@ -137,6 +137,34 @@ describe("사건 심층 보고서", () => {
     expect(sheet.unknown.length).toBeGreaterThan(0);
     expect(sheet.unknown.some((line) => line.includes("자료 없음") || line.includes("확인할 것"))).toBe(true);
   });
+
+  it("동맹국 핵 임계 문맥이면 검증 원문을 클릭 가능한 링크 그대로 연구 근거에 붙인다", () => {
+    const alliedItem: StackItem = {
+      ...item,
+      id: "flash-allied-nuclear",
+      title: "North Korea ICBM test raises doubts over US extended deterrence in South Korea",
+      detail: "Seoul officials debated nuclear sharing and the US nuclear umbrella after the launch.",
+      place: "Seoul",
+      lat: 37.55,
+      lng: 126.99,
+      sea: null,
+    };
+    const alliedVerdict: FlashVerdictBundle = {
+      ...verdict,
+      info: { verdict: "solo", independentCount: 1, sources: ["Yonhap"], partyOnly: false },
+      articles: [],
+      docCount: 0,
+      docs: [],
+      text: `${alliedItem.title} ${alliedItem.detail ?? ""}`,
+    };
+    const sheet = buildCaseSheet({ item: alliedItem, verdict: alliedVerdict, docs: [], research: [], en: false });
+    expect(sheet.research.length).toBeGreaterThan(0);
+    const row = sheet.research.find((r) => r.url?.includes("csis.org"));
+    expect(row).toBeTruthy();
+    expect(row?.url?.startsWith("https://")).toBe(true);
+    expect(row?.note).toContain("동맹국 핵 임계 감시");
+    expect(sheet.research.every((r) => r.url?.startsWith("https://"))).toBe(true);
+  });
 });
 
 describe("읽는 법 안내", () => {

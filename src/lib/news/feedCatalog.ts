@@ -2355,6 +2355,20 @@ export const GOOGLE_NEWS_QUERIES: Record<string, string> = {
     '(ASEAN OR Indonesia OR Vietnam OR India OR Malacca OR Hambantota) (FDI OR "supply chain" OR nickel OR semiconductor OR port OR BRI)',
   "economy-middle-east":
     '(Saudi OR Aramco OR ADNOC OR Qatar OR UAE OR Hormuz OR "Red Sea" OR "Vision 2030") (oil OR LNG OR investment OR shipping)',
+  "allied-nuclear-korea":
+    '("South Korea" OR Seoul OR ROK OR "Lee Jae Myung") ("nuclear weapons" OR "nuclear armament" OR "nuclear sharing" OR "nuclear umbrella" OR enrichment OR reprocessing OR "123 agreement" OR "Nuclear Consultative Group" OR NCG OR "extended deterrence")',
+  "allied-nuclear-japan":
+    '(Japan OR Tokyo OR Takaichi OR "Chief Cabinet Secretary") ("non-nuclear principles" OR "nuclear sharing" OR "nuclear-powered submarine" OR Rokkasho OR plutonium OR "nuclear umbrella" OR "extended deterrence")',
+  "allied-nuclear-poland":
+    '(Poland OR Warsaw OR Tusk OR Nawrocki OR Duda) ("nuclear sharing" OR "nuclear umbrella" OR "French nuclear" OR "nuclear deterrent" OR "dual-capable aircraft" OR DCA OR "European nuclear")',
+  "allied-nuclear-germany-eu":
+    '(Germany OR Berlin OR Merz OR Macron OR France OR EU) ("nuclear umbrella" OR "nuclear deterrence" OR "forward deterrence" OR "nuclear sharing" OR "nuclear steering group" OR "European nuclear")',
+  "allied-nuclear-saudi":
+    '(Saudi Arabia OR Riyadh OR "Mohammed bin Salman") ("nuclear weapons" OR "uranium enrichment" OR "civil nuclear" OR "123 agreement" OR "Additional Protocol" OR "nuclear cooperation")',
+  "allied-nuclear-taiwan":
+    '(Taiwan OR Taipei OR "Lai Ching-te") ("nuclear weapons" OR "nuclear deterrence" OR "extended deterrence" OR "nuclear latency" OR "nuclear umbrella" OR "nuclear power" OR SMR)',
+  "allied-nuclear-context":
+    '("extended deterrence" OR "nuclear sharing" OR "nuclear umbrella" OR "nuclear latency" OR "nuclear cascade") ("South Korea" OR Japan OR Poland OR Germany OR "Saudi Arabia" OR Taiwan)',
 };
 
 export const ECON_RELEVANCE =
@@ -2439,6 +2453,64 @@ const STRATEGIC_CAPEX_GOOGLE: NewsFeedDef[] = [
   },
 ];
 
+/**
+ * 미 동맹국 핵 임계·핵확산 도미노 Google News RSS —
+ * 한국·일본·폴란드·독일/EU·사우디·대만의 핵무장·핵공유·재처리·농축·NCG·확장억제 논의를
+ * 추가 유료 API 없이 기본 인텔 피드에서도 받는다.
+ * 전장은 global, unfiltered로 둔다(일본·동남아 같은 별도 필터에 걸려 핵 논의가 빠지지 않게).
+ */
+const ALLIED_NUCLEAR_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-korea"]!),
+    name: "Google News · Allied Nuclear · Korea",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-japan"]!),
+    name: "Google News · Allied Nuclear · Japan",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-poland"]!),
+    name: "Google News · Allied Nuclear · Poland",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-germany-eu"]!),
+    name: "Google News · Allied Nuclear · Germany & EU",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-saudi"]!),
+    name: "Google News · Allied Nuclear · Saudi Arabia",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-taiwan"]!),
+    name: "Google News · Allied Nuclear · Taiwan",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-context"]!),
+    name: "Google News · Allied Nuclear · Extended Deterrence",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
 export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...MIDDLE_EAST,
   ...RUSSIA_UKRAINE,
@@ -2461,6 +2533,7 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...CENTRAL_ASIA_GOOGLE,
   ...DIPLOMACY_GOOGLE,
   ...STRATEGIC_CAPEX_GOOGLE,
+  ...ALLIED_NUCLEAR_GOOGLE,
   ...SHARED_DEFENSE,
 ]);
 

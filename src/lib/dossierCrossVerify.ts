@@ -74,6 +74,16 @@ import {
 } from "@/lib/dprkOsint";
 import { DPRK_SITE_KIND_LABEL, type DprkSite } from "@/data/dprkStrategicSites";
 import { buildChinaWatch, type ChinaWatchBlock } from "@/lib/chinaOsintWatch";
+import {
+  ALLIED_NUCLEAR_CAVEAT,
+  ALLIED_NUCLEAR_TITLE,
+  alliedNuclearAxisLinks,
+  alliedNuclearCountriesForMatch,
+  alliedNuclearCountryById,
+  alliedNuclearMatch,
+  alliedNuclearTriggerLabel,
+  type AlliedNuclearMatch,
+} from "@/lib/alliedNuclear";
 
 export type CrossLang = "ko" | "en";
 
@@ -135,7 +145,8 @@ export type CrossAxisId =
   | "exercise"
   | "grid"
   | "filings"
-  | "navarea";
+  | "navarea"
+  | "alliednuclear";
 
 export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> = {
   firms: { ko: "위성 열점", en: "Satellite heat" },
@@ -153,6 +164,7 @@ export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> =
   grid: { ko: "전력·BGP", en: "Grid · BGP" },
   filings: { ko: "공시·정책", en: "Filings · policy" },
   navarea: { ko: "NAVAREA 경보", en: "NAVAREA warning" },
+  alliednuclear: { ko: "동맹국 핵 임계", en: "Allied nuclear threshold" },
 };
 
 export type CrossAxisState = "hit" | "clear" | "unknown";
@@ -337,15 +349,32 @@ export type CrossAxis = {
   at: number | null;
   /** 이 사건에는 이 피드가 닿지 않는 범위(예: 미국 밖 NOTAM) — 화면에서 뺀다 */
   outOfScope?: boolean;
+  /** 축 하나에 근거 원문이 여러 개일 때 — 화면은 모두 링크로 그린다 */
+  links?: Array<{ label: string; url: string }>;
 };
 
 function axis(
   id: CrossAxisId,
   state: CrossAxisState,
   detail: { ko: string; en: string },
-  extra: { href?: string | null; raw?: string | null; at?: number | null; outOfScope?: boolean } = {},
+  extra: {
+    href?: string | null;
+    raw?: string | null;
+    at?: number | null;
+    outOfScope?: boolean;
+    links?: Array<{ label: string; url: string }>;
+  } = {},
 ): CrossAxis {
-  return { id, state, detail, href: extra.href ?? null, raw: extra.raw ?? null, at: extra.at ?? null, outOfScope: extra.outOfScope };
+  return {
+    id,
+    state,
+    detail,
+    href: extra.href ?? null,
+    raw: extra.raw ?? null,
+    at: extra.at ?? null,
+    outOfScope: extra.outOfScope,
+    links: extra.links,
+  };
 }
 
 function kmText(km: number, lang: CrossLang): string {
@@ -1702,7 +1731,7 @@ export function filingsAxis(
 
 /* ── 블록 ────────────────────────────────────────────────────── */
 
-export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context" | "dprk" | "china";
+export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context" | "dprk" | "china" | "alliednuclear";
 
 export type CrossBlock = {
   id: CrossBlockId;
@@ -1723,6 +1752,7 @@ const BLOCK_LABEL: Record<CrossBlockId, { ko: string; en: string }> = {
   context: { ko: "주변\n맥락", en: "context\naround" },
   dprk: { ko: "북한\n특화 신호", en: "DPRK\nsignals" },
   china: { ko: "중국\n맥락", en: "china\ncontext" },
+  alliednuclear: { ko: "동맹국\n핵 도미노", en: "allied\nnuclear" },
 };
 
 function namesOf(axes: readonly CrossAxis[], lang: CrossLang): string {
@@ -2228,6 +2258,79 @@ export function buildContextCheck(args: {
   };
 }
 
+/* ── 동맹국 핵 임계·핵확산 도미노 맥락 ───────────────────────── */
+
+export type AlliedNuclearCheck = {
+  block: CrossBlock;
+  match: AlliedNuclearMatch;
+  /** 링크로 그릴 검증 원문 */
+  links: Array<{ label: string; url: string }>;
+  countryNames: string[];
+};
+
+/**
+ * 사건 글이 CRINK 핵·미사일 도발, 미국 확장억제 동요, 동맹국 핵 논의에 닿을 때
+ * 동맹국 핵 확산 도미노 맥락을 한 블록으로 붙인다. 맞지 않으면 null — 모든 사건에 붙이지 않는다.
+ * 검증 원문 링크를 축에 그대로 실어 화면에서 클릭할 수 있게 한다.
+ */
+export function buildAlliedNuclearCheck(args: {
+  item: StackItem;
+  lang: CrossLang;
+}): AlliedNuclearCheck | null {
+  const { item, lang } = args;
+  const text = `${item.title ?? ""} ${dossierEventText(item)} ${item.place ?? ""}`;
+  const match = alliedNuclearMatch(text);
+  if (!match.matched) return null;
+  const ids = alliedNuclearCountriesForMatch(match);
+  const countries = ids
+    .map((id) => alliedNuclearCountryById(id))
+    .filter((country): country is NonNullable<typeof country> => Boolean(country));
+  const countryNames = countries.map((country) => (lang === "en" ? country.nameEn : country.nameKo));
+  const links = alliedNuclearAxisLinks(match);
+  const trigger = alliedNuclearTriggerLabel(match, lang === "en");
+  const rawLines = [
+    `${lang === "en" ? "Triggers" : "트리거"}: ${trigger}`,
+    `${lang === "en" ? "Watched countries" : "감시 국가"}: ${countryNames.join(", ")}`,
+    ...links.map((link) => `${link.label} — ${link.url}`),
+  ];
+  const detailKo = `확장억제 균열에 따른 동맹국 핵 논의 연동 가능성 — 직접 인과는 미확인. 이 사건 글은 ${trigger} 신호와 맞물립니다. 감시 대상은 ${countryNames.join("·")}이며, 단계는 ${countries
+    .flatMap((country) => country.items.map((row) => row.stage))
+    .filter((stage, i, arr) => arr.indexOf(stage) === i)
+    .map((stage) => ({ debate: "논의", signal: "시그널", threshold: "임계점" })[stage])
+    .join("·")}입니다. ${ALLIED_NUCLEAR_CAVEAT.ko}`;
+  const detailEn = `Strains in extended deterrence may be linked to allied nuclear debate — no direct causal link is confirmed. This event text matches ${trigger} signals. Watched countries: ${countryNames.join(", ")}. ${ALLIED_NUCLEAR_CAVEAT.en}`;
+  const axisRow = axis(
+    "alliednuclear",
+    "hit",
+    { ko: detailKo, en: detailEn },
+    {
+      href: links[0]?.url ?? null,
+      links,
+      raw: rawLines.join("\n"),
+      at: null,
+    },
+  );
+  return {
+    match,
+    links,
+    countryNames,
+    block: {
+      id: "alliednuclear",
+      label: BLOCK_LABEL.alliednuclear,
+      headline: {
+        ko: "확장억제 균열에 따른 동맹국 핵 논의 연동 가능성 — 직접 인과는 미확인",
+        en: "Allied nuclear debate may follow strains in extended deterrence — no direct causal link confirmed",
+      },
+      detail: {
+        ko: `${ALLIED_NUCLEAR_TITLE.ko} 데이터에서 이 사건과 맞물리는 동맹국 항목을 찾았습니다. ${trigger} 신호입니다. ${ALLIED_NUCLEAR_CAVEAT.ko}`,
+        en: `Matched allied entries from the ${ALLIED_NUCLEAR_TITLE.en} dataset. Signals: ${trigger}. ${ALLIED_NUCLEAR_CAVEAT.en}`,
+      },
+      axes: [axisRow],
+      tone: "steady",
+    },
+  };
+}
+
 /* ── 한 사건의 교차검증 묶음 ──────────────────────────────────── */
 
 export type CrossBadgeId =
@@ -2237,7 +2340,8 @@ export type CrossBadgeId =
   | "outage-seen"
   | "market-nervous"
   | "maritime-axes"
-  | "dprk-signal";
+  | "dprk-signal"
+  | "allied-nuclear-ripple";
 
 export type CrossBadge = {
   id: CrossBadgeId;
@@ -2425,6 +2529,7 @@ export type CrossVerifyResult = {
   dprk: DprkCheck | null;
   /** 대중국 특화 맥락 — 거점·센서가 걸릴 때만 만든다. 없으면 null */
   china?: ChinaWatchBlock | null;
+  alliedNuclear: AlliedNuclearCheck | null;
 };
 
 export function buildCrossVerify(args: {
@@ -2533,6 +2638,7 @@ export function buildCrossVerify(args: {
     countryName: args.countryName,
     lang: args.lang,
   });
+  const alliedNuclear = buildAlliedNuclearCheck({ item: args.item, lang: args.lang });
 
   const blocks = [
     statement?.block,
@@ -2543,6 +2649,7 @@ export function buildCrossVerify(args: {
     context?.block,
     dprk?.block,
     chinaBlock,
+    alliedNuclear?.block,
   ].filter((block): block is CrossBlock => Boolean(block));
   const candidates: CrossBadge[] = [];
   if (statement?.verdict === "mismatch") {
@@ -2610,6 +2717,14 @@ export function buildCrossVerify(args: {
       title: dprk.block.headline,
     });
   }
+  if (alliedNuclear && candidates.length < 2) {
+    candidates.push({
+      id: "allied-nuclear-ripple",
+      label: { ko: "동맹국 핵 도미노 맥락", en: "Allied nuclear ripple" },
+      tone: "steady",
+      title: alliedNuclear.block.headline,
+    });
+  }
 
   return {
     blocks,
@@ -2622,6 +2737,7 @@ export function buildCrossVerify(args: {
     context,
     dprk,
     china,
+    alliedNuclear,
   };
 }
 
@@ -2729,6 +2845,6 @@ export function quickCrossBadges(args: {
 
 /** 화면 아래 각주 — 센서가 무엇을 말하고 무엇을 말하지 않는지. */
 export const CROSS_VERIFY_FOOTNOTE = {
-  ko: "위성 열점·해상 경보·GPS 교란·지진은 사건 시각 기준이고, AIS·군용기·항공기 비상신호·공역·시장·주변 맥락 네 축은 지금 받은 최신 스냅샷 기준입니다. 확인하지 못한 축은 0이 아니라 미확인으로 남기고, 걸렸다는 것이 원인이라는 뜻은 아닙니다. 원문 주소는 응답이 준 값만 싣고, 없으면 없음으로 적습니다.",
-  en: "Heat, sea warnings, GPS jamming and quakes are measured around the event time. AIS, military aircraft, emergency squawks, airspace, market and the four context axes are the latest snapshot. Unchecked axes stay unknown, not zero, and a match is not a cause. Source links appear only when the response carried one.",
+  ko: "위성 열점·해상 경보·GPS 교란·지진은 사건 시각 기준이고, AIS·군용기·항공기 비상신호·공역·시장·주변 맥락 네 축은 지금 받은 최신 스냅샷 기준입니다. 동맹국 핵 임계 감시는 정책 논의·시그널·임계점 데이터이고, 사건 글의 낱말이 맞을 때만 붙으며 직접 인과는 미확인입니다. 확인하지 못한 축은 0이 아니라 미확인으로 남기고, 걸렸다는 것이 원인이라는 뜻은 아닙니다. 원문 주소는 응답이 준 값만 싣고, 없으면 없음으로 적습니다.",
+  en: "Heat, sea warnings, GPS jamming and quakes are measured around the event time. AIS, military aircraft, emergency squawks, airspace, market and the four context axes are the latest snapshot. The allied nuclear threshold watch is policy-debate, signal and threshold data shown only when event wording matches; no direct causal link is confirmed. Unchecked axes stay unknown, not zero, and a match is not a cause. Source links appear only when the response carried one.",
 } as const;

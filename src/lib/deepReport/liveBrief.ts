@@ -25,6 +25,7 @@ import {
   type WebBriefSectionState,
   type WebBriefSignalRow,
 } from "./webBrief";
+import { alliedNuclearResearchItemsForText } from "@/lib/alliedNuclear";
 
 const MAX_MARKETS = 3;
 const MAX_SIGNALS = 4;
@@ -336,7 +337,13 @@ export function buildLivePapers({ raw, research, lang, now, publicBase }: LivePa
       const query = tokens(queryText);
       const officialDocs = officialDocsOf(evidence, records, query, lang, now);
       const researchBudget = Math.max(0, MAX_SOURCES - marketRows.length - signalRows.length - articles.length - officialDocs.length);
-      const researchItems = researchItemsOf(research, query, lang, Math.min(3, researchBudget));
+      const baseResearch = researchItemsOf(research, query, lang, Math.min(3, researchBudget));
+      const alliedBudget = Math.max(0, Math.min(3, researchBudget - baseResearch.length));
+      const baseUrls = new Set(baseResearch.map((row) => row.url).filter((url): url is string => Boolean(url)));
+      const alliedResearch = alliedNuclearResearchItemsForText(queryText, en, alliedBudget).filter(
+        (row) => !baseUrls.has(row.url),
+      );
+      const researchItems = [...baseResearch, ...alliedResearch];
 
       const gaps: string[] = [];
       if (marketState === "unavailable") gaps.push(en ? "Prediction-market data was unavailable." : "예측시장 자료를 받지 못했습니다.");
@@ -398,7 +405,10 @@ export function buildLivePapers({ raw, research, lang, now, publicBase }: LivePa
   ].join(" ");
   const query = tokens(queryText);
   const officialDocs = officialDocsOf(null, records, query, lang, now);
-  const researchItems = researchItemsOf(research, query, lang, 2);
+  const baseResearch = researchItemsOf(research, query, lang, 2);
+  const baseUrls = new Set(baseResearch.map((row) => row.url).filter((url): url is string => Boolean(url)));
+  const alliedResearch = alliedNuclearResearchItemsForText(queryText, en, 2).filter((row) => !baseUrls.has(row.url));
+  const researchItems = [...baseResearch, ...alliedResearch];
   const gaps: string[] = [];
   if (marketState === "unavailable") gaps.push(en ? "Prediction-market data was unavailable." : "예측시장 자료를 받지 못했습니다.");
   if (marketState === "empty") gaps.push(en ? "No prediction market moved beyond the threshold in the last 24 hours." : "최근 24시간 안에 기준을 넘어 움직인 예측시장 질문이 없습니다.");

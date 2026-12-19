@@ -64,13 +64,28 @@ function AxisRow({ axis, en }: { axis: CrossAxis; en: boolean }) {
         {axis.detail[lang]}
       </p>
       <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        {axis.href ? (
+        {axis.links && axis.links.length > 0 ? (
+          axis.links.map((link) => (
+            <a
+              key={link.url}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-micro font-semibold underline decoration-1 underline-offset-2"
+              style={{ color: INK }}
+              data-cross-axis-link
+            >
+              {link.label} ↗
+            </a>
+          ))
+        ) : axis.href ? (
           <a
             href={axis.href}
             target="_blank"
             rel="noopener noreferrer"
             className="font-mono text-micro font-semibold underline decoration-1 underline-offset-2"
             style={{ color: INK }}
+            data-cross-axis-link
           >
             {en ? "Source ↗" : "원문 보기 ↗"}
           </a>

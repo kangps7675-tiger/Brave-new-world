@@ -96,4 +96,23 @@ describe("장기 사안 → 심층 보고서 요청", () => {
     expect(what).not.toContain("연구기관 글만 있습니다");
     expect(what).toContain("하나도 없습니다");
   });
+
+  it("동맹국 핵 임계 사안은 검증 원문 링크를 근거 목록에 그대로 싣는다", () => {
+    const allied = issueById("allied-nuclear")!;
+    expect(allied).toBeTruthy();
+    expect(allied.basis?.length).toBeGreaterThanOrEqual(4);
+    const input = issueBriefInput(allied, report([]), false);
+    expect(input.officialDocs.length).toBeGreaterThanOrEqual(2);
+    expect(input.researchItems.length).toBeGreaterThanOrEqual(2);
+    const allUrls = [
+      ...input.officialDocs.map((row) => row.url),
+      ...input.researchItems.map((row) => row.url),
+    ];
+    expect(allUrls.every((url) => typeof url === "string" && url.startsWith("https://"))).toBe(true);
+    expect(allUrls.some((url) => url?.includes("war.gov"))).toBe(true);
+    expect(allUrls.some((url) => url?.includes("csis.org"))).toBe(true);
+    const sources = webBriefSourcesOf(sanitizeWebBriefInput(input)!);
+    expect(sources.length).toBeLessThanOrEqual(14);
+    expect(sources.every((source) => typeof source.url === "string" && source.url.startsWith("https://"))).toBe(true);
+  });
 });

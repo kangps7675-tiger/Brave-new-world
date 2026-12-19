@@ -214,4 +214,26 @@ describe("DossierCrossVerify 렌더", () => {
     expect(html).toContain("주변 기록");
     expect(html).toContain("현장·주변 기록과 나란히");
   });
+
+  it("동맹국 핵 임계 블록은 검증 원문을 여러 개 링크로 그린다", () => {
+    const result = buildCrossVerify({
+      item: item({
+        title: "South Korea debates extended deterrence and nuclear sharing as North Korea tests ICBM",
+        place: "south-korea",
+        lat: 37.55,
+        lng: 126.99,
+      }),
+      signals: signals(),
+      lang: "ko",
+    });
+    const html = renderToStaticMarkup(React.createElement(DossierCrossVerify, { en: false, result }));
+    expect(html).toContain('data-cross-block="alliednuclear"');
+    expect(html).toContain('data-cross-axis="alliednuclear"');
+    expect(html).toContain("동맹국 핵 임계");
+    expect(html).toContain("확장억제 균열에 따른 동맹국 핵 논의 연동 가능성");
+    expect(html).toContain("직접 인과는 미확인");
+    expect(html).toContain("data-cross-axis-link");
+    expect(html).toContain("https://www.csis.org/analysis/will-south-koreas-nuclear-ambitions-subside-next-five-years");
+    expect(html).toContain("https://www.sipri.org/yearbook/2025/08");
+  });
 });

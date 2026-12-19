@@ -40,6 +40,7 @@ import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { ThinkTankBriefStrip } from "@/components/globe/ThinkTankBriefStrip";
+import { AlliedNuclearWatchPanel } from "@/components/globe/AlliedNuclearWatchPanel";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
@@ -893,6 +894,7 @@ export function LiveFlashDesk({
           {tab === "reports" ? (
             <>
               <OfficialRecordsStrip en={en} />
+              <AlliedNuclearWatchPanel en={en} items={newsPool ?? []} />
               <ThinkTankBriefStrip
                 items={newsPool ?? []}
                 docs={officialDocs}

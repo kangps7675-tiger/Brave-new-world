@@ -322,8 +322,12 @@ for (const symbol of DEFENSE_SYMBOLS) {
     whyKo: "방산 수주·지정학",
     whyEn: "defense orders and geopolitics",
     dispatchBadges: ["DoD", "DSCA", "UN", "IAEA"],
+    // 미 동맹국 핵 임계 감시 대상(한국·일본·폴란드·독일·사우디·대만)과 북한·이란 문서도 방산 자산에 닿는다
+    dispatchRegions: ["south-korea", "japan", "poland", "germany", "saudi", "taiwan", "north-korea", "iran"],
     frontlineSubjects: ["*"],
-    defaultIssueId: symbol === "012450.KS" || symbol === "047810.KS" ? "dprk-nuclear" : null,
+    // 한국 방산(한화에어로·KAI)은 북핵 사안, 미국·글로벌 방산은 동맹국 핵 임계 사안으로 이어 연다
+    defaultIssueId:
+      symbol === "012450.KS" || symbol === "047810.KS" ? "dprk-nuclear" : "allied-nuclear",
   };
 }
 
