@@ -150,6 +150,7 @@ import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWin
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
 import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
+import { ConditionalAlertsWatcher } from "@/components/globe/ConditionalAlertsWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
@@ -157,6 +158,7 @@ import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
 import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink";
 import { subscribeFilingsDock, getFilingsDockRequest } from "@/lib/filingDockStore";
+import { getConditionalRulesPanelRequest, subscribeConditionalRulesPanel } from "@/lib/conditionalRulesFocus";
 import { armAlertAudioWake } from "@/lib/soundWake";
 import { noteArrivalSnapshot } from "@/lib/arrivalWatch";
 import {
@@ -4741,6 +4743,12 @@ export function GlobeDashboard({
       if (req) setDockOpenRequest({ id: req.id, nonce: req.nonce });
     });
   }, []);
+  /** 교차 조건 경보 배너를 누르면 시장 보드를 열어 그 안의 조건 칸을 보여 준다 */
+  useEffect(() => {
+    return subscribeConditionalRulesPanel(() => {
+      if (getConditionalRulesPanelRequest()) setMarketBoardOpen(true);
+    });
+  }, []);
   const energyAnomalyMarkers = useMemo(
     () =>
       energyAnomalyToHtmlMarkers(
@@ -8697,6 +8705,10 @@ export function GlobeDashboard({
       {deferredHeavyReady ? <MarketSurgeWatcher enabled={!landingCurtainActive} /> : null}
       {/* 유럽 전력 도매가 급등(보라)·BGP 프리픽스 급락(주황) 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
       {deferredHeavyReady ? <GridBgpFlashWatcher enabled={!landingCurtainActive} /> : null}
+      {/* 교차 조건 경보 — 트레이더가 세운 규칙을 폴링마다 판정한다. 마켓 목록은 지구본이 받은 것을 넘긴다 */}
+      {deferredHeavyReady ? (
+        <ConditionalAlertsWatcher enabled={!landingCurtainActive} markets={bannerMarkets} />
+      ) : null}
       {deferredHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}
       {/*
         왼쪽 독 「예측시장」 칸이 여닫는 시장 보드 — 독 바로 오른쪽(4.5rem: 왼쪽 아이콘 도크 6px + 58px을 가리지 않는 자리)에서

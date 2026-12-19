@@ -5,6 +5,7 @@ import { BreakingAssetChip } from "@/components/globe/FlashAlertOverlay";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { LiquidityCotStrip } from "@/components/globe/macro/LiquidityCotStrip";
+import { ConditionalAlertsPanel } from "@/components/globe/ConditionalAlertsPanel";
 import { MacroDeskStrip } from "@/components/globe/macro/MacroDeskStrip";
 import { M2LiquidityChart } from "@/components/globe/macro/M2LiquidityChart";
 import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
@@ -264,6 +265,8 @@ export function MarketMoversCard({
         ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
+          {/* 교차 조건 경보 — 트레이더가 세운 조합이 맞선 순간을 보드 안에서 세운다 */}
+          <ConditionalAlertsPanel lang={lang} />
           {leads.length > 0 ? (
             <ul className="divide-y divide-cv-info/25 border-b border-cv-termLine/60 bg-cv-info/10" data-market-leads>
               {leads.map((lead) => (

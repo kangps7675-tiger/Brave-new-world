@@ -30,6 +30,6 @@ export function alertSoundFamily(alert: AlertSoundInput): AlertSoundFamily {
   if (alert.macro?.trigger === "imminent") return "schedule";
   if ((alert.macro || macroTitle) && CRASH_TITLE_RE.test(title)) return "crash";
   if (alert.macro || macroTitle) return "macro";
-  if (alert.category === "capex" || alert.category === "filing") return "macro";
+  if (alert.category === "capex" || alert.category === "filing" || alert.category === "rule") return "macro";
   return "geo";
 }
