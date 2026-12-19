@@ -1,5 +1,7 @@
 import { translateWithGuard } from "@/lib/translateGuard";
 import { isMostlyEnglish, isMostlyKorean, mapPool } from "@/lib/koreanTranslate";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
+import { normalizeKoMilitaryTerms } from "@/lib/militaryTerms";
 import type { PersonRecord } from "./attribution";
 
 /**
@@ -32,12 +34,13 @@ async function translate(text: string, lang: Target, deadline: number): Promise<
   try {
     const res = await translateWithGuard({ text: trimmed, target: lang, userAgent: USER_AGENT });
     if (!res?.text) return null;
-    cache.set(key, res.text);
+    const out = lang === "ko" ? normalizeKoMilitaryTerms(fixKoreanTranslation(trimmed, res.text)) : res.text;
+    cache.set(key, out);
     if (cache.size > MAX_CACHE) {
       const oldest = cache.keys().next().value;
       if (oldest) cache.delete(oldest);
     }
-    return res.text;
+    return out;
   } catch {
     return null;
   }

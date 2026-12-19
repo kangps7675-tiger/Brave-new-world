@@ -170,7 +170,7 @@ describe("교차 조건 경보 화면", () => {
     const html = render([HORMUZ_RULE, second]);
     expect(html).toContain("data-conditional-limit");
     expect(html).toContain("무료는 규칙 2개까지입니다");
-    expect(html).toContain("PRO $29/mo");
+    expect(html).toContain("PRO $29/월");
     expect(html).toContain("disabled");
 
     const pro = render([HORMUZ_RULE, second], { proPreview: true });

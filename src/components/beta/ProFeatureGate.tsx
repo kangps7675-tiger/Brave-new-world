@@ -73,17 +73,17 @@ export function ProFeatureGate({
             PRO
           </span>
           <span className="font-semibold text-cv-termText">
-            {en ? "Full history · drill-down locked" : "전체 이력 · 드릴다운 잠금"}
+            {en ? "Full history · drill-down locked" : "전체 이력 · 상세 보기 잠금"}
           </span>
           <span aria-hidden className="text-[#22d3ee]">
             {"//"}
           </span>
-          <span className="text-cv-termMuted">BETA PRO PREVIEW</span>
+          <span className="text-cv-termMuted">{en ? "BETA PRO PREVIEW" : "베타 Pro 미리보기"}</span>
         </div>
         <p className="text-micro leading-snug text-cv-termMuted">
           {en
             ? "The summary above stays free. Full history and the drill-down below are part of the beta Pro signal."
-            : "위 요약은 무료입니다. 아래 전체 이력과 드릴다운은 베타 프로 신호입니다."}
+            : "위 요약은 무료입니다. 아래 전체 이력과 상세 보기는 베타 Pro 기능입니다."}
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           {polarConfigured ? (
@@ -96,7 +96,7 @@ export function ProFeatureGate({
               }}
               className="rounded-[2px] border border-cv-amber/70 bg-cv-amber/15 px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] text-cv-amberText transition hover:border-cv-amber hover:bg-cv-amber/25 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
             >
-              {`EARLY BIRD $${BETA_FUNNEL.earlyBirdPriceUsd}/mo →`}
+              {en ? `EARLY BIRD $${BETA_FUNNEL.earlyBirdPriceUsd}/mo →` : `얼리버드 $${BETA_FUNNEL.earlyBirdPriceUsd}/월 →`}
             </button>
           ) : (
             <>

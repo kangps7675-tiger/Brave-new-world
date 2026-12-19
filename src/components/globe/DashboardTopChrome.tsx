@@ -581,7 +581,7 @@ export function DashboardTopChrome({
                 <span aria-hidden className="text-[#22d3ee]">
                   {"//"}
                 </span>
-                <span className="text-cv-termText2">{isCompactUi ? "$29" : "EARLY BIRD $29"}</span>
+                <span className="text-cv-termText2">{isCompactUi ? "$29" : en ? "EARLY BIRD $29" : "얼리버드 $29"}</span>
               </button>
               {polymarketChip ? (
                 <div className={isCompactUi ? "flex items-center" : "hidden"} data-polymarket-topbar-host>

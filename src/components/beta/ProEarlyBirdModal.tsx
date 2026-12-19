@@ -126,7 +126,9 @@ export function ProEarlyBirdModal({
           <span aria-hidden className="text-[#22d3ee]">
             {"//"}
           </span>
-          <span className="font-bold tracking-[0.14em] text-cv-amberText">BETA EARLY BIRD</span>
+          <span className="font-bold tracking-[0.14em] text-cv-amberText">
+            {en ? "BETA EARLY BIRD" : "베타 얼리버드"}
+          </span>
           <span className="ml-auto normal-case tracking-[0.04em] text-cv-termMuted">
             {en ? "first 2 months $29/mo → $49/mo" : "첫 2개월 $29/월 → $49/월"}
           </span>
@@ -167,7 +169,7 @@ export function ProEarlyBirdModal({
               <span className={LABEL}>{en ? "What you get" : "무엇이 열리나"}</span>
               <span className={`${LABEL} text-center`}>{en ? "Free" : "무료"}</span>
               <span className="text-center font-mono text-micro font-bold uppercase tracking-[0.1em] text-cv-amberText">
-                Beta Pro
+                {en ? "Beta Pro" : "베타 Pro"}
               </span>
             </div>
             <ul className="divide-y divide-cv-termLine/40">
@@ -214,7 +216,7 @@ export function ProEarlyBirdModal({
           ) : (
             /* 4단 · 이메일 예약(웨이트리스트) */
             <div className="space-y-2 border-t border-cv-termLine/70 pt-2.5" data-earlybird-waitlist>
-              <p className={LABEL}>{en ? "Reserve Early Bird" : "얼리버드 자리 잡기"}</p>
+              <p className={LABEL}>{en ? "Reserve Early Bird" : "얼리버드 예약"}</p>
               {phase === "sent" ? (
                 <div
                   data-earlybird-reserved
@@ -223,7 +225,7 @@ export function ProEarlyBirdModal({
                   <p className="text-meta font-semibold text-cv-termText">
                     {en
                       ? "Your Early Bird spot is noted."
-                      : "얼리버드 자리를 잡아 뒀습니다."}
+                      : "얼리버드 예약을 받았습니다."}
                   </p>
                   <p className="text-micro leading-snug text-cv-termMuted">
                     {en
@@ -256,7 +258,7 @@ export function ProEarlyBirdModal({
                   <p className="mt-1.5 text-micro leading-snug text-cv-termMuted">
                     {en
                       ? "Early Bird reservations use the same morning-briefing sign-up and confirmation email. Checkout is not charged here — nothing is billed until Polar.sh opens."
-                      : "얼리버드 예약은 매일 아침 브리핑 신청과 같은 확인 메일로 처리됩니다. 여기서 결제하지 않으며, Polar.sh가 열릴 때까지 청구되지 않습니다."}
+                      : "얼리버드 예약도 아침 브리핑 신청과 같은 확인 메일로 마무리됩니다. 여기서는 결제하지 않고, Polar.sh가 열리기 전에는 청구되지 않습니다."}
                   </p>
                   <label className="mt-2 flex items-start gap-2 text-micro leading-snug text-cv-termText2">
                     <input

@@ -418,7 +418,7 @@ describe("베타 퍼널 3단 · 맛보기 잠금(tasteLock)", () => {
     expect(html).toContain('data-pro-gate="liquidity-cot"');
     expect(html).toContain('data-pro-gate-state="locked"');
     expect(html).toContain("data-pro-lock-footer=\"liquidity-cot\"");
-    expect(html).toContain("전체 이력 · 드릴다운 잠금");
+    expect(html).toContain("전체 이력 · 상세 보기 잠금");
     // 잠긴 쪽은 그리지 않는다
     expect(html).not.toContain("data-cot-block");
     expect(html).not.toContain("data-treasury-block");
@@ -447,7 +447,7 @@ describe("베타 퍼널 3단 · 맛보기 잠금(tasteLock)", () => {
     process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_beta";
     try {
       const html = render({ open: true, tasteLock: true });
-      expect(html).toContain("EARLY BIRD $29/mo");
+      expect(html).toContain("얼리버드 $29/월");
       expect(html).not.toContain("베타 테스터 무료 열기");
       expect(html).not.toContain("data-pro-beta-unlock");
     } finally {
@@ -460,7 +460,7 @@ describe("베타 퍼널 3단 · 맛보기 잠금(tasteLock)", () => {
     const html = render({ open: true, tasteLock: true, lang: "en" });
     expect(html).toContain("Full history · drill-down locked");
     expect(html).toContain("Open free as a beta tester");
-    expect(html).not.toContain("전체 이력 · 드릴다운 잠금");
+    expect(html).not.toContain("전체 이력 · 상세 보기 잠금");
   });
 
   it("tasteLock 이 없으면 예전처럼 전부 펼쳐 보인다", () => {
