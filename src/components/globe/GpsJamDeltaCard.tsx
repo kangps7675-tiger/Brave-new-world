@@ -202,8 +202,8 @@ export function GpsJamDeltaCard({
 
           <p className="mt-1 font-mono text-micro leading-snug text-cv-termMuted">
             {en
-              ? "Sources: ADS-B NIC/NACp (adsb.lol) · GPSJam.org"
-              : "출처: ADS-B NIC/NACp (adsb.lol) · GPSJam.org"}
+              ? "Sources: Aircraft tracking (ADS-B) NIC/NACp · GPSJam.org"
+              : "출처: 항공기 실시간 항적(ADS-B) NIC/NACp · GPSJam.org"}
           </p>
         </div>
       )}

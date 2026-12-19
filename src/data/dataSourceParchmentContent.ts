@@ -22,12 +22,12 @@ const SECTIONS_KO: DataSourceSection[] = [
       "지도가 「지금」을 말할 때 쓰는 눈입니다. 사람이 손으로 그린 그림이 아니라, 위성·항공기·선박이 자동으로 보내는 신호입니다.",
     entries: [
       {
-        name: "NASA FIRMS",
+        name: "미 항공우주국(NASA) 위성 열점",
         body: "인공위성이 약 10분마다 찍은 「뜨거운 점」입니다. 포격·산불·공장 화재가 같은 점으로 보일 수 있어, 무엇이 탔는지는 말하지 않습니다. 미국 정부가 공개한 자료입니다.",
       },
       {
-        name: "ADS-B (항공기 위치)",
-        body: "여객기·화물기가 스스로 알리는 위치 신호입니다. 민간 공개망(adsb.lol)을 우선 쓰고, 군용 기체는 공개 목록으로 보강합니다. 상업 조건이 애매한 다른 공개망은 빼 두었습니다.",
+        name: "항공기 실시간 항적(ADS-B)",
+        body: "여객기·화물기가 스스로 알리는 위치 신호입니다. 공개 항적망을 우선 쓰고, 군용 기체는 공개 목록으로 보강합니다. 상업 조건이 애매한 다른 공개망은 빼 두었습니다.",
       },
       {
         name: "선박 AIS (MarineTraffic 등)",
@@ -42,7 +42,7 @@ const SECTIONS_KO: DataSourceSection[] = [
         body: "항공기가 「일반 비상·무선 두절·납치」를 알리는 4자리 코드입니다. 코드에는 사유가 담기지 않습니다. 감지되면 지도가 그쪽으로 움직이고 경보음이 납니다.",
       },
       {
-        name: "남중국해 ReefWatch + OpenSky",
+        name: "남중국해 ReefWatch + 항공기 항적(OpenSky)",
         body: "인공섬·암초 근처를 지나는 항적을 봅니다. 연구·비상업용 공개망이라, 상업 서비스로 키우기 전엔 계약이 더 필요합니다.",
       },
       {
@@ -146,7 +146,7 @@ const SECTIONS_KO: DataSourceSection[] = [
     intro: "물건과 돈이 어디를 지나가는지 — 좁은 길목과 무역 규칙을 보여 줍니다.",
     entries: [
       {
-        name: "IMF PortWatch",
+        name: "국제통화기금(IMF) 항만 물동량",
         body: "호르무즈·수에즈 같은 좁은 바다 길목에서, 배가 평소보다 많이/적게 지나는지를 봅니다. 공개 관측입니다.",
       },
       {
@@ -319,12 +319,12 @@ const SECTIONS_EN: DataSourceSection[] = [
       "The map’s “right now” eyes — satellite heat, aircraft, and ships talking automatically, not hand-drawn art.",
     entries: [
       {
-        name: "NASA FIRMS",
+        name: "NASA Satellite Thermal",
         body: "Hot spots from satellites about every 10 minutes. Shells, wildfires, and industrial fires can look the same—heat only, not “what burned.” US public domain.",
       },
       {
-        name: "ADS-B (aircraft)",
-        body: "Planes broadcasting their own positions. We prefer the open adsb.lol net and enrich military ICAO from public lists. Other open nets with fuzzy commercial terms were removed.",
+        name: "Aircraft tracking (ADS-B)",
+        body: "Planes broadcasting their own positions. We prefer open ADS-B tracking nets and enrich military ICAO from public lists. Other open nets with fuzzy commercial terms were removed.",
       },
       {
         name: "Ship AIS (MarineTraffic, etc.)",
@@ -339,7 +339,7 @@ const SECTIONS_EN: DataSourceSection[] = [
         body: "Four-digit codes an aircraft sends for a general emergency, lost radio or a hijack. The code does not carry the reason. When one appears, the map moves there and an alert sounds.",
       },
       {
-        name: "ReefWatch + OpenSky (SCS)",
+        name: "ReefWatch + Aircraft tracking (OpenSky) (SCS)",
         body: "Traffic near South China Sea features. Research/non-commercial open nets—more paperwork before heavy commercial use.",
       },
       {
@@ -515,7 +515,7 @@ export const DATA_SOURCE_FOOTNOTE = {
     "제재 명단: OFAC·UN 19,709건 반영(좌표 268). EU·UK 없음.",
     "제거 1개: ACLED(상업 약관).",
     "연동 전 5개: KCS, ECOS, KOSIS, PORT-MIS, GTA API.",
-    "MarineTraffic·OpenSky·언론 RSS 등 — 상업 이용 별도 계약·확인 필요.",
+    "MarineTraffic·항공기 항적(OpenSky)·언론 RSS 등 — 상업 이용 별도 계약·확인 필요.",
     "우리는 완벽한 정보기관이 아닙니다. 이만큼의 재료로 이만큼을 보여 주는 서비스입니다.",
   ],
   en: [
@@ -524,7 +524,7 @@ export const DATA_SOURCE_FOOTNOTE = {
     "Sanctions: OFAC+UN 19,709 entities (268 with coords). No EU/UK lists.",
     "Removed (1): ACLED (commercial terms).",
     "Planned (5): KCS, ECOS, KOSIS, PORT-MIS, GTA API.",
-    "MarineTraffic, OpenSky, news RSS, etc. — separate commercial clearance.",
+    "MarineTraffic, aircraft tracking (OpenSky), news RSS, etc. — separate commercial clearance.",
     "We are not a perfect intelligence agency — only what these sources allow us to show.",
   ],
 } as const;

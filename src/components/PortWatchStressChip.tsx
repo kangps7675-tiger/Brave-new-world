@@ -52,14 +52,18 @@ export function PortWatchStressChip({ lang, className = "" }: Props) {
   return (
     <div
       className={`portwatch-stress-chip tone-chip rounded-lg border border-violet-400/25 bg-[#0a0f1f]/88 px-2.5 py-1.5 shadow-lg ${className}`}
-      title={ko ? "IMF PortWatch · elevated 초크 수" : "IMF PortWatch · elevated chokes"}
+      title={
+        ko
+          ? "국제통화기금(IMF) 항만 물동량 · 기준 이상 초크 수"
+          : "IMF PortWatch · elevated chokes"
+      }
     >
       <p
         className={`text-micro font-semibold uppercase tracking-wider ${
           light ? "text-violet-800" : "text-violet-200/80"
         }`}
       >
-        PortWatch
+        {ko ? "IMF 항만 물동량" : "IMF PortWatch"}
       </p>
       <div className="mt-0.5 flex items-center gap-1.5">
         <span

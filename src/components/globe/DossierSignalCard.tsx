@@ -99,7 +99,9 @@ export function DossierSignalCard({
           {en ? "Signals around this event" : "이 사건 주변 신호"}
         </h3>
         <span className="font-mono text-micro uppercase tracking-[0.08em]" style={{ color: FAINT }}>
-          FIRMS · NAVAREA · IODA
+          {en
+            ? "NASA Satellite Thermal · NAVAREA · Georgia Tech IODA"
+            : "미 항공우주국(NASA) 위성 열점 · NAVAREA · 조지아텍 인터넷 차단 감시(IODA)"}
         </span>
       </div>
 
@@ -116,7 +118,7 @@ export function DossierSignalCard({
           {signals.heat ? (
             <li className="border-b py-2" style={{ borderColor: RULE_ROW }} data-dossier-signal="heat">
               <p className="text-meta font-semibold leading-snug" style={{ color: INK }}>
-                {en ? "Heat detections · FIRMS" : "위성 열원 · FIRMS"}
+                {en ? "Heat detections · NASA Satellite Thermal" : "위성 열원 · 미 항공우주국(NASA) 위성 열점"}
               </p>
               <p className="mt-0.5 text-micro leading-snug" style={{ color: BODY }}>
                 {signals.heat.count} · {heatDetailText(signals.heat, en ? "en" : "ko")}
@@ -159,7 +161,7 @@ export function DossierSignalCard({
               data-dossier-signal="ioda"
             >
               <p className="text-meta font-semibold leading-snug" style={{ color: INK }}>
-                {en ? "IODA outage signal" : "IODA 장애 신호"}
+                {en ? "Georgia Tech IODA outage signal" : "조지아텍 인터넷 차단 감시(IODA) 장애 신호"}
                 {` · ${alert.countryLabel}`}
                 <span style={{ color: alert.severity === "critical" ? ALERT_INK : FAINT }}>
                   {` · ${severityLabel(alert, en)}`}
@@ -172,8 +174,8 @@ export function DossierSignalCard({
               </p>
               <p className="mt-0.5 text-micro leading-snug" style={{ color: BODY }}>
                 {en
-                  ? "IODA reports a signal, not a cause. It is not a confirmed blackout."
-                  : "IODA가 이상 신호를 냈다는 뜻입니다. 원인이나 단절 확정은 아닙니다."}
+                  ? "Georgia Tech IODA reports a signal, not a cause. It is not a confirmed blackout."
+                  : "조지아텍 인터넷 차단 감시(IODA)가 이상 신호를 냈다는 뜻입니다. 원인이나 단절 확정은 아닙니다."}
                 {" "}
                 <a
                   href={alert.url}
@@ -182,7 +184,7 @@ export function DossierSignalCard({
                   className="font-semibold underline decoration-1 underline-offset-2"
                   style={{ color: INK }}
                 >
-                  {en ? "IODA ↗" : "IODA에서 보기 ↗"}
+                  {en ? "Georgia Tech IODA ↗" : "조지아텍 IODA에서 보기 ↗"}
                 </a>
               </p>
             </li>
@@ -197,8 +199,8 @@ export function DossierSignalCard({
             : "신호는 같은 자리·같은 때에 다른 관측이 있었다는 뜻입니다. 원인도, 판정도 아닙니다."}
           {signals.heat
             ? en
-              ? " FIRMS heat can be any fire."
-              : " FIRMS 열원은 화재일 수도 있습니다."
+              ? " NASA Satellite Thermal heat can be any fire."
+              : " 미 항공우주국(NASA) 위성 열원은 화재일 수도 있습니다."
             : ""}
           {signals.navarea.length > 0
             ? en

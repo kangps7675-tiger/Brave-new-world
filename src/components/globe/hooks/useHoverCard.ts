@@ -479,7 +479,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         kind: "static",
         title: firmsCauseTitle(soundKind, lang),
         detail: firmsCauseBody(soundKind, lang),
-        badge: `NASA FIRMS · ${firmsFireSoundLabel(soundKind, lang)} · ${evidenceTierLabel("observed", lang)}`,
+        badge: `${lang === "en" ? "NASA Satellite Thermal" : "미 항공우주국(NASA) 위성 열점"} · ${firmsFireSoundLabel(soundKind, lang)} · ${evidenceTierLabel("observed", lang)}`,
         meta: [
           hoveredPoint.frp != null ? `FRP ${hoveredPoint.frp} MW` : null,
           hoveredPoint.confidence ? `신뢰도 ${hoveredPoint.confidence}` : null,

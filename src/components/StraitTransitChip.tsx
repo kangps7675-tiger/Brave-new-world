@@ -101,7 +101,7 @@ export function StraitTransitChip({ lang, snapshot, active = false, className = 
       } ${className}`}
       title={
         ko
-          ? `IMF PortWatch 일일 통과량 · 최근 7일 일평균 vs 평소 기준선${
+          ? `국제통화기금(IMF) 항만 물동량 · 최근 7일 일평균 vs 평소 기준선${
               snapshot.latestDate ? ` · 관측 ${snapshot.latestDate}` : ""
             }`
           : `IMF PortWatch daily transits · 7-day average vs normal baseline${

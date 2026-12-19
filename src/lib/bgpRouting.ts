@@ -37,7 +37,7 @@ export const BGP_COUNTRIES: readonly BgpCountry[] = [
 
 export const RIPESTAT_BASE = "https://stat.ripe.net/data";
 export const RIPESTAT_SITE = "https://stat.ripe.net/";
-export const BGP_ATTRIBUTION = "RIPEstat · RIPE NCC";
+export const BGP_ATTRIBUTION = "RIPE NCC (RIPEstat)";
 export const BGP_COMMERCIAL_NOTE = "RIPEstat 데이터는 비상업 이용만 허용 (유료화 전 RIPE NCC 서면 허가 필요)";
 
 /** 24시간 변동이 이 기준을 넘으면 경보로 올린다(관측된 평시 변동은 IPv4 0.3% 안팎, IPv6 4% 안팎) */

@@ -439,6 +439,6 @@ describe("에너지 이상 마커 재료", () => {
     expect(title).toContain("심각");
     expect(title).toContain("지진 M5.8 · 반경 18km");
     expect(title).toContain("12-18 09:00 UTC");
-    expect(title).toContain("출처 USGS");
+    expect(title).toContain("출처 미 지질조사국(USGS)");
   });
 });

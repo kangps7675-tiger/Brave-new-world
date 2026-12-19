@@ -198,7 +198,7 @@ describe("loadBgpRouting", () => {
     expect(payload.countries.map((c) => c.code)).toEqual(["UA", "IR", "TW", "IL", "RU", "PS"]);
     expect(payload.failures).toEqual([]);
     expect(payload.alertCount).toBe(0);
-    expect(payload.attribution).toBe("RIPEstat · RIPE NCC");
+    expect(payload.attribution).toBe("RIPE NCC (RIPEstat)");
     expect(payload.thresholds).toEqual(BGP_THRESHOLDS);
     expect(fn).toHaveBeenCalledTimes(6);
     const calledUrls = fn.mock.calls.map((call) => String(call[0]));

@@ -141,8 +141,8 @@ describe("PowerGridSummaryView (에너지·지진 칸 위 전력 도매가 요�
     expect(html).toContain("24h 고 £166.58");
     expect(html).toContain("저 £129.86");
     expect(html).toContain("2026-12-18 16:30 UTC (12-19 01:30 KST)");
-    expect(html).toContain("Elexon BMRS");
-    expect(html).toContain("SMARD");
+    expect(html).toContain("영국 전력망(Elexon)");
+    expect(html).toContain("독일 연방전력망청(SMARD)");
     expect(html).toContain("Bundesnetzagentur | SMARD.de (CC BY 4.0)");
     expect(html).toContain('href="https://bmrs.elexon.co.uk/"');
     expect(html).toContain('data-power-grid-market="uk"');
@@ -190,7 +190,7 @@ describe("PowerGridSummaryView (에너지·지진 칸 위 전력 도매가 요�
     const loading = text(
       renderToStaticMarkup(createElement(PowerGridSummaryView, { lang: "ko", state: { kind: "loading" } })),
     );
-    expect(loading).toContain("Elexon·SMARD 가격을 확인하는 중");
+    expect(loading).toContain("영국 전력망(Elexon)·독일 연방전력망청(SMARD) 가격을 확인하는 중");
     expect(loading).not.toContain("data-power-grid-market");
 
     const error = text(
@@ -208,7 +208,7 @@ describe("PowerGridSummaryView (에너지·지진 칸 위 전력 도매가 요�
     expect(html).toContain('data-power-grid-market="de"');
     expect(html).not.toContain('data-power-grid-market="uk"');
     expect(html).toContain('data-power-grid-unavailable="uk"');
-    expect(html).toContain("Elexon BMRS 응답이 없어 영국 가격은 확인하지 못했습니다");
+    expect(html).toContain("영국 전력망(Elexon) 응답이 없어 영국 가격은 확인하지 못했습니다");
   });
 });
 
@@ -231,11 +231,11 @@ describe("BgpRoutingSummaryView (차단 칸 안 사전 BGP 라우팅 경보)", (
     expect(html).toContain("12-18 15:00 UTC");
     expect(html).toContain('data-bgp-country="UA"');
     expect(html).toContain('data-bgp-country="TW"');
-    expect(html).toContain("RIPEstat ↗");
+    expect(html).toContain("유럽 인터넷망 관리기구(RIPE NCC) ↗");
     expect(html).toContain('href="https://stat.ripe.net/data/country-resource-stats/data.json?resource=UA&amp;resolution=1h"');
     expect(html).toContain("data-bgp-calm");
     expect(html).toContain("최근 48시간, 기준을 넘은 프리픽스·ASN 변화가 없습니다");
-    expect(html).toContain("RIPEstat 자료는 비상업 이용만 허용합니다");
+    expect(html).toContain("RIPE NCC 자료는 비상업 이용만 허용합니다");
   });
 
   it("경보가 있는 국가는 딱지를 달고 평시 문구를 빼며 live 점을 켠다", () => {
@@ -296,7 +296,7 @@ describe("BgpRoutingSummaryView (차단 칸 안 사전 BGP 라우팅 경보)", (
     const loading = text(
       renderToStaticMarkup(createElement(BgpRoutingSummaryView, { lang: "ko", state: { kind: "loading" } })),
     );
-    expect(loading).toContain("RIPEstat 라우팅 집계를 확인하는 중");
+    expect(loading).toContain("유럽 인터넷망 관리기구(RIPE NCC) 라우팅 집계를 확인하는 중");
     expect(loading).not.toContain("data-bgp-country");
 
     const error = text(
@@ -329,7 +329,7 @@ describe("기존 칸에 합쳐 그려진다", () => {
     expect(html).toContain("data-power-grid-summary");
     expect(html).toContain("전력 도매가 · 실시간");
     expect(html).toContain("data-eu-gas-summary");
-    expect(html).toContain("EU 가스 저장고 · AGSI+");
+    expect(html).toContain("EU 가스 저장고 · 유럽 가스인프라협회(GIE)");
     expect(html).toContain("data-energy-anomaly-panel");
     // 전력 요약 → 가스 저장고 → 지진 헤더 순으로 선다
     expect(html.indexOf("data-power-grid-summary")).toBeLessThan(html.indexOf("data-eu-gas-summary"));

@@ -93,8 +93,8 @@ export function ChokepointStressParchment({
         ? "Energy infra desk · open reporting · Not advice"
         : "에너지 인프라 데스크 · 공개 보도 · 투자 권유 아님"
       : lang === "en"
-        ? "Chokepoint desk · PortWatch / UKMTO · Not advice"
-        : "병목 데스크 · PortWatch / UKMTO · 투자 권유 아님";
+        ? "Chokepoint desk · IMF PortWatch / UKMTO · Not advice"
+        : "병목 데스크 · 국제통화기금(IMF) 항만 물동량 / UKMTO · 투자 권유 아님";
 
   return (
     <ParchmentLetter

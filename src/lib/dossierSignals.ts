@@ -586,8 +586,8 @@ export function signalsSummaryLine(signals: DossierSignalSet, lang: SigLang): st
   if (signals.outages.length > 0) {
     parts.push(
       lang === "en"
-        ? `${signals.outages.length} IODA outage signal${signals.outages.length === 1 ? "" : "s"}`
-        : `IODA 장애 신호 ${signals.outages.length}건`,
+        ? `${signals.outages.length} Georgia Tech IODA outage signal${signals.outages.length === 1 ? "" : "s"}`
+        : `조지아텍 인터넷 차단 감시(IODA) 장애 신호 ${signals.outages.length}건`,
     );
   }
   return parts.join(lang === "en" ? " · " : " · ");
@@ -603,7 +603,9 @@ export function signalsEmptyLine(signals: DossierSignalSet, lang: SigLang): stri
     parts.push(lang === "en" ? "no nearby navigational warning" : "인접 항행경보 없음");
   }
   if (signals.loaded.outages) {
-    parts.push(lang === "en" ? "no IODA outage signal" : "IODA 장애 신호 없음");
+    parts.push(
+      lang === "en" ? "no Georgia Tech IODA outage signal" : "조지아텍 인터넷 차단 감시(IODA) 장애 신호 없음",
+    );
   }
   return parts.join(" · ");
 }

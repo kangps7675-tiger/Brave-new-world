@@ -12,21 +12,21 @@ import {
 import { PRIMARY_LIVE_SOURCES, catalogCaption, getSourceNote } from "@/data/sourceCatalog";
 
 describe("PRIMARY_LIVE_SOURCES", () => {
-  it("lists NASA FIRMS, ADS-B, MarineTraffic, and Liveuamap", () => {
+  it("lists NASA satellite thermal, aircraft tracking, MarineTraffic, and Liveuamap", () => {
     const ids = PRIMARY_LIVE_SOURCES.map((s) => s.id);
     expect(ids).toEqual(["nasa-firms", "adsb", "marinetraffic", "liveuamap"]);
-    expect(PRIMARY_LIVE_SOURCES[0]?.nameKo).toContain("NASA FIRMS");
-    expect(PRIMARY_LIVE_SOURCES[1]?.nameKo).toBe("ADS-B");
+    expect(PRIMARY_LIVE_SOURCES[0]?.nameKo).toContain("미 항공우주국(NASA) 위성 열점");
+    expect(PRIMARY_LIVE_SOURCES[1]?.nameKo).toBe("항공기 실시간 항적(ADS-B)");
     expect(PRIMARY_LIVE_SOURCES[2]?.nameKo).toBe("MarineTraffic");
     expect(PRIMARY_LIVE_SOURCES[3]?.nameKo).toBe("Liveuamap");
   });
 });
 
 describe("sourceCatalog captions", () => {
-  it("attributes firms-fires to NASA FIRMS", () => {
+  it("attributes firms-fires to NASA satellite thermal", () => {
     const note = getSourceNote("firms-fires");
-    expect(note?.attribution).toBe("NASA FIRMS");
-    expect(catalogCaption("firms-fires")).toContain("NASA FIRMS");
+    expect(note?.attribution).toBe("미 항공우주국(NASA) 위성 열점");
+    expect(catalogCaption("firms-fires")).toContain("미 항공우주국(NASA) 위성 열점");
   });
 
   it("attributes ais to MarineTraffic", () => {

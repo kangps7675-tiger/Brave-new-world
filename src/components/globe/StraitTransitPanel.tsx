@@ -69,6 +69,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
   const rows = sortStraitsBySeverity(snapshot.straits);
   const sourceHref = snapshot.sourceUrl ?? STRAIT_TRANSIT_SOURCE_URL;
   const sourceName = snapshot.source ?? STRAIT_TRANSIT_SOURCE;
+  const sourceLabel = en ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량";
 
   return (
     <section
@@ -88,7 +89,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
               ? en
                 ? `as of ${snapshot.latestDate}`
                 : `${snapshot.latestDate} 기준`
-              : "IMF PortWatch"}
+              : sourceLabel}
           </span>
           {onClose ? (
             <button
@@ -105,7 +106,9 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
 
       {!snapshot.loaded ? (
         <p className="px-2.5 py-2 text-micro text-cv-termMuted">
-          {en ? "Checking IMF PortWatch transits…" : "IMF PortWatch 통과량을 확인하는 중…"}
+          {en
+            ? "Checking IMF PortWatch transits…"
+            : "국제통화기금(IMF) 항만 물동량을 확인하는 중…"}
         </p>
       ) : !snapshot.ok ? (
         <p
@@ -114,7 +117,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
         >
           {en
             ? "Could not confirm IMF PortWatch transits right now. Nothing is filled in rather than guessed."
-            : "지금은 IMF PortWatch 통과량을 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
+            : "지금은 국제통화기금(IMF) 항만 물동량을 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : rows.length === 0 ? (
         <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-strait-transit-empty>
@@ -227,8 +230,8 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                   ) : (
                     <span className="mt-0.5 block text-micro text-cv-termMuted">
                       {en
-                        ? "No PortWatch rows for this strait."
-                        : "이 해협의 PortWatch 자료가 없습니다."}
+                        ? "No IMF PortWatch rows for this strait."
+                        : "이 해협의 국제통화기금(IMF) 항만 물동량 자료가 없습니다."}
                     </span>
                   )}
                 </button>
@@ -238,9 +241,11 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                   target="_blank"
                   rel="noopener noreferrer"
                   className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
-                  aria-label={en ? `Open PortWatch source for ${name}` : `${name} PortWatch 출처 열기`}
+                  aria-label={
+                    en ? `Open IMF PortWatch source for ${name}` : `${name} 국제통화기금(IMF) 항만 물동량 출처 열기`
+                  }
                 >
-                  PortWatch ↗
+                  {en ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량"} ↗
                 </a>
               </li>
             );
@@ -255,7 +260,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
       </p>
       <p className="border-t border-cv-termLine/40 px-2.5 py-1 text-micro leading-snug text-cv-termMuted">
         {en ? "Source: " : "출처: "}
-        {sourceName} · {STRAIT_TRANSIT_ATTRIBUTION}
+        {en ? sourceName : sourceLabel} · {STRAIT_TRANSIT_ATTRIBUTION}
       </p>
     </section>
   );

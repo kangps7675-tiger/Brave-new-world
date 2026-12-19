@@ -103,7 +103,7 @@ export function buildSignalCards(
             ? `${num(physical.mentions)} mentions over 7 days across ${physical.days} days of signal`
             : `최근 7일 언급 ${num(physical.mentions)}건, 신호가 있던 날 ${physical.days}일`,
           en
-            ? `FIRMS fires ${num(physical.firmsFires)} · Telegram alerts ${num(physical.telegramCount)}`
+            ? `NASA Satellite Thermal detections ${num(physical.firmsFires)} · Telegram alerts ${num(physical.telegramCount)}`
             : `화재 지점 ${num(physical.firmsFires)}건 · 텔레그램 경보 ${num(physical.telegramCount)}건`,
         ],
       });

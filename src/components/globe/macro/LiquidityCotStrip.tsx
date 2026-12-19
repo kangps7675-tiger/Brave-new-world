@@ -226,7 +226,7 @@ function LiquidityBlock({
           label="TGA"
           series={tga}
           valueText={tga.value != null ? formatUsdBn(tga.value) : ""}
-          sourceTitle="U.S. Treasury Fiscal Data — Operating Cash Balance (TGA)"
+          sourceTitle="US Department of the Treasury — Operating Cash Balance (TGA)"
           en={en}
         />
         <SeriesRow

@@ -108,9 +108,11 @@ export function InternetOutagePanel({
         right={
           state.kind === "ok"
             ? en
-              ? `${count} · IODA · 24h`
-              : `${count}건 · IODA · 24h`
-            : "IODA · 24h"
+              ? `${count} · Georgia Tech IODA · 24h`
+              : `${count}건 · 조지아텍 IODA · 24h`
+            : en
+              ? "Georgia Tech IODA · 24h"
+              : "조지아텍 IODA · 24h"
         }
         live={state.kind === "ok" && count > 0}
       />
@@ -120,13 +122,15 @@ export function InternetOutagePanel({
 
       {state.kind === "loading" ? (
         <p className="px-2.5 py-2 text-micro text-cv-text2">
-          {en ? "Checking IODA alerts…" : "IODA 경보를 확인하는 중…"}
+          {en
+            ? "Checking Georgia Tech IODA alerts…"
+            : "조지아텍 인터넷 차단 감시(IODA) 경보를 확인하는 중…"}
         </p>
       ) : state.kind === "error" ? (
         <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-outage-unverified>
           {en
-            ? "Could not confirm IODA alerts right now. Nothing is shown rather than guessing."
-            : "지금은 IODA 경보를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
+            ? "Could not confirm Georgia Tech IODA alerts right now. Nothing is shown rather than guessing."
+            : "지금은 조지아텍 인터넷 차단 감시(IODA) 경보를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : state.outages.length === 0 ? (
         <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-outage-empty>
@@ -182,9 +186,13 @@ export function InternetOutagePanel({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
-                  aria-label={en ? `Open IODA page for ${name}` : `${name} IODA 페이지 열기`}
+                  aria-label={
+                    en
+                      ? `Open Georgia Tech IODA page for ${name}`
+                      : `${name} 조지아텍 인터넷 차단 감시(IODA) 페이지 열기`
+                  }
                 >
-                  IODA ↗
+                  {en ? "Georgia Tech IODA" : "조지아텍 IODA"} ↗
                 </a>
               </li>
             );
@@ -194,8 +202,8 @@ export function InternetOutagePanel({
 
       <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text2`}>
         {en
-          ? "Country-level drops IODA flags above the noise threshold (traffic under half of baseline). Cause is not inferred. Tap a row to fly there."
-          : "IODA가 국가 단위로 포착한 급락(평소 트래픽의 절반 아래)만 추립니다. 원인은 단정하지 않습니다. 줄을 누르면 그 나라로 이동합니다."}
+          ? "Country-level drops that Georgia Tech IODA flags above the noise threshold (traffic under half of baseline). Cause is not inferred. Tap a row to fly there."
+          : "조지아텍 인터넷 차단 감시(IODA)가 국가 단위로 포착한 급락(평소 트래픽의 절반 아래)만 추립니다. 원인은 단정하지 않습니다. 줄을 누르면 그 나라로 이동합니다."}
       </p>
     </section>
   );

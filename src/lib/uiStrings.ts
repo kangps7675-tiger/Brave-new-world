@@ -290,8 +290,8 @@ const UI = {
   hoverHelpOpenAria: { ko: "도움말 열기", en: "Open help" },
   hoverSources: { ko: "자료출처", en: "Sources" },
   hoverSourcesHint: {
-    ko: "NASA FIRMS · ADS-B · MarineTraffic · Liveuamap, GDELT·VIINA 등 데이터 라이선스·출처·면책 안내를 봅니다.",
-    en: "Licenses and attribution for NASA FIRMS, ADS-B, MarineTraffic, Liveuamap, GDELT, VIINA, and more.",
+    ko: "미 항공우주국(NASA) 위성 열점 · ADS-B · MarineTraffic · Liveuamap, GDELT·VIINA 등 데이터 라이선스·출처·면책 안내를 봅니다.",
+    en: "Licenses and attribution for NASA Satellite Thermal, ADS-B, MarineTraffic, Liveuamap, GDELT, VIINA, and more.",
   },
   hoverSourcesAria: { ko: "자료출처 및 라이선스", en: "Sources and licenses" },
   shareView: { ko: "공유", en: "Share" },
@@ -343,8 +343,8 @@ const UI = {
   },
   marketsStripTitle: { ko: "시장", en: "Markets" },
   marketsStripCalmHint: {
-    ko: "등락은 전일 대비 · Yahoo·Databento·FRED · 투자 권유 아님",
-    en: "Change vs prior day · Yahoo/Databento/FRED · not advice",
+    ko: "등락은 전일 대비 · Yahoo Finance·Databento·미 연준(세인트루이스 연은) · 투자 권유 아님",
+    en: "Change vs prior day · Yahoo Finance/Databento/US Federal Reserve (St. Louis Fed) · not advice",
   },
   marketsStripTheaterHint: {
     ko: "이 전장/권역 연관 시세 · 등락은 전일 대비 · 투자 권유 아님",

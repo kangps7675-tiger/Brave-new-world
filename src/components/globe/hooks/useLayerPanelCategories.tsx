@@ -1650,8 +1650,8 @@ export function useLayerPanelCategories({
                 ? "Shown"
                 : "표시"
               : labelLanguage === "en"
-                ? "Off · OpenSky global (with key)"
-                : "꺼짐 · OpenSky 전세계(자격증 있으면)",
+                ? "Off · Aircraft tracking (OpenSky / ADS-B) global (with key)"
+                : "꺼짐 · 항공기 실시간 항적(OpenSky / ADS-B) 전세계(키 있으면)",
             checked: layerPrefs.showAirTraffic,
             onChange: setShowAirTraffic,
             accent: "blue",
@@ -1806,7 +1806,7 @@ export function useLayerPanelCategories({
             id: "logistics-stress",
             label: "혼잡·위험 해협 표시",
             detail: showLogisticsStress
-              ? "위험하거나 막힌 곳을 붉게 (UKMTO·PortWatch 기준)"
+              ? "위험하거나 막힌 곳을 붉게 (UKMTO·IMF 항만 물동량 기준)"
               : "꺼짐 · 모두 주황색",
             checked: layerPrefs.showLogisticsStress,
             onChange: setShowLogisticsStress,
@@ -1870,8 +1870,8 @@ export function useLayerPanelCategories({
                         ? `${reefWatchFeatureCount} features · ${reefWatchTrafficCount} aircraft`
                         : `관측지 ${reefWatchFeatureCount}곳 · 항적 ${reefWatchTrafficCount}`
                     : labelLanguage === "en"
-                      ? "Off · OpenSky near reefs"
-                      : "꺼짐 · 암초 근접 OpenSky",
+                      ? "Off · Aircraft tracking (OpenSky) near reefs"
+                      : "꺼짐 · 암초 근접 항공기 실시간 항적(OpenSky)",
                   checked: layerPrefs.showReefWatch,
                   onChange: setShowReefWatch,
                   accent: "cyan" as const,

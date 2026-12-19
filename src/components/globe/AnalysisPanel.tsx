@@ -670,9 +670,15 @@ export function AnalysisPanel({
           eyebrow={
             isCivil
               ? fromOpenSky
-                ? "OpenSky Civilian"
-                : "ADS-B Civilian"
-              : "ADS-B Military"
+                ? lang === "en"
+                  ? "Aircraft tracking (OpenSky) · Civilian"
+                  : "항공기 실시간 항적(OpenSky) · 민항기"
+                : lang === "en"
+                  ? "Aircraft tracking (ADS-B) · Civilian"
+                  : "항공기 실시간 항적(ADS-B) · 민항기"
+              : lang === "en"
+                ? "Aircraft tracking (ADS-B) · Military"
+                : "항공기 실시간 항적(ADS-B) · 군용"
           }
           title={ac.callsign || ac.hex.toUpperCase()}
           badge={milAircraftRoleLabel(kind, "ko")}
@@ -721,7 +727,7 @@ export function AnalysisPanel({
             <span className="mt-0.5 block text-micro text-cv-text3">
               {isCivil
                 ? fromOpenSky
-                  ? "민간 운항 · OpenSky Network state vector"
+                  ? "민간 운항 · 항공기 실시간 항적(OpenSky / ADS-B)"
                   : "민간 운항 · 군용(dbFlags&1) 제외 · 출처 ADS-B"
                 : "탑다운 실루엣 · 출처 ADS-B"}
             </span>
@@ -742,7 +748,7 @@ export function AnalysisPanel({
           <Metric label="등록" value={ac.registration || "N/A"} />
           <Metric label={lang === "en" ? "Flag" : "국적"} value={nationalityValue} />
           <Metric
-            label={lang === "en" ? "Origin country" : "등록국(OpenSky)"}
+            label={lang === "en" ? "Origin country" : "등록국(항공기 실시간 항적)"}
             value={openSkyCountry || "N/A"}
           />
           <Metric label={lang === "en" ? "Route" : "출발→도착"} value={routeValue} />

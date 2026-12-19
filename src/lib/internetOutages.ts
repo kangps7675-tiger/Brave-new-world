@@ -17,7 +17,7 @@ import { countryCentroid, countryDisplayName } from "@/lib/countryCentroids";
 export const IODA_API_BASE = "https://api.ioda.inetintel.cc.gatech.edu/v2";
 export const IODA_ALERTS_PATH = "/outages/alerts";
 export const IODA_SITE = "https://ioda.inetintel.cc.gatech.edu";
-export const IODA_ATTRIBUTION = "IODA · CAIDA/Georgia Tech";
+export const IODA_ATTRIBUTION = "Georgia Tech IODA · CAIDA";
 
 /** IODA alert level. 원본은 "normal"도 주지만 정상은 장애가 아니라 버린다. */
 export type OutageSeverity = "critical" | "warning";
@@ -197,7 +197,7 @@ export function buildIodaAlertsUrl(fromEpoch: number, untilEpoch: number, limit 
  * 관측값이 평소값의 절반 아래로 떨어진 경우만 남긴다.
  */
 
-export const IODA_LAYER_SOURCE = "IODA (Georgia Tech)";
+export const IODA_LAYER_SOURCE = "Georgia Tech IODA";
 /** 레이어 경보가 훑는 상류 창 — 지금 진행 중인 차단을 보려면 하루면 충분하다. */
 export const IODA_LAYER_WINDOW_MS = 24 * 60 * 60_000;
 /** 이보다 오래된 표본만 남은 경보는 지난 일로 보고 뺀다. */

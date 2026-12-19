@@ -154,28 +154,32 @@ export function EuGasStorageView({
       className={`border-b ${DESK_HAIRLINE}`}
     >
       <div className="flex items-center justify-between gap-2 bg-cv-termPanel px-2.5 pt-1.5 pb-1">
-        <h4 className={DESK_LABEL}>{en ? "EU gas storage · AGSI+" : "EU 가스 저장고 · AGSI+"}</h4>
+        <h4 className={DESK_LABEL}>
+          {en ? "EU gas storage · Gas Infrastructure Europe (GIE)" : "EU 가스 저장고 · 유럽 가스인프라협회(GIE)"}
+        </h4>
         <a
           href={AGSI_SITE_URL}
           target="_blank"
           rel="noopener noreferrer"
           className="flex shrink-0 items-center gap-1 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
-          aria-label={en ? "Open GIE AGSI+ source" : "GIE AGSI+ 원문 열기"}
+          aria-label={en ? "Open Gas Infrastructure Europe (GIE) source" : "유럽 가스인프라협회(GIE) 원문 열기"}
         >
           <LiveDot on={state.kind === "ok"} />
-          GIE AGSI+ ↗
+          {en ? "Gas Infrastructure Europe (GIE)" : "유럽 가스인프라협회(GIE)"} ↗
         </a>
       </div>
 
       {state.kind === "loading" ? (
         <p className="px-2.5 py-2 text-micro text-cv-text2">
-          {en ? "Checking GIE AGSI+ storage fill…" : "GIE AGSI+ 저장고 충전율을 확인하는 중…"}
+          {en
+            ? "Checking Gas Infrastructure Europe (GIE) storage fill…"
+            : "유럽 가스인프라협회(GIE) 저장고 충전율을 확인하는 중…"}
         </p>
       ) : state.kind === "needs-key" ? (
         <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-eu-gas-needs-key>
           {en
-            ? "GIE AGSI+ refused the keyless request right now. Set GIE_API_KEY (free at agsi.gie.eu/account) to show storage fill. Nothing is shown rather than guessing."
-            : "지금은 GIE AGSI+가 키 없는 요청을 거부했습니다. GIE_API_KEY(agsi.gie.eu/account 무료 발급)를 설정하면 충전율이 표시됩니다. 추측해서 채우지 않고 비워 둡니다."}
+            ? "Gas Infrastructure Europe (GIE) refused the keyless request right now. Set GIE_API_KEY (free at agsi.gie.eu/account) to show storage fill. Nothing is shown rather than guessing."
+            : "지금은 유럽 가스인프라협회(GIE)가 키 없는 요청을 거부했습니다. GIE_API_KEY(agsi.gie.eu/account 무료 발급)를 설정하면 충전율이 표시됩니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : state.kind === "error" || !eu || !eu.ok ? (
         <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-eu-gas-unverified>
@@ -231,8 +235,8 @@ export function EuGasStorageView({
 
       <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-text2`}>
         {en
-          ? "Source: GIE AGSI+ (Aggregated Gas Storage Inventory). Fill is at the end of the gas day; daily change is %p versus the previous gas day. Net flow is GIE netWithdrawal (GWh/d, positive = withdrawal)."
-          : "출처: GIE AGSI+ (Aggregated Gas Storage Inventory). 충전율은 가스데이 종료 기준이고 하루 변화는 직전 가스데이와의 차이(%p)입니다. 순인출·주입은 GIE netWithdrawal(GWh/d) 값입니다."}
+          ? "Source: Gas Infrastructure Europe (GIE) — Aggregated Gas Storage Inventory (AGSI+). Fill is at the end of the gas day; daily change is %p versus the previous gas day. Net flow is GIE netWithdrawal (GWh/d, positive = withdrawal)."
+          : "출처: 유럽 가스인프라협회(GIE) 가스 저장고 통계(AGSI+). 충전율은 가스데이 종료 기준이고 하루 변화는 직전 가스데이와의 차이(%p)입니다. 순인출·주입은 GIE netWithdrawal(GWh/d) 값입니다."}
       </p>
     </section>
   );

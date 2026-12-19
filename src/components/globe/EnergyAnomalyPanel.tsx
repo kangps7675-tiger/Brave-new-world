@@ -57,22 +57,26 @@ export function EnergyAnomalyPanel({
         right={
           state.kind === "ok"
             ? en
-              ? `${count} alert${count === 1 ? "" : "s"} · USGS · FIRMS`
-              : `${count}건 · USGS · FIRMS`
-            : "USGS · FIRMS"
+              ? `${count} alert${count === 1 ? "" : "s"} · US Geological Survey (USGS) · NASA Satellite Thermal`
+              : `${count}건 · 미 지질조사국(USGS) · 미 항공우주국(NASA) 위성 열점`
+            : en
+              ? "US Geological Survey (USGS) · NASA Satellite Thermal"
+              : "미 지질조사국(USGS) · 미 항공우주국(NASA) 위성 열점"
         }
         live={state.kind === "ok" && count > 0}
       />
 
       {state.kind === "loading" ? (
         <p className="px-2.5 py-2 text-micro text-cv-termMuted">
-          {en ? "Checking USGS and FIRMS…" : "USGS·FIRMS 자료를 확인하는 중…"}
+          {en
+            ? "Checking US Geological Survey (USGS) and NASA Satellite Thermal…"
+            : "미 지질조사국(USGS)·미 항공우주국(NASA) 위성 열점 자료를 확인하는 중…"}
         </p>
       ) : state.kind === "error" ? (
         <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-energy-anomaly-unverified>
           {en
-            ? "Could not confirm USGS and FIRMS data right now. Nothing is shown rather than guessing."
-            : "지금은 USGS·FIRMS 자료를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
+            ? "Could not confirm US Geological Survey (USGS) and NASA Satellite Thermal data right now. Nothing is shown rather than guessing."
+            : "지금은 미 지질조사국(USGS)·미 항공우주국(NASA) 위성 열점 자료를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
         </p>
       ) : (
         <>
@@ -92,8 +96,8 @@ export function EnergyAnomalyPanel({
           {!state.thermalAvailable ? (
             <p className="border-t border-cv-termLine/30 px-2.5 py-1 text-micro leading-snug text-cv-termMuted" data-energy-anomaly-thermal-unavailable>
               {en
-                ? "FIRMS thermal data did not load this cycle, so only earthquakes were checked."
-                : "이번에는 FIRMS 열점 자료를 받지 못해 지진만 확인했습니다."}
+                ? "NASA Satellite Thermal data did not load this cycle, so only earthquakes were checked."
+                : "이번에는 미 항공우주국(NASA) 위성 열점 자료를 받지 못해 지진만 확인했습니다."}
             </p>
           ) : null}
           {majorQuakes.length > 0 ? (
@@ -125,7 +129,7 @@ function AnomalyRow({
   const typeText = facilityTypeLabel(anomaly.facilityType, lang);
   const summary = energyAnomalySummary(anomaly, lang);
   const sev = severityLabel(anomaly.severity, lang);
-  const src = energyAnomalySourceLabel(anomaly.kind);
+  const src = energyAnomalySourceLabel(anomaly.kind, lang);
   const at = parseTime(anomaly.occurredAt);
   const critical = anomaly.severity === "critical";
   const kindText =
@@ -241,9 +245,11 @@ function MajorQuakeList({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="shrink-0 pt-0.5 font-mono text-micro text-cv-text2 underline-offset-2 hover:text-cv-termText hover:underline"
-                aria-label={en ? "Open USGS event page" : "USGS 사건 페이지 열기"}
+                aria-label={
+                  en ? "Open US Geological Survey (USGS) event page" : "미 지질조사국(USGS) 사건 페이지 열기"
+                }
               >
-                USGS ↗
+                {en ? "US Geological Survey (USGS)" : "미 지질조사국(USGS)"} ↗
               </a>
             </li>
           );

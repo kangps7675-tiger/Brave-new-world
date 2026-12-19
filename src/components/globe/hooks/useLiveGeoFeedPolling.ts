@@ -277,7 +277,7 @@ export function useLiveGeoFeedPolling({
       };
 
       if (!response.ok || payload.error) {
-        throw new Error(payload.error || `FIRMS 요청 실패: ${response.status}`);
+        throw new Error(payload.error || `미 항공우주국(NASA) 위성 열점 요청 실패: ${response.status}`);
       }
 
       const fires = reuseEmpty(filterFirmsToTheaters(payload.fires || []).slice(0, maxParam));
@@ -290,7 +290,7 @@ export function useLiveGeoFeedPolling({
         }),
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : "FIRMS 로드 실패";
+      const message = error instanceof Error ? error.message : "미 항공우주국(NASA) 위성 열점 로드 실패";
       setFirmsError((prev) => (prev === message ? prev : message));
       // 실패 시 빈 배열로 지우지 않음 — 재시도 루프/깜빡임 방지
     } finally {

@@ -79,11 +79,11 @@ describe("StraitTransitPanel", () => {
     expect(html).toContain("-90.0%");
     expect(html).toContain("최신일 2026-12-13");
     expect(html).toContain(`href="${STRAIT_TRANSIT_SOURCE_URL}"`);
-    expect(html).toContain("IMF PortWatch");
-    expect(html).toContain("PortWatch ↗");
+    expect(html).toContain("국제통화기금(IMF) 항만 물동량");
+    expect(html).toContain("국제통화기금(IMF) 항만 물동량 ↗");
     // 자료가 없는 해협은 미확인으로 남는다
     expect(html).toContain('data-strait-status="unknown"');
-    expect(html).toContain("이 해협의 PortWatch 자료가 없습니다.");
+    expect(html).toContain("이 해협의 국제통화기금(IMF) 항만 물동량 자료가 없습니다.");
   });
 
   it("영어 화면에는 한국어가 새지 않는다", () => {
