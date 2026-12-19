@@ -92,7 +92,12 @@ import {
   militaryZoneMetaLine,
 } from "@/lib/militaryZonePolygons";
 import { findMilitaryExercise } from "@/lib/militaryExerciseHatch";
-import { EXERCISE_CONFIDENCE_LABEL } from "@/lib/militaryExercises";
+import {
+  exerciseApproxNote,
+  exerciseDomainLabel,
+  militaryExerciseHoverRows,
+} from "@/lib/militaryExerciseDisplay";
+import { exerciseDomain } from "@/lib/militaryExercises";
 import { findUkmtoIncident } from "@/lib/ukmtoHatch";
 import { isCombatHazard, getDisputeHatchStyle } from "@/lib/disputeHatch";
 import { lookupOceanName } from "@/lib/oceanNames";
@@ -952,15 +957,16 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     }
     const exerciseHit = findMilitaryExercise(displayMilitaryExercises, hoveredPath);
     if (exerciseHit) {
-      const conf = EXERCISE_CONFIDENCE_LABEL[exerciseHit.confidence];
+      const lang = labelLanguage === "en" ? "en" : "ko";
+      const domain = exerciseDomain(exerciseHit);
       return {
-        kind: "path",
+        kind: "military-zone",
         title: exerciseHit.title,
-        detail:
-          labelLanguage === "en" ? "Military exercise zone" : "군사 훈련 구역",
-        body: exerciseHit.summary?.slice(0, 160) || exerciseHit.rfGapNote || undefined,
-        meta: labelLanguage === "en" ? conf.en : conf.ko,
-        hint: labelLanguage === "en" ? "Click for brief" : "클릭 · 전보 브리프",
+        badge: exerciseDomainLabel(domain, lang),
+        rows: militaryExerciseHoverRows(exerciseHit, lang),
+        meta: exerciseApproxNote(lang),
+        hint: lang === "en" ? "Click for brief" : "클릭 · 전보 브리프",
+        tone: domain,
       };
     }
     const ukmtoHit = findUkmtoIncident(ukmtoIncidents, hoveredPath);

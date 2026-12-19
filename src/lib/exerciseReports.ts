@@ -31,10 +31,21 @@ export const EXERCISE_NEWS_QUERIES: ExerciseNewsQuery[] = [
   { category: "trilateral", lang: "ko", query: '한미일 훈련 OR "Freedom Edge" OR "Freedom Shield" 발표 when:14d' },
   { category: null, lang: "ko", query: "군사훈련 실시 when:7d" },
   { category: null, lang: "ko", query: "연합훈련 OR 합동훈련 국방부 when:7d" },
+  { category: null, lang: "ko", query: "육군 기갑 OR 포병 훈련 when:7d" },
+  { category: null, lang: "ko", query: "한미 상륙훈련 OR 해상훈련 OR 해군 훈련 when:8d" },
   { category: null, lang: "en", query: '"military exercise" when:7d' },
   { category: null, lang: "en", query: '"live fire" drill when:8d' },
   { category: null, lang: "en", query: "joint exercise navy when:7d" },
   { category: null, lang: "en", query: "air force drill when:7d" },
+  // 육상 기동·포병·상륙·해군 훈련 — 주요국 훈련장·해역까지 지명 매칭이 닿게 넓힌다
+  { category: null, lang: "en", query: '"armored drill" OR "armoured exercise" OR "tank drill" when:8d' },
+  { category: null, lang: "en", query: '"artillery drill" OR "artillery exercise" when:8d' },
+  { category: null, lang: "en", query: '"amphibious exercise" OR "amphibious landing" when:8d' },
+  { category: null, lang: "en", query: '"naval exercise" OR "fleet exercise" when:7d' },
+  { category: null, lang: "en", query: "NATO soldiers exercise when:7d" },
+  { category: null, lang: "en", query: '"army exercise" Europe when:7d' },
+  { category: null, lang: "en", query: '"Indo-Pacific" military exercise when:8d' },
+  { category: null, lang: "en", query: '"Middle East" military exercise when:8d' },
 ];
 
 export function exerciseFeedUrl(entry: ExerciseNewsQuery): string {
@@ -46,7 +57,7 @@ export function exerciseFeedUrl(entry: ExerciseNewsQuery): string {
 /** 훈련 기사 여부 — 군사훈련 키워드 + 인식 가능한 행위자가 모두 있어야 한다. */
 export function isExerciseArticle(text: string): boolean {
   const hasDrillWord =
-    /military\s*exercise|joint\s*exercise|live[- ]?fire|war\s*games?|drill|훈련|실사격|실탄사격|연합훈련|합동훈련|演习/i.test(
+    /military\s*exercise|(?:joint|naval|amphibious|ground|field|army|armored|armoured|artillery|maritime|combined)\s+exercise|(?:armored|armoured|artillery|tank|amphibious|infantry)\s+(?:drill|training)|live[- ]?fire|war\s*games?|drill|훈련|실사격|실탄사격|연합훈련|합동훈련|演习/i.test(
       text,
     );
   if (!hasDrillWord) return false;

@@ -83,6 +83,16 @@ describe("첫 화면 Compact 장면", () => {
     const prefs = buildDomainOverviewPrefs("conflict", { maritime: true });
     expect(prefs.showNavareaWarnings).toBe(true);
     expect(prefs.showMilitaryWarningZones).toBe(true);
+    expect(prefs.showMilitaryExercises).toBe(true);
+  });
+
+  it("각국 해상·육상 훈련 구역은 기본으로 켜져 있고 지정학·속보 첫 화면에도 올라간다", () => {
+    expect(DEFAULT_LAYER_PREFS.showMilitaryExercises).toBe(true);
+    expect(buildDomainOverviewPrefs("conflict").showMilitaryExercises).toBe(true);
+    expect(buildDomainOverviewPrefs("conflict", { breaking: true }).showMilitaryExercises).toBe(true);
+    expect(buildDomainOverviewPrefs("conflict", { maritime: true }).showMilitaryExercises).toBe(true);
+    // 지정학 강제 OFF 목록에 들어가 저장된 ON을 덮지 않는다
+    expect(mergeChromeLayers(DEFAULT_LAYER_PREFS, "conflict").showMilitaryExercises).toBe(true);
   });
 
   it("지경학 크롬이 우크라 점령·전선·NEPTUN을 강제 OFF 하고 진영·항구·항로·초크를 켠다", () => {

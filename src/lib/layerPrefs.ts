@@ -206,7 +206,8 @@ export type LayerPrefs = {
   showMilitaryWarningZones: boolean;
   /**
    * 군사 훈련 구역 — 공시·OSINT 다층 (항적만으로 북중러이란 “정확” 불가).
-   * 신규 감지 시 자동 ON → fly → 전보 양피지.
+   * 해상(청록)·육상(주황)·합동(보라) 다각형 + 작은 콜아웃 카드.
+   * 2026-12-19부터 기본 ON — 첫 화면부터 각국 해상·육상 훈련 구역이 보인다.
    */
   showMilitaryExercises: boolean;
   /** 중국↔대만 대치 (대만해협·남중국해·서태평양 · 네온 리플) */
@@ -436,7 +437,7 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showEscalationSignals: true,
   showNavareaWarnings: false,
   showMilitaryWarningZones: true,
-  showMilitaryExercises: false,
+  showMilitaryExercises: true,
   showChinaTaiwanIncidents: false,
   showChinaJapanIncidents: false,
   showChinaPhilippinesIncidents: false,
