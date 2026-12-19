@@ -49,6 +49,8 @@ export type MobileMoreTabProps = {
   onLanguageToggle: () => void;
   /** 전선 상황판(헌법·가닥·시나리오)을 열 수 있는지 */
   hasWarFlows: boolean;
+  /** 중·러·이·북 감시 창을 여는 문(폰에서도 같은 전체 창을 띄운다) */
+  onOpenCrinkWatch?: () => void;
 };
 
 function RowButton({
@@ -114,6 +116,7 @@ export function MobileMoreTab({
   onOpenSub,
   onLanguageToggle,
   hasWarFlows,
+  onOpenCrinkWatch,
 }: MobileMoreTabProps) {
   const [docQuery, setDocQuery] = useState("");
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -206,6 +209,15 @@ export function MobileMoreTab({
           {en ? "Inside the app" : "앱 안에서"}
         </h2>
         <ul className="divide-y border-y" style={{ borderColor: RULE }}>
+          {onOpenCrinkWatch ? (
+            <li data-mobile-crink-watch>
+              <RowButton
+                title={en ? "Situation Room" : "상황실"}
+                note={en ? "China, Russia, Iran, North Korea (CRINK) · diplomacy · nuclear · sabotage" : "중국·러시아·이란·북한(CRINK) · 외교 협상 · 핵 · 사보타주"}
+                onClick={onOpenCrinkWatch}
+              />
+            </li>
+          ) : null}
           <li>
             <RowButton
               title={en ? "Markets and logistics" : "증시·물류"}

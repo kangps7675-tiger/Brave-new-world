@@ -92,6 +92,16 @@ export const DEEP_REPORT_FEEDS: readonly DeepReportFeed[] = [
   { id: "pacific-forum", org: "pacific-forum", label: "Pacific Forum", url: "https://www.pacforum.org/feed/", region: "asia-pacific", focus: ["diplomacy", "military", "domains"], verifiedAt: V },
   // 러시아·유라시아 — Chatham House RSS는 2026-12-20에 이 환경에서 열림을 확인했다(CSIS·RUSI·ISW는 위에 이미 있다)
   { id: "chathamhouse", org: "chathamhouse", label: "Chatham House", url: "https://www.chathamhouse.org/path/whatsnew.xml", region: "europe", focus: ["diplomacy", "military", "sanctions"], verifiedAt: "2026-12-20" },
+  // CRINK 횡단 — 2026-12-20에 이 환경에서 RSS 200 응답을 확인했다
+  { id: "missilethreat", org: "csis", label: "CSIS Missile Threat", url: "https://missilethreat.csis.org/feed/", region: "north-america", focus: ["nuclear", "military", "diplomacy"], verifiedAt: "2026-12-20" },
+  { id: "amti", org: "csis", label: "CSIS AMTI (Asia Maritime Transparency Initiative)", url: "https://amti.csis.org/feed/", region: "north-america", focus: ["domains", "military", "diplomacy"], verifiedAt: "2026-12-20" },
+  { id: "bellingcat", org: "bellingcat", label: "Bellingcat", url: "https://www.bellingcat.com/feed/", region: "europe", focus: ["military", "battlefield", "domains"], verifiedAt: "2026-12-20" },
+  { id: "iaea", org: "iaea", label: "IAEA", url: "https://www.iaea.org/feeds/topnews", region: "europe", focus: ["nuclear", "diplomacy", "sanctions"], verifiedAt: "2026-12-20" },
+  { id: "un-press", org: "un", label: "United Nations Press", url: "https://press.un.org/en/rss.xml", region: "global", focus: ["diplomacy", "sanctions"], verifiedAt: "2026-12-20" },
+  { id: "doj-press", org: "doj", label: "U.S. Department of Justice", url: "https://www.justice.gov/news/rss?type=press_release", region: "north-america", focus: ["domains", "politics", "sanctions"], verifiedAt: "2026-12-20" },
+  { id: "fbi-press", org: "fbi", label: "FBI Press Releases", url: "https://www.fbi.gov/news/press-releases/press-releases/rss.xml", region: "north-america", focus: ["domains", "politics"], verifiedAt: "2026-12-20" },
+  { id: "cisa-news", org: "cisa", label: "CISA News", url: "https://www.cisa.gov/news.xml", region: "north-america", focus: ["domains", "politics"], verifiedAt: "2026-12-20" },
+  { id: "ofac", org: "ofac", label: "OFAC Recent Actions", url: "https://ofac.treasury.gov/rss.xml", region: "north-america", focus: ["sanctions"], verifiedAt: "2026-12-20" },
 ];
 
 export function feedOrgLabel(id: string): string {

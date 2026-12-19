@@ -85,6 +85,7 @@ import {
   alliedNuclearTriggerLabel,
   type AlliedNuclearMatch,
 } from "@/lib/alliedNuclear";
+import { buildCrinkUnifiedWatch, toCrossBlock, type CrinkUnifiedWatch } from "@/lib/crinkUnified";
 
 export type CrossLang = "ko" | "en";
 
@@ -151,7 +152,10 @@ export type CrossAxisId =
   | "cyber"
   | "internal"
   | "covert"
-  | "sanctions";
+  | "sanctions"
+  | "crinkBloc"
+  | "shipping"
+  | "crinkQuake";
 
 export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> = {
   firms: { ko: "위성 열점", en: "Satellite heat" },
@@ -174,6 +178,9 @@ export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> =
   internal: { ko: "내부 균열", en: "Internal strain" },
   covert: { ko: "해외 공작", en: "Overseas plots" },
   sanctions: { ko: "제재·밀수", en: "Sanctions · smuggling" },
+  crinkBloc: { ko: "4국 공조·균열", en: "Four-state bloc" },
+  shipping: { ko: "PortWatch 물동량", en: "PortWatch traffic" },
+  crinkQuake: { ko: "천층 지진", en: "Shallow quake" },
 };
 
 export type CrossAxisState = "hit" | "clear" | "unknown";
@@ -1750,7 +1757,8 @@ export type CrossBlockId =
   | "dprk"
   | "china"
   | "alliednuclear"
-  | "iran";
+  | "iran"
+  | "crink";
 
 export type CrossBlock = {
   id: CrossBlockId;
@@ -1773,6 +1781,7 @@ const BLOCK_LABEL: Record<CrossBlockId, { ko: string; en: string }> = {
   china: { ko: "중국\n맥락", en: "china\ncontext" },
   alliednuclear: { ko: "동맹국\n핵 도미노", en: "allied\nnuclear" },
   iran: { ko: "이란\n맥락", en: "iran\ncontext" },
+  crink: { ko: "CRINK\n통합", en: "CRINK\nunified" },
 };
 
 function namesOf(axes: readonly CrossAxis[], lang: CrossLang): string {
@@ -2552,6 +2561,8 @@ export type CrossVerifyResult = {
   alliedNuclear: AlliedNuclearCheck | null;
   /** 대이란 특화 맥락 — 거점·센서·문구가 걸릴 때만 만든다. 없으면 null */
   iran?: IranWatchBlock | null;
+  /** CRINK 통합 교차감시 — 4국 공조·사이버 귀속·제재·PortWatch가 걸릴 때만 만든다. 없으면 null */
+  crink?: CrinkUnifiedWatch | null;
 };
 
 export function buildCrossVerify(args: {
@@ -2708,6 +2719,15 @@ export function buildCrossVerify(args: {
   }
 
   const candidates: CrossBadge[] = [];
+  // CRINK 통합 교차감시 — 4국 공조·사이버 공개 귀속·제재·PortWatch가 걸릴 때만 붙인다.
+  const crink = buildCrinkUnifiedWatch({
+    text: dossierEventText(args.item),
+    lat: args.item.lat,
+    lng: args.item.lng,
+    quakes: args.quakes,
+  });
+  if (crink) blocks.push(toCrossBlock(crink));
+
   if (statement?.verdict === "mismatch") {
     candidates.push({
       id: "statement-mismatch",
@@ -2795,6 +2815,7 @@ export function buildCrossVerify(args: {
     china,
     alliedNuclear,
     iran,
+    crink,
   };
 }
 

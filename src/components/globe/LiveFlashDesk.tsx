@@ -33,6 +33,9 @@ import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { flashVerdictHint, flashVerdictLabel, flashVerdictRule, type FlashVerdict } from "@/lib/news/flashVerdict";
 import { useDialog } from "@/hooks/useDialog";
+import { CrinkInboxSection } from "@/components/globe/CrinkInboxSection";
+import type { CrinkInboxTag } from "@/data/crinkWatch";
+import { buildCrinkInboxRows, countInboxRowsByTag } from "@/lib/crinkWatch";
 import { zc } from "@/lib/uiStack";
 import { quickCrossAxisStates, quickCrossBadges, type CrossBadge } from "@/lib/dossierCrossVerify";
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
@@ -386,6 +389,12 @@ export function LiveFlashDesk({
     for (const v of verdictById.values()) out[v] += 1;
     return out;
   }, [verdictById]);
+  /** 속보수신함 CRINK 신호 — 4국·사이버·외교·핵/사보타주 분류 행과 필터 칩 숫자 */
+  const crinkRows = useMemo(
+    () => buildCrinkInboxRows({ items, news: newsPool ?? [], limit: 80 }),
+    [items, newsPool],
+  );
+  const crinkCounts = useMemo(() => countInboxRowsByTag(crinkRows), [crinkRows]);
   const flips = useVerdictFlips(
     useMemo(
       () => sorted.map((it) => ({ id: it.id, verdict: verdictById.get(it.id) ?? "nodata" })),
@@ -536,6 +545,8 @@ export function LiveFlashDesk({
 
   const [minimized, setMinimized] = useState(false);
   const [tab, setTab] = useState<DeskTab>(initialTab);
+  /** 중·러·이·북 · 사이버 · 외교 · 핵/사보타주 필터 칩 — 켜면 속보 목록 대신 CRINK 신호만 보여 준다 */
+  const [crinkTag, setCrinkTag] = useState<CrinkInboxTag | null>(null);
   const [shipPhotos, setShipPhotos] = useState<string[]>([]);
   const own = item ? photosOf(item) : [];
   useEffect(() => {
@@ -917,13 +928,24 @@ export function LiveFlashDesk({
               </span>
             </p>
           ) : null}
+          {/* 중·러·이·북 · 사이버 · 외교 · 핵/사보타주 필터 칩 — 누르면 그 신호만 모아 본다 */}
+          {tab === "flash" ? (
+            <CrinkInboxSection
+              rows={crinkRows}
+              counts={crinkCounts}
+              tag={crinkTag}
+              onTagChange={setCrinkTag}
+              en={en}
+              onSelectItem={onSelect}
+            />
+          ) : null}
           {tab === "market" && marketGroups.length === 0 ? (
             <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
           ) : null}
-          {tab === "flash" && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} tone="terminal" /> : null}
+          {tab === "flash" && !crinkTag && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} tone="terminal" /> : null}
           {/* 「지금 가장 중요」 — 속보 탭 맨 위 한 건. 올린 표면(#1e293b)에 1px #334155 테두리,
               판정 칩·시각·출처와 두 개의 짧은 길(위치로 가기 → · 보고서함에서 보기 →)을 단다. */}
-          {featuredItem
+          {!crinkTag && featuredItem
             ? (() => {
                 const it = featuredItem;
                 const v = verdictById.get(it.id) ?? "nodata";
@@ -1058,7 +1080,7 @@ export function LiveFlashDesk({
                 );
               })()
             : null}
-          {featuredItem ? (
+          {!crinkTag && featuredItem ? (
             <p
               className="border-b border-cv-termLine bg-cv-termBg px-3 py-1.5 font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-termMuted"
               data-flash-latest-label
@@ -1066,7 +1088,7 @@ export function LiveFlashDesk({
               {en ? "Latest" : "새 소식"}
             </p>
           ) : null}
-          {visibleList.rows.map((g) => {
+          {!crinkTag && visibleList.rows.map((g) => {
             const items = featuredItem ? g.items.filter((it) => it.id !== featuredItem.id) : g.items;
             if (items.length === 0) return null;
             return (
@@ -1350,7 +1372,7 @@ export function LiveFlashDesk({
             );
           })}
           {/* 남은 카드는 프레임을 넘겨 이어 그린다 — 지금 몇 장 남았는지만 알린다 */}
-          {visibleList.shown < visibleList.total ? (
+          {!crinkTag && visibleList.shown < visibleList.total ? (
             <p className="px-3 py-2 text-center font-mono text-micro leading-snug" style={{ color: TERM_MUTED }} data-desk-more>
               {en
                 ? `${visibleList.total - visibleList.shown} more coming in`

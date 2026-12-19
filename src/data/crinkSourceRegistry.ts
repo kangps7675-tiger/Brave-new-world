@@ -8,6 +8,7 @@
 
 import type { AxisHubId } from "@/data/axisNetwork";
 import type { NewsTheater } from "@/lib/news/types";
+import { CRINK_WATCH_SOURCES } from "@/data/crinkWatchFeeds";
 
 export type CrinkSourceRole =
   | "primary"
@@ -911,6 +912,8 @@ export const CRINK_SOURCES: CrinkSourceDef[] = [
     tierNeedles: ["cloudflare radar"],
     note: "outbound link chip only — no API scrape",
   },
+  // —— CRINK 횡단 피드 (2026-12-20) — crinkWatchFeeds.ts에서 200 응답 확인한 것만 ——
+  ...CRINK_WATCH_SOURCES,
 ];
 
 export function crinkSourcesForHub(hub: AxisHubId): CrinkSourceDef[] {

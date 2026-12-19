@@ -17,7 +17,14 @@ import { LeadershipDirectory } from "./LeadershipDirectory";
  * 안쪽의 「지구본으로 돌아가기」·「지구본」 링크는 페이지 이동 대신 창을 닫는다.
  * 나머지 링크(한국 시사점·나가기·원문)는 그대로 동작한다.
  */
-export function LeadershipOverlay({ onClose }: { onClose: () => void }) {
+export function LeadershipOverlay({
+  onClose,
+  initialLeaderId = null,
+}: {
+  onClose: () => void;
+  /** 중·러·이·북 감시에서 인물을 눌러 열 때 그 인물 카드를 바로 펼친다 */
+  initialLeaderId?: string | null;
+}) {
   const onClickCapture = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
       const target = event.target as Element | null;
@@ -52,7 +59,7 @@ export function LeadershipOverlay({ onClose }: { onClose: () => void }) {
       className="fixed inset-0 z-[700] overflow-y-auto overscroll-contain"
       onClickCapture={onClickCapture}
     >
-      <LeadershipDirectory />
+      <LeadershipDirectory initialLeaderId={initialLeaderId} />
     </div>,
     document.body,
   );
