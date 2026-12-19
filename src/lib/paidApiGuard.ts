@@ -15,10 +15,15 @@
  *  - 상한은 `PAID_API_DAILY_CAP_<SOURCE>` 환경변수로 덮어쓴다.
  *
  * 원천 이름과 기본 상한
- *  - adsb          : ADS-B Exchange (RapidAPI · gateway)  4,000회/일
+ *  - adsb          : ADS-B Exchange (RapidAPI · gateway)    25회/일 (전 세계 거점 한 바퀴)
  *  - marinetraffic : MarineTraffic AIS exportvessels        2,000회/일
  *  - datalastic    : Datalastic (해역 날씨 · 선박)          1,000회/일
  *  - opensky       : The OpenSky Network (OAuth 크레딧)       600회/일
+ *
+ * ADS-B 유료 상한을 25회로 조인 이유(2026-12-19):
+ *  - 방문자 수만큼 유료 ADS-B 호출이 나가면 RapidAPI 월 플랜(1만 회)이 하루아침에 바닥난다.
+ *  - 워커 보강 수집이 월 약 6,300회를 쓰므로, 웹 몫을 하루 25회(월 775회)로 막아야 둘을 합쳐 월 1만 안에 든다.
+ *  - 상한에 닿아도 무료 adsb.lol · OpenSky · D1 스냅샷이 실시간 항적을 계속 내려준다.
  *
  * 이 가드는 트래픽 경로(src/app/api)에서 부르는 몫만 센다. 크론 워커의 고정 호출은
  * 기존 예산 장치(adsbxRapid 월 6,500회, Datalastic 월 크레딧, adsb.lol 하루 500회)가 맡는다.
@@ -42,7 +47,7 @@ export const PAID_API_SOURCES: readonly PaidApiSource[] = [
  * 상한에 닿으면 그 날 남은 시간 동안은 유료 upstream 을 부르지 않고 캐시·무료 폴백으로 버틴다.
  */
 export const PAID_API_DEFAULT_DAILY_CAPS: Record<PaidApiSource, number> = {
-  adsb: 4_000,
+  adsb: 25,
   marinetraffic: 2_000,
   datalastic: 1_000,
   opensky: 600,

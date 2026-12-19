@@ -255,7 +255,7 @@ describe("getPipelineHealth", () => {
       },
       async readDay(day) {
         return [
-          { source: "adsb", calls: 4000, cappedAt: "2026-12-18T09:00:00.000Z" },
+          { source: "adsb", calls: 25, cappedAt: "2026-12-18T09:00:00.000Z" },
           { source: "marinetraffic", calls: 12, cappedAt: null },
         ].filter(() => day === "2026-12-18");
       },
@@ -265,7 +265,7 @@ describe("getPipelineHealth", () => {
       expect(payload.paidApi?.day).toBe("2026-12-18");
       expect(payload.paidApi?.sources).toHaveLength(4);
       const adsb = payload.paidApi?.sources.find((s) => s.source === "adsb");
-      expect(adsb).toMatchObject({ calls: 4000, cap: 4000, capped: true });
+      expect(adsb).toMatchObject({ calls: 25, cap: 25, capped: true });
       const marinetraffic = payload.paidApi?.sources.find((s) => s.source === "marinetraffic");
       expect(marinetraffic).toMatchObject({ calls: 12, capped: false });
       expect(payload.paidApi?.cappedCount).toBe(1);

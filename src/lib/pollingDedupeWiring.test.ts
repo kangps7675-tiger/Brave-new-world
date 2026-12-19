@@ -62,4 +62,28 @@ describe("폴링 응답은 내용이 같으면 state를 덮어쓰지 않는다",
     const src = read("components/globe/polymarket/usePolymarketNewsLinks.ts");
     expect(src).toContain("setMarkets((prev) => (sameContent(prev, next) ? prev : next))");
   });
+
+  it("OSINT·선박·항공·에너지·공시·BGP·태세 오버레이 — 배경 탭 인터벌을 멈춘다(visibleInterval)", () => {
+    const files = [
+      "components/globe/hooks/useLiveOsintPolling.ts",
+      "components/globe/hooks/useLiveVesselAirPolling.ts",
+      "components/globe/hooks/useEnergyAnomalies.ts",
+      "components/globe/hooks/useSecDscaLive.ts",
+      "components/globe/BgpRoutingSection.tsx",
+      "components/globe/hooks/useEpisodePostureOverlays.ts",
+    ];
+    for (const relative of files) {
+      const src = read(relative);
+      expect(src, relative).toContain("visibleInterval(");
+      expect(src, relative).not.toContain("window.setInterval(");
+    }
+  });
+
+  it("정찰위성 궤도 레이어 — 켜져 있고 탭이 보일 때만 시간이 흐르고, 꺼지면 같은 빈 배열을 돌려준다", () => {
+    const src = read("components/globe/hooks/useReconSatelliteLayer.ts");
+    expect(src).toContain("visibleInterval(");
+    expect(src).not.toContain("window.setInterval(");
+    expect(src).toContain("EMPTY_SATELLITES");
+    expect(src).not.toContain("return [] as ReconSatelliteMarker[]");
+  });
 });

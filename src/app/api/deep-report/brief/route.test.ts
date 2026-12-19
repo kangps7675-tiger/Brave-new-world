@@ -298,4 +298,62 @@ describe("POST /api/deep-report/brief", () => {
     expect(moved.source).toBe("claude");
     expect(claudeCall).toHaveBeenCalledTimes(2);
   });
+
+  it("캐시가 빈 순간 같은 요청 5개가 동시에 들어와도 Claude 는 한 번만 부른다", async () => {
+    env.key = "test-key";
+    cacheRead.mockResolvedValue(null);
+    claude.text = modelText();
+    claudeCall.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return claude;
+    });
+    try {
+      const { POST } = await import("./route");
+      const responses = await Promise.all(
+        Array.from({ length: 5 }, () => POST(request({ ...body, title: "동시에 몰린 사안" }))),
+      );
+      const json = (await Promise.all(responses.map((r) => r.json()))) as Array<{ source: string }>;
+      expect(claudeCall).toHaveBeenCalledTimes(1);
+      expect(json.every((row) => row.source === "claude")).toBe(true);
+      expect(cacheWrite).toHaveBeenCalledTimes(1);
+    } finally {
+      claudeCall.mockImplementation(async () => claude);
+    }
+  });
+
+  it("하루 전체 Claude 호출 상한에 닿으면 모델을 부르지 않고 규칙 폴백으로 답한다", async () => {
+    env.key = "test-key";
+    cacheRead.mockResolvedValue(null);
+    claude.text = modelText();
+    process.env.LLM_DAILY_CAP = "0";
+    try {
+      const { POST } = await import("./route");
+      const json = (await (await POST(request({ ...body, title: "상한에 막힌 사안" }))).json()) as {
+        source: string;
+        reason?: string;
+        brief: { sections: unknown[] };
+      };
+      expect(json.source).toBe("fallback");
+      expect(json.reason).toBe("daily-llm-cap");
+      expect(json.brief.sections).toHaveLength(5);
+      expect(claudeCall).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.LLM_DAILY_CAP;
+    }
+  });
+
+  it("같은 요청은 같은 캐시 키를 쓴다 — 휘발성 값이 키에 들어가지 않는다", async () => {
+    env.key = "test-key";
+    cacheRead.mockResolvedValue(null);
+    claude.text = modelText();
+    const { POST } = await import("./route");
+    await POST(request({ ...body, title: "키가 같은 사안" }));
+    // 메모리 캐시를 비운 새 인스턴스로 다시 불러도 같은 키로 D1 을 본다
+    vi.resetModules();
+    const { POST: POSTAgain } = await import("./route");
+    await POSTAgain(request({ ...body, title: "키가 같은 사안" }));
+    const keys = cacheRead.mock.calls.filter((c) => c[0] === "deep-report-brief").map((c) => c[1]);
+    expect(keys.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(keys).size).toBe(1);
+  });
 });

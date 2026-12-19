@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MajorQuake } from "@/lib/energyAnomaly";
 import type { EnergyAnomaly } from "@/lib/energyAnomaly";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * `/api/layers/energy-anomalies`를 5분마다 받아 지구본과 패널이 같이 쓴다.
@@ -121,10 +122,11 @@ export function useEnergyAnomalies(enabled: boolean = true): { state: EnergyAnom
     if (!enabled) return undefined;
     aliveRef.current = true;
     void pull();
-    const timer = window.setInterval(() => void pull(), REFRESH_MS);
+    // 배경 탭에서는 멈추고, 탭으로 돌아오면 바로 한 번 갱신한다
+    const stop = visibleInterval(() => void pull(), REFRESH_MS);
     return () => {
       aliveRef.current = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [pull, enabled]);
 

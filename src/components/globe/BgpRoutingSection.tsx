@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { visibleInterval } from "@/lib/visibleInterval";
 import type { BgpAnomalyKind, BgpCountrySnapshot, BgpRoutingPayload } from "@/lib/bgpRouting";
 import { parseTime } from "@/lib/provenance";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM, LiveDot } from "@/components/globe/desk/DeskPanel";
@@ -287,10 +288,11 @@ export function BgpRoutingSection({
       void pull();
     };
     run();
-    const timer = window.setInterval(run, REFRESH_MS);
+    // 배경 탭에서는 인터벌을 멈춘다 — 돌아오면 한 번 바로 갱신하고 재개
+    const stop = visibleInterval(run, REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [pull]);
 

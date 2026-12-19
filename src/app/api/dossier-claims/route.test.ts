@@ -144,4 +144,29 @@ describe("POST /api/dossier-claims", () => {
     expect(res.status).toBe(400);
     expect(res.json.reason).toBe("invalid-json");
   });
+
+  it("같은 사건·언어 요청 5개가 동시에 들어와도 Claude 는 한 번만 부른다", async () => {
+    callClaudeMessages.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return { ok: true, text: JSON.stringify(VALID_MATRIX), model: "claude-sonnet-test" };
+    });
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => post(body({ eventId: "liveua:evt-race" }))),
+    );
+    expect(callClaudeMessages).toHaveBeenCalledTimes(1);
+    expect(results.every((r) => r.json.source === "claude")).toBe(true);
+  });
+
+  it("하루 전체 Claude 호출 상한에 닿으면 Claude 를 부르지 않고 rule-fallback", async () => {
+    process.env.LLM_DAILY_CAP = "0";
+    try {
+      const res = await post(body({ eventId: "liveua:evt-cap" }));
+      expect(res.json.source).toBe("rule-fallback");
+      expect(res.json.reason).toBe("daily-llm-cap");
+      expect(res.json.matrix).toBeNull();
+      expect(callClaudeMessages).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.LLM_DAILY_CAP;
+    }
+  });
 });

@@ -14,7 +14,7 @@
  *  - 저장이 실패해도 응답은 그대로 나간다(번역은 화면용으로만 쓰고, 저장은 다음 기회에 다시 시도된다).
  */
 
-import { translateWithProviders } from "@/lib/translateProviders";
+import { translateWithGuard } from "@/lib/translateGuard";
 import { normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "@/lib/militaryTerms";
 import { isMostlyKorean } from "@/lib/koreanTranslate";
 import { looksEnglish, type Translator } from "./translate";
@@ -57,12 +57,22 @@ export function rowsNeedingTitle<T extends RowWithTitle>(rows: readonly T[], lim
 export function serverDocTranslator(env: Env = process.env, fetchImpl: typeof fetch = fetch): Translator | null {
   if ((env.OFFICIAL_DOCS_READ_TRANSLATE ?? "").trim().toLowerCase() === "false") return null;
   if (!env.ANTHROPIC_API_KEY?.trim() && !env.DEEPL_API_KEY?.trim() && !env.GOOGLE_TRANSLATE_API_KEY?.trim()) return null;
-  // 결과를 DB에 저장하니 한 문서에 한 번만 돈다 — 그래서 유료 번역(Anthropic)을 허용
+  // 결과를 DB에 저장하니 한 문서에 한 번만 돈다 — 그래서 유료 번역(Anthropic)을 허용한다.
+  // 다만 화면 번역과 같은 길목(translateWithGuard)을 지난다: D1 30일 캐시 · 동시 요청 합치기 ·
+  // 하루 글자 수 상한(TRANSLATE_DAILY_CHAR_BUDGET). 이 길을 벗어나면 목록을 여는 트래픽만큼 유료 호출이 샌다.
   return async (source, target) => {
     // 우크라이나어 약어(БпЛА·КАБ)는 번역 전에 풀어 쓰고, 번역 뒤 남은 약어는 한국어 용어로 바꾼다
     const text = target === "ko" ? normalizeSourceMilitaryTerms(source) : source;
-    const out = (await translateWithProviders(text, target, { env, fetchImpl, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null;
-    return out && target === "ko" ? normalizeKoMilitaryTerms(out) : out;
+    const res = await translateWithGuard({
+      text,
+      target,
+      env,
+      fetchImpl,
+      userAgent: TRANSLATE_UA,
+      paid: true,
+    });
+    if (!res?.text) return null;
+    return target === "ko" ? normalizeKoMilitaryTerms(res.text) : res.text;
   };
 }
 

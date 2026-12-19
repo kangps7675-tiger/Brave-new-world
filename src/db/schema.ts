@@ -1703,6 +1703,22 @@ export const translateDailyUsage = sqliteTable("translate_daily_usage", {
 });
 
 /**
+ * 서버 키 Claude 호출의 UTC 일자 사용량 (drizzle/0060).
+ * src/lib/llm/llmCallGuard.ts 가 Anthropic 을 부르기 직전에 calls 를 원자적으로 1 늘리고,
+ * 하루 상한(LLM_DAILY_CAP)에 닿으면 호출하지 않고 규칙 폴백을 돌려준다.
+ * 인메모리가 아니라 D1 이라 서버리스 인스턴스가 여럿이어도 한도를 함께 센다.
+ */
+export const llmDailyUsage = sqliteTable("llm_daily_usage", {
+  /** UTC YYYY-MM-DD */
+  day: text("day").primaryKey().notNull(),
+  /** 그날 예약한 Claude 호출 수 */
+  calls: integer("calls").notNull().default(0),
+  /** 처음 상한에 닿은 시각 (UTC ISO). 안 닿았으면 null */
+  cappedAt: text("capped_at"),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
  * 속보·급변 판정 적중 기록표 — 알림이 울린 순간의 판정과 그때의 확률 (drizzle/0056).
  *
  * append-only. 고치지 않고, 채점 결과는 `verdict_track_checkpoint`에 따로 쌓는다.

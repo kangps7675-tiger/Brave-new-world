@@ -182,18 +182,17 @@ export function useLiveOsintPolling({
 
   useEffect(() => {
     if ((!showTelegramOsint && !intelSheetOpen) || !globeReady) return;
-    const timer = window.setInterval(() => {
+    // 숨은 탭에서는 인터벌을 멈춘다 — 돌아오면 한 번 바로 갱신하고 재개
+    return visibleInterval(() => {
       void syncTelegramEmbed();
     }, liveTelegramSyncPollMs());
-    return () => window.clearInterval(timer);
   }, [globeReady, intelSheetOpen, showTelegramOsint, syncTelegramEmbed]);
 
   useEffect(() => {
     if ((!showTelegramOsint && !intelSheetOpen) || !globeReady) return;
-    const timer = window.setInterval(() => {
+    return visibleInterval(() => {
       void refreshTelegramAlerts();
     }, liveTelegramPollMs());
-    return () => window.clearInterval(timer);
   }, [globeReady, intelSheetOpen, refreshTelegramAlerts, showTelegramOsint]);
 
   const refreshTzevaAdom = useCallback(async () => {

@@ -34,6 +34,7 @@ import {
   liveUsCarriersPollMs,
   shouldDeferLiveNetworkRefresh,
 } from "@/lib/liveRenderGuard";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /** 카메라가 움직여 건너뛴 새로고침을 다시 시도하는 간격(ms) */
 const DEFER_RETRY_MS = 1_500;
@@ -522,41 +523,50 @@ export function useLiveVesselAirPolling({
   useEffect(() => {
     if (!showAis) return;
     void refreshAis();
-    const timer = window.setInterval(() => {
-      void refreshAis();
-    }, liveAisPollMs());
+    // 배경 탭에서는 인터벌을 통째로 멈춘다 — 돌아오면 위 visibilitychange 가 한 번 바로 갱신한다
+    const stopPoll = visibleInterval(
+      () => {
+        void refreshAis();
+      },
+      liveAisPollMs(),
+      { immediateOnResume: false },
+    );
     // 카메라가 멈춘 지 한참 뒤에만, 받아 둔 범위를 벗어났을 때 그 해역을 다시 받는다.
     // 줌인은 이미 받은 범위 안이라 다시 받지 않는다(줌 도중 3,000척을 반복해 받으면 화면이 버벅인다).
     let lastMovingAt = Date.now();
-    const follow = window.setInterval(() => {
-      if (isCameraMovingRef.current) {
-        lastMovingAt = Date.now();
-        return;
-      }
-      if (Date.now() - lastMovingAt < 1_500) return;
-      const last = aisLastFetchRef.current;
-      if (last && Date.now() - last.at < 12_000) return;
-      const alt = layerAltitudeRef.current;
-      const tier = getGlobeLod(alt).tier;
-      const center = layerCenterRef.current;
-      if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return;
-      const needNm = tier === "global" ? Infinity : airTrafficDistNm(alt);
-      let refetch = !last;
-      if (last && !refetch) {
-        const haveNm = last.distNm > 0 ? last.distNm : Infinity;
-        if (needNm > haveNm) {
-          refetch = true; // 줌아웃 — 받아 둔 범위보다 넓게 보고 있다
-        } else if (haveNm !== Infinity) {
-          const dLat = (center.lat - last.lat) * 60;
-          const dLng = (center.lng - last.lng) * 60 * Math.cos((center.lat * Math.PI) / 180);
-          refetch = Math.hypot(dLat, dLng) > haveNm * 0.4; // 다른 해역으로 이동
+    const stopFollow = visibleInterval(
+      () => {
+        if (isCameraMovingRef.current) {
+          lastMovingAt = Date.now();
+          return;
         }
-      }
-      if (refetch) void refreshAis();
-    }, 2_500);
+        if (Date.now() - lastMovingAt < 1_500) return;
+        const last = aisLastFetchRef.current;
+        if (last && Date.now() - last.at < 12_000) return;
+        const alt = layerAltitudeRef.current;
+        const tier = getGlobeLod(alt).tier;
+        const center = layerCenterRef.current;
+        if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return;
+        const needNm = tier === "global" ? Infinity : airTrafficDistNm(alt);
+        let refetch = !last;
+        if (last && !refetch) {
+          const haveNm = last.distNm > 0 ? last.distNm : Infinity;
+          if (needNm > haveNm) {
+            refetch = true; // 줌아웃 — 받아 둔 범위보다 넓게 보고 있다
+          } else if (haveNm !== Infinity) {
+            const dLat = (center.lat - last.lat) * 60;
+            const dLng = (center.lng - last.lng) * 60 * Math.cos((center.lat * Math.PI) / 180);
+            refetch = Math.hypot(dLat, dLng) > haveNm * 0.4; // 다른 해역으로 이동
+          }
+        }
+        if (refetch) void refreshAis();
+      },
+      2_500,
+      { immediateOnResume: false },
+    );
     return () => {
-      window.clearInterval(timer);
-      window.clearInterval(follow);
+      stopPoll();
+      stopFollow();
     };
   }, [isCameraMovingRef, layerAltitudeRef, layerCenterRef, refreshAis, showAis]);
 
@@ -577,10 +587,13 @@ export function useLiveVesselAirPolling({
       return;
     }
     void refreshMilAircraft();
-    const timer = window.setInterval(() => {
-      void refreshMilAircraft();
-    }, liveMilPollMs());
-    return () => window.clearInterval(timer);
+    return visibleInterval(
+      () => {
+        void refreshMilAircraft();
+      },
+      liveMilPollMs(),
+      { immediateOnResume: false },
+    );
   }, [
     isEconomyViewer,
     refreshMilAircraft,
@@ -596,20 +609,26 @@ export function useLiveVesselAirPolling({
       return;
     }
     void refreshCivAircraft();
-    const timer = window.setInterval(() => {
-      void refreshCivAircraft();
-    }, liveAirTrafficPollMs());
-    return () => window.clearInterval(timer);
+    return visibleInterval(
+      () => {
+        void refreshCivAircraft();
+      },
+      liveAirTrafficPollMs(),
+      { immediateOnResume: false },
+    );
   }, [refreshCivAircraft, setCivAircraft, showAirTraffic]);
 
   useEffect(() => {
     // 지경학에서는 항모·항구 위치 레이어/폴링 비활성
     if (isEconomyViewer || !showUsCarriers) return;
     void refreshUsCarriers();
-    const timer = window.setInterval(() => {
-      void refreshUsCarriers();
-    }, liveUsCarriersPollMs());
-    return () => window.clearInterval(timer);
+    return visibleInterval(
+      () => {
+        void refreshUsCarriers();
+      },
+      liveUsCarriersPollMs(),
+      { immediateOnResume: false },
+    );
   }, [isEconomyViewer, refreshUsCarriers, showUsCarriers]);
 
   return {

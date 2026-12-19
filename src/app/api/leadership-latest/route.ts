@@ -86,7 +86,9 @@ export async function GET(request: Request) {
   const cacheKey = `${id}:${lang}`;
   const remembered = cache.get(cacheKey);
   if (remembered && Date.now() - remembered.at < CACHE_TTL_MS) {
-    return NextResponse.json(remembered.payload, { headers: { "Cache-Control": "public, s-maxage=3600" } });
+    return NextResponse.json(remembered.payload, {
+      headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=7200" },
+    });
   }
 
   let searched: 1 | 2 = 1;
@@ -119,7 +121,9 @@ export async function GET(request: Request) {
       fetchedAt: new Date().toISOString(),
     };
     cache.set(cacheKey, { at: Date.now(), payload });
-    return NextResponse.json(payload, { headers: { "Cache-Control": "public, s-maxage=3600" } });
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=7200" },
+    });
   } catch (error) {
     logApiRoute("/api/leadership-latest", "error", "search_failed", { id, message: error instanceof Error ? error.message : "unknown" });
     const payload: Payload = {
