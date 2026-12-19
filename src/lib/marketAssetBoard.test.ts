@@ -56,12 +56,23 @@ describe("선물·옵션·환율 보드 자산 목록", () => {
     }
   });
 
-  it("탭은 전체·선물·옵션·환율 네 개이고 개수가 심볼 수와 맞다", () => {
-    expect(MARKET_ASSET_FILTERS.map((filter) => filter.id)).toEqual(["all", "futures", "options", "fx"]);
+  it("탭은 전체·선물·옵션·환율·방산·주식 다섯 개이고 개수가 심볼 수와 맞다", () => {
+    expect(MARKET_ASSET_FILTERS.map((filter) => filter.id)).toEqual(["all", "futures", "options", "fx", "defense"]);
     expect(marketAssetFilterCount("all")).toBe(marketAssetSymbols("all").length);
     expect(marketAssetFilterCount("futures")).toBe(19);
     expect(marketAssetFilterCount("options")).toBe(5);
     expect(marketAssetFilterCount("fx")).toBe(11);
+    expect(marketAssetFilterCount("defense")).toBe(7);
+    expect(marketAssetFilterCount("all")).toBe(42);
+  });
+
+  it("방산·주식 탭은 하단 「방산」 탭에 있던 종목과 한국항공우주를 담는다", () => {
+    const defense = MARKET_ASSET_GROUPS.find((group) => group.id === "defense")!;
+    expect(defense.labelKo).toBe("방산·주식");
+    expect(defense.labelEn).toBe("Defense stocks");
+    for (const symbol of ["ITA", "LMT", "RTX", "NOC", "GD", "012450.KS", "047810.KS"]) {
+      expect(defense.symbols, symbol).toContain(symbol);
+    }
   });
 });
 
@@ -95,9 +106,9 @@ describe("보드 행 묶기", () => {
     ticker("GBPUSD=X", null, null, []),
   ];
 
-  it("전체는 선물 → 옵션 → 환율 순이고 가격이 있는 행만 만든다", () => {
+  it("전체는 선물 → 옵션 → 환율 → 방산·주식 순이고 가격이 있는 행만 만든다", () => {
     const groups = buildMarketAssetGroups(tickers, "all");
-    expect(groups.map((group) => group.id)).toEqual(["futures", "options", "fx"]);
+    expect(groups.map((group) => group.id)).toEqual(["futures", "options", "fx", "defense"]);
     const futures = groups[0]!;
     expect(futures.rows.map((row) => row.symbol)).toEqual(["CL=F", "ES=F"]);
     expect(futures.missing).toBe(17);
@@ -112,5 +123,20 @@ describe("보드 행 묶기", () => {
     const fx = buildMarketAssetGroups(tickers, "fx");
     expect(fx).toHaveLength(1);
     expect(fx[0]!.id).toBe("fx");
+  });
+
+  it("방산·주식 필터는 방산 행만 돌려주고 가격이 없으면 미확인으로 센다", () => {
+    const withDefense: StockTickerItem[] = [
+      ...tickers,
+      ticker("LMT", 512.4, 1.1),
+      ticker("012450.KS", 412000, 2.4),
+    ];
+    const defense = buildMarketAssetGroups(withDefense, "defense");
+    expect(defense).toHaveLength(1);
+    expect(defense[0]!.id).toBe("defense");
+    expect(defense[0]!.rows.map((row) => row.symbol)).toEqual(["LMT", "012450.KS"]);
+    expect(defense[0]!.missing).toBe(5);
+    expect(defense[0]!.total).toBe(7);
+    expect(defense[0]!.rows[0]!.groupLabelKo).toBe("방산·주식");
   });
 });

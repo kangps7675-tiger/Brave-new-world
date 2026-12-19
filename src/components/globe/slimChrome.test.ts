@@ -15,7 +15,7 @@ describe("상단 슬림화와 왼쪽 독", () => {
   it("독 칸은 선 아이콘을 쓰고 예측시장이 맨 아래다", () => {
     const chrome = read("./DashboardTopChrome.tsx");
     expect(chrome).not.toMatch(/glyph:/);
-    const dockSrc = chrome.slice(chrome.indexOf("const dockItems"), chrome.indexOf("].filter((item) => !(item.node"));
+    const dockSrc = chrome.slice(chrome.indexOf("const dockItems"), chrome.indexOf("].filter((item)"));
     expect(dockSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u2693]/u);
     expect(chrome.indexOf('id: "dock-polymarket"')).toBeGreaterThan(chrome.indexOf('id: "dock-leadership"'));
     expect(read("./PolymarketNavChip.tsx")).not.toContain("📈\n");

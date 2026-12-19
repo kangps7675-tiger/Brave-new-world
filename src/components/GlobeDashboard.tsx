@@ -1397,6 +1397,22 @@ export function GlobeDashboard({
   /** 양피지에서 「추이 보기」를 누르면 도크 「예측」 칸을 열고 그 마켓을 고른다 */
   const [dockOpenRequest, setDockOpenRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [predictFocusId, setPredictFocusId] = useState<string | null>(null);
+  /**
+   * 왼쪽 독 맨 아래 「예측시장」 칸이 여닫는 시장 보드 — 오늘 움직인 사안·호가창·선물옵션환율·방산주식·
+   * M2·유동성·매크로 데스크를 한 판에 모은다(2026-12-19). 닫혀 있으면 왼쪽 화면을 비워 둔다.
+   */
+  const [marketBoardOpen, setMarketBoardOpen] = useState(false);
+  /** 예측시장 전체 창(PolymarketPanel: 20건 목록·칼시 괴리·거시 신호) — 시장 보드의 「Polymarket 전체」가 연다 */
+  const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false);
+  // Escape키 — 시장 보드를 닫는다. 예측시장 전체 창이 떠 있으면 그 창이 먼저 닫히도록 건드리지 않는다.
+  useEffect(() => {
+    if (!marketBoardOpen || polymarketPanelOpen) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMarketBoardOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [marketBoardOpen, polymarketPanelOpen]);
   /** 내 색인함 창 — 왼쪽 독의 색인함 단추로 연다 */
   const [myIndexOpen, setMyIndexOpen] = useState(false);
   const [landSelectedId, setLandSelectedId] = useState<string | null>(null);
@@ -6930,7 +6946,9 @@ export function GlobeDashboard({
         polymarketChip={
           <PolymarketNavChip
             lang={labelLanguage}
-            variant="rail"
+            variant={isCompactUi ? "chip" : "headless"}
+            open={polymarketPanelOpen}
+            onOpenChange={setPolymarketPanelOpen}
             onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
             focusMarketId={predictFocusId}
             onFocusConsumed={() => setPredictFocusId(null)}
@@ -6938,6 +6956,8 @@ export function GlobeDashboard({
             causeNews={bannerArrivals}
           />
         }
+        marketBoardOpen={marketBoardOpen}
+        onToggleMarketBoard={() => setMarketBoardOpen((open) => !open)}
         situationPill={
           <>
             <TankerVipSurgeBadge
@@ -7823,9 +7843,7 @@ export function GlobeDashboard({
               aria-hidden={!stackVisible}
             >
               <IntelCompactBar
-                showTicker={viewUi.showTicker}
                 viewerMode={viewerMode}
-                pauseUpdates={isCameraMoving}
                 fabOnly={fabOnly}
                 currentLocationTheater={
                   isEconomyViewer
@@ -8528,8 +8546,22 @@ export function GlobeDashboard({
       {/* 유럽 전력 도매가 급등(보라)·BGP 프리픽스 급락(주황) 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
       {deferredHeavyReady ? <GridBgpFlashWatcher enabled={!landingCurtainActive} /> : null}
       {deferredHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}
-      {/* 왼쪽 사이드 중앙 아래 — 예측시장·선물옵션환율 창과 GPS 재밍 급증 카드를 한 기둥에 쌓는다 */}
-      {/* 왼쪽 아이콘 도크(왼쪽 6px + 58px)를 가리지 않도록 그 오른쪽(4.5rem)에서 시작한다.
+      {/*
+        왼쪽 독 「예측시장」 칸이 여닫는 시장 보드 — 독 바로 오른쪽(4.5rem: 왼쪽 아이콘 도크 6px + 58px을 가리지 않는 자리)에서
+        화면 높이 가운데에 선다. 「오늘 시장이 움직인 사안」·호가창·「선물 · 옵션 · 환율 · 방산주식」·M2·유동성·매크로 데스크를
+        한 판에 모았다. 닫혀 있으면 왼쪽 화면에 아무것도 띄우지 않는다(2026-12-19).
+      */}
+      {landingCurtainActive || isPhoneUi || anyCaseWindowOpen || !marketBoardOpen ? null : (
+        <MarketMoversCard
+          markets={bannerMarkets}
+          news={moverNews}
+          lang={labelLanguage}
+          onOpenMarket={openDeskMarket}
+          onClose={() => setMarketBoardOpen(false)}
+          onOpenPolymarket={() => setPolymarketPanelOpen(true)}
+        />
+      )}
+      {/* 왼쪽 사이드 중앙 아래 — 「내 나라 영향」 국가 칩과 GPS 재밍 급증 권역 카드를 왼쪽 아이콘 도크 오른쪽(4.5rem) 기둥에 쌓는다.
           예전에는 left-3(12px)이라 시장 카드가 도크 아이콘 위에 덮였다(2026-12-19 HUD 겹침). */}
       {landingCurtainActive || isPhoneUi || anyCaseWindowOpen ? null : (
         <div
@@ -8540,13 +8572,6 @@ export function GlobeDashboard({
             lang={labelLanguage}
             stacked
             onFocus={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)}
-          />
-          <MarketMoversCard
-            markets={bannerMarkets}
-            news={moverNews}
-            lang={labelLanguage}
-            onOpenMarket={openDeskMarket}
-            stacked
           />
           {/* GPS 재밍 레이어가 켜졌을 때만: 어제 대비 급증한 권역 카드 */}
           {!isEconomyViewer && showGpsInterference ? (

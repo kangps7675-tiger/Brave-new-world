@@ -38,7 +38,7 @@ const FIXTURE: StockTickerItem[] = [
 
 function render(over: {
   lang?: LabelLanguage;
-  filter?: "all" | "futures" | "options" | "fx";
+  filter?: "all" | "futures" | "options" | "fx" | "defense";
   state?: "loading" | "ready" | "failed";
   tickers?: StockTickerItem[];
   expandedSymbol?: string | null;
@@ -62,19 +62,21 @@ function render(over: {
   );
 }
 
-describe("선물 · 옵션 · 환율 보드", () => {
-  it("탭 네 개와 전일 대비 기준을 보여 준다", () => {
+describe("선물 · 옵션 · 환율 · 방산주식 보드", () => {
+  it("탭 다섯 개와 전일 대비 기준을 보여 준다", () => {
     const html = render();
     expect(html).toContain("data-market-asset-board");
-    expect(html).toContain("선물 · 옵션 · 환율");
+    expect(html).toContain("선물 · 옵션 · 환율 · 방산주식");
     expect(html).toContain("data-asset-filter=\"all\"");
     expect(html).toContain("data-asset-filter=\"futures\"");
     expect(html).toContain("data-asset-filter=\"options\"");
     expect(html).toContain("data-asset-filter=\"fx\"");
+    expect(html).toContain("data-asset-filter=\"defense\"");
     expect(html).toContain("전체");
     expect(html).toContain("선물");
     expect(html).toContain("옵션");
     expect(html).toContain("환율");
+    expect(html).toContain("방산·주식");
   });
 
   it("가격이 있는 자산만 이름·현재가·등락률과 함께 그리고, 심볼은 툴팁에 둔다", () => {
@@ -112,8 +114,11 @@ describe("선물 · 옵션 · 환율 보드", () => {
   it("확인 못 한 자산 수를 미확인으로 센다", () => {
     const html = render();
     expect(html).toContain("data-market-asset-unconfirmed=\"futures\"");
+    expect(html).toContain("data-market-asset-unconfirmed=\"defense\"");
     expect(html).toContain("미확인 16");
-    expect(html).toContain("응답 없음 30개 (미확인)");
+    expect(html).toContain("미확인 7");
+    // 선물 16 + 옵션 4 + 환율 10 + 방산·주식 7
+    expect(html).toContain("응답 없음 37개 (미확인)");
   });
 
   it("옵션·환율 탭은 그 그룹만 그린다", () => {
@@ -126,6 +131,46 @@ describe("선물 · 옵션 · 환율 보드", () => {
     expect(fx).toContain("data-market-asset=\"KRW=X\"");
     expect(fx).toContain("원/달러 환율");
     expect(fx).not.toContain("data-market-asset=\"ES=F\"");
+  });
+
+  it("방산·주식 탭은 방산 종목만 그린다 — 하단 뉴스 「방산」 탭에서 옮겨 온 종목", () => {
+    const html = render({
+      filter: "defense",
+      tickers: [
+        ticker("LMT", 512.4, 1.24),
+        ticker("RTX", 121.8, -0.5),
+        ticker("012450.KS", 412000, 2.4),
+        ticker("047810.KS", 61200, 0.3),
+      ],
+    });
+    expect(html).toContain("data-market-asset-group=\"defense\"");
+    expect(html).toContain("data-market-asset=\"LMT\"");
+    expect(html).toContain("록히드마틴");
+    expect(html).toContain("data-market-asset=\"012450.KS\"");
+    expect(html).toContain("한화에어로스페이스");
+    expect(html).toContain("한국항공우주");
+    expect(html).not.toContain("data-market-asset=\"ES=F\"");
+    expect(html).not.toContain("data-market-asset=\"KRW=X\"");
+    expect(html).toContain("미확인 3");
+  });
+
+  it("방산 종목 줄도 펼치면 같은 호가창 스타일 차트(30일 사다리 + SVG)가 붙는다", () => {
+    const html = render({
+      filter: "defense",
+      tickers: [
+        ticker("LMT", 512.4, 1.24, [480, 490, 500, 512.4, 505, 512.4]),
+      ],
+      expandedSymbol: "LMT",
+      onToggleSymbol: () => {},
+    });
+    expect(html).toContain('data-ob-expanded="1"');
+    expect(html).toContain('data-orderbook-panel="ticker"');
+    expect(html).toContain('data-ob-symbol="LMT"');
+    expect(html).toContain("호가창 스타일 차트");
+    expect(html).toContain("가격 사다리 · 30일 종가");
+    expect(html).toContain('data-ob-chart-svg="ticker"');
+    expect(html).toMatch(/data-market-asset="LMT"[^>]*>.*?aria-expanded="true"/);
+    expect(html.split("data-orderbook-panel=").length - 1).toBe(1);
   });
 
   it("읽는 중에는 숫자를 지어내지 않고 미확인으로 적는다", () => {

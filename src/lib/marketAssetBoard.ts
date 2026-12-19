@@ -8,8 +8,9 @@
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StockTickerItem } from "@/lib/stockTickers";
+import { companyThemeSymbols } from "@/lib/themeCompanyAssets";
 
-export type MarketAssetGroupId = "futures" | "options" | "fx";
+export type MarketAssetGroupId = "futures" | "options" | "fx" | "defense";
 export type MarketAssetFilter = "all" | MarketAssetGroupId;
 
 export type MarketAssetGroup = {
@@ -76,6 +77,14 @@ export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
       "TRY=X",
     ],
   },
+  {
+    // 하단 뉴스 시트 「방산」 탭에 있던 방산 종목을 시장 보드 안으로 옮겼다(2026-12-19).
+    // 목록은 테마 정본(`themeCompanyAssets`의 defense)에 한국항공우주를 더한 것이다.
+    id: "defense",
+    labelKo: "방산·주식",
+    labelEn: "Defense stocks",
+    symbols: [...companyThemeSymbols("defense"), "047810.KS"],
+  },
 ];
 
 export const MARKET_ASSET_FILTERS: readonly {
@@ -97,7 +106,7 @@ export function marketAssetFilterLabel(filter: MarketAssetFilter, lang: LabelLan
   return lang === "en" ? entry.labelEn : entry.labelKo;
 }
 
-/** 필터에 걸리는 심볼 목록 — 그룹 순서(선물 → 옵션 → 환율)대로 */
+/** 필터에 걸리는 심볼 목록 — 그룹 순서(선물 → 옵션 → 환율 → 방산·주식)대로 */
 export function marketAssetSymbols(filter: MarketAssetFilter): string[] {
   const groups =
     filter === "all" ? MARKET_ASSET_GROUPS : MARKET_ASSET_GROUPS.filter((group) => group.id === filter);

@@ -1451,15 +1451,6 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   width: min(calc(100vw - 2rem), var(--intel-sidebar-width));
 }
 
-.stock-ticker-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.stock-ticker-scroll::-webkit-scrollbar {
-  display: none;
-}
-
 .ua-settlement-label {
   font-weight: 700;
   letter-spacing: 0.01em;

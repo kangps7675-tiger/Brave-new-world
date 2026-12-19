@@ -39,6 +39,8 @@ export function PolymarketNavChip({
   autoOpen = true,
   variant = "chip",
   causeNews = [],
+  open: openProp,
+  onOpenChange,
 }: {
   lang: LabelLanguage;
   onGoToLocation?: (lat: number, lng: number) => void;
@@ -49,13 +51,26 @@ export function PolymarketNavChip({
   /**
    * chip: 상단 바의 가로 칩(기본). rail: 왼쪽 세로 독의 정사각 아이콘.
    * 독에 꽂으면 팝오버를 오른쪽으로 열어야 한다 — 아래쪽으로 열면 화면 밖으로 나간다.
+   * headless: 단추 없이 숨은 자리에만 마운트한다 — 예측시장 보드의 「Polymarket 전체」같이
+   * 바깥에서 `open`을 쥐고 열 때. 포털 창과 급변 카드·급변 감시는 그대로 돌아간다.
    */
-  variant?: "chip" | "rail";
+  variant?: "chip" | "rail" | "headless";
   /** 급변 카드가 «왜 튀었나»로 붙일 최근 속보들 — 칩이 마켓과 걸린 글을 찾는다 */
   causeNews?: readonly BannerCauseItem[];
+  /** 전체 창을 열어 두었는가 — 주면 부모가 쥐는 제어 모드(예측시장 보드의 「Polymarket 전체」) */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const en = lang === "en";
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = openProp ?? uncontrolledOpen;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (openProp === undefined) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [openProp, onOpenChange],
+  );
   /** 보고서 창으로 크게 본 마켓 — 팝오버를 닫아도 이 토큰은 계속 받는다 */
   const [focusTokenId, setFocusTokenId] = useState<string | null>(null);
   /** 급변 카드를 눌러 열 마켓 — 패널이 보고서 창을 열면 비운다 */
@@ -93,20 +108,21 @@ export function PolymarketNavChip({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, setOpen]);
 
   // 큰 창은 body로 포털을 열어야 한다. 칩이 왼쪽 독(transform 상자) 안에 있어 fixed가 화면 기준으로 안 잡힌다
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
   const headline = feed.headline;
-  const toggle = useCallback(() => setOpen((v) => !v), []);
+  const toggle = useCallback(() => setOpen(!open), [setOpen, open]);
 
   const change = headline?.change24h ?? null;
   const changeText = change == null ? "" : formatChangePoints(change);
 
   return (
     <div className="relative" ref={wrapRef} data-polymarket-nav-chip data-polymarket-variant={variant}>
+      {variant === "headless" ? null : (
       <button
         type="button"
         onClick={toggle}
@@ -182,6 +198,7 @@ export function PolymarketNavChip({
           </>
         )}
       </button>
+      )}
 
       {headline ? (
         <span className="sr-only">
