@@ -51,4 +51,45 @@ describe("crinkSourceRegistry", () => {
       expect(s.imagePolicy).toBe("never-source-asset");
     }
   });
+
+  it("AI 사이버 해킹 소스 6개 직접 RSS와 6개 질의가 등록돼 있다", () => {
+    const ids = new Set(CRINK_SOURCES.map((s) => s.id));
+    for (const id of [
+      "ai-cyber-gti",
+      "ai-cyber-microsoft-security",
+      "ai-cyber-the-record",
+      "ai-cyber-bleepingcomputer",
+      "ai-cyber-krebs",
+      "ai-cyber-hackernews",
+      "ai-cyber-gn-cn",
+      "ai-cyber-gn-ru",
+      "ai-cyber-gn-ir",
+      "ai-cyber-gn-kp",
+      "ai-cyber-gn-advisories",
+      "ai-cyber-gn-kr",
+    ]) {
+      expect(ids.has(id), id).toBe(true);
+    }
+    const rows = CRINK_SOURCES.filter((s) => s.id.startsWith("ai-cyber-"));
+    expect(rows.length).toBe(12);
+    for (const s of rows) {
+      expect(s.stream, s.id).toBe("hub-monitor");
+      expect(s.feedUrl?.startsWith("https://"), s.id).toBe(true);
+      expect(s.commercialNote.length, s.id).toBeGreaterThan(10);
+      expect(s.imagePolicy, s.id).toBe("never-source-asset");
+    }
+    // 4국 허브에 각각 AI 사이버 질의가 붙는다
+    for (const hub of ["PRK", "CHN", "RUS", "IRN"] as const) {
+      expect(
+        crinkSourcesForHub(hub).some((s) => s.id.startsWith("ai-cyber-")),
+        hub,
+      ).toBe(true);
+    }
+    // CISA·NCSC 공개 권고는 기존 소스와 함께 공식 권고 질의로도 받는다
+    const adv = CRINK_SOURCES.find((s) => s.id === "ai-cyber-gn-advisories")!;
+    expect(adv.ingest).toBe("google-site");
+    expect(adv.googleQuery).toContain("site:cisa.gov");
+    expect(adv.googleQuery).toContain("site:ncsc.gov.uk");
+    expect(isCrinkBlockedImageHost("www.microsoft.com")).toBe(true);
+  });
 });

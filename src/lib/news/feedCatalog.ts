@@ -24,6 +24,7 @@ import {
   HUB_TO_THEATER,
 } from "@/data/crinkSourceRegistry";
 import { crinkWatchFeedDefs } from "@/data/crinkWatchFeeds";
+import { isAiCyberText } from "@/lib/aiCyber";
 
 export type NewsFeedDef = {
   url: string;
@@ -35,6 +36,8 @@ export type NewsFeedDef = {
   econGenre?: EconomyNewsGenre;
   /** Skip theater keyword filter */
   unfiltered?: boolean;
+  /** AI 사이버 해킹 전용 — 제목·요약에 AI 낱말과 사이버 낱말이 함께 있어야 통과 */
+  aiCyber?: boolean;
 };
 
 const G = (q: string) =>
@@ -2786,6 +2789,140 @@ const ALLIED_NUCLEAR_GOOGLE: NewsFeedDef[] = [
   },
 ];
 
+/**
+ * AI 사이버 해킹 / AI-enabled Cyber Ops RSS (2026-12-20 추가).
+ *
+ * 국가배후 APT(중국·러시아·이란·북한)의 AI 피싱·자동 익스플로잇·딥페이크 침투·AI 공급망 공격을
+ * 추가 유료 API 0원으로 포착한다. 제목·링크 인용만 한다.
+ *
+ * 직접 RSS 6개는 2026-12-20 이 환경에서 curl로 HTTP 200과 XML 본문을 확인했다:
+ * Google Threat Intelligence(만디언트)·Microsoft Security Blog·The Record·BleepingComputer·
+ * Krebs on Security·The Hacker News. CISA·UK NCSC 권고는 이미 등록된 공개 피드
+ * (CISA · News, UK NCSC · News)가 함께 받고, Google News 질의(영문 7 + 한국어 1)로 보도를 넓힌다.
+ * 질의 모두 2026-12-20 HTTP 200 확인.
+ *
+ * 각 피드는 aiCyber 표시로 제목·요약에 AI 낱말과 사이버 낱말이 함께 있을 때만 통과시킨다.
+ */
+const AI_CYBER_FEEDS: NewsFeedDef[] = [
+  {
+    url: "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/",
+    name: "Google Threat Intelligence · Mandiant",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://www.microsoft.com/en-us/security/blog/feed/",
+    name: "Microsoft Security Blog",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://therecord.media/feed",
+    name: "The Record",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://www.bleepingcomputer.com/feed/",
+    name: "BleepingComputer",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://krebsonsecurity.com/feed/",
+    name: "Krebs on Security",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://feeds.feedburner.com/TheHackersNews",
+    name: "The Hacker News",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+];
+
+const AI_CYBER_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(
+      '(AI OR LLM OR ChatGPT OR "generative AI" OR deepfake) (cyberattack OR hacking OR phishing OR intrusion OR exploit OR malware) (APT OR "state-sponsored" OR China OR Russia OR Iran OR "North Korea")',
+    ),
+    name: "Google News · AI Cyber · State-Backed AI Attacks",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '("AI-enabled" OR "LLM-assisted" OR "AI-generated" OR "AI-driven") (cyber OR hacking OR phishing OR intrusion OR malware OR espionage) (state-sponsored OR APT OR hackers OR Russia OR China OR Iran OR "North Korea")',
+    ),
+    name: "Google News · AI Cyber · AI-enabled Cyber Ops",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(deepfake OR "voice cloning" OR "AI voice") (hack OR hackers OR fraud OR breach OR intrusion OR espionage) (APT OR "state-sponsored" OR Lazarus OR "North Korea" OR Russia OR China OR Iran)',
+    ),
+    name: "Google News · AI Cyber · Deepfake Intrusion",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '("prompt injection" OR "AI supply chain" OR "model poisoning" OR "AI agent" OR "agentic AI") (attack OR hacking OR exploit OR breach OR vulnerability) (cyber OR security)',
+    ),
+    name: "Google News · AI Cyber · Prompt Injection & AI Supply Chain",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(site:microsoft.com/en-us/security/blog OR site:cloudblog.withgoogle.com/topics/threat-intelligence) (AI OR LLM OR deepfake) (threat OR intrusion OR phishing OR espionage)',
+    ),
+    name: "Google News · AI Cyber · GTI & Microsoft Research",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(AI OR LLM) (phishing OR spearphishing OR "spear-phishing" OR malware OR "cyber operation") (Russia OR China OR Iran OR "North Korea" OR GRU OR SVR OR MSS OR Lazarus OR Kimsuky OR "Volt Typhoon")',
+    ),
+    name: "Google News · AI Cyber · APT AI Phishing",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(site:cisa.gov OR site:ncsc.gov.uk OR site:fbi.gov OR site:ic3.gov) (AI OR LLM OR "AI-generated" OR deepfake OR "AI-enabled") (cyber OR hacking OR phishing OR malware OR advisory)',
+    ),
+    name: "Google News · AI Cyber · Official Advisories",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(AI OR 인공지능 OR 딥페이크) (해킹 OR 사이버 공격 OR 피싱 OR 악성코드 OR 침투) (국가배후 OR 북한 OR 중국 OR 러시아 OR 이란 OR APT)',
+    ),
+    name: "Google News · AI Cyber · 한국어 보도",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+];
+
 export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...MIDDLE_EAST,
   ...IRAN_OSINT_GOOGLE,
@@ -2811,6 +2948,8 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...DIPLOMACY_GOOGLE,
   ...STRATEGIC_CAPEX_GOOGLE,
   ...ALLIED_NUCLEAR_GOOGLE,
+  ...AI_CYBER_FEEDS,
+  ...AI_CYBER_GOOGLE,
   ...CRINK_WATCH_FEEDS_DEF,
   ...SHARED_DEFENSE,
 ]);
@@ -2868,6 +3007,10 @@ export function isFeedItemRelevant(
   if (isSportsOrEntertainmentText(`${title} ${category || ""}`)) return false;
   // 국내 정치·지역 사건은 전장 피드라도 받지 않는다 — 번역·사진 보강 비용도 아낀다 (2026-12-15)
   if (isDomesticNonSecurityNoise(title, category)) return false;
+  // AI 사이버 해킹 전용 피드 — AI 낱말과 사이버 낱말이 함께 있을 때만 통과 (2026-12-20)
+  if (feed.aiCyber) {
+    return isAiCyberText(`${title} ${category || ""}`);
+  }
   if (feed.topic === "economy") {
     return isEconomyFeedItemRelevant(title, category, feed);
   }

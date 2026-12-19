@@ -14,6 +14,7 @@
  */
 
 import type { CrossBlock, CrossLang, UsgsQuakeRow } from "@/lib/dossierCrossVerify";
+import { AI_CYBER_ATTRIBUTION_NOTE, classifyAiCyber, type AiCyberHit } from "@/lib/aiCyber";
 import {
   CRINK_DIPLOMACY_CARDS,
   CRINK_WATCH_CARDS,
@@ -42,6 +43,19 @@ const FBI_CYBER = { label: "FBI Cyber", url: "https://www.fbi.gov/investigate/cy
 const DOJ_NSD = { label: "U.S. DOJ National Security Division", url: "https://www.justice.gov/nsd" };
 const NCSC = { label: "UK NCSC", url: "https://www.ncsc.gov.uk/" };
 const EUROPOL = { label: "Europol", url: "https://www.europol.europa.eu/" };
+// AI 악용 사이버 작전 공개 보고 — 위협인텔·보안기업 평가이며 법원 판결·정부 확정 귀속과 구분한다
+const MS_THREAT_INTEL_AI = {
+  label: "Microsoft Threat Intelligence — ARTEX (2026-11-25)",
+  url: "https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/",
+};
+const MS_STORM_0940 = {
+  label: "Microsoft — Storm-0940 ARTEX supply chain (2026-10-21)",
+  url: "https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/",
+};
+const PROOFPOINT_TA419 = {
+  label: "Proofpoint — China-aligned TA419 AI policy phishing (2026-10-01)",
+  url: "https://www.proofpoint.com/us/blog/threat-insight/hallucinating-credibility-china-aligned-ta419-impersonates-its-way-us-ai-policy",
+};
 
 export const CRINK_CYBER_ACTORS: readonly CrinkCyberActor[] = [
   {
@@ -49,7 +63,7 @@ export const CRINK_CYBER_ACTORS: readonly CrinkCyberActor[] = [
     country: "kp",
     nameKo: "라자루스·안다리엘",
     nameEn: "Lazarus / Andariel",
-    aliases: ["lazarus", "andariel", "hidden cobra", "apt38", "bluenoroff", "라자루스", "안다리엘"],
+    aliases: ["lazarus", "andariel", "hidden cobra", "apt38", "bluenoroff", "trader traitor", "sapphire sleet", "unc1069", "라자루스", "안다리엘"],
     attributionKo: "공개 귀속: 북한 정찰총국 계열",
     attributionEn: "Public attribution: DPRK Reconnaissance General Bureau-linked",
     targetsKo: "암호화폐 거래소·국방·금융망",
@@ -176,6 +190,30 @@ export const CRINK_CYBER_ACTORS: readonly CrinkCyberActor[] = [
     targetsEn: "Water and energy PLCs and industrial control systems",
     sources: [CISA_ADVISORIES, FBI_CYBER],
   },
+  {
+    id: "storm-0940",
+    country: "cn",
+    nameKo: "스톰-0940",
+    nameEn: "Storm-0940",
+    aliases: ["storm-0940", "storm 0940"],
+    attributionKo: "공개 귀속: 중국 연계 국가 지원 행위자(마이크로소프트 평가)",
+    attributionEn: "Public attribution: China-state-aligned per Microsoft assessment",
+    targetsKo: "다국적 기업 공급망·클라우드",
+    targetsEn: "Multinational supply chains and cloud environments",
+    sources: [MS_STORM_0940, MS_THREAT_INTEL_AI],
+  },
+  {
+    id: "ta419",
+    country: "cn",
+    nameKo: "TA419",
+    nameEn: "TA419",
+    aliases: ["ta419", "ta 419"],
+    attributionKo: "공개 귀속: 중국 연계 첩보 행위자(프루프포인트 평가)",
+    attributionEn: "Public attribution: China-aligned espionage actor per Proofpoint assessment",
+    targetsKo: "미국 AI 정책 전문가·싱크탱크·대학·법무법인",
+    targetsEn: "U.S. AI policy experts, think tanks, universities and law firms",
+    sources: [PROOFPOINT_TA419],
+  },
 ];
 
 export type CrinkCyberHit = {
@@ -197,7 +235,7 @@ export function classifyCrinkCyber(text: string | null | undefined): CrinkCyberH
 }
 
 const CYBER_GENERIC =
-  /\b(cyber\s*attack|cyberattack|ransomware|malware|hack(?:ed|ing)?|intrusion|data breach|cisa|fbi|ncsc|doj|indict(?:ed|ment)?|advisory|zero[- ]?day)\b|사이버|해킹|랜섬웨어|악성코드|권고|기소/i;
+  /\b(cyber\s*attacks?|cyberattacks?|ransomware|malware|hack(?:er|ers|ed|ing)?|intrusion|breach(?:ed|es)?|data breach|cisa|fbi|ncsc|doj|indict(?:ed|ment)?|advisory|zero[- ]?day)\b|사이버|해킹|랜섬웨어|악성코드|권고|기소/i;
 
 const SANCTIONS_RE =
   /\b(ofac|sdn|specifically designated nationals?|sanction(?:s|ed|ing)|designat(?:e|ed|ion)|entity list|export controls?|bis\b|un security council|1718 committee|arms embargo|price cap|shadow fleet)\b|제재|지정|수출통제|수출 통제|엔티티\s*리스트|안보리|그림자\s*유조선|가격\s*상한/i;
@@ -274,6 +312,8 @@ export type CrinkUnifiedWatch = {
   tone: "alert" | "steady" | "muted" | "plain";
   axes: CrinkUnifiedAxis[];
   cyber: CrinkCyberHit | null;
+  /** AI 악용 사이버 해킹 신호 — 공개 보안기관·위협인텔 평가 기준(AI_CYBER_ATTRIBUTION_NOTE) */
+  aiCyber: AiCyberHit | null;
   /** 0~5km 천층 지진이 감시 반경 안에 있으면 그 카드 이름 */
   quakeCards: string[];
 };
@@ -296,6 +336,7 @@ export function buildCrinkUnifiedWatch(args: {
   const countries = crinkCountryMentions(text);
   const diplomacy = detectCrinkDiplomacy(text);
   const cyberHit = classifyCrinkCyber(text);
+  const aiCyber = classifyAiCyber(text);
   const genericCyber = CYBER_GENERIC.test(text);
   const sanctions = SANCTIONS_RE.test(text);
   const choke = detectCrinkChokepoint(text);
@@ -318,6 +359,7 @@ export function buildCrinkUnifiedWatch(args: {
     countries.length >= 2 ||
     diplomacy.length > 0 ||
     cyberHit != null ||
+    aiCyber != null ||
     genericCyber ||
     sanctions ||
     choke != null ||
@@ -329,6 +371,7 @@ export function buildCrinkUnifiedWatch(args: {
     countries.length >= 2 ||
     diplomacy.length > 0 ||
     cyberHit != null ||
+    aiCyber != null ||
     (genericCyber && countries.length >= 1) ||
     (sanctions && countries.length >= 1) ||
     choke != null ||
@@ -362,22 +405,34 @@ export function buildCrinkUnifiedWatch(args: {
     });
   }
 
-  // 2) 사이버
-  if (cyberHit || genericCyber) {
+  // 2) 사이버 — AI 악용 사이버 해킹 신호(AI-enabled cyber·LLM-assisted APT·AI 피싱·딥페이크)를 함께 잇는다
+  if (cyberHit || aiCyber || genericCyber) {
+    let detailKo: string;
+    let detailEn: string;
+    if (cyberHit) {
+      detailKo = `${cyberHit.actor.nameKo} 별칭 "${cyberHit.phrase}" 감지. ${cyberHit.actor.attributionKo}, ${cyberHit.actor.targetsKo} 표적. 귀속은 공개 발표 기준이며 확정 판결이 아닙니다.`;
+      detailEn = `Matched alias "${cyberHit.phrase}" for ${cyberHit.actor.nameEn}. ${cyberHit.actor.attributionEn}; targets: ${cyberHit.actor.targetsEn}. Attribution is from public advisories, not a final ruling.`;
+      if (aiCyber) {
+        detailKo += ` AI 악용 기법(${aiCyber.label.ko})도 함께 감지. ${AI_CYBER_ATTRIBUTION_NOTE.ko}`;
+        detailEn += ` AI abuse technique (${aiCyber.label.en}) also matched. ${AI_CYBER_ATTRIBUTION_NOTE.en}`;
+      }
+    } else if (aiCyber) {
+      detailKo = `AI 악용 사이버 해킹 신호(${aiCyber.label.ko}: "${aiCyber.phrase}") 감지. ${AI_CYBER_ATTRIBUTION_NOTE.ko}`;
+      detailEn = `AI-enabled cyber signal (${aiCyber.label.en}: "${aiCyber.phrase}") matched. ${AI_CYBER_ATTRIBUTION_NOTE.en}`;
+    } else {
+      detailKo = "사이버 공격·권고 문구가 있습니다. CISA·FBI·NCSC 권고와 동일 사건인지 대조가 필요합니다.";
+      detailEn = "Cyber attack or advisory wording appears. Cross-check against CISA, FBI or NCSC advisories.";
+    }
     axes.push({
       id: "cyber",
       state: "hit",
-      detail: cyberHit
-        ? {
-            ko: `${cyberHit.actor.nameKo} 별칭 "${cyberHit.phrase}" 감지. ${cyberHit.actor.attributionKo}, ${cyberHit.actor.targetsKo} 표적. 귀속은 공개 발표 기준이며 확정 판결이 아닙니다.`,
-            en: `Matched alias "${cyberHit.phrase}" for ${cyberHit.actor.nameEn}. ${cyberHit.actor.attributionEn}; targets: ${cyberHit.actor.targetsEn}. Attribution is from public advisories, not a final ruling.`,
-          }
-        : {
-            ko: "사이버 공격·권고 문구가 있습니다. CISA·FBI·NCSC 권고와 동일 사건인지 대조가 필요합니다.",
-            en: "Cyber attack or advisory wording appears. Cross-check against CISA, FBI or NCSC advisories.",
-          },
+      detail: { ko: detailKo, en: detailEn },
       href: cyberHit?.actor.sources[0]?.url ?? CISA_ADVISORIES.url,
-      raw: cyberHit ? `${cyberHit.actor.id}: ${cyberHit.phrase}` : null,
+      raw: cyberHit
+        ? `${cyberHit.actor.id}: ${cyberHit.phrase}${aiCyber ? ` · ai-cyber: ${aiCyber.tactic}` : ""}`
+        : aiCyber
+          ? `ai-cyber: ${aiCyber.tactic}: ${aiCyber.phrase}`
+          : null,
       at: null,
     });
   }
@@ -433,17 +488,21 @@ export function buildCrinkUnifiedWatch(args: {
       ? `CRINK 통합 감시 ${hitCount}축이 함께 걸렸습니다`
       : cyberHit
         ? `${cyberHit.actor.nameKo} 사이버 신호`
-        : diplomacy.length > 0
-          ? `${diplomacy[0]!.tieKo} 외교 채널`
-          : `4국 통합 감시 ${axes.length}축`;
+        : aiCyber
+          ? `${aiCyber.label.ko} 신호`
+          : diplomacy.length > 0
+            ? `${diplomacy[0]!.tieKo} 외교 채널`
+            : `4국 통합 감시 ${axes.length}축`;
   const headlineEn =
     hitCount >= 2
       ? `${hitCount} CRINK unified watch axes matched`
       : cyberHit
         ? `${cyberHit.actor.nameEn} cyber signal`
-        : diplomacy.length > 0
-          ? `${diplomacy[0]!.tieEn} diplomatic channel`
-          : `${axes.length} unified watch axes`;
+        : aiCyber
+          ? `${aiCyber.label.en} signal`
+          : diplomacy.length > 0
+            ? `${diplomacy[0]!.tieEn} diplomatic channel`
+            : `${axes.length} unified watch axes`;
 
   return {
     label: { ko: "CRINK 통합\n교차감시", en: "CRINK unified\nwatch" },
@@ -455,6 +514,7 @@ export function buildCrinkUnifiedWatch(args: {
     tone,
     axes,
     cyber: cyberHit,
+    aiCyber,
     quakeCards: shallowQuakeCards,
   };
 }
