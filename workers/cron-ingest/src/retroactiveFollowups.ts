@@ -353,6 +353,10 @@ export async function runRetroactiveFollowups(
         at: hit.at,
         url: hit.url,
         publishedAt: hit.publishedAt ?? null,
+        // 화면과 같은 1줄 인사이트(거리·시간차·키워드)를 푸시 본문에도 실을 근거
+        text: hit.text,
+        lat: hit.lat,
+        lng: hit.lng,
       },
       lang,
       now,

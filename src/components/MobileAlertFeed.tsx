@@ -11,6 +11,7 @@ import type { ViewerMode } from "@/lib/viewPackages";
 import { viewerModeFromPackages } from "@/lib/viewPackages";
 import {
   RETRO_COPY,
+  buildRetroInsight,
   formatRetroNewsSource,
   formatRetroSignalLine,
   retroKindLabel,
@@ -133,6 +134,7 @@ export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp, onGoTo }:
                 const en = lang === "en";
                 const relation = retroRelationOf(entry);
                 const hasCoords = entry.lat != null && entry.lng != null;
+                const insight = buildRetroInsight(entry, news, en);
                 return (
                   <li
                     key={entry.id}
@@ -162,6 +164,11 @@ export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp, onGoTo }:
                     <p className="mt-1 text-micro font-semibold leading-snug text-teal-200" data-retro-inbox-relation>
                       {RETRO_COPY.relation[relation][en ? "en" : "ko"]}
                     </p>
+                    {insight ? (
+                      <p className="mt-0.5 text-caption leading-snug text-teal-50/90" data-retro-inbox-insight>
+                        {insight}
+                      </p>
+                    ) : null}
                     <p className="text-micro leading-snug text-slate-400" data-retro-inbox-caveat>
                       {RETRO_COPY.caveat[en ? "en" : "ko"]}
                     </p>

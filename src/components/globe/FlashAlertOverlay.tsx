@@ -564,6 +564,14 @@ export function BreakingFlashBanner({
       >
         {RETRO_COPY.relation[retro.relation][en ? "en" : "ko"]}
       </span>
+      {(en ? retro.insightEn : retro.insightKo) ? (
+        <span
+          className="mt-0.5 block font-sans text-caption leading-snug text-cv-text2"
+          data-flash-retro-insight
+        >
+          {en ? retro.insightEn : retro.insightKo}
+        </span>
+      ) : null}
       <span
         className="mt-0.5 block font-sans text-micro leading-snug text-cv-termMuted"
         data-flash-retro-caveat

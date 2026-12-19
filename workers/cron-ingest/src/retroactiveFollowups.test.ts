@@ -9,8 +9,10 @@ import {
   syncRetroactiveFollowups,
 } from "./retroactiveFollowups";
 import {
+  composeRetroPushMessage,
   energyAnomalyEntry,
   marketFollowupEntry,
+  retroFollowupMatch,
   type RetroFollowupEntry,
 } from "../../../src/lib/retroactiveFollowup";
 
@@ -429,5 +431,97 @@ describe("후속 교차확인 크론 — 창을 닫아 둔 유저에게 웹 푸�
     expect(items[1]?.text).toContain("summary text");
     expect(items[1]?.text).toContain("본문");
     expect(items[1]?.source).toBe("Reuters");
+  });
+
+  it("푸시 본문에 스트림 글·좌표로 만든 1줄 인사이트가 실린다 — 거리·시간차·걸린 키워드", () => {
+    // 크론이 실제로 받는 모양 그대로(/api/news-stream → buildRetroNewsFromStream) 만든다
+    const items = buildRetroNewsFromStream({
+      verified: [
+        {
+          id: "n-fire",
+          title: "Fire breaks out at Amuay refinery",
+          titleKo: "아무아이 정유에서 화재 발생",
+          source: "Reuters",
+          link: "https://news.test/fire",
+          pubDate: new Date(NOW + 40 * 60_000).toISOString(),
+          lat: 11.78,
+          lng: -70.15,
+        },
+      ],
+    });
+    const hit = items[0];
+    expect(retroFollowupMatch(AMUAY, hit, NOW + 45 * 60_000)).toBe(true);
+
+    const message = composeRetroPushMessage(
+      AMUAY,
+      {
+        id: hit.id,
+        title: hit.title,
+        source: hit.source,
+        at: hit.at,
+        url: hit.url,
+        publishedAt: hit.publishedAt ?? null,
+        text: hit.text,
+        lat: hit.lat,
+        lng: hit.lng,
+      },
+      "ko",
+      NOW + 45 * 60_000,
+    );
+    expect(message.title).toBe("후속 교차확인 · 에너지 시설 이상신호");
+    expect(message.body).toContain("같은 시설 반경 7km 안에서 40분 뒤 '화재' 보도가 나와");
+    expect(message.body).toContain("앞선 열점이 초기 이상 신호였을 가능성이 있습니다.");
+    expect(message.body).toContain("직접 인과는 아직 확인되지 않음");
+    expect(message.body).toContain("평시 가동·별개 사안일 가능성 있음");
+
+    // 좌표가 없는 글은 거리를 지어내지 않는다
+    const noCoords = buildRetroNewsFromStream({
+      verified: [
+        {
+          id: "n-fire-2",
+          title: "Fire breaks out at Amuay refinery",
+          titleKo: "아무아이 정유에서 화재 발생",
+          source: "Reuters",
+          link: "https://news.test/fire2",
+          pubDate: new Date(NOW + 40 * 60_000).toISOString(),
+        },
+      ],
+    })[0];
+    const koNoCoords = composeRetroPushMessage(
+      AMUAY,
+      {
+        id: noCoords.id,
+        title: noCoords.title,
+        source: noCoords.source,
+        at: noCoords.at,
+        url: noCoords.url,
+        publishedAt: noCoords.publishedAt ?? null,
+        text: noCoords.text,
+        lat: noCoords.lat,
+        lng: noCoords.lng,
+      },
+      "ko",
+      NOW + 45 * 60_000,
+    );
+    expect(koNoCoords.body).toContain("40분 뒤 같은 시설을 언급한 '화재' 보도가 나와");
+    expect(koNoCoords.body).not.toContain("km");
+
+    // 영어 구독자는 영어 인사이트로
+    const enMessage = composeRetroPushMessage(
+      HORMUZ,
+      {
+        id: "n-hormuz-2",
+        title: "Iran orders Strait of Hormuz closure after tanker attack",
+        source: "Reuters",
+        at: NOW + 35 * 60_000,
+        url: null,
+        publishedAt: null,
+      },
+      "en",
+      NOW + 40 * 60_000,
+    );
+    expect(enMessage.body).toContain("Market odds rose +8.2%p 35m before the same-issue report");
+    expect(enMessage.body).toContain("may have been priced in first.");
+    expect(enMessage.body).toContain("Possible link (unconfirmed)");
   });
 });

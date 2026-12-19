@@ -53,6 +53,7 @@ export const RETRO_RADIUS_SQUAWK = 150;
 /* ── 타입 ─────────────────────────────────────────────────────── */
 
 export type RetroSignalKind = "market" | "energy" | "firms" | "physical";
+export type RetroMoveDirection = "spike" | "drop";
 /** 어떤 사건성 키워드를 요구할지 */
 export type RetroEventGroup = "market" | "incident" | "seismic" | "maritime" | "aviation";
 /** 두 기록의 관계 표기 — 인과 단정 없이 어느 문구를 쓸지 */
@@ -74,6 +75,10 @@ export type RetroFollowupNews = {
   at: number;
   url: string | null;
   publishedAt: string | null;
+  /** 매칭에 쓴 글(제목·요약·본문) — 인사이트가 사건 키워드를 뽑는다. 없으면 키워드만 생략 */
+  text?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export type RetroFollowupEntry = {
@@ -96,6 +101,10 @@ export type RetroFollowupEntry = {
   aliases: string[];
   /** 좌표 반경 매칭(km) */
   radiusKm: number | null;
+  /** 예측시장 급변 방향 — 인사이트가 «상승/하락»을 말할 근거. 옛 저장 기록엔 없다 */
+  moveDirection?: RetroMoveDirection | null;
+  /** 예측시장 확률 변화(0.082 = +8.2%p) — 없으면 숫자를 빼고 말한다 */
+  moveDelta?: number | null;
   status: "pending" | "fired";
   firedAt: number | null;
   firedNewsId: string | null;
@@ -150,6 +159,242 @@ export const RETRO_COPY = {
     en: "No follow-up cross-checks recorded yet.",
   },
 } as const;
+
+/* ── «왜 연관됐을 가능성이 있는지» 1줄 인사이트 ─────────────────── */
+
+/**
+ * 인사이트는 LLM 없이 «이미 가진 값»만 조합해 만든다.
+ *  - 시간차: 선행 신호 시각과 후속 속보 시각의 차이
+ *  - 거리: 양쪽 좌표가 다 있을 때만(haversine) — 없으면 거리 문구를 통째로 생략
+ *  - 키워드: 후속 속보 글에서 실제로 걸린 사건성 단어
+ *  - 방향·변동폭: 예측시장 급변 기록에 있던 값
+ *  - 해역·기체: UKMTO 지명 별칭·항공기 콜사인이 글에 걸렸을 때만
+ * 없는 값은 지어내지 않는다. 문장은 «가능성» 어조로만 끝난다.
+ */
+export type RetroInsightEntry = Pick<
+  RetroFollowupEntry,
+  "kind" | "eventGroup" | "signaledAt" | "titleKo" | "titleEn" | "lat" | "lng" | "aliases" | "radiusKm"
+> &
+  Partial<Pick<RetroFollowupEntry, "moveDirection" | "moveDelta">>;
+
+export type RetroInsightNews = Pick<RetroFollowupNews, "title" | "at"> &
+  Partial<Pick<RetroFollowupNews, "text" | "lat" | "lng">>;
+
+const INSIGHT_HANGUL_RE = /[가-힣]/;
+const PLACE_LOWER_WORDS = new Set(["of", "the", "and", "el", "al", "de", "la"]);
+
+function titleCasePlace(raw: string): string {
+  return raw
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, i) =>
+      i > 0 && PLACE_LOWER_WORDS.has(word.toLowerCase())
+        ? word.toLowerCase()
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+    )
+    .join(" ");
+}
+
+/** 선행 신호와 후속 속보 사이의 시간차 — 1분 미만이면 빈 문자열(문장에서 생략) */
+export function formatRetroGap(ms: number, en: boolean): string {
+  if (!Number.isFinite(ms) || ms < 60_000) return "";
+  const totalMinutes = Math.round(ms / 60_000);
+  if (totalMinutes < 60) return en ? `${totalMinutes}m` : `${totalMinutes}분`;
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (en) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
+}
+
+/** 두 기록 사이 거리(km) — 어느 한쪽이라도 좌표가 없으면 null */
+function insightDistanceKm(
+  entry: Pick<RetroFollowupEntry, "lat" | "lng">,
+  news: Partial<Pick<RetroFollowupNews, "lat" | "lng">>,
+): number | null {
+  const lat = finiteCoord(entry.lat);
+  const lng = finiteCoord(entry.lng);
+  const nLat = finiteCoord(news.lat ?? null);
+  const nLng = finiteCoord(news.lng ?? null);
+  if (lat == null || lng == null || nLat == null || nLng == null) return null;
+  const km = haversineKm(lat, lng, nLat, nLng);
+  return Number.isFinite(km) ? km : null;
+}
+
+/** 거리 표기 — 10km 안이면 소수 한 자리(「4.2」), 그 위는 정수(「42」) */
+export function formatRetroDistanceKm(km: number): string {
+  if (!Number.isFinite(km) || km < 0) return "";
+  if (km < 10) {
+    const one = Math.round(km * 10) / 10;
+    return Number.isInteger(one) ? String(one) : one.toFixed(1);
+  }
+  return String(Math.round(km));
+}
+
+function matchedAliasList(aliases: readonly string[], text: string): string[] {
+  const flat = text.toLowerCase();
+  const out: string[] = [];
+  for (const raw of aliases) {
+    const alias = raw.trim().toLowerCase();
+    if (alias.length < 2) continue;
+    if (flat.includes(alias)) out.push(alias);
+  }
+  return out;
+}
+
+/** 해역·지명 별칭이 글에 걸렸으면 화면 언어에 맞는 이름으로 — 「아덴만」/「Gulf of Aden」 */
+function matchedPlaceDisplay(aliases: readonly string[], text: string, en: boolean): string | null {
+  const hits = matchedAliasList(aliases, text);
+  if (hits.length === 0) return null;
+  const hit = hits[0];
+  const row =
+    PLACE_ALIAS_TABLE.find((r) =>
+      r.aliases.some((a) => {
+        const lower = a.toLowerCase();
+        return lower === hit || hit.includes(lower);
+      }),
+    ) ?? null;
+  if (row) {
+    const want = row.aliases.find((a) => (en ? !INSIGHT_HANGUL_RE.test(a) : INSIGHT_HANGUL_RE.test(a)));
+    if (want) return en ? titleCasePlace(want) : want;
+  }
+  if (!en) return hit;
+  return INSIGHT_HANGUL_RE.test(hit) ? hit : titleCasePlace(hit);
+}
+
+function moveInfoOf(entry: RetroInsightEntry): {
+  direction: "spike" | "drop" | null;
+  deltaText: string | null;
+} {
+  const direction =
+    entry.moveDirection === "spike" || entry.moveDirection === "drop" ? entry.moveDirection : null;
+  const delta =
+    typeof entry.moveDelta === "number" && Number.isFinite(entry.moveDelta) ? entry.moveDelta : null;
+  if (direction || delta != null) {
+    return { direction, deltaText: delta != null ? formatDeltaPp(delta) : null };
+  }
+  // 옛 저장 기록 — 제목이 남아 있으면 거기서 방향·변동폭을 읽는다
+  const m = /([+-]?\d+(?:\.\d+)?%p)\s*(급등|급락|surge|drop)/i.exec(
+    `${entry.titleKo ?? ""} ${entry.titleEn ?? ""}`,
+  );
+  if (!m) return { direction: null, deltaText: null };
+  return { direction: /급등|surge/i.test(m[2]) ? "spike" : "drop", deltaText: m[1] };
+}
+
+function keywordForLang(keyword: string | null, en: boolean): string | null {
+  if (!keyword) return null;
+  if (en && /^[A-Za-z][A-Za-z\s-]*$/.test(keyword)) return keyword.toLowerCase();
+  return keyword;
+}
+
+/**
+ * «왜 연관됐을 가능성이 있는지» 1줄 — 결정론적, 같은 입력이면 늘 같은 문장.
+ * 한국어·영어 모두 «가능성» 어조로 끝나고, 없는 숫자·이름은 문장에서 빠진다.
+ */
+export function buildRetroInsight(entry: RetroInsightEntry, news: RetroInsightNews, en = false): string {
+  const gap = formatRetroGap(news.at - entry.signaledAt, en);
+  const matchText =
+    typeof news.text === "string" && news.text.trim()
+      ? news.text
+      : typeof news.title === "string"
+        ? news.title
+        : "";
+
+  if (entry.kind === "market") {
+    const { direction, deltaText } = moveInfoOf(entry);
+    if (en) {
+      const verb = direction === "spike" ? "rose" : direction === "drop" ? "fell" : "moved";
+      const delta = deltaText ? ` ${deltaText}` : "";
+      const when = gap ? `${gap} before` : "ahead of";
+      return `Market odds ${verb}${delta} ${when} the same-issue report — some field information or early positioning may have been priced in first.`;
+    }
+    const delta = deltaText ? `${deltaText} ` : "";
+    const move = direction === "spike" ? "상승한" : direction === "drop" ? "하락한" : "움직인";
+    const when = gap ? `${gap} 먼저 ` : "먼저 ";
+    return `시장 확률이 ${when}${delta}${move} 뒤 같은 사안 보도가 나와, 일부 현장 정보나 선행 매수가 먼저 반영됐을 가능성이 있습니다.`;
+  }
+
+  const distKm = insightDistanceKm(entry, news);
+  const distText = distKm != null ? formatRetroDistanceKm(distKm) : null;
+  const keyword = keywordForLang(matchRetroEventKeyword(entry.eventGroup, matchText, en ? "en" : "ko"), en);
+
+  if (entry.kind === "energy" || entry.kind === "firms") {
+    const aliasMatched = matchedAliasList(entry.aliases, matchText).length > 0;
+    if (en) {
+      const subject =
+        entry.kind === "firms"
+          ? "satellite hotspot"
+          : entry.eventGroup === "seismic"
+            ? "seismic reading"
+            : "thermal hotspot";
+      const kw = keyword ? ` mentioning '${keyword}'` : "";
+      const later = gap ? ` ${gap} later` : "";
+      const whereWord = entry.kind === "firms" ? "location" : "facility";
+      if (distText != null) {
+        return `Within ${distText}km of the same ${whereWord}, a report${kw} appeared${later} — the earlier ${subject} may have been an early anomaly signal.`;
+      }
+      if (aliasMatched) {
+        return `A report about the same ${whereWord}${kw} appeared${later} — the earlier ${subject} may have been an early anomaly signal.`;
+      }
+      return `A report${kw} appeared${later} — the earlier ${subject} may have been an early anomaly signal.`;
+    }
+    const subject =
+      entry.kind === "firms" ? "위성 열점" : entry.eventGroup === "seismic" ? "지진 관측" : "열점";
+    const report = keyword ? `'${keyword}' 보도가` : "관련 보도가";
+    const tail = `나와, 앞선 ${subject}이 초기 이상 신호였을 가능성이 있습니다.`;
+    if (distText != null) {
+      const where = entry.kind === "firms" ? "같은 지점" : "같은 시설";
+      return `${where} 반경 ${distText}km 안에서${gap ? ` ${gap} 뒤` : ""} ${report} ${tail}`;
+    }
+    if (aliasMatched) {
+      return `${gap ? `${gap} 뒤 ` : ""}같은 시설을 언급한 ${report} ${tail}`;
+    }
+    return `${gap ? `${gap} 뒤 ` : ""}${report} ${tail}`;
+  }
+
+  // 물리 경보 — UKMTO 해상 사건 / 항공기 7700 비상 스쿽
+  const maritime = entry.eventGroup === "maritime";
+  if (en) {
+    const kw = keyword ? ` mentioning '${keyword}'` : "";
+    let where = "";
+    if (maritime) {
+      const place = matchedPlaceDisplay(entry.aliases, matchText, true);
+      if (distText != null && place) {
+        where = ` within ${distText}km of the signal in the same waters (${place})`;
+      } else if (distText != null) {
+        where = ` within ${distText}km of the signal`;
+      } else if (place) {
+        where = ` in the same waters (${place})`;
+      }
+    } else {
+      const aircraftHit = matchedAliasList(entry.aliases, matchText)[0] ?? null;
+      const aircraft = aircraftHit ? aircraftHit.toUpperCase() : null;
+      if (distText != null && aircraft) {
+        where = ` within ${distText}km of the signal and matching aircraft ${aircraft}`;
+      } else if (distText != null) {
+        where = ` within ${distText}km of the signal`;
+      } else if (aircraft) {
+        where = ` matching aircraft ${aircraft}`;
+      }
+    }
+    const when = gap ? ` ${gap} later` : "";
+    return `A report${kw} appeared${when}${where} — possibly the same incident.`;
+  }
+  const report = keyword ? `'${keyword}' 속보가` : "관련 속보가";
+  const parts: string[] = [];
+  if (maritime) {
+    const place = matchedPlaceDisplay(entry.aliases, matchText, false);
+    if (distText != null) parts.push(`신호 포착 지점 ${distText}km 안`);
+    if (place) parts.push(`같은 해역(${place})`);
+  } else {
+    const aircraftHit = matchedAliasList(entry.aliases, matchText)[0] ?? null;
+    if (distText != null) parts.push(`신호 지점 ${distText}km 안`);
+    if (aircraftHit) parts.push(`같은 기체(${aircraftHit.toUpperCase()})`);
+  }
+  const head = [parts.length > 0 ? `${parts.join("·")}에서` : "", gap ? `${gap} 뒤` : ""]
+    .filter(Boolean)
+    .join(" ");
+  return `${head ? `${head} ` : ""}${report} 올라와, 동일 사안일 가능성이 있습니다.`;
+}
 
 export function retroRelationOf(entry: Pick<RetroFollowupEntry, "kind">): RetroRelation {
   return entry.kind === "market" ? "signal_followup" : "same_area";
@@ -224,7 +469,7 @@ function trimForPush(text: string, max = 90): string {
  * 화면 배너·인박스와 같은 문구(`RETRO_COPY`)를 쓴다.
  */
 export function composeRetroPushMessage(
-  entry: Pick<RetroFollowupEntry, "kind" | "eventGroup" | "signaledAt" | "titleKo" | "titleEn">,
+  entry: RetroInsightEntry,
   news: RetroFollowupNews,
   lang: RetroCopyLang,
   now: number = news.at,
@@ -232,14 +477,15 @@ export function composeRetroPushMessage(
   const en = lang === "en";
   const relation = RETRO_COPY.relation[retroRelationOf(entry)][en ? "en" : "ko"];
   const caveat = RETRO_COPY.caveat[en ? "en" : "ko"];
+  const insight = buildRetroInsight(entry, news, en);
   const signalLine = formatRetroSignalLine(entry, now, en);
   const source = news.source ? ` (${news.source})` : "";
   const title = en
     ? `Follow-up check · ${retroKindLabel(entry, true)}`
     : `후속 교차확인 · ${retroKindLabel(entry, false)}`;
   const body = en
-    ? `${signalLine}. New: ${trimForPush(news.title)}${source} — ${relation}. ${caveat}.`
-    : `${signalLine}. 방금: ${trimForPush(news.title)}${source} — ${relation}. ${caveat}.`;
+    ? `${signalLine}. New: ${trimForPush(news.title)}${source} — ${insight} ${relation}. ${caveat}.`
+    : `${signalLine}. 방금: ${trimForPush(news.title)}${source} — ${insight} ${relation}. ${caveat}.`;
   return { title, body };
 }
 
@@ -353,17 +599,47 @@ const NEGATION_BEFORE_RE =
 const NEGATION_AFTER_RE =
   /^\s*(?:은|는|이|가|도|의|을|를|에|에서|으로|로|과|와)?\s*(?:없이|없는|없다|않은|않고|않았다|우려|가능성|일축|부인|아닌|아니다|was ruled out|ruled out|denied|not confirmed|unlikely|reports? of)/i;
 
-function matchWithoutNegation(text: string, re: RegExp): boolean {
+/**
+ * 부정·유보가 붙지 않은 첫 일치를 원문 그대로 돌려준다… 글에 실제 사건성/이상 키워드가 있는지,
+ * 있다면 어떤 단어로 걸렸는지(인사이트가 «'화재' 보도»처럼 인용한다)를 한 번에 본다.
+ * 소문자로 맞춘 글을 넣는다.
+ */
+function findWithoutNegation(text: string, re: RegExp): string | null {
   const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`;
-  const global = new RegExp(re.source, flags);
+  const global = new RegExp(re.source, flags.includes("i") ? flags : `${flags}i`);
   let m: RegExpExecArray | null;
   while ((m = global.exec(text)) !== null) {
-    const before = text.slice(Math.max(0, m.index - 20), m.index);
-    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
-    if (!NEGATION_BEFORE_RE.test(before) && !NEGATION_AFTER_RE.test(after)) return true;
+    const before = text.slice(Math.max(0, m.index - 20), m.index).toLowerCase();
+    const after = text
+      .slice(m.index + m[0].length, m.index + m[0].length + 24)
+      .toLowerCase();
+    if (!NEGATION_BEFORE_RE.test(before) && !NEGATION_AFTER_RE.test(after)) return m[0];
     if (m[0].length === 0) global.lastIndex += 1;
   }
-  return false;
+  return null;
+}
+
+/**
+ * 글에 걸린 사건성/이상 키워드 하나 — 원문 표기 그대로. 걸린 게 없으면 null.
+ * 키워드 순서는 패턴 배열 순서를 따른다(«폭발·화재»면 «폭발»).
+ */
+export function matchRetroEventKeyword(
+  eventGroup: RetroEventGroup,
+  text: string,
+  prefer: RetroCopyLang = "ko",
+): string | null {
+  if (eventGroup === "market") return null;
+  if (typeof text !== "string" || !text.trim()) return null;
+  const group = EVENT_GROUP_KEYWORDS[eventGroup];
+  // 화면 언어와 같은 말로 인용한다 — 한·영 제목이 섞인 글에서는 해당 언어 키워드를 먼저 찾는다
+  const patterns = prefer === "en" ? [group.en, group.ko] : [group.ko, group.en];
+  for (const list of patterns) {
+    for (const re of list) {
+      const hit = findWithoutNegation(text, re);
+      if (hit) return hit.trim();
+    }
+  }
+  return null;
 }
 
 /**
@@ -371,16 +647,7 @@ function matchWithoutNegation(text: string, re: RegExp): boolean {
  * 소문자로 맞춘 글을 넣는다.
  */
 export function hasRetroEventKeyword(eventGroup: RetroEventGroup, text: string): boolean {
-  if (eventGroup === "market") return false;
-  const group = EVENT_GROUP_KEYWORDS[eventGroup];
-  const flat = text.toLowerCase();
-  for (const re of group.en) {
-    if (matchWithoutNegation(flat, re)) return true;
-  }
-  for (const re of group.ko) {
-    if (matchWithoutNegation(flat, re)) return true;
-  }
-  return false;
+  return matchRetroEventKeyword(eventGroup, text) != null;
 }
 
 /* ── 대기열 ───────────────────────────────────────────────────── */
@@ -512,6 +779,10 @@ function toFollowupNews(news: RetroNewsItem): RetroFollowupNews {
     at: news.at,
     url: textOrNull(news.url),
     publishedAt: textOrNull(news.publishedAt),
+    // 인사이트가 키워드·거리를 말할 근거 — 저장 공간이 한정돼 있어 글은 600자만 남긴다
+    text: typeof news.text === "string" && news.text.trim() ? news.text.slice(0, 600) : null,
+    lat: finiteCoord(news.lat),
+    lng: finiteCoord(news.lng),
   };
 }
 
@@ -646,6 +917,8 @@ export function marketFollowupEntry(input: RetroMarketInput): RetroFollowupEntry
     },
     aliases: [],
     radiusKm: null,
+    moveDirection: input.direction,
+    moveDelta: Number.isFinite(input.delta) ? input.delta : null,
     status: "pending",
     firedAt: null,
     firedNewsId: null,
@@ -908,6 +1181,9 @@ export function parseRetroFollowupEntry(raw: unknown): RetroFollowupEntry | null
           at: firedRaw.at,
           url: textOrNull(firedRaw.url),
           publishedAt: textOrNull(firedRaw.publishedAt),
+          text: textOrNull(firedRaw.text)?.slice(0, 600) ?? null,
+          lat: finiteCoord(firedRaw.lat as number),
+          lng: finiteCoord(firedRaw.lng as number),
         }
       : null;
   return {
@@ -924,6 +1200,8 @@ export function parseRetroFollowupEntry(raw: unknown): RetroFollowupEntry | null
     market,
     aliases,
     radiusKm: finiteCoord(o.radiusKm as number),
+    moveDirection: o.moveDirection === "spike" || o.moveDirection === "drop" ? o.moveDirection : null,
+    moveDelta: typeof o.moveDelta === "number" && Number.isFinite(o.moveDelta) ? o.moveDelta : null,
     status,
     firedAt: typeof o.firedAt === "number" && Number.isFinite(o.firedAt) ? o.firedAt : null,
     firedNewsId: textOrNull(o.firedNewsId),
