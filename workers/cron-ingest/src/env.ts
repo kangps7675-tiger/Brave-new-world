@@ -292,6 +292,11 @@ export type IngestEnv = {
    */
   EMAIL_DEEP_REPORT_AI_ENABLED?: string;
   /**
+   * 개장 전 트레이더 노트의 AI 1줄 교차 인사이트(플랜·언어별 공용 캐시 1회) — 기본 켬.
+   * `false`/`0`/`off` 이면 모델을 부르지 않고 규칙 1줄로 내려간다(과금 0원).
+   */
+  EMAIL_TRADER_SUMMARY_AI_ENABLED?: string;
+  /**
    * "false"/"0"/"off"면 언어별 번역을 끈다(비용 점검용). 구독자가 있는 언어만 하루 한 번 부르는 것이 기본이다.
    */
   EMAIL_LOCALE_TRANSLATION_ENABLED?: string;

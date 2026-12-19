@@ -43,6 +43,7 @@ import {
 import { sendDeepReportBatch } from "../../../src/lib/insight/deepReportDispatch";
 import { createAnthropicNarrativeWriter } from "../../../src/lib/insight/deepReportAiNarrative";
 import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
+import { d1TraderSummaryStore } from "../../../src/lib/insight/traderTerminalSummary";
 
 export { EMAIL_DIGEST_CRON };
 
@@ -761,6 +762,17 @@ export async function sendConfirmWelcome(env: IngestEnv, confirm: {
       model: env.ANTHROPIC_MODEL?.trim() || undefined,
       enabled: (env.EMAIL_LOCALE_TRANSLATION_ENABLED ?? "true").trim().toLowerCase() !== "false",
     },
+    // 개장 전 트레이더 노트의 AI 1줄 — (날짜, 플랜, 언어) 하나에 한 번만. 같은 플랜·언어 구독자는 캐시를 나눠 쓴다.
+    traderSummary: {
+      enabled: (env.EMAIL_TRADER_SUMMARY_AI_ENABLED ?? "true").trim().toLowerCase() !== "false",
+      writer: createAnthropicNarrativeWriter({
+        apiKey: env.ANTHROPIC_API_KEY,
+        model: env.ANTHROPIC_MODEL,
+      }),
+      store: d1TraderSummaryStore(env.DB as unknown as DispatchDb, (message) =>
+        console.warn(`[trader-mail] ${message}`),
+      ),
+    },
     digestEnabled: digestEnabled(env),
     briefEnabled: briefEnabled(env),
     log,
@@ -834,6 +846,17 @@ export async function runDailyEmailDigest(
       apiKey: env.ANTHROPIC_API_KEY?.trim() || null,
       model: env.ANTHROPIC_MODEL?.trim() || undefined,
       enabled: (env.EMAIL_LOCALE_TRANSLATION_ENABLED ?? "true").trim().toLowerCase() !== "false",
+    },
+    // 개장 전 트레이더 노트의 AI 1줄 — (날짜, 플랜, 언어) 하나에 한 번만. 같은 플랜·언어 구독자는 캐시를 나눠 쓴다.
+    traderSummary: {
+      enabled: (env.EMAIL_TRADER_SUMMARY_AI_ENABLED ?? "true").trim().toLowerCase() !== "false",
+      writer: createAnthropicNarrativeWriter({
+        apiKey: env.ANTHROPIC_API_KEY,
+        model: env.ANTHROPIC_MODEL,
+      }),
+      store: d1TraderSummaryStore(env.DB as unknown as DispatchDb, (message) =>
+        console.warn(`[trader-mail] ${message}`),
+      ),
     },
     send: (mail) =>
       sendMail(env, {

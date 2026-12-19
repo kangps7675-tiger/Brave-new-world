@@ -167,7 +167,7 @@ npm run db:migrate:local    # D1 마이그레이션 (로컬)
 npm run cf:ingest:dev       # 수집 워커 로컬 실행
 ```
 
-수집 워커(`workers/cron-ingest`, `wrangler.ingest.toml`)는 5분·10분 주기로 속보·FIRMS·GDELT·UKMTO·항행경보 등을 D1/R2에 쌓고, 아침 브리핑(07:00 KST)과 심층 보고서(07:30 KST) 메일을 보냅니다.
+수집 워커(`workers/cron-ingest`, `wrangler.ingest.toml`)는 5분·10분 주기로 속보·FIRMS·GDELT·UKMTO·항행경보 등을 D1/R2에 쌓고, 개장 전 트레이더 노트(아침 1통, 07:30 KST)와 심층 보고서(07:30 KST — 모닝 브리핑 구독자는 아침 한 통의 심층 절로) 메일을 보냅니다.
 
 ### 배포
 

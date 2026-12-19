@@ -10,7 +10,8 @@ import type { DeepDraftStore, DeepNarrativeWriter } from "./deepReportAiNarrativ
 import { deepDraftKeyOf } from "./deepReportDraftCache";
 import { emailKey, loadDeepReportFeeds, loadDeepReportResearch, type DeepReportFeeds } from "./deepReportDispatch";
 import type { NarrativeResearch } from "./deepReportNarrative";
-import { buildDeepReportMail, buildGroundedDeepReportMail } from "./deepReportMail";
+import { buildDeepReportMail, buildGroundedDeepReportMail, deepReportCategory } from "./deepReportMail";
+import type { DeepDigestStore } from "./morningDeepDigest";
 import type { UkraineEventSummary } from "../ukraineEvents/summary";
 
 /**
@@ -50,6 +51,8 @@ export type DeepSubscriberRow = {
   deep_categories?: string | null;
   /** 심층 보고서만 해지하는 열쇠 — 해지·분야 변경 링크에 쓴다 */
   deep_unsub_token?: string | null;
+  /** 모닝 브리핑 상태 — active 면 아침 한 통에 심층 절로 실린다(따로 보내지 않는다) */
+  status?: string | null;
 };
 
 export type WeeklyRunRow = {
@@ -85,6 +88,14 @@ export type WeeklyDeepReportOptions = {
   /** 같은 날·분야·언어의 원고를 재사용하는 저장소 — 구독자가 여럿이어도 호출은 한 번 */
   draftStore?: DeepDraftStore;
   /**
+   * 아침 1통 통합 — 모닝 브리핑을 받는(active) 구독자에게는 따로 보내지 않고,
+   * 원고·요약만 D1(`digestStore`)에 남겨 같은 시각 아침 메일의 절로 싣게 한다.
+   * 기본 꺼짐(직접 부르는 테스트·수동 발송은 지금처럼 모두에게 한 통).
+   */
+  consolidateActive?: boolean;
+  /** 아침 한 통이 읽을 심층 보고서 요약 — 없으면 저장하지 않는다 */
+  digestStore?: DeepDigestStore;
+  /**
    * 우크라이나 사건 지도의 숫자 요약을 읽어 오는 함수(VIINA). 전장·분쟁 분야 날에만 한 번 부른다.
    * 없거나 null을 돌려주면 지도 없이 나간다.
    */
@@ -106,6 +117,8 @@ export type WeeklyDeepReportResult = {
   docs?: number;
   /** 언어별로 나간 통 수 */
   locales?: Record<string, number>;
+  /** 아침 한 통으로 옮겨진(따로 보내지 않은) active 구독자 수 — consolidateActive 일 때만 */
+  embedded?: number;
   /** 미리보기(dryRun)에서만 — 이번에 나갈 제목 예시 */
   preview?: { lang: "ko" | "en"; subject: string; news: number; docs: number }[];
   feedError?: string;
@@ -199,23 +212,28 @@ export async function runWeeklyDeepReports(
     }
   }
 
-  // 1) 구독자 — 오늘 분야를 고른 사람만. 심층 보고서는 모닝 브리핑과 해지가 따로라 status는 보지 않는다
+  // 1) 구독자 — 오늘 분야를 고른 사람만. 심층 보고서는 모닝 브리핑과 해지가 따로라 status로 자르지 않는다
   //    (모닝 브리핑을 해지한 사람도 deep_report=1이면 계속 받는다).
+  //    consolidateActive(07:30 크론)일 때만: active(모닝 브리핑을 받는) 구독자는 따로 보내지 않고
+  //    원고·요약을 남겨 같은 시각 아침 한 통의 심층 보고서 절로 옮긴다 — 아침에 두 통이 가지 않게.
   const subs = await options.db
     .prepare(
-      `SELECT email, lang, country, deep_categories, deep_unsub_token
+      `SELECT email, lang, country, status, deep_categories, deep_unsub_token
        FROM email_subscribers
        WHERE deep_report = 1`,
     )
     .all<DeepSubscriberRow>();
-  const recipients = selectWeeklyRecipients(subs.results ?? [], category);
+  const allRecipients = selectWeeklyRecipients(subs.results ?? [], category);
+  const consolidate = options.consolidateActive === true;
+  const embedded = consolidate ? allRecipients.filter((sub) => sub.status === "active") : [];
+  const recipients = consolidate ? allRecipients.filter((sub) => sub.status !== "active") : allRecipients;
 
   // 2) 언어별 재료 — 받는 사람이 있는 언어만 부른다(없는 언어는 비용 0원)
   const fetchImpl = options.fetchImpl ?? fetch;
   const feedBase = trimBase(options.feedBase || base);
   const byLang: Record<Lang, DeepSubscriberRow[]> = {
-    ko: recipients.filter((sub) => resolveBriefLang(sub.country, sub.lang) === "ko"),
-    en: recipients.filter((sub) => resolveBriefLang(sub.country, sub.lang) !== "ko"),
+    ko: allRecipients.filter((sub) => resolveBriefLang(sub.country, sub.lang) === "ko"),
+    en: allRecipients.filter((sub) => resolveBriefLang(sub.country, sub.lang) !== "ko"),
   };
   const feeds = new Map<Lang, DeepReportFeeds>();
   for (const lang of ["ko", "en"] as const) {
@@ -384,7 +402,7 @@ export async function runWeeklyDeepReports(
   const locales: Record<string, number> = {};
 
   try {
-    if (recipients.length === 0) {
+    if (recipients.length === 0 && embedded.length === 0) {
       await finish({ recipients: 0, sent: 0, failed: 0, news: 0, docs: 0, error: null, done: true });
       return {
         skipped: false,
@@ -423,6 +441,60 @@ export async function runWeeklyDeepReports(
     }
 
 
+    const digestTitle = (lang: Lang) => {
+      const def = deepReportCategory(category);
+      return lang === "ko" ? def.ko : def.en;
+    };
+    const saveDigest = async (lang: Lang, from: "ai" | "cache" | "rules", narrative: { summary: string; sections: unknown[] }) => {
+      if (!options.digestStore) return;
+      await options.digestStore.put({
+        dateKey,
+        category,
+        lang,
+        title: digestTitle(lang),
+        summary: narrative.summary.slice(0, 600),
+        sections: narrative.sections.length,
+        source: from === "rules" ? "rules" : "ai",
+      });
+    };
+
+    // 모닝 브리핑(active)으로 옮겨진 구독자만 있는 언어 — 따로 보내지 않고 원고·요약만 남긴다.
+    // 같은 날·분야·언어 원고는 초안 저장소에서 다시 쓰므로 구독자가 여럿이어도 모델 호출은 한 번이다.
+    for (const lang of ["ko", "en"] as const) {
+      const hasStandalone = recipients.some(
+        (sub) => (resolveBriefLang(sub.country, sub.lang) === "ko" ? "ko" : "en") === lang,
+      );
+      if (hasStandalone || byLang[lang].length === 0) continue;
+      const feed = feeds.get(lang);
+      if (!feed || !feed.newsOk) continue;
+      const first = byLang[lang][0]!;
+      const token = first.deep_unsub_token!;
+      const built = await buildGroundedDeepReportMail(
+        {
+          category,
+          lang,
+          news: feed.news,
+          docs: feed.docs,
+          now,
+          publicBase: base,
+          unsubscribeUrl: unsubscribeUrlFor(base, token),
+          prefsUrl: prefsUrlFor(base, token),
+          windowDays: DEEP_REPORT_WINDOW_DAYS,
+          research: researchByLang.get(lang),
+          ukraineEvents,
+        },
+        {
+          writer: options.narrativeWriter,
+          store: options.draftStore,
+          draftKey: deepDraftKeyOf(now, category, lang),
+          log,
+        },
+      );
+      await saveDigest(lang, built.narrativeFrom, built.narrative);
+      newsCount = Math.max(newsCount, built.mail.pick.news);
+      docCount = Math.max(docCount, built.mail.pick.docs);
+    }
+
     for (const sub of recipients) {
       const lang: Lang = resolveBriefLang(sub.country, sub.lang) === "ko" ? "ko" : "en";
       const feed = feeds.get(lang);
@@ -444,7 +516,7 @@ export async function runWeeklyDeepReports(
 
       const prefsUrl = prefsUrlFor(base, token);
       // 같은 날·분야·언어의 원고는 저장소에서 다시 쓴다 — 구독자마다 모델을 부르지 않는다
-      const { mail } = await buildGroundedDeepReportMail(
+      const { mail, narrativeFrom, narrative } = await buildGroundedDeepReportMail(
         {
           category,
           lang,
@@ -465,6 +537,7 @@ export async function runWeeklyDeepReports(
           log,
         },
       );
+      await saveDigest(lang, narrativeFrom, narrative);
       if (lang === "ko") {
         newsCount = Math.max(newsCount, mail.pick.news);
         docCount = Math.max(docCount, mail.pick.docs);
@@ -513,8 +586,9 @@ export async function runWeeklyDeepReports(
     }
 
     const done = failed === 0;
+    const totalRecipients = recipients.length + embedded.length;
     await finish({
-      recipients: recipients.length,
+      recipients: totalRecipients,
       sent,
       failed,
       news: newsCount,
@@ -528,9 +602,10 @@ export async function runWeeklyDeepReports(
       dateKey,
       weekday,
       category,
-      recipients: recipients.length,
+      recipients: totalRecipients,
       sent,
       failed,
+      embedded: embedded.length > 0 ? embedded.length : undefined,
       news: newsCount,
       docs: docCount,
       locales: Object.keys(locales).length > 0 ? locales : undefined,

@@ -8,6 +8,7 @@ import {
 import type { DispatchDb } from "../../../src/lib/insight/dailyBriefingDispatch";
 import { createAnthropicNarrativeWriter } from "../../../src/lib/insight/deepReportAiNarrative";
 import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
+import { d1DeepDigestStore } from "../../../src/lib/insight/morningDeepDigest";
 import { normalizeDeepCategories, type DeepReportCategoryId } from "../../../src/lib/deepReportCategories";
 import { loadUkraineEventSummary, type R2BucketLike } from "../../../src/lib/ukraineEvents/store";
 
@@ -58,6 +59,8 @@ export async function runDeepReportCron(
     category?: DeepReportCategoryId;
     dryRun?: boolean;
     retryOnly?: boolean;
+    /** 07:30 아침 1통 — 모닝 브리핑을 받는(active) 구독자에게 따로 보내지 않고 요약만 남긴다 */
+    consolidateActive?: boolean;
     fetchImpl?: typeof fetch;
   } = {},
 ): Promise<WeeklyDeepReportResult> {
@@ -75,6 +78,9 @@ export async function runDeepReportCron(
       ? createAnthropicNarrativeWriter({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL })
       : undefined,
     draftStore: d1DeepDraftStore(db, (message) => console.warn(`[deep-report] ${message}`)),
+    // 아침 한 통(트레이더 노트)이 읽을 요약 — active 구독자는 따로 보내지 않고 이 요약으로 옮긴다
+    digestStore: d1DeepDigestStore(db, (message) => console.warn(`[deep-report] ${message}`)),
+    consolidateActive: opts.consolidateActive === true,
     // 전장·분쟁 분야 날에만 읽는다. 지도와 요약은 GitHub Actions가 하루 한 번 R2에 올린다
     loadUkraineEvents: () =>
       loadUkraineEventSummary({

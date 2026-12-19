@@ -1454,9 +1454,48 @@ export const emailSubscribers = sqliteTable(
     confirmSentAt: text("confirm_sent_at"),
     /** 수집·이용 동의를 체크하고 신청한 시각 */
     consentAt: text("consent_at"),
+    /** 아침 트레이더 노트에서 어느 절까지 싣는지 — free | signal | pro | desk (`drizzle/0063_trader_mail`) */
+    plan: text("plan").notNull().default("free"),
+    /** Desk — 찍어둔 자산·거점 토큰(쉼표 구분) */
+    deskWatchlist: text("desk_watchlist").notNull().default(""),
   },
   (t) => ({
     statusIdx: index("idx_email_sub_status").on(t.status),
+  }),
+);
+
+/** 아침 트레이더 노트의 공용 AI 1줄 캐시 — (날짜, 플랜, 언어) 하나에 한 줄 (`drizzle/0063_trader_mail`) */
+export const traderMailSummaries = sqliteTable(
+  "trader_mail_summaries",
+  {
+    dateKey: text("date_key").notNull(),
+    plan: text("plan").notNull(),
+    lang: text("lang").notNull(),
+    summaryText: text("summary_text").notNull(),
+    source: text("source").notNull().default("ai"),
+    model: text("model"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    keyIdx: uniqueIndex("idx_trader_mail_summaries_key").on(t.dateKey, t.plan, t.lang),
+  }),
+);
+
+/** 정기 심층 보고서가 남기는 아침용 요약 — 모닝 메일 한 통이 이 절을 싣는다 (`drizzle/0063_trader_mail`) */
+export const traderMailDeepDigests = sqliteTable(
+  "trader_mail_deep_digests",
+  {
+    dateKey: text("date_key").notNull(),
+    category: text("category").notNull(),
+    lang: text("lang").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    sections: integer("sections").notNull().default(6),
+    source: text("source").notNull().default("rules"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    keyIdx: uniqueIndex("idx_trader_mail_deep_digests_key").on(t.dateKey, t.category, t.lang),
   }),
 );
 

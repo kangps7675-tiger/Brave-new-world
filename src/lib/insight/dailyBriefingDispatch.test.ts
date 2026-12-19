@@ -7,6 +7,7 @@ import {
   type OutgoingMail,
 } from "./dailyBriefingDispatch";
 import type { NewsStreamItem } from "@/lib/news/types";
+import { memoryTraderSummaryStore } from "./traderTerminalSummary";
 
 /**
  * 하루 한 번 발송의 순서를 가짜 D1·가짜 Resend로 끝까지 돌린다.
@@ -17,7 +18,17 @@ import type { NewsStreamItem } from "@/lib/news/types";
 const NOW = Date.parse("2026-12-07T22:00:00Z"); // 2026-12-08 07:00 KST
 const iso = (ms: number) => new Date(ms).toISOString();
 
-type Sub = { email: string; lang: string; status: string; unsub_token: string; country?: string | null };
+type Sub = {
+  email: string;
+  lang: string;
+  status: string;
+  unsub_token: string;
+  country?: string | null;
+  plan?: string | null;
+  desk_watchlist?: string | null;
+  deep_report?: number | null;
+  deep_categories?: string | null;
+};
 const TOKEN_KO = "a".repeat(64);
 const TOKEN_EN = "b".repeat(64);
 
@@ -27,6 +38,7 @@ class FakeDb implements DispatchDb {
   quotes: Record<string, unknown>[] = [];
   ukmto: Record<string, unknown>[] = [];
   nga: Record<string, unknown>[] = [];
+  digests = new Map<string, Record<string, unknown>>();
 
   constructor(subs: Sub[]) {
     this.subs = subs;
@@ -70,6 +82,9 @@ class FakeDb implements DispatchDb {
 
   first(sql: string, args: unknown[]): Record<string, unknown> | null {
     if (sql.includes("FROM email_digest_runs")) return this.runs.get(String(args[0])) ?? null;
+    if (sql.includes("FROM trader_mail_deep_digests")) {
+      return this.digests.get(`${String(args[0])}|${String(args[1])}|${String(args[2])}`) ?? null;
+    }
     throw new Error(`unhandled first: ${sql}`);
   }
 
@@ -798,6 +813,8 @@ function traderFetch(options: { withTrader?: boolean } = {}): typeof fetch {
       "/api/dollar-liquidity",
       "/api/macro-desk",
       "/api/official-records",
+      "/api/stock-tickers",
+      "/api/polymarket/whales",
     ];
     // 트레이더 자료를 모조리 못 받은 날 — 예전 브리핑 본문만 나가야 한다
     if (!withTrader && traderPaths.includes(url.pathname)) return new Response("upstream down", { status: 503 });
@@ -826,6 +843,31 @@ function traderFetch(options: { withTrader?: boolean } = {}): typeof fetch {
             focus: null,
             theater: null,
             keywordIds: [],
+            subjects: { ko: [], en: [] },
+            evidence: null,
+            resolution: null,
+          },
+          {
+            id: "m2",
+            eventId: "e2",
+            eventSlug: "s2",
+            eventTitle: "Iran and the Strait of Hormuz",
+            question: "Will Iran close the Strait of Hormuz by December 31, 2026?",
+            tags: "Geopolitics",
+            topic: "conflict",
+            probability: 0.12,
+            change24h: 0.011,
+            volume24h: 400000,
+            liquidity: 120000,
+            endDate: "2027-01-01T00:00:00.000Z",
+            daysToClose: 13,
+            tokenId: "3",
+            noTokenId: "4",
+            conditionId: "0xm2",
+            url: "https://polymarket.com/event/iran-close-hormuz",
+            focus: null,
+            theater: null,
+            keywordIds: ["hormuz", "iran"],
             subjects: { ko: [], en: [] },
             evidence: null,
             resolution: null,
@@ -888,6 +930,43 @@ function traderFetch(options: { withTrader?: boolean } = {}): typeof fetch {
         ],
       });
     }
+    if (url.pathname === "/api/stock-tickers") {
+      return json({
+        tickers: [
+          { symbol: "CL=F", label: "WTI crude", price: 71.2, changePercent: -1.24, sparkline: [] },
+          { symbol: "NG=F", label: "Natural Gas", price: 3.42, changePercent: 0.82, sparkline: [] },
+          { symbol: "TSM", label: "TSMC ADR", price: 210.4, changePercent: 3.6, sparkline: [] },
+          { symbol: "ITA", label: "iShares U.S. Aerospace & Defense ETF", price: 189.0, changePercent: 0.2, sparkline: [] },
+          { symbol: "KRW=X", label: "USD/KRW", price: 1478.1, changePercent: -0.1, sparkline: [] },
+        ],
+      });
+    }
+    if (url.pathname === "/api/polymarket/whales") {
+      return json({
+        ok: true,
+        conditionId: url.searchParams.get("conditionId") ?? "0xm1",
+        minUsd: 5000,
+        trades: [
+          {
+            at: iso(NOW - 3 * 3_600_000),
+            side: "buy",
+            outcome: "Yes",
+            shares: 1_250_000,
+            price: 0.068,
+            usd: 85_000,
+            wallet: "0x1234567890abcdef",
+            alias: "macro-whale",
+            walletFlag: null,
+          },
+        ],
+        totalUsd: 85_000,
+        yesUsd: 85_000,
+        noUsd: 0,
+        fetchedAt: iso(NOW),
+        source: "data-api",
+        notes: [],
+      });
+    }
     if (url.pathname === "/api/power-grid" || url.pathname === "/api/treasury-auctions" || url.pathname === "/api/dollar-liquidity" || url.pathname === "/api/macro-desk") {
       return json({ ok: false });
     }
@@ -897,8 +976,8 @@ function traderFetch(options: { withTrader?: boolean } = {}): typeof fetch {
   }) as unknown as typeof fetch;
 }
 
-describe("트레이더 인텔리전스 브리핑이 붙은 아침 메일", () => {
-  it("한국 판 — 터미널 머리띠 · 예측시장 급변 · 물리/매크로 · 공식 원문 A4 · 터미널 CTA가 본문 앞에 붙는다", async () => {
+describe("개장 전 트레이더 노트가 붙은 아침 한 통", () => {
+  it("한국 판 — 5초 요약 표 · 1줄 근거 대조 · 급변/물리/공식 원문 A4 · 리스크 일정 · CTA가 본문 앞에 붙는다", async () => {
     const db = new FakeDb([{ email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO }]);
     const { sent, send } = recorder();
     const result = await runDailyBriefing(baseOptions(db, send, traderFetch()));
@@ -913,10 +992,28 @@ describe("트레이더 인텔리전스 브리핑이 붙은 아침 메일", () =>
     expect(html).toContain(">MORNING BRIEF<");
     expect(html).toContain("#22d3ee");
     expect(html).toContain("#f59e0b");
-    // 트레이더 브리핑 세 칸이 전선별 브리핑보다 앞
-    const traderAt = html.indexOf("오늘의 트레이더 브리핑");
+    // 개장 전 트레이더 노트가 전선별 브리핑보다 앞
+    const traderAt = html.indexOf("개장 전 트레이더 노트");
     expect(traderAt).toBeGreaterThan(0);
     expect(traderAt).toBeLessThan(html.indexOf("한국 시사점 브리핑"));
+    // 맨 위 5초 요약 표 — 시차 괴리 Top 3 · 어젯밤 고래 베팅 · 구조적 노출 자산
+    expect(html).toContain("PRE-MARKET TRADER NOTE");
+    expect(html).toContain("data-tt-summary");
+    expect(html).toContain("5-SECOND READ · 5초 요약");
+    expect(html).toContain("시차 괴리 TOP 3");
+    expect(html).toContain("어젯밤 고래 베팅");
+    expect(html).toContain("구조적 노출 자산");
+    expect(html).toContain("원유 WTI");
+    expect(html).toContain("반도체/TSMC");
+    expect(html).toContain("+3.6%");
+    expect(html).toContain("매수 Yes");
+    expect(html).toContain("$8.5만");
+    expect(html).toContain("macro-whale");
+    expect(html).toContain("data-tt-crosscheck");
+    expect(html).toContain("직접 인과 미확인");
+    // 1줄 근거 대조의 딥링크는 앱의 그 마켓(호르무즈 시차 괴리 Top 1)을 연다
+    expect(html).toContain("https://site.test/?enter=1&amp;market=m2");
+    expect(html).toContain("Will Iran close the Strait of Hormuz by December 31, 2026?");
     expect(html).toContain("Russia x Ukraine ceasefire by December 31, 2026?");
     expect(html).toContain("+4.4%p");
     expect(html).toContain("이유");
@@ -926,11 +1023,16 @@ describe("트레이더 인텔리전스 브리핑이 붙은 아침 메일", () =>
     expect(html).toContain("EU 가스 저장고");
     expect(html).toContain("UN Security Council");
     expect(html).toContain("https://site.test/?enter=1&amp;record=unsc%3ASC16550");
+    // 1차 공식 원문 링크는 요금제와 관계없이 무료라고 적는다
+    expect(html).toContain("원문 링크는 요금제와 관계없이 모두 무료입니다.");
+    // 하단 리스크 일정
+    expect(html).toContain("data-tt-calendar");
+    expect(html).toContain("RISK CALENDAR");
     expect(html).toContain("실시간 호가창·고래 알림 터미널 열기");
     expect(html).toContain('href="https://site.test/?enter=1"');
     // 텍스트판에도 같은 순서로
-    expect(text.indexOf("TRADER INTELLIGENCE BRIEF")).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf("TRADER INTELLIGENCE BRIEF")).toBeLessThan(text.indexOf("한국 시사점 브리핑"));
+    expect(text.indexOf("PRE-MARKET TRADER NOTE")).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf("PRE-MARKET TRADER NOTE")).toBeLessThan(text.indexOf("한국 시사점 브리핑"));
     expect(text).toContain("+4.4%p");
     expect(text).toContain("실시간 호가창·고래 알림 터미널 열기");
     // 기존 구독·해지 문구는 그대로
@@ -954,11 +1056,12 @@ describe("트레이더 인텔리전스 브리핑이 붙은 아침 메일", () =>
     expect(result.sent).toBe(2);
     expect(polymarketCalls).toBe(1); // 판이 둘이어도 원응답은 한 번만 받는다
     const byTo = new Map(sent.map((m) => [m.to, m]));
-    expect(byTo.get("ko@test.com")!.html).toContain("오늘의 트레이더 브리핑");
-    expect(byTo.get("en@test.com")!.html).toContain("Today's Trader Brief");
-    expect(byTo.get("en@test.com")!.html).toContain("Open the live terminal — order book &amp; whale alerts".replace("&amp;", "&amp;"));
+    expect(byTo.get("ko@test.com")!.html).toContain("개장 전 트레이더 노트");
+    expect(byTo.get("en@test.com")!.html).toContain("Pre-market Trader Note");
+    expect(byTo.get("en@test.com")!.html).toContain("5-SECOND READ");
+    expect(byTo.get("en@test.com")!.html).toContain("Open the live terminal");
     expect(byTo.get("en@test.com")!.html).toContain("Open on A4 in VerdictGlobe");
-    expect(byTo.get("ko@test.com")!.html).not.toContain("Today's Trader Brief");
+    expect(byTo.get("ko@test.com")!.html).not.toContain("Pre-market Trader Note");
   });
 
   it("트레이더 자료를 전부 못 받으면 맨 앞 칸 없이 예전 브리핑 그대로 나간다 — 빈 껍데기를 얹지 않는다", async () => {
@@ -967,7 +1070,7 @@ describe("트레이더 인텔리전스 브리핑이 붙은 아침 메일", () =>
     const result = await runDailyBriefing(baseOptions(db, send, traderFetch({ withTrader: false })));
     expect(result.mode).toBe("brief");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.html).not.toContain("오늘의 트레이더 브리핑");
+    expect(sent[0]!.html).not.toContain("개장 전 트레이더 노트");
     expect(sent[0]!.html).toContain("한국 시사점 브리핑");
   });
 
@@ -981,7 +1084,179 @@ describe("트레이더 인텔리전스 브리핑이 붙은 아침 메일", () =>
       unsubToken: TOKEN_KO,
     });
     expect(result.sent).toBe(true);
-    expect(sent[0]!.html).toContain("오늘의 트레이더 브리핑");
+    expect(sent[0]!.html).toContain("개장 전 트레이더 노트");
     expect(sent[0]!.html).toContain("실시간 호가창·고래 알림 터미널 열기");
+  });
+});
+
+describe("개장 전 트레이더 노트 — 티어별 섹션·공용 AI 캐시·심층 보고서 한 통", () => {
+  // 2026-12-20 22:30 UTC = 2026-12-21(월) 07:30 KST — 주간 리스크 캘린더 판(수요일 PCE 2일 뒤)
+  const MON = Date.parse("2026-12-20T22:30:00Z");
+  const TOKEN_A = "c".repeat(64);
+  const TOKEN_B = "d".repeat(64);
+  const TOKEN_C = "e".repeat(64);
+  const TOKEN_D = "f".repeat(64);
+
+  it("signal 은 주간 리스크 캘린더, pro 는 AI 1줄(같은 플랜·언어 구독자 2명이어도 모델 호출 1회), desk 는 찍어둔 자산·반전 시나리오를 싣는다", async () => {
+    const db = new FakeDb([
+      { email: "free@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_A, plan: "free" },
+      { email: "signal@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_B, plan: "signal" },
+      { email: "pro1@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_C, plan: "pro" },
+      { email: "pro2@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_D, plan: "pro" },
+    ]);
+    const { sent, send } = recorder();
+    const writer = async (req: { system: string }) =>
+      req.system.startsWith("You write") ? "Lead-lag line. No direct causation verified." : "시차 괴리 1줄 — 직접 인과 미확인.";
+    let writerCalls = 0;
+    const result = await runDailyBriefing({
+      ...baseOptions(db, send, traderFetch()),
+      now: MON,
+      traderSummary: {
+        writer: async (req) => {
+          writerCalls += 1;
+          return writer(req);
+        },
+        store: memoryTraderSummaryStore(),
+      },
+    });
+    expect(result.sent).toBe(4);
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+    const freeHtml = byTo.get("free@test.com")!.html;
+    const signalHtml = byTo.get("signal@test.com")!.html;
+    const pro1Html = byTo.get("pro1@test.com")!.html;
+    const pro2Html = byTo.get("pro2@test.com")!.html;
+
+    // 무료 — 오늘 일정은 있지만 앞으로 7일·주간 시차 괴리·AI 1줄은 없다
+    expect(freeHtml).toContain("data-tt-calendar");
+    expect(freeHtml).not.toContain("WEEKLY RISK CALENDAR");
+    expect(freeHtml).not.toContain("data-tt-ai");
+
+    // signal — 월요일 주간판: 다음 주(7일) 일정과 지난주 시차 괴리 Top 3
+    expect(signalHtml).toContain("WEEKLY RISK CALENDAR · 다음 주 일정 + 지난주 시차 괴리 TOP 3");
+    expect(signalHtml).toContain("12월 23일");
+    expect(signalHtml).toContain("미 PCE");
+    expect(signalHtml).toContain("지난주 시차 괴리 TOP 3");
+    expect(signalHtml).not.toContain("data-tt-ai");
+
+    // pro — 공용 캐시 1회: 한국어 pro 두 명이어도 모델 호출은 한 번
+    expect(writerCalls).toBe(1);
+    expect(pro1Html).toContain("data-tt-ai");
+    expect(pro1Html).toContain("시차 괴리 1줄 — 직접 인과 미확인.");
+    expect(pro2Html).toContain("시차 괴리 1줄 — 직접 인과 미확인.");
+    // 사람마다 다른 해지 링크만 다르고 나머지 렌더는 같다
+    expect(pro1Html).toContain(TOKEN_C);
+    expect(pro2Html).toContain(TOKEN_D);
+  });
+
+  it("desk 는 찍어둔 자산·거점 신호와 협상·완화 반전 시나리오, 심층 보고서 전문/PDF 링크를 싣는다", async () => {
+    const db = new FakeDb([
+      {
+        email: "desk@test.com",
+        lang: "ko",
+        country: "KR",
+        status: "active",
+        unsub_token: TOKEN_A,
+        plan: "desk",
+        desk_watchlist: "CL=F,hormuz",
+      },
+    ]);
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing({
+      ...baseOptions(db, send, traderFetch()),
+      now: MON,
+      traderSummary: { store: memoryTraderSummaryStore() },
+    });
+    expect(result.sent).toBe(1);
+    const html = sent[0]!.html;
+    expect(html).toContain("data-tt-desk");
+    expect(html).toContain("MY DESK · 찍어둔 자산·거점");
+    expect(html).toContain("원유 WTI (CL=F)");
+    expect(html).toContain("호르무즈 통항");
+    expect(html).toContain("REVERSAL SCENARIO");
+    expect(html).toContain("협상 타결·제재 완화");
+    // 규칙 폴백 1줄(작성자 없음)도 AI 절에 뜨고 「직접 인과 미확인」을 지킨다
+    expect(html).toContain("data-tt-ai");
+    expect(html).toContain("직접 인과 미확인");
+  });
+
+  it("심층 보고서 구독자(active)는 아침 한 통 안에 오늘 분야의 심층 보고서 요약·전문/PDF 링크를 받는다", async () => {
+    const db = new FakeDb([
+      {
+        email: "deep@test.com",
+        lang: "ko",
+        country: "KR",
+        status: "active",
+        unsub_token: TOKEN_A,
+        deep_report: 1,
+        deep_categories: "diplomacy,nuclear",
+      },
+      {
+        email: "other@test.com",
+        lang: "ko",
+        country: "KR",
+        status: "active",
+        unsub_token: TOKEN_B,
+        deep_report: 1,
+        deep_categories: "nuclear",
+      },
+      { email: "nodeep@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_C },
+    ]);
+    db.digests.set("2026-12-21|diplomacy|ko", {
+      date_key: "2026-12-21",
+      category: "diplomacy",
+      lang: "ko",
+      title: "외교·동맹",
+      summary: "미·중 외교 채널이 다시 열리고 동맹국 방위비 협상이 같은 주에 겹쳤다.",
+      sections: 6,
+      source: "ai",
+    });
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing({ ...baseOptions(db, send, traderFetch()), now: MON });
+    expect(result.sent).toBe(3);
+    const byTo = new Map(sent.map((m) => [m.to, m]));
+
+    // 월요일 분야(diplomacy)를 고른 구독자만 한 통 안에 심층 보고서 절을 받는다
+    const deepHtml = byTo.get("deep@test.com")!.html;
+    expect(deepHtml).toContain("data-tt-deep");
+    expect(deepHtml).toContain("DEEP REPORT · 논문형 6단 심층보고서");
+    expect(deepHtml).toContain("외교·동맹");
+    expect(deepHtml).toContain("미·중 외교 채널");
+    expect(deepHtml).toContain("전문 보기 →");
+    expect(deepHtml).toContain("PDF로 저장(인쇄) →");
+    expect(deepHtml).toContain("https://site.test/?enter=1&amp;deep=1");
+    expect(deepHtml).toContain("https://site.test/?enter=1&amp;deep=1&amp;print=1");
+    expect(byTo.get("other@test.com")!.html).not.toContain("data-tt-deep");
+    expect(byTo.get("nodeep@test.com")!.html).not.toContain("data-tt-deep");
+  });
+
+  it("같은 아침 1통 — 심층 보고서 절이 붙어도 구독자마다 메일은 한 통뿐이다", async () => {
+    const db = new FakeDb([
+      {
+        email: "deep@test.com",
+        lang: "ko",
+        country: "KR",
+        status: "active",
+        unsub_token: TOKEN_A,
+        plan: "pro",
+        deep_report: 1,
+        deep_categories: "diplomacy",
+      },
+    ]);
+    db.digests.set("2026-12-21|diplomacy|ko", {
+      date_key: "2026-12-21",
+      category: "diplomacy",
+      lang: "ko",
+      title: "외교·동맹",
+      summary: "미·중 외교 채널이 다시 열렸다.",
+      sections: 6,
+      source: "rules",
+    });
+    const { sent, send } = recorder();
+    const result = await runDailyBriefing({ ...baseOptions(db, send, traderFetch()), now: MON });
+    expect(result.sent).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).toContain("data-tt-deep");
+    expect(sent[0]!.html).toContain("data-tt-ai");
+    expect(sent[0]!.subject).toContain("매일 브리핑");
   });
 });
