@@ -838,24 +838,24 @@ const UI = {
   basemapModeLabel: { ko: "지도 표시 모드", en: "Basemap mode" },
   basemapIntel: { ko: "인텔", en: "Intel" },
   basemapIntelHint: {
-    ko: "다크 벡터 · 레이어 가독성 우선",
-    en: "Dark vector · layer readability first",
+    ko: "위성 지형색 없이 시커먼 다크 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Dark globe without terrain color · night lights, clouds, hotspots, flash pins, carriers",
   },
   basemapTerrain: { ko: "지형", en: "Terrain" },
   basemapTerrainHint: {
-    ko: "밝은 벡터 · DEM 기복 · 고줌 OSM 3D 건물",
-    en: "Light vector · DEM relief · OSM 3D buildings at high zoom",
+    ko: "위성 지형(Blue Marble) 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Satellite terrain (Blue Marble) · night lights, clouds, hotspots, flash pins, carriers",
   },
   globeViewModeLabel: { ko: "지구본 보기 모드", en: "Globe view mode" },
   globeViewIntel: { ko: "인텔", en: "Intel" },
   globeViewIntelHint: {
-    ko: "속보 핀·열점·함대까지 인텔 오버레이를 모두 보여 줍니다",
-    en: "Every intel overlay: flash pins, hotspots and fleets",
+    ko: "위성 지형색 없이 시커먼 다크 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Dark globe without terrain color · night lights, clouds, hotspots, flash pins, carriers",
   },
   globeViewTerrain: { ko: "지형", en: "Terrain" },
   globeViewTerrainHint: {
-    ko: "인텔 오버레이를 숨기고 위성 지형·야경·구름만 남깁니다",
-    en: "Hide intel overlays and leave satellite terrain, night lights and clouds",
+    ko: "위성 지형(Blue Marble) 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Satellite terrain (Blue Marble) · night lights, clouds, hotspots, flash pins, carriers",
   },
 
   intelNews: { ko: "Intel 뉴스", en: "Intel news" },

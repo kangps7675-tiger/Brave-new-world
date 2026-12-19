@@ -407,12 +407,22 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 속보는 6시간, 시장 급등·급락은 1시간 기억한다. 시장 알림은 마켓 질문 문장이 같을 때만 같은 사건이다. 낱말이 비슷한 다른 마켓은 막지 않는다.
 - 기억은 탭 안 메모리라 새로고침하면 비워진다. 새로 열었을 때 이미 쌓인 속보는 원래 `arrivalWatch`가 알리지 않는다.
 
+## 인텔 | 지형 토글은 베이스맵 모드다 (2026-12-19)
+
+하단 레이어 바(`ExternalLayerChips`)의 「인텔 | 지형」 토글이 `basemapMode`를 바꾼다(PerfPrefs `basemapMode`, `savePerfPrefs`). 2026-12-19 PR #971은 별도 `globeViewMode`를 두고 지형 모드에서 `hideIntelOverlaysForTerrain`으로 속보 핀·열점·항모를 숨겼는데, 사용자 지시로 바로잡았다: "반대인데.. 내가 말한 인텔은 시커먼 지구본 색에 지형색 싹 안나오고 (맵리브레 기본색에 가까움) 구름이랑 야경만 뜨는건데", "둘다 열점이랑 속보 핀 항모 다 나와야함".
+- **인텔(`basemapMode="intel"`, 기본)**: OpenFreeMap Dark 다크 벡터 지구본. 위성 사진·Blue Marble·산맥 hillshade를 올리지 않는다(`applyBasemapSatelliteImagery`가 intel이면 레이어를 내린다). 야경·구름·열점·속보 핀·항모·뉴스 마커·체크박스 6개는 그대로.
+- **지형(`basemapMode="terrain"`)**: OpenFreeMap Liberty 위에 NASA Blue Marble(저줌) + Esri World Imagery(줌 3.5~). `TERRAIN_SATELLITE_*` 상수와 hillshade가 지형 모드에서 켜진다. 야경·구름·열점·속보 핀·항모는 인텔과 똑같이 올라간다.
+- 오버레이 숨김은 없다(`useGlobeMapGlobeProps`는 `basemapMode`와 무관하게 모든 props를 그대로 넘긴다). `globeViewMode.ts`는 없앴다.
+- 하단 `인텔 | 지형` 토글은 `basemapMode`/`onBasemapModeChange`를 쓴다. `data-globe-view-mode`·`data-globe-view-toggle` 속성은 예전 선택자 호환용으로 함께 남긴다.
+- viewerMode(지정학·역사·지경학·항적)를 바꿔도 저장된 `basemapMode`를 되돌리지 않는다(예전 `basemapMode="intel"` 강제 효과 제거).
+- 이 숫자·색은 화면을 보고 잡은 값이 아니라 시작값이다. 실제 Vercel 배포 화면 확인 전이다.
+
 ## 낮 쪽 지도는 사진 질감과 국경·도시가 읽힌다 (2026-12-17)
 
-인텔 베이스맵(`src/lib/basemapMode.ts`)에서 낮에 해가 비치는 쪽이 밋밋해 땅과 바다 질감, 국경, 도시가 안 읽혔다. 원인은 위성 사진이 42~54%만 깔린 것, 저줌에서 바다 남색 면이 55~82%로 위성 바다를 덮은 것, 햇빛 흰 안개가 최대 30%인 것, 국경선이 스타일 기본 어두운 색인 것, 도시 이름이 기본 꺼짐인 것이었다.
+지형(terrain) 위성 베이스맵(`src/lib/basemapMode.ts`)에서 낮에 해가 비치는 쪽이 밋밋해 땅과 바다 질감, 국경, 도시가 안 읽혔다. 원인은 위성 사진이 42~54%만 깔린 것, 저줌에서 바다 남색 면이 55~82%로 위성 바다를 덮은 것, 햇빛 흰 안개가 최대 30%인 것, 국경선이 스타일 기본 어두운 색인 것, 도시 이름이 기본 꺼짐인 것이었다.
 - Esri 위성 사진 불투명도는 줌 3.5에서 0, 5.5에서 0.5, 7에서 0.85, 12 이상 0.95다(줌 3.5 아래는 아래 「저줌 바탕은 NASA Blue Marble」이 맡는다. 2026-12-18 전에는 줌 0에서 0.8, 5에서 0.9였다). 1로 올리지 않는 이유는 마커·전선·라벨이 위에서 읽혀야 해서다. 채도는 +0.08, 밝기 상한은 1, 대비는 0.12.
-- 바다 면(`INTEL_WATER_FADE_OPACITY_EXPR`)은 줌 0에서 0.1, 줌 5에서 0.28, 6.5에서 0.65이고 8.5부터 꽉 채운다(2026-12-18에 더 비웠다). 그 아래로 저줌은 Blue Marble의 수심 색이, 중줌은 위성의 해구·얕은 바다 색이 비친다.
-- 국경선은 `applyIntelBoundaryContrast`가 밝은 선(`INTEL_BOUNDARY_COLOR`)과 줌별 굵기로 바꾼다. 분쟁선은 건드리지 않는다.
+- 육지 피복·바다 면(`TERRAIN_SATELLITE_FILL_FADE_OPACITY_EXPR`)은 줌 0에서 0.1, 3에서 0.12, 5에서 0.15, 5.5에서 0.2, 7에서 0.1, 8.5부터 0이다. 그 아래로 저줌은 Blue Marble의 수심 색이, 중줌은 위성의 해구·얕은 바다 색이 비치고 8.5부터는 위성 사진만 남는다(2026-12-19: 예전 인텔의 바다 면 8.5부터 꽉 채우기와 지형의 줌 10~14.5 페이드를 합쳐 지형 모드의 한 곡선으로 바꿨다).
+- 국경선은 `applySatelliteBoundaryContrast`가 밝은 선(`INTEL_BOUNDARY_COLOR`)과 줌별 굵기로 바꾼다. 분쟁선은 건드리지 않는다.
 - 도시 이름 기본값은 켜짐이다(`DEFAULT_LAYER_PREFS.showCityLabels`). 이미 저장된 값이 있는 방문자는 그대로 따른다. 크기와 어느 줌에서 뜨는지는 스타일의 LOD가 정한다.
 - 이 숫자들은 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 타일을 막아 화면은 확인하지 못했다.
 
@@ -441,10 +451,10 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 지구 전체를 보는 줌(0~3.5)의 땅·바다를 Esri 위성 모자이크 대신 NASA Blue Marble(음영 기복과 해저 지형, GIBS WMTS)로 깐다. Esri 사진은 지역마다 촬영 시기와 색이 달라 멀리서 보면 이음새와 얼룩이 생겼다. 위 「낮 쪽 지도는 사진 질감과 국경·도시가 읽힌다」의 줌 0~5 Esri 불투명도와 바다 면 값은 이 항목이 대신해 거기도 고쳤다.
 - 코드는 `basemapMode.ts`의 `applyBlueMarbleBase`, 상수는 `BLUE_MARBLE_*`. 레이어 `basemap-blue-marble-layer`가 Esri 레이어 바로 아래에 선다. 주소는 `.../BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`이고, GIBS 설명서에서 시간 차원이 없는 JPEG임을 확인했다.
 - 줌별 불투명도: Blue Marble은 0~7.5에서 1, 8.5에서 0. Esri는 줌 3.5 아래에서는 레이어가 꺼져 타일을 받지 않고, 3.5에서 0, 5.5에서 0.5, 7에서 0.85, 8.5에서 0.94로 올라온다. 두 사진이 겹치는 구간에서 바탕이 Esri 단독(0.94)보다 더 비치지 않는지 테스트가 본다.
-- 바다 면(`INTEL_WATER_FADE_OPACITY_EXPR`)은 저줌에서 더 비웠다(줌 0에서 0.1, 5에서 0.28, 6.5에서 0.65, 8.5에서 1). Blue Marble 바다의 수심 색이 비치게 하려는 것이다.
-- 지형 모드만 이 레이어를 받지 않는다(예전처럼 저줌에 사진 없음). 초경량·저사양 모드에서도 인텔이면 Blue Marble과 저줌 위성 페이드(줌 3.5부터 Esri, 바다·육지 피복 비움)를 그대로 켜 저줌 육지·바다 색감을 유지한다(2026-12-18, 필성 지시).
+- 육지 피복·바다 면(`TERRAIN_SATELLITE_FILL_FADE_OPACITY_EXPR`)은 저줌에서 비워 Blue Marble 바다의 수심 색이 비치게 하고 8.5부터 0으로 걷는다.
+- 2026-12-19부터 Blue Marble은 **지형(terrain) 모드**가 받는다. 인텔(intel) 다크 모드는 위성·Blue Marble 레이어를 올리지 않는다(시커먼 다크 벡터 지구본에 야경·구름만). 초경량·저사양 모드에서도 지형이면 Blue Marble과 저줌 위성 페이드(줌 3.5부터 Esri, 바다·육지 피복 비움)를 그대로 켠다.
 - GIBS가 막히면 저줌은 벡터 바탕만 남는다(Esri는 줌 3.5 아래에서 안 받는다). 출처는 `sourceCatalog.ts`의 `basemap-blue-marble`.
-- 줌 값과 불투명도는 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 타일을 막아 실제 모습은 못 봤다. 전환 구간(줌 3.5~8.5)에서 색이 튀면 `BLUE_MARBLE_RASTER_OPACITY_EXPR`와 `INTEL_SATELLITE_RASTER_OPACITY_EXPR`의 꺾는 점부터 만진다.
+- 줌 값과 불투명도는 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 타일을 막아 실제 모습은 못 봤다. 전환 구간(줌 3.5~8.5)에서 색이 튀면 `BLUE_MARBLE_RASTER_OPACITY_EXPR`와 `TERRAIN_SATELLITE_RASTER_OPACITY_EXPR`의 꺾는 점부터 만진다.
 
 ## 진영 면 색은 선명하게 (2026-12-17)
 

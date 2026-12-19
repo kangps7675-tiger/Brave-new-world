@@ -1,7 +1,7 @@
 "use client";
 
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
-import type { GlobeViewMode } from "@/lib/globeViewMode";
+import type { BasemapMode } from "@/lib/basemapMode";
 import { t } from "@/lib/uiStrings";
 import { chipsForMode, isChipOn, type ExternalLayerChipMode } from "@/lib/externalLayerChips";
 import { LineIcon } from "@/components/ui/LineIcon";
@@ -18,8 +18,9 @@ import { LineIcon } from "@/components/ui/LineIcon";
  * 칸 사이는 `divide-x` 헤어라인으로 가르고, 켜진 칸은 `border-cv-focus bg-cv-focus/15`
  * 로 표시한다(2026-12-19, 둥근 알약을 쓰던 줄을 필성 지시로 맞췄다).
  *
- * 맨 왼쪽 「인텔 / 지형」은 지구본 보기 모드다 — 지형을 누르면 속보 핀·열점·함대 같은
- * 인텔 오버레이가 한꺼번에 걷히고, 이 줄의 체크박스 6개와 야경·구름은 그대로 남는다.
+ * 맨 왼쪽 「인텔 / 지형」은 베이스맵 모드다 — 인텔은 위성 지형색 없이 시커먼 다크 지구본,
+ * 지형은 위성 지형(Blue Marble·Esri) 지구본이다. 두 모드 모두 속보 핀·열점·항모·뉴스 마커와
+ * 이 줄의 체크박스 6개·야경·구름이 그대로 올라간다.
  *
  * 맨 오른쪽 「UI 숨김」은 화면의 다른 UI를 한 번에 감춘다(단축키 H). 숨기고 나면 이 줄도
  * 사라지므로 복귀 단추는 `HudHideToggle`이 따로 그린다.
@@ -35,8 +36,8 @@ export function ExternalLayerChips({
   mode = "conflict",
   onHideHud,
   compact = false,
-  viewMode = "intel",
-  onViewModeChange,
+  basemapMode = "intel",
+  onBasemapModeChange,
 }: {
   lang: LabelLanguage;
   prefs: LayerPrefs;
@@ -46,10 +47,10 @@ export function ExternalLayerChips({
   /** 있으면 맨 오른쪽에 「UI 숨김」 단추를 단다 */
   onHideHud?: () => void;
   compact?: boolean;
-  /** 지구본 보기 모드 — 인텔(기본)은 오버레이 모두, 지형은 인텔 오버레이를 숨긴다 */
-  viewMode?: GlobeViewMode;
+  /** 베이스맵 모드 — 인텔(다크 지구본) / 지형(위성 지형) */
+  basemapMode?: BasemapMode;
   /** 있으면 맨 왼쪽에 「인텔 / 지형」 세그먼트를 단다 */
-  onViewModeChange?: (mode: GlobeViewMode) => void;
+  onBasemapModeChange?: (mode: BasemapMode) => void;
 }) {
   const en = lang === "en";
   const chips = chipsForMode(mode);
@@ -63,15 +64,16 @@ export function ExternalLayerChips({
       aria-label={en ? "Map layers" : "지도 레이어"}
       className="pointer-events-auto flex max-w-full flex-wrap items-stretch justify-center divide-x divide-cv-termLine rounded-[2px] border border-cv-termLine bg-cv-termBg shadow-[0_8px_20px_rgba(0,0,0,0.55)]"
     >
-      {onViewModeChange ? (
+      {onBasemapModeChange ? (
         <div
           role="group"
           aria-label={t("globeViewModeLabel", lang)}
           data-globe-view-toggle
+          data-basemap-mode-toggle
           className="flex shrink-0 items-stretch divide-x divide-cv-termLine rounded-[2px]"
         >
           {(["intel", "terrain"] as const).map((id) => {
-            const active = viewMode === id;
+            const active = basemapMode === id;
             const labelKey = id === "intel" ? "globeViewIntel" : "globeViewTerrain";
             const hintKey = id === "intel" ? "globeViewIntelHint" : "globeViewTerrainHint";
             return (
@@ -79,11 +81,12 @@ export function ExternalLayerChips({
                 key={id}
                 type="button"
                 data-globe-view-mode={id}
+                data-basemap-mode={id}
                 aria-pressed={active}
                 aria-label={t(hintKey, lang)}
                 title={t(hintKey, lang)}
                 onClick={() => {
-                  if (!active) onViewModeChange(id);
+                  if (!active) onBasemapModeChange(id);
                 }}
                 className={`flex shrink-0 items-center rounded-[2px] border transition ${label} ${control} ${
                   active

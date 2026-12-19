@@ -569,7 +569,7 @@ export interface MapGlobeViewProps {
   showIslandChains?: boolean;
   /** 열린 속보의 미사일 사거리 도형(칠한 면 + 점선 경계) */
   missileRangeFc?: MissileRangeFeatureCollection | null;
-  /** 인텔(다크 벡터) / 지형(MapLibre OSM 벡터+DEM) — mapStyleUrl 교체로 전환 */
+  /** 인텔(다크 벡터, 위성 지형 없음) / 지형(위성 지형 Blue Marble·Esri + DEM) — mapStyleUrl 교체로 전환 */
   basemapMode?: BasemapMode;
   /** 도시명 레이어 체크박스 — OFF면 베이스맵 city/capital 라벨도 숨김 */
   showCityLabels?: boolean;
