@@ -146,7 +146,7 @@ function AnalogCard({
 
         <div>
           <p className="mb-1 font-mono text-micro uppercase text-cv-termMuted">
-            {en ? "SHARED OMENS" : "닮은 전조 신호"}
+            {en ? "SHARED WARNING SIGNS" : "닮은 전조 신호"}
           </p>
           <div className="mb-1.5 flex flex-wrap gap-1">
             {analog.tags.map((tag) => (
@@ -186,7 +186,7 @@ function AnalogCard({
           data-war-history-counter
         >
           <p className="font-mono text-micro font-semibold uppercase" style={{ color: TERM.cyan }}>
-            {en ? "WHY THIS TIME COULD DIVERGE" : "결정적으로 다른 점 / 반례"}
+            {en ? "WHAT DIFFERS NOW" : "지금과 다른 점 · 반례"}
           </p>
           <p className="mt-1 text-micro leading-relaxed text-cv-termText">{analog.counterThesis[lang]}</p>
         </section>
@@ -194,7 +194,7 @@ function AnalogCard({
         {mr ? (
           <section className="border-t border-cv-termLine pt-2" data-war-history-market={analog.id}>
             <p className="font-mono text-micro font-semibold uppercase text-cv-amberText">
-              {en ? `DOCUMENTED MARKET REACTION · ${mr.window.en}` : `실제 시장·원자재 반응 · ${mr.window.ko}`}
+              {en ? `MARKET REACTION · ${mr.window.en}` : `당시 시장·원자재 반응 · ${mr.window.ko}`}
             </p>
             <dl className="mt-1.5 space-y-1.5">
               {mr.facts.map((fact) => (
@@ -233,8 +233,8 @@ function AnalogCard({
             data-war-history-no-market
           >
             {en
-              ? "This case predates 1970, so no market tick is attached. Only the structural pattern is compared."
-              : "1970년 이전 사례라 시세 수치를 붙이지 않는다. 구조적 패턴만 견준다."}
+              ? "No market data for this case, since it predates 1970. Only the pattern and its counterpoint are compared."
+              : "1970년 이전 사례라 시세는 넣지 않았습니다. 흐름과 반례만 비교합니다."}
           </p>
         )}
 
@@ -266,9 +266,9 @@ export type WarHistoryAnalogModalProps = {
 /**
  * 인류 전쟁사 패턴 분석 창 — 화면 정중앙에 선다.
  *
- * 위에서부터 두괄식 결론 한 문장, 지금 사안으로 TOP 3를 고르는 입력칸과 신호 칩,
+ * 위에서부터 두괄식 결론 두 문장, 지금 사안으로 TOP 3를 고르는 입력칸과 신호 칩,
  * 과거 원사료 이미지가 붙은 TOP 3 비교 카드, 전체 사례 목록 순이다.
- * 수치는 1970년 이후 사례에만 출처와 함께 싣고, 1970년 이전 사례는 구조만 견준다.
+ * 수치는 1970년 이후 사례에만 출처와 함께 싣고, 1970년 이전 사례는 흐름과 반례만 비교한다.
  */
 export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarHistoryAnalogModalProps) {
   const en = lang === "en";
@@ -349,8 +349,8 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
             </h2>
             <p className="mt-1 text-micro leading-snug text-cv-termMuted">
               {en
-                ? "Structural omens from human war history, set against what is happening now. A precedent does not predict the ending."
-                : "인류 전쟁사에서 되풀이된 전조를 지금 사안과 견줍니다. 과거가 결말을 알려 주지는 않습니다."}
+                ? "Warning signs from past wars that echo what is happening now. For comparison only; this does not forecast the outcome."
+                : "지금 사안과 닮은 과거 전쟁의 전조를 모았습니다. 참고용 비교이고, 결과를 예측하지는 않습니다."}
             </p>
           </div>
           <button
@@ -369,10 +369,10 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
           <section
             className="border-b border-cv-termLine bg-cv-termPanel px-4 py-4"
             data-war-history-insight
-            aria-label={en ? "Bottom line" : "결론 먼저"}
+            aria-label={en ? "Key point" : "핵심 요약"}
           >
             <p className="font-mono text-micro font-semibold uppercase tracking-wide text-cv-amberText">
-              {en ? "BOTTOM LINE" : "결론 먼저"}
+              {en ? "KEY POINT" : "핵심 요약"}
             </p>
             <p className="mt-1.5 text-base font-semibold leading-snug text-cv-termText md:text-lg">
               {result.insight[en ? "en" : "ko"]}
@@ -390,7 +390,7 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
                 data-war-history-divergence
               >
                 <p className="font-mono text-micro font-semibold uppercase" style={{ color: TERM.cyan }}>
-                  {en ? "WHY THIS TIME COULD DIVERGE" : "결정적으로 다른 점 / 반례"}
+                  {en ? "WHAT DIFFERS NOW" : "지금과 다른 점 · 반례"}
                 </p>
                 <p className="mt-1 text-meta leading-relaxed text-cv-termText">
                   <span className="font-semibold text-cv-termText">
@@ -455,7 +455,7 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
                   {en ? "Closest three precedents" : "가장 닮은 과거 3건"}
                 </h3>
                 <span className="font-mono text-micro text-cv-termMuted">
-                  {en ? "Matched by signal overlap, recent cases first on ties" : "신호가 겹치는 만큼 순위를 매기고, 같으면 최근 사례를 앞에 둔다"}
+                  {en ? "Sorted by how many signals overlap; newer cases come first on ties" : "신호가 많이 겹칠수록 위로 올리고, 같으면 최근 사례를 앞에 둡니다"}
                 </span>
               </div>
               <div className="grid gap-3 md:grid-cols-3" data-war-history-top>
@@ -472,7 +472,7 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
                   {en ? `All patterns in the archive (${WAR_HISTORY_ANALOGS.length})` : `전체 전쟁사 패턴 (${WAR_HISTORY_ANALOGS.length})`}
                 </h3>
                 <span className="font-mono text-micro text-cv-termMuted">
-                  {en ? "Select one to open its card" : "하나를 누르면 위에 상세 카드가 열린다"}
+                  {en ? "Select one to open its card" : "하나를 누르면 카드가 펼쳐집니다"}
                 </span>
               </div>
               <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -531,18 +531,18 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
               {en
                 ? `Eras: ${Object.values(WAR_HISTORY_ERAS)
                     .map((e) => e.en)
-                    .join(" · ")}. Market and shipping figures are attached only to cases from 1970 onward, and only from the sources shown.`
+                    .join(" · ")}. Market and shipping figures appear only for cases from 1970 onward, and only from the cited sources.`
                 : `시대 구분: ${Object.values(WAR_HISTORY_ERAS)
                     .map((e) => e.ko)
-                    .join(" · ")}. 시장·해운 수치는 1970년 이후 사례에만, 표시된 출처의 기록만 싣는다.`}
+                    .join(" · ")}. 시장·해운 수치는 1970년 이후 사례에만, 출처를 밝힌 기록만 싣습니다.`}
             </p>
           </div>
         </div>
 
         <footer className="shrink-0 border-t border-cv-termLine bg-cv-termPanel px-4 py-2 text-micro leading-snug text-cv-termMuted">
           {en
-            ? "Past cases do not forecast the outcome. Archival images: Wikimedia Commons, public domain only."
-            : "과거 사례는 결말을 예고하지 않습니다. 원사료 이미지는 Wikimedia Commons의 퍼블릭 도메인 파일만 씁니다."}
+            ? "Past cases are not a forecast. Images are public-domain files from Wikimedia Commons."
+            : "과거 사례가 결과를 맞히는 것은 아닙니다. 사진은 Wikimedia Commons의 퍼블릭 도메인 파일만 씁니다."}
         </footer>
       </div>
     </div>

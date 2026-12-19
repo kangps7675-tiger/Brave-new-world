@@ -414,7 +414,7 @@ describe("실물 선행신호 시차 배지 — 예측시장 줄", () => {
     ],
     count: 1,
     badge: "선행신호 1건 · 시장 +1.1%p",
-    insight: "호르무즈 통항 7일 평균이 기준선 59.1척 대비 −23.5%(45.2척)입니다. 이 마켓은 24시간 +1.1%p에 머물렀습니다.",
+    insight: "호르무즈 통항 7일 평균이 기준선 59.1척 대비 −23.5%(45.2척)입니다. 이 마켓은 24시간 +1.1%p로 거의 제자리였습니다.",
   };
 
   it("잠잠한 사안 줄에 «선행신호 1건 · 시장 +1.1%p»와 인사이트가 붙는다", () => {
@@ -432,7 +432,7 @@ describe("실물 선행신호 시차 배지 — 예측시장 줄", () => {
     );
     expect(html).toContain('data-leadlag-badge="muted"');
     expect(html).toContain("선행신호 1건 · 시장 +1.1%p");
-    expect(html).toContain("이 마켓은 24시간 +1.1%p에 머물렀습니다.");
+    expect(html).toContain("이 마켓은 24시간 +1.1%p로 거의 제자리였습니다.");
     expect(html).toContain('data-leadlag-insight');
   });
 

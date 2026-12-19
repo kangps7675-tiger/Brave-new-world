@@ -284,7 +284,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
       <p className="border-t border-cv-termLine/40 px-2.5 py-1.5 text-micro leading-snug text-cv-termMuted">
         {en
           ? "7-day daily average against the normal baseline — the higher of the prior 90-day average and the same week a year ago. −20% or lower is a drop, −40% or lower a severe drop. Tap a row to fly there; the arrow opens the source."
-          : "최근 7일 일평균을 평소 기준선(직전 90일 평균과 1년 전 같은 주 평균 중 높은 쪽)과 견줍니다. −20% 이하 급감, −40% 이하 심각 급감. 줄을 누르면 그 해협으로 날아가고, 화살표는 출처를 엽니다."}
+          : "최근 7일 일평균을 평소 기준선(직전 90일 평균과 1년 전 같은 주 평균 중 높은 쪽)과 비교합니다. −20% 이하 급감, −40% 이하 심각 급감. 줄을 누르면 그 해협으로 날아가고, 화살표는 출처를 엽니다."}
       </p>
       <p className="border-t border-cv-termLine/40 px-2.5 py-1 text-micro leading-snug text-cv-termMuted">
         {en ? "Source: " : "출처: "}

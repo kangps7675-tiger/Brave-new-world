@@ -13,7 +13,7 @@ const noop = () => {};
  * 화면 렌더는 SSR 마크업으로, 연결은 소스로 본다(이 프로젝트의 다른 구조 테스트와 같은 방식).
  *  ① 화면 정중앙 모달이고 Escape(useDialog)로 닫힌다
  *  ② 맨 위 두괄식 결론 한 문장, 그 아래 TOP 3 카드(과거 이미지·전조·반례·(현대만) 실제 시세)
- *  ③ 1970년 이전 카드에는 시세 수치 대신 「구조만 견준다」 안내가 선다
+ *  ③ 1970년 이전 카드에는 시세 대신 「흐름과 반례만 비교한다」 안내가 선다
  *  ④ 왼쪽 독 「전쟁사」 칸과 GlobeDashboard가 이 창을 지금 속보로 연다
  */
 describe("WarHistoryAnalogModal — SSR 렌더", () => {
@@ -39,10 +39,10 @@ describe("WarHistoryAnalogModal — SSR 렌더", () => {
     const topAt = html.indexOf("data-war-history-top");
     expect(insightAt).toBeGreaterThan(-1);
     expect(topAt).toBeGreaterThan(insightAt);
-    expect(html).toContain("결론 먼저");
+    expect(html).toContain("핵심 요약");
     expect(html).toContain("지금 들어온 속보 기준");
-    expect(html).toContain("가장 닮은 과거는 홍해 위기, 수에즈 위기, 포에니 전쟁이다.");
-    expect(html).toContain("결정적으로 다른 점 / 반례");
+    expect(html).toContain("가장 닮은 사례는 홍해 위기, 수에즈 위기, 포에니 전쟁이다.");
+    expect(html).toContain("지금과 다른 점 · 반례");
     expect(html).toContain("data-war-history-divergence");
 
     // TOP 3 카드와 과거 이미지
@@ -57,13 +57,13 @@ describe("WarHistoryAnalogModal — SSR 렌더", () => {
 
     // 1970년 이후 카드에는 실제 시세와 출처 링크
     expect(html).toContain('data-war-history-market="red-sea-2023"');
-    expect(html).toContain("실제 시장·원자재 반응");
+    expect(html).toContain("당시 시장·원자재 반응");
     expect(html).toContain("https://unctad.org/system/files/official-document/osginf2024d2_en.pdf");
     expect(html).toContain("출처: ");
 
     // 1970년 이전 카드에는 시세 대신 안내
     expect(html).toContain("data-war-history-no-market");
-    expect(html).toContain("1970년 이전 사례라 시세 수치를 붙이지 않는다");
+    expect(html).toContain("1970년 이전 사례라 시세는 넣지 않았습니다");
     // 포에니 전쟁 카드 안에는 시세 블록이 없다
     const punicCard = html.slice(html.indexOf('data-war-history-card="punic-wars-264bc"'), html.indexOf('data-war-history-archive-item="peloponnesian-431bc"'));
     expect(punicCard).not.toContain("data-war-history-market");
@@ -72,6 +72,19 @@ describe("WarHistoryAnalogModal — SSR 렌더", () => {
     expect(html).toContain('data-war-history-archive-item="peloponnesian-431bc"');
     expect(html).toContain('data-war-history-archive-item="ukraine-2022"');
     expect(html).toContain("전체 전쟁사 패턴 (15)");
+
+    // AI 어투로 읽히던 문구가 돌아오지 않는다
+    for (const banned of [
+      "견줍니다",
+      "결말을 알려",
+      "결말을 예고",
+      "결론 먼저",
+      "구조적 패턴만 견준다",
+      "BOTTOM LINE",
+      "WHY THIS TIME COULD DIVERGE",
+    ]) {
+      expect(html, banned).not.toContain(banned);
+    }
   });
 
   it("살아 있는 맥락이 없으면 아카이브 기본 3건을 보여 준다", () => {
@@ -82,7 +95,7 @@ describe("WarHistoryAnalogModal — SSR 렌더", () => {
     expect(html).toContain('data-war-history-card="cuban-missile-1962"');
     expect(html).toContain('data-war-history-card="gulf-war-1991"');
     expect(html).toContain('data-war-history-card="red-sea-2023"');
-    expect(html).toContain("인류 전쟁사에서 반복된 전조는");
+    expect(html).toContain("인류 전쟁사에서 자주 되풀이된 전조는");
   });
 
   it("영어 화면에서는 영어 문구로 그린다", () => {
@@ -94,9 +107,9 @@ describe("WarHistoryAnalogModal — SSR 렌더", () => {
         liveContext: "Iran threatens to close the Strait of Hormuz",
       }),
     );
-    expect(html).toContain("BOTTOM LINE");
-    expect(html).toContain("WHY THIS TIME COULD DIVERGE");
-    expect(html).toContain("DOCUMENTED MARKET REACTION");
+    expect(html).toContain("KEY POINT");
+    expect(html).toContain("WHAT DIFFERS NOW");
+    expect(html).toContain("MARKET REACTION");
     expect(html).toContain("Closest three precedents");
     expect(html).toContain("HISTORICAL WAR PATTERN ANALOGS");
   });

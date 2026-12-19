@@ -270,7 +270,7 @@ describe("evaluateLeadLagForMarket — 잠잠한 마켓 ↔ 이미 움직인 마
     expect(row.deltaPp).toBe(1.1);
     expect(row.badge).toBe("선행신호 1건 · 시장 +1.1%p");
     expect(row.insight).toContain("호르무즈 통항 7일 평균이 기준선 59.1척 대비 −23.5%(45.2척)입니다.");
-    expect(row.insight).toContain("이 마켓은 24시간 +1.1%p에 머물렀습니다.");
+    expect(row.insight).toContain("이 마켓은 24시간 +1.1%p로 거의 제자리였습니다.");
     expect(row.signals.map((s) => s.id)).toEqual(["chokepoint:choke-hormuz"]);
   });
 
@@ -280,7 +280,7 @@ describe("evaluateLeadLagForMarket — 잠잠한 마켓 ↔ 이미 움직인 마
     expect(row.state).toBe("priced-in");
     expect(row.badge).toBe("동반 반응 · 시장 +6.4%p");
     expect(row.insight).toContain("이 마켓은 24시간 +6.4%p 움직였습니다.");
-    expect(row.insight).not.toContain("머물렀습니다");
+    expect(row.insight).not.toContain("제자리");
   });
 
   it("겹치는 선행신호가 없으면 아무것도 올리지 않는다", () => {

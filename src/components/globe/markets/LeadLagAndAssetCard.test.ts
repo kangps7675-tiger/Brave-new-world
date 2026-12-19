@@ -118,7 +118,7 @@ function evaluation(over: Partial<MarketLeadLag> = {}): MarketLeadLag {
     signals: [hormuz],
     count: 1,
     badge: "선행신호 1건 · 시장 +1.1%p",
-    insight: `${hormuz.statement} 이 마켓은 24시간 +1.1%p에 머물렀습니다.`,
+    insight: `${hormuz.statement} 이 마켓은 24시간 +1.1%p로 거의 제자리였습니다.`,
     ...over,
   };
 }
@@ -133,7 +133,7 @@ describe("LeadLagRadarStrip — 실물 선행신호 ↔ 시장 시차", () => {
     expect(html).toContain('data-leadlag-badge="muted"');
     expect(html).toContain("선행신호 1건 · 시장 +1.1%p");
     expect(html).toContain("호르무즈 통항 7일 평균이 기준선 59.1척 대비 −23.5%(45.2척)입니다.");
-    expect(html).toContain("이 마켓은 24시간 +1.1%p에 머물렀습니다.");
+    expect(html).toContain("이 마켓은 24시간 +1.1%p로 거의 제자리였습니다.");
     expect(html).toContain("걸린 신호");
     expect(html).toContain("IMF PortWatch");
   });

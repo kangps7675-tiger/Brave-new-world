@@ -702,7 +702,7 @@ export function ConditionalAlertsView({
             />
 
             <p className="font-mono text-micro leading-snug text-cv-termMuted" data-builder-preview>
-              {previewLabel || (en ? "Pick both conditions." : "조건을 고르면 문장이 여기에 섭니다.")}
+              {previewLabel || (en ? "Pick both conditions." : "조건을 고르면 문장이 여기에 표시됩니다.")}
             </p>
 
             <button

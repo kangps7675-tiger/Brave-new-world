@@ -7,7 +7,7 @@
  * 지키는 선:
  *  - 1970년대 이후 사례에만 실제 기록된 시장·원자재·해운 수치를 단다. 출처 URL 없이 수치를 쓰지 않는다.
  *  - 1970년 이전 사례는 시세를 지어내지 않고 구조적 패턴(동맹 연쇄·봉쇄·동원·반례)만 비교한다.
- *  - 모든 사례에 "결정적으로 다른 점 / 반례"를 붙인다. 과거가 지금의 결말을 보증하지 않는다.
+ *  - 모든 사례에 "지금과 다른 점 · 반례"를 붙인다. 과거가 지금의 결과를 보증하지 않는다.
  *  - 이미지는 Wikimedia Commons에서 라이선스가 Public domain으로 확인된 파일만 쓴다.
  */
 
@@ -156,7 +156,7 @@ export type WarHistoryAnalog = {
   };
   /** 지금과 닮은 전조 신호 — 사례 고유의 문장 */
   sharedSignals: Bilingual[];
-  /** 결정적으로 다른 점 / 반례 */
+  /** 지금과 다른 점 · 반례 */
   counterThesis: Bilingual;
   /** 1970년 이후 사례만. 이전 사례에는 절대 만들지 않는다 */
   marketReaction?: WarHistoryMarketReaction;
@@ -196,12 +196,12 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
       license: "Public domain",
     },
     lesson: {
-      ko: "아테네와 스파르타는 각자의 동맹을 이끌고 27년을 싸웠고, 발단은 코린트와 케르키라의 지방 분쟁에 두 패권국이 따로 개입하면서였다.",
+      ko: "아테네와 스파르타는 각자의 동맹을 이끌고 27년을 싸웠고, 발단은 코린트와 케르키라의 지방 분쟁에 두 패권국이 각각 끼어든 데서였다.",
       en: "Athens and Sparta fought for 27 years at the head of rival alliances, and it began when each great power took a separate side in a local quarrel between Corinth and Corcyra.",
     },
     phases: {
       pre: {
-        ko: "D-30 · 케르키라와 포티다이아 분쟁에 양쪽 동맹이 개입하고, 기원전 432년 아테네의 메가라 무역 금수로 최후통첩이 쌓인다.",
+        ko: "D-30 · 케르키라와 포티다이아 분쟁에 양쪽 동맹이 개입하고, 기원전 432년 아테네의 메가라 무역 금수로 최후통첩이 이어진다.",
         en: "D-30 · Both alliances intervened in the Corcyra and Potidaea disputes, and Athens's trade ban on Megara (432 BC) piled up ultimatums.",
       },
       onset: {
@@ -224,7 +224,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
       },
     ],
     counterThesis: {
-      ko: "고대에는 핵 억제도 전 지구적 공급망도 없었고, 전쟁은 27년을 끌었다. 지금은 상호 의존과 핵무기가 확전 비용을 크게 올리지만, 동맹 연쇄의 구조 자체는 남아 있다.",
+      ko: "고대에는 핵 억제도 전 세계적 공급망도 없었고, 전쟁은 27년을 끌었다. 지금은 상호 의존과 핵무기가 확전 비용을 크게 올리지만, 동맹 연쇄의 구조 자체는 남아 있다.",
       en: "There was no nuclear deterrence and no global supply chain in antiquity, and the war dragged on for 27 years. Interdependence and nuclear weapons now raise the cost of escalation, yet the alliance-chain structure remains.",
     },
   },
@@ -818,7 +818,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
       license: "Public domain",
     },
     lesson: {
-      ko: "나토는 78일간의 공습으로 세르비아군을 코소보에서 물러나게 했고, 지상전 없이 끝난 이 전쟁은 공중 압박과 난민 유출이 함께 움직인 사례가 됐다.",
+      ko: "나토는 78일간의 공습으로 세르비아군을 코소보에서 물러나게 했고, 지상전 없이 끝난 이 전쟁은 공중 압박과 난민 유출이 함께 움직인 사례로 남았다.",
       en: "NATO's 78-day air campaign pushed Serbian forces out of Kosovo; the war ended without a ground invasion, with air pressure and refugee flows moving together.",
     },
     phases: {
@@ -934,7 +934,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
       },
     ],
     counterThesis: {
-      ko: "당시 원유 시장은 금융위기 직전의 수요 둔화에 더 크게 반응해 전쟁 중에도 유가가 내렸다. 지금은 에너지 인프라 타격이 가격에 더 직접 반영되는 환경이다.",
+      ko: "당시 원유 시장은 금융위기 직전의 수요 둔화에 더 크게 반응해 전쟁 중에도 유가가 내렸다. 지금은 에너지 인프라 타격이 가격에 더 바로 반영된다.",
       en: "Oil markets then were reacting to pre-crisis demand weakness and fell during the war. Energy-infrastructure strikes now pass into prices more directly.",
     },
     marketReaction: {
@@ -1098,7 +1098,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
       license: "Public domain",
     },
     lesson: {
-      ko: "국경에 수만 명이 모이는 것이 몇 달 전부터 보였는데도 침공은 기습처럼 시작됐고, 서방 제재와 에너지 가격 충격이 1년 넘게 이어졌다.",
+      ko: "국경에 수만 명이 모이는 게 몇 달 전부터 보였는데도 침공은 기습처럼 시작됐고, 서방 제재와 에너지 가격 충격이 1년 넘게 이어졌다.",
       en: "The buildup was visible for weeks, yet the invasion landed like a surprise, and Western sanctions and the energy shock lasted more than a year.",
     },
     phases: {
@@ -1297,7 +1297,7 @@ export type WarHistoryMatchResult = {
   mode: "matched" | "browse";
   matchedTags: WarHistorySignalTag[];
   top: WarHistoryMatch[];
-  /** 두괄식 한 문장 — 화면 맨 위 배너에 쓴다 */
+  /** 두괄식 결론 두 문장 — 화면 맨 위 배너에 쓴다 */
   insight: Bilingual;
 };
 
@@ -1368,59 +1368,59 @@ function buildInsight(tags: WarHistorySignalTag[], top: WarHistoryMatch[], mode:
   const enNames = namesOf(top, "en");
   if (mode === "browse" || tags.length === 0) {
     return {
-      ko: `인류 전쟁사에서 반복된 전조는 해협 봉쇄와 병력 집결, 에너지 금수, 회색지대 침투였고, 지금 사안에 견줘 보면 가장 닮은 과거는 ${koNames}${koreanCopula(koNames)}`,
-      en: `The recurring omens in human war history are chokepoint blockades, troop buildups, energy embargoes, and gray-zone grabs; the closest precedents to compare with today are ${enNames}.`,
+      ko: `인류 전쟁사에서 자주 되풀이된 전조는 해협 봉쇄, 병력 집결, 에너지 금수, 회색지대 침투다. 그중 지금과 가장 닮은 사례는 ${koNames}${koreanCopula(koNames)}`,
+      en: `The warning signs that recur most in war history are chokepoint blockades, troop buildups, energy embargoes and gray-zone grabs. The closest cases to today are ${enNames}.`,
     };
   }
   const primary = tags[0];
-  // 한 문장으로 끝낸다 — 앞절은 역사에서 반복된 규칙, 뒷절은 가장 닮은 사례
+  // 앞 문장은 역사에서 반복된 규칙, 뒤 문장은 가장 닮은 사례
   const koLead: Record<WarHistorySignalTag, string> = {
     chokepoint_blockade:
-      "해협 봉쇄는 우회 항로와 운임·보험료가 새 수준을 찾을 때까지 길어지고 통항이 재개돼도 물류비는 몇 달 남았으며",
+      "해협 봉쇄는 우회 항로와 운임·보험료가 새 수준을 찾을 때까지 길어지고, 통항이 재개돼도 물류비는 몇 달 남는 경우가 많다.",
     troop_buildup:
-      "병력 집결은 개전 신호이면서 협상 카드여서 집결이 멈춘 뒤 철수하느냐 첫 타격을 가하느냐가 갈림길이었고",
+      "병력 집결은 개전 신호이면서 협상 카드여서, 집결이 철수로 끝나는지, 첫 타격으로 이어지는지가 갈림길이었다.",
     energy_shock:
-      "에너지 쇼크는 실물 공급이 대체되는 속도가 가격을 정했고 우회로와 재고가 드러날 때 꺾이는 경우가 많았으며",
+      "에너지 쇼크는 실물 공급이 얼마나 빨리 대체되는지가 가격을 정했고, 우회로와 재고가 드러나면 꺾이는 경우가 많았다.",
     sanction_export_control:
-      "수출 통제는 상대를 굶기려다 우회로와 제3국 중계를 키웠고 봉쇄망이 촘촘해질수록 협상 문이 좁아졌으며",
+      "수출 통제는 상대를 굶기려다 우회로와 제3국 중계를 키웠고, 봉쇄망이 촘촘해질수록 협상 문은 좁아졌다.",
     air_missile_strike:
-      "공중 타격은 짧고 분명했지만 지상에서 결론이 나기 전에는 협상이 끝나지 않았고",
+      "공중 타격은 짧고 분명했지만, 지상에서 결론이 나기 전에는 협상이 끝나지 않았다.",
     nuclear_brinkmanship:
-      "핵 위기는 우발 발사보다 서로 물러날 출구를 설계하느냐가 결과를 갈랐고",
+      "핵 위기는 우발 발사 여부보다 서로 물러날 출구를 만들었는지가 결과를 갈랐다.",
     alliance_tripwire:
-      "동맹 조항은 방어 약속이지만 위기 때는 확전을 자동으로 부르는 발화선이 되기도 했고",
+      "동맹 조항은 방어 약속이지만, 위기 때는 확전을 자동으로 부르는 발화선이 되기도 했다.",
     gray_zone:
-      "회색지대 침투는 선전포고 없이 기정사실을 쌓아 반격의 명분과 시점을 상대가 고르게 만들었고",
+      "회색지대 침투는 선전포고 없이 기정사실을 쌓아, 반격의 명분과 시점을 상대가 고르게 만들었다.",
     surprise_offensive:
-      "기습 개전은 초기 전과보다 보급선과 동맹을 유지하는 쪽이 오래 버텼고",
+      "기습 개전은 초기 전과보다 보급선과 동맹을 지키는 쪽이 결국 오래 버텼다.",
     expeditionary_supply:
-      "원정 작전은 상륙보다 보급선을 지키는 데서 승부가 났고",
+      "원정 작전은 상륙보다 보급선을 지키는 데서 승부가 났다.",
   };
   const enLead: Record<WarHistorySignalTag, string> = {
     chokepoint_blockade:
-      "A chokepoint blockade lasts until alternative routes and insurance find a new level, and logistics costs stay high for months after traffic resumes",
+      "A chokepoint blockade drags on until alternative routes, freight and insurance settle at a new level, and logistics costs stay high for months after traffic resumes.",
     troop_buildup:
-      "A troop buildup is both an attack signal and a bargaining chip, and the fork is whether the massing ends in withdrawal or a first strike",
+      "A troop buildup is both an attack signal and a bargaining chip, and the fork is whether the massing ends in withdrawal or a first strike.",
     energy_shock:
-      "An energy shock is settled by how fast physical supply is replaced, and it often breaks once bypass routes and inventories are clear",
+      "An energy shock is settled by how fast replacement supply arrives, and prices often break once bypass routes and inventories are visible.",
     sanction_export_control:
-      "Export controls meant to starve a rival grow bypass routes and third-country relays, and a tighter embargo narrows the room to negotiate",
+      "Export controls meant to starve a rival breed bypass routes and third-country relays, and a tighter embargo narrows the room to negotiate.",
     air_missile_strike:
-      "Air strikes are short and visible, but talks do not end until something is decided on the ground",
+      "Air strikes are short and visible, but talks do not end until something is decided on the ground.",
     nuclear_brinkmanship:
-      "A nuclear crisis turns less on accidental launch than on whether both sides design an exit that lets them step back",
+      "A nuclear crisis turns less on accidental launch than on whether both sides leave each other a way to step back.",
     alliance_tripwire:
-      "An alliance clause is a promise to defend, and in a crisis it can also become a tripwire that pulls escalation along by itself",
+      "An alliance clause is a promise to defend, and in a crisis it can also become a tripwire that pulls escalation along by itself.",
     gray_zone:
-      "A gray-zone grab stacks up facts on the ground without a declaration of war, letting the defender choose when and on what grounds to respond",
+      "A gray-zone grab stacks up facts on the ground without a declaration of war, leaving the defender to choose when and on what grounds to respond.",
     surprise_offensive:
-      "In a surprise offensive, the side that keeps its supply lines and alliances together outlasts the early gains",
+      "In a surprise offensive, the side that holds its supply lines and alliances together outlasts the early gains.",
     expeditionary_supply:
-      "An expedition is decided less by the landing than by holding the supply line",
+      "An expedition is decided less by the landing than by holding the supply line.",
   };
   return {
-    ko: `${koLead[primary]}, 가장 닮은 과거는 ${koNames}${koreanCopula(koNames)}`,
-    en: `${enLead[primary]}, and the closest precedents are ${enNames}.`,
+    ko: `${koLead[primary]} 가장 닮은 사례는 ${koNames}${koreanCopula(koNames)}`,
+    en: `${enLead[primary]} The closest cases are ${enNames}.`,
   };
 }
 

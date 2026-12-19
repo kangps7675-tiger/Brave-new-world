@@ -928,7 +928,7 @@ export function buildLeadLagInsight(
       : `${primary.statement} ${more}This market moved ${delta} in 24h.`;
   }
   return state === "muted"
-    ? `${primary.statement} ${more}이 마켓은 24시간 ${delta}에 머물렀습니다.`
+    ? `${primary.statement} ${more}이 마켓은 24시간 ${delta}로 거의 제자리였습니다.`
     : `${primary.statement} ${more}이 마켓은 24시간 ${delta} 움직였습니다.`;
 }
 
