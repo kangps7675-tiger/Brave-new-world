@@ -9,6 +9,7 @@ import {
   weeklyIdempotencyKey,
 } from "./deepReportWeekly";
 import { categoryForWeekday, DEEP_REPORT_CATEGORIES } from "../deepReportCategories";
+import { buildDeepReportMail } from "./deepReportMail";
 
 /**
  * 정기 심층 보고서의 규칙만 따로 본다 — 요일 매핑, 대상 필터, 중복 방지 키.
@@ -72,5 +73,31 @@ describe("요일별 정기 심층 보고서 — 규칙", () => {
     // 아침 브리핑(0 22)과 같은 시각이면 두 통이 몰린다 — 30분 떨어져 있어야 한다
     expect(DEEP_REPORT_CRON).not.toBe("0 22 * * *");
     expect(DEEP_REPORT_WINDOW_DAYS).toBe(7);
+  });
+});
+
+describe("요일별 정기 심층 보고서 — 이메일 모양 (1번 시안)", () => {
+  it("터미널 머리띠는 WEEKLY INTEL, CTA는 실시간 터미널로 간다", () => {
+    const mail = buildDeepReportMail({
+      category: "nuclear",
+      lang: "ko",
+      news: [],
+      docs: [],
+      now: Date.parse("2026-12-10T22:30:00Z"),
+      publicBase: "https://site.test",
+      unsubscribeUrl: "https://site.test/email/unsubscribe?token=deep",
+    });
+    // #02040a 다크 헤더 + 고정폭 배지 VERDICTGLOBE // WEEKLY INTEL
+    expect(mail.html).toContain("background:#02040a");
+    expect(mail.html).toContain(">VERDICTGLOBE<");
+    expect(mail.html).toContain(">WEEKLY INTEL<");
+    // 라이트 카드 본문
+    expect(mail.html).toContain("background:#ffffff");
+    expect(mail.html).toContain("#0f172a");
+    // CTA — 실시간 호가창·고래 알림 터미널
+    expect(mail.html).toContain('href="https://site.test/?enter=1"');
+    expect(mail.html).toContain("실시간 호가창·고래 알림 터미널 열기");
+    // 해지 링크는 그대로
+    expect(mail.html).toContain("token=deep");
   });
 });

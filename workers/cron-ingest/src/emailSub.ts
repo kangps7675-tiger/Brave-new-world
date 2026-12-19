@@ -27,7 +27,7 @@ import {
   type BriefEdition,
   type EmailLang,
 } from "../../../src/lib/emailGeo";
-import { C, EMAIL_CSS, FONT, a } from "../../../src/lib/emailTheme";
+import { C, EMAIL_CSS, FONT, a, mailBand } from "../../../src/lib/emailTheme";
 import {
   DEEP_REPORT_CATEGORIES,
   normalizeDeepCategories,
@@ -134,7 +134,7 @@ async function emailKey(email: string): Promise<string> {
 
 /**
  * 확인·해지 결과를 워커 주소에서 바로 열었을 때 보여 주는 쪽지.
- * 사이트의 /email/done 과 같은 미색 종이·짙은 잉크를 쓰고, 좁은 화면과 다크 모드도 따라간다.
+ * 사이트의 /email/done 과 같은 1번 시안(#02040a 터미널 다크바 + 라이트 카드)을 쓰고, 좁은 화면과 다크 모드도 따라간다.
  * `extraHtml`은 부르는 쪽이 만든 작은 덧붙임(브리핑 판을 바꾸는 링크 등) — 이미 이스케이프된 HTML만 넘긴다.
  */
 function htmlPage(
@@ -156,11 +156,11 @@ function htmlPage(
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">` +
     `<meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} · VerdictGlobe</title>` +
-    `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#16140f!important}}</style></head>` +
+    `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#eef2f7!important}}</style></head>` +
     `<body style="margin:0;background:${C.page};font-family:${FONT}">` +
     `<main style="max-width:34rem;margin:0 auto;padding:28px 16px 56px">` +
     `<div ${a("frame")}>` +
-    `<div ${a("band")}>VerdictGlobe<span ${a("bandDate")}>${ko ? "매일 아침 브리핑" : "Daily briefing"}</span></div>` +
+    `${mailBand("MORNING BRIEF", ko ? "매일 아침 브리핑" : "Daily briefing")}` +
     `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1><p ${a("mailLead")}>${escapeHtml(body)}</p>${extraHtml}${home}</div>` +
     `</div><p ${a("foot")}>${escapeHtml(foot)}</p>` +
     `</main></body></html>`;

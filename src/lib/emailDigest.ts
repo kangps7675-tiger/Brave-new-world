@@ -1,5 +1,5 @@
 import { formatUtcFull, parseTime } from "./provenance";
-import { EMAIL_CSS, a } from "./emailTheme";
+import { EMAIL_CSS, a, mailBand } from "./emailTheme";
 
 /**
  * 이메일 — 순수 함수만 둔다 (워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -177,7 +177,7 @@ export function buildDigest(
   return {
     subject,
     text: textParts.join("\n"),
-    html: `${EMAIL_CSS}<div ${a("page")}><div ${a("frame")}><div ${a("band")}>VerdictGlobe<span ${a("bandDate")}>${escapeHtml(dateStr)}</span></div><div ${a("body")}>${htmlParts.join("")}</div></div></div>`,
+    html: `${EMAIL_CSS}<div ${a("page")}><div ${a("frame")}>${mailBand("MORNING BRIEF", dateStr)}<div ${a("body")}>${htmlParts.join("")}</div></div></div>`,
   };
 }
 
@@ -254,9 +254,10 @@ const CONFIRM_COPY: Record<DigestLang, Record<"briefing" | "deep", ConfirmMailCo
       lead: "아래 버튼을 누르면 고르신 메일을 한 통씩 바로 보내 드립니다. 링크를 누르기 전에는 메일이 가지 않습니다.",
       boxTitle: "한 통에 담기는 것",
       items: [
-        "전선별 새 소식 — 러시아·우크라이나, 중동, 대만해협·중국, 한반도·일본",
-        "공식 문서 원문 — 관보·정부 발표문·팩트시트·싱크탱크 보고서로 바로 가는 링크",
-        "한국에 미치는 시사점 — 얻는 것과 잃을 것, 지켜볼 신호",
+        "예측시장 24시간 급변 — 폴리마켓·칼시에서 확률이 가장 크게 움직인 3건과 그 이유 한 줄",
+        "선행 물리·매크로 신호 — 해협 통과량, 유럽 가스 저장고·전력 도매가, 미국 순유동성·채권 변동성(MOVE)·국채 입찰",
+        "1차 공식 원문 — 국방부·재무부(OFAC)·산업안보국(BIS)·유엔 안보리·IAEA 문서와 A4 전보 링크",
+        "전선별 새 소식 — 러시아·우크라이나, 중동, 대만해협·중국, 한반도·일본과 한국에 미치는 시사점",
       ],
       linkLabel: "매일 아침 브리핑 구독 확인하기",
       note: "링크를 누르기 전에는 메일이 가지 않습니다. 확인을 누른 직후 고르신 메일이 한 통씩 오고, 이후에는 정해진 일정으로 이어집니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요.",
@@ -287,9 +288,10 @@ const CONFIRM_COPY: Record<DigestLang, Record<"briefing" | "deep", ConfirmMailCo
       lead: "Press the button below and what you picked is sent right away. Nothing is sent until you confirm.",
       boxTitle: "What lands in one email",
       items: [
+        "Polymarket / Kalshi 24-hour top movers — the three biggest probability swings and a one-line cause for each",
+        "Leading physical & macro signals — chokepoint transits, EU gas storage and power prices, US net liquidity, MOVE and Treasury auctions",
+        "First-party official dispatches — DoD, OFAC, BIS, UN Security Council and IAEA records with the A4 dispatch link",
         "What changed on each front — Ukraine, the Middle East, the Taiwan Strait, Korea and Japan",
-        "Primary documents — links straight to gazettes, official statements, fact sheets and think-tank reports",
-        "No Korea-specific judgment in this edition — the last 24 hours and the sources behind it",
       ],
       linkLabel: "Confirm my daily briefing",
       note: "Nothing is sent until you open the link. Right after confirming, what you picked arrives once, then the schedule takes over. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.",
@@ -351,7 +353,7 @@ export function buildConfirmMail(
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}>` +
     `<div ${a("pre")}>${escapeHtml(pre)}</div>` +
-    `<div ${a("band")}>VerdictGlobe<span ${a("bandDate")}>${escapeHtml(band)}</span></div>` +
+    `${mailBand(deep ? "WEEKLY INTEL" : "MORNING BRIEF", band)}` +
     `<div ${a("body")}>` +
     `<h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
     `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +

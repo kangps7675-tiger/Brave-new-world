@@ -289,6 +289,37 @@ describe("확인 직후 1회 발송", () => {
     const html = await res!.text();
     expect(html).toContain("구독이 확인되었습니다");
     expect(html).toContain("한 통씩 보내 드립니다");
+    // 1번 시안 — #02040a 터미널 다크 머리띠 + 라이트 카드
+    expect(html).toContain(">VERDICTGLOBE<");
+    expect(html).toContain(">MORNING BRIEF<");
+    expect(html).toContain("background:#02040a");
+    expect(html).toContain("background:#ffffff");
     expect(briefingMails()).toHaveLength(1);
+  });
+
+  it("확인 메일도 같은 터미널 머리띠를 쓰고, 한 통에 담기는 것에 트레이더 인텔리전스 내용을 적는다", async () => {
+    const { db } = makeDb();
+    await subscribeEmail(env(db), { email: "new@x.test", consent: true, lang: "ko" }, req());
+    const confirm = mails[mails.length - 1]!;
+    expect(confirm.subject).toContain("구독 확인해 주세요");
+    expect(confirm.html).toContain(">VERDICTGLOBE<");
+    expect(confirm.html).toContain(">MORNING BRIEF<");
+    expect(confirm.html).toContain("background:#02040a");
+    expect(confirm.html).toContain("예측시장 24시간 급변");
+    expect(confirm.html).toContain("1차 공식 원문");
+    expect(confirm.html).toContain("전선별 새 소식");
+  });
+
+  it("심층 보고서 확인 메일은 WEEKLY INTEL 배지를 단다", async () => {
+    const { db } = makeDb();
+    await subscribeEmail(
+      env(db),
+      { email: "deep@x.test", consent: true, lang: "ko", deepReport: true, deepCategories: ["nuclear"] },
+      req(),
+    );
+    const confirm = mails[mails.length - 1]!;
+    expect(confirm.subject).toContain("심층 보고서 신청");
+    expect(confirm.html).toContain(">WEEKLY INTEL<");
+    expect(confirm.html).not.toContain(">MORNING BRIEF<");
   });
 });

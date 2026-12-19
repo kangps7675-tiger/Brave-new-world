@@ -16,7 +16,7 @@
 
 import { LANG_ENGLISH_NAME, RTL_LANGS, localeTag, needsTranslation, type EmailLang } from "../emailGeo";
 import { esc, linkCard } from "../emailLinkCard";
-import { EMAIL_CSS, MAIL_BYTES_MAX, a, mailBytes } from "../emailTheme";
+import { EMAIL_CSS, MAIL_BYTES_MAX, a, mailBand, mailBytes } from "../emailTheme";
 import { briefForEmail } from "./briefForEmail";
 import type { BriefDoc, BriefNews, BriefSectionId, KoreaBrief } from "./koreaBrief";
 
@@ -587,12 +587,14 @@ export type LocaleMailInput = {
   unsubscribeUrl: string;
   /** 화면에서 같은 브리핑을 보는 주소. 없으면 publicBase의 첫 화면 */
   webUrl?: string;
+  /** 본문 앞에 붙는 칸(트레이더 인텔리전스 브리핑) — 영어 라벨로 나간다(원문 소스가 영어다) */
+  leading?: { text: string; html: string }[];
   /** 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협) — 이 칸들은 영어 라벨로 나간다(원문 소스가 영어다) */
   sections?: { text: string; html: string }[];
 };
 
 /**
- * 언어별 브리핑 메일 한 통 — 영어 판과 같은 미색 종이·같은 카드, 라벨과 본문만 구독자 언어다.
+ * 언어별 브리핑 메일 한 통 — 영어 판과 같은 라이트 카드·터미널 헤더, 라벨과 본문만 구독자 언어다.
  * 실을 것이 없으면 null(빈 메일을 보내지 않는다).
  */
 export function renderLocaleBriefMail(
@@ -611,7 +613,8 @@ function renderLocaleBriefMailOnce(
   input: LocaleMailInput,
 ): { subject: string; text: string; html: string } | null {
   const { plan } = input;
-  if (plan.fronts.length === 0 && plan.diploDocs.length === 0) return null;
+  const leading = input.leading ?? [];
+  if (plan.fronts.length === 0 && plan.diploDocs.length === 0 && leading.length === 0) return null;
   const { labels } = plan;
   const now = input.now ?? plan.now;
   const base = input.publicBase.replace(/\/+$/, "");
@@ -620,11 +623,18 @@ function renderLocaleBriefMailOnce(
   const subject = `[VerdictGlobe] ${labels.band} · ${date}`;
   const preheader = labels.lead.length > 140 ? `${labels.lead.slice(0, 137)}…` : labels.lead;
 
-  const text: string[] = [`${labels.band.toUpperCase()} — ${date}`, "", labels.lead, ""];
+  const leadHtml = leading.map((s) => s.html).join("");
+  const leadText = leading.map((s) => s.text).join("\n\n");
+  const text: string[] = [...(leadText ? [leadText, ""] : []), `${labels.band.toUpperCase()} — ${date}`, "", labels.lead, ""];
   const html: string[] = [
     `<a id="top" name="top" style="display:block;height:0;line-height:0;font-size:0"></a>`,
-    `<h2 ${a("h2")}>${esc(labels.band)}</h2><p ${a("note")}>${esc(labels.note)}</p>`,
-    `<p ${a("mailLead")}>${esc(labels.lead)}</p>`,
+    leadHtml,
+    ...(plan.fronts.length === 0 && plan.diploDocs.length === 0
+      ? []
+      : [
+          `<h2 ${a("h2")}>${esc(labels.band)}</h2><p ${a("note")}>${esc(labels.note)}</p>`,
+          `<p ${a("mailLead")}>${esc(labels.lead)}</p>`,
+        ]),
   ];
 
   const rows = [
@@ -649,23 +659,26 @@ function renderLocaleBriefMailOnce(
     },
   ];
 
-  text.push(
-    `■■ ${labels.summaryTitle}`,
-    ...rows.map((r) => `${r.num}. ${r.label}: ${r.line}`),
-    "",
-  );
-  const summaryHtml =
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td ${a("sumBox")}>` +
-    `<div ${a("sumTitle")}>${esc(labels.summaryTitle)}</div>` +
-    rows
-      .map(
-        (r) =>
-          `<div ${a("sumRow")}><a href="#sec-${esc(r.id)}" ${a("sumLink")}><span ${a("num")}>${r.num}</span><strong>${esc(r.label)}</strong> · ${esc(r.line)}</a></div>`,
-      )
-      .join("") +
-    `</td></tr></table>` +
-    `<div ${a("chips")}>${rows.map((r) => `<a href="#sec-${esc(r.id)}" ${a("chip")}>${r.num} ${esc(r.short)}</a>`).join("")}</div>`;
-  html.push(summaryHtml);
+  const hasBrief = plan.fronts.length > 0 || plan.diploDocs.length > 0;
+  if (hasBrief) {
+    text.push(
+      `■■ ${labels.summaryTitle}`,
+      ...rows.map((r) => `${r.num}. ${r.label}: ${r.line}`),
+      "",
+    );
+    const summaryHtml =
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td ${a("sumBox")}>` +
+      `<div ${a("sumTitle")}>${esc(labels.summaryTitle)}</div>` +
+      rows
+        .map(
+          (r) =>
+            `<div ${a("sumRow")}><a href="#sec-${esc(r.id)}" ${a("sumLink")}><span ${a("num")}>${r.num}</span><strong>${esc(r.label)}</strong> · ${esc(r.line)}</a></div>`,
+        )
+        .join("") +
+      `</td></tr></table>` +
+      `<div ${a("chips")}>${rows.map((r) => `<a href="#sec-${esc(r.id)}" ${a("chip")}>${r.num} ${esc(r.short)}</a>`).join("")}</div>`;
+    html.push(summaryHtml);
+  }
 
   plan.fronts.forEach((front, i) => {
     const block = frontSection(plan, front, i + 1, base);
@@ -673,25 +686,27 @@ function renderLocaleBriefMailOnce(
     html.push(block.html);
   });
 
-  const dnum = rows.length;
-  text.push("", `■ ${dnum}. ${labels.documents}`);
-  html.push(
-    `<a id="sec-documents" name="sec-documents" style="display:block;height:0;line-height:0;font-size:0"></a>` +
-      sectionHead(labels, dnum, labels.documents, labels.documentsSub),
-  );
-  if (plan.diploDocs.length === 0) {
-    text.push(labels.quietNoDocs);
-    html.push(`<p ${a("quiet")}>${esc(labels.quietNoDocs)}</p>`);
+  if (hasBrief) {
+    const dnum = rows.length;
+    text.push("", `■ ${dnum}. ${labels.documents}`);
+    html.push(
+      `<a id="sec-documents" name="sec-documents" style="display:block;height:0;line-height:0;font-size:0"></a>` +
+        sectionHead(labels, dnum, labels.documents, labels.documentsSub),
+    );
+    if (plan.diploDocs.length === 0) {
+      text.push(labels.quietNoDocs);
+      html.push(`<p ${a("quiet")}>${esc(labels.quietNoDocs)}</p>`);
+    }
+    plan.diploDocs.forEach((doc, i) => {
+      const row =
+        i < MAX.fullDipCards
+          ? docRow(doc.item, doc.title, doc.excerpt, labels, base)
+          : tailRow(doc.item.link, doc.title, `${doc.item.issuer} · ${doc.item.date}`);
+      text.push(row.text);
+      html.push(row.html);
+    });
+    html.push(`<p ${a("top")}><a href="#top" ${a("topLink")}>${esc(labels.backTop)}</a></p>`);
   }
-  plan.diploDocs.forEach((doc, i) => {
-    const row =
-      i < MAX.fullDipCards
-        ? docRow(doc.item, doc.title, doc.excerpt, labels, base)
-        : tailRow(doc.item.link, doc.title, `${doc.item.issuer} · ${doc.item.date}`);
-    text.push(row.text);
-    html.push(row.html);
-  });
-  html.push(`<p ${a("top")}><a href="#top" ${a("topLink")}>${esc(labels.backTop)}</a></p>`);
 
   // 브리핑 본문 뒤, 발판 앞 — 내 나라 시사점과 오늘의 해협 칸이 여기 들어간다
   for (const section of input.sections ?? []) {
@@ -707,7 +722,7 @@ function renderLocaleBriefMailOnce(
     EMAIL_CSS +
     `<div ${a("page")}><div ${a("frame")}${dir}>` +
     `<div ${a("pre")}>${esc(preheader)}</div>` +
-    `<div ${a("band")}>VerdictGlobe<span ${a("bandDate")}>${esc(labels.band)} · ${esc(date)}</span></div>` +
+    mailBand("MORNING BRIEF", `${labels.band} · ${date}`) +
     `<div ${a("body")}>${html.join("")}` +
     `<hr ${a("hr")}><p ${a("foot")}><a href="${esc(web)}">${esc(labels.openGlobe)}</a> · <a href="${esc(input.unsubscribeUrl)}">${esc(labels.unsubscribe)}</a></p>` +
     `</div></div></div>`;
