@@ -25,6 +25,7 @@ function harness(options: { reducedMotion?: boolean; globeReady?: boolean } = {}
   const skipListeners = new Set<() => void>();
   const flights: Flight[] = [];
   const pulses: Array<[number, number]> = [];
+  const landed: Array<[number, number]> = [];
   const flightSounds: number[] = [];
 
   const sequencer = createFlyThenOpenSequencer({
@@ -41,6 +42,7 @@ function harness(options: { reducedMotion?: boolean; globeReady?: boolean } = {}
     isGlobeReady: () => globeReady,
     isReducedMotion: () => reduced,
     pulse: (lat, lng) => pulses.push([lat, lng]),
+    onLand: (lat, lng) => landed.push([lat, lng]),
     onChange: (listener) => {
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);
@@ -74,6 +76,7 @@ function harness(options: { reducedMotion?: boolean; globeReady?: boolean } = {}
     sequencer,
     flights,
     pulses,
+    landed,
     flightSounds,
     moveCamera,
     endMove,
@@ -273,6 +276,34 @@ describe("flyThenOpen 시퀀스 — 날아간 뒤 멈추고, 그다음에 창이
     h.sequencer.run({ coords: HORMUZ, open: h.open });
     expect(h.flights).toHaveLength(0);
     expect(h.openCount).toBe(1);
+  });
+
+  it("착지해 펄스를 두를 때 onLand가 정확히 한 번 불린다 — 록온 틱 자리", () => {
+    const h = harness();
+    h.sequencer.run({ coords: HORMUZ, open: h.open });
+    expect(h.landed).toHaveLength(0);
+
+    h.moveCamera({ lat: HORMUZ.lat, lng: HORMUZ.lng, altitude: h.flights[0]!.altitude });
+    h.endMove();
+    expect(h.landed).toEqual([[HORMUZ.lat, HORMUZ.lng]]);
+
+    // 같은 착지로 다시 불려도(holding 중 클릭·ESC) 펄스와 소리는 한 번뿐이다
+    h.skip();
+    vi.advanceTimersByTime(FLY_OPEN.pulseHoldMs + FLY_OPEN.capMs);
+    expect(h.landed).toHaveLength(1);
+    expect(h.pulses).toHaveLength(1);
+    expect(h.openCount).toBe(1);
+  });
+
+  it("바로 열거나(open-now) 취소한 카드에는 onLand가 불리지 않는다", () => {
+    const reduced = harness({ reducedMotion: true });
+    reduced.sequencer.run({ coords: HORMUZ, open: reduced.open });
+    expect(reduced.landed).toHaveLength(0);
+
+    const cancelled = harness();
+    cancelled.sequencer.run({ coords: HORMUZ, open: cancelled.open });
+    cancelled.sequencer.cancel();
+    expect(cancelled.landed).toHaveLength(0);
   });
 
   it("이미 그 자리를 보고 있으면 지도를 흔들지 않고 연다", () => {

@@ -26,6 +26,12 @@ import {
   resolveAutoAlertKeys,
   type AutoAlertBaseline,
 } from "@/lib/autoAlertBaseline";
+import {
+  createNewIntakeTracker,
+  ukmtoAlertKeys,
+  type NewIntakeTracker,
+} from "@/lib/tacticalIntake";
+import { playNewIntakeBeep } from "@/lib/tacticalSounds";
 
 type FlyToFn = (
   lat: number,
@@ -49,6 +55,8 @@ type UseMaritimeAlertBriefsOptions = {
   /** 군사훈련 통제구역 브리프도 같은 패널을 쓰므로 둘 중 하나가 켜져 있으면 남긴다 */
   showMilitaryWarningZones: boolean;
   showUkmtoIncidents: boolean;
+  /** UKMTO 스냅샷을 한 번이라도 받았는가 — 로딩 전 빈 배열을 기준선으로 오인하지 않게 */
+  ukmtoLoaded?: boolean;
   navareaFeatures: NavareaFeaturePoint[];
   ukmtoIncidents: UkmtoIncidentPoint[];
   /** 현재 수신 AIS — UKMTO 브리핑에 선박 교차 대조를 붙인다 */
@@ -87,6 +95,7 @@ export function useMaritimeAlertBriefs({
   showNavareaWarnings,
   showMilitaryWarningZones,
   showUkmtoIncidents,
+  ukmtoLoaded = false,
   navareaFeatures,
   ukmtoIncidents,
   aisVessels,
@@ -106,6 +115,9 @@ export function useMaritimeAlertBriefs({
   const maritimeOfferPayloadRef = useRef<MaritimeOfferPayload | null>(null);
   const maritimeOfferBusyRef = useRef(false);
   const seenMaritimeAlertKeysRef = useRef<AutoAlertBaseline>(EMPTY_AUTO_ALERT_BASELINE);
+  /** 신규 UKMTO 최초 포착 비프 — 첫 스냅샷은 기준선으로만 쓰고 조용히 지나간다 */
+  const ukmtoIntakeRef = useRef<NewIntakeTracker | null>(null);
+  if (ukmtoIntakeRef.current == null) ukmtoIntakeRef.current = createNewIntakeTracker();
 
   /** UKMTO 빗금 클릭 — fly → 전보음 양피지 */
   const openUkmtoBrief = useCallback(
@@ -262,6 +274,16 @@ export function useMaritimeAlertBriefs({
       if (navareaBriefTimerRef.current != null) clearTimeout(navareaBriefTimerRef.current);
     };
   }, []);
+
+  /**
+   * 새 UKMTO 경보 id가 들어오면 최초 포착 비프를 한 번 울린다.
+   * 받은 스냅샷(ukmtoLoaded)일 때만 본다 — 로딩 전 빈 배열이 기준선이 되면 첫 목록이 전부 «새 경보»로 울린다.
+   */
+  useEffect(() => {
+    if (!ukmtoLoaded) return;
+    const fresh = ukmtoIntakeRef.current!.observe(ukmtoAlertKeys(ukmtoIncidents));
+    if (fresh.length > 0) playNewIntakeBeep({ kind: "ukmto" });
+  }, [ukmtoIncidents, ukmtoLoaded]);
 
   /**
    * 신규 안보 직결 경보 → 동의 창(맵) 또는 위성 신속속보 양피지.

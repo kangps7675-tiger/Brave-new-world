@@ -10,6 +10,7 @@ import {
 import { isMapSurfaceTarget } from "@/lib/flyThenOpen";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { emitFlyWindSound } from "@/components/SoundEffectsBridge";
+import { playLockOnTick } from "@/lib/tacticalSounds";
 
 /**
  * 「먼저 날아간 뒤 → 창이 촥」 시퀀스.
@@ -73,6 +74,10 @@ export function useFlyThenOpen({ globeRef, globeReady, flyTo }: UseFlyThenOpenOp
         } catch {
           /* 펄스는 연출 — 실패해도 창은 연다 */
         }
+      },
+      // 착지해 타겟 펄스를 두르는 순간 — 35ms 레이더 록온 틱. 음소거·자동재생 잠금이면 조용히 지나간다
+      onLand: () => {
+        playLockOnTick();
       },
       // 착지 감시 ① — 비행 중 매 프레임 오는 카메라 change에서 목표 자세를 확인한다
       onChange: (listener) => {

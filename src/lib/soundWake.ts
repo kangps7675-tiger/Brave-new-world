@@ -14,6 +14,7 @@
 
 import { primeArrivalAudio } from "@/lib/arrivalSound";
 import { primeSpikeAudio } from "@/lib/polymarket/spikeSound";
+import { primeTacticalAudio } from "@/lib/tacticalSounds";
 
 const WAKE_EVENTS = ["pointerdown", "keydown", "touchstart", "click"] as const;
 
@@ -21,6 +22,7 @@ const WAKE_EVENTS = ["pointerdown", "keydown", "touchstart", "click"] as const;
 export function primeAllAlertAudio(): void {
   primeArrivalAudio();
   primeSpikeAudio();
+  primeTacticalAudio();
 }
 
 /** 첫 사용자 동작부터 계속 소리 문맥을 깨워 둔다. 정리 함수를 돌려준다 */

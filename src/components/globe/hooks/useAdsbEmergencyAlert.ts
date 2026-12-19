@@ -8,6 +8,8 @@ import {
 } from "@/lib/airRaidFocus";
 import { normalizeSquawk } from "@/lib/adsbEmergency";
 import { visibleInterval } from "@/lib/visibleInterval";
+import { createNewIntakeTracker, squawk7700Keys, type NewIntakeTracker } from "@/lib/tacticalIntake";
+import { playNewIntakeBeep } from "@/lib/tacticalSounds";
 
 export type AdsbEmergencyOffer = {
   key: string;
@@ -50,6 +52,9 @@ export function useAdsbEmergencyAlert({
 }: Options) {
   const [offer, setOffer] = useState<AdsbEmergencyOffer | null>(null);
   const seenRef = useRef<Set<string> | null>(null);
+  /** 신규 7700 포착 비프 — 배너의 seen과 따로 굴린다(배너가 바쁠 때도 신규 hex는 한 번 울린다) */
+  const squawkIntakeRef = useRef<NewIntakeTracker | null>(null);
+  if (squawkIntakeRef.current == null) squawkIntakeRef.current = createNewIntakeTracker();
   const busyRef = useRef(false);
   const busyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flyToRef = useRef(flyTo);
@@ -79,6 +84,10 @@ export function useAdsbEmergencyAlert({
         const withPos = list.filter(
           (ac) => Number.isFinite(ac.lat) && Number.isFinite(ac.lng) && ac.hex,
         );
+
+        // 첫 응답은 기준선으로만 쓰고 조용히 지나간다 — 그 뒤 새로 보이는 7700 hex에만 비프
+        const fresh7700 = squawkIntakeRef.current!.observe(squawk7700Keys(withPos));
+        if (fresh7700.length > 0) playNewIntakeBeep({ kind: "squawk" });
 
         if (seenRef.current === null) {
           seenRef.current = new Set(withPos.map((ac) => ac.hex));
