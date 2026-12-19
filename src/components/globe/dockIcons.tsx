@@ -60,6 +60,16 @@ export const IndexIcon = (
   </Svg>
 );
 
+/** 전쟁사: 펼친 책과 책갈피처럼 꽂힌 검 — 과거 사례를 견주는 색인 */
+export const WarHistoryIcon = (
+  <Svg>
+    <path d="M12 5.5c-2.4-1.3-5.2-1.5-8-0.8v13c2.8-0.7 5.6-0.5 8 0.8 2.4-1.3 5.2-1.5 8-0.8v-13c-2.8-0.7-5.6-0.5-8 0.8z" />
+    <path d="M12 5.5v13" />
+    <path d="M19.5 2.5l-3.8 8.2" />
+    <path d="M14.7 10.4l2.4 1.1" />
+  </Svg>
+);
+
 /** 예측시장: 오르내리는 선 */
 export const MarketIcon = (
   <Svg>

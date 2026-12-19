@@ -12,7 +12,9 @@ import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
 import { FlashIcon, IndexIcon, MarketIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
+import { WarHistoryIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
+import { WarHistoryAnalogModal } from "@/components/globe/WarHistoryAnalogModal";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
 import type { SearchDoc } from "@/lib/unifiedSearch";
@@ -131,6 +133,11 @@ export interface DashboardTopChromeProps {
    */
   marketBoardOpen?: boolean;
   onToggleMarketBoard?: () => void;
+  /**
+   * 인류 전쟁사 패턴 창이 지금 사안으로 TOP 3를 고를 때 쓰는 글 — 최근 속보 제목을 합친 것.
+   * 없으면 검색어·신호 칩으로 고르거나 아카이브 기본 3건을 보여 준다.
+   */
+  warHistoryContext?: string | null;
 }
 
 /**
@@ -205,10 +212,13 @@ export function DashboardTopChrome({
   onToggleLiveDesk,
   marketBoardOpen = false,
   onToggleMarketBoard,
+  warHistoryContext = null,
 }: DashboardTopChromeProps) {
   const [rightMetricsPinned, setRightMetricsPinned] = useState(false);
   // 「항로 위험도」 창 — 독 단추와 메뉴 항목이 같은 창을 열도록 여기서 상태를 쥔다
   const [routeRiskOpen, setRouteRiskOpen] = useState(false);
+  // 인류 전쟁사 패턴 분석 창 — 왼쪽 독 「전쟁사」 칸이 여닫고, 지구본 위 정중앙에 선다
+  const [warHistoryOpen, setWarHistoryOpen] = useState(false);
   if (intelSheetOpen) return null;
 
   const chromeVisible = entryGate === null && !showModePicker;
@@ -267,6 +277,16 @@ export function DashboardTopChrome({
       hint: en ? "Open the deep report" : "심층 보고 열기",
       icon: ReportIcon,
       onPress: () => openDeepReport(null),
+    },
+    {
+      id: "dock-war-history",
+      label: en ? "History" : "전쟁사",
+      hint: en
+        ? "Human war history patterns — past images, pre-war omens, counter-thesis"
+        : "인류 전쟁사 패턴 분석 — 과거 이미지·전조·반례",
+      icon: WarHistoryIcon,
+      active: warHistoryOpen,
+      onPress: () => setWarHistoryOpen((open) => !open),
     },
     {
       id: "dock-leadership",
@@ -342,6 +362,14 @@ export function DashboardTopChrome({
 
       <LeftIconDock en={en} items={dockItems} hidden={isCompactUi} />
       {myIndexOpen && myIndexPanel ? myIndexPanel : null}
+      {warHistoryOpen ? (
+        <WarHistoryAnalogModal
+          open={warHistoryOpen}
+          onClose={() => setWarHistoryOpen(false)}
+          lang={labelLanguage}
+          liveContext={warHistoryContext}
+        />
+      ) : null}
 
       <HoverNav
         viewerMode={viewerMode}
