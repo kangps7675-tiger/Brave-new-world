@@ -91,6 +91,40 @@ export function glintZoomStrength(zoom: number): number {
   return stops[stops.length - 1][1];
 }
 
+/**
+ * 미세 물결(마이크로 리플) — 반사광을 계산할 때 법선을 살짝 흔드는 파라미터.
+ * - freq: 파수(cycles/radian). 화면에서 파장이 일정해 보이도록 줌 1단계마다 2배씩 커지고,
+ *   float 정밀도를 지키는 상한에서 멈춘다.
+ * - amp: 법선 기울기(radian). 2,000km 궤도에서는 잔잔한 미세 반짝임으로 시작해,
+ *   가까이 들어갈수록 자연스러운 잔물결 결이 되도록 완만하게 커진다.
+ */
+export const OCEAN_GLINT_RIPPLE = {
+  orbitZoom: 2.6,
+  baseFreq: 110,
+  maxFreq: 140000,
+  minAmp: 0.016,
+  maxAmp: 0.04,
+  ampFullZoom: 9.5,
+  /** 가까이 들어가면 파장을 살짝 늘린다(파수를 이 비율만큼 낮춤) — 4.5px 결이 아니라 잔물결로 읽히게 */
+  closeFreqDamp: 0.35,
+} as const;
+
+export type GlintRippleParams = { freq: number; amp: number };
+
+export function glintRippleParams(zoom: number): GlintRippleParams {
+  const z = Number.isFinite(zoom) ? Math.max(0, zoom) : OCEAN_GLINT_RIPPLE.orbitZoom;
+  const span = OCEAN_GLINT_RIPPLE.ampFullZoom - OCEAN_GLINT_RIPPLE.orbitZoom;
+  const t = Math.min(1, Math.max(0, (z - OCEAN_GLINT_RIPPLE.orbitZoom) / span));
+  const eased = t * t * (3 - 2 * t);
+  const damp = 1 - OCEAN_GLINT_RIPPLE.closeFreqDamp * eased;
+  const freq = Math.min(
+    OCEAN_GLINT_RIPPLE.maxFreq,
+    OCEAN_GLINT_RIPPLE.baseFreq * Math.pow(2, z - OCEAN_GLINT_RIPPLE.orbitZoom) * damp,
+  );
+  const amp = OCEAN_GLINT_RIPPLE.minAmp + (OCEAN_GLINT_RIPPLE.maxAmp - OCEAN_GLINT_RIPPLE.minAmp) * eased;
+  return { freq, amp };
+}
+
 /** 지역 물 마스크 캔버스 한 변(px) — 흰색이 수면 */
 export const OCEAN_GLINT_REGION_MASK_PX = 1024;
 /** 이 줌 위에서만 지역 벡터 마스크를 굽는다 */
@@ -390,20 +424,59 @@ type Mask2DContext = {
   stroke: () => void;
 };
 
-/** 하천 중심선을 마스크에 긋는 굵기(픽셀). class마다 대략적인 실제 폭(km)을 준다 */
+/**
+ * waterway 선으로 그리는 강·수로의 대략적인 실제 폭(km) — OpenMapTiles class별.
+ * 넓은 강(한강 본류·템스·아마존 등)은 `water` 면 폴리곤이 실제 굵기 그대로 그려 주므로,
+ * 선 피처는 폴리곤이 덮지 못하는 좁은 지류·수로 기준으로 훨씬 가늘게 잡는다.
+ */
+export const OCEAN_GLINT_WATERWAY_KM: Readonly<Record<string, number>> = {
+  river: 0.12,
+  canal: 0.05,
+  stream: 0.02,
+  drain: 0.012,
+  ditch: 0.008,
+};
+/** class가 없거나 모르는 값일 때의 기본 폭(km) */
+export const OCEAN_GLINT_WATERWAY_DEFAULT_KM = 0.03;
+/** 선으로 그리기 시작하는 최소 줌 — 작은 수로일수록 가까이 왔을 때만 그린다 */
+export const OCEAN_GLINT_WATERWAY_MIN_ZOOM: Readonly<Record<string, number>> = {
+  stream: 10.5,
+  drain: 11.5,
+  ditch: 12,
+};
+/** 마스크 캔버스 선폭 하한·상한(px). 하한은 클래스 간 순서를 지킬 만큼 작게, 상한은 고줌 과대 확장을 막는다 */
+export const OCEAN_GLINT_WATERWAY_MIN_PX = 0.3;
+export const OCEAN_GLINT_WATERWAY_MAX_PX = 10;
+/** 마른·계절 하천(intermittent)은 같은 class라도 더 가늘게 */
+export const OCEAN_GLINT_WATERWAY_INTERMITTENT_FACTOR = 0.6;
+
+function waterwayIsIntermittent(props: Record<string, unknown> | null | undefined): boolean {
+  const value = props?.intermittent;
+  return value === true || Number(value) > 0;
+}
+
+/**
+ * 하천 중심선을 마스크에 긋는 굵기(마스크 px). class별 실제 폭(km)을 현재 확대 배율(km/px)로
+ * 나눠 줌에 비례하게 만들고, 낮은 줌에서는 작은 수로를 생략한다. 지하 터널(brunnel=tunnel)
+ * 구간은 지표수가 아니므로 그리지 않는다.
+ */
 export function riverMaskWidthPx(
   feature: WaterFeatureLike,
   degPerPxLon: number,
   centerLat: number,
+  zoom: number,
 ): number {
-  const cls = String(feature.properties?.class ?? "");
-  let km = 0.8;
-  if (cls === "river") km = 1.6;
-  else if (cls === "canal") km = 0.7;
-  else if (cls === "stream" || cls === "drain" || cls === "ditch") km = 0.25;
+  const props = feature.properties ?? {};
+  if (String(props.brunnel ?? "") === "tunnel") return 0;
+  const cls = String(props.class ?? "");
+  const minZoom = OCEAN_GLINT_WATERWAY_MIN_ZOOM[cls];
+  if (minZoom !== undefined && !(zoom >= minZoom)) return 0;
+  const km = OCEAN_GLINT_WATERWAY_KM[cls] ?? OCEAN_GLINT_WATERWAY_DEFAULT_KM;
   const kmPerPx = degPerPxLon * 111.32 * Math.max(0.15, Math.cos(centerLat * DEG));
-  if (!(kmPerPx > 0)) return 1.1;
-  return Math.min(36, Math.max(1.1, km / kmPerPx));
+  if (!(kmPerPx > 0)) return OCEAN_GLINT_WATERWAY_MIN_PX;
+  let px = km / kmPerPx;
+  if (waterwayIsIntermittent(props)) px *= OCEAN_GLINT_WATERWAY_INTERMITTENT_FACTOR;
+  return Math.min(OCEAN_GLINT_WATERWAY_MAX_PX, Math.max(OCEAN_GLINT_WATERWAY_MIN_PX, px));
 }
 
 function toMaskPoint(
@@ -431,7 +504,7 @@ export function paintWaterFeatures(
   features: ReadonlyArray<WaterFeatureLike>,
   rect: MercatorRect,
   size: number,
-  options: { degPerPxLon: number; centerLat: number; fill?: boolean },
+  options: { degPerPxLon: number; centerLat: number; zoom: number; fill?: boolean },
 ): number {
   const fill = options.fill ?? true;
   if (fill) {
@@ -479,11 +552,13 @@ export function paintWaterFeatures(
         }
       }
     } else if (type === "LineString" || type === "MultiLineString") {
+      const width = riverMaskWidthPx(feature, options.degPerPxLon, options.centerLat, options.zoom);
+      if (!(width > 0)) continue;
       const lines = (type === "LineString" ? [geometry.coordinates] : geometry.coordinates) as unknown[];
       ctx.strokeStyle = "#ffffff";
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.lineWidth = riverMaskWidthPx(feature, options.degPerPxLon, options.centerLat);
+      ctx.lineWidth = width;
       for (const line of lines) {
         if (!Array.isArray(line) || line.length < 2) continue;
         ctx.beginPath();
@@ -600,6 +675,7 @@ uniform sampler2D u_water_region;  // 현재 시야 메르카토르 물 마스�
 uniform vec4 u_region;          // (x0, y0, width, height) 메르카토르 [0,1]
 uniform float u_region_on;
 uniform float u_zoom_strength;
+uniform vec2 u_ripple;          // (파수 cycles/radian, 법선 기울기 rad)
 
 const float PI = 3.141592653589793;
 const float TWO_PI = 6.283185307179586;
@@ -610,6 +686,9 @@ const float A_CORE = 0.40;
 const float A_MAX = 0.52;
 const vec3 COLOR_HALO = vec3(1.0, 0.898, 0.733);
 const vec3 COLOR_CORE = vec3(1.0, 0.965, 0.855);
+// 물결 마루/골에 따른 밝기 변화 배수 — 법선 흔들기만으로는 포화된 반사 코어가 평평해 보여서,
+// 같은 물결 위상(sin)으로 밝기를 은은하게 흔든다(과한 노이즈 없이 결이 보이도록).
+const float RIPPLE_SHIMMER_GAIN = 5.0;
 
 void main() {
   vec4 nearH = u_inv_matrix * vec4(v_ndc, -1.0, 1.0);
@@ -638,8 +717,53 @@ void main() {
   float fade = sunFade * limbFade;
   if (fade <= 0.001) discard;
 
+  // 미세 물결 — 구면 위 파면 여러 겹의 접선 기울기로 법선을 살짝 흔든다.
+  // 위상은 낮은 주파수의 굽힘(warp)으로 구겨 평행 줄무늬가 아닌 유기적인 잔물결 결이 된다.
+  // 반사각(n·h)에만 적용하고 물 마스크·페드는 원래 법선 n을 쓴다.
+  float k = TWO_PI * u_ripple.x;
+  vec3 warpD1 = normalize(vec3(0.271, -0.588, 0.762));
+  vec3 warpD2 = normalize(vec3(-0.742, 0.311, 0.592));
+  float warp = 0.9 * sin(k * 0.17 * dot(warpD1, p) + 2.2) + 0.45 * sin(k * 0.29 * dot(warpD2, p) + 0.7);
+  vec3 ripple = vec3(0.0);
+  float crest = 0.0;
+  float ph;
+  vec3 d;
+  d = normalize(vec3(0.913, 0.272, 0.303));
+  ph = k * 0.31 * dot(d, p) + 0.4 + warp;
+  ripple += 0.34 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.34 * sin(ph);
+  d = normalize(vec3(-0.212, 0.846, 0.489));
+  ph = k * 0.47 * dot(d, p) + 1.9 + warp;
+  ripple += 0.30 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.30 * sin(ph);
+  d = normalize(vec3(0.531, -0.407, 0.744));
+  ph = k * 0.67 * dot(d, p) + 4.2 - warp;
+  ripple += 0.27 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.27 * sin(ph);
+  d = normalize(vec3(-0.672, 0.318, -0.669));
+  ph = k * 0.89 * dot(d, p) + 2.7 + warp;
+  ripple += 0.24 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.24 * sin(ph);
+  d = normalize(vec3(0.188, 0.901, -0.391));
+  ph = k * 1.13 * dot(d, p) + 5.1 - warp;
+  ripple += 0.21 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.21 * sin(ph);
+  d = normalize(vec3(0.762, -0.540, -0.356));
+  ph = k * 1.39 * dot(d, p) + 0.9 + warp;
+  ripple += 0.18 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.18 * sin(ph);
+  d = normalize(vec3(-0.344, -0.771, 0.535));
+  ph = k * 1.71 * dot(d, p) + 3.3 + warp;
+  ripple += 0.15 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.15 * sin(ph);
+  d = normalize(vec3(0.607, 0.169, 0.777));
+  ph = k * 2.03 * dot(d, p) + 4.9 - warp;
+  ripple += 0.13 * cos(ph) * (d - n * dot(d, n));
+  crest += 0.13 * sin(ph);
+  vec3 wn = normalize(n + u_ripple.y * ripple);
+
   vec3 h = normalize(v + u_sun);
-  float nh = clamp(dot(n, h), 0.0, 1.0);
+  float nh = clamp(dot(wn, h), 0.0, 1.0);
   if (nh <= 0.0) discard;
   // nh^24 와 nh^140 — pow 대신 제곱 곱셈(140 = 128+8+4, 24 = 16+8)
   float a2 = nh * nh;
@@ -669,6 +793,8 @@ void main() {
     }
   }
   alpha *= water * u_zoom_strength;
+  // 마루는 밝게, 골은 살짝 어둡게 — 반사 코어가 포화돼도 물결 결이 은은하게 보인다
+  alpha *= max(0.0, 1.0 + crest * u_ripple.y * RIPPLE_SHIMMER_GAIN);
   if (alpha <= 0.002) discard;
 
   vec3 col = (COLOR_HALO * haloA + COLOR_CORE * coreA) / max(haloA + coreA, 1e-5);
@@ -877,6 +1003,7 @@ export class OceanGlintLayer implements CustomLayerInterface {
       "u_region",
       "u_region_on",
       "u_zoom_strength",
+      "u_ripple",
     ]) {
       this.uniforms[name] = gl.getUniformLocation(program, name);
     }
@@ -950,7 +1077,7 @@ export class OceanGlintLayer implements CustomLayerInterface {
       const center = map.getCenter?.() ?? { lat: 0, lng: 0 };
       const features = map.queryRenderedFeatures({ layers: ids });
       const degPerPxLon = (rect.width * 360) / size;
-      const painted = paintWaterFeatures(ctx, features, rect, size, { degPerPxLon, centerLat: center.lat });
+      const painted = paintWaterFeatures(ctx, features, rect, size, { degPerPxLon, centerLat: center.lat, zoom });
       // 물 피처가 하나도 없으면 타일이 아직 안 온 것이다 — 옛 마스크/전역 마스크로 버티고 idle에서 다시 굽는다
       if (painted === 0) {
         this.pendingIdleRebuild = true;
@@ -1055,6 +1182,8 @@ export class OceanGlintLayer implements CustomLayerInterface {
     gl.uniform4f(this.uniforms.u_region ?? null, region.x0, region.y0, region.width, region.height);
     gl.uniform1f(this.uniforms.u_region_on ?? null, regionOn);
     gl.uniform1f(this.uniforms.u_zoom_strength ?? null, glintZoomStrength(zoom));
+    const ripple = glintRippleParams(zoom);
+    gl.uniform2f(this.uniforms.u_ripple ?? null, ripple.freq, ripple.amp);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texGlobal);
