@@ -37,6 +37,17 @@
 3. 빼도 뜻이 같은 수식어·접속사가 있는가.
 4. 사실·수치·출처가 원문 그대로인가.
 
+## 에이전트 스킬 (2026-12-19)
+
+`.agents/skills/`에 공개 스킬 팩 4종에서 VerdictGlobe의 웹·성능·보안·마케팅에 쓰는 핵심 스킬만 골라 넣었다. 원본 파일은 이 저장소 문구 규칙으로 고치지 않았다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있다. 맡은 작업에 맞는 스킬이 있으면 그 폴더의 `SKILL.md`를 먼저 읽는다. Codex는 저장소의 `.agents/skills`를 바로 읽는다.
+
+- **vercel-labs/agent-skills** (6개, `.agents/skills/<이름>/`): `composition-patterns`, `deploy-to-vercel`, `react-best-practices`, `vercel-optimize`, `web-design-guidelines`, `writing-guidelines`
+- **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
+- **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
+- **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
+
+trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
+
 ## 유저 인사이트 / 브리핑 설명 톤
 
 유저에게 보이는 인사이트·브리핑·뉴스/경제 인사이트 문구를 쓰거나 고칠 때는
