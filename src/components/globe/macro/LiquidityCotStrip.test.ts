@@ -171,6 +171,7 @@ function render(over: {
   cot?: CftcCotPayload | null;
   open?: boolean;
   loading?: boolean;
+  tasteLock?: boolean;
 } = {}): string {
   return renderToStaticMarkup(
     createElement(LiquidityCotBody, {
@@ -180,6 +181,7 @@ function render(over: {
       open: over.open ?? false,
       loading: over.loading ?? false,
       onToggle: () => {},
+      tasteLock: over.tasteLock ?? false,
     }),
   );
 }
@@ -402,5 +404,68 @@ describe("달러 유동성 줄 안 미 국채 입찰", () => {
     expect(openHtml).toContain("data-treasury-missing");
     expect(openHtml).toContain("미 국채 입찰 자료를 받지 못했습니다 — 비워 둡니다.");
     expect(openHtml).not.toContain('data-treasury-auction="5Y"');
+  });
+});
+
+describe("베타 퍼널 3단 · 맛보기 잠금(tasteLock)", () => {
+  it("잠겨 있으면 달러 유동성 값은 그대로 보이고 국채 입찰·COT 목록은 잠금 줄 뒤로 간다", () => {
+    const html = render({ open: true, tasteLock: true });
+    // 실제 상단 지표(무료) — TGA·ON RRP·SOFR 값과 순유동성 방향
+    expect(html).toContain("data-liquidity-block");
+    expect(html).toContain("$924.4B");
+    expect(html).toContain("주간 순유동성 방향");
+    // 잠금 줄
+    expect(html).toContain('data-pro-gate="liquidity-cot"');
+    expect(html).toContain('data-pro-gate-state="locked"');
+    expect(html).toContain("data-pro-lock-footer=\"liquidity-cot\"");
+    expect(html).toContain("전체 이력 · 드릴다운 잠금");
+    // 잠긴 쪽은 그리지 않는다
+    expect(html).not.toContain("data-cot-block");
+    expect(html).not.toContain("data-treasury-block");
+    // 접힌 줄 요약은 그대로 보인다
+    expect(html).toContain("흡수 +$118.2B");
+    expect(html).toContain("COT 극단 1");
+  });
+
+  it("체크아웃 주소가 없으면 베타 테스터 무료 열기와 얼리버드 예약을 함께 보여 준다", () => {
+    const prev = process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    try {
+      const html = render({ open: true, tasteLock: true });
+      expect(html).toContain("베타 테스터 무료 열기");
+      expect(html).toContain("얼리버드 $29 예약");
+      expect(html).toContain('data-pro-beta-unlock="liquidity-cot"');
+      expect(html).toContain('data-pro-earlybird-open="liquidity-cot"');
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+      else process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = prev;
+    }
+  });
+
+  it("체크아웃 주소가 있으면 EARLY BIRD $29/mo 단추만 연다", () => {
+    const prev = process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_beta";
+    try {
+      const html = render({ open: true, tasteLock: true });
+      expect(html).toContain("EARLY BIRD $29/mo");
+      expect(html).not.toContain("베타 테스터 무료 열기");
+      expect(html).not.toContain("data-pro-beta-unlock");
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+      else process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = prev;
+    }
+  });
+
+  it("영어 화면에는 영어 잠금 문구를 쓴다", () => {
+    const html = render({ open: true, tasteLock: true, lang: "en" });
+    expect(html).toContain("Full history · drill-down locked");
+    expect(html).toContain("Open free as a beta tester");
+    expect(html).not.toContain("전체 이력 · 드릴다운 잠금");
+  });
+
+  it("tasteLock 이 없으면 예전처럼 전부 펼쳐 보인다", () => {
+    const html = render({ open: true });
+    expect(html).toContain("data-cot-block");
+    expect(html).not.toContain("data-pro-gate");
   });
 });

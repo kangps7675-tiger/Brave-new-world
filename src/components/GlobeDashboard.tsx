@@ -189,6 +189,11 @@ const BriefingSignupDialog = dynamic(
   () => import("@/components/globe/BriefingSignupDialog").then((m) => m.BriefingSignupDialog),
   { ssr: false },
 );
+/** 베타 4단 퍼널 — 한 줄 이메일 리드 배너 + 얼리버드·Pro 비교 창. 처음 열 때 청크를 받는다 */
+const BetaFunnelHost = dynamic(
+  () => import("@/components/beta/BetaFunnelHost").then((m) => m.BetaFunnelHost),
+  { ssr: false },
+);
 /**
  * 조직도·인물동향 — 페이지로 나가지 않고 지구본 위에 창으로 연다(누를 때만 청크를 받는다).
  * 지구본을 내리지 않으므로 돌아올 때 로딩이 다시 걸리지 않는다(2026-12-19).
@@ -7732,6 +7737,12 @@ export function GlobeDashboard({
             onClose={() => setBriefingSignupOpen(false)}
           />
         ) : null}
+
+        {/* 베타 4단 퍼널 — A4 3번 열면 한 줄 이메일 배너, 잠금 줄·상단 PRO 배지는 얼리버드 창 */}
+        <BetaFunnelHost
+          lang={labelLanguage}
+          onOpenBriefingSignup={() => setBriefingSignupOpen(true)}
+        />
 
         {/* 창을 닫았을 때 줌인 상태였으면 — 지구 전체로 돌아가는 작은 단추 */}
         {showGlobeReset ? (

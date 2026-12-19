@@ -19,6 +19,7 @@ import type { TreasuryAuctionsPayload } from "@/lib/treasuryAuctions";
 import { TreasuryAuctionsBlock } from "@/components/globe/macro/TreasuryAuctionsBlock";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { ProFeatureGate } from "@/components/beta/ProFeatureGate";
 
 /**
  * 달러 유동성 · COT 극단치 — 왼쪽 「오늘 시장이 움직인 사안」 카드 아래 접히는 Intel 줄.
@@ -428,6 +429,8 @@ export type LiquidityCotBodyProps = {
   loading?: boolean;
   open: boolean;
   onToggle: () => void;
+  /** 베타 퍼널 3단 맛보기 잠금 — 달러 유동성 값은 그대로, 국채 입찰·COT 전체 목록만 잠근다 */
+  tasteLock?: boolean;
 };
 
 /** 받은 값만 그리는 몸통 — 테스트가 고정 자료로 접힌·펼친 모습을 직접 그려 본다 */
@@ -439,6 +442,7 @@ export function LiquidityCotBody({
   loading = false,
   open,
   onToggle,
+  tasteLock = false,
 }: LiquidityCotBodyProps) {
   const en = lang === "en";
   const liqOk = !!liquidity && liquidity.ok;
@@ -513,6 +517,15 @@ export function LiquidityCotBody({
             <p className="text-micro text-cv-termMuted" data-liquidity-cot-loading>
               {en ? "Loading liquidity and COT…" : "달러 유동성과 COT를 불러오는 중…"}
             </p>
+          ) : tasteLock ? (
+            <ProFeatureGate
+              lang={lang}
+              feature="liquidity-cot"
+              preview={<LiquidityBlock en={en} liquidity={liquidity} />}
+            >
+              <TreasuryAuctionsBlock lang={lang} auctions={auctions} />
+              <CotBlock en={en} cot={cot} />
+            </ProFeatureGate>
           ) : (
             <>
               <LiquidityBlock en={en} liquidity={liquidity} />
@@ -539,6 +552,7 @@ export function LiquidityCotStrip({ lang }: { lang: LabelLanguage }) {
       loading={loading}
       open={open}
       onToggle={() => setOpen((value) => !value)}
+      tasteLock
     />
   );
 }

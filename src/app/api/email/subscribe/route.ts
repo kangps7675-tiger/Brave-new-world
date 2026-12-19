@@ -29,6 +29,8 @@ type SubscribeBody = {
   /** false + deepReport: true 면 심층 보고서만 신청한다 */
   daily?: unknown;
   deepCategories?: unknown;
+  /** "earlybird" — 베타 얼리버드 예약(같은 확인 메일 흐름에 표만 붙여 보낸다) */
+  tier?: unknown;
 };
 
 /** POST /api/email/subscribe — 화면 신청을 ingest 워커로 넘긴다. 국가·언어는 헤더로 감지하고, 고른 값이 있으면 그것을 쓴다. */
@@ -67,6 +69,7 @@ export async function POST(request: Request) {
         deepReport: body.deepReport === true,
         daily: body.daily === false ? false : undefined,
         deepCategories: normalizeDeepCategories(body.deepCategories),
+        tier: typeof body.tier === "string" ? body.tier.slice(0, 32) : undefined,
       }),
       signal: AbortSignal.timeout(10000),
     });
