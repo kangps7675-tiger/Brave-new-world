@@ -184,6 +184,29 @@ describe("교차 조건 경보 화면", () => {
     expect(html).toContain("−41.2%");
     expect(html).toContain("Met");
   });
+
+  it("전달 칸(창 닫아도 알림 받기)은 프리셋 아래에 들어간다", () => {
+    const html = text(
+      renderToStaticMarkup(
+        createElement(ConditionalAlertsView, {
+          lang: "ko",
+          rules: [HORMUZ_RULE],
+          feed: feed(),
+          proPreview: false,
+          now: NOW,
+          onCreatePreset: () => undefined,
+          onCreateRule: () => undefined,
+          onToggleRule: () => undefined,
+          onRemoveRule: () => undefined,
+          onOpenPro: () => undefined,
+          deliverySlot: createElement("div", { "data-test-delivery": "1" }, "창 닫아도 알림 받기"),
+        }),
+      ),
+    );
+    expect(html).toContain('data-test-delivery="1"');
+    expect(html.indexOf("data-conditional-presets")).toBeLessThan(html.indexOf('data-test-delivery="1"'));
+    expect(html.indexOf('data-test-delivery="1"')).toBeLessThan(html.indexOf("data-conditional-rule-list"));
+  });
 });
 
 describe("조건 만들기 목록", () => {

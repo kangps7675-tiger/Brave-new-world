@@ -6,6 +6,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 /**
@@ -1753,6 +1754,45 @@ export const verdictTrackRecord = sqliteTable(
   (t) => ({
     spikeAtIdx: index("idx_vtr_spike_at").on(t.spikeAt),
     marketIdx: index("idx_vtr_market").on(t.marketId, t.spikeAt),
+  }),
+);
+
+/**
+ * 창 닫아도 울리는 교차 조건 경보 구독 (drizzle/0061).
+ *
+ * 규칙 하나 × 채널 하나(push | email) = 한 행. `rule_json`은 화면의 ConditionalRule JSON이고,
+ * 서버 크론이 같은 판정 함수(evaluateConditionalRule)로 이 조건을 대신 본다.
+ * `cooldown_until`은 UTC ISO 문자열 — 발송 뒤 6시간으로 갱신해 중복 발송을 막는다.
+ */
+export const conditionalAlertSubscriptions = sqliteTable(
+  "conditional_alert_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    clientKey: text("client_key").notNull(),
+    ruleId: text("rule_id").notNull(),
+    ruleJson: text("rule_json").notNull(),
+    /** push | email */
+    channel: text("channel").notNull(),
+    pushEndpoint: text("push_endpoint"),
+    email: text("email"),
+    lang: text("lang").notNull().default("ko"),
+    unsubscribeToken: text("unsubscribe_token").notNull(),
+    enabled: integer("enabled").notNull().default(1),
+    lastTriggeredAt: text("last_triggered_at"),
+    cooldownUntil: text("cooldown_until"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (t) => ({
+    uniqueIdx: uniqueIndex("idx_cond_alert_subs_unique").on(t.clientKey, t.ruleId, t.channel),
+    activeIdx: index("idx_cond_alert_subs_active").on(t.enabled, t.cooldownUntil),
+    tokenIdx: index("idx_cond_alert_subs_token").on(t.unsubscribeToken),
+    endpointIdx: index("idx_cond_alert_subs_endpoint").on(t.pushEndpoint),
+    emailIdx: index("idx_cond_alert_subs_email").on(t.email),
   }),
 );
 

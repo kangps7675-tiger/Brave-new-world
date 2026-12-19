@@ -147,6 +147,58 @@ export function matchesPushLang(lang: string | null, filter: PushLangFilter): bo
 
 type ChannelCount = { attempted: number; sent: number; gone: number; failed: number };
 
+type WebPushDelivery = "sent" | "gone" | "failed";
+
+async function deliverWebPush(
+  env: IngestEnv,
+  vapid: VapidKeys,
+  subscription: PushSubscription,
+  pushMessage: PushMessage,
+): Promise<WebPushDelivery> {
+  try {
+    const init = await buildPushPayload(pushMessage, subscription, vapid);
+    const res = await fetch(subscription.endpoint, init);
+    if (res.status === 201 || res.status === 200) return "sent";
+    if (res.status === 404 || res.status === 410) {
+      await deletePushSubscription(env.DB, subscription.endpoint);
+      return "gone";
+    }
+    return "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/**
+ * 구독 하나에만 웹 푸시를 보낸다 — 교차 조건 경보처럼 구독자별 문구가 다른 발송에 쓴다.
+ * 404·410(만료)이면 push_subscriptions 에서 지우고 "gone"을 돌려준다.
+ */
+export async function sendPushToSubscription(
+  env: IngestEnv,
+  subscription: { endpoint: string; p256dh: string; auth: string },
+  message: { title: string; body?: string; url?: string; tag?: string },
+  opts?: { urgency?: "low" | "high" | "normal" },
+): Promise<WebPushDelivery | "no_vapid"> {
+  const vapid = vapidFromEnv(env);
+  if (!vapid) return "no_vapid";
+  const normalized = {
+    title: message.title,
+    body: message.body || "",
+    url: message.url || "/",
+    tag: message.tag || "cv-push",
+  };
+  const pushMessage: PushMessage = {
+    data: JSON.stringify(normalized),
+    options: { ttl: 60 * 60 * 12, urgency: opts?.urgency ?? "high" },
+  };
+  const sub: PushSubscription = {
+    endpoint: subscription.endpoint,
+    expirationTime: null,
+    keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+  };
+  return deliverWebPush(env, vapid, sub, pushMessage);
+}
+
 async function broadcastWebPush(
   env: IngestEnv,
   vapid: VapidKeys,
@@ -172,20 +224,10 @@ async function broadcastWebPush(
       expirationTime: null,
       keys: { p256dh: row.p256dh, auth: row.auth },
     };
-    try {
-      const init = await buildPushPayload(pushMessage, subscription, vapid);
-      const res = await fetch(row.endpoint, init);
-      if (res.status === 201 || res.status === 200) {
-        sent += 1;
-      } else if (res.status === 404 || res.status === 410) {
-        gone += 1;
-        await deletePushSubscription(env.DB, row.endpoint);
-      } else {
-        failed += 1;
-      }
-    } catch {
-      failed += 1;
-    }
+    const outcome = await deliverWebPush(env, vapid, subscription, pushMessage);
+    if (outcome === "sent") sent += 1;
+    else if (outcome === "gone") gone += 1;
+    else failed += 1;
   }
 
   return { attempted: rows.length, sent, gone, failed };
