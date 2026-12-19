@@ -1,4 +1,5 @@
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { NextRequest, NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import {
@@ -79,6 +80,8 @@ function extractUserKey(request: NextRequest, body: Record<string, unknown>): st
  * - 없으면 서버 키로 짧은 인과 해설 (일일 한도) → 없으면 템플릿
  */
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
   // 신뢰할 IP 출처가 없으면(프로덕션) 레이트리밋이 무의미하므로 LLM 경로를 막고
   // 템플릿 폴백으로 응답한다 — 기능은 유지, 서버 쿼터는 보호.
   const ip = clientIp(request);

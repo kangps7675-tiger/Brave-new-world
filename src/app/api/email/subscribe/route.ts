@@ -3,6 +3,7 @@ import { isValidEmail, normalizeEmail } from "@/lib/emailDigest";
 import { detectEmailGeo } from "@/lib/emailGeo";
 import { normalizeDeepCategories } from "@/lib/deepReportCategories";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,9 @@ type SubscribeBody = {
 
 /** POST /api/email/subscribe — 화면 신청을 ingest 워커로 넘긴다. 국가·언어는 헤더로 감지하고, 고른 값이 있으면 그것을 쓴다. */
 export async function POST(request: Request) {
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.emailSubscribe);
+  if (limited) return limited;
+
   let body: SubscribeBody;
   try {
     body = (await request.json()) as SubscribeBody;

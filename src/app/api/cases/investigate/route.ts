@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { getDb } from "@/db";
 import {
   checkInvestigateRateLimit,
@@ -21,6 +22,9 @@ export const dynamic = "force-dynamic";
  * 센서 근거 첨부·편집은 불가 (관측 탭 + 편집 토큰).
  */
 export async function POST(request: Request) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
+
   if (!isInvestigatePublicEnabled()) {
     return NextResponse.json(
       { error: "공개 조사가 일시적으로 닫혀 있습니다" },

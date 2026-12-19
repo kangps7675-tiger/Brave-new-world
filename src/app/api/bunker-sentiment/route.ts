@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiStubResponse } from "@/lib/apiStub";
 import { parseSearchParams } from "@/lib/apiQuerySchemas";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import {
   readBunkerSentiment,
   upsertBunkerSentiment,
@@ -53,6 +54,9 @@ export async function GET(request: Request) {
 
 /** POST — STABLE | BUNKER upsert */
 export async function POST(request: Request) {
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.bunkerSentiment);
+  if (limited) return limited;
+
   const stub = apiStubResponse("bunker-sentiment", request);
   if (stub) return stub;
 

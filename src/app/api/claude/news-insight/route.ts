@@ -1,4 +1,5 @@
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { NextRequest, NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import {
@@ -128,6 +129,8 @@ function emptySafePayload(input: NewsInsightRequestInput): NewsInsightPayload {
  * 발췌(원문) + 하이라이트(카탈로그) + 인사이트(재서술) + mapActions
  */
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
   const ip = clientIp(request);
 
   let body: Record<string, unknown> = {};

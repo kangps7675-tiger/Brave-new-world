@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,6 +64,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.conditionalAlertsUnsubscribe);
+  if (limited) return limited;
+
   const url = new URL(request.url);
   let token = (url.searchParams.get("token") ?? "").trim();
   if (!token) {

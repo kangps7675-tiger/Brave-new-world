@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { getServerAnthropicApiKey } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 import { FRESH_NEWS_MS } from "@/lib/insight/koreaBrief";
@@ -42,6 +43,8 @@ const service = createRippleService(async (system, user) => {
 });
 
 export async function POST(request: Request) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
   const ip = rateLimitKey(request);
   if (!ip) return NextResponse.json({ status: "unavailable", reason: "client-identity" }, { status: 429 });
   if (!allow(ip)) return NextResponse.json({ status: "unavailable", reason: "rate-limited" }, { status: 429 });

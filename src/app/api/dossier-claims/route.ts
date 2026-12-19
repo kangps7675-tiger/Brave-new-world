@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/apiRateLimit";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import {
   getAnthropicLightModel,
@@ -82,6 +83,9 @@ function ruleFallback(reason: string): NextResponse {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
+
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return noStore({ ok: false, source: "rule-fallback", reason: "body-too-large", matrix: null }, 413);

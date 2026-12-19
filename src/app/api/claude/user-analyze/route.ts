@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
 import { getAnthropicModel } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
@@ -48,6 +49,8 @@ function extractUserKey(request: NextRequest, body: Record<string, unknown>): st
  * header: x-anthropic-api-key: sk-ant-...
  */
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
   // x-forwarded-for 는 위조 가능하므로 cf-connecting-ip 를 우선한다.
   // 프로덕션에서 신뢰할 IP 출처가 없으면 레이트리밋이 무력화되므로 거부.
   const ip = rateLimitKey(request);

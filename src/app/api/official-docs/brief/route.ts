@@ -15,6 +15,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { RATE_PRESETS, checkIpRateLimit, rateLimitJsonResponse } from "@/lib/apiRateLimit";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { getAnthropicLightModel, getServerAnthropicApiKey, isLlmDocBriefEnabled } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
@@ -65,6 +66,9 @@ function ruleFallback(reason: string, input: DocBriefInput, lang: "ko" | "en", c
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
+
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return noStore({ ok: false, source: "rule-fallback", reason: "body-too-large", brief: null }, 413);

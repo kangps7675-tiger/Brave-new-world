@@ -131,10 +131,16 @@ const nextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
-      // API 응답은 캐시·색인 대상이 아니다
+      // API 응답은 캐시·색인 대상이 아니다.
+      // CORS: /api/* 에는 Access-Control-Allow-Origin 을 일부러 내려보내지 않는다(다른 출처
+      // 브라우저는 응답을 읽지 못한다). 쓰기 요청의 cross-site 차단은 미들웨어
+      // apiOriginGuard 가 맡는다. CORP same-origin 으로 다른 사이트의 no-cors 로드도 막는다.
       {
         source: "/api/:path*",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+        ],
       },
       // 서비스워커 스크립트는 브라우저가 기본적으로 HTTP 캐시에 태워버릴 수 있다.
       // 그러면 sw.js를 아무리 고쳐도(또는 배포해도) 기존 탭은 예전에 캐시된
@@ -150,6 +156,7 @@ const nextConfig = {
         ],
       },
       // PMTiles needs HTTP Range for random tile access
+      // (공개 지도 타일이라 여기만 CORS * — 인증·쓰기 API 와 무관)
       {
         source: "/tiles/osm/:path*",
         headers: [
