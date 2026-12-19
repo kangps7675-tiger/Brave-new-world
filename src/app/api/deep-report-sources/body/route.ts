@@ -5,6 +5,7 @@ import { parseFeed } from "@/lib/deepReport/feed";
 import { fetchText } from "@/lib/deepReport/http";
 import { parseListing } from "@/lib/deepReport/html";
 import { DEEP_REPORT_FEEDS } from "@/lib/deepReport/sources";
+import { translateThinkTankBody, THINKTANK_TRANSLATE_TITLE_MAX_CHARS } from "@/lib/deepReport/thinkTankTranslation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,9 @@ export const maxDuration = 60;
  *
  * GET /api/deep-report-sources/body?probe=1 — 기관마다 최신 글 하나의 본문을 열어 보고 읽힌 단어 수를 돌려준다(어느 기관이 근거로 쓸 수 있는지 가르는 용도)
  * GET /api/deep-report-sources/body?url=<글 주소> — 등록된 기관의 글만. 문단과 단어 수를 돌려준다
+ * GET /api/deep-report-sources/body?url=<글 주소>&translate=1&lang=ko&title=<제목> — 같은 글에 한국어 번역을 붙여 준다.
+ *   번역은 사용자가 리더에서 이 글을 열 때만 청한다(목록·probe는 번역하지 않는다). 비용 방어는
+ *   `translateThinkTankBody` → `translateText`가 타는 D1 번역 캐시(30일)와 하루 글자 상한이 맡는다.
  */
 function allowedHost(host: string): boolean {
   const feedHosts = DEEP_REPORT_FEEDS.map((f) => new URL(f.url).hostname.replace(/^www\./, ""));
@@ -63,10 +67,47 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "bad_url" }, { status: 400 });
   }
   if (!allowedHost(host)) return NextResponse.json({ error: "host_not_allowed" }, { status: 400 });
+
+  const wantKo = params.get("translate") === "1" && params.get("lang") !== "en";
+  const title = (params.get("title") ?? "").trim().slice(0, THINKTANK_TRANSLATE_TITLE_MAX_CHARS);
+
   try {
     const body = extractBody(await fetchText(target));
-    return NextResponse.json({ url: target, usable: hasUsableBody(body), words: body.words, paragraphs: body.paragraphs }, { headers: { "Cache-Control": "public, s-maxage=1800" } });
+    const translation = wantKo ? await translateThinkTankBody({ title, paragraphs: body.paragraphs }) : null;
+    if (translation) {
+      console.log(
+        JSON.stringify({
+          route: "deep-report-sources-body",
+          translate: true,
+          lang: translation.lang,
+          status: translation.status,
+          paragraphs: translation.paragraphs.length,
+          translatedParagraphs: translation.paragraphs.filter(Boolean).length,
+          chars: body.paragraphs.reduce((n, p) => n + p.length, 0) + title.length,
+        }),
+      );
+    }
+    return NextResponse.json(
+      {
+        url: target,
+        usable: hasUsableBody(body),
+        words: body.words,
+        paragraphs: body.paragraphs,
+        ...(translation ? { translation } : {}),
+      },
+      { headers: { "Cache-Control": wantKo ? "no-store" : "public, s-maxage=1800" } },
+    );
   } catch (error) {
-    return NextResponse.json({ url: target, usable: false, error: error instanceof Error ? error.message : "unknown" }, { status: 502 });
+    // 본문을 못 읽어도 제목은 번역할 수 있다 — 리더의 안내 창이 한국어 제목으로 뜬다
+    const translation = wantKo && title ? await translateThinkTankBody({ title, paragraphs: [] }) : null;
+    return NextResponse.json(
+      {
+        url: target,
+        usable: false,
+        error: error instanceof Error ? error.message : "unknown",
+        ...(translation ? { translation } : {}),
+      },
+      { status: 502, headers: wantKo ? { "Cache-Control": "no-store" } : undefined },
+    );
   }
 }
