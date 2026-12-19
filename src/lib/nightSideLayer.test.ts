@@ -428,7 +428,8 @@ describe("확대 시 야경 교체", () => {
     const bloom = m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-bloom")!;
     expect(ids.indexOf("night-road-bloom")).toBeLessThan(ids.indexOf("night-road-glow-major"));
     expect(bloom.lite).toBeFalsy();
-    expect(bloom.max).toBeLessThan(0.3);
+    // 2026-12-19 23:05 확대 광도 상향으로 0.28→0.5 (길 선 상한 1.0보다 낮게 유지)
+    expect(bloom.max).toBeLessThan(0.55);
   });
 
   it("레이어 id 목록은 명세와 같은 순서로 맞는다", async () => {
@@ -629,6 +630,112 @@ describe("밤 음영 타일 최적화 — LUT 재사용·저해상도 굽기·�
   });
 });
 
+describe("확대 구간 야경 광도 — 줌 5~20에 검은 구멍이 없다", () => {
+  /** zoom 보간식을 그대로 푼다(값이 숫자인 식만) */
+  const zoomValue = (expr: unknown, zoom: number): number => {
+    if (typeof expr === "number") return expr;
+    const arr = expr as [string, unknown, unknown, number, number];
+    if (arr[0] !== "interpolate") return NaN;
+    const stops: [number, number][] = [];
+    for (let i = 3; i < arr.length; i += 2) stops.push([arr[i] as number, arr[i + 1] as number]);
+    if (zoom <= stops[0][0]) return stops[0][1];
+    for (let i = 1; i < stops.length; i += 1) {
+      if (zoom <= stops[i][0]) {
+        const [a, b] = [stops[i - 1], stops[i]];
+        return a[1] + ((b[1] - a[1]) * (zoom - a[0])) / (b[0] - a[0]);
+      }
+    }
+    return stops[stops.length - 1][1];
+  };
+
+  it("확대용 불빛(도로선·번짐·가로등·건물)은 줌 8 이상 어디서나 상당한 세기로 켜져 있다", async () => {
+    const m = await import("./nightSideLayer");
+    const peak = (spec: (typeof m.CITY_GLOW_SPECS)[number]) => spec.max;
+    // 한밤(weight 1)에서 레이어별 최대 불투명도
+    const at = (id: string, z: number) => {
+      const spec = m.CITY_GLOW_SPECS.find((s) => s.id === id)!;
+      return zoomValue(m.cityGlowOpacity(spec, 1), z);
+    };
+    // 2026-12-19 23:05: 도로선 세 종류는 1.0까지, 번짐 0.5, 가로등·건물 점은 0.8 이상
+    expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-glow-major")!)).toBeCloseTo(1, 3);
+    expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-glow-mid")!)).toBeCloseTo(1, 3);
+    expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-glow-minor")!)).toBeCloseTo(1, 3);
+    expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-bloom")!)).toBeCloseTo(0.5, 3);
+    for (const id of ["night-lamps-a", "night-lamps-b", "night-lamps-major", "night-building-dots"]) {
+      expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === id)!), id).toBeGreaterThanOrEqual(0.8);
+    }
+    // 줌 8.5부터 간선도로 불빛이 이미 절반 넘게 켜지고, 줌 9.5부터는 도로선 세 종류가 모두 붙는다
+    expect(at("night-road-glow-major", 8.5)).toBeGreaterThan(0.9);
+    expect(at("night-road-glow-mid", 9.5)).toBeGreaterThan(0.8);
+    expect(at("night-road-glow-minor", 9.8)).toBeGreaterThan(0.6);
+    // 줌 12~20: 선·점·건물 불빛이 꺼지는 구간이 없다(약한 기기 제외)
+    for (let z = 12; z <= 20; z += 0.5) {
+      const sum = ["night-road-glow-major", "night-road-glow-mid", "night-road-glow-minor", "night-lamps-a", "night-lamps-b", "night-lamps-major", "night-building-dots"].reduce(
+        (acc, id) => acc + at(id, z),
+        0,
+      );
+      expect(sum, `줌 ${z}`).toBeGreaterThan(4);
+    }
+  });
+
+  it("전역 야경이 바탕지도 불빛으로 넘어가는 줌 5~13에서 켜진 층이 끊기지 않는다", async () => {
+    const g = await import("./nightLightsGlobal");
+    const m = await import("./nightSideLayer");
+    const sun = { lat: -23.4, lon: -31.2 };
+    const globalOpacity = (spec: (typeof g.NIGHT_LIGHTS_GLOBAL_SPECS)[number], z: number) => {
+      const expr = g.nightLightsGlobalOpacity(spec, sun) as unknown[];
+      // ["interpolate", ["linear"], ["zoom"], z, valueExpr, ...] — 밤(weight 1) 기준 값만 본다
+      const stops: [number, number][] = [];
+      for (let i = 3; i < expr.length; i += 2) {
+        const v = expr[i + 1];
+        stops.push([expr[i] as number, typeof v === "number" ? v : (Number((v as unknown[])[1]) as number)]);
+      }
+      if (z <= stops[0][0]) return stops[0][1];
+      for (let i = 1; i < stops.length; i += 1) {
+        if (z <= stops[i][0]) {
+          const [a, b] = [stops[i - 1], stops[i]];
+          return a[1] + ((b[1] - a[1]) * (z - a[0])) / (b[0] - a[0]);
+        }
+      }
+      return stops[stops.length - 1][1];
+    };
+    // 히트맵 세기까지 곱한 실제 밝기(밤 weight 1)
+    const heat = g.NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.kind === "heatmap")!;
+    const heatIntensity = heat.paint["heatmap-intensity"] as unknown[];
+    const heatAt = (z: number) => zoomValue(heatIntensity, z) * globalOpacity(heat, z);
+    // 예전에는 줌 6에서 히트맵 세기가 0.35로 떨어진 뒤 줌 7~8에서 거의 0이었다
+    for (const z of [5, 6, 7, 8]) expect(heatAt(z), `히트맵 줌 ${z}`).toBeGreaterThan(0.12);
+    // 줌 6~12에서 전역 층(도시 점·도시 둘레·길) 중 최소 하나는 확실히 켜져 있다
+    for (let z = 6; z <= 12; z += 0.25) {
+      const top = Math.max(
+        ...g.NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.kind !== "heatmap").map((s) => globalOpacity(s, z)),
+      );
+      expect(top, `줌 ${z}`).toBeGreaterThan(0.15);
+    }
+    // 줌 10~12에서 도시 점·둘레 불빛이 살아 있고, 바탕지도 길 불빛(1.0)과 겹쳐 이어진다
+    const core = g.NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-places-core")!;
+    expect(globalOpacity(core, 10.5)).toBeGreaterThan(0.4);
+    expect(globalOpacity(core, 12)).toBeGreaterThan(0.15);
+    expect(globalOpacity(core, 13)).toBe(0);
+    // 가로등 점이 전역 불빛보다 먼저 켜져 빈 구간이 없다
+    const lampMajor = m.CITY_GLOW_SPECS.find((s) => s.id === "night-lamps-major")!;
+    expect(lampMajor.fadeFrom).toBeLessThanOrEqual(10);
+  });
+
+  it("가로등 점 이미지의 심지가 밝고 번짐이 넓어 확대해도 점이 또렷하다", async () => {
+    const m = await import("./nightSideLayer");
+    const img = m.nightLampSprite();
+    const mid = Math.floor(img.width / 2);
+    const alphaAt = (dx: number) => img.data[(mid * img.width + (mid + dx)) * 4 + 3];
+    // 가운데는 꽉 찬 밝기(255 근처), 바깥 2px도 번짐이 남는다(2026-12-19 23:05 광도 상향)
+    expect(alphaAt(0)).toBeGreaterThanOrEqual(250);
+    expect(alphaAt(2)).toBeGreaterThanOrEqual(95); // 예전 0.55번짐·0.2심지에서 약 82 → 95 이상
+    expect(alphaAt(4)).toBeLessThan(alphaAt(2));
+    expect(alphaAt(4)).toBeGreaterThan(10); // 예전엔 4px 바깥이 거의 0이었다
+    expect(img.data[3]).toBe(0); // 모서리는 투명
+  });
+});
+
 describe("인텔(다크) 톤 낮/밤 음영", () => {
   it("인텔 타일 주소는 intel-sun 호스트로 톤을 싣고 다시 풀린다", () => {
     const url = nightShadeTileUrl(sun, "intel");
@@ -649,7 +756,9 @@ describe("인텔(다크) 톤 낮/밤 음영", () => {
     expect(intel.r + intel.g + intel.b).toBeLessThan(terrain.r + terrain.g + terrain.b);
     expect(intel.a).toBeGreaterThanOrEqual(terrain.a);
     expect(INTEL_NIGHT_SHADE_ALPHA).toBeGreaterThan(NIGHT_SHADE_ALPHA);
-    expect(intel.r + intel.g + intel.b).toBeLessThan(20);
+    // 2026-12-19 23:05 "인텔모드도 야경 지형모드 급"으로 밤 바탕을 [1,3,8]→[3,6,12]로 올렸다(합 21, 지형 [3,6,15] 24보다 어둡다)
+    expect(intel.r + intel.g + intel.b).toBeLessThan(24);
+    expect(intel.r + intel.g + intel.b).toBeGreaterThan(19);
   });
 
   it("인텔 낮은 위성색 없이 짙은 다크 슬레이트·네이비 — 밤보다 밝되 어두운 톤을 지킨다", () => {

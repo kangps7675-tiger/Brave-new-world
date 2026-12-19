@@ -60,8 +60,8 @@ export const NIGHT_SHADE_ALPHA = 0.94;
 export const CITY_GLOW_LAYER_ID = "night-city-glow";
 /** 시가지 불빛의 따뜻한 색 — 야경 위성 사진의 나트륨등 색에 맞춘다 */
 export const CITY_GLOW_COLOR = "#ffc66e";
-/** 한밤의 시가지 바탕 면 불투명도 상한. 길·건물 불빛이 주인공이라 옅게 깐다 */
-export const CITY_GLOW_MAX_OPACITY = 0.08;
+/** 한밤의 시가지 바탕 면 불투명도 상한. 길·건물 불빛이 주인공이라 옅게 깐다(2026-12-19 23:05 확대 광도 상향: 0.08→0.16) */
+export const CITY_GLOW_MAX_OPACITY = 0.16;
 
 /**
  * 확대 야경 — 위성 사진은 줌 8에서 끝나므로 그 위는 바탕지도 벡터로 그린다.
@@ -133,9 +133,10 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["residential", "commercial", "retail", "industrial"]]],
     minzoom: 6.5,
     fadeFrom: 6.5,
-    fadeTo: 8.5,
-    fadeOutFrom: 10.5,
-    fadeOutTo: 12.5,
+    fadeTo: 8,
+    fadeOutFrom: 11.5,
+    fadeOutTo: 13.5,
+    // 2026-12-19 23:05 "야경 확대해도 밝게 보였으면 해": 0.08→0.16. 바탕 시가지 면이 밤에 꺼진 검정으로 남지 않게 두 배로 올렸다
     max: CITY_GLOW_MAX_OPACITY,
     color: ["match", ["get", "class"], "residential", "#ffb15c", ["commercial", "retail"], "#d9ebff", "industrial", "#e4ffbf", "#ffc66e"],
   },
@@ -151,11 +152,12 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     ],
     minzoom: 7.2,
     fadeFrom: 7.2,
-    fadeTo: 9.5,
-    max: 0.28,
+    fadeTo: 8.6,
+    // 2026-12-19 23:05 확대 광도 상향: 0.28→0.5, 줌 12 폭 6→8·번짐 6→8로 시가지가 한 덩어리로 밝게 보이게
+    max: 0.5,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ff9a3c", "primary", "#ffab55", "#ffb86a"],
-    width: ["interpolate", ["linear"], ["zoom"], 9, 2.4, 12, 6, 15, 10.5, 18, 18],
-    blur: ["interpolate", ["linear"], ["zoom"], 9, 4, 12, 6, 15, 9],
+    width: ["interpolate", ["linear"], ["zoom"], 9, 3.2, 12, 8, 15, 14, 18, 24],
+    blur: ["interpolate", ["linear"], ["zoom"], 9, 5, 12, 8, 15, 11],
   },
   {
     id: "night-road-glow-major",
@@ -164,12 +166,13 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]],
     minzoom: 7.2,
     fadeFrom: 7.2,
-    fadeTo: 8.8,
-    max: 0.9,
+    fadeTo: 8.2,
+    // 2026-12-19 23:05 확대 광도 상향: 0.9→1.0, 줌 12 폭 2.1→2.9·줌 16 4.9→5.8, 번짐도 함께 올려 확대해도 간선도로가 굵고 밝게 남는다
+    max: 1,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ffc061", "primary", "#ffe3a6", "#fff0cf"],
     lite: true,
-    width: ["interpolate", ["linear"], ["zoom"], 8, 0.9, 12, 2.1, 16, 4.9],
-    blur: ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 2],
+    width: ["interpolate", ["linear"], ["zoom"], 8, 1.2, 12, 2.9, 16, 5.8, 20, 10],
+    blur: ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 2.4, 20, 3.6],
   },
   {
     id: "night-road-glow-mid",
@@ -178,12 +181,13 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["secondary", "tertiary"]]],
     minzoom: 8.2,
     fadeFrom: 8.2,
-    fadeTo: 9.6,
-    max: 0.85,
+    fadeTo: 9.2,
+    // 2026-12-19 23:05 확대 광도 상향: 0.85→1.0, 폭·번짐을 30~40% 올렸다
+    max: 1,
     color: ["match", ["get", "class"], "secondary", "#ffe9bd", "#fff6e2"],
     lite: true,
-    width: ["interpolate", ["linear"], ["zoom"], 10, 0.68, 14, 1.65, 17, 3],
-    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.5, 16, 1.6],
+    width: ["interpolate", ["linear"], ["zoom"], 10, 0.95, 14, 2.2, 17, 3.8, 20, 6],
+    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.7, 16, 2, 20, 2.8],
   },
   {
     id: "night-road-glow-minor",
@@ -192,11 +196,12 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["minor", "service"]]],
     minzoom: 8.6,
     fadeFrom: 8.6,
-    fadeTo: 10,
-    max: 0.8,
+    fadeTo: 9.6,
+    // 2026-12-19 23:05 확대 광도 상향: 0.8→1.0, 폭·번짐을 30~40% 올렸다(골목 길이 확대 중에 실오라기처럼 얇아지지 않게)
+    max: 1,
     color: ["match", ["get", "class"], "service", "#eef6ff", "#ffe3b8"],
-    width: ["interpolate", ["linear"], ["zoom"], 10, 0.53, 13, 0.9, 15, 1.5, 18, 3],
-    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.4, 17, 1.4],
+    width: ["interpolate", ["linear"], ["zoom"], 10, 0.8, 13, 1.4, 15, 2.2, 18, 4, 20, 6],
+    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.6, 17, 1.9, 20, 2.6],
     lite: true,
   },
   {
@@ -208,13 +213,14 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["secondary", "tertiary", "minor", "service"]]],
     minzoom: 10,
     fadeFrom: 10,
-    fadeTo: 12,
-    max: 0.8,
+    fadeTo: 11.5,
+    // 2026-12-19 23:05 확대 광도 상향: 0.8→0.92, 점 크기를 30% 올려(줌 12 0.48→0.6·줌 15 0.84→1.05) 가로등 점줄이 밝게 이어지게
+    max: 0.92,
     symbol: {
       placement: "line",
       // 줌 14 아래는 한 칸이 너무 넓어 미터 간격을 지킬 수 없으니 px 간격을 조금씩 줄여 확대할수록 촘촘해지게 한다.
       spacing: ["interpolate", ["linear"], ["zoom"], 11, 5, 12, 4.2, 13, 3.6, 14, 3, 15, 6, 16, 12, 17, 24],
-      size: ["interpolate", ["linear"], ["zoom"], 11, 0.32, 12, 0.48, 13.8, 0.68, 15, 0.84, 17, 1.12, 19, 1.44],
+      size: ["interpolate", ["linear"], ["zoom"], 11, 0.42, 12, 0.6, 13.8, 0.85, 15, 1.05, 17, 1.4, 19, 1.9, 20, 2.2],
       image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "primary", "night-lamp-amber", "secondary", "night-lamp-amber", "tertiary", "night-lamp-warm", "minor", "night-lamp-warm", "night-lamp-cool"],
     },
   },
@@ -226,12 +232,13 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["secondary", "tertiary", "minor", "service"]]],
     minzoom: 11.5,
     fadeFrom: 11.5,
-    fadeTo: 13,
-    max: 0.55,
+    fadeTo: 12.5,
+    // 2026-12-19 23:05 확대 광도 상향: 0.55→0.8, 점 크기 30% 상향
+    max: 0.8,
     symbol: {
       placement: "line",
       spacing: ["interpolate", ["linear"], ["zoom"], 12.5, 6.5, 13, 5.6, 14, 4.3, 15, 8.6, 16, 17.2, 17, 34.4],
-      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.32, 13.8, 0.56, 15, 0.68, 17, 0.88, 19, 1.24],
+      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.42, 13.8, 0.72, 15, 0.9, 17, 1.2, 19, 1.7, 20, 2],
       image: ["match", ["get", "class"], ["secondary", "tertiary"], "night-lamp-warm", "minor", "night-lamp-cool", "night-lamp-green"],
     },
   },
@@ -243,12 +250,13 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]],
     minzoom: 9.5,
     fadeFrom: 9.5,
-    fadeTo: 11.5,
-    max: 0.8,
+    fadeTo: 11,
+    // 2026-12-19 23:05 확대 광도 상향: 0.8→0.94, 점 크기를 30% 올려(줌 13.5 0.68→0.88) 큰 길 가로등이 먼저 밝게 들어온다
+    max: 0.94,
     symbol: {
       placement: "line",
       spacing: ["interpolate", ["linear"], ["zoom"], 10.5, 7, 12, 6, 14, 5, 15, 10, 16, 20, 17, 40],
-      size: ["interpolate", ["linear"], ["zoom"], 10.5, 0.4, 13.5, 0.68, 17, 1.2, 19, 1.7],
+      size: ["interpolate", ["linear"], ["zoom"], 10.5, 0.5, 13.5, 0.88, 17, 1.45, 19, 2, 20, 2.3],
       image: ["match", ["get", "class"], ["motorway", "trunk"], "night-lamp-sodium", "night-lamp-amber"],
     },
     lite: true,
@@ -261,11 +269,12 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: null,
     minzoom: 12.5,
     fadeFrom: 12.5,
-    fadeTo: 13.8,
-    max: 0.85,
+    fadeTo: 13.5,
+    // 2026-12-19 23:05 확대 광도 상향: 0.85→0.9, 점 크기 30% 상향
+    max: 0.9,
     symbol: {
       placement: "point",
-      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.36, 13.8, 0.6, 15, 0.96, 16, 1.32, 19, 2.1],
+      size: ["interpolate", ["linear"], ["zoom"], 12.5, 0.46, 13.8, 0.8, 15, 1.22, 16, 1.65, 19, 2.6, 20, 2.9],
       image: ["match", ["%", ["round", ["+", ["coalesce", ["id"], 0], ["*", ["coalesce", ["get", "render_height"], 0], 13]]], 8], [0, 1], "night-lamp-sodium", [2, 3], "night-lamp-amber", [4, 5], "night-lamp-warm", 6, "night-lamp-cool", "night-lamp-green"],
     },
   },
@@ -276,9 +285,10 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: null,
     minzoom: 12.5,
     fadeFrom: 12.5,
-    fadeTo: 14,
-    max: 0.1,
-    color: "#c98a3c",
+    fadeTo: 13.6,
+    // 2026-12-19 23:05 확대 광도 상향: 0.1→0.24, 바탕 건물 면도 따뜻한 빛을 받게 한다
+    max: 0.24,
+    color: "#d69a4a",
   },
 ];
 
@@ -317,10 +327,11 @@ export function nightLampSprite(
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const d = Math.hypot(x - c, y - c) / r; // 0 가운데 ~ 1 가장자리
-      const core = Math.exp(-((d / 0.2) ** 2)); // 밝은 심지
-      const bloom = Math.exp(-((d / 0.55) ** 2)) * 0.55; // 번짐
+      // 2026-12-19 23:05 확대 광도 상향: 심지 0.2→0.24, 번짐 0.55→0.6·0.55→0.62로 점 하나하나의 광도를 올려 가로등 점줄이 확대해도 밝게 읽힌다
+      const core = Math.exp(-((d / 0.24) ** 2)); // 밝은 심지
+      const bloom = Math.exp(-((d / 0.6) ** 2)) * 0.62; // 번짐
       const alpha = Math.max(0, Math.min(1, core + bloom)) * (d >= 1 ? 0 : 1);
-      const t = Math.min(1, core * 1.4); // 심지일수록 core 색에 가깝다
+      const t = Math.min(1, core * 1.6); // 심지일수록 core 색에 가깝다
       const i = (y * size + x) * 4;
       data[i] = Math.round(palette.bloom[0] + (palette.core[0] - palette.bloom[0]) * t);
       data[i + 1] = Math.round(palette.bloom[1] + (palette.core[1] - palette.bloom[1]) * t);
@@ -388,10 +399,10 @@ export const DAY_LIGHT_HIGH_GAMMA = 1.3;
  */
 export type NightShadeTone = "terrain" | "intel";
 
-/** 인텔 밤 바탕 — 위성 모드의 짙은 남색([3,6,15])보다 더 깊은 블랙 */
-export const INTEL_NIGHT_NAVY_RGB: readonly [number, number, number] = [1, 3, 8];
+/** 인텔 밤 바탕 — 위성 모드의 짙은 남색([3,6,15])보다 더 깊은 블랙. 2026-12-19 23:05 "인텔모드도 야경 지형모드 급"으로 한 단계 올렸다(합 21) */
+export const INTEL_NIGHT_NAVY_RGB: readonly [number, number, number] = [3, 6, 12];
 /** 인텔 한밤 음영 알파 — 지형(0.94)보다 더 눌러 야경 불빛이 또렷하게 뜬다 */
-export const INTEL_NIGHT_SHADE_ALPHA = 0.97;
+export const INTEL_NIGHT_SHADE_ALPHA = 0.95;
 /** 인텔 낮 햇빛 — 다크 슬레이트·네이비(따뜻한 흰빛을 쓰지 않는다) */
 export const INTEL_DAY_LIGHT_LOW_RGB: readonly [number, number, number] = [72, 96, 128];
 export const INTEL_DAY_LIGHT_HIGH_RGB: readonly [number, number, number] = [96, 128, 172];

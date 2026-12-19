@@ -239,6 +239,7 @@ import {
   nightLightsSourceKeysFor,
   placeCityGlowAboveNightLights,
   placeNightLightsAboveBlocs,
+  placeNightLightsAboveBuildings,
 } from "@/lib/nightLightsGlobal";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
@@ -343,7 +344,11 @@ function syncCloudCover(map: BasemapMapLike, on: boolean): void {
  * 밤 경계 — 켜져 있으면 지금 태양 위치로 음영을 맞춘다. 도시 불빛은 벡터 레이어라 아래 JSX가 올린다.
  * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
  */
-/** 베이스맵 모드 → 낮/밤 음영 톤 — 인텔은 위성색 없이 다크 슬레이트 낮 + 더 깊은 블랙 밤 */
+/**
+ * 베이스맵 모드 → 낮/밤 음영 톤 — 인텔은 위성색 없이 다크 슬레이트 낮 + 더 깊은 밤.
+ * 야경 불빛(NIGHT_LIGHTS_GLOBAL_SPECS·CITY_GLOW_SPECS·nightBuildingColor)은 두 모드가 같은 값을 써서
+ * 밝기가 바탕 모드에 따라 달라지지 않는다(2026-12-19 23:05 "인텔모드도 야경 지형모드 급" 점검).
+ */
 function nightToneForMode(mode: BasemapMode): NightShadeTone {
   return mode === "terrain" ? "terrain" : "intel";
 }
@@ -1111,6 +1116,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
         placeNightLightsAboveBlocs(map);
         placeCityGlowAboveNightLights(map);
+        // 3D 건물(인텔 줌 13·지형 줌 14부터)이 불빛을 덮지 않게 건물 바로 위로 올린다
+        placeNightLightsAboveBuildings(map, BASEMAP_LAYER_IDS.buildings);
         if (!ultraLite) {
           applyPaint(
             BASEMAP_LAYER_IDS.buildings,
