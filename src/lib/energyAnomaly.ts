@@ -16,6 +16,13 @@
 
 export const USGS_M45_DAY_URL =
   "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson";
+/** 천층 지진 속보용 — 최근 24시간 규모 2.5+ 전 지구 피드(무료, 키 없음). 깊이 0~5km·규모 4.0+만 쓴다. */
+export const USGS_M25_DAY_URL =
+  "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson";
+/** 천층으로 보는 깊이 상한(km) */
+export const SHALLOW_QUAKE_MAX_DEPTH_KM = 5;
+/** 천층 지진 속보 최소 규모 — 작은 채석장 발파·미소 지진을 거른다 */
+export const SHALLOW_QUAKE_MIN_MAGNITUDE = 4.0;
 export const FIRMS_GLOBAL_24H_URL =
   "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv";
 export const ENERGY_ANOMALY_SOURCE = "USGS · NASA FIRMS";
@@ -458,6 +465,19 @@ export function detectEnergyAnomalies(
     if (a.occurredAt !== b.occurredAt) return a.occurredAt < b.occurredAt ? 1 : -1;
     return a.id.localeCompare(b.id);
   });
+}
+
+/**
+ * 0~5km 천층 지진 후보 — 지진 유형만, 폭발·채석장 발파는 거른다.
+ * 최근순으로 돌려준다. 규모·깊이가 없으면 후보가 아니다(값을 지어내지 않는다).
+ */
+export function selectShallowQuakes(quakes: readonly UsgsQuake[]): UsgsQuake[] {
+  return quakes
+    .filter((q) => isEarthquakeType(q.type))
+    .filter((q) => q.depthKm != null && Number.isFinite(q.depthKm) && q.depthKm >= 0 && q.depthKm <= SHALLOW_QUAKE_MAX_DEPTH_KM)
+    .filter((q) => Number.isFinite(q.mag) && q.mag >= SHALLOW_QUAKE_MIN_MAGNITUDE)
+    .slice()
+    .sort((a, b) => b.timeMs - a.timeMs);
 }
 
 /** 전 세계 M5.5+ 지진 참고 목록. 큰 것부터. */

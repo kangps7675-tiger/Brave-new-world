@@ -14,13 +14,20 @@ import { openFilingA4 } from "@/lib/filingA4Store";
 import { openFilingsDock } from "@/lib/filingDockStore";
 import { openConditionalRulesPanel } from "@/lib/conditionalRulesFocus";
 import {
+  buildBreakingMarketChipsForSymbols,
   pickBreakingMarketChips,
   sparklinePoints,
   validSparkline,
   type BreakingMarketChip,
 } from "@/lib/breakingMarketLink";
-import { buildFlashReasonLine } from "@/lib/flashBannerInsight";
+import { buildAssetFlashInsight, buildFlashReasonLine } from "@/lib/flashBannerInsight";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
+import { openAssetCard } from "@/lib/assetCardFocus";
+import { assetHasOverlayChart } from "@/lib/assetFlashAlert";
+import {
+  PHYSICAL_ASSET_CAVEAT,
+  PHYSICAL_SIGNAL_CAVEAT,
+} from "@/lib/physicalAnomalyFlash";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import {
   formatTickerChangePercent,
@@ -123,8 +130,22 @@ export function activateFlashBanner(
     dismissFlashBanner(alert.id);
     return;
   }
+  // 물리 신호 — 지구본을 그 자리로 옮기고, 구조적으로 연결된 참고 자산이 있으면
+  // 시장 보드의 자산 상세 카드(차트·선행신호·시차 레이더)까지 바로 연다.
+  if (alert.physicalAnomaly) {
+    if (alert.lat != null && alert.lng != null) handlers.onFlyTo?.(alert.lat, alert.lng);
+    const first = alert.physicalAnomaly.relatedAssets[0];
+    if (first) openAssetCard(first);
+    dismissFlashBanner(alert.id);
+    return;
+  }
   if (alert.marketSurge) {
-    openCommodityOverlay(alert.marketSurge.symbol);
+    // 겹침 차트가 있는 원자재·금리 심볼은 기존 차트를, 나머지 개별 자산은 자산 상세 카드를 연다.
+    if (assetHasOverlayChart(alert.marketSurge.symbol)) {
+      openCommodityOverlay(alert.marketSurge.symbol);
+    } else {
+      openAssetCard(alert.marketSurge.symbol);
+    }
     dismissFlashBanner(alert.id);
     return;
   }
@@ -256,10 +277,16 @@ export function FlashAlertOverlay({
       activateFlashBanner(alert, { onFlyTo, onOpenBreakingDossier, onOpenMarket }),
     [onFlyTo, onOpenBreakingDossier, onOpenMarket],
   );
-  /** 속보 제목·본문에 실제로 걸리는 자산만 — 데이터가 없으면 빈 배열이다 */
+  /**
+   * 배너의 자산 칩 — 데이터가 없으면 빈 배열이다.
+   * 물리 신호는 assetSignalLink로 고른 «참고 노출 자산» 심볼만 직접 칩으로 세운다(억지로 글에서 찾지 않는다).
+   */
   const bannerChips = useMemo(() => {
-    if (!banner || banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive)
-      return [];
+    if (!banner) return [];
+    if (banner.physicalAnomaly) {
+      return buildBreakingMarketChipsForSymbols(banner.physicalAnomaly.relatedAssets, tickers ?? [], 4);
+    }
+    if (banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive) return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
     return pickBreakingMarketChips(text, tickers ?? []);
   }, [banner, tickers]);
@@ -355,7 +382,15 @@ export function FlashAlertOverlay({
             chips={bannerChips}
             sparkline={bannerSparkline}
             onOpen={() => openBanner(banner)}
-            onAssetOpen={(symbol) => activateBreakingAsset(banner, symbol, { onFlyTo })}
+            onAssetOpen={(symbol) => {
+              if (banner.physicalAnomaly) {
+                if (banner.lat != null && banner.lng != null) onFlyTo?.(banner.lat, banner.lng);
+                openAssetCard(symbol);
+                dismissFlashBanner(banner.id);
+                return;
+              }
+              activateBreakingAsset(banner, symbol, { onFlyTo });
+            }}
             onDismiss={() => dismissFlashBanner(banner.id)}
           />
         </div>
@@ -411,16 +446,20 @@ export function BreakingFlashBanner({
   );
   const hasCoords = alert.lat != null && alert.lng != null;
   const macro = alert.macro ?? null;
-  /** 실물 시장 급변 — 보라색 테두리·배지, 누르면 원자재×폴리마켓 겹침 차트 */
+  /** 실물 시장 급변 — 보라색 테두리·배지, 누르면 원자재×폴리마켓 겹침 차트(또는 자산 상세 카드) */
   const surge = alert.marketSurge ?? null;
+  /** 물리 신호 — 연한 주황(orange-300) 배너, 문구는 «원인 미확인 · 물리 신호 급증» */
+  const physical = alert.physicalAnomaly ?? null;
+  const surgeHasOverlay = surge ? assetHasOverlayChart(surge.symbol) : false;
+  const assetInsight = surge ? buildAssetFlashInsight(surge, en ? "en" : "ko") : null;
   /** 보통 속보는 좌표가 없어도 누르면 양피지 사건 파일이 열린다 */
   const ruleAlert = alert.category === "rule";
-  const opensDossier = !surge && !macro && alert.kind !== "market_surge" && !ruleAlert;
+  const opensDossier = !surge && !macro && !physical && alert.kind !== "market_surge" && !ruleAlert; 
   /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
   const gold = !surge && !macro && flashTone(alert) === "gold";
   /** 긴급공시·무기수출 — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
   const filing = alert.category === "filing";
-  const clickable = hasCoords || macro != null || surge != null || opensDossier || filing || ruleAlert;
+  const clickable = hasCoords || macro != null || surge != null || physical != null || opensDossier || filing || ruleAlert;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 해협·자산·예측시장 신호가 걸리면 맥락 한 줄, 없으면 분류 · 발행처 */
   const reason = buildFlashReasonLine(alert, { lang: en ? "en" : "ko", chips });
@@ -453,10 +492,22 @@ export function BreakingFlashBanner({
       ? en
         ? "Open my rules →"
         : "내 조건 경보 열기 →"
+      : physical
+    ? physical.relatedAssets.length > 0
+      ? en
+        ? "Open asset card →"
+        : "자산 카드 열기 →"
+      : en
+        ? "Show on globe →"
+        : "지구본에서 보기 →"
       : surge
-    ? en
-      ? "Open overlap chart →"
-      : "겹침 차트 열기 →"
+    ? surgeHasOverlay
+      ? en
+        ? "Open overlap chart →"
+        : "겹침 차트 열기 →"
+      : en
+        ? "Open asset card →"
+        : "자산 카드 열기 →"
     : macro
       ? en
         ? "Open macro report →"
@@ -472,10 +523,22 @@ export function BreakingFlashBanner({
       ? en
         ? "Open the cross-condition alerts panel"
         : "교차 조건 경보 칸 열기"
+      : physical
+    ? physical.relatedAssets.length > 0
+      ? en
+        ? "Open the related asset card and lead-lag radar"
+        : "연관 자산 카드·시차 레이더 열기"
+      : en
+        ? "Show the location on the globe"
+        : "지구본에서 위치 보기"
       : surge
-    ? en
-      ? "Open commodity × Polymarket overlap chart"
-      : "원자재·폴리마켓 겹침 차트 열기"
+    ? surgeHasOverlay
+      ? en
+        ? "Open commodity × Polymarket overlap chart"
+        : "원자재·폴리마켓 겹침 차트 열기"
+      : en
+        ? "Open the asset card and lead-lag radar"
+        : "자산 카드·시차 레이더 열기"
     : macro
       ? en
         ? "Open the macro report"
@@ -602,7 +665,39 @@ export function BreakingFlashBanner({
     </span>
   ) : null;
 
-  const body = surge ? (
+  const physicalBody = physical ? (
+    <>
+      <span className="mt-0.5 flex items-start gap-2">
+        <span
+          className="min-w-0 flex-1 block font-sans text-body font-bold leading-[1.3] text-[#fed7aa]"
+          data-flash-physical-caveat
+        >
+          {en ? PHYSICAL_SIGNAL_CAVEAT.en : PHYSICAL_SIGNAL_CAVEAT.ko}
+        </span>
+      </span>
+      <span className="mt-1 flex items-start gap-1" data-flash-physical-fact>
+        <span
+          aria-hidden
+          className="mt-[1px] shrink-0 bg-[#fdba74]/20 px-1 font-mono text-micro font-extrabold leading-[1.35] text-[#fdba74]"
+        >
+          {en ? physical.sensorEn : physical.sensorKo}
+        </span>
+        <span className="min-w-0 flex-1 font-sans text-micro font-medium leading-snug text-cv-text2">
+          {en ? physical.factEn : physical.factKo}
+        </span>
+      </span>
+      {coords ? (
+        <span className="mt-1 block font-mono text-micro leading-none text-cv-text3">
+          <span aria-hidden>⌖ </span>
+          {coords}
+        </span>
+      ) : null}
+    </>
+  ) : null;
+
+  const body = physical ? (
+    physicalBody
+  ) : surge ? (
     <>
       <span className="mt-0.5 flex items-center gap-2">
         <span
@@ -627,6 +722,19 @@ export function BreakingFlashBanner({
         </span>
         {spark ? <FlashBannerSpark data={spark.data} tone={spark.tone} width={96} height={28} /> : null}
       </span>
+      {assetInsight ? (
+        <span className="mt-1 flex items-start gap-1" data-flash-asset-insight>
+          <span
+            aria-hidden
+            className="mt-[1px] shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold leading-[1.35] text-cv-text2"
+          >
+            {en ? "WHY" : "왜"}
+          </span>
+          <span className="min-w-0 flex-1 font-sans text-micro font-bold leading-snug text-cv-text2">
+            {assetInsight}
+          </span>
+        </span>
+      ) : null}
       {marketLine ? (
         <span className="mt-1 flex items-start gap-1" data-breaking-flash-market>
           <span
@@ -713,7 +821,9 @@ export function BreakingFlashBanner({
       role="alert"
       data-breaking-flash-banner
       className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
-        retro
+        physical
+          ? "rounded-[2px] border border-orange-300/70 border-l-4 border-l-[#fb923c] bg-cv-termBg/95 shadow-[0_0_28px_rgba(253,186,116,0.30),0_12px_32px_rgba(0,0,0,0.55)]"
+          : retro
           ? "rounded-[2px] border border-teal-400/55 border-l-4 border-l-[#2dd4bf] bg-cv-termBg/95 shadow-[0_0_28px_rgba(45,212,191,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
           : filing
           ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
@@ -732,7 +842,9 @@ export function BreakingFlashBanner({
     >
       <span
         className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] ${
-          retro
+          physical
+            ? "rounded-[2px] border border-orange-300/70 bg-[#fdba74] text-[#1f1206]"
+            : retro
             ? "rounded-[2px] border border-teal-400/60 bg-teal-400/10 text-teal-300"
             : filing
             ? "border border-cyan-400/60 bg-cyan-400/10 text-cyan-300"
@@ -747,11 +859,15 @@ export function BreakingFlashBanner({
                   : "bg-cv-danger text-cv-bg"
         }`}
         data-breaking-flash-badge
-        data-flash-badge-tone={retro ? "followup" : gold ? "gold" : undefined}
+        data-flash-badge-tone={retro ? "followup" : physical ? "physical" : gold ? "gold" : undefined}
       >
         <LineIcon name={retro ? "clock" : gold ? "trend" : "bolt"} size={14} />
         {retro
           ? RETRO_COPY.badge[en ? "en" : "ko"]
+          : physical
+          ? en
+            ? "PHYSICAL SIGNAL"
+            : "물리 신호"
           : filing
           ? en
             ? "FILINGS · ARMS SALES"
@@ -795,9 +911,16 @@ export function BreakingFlashBanner({
           <div className="mt-1.5 flex flex-wrap items-center gap-1" data-breaking-flash-assets>
             <span
               aria-hidden
-              className="shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold leading-[1.35] text-cv-text2"
+              className="shrink-0 bg-[#fdba74]/15 px-1 font-mono text-micro font-extrabold leading-[1.35] text-[#fdba74]"
+              data-flash-physical-asset-caveat={physical ? "1" : undefined}
             >
-              {en ? "ASSETS" : "자산"}
+              {physical
+                ? en
+                  ? PHYSICAL_ASSET_CAVEAT.en
+                  : PHYSICAL_ASSET_CAVEAT.ko
+                : en
+                  ? "ASSETS"
+                  : "자산"}
             </span>
             {chips.map((chip) => (
               <BreakingAssetChip

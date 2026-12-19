@@ -350,8 +350,8 @@ const DISPATCH_AGENCY_EN: Record<string, string> = {
   IAEA: "the IAEA",
 };
 
-/** ISO2 국가 코드 → 마켓 핵심어 주체 id */
-const COUNTRY_SUBJECT_IDS: Record<string, string> = {
+/** ISO2 국가 코드 → 마켓 핵심어 주체 id (물리 신호의 지역→자산 연결도 같은 표를 쓴다) */
+export const COUNTRY_SUBJECT_IDS: Record<string, string> = {
   IR: "iran",
   IL: "israel",
   PS: "palestine",

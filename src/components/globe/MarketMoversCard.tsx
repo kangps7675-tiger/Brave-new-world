@@ -19,6 +19,7 @@ import { useLeadLagSignals } from "@/hooks/useLeadLagSignals";
 import { useDeferredMount } from "@/hooks/useDeferredMount";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
+import { getAssetCardRequest, subscribeAssetCard } from "@/lib/assetCardFocus";
 import { openDeepReport } from "@/lib/deepReportOpen";
 import type { AssetDeepReportTarget } from "@/lib/assetSignalLink";
 import {
@@ -161,6 +162,16 @@ export function MarketMoversCard({
   // 개별 자산 상세 카드로 크게 연 심볼
   const [detailSymbol, setDetailSymbol] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+
+  // Flash 배너(개별 자산 급등락·물리 신호의 참고 자산)에서 요청한 자산 상세 카드를 바로 연다
+  useEffect(() => {
+    const open = () => {
+      const req = getAssetCardRequest();
+      if (req) setDetailSymbol(req.symbol);
+    };
+    open();
+    return subscribeAssetCard(open);
+  }, []);
 
   useEffect(() => {
     let alive = true;

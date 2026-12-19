@@ -53,12 +53,34 @@ const FIRMS_CSV = [
   "25.94,49.68,300.0,0.4,0.4,2026-12-17,0020,N20,nominal,2.0NRT,280.0,4.2,D",
 ].join("\n");
 
+function shallowFeed() {
+  return {
+    type: "FeatureCollection",
+    metadata: { title: "USGS Magnitude 2.5+ Earthquakes, Past Day" },
+    features: [
+      // 깊이 10km — 천층(0~5km) 아님
+      usgsFeature({ id: "sh-deep-1", mag: 4.8, lng: 121.7, lat: 23.9, time: Date.parse("2026-12-18T09:00:00Z") }),
+    ],
+  };
+}
+
 function mockFetch(handlers: {
   usgs?: () => Response | Promise<Response>;
   firms?: () => Response | Promise<Response>;
+  m25?: () => Response | Promise<Response>;
 }) {
   return vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
+    if (url === "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson") {
+      return Promise.resolve(
+        handlers.m25
+          ? handlers.m25()
+          : new Response(JSON.stringify(shallowFeed()), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }),
+      );
+    }
     if (url === "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson") {
       return Promise.resolve(
         handlers.usgs
@@ -215,8 +237,8 @@ describe("GET /api/layers/energy-anomalies", () => {
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
     expect(second.anomalies).toHaveLength(2);
-    // USGS 1회 + FIRMS 1회
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // USGS 4.5 피드 1회 + FIRMS 1회 + USGS 2.5 천층 피드 1회
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("상류가 실패하면 ok:false·빈 목록·no-store로 답하고 가짜 경보를 만들지 않는다", async () => {

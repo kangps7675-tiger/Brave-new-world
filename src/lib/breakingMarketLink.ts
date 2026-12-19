@@ -130,6 +130,50 @@ function chipOf(ticker: StockTickerItem | undefined, theme: BreakingMarketThemeI
 export const BREAKING_MARKET_CHIP_MAX = 2;
 
 /**
+ * 물리 신호 Flash가 «참고 노출 자산» 심볼을 직접 지정해 칩을 만들 때 쓰는 사안 표.
+ * 칩 표시는 심볼·등락률·스파크라인만 쓰므로 이 값은 분류 메타데이터일 뿐이다.
+ */
+const SYMBOL_CHIP_THEME: Record<string, BreakingMarketThemeId> = {
+  "CL=F": "middle-east",
+  "BZ=F": "middle-east",
+  "HO=F": "middle-east",
+  "RB=F": "middle-east",
+  "^OVX": "middle-east",
+  "NG=F": "europe-energy",
+  "ZW=F": "russia-ukraine",
+  "ZC=F": "russia-ukraine",
+  "ZS=F": "russia-ukraine",
+  "HG=F": "china-trade",
+  "GC=F": "gold",
+  "^VIX": "vix",
+};
+
+/**
+ * 지정한 심볼 순서대로 칩을 만든다 — `/api/stock-tickers` 응답에 실제로 있는 심볼 가운데
+ * 등락률·스파크라인(2점 이상)이 있는 것만. 없는 자산은 칩을 만들지 않는다(지어내지 않는다).
+ * 물리 신호 Flash의 «참고 노출 자산 · 직접 인과 미확인» 칩이 이 함수를 쓴다.
+ */
+export function buildBreakingMarketChipsForSymbols(
+  symbols: readonly string[],
+  tickers: readonly StockTickerItem[],
+  max: number = 4,
+): BreakingMarketChip[] {
+  if (symbols.length === 0 || tickers.length === 0 || max <= 0) return [];
+  const bySymbol = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
+  const out: BreakingMarketChip[] = [];
+  const seen = new Set<string>();
+  for (const symbol of symbols) {
+    if (out.length >= max) break;
+    if (!symbol || seen.has(symbol)) continue;
+    seen.add(symbol);
+    const theme = SYMBOL_CHIP_THEME[symbol] ?? "middle-east";
+    const chip = chipOf(bySymbol.get(symbol), theme);
+    if (chip) out.push(chip);
+  }
+  return out;
+}
+
+/**
  * 속보 글 → 배너에 세울 대표 자산 1~2개.
  *
  * 사안마다 한 종목씩 번갈아 고른다. 두 사안이 걸린 글이면 「브렌트유 + 금」처럼 서로 다른

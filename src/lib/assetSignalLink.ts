@@ -32,6 +32,7 @@ export type AssetClassId =
   | "vol-broad"
   | "vol-gold"
   | "defense"
+  | "semis"
   | "other";
 
 export type AssetProfile = {
@@ -329,6 +330,191 @@ for (const symbol of DEFENSE_SYMBOLS) {
     defaultIssueId:
       symbol === "012450.KS" || symbol === "047810.KS" ? "dprk-nuclear" : "allied-nuclear",
   };
+}
+
+/**
+ * 반도체 — 대만해협·수출통제에 바로 닿는 자산.
+ * 기존 PROFILES는 원자재·환율·방산만 덮어서 TSM·NVDA가 «other»(전방위 거시)로 떨어졌다.
+ * 개별 자산 Flash·물리 신호 자산 연결에서 대만해협 이상이 TSMC·반도체로 바로 이어지게 표를 채운다.
+ * (사실 경계: 반도체 공급망의 구조적 노출이지, 어떤 사건이 주가를 움직였다는 인과는 아니다.)
+ */
+const SEMIS_SYMBOLS = ["TSM", "NVDA", "SMH", "ASML"] as const;
+const KOREA_SEMIS_SYMBOLS = ["005930.KS", "000660.KS"] as const;
+
+for (const symbol of SEMIS_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "semis",
+    whyKo: "대만해협·반도체 공급망",
+    whyEn: "Taiwan Strait and semiconductor supply chain",
+    chokepoints: ["taiwan-strait", "taiwan", "china"],
+    dispatchBadges: ["BIS"],
+    dispatchRegions: ["china", "taiwan"],
+    frontlineSubjects: ["china", "taiwan"],
+    defaultIssueId: "taiwan-strait",
+  };
+}
+
+for (const symbol of KOREA_SEMIS_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "semis",
+    whyKo: "반도체 공급망·수출통제",
+    whyEn: "semiconductor supply chain and export controls",
+    chokepoints: ["taiwan-strait", "taiwan", "china"],
+    dispatchBadges: ["BIS"],
+    dispatchRegions: ["china", "taiwan", "south-korea", "north-korea"],
+    frontlineSubjects: ["china", "taiwan", "north-korea", "south-korea"],
+    defaultIssueId: "taiwan-strait",
+  };
+}
+
+PROFILES["^TWII"] = {
+  id: "semis",
+  whyKo: "대만해협·반도체",
+  whyEn: "Taiwan Strait and semiconductors",
+  chokepoints: ["taiwan-strait", "taiwan", "china"],
+  dispatchBadges: ["BIS"],
+  dispatchRegions: ["china", "taiwan"],
+  frontlineSubjects: ["china", "taiwan"],
+  defaultIssueId: "taiwan-strait",
+};
+
+PROFILES["^KS11"] = {
+  id: "index",
+  whyKo: "한반도 리스크·수출통제",
+  whyEn: "Korean Peninsula risk and export controls",
+  chokepoints: ["taiwan-strait", "taiwan", "china"],
+  dispatchBadges: ["BIS", "UN", "OFAC"],
+  dispatchRegions: ["north-korea", "south-korea", "china", "taiwan"],
+  frontlineSubjects: ["north-korea", "south-korea", "china", "taiwan"],
+  defaultIssueId: "dprk-nuclear",
+};
+
+/**
+ * 개별 자산 Flash와 물리 신호의 «참고 노출 자산»이 보는 심볼 목록.
+ * 모두 `/api/stock-tickers`가 이미 받아 오는 무료 시세다(추가 유료 API 0원).
+ */
+export const ASSET_LINK_WATCHLIST: readonly string[] = [
+  "CL=F",
+  "BZ=F",
+  "HO=F",
+  "RB=F",
+  "NG=F",
+  "^OVX",
+  "GC=F",
+  "SI=F",
+  "HG=F",
+  "PL=F",
+  "PA=F",
+  "^GVZ",
+  "ZW=F",
+  "ZC=F",
+  "ZS=F",
+  ...SEMIS_SYMBOLS,
+  ...KOREA_SEMIS_SYMBOLS,
+  ...DEFENSE_SYMBOLS,
+  "DX-Y.NYB",
+  "JPY=X",
+  "CHF=X",
+  "KRW=X",
+  "CNY=X",
+  "TWD=X",
+  "AUDUSD=X",
+  "EURUSD=X",
+  "GBPUSD=X",
+  "ILS=X",
+  "^TWII",
+  "^KS11",
+  "^VIX",
+];
+
+export type DirectAssetLink = {
+  symbol: string;
+  whyKo: string;
+  whyEn: string;
+  /** 어느 규칙으로 걸렸나 — 테스트·화면이 근거를 밝히는 데 쓴다 */
+  via: "power" | "gas" | "chokepoint" | "region" | "frontline";
+};
+
+/**
+ * 지역·주체 id에 «구조적으로 직접 닿는» 자산만 고른다 — 물리 신호 Flash의 참고 노출 자산.
+ *
+ * assetSignalLink의 자산 프로필(chokepoints·dispatchRegions·frontlineSubjects·power·gas)만 본다.
+ * `frontlineSubjects: ["*"]`(금·변동성·방산처럼 어떤 전선에도 걸리는 묶음)는 지역 매칭에서 제외한다 —
+ * 아무 지역에나 금·방산을 갖다 붙이면 팩트가 왜곡된다.
+ * 전력망 신호처럼 `kinds: ["power"]`를 넘기면 profile.power가 참인 자산(천연가스·유로·파운드)만 본다.
+ * 뚜렷한 연결이 없으면 빈 배열이다 — 자산 칩을 지어내지 않는다.
+ */
+export function assetsLinkedToSubjects(
+  subjects: readonly string[],
+  options: {
+    kinds?: readonly string[];
+    classes?: readonly AssetClassId[];
+    symbols?: readonly string[];
+    max?: number;
+  } = {},
+): DirectAssetLink[] {
+  const wanted = new Set(subjects.map((s) => s.trim()).filter(Boolean));
+  if (wanted.size === 0) return [];
+  const symbols = options.symbols ?? ASSET_LINK_WATCHLIST;
+  const kinds = options.kinds ? new Set(options.kinds) : null;
+  const classes = options.classes ? new Set(options.classes) : null;
+  const byClass = new Map<AssetClassId, DirectAssetLink[]>();
+  for (const symbol of symbols) {
+    const profile = assetProfileFor(symbol);
+    if (classes && !classes.has(profile.id)) continue;
+    let via: DirectAssetLink["via"] | null = null;
+    if (kinds?.has("power") && profile.power) via = "power";
+    else if (kinds?.has("energy") && profile.gas) via = "gas";
+    else if (profile.chokepoints?.some((id) => wanted.has(id))) via = "chokepoint";
+    else if (profile.dispatchRegions?.some((id) => wanted.has(id))) via = "region";
+    else if (
+      profile.frontlineSubjects &&
+      !profile.frontlineSubjects.includes("*") &&
+      profile.frontlineSubjects.some((id) => wanted.has(id))
+    ) {
+      via = "frontline";
+    }
+    if (!via) continue;
+    const bucket = byClass.get(profile.id) ?? [];
+    bucket.push({ symbol, whyKo: profile.whyKo, whyEn: profile.whyEn, via });
+    byClass.set(profile.id, bucket);
+  }
+  // 자산 묶음(class)을 번갈아 내보낸다 — 반도체 지역이면 반도체만, 산유국이면 원유만 쏠리지 않게.
+  const classOrder: AssetClassId[] = [
+    "oil",
+    "gas",
+    "semis",
+    "defense",
+    "grains",
+    "metals",
+    "copper",
+    "fx-krw",
+    "fx-china",
+    "fx-eur",
+    "fx-gbp",
+    "fx-usd",
+    "fx-ils",
+    "index",
+    "vol-oil",
+    "vol-gold",
+    "vol-broad",
+    "rates",
+    "other",
+  ];
+  const buckets = classOrder.map((id) => byClass.get(id) ?? []).filter((list) => list.length > 0);
+  const out: DirectAssetLink[] = [];
+  for (let round = 0; out.length < (options.max ?? Number.POSITIVE_INFINITY); round += 1) {
+    let added = false;
+    for (const bucket of buckets) {
+      const link = bucket[round];
+      if (!link) continue;
+      out.push(link);
+      added = true;
+      if (out.length >= (options.max ?? Number.POSITIVE_INFINITY)) break;
+    }
+    if (!added) break;
+  }
+  return out;
 }
 
 export function assetProfileFor(symbol: string): AssetProfile {

@@ -6,6 +6,7 @@ import { getLoadingShaderPlan } from "@/lib/renderTier";
 import { releaseWebglContext } from "@/lib/webglSupport";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { useLandingLanguage } from "@/lib/landingLanguage";
+import { betaNoticeText } from "@/lib/betaNotice";
 
 /**
  * 환영 편지와 같은 이름 설명.
@@ -627,6 +628,27 @@ export function GlobeLoadingScreen({
           }}
         >
           {waitingForMap ? status.map : (status.stages[clamped < 35 ? 0 : clamped < 75 ? 1 : 2] ?? status.wait)}
+        </p>
+        {/* Beta 속도 안내 — 첫 응답이 느린 이유를 솔직하게 적어 방문자가 고장으로 읽지 않게 한다 */}
+        <p
+          data-beta-speed-notice
+          style={{
+            margin: "1.25rem 0 0",
+            padding: "0.35rem 0.85rem",
+            borderRadius: "9999px",
+            border: "1px solid rgba(251, 191, 36, 0.38)",
+            background: "rgba(251, 191, 36, 0.08)",
+            textAlign: "center",
+            fontFamily: LOADING_PROSE_FONT,
+            fontSize: "0.8125rem",
+            fontWeight: 500,
+            lineHeight: 1.5,
+            letterSpacing: "0",
+            color: "#fde68a",
+            textShadow: "0 1px 8px rgba(0,0,0,0.85)",
+          }}
+        >
+          {betaNoticeText(lang)}
         </p>
       </div>
     </div>
