@@ -86,6 +86,17 @@ describe("StraitTransitPanel", () => {
     expect(html).toContain("이 해협의 국제통화기금(IMF) 항만 물동량 자료가 없습니다.");
   });
 
+  it("해협마다 「과거 유사 사건 리플레이」가 접힌 단추로 붙고, 처음에는 본문을 그리지 않는다", () => {
+    const html = renderPanel("ko", snapshotFrom(hormuzRows()));
+    expect(html).toContain('data-strait-replay-toggle="hormuz"');
+    expect(html.split('data-strait-replay-toggle="red_sea_suez"').length - 1).toBe(2);
+    expect(html).toContain('data-strait-replay-toggle="malacca"');
+    expect(html).toContain("과거 유사 사건 리플레이");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("data-strait-replay-body");
+    expect(html).not.toContain("data-strait-replay-loading");
+  });
+
   it("영어 화면에는 한국어가 새지 않는다", () => {
     const html = renderPanel("en", snapshotFrom(hormuzRows()));
     expect(html).toContain("Strait transit drop index");
@@ -93,6 +104,7 @@ describe("StraitTransitPanel", () => {
     expect(html).toContain("severe drop");
     expect(html).toContain("tanker -96.7%");
     expect(html).toContain("unverified");
+    expect(html).toContain("Past similar event replay");
     expect(/[가-힣]/.test(html)).toBe(false);
   });
 

@@ -48,13 +48,15 @@ function rowToEvent(row: typeof straitEventHistory.$inferSelect): StraitEvent {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const straitId = parseStraitId(url.searchParams.get("straitId"));
+  const straitId = parseStraitId(
+    url.searchParams.get("straitId") ?? url.searchParams.get("strait"),
+  );
   const eventId = url.searchParams.get("eventId");
 
   if (!straitId) {
     return NextResponse.json(
       {
-        error: "straitId required (hormuz|red_sea_suez|malacca)",
+        error: "straitId required (hormuz|red_sea_suez|malacca; strait accepted as alias)",
         sampleSize: 0,
         isSynthetic: false,
         dataThrough: null,

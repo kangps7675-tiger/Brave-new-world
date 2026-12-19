@@ -1,7 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StraitTransitClientSnapshot } from "@/hooks/useStraitTransit";
+import { setStraitReplayEnabled } from "@/lib/straitReplay/uiBridge";
+import {
+  replayStraitIdForTransit,
+  StraitReplaySection,
+} from "@/components/globe/StraitReplaySection";
 import {
   STRAIT_TRANSIT_ATTRIBUTION,
   STRAIT_TRANSIT_SOURCE,
@@ -67,6 +73,15 @@ function statusPctClass(status: StraitTransitStatus): string {
 export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: Props) {
   const en = lang === "en";
   const rows = sortStraitsBySeverity(snapshot.straits);
+  // 한 번에 한 해협만 펼친다 — 펼친 동안 관측 모드 자동 순회를 멈춘다
+  const [replayOpenId, setReplayOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStraitReplayEnabled(replayOpenId != null);
+    return () => {
+      setStraitReplayEnabled(false);
+    };
+  }, [replayOpenId]);
   const sourceHref = snapshot.sourceUrl ?? STRAIT_TRANSIT_SOURCE_URL;
   const sourceName = snapshot.source ?? STRAIT_TRANSIT_SOURCE;
   const sourceLabel = en ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량";
@@ -142,13 +157,15 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                   : "";
             const rowHref = s.sourceUrl || sourceHref;
             const hasData = s.latestDate != null;
+            const replayId = replayStraitIdForTransit(s.id);
             return (
               <li
                 key={s.id}
                 data-strait-id={s.id}
                 data-strait-status={status}
-                className="flex items-start gap-1.5 px-2.5 py-1.5 hover:bg-cv-termLine/30"
+                className="px-2.5 py-1.5 hover:bg-cv-termLine/30"
               >
+                <div className="flex items-start gap-1.5">
                 <button
                   type="button"
                   onClick={() => onGoToLocation?.(s.lat, s.lng)}
@@ -247,6 +264,17 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                 >
                   {en ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량"} ↗
                 </a>
+                </div>
+                {replayId ? (
+                  <StraitReplaySection
+                    lang={lang}
+                    replayStraitId={replayId}
+                    open={replayOpenId === s.id}
+                    onToggle={() =>
+                      setReplayOpenId((cur) => (cur === s.id ? null : s.id))
+                    }
+                  />
+                ) : null}
               </li>
             );
           })}

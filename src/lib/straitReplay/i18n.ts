@@ -21,8 +21,8 @@ export const STRAIT_REPLAY_I18N = {
     en: "Transit change (history)",
   },
   priceChart: {
-    ko: "연동 자산 변화 (FRED 이력)",
-    en: "Linked asset change (FRED history)",
+    ko: "연동 자산 변화 (미 연준(세인트루이스 연은) 이력)",
+    en: "Linked asset change (US Federal Reserve history)",
   },
   median: { ko: "중앙값", en: "Median" },
   timelineAria: {
@@ -50,6 +50,34 @@ export const STRAIT_REPLAY_I18N = {
   straitHormuz: { ko: "호르무즈", en: "Hormuz" },
   straitRedSea: { ko: "수에즈·홍해", en: "Suez · Red Sea" },
   straitMalacca: { ko: "말라카", en: "Malacca" },
+  toggle: { ko: "과거 유사 사건 리플레이", en: "Past similar event replay" },
+  retry: { ko: "다시 불러오기", en: "Retry" },
+  similarEmpty: {
+    ko: "다른 검토된 과거 사건이 없습니다.",
+    en: "No other reviewed past events.",
+  },
+  dataThrough: {
+    ko: "통행 자료 기준일 {date}",
+    en: "Transit data through {date}",
+  },
+  kindAttack: { ko: "공격", en: "Attack" },
+  kindSeizure: { ko: "나포", en: "Seizure" },
+  kindClosure: { ko: "봉쇄", en: "Closure" },
+  kindAccident: { ko: "사고", en: "Accident" },
+  kindSanction: { ko: "제재", en: "Sanction" },
+  kindDrill: { ko: "훈련", en: "Drill" },
+  metricTraffic: { ko: "선박 통행량", en: "Vessel transits" },
+  metricBrent: { ko: "브렌트유", en: "Brent" },
+  metricDxy: { ko: "달러 인덱스", en: "Dollar index" },
+  metricVix: { ko: "VIX", en: "VIX" },
+  attributionPortwatch: {
+    ko: "국제통화기금(IMF) 항만 물동량",
+    en: "IMF PortWatch",
+  },
+  attributionFed: {
+    ko: "미 연준(세인트루이스 연은)",
+    en: "US Federal Reserve (St. Louis Fed)",
+  },
 } as const;
 
 export type StraitReplayI18nKey = keyof typeof STRAIT_REPLAY_I18N;
