@@ -17,6 +17,7 @@ import {
   buildStrikeCheck,
   calmingPhrase,
   crackdownPhrase,
+  emergencySquawkAxis,
   escalatingPhrase,
   explosionPhrase,
   gpsJamAxis,
@@ -222,6 +223,20 @@ function freight(symbol: string, changePercent: number): FreightIndex {
   };
 }
 
+function milPlane(patch: Partial<MilitaryAircraft> = {}): MilitaryAircraft {
+  return {
+    id: "p1", hex: "abc123", callsign: "KAL123", registration: null,
+    lat: 34.9, lng: 36.9, altitude: 31000, altitudeGeom: null, groundSpeed: 420,
+    indicatedAirspeed: null, trueAirspeed: null, mach: null, track: null, trackRate: null,
+    roll: null, magHeading: null, trueHeading: null, baroRate: null, geomRate: null,
+    squawk: "7700", emergency: "general", type: "B77W", category: null, dbFlags: null,
+    windDirection: null, windSpeed: null, navAltitudeMcp: null, navHeading: null,
+    navModes: null, seen: null, seenPos: null, rssi: null, acasAdvisory: null,
+    timestamp: null, role: "transport",
+    ...patch,
+  };
+}
+
 /* ── 문장 읽기 ───────────────────────────────────────────────── */
 
 describe("문장에서 읽는 신호", () => {
@@ -280,17 +295,104 @@ describe("notamAxis", () => {
     const axis = notamAxis(item(), [tfr(34.73, 36.72)], "ko");
     expect(axis.state).toBe("unknown");
     expect(axis.detail.ko).toContain("미국 공역");
+    expect(axis.outOfScope).toBe(true);
+  });
+
+  it("미국 공역 밖에 자료가 없어도 범위 밖으로 표시한다", () => {
+    const axis = notamAxis(item(), null, "ko");
+    expect(axis.state).toBe("unknown");
+    expect(axis.outOfScope).toBe(true);
+    expect(axis.detail.ko).not.toContain("받지 못했습니다");
   });
 
   it("미국 안에서 가까운 발효 경보를 확인한다", () => {
     const axis = notamAxis(item({ lat: 38.95, lng: -77.45 }), [tfr(38.95, -77.45)], "en");
     expect(axis.state).toBe("hit");
     expect(axis.raw).toContain("6/1403");
+    expect(axis.outOfScope).toBeUndefined();
   });
 
   it("가까운 경보가 없으면 없음, 자료가 없으면 미확인", () => {
     expect(notamAxis(item({ lat: 38.95, lng: -77.45 }), [], "ko").state).toBe("clear");
     expect(notamAxis(item({ lat: 38.95, lng: -77.45 }), null, "ko").state).toBe("unknown");
+  });
+});
+
+describe("emergencySquawkAxis", () => {
+  it("7700 비상신호를 반경 안에서 잡는다", () => {
+    const axis = emergencySquawkAxis(item(), [milPlane()], "ko");
+    expect(axis.state).toBe("hit");
+    expect(axis.detail.ko).toContain("7700");
+    expect(axis.detail.ko).toContain("KAL123");
+    expect(axis.detail.ko).toContain("B77W");
+    expect(axis.detail.ko).toContain("km");
+    expect(axis.raw).toContain("abc123");
+    expect(axis.raw).toContain("squawk 7700");
+  });
+
+  it("7600 통신두절·7500 납치도 같은 축으로 잡는다", () => {
+    const radio = emergencySquawkAxis(item(), [milPlane({ squawk: "7600", emergency: "radio", callsign: "REACH01", type: "C17" })], "en");
+    expect(radio.state).toBe("hit");
+    expect(radio.detail.en).toContain("7600");
+    expect(radio.detail.en).toContain("REACH01");
+    const hijack = emergencySquawkAxis(item(), [milPlane({ squawk: "7500", emergency: "hijack" })], "ko");
+    expect(hijack.state).toBe("hit");
+    expect(hijack.detail.ko).toContain("7500");
+  });
+
+  it("반경 안에 비상신호가 없으면 없음", () => {
+    const far = milPlane({ lat: 10, lng: 10 });
+    const axis = emergencySquawkAxis(item(), [far], "ko");
+    expect(axis.state).toBe("clear");
+    expect(axis.detail.ko).toContain("항공기 비상신호(7700·7600·7500) 없음");
+    expect(emergencySquawkAxis(item(), [], "ko").state).toBe("clear");
+    expect(emergencySquawkAxis(item(), [milPlane({ squawk: "1200", emergency: null })], "ko").state).toBe("clear");
+  });
+
+  it("자료가 없거나 좌표가 없으면 미확인", () => {
+    expect(emergencySquawkAxis(item(), null, "ko").state).toBe("unknown");
+    expect(emergencySquawkAxis(item({ lat: NaN, lng: NaN }), [milPlane()], "ko").state).toBe("unknown");
+  });
+});
+
+describe("공역 통제 축 범위", () => {
+  it("미국 밖 사건에는 공역 통제 줄을 넣지 않는다", () => {
+    const check = buildStatementCheck({
+      item: item({ title: "휴전 합의", lat: 34.73, lng: 36.72 }),
+      signals: signalSet(),
+      notam: [tfr(34.73, 36.72)],
+      lang: "ko",
+    });
+    expect(check?.block.axes.some((axis) => axis.id === "notam")).toBe(false);
+    expect(check?.block.axes.every((axis) => !axis.outOfScope)).toBe(true);
+
+    const nullNotam = buildStatementCheck({
+      item: item({ title: "휴전 합의", lat: 34.73, lng: 36.72 }),
+      signals: signalSet(),
+      notam: null,
+      lang: "ko",
+    });
+    expect(nullNotam?.block.axes.some((axis) => axis.id === "notam")).toBe(false);
+  });
+
+  it("미국 안 사건에는 공역 통제 줄이 보인다", () => {
+    const check = buildStatementCheck({
+      item: item({ title: "휴전 합의", lat: 38.95, lng: -77.45 }),
+      signals: signalSet(),
+      notam: [tfr(38.95, -77.45)],
+      lang: "ko",
+    });
+    const notam = check?.block.axes.find((axis) => axis.id === "notam");
+    expect(notam?.state).toBe("hit");
+    expect(notam?.outOfScope).toBeUndefined();
+
+    const clear = buildStatementCheck({
+      item: item({ title: "휴전 합의", lat: 38.95, lng: -77.45 }),
+      signals: signalSet(),
+      notam: [],
+      lang: "ko",
+    });
+    expect(clear?.block.axes.find((axis) => axis.id === "notam")?.state).toBe("clear");
   });
 });
 
@@ -479,6 +581,22 @@ describe("해상 네 축", () => {
     expect(check?.block.headline.ko).toContain("시장 과민");
     expect(check?.block.tone).toBe("alert");
   });
+
+  it("비상신호 자료가 붙으면 분모가 5축으로 늘어난다", () => {
+    const check = buildMaritimeCheck({
+      item: item({ sea: "hormuz", place: "hormuz", lat: 26.5, lng: 56.2, title: "Tanker attacked near Hormuz" }),
+      signals: signalSet(),
+      ukmto: [],
+      ais: [],
+      gpsJam: { date: "2026-12-06", cells: [] },
+      market: { stocks: [stock("CL=F", 0.1)], freight: [], warRisk: [] },
+      emergencyAircraft: [milPlane({ lat: 26.55, lng: 56.25, squawk: "7700" })],
+      lang: "ko",
+    });
+    expect(check?.axisCount).toBe(5);
+    expect(check?.confirmed).toBe(1);
+    expect(check?.block.headline.ko).toContain("1/5축");
+  });
 });
 
 describe("묶음과 딱지", () => {
@@ -521,5 +639,18 @@ describe("묶음과 딱지", () => {
     expect(calmBadges.map((badge) => badge.id)).toContain("statement-mismatch");
 
     expect(quickCrossBadges({ item: item({ title: "Minor road closure" }), fires: [fire()], lang: "ko" })).toEqual([]);
+  });
+
+  it("비상신호 항공기가 사건 근처에 있으면 교차검증에 축이 붙는다", () => {
+    const result = buildCrossVerify({
+      item: item({ title: "Airstrike hits ammunition depot near Homs" }),
+      signals: signalSet(),
+      emergencyAircraft: [milPlane()],
+      lang: "ko",
+    });
+    const axes = result.blocks.flatMap((block) => block.axes);
+    const squawk = axes.find((axis) => axis.id === "squawk");
+    expect(squawk?.state).toBe("hit");
+    expect(axes.some((axis) => axis.id === "notam")).toBe(false);
   });
 });

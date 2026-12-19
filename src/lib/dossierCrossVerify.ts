@@ -3,8 +3,9 @@
  *
  * 사건 성격에 맞는 축만 고른다.
  *  - 발언·성명: 완화·철수·휴전(또는 고조) 발언 vs 같은 구역 물리 센서
- *  - 공습·폭발: 위성 열점(FIRMS) · 천층 진동(USGS) · 통신 장애(IODA)
+ *  - 공습·폭발: 위성 열점(FIRMS) · 천층 진동(USGS) · 통신 장애(IODA) · 항공기 비상신호
  *  - 해상·봉쇄: UKMTO · AIS · GPS 교란 · 시장(전쟁위험 보험료·유가·해운지수)
+ *  - 공역 통제(NOTAM/TFR)는 미국 FAA가 다루는 영공의 사건에만 붙인다. 밖이면 그 줄을 뺀다.
  *  - 계엄·시위 진압: 통신 장애(IODA) · 위성 열점
  *
  * 지키는 것
@@ -37,6 +38,7 @@ import {
   type DossierSignalSet,
 } from "@/lib/dossierSignals";
 import { haversineKm } from "@/lib/vesselIncidentMatch";
+import { emergencySquawkMeaning, isEmergencySquawk, normalizeSquawk } from "@/lib/adsbEmergency";
 
 export type CrossLang = "ko" | "en";
 
@@ -63,6 +65,9 @@ export const USGS_WINDOW_HOURS = 24;
 /** 천층으로 보는 깊이와 규모 하한. */
 export const USGS_SHALLOW_KM = 10;
 export const USGS_MIN_MAG = 2.0;
+/** 항공기 비상신호(스쿼크 7700·7600·7500)는 지금 스냅샷이라 군용기처럼 좁게 본다. */
+export const EMERGENCY_SQUAWK_RADIUS_KM = 150;
+export const SQUAWK_RADIUS_KM = EMERGENCY_SQUAWK_RADIUS_KM;
 
 const DAY_MS = 86_400_000;
 
@@ -73,6 +78,7 @@ export type CrossAxisId =
   | "gpsjam"
   | "notam"
   | "adsb"
+  | "squawk"
   | "ukmto"
   | "ais"
   | "ioda"
@@ -84,6 +90,7 @@ export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> =
   gpsjam: { ko: "GPS 교란", en: "GPS jamming" },
   notam: { ko: "공역 통제", en: "Airspace restriction" },
   adsb: { ko: "군용기 위치", en: "Military aircraft" },
+  squawk: { ko: "항공기 비상신호", en: "Emergency squawk" },
   ukmto: { ko: "UKMTO 경보", en: "UKMTO warning" },
   ais: { ko: "AIS 선박", en: "AIS vessels" },
   ioda: { ko: "통신 장애", en: "Internet outage" },
@@ -442,9 +449,7 @@ export function notamAxis(
   alerts: readonly AirspaceAlert[] | null | undefined,
   lang: CrossLang,
 ): CrossAxis {
-  if (!alerts) {
-    return axis("notam", "unknown", { ko: "공역 통제 자료를 받지 못했습니다.", en: "Airspace restriction data did not load." });
-  }
+  // 미국 영공 밖이면 자료를 받았든 못 받았든 이 축은 이 사건에 닿지 않는다(화면에서 뺀다).
   if (!inFaaScope(item.lat, item.lng)) {
     return axis(
       "notam",
@@ -455,6 +460,9 @@ export function notamAxis(
       },
       { outOfScope: true },
     );
+  }
+  if (!alerts) {
+    return axis("notam", "unknown", { ko: "공역 통제 자료를 받지 못했습니다.", en: "Airspace restriction data did not load." });
   }
   const live = alerts.filter((alert) => alert.status === "active" || alert.status === "upcoming");
   const near = live
@@ -543,6 +551,89 @@ export function milAircraftAxis(
     { raw: raw || null },
   );
 }
+
+/** 기체가 보낸 비상 코드. 스쿼크 칸이 비었어도 emergency 표기가 있으면 코드로 옮긴다. */
+function emergencyCodeOf(plane: MilitaryAircraft): string | null {
+  const sq = normalizeSquawk(plane.squawk);
+  if (isEmergencySquawk(sq)) return sq;
+  const em = (plane.emergency ?? "").trim().toLowerCase();
+  if (em === "general" || em === "7700") return "7700";
+  if (em === "radio" || em === "7600") return "7600";
+  if (em === "hijack" || em === "7500") return "7500";
+  return null;
+}
+
+function squawkAircraftLabel(plane: MilitaryAircraft): string {
+  return [plane.callsign?.trim(), plane.type?.trim()].filter(Boolean).join(" ") || plane.hex;
+}
+
+/**
+ * 항공기 비상신호 축 — 지금 스쿼크 7700·7600·7500을 보내는 항공기를 사건 좌표로 걸러 본다.
+ * 코드는 비상이라는 사실만 말하고 사유는 담지 않는다. 자료를 못 받거나 좌표가 없으면 미확인으로 둔다.
+ */
+export function emergencySquawkAxis(
+  item: Pick<StackItem, "lat" | "lng">,
+  aircraft: readonly MilitaryAircraft[] | null | undefined,
+  lang: CrossLang,
+): CrossAxis {
+  if (!aircraft) {
+    return axis("squawk", "unknown", {
+      ko: "항공기 비상신호 자료를 받지 못했습니다.",
+      en: "Emergency squawk data did not load.",
+    });
+  }
+  if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
+    return axis("squawk", "unknown", {
+      ko: "사건 좌표가 없어 거리를 재지 못했습니다.",
+      en: "No event coordinates, so distance could not be measured.",
+    });
+  }
+  const near = aircraft
+    .map((plane) => {
+      const code = emergencyCodeOf(plane);
+      if (!code) return null;
+      if (!Number.isFinite(plane.lat) || !Number.isFinite(plane.lng)) return null;
+      return { plane, code, km: haversineKm(item.lat, item.lng, plane.lat, plane.lng) };
+    })
+    .filter((row): row is { plane: MilitaryAircraft; code: string; km: number } => row != null)
+    .filter((row) => row.km <= EMERGENCY_SQUAWK_RADIUS_KM)
+    .sort((a, b) => a.km - b.km);
+  if (near.length === 0) {
+    return axis("squawk", "clear", {
+      ko: `반경 내 항공기 비상신호(7700·7600·7500) 없음. (반경 ${EMERGENCY_SQUAWK_RADIUS_KM}km, 지금 스냅샷)`,
+      en: `No aircraft emergency squawk (7700/7600/7500) within the radius. (${EMERGENCY_SQUAWK_RADIUS_KM} km, current snapshot)`,
+    });
+  }
+  const first = near[0]!;
+  const label = squawkAircraftLabel(first.plane);
+  const meaning = emergencySquawkMeaning(first.code, lang === "ko");
+  const raw = near
+    .slice(0, 3)
+    .map((row) =>
+      [
+        row.plane.hex,
+        row.plane.callsign?.trim() ?? "",
+        row.plane.type?.trim() ?? "",
+        `squawk ${row.code}`,
+        `${row.plane.lat.toFixed(3)}, ${row.plane.lng.toFixed(3)}`,
+        kmText(row.km, lang),
+      ]
+        .filter(Boolean)
+        .join(" "),
+    )
+    .join(" · ");
+  return axis(
+    "squawk",
+    "hit",
+    {
+      ko: `반경 ${EMERGENCY_SQUAWK_RADIUS_KM}km 안 항공기 비상신호 ${near.length}대. 가장 가까운 것은 ${label} · ${meaning} · ${kmText(first.km, "ko")}. 지금 스냅샷이라 사건 시각이 아닙니다.`,
+      en: `${near.length} aircraft broadcasting an emergency squawk within ${EMERGENCY_SQUAWK_RADIUS_KM} km. Nearest: ${label} · ${meaning} · ${kmText(first.km, "en")}. Current snapshot, not the event time.`,
+    },
+    { raw: raw || null },
+  );
+}
+
+export const squawkAxis = emergencySquawkAxis;
 
 /** UKMTO 해상 경보 축 — 반경 200km, 사건 시각 ±7일. */
 export function ukmtoAxis(
@@ -976,6 +1067,7 @@ export function buildStatementCheck(args: {
   notam?: readonly AirspaceAlert[] | null;
   ukmto?: readonly UkmtoIncidentPoint[] | null;
   aircraft?: readonly MilitaryAircraft[] | null;
+  emergencyAircraft?: readonly MilitaryAircraft[] | null;
   lang: CrossLang;
 }): StatementCheck | null {
   const text = dossierEventText(args.item);
@@ -985,10 +1077,11 @@ export function buildStatementCheck(args: {
   const tone: SignalTone = calm ? "calming" : "escalating";
   const phrase = (calm ?? escalating)!;
 
+  // 공역 통제는 미국 FAA가 다루는 영공에만 붙인다. 밖이면 줄 자체를 만들지 않는다.
   const all: CrossAxis[] = [
     firmsAxis(args.item, args.signals, args.lang),
     gpsJamAxis(args.item, args.gpsJam, args.lang),
-    notamAxis(args.item, args.notam, args.lang),
+    ...(inFaaScope(args.item.lat, args.item.lng) ? [notamAxis(args.item, args.notam, args.lang)] : []),
     ukmtoAxis(args.item, args.ukmto, args.lang),
   ];
   const triggers = all.filter((row) => MISMATCH_TRIGGERS.has(row.id));
@@ -999,9 +1092,17 @@ export function buildStatementCheck(args: {
   const inScope = triggers.filter((row) => !row.outOfScope);
   const shown = active.length > 0 ? [...active, ...clear.slice(0, 1)] : clear.length > 0 ? clear : inScope;
   const axes = shown.slice(0, 4);
-  // 군용기 위치는 참고로 한 줄만 덧붙인다(값이 있을 때).
-  const aircraft = milAircraftAxis(args.item, args.aircraft, args.lang);
-  if (aircraft.state !== "unknown" && axes.length < 4) axes.push(aircraft);
+  // 군용기 위치·항공기 비상신호는 참고로 덧붙인다(값이 있을 때). 확인된 축을 먼저 놓는다.
+  const extras = [
+    milAircraftAxis(args.item, args.aircraft, args.lang),
+    emergencySquawkAxis(args.item, args.emergencyAircraft, args.lang),
+  ]
+    .filter((row) => row.state !== "unknown")
+    .sort((a, b) => Number(b.state === "hit") - Number(a.state === "hit"));
+  for (const row of extras) {
+    if (axes.length >= 5) break;
+    if (!axes.some((existing) => existing.id === row.id)) axes.push(row);
+  }
 
   const quietNoteKo = unknown.length > 0 ? ` 확인하지 못한 센서: ${namesOf(unknown, "ko")}.` : "";
   const quietNoteEn = unknown.length > 0 ? ` Not checked: ${namesOf(unknown, "en")}.` : "";
@@ -1110,6 +1211,7 @@ export function buildStrikeCheck(args: {
   signals: DossierSignalSet;
   quakes?: readonly UsgsQuakeRow[] | null;
   countriesKnown?: boolean;
+  emergencyAircraft?: readonly MilitaryAircraft[] | null;
   lang: CrossLang;
 }): StrikeCheck | null {
   const text = dossierEventText(args.item);
@@ -1126,6 +1228,9 @@ export function buildStrikeCheck(args: {
   // 통신 장애는 공습 때도 함께 본다. 나라를 모르면 미확인으로 남긴다.
   const ioda = iodaAxis(args.item, signals, args.countriesKnown ?? false, lang);
   if (ioda.state !== "unknown" || signals.loaded.outages) axes.push(ioda);
+  // 같은 구역 항공기 비상신호도 함께 본다. 받은 자료가 있을 때만 줄을 놓는다.
+  const squawk = emergencySquawkAxis(args.item, args.emergencyAircraft, lang);
+  if (squawk.state !== "unknown") axes.push(squawk);
 
   const heat = signals.heat;
   const wording = (() => {
@@ -1181,6 +1286,8 @@ export type MaritimeCheck = {
   region: string | null;
   block: CrossBlock;
   confirmed: number;
+  /** 이 사건에 실제로 붙인 축 수(비상신호 자료를 받으면 5가 된다) */
+  axisCount: number;
   unknownCount: number;
   /** 시장만 뛰고 현장이 잠잠한가 */
   marketNervous: boolean;
@@ -1193,6 +1300,7 @@ export function buildMaritimeCheck(args: {
   ais?: readonly AisVessel[] | null;
   market?: MarketSnapshot | null;
   signals: DossierSignalSet;
+  emergencyAircraft?: readonly MilitaryAircraft[] | null;
   lang: CrossLang;
 }): MaritimeCheck | null {
   const text = dossierEventText(args.item);
@@ -1207,6 +1315,9 @@ export function buildMaritimeCheck(args: {
     gpsJamAxis(args.item, args.gpsJam, lang),
     marketAxis(args.item, args.market, lang),
   ];
+  const squawk = emergencySquawkAxis(args.item, args.emergencyAircraft, lang);
+  if (squawk.state !== "unknown") axes.push(squawk);
+  const axisCount = axes.length;
   const confirmed = axes.filter((row) => row.state === "hit").length;
   const unknown = axes.filter((row) => row.state === "unknown").length;
   const physicalHit = axes.some((row) => (row.id === "ukmto" || row.id === "ais" || row.id === "gpsjam") && row.state === "hit");
@@ -1220,14 +1331,15 @@ export function buildMaritimeCheck(args: {
     phrase: phrase ?? (lang === "en" ? "sea area" : "해역"),
     region,
     confirmed,
+    axisCount,
     unknownCount: unknown,
     marketNervous,
     block: {
       id: "maritime",
       label: BLOCK_LABEL.maritime,
       headline: {
-        ko: `교차검증 ${confirmed}/4축 확인${marketNervous ? " · 시장 과민(물리 미확인)" : ""}`,
-        en: `${confirmed}/4 axes cross-checked${marketNervous ? " · market ahead of signals" : ""}`,
+        ko: `교차검증 ${confirmed}/${axisCount}축 확인${marketNervous ? " · 시장 과민(물리 미확인)" : ""}`,
+        en: `${confirmed}/${axisCount} axes cross-checked${marketNervous ? " · market ahead of signals" : ""}`,
       },
       detail: {
         ko: `${confirmed > 0 ? `확인된 축: ${hitNames}. ` : "확인된 축이 없습니다. "}${unconfirmed.length > 0 ? `확인되지 않은 ${unconfirmed.length}축은 0이 아니라 모른다는 뜻입니다.` : ""}${marketNervous ? " 시장만 먼저 반응했습니다." : ""}`,
@@ -1248,6 +1360,7 @@ export function buildCrackdownCheck(args: {
   item: StackItem;
   signals: DossierSignalSet;
   countriesKnown: boolean;
+  emergencyAircraft?: readonly MilitaryAircraft[] | null;
   lang: CrossLang;
 }): CrackdownCheck | null {
   const text = dossierEventText(args.item);
@@ -1256,7 +1369,9 @@ export function buildCrackdownCheck(args: {
   const { lang } = args;
   const ioda = iodaAxis(args.item, args.signals, args.countriesKnown, lang);
   const firms = firmsAxis(args.item, args.signals, lang);
-  const axes = [ioda, firms];
+  const axes: CrossAxis[] = [ioda, firms];
+  const squawk = emergencySquawkAxis(args.item, args.emergencyAircraft, lang);
+  if (squawk.state !== "unknown") axes.push(squawk);
 
   const verdict =
     ioda.state === "hit"
@@ -1310,6 +1425,7 @@ export function buildMarketCheck(args: {
   market?: MarketSnapshot | null;
   gpsJam?: { date: string | null; cells: readonly GpsJamCell[] } | null;
   ukmto?: readonly UkmtoIncidentPoint[] | null;
+  emergencyAircraft?: readonly MilitaryAircraft[] | null;
   lang: CrossLang;
 }): MarketCheck | null {
   const text = dossierEventText(args.item);
@@ -1328,7 +1444,9 @@ export function buildMarketCheck(args: {
   ];
   const physicalHit = physical.filter((row) => row.state === "hit");
   const physicalClear = physical.filter((row) => row.state === "clear");
-  const axes = [market, ...physical.filter((row) => row.state !== "unknown").slice(0, 2)];
+  const axes: CrossAxis[] = [market, ...physical.filter((row) => row.state !== "unknown").slice(0, 2)];
+  const squawk = emergencySquawkAxis(args.item, args.emergencyAircraft, lang);
+  if (squawk.state !== "unknown") axes.push(squawk);
   const nervous = market.state === "hit" && physicalClear.length > 0 && physicalHit.length === 0;
 
   const headline = nervous
@@ -1397,6 +1515,7 @@ export function buildCrossVerify(args: {
   market?: MarketSnapshot | null;
   quakes?: readonly UsgsQuakeRow[] | null;
   aircraft?: readonly MilitaryAircraft[] | null;
+  emergencyAircraft?: readonly MilitaryAircraft[] | null;
   lang: CrossLang;
 }): CrossVerifyResult {
   const statement = buildStatementCheck(args);
@@ -1405,6 +1524,7 @@ export function buildCrossVerify(args: {
     signals: args.signals,
     quakes: args.quakes,
     countriesKnown: args.countriesKnown,
+    emergencyAircraft: args.emergencyAircraft,
     lang: args.lang,
   });
   const maritime = buildMaritimeCheck({
@@ -1414,12 +1534,14 @@ export function buildCrossVerify(args: {
     ukmto: args.ukmto,
     ais: args.ais,
     market: args.market,
+    emergencyAircraft: args.emergencyAircraft,
     lang: args.lang,
   });
   const crackdown = strike || maritime ? null : buildCrackdownCheck({
     item: args.item,
     signals: args.signals,
     countriesKnown: args.countriesKnown ?? false,
+    emergencyAircraft: args.emergencyAircraft,
     lang: args.lang,
   });
   const market = maritime ? null : buildMarketCheck({
@@ -1428,6 +1550,7 @@ export function buildCrossVerify(args: {
     market: args.market,
     gpsJam: args.gpsJam,
     ukmto: args.ukmto,
+    emergencyAircraft: args.emergencyAircraft,
     lang: args.lang,
   });
 
@@ -1488,7 +1611,7 @@ export function buildCrossVerify(args: {
   if (maritime && maritime.confirmed >= 3 && candidates.length < 2) {
     candidates.push({
       id: "maritime-axes",
-      label: { ko: `해상 ${maritime.confirmed}/4축 확인`, en: `Sea ${maritime.confirmed}/4 axes` },
+      label: { ko: `해상 ${maritime.confirmed}/${maritime.axisCount}축 확인`, en: `Sea ${maritime.confirmed}/${maritime.axisCount} axes` },
       tone: "steady",
       title: maritime.block.headline,
     });
@@ -1609,6 +1732,6 @@ export function quickCrossBadges(args: {
 
 /** 화면 아래 각주 — 센서가 무엇을 말하고 무엇을 말하지 않는지. */
 export const CROSS_VERIFY_FOOTNOTE = {
-  ko: "위성 열점·해상 경보·GPS 교란·지진은 사건 시각 기준이고, AIS·군용기·공역·시장은 지금 조회 시각 기준입니다. 확인하지 못한 축은 0이 아니라 미확인으로 남깁니다. 원문 주소는 응답이 준 값만 싣고, 없으면 없음으로 적습니다.",
-  en: "Heat, sea warnings, GPS jamming and quakes are measured around the event time. AIS, military aircraft, airspace and market figures are the current snapshot. Unchecked axes stay unknown, not zero. Source links appear only when the response carried one.",
+  ko: "위성 열점·해상 경보·GPS 교란·지진은 사건 시각 기준이고, AIS·군용기·항공기 비상신호·공역·시장은 지금 조회 시각 기준입니다. 확인하지 못한 축은 0이 아니라 미확인으로 남깁니다. 원문 주소는 응답이 준 값만 싣고, 없으면 없음으로 적습니다.",
+  en: "Heat, sea warnings, GPS jamming and quakes are measured around the event time. AIS, military aircraft, emergency squawks, airspace and market figures are the current snapshot. Unchecked axes stay unknown, not zero. Source links appear only when the response carried one.",
 } as const;
