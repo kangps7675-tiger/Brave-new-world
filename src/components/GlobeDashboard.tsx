@@ -176,12 +176,15 @@ import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { MarketMoversCard } from "@/components/globe/MarketMoversCard";
+import { useCrinkQuakes } from "@/components/globe/hooks/useCrinkQuakes";
+import type { CrinkRangeRequest } from "@/components/globe/CrinkWatchWindow";
+import { missileSpecById } from "@/lib/crinkWatch";
 import { GpsJamDeltaCard } from "@/components/globe/GpsJamDeltaCard";
 import type { MoverNews } from "@/lib/marketMovers";
 import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { bannerMarketFor } from "@/lib/flashBanner";
 import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
-import { DEEP_REPORT_OPEN_EVENT, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
+import { DEEP_REPORT_OPEN_EVENT, openDeepReport, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
 import type { DeepAnchor } from "@/lib/mobileApp/deepReport";
 
 /** 심층 보고 사이드바는 처음 열 때만 청크를 받는다 — 지구본 첫 화면 무게를 늘리지 않는다 */
@@ -205,6 +208,14 @@ const BetaFunnelHost = dynamic(
  */
 const LeadershipOverlay = dynamic(
   () => import("@/components/leadership/LeadershipOverlay").then((m) => m.LeadershipOverlay),
+  { ssr: false },
+);
+/**
+ * 중·러·이·북 감시 창 — 왼쪽 독 한 칸·메뉴·폰 더보기에서 연다(누를 때만 청크를 받는다).
+ * 기본부터 꽉 찬 전체 창으로 열고 Esc로 닫는다(2026-12-20).
+ */
+const CrinkWatchWindow = dynamic(
+  () => import("@/components/globe/CrinkWatchWindow").then((m) => m.CrinkWatchWindow),
   { ssr: false },
 );
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
@@ -861,8 +872,27 @@ export function GlobeDashboard({
   const deferredHeavyReady = useDeferredMount({ delayMs: 1_800, timeoutMs: 5_000 });
   /** 조직도·인물동향 창 — 지구본 위에 띄운다(페이지를 옮기지 않아 지구본이 살아 있다) */
   const [leadershipOpen, setLeadershipOpen] = useState(false);
-  const openLeadership = useCallback(() => setLeadershipOpen(true), []);
-  const closeLeadership = useCallback(() => setLeadershipOpen(false), []);
+  /** 중·러·이·북 감시에서 인물을 눌러 조직도를 열 때 그 인물 카드를 바로 펼친다 */
+  const [leadershipFocusId, setLeadershipFocusId] = useState<string | null>(null);
+  const openLeadership = useCallback(() => {
+    setLeadershipFocusId(null);
+    setLeadershipOpen(true);
+  }, []);
+  const openLeadershipPerson = useCallback((id: string) => {
+    setLeadershipFocusId(id);
+    setLeadershipOpen(true);
+  }, []);
+  const closeLeadership = useCallback(() => {
+    setLeadershipOpen(false);
+    setLeadershipFocusId(null);
+  }, []);
+  /** 중·러·이·북 감시 창 — 왼쪽 독·메뉴·폰 더보기에서 같은 전체 창을 연다 */
+  const [crinkWatchOpen, setCrinkWatchOpen] = useState(false);
+  const openCrinkWatch = useCallback(() => setCrinkWatchOpen(true), []);
+  const closeCrinkWatch = useCallback(() => setCrinkWatchOpen(false), []);
+  /** 감시 창의 「지구본에 사거리 띄우기」가 올린 발사 거점·탄종 */
+  const [crinkRangeRequest, setCrinkRangeRequest] = useState<CrinkRangeRequest | null>(null);
+  const crinkQuakes = useCrinkQuakes(crinkWatchOpen);
   /** HUD 숨기기 — 지구본만 남기고 화면 UI를 감춘다 (H 키 또는 왼쪽 아래 눈 단추) */
   const [hudHidden, setHudHidden] = useState(false);
   /** 768px 미만 — 첫 화면을 지구본 대신 사건 카드 피드로 (폰은 MobileHomeView의 첫 탭) */
@@ -6858,6 +6888,11 @@ export function GlobeDashboard({
   const autoMissileRanges = useAutoMissileRanges(deskOpenId != null);
   const jmodReports = useJmodLaunches(deskOpenId != null);
   const missileRangeFc = useMemo(() => {
+    // 중·러·이·북 감시 창에서 띄운 발사 거점 사거리 원이 있으면 그것을 먼저 그린다
+    if (crinkRangeRequest) {
+      const spec = missileSpecById(crinkRangeRequest.specId);
+      if (spec) return missileRangeGeoJson(crinkRangeRequest.lat, crinkRangeRequest.lng, spec);
+    }
     if (deskOpenId == null) return null;
     const item = liveDeskItems.find((x) => x.id === deskOpenId);
     if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return null;
@@ -6867,7 +6902,17 @@ export function GlobeDashboard({
     const own = flightFiguresOf(text);
     const jmod = jmodReportForFlash(text, item.at, jmodReports);
     return missileRangeGeoJson(item.lat, item.lng, hit.spec, { distanceKm: own.distanceKm ?? jmod?.distanceKm, apogeeKm: own.apogeeKm ?? jmod?.apogeeKm });
-  }, [deskOpenId, liveDeskItems, autoMissileRanges, jmodReports]);
+  }, [crinkRangeRequest, deskOpenId, liveDeskItems, autoMissileRanges, jmodReports]);
+
+  /** 감시 창의 「지구본에 사거리 띄우기」 — 발사 거점으로 날아가고 사거리 원을 그린 뒤 창을 접는다 */
+  const handleCrinkShowRange = useCallback(
+    (req: CrinkRangeRequest) => {
+      setCrinkRangeRequest(req);
+      unifiedFlyTo(req.lat, req.lng, 0.55);
+      setCrinkWatchOpen(false);
+    },
+    [unifiedFlyTo],
+  );
 
   const handleEventCalloutHover = useCallback((hovering: boolean) => {
     hoverCalloutHeldRef.current = hovering;
@@ -7044,6 +7089,8 @@ export function GlobeDashboard({
       <DashboardTopChrome
         intelSheetOpen={intelSheetOpen}
         onOpenLeadership={openLeadership}
+        crinkWatchOpen={crinkWatchOpen}
+        onOpenCrinkWatch={openCrinkWatch}
         entryGate={entryGate}
         showModePicker={showModePicker || showSceneMissionPicker || showPurposeJobGate}
         viewerMode={viewerMode}
@@ -7309,6 +7356,7 @@ export function GlobeDashboard({
               onOpenCase={openMobileFeedItem}
               newsPool={deskNewsPool}
               loading={mobileFeedLoading}
+              onOpenCrinkWatch={openCrinkWatch}
               warFlows={
                 viewerMode === "conflict" ? (
                   <>
@@ -8769,10 +8817,40 @@ export function GlobeDashboard({
           ) : null}
         </div>
       )}
+      {/* 중·러·이·북 감시 — 왼쪽 독 한 칸·메뉴·폰 더보기에서 여는 꽉 찬 상황판. Esc로 닫는다 */}
+      {crinkWatchOpen ? (
+        <Suspense fallback={null}>
+          <CrinkWatchWindow
+            open
+            onClose={closeCrinkWatch}
+            lang={labelLanguage}
+            news={deskNewsPool}
+            quakes={crinkQuakes.quakes}
+            onFlyTo={(lat, lng, altitude) => {
+              unifiedFlyTo(lat, lng, altitude ?? 0.6);
+              setCrinkWatchOpen(false);
+            }}
+            onShowRange={handleCrinkShowRange}
+            onOpenDeepReport={(issueId) => {
+              openDeepReport({ kind: "issue", id: issueId });
+              setCrinkWatchOpen(false);
+            }}
+            onOpenLeadershipPerson={(id) => {
+              setCrinkWatchOpen(false);
+              openLeadershipPerson(id);
+            }}
+            onOpenMarkets={() => {
+              setMarketWindowRequest({ category: "prediction", nonce: Date.now() });
+              setPolymarketPanelOpen(true);
+              setCrinkWatchOpen(false);
+            }}
+          />
+        </Suspense>
+      ) : null}
       {/* 조직도·인물동향 — 지구본을 내리지 않고 그 위에 포털로 띄운다. 닫으면 즉시 지구본 */}
       {leadershipOpen ? (
         <Suspense fallback={null}>
-          <LeadershipOverlay onClose={closeLeadership} />
+          <LeadershipOverlay onClose={closeLeadership} initialLeaderId={leadershipFocusId} />
         </Suspense>
       ) : null}
     </main>

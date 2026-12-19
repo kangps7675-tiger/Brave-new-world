@@ -116,7 +116,12 @@ function leaderIdFromLocation(): string | null {
   }
 }
 
-export function LeadershipDirectory() {
+export function LeadershipDirectory({
+  initialLeaderId = null,
+}: {
+  /** 중·러·이·북 감시 창에서 인물을 눌러 들어올 때 그 인물 id — 주소에 `?leader=`가 없어도 바로 연다 */
+  initialLeaderId?: string | null;
+} = {}) {
   const lang = useLandingLanguage();
   const [region, setRegion] = useState<RegionId | "all">("all");
   const [country, setCountry] = useState<CountryId>("us");
@@ -181,7 +186,7 @@ export function LeadershipDirectory() {
    * 그 사람의 칸을 바로 열고, 아래 조직도도 그 나라로 맞춰 둔다.
    */
   useEffect(() => {
-    const id = leaderIdFromLocation();
+    const id = initialLeaderId && LEADERS.some((l) => l.id === initialLeaderId) ? initialLeaderId : leaderIdFromLocation();
     if (!id) return;
     const leader = LEADERS.find((l) => l.id === id);
     if (leader) {
@@ -189,7 +194,7 @@ export function LeadershipDirectory() {
       setCountry(leader.country);
     }
     setSelected(id);
-  }, []);
+  }, [initialLeaderId]);
 
   /**
    * 칸 안에서 연결 인물을 누르면 그 사람으로 갈아 끼운다.

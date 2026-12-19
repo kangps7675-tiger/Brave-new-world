@@ -86,3 +86,12 @@ export const MarketIcon = (
     <path d="M15 5h5v5" />
   </Svg>
 );
+
+/** 중·러·이·북 감시: 방사선 표시가 있는 감시판 */
+export const CrinkWatchIcon = (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="1.6" />
+    <path d="M12 10.4V5.2M10.6 12.9l-4.4 2.7M13.4 12.9l4.4 2.7" />
+  </Svg>
+);

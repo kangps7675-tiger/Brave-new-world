@@ -68,6 +68,8 @@ export type MobileHomeViewProps = {
   newsPool: readonly NewsStreamItem[];
   /** 전선 상황판 — 더보기에서 연다 */
   warFlows?: ReactNode;
+  /** 중·러·이·북 감시 — 더보기에서 큰 창으로 연다 */
+  onOpenCrinkWatch?: () => void;
   /** 지금 탭. 사건 파일의 「지도에서 보기」처럼 밖에서 탭을 바꾼다 */
   tab: MobileAppTab;
   onTabChange: (tab: MobileAppTab) => void;
@@ -94,6 +96,7 @@ export function MobileHomeView({
   onOpenCase,
   newsPool,
   warFlows,
+  onOpenCrinkWatch,
   tab,
   onTabChange,
   loading = false,
@@ -379,6 +382,7 @@ export function MobileHomeView({
             onOpenSub={setSub}
             onLanguageToggle={() => onLabelLanguageChange(en ? "ko" : "en")}
             hasWarFlows={Boolean(warFlows)}
+            onOpenCrinkWatch={onOpenCrinkWatch}
           />
         ) : null}
       </div>

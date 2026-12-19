@@ -23,6 +23,7 @@ import {
   crinkTheaterNewsSources,
   HUB_TO_THEATER,
 } from "@/data/crinkSourceRegistry";
+import { crinkWatchFeedDefs } from "@/data/crinkWatchFeeds";
 
 export type NewsFeedDef = {
   url: string;
@@ -1245,6 +1246,19 @@ const CRINK_THEATER_NEWS: NewsFeedDef[] = crinkTheaterNewsSources()
     theater: HUB_TO_THEATER[s.hub],
     unfiltered: true,
   }));
+
+/**
+ * 중·러·이·북 감시 — 4국을 가로지르는 CRINK 횡단 피드(2026-12-20).
+ * 싱크탱크(CSIS Missile Threat·ChinaPower·Beyond Parallel·AMTI·38 North·RUSI·Bellingcat),
+ * 공식 기관(IAEA·UN·DOJ·FBI·CISA), 협상 채널 질의를 속보 스트림에 함께 싣는다.
+ * 주소 검증은 `src/data/crinkWatchFeeds.ts`에 적어 두었다.
+ */
+const CRINK_WATCH_FEEDS_DEF: NewsFeedDef[] = crinkWatchFeedDefs().map((f) => ({
+  url: f.url,
+  name: f.name,
+  theater: f.theater,
+  unfiltered: true,
+}));
 
 const JAPAN: NewsFeedDef[] = [
   // 와이어는 지정학 키워드 필터 통과분만 (unfiltered 금지)
@@ -2797,6 +2811,7 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...DIPLOMACY_GOOGLE,
   ...STRATEGIC_CAPEX_GOOGLE,
   ...ALLIED_NUCLEAR_GOOGLE,
+  ...CRINK_WATCH_FEEDS_DEF,
   ...SHARED_DEFENSE,
 ]);
 

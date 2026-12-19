@@ -1,0 +1,181 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { CrinkWatchWindow } from "./CrinkWatchWindow";
+import { CrinkInboxSection } from "./CrinkInboxSection";
+import { buildCrinkInboxRows, countInboxRowsByTag } from "@/lib/crinkWatch";
+import type { NewsStreamItem } from "@/lib/news/types";
+import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
+
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const noop = () => {};
+const NOW = Date.parse("2026-12-20T01:00:00+09:00");
+
+const news: NewsStreamItem[] = [
+  {
+    id: "n1",
+    title: "Natanz enrichment site struck, Iran says",
+    titleKo: "이란 \"나탄즈 농축시설 피격\"",
+    link: "https://example.org/n1",
+    source: "Reuters",
+    publisher: "Reuters",
+    pubDate: "2026-12-19T20:00:00Z",
+    theater: "middle-east",
+    trustTier: 1,
+  },
+  {
+    id: "n2",
+    title: "China and Russia hold joint naval patrol",
+    titleKo: "중러 합동 해상 순찰",
+    link: "https://example.org/n2",
+    source: "Test Wire",
+    publisher: "Test Wire",
+    pubDate: "2026-12-19T18:00:00Z",
+    theater: "global",
+    trustTier: 1,
+  },
+];
+
+const quakes: UsgsQuakeRow[] = [
+  {
+    id: "q1",
+    mag: 3.1,
+    depthKm: 2.2,
+    at: NOW - 3_600_000,
+    lat: 39.81,
+    lng: 125.75,
+    place: "Yongbyon area",
+    url: "https://earthquake.usgs.gov/quake/q1",
+    type: "earthquake",
+    title: "M 3.1 - Yongbyon",
+  },
+];
+
+describe("CrinkWatchWindow — 상황실 큰 창", () => {
+  it("제목은 상황실, 부제에 4국(CRINK)·외교 협상·핵·사보타주를 단다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "ko", news, quakes, now: NOW }),
+    );
+    expect(html).toContain("data-crink-watch");
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain("z-[800]");
+    expect(html).toContain("상황실");
+    expect(html).toContain("중국·러시아·이란·북한(CRINK) · 외교 협상 · 핵 · 사보타주");
+    expect(html).toContain("data-crink-close");
+
+    // 탭 7개 — 4국 요약, 4국, 외교, 핵
+    for (const tab of ["summary", "kp", "cn", "ru", "ir", "diplomacy", "nuclear"]) {
+      expect(html, tab).toContain(`data-crink-tab="${tab}"`);
+    }
+  });
+
+  it("첫 화면은 Hero 카드 1장 + 2×2 4국 펄스 보드다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "ko", news, quakes, now: NOW }),
+    );
+    expect(html).toContain("data-crink-hero=");
+    for (const c of ["kp", "cn", "ru", "ir"]) {
+      expect(html, c).toContain(`data-crink-pulse="${c}"`);
+    }
+    // 영변은 천층 지진으로 경보
+    expect(html).toContain('data-crink-card-status="alert"');
+    // 사진 위 좌표 텔레메트리
+    expect(html).toContain("data-crink-telemetry-coord");
+    expect(html).toContain("39.80°N 125.75°E");
+    // 연관 자산 칩
+    expect(html).toContain("data-crink-asset-chip");
+  });
+
+  it("영문 제목과 부제도 Situation Room으로 나온다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "en", news: null, quakes: null, now: NOW }),
+    );
+    expect(html).toContain("Situation Room");
+    expect(html).toContain("China, Russia, Iran, North Korea (CRINK) · diplomacy · nuclear · sabotage");
+    expect(html).toContain("No sensor or report hit yet");
+  });
+
+  it("자료가 없으면 미확인 배지로 서고, 창을 닫으면 렌더하지 않는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "ko", news: null, quakes: null, now: NOW }),
+    );
+    expect(html).toContain('data-crink-status="unknown"');
+    expect(html).toContain("미확인");
+    const closed = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: false, onClose: noop, lang: "ko", news, quakes, now: NOW }),
+    );
+    expect(closed).toBe("");
+  });
+
+  it("창 소스: Esc(useDialog)·포털·상세 집중 뷰·심층 보고서 연결이 들어 있다", () => {
+    const src = read("./CrinkWatchWindow.tsx");
+    expect(src).toContain("useDialog");
+    expect(src).toContain("createPortal");
+    expect(src).toContain("data-crink-detail=");
+    expect(src).toContain("확인된 사실");
+    expect(src).toContain("미확인 경계");
+    expect(src).toContain("관련 보도 타임라인");
+    expect(src).toContain("1차 원문 근거");
+    expect(src).toContain("심층 보고서로 분석");
+    expect(src).toContain("지구본에 사거리 띄우기");
+    expect(src).toContain("지구본에서 보기");
+    expect(src).toContain("Wikimedia Commons");
+    // 외교 탭은 3축으로 묶는다
+    expect(src).toContain("CRINK_DIPLOMACY_AXES");
+    expect(src).toContain("data-crink-diplomacy-axis");
+    expect(src).toContain("data-crink-diplomacy-side");
+  });
+});
+
+describe("CrinkInboxSection — 속보수신함 CRINK 필터 칩", () => {
+  const rows = buildCrinkInboxRows({ news, items: [], limit: 20 });
+  const counts = countInboxRowsByTag(rows);
+
+  it("중·러·이·북 · 사이버 · 외교 · 핵/사보타주 칩을 숫자와 함께 그린다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkInboxSection, { rows, counts, tag: null, onTagChange: noop, en: false, onSelectItem: noop }),
+    );
+    expect(html).toContain("data-crink-inbox-filter");
+    for (const id of ["crink", "cyber", "diplomacy", "nuclear-sabotage"]) {
+      expect(html).toContain(`data-crink-inbox-chip="${id}"`);
+    }
+    expect(html).toContain("중·러·이·북");
+    expect(html).toContain("사이버");
+    expect(html).toContain("외교");
+    expect(html).toContain("핵/사보타주");
+  });
+
+  it("칩을 켜면 걸러진 줄과 1차 근거(원문) 링크가 나온다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkInboxSection, {
+        rows,
+        counts,
+        tag: "crink",
+        onTagChange: noop,
+        en: false,
+        onSelectItem: noop,
+      }),
+    );
+    expect(html).toContain('data-crink-inbox-rows="crink"');
+    expect(html).toContain("data-crink-inbox-row=");
+    expect(html).toContain("data-crink-inbox-source");
+    expect(html).toContain("원문");
+    expect(html).toContain("이란");
+  });
+
+  it("불러오는 코드가 수신함·독·메뉴·폰 더보기에 모두 연결됐다", () => {
+    const liveDesk = read("./LiveFlashDesk.tsx");
+    expect(liveDesk).toContain("CrinkInboxSection");
+    expect(liveDesk).toContain("buildCrinkInboxRows");
+    const chrome = read("./DashboardTopChrome.tsx");
+    expect(chrome).toContain('id: "dock-crink-watch"');
+    expect(chrome).toContain('label: en ? "Situation" : "상황실"');
+    expect(chrome).toContain('id="crink-watch-open"');
+    expect(chrome).toContain('en ? "Situation Room" : "상황실"');
+    const mobile = read("../mobile/MobileMoreTab.tsx");
+    expect(mobile).toContain('en ? "Situation Room" : "상황실"');
+    expect(mobile).toContain("중국·러시아·이란·북한(CRINK) · 외교 협상 · 핵 · 사보타주");
+  });
+});

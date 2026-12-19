@@ -12,7 +12,7 @@ import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
 import { FlashIcon, IndexIcon, MarketIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
-import { EspionageIcon, WarHistoryIcon } from "@/components/globe/dockIcons";
+import { EspionageIcon, WarHistoryIcon, CrinkWatchIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
 import { WarHistoryAnalogModal } from "@/components/globe/WarHistoryAnalogModal";
 import { EspionageModal } from "@/components/globe/espionage/EspionageModal";
@@ -129,6 +129,12 @@ export interface DashboardTopChromeProps {
    */
   onOpenLeadership?: () => void;
   /**
+   * 상황실(Situation Room) 창이 열려 있는가 — 왼쪽 독 「상황실」 칸의 선택 표시가 되고,
+   * 메뉴 항목과 독 아이콘이 같은 창을 연다(2026-12-20).
+   */
+  crinkWatchOpen?: boolean;
+  onOpenCrinkWatch?: () => void;
+  /**
    * 예측시장 보드(오늘 시장이 움직인 사안 · 호가창 · 선물옵션환율 · 방산주식 · M2 · 유동성 · 매크로 데스크)가
    * 열려 있는가 — 독 맨 아래 「예측시장」 칸의 선택 표시가 되고, 누르면 여닫는다(2026-12-19).
    */
@@ -185,6 +191,8 @@ export function DashboardTopChrome({
   onOpenSources,
   onOpenBriefingSignup,
   onOpenLeadership,
+  crinkWatchOpen,
+  onOpenCrinkWatch,
   onOpenPurposeJob,
   onOpenSettings,
   onOpenData,
@@ -281,6 +289,20 @@ export function DashboardTopChrome({
       icon: ReportIcon,
       onPress: () => openDeepReport(null),
     },
+    ...(onOpenCrinkWatch
+      ? [
+          {
+            id: "dock-crink-watch",
+            label: en ? "Situation" : "상황실",
+            hint: en
+              ? "Situation Room — China, Russia, Iran, North Korea (CRINK): diplomacy, nuclear, sabotage"
+              : "상황실 — 중국·러시아·이란·북한(CRINK) · 외교 협상 · 핵 · 사보타주",
+            icon: CrinkWatchIcon,
+            active: crinkWatchOpen,
+            onPress: onOpenCrinkWatch,
+          } satisfies LeftDockItem,
+        ]
+      : []),
     {
       id: "dock-war-history",
       label: en ? "History" : "전쟁사",
@@ -477,6 +499,25 @@ export function DashboardTopChrome({
                       <LineIcon name="eye" />
                       <span>{en ? "Espionage · three blocs" : "첩보전 · 3대 진영"}</span>
                     </button>
+                    {/* 상황실 — 모바일 ☰ 메뉴에서도 여는 문 (데스크톱은 왼쪽 독과 같은 창) */}
+                    {onOpenCrinkWatch ? (
+                      <button
+                        type="button"
+                        id="crink-watch-open"
+                        data-crink-menu-open
+                        data-situation-room-open
+                        onClick={() => {
+                          onOpenCrinkWatch();
+                          closeMenu();
+                        }}
+                        className={`${menuItem} text-cv-amberText`}
+                        aria-haspopup="dialog"
+                        aria-label={en ? "Open Situation Room" : "상황실 열기"}
+                      >
+                        <span aria-hidden>☢</span>
+                        <span>{en ? "Situation Room" : "상황실"}</span>
+                      </button>
+                    ) : null}
 
                     {/* 오늘 한눈에 — 도구 줄의 단추를 메뉴 항목으로 */}
                     {showBriefing ? (

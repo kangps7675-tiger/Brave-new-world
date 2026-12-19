@@ -207,6 +207,29 @@ export const ISSUE_CANDIDATES: readonly IssueDef[] = [
     categories: ["military", "nuclear", "diplomacy"],
   },
   {
+    id: "crink-bloc",
+    ko: "중·러·이·북 공조·균열과 외교 채널",
+    en: "China, Russia, Iran and North Korea: alignment and diplomacy",
+    scopeKo:
+      "중국·러시아·이란·북한 사이의 공조와 균열, 서방과의 협상·정상회담 채널, 관련 제재와 자산 영향",
+    scopeEn:
+      "Alignment and friction among China, Russia, Iran and North Korea, their negotiation and summit channels with the West, related sanctions and asset effects",
+    rareTags: [],
+    terms: [
+      /\bcrink\b|크링크/i,
+      /중러|북러|북중|중이\s*축|이합집산|중국[^.]{0,15}러시아|러시아[^.]{0,15}중국|북한[^.]{0,15}러시아|이란[^.]{0,15}(러시아|중국|사우디)/i,
+      /\b(china|chinese)\b[^.]{0,40}\b(russia|russian)\b|\b(russia|russian)\b[^.]{0,40}\b(china|chinese)\b/i,
+      /\b(north korea|dprk|pyongyang|kim jong[- ]un)\b[^.]{0,40}\b(russia|russian|china|chinese|putin|xi jinping)\b/i,
+      /\b(iran|irgc)\b[^.]{0,40}\b(russia|russian|china|chinese|saudi|israel)\b/i,
+      /\bbrics\b|브릭스/i,
+    ],
+    support: [
+      /\b(sanctions?|summit|talks?|ceasefire|treaty|partnership|dialogue|normalization)\b|제재|정상회담|협상|종전|조약|동반자|정상화|대화/i,
+      /\b(oil|gas|crude|tanker|pipelines?|chips?|semiconductors?)\b|원유|가스|유조선|가스관|반도체/i,
+    ],
+    categories: ["diplomacy", "sanctions", "military"],
+  },
+  {
     id: "venezuela",
     ko: "베네수엘라와 미국",
     en: "Venezuela and the United States",
