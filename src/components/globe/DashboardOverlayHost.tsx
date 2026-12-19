@@ -1297,6 +1297,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         <MobileAlertFeed
           onClose={() => onSetShowMobileAlertFeed(false)}
           viewerMode={viewerMode}
+          onGoTo={(lat, lng) => props.flyTo(lat, lng, 0.62, 900)}
         />
       ) : null}
 

@@ -1,0 +1,193 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  activateFlashBanner,
+  BreakingFlashBanner,
+} from "@/components/globe/FlashAlertOverlay";
+import {
+  getFlashAlertState,
+  pushFlashAlert,
+  resetFlashAlert,
+  type FlashAlert,
+} from "@/lib/flashAlert";
+import { flashTone } from "@/lib/flashAlert";
+import {
+  energyAnomalyEntry,
+  marketFollowupEntry,
+  type RetroFollowupMatch,
+  type RetroFollowupNews,
+} from "@/lib/retroactiveFollowup";
+import { retroMatchToFlashInput } from "@/lib/retroactiveFollowupFlash";
+
+beforeEach(() => {
+  resetFlashAlert();
+});
+
+const NOW = Date.now();
+
+function energyMatch(): RetroFollowupMatch {
+  const entry = energyAnomalyEntry(
+    {
+      id: "thermal:amuay:f1",
+      kind: "thermal",
+      facilityId: "amuay",
+      facilityNameKo: "아무아이 정유",
+      facilityName: "Amuay refinery",
+      facilityType: "refinery",
+      countryCode: "VE",
+      severity: "warning",
+      magnitudeOrFrp: 36.7,
+      distanceKm: 4.2,
+      lat: 11.74,
+      lng: -70.2,
+      sourceUrl: "https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@-70.2,11.74,8z",
+    },
+    NOW - 60 * 60_000,
+  );
+  const news: RetroFollowupNews = {
+    id: "news-1",
+    title: "아무아이 정유에서 화재 발생",
+    source: "Reuters",
+    at: NOW - 5 * 60_000,
+    url: "https://news.test/amuay-fire",
+    publishedAt: new Date(NOW - 5 * 60_000).toISOString(),
+  };
+  return {
+    entry: { ...entry, status: "fired", firedAt: NOW, firedNewsId: news.id, firedNews: news },
+    news,
+  };
+}
+
+function marketMatch(): RetroFollowupMatch {
+  const entry = marketFollowupEntry({
+    market: {
+      id: "m-hormuz",
+      question: "Strait of Hormuz closure by December 31?",
+      eventTitle: "Strait of Hormuz closure",
+      tags: "Iran, Strait of Hormuz",
+      url: "https://polymarket.com/event/hormuz",
+      focus: { lat: 26.6, lng: 56.3 },
+    },
+    direction: "spike",
+    delta: 0.082,
+    at: NOW - 35 * 60_000,
+  });
+  const news: RetroFollowupNews = {
+    id: "news-2",
+    title: "Iran orders Strait of Hormuz closure after tanker attack",
+    source: "Reuters",
+    at: NOW - 3 * 60_000,
+    url: "https://news.test/hormuz-closure",
+    publishedAt: new Date(NOW - 3 * 60_000).toISOString(),
+  };
+  return {
+    entry: { ...entry, status: "fired", firedAt: NOW, firedNewsId: news.id, firedNews: news },
+    news,
+  };
+}
+
+function renderBanner(lang: "ko" | "en", alert: FlashAlert) {
+  return renderToStaticMarkup(
+    createElement(BreakingFlashBanner, {
+      lang,
+      alert,
+      chips: [],
+      sparkline: null,
+      onOpen: () => undefined,
+      onDismiss: () => undefined,
+    }),
+  );
+}
+
+describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 속보를 나란히", () => {
+  it("배너 안에 원래 신호(언제·무엇)와 후속 속보(제목·출처·시각·원문 링크)가 함께 선다", () => {
+    const match = energyMatch();
+    const pushed = pushFlashAlert(retroMatchToFlashInput(match), NOW);
+    expect(pushed).not.toBeNull();
+    const banner = getFlashAlertState().banner;
+    expect(banner?.retroactive?.relation).toBe("same_area");
+    expect(flashTone(banner!)).toBe("followup");
+
+    const html = renderBanner("ko", banner!);
+    expect(html).toContain("data-flash-retro");
+    expect(html).toContain("data-flash-retro-signal");
+    expect(html).toContain("data-flash-retro-news");
+    expect(html).toContain("후속 교차확인");
+    expect(html).toContain("선행 신호");
+    expect(html).toContain("아무아이 정유 고열점 36.7MW");
+    expect(html).toContain("1시간 전 · 아무아이 정유 고열점 36.7MW");
+    expect(html).toContain("아무아이 정유에서 화재 발생");
+    expect(html).toContain("Reuters · 5분 전");
+    expect(html).toContain("data-flash-retro-source-link");
+    expect(html).toContain('href="https://news.test/amuay-fire"');
+    expect(html).toContain("원문 열기");
+    expect(html).toContain("같은 지역·시간창 보도 — 직접 인과는 아직 확인되지 않음");
+    expect(html).toContain("평시 가동·별개 사안일 가능성 있음");
+    expect(html).toContain("지구본에서 교차확인");
+  });
+
+  it("영어 배너도 같은 기준의 문구를 쓴다", () => {
+    const html = renderBanner("en", pushFlashAlert(retroMatchToFlashInput(energyMatch()), NOW)!);
+    expect(html).toContain("FOLLOW-UP CHECK");
+    expect(html).toContain("EARLIER SIGNAL");
+    expect(html).toContain("FOLLOW-UP REPORT");
+    expect(html).toContain("Amuay refinery thermal hotspot 36.7MW");
+    expect(html).toContain("Same area and time window — direct cause not confirmed");
+    expect(html).toContain("Could be routine operation or an unrelated event");
+    expect(html).toContain("Open original");
+  });
+
+  it("예측시장 선행 신호는 «연관 가능성 (미확인)» 문구로 선다", () => {
+    const banner = pushFlashAlert(retroMatchToFlashInput(marketMatch()), NOW)!;
+    const html = renderBanner("ko", banner);
+    expect(html).toContain("data-flash-retro-relation=\"signal_followup\"");
+    expect(html).toContain("후속 속보와 연관 가능성 (미확인)");
+    expect(html).toContain("+8.2%p 급등");
+    expect(html).toContain("평시 가동·별개 사안일 가능성 있음");
+    // «원인» 단정 표현이 없다
+    expect(html).not.toContain("의 원인");
+  });
+
+  it("같은 속보가 이미 일반 속보 배너로 떴어도 후속 교차확인 배너가 그 위에 선다", () => {
+    const match = marketMatch();
+    const plain = pushFlashAlert(
+      { kind: "breaking", title: match.news.title, source: match.news.source, lat: 26.6, lng: 56.3 },
+      NOW,
+    );
+    expect(plain).not.toBeNull();
+    const retro = pushFlashAlert(retroMatchToFlashInput(match), NOW + 500);
+    expect(retro).not.toBeNull();
+    const state = getFlashAlertState();
+    expect(state.banner?.retroactive?.signal.titleKo).toContain("+8.2%p");
+    expect(state.edge?.retroactive?.relation).toBe("signal_followup");
+  });
+});
+
+describe("후속 교차확인 배너 클릭 — 지구본 이동 + 두 기록 확인", () => {
+  it("시설 이상은 선행 신호 좌표로 이동하고 후속 속보 사건 파일을 연다", () => {
+    const match = energyMatch();
+    const banner = pushFlashAlert(retroMatchToFlashInput(match), NOW)!;
+    const onFlyTo = vi.fn();
+    const onOpenBreakingDossier = vi.fn();
+    const onOpenMarket = vi.fn();
+    activateFlashBanner(banner, { onFlyTo, onOpenBreakingDossier, onOpenMarket });
+    expect(onFlyTo).toHaveBeenCalledWith(11.74, -70.2);
+    expect(onOpenBreakingDossier).toHaveBeenCalledWith(banner);
+    expect(onOpenMarket).not.toHaveBeenCalled();
+    expect(getFlashAlertState().banner).toBeNull();
+  });
+
+  it("예측시장 급변은 선행 시장으로 이동해 그 마켓 창을 연다", () => {
+    const match = marketMatch();
+    const banner = pushFlashAlert(retroMatchToFlashInput(match), NOW)!;
+    const onFlyTo = vi.fn();
+    const onOpenBreakingDossier = vi.fn();
+    const onOpenMarket = vi.fn();
+    activateFlashBanner(banner, { onFlyTo, onOpenBreakingDossier, onOpenMarket });
+    expect(onFlyTo).toHaveBeenCalledWith(26.6, 56.3);
+    expect(onOpenMarket).toHaveBeenCalledWith("m-hormuz");
+    expect(onOpenBreakingDossier).not.toHaveBeenCalled();
+    expect(getFlashAlertState().banner).toBeNull();
+  });
+});

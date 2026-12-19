@@ -75,6 +75,10 @@ import {
   type ConditionalUnsubscribeResult,
 } from "./conditionalAlerts";
 import {
+  runRetroactiveFollowups,
+  syncRetroactiveFollowups,
+} from "./retroactiveFollowups";
+import {
   appendAisHistory,
   appendMilAdsbHistory,
   pruneTrackHistory,
@@ -291,6 +295,18 @@ async function runFastAlerts(env: IngestEnv): Promise<void> {
     }
   } catch (error) {
     out.push(`condAlertsErr=${error instanceof Error ? error.message : "failed"}`);
+  }
+  try {
+    // 원인 미상 선행신호 → 후속 속보 교차확인 — 창을 닫아 둔 유저에게 웹 푸시로 한 통
+    const retro = await runRetroactiveFollowups(env);
+    if (retro.evaluated > 0 || retro.triggered > 0 || retro.skipped) {
+      out.push(
+        `retroAlerts=eval${retro.evaluated} trig${retro.triggered} push${retro.pushSent} gone${retro.pushGone} fail${retro.failed}` +
+          (retro.skipped ? ` skip=${retro.skipped}` : ""),
+      );
+    }
+  } catch (error) {
+    out.push(`retroAlertsErr=${error instanceof Error ? error.message : "failed"}`);
   }
   console.log(`[fast-alerts] ${out.join(" ")}`);
 }
@@ -1205,6 +1221,38 @@ const worker = {
       } catch (error) {
         return Response.json(
           { ok: false, error: error instanceof Error ? error.message : "send failed" },
+          { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/retroactive-followups/sync" && request.method === "POST") {
+      try {
+        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!body || typeof body !== "object") {
+          return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+        }
+        const result = await syncRetroactiveFollowups(env.DB, body);
+        return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "retro follow-up sync failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
+        );
+      }
+    }
+
+    if (url.pathname === "/retroactive-followups/evaluate" && request.method === "POST") {
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      try {
+        const body = (await request.json().catch(() => null)) as { dryRun?: unknown } | null;
+        const result = await runRetroactiveFollowups(env, { dryRun: body?.dryRun === true });
+        return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "evaluate failed" },
           { status: 500 },
         );
       }

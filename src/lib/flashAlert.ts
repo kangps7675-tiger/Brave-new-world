@@ -122,13 +122,24 @@ export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
  *  - 1차 공시·FMS (`category: "filing"`): 시안(cyan, #22d3ee)
  *  - 교차 조건 경보 (`category: "rule"`): 하늘색(sky, #38bdf8) — 내가 세운 조건이 맞선 순간
  */
-export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet" | "gold" | "cyan" | "rule";
+export type FlashTone =
+  | "surge"
+  | "drop"
+  | "breaking"
+  | "macro"
+  | "violet"
+  | "gold"
+  | "cyan"
+  | "rule"
+  | "followup";
 
 export function flashTone(alert: {
   kind: FlashAlertKind;
   macro?: unknown;
   category?: FlashNewsCategory | null;
+  retroactive?: FlashRetroFollowup | null;
 }): FlashTone {
+  if (alert.retroactive) return "followup";
   if (alert.kind === "market_surge") return "violet";
   if (alert.category === "filing") return "cyan";
   if (alert.category === "rule") return "rule";
@@ -147,6 +158,7 @@ export const FLASH_EDGE_STRONG: Record<FlashTone, string> = {
   gold: "#EAB308",
   cyan: "#22D3EE",
   rule: "#38BDF8",
+  followup: "#2DD4BF",
 };
 
 export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
@@ -158,6 +170,7 @@ export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
   gold: "#FACC15",
   cyan: "#67E8F9",
   rule: "#0EA5E9",
+  followup: "#14B8A6",
 };
 
 /**
@@ -173,6 +186,45 @@ export const FLASH_SCAN_COLOR: Record<FlashTone, string> = {
   gold: "rgba(234, 179, 8, 0.36)",
   cyan: "rgba(34, 211, 238, 0.34)",
   rule: "rgba(56, 189, 248, 0.34)",
+  followup: "rgba(45, 212, 191, 0.34)",
+};
+
+/**
+ * 후속 교차확인 — 선행 신호와 뒤늦게 뜬 후속 속보를 나란히 보여 주는 배너의 값.
+ * 인과가 확인된 것이 아니라 «연관 가능성(미확인)»이라는 사실을 문구가 그대로 들고 다닌다.
+ */
+export type FlashRetroSignal = {
+  kind: "market" | "energy" | "firms" | "physical";
+  titleKo: string;
+  titleEn: string;
+  /** 선행 신호가 알림으로 떴던 시각(epoch ms) */
+  at: number;
+  lat: number | null;
+  lng: number | null;
+  sourceUrl: string | null;
+  provider: string | null;
+};
+
+export type FlashRetroNews = {
+  id: string | null;
+  title: string;
+  source: string | null;
+  /** epoch ms */
+  at: number;
+  url: string | null;
+  publishedAt: string | null;
+};
+
+export type FlashRetroFollowup = {
+  /** signal_followup = 예측시장 같은 사안 / same_area = 같은 위치·시간창 */
+  relation: "signal_followup" | "same_area";
+  kindLabelKo: string;
+  kindLabelEn: string;
+  signal: FlashRetroSignal;
+  news: FlashRetroNews;
+  /** 예측시장 선행 신호면 그 마켓 id — 누르면 시장 창을 연다 */
+  marketId: string | null;
+  marketQuestion: string | null;
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */
@@ -247,6 +299,11 @@ export type FlashAlert = {
    * 2개 미만이거나 숫자가 깨진 점이 섞이면 null이고, 그때 그래프를 그리지 않는다.
    */
   sparkline?: number[] | null;
+  /**
+   * 후속 교차확인 — 선행 신호와 뒤늦게 뜬 후속 속보를 한 배너에 나란히 싣는다.
+   * 있으면 배너 모양·색(청록)이 따로 가고, 누르면 선행 신호 자리(또는 시장)로 간다.
+   */
+  retroactive?: FlashRetroFollowup | null;
 };
 
 /**
@@ -326,6 +383,8 @@ export type FlashAlertInput = {
   publishedAt?: string | null;
   /** 배너 안 미니 등락 그래프 — 실제 점 2개 이상일 때만 그린다 */
   sparkline?: number[] | null;
+  /** 후속 교차확인 — 선행 신호 ↔ 후속 속보를 나란히 */
+  retroactive?: FlashRetroFollowup | null;
 };
 
 export type FlashAlertState = {
@@ -424,6 +483,52 @@ function normalizeSparkline(values: number[] | null | undefined): number[] | nul
   return values.slice(-64);
 }
 
+/**
+ * 후속 교차확인 값 — 두 쪽(선행 신호·후속 속보)이 다 있어야 선다.
+ * 제목·시각이 비면 배너를 만들지 않는다(빈 칸을 지어내지 않는다).
+ */
+function normalizeRetro(
+  retro: FlashRetroFollowup | null | undefined,
+): FlashRetroFollowup | null {
+  if (!retro) return null;
+  const signal = retro.signal;
+  const news = retro.news;
+  if (!signal || !news) return null;
+  const titleKo = signal.titleKo?.trim() || "";
+  const titleEn = signal.titleEn?.trim() || "";
+  if (!titleKo && !titleEn) return null;
+  const newsTitle = news.title?.trim() || "";
+  if (!newsTitle) return null;
+  const at = coord(signal.at);
+  const newsAt = coord(news.at);
+  if (at == null || newsAt == null) return null;
+  return {
+    relation: retro.relation === "signal_followup" ? "signal_followup" : "same_area",
+    kindLabelKo: retro.kindLabelKo?.trim() || "선행 신호",
+    kindLabelEn: retro.kindLabelEn?.trim() || "Earlier signal",
+    signal: {
+      kind: signal.kind,
+      titleKo: titleKo || titleEn,
+      titleEn: titleEn || titleKo,
+      at,
+      lat: coord(signal.lat),
+      lng: coord(signal.lng),
+      sourceUrl: trimOrNull(signal.sourceUrl),
+      provider: trimOrNull(signal.provider),
+    },
+    news: {
+      id: trimOrNull(news.id),
+      title: newsTitle,
+      source: trimOrNull(news.source),
+      at: newsAt,
+      url: trimOrNull(news.url),
+      publishedAt: trimOrNull(news.publishedAt),
+    },
+    marketId: trimOrNull(retro.marketId),
+    marketQuestion: trimOrNull(retro.marketQuestion),
+  };
+}
+
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
   const text = input.text?.trim() || null;
@@ -445,6 +550,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     url: trimOrNull(input.url),
     publishedAt: trimOrNull(input.publishedAt),
     sparkline: normalizeSparkline(input.sparkline),
+    retroactive: normalizeRetro(input.retroactive),
   };
 }
 
@@ -483,13 +589,17 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
   if (isLandingCurtainActive()) return null;
   if (bootHold) return null;
   const alert = normalize(input, now);
+  /** 후속 교차확인 — 같은 속보가 방금 일반 속보 배너로 떴어도 두 기록을 나란히 다시 띄운다 */
+  const isRetro = alert.retroactive != null;
   // 같은 사건은 한 번만 — 다른 매체가 이어 냈거나 제목만 고쳐 다시 올라온 글은 새 알림이 아니다.
-  if (hasRecentEventAlert(alert, now)) return null;
+  // (후속 교차확인은 같은 속보 제목을 달고 있어도 따로 선다 — 일반 속보가 이미 울렸다는 이유로 잃으면 안 된다)
+  if (!isRetro && hasRecentEventAlert(alert, now)) return null;
   let next = state;
 
   if (alert.kind === "breaking" || alert.kind === "market_surge") {
     const current = state.banner;
     const sameStory =
+      !isRetro &&
       current != null &&
       current.kind === alert.kind &&
       current.title === alert.title &&
@@ -499,7 +609,7 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
     }
   }
 
-  if (shouldFlashEdge(alert, state.edge, now)) {
+  if (isRetro || shouldFlashEdge(alert, state.edge, now)) {
     next = { ...next, edge: alert, edgeSeq: next.edgeSeq + 1 };
   }
 
