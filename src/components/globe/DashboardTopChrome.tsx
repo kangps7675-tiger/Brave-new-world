@@ -12,9 +12,10 @@ import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
 import { FlashIcon, IndexIcon, MarketIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
-import { WarHistoryIcon } from "@/components/globe/dockIcons";
+import { EspionageIcon, WarHistoryIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
 import { WarHistoryAnalogModal } from "@/components/globe/WarHistoryAnalogModal";
+import { EspionageModal } from "@/components/globe/espionage/EspionageModal";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
 import type { SearchDoc } from "@/lib/unifiedSearch";
@@ -219,6 +220,8 @@ export function DashboardTopChrome({
   const [routeRiskOpen, setRouteRiskOpen] = useState(false);
   // 인류 전쟁사 패턴 분석 창 — 왼쪽 독 「전쟁사」 칸이 여닫고, 지구본 위 정중앙에 선다
   const [warHistoryOpen, setWarHistoryOpen] = useState(false);
+  // 「첩보전」 — 3대 진영 정보기관 상황판. 독 칸과 ☰ 메뉴가 같은 창을 연다
+  const [espionageOpen, setEspionageOpen] = useState(false);
   if (intelSheetOpen) return null;
 
   const chromeVisible = entryGate === null && !showModePicker;
@@ -287,6 +290,16 @@ export function DashboardTopChrome({
       icon: WarHistoryIcon,
       active: warHistoryOpen,
       onPress: () => setWarHistoryOpen((open) => !open),
+    },
+    {
+      id: "dock-espionage",
+      label: en ? "Espionage" : "첩보전",
+      hint: en
+        ? "Three-bloc espionage desk — West · Neutral · Adversary services"
+        : "3대 진영 첩보전 — 서방·중립지대·반서방 정보기관",
+      icon: EspionageIcon,
+      active: espionageOpen,
+      onPress: () => setEspionageOpen((open) => !open),
     },
     {
       id: "dock-leadership",
@@ -370,6 +383,14 @@ export function DashboardTopChrome({
           liveContext={warHistoryContext}
         />
       ) : null}
+      {espionageOpen ? (
+        <EspionageModal
+          open={espionageOpen}
+          onClose={() => setEspionageOpen(false)}
+          lang={labelLanguage}
+          onFlyTo={onFlyToCoords}
+        />
+      ) : null}
 
       <HoverNav
         viewerMode={viewerMode}
@@ -440,6 +461,22 @@ export function DashboardTopChrome({
                     {menuExtras ? (
                       <div className="border-t border-cv-termLine pt-1.5">{menuExtras}</div>
                     ) : null}
+
+                    {/* 첩보전 — 3대 진영 정보기관 상황판 (모바일 ☰ 메뉴 포함) */}
+                    <button
+                      type="button"
+                      id="espionage-open"
+                      onClick={() => {
+                        setEspionageOpen(true);
+                        closeMenu();
+                      }}
+                      className={menuItem}
+                      aria-haspopup="dialog"
+                      aria-label={en ? "Open the espionage desk" : "첩보전 창 열기"}
+                    >
+                      <LineIcon name="eye" />
+                      <span>{en ? "Espionage · three blocs" : "첩보전 · 3대 진영"}</span>
+                    </button>
 
                     {/* 오늘 한눈에 — 도구 줄의 단추를 메뉴 항목으로 */}
                     {showBriefing ? (

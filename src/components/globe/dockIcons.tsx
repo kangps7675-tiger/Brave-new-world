@@ -70,6 +70,15 @@ export const WarHistoryIcon = (
   </Svg>
 );
 
+/** 첩보전: 눈 — 서로를 지켜보는 세 진영 */
+export const EspionageIcon = (
+  <Svg>
+    <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M12 2.5v2M12 19.5v2" />
+  </Svg>
+);
+
 /** 예측시장: 오르내리는 선 */
 export const MarketIcon = (
   <Svg>
