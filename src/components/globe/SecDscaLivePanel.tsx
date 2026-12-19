@@ -18,12 +18,13 @@ import {
 import type { DscaFeedState, SecFeedState } from "@/components/globe/hooks/useSecDscaLive";
 
 /**
- * 우측 도크 「공시·FMS」 — 1차 원문 직통 피드 두 줄기.
+ * 우측 도크 「긴급공시·무기수출」 — 1차 원문 직통 피드 두 줄기.
  *
- *  · SEC EDGAR 8-K(TSM은 6-K) 중대 사건 공시 — 방산·반도체·에너지 대형주 8곳
- *  · 미 국방부 DSCA 대외군사판매(FMS) 통보 — 연방관보에 실린 DSCA 36(b) 통보 원문
+ *  · 미 상장사 긴급공시 — SEC EDGAR 8-K(TSM은 6-K) 중대 사건 공시, 방산·반도체·에너지 대형주 8곳
+ *  · 미 해외 무기수출 공고 — 연방관보에 실린 미 국방부 DSCA 36(b) 통보 원문
  *
- * 한 패널 안에서 「전체 | SEC 8-K | DSCA FMS」 필터 칩으로 바꿔 본다(도크 탭은 하나).
+ * 생짜 약어(SEC 8-K · DSCA FMS) 대신 유저가 바로 읽을 이름을 단다. 한 패널 안에서
+ * 「전체 | 미 상장사 긴급공시 | 미 해외 무기수출 공고」 필터 칩으로 바꿔 본다(도크 탭은 하나).
  * 줄을 누르면 외부로 튕기지 않고 양피지 A4 원문 창(`OfficialRecordA4Modal`, 전보음)을 먼저
  * 띄운다 — 그 창 안의 「원문 열기 ↗」가 EDGAR·연방관보로 간다.
  * 터미널 말투(등폭 숫자·작은 대문자 라벨·1px 헤어라인)로 맞춘다. 바탕은 불투명 `bg-cv-termBg`다
@@ -52,21 +53,24 @@ function dscaItemsOf(dsca: DscaFeedState): DscaFmsItem[] {
   return dsca.kind === "ok" ? dsca.payload.items : [];
 }
 
-function dscaKindBadge(kind: DscaNoticeKind, en: boolean): { label: string; className: string } {
+function dscaKindBadge(kind: DscaNoticeKind, en: boolean): { label: string; title: string; className: string } {
   if (kind === "proposed") {
     return {
-      label: en ? "36(b)(1) proposal" : "36(b)(1) 제안",
+      label: en ? "Sale proposal" : "수출 제안",
+      title: en ? "36(b)(1) arms sale proposal" : "36(b)(1) 무기수출 제안",
       className: "border-cv-info/40 bg-cv-info/15 text-cv-info",
     };
   }
   if (kind === "sensitivity") {
     return {
       label: en ? "Sensitivity" : "기술 민감도",
+      title: en ? "Sensitivity of technology or capability update" : "기술 민감도·역량 변경 통보",
       className: "border-cv-warn/40 bg-cv-warn/15 text-cv-warn",
     };
   }
   return {
-    label: en ? "Notice" : "통보",
+    label: en ? "Notice" : "공고",
+    title: en ? "Arms sales notice" : "무기수출 공고",
     className: "border-cv-termLine/60 bg-cv-termLine/30 text-cv-text2",
   };
 }
@@ -95,27 +99,31 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
 
   const filters: ReadonlyArray<{ id: FilingFilter; label: string }> = [
     { id: "all", label: en ? "All" : "전체" },
-    { id: "sec", label: "SEC 8-K" },
-    { id: "dsca", label: "DSCA FMS" },
+    { id: "sec", label: en ? "US Corporate Filings" : "미 상장사 긴급공시" },
+    { id: "dsca", label: en ? "US Arms Sales Notices" : "미 해외 무기수출 공고" },
   ];
 
   return (
     <section
-      aria-label={en ? "SEC 8-K and DSCA FMS live disclosures" : "SEC 8-K·DSCA FMS 실시간 공시"}
+      aria-label={en ? "US corporate filings and arms sales notices, live" : "긴급 공시 · 무기수출 공고 실시간"}
       data-sec-dsca-panel
       className="w-full min-w-0"
     >
       <DeskPanelHeader
-        label={en ? "SEC 8-K · DSCA FMS live" : "SEC 8-K · DSCA FMS 실시간 공시"}
+        label={en ? "Corporate Filings · Arms Sales" : "긴급 공시 · 무기수출 공고"}
         right={
           secCount != null || dscaCount != null
-            ? `8-K ${secCount ?? "—"} · FMS ${dscaCount ?? "—"}`
-            : "EDGAR · FR"
+            ? en
+              ? `Filings ${secCount ?? "—"} · Arms ${dscaCount ?? "—"}`
+              : `공시 ${secCount ?? "—"} · 무기수출 ${dscaCount ?? "—"}`
+            : en
+              ? "SEC · Federal Register"
+              : "SEC · 연방관보"
         }
         live={live}
       />
 
-      {/* 필터 칩 — 한 패널 안에서 전체 / SEC 8-K / DSCA FMS만 골라 본다 */}
+      {/* 필터 칩 — 한 패널 안에서 전체 / 미 상장사 긴급공시 / 미 해외 무기수출 공고만 골라 본다 */}
       <div
         role="group"
         aria-label={en ? "Filter disclosure feed" : "공시 피드 거르기"}
@@ -143,7 +151,7 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
         })}
       </div>
 
-      {/* ── SEC EDGAR 8-K / 6-K ─────────────────────────────── */}
+      {/* ── 미 상장사 긴급공시 (SEC EDGAR 8-K / 6-K) ─────────── */}
       {showSec ? (
         <div
           className={`${showDsca ? "border-b border-cv-termLine/40" : ""}`}
@@ -153,27 +161,27 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
             <h4 className={`flex min-w-0 items-center gap-1.5 ${DESK_LABEL}`}>
               <LiveDot on={secCount != null && secCount > 0} />
               <span className="truncate">
-                {en ? "SEC 8-K / 6-K material events" : "SEC 8-K · 중대 사건 공시"}
+                {en ? "US corporate filings" : "미 상장사 긴급공시"}
               </span>
             </h4>
             <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>
-              {secCount != null ? `${secCount}${en ? "" : "건"} · EDGAR` : "EDGAR"}
+              {secCount != null ? `${secCount}${en ? "" : "건"} · SEC EDGAR` : "SEC EDGAR"}
             </span>
           </div>
 
           {sec.kind === "loading" ? (
             <p className="px-2.5 py-2 text-micro text-cv-termMuted">
-              {en ? "Checking SEC EDGAR filings…" : "SEC EDGAR 공시를 확인하는 중…"}
+              {en ? "Checking US corporate filings…" : "미 상장사 긴급공시를 확인하는 중…"}
             </p>
           ) : sec.kind === "error" ? (
             <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-sec-filings-unverified>
               {en
-                ? "Could not confirm SEC EDGAR filings right now. Nothing is filled in rather than guessed."
-                : "지금은 SEC EDGAR 공시를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
+                ? "Could not confirm US corporate filings right now. Nothing is filled in rather than guessed."
+                : "지금은 미 상장사 긴급공시를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
             </p>
           ) : secItems.length === 0 ? (
             <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-sec-filings-empty>
-              {en ? "No 8-K/6-K filings in the response." : "응답에 8-K·6-K 공시가 없습니다."}
+              {en ? "No corporate filings in the response." : "응답에 긴급공시가 없습니다."}
             </p>
           ) : (
             <ul className="divide-y divide-cv-termLine/30" data-sec-filings-list>
@@ -194,34 +202,34 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
         </div>
       ) : null}
 
-      {/* ── DSCA Foreign Military Sales ──────────────────────── */}
+      {/* ── 미 해외 무기수출 공고 (미 국방부 DSCA 대외군사판매) ── */}
       {showDsca ? (
         <div data-dsca-fms-section>
           <div className="flex items-center justify-between gap-2 bg-cv-termPanel px-2.5 py-1">
             <h4 className={`flex min-w-0 items-center gap-1.5 ${DESK_LABEL}`}>
               <LiveDot on={dscaCount != null && dscaCount > 0} />
               <span className="truncate">
-                {en ? "DSCA foreign military sales" : "DSCA 대외군사판매(FMS) 통보"}
+                {en ? "US arms sales notices" : "미 해외 무기수출 공고"}
               </span>
             </h4>
             <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>
-              {dscaCount != null ? `${dscaCount}${en ? "" : "건"} · FR` : "FR"}
+              {dscaCount != null ? `${dscaCount}${en ? "" : "건"} · ${en ? "Federal Register" : "연방관보"}` : en ? "Federal Register" : "연방관보"}
             </span>
           </div>
 
           {dsca.kind === "loading" ? (
             <p className="px-2.5 py-2 text-micro text-cv-termMuted">
-              {en ? "Checking Federal Register DSCA notices…" : "연방관보 DSCA 통보를 확인하는 중…"}
+              {en ? "Checking US arms sales notices…" : "미 해외 무기수출 공고를 확인하는 중…"}
             </p>
           ) : dsca.kind === "error" ? (
             <p className="px-2.5 py-2 text-micro leading-snug text-cv-text2" data-dsca-fms-unverified>
               {en
-                ? "Could not confirm DSCA arms sales notices right now. Nothing is filled in rather than guessed."
-                : "지금은 DSCA FMS 통보를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
+                ? "Could not confirm US arms sales notices right now. Nothing is filled in rather than guessed."
+                : "지금은 미 해외 무기수출 공고를 확인할 수 없습니다. 추측해서 채우지 않고 비워 둡니다."}
             </p>
           ) : dscaItems.length === 0 ? (
             <p className="px-2.5 py-2 text-micro leading-snug text-cv-termMuted" data-dsca-fms-empty>
-              {en ? "No DSCA arms sales notices in the response." : "응답에 DSCA FMS 통보가 없습니다."}
+              {en ? "No arms sales notices in the response." : "응답에 무기수출 공고가 없습니다."}
             </p>
           ) : (
             <ul className="divide-y divide-cv-termLine/30" data-dsca-fms-list>
@@ -236,8 +244,8 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
       {filter === "all" ? (
         <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`}>
           {en
-            ? "SEC EDGAR submissions — latest 3 8-K per company (TSM: 6-K), 10-min cache. DSCA FMS notices come from the Federal Register publication of the same DSCA 36(b) transmittals."
-            : "SEC EDGAR 제출 이력에서 회사별 최근 8-K 3건(TSM은 6-K)을 10분 캐시로 읽습니다. DSCA FMS 통보는 같은 DSCA 36(b) 통보를 미 국방부가 연방관보(Federal Register)에 공식 게재한 원문에서 읽습니다."}
+            ? "Latest 3 corporate filings per company (8-K; TSM: 6-K) from 8 listed defense, semiconductor and energy names on SEC EDGAR, 10-min cache. Arms sales notices come from the Federal Register publication of the same Defense Security Cooperation Agency (DSCA) 36(b) transmittals."
+            : "미 증권거래위원회(SEC) 전자공시(EDGAR)에서 방산·반도체·에너지 상장사 8곳의 최근 긴급공시 3건(8-K, TSM은 6-K)을 10분 캐시로 읽습니다. 무기수출 공고는 미 국방부 안보협력국(DSCA)이 의회에 보내는 대외군사판매(FMS) 통보를 연방관보(Federal Register)에 게재한 원문에서 읽습니다."}
         </p>
       ) : null}
       {showDsca && dscaDirectBlocked ? (
@@ -246,8 +254,8 @@ export function SecDscaLivePanel({ lang, sec, dsca, initialFilter = "all" }: Pro
           data-dsca-direct-blocked
         >
           {en
-            ? "dsca.mil returns HTTP 403 to this server — it is not read from there, and nothing is filled in."
-            : "dsca.mil 직접 주소는 이 서버에 HTTP 403을 돌려줍니다 — 그쪽에서 읽지 않았고 추측으로 채우지도 않습니다."}
+            ? "The DSCA direct site (dsca.mil) returns HTTP 403 to this server — it is not read from there, and nothing is filled in."
+            : "미 국방부 안보협력국(DSCA) 직접 주소(dsca.mil)는 이 서버에 HTTP 403을 돌려줍니다 — 그쪽에서 읽지 않았고 추측으로 채우지도 않습니다."}
         </p>
       ) : null}
     </section>
@@ -267,15 +275,18 @@ function SecFilingRow({ item, en }: { item: SecFilingItem; en: boolean }) {
         className="group flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-cv-termLine/30 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         aria-label={
           en
-            ? `Open ${item.ticker} ${item.form} filed ${item.filingDate} on the A4 record`
-            : `${item.ticker} ${item.form} ${item.filingDate} 접수 A4 원문 보기`
+            ? `Open ${item.ticker} corporate filing (${item.form}) filed ${item.filingDate} on the A4 record`
+            : `${item.ticker} 긴급공시(${item.form}) ${item.filingDate} 접수 A4 원문 보기`
         }
         data-sec-open-a4
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 items-baseline gap-1.5">
-              <span className="shrink-0 rounded-[2px] border border-cv-termLine/60 bg-cv-termLine/35 px-1 font-mono text-micro font-semibold text-cv-termText">
+              <span
+                title={en ? `${item.form} corporate filing form` : `${item.form} 긴급공시 양식`}
+                className="shrink-0 rounded-[2px] border border-cv-termLine/60 bg-cv-termLine/35 px-1 font-mono text-micro font-semibold text-cv-termText"
+              >
                 {item.form}
               </span>
               <span className={`${DESK_NUM} shrink-0 text-meta font-semibold text-cv-termText`}>
@@ -337,8 +348,8 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
         ? "Sensitivity of technology report"
         : "기술 민감도 강화 보고"
       : en
-        ? "Arms sales notification"
-        : "대외군사판매 통보");
+        ? "Arms sales notice"
+        : "무기수출 공고");
   const value = formatUsdCompact(item.valueUsd);
 
   return (
@@ -349,8 +360,8 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
         className="group flex w-full items-start gap-2 px-2.5 py-1.5 text-left hover:bg-cv-termLine/30 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         aria-label={
           en
-            ? `Open Federal Register DSCA notice for ${country} published ${item.publishedDate} on the A4 record`
-            : `${country} DSCA 통보 ${item.publishedDate} A4 원문 보기`
+            ? `Open arms sales notice for ${country} published ${item.publishedDate} on the A4 record`
+            : `${country} 무기수출 공고 ${item.publishedDate} A4 원문 보기`
         }
         data-dsca-open-a4
       >
@@ -358,6 +369,7 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
           <span className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 items-baseline gap-1.5">
               <span
+                title={badge.title}
                 className={`shrink-0 rounded-[2px] border px-1 font-mono text-micro font-semibold ${badge.className}`}
               >
                 {badge.label}

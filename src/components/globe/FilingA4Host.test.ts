@@ -55,13 +55,15 @@ describe("FilingA4Host", () => {
     expect(render("ko")).toBe("");
   });
 
-  it("SEC 8-K 레코드를 양피지 A4 전보 창으로 띄우고 원문 링크를 단다", () => {
+  it("미 상장사 긴급공시 레코드를 양피지 A4 전보 창으로 띄우고 원문 링크를 단다", () => {
     openFilingA4(secFilingToOfficialRecord(SEC_ITEM));
     const html = render("ko");
     expect(html).toContain("data-official-record-a4");
     expect(html).toContain("data-a4-doc-number=\"0001628280-26-066780\"");
-    expect(html).toContain("SEC EDGAR · LMT");
-    expect(html).toContain("SEC 8-K");
+    expect(html).toContain("U.S. Securities and Exchange Commission (SEC) · LMT");
+    expect(html).toContain("US Corporate Filings (8-K)");
+    expect(html).toContain("미 증권거래위원회(SEC) 직통");
+    expect(html).not.toContain("SEC 8-K");
     expect(html).toContain("LMT 8-K — 2.02 Results; 9.01 Statements/exhibits");
     expect(html).toContain("원문 열기 ↗");
     expect(html).toContain(`href="${SEC_ITEM.documentUrl}"`);
@@ -69,11 +71,13 @@ describe("FilingA4Host", () => {
     expect(html).toContain("aspect-[1/1.414]");
   });
 
-  it("DSCA FMS 통보를 영어 A4 창으로 띄운다", () => {
+  it("미 해외 무기수출 공고를 영어 A4 창으로 띄운다", () => {
     openFilingA4(dscaFmsToOfficialRecord(DSCA_ITEM));
     const html = render("en");
-    expect(html).toContain("U.S. DSCA (FMS)");
-    expect(html).toContain("DSCA FMS");
+    expect(html).toContain("U.S. Defense Security Cooperation Agency (DSCA)");
+    expect(html).toContain("US Arms Sales Notices");
+    expect(html).toContain("U.S. DSCA DIRECT");
+    expect(html).not.toContain("DSCA FMS");
     expect(html).toContain("Australia — Tomahawk Capability Development");
     expect(html).toContain("$300 million");
     expect(html).toContain("OPEN OFFICIAL SOURCE ↗");

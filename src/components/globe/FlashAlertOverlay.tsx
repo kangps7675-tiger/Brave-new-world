@@ -358,7 +358,7 @@ export function BreakingFlashBanner({
   const opensDossier = !surge && !macro && alert.kind !== "market_surge";
   /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
   const gold = !surge && !macro && flashTone(alert) === "gold";
-  /** 1차 공시·FMS — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
+  /** 긴급공시·무기수출 — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
   const filing = alert.category === "filing";
   const clickable = hasCoords || macro != null || surge != null || opensDossier || filing;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
@@ -387,8 +387,8 @@ export function BreakingFlashBanner({
           ? "Open original →"
           : "원문 열기 →"
         : en
-          ? "Open 8-K·FMS →"
-          : "공시·FMS 열기 →"
+          ? "Open filings · arms sales →"
+          : "긴급공시·무기수출 열기 →"
     : surge
     ? en
       ? "Open overlap chart →"
@@ -557,8 +557,8 @@ export function BreakingFlashBanner({
         <LineIcon name={gold ? "trend" : "bolt"} size={14} />
         {filing
           ? en
-            ? "FILING · FMS"
-            : "1차 공시·FMS"
+            ? "FILINGS · ARMS SALES"
+            : "긴급공시·무기수출"
           : gold
             ? en
               ? "STRATEGIC CAPEX"

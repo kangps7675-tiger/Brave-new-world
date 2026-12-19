@@ -67,6 +67,8 @@ export type M2LiquidityChartBodyProps = {
   loading?: boolean;
   open: boolean;
   onToggle: () => void;
+  /** 「전체 창」 — 큰 창의 M2 데스크를 연다 */
+  onOpenFull?: () => void;
 };
 
 /** 받은 값만 그리는 몸통 — 테스트가 고정 자료로 접힌·펼친 모습을 직접 그려 본다 */
@@ -76,6 +78,7 @@ export function M2LiquidityChartBody({
   loading = false,
   open,
   onToggle,
+  onOpenFull,
 }: M2LiquidityChartBodyProps) {
   const en = lang === "en";
   const ok = !!payload && payload.ok && payload.latest != null && payload.series.length >= 2;
@@ -97,25 +100,39 @@ export function M2LiquidityChartBody({
       data-m2-liquidity
       className="border-t border-cv-termLine/30"
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        data-m2-toggle
-        className="flex w-full items-center gap-1.5 bg-cv-termPanel/40 px-2.5 py-1.5 text-left transition hover:bg-cv-termPanel/50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
-      >
-        <span className={`min-w-0 shrink-0 ${DESK_LABEL}`}>{en ? "M2 liquidity" : "M2 유동성"}</span>
-        <span
-          data-m2-summary
-          className={`${DESK_NUM} ml-auto min-w-0 truncate text-micro`}
-          style={{ color: ok ? yoyTone : "#64748b" }}
+      <div className="flex items-center gap-1.5 bg-cv-termPanel/40 px-2.5 py-1.5 transition hover:bg-cv-termPanel/50">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          data-m2-toggle
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
         >
-          {summaryText}
-        </span>
-        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
-          {open ? "▾" : "▸"}
-        </span>
-      </button>
+          <span className={`min-w-0 shrink-0 ${DESK_LABEL}`}>{en ? "M2 liquidity" : "M2 유동성"}</span>
+          <span
+            data-m2-summary
+            className={`${DESK_NUM} ml-auto min-w-0 truncate text-micro`}
+            style={{ color: ok ? yoyTone : "#64748b" }}
+          >
+            {summaryText}
+          </span>
+          <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
+            {open ? "▾" : "▸"}
+          </span>
+        </button>
+        {onOpenFull ? (
+          <button
+            type="button"
+            onClick={onOpenFull}
+            data-m2-full-open
+            aria-haspopup="dialog"
+            title={en ? "Open the full M2 desk" : "M2 데스크 전체 창 열기"}
+            className="shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+          >
+            {en ? "Full view ↗" : "전체 창"}
+          </button>
+        ) : null}
+      </div>
 
       {open ? (
         <div className="px-2.5 pb-2 pt-1.5" data-m2-body>
@@ -322,9 +339,11 @@ export function M2LiquidityChart({
   lang,
   /** 첫 화면에는 접어 둔다 — 펼칠 때만 자료를 받는다(2026-12-19 첫 화면 경량화) */
   defaultOpen = false,
+  onOpenFull,
 }: {
   lang: LabelLanguage;
   defaultOpen?: boolean;
+  onOpenFull?: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const { payload, loading } = useM2Liquidity(open);
@@ -335,6 +354,7 @@ export function M2LiquidityChart({
       loading={loading}
       open={open}
       onToggle={() => setOpen((value) => !value)}
+      onOpenFull={onOpenFull}
     />
   );
 }

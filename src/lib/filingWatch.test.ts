@@ -79,32 +79,32 @@ const FMS_NEW = dscaItem({
     "https://www.federalregister.gov/documents/2026/11/20/2026-23641/arms-sales-notification",
 });
 
-describe("공시·FMS Flash 제목", () => {
-  it("SEC 8-K는 티커·서식·핵심 항목, 6-K는 Exhibit filing", () => {
-    expect(secFilingAlertTitle(LMT)).toBe("LMT 8-K · Results");
-    expect(secFilingAlertTitle(NVDA)).toBe("NVDA 8-K · Officer change");
+describe("긴급공시·무기수출 Flash 제목", () => {
+  it("긴급공시는 티커·핵심 항목, 6-K는 Exhibit filing", () => {
+    expect(secFilingAlertTitle(LMT)).toBe("LMT corporate filing · Results");
+    expect(secFilingAlertTitle(NVDA)).toBe("NVDA corporate filing · Officer change");
     expect(
       secFilingAlertTitle(
         secItem({ ticker: "TSM", form: "6-K", items: [], accessionNumber: "0001046179-26-000878" }),
       ),
-    ).toBe("TSM 6-K · Exhibit filing");
+    ).toBe("TSM corporate filing · Exhibit filing");
     expect(
       secFilingAlertTitle(
         secItem({ items: ["7.01", "8.01", "9.01"], accessionNumber: "0000093410-26-000192" }),
       ),
-    ).toBe("LMT 8-K · Reg FD · Other events");
+    ).toBe("LMT corporate filing · Reg FD · Other events");
   });
 
-  it("DSCA FMS는 나라·무기 체계·금액", () => {
-    expect(dscaFmsAlertTitle(FMS)).toBe("Australia FMS · Tomahawk Capability Development · $300M");
+  it("무기수출 공고는 나라·무기 체계·금액", () => {
+    expect(dscaFmsAlertTitle(FMS)).toBe("Australia arms sales notice · Tomahawk Capability Development · $300M");
     expect(dscaFmsAlertTitle(FMS_NEW)).toBe(
-      "Saudi Arabia FMS · F-35 Lightning II Joint Strike Fighter · $24.3B",
+      "Saudi Arabia arms sales notice · F-35 Lightning II Joint Strike Fighter · $24.3B",
     );
     expect(
       dscaFmsAlertTitle(
         dscaItem({ kind: "sensitivity", country: "Korea", system: "", title: "", valueUsd: 950_000_000 }),
       ),
-    ).toBe("Korea FMS · Sensitivity of technology update · $950M");
+    ).toBe("Korea arms sales notice · Sensitivity of technology update · $950M");
   });
 });
 
@@ -122,20 +122,20 @@ describe("noteFilingSnapshot", () => {
     expect(noteFilingSnapshot({ sec: [LMT], dsca: [FMS] }, 2_000)).toBeNull();
   });
 
-  it("기준선 뒤 새 SEC 8-K가 들어오면 시안 Flash 배너를 세운다", () => {
+  it("기준선 뒤 새 긴급공시가 들어오면 시안 Flash 배너를 세운다", () => {
     noteFilingSnapshot({ sec: [LMT], dsca: [FMS] }, 1_000);
     const pushed = noteFilingSnapshot({ sec: [NVDA, LMT], dsca: [FMS] }, 2_000);
     expect(pushed).not.toBeNull();
     expect(pushed).toMatchObject({
       kind: "breaking",
       category: "filing",
-      title: "NVDA 8-K · Officer change",
+      title: "NVDA corporate filing · Officer change",
       source: "SEC EDGAR",
       url: NVDA.documentUrl,
     });
     expect(pushed?.officialRecord).toMatchObject({
-      agency: "SEC EDGAR · NVDA",
-      source: "SEC 8-K",
+      agency: "U.S. Securities and Exchange Commission (SEC) · NVDA",
+      source: "US Corporate Filings (8-K)",
       docNumber: NVDA.accessionNumber,
       sourceUrl: NVDA.documentUrl,
     });
@@ -145,20 +145,20 @@ describe("noteFilingSnapshot", () => {
     expect(getFlashAlertState().edge?.category).toBe("filing");
   });
 
-  it("기준선 뒤 새 DSCA FMS 통보가 들어오면 시안 Flash 배너를 세운다", () => {
+  it("기준선 뒤 새 무기수출 공고가 들어오면 시안 Flash 배너를 세운다", () => {
     noteFilingSnapshot({ sec: [LMT], dsca: [FMS] }, 1_000);
     const pushed = noteFilingSnapshot({ sec: [LMT], dsca: [FMS_NEW, FMS] }, 2_000);
     expect(pushed).not.toBeNull();
     expect(pushed).toMatchObject({
       kind: "breaking",
       category: "filing",
-      title: "Saudi Arabia FMS · F-35 Lightning II Joint Strike Fighter · $24.3B",
+      title: "Saudi Arabia arms sales notice · F-35 Lightning II Joint Strike Fighter · $24.3B",
       source: "DSCA · Federal Register",
       url: FMS_NEW.sourceUrl,
     });
     expect(pushed?.officialRecord).toMatchObject({
-      agency: "U.S. DSCA (FMS)",
-      source: "DSCA FMS",
+      agency: "U.S. Defense Security Cooperation Agency (DSCA)",
+      source: "US Arms Sales Notices",
       docNumber: "2026-23641",
       sourceUrl: FMS_NEW.sourceUrl,
     });
@@ -168,22 +168,22 @@ describe("noteFilingSnapshot", () => {
     expect(noteFilingSnapshot({ sec: [], dsca: [] }, 1_000)).toBeNull();
     expect(noteFilingSnapshot({ sec: [LMT], dsca: [FMS] }, 2_000)).toBeNull();
     const pushed = noteFilingSnapshot({ sec: [NVDA, LMT], dsca: [FMS] }, 3_000);
-    expect(pushed?.title).toBe("NVDA 8-K · Officer change");
+    expect(pushed?.title).toBe("NVDA corporate filing · Officer change");
   });
 
   it("응답을 못 받은 쪽(null)은 기준선을 건드리지 않는다", () => {
     noteFilingSnapshot({ sec: [LMT], dsca: [FMS] }, 1_000);
     expect(noteFilingSnapshot({ sec: null, dsca: [FMS] }, 2_000)).toBeNull();
     const pushed = noteFilingSnapshot({ sec: [NVDA, LMT], dsca: null }, 3_000);
-    expect(pushed?.title).toBe("NVDA 8-K · Officer change");
+    expect(pushed?.title).toBe("NVDA corporate filing · Officer change");
   });
 
-  it("같은 확인에서 둘 다 새로 들어오면 드문 DSCA FMS 한 건만 세우고 나머지는 기준선에 넣는다", () => {
+  it("같은 확인에서 둘 다 새로 들어오면 드문 무기수출 공고 한 건만 세우고 나머지는 기준선에 넣는다", () => {
     noteFilingSnapshot({ sec: [LMT], dsca: [FMS] }, 1_000);
     const pushed = noteFilingSnapshot({ sec: [NVDA, LMT], dsca: [FMS_NEW, FMS] }, 2_000);
     expect(pushed?.source).toBe("DSCA · Federal Register");
     expect(getFlashAlertState().banner?.title).toBe(
-      "Saudi Arabia FMS · F-35 Lightning II Joint Strike Fighter · $24.3B",
+      "Saudi Arabia arms sales notice · F-35 Lightning II Joint Strike Fighter · $24.3B",
     );
     // NVDA는 이미 기준선에 들어갔으므로 다음 확인에서 뒤늦게 울리지 않는다
     expect(noteFilingSnapshot({ sec: [NVDA, LMT], dsca: [FMS_NEW, FMS] }, 60_000)).toBeNull();

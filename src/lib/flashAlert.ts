@@ -68,7 +68,7 @@ export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: stri
   charge: { ko: "기소·처분", en: "Charges" },
   closure: { ko: "폐쇄·항의", en: "Closure or protest" },
   capex: { ko: "국책·인프라 투자", en: "Strategic Capex" },
-  filing: { ko: "1차 공시·FMS", en: "Filing · FMS" },
+  filing: { ko: "긴급공시·무기수출", en: "Corporate Filings · Arms Sales" },
 };
 
 /**

@@ -18,12 +18,14 @@ import { bestBannerCause, type BannerCauseItem } from "@/lib/flashBanner";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { MarketIcon } from "@/components/globe/dockIcons";
 import { MarketGridDesk } from "@/components/globe/markets/MarketGridDesk";
+import { MacroDeskTerminal, type MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
 
 /**
- * 큰 창의 두 칸(2026-12-19, 필성 지시). 「호가창」은 선물·옵션·환율·방산주식 차트 격자,
- * 「폴리마켓·칼시」는 예측시장 목록·칼시 괴리·거시 신호(`PolymarketPanel`)다.
+ * 큰 창의 세 칸(2026-12-19, 필성 지시). 「호가창」은 선물·옵션·환율·방산주식 차트 격자,
+ * 「폴리마켓·칼시」는 예측시장 목록·칼시 괴리·거시 신호(`PolymarketPanel`),
+ * 「매크로 데스크」는 M2 · 달러 유동성·COT · 기관 매크로 데스크를 전체 폭으로 보는 칸이다.
  */
-export type MarketWindowCategory = "orderbook" | "prediction";
+export type MarketWindowCategory = "orderbook" | "prediction" | "macro";
 
 export const MARKET_WINDOW_CATEGORIES: readonly {
   id: MarketWindowCategory;
@@ -32,6 +34,7 @@ export const MARKET_WINDOW_CATEGORIES: readonly {
 }[] = [
   { id: "orderbook", labelKo: "호가창", labelEn: "Order book" },
   { id: "prediction", labelKo: "폴리마켓·칼시", labelEn: "Polymarket · Kalshi" },
+  { id: "macro", labelKo: "매크로 데스크", labelEn: "Macro desk" },
 ];
 
 /**
@@ -57,6 +60,8 @@ export function PolymarketNavChip({
   causeNews = [],
   open: openProp,
   onOpenChange,
+  categoryRequest = null,
+  onCategoryRequestConsumed,
 }: {
   lang: LabelLanguage;
   onGoToLocation?: (lat: number, lng: number) => void;
@@ -76,6 +81,13 @@ export function PolymarketNavChip({
   /** 전체 창을 열어 두었는가 — 주면 부모가 쥐는 제어 모드(예측시장 보드의 「전체 창」) */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** 바깥 매크로 줄의 「전체 창」처럼 특정 칸·구분으로 바로 열라는 요청 */
+  categoryRequest?: {
+    category: MarketWindowCategory;
+    macroSection?: MacroDeskSection;
+    nonce: number;
+  } | null;
+  onCategoryRequestConsumed?: () => void;
 }) {
   const en = lang === "en";
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -99,10 +111,19 @@ export function PolymarketNavChip({
   const [category, setCategory] = useState<MarketWindowCategory>(
     variant === "headless" ? "orderbook" : "prediction",
   );
+  /** 매크로 데스크 칸 안에서 보고 있는 구분 — M2 / 달러 유동성·COT / 기관 매크로 */
+  const [macroSection, setMacroSection] = useState<MacroDeskSection>("m2");
   // 특정 마켓을 열라는 요청(검색·급변 카드)이 오면 그 마켓이 있는 칸으로 넘긴다
   useEffect(() => {
     if (focusMarketId != null || alertMarketId != null) setCategory("prediction");
   }, [focusMarketId, alertMarketId]);
+  // 바깥(시장 보드의 매크로 줄)에서 칸을 지정해 열면 그 칸으로 맞춘다
+  useEffect(() => {
+    if (!categoryRequest) return;
+    setCategory(categoryRequest.category);
+    if (categoryRequest.macroSection) setMacroSection(categoryRequest.macroSection);
+    onCategoryRequestConsumed?.();
+  }, [categoryRequest, onCategoryRequestConsumed]);
   const feed = usePolymarketMarketsFeed({ active: open, focusTokenId, alertWatch: true });
   /**
    * 급변 카드의 «왜 튀었나» — 수신함 속보 중 이 마켓과 걸린 글을 찾는다.
@@ -143,6 +164,8 @@ export function PolymarketNavChip({
 
   const headline = feed.headline;
   const toggle = useCallback(() => setOpen(!open), [setOpen, open]);
+  /** 호가창·매크로 데스크 칸은 터미널(어두운) 바탕, 폴리마켓·칼시 칸만 종이 바탕이다 */
+  const terminalChrome = category !== "prediction";
 
   const change = headline?.change24h ?? null;
   const changeText = change == null ? "" : formatChangePoints(change);
@@ -250,25 +273,25 @@ export function PolymarketNavChip({
               />
               <div
                 role="dialog"
-                aria-label={en ? "Order book and prediction markets" : "호가창 · 예측 시장"}
+                aria-label={en ? "Order book, prediction markets and macro desks" : "호가창 · 예측 시장 · 매크로 데스크"}
                 data-market-window
                 data-market-window-category={category}
                 className={`fixed left-1/2 top-1/2 flex max-h-[88vh] w-[min(64rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-2xl ${zc("panel")} ${
-                  category === "orderbook" ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
+                  terminalChrome ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
                 }`}
-                style={category === "orderbook" ? undefined : { borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
+                style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
               >
-                {/* 두 칸 머리 — 칸 이름 단추와 닫기. 칸마다 창 바탕(터미널/종이)을 따른다 */}
+                {/* 세 칸 머리 — 칸 이름 단추와 닫기. 칸마다 창 바탕(터미널/종이)을 따른다 */}
                 <div
                   className={`flex shrink-0 items-stretch border-b ${
-                    category === "orderbook" ? "border-cv-termLine bg-cv-termPanel" : ""
+                    terminalChrome ? "border-cv-termLine bg-cv-termPanel" : ""
                   }`}
-                  style={category === "orderbook" ? undefined : { borderColor: PM_RULE, background: PM_PAPER }}
+                  style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER }}
                 >
                   <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch">
                     {MARKET_WINDOW_CATEGORIES.map((item) => {
                       const on = category === item.id;
-                      const dark = category === "orderbook";
+                      const dark = terminalChrome;
                       return (
                         <button
                           key={item.id}
@@ -302,9 +325,9 @@ export function PolymarketNavChip({
                     onClick={() => setOpen(false)}
                     aria-label={en ? "Close" : "닫기"}
                     className={`my-1.5 mr-2 shrink-0 border px-2 py-0.5 font-mono text-meta ${
-                      category === "orderbook" ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
+                      terminalChrome ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
                     }`}
-                    style={category === "orderbook" ? undefined : { borderColor: PM_RULE, color: PM_INK, background: PM_PAPER }}
+                    style={terminalChrome ? undefined : { borderColor: PM_RULE, color: PM_INK, background: PM_PAPER }}
                   >
                     ✕
                   </button>
@@ -312,6 +335,16 @@ export function PolymarketNavChip({
                 {category === "orderbook" ? (
                   <div className="min-h-0 flex-1 overflow-y-auto" data-market-window-body="orderbook">
                     <MarketGridDesk lang={lang} active={open && category === "orderbook"} />
+                  </div>
+                ) : null}
+                {category === "macro" ? (
+                  <div className="min-h-0 flex-1 overflow-y-auto" data-market-window-body="macro">
+                    <MacroDeskTerminal
+                      lang={lang}
+                      active={open && category === "macro"}
+                      section={macroSection}
+                      onSectionChange={setMacroSection}
+                    />
                   </div>
                 ) : null}
                 {/* 예측시장 칸은 다른 칸을 보는 동안에도 마운트해 둔다 — 급변 카드·검색이 고른 마켓 보고서를 여기서 연다 */}

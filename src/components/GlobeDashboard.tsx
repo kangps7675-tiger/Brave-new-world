@@ -135,7 +135,8 @@ import { LANDING_LANG_EVENT, readLandingLanguageChoice } from "@/lib/landingLang
 import { IncidentStack } from "@/components/globe/IncidentStack";
 import { EventDock } from "@/components/globe/EventDock";
 import { RightDock } from "@/components/globe/RightDock";
-import { PolymarketNavChip } from "@/components/globe/PolymarketNavChip";
+import { PolymarketNavChip, type MarketWindowCategory } from "@/components/globe/PolymarketNavChip";
+import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
 import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
 import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { FeedDrawer } from "@/components/globe/FeedDrawer";
@@ -1421,6 +1422,12 @@ export function GlobeDashboard({
   const [marketBoardOpen, setMarketBoardOpen] = useState(false);
   /** 예측시장 전체 창(PolymarketPanel: 20건 목록·칼시 괴리·거시 신호) — 시장 보드의 「전체 창」이 연다(그 창의 「폴리마켓·칼시」 칸) */
   const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false);
+  /** 시장 큰 창에 어느 칸을 열지 — 보드의 매크로 줄 「전체 창」이 칸·구분을 지정해 연다 */
+  const [marketWindowRequest, setMarketWindowRequest] = useState<{
+    category: MarketWindowCategory;
+    macroSection?: MacroDeskSection;
+    nonce: number;
+  } | null>(null);
   // Escape키 — 시장 보드를 닫는다. 예측시장 전체 창이 떠 있으면 그 창이 먼저 닫히도록 건드리지 않는다.
   useEffect(() => {
     if (!marketBoardOpen || polymarketPanelOpen) return undefined;
@@ -4706,8 +4713,8 @@ export function GlobeDashboard({
    * 첫 화면 뒤로 미룬다(첫 페인트 때 /api/layers/energy-anomalies 요청을 겹치지 않게). */
   const energyAnomalies = useEnergyAnomalies(deferredHeavyReady);
   /**
-   * 1차 공시·FMS — 우측 도크 「공시·FMS」 칸과 시안 Flash 감시자가 같은 응답을 쓴다.
-   * 도크 칸을 열지 않아도 새 8-K·FMS가 들어오면 시안 배너로 알리려고 여기서 받는다.
+   * 긴급공시·무기수출 — 우측 도크 「긴급공시·무기수출」 칸과 시안 Flash 감시자가 같은 응답을 쓴다.
+   * 도크 칸을 열지 않아도 새 긴급공시·무기수출 공고가 들어오면 시안 배너로 알리려고 여기서 받는다.
    * 두 응답은 첫 화면이 그려진 뒤로 미룬다.
    */
   const filingLive = useSecDscaLive(deferredHeavyReady);
@@ -4717,7 +4724,7 @@ export function GlobeDashboard({
       dsca: filingLive.dsca.kind === "ok" ? filingLive.dsca.payload.items : null,
     });
   }, [filingLive.sec, filingLive.dsca]);
-  /** 시안 Flash 배너에 원문·A4 레코드가 없으면 「공시·FMS」 도크 칸을 연다 */
+  /** 시안 Flash 배너에 원문·A4 레코드가 없으면 「긴급공시·무기수출」 도크 칸을 연다 */
   useEffect(() => {
     return subscribeFilingsDock(() => {
       const req = getFilingsDockRequest();
@@ -7046,6 +7053,8 @@ export function GlobeDashboard({
             onFocusConsumed={() => setPredictFocusId(null)}
             autoOpen={!landingCurtainActive}
             causeNews={bannerArrivals}
+            categoryRequest={marketWindowRequest}
+            onCategoryRequestConsumed={() => setMarketWindowRequest(null)}
           />
         }
         marketBoardOpen={marketBoardOpen}
@@ -7724,11 +7733,11 @@ export function GlobeDashboard({
               },
               {
                 id: "filings",
-                label: labelLanguage === "en" ? "8-K·FMS" : "공시·FMS",
+                label: labelLanguage === "en" ? "Filings·Arms" : "긴급공시·무기수출",
                 title:
                   labelLanguage === "en"
-                    ? "SEC 8-K material events (EDGAR) · DSCA foreign military sales notices"
-                    : "SEC 8-K 중대 사건 공시(EDGAR) · DSCA 대외군사판매(FMS) 통보",
+                    ? "US corporate filings (SEC EDGAR) · US arms sales notices (DSCA)"
+                    : "미 상장사 긴급공시(SEC EDGAR) · 미 해외 무기수출 공고(DSCA)",
                 content: (
                   <SecDscaLivePanel
                     lang={labelLanguage}
@@ -8667,7 +8676,7 @@ export function GlobeDashboard({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
-      {/* 1차 공시·FMS(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
+      {/* 긴급공시·무기수출(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
       <FilingA4Host lang={labelLanguage} />
       {/* 메일의 「A4로 열기」 링크(/?enter=1&record=<id>) — 그 문서의 A4 전보 창을 바로 연다 */}
       <OfficialRecordA4DeepLink lang={labelLanguage} />
@@ -8691,6 +8700,10 @@ export function GlobeDashboard({
           onOpenMarket={openDeskMarket}
           onClose={() => setMarketBoardOpen(false)}
           onOpenPolymarket={() => setPolymarketPanelOpen(true)}
+          onOpenMacroDesk={(section) => {
+            setMarketWindowRequest({ category: "macro", macroSection: section, nonce: Date.now() });
+            setPolymarketPanelOpen(true);
+          }}
         />
       )}
       {/* 왼쪽 사이드 중앙 아래 — 「내 나라 영향」 국가 칩과 GPS 재밍 급증 권역 카드를 왼쪽 아이콘 도크 오른쪽(4.5rem) 기둥에 쌓는다.

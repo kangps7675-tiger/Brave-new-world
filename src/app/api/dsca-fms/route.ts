@@ -40,7 +40,7 @@ export async function GET() {
     const payload: DscaFmsRouteResponse = { ...feed, cached: false };
     return NextResponse.json(payload, { headers: feed.ok ? PUBLIC_HEADERS : NO_STORE_HEADERS });
   } catch (error) {
-    const message = publicErrorMessage(error, "DSCA FMS 통보를 불러오지 못했습니다");
+    const message = publicErrorMessage(error, "미 해외 무기수출 공고를 불러오지 못했습니다");
     logApiRoute("/api/dsca-fms", "error", "build_failed", { message });
     const payload: DscaFmsRouteResponse = {
       ok: false,

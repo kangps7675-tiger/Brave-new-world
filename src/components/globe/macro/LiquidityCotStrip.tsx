@@ -73,7 +73,7 @@ export function formatSofrChangeBp(changePct: number | null): string | null {
   return `${sign}${bp}bp`;
 }
 
-const ZONE_LABEL: Record<CotZone, { ko: string; en: string }> = {
+export const ZONE_LABEL: Record<CotZone, { ko: string; en: string }> = {
   "long-extreme": { ko: "롱 극단", en: "Long extreme" },
   "short-extreme": { ko: "숏 극단", en: "Short extreme" },
   "long-stretch": { ko: "롱 편중", en: "Long stretched" },
@@ -81,7 +81,7 @@ const ZONE_LABEL: Record<CotZone, { ko: string; en: string }> = {
   neutral: { ko: "중립", en: "Neutral" },
 };
 
-const ZONE_TONE: Record<CotZone, string> = {
+export const ZONE_TONE: Record<CotZone, string> = {
   "long-extreme": "text-cv-danger",
   "short-extreme": "text-cv-info",
   "long-stretch": "text-cv-warn",
@@ -89,7 +89,7 @@ const ZONE_TONE: Record<CotZone, string> = {
   neutral: "text-cv-termMuted",
 };
 
-const ZONE_SPARK: Record<CotZone, string> = {
+export const ZONE_SPARK: Record<CotZone, string> = {
   "long-extreme": "#ef4444",
   "short-extreme": "#38bdf8",
   "long-stretch": "#f59e0b",
@@ -97,13 +97,13 @@ const ZONE_SPARK: Record<CotZone, string> = {
   neutral: "#64748b",
 };
 
-const DIRECTION_LABEL: Record<LiquidityDirection, { ko: string; en: string }> = {
+export const DIRECTION_LABEL: Record<LiquidityDirection, { ko: string; en: string }> = {
   drain: { ko: "흡수", en: "Drain" },
   supply: { ko: "공급", en: "Supply" },
   flat: { ko: "변화 없음", en: "Flat" },
 };
 
-const DIRECTION_TONE: Record<LiquidityDirection, string> = {
+export const DIRECTION_TONE: Record<LiquidityDirection, string> = {
   drain: "text-cv-warn",
   supply: "text-cv-ok",
   flat: "text-cv-termMuted",
@@ -294,7 +294,7 @@ function CotSparkline({ history, zone }: { history: readonly number[]; zone: Cot
   );
 }
 
-function PercentileMeter({ percentile, tone }: { percentile: number; tone: string }) {
+export function PercentileMeter({ percentile, tone }: { percentile: number; tone: string }) {
   const left = Math.min(100, Math.max(0, percentile));
   return (
     <span
@@ -431,6 +431,8 @@ export type LiquidityCotBodyProps = {
   onToggle: () => void;
   /** 베타 퍼널 3단 맛보기 잠금 — 달러 유동성 값은 그대로, 국채 입찰·COT 전체 목록만 잠근다 */
   tasteLock?: boolean;
+  /** 「전체 창」 — 큰 창의 달러 유동성·COT 데스크를 연다 */
+  onOpenFull?: () => void;
 };
 
 /** 받은 값만 그리는 몸통 — 테스트가 고정 자료로 접힌·펼친 모습을 직접 그려 본다 */
@@ -443,6 +445,7 @@ export function LiquidityCotBody({
   open,
   onToggle,
   tasteLock = false,
+  onOpenFull,
 }: LiquidityCotBodyProps) {
   const en = lang === "en";
   const liqOk = !!liquidity && liquidity.ok;
@@ -492,25 +495,39 @@ export function LiquidityCotBody({
       data-liquidity-cot
       className="border-t border-cv-termLine/30"
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-full items-center gap-1.5 bg-cv-termPanel/40 px-2.5 py-1.5 text-left transition hover:bg-cv-termPanel/50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
-        data-liquidity-cot-toggle
-      >
-        <span className={`min-w-0 shrink-0 ${DESK_LABEL}`}>{en ? "Liquidity · COT extremes" : "달러 유동성 · COT 극단치"}</span>
-        <span className={`${DESK_NUM} ml-auto min-w-0 truncate text-micro text-cv-text2`} data-liquidity-cot-summary>
-          {loading && summary.length === 0
-            ? en
-              ? "loading…"
-              : "불러오는 중…"
-            : summary.join(" · ")}
-        </span>
-        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
-          {open ? "▾" : "▸"}
-        </span>
-      </button>
+      <div className="flex items-center gap-1.5 bg-cv-termPanel/40 px-2.5 py-1.5 transition hover:bg-cv-termPanel/50">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+          data-liquidity-cot-toggle
+        >
+          <span className={`min-w-0 shrink-0 ${DESK_LABEL}`}>{en ? "Liquidity · COT extremes" : "달러 유동성 · COT 극단치"}</span>
+          <span className={`${DESK_NUM} ml-auto min-w-0 truncate text-micro text-cv-text2`} data-liquidity-cot-summary>
+            {loading && summary.length === 0
+              ? en
+                ? "loading…"
+                : "불러오는 중…"
+              : summary.join(" · ")}
+          </span>
+          <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
+            {open ? "▾" : "▸"}
+          </span>
+        </button>
+        {onOpenFull ? (
+          <button
+            type="button"
+            onClick={onOpenFull}
+            data-liquidity-cot-full-open
+            aria-haspopup="dialog"
+            title={en ? "Open the full dollar liquidity · COT desk" : "달러 유동성 · COT 데스크 전체 창 열기"}
+            className="shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+          >
+            {en ? "Full view ↗" : "전체 창"}
+          </button>
+        ) : null}
+      </div>
       {open ? (
         <div className="space-y-2 px-2.5 pb-2 pt-1.5" data-liquidity-cot-body>
           {loading && !liquidity && !cot ? (
@@ -539,7 +556,7 @@ export function LiquidityCotBody({
   );
 }
 
-export function LiquidityCotStrip({ lang }: { lang: LabelLanguage }) {
+export function LiquidityCotStrip({ lang, onOpenFull }: { lang: LabelLanguage; onOpenFull?: () => void }) {
   const [open, setOpen] = useState(false);
   // 접혀 있는 동안에는 부르지 않는다 — 펼칠 때 받는다
   const { liquidity, cot, auctions, loading } = useLiquidityCotFeed(open);
@@ -553,6 +570,7 @@ export function LiquidityCotStrip({ lang }: { lang: LabelLanguage }) {
       open={open}
       onToggle={() => setOpen((value) => !value)}
       tasteLock
+      onOpenFull={onOpenFull}
     />
   );
 }

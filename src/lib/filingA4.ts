@@ -1,5 +1,5 @@
 /**
- * 1차 공시·FMS 항목을 양피지 A4 원문 창(`OfficialRecordA4Modal`)이 읽는 `OfficialRecord`로 옮긴다.
+ * 긴급공시·무기수출 항목을 양피지 A4 원문 창(`OfficialRecordA4Modal`)이 읽는 `OfficialRecord`로 옮긴다.
  *
  * 패널 줄을 누르거나 시안 Flash 배너를 누르면 외부 링크로 바로 튕기지 않고 A4 전보 창을 먼저
  * 띄운다 — 창 안의 「원문 열기 ↗」가 EDGAR·연방관보 원문으로 간다. 여기서는 그 창에 찍을
@@ -14,7 +14,7 @@ function flingItemSummary(item: SecFilingItem): string {
   return item.items.map((code) => `${code} ${secItemLabel(code, true)}`).join("; ");
 }
 
-/** SEC 8-K·6-K 공시 한 건 → A4 레코드 */
+/** 미 상장사 긴급공시(SEC 8-K·6-K) 한 건 → A4 레코드 */
 export function secFilingToOfficialRecord(item: SecFilingItem): OfficialRecord {
   const itemText = flingItemSummary(item);
   const titleCore = itemText || "Exhibit filing";
@@ -25,8 +25,8 @@ export function secFilingToOfficialRecord(item: SecFilingItem): OfficialRecord {
   return {
     id: `sec:${item.accessionNumber}`,
     docNumber: item.accessionNumber,
-    agency: `SEC EDGAR · ${item.ticker}`,
-    source: `SEC ${item.form}`,
+    agency: `U.S. Securities and Exchange Commission (SEC) · ${item.ticker}`,
+    source: `US Corporate Filings (${item.form})`,
     sourceId: "sec",
     publishedAt: item.filingDate,
     tier: 1,
@@ -46,7 +46,7 @@ const DSCA_KIND_TEXT: Record<DscaNoticeKind, string> = {
   other: "Arms sales notification",
 };
 
-/** DSCA FMS 통보 한 건 → A4 레코드 */
+/** 미 해외 무기수출 공고(DSCA FMS) 한 건 → A4 레코드 */
 export function dscaFmsToOfficialRecord(item: DscaFmsItem): OfficialRecord {
   const country = item.country || item.purchaser || "DSCA";
   const what =
@@ -65,8 +65,8 @@ export function dscaFmsToOfficialRecord(item: DscaFmsItem): OfficialRecord {
   return {
     id: `dsca:${item.documentNumber}`,
     docNumber: item.documentNumber,
-    agency: "U.S. DSCA (FMS)",
-    source: "DSCA FMS",
+    agency: "U.S. Defense Security Cooperation Agency (DSCA)",
+    source: "US Arms Sales Notices",
     sourceId: "dsca",
     publishedAt: item.publishedDate,
     tier: 1,
