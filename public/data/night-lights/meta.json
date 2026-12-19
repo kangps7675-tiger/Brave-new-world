@@ -198,5 +198,51 @@
    "roads": 4520,
    "roads-minor": 14841
   }
+ },
+ "heat": {
+  "dataset": "NASA GIBS VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance — At Sensor Radiance (Day/Night Band, VIIRS, NOAA-20)",
+  "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&SRS=EPSG:4326&LAYERS=VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance&FORMAT=image/png&TRANSPARENT=FALSE&WIDTH=7200&HEIGHT=3600&BBOX=-180,-90,180,90&TIME={YYYY-MM-DD}",
+  "colormapUrl": "https://gibs.earthdata.nasa.gov/colormaps/v1.3/VIIRS_DayNightBand_At_Sensor_Radiance.xml",
+  "year": 2026,
+  "months": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "dates": [
+   "2026-01-18",
+   "2026-02-17",
+   "2026-03-19",
+   "2026-04-17",
+   "2026-05-16",
+   "2026-06-15",
+   "2026-07-14",
+   "2026-08-12",
+   "2026-09-11",
+   "2026-10-10",
+   "2026-11-09",
+   "2026-12-09"
+  ],
+  "latestDate": "2026-12-09",
+  "baked": "2026-12-19",
+  "gridDeg": 0.05,
+  "minEffNw": 0.2,
+  "noiseFloorNw": 0.5,
+  "refNw": 25.0,
+  "levels": 10,
+  "points": 381827,
+  "features": 12357,
+  "bytes": 6953099,
+  "gzipBytes": 1108828,
+  "note": "heat.json의 점 하나는 이 격자 한 칸(0.05도)이다. w는 위성이 본 밝기에서 온다. 12장의 날짜별 중앙값이며 2026년 연간 합성이 아니다."
  }
 }

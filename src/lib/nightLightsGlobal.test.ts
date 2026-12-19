@@ -374,6 +374,21 @@ describe("구운 자료 파일", () => {
     }
   });
 
+  it("히트맵 점은 NASA GIBS 2026 VIIRS 복사휘도 0.05도 격자에서 구웠다", () => {
+    const meta = readJson("meta.json");
+    const heat = meta.heat as { dataset: string; year: number; dates: string[]; gridDeg: number; points: number };
+    expect(heat.year).toBe(2026);
+    expect(heat.dataset).toContain("VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance");
+    expect(heat.gridDeg).toBe(0.05);
+    expect(heat.dates.length).toBeGreaterThanOrEqual(12);
+    expect(heat.dates.every((d) => d.startsWith("2026-"))).toBe(true);
+    const feats = readJson("heat.json").features as { geometry: { coordinates: number[][] } }[];
+    const pts = feats.reduce((n, f) => n + f.geometry.coordinates.length, 0);
+    expect(pts).toBe(heat.points);
+    // Natural Earth 도시 면·도로에서 뽑던 9만 5천 점보다 촘촘하다
+    expect(pts).toBeGreaterThan(300_000);
+  });
+
   it("소스 주소가 가리키는 파일이 모두 있다", () => {
     for (const url of Object.values(NIGHT_LIGHTS_SOURCE_URLS)) {
       expect(() => readFileSync(join(ROOT, "public", url), "utf-8")).not.toThrow();

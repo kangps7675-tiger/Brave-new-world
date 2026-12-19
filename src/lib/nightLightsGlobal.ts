@@ -6,7 +6,9 @@
  * `scripts/build-night-lights-vector.py`로 가볍게 줄여 `public/data/night-lights/`에 두고,
  * 지도 위에서 선과 점과 면으로 칠한다. 벡터라 어디까지 키워도 깨지지 않는다.
  *
- * 지구 전체가 보이는 줌(0~4.5)은 도시 점을 히트맵으로 뭉쳐 NASA 위성 야경처럼 보이게 하고, 점·도시 윤곽·선은 그 뒤에 올라온다.
+ * 지구 전체가 보이는 줌(0~4.5)은 히트맵(`heat.json`)으로 뭉쳐 NASA 위성 야경처럼 보이게 하고, 점·도시 윤곽·선은 그 뒤에 올라온다.
+ * `heat.json`의 점은 2026년 NASA GIBS VIIRS(Suomi NPP 계열 NOAA-20) 주야간 밴드 일일 복사휘도
+ * (`VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance`) 0.05도 격자 한 칸에서 바로 뽑는다(2026-12-19).
  *
  * 줌 구간: 이 자료는 지구 전체~줌 12까지 맡고, 바탕지도 타일의 시가지·길·건물 불빛
  * (`CITY_GLOW_SPECS`, 줌 6.5부터)이 켜지는 동안 겹쳐 서서히 자리를 넘긴다. 도시 면 채우기는 2026-12-19
@@ -169,7 +171,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     max: 0.28,
     lite: true,
     paint: {
-      // w는 heat.json이 도시 면·도로·작은 도시에서 뽑은 점마다 가진 값(0.1~1)이다. NASA 밝기 e와 도시 크기가 이미 들어 있다.
+      // w는 heat.json이 2026 NASA VIIRS 복사휘도 0.05도 격자에서 칸마다 뽑은 값(0.1~1)이다. 위성이 본 밝기에서 바로 온다.
       "heatmap-weight": ["get", "w"],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.05, 4, 1.05, 6, 0.35, 8, 0.25, 10, 0.25],
       "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], ...HEAT_RADIUS_STOPS],
