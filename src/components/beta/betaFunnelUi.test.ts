@@ -60,8 +60,8 @@ describe("ProFeatureGate — 베타 Pro 맛보기 잠금", () => {
     expect(html).not.toContain("data-demo-locked");
     expect(html).not.toContain("FULL HISTORY");
     expect(html).toContain('data-pro-lock-footer="demo-panel"');
-    expect(html).toContain("전체 이력 · 드릴다운 잠금");
-    expect(html).toContain("BETA PRO PREVIEW");
+    expect(html).toContain("전체 이력 · 상세 보기 잠금");
+    expect(html).toContain("베타 Pro 미리보기");
   });
 
   it("열려 있으면 잠금 줄 없이 상단 지표와 전체 이력을 함께 그린다", () => {
@@ -89,7 +89,7 @@ describe("ProFeatureGate — 베타 Pro 맛보기 잠금", () => {
   it("체크아웃 주소가 있으면 EARLY BIRD $29/mo 단추만 연다", () => {
     process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_early";
     const html = gate();
-    expect(html).toContain("EARLY BIRD $29/mo");
+    expect(html).toContain("얼리버드 $29/월");
     expect(html).not.toContain("베타 테스터 무료 열기");
     expect(html).not.toContain("data-pro-beta-unlock");
   });
@@ -127,7 +127,7 @@ describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () =>
     expect(html).toContain("첫 2개월");
     expect(html).toContain("$49");
     expect(html).toContain("베타 얼리버드 — Pro 요금제");
-    expect(html).toContain("Beta Pro");
+    expect(html).toContain("베타 Pro");
   });
 
   it("무료와 베타 Pro가 무엇을 주고 무엇을 잠그는지 줄로 적는다", () => {

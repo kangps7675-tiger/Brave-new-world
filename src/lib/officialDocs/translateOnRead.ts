@@ -17,6 +17,7 @@
 import { translateWithGuard } from "@/lib/translateGuard";
 import { normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "@/lib/militaryTerms";
 import { isMostlyKorean } from "@/lib/koreanTranslate";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import { looksEnglish, type Translator } from "./translate";
 
 /** 목록 응답에서 제목을 채울 문서 수 상한 — 문서당 호출 1~2번이라 4건이면 응답 지연이 1~3초 안이다 */
@@ -72,7 +73,8 @@ export function serverDocTranslator(env: Env = process.env, fetchImpl: typeof fe
       paid: true,
     });
     if (!res?.text) return null;
-    return target === "ko" ? normalizeKoMilitaryTerms(res.text) : res.text;
+    if (target === "ko") return normalizeKoMilitaryTerms(fixKoreanTranslation(source, res.text));
+    return res.text;
   };
 }
 

@@ -153,7 +153,86 @@ const RULES: readonly Rule[] = [
     from: /되어진/g,
     to: "된",
   },
+  {
+    // "need to verify" → "확인할 필요가 있습니다" 직역투를 "확인해야 합니다"로
+    source: /[A-Za-z]/,
+    from: /([가-힣]{1,8}?)할\s*필요가\s*있습니다/g,
+    to: "$1해야 합니다",
+  },
+  {
+    source: /[A-Za-z]/,
+    from: /([가-힣]{1,8}?)할\s*필요가\s*있다/g,
+    to: "$1해야 한다",
+  },
+  {
+    source: /[A-Za-z]/,
+    from: /([가-힣]{1,8}?)할\s*필요가\s*있어/g,
+    to: "$1해야 해",
+  },
+  {
+    // "is located in" → "~에 위치해 있습니다"를 "~에 있습니다"로
+    source: /[A-Za-z]/,
+    from: /([가-힣A-Za-z0-9]+)에\s*(?:위치해|위치하고)\s*(있습니다|있다|있는)/g,
+    to: "$1에 $2",
+  },
+  {
+    source: /[A-Za-z]/,
+    from: /([가-힣A-Za-z0-9]+)에\s*위치한/g,
+    to: "$1에 있는",
+  },
+  {
+    // "~되어 있는"은 군더더기 피동 — "~된"으로 줄인다 ("되어 있는지" 같은 의문형은 건드리지 않는다)
+    source: /[A-Za-z]/,
+    from: /([가-힣]{2,})되어\s*있는(?=\s|[.,)]|$)/g,
+    to: "$1된",
+  },
+  {
+    // "due to" → "~로 인해"를 "~ 때문에"로
+    source: /[A-Za-z]/,
+    from: /([가-힣]+?)(?:으로|로)\s*인해/g,
+    to: "$1 때문에",
+  },
+  {
+    // 문장 첫머리의 군더더기 주어 "그것은"을 덜어 낸다
+    source: /[A-Za-z]/,
+    from: /(^|[.!?]\s+)그것은\s+/gm,
+    to: "$1",
+  },
+  {
+    // "through/by" 직역투 "~을 통해"는 받침에 맞춰 "~으로", "~를 통해"는 "~로"
+    source: /[A-Za-z]/,
+    from: /([가-힣]+?)을\s+통해/g,
+    to: "$1으로",
+  },
+  {
+    source: /[A-Za-z]/,
+    from: /([가-힣]+?)를\s+통해/g,
+    to: "$1로",
+  },
 ];
+
+/** 조사 '로/으로' 고르기 — 받침이 있고 ㄹ이 아니면 '으로' */
+function roJosa(word: string): string {
+  const chars = [...word.trim()].reverse();
+  const ch = chars.find((c) => /[가-힣]/.test(c));
+  if (!ch) return "로";
+  const jong = (ch.charCodeAt(0) - 0xac00) % 28;
+  return jong !== 0 && jong !== 8 ? "으로" : "로";
+}
+
+/** 행위 주체를 사람·기관으로 받을 때는 "정부로 발표되었다"처럼 어색해지므로 건드리지 않는다 */
+const AGENTIVE_PASSIVE_SKIP_RE = /(정부|당국|의회|대통령|위원회|연합|동맹|군|경찰|검찰|법원|회사|기업|은행|당|부대|병력|관리|당사자|매체|기자|전문가|연구진|소식통|관계자|관리들|사람들|사람|이들|그들)$/;
+
+/**
+ * "~에 의해 ~되었다" 번역투 피동을 "~로 ~되었다"로 바꾼다.
+ * 공습·폭격·미사일처럼 행위·사건 명사가 앞에 올 때만 바꾸고, 기관·사람이 앞에 오면 그대로 둔다.
+ */
+function fixAgentivePassive(out: string): string {
+  return out.replace(/([가-힣A-Za-z0-9]+)에\s*의해\s+(?=[가-힣]*(?:되|졌|당하|받))/g, (match, noun: string) => {
+    if (AGENTIVE_PASSIVE_SKIP_RE.test(noun)) return match;
+    return `${noun}${roJosa(noun)} `;
+  });
+}
 
 /** 한국어 번역문에서 흔한 오역만 원문과 대조해 바로잡는다. 고칠 것이 없으면 받은 글을 그대로 돌려준다. */
 export function fixKoreanTranslation(source: string, translated: string): string {
@@ -167,5 +246,6 @@ export function fixKoreanTranslation(source: string, translated: string): string
     if (rule.skipIfTranslated?.test(out)) continue;
     out = out.replace(rule.from, rule.to);
   }
+  if (/[A-Za-z]/.test(src)) out = fixAgentivePassive(out);
   return out;
 }

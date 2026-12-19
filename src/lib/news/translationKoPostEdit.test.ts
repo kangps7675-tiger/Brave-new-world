@@ -116,7 +116,7 @@ describe("번역 후처리 — 흔한 오역", () => {
         "The facility was damaged by strikes.",
         "그 시설은 공습에 의해 파괴되어졌다.",
       ),
-    ).toBe("그 시설은 공습에 의해 파괴되었다.");
+    ).toBe("그 시설은 공습으로 파괴되었다.");
     expect(
       fixKoreanTranslation(
         "The mandate is extended.",
@@ -128,6 +128,43 @@ describe("번역 후처리 — 흔한 오역", () => {
     );
     expect(fixKoreanTranslation("Matters discussed at the meeting", "회의에 있어서는 논의된 사안")).toBe(
       "회의에서는 논의된 사안",
+    );
+  });
+
+  it("영어 어순·번역투를 한국어 어문에 맞게 다듬는다", () => {
+    // "need to …" → "…할 필요가 있습니다"를 "…해야 합니다"로
+    expect(fixKoreanTranslation("U.S. officials need to verify the report", "미국 관리들은 보고서를 확인할 필요가 있습니다")).toBe(
+      "미국 관리들은 보고서를 확인해야 합니다",
+    );
+    // "is located in" → "위치해 있습니다"를 "있습니다"로
+    expect(fixKoreanTranslation("The base is located in Djibouti", "기지는 지부티에 위치해 있습니다")).toBe(
+      "기지는 지부티에 있습니다",
+    );
+    expect(fixKoreanTranslation("Troops located near the border", "국경 근처에 위치한 병력")).toBe(
+      "국경 근처에 있는 병력",
+    );
+    // "due to" → "로 인해"를 "때문에"로
+    expect(fixKoreanTranslation("Flights halted due to strikes", "공습으로 인해 항공편이 중단됐다")).toBe(
+      "공습 때문에 항공편이 중단됐다",
+    );
+    // 문장 첫머리의 군더더기 주어 "그것은" 생략
+    expect(fixKoreanTranslation("It is a warning sign", "그것은 경고 신호입니다")).toBe("경고 신호입니다");
+    // "through" → "을 통해/를 통해"를 받침에 맞는 "으로/로"로
+    expect(fixKoreanTranslation("Resolved through talks", "대화를 통해 해결됐다")).toBe("대화로 해결됐다");
+    expect(fixKoreanTranslation("Seized through force", "무력을 통해 빼앗았다")).toBe("무력으로 빼앗았다");
+    // 군더더기 피동 "되어 있는" → "된" (의문형은 그대로)
+    expect(fixKoreanTranslation("Forces deployed on the border", "국경에 배치되어 있는 병력")).toBe(
+      "국경에 배치된 병력",
+    );
+    expect(fixKoreanTranslation("Check whether it was forged", "위조되어 있는지 확인하라")).toBe(
+      "위조되어 있는지 확인하라",
+    );
+    // "~에 의해" 피동은 행위·사건 명사일 때 "~로"로 바꾸고, 기관·사람이 주체면 그대로 둔다
+    expect(fixKoreanTranslation("Drone shot down by a missile", "드론이 미사일에 의해 격추되었다")).toBe(
+      "드론이 미사일로 격추되었다",
+    );
+    expect(fixKoreanTranslation("The bill was passed by the government", "법안은 정부에 의해 통과되었다")).toBe(
+      "법안은 정부에 의해 통과되었다",
     );
   });
 });

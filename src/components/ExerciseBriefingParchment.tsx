@@ -66,7 +66,7 @@ export function buildExerciseBriefingContent(
     ex.rfGapNote ||
       (en
         ? "North Korea, China, Russia, and Iran often hide radio tracks — treat any track as a bonus signal only."
-        : "북한·중국·러시아·이란은 항적 신호를 자주 숨깁니다. 항적이 있어도 참고만 하십시오."),
+        : "북한·중국·러시아·이란은 항적 신호를 자주 숨깁니다. 항적이 잡혀도 참고용으로만 보십시오."),
   ];
 
   return {

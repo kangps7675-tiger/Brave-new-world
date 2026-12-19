@@ -150,7 +150,7 @@ export function buildSummitDiplomacyParagraphs(
             ? josa(who, "이/가")
             : "두 쪽이";
       paras.push(
-        `이번 회담은 양자 만남으로 읽힙니다. ${pair} 자리를 같이했다는 보도가 중심입니다.`,
+        `이번 회담은 양자 회담입니다. ${pair} 마주 앉았다는 보도가 핵심입니다.`,
       );
     } else {
       paras.push(
@@ -163,8 +163,8 @@ export function buildSummitDiplomacyParagraphs(
     if (ko) {
       paras.push(
         who
-          ? `이번 회담은 다자(또는 3자 이상) 자리로 읽힙니다. ${who} 등이 한자리에 모였다는 보도가 중심입니다.`
-          : `이번 회담은 다자(또는 3자 이상) 자리로 읽힙니다. 여러 쪽이 한자리에 모였다는 보도가 중심입니다.`,
+          ? `이번 회담은 여러 나라가 함께한 다자 회담입니다. ${who} 등이 한자리에 모였다는 보도가 핵심입니다.`
+          : `이번 회담은 여러 나라가 함께한 다자 회담입니다. 여러 쪽이 한자리에 모였다는 보도가 핵심입니다.`,
       );
     } else {
       paras.push(
@@ -176,7 +176,7 @@ export function buildSummitDiplomacyParagraphs(
   } else if (ko) {
     paras.push(
       who
-        ? `정상·고위급 회담 보도입니다. ${josa(who, "이/가")} 관련된 만남으로 읽히지만, 양자·다자 구분은 원문에 더 분명히 나오지 않았습니다.`
+        ? `정상·고위급 회담 보도입니다. ${josa(who, "이/가")} 만난 자리로 보이지만, 양자·다자 구분은 원문에 더 분명히 나오지 않았습니다.`
         : `정상·고위급 회담 보도입니다. 양자·다자 구분은 원문에 더 분명히 나오지 않았습니다.`,
     );
   } else {

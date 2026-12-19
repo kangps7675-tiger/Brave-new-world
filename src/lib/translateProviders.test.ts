@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   ANTHROPIC_MESSAGES_URL,
+  ANTHROPIC_SYSTEM,
   DEFAULT_TRANSLATE_MODEL,
+  KOREAN_TRANSLATION_RULES,
   cleanTranslatedText,
   configuredProviders,
   isUsableTranslation,
@@ -171,5 +173,31 @@ describe("cleanTranslatedText", () => {
     expect(cleanTranslatedText("```\n안녕하세요\n```")).toBe("안녕하세요");
     expect(cleanTranslatedText("번역: 안녕하세요")).toBe("안녕하세요");
     expect(cleanTranslatedText("  안녕하세요  ")).toBe("안녕하세요");
+  });
+});
+
+describe("한국어 번역 프롬프트 — 번역체 금지", () => {
+  it("시스템 프롬프트에 어순·대명사·피동·직역투 금지 규칙이 들어간다", () => {
+    expect(ANTHROPIC_SYSTEM).toContain("자연스러운 한국어 어문");
+    expect(ANTHROPIC_SYSTEM).toContain(KOREAN_TRANSLATION_RULES[0]);
+    expect(ANTHROPIC_SYSTEM).toMatch(/영어 어순/);
+    expect(ANTHROPIC_SYSTEM).toMatch(/그것은·그것이·그들은·당신은/);
+    expect(ANTHROPIC_SYSTEM).toMatch(/에 의해/);
+    expect(ANTHROPIC_SYSTEM).toMatch(/에 관한/);
+  });
+
+  it("한국어 번역 요청에 자연스러운 한국어 어문과 원문 유지 지시를 넣는다", async () => {
+    const f = vi.fn().mockResolvedValue(json({ content: [{ type: "text", text: "호르무즈 해협 봉쇄 경고" }] }));
+    await translateWithProviders("Iran warns it may close the Strait of Hormuz", "ko", {
+      env: { ANTHROPIC_API_KEY: "sk-ant-test" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+      paid: true,
+    });
+    const init = f.mock.calls[0][1] as RequestInit;
+    const body = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
+    expect(body.messages[0].content).toContain("자연스러운 한국어 어문");
+    expect(body.messages[0].content).toContain("번역투");
+    expect(body.messages[0].content).toContain("Iran warns it may close the Strait of Hormuz");
   });
 });

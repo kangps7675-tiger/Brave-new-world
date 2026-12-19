@@ -5,6 +5,7 @@ import type { AppDb } from "@/db/client";
 import { configuredProviders, translateWithProviders } from "@/lib/translateProviders";
 import type { TranslateProvider } from "@/lib/translateProviders";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 /**
@@ -110,8 +111,11 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
 
   const task = (async (): Promise<GuardedTranslateResult | null> => {
     const env = opts.env ?? process.env;
+    // 목표가 한국어면 번역 공급자(DeepL·Google·gtx)가 남긴 대역투를 원문과 대조해 바로잡는다.
+    // 예전에 D1 캐시에 들어간 번역문도 읽을 때 같은 교정을 거친다.
+    const polish = (out: string): string => (opts.target === "ko" ? fixKoreanTranslation(text, out) : out);
     const shared = await readSharedTranslation(opts.target, text);
-    if (shared) return { text: shared, provider: "cache" };
+    if (shared) return { text: polish(shared), provider: "cache" };
 
     if (usesPaidProvider(env, { paid: opts.paid })) {
       const allowed = await reserveTranslateBudget(text.length, opts.now, env);
@@ -125,9 +129,10 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
       paid: opts.paid,
     });
     if (!result) return null;
+    const polished = { ...result, text: polish(result.text) };
     // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.
-    if (result.provider !== "gtx") await writeSharedTranslation(opts.target, text, result.text);
-    return result;
+    if (result.provider !== "gtx") await writeSharedTranslation(opts.target, text, polished.text);
+    return polished;
   })();
 
   sharedInFlight.set(key, task);

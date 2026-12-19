@@ -16,6 +16,7 @@ import { candidatesOfBody, rowsFromOfficialFeed, officialFeedSources, type Offic
 import { japanMofaDetailDate } from "../../../src/lib/officialDocs/listPages";
 import { translateDoc, type Translator } from "../../../src/lib/officialDocs/translate";
 import { translateWithProviders } from "../../../src/lib/translateProviders";
+import { fixKoreanTranslation } from "../../../src/lib/news/translationKoPostEdit";
 import { rareTagsOf } from "../../../src/lib/news/eventScenarios";
 import { normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "../../../src/lib/militaryTerms";
 import { canFetchArticle } from "../../../src/lib/news/robotsTxt";
@@ -154,7 +155,10 @@ async function translatePending(db: D1Database, vars: Record<string, string | un
     // 우크라이나어 약어(БпЛА·КАБ)를 번역 전에 풀어 쓰고, 번역 뒤 남은 약어는 한국어 용어로 바꾼다
     const source = target === "ko" ? normalizeSourceMilitaryTerms(text) : text;
     const out = (await translateWithProviders(source, target, { env: vars, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null;
-    return out && target === "ko" ? normalizeKoMilitaryTerms(out) : out;
+    if (!out) return null;
+    // 공급자가 남긴 직역투("~에 관한", "~할 것을 촉구한다", "~되어졌다" 등)를 한국어 어문에 맞게 바로잡는다
+    const polished = target === "ko" ? fixKoreanTranslation(source, out) : out;
+    return target === "ko" ? normalizeKoMilitaryTerms(polished) : polished;
   };
   let done = 0;
   let consecutiveFails = 0;

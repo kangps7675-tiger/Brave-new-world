@@ -729,7 +729,7 @@ export function ConditionalAlertsView({
           <p className="min-w-0 flex-1 font-mono text-micro leading-snug text-cv-termMuted">
             {en
               ? `Free plan holds ${FREE_RULE_LIMIT} rules. The beta Pro plan removes the limit.`
-              : `무료는 규칙 ${FREE_RULE_LIMIT}개까지입니다. 베타 프로는 제한이 없습니다.`}
+              : `무료는 규칙 ${FREE_RULE_LIMIT}개까지입니다. 베타 Pro는 제한이 없습니다.`}
           </p>
           <button
             type="button"
@@ -737,7 +737,7 @@ export function ConditionalAlertsView({
             className="shrink-0 rounded-[2px] border border-cv-amber/70 bg-cv-amber/15 px-1.5 py-0.5 font-mono text-micro font-semibold uppercase tracking-[0.06em] text-cv-amberText transition hover:border-cv-amber hover:bg-cv-amber/25"
             data-conditional-open-pro
           >
-            {`PRO $${BETA_FUNNEL.earlyBirdPriceUsd}/mo →`}
+            {en ? `PRO $${BETA_FUNNEL.earlyBirdPriceUsd}/mo →` : `PRO $${BETA_FUNNEL.earlyBirdPriceUsd}/월 →`}
           </button>
         </div>
       ) : null}
