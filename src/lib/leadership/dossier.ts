@@ -64,6 +64,7 @@ function startOfDay(iso: string): number {
 export const COUNTERPART_COUNTRY: Record<CountryId, CountryId> = {
   us: "cn",
   kr: "cn",
+  kp: "kr",
   jp: "cn",
   cn: "us",
   ru: "nato",

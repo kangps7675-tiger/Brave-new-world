@@ -4,8 +4,8 @@
  */
 
 import type { AxisHubId } from "@/data/axisNetwork";
-import { SAFECAST_PRIORITY_SITES } from "@/lib/safecast";
 import rawReef from "@/data/reefWatchTargetFeatures.raw.json";
+import { DPRK_STRATEGIC_SITES, type DprkSite } from "@/data/dprkStrategicSites";
 
 export type CrinkPlace = {
   id: string;
@@ -20,18 +20,29 @@ export type CrinkPlace = {
   layers?: ("nuclear" | "military" | "reef" | "missile")[];
 };
 
-function yongbyon(): CrinkPlace {
-  const site = SAFECAST_PRIORITY_SITES.find((s) => s.id === "yongbyon")!;
-  return {
-    id: "yongbyon",
-    hub: "PRK",
-    label: "Yongbyon",
-    labelKo: "영변",
+/**
+ * 북한 전략 거점 25곳 — `dprkStrategicSites.ts`가 SSOT다.
+ * 영변·풍계리·동창리(서해위성발사장)도 여기서 함께 만들어진다.
+ */
+function dprkPlaces(): CrinkPlace[] {
+  const layersOf = (site: DprkSite): CrinkPlace["layers"] => {
+    if (site.kind === "nuclear" || site.kind === "enrichment") return ["nuclear"];
+    if (site.kind === "launch" || site.kind === "missile") return ["missile"];
+    if (site.kind === "submarine") return ["military", "missile"];
+    if (site.kind === "airbase" || site.kind === "munitions") return ["military"];
+    if (site.kind === "port") return ["military"];
+    return undefined;
+  };
+  return DPRK_STRATEGIC_SITES.map((site) => ({
+    id: site.id,
+    hub: "PRK" as const,
+    label: site.labelEn,
+    labelKo: site.labelKo,
     lat: site.lat,
     lng: site.lng,
-    aliases: ["yongbyon", "영변", "nyongbyon"],
-    layers: ["nuclear"],
-  };
+    aliases: [...site.aliases],
+    ...(layersOf(site) ? { layers: layersOf(site) } : {}),
+  }));
 }
 
 function reefPlaces(): CrinkPlace[] {
@@ -70,27 +81,7 @@ function reefPlaces(): CrinkPlace[] {
 }
 
 export const CRINK_PLACES: CrinkPlace[] = [
-  yongbyon(),
-  {
-    id: "punggye-ri",
-    hub: "PRK",
-    label: "Punggye-ri",
-    labelKo: "풍계리",
-    lat: 41.28,
-    lng: 129.09,
-    aliases: ["punggye", "punggye-ri", "풍계리", "punggyeri"],
-    layers: ["nuclear", "missile"],
-  },
-  {
-    id: "sohae",
-    hub: "PRK",
-    label: "Sohae",
-    labelKo: "서해위성발사장",
-    lat: 39.66,
-    lng: 124.71,
-    aliases: ["sohae", "서해", "tongchang", "동창리", "tongchang-ri"],
-    layers: ["missile"],
-  },
+  ...dprkPlaces(),
   {
     id: "natanz",
     hub: "IRN",

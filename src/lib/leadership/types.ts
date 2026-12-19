@@ -11,6 +11,7 @@
 export type CountryId =
   | "us"
   | "kr"
+  | "kp"
   | "jp"
   | "cn"
   | "ru"
