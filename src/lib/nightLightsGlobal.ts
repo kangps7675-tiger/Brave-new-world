@@ -13,9 +13,11 @@
  * 유정 화재는 이 히트맵이 아니라 전용 energyAnomalies(NASA FIRMS) 레이어에서 본다.
  * 약한 기기(lite)에서는 옅은 점 61%를 빼고 남은 가중치를 1.45배로 올려 점 39%만 그린다(NIGHT_HEAT_LITE_*).
  *
- * 줌 구간: 이 자료는 지구 전체~줌 12까지 맡고, 바탕지도 타일의 시가지·길·건물 불빛
+ * 줌 구간: 이 자료는 지구 전체~줌 13까지 맡고, 바탕지도 타일의 시가지·길·건물 불빛
  * (`CITY_GLOW_SPECS`, 줌 6.5부터)이 켜지는 동안 겹쳐 서서히 자리를 넘긴다. 도시 면 채우기는 2026-12-19
  * 필성 지시("면 채우기는 빼")로 뺐고, 도시 윤곽은 옅은 테두리 선만 남긴다.
+ * 2026-12-19 23:05 "야경 확대해도 밝게 보였으면 해", "어느순간 밝은게 안보여": 줌 5~8에서 히트맵·도시 점·둘레 불빛이
+ * 거의 사라지던 구멍을 세기·비율 상향과 페이드 끝(12→13) 연장으로 메우고, 가로등 점·건물 불빛은 그 전에 켜 둔다.
  *
  * 한계: Natural Earth의 도시 면적은 MODIS 토지피복에서 온 것이고 도로는 큰 길만 있다. 위성 야경이
  * 보여 주던 시골 불빛, 어업 선단, 가스 불꽃은 없다. 도시와 고속도로가 있는 곳만 밝다.
@@ -173,25 +175,32 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     // 같은 날 02:56 "광원 확실히 줄여야해"로 상한을 0.3→0.12, 세기·저밀도 알파·반경을 더 조였다.
     // 03:20 "광원 더 높여. nasa처럼 보이게 하되 막 번지지 않게": 번짐 억제는 반경·저밀도 알파·줌 페이드를 그대로 두고,
     // 상한 0.12→0.28, 세기 0.7→1.05, 고밀도 색 알파 0.52→0.78·0.8→1.0으로 올려 도심·도로만 NASA Black Marble처럼 밝게 만든다.
-    // 면 채우기를 뺀 뒤로는 줌 5부터 10.5까지 바탕지도 길·건물 불빛(CITY_GLOW_SPECS 6.5~11+)과 겹치는 동안 서서히 옅어져 중간에 끊기지 않는다.
+    // 면 채우기를 뺀 뒤로는 줌 5부터 12까지 바탕지도 길·건물 불빛(CITY_GLOW_SPECS 6.5~11+)과 겹치는 동안 서서히 옅어져 중간에 끊기지 않는다.
+    // 2026-12-19 23:05 "야경 확대해도 밝게 보였으면 해", "어느순간 밝은게 안보여":
+    // 줌 4→6에서 세기를 1.05→0.35로 떨어뜨리고 줌 5 이후 비율도 0.65→0.14→0으로 재빨리 줄여 도시로 당기는 동안
+    // 히트맵이 거의 사라지던 구멍을 세기(줌 5~11 0.75~1.0 유지)와 비율(줌 5~11.5 완만)로 메운다. 반경·저밀도 알파는 그대로다.
     id: "night-places-heat",
     kind: "heatmap",
     source: "heat",
     stops: [
       [0, 1],
       [3, 1],
-      [5, 0.65],
-      [6.5, 0.45],
-      [7.5, 0.3],
-      [9, 0.14],
-      [10.5, 0],
+      [4.5, 0.95],
+      [5.5, 0.9],
+      [6.5, 0.82],
+      [7.5, 0.72],
+      [8.5, 0.58],
+      [9.5, 0.42],
+      [10.5, 0.24],
+      [11.5, 0.08],
+      [12, 0],
     ],
     max: 0.28,
     lite: true,
     paint: {
       // w는 heat.json이 2026 NASA VIIRS 복사휘도 0.05도 격자에서 칸마다 뽑은 값(0.1~1)이다. 위성이 본 밝기에서 바로 온다.
       "heatmap-weight": ["get", "w"],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.05, 4, 1.05, 6, 0.35, 8, 0.25, 10, 0.25],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 1.05, 4, 1.05, 5, 1.0, 6, 0.98, 8, 0.9, 10, 0.85, 11, 0.8, 12, 0.75],
       "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], ...HEAT_RADIUS_STOPS],
       "heatmap-color": [
         "interpolate",
@@ -214,7 +223,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     // 면적이 없는 작은 도시·마을의 빛무리. 멀리서 볼 때 점으로 보이고(줌 3~4.5에서 서서히 켜짐), 줌 12에서 바탕지도 길·가로등에 자리를 넘긴다.
     // 2026-12-19 광원 축소: 상한 0.3→0.12, 번짐 0.7→0.4, 반경 약 1/3 줄여 넓은 주황 덩어리 대신 작은 점으로 남긴다.
     // 03:20 상향: 반경은 그대로 두고 상한 0.12→0.24, 번짐 0.4→0.35로 더 또렷하게 올린다(넓게 퍼지지 않는다).
-    // 줌 6부터 12까지 촘촘히 줄어들며 바탕지도 CITY_GLOW_SPECS(6.5~11+)와 겹쳐 교대한다.
+    // 줌 6부터 13까지 촘촘히 줄어들며 바탕지도 CITY_GLOW_SPECS(6.5~11+)와 겹쳐 교대한다.
+    // 2026-12-19 23:05 확대 광도 상향: 상한 0.24→0.26, 줌 7.5~12 비율을 올리고 끝을 12→13으로 늘려 가로등 점(줌 10~)과 겹쳐 끊김을 없앤다. 반경은 그대로.
     id: "night-places-halo",
     kind: "circle",
     source: "places",
@@ -223,13 +233,14 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [0, 0],
       [3, 0],
       [4.5, 1],
-      [6, 0.88],
-      [7.5, 0.62],
-      [9, 0.36],
-      [10.5, 0.12],
-      [12, 0],
+      [6, 0.95],
+      [7.5, 0.82],
+      [9, 0.6],
+      [10.5, 0.36],
+      [12, 0.14],
+      [13, 0],
     ],
-    max: 0.24,
+    max: 0.26,
     lite: true,
     paint: {
       "circle-color": "#ffa63d",
@@ -252,7 +263,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
     // 작은 도시·마을 중심의 밝은 알맹이. 빛무리를 줄인 만큼 상한을 조금 올리고 번짐을 줄여 또렷하게 남긴다.
     // 2026-12-19 03:20 "nasa처럼": 상한 0.7→0.92, 번짐 0.45→0.35로 도심 알맹이를 밝고 선명하게 올린다.
-    // 빛무리보다 오래(줌 7.5까지 거의 그대로) 남았다가 줌 12에서 바탕지도 불빛에 자리를 넘긴다.
+    // 빛무리보다 오래(줌 8까지 거의 그대로) 남았다가 줌 13에서 바탕지도 불빛에 자리를 넘긴다.
+    // 2026-12-19 23:05 확대 광도 상향: 상한 0.92→0.95, 줌 8~12 비율을 올리고 끝을 13으로 늘려 도시 불빛 알맹이가 확대 중에 사라지지 않는다. 반경은 그대로.
     id: "night-places-core",
     kind: "circle",
     source: "places",
@@ -261,13 +273,14 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [0, 0],
       [3, 0],
       [4.5, 1],
-      [6, 0.95],
-      [7.5, 0.8],
-      [9, 0.55],
-      [10.5, 0.25],
-      [12, 0],
+      [6, 0.98],
+      [7.5, 0.88],
+      [9, 0.7],
+      [10.5, 0.46],
+      [12, 0.2],
+      [13, 0],
     ],
-    max: 0.92,
+    max: 0.95,
     lite: true,
     paint: {
       "circle-color": "#fff0c4",
@@ -288,93 +301,102 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     },
   },
   {
-    // 도시 면 둘레의 옅은 번짐. 줌 4.5부터 면이 커진 뒤에만 깔고 폭을 줄여 광원이 퍼져 보이지 않게 한다.
+    // 도시 면 둘레의 번짐. 줌 4.5부터 면이 커진 뒤에만 깔아 광원이 퍼져 보이지 않게 한다.
     // 2026-12-19 광원 축소: 상한 0.3→0.15, 알파 0.9→0.5, 번짐 폭과 선 폭도 30~40% 줄였다.
-    // 면 채우기(`night-urban-fill`)는 뺐다. 도시 윤곽은 이 번짐과 `night-urban-edge`가 옅게 받치고 줄 12에서 바탕지도에 넘긴다.
+    // 면 채우기(`night-urban-fill`)는 뺐다. 도시 윤곽은 이 번짐과 `night-urban-edge`가 받치고 줌 13에서 바탕지도에 넘긴다.
+    // 2026-12-19 23:05 확대 광도 상향: 면이 없는 만큼 도시 덩어리가 확대 중에도 불빛으로 보이도록
+    // 상한 0.15→0.4, 줌 5.5~12 비율을 올리고 끝을 12→13으로 늘렸다. 알파 배율(0.5)과 저줌 시작(4.5)은 그대로다.
     id: "night-urban-halo",
     kind: "line",
     source: "urban",
     stops: [
       [4.5, 0],
+      [5.5, 0.55],
       [6.5, 1],
-      [7.5, 0.8],
-      [9, 0.45],
-      [10.5, 0.12],
-      [12, 0],
+      [7.5, 0.95],
+      [9, 0.75],
+      [10.5, 0.5],
+      [12, 0.2],
+      [13, 0],
     ],
-    max: 0.15,
+    max: 0.4,
     paint: {
       "line-color": nightRamp(0.5),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 4, 0.6, 6, 2, 9, 5],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.2, 6, 3, 9, 7],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 4, 0.6, 6, 2.2, 9, 6, 12, 9],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.2, 6, 3.2, 9, 9, 12, 16],
     },
   },
   {
     // 도시 면 경계의 테두리. 면 채우기는 2026-12-19 필성 지시("면 채우기는 빼")로 뺐고, 주황 폴리곤 면이 뜨지 않게
-    // 번짐 없는 가는 선만 아주 옅게 남긴다(상한 0.95→0.35, 알파 배율 0.7). 확대하면 바탕지도 도로·건물 불빛과 자연스레 섞이도록
-    // 줌 7.5부터 12까지 촘촘히 옅어진다.
+    // 번짐 없는 가는 선으로 남긴다(알파 배율 0.7). 확대하면 바탕지도 도로·건물 불빛과 자연스레 섞이도록
+    // 줌 7.5부터 13까지 촘촘히 옅어진다.
+    // 2026-12-19 23:05 확대 광도 상향: 상한 0.35→0.6, 줌 9~12 비율과 선 굵기를 올려 도시 윤곽이 확대해도 밝게 읽히게 한다.
     id: "night-urban-edge",
     kind: "line",
     source: "urban",
     stops: [
       [0, 1],
       [7.5, 1],
-      [9, 0.65],
-      [10.5, 0.3],
-      [12, 0],
+      [9, 0.82],
+      [10.5, 0.52],
+      [12, 0.2],
+      [13, 0],
     ],
-    max: 0.35,
+    max: 0.6,
     lite: true,
     paint: {
       "line-color": nightRamp(0.7),
-      "line-width": ["interpolate", ["linear"], ["zoom"], 0, 1.2, 4, 1.3, 8, 1.5],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 0, 1.4, 4, 1.5, 8, 1.9, 12, 2.6],
     },
   },
   {
     // 큰 길. 2026-12-19 13:37 필성 지시("우주에서 야경으로 길이 보일리도 없고. 현실적으로")로
-    // 우주·국가 줌(7.5 미만)에서는 아예 0이다. 도시권으로 다가가는 7.5~9.5에서만 아주 옅게 스치기 시작해
-    // (8.5에서 0.12, 9.5에서 0.25) 시내로 내려오면 간선도로 불빛이 은은하게 살아나고 최대 0.55,
-    // 줌 12에서 바탕지도 길·건물 불빛(CITY_GLOW_SPECS)에 자리를 넘긴다(선 굵기·번짐은 그대로).
+    // 우주·국가 줌(7.5 미만)에서는 아예 0이다. 도시권으로 다가가는 7.5~9.5에서만 스치기 시작해
+    // 시내로 내려오면 간선도로 불빛이 살아나고, 줌 13에서 바탕지도 길 불빛(CITY_GLOW_SPECS)에 자리를 넘긴다.
+    // 2026-12-19 23:05 확대 광도 상향: 최대 0.55→0.8, 줌 8.5~10.5 비율을 올리고 끝을 12→13으로 늘려 바탕지도 길 선과 겹쳐 끊김을 없앴다(굵기 상향).
     id: "night-roads-major",
     kind: "line",
     source: "roads",
     stops: [
       [0, 0],
       [7.5, 0],
-      [8.5, 0.22],
-      [9.5, 0.45],
-      [10.5, 0.72],
+      [8.5, 0.3],
+      [9.5, 0.52],
+      [10.5, 0.78],
       [11.25, 1],
-      [11.75, 0.45],
-      [12, 0],
+      [11.75, 0.62],
+      [12.5, 0.28],
+      [13, 0],
     ],
-    max: 0.55,
+    max: 0.8,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1.2],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 1.5, 0.6, 3, 0.8, 6, 1.5, 9, 3.2],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1.2, 12, 1.8],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 1.5, 0.6, 3, 0.8, 6, 1.5, 9, 3.2, 12, 4.6],
     },
   },
   {
-    // 작은 길. 2026-12-19 13:37 필성 지시로 도시 확대(줌 9.5 이상)에서만 은은하게 켜진다(최대 0.22).
+    // 작은 길. 2026-12-19 13:37 필성 지시로 도시 확대(줌 9.5 이상)에서만 켜진다.
     // 그 아래 줌(우주·국가·도시권 접근)에서는 0이라 도시 불빛 군집만 보인다.
+    // 2026-12-19 23:05 확대 광도 상향: 최대 0.22→0.42, 줌 10.5~11.75 비율과 굵기를 올리고 끝을 12→13으로 늘려 도심 골목 불빛이 바탕지도 길 선과 겹쳐 이어진다.
     id: "night-roads-minor",
     kind: "line",
     source: "roadsMinor",
     stops: [
       [0, 0],
       [9.5, 0],
-      [10.5, 0.55],
+      [10.5, 0.6],
       [11.25, 1],
-      [11.75, 0.45],
-      [12, 0],
+      [11.75, 0.62],
+      [12.5, 0.3],
+      [13, 0],
     ],
-    max: 0.22,
+    max: 0.42,
     paint: {
       "line-color": lightByE("#ffcf82"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 5, 0.6, 8, 1.3, 10, 2.4],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1, 12, 1.5],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 5, 0.6, 8, 1.3, 10, 2.4, 12, 3.6],
     },
   },
 ];
@@ -516,6 +538,49 @@ export function placeCityGlowAboveNightLights(map: NightLightsOrderMap): number 
     const anchor = layers[lastGlobal + 1]?.id;
     for (const id of mine) map.moveLayer(id, anchor);
     return mine.length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * 3D 건물(`openfreemap-buildings`)은 줌 13(인텔)·14(지형)부터 켜져 돌출된 건물 면으로 그 아래 길·가로등 불빛을 덮는다.
+ * 2026-12-19 23:05 "야경 확대해도 밝게", "어느순간 밝은게 안보여": 불빛 레이어를 건물 레이어 바로 위로 올려
+ * 확대해도 길·가로등·건물 불빛이 건물에 가리지 않게 한다. 이미 전부 건물 위에 있으면 건드리지 않는다.
+ * 옮긴 레이어 수를 돌려준다.
+ */
+export function placeNightLightsAboveBuildings(
+  map: NightLightsOrderMap,
+  buildingLayerId: string,
+): number {
+  try {
+    const layers = map.getStyle()?.layers ?? [];
+    const buildingIndex = layers.findIndex((l) => l.id === buildingLayerId);
+    if (buildingIndex < 0) return 0;
+    const mine = [
+      ...NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.id),
+      ...CITY_GLOW_LAYER_IDS,
+    ].filter((id, i, list) => list.indexOf(id) === i && map.getLayer(id));
+    if (mine.length === 0) return 0;
+    const mineSet = new Set(mine);
+    const indexOf = new Map(layers.map((l, i) => [l.id, i] as const));
+    const below = mine.some((id) => (indexOf.get(id) ?? Infinity) < buildingIndex);
+    if (!below) return 0;
+    // 건물 아래에 있는 비-불빛 레이어 중 첫 레이어 앞에 두면 순서를 지키며 건물 바로 위로 모인다
+    let anchor: string | undefined;
+    for (let i = buildingIndex + 1; i < layers.length; i += 1) {
+      if (!mineSet.has(layers[i].id)) {
+        anchor = layers[i].id;
+        break;
+      }
+    }
+    let moved = 0;
+    for (const id of mine) {
+      if (id === anchor) continue;
+      map.moveLayer(id, anchor);
+      moved += 1;
+    }
+    return moved;
   } catch {
     return 0;
   }
