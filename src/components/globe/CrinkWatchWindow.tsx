@@ -20,6 +20,14 @@ import {
   type CrinkCountryId,
 } from "@/data/crinkWatch";
 import { crinkWatchPhotoById, type CrinkWatchPhoto } from "@/data/crinkWatchPhotos";
+import {
+  INTEL_VIDEO_LABEL,
+  countVideosForSituationCard,
+  intelVideosForSituationCard,
+  situationRoomVideos,
+  type IntelVideo,
+} from "@/data/intelVideos";
+import { VideoCountBadge, VideoPreviewModal, VideoThumb } from "./VideoPreviewModal";
 import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
 import { IRAN_OSINT_PLACES } from "@/data/iranOsintPlaces";
 import { RUSSIA_OSINT_PLACES } from "@/data/russiaOsintPlaces";
@@ -199,6 +207,7 @@ function TelemetryPhoto({
   lng,
   en,
   tall = false,
+  videoCount = 0,
 }: {
   photoId: string;
   alt: string;
@@ -208,6 +217,7 @@ function TelemetryPhoto({
   lng: number;
   en: boolean;
   tall?: boolean;
+  videoCount?: number;
 }) {
   const photo = crinkWatchPhotoById(photoId);
   return (
@@ -233,6 +243,11 @@ function TelemetryPhoto({
           <StatusBadge status={status} en={en} />
         </span>
       ) : null}
+      {videoCount > 0 ? (
+        <span className="absolute left-2 top-9">
+          <VideoCountBadge count={videoCount} en={en} />
+        </span>
+      ) : null}
       <div className="absolute inset-x-2 bottom-1.5 flex items-end justify-between gap-2 font-mono text-micro leading-none">
         <span className="text-cv-termText2" data-crink-telemetry-coord>
           {coordLabel(lat, lng)}
@@ -252,15 +267,18 @@ function CardTile({
   en,
   onOpen,
   onDeep,
+  onPlayVideo,
 }: {
   view: CrinkCardView;
   en: boolean;
   onOpen: () => void;
   onDeep?: () => void;
+  onPlayVideo?: (video: IntelVideo) => void;
 }) {
   const { card } = view;
   const lang = en ? "en" : "ko";
   const lines = reasonLines(view, en);
+  const videos = intelVideosForSituationCard(card.id);
   return (
     <article
       data-crink-card={card.id}
@@ -276,6 +294,7 @@ function CardTile({
           lat={card.lat}
           lng={card.lng}
           en={en}
+          videoCount={videos.length}
         />
       </button>
       <div className="flex grow flex-col gap-2 p-3">
@@ -303,7 +322,18 @@ function CardTile({
         ) : null}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           <AssetChips assets={card.assets} en={en} />
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            {videos.length > 0 && onPlayVideo ? (
+              <button
+                type="button"
+                onClick={() => onPlayVideo(videos[0]!)}
+                data-crink-video={card.id}
+                className={FOCUSABLE_BTN}
+                aria-label={en ? `Play video (${videos.length})` : `영상 재생 (${videos.length}편)`}
+              >
+                {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videos.length}
+              </button>
+            ) : null}
             {onDeep ? (
               <button type="button" onClick={onDeep} data-crink-deep={card.id} className={FOCUSABLE_BTN}>
                 {en ? "Deep report" : "심층 보고서로 분석"}
@@ -324,15 +354,18 @@ function DiplomacyTile({
   en,
   onOpen,
   onDeep,
+  onPlayVideo,
 }: {
   view: CrinkDiplomacyView;
   en: boolean;
   onOpen: () => void;
   onDeep?: () => void;
+  onPlayVideo?: (video: IntelVideo) => void;
 }) {
   const { card } = view;
   const lang = en ? "en" : "ko";
   const latest = view.news[0];
+  const videos = intelVideosForSituationCard(card.id);
   return (
     <article
       data-crink-diplomacy={card.id}
@@ -348,6 +381,7 @@ function DiplomacyTile({
           lat={card.lat}
           lng={card.lng}
           en={en}
+          videoCount={videos.length}
         />
       </button>
       <div className="flex grow flex-col gap-2 p-3">
@@ -374,7 +408,18 @@ function DiplomacyTile({
         )}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           <AssetChips assets={card.assets} en={en} />
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            {videos.length > 0 && onPlayVideo ? (
+              <button
+                type="button"
+                onClick={() => onPlayVideo(videos[0]!)}
+                data-crink-video={card.id}
+                className={FOCUSABLE_BTN}
+                aria-label={en ? `Play video (${videos.length})` : `영상 재생 (${videos.length}편)`}
+              >
+                {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videos.length}
+              </button>
+            ) : null}
             {onDeep ? (
               <button type="button" onClick={onDeep} data-crink-deep={card.id} className={FOCUSABLE_BTN}>
                 {en ? "Deep report" : "심층 보고서로 분석"}
@@ -569,11 +614,16 @@ export function CrinkWatchWindow({
   const [diplomacyAsset, setDiplomacyAsset] = useState<CrinkAssetId | null>(null);
   const [missileSiteId, setMissileSiteId] = useState<string>(CRINK_MISSILE_SITES[0]?.id ?? "");
   const [missileSpecId, setMissileSpecId] = useState<string>(CRINK_MISSILE_SITES[0]?.specIds[0] ?? "");
+  const [video, setVideo] = useState<IntelVideo | null>(null);
+  const [videoOnly, setVideoOnly] = useState(false);
 
   const dialogRef = useDialog<HTMLDivElement>({
     open,
     onClose,
     initialFocus: "[data-crink-close]",
+    // 영상 미리보기 창이 위에 떠 있는 동안에는 Esc·Tab 을 영상 창에 넘긴다
+    closeOnEscape: video === null,
+    trapFocus: video === null,
   });
 
   // 닫을 때 상세 집중 뷰도 함께 접는다
@@ -591,6 +641,40 @@ export function CrinkWatchWindow({
   const openCard = (id: string) => setFocus({ kind: "card", id });
   const openDiplomacy = (id: string) => setFocus({ kind: "diplomacy", id });
   const deep = (issueId: string) => onOpenDeepReport?.(issueId);
+  const videoCardCount =
+    board.cards.filter((v) => countVideosForSituationCard(v.card.id) > 0).length +
+    board.diplomacy.filter((v) => countVideosForSituationCard(v.card.id) > 0).length;
+
+  /** 영상 카드 줄 — 요약 탭에서는 가로 스크롤, 「영상만」에서는 격자 */
+  function renderVideoStrip(full = false) {
+    const videos = situationRoomVideos();
+    return (
+      <section className={full ? "p-3" : "mt-3"} data-crink-videos>
+        <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+          {en ? "Video · official agencies & public-domain clips" : "영상 · 공식 기관 · 퍼블릭 도메인 클립"}
+          <span className="ml-2 text-cv-termMuted">{videos.length}</span>
+        </h3>
+        <div
+          className={
+            full
+              ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+              : "flex gap-2 overflow-x-auto pb-1"
+          }
+        >
+          {videos.map((v) => (
+            <div key={v.id} className={full ? "min-w-0" : "w-56 shrink-0 sm:w-64"}>
+              <VideoThumb video={v} en={en} onPlay={setVideo} />
+            </div>
+          ))}
+        </div>
+        <p className="mt-1.5 font-mono text-micro text-cv-termMuted">
+          {en
+            ? "Clips play from Wikimedia Commons with preload=none; YouTube opens on click via youtube-nocookie.com."
+            : "클립은 Wikimedia Commons에서 preload=none으로 재생하고, YouTube는 클릭할 때 youtube-nocookie.com으로 엽니다."}
+        </p>
+      </section>
+    );
+  }
 
   const tabs: Array<{ id: CrinkTab; label: string; emoji?: string }> = [
     { id: "summary", label: en ? "4-state summary" : "4국 요약" },
@@ -607,6 +691,7 @@ export function CrinkWatchWindow({
   function renderCardDetail(view: CrinkCardView) {
     const { card } = view;
     const photo = crinkWatchPhotoById(card.photoId);
+    const videos = intelVideosForSituationCard(card.id);
     const langKey = en ? "en" : "ko";
     return (
       <div data-crink-detail={card.id} className="min-h-0 flex-1 overflow-y-auto">
@@ -634,6 +719,7 @@ export function CrinkWatchWindow({
                 lng={card.lng}
                 en={en}
                 tall
+                videoCount={videos.length}
               />
             </div>
             {photo ? (
@@ -648,6 +734,19 @@ export function CrinkWatchWindow({
                   Wikimedia Commons ↗
                 </a>
               </p>
+            ) : null}
+
+            {videos.length > 0 ? (
+              <section className="mt-2" data-crink-videos={card.id} aria-label={en ? "Related videos" : "관련 영상"}>
+                <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+                  {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videos.length}
+                </h4>
+                <div className="mt-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {videos.map((v) => (
+                    <VideoThumb key={v.id} video={v} en={en} onPlay={setVideo} />
+                  ))}
+                </div>
+              </section>
             ) : null}
 
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -770,6 +869,7 @@ export function CrinkWatchWindow({
   function renderDiplomacyDetail(view: CrinkDiplomacyView) {
     const { card } = view;
     const photo = crinkWatchPhotoById(card.photoId);
+    const videos = intelVideosForSituationCard(card.id);
     const langKey = en ? "en" : "ko";
     return (
       <div data-crink-detail={card.id} className="min-h-0 flex-1 overflow-y-auto">
@@ -797,6 +897,7 @@ export function CrinkWatchWindow({
                 lng={card.lng}
                 en={en}
                 tall
+                videoCount={videos.length}
               />
             </div>
             {photo ? (
@@ -806,6 +907,18 @@ export function CrinkWatchWindow({
                   Wikimedia Commons ↗
                 </a>
               </p>
+            ) : null}
+            {videos.length > 0 ? (
+              <section className="mt-2" data-crink-videos={card.id} aria-label={en ? "Related videos" : "관련 영상"}>
+                <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+                  {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videos.length}
+                </h4>
+                <div className="mt-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {videos.map((v) => (
+                    <VideoThumb key={v.id} video={v} en={en} onPlay={setVideo} />
+                  ))}
+                </div>
+              </section>
             ) : null}
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <section className="border-l-2 pl-2.5" style={{ borderColor: TERM.green }}>
@@ -900,6 +1013,13 @@ export function CrinkWatchWindow({
   /* ── 본문 탭들 ─────────────────────────────────────────── */
 
   function renderSummary() {
+    if (videoOnly) {
+      return (
+        <div data-crink-tab-panel="summary">
+          {renderVideoStrip(true)}
+        </div>
+      );
+    }
     const hero = board.hero;
     const heroView = hero;
     const { card } = heroView;
@@ -920,6 +1040,7 @@ export function CrinkWatchWindow({
               lng={card.lng}
               en={en}
               tall
+              videoCount={countVideosForSituationCard(card.id)}
             />
           </button>
           <div className="grid gap-3 p-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -955,6 +1076,16 @@ export function CrinkWatchWindow({
             </div>
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex flex-wrap gap-1.5">
+                {countVideosForSituationCard(card.id) > 0 ? (
+                  <button
+                    type="button"
+                    data-crink-video={card.id}
+                    onClick={() => setVideo(intelVideosForSituationCard(card.id)[0]!)}
+                    className={FOCUSABLE_BTN}
+                  >
+                    {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {countVideosForSituationCard(card.id)}
+                  </button>
+                ) : null}
                 <button type="button" onClick={() => openCard(card.id)} data-crink-open={card.id} className={FOCUSABLE_BTN}>
                   {en ? "Open card" : "카드 열기"}
                 </button>
@@ -1049,13 +1180,15 @@ export function CrinkWatchWindow({
             ) : null}
           </div>
         </section>
+        {renderVideoStrip(false)}
       </div>
     );
   }
 
   function renderCountry(country: CrinkCountryId) {
     const meta = crinkCountryMeta(country);
-    const views = cardViewsByCountry(board, country).sort((a, b) => b.score - a.score || (b.latestAt ?? 0) - (a.latestAt ?? 0));
+    const allViews = cardViewsByCountry(board, country).sort((a, b) => b.score - a.score || (b.latestAt ?? 0) - (a.latestAt ?? 0));
+    const views = videoOnly ? allViews.filter((v) => countVideosForSituationCard(v.card.id) > 0) : allViews;
     const leaders = board.leadership.filter((l) => l.watch.country === country);
     const sites = CRINK_MISSILE_SITES.filter((s) => s.country === country);
     const cyber = CRINK_CYBER_ACTORS.filter((a) => a.country === country);
@@ -1087,9 +1220,15 @@ export function CrinkWatchWindow({
                 en={en}
                 onOpen={() => openCard(v.card.id)}
                 onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
+                onPlayVideo={setVideo}
               />
             ))}
           </div>
+          {views.length === 0 ? (
+            <p className="mt-2 rounded-[2px] border border-dashed border-cv-termLine px-3 py-4 text-meta text-cv-termMuted">
+              {en ? "No video card in this country tab." : "이 나라 탭에는 영상이 붙은 카드가 없습니다."}
+            </p>
+          ) : null}
         </section>
 
         {/* ③ 전략 거점 · 사이버 · 제재/물동량 도감 */}
@@ -1260,9 +1399,11 @@ export function CrinkWatchWindow({
   }
 
   function renderDiplomacy() {
-    const filtered = diplomacyAsset
-      ? board.diplomacy.filter((v) => v.card.assets.includes(diplomacyAsset))
-      : board.diplomacy;
+    const filtered = (
+      diplomacyAsset
+        ? board.diplomacy.filter((v) => v.card.assets.includes(diplomacyAsset))
+        : board.diplomacy
+    ).filter((v) => !videoOnly || countVideosForSituationCard(v.card.id) > 0);
     return (
       <div data-crink-tab-panel="diplomacy" className="p-3">
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2">
@@ -1329,6 +1470,7 @@ export function CrinkWatchWindow({
                         en={en}
                         onOpen={() => openDiplomacy(v.card.id)}
                         onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
+                        onPlayVideo={setVideo}
                       />
                     ))}
                   </div>
@@ -1348,7 +1490,9 @@ export function CrinkWatchWindow({
     const activeSpec = specs.find((s) => s.id === missileSpecId) ?? specs[0] ?? null;
     const reach = activeSite && activeSpec ? reachFromSite(activeSite, activeSpec) : [];
     const sabotageViews = board.cards.filter(
-      (v) => v.card.kind === "sabotage" || v.card.kind === "nuclear" || v.card.kind === "cyber",
+      (v) =>
+        (v.card.kind === "sabotage" || v.card.kind === "nuclear" || v.card.kind === "cyber") &&
+        (!videoOnly || countVideosForSituationCard(v.card.id) > 0),
     );
     const quakeList = board.allShallowQuakes;
     return (
@@ -1441,6 +1585,7 @@ export function CrinkWatchWindow({
                 en={en}
                 onOpen={() => openCard(v.card.id)}
                 onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
+                onPlayVideo={setVideo}
               />
             ))}
           </div>
@@ -1618,6 +1763,22 @@ export function CrinkWatchWindow({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-crink-video-filter
+              aria-pressed={videoOnly}
+              onClick={() => {
+                setVideoOnly((v) => !v);
+                setFocus(null);
+              }}
+              className={`rounded-[2px] border px-2 py-1 font-mono text-micro leading-none transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber ${
+                videoOnly
+                  ? "border-cv-amber bg-cv-amber/15 text-cv-amberText"
+                  : "border-cv-termLine bg-cv-termBg text-cv-termText2 hover:border-cv-amber/60"
+              }`}
+            >
+              {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videoCardCount}
+            </button>
             <span className="hidden font-mono text-micro tabular-nums text-cv-termMuted sm:inline" data-crink-generated-at>
               {kstShort(board.generatedAt)} · {en ? "USGS depth ≤ 5 km" : "USGS 깊이 ≤ 5km"}
             </span>
@@ -1669,6 +1830,7 @@ export function CrinkWatchWindow({
           {body}
         </div>
       </div>
+      <VideoPreviewModal video={video} en={en} onClose={() => setVideo(null)} />
     </div>
   );
 

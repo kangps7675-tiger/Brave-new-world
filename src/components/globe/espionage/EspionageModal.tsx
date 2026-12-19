@@ -26,6 +26,13 @@ import {
   type EspionageCategoryId,
   type EspionagePhoto,
 } from "@/data/espionageBlocs";
+import {
+  INTEL_VIDEO_LABEL,
+  countVideosForEspionageCard,
+  intelVideosForEspionageCard,
+  type IntelVideo,
+} from "@/data/intelVideos";
+import { VideoCountBadge, VideoPreviewModal, VideoThumb } from "@/components/globe/VideoPreviewModal";
 
 /** Figma Terminal 팔레트 — 다른 터미널 HUD 부품과 같은 값. 진영 강조색만 따로 둔다 */
 const TERM = {
@@ -120,6 +127,7 @@ function EspionagePhotoCard({
 }) {
   const lang = en ? "en" : "ko";
   const bloc = blocById(card.bloc);
+  const videoCount = countVideosForEspionageCard(card.id);
   return (
     <button
       type="button"
@@ -135,6 +143,11 @@ function EspionagePhotoCard({
           <CategoryChip category={card.category} en={en} />
         </span>
         <span className="absolute bottom-2 right-2 font-mono text-micro text-white/80">{card.date}</span>
+        {videoCount > 0 ? (
+          <span className="absolute right-2 top-2">
+            <VideoCountBadge count={videoCount} en={en} />
+          </span>
+        ) : null}
       </div>
       <div className="flex grow flex-col gap-1.5 p-3">
         <p className="font-mono text-micro uppercase leading-none" style={{ color: bloc.accent }}>
@@ -187,6 +200,7 @@ export function EspionageCardDetail({
   onOpenAgency,
   onOpenCard,
   onFlyTo,
+  onPlayVideo,
   onClose,
   showBack = true,
 }: {
@@ -196,12 +210,15 @@ export function EspionageCardDetail({
   onOpenAgency: (id: string) => void;
   onOpenCard: (id: string) => void;
   onFlyTo?: (lat: number, lng: number) => void;
+  /** 영상 단추를 누르면 VideoPreviewModal을 연다. 없으면 원본 링크로 연다 */
+  onPlayVideo?: (video: IntelVideo) => void;
   onClose: () => void;
   showBack?: boolean;
 }) {
   const lang = en ? "en" : "ko";
   const bloc = blocById(card.bloc);
   const hub = findEspionageHub(card.hubId);
+  const videos = intelVideosForEspionageCard(card.id);
   const related = ESPIONAGE_AGENCIES.filter((agency) => card.agencies.includes(agency.id));
   const relatedCards = cardsForScope("all", "all").filter(
     (other) =>
@@ -332,6 +349,23 @@ export function EspionageCardDetail({
           </section>
         </div>
       </div>
+
+      {videos.length > 0 ? (
+        <section
+          data-espionage-videos={card.id}
+          className="mt-4 border-t border-cv-termLine/70 pt-3"
+          aria-label={en ? "Related videos" : "관련 영상"}
+        >
+          <p className="font-mono text-micro font-semibold uppercase text-cv-termMuted">
+            {en ? `VIDEO (${videos.length})` : `관련 영상 (${videos.length})`}
+          </p>
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {videos.map((v) => (
+              <VideoThumb key={v.id} video={v} en={en} onPlay={onPlayVideo} />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section data-espionage-sources aria-label={en ? "Primary sources" : "공개 1차 근거"}>
@@ -545,18 +579,31 @@ const chipBase =
 export function EspionageModal({ open, onClose, lang, onFlyTo }: EspionageModalProps) {
   const en = lang === "en";
   const langKey = en ? "en" : "ko";
+  const [video, setVideo] = useState<IntelVideo | null>(null);
   const dialogRef = useDialog<HTMLDivElement>({
     open,
     onClose,
     initialFocus: "[data-espionage-close]",
+    // 영상 미리보기 창이 위에 떠 있는 동안에는 Esc·Tab 을 영상 창에 넘긴다
+    closeOnEscape: video === null,
+    trapFocus: video === null,
   });
   const [bloc, setBloc] = useState<BlocScope>("all");
   const [category, setCategory] = useState<CategoryScope>("all");
   const [expanded, setExpanded] = useState<Partial<Record<EspionageBlocId, boolean>>>({});
   const [detail, setDetail] = useState<DetailTarget>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [videoOnly, setVideoOnly] = useState(false);
 
-  const scoped = useMemo(() => cardsForScope(bloc, category), [bloc, category]);
+  const baseScoped = useMemo(() => cardsForScope(bloc, category), [bloc, category]);
+  const scoped = useMemo(
+    () => (videoOnly ? baseScoped.filter((card) => countVideosForEspionageCard(card.id) > 0) : baseScoped),
+    [baseScoped, videoOnly],
+  );
+  const videoCardCount = useMemo(
+    () => cardsForScope(bloc, "all").filter((card) => countVideosForEspionageCard(card.id) > 0).length,
+    [bloc],
+  );
   const blocCounts = useMemo(
     () => ({
       all: ESPIONAGE_CATEGORIES.length ? cardsForScope("all", "all").length : 0,
@@ -830,6 +877,22 @@ export function EspionageModal({ open, onClose, lang, onFlyTo }: EspionageModalP
                   </button>
                 );
               })}
+              <button
+                type="button"
+                data-espionage-video-filter
+                aria-pressed={videoOnly}
+                onClick={() => {
+                  setVideoOnly((v) => !v);
+                  setDetail(null);
+                }}
+                className={`${chipBase} ${
+                  videoOnly
+                    ? "border-cv-amber bg-cv-amber/15 text-cv-amberText"
+                    : "border-cv-termLine bg-cv-termBg text-cv-termText2 hover:border-cv-amber/60"
+                }`}
+              >
+                {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videoCardCount}
+              </button>
               <span className="ml-auto hidden font-mono text-micro text-cv-termMuted sm:inline">
                 {en
                   ? `${scoped.length} cards shown`
@@ -848,6 +911,7 @@ export function EspionageModal({ open, onClose, lang, onFlyTo }: EspionageModalP
               onOpenAgency={openAgency}
               onOpenCard={openCard}
               onFlyTo={onFlyTo}
+              onPlayVideo={(v) => setVideo(v)}
               onClose={onClose}
             />
           ) : detailAgency ? (
@@ -872,10 +936,11 @@ export function EspionageModal({ open, onClose, lang, onFlyTo }: EspionageModalP
 
         <footer className="shrink-0 border-t border-cv-termLine bg-cv-termPanel px-3 py-2 text-micro leading-snug text-cv-termMuted sm:px-4">
           {en
-            ? "Photos are Wikimedia Commons files checked for URL and licence on 2026-12-20. Public sources only; charges and investigations are not verdicts."
-            : "사진은 2026-12-20에 주소와 라이선스를 확인한 Wikimedia Commons 파일만 씁니다. 공개 자료만 싣고, 기소·수사 내용은 판결과 구분합니다."}
+            ? "Photos and clips are Wikimedia Commons files checked for URL, licence and video/webm on 2026-12-20; YouTube videos are from official agency channels (UN, IAEA, NATO, Department of War). Public sources only; charges and investigations are not verdicts."
+            : "사진과 클립은 2026-12-20에 주소·라이선스·video/webm 응답을 확인한 Wikimedia Commons 파일만 씁니다. YouTube 영상은 유엔·IAEA·NATO·미 전쟁부 공식 채널만 씁니다. 공개 자료만 싣고, 기소·수사 내용은 판결과 구분합니다."}
         </footer>
       </div>
+      <VideoPreviewModal video={video} en={en} onClose={() => setVideo(null)} />
     </div>
   );
 }

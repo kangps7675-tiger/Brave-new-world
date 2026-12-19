@@ -1760,6 +1760,14 @@ export type CrossBlockId =
   | "iran"
   | "crink";
 
+export type CrossVideoLink = {
+  id: string;
+  title: { ko: string; en: string };
+  org: string;
+  sourceUrl: string;
+  kind: "clip" | "youtube";
+};
+
 export type CrossBlock = {
   id: CrossBlockId;
   /** 왼쪽 여백의 두 줄 이름 */
@@ -1768,6 +1776,8 @@ export type CrossBlock = {
   detail: { ko: string; en: string };
   axes: CrossAxis[];
   tone: "alert" | "steady" | "muted" | "plain";
+  /** 상황실 카드에 붙은 공식/퍼블릭 도메인 영상 (있을 때만) */
+  videos?: CrossVideoLink[];
 };
 
 const BLOCK_LABEL: Record<CrossBlockId, { ko: string; en: string }> = {
