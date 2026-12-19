@@ -10,13 +10,29 @@ import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolyma
 import { usePolymarketSpikeTrigger } from "@/components/globe/polymarket/usePolymarketSpikeTrigger";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { useFuturesQuotes } from "@/components/globe/markets/useFuturesQuotes";
-import { PM_ALERT, PM_INK, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { bestBannerCause, type BannerCauseItem } from "@/lib/flashBanner";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { MarketIcon } from "@/components/globe/dockIcons";
+import { MarketGridDesk } from "@/components/globe/markets/MarketGridDesk";
+
+/**
+ * 큰 창의 두 칸(2026-12-19, 필성 지시). 「호가창」은 선물·옵션·환율·방산주식 차트 격자,
+ * 「폴리마켓·칼시」는 예측시장 목록·칼시 괴리·거시 신호(`PolymarketPanel`)다.
+ */
+export type MarketWindowCategory = "orderbook" | "prediction";
+
+export const MARKET_WINDOW_CATEGORIES: readonly {
+  id: MarketWindowCategory;
+  labelKo: string;
+  labelEn: string;
+}[] = [
+  { id: "orderbook", labelKo: "호가창", labelEn: "Order book" },
+  { id: "prediction", labelKo: "폴리마켓·칼시", labelEn: "Polymarket · Kalshi" },
+];
 
 /**
  * 상단 nav 의 Polymarket 칩 — 늘 보이는 대표 마켓 확률·24시간 변동.
@@ -51,13 +67,13 @@ export function PolymarketNavChip({
   /**
    * chip: 상단 바의 가로 칩(기본). rail: 왼쪽 세로 독의 정사각 아이콘.
    * 독에 꽂으면 팝오버를 오른쪽으로 열어야 한다 — 아래쪽으로 열면 화면 밖으로 나간다.
-   * headless: 단추 없이 숨은 자리에만 마운트한다 — 예측시장 보드의 「Polymarket 전체」같이
+   * headless: 단추 없이 숨은 자리에만 마운트한다 — 예측시장 보드의 「전체 창」같이
    * 바깥에서 `open`을 쥐고 열 때. 포털 창과 급변 카드·급변 감시는 그대로 돌아간다.
    */
   variant?: "chip" | "rail" | "headless";
   /** 급변 카드가 «왜 튀었나»로 붙일 최근 속보들 — 칩이 마켓과 걸린 글을 찾는다 */
   causeNews?: readonly BannerCauseItem[];
-  /** 전체 창을 열어 두었는가 — 주면 부모가 쥐는 제어 모드(예측시장 보드의 「Polymarket 전체」) */
+  /** 전체 창을 열어 두었는가 — 주면 부모가 쥐는 제어 모드(예측시장 보드의 「전체 창」) */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -76,6 +92,17 @@ export function PolymarketNavChip({
   /** 급변 카드를 눌러 열 마켓 — 패널이 보고서 창을 열면 비운다 */
   const [alertMarketId, setAlertMarketId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * 큰 창에서 보고 있는 칸. 예측시장 보드의 「전체 창」(headless)으로 열면 호가창부터,
+   * 상단 칩(예측 시장 확률을 보여 주는 단추)으로 열면 폴리마켓·칼시부터 연다.
+   */
+  const [category, setCategory] = useState<MarketWindowCategory>(
+    variant === "headless" ? "orderbook" : "prediction",
+  );
+  // 특정 마켓을 열라는 요청(검색·급변 카드)이 오면 그 마켓이 있는 칸으로 넘긴다
+  useEffect(() => {
+    if (focusMarketId != null || alertMarketId != null) setCategory("prediction");
+  }, [focusMarketId, alertMarketId]);
   const feed = usePolymarketMarketsFeed({ active: open, focusTokenId, alertWatch: true });
   /**
    * 급변 카드의 «왜 튀었나» — 수신함 속보 중 이 마켓과 걸린 글을 찾는다.
@@ -223,20 +250,75 @@ export function PolymarketNavChip({
               />
               <div
                 role="dialog"
-                aria-label={en ? "Prediction markets" : "예측 시장"}
-                className={`fixed left-1/2 top-1/2 flex max-h-[88vh] w-[min(64rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-2xl ${zc("panel")}`}
-                style={{ borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
+                aria-label={en ? "Order book and prediction markets" : "호가창 · 예측 시장"}
+                data-market-window
+                data-market-window-category={category}
+                className={`fixed left-1/2 top-1/2 flex max-h-[88vh] w-[min(64rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-2xl ${zc("panel")} ${
+                  category === "orderbook" ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
+                }`}
+                style={category === "orderbook" ? undefined : { borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
               >
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label={en ? "Close" : "닫기"}
-                  className="absolute right-2 top-1.5 z-10 border px-2 py-0.5 font-mono text-meta"
-                  style={{ borderColor: PM_RULE, color: PM_INK, background: PM_PAPER }}
+                {/* 두 칸 머리 — 칸 이름 단추와 닫기. 칸마다 창 바탕(터미널/종이)을 따른다 */}
+                <div
+                  className={`flex shrink-0 items-stretch border-b ${
+                    category === "orderbook" ? "border-cv-termLine bg-cv-termPanel" : ""
+                  }`}
+                  style={category === "orderbook" ? undefined : { borderColor: PM_RULE, background: PM_PAPER }}
                 >
-                  ✕
-                </button>
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch">
+                    {MARKET_WINDOW_CATEGORIES.map((item) => {
+                      const on = category === item.id;
+                      const dark = category === "orderbook";
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={on}
+                          data-market-window-tab={item.id}
+                          onClick={() => setCategory(item.id)}
+                          className={`border-b-2 px-4 py-2 font-mono text-meta font-semibold tracking-[0.04em] transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-2px] ${
+                            dark
+                              ? on
+                                ? "border-cv-amber text-cv-termText focus-visible:outline-cv-amber"
+                                : "border-transparent text-cv-termMuted hover:text-cv-termText focus-visible:outline-cv-amber"
+                              : "focus-visible:outline-current"
+                          }`}
+                          style={
+                            dark
+                              ? undefined
+                              : on
+                                ? { borderColor: PM_INK, color: PM_INK }
+                                : { borderColor: "transparent", color: PM_MUTED }
+                          }
+                        >
+                          {en ? item.labelEn : item.labelKo}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label={en ? "Close" : "닫기"}
+                    className={`my-1.5 mr-2 shrink-0 border px-2 py-0.5 font-mono text-meta ${
+                      category === "orderbook" ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
+                    }`}
+                    style={category === "orderbook" ? undefined : { borderColor: PM_RULE, color: PM_INK, background: PM_PAPER }}
+                  >
+                    ✕
+                  </button>
+                </div>
+                {category === "orderbook" ? (
+                  <div className="min-h-0 flex-1 overflow-y-auto" data-market-window-body="orderbook">
+                    <MarketGridDesk lang={lang} active={open && category === "orderbook"} />
+                  </div>
+                ) : null}
+                {/* 예측시장 칸은 다른 칸을 보는 동안에도 마운트해 둔다 — 급변 카드·검색이 고른 마켓 보고서를 여기서 연다 */}
+                <div
+                  className={category === "prediction" ? "min-h-0 flex-1 overflow-y-auto" : "hidden"}
+                  data-market-window-body="prediction"
+                >
                   <PolymarketPanel
           lang={lang}
           feed={feed}

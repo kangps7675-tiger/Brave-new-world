@@ -67,8 +67,9 @@ import { zc } from "@/lib/uiStack";
  * 안에서 스크롤한다(2026-12-19 왼쪽 HUD 겹침 수정과 같은 왼쪽 기준).
  * `stacked`로 부르면 부모 기둥 안에 들어가 스스로 fixed 되지 않는다.
  *
- * 머리 오른쪽 「Polymarket 전체」는 예측시장 전체 창(PolymarketPanel, 20건 목록·칼시 괴리·
- * 거시 신호)을 연다 — 독 칸이 전에는 이 창을 바로 열었는데, 이제 보드 안에서 연다.
+ * 머리 오른쪽 「전체 창」은 가운데 큰 창을 연다. 그 창은 두 칸이다(2026-12-19): 「호가창」은
+ * 선물·옵션·환율·방산주식 차트를 탭 없이 격자로 깐 화면(`MarketGridDesk`), 「폴리마켓·칼시」는
+ * 예전 예측시장 전체 창(PolymarketPanel, 20건 목록·칼시 괴리·거시 신호)이다. 보드에서 열면 호가창부터 보인다.
  */
 
 const TICKER_REFRESH_MS = 60_000;
@@ -118,7 +119,7 @@ export function MarketMoversCard({
   onOpenMarket: (marketId: string) => void;
   /** 보드 닫기 — 왼쪽 독 「예측시장」 칸을 다시 누르거나 머리의 ✕로도 닫힌다 */
   onClose?: () => void;
-  /** 예측시장 전체 창(PolymarketPanel) 열기 — 머리 오른쪽 「Polymarket 전체」 */
+  /** 큰 창(호가창 격자 · 폴리마켓·칼시) 열기 — 머리 오른쪽 「전체 창」 */
   onOpenPolymarket?: () => void;
   /** true면 부모 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
   stacked?: boolean;
@@ -236,11 +237,11 @@ export function MarketMoversCard({
             onClick={onOpenPolymarket}
             data-market-board-full
             aria-haspopup="dialog"
-            aria-label={en ? "Open the full prediction-market window" : "예측시장 전체 창 열기"}
-            title={en ? "Open the full prediction-market window" : "예측시장 전체 창 열기"}
+            aria-label={en ? "Open the full window: order book grid and Polymarket · Kalshi" : "큰 창 열기: 호가창 격자와 폴리마켓·칼시"}
+            title={en ? "Open the full window: order book grid and Polymarket · Kalshi" : "큰 창 열기: 호가창 격자와 폴리마켓·칼시"}
             className="shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
           >
-            {en ? "Polymarket ↗" : "Polymarket 전체"}
+            {en ? "Full view ↗" : "전체 창"}
           </button>
         ) : null}
         {onClose ? (
