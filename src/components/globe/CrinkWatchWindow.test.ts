@@ -205,6 +205,50 @@ describe("CrinkWatchWindow — 🎬 영상 연동 (2026-12-20)", () => {
     expect(html).toContain("data-crink-video-filter");
   });
 
+  it("요약 탭 맨 앞이 이슈 동향집(2026-12 기준)이고 카드마다 기준 배지·실시간 매칭 칩이 붙는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "ko", news, quakes, now: NOW }),
+    );
+    expect(html).toContain('data-crink-digest="summary"');
+    expect(html).toContain("이슈 동향집 · 2026-12 기준");
+    expect(html).toContain("미 정보공동체 공개 위협평가");
+    expect(html).toContain("CRINK 연계 고리");
+    for (const c of ["kp", "cn", "ru", "ir"]) {
+      expect(html, c).toContain(`data-crink-digest-country="${c}"`);
+      expect(html, c).toContain(`${c === "kp" ? "북한" : c === "cn" ? "중국" : c === "ru" ? "러시아" : "이란"} 최신 동향집`);
+    }
+    // 카드 배지: 최신 동향 · 2026-12 기준 / 실시간 매칭 칩
+    expect(html).toContain("최신 동향 · 2026-12 기준");
+    expect(html).toContain("data-crink-baseline=\"2026-12\"");
+    expect(html).toContain("data-crink-live-chip");
+    // Hero 타임라인과 무기·확산 고리, 잠재 화약고, 전쟁 징후 감시
+    expect(html).toContain("data-crink-hero-timeline");
+    expect(html).toContain("data-crink-arms-lane=\"arms-kp-ru\"");
+    expect(html).toContain("CRINK 병력·무기·기술 거래 · 확산 고리");
+    expect(html).toContain("data-crink-flashpoint=\"fp-moldova\"");
+    expect(html).toContain("CRINK 연계 고리");
+    expect(html).toContain("data-crink-ops-globe=\"ops-taiwan\"");
+    expect(html).toContain("전쟁 징후·군사 움직임 감시");
+  });
+
+  it("소스: 나라 탭 최상단 동향집·상세 심층 리포트·첩보전 연결·고위급 사진·지구본 레이어 연결이 들어 있다", () => {
+    const src = read("./CrinkWatchWindow.tsx");
+    expect(src).toContain("data-crink-digest={country}");
+    expect(src).toContain("data-crink-background={country}");
+    expect(src).toContain("data-crink-digest=\"diplomacy\"");
+    expect(src).toContain("data-crink-digest=\"nuclear\"");
+    expect(src).toContain("관련 심층 기사 · 리포트");
+    expect(src).toContain("data-crink-deep-read");
+    expect(src).toContain("data-crink-espionage-link");
+    expect(src).toContain("openEspionage({ cardId })");
+    expect(src).toContain("data-crink-leader-photo");
+    expect(src).toContain("requestGlobeLayers");
+    expect(src).toContain("sortCrinkCardViews");
+    expect(src).toContain("<FlashpointsBlock");
+    expect(src).toContain("<OpsWatchBlock");
+    expect(src).toContain("<ArmsLanesBlock");
+  });
+
   it("소스: 카드・상세 영상 단추・「영상만」 필터・VideoPreviewModal 이 연결된다", () => {
     const src = read("./CrinkWatchWindow.tsx");
     expect(src).toContain("import { VideoCountBadge, VideoPreviewModal, VideoThumb }");

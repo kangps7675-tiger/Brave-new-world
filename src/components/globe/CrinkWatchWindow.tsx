@@ -6,20 +6,32 @@ import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
+  CRINK_ARMS_LANES,
   CRINK_ASSETS,
   CRINK_CARD_KIND_LABEL,
   CRINK_DIPLOMACY_AXES,
   CRINK_DIPLOMACY_SIDE_LABEL,
+  CRINK_FLASHPOINTS,
+  CRINK_IC_THREAT_AXES,
+  CRINK_IC_THREAT_FRAME,
   CRINK_LEADER_WATCH_LABEL,
   CRINK_MISSILE_SITES,
+  CRINK_OPS_WATCH,
   CRINK_WATCH_COUNTRIES,
   CRINK_WATCH_NAME,
   CRINK_TAB_GLYPH,
   crinkCardById,
+  type CrinkArmsLane,
   type CrinkAssetId,
   type CrinkCountryId,
+  type CrinkDeepRead,
+  type CrinkFlashpoint,
+  type CrinkOpsWatchItem,
   type CrinkPrimarySource,
 } from "@/data/crinkWatch";
+import { ESPIONAGE_CARDS, agencyAbbrLine, findEspionageCard } from "@/data/espionageBlocs";
+import { openEspionage } from "@/lib/espionageOpen";
+import { requestGlobeLayers } from "@/lib/globeLayerOpen";
 import { crinkWatchPhotoById, type CrinkWatchPhoto } from "@/data/crinkWatchPhotos";
 import {
   INTEL_VIDEO_LABEL,
@@ -34,16 +46,21 @@ import { IRAN_OSINT_PLACES } from "@/data/iranOsintPlaces";
 import { RUSSIA_OSINT_PLACES, isRussiaStrategicGroup } from "@/data/russiaOsintPlaces";
 import { DPRK_STRATEGIC_SITES } from "@/data/dprkStrategicSites";
 import {
+  CRINK_RECENT_WINDOW_HOURS,
   CRINK_STATUS_LABEL,
   buildCrinkWatchBoard,
   cardViewsByCountry,
   coordLabel,
+  crinkAgoLabel,
   crinkCountryMeta,
   diplomacyBySide,
+  isCrinkTrendBaseline,
   kstShort,
   missileSpecsForSite,
   reachFromSite,
   safetyNote,
+  sortCrinkCardViews,
+  sortCrinkDiplomacyViews,
   type CrinkCardView,
   type CrinkDiplomacyView,
   type CrinkLeaderWatchView,
@@ -110,6 +127,163 @@ function StatusBadge({ status, en }: { status: CrinkStatus; en: boolean }) {
       <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
       {CRINK_STATUS_LABEL[status][en ? "en" : "ko"]}
     </span>
+  );
+}
+
+/** 카드 기준 시점 배지 — 최신 동향은 「최신 동향 · 2026-12 기준」, 배경 카드는 「참고 도감 · 2024 기준」 */
+function TrendBadge({ baseline, en }: { baseline: string; en: boolean }) {
+  const trend = isCrinkTrendBaseline(baseline);
+  return (
+    <span
+      data-crink-baseline={baseline}
+      data-crink-tier={trend ? "trend" : "background"}
+      className="inline-flex items-center rounded-[2px] border px-1.5 py-0.5 font-mono text-micro font-semibold leading-none"
+      style={
+        trend
+          ? { borderColor: TERM.amber, color: TERM.amber, background: "rgba(2,4,10,0.82)" }
+          : { borderColor: TERM.line, color: TERM.slate, background: "rgba(2,4,10,0.82)" }
+      }
+    >
+      {trend
+        ? en
+          ? `Latest trend · as of ${baseline}`
+          : `최신 동향 · ${baseline} 기준`
+        : en
+          ? `Reference · as of ${baseline}`
+          : `참고 도감 · ${baseline} 기준`}
+    </span>
+  );
+}
+
+/** 실시간 피드 매칭 칩 — 카드 아래 보조로 붙여 「이 동향이 지금도 이어지고 있음」을 보여 준다 */
+function LiveMatchChip({
+  view,
+  now,
+  en,
+}: {
+  view: Pick<CrinkCardView, "status" | "recentMatchCount" | "latestRecentAt">;
+  now: number;
+  en: boolean;
+}) {
+  if (view.status === "unknown") {
+    return (
+      <span
+        data-crink-live-chip="pending"
+        className="inline-flex items-center rounded-[2px] border border-cv-termLine px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termMuted"
+      >
+        {en ? "Feed pending · unconfirmed" : "피드 미수신 · 미확인"}
+      </span>
+    );
+  }
+  if (view.recentMatchCount > 0) {
+    return (
+      <span
+        data-crink-live-chip="matched"
+        data-crink-match-count={view.recentMatchCount}
+        className="inline-flex items-center gap-1 rounded-[2px] border border-cv-termLine px-1.5 py-0.5 font-mono text-micro leading-none"
+        style={{ color: TERM.green }}
+      >
+        ● {en ? `${view.recentMatchCount} live match${view.recentMatchCount === 1 ? "" : "es"} · ${crinkAgoLabel(view.latestRecentAt, now, en)}` : `실시간 매칭 ${view.recentMatchCount}건 · ${crinkAgoLabel(view.latestRecentAt, now, en)}`}
+      </span>
+    );
+  }
+  return (
+    <span
+      data-crink-live-chip="none"
+      className="inline-flex items-center rounded-[2px] border border-cv-termLine px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termMuted"
+    >
+      {en ? `No match in ${CRINK_RECENT_WINDOW_HOURS}h` : `최근 ${CRINK_RECENT_WINDOW_HOURS}시간 매칭 없음`}
+    </span>
+  );
+}
+
+/** 장문 심층 기사·리포트 목록 — HTTP 200 확인 URL만 데이터에 싣는다 */
+function DeepReadList({ reads, en }: { reads: readonly CrinkDeepRead[]; en: boolean }) {
+  if (reads.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-1.5" data-crink-deep-reads>
+      {reads.map((r) => (
+        <li key={r.url} className="flex flex-col gap-0.5 border-b border-cv-termLine pb-1.5 last:border-b-0 last:pb-0">
+          <a
+            href={r.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-crink-deep-read={r.url}
+            className="text-micro leading-snug text-cv-termText2 underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+          >
+            {en ? r.labelEn : r.labelKo} ↗
+          </a>
+          <span className="font-mono text-micro text-cv-termMuted">{r.source}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 첩보전 탭의 연결 사건 — 누르면 상황실을 닫고 첩보전 해당 카드를 펼친다 */
+function EspionageLinks({
+  ids,
+  en,
+  onOpen,
+}: {
+  ids: readonly string[] | undefined;
+  en: boolean;
+  onOpen: (cardId: string) => void;
+}) {
+  const cards = (ids ?? []).map((id) => findEspionageCard(id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
+  if (cards.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-1.5" data-crink-espionage-links>
+      {cards.map((card) => (
+        <li key={card.id} className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-2">
+          <p className="font-mono text-micro text-cv-termMuted">
+            {card.date} · {agencyAbbrLine(card)}
+          </p>
+          <p className="mt-0.5 text-micro font-semibold leading-snug text-cv-termText">{en ? card.title.en : card.title.ko}</p>
+          <p className="mt-0.5 text-micro leading-snug text-cv-termText2">{en ? card.summary.en : card.summary.ko}</p>
+          <button
+            type="button"
+            data-crink-espionage-link={card.id}
+            onClick={() => onOpen(card.id)}
+            className={`${FOCUSABLE_BTN} mt-1.5`}
+          >
+            {en ? "Open in Espionage" : "첩보전에서 열기"}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 고위급 동정 사진 — 조직도에 검증된 본인 사진만 쓰고, 없으면 이니셜 배지 */
+function LeaderAvatar({ view, en }: { view: CrinkLeaderWatchView; en: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const initial = (en ? view.nameEn : view.nameKo).trim().slice(0, 1) || "?";
+  if (!view.photo || failed) {
+    return (
+      <span
+        aria-label={`${en ? view.nameEn : view.nameKo} (${en ? "no photo" : "사진 없음"})`}
+        data-crink-leader-photo="fallback"
+        data-crink-leader-id={view.leaderId}
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-cv-termLine bg-cv-termRaised font-mono text-micro font-semibold text-cv-termText2"
+      >
+        {initial}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={view.photo}
+      alt={en ? view.nameEn : view.nameKo}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      data-crink-leader-photo="person"
+      data-crink-leader-id={view.leaderId}
+      className="h-7 w-7 shrink-0 rounded-[2px] border border-cv-termLine object-cover object-top"
+    />
   );
 }
 
@@ -304,12 +478,14 @@ function reasonLines(view: CrinkCardView, en: boolean): string[] {
 function CardTile({
   view,
   en,
+  now,
   onOpen,
   onDeep,
   onPlayVideo,
 }: {
   view: CrinkCardView;
   en: boolean;
+  now: number;
   onOpen: () => void;
   onDeep?: () => void;
   onPlayVideo?: (video: IntelVideo) => void;
@@ -337,6 +513,10 @@ function CardTile({
         />
       </button>
       <div className="flex grow flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center gap-1" data-crink-card-badges>
+          <TrendBadge baseline={view.baseline} en={en} />
+          <LiveMatchChip view={view} now={now} en={en} />
+        </div>
         <div className="flex items-baseline justify-between gap-2">
           <p className="font-mono text-micro uppercase tracking-[0.08em]" style={{ color: TERM.amber }}>
             {CRINK_CARD_KIND_LABEL[card.kind][lang]} · {en ? card.placeEn : card.placeKo}
@@ -391,12 +571,14 @@ function CardTile({
 function DiplomacyTile({
   view,
   en,
+  now,
   onOpen,
   onDeep,
   onPlayVideo,
 }: {
   view: CrinkDiplomacyView;
   en: boolean;
+  now: number;
   onOpen: () => void;
   onDeep?: () => void;
   onPlayVideo?: (video: IntelVideo) => void;
@@ -424,6 +606,10 @@ function DiplomacyTile({
         />
       </button>
       <div className="flex grow flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center gap-1" data-crink-card-badges>
+          <TrendBadge baseline={view.baseline} en={en} />
+          <LiveMatchChip view={view} now={now} en={en} />
+        </div>
         <p className="flex items-center gap-2 font-mono text-micro uppercase tracking-[0.08em]" style={{ color: TERM.cyan }}>
           <span>{en ? card.tieEn : card.tieKo}</span>
           <span className="rounded-[2px] border border-cv-termLine px-1 py-0.5" style={{ color: TERM.amber }}>
@@ -568,6 +754,7 @@ function LeadershipStrip({
           const href = `/leadership?leader=${encodeURIComponent(l.leaderId)}`;
           const inner = (
             <>
+              <LeaderAvatar view={l} en={en} />
               <span className="rounded-[2px] border border-cv-amber/50 px-1 py-0.5 font-mono text-micro font-semibold" style={{ color: TERM.amber }}>
                 {label}
               </span>
@@ -587,7 +774,7 @@ function LeadershipStrip({
             </>
           );
           const cls =
-            "flex shrink-0 items-baseline gap-1.5 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro transition hover:border-cv-amber/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber";
+            "flex shrink-0 items-center gap-1.5 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro transition hover:border-cv-amber/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber";
           return onOpen ? (
             <button
               key={l.watch.id}
@@ -633,6 +820,168 @@ function GlobeButton({
     <button type="button" onClick={onClick} data-crink-globe-action className={FOCUSABLE_BTN}>
       {label ?? (en ? "Show on globe" : "지구본에서 보기")}
     </button>
+  );
+}
+
+/** 미 정보공동체가 주시하는 위협 축 한 줄 — 해당 나라 동향집 머리에 붙인다 */
+function ThreatAxesNote({ country, en }: { country: CrinkCountryId | "all"; en: boolean }) {
+  const rows = CRINK_IC_THREAT_AXES.filter((a) => (country === "all" ? true : a.id === country));
+  if (rows.length === 0) return null;
+  return (
+    <div data-crink-threat-axes className="mt-1.5 rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1.5">
+      <p className="font-mono text-micro leading-relaxed text-cv-termMuted">
+        {en ? "US IC threat axes: " : "미 정보공동체 주시 축: "}
+        {rows.map((r) => (
+          <span key={r.id} className="text-cv-termText2" data-crink-threat-axis={r.id}>
+            {(en ? r.labelEn : r.labelKo) + " — " + (en ? r.axesEn.join(", ") : r.axesKo.join(", ")) + " "}
+          </span>
+        ))}
+        <a
+          href={rows[0]!.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+        >
+          {rows[0]!.sourceLabel} ↗
+        </a>
+      </p>
+    </div>
+  );
+}
+
+/** CRINK 4국 간 병력·무기·기술 거래와 무기 확산 고리 (러-우전 역전파 포함) */
+function ArmsLanesBlock({ en, onOpenCard }: { en: boolean; onOpenCard: (cardId: string) => void }) {
+  return (
+    <section className="mt-3" data-crink-arms>
+      <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+        {en ? "CRINK troops · arms · technology trade and proliferation loop" : "CRINK 병력·무기·기술 거래 · 확산 고리"}
+      </h3>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {CRINK_ARMS_LANES.map((lane: CrinkArmsLane) => (
+          <article
+            key={lane.id}
+            data-crink-arms-lane={lane.id}
+            className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5"
+          >
+            <p className="flex items-center gap-1.5 text-micro font-semibold text-cv-termText">
+              <span aria-hidden>{lane.flags.join(" ")}</span>
+              <span>{en ? lane.laneEn : lane.laneKo}</span>
+            </p>
+            <p className="mt-1 text-micro leading-relaxed text-cv-termText2">
+              <span className="font-mono" style={{ color: TERM.amber }}>{en ? "SENDS " : "보내는 것 "}</span>
+              {en ? lane.giveEn : lane.giveKo}
+            </p>
+            <p className="mt-0.5 text-micro leading-relaxed text-cv-termText2">
+              <span className="font-mono" style={{ color: TERM.green }}>{en ? "GETS " : "받는 것 "}</span>
+              {en ? lane.getEn : lane.getKo}
+            </p>
+            <p className="mt-1 border-l-2 pl-1.5 text-micro leading-relaxed text-cv-termText2" style={{ borderColor: TERM.red }}>
+              <span className="font-mono" style={{ color: TERM.red }}>{en ? "UKRAINE LOOP " : "우크라 전선 → 역전파 "}</span>
+              {en ? lane.loopEn : lane.loopKo}
+            </p>
+            <button type="button" onClick={() => onOpenCard(lane.cardId)} data-crink-arms-open={lane.id} className={`${FOCUSABLE_BTN} mt-1.5`}>
+              {en ? "Open detail" : "상세 카드"}
+            </button>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 잠재 화약고 — 아직 전면 충돌로 터지지 않았지만 불씨가 쌓이는 곳과 CRINK 연계 고리 */
+function FlashpointsBlock({ scope, en }: { scope: "all" | CrinkCountryId; en: boolean }) {
+  const byScope: Record<CrinkCountryId, string[]> = {
+    kp: ["fp-south-china-sea"],
+    cn: ["fp-lac", "fp-south-china-sea", "fp-arctic", "fp-venezuela"],
+    ru: ["fp-moldova", "fp-balkans", "fp-arctic", "fp-sahel"],
+    ir: ["fp-venezuela", "fp-sahel"],
+  };
+  const list: readonly CrinkFlashpoint[] =
+    scope === "all" ? CRINK_FLASHPOINTS : CRINK_FLASHPOINTS.filter((f) => byScope[scope].includes(f.id));
+  if (list.length === 0) return null;
+  return (
+    <section className="mt-3" data-crink-flashpoints={scope}>
+      <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
+        {en ? "Latent flashpoints · not yet burning, embers piling up" : "잠재 화약고 · 아직 안 터졌지만 불씨가 쌓이는 곳"}
+      </h3>
+      <div className="grid gap-2 lg:grid-cols-2">
+        {list.map((fp) => (
+          <article
+            key={fp.id}
+            data-crink-flashpoint={fp.id}
+            className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5"
+          >
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h4 className="text-caption font-semibold text-cv-termText">{en ? fp.nameEn : fp.nameKo}</h4>
+              <span className="font-mono text-micro text-cv-termMuted">{en ? fp.placeEn : fp.placeKo}</span>
+              <span className="ml-auto font-mono text-micro text-cv-termMuted">{coordLabel(fp.lat, fp.lng)}</span>
+            </div>
+            <p className="mt-1 text-micro leading-relaxed text-cv-termText2">{en ? fp.statusEn : fp.statusKo}</p>
+            <div className="mt-1.5 rounded-[2px] border-l-2 bg-cv-termBg px-2 py-1.5" style={{ borderColor: TERM.amber }} data-crink-flashpoint-link>
+              <p className="font-mono text-micro font-semibold" style={{ color: TERM.amber }}>
+                {en ? "CRINK LINK" : "CRINK 연계 고리"}
+              </p>
+              <p className="mt-0.5 text-micro leading-relaxed text-cv-termText">{en ? fp.crinkLinkEn : fp.crinkLinkKo}</p>
+            </div>
+            <div className="mt-1.5">
+              <AssetChips assets={fp.assets} en={en} />
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div>
+                <p className="font-mono text-micro font-semibold uppercase" style={{ color: TERM.cyan }}>
+                  {en ? "Primary sources" : "1차 원문 근거"}
+                </p>
+                <CrinkPrimarySourceList sources={fp.primarySources} en={en} />
+              </div>
+              <div>
+                <p className="font-mono text-micro font-semibold uppercase" style={{ color: TERM.cyan }}>
+                  {en ? "In-depth reports" : "관련 심층 기사 · 리포트"}
+                </p>
+                <DeepReadList reads={fp.deepReads} en={en} />
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const OPS_FLY_TO: Record<string, { lat: number; lng: number }> = {
+  "ops-taiwan": { lat: 24.5, lng: 119.5 },
+  "ops-korea": { lat: 37.79, lng: 124.82 },
+  "ops-ukraine": { lat: 48.0, lng: 37.8 },
+  "ops-hormuz": { lat: 26.57, lng: 56.25 },
+  "ops-baltic": { lat: 57.6, lng: 20.0 },
+};
+
+/** 전쟁 징후·군사 움직임 감시 — 지구본 레이어(훈련구역·항모·정찰기·AIS·NAVAREA)로 바로 연결 */
+function OpsWatchBlock({ scope, en, onShowOnGlobe }: { scope: "all" | CrinkCountryId; en: boolean; onShowOnGlobe: (item: CrinkOpsWatchItem) => void }) {
+  const list = scope === "all" ? CRINK_OPS_WATCH : CRINK_OPS_WATCH.filter((i) => i.scope === scope);
+  if (list.length === 0) return null;
+  return (
+    <section className="mt-3" data-crink-ops={scope}>
+      <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.red }}>
+        {en ? "War indicators · military movement watch" : "전쟁 징후·군사 움직임 감시"}
+      </h3>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {list.map((item) => (
+          <article key={item.id} data-crink-ops-item={item.id} className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5">
+            <p className="text-micro font-semibold text-cv-termText">{en ? item.labelEn : item.labelKo}</p>
+            <p className="mt-0.5 text-micro leading-relaxed text-cv-termText2">{en ? item.signalEn : item.signalKo}</p>
+            <button
+              type="button"
+              data-crink-ops-globe={item.id}
+              onClick={() => onShowOnGlobe(item)}
+              className={`${FOCUSABLE_BTN} mt-1.5`}
+            >
+              {en ? `Show on globe · ${item.layerLabelEn}` : `지구본에서 보기 · ${item.layerLabelKo}`}
+            </button>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -683,6 +1032,15 @@ export function CrinkWatchWindow({
   const openCard = (id: string) => setFocus({ kind: "card", id });
   const openDiplomacy = (id: string) => setFocus({ kind: "diplomacy", id });
   const deep = (issueId: string) => onOpenDeepReport?.(issueId);
+  const openEspionageCard = (cardId: string) => {
+    openEspionage({ cardId });
+    onClose();
+  };
+  const showOnGlobe = (item: CrinkOpsWatchItem) => {
+    const at = OPS_FLY_TO[item.id];
+    requestGlobeLayers({ keys: item.layers, flyTo: at ? { ...at, altitude: 0.6 } : null });
+    onClose();
+  };
   const videoCardCount =
     board.cards.filter((v) => countVideosForSituationCard(v.card.id) > 0).length +
     board.diplomacy.filter((v) => countVideosForSituationCard(v.card.id) > 0).length;
@@ -745,7 +1103,9 @@ export function CrinkWatchWindow({
             {card.stamp}
           </span>
           <span className="truncate text-caption font-semibold">{en ? card.titleEn : card.titleKo}</span>
-          <span className="ml-auto">
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            <TrendBadge baseline={view.baseline} en={en} />
+            <LiveMatchChip view={view} now={board.generatedAt} en={en} />
             <StatusBadge status={view.status} en={en} />
           </span>
         </div>
@@ -889,6 +1249,20 @@ export function CrinkWatchWindow({
               <CrinkPrimarySourceList sources={card.primarySources} en={en} />
               <p className="mt-2 font-mono text-micro leading-relaxed text-cv-termMuted">{safetyNote(en)}</p>
             </div>
+            <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-3" data-crink-deep-panel={card.id}>
+              <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+                {en ? "Related in-depth articles · reports" : "관련 심층 기사 · 리포트"}
+              </p>
+              <DeepReadList reads={card.deepReads ?? []} en={en} />
+              {(card.espionageCardIds ?? []).length > 0 ? (
+                <div className="mt-3 border-t border-cv-termLine pt-2">
+                  <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
+                    {en ? "Linked Espionage cases" : "연결된 첩보전 사건"}
+                  </p>
+                  <EspionageLinks ids={card.espionageCardIds} en={en} onOpen={openEspionageCard} />
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
@@ -910,7 +1284,9 @@ export function CrinkWatchWindow({
             {card.stamp}
           </span>
           <span className="truncate text-caption font-semibold">{en ? card.titleEn : card.titleKo}</span>
-          <span className="ml-auto">
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            <TrendBadge baseline={view.baseline} en={en} />
+            <LiveMatchChip view={view} now={board.generatedAt} en={en} />
             <StatusBadge status={view.status} en={en} />
           </span>
         </div>
@@ -1020,6 +1396,20 @@ export function CrinkWatchWindow({
               <CrinkPrimarySourceList sources={card.primarySources} en={en} />
               <p className="mt-2 font-mono text-micro leading-relaxed text-cv-termMuted">{safetyNote(en)}</p>
             </div>
+            <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-3" data-crink-deep-panel={card.id}>
+              <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+                {en ? "Related in-depth articles · reports" : "관련 심층 기사 · 리포트"}
+              </p>
+              <DeepReadList reads={card.deepReads ?? []} en={en} />
+              {(card.espionageCardIds ?? []).length > 0 ? (
+                <div className="mt-3 border-t border-cv-termLine pt-2">
+                  <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
+                    {en ? "Linked Espionage cases" : "연결된 첩보전 사건"}
+                  </p>
+                  <EspionageLinks ids={card.espionageCardIds} en={en} onOpen={openEspionageCard} />
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
@@ -1039,9 +1429,38 @@ export function CrinkWatchWindow({
     const hero = board.hero;
     const heroView = hero;
     const { card } = heroView;
+    const digestCountries = CRINK_WATCH_COUNTRIES.map((c) => ({
+      meta: c,
+      trend: sortCrinkCardViews(board.cards.filter((v) => v.card.country === c.id))
+        .filter((v) => v.isTrend)
+        .slice(0, 4),
+    }));
     return (
       <div data-crink-tab-panel="summary">
-        {/* Hero — 물리·공식 신호가 가장 많이 겹친 카드 1장 */}
+        {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
+        <section data-crink-digest="summary" className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="font-mono text-caption font-semibold uppercase tracking-[0.06em]" style={{ color: TERM.amber }}>
+              {en ? "Issue digest · latest trends as of 2026-12" : "이슈 동향집 · 2026-12 기준"}
+            </h3>
+            <span className="font-mono text-micro leading-relaxed text-cv-termMuted">
+              {en ? CRINK_IC_THREAT_FRAME.en : CRINK_IC_THREAT_FRAME.ko}{" "}
+              <a
+                href={CRINK_IC_THREAT_FRAME.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+              >
+                {CRINK_IC_THREAT_FRAME.sourceLabel} ↗
+              </a>
+            </span>
+          </div>
+          <div className="mb-2 mt-1.5 flex flex-wrap items-center gap-1.5">
+            <TrendBadge baseline={heroView.baseline} en={en} />
+            <LiveMatchChip view={heroView} now={board.generatedAt} en={en} />
+            <span className="font-mono text-micro text-cv-termMuted">{coordLabel(card.lat, card.lng)}</span>
+          </div>
+        {/* Hero — 최신 동향 카드 1장 */}
         <section
           data-crink-hero={card.id}
           className="relative overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termPanel"
@@ -1062,7 +1481,7 @@ export function CrinkWatchWindow({
           <div className="grid gap-3 p-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <div className="min-w-0">
               <p className="font-mono text-micro uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
-                {en ? "Top overlap today" : "오늘 가장 많이 겹친 카드"} · {crinkCountryMeta(card.country).flag}{" "}
+                {en ? "Lead trend now" : "지금 가장 앞선 동향"} · {crinkCountryMeta(card.country).flag}{" "}
                 {en ? crinkCountryMeta(card.country).nameEn : crinkCountryMeta(card.country).nameKo} ·{" "}
                 {CRINK_CARD_KIND_LABEL[card.kind][en ? "en" : "ko"]}
               </p>
@@ -1085,6 +1504,24 @@ export function CrinkWatchWindow({
                   {en ? "No sensor or report hit yet — shown as the default watch card." : "아직 걸린 센서·보도가 없어 기본 감시 카드로 띄웠습니다."}
                 </p>
               )}
+              {heroView.news.length > 0 ? (
+                <ol className="mt-2 space-y-1" data-crink-hero-timeline>
+                  {heroView.news.slice(0, 3).map((n) => (
+                    <li key={n.id} className="flex gap-2 border-b border-cv-termLine pb-1 last:border-b-0">
+                      <span className="shrink-0 font-mono text-micro tabular-nums text-cv-termMuted">{kstShort(Date.parse(n.pubDate))}</span>
+                      <a
+                        href={n.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-w-0 flex-1 truncate text-micro text-cv-termText2 hover:text-cv-amberText"
+                      >
+                        {(en ? n.title : n.titleKo || n.title).slice(0, 96)}{" "}
+                        <span className="text-cv-termMuted">· {n.publisher || n.source} · {crinkAgoLabel(Date.parse(n.pubDate), board.generatedAt, en)}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <AssetChips assets={card.assets} en={en} />
                 <span className="font-mono text-micro text-cv-termMuted">{coordLabel(card.lat, card.lng)}</span>
@@ -1112,6 +1549,60 @@ export function CrinkWatchWindow({
             </div>
           </div>
         </section>
+
+        {/* 4국 최신 동향집 */}
+        <div className="mt-3 grid gap-2 sm:grid-cols-2" data-crink-digest-countries>
+          {digestCountries.map(({ meta, trend }) => {
+            const axes = CRINK_IC_THREAT_AXES.find((a) => a.id === meta.id);
+            return (
+              <div key={meta.id} data-crink-digest-country={meta.id} className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5">
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span aria-hidden>{meta.flag}</span>
+                  <h4 className="text-caption font-semibold text-cv-termText">
+                    {en ? `${meta.nameEn} latest digest` : `${meta.nameKo} 최신 동향집`}
+                  </h4>
+                  <span className="font-mono text-micro" style={{ color: TERM.amber }}>2026-12 {en ? "basis" : "기준"}</span>
+                  <button
+                    type="button"
+                    onClick={() => setTab(meta.id)}
+                    data-crink-digest-open={meta.id}
+                    className="ml-auto font-mono text-micro text-cv-termMuted underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+                  >
+                    {en ? "country tab →" : "국가 탭 →"}
+                  </button>
+                </div>
+                {axes ? (
+                  <p className="mt-1 font-mono text-micro leading-relaxed text-cv-termMuted">
+                    {en ? axes.axesEn.join(" · ") : axes.axesKo.join(" · ")}
+                  </p>
+                ) : null}
+                <ul className="mt-1.5 space-y-1.5">
+                  {trend.map((v) => (
+                    <li key={v.card.id} data-crink-digest-item={v.card.id} className="border-t border-cv-termLine pt-1.5 first:border-t-0 first:pt-0">
+                      <button type="button" onClick={() => openCard(v.card.id)} className="block w-full text-left">
+                        <span className="block text-micro font-semibold leading-snug text-cv-termText hover:text-cv-amberText">
+                          {en ? v.card.titleEn : v.card.titleKo}
+                        </span>
+                        <span className="mt-0.5 line-clamp-1 block text-micro leading-snug text-cv-termText2">
+                          {en ? v.card.oneLinerEn : v.card.oneLinerKo}
+                        </span>
+                      </button>
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <TrendBadge baseline={v.baseline} en={en} />
+                        <LiveMatchChip view={v} now={board.generatedAt} en={en} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+        </section>
+
+        <ArmsLanesBlock en={en} onOpenCard={openDiplomacy} />
+        <FlashpointsBlock scope="all" en={en} />
+        <OpsWatchBlock scope="all" en={en} onShowOnGlobe={showOnGlobe} />
 
         {/* 2×2 4국 펄스 보드 — 누르면 그 나라 탭으로 */}
         <section className="mt-3" aria-label={en ? "Four-state pulse" : "4국 펄스 보드"}>
@@ -1203,8 +1694,10 @@ export function CrinkWatchWindow({
 
   function renderCountry(country: CrinkCountryId) {
     const meta = crinkCountryMeta(country);
-    const allViews = cardViewsByCountry(board, country).sort((a, b) => b.score - a.score || (b.latestAt ?? 0) - (a.latestAt ?? 0));
+    const allViews = cardViewsByCountry(board, country);
     const views = videoOnly ? allViews.filter((v) => countVideosForSituationCard(v.card.id) > 0) : allViews;
+    const trendViews = views.filter((v) => v.isTrend);
+    const backgroundViews = views.filter((v) => !v.isTrend);
     const leaders = board.leadership.filter((l) => l.watch.country === country);
     const sites = CRINK_MISSILE_SITES.filter((s) => s.country === country);
     const cyber = CRINK_CYBER_ACTORS.filter((a) => a.country === country);
@@ -1215,25 +1708,63 @@ export function CrinkWatchWindow({
     const showSanctions = atlasFilter === "all" || atlasFilter === "sanctions";
     return (
       <div data-crink-tab-panel={country}>
-        {/* ① 고위급 이상 동정 1줄 스트립 */}
-        <LeadershipStrip leaders={leaders} en={en} onOpen={onOpenLeadershipPerson} />
-
-        {/* ② 지금 신호 뜬 경보 사진 카드 */}
-        <section className="p-3">
+        {/* ① 이슈 동향집 — 최신 동향 카드를 맨 위에 */}
+        <section className="p-3" data-crink-digest={country}>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h3 className="text-caption font-semibold text-cv-termText">
-              {meta.flag} {en ? meta.nameEn : meta.nameKo} · {en ? "alert photo cards" : "경보 사진 카드"}
+              {meta.flag} {en ? `${meta.nameEn} latest digest` : `${meta.nameKo} 최신 동향집`} · 2026-12
             </h3>
             <span className="ml-auto">
               <StatusBadge status={pulse.status} en={en} />
             </span>
           </div>
+          <ThreatAxesNote country={country} en={en} />
+          {trendViews.length > 0 ? (
+            <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {trendViews.map((v) => (
+                <CardTile
+                  key={v.card.id}
+                  view={v}
+                  en={en}
+                  now={board.generatedAt}
+                  onOpen={() => openCard(v.card.id)}
+                  onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
+                  onPlayVideo={setVideo}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 rounded-[2px] border border-dashed border-cv-termLine px-3 py-3 text-meta text-cv-termMuted">
+              {en
+                ? "No 2025–2026 trend card here yet. Reference cards below stand in."
+                : "아직 2025~2026 최신 동향 카드가 없습니다. 아래 참고 도감이 대신 섭니다."}
+            </p>
+          )}
+        </section>
+
+        {/* ② 고위급 이상 동정 스트립 — 조직도에서 검증된 본인 사진 포함 */}
+        <LeadershipStrip leaders={leaders} en={en} onOpen={onOpenLeadershipPerson} />
+
+        {/* ③ 전쟁 징후·군사 움직임 감시 */}
+        <div className="px-3">
+          <OpsWatchBlock scope={country} en={en} onShowOnGlobe={showOnGlobe} />
+        </div>
+
+        {/* ④ 참고 도감 — 배경 카드 */}
+        <section className="border-t border-cv-termLine p-3" data-crink-background={country}>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h3 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.slate }}>
+              {en ? "Reference atlas · background cards" : "참고 도감 · 배경 카드"}
+            </h3>
+            <span className="font-mono text-micro text-cv-termMuted">{backgroundViews.length}</span>
+          </div>
           <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {views.map((v) => (
+            {backgroundViews.map((v) => (
               <CardTile
                 key={v.card.id}
                 view={v}
                 en={en}
+                now={board.generatedAt}
                 onOpen={() => openCard(v.card.id)}
                 onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                 onPlayVideo={setVideo}
@@ -1247,7 +1778,7 @@ export function CrinkWatchWindow({
           ) : null}
         </section>
 
-        {/* ③ 전략 거점 · 사이버 · 제재/물동량 도감 */}
+        {/* ⑤ 전략 거점 · 사이버 · 제재/물동량 도감 */}
         <section className="border-t border-cv-termLine p-3" data-crink-atlas={country}>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h3 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
@@ -1410,6 +1941,9 @@ export function CrinkWatchWindow({
             ) : null}
           </div>
         </section>
+        <div className="px-3 pb-3">
+          <FlashpointsBlock scope={country} en={en} />
+        </div>
       </div>
     );
   }
@@ -1420,8 +1954,30 @@ export function CrinkWatchWindow({
         ? board.diplomacy.filter((v) => v.card.assets.includes(diplomacyAsset))
         : board.diplomacy
     ).filter((v) => !videoOnly || countVideosForSituationCard(v.card.id) > 0);
+    const digestDiplomacy = sortCrinkDiplomacyViews(filtered).filter((v) => v.isTrend);
     return (
       <div data-crink-tab-panel="diplomacy" className="p-3">
+        <section className="mb-3 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5" data-crink-digest="diplomacy">
+          <h3 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
+            {en ? "Latest diplomacy digest · 2026-12" : "최신 외교 동향집 · 2026-12 기준"}
+          </h3>
+          <ul className="mt-1.5 space-y-1.5">
+            {digestDiplomacy.map((v) => (
+              <li key={v.card.id} data-crink-diplomacy-digest-item={v.card.id} className="border-t border-cv-termLine pt-1.5 first:border-t-0 first:pt-0">
+                <button type="button" onClick={() => openDiplomacy(v.card.id)} className="block w-full text-left">
+                  <span className="font-mono text-micro" style={{ color: TERM.cyan }}>{en ? v.card.tieEn : v.card.tieKo}</span>{" "}
+                  <span className="text-micro font-semibold text-cv-termText hover:text-cv-amberText">{en ? v.card.titleEn : v.card.titleKo}</span>
+                  <span className="mt-0.5 line-clamp-1 block text-micro text-cv-termText2">{en ? v.card.oneLinerEn : v.card.oneLinerKo}</span>
+                </button>
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <TrendBadge baseline={v.baseline} en={en} />
+                  <LiveMatchChip view={v} now={board.generatedAt} en={en} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <ArmsLanesBlock en={en} onOpenCard={openDiplomacy} />
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2">
           <p className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
             {en ? "Channel-linked assets" : "채널별 연관 자산"}
@@ -1484,6 +2040,7 @@ export function CrinkWatchWindow({
                         key={v.card.id}
                         view={v}
                         en={en}
+                        now={board.generatedAt}
                         onOpen={() => openDiplomacy(v.card.id)}
                         onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                         onPlayVideo={setVideo}
@@ -1495,6 +2052,7 @@ export function CrinkWatchWindow({
             </section>
           );
         })}
+        <FlashpointsBlock scope="all" en={en} />
       </div>
     );
   }
@@ -1505,14 +2063,34 @@ export function CrinkWatchWindow({
     const specs = activeSite ? missileSpecsForSite(activeSite) : [];
     const activeSpec = specs.find((s) => s.id === missileSpecId) ?? specs[0] ?? null;
     const reach = activeSite && activeSpec ? reachFromSite(activeSite, activeSpec) : [];
-    const sabotageViews = board.cards.filter(
+    const sabotageViews = sortCrinkCardViews(board.cards).filter(
       (v) =>
         (v.card.kind === "sabotage" || v.card.kind === "nuclear" || v.card.kind === "cyber") &&
         (!videoOnly || countVideosForSituationCard(v.card.id) > 0),
     );
+    const nuclearTrend = sabotageViews.filter((v) => v.isTrend);
+    const nuclearBackground = sabotageViews.filter((v) => !v.isTrend);
     const quakeList = board.allShallowQuakes;
     return (
       <div data-crink-tab-panel="nuclear" className="p-3">
+        <section className="mb-4" data-crink-digest="nuclear">
+          <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+            {en ? "Nuclear · sabotage · cyber digest · 2026-12" : "핵·사보타주·사이버 최신 동향집 · 2026-12 기준"}
+          </h3>
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {nuclearTrend.map((v) => (
+              <CardTile
+                key={v.card.id}
+                view={v}
+                en={en}
+                now={board.generatedAt}
+                onOpen={() => openCard(v.card.id)}
+                onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
+                onPlayVideo={setVideo}
+              />
+            ))}
+          </div>
+        </section>
         {/* ① 0~5km 천층 지진 */}
         <section className="mb-4" data-crink-quakes>
           <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
@@ -1588,17 +2166,18 @@ export function CrinkWatchWindow({
           </p>
         </section>
 
-        {/* ② 사보타주·핵 사진 카드 */}
-        <section className="mb-4">
+        {/* ② 참고 도감 — 배경 사보타주·핵 카드 */}
+        <section className="mb-4" data-crink-background="nuclear">
           <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
-            {en ? "Nuclear and sabotage cards" : "핵 · 사보타주 카드"}
+            {en ? "Reference · nuclear and sabotage cards" : "참고 도감 · 핵·사보타주 카드"}
           </h3>
           <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {sabotageViews.map((v) => (
+            {nuclearBackground.map((v) => (
               <CardTile
                 key={v.card.id}
                 view={v}
                 en={en}
+                now={board.generatedAt}
                 onOpen={() => openCard(v.card.id)}
                 onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                 onPlayVideo={setVideo}

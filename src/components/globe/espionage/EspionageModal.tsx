@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
@@ -593,6 +593,10 @@ export type EspionageModalProps = {
   lang: LabelLanguage;
   /** 관련 거점을 눌렀을 때 지구본을 그 좌표로 옮긴다 */
   onFlyTo?: (lat: number, lng: number) => void;
+  /** 상황실 동향 카드에서 연결해 열 때 바로 펼칠 사건 카드 id */
+  initialCardId?: string | null;
+  /** 같은 방식으로 바로 펼칠 기관 id */
+  initialAgencyId?: string | null;
 };
 
 const chipBase =
@@ -605,7 +609,7 @@ const chipBase =
  * 위쪽 진영 스위치와 한 줄 필터 칩으로 3대 진영을 함께 거르고, 사진 카드(16:9)를 누르면
  * 확인된 사실·미확인 경계·1차 근거·지구본 이동이 큰 화면으로 펼쳐진다.
  */
-export function EspionageModal({ open, onClose, lang, onFlyTo }: EspionageModalProps) {
+export function EspionageModal({ open, onClose, lang, onFlyTo, initialCardId = null, initialAgencyId = null }: EspionageModalProps) {
   const en = lang === "en";
   const langKey = en ? "en" : "ko";
   const [video, setVideo] = useState<IntelVideo | null>(null);
@@ -620,7 +624,14 @@ export function EspionageModal({ open, onClose, lang, onFlyTo }: EspionageModalP
   const [bloc, setBloc] = useState<BlocScope>("all");
   const [category, setCategory] = useState<CategoryScope>("all");
   const [expanded, setExpanded] = useState<Partial<Record<EspionageBlocId, boolean>>>({});
-  const [detail, setDetail] = useState<DetailTarget>(null);
+  const [detail, setDetail] = useState<DetailTarget>(() =>
+    initialCardId ? { kind: "card", id: initialCardId } : initialAgencyId ? { kind: "agency", id: initialAgencyId } : null,
+  );
+  useEffect(() => {
+    if (!open) return;
+    if (initialCardId) setDetail({ kind: "card", id: initialCardId });
+    else if (initialAgencyId) setDetail({ kind: "agency", id: initialAgencyId });
+  }, [open, initialCardId, initialAgencyId]);
   const [fullscreen, setFullscreen] = useState(false);
   const [videoOnly, setVideoOnly] = useState(false);
 

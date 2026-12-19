@@ -225,6 +225,15 @@ export function crinkAssetById(id: CrinkAssetId): CrinkAssetDef | undefined {
 
 export type CrinkPrimarySource = { label: string; url: string };
 
+/** 장문 심층 기사·리포트 링크 — URL은 모두 HTTP 200 응답을 확인한 것만 싣는다 */
+export type CrinkDeepRead = {
+  labelKo: string;
+  labelEn: string;
+  url: string;
+  /** 매체·기관 짧은 이름 */
+  source: string;
+};
+
 export type CrinkCardKind =
   | "nuclear"
   | "missile"
@@ -232,9 +241,11 @@ export type CrinkCardKind =
   | "maritime"
   | "sabotage"
   | "chip"
-  | "leadership";
+  | "leadership"
+  | "trend";
 
 export const CRINK_CARD_KIND_LABEL: Record<CrinkCardKind, { ko: string; en: string }> = {
+  trend: { ko: "동향", en: "Trend" },
   nuclear: { ko: "핵", en: "Nuclear" },
   missile: { ko: "미사일", en: "Missile" },
   cyber: { ko: "사이버", en: "Cyber" },
@@ -260,6 +271,12 @@ export type CrinkWatchCard = {
   photoId: string;
   /** 카드 번호 스탬프 — 사진 위 텔레메트리 오버레이에 쓴다 */
   stamp: string;
+  /** 카드 기준 시점 YYYY-MM(또는 YYYY). 2025-01 이후는 최신 동향, 그 전은 참고 도감 */
+  baseline: string;
+  /** 장문 심층 기사·리포트 (HTTP 200 확인 URL만) */
+  deepReads?: readonly CrinkDeepRead[];
+  /** 첩보전 탭(ESPIONAGE_CARDS)의 연결 사건 id */
+  espionageCardIds?: readonly string[];
   /** 이 거점 반경에서 0~5km 천층 지진을 같이 본다. 없으면 보지 않는다 */
   quakeKm?: number;
   /** 뉴스 제목·요약 매칭용 소문자 키워드 */
@@ -297,6 +314,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Yongbyon, North Pyongan",
     photoId: "kp-yongbyon",
     stamp: "KP-01 · NUCLEAR",
+    baseline: "2024",
     quakeKm: 25,
     keywords: ["yongbyon", "nyongbyon", "영변", "녕변"],
     assets: ["defense", "krwusd"],
@@ -325,6 +343,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Tongchang-ri, Cholsan, North Pyongan",
     photoId: "kp-sohae",
     stamp: "KP-02 · LAUNCH",
+    baseline: "2024",
     quakeKm: 15,
     keywords: ["sohae", "tongchang-ri", "동창리", "서해위성발사장", "서해 위성발사장"],
     assets: ["defense", "krwusd"],
@@ -353,6 +372,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Sunan area, Pyongyang",
     photoId: "kp-hwasong17",
     stamp: "KP-03 · ICBM",
+    baseline: "2024",
     keywords: ["hwasong-17", "hwasong 17", "화성-17", "화성 17", "hwasong-18", "화성-18", "icbm", "대륙간탄도미사일", "sunan", "순안"],
     assets: ["defense", "krwusd", "gold"],
     confirmedKo: "2020년 10월 열병식에서 화성-17형으로 지목된 이동식 발사대가 공개됐습니다.",
@@ -380,6 +400,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Kim Il Sung Square, Pyongyang",
     photoId: "kp-missile-parade",
     stamp: "KP-04 · PARADE",
+    baseline: "2024",
     keywords: ["parade", "열병식", "ballistic missile", "탄도미사일", "military parade", "군사 퍼레이드"],
     assets: ["defense"],
     confirmedKo: "2013년 전승절 열병식에 북한 탄도미사일이 공개됐습니다.",
@@ -408,6 +429,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Changxingdao, Shanghai (Jiangnan Shipyard)",
     photoId: "cn-fujian",
     stamp: "CN-01 · CARRIER",
+    baseline: "2024",
     keywords: ["fujian", "푸젠함", "푸젠", "type 003", "aircraft carrier", "항공모함", "carrier"],
     assets: ["tsmc", "defense"],
     confirmedKo: "003형 항모 푸젠함의 비행갑판과 함재기 관련 공개 영상·사진이 있습니다.",
@@ -434,6 +456,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Taiwan Strait median line",
     photoId: "cn-taiwan-strait",
     stamp: "CN-02 · STRAIT",
+    baseline: "2024",
     keywords: ["taiwan strait", "대만해협", "대만 해협", "adiz", "방공식별구역", "pla aircraft", "인민해방군", "중국군"],
     assets: ["tsmc", "defense", "shipping"],
     confirmedKo: "대만 국방부가 매일 중국군 항공기·함정 활동을 공개하고, 외국 군함 통과 때는 대만·미국 측 발표가 나옵니다.",
@@ -461,6 +484,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Matsu islands waters",
     photoId: "cn-taiwan-night",
     stamp: "CN-03 · CABLE",
+    baseline: "2024",
     keywords: ["matsu", "마쭈", "kinmen", "진먼", "subsea cable", "해저케이블", "해저 케이블", "taiwan cable", "통신선"],
     assets: ["tsmc", "shipping"],
     confirmedKo: "대만 정부는 마쭈·진먼과 본섬을 잇는 해저 인터넷 케이블의 단선 사고를 공개해 왔습니다.",
@@ -487,6 +511,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Jiuquan, Gansu",
     photoId: "cn-jiuquan",
     stamp: "CN-04 · LAUNCH",
+    baseline: "2024",
     keywords: ["jiuquan", "주취안", "shenzhou", "선저우", "long march", "창정", "satellite launch", "위성 발사"],
     assets: ["defense", "tsmc"],
     confirmedKo: "주취안에서 선저우 유인 우주선과 여러 위성이 발사돼 왔습니다.",
@@ -514,6 +539,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Yumen, Gansu",
     photoId: "cn-parade",
     stamp: "CN-05 · SILO",
+    baseline: "2024",
     keywords: ["yumen", "위먼", "silo", "사일로", "df-41", "dongfeng", "둥펑", "rocket force", "로켓군"],
     assets: ["defense", "tsmc"],
     confirmedKo: "상업 위성 판독으로 위먼 일대에 대규모 사일로군이 확인됐다는 연구기관 발표가 있었습니다.",
@@ -543,6 +569,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Severodvinsk, Arkhangelsk Oblast",
     photoId: "ru-severodvinsk",
     stamp: "RU-01 · SSBN/SSN",
+    baseline: "2024",
     keywords: ["severodvinsk", "세베로드빈스크", "sevmash", "세브마시", "yasen", "야센", "submarine", "잠수함", "북방함대"],
     assets: ["defense"],
     confirmedKo: "야센급 핵잠수함 K-560 세베로드빈스크가 북방함대에서 운용되는 사진·보도가 공개돼 있습니다.",
@@ -569,6 +596,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Plesetsk, Arkhangelsk Oblast",
     photoId: "ru-plesetsk",
     stamp: "RU-02 · ICBM",
+    baseline: "2024",
     keywords: ["plesetsk", "플레세츠크", "yars", "야르스", "sarmat", "사르마트", "icbm", "대륙간탄도미사일", "strategic missile"],
     assets: ["defense", "gold"],
     confirmedKo: "러시아 국방부는 플레세츠크에서 야르스 대륙간탄도미사일 시험 발사를 공개한 바 있습니다.",
@@ -596,6 +624,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Mityushikha Bay, Novaya Zemlya",
     photoId: "ru-novaya",
     stamp: "RU-03 · TEST SITE",
+    baseline: "2024",
     quakeKm: 150,
     keywords: ["novaya zemlya", "노바야젬랴", "노바야 젬랴", "mityushikha", "미추시하", "nuclear test", "핵시험", "로가체보", "rogachevo"],
     assets: ["defense", "gold"],
@@ -623,6 +652,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Central Baltic (east of Gotland)",
     photoId: "ru-nordstream",
     stamp: "RU-04 · HYBRID",
+    baseline: "2024",
     keywords: ["baltic", "발트", "nord stream", "노르트스트림", "estlink", "에스트링크", "balticconnector", "케이블", "cable", "gps jamming", "gps 교란", "gps 스푸핑", "칼리닌그라드", "에스토니아", "핀란드"],
     assets: ["gas", "defense", "shipping"],
     confirmedKo: "2022년 노르트스트림 가스관 손상과 발트해 해저 전력·통신 케이블 사고, 이 지역 항공기 GPS 교란 보고가 공개돼 있습니다.",
@@ -652,6 +682,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Natanz, Isfahan Province",
     photoId: "ir-natanz",
     stamp: "IR-01 · ENRICHMENT",
+    baseline: "2024",
     quakeKm: 25,
     keywords: ["natanz", "나탄즈", "enrichment", "농축", "centrifuge", "원심분리기"],
     assets: ["oil", "defense", "gold"],
@@ -679,6 +710,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Karkas mountains, Isfahan (approximate)",
     photoId: "ir-pickaxe",
     stamp: "IR-02 · MOUNTAIN",
+    baseline: "2026-11",
     quakeKm: 30,
     keywords: ["pickaxe", "kolang", "콜랑", "픽액스", "karkas", "카르카스"],
     assets: ["oil", "defense"],
@@ -689,6 +721,20 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     primarySources: [
       { label: "Copernicus Sentinel-2 이미지 (Wikimedia Commons)", url: "https://commons.wikimedia.org/wiki/File:Pickaxe_Mountain_(Kuh-e_Kolang_Gaz_La),_Sentinel-2,_2026-11-27.png" },
       { label: "IAEA — Iran", url: "https://www.iaea.org/newscenter/focus/iran" },
+    ],
+    deepReads: [
+      {
+        labelKo: "IAEA 이란 사찰·검증 보고서 (GOV/2026/33)",
+        labelEn: "IAEA safeguards report on Iran (GOV/2026/33)",
+        url: "https://www.iaea.org/sites/default/files/gov2026-33.pdf",
+        source: "IAEA",
+      },
+      {
+        labelKo: "이란 군사력 재건 막기 (CSIS, 2026-06-23)",
+        labelEn: "Preventing Iran's military reconstitution",
+        url: "https://www.csis.org/analysis/preventing-irans-military-reconstitution",
+        source: "CSIS",
+      },
     ],
     issueId: "iran-hormuz",
   },
@@ -706,6 +752,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Kharg Island, Persian Gulf",
     photoId: "ir-kharg",
     stamp: "IR-03 · OIL",
+    baseline: "2024",
     keywords: ["kharg", "하르그", "khark", "oil terminal", "원유 수출", "tanker", "유조선"],
     assets: ["oil", "shipping"],
     confirmedKo: "하르그섬은 이란 원유 수출의 주요 터미널로 공개 자료와 위성사진이 가리킵니다.",
@@ -732,6 +779,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Strait of Hormuz, Iran–Oman",
     photoId: "ir-hormuz",
     stamp: "IR-04 · CHOKEPOINT",
+    baseline: "2024",
     keywords: ["hormuz", "호르무즈", "strait of hormuz", "tanker seizure", "유조선 나포", "해협 통과"],
     assets: ["oil", "gas", "shipping", "gold"],
     confirmedKo: "호르무즈 해협은 전 세계 해상 원유의 상당 부분이 지나는 통로로 공개 기관 자료가 적고 있습니다.",
@@ -759,6 +807,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Bushehr, Bushehr Province",
     photoId: "ir-bushehr",
     stamp: "IR-05 · NPP",
+    baseline: "2024",
     quakeKm: 25,
     keywords: ["bushehr", "부셰르", "nuclear power plant", "원자력발전소"],
     assets: ["oil", "defense"],
@@ -790,6 +839,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Beijing",
     photoId: "cn-ai-cyber",
     stamp: "CN-06 · CYBER",
+    baseline: "2026-12",
     keywords: [
       "artex",
       "storm-0940",
@@ -830,6 +880,26 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
         url: "https://www.proofpoint.com/us/blog/threat-insight/hallucinating-credibility-china-aligned-ta419-impersonates-its-way-us-ai-policy",
       },
     ],
+    deepReads: [
+      {
+        labelKo: "Storm-0940의 ARTEX 활용과 커넥트와이즈 공급망 침해 (2026-10-21)",
+        labelEn: "Storm-0940 uses ARTEX in ConnectWise supply chain compromise",
+        url: "https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/",
+        source: "Microsoft Security Blog",
+      },
+      {
+        labelKo: "방어자가 알아야 할 ARTEX — 에이전트형 AI 악용 (2026-11-25)",
+        labelEn: "What defenders need to know about ARTEX",
+        url: "https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/",
+        source: "Microsoft Security Blog",
+      },
+      {
+        labelKo: "중국 연계 TA419, 미국 AI 정책권 사칭 피싱",
+        labelEn: "China-aligned TA419 impersonates its way into US AI policy circles",
+        url: "https://www.proofpoint.com/us/blog/threat-insight/hallucinating-credibility-china-aligned-ta419-impersonates-its-way-us-ai-policy",
+        source: "Proofpoint",
+      },
+    ],
     issueId: "crink-bloc",
   },
   {
@@ -848,6 +918,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Moscow",
     photoId: "ru-ai-cyber",
     stamp: "RU-05 · CYBER",
+    baseline: "2026-12",
     keywords: [
       "midnight blizzard",
       "apt29",
@@ -888,6 +959,20 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
         url: "https://kyivindependent.com/inside-the-ai-driven-russian-cyberattack-on-kyiv-independent-other-targets/",
       },
     ],
+    deepReads: [
+      {
+        labelKo: "앤스로픽, 러시아 연계 해커의 Claude 악용 관측 (2026-09-11)",
+        labelEn: "Anthropic caught Russia-linked spies using Claude in hacking operations",
+        url: "https://therecord.media/anthropic-russia-hackers-claude",
+        source: "The Record",
+      },
+      {
+        labelKo: "방어자가 알아야 할 ARTEX (2026-11-25)",
+        labelEn: "What defenders need to know about ARTEX",
+        url: "https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/",
+        source: "Microsoft Security Blog",
+      },
+    ],
     issueId: "crink-bloc",
   },
   {
@@ -906,6 +991,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Tehran",
     photoId: "ir-ai-cyber",
     stamp: "IR-06 · CYBER",
+    baseline: "2026-12",
     keywords: [
       "turntag",
       "struvite",
@@ -940,6 +1026,14 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
         url: "https://databreaches.net/2026/12/09/dragos-says-irans-water-utility-malware-was-simple-and-likely-ai-written/",
       },
     ],
+    deepReads: [
+      {
+        labelKo: "이란 수도시설 공격 악성코드, AI 작성 가능성 (2026-12-09)",
+        labelEn: "The malware Iran used to hack US water utilities was likely AI-coded",
+        url: "https://www.wired.com/story/the-malware-iran-used-to-hack-us-water-utilities-was-disruptive-simple-and-likely-ai-coded/",
+        source: "WIRED",
+      },
+    ],
     issueId: "crink-bloc",
   },
   {
@@ -958,6 +1052,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     placeEn: "Pyongyang",
     photoId: "kp-ai-cyber",
     stamp: "KP-05 · CYBER",
+    baseline: "2026-12",
     keywords: [
       "facestealer",
       "bluenoroff",
@@ -997,6 +1092,1862 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       {
         label: "BBC — FBI, 가짜 화상통화 4억 달러 암호화폐 탈취 (2026-11-13)",
         url: "https://www.bbc.com/news/articles/cqdj1ellpd70o",
+      },
+    ],
+    deepReads: [
+      {
+        labelKo: "FBI IC3 FLASH — FaceStealer 딥페이크 화상회의 (2026-11-12)",
+        labelEn: "FBI IC3 FLASH — FaceStealer deepfake video calls",
+        url: "https://www.ic3.gov/CSA/2026/261112.pdf",
+        source: "FBI IC3",
+      },
+      {
+        labelKo: "FBI IC3 — 북한 IT 인력 경보 (2026-07-31)",
+        labelEn: "FBI IC3 alert — North Korean IT workers",
+        url: "https://www.ic3.gov/CSA/2026/260731.pdf",
+        source: "FBI IC3",
+      },
+      {
+        labelKo: "BBC — FBI, 가짜 화상통화로 4억 달러 탈취 (2026-11-13)",
+        labelEn: "BBC — FBI says fake video calls stole $400m",
+        url: "https://www.bbc.com/news/articles/cqdj1ellpd70o",
+        source: "BBC",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "kp-russia-troops",
+    country: "kp",
+    kind: "trend",
+    titleKo: "대러 파병·탄약 공여와 반대급부",
+    titleEn: "Troops and munitions for Russia, and what Pyongyang gets back",
+    oneLinerKo:
+      "북한이 러시아에 보내는 포탄·KN-23/24 미사일·병력과, 그 대가로 받는 방공·전자전·미사일 데이터·외화를 함께 봅니다.",
+    oneLinerEn:
+      "What North Korea sends Russia — shells, KN-23/24 missiles and troops — and what it receives back: air defence, electronic warfare, missile data and foreign currency.",
+    lat: 42.4308,
+    lng: 130.6434,
+    placeKo: "라진항→하산 통로",
+    placeEn: "Rajin–Khasan corridor",
+    photoId: "kp-missile-parade",
+    stamp: "KP-T1 · TROOPS/ARMS",
+    baseline: "2026-12",
+    keywords: [
+      "north korea troops",
+      "dprk troops",
+      "north korean troops",
+      "kursk",
+      "북한군",
+      "파병",
+      "kn-23",
+      "kn-24",
+      "hwasong-11",
+      "화성-11",
+      "포탄",
+      "탄약",
+      "munitions",
+      "artillery shells",
+      "rajin",
+      "라진",
+    ],
+    assets: ["defense", "krwusd", "gold"],
+    confirmedKo:
+      "우리 국방정보본부는 2026년 2월까지 북한이 러시아에 보낸 군수품 컨테이너가 약 3만 3,000개, 152mm 포탄 환산 1,500만 발 이상이라고 평가했습니다. 파병 병력은 1만 6,000명 규모로 추정되며 우크라이나와 러시아 모두 북한군의 쿠르스크 투입을 공개 확인했습니다. 공개 문서는 러시아가 대가로 방공체계·전자전 장비·탄도미사일 데이터를 넘겼다고 적습니다.",
+    confirmedEn:
+      "South Korea's Defense Intelligence Agency assessed in February 2026 that North Korea had sent Russia about 33,000 containers of military supplies, an estimated 15 million or more 152 mm shells. Around 16,000 North Korean troops are estimated to have been deployed, and both Ukraine and Russia have publicly confirmed their use in Kursk. Public documents record Russian transfers of air-defence systems, electronic-warfare equipment and ballistic-missile data in return.",
+    unconfirmedKo:
+      "북한군의 실제 전투력과 추가 파병 시점, 기술 이전의 범위는 양국 공식 발표가 없으면 미확인입니다. 일부 보도는 핵추진잠수함·정찰위성 기술 이전 가능성을 제기하지만 공개 확인된 계약은 아닙니다.",
+    unconfirmedEn:
+      "Actual combat performance, timing of further deployments and the scope of technology transfers stay unconfirmed without official statements from both governments. Some reports raise possible transfers of nuclear-submarine or reconnaissance-satellite technology, but no publicly confirmed contract exists.",
+    primarySources: [
+      { label: "UN 안보리 1718 제재위원회", url: "https://www.un.org/securitycouncil/sanctions/1718" },
+      { label: "38 North — All the Way With Moscow?", url: "https://www.38north.org/2026/08/all-the-way-with-moscow-pyongyangs-strategic-calculations-in-support-of-russias-war/" },
+      { label: "연합뉴스 — 북한, 러에 3만3천 컨테이너 무기", url: "https://en.yna.co.kr/view/AEN20260301001300315" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "모스크바와 끝까지? 북한의 대러 지원 계산 (2026-08-25)",
+        labelEn: "All the Way With Moscow? Pyongyang's Strategic Calculations",
+        url: "https://www.38north.org/2026/08/all-the-way-with-moscow-pyongyangs-strategic-calculations-in-support-of-russias-war/",
+        source: "38 North",
+      },
+      {
+        labelKo: "북한 확장 핵단지 속 러시아 연결고리 (2026-05-13)",
+        labelEn: "Tracing Russian Linkages in North Korea's Expanding Nuclear Complex",
+        url: "https://www.38north.org/2026/05/tracing-russian-linkages-in-north-koreas-expanding-nuclear-complex/",
+        source: "38 North",
+      },
+      {
+        labelKo: "북한, 6개월간 포탄 5천 컨테이너 추가 (2026-03-02)",
+        labelEn: "North Korea has sent 5K containers of munitions to Russia since August",
+        url: "https://www.nknews.org/2026/03/north-korea-has-sent-5k-containers-of-munitions-to-russia-since-august-seoul/",
+        source: "NK News",
+      },
+      {
+        labelKo: "러시아 군사 거래로 최대 144억 달러 (2026-03-17)",
+        labelEn: "North Korea has earned up to $14.4B from military deals with Russia",
+        url: "https://www.nknews.org/2026/03/north-korea-likely-earned-14-4b-from-military-deals-with-russia-report/",
+        source: "NK News",
+      },
+      {
+        labelKo: "연합뉴스 — 3만3천 컨테이너 무기 (2026-03-01)",
+        labelEn: "N. Korea ships 33,000 containers of weapons to Russia",
+        url: "https://en.yna.co.kr/view/AEN20260301001300315",
+        source: "Yonhap",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "kp-yongbyon-icbm",
+    country: "kp",
+    kind: "nuclear",
+    titleKo: "영변·강선 농축 확대와 고체연료 ICBM",
+    titleEn: "Yongbyon and Kangson enrichment expansion, and solid-fuel ICBMs",
+    oneLinerKo:
+      "영변 신규 농축시설 가동 보도와 대륙간탄도미사일 시험, 증산 계획을 함께 봅니다.",
+    oneLinerEn:
+      "New centrifuge capacity at Yongbyon, ICBM testing and the production expansion plan, watched together.",
+    lat: 39.8,
+    lng: 125.754,
+    placeKo: "평안북도 영변",
+    placeEn: "Yongbyon, North Pyongan",
+    photoId: "kp-yongbyon",
+    stamp: "KP-T2 · ENRICHMENT/ICBM",
+    baseline: "2026-12",
+    keywords: [
+      "yongbyon",
+      "영변",
+      "kangson",
+      "강선",
+      "uranium enrichment",
+      "농축",
+      "icbm",
+      "hwasong-18",
+      "화성-18",
+      "hwasong-19",
+      "화성-19",
+      "고체연료",
+      "solid-fuel",
+      "nuclear materials",
+      "핵물질",
+    ],
+    assets: ["defense", "krwusd", "gold"],
+    confirmedKo:
+      "IAEA는 2026년 6월 김정은이 방문한 새 시설이 영변의 신축 농축 시설과 일치한다고 밝혔습니다. 38 North는 같은 달 북한이 제8차 당 대회 기간 핵물질 생산능력이 2배로 늘었다고 주장했고, 미사일 생산능력도 5년간 2.5배로 늘리겠다고 보도했다고 정리했습니다.",
+    confirmedEn:
+      "The IAEA said in June 2026 that the facility Kim Jong Un visited matched the new centrifuge building at Yongbyon. 38 North reported in the same month that North Korea claimed weapons-grade material capacity doubled during the Eighth Party Congress and said it would raise missile production capacity 2.5-fold over five years.",
+    unconfirmedKo:
+      "원심분리기 대수와 실제 고농축우라늄 생산량은 공개되지 않았습니다. 새 시설의 가동률과 ICBM 전력화 수량은 위성 판독과 발사 보도로만 추정합니다.",
+    unconfirmedEn:
+      "Centrifuge counts and actual highly enriched uranium output are not public. The new facility's operating rate and deployed ICBM numbers are estimated only from imagery and launch reports.",
+    primarySources: [
+      { label: "IAEA 이란·북한 검증 보고 관련 (GOV/2026/33)", url: "https://www.iaea.org/sites/default/files/gov2026-33.pdf" },
+      { label: "38 North — 북한 우라늄·미사일 증산 (2026-07-15)", url: "https://www.38north.org/2026/07/north-koreas-expanding-production-of-uranium-and-conventional-missiles/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "북한 우라늄·재래식 미사일 증산 (2026-07-15)",
+        labelEn: "North Korea's Expanding Production of Uranium and Conventional Missiles",
+        url: "https://www.38north.org/2026/07/north-koreas-expanding-production-of-uranium-and-conventional-missiles/",
+        source: "38 North",
+      },
+      {
+        labelKo: "북한 확장 핵단지 속 러시아 연결고리 (2026-05-13)",
+        labelEn: "Tracing Russian Linkages in North Korea's Expanding Nuclear Complex",
+        url: "https://www.38north.org/2026/05/tracing-russian-linkages-in-north-koreas-expanding-nuclear-complex/",
+        source: "38 North",
+      },
+    ],
+    issueId: "dprk-nuclear",
+  },
+  {
+    id: "kp-west-sea-gps",
+    country: "kp",
+    kind: "sabotage",
+    titleKo: "서해 NLL GPS 재밍·무인기 도발",
+    titleEn: "West Sea NLL GPS jamming and drone incursions",
+    oneLinerKo:
+      "서해 북방한계선 일대 GPS 교란과 무인기 침투 보도를 항적·해운 자료와 같이 봅니다.",
+    oneLinerEn:
+      "GPS disruption around the West Sea Northern Limit Line and drone incursion reports, read with vessel tracks and shipping data.",
+    lat: 37.79,
+    lng: 124.82,
+    placeKo: "서해 북방한계선(NLL) 일대",
+    placeEn: "West Sea Northern Limit Line",
+    photoId: "kp-hwasong17",
+    stamp: "KP-T3 · GPS/UAV",
+    baseline: "2026-12",
+    keywords: [
+      "gps jamming",
+      "gps 재밍",
+      "gps 교란",
+      "nll",
+      "서해",
+      "west sea",
+      "북방한계선",
+      "drone incursion",
+      "무인기",
+      "yellow sea",
+      "electronic warfare",
+      "전자전",
+    ],
+    assets: ["defense", "krwusd"],
+    confirmedKo:
+      "한국 정부는 2026년 12월까지 북한발 GPS 교란으로 우리 해역 선박 78척이 영향을 받았다고 밝혔고, 해양수산부는 동·남해에 eLoran 항법 전송소 3곳을 더 설치하겠다고 발표했습니다. 주한미군 사령관은 2026년 10월 CSIS 행사에서 북한이 러시아산 전자전 장비를 들여왔다고 말했습니다.",
+    confirmedEn:
+      "South Korea said that by December 2026 GPS disruption from North Korea had affected 78 ships in its waters, and the Oceans Ministry announced three more eLoran navigation transmitters on the east and south coasts. USFK commander Gen. Xavier Brunson said at a CSIS event in October 2026 that North Korea had acquired Russian electronic-warfare equipment.",
+    unconfirmedKo:
+      "개별 교란의 발신원과 의도, 무인기 귀속은 잔해·레이더 추적이 확인되기 전까지 미확인입니다. 올해 교란 일수가 줄었다는 통계도 당국 발표 기준입니다.",
+    unconfirmedEn:
+      "The source and intent of individual disruptions, and attribution of drone flights, stay unconfirmed until debris or radar tracking is verified. Figures showing fewer jamming days this year also rest on government statements.",
+    primarySources: [
+      { label: "38 North — 북한 비동력 공격과 인천공항 (2024-11-08)", url: "https://www.38north.org/2024/11/north-korean-non-kinetic-attacks-a-problem-for-incheon-airport/" },
+      { label: "NK News — eLoran 항법소 3곳 추가 (2026-12-01)", url: "https://www.nknews.org/2026/12/south-korea-to-install-3-navigation-stations-to-counter-north-korean-gps-jamming/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "한국, GPS 재밍 대응 항법소 3곳 추가 (2026-12-01)",
+        labelEn: "South Korea to install 3 navigation stations to counter North Korean GPS jamming",
+        url: "https://www.nknews.org/2026/12/south-korea-to-install-3-navigation-stations-to-counter-north-korean-gps-jamming/",
+        source: "NK News",
+      },
+      {
+        labelKo: "북한 GPS 재밍 급감 통계 (2026-10-16)",
+        labelEn: "North Korean GPS jamming along border has plummeted this year",
+        url: "https://www.nknews.org/2026/10/north-korean-gps-jamming-along-border-has-plummeted-this-year-data-shows/",
+        source: "NK News",
+      },
+      {
+        labelKo: "주한미군, 북한 러시아제 재머 확보 우려 (2026-10-14)",
+        labelEn: "North Korea acquires new Russian jamming weapon",
+        url: "https://news.sbs.co.kr/english/article.do?news_id=N1008798047",
+        source: "SBS",
+      },
+      {
+        labelKo: "북한 비동력 공격과 인천공항 (2024-11-08)",
+        labelEn: "North Korean Non-kinetic Attacks: A Problem for Incheon Airport",
+        url: "https://www.38north.org/2024/11/north-korean-non-kinetic-attacks-a-problem-for-incheon-airport/",
+        source: "38 North",
+      },
+    ],
+    issueId: "dprk-nuclear",
+  },
+  {
+    id: "kp-inter-korean",
+    country: "kp",
+    kind: "trend",
+    titleKo: "남북 대화·미북 외교 변수",
+    titleEn: "Inter-Korean talks and the US–DPRK diplomacy variable",
+    oneLinerKo:
+      "이재명 정부의 대화 제안과 북한의 거부, 미북 정상회담 가능성이 한반도 리스크 프리미엄을 가릅니다.",
+    oneLinerEn:
+      "Seoul's dialogue offers, Pyongyang's refusal and the chance of a US–DPRK summit divide the Korean Peninsula risk premium.",
+    lat: 37.956,
+    lng: 126.677,
+    placeKo: "판문점",
+    placeEn: "Panmunjom",
+    photoId: "kp-yongbyon",
+    stamp: "KP-T4 · TALKS",
+    baseline: "2026-12",
+    keywords: [
+      "inter-korean",
+      "남북",
+      "이재명",
+      "lee jae-myung",
+      "trump kim",
+      "미북",
+      "us-dprk",
+      "핫라인",
+      "대화 재개",
+      "판문점",
+      "unification ministry",
+      "통일부",
+    ],
+    assets: ["krwusd", "defense", "gold"],
+    confirmedKo:
+      "이재명 대통령은 2026년 7월 평화통일자문회의에서 남북이 서로의 체제와 주권을 존중하며 평화 공존하는 길을 찾겠다고 밝혔습니다. 38 North는 북한이 2025년 9월 미북 대화를 조건부로 언급했지만 비핵화 협상으로 돌아가지는 않았다고 정리했습니다.",
+    confirmedEn:
+      "President Lee Jae Myung pledged at the Peaceful Unification Advisory Council in July 2026 that the two Koreas would find a path of mutual respect for each other's systems and sovereignty and peaceful coexistence. 38 North notes that North Korea left open conditional US talks in September 2025 without returning to denuclearisation talks.",
+    unconfirmedKo:
+      "실제 회담 재개 시점과 의제는 양측 발표 전까지 미확인입니다. 남북 군사합의 복원과 미북 정상회담 가능성은 보도·정황 단계입니다.",
+    unconfirmedEn:
+      "Timing and agenda for renewed talks stay unconfirmed until both sides announce them. Restoring inter-Korean military accords and a possible US–DPRK summit remain at the reporting and inference stage.",
+    primarySources: [
+      { label: "38 North — 평화 우선, 서울의 두 국가 해법 (2026-09-18)", url: "https://www.38north.org/2026/09/peace-first-seouls-two-state-answer-to-a-changed-peninsula/" },
+      { label: "38 North — 2026년 미북 외교의 창 (2026-02-12)", url: "https://www.38north.org/2026/02/the-2026-window-can-the-ember-of-us-north-korea-diplomacy-still-catch-fire/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "평화 우선 — 서울의 두 국가 해법 (2026-09-18)",
+        labelEn: "Peace First: Seoul's Two-State Answer to a Changed Peninsula",
+        url: "https://www.38north.org/2026/09/peace-first-seouls-two-state-answer-to-a-changed-peninsula/",
+        source: "38 North",
+      },
+      {
+        labelKo: "2026년 미북 외교의 창 (2026-02-12)",
+        labelEn: "The 2026 Window: Can the Ember of US-North Korea Diplomacy Still Catch Fire?",
+        url: "https://www.38north.org/2026/02/the-2026-window-can-the-ember-of-us-north-korea-diplomacy-still-catch-fire/",
+        source: "38 North",
+      },
+      {
+        labelKo: "이재명 END 전략 (2025-12-09)",
+        labelEn: "Lee Jae Myung's END Strategy: Path to Progress or Dead End?",
+        url: "https://www.38north.org/2025/12/lee-jae-myungs-end-strategy-path-to-progress-or-dead-end/",
+        source: "38 North",
+      },
+    ],
+    issueId: "dprk-nuclear",
+  },
+  {
+    id: "kp-it-workers",
+    country: "kp",
+    kind: "cyber",
+    titleKo: "라자루스·원격 IT 위장취업",
+    titleEn: "Lazarus, remote IT workers and disguised employment",
+    oneLinerKo:
+      "북한 IT 인력이 해외 기업에 원격으로 고용돼 외화를 벌고 내부 접근 권한을 빼내는 수법입니다.",
+    oneLinerEn:
+      "North Korean IT staff hired remotely by foreign firms to earn foreign currency and obtain internal access.",
+    lat: 39.0392,
+    lng: 125.7625,
+    placeKo: "평양",
+    placeEn: "Pyongyang",
+    photoId: "kp-ai-cyber",
+    stamp: "KP-T5 · IT WORKERS",
+    baseline: "2026-12",
+    keywords: [
+      "it workers",
+      "원격",
+      "위장취업",
+      "lazarus",
+      "라자루스",
+      "원격 it",
+      "remote it",
+      "fbi flash",
+      "cryptocurrency",
+      "암호화폐",
+      "dprk it",
+    ],
+    assets: ["defense", "krwusd"],
+    confirmedKo:
+      "FBI IC3는 2026년 7월 31일 경보에서 북한 IT 인력이 미국 기업에 원격으로 위장 취업해 외화를 벌고 내부 시스템 접근 권한을 확보한다고 밝혔습니다. 같은 IC3가 2026년 11월 12일에는 북한 연계 행위자가 가짜 화상회의로 18개월간 4억 달러 넘는 암호화폐를 탈취했다고 적었습니다.",
+    confirmedEn:
+      "In a 31 July 2026 alert the FBI IC3 said North Korean IT workers obtain remote jobs at US companies to earn foreign currency and gain access to internal systems. On 12 November 2026 the IC3 said North Korea-linked actors used fake video calls to steal more than $400 million in cryptocurrency over 18 months.",
+    unconfirmedKo:
+      "개별 기업의 피해 규모와 인력 파견 경로는 수사·기업 발표로 확인해야 합니다. IC3 경보는 수사 평가이며 법원 판결이 아닙니다.",
+    unconfirmedEn:
+      "The scale of individual company losses and deployment routes must be checked against investigations or company disclosures. An IC3 alert is an investigative assessment, not a court finding.",
+    primarySources: [
+      { label: "FBI IC3 — 북한 IT 인력 경보 (2026-07-31)", url: "https://www.ic3.gov/CSA/2026/260731.pdf" },
+      { label: "FBI IC3 FLASH — FaceStealer (2026-11-12)", url: "https://www.ic3.gov/CSA/2026/261112.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "FBI IC3 — 북한 IT 인력 경보 (2026-07-31)",
+        labelEn: "FBI IC3 alert — North Korean IT workers",
+        url: "https://www.ic3.gov/CSA/2026/260731.pdf",
+        source: "FBI IC3",
+      },
+      {
+        labelKo: "FBI IC3 FLASH — FaceStealer (2026-11-12)",
+        labelEn: "FBI IC3 FLASH — FaceStealer deepfake video calls",
+        url: "https://www.ic3.gov/CSA/2026/261112.pdf",
+        source: "FBI IC3",
+      },
+      {
+        labelKo: "BBC — FBI, 가짜 화상통화 4억 달러 탈취 (2026-11-13)",
+        labelEn: "BBC — FBI says fake video calls stole $400m",
+        url: "https://www.bbc.com/news/articles/cqdj1ellpd70o",
+        source: "BBC",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "cn-export-controls",
+    country: "cn",
+    kind: "chip",
+    titleKo: "반도체·희토류·AI칩 수출통제",
+    titleEn: "Semiconductor, rare-earth and AI-chip export controls",
+    oneLinerKo:
+      "중국의 희토류·마그네틱 수출통제와 미국의 반도체 장비 규제가 맞물리는 축입니다. 트럼프·시진핑은 2026년 12월 마이애미에서 칩 협력을 논했고 관세 휴전 연장은 2027년 1월 10일 전이 고비입니다.",
+    oneLinerEn:
+      "China's rare-earth and magnet controls meet US semiconductor equipment rules. Trump and Xi discussed chip cooperation at Miami in December 2026, and extending the tariff truce is the test before 10 January 2027.",
+    lat: 39.9042,
+    lng: 116.4074,
+    placeKo: "베이징",
+    placeEn: "Beijing",
+    photoId: "cn-parade",
+    stamp: "CN-T1 · EXPORT",
+    baseline: "2026-12",
+    keywords: [
+      "rare earth",
+      "희토류",
+      "export control",
+      "수출통제",
+      "semiconductor",
+      "반도체",
+      "nvidia",
+      "ai chip",
+      "tariff truce",
+      "관세 휴전",
+      "magnets",
+      "gallium",
+      "germanium",
+    ],
+    assets: ["tsmc", "asml", "defense"],
+    confirmedKo:
+      "중국은 2025년 4월 7가지 희토류와 마그네틱 수출에 허가제를 도입하고, 그해 10월에는 해외에서 생산된 제품에도 중국산 중희토류 0.1% 기준을 적용하는 확대 조치를 발표했습니다. CSIS는 이 조치가 처음으로 역외 직접제품 규칙 성격을 띤 것이라고 정리했습니다. 2026년 12월 15일 마이애미에서 트럼프 대통령은 시진핑 주석에게 미국산 칩 수출 확대 의사를 밝혔고, 중국 상무부는 12월 17일 관세 휴전 연장을 논의하겠다고 말했습니다.",
+    confirmedEn:
+      "In April 2025 China introduced licensing for seven rare earths and magnets, and in October 2025 expanded the rules to foreign-made products containing at least 0.1% Chinese-origin heavy rare earths. CSIS described the October step as the first foreign-direct-product-style rule by Beijing. On 15 December 2026 Trump told Xi at Miami that the US was willing to export more chips, and on 17 December China's Commerce Ministry said the trade truce extension would be discussed.",
+    unconfirmedKo:
+      "확대 규정의 시행 시점(보도상 2027년 1월까지 보류)과 실제 품목은 중국 상무부 공고로 확인해야 합니다. 칩 협력의 범위와 Nvidia 수출 재개 여부는 미확인입니다.",
+    unconfirmedEn:
+      "The start date of the expanded rules (reported suspended until January 2027) and covered items must be checked in Ministry of Commerce notices. The scope of chip cooperation and whether Nvidia resumes shipments are unconfirmed.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CSIS — 중국 희토류·마그네틱 수출통제 확대 (2025-10-09)", url: "https://www.csis.org/analysis/chinas-new-rare-earth-and-magnet-restrictions-threaten-us-defense-supply-chains" },
+      { label: "CSIS — 중국의 새 경제 보복 (2026-12-16)", url: "https://www.csis.org/analysis/chinas-new-approach-economic-retaliation" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "중국 희토류·마그네틱 수출통제 확대 (2025-10-09)",
+        labelEn: "China's New Rare Earth and Magnet Restrictions",
+        url: "https://www.csis.org/analysis/chinas-new-rare-earth-and-magnet-restrictions-threaten-us-defense-supply-chains",
+        source: "CSIS",
+      },
+      {
+        labelKo: "중국의 새 경제 보복 (2026-12-16)",
+        labelEn: "China's New Approach to Economic Retaliation",
+        url: "https://www.csis.org/analysis/chinas-new-approach-economic-retaliation",
+        source: "CSIS",
+      },
+      {
+        labelKo: "희토류 제한 여파 (2025-04-14)",
+        labelEn: "The Consequences of China's New Rare Earths Export Restrictions",
+        url: "https://www.csis.org/analysis/consequences-chinas-new-rare-earths-export-restrictions",
+        source: "CSIS",
+      },
+      {
+        labelKo: "희토류를 넘어 — 갈륨 공급망 (2025-07-17)",
+        labelEn: "Beyond Rare Earths: China's Growing Threat to Gallium Supply Chains",
+        url: "https://www.csis.org/analysis/beyond-rare-earths-chinas-growing-threat-gallium-supply-chains",
+        source: "CSIS",
+      },
+      {
+        labelKo: "트럼프, 시진핑에 칩 수출 확대 시사 (2026-12-16)",
+        labelEn: "Trump tells Xi US is willing to export more chips to China",
+        url: "https://www.cnbc.com/2026/12/16/us-export-more-chips-china.html",
+        source: "CNBC",
+      },
+      {
+        labelKo: "미중 관세 휴전 연장 논의 (2026-12-17)",
+        labelEn: "Beijing confirms further extension of US-China trade truce",
+        url: "https://www.scmp.com/economy/global-economy/article/3378449/beijing-confirms-further-extension-us-china-trade-truce",
+        source: "SCMP",
+      },
+    ],
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "cn-taiwan-blockade",
+    country: "cn",
+    kind: "maritime",
+    titleKo: "대만 봉쇄·Ro-Ro 상륙선단·해저케이블",
+    titleEn: "Taiwan blockade, Ro-Ro landing fleet and subsea cables",
+    oneLinerKo:
+      "대만을 둘러싼 봉쇄 훈련, 상륙선단과 해저케이블 절단 의심 사례를 한 선에서 봅니다.",
+    oneLinerEn:
+      "Blockade exercises around Taiwan, the amphibious landing fleet and suspected subsea cable cuts, watched together.",
+    lat: 24.5,
+    lng: 119.5,
+    placeKo: "대만해협",
+    placeEn: "Taiwan Strait",
+    photoId: "cn-taiwan-strait",
+    stamp: "CN-T2 · BLOCKADE",
+    baseline: "2026-12",
+    keywords: [
+      "taiwan blockade",
+      "대만 봉쇄",
+      "taiwan strait",
+      "대만해협",
+      "amphibious",
+      "상륙",
+      "ro-ro",
+      "subsea cable",
+      "해저케이블",
+      "해저 케이블",
+      "matsu",
+      "마쭈",
+      "cable cut",
+      "quarantine",
+      "봉쇄",
+    ],
+    assets: ["tsmc", "defense", "shipping"],
+    confirmedKo:
+      "미 국방부의 2025년 중국군사력 보고서는 PLA가 2027년까지 대만에 대한 전략적 결정적 승리를 목표로 상륙·화력 타격·해상 봉쇄 능력을 계속 시험한다고 평가했습니다. CSIS는 2024년·2025년 보고서에서 봉쇄 시나리오와 훈련, 수심 4,000m까지 케이블을 끊는 선박 개발을 정리했습니다. 2026년 12월 타이완 해저케이블 지도는 PLCN·SJC2·ASE 등 여러 국제 케이블 구간의 단선과 복구 지연을 기록하고 있습니다.",
+    confirmedEn:
+      "The US Department of Defence 2025 China military power report assessed that the PLA continues testing amphibious, firepower-strike and maritime-blockade options toward its 2027 goal of strategic decisive victory over Taiwan. CSIS documented blockade scenarios and a ship able to cut cables at 4,000 m depth. Taiwan's subsea cable map in December 2026 records outages and repair delays on international segments including PLCN, SJC2 and ASE.",
+    unconfirmedKo:
+      "케이블 단선이 고의 절단인지 어선·선박 사고인지는 사건마다 조사 결과가 다릅니다. Ro-Ro 상륙선단의 실제 동원 규모와 훈련 일정은 위성·해운 추적으로만 추정합니다.",
+    unconfirmedEn:
+      "Whether cable breaks come from deliberate cutting or accidental anchors differs by case. Actual mobilisation of the Ro-Ro landing fleet and exercise schedules are estimated only from satellite and shipping tracking.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CSIS — 중국의 대만 봉쇄 방법", url: "https://features.csis.org/chinapower/china-blockade-taiwan/" },
+      { label: "CSIS — 중국 수중 케이블 절단선", url: "https://www.csis.org/analysis/chinas-underwater-power-play-prcs-new-subsea-cable-cutting-ship-spooks-international" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "중국은 어떻게 대만을 봉쇄할 수 있나 (CSIS, 2024-08-22)",
+        labelEn: "How China Could Blockade Taiwan",
+        url: "https://features.csis.org/chinapower/china-blockade-taiwan/",
+        source: "CSIS",
+      },
+      {
+        labelKo: "불 꺼지나 — 대만 봉쇄 워게임 (CSIS, 2025-07-31)",
+        labelEn: "Lights Out? Wargaming a Chinese Blockade of Taiwan",
+        url: "https://www.csis.org/analysis/lights-out-wargaming-chinese-blockade-taiwan",
+        source: "CSIS",
+      },
+      {
+        labelKo: "중국 수중 패권 — 케이블 절단선 (CSIS, 2025-04-04)",
+        labelEn: "China's Underwater Power Play",
+        url: "https://www.csis.org/analysis/chinas-underwater-power-play-prcs-new-subsea-cable-cutting-ship-spooks-international",
+        source: "CSIS",
+      },
+      {
+        labelKo: "해저케이블 보호 (CSIS, 2024-08-16)",
+        labelEn: "Safeguarding Subsea Cables",
+        url: "https://www.csis.org/analysis/safeguarding-subsea-cables-protecting-cyber-infrastructure-amid-great-power-competition",
+        source: "CSIS",
+      },
+      {
+        labelKo: "중국과 해저전 지경학 (2026-12-16)",
+        labelEn: "China and the Geopolitics of Undersea War",
+        url: "https://thediplomat.com/2026/12/china-and-the-geopolitics-of-undersea-war/",
+        source: "The Diplomat",
+      },
+      {
+        labelKo: "대만 해저케이블 회색지대 (2026-12-06)",
+        labelEn: "Below the Threshold: China's Gray-Zone Tactics and Taiwan's Undersea Cables",
+        url: "https://asiaexpertsforum.org/threshold-jason-hsu-chinas-gray-zone-tactics-taiwans-undersea-cables/",
+        source: "Asia Experts Forum",
+      },
+    ],
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "cn-south-china-sea",
+    country: "cn",
+    kind: "maritime",
+    titleKo: "남중국해 암초 충돌",
+    titleEn: "South China Sea shoal collisions",
+    oneLinerKo:
+      "2026년 9월 사비나 암초 인근에서 중국 해경과 필리핀 어업지원선이 충돌했습니다. 양측은 서로 상대가 램했다고 주장합니다.",
+    oneLinerEn:
+      "In September 2026 a China Coast Guard cutter and a Philippine fisheries vessel collided near Sabina Shoal; each side accuses the other of ramming.",
+    lat: 9.76,
+    lng: 116.9,
+    placeKo: "사비나 암초(선빈자오) 부근",
+    placeEn: "Near Sabina Shoal (Xianbin Reef)",
+    photoId: "cn-fujian",
+    stamp: "CN-T3 · SOUTH CHINA SEA",
+    baseline: "2026-12",
+    keywords: [
+      "south china sea",
+      "남중국해",
+      "sabina shoal",
+      "사비나",
+      "xianbin",
+      "선빈",
+      "second thomas",
+      "philippines",
+      "필리핀",
+      "coast guard",
+      "해경",
+      "ramming",
+      "충돌",
+      "scarborough",
+      "황옌",
+    ],
+    assets: ["shipping", "defense", "tsmc"],
+    confirmedKo:
+      "2026년 9월 18일 팔라완섬 서쪽 약 100km, 사비나 암초(중국명 선빈자오) 부근에서 중국 해경 21585함과 필리핀 어업수산자원국 선박 BRP 다투 마갓 살라마트가 부딪혔습니다. 필리핀 해경은 중국 측이 고의로 램했다고 밝혔고, 중국 해경은 필리핀 선박이 항로를 이탈해 앞을 가로질렀다고 주장했습니다. 필리핀 측은 선체 난간·갑판이 파손돼 임무를 중단했다고 했습니다.",
+    confirmedEn:
+      "On 18 September 2026, about 100 km off Palawan near Sabina Shoal (Xianbin Reef), China Coast Guard cutter 21585 collided with the Philippine fisheries vessel BRP Datu Magat Salamat. The Philippine Coast Guard called it intentional ramming; the China Coast Guard said the Philippine vessel cut across its bow. The Philippines reported damage to railings and deck fittings and an aborted mission.",
+    unconfirmedKo:
+      "충돌 경위는 양측 해경 영상과 선박 기록이 서로 다르며 독립 조사 결과는 공개되지 않았습니다. 암초와 수역의 법적 지위는 2016년 중재 판정을 포함해 당사국 해석이 갈립니다.",
+    unconfirmedEn:
+      "The two coast guards' videos and ship records disagree on how the collision happened, and no independent investigation has been published. The legal status of the shoal and waters remains disputed, including over the 2016 arbitral ruling.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CSIS AMTI — 아시아 해양 투명성 이니셔티브", url: "https://amti.csis.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "사비나 암초 인근 충돌 (필리핀 인콰이어러, 2026-09-18)",
+        labelEn: "PCG: China's ramming of BFAR boat closest to PH coast ever",
+        url: "https://www.inquirer.net/490080/pcg-chinas-ramming-of-bfar-boat-closest-to-ph-coast-ever/",
+        source: "Philippine Daily Inquirer",
+      },
+      {
+        labelKo: "중국 해경, 필리핀 어업지원선 충돌 (GMA, 2026-09-18)",
+        labelEn: "Chinese vessel rams PH ship on fuel subsidy mission near Palawan",
+        url: "https://www.gmanetwork.com/news/topstories/nation/1002818/chinese-vessel-rams-ph-ship-on-fuel-subsidy-mission-near-palawan/story/",
+        source: "GMA News",
+      },
+      {
+        labelKo: "사비나 암초 충돌 (SCMP, 2026-09-18)",
+        labelEn: "Collision near Sabina Shoal sparks fresh escalation",
+        url: "https://www.scmp.com/news/china/diplomacy/article/3368023/collision-near-sabina-shoal-sparks-fresh-escalation-between-china-and-philippines",
+        source: "SCMP",
+      },
+    ],
+    issueId: "south-china-sea",
+  },
+  {
+    id: "cn-sanctions-bypass",
+    country: "cn",
+    kind: "trend",
+    titleKo: "제재 우회 이중용도 공급망",
+    titleEn: "Sanctions-evasion dual-use supply chains",
+    oneLinerKo:
+      "중국산 공작기계·마이크로일렉트로닉스·광학·드론 부품이 러시아·이란·북한의 전쟁 기계로 흘러가는 경로입니다.",
+    oneLinerEn:
+      "How Chinese machine tools, microelectronics, optics and drone parts reach Russia, Iran and North Korea's war machines.",
+    lat: 22.3,
+    lng: 114.17,
+    placeKo: "홍콩·중국 남부",
+    placeEn: "Hong Kong / southern China",
+    photoId: "cn-parade",
+    stamp: "CN-T4 · DUAL-USE",
+    baseline: "2026-12",
+    keywords: [
+      "dual-use",
+      "이중용도",
+      "sanctions evasion",
+      "제재 우회",
+      "hong kong",
+      "홍콩",
+      "transshipment",
+      "우회",
+      "machine tools",
+      "공작기계",
+      "microelectronics",
+      "drone components",
+      "부품",
+    ],
+    assets: ["tsmc", "asml", "defense", "shipping"],
+    confirmedKo:
+      "미 의회 미중경제안보검토위원회(USCC)는 2025년 11월 보고서에서 중국이 러시아·이란·북한의 제재 회피를 돕는 핵심 통로라고 평가했습니다. CSIS는 2026년 10월 우크라이나 당국 자료를 인용해 러시아가 쓰는 우선순위 부품 수입의 약 75%를 중국이 차지하고 2025년 프리미엄이 약 300%에 달했다고 정리했습니다. 중국은 2026년 공급망안보법(국무원령 834호)으로 외국 기업 조사·정보 수집을 제한하고 있습니다.",
+    confirmedEn:
+      "In a November 2025 report the US-China Economic and Security Review Commission assessed that China is the decisive enabler of sanctions evasion for Russia, Iran and North Korea. CSIS in October 2026 cited Ukrainian data showing China accounted for about 75% of reported Russian imports of common high-priority goods, with a price premium reaching about 300% in 2025. China's 2026 Supply Chain Security Law (State Council Order 834) restricts foreign supply-chain investigations and information gathering.",
+    unconfirmedKo:
+      "개별 중국 기업의 위반 여부는 미 재무부·상무부 제재 명단과 법원 기록으로 확인해야 합니다. 중국 정부는 다수 제재를 부인하고 정상 무역이라고 주장합니다.",
+    unconfirmedEn:
+      "Whether individual Chinese firms violated controls must be checked in US Treasury or Commerce designations and court records. Beijing denies many of the allegations and calls the trade commercial.",
+    primarySources: [
+      { label: "USCC — 중국의 제재·수출통제 회피 조장 (2025-11)", url: "https://www.uscc.gov/sites/default/files/2025-11/Chinas_Facilitation_of_Sanctions_and_Export_Control_Evasion.pdf" },
+      { label: "CSIS — 제재 속 러시아의 중국 의존 (2026-10-09)", url: "https://www.csis.org/analysis/russias-turn-china-under-sanctions" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "USCC — 중국의 제재·수출통제 회피 (2025-11)",
+        labelEn: "China's Facilitation of Sanctions and Export Control Evasion",
+        url: "https://www.uscc.gov/sites/default/files/2025-11/Chinas_Facilitation_of_Sanctions_and_Export_Control_Evasion.pdf",
+        source: "USCC",
+      },
+      {
+        labelKo: "제재 속 러시아의 중국 의존 (CSIS, 2026-10-09)",
+        labelEn: "Russia's Turn to China Under Sanctions",
+        url: "https://www.csis.org/analysis/russias-turn-china-under-sanctions",
+        source: "CSIS",
+      },
+      {
+        labelKo: "미 의회, 러시아 제재 법제화하면 (CSIS, 2026-08-10)",
+        labelEn: "What Happens if Congress Codifies Russia Sanctions?",
+        url: "https://www.csis.org/analysis/what-happens-if-congress-codifies-russia-sanctions",
+        source: "CSIS",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "cn-mss-sabotage",
+    country: "cn",
+    kind: "cyber",
+    titleKo: "MSS·해저케이블 절단 의심·Salt/Volt Typhoon 인프라 침투",
+    titleEn: "MSS, suspected subsea cable cuts and Salt/Volt Typhoon pre-positioning",
+    oneLinerKo:
+      "해저케이블 절단 의심 사례와 미 핵심 인프라 선제 침투, 반도체 기술 탈취를 한 카드에 묶었습니다.",
+    oneLinerEn:
+      "Suspected subsea cable cuts, pre-positioning inside US critical infrastructure and semiconductor technology theft in one card.",
+    lat: 39.9042,
+    lng: 116.4074,
+    placeKo: "베이징·타이완해협",
+    placeEn: "Beijing / Taiwan Strait",
+    photoId: "cn-ai-cyber",
+    stamp: "CN-T5 · MSS/CABLE",
+    baseline: "2026-12",
+    espionageCardIds: ["cn-mss-isf", "west-covert-networks"],
+    keywords: [
+      "mss",
+      "salt typhoon",
+      "volt typhoon",
+      "flax typhoon",
+      "해저케이블",
+      "cable cut",
+      "subsea cable",
+      "critical infrastructure",
+      "핵심 인프라",
+      "cisa",
+      "해안순찰서",
+      "taiwan cable",
+      "대만 해저케이블",
+      "국가안전부",
+      "state security",
+    ],
+    assets: ["tsmc", "defense", "shipping"],
+    confirmedKo:
+      "CISA·NSA·FBI 등은 2026년 4월 23일 권고문 AA26-113A에서 중국 연계 Volt Typhoon이 핵심 인프라에 미리 공격 역량을 심으려 은닉망을 썼고 Flax Typhoon은 첩보에 썼다고 적었습니다. 2025년 8월 27일 권고문 AA25-239A는 Salt Typhoon 등이 통신 사업자 라우터를 조작해 장기 접근을 유지했다고 밝혔습니다. 타이완은 2023년 마쭈 케이블 절단 이후 중국 선박에 의한 단선을 반복 기록해 왔고, CSIS는 2025년 4월 수심 4,000m까지 케이블을 끊는 선박을 정리했습니다. 타이완 검찰은 2026년 7월 TSMC 전 부매니저가 중국 반도체 소재분석기업 설립을 위해 핵심 기술 문서 21건을 빼돌리려 한 혐의로 기소했습니다.",
+    confirmedEn:
+      "In advisory AA26-113A (23 April 2026) CISA, NSA, FBI and partners said China-nexus Volt Typhoon used covert networks to pre-position in critical infrastructure while Flax Typhoon used them for espionage. Advisory AA25-239A (27 August 2025) said actors known as Salt Typhoon modified telecom routers for persistent access. Taiwan has repeatedly recorded cable breaks linked to Chinese vessels since the Matsu cuts in 2023, and CSIS documented a ship able to cut cables at 4,000 m in April 2025. In July 2026 Taiwanese prosecutors indicted a former TSMC deputy manager for copying 21 confidential documents for a Chinese semiconductor materials analysis firm.",
+    unconfirmedKo:
+      "해저케이블 단선이 모두 고의라는 공식 결론은 아직 없습니다. Volt·Salt Typhoon과 MSS·특정 부대의 소속 관계는 공개 문서만으로 단정할 수 없고, 개별 사건은 기소·수사 단계입니다.",
+    unconfirmedEn:
+      "There is no official finding that every cable break was deliberate. Public documents do not establish which MSS unit a given actor belongs to, and individual cases are at the indictment or investigation stage.",
+    primarySources: [
+      { label: "CISA AA26-113A — 중국 연계 은닉망 (2026-04-23)", url: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-113a" },
+      { label: "CISA AA25-239A — 통신망 겨냥 중국 연계 첩보 (2025-08-27)", url: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-239a" },
+      { label: "CISA AA24-038A — Volt Typhoon 핵심 인프라", url: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-038a" },
+      { label: "CISA — 중국 정부 연계 사이버 위협", url: "https://www.cisa.gov/topics/cyber-threats-and-advisories/nation-state-cyber-actors/china" },
+      { label: "CSIS — 중국 수중 케이블 절단선 (2025-04-04)", url: "https://www.csis.org/analysis/chinas-underwater-power-play-prcs-new-subsea-cable-cutting-ship-spooks-international" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "CISA — 중국 연계 은닉망 권고 (AA26-113A)",
+        labelEn: "Defending against China-nexus covert networks (AA26-113A)",
+        url: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-113a",
+        source: "CISA",
+      },
+      {
+        labelKo: "CISA — 통신망 겨냥 중국 연계 첩보 (AA25-239A)",
+        labelEn: "China state-sponsored actors compromising networks worldwide (AA25-239A)",
+        url: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-239a",
+        source: "CISA",
+      },
+      {
+        labelKo: "CISA — 중국 정부 연계 사이버 위협 개요",
+        labelEn: "China Threat Overview and Advisories",
+        url: "https://www.cisa.gov/topics/cyber-threats-and-advisories/nation-state-cyber-actors/china",
+        source: "CISA",
+      },
+      {
+        labelKo: "중국과 해저전 지경학 (2026-12-16)",
+        labelEn: "China and the Geopolitics of Undersea War",
+        url: "https://thediplomat.com/2026/12/china-and-the-geopolitics-of-undersea-war/",
+        source: "The Diplomat",
+      },
+      {
+        labelKo: "대만 해저케이블 회색지대 (2026-12-06)",
+        labelEn: "Below the Threshold: China's Gray-Zone Tactics and Taiwan's Undersea Cables",
+        url: "https://asiaexpertsforum.org/threshold-jason-hsu-chinas-gray-zone-tactics-taiwans-undersea-cables/",
+        source: "Asia Experts Forum",
+      },
+      {
+        labelKo: "해저케이블 보호 (CSIS, 2024-08-16)",
+        labelEn: "Safeguarding Subsea Cables",
+        url: "https://www.csis.org/analysis/safeguarding-subsea-cables-protecting-cyber-infrastructure-amid-great-power-competition",
+        source: "CSIS",
+      },
+    ],
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "cn-tech-theft",
+    country: "cn",
+    kind: "chip",
+    titleKo: "반도체 기술 탈취·산업 스파이",
+    titleEn: "Semiconductor technology theft and industrial espionage",
+    oneLinerKo:
+      "대만 TSMC 핵심 공정 문서 유출 시도와 중국의 해외 인재·기술 확보 시도를 봅니다.",
+    oneLinerEn:
+      "Attempts to take TSMC core process documents and Chinese efforts to recruit overseas talent and technology.",
+    lat: 25.033,
+    lng: 121.565,
+    placeKo: "타이베이",
+    placeEn: "Taipei",
+    photoId: "cn-taiwan-night",
+    stamp: "CN-T6 · TECH THEFT",
+    baseline: "2026-12",
+    keywords: [
+      "tsmc",
+      "반도체 기술",
+      "trade secret",
+      "영업비밀",
+      "technology theft",
+      "기술 탈취",
+      "espionage",
+      "산업스파이",
+      "national security act",
+      "반도체 공정",
+      "semiconductor theft",
+    ],
+    assets: ["tsmc", "asml", "defense"],
+    confirmedKo:
+      "타이완 검찰은 2026년 7월 20일 TSMC 전 부매니저 천(陳) 씨를 국가안보법·영업비밀법 위반으로 기소하고 징역 7년을 구형했습니다. 그는 2023년 5월~2024년 2월 홍콩 여권을 가진 딩샤오후(丁小琥)와 공모해 중국에 반도체 소재분석기업을 세우려 했고, 국가핵심기술로 분류된 문서 21건을 권한 없이 복사했습니다. TSMC 내부 점검에서 문서는 회수됐습니다. 중국 국가안전부도 2026년 4월 반도체 공정·희토류 정보 유출 사건을 공개했습니다.",
+    confirmedEn:
+      "On 20 July 2026 Taiwanese prosecutors indicted a former TSMC deputy manager surnamed Chen under the National Security Act and Trade Secrets Act, seeking seven years. Prosecutors said Chen conspired with Hong Kong passport holder Ding Xiaohu between May 2023 and February 2024 to establish a semiconductor materials analysis firm in China and copied 21 confidential national core technology documents; TSMC recovered them. China's Ministry of State Security also publicised semiconductor process and rare-earth leak cases in April 2026.",
+    unconfirmedKo:
+      "문서가 실제 중국으로 넘어갔는지와 배후 지시 여부는 재판에서 다퉈집니다. 기소 내용은 판결 전 혐의이며, 중국 측 사건 설명은 중국 당국 발표 기준입니다.",
+    unconfirmedEn:
+      "Whether documents actually reached China and who directed the effort remain contested at trial. Indictment allegations are not verdicts, and the Chinese cases rest on MSS statements.",
+    primarySources: [
+      { label: "CSIS — 중국의 새 경제 보복 (2026-12-16)", url: "https://www.csis.org/analysis/chinas-new-approach-economic-retaliation" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "TSMC 전 직원, 영업비밀 탈취 혐의 기소 (타이베이타임스, 2026-07-21)",
+        labelEn: "Ex-TSMC worker indicted for alleged trade secret theft",
+        url: "https://www.taipeitimes.com/News/taiwan/archives/2026/07/21/2003861105",
+        source: "Taipei Times",
+      },
+      {
+        labelKo: "타이완, TSMC 기술 유출 혐의 첫 국가안보 기소 (2026-07-20)",
+        labelEn: "Taiwan indicts ex-TSMC manager for allegedly stealing chip secrets for China",
+        url: "https://www.tomshardware.com/tech-industry/taiwan-inducts-ex-tsmc-manager-for-allegedly-stealing-chip-secrets-for-china",
+        source: "Tom's Hardware",
+      },
+      {
+        labelKo: "중국 국가안전부, 반도체·희토류 유출 사건 공개 (2026-04-23)",
+        labelEn: "Chinese state security warns of industrial chain risks",
+        url: "https://www.globaltimes.cn/page/202604/1359591.shtml",
+        source: "Global Times",
+      },
+      {
+        labelKo: "타이완 첫 TSMC 기술 유출 기소 (2026-07-22)",
+        labelEn: "Taiwan Issues First National Security Indictment for TSMC Leak to China",
+        url: "https://dominotheory.com/taiwan-issues-first-national-security-indictment-for-tsmc-leak-to-china/",
+        source: "Domino Theory",
+      },
+    ],
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "cn-overseas-bases",
+    country: "cn",
+    kind: "trend",
+    titleKo: "해외 거점·우주추적망과 위안왕",
+    titleEn: "Overseas base, space-tracking network and Yuan Wang ships",
+    oneLinerKo:
+      "지부티 기지 확장, 남반구 우주추적소, 위안왕 추적선 항로를 같이 봅니다.",
+    oneLinerEn:
+      "The Djibouti base expansion, southern-hemisphere space-tracking sites and Yuan Wang tracking-ship routes.",
+    lat: 11.59,
+    lng: 43.15,
+    placeKo: "지부티 기지",
+    placeEn: "PLA Support Base, Djibouti",
+    photoId: "cn-jiuquan",
+    stamp: "CN-T7 · OVERSEAS",
+    baseline: "2026-12",
+    keywords: [
+      "djibouti",
+      "지부티",
+      "yuan wang",
+      "위안왕",
+      "overseas base",
+      "해외기지",
+      "tracking ship",
+      "추적선",
+      "sri lanka",
+      "스리랑카",
+      "space tracking",
+      "우주추적",
+    ],
+    assets: ["shipping", "defense", "tsmc"],
+    confirmedKo:
+      "CSIS는 2026년 9월 위성사진 분석에서 중국이 지부티 기지에 위성통신 안테나·HF 안테나·레이더 덮개 같은 통신·정보시설을 늘렸다고 밝혔습니다. CSIS는 또 2026년 1월 나미비아 스바코프문트 등 남반구 우주추적소 확장을 정리했습니다. 인도 양해는 위안왕 7호가 2026년 4월 순다해협을 지나 미사일 시험 통고 시점과 겹쳤다고 기록했습니다.",
+    confirmedEn:
+      "In a September 2026 satellite-imagery analysis CSIS reported that China upgraded its Djibouti base with satellite-communication, HF antenna and radome facilities. CSIS in January 2026 also documented expansion of space-tracking stations in the southern hemisphere, including Swakopmund in Namibia. Indian reporting recorded Yuan Wang 7 entering the Indian Ocean through the Sunda Strait in April 2026 around the timing of an Indian missile-test notice.",
+    unconfirmedKo:
+      "해외 기지가 실제 작전·정보 수집에 쓰이는지 공개 자료만으로는 단정하기 어렵습니다. 위안왕 항로의 임무 내용은 선박 자체 발표가 없으면 미확인입니다.",
+    unconfirmedEn:
+      "Public sources alone cannot confirm operational or intelligence use of the overseas sites. The mission of Yuan Wang voyages stays unconfirmed without statements from the operators.",
+    primarySources: [
+      { label: "CSIS — 지부티 기지 확장 (2026-09-17)", url: "https://features.csis.org/hiddenreach/china-djibouti-base-upgrade/" },
+      { label: "CSIS — 중국 우주 외교 (2026-01-15)", url: "https://features.csis.org/hiddenreach/china-space-diplomacy-global-south/" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "지부티 기지 확장 (CSIS, 2026-09-17)",
+        labelEn: "Extended Range: China Upgrades Its Military Base in Djibouti",
+        url: "https://features.csis.org/hiddenreach/china-djibouti-base-upgrade/",
+        source: "CSIS",
+      },
+      {
+        labelKo: "중국의 우주 외교 (CSIS, 2026-01-15)",
+        labelEn: "In China's Orbit: Beijing's Space Diplomacy in the Global South",
+        url: "https://features.csis.org/hiddenreach/china-space-diplomacy-global-south/",
+        source: "CSIS",
+      },
+    ],
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "ru-gru-sabotage",
+    country: "ru",
+    kind: "sabotage",
+    titleKo: "GRU 29155 유럽 물류·방화·GPS·발트해 해저케이블 사보타주",
+    titleEn: "GRU Unit 29155: European logistics, arson, GPS and Baltic cable sabotage",
+    oneLinerKo:
+      "독일 라이프치히 공항 폭약 드론 시도와 리투아니아·폴란드 소포 방화, 발트해 케이블 사고를 잇는 유럽 내 방해 공작 축입니다.",
+    oneLinerEn:
+      "The Leipzig airport explosives drone attempt, parcel arson in Lithuania and Poland, and Baltic cable incidents form one European sabotage axis.",
+    lat: 57.6,
+    lng: 20.0,
+    placeKo: "발트해 중부·유럽",
+    placeEn: "Central Baltic / Europe",
+    photoId: "ru-nordstream",
+    stamp: "RU-T1 · GRU/29155",
+    baseline: "2026-12",
+    espionageCardIds: ["ru-gru-leipzig"],
+    keywords: [
+      "gru",
+      "29155",
+      "sabotage",
+      "사보타주",
+      "발트",
+      "baltic",
+      "cable",
+      "해저케이블",
+      "gps jamming",
+      "gps 교란",
+      "arson",
+      "방화",
+      "leipzig",
+      "라이프치히",
+      "하이브리드",
+      "hybrid",
+      "dhl",
+      "소포",
+    ],
+    assets: ["gas", "defense", "shipping", "eurusd"],
+    confirmedKo:
+      "독일 연방정부는 2026년 8월 4일 라이프치히/할레 공항에서 우크라이나 수송기 부근에 폭약 드론을 보낸 책임을 러시아 GRU에 돌렸고, 연방검찰은 라트비아·러시아 이중국적자와 벨라루스인을 수사 중입니다. 폴리티코가 2026년 10월 보도한 독일 연방경찰 수사 파일과 유로저스트는 리투아니아·폴란드·영국·독일에서 잇따른 자동 점화 소포와 리투아니아 창고 폭약이 러시아 군사정보기구, 특히 29155부대 연계로 의심된다고 적었습니다. 유로저스트는 2026년 3월 이 소포 작전과 관련해 리투아니아·폴란드에서 22명이 수사 대상에 올랐다고 밝혔습니다.",
+    confirmedEn:
+      "On 1 September 2026 Germany formally blamed Russia's GRU for sending an explosives-laden drone near Ukrainian cargo aircraft at Leipzig/Halle on 4 August, and federal prosecutors are investigating a Latvian-Russian dual national and a Belarusian. German federal police files reported by Politico and Eurojust describe self-igniting parcels in Lithuania, Poland, the UK and Germany and explosive caches in Lithuania suspected to be linked to Russian military intelligence, especially Unit 29155. Eurojust said in March 2026 that 22 suspects had been identified in Lithuania and Poland.",
+    unconfirmedKo:
+      "러시아는 연루를 부인했고 용의자들은 재판 전입니다. 발트해 개별 케이블 단선은 사고·기상·조선 미숙으로 결론 난 사례도 있어(스웨덴, 2025년 10월) 사건마다 조사 결과를 봐야 합니다.",
+    unconfirmedEn:
+      "Russia denies involvement and suspects have not been tried. Some Baltic cable breaks were found to be accidental or weather-related (Sweden, October 2025), so each case needs its own investigation.",
+    primarySources: [
+      { label: "유로저스트 — 유럽 방화 공격 조직 기소 (2026-03-06)", url: "https://www.eurojust.europa.eu/news/joint-investigation-team-disrupts-group-using-self-igniting-parcels-terrorist-attacks" },
+      { label: "유로저스트 — 유럽 방화 기소 (2026-01-27)", url: "https://www.eurojust.europa.eu/news/terrorist-group-responsible-arson-attacks-across-europe-taken-court" },
+      { label: "CSIS — 해저케이블 보호 (2024-08-16)", url: "https://www.csis.org/analysis/safeguarding-subsea-cables-protecting-cyber-infrastructure-amid-great-power-competition" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "라이프치히 실패한 공격이 드러낸 러시아 작전 (POLITICO, 2026-10-02)",
+        labelEn: "How a failed attack in Leipzig revealed a wider Russian campaign",
+        url: "https://www.politico.eu/article/failed-attack-leipzig-wider-russia-campaign-attacks/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "러시아의 유럽 사보타주 비밀 작전 (뉴요커, 2026-02-09)",
+        labelEn: "Inside Russia's Secret Campaign of Sabotage in Europe",
+        url: "https://www.newyorker.com/magazine/2026/02/09/to-build-a-fire",
+        source: "The New Yorker",
+      },
+      {
+        labelKo: "유로저스트 — 자동 점화 소포 작전 (2026-03-06)",
+        labelEn: "Joint investigation team disrupts group using self-igniting parcels",
+        url: "https://www.eurojust.europa.eu/news/joint-investigation-team-disrupts-group-using-self-igniting-parcels-terrorist-attacks",
+        source: "Eurojust",
+      },
+      {
+        labelKo: "유로저스트 — 유럽 방화 공격 기소 (2026-01-27)",
+        labelEn: "Terrorist group responsible for arson attacks across Europe taken to court",
+        url: "https://www.eurojust.europa.eu/news/terrorist-group-responsible-arson-attacks-across-europe-taken-court",
+        source: "Eurojust",
+      },
+      {
+        labelKo: "머니히에서 프레쇼우·라이프치히까지 (EUobserver, 2026-09-29)",
+        labelEn: "From Munich to Prešov and Leipzig: a GRU-linked sabotage network",
+        url: "https://euobserver.com/239960/from-munich-to-presov-and-leipzig-a-gru-linked-sabotage-network-operated-from-slovak-territory/",
+        source: "EUobserver",
+      },
+      {
+        labelKo: "벨링캣 — GRU 29155 체코·불가리아 작전 (2021-04-26)",
+        labelEn: "How GRU Sabotage and Assassination Operations in Czechia and Bulgaria Sought to Undermine Ukraine",
+        url: "https://www.bellingcat.com/news/europe/2021/04/26/how-gru-sabotage-and-assassination-operations-in-czechia-and-bulgaria-sought-to-undermine-ukraine/",
+        source: "Bellingcat",
+      },
+      {
+        labelKo: "대서양위원회 — 발트해 케이블 단선 대응 (2025-11-26)",
+        labelEn: "How the Baltic Sea nations have tackled suspicious cable cuts",
+        url: "https://www.atlanticcouncil.org/in-depth-research-reports/issue-brief/how-the-baltic-sea-nations-have-tackled-suspicious-cable-cuts/",
+        source: "Atlantic Council",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "ru-winter-grid",
+    country: "ru",
+    kind: "sabotage",
+    titleKo: "우크라 겨울 전력망 타격",
+    titleEn: "Winter strikes on Ukraine's power grid",
+    oneLinerKo:
+      "러시아가 겨울마다 우크라이나 전력·난방·철도·항만을 겨냥하는 장거리 타격을 늘리는 축입니다.",
+    oneLinerEn:
+      "Russia steps up long-range strikes on Ukraine's power, heating, rail and port systems each winter.",
+    lat: 50.45,
+    lng: 30.52,
+    placeKo: "키이우·오데사",
+    placeEn: "Kyiv / Odesa",
+    photoId: "ru-plesetsk",
+    stamp: "RU-T2 · GRID/WINTER",
+    baseline: "2026-12",
+    keywords: [
+      "power grid",
+      "전력망",
+      "우크라이나",
+      "ukraine",
+      "energy infrastructure",
+      "에너지 인프라",
+      "winter",
+      "겨울",
+      "shahed",
+      "샤헤드",
+      "drone strike",
+      "미사일 공격",
+      "odesa",
+      "오데사",
+    ],
+    assets: ["gas", "defense", "oil", "eurusd"],
+    confirmedKo:
+      "CSIS 퓨처스랩은 2026년 7월 보고서에서 2023년부터 2026년 초까지 우크라이나 주별 피해 보고가 크게 늘었고, 겨울에는 월별 피해 강도가 약 20% 높아지며 샤헤드 드론 발사가 약 24%, 순항미사일이 14% 늘었다고 분석했습니다. RUSI는 2026년 11월 러시아가 에너지·수송·난방 시설 타격을 더 체계적으로 조율하고 있다고 전했습니다.",
+    confirmedEn:
+      "In a July 2026 report CSIS Futures Lab found that reported damage across Ukrainian oblasts rose sharply from 2023 to early 2026, that winter damage intensity was about 20% higher per month, with Shahed launches up about 24% and cruise missiles 14%. RUSI reported in November 2026 that Russia is increasingly coordinating strikes on energy, transport and heating infrastructure.",
+    unconfirmedKo:
+      "겨울 타격의 정확한 발사 수와 피해 복구 능력은 우크라이나 공군·지방정부 발표에 따라 달라집니다. 에너지 휴전 협상의 성사 여부는 미확인입니다.",
+    unconfirmedEn:
+      "Exact launch counts and repair capacity vary with Ukrainian air-force and local-government reporting. Whether an energy truce is agreed remains unconfirmed.",
+    primarySources: [
+      { label: "CSIS — 러시아 미사일·드론 작전의 지리 (2026-07-07)", url: "https://www.csis.org/analysis/geography-coercion-russian-missile-and-drone-campaigns-ukraine" },
+      { label: "CSIS — 우크라이나 에너지 휴전 (2026-09-29)", url: "https://www.csis.org/analysis/energy-truce-viable-ukraine-war" },
+      { label: "RUSI — 우크라이나 전력망 공격 격화 (2026-11-21)", url: "https://www.rusi.org/news-and-comment/in-the-news/russian-attacks-ukraines-energy-grid-intensify-ahead-winter" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "러시아 미사일·드론 작전의 지리 (CSIS, 2026-07-07)",
+        labelEn: "The Geography of Coercion: Russian Missile and Drone Campaigns in Ukraine",
+        url: "https://www.csis.org/analysis/geography-coercion-russian-missile-and-drone-campaigns-ukraine",
+        source: "CSIS",
+      },
+      {
+        labelKo: "우크라이나 에너지 휴전은 가능한가 (CSIS, 2026-09-29)",
+        labelEn: "Is an Energy Truce Viable in the Ukraine War?",
+        url: "https://www.csis.org/analysis/energy-truce-viable-ukraine-war",
+        source: "CSIS",
+      },
+      {
+        labelKo: "우크라이나 전력망 공격 격화 (RUSI, 2026-11-21)",
+        labelEn: "Russian attacks on Ukraine's energy grid intensify ahead of winter",
+        url: "https://www.rusi.org/news-and-comment/in-the-news/russian-attacks-ukraines-energy-grid-intensify-ahead-winter",
+        source: "RUSI",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "ru-shadow-fleet",
+    country: "ru",
+    kind: "maritime",
+    titleKo: "그림자 선단·전시 경제 균열",
+    titleEn: "Shadow fleet and wartime economic strains",
+    oneLinerKo:
+      "AIS를 끄고 국적·선명을 바꾸는 유조선단과 전시 경제의 인플레이션·재정 압력을 함께 봅니다.",
+    oneLinerEn:
+      "Tankers that switch off AIS and flags, alongside wartime inflation and fiscal strain.",
+    lat: 59.9,
+    lng: 29.1,
+    placeKo: "발트해·페르시아만",
+    placeEn: "Baltic Sea / Persian Gulf",
+    photoId: "ru-nordstream",
+    stamp: "RU-T3 · SHADOW FLEET",
+    baseline: "2026-12",
+    keywords: [
+      "shadow fleet",
+      "그림자 선단",
+      "그림자 유조선",
+      "tanker",
+      "유조선",
+      "ais spoofing",
+      "spoofing",
+      "sanctions",
+      "제재",
+      "sovcomflot",
+      "소브콤플로트",
+      "inflation",
+      "인플레이션",
+      "war economy",
+      "전시경제",
+    ],
+    assets: ["oil", "gas", "shipping", "gold"],
+    confirmedKo:
+      "OCCRP는 2026년 12월 스카이루스 데이터를 인용해 2025년 1월~2026년 3월 AIS 위치를 조작한 의심 선박 245척을 확인했고, 그중 149척이 이미 제재를 받았다고 보도했습니다. IKAR는 그림자 선단이 러시아 국가 기관·국영 에너지·해운 기업의 조율 아래 움직인다고 분석했습니다. ODNI 2026 평가는 러시아가 제재에 견디지만 재정 적자 확대와 민간 투자 부족으로 장기 침체와 중국 의존 위험이 커진다고 평가했습니다.",
+    confirmedEn:
+      "In December 2026 OCCRP cited SkyTruth data identifying 245 ships showing signs of spoofing between January 2025 and March 2026, of which 149 were already sanctioned. IKAR analysed the shadow fleet as coordinated with Russian state bodies and state energy and shipping firms. The ODNI 2026 assessment said Russia is likely to remain resilient to sanctions but at the cost of wider deficits and underinvestment, raising long-term stagnation and dependence on China.",
+    unconfirmedKo:
+      "개별 선박의 실제 소유주와 원유 원산지 세탁 여부는 선적·구매자 공시가 확인되지 않으면 미확인입니다. 그림자 선단의 규모 추정은 기관마다 다릅니다.",
+    unconfirmedEn:
+      "Actual ownership and oil-origin laundering for individual ships stay unconfirmed without cargo and buyer disclosures. Estimates of the fleet's size differ by institution.",
+    primarySources: [
+      { label: "CSIS — 제재 속 러시아의 중국 의존 (2026-10-09)", url: "https://www.csis.org/analysis/russias-turn-china-under-sanctions" },
+      { label: "USCC — 중국의 제재 회피 조장 (2025-11)", url: "https://www.uscc.gov/sites/default/files/2025-11/Chinas_Facilitation_of_Sanctions_and_Export_Control_Evasion.pdf" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "그림자 선단, 위치를 속이고 제재 원유를 옮기다 (OCCRP, 2026-12-16)",
+        labelEn: "How a 'Shadow Fleet' of Tankers Faked Their Location",
+        url: "https://www.occrp.org/en/investigation/how-a-shadow-fleet-of-tankers-faked-their-location-and-moved-sanctioned-oil-for-iran-russia-and-venezuela",
+        source: "OCCRP",
+      },
+      {
+        labelKo: "그림자 선단 선원들 (OCCRP, 2026-06-09)",
+        labelEn: "Eyes On The Crew: The Russian Watchmen Aboard Shadow Fleet Tankers",
+        url: "https://www.occrp.org/en/investigation/eyes-on-the-crew-the-russian-watchmen-aboard-moscows-sanctioned-shadow-fleet-tankers",
+        source: "OCCRP",
+      },
+      {
+        labelKo: "IKAR — 제재 회피 시스템 (2026-04-27)",
+        labelEn: "System of Sanctions Evasion: IKAR's Investigation",
+        url: "https://ikar-thinktank.org/en/analytics/system-of-sanctions-evasion",
+        source: "IKAR Think Tank",
+      },
+      {
+        labelKo: "ICDS — 러시아 국적 선단 (2026-07)",
+        labelEn: "Under the Russian Flag",
+        url: "https://icds.ee/static/icds_analysis_under_the_russian_flag_tomio_july_2026.pdf",
+        source: "ICDS",
+      },
+      {
+        labelKo: "제재 속 러시아의 중국 의존 (CSIS, 2026-10-09)",
+        labelEn: "Russia's Turn to China Under Sanctions",
+        url: "https://www.csis.org/analysis/russias-turn-china-under-sanctions",
+        source: "CSIS",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "ru-arctic-gps",
+    country: "ru",
+    kind: "sabotage",
+    titleKo: "북극·GPS 스푸핑·대위성(ASAT)",
+    titleEn: "Arctic, GPS spoofing and anti-satellite threats",
+    oneLinerKo:
+      "노르웨이 북부·북극 항로의 GPS 재밍, 우주 기반 전자전과 대위성 위협을 봅니다.",
+    oneLinerEn:
+      "GPS jamming in northern Norway and the Arctic route, space-based electronic warfare and anti-satellite threats.",
+    lat: 69.65,
+    lng: 18.96,
+    placeKo: "노르웨이 북부·북극",
+    placeEn: "Northern Norway / Arctic",
+    photoId: "ru-novaya",
+    stamp: "RU-T4 · ARCTIC/SPACE",
+    baseline: "2026-12",
+    keywords: [
+      "arctic",
+      "북극",
+      "gps spoofing",
+      "gps 스푸핑",
+      "jamming",
+      "재밍",
+      "asat",
+      "대위성",
+      "anti-satellite",
+      "kosmos 2546",
+      "electronic warfare",
+      "전자전",
+      "counterspace",
+      "스푸핑",
+    ],
+    assets: ["defense", "gas", "shipping", "gold"],
+    confirmedKo:
+      "SINTEF와 텍사스대 연구팀은 2026년 10월 유럽 GPS 간섭과 함께 관측된 수상한 신호를 러시아 위성 코스모스 2546에서 보낸 것으로 위치를 좁혔습니다. 대서양위원회는 2026년 1월 보고서에서 러시아가 GPS·위성통신 재밍·스푸핑과 우주 전자전, 대위성 능력을 키운다고 정리했습니다. GMF·하이브리드 CoE 보고서는 북극에서 케이블·센서 사보타주와 GPS 교란 위협이 커지고 있다고 적었습니다.",
+    confirmedEn:
+      "In October 2026 SINTEF and University of Texas researchers traced mysterious signals seen alongside GPS interference in Europe to the Russian satellite Kosmos 2546. An Atlantic Council report in January 2026 said Russia is expanding GPS and satcom jamming, spoofing, space electronic warfare and anti-satellite capabilities. A GMF/Hybrid CoE paper described growing Arctic risks from cable and sensor sabotage and GPS jamming.",
+    unconfirmedKo:
+      "코스모스 2546 신호의 목적은 아직 확인되지 않았습니다(기술 시험 또는 통신·경보계 가능성). ASAT 실제 사용 의도는 공개 자료로 단정하지 않습니다.",
+    unconfirmedEn:
+      "The purpose of the Kosmos 2546 signals is not confirmed (technology testing or a communications/alert system are possibilities). Intent to use ASAT capabilities is not established from public sources.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "NATO", url: "https://www.nato.int/" },
+      { label: "Atlantic Council — 러시아의 우주 위협 대응 (2026-01)", url: "https://www.atlanticcouncil.org/wp-content/uploads/2026/01/countering-russian-escalation-in-space.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "러시아 위성에서 온 미스터리 신호 (SINTEF, 2026-10-21)",
+        labelEn: "SINTEF measurements trace mysterious signals to Russian satellite",
+        url: "https://www.sintef.no/en/latest-news/2026/precise-measurements-from-sintef-revealed-a-russian-satellite/",
+        source: "SINTEF",
+      },
+      {
+        labelKo: "러시아의 우주 위협 대응 (Atlantic Council, 2026-01)",
+        labelEn: "Countering Russian escalation in space",
+        url: "https://www.atlanticcouncil.org/wp-content/uploads/2026/01/countering-russian-escalation-in-space.pdf",
+        source: "Atlantic Council",
+      },
+      {
+        labelKo: "북극의 러시아·중국 하이브리드 위협 (GMF·Hybrid CoE, 2026-01)",
+        labelEn: "Bracing for a cold front: Russian and Chinese hybrid threat capabilities in the Arctic",
+        url: "https://www.gmfus.org/sites/default/files/2026-01/20260121-Hybrid-CoE-Paper-28-Bracing-for-a-cold-front-Assessing-Russian-and-Chinese-strategic-objectives-and-hybrid-threat-capabilities-in-the-Arctic-WEB.pdf",
+        source: "GMF · Hybrid CoE",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "ru-africa-corps",
+    country: "ru",
+    kind: "trend",
+    titleKo: "아프리카 군단 확장",
+    titleEn: "Africa Corps expansion",
+    oneLinerKo:
+      "와그너를 대체한 러시아 국영 아프리카 군단이 말리·니제르·수단·리비아로 넓어지며 자원·기지 접근을 노립니다.",
+    oneLinerEn:
+      "Russia's state-run Africa Corps, which replaced Wagner, spreads across Mali, Niger, Sudan and Libya for resources and base access.",
+    lat: 12.65,
+    lng: 8.0,
+    placeKo: "말리·사헬",
+    placeEn: "Mali / Sahel",
+    photoId: "ru-severodvinsk",
+    stamp: "RU-T5 · AFRICA CORPS",
+    baseline: "2026-12",
+    keywords: [
+      "africa corps",
+      "아프리카 군단",
+      "wagner",
+      "와그너",
+      "mali",
+      "말리",
+      "niger",
+      "니제르",
+      "sahel",
+      "사헬",
+      "libya",
+      "리비아",
+      "sudan",
+      "수단",
+      "guinea",
+      "기니",
+    ],
+    assets: ["gold", "defense", "oil"],
+    confirmedKo:
+      "CSIS는 2026년 5월 분석에서 말리 반군·지하디스트 연합 공세로 국방장관이 숨지고 러시아 아프리카 군단이 키달에서 밀려났다고 정리했습니다. IISS는 2026년 10월 보고서에서 러시아가 아프리카 군단 규모를 늘리며 사헬·아프리카의 뿔·북아프리카에서 군사 거점과 상시 기지 확보를 노린다고 평가했습니다. 센트리는 아프리카 군단이 기니 항만과 러시아·기니 기업을 통해 말리에 장비를 보냈다고 조사했습니다.",
+    confirmedEn:
+      "CSIS analysed in May 2026 that coordinated insurgent and jihadist attacks in Mali killed the defence minister and forced Russia's Africa Corps out of Kidal. IISS in October 2026 said Russia is enlarging the Africa Corps and seeking military access and permanent bases across the Sahel, Horn of Africa and North Africa. The Sentry investigated how Africa Corps used Guinea's port and Russian-Guinean firms to move equipment to Mali.",
+    unconfirmedKo:
+      "아프리카 군단의 실제 병력 수와 기지 건설 계획은 러시아 국방부 발표가 없으면 미확인입니다. 민간인 피해 보고는 인권단체·현지 조사 기준입니다.",
+    unconfirmedEn:
+      "Africa Corps troop numbers and base plans stay unconfirmed without Russian defence ministry statements. Civilian harm reports rest on rights groups and local investigations.",
+    primarySources: [
+      { label: "CSIS — 말리 공세와 아프리카 군단 (2026-05-05)", url: "https://www.csis.org/analysis/lessons-united-states-militant-attacks-killed-malis-defense-minister" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "말리 공세가 드러낸 아프리카 군단의 한계 (CSIS, 2026-05-05)",
+        labelEn: "Lessons for the United States in the Militant Attacks that Killed Mali's Defense Minister",
+        url: "https://www.csis.org/analysis/lessons-united-states-militant-attacks-killed-malis-defense-minister",
+        source: "CSIS",
+      },
+      {
+        labelKo: "러시아의 글로벌 사우스 접근 (Chatham House, 2026-12-10)",
+        labelEn: "Russia's outreach to the Global South",
+        url: "https://www.chathamhouse.org/sites/default/files/2026-12/2026-12-10-russia-outreach-global-south-sabanadze.pdf",
+        source: "Chatham House",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "ru-dprk-tech",
+    country: "ru",
+    kind: "trend",
+    titleKo: "대북 군사 기술 거래",
+    titleEn: "Military technology transfers to North Korea",
+    oneLinerKo:
+      "러시아가 북한에 방공·전자전·위성·핵추진잠수함 관련 기술과 데이터를 넘긴다는 공개 평가입니다.",
+    oneLinerEn:
+      "Public assessments of Russian transfers to North Korea: air defence, electronic warfare, satellites and nuclear-submarine related technology.",
+    lat: 55.7558,
+    lng: 37.6173,
+    placeKo: "모스크바",
+    placeEn: "Moscow",
+    photoId: "ru-plesetsk",
+    stamp: "RU-T6 · DPRK TECH",
+    baseline: "2026-12",
+    keywords: [
+      "dprk russia",
+      "북러",
+      "technology transfer",
+      "기술 이전",
+      "pantsir",
+      "판치르",
+      "s-400",
+      "satellite",
+      "위성",
+      "nuclear submarine",
+      "핵추진 잠수함",
+      "air defense",
+      "방공",
+    ],
+    assets: ["defense", "krwusd", "gold"],
+    confirmedKo:
+      "38 North는 2026년 5월 보고서에서 러시아가 북한의 핵추진 탄도미사일잠수함(SSBN) 추진체나 냉각·노심 부품을 넘겼을 가능성과 영변 농축 확대·신형 미사일 기술 협력을 정리했습니다. 2026년 8월에는 북한이 러시아의 차세대 핵심 군사 기술 이전과 방산 공동생산을 대가로 요구할 수 있다고 분석했습니다. 미 재무부·국무부와 EU·영국은 관련 거래를 제재 대상으로 지정해 왔습니다.",
+    confirmedEn:
+      "A 38 North report in May 2026 discussed possible Russian transfers of SSBN propulsion systems or reactor parts and expanded Yongbyon enrichment and missile cooperation. In August 2026 it assessed that Pyongyang may bargain for faster transfer of next-generation Russian military technologies and defence co-production. The US Treasury, State Department, EU and UK have designated related transactions.",
+    unconfirmedKo:
+      "구체적인 이전 품목·계약·시점은 양국 공식 발표가 없으면 미확인입니다. 기술 이전이 실제 핵추진잠수함 진수로 이어질지는 장기 변수입니다.",
+    unconfirmedEn:
+      "Specific items, contracts and dates stay unconfirmed without official statements from both governments. Whether transfers lead to an operational nuclear-powered submarine is a long-term variable.",
+    primarySources: [
+      { label: "38 North — 북한 확장 핵단지 속 러시아 연결고리 (2026-05-13)", url: "https://www.38north.org/2026/05/tracing-russian-linkages-in-north-koreas-expanding-nuclear-complex/" },
+      { label: "38 North — 모스크바와 끝까지? (2026-08-25)", url: "https://www.38north.org/2026/08/all-the-way-with-moscow-pyongyangs-strategic-calculations-in-support-of-russias-war/" },
+      { label: "UN 안보리 1718 제재위원회", url: "https://www.un.org/securitycouncil/sanctions/1718" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "북한 확장 핵단지 속 러시아 연결고리 (2026-05-13)",
+        labelEn: "Tracing Russian Linkages in North Korea's Expanding Nuclear Complex",
+        url: "https://www.38north.org/2026/05/tracing-russian-linkages-in-north-koreas-expanding-nuclear-complex/",
+        source: "38 North",
+      },
+      {
+        labelKo: "모스크바와 끝까지? (2026-08-25)",
+        labelEn: "All the Way With Moscow? Pyongyang's Strategic Calculations",
+        url: "https://www.38north.org/2026/08/all-the-way-with-moscow-pyongyangs-strategic-calculations-in-support-of-russias-war/",
+        source: "38 North",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "ir-hormuz-mines",
+    country: "ir",
+    kind: "maritime",
+    titleKo: "호르무즈 해상 차단·기뢰·드론",
+    titleEn: "Hormuz closure threat: mines, drones and shipping disruption",
+    oneLinerKo:
+      "2026년 2월 미·이스라엘-이란 전쟁 뒤 호르무즈에 깔린 기뢰와 통항 차단, 드론·미사일 위협이 남긴 위험입니다.",
+    oneLinerEn:
+      "Mines laid after the February 2026 US–Israeli war with Iran, blocked transits, and remaining drone and missile threats.",
+    lat: 26.57,
+    lng: 56.25,
+    placeKo: "이란-오만 호르무즈 해협",
+    placeEn: "Strait of Hormuz",
+    photoId: "ir-hormuz",
+    stamp: "IR-T1 · HORMUZ",
+    baseline: "2026-12",
+    keywords: [
+      "hormuz",
+      "호르무즈",
+      "mines",
+      "기뢰",
+      "해상 차단",
+      "blockade",
+      "tanker",
+      "유조선",
+      "drone",
+      "드론",
+      "shipping",
+      "통항",
+      "centcom",
+      "explosive boat",
+    ],
+    assets: ["oil", "gas", "shipping", "gold"],
+    confirmedKo:
+      "스팀슨 센터는 2026년 3월 호르무즈에 수십 기 기뢰가 깔렸다는 추정과 이란의 기뢰전 준비를 정리했습니다. 채텀하우스는 2026년 6월 중심 항로 주변에 4개 의심 기뢰구역이 있고 통항이 하루 평균 약 25척으로 줄어 전쟁 전 약 125척보다 크게 낮다고 적었습니다. 미 중부사령부는 2026년 8월 말 국제 항로의 기뢰를 모두 제거했다고 발표했지만, 센터포마리타임스트래티지는 이란이 재기뢰를 시도하고 있다고 전했습니다.",
+    confirmedEn:
+      "In March 2026 the Stimson Center laid out estimates that roughly a dozen mines had been laid in the Strait of Hormuz and Iran's long-planned mine warfare. Chatham House said in June 2026 that four suspected minefield areas surrounded the main lanes and daily transits had fallen to about 25 vessels from about 125 before the war. US Central Command said in late August 2026 it had cleared all mines from international shipping lanes, while the Center for Maritime Strategy reported Iranian attempts to re-mine the route.",
+    unconfirmedKo:
+      "이란이 남긴 기뢰의 정확한 수와 위치는 이란 당국이 공개하지 않았습니다. 통항 재개 일정과 보험료는 선주·해운 기관 발표로 확인해야 합니다.",
+    unconfirmedEn:
+      "Iran has not publicly confirmed the number or location of remaining mines. The timetable for restored transit and insurance rates must be checked in shipowner and shipping-agency statements.",
+    primarySources: [
+      { label: "스팀슨 센터 — 이란 기뢰 부설 (2026-03-23)", url: "https://www.stimson.org/2026/five-things-to-know-about-iranian-minelaying/" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CSIS — 이란 군사력 재건 막기 (2026-06-23)", url: "https://www.csis.org/analysis/preventing-irans-military-reconstitution" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "이란 기뢰 부설 다섯 가지 (Stimson, 2026-03-23)",
+        labelEn: "Five Things to Know About Iranian Minelaying",
+        url: "https://www.stimson.org/2026/five-things-to-know-about-iranian-minelaying/",
+        source: "Stimson Center",
+      },
+      {
+        labelKo: "워싱턴의 대기뢰 각성 (Center for Maritime Strategy, 2026-10-15)",
+        labelEn: "Washington's Counter-Mine Wakeup Call",
+        url: "https://centerformaritimestrategy.org/publications/washingtoncounterminewakeupcall/",
+        source: "Center for Maritime Strategy",
+      },
+      {
+        labelKo: "호르무즈 위협 평가 (JINSA, 2026-03-19)",
+        labelEn: "Scared Strait: Ending Iran's Threats to Hormuz and the Gulf",
+        url: "https://jinsa.org/jinsa_report/scared-strait-ending-irans-threats-to-hormuz-and-the-gulf/",
+        source: "JINSA",
+      },
+      {
+        labelKo: "이란, 호르무즈 재개방 제안 (AA, 2026-11-03)",
+        labelEn: "Iran says talks with Saudi Arabia continue",
+        url: "https://www.aa.com.tr/en/middle-east/iran-says-talks-with-saudi-arabia-continue-seeks-regional-security-free-of-foreign-military-presence-/4109580",
+        source: "Anadolu Agency",
+      },
+    ],
+    issueId: "iran-hormuz",
+  },
+  {
+    id: "ir-iaea-tension",
+    country: "ir",
+    kind: "nuclear",
+    titleKo: "핵시설·IAEA 사찰 긴장",
+    titleEn: "Nuclear sites and IAEA inspection standoff",
+    oneLinerKo:
+      "2026년 2월 전쟁 뒤 IAEA 사찰이 거의 끊긴 가운데 이란 농축 우라늄 재고와 시설 상태가 확인되지 않고 있습니다.",
+    oneLinerEn:
+      "After the February 2026 war IAEA inspections have all but stopped, leaving Iran's enriched uranium stockpile and site status unverified.",
+    lat: 33.725,
+    lng: 51.725,
+    placeKo: "이스파한주 나탄즈",
+    placeEn: "Natanz, Isfahan Province",
+    photoId: "ir-natanz",
+    stamp: "IR-T2 · IAEA",
+    baseline: "2026-12",
+    keywords: [
+      "iaea",
+      "natanz",
+      "나탄즈",
+      "fordow",
+      "포르도",
+      "enrichment",
+      "농축",
+      "safeguards",
+      "사찰",
+      "inspections",
+      "원자력",
+      "nuclear",
+      "grossi",
+      "그로시",
+    ],
+    assets: ["oil", "defense", "gold"],
+    confirmedKo:
+      "IAEA 2026년 6월 이사회 보고서(GOV/2026/33)는 2026년 2월 28일 미·이스라엘 공격 이후 부셰르를 제외한 이란 핵시설에서 사찰이 거의 이뤄지지 못했고, 농축 우라늄 재고 규모·위치·농축도와 원심분리기 보유량을 확인할 수 없다고 적었습니다. 2025년 6월 공격 전까지 60% 농축 우라늄이 440.9kg 있었다고 IAEA는 추정했습니다. 2026년 10월 이사회는 이란의 불이행을 안보리에 보고하기로 의결했습니다.",
+    confirmedEn:
+      "IAEA board report GOV/2026/33 (June 2026) said that since the US–Israeli attacks of 28 February 2026 the Agency had been unable to conduct safeguards activities at all Iranian nuclear sites except Bushehr and could not verify the size, location, enrichment level or whereabouts of the enriched uranium stockpile or centrifuge inventory. The IAEA estimated 440.9 kg of uranium enriched to 60% existed before the June 2025 attacks. In October 2026 the IAEA board decided to report Iran's non-compliance to the UN Security Council.",
+    unconfirmedKo:
+      "이란은 2025년 6월 이후 우라늄 재고 위치와 시설 피해를 제대로 신고하지 않았습니다. 핵무기 개발 단계와 '핵 문턱' 시점은 공개 자료만으로 판단할 수 없습니다.",
+    unconfirmedEn:
+      "Iran has not fully declared the stockpile's location or facility damage since June 2025. The stage of weapons development and any nuclear breakout timeline cannot be judged from public sources.",
+    primarySources: [
+      { label: "IAEA 이란 사찰·검증 보고서 (GOV/2026/33)", url: "https://www.iaea.org/sites/default/files/gov2026-33.pdf" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "IAEA 이란 사찰·검증 보고서 (GOV/2026/33)",
+        labelEn: "Implementation of the NPT Safeguards Agreement — Iran (GOV/2026/33)",
+        url: "https://www.iaea.org/sites/default/files/gov2026-33.pdf",
+        source: "IAEA",
+      },
+      {
+        labelKo: "IAEA 이란 보고서 분석 (ISIS, 2026-06-09)",
+        labelEn: "Analysis of IAEA Iran Verification and Monitoring Reports — June 2026",
+        url: "https://isis-online.org/uploads/isis-reports/documents/Analysis-of-June-2026-IAEA-Iran-Reports_Final.pdf",
+        source: "ISIS",
+      },
+      {
+        labelKo: "IAEA, 이란을 안보리에 보고 (Arms Control Association, 2026-10)",
+        labelEn: "IAEA Reports Iran to UN Security Council",
+        url: "https://www.armscontrol.org/act/2026-10/news/iaea-reports-iran-un-security-council",
+        source: "Arms Control Association",
+      },
+      {
+        labelKo: "CRS — 이란 핵 프로그램과 국제 의무 (2026-09-29)",
+        labelEn: "Iran's Nuclear Program: Tehran's Compliance with International Obligations",
+        url: "https://www.everycrsreport.com/files/2026-09-29_R40094_8fdf3174c9e28fb32c921967dbb7f8f41e66f3da.pdf",
+        source: "CRS",
+      },
+    ],
+    issueId: "iran-hormuz",
+  },
+  {
+    id: "ir-proxies",
+    country: "ir",
+    kind: "trend",
+    titleKo: "대리세력 재정비(시리아 공백·후티·헤즈볼라)",
+    titleEn: "Proxy network reshuffle: Syria vacuum, Houthis and Hezbollah",
+    oneLinerKo:
+      "아사드 정권 붕괴와 2026년 이란 전쟁 뒤 대리세력이 약해졌지만 후티·헤즈볼라·이라크 민병대가 다시 위치를 잡는 중입니다.",
+    oneLinerEn:
+      "Proxy forces weakened after Assad's fall and the 2026 war on Iran, but Houthis, Hezbollah and Iraqi militias are repositioning.",
+    lat: 33.89,
+    lng: 35.5,
+    placeKo: "베이루트·레반트",
+    placeEn: "Beirut / Levant",
+    photoId: "ir-hormuz",
+    stamp: "IR-T3 · PROXIES",
+    baseline: "2026-12",
+    keywords: [
+      "proxies",
+      "대리세력",
+      "hezbollah",
+      "헤즈볼라",
+      "houthi",
+      "후티",
+      "axis of resistance",
+      "저항의 축",
+      "militia",
+      "민병대",
+      "syria",
+      "시리아",
+      "red sea",
+      "홍해",
+    ],
+    assets: ["oil", "shipping", "defense", "gold"],
+    confirmedKo:
+      "국제위기그룹은 2026년 10월 글에서 2023년 10월 이후 하마스·헤즈볼라 약화와 아사드 정권 붕괴, 2026년 2월 미·이스라엘-이란 전쟁으로 이란의 대리세력망이 크게 바뀌어 이란이 직접 통제하는 미사일·드론·호르무즈 차단 능력에 더 무게를 둔다고 분석했습니다. 벨퍼센터는 2026년 4월 보고서에서 헤즈볼라 손실과 시리아 통로 붕괴, 이라크 민병대 분열을 구조적 약화로 평가했습니다. ODNI는 이란이 해운을 겨냥하는 후티를 통해 홍해 위협을 유지한다고 적었습니다.",
+    confirmedEn:
+      "The International Crisis Group wrote in October 2026 that Hamas and Hezbollah losses, the fall of Assad and the February 2026 US–Israeli war against Iran reshaped Tehran's network, with Iran putting more weight on its own missiles, drones and Hormuz leverage. Belfer Center in April 2026 called the proxy model structurally degraded after Hezbollah's losses, the collapse of the Syrian corridor and Iraqi militia fragmentation. ODNI notes Iran values the Houthis' threat to Red Sea shipping.",
+    unconfirmedKo:
+      "각 조직의 현재 전력 규모와 이란의 실제 지시 관계는 공개 정보로 단정하기 어렵습니다. 시리아에서 이란 영향력이 다시 커질지는 미확인입니다.",
+    unconfirmedEn:
+      "Present strength of each group and the degree of Iranian command are hard to establish from public sources. Whether Iranian influence recovers in Syria is unconfirmed.",
+    primarySources: [
+      { label: "CFR — 이란 지도부 전환 보고서 (2026-02-24)", url: "https://www.cfr.org/reports/leadership-transition-in-iran" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CSIS — 이란 군사력 재건 막기 (2026-06-23)", url: "https://www.csis.org/analysis/preventing-irans-military-reconstitution" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "이란 대리세력 모델의 약화 (Belfer Center, 2026-04-01)",
+        labelEn: "The Degradation of Iran's Proxy Model",
+        url: "https://www.belfercenter.org/research-analysis/degradation-irans-proxy-model",
+        source: "Belfer Center",
+      },
+      {
+        labelKo: "이란의 불확실한 전환 (Stimson, 2026-02-12)",
+        labelEn: "Iran's Uncertain Transition: From the Streets to a Strongman",
+        url: "https://www.stimson.org/2026/irans-uncertain-transition-from-the-streets-to-a-strongman-2/",
+        source: "Stimson Center",
+      },
+      {
+        labelKo: "이란 군사력 재건 막기 (CSIS, 2026-06-23)",
+        labelEn: "Preventing Iran's military reconstitution",
+        url: "https://www.csis.org/analysis/preventing-irans-military-reconstitution",
+        source: "CSIS",
+      },
+    ],
+    issueId: "iran-hormuz",
+  },
+  {
+    id: "ir-oil-laundering",
+    country: "ir",
+    kind: "maritime",
+    titleKo: "말라카→산둥 원유 세탁",
+    titleEn: "Malacca-to-Shandong oil laundering",
+    oneLinerKo:
+      "이란산 원유가 말라카 해협과 선박 간 환적, 선명·선적 서류 세탁을 거쳐 중국 산둥 지역 소형 정유소로 들어가는 경로입니다.",
+    oneLinerEn:
+      "Iranian crude moving through the Malacca Strait and ship-to-ship transfers, with falsified names and papers, to independent teapot refineries in Shandong.",
+    lat: 37.4,
+    lng: 118.9,
+    placeKo: "중국 산둥성",
+    placeEn: "Shandong Province, China",
+    photoId: "ir-kharg",
+    stamp: "IR-T4 · OIL LAUNDERING",
+    baseline: "2026-12",
+    keywords: [
+      "shandong",
+      "산둥",
+      "teapot",
+      "소형 정유",
+      "정유소",
+      "oil laundering",
+      "원유 세탁",
+      "shipping",
+      "환적",
+      "sts",
+      "malacca",
+      "말라카",
+      "sanctions",
+      "제재",
+      "shadow fleet",
+    ],
+    assets: ["oil", "shipping", "gold"],
+    confirmedKo:
+      "미 재무부 해외자산통제국(OFAC)은 2026년 4월 28일 경보에서 중국이 이란 원유 수출의 약 90%를 사들이고 산둥성 독립 티팟 정유소들이 대부분을 처리한다고 밝혔습니다. OFAC는 역외 회사·중개인·그림자 선단을 통한 해상 환적, 허위 서류, 선박 신원 조작 수법을 적고 2025년 3월 이후 여러 중국 티팟 정유소를 제재 명단에 올렸다고 밝혔습니다. 미 국무부는 2026년 5월 의회 보고서에서 이란산 석유·석유화학 제재 집행 실적을 정리했습니다.",
+    confirmedEn:
+      "On 28 April 2026 OFAC alerted financial institutions that China buys about 90% of Iran's oil exports, mostly through independent teapot refineries in Shandong, and described evasion via front companies, brokers and a shadow fleet using ship-to-ship transfers, falsified documents and vessel identity manipulation; it said it has designated several Chinese teapot refineries since March 2025. The State Department's May 2026 report to Congress detailed enforcement against Iranian oil and petrochemical exports.",
+    unconfirmedKo:
+      "개별 정유소의 이란 원유 구매량과 실제 결제 경로는 상업 기록·제재 공시가 확인되지 않으면 미확인입니다. 이란·중국 당국은 제재를 인정하지 않습니다.",
+    unconfirmedEn:
+      "Individual refineries' purchase volumes and payment routes stay unconfirmed without commercial records or designations. Iranian and Chinese authorities do not accept the sanctions.",
+    primarySources: [
+      { label: "미 재무부 OFAC — 중국 티팟 정유소 경보 (2026-04-28)", url: "https://home.treasury.gov/news/press-releases/sb0476" },
+      { label: "미 국무부 — 이란 원유 대중 수출 차단 노력 (2026-05)", url: "https://www.state.gov/wp-content/uploads/2026/05/Report-Efforts-to-Eliminate-Irans-Illicit-Oil-and-Petrochemical-Exports-to-the-PRC-007336-.pdf" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "미 재무부 — 중국 티팟 정유소 제재 위험 경보 (2026-04-28)",
+        labelEn: "Treasury Warns of Sanctions Risks Linked to China-Based Independent Teapot Oil Refineries",
+        url: "https://home.treasury.gov/news/press-releases/sb0476",
+        source: "U.S. Department of the Treasury",
+      },
+      {
+        labelKo: "중국 티팟 정유소와 이란 (CNN, 2026-05-12)",
+        labelEn: "The network of Chinese teapot refineries funding Iran",
+        url: "https://www.cnn.com/2026/05/12/china/china-oil-refineries-iran-xi-trump-intl-hnk-dst",
+        source: "CNN",
+      },
+      {
+        labelKo: "미 국무부 — 이란 불법 원유 수출 차단 (2026-05)",
+        labelEn: "Efforts to Eliminate Iran's Illicit Oil and Petrochemical Exports to the PRC",
+        url: "https://www.state.gov/wp-content/uploads/2026/05/Report-Efforts-to-Eliminate-Irans-Illicit-Oil-and-Petrochemical-Exports-to-the-PRC-007336-.pdf",
+        source: "U.S. Department of State",
+      },
+      {
+        labelKo: "USCC — 중국의 제재 회피 조장 (2025-11)",
+        labelEn: "China's Facilitation of Sanctions and Export Control Evasion",
+        url: "https://www.uscc.gov/sites/default/files/2025-11/Chinas_Facilitation_of_Sanctions_and_Export_Control_Evasion.pdf",
+        source: "USCC",
+      },
+    ],
+    issueId: "iran-hormuz",
+  },
+  {
+    id: "ir-internal",
+    country: "ir",
+    kind: "trend",
+    titleKo: "내부 에너지난·시위",
+    titleEn: "Internal strain: energy shortages and protests",
+    oneLinerKo:
+      "전쟁 피해와 인플레이션, 관리 실패가 겹치며 이란 안에서 다시 시위와 강경 통제가 이어지는 축입니다.",
+    oneLinerEn:
+      "War damage, inflation and mismanagement are bringing new protests and hardline control inside Iran.",
+    lat: 35.6892,
+    lng: 51.389,
+    placeKo: "테헤란",
+    placeEn: "Tehran",
+    photoId: "ir-bushehr",
+    stamp: "IR-T5 · INTERNAL",
+    baseline: "2026-12",
+    keywords: [
+      "iran protests",
+      "시위",
+      "이란 시위",
+      "inflation",
+      "인플레이션",
+      "energy crisis",
+      "에너지난",
+      "khamenei",
+      "하메네이",
+      "mojtaba",
+      "모지타바",
+      "succession",
+      "후계",
+      "pezeshkian",
+      "페제시키안",
+    ],
+    assets: ["oil", "gold", "eurusd"],
+    confirmedKo:
+      "ODNI 2026 연례위협평가는 이란 경제가 저성장·환율 변동·높은 인플레이션에 시달리고 2022·2023·2025~2026년 대규모 시위 같은 내부 불안이 다시 터질 수 있다고 평가했습니다. 미들이스트인스티튜트는 2026년 9월 전쟁 뒤 권력 투쟁이 개혁파 대 강경파에서 체제 내부의 실용 안보파와 이념 강경파 사이로 옮겨갔다고 정리했습니다. 스팀슨센터는 2025년 말 시위에 대한 강경 진압 뒤 체제가 강제력으로 버티는 상태라고 분석했습니다.",
+    confirmedEn:
+      "The ODNI 2026 threat assessment said Iran's economy faces low growth, exchange-rate volatility and high inflation, and that discontent could trigger further unrest like the wide protests of 2022, 2023 and 2025–2026. The Middle East Institute wrote in September 2026 that after the war the power struggle shifted from reformists versus hardliners to pragmatic security insiders versus ideological hardliners. Stimson Center analysed that after the crackdown on late-2025 protests the system is holding on through coercion.",
+    unconfirmedKo:
+      "최고지도자 후계 구도와 각 파벌의 실제 권력 비중은 공개 연설·보도로만 추정합니다. 시위 규모와 사상자 수치는 독립 집계가 없으면 미확인입니다.",
+    unconfirmedEn:
+      "The succession balance and each faction's real weight are inferred only from public speeches and reports. Protest size and casualty figures stay unconfirmed without independent counts.",
+    primarySources: [
+      { label: "CFR — 이란 지도부 전환 보고서 (2026-02-24)", url: "https://www.cfr.org/reports/leadership-transition-in-iran" },
+      { label: "스팀슨 센터 — 이란의 불확실한 전환 (2026-02-12)", url: "https://www.stimson.org/2026/irans-uncertain-transition-from-the-streets-to-a-strongman-2/" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "테헤란에서 지금 누가 권력을 쥐고 있나 (MEI, 2026-09-28)",
+        labelEn: "Iranian Domestic Politics: Who Is Really in Charge in Tehran Now?",
+        url: "https://mei.edu/publication/iranian-domestic-politics-who-is-really-in-charge-in-tehran-now/",
+        source: "Middle East Institute",
+      },
+      {
+        labelKo: "이란의 불확실한 전환 (Stimson, 2026-02-12)",
+        labelEn: "Iran's Uncertain Transition: From the Streets to a Strongman",
+        url: "https://www.stimson.org/2026/irans-uncertain-transition-from-the-streets-to-a-strongman-2/",
+        source: "Stimson Center",
+      },
+      {
+        labelKo: "하메네이 이후 — 이란 지도부 전환 (CFR, 2026-02-24)",
+        labelEn: "After Khamenei: Planning for Iran's Leadership Transition",
+        url: "https://www.cfr.org/reports/leadership-transition-in-iran",
+        source: "CFR",
+      },
+      {
+        labelKo: "모지타바 하메네이는 어떻게 최고지도자가 됐나 (2026-03-11)",
+        labelEn: "How Mojtaba Khamenei Became the Supreme Leader",
+        url: "https://www.irananalytica.org/p/how-mojtaba-khamenei-became-the-supreme",
+        source: "Iran Analytica",
       },
     ],
     issueId: "crink-bloc",
@@ -1053,6 +3004,12 @@ export type CrinkDiplomacyCard = {
   placeEn: string;
   photoId: string;
   stamp: string;
+  /** 카드 기준 시점 YYYY-MM(또는 YYYY). 2025-01 이후는 최신 동향, 그 전은 참고 도감 */
+  baseline: string;
+  /** 장문 심층 기사·리포트 (HTTP 200 확인 URL만) */
+  deepReads?: readonly CrinkDeepRead[];
+  /** 첩보전 탭(ESPIONAGE_CARDS)의 연결 사건 id */
+  espionageCardIds?: readonly string[];
   keywords: readonly string[];
   assets: readonly CrinkAssetId[];
   confirmedKo: string;
@@ -1080,6 +3037,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Rajin–Khasan border corridor",
     photoId: "dip-kp-ru",
     stamp: "DIP-01 · KP↔RU",
+    baseline: "2024",
     keywords: ["north korea russia", "dprk russia", "북러", "김정은 푸틴", "putin kim", "rajin", "나진", "khasan", "하산", "두만강"],
     assets: ["defense", "oil", "krwusd"],
     confirmedKo: "러시아와 북한은 2024년 6월 평양에서 포괄적 전략 동반자 관계 조약에 서명했습니다.",
@@ -1089,6 +3047,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "Kremlin — 평양 정상회담", url: "http://en.kremlin.ru/" },
       { label: "38 North", url: "https://www.38north.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "모스크바와 끝까지? 북한의 대러 지원 계산 (2026-08-25)",
+        labelEn: "All the Way With Moscow? Pyongyang's Strategic Calculations",
+        url: "https://www.38north.org/2026/08/all-the-way-with-moscow-pyongyangs-strategic-calculations-in-support-of-russias-war/",
+        source: "38 North",
+      },
+      {
+        labelKo: "북한 확장 핵단지 속 러시아 연결고리 추적 (2026-05-13)",
+        labelEn: "Tracing Russian Linkages in North Korea's Expanding Nuclear Complex",
+        url: "https://www.38north.org/2026/05/tracing-russian-linkages-in-north-koreas-expanding-nuclear-complex/",
+        source: "38 North",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1108,6 +3080,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Great Hall of the People, Beijing",
     photoId: "dip-kp-cn",
     stamp: "DIP-02 · KP↔CN",
+    baseline: "2026-12",
     keywords: ["kim jong un china", "김정은 방중", "북중", "north korea china", "dprk china", "시진핑 김정은", "xi jinping kim"],
     assets: ["defense", "krwusd", "gold"],
     confirmedKo: "2026년 12월 북한 수행단의 방중 보도가 있었고, 통일부·연구기관이 수행 인물을 공개했습니다.",
@@ -1117,6 +3090,26 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "중국 외교부", url: "https://www.fmprc.gov.cn/eng/" },
       { label: "38 North", url: "https://www.38north.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "김정은 방중 수행단 — 누가 함께 갔나 (2026-12-02)",
+        labelEn: "Who is accompanying Kim Jong Un on his state visit to China?",
+        url: "https://www.straitstimes.com/asia/who-is-accompanying-north-korean-leader-kim-jong-un-on-his-state-visit-to-china",
+        source: "The Straits Times",
+      },
+      {
+        labelKo: "김정은 베이징 수행단이 말하는 의제 (2026-12-02)",
+        labelEn: "Kim Jong-un's Beijing entourage signals economy and geopolitics",
+        url: "https://www.scmp.com/news/china/diplomacy/article/3376552/kim-jong-uns-beijing-entourage-signals-economy-and-geopolitics-top-pyongyangs-agenda",
+        source: "SCMP",
+      },
+      {
+        labelKo: "김정은 방중 수행단 분석 (2026-12-02)",
+        labelEn: "Who's who in Kim Jong Un's entourage",
+        url: "https://www.nknews.org/2026/12/whos-who-in-kim-jong-uns-entourage-for-his-first-state-visit-to-china/",
+        source: "NK News",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1136,6 +3129,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Moscow–Beijing axis",
     photoId: "dip-xi-putin",
     stamp: "DIP-03 · CN↔RU",
+    baseline: "2024",
     keywords: ["xi putin", "시진핑 푸틴", "중러", "china russia", "power of siberia", "시베리아의 힘", "no limits", "무제한"],
     assets: ["gas", "oil", "defense"],
     confirmedKo: "중국과 러시아는 정상회담에서 '무제한' 파트너십을 선언했고, 가스관·에너지 거래와 합동 군사 순찰을 이어 왔습니다.",
@@ -1145,6 +3139,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "Kremlin — Russia–China talks", url: "http://en.kremlin.ru/" },
       { label: "CSIS — China–Russia", url: "https://www.csis.org/programs/russia-and-eurasia-program" },
+    ],
+    deepReads: [
+      {
+        labelKo: "제재 속 러시아의 중국 의존 (CSIS, 2026-10-09)",
+        labelEn: "Russia's Turn to China Under Sanctions",
+        url: "https://www.csis.org/analysis/russias-turn-china-under-sanctions",
+        source: "CSIS",
+      },
+      {
+        labelKo: "미 의회, 러시아 제재 법제화하면? (CSIS, 2026-08-10)",
+        labelEn: "What Happens if Congress Codifies Russia Sanctions?",
+        url: "https://www.csis.org/analysis/what-happens-if-congress-codifies-russia-sanctions",
+        source: "CSIS",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1164,6 +3172,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Central Asia, Kazakhstan",
     photoId: "dip-brics",
     stamp: "DIP-04 · FRICTION",
+    baseline: "2024",
     keywords: ["central asia", "중앙아", "중앙아시아", "arctic", "북극항로", "nsr", "kazakhstan", "카자흐", "kyrgyz", "우즈베키스탄"],
     assets: ["gas", "shipping", "gold"],
     confirmedKo: "중국은 중앙아 가스관·철도·항만에 투자하고 있고, 러시아는 북극항로 통행 규정과 쇄빙선을 쥐고 있습니다.",
@@ -1192,6 +3201,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Southern Caspian (Anzali–Astrakhan)",
     photoId: "dip-iran-talks",
     stamp: "DIP-05 · IR↔RU",
+    baseline: "2024",
     keywords: ["iran russia", "이란 러시아", "이란-러시아", "caspian", "카스피해", "anzali", "안잘리", "astrakhan", "아스트라한", "shahed", "샤헤드"],
     assets: ["oil", "gas", "defense"],
     confirmedKo: "이란과 러시아는 카스피해 항로와 에너지·운송 협력을 확대해 왔고, 서방은 드론·부품 이전을 제재 대상으로 지목했습니다.",
@@ -1220,6 +3230,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Hormuz–Shandong tanker route",
     photoId: "dip-iran-saudi-china",
     stamp: "DIP-06 · CN↔IR",
+    baseline: "2024",
     keywords: ["china iran", "중국 이란", "중이", "iran oil china", "이란 원유", "teapot", "티폿", "산둥", "shandong"],
     assets: ["oil", "shipping", "gold"],
     confirmedKo: "중국은 이란산 원유의 주요 매수국이며, 이란과 25년 협력 협정을 맺었습니다.",
@@ -1229,6 +3240,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "EIA — Iran", url: "https://www.eia.gov/international/analysis/country/IRN" },
       { label: "CSIS ChinaPower", url: "https://chinapower.csis.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "미 재무부, 중국 티팟 정유소 제재 위험 경보 (2026-04-28)",
+        labelEn: "Treasury warns of sanctions risks linked to China-based teapot refineries",
+        url: "https://home.treasury.gov/news/press-releases/sb0476",
+        source: "U.S. Department of the Treasury",
+      },
+      {
+        labelKo: "중국 티팟 정유소와 이란 원유 (CNN, 2026-05-12)",
+        labelEn: "The network of Chinese teapot refineries funding Iran",
+        url: "https://www.cnn.com/2026/05/12/china/china-oil-refineries-iran-xi-trump-intl-hnk-dst",
+        source: "CNN",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1248,6 +3273,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Tehran–Riyadh–Beijing channel",
     photoId: "dip-iran-saudi-china",
     stamp: "DIP-07 · IR↔SA",
+    baseline: "2025",
     keywords: ["iran saudi", "이란 사우디", "이란-사우디", "riyadh tehran", "베이징 합의", "normalization", "정상화", "trilateral committee"],
     assets: ["oil", "gas", "shipping"],
     confirmedKo: "2023년 3월 중국 중재로 이란과 사우디가 대사관 재개방과 안보 협력 재개에 합의했고, 2025년 삼자 위원회 회의가 보도됐습니다.",
@@ -1257,6 +3283,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "중국 외교부 — 2023 베이징 합의", url: "https://www.fmprc.gov.cn/eng/" },
       { label: "Wikimedia Commons — 2025 삼자 위원회", url: "https://commons.wikimedia.org/wiki/File:Meeting_of_the_joint_trilateral_committee_of_Iran,_Saudi_Arabia_and_China_12_(2025)_Tasnim.jpg" },
+    ],
+    deepReads: [
+      {
+        labelKo: "사우디, 이란에 파트너십 요구 — 말이 아닌 행동 (2026-12-06)",
+        labelEn: "Saudi Arabia seeks partnership with Iran but demands action",
+        url: "https://www.middleeasteye.net/news/saudi-arabia-seeks-partnership-iran-demands-action-and-not-just-words",
+        source: "Middle East Eye",
+      },
+      {
+        labelKo: "이란, 사우디와 대화 계속 — 역외 군사 주둔 없는 지역 안보 (2026-11-03)",
+        labelEn: "Iran says talks with Saudi Arabia continue",
+        url: "https://www.aa.com.tr/en/middle-east/iran-says-talks-with-saudi-arabia-continue-seeks-regional-security-free-of-foreign-military-presence-/4109580",
+        source: "Anadolu Agency",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1276,6 +3316,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Woodside / APEC summit channel",
     photoId: "dip-uscn",
     stamp: "DIP-08 · US↔CN",
+    baseline: "2024",
     keywords: ["us china", "미중", "미·중", "biden xi", "trump xi", "핫라인", "hotline", "apg", "정상회담", "trade talks", "무역 협상"],
     assets: ["tsmc", "krwusd", "oil"],
     confirmedKo: "미국과 중국은 2023년 우드사이드와 2024년 APEC에서 정상회담을 열고 군사 소통 복구에 합의했습니다.",
@@ -1285,6 +3326,26 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "The White House", url: "https://www.whitehouse.gov/" },
       { label: "중국 외교부", url: "https://www.fmprc.gov.cn/eng/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "트럼프, 시진핑에게 미국산 칩 수출 확대 의사 (2026-12-16)",
+        labelEn: "Trump tells Xi US is willing to export more chips to China",
+        url: "https://www.cnbc.com/2026/12/16/us-export-more-chips-china.html",
+        source: "CNBC",
+      },
+      {
+        labelKo: "미중, 관세 휴전 연장 논의 (2026-12-17)",
+        labelEn: "U.S. and China working to extend trade truce",
+        url: "https://www.nbcnews.com/world/china/us-china-working-extend-trade-truce-beijing-says-rcna615116",
+        source: "NBC News · Reuters",
+      },
+      {
+        labelKo: "트럼프-시진핑 G20 회동 (2026-12-17)",
+        labelEn: "Trump-Xi G20 Meeting Projects Harmony, Skirts Tough Issues",
+        url: "https://www.rferl.org/a/trump-xi-china-us-relations-dinner/33922600.html",
+        source: "RFE/RL",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1304,6 +3365,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Anchorage, Alaska, United States",
     photoId: "dip-usru-alaska",
     stamp: "DIP-09 · US↔RU",
+    baseline: "2025",
     keywords: ["trump putin", "미러", "미·러", "alaska", "앵커리지", "우크라이나 종전", "ceasefire", "peace plan", "종전 협상", "휴전"],
     assets: ["oil", "gas", "krwusd", "gold"],
     confirmedKo: "2025년 8월 트럼프와 푸틴이 앵커리지에서 정상회담을 열었고, 이후 종전·휴전 조건을 둔 접촉이 보도됐습니다.",
@@ -1313,6 +3375,26 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "The White House", url: "https://www.whitehouse.gov/" },
       { label: "Kremlin", url: "http://en.kremlin.ru/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "우크라이나 평화 협상·제재 완화 틀 (2026-12-06)",
+        labelEn: "Ukraine peace talks plan includes path to ease sanctions",
+        url: "https://www.politico.eu/article/europe-ukraine-peace-talks-russia-sanctions-framework/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "미 국무부, 유럽 안보 틀과 평화 협상 추진 (2026-12-18)",
+        labelEn: "US pushing ahead on European security framework, Russia-Ukraine peace talks",
+        url: "https://www.voanews.com/a/state-dept-to-voa-us-pushing-ahead-on-european-security-framework-russia-ukraine-peace-talks-after-g20-differences-on-ending-war/8237508.html",
+        source: "VOA",
+      },
+      {
+        labelKo: "모스크바에서 본 우크라이나 평화 과정 (2026-12)",
+        labelEn: "The Ukraine peace process, seen from Moscow",
+        url: "https://mondediplo.com/2026/12/04ukraine",
+        source: "Le Monde diplomatique",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1332,6 +3414,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Singapore (2018 summit)",
     photoId: "dip-usnk-summit",
     stamp: "DIP-10 · US↔KP",
+    baseline: "2024",
     keywords: ["trump kim", "미북", "미·북", "denuclearization", "비핵화", "singapore summit", "북미 대화", "북미 정상"],
     assets: ["krwusd", "defense", "gold"],
     confirmedKo: "2018년 6월 싱가포르에서 미북 정상회담이 열렸고, 양국은 비핵화·관계 정상화 원칙을 담은 공동성명에 서명했습니다.",
@@ -1341,6 +3424,14 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "The White House", url: "https://www.whitehouse.gov/" },
       { label: "38 North", url: "https://www.38north.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "2026년의 창 — 미북 외교 불씨 (2026-02-12)",
+        labelEn: "The 2026 Window: Can the Ember of US-North Korea Diplomacy Still Catch Fire?",
+        url: "https://www.38north.org/2026/02/the-2026-window-can-the-ember-of-us-north-korea-diplomacy-still-catch-fire/",
+        source: "38 North",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1360,6 +3451,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Panmunjom / Pyongyang",
     photoId: "dip-usnk-summit",
     stamp: "DIP-11 · KR↔KP",
+    baseline: "2024",
     keywords: ["남북", "남북대화", "이재명", "김정은", "inter-korean", "판문점", "평양 공동선언", "남북 정상"],
     assets: ["krwusd", "defense"],
     confirmedKo: "2018년 판문점 선언과 평양 공동선언에서 남북은 군사 긴장 완화와 교류 재개에 합의했습니다.",
@@ -1369,6 +3461,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "통일부", url: "https://www.unikorea.go.kr/" },
       { label: "38 North", url: "https://www.38north.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "평화 우선 — 서울의 두 국가 해법 (2026-09-18)",
+        labelEn: "Peace First: Seoul's Two-State Answer to a Changed Peninsula",
+        url: "https://www.38north.org/2026/09/peace-first-seouls-two-state-answer-to-a-changed-peninsula/",
+        source: "38 North",
+      },
+      {
+        labelKo: "이재명 END 전략 (2025-12-09)",
+        labelEn: "Lee Jae Myung's END Strategy: Path to Progress or Dead End?",
+        url: "https://www.38north.org/2025/12/lee-jae-myungs-end-strategy-path-to-progress-or-dead-end/",
+        source: "38 North",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1388,6 +3494,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Paris / Brussels",
     photoId: "dip-lepen",
     stamp: "DIP-12 · EU↔RU",
+    baseline: "2025",
     keywords: ["le pen", "르펜", "france russia", "프랑스 러시아", "europe russia", "유럽 러시아", "sanctions relief", "제재 완화", "eu sanctions"],
     assets: ["ttf", "gas", "oil", "eurusd"],
     confirmedKo: "마린 르펜은 프랑스 극우 국민연합의 지도자이고, 대러 제재와 우크라이나 지원에 비판적 입장을 밝혀 왔습니다.",
@@ -1397,6 +3504,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "European Council — Russia sanctions", url: "https://www.consilium.europa.eu/en/policies/sanctions/" },
       { label: "Chatham House", url: "https://www.chathamhouse.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "우크라이나 평화 협상·제재 완화 틀 (2026-12-06)",
+        labelEn: "Ukraine peace talks plan includes path to ease sanctions",
+        url: "https://www.politico.eu/article/europe-ukraine-peace-talks-russia-sanctions-framework/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "미 국무부, 유럽 안보 틀 추진 (2026-12-18)",
+        labelEn: "US pushing ahead on European security framework",
+        url: "https://www.voanews.com/a/state-dept-to-voa-us-pushing-ahead-on-european-security-framework-russia-ukraine-peace-talks-after-g20-differences-on-ending-war/8237508.html",
+        source: "VOA",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1416,6 +3537,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Geneva / Oman mediation venues",
     photoId: "dip-iran-talks",
     stamp: "DIP-13 · IL↔IR",
+    baseline: "2025",
     keywords: ["israel iran", "이스라엘 이란", "이스라엘-이란", "iran nuclear talks", "이란 핵 협상", "oman talks", "오만", "geneva", "제네바", "mediator"],
     assets: ["oil", "defense", "gold"],
     confirmedKo: "이란 핵 문제는 2013년 제네바 협상 등 여러 차례 다자 협상 틀에서 다뤄졌습니다.",
@@ -1425,6 +3547,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     primarySources: [
       { label: "IAEA — Iran", url: "https://www.iaea.org/newscenter/focus/iran" },
       { label: "Crisis Group", url: "https://www.crisisgroup.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "이란 군사력 재건 막기 (CSIS, 2026-06-23)",
+        labelEn: "Preventing Iran's military reconstitution",
+        url: "https://www.csis.org/analysis/preventing-irans-military-reconstitution",
+        source: "CSIS",
+      },
+      {
+        labelKo: "IAEA 이란 사찰·검증 보고서 (GOV/2026/33)",
+        labelEn: "IAEA safeguards report on Iran (GOV/2026/33)",
+        url: "https://www.iaea.org/sites/default/files/gov2026-33.pdf",
+        source: "IAEA",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1444,6 +3580,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Kazan (2024 BRICS Summit)",
     photoId: "dip-brics",
     stamp: "DIP-14 · BRICS+",
+    baseline: "2024",
     keywords: ["brics", "브릭스", "카잔", "kazan", "dedollar", "탈달러", "결제 다변화", "지급결제"],
     assets: ["krwusd", "gold", "oil"],
     confirmedKo: "2024년 카잔에서 제16차 BRICS 정상회의가 열렸고, 회원 확대와 결제 협력 논의가 공개됐습니다.",
@@ -1474,6 +3611,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Berlin (Bundestag)",
     photoId: "dip-afd",
     stamp: "DIP-15 · DE↔RU/EU",
+    baseline: "2025",
     keywords: [
       "afd",
       "alternative für deutschland",
@@ -1526,6 +3664,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Berlaymont, Brussels / Washington",
     photoId: "west-us-eu-tariffs",
     stamp: "WEST-01 · US↔EU",
+    baseline: "2025",
     keywords: [
       "us eu tariff",
       "us-eu tariff",
@@ -1578,6 +3717,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "NATO headquarters, Brussels",
     photoId: "west-nato-burden",
     stamp: "WEST-02 · NATO",
+    baseline: "2025",
     keywords: [
       "nato",
       "나토",
@@ -1624,6 +3764,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Kyiv / Brussels / Washington",
     photoId: "west-ukraine-gap",
     stamp: "WEST-03 · US↔EU",
+    baseline: "2025",
     keywords: [
       "ukraine aid",
       "우크라이나 지원",
@@ -1669,6 +3810,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Veldhoven (ASML) / The Hague",
     photoId: "west-asml",
     stamp: "WEST-04 · CHIPS",
+    baseline: "2025",
     keywords: [
       "asml",
       "노광장비",
@@ -1695,6 +3837,20 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       { label: "Netherlands — Export controls of strategic goods", url: "https://www.government.nl/topics/export-controls-of-strategic-goods" },
       { label: "ASML", url: "https://www.asml.com/en" },
     ],
+    deepReads: [
+      {
+        labelKo: "중국 희토류·마그네틱 수출통제 확대 (CSIS, 2025-10-09)",
+        labelEn: "China's New Rare Earth and Magnet Restrictions",
+        url: "https://www.csis.org/analysis/chinas-new-rare-earth-and-magnet-restrictions-threaten-us-defense-supply-chains",
+        source: "CSIS",
+      },
+      {
+        labelKo: "희토류를 넘어 — 갈륨 공급망 위협 (CSIS, 2025-07-17)",
+        labelEn: "Beyond Rare Earths: China's Growing Threat to Gallium Supply Chains",
+        url: "https://www.csis.org/analysis/beyond-rare-earths-chinas-growing-threat-gallium-supply-chains",
+        source: "CSIS",
+      },
+    ],
     issueId: "crink-bloc",
   },
   {
@@ -1715,6 +3871,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     placeEn: "Brussels / Budapest",
     photoId: "west-eu-fracture",
     stamp: "WEST-05 · EU",
+    baseline: "2025",
     keywords: [
       "hungary",
       "헝가리",
@@ -1745,6 +3902,782 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
         url: "https://commission.europa.eu/strategy-and-policy/policies/justice-and-fundamental-rights/upholding-rule-law/rule-law_en",
       },
       { label: "European Parliament", url: "https://www.europarl.europa.eu/portal/en" },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "dip-cn-us-2026",
+    side: "west-channel",
+    tieKo: "미 ↔ 중",
+    tieEn: "US ↔ CN",
+    titleKo: "미중 정상·무역·수출통제 협상 채널",
+    titleEn: "US–China summit, trade and export-control channel",
+    oneLinerKo:
+      "2026년 12월 마이애미 회동에서 트럼프와 시진핑은 칩 협력을 논했지만 희토류와 관세 휴전 연장은 합의되지 않았습니다.",
+    oneLinerEn:
+      "At their December 2026 dinner in Miami Trump and Xi discussed chip cooperation, but rare earths and extending the tariff truce were left unsettled.",
+    countries: ["cn"],
+    lat: 25.7617,
+    lng: -80.1918,
+    placeKo: "마이애미(2026-12 회동)",
+    placeEn: "Miami (December 2026 meeting)",
+    photoId: "dip-uscn",
+    stamp: "DIP-T1 · US↔CN",
+    baseline: "2026-12",
+    keywords: [
+      "us china",
+      "미중",
+      "trade truce",
+      "관세 휴전",
+      "trump xi",
+      "트럼프 시진핑",
+      "export controls",
+      "희토류",
+      "rare earths",
+      "tariff",
+    ],
+    assets: ["tsmc", "asml", "eurusd", "shipping"],
+    confirmedKo:
+      "중국 상무부는 2026년 12월 17일 미중이 쿠알라룸푸르 경제·무역 협의의 공동 합의 연장을 계속 추진하겠다고 밝혔습니다. 관세 휴전은 2027년 1월 10일 만료 예정이며 일부 희토류 수출 허가 면제가 포함돼 있습니다. 시진핑 주석의 회동 설명에 따르면 트럼프 대통령은 미국산 칩 수출 확대 의사를 밝혔고 양측은 칩 부문 협력에 합의했지만, 미 측은 칩 수출 정책 변경은 없다고 말했습니다.",
+    confirmedEn:
+      "China's Commerce Ministry said on 17 December 2026 that the US and China would keep working to extend the joint arrangement from the Kuala Lumpur consultations. The tariff truce expires on 10 January 2027 and includes export-control waivers on certain rare earths. According to Xinhua's readout Trump said the US was willing to export more chips and the two sides agreed to cooperate on chips, while US officials said there was no change to chip export policy.",
+    unconfirmedKo:
+      "휴전 연장 기간과 희토류 면제 범위, 칩 협력의 구체 품목은 공식 문서로 확인되지 않았습니다. 양측 발표는 서로 다른 부분을 강조합니다.",
+    unconfirmedEn:
+      "The length of any extension, the scope of rare-earth waivers and the specific chips involved are not confirmed in official texts. Each side's readout stresses different points.",
+    primarySources: [
+      { label: "CSIS — 중국의 새 경제 보복 (2026-12-16)", url: "https://www.csis.org/analysis/chinas-new-approach-economic-retaliation" },
+      { label: "USCC — 중국의 제재·수출통제 회피 (2025-11)", url: "https://www.uscc.gov/sites/default/files/2025-11/Chinas_Facilitation_of_Sanctions_and_Export_Control_Evasion.pdf" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "트럼프, 시진핑에 칩 수출 확대 시사 (CNBC, 2026-12-16)",
+        labelEn: "Trump tells Xi US is willing to export more chips to China",
+        url: "https://www.cnbc.com/2026/12/16/us-export-more-chips-china.html",
+        source: "CNBC",
+      },
+      {
+        labelKo: "미중, 관세 휴전 연장 논의 (NBC·로이터, 2026-12-17)",
+        labelEn: "U.S. and China working to extend trade truce",
+        url: "https://www.nbcnews.com/world/china/us-china-working-extend-trade-truce-beijing-says-rcna615116",
+        source: "NBC News · Reuters",
+      },
+      {
+        labelKo: "베이징, 미중 관세 휴전 연장 확인 (SCMP, 2026-12-17)",
+        labelEn: "Beijing says US, China to extend trade truce",
+        url: "https://www.scmp.com/economy/global-economy/article/3378449/beijing-confirms-further-extension-us-china-trade-truce",
+        source: "SCMP",
+      },
+      {
+        labelKo: "트럼프-시진핑 G20 회동 (RFE/RL, 2026-12-17)",
+        labelEn: "Trump-Xi G20 Meeting Projects Harmony, Skirts Tough Issues",
+        url: "https://www.rferl.org/a/trump-xi-china-us-relations-dinner/33922600.html",
+        source: "RFE/RL",
+      },
+    ],
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "dip-ru-us-2026",
+    side: "west-channel",
+    tieKo: "미 ↔ 러",
+    tieEn: "US ↔ RU",
+    titleKo: "미러 종전·휴전·유럽 안보 협상 채널",
+    titleEn: "US–Russia ceasefire and European security talks",
+    oneLinerKo:
+      "유럽 동맹국들이 2026년 12월 종전 협상 틀에 합의했지만 러시아는 협상 날짜를 잡지 않고 있습니다. 우크라이나는 새해 뒤 아부다비 재개를 제안했습니다.",
+    oneLinerEn:
+      "European allies agreed a peace framework in December 2026 but Russia has not agreed a date; Ukraine proposed resuming talks in Abu Dhabi after the New Year.",
+    countries: ["ru"],
+    lat: 38.9072,
+    lng: -77.0369,
+    placeKo: "워싱턴·아부다비",
+    placeEn: "Washington / Abu Dhabi",
+    photoId: "dip-usru-alaska",
+    stamp: "DIP-T2 · US↔RU",
+    baseline: "2026-12",
+    keywords: [
+      "ukraine peace",
+      "종전",
+      "휴전",
+      "앵커리지",
+      "abu dhabi",
+      "아부다비",
+      "위트코프",
+      "쿠슈너",
+      "witkoff",
+      "kushner",
+      "ceasefire",
+    ],
+    assets: ["oil", "gas", "eurusd", "gold"],
+    confirmedKo:
+      "폴리티코는 2026년 12월 6일 우크라이나의 유럽 동맹국들이 위트코프·쿠슈너 미 특사와 만나 종전 협상 틀에 합의했고, 합의 이행에 따라 대러 제재를 단계적으로 푸는 방안이 포함됐다고 보도했습니다. 2026년 11월 10~11일 아부다비 회담에서는 1,002명 규모 포로 교환이 합의돼 12월 중 이뤄졌고, 양국은 크리스마스·정교회 성탄 기간 휴전에 합의했습니다. 젤렌스키 대통령은 12월 18일 새해 뒤 아부다비에서 새 회담이 열릴 수 있다고 말했습니다.",
+    confirmedEn:
+      "Politico reported on 6 December 2026 that Ukraine's European allies agreed with US envoys Witkoff and Kushner on a framework for peace talks, including a potential route to easing sanctions if Russia complies. At Abu Dhabi talks on 10–11 November a swap of 1,002 prisoners per side was agreed and carried out in December, and both sides backed Christmas and Orthodox Christmas ceasefires. On 18 December Zelensky said a new round could be held in Abu Dhabi after the New Year.",
+    unconfirmedKo:
+      "러시아가 협상 날짜에 동의하지 않았고, 영토·안보보장·제재 완화 순서는 합의되지 않았습니다. 휴전이 지켜질지는 미확인입니다.",
+    unconfirmedEn:
+      "Russia has not agreed a date, and territory, security guarantees and the sequencing of sanctions relief are unsettled. Whether the ceasefires hold is unconfirmed.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "미 국무부", url: "https://www.state.gov/" },
+      { label: "CSIS — 러시아 제재 법제화 (2026-08-10)", url: "https://www.csis.org/analysis/what-happens-if-congress-codifies-russia-sanctions" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "우크라이나 평화 협상·제재 완화 틀 (POLITICO, 2026-12-06)",
+        labelEn: "Ukraine peace talks plan includes path to ease sanctions on Russia",
+        url: "https://www.politico.eu/article/europe-ukraine-peace-talks-russia-sanctions-framework/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "미 국무부, 유럽 안보 틀과 평화 협상 추진 (VOA, 2026-12-18)",
+        labelEn: "US pushing ahead on European security framework, Russia-Ukraine peace talks",
+        url: "https://www.voanews.com/a/state-dept-to-voa-us-pushing-ahead-on-european-security-framework-russia-ukraine-peace-talks-after-g20-differences-on-ending-war/8237508.html",
+        source: "VOA",
+      },
+      {
+        labelKo: "모스크바에서 본 우크라이나 평화 과정 (2026-12)",
+        labelEn: "The Ukraine peace process, seen from Moscow",
+        url: "https://mondediplo.com/2026/12/04ukraine",
+        source: "Le Monde diplomatique",
+      },
+      {
+        labelKo: "젤렌스키, 새해 뒤 아부다비 회담 가능성 (AA, 2026-12-18)",
+        labelEn: "Zelenskyy says new round of Ukraine peace talks in Abu Dhabi possible after New Year",
+        url: "https://www.aa.com.tr/en/russia-ukraine-war/zelenskyy-says-new-round-of-ukraine-peace-talks-in-abu-dhabi-possible-after-new-year/4164141",
+        source: "Anadolu Agency",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "dip-ir-iaea-2026",
+    side: "west-channel",
+    tieKo: "이란 ↔ IAEA·미",
+    tieEn: "IR ↔ IAEA/US",
+    titleKo: "이란 핵·IAEA 사찰 재개 협상 채널",
+    titleEn: "Iran nuclear and IAEA inspections channel",
+    oneLinerKo:
+      "IAEA는 이란 핵시설 사찰이 거의 끊긴 상태를 이사회에 보고했고, 이란과 미국은 카타르 중재로 간접 메시지를 주고받고 있습니다.",
+    oneLinerEn:
+      "The IAEA reported to its board that inspections in Iran have nearly stopped, while Tehran and Washington exchange messages through Qatari mediation.",
+    countries: ["ir"],
+    lat: 48.2082,
+    lng: 16.3738,
+    placeKo: "비엔나·테헤란",
+    placeEn: "Vienna / Tehran",
+    photoId: "dip-iran-talks",
+    stamp: "DIP-T3 · IR↔IAEA",
+    baseline: "2026-12",
+    keywords: [
+      "iaea",
+      "사찰",
+      "inspections",
+      "nuclear talks",
+      "핵 협상",
+      "grossi",
+      "그로시",
+      "pezeshkian",
+      "araghchi",
+      "아라그치",
+      "qatar",
+      "카타르",
+    ],
+    assets: ["oil", "gold", "defense"],
+    confirmedKo:
+      "IAEA 2026년 6월 보고서는 이란이 2025년 6월 이후 우라늄 재고와 시설 상태를 제대로 신고하지 않았고 부셰르 외 시설 사찰이 이뤄지지 못했다고 적었습니다. 2026년 10월 IAEA 이사회는 이란의 불이행을 안보리에 보고하기로 의결했습니다. 이란 외무장관 아라그치는 2026년 11월 3일 카타르 중재로 호르무즈 재개방 제안과 핵 문제를 논의 중이며 미국과 뉴욕에서 간접 회담을 했다고 밝혔습니다.",
+    confirmedEn:
+      "The IAEA's June 2026 report said Iran had not properly declared its uranium stockpile or facility status since June 2025 and inspections had not occurred outside Bushehr. In October 2026 the IAEA board decided to report Iran's non-compliance to the Security Council. Foreign Minister Araghchi said on 3 November 2026 that Qatar was mediating a Hormuz reopening proposal and nuclear issues, and that Iran had held indirect talks with US envoys in New York.",
+    unconfirmedKo:
+      "직접 회담 성사 여부와 사찰 재개 조건은 확인되지 않았습니다. 이란은 협상을 호르무즈 문제와 핵 문제로 분리해 다룬다고 밝혔습니다.",
+    unconfirmedEn:
+      "Whether direct talks will happen and the terms for resuming inspections are unconfirmed. Iran says it treats Hormuz negotiations separately from the nuclear file.",
+    primarySources: [
+      { label: "IAEA 이란 사찰 보고서 (GOV/2026/33)", url: "https://www.iaea.org/sites/default/files/gov2026-33.pdf" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "IAEA 이란 사찰·검증 보고서 (GOV/2026/33)",
+        labelEn: "IAEA safeguards report on Iran (GOV/2026/33)",
+        url: "https://www.iaea.org/sites/default/files/gov2026-33.pdf",
+        source: "IAEA",
+      },
+      {
+        labelKo: "IAEA 이란 보고서 분석 (ISIS, 2026-06-09)",
+        labelEn: "Analysis of IAEA Iran Verification and Monitoring Reports — June 2026",
+        url: "https://isis-online.org/uploads/isis-reports/documents/Analysis-of-June-2026-IAEA-Iran-Reports_Final.pdf",
+        source: "ISIS",
+      },
+      {
+        labelKo: "IAEA, 이란을 안보리에 보고 (Arms Control Association, 2026-10)",
+        labelEn: "IAEA Reports Iran to UN Security Council",
+        url: "https://www.armscontrol.org/act/2026-10/news/iaea-reports-iran-un-security-council",
+        source: "Arms Control Association",
+      },
+      {
+        labelKo: "이란 외무장관, 호르무즈·핵 협상 언급 (AA, 2026-11-03)",
+        labelEn: "Iran says talks with Saudi Arabia continue",
+        url: "https://www.aa.com.tr/en/middle-east/iran-says-talks-with-saudi-arabia-continue-seeks-regional-security-free-of-foreign-military-presence-/4109580",
+        source: "Anadolu Agency",
+      },
+    ],
+    issueId: "iran-hormuz",
+  },
+  {
+    id: "dip-ir-saudi-2026",
+    side: "west-channel",
+    tieKo: "이 ↔ 사우디",
+    tieEn: "IR ↔ SA",
+    titleKo: "이란-사우디 대화·지역 안보 구상",
+    titleEn: "Iran–Saudi dialogue and regional security plans",
+    oneLinerKo:
+      "2026년 12월 도하 포럼에서 양국 외무장관이 만났고, 이란은 역외 군사 주둔 없는 지역 안보 구상을 내놨습니다. 사우디는 행동을 요구합니다.",
+    oneLinerEn:
+      "The two foreign ministers met at the Doha Forum in December 2026; Iran proposed regional security without foreign bases, and Saudi Arabia asks for action not words.",
+    countries: ["ir"],
+    lat: 24.7136,
+    lng: 46.6753,
+    placeKo: "리야드·도하",
+    placeEn: "Riyadh / Doha",
+    photoId: "dip-iran-saudi-china",
+    stamp: "DIP-T4 · IR↔SA",
+    baseline: "2026-12",
+    keywords: [
+      "iran saudi",
+      "이란 사우디",
+      "doha forum",
+      "도하 포럼",
+      "regional security",
+      "지역 안보",
+      "arabia",
+      "사우디",
+    ],
+    assets: ["oil", "shipping", "gold"],
+    confirmedKo:
+      "사우디와 이란 외무장관은 2026년 12월 5일 도하 포럼 계기에 양자 관계와 지역 안보, 긴장 완화를 논의했습니다. 사우디 외무장관 보좌관 만알 라드완은 이란이 행동으로 위협이 아니라는 점을 보여야 파트너가 될 수 있다고 말했고, 이란 외무차관 사이드 하티브자데는 후티가 누구의 꼭두각시도 아니라고 맞섰습니다. 이란 외무장관 아라그치는 11월 3일 사우디와의 대화가 계속되고 있으며 역외 군사 주둔 없는 새 지역 안보 구상을 원한다고 밝혔습니다.",
+    confirmedEn:
+      "The Saudi and Iranian foreign ministers discussed bilateral ties, regional security and de-escalation on the sidelines of the Doha Forum on 5 December 2026. Saudi foreign minister's adviser Manal Radwan said Iran must show through action that it is not a source of threat to become a partner; Iranian deputy foreign minister Saeed Khatibzadeh said the Houthis are nobody's puppet. On 3 November Araghchi said dialogue with Saudi Arabia continues and Tehran seeks new regional security arrangements free of foreign military presence.",
+    unconfirmedKo:
+      "새 지역 안보 구상의 구체적 문서나 합의는 공개되지 않았습니다. 후티 공격과 양국 간 신뢰 회복 여부는 미확인입니다.",
+    unconfirmedEn:
+      "No concrete document or agreement on a new regional security framework has been published. Houthi attacks and whether trust is restored between the two capitals remain unconfirmed.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CFR — 이란 지도부 전환 보고서 (2026-02-24)", url: "https://www.cfr.org/reports/leadership-transition-in-iran" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "사우디, 이란에 파트너십 요구 (Middle East Eye, 2026-12-06)",
+        labelEn: "Saudi Arabia seeks partnership with Iran but demands action",
+        url: "https://www.middleeasteye.net/news/saudi-arabia-seeks-partnership-iran-demands-action-and-not-just-words",
+        source: "Middle East Eye",
+      },
+      {
+        labelKo: "이란, 사우디와 대화 계속 (AA, 2026-11-03)",
+        labelEn: "Iran says talks with Saudi Arabia continue",
+        url: "https://www.aa.com.tr/en/middle-east/iran-says-talks-with-saudi-arabia-continue-seeks-regional-security-free-of-foreign-military-presence-/4109580",
+        source: "Anadolu Agency",
+      },
+      {
+        labelKo: "이란-사우디 대화와 예멘 전투 격화 (Dawn, 2026-11-03)",
+        labelEn: "Iran's foreign minister says talks with Saudi Arabia are ongoing",
+        url: "https://www.dawn.com/news/2041817",
+        source: "Dawn",
+      },
+    ],
+    issueId: "iran-hormuz",
+  },
+  {
+    id: "dip-kr-kp-2026",
+    side: "west-channel",
+    tieKo: "남 ↔ 북",
+    tieEn: "KR ↔ KP",
+    titleKo: "남북 대화·군사 긴장 완화 변수",
+    titleEn: "Inter-Korean dialogue and military tension variable",
+    oneLinerKo:
+      "이재명 정부가 평화 공존과 군사 회담을 계속 제안하는 가운데 북한은 대화 요구를 거부하고 국경 긴장을 유지합니다.",
+    oneLinerEn:
+      "The Lee government keeps proposing peaceful coexistence and military talks while Pyongyang rejects dialogue and keeps border tensions up.",
+    countries: ["kp"],
+    lat: 37.956,
+    lng: 126.677,
+    placeKo: "판문점·서울",
+    placeEn: "Panmunjom / Seoul",
+    photoId: "dip-usnk-summit",
+    stamp: "DIP-T5 · KR↔KP",
+    baseline: "2026-12",
+    keywords: [
+      "inter-korean",
+      "남북",
+      "판문점",
+      "military talks",
+      "군사 회담",
+      "이재명",
+      "lee jae-myung",
+      "mdl",
+      "남북 대화",
+      "통일부",
+    ],
+    assets: ["krwusd", "defense"],
+    confirmedKo:
+      "이재명 대통령은 2026년 7월 평화통일자 advisory회의에서 남북이 서로의 체제와 주권을 존중하는 평화 공존을 추진하겠다고 밝혔습니다. 38 North는 통일부가 2025년 5월 백서에서 남북 관계를 '평화적 두 국가 관계'로 규정하고 8월 대통령 보고에서 북한의 불신 완화와 평화 우선을 목표로 세웠다고 정리했습니다. 북한은 남한을 '주적'으로 부르며 대화 제안을 거부해 왔습니다.",
+    confirmedEn:
+      "President Lee Jae Myung said at the Peaceful Unification Advisory Council in July 2026 that his government would pursue peaceful coexistence with mutual respect for each other's systems and sovereignty. 38 North notes the Unification Ministry's May white paper defined the relationship as a peaceful two-state relationship, and its August report to the President set easing North Korean distrust and peace first as aims. North Korea calls the South its main enemy and has rejected dialogue offers.",
+    unconfirmedKo:
+      "실제 회담 재개 시점과 의제는 양측 발표 전까지 미확인입니다. 남북 군사합의 복원 여부는 보도·정황 단계입니다.",
+    unconfirmedEn:
+      "Timing and agenda for renewed talks stay unconfirmed until both sides announce them. Restoring inter-Korean military accords remains at the reporting stage.",
+    primarySources: [
+      { label: "38 North — 평화 우선 (2026-09-18)", url: "https://www.38north.org/2026/09/peace-first-seouls-two-state-answer-to-a-changed-peninsula/" },
+      { label: "38 North — 2026년 미북 외교의 창 (2026-02-12)", url: "https://www.38north.org/2026/02/the-2026-window-can-the-ember-of-us-north-korea-diplomacy-still-catch-fire/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "평화 우선 — 서울의 두 국가 해법 (38 North, 2026-09-18)",
+        labelEn: "Peace First: Seoul's Two-State Answer to a Changed Peninsula",
+        url: "https://www.38north.org/2026/09/peace-first-seouls-two-state-answer-to-a-changed-peninsula/",
+        source: "38 North",
+      },
+      {
+        labelKo: "이재명 END 전략 (38 North, 2025-12-09)",
+        labelEn: "Lee Jae Myung's END Strategy: Path to Progress or Dead End?",
+        url: "https://www.38north.org/2025/12/lee-jae-myungs-end-strategy-path-to-progress-or-dead-end/",
+        source: "38 North",
+      },
+    ],
+    issueId: "dprk-nuclear",
+  },
+  {
+    id: "dip-eu-ru-2026",
+    side: "west-channel",
+    tieKo: "유럽 ↔ 러시아",
+    tieEn: "EU ↔ RU",
+    titleKo: "유럽-러시아 대화 복원·제재 완화 논의",
+    titleEn: "Europe–Russia dialogue and sanctions relief debate",
+    oneLinerKo:
+      "유럽은 종전 협상에서 제재를 단계적으로 푸는 '스냅백' 장치를 준비하면서도 러시아의 협상 지연에 불만을 키우고 있습니다.",
+    oneLinerEn:
+      "Europe is drafting a sanctions snapback while growing frustrated with Russia's delay in agreeing to talks.",
+    countries: ["ru"],
+    lat: 50.8434,
+    lng: 4.3823,
+    placeKo: "브뤼셀·베를린",
+    placeEn: "Brussels / Berlin",
+    photoId: "dip-lepen",
+    stamp: "DIP-T6 · EU↔RU",
+    baseline: "2026-12",
+    keywords: [
+      "eu russia",
+      "유럽 러시아",
+      "제재 완화",
+      "sanctions relief",
+      "snapback",
+      "스냅백",
+      "merz",
+      "메르츠",
+      "coalition of the willing",
+    ],
+    assets: ["gas", "eurusd", "ttf", "eu-defense"],
+    confirmedKo:
+      "폴리티코는 2026년 12월 6일 브뤼셀이 합의 위반 시 제재를 즉시 되돌리는 장치를 포함해 러시아와의 종전 협상에서 제재를 단계적으로 푸는 체계를 준비 중이라고 보도했습니다. EU는 전쟁이 끝날 때까지 제재를 유지하자는 입장인 반면 미국은 이미 러시아 에너지 관련 제재를 일부 완화했습니다. 독일 메르츠 총리는 11월 19일 베를린 회의에서 제재의 점진적 해제 가능성을 언급했습니다.",
+    confirmedEn:
+      "Politico reported on 6 December 2026 that Brussels is drafting a regime to lift sanctions gradually in exchange for compliance with a peace deal, including a snapback to reimpose them immediately after violations. The EU wants sanctions kept until the war ends while the US has already eased some sanctions on Russian energy. German Chancellor Merz hinted at a gradual lifting of sanctions at a Berlin meeting on 19 November.",
+    unconfirmedKo:
+      "제재 완화의 조건과 시점은 유럽·미국 간에도 합의되지 않았습니다. 러시아가 협상에 응할지는 미확인입니다.",
+    unconfirmedEn:
+      "The terms and timing of sanctions relief are not agreed even among Europe and the US. Whether Russia agrees to talks is unconfirmed.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CSIS — 러시아 제재 법제화 (2026-08-10)", url: "https://www.csis.org/analysis/what-happens-if-congress-codifies-russia-sanctions" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "우크라이나 평화 협상·제재 완화 틀 (POLITICO, 2026-12-06)",
+        labelEn: "Ukraine peace talks plan includes path to ease sanctions on Russia",
+        url: "https://www.politico.eu/article/europe-ukraine-peace-talks-russia-sanctions-framework/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "미 국무부, 유럽 안보 틀 추진 (VOA, 2026-12-18)",
+        labelEn: "US pushing ahead on European security framework",
+        url: "https://www.voanews.com/a/state-dept-to-voa-us-pushing-ahead-on-european-security-framework-russia-ukraine-peace-talks-after-g20-differences-on-ending-war/8237508.html",
+        source: "VOA",
+      },
+      {
+        labelKo: "모스크바에서 본 우크라이나 평화 과정 (2026-12)",
+        labelEn: "The Ukraine peace process, seen from Moscow",
+        url: "https://mondediplo.com/2026/12/04ukraine",
+        source: "Le Monde diplomatique",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "dip-arms-kp-ru",
+    side: "cooperate",
+    tieKo: "북 ↔ 러",
+    tieEn: "KP ↔ RU",
+    titleKo: "북러 병력·탄약·미사일 ↔ 방공·기술 거래",
+    titleEn: "DPRK–Russia: troops, munitions and missiles for air defence and technology",
+    oneLinerKo:
+      "북한의 포탄·KN-23/24 미사일·파병 병력과 러시아의 방공·전자전·미사일 데이터·외화 반대급부가 맞바꿔지는 거래입니다.",
+    oneLinerEn:
+      "North Korean shells, KN-23/24 missiles and troops are traded for Russian air defence, electronic warfare, missile data and foreign currency.",
+    countries: ["kp", "ru"],
+    lat: 42.4308,
+    lng: 130.6434,
+    placeKo: "라진↔하산·쿠르스크",
+    placeEn: "Rajin↔Khasan / Kursk",
+    photoId: "dip-kp-ru",
+    stamp: "ARMS-01 · KP↔RU",
+    baseline: "2026-12",
+    keywords: [
+      "north korea russia",
+      "북러",
+      "kn-23",
+      "kn-24",
+      "포탄",
+      "troops",
+      "파병",
+      "pantsir",
+      "판치르",
+      "munitions",
+      "무기 거래",
+      "기술 이전",
+    ],
+    assets: ["defense", "krwusd", "gold"],
+    confirmedKo:
+      "ODNI 2026 연례위협평가는 북한이 우크라이나전에서 러시아에 탄약·군사장비·탄도미사일을 제공하고 2024년 1만 1,000명 넘는 병력을 보냈다고 평가했습니다. 우리 국방정보본부는 2026년 2월까지 컨테이너 약 3만 3,000개, 152mm 포탄 환산 1,500만 발 이상으로 추산했습니다. 다자 제재감시팀 보고서와 38 North는 러시아가 대가로 판치르 계열 방공체계·전자전 장비·탄도미사일 데이터를 넘겼다고 정리했습니다.",
+    confirmedEn:
+      "The ODNI 2026 threat assessment said North Korea provided Russia with artillery munitions, military equipment and ballistic missiles and deployed more than 11,000 troops in 2024. South Korea's DIA estimated about 33,000 containers, over 15 million 152 mm shells equivalent, by February 2026. The MSMT report and 38 North record Russian transfers of Pantsir-class air defence, electronic-warfare equipment and ballistic-missile data in return.",
+    unconfirmedKo:
+      "기술 이전의 실제 범위와 핵추진잠수함·정찰위성 부품 제공 여부는 양국 공식 발표가 없으면 미확인입니다. 병력 추가 파병 규모도 추정입니다.",
+    unconfirmedEn:
+      "The real scope of technology transfers and whether SSBN or reconnaissance-satellite parts were provided stay unconfirmed without official statements. Further troop deployment numbers are estimates.",
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "38 North — 모스크바와 끝까지? (2026-08-25)", url: "https://www.38north.org/2026/08/all-the-way-with-moscow-pyongyangs-strategic-calculations-in-support-of-russias-war/" },
+      { label: "UN 안보리 1718 제재위원회", url: "https://www.un.org/securitycouncil/sanctions/1718" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "모스크바와 끝까지? (38 North, 2026-08-25)",
+        labelEn: "All the Way With Moscow? Pyongyang's Strategic Calculations",
+        url: "https://www.38north.org/2026/08/all-the-way-with-moscow-pyongyangs-strategic-calculations-in-support-of-russias-war/",
+        source: "38 North",
+      },
+      {
+        labelKo: "북한 확장 핵단지 속 러시아 연결고리 (38 North, 2026-05-13)",
+        labelEn: "Tracing Russian Linkages in North Korea's Expanding Nuclear Complex",
+        url: "https://www.38north.org/2026/05/tracing-russian-linkages-in-north-koreas-expanding-nuclear-complex/",
+        source: "38 North",
+      },
+      {
+        labelKo: "북한, 6개월간 포탄 5천 컨테이너 추가 (NK News, 2026-03-02)",
+        labelEn: "North Korea has sent 5K containers of munitions to Russia",
+        url: "https://www.nknews.org/2026/03/north-korea-has-sent-5k-containers-of-munitions-to-russia-since-august-seoul/",
+        source: "NK News",
+      },
+      {
+        labelKo: "러시아 군사 거래로 최대 144억 달러 (NK News, 2026-03-17)",
+        labelEn: "North Korea has earned up to $14.4B from military deals with Russia",
+        url: "https://www.nknews.org/2026/03/north-korea-likely-earned-14-4b-from-military-deals-with-russia-report/",
+        source: "NK News",
+      },
+      {
+        labelKo: "우크라이나가 김정은 미사일 시험장 (RUSI, 2024-06-19)",
+        labelEn: "How Ukraine is being used as a test bed for Kim Jong-un's pet project",
+        url: "https://www.rusi.org/news-and-comment/in-the-news/how-ukraine-being-used-test-bed-kim-jong-uns-pet-project",
+        source: "RUSI",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "dip-arms-ir-ru",
+    side: "cooperate",
+    tieKo: "이 ↔ 러",
+    tieEn: "IR ↔ RU",
+    titleKo: "이란 샤헤드·미사일 ↔ 러시아 방공·전투기·우주 협력",
+    titleEn: "Iran's Shahed drones and missiles for Russian air defence, jets and space ties",
+    oneLinerKo:
+      "이란 샤헤드(Geran-2) 드론과 생산라인이 러시아 옐라부가로 건너가고, 대가로 Su-35·S-400 방공·우주 발사 협력이 거론됩니다.",
+    oneLinerEn:
+      "Iranian Shahed (Geran-2) drones and production lines went to Yelabuga in Russia, with Su-35 jets, S-400 air defence and space-launch cooperation discussed in return.",
+    countries: ["ir", "ru"],
+    lat: 55.7558,
+    lng: 37.6173,
+    placeKo: "옐라부가·모스크바",
+    placeEn: "Yelabuga / Moscow",
+    photoId: "dip-iran-talks",
+    stamp: "ARMS-02 · IR↔RU",
+    baseline: "2026-12",
+    keywords: [
+      "shahed",
+      "샤헤드",
+      "geran",
+      "게란",
+      "yelabuga",
+      "옐라부가",
+      "su-35",
+      "s-400",
+      "drone production",
+      "드론 생산",
+      "shahed-136",
+      "iran russia",
+      "이러",
+    ],
+    assets: ["oil", "defense", "shipping"],
+    confirmedKo:
+      "CSIS 비욘드패럴렐은 2026년 3월 보고서에서 옐라부가 공장이 이란 설계 게란-1·게란-2 드론을 월 5,500기 넘게 생산한다고 추정했습니다. 2023년 이란은 샤헤드-136 600기와 부품·생산 기술을 넘기는 17억 5,000만 달러 계약을 맺었고, 러시아는 2025년 8월까지 조립의 약 90%를 국산화했다는 분석이 나왔습니다. 대가로 러시아는 이란에 S-400 방공체계와 Su-35 전투기, 원자력·우주 협력을 제공하기로 한 것으로 보도됐습니다.",
+    confirmedEn:
+      "CSIS Beyond Parallel estimated in March 2026 that the Yelabuga plant produces more than 5,500 Iranian-designed Geran-1 and Geran-2 drones per month. Under a 2023 $1.75bn contract Iran provided 600 Shahed-136 drones plus components and production technology, and analysts said Russia had indigenised about 90% of assembly by August 2025. In return Russia was reported to provide S-400 air defence, Su-35 fighters and nuclear and space cooperation.",
+    unconfirmedKo:
+      "Su-35와 S-400의 실제 인도 수량과 시점은 이란·러시아 공식 발표가 제한적이어서 미확인입니다. 샤헤드 생산라인의 이란 직접 관여 정도도 추정입니다.",
+    unconfirmedEn:
+      "Actual Su-35 and S-400 delivery numbers and dates stay unconfirmed because official statements from Iran and Russia are limited. The degree of direct Iranian involvement in the Shahed production line is also estimated.",
+    primarySources: [
+      { label: "CSIS — 옐라부가 드론 공장과 노동력 (2026-10-14)", url: "https://www.csis.org/analysis/human-rights-abuses-drone-production-yelabuga" },
+      { label: "CSIS 비욘드패럴렐 — 옐라부가 UAV 공장 (2026-03-09)", url: "https://beyondparallel.csis.org/wp-content/uploads/2026/03/Yelabuga-SEZ_Published_v1.pdf" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "옐라부가 UAV 공장 자세히 보기 (CSIS Beyond Parallel, 2026-03-09)",
+        labelEn: "A Closer Look at the Yelabuga UAV Factory",
+        url: "https://beyondparallel.csis.org/wp-content/uploads/2026/03/Yelabuga-SEZ_Published_v1.pdf",
+        source: "CSIS Beyond Parallel",
+      },
+      {
+        labelKo: "옐라부가 드론 생산과 인권 침해 (CSIS, 2026-10-14)",
+        labelEn: "Human Rights Abuses in Drone Production at Yelabuga",
+        url: "https://www.csis.org/analysis/human-rights-abuses-drone-production-yelabuga",
+        source: "CSIS",
+      },
+      {
+        labelKo: "이란 군사력 재건 막기 (CSIS, 2026-06-23)",
+        labelEn: "Preventing Iran's military reconstitution",
+        url: "https://www.csis.org/analysis/preventing-irans-military-reconstitution",
+        source: "CSIS",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "dip-arms-cn-dual",
+    side: "cooperate",
+    tieKo: "중 ↔ 러·이·북",
+    tieEn: "CN ↔ RU/IR/KP",
+    titleKo: "중국 이중용도 공급망·공작기계·드론 부품",
+    titleEn: "Chinese dual-use supply chain: machine tools, microelectronics and drone parts",
+    oneLinerKo:
+      "중국이 직접 살상무기 공급 선을 그으면서도 공작기계·마이크로일렉트로닉스·광학·질화면·드론 부품 같은 이중용도 품목과 원유 결제·세탁 통로를 제공합니다.",
+    oneLinerEn:
+      "While drawing a line at lethal weapons, China supplies dual-use machine tools, microelectronics, optics, gallium nitride and drone parts, plus oil payment and laundering channels.",
+    countries: ["cn", "ru"],
+    lat: 39.9042,
+    lng: 116.4074,
+    placeKo: "중국·홍콩",
+    placeEn: "China / Hong Kong",
+    photoId: "dip-xi-putin",
+    stamp: "ARMS-03 · CN DUAL-USE",
+    baseline: "2026-12",
+    keywords: [
+      "dual use",
+      "이중용도",
+      "machine tools",
+      "공작기계",
+      "microelectronics",
+      "마이크로일렉트로닉스",
+      "drone parts",
+      "부품",
+      "fiber optic",
+      "광섬유",
+      "fpv",
+      "질화면",
+      "gallium nitride",
+      "중러",
+    ],
+    assets: ["tsmc", "asml", "shipping", "defense"],
+    confirmedKo:
+      "ODNI 2026 평가는 중국의 러시아 이중용도 제품·기술 수출이 러시아 방산 생산을 유지시키고 있다고 적었습니다. USCC는 2025년 11월 보고서에서 중국이 직·간접 이중용도 판매와 환적을 허용하며 제재·수출통제 회피의 핵심 통로라고 평가했습니다. CSIS 비욘드패럴렐은 중국이 옐라부가 드론 공장에 이중용도 부품, 공작기계, 산업 공급망을 지원했다고 보고, 우크라이나 정보기관은 러시아 드론 핵심 전자부품의 약 80%가 중국산이라고 밝혔습니다.",
+    confirmedEn:
+      "The ODNI 2026 assessment said China's exports of dual-use goods and technology to Russia sustain Moscow's defence production. In a November 2025 report USCC assessed that China allows direct dual-use sales and transshipment, making it a decisive enabler of sanctions and export-control evasion. CSIS Beyond Parallel reported Chinese dual-use components, machine tools and industrial supply chains at the Yelabuga drone plant, and Ukrainian intelligence said about 80% of critical electronic components in Russian drones are Chinese.",
+    unconfirmedKo:
+      "중국 정부는 살상무기 직접 공급을 부인하고 민간 무역이라고 주장합니다. 개별 기업·품목의 위반 여부는 제재 명단과 법원 기록으로 확인해야 합니다.",
+    unconfirmedEn:
+      "Beijing denies supplying lethal weapons directly and calls the trade commercial. Whether specific firms or items violated controls must be checked in designations and court records.",
+    primarySources: [
+      { label: "USCC — 중국의 제재·수출통제 회피 조장 (2025-11)", url: "https://www.uscc.gov/sites/default/files/2025-11/Chinas_Facilitation_of_Sanctions_and_Export_Control_Evasion.pdf" },
+      { label: "CSIS — 제재 속 러시아의 중국 의존 (2026-10-09)", url: "https://www.csis.org/analysis/russias-turn-china-under-sanctions" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "USCC — 중국의 제재·수출통제 회피 (2025-11)",
+        labelEn: "China's Facilitation of Sanctions and Export Control Evasion",
+        url: "https://www.uscc.gov/sites/default/files/2025-11/Chinas_Facilitation_of_Sanctions_and_Export_Control_Evasion.pdf",
+        source: "USCC",
+      },
+      {
+        labelKo: "제재 속 러시아의 중국 의존 (CSIS, 2026-10-09)",
+        labelEn: "Russia's Turn to China Under Sanctions",
+        url: "https://www.csis.org/analysis/russias-turn-china-under-sanctions",
+        source: "CSIS",
+      },
+      {
+        labelKo: "옐라부가 UAV 공장 (CSIS Beyond Parallel, 2026-03-09)",
+        labelEn: "A Closer Look at the Yelabuga UAV Factory",
+        url: "https://beyondparallel.csis.org/wp-content/uploads/2026/03/Yelabuga-SEZ_Published_v1.pdf",
+        source: "CSIS Beyond Parallel",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "dip-arms-prolif",
+    side: "cooperate",
+    tieKo: "CRINK 확산 고리",
+    tieEn: "CRINK proliferation loop",
+    titleKo: "무기·군사기술 확산과 러-우 전장 역전파",
+    titleEn: "Weapons and military technology proliferation, and the Ukraine battlefield feedback loop",
+    oneLinerKo:
+      "러-우전이 CRINK 통합 방산·실전 시험장으로 작동합니다. KN-23·샤헤드·중국 부품·광섬유 FPV·전자전 교리가 전선에서 검증돼 대만해협·한반도·홍해로 되돌아갑니다.",
+    oneLinerEn:
+      "The war in Ukraine is an integrated CRINK arms production and combat testbed: KN-23, Shahed, Chinese parts and fibre-optic FPV and electronic-warfare doctrine are proven there and flow back to Taiwan, Korea and the Red Sea.",
+    countries: ["kp", "ru", "ir", "cn"],
+    lat: 48.0,
+    lng: 37.8,
+    placeKo: "우크라이나 전선→대만·한반도·홍해",
+    placeEn: "Ukraine front → Taiwan / Korea / Red Sea",
+    photoId: "dip-xi-putin",
+    stamp: "ARMS-04 · PROLIFERATION",
+    baseline: "2026-12",
+    keywords: [
+      "proliferation",
+      "확산",
+      "testbed",
+      "시험장",
+      "reverse",
+      "역전파",
+      "drone doctrine",
+      "드론 교리",
+      "electronic warfare",
+      "전자전",
+      "usv",
+      "무인수상정",
+      "fpv",
+      "광섬유",
+    ],
+    assets: ["defense", "oil", "shipping", "gold"],
+    confirmedKo:
+      "CSIS 비욘드패럴렐은 이란·북한이 우크라이나전에서 자국 드론·미사일의 실전 데이터를 얻고 있고, 중국 부품·공작기계, 북한 인력이 옐라부가 생산 확대를 뒷받침한다고 정리했습니다. RUSI는 우크라이나가 북한 KN-23의 실전 시험장 역할을 했다고 보도했고, CSIS는 우크라이나 겨울 전력망 타격과 드론·전자전 교리가 다른 전장에 적용될 수 있다고 분석했습니다. 국제위기그룹은 이란이 후티의 홍해 해운 위협과 호르무즈 지렛대를 함께 활용한다고 적었습니다.",
+    confirmedEn:
+      "CSIS Beyond Parallel assessed that Iran and North Korea gain real-world combat data on their drones and missiles from the war in Ukraine, with Chinese parts and machine tools and North Korean labour supporting Yelabuga output. RUSI reported Ukraine served as a test bed for North Korea's KN-23, and CSIS analysed how Ukraine's winter grid strikes and drone and electronic-warfare doctrine could transfer to other theatres. The International Crisis Group wrote that Iran pairs the Houthi threat to Red Sea shipping with its Hormuz leverage.",
+    unconfirmedKo:
+      "교리가 실제로 대만·한반도·홍해에서 그대로 쓰였는지는 전장별 증거가 각각 필요합니다. 각국이 실전 데이터를 어떤 속도로 반영했는지는 공개 자료로 추정하지 않습니다.",
+    unconfirmedEn:
+      "Whether the doctrine has been used as-is in Taiwan, Korea or the Red Sea requires evidence from each theatre. How fast each country has fed combat data into its programmes is not inferred from public sources.",
+    primarySources: [
+      { label: "CSIS — 옐라부가 드론 공장 (2026-10-14)", url: "https://www.csis.org/analysis/human-rights-abuses-drone-production-yelabuga" },
+      { label: "CSIS — 러시아 미사일·드론 작전의 지리 (2026-07-07)", url: "https://www.csis.org/analysis/geography-coercion-russian-missile-and-drone-campaigns-ukraine" },
+      { label: "RUSI — 우크라이나, 북한 미사일 시험장 (2024-06-19)", url: "https://www.rusi.org/news-and-comment/in-the-news/how-ukraine-being-used-test-bed-kim-jong-uns-pet-project" },
+      { label: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "옐라부가 드론 공장 (CSIS, 2026-10-14)",
+        labelEn: "Human Rights Abuses in Drone Production at Yelabuga",
+        url: "https://www.csis.org/analysis/human-rights-abuses-drone-production-yelabuga",
+        source: "CSIS",
+      },
+      {
+        labelKo: "우크라이나가 김정은 미사일 시험장 (RUSI, 2024-06-19)",
+        labelEn: "How Ukraine is being used as a test bed for Kim Jong-un's pet project",
+        url: "https://www.rusi.org/news-and-comment/in-the-news/how-ukraine-being-used-test-bed-kim-jong-uns-pet-project",
+        source: "RUSI",
+      },
+      {
+        labelKo: "러시아 미사일·드론 작전의 지리 (CSIS, 2026-07-07)",
+        labelEn: "The Geography of Coercion",
+        url: "https://www.csis.org/analysis/geography-coercion-russian-missile-and-drone-campaigns-ukraine",
+        source: "CSIS",
+      },
+      {
+        labelKo: "이란 대리세력 모델의 약화 (Belfer, 2026-04-01)",
+        labelEn: "The Degradation of Iran's Proxy Model",
+        url: "https://www.belfercenter.org/research-analysis/degradation-irans-proxy-model",
+        source: "Belfer Center",
+      },
+      {
+        labelKo: "이란 기뢰 부설 (Stimson, 2026-03-23)",
+        labelEn: "Five Things to Know About Iranian Minelaying",
+        url: "https://www.stimson.org/2026/five-things-to-know-about-iranian-minelaying/",
+        source: "Stimson Center",
+      },
     ],
     issueId: "crink-bloc",
   },
@@ -1993,5 +4926,577 @@ export const CRINK_INBOX_TAGS: readonly { id: CrinkInboxTag; ko: string; en: str
     en: "Nuclear / sabotage",
     hintKo: "핵·미사일·지진·해저케이블·에너지 사보타주",
     hintEn: "Nuclear, missiles, quakes, subsea cables and energy sabotage",
+  },
+];
+
+
+/* ── CRINK 병력·무기·기술 거래·확산 고리 ───────────────────── */
+
+export type CrinkArmsLane = {
+  id: string;
+  /** 연결된 외교 카드 id (CRINK_DIPLOMACY_CARDS) */
+  cardId: string;
+  laneKo: string;
+  laneEn: string;
+  flags: readonly string[];
+  giveKo: string;
+  giveEn: string;
+  getKo: string;
+  getEn: string;
+  /** 러-우 전선 실전 검증 → 다른 전장으로 되돌아가는 고리 */
+  loopKo: string;
+  loopEn: string;
+};
+
+export const CRINK_ARMS_LANES: readonly CrinkArmsLane[] = [
+  {
+    id: "arms-kp-ru",
+    cardId: "dip-arms-kp-ru",
+    laneKo: "북한 ↔ 러시아",
+    laneEn: "North Korea ↔ Russia",
+    flags: ["🇰🇵", "🇷🇺"],
+    giveKo: "탄약·포탄, KN-23/24 미사일, 북한군 파병",
+    giveEn: "Ammunition, KN-23/24 missiles, North Korean troops",
+    getKo: "방공망(판치르 계열)·전자전, 위성·미사일 데이터, 연료·외화",
+    getEn: "Air defence (Pantsir class), electronic warfare, satellite and missile data, fuel and cash",
+    loopKo: "KN-23/24가 우크라이나에서 정확도·교란 회피 데이터를 쌓고 한반도·대만해협 억제력 계산으로 돌아옵니다.",
+    loopEn: "KN-23/24 accumulate accuracy and counter-jamming data in Ukraine and feed back into Korean Peninsula and Taiwan deterrence calculations.",
+  },
+  {
+    id: "arms-ir-ru",
+    cardId: "dip-arms-ir-ru",
+    laneKo: "이란 ↔ 러시아",
+    laneEn: "Iran ↔ Russia",
+    flags: ["🇮🇷", "🇷🇺"],
+    giveKo: "샤헤드(Geran-2) 드론·탄도미사일·옐라부가 현지 생산라인",
+    giveEn: "Shahed (Geran-2) drones, ballistic missiles, Yelabuga production line",
+    getKo: "Su-35·S-400 방공, 우주 발사·원자력 협력, 전자부품",
+    getEn: "Su-35 and S-400 air defence, space-launch and nuclear cooperation, electronics",
+    loopKo: "게란-2 개량과 대공 회피 비행이 우크라이나에서 검증돼 호르무즈·홍해 드론 위협으로 이어집니다.",
+    loopEn: "Geran-2 upgrades and air-defence evasion are proven in Ukraine and carried into Hormuz and Red Sea drone threats.",
+  },
+  {
+    id: "arms-cn-dual",
+    cardId: "dip-arms-cn-dual",
+    laneKo: "중국 ↔ 러시아·이란·북한",
+    laneEn: "China ↔ Russia / Iran / North Korea",
+    flags: ["🇨🇳", "🇷🇺", "🇮🇷", "🇰🇵"],
+    giveKo: "공작기계·마이크로일렉트로닉스·광학·질화면·드론 부품, 원유 결제·세탁 통로",
+    giveEn: "Machine tools, microelectronics, optics, gallium nitride, drone parts, oil payment and laundering channels",
+    getKo: "할인 원유, 대중 기술 의존, 중국식 안보 프레임 확장",
+    getEn: "Discounted oil, technology dependence on Beijing, wider Chinese security framing",
+    loopKo: "중국 부품과 광섬유 FPV 드론 부품이 우크라이나 전장에서 쓰이며 전자전·생산 교리를 다시 대만·한반도로 흘립니다.",
+    loopEn: "Chinese components and fibre-optic FPV parts are used on the Ukraine battlefield, sending EW and production lessons back to Taiwan and Korea.",
+  },
+  {
+    id: "arms-prolif",
+    cardId: "dip-arms-prolif",
+    laneKo: "확산 고리 · 러-우 전장 → 역전파",
+    laneEn: "Proliferation loop · Ukraine testbed → reverse flow",
+    flags: ["🇰🇵", "🇷🇺", "🇮🇷", "🇨🇳"],
+    giveKo: "생산라인·설계·핵심 부품·운용 교리 이전 (샤헤드, USV·대함탄도미사일, 판치르/S-400, 잠수함·위성 기술)",
+    giveEn: "Production lines, designs, key parts and doctrine transferred (Shahed, USV and anti-ship ballistic missiles, Pantsir/S-400, submarine and satellite technology)",
+    getKo: "실전 데이터, 개량 피드백, 대리세력 비대칭 무기 확산(홍해 USV·대함탄도미사일)",
+    getEn: "Combat data, upgrade feedback, asymmetric weapons spreading to proxies (Red Sea USVs, anti-ship ballistic missiles)",
+    loopKo: "우크라이나 전선에서 검증된 드론·대공회피·전자전·인프라 타격 교리가 대만해협·한반도·홍해·중동으로 역수출됩니다.",
+    loopEn: "Drone, air-defence evasion, electronic-warfare and infrastructure-strike doctrine proven in Ukraine is re-exported to Taiwan, Korea, the Red Sea and the Middle East.",
+  },
+];
+
+/* ── 미 정보공동체가 주시하는 위협 축 (2026) ──────────────── */
+
+export type CrinkThreatAxis = {
+  id: CrinkCountryId | "cross";
+  labelKo: string;
+  labelEn: string;
+  axesKo: readonly string[];
+  axesEn: readonly string[];
+  sourceLabel: string;
+  sourceUrl: string;
+};
+
+export const CRINK_IC_THREAT_FRAME = {
+  ko: "우선순위는 미 정보공동체 공개 위협평가(ODNI 2026)·국방부·CISA·FBI/DOJ 공개 문서의 위협 축을 따릅니다.",
+  en: "Priority follows the threat axes of US public assessments: ODNI 2026 Annual Threat Assessment, the Department of Defense, CISA and FBI/DOJ releases.",
+  sourceLabel: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+  sourceUrl: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+} as const;
+
+export const CRINK_IC_THREAT_AXES: readonly CrinkThreatAxis[] = [
+  {
+    id: "cn",
+    labelKo: "중국",
+    labelEn: "China",
+    axesKo: ["대만·남중국해 회색지대", "Volt/Salt Typhoon 핵심 인프라 선제 침투", "AI·반도체 기술 탈취", "이중용도 공급망"],
+    axesEn: ["Taiwan and South China Sea gray zone", "Volt/Salt Typhoon pre-positioning in critical infrastructure", "AI and semiconductor technology theft", "Dual-use supply chain"],
+    sourceLabel: "ODNI 2026 · CISA · DoD China Military Power Report 2025",
+    sourceUrl: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+  },
+  {
+    id: "ru",
+    labelKo: "러시아",
+    labelEn: "Russia",
+    axesKo: ["러-우전 시험장·CRINK 결속", "유럽 사보타주(GRU)", "해저케이블·우주(ASAT) 위협", "GPS 스푸핑·북극"],
+    axesEn: ["Ukraine battlefield as testbed and CRINK alignment", "GRU sabotage in Europe", "Subsea cables and space (ASAT) threats", "GPS spoofing and the Arctic"],
+    sourceLabel: "ODNI 2026 · Eurojust · CSIS",
+    sourceUrl: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+  },
+  {
+    id: "ir",
+    labelKo: "이란",
+    labelEn: "Iran",
+    axesKo: ["핵 문턱·농축·IAEA 긴장", "호르무즈·대리세력 교란", "사이버·해외 암살·공작", "내부 에너지난·시위"],
+    axesEn: ["Nuclear threshold, enrichment and IAEA standoff", "Hormuz and proxy disruption", "Cyber, overseas assassination and plots", "Domestic energy shortages and protests"],
+    sourceLabel: "ODNI 2026 · IAEA GOV/2026/33",
+    sourceUrl: "https://www.iaea.org/sites/default/files/gov2026-33.pdf",
+  },
+  {
+    id: "kp",
+    labelKo: "북한",
+    labelEn: "North Korea",
+    axesKo: ["미 본토 겨냥 ICBM·핵 고도화", "북-러 병력·무기·기술 거래", "라자루스·AI 사이버 탈취", "서해 GPS 재밍·무인기"],
+    axesEn: ["ICBMs and nuclear advances aimed at the US homeland", "Troops, weapons and technology trade with Russia", "Lazarus and AI-enabled cyber theft", "West Sea GPS jamming and drones"],
+    sourceLabel: "ODNI 2026 · FBI IC3 · 38 North",
+    sourceUrl: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+  },
+  {
+    id: "cross",
+    labelKo: "횡단 축",
+    labelEn: "Cross-cutting",
+    axesKo: ["CRINK 무기·기술 확산", "AI 기반 사이버·여론 공작", "핵심 인프라·해저·우주 위협"],
+    axesEn: ["CRINK weapons and technology proliferation", "AI-enabled cyber and influence operations", "Critical infrastructure, subsea and space threats"],
+    sourceLabel: "ODNI 2026 · CISA AA26-113A · DOJ",
+    sourceUrl: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-113a",
+  },
+];
+
+/* ── 전쟁 징후·군사 움직임 감시 항목 ──────────────────────── */
+
+export type CrinkLayerKey =
+  | "showMilitaryExercises"
+  | "showMilitaryWarningZones"
+  | "showNavareaWarnings"
+  | "showUsCarriers"
+  | "showMilitaryActivity"
+  | "showAis"
+  | "showGpsInterference"
+  | "showReconSatellites"
+  | "showConflictTheaterUkraine"
+  | "showConflictTheaterBaltic"
+  | "showConflictTheaterSouthChinaSea"
+  | "showConflictTheaterTaiwan"
+  | "showConflictTheaterKorea"
+  | "showConflictTheaterIran"
+  | "showNorthKoreaMissileTests";
+
+export type CrinkOpsWatchItem = {
+  id: string;
+  scope: CrinkCountryId | "cross";
+  labelKo: string;
+  labelEn: string;
+  signalKo: string;
+  signalEn: string;
+  layers: readonly CrinkLayerKey[];
+  layerLabelKo: string;
+  layerLabelEn: string;
+};
+
+export const CRINK_OPS_WATCH: readonly CrinkOpsWatchItem[] = [
+  {
+    id: "ops-taiwan",
+    scope: "cn",
+    labelKo: "대만해협 병력·상륙선단",
+    labelEn: "Taiwan Strait forces and landing fleet",
+    signalKo: "예비군·동원, Ro-Ro 상륙선단 집결, 공역 폐쇄(NOTAM), 해상 훈련 통제구역",
+    signalEn: "Reserves and mobilisation, Ro-Ro landing fleet concentration, NOTAM airspace closures, maritime exercise zones",
+    layers: ["showConflictTheaterTaiwan", "showMilitaryExercises", "showMilitaryWarningZones", "showNavareaWarnings", "showAis"],
+    layerLabelKo: "대만 전장·훈련구역·경고구역·NAVAREA·AIS",
+    layerLabelEn: "Taiwan theatre · drills · warning zones · NAVAREA · AIS",
+  },
+  {
+    id: "ops-korea",
+    scope: "kp",
+    labelKo: "한반도 미사일·서해 도발",
+    labelEn: "Korean Peninsula missiles and West Sea probes",
+    signalKo: "발사대 전개·미사일 시험, GPS 재밍, 무인기 침투, 서해 NLL 교전 통제",
+    signalEn: "Launcher movements and missile tests, GPS jamming, drone incursions, West Sea NLL engagement zones",
+    layers: ["showConflictTheaterKorea", "showNorthKoreaMissileTests", "showGpsInterference", "showMilitaryActivity", "showNavareaWarnings"],
+    layerLabelKo: "한반도 전장·북한 미사일·GPS 교란·군용기·NAVAREA",
+    layerLabelEn: "Korea theatre · NK missile tests · GPS interference · military aircraft · NAVAREA",
+  },
+  {
+    id: "ops-ukraine",
+    scope: "ru",
+    labelKo: "우크라이나 전선·겨울 타격",
+    labelEn: "Ukraine front and winter strikes",
+    signalKo: "동원·병력 전진 배치, 군수·유류 비축, 샤헤드 발사대, 겨울 전력망 타격",
+    signalEn: "Mobilisation and forward deployment, munitions and fuel stockpiles, Shahed launch sites, winter grid strikes",
+    layers: ["showConflictTheaterUkraine", "showMilitaryExercises", "showReconSatellites", "showMilitaryActivity"],
+    layerLabelKo: "우크라이나 전장·훈련구역·정찰위성·군용기",
+    layerLabelEn: "Ukraine theatre · drills · recon satellites · military aircraft",
+  },
+  {
+    id: "ops-hormuz",
+    scope: "ir",
+    labelKo: "호르무즈 기뢰·드론·해상 통제",
+    labelEn: "Hormuz mines, drones and sea control",
+    signalKo: "기뢰 부설·재기뢰, 급조 폭탄정, 드론·미사일 발사, 항로 통제·나포",
+    signalEn: "Minelaying and re-mining, explosive boats, drone and missile launches, lane control and seizures",
+    layers: ["showConflictTheaterIran", "showNavareaWarnings", "showMilitaryWarningZones", "showAis", "showUsCarriers"],
+    layerLabelKo: "이란 전장·NAVAREA·경고구역·AIS·미 항모",
+    layerLabelEn: "Iran theatre · NAVAREA · warning zones · AIS · US carriers",
+  },
+  {
+    id: "ops-baltic",
+    scope: "ru",
+    labelKo: "발트해·북극 해저·GPS",
+    labelEn: "Baltic and Arctic subsea and GPS",
+    signalKo: "케이블·가스관 주변 선박 정박, GPS 스푸핑, 정찰기·해상초계기 급증",
+    signalEn: "Vessels loitering near cables and pipelines, GPS spoofing, surge in recon and maritime patrol aircraft",
+    layers: ["showConflictTheaterBaltic", "showGpsInterference", "showMilitaryActivity", "showNavareaWarnings", "showReconSatellites"],
+    layerLabelKo: "발트 전장·GPS 교란·군용기·NAVAREA·정찰위성",
+    layerLabelEn: "Baltic theatre · GPS interference · military aircraft · NAVAREA · recon satellites",
+  },
+];
+
+/* ── 잠재 화약고 (미발화 분쟁지 · Latent Flashpoints) ─────── */
+
+export type CrinkFlashpoint = {
+  id: string;
+  nameKo: string;
+  nameEn: string;
+  lat: number;
+  lng: number;
+  placeKo: string;
+  placeEn: string;
+  /** 현재 동향 — 확인된 사실·보고 기준 */
+  statusKo: string;
+  statusEn: string;
+  /** CRINK(반서방 4국)와의 연계 고리 — 확인과 평가를 구분해 적는다 */
+  crinkLinkKo: string;
+  crinkLinkEn: string;
+  assets: readonly CrinkAssetId[];
+  primarySources: readonly CrinkPrimarySource[];
+  deepReads: readonly CrinkDeepRead[];
+};
+
+export const CRINK_FLASHPOINTS: readonly CrinkFlashpoint[] = [
+  {
+    id: "fp-moldova",
+    nameKo: "몰도바·트란스니스트리아",
+    nameEn: "Moldova / Transnistria",
+    lat: 46.85,
+    lng: 29.63,
+    placeKo: "티라스폴·키시너우",
+    placeEn: "Tiraspol / Chișinău",
+    statusKo: "2025년 1월 우크라이나 경유 러시아 가스 중단으로 트란스니스트리아 경제가 흔들렸고, 2026년 12월 13일 지도부 선거는 민주적 절차와 거리가 먼 교체였습니다. 약 2,000명 규모 러시아 군과 코바스나 탄약고가 남아 있으며, 몰도바는 EU 경로로 에너지를 다변화해 30년 만에 가장 큰 협상력을 쥐었습니다.",
+    statusEn: "The January 2025 halt of Russian gas transit through Ukraine shook Transnistria's economy, and the 13 December 2026 leadership election was a non-democratic replacement. About 2,000 Russian troops and the Cobasna ammunition depot remain, while Moldova has diversified energy through the EU and holds its strongest leverage in 30 years.",
+    crinkLinkKo: "러시아가 가스 보조금·평화유지군 명목 병력·코바스나 탄약고·정보 공작으로 영향력을 유지합니다. 전후 유럽 안보 협상에서 트란스니스트리아 카드를 협상 칩으로 쓰려는 평가가 나옵니다. 중국은 통신·인프라 접촉이 보도 단계이며 확인된 군사 연계는 없습니다.",
+    crinkLinkEn: "Russia keeps leverage through gas subsidies, nominal peacekeeping troops, the Cobasna depot and information operations, and Carnegie assesses Moscow may use Transnistria as a bargaining chip in post-war European security talks. Chinese telecom and infrastructure contacts are at the reporting stage with no confirmed military link.",
+    assets: ["gas", "eurusd", "ttf", "defense"],
+    primarySources: [
+      { label: "CSIS — 트란스니스트리아, 풀린 갈등 (2026-02-18)", url: "https://www.csis.org/analysis/transnistria-conflict-unfrozen-not-thawed" },
+      { label: "카네기 — 트란스니스트리아 선거와 몰도바 (2026-12-18)", url: "https://carnegieendowment.org/russia-eurasia/politika/2026/12/moldova-transnistria-elections-russia" },
+      { label: "카네기 — 몰도바의 새 트란스니스트리아 구상 (2026-03-31)", url: "https://carnegieendowment.org/russia-eurasia/politika/2026/03/moldova-transnistria-new-plan" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "트란스니스트리아 — 풀린 갈등 (CSIS, 2026-02-18)",
+        labelEn: "Transnistria: A Conflict Unfrozen but Not Thawed",
+        url: "https://www.csis.org/analysis/transnistria-conflict-unfrozen-not-thawed",
+        source: "CSIS",
+      },
+      {
+        labelKo: "트란스니스트리아 선거와 크렘린의 계산 (Carnegie, 2026-12-18)",
+        labelEn: "Continuing Oligarchic Rule in Breakaway Transnistria Works to Moldova's Advantage",
+        url: "https://carnegieendowment.org/russia-eurasia/politika/2026/12/moldova-transnistria-elections-russia",
+        source: "Carnegie Endowment",
+      },
+      {
+        labelKo: "몰도바의 새 접근 (Carnegie, 2026-03-31)",
+        labelEn: "Moldova Floats a New Approach to Its Transnistria Conundrum",
+        url: "https://carnegieendowment.org/russia-eurasia/politika/2026/03/moldova-transnistria-new-plan",
+        source: "Carnegie Endowment",
+      },
+    ],
+  },
+  {
+    id: "fp-balkans",
+    nameKo: "서발칸(코소보·보스니아·세르비아)",
+    nameEn: "Western Balkans (Kosovo, Bosnia, Serbia)",
+    lat: 42.66,
+    lng: 21.17,
+    placeKo: "미트로비차·사라예보·베오그라드",
+    placeEn: "Mitrovica / Sarajevo / Belgrade",
+    statusKo: "2026년 8월 세르비아·보스니아·코소보에서 선거가 겹쳤고, KFOR는 미트로비차 다리 병력 감축을 예고했습니다. 가지보데 호수 일대 철거와 대량 무덤 발굴이 긴장을 키웠고, EU 2026 보고서는 코소보 북부가 조용하지만 취약하다고 적었습니다. 세르비아는 포베드니크 2026 훈련과 방공·무기 도입으로 회색지대 행동 여지를 넓히려는 평가가 나옵니다.",
+    statusEn: "Elections in Serbia, Bosnia and Kosovo overlapped in August 2026, and KFOR announced a gradual drawdown from the Mitrovica bridge. Demolitions at Lake Gazivode and mass-grave exhumations raised tension, and the EU 2026 report called northern Kosovo calm but fragile. Serbia's Pobednik 2026 exercises and air-defence purchases are assessed to widen room for gray-zone action.",
+    crinkLinkKo: "러시아는 에너지 의존·매체·정치 네트워크와 자금으로 반서방 서사를 키우고, 세르비아와의 무기·정보 접촉이 유지됩니다. 2023년 반이스카 무장 공격은 세르비아계 무장조직이 일으킨 사건으로 공개 조사 대상입니다. 중국은 인프라·자본 투자와 감시·통신 장비 공급으로 영향력을 넓힌다는 평가가 있으며, 러시아와 중첩되는 지점은 서방 공급망·표준 배제입니다.",
+    crinkLinkEn: "Russia amplifies anti-Western narratives through energy dependence, media and political networks and financing, and keeps arms and intelligence contacts with Serbia; the 2023 Banjska armed attack is publicly investigated as the work of Kosovo Serb armed men. China is assessed to widen influence through infrastructure and capital investment and surveillance and telecom equipment, overlapping with Russia in pushing out Western standards and supply chains.",
+    assets: ["eurusd", "eu-defense", "gas", "gold"],
+    primarySources: [
+      { label: "유럽연합 — 코소보 2026 보고서 (2026-11-04)", url: "https://enlargement.ec.europa.eu/document/download/fbf2d883-1d14-4e09-8aba-c904ba0d5d9b_en?filename=kosovo-report-2026.pdf" },
+      { label: "Argumentum — 서발칸, 열린 전쟁은 아니지만 커지는 위험 (2026-09-11)", url: "https://www.argumentum.al/en/no-open-war-but-growing-risk-the-western-balkans-ahead-of-the-elections/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "코소보 2026 EU 보고서",
+        labelEn: "Kosovo Report 2026",
+        url: "https://enlargement.ec.europa.eu/document/download/fbf2d883-1d14-4e09-8aba-c904ba0d5d9b_en?filename=kosovo-report-2026.pdf",
+        source: "European Commission",
+      },
+      {
+        labelKo: "열린 전쟁은 아니지만 커지는 위험 (Argumentum, 2026-09-11)",
+        labelEn: "No Open War, but Growing Risk: The Western Balkans Ahead of the Elections",
+        url: "https://www.argumentum.al/en/no-open-war-but-growing-risk-the-western-balkans-ahead-of-the-elections/",
+        source: "Argumentum",
+      },
+      {
+        labelKo: "서발칸 상황실 2026년 8월",
+        labelEn: "Situation Room: The Western Balkans – August 2026",
+        url: "https://en.euroatlantic.org/situation-room-the-western-balkans-august-2026/",
+        source: "Euro-Atlantic Council of Slovenia",
+      },
+    ],
+  },
+  {
+    id: "fp-lac",
+    nameKo: "인도-중국 LAC(히말라야)",
+    nameEn: "India–China LAC (Himalaya)",
+    lat: 34.5,
+    lng: 78.5,
+    placeKo: "라다크·아루나찰",
+    placeEn: "Ladakh / Arunachal Pradesh",
+    statusKo: "2026년 8월 25일 인도 NSA 도발과 중국 외교부장 왕이의 제25차 특별대표 회담에서 국경 핫라인 2개 추가, 국경 획정 '조기 성과' 논의 등 8개 합의가 나왔습니다. 다만 2020년 이후 대규모 병력 전개를 줄이기로 한 약속은 없었고, 델리정책그룹 연구소는 LAC가 여전히 고도로 군사화돼 있다고 평가했습니다.",
+    statusEn: "At the 25th Special Representatives meeting on 25 August 2026 India's NSA Doval and China's Foreign Minister Wang Yi agreed eight points including two more border hotlines and discussion of an early harvest on delimitation. But there was no commitment to cut the large post-2020 troop deployments, and the Delhi Policy Group assesses the LAC remains highly militarised.",
+    crinkLinkKo: "중국이 직접 당사자입니다. 러시아는 인도와 중국 양쪽에 S-400·Su-30 같은 무기와 에너지를 공급하며 이중 연계를 유지하고, 북한은 러시아와의 조약·미사일 거래를 통해 간접적으로 얽힌다는 평가가 있습니다. 중국과 러시아·북한의 3각 정보·무기 연동은 공개 확인된 공동 작전이 아니라 평가 단계입니다.",
+    crinkLinkEn: "China is the direct party. Russia keeps dual ties by supplying both India and China with arms such as the S-400 and Su-30 and with energy, while North Korea is assessed to be linked indirectly through its treaty and missile dealings with Russia. A three-way China–Russia–North Korea intelligence and arms loop is an assessment, not a confirmed joint operation.",
+    assets: ["defense", "gold", "oil", "tsmc"],
+    primarySources: [
+      { label: "델리정책그룹 — 인도 전략 리뷰 2026년 8월", url: "https://www.delhipolicygroup.org/storage/uploads/publications_file/publication_ISR%20AUGUST%202026%20FINAL%20PDF.pdf" },
+      { label: "UI — 중국-인도 관계의 미래 (2026)", url: "https://www.ui.se/globalassets/ui.se-eng/publications/other-publications/the-future-of-china-india-relations_key-drivers-and-scenarios_nkk_2026.pdf" },
+      { label: "ORF — 인도-중국 국경 회담 (2026-09-07)", url: "https://www.orfonline.org/expert-speak/managing-competition-or-narrowing-it-india-china-s-border-talks" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "인도 전략 리뷰 2026년 8월 (Delhi Policy Group)",
+        labelEn: "India Strategic Review, August 2026",
+        url: "https://www.delhipolicygroup.org/storage/uploads/publications_file/publication_ISR%20AUGUST%202026%20FINAL%20PDF.pdf",
+        source: "Delhi Policy Group",
+      },
+      {
+        labelKo: "중국-인도 관계의 미래 (UI, 2026)",
+        labelEn: "The future of China-India relations: Key drivers and scenarios",
+        url: "https://www.ui.se/globalassets/ui.se-eng/publications/other-publications/the-future-of-china-india-relations_key-drivers-and-scenarios_nkk_2026.pdf",
+        source: "Utrikespolitiska institutet",
+      },
+      {
+        labelKo: "경쟁 관리인가, 좁히기인가 (ORF, 2026-09-07)",
+        labelEn: "Managing Competition or Narrowing It? India-China's Border Talks",
+        url: "https://www.orfonline.org/expert-speak/managing-competition-or-narrowing-it-india-china-s-border-talks",
+        source: "ORF",
+      },
+    ],
+  },
+  {
+    id: "fp-south-china-sea",
+    nameKo: "남중국해(세컨드 토마스·스카버러·사비나)",
+    nameEn: "South China Sea (Second Thomas, Scarborough, Sabina)",
+    lat: 9.76,
+    lng: 116.9,
+    placeKo: "스프래틀리 제도·팔라완 서쪽",
+    placeEn: "Spratly Islands / west of Palawan",
+    statusKo: "2026년 9월 사비나 암초에서 중국 해경과 필리핀 어업지원선이 충돌했고, 7월에는 스카버러 암초에서 물대포·근접 기동이 있었습니다. 세컨드 토마스 암초 보급과 필리핀 어민 연료 지원이 반복 충돌의 접점이 되고 있습니다.",
+    statusEn: "A China Coast Guard cutter and a Philippine fisheries vessel collided at Sabina Shoal in September 2026, after water-cannon and close-manoeuvre incidents at Scarborough in July. Resupply at Second Thomas Shoal and fuel support for Filipino fishermen are recurring friction points.",
+    crinkLinkKo: "중국 해경·해상민병이 직접 당사자입니다. 러시아는 베트남·인도네시아 등에 무기를 팔고 UN에서 중국 편에 서며, 북한은 러시아와의 군사 조약·미사일 거래로 간접 연동된다는 평가가 있습니다. 남중국해에서 러시아·북한의 직접 해군 활동은 확인되지 않았습니다.",
+    crinkLinkEn: "China's coast guard and maritime militia are the direct party. Russia sells arms to Vietnam, Indonesia and others and sides with China at the UN, while North Korea is assessed to be tied indirectly through its military treaty and missile deals with Russia. No direct Russian or North Korean naval activity has been confirmed in the South China Sea.",
+    assets: ["shipping", "tsmc", "defense", "oil"],
+    primarySources: [
+      { label: "ODNI 2026 연례위협평가", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+      { label: "CSIS AMTI — 아시아 해양 투명성 이니셔티브", url: "https://amti.csis.org/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "사비나 암초 충돌 (Philippine Daily Inquirer, 2026-09-18)",
+        labelEn: "PCG: China's ramming of BFAR boat closest to PH coast ever",
+        url: "https://www.inquirer.net/490080/pcg-chinas-ramming-of-bfar-boat-closest-to-ph-coast-ever/",
+        source: "Philippine Daily Inquirer",
+      },
+      {
+        labelKo: "사비나 암초 충돌 (SCMP, 2026-09-18)",
+        labelEn: "Collision near Sabina Shoal sparks fresh escalation",
+        url: "https://www.scmp.com/news/china/diplomacy/article/3368023/collision-near-sabina-shoal-sparks-fresh-escalation-between-china-and-philippines",
+        source: "SCMP",
+      },
+    ],
+  },
+  {
+    id: "fp-arctic",
+    nameKo: "북극 군사화",
+    nameEn: "Arctic militarisation",
+    lat: 78.22,
+    lng: 15.65,
+    placeKo: "스발바르·노르웨이 북부",
+    placeEn: "Svalbard / northern Norway",
+    statusKo: "노르웨이 핀마르크의 GPS 교란은 너무 잦아 당국이 집계를 포기할 정도이고, 북극에서 통신·센서 케이블 사보타주 위험과 스발바르 주변 군사 활동이 늘고 있습니다. 러시아는 우주 전자전·대위성 능력을 키우고, 중국은 쇄빙선·연구선·우주 추적망으로 북극 접근을 넓히고 있습니다.",
+    statusEn: "GPS jamming in Finnmark, Norway, is so frequent that authorities stopped registering instances, and Arctic risks from cable and sensor sabotage and military activity around Svalbard are rising. Russia is expanding space electronic warfare and ASAT capabilities while China widens Arctic access with icebreakers, research ships and space-tracking sites.",
+    crinkLinkKo: "러시아와 중국은 GLONASS·베이두 보완, 북극 합동 순찰·연구, 제재 우회 LNG(아크틱 LNG 2) 운송으로 연결됩니다. 중국은 러시아의 북극 에너지·항로에 자금과 시장을 제공하고, 러시아는 중국에 통과 항로와 희토류·에너지를 공유하는 구조입니다.",
+    crinkLinkEn: "Russia and China are linked through GLONASS–BeiDou complementarity, joint Arctic patrols and research, and sanctions-evading LNG shipments such as Arctic LNG 2. China provides capital and markets for Russian Arctic energy and routes, while Russia shares passage and resources with China.",
+    assets: ["gas", "shipping", "defense", "gold"],
+    primarySources: [
+      { label: "GMF·Hybrid CoE — 북극 하이브리드 위협 (2026-01)", url: "https://www.gmfus.org/sites/default/files/2026-01/20260121-Hybrid-CoE-Paper-28-Bracing-for-a-cold-front-Assessing-Russian-and-Chinese-strategic-objectives-and-hybrid-threat-capabilities-in-the-Arctic-WEB.pdf" },
+      { label: "Atlantic Council — 러시아 우주 위협 (2026-01)", url: "https://www.atlanticcouncil.org/wp-content/uploads/2026/01/countering-russian-escalation-in-space.pdf" },
+      { label: "ODNI 2026 연례위협평가", url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "북극의 러·중 하이브리드 위협 (GMF·Hybrid CoE, 2026-01)",
+        labelEn: "Bracing for a cold front: Russian and Chinese hybrid threat capabilities in the Arctic",
+        url: "https://www.gmfus.org/sites/default/files/2026-01/20260121-Hybrid-CoE-Paper-28-Bracing-for-a-cold-front-Assessing-Russian-and-Chinese-strategic-objectives-and-hybrid-threat-capabilities-in-the-Arctic-WEB.pdf",
+        source: "GMF · Hybrid CoE",
+      },
+      {
+        labelKo: "러시아 우주 위협 대응 (Atlantic Council, 2026-01)",
+        labelEn: "Countering Russian escalation in space",
+        url: "https://www.atlanticcouncil.org/wp-content/uploads/2026/01/countering-russian-escalation-in-space.pdf",
+        source: "Atlantic Council",
+      },
+      {
+        labelKo: "코스모스 2546 신호 (SINTEF, 2026-10-21)",
+        labelEn: "SINTEF measurements trace mysterious signals to Russian satellite",
+        url: "https://www.sintef.no/en/latest-news/2026/precise-measurements-from-sintef-revealed-a-russian-satellite/",
+        source: "SINTEF",
+      },
+    ],
+  },
+  {
+    id: "fp-venezuela",
+    nameKo: "베네수엘라-가이아나(에세키보)",
+    nameEn: "Venezuela–Guyana (Essequibo)",
+    lat: 6.5,
+    lng: -60.0,
+    placeKo: "에세키보·아나코코섬",
+    placeEn: "Essequibo / Anacoco Island",
+    statusKo: "베네수엘라군이 에세키보 국경 아나코코섬과 구이리아에 병력·장비를 쌓고 2025년 3월 가이아나 배타적경제수역에 군함을 보내 석유시설에 접근했습니다. 2026년 1월 카라카스 작전으로 마두로 대통령이 체포됐다는 보도가 나온 뒤 군부와 무장조직의 태도가 변수입니다.",
+    statusEn: "Venezuela has massed troops and equipment at Anacoco Island and Güiria near the Essequibo border, and in March 2025 sent a warship into Guyana's EEZ to approach an oil facility. After reports that Maduro was seized in a US operation in Caracas in January 2026, the stance of the military and armed groups is the open variable.",
+    crinkLinkKo: "이란은 모하헤르(Mohajer) 계열 드론을 현지 조립(ANSU 시리즈)하고 정유·희석제 협력으로 원유 생산을 돕습니다. 러시아는 방공(S-300VM·Buk-M2E)과 정치·안보 지원을, 중국은 원유 최대 매수국이자 차관·레이더·이중용도 기술 공급자 역할을 합니다.",
+    crinkLinkEn: "Iran supplied Mohajer-series drones assembled locally (ANSU series) and oil-sector support including diluents; Russia provided air defence such as S-300VM and Buk-M2E plus political and security backing; China is a major buyer of Venezuelan crude and a source of loans, radars and dual-use technology.",
+    assets: ["oil", "gold", "shipping", "defense"],
+    primarySources: [
+      { label: "CSIS — 에세키보 압력솥 (2024-05-14)", url: "https://www.csis.org/analysis/essequibo-pressure-cooker-runaway-nationalism-and-maduros-compellence-strategy" },
+      { label: "CSIS — 베네수엘라 해군의 가이아나 침범 (2025-03-05)", url: "https://www.csis.org/analysis/what-significance-venezuelas-naval-incursion-guyana" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "에세키보 압력솥 (CSIS, 2024-05-14)",
+        labelEn: "The Essequibo Pressure Cooker",
+        url: "https://www.csis.org/analysis/essequibo-pressure-cooker-runaway-nationalism-and-maduros-compellence-strategy",
+        source: "CSIS",
+      },
+      {
+        labelKo: "베네수엘라 해군의 가이아나 침범 (CSIS, 2025-03-05)",
+        labelEn: "What Is the Significance of Venezuela's Naval Incursion into Guyana?",
+        url: "https://www.csis.org/analysis/what-significance-venezuelas-naval-incursion-guyana",
+        source: "CSIS",
+      },
+      {
+        labelKo: "에세키보 오판과 확전 위험 (CSIS, 2024-02-09)",
+        labelEn: "Miscalculation and Escalation over the Essequibo",
+        url: "https://www.csis.org/analysis/miscalculation-and-escalation-over-essequibo-new-insights-risks-venezuelas-compellence",
+        source: "CSIS",
+      },
+      {
+        labelKo: "미국 작전이 드러낸 베네수엘라 군사장비 실상 (JPost, 2026-01-09)",
+        labelEn: "How US gave Iran, China, Russia reality check in Venezuela",
+        url: "https://www.jpost.com/defense-and-tech/article-882802",
+        source: "The Jerusalem Post",
+      },
+    ],
+  },
+  {
+    id: "fp-sahel",
+    nameKo: "사헬·아프리카의 뿔(말리·수단·에티오피아-에리트레아)",
+    nameEn: "Sahel & Horn of Africa (Mali, Sudan, Ethiopia–Eritrea)",
+    lat: 15.6,
+    lng: 32.5,
+    placeKo: "바마코·하르툼·아스마라",
+    placeEn: "Bamako / Khartoum / Asmara",
+    statusKo: "2026년 4월 말리 반군·지하디스트 공세로 국방장관이 숨지고 러시아 아프리카 군단이 키달에서 밀려났습니다. 수단 내전에서는 러시아가 홍해 포트수단 해군기지 확보를 노리고, 이란 드론이 정부군(SAF)에 공급됩니다. 2026년 말 에티오피아-에리트레아 국경 전운이 다시 높아졌습니다.",
+    statusEn: "A coordinated insurgent and jihadist offensive in Mali in April 2026 killed the defence minister and pushed Russia's Africa Corps out of Kidal. In Sudan's civil war Russia seeks a naval base at Port Sudan and Iranian drones reach the army, while Ethiopian–Eritrean border tensions rose again in late 2026.",
+    crinkLinkKo: "러시아 아프리카 군단이 말리·니제르·부르키나파소·리비아에서 병력·경호·금광 접근을 늘리고, 이란은 수단 정부군에 드론을 보내며 홍해 서안 거점을 노립니다. 중국은 지부티 기지·항만·광물·차관과 UN 안보리에서의 무기 금수 확대 반대로 영향력을 유지합니다.",
+    crinkLinkEn: "Russia's Africa Corps expands troops, guard duties and gold access in Mali, Niger, Burkina Faso and Libya; Iran sends drones to Sudan's army and seeks a foothold on the Red Sea's western shore; China keeps influence through the Djibouti base, ports, minerals, loans and blocking a broader UN arms embargo.",
+    assets: ["gold", "oil", "shipping", "defense"],
+    primarySources: [
+      { label: "CSIS — 말리 공세와 아프리카 군단 (2026-05-05)", url: "https://www.csis.org/analysis/lessons-united-states-militant-attacks-killed-malis-defense-minister" },
+      { label: "JISS — 아프리카의 뿔 외국 개입 지도 (2026-01-26)", url: "https://jiss.org.il/en/avrahamov-a-guide-to-foreign-involvement-in-the-horn-of-africa/" },
+      { label: "EFD — 수단, 외국 개입의 전장 (2026-10)", url: "https://www.europeandemocracy.eu/wp-content/uploads/2026/10/2026-10-23-EFD-Sudan-Policy-Paper-Final2.pdf" },
+    ],
+    deepReads: [
+      {
+        labelKo: "ODNI 2026 연례위협평가 (미 상원 정보위 공개본)",
+        labelEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community (Senate Intelligence Committee release)",
+        url: "https://www.intelligence.senate.gov/wp-content/uploads/2026/03/ATA-2026-unclassified-16-Mar-FINAL.pdf",
+        source: "Senate Intelligence Committee · ODNI",
+      },
+      {
+        labelKo: "말리 공세가 드러낸 아프리카 군단의 한계 (CSIS, 2026-05-05)",
+        labelEn: "Lessons for the United States in the Militant Attacks that Killed Mali's Defense Minister",
+        url: "https://www.csis.org/analysis/lessons-united-states-militant-attacks-killed-malis-defense-minister",
+        source: "CSIS",
+      },
+      {
+        labelKo: "아프리카의 뿔 외국 개입 지도 (JISS, 2026-01-26)",
+        labelEn: "A Guide to Foreign Involvement in the Horn of Africa",
+        url: "https://jiss.org.il/en/avrahamov-a-guide-to-foreign-involvement-in-the-horn-of-africa/",
+        source: "JISS",
+      },
+      {
+        labelKo: "수단, 외국 개입의 전장 (EFD, 2026-10)",
+        labelEn: "Sudan as a Battleground for Foreign Interference",
+        url: "https://www.europeandemocracy.eu/wp-content/uploads/2026/10/2026-10-23-EFD-Sudan-Policy-Paper-Final2.pdf",
+        source: "European Foundation for Democracy",
+      },
+      {
+        labelKo: "러시아의 글로벌 사우스 접근 (Chatham House, 2026-12-10)",
+        labelEn: "Russia's outreach to the Global South",
+        url: "https://www.chathamhouse.org/sites/default/files/2026-12/2026-12-10-russia-outreach-global-south-sabanadze.pdf",
+        source: "Chatham House",
+      },
+    ],
   },
 ];
