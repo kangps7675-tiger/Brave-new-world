@@ -169,3 +169,6 @@ scripts/data/official-doc-draft-*.json
 scripts/data/official-docs-check-report.json
 scripts/data/doc-match-sample.md
 scripts/data/grab/
+
+# water mask source (Natural Earth GeoJSON cache, scripts/build-water-mask.py)
+scripts/data/water-mask-src/

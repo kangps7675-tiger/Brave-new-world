@@ -47,11 +47,9 @@ import AtmosphereGlow from "@/components/globe/AtmosphereGlow";
 import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import {
   applyOceanGlint,
-  OCEAN_GLINT_OPACITY_EXPR,
   OCEAN_GLINT_LAYER_ID,
-  registerOceanGlintProtocol,
   removeOceanGlint,
-  type GlintLayerMap,
+  type OceanGlintMap,
 } from "@/lib/oceanGlint";
 import CelestialOverlay from "@/components/globe/CelestialOverlay";
 import Map, {
@@ -982,58 +980,40 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [mapLoaded, showNightSide]);
 
   /**
-   * 바다 반사광 — 해와 카메라 방향이 맞는 바다 자리만 번쩍인다. 해(0.5도)나 카메라 아래 점(2도)이
-   * 바뀔 때만 타일 주소를 갈아 끼운다. 약한 기기·초경량 모드에서는 올리지 않는다.
+   * 바다 반사광 — 실시간 WebGL 커스텀 레이어(`ocean-glint`). 프레임마다 화면 픽셀의 시선
+   * 광선을 지구와 교차시켜 태양 반사각을 계산하므로, 지구본을 돌리거나 줌하는 동안에도
+   * 반사광이 물 위에 붙어 따라온다(바다·호수·하천). 스타일이 새로 로드되면 다시 올리고,
+   * 태양이 조금씩 움직이므로 2분마다 한 프레임 다시 그린다. 약한 기기·초경량 모드·밤
+   * 경계를 끈 경우에는 올리지 않는다.
    */
   useEffect(() => {
     const map = mapRef.current?.getMap();
     if (!mapLoaded || !map) return;
+    const glintMap = map as unknown as OceanGlintMap;
     if (!showNightSide || ultraLite || !extrasFit) {
-      removeOceanGlint(map as unknown as GlintLayerMap);
+      removeOceanGlint(glintMap);
       return;
     }
-    registerOceanGlintProtocol({ addProtocol });
-    const update = () => {
-      try {
-        const c = map.getCenter();
-        applyOceanGlint(map as unknown as GlintLayerMap, {
-          on: true,
-          sun: subsolarPoint(Date.now()),
-          view: { lat: c.lat, lon: c.lng },
-          beforeId: NIGHT_SHADE_LAYER_ID,
-          zoom: map.getZoom(),
-        });
-      } catch {
-        /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
-      }
+    const apply = () => {
+      applyOceanGlint(glintMap, { on: true, beforeId: NIGHT_SHADE_LAYER_ID });
     };
     const onStyle = () => {
-      if (!map.getLayer(OCEAN_GLINT_LAYER_ID)) update();
+      if (!map.getLayer(OCEAN_GLINT_LAYER_ID)) apply();
     };
-    // 돌리는 동안은 반사광을 서서히 끈다. 멈춘 뒤 새 자리로 타일을 갈고 서서히 켠다. 즉시 갈면 깜빡인다.
-    const fadeTo = (opacity: unknown) => {
-      try {
-        if (map.getLayer(OCEAN_GLINT_LAYER_ID)) map.setPaintProperty(OCEAN_GLINT_LAYER_ID, "raster-opacity", opacity as never);
-      } catch {
-        /* 스타일 교체 중이면 건너뛴다 */
-      }
-    };
-    const onMoveStart = () => fadeTo(0);
-    const onMoveEnd = () => {
-      update();
-      fadeTo(OCEAN_GLINT_OPACITY_EXPR as unknown);
-    };
-    update();
-    const first = window.setTimeout(update, 1500);
-    map.on("movestart", onMoveStart);
-    map.on("moveend", onMoveEnd);
+    apply();
+    // 다른 레이어·스타일이 늦게 붙으면 자리를 다시 맞춘다
+    const settle = window.setTimeout(apply, 900);
     map.on("styledata", onStyle);
-    const id = window.setInterval(update, 2 * 60 * 1000);
+    const id = window.setInterval(() => {
+      try {
+        map.triggerRepaint();
+      } catch {
+        /* 정리 중이면 무시 */
+      }
+    }, 2 * 60 * 1000);
     return () => {
-      window.clearTimeout(first);
+      window.clearTimeout(settle);
       window.clearInterval(id);
-      map.off("movestart", onMoveStart);
-      map.off("moveend", onMoveEnd);
       map.off("styledata", onStyle);
     };
   }, [mapLoaded, showNightSide, ultraLite, extrasFit]);
