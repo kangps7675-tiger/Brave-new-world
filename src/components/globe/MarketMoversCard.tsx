@@ -6,6 +6,9 @@ import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/Des
 import { LineIcon } from "@/components/ui/LineIcon";
 import { LiquidityCotStrip } from "@/components/globe/macro/LiquidityCotStrip";
 import { MacroDeskStrip } from "@/components/globe/macro/MacroDeskStrip";
+import { M2LiquidityChart } from "@/components/globe/macro/M2LiquidityChart";
+import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
+import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
@@ -48,6 +51,11 @@ import { zc } from "@/lib/uiStack";
  * 아래쪽에는 「선물 · 옵션 · 환율」 보드를 붙인다. 자산마다 이름·현재가·일봉 스파크라인·
  * 전일 대비 등락률을 한 줄에 놓고, 블룸버그 터미널 관례대로 상승은 초록·하락은 빨강으로 칠한다.
  * 가격이 없는 자산은 행을 만들지 않고 미확인으로 센다.
+ *
+ * 어느 행이든 누르면 그 자리에서 호가창 스타일 차트가 펼쳐진다. Polymarket 줄은 실제 CLOB
+ * 호가창과 1개월 확률 이력, 선물·옵션·환율 줄은 최근 30일 일봉 종가 분포 사다리와 가격
+ * 그래프다. 실시간 호가가 아닌 값은 «실시간 호가 아님»으로 밝힌다. 보드 아래에는 M2 통화량
+ * 유동성 그래프를 붙인다.
  *
  * 자리는 왼쪽 사이드 중앙 아래다. `stacked`로 부르면 같은 자리의 왼쪽 세로 기둥
  * (GlobeDashboard의 도크) 안에 들어가고, 아니면 예전처럼 왼쪽 아래에 단독으로 고정된다.
@@ -121,6 +129,8 @@ export function MarketMoversCard({
   const [tickers, setTickers] = useState<StockTickerItem[]>([]);
   const [tickersState, setTickersState] = useState<StockTickersState>("loading");
   const [assetFilter, setAssetFilter] = useState<MarketAssetFilter>("all");
+  // 펼쳐 둔 호가창 스타일 차트 한 줄 — 같은 줄을 다시 누르면 접힌다
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -187,6 +197,12 @@ export function MarketMoversCard({
     () => buildMarketAssetGroups(tickers, assetFilter),
     [tickers, assetFilter],
   );
+  const marketById = useMemo(() => new Map(markets.map((market) => [market.id, market])), [markets]);
+
+  const toggleExpand = (key: string) => {
+    setExpandedKey((prev) => (prev === key ? null : key));
+  };
+  const expandedSymbol = expandedKey?.startsWith("asset:") ? expandedKey.slice("asset:".length) : null;
 
   const total = movers.length + leads.length + spreads.length;
   const hasMarketBlock = total > 0;
@@ -244,6 +260,8 @@ export function MarketMoversCard({
                   lang={lang}
                   tr={tr}
                   now={now}
+                  expanded={expandedKey === `lead:${lead.market.id}`}
+                  onToggle={() => toggleExpand(`lead:${lead.market.id}`)}
                   onOpenMarket={onOpenMarket}
                 />
               ))}
@@ -252,7 +270,17 @@ export function MarketMoversCard({
           {spreads.length > 0 ? (
             <ul className="divide-y divide-cv-warn/25 border-b border-cv-termLine/60 bg-cv-warn/10" data-market-spreads>
               {spreads.map((match) => (
-                <SpreadRow key={match.polymarketId} match={match} en={en} tr={tr} onOpenMarket={onOpenMarket} />
+                <SpreadRow
+                  key={match.polymarketId}
+                  match={match}
+                  market={marketById.get(match.polymarketId) ?? null}
+                  en={en}
+                  lang={lang}
+                  tr={tr}
+                  expanded={expandedKey === `spread:${match.polymarketId}`}
+                  onToggle={() => toggleExpand(`spread:${match.polymarketId}`)}
+                  onOpenMarket={onOpenMarket}
+                />
               ))}
             </ul>
           ) : null}
@@ -266,6 +294,8 @@ export function MarketMoversCard({
                   lang={lang}
                   tr={tr}
                   now={now}
+                  expanded={expandedKey === `mover:${mover.market.id}`}
+                  onToggle={() => toggleExpand(`mover:${mover.market.id}`)}
                   onOpenMarket={onOpenMarket}
                 />
               ))}
@@ -285,7 +315,11 @@ export function MarketMoversCard({
             state={tickersState}
             onFilterChange={setAssetFilter}
             onSelect={selectAsset}
+            expandedSymbol={expandedSymbol}
+            onToggleSymbol={(symbol) => toggleExpand(`asset:${symbol}`)}
           />
+          {/* 미국 M2 통화량 — 미 연준 공식 통계 24개월 영역 그래프 */}
+          <M2LiquidityChart lang={lang} />
           {/* 달러 유동성(TGA·ON RRP·SOFR)과 CFTC COT 극단치 — 접히는 Intel 줄 */}
           <LiquidityCotStrip lang={lang} />
           {/* 기관 매크로 데스크 — 순유동성·MOVE·금리차·기대인플레(호가창형 레짐 래더 + 다중 시계열 차트) */}
@@ -307,6 +341,8 @@ export function MarketAssetBoardView({
   state,
   onFilterChange,
   onSelect,
+  expandedSymbol = null,
+  onToggleSymbol,
 }: {
   lang: LabelLanguage;
   filter: MarketAssetFilter;
@@ -314,6 +350,9 @@ export function MarketAssetBoardView({
   state: StockTickersState;
   onFilterChange: (filter: MarketAssetFilter) => void;
   onSelect: (symbol: string) => void;
+  /** 호가창 스타일 차트를 펼쳐 둔 심볼 */
+  expandedSymbol?: string | null;
+  onToggleSymbol?: (symbol: string) => void;
 }) {
   const en = lang === "en";
   const liveCount = groups.reduce((sum, group) => sum + group.rows.length, 0);
@@ -395,7 +434,14 @@ export function MarketAssetBoardView({
                 </p>
                 <ul className="divide-y divide-cv-termLine/40">
                   {group.rows.map((row) => (
-                    <MarketAssetRowView key={row.symbol} row={row} lang={lang} onSelect={onSelect} />
+                    <MarketAssetRowView
+                      key={row.symbol}
+                      row={row}
+                      lang={lang}
+                      onSelect={onSelect}
+                      expanded={expandedSymbol === row.symbol}
+                      onToggle={() => onToggleSymbol?.(row.symbol)}
+                    />
                   ))}
                 </ul>
               </>
@@ -465,10 +511,14 @@ function MarketAssetRowView({
   row,
   lang,
   onSelect,
+  expanded = false,
+  onToggle,
 }: {
   row: MarketAssetRow;
   lang: LabelLanguage;
   onSelect: (symbol: string) => void;
+  expanded?: boolean;
+  onToggle?: () => void;
 }) {
   const en = lang === "en";
   const name = tickerDisplayName(row.symbol, lang);
@@ -476,16 +526,25 @@ function MarketAssetRowView({
   const tone = marketAssetTone(change.direction);
   const price = formatTickerPrice(row.price);
   const changeLabel = change.arrow ? `${change.arrow} ${change.text}` : change.text;
-  const title = `${name} · ${row.symbol} — ${en ? "open breaking-time chart" : "속보 시점 차트 열기"}`;
+  const title = `${name} · ${row.symbol} — ${
+    en ? "open orderbook-style chart" : "호가창 스타일 차트 열기"
+  }`;
 
   return (
-    <li data-market-asset={row.symbol} data-asset-tone={tone}>
+    <li
+      data-market-asset={row.symbol}
+      data-asset-tone={tone}
+      data-ob-expanded={expanded ? "1" : undefined}
+    >
       <button
         type="button"
-        onClick={() => onSelect(row.symbol)}
+        onClick={() => onToggle?.()}
         title={title}
+        aria-expanded={expanded}
         aria-label={`${name} ${row.symbol}, ${price}, ${changeLabel}`}
-        className="flex w-full items-center gap-2 px-2.5 py-1 text-left transition hover:bg-cv-termLine/40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+        className={`flex w-full items-center gap-2 px-2.5 py-1 text-left transition hover:bg-cv-termLine/40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber ${
+          expanded ? "bg-cv-termPanel/70" : ""
+        }`}
       >
         <span className="min-w-0 flex-1 truncate text-caption font-semibold leading-tight text-cv-termText">
           {name}
@@ -498,16 +557,21 @@ function MarketAssetRowView({
           {changeLabel}
         </span>
       </button>
+      {expanded ? (
+        <TickerOrderbookChartPanel row={row} lang={lang} onOpenBreaking={() => onSelect(row.symbol)} />
+      ) : null}
     </li>
   );
 }
 
-function MoverRow({
+export function MoverRow({
   mover,
   en,
   lang,
   tr,
   now,
+  expanded = false,
+  onToggle,
   onOpenMarket,
 }: {
   mover: MarketMover;
@@ -515,17 +579,24 @@ function MoverRow({
   lang: LabelLanguage;
   tr: (s: string) => string;
   now: number;
+  expanded?: boolean;
+  onToggle?: () => void;
   onOpenMarket: (marketId: string) => void;
 }) {
   const { market, deltaPp, cause, chips } = mover;
   const up = deltaPp >= 0;
   return (
-    <li className="px-2.5 py-2" data-market-mover={market.id}>
+    <li
+      className="px-2.5 py-2"
+      data-market-mover={market.id}
+      data-ob-expanded={expanded ? "1" : undefined}
+    >
       <button
         type="button"
-        onClick={() => onOpenMarket(market.id)}
+        onClick={() => onToggle?.()}
+        aria-expanded={expanded}
         className="block w-full text-left"
-        title={en ? "Open this market" : "이 마켓 열기"}
+        title={en ? "Open orderbook-style chart" : "호가창 스타일 차트 열기"}
       >
         <span className="block text-caption font-semibold leading-snug text-cv-termText">
           {tr(market.question)}
@@ -540,6 +611,9 @@ function MoverRow({
           <span className="text-cv-termMuted">{en ? "24h" : "24시간"}</span>
         </span>
       </button>
+      {expanded ? (
+        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} />
+      ) : null}
       <p className="mt-1.5 text-micro leading-snug text-cv-text2">
         {cause ? (
           <>
@@ -651,13 +725,15 @@ function timingLines(
 }
 
 /** 속보는 먼저 떴고 그 질문의 마켓은 24시간 동안 거의 안 움직인 사안 한 줄 */
-function LeadRow({
+export function LeadRow({
   lead,
   prices,
   en,
   lang,
   tr,
   now,
+  expanded = false,
+  onToggle,
   onOpenMarket,
 }: {
   lead: LeadSignal;
@@ -666,13 +742,19 @@ function LeadRow({
   lang: LabelLanguage;
   tr: (s: string) => string;
   now: number;
+  expanded?: boolean;
+  onToggle?: () => void;
   onOpenMarket: (marketId: string) => void;
 }) {
   const { market, news, deltaPp, chips, reasons } = lead;
   const timing = timingLines(prices, news.at, now, en);
   const age = news.ageMinutes < 60 ? (en ? `${news.ageMinutes}m ago` : `${news.ageMinutes}분 전`) : ageLabel(news.ageMinutes / 60, en);
   return (
-    <li className="px-2.5 py-2" data-market-lead={market.id}>
+    <li
+      className="px-2.5 py-2"
+      data-market-lead={market.id}
+      data-ob-expanded={expanded ? "1" : undefined}
+    >
       <span className="font-mono text-micro font-bold leading-none text-cv-info">
         {en ? "Headline first, market still quiet" : "속보는 떴고 마켓은 아직 잠잠"}
       </span>
@@ -682,9 +764,10 @@ function LeadRow({
       </p>
       <button
         type="button"
-        onClick={() => onOpenMarket(market.id)}
+        onClick={() => onToggle?.()}
+        aria-expanded={expanded}
         className="mt-1.5 block w-full text-left"
-        title={en ? "Open this market" : "이 마켓 열기"}
+        title={en ? "Open orderbook-style chart" : "호가창 스타일 차트 열기"}
       >
         <span className="block text-micro leading-snug text-cv-text2">{tr(market.question)}</span>
         <span className="mt-0.5 flex items-baseline gap-2 font-mono text-micro leading-none">
@@ -693,6 +776,9 @@ function LeadRow({
           <span className="text-cv-termMuted">{en ? "24h" : "24시간"}</span>
         </span>
       </button>
+      {expanded ? (
+        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} />
+      ) : null}
       {timing ? (
         <ul className="mt-1 space-y-0.5 font-mono text-micro leading-snug text-cv-text2" data-lead-timing>
           {timing.map((line) => (
@@ -723,31 +809,48 @@ function LeadRow({
 
 
 /** 같은 질문을 두 시장이 다르게 값 매긴 짝 한 줄. 어느 쪽이 맞는지는 적지 않는다. */
-function SpreadRow({
+export function SpreadRow({
   match,
+  market,
   en,
+  lang,
   tr,
+  expanded = false,
+  onToggle,
   onOpenMarket,
 }: {
   match: KalshiSpreadMatch;
+  /** 폴리마켓 tokenId를 얻기 위한 마켓 — 목록에 없으면 null */
+  market: PolymarketMarket | null;
   en: boolean;
+  lang: LabelLanguage;
   tr: (s: string) => string;
+  expanded?: boolean;
+  onToggle?: () => void;
   onOpenMarket: (marketId: string) => void;
 }) {
   const pct = (p: number) => `${Math.round(p * 100)}%`;
   return (
-    <li className="px-2.5 py-2" data-market-spread={match.polymarketId}>
+    <li
+      className="px-2.5 py-2"
+      data-market-spread={match.polymarketId}
+      data-ob-expanded={expanded ? "1" : undefined}
+    >
       <span className="font-mono text-micro font-bold leading-none text-cv-warn">
         {en ? "Two markets disagree" : "두 시장 값이 벌어짐"}
       </span>
       <button
         type="button"
-        onClick={() => onOpenMarket(match.polymarketId)}
+        onClick={() => onToggle?.()}
+        aria-expanded={expanded}
         className="mt-1 block w-full text-left text-caption font-semibold leading-snug text-cv-termText"
-        title={en ? "Open this market" : "이 마켓 열기"}
+        title={en ? "Open orderbook-style chart" : "호가창 스타일 차트 열기"}
       >
         {tr(match.polymarketQuestion)}
       </button>
+      {expanded ? (
+        <PolymarketOrderbookDrawer market={market} lang={lang} onOpenMarket={onOpenMarket} />
+      ) : null}
       <span className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono text-micro leading-snug">
         <span className="text-cv-text2">
           {en ? "Polymarket" : "폴리마켓"} {pct(match.polymarketProbability)}

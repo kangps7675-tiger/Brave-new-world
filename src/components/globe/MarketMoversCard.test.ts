@@ -1,8 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { MarketAssetBoardView } from "./MarketMoversCard";
+import { LeadRow, MarketAssetBoardView, MoverRow, SpreadRow } from "./MarketMoversCard";
 import { buildMarketAssetGroups } from "@/lib/marketAssetBoard";
+import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
+import type { LeadSignal } from "@/lib/marketLeadSignals";
+import type { MarketMover } from "@/lib/marketMovers";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StockTickerItem } from "@/lib/stockTickers";
 
@@ -37,6 +41,8 @@ function render(over: {
   filter?: "all" | "futures" | "options" | "fx";
   state?: "loading" | "ready" | "failed";
   tickers?: StockTickerItem[];
+  expandedSymbol?: string | null;
+  onToggleSymbol?: (symbol: string) => void;
 } = {}): string {
   const lang = over.lang ?? "ko";
   const filter = over.filter ?? "all";
@@ -50,6 +56,8 @@ function render(over: {
       state,
       onFilterChange: () => {},
       onSelect: () => {},
+      ...(over.expandedSymbol !== undefined ? { expandedSymbol: over.expandedSymbol } : {}),
+      ...(over.onToggleSymbol ? { onToggleSymbol: over.onToggleSymbol } : {}),
     }),
   );
 }
@@ -152,5 +160,185 @@ describe("선물 · 옵션 · 환율 보드", () => {
     expect(html).toContain("All");
     expect(html).toContain("S&amp;P 500 Futures");
     expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("자산 행을 누르면 그 자리에서 호가창 스타일 차트가 펼쳐진다", () => {
+    const tickers = [
+      ...FIXTURE.filter((item) => item.symbol !== "ES=F"),
+      ticker("ES=F", 5800.5, 1.244, [5700, 5750, 5800.5, 5850, 5820, 5800.5]),
+    ];
+    const html = render({ tickers, expandedSymbol: "ES=F", onToggleSymbol: () => {} });
+    expect(html).toContain('data-ob-expanded="1"');
+    expect(html).toContain('data-orderbook-panel="ticker"');
+    expect(html).toContain('data-ob-symbol="ES=F"');
+    expect(html).toContain("호가창 스타일 차트");
+    expect(html).toContain("가격 사다리 · 30일 종가");
+    expect(html).toContain('data-ob-chart-svg="ticker"');
+    expect(html).toMatch(/data-market-asset="ES=F"[^>]*>.*?aria-expanded="true"/);
+    // 펴지 않은 다른 행에는 패널이 없다
+    expect(html).not.toContain('data-ob-symbol="CL=F"');
+    expect(html.split("data-orderbook-panel=").length - 1).toBe(1);
+  });
+
+  it("접힌 행은 패널을 그리지 않고 aria-expanded=false다", () => {
+    const html = render();
+    expect(html).not.toContain("data-orderbook-panel");
+    expect(html).not.toContain("data-ob-expanded");
+    expect(html).toContain('aria-expanded="false"');
+  });
+});
+
+function polymarketMarket(over: Partial<PolymarketMarket> = {}): PolymarketMarket {
+  return {
+    id: "pm-1",
+    eventId: "ev-1",
+    eventSlug: "ev-1-slug",
+    eventTitle: "Event",
+    question: "Will the strait close by March?",
+    tags: "",
+    topic: "conflict",
+    probability: 0.42,
+    change24h: 0.08,
+    volume24h: 50_000,
+    liquidity: 20_000,
+    endDate: null,
+    daysToClose: null,
+    tokenId: "60334728322755728651948753466407142412171531973247759248865420413821215288990",
+    noTokenId: null,
+    conditionId: null,
+    url: "https://polymarket.com/event/ev-1-slug",
+    focus: null,
+    theater: null,
+    keywordIds: [],
+    subjects: { ko: [], en: [] },
+    evidence: null,
+    resolution: null,
+    ...over,
+  };
+}
+
+const NOW = Date.parse("2026-12-19T03:00:00Z");
+
+function mover(over: Partial<MarketMover> = {}): MarketMover {
+  return {
+    market: polymarketMarket(),
+    deltaPp: 8.2,
+    cause: null,
+    chips: [],
+    ...over,
+  };
+}
+
+function lead(over: Partial<LeadSignal> = {}): LeadSignal {
+  return {
+    market: polymarketMarket(),
+    deltaPp: 1.2,
+    news: { id: "n-1", title: "Headline", source: "Reuters", at: NOW - 3_600_000, ageMinutes: 60 },
+    chips: [],
+    reasons: [{ kind: "none" }],
+    ...over,
+  };
+}
+
+const SPREAD: KalshiSpreadMatch = {
+  polymarketId: "pm-1",
+  polymarketQuestion: "Will the strait close by March?",
+  polymarketEndDate: null,
+  polymarketProbability: 0.42,
+  kalshiTicker: "K-1",
+  kalshiEventTicker: "KE-1",
+  kalshiQuestion: "Will the strait close?",
+  kalshiSubtitle: null,
+  kalshiCloseTime: null,
+  kalshiProbability: 0.34,
+  spreadPp: 8,
+  url: "https://kalshi.com/markets/K-1",
+  basis: { similarity: 0.9, deadlineGapDays: 0 },
+};
+
+describe("Polymarket 줄의 호가창 스타일 차트 펼침", () => {
+  it("오늘 움직인 사안 줄을 누르면 그 자리에서 호가창 패널이 펼쳐진다", () => {
+    const expanded = renderToStaticMarkup(
+      createElement(MoverRow, {
+        mover: mover(),
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        now: NOW,
+        expanded: true,
+        onToggle: () => {},
+        onOpenMarket: () => {},
+      }),
+    );
+    expect(expanded).toContain('data-ob-expanded="1"');
+    expect(expanded).toContain('data-orderbook-panel="polymarket"');
+    expect(expanded).toContain('data-ob-market="pm-1"');
+    expect(expanded).toContain('aria-expanded="true"');
+    // 서버 첫 렌더에서는 호가창을 불러오는 중이다
+    expect(expanded).toContain("data-ob-book-loading");
+
+    const collapsed = renderToStaticMarkup(
+      createElement(MoverRow, {
+        mover: mover(),
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        now: NOW,
+        onOpenMarket: () => {},
+      }),
+    );
+    expect(collapsed).not.toContain("data-orderbook-panel");
+    expect(collapsed).toContain('aria-expanded="false"');
+  });
+
+  it("잠잠한 사안 줄도 펼치면 호가창 패널이 붙는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(LeadRow, {
+        lead: lead(),
+        prices: null,
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        now: NOW,
+        expanded: true,
+        onToggle: () => {},
+        onOpenMarket: () => {},
+      }),
+    );
+    expect(html).toContain('data-ob-expanded="1"');
+    expect(html).toContain('data-orderbook-panel="polymarket"');
+    expect(html).toContain("data-ob-book-loading");
+  });
+
+  it("괴리 줄은 마켓을 찾았으면 호가창, 못 찾았으면 빈 안내를 붙인다", () => {
+    const withMarket = renderToStaticMarkup(
+      createElement(SpreadRow, {
+        match: SPREAD,
+        market: polymarketMarket(),
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        expanded: true,
+        onToggle: () => {},
+        onOpenMarket: () => {},
+      }),
+    );
+    expect(withMarket).toContain('data-orderbook-panel="polymarket"');
+    expect(withMarket).toContain("data-ob-book-loading");
+
+    const withoutMarket = renderToStaticMarkup(
+      createElement(SpreadRow, {
+        match: SPREAD,
+        market: null,
+        en: false,
+        lang: "ko",
+        tr: (s: string) => s,
+        expanded: true,
+        onToggle: () => {},
+        onOpenMarket: () => {},
+      }),
+    );
+    expect(withoutMarket).toContain('data-orderbook-panel="polymarket-missing"');
+    expect(withoutMarket).toContain("차트를 열지 못했습니다");
   });
 });
