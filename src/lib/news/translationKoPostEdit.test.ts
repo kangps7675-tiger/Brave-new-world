@@ -97,4 +97,37 @@ describe("번역 후처리 — 흔한 오역", () => {
     const lao = "라오스 인민민주공화국, 댐 준공";
     expect(fixKoreanTranslation("Lao PDR opens dam", lao)).toBe(lao);
   });
+
+  it("공식 문서 번역문의 직역투·과도한 피동을 고친다", () => {
+    expect(
+      fixKoreanTranslation(
+        "The Security Council urges all parties to implement the resolution.",
+        "안보리는 모든 당사자들이 결의를 이행할 것을 촉구한다.",
+      ),
+    ).toBe("안보리는 모든 당사자들이 결의를 이행하도록 촉구한다.");
+    expect(
+      fixKoreanTranslation(
+        "Statement on the situation in Ukraine",
+        "우크라이나 상황에 관한 성명",
+      ),
+    ).toBe("우크라이나 상황에 대한 성명");
+    expect(
+      fixKoreanTranslation(
+        "The facility was damaged by strikes.",
+        "그 시설은 공습에 의해 파괴되어졌다.",
+      ),
+    ).toBe("그 시설은 공습에 의해 파괴되었다.");
+    expect(
+      fixKoreanTranslation(
+        "The mandate is extended.",
+        "임무 기간은 연장되어집니다.",
+      ),
+    ).toBe("임무 기간은 연장됩니다.");
+    expect(fixKoreanTranslation("Matters discussed at the meeting", "회의에 있어서 논의된 사안")).toBe(
+      "회의에서 논의된 사안",
+    );
+    expect(fixKoreanTranslation("Matters discussed at the meeting", "회의에 있어서는 논의된 사안")).toBe(
+      "회의에서는 논의된 사안",
+    );
+  });
 });

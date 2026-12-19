@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { emitOfficialRecordTelegraphSound } from "@/components/SoundEffectsBridge";
 import { zc } from "@/lib/uiStack";
 import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
+import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
+import { isMostlyEnglish } from "@/lib/koreanTranslate";
 
 export { safeHttpUrl };
 
@@ -23,7 +25,7 @@ const WELL = "#E4DACA";
 const QUOTE_BORDER = "#C8B995";
 const STAMP_RED = "#8E2A20";
 
-type DirectAgencyKind = "dod" | "ofac" | "federal-register" | "generic";
+type DirectAgencyKind = "dod" | "dod-contracts" | "ofac" | "federal-register" | "unsc" | "iaea" | "generic";
 
 export type DirectAgencyBadge = {
   /** data-agency-direct 값으로 쓰는 배지 종류 */
@@ -36,8 +38,11 @@ export type DirectAgencyBadge = {
 
 const DIRECT_AGENCY: Record<DirectAgencyKind, DirectAgencyBadge> = {
   dod: { kind: "dod", ink: "#1b365d", ko: "미 국방부(DoD) 직통", en: "U.S. DOD DIRECT" },
+  "dod-contracts": { kind: "dod-contracts", ink: "#1b365d", ko: "미 국방부 조달 직통", en: "U.S. DOD CONTRACTS DIRECT" },
   ofac: { kind: "ofac", ink: "#1b4d3e", ko: "미 재무부(OFAC) 직통", en: "U.S. TREASURY (OFAC) DIRECT" },
   "federal-register": { kind: "federal-register", ink: "#6b1d2f", ko: "미 연방관보 직통", en: "FEDERAL REGISTER DIRECT" },
+  unsc: { kind: "unsc", ink: "#1b365d", ko: "UN 안보리 직통", en: "UN SECURITY COUNCIL DIRECT" },
+  iaea: { kind: "iaea", ink: "#1b4d3e", ko: "IAEA 직통", en: "IAEA DIRECT" },
   generic: { kind: "generic", ink: BODY, ko: "공식 원문 직통", en: "OFFICIAL PUBLIC RECORD" },
 };
 
@@ -50,6 +55,18 @@ const AGENCY_BADGE_RULES: ReadonlyArray<{ re: RegExp; badge: DirectAgencyBadge }
   {
     re: /\b(department of state|state department)\b/i,
     badge: { kind: "state", ink: "#1b365d", ko: "미 국무부 직통", en: "U.S. DEPT. OF STATE DIRECT" },
+  },
+  {
+    re: /\b(united nations|un)\b.*\bsecurity council\b|\bunsc\b|\bsecurity council\b/i,
+    badge: { kind: "unsc", ink: "#1b365d", ko: "UN 안보리 직통", en: "UN SECURITY COUNCIL DIRECT" },
+  },
+  {
+    re: /\b(iaea|international atomic energy agency)\b/i,
+    badge: { kind: "iaea", ink: "#1b4d3e", ko: "IAEA 직통", en: "IAEA DIRECT" },
+  },
+  {
+    re: /\b(dod|department of defense|department of war|war\.gov|pentagon)\b.*\b(contracts?|procurement)\b/i,
+    badge: { kind: "dod-contracts", ink: "#1b365d", ko: "미 국방부 조달 직통", en: "U.S. DOD CONTRACTS DIRECT" },
   },
   {
     re: /\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i,
@@ -92,10 +109,22 @@ const AGENCY_BADGE_RULES: ReadonlyArray<{ re: RegExp; badge: DirectAgencyBadge }
  */
 export function resolveDirectAgencyKind({ sourceId, source, agency }: { sourceId?: string | null; source?: string | null; agency?: string | null }): DirectAgencyKind {
   const id = (sourceId ?? "").trim().toLowerCase();
-  if (id === "dod" || id === "ofac" || id === "federal-register") return id;
+  if (
+    id === "dod" ||
+    id === "dod-contracts" ||
+    id === "ofac" ||
+    id === "federal-register" ||
+    id === "unsc" ||
+    id === "iaea"
+  ) {
+    return id;
+  }
 
   const text = `${sourceId ?? ""} ${source ?? ""} ${agency ?? ""}`;
+  if (/\b(unsc|security council)\b/i.test(text)) return "unsc";
+  if (/\b(iaea|international atomic energy agency)\b/i.test(text)) return "iaea";
   if (/\b(ofac|office of foreign assets control)\b/i.test(text) || /\btreasury\b/i.test(text)) return "ofac";
+  if (/\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i.test(text) && /\b(contracts?|procurement)\b/i.test(text)) return "dod-contracts";
   if (/\b(dod|department of defense|department of war|war\.gov|pentagon)\b/i.test(text)) return "dod";
   if (/\bfederal register\b/i.test(text)) return "federal-register";
   return "generic";
@@ -171,9 +200,41 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
-  if (!open) return null;
-  const safeIndex = Math.min(Math.max(0, index), records.length - 1);
-  const record = records[safeIndex]!;
+  const safeIndex = open ? Math.min(Math.max(0, index), records.length - 1) : 0;
+  const record = open ? records[safeIndex]! : null;
+  // 한국어 모드에서는 제목·요약·발췌를 자동 번역해 먼저 보여 주고, 「원문 보기」로 영어 원문을 그대로 볼 수 있다.
+  // 번역은 기존 `/api/translate-text`(D1 캐시·하루 상한)를 타는 `useLocalizedTextMap`으로 부른다.
+  const [showOriginal, setShowOriginal] = useState(false);
+  const translationEntries = useMemo(() => {
+    if (en || !record) return [] as Array<{ key: string; text: string }>;
+    const entries: Array<{ key: string; text: string }> = [];
+    if (record.title.trim()) entries.push({ key: "title", text: record.title });
+    if (record.summary.trim()) entries.push({ key: "summary", text: record.summary });
+    if (record.excerpt.trim()) entries.push({ key: "excerpt", text: record.excerpt });
+    return entries;
+  }, [en, record]);
+  const koTranslations = useLocalizedTextMap(translationEntries, "ko");
+
+  if (!open || !record) return null;
+  const translated = (key: "title" | "summary" | "excerpt", original: string): string => {
+    if (en || showOriginal) return original;
+    const out = koTranslations.get(key);
+    return out && out.trim() ? out : original;
+  };
+  const titleText = translated("title", record.title);
+  const summaryText = translated("summary", record.summary);
+  const excerptText = translated("excerpt", record.excerpt);
+  let translationHint = "";
+  if (!en && !showOriginal && translationEntries.length > 0) {
+    const changed = translationEntries.filter((entry) => {
+      const out = koTranslations.get(entry.key);
+      return out != null && out.trim() !== "" && out.trim() !== entry.text.trim();
+    });
+    const englishEntries = translationEntries.filter((entry) => isMostlyEnglish(entry.text));
+    if (koTranslations.size === 0) translationHint = "번역 중…";
+    else if (changed.length === 0 && englishEntries.length > 0) translationHint = "번역을 가져오지 못해 원문을 보여 줍니다";
+    else if (changed.length > 0) translationHint = "자동 번역 · 원문은 원문 보기";
+  }
   const countries = record.countries.map((c) => countryDisplayName(c, en ? "en" : "ko")).filter(Boolean);
   const stampLabel = en ? "PRIMARY OFFICIAL RECORD // ORIGINAL" : "PRIMARY OFFICIAL RECORD // 1차 공식 원문";
   const direct = resolveAgencyDirectBadge({ sourceId: record.sourceId, source: record.source, agency: record.agency });
@@ -335,8 +396,47 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
             {en ? "SUBJECT // TITLE" : "제목 // SUBJECT"}
           </p>
           <h2 className="mt-1 font-mono text-caption font-bold uppercase leading-snug sm:text-base" style={{ color: INK }} data-a4-title>
-            {record.title}
+            {titleText}
           </h2>
+
+          {!en ? (
+            <div
+              className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-micro"
+              style={{ color: MUTED }}
+              data-a4-view-toggle
+            >
+              <span className="font-bold uppercase tracking-[0.14em]">본문 언어</span>
+              <button
+                type="button"
+                onClick={() => setShowOriginal(false)}
+                aria-pressed={!showOriginal}
+                data-a4-view="translated"
+                className="border px-1.5 py-0.5 font-bold leading-none"
+                style={{
+                  borderColor: !showOriginal ? INK : RULE,
+                  color: !showOriginal ? INK : MUTED,
+                  background: !showOriginal ? PAPER : "transparent",
+                }}
+              >
+                번역 보기
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowOriginal(true)}
+                aria-pressed={showOriginal}
+                data-a4-view="original"
+                className="border px-1.5 py-0.5 font-bold leading-none"
+                style={{
+                  borderColor: showOriginal ? INK : RULE,
+                  color: showOriginal ? INK : MUTED,
+                  background: showOriginal ? PAPER : "transparent",
+                }}
+              >
+                원문 보기
+              </button>
+              {translationHint ? <span style={{ color: FAINT }}>{translationHint}</span> : null}
+            </div>
+          ) : null}
 
           {record.summary ? (
             <section className="mt-3" data-a4-summary>
@@ -344,7 +444,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
                 {en ? "SUMMARY" : "요약 // SUMMARY"}
               </p>
               <p className="mt-1 font-mono text-micro leading-relaxed sm:text-meta" style={{ color: BODY }}>
-                {record.summary}
+                {summaryText}
               </p>
             </section>
           ) : null}
@@ -362,7 +462,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
                 className="mt-1 whitespace-pre-wrap border-l-2 pl-2.5 font-mono text-micro leading-relaxed sm:text-meta"
                 style={{ borderColor: QUOTE_BORDER, color: INK }}
               >
-                {`>> ${record.excerpt}`}
+                {`>> ${excerptText}`}
               </blockquote>
             ) : (
               <p className="mt-1 font-mono text-micro leading-relaxed" style={{ color: MUTED }}>

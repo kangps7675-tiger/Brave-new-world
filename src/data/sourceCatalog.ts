@@ -1629,6 +1629,36 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote:
       "미국 연방정부(FAA) 공개 데이터 — 미 정부 저작물, 퍼블릭 도메인(17 U.S.C. §105). 출처(FAA)를 표기하고 FAA가 보증한다는 식으로 쓰지 말 것.",
   },
+  {
+    layerId: "official-records-dod-contracts",
+    source: "U.S. Department of War — Contracts (war.gov RSS)",
+    url: "/api/dod-contracts",
+    cadence: "Client poll 15 min · server cache 10 min · CDN 5 min",
+    attribution: "U.S. Department of War (war.gov, 옛 defense.gov) — Contracts",
+    notes:
+      "미 국방부 일일 계약 공고. war.gov Contracts RSS(ContentType=400)로 일자별 공고를 받고, 최신 1~2일 본문이 열리면 소단위(Army·Navy·Air Force·DLA·MDA 등) 계약 문단에서 업체·금액·무기 체계 낱말을 뽑아 1등급 공식 원문(A4)으로 싣는다. 이 서버에서 본문 기사와 목록 HTML은 Akamai 403이라 본문이 막히면 일자 공고 제목만 남긴다. defense.gov는 war.gov로 301 넘어간다.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(국방부) 저작물 — 퍼블릭 도메인(17 U.S.C. §105). 출처(war.gov)를 표기하고 국방부가 보증한다는 식으로 쓰지 말 것.",
+  },
+  {
+    layerId: "official-records-unsc-iaea",
+    source: "UN Meetings Coverage & Press Releases (press.un.org RSS) · IAEA News / Top News RSS",
+    url: "/api/unsc-iaea",
+    cadence: "Client poll 15 min · server cache 10 min · CDN 5 min",
+    attribution: "United Nations — press.un.org · International Atomic Energy Agency (IAEA) — iaea.org",
+    notes:
+      "UN 안보리 공식 보도자료·안보리 발언(press.un.org RSS)과 IAEA 핵시설·사찰·확산 관련 발표(iaea.org News·Top News RSS)를 1등급 공식 원문(A4)으로 싣는다. 보도자료 리드(설명)만 쓰고, 없는 본문을 지어내지 않는다. IAEA 개별 기사 HTML은 Cloudflare 403이라 피드가 준 글만 싣는다. 유엔 저작권 안내: 뉴스 자료는 출처를 밝히면 사용할 수 있다. IAEA 약관: 출처를 밝히고 IAEA의 보증을 암시하지 않으면 상업·비상업 제품에 쓸 수 있다.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "allowed",
+    commercialNote:
+      "UN 뉴스 자료는 출처 표기 조건으로 사용 가능(UN Copyright 안내), IAEA 사이트 콘텐츠는 출처를 밝히고 보증을 암시하지 않는 조건으로 상업 제품 이용 가능(IAEA 약관). 출처(UN·IAEA)와 원문 링크를 달고, 두 기관이 이 서비스를 보증한다는 인상을 주지 말 것.",
+  },
 ];
 
 /** OFAC·UN 제재 명단 빌드 요약 — UI·양피지·레이어 패널 공통 */
