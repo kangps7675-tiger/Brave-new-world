@@ -51,6 +51,16 @@ const HOSTS: ReadonlyArray<readonly [string, Name]> = [
   ["airuniversity.af.edu", { ko: "미 공군대학 CASI", en: "US Air Force CASI" }],
   ["mofcom.gov.cn", { ko: "중국 상무부", en: "China Ministry of Commerce" }],
   ["msa.gov.cn", { ko: "중국 해사국", en: "China Maritime Safety Administration" }],
+  ["iranintl.com", { ko: "이란 인터내셔널", en: "Iran International" }],
+  ["tasnimnews.com", { ko: "타스님 통신", en: "Tasnim News Agency" }],
+  ["centcom.mil", { ko: "미 중부사령부", en: "US Central Command" }],
+  ["ofac.treasury.gov", { ko: "미 재무부 해외자산통제국(OFAC)", en: "OFAC" }],
+  ["cisa.gov", { ko: "미 CISA", en: "CISA" }],
+  ["fbi.gov", { ko: "미 연방수사국(FBI)", en: "FBI" }],
+  ["europol.europa.eu", { ko: "유로폴", en: "Europol" }],
+  ["criticalthreats.org", { ko: "AEI 크리티컬 스레츠", en: "AEI Critical Threats" }],
+  ["isis-online.org", { ko: "ISIS(위스콘신 프로젝트)", en: "Institute for Science and International Security" }],
+  ["understandingwar.org", { ko: "전쟁연구소(ISW)", en: "Institute for the Study of War" }],
 ];
 
 /** `agency` 칸에 영어로 들어오는 기관 이름 가운데 한국어 표기가 정해진 것 */

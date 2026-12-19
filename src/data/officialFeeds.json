@@ -275,5 +275,20 @@
     "issuerId": "jp",
     "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
     "label": "일본은행(BOJ) · 신착(통화정책·단칸만)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.centcom.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=808&max=20",
+    "label": "미 중부사령부(CENTCOM) 보도자료(대이란·호르무즈 작전)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://ofac.treasury.gov/rss.xml",
+    "label": "미 재무부 해외자산통제국(OFAC) 제재·지정 공시"
+  },
+  {
+    "issuerId": "ir",
+    "url": "https://www.iranintl.com/en/feed",
+    "label": "이란 인터내셔널(영문)"
   }
 ]
