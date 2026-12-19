@@ -1,116 +1,146 @@
 #!/usr/bin/env python3
 """
-야경 히트맵용 점 자료를 만든다 (public/data/night-lights/heat.json).
+전역 야경 히트맵 점(public/data/night-lights/heat.json)을 NASA VIIRS 복사휘도 격자에서 직접 굽는다.
 
-히트맵이 도시 점(places.json) 하나씩만 찍으면 도시가 같은 크기의 동그라미로 보이고 도로·도시권의 퍼짐이 사라진다.
-그래서 이미 저장소에 있는 자료에서 점을 다시 뽑는다. 밝기 비율 e는 세 파일 모두 NASA Black Marble(2025)에서 온 값이다.
-- urban.json: 도시 면 안쪽을 0.04도(약 4km) 격자로 훑어 점을 찍는다. 큰 도시권일수록 점이 많고 가중치도 조금 높다.
-- roads.json / roads-minor.json: 선을 0.05도(약 5km) 간격으로 따라 점을 찍는다. 고속도로가 이어진 띠가 생긴다.
-- places.json 중 면(urban)에 안 들어간 점(u가 없는 작은 도시·마을)은 그대로 한 점이다.
-가중치는 (0~1) e에 종류별 계수를 곱한 값이다. 계수는 시작값이다.
+  python3 scripts/fetch-gibs-night-radiance.py --out bm_gibs/viirs_noaa20_2026_median_0.05deg.npy
+  python3 scripts/build-night-lights-heat.py bm_gibs/viirs_noaa20_2026_median_0.05deg.npy   (numpy 필요)
 
-실행: python3 scripts/build-night-lights-heat.py   (shapely, numpy 필요)
+입력은 0.05도(약 5.5km) 격자 7200×3600 한 장이다. 행 0이 90°N, 열 0이 180°W, 값은 nW/cm²/sr.
+scripts/fetch-gibs-night-radiance.py가 NASA GIBS `VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance`
+("At Sensor Radiance (Day/Night Band, VIIRS, NOAA-20)") 2026년 12장의 중앙값으로 만든다.
+
+지금까지 heat.json은 Natural Earth의 도시 면·도로·작은 도시에서 점을 뽑았다. 그 점들은 도시가 있어야만
+찍혀서 실제 위성 사진의 도시권 외곽·연안 벨트·촌락 불빛 밀도를 못 냈다(2026-12-19 필성 지시:
+"지금 길은 선명한데 도시 불빛이 빈약해보여 … 99퍼 똑같이 최신 2026년도 사진으로"). 이제 위성이 본
+격자 한 칸을 점 하나로 그대로 옮긴다. 점의 가중치 w는 위성 밝기에서 바로 온다.
+
+ - 한 칸의 밝기 L에서 위도별 잡음 기준(scripts/apply-nasa-brightness.py와 같은 floor_at: 중위도 0.5nW,
+   북위 52°→72°·남위 46°→56°에서 최대 2.1nW)을 뺀 값을 쓴다. 극지 설원·오로라·달빛은 이 기준에 걸러진다.
+ - L − 기준이 MIN_EFF(0.2nW) 미만인 칸은 점을 찍지 않는다. 사막·바다·시골의 바탕 잡음이 주황 안개가 되지 않게 한다.
+ - w = log1p(L − 기준) / log1p(25), 0.05~1.0을 0.1 단위로 반올림(0.1~1.0). 25nW 이상은 1.0이다.
+ - 같은 3도 칸·같은 w끼리 MultiPoint 하나로 묶는다. properties의 la·lo는 밤낮 식이 쓰는 3도 칸 중심이다.
+ - 위도 -60~75 밖은 뺀다(극야·극지 관측 가장자리의 잡음).
 """
-import json, math, os
+
+import gzip
+import json
+import math
+import os
+import sys
+from datetime import date, timezone, datetime
+
 import numpy as np
-from shapely.geometry import shape
-import shapely
 
-ROOT = os.path.join(os.path.dirname(__file__), "..", "public", "data", "night-lights")
-URBAN_STEP = 0.04
-ROAD_STEP = 0.05
-MAJOR_K, MINOR_K = 0.22, 0.05
-CELL = 0.05
-MIN_W = 0.10
-BLOCK = 3.0
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "data", "night-lights")
+OUT = os.path.join(ROOT, "heat.json")
+META = os.path.join(ROOT, "meta.json")
 
+GRID_DEG = 0.05
+LAT_SOUTH = -60.0
+LAT_NORTH = 75.0
+NOISE_FLOOR = 0.5  # nW/cm²/sr. apply-nasa-brightness.py와 같은 값
+POLAR_FROM = 52.0
+POLAR_EXTRA = 1.6
+LAT_NORTH_FLOOR = 72.0
+LAT_SOUTH_FLOOR = -56.0
+E_REF = 25.0  # nW. 이 이상이면 w=1
+MIN_EFF = 0.2  # nW. 이 밑은 점을 찍지 않는다
+LEVELS = 10  # w = 0.1 … 1.0
+BLOCK = 3.0  # 도. 같은 3도 칸·같은 w끼리 묶는다
 
-def load(name):
-    with open(os.path.join(ROOT, name + ".json")) as f:
-        return json.load(f)["features"]
-
-
-def urban_points(features):
-    out = []
-    for f in features:
-        p = f["properties"]
-        e = p.get("e", 1.0)
-        a = p.get("a", 1)
-        core = 0.35 + 0.65 * min(1.0, math.sqrt(a / 400.0))
-        w = e * core
-        g = shape(f["geometry"])
-        minx, miny, maxx, maxy = g.bounds
-        xs = np.arange(minx + URBAN_STEP / 2, maxx, URBAN_STEP)
-        ys = np.arange(miny + URBAN_STEP / 2, maxy, URBAN_STEP)
-        pts = []
-        if len(xs) and len(ys):
-            gx, gy = np.meshgrid(xs, ys)
-            gx, gy = gx.ravel(), gy.ravel()
-            m = shapely.contains_xy(g, gx, gy)
-            pts = list(zip(gx[m], gy[m]))
-        if not pts:
-            c = g.representative_point()
-            pts = [(c.x, c.y)]
-        out += [(x, y, w) for x, y in pts]
-    return out
+DEMO_DATES = [
+    "2026-01-18", "2026-02-17", "2026-03-19", "2026-04-17",
+    "2026-05-16", "2026-06-15", "2026-07-14", "2026-08-12",
+    "2026-09-11", "2026-10-10", "2026-11-09", "2026-12-09",
+]
 
 
-def line_points(features, k):
-    out = []
-    for f in features:
-        e = f["properties"].get("e", 1.0)
-        geom = f["geometry"]
-        lines = geom["coordinates"] if geom["type"] == "MultiLineString" else [geom["coordinates"]]
-        kk = k if f["properties"].get("c", 0) == 0 else MINOR_K
-        for line in lines:
-            for (x0, y0), (x1, y1) in zip(line[:-1], line[1:]):
-                n = max(1, int(math.hypot(x1 - x0, y1 - y0) / ROAD_STEP))
-                for i in range(n):
-                    t = i / n
-                    out.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, e * kk))
-    return out
+def floor_at(lat: np.ndarray) -> np.ndarray:
+    """위도별 잡음 기준(nW). apply-nasa-brightness.py의 floor_at과 같은 식이다."""
+    n = np.clip((lat - POLAR_FROM) / (LAT_NORTH_FLOOR - POLAR_FROM), 0.0, 1.0)
+    s = np.clip((-lat - 46.0) / (-LAT_SOUTH_FLOOR - 46.0), 0.0, 1.0)
+    return NOISE_FLOOR + POLAR_EXTRA * np.maximum(n, s)
 
 
-def main():
-    urban = load("urban")
-    pts = urban_points(urban)
-    pts += line_points(load("roads"), MAJOR_K)
-    pts += line_points(load("roads-minor"), MINOR_K)
-    for f in load("places"):
-        p = f["properties"]
-        if p.get("u") == 1:
-            continue
-        x, y = f["geometry"]["coordinates"]
-        w = p.get("e", 1.0) * min(1.0, 0.06 + 0.94 * math.sqrt(p["p"] / 7_000_000))
-        pts.append((x, y, w))
-    # NASA 격자(0.05도)와 같은 칸에 모으고, 칸 안에서는 가장 센 값 하나만 남긴다(점이 겹쳐 쌓여 밝아지는 일을 막는다).
-    cells = {}
-    for x, y, w in pts:
-        if w < MIN_W:
-            continue
-        key = (round(x / CELL), round(y / CELL))
-        if w > cells.get(key, 0):
-            cells[key] = w
-    # 같은 3도 칸·같은 가중치 단계(0.1)끼리 MultiPoint 하나로 묶는다. 점마다 Feature를 만들면 파일이 9배 커진다.
-    # 칸 중심의 위경도(la, lo)는 밤낮 식이 그 자리의 태양 고도를 구하는 데 쓴다.
-    groups = {}
-    for (kx, ky), w in cells.items():
-        x, y = kx * CELL, ky * CELL
-        key = (math.floor(y / BLOCK), math.floor(x / BLOCK), max(1, round(w / 0.1)))
-        groups.setdefault(key, []).append([round(x, 2), round(y, 2)])
+def bake(rad_grid: np.ndarray) -> tuple[dict, int]:
+    h, w = rad_grid.shape
+    lat = 90.0 - (np.arange(h) + 0.5) * GRID_DEG
+    floor = floor_at(lat)[:, None]
+    eff = np.maximum(0.0, rad_grid.astype(np.float32) - floor)
+    mask = (eff >= MIN_EFF) & (lat[:, None] >= LAT_SOUTH) & (lat[:, None] <= LAT_NORTH)
+    ys, xs = np.nonzero(mask)
+
+    e = np.log1p(eff[ys, xs]) / math.log1p(E_REF)
+    level = np.clip(np.rint(e * LEVELS), 1, LEVELS).astype(np.int32)
+    lon = -180.0 + (xs + 0.5) * GRID_DEG
+    latp = 90.0 - (ys + 0.5) * GRID_DEG
+
+    groups: dict[tuple[int, int, int], list[list[float]]] = {}
+    for la, lo, lv in zip(latp.tolist(), lon.tolist(), level.tolist()):
+        key = (math.floor(la / BLOCK), math.floor(lo / BLOCK), lv)
+        groups.setdefault(key, []).append([round(lo, 2), round(la, 2)])
+
     feats = [
         {
             "type": "Feature",
-            "properties": {"w": level / 10, "la": round(by * BLOCK + BLOCK / 2, 1), "lo": round(bx * BLOCK + BLOCK / 2, 1)},
+            "properties": {
+                "w": level_ / LEVELS,
+                "la": round(by * BLOCK + BLOCK / 2, 1),
+                "lo": round(bx * BLOCK + BLOCK / 2, 1),
+            },
             "geometry": {"type": "MultiPoint", "coordinates": coords},
         }
-        for (by, bx, level), coords in sorted(groups.items())
+        for (by, bx, level_), coords in sorted(groups.items())
     ]
-    total = sum(len(f["geometry"]["coordinates"]) for f in feats)
-    out = os.path.join(ROOT, "heat.json")
-    with open(out, "w") as f:
-        json.dump({"type": "FeatureCollection", "features": feats}, f, separators=(",", ":"))
-    print(total, "points in", len(feats), "features", round(os.path.getsize(out) / 1e6, 2), "MB")
+    return {"type": "FeatureCollection", "features": feats}, int(len(ys))
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        sys.exit("사용법: python3 scripts/build-night-lights-heat.py <NASA VIIRS 0.05도 격자 .npy>")
+    src = sys.argv[1]
+    rad = np.load(src).astype(np.float32)
+    if rad.shape != (3600, 7200):
+        sys.exit(f"격자 크기가 (3600, 7200)이 아니다: {rad.shape}")
+
+    data, n_points = bake(rad)
+    with open(OUT, "w", encoding="utf-8") as f:
+        json.dump(data, f, separators=(",", ":"))
+    raw = os.path.getsize(OUT)
+    with open(OUT, "rb") as f:
+        gz = len(gzip.compress(f.read(), 9))
+
+    meta = json.loads(open(META, encoding="utf-8").read())
+    meta["heat"] = {
+        "dataset": "NASA GIBS VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance — At Sensor Radiance (Day/Night Band, VIIRS, NOAA-20)",
+        "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&SRS=EPSG:4326&LAYERS=VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance&FORMAT=image/png&TRANSPARENT=FALSE&WIDTH=7200&HEIGHT=3600&BBOX=-180,-90,180,90&TIME={YYYY-MM-DD}",
+        "colormapUrl": "https://gibs.earthdata.nasa.gov/colormaps/v1.3/VIIRS_DayNightBand_At_Sensor_Radiance.xml",
+        "year": 2026,
+        "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "dates": DEMO_DATES,
+        "latestDate": DEMO_DATES[-1],
+        "baked": datetime.now(timezone.utc).date().isoformat(),
+        "gridDeg": GRID_DEG,
+        "minEffNw": MIN_EFF,
+        "noiseFloorNw": NOISE_FLOOR,
+        "refNw": E_REF,
+        "levels": LEVELS,
+        "points": n_points,
+        "features": len(data["features"]),
+        "bytes": raw,
+        "gzipBytes": gz,
+        "note": "heat.json의 점 하나는 이 격자 한 칸(0.05도)이다. w는 위성이 본 밝기에서 온다. 12장의 날짜별 중앙값이며 2026년 연간 합성이 아니다.",
+    }
+    with open(META, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    print(
+        n_points,
+        "points in",
+        len(data["features"]),
+        "features",
+        f"{raw / 1e6:.2f}MB raw / {gz / 1e3:.0f}KB gzip",
+    )
 
 
 if __name__ == "__main__":
