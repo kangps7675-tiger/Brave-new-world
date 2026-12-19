@@ -51,7 +51,9 @@ export type FlashNewsCategory =
   | "charge"
   | "closure"
   | "capex"
-  | "filing";
+  | "filing"
+  /** 교차 조건 경보 — 사용자가 세운 규칙이 맞선 순간(속보가 아니라 «내 조건») */
+  | "rule";
 
 /**
  * 분류별 «무슨 속보인가» — 배지 옆 한 줄에 그대로 붙는다.
@@ -69,6 +71,7 @@ export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: stri
   closure: { ko: "폐쇄·항의", en: "Closure or protest" },
   capex: { ko: "국책·인프라 투자", en: "Strategic Capex" },
   filing: { ko: "긴급공시·무기수출", en: "Corporate Filings · Arms Sales" },
+  rule: { ko: "교차 조건 경보", en: "Cross-condition alert" },
 };
 
 /**
@@ -117,8 +120,9 @@ export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
  *  - 원자재·달러·미 10년물 등 실물 시장 급변(`market_surge`): 보라(violet)
  *  - 국책·전략 인프라 대형 투자(`category: "capex"`): 금색(gold) — 호박빛 속보(breaking)와 구별된다
  *  - 1차 공시·FMS (`category: "filing"`): 시안(cyan, #22d3ee)
+ *  - 교차 조건 경보 (`category: "rule"`): 하늘색(sky, #38bdf8) — 내가 세운 조건이 맞선 순간
  */
-export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet" | "gold" | "cyan";
+export type FlashTone = "surge" | "drop" | "breaking" | "macro" | "violet" | "gold" | "cyan" | "rule";
 
 export function flashTone(alert: {
   kind: FlashAlertKind;
@@ -127,6 +131,7 @@ export function flashTone(alert: {
 }): FlashTone {
   if (alert.kind === "market_surge") return "violet";
   if (alert.category === "filing") return "cyan";
+  if (alert.category === "rule") return "rule";
   if (alert.macro) return "macro";
   if (alert.category === "capex") return "gold";
   return alert.kind;
@@ -141,6 +146,7 @@ export const FLASH_EDGE_STRONG: Record<FlashTone, string> = {
   violet: "#a855f7",
   gold: "#EAB308",
   cyan: "#22D3EE",
+  rule: "#38BDF8",
 };
 
 export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
@@ -151,6 +157,7 @@ export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
   violet: "#7c3aed",
   gold: "#FACC15",
   cyan: "#67E8F9",
+  rule: "#0EA5E9",
 };
 
 /**
@@ -165,6 +172,7 @@ export const FLASH_SCAN_COLOR: Record<FlashTone, string> = {
   violet: "rgba(168, 85, 247, 0.38)",
   gold: "rgba(234, 179, 8, 0.36)",
   cyan: "rgba(34, 211, 238, 0.34)",
+  rule: "rgba(56, 189, 248, 0.34)",
 };
 
 /** 같은 종류가 이 안에 또 오면 테두리를 다시 그리지 않는다 — 한 사건이 여러 번 울리지 않게 */

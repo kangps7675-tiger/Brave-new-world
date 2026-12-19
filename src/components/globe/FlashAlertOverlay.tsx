@@ -12,6 +12,7 @@ import { formatMarketQuote } from "@/lib/flashBanner";
 import { openMacroReport } from "@/lib/macroReportStore";
 import { openFilingA4 } from "@/lib/filingA4Store";
 import { openFilingsDock } from "@/lib/filingDockStore";
+import { openConditionalRulesPanel } from "@/lib/conditionalRulesFocus";
 import {
   pickBreakingMarketChips,
   sparklinePoints,
@@ -80,6 +81,12 @@ export function activateFlashBanner(
     onOpenBreakingDossier?: (alert: FlashAlert) => void;
   } = {},
 ): void {
+  // 교차 조건 경보 — 사용자가 세운 규칙이 맞선 순간이다. 누르면 그 규칙을 볼 수 있게 시장 보드의 조건 칸을 연다.
+  if (alert.category === "rule") {
+    openConditionalRulesPanel();
+    dismissFlashBanner(alert.id);
+    return;
+  }
   // 1차 공시·FMS — 외부 링크로 바로 튕기지 않고 A4 원문 창을 먼저 띄운다.
   // A4 레코드가 없으면 원문 주소를 새 탭으로, 그것도 없으면 도크의 「공시·FMS」 칸을 연다.
   if (alert.category === "filing") {
@@ -355,12 +362,13 @@ export function BreakingFlashBanner({
   /** 실물 시장 급변 — 보라색 테두리·배지, 누르면 원자재×폴리마켓 겹침 차트 */
   const surge = alert.marketSurge ?? null;
   /** 보통 속보는 좌표가 없어도 누르면 양피지 사건 파일이 열린다 */
-  const opensDossier = !surge && !macro && alert.kind !== "market_surge";
+  const ruleAlert = alert.category === "rule";
+  const opensDossier = !surge && !macro && alert.kind !== "market_surge" && !ruleAlert;
   /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
   const gold = !surge && !macro && flashTone(alert) === "gold";
   /** 긴급공시·무기수출 — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
   const filing = alert.category === "filing";
-  const clickable = hasCoords || macro != null || surge != null || opensDossier || filing;
+  const clickable = hasCoords || macro != null || surge != null || opensDossier || filing || ruleAlert;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
   const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
@@ -389,7 +397,11 @@ export function BreakingFlashBanner({
         : en
           ? "Open filings · arms sales →"
           : "긴급공시·무기수출 열기 →"
-    : surge
+    : ruleAlert
+      ? en
+        ? "Open my rules →"
+        : "내 조건 경보 열기 →"
+      : surge
     ? en
       ? "Open overlap chart →"
       : "겹침 차트 열기 →"
@@ -404,7 +416,11 @@ export function BreakingFlashBanner({
     ? en
       ? "Open the primary record on A4"
       : "A4 원문 창으로 열기"
-    : surge
+    : ruleAlert
+      ? en
+        ? "Open the cross-condition alerts panel"
+        : "교차 조건 경보 칸 열기"
+      : surge
     ? en
       ? "Open commodity × Polymarket overlap chart"
       : "원자재·폴리마켓 겹침 차트 열기"
@@ -483,6 +499,14 @@ export function BreakingFlashBanner({
           </span>
         </span>
       ) : null}
+      {ruleAlert && alert.text ? (
+        <span
+          className="mt-1 line-clamp-2 block font-mono text-micro leading-snug text-cv-text2"
+          data-breaking-flash-rule
+        >
+          {alert.text}
+        </span>
+      ) : null}
       {/* 사건과 시장 반응을 한 장에 — 「지정학 사건 → 예측시장이 이만큼 움직였다」가 이 배너의 값이다 */}
       {marketLine ? (
         <span className="mt-1 flex items-start gap-1" data-breaking-flash-market>
@@ -528,7 +552,9 @@ export function BreakingFlashBanner({
       className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
         filing
           ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-          : gold
+          : ruleAlert
+            ? "rounded-[2px] border border-sky-400/55 border-l-4 border-l-[#38bdf8] bg-cv-termBg/95 shadow-[0_0_28px_rgba(56,189,248,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+            : gold
             ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
             : `border border-l-4 ${
                 surge
@@ -543,7 +569,9 @@ export function BreakingFlashBanner({
         className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] ${
           filing
             ? "border border-cyan-400/60 bg-cyan-400/10 text-cyan-300"
-            : gold
+            : ruleAlert
+              ? "border border-sky-400/60 bg-sky-400/10 text-sky-300"
+              : gold
               ? "rounded-[2px] border border-yellow-400/70 bg-yellow-400/15 text-yellow-300"
               : surge
                 ? "bg-[#a855f7] text-[#160a2a]"
@@ -559,7 +587,11 @@ export function BreakingFlashBanner({
           ? en
             ? "FILINGS · ARMS SALES"
             : "긴급공시·무기수출"
-          : gold
+          : ruleAlert
+            ? en
+              ? "MY RULE"
+              : "내 조건"
+            : gold
             ? en
               ? "STRATEGIC CAPEX"
               : "국책 투자"
