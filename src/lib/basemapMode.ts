@@ -2,14 +2,16 @@
  * Nav 베이스맵 모드 (둘 다 MapLibre 벡터 파이프라인 — WebGL 단일 컨텍스트)
  * - intel: OpenFreeMap Dark + DEM(1.35) + 다크 fog/우주색.
  *   줌 5 이후 Esri World Imagery를 대낮 지형색(환하고 선명하게)으로 깔아 실제 지형색(산맥·하천·사막·숲)이
- *   드러나고, Dark의 토지피복 fill은 줌 5.5부터 사라진다. 바다·도로·국경·라벨은 벡터로 위에 남고
+ *   드러나고, Dark의 토지피복 fill은 줌 5.5부터 사라진다. 바다·국경·라벨은 벡터로 위에 남고
+ *   (바탕지도 도로망 레이어는 숨긴다 — 밤 길 불빛은 앱의 night-* 레이어가 그린다)
  *   낮/밤 명암은 night-side-shade가 밤 쪽을 눌러서 만든다.
  *   3D 건물(OpenFreeMap extrusion)은 줌 13부터 켠다.
  * - terrain(지형): OpenFreeMap Liberty + DEM(1.4) + 고줌 3D 건물.
  *   확대 시 Esri World Imagery가 바탕에 드러나고, 토지/수역 fill만 투명해져
- *   도로·국경·라벨은 벡터로 남는다. 줌 ≥ 14에서 Cesium OSM Buildings
+ *   국경·라벨은 벡터로 남는다(도로망 레이어는 숨김). 줌 ≥ 14에서 Cesium OSM Buildings
  *   (3D Tiles, deck.gl Tile3DLayer)가 형태·높이·창문 패턴을 그린다.
  *   세슘 뷰어는 쓰지 않음 — MapLibre WebGL 컨텍스트를 공유한다.
+ * - 줌 15.5 이상은 바탕지도를 mercator 투영으로 그린다(주택 수준 20줌까지 — `BASEMAP_HIGH_ZOOM_MERCATOR_FROM`).
  *
  * 상단 토글 연동:
  * - 지정학(conflict) · 역사(history) · 지경학(economy) · 항적(live)
@@ -287,6 +289,45 @@ export function setCityBuildingsMercator(map: BasemapMapLike, on: boolean): void
 }
 
 /**
+ * 이 줌 이상부터 바탕지도를 평면(mercator) 투영으로 그린다 — 주택 수준 확대.
+ *
+ * `vertical-perspective`(줌과 무관하게 구)는 줌 16.4부터 카메라 절두체가 NaN이 되어
+ * 타일이 통째로 사라진다(16.3까지 그려지고 16.4에서 타일 0 — 2026-12-19 실측).
+ * 고줌에서는 구와 평면이 사실상 같아 보이고, MapLibre 기본 `globe` 투영도 줌 11~12에서
+ * mercator로 넘어간다. 이 투영 전환으로 줌 19~20까지 타일이 살아 있다(실측).
+ */
+export const BASEMAP_HIGH_ZOOM_MERCATOR_FROM = 15.5;
+
+/** 고줌 mercator로 그리는 중인 맵 */
+const highZoomMercatorMaps = new WeakSet<object>();
+
+/**
+ * 고줌 mercator 전환 상태. 켜면 바로 mercator로 바꾸고, 끄면 지구본 투영으로 돌아간다.
+ * 같은 상태를 다시 주면 아무 일도 하지 않는다. `applyBasemapGlobeProjection`도 이 상태를 존중한다.
+ */
+export function setHighZoomMercator(map: BasemapMapLike, on: boolean): void {
+  const wasOn = highZoomMercatorMaps.has(map as object);
+  if (on) highZoomMercatorMaps.add(map as object);
+  else highZoomMercatorMaps.delete(map as object);
+  if (on) {
+    if (wasOn) return;
+    try {
+      map.setProjection?.({ type: "mercator" });
+    } catch {
+      /* projection unsupported */
+    }
+    return;
+  }
+  if (!wasOn) return;
+  applyBasemapGlobeProjection(map);
+}
+
+/** 이 맵이 고줌 mercator 전환 상태인가 */
+export function isHighZoomMercator(map: BasemapMapLike): boolean {
+  return highZoomMercatorMaps.has(map as object);
+}
+
+/**
  * 스타일 교체 후 Mercator 리셋 방지 — 항상 3D 지구본 투영.
  *
  * MapLibre v6에서 `globe`는 z≈11–12에 mercator로 넘어가는 **적응형 프리셋**이다.
@@ -294,11 +335,13 @@ export function setCityBuildingsMercator(map: BasemapMapLike, on: boolean): void
  * `vertical-perspective`(줌과 무관하게 구)를 우선 적용한다.
  * 미지원 빌드만 `globe`로 폴백.
  *
- * OSM 3D 건물이 켜져 있으면 mercator를 유지한다 (도시 줌, deck.gl 정렬).
+ * OSM 3D 건물이 켜져 있거나 주택 수준 고줌(15.5+)이면 mercator를 유지한다.
  */
 export function applyBasemapGlobeProjection(map: BasemapMapLike): void {
   if (!map.setProjection) return;
-  if (cityBuildingsMercatorMaps.has(map)) {
+  if (cityBuildingsMercatorMaps.has(map) || highZoomMercatorMaps.has(map as object)) {
+    // 이미 mercator면 다시 부르지 않는다 — styledata·idle마다 불릴 수 있다
+    if (readProjectionType(map) === "mercator") return;
     try {
       map.setProjection({ type: "mercator" });
     } catch {
@@ -1009,6 +1052,49 @@ export function applyBasemapPlaceLabelScale(
 }
 
 /**
+ * OpenFreeMap 바탕지도의 도로망이 쓰는 source-layer.
+ * OpenMapTiles(planet)에서 도로 선·철도·도로명·고속도로 방패 표지가 이 두 곳에 담긴다
+ * (`highway_*`·`road_*`·`bridge_*`·`tunnel_*`·`highway-name-*`·`road_shield_*`).
+ */
+export const BASEMAP_ROAD_SOURCE_LAYERS = ["transportation", "transportation_name"] as const;
+
+/** 앱이 직접 올리는 야간 불빛·도시 레이어 접두어 — 같은 transportation source-layer를 쓴다 */
+const NIGHT_LAYER_ID_PREFIX = "night-";
+
+/**
+ * 바탕지도의 기본 도로망을 숨긴다(기본값: 숨김).
+ *
+ * OpenFreeMap Dark/Liberty는 벡터 바탕지도에 도로 레이어를 갖고 있어서, 위성 사진 위에
+ * 그대로 얹혀 낮 지구본에도 도로 거미줄이 보였다(2026-12-19 지시 "낮에 도로망이 표시돼 있던데
+ * 그거 안 보이게"). 밤 쪽 길·가로등 불빛은 앱이 따로 올리는 `night-road-glow-*`·`night-roads-*`·
+ * `night-lamps-*` 레이어가 그리고, 낮에는 그 레이어들의 불투명도가 밤의 정도(0)로 꺼지므로
+ * 이 바탕지도 도로 레이어에 기대는 곳이 없다. 그래서 낮·밤 관계없이 기본으로 숨긴다.
+ * 앱 레이어(`night-*`, `isOwnMapLayerId`)는 같은 source-layer를 써도 건드리지 않는다.
+ * `visible: true`를 주면 다시 보인다. 반환값은 visibility를 바꿀 레이어 수.
+ */
+export function applyBasemapRoadVisibility(
+  map: BasemapMapLike,
+  options?: { visible?: boolean },
+): number {
+  const visible = options?.visible === true;
+  let changed = 0;
+  try {
+    for (const layer of map.getStyle()?.layers ?? []) {
+      const id = layer.id;
+      if (isOwnMapLayerId(id) || id.startsWith(NIGHT_LAYER_ID_PREFIX)) continue;
+      const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
+      if (!(BASEMAP_ROAD_SOURCE_LAYERS as readonly string[]).includes(sourceLayer)) continue;
+      if (!map.getLayer(id)) continue;
+      map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+      changed += 1;
+    }
+  } catch {
+    /* layout unsupported */
+  }
+  return changed;
+}
+
+/**
  * 위성 사진 (MapLibre raster under vector) — 지형·인텔 두 모드가 같은 소스를 쓴다.
  *
  * Esri World Imagery(키 불필요). 전 지구 공통 보장 maxzoom≈19 — 그 이상은
@@ -1382,6 +1468,8 @@ export function applyBasemapSatelliteImagery(
       }
       map.setPaintProperty?.(layer.id, "fill-opacity", SATELLITE_FADE_OPACITY_EXPR);
     }
+    // 바탕지도 벡터 도로망은 숨긴다 — 낮 지구본에 도로 거미줄이 남지 않게(밤 길 불빛은 앱 레이어가 그린다)
+    applyBasemapRoadVisibility(map);
     appliedSatelliteSignature.set(map as object, signature);
   } catch {
     /* 소스/레이어 조작 실패 시 벡터 지형만 유지 (사진 없이도 지도는 정상 동작) */

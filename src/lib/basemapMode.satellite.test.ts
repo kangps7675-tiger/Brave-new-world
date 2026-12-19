@@ -30,6 +30,7 @@ type LayerDef = { id: string; type?: string; "source-layer"?: string };
 
 function makeMap(layers: LayerDef[]) {
   const paints = new Map<string, Record<string, unknown>>();
+  const layouts = new Map<string, Record<string, unknown>>();
   const added: {
     id: string;
     type?: string;
@@ -42,7 +43,11 @@ function makeMap(layers: LayerDef[]) {
   const map: BasemapMapLike = {
     getStyle: () => ({ layers }),
     getLayer: (id) => layers.find((l) => l.id === id),
-    setLayoutProperty: vi.fn(),
+    setLayoutProperty: vi.fn((id: string, name: string, value: unknown) => {
+      const cur = layouts.get(id) ?? {};
+      cur[name] = value;
+      layouts.set(id, cur);
+    }),
     setPaintProperty: (id, name, value) => {
       const cur = paints.get(id) ?? {};
       cur[name] = value;
@@ -68,7 +73,7 @@ function makeMap(layers: LayerDef[]) {
       });
     },
   };
-  return { map, paints, added, zoomRanges };
+  return { map, paints, layouts, added, zoomRanges };
 }
 
 /** 테스트용 최소 표현식 계산기 — zoom interpolate / coalesce / get만 다룬다 */
@@ -200,8 +205,8 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
     expect(added[0]!.beforeId).toBe(BASEMAP_HILLSHADE_LAYER_ID);
   });
 
-  it("인텔은 육지 피복과 바다를 비우고 도로·경계·라벨은 그대로 둔다", () => {
-    const { map, paints } = makeMap(DARK_LAYERS);
+  it("인텔은 육지 피복과 바다를 비우고, 바탕지도 도로망은 숨기며 경계·라벨은 그대로 둔다", () => {
+    const { map, paints, layouts } = makeMap(DARK_LAYERS);
     applyBasemapSatelliteImagery(map, "intel");
     for (const id of [
       "landcover_ice_shelf",
@@ -212,8 +217,11 @@ describe("인텔 위성 — 워룸 톤 실제 지형", () => {
       expect(paints.get(id)?.["fill-opacity"]).toBeDefined();
     }
     expect(paints.get("water")?.["fill-opacity"]).toBe(INTEL_WATER_FADE_OPACITY_EXPR);
-    // 도로·라벨은 손대지 않는다. 국경선은 사진 위에서 읽히도록 밝은 선으로 바꾼다
+    // 바탕지도 도로 레이어는 visibility none으로 숨긴다(낮 지구본 도로 거미줄 제거)
+    expect(layouts.get("highway_major_inner")?.["visibility"]).toBe("none");
     expect(paints.get("highway_major_inner")).toBeUndefined();
+    // 라벨은 손대지 않는다. 국경선은 사진 위에서 읽히도록 밝은 선으로 바꾼다
+    expect(layouts.get("place_city")).toBeUndefined();
     expect(paints.get("place_city")).toBeUndefined();
     expect(paints.get("boundary_country_z5-")?.["line-color"]).toBe(INTEL_BOUNDARY_COLOR);
     expect(paints.get("boundary_country_z5-")?.["line-width"]).toBe(INTEL_BOUNDARY_WIDTH_EXPR);
