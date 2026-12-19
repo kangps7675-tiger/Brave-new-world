@@ -17,6 +17,7 @@ import {
   DeskPanelHeader,
 } from "@/components/globe/desk/DeskPanel";
 import { PowerGridStrip } from "@/components/globe/PowerGridStrip";
+import { EuGasStorageStrip } from "@/components/globe/EuGasStorageStrip";
 
 /**
  * 지구본 옆 상황판 「지진」 — USGS 지진과 NASA FIRMS 열점이 에너지 시설 반경 안에서 잡힐 때만 올린다.
@@ -49,6 +50,8 @@ export function EnergyAnomalyPanel({
     >
       {/* 유럽·영국 전력 도매가 실시간 요약 — 이 칸 맨 위의 얇은 줄 */}
       <PowerGridStrip lang={lang} compact={compact} />
+      {/* EU 가스 저장고 충전율 — 전력 도매가 바로 아래에서 가격과 저장고를 나란히 본다 */}
+      <EuGasStorageStrip lang={lang} />
       <DeskPanelHeader
         label={en ? "Quakes · energy sites" : "지진·에너지 시설"}
         right={

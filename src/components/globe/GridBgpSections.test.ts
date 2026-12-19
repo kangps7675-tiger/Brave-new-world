@@ -328,8 +328,12 @@ describe("기존 칸에 합쳐 그려진다", () => {
     );
     expect(html).toContain("data-power-grid-summary");
     expect(html).toContain("전력 도매가 · 실시간");
+    expect(html).toContain("data-eu-gas-summary");
+    expect(html).toContain("EU 가스 저장고 · AGSI+");
     expect(html).toContain("data-energy-anomaly-panel");
-    // 전력 요약이 지진 헤더보다 위에 선다
+    // 전력 요약 → 가스 저장고 → 지진 헤더 순으로 선다
+    expect(html.indexOf("data-power-grid-summary")).toBeLessThan(html.indexOf("data-eu-gas-summary"));
+    expect(html.indexOf("data-eu-gas-summary")).toBeLessThan(html.indexOf("지진·에너지 시설"));
     expect(html.indexOf("data-power-grid-summary")).toBeLessThan(html.indexOf("지진·에너지 시설"));
   });
 
