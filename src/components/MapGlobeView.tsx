@@ -225,6 +225,8 @@ import {
   type NightLayerMap,
 } from "@/lib/nightSideLayer";
 import {
+  NIGHT_HEAT_LITE_FILTER,
+  NIGHT_HEAT_LITE_WEIGHT,
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
@@ -1113,7 +1115,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (liteMode && !spec.lite) continue;
           applyPaint(spec.id, nightLightsOpacityProp(spec), nightLightsGlobalOpacity(spec, sun));
-          if (spec.kind === "heatmap") applyPaint(spec.id, "heatmap-weight", nightLightsHeatWeight(spec, sun));
+          // 약한 기기는 히트맵 옅은 점 61%를 빼고 남은 가중치를 1.45배로 올려 같은 밀도를 낸다(점 39%만 그린다).
+          if (spec.kind === "heatmap") applyPaint(spec.id, "heatmap-weight", nightLightsHeatWeight(spec, sun, liteMode));
         }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
@@ -3734,9 +3737,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                             : {}),
                           visibility: liteNightLights && !spec.lite ? "none" : "visible",
                         },
-                        ...(spec.filter ? { filter: spec.filter } : {}),
+                        ...(spec.filter || (liteNightLights && spec.kind === "heatmap")
+                          ? { filter: liteNightLights && spec.kind === "heatmap" ? NIGHT_HEAT_LITE_FILTER : spec.filter }
+                          : {}),
                         paint: {
                           ...spec.paint,
+                          ...(spec.kind === "heatmap" && liteNightLights ? { "heatmap-weight": NIGHT_HEAT_LITE_WEIGHT } : {}),
                           [nightLightsOpacityProp(spec)]: nightLightsGlobalOpacity(spec, null),
                         },
                       } as Record<string, unknown>)}
