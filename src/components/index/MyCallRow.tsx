@@ -25,7 +25,7 @@ export function MyCallRow({ entry, en }: { entry: IndexEntry; en: boolean }) {
 
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1" data-my-call-row={entry.docId}>
-      <span className="text-micro text-sky-100/45">{en ? "My call" : "내 판단"}</span>
+      <span className="text-micro text-cv-termMuted">{en ? "My call" : "내 판단"}</span>
       {MY_CALL_KINDS.map((kind) => (
         <button
           key={kind}
@@ -40,16 +40,16 @@ export function MyCallRow({ entry, en }: { entry: IndexEntry; en: boolean }) {
               call: kind,
             })
           }
-          className={`rounded-full border px-1.5 py-0.5 text-micro ${
+          className={`rounded-[2px] border px-1.5 py-0.5 text-micro ${
             mine?.call === kind
-              ? "border-sky-200/70 bg-sky-300/20 text-sky-50"
-              : "border-sky-200/20 text-sky-100/60 hover:text-sky-50"
+              ? "border-cv-amber/60 bg-cv-amber/15 text-cv-amberText"
+              : "border-cv-termLine text-cv-termText3 hover:bg-cv-termRaised hover:text-cv-termText"
           }`}
         >
           {MY_CALL_LABEL[kind][en ? "en" : "ko"]}
         </button>
       ))}
-      {mine ? <span className="text-micro text-sky-100/40">{mine.at.slice(0, 10)}</span> : null}
+      {mine ? <span className="font-mono text-micro text-cv-termMuted">{mine.at.slice(0, 10)}</span> : null}
       {mine ? (
         <input
           key={`${mine.id}:${mine.call}`}
@@ -69,7 +69,7 @@ export function MyCallRow({ entry, en }: { entry: IndexEntry; en: boolean }) {
               note,
             });
           }}
-          className="w-full rounded border border-sky-200/20 bg-transparent px-1.5 py-0.5 text-micro text-sky-50 placeholder:text-sky-100/30"
+          className="w-full rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 text-micro text-cv-termText placeholder:text-cv-termMuted focus:border-cv-amber/60"
         />
       ) : null}
     </div>

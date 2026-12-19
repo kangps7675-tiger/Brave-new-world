@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildDiplomacyThreads } from "@/lib/officialDocs/threads";
+import { a4RecordForDoc, buildDiplomacyThreads } from "@/lib/officialDocs/threads";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
+import type { OfficialRecord } from "@/lib/officialRecords";
 
 const NOW = Date.parse("2026-11-12T12:00:00Z");
 
@@ -103,5 +104,49 @@ describe("제3자·당사자 단서", () => {
   it("중재 표현이 없으면 중재 단서를 만들지 않는다", () => {
     const threads = buildDiplomacyThreads([doc("us", "United States and Iran talks on enrichment", "2026-11-10")], NOW);
     expect(threads[0].mediators).toEqual([]);
+  });
+});
+
+describe("a4RecordForDoc — 가닥 문서를 1등급 공식 원문(A4)과 잇는다", () => {
+  function rec(over: Partial<OfficialRecord> = {}): OfficialRecord {
+    return {
+      id: "ofac:1",
+      docNumber: "OFAC-1",
+      agency: "Office of Foreign Assets Control",
+      source: "U.S. Treasury OFAC",
+      sourceId: "ofac",
+      publishedAt: "2026-11-10T00:00:00.000Z",
+      tier: 1,
+      importanceTier: 1,
+      title: "Iran sanctions designation",
+      summary: "",
+      excerpt: "",
+      sourceUrl: "https://ofac.treasury.gov/recent-actions/20261110",
+      countries: ["IR"],
+      matchedKeywords: [],
+      ...over,
+    };
+  }
+
+  it("주소가 같으면(프로토콜·www·끝 슬래시 차이만) 잇는다", () => {
+    const d = doc("us", "Iran sanctions designation", "2026-11-10", {
+      url: "http://www.ofac.treasury.gov/recent-actions/20261110/",
+    });
+    expect(a4RecordForDoc(d, [rec()])?.id).toBe("ofac:1");
+  });
+
+  it("제목이 사실상 같으면 잇는다", () => {
+    const d = doc("us", "Iran Sanctions Designation", "2026-11-10", { url: "https://example.test/other" });
+    expect(a4RecordForDoc(d, [rec()])?.id).toBe("ofac:1");
+  });
+
+  it("애매하게 닮은 제목·2등급 문서는 잇지 않는다", () => {
+    const d = doc("us", "Iran sanctions designation update", "2026-11-10", { url: "https://example.test/other" });
+    expect(a4RecordForDoc(d, [rec({ title: "Iran sanctions designation for missiles" })])).toBeNull();
+    const short = doc("us", "Iran talks", "2026-11-10", { url: "https://example.test/other" });
+    expect(a4RecordForDoc(short, [rec({ title: "Iran talks" })])).toBeNull();
+    const tier2 = rec({ tier: 2, importanceTier: 2 });
+    const exact = doc("us", "Iran sanctions designation", "2026-11-10", { url: "https://ofac.treasury.gov/recent-actions/20261110" });
+    expect(a4RecordForDoc(exact, [tier2])).toBeNull();
   });
 });

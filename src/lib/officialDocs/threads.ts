@@ -3,6 +3,7 @@ import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import { topicsOf } from "@/lib/officialDocs/federalRegister";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
+import type { OfficialRecord } from "@/lib/officialRecords";
 
 /**
  * 외교·협상 "가닥" — 거시 사건을 사람이 만든 의제 목록 없이 자동으로 묶는다.
@@ -214,6 +215,45 @@ const EXTRA_ACTOR_NAME: Record<string, { ko: string; en: string }> = {
   houthi: { ko: "후티", en: "Houthis" },
   hezbollah: { ko: "헤즈볼라", en: "Hezbollah" },
 };
+
+/** 주소 비교용 — 호스트의 www·프로토콜·끝 슬래시를 떼고 경로만 남긴다 */
+function urlKey(value: string | null | undefined): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    return `${u.hostname.toLowerCase().replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "").toLowerCase()}`;
+  } catch {
+    return "";
+  }
+}
+
+/** 제목 비교용 — 대소문자·문장부호·공백 차이를 없앤다 */
+function titleKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9가-힣]+/g, " ").trim();
+}
+
+/**
+ * 외교 가닥에 묶인 공식 문서(PolledDoc)를 1등급 공식 원문(OfficialRecord, A4 전보 창이 읽는 모양)과 잇는다.
+ *
+ * 다른 피드에서 받은 같은 문서일 수 있으므로 **주소가 같을 때** 또는 **제목이 사실상 같을 때**만 잇는다.
+ * 애매하게 닮은 제목은 남의 문서를 A4로 띄우게 되니 잡지 않는다. 1등급 문서만 본다.
+ */
+export function a4RecordForDoc(doc: PolledDoc, records: readonly OfficialRecord[]): OfficialRecord | null {
+  const keys = [urlKey(doc.url), urlKey(doc.pdfUrl)].filter(Boolean);
+  const title = titleKey(doc.title);
+  for (const record of records) {
+    if (record.tier !== 1) continue;
+    const url = urlKey(record.sourceUrl);
+    if (url && keys.includes(url)) return record;
+    const rt = titleKey(record.title);
+    if (title.length < 12 || rt.length < 12) continue;
+    if (title === rt) return record;
+    if (rt.length >= 16 && title.includes(rt)) return record;
+    if (title.length >= 16 && rt.includes(title)) return record;
+  }
+  return null;
+}
 
 /** 당사자 id(iran·us…)의 화면 이름 */
 export function actorLabel(actor: string, en: boolean): string {
