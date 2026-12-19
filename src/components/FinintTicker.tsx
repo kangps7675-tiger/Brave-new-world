@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
 import type { FreightIndex } from "@/lib/freightIndicesFetch";
 import { visibleInterval } from "@/lib/visibleInterval";
-import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
 
 export type { FreightIndex };
 
@@ -149,8 +148,10 @@ function FinintTickerInner({ compact = false }: { compact?: boolean } = {}) {
   );
 }
 
-/** 투자·시장 화면은 일단 숨긴다 — `SHOW_INVESTMENT_UI`(실험실 플래그)일 때만 보인다. */
+/**
+ * 해운 운임 대리 종목 띠 — 폰 시장 데스크 「지경학 지표」 칸이 쓴다.
+ * 2026-12-19부터 실험실 플래그 없이 뜬다. 데스크톱은 큰 창 매크로 데스크 「운임 · 공급망」 표가 같은 자료를 그린다.
+ */
 export function FinintTicker(props: { compact?: boolean } = {}) {
-  if (!SHOW_INVESTMENT_UI) return null;
   return <FinintTickerInner {...props} />;
 }

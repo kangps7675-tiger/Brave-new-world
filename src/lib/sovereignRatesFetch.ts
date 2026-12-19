@@ -2,57 +2,67 @@
  * 주요국 금리 FRED 수집 → 숫자 + 장단기차 스파크라인.
  */
 
-import { fetchFredSeriesReading, hasFredApiKey } from "@/lib/fred";
+import { fetchFredSeriesReading } from "@/lib/fred";
+import { fetchFredObservations as fetchFredSeries } from "@/lib/macroDeskSignals";
 import {
   SOVEREIGN_RATE_COUNTRIES,
   type SovereignRateCountry,
   type SovereignRateRow,
 } from "@/lib/sovereignRates";
 
-const FRED_BASE = "https://api.stlouisfed.org/fred/series/observations";
-const FETCH_TIMEOUT_MS = 14_000;
 /** 일간(미국) 스프레드 그래프 */
 const DAILY_LIMIT = 90;
 /** 월간(OECD) 스프레드 그래프 */
 const MONTHLY_LIMIT = 36;
+/** 일간 계열은 휴장일을 감안해 넉넉히 200일, 월간 계열은 4년 전부터 받는다 */
+const DAILY_LOOKBACK_DAYS = 200;
+const MONTHLY_LOOKBACK_DAYS = 4 * 366;
+/** FRED에 한꺼번에 보내는 요청 수. CSV 주소는 몰리면 429를 돌려준다 */
+const FRED_CONCURRENCY = 4;
 
 type Obs = { date: string; value: number };
 
-async function fetchFredObservations(
+function cosdFor(lookbackDays: number, now: Date): string {
+  return new Date(now.getTime() - lookbackDays * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * FRED 계열 하나 → 최신 먼저(desc). `FRED_API_KEY`가 있으면 API를, 없거나 실패하면
+ * 키 없이 열리는 fredgraph.csv를 쓴다(`macroDeskSignals`의 공용 경로). 실패는 빈 배열.
+ */
+async function fetchSeriesDesc(
+  fetchImpl: typeof fetch,
   seriesId: string,
   limit: number,
+  cosd: string,
 ): Promise<Obs[]> {
-  const apiKey = process.env.FRED_API_KEY?.trim();
-  if (!apiKey) return [];
-
-  const params = new URLSearchParams({
-    series_id: seriesId,
-    api_key: apiKey,
-    file_type: "json",
-    sort_order: "desc",
-    limit: String(Math.max(2, limit)),
-  });
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(`${FRED_BASE}?${params.toString()}`, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-      cache: "no-store",
+    const { observations } = await fetchFredSeries(fetchImpl, seriesId, {
+      cosd,
+      apiKey: process.env.FRED_API_KEY?.trim() || null,
     });
-    if (!res.ok) return [];
-    const json = (await res.json()) as {
-      observations?: Array<{ date: string; value: string }>;
-    };
-    return (json.observations ?? [])
-      .map((o) => ({ date: o.date, value: Number(o.value) }))
-      .filter((o) => Number.isFinite(o.value));
+    return observations
+      .filter((o) => Number.isFinite(o.value))
+      .slice(-Math.max(2, limit))
+      .reverse();
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+/** 작업을 최대 `limit`개씩만 동시에 돌린다 */
+async function mapLimited<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      out[index] = await run(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 function latest(obs: Obs[]): Obs | null {
@@ -79,23 +89,14 @@ function isDailyCountry(c: SovereignRateCountry): boolean {
   return c.id === "US";
 }
 
-async function buildCountryRow(country: SovereignRateCountry): Promise<SovereignRateRow> {
-  const limit = isDailyCountry(country) ? DAILY_LIMIT : MONTHLY_LIMIT;
-
-  const seriesIds = [
-    country.policySeries,
-    country.shortSeries,
-    country.longSeries,
-    country.spreadSeries,
-  ].filter((id): id is string => Boolean(id));
-
-  const unique = [...new Set(seriesIds)];
-  const obsMap = new Map<string, Obs[]>();
-  await Promise.all(
-    unique.map(async (id) => {
-      obsMap.set(id, await fetchFredObservations(id, limit));
-    }),
+function seriesIdsOf(country: SovereignRateCountry): string[] {
+  return [country.policySeries, country.shortSeries, country.longSeries, country.spreadSeries].filter(
+    (id): id is string => Boolean(id),
   );
+}
+
+function buildCountryRow(country: SovereignRateCountry, obsMap: ReadonlyMap<string, Obs[]>): SovereignRateRow {
+  const limit = isDailyCountry(country) ? DAILY_LIMIT : MONTHLY_LIMIT;
 
   const policyObs = country.policySeries ? obsMap.get(country.policySeries) ?? [] : [];
   const shortObs = country.shortSeries ? obsMap.get(country.shortSeries) ?? [] : [];
@@ -147,11 +148,36 @@ async function buildCountryRow(country: SovereignRateCountry): Promise<Sovereign
   };
 }
 
-/** FRED 키 없으면 빈 배열. 키 있으면 국가별 병렬 수집. */
-export async function fetchSovereignRates(): Promise<SovereignRateRow[]> {
-  if (!hasFredApiKey()) return [];
+/**
+ * 주요국 금리 수집. 키가 없어도 fredgraph.csv로 받는다.
+ * 여러 나라가 같은 계열(ECBDFR 등)을 쓰므로 계열 id 단위로 한 번씩만 받는다.
+ */
+export async function fetchSovereignRates(
+  options: { fetchImpl?: typeof fetch; now?: Date } = {},
+): Promise<SovereignRateRow[]> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const now = options.now ?? new Date();
+  const wanted = new Map<string, { limit: number; cosd: string }>();
+  for (const country of SOVEREIGN_RATE_COUNTRIES) {
+    const daily = isDailyCountry(country);
+    const limit = daily ? DAILY_LIMIT : MONTHLY_LIMIT;
+    const cosd = cosdFor(daily ? DAILY_LOOKBACK_DAYS : MONTHLY_LOOKBACK_DAYS, now);
+    for (const id of seriesIdsOf(country)) {
+      const prev = wanted.get(id);
+      // 같은 계열을 일간·월간 나라가 같이 쓰면 더 긴 쪽으로 받는다
+      if (!prev || limit > prev.limit || cosd < prev.cosd) {
+        wanted.set(id, { limit: Math.max(limit, prev?.limit ?? 0), cosd: prev && prev.cosd < cosd ? prev.cosd : cosd });
+      }
+    }
+  }
+  const ids = [...wanted.keys()];
+  const results = await mapLimited(ids, FRED_CONCURRENCY, (id) => {
+    const spec = wanted.get(id)!;
+    return fetchSeriesDesc(fetchImpl, id, spec.limit, spec.cosd);
+  });
+  const obsMap = new Map<string, Obs[]>(ids.map((id, index) => [id, results[index] ?? []]));
 
-  const rows = await Promise.all(SOVEREIGN_RATE_COUNTRIES.map((c) => buildCountryRow(c)));
+  const rows = SOVEREIGN_RATE_COUNTRIES.map((c) => buildCountryRow(c, obsMap));
   // 장기금리가 하나도 없으면 시리즈 실패로 보고 제외
   return rows.filter((r) => r.longYield != null || r.policyRate != null || r.spread != null);
 }

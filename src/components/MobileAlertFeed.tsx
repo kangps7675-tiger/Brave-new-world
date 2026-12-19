@@ -210,21 +210,14 @@ export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp, onGoTo }:
               isEconomy ? "border-emerald-400/15" : "border-amber-400/15"
             }`}
           >
-            <div className="px-3 pb-1 pt-1">
-              <span
-                className={`text-micro font-semibold uppercase tracking-[0.14em] ${
-                  isEconomy ? "text-emerald-200/80" : "text-amber-200/80"
-                }`}
-              >
-                {isEconomy
-                  ? lang === "en"
-                    ? "Markets ↔ Timeline"
-                    : "시장 ↔ 타임테이블"
-                  : lang === "en"
-                    ? "War ↔ Markets"
-                    : "전쟁 ↔ 이익"}
-              </span>
-            </div>
+            {/* 분쟁 모드는 판정 카드가 「사건 ↔ 시장」 이름표를 스스로 단다 — 같은 머리를 두 번 쓰지 않는다 */}
+            {isEconomy ? (
+              <div className="px-3 pb-1 pt-1">
+                <span className="text-micro font-semibold uppercase tracking-[0.14em] text-emerald-200/80">
+                  {lang === "en" ? "Markets ↔ Timeline" : "시장 ↔ 타임테이블"}
+                </span>
+              </div>
+            ) : null}
             {!isEconomy ? (
               <EventMarketReactionCard
                 theater={payload.hero.theater}

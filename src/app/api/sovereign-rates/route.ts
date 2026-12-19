@@ -4,7 +4,6 @@ import { cachedFetchJson } from "@/lib/apiCache";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { logApiRoute } from "@/lib/apiRouteLog";
 import { isApiStubMode } from "@/lib/apiStubMode";
-import { hasFredApiKey } from "@/lib/fred";
 import {
   CDN_CACHE,
   NO_STORE_HEADERS,
@@ -22,7 +21,8 @@ const RATES_CDN = publicCacheHeaders(CDN_CACHE.sovereignRates);
 /**
  * GET /api/sovereign-rates
  * 주요국 기준금리·국채금리(숫자) + 장단기 금리차 시계열.
- * FRED_API_KEY 필요.
+ * `FRED_API_KEY`가 있으면 FRED API, 없거나 실패하면 키 없는 fredgraph.csv로 받는다.
+ * 어느 계열도 받지 못하면 빈 목록이고, 화면은 값을 지어내지 않고 비워 둔다.
  */
 export async function GET(request: Request) {
   const limited = enforceIpRateLimit(request, RATE_PRESETS.sovereignRates);
@@ -43,24 +43,15 @@ export async function GET(request: Request) {
       );
     }
 
-    if (!hasFredApiKey()) {
-      return NextResponse.json(
-        {
-          receivedAt: new Date().toISOString(),
-          cached: false,
-          countries: [],
-          needsFredKey: true,
-          error: "FRED_API_KEY 가 없어 주요국 금리를 불러올 수 없습니다.",
-          attribution: SOVEREIGN_RATES_ATTRIBUTION,
-        },
-        { headers: NO_STORE_HEADERS },
-      );
-    }
-
     const { data, cached } = await cachedFetchJson(
-      "sovereign-rates-v1",
+      "sovereign-rates-v2-csv",
       TTL_MS,
-      fetchSovereignRates,
+      async () => {
+        const rows = await fetchSovereignRates();
+        // 빈 목록을 20분 캐시하지 않는다 — 다음 요청이 다시 받게 던진다
+        if (rows.length === 0) throw new Error("no sovereign rate series received");
+        return rows;
+      },
     );
 
     return NextResponse.json(

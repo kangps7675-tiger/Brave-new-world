@@ -349,6 +349,23 @@ test.describe("스모크", () => {
     const viewport = page.viewportSize()!;
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
+
+    // 상시 면책 한 줄은 칩 줄 바로 아래 같은 기둥에 서고, 도크·화면 아래 끝과 겹치지 않는다(2026-12-19)
+    const disclaimer = page.locator("[data-legal-disclaimer]");
+    await expect(disclaimer).toBeVisible();
+    const d = (await disclaimer.boundingBox())!;
+    expect(d.y, "면책 줄이 칩 줄보다 위에 있다").toBeGreaterThanOrEqual(box!.y + box!.height);
+    expect(d.y + d.height).toBeLessThanOrEqual(viewport.height + 1);
+    const rightDock = await page.locator("[data-right-dock]").first().boundingBox();
+    if (rightDock) {
+      const hit = !(
+        d.x + d.width <= rightDock.x ||
+        rightDock.x + rightDock.width <= d.x ||
+        d.y + d.height <= rightDock.y ||
+        rightDock.y + rightDock.height <= d.y
+      );
+      expect(hit, "면책 줄이 오른쪽 도크와 겹친다").toBe(false);
+    }
   });
 
   /**

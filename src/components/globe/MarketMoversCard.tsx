@@ -438,6 +438,31 @@ export function MarketMoversCard({
             lang={lang}
             onOpenFull={onOpenMacroDesk ? () => onOpenMacroDesk("institutional") : undefined}
           />
+          {/* 주요국 금리 · 운임 · 공급망 — 표가 넓어 보드 안에 펼치지 않고 큰 창 매크로 데스크로 바로 연다 */}
+          {onOpenMacroDesk ? (
+            <div
+              className="flex items-center gap-1.5 border-t border-cv-termLine/30 bg-cv-termPanel/40 px-2.5 py-1.5"
+              data-macro-desk-launchers
+            >
+              {(
+                [
+                  { id: "rates", ko: "주요국 금리", en: "Sovereign rates" },
+                  { id: "freight", ko: "운임 · 공급망", en: "Freight · supply chain" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onOpenMacroDesk(item.id)}
+                  data-macro-desk-launcher={item.id}
+                  aria-haspopup="dialog"
+                  className="min-w-0 flex-1 truncate rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-1 text-left font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+                >
+                  {lang === "en" ? `${item.en} ↗` : `${item.ko} ↗`}
+                </button>
+              ))}
+            </div>
+          ) : null}
       </div>
     </aside>
   );
