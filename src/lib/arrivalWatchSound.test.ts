@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const sound = vi.hoisted(() => ({ breaking: vi.fn(() => true), tick: vi.fn(() => true) }));
+const sound = vi.hoisted(() => ({ breaking: vi.fn<(...args: unknown[]) => boolean>(() => true), tick: vi.fn(() => true) }));
 vi.mock("@/lib/arrivalSound", () => ({
-  playArrivalBreaking: sound.breaking,
+  playArrivalVoice: sound.breaking,
   playArrivalTick: sound.tick,
 }));
 
@@ -38,7 +38,18 @@ describe("속보 도착음과 배너의 짝", () => {
       later,
     );
     expect(sound.breaking).toHaveBeenCalledTimes(1);
+    expect(sound.breaking.mock.calls[0]![0]).toBe("geo");
     expect(sound.tick).not.toHaveBeenCalled();
+  });
+
+  it("거시경제 큰 속보는 입금음 갈래로 울린다", () => {
+    noteArrivalSnapshot({ news: [news("a", "기존 소식")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [news("b", "Fed cuts rates by 50 basis points"), news("a", "기존 소식")], db: counts() },
+      later,
+    );
+    expect(sound.breaking).toHaveBeenCalledTimes(1);
+    expect(sound.breaking.mock.calls[0]![0]).toBe("macro");
   });
 
   it("랜딩 막이 덮고 있어 배너가 안 서면 소리도 없다", () => {

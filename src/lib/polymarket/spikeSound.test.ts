@@ -1,49 +1,25 @@
 import { describe, expect, it } from "vitest";
+import { ALERT_VOICE_MAX_MS } from "@/lib/alertVoice";
 import {
   SPIKE_CHIME_MS,
   SPIKE_URGENT_MS,
-  SIREN_GAIN,
-  sirenSweep,
-  spikeUrgentNotes,
   SPIKE_SOUND_COOLDOWN_MS,
   playSpikeChime,
   primeSpikeAudio,
   resetSpikeSoundSlot,
-  spikeChimeNotes,
+  spikeVoiceFamily,
   takeSpikeSoundSlot,
 } from "@/lib/polymarket/spikeSound";
 
-describe("spikeChimeNotes", () => {
-  it("급등은 밝게 올라가는 세 음이다", () => {
-    const notes = spikeChimeNotes("spike");
-    expect(notes).toHaveLength(3);
-    expect(notes[0]!.freq).toBeLessThan(notes[1]!.freq);
-    expect(notes[1]!.freq).toBeLessThan(notes[2]!.freq);
-    // 높은 쪽에서 끝난다
-    expect(notes[2]!.freq).toBeGreaterThan(1000);
+describe("급변 알림음", () => {
+  it("급등은 급등음, 급락은 폭락음 갈래를 쓴다", () => {
+    expect(spikeVoiceFamily("spike")).toBe("surge");
+    expect(spikeVoiceFamily("drop")).toBe("crash");
   });
 
-  it("급락은 낮게 내려가는 두 음이다", () => {
-    const notes = spikeChimeNotes("drop");
-    expect(notes).toHaveLength(2);
-    expect(notes[0]!.freq).toBeGreaterThan(notes[1]!.freq);
-    expect(notes.every((note) => note.freq < 400)).toBe(true);
-  });
-
-  it("두 소리는 첫 음부터 다르다 — 화면을 보지 않아도 방향을 안다", () => {
-    expect(spikeChimeNotes("spike")[0]!.freq).not.toBe(spikeChimeNotes("drop")[0]!.freq);
-  });
-
-  it("모든 음은 소리 길이와 지연이 정해져 있고 전체 길이 안에서 끝난다", () => {
-    for (const kind of ["spike", "drop"] as const) {
-      for (const note of spikeChimeNotes(kind)) {
-        expect(note.durationMs).toBeGreaterThan(0);
-        expect(note.atMs).toBeGreaterThanOrEqual(0);
-        expect(note.gain).toBeGreaterThan(0);
-        expect(note.gain).toBeLessThanOrEqual(1);
-        expect(note.atMs + note.durationMs).toBeLessThanOrEqual(SPIKE_CHIME_MS);
-      }
-    }
+  it("작은 급변은 큰 급변보다 짧고, 둘 다 0.5초 안에 끝난다", () => {
+    expect(SPIKE_CHIME_MS).toBeLessThan(SPIKE_URGENT_MS);
+    expect(SPIKE_URGENT_MS).toBeLessThanOrEqual(ALERT_VOICE_MAX_MS);
   });
 });
 
@@ -64,31 +40,5 @@ describe("playSpikeChime", () => {
     primeSpikeAudio();
     expect(playSpikeChime("drop")).toBe(false);
     resetSpikeSoundSlot();
-  });
-});
-
-describe("spikeUrgentNotes", () => {
-  it("평소 소리를 한 번 더 두드리고, 급등은 위로 급락은 아래로 어긋난다", () => {
-    for (const kind of ["spike", "drop"] as const) {
-      const base = spikeChimeNotes(kind);
-      const urgent = spikeUrgentNotes(kind);
-      expect(urgent).toHaveLength(base.length * 2);
-      const echo = urgent[base.length]!;
-      if (kind === "spike") expect(echo.freq).toBeGreaterThan(base[0]!.freq);
-      else expect(echo.freq).toBeLessThan(base[0]!.freq);
-      for (const note of urgent) {
-        expect(note.gain).toBeLessThanOrEqual(1);
-        expect(note.atMs + note.durationMs).toBeLessThanOrEqual(SPIKE_URGENT_MS);
-      }
-    }
-  });
-});
-
-describe("공습 사이렌", () => {
-  it("알림음 밑에 깔릴 만큼 작고, 큰 급변이면 더 길다", () => {
-    const loudest = Math.max(...spikeChimeNotes("spike").map((n) => n.gain)) * 0.24;
-    expect(SIREN_GAIN).toBeLessThan(loudest * 0.5);
-    expect(sirenSweep(true).durationMs).toBeGreaterThan(sirenSweep(false).durationMs);
-    expect(sirenSweep(false).highHz).toBeGreaterThan(sirenSweep(false).lowHz);
   });
 });

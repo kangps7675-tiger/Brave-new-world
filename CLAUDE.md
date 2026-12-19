@@ -333,9 +333,26 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 
 ## 속보 소리는 화면에 선 속보에만 난다 (2026-12-16)
 
-`src/lib/arrivalWatch.ts`가 새 속보를 감지하면 배너가 실제로 선 건에만 속보음(`playArrivalBreaking`)을 낸다. 랜딩 막이 덮고 있어 배너가 안 서면 소리도 없다. 금융 시황만 다룬 기사는 배너가 없고 한 줄 알림만 뜨므로 데이터 알림음(`playArrivalTick`)만 낸다.
+`src/lib/arrivalWatch.ts`가 새 속보를 감지하면 배너가 실제로 선 건에만 경보음(`playArrivalVoice`, 갈래는 아래 «Flash 경보음은 종류마다 다르다»)을 낸다. 랜딩 막이 덮고 있어 배너가 안 서면 소리도 없다. 금융 시황만 다룬 기사는 배너가 없고 한 줄 알림만 뜨므로 데이터 알림음(`playArrivalTick`)만 낸다.
 - 속보음이 6초 안에 울렸으면 양피지 창(`ParchmentLetter`)이 열려도 모스 타전음을 건너뛴다(`arrivalBreakingRecentlyPlayed`). 한 속보에 소리가 두 번 겹치지 않게 하려는 것이다.
 - 앱 음소거·모션 줄이기·브라우저가 소리를 막은 경우는 예전처럼 소리만 건너뛰고 배너는 뜬다. 막힌 소리를 푸는 안내는 아직 없다.
+
+## Flash 경보음은 종류마다 다르다 (2026-12-19)
+
+필성 지시로 Flash 경보음을 네 갈래로 나눴다. 모두 Web Audio 합성이고 음원 파일은 없다. 소리는 `src/lib/alertVoice.ts`가 만들고, 어느 갈래인지는 `src/lib/alertSoundFamily.ts`가 고른다.
+- 지정학 속보(`geo`): 모스 타전음 2초. 1kHz 신호음으로 «FLASH»를 모스 부호로 친다. BGP 경보도 여기다.
+- 거시경제·투자(`macro`): 입금음 «차-칭». 동전 쓸리는 잡음 뒤에 높은 종 두 개가 4도 위로 올라간다. 매크로 일정·결과(`alert.macro`), 거시 큰 속보(`isMajorMacroTitle`), 국책 투자(`capex`), 1차 공시·FMS(`filing`)가 쓴다.
+- 폭락(`crash`): 1.3kHz에서 110Hz로 뚝 떨어지는 하강음과 끝의 낮은 «쿵». 폴리마켓 급락, 실물 시장 급락, 거래 정지·뱅크런 같은 거시 속보.
+- 급등(`surge`): 위로 꺾여 올라가는 두 음. 폴리마켓 급등, 실물 시장 급등.
+- 세기는 둘이다. 위쪽 경보가 선 것은 `flash`(온전한 소리), 폴리마켓 카드만 뜨는 작은 급변은 `urgent`(같은 음색 한 번, 작게). 경보가 안 선 소식은 예전처럼 데이터 알림음(`playArrivalTick`)만 난다. 모스를 뺀 소리는 0.5초 안에 끝나고, 층 하나의 봉우리는 0.3 아래다.
+- 같은 경보는 id로 한 번만 운다. `arrivalWatch`와 `FlashAlertOverlay`가 같은 경보로 둘 다 부르기 때문이다. 폴리마켓 급변은 카드 소리가 방금 났으면 테두리에서 다시 울리지 않는다. 예전 급변음 밑의 사이렌은 뺐다.
+- 소리를 끄는 단추는 기존 음소거(`SoundMuteControl`, `cv-sound-enabled`)다. 폴리마켓 급변음은 따로 끌 수 있다(`spikePrefs`).
+- 한계: 실제 스피커로 들어 보지 못했다. 음높이·길이·음량은 코드로 정한 시작값이다.
+
+## 속보 양피지는 중대한 속보에만 (2026-12-19)
+
+화면 한가운데를 덮는 속보 양피지(`BreakingFlashParchment`)는 위쪽 가운데 경보와 같은 문턱(`bannerSeverity` 3 이상)을 넘은 속보에만 뜬다(필성 지시). 판별은 `src/lib/news/majorBreakingFlash.ts`, 거르는 곳은 `useBreakingFlashController`다. 외교·훈련·선거(1)와 사이버·소요(2)는 S급이어도 양피지로 열지 않는다. 등급·신선도 검사(`shouldOpenBreakingFlash`)는 그대로다.
+- A4 원문 창의 모스 타전음은 2.6초에서 5초로 늘렸다(`OFFICIAL_RECORD_TELEGRAPH_MS`).
 
 ## 위쪽 가운데 경보는 큰 것만, 큰 것부터 (2026-12-17)
 

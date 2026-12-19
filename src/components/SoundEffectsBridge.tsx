@@ -171,15 +171,17 @@ export function emitFlyWindSound(distanceKm: number) {
 
 /**
  * 정부 관보 A4 원문 창이 화면에 뜨는 순간 — 전보 타전음.
- * 모스 전보(hero-breaking)를 2.6초만 끊어 쓰고, 그 아래 종이 펼쳐지는 바스락을 낮게 겹친다.
- * force로 스로틀을 건너뛰고 overlap으로 앞 원샷을 끊지 않은 채 뜨는 즉시 겹쳐 울린다.
+ * 모스 전보(hero-breaking)를 5초 끊어 쓰고(2026-12-19, 2.6초에서 늘림), 그 아래 종이 펼쳐지는
+ * 바스락을 낮게 겹친다. force로 스로틀을 건너뛰고 overlap으로 앞 원샷을 끊지 않은 채 뜨는 즉시 겹쳐 울린다.
  */
+export const OFFICIAL_RECORD_TELEGRAPH_MS = 5_000;
+
 export function emitOfficialRecordTelegraphSound() {
   emitDashboardSound("hero-breaking", {
     force: true,
     overlap: true,
     volumeScale: 0.85,
-    durationMs: 2600,
+    durationMs: OFFICIAL_RECORD_TELEGRAPH_MS,
   });
   emitDashboardSound("parchment-unfold", {
     force: true,

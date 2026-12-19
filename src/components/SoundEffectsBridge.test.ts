@@ -38,7 +38,7 @@ describe("정부 관보 A4 전보음", () => {
     expect(telegraph).toBeDefined();
     expect(telegraph!.force).toBe(true);
     expect(telegraph!.overlap).toBe(true);
-    expect(telegraph!.durationMs).toBe(2600);
+    expect(telegraph!.durationMs).toBe(5000);
     expect(telegraph!.volumeScale).toBeCloseTo(0.85);
 
     const paper = byId.get("parchment-unfold");
