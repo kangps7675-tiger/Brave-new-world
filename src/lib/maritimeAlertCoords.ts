@@ -10,55 +10,22 @@
  * 원칙
  *  - 무작정 거르지 않는다. 좌표가 육지(또는 지역 범위 밖)면 `detail`의
  *    "<N>NM <방향> of <지명>"과 `place`로 실제 해상 좌표를 **복원**해 제자리에 찍는다.
- *  - 복원한 좌표는 해수면인지 다시 확인한다(격자 landFraction).
+ *  - 복원한 좌표는 해수면인지 다시 확인한다(육지 격자).
  *  - 정말 복원이 안 될 때만 지도 핀을 숨긴다(`pinHidden`) — 목록·원문은 그대로 둔다.
  *
- * 육지 격자는 `oceanMaskData`의 0.5° 격자(Natural Earth)를 그대로 읽는다(빌드 산출물).
+ * 육지 격자는 `landMask1deg`(1° 격자, Natural Earth)를 그대로 읽는다.
  */
 
-import { OCEAN_MASK_HEIGHT, OCEAN_MASK_LAND_BASE64, OCEAN_MASK_WIDTH } from "@/lib/oceanMaskData";
+import { isLandLngLat } from "@/lib/landMask1deg";
 
-let landBitsCache: Uint8Array | null = null;
-
-function landBits(): Uint8Array {
-  if (landBitsCache) return landBitsCache;
-  const raw =
-    typeof atob === "function"
-      ? atob(OCEAN_MASK_LAND_BASE64)
-      : Buffer.from(OCEAN_MASK_LAND_BASE64, "base64").toString("binary");
-  const bits = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) bits[i] = raw.charCodeAt(i);
-  landBitsCache = bits;
-  return bits;
-}
-
-function landCell(bits: Uint8Array, col: number, row: number): number {
-  const c = ((col % OCEAN_MASK_WIDTH) + OCEAN_MASK_WIDTH) % OCEAN_MASK_WIDTH;
-  const r = Math.min(OCEAN_MASK_HEIGHT - 1, Math.max(0, row));
-  const n = r * OCEAN_MASK_WIDTH + c;
-  return (bits[n >> 3] >> (n & 7)) & 1;
-}
-
-/** 육지 비율 0(바다)~1(육지) — oceanGlint.landFraction과 같은 격자를 같은 방식으로 읽는다 */
-export function marineLandFraction(lat: number, lng: number): number {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 0;
-  const bits = landBits();
-  const fx = ((lng + 180) / 360) * OCEAN_MASK_WIDTH - 0.5;
-  const fy = ((90 - lat) / 180) * OCEAN_MASK_HEIGHT - 0.5;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const a = landCell(bits, x0, y0);
-  const b = landCell(bits, x0 + 1, y0);
-  const c = landCell(bits, x0, y0 + 1);
-  const d = landCell(bits, x0 + 1, y0 + 1);
-  return a * (1 - tx) * (1 - ty) + b * tx * (1 - ty) + c * (1 - tx) * ty + d * tx * ty;
-}
-
-/** 좌표가 육지인가(바다/연안 격자 경계는 바다로 본다) */
+/**
+ * 육지 판정 — `landMask1deg`(1° 격자, Natural Earth)를 그대로 쓴다.
+ * (바다 반사 레이어가 쓰는 0.5° oceanMaskData는 다른 PR이 소유한 아직 main에 없는 파일이라
+ *  여기서는 main에 있는 같은 계열 육지 격자를 쓴다.)
+ */
 export function isMaritimeLandPoint(lat: number, lng: number): boolean {
-  return marineLandFraction(lat, lng) >= 0.5;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  return isLandLngLat(lng, lat);
 }
 
 /**
