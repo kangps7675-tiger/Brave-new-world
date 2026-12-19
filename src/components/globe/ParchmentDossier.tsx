@@ -56,6 +56,9 @@ import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { assessEscalation, intelSignalsFromCrossAxes } from "@/lib/intel/escalationAssessment";
 import { useCrossSensors } from "@/components/globe/hooks/useCrossSensors";
 import { buildCrossVerify } from "@/lib/dossierCrossVerify";
+import { buildRussiaOsintBlock } from "@/lib/russiaOsint";
+import { dossierEventText } from "@/lib/dossierContext";
+import { RussiaOsintSection } from "@/components/globe/RussiaOsintSection";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
 import { DossierFlashBrief } from "@/components/globe/DossierFlashBrief";
 import { dossierDepthFor } from "@/lib/dossier/depth";
@@ -736,6 +739,27 @@ export function ParchmentDossier({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, eventCountry, crossSensors, aircraft, lang],
   );
+  // 러시아 특화 교차감시 — 거점·그림자 유조선단·발트 사보타주·GPS 스푸핑·천층 진동·사이버·아프리카·전시경제·북극·ASAT.
+  // 러시아 권역·주제가 아니면 null이고 칸을 열지 않는다.
+  const russiaOsint = useMemo(
+    () =>
+      isFlash
+        ? null
+        : buildRussiaOsintBlock({
+            text: dossierEventText(item),
+            lat: Number.isFinite(item.lat) ? item.lat : null,
+            lng: Number.isFinite(item.lng) ? item.lng : null,
+            lang,
+            heat: signals.heat,
+            firesLoaded: signals.loaded.fires,
+            gpsJam: crossSensors.gps,
+            aircraft,
+            quakes: crossSensors.quakes,
+            ais: crossSensors.ais,
+          }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, item.lat, item.lng, lang, signals, crossSensors, aircraft],
+  );
   /**
    * 2축 등급 — 확전 계단과 동시 점등. 사건 파일에서 실제로 확인된 축만 분모에 넣는다.
    * 단신은 센서를 열지 않으므로 보도 1축만 확인된 것으로 남는다.
@@ -976,6 +1000,9 @@ export function ParchmentDossier({
 
                   {/* 교차검증 깊이 — 발언·현장, 공습 대 위성, 해상 네 축을 표 아래에 붙인다 */}
                   <DossierCrossVerify en={en} result={crossVerify} loading={crossLoading} />
+
+                  {/* 러시아 심층 OSINT — 러시아 권역·주제일 때만 열린다. 미확인 축은 미확인으로 남긴다 */}
+                  <RussiaOsintSection en={en} block={russiaOsint} />
 
                   {/* 물리적 교차 근거 — 위성 열점·공역 통제·군용기·긴급 스쿼크·위장 선박·지진을
                       한 줄씩 놓는다. 못 받은 센서는 `수신 안 됨`으로 남기고 0건으로 채우지 않는다 */}
