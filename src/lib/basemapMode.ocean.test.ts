@@ -269,6 +269,34 @@ describe("applyBasemapTerrain", () => {
     applyBasemapTerrain(map, "intel", { zoom: 7.2, ultraLite: true });
     expect(map.setTerrain).toHaveBeenCalledWith(null);
   });
+
+  it("적응형 globe면 같은 줌에서 terrain을 켠다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    map.getProjection = () => ({ type: "globe" });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "terrain-dem", exaggeration: 1.35 }),
+    );
+  });
+
+  it("투영이 vertical-perspective 폴백이면 3D terrain을 켜지 않는다(일반 모드 확대·회전 깨짐 방지)", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    map.getProjection = () => ({ type: "vertical-perspective" });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).not.toHaveBeenCalledWith(
+      expect.objectContaining({ source: "terrain-dem" }),
+    );
+
+    // 이미 켜져 있었으면 끈다 — vertical-perspective에서는 지형 메쉬가 타일을 찢는다
+    const on = makeMap([]);
+    on.map.getSource = () => ({});
+    on.map.getProjection = () => ({ type: "vertical-perspective" });
+    on.map.getTerrain = () => ({ source: "terrain-dem", exaggeration: 1.35 });
+    applyBasemapTerrain(on.map, "intel", { zoom: 7.2 });
+    expect(on.map.setTerrain).toHaveBeenCalledWith(null);
+  });
 });
 
 describe("해를 따르는 대기 (skyForSun)", () => {
