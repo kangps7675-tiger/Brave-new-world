@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { mapPool, translateText } from "@/lib/koreanTranslate";
+import { isMostlyEnglish, isMostlyKorean, mapPool, translateText } from "@/lib/koreanTranslate";
+import { normalizeKoMilitaryTerms } from "@/lib/militaryTerms";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
@@ -33,12 +34,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ translations: [] }, { headers: NO_STORE_HEADERS });
     }
 
-    // 같은 글은 한 번만, 너무 긴 글과 요청 합계를 넘는 글은 건너뛴다
+    // 같은 글은 한 번만, 이미 목표 언어인 글은 번역기에 넘기지 않고, 너무 긴 글과 요청 합계를 넘는 글은 건너뛴다
     const unique = new Map<string, string | null>();
     let budget = TRANSLATE_MAX_REQUEST_CHARS;
     for (const raw of texts) {
       const text = raw.trim();
       if (!text || unique.has(text)) continue;
+      // 이미 한국어인 글은 약어만 정리해 그대로 돌려준다 — 유료 번역·글자 수 계산 대상이 아니다
+      if (lang === "ko" && isMostlyKorean(text)) {
+        unique.set(text, normalizeKoMilitaryTerms(text));
+        continue;
+      }
+      if (lang === "en" && isMostlyEnglish(text)) {
+        unique.set(text, text);
+        continue;
+      }
       if (text.length > TRANSLATE_MAX_TEXT_CHARS || text.length > budget) {
         unique.set(text, null);
         continue;
