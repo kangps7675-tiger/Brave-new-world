@@ -16,7 +16,8 @@
  *  - 그래도 소리는 arrivalSound가 한 번 더 조인다(8초). 화면과 소리가 따로 놀지 않게 둘 다 둔다.
  */
 
-import { playArrivalBreaking, playArrivalTick } from "@/lib/arrivalSound";
+import { alertSoundFamily } from "@/lib/alertSoundFamily";
+import { playArrivalTick, playArrivalVoice } from "@/lib/arrivalSound";
 import { pushFlashAlert, type FlashMarketMove, type FlashNewsCategory } from "@/lib/flashAlert";
 import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
 import { isFinanceOnlyBannerItem } from "@/lib/news/financeOnlyNoise";
@@ -268,7 +269,8 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
         },
         now,
       );
-      if (pushed) playArrivalBreaking(now);
+      // 소리는 경보 갈래대로 — 지정학은 금속성 2연타, 거시·투자는 입금음, 증시 폭락 속보는 하강음
+      if (pushed) playArrivalVoice(alertSoundFamily(pushed), { grade: "flash", nowMs: now, alertId: pushed.id });
     } else {
       // 시황 기사이거나 경보까지는 아닌 소식은 배너가 없다. 한 줄 알림만 뜨므로 소리도 데이터 알림 수준으로 낮춘다.
       playArrivalTick(now);

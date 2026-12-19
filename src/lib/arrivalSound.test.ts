@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  ARRIVAL_BREAKING_MS,
   ARRIVAL_CHIME_MS,
   ARRIVAL_SOUND_COOLDOWN_MS,
-  arrivalBreakingNotes,
+  alertVoiceAlreadyPlayed,
   armArrivalAudioWake,
   arrivalChimeNotes,
   playArrivalBreaking,
   playArrivalTick,
+  playArrivalVoice,
   resetArrivalSound,
   takeArrivalSoundSlot,
 } from "./arrivalSound";
@@ -52,32 +52,13 @@ describe("도착음", () => {
   });
 });
 
-describe("속보 도착음", () => {
-  it("전신 키처럼 — 같은 높이로 세 번 두드리고 마지막 한 음만 길고 높다", () => {
-    const notes = arrivalBreakingNotes();
-    expect(notes).toHaveLength(4);
-    expect(new Set(notes.slice(0, 3).map((n) => n.freq)).size).toBe(1);
-    expect(notes[3]!.freq).toBeGreaterThan(notes[2]!.freq);
-    expect(notes[3]!.durationMs).toBeGreaterThan(notes[2]!.durationMs * 2);
-    for (let i = 1; i < notes.length; i += 1) {
-      expect(notes[i]!.atMs).toBeGreaterThan(notes[i - 1]!.atMs + notes[i - 1]!.durationMs - 1);
-    }
-    for (const note of notes) {
-      expect(note.atMs + note.durationMs).toBeLessThanOrEqual(ARRIVAL_BREAKING_MS);
-    }
-  });
-
-  it("데이터 알림보다 조금 길고 크지만, 급변 알림음(620ms)보다는 짧다", () => {
-    expect(ARRIVAL_BREAKING_MS).toBeGreaterThan(ARRIVAL_CHIME_MS);
-    expect(ARRIVAL_BREAKING_MS).toBeLessThan(620);
-    const loudest = (notes: { gain: number }[]) => Math.max(...notes.map((n) => n.gain));
-    expect(loudest(arrivalBreakingNotes())).toBeGreaterThan(loudest(arrivalChimeNotes()));
-  });
-
-  it("오디오가 없는 환경에서는 속보음도 조용히 건너뛴다", () => {
+describe("Flash 경보음", () => {
+  it("오디오가 없는 환경에서는 경보음도 조용히 건너뛰고, 울렸다고 기억하지 않는다", () => {
     resetArrivalSound();
     expect(() => playArrivalBreaking()).not.toThrow();
     expect(playArrivalBreaking()).toBe(false);
+    expect(playArrivalVoice("macro", { alertId: "a1" })).toBe(false);
+    expect(alertVoiceAlreadyPlayed("a1")).toBe(false);
     resetArrivalSound();
   });
 });

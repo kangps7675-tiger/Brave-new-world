@@ -1,12 +1,12 @@
 /**
- * 도착 알림음 — 새 속보나 새 데이터가 실제로 들어왔을 때만 나는 짧은 두 음.
+ * 도착 알림음 — 새 속보나 새 데이터가 실제로 들어왔을 때만 나는 짧은 소리.
  *
  * 음원 파일을 받지 않고 Web Audio로 그 자리에서 만든다. 두 벌이 있다.
  *  - 데이터 알림(`playArrivalTick`): 40ms짜리 나무 막대 소리 하나와 반음 위의 짧은 울림.
  *    지구본을 보고 있는 사람에게 "뭔가 왔다"만 알리고 시선을 빼앗지 않는다.
- *  - 속보 알림(`playArrivalBreaking`): 전신 키 소리. 탁 탁 탁 뚜-. 속보는 지금
- *    읽어야 하는 것이라 데이터 알림보다 확실히 높고 길다. 다만 급변 알림음(0.24)보다는
- *    아래에 둔다 — 폴리마켓 급변 카드가 화면을 잡을 때 속보음이 그 위를 덮으면 안 된다.
+ *  - Flash 경보음(`playArrivalVoice`): 위쪽 경보가 선 소식에만 난다. 지정학 속보는 금속성 2연타,
+ *    거시경제·투자는 «차-칭» 입금음, 폭락은 하강음, 급등은 올라가는 두 음(`lib/alertVoice`).
+ *    어느 소리를 낼지는 `lib/alertSoundFamily`가 고른다.
  *
  * 규칙
  *  - 앱 음소거(cv-sound-enabled)를 따른다. 모션 줄이기는 번짐·펄스 모션에만 적용하고
@@ -14,9 +14,11 @@
  *  - 브라우저가 AudioContext를 잠가 두면(사용자가 아직 화면을 만지지 않았다) 조용히
  *    건너뛰고 false. 에러도 콘솔도 남기지 않는다. 화면 표시는 그대로 뜬다.
  *  - 데이터 알림은 소리 쿨다운을 이 모듈이 혼자 지킨다. 여러 채널이 한꺼번에 도착해도 한 번만.
- *    속보 알림은 그 쿨다운을 이긴다 — 방금 데이터 알림이 울렸어도 속보는 읽어야 한다.
+ *    경보음은 그 쿨다운을 이긴다 — 방금 데이터 알림이 울렸어도 경보는 들려야 한다.
+ *  - 같은 경보(같은 id)는 한 번만 운다. 도착 감시와 화면 테두리가 같은 경보로 둘 다 부르기 때문이다.
  */
 
+import { strikeAlertVoice, type AlertSoundFamily, type AlertSoundGrade } from "@/lib/alertVoice";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 
 export type ArrivalNote = {
@@ -32,17 +34,11 @@ export type ArrivalNote = {
 /** 두 음이 끝나는 시간 */
 export const ARRIVAL_CHIME_MS = 210;
 
-/** 속보 두 음이 끝나는 시간 — 데이터 알림보다 살짝 길다 */
-export const ARRIVAL_BREAKING_MS = 500;
-
 /** 소리끼리 겹치지 않게 두는 간격 — 데이터 폴링은 몇 초마다 돌기 때문에 이 정도는 필요하다 */
 export const ARRIVAL_SOUND_COOLDOWN_MS = 8_000;
 
 /** 기본 음량 — 급변 알림음(0.18)보다 낮게. 배경음으로만 들리는 크기 */
 const MASTER_GAIN = 0.11;
-
-/** 속보 음량 — 데이터 알림보다 확실히 위, 급변 알림음(0.24)보다는 아래 */
-const BREAKING_GAIN = 0.21;
 
 /**
  * `탁` 하고 짧게 내려앉는 첫 음, 살짝 올라가며 여운을 남기는 둘째 음.
@@ -52,20 +48,6 @@ export function arrivalChimeNotes(): ArrivalNote[] {
   return [
     { freq: 659.25, atMs: 0, durationMs: 60, gain: 0.5 },
     { freq: 987.77, atMs: 70, durationMs: 125, gain: 0.42 },
-  ];
-}
-
-/**
- * 속보 전보음 — 전신 키를 치는 소리. 짧게 세 번 두드리고(탁 탁 탁) 길게 한 번 늘인다(뚜-).
- * 세 번은 같은 높이로 또박또박, 마지막만 한 음 올려 "전문이 끝났다"는 느낌을 준다.
- * 멜로디가 아니라 신호라서, 첫 박자부터 알림이라는 것이 들린다.
- */
-export function arrivalBreakingNotes(): ArrivalNote[] {
-  return [
-    { freq: 1174.66, atMs: 0, durationMs: 55, gain: 0.7 },
-    { freq: 1174.66, atMs: 90, durationMs: 55, gain: 0.7 },
-    { freq: 1174.66, atMs: 180, durationMs: 55, gain: 0.7 },
-    { freq: 1396.91, atMs: 290, durationMs: 200, gain: 0.78 },
   ];
 }
 
@@ -93,6 +75,8 @@ export function armArrivalAudioWake(): () => void {
 let context: AudioContext | null = null;
 let lastPlayedAt: number | null = null;
 let lastBreakingAt: number | null = null;
+/** 이미 소리를 낸 경보 id — 도착 감시와 화면 테두리가 같은 경보로 두 번 울리지 않게 */
+const voicedAlertIds = new Set<string>();
 
 function audioContextCtor(): typeof AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -115,6 +99,7 @@ export function takeArrivalSoundSlot(nowMs: number): boolean {
 export function resetArrivalSound(): void {
   lastPlayedAt = null;
   lastBreakingAt = null;
+  voicedAlertIds.clear();
   context = null;
 }
 
@@ -201,25 +186,50 @@ export function playArrivalTick(nowMs: number = Date.now()): boolean {
   return strikeNotes(ctx, arrivalChimeNotes(), MASTER_GAIN);
 }
 
-/**
- * 속보 도착음 — 데이터 알림의 쿨다운을 이긴다.
- * 같은 8초 쿨다운 자체는 다시 채워, 이 소리 직후의 데이터 알림이 겹치지 않게 한다.
- */
-/** 도착 속보음 직후에 같은 속보로 열리는 창이 타전음을 한 번 더 내지 않게 하는 간격 */
+/** 도착 경보음 직후에 같은 속보로 열리는 창이 타전음을 한 번 더 내지 않게 하는 간격 */
 export const BREAKING_DISPATCH_QUIET_MS = 6_000;
 
-/** 속보 도착음이 방금(BREAKING_DISPATCH_QUIET_MS 안) 울렸으면 true */
+/** 경보음이 방금(BREAKING_DISPATCH_QUIET_MS 안) 울렸으면 true */
 export function arrivalBreakingRecentlyPlayed(nowMs: number = Date.now()): boolean {
   return lastBreakingAt != null && nowMs - lastBreakingAt < BREAKING_DISPATCH_QUIET_MS;
 }
 
-export function playArrivalBreaking(nowMs: number = Date.now()): boolean {
+/** 이 경보 id로 이미 소리를 냈는가 */
+export function alertVoiceAlreadyPlayed(alertId: string): boolean {
+  return voicedAlertIds.has(alertId);
+}
+
+function rememberVoicedAlert(alertId: string): void {
+  voicedAlertIds.add(alertId);
+  if (voicedAlertIds.size > 60) {
+    const first = voicedAlertIds.values().next().value;
+    if (first != null) voicedAlertIds.delete(first);
+  }
+}
+
+/**
+ * Flash 경보음 하나를 낸다 — 데이터 알림의 쿨다운을 이긴다. 실제로 걸었거나 같은 경보로 이미 울렸으면 true.
+ * 같은 8초 쿨다운 자체는 다시 채워, 이 소리 직후의 데이터 알림이 겹치지 않게 한다.
+ */
+export function playArrivalVoice(
+  family: AlertSoundFamily,
+  options: { grade?: AlertSoundGrade; nowMs?: number; alertId?: string | null } = {},
+): boolean {
+  const nowMs = options.nowMs ?? Date.now();
+  if (options.alertId && voicedAlertIds.has(options.alertId)) return true;
   if (!canSound()) return false;
   const ctx = liveContext();
   if (!ctx) return false;
+  if (!strikeAlertVoice(ctx, family, options.grade ?? "flash")) return false;
   if (Number.isFinite(nowMs)) {
     lastPlayedAt = nowMs;
     lastBreakingAt = nowMs;
   }
-  return strikeNotes(ctx, arrivalBreakingNotes(), BREAKING_GAIN);
+  if (options.alertId) rememberVoicedAlert(options.alertId);
+  return true;
+}
+
+/** 지정학 속보 경보음 — `playArrivalVoice("geo")`와 같다 */
+export function playArrivalBreaking(nowMs: number = Date.now()): boolean {
+  return playArrivalVoice("geo", { nowMs });
 }

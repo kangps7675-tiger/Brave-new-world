@@ -14,6 +14,7 @@ import {
   gateBreakingHero,
   type GateResult,
 } from "@/lib/intelContract";
+import { isMajorBreakingFlashHero } from "@/lib/news/majorBreakingFlash";
 import { deepDiveBlocksFlash, type DeepDiveSession } from "@/lib/deepDive/session";
 import type { NewsStreamPayload } from "@/lib/news/types";
 import type { PeriodicBriefing } from "@/lib/news/periodicBriefing";
@@ -112,16 +113,18 @@ export function useBreakingFlashController({
     // 신규 속보만 — 접속 전부터 있던 건 제외 (단, 10분 이내면 방금 난 속보로 취급)
     const baseline = baselineIdsRef.current;
     if (!baseline) return;
-    const isNewHero = (h: { id: string; ageMinutes?: number | null }) =>
-      !baseline.has(h.id) ||
-      (typeof h.ageMinutes === "number" &&
-        h.ageMinutes <= BREAKING_FLASH_FRESH_MINUTES);
+    // 중대한 속보만 양피지로 연다 — 위쪽 가운데 경보와 같은 문턱(isMajorBreakingFlashHero)
+    const isNewHero = (h: Parameters<typeof isMajorBreakingFlashHero>[0] & { id: string; ageMinutes?: number | null }) =>
+      isMajorBreakingFlashHero(h) &&
+      (!baseline.has(h.id) ||
+        (typeof h.ageMinutes === "number" &&
+          h.ageMinutes <= BREAKING_FLASH_FRESH_MINUTES));
     const baseHero = newsStreamPayload?.hero ?? null;
     const mergedPayload = {
       hero: baseHero && isNewHero(baseHero) ? baseHero : null,
       flashHeroes: (newsStreamPayload?.flashHeroes ?? []).filter(isNewHero),
     };
-    // 주제 제한 없음 — 등급·신선도 기준(shouldOpenBreakingFlash)만 적용
+    // 등급·신선도 기준(shouldOpenBreakingFlash)과 중대 속보 문턱을 함께 적용
     const hero = pickNextBreakingFlashHero(mergedPayload, isEconomyViewer);
     if (!hero) return;
 
