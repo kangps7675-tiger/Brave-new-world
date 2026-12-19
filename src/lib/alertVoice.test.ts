@@ -18,7 +18,9 @@ const tones = (family: AlertSoundFamily, grade: AlertSoundGrade = "flash") =>
   alertVoiceLayers(family, grade).filter((l): l is ToneLayer => l.type === "tone");
 
 describe("Flash 경보음 길이와 음량", () => {
-  it("지정학 모스는 2초, 나머지는 0.5초 안에 끝난다", () => {
+  it("지정학 모스는 4초, 나머지는 0.5초 안에 끝난다", () => {
+    expect(MORSE_FLASH_MS).toBe(4_000);
+    expect(alertVoiceEndMs("geo", "flash")).toBeGreaterThanOrEqual(3_900);
     expect(alertVoiceEndMs("geo", "flash")).toBeGreaterThan(MORSE_FLASH_MS - 60);
     expect(alertVoiceEndMs("geo", "flash")).toBeLessThanOrEqual(MORSE_FLASH_MS);
     for (const family of ["macro", "schedule", "crash", "surge"] as const) {
@@ -58,6 +60,9 @@ describe("갈래마다 다른 소리", () => {
     expect(dash / dot).toBeCloseTo(3, 0);
     // F = ..-. : 점 점 획 점
     expect(base.slice(0, 4).map((t) => (t.durationMs > dot * 2 ? "-" : "."))).toEqual([".", ".", "-", "."]);
+    // 4초 모스 — 한 점이 약 85ms(47단위로 나눈 빠르기)라 2초일 때보다 느려진 만큼 길다
+    expect(dot).toBeGreaterThanOrEqual(80);
+    expect(dot).toBeLessThanOrEqual(90);
   });
 
   it("거시경제는 «차» 잡음 뒤에 높은 종 두 개가 위로 올라간다 — 입금음", () => {

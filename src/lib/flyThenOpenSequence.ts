@@ -59,6 +59,8 @@ export type FlyThenOpenSequencerOptions = {
   isReducedMotion: () => boolean;
   /** 착지한 좌표에 타겟 펄스를 한 번 두른다 — 연출이라 실패해도 창은 연다 */
   pulse?: (lat: number, lng: number) => void;
+  /** 착지해 펄스를 두르는 순간 — 록온 틱 같은 소리. 펄스와 같은 시점에 시퀀스당 한 번만 */
+  onLand?: (lat: number, lng: number) => void;
   /** 카메라가 움직일 때마다(매 프레임) — 착지 감시. 해제 함수를 돌려준다 */
   onChange?: (listener: () => void) => () => void;
   /** 지도 이동이 멈췄을 때(MapLibre moveend) — 착지 감시. 해제 함수를 돌려준다 */
@@ -174,6 +176,11 @@ export function createFlyThenOpenSequencer(
       options.pulse?.(seq.lat, seq.lng);
     } catch {
       /* 펄스는 연출 — 실패해도 창은 연다 */
+    }
+    try {
+      options.onLand?.(seq.lat, seq.lng);
+    } catch {
+      /* 소리도 연출 — 실패해도 창은 연다 */
     }
     seq.holdTimer = timers.setTimeout(() => endSequence(seq, true), FLY_OPEN.pulseHoldMs);
   }

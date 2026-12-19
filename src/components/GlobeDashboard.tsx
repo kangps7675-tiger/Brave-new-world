@@ -5756,6 +5756,7 @@ export function GlobeDashboard({
     showNavareaWarnings,
     showMilitaryWarningZones,
     showUkmtoIncidents,
+    ukmtoLoaded: ukmtoStatus === "ok",
     navareaFeatures,
     ukmtoIncidents,
     aisVessels,
