@@ -5,6 +5,8 @@ import { PolymarketSparkline } from "@/components/globe/polymarket/PolymarketSpa
 import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
 import { PM_ALERT, PM_FAINT, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_RULE_ROW } from "@/components/globe/polymarket/paper";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
+import { LeadLagBadge } from "@/components/globe/markets/LeadLagRadarStrip";
+import type { MarketLeadLag } from "@/lib/marketLeadLag";
 import { changeTone, formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { closeState } from "@/lib/polymarket/markets";
 import { formatSpreadPoints } from "@/lib/kalshi/match";
@@ -41,6 +43,7 @@ export function PolymarketListRow({
   onPrefetch,
   kalshiMatch = null,
   futures,
+  leadLag = null,
 }: {
   market: PolymarketMarket;
   en: boolean;
@@ -53,6 +56,8 @@ export function PolymarketListRow({
   kalshiMatch?: KalshiSpreadMatch | null;
   /** 관계있는 선물 시세 (없으면 아무것도 안 그린다) */
   futures?: ReadonlyMap<string, FuturesQuote> | null;
+  /** 실물 선행신호 ↔ 시장 시차 평가 — 걸린 신호가 있을 때만 배지·인사이트가 붙는다 */
+  leadLag?: MarketLeadLag | null;
 }) {
   const priceText = formatProbabilityPercent(market.probability);
   const typed = useTypedValue(priceText, { msPerChar: 24, maxMs: 190 });
@@ -101,6 +106,7 @@ export function PolymarketListRow({
             {dDayLabel(market, en)}
           </span>
         </div>
+        <LeadLagBadge evaluation={leadLag} lang={en ? "en" : "ko"} variant="paper" />
         {kalshiMatch || (futures && futures.size > 0) ? (
           <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-micro" data-pm-kalshi-row>
             {kalshiMatch ? (

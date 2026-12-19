@@ -103,7 +103,7 @@ export function TerminalAreaChart({
       viewBox={`0 0 ${width} ${height}`}
       width="100%"
       height={height}
-      className="mt-1 block overflow-visible"
+      className="block overflow-visible"
       role="img"
       aria-label={ariaLabel}
       data-ob-chart-svg={dataAttr}

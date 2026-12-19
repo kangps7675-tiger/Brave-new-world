@@ -103,8 +103,20 @@ export type DeepReportSidebarProps = {
   items: readonly StackItem[];
   newsPool: readonly NewsStreamItem[];
   initialAnchor?: DeepAnchor | null;
+  /** 장기 사안 id로 바로 열기 — 자산 상세 카드의 「심층 보고서 열기」가 쓴다 */
+  initialIssueId?: string | null;
   onClose: () => void;
 };
+
+/** 처음 열 장기 사안 — 지정한 사안이 레지스트리에 있으면 그것, 속보 앵커가 있으면 null, 아니면 첫 사안 */
+export function resolveInitialIssueId(
+  initialAnchor: DeepAnchor | null | undefined,
+  initialIssueId: string | null | undefined,
+): string | null {
+  if (initialIssueId && issueById(initialIssueId)) return initialIssueId;
+  if (initialAnchor) return null;
+  return FIXED_ISSUES[0]?.id ?? null;
+}
 
 type Entry = { anchor: DeepAnchor; title: string; note: string };
 
@@ -138,7 +150,7 @@ const PRINT_CSS = `
 
 /* ── 본문 ───────────────────────────────────────────────────── */
 
-export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, onClose }: DeepReportSidebarProps) {
+export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, initialIssueId = null, onClose }: DeepReportSidebarProps) {
   const docs = usePolledOfficialDocs();
   const analysis = useAnalysisItems();
   const research = useDeepReportSources();
@@ -196,9 +208,11 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
   const [anchor, setAnchor] = useState<DeepAnchor | null>(() => initialAnchor ?? null);
 
   /** 지면 탭 — 기본은 실시간 논문, 고정 장기 사안·속보·문서·연구 글은 아카이브에 있다 */
-  const [tab, setTab] = useState<"live" | "archive">(() => (initialAnchor ? "archive" : "live"));
+  const [tab, setTab] = useState<"live" | "archive">(() =>
+    initialAnchor || initialIssueId ? "archive" : "live",
+  );
   /** 장기 사안을 읽는 중이면 그 id. 속보·문서·연구 글을 고르면 null */
-  const [issueId, setIssueId] = useState<string | null>(null);
+  const [issueId, setIssueId] = useState<string | null>(() => resolveInitialIssueId(initialAnchor, initialIssueId));
   const lineup = useIssueLineup();
   const issueOptions = useMemo(() => lineupIssues(lineup), [lineup]);
   const issue = useMemo(() => (issueId ? issueById(issueId) : null), [issueId]);
@@ -245,6 +259,14 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, o
       setTab("archive");
     }
   }, [initialAnchor]);
+
+  useEffect(() => {
+    if (initialIssueId && issueById(initialIssueId)) {
+      setIssueId(initialIssueId);
+      setAnchor(null);
+      setTab("archive");
+    }
+  }, [initialIssueId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

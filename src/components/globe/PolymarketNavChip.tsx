@@ -375,6 +375,8 @@ export function PolymarketNavChip({
           onChangeSpikeRule={changeRule}
           kalshi={kalshi}
           futures={futures}
+          active={open && category === "prediction"}
+          news={causeNews}
         />
                 </div>
               </div>

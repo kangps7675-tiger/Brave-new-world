@@ -12,6 +12,13 @@ import { SpikeRuleControl } from "@/components/globe/polymarket/SpikeRuleControl
 import { MacroCountdownStrip } from "@/components/globe/polymarket/MacroCountdownStrip";
 import type { SpikeRule } from "@/lib/polymarket/spikePrefs";
 import { PolymarketWhaleTape } from "@/components/globe/polymarket/PolymarketWhaleTape";
+import { useLeadLagSignals } from "@/hooks/useLeadLagSignals";
+import { LeadLagBadge, LeadLagRadarStrip } from "@/components/globe/markets/LeadLagRadarStrip";
+import {
+  evaluateLeadLagForMarkets,
+  leadLagByMarketId,
+  type LeadLagNewsItem,
+} from "@/lib/marketLeadLag";
 import { KalshiListRow } from "@/components/globe/kalshi/KalshiListRow";
 import { SpreadListRow } from "@/components/globe/kalshi/SpreadListRow";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
@@ -46,7 +53,8 @@ import type {
  *
  * 목록과 실시간 값은 `feed` 하나에서 받는다 — 상단 칩과 같은 배열이라 숫자가 어긋나지 않는다.
  *
- * 읽기 전용이다. 주문·지갑·서명 경로는 없다.
+ * 2026-12-19: 마켓 탭 위에 「실물 선행신호 ↔ 시장 시차」 띠를 두고, 줄·상세 그래프마다 걸린
+ * 신호 배지와 인사이트 한 줄을 붙였다(시장 보드와 같은 계산). 읽기 전용이다. 주문·지갑·서명 경로는 없다.
  */
 
 const FOCUS_DISMISS_KEY = "cv-polymarket-focus-dismissed-v1";
@@ -101,6 +109,8 @@ export function PolymarketPanel({
   onChangeSpikeRule,
   kalshi = null,
   futures = null,
+  active = true,
+  news = [],
 }: {
   lang: LabelLanguage;
   compact?: boolean;
@@ -126,6 +136,10 @@ export function PolymarketPanel({
   kalshi?: KalshiFeed | null;
   /** WTI·브렌트·VIX·금·달러지수 시세 — 없으면 선물 줄을 그리지 않는다 */
   futures?: FuturesQuotes | null;
+  /** 창이 열려 있을 때만 실물 선행신호(Lead-Lag) 피드를 받는다 */
+  active?: boolean;
+  /** 속보(전선 격화) 신호 원료 — 상단 배너·급변 카드와 같은 목록을 쓴다 */
+  news?: readonly LeadLagNewsItem[];
 }) {
   const en = lang === "en";
 
@@ -160,6 +174,17 @@ export function PolymarketPanel({
   const filteredKalshi = useMemo(
     () => (topic === "all" ? kalshiMarkets : kalshiMarkets.filter((m) => m.topic === topic)),
     [kalshiMarkets, topic],
+  );
+
+  // 실물 선행신호 ↔ 시장 시차 — 창이 열려 있을 때만 받아 온 피드에서 마켓별로 묶는다
+  const leadLag = useLeadLagSignals({ enabled: active, lang, news });
+  const leadLagTop = useMemo(
+    () => evaluateLeadLagForMarkets(filtered, leadLag.signals, leadLag.now, en ? "en" : "ko", 3),
+    [filtered, leadLag.signals, leadLag.now, en],
+  );
+  const leadLagByMarket = useMemo(
+    () => leadLagByMarketId(filtered, leadLag.signals, leadLag.now, en ? "en" : "ko"),
+    [filtered, leadLag.signals, leadLag.now, en],
   );
   const spreadMatches = kalshi?.matches ?? [];
   const quotes = futures?.quotes ?? NO_QUOTES;
@@ -408,6 +433,17 @@ export function PolymarketPanel({
         </span>
       </div>
 
+      {view === "markets" ? (
+        <LeadLagRadarStrip
+          evaluations={leadLagTop}
+          lang={lang}
+          variant="paper"
+          onOpenMarket={(marketId) => {
+            const hit = markets.find((market) => market.id === marketId);
+            if (hit) openMarket(hit);
+          }}
+        />
+      ) : null}
       {/* 매크로 신호 — 회의별 금리 경로, 장단기 금리차, 사안별 원자재 */}
       <MacroSignalStrip lang={lang} markets={filtered} />
       {/* 중앙은행 직통 — Fed·ECB·BOJ 공식 RSS 발표 */}
@@ -587,6 +623,7 @@ export function PolymarketPanel({
               onPrefetch={() => prefetch(market)}
               kalshiMatch={kalshi?.matchForPolymarket(market.id) ?? null}
               futures={futures?.quotes ?? null}
+              leadLag={leadLagByMarket.get(market.id) ?? null}
             />
           ))}
         </ul>
@@ -611,6 +648,9 @@ export function PolymarketPanel({
                 {en ? "Open report" : "보고서 열기"}
               </button>
             </div>
+            {selected ? (
+              <LeadLagBadge evaluation={leadLagByMarket.get(selected.id) ?? null} lang={lang} variant="paper" />
+            ) : null}
             {history ? (
               <PolymarketChart
                 points={history.points}

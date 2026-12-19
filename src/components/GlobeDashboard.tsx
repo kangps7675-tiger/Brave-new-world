@@ -181,6 +181,7 @@ import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/pol
 import { bannerMarketFor } from "@/lib/flashBanner";
 import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { DEEP_REPORT_OPEN_EVENT, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
+import type { DeepAnchor } from "@/lib/mobileApp/deepReport";
 
 /** 심층 보고 사이드바는 처음 열 때만 청크를 받는다 — 지구본 첫 화면 무게를 늘리지 않는다 */
 const DeepReportSidebar = dynamic(
@@ -7901,7 +7902,10 @@ export function GlobeDashboard({
             en={labelLanguage === "en"}
             items={deskItems}
             newsPool={deskNewsPool}
-            initialAnchor={deepReport.anchor}
+            initialAnchor={
+              deepReport.anchor && deepReport.anchor.kind !== "issue" ? (deepReport.anchor as DeepAnchor) : null
+            }
+            initialIssueId={deepReport.anchor?.kind === "issue" ? deepReport.anchor.id : null}
             onClose={() => setDeepReport((cur) => ({ ...cur, open: false }))}
           />
         ) : null}

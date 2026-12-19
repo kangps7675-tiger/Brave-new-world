@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useOfficialRecords } from "@/hooks/useOfficialRecords";
+import { usePolymarketMarketWhales } from "@/hooks/usePolymarketMarketWhales";
+import { CatalystMarkerDetail, CatalystMarkerOverlay, WhaleTape, type WhaleTapeState } from "@/components/globe/markets/CatalystMarkers";
+import type { LeadLagNewsItem } from "@/lib/marketLeadLag";
+import { buildPolymarketCatalysts } from "@/lib/marketCatalysts";
+import type { OfficialRecord } from "@/lib/officialRecords";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import {
   OrderbookLadderRows,
@@ -152,19 +158,27 @@ export function usePolymarketHistory(tokenId: string | null | undefined): Histor
   return state;
 }
 
-/** 마켓 하나에 붙는 연결 몸통 — 훅으로 호가창(YES·NO)과 1개월 이력을 읽는다. */
+/** 마켓 하나에 붙는 연결 몸통 — 훅으로 호가창(YES·NO)과 1개월 이력, $50K 이상 고래 체결을 읽는다. */
 function PolymarketOrderbookConnected({
   market,
   lang,
   onOpenMarket,
+  dispatches,
+  news,
+  now,
 }: {
   market: PolymarketMarket;
   lang: LabelLanguage;
   onOpenMarket?: (marketId: string) => void;
+  dispatches?: readonly OfficialRecord[];
+  news?: readonly LeadLagNewsItem[];
+  now?: number;
 }) {
   const yesBook = usePolymarketBook(market.tokenId);
   const noBook = usePolymarketBook(market.noTokenId);
   const history = usePolymarketHistory(market.tokenId);
+  const officialRecords = useOfficialRecords(true);
+  const whales = usePolymarketMarketWhales(market.conditionId);
   return (
     <PolymarketOrderbookPanel
       market={market}
@@ -173,6 +187,10 @@ function PolymarketOrderbookConnected({
       noBook={noBook}
       history={history}
       onOpenMarket={onOpenMarket}
+      dispatches={dispatches ?? officialRecords}
+      news={news}
+      now={now}
+      whales={whales}
     />
   );
 }
@@ -182,10 +200,16 @@ export function PolymarketOrderbookDrawer({
   market,
   lang,
   onOpenMarket,
+  dispatches,
+  news,
+  now,
 }: {
   market: PolymarketMarket | null;
   lang: LabelLanguage;
   onOpenMarket?: (marketId: string) => void;
+  dispatches?: readonly OfficialRecord[];
+  news?: readonly LeadLagNewsItem[];
+  now?: number;
 }) {
   const en = lang === "en";
   if (!market) {
@@ -202,7 +226,16 @@ export function PolymarketOrderbookDrawer({
       </div>
     );
   }
-  return <PolymarketOrderbookConnected market={market} lang={lang} onOpenMarket={onOpenMarket} />;
+  return (
+    <PolymarketOrderbookConnected
+      market={market}
+      lang={lang}
+      onOpenMarket={onOpenMarket}
+      dispatches={dispatches}
+      news={news}
+      now={now}
+    />
+  );
 }
 
 function BookDepthRow({
@@ -322,6 +355,14 @@ export type PolymarketOrderbookPanelProps = {
   noBook?: BookFetchState | null;
   history: HistoryFetchState;
   onOpenMarket?: (marketId: string) => void;
+  /** 1차 공식 문서 — 차트 촉발 마커용 */
+  dispatches?: readonly OfficialRecord[];
+  /** 속보 — 차트 촉발 마커용(사안으로 걸리는 것만) */
+  news?: readonly LeadLagNewsItem[];
+  /** 지금 시각 — 마커·테이프의 상대 시각 계산용 */
+  now?: number;
+  /** $50K 이상 큰손 체결 상태 — 주면 차트 아래에 고래 체결 테이프를 그린다 */
+  whales?: WhaleTapeState | null;
 };
 
 /** 받은 값만 그리는 몸통 — 테스트가 고정 호가창·이력으로 직접 그려 본다 */
@@ -332,8 +373,14 @@ export function PolymarketOrderbookPanel({
   noBook = null,
   history,
   onOpenMarket,
+  dispatches = [],
+  news = [],
+  now: nowProp,
+  whales = null,
 }: PolymarketOrderbookPanelProps) {
   const en = lang === "en";
+  const now = typeof nowProp === "number" && Number.isFinite(nowProp) ? nowProp : Date.now();
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const book = yesBook.book;
   const hasBook =
     yesBook.status === "ready" && book != null && (book.bids.length > 0 || book.asks.length > 0);
@@ -359,6 +406,19 @@ export function PolymarketOrderbookPanel({
   const stroke = tone === "up" ? OB_UP : tone === "down" ? OB_DOWN : OB_MUTED;
   const changeLabel =
     changePp == null ? "—" : `${changePp >= 0 ? "+" : "−"}${Math.abs(changePp).toFixed(1)}%p`;
+
+  const markers = history.status === "ready"
+    ? buildPolymarketCatalysts({
+        market,
+        points: history.points,
+        dispatches,
+        news,
+        whales: whales?.status === "ready" && whales.payload ? whales.payload.trades : [],
+        now,
+        lang: en ? "en" : "ko",
+      })
+    : [];
+  const selectedMarker = markers.find((marker) => marker.id === selectedMarkerId) ?? null;
 
   const fallbackRows: LadderRowData[] = ladder
     ? ladder.levels.map((level, index) => ({
@@ -455,18 +515,39 @@ export function PolymarketOrderbookPanel({
         </div>
         {geometry ? (
           <>
-            <TerminalAreaChart
-              geometry={geometry}
-              stroke={stroke}
-              fillId={fillId}
-              ariaLabel={
-                en
-                  ? `Polymarket probability over the last month, now ${currentProb == null ? "unknown" : pctLabel(currentProb)}`
-                  : `Polymarket 최근 1개월 확률, 현재 ${currentProb == null ? "미확인" : pctLabel(currentProb)}`
-              }
-              formatValue={(value) => pctLabel(value)}
-              dataAttr="polymarket"
-            />
+            <div className="relative mt-1" data-catalyst-chart>
+              <TerminalAreaChart
+                geometry={geometry}
+                stroke={stroke}
+                fillId={fillId}
+                ariaLabel={
+                  en
+                    ? `Polymarket probability over the last month, now ${currentProb == null ? "unknown" : pctLabel(currentProb)}`
+                    : `Polymarket 최근 1개월 확률, 현재 ${currentProb == null ? "미확인" : pctLabel(currentProb)}`
+                }
+                formatValue={(value) => pctLabel(value)}
+                dataAttr="polymarket"
+              />
+              <CatalystMarkerOverlay
+                markers={markers}
+                plot={geometry.plot}
+                width={geometry.width}
+                height={geometry.height}
+                selectedId={selectedMarkerId}
+                onSelect={setSelectedMarkerId}
+                en={en}
+              />
+            </div>
+            {markers.length > 0 ? (
+              <p className="mt-0.5 font-mono text-micro leading-snug text-cv-termMuted" data-catalyst-markers-count>
+                {en
+                  ? `${markers.length} catalyst marker${markers.length === 1 ? "" : "s"} — click a line to read it`
+                  : `촉발 마커 ${markers.length}개 · 선을 누르면 내용이 펼쳐집니다`}
+              </p>
+            ) : null}
+            {selectedMarker ? (
+              <CatalystMarkerDetail marker={selectedMarker} en={en} onClear={() => setSelectedMarkerId(null)} />
+            ) : null}
             {hist ? (
               <p
                 className="mt-0.5 flex flex-wrap items-baseline gap-x-2 font-mono text-micro text-cv-termMuted"
@@ -506,6 +587,8 @@ export function PolymarketOrderbookPanel({
           </p>
         )}
       </div>
+
+      {whales ? <WhaleTape state={whales} lang={lang} now={now} /> : null}
 
       {onOpenMarket ? (
         <button
