@@ -22,13 +22,13 @@ import { PRICE_HORIZONS, TRAFFIC_HORIZONS } from "@/lib/straitReplay/types";
 const ATTRIBUTIONS = [
   {
     id: "portwatch",
-    label: "IMF PortWatch",
+    label: "국제통화기금(IMF) 항만 물동량",
     url: "https://portwatch.imf.org/",
     note: "Chokepoint daily transit volumes (IMF/Oxford).",
   },
   {
     id: "fred",
-    label: "FRED",
+    label: "US Federal Reserve (St. Louis Fed)",
     url: "https://fred.stlouisfed.org/",
     note: "Daily series for Brent, dollar index, VIX.",
   },
