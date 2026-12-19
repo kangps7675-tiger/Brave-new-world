@@ -43,26 +43,34 @@ import { loadStockTickers } from "@/lib/stockTickersClient";
 import { zc } from "@/lib/uiStack";
 
 /**
- * 좌측 시장 창 — 첫 화면 「오늘 시장이 움직인 사안」 카드.
+ * 예측시장 보드 — 왼쪽 독의 「예측시장」 칸이 여닫는 「오늘 시장이 움직인 사안」 창.
+ *
+ * 2026-12-19: 전에는 왼쪽 아래에 늘 떠 있던 카드였는데, 필성 지시로 왼쪽 독의
+ * 「예측시장」 아이콘이 이 창(시장 호가창)을 여닫게 옮기고, 하단 뉴스 시트의 「방산」 탭에
+ * 있던 방산 종목도 이 창의 「방산·주식」 탭으로 옮겼다. 닫혀 있으면 왼쪽 화면에 아무것도
+ * 남지 않는다.
  *
  * 위쪽은 예전 그대로 24시간 동안 예측시장 확률이 크게 움직인 사안 1~3건과, 같은 시간대에
  * 그 질문에 걸린 속보, 그 사안에 걸리는 자산 칩을 보여 준다. 속보가 원인이라고 말하지 않고,
  * 걸린 속보가 없으면 「자료 없음」으로 적는다. 무엇을 사라는 말은 하지 않는다.
  *
- * 아래쪽에는 「선물 · 옵션 · 환율」 보드를 붙인다. 자산마다 이름·현재가·일봉 스파크라인·
+ * 아래쪽에는 「선물 · 옵션 · 환율 · 방산주식」 보드를 붙인다. 자산마다 이름·현재가·일봉 스파크라인·
  * 전일 대비 등락률을 한 줄에 놓고, 블룸버그 터미널 관례대로 상승은 초록·하락은 빨강으로 칠한다.
  * 가격이 없는 자산은 행을 만들지 않고 미확인으로 센다.
  *
  * 어느 행이든 누르면 그 자리에서 호가창 스타일 차트가 펼쳐진다. Polymarket 줄은 실제 CLOB
- * 호가창과 1개월 확률 이력, 선물·옵션·환율 줄은 최근 30일 일봉 종가 분포 사다리와 가격
+ * 호가창과 1개월 확률 이력, 선물·옵션·환율·방산 주식 줄은 최근 30일 일봉 종가 분포 사다리와 가격
  * 그래프다. 실시간 호가가 아닌 값은 «실시간 호가 아님»으로 밝힌다. 보드 아래에는 M2 통화량
  * 유동성 그래프를 붙인다.
  *
- * 자리는 왼쪽 사이드 중앙 아래다. `stacked`로 부르면 같은 자리의 왼쪽 세로 기둥
- * (GlobeDashboard의 도크) 안에 들어가고, 아니면 예전처럼 왼쪽 아래에 단독으로 고정된다.
+ * 자리는 왼쪽 독 바로 오른쪽(4.5rem — 왼쪽 아이콘 도크를 가리지 않는 자리)이다 — 독과 같이 화면 높이 가운데에 서고,
+ * 안에서 스크롤한다(2026-12-19 왼쪽 HUD 겹침 수정과 같은 왼쪽 기준).
+ * `stacked`로 부르면 부모 기둥 안에 들어가 스스로 fixed 되지 않는다.
+ *
+ * 머리 오른쪽 「Polymarket 전체」는 예측시장 전체 창(PolymarketPanel, 20건 목록·칼시 괴리·
+ * 거시 신호)을 연다 — 독 칸이 전에는 이 창을 바로 열었는데, 이제 보드 안에서 연다.
  */
 
-const COLLAPSE_KEY = "straitdesk-market-movers-collapsed";
 const TICKER_REFRESH_MS = 60_000;
 
 /** 터미널 관례 — 상승 초록(#34d399), 하락 빨강(#ef4444), 보합 회색 */
@@ -83,22 +91,6 @@ const SPARK_H = 16;
 
 type StockTickersState = "loading" | "ready" | "failed";
 
-function readCollapsed(): boolean {
-  try {
-    return window.localStorage.getItem(COLLAPSE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeCollapsed(value: boolean): void {
-  try {
-    window.localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
-  } catch {
-    /* 저장소가 막혀 있어도 카드는 그대로 동작한다 */
-  }
-}
-
 function ageLabel(hours: number, en: boolean): string {
   if (hours < 1) return en ? "under 1h ago" : "1시간 안";
   const h = Math.round(hours);
@@ -116,27 +108,28 @@ export function MarketMoversCard({
   news,
   lang,
   onOpenMarket,
+  onClose,
+  onOpenPolymarket,
   stacked = false,
 }: {
   markets: readonly PolymarketMarket[];
   news: readonly MoverNews[];
   lang: LabelLanguage;
   onOpenMarket: (marketId: string) => void;
-  /** true면 왼쪽 도크 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
+  /** 보드 닫기 — 왼쪽 독 「예측시장」 칸을 다시 누르거나 머리의 ✕로도 닫힌다 */
+  onClose?: () => void;
+  /** 예측시장 전체 창(PolymarketPanel) 열기 — 머리 오른쪽 「Polymarket 전체」 */
+  onOpenPolymarket?: () => void;
+  /** true면 부모 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
   stacked?: boolean;
 }) {
   const en = lang === "en";
-  const [collapsed, setCollapsed] = useState(false);
   const [tickers, setTickers] = useState<StockTickerItem[]>([]);
   const [tickersState, setTickersState] = useState<StockTickersState>("loading");
   const [assetFilter, setAssetFilter] = useState<MarketAssetFilter>("all");
   // 펼쳐 둔 호가창 스타일 차트 한 줄 — 같은 줄을 다시 누르면 접힌다
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    setCollapsed(readCollapsed());
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -210,13 +203,6 @@ export function MarketMoversCard({
   const total = movers.length + leads.length + spreads.length;
   const hasMarketBlock = total > 0;
 
-  const toggle = () => {
-    setCollapsed((prev) => {
-      writeCollapsed(!prev);
-      return !prev;
-    });
-  };
-
   const selectAsset = (symbol: string) => {
     focusBreakingMarket({
       symbol,
@@ -228,17 +214,15 @@ export function MarketMoversCard({
   return (
     <aside
       data-market-movers
-      aria-label={en ? "Markets that moved today" : "오늘 시장이 움직인 사안"}
-      className={`cv-desktop-only pointer-events-auto flex max-h-[min(58vh,32rem)] min-h-0 w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)] ${
+      aria-label={en ? "Prediction market board — markets that moved today, orderbook, defense stocks" : "예측시장 보드 — 오늘 시장이 움직인 사안 · 호가창 · 방산주식"}
+      className={`cv-desktop-only pointer-events-auto flex max-h-[min(62dvh,36rem)] min-h-0 w-[min(22rem,calc(100vw-5.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)] ${
         stacked
           ? "relative"
-          : `fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 sm:left-4 ${zc("mapControl")}`
+          : `fixed left-[4.5rem] top-1/2 -translate-y-1/2 ${zc("mapControl")}`
       }`}
     >
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={!collapsed}
+      <div
+        data-market-board-head
         className={`flex w-full shrink-0 items-center gap-1.5 border-b ${DESK_HAIRLINE} bg-cv-termPanel px-2.5 py-1.5 text-left`}
       >
         <LineIcon name="trend" size={13} />
@@ -246,12 +230,33 @@ export function MarketMoversCard({
           {en ? "Markets that moved in 24h" : "오늘 시장이 움직인 사안"}
         </span>
         <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>{total}</span>
-        <span aria-hidden className="shrink-0 font-mono text-micro text-cv-amberText">
-          {collapsed ? "\u25B8" : "\u25BE"}
-        </span>
-      </button>
-      {collapsed ? null : (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        {onOpenPolymarket ? (
+          <button
+            type="button"
+            onClick={onOpenPolymarket}
+            data-market-board-full
+            aria-haspopup="dialog"
+            aria-label={en ? "Open the full prediction-market window" : "예측시장 전체 창 열기"}
+            title={en ? "Open the full prediction-market window" : "예측시장 전체 창 열기"}
+            className="shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+          >
+            {en ? "Polymarket ↗" : "Polymarket 전체"}
+          </button>
+        ) : null}
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            data-market-board-close
+            aria-label={en ? "Close the market board" : "시장 보드 닫기"}
+            title={en ? "Close the market board" : "시장 보드 닫기"}
+            className="shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termMuted transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+          >
+            ✕
+          </button>
+        ) : null}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
           {leads.length > 0 ? (
             <ul className="divide-y divide-cv-info/25 border-b border-cv-termLine/60 bg-cv-info/10" data-market-leads>
               {leads.map((lead) => (
@@ -327,15 +332,15 @@ export function MarketMoversCard({
           <LiquidityCotStrip lang={lang} />
           {/* 기관 매크로 데스크 — 순유동성·MOVE·금리차·기대인플레(호가창형 레짐 래더 + 다중 시계열 차트) */}
           <MacroDeskStrip lang={lang} />
-        </div>
-      )}
+      </div>
     </aside>
   );
 }
 
 /**
- * 「선물 · 옵션 · 환율」 보드 — 순수 화면(훅 없음).
- * 탭으로 전체/선물/옵션/환율을 고르고, 가격이 있는 자산만 한 줄씩 그린다.
+ * 「선물 · 옵션 · 환율 · 방산주식」 보드 — 순수 화면(훅 없음).
+ * 탭으로 전체/선물/옵션/환율/방산·주식을 고르고, 가격이 있는 자산만 한 줄씩 그린다.
+ * 방산·주식 탭은 하단 뉴스 시트 「방산」 탭에 있던 방산 종목을 옮겨 온 것이다(2026-12-19).
  */
 export function MarketAssetBoardView({
   lang,
@@ -365,11 +370,13 @@ export function MarketAssetBoardView({
   return (
     <section
       data-market-asset-board
-      aria-label={en ? "Futures, options and FX" : "선물·옵션·환율"}
+      aria-label={en ? "Futures, options, FX and defense stocks" : "선물·옵션·환율·방산주식"}
       className={`border-t ${DESK_HAIRLINE}`}
     >
       <div className="flex items-baseline justify-between gap-2 bg-cv-termPanel px-2.5 py-1">
-        <span className={DESK_LABEL}>{en ? "Futures · Options · FX" : "선물 · 옵션 · 환율"}</span>
+        <span className={DESK_LABEL}>
+          {en ? "Futures · Options · FX · Defense" : "선물 · 옵션 · 환율 · 방산주식"}
+        </span>
         <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
           {state === "ready"
             ? en

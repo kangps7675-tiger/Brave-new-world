@@ -11,7 +11,7 @@ import { RouteRiskDialog } from "@/components/globe/RouteRiskDialog";
 import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
-import { FlashIcon, IndexIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
+import { FlashIcon, IndexIcon, MarketIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
@@ -124,6 +124,12 @@ export interface DashboardTopChromeProps {
    * 언마운트되고 돌아올 때 로딩이 처음부터 다시 걸린다. 없으면 예전처럼 /leadership으로 이동한다.
    */
   onOpenLeadership?: () => void;
+  /**
+   * 예측시장 보드(오늘 시장이 움직인 사안 · 호가창 · 선물옵션환율 · 방산주식 · M2 · 유동성 · 매크로 데스크)가
+   * 열려 있는가 — 독 맨 아래 「예측시장」 칸의 선택 표시가 되고, 누르면 여닫는다(2026-12-19).
+   */
+  marketBoardOpen?: boolean;
+  onToggleMarketBoard?: () => void;
 }
 
 /**
@@ -196,6 +202,8 @@ export function DashboardTopChrome({
   myIndexPanel,
   liveDeskOpen = false,
   onToggleLiveDesk,
+  marketBoardOpen = false,
+  onToggleMarketBoard,
 }: DashboardTopChromeProps) {
   const [rightMetricsPinned, setRightMetricsPinned] = useState(false);
   // 「항로 위험도」 창 — 독 단추와 메뉴 항목이 같은 창을 열도록 여기서 상태를 쥔다
@@ -282,13 +290,20 @@ export function DashboardTopChrome({
         ]
       : []),
     // 예측시장은 맨 아래. 숫자가 늘 움직여서 맨 위에 두면 눈이 거기로 먼저 간다
+    // 2026-12-19: 예측시장 칸은 여닫는 단추가 됐다 — 누르면 왼쪽 독 바로 오른쪽에 시장 호가창 보드
+    // (MarketMoversCard: 오늘 움직인 사안·호가창·선물옵션환율·방산주식·M2·유동성·매크로 데스크)가 열린다.
+    // 전에는 PolymarketNavChip이 이 자리에 꽂혀 전체 창을 바로 열었다(그 창은 보드 안 「Polymarket 전체」로).
     {
       id: "dock-polymarket",
       label: en ? "Markets" : "예측시장",
-      hint: en ? "Prediction markets — live probability" : "예측 시장 — 지금 확률",
-      node: polymarketChip,
+      hint: en
+        ? "Prediction markets · orderbook · defense stocks"
+        : "예측 시장 · 시장 호가창 · 방산주식",
+      icon: MarketIcon,
+      active: marketBoardOpen,
+      onPress: onToggleMarketBoard,
     },
-  ].filter((item) => !(item.node === undefined && !item.onPress && !item.href));
+  ].filter((item) => Boolean(item.onPress || item.href));
 
   return (
     <>
@@ -500,7 +515,16 @@ export function DashboardTopChrome({
               />
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {isCompactUi ? polymarketChip : null}
+              {/*
+               * 예측시장 전체 창·급변 카드의 훅(PolymarketNavChip). 독이 보이는 데스크톱에서는 단추 없이
+               * (headless) 숨은 자리에 마운트해 두고 보드 안 「Polymarket 전체」가 연다. 독이 숨는
+               * 컴팩트 화면에서는 예전처럼 이 자리의 칩이 전체 창을 연다.
+               */}
+              {polymarketChip ? (
+                <div className={isCompactUi ? "flex items-center" : "hidden"} data-polymarket-topbar-host>
+                  {polymarketChip}
+                </div>
+              ) : null}
               {/*
                * 공습경보·알림·팁·음소거 자리. 전에는 `showDesktopToolsSlot`이 검색 줄 위에
                * 별도 줄을 하나 더 만들었다. 여기 오른쪽 끝에 붙여 줄을 늘리지 않는다.

@@ -33,7 +33,6 @@ import { HoverHint } from "@/components/HoverHint";
 import { PanelSkeletonLines, IntelChipSkeletonRow } from "@/components/PanelSkeletons";
 import { EventMarketReactionCard } from "@/components/EventMarketReactionCard";
 import { CounterfactualInvestCard } from "@/components/CounterfactualInvestCard";
-import { StockTickerStrip } from "@/components/StockTickerStrip";
 import { IntelRelatedMarketsPanel } from "@/components/IntelRelatedMarketsPanel";
 import { ThemeCompanyBoard } from "@/components/ThemeCompanyBoard";
 import { IntelSheetSearchBar, type IntelSearchResult } from "@/components/IntelSheetSearchBar";
@@ -83,13 +82,11 @@ import {
 } from "@/lib/stockTickers";
 import {
   clampIntelStackClearancePx,
-  heroHighlightSymbols,
   INTEL_STACK_CLEARANCE_COLLAPSED,
   readIntelDockCollapsed,
   resolveBreakingSos,
   resolveIntelStackClearance,
   resolveIntelStackMode,
-  TICKER_SPIKE_THRESHOLD_PERCENT,
   writeIntelDockCollapsed,
 } from "@/lib/news/intelStackMode";
 import {
@@ -98,7 +95,6 @@ import {
   isTodayBriefingDismissed,
   type TodayBriefing,
 } from "@/lib/news/todayBriefing";
-import { theaterAssetSymbols } from "@/lib/theaterAssets";
 import {
   companyThemeSymbols,
   type CompanyThemeId,
@@ -215,8 +211,7 @@ export type IntelSheetTab =
   | "telegram"
   | "telegram-video"
   | "viina"
-  | "gdelt"
-  | "defense";
+  | "gdelt";
 
 /** 경제 Intel 전체화면 — RSS · 증시 · 주요기업 · 테마 · 동영상 */
 export type EconomyIntelTab =
@@ -612,12 +607,9 @@ export function NewsStreamProvider({
 }
 
 type IntelCompactBarProps = {
-  showTicker?: boolean;
   viewerMode?: ViewerMode;
-  /** 카메라 tween/드래그 중 티커 폴링·스크롤 일시정지 */
-  pauseUpdates?: boolean;
   /**
-   * 모바일 우크라 전선 등 — 티커·투데이칩을 숨기고 뉴스·시황 FAB만 유지.
+   * 모바일 우크라 전선 등 — 투데이칩을 숨기고 뉴스·시황 FAB만 유지한다.
    * 전선 지도 가독성을 지키면서 Intel 시트 진입 경로를 남긴다.
    */
   fabOnly?: boolean;
@@ -796,9 +788,7 @@ function HeroHeadlineBanner({
 }
 
 export function DynamicIntelStack({
-  showTicker = true,
   viewerMode = "conflict",
-  pauseUpdates = false,
   fabOnly = false,
   onOpenSheet,
   onOpenCurrentLocationNews,
@@ -819,15 +809,6 @@ export function DynamicIntelStack({
   const hero = payload?.hero ?? null;
   const mode = resolveIntelStackMode(hero);
   const isAlert = mode === "alert";
-  const highlightSymbols = useMemo(() => {
-    const mode = isEconomy ? "economy" : "conflict";
-    if (isAlert && hero) return heroHighlightSymbols(hero, undefined, mode);
-    if (hero) return theaterAssetSymbols(hero.theater, mode);
-    if (theaterFilter && theaterFilter !== "all") {
-      return theaterAssetSymbols(theaterFilter, mode);
-    }
-    return [];
-  }, [hero, isAlert, isEconomy, theaterFilter]);
   const [todayHidden, setTodayHidden] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const lastBreakingHeroIdRef = useRef<string | null>(null);
@@ -936,7 +917,6 @@ export function DynamicIntelStack({
     };
   }, [fabOnly, dockCollapsed, mode, viewerMode, todayBriefing, isAlert]);
 
-  const showCompactTicker = !fabOnly && !dockCollapsed && (viewerMode === "economy" || showTicker);
   const showFab = fabOnly || !isAlert || dockCollapsed;
 
   const handleTodayOpen = useCallback(() => {
@@ -1226,40 +1206,6 @@ export function DynamicIntelStack({
               prominent
             />
           </>
-        ) : null}
-
-        {showCompactTicker ? (
-          <HoverHint
-            placement="top"
-            title={t("hoverStockTickerTheater")}
-            detail={
-              isAlert
-                ? isEconomy
-                  ? lang === "en"
-                    ? `Futures · macro · SPIKE at ${TICKER_SPIKE_THRESHOLD_PERCENT}%+ (10m refresh) · not advice`
-                    : `선물·매크로 · ${TICKER_SPIKE_THRESHOLD_PERCENT}%↑ 변동 시 SPIKE (10분 갱신) · 투자 권유 아님`
-                  : lang === "en"
-                    ? `Theater equities · SPIKE at ${TICKER_SPIKE_THRESHOLD_PERCENT}%+ (10m refresh) · not advice`
-                    : `전장 민감 equity · ${TICKER_SPIKE_THRESHOLD_PERCENT}%↑ 변동 시 SPIKE (10분 갱신) · 투자 권유 아님`
-                : isEconomy
-                  ? lang === "en"
-                    ? "Futures & macro beside supply routes (10m refresh) · not advice"
-                    : "공급망과 나란히 보는 선물·매크로 (10분 갱신) · 투자 권유 아님"
-                  : lang === "en"
-                    ? "Defense & theater equities incl. semis (10m refresh) · not advice"
-                    : "방산·전장 equity(반도체 포함) (10분 갱신) · 투자 권유 아님"
-            }
-            className="w-full"
-          >
-            <StockTickerStrip
-              mode={mode}
-              viewerMode={isEconomy ? "economy" : "conflict"}
-              highlightSymbols={highlightSymbols}
-              alertTone={isAlert && hero ? hero.heroStatus : undefined}
-              showHeader
-              paused={pauseUpdates}
-            />
-          </HoverHint>
         ) : null}
       </div>
 
@@ -1686,23 +1632,6 @@ function IntelSheetTabBar({
           </button>
         </HoverHint>
       ) : null}
-      <HoverHint
-        placement="bottom"
-        title={t("intelSheetDefenseTab")}
-        detail={t("hoverSheetDefenseHint")}
-      >
-        <button
-          type="button"
-          onClick={() => onChange("defense")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "defense"
-              ? "bg-amber-400/20 text-amber-50 ring-1 ring-amber-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-amber-100"
-          }`}
-        >
-          {t("intelSheetDefenseTab")}
-        </button>
-      </HoverHint>
     </div>
   );
 }
@@ -2061,11 +1990,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       const q = marketsSearchQuery.trim().toLowerCase();
       if (!q) return [];
       const themeSymbols =
-        economyThemeTab != null
-          ? new Set(companyThemeSymbols(economyThemeTab))
-          : sheetTab === "defense" && !preferEconomyNews
-            ? new Set(companyThemeSymbols("defense"))
-            : null;
+        economyThemeTab != null ? new Set(companyThemeSymbols(economyThemeTab)) : null;
       const catalog = [...STOCK_TICKER_SYMBOLS, ...FRED_ONLY_TICKER_SYMBOLS].filter((t) =>
         themeSymbols ? themeSymbols.has(t.symbol) : true,
       );
@@ -2084,7 +2009,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           title: tickerDisplayName(t.symbol, lang),
           subtitle: t.symbol,
         }));
-    }, [lang, marketsSearchQuery, economyThemeTab, sheetTab, preferEconomyNews]);
+    }, [lang, marketsSearchQuery, economyThemeTab]);
     const showHero =
       hero != null &&
       (preferEconomyNews
@@ -2173,9 +2098,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                         ? t("intelSheetTelegramVideo")
                         : sheetTab === "gdelt"
                           ? "GDELT"
-                          : sheetTab === "defense"
-                            ? t("intelSheetDefense")
-                            : t("intelSheetViina")}
+                          : t("intelSheetViina")}
               {sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
                 <>
                   <span className="ml-2 text-xs text-sky-200/50">
@@ -2286,17 +2209,6 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                 tone="emerald"
               />
             )}
-          </div>
-        ) : !preferEconomyNews && sheetTab === "defense" ? (
-          <div className="shrink-0 border-b border-sky-300/10 px-4 py-2.5">
-            <IntelSheetSearchBar
-              placeholder="방산 종목·티커 검색…"
-              query={marketsSearchQuery}
-              onQueryChange={setMarketsSearchQuery}
-              results={marketsSearchResults}
-              onSelect={(result) => setMarketsSearchQuery(result.subtitle ?? result.title)}
-              tone="sky"
-            />
           </div>
         ) : null}
 
@@ -2608,12 +2520,6 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             ruCellCount={viinaRuCellCount}
             loading={viinaLoading}
             onFlyTo={onViinaFlyTo}
-          />
-        ) : sheetTab === "defense" ? (
-          <ThemeCompanyBoard
-            themeId="defense"
-            fullPage
-            searchQuery={marketsSearchQuery}
           />
         ) : null}
 
