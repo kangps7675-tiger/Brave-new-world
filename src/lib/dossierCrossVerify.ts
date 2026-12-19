@@ -34,11 +34,36 @@ import {
   buildDossierSignals,
   countryIso2AtPoint,
   distanceToGeometryKm,
+  iso2ForCountryName,
   pointInPolygon,
   type DossierSignalSet,
 } from "@/lib/dossierSignals";
 import { haversineKm } from "@/lib/vesselIncidentMatch";
 import { emergencySquawkMeaning, isEmergencySquawk, normalizeSquawk } from "@/lib/adsbEmergency";
+import type { EnergyAnomaly } from "@/lib/energyAnomaly";
+import {
+  EXERCISE_ACTOR_LABEL,
+  EXERCISE_CONFIDENCE_LABEL,
+  EXERCISE_DOMAIN_LABEL,
+  exerciseDomain,
+  type MilitaryExercise,
+} from "@/lib/militaryExercises";
+import {
+  BGP_COUNTRIES,
+  type BgpAnomalyKind,
+  type BgpCountrySnapshot,
+  type BgpRoutingPayload,
+} from "@/lib/bgpRouting";
+import type { PowerGridAlertKind, PowerGridMarket, PowerGridPayload } from "@/lib/powerGrid";
+import { secItemLabel, type SecFilingItem } from "@/lib/secFilings";
+import { formatUsdCompact, type DscaFmsItem } from "@/lib/dscaFms";
+import {
+  CENTRAL_BANK_KEYWORD_LABELS,
+  CENTRAL_BANK_META,
+  type CentralBankCode,
+  type CentralBankItem,
+} from "@/lib/centralBankFeed";
+import { AGSI_SITE_URL, type EuGasStoragePayload } from "@/lib/euGasStorage";
 
 export type CrossLang = "ko" | "en";
 
@@ -68,6 +93,18 @@ export const USGS_MIN_MAG = 2.0;
 /** 항공기 비상신호(스쿼크 7700·7600·7500)는 지금 스냅샷이라 군용기처럼 좁게 본다. */
 export const EMERGENCY_SQUAWK_RADIUS_KM = 150;
 export const SQUAWK_RADIUS_KM = EMERGENCY_SQUAWK_RADIUS_KM;
+/** 에너지 시설 이상은 시설 좌표 기준 신호라 사건 좌표에서 넉넉히 본다. */
+export const ENERGY_RADIUS_KM = 100;
+/** 에너지 이상 자료는 최근 하루(USGS 1일·FIRMS 24시간)만 받는다. */
+export const ENERGY_WINDOW_HOURS = 24;
+/** 군사훈련 구역은 다각형 안이거나 대표점에서 이 거리 안을 본다. */
+export const EXERCISE_RADIUS_KM = 150;
+/** 공시·중앙은행 기록은 사건 시각 앞뒤 이 기간만 본다. */
+export const FILINGS_WINDOW_DAYS = 30;
+/** EU 가스 저장고는 최신 가스데이가 사건 시각과 이만큼 벌어지면 대조하지 않는다. */
+export const GAS_STORAGE_MAX_DAY_GAP = 7;
+/** 나라를 못 찾았을 때 좌표만으로 전력·BGP 거점을 맞추는 반경. */
+export const GRID_COORD_RADIUS_KM = 300;
 
 const DAY_MS = 86_400_000;
 
@@ -83,7 +120,11 @@ export type CrossAxisId =
   | "ais"
   | "ioda"
   | "usgs"
-  | "market";
+  | "market"
+  | "energy"
+  | "exercise"
+  | "grid"
+  | "filings";
 
 export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> = {
   firms: { ko: "위성 열점", en: "Satellite heat" },
@@ -96,6 +137,10 @@ export const CROSS_AXIS_LABEL: Record<CrossAxisId, { ko: string; en: string }> =
   ioda: { ko: "통신 장애", en: "Internet outage" },
   usgs: { ko: "천층 진동", en: "Shallow quake" },
   market: { ko: "시장 지표", en: "Market" },
+  energy: { ko: "에너지 시설", en: "Energy facility" },
+  exercise: { ko: "군사훈련 구역", en: "Military exercise" },
+  grid: { ko: "전력·BGP", en: "Grid · BGP" },
+  filings: { ko: "공시·정책", en: "Filings · policy" },
 };
 
 export type CrossAxisState = "hit" | "clear" | "unknown";
@@ -1022,9 +1067,630 @@ export function marketAxis(
   );
 }
 
+/* ── 주변 맥락 4축: 에너지 시설 · 군사훈련 · 전력/BGP · 공시/정책 ── */
+
+function severityRank(severity: EnergyAnomaly["severity"]): number {
+  return severity === "critical" ? 2 : 1;
+}
+
+/**
+ * 에너지 시설 이상 축 — 사건 좌표 반경 안 시설에서 지진·열점 이상이 잡혔는지.
+ * 시설은 평시에도 가동·플레어링으로 열점이 잡힐 수 있어 인과로 말하지 않는다.
+ */
+export function energyAxis(
+  item: Pick<StackItem, "lat" | "lng" | "at">,
+  anomalies: readonly EnergyAnomaly[] | null | undefined,
+  lang: CrossLang,
+): CrossAxis {
+  if (!anomalies) {
+    return axis("energy", "unknown", {
+      ko: "에너지 시설 이상 자료를 받지 못했습니다.",
+      en: "Energy facility anomaly data did not load.",
+    });
+  }
+  if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
+    return axis("energy", "unknown", {
+      ko: "사건 좌표가 없어 시설 거리를 재지 못했습니다.",
+      en: "No event coordinates, so facility distance could not be measured.",
+    });
+  }
+  const base = Number.isFinite(item.at) ? item.at : null;
+  const rows = anomalies
+    .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng) && Number.isFinite(a.magnitudeOrFrp))
+    .map((a) => {
+      const at = Date.parse(a.occurredAt);
+      return { a, km: haversineKm(item.lat, item.lng, a.lat, a.lng), at: Number.isFinite(at) ? at : null };
+    })
+    .filter((row) => row.km <= ENERGY_RADIUS_KM)
+    .filter(
+      (row) => base == null || row.at == null || Math.abs(row.at - base) <= ENERGY_WINDOW_HOURS * 3_600_000,
+    )
+    .sort((x, y) => severityRank(y.a.severity) - severityRank(x.a.severity) || x.km - y.km);
+
+  const windowKo = base != null ? `, 사건 시각 ±${ENERGY_WINDOW_HOURS}시간` : "";
+  const windowEn = base != null ? ` and ±${ENERGY_WINDOW_HOURS}h of the event` : "";
+  if (rows.length === 0) {
+    return axis("energy", "clear", {
+      ko: `반경 ${ENERGY_RADIUS_KM}km${windowKo} 안에 에너지 시설 이상이 없습니다.`,
+      en: `No energy facility anomaly within ${ENERGY_RADIUS_KM} km${windowEn}.`,
+    });
+  }
+  const first = rows[0]!;
+  const name = lang === "en" ? first.a.facilityName : first.a.facilityNameKo;
+  const isThermal = first.a.kind === "thermal";
+  const measure =
+    lang === "en"
+      ? isThermal
+        ? `FRP ${numText(first.a.magnitudeOrFrp)} MW`
+        : `M ${numText(first.a.magnitudeOrFrp)}`
+      : isThermal
+        ? `FRP ${numText(first.a.magnitudeOrFrp)}MW`
+        : `규모 ${numText(first.a.magnitudeOrFrp)}`;
+  const kindKo = isThermal ? "열점" : "지진";
+  const kindEn = isThermal ? "heat" : "quake";
+  const time = first.at != null ? utcShort(first.at) : "";
+  const raw = [
+    first.a.severity,
+    `${kindEn} ${measure}`,
+    name,
+    `${lang === "en" ? "facility distance" : "시설 거리"} ${kmText(first.km, lang)}`,
+    time,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return axis(
+    "energy",
+    "hit",
+    {
+      ko: `반경 ${ENERGY_RADIUS_KM}km 안 에너지 시설 이상 ${rows.length}건. 가장 가까운 것은 ${name} · ${kmText(first.km, "ko")} · ${kindKo} ${measure}${time ? ` · ${time}` : ""}. 평시 가동·플레어링 가능성 있음. 직접 인과는 미확인입니다.`,
+      en: `${rows.length} energy facility anomal${rows.length === 1 ? "y" : "ies"} within ${ENERGY_RADIUS_KM} km. Nearest: ${name} · ${kmText(first.km, "en")} · ${kindEn} ${measure}${time ? ` · ${time}` : ""}. Routine operation or flaring is possible. No causal link confirmed.`,
+    },
+    { href: first.a.sourceUrl || null, raw: raw || null, at: first.at },
+  );
+}
+
+/**
+ * 군사훈련 구역 축 — 지금 활성인 훈련의 다각형 안이거나 대표점 반경 안인지.
+ * 좌표는 지명 기준 대략 위치라 정확한 구역 경계로 말하지 않는다.
+ */
+export function exerciseAxis(
+  item: Pick<StackItem, "lat" | "lng">,
+  exercises: readonly MilitaryExercise[] | null | undefined,
+  lang: CrossLang,
+): CrossAxis {
+  if (!exercises) {
+    return axis("exercise", "unknown", {
+      ko: "군사훈련 구역 자료를 받지 못했습니다.",
+      en: "Military exercise zone data did not load.",
+    });
+  }
+  if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
+    return axis("exercise", "unknown", {
+      ko: "사건 좌표가 없어 훈련 구역과 대조하지 못했습니다.",
+      en: "No event coordinates, so exercise zones could not be compared.",
+    });
+  }
+  if (exercises.length === 0) {
+    return axis("exercise", "unknown", {
+      ko: "군사훈련 목록이 비어 있습니다. 반경 안에 없다는 뜻이 아닙니다.",
+      en: "The military exercise list is empty. That does not mean none is nearby.",
+    });
+  }
+  const active = exercises.filter((ex) => ex.active === true);
+  if (active.length === 0) {
+    return axis("exercise", "clear", {
+      ko: "지금 활성 상태로 받은 군사훈련 구역이 없습니다.",
+      en: "No military exercise zone is marked active right now.",
+    });
+  }
+  const rows = active
+    .map((ex) => {
+      let inside = false;
+      let km = Number.POSITIVE_INFINITY;
+      if (ex.geojson && pointInPolygon(item.lng, item.lat, ex.geojson)) {
+        inside = true;
+        km = 0;
+      } else {
+        if (ex.geojson) km = Math.min(km, distanceToGeometryKm(item.lat, item.lng, ex.geojson));
+        if (
+          typeof ex.lat === "number" &&
+          typeof ex.lng === "number" &&
+          Number.isFinite(ex.lat) &&
+          Number.isFinite(ex.lng)
+        ) {
+          km = Math.min(km, haversineKm(item.lat, item.lng, ex.lat, ex.lng));
+        }
+      }
+      return { ex, inside, km };
+    })
+    .filter((row) => row.inside || row.km <= EXERCISE_RADIUS_KM)
+    .sort((a, b) => Number(b.inside) - Number(a.inside) || a.km - b.km);
+  if (rows.length === 0) {
+    return axis("exercise", "clear", {
+      ko: `반경 ${EXERCISE_RADIUS_KM}km 안에 지금 활성인 군사훈련 구역이 없습니다.`,
+      en: `No active military exercise zone within ${EXERCISE_RADIUS_KM} km.`,
+    });
+  }
+  const first = rows[0]!;
+  const domain = exerciseDomain(first.ex);
+  const domainLabel = EXERCISE_DOMAIN_LABEL[domain][lang];
+  const actors = first.ex.actors.map((ac) => EXERCISE_ACTOR_LABEL[ac]?.[lang] ?? ac).join(", ");
+  const where = first.inside
+    ? lang === "en"
+      ? "inside the zone"
+      : "구역 안"
+    : `${kmText(first.km, lang)}${lang === "en" ? " away" : " 떨어진 곳"}`;
+  const href = first.ex.sources.find((source) => typeof source.url === "string" && source.url)?.url ?? null;
+  const startMs = first.ex.startsAt ? Date.parse(first.ex.startsAt) : NaN;
+  const raw = [
+    domain,
+    first.ex.title,
+    actors,
+    first.ex.startsAt && first.ex.endsAt
+      ? `${first.ex.startsAt}~${first.ex.endsAt}`
+      : first.ex.startsAt ?? "",
+    first.ex.locationLabel ?? "",
+    EXERCISE_CONFIDENCE_LABEL[first.ex.confidence][lang],
+    first.inside ? (lang === "en" ? "inside zone" : "구역 안") : kmText(first.km, lang),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return axis(
+    "exercise",
+    "hit",
+    {
+      ko: `반경 ${EXERCISE_RADIUS_KM}km 안 활성 군사훈련 ${rows.length}건. ${domainLabel} · ${first.ex.title}${actors ? `(${actors})` : ""} · ${where}. 지명 기준 대략 위치입니다. 직접 인과는 미확인입니다.`,
+      en: `${rows.length} active military exercise${rows.length === 1 ? "" : "s"} within ${EXERCISE_RADIUS_KM} km. ${domainLabel} · ${first.ex.title}${actors ? ` (${actors})` : ""} · ${where}. Approximate location by place name. No causal link confirmed.`,
+    },
+    { href, raw: raw || null, at: Number.isFinite(startMs) ? startMs : null },
+  );
+}
+
+const POWER_MARKET_ISO2: Record<string, string> = { uk: "GB", de: "DE" };
+const POWER_MARKET_ANCHOR: Record<string, { lat: number; lng: number }> = {
+  uk: { lat: 51.51, lng: -0.13 },
+  de: { lat: 51.16, lng: 10.45 },
+};
+const POWER_MARKET_NAME: Record<string, { ko: string; en: string }> = {
+  uk: { ko: "영국", en: "UK" },
+  de: { ko: "독일", en: "Germany" },
+};
+const POWER_ALERT_LABEL: Record<PowerGridAlertKind, { ko: string; en: string }> = {
+  negative: { ko: "도매가 마이너스", en: "negative price" },
+  spike: { ko: "도매가 스파이크", en: "price spike" },
+  jump: { ko: "24시간 급변", en: "24h jump" },
+};
+const BGP_ALERT_LABEL: Record<BgpAnomalyKind, { ko: string; en: string }> = {
+  "prefix-drop": { ko: "프리픽스 감소", en: "prefix drop" },
+  "prefix-surge": { ko: "프리픽스 급증", en: "prefix surge" },
+  "asn-change": { ko: "ASN 수 변화", en: "ASN change" },
+};
+
+export type GridAxisInput = {
+  powerGrid?: PowerGridPayload | null;
+  bgpRouting?: BgpRoutingPayload | null;
+  /** 사건 좌표가 속한 나라 ISO2 — 없으면 좌표 거리로만 본다 */
+  countryIso2?: string | null;
+};
+
+function powerMarketLine(market: PowerGridMarket, lang: CrossLang): { text: string; raw: string } {
+  const alerts = market.alerts.map((kind) => POWER_ALERT_LABEL[kind][lang]).join(", ");
+  const name = lang === "en" ? market.nameEn : market.nameKo;
+  const price = `${market.currency === "GBP" ? "£" : "€"}${market.price.toFixed(2)}/MWh`;
+  const pct = market.change24hPct != null ? ` · 24h ${market.change24hPct > 0 ? "+" : ""}${numText(market.change24hPct)}%` : "";
+  return {
+    text: `${name} ${alerts} ${price}${pct}`,
+    raw: `${market.id.toUpperCase()} ${price} · alerts ${market.alerts.join(",")}${pct} · ${market.observedAt}`,
+  };
+}
+
+function bgpCountryLine(country: BgpCountrySnapshot, lang: CrossLang): { text: string; raw: string } {
+  const alerts = country.alerts.map((kind) => BGP_ALERT_LABEL[kind][lang]).join(", ");
+  const name = lang === "en" ? country.nameEn : country.nameKo;
+  return {
+    text: `${name} BGP ${alerts}`,
+    raw: `${country.code} IPv4 ${country.v4} · IPv6 ${country.v6} · ASN ${country.asns} · alerts ${country.alerts.join(",")} · ${country.observedAt}`,
+  };
+}
+
+/**
+ * 전력·BGP 장애 축 — 영국·독일 전력 도매가와 RIPE BGP 국가 집계에서 지금 경보가 있는지.
+ * 감시 대상 밖 나라는 outOfScope로 표시하고, 받지 못한 자료는 미확인으로 둔다.
+ */
+export function gridAxis(
+  item: Pick<StackItem, "lat" | "lng">,
+  inputs: GridAxisInput | null | undefined,
+  lang: CrossLang,
+): CrossAxis {
+  const power =
+    inputs?.powerGrid &&
+    inputs.powerGrid.ok === true &&
+    Array.isArray(inputs.powerGrid.markets) &&
+    inputs.powerGrid.markets.length > 0
+      ? inputs.powerGrid
+      : null;
+  const bgp =
+    inputs?.bgpRouting &&
+    inputs.bgpRouting.ok === true &&
+    Array.isArray(inputs.bgpRouting.countries) &&
+    inputs.bgpRouting.countries.length > 0
+      ? inputs.bgpRouting
+      : null;
+  if (!power && !bgp) {
+    return axis("grid", "unknown", {
+      ko: "전력·BGP 장애 자료를 받지 못했습니다.",
+      en: "Power grid and BGP data did not load.",
+    });
+  }
+  if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
+    return axis("grid", "unknown", {
+      ko: "사건 좌표가 없어 전력·BGP 감시 지역과 맞추지 못했습니다.",
+      en: "No event coordinates, so the grid/BGP watch region could not be matched.",
+    });
+  }
+  const iso2 = inputs?.countryIso2?.toUpperCase() ?? null;
+  const powerCover = Object.keys(POWER_MARKET_ANCHOR).filter((id) => {
+    if (iso2) return POWER_MARKET_ISO2[id] === iso2;
+    const anchor = POWER_MARKET_ANCHOR[id]!;
+    return haversineKm(item.lat, item.lng, anchor.lat, anchor.lng) <= GRID_COORD_RADIUS_KM;
+  });
+  const bgpCover = BGP_COUNTRIES.filter((country) => {
+    if (iso2) return country.code === iso2;
+    return haversineKm(item.lat, item.lng, country.lat, country.lng) <= GRID_COORD_RADIUS_KM;
+  }).map((country) => country.code);
+  if (powerCover.length === 0 && bgpCover.length === 0) {
+    return axis(
+      "grid",
+      "unknown",
+      {
+        ko: "전력·BGP 감시 범위 밖입니다. 전력은 영국·독일, BGP는 우크라이나·이란·대만·이스라엘·러시아·팔레스타인만 봅니다.",
+        en: "Outside the grid/BGP watch area. Power covers the UK and Germany; BGP covers Ukraine, Iran, Taiwan, Israel, Russia and Palestine.",
+      },
+      { outOfScope: true },
+    );
+  }
+
+  const hits: Array<{ text: string; raw: string; href: string | null; at: number | null }> = [];
+  const missingKo: string[] = [];
+  const missingEn: string[] = [];
+  const checkedKo: string[] = [];
+  const checkedEn: string[] = [];
+
+  for (const id of powerCover) {
+    const name = POWER_MARKET_NAME[id] ?? { ko: id, en: id };
+    if (!power) {
+      missingKo.push(`${name.ko} 전력 도매가`);
+      missingEn.push(`${name.en} power price`);
+      continue;
+    }
+    const market = power.markets.find((row) => row.id === id) ?? null;
+    if (!market) {
+      missingKo.push(`${name.ko} 전력 도매가`);
+      missingEn.push(`${name.en} power price`);
+      continue;
+    }
+    checkedKo.push(`${name.ko} 전력 도매가`);
+    checkedEn.push(`${name.en} power price`);
+    if (market.alerts.length > 0) {
+      const line = powerMarketLine(market, lang);
+      const observed = Date.parse(market.observedAt);
+      hits.push({
+        text: line.text,
+        raw: line.raw,
+        href: market.sourceUrl || null,
+        at: Number.isFinite(observed) ? observed : null,
+      });
+    }
+  }
+
+  for (const code of bgpCover) {
+    const meta = BGP_COUNTRIES.find((country) => country.code === code)!;
+    if (!bgp) {
+      missingKo.push(`${meta.nameKo} BGP`);
+      missingEn.push(`${meta.nameEn} BGP`);
+      continue;
+    }
+    const country = bgp.countries.find((row) => row.code === code) ?? null;
+    if (!country) {
+      missingKo.push(`${meta.nameKo} BGP`);
+      missingEn.push(`${meta.nameEn} BGP`);
+      continue;
+    }
+    checkedKo.push(`${meta.nameKo} BGP`);
+    checkedEn.push(`${meta.nameEn} BGP`);
+    if (country.alerts.length > 0) {
+      const line = bgpCountryLine(country, lang);
+      const observed = Date.parse(country.observedAt);
+      hits.push({
+        text: line.text,
+        raw: line.raw,
+        href: country.sourceUrl || null,
+        at: Number.isFinite(observed) ? observed : null,
+      });
+    }
+  }
+
+  if (hits.length > 0) {
+    const first = hits[0]!;
+    const texts = hits.slice(0, 2).map((hit) => hit.text);
+    const rest = hits.length > 2 ? (lang === "en" ? ` +${hits.length - 2} more` : ` 외 ${hits.length - 2}건`) : "";
+    return axis(
+      "grid",
+      "hit",
+      {
+        ko: `${texts.join(", ")}${rest}. 지금 스냅샷 기준이고 직접 인과는 미확인입니다.`,
+        en: `${texts.join(", ")}${rest}. Current snapshot; no causal link confirmed.`,
+      },
+      { href: first.href, raw: hits.map((hit) => hit.raw).slice(0, 3).join(" · ") || null, at: first.at },
+    );
+  }
+  if (missingKo.length > 0) {
+    return axis("grid", "unknown", {
+      ko: `${missingKo.join("·")} 자료를 받지 못했습니다.`,
+      en: `Missing data: ${missingEn.join(", ")}.`,
+    });
+  }
+  return axis("grid", "clear", {
+    ko: `${checkedKo.join("·")} 감시에서 지금 장애·급변 경보가 없습니다. 지금 스냅샷 기준입니다.`,
+    en: `No disruption or sudden-move alert in ${checkedEn.join(", ")} right now. Current snapshot.`,
+  });
+}
+
+export type FilingsSnapshot = {
+  sec?: readonly SecFilingItem[] | null;
+  dsca?: readonly DscaFmsItem[] | null;
+  centralBank?: readonly CentralBankItem[] | null;
+  euGas?: EuGasStoragePayload | null;
+};
+
+const DEFENSE_TOPIC =
+  /\b(?:arms?|weapons?|defen[cs]e|munitions?|missiles?|artillery|howitzers?|ammunition|airstrikes?|fighters?|warships?|submarines?|tanks?|himars|patriot|nasams|tomahawk|f-?16|f-?35|dsca)\b|무기|방산|군수|탄약|미사일|방공|전투기|함정|잠수함|포병|장갑차|전차/i;
+const ENERGY_TOPIC =
+  /\b(?:energy|oil|gas|natural gas|lng|refiner(?:y|ies)|pipeline|power plant|electricity|power grid|crude|petroleum|opec|storage)\b|에너지|가스|천연가스|원유|석유|정유|전력망|발전소|원전|송유관|가스관/i;
+const SANCTIONS_TOPIC =
+  /\b(?:sanctions?|export controls?|embargo|blacklist|entity list|tariffs?)\b|제재|수출\s*통제|금수|블랙리스트/i;
+const MACRO_TOPIC =
+  /\b(?:interest rates?|rate (?:cut|hike|decision)|central bank|federal reserve|fomc|ecb|boj|inflation|monetary policy|gdp|recession|treasury|yield|currenc(?:y|ies)|dollar|exchange rate)\b|금리|기준금리|연준|중앙은행|물가|인플레이션|통화정책|국채|환율|경기침체|달러/i;
+
+const EUROZONE = new Set([
+  "AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK",
+]);
+const EU_MEMBERS = new Set([
+  "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
+]);
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizePlace(value: string | null | undefined): string {
+  return (value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9가-힣]+/g, " ")
+    .trim();
+}
+
+function withinDays(atMs: number, baseMs: number, days: number): boolean {
+  return Math.abs(atMs - baseMs) <= days * DAY_MS;
+}
+
+function dateOnlyMs(value: string | null | undefined): number {
+  if (!value) return NaN;
+  return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
+}
+
+type FilingHit = {
+  at: number | null;
+  href: string | null;
+  ko: string;
+  en: string;
+  raw: string;
+};
+
+/**
+ * 관련 공시·정책 축 — 사건 나라·주제와 실제로 걸리는 최근 기록만 확인으로 센다.
+ * 주제(무기·방산 / 에너지·가스 / 제재 / 거시)와 나라가 둘 다 맞아야 하며,
+ * 기업 이름이 사건 본문에 직접 나오는 경우만 예외로 본다. 억지 매칭을 하지 않는다.
+ */
+export function filingsAxis(
+  item: StackItem,
+  snapshot: FilingsSnapshot | null | undefined,
+  context: { countryIso2?: string | null; countryName?: string | null },
+  lang: CrossLang,
+): CrossAxis {
+  if (!snapshot) {
+    return axis("filings", "unknown", {
+      ko: "공시·정책 자료를 받지 못했습니다.",
+      en: "Filing and policy data did not load.",
+    });
+  }
+  const sec: readonly SecFilingItem[] | null = Array.isArray(snapshot.sec) ? snapshot.sec : null;
+  const dsca: readonly DscaFmsItem[] | null = Array.isArray(snapshot.dsca) ? snapshot.dsca : null;
+  const cb: readonly CentralBankItem[] | null = Array.isArray(snapshot.centralBank) ? snapshot.centralBank : null;
+  const gas = snapshot.euGas && snapshot.euGas.ok === true && snapshot.euGas.available !== false ? snapshot.euGas : null;
+  if (!sec && !dsca && !cb && !gas) {
+    return axis("filings", "unknown", {
+      ko: "공시·정책 자료를 받지 못했습니다.",
+      en: "Filing and policy data did not load.",
+    });
+  }
+
+  const base = Number.isFinite(item.at) ? item.at : Date.now();
+  const text = dossierEventText(item);
+  const blob = `${text} ${item.place ?? ""}`;
+  const placeNorm = normalizePlace(context.countryName) || normalizePlace(item.place);
+  const eventIso2 =
+    context.countryIso2?.toUpperCase() ??
+    iso2ForCountryName(context.countryName) ??
+    iso2ForCountryName(item.place) ??
+    null;
+  const topics = {
+    defense: DEFENSE_TOPIC.test(blob),
+    energy: ENERGY_TOPIC.test(blob),
+    sanctions: SANCTIONS_TOPIC.test(blob),
+    macro: MACRO_TOPIC.test(blob),
+  };
+  const hits: FilingHit[] = [];
+
+  if (sec) {
+    for (const filing of sec) {
+      const at = dateOnlyMs(filing.filingDate);
+      if (!Number.isFinite(at) || !withinDays(at, base, FILINGS_WINDOW_DAYS)) continue;
+      const mentioned = new RegExp(
+        `\\b${escapeRegExp(filing.ticker)}\\b|\\b${escapeRegExp(filing.company)}\\b`,
+        "i",
+      ).test(blob);
+      const countryMatch = eventIso2 === "US";
+      const sectorTopic =
+        (filing.sector === "defense" && topics.defense) || (filing.sector === "energy" && topics.energy);
+      if (!mentioned && !(countryMatch && sectorTopic)) continue;
+      const items = filing.items
+        .filter((code) => code !== "9.01")
+        .slice(0, 2)
+        .map((code) => secItemLabel(code, lang === "en"))
+        .join(" · ");
+      hits.push({
+        at,
+        href: filing.documentUrl || null,
+        ko: `${filing.company}(${filing.ticker}) ${filing.form} 공시 · ${filing.filingDate}${items ? ` · ${items}` : ""}`,
+        en: `${filing.company} (${filing.ticker}) ${filing.form} filing · ${filing.filingDate}${items ? ` · ${items}` : ""}`,
+        raw: `${filing.ticker} ${filing.form} ${filing.filingDate} · ${filing.items.join(",") || "-"} · ${filing.sector}`,
+      });
+    }
+  }
+
+  if (dsca) {
+    for (const notice of dsca) {
+      const at = dateOnlyMs(notice.publishedDate);
+      if (!Number.isFinite(at) || !withinDays(at, base, FILINGS_WINDOW_DAYS)) continue;
+      const countryIso2 = iso2ForCountryName(notice.country) ?? iso2ForCountryName(notice.purchaser);
+      const countryNorm = normalizePlace(notice.country);
+      const countryMatch =
+        (eventIso2 != null && countryIso2 != null && eventIso2 === countryIso2) ||
+        (countryNorm.length >= 3 && placeNorm.length >= 3 && (placeNorm === countryNorm || (placeNorm.includes(countryNorm) && countryNorm.length >= 4) || (countryNorm.includes(placeNorm) && placeNorm.length >= 4)));
+      const systemMentioned =
+        Boolean(notice.system) && text.toLowerCase().includes(notice.system.toLowerCase());
+      if (!countryMatch || !(topics.defense || systemMentioned)) continue;
+      const value = formatUsdCompact(notice.valueUsd) || notice.valueText;
+      hits.push({
+        at,
+        href: notice.sourceUrl || null,
+        ko: `${notice.country} 무기수출 공고 · ${notice.system || notice.title}${value ? ` · ${value}` : ""} · ${notice.publishedDate}`,
+        en: `${notice.country} arms sales notice · ${notice.system || notice.title}${value ? ` · ${value}` : ""} · ${notice.publishedDate}`,
+        raw: `${notice.transmittalNo || notice.documentNumber} · ${notice.kind} · ${notice.country} · ${notice.system || notice.title} · ${value} · ${notice.publishedDate}`,
+      });
+    }
+  }
+
+  if (cb && topics.macro) {
+    for (const release of cb) {
+      if (release.tier !== "high") continue;
+      const at = Date.parse(release.publishedAt);
+      if (!Number.isFinite(at) || !withinDays(at, base, FILINGS_WINDOW_DAYS)) continue;
+      const bankMatch =
+        release.bank === "FED"
+          ? eventIso2 === "US"
+          : release.bank === "BOJ"
+            ? eventIso2 === "JP"
+            : eventIso2 != null && EUROZONE.has(eventIso2);
+      if (!bankMatch) continue;
+      const meta = CENTRAL_BANK_META[release.bank as CentralBankCode];
+      const bankName = meta ? meta.name[lang] : release.bankName;
+      const keywords = release.keywords
+        .slice(0, 2)
+        .map((key) => CENTRAL_BANK_KEYWORD_LABELS[key]?.[lang] ?? key)
+        .join(" · ");
+      const date = release.publishedAt.slice(0, 10);
+      hits.push({
+        at,
+        href: release.sourceUrl || null,
+        ko: `${bankName} 발표 · ${release.title}${keywords ? ` · ${keywords}` : ""} · ${date}`,
+        en: `${bankName} release · ${release.title}${keywords ? ` · ${keywords}` : ""} · ${date}`,
+        raw: `${release.bank} · ${release.tier} · ${release.keywords.join(",")} · ${date}`,
+      });
+    }
+  }
+
+  if (gas && topics.energy) {
+    const countryRow = eventIso2 ? gas.countries.find((row) => row.code === eventIso2) ?? null : null;
+    const euRow = eventIso2 && EU_MEMBERS.has(eventIso2) ? gas.eu : null;
+    const row = countryRow ?? euRow;
+    if (row && row.fillPct != null) {
+      const gasDay = row.gasDay ?? gas.gasDay;
+      const gasDayMs = dateOnlyMs(gasDay);
+      const near = !Number.isFinite(gasDayMs) || Math.abs(gasDayMs - base) <= GAS_STORAGE_MAX_DAY_GAP * DAY_MS;
+      if (near && Number.isFinite(gasDayMs)) {
+        const name = countryRow
+          ? lang === "en"
+            ? countryRow.nameEn
+            : countryRow.nameKo
+          : "EU";
+        const change = row.fillChangePctPt;
+        const changeText =
+          change != null ? `${change > 0 ? "+" : ""}${numText(change, 1)}%p` : null;
+        hits.push({
+          at: gasDayMs,
+          href: AGSI_SITE_URL,
+          ko: `${name} 가스 저장고 충전율 ${numText(row.fillPct, 1)}% (${gasDay})${changeText ? ` · 전일 대비 ${changeText}` : ""}`,
+          en: `${name} gas storage ${numText(row.fillPct, 1)}% full (${gasDay})${changeText ? ` · ${changeText} vs previous day` : ""}`,
+          raw: `${name} gasDay ${gasDay} · fill ${numText(row.fillPct, 1)}% · change ${changeText ?? "-"} · status ${row.status ?? ""}`,
+        });
+      }
+    }
+  }
+
+  if (hits.length > 0) {
+    hits.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+    const shown = hits.slice(0, 2);
+    const rest = hits.length > 2 ? (lang === "en" ? ` +${hits.length - 2} more` : ` 외 ${hits.length - 2}건`) : "";
+    const first = shown[0]!;
+    return axis(
+      "filings",
+      "hit",
+      {
+        ko: `${shown.map((hit) => hit.ko).join(" · ")}${rest}. 최근 ${FILINGS_WINDOW_DAYS}일 기록이고 직접 인과는 미확인입니다.`,
+        en: `${shown.map((hit) => hit.en).join(" · ")}${rest}. Records from the last ${FILINGS_WINDOW_DAYS} days; no causal link confirmed.`,
+      },
+      {
+        href: first.href,
+        raw: hits.slice(0, 3).map((hit) => hit.raw).join(" · ") || null,
+        at: first.at,
+      },
+    );
+  }
+
+  const missing: string[] = [];
+  if ((topics.defense || topics.energy || topics.sanctions) && !sec) missing.push(lang === "en" ? "SEC 8-K" : "SEC 8-K");
+  if (topics.defense && !dsca) missing.push("DSCA FMS");
+  if (topics.macro && !cb) missing.push(lang === "en" ? "central bank releases" : "중앙은행 발표");
+  const gasRelevant =
+    topics.energy &&
+    eventIso2 != null &&
+    (EU_MEMBERS.has(eventIso2) || (gas?.countries.some((row) => row.code === eventIso2) ?? false));
+  if (gasRelevant && !gas) missing.push(lang === "en" ? "EU gas storage" : "EU 가스 저장고");
+  if (missing.length > 0) {
+    return axis("filings", "unknown", {
+      ko: `${missing.join("·")} 자료를 받지 못해 확인하지 못했습니다.`,
+      en: `Could not check: ${missing.join(", ")} did not load.`,
+    });
+  }
+  if (!topics.defense && !topics.energy && !topics.sanctions && !topics.macro) {
+    return axis("filings", "clear", {
+      ko: "사건이 무기·방산, 에너지·가스, 제재, 거시 주제 어디에도 걸리지 않아 공시·정책과 대조하지 않았습니다.",
+      en: "The event does not touch weapons/defense, energy/gas, sanctions or macro topics, so no filing or policy match was attempted.",
+    });
+  }
+  return axis("filings", "clear", {
+    ko: `최근 ${FILINGS_WINDOW_DAYS}일 안에 이 사건의 국가·주제와 맞는 공시·정책 기록이 없습니다.`,
+    en: `No filing or policy record matching this event's country and topic in the last ${FILINGS_WINDOW_DAYS} days.`,
+  });
+}
+
 /* ── 블록 ────────────────────────────────────────────────────── */
 
-export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market";
+export type CrossBlockId = "statement" | "strike" | "maritime" | "crackdown" | "market" | "context";
 
 export type CrossBlock = {
   id: CrossBlockId;
@@ -1042,6 +1708,7 @@ const BLOCK_LABEL: Record<CrossBlockId, { ko: string; en: string }> = {
   maritime: { ko: "해상\n네 축", en: "sea\nfour axes" },
   crackdown: { ko: "계엄·진압\n통신", en: "crackdown\nnetworks" },
   market: { ko: "시장\n현장", en: "market\nvs signals" },
+  context: { ko: "주변\n맥락", en: "context\naround" },
 };
 
 function namesOf(axes: readonly CrossAxis[], lang: CrossLang): string {
@@ -1477,6 +2144,76 @@ export function buildMarketCheck(args: {
   };
 }
 
+export type ContextCheck = {
+  block: CrossBlock;
+  confirmed: number;
+  axisCount: number;
+  unknownCount: number;
+};
+
+/**
+ * 주변 맥락 블록 — 에너지 시설·군사훈련·전력/BGP·공시/정책 네 축을 한 블록으로 묶는다.
+ * 하나라도 실제로 확인(hit·clear)된 축이 있을 때만 블록을 만든다.
+ */
+export function buildContextCheck(args: {
+  item: StackItem;
+  energyAnomalies?: readonly EnergyAnomaly[] | null;
+  exercises?: readonly MilitaryExercise[] | null;
+  powerGrid?: PowerGridPayload | null;
+  bgpRouting?: BgpRoutingPayload | null;
+  filings?: FilingsSnapshot | null;
+  countryIso2?: string | null;
+  countryName?: string | null;
+  lang: CrossLang;
+}): ContextCheck | null {
+  const { lang } = args;
+  const all: CrossAxis[] = [
+    energyAxis(args.item, args.energyAnomalies, lang),
+    exerciseAxis(args.item, args.exercises, lang),
+    gridAxis(
+      args.item,
+      { powerGrid: args.powerGrid, bgpRouting: args.bgpRouting, countryIso2: args.countryIso2 },
+      lang,
+    ),
+    filingsAxis(
+      args.item,
+      args.filings,
+      { countryIso2: args.countryIso2, countryName: args.countryName },
+      lang,
+    ),
+  ];
+  const inScope = all.filter((row) => !row.outOfScope);
+  const checked = all.filter((row) => row.state === "hit" || row.state === "clear");
+  if (checked.length === 0) return null;
+  const hits = inScope.filter((row) => row.state === "hit");
+  const unknown = inScope.filter((row) => row.state === "unknown");
+  const axisCount = inScope.length;
+  const confirmed = hits.length;
+  const unknownNoteKo =
+    unknown.length > 0 ? ` 확인하지 못한 ${unknown.length}축은 0이 아니라 모른다는 뜻입니다.` : "";
+  const unknownNoteEn =
+    unknown.length > 0 ? ` The ${unknown.length} unchecked axes mean unknown, not zero.` : "";
+  return {
+    confirmed,
+    axisCount,
+    unknownCount: unknown.length,
+    block: {
+      id: "context",
+      label: BLOCK_LABEL.context,
+      headline:
+        confirmed > 0
+          ? { ko: `주변 기록 ${confirmed}/${axisCount}축 확인`, en: `${confirmed}/${axisCount} context axes seen` }
+          : { ko: "주변 기록에서 걸리는 신호 없음", en: "No matching context signal" },
+      detail: {
+        ko: `에너지 시설 이상·군사훈련 구역·전력/BGP·공시·정책을 같은 좌표와 나라로 대조했습니다.${unknownNoteKo} 같은 자리·같은 때에 잡혔다는 것이지 직접 인과는 미확인입니다.`,
+        en: `Energy facility anomalies, military exercise zones, grid/BGP and filings were compared against the same point and country.${unknownNoteEn} Seen nearby, not a confirmed cause.`,
+      },
+      axes: inScope,
+      tone: confirmed > 0 ? "steady" : "muted",
+    },
+  };
+}
+
 /* ── 한 사건의 교차검증 묶음 ──────────────────────────────────── */
 
 export type CrossBadgeId =
@@ -1502,6 +2239,7 @@ export type CrossVerifyResult = {
   maritime: MaritimeCheck | null;
   crackdown: CrackdownCheck | null;
   market: MarketCheck | null;
+  context: ContextCheck | null;
 };
 
 export function buildCrossVerify(args: {
@@ -1516,6 +2254,14 @@ export function buildCrossVerify(args: {
   quakes?: readonly UsgsQuakeRow[] | null;
   aircraft?: readonly MilitaryAircraft[] | null;
   emergencyAircraft?: readonly MilitaryAircraft[] | null;
+  /** 주변 맥락 4축 — 보고 들은 자료만 넘긴다. 빠진 자료는 미확인으로 남는다. */
+  energyAnomalies?: readonly EnergyAnomaly[] | null;
+  exercises?: readonly MilitaryExercise[] | null;
+  powerGrid?: PowerGridPayload | null;
+  bgpRouting?: BgpRoutingPayload | null;
+  filings?: FilingsSnapshot | null;
+  countryIso2?: string | null;
+  countryName?: string | null;
   lang: CrossLang;
 }): CrossVerifyResult {
   const statement = buildStatementCheck(args);
@@ -1554,9 +2300,26 @@ export function buildCrossVerify(args: {
     lang: args.lang,
   });
 
-  const blocks = [statement?.block, strike?.block, maritime?.block, crackdown?.block, market?.block].filter(
-    (block): block is CrossBlock => Boolean(block),
-  );
+  const context = buildContextCheck({
+    item: args.item,
+    energyAnomalies: args.energyAnomalies,
+    exercises: args.exercises,
+    powerGrid: args.powerGrid,
+    bgpRouting: args.bgpRouting,
+    filings: args.filings,
+    countryIso2: args.countryIso2,
+    countryName: args.countryName,
+    lang: args.lang,
+  });
+
+  const blocks = [
+    statement?.block,
+    strike?.block,
+    maritime?.block,
+    crackdown?.block,
+    market?.block,
+    context?.block,
+  ].filter((block): block is CrossBlock => Boolean(block));
 
   const candidates: CrossBadge[] = [];
   if (statement?.verdict === "mismatch") {
@@ -1625,6 +2388,7 @@ export function buildCrossVerify(args: {
     maritime,
     crackdown,
     market,
+    context,
   };
 }
 
@@ -1732,6 +2496,6 @@ export function quickCrossBadges(args: {
 
 /** 화면 아래 각주 — 센서가 무엇을 말하고 무엇을 말하지 않는지. */
 export const CROSS_VERIFY_FOOTNOTE = {
-  ko: "위성 열점·해상 경보·GPS 교란·지진은 사건 시각 기준이고, AIS·군용기·항공기 비상신호·공역·시장은 지금 조회 시각 기준입니다. 확인하지 못한 축은 0이 아니라 미확인으로 남깁니다. 원문 주소는 응답이 준 값만 싣고, 없으면 없음으로 적습니다.",
-  en: "Heat, sea warnings, GPS jamming and quakes are measured around the event time. AIS, military aircraft, emergency squawks, airspace and market figures are the current snapshot. Unchecked axes stay unknown, not zero. Source links appear only when the response carried one.",
+  ko: "위성 열점·해상 경보·GPS 교란·지진은 사건 시각 기준이고, AIS·군용기·항공기 비상신호·공역·시장·주변 맥락 네 축은 지금 받은 최신 스냅샷 기준입니다. 확인하지 못한 축은 0이 아니라 미확인으로 남기고, 걸렸다는 것이 원인이라는 뜻은 아닙니다. 원문 주소는 응답이 준 값만 싣고, 없으면 없음으로 적습니다.",
+  en: "Heat, sea warnings, GPS jamming and quakes are measured around the event time. AIS, military aircraft, emergency squawks, airspace, market and the four context axes are the latest snapshot. Unchecked axes stay unknown, not zero, and a match is not a cause. Source links appear only when the response carried one.",
 } as const;

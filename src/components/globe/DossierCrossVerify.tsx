@@ -13,6 +13,8 @@ import {
  * 양피지 사건 파일의 교차검증 칸.
  *
  * 사건 성격에 맞는 블록만 그린다(발언·공습·해상·계엄·시장 중 2~3개).
+ * 주변 맥락 네 축(에너지 시설·군사훈련 구역·전력/BGP·공시·정책)은 확인된 것이 있을 때
+ * 마지막 블록으로 붙는다. 축 이름은 CROSS_AXIS_LABEL 한 곳에서 가져온다.
  * 각 항목 옆에는 응답이 실제로 준 원문 주소만 건다. 주소가 없으면 "원문 없음"이라고 적고,
  * 응답에서 옮긴 원시 값(규모·깊이·시각·격자·MMSI 등)은 "기록"을 펼쳐 본다.
  *
@@ -195,7 +197,7 @@ export function DossierCrossVerify({
           {en ? "Deeper cross-check" : "교차검증 깊이"}
         </h3>
         <span className="font-mono text-micro uppercase tracking-[0.08em]" style={{ color: FAINT }}>
-          {en ? "what the field shows" : "현장 기록과 나란히"}
+          {en ? "field and context" : "현장·주변 기록과 나란히"}
         </span>
       </div>
 
