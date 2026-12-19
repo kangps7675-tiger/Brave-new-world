@@ -150,6 +150,7 @@ import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWin
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
 import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
+import { useRetroactiveFollowupWatcher } from "@/components/globe/hooks/useRetroactiveFollowup";
 import { ConditionalAlertsWatcher } from "@/components/globe/ConditionalAlertsWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
@@ -6829,6 +6830,20 @@ export function GlobeDashboard({
   );
 
   /**
+   * 원인 미상 선행신호(예측시장 급변·에너지 시설 이상·위성 열점·UKMTO·7700) 뒤에
+   * 같은 사안·위치의 후속 속보가 뒤늦게 뜨면 두 기록을 나란히 묶어 한 번만 다시 알린다.
+   * 첫 목록은 기준선이라 아무것도 울리지 않는다(규칙은 lib/retroactiveFollowup).
+   */
+  useRetroactiveFollowupWatcher({
+    enabled: !landingCurtainActive,
+    news: bannerArrivals,
+    energy: energyAnomalies.state,
+    firmsFires,
+    ukmtoIncidents,
+    adsbEmergency: adsbEmergencyOffer,
+  });
+
+  /**
    * "방금 무엇이 왔나" — 속보 목록과 수량을 한 번 훑어 새로 온 것만 남긴다.
    * 첫 화면은 기준선일 뿐이라 아무 소리도 한 줄도 뜨지 않는다(규칙은 lib/arrivalWatch).
    */
@@ -8271,6 +8286,7 @@ export function GlobeDashboard({
               suspended={flashBootHold}
               onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
               onOpenBreakingDossier={openAlertDossier}
+              onOpenMarket={(marketId) => setPredictFocusId(marketId)}
             />
             <LiveTelemetryStrip
               lang={labelLanguage}

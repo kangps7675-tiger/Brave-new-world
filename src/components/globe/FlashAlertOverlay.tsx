@@ -49,6 +49,11 @@ import {
 } from "@/lib/flashAlert";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { playFlashAlertSound } from "@/lib/flashAlertSound";
+import {
+  RETRO_COPY,
+  formatRetroNewsSource,
+  formatRetroSignalLine,
+} from "@/lib/retroactiveFollowup";
 
 /**
  * 화면 가장자리 번쩍 + 위쪽 가운데 속보 배너.
@@ -80,8 +85,25 @@ export function activateFlashBanner(
     onFlyTo?: (lat: number, lng: number) => void;
     /** 속보 배너를 눌렀을 때 그 속보의 양피지 사건 파일을 연다 */
     onOpenBreakingDossier?: (alert: FlashAlert) => void;
+    /** 후속 교차확인의 선행 신호가 예측시장이면 그 마켓 창을 연다 */
+    onOpenMarket?: (marketId: string) => void;
   } = {},
 ): void {
+  // 후속 교차확인 — 선행 신호가 있던 자리(또는 시장)로 옮기고, 후속 속보의 사건 파일을 연다.
+  // 두 기록은 배너 안에 이미 나란히 있으므로 누르는 즉시 교차확인으로 이어진다.
+  if (alert.retroactive) {
+    const signal = alert.retroactive.signal;
+    const lat = signal.lat ?? alert.lat;
+    const lng = signal.lng ?? alert.lng;
+    if (lat != null && lng != null) handlers.onFlyTo?.(lat, lng);
+    if (alert.retroactive.marketId) {
+      handlers.onOpenMarket?.(alert.retroactive.marketId);
+    } else if (alert.title.trim()) {
+      handlers.onOpenBreakingDossier?.(alert);
+    }
+    dismissFlashBanner(alert.id);
+    return;
+  }
   // 교차 조건 경보 — 사용자가 세운 규칙이 맞선 순간이다. 누르면 그 규칙을 볼 수 있게 시장 보드의 조건 칸을 연다.
   if (alert.category === "rule") {
     openConditionalRulesPanel();
@@ -141,6 +163,7 @@ export function FlashAlertOverlay({
   suspended = false,
   onFlyTo,
   onOpenBreakingDossier,
+  onOpenMarket,
 }: {
   lang: LabelLanguage;
   /** 로딩 중 — 배너·테두리·소리를 모두 내린다(2026-12-19 사용자 지시 "로딩중에 flash 속보 뜨지 않아야 함") */
@@ -149,6 +172,8 @@ export function FlashAlertOverlay({
   onFlyTo?: (lat: number, lng: number) => void;
   /** 속보 배너를 눌렀을 때 그 속보의 양피지 사건 파일을 연다 */
   onOpenBreakingDossier?: (alert: FlashAlert) => void;
+  /** 후속 교차확인의 선행 신호가 예측시장이면 그 마켓을 연다 */
+  onOpenMarket?: (marketId: string) => void;
 }) {
   const en = lang === "en";
   const reducedMotion = useReducedMotion();
@@ -212,7 +237,7 @@ export function FlashAlertOverlay({
   /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다(캐시된 응답을 나눠 쓴다) */
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
   useEffect(() => {
-    if (!banner || banner.macro || banner.category === "filing") return undefined;
+    if (!banner || banner.macro || banner.category === "filing" || banner.retroactive) return undefined;
     let cancelled = false;
     loadStockTickers()
       .then((snapshot) => {
@@ -227,12 +252,14 @@ export function FlashAlertOverlay({
   }, [banner]);
 
   const openBanner = useCallback(
-    (alert: FlashAlert) => activateFlashBanner(alert, { onFlyTo, onOpenBreakingDossier }),
-    [onFlyTo, onOpenBreakingDossier],
+    (alert: FlashAlert) =>
+      activateFlashBanner(alert, { onFlyTo, onOpenBreakingDossier, onOpenMarket }),
+    [onFlyTo, onOpenBreakingDossier, onOpenMarket],
   );
   /** 속보 제목·본문에 실제로 걸리는 자산만 — 데이터가 없으면 빈 배열이다 */
   const bannerChips = useMemo(() => {
-    if (!banner || banner.macro || banner.marketSurge || banner.category === "filing") return [];
+    if (!banner || banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive)
+      return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
     return pickBreakingMarketChips(text, tickers ?? []);
   }, [banner, tickers]);
@@ -367,10 +394,15 @@ export function BreakingFlashBanner({
   onDismiss: () => void;
 }) {
   const en = lang === "en";
+  const retro = alert.retroactive ?? null;
   const tr = useTr(
-    [alert.title, alert.market?.question].filter((text): text is string => Boolean(text)),
+    [alert.title, alert.market?.question, retro?.signal.titleKo, retro?.signal.titleEn, retro?.news.title].filter(
+      (text): text is string => Boolean(text),
+    ),
     lang,
   );
+  /** 후속 교차확인 배너의 경과 시간——"2시간 전 · 아무아이 정유 고열점 36.7MW" */
+  const retroNow = Date.now();
   // 내려갈 때 속보 수신함으로 날아간다. 수신함이 열려 있으면 단추가 없으니 열린 창으로 간다
   const paperRef = useRef<HTMLDivElement>(null);
   usePaperFlyOnUnmount(
@@ -480,6 +512,87 @@ export function BreakingFlashBanner({
    */
   const market = alert.market;
   const marketLine = market ? formatMarketQuote({ ...market, question: tr(market.question) }) : null;
+
+  /**
+   * 후속 교차확인 배너 — ① 선행 신호(언제·무엇)와 ② 방금 뜬 후속 속보(제목·출처·시각·원문)를
+   * 나란히 놓고, 둘 사이의 관계는 «연관 가능성(미확인)»으로만 적는다.
+   * 누르면 선행 신호 자리(또는 시장)로 가고, 원문 링크는 새 탭에서 연다.
+   */
+  const retroBody = retro ? (
+    <span className="mt-0.5 block" data-flash-retro data-flash-retro-relation={retro.relation}>
+      <span className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-stretch">
+        <span
+          className="block min-w-0 rounded-[2px] border border-cv-termLine bg-cv-layer2/55 px-1.5 py-1"
+          data-flash-retro-signal
+        >
+          <span className="block font-mono text-micro font-extrabold uppercase tracking-[0.08em] text-teal-300">
+            {RETRO_COPY.signalLabel[en ? "en" : "ko"]} · {en ? retro.kindLabelEn : retro.kindLabelKo}
+          </span>
+          <span className="mt-0.5 block font-sans text-caption font-bold leading-snug text-cv-text">
+            {formatRetroSignalLine(
+              {
+                signaledAt: retro.signal.at,
+                titleKo: tr(retro.signal.titleKo),
+                titleEn: retro.signal.titleEn,
+              },
+              retroNow,
+              en,
+            )}
+          </span>
+        </span>
+        <span aria-hidden className="hidden items-center justify-center font-mono text-meta text-teal-300/80 sm:flex">
+          →
+        </span>
+        <span
+          className="block min-w-0 rounded-[2px] border border-teal-400/40 bg-cv-layer2/55 px-1.5 py-1"
+          data-flash-retro-news
+        >
+          <span className="block font-mono text-micro font-extrabold uppercase tracking-[0.08em] text-teal-300">
+            {RETRO_COPY.newsLabel[en ? "en" : "ko"]}
+          </span>
+          <span className="mt-0.5 line-clamp-2 block font-sans text-caption font-bold leading-snug text-cv-text" data-flash-retro-news-title>
+            {tr(retro.news.title)}
+          </span>
+          <span className="mt-0.5 block font-mono text-micro text-cv-termMuted" data-flash-retro-news-source>
+            {formatRetroNewsSource(retro.news, retroNow, en)}
+          </span>
+        </span>
+      </span>
+      <span
+        className="mt-1 block font-sans text-micro font-bold leading-snug text-teal-200"
+        data-flash-retro-relation-line
+      >
+        {RETRO_COPY.relation[retro.relation][en ? "en" : "ko"]}
+      </span>
+      <span
+        className="mt-0.5 block font-sans text-micro leading-snug text-cv-termMuted"
+        data-flash-retro-caveat
+      >
+        {RETRO_COPY.caveat[en ? "en" : "ko"]}
+      </span>
+      <span className="mt-1.5 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="font-mono text-micro font-bold leading-none text-cv-amberText underline-offset-2 hover:underline"
+          data-breaking-flash-open
+        >
+          {RETRO_COPY.openCrossCheck[en ? "en" : "ko"]} →
+        </button>
+        {retro.news.url ? (
+          <a
+            href={retro.news.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-micro font-bold leading-none text-cv-amberText underline-offset-2 hover:underline"
+            data-flash-retro-source-link
+          >
+            {RETRO_COPY.openOriginal[en ? "en" : "ko"]} ↗
+          </a>
+        ) : null}
+      </span>
+    </span>
+  ) : null;
 
   const body = surge ? (
     <>
@@ -592,7 +705,9 @@ export function BreakingFlashBanner({
       role="alert"
       data-breaking-flash-banner
       className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
-        filing
+        retro
+          ? "rounded-[2px] border border-teal-400/55 border-l-4 border-l-[#2dd4bf] bg-cv-termBg/95 shadow-[0_0_28px_rgba(45,212,191,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+          : filing
           ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
           : ruleAlert
             ? "rounded-[2px] border border-sky-400/55 border-l-4 border-l-[#38bdf8] bg-cv-termBg/95 shadow-[0_0_28px_rgba(56,189,248,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
@@ -609,7 +724,9 @@ export function BreakingFlashBanner({
     >
       <span
         className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] ${
-          filing
+          retro
+            ? "rounded-[2px] border border-teal-400/60 bg-teal-400/10 text-teal-300"
+            : filing
             ? "border border-cyan-400/60 bg-cyan-400/10 text-cyan-300"
             : ruleAlert
               ? "border border-sky-400/60 bg-sky-400/10 text-sky-300"
@@ -622,10 +739,12 @@ export function BreakingFlashBanner({
                   : "bg-cv-danger text-cv-bg"
         }`}
         data-breaking-flash-badge
-        data-flash-badge-tone={gold ? "gold" : undefined}
+        data-flash-badge-tone={retro ? "followup" : gold ? "gold" : undefined}
       >
-        <LineIcon name={gold ? "trend" : "bolt"} size={14} />
-        {filing
+        <LineIcon name={retro ? "clock" : gold ? "trend" : "bolt"} size={14} />
+        {retro
+          ? RETRO_COPY.badge[en ? "en" : "ko"]
+          : filing
           ? en
             ? "FILINGS · ARMS SALES"
             : "긴급공시·무기수출"
@@ -646,7 +765,9 @@ export function BreakingFlashBanner({
                 : "속보"}
       </span>
       <div className="min-w-0 flex-1">
-        {clickable ? (
+        {retro ? (
+          <div className="min-w-0 text-left">{retroBody}</div>
+        ) : clickable ? (
           <button
             type="button"
             onClick={onOpen}

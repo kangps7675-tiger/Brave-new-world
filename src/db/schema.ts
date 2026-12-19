@@ -1796,6 +1796,40 @@ export const conditionalAlertSubscriptions = sqliteTable(
   }),
 );
 
+/**
+ * 원인 미상 선행신호 → 후속 속보 교차확인 재알림 대기열 (drizzle/0062).
+ *
+ * 브라우저 localStorage의 대기열(`vg_retroactive_followup_v1`)이 원본이고, 아직 안 울린
+ * 신호만 여기에 올라온다. 5분 크론이 사이트의 기존 읽기 API만 읽어 같은 순수 판정 함수로
+ * 후속 속보를 찾고, 맞으면 `push_subscriptions`의 키로 웹 푸시를 한 통 보낸다.
+ */
+export const retroactiveFollowupWatches = sqliteTable(
+  "retroactive_followup_watches",
+  {
+    id: text("id").primaryKey(),
+    clientKey: text("client_key").notNull(),
+    watchId: text("watch_id").notNull(),
+    watchJson: text("watch_json").notNull(),
+    pushEndpoint: text("push_endpoint").notNull(),
+    lang: text("lang").notNull().default("ko"),
+    enabled: integer("enabled").notNull().default(1),
+    firedAt: text("fired_at"),
+    firedNewsJson: text("fired_news_json"),
+    expiresAt: text("expires_at").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (t) => ({
+    uniqueIdx: uniqueIndex("idx_retro_followup_unique").on(t.clientKey, t.watchId),
+    dueIdx: index("idx_retro_followup_due").on(t.enabled, t.firedAt, t.expiresAt),
+    endpointIdx: index("idx_retro_followup_endpoint").on(t.pushEndpoint),
+  }),
+);
+
 /** 체크포인트 채점 — 24시간·7일. 값이 없거나 때가 안 됐으면 행이 없다(0으로 채우지 않는다) */
 export const verdictTrackCheckpoint = sqliteTable(
   "verdict_track_checkpoint",

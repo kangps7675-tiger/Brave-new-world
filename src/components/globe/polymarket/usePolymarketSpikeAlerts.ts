@@ -12,6 +12,8 @@ import {
 } from "@/lib/polymarket/spikeWatch";
 import { SPIKE_RULE_DEFAULT, spikeRuleAllows, type SpikeRule } from "@/lib/polymarket/spikePrefs";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
+import { marketFollowupEntry } from "@/lib/retroactiveFollowup";
+import { trackRetroSignal } from "@/lib/retroactiveFollowupStore";
 
 /**
  * 예측 시장 급등·급락 알림 — 목록의 실시간 값 전체를 지켜본다.
@@ -222,13 +224,35 @@ export function usePolymarketSpikeAlerts({
     for (const move of moves) {
       const market = marketByTokenRef.current.get(move.tokenId);
       if (!market) continue;
+      const cause = causeForRef.current?.(market) ?? null;
       fresh.push({
         key: `${market.id}:${move.at}`,
         market,
         move,
         shownAt: now,
-        cause: causeForRef.current?.(market) ?? null,
+        cause,
       });
+      // 급변 순간 연관 속보가 없었으면 «원인 미상 선행신호»로 대기열에 담아 둔다.
+      // 나중에 같은 사안의 속보가 뜨면 두 기록을 나란히 묶어 한 번만 다시 알린다.
+      if (cause == null && typeof window !== "undefined") {
+        trackRetroSignal(
+          marketFollowupEntry({
+            market: {
+              id: market.id,
+              question: market.question,
+              eventTitle: market.eventTitle,
+              tags: market.tags,
+              url: market.url,
+              focus: market.focus,
+            },
+            direction: move.direction,
+            delta: move.delta,
+            at: move.at,
+            provider: "Polymarket",
+          }),
+          now,
+        );
+      }
       playSpikeChime(move.direction, {
         urgent: Math.abs(move.delta) >= (ruleRef.current.thresholdPp / 100) * 2,
       });

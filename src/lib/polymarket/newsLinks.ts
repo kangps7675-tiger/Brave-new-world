@@ -1,5 +1,5 @@
-import { isActionId, matchMarketSignal, resolveMarketKeywords } from "@/lib/polymarket/keywords";
-import type { PolymarketMarket, PolymarketTopic } from "@/lib/polymarket/types";
+import { isActionId, matchMarketSignal, resolveMarketKeywords } from "./keywords";
+import type { PolymarketMarket, PolymarketTopic } from "./types";
 
 /**
  * 속보 한 건 ↔ 지금 목록에 올라와 있는 예측 마켓 연결.

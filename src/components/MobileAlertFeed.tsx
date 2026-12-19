@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useNewsStreamContext } from "@/components/BottomIntelStack";
 import { EventMarketReactionCard } from "@/components/EventMarketReactionCard";
 import { CounterfactualInvestCard } from "@/components/CounterfactualInvestCard";
@@ -9,10 +9,25 @@ import { theaterLabel } from "@/lib/uiStrings";
 import type { NewsStreamItem, NewsTheater } from "@/lib/news/types";
 import type { ViewerMode } from "@/lib/viewPackages";
 import { viewerModeFromPackages } from "@/lib/viewPackages";
+import {
+  RETRO_COPY,
+  formatRetroNewsSource,
+  formatRetroSignalLine,
+  retroKindLabel,
+  retroRelationOf,
+} from "@/lib/retroactiveFollowup";
+import {
+  EMPTY_RETRO_ENTRIES,
+  getRetroFollowupEntries,
+  hydrateRetroFollowup,
+  subscribeRetroFollowup,
+} from "@/lib/retroactiveFollowupStore";
 
 type MobileAlertFeedProps = {
   onClose: () => void;
   viewerMode?: ViewerMode;
+  /** 후속 교차확인 카드에서 선행 신호 자리로 지구본을 옮긴다 */
+  onGoTo?: (lat: number, lng: number) => void;
 };
 
 /** 화면에 한 번에 보여줄 최대 기사 수 (오래된 건 굳이 다 안 당겨옴) */
@@ -33,7 +48,25 @@ function ageMinutesOf(item: NewsStreamItem): number {
  * (EventMarketReactionCard)을 같이 보여준다. 데이터는 이미 떠 있는 NewsStreamContext를
  * 그대로 읽으므로 추가 폴링·호출이 없다.
  */
-export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp }: MobileAlertFeedProps) {
+export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp, onGoTo }: MobileAlertFeedProps) {
+  // 후속 교차확인 — 선행 신호와 뒤늦게 뜬 후속 속보가 맞은 기록(발동한 것만)
+  const retroEntries = useSyncExternalStore(
+    subscribeRetroFollowup,
+    getRetroFollowupEntries,
+    () => EMPTY_RETRO_ENTRIES,
+  );
+  useEffect(() => {
+    hydrateRetroFollowup();
+  }, []);
+  const retroFired = useMemo(
+    () =>
+      retroEntries
+        .filter((entry) => entry.status === "fired" && entry.firedNews != null)
+        .sort((a, b) => (b.firedAt ?? 0) - (a.firedAt ?? 0))
+        .slice(0, 6),
+    [retroEntries],
+  );
+  const retroNow = Date.now();
   const { payload, viewPackages, preferEconomyNews, localizedTitle } = useNewsStreamContext();
   const { lang } = useLocale();
   const viewerMode: ViewerMode =
@@ -87,6 +120,82 @@ export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp }: MobileA
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {/* 후속 교차확인 — 언젠가 떴던 선행 신호와 방금 뜬 후속 속보를 나란히. 인과는 단정하지 않는다 */}
+        {retroFired.length > 0 ? (
+          <div className="border-b border-teal-400/20 px-3 py-2" data-retro-inbox-section>
+            <p className="pb-1.5 text-meta font-semibold uppercase tracking-[0.14em] text-teal-200/85">
+              {RETRO_COPY.badge[lang === "en" ? "en" : "ko"]}
+            </p>
+            <ul className="space-y-2">
+              {retroFired.map((entry) => {
+                const news = entry.firedNews;
+                if (!news) return null;
+                const en = lang === "en";
+                const relation = retroRelationOf(entry);
+                const hasCoords = entry.lat != null && entry.lng != null;
+                return (
+                  <li
+                    key={entry.id}
+                    data-retro-inbox-card
+                    className="rounded-lg border border-teal-400/30 bg-teal-400/[0.06] px-2.5 py-2"
+                  >
+                    <p className="text-micro font-semibold uppercase tracking-[0.08em] text-teal-200/85">
+                      {en ? retroKindLabel(entry, true) : retroKindLabel(entry, false)}
+                    </p>
+                    <div className="mt-1 grid grid-cols-1 gap-1">
+                      <p className="text-caption leading-snug text-slate-200" data-retro-inbox-signal>
+                        <span className="mr-1 rounded-[2px] bg-teal-400/15 px-1 font-mono text-micro font-bold text-teal-200">
+                          {RETRO_COPY.signalLabel[en ? "en" : "ko"]}
+                        </span>
+                        {formatRetroSignalLine(entry, retroNow, en)}
+                      </p>
+                      <p className="text-caption leading-snug text-slate-100" data-retro-inbox-news>
+                        <span className="mr-1 rounded-[2px] bg-teal-400/15 px-1 font-mono text-micro font-bold text-teal-200">
+                          {RETRO_COPY.newsLabel[en ? "en" : "ko"]}
+                        </span>
+                        {news.title}
+                        <span className="mt-0.5 block font-mono text-micro text-slate-400">
+                          {formatRetroNewsSource(news, retroNow, en)}
+                        </span>
+                      </p>
+                    </div>
+                    <p className="mt-1 text-micro font-semibold leading-snug text-teal-200" data-retro-inbox-relation>
+                      {RETRO_COPY.relation[relation][en ? "en" : "ko"]}
+                    </p>
+                    <p className="text-micro leading-snug text-slate-400" data-retro-inbox-caveat>
+                      {RETRO_COPY.caveat[en ? "en" : "ko"]}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {hasCoords && onGoTo ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onGoTo(entry.lat as number, entry.lng as number);
+                            onClose();
+                          }}
+                          className="font-mono text-micro font-bold text-amber-200 underline-offset-2 hover:underline"
+                          data-retro-inbox-goto
+                        >
+                          {RETRO_COPY.openCrossCheck[en ? "en" : "ko"]} →
+                        </button>
+                      ) : null}
+                      {news.url ? (
+                        <a
+                          href={news.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono text-micro font-bold text-amber-200 underline-offset-2 hover:underline"
+                        >
+                          {RETRO_COPY.openOriginal[en ? "en" : "ko"]} ↗
+                        </a>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
 
         {payload?.hero ? (
           <div
