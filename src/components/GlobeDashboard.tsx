@@ -1519,6 +1519,16 @@ export function GlobeDashboard({
     () => mergeStackItems([incidentStackItems, frontNewsItems, flashRssItems], INCIDENT_STACK_MAX * 2),
     [incidentStackItems, frontNewsItems, flashRssItems],
   );
+  /** 인류 전쟁사 패턴 창 — 지금 들어온 속보 제목을 합쳐 과거 사례 TOP 3를 고른다 */
+  const warHistoryContext = useMemo(
+    () =>
+      liveDeskItems
+        .slice(0, 12)
+        .map((item) => [item.title, item.titleEn, item.detail].filter(Boolean).join(" "))
+        .join(" ")
+        .slice(0, 4000),
+    [liveDeskItems],
+  );
   /**
    * `?event={id}`로 연 사건이 최신 100건 상한 밖일 때 그 한 건.
    * 공유 링크는 몇 시간 전 사건일 수 있는데, 속보창 목록은 최신순으로 잘려 있어서
@@ -7059,6 +7069,7 @@ export function GlobeDashboard({
         }
         marketBoardOpen={marketBoardOpen}
         onToggleMarketBoard={() => setMarketBoardOpen((open) => !open)}
+        warHistoryContext={warHistoryContext}
         situationPill={
           <>
             <TankerVipSurgeBadge
