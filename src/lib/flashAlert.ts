@@ -234,6 +234,11 @@ export type FlashAlert = {
   url?: string | null;
   /** 원문 발행 시각(ISO) — 뉴스 목록에 없어 즉석 사건을 만들 때 발행 시각으로 쓴다 */
   publishedAt?: string | null;
+  /**
+   * 배너 안 미니 등락 그래프 — 실제로 받아 둔 시세·확률 점만(오래된 것 → 지금).
+   * 2개 미만이거나 숫자가 깨진 점이 섞이면 null이고, 그때 그래프를 그리지 않는다.
+   */
+  sparkline?: number[] | null;
 };
 
 /**
@@ -311,6 +316,8 @@ export type FlashAlertInput = {
   url?: string | null;
   /** 원문 발행 시각(ISO) */
   publishedAt?: string | null;
+  /** 배너 안 미니 등락 그래프 — 실제 점 2개 이상일 때만 그린다 */
+  sparkline?: number[] | null;
 };
 
 export type FlashAlertState = {
@@ -399,6 +406,16 @@ function trimOrNull(value: string | null | undefined): string | null {
   return t ? t : null;
 }
 
+/**
+ * 스파크라인 점 — 유한한 숫자 2개 이상일 때만 남긴다. 하나라도 깨진 점이 섞이면 버린다
+ * (선이 엉뚱한 자리로 튀느니 그래프를 안 그리는 편이 낫다).
+ */
+function normalizeSparkline(values: number[] | null | undefined): number[] | null {
+  if (!Array.isArray(values) || values.length < 2) return null;
+  if (!values.every((v) => typeof v === "number" && Number.isFinite(v))) return null;
+  return values.slice(-64);
+}
+
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
   const text = input.text?.trim() || null;
@@ -419,6 +436,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     newsId: trimOrNull(input.newsId),
     url: trimOrNull(input.url),
     publishedAt: trimOrNull(input.publishedAt),
+    sparkline: normalizeSparkline(input.sparkline),
   };
 }
 

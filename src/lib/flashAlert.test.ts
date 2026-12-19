@@ -237,6 +237,22 @@ describe("알림 세우기", () => {
     expect(getFlashAlertState().banner?.lng).toBeNull();
   });
 
+  it("스파크라인은 유한한 점이 2개 이상일 때만 싣고, 모자라거나 깨지면 null로 둔다", () => {
+    pushFlashAlert(
+      { kind: "breaking", title: "스파크 있는 속보", sparkline: [74, 72.5, 71.8, 70.1] },
+      1_000,
+    );
+    expect(getFlashAlertState().banner?.sparkline).toEqual([74, 72.5, 71.8, 70.1]);
+
+    resetFlashAlert();
+    pushFlashAlert({ kind: "breaking", title: "점 하나뿐인 속보", sparkline: [74] }, 1_000);
+    expect(getFlashAlertState().banner?.sparkline).toBeNull();
+
+    resetFlashAlert();
+    pushFlashAlert({ kind: "breaking", title: "깨진 점 속보", sparkline: [74, Number.NaN] }, 1_000);
+    expect(getFlashAlertState().banner?.sparkline).toBeNull();
+  });
+
   it("속보에 짝이 맞은 예측 마켓을 함께 실었다 — 배너의 둘째 줄", () => {
     pushFlashAlert(
       {

@@ -15,8 +15,10 @@ import { openFilingsDock } from "@/lib/filingDockStore";
 import {
   pickBreakingMarketChips,
   sparklinePoints,
+  validSparkline,
   type BreakingMarketChip,
 } from "@/lib/breakingMarketLink";
+import { buildFlashReasonLine } from "@/lib/flashBannerInsight";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import {
@@ -35,7 +37,6 @@ import {
   dismissFlashBanner,
   FLASH_EDGE_SOFT,
   FLASH_EDGE_STRONG,
-  FLASH_NEWS_REASON,
   FLASH_PULSE_MS,
   FLASH_SCAN_COLOR,
   flashTone,
@@ -201,10 +202,10 @@ export function FlashAlertOverlay({
     return () => window.clearTimeout(timer);
   }, [banner, bannerSeq]);
   const showBanner = banner != null && bannerOn === bannerSeq;
-  /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다 */
+  /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다(캐시된 응답을 나눠 쓴다) */
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
   useEffect(() => {
-    if (!banner || banner.macro || banner.marketSurge || banner.category === "filing") return undefined;
+    if (!banner || banner.macro || banner.category === "filing") return undefined;
     let cancelled = false;
     loadStockTickers()
       .then((snapshot) => {
@@ -227,6 +228,21 @@ export function FlashAlertOverlay({
     if (!banner || banner.macro || banner.marketSurge || banner.category === "filing") return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
     return pickBreakingMarketChips(text, tickers ?? []);
+  }, [banner, tickers]);
+  /**
+   * 배너 미니 스파크라인 — 알림에 실린 점을 먼저 쓰고, 없으면 같은 응답의 시세에서 찾는다.
+   * 급변 배너는 `marketSurge.symbol`의 시세에서, 나머지는 칩이 고른 자산에서 가져온다.
+   * 점이 2개 미만이면 null이라 그래프를 그리지 않는다.
+   */
+  const bannerSparkline = useMemo(() => {
+    if (!banner) return null;
+    const direct = validSparkline(banner.sparkline);
+    if (direct) return direct;
+    if (banner.marketSurge && tickers) {
+      const ticker = tickers.find((item) => item.symbol === banner.marketSurge!.symbol);
+      return validSparkline(ticker?.sparkline);
+    }
+    return null;
   }, [banner, tickers]);
 
   if (!mounted || typeof document === "undefined") return null;
@@ -303,6 +319,7 @@ export function FlashAlertOverlay({
             lang={en ? "en" : "ko"}
             alert={banner}
             chips={bannerChips}
+            sparkline={bannerSparkline}
             onOpen={() => openBanner(banner)}
             onAssetOpen={(symbol) => activateBreakingAsset(banner, symbol, { onFlyTo })}
             onDismiss={() => dismissFlashBanner(banner.id)}
@@ -326,6 +343,7 @@ export function BreakingFlashBanner({
   lang,
   alert,
   chips = [],
+  sparkline = null,
   onOpen,
   onAssetOpen,
   onDismiss,
@@ -334,6 +352,8 @@ export function BreakingFlashBanner({
   alert: FlashAlert;
   /** 속보와 걸린 실제 시세 칩 — 없으면 자산 줄을 그리지 않는다 */
   chips?: readonly BreakingMarketChip[];
+  /** 오버레이가 찾아 둔 스파크라인 점 — 없으면 알림·칩에 실린 점을 쓴다 */
+  sparkline?: readonly number[] | null;
   onOpen: () => void;
   /** 자산 칩을 눌렀을 때 — 그 심볼의 속보 시점 시세 창을 연다 */
   onAssetOpen?: (symbol: string) => void;
@@ -362,9 +382,9 @@ export function BreakingFlashBanner({
   const filing = alert.category === "filing";
   const clickable = hasCoords || macro != null || surge != null || opensDossier || filing;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
-  /** «왜 맨 위로 튀었나» — 분류(타격·전선…)와 발행처. 둘 다 없으면 이 줄을 그리지 않는다 */
-  const reason = alert.category ? FLASH_NEWS_REASON[alert.category][en ? "en" : "ko"] : null;
-  const reasonLine = [reason, alert.source].filter(Boolean).join(" · ");
+  /** «왜 맨 위로 튀었나» — 해협·자산·예측시장 신호가 걸리면 맥락 한 줄, 없으면 분류 · 발행처 */
+  const reason = buildFlashReasonLine(alert, { lang: en ? "en" : "ko", chips });
+  const reasonLine = reason.line;
   /** 매크로 배너 한 줄 — 임박(D-0·D-1)인지, 연결된 시장의 급변인지 */
   const macroLine = macro
     ? macro.trigger === "result"
@@ -417,6 +437,22 @@ export function BreakingFlashBanner({
         : "양피지 사건 파일 열기";
   /** 실물 시장 급변은 등락률 숫자만 초록/빨강 — 테두리·배지는 보라색 */
   const surgeTone = surge ? tickerChangeTone(surge.changePercent) : "flat";
+  /**
+   * 배너 안 미니 등락 그래프 — 알림에 실린 점, 오버레이가 찾은 점, 속보에 붙은 첫 자산 칩 순서.
+   * 점이 2개 미만이면 null이고 그래프 자리를 아예 두지 않는다.
+   */
+  const sparkData =
+    validSparkline(sparkline) ??
+    validSparkline(alert.sparkline) ??
+    (surge ? null : validSparkline(chips[0]?.sparkline));
+  const sparkTone: FlashSparkTone = surge
+    ? surgeTone
+    : alert.kind === "surge"
+      ? "up"
+      : alert.kind === "drop"
+        ? "down"
+        : chips[0]?.tone ?? sparklineTone(sparkData);
+  const spark = sparkData ? { data: sparkData, tone: sparkTone } : null;
   const surgeToneText = {
     up: "text-cv-up",
     down: "text-cv-down",
@@ -431,25 +467,28 @@ export function BreakingFlashBanner({
 
   const body = surge ? (
     <>
-      <span
-        className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-sans text-body font-bold leading-[1.3] text-cv-text"
-        data-flash-surge-main
-      >
-        <span>{tickerDisplayName(surge.symbol, en ? "en" : "ko")}</span>
-        <span className="font-mono text-micro font-bold text-violet-300" dir="ltr">
-          {surge.symbol}
-        </span>
-        {surge.price != null ? (
-          <span className="font-mono text-meta font-medium tabular-nums text-cv-text2">
-            {formatTickerPrice(surge.price)}
-          </span>
-        ) : null}
+      <span className="mt-0.5 flex items-center gap-2">
         <span
-          className={`font-mono text-body font-extrabold tabular-nums ${surgeToneText[surgeTone]}`}
-          data-flash-surge-change
+          className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-sans text-body font-bold leading-[1.3] text-cv-text"
+          data-flash-surge-main
         >
-          {formatTickerChangePercent(surge.changePercent)}
+          <span>{tickerDisplayName(surge.symbol, en ? "en" : "ko")}</span>
+          <span className="font-mono text-micro font-bold text-violet-300" dir="ltr">
+            {surge.symbol}
+          </span>
+          {surge.price != null ? (
+            <span className="font-mono text-meta font-medium tabular-nums text-cv-text2">
+              {formatTickerPrice(surge.price)}
+            </span>
+          ) : null}
+          <span
+            className={`font-mono text-body font-extrabold tabular-nums ${surgeToneText[surgeTone]}`}
+            data-flash-surge-change
+          >
+            {formatTickerChangePercent(surge.changePercent)}
+          </span>
         </span>
+        {spark ? <FlashBannerSpark data={spark.data} tone={spark.tone} width={96} height={28} /> : null}
       </span>
       {marketLine ? (
         <span className="mt-1 flex items-start gap-1" data-breaking-flash-market>
@@ -467,11 +506,14 @@ export function BreakingFlashBanner({
     </>
   ) : (
     <>
-      <span className="mt-0.5 block font-sans text-body font-bold leading-[1.3] text-cv-text">
-        <span className="line-clamp-2">{tr(alert.title)}</span>
+      <span className="mt-0.5 flex items-start gap-2">
+        <span className="min-w-0 flex-1 block font-sans text-body font-bold leading-[1.3] text-cv-text">
+          <span className="line-clamp-2">{tr(alert.title)}</span>
+        </span>
+        {spark ? <FlashBannerSpark data={spark.data} tone={spark.tone} /> : null}
       </span>
       {reasonLine ? (
-        <span className="mt-1 flex items-start gap-1" data-breaking-flash-reason>
+        <span className="mt-1 flex items-start gap-1" data-breaking-flash-reason data-flash-reason-kind={reason.contextual ? "insight" : "fallback"}>
           <span
             aria-hidden
             className="mt-[1px] shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold leading-[1.35] text-cv-text2"
@@ -624,6 +666,101 @@ const CHIP_SPARK_STROKE = {
   down: "#ef4444",
   flat: "#94a3b8",
 } as const;
+
+export type FlashSparkTone = "up" | "down" | "flat";
+
+/**
+ * 배너 미니 등락 그래프 색 — 국내 거래 관례(상승 빨강 · 하락 파랑).
+ * 값이 그대로면 슬레이트.
+ */
+export const FLASH_BANNER_SPARK_STROKE: Record<FlashSparkTone, string> = {
+  up: "#ef4444",
+  down: "#3b82f6",
+  flat: "#94a3b8",
+};
+
+/** 점이 없거나 한 점이면 flat — 첫 점과 끝 점을 견줘 방향만 본다 */
+export function sparklineTone(values: readonly number[] | null | undefined): FlashSparkTone {
+  if (!values || values.length < 2) return "flat";
+  const first = values[0]!;
+  const last = values[values.length - 1]!;
+  if (!Number.isFinite(first) || !Number.isFinite(last)) return "flat";
+  const eps = Math.max(1e-9, Math.abs(first) * 0.0005);
+  if (Math.abs(last - first) <= eps) return "flat";
+  return last > first ? "up" : "down";
+}
+
+/**
+ * Flash 배너 안 미니 스파크라인 — 실제 점만 그린다(점이 2개 미만이거나 깨졌으면 null).
+ * 최고·최저 범위를 옅은 점선으로 깔고 마지막 점에 동그라미를 찍어 어느 쪽으로 꺾였는지
+ * 글자를 읽기 전에 보이게 한다.
+ */
+export function FlashBannerSpark({
+  data,
+  tone,
+  width = 88,
+  height = 26,
+}: {
+  data: readonly number[];
+  tone: FlashSparkTone;
+  width?: number;
+  height?: number;
+}) {
+  const points = sparklinePoints(data, width, height, 3);
+  if (!points || points.length < 2) return null;
+  const stroke = FLASH_BANNER_SPARK_STROKE[tone];
+  const last = points[points.length - 1]!;
+  const ys = points.map((p) => p.y);
+  const top = Math.min(...ys);
+  const bottom = Math.max(...ys);
+  const path = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const area = `M0,${height} L${points
+    .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+    .join(" L")} L${width},${height} Z`;
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="shrink-0"
+      aria-hidden
+      data-flash-banner-spark
+      data-flash-spark-tone={tone}
+      data-flash-spark-points={points.length}
+    >
+      <line
+        x1="0"
+        x2={width}
+        y1={top}
+        y2={top}
+        stroke={stroke}
+        strokeOpacity="0.22"
+        strokeWidth="1"
+        strokeDasharray="2 2"
+      />
+      <line
+        x1="0"
+        x2={width}
+        y1={bottom}
+        y2={bottom}
+        stroke={stroke}
+        strokeOpacity="0.22"
+        strokeWidth="1"
+        strokeDasharray="2 2"
+      />
+      <path d={area} fill={stroke} fillOpacity="0.1" />
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={path}
+      />
+      <circle cx={last.x.toFixed(1)} cy={last.y.toFixed(1)} r="1.8" fill={stroke} />
+    </svg>
+  );
+}
 
 const CHIP_TONE_TEXT = {
   up: "text-cv-up",
