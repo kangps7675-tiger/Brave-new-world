@@ -3365,6 +3365,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      // 베이스맵(스타일 URL) 교체 뒤에도 구름·야경 음영이 새 스타일에 다시 붙게 한다
+      syncCloudCover(m, showCloudsRef.current);
+      syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
       methods.applyControls();
       void ensureGemFacilityImages(map).catch(() => undefined);
       void ensureUsMilitaryBaseImages(map).catch(() => undefined);
