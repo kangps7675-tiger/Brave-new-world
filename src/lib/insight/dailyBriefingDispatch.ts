@@ -43,8 +43,30 @@ import type { CountryBrief, CountryCode } from "../countryBrief/types";
 import { COUNTRY_CODES } from "../countryBrief/types";
 import { normalizeCountry } from "../emailGeo";
 import { formatUtcFull } from "../provenance";
-import { buildTraderIntel, renderTraderBrief, type TraderIntelRaw } from "./traderBrief";
-import { loadTraderIntelRaw } from "./traderBriefLoad";
+import {
+  buildTraderTerminalIntel,
+  kstDateKey,
+  normalizeTraderMailPlan,
+  parseWatchlist,
+  renderTraderTerminalMail,
+  traderPlanAtLeast,
+  type TraderDeepReportRef,
+  type TraderMailPlan,
+  type TraderTerminalIntel,
+} from "./traderTerminalMail";
+import { loadTraderTerminalRaw } from "./traderTerminalLoad";
+import {
+  generateTraderSummary,
+  type TraderSummaryLang,
+  type TraderSummaryStore,
+  type TraderSummaryWriter,
+} from "./traderTerminalSummary";
+import { d1DeepDigestStore, digestToMailRef } from "./morningDeepDigest";
+import {
+  categoryForWeekday,
+  normalizeDeepCategories,
+  type DeepReportCategoryId,
+} from "../deepReportCategories";
 
 /**
  * 하루 한 번 가는 메일의 발송 순서 — 접수·확인·해지와 분리해 여기서만 정한다.
@@ -100,8 +122,17 @@ export type DispatchOptions = {
   retryOnly?: boolean;
   briefEnabled?: boolean;
   digestEnabled?: boolean;
-  /** 트레이더 인텔리전스 브리핑(예측시장·물리/매크로·공식 원문)을 맨 앞에 붙일지 — 기본 켬 */
+  /** 개장 전 트레이더 노트(5초 요약·근거 대조·공식 원문)를 맨 앞에 붙일지 — 기본 켬 */
   traderBriefEnabled?: boolean;
+  /**
+   * 개장 전 트레이더 노트의 AI 1줄 교차 인사이트 — (날짜, 플랜, 언어) 하나에 한 번만 만든다.
+   * writer 가 없거나 실패하면 규칙 1줄로 내려간다(과금 없음). enabled:false 는 모델 호출을 끈다.
+   */
+  traderSummary?: {
+    writer?: TraderSummaryWriter;
+    store?: TraderSummaryStore;
+    enabled?: boolean;
+  };
   /**
    * 언어별 번역 — 서버 Anthropic 키. 없으면 비영어 구독자는 글로벌 영어 판 그대로 받는다(발송은 계속된다).
    * `enabled: false`는 번역을 끄는 스위치(비용 점검용).
@@ -137,7 +168,20 @@ export type DailyDispatchResult = {
   briefError?: string;
 };
 
-type SubRow = { email: string; lang: string; status: string; unsub_token: string; country?: string | null };
+type SubRow = {
+  email: string;
+  lang: string;
+  status: string;
+  unsub_token: string;
+  country?: string | null;
+  /** 아침 트레이더 노트 플랜 — free | signal | pro | desk (옛 행·빈 값은 free) */
+  plan?: string | null;
+  /** Desk — 찍어둔 자산·거점 토큰(쉼표 구분) */
+  desk_watchlist?: string | null;
+  /** 심층 보고서 구독 — 1이면 오늘 분야가 맞을 때 아침 한 통에 심층 보고서 절을 싣는다 */
+  deep_report?: number | null;
+  deep_categories?: string | null;
+};
 type RunRow = { window_date: string; started_at: string; finished_at: string | null };
 
 type BriefLoad = {
@@ -571,7 +615,10 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
   try {
     // 1) 구독자와 판 — 저장된 국가·언어로만 가른다. 감지(헤더)는 접수할 때 이미 끝났다.
     const subs = await db
-      .prepare(`SELECT email, lang, status, unsub_token, country FROM email_subscribers WHERE status = 'active'`)
+      .prepare(
+        `SELECT email, lang, status, unsub_token, country, plan, desk_watchlist, deep_report, deep_categories
+         FROM email_subscribers WHERE status = 'active'`,
+      )
       .all<SubRow>();
     const recipients = subs.results ?? [];
     const krRecipients = recipients.filter((sub) => resolveBriefEdition(sub.country, sub.lang) === "kr");
@@ -598,21 +645,106 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       : { news: 0, docs: 0 };
     const counts = koLoaded.brief ? koCounts : globalCounts;
 
-    // 2-0) 트레이더 인텔리전스 브리핑 — 예측시장 24시간 급변 · 선행 물리/매크로 신호 · 1차 공식 원문(A4).
-    //      원응답은 한 번만 받고 판(ko/en)별로 나눠 렌더한다. 전부 못 받으면 leading은 비고 예전 본문만 나간다.
-    const traderRaw: TraderIntelRaw | null =
+    // 2-0) 개장 전 트레이더 노트 — 5초 요약 표(시차 괴리 Top 3·어젯밤 고래 베팅·구조적 노출 자산),
+    //      중단 1줄 근거 대조, 01~03 절(급변·물리/매크로·공식 원문 A4). 원응답은 한 번만 받고
+    //      판(ko/en)별 인텔을 만든 뒤, 구독자 플랜·언어마다 한 번씩만 렌더한다. 전부 못 받으면 leading은 빈다.
+    type TerminalBlock = { text: string; html: string };
+    const terminalRaw =
       recipients.length === 0 || options.traderBriefEnabled === false
         ? null
-        : await loadTraderIntelRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
-    const traderLead = (lang: "ko" | "en"): { text: string; html: string }[] | undefined => {
-      if (!traderRaw) return undefined;
-      const intel = buildTraderIntel(traderRaw, { lang, now, publicBase: base });
-      const rendered = renderTraderBrief(intel, base);
-      return rendered ? [rendered] : undefined;
+        : await loadTraderTerminalRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
+    const terminalIntel: Record<"ko" | "en", TraderTerminalIntel | null> = { ko: null, en: null };
+    if (terminalRaw) {
+      for (const lang of ["ko", "en"] as const) {
+        terminalIntel[lang] = buildTraderTerminalIntel(terminalRaw, { lang, now, publicBase: base });
+      }
+    }
+
+    // 2-0-1) 공용 AI 1줄 — (플랜, 언어) 하나에 하루 한 번. 같은 플랜·언어 구독자가 여럿이어도 호출은 한 번이다.
+    //        플랜이 pro 미만뿐이면 한 번도 부르지 않는다(비용 0원).
+    const summaryByPlanLang = new Map<string, string>();
+    if (terminalRaw && options.traderSummary?.enabled !== false) {
+      const wanted = new Set<string>();
+      for (const sub of recipients) {
+        const plan = normalizeTraderMailPlan(sub.plan);
+        if (!traderPlanAtLeast(plan, "pro")) continue;
+        const lang: TraderSummaryLang = resolveBriefEdition(sub.country, sub.lang) === "kr" ? "ko" : "en";
+        wanted.add(`${plan}:${lang}`);
+      }
+      await Promise.all(
+        [...wanted].map(async (key) => {
+          const [plan, lang] = key.split(":") as [TraderMailPlan, TraderSummaryLang];
+          const intel = terminalIntel[lang];
+          if (!intel) return;
+          const result = await generateTraderSummary({
+            intel,
+            plan,
+            lang,
+            now,
+            writer: options.traderSummary?.writer,
+            store: options.traderSummary?.store,
+            log,
+          });
+          summaryByPlanLang.set(key, result.text);
+        }),
+      );
+    }
+
+    // 2-0-2) 오늘의 심층 보고서 요약 — 07:30 정기 심층 보고서가 D1에 남긴 다이제스트.
+    //        모닝 브리핑을 받는 구독자는 심층 보고서를 따로 한 통 받지 않고 이 아침 한 통의 절로 받는다.
+    const morningCategory: DeepReportCategoryId = categoryForWeekday(
+      new Date(now + 9 * 3_600_000).getUTCDay(),
+    );
+    const deepDigestStore = d1DeepDigestStore(db, log);
+    const morningDeepReports: Record<"ko" | "en", TraderDeepReportRef | null> = { ko: null, en: null };
+    if (recipients.length > 0) {
+      for (const lang of ["ko", "en"] as const) {
+        const digest = await deepDigestStore.get(kstDateKey(now), morningCategory, lang);
+        if (digest) morningDeepReports[lang] = digestToMailRef(digest, base);
+      }
+    }
+    const wantsMorningDeepReport = (sub: SubRow, lang: "ko" | "en"): boolean => {
+      if (!morningDeepReports[lang]) return false;
+      const plan = normalizeTraderMailPlan(sub.plan);
+      if (plan === "desk") return true;
+      if (Number(sub.deep_report) !== 1) return false;
+      return normalizeDeepCategories(sub.deep_categories).includes(morningCategory);
     };
-    const leadKo = traderLead("ko");
-    const leadEn = traderLead("en");
-    const traderHasContent = Boolean(leadKo || leadEn);
+
+    const terminalCache = new Map<string, TerminalBlock | null>();
+    const terminalFor = (sub: SubRow, lang: "ko" | "en"): TerminalBlock | null => {
+      const intel = terminalIntel[lang];
+      if (!intel) return null;
+      const plan = normalizeTraderMailPlan(sub.plan);
+      const watchlist = parseWatchlist(sub.desk_watchlist);
+      const deepRef = wantsMorningDeepReport(sub, lang) ? morningDeepReports[lang] : null;
+      const summary = traderPlanAtLeast(plan, "pro") ? summaryByPlanLang.get(`${plan}:${lang}`) ?? null : null;
+      const key = `${plan}|${lang}|${deepRef ? "deep" : "-"}|${summary ?? "-"}|${watchlist.join(",")}`;
+      const hit = terminalCache.get(key);
+      if (hit !== undefined) return hit;
+      const rendered = renderTraderTerminalMail(intel, {
+        plan,
+        lang,
+        publicBase: base,
+        now,
+        aiSummary: summary,
+        deepReports: deepRef ? [deepRef] : undefined,
+        watchlist,
+      });
+      terminalCache.set(key, rendered);
+      return rendered;
+    };
+    const terminalLead = (sub: SubRow, lang: "ko" | "en"): TerminalBlock[] | undefined => {
+      const block = terminalFor(sub, lang);
+      return block ? [block] : undefined;
+    };
+    const probeLeadKo = terminalIntel.ko
+      ? renderTraderTerminalMail(terminalIntel.ko, { plan: "free", lang: "ko", publicBase: base, now })
+      : null;
+    const probeLeadEn = terminalIntel.en
+      ? renderTraderTerminalMail(terminalIntel.en, { plan: "free", lang: "en", publicBase: base, now })
+      : null;
+    const traderHasContent = Boolean(probeLeadKo || probeLeadEn);
 
     // 실을 내용이 있는지 먼저 확인한다 — 빈 브리핑으로 발송을 시작하지 않는다.
     const koProbe = koLoaded.brief
@@ -623,7 +755,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           primarySources: koLoaded.primarySources,
           unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
           now,
-          leading: leadKo,
+          leading: probeLeadKo ? [probeLeadKo] : undefined,
         })
       : null;
     const globalProbe = globalLoaded.brief
@@ -632,7 +764,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           publicBase: base,
           unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
           now,
-          leading: leadEn,
+          leading: probeLeadEn ? [probeLeadEn] : undefined,
         })
       : null;
     const useKr = koProbe !== null;
@@ -770,12 +902,14 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       const unsub = emailActionUrl(base, "unsubscribe", sub.unsub_token);
       // 내 나라 시사점(있으면) + 오늘의 해협 — 브리핑 본문 뒤에 붙는다
       const sections = sectionsFor(sub, edition === "kr" ? "ko" : "en");
+      // 이 구독자의 개장 전 트레이더 노트 — 플랜·언어가 같은 구독자는 같은 렌더를 나눠 쓴다
+      const lead = terminalLead(sub, edition === "kr" ? "ko" : "en");
       let mail: { subject: string; text: string; html: string } | null = null;
       // 이 구독자에게 실제로 나간 본문 — 판별 건수는 메일 제목이 아니라 이 값으로 센다
       let sentAs: "kr" | "global-en" | "maritime" = "maritime";
       let sentLang: EmailLang | null = null;
       if (edition === "kr" && useKr && koLoaded.brief) {
-        // 한국 판 — 트레이더 브리핑(leadKo) 뒤에 한국 시점 시사점 브리핑 본문
+        // 한국 판 — 개장 전 트레이더 노트 뒤에 한국 시점 시사점 브리핑 본문
         mail = buildBriefMail({
           brief: koLoaded.brief,
           publicBase: base,
@@ -783,7 +917,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           primarySources: koLoaded.primarySources,
           unsubscribeUrl: unsub,
           now,
-          leading: leadKo,
+          leading: lead,
           sections,
         });
         if (mail) sentAs = "kr";
@@ -791,7 +925,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
         // 그 언어로 번역해 둔 판이 있으면 그것으로 — 같은 날 같은 언어는 한 번만 번역한 본문을 나눠 쓴다
         const plan = localePlans.get(subLang);
         if (plan) {
-          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now, leading: leadEn, sections });
+          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now, leading: lead, sections });
           if (mail) sentLang = subLang;
         }
         if (!mail) {
@@ -801,7 +935,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
             publicBase: base,
             unsubscribeUrl: unsub,
             now,
-            leading: leadEn,
+            leading: lead,
             sections,
           });
         }
@@ -812,7 +946,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       if (!mail) {
         const otherIncidents = (digestLang === "en" ? enIncidents : koIncidents).filter((i) => !isStraitRegion(i.region));
         const otherQuotes = quotes.filter((q) => !isStraitRegion(q.region));
-        const traderFallback = [...(digestLang === "ko" ? leadKo ?? [] : leadEn ?? [])];
+        const traderFallback = [...(lead ?? [])];
         const fallbackSections = [...traderFallback, ...sections];
         const straitOnly =
           otherIncidents.length === 0 && otherQuotes.length === 0 && traderFallback.length === 0 && straitHasContent && straitWatch;
@@ -954,13 +1088,16 @@ export async function sendWelcomeBriefing(
       : await loadDailyBrief(siteBase, now, fetchImpl, mailLang, retryDelayMs);
   if (loaded.error) log(`welcome brief unavailable: ${loaded.error}`);
 
-  // 1-1) 트레이더 인텔리전스 브리핑 — 정기 발송과 같은 재료·같은 렌더러. 전부 못 받으면 leading은 빈 값.
-  const traderRaw: TraderIntelRaw | null =
+  // 1-1) 개장 전 트레이더 노트 — 정기 발송과 같은 재료·같은 렌더러. 전부 못 받으면 leading은 빈 값.
+  const terminalRaw =
     options.traderBriefEnabled === false
       ? null
-      : await loadTraderIntelRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
-  const traderRendered = traderRaw
-    ? renderTraderBrief(buildTraderIntel(traderRaw, { lang: mailLang, now, publicBase: base }), base)
+      : await loadTraderTerminalRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
+  const traderRendered = terminalRaw
+    ? renderTraderTerminalMail(
+        buildTraderTerminalIntel(terminalRaw, { lang: mailLang, now, publicBase: base }),
+        { plan: "free", lang: mailLang, publicBase: base, now },
+      )
     : null;
   const leading = traderRendered ? [traderRendered] : undefined;
 

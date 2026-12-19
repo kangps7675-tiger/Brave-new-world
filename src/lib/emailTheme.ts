@@ -209,6 +209,32 @@ export const S = {
   dispA4: css({ color: C.warn, "font-weight": 700, "text-decoration": "none" }),
   // 브리핑과 다음 칸(전선 속보·한국 시사점)을 가르는 띠
   tDivider: css({ margin: "22px 0 0", "border-top": `2px solid ${C.ink}`, height: "0", "line-height": 0, "font-size": 0 }),
+
+  // ── 개장 전 트레이더 노트 (5초 스캔 터미널 메일, 2026-12-20) ──
+  // 맨 위 5초 요약 표는 터미널 다크(#02040a) 그대로, 그 아래 근거·일정은 라이트 카드로 읽는다.
+  ttHead: css({ margin: "14px 0 6px", padding: "12px 14px", background: C.head, border: `1px solid ${C.headLine}`, "border-radius": "4px", color: C.headInk }),
+  ttKicker: css({ "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".14em", color: C.accent, margin: 0, "text-transform": "uppercase" }),
+  ttTitle: css({ "font-size": "19px", "font-weight": 700, "line-height": "1.3", "letter-spacing": "-.01em", color: C.headInk, margin: "4px 0 3px" }),
+  ttNote: css({ "font-size": "11.5px", "line-height": "1.55", color: C.headMute, margin: 0 }),
+  ttSummary: css({ margin: "8px 0", padding: "12px 14px", background: C.head, border: `1px solid ${C.headLine}`, "border-radius": "4px", color: C.headInk }),
+  ttSummaryLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".12em", color: C.accent, margin: "0 0 6px", "text-transform": "uppercase" }),
+  ttRow: css({ padding: "8px 0 2px", "border-top": `1px solid #1e293b` }),
+  ttRowLabel: css({ "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".1em", color: C.accentCyan, margin: "0 0 3px", "text-transform": "uppercase" }),
+  ttLine: css({ margin: "2px 0", "font-size": "12.5px", "line-height": "1.55", color: C.headInk }),
+  ttLink: css({ color: C.headInk, "text-decoration": "none", "border-bottom": `1px solid ${C.headLine}` }),
+  ttMuted: css({ color: C.headMute }),
+  ttNum: css({ color: C.accentCyan, "font-family": FONT_MONO, "font-weight": 700 }),
+  ttUp: css({ color: "#4ade80", "font-weight": 700 }),
+  ttDown: css({ color: "#f87171", "font-weight": 700 }),
+  ttCross: css({ margin: "8px 0", padding: "10px 12px", background: C.sand, border: `1px solid ${C.line}`, "border-left": `3px solid ${C.accent}`, "border-radius": "4px" }),
+  ttCrossLine: css({ margin: 0, "font-size": "13.5px", "font-weight": 600, "line-height": "1.5", color: C.ink }),
+  ttCrossNote: css({ margin: "3px 0 0", "font-size": "11px", "line-height": "1.5", color: C.mute }),
+  ttCrossLink: css({ color: C.warn, "font-weight": 700, "text-decoration": "none" }),
+  ttRowItem: css({ margin: "4px 0", "font-size": "12.5px", "line-height": "1.5", color: C.ink }),
+  ttTag: css({ display: "inline-block", margin: "0 5px 0 0", padding: "0 5px", border: `1px solid ${C.line}`, "border-radius": "2px", background: C.tint, color: C.sub, "font-family": FONT_MONO, "font-size": "10px", "font-weight": 700, "letter-spacing": ".04em" }),
+  ttBox: css({ margin: "8px 0", padding: "10px 12px", background: C.sand, border: `1px solid ${C.line}`, "border-radius": "4px" }),
+  ttBoxTitle: css({ "font-family": FONT_MONO, "font-size": "10.5px", "font-weight": 700, "letter-spacing": ".12em", color: C.warn, margin: "0 0 6px", "text-transform": "uppercase" }),
+  ttScenario: css({ margin: "6px 0", padding: "8px 10px", background: C.paper, border: `1px solid ${C.line}`, "border-left": `3px solid ${C.loss}`, "border-radius": "2px", "font-size": "12.5px", "line-height": "1.55", color: C.ink }),
 } as const;
 
 export type StyleName = keyof typeof S;
@@ -242,6 +268,16 @@ export const EMAIL_CSS = `<style>
 .cv-tagJudge,.cv-tradeRisk,.cv-deltaDown{color:#b45309!important}
 .cv-deltaDown{color:#b91c1c!important}
 .cv-tagAssum{color:#64748b!important}
+.cv-ttHead,.cv-ttSummary{background:#02040a!important;color:#f8fafc!important;border-color:#334155!important}
+.cv-ttTitle,.cv-ttLine,.cv-ttLink{color:#f8fafc!important}
+.cv-ttNote,.cv-ttMuted{color:#94a3b8!important}
+.cv-ttRowLabel{color:#22d3ee!important}
+.cv-ttSummaryLabel{color:#f59e0b!important}
+.cv-ttCross,.cv-ttBox,.cv-ttScenario{background:#f8fafc!important;border-color:#e2e8f0!important}
+.cv-ttCrossLine,.cv-ttRowItem{color:#0f172a!important}
+.cv-ttBoxTitle{color:#b45309!important}
+.cv-ttCrossLink{color:#b45309!important}
+.cv-ttCrossNote{color:#334155!important}
 .cv-watchLabel{color:#0f172a!important;border-bottom-color:#0f172a!important}
 .cv-riskLabel{color:#b91c1c!important}
 .cv-foot,.cv-quiet,.cv-h2sub,.cv-heroCap{color:#64748b!important}

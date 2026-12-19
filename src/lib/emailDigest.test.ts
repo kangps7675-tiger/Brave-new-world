@@ -120,14 +120,14 @@ describe("이메일 다이제스트", () => {
     expect(mail("en").html).toContain("Confirm my daily briefing");
   });
 
-  it("하루 창은 직전 24시간이고 날짜 키는 한국시간, 발송은 아침 7시(한국시간)다", () => {
-    expect(EMAIL_DIGEST_CRON).toBe("0 22 * * *");
+  it("하루 창은 직전 24시간이고 날짜 키는 한국시간, 발송은 아침 7시 30분(한국시간) 개장 전 트레이더 노트다", () => {
+    expect(EMAIL_DIGEST_CRON).toBe("30 22 * * *");
     const morning = digestWindow(Date.parse("2026-10-18T01:00:00Z"));
     expect(morning.dateKey).toBe("2026-10-18");
     expect(morning.endMs - morning.startMs).toBe(24 * 3_600_000);
     expect(digestWindow(Date.parse("2026-10-18T16:00:00Z")).dateKey).toBe("2026-10-19");
-    // 22:00 UTC = 다음날 07:00 KST — 그날 아침 한 번의 발송 키가 다음날 날짜로 잡힌다
-    expect(digestWindow(Date.parse("2026-12-07T22:00:00Z")).dateKey).toBe("2026-12-08");
+    // 22:30 UTC = 다음날 07:30 KST — 그날 아침 한 번의 발송 키가 다음날 날짜로 잡힌다
+    expect(digestWindow(Date.parse("2026-12-07T22:30:00Z")).dateKey).toBe("2026-12-08");
   });
 
   it("확인 링크를 공개 주소 아래에 만든다", () => {
@@ -307,6 +307,6 @@ describe("심층 보고서 신청 확인 메일", () => {
     expect(d.subject).not.toContain("심층 보고서");
     expect(d.text).not.toContain("심층 보고서");
     expect(d.text).toContain("매일 아침 브리핑 구독 확인하기");
-    expect(d.text).toContain("매일 아침 7시(한국시간) · 하루 한 통만 보냅니다");
+    expect(d.text).toContain("매일 아침 7시 30분(한국시간) · 하루 한 통만 보냅니다");
   });
 });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runWeeklyDeepReports, type WeeklyDeepReportOptions } from "../../../src/lib/insight/deepReportWeekly";
 import type { OutgoingMail } from "../../../src/lib/insight/dailyBriefingDispatch";
 import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
+import { memoryDeepDigestStore } from "../../../src/lib/insight/morningDeepDigest";
 
 /**
  * 요일별 정기 심층 보고서를 **진짜 SQLite(D1 흉내)** 로 끝까지 돌린다.
@@ -20,6 +21,7 @@ const MIGRATIONS = [
   "0050_email_deep_report",
   "0051_deep_report_cron",
   "0053_deep_report_drafts",
+  "0063_trader_mail",
 ];
 
 /** 2026-12-10 22:30 UTC = 2026-12-11(금) 07:30 KST → 오늘 분야는 nuclear(핵·군비통제) */
@@ -464,5 +466,50 @@ describe("요일별 정기 심층 보고서 — 실제 D1로 끝까지", () => {
     expect(mails[0]!.html).not.toContain("앞으로 볼 신호는 셋");
     // 실패한 원고는 저장하지 않는다 — 다음 실행이 다시 쓴다
     expect(sqlite.prepare("SELECT COUNT(*) AS c FROM deep_report_drafts").get()).toMatchObject({ c: 0 });
+  });
+});
+
+describe("아침 1통 통합(consolidateActive) — 모닝 브리핑 active 구독자는 따로 보내지 않고 요약을 남긴다", () => {
+  it("active 구독자는 발송에서 빠지고(대신 요약·다이제스트), 모닝 브리핑을 끈 심층 전용 구독자만 따로 한 통을 받는다", async () => {
+    const { db, sqlite } = makeDb();
+    seed(sqlite, { email: "ko-active@x.test", categories: "nuclear", status: "active" });
+    seed(sqlite, { email: "en-active@x.test", lang: "en", country: "US", categories: "nuclear", status: "active" });
+    seed(sqlite, { email: "ko-deep-only@x.test", categories: "nuclear", status: "unsubscribed" });
+    const digestStore = memoryDeepDigestStore();
+
+    const result = await runWeeklyDeepReports(
+      options(db, { consolidateActive: true, digestStore }),
+    );
+
+    // 따로 나간 한 통은 모닝 브리핑을 끈 사람에게만 — active 2명은 아침 한 통(모닝 브리핑)으로 옮겨진다
+    expect(mails.map((m) => m.to)).toEqual(["ko-deep-only@x.test"]);
+    expect(result).toMatchObject({
+      reason: "sent",
+      recipients: 3,
+      sent: 1,
+      failed: 0,
+      embedded: 2,
+    });
+    // 한국어·영어 두 판 모두 아침 한 통이 읽을 다이제스트가 남는다(영어는 따로 보낼 사람이 없어도 만들어야 한다)
+    expect(digestStore.keys().sort()).toEqual(["2026-12-11|nuclear|en", "2026-12-11|nuclear|ko"]);
+    const koDigest = await digestStore.get("2026-12-11", "nuclear", "ko");
+    expect(koDigest).toMatchObject({ title: "핵·군비통제", sections: 6, lang: "ko" });
+    expect(koDigest!.summary.length).toBeGreaterThan(10);
+    const enDigest = await digestStore.get("2026-12-11", "nuclear", "en");
+    expect(enDigest).toMatchObject({ title: "Nuclear & arms control", sections: 6, lang: "en" });
+    // 발송 장부에는 실제로 따로 나간 한 통만 남는다
+    const ledger = sqlite.prepare("SELECT COUNT(*) AS c FROM deep_report_sends").get() as { c: number };
+    expect(ledger.c).toBe(1);
+    const run = sqlite.prepare("SELECT recipient_count, sent FROM deep_report_runs").get() as { recipient_count: number; sent: number };
+    expect(run).toEqual({ recipient_count: 3, sent: 1 });
+  });
+
+  it("기본값(consolidateActive 없음)은 지금처럼 active 구독자에게도 따로 보낸다", async () => {
+    const { db, sqlite } = makeDb();
+    seed(sqlite, { email: "ko-active@x.test", categories: "nuclear", status: "active" });
+    const result = await runWeeklyDeepReports(options(db));
+    expect(result).toMatchObject({ sent: 1, recipients: 1 });
+    expect(mails.map((m) => m.to)).toEqual(["ko-active@x.test"]);
+    expect(result.embedded).toBeUndefined();
   });
 });

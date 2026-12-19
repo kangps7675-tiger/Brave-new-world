@@ -193,6 +193,7 @@ import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/pol
 import { bannerMarketFor } from "@/lib/flashBanner";
 import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { DEEP_REPORT_OPEN_EVENT, openDeepReport, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
+import { TraderTerminalDeepLink } from "@/components/globe/TraderTerminalDeepLink";
 import type { DeepAnchor } from "@/lib/mobileApp/deepReport";
 
 /** 심층 보고 사이드바는 처음 열 때만 청크를 받는다 — 지구본 첫 화면 무게를 늘리지 않는다 */
@@ -8813,6 +8814,8 @@ export function GlobeDashboard({
       <FilingA4Host lang={labelLanguage} />
       {/* 메일의 「A4로 열기」 링크(/?enter=1&record=<id>) — 그 문서의 A4 전보 창을 바로 연다 */}
       <OfficialRecordA4DeepLink lang={labelLanguage} />
+      {/* 메일의 「1줄 근거 대조·심층 보고서」 링크(/?enter=1&market=·&deep=1) — 그 마켓/심층 보고 화면을 바로 연다 */}
+      <TraderTerminalDeepLink onOpenMarket={openDeskMarket} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 개별 자산 급등락 감시자 — 무료 시세(/api/stock-tickers)만 본다(추가 유료 API 0원) */}

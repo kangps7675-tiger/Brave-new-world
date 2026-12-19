@@ -538,7 +538,7 @@ export type DeepReportWriterOptions = {
 export async function buildGroundedDeepReportMail(
   input: DeepReportMailInput,
   options: DeepReportWriterOptions = {},
-): Promise<{ mail: DeepReportMail; narrativeFrom: "ai" | "cache" | "rules" }> {
+): Promise<{ mail: DeepReportMail; narrativeFrom: "ai" | "cache" | "rules"; narrative: DeepNarrative }> {
   const plan = planDeepReport(input);
   const narrativeInput = narrativeInputOf(input, plan);
   const grounded = await groundedDeepNarrative(narrativeInput, {
@@ -550,7 +550,7 @@ export async function buildGroundedDeepReportMail(
   const mail = renderDeepReportMail(input, plan, grounded.narrative);
   if (grounded.from !== "rules" && mailBytes(mail.html) > MAIL_BYTES_MAX) {
     const rules = buildDeepNarrative(narrativeInput);
-    return { mail: renderDeepReportMail(input, plan, rules), narrativeFrom: "rules" };
+    return { mail: renderDeepReportMail(input, plan, rules), narrativeFrom: "rules", narrative: rules };
   }
-  return { mail, narrativeFrom: grounded.from };
+  return { mail, narrativeFrom: grounded.from, narrative: grounded.narrative };
 }

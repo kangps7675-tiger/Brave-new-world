@@ -8,11 +8,15 @@ import { EMAIL_CSS, a, mailBand } from "./emailTheme";
  *  - 매일 아침 브리핑: 한국 시사점 브리핑(`insight/koreaBriefMail`)을 본문으로 보낸다 — 기본값.
  *  - 해상 요약: 브리핑을 만들지 못한 날(원천 실패·새 소식 없음)의 대체 본문. 아래 buildDigest.
  * 확인 메일·해지 링크도 여기서 만든다.
- * 하루 발송 시각은 워커 크론 `EMAIL_DIGEST_CRON` (22:00 UTC = 한국시간 다음날 07:00).
+ * 하루 발송 시각은 워커 크론 `EMAIL_DIGEST_CRON` (22:30 UTC = 한국시간 다음날 07:30 — 개장 전 트레이더 노트).
+ * 같은 시각에 정기 심층 보고서 원고·요약을 먼저 만들고, 모닝 브리핑을 받는 구독자는 그 절을 이 한 통에 실는다(아침 1통).
  */
 
-/** wrangler.ingest.toml 의 세 번째 크론과 같아야 한다. 22:00 UTC = 한국시간 다음날 07:00 (아침 브리핑). */
-export const EMAIL_DIGEST_CRON = "0 22 * * *";
+/**
+ * wrangler.ingest.toml 의 크론과 같아야 한다. 22:30 UTC = 한국시간 다음날 07:30 (개장 전 트레이더 노트 = 아침 1통).
+ * 정기 심층 보고서 크론(`DEEP_REPORT_CRON`)과 같은 시각이다 — 워커가 심층 원고·요약을 먼저 남기고 이 메일이 싣는다.
+ */
+export const EMAIL_DIGEST_CRON = "30 22 * * *";
 
 export type DigestLang = "ko" | "en";
 
@@ -261,7 +265,7 @@ const CONFIRM_COPY: Record<DigestLang, Record<"briefing" | "deep", ConfirmMailCo
       ],
       linkLabel: "매일 아침 브리핑 구독 확인하기",
       note: "링크를 누르기 전에는 메일이 가지 않습니다. 확인을 누른 직후 고르신 메일이 한 통씩 오고, 이후에는 정해진 일정으로 이어집니다. 언제든 메일 맨 아래 「수신 해지」 한 번으로 그칠 수 있고, 신청하지 않으셨으면 이 메일을 무시하세요.",
-      when: "매일 아침 7시(한국시간) · 하루 한 통만 보냅니다",
+      when: "매일 아침 7시 30분(한국시간) · 하루 한 통만 보냅니다",
     },
     deep: {
       band: "심층 보고서",
@@ -295,7 +299,7 @@ const CONFIRM_COPY: Record<DigestLang, Record<"briefing" | "deep", ConfirmMailCo
       ],
       linkLabel: "Confirm my daily briefing",
       note: "Nothing is sent until you open the link. Right after confirming, what you picked arrives once, then the schedule takes over. One click on “Unsubscribe” at the bottom of any email stops it, and if you did not ask for this, ignore this message.",
-      when: "Every morning at 07:00 KST (22:00 UTC the day before) · one email a day, no more",
+      when: "Every morning at 07:30 KST (22:30 UTC the day before) · one email a day, no more",
     },
     deep: {
       band: "Deep Report",

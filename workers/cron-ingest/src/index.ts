@@ -992,31 +992,25 @@ const worker = {
     env: IngestEnv,
     ctx: ExecutionContext,
   ) {
-    // 빠른 경보 크론 — 무거운 전체 수집(AIS·ADS-B·FIRMS·GDELT…)과 분리해 5분마다 돈다
+    // 아침 1통 크론 — 한국시간 07:30(22:30 UTC). 개장 전 트레이더 노트(모닝 브리핑)와 정기 심층 보고서가 같은 시각이다.
+    // 먼저 심층 보고서 원고·요약을 남기고(모닝 브리핑을 받는 active 구독자에게는 따로 보내지 않는다),
+    // 같은 한 통이 그 심층 절을 자기 것으로 싣는다. 두 통이 몰리지 않는다.
     if (controller.cron === EMAIL_DIGEST_CRON) {
       ctx.waitUntil(
-        runDailyEmailDigest(env).then(
-          (result) => {
-            console.log(`[email-digest] ${JSON.stringify(result)}`);
-          },
-          (error) => {
-            console.warn("[email-digest]", error instanceof Error ? error.message : error);
-          },
-        ),
-      );
-      return;
-    }
-    // 요일별 정기 심층 보고서 — 한국시간 07:30(22:30 UTC). 아침 브리핑(07:00)과 30분 떨어뜨린다.
-    if (controller.cron === DEEP_REPORT_CRON) {
-      ctx.waitUntil(
-        runDeepReportCron(env).then(
-          (result) => {
-            if (!result.skipped) console.log(`[deep-report] ${JSON.stringify(result)}`);
-          },
-          (error) => {
+        (async () => {
+          try {
+            const deep = await runDeepReportCron(env, { consolidateActive: true });
+            if (!deep.skipped) console.log(`[deep-report] ${JSON.stringify(deep)}`);
+          } catch (error) {
             console.warn("[deep-report]", error instanceof Error ? error.message : error);
-          },
-        ),
+          }
+          try {
+            const result = await runDailyEmailDigest(env);
+            console.log(`[email-digest] ${JSON.stringify(result)}`);
+          } catch (error) {
+            console.warn("[email-digest]", error instanceof Error ? error.message : error);
+          }
+        })(),
       );
       return;
     }
@@ -1024,26 +1018,23 @@ const worker = {
       ctx.waitUntil(runFastAlerts(env));
       return;
     }
+    // 10분 크론 — 끊긴 아침 실행을 이어서 한다.
+    // 심층 보고서를 먼저 채워야 아침 한 통이 그 요약을 싣는다(순서를 지켜 한 줄로 이어 돌린다).
     ctx.waitUntil(
-      runDailyEmailDigest(env, { retryOnly: true }).then(
-        (result) => {
-          if (!result.skipped) console.log(`[email-digest] retry ${JSON.stringify(result)}`);
-        },
-        (error) => {
-          console.warn("[email-digest] retry", error instanceof Error ? error.message : error);
-        },
-      ),
-    );
-    // 오늘 07:30 실행이 중간에 끊겼으면 여기서 이어서 한다(끝난 실행은 건너뛴다).
-    ctx.waitUntil(
-      runDeepReportCron(env, { retryOnly: true }).then(
-        (result) => {
-          if (!result.skipped) console.log(`[deep-report] retry ${JSON.stringify(result)}`);
-        },
-        (error) => {
+      (async () => {
+        try {
+          const deep = await runDeepReportCron(env, { retryOnly: true, consolidateActive: true });
+          if (!deep.skipped) console.log(`[deep-report] retry ${JSON.stringify(deep)}`);
+        } catch (error) {
           console.warn("[deep-report] retry", error instanceof Error ? error.message : error);
-        },
-      ),
+        }
+        try {
+          const result = await runDailyEmailDigest(env, { retryOnly: true });
+          if (!result.skipped) console.log(`[email-digest] retry ${JSON.stringify(result)}`);
+        } catch (error) {
+          console.warn("[email-digest] retry", error instanceof Error ? error.message : error);
+        }
+      })(),
     );
     ctx.waitUntil(
       runIngest(env).then((result) => {

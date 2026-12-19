@@ -10,7 +10,7 @@ import { confirmEmail, handleEmailRequest, sendConfirmWelcome, subscribeEmail } 
  * 이미 구독 중이던 사람에게 브리핑을 중복 발송하지 않는가 · 발송이 실패해도 구독은 살아 있는가.
  */
 
-function makeDb(migrations: string[] = ["0034_email_subscribers", "0046_email_subscriber_country", "0050_email_deep_report", "0051_email_welcome_sent"]) {
+function makeDb(migrations: string[] = ["0034_email_subscribers", "0046_email_subscriber_country", "0050_email_deep_report", "0051_email_welcome_sent", "0063_trader_mail"]) {
   const sqlite = new DatabaseSync(":memory:");
   for (const f of migrations) sqlite.exec(readFileSync(`drizzle/${f}.sql`, "utf8"));
   const db = {
