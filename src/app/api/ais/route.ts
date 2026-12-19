@@ -11,6 +11,7 @@ import {
   readAisFromIngestWorker,
 } from "@/lib/d1MaritimeAir";
 import { demoAisVessels } from "@/lib/maritimeAirDemo";
+import { pickFairVesselsByCell } from "@/lib/aisGlobalSample";
 import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 
 export const runtime = "nodejs";
@@ -60,11 +61,12 @@ export async function GET(request: Request) {
     const vessels = fromD1.vessels.filter((v) =>
       matchesAisClassFilter(v.category, classFilter, v.disguised),
     );
+    const shaped = worldwide ? pickFairVesselsByCell(vessels, max) : vessels.slice(0, max);
     return NextResponse.json(
       {
         receivedAt: fromD1.receivedAt,
-        count: vessels.length,
-        vessels: vessels.slice(0, max),
+        count: shaped.length,
+        vessels: shaped,
         source: "d1",
         provider: "d1",
         scope: worldwide ? "world" : "viewport",
@@ -86,11 +88,12 @@ export async function GET(request: Request) {
         return v.lng >= bbox.west || v.lng <= bbox.east;
       });
     }
+    const shaped = worldwide ? pickFairVesselsByCell(vessels, max) : vessels.slice(0, max);
     return NextResponse.json(
       {
         receivedAt: fromWorker.receivedAt,
-        count: vessels.length,
-        vessels: vessels.slice(0, max),
+        count: shaped.length,
+        vessels: shaped,
         source: "ingest-worker",
         provider: "d1",
         scope: worldwide ? "world" : "viewport",
@@ -104,11 +107,12 @@ export async function GET(request: Request) {
     classFilter === "disguised" ? "all" : classFilter === "military" || classFilter === "commercial" ? classFilter : "all",
   ).filter((v) => matchesAisClassFilter(v.category, classFilter, v.disguised));
 
+  const demoShaped = worldwide ? pickFairVesselsByCell(demo, max) : demo.slice(0, max);
   return NextResponse.json(
     {
       receivedAt: new Date().toISOString(),
-      count: demo.length,
-      vessels: demo.slice(0, max),
+      count: demoShaped.length,
+      vessels: demoShaped,
       source: "demo",
       provider: "demo",
       demo: true,

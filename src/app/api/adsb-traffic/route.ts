@@ -12,6 +12,7 @@ import {
 } from "@/lib/adsbClient";
 import { distNmToBbox, fetchAdsbCivilianHubs } from "@/lib/adsbWarmFetch";
 import { readAdsbFromD1, readAdsbFromIngestWorker } from "@/lib/d1MaritimeAir";
+import { pickFairByCell } from "@/lib/aisGlobalSample";
 import { demoCivAircraft } from "@/lib/maritimeAirDemo";
 import { adsbTrafficQuerySchema, parseSearchParams } from "@/lib/apiQuerySchemas";
 import {
@@ -183,7 +184,7 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
   ) {
     return {
       ...openSkyCache,
-      aircraft: openSkyCache.aircraft.slice(0, max),
+      aircraft: pickFairByCell(openSkyCache.aircraft, max),
     };
   }
   if (pendingOpenSky?.key === key) return pendingOpenSky.promise;
@@ -195,7 +196,7 @@ async function fetchOpenSkyWorldwide(max: number): Promise<OpenSkyCache | null> 
     if (openSkyCache?.scope === "world") {
       return {
         ...openSkyCache,
-        aircraft: openSkyCache.aircraft.slice(0, max),
+        aircraft: pickFairByCell(openSkyCache.aircraft, max),
       };
     }
     lastOpenSkyWorldNote = lastOpenSkyWorldNote ?? "throttled";
@@ -256,7 +257,10 @@ const WORLD_CIV_CACHE_MS = 45_000;
 async function fetchWorldwideCiv(max: number): Promise<WorldCivCache | null> {
   const now = Date.now();
   if (worldCivCache && now - worldCivCache.at < WORLD_CIV_CACHE_MS) {
-    return worldCivCache;
+    return {
+      ...worldCivCache,
+      aircraft: pickFairByCell(worldCivCache.aircraft, max),
+    };
   }
   if (pendingWorldCiv) return pendingWorldCiv;
   pendingWorldCiv = (async () => {
@@ -272,7 +276,7 @@ async function fetchWorldwideCiv(max: number): Promise<WorldCivCache | null> {
     if (civ.aircraft.length === 0) return null;
     const entry = {
       at: Date.now(),
-      aircraft: civ.aircraft.slice(0, max),
+      aircraft: pickFairByCell(civ.aircraft, max),
       provider: civ.provider,
       ...(civ.capped ? { capped: true } : {}),
     };
@@ -312,11 +316,12 @@ export async function GET(request: Request) {
     // OpenSky OAuth: 전 세계 states/all (4 credits). ADSBX 키 없이도 글로브에 민항이 뜬다.
     const openSkyWorld = await fetchOpenSkyWorldwide(max);
     if (openSkyWorld && openSkyWorld.aircraft.length > 0) {
+      const aircraft = pickFairByCell(openSkyWorld.aircraft, max);
       return NextResponse.json(
         {
           receivedAt: new Date(openSkyWorld.at).toISOString(),
-          count: openSkyWorld.aircraft.length,
-          aircraft: openSkyWorld.aircraft,
+          count: aircraft.length,
+          aircraft,
           attribution: "The OpenSky Network (worldwide)",
           source: "https://opensky-network.org/",
           provider: "opensky",
@@ -332,11 +337,12 @@ export async function GET(request: Request) {
     if (!preferLive) {
       const fromD1 = await readAdsbFromD1({ mode: "civ", max });
       if (fromD1 && fromD1.count > 0) {
+        const aircraft = pickFairByCell(fromD1.aircraft, max);
         return NextResponse.json(
           {
             receivedAt: fromD1.receivedAt,
-            count: fromD1.count,
-            aircraft: fromD1.aircraft,
+            count: aircraft.length,
+            aircraft,
             attribution: "ADS-B civilian worldwide (via Cloudflare D1 cron warm)",
             source: "d1",
             provider: "d1",
@@ -351,11 +357,12 @@ export async function GET(request: Request) {
       }
       const fromWorker = await readAdsbFromIngestWorker({ mode: "civ", max });
       if (fromWorker && fromWorker.count > 0) {
+        const aircraft = pickFairByCell(fromWorker.aircraft, max);
         return NextResponse.json(
           {
             receivedAt: fromWorker.receivedAt,
-            count: fromWorker.count,
-            aircraft: fromWorker.aircraft,
+            count: aircraft.length,
+            aircraft,
             attribution: "ADS-B civ worldwide (via Cloudflare cron worker)",
             source: "ingest-worker",
             provider: "ingest-worker",
@@ -372,11 +379,12 @@ export async function GET(request: Request) {
 
     const liveWorld = await fetchWorldwideCiv(max);
     if (liveWorld && liveWorld.aircraft.length > 0) {
+      const aircraft = pickFairByCell(liveWorld.aircraft, max);
       return NextResponse.json(
         {
           receivedAt: new Date(liveWorld.at).toISOString(),
-          count: liveWorld.aircraft.length,
-          aircraft: liveWorld.aircraft,
+          count: aircraft.length,
+          aircraft,
           attribution:
             liveWorld.provider === "adsbx-all"
               ? "ADSBexchange worldwide"
@@ -393,7 +401,7 @@ export async function GET(request: Request) {
         { headers: ADSB_CDN },
       );
     }
-    const demo = demoCivAircraft().slice(0, max);
+    const demo = pickFairByCell(demoCivAircraft(), max);
     const worldCapped = lastOpenSkyWorldNote === "capped";
     return NextResponse.json(
       {
