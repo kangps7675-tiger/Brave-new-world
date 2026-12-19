@@ -2,8 +2,13 @@
  * globe.gl 고도: altitude = cameraDistance / 100 - 1
  * 너무 가까이 가면 지표면 클리핑·Z-fighting·텍스처 깨짐이 발생함
  */
-/** 이 고도에서 지도 줌이 약 16이다(`altitudeToMapLibreZoom`). 야경 점묘·3D 건물이 읽히려면 줌 15 넘게 확대돼야 한다. */
-export const MIN_GLOBE_ALTITUDE = 0.08;
+/**
+ * 이 고도에서 지도 줌이 약 20이다(`altitudeToMapLibreZoom`).
+ * 예전에는 0.08(줌 약 16)에서 멈췄지만, 주택 수준까지 당길 수 있게 2026-12-19에 내렸다.
+ * 줌 15.5 이상은 바탕지도가 mercator 투영으로 바뀐다(`BASEMAP_HIGH_ZOOM_MERCATOR_FROM`) —
+ * vertical-perspective(항상 구)는 줌 16.4 언저리에서 타일이 사라지기 때문이다.
+ */
+export const MIN_GLOBE_ALTITUDE = 0.004;
 
 /** 극저고도 — 이 아래에서는 지오메트리·bump를 추가로 줄임 */
 export const EXTREME_ZOOM_ALTITUDE = 0.18;

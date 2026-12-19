@@ -841,3 +841,33 @@ describe("히트맵 반경은 지상 거리에서 나온다", () => {
   });
 });
 
+describe("주택 수준 줌(18~20)에서도 야경·도로 불빛 식이 안전하다", () => {
+  it("전 세계 길 불빛은 줌 12에서 완전히 꺼지고 그 위(18~20)에서는 0으로 남는다", () => {
+    for (const id of ["night-roads-major", "night-roads-minor"]) {
+      const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === id)!;
+      const last = spec.stops[spec.stops.length - 1];
+      expect(last[0], id).toBeLessThanOrEqual(12);
+      expect(last[1], id).toBe(0);
+      // 줌 12 위로는 정지점이 없다 — MapLibre 보간은 마지막 값(0)을 유지한다
+      expect(spec.stops.filter(([z]) => z > 12), id).toEqual([]);
+    }
+  });
+
+  it("줌 18~20에서도 불투명도·반경·도시 불빛 식에 NaN이나 Infinity가 없다", async () => {
+    const { nightHeatRadiusPx } = await import("./nightLightsGlobal");
+    const { CITY_GLOW_SPECS, cityGlowOpacity } = await import("./nightSideLayer");
+    const sun = { lat: 37.5, lon: 127 };
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
+      expect(JSON.stringify(nightLightsGlobalOpacity(spec, sun))).not.toMatch(/null|NaN|Infinity/);
+    }
+    for (const spec of CITY_GLOW_SPECS) {
+      for (const weight of [0, 0.5, 1]) {
+        expect(JSON.stringify(cityGlowOpacity(spec, weight))).not.toMatch(/null|NaN|Infinity/);
+      }
+    }
+    for (const zoom of [18, 19, 19.5, 20]) {
+      expect(Number.isFinite(nightHeatRadiusPx(zoom))).toBe(true);
+    }
+  });
+});
+
