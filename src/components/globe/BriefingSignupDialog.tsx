@@ -26,7 +26,7 @@ export function BriefingSignupDialog({
   if (!open) return null;
 
   /*
-   * 레이어는 toast(z 1000) — 속보 수신함(z 900)까지 포함해 화면 위의 모든 창을 덮는다.
+   * 레이어는 toast(z 1000) — 속보 수신함(panel 600)을 포함해 화면 위의 모든 창을 덮는다.
    * 신청 창이 열린 동안 뒤에 남은 창이 어두운 막 위로 튀어나오면 안 된다.
    *
    * items-start를 유지한다 — sm:items-center로 세로 가운데를 잡으면, 폼이 화면보다 길 때

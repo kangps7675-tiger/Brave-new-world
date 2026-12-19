@@ -2918,8 +2918,8 @@ export function GlobeDashboard({
 
   /**
    * 속보 수신함을 언제 세우고 어디에 앉히는가 — 판단은 lib/deskInboxVisibility에 모아 두었다.
-   *  - 부팅 로딩 화면이 걷히기 전에는 세우지 않는다. 수신함은 게이트보다 위(z 900)라
-   *    로딩 화면(z 700)을 덮는다 — /leadership·/korea에서 돌아올 때 검은 화면 위에 속보가 먼저 떴다.
+   *  - 부팅 로딩 화면이 걷히기 전에는 세우지 않는다. 수신함은 panel(600)로 로딩 화면(700) 아래에
+   *    서지만, 예전에 alert(900)때는 로딩 화면을 덮어 /leadership·/korea에서 돌아올 때 검은 화면 위에 속보가 먼저 떴다.
    *    근거는 "로딩 화면이 덮고 있는가"(bootOverlayUp) 하나다 — globeReady·isLoading은 엔진이 늦게
    *    뜨는 환경에서 영영 안 풀려 수신함이 아예 안 나왔다(2026-12-14).
    *  - 데스크톱에서 수신함만 열렸을 때는 오른쪽 한 줄 위쪽, 도크는 그 아래.
@@ -7984,7 +7984,7 @@ export function GlobeDashboard({
         ) : null}
 
         {/* 웹 뉴스레터 신청 창 — 상단 바·속보 데스크·사건 파일의 같은 문이 여기를 연다.
-            창 자체가 toast(z 1000)라 수신함(z 900)까지 덮는다. 순서도 수신함 뒤에 두어 겹쳐도 안전하게. */}
+            창 자체가 toast(z 1000)라 수신함(panel 600)을 포함한 화면 위의 모든 창을 덮는다. 순서도 수신함 뒤에 두어 겹쳐도 안전하게. */}
         {briefingSignupOpen ? (
           <BriefingSignupDialog
             open
