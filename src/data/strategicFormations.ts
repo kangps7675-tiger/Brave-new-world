@@ -15,9 +15,20 @@
  */
 
 import type { SituationCallout } from "@/data/situationCalloutTypes";
-import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
+import { CHINA_OSINT_GROUP_LABEL, CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
+import {
+  isRussiaStrategicGroup,
+  RUSSIA_OSINT_PLACES,
+  russiaOsintHaversineKm,
+} from "@/data/russiaOsintPlaces";
+import { BALTIC_INFRA_KIND_LABEL, BALTIC_INFRA_SEGMENTS } from "@/data/russiaBalticInfra";
 
-export type StrategicPostureVariant = "facility-allied" | "facility-crink" | "formation";
+export type StrategicPostureVariant =
+  | "facility-allied"
+  | "facility-crink"
+  /** 발트해 해저 인프라 손상 지점 — 러시아 거점과 같은 레이어지만 거점이 아니라 사건 지점 */
+  | "infra-crink"
+  | "formation";
 
 export type StrategicPostureSeed = {
   id: string;
@@ -28,7 +39,15 @@ export type StrategicPostureSeed = {
   nameEn: string;
   descKo: string;
   descEn: string;
+  /** 거점 유형·분류 (호버 카드의 카테고리 줄, 선택) */
+  kindKo?: string;
+  kindEn?: string;
+  /** 좌표·설명을 확인한 공개 문서 (호버 카드 출처 줄 + 클릭 시 열기, 선택) */
+  sourceUrl?: string;
 };
+
+/** 두 좌표가 사실상 같은 자리인지 보는 확인 거리(km) — 같은 자리에 스타 두 개가 겹치지 않게 */
+const DUPLICATE_SITE_KM = 2.5;
 
 /** 동맹측 핵심 군사거점 — 참고 이미지의 "AUKUS/동맹측 시설" 스타 마커에 대응 */
 export const ALLIED_STRATEGIC_FACILITIES: StrategicPostureSeed[] = [
@@ -250,7 +269,7 @@ export const STRATEGIC_FORMATION_LABELS: StrategicPostureSeed[] = [
 const CRINK_EXISTING_FACILITY_KEYS = new Set(["cn-zhanjiang", "cn-sanya-yulin"]);
 const STRATEGIC_CHINA_GROUPS = new Set(["amphibious", "rocket", "maritime", "lac", "overseas", "nuclear-test"]);
 
-function chinaOsintFacilitySeeds(): StrategicPostureSeed[] {
+export function chinaOsintFacilitySeeds(): StrategicPostureSeed[] {
   return CHINA_OSINT_PLACES.filter(
     (p) =>
       p.precision !== "region" &&
@@ -265,13 +284,82 @@ function chinaOsintFacilitySeeds(): StrategicPostureSeed[] {
     nameEn: p.nameEn,
     descKo: p.noteKo,
     descEn: p.noteEn,
+    kindKo: CHINA_OSINT_GROUP_LABEL[p.group].ko,
+    kindEn: CHINA_OSINT_GROUP_LABEL[p.group].en,
   }));
+}
+
+/**
+ * 대러시아 심층 OSINT 거점(russiaOsintPlaces.ts, PR #995) 중 군사·전략 거점을
+ * 중국과 같은 「CRINK측 시설」 스타 마커로 합친다.
+ *
+ * - 산업 거점(energy-trade: 원유·LNG 수출항, 가스프롬 본사)은 중국의 economic·energy처럼 뺀다.
+ * - 기존 CRINK 거점으로 이미 별이 있는 세베로모르스크·블라디보스토크는 중복해서 그리지 않는다.
+ * - 이미 그려진 거점과 2.5km 안에 겹치는 좌표도 건너뛴다(중복 핀 방지).
+ */
+const CRINK_EXISTING_RUSSIA_FACILITY_KEYS = new Set(["ru-severomorsk", "ru-vladivostok"]);
+
+export function russiaOsintFacilitySeeds(): StrategicPostureSeed[] {
+  const alreadyDrawn: StrategicPostureSeed[] = [
+    ...ALLIED_STRATEGIC_FACILITIES,
+    ...CRINK_STRATEGIC_FACILITIES,
+    ...chinaOsintFacilitySeeds(),
+  ];
+  const out: StrategicPostureSeed[] = [];
+  for (const p of RUSSIA_OSINT_PLACES) {
+    if (!isRussiaStrategicGroup(p.group)) continue;
+    if (CRINK_EXISTING_RUSSIA_FACILITY_KEYS.has(p.id)) continue;
+    const dup =
+      alreadyDrawn.some((s) => russiaOsintHaversineKm(p.lat, p.lng, s.lat, s.lng) < DUPLICATE_SITE_KM) ||
+      out.some((s) => russiaOsintHaversineKm(p.lat, p.lng, s.lat, s.lng) < DUPLICATE_SITE_KM);
+    if (dup) continue;
+    out.push({
+      id: `fac-${p.id}`,
+      variant: "facility-crink",
+      lat: p.lat,
+      lng: p.lng,
+      nameKo: p.nameKo,
+      nameEn: p.nameEn,
+      descKo: p.noteKo,
+      descEn: p.noteEn,
+      kindKo: p.kindKo,
+      kindEn: p.kindEn,
+      sourceUrl: p.sourceUrl,
+    });
+  }
+  return out;
+}
+
+/**
+ * 발트해 해저 인프라(케이블·가스관·전력선) 손상 지점 6곳 — 러시아 하이브리드 축의 현장이다.
+ * 거점(기지)이 아니라 사건 지점이므로 `infra-crink` 변형으로 따로 표시하고,
+ * 귀속이 사건마다 달라 「CRINK측 거점」이라고 쓰지 않는다.
+ */
+export function balticInfraSeeds(): StrategicPostureSeed[] {
+  return BALTIC_INFRA_SEGMENTS.map((s) => {
+    const kind = BALTIC_INFRA_KIND_LABEL[s.kind];
+    return {
+      id: `infra-${s.id}`,
+      variant: "infra-crink" as const,
+      lat: s.lat,
+      lng: s.lng,
+      nameKo: s.nameKo,
+      nameEn: s.nameEn,
+      descKo: s.noteKo,
+      descEn: s.noteEn,
+      kindKo: `${kind.ko} · ${s.incidentDate}`,
+      kindEn: `${kind.en} · ${s.incidentDate}`,
+      sourceUrl: s.sourceUrl,
+    };
+  });
 }
 
 export const ALL_STRATEGIC_POSTURE_SEEDS: StrategicPostureSeed[] = [
   ...ALLIED_STRATEGIC_FACILITIES,
   ...CRINK_STRATEGIC_FACILITIES,
   ...chinaOsintFacilitySeeds(),
+  ...russiaOsintFacilitySeeds(),
+  ...balticInfraSeeds(),
   ...STRATEGIC_FORMATION_LABELS,
 ];
 

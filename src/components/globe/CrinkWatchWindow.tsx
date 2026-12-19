@@ -31,7 +31,7 @@ import {
 import { VideoCountBadge, VideoPreviewModal, VideoThumb } from "./VideoPreviewModal";
 import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
 import { IRAN_OSINT_PLACES } from "@/data/iranOsintPlaces";
-import { RUSSIA_OSINT_PLACES } from "@/data/russiaOsintPlaces";
+import { RUSSIA_OSINT_PLACES, isRussiaStrategicGroup } from "@/data/russiaOsintPlaces";
 import { DPRK_STRATEGIC_SITES } from "@/data/dprkStrategicSites";
 import {
   CRINK_STATUS_LABEL,
@@ -505,7 +505,10 @@ function atlasPoints(country: CrinkCountryId): AtlasPoint[] {
       }));
   }
   if (country === "ru") {
-    return RUSSIA_OSINT_PLACES.slice(0, 16).map((p) => ({
+    // 지구본 「전략 거점」 레이어처럼 군사·전략 거점을 먼저 보여 준다(산업·수출항 제외)
+    const strategic = RUSSIA_OSINT_PLACES.filter((p) => isRussiaStrategicGroup(p.group));
+    const list = strategic.length > 0 ? strategic : RUSSIA_OSINT_PLACES;
+    return list.slice(0, 16).map((p) => ({
       id: p.id,
       nameKo: p.nameKo,
       nameEn: p.nameEn,

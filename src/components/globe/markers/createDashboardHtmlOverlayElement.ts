@@ -388,7 +388,19 @@ export function createDashboardHtmlOverlayElement(
     return createSituationCalloutBadge(item, deps.labelLanguage === "en" ? "en" : "ko");
   }
   if (item.displayKind === "strategic-posture") {
-    return createStrategicPostureElement(item, deps.labelLanguage === "en" ? "en" : "ko");
+    return createStrategicPostureElement(item, deps.labelLanguage === "en" ? "en" : "ko", {
+      onClick: () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.flyTo(item.lat, item.lng, 0.72);
+        // 러시아 거점·발트 해저 인프라는 확인 문서(출처)가 있으면 새 탭으로 연다.
+        // 출처가 없는 거점(중국 등)은 이 위치의 첨보 패널을 연다.
+        if (item.sourceUrl) {
+          window.open(item.sourceUrl, "_blank", "noopener,noreferrer");
+        } else {
+          deps.openIntelFromCoords(item.lat, item.lng, 0.92);
+        }
+      },
+    });
   }
   if (item.displayKind === "news-insight-callout") {
     return createNewsInsightCalloutBadge(item);
