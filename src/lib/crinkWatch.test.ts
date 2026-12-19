@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  CRINK_ARMS_LANES,
   CRINK_ASSETS,
   CRINK_DIPLOMACY_AXES,
   CRINK_DIPLOMACY_CARDS,
+  CRINK_FLASHPOINTS,
+  CRINK_IC_THREAT_AXES,
   CRINK_INBOX_TAGS,
   CRINK_LEADER_WATCH,
   CRINK_MISSILE_SITES,
+  CRINK_OPS_WATCH,
   CRINK_WATCH_CARDS,
   CRINK_WATCH_COUNTRIES,
   CRINK_WATCH_NAME,
 } from "@/data/crinkWatch";
+import { ESPIONAGE_CARDS } from "@/data/espionageBlocs";
 import { CRINK_WATCH_PHOTOS, crinkWatchPhotoById } from "@/data/crinkWatchPhotos";
 import { issueById } from "@/lib/issues/registry";
 import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
@@ -23,13 +28,17 @@ import {
   buildLeaderWatch,
   coordLabel,
   countInboxRowsByTag,
+  crinkAgoLabel,
   crinkInboxBadges,
   crinkInboxTags,
   crinkCountryOfText,
   filterInboxRowsByTag,
+  isCrinkTrendBaseline,
   missileSpecsForSite,
   reachFromSite,
   shallowQuakesNear,
+  sortCrinkCardViews,
+  sortCrinkDiplomacyViews,
 } from "./crinkWatch";
 
 const NOW = Date.parse("2026-12-20T01:00:00+09:00");
@@ -241,7 +250,7 @@ describe("카드 상태 판정", () => {
 });
 
 describe("감시 판 조립", () => {
-  it("가장 많이 겹친 카드를 Hero로, 나라별 펄스와 고위급 스트립을 만든다", () => {
+  it("최신 동향 카드를 Hero로, 나라별 펄스와 고위급 스트립을 만든다", () => {
     const newsList = [
       news({ id: "a", title: "Natanz enrichment site hit by strikes, Iran says", pubDate: "2026-12-19T21:00:00Z" }),
       news({ id: "b", title: "Iran vows response after Natanz attack", pubDate: "2026-12-19T22:00:00Z" }),
@@ -250,7 +259,10 @@ describe("감시 판 조립", () => {
     const quakeList = [quake({ id: "q1", lat: 39.8, lng: 125.754, depthKm: 1.8, mag: 3.0 })];
     const board = buildCrinkWatchBoard({ news: newsList, quakes: quakeList, now: NOW });
     expect(board.cards).toHaveLength(CRINK_WATCH_CARDS.length);
-    expect(["kp-yongbyon", "ir-natanz", "ir-pickaxe", "ir-bushehr"]).toContain(board.hero.card.id);
+    // Hero는 점수만 보지 않고 2026-12 최신 동향 카드 중 최근 매칭이 있는 카드를 고른다
+    expect(board.hero.isTrend).toBe(true);
+    expect(board.hero.baseline).toBe("2026-12");
+    expect(board.hero.recentMatchCount).toBeGreaterThan(0);
     expect(board.hero.score).toBeGreaterThan(0);
     // 나탄즈·영변은 경보, 나머지 나라는 데이터가 있으니 정상 이상
     expect(board.pulses.ir.alerts).toBeGreaterThan(0);
@@ -352,6 +364,134 @@ describe("속보수신함 필터 칩 분류", () => {
   });
 });
 
+describe("최신 동향 우선 정렬 (2026-12 기준)", () => {
+  it("기준 시점 2025-01 이후는 최신 동향, 그 전은 참고 도감이다", () => {
+    expect(isCrinkTrendBaseline("2026-12")).toBe(true);
+    expect(isCrinkTrendBaseline("2025-01")).toBe(true);
+    expect(isCrinkTrendBaseline("2026")).toBe(true);
+    expect(isCrinkTrendBaseline("2024-12")).toBe(false);
+    expect(isCrinkTrendBaseline("2024")).toBe(false);
+  });
+
+  it("경과 시간은 한국어·영어로 적는다", () => {
+    expect(crinkAgoLabel(NOW - 2 * 3_600_000, NOW, false)).toBe("2시간 전");
+    expect(crinkAgoLabel(NOW - 30 * 60_000, NOW, false)).toBe("30분 전");
+    expect(crinkAgoLabel(NOW - 20_000, NOW, false)).toBe("방금 전");
+    expect(crinkAgoLabel(NOW - 2 * 3_600_000, NOW, true)).toBe("2h ago");
+    expect(crinkAgoLabel(null, NOW, false)).toBe("—");
+  });
+
+  it("최신 동향 카드를 배경 카드보다 앞에 두고, 기준일→최근 매칭→최신 시각 순으로 줄 세운다", () => {
+    const trendNew = CRINK_WATCH_CARDS.find((c) => c.id === "ir-iaea-tension")!;
+    const trendOld = CRINK_WATCH_CARDS.find((c) => c.id === "ir-pickaxe")!; // 2026-11
+    const background = CRINK_WATCH_CARDS.find((c) => c.id === "ir-natanz")!; // 2024
+    const newsList = [
+      news({ id: "bg-old", title: "Natanz enrichment site mentioned again", pubDate: "2026-12-19T20:00:00Z" }),
+    ];
+    const recent = buildCardView(trendNew, newsList, [], NOW);
+    const older = buildCardView(trendOld, [], [], NOW);
+    const bg = buildCardView(background, newsList, [], NOW);
+    expect(recent.recentMatchCount).toBe(1);
+    expect(bg.recentMatchCount).toBe(1);
+    // 배경 카드에 최근 매칭이 있어도 최신 동향 카드가 먼저다
+    expect(sortCrinkCardViews([bg, older, recent]).map((v) => v.card.id)).toEqual([
+      "ir-iaea-tension",
+      "ir-pickaxe",
+      "ir-natanz",
+    ]);
+    // 같은 기준일이면 최근 72시간 매칭 건수가 많은 카드가 앞
+    const densityA = CRINK_WATCH_CARDS.find((c) => c.id === "cn-export-controls")!;
+    const densityB = CRINK_WATCH_CARDS.find((c) => c.id === "kp-russia-troops")!;
+    const a = buildCardView(densityA, [news({ id: "ra", title: "Rare earth export control tightening" })], [], NOW);
+    const b = buildCardView(
+      densityB,
+      [news({ id: "rb1", title: "North Korean troops in Kursk" }), news({ id: "rb2", title: "More artillery shells to Russia", pubDate: "2026-12-19T21:00:00Z" })],
+      [],
+      NOW,
+    );
+    expect(sortCrinkCardViews([a, b])[0]!.card.id).toBe("kp-russia-troops");
+  });
+
+  it("최근 72시간 창 밖의 보도는 경보에 남지만 최근 매칭에는 세지 않는다", () => {
+    const card = CRINK_WATCH_CARDS.find((c) => c.id === "cn-export-controls")!;
+    const old = buildCardView(card, [news({ id: "old", title: "Rare earth export control old report", pubDate: "2026-12-16T10:00:00Z" })], [], NOW);
+    expect(old.status).toBe("alert");
+    expect(old.recentMatchCount).toBe(0);
+    expect(old.latestRecentAt).toBeNull();
+    const fresh = buildCardView(card, [news({ id: "new", title: "Rare earth export control fresh report", pubDate: "2026-12-19T23:00:00Z" })], [], NOW);
+    expect(fresh.recentMatchCount).toBe(1);
+    expect(fresh.latestRecentAt).toBeGreaterThan(NOW - 2 * 3_600_000);
+  });
+
+  it("외교 카드도 최신 동향 → 기준일 → 최근 매칭 순으로 줄 세운다", () => {
+    const trend = CRINK_DIPLOMACY_CARDS.find((c) => c.id === "dip-cn-us-2026")!;
+    const old = CRINK_DIPLOMACY_CARDS.find((c) => c.id === "dip-brics")!;
+    const newsList = [news({ id: "x", title: "US China trade truce and rare earths" })];
+    const rows = sortCrinkDiplomacyViews([buildDiplomacyView(old, newsList, NOW), buildDiplomacyView(trend, newsList, NOW)]);
+    expect(rows[0]!.card.id).toBe("dip-cn-us-2026");
+    expect(rows[0]!.recentMatchCount).toBeGreaterThan(0);
+    expect(rows[1]!.isTrend).toBe(false);
+  });
+});
+
+describe("상황실 최신 동향 데이터 무결성", () => {
+  it("모든 카드에 기준 시점이 있고, 최신 동향 카드는 심층 리포트 링크를 가진다", () => {
+    for (const card of CRINK_WATCH_CARDS) {
+      expect(card.baseline, card.id).toMatch(/^\d{4}(-\d{2})?$/);
+      if (card.baseline === "2026-12") {
+        expect(card.deepReads?.length ?? 0, card.id).toBeGreaterThan(0);
+      }
+      for (const d of card.deepReads ?? []) {
+        expect(d.url, `${card.id}: ${d.url}`).toMatch(/^https:\/\//);
+        expect(d.labelKo.length, card.id).toBeGreaterThan(4);
+      }
+    }
+    for (const card of CRINK_DIPLOMACY_CARDS) {
+      expect(card.baseline, card.id).toMatch(/^\d{4}(-\d{2})?$/);
+      if (card.baseline === "2026-12") {
+        expect(card.deepReads?.length ?? 0, card.id).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("4국 모두 2026-12 최신 동향 카드가 4장 이상이다", () => {
+    for (const country of ["kp", "cn", "ru", "ir"]) {
+      const trends = CRINK_WATCH_CARDS.filter((c) => c.country === country && c.baseline === "2026-12");
+      expect(trends.length, country).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("첩보전 연결 id·무기 거래 레인·잠재 화약고·전쟁 징후 데이터가 서로 맞물린다", () => {
+    const espIds = new Set(ESPIONAGE_CARDS.map((c) => c.id));
+    const watchedEsp = CRINK_WATCH_CARDS.flatMap((c) => [...(c.espionageCardIds ?? [])]);
+    expect(watchedEsp).toEqual(expect.arrayContaining(["ru-gru-leipzig", "cn-mss-isf", "west-covert-networks"]));
+    for (const id of watchedEsp) expect(espIds.has(id), id).toBe(true);
+
+    const dipIds = new Set(CRINK_DIPLOMACY_CARDS.map((c) => c.id));
+    expect(CRINK_ARMS_LANES.length).toBe(4);
+    for (const lane of CRINK_ARMS_LANES) {
+      expect(dipIds.has(lane.cardId), lane.id).toBe(true);
+      expect(lane.loopKo.length, lane.id).toBeGreaterThan(10);
+    }
+
+    expect(CRINK_FLASHPOINTS.length).toBeGreaterThanOrEqual(7);
+    for (const fp of CRINK_FLASHPOINTS) {
+      expect(fp.crinkLinkKo.length, fp.id).toBeGreaterThan(20);
+      expect(fp.primarySources.length, fp.id).toBeGreaterThan(0);
+      expect(fp.deepReads.length, fp.id).toBeGreaterThan(0);
+      expect(fp.assets.length, fp.id).toBeGreaterThan(0);
+      for (const s of fp.primarySources) expect(s.url, fp.id).toMatch(/^https:\/\//);
+      for (const d of fp.deepReads) expect(d.url, fp.id).toMatch(/^https:\/\//);
+    }
+
+    expect(CRINK_IC_THREAT_AXES.map((a) => a.id)).toEqual(["cn", "ru", "ir", "kp", "cross"]);
+    for (const item of CRINK_OPS_WATCH) {
+      expect(item.layers.length, item.id).toBeGreaterThan(2);
+      expect(item.signalKo.length, item.id).toBeGreaterThan(5);
+    }
+  });
+});
+
 describe("표기 도우미", () => {
   it("좌표는 위경도로, 시각은 KST로 적는다", () => {
     expect(coordLabel(39.8, 125.754)).toBe("39.80°N 125.75°E");
@@ -360,7 +500,7 @@ describe("표기 도우미", () => {
 });
 
 describe("AI 사이버 해킹 — 상황실 사이버 카드·속보수신함 사이버 필터", () => {
-  const aiCards = CRINK_WATCH_CARDS.filter((c) => c.kind === "cyber");
+  const aiCards = CRINK_WATCH_CARDS.filter((c) => c.id.endsWith("-ai-cyber"));
 
   it("4국에 AI 사이버 카드가 하나씩 있고 공개 보고 기준을 밝힌다", () => {
     expect(aiCards.map((c) => c.id).sort()).toEqual(

@@ -193,6 +193,7 @@ import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/pol
 import { bannerMarketFor } from "@/lib/flashBanner";
 import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { DEEP_REPORT_OPEN_EVENT, openDeepReport, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
+import { GLOBE_LAYER_OPEN_EVENT, globeLayerPatch, type GlobeLayerOpenDetail } from "@/lib/globeLayerOpen";
 import { TraderTerminalDeepLink } from "@/components/globe/TraderTerminalDeepLink";
 import type { DeepAnchor } from "@/lib/mobileApp/deepReport";
 
@@ -2785,6 +2786,18 @@ export function GlobeDashboard({
     setDeskFocus,
     setPromotingItemId,
   });
+
+  // 상황실 전쟁 징후 항목 → 지구본 레이어(훈련구역·항모·정찰기·AIS·NAVAREA) 바로 연결
+  useEffect(() => {
+    const onOpenLayers = (event: Event) => {
+      const detail = (event as CustomEvent<GlobeLayerOpenDetail>).detail;
+      if (!detail || !detail.keys?.length) return;
+      patchLayerPrefsSoft(globeLayerPatch(detail.keys));
+      if (detail.flyTo) unifiedFlyTo(detail.flyTo.lat, detail.flyTo.lng, detail.flyTo.altitude ?? 0.6);
+    };
+    window.addEventListener(GLOBE_LAYER_OPEN_EVENT, onOpenLayers);
+    return () => window.removeEventListener(GLOBE_LAYER_OPEN_EVENT, onOpenLayers);
+  }, [patchLayerPrefsSoft, unifiedFlyTo]);
 
   /** 호버 미리보기 콜아웃의 수명 — 콜아웃이 바뀌거나 닫힐 때 같이 초기화한다 */
   const hoverPreviewIdRef = useRef<string | null>(null);

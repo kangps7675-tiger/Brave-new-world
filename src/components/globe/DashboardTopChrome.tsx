@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { LAB_UI } from "@/lib/labFlag";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ESPIONAGE_OPEN_EVENT, type EspionageOpenTarget } from "@/lib/espionageOpen";
 import { HoverNav } from "@/components/HoverNav";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { UtilityChromeMenu } from "@/components/UtilityChromeMenu";
@@ -230,6 +231,17 @@ export function DashboardTopChrome({
   const [warHistoryOpen, setWarHistoryOpen] = useState(false);
   // 「첩보전」 — 3대 진영 정보기관 상황판. 독 칸과 ☰ 메뉴가 같은 창을 연다
   const [espionageOpen, setEspionageOpen] = useState(false);
+  // 상황실 동향 카드에서 연결된 첩보전 사건을 바로 열 때 쓰는 초기 대상
+  const [espionageTarget, setEspionageTarget] = useState<EspionageOpenTarget>(null);
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<EspionageOpenTarget>).detail;
+      setEspionageTarget(detail ?? null);
+      setEspionageOpen(true);
+    };
+    window.addEventListener(ESPIONAGE_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(ESPIONAGE_OPEN_EVENT, onOpen);
+  }, []);
   if (intelSheetOpen) return null;
 
   const chromeVisible = entryGate === null && !showModePicker;
@@ -408,9 +420,14 @@ export function DashboardTopChrome({
       {espionageOpen ? (
         <EspionageModal
           open={espionageOpen}
-          onClose={() => setEspionageOpen(false)}
+          onClose={() => {
+            setEspionageOpen(false);
+            setEspionageTarget(null);
+          }}
           lang={labelLanguage}
           onFlyTo={onFlyToCoords}
+          initialCardId={espionageTarget?.cardId ?? null}
+          initialAgencyId={espionageTarget?.agencyId ?? null}
         />
       ) : null}
 

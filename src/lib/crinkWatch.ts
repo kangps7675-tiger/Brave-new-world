@@ -43,6 +43,36 @@ import type { NewsStreamItem } from "@/lib/news/types";
 export const CRINK_SHALLOW_MAX_KM = 5;
 export const CRINK_SHALLOW_MIN_MAG = 2;
 
+/** 최신 동향으로 보는 기준 시점 — 이 달 이후 카드는 최신 동향, 그 전은 참고 도감 */
+export const CRINK_TREND_MIN_MONTH = 202501;
+/** 실시간 매칭을 "지금도 이어지는 동향"으로 세는 창 (시간) */
+export const CRINK_RECENT_WINDOW_HOURS = 72;
+export const CRINK_RECENT_WINDOW_MS = CRINK_RECENT_WINDOW_HOURS * 3_600_000;
+
+/** YYYY 또는 YYYY-MM 기준 시점을 숫자로 바꾼다 (예: 2026-12 → 202612) */
+export function crinkBaselineMonth(baseline: string | null | undefined): number {
+  const m = /^(\d{4})(?:-(\d{1,2}))?/.exec((baseline ?? "").trim());
+  if (!m) return 0;
+  return Number(m[1]) * 100 + Number(m[2] ?? 1);
+}
+
+export function isCrinkTrendBaseline(baseline: string | null | undefined): boolean {
+  return crinkBaselineMonth(baseline) >= CRINK_TREND_MIN_MONTH;
+}
+
+/** 경과 시간 — "2시간 전" · "2h ago" */
+export function crinkAgoLabel(at: number | null | undefined, now: number, en: boolean): string {
+  if (at == null || !Number.isFinite(at) || at <= 0) return en ? "—" : "—";
+  const diff = Math.max(0, now - at);
+  const min = Math.floor(diff / 60_000);
+  if (min < 1) return en ? "just now" : "방금 전";
+  if (min < 60) return en ? `${min}m ago` : `${min}분 전`;
+  const hr = Math.floor(min / 60);
+  if (hr < 48) return en ? `${hr}h ago` : `${hr}시간 전`;
+  const day = Math.floor(hr / 24);
+  return en ? `${day}d ago` : `${day}일 전`;
+}
+
 export type CrinkLang = "ko" | "en";
 
 export type CrinkStatus = "alert" | "steady" | "unknown";
@@ -98,10 +128,34 @@ export type CrinkCardView = {
   news: NewsStreamItem[];
   /** 반경 안 0~5km 천층 지진 */
   quakes: UsgsQuakeRow[];
+  /** 가장 최근 매칭 시각 (보도·천층 지진 중 최댓값) */
   latestAt: number | null;
+  /** 카드 기준 시점 (YYYY 또는 YYYY-MM) */
+  baseline: string;
+  /** 2025-01 이후 기준이면 최신 동향, 그 전은 참고 도감 */
+  isTrend: boolean;
+  /** 최근 72시간 안에 새로 걸린 보도·천층 지진 건수 */
+  recentMatchCount: number;
+  /** 최근 72시간 안에서 가장 최신 매칭 시각 */
+  latestRecentAt: number | null;
   /** Hero 선택 점수: 천층 지진 4점 + 보도 2점 + 종류 가중 */
   score: number;
 };
+
+/** 최신 동향 → 기준 시점 → 최근 매칭 건수 → 최신 시각 → 점수 순으로 정렬 */
+export function compareCrinkCardViews(a: CrinkCardView, b: CrinkCardView): number {
+  if (a.isTrend !== b.isTrend) return a.isTrend ? -1 : 1;
+  const base = crinkBaselineMonth(b.baseline) - crinkBaselineMonth(a.baseline);
+  if (base !== 0) return base;
+  if (b.recentMatchCount !== a.recentMatchCount) return b.recentMatchCount - a.recentMatchCount;
+  if ((b.latestRecentAt ?? 0) !== (a.latestRecentAt ?? 0)) return (b.latestRecentAt ?? 0) - (a.latestRecentAt ?? 0);
+  if ((b.latestAt ?? 0) !== (a.latestAt ?? 0)) return (b.latestAt ?? 0) - (a.latestAt ?? 0);
+  return b.score - a.score;
+}
+
+export function sortCrinkCardViews(views: readonly CrinkCardView[]): CrinkCardView[] {
+  return [...views].sort(compareCrinkCardViews);
+}
 
 export function shallowQuakesNear(
   lat: number,
@@ -136,15 +190,16 @@ export function buildCardView(
   card: CrinkWatchCard,
   news: readonly NewsStreamItem[] | null,
   quakes: readonly UsgsQuakeRow[] | null,
+  now: number = Date.now(),
 ): CrinkCardView {
   const newsList = news ?? [];
-  const matchedNews = newsList
+  const matchedNewsAll = newsList
     .filter((n) => {
       const text = `${n.title ?? ""} ${n.titleKo ?? ""} ${n.summary ?? ""} ${n.bodyKo ?? ""}`;
       return matchesKeywords(text, card.keywords);
     })
-    .sort((a, b) => itemTime(b) - itemTime(a))
-    .slice(0, 5);
+    .sort((a, b) => itemTime(b) - itemTime(a));
+  const matchedNews = matchedNewsAll.slice(0, 5);
 
   const matchedQuakes = card.quakeKm
     ? shallowQuakesNear(card.lat, card.lng, card.quakeKm, quakes)
@@ -173,14 +228,27 @@ export function buildCardView(
   const status: CrinkStatus =
     matchedQuakes.length > 0 || matchedNews.length > 0 ? "alert" : dataReady ? "steady" : "unknown";
 
-  const latestAt = matchedNews.length > 0 ? itemTime(matchedNews[0]!) || null : null;
-  const quakeRecent =
-    matchedQuakes.length > 0 ? matchedQuakes[0]!.at : 0;
+  const newsLatest = matchedNews.length > 0 ? itemTime(matchedNews[0]!) : 0;
+  const quakeLatest = matchedQuakes.length > 0 ? matchedQuakes[0]!.at : 0;
+  const latestAt = Math.max(newsLatest, quakeLatest) || null;
   const score =
     matchedQuakes.length * 4 +
     matchedNews.length * 2 +
     kindWeight(card.kind) +
     (reasons.length > 0 ? 1 : 0);
+
+  // 최근 72시간 안에 걸린 것만 "지금도 이어지는 동향"으로 센다
+  const since = now - CRINK_RECENT_WINDOW_MS;
+  const recentTimes: number[] = [];
+  for (const n of matchedNewsAll) {
+    const t = itemTime(n);
+    if (t > 0 && t >= since) recentTimes.push(t);
+  }
+  for (const q of matchedQuakes) {
+    if (q.at >= since) recentTimes.push(q.at);
+  }
+  const recentMatchCount = recentTimes.length;
+  const latestRecentAt = recentTimes.length > 0 ? Math.max(...recentTimes) : null;
 
   return {
     card,
@@ -188,7 +256,11 @@ export function buildCardView(
     reasons,
     news: matchedNews,
     quakes: matchedQuakes,
-    latestAt: latestAt ?? (quakeRecent || null),
+    latestAt,
+    baseline: card.baseline,
+    isTrend: isCrinkTrendBaseline(card.baseline),
+    recentMatchCount,
+    latestRecentAt,
     score,
   };
 }
@@ -200,21 +272,26 @@ export type CrinkDiplomacyView = {
   status: CrinkStatus;
   news: NewsStreamItem[];
   latestAt: number | null;
+  baseline: string;
+  isTrend: boolean;
+  recentMatchCount: number;
+  latestRecentAt: number | null;
   reasons: CrinkReason[];
 };
 
 export function buildDiplomacyView(
   card: CrinkDiplomacyCard,
   news: readonly NewsStreamItem[] | null,
+  now: number = Date.now(),
 ): CrinkDiplomacyView {
   const newsList = news ?? [];
-  const matched = newsList
+  const matchedAll = newsList
     .filter((n) => {
       const text = `${n.title ?? ""} ${n.titleKo ?? ""} ${n.summary ?? ""} ${n.bodyKo ?? ""}`;
       return matchesKeywords(text, card.keywords);
     })
-    .sort((a, b) => itemTime(b) - itemTime(a))
-    .slice(0, 4);
+    .sort((a, b) => itemTime(b) - itemTime(a));
+  const matched = matchedAll.slice(0, 4);
   const dataReady = news != null;
   const status: CrinkStatus = matched.length > 0 ? "alert" : dataReady ? "steady" : "unknown";
   const reasons: CrinkReason[] = matched.slice(0, 2).map((n) => ({
@@ -222,13 +299,33 @@ export function buildDiplomacyView(
     ko: `${(n.publisher || n.source || "보도").trim()} 보도`,
     en: `${(n.publisher || n.source || "Reporting").trim()} report`,
   }));
+  const since = now - CRINK_RECENT_WINDOW_MS;
+  const recentTimes = matchedAll.map((n) => itemTime(n)).filter((t) => t > 0 && t >= since);
   return {
     card,
     status,
     news: matched,
-    latestAt: matched.length > 0 ? itemTime(matched[0]!) || null : null,
+    latestAt: matchedAll.length > 0 ? itemTime(matchedAll[0]!) || null : null,
+    baseline: card.baseline,
+    isTrend: isCrinkTrendBaseline(card.baseline),
+    recentMatchCount: recentTimes.length,
+    latestRecentAt: recentTimes.length > 0 ? Math.max(...recentTimes) : null,
     reasons,
   };
+}
+
+/** 최신 외교 동향 → 기준 시점 → 최근 매칭 건수 → 최신 시각 순 */
+export function compareCrinkDiplomacyViews(a: CrinkDiplomacyView, b: CrinkDiplomacyView): number {
+  if (a.isTrend !== b.isTrend) return a.isTrend ? -1 : 1;
+  const base = crinkBaselineMonth(b.baseline) - crinkBaselineMonth(a.baseline);
+  if (base !== 0) return base;
+  if (b.recentMatchCount !== a.recentMatchCount) return b.recentMatchCount - a.recentMatchCount;
+  if ((b.latestRecentAt ?? 0) !== (a.latestRecentAt ?? 0)) return (b.latestRecentAt ?? 0) - (a.latestRecentAt ?? 0);
+  return (b.latestAt ?? 0) - (a.latestAt ?? 0);
+}
+
+export function sortCrinkDiplomacyViews(views: readonly CrinkDiplomacyView[]): CrinkDiplomacyView[] {
+  return [...views].sort(compareCrinkDiplomacyViews);
 }
 
 /* ── 고위급 이상 동정 ───────────────────────────────────────── */
@@ -244,6 +341,8 @@ export type CrinkLeaderWatchView = {
   /** 최근 보도에서 이 인물이 잡혔는지 */
   mentioned: boolean;
   news: NewsStreamItem[];
+  /** 조직도에 이미 검증된 본인 사진. 없으면 null → 이니셜 배지로 대신한다 */
+  photo: string | null;
 };
 
 export function buildLeaderWatch(
@@ -275,6 +374,7 @@ export function buildLeaderWatch(
       kind: w.kind,
       mentioned: matched.length > 0,
       news: matched,
+      photo: leader.photo ?? null,
     });
   }
   // 최근 보도에 잡힌 인물을 앞으로
@@ -314,13 +414,10 @@ export function buildCrinkWatchBoard(args: {
   const quakes = args.quakes ?? null;
   const now = args.now ?? Date.now();
 
-  const cards = CRINK_WATCH_CARDS.map((card) => buildCardView(card, news, quakes));
+  const cards = CRINK_WATCH_CARDS.map((card) => buildCardView(card, news, quakes, now));
 
-  const ranked = [...cards].sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    if ((b.latestAt ?? 0) !== (a.latestAt ?? 0)) return (b.latestAt ?? 0) - (a.latestAt ?? 0);
-    return 0;
-  });
+  // 최신 동향 카드 우선 (기준 시점 → 최근 72시간 매칭 → 최신 시각 → 점수)
+  const ranked = sortCrinkCardViews(cards);
   const hero = ranked[0] ?? cards[0]!;
 
   const pulses = {} as Record<CrinkCountryId, CrinkPulse>;
@@ -332,7 +429,7 @@ export function buildCrinkWatchBoard(args: {
       if (v.latestAt == null) return max;
       return max == null || v.latestAt > max ? v.latestAt : max;
     }, null);
-    const top = [...rows].sort((a, b) => b.score - a.score || (b.latestAt ?? 0) - (a.latestAt ?? 0))[0] ?? null;
+    const top = sortCrinkCardViews(rows)[0] ?? null;
     pulses[c.id] = {
       country: c.id,
       status: alerts > 0 ? "alert" : dataReady ? "steady" : "unknown",
@@ -343,7 +440,7 @@ export function buildCrinkWatchBoard(args: {
     };
   }
 
-  const diplomacy = CRINK_DIPLOMACY_CARDS.map((c) => buildDiplomacyView(c, news));
+  const diplomacy = CRINK_DIPLOMACY_CARDS.map((c) => buildDiplomacyView(c, news, now));
   const leadership = buildLeaderWatch(news);
 
   const shallowQuakes: Array<{ quake: UsgsQuakeRow; cardId: string }> = [];
@@ -376,11 +473,11 @@ export function buildCrinkWatchBoard(args: {
 }
 
 export function cardViewsByCountry(board: CrinkWatchBoard, country: CrinkCountryId): CrinkCardView[] {
-  return board.cards.filter((v) => v.card.country === country);
+  return sortCrinkCardViews(board.cards.filter((v) => v.card.country === country));
 }
 
 export function diplomacyBySide(board: CrinkWatchBoard, side: CrinkDiplomacySide): CrinkDiplomacyView[] {
-  return board.diplomacy.filter((v) => v.card.side === side);
+  return sortCrinkDiplomacyViews(board.diplomacy.filter((v) => v.card.side === side));
 }
 
 /** 자산 칩이 걸린 카드 — 어느 카드가 이 자산을 같이 보는지 */
