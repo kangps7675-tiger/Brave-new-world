@@ -30,6 +30,7 @@ import { ImmersionDigitalClock } from "@/components/ImmersionDigitalClock";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { openDeepReport } from "@/lib/deepReportOpen";
+import { openProEarlyBirdModal, requestEmailLeadPrompt } from "@/lib/betaFunnel";
 
 export interface DashboardTopChromeProps {
   intelSheetOpen: boolean;
@@ -449,6 +450,22 @@ export function DashboardTopChrome({
                       </button>
                     ) : null}
 
+                    {/* 알림·브리핑 손잡이 — A4 횟수와 상관없이 한 줄 이메일 리드 배너를 지금 띄운다 */}
+                    <button
+                      type="button"
+                      id="email-lead-prompt-open"
+                      onClick={() => {
+                        requestEmailLeadPrompt();
+                        closeMenu();
+                      }}
+                      className={menuItem}
+                      aria-haspopup="dialog"
+                      aria-label={en ? "Get alerts and the morning briefing" : "알림·브리핑 받기"}
+                    >
+                      <LineIcon name="mail" />
+                      <span>{en ? "Alerts & briefing" : "알림·브리핑 받기"}</span>
+                    </button>
+
                     {/* 다른 화면으로 나가는 문 — 상단 스트립을 걷어 내고 여기로 모았다 */}
                     <div className="flex flex-wrap items-center gap-1 border-t border-cv-termLine pt-1.5">
                       <ExitLinks
@@ -520,6 +537,24 @@ export function DashboardTopChrome({
                * (headless) 숨은 자리에 마운트해 두고 보드 안 「전체 창」이 연다. 독이 숨는
                * 컴팩트 화면에서는 예전처럼 이 자리의 칩이 전체 창을 연다.
                */}
+              {/* 베타 퍼널 4단 — 눈에 띄지 않는 PRO · EARLY BIRD 배지. 누르면 얼리버드·Pro 비교 창 */}
+              <button
+                type="button"
+                data-beta-pro-badge
+                onClick={() => openProEarlyBirdModal()}
+                aria-label={
+                  en
+                    ? "Beta Early Bird — $29/mo for the first 2 months, $49/mo after"
+                    : "베타 얼리버드 — 첫 2개월 $29/월, 이후 $49/월"
+                }
+                className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-cv-amber/50 bg-cv-amber/10 px-1.5 py-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-amberText transition hover:border-cv-amber hover:bg-cv-amber/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+              >
+                <span>PRO</span>
+                <span aria-hidden className="text-[#22d3ee]">
+                  {"//"}
+                </span>
+                <span className="text-cv-termText2">{isCompactUi ? "$29" : "EARLY BIRD $29"}</span>
+              </button>
               {polymarketChip ? (
                 <div className={isCompactUi ? "flex items-center" : "hidden"} data-polymarket-topbar-host>
                   {polymarketChip}

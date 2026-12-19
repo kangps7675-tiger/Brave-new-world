@@ -9,6 +9,7 @@ import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import { isMostlyEnglish } from "@/lib/koreanTranslate";
+import { recordA4Open } from "@/lib/betaFunnel";
 
 export { safeHttpUrl };
 
@@ -220,6 +221,8 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
    */
   useEffect(() => {
     if (open && !wasOpenRef.current) emitOfficialRecordTelegraphSound();
+    // 베타 퍼널 2단 — A4 1차 원문을 연 횟수를 이 기기에 센다(3번째에 한 줄 이메일 리드 배너)
+    if (open && !wasOpenRef.current) recordA4Open();
     wasOpenRef.current = open;
   }, [open]);
 

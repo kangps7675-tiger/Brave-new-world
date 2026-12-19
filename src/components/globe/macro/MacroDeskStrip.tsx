@@ -5,6 +5,7 @@ import { useMacroDeskFeed } from "@/components/globe/macro/useMacroDeskFeed";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { ProFeatureGate } from "@/components/beta/ProFeatureGate";
 import {
   formatMacroDeskDelta,
   formatMacroDeskValue,
@@ -820,7 +821,16 @@ function ComponentSeriesRow({ series, en }: { series: MacroDeskSeries; en: boole
   );
 }
 
-function IndicatorDetail({ indicator, en }: { indicator: MacroDeskIndicator; en: boolean }) {
+function IndicatorDetail({
+  indicator,
+  en,
+  tasteLock = false,
+}: {
+  indicator: MacroDeskIndicator;
+  en: boolean;
+  /** 베타 퍼널 3단 — 실제 지표 줄·머리글은 보여 주고, 래더·1년 추이 이하만 잠근다 */
+  tasteLock?: boolean;
+}) {
   if (!indicator.ok) {
     return (
       <div
@@ -838,92 +848,145 @@ function IndicatorDetail({ indicator, en }: { indicator: MacroDeskIndicator; en:
   const componentSeries = indicator.series.filter((s) => !ladderSourceIds.has(s.sourceId));
   const chartSeries = macroChartSeriesFor(indicator);
 
+  const ladderHeader = (ladder: MacroDeskIndicator["ladders"][number]) => {
+    const series = indicator.series.find((s) => s.sourceId === ladder.sourceId);
+    const sourceTitle = sourceTitleFor(ladder.sourceId, en);
+    const cadence = series ? MACRO_DESK_CADENCE[series.cadenceId] : null;
+    return (
+      <>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 border-b border-cv-termLine/20 pb-0.5">
+          <span className={`min-w-0 truncate ${DESK_LABEL}`}>{en ? ladder.labelEn : ladder.labelKo}</span>
+          <span className="flex shrink-0 items-baseline gap-1.5">
+            {series?.date ? (
+              <span className={`${DESK_NUM} text-micro text-cv-termMuted`}>{series.date}</span>
+            ) : null}
+            {cadence ? (
+              <span
+                data-macro-desk-cadence={cadence.id}
+                title={en ? cadence.longEn : cadence.longKo}
+                className="whitespace-nowrap font-mono text-micro text-cv-termMuted"
+              >
+                {en ? cadence.shortEn : cadence.shortKo}
+              </span>
+            ) : null}
+            {series ? <SourceLink href={series.sourceUrl} title={sourceTitle} en={en} /> : null}
+          </span>
+        </div>
+        {series?.weeklyChange != null ? (
+          <div className={`${DESK_NUM} pt-0.5 text-right text-micro text-cv-termMuted`}>
+            {en ? "1w" : "전주"} {formatMacroDeskDelta(series.weeklyChange, series.unit, series.digits)}
+          </div>
+        ) : null}
+      </>
+    );
+  };
+
+  const chartBlock =
+    chartSeries.length > 0 ? (
+      <div data-macro-desk-chart-block={indicator.id}>
+        <div className="flex items-baseline justify-between gap-2 border-b border-cv-termLine/20 pb-0.5">
+          <span className={DESK_LABEL}>{en ? "1Y trend" : "1년 추이"}</span>
+          <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
+            {chartSeries.length}
+            {en ? " series" : "개 계열"}
+          </span>
+        </div>
+        <MacroDeskChart chartId={indicator.id} series={chartSeries} en={en} />
+      </div>
+    ) : null;
+
+  const componentBlock =
+    componentSeries.length > 0 ? (
+      <div className="divide-y divide-cv-termLine/20" data-macro-desk-components={indicator.id}>
+        {componentSeries.map((series) => (
+          <ComponentSeriesRow key={series.sourceId} series={series} en={en} />
+        ))}
+      </div>
+    ) : null;
+
+  const timingBlock = (
+    <div className="border-t border-cv-termLine/20 pt-1" data-macro-desk-timing={indicator.id}>
+      <p className={DESK_LABEL}>{en ? "Release cadence · delay" : "발표 주기 · 지연"}</p>
+      <ul className="mt-0.5 space-y-0.5">
+        {indicator.series.map((series) => {
+          const label = SERIES_LABEL[series.sourceId] ?? { ko: series.sourceId, en: series.sourceId };
+          const cadence = MACRO_DESK_CADENCE[series.cadenceId];
+          return (
+            <li
+              key={series.sourceId}
+              data-macro-desk-timing-source={series.sourceId}
+              className="text-micro leading-snug text-cv-termMuted"
+            >
+              <span className="text-cv-text2">{en ? label.en : label.ko}</span>
+              {" · "}
+              {en ? cadence.longEn : cadence.longKo}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+
+  const ladderNote = (
+    <p className="text-micro leading-snug text-cv-termMuted" data-macro-desk-ladder-note>
+      {en
+        ? "Regime ladder rows are the last year's observed highs/lows, percentiles and regime lines. Bar length = share of days at or beyond that level — not live order-book depth."
+        : "레짐 래더 줄은 최근 1년 관측 최고·최저·분위수와 임계선입니다. 막대는 그 수준 이상·이하에 머문 날의 비율이며 실시간 호가 잔량이 아닙니다."}
+    </p>
+  );
+
+  if (tasteLock) {
+    /* 잠겨 있어도 보이는 것 — 래더 머리글(지표 이름·기준일·발표 주기·원문·전주 변화)은 실제 값 그대로 */
+    const preview = (
+      <div className="space-y-1" data-macro-desk-preview={indicator.id}>
+        {indicator.ladders.map((ladder) => (
+          <div key={ladder.sourceId} data-macro-desk-ladder-head={ladder.sourceId}>
+            {ladderHeader(ladder)}
+          </div>
+        ))}
+      </div>
+    );
+
+    return (
+      <div
+        className="space-y-2 border-t border-cv-termLine/20 bg-cv-termPanel/30 px-2.5 pb-2 pt-1.5"
+        data-macro-desk-detail={indicator.id}
+        data-macro-desk-taste-lock="1"
+      >
+        <ProFeatureGate lang={en ? "en" : "ko"} feature={`macro-desk-${indicator.id}`} preview={preview}>
+          {indicator.ladders.map((ladder) => (
+            <div key={ladder.sourceId} data-macro-desk-ladder-block={ladder.sourceId}>
+              <RegimeLadder ladder={ladder} en={en} />
+            </div>
+          ))}
+          {chartBlock}
+          {componentBlock}
+        </ProFeatureGate>
+        {timingBlock}
+        {ladderNote}
+      </div>
+    );
+  }
+
   return (
     <div
       className="space-y-2 border-t border-cv-termLine/20 bg-cv-termPanel/30 px-2.5 pb-2 pt-1.5"
       data-macro-desk-detail={indicator.id}
     >
-      {indicator.ladders.map((ladder) => {
-        const series = indicator.series.find((s) => s.sourceId === ladder.sourceId);
-        const sourceTitle = sourceTitleFor(ladder.sourceId, en);
-        const cadence = series ? MACRO_DESK_CADENCE[series.cadenceId] : null;
-        return (
-          <div key={ladder.sourceId} data-macro-desk-ladder-block={ladder.sourceId}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 border-b border-cv-termLine/20 pb-0.5">
-              <span className={`min-w-0 truncate ${DESK_LABEL}`}>{en ? ladder.labelEn : ladder.labelKo}</span>
-              <span className="flex shrink-0 items-baseline gap-1.5">
-                {series?.date ? (
-                  <span className={`${DESK_NUM} text-micro text-cv-termMuted`}>{series.date}</span>
-                ) : null}
-                {cadence ? (
-                  <span
-                    data-macro-desk-cadence={cadence.id}
-                    title={en ? cadence.longEn : cadence.longKo}
-                    className="whitespace-nowrap font-mono text-micro text-cv-termMuted"
-                  >
-                    {en ? cadence.shortEn : cadence.shortKo}
-                  </span>
-                ) : null}
-                {series ? <SourceLink href={series.sourceUrl} title={sourceTitle} en={en} /> : null}
-              </span>
-            </div>
-            {series?.weeklyChange != null ? (
-              <div className={`${DESK_NUM} pt-0.5 text-right text-micro text-cv-termMuted`}>
-                {en ? "1w" : "전주"} {formatMacroDeskDelta(series.weeklyChange, series.unit, series.digits)}
-              </div>
-            ) : null}
-            <RegimeLadder ladder={ladder} en={en} />
-          </div>
-        );
-      })}
-
-      {chartSeries.length > 0 ? (
-        <div data-macro-desk-chart-block={indicator.id}>
-          <div className="flex items-baseline justify-between gap-2 border-b border-cv-termLine/20 pb-0.5">
-            <span className={DESK_LABEL}>{en ? "1Y trend" : "1년 추이"}</span>
-            <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
-              {chartSeries.length}
-              {en ? " series" : "개 계열"}
-            </span>
-          </div>
-          <MacroDeskChart chartId={indicator.id} series={chartSeries} en={en} />
+      {indicator.ladders.map((ladder) => (
+        <div key={ladder.sourceId} data-macro-desk-ladder-block={ladder.sourceId}>
+          {ladderHeader(ladder)}
+          <RegimeLadder ladder={ladder} en={en} />
         </div>
-      ) : null}
+      ))}
 
-      {componentSeries.length > 0 ? (
-        <div className="divide-y divide-cv-termLine/20" data-macro-desk-components={indicator.id}>
-          {componentSeries.map((series) => (
-            <ComponentSeriesRow key={series.sourceId} series={series} en={en} />
-          ))}
-        </div>
-      ) : null}
+      {chartBlock}
 
-      <div className="border-t border-cv-termLine/20 pt-1" data-macro-desk-timing={indicator.id}>
-        <p className={DESK_LABEL}>{en ? "Release cadence · delay" : "발표 주기 · 지연"}</p>
-        <ul className="mt-0.5 space-y-0.5">
-          {indicator.series.map((series) => {
-            const label = SERIES_LABEL[series.sourceId] ?? { ko: series.sourceId, en: series.sourceId };
-            const cadence = MACRO_DESK_CADENCE[series.cadenceId];
-            return (
-              <li
-                key={series.sourceId}
-                data-macro-desk-timing-source={series.sourceId}
-                className="text-micro leading-snug text-cv-termMuted"
-              >
-                <span className="text-cv-text2">{en ? label.en : label.ko}</span>
-                {" · "}
-                {en ? cadence.longEn : cadence.longKo}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {componentBlock}
 
-      <p className="text-micro leading-snug text-cv-termMuted" data-macro-desk-ladder-note>
-        {en
-          ? "Regime ladder rows are the last year's observed highs/lows, percentiles and regime lines. Bar length = share of days at or beyond that level — not live order-book depth."
-          : "레짐 래더 줄은 최근 1년 관측 최고·최저·분위수와 임계선입니다. 막대는 그 수준 이상·이하에 머문 날의 비율이며 실시간 호가 잔량이 아닙니다."}
-      </p>
+      {timingBlock}
+
+      {ladderNote}
     </div>
   );
 }
@@ -933,11 +996,13 @@ function IndicatorRow({
   en,
   expanded,
   onToggle,
+  tasteLock = false,
 }: {
   indicator: MacroDeskIndicator;
   en: boolean;
   expanded: boolean;
   onToggle: () => void;
+  tasteLock?: boolean;
 }) {
   const meta = INDICATOR_TITLE[indicator.id];
   const headline = indicatorHeadline(indicator, en);
@@ -993,7 +1058,7 @@ function IndicatorRow({
           {expanded ? "▾" : "▸"}
         </span>
       </button>
-      {expanded ? <IndicatorDetail indicator={indicator} en={en} /> : null}
+      {expanded ? <IndicatorDetail indicator={indicator} en={en} tasteLock={tasteLock} /> : null}
     </li>
   );
 }
@@ -1006,6 +1071,8 @@ export type MacroDeskBodyProps = {
   onToggle: () => void;
   expanded: readonly MacroDeskIndicatorId[];
   onToggleIndicator: (id: MacroDeskIndicatorId) => void;
+  /** 베타 퍼널 3단 맛보기 잠금 — 지표 줄은 그대로, 펼친 상세(래더·1년 추이)만 잠근다 */
+  tasteLock?: boolean;
 };
 
 /** 받은 값만 그리는 몸통 — 테스트가 고정 자료로 접힌·펼친 모습을 직접 그려 본다 */
@@ -1017,6 +1084,7 @@ export function MacroDeskBody({
   onToggle,
   expanded,
   onToggleIndicator,
+  tasteLock = false,
 }: MacroDeskBodyProps) {
   const en = lang === "en";
   const indicators = payload?.indicators ?? [];
@@ -1089,6 +1157,7 @@ export function MacroDeskBody({
                   en={en}
                   expanded={expanded.includes(indicator.id)}
                   onToggle={() => onToggleIndicator(indicator.id)}
+                  tasteLock={tasteLock}
                 />
               ))}
             </ul>
@@ -1118,6 +1187,7 @@ export function MacroDeskStrip({ lang }: { lang: LabelLanguage }) {
       onToggle={() => setOpen((value) => !value)}
       expanded={expanded}
       onToggleIndicator={toggleIndicator}
+      tasteLock
     />
   );
 }

@@ -1,0 +1,272 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it } from "vitest";
+import { ProFeatureGate } from "@/components/beta/ProFeatureGate";
+import { ProEarlyBirdModal } from "@/components/beta/ProEarlyBirdModal";
+import { EmailLeadBanner } from "@/components/beta/EmailLeadBanner";
+
+const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
+
+const PREV_POLAR = process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+
+afterEach(() => {
+  if (PREV_POLAR === undefined) delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+  else process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = PREV_POLAR;
+});
+
+function gate(opts: { en?: boolean; unlocked?: boolean } = {}): string {
+  return renderToStaticMarkup(
+    createElement(
+      ProFeatureGate,
+      {
+        lang: opts.en ? "en" : "ko",
+        feature: "demo-panel",
+        preview: createElement("span", { "data-demo-preview": "1" }, "TOP METRIC 42"),
+        unlocked: opts.unlocked,
+      },
+      createElement("span", { "data-demo-locked": "1" }, "FULL HISTORY"),
+    ),
+  );
+}
+
+function modal(opts: { open?: boolean; en?: boolean } = {}): string {
+  return renderToStaticMarkup(
+    createElement(ProEarlyBirdModal, {
+      open: opts.open ?? true,
+      lang: opts.en ? "en" : "ko",
+      onClose: () => {},
+    }),
+  );
+}
+
+describe("ProFeatureGate — 베타 Pro 맛보기 잠금", () => {
+  it("잠겨 있으면 실제 상단 지표(preview)는 보이고 전체 이력(children)은 잠금 줄 뒤로 간다", () => {
+    const html = gate();
+    expect(html).toContain('data-pro-gate="demo-panel"');
+    expect(html).toContain('data-pro-gate-state="locked"');
+    expect(html).toContain("data-demo-preview");
+    expect(html).toContain("TOP METRIC 42");
+    expect(html).not.toContain("data-demo-locked");
+    expect(html).not.toContain("FULL HISTORY");
+    expect(html).toContain('data-pro-lock-footer="demo-panel"');
+    expect(html).toContain("전체 이력 · 드릴다운 잠금");
+    expect(html).toContain("BETA PRO PREVIEW");
+  });
+
+  it("열려 있으면 잠금 줄 없이 상단 지표와 전체 이력을 함께 그린다", () => {
+    const html = gate({ unlocked: true });
+    expect(html).toContain('data-pro-gate-state="open"');
+    expect(html).toContain("TOP METRIC 42");
+    expect(html).toContain("FULL HISTORY");
+    expect(html).not.toContain("data-pro-lock-footer");
+    expect(html).not.toContain("베타 테스터 무료 열기");
+  });
+
+  it("로컬 저장소가 없는 SSR 에서도 잠김이 기본값이다", () => {
+    expect(gate()).toContain('data-pro-gate-state="locked"');
+  });
+
+  it("체크아웃 주소가 없으면 베타 테스터 무료 열기와 얼리버드 예약을 둘 다 보여 준다", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = gate();
+    expect(html).toContain("베타 테스터 무료 열기");
+    expect(html).toContain("얼리버드 $29 예약");
+    expect(html).toContain('data-pro-beta-unlock="demo-panel"');
+    expect(html).toContain('data-pro-earlybird-open="demo-panel"');
+  });
+
+  it("체크아웃 주소가 있으면 EARLY BIRD $29/mo 단추만 연다", () => {
+    process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_early";
+    const html = gate();
+    expect(html).toContain("EARLY BIRD $29/mo");
+    expect(html).not.toContain("베타 테스터 무료 열기");
+    expect(html).not.toContain("data-pro-beta-unlock");
+  });
+
+  it("영어 화면에는 한국어가 새지 않는다", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = gate({ en: true });
+    expect(html).toContain("Full history · drill-down locked");
+    expect(html).toContain("Open free as a beta tester");
+    expect(html).toContain("Reserve Early Bird $29");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("잠금 줄의 단추는 기기 저장소만 건드린다 — 서버로 아무것도 보내지 않는다", () => {
+    const src = read("src/components/beta/ProFeatureGate.tsx");
+    expect(src).toContain("unlockProPreview()");
+    expect(src).toContain("openProEarlyBirdModal()");
+    expect(src).not.toContain("fetch(");
+  });
+});
+
+describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () => {
+  it("닫혀 있으면 아무것도 그리지 않는다", () => {
+    expect(modal({ open: false })).toBe("");
+  });
+
+  it("확정 가격을 그대로 적는다 — 첫 2개월 $29/월 → 이후 $49/월", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = modal();
+    expect(html).toContain("data-pro-earlybird-modal");
+    expect(html).toContain('data-earlybird-mode="waitlist"');
+    expect(html).toContain("$29");
+    expect(html).toContain("첫 2개월");
+    expect(html).toContain("$49");
+    expect(html).toContain("베타 얼리버드 — Pro 요금제");
+    expect(html).toContain("Beta Pro");
+  });
+
+  it("무료와 베타 Pro가 무엇을 주고 무엇을 잠그는지 줄로 적는다", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = modal();
+    expect(html).toContain('data-earlybird-row="free"');
+    expect(html).toContain('data-earlybird-row="pro"');
+    expect(html).toContain("1차 공식 원문 A4");
+    expect(html).toContain("달러 유동성 · COT 전체 목록");
+    expect(html).toContain("매크로 데스크 레짐 래더 · 1년 추이");
+  });
+
+  it("체크아웃 링크가 없으면 이메일 예약 폼을 띄운다 — 주소·동의·숨은 칸", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = modal();
+    expect(html).toContain("data-earlybird-waitlist");
+    expect(html).toContain("data-earlybird-form");
+    expect(html).toContain('name="email"');
+    expect(html).toContain('name="cv_hp_ref"');
+    expect(html).toContain("이메일 수집·이용에 동의합니다");
+    expect(html).toContain("얼리버드 $29 예약");
+    expect(html).not.toContain("data-earlybird-checkout");
+  });
+
+  it("체크아웃 링크가 있으면 Polar.sh 체크아웃 단추를 띄우고 예약 폼은 숨긴다", () => {
+    process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_early";
+    const html = modal();
+    expect(html).toContain('data-earlybird-mode="checkout"');
+    expect(html).toContain("data-earlybird-checkout");
+    expect(html).toContain('data-earlybird-checkout-link');
+    expect(html).toContain('href="https://buy.polar.sh/polar_cl_early"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain("Polar.sh에서 얼리버드 시작");
+    expect(html).not.toContain("data-earlybird-form");
+  });
+
+  it("위험한 체크아웃 주소는 링크로 그리지 않는다", () => {
+    process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL = "javascript:alert(1)";
+    const html = modal();
+    expect(html).toContain('data-earlybird-mode="waitlist"');
+    expect(html).not.toContain("javascript:alert");
+    expect(html).not.toContain("data-earlybird-checkout-link");
+  });
+
+  it("영어 화면에는 한국어가 새지 않는다", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = modal({ en: true });
+    expect(html).toContain("first 2 months");
+    expect(html).toContain("Reserve Early Bird $29");
+    expect(html).toContain("Dollar liquidity · full COT list");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("예약은 기존 /api/email/subscribe 로 consent:true · tier:\"earlybird\" 를 보낸다", () => {
+    const src = read("src/components/beta/ProEarlyBirdModal.tsx");
+    expect(src).toContain('fetch("/api/email/subscribe"');
+    expect(src).toContain("consent: true");
+    expect(src).toContain('tier: "earlybird"');
+    expect(src).toContain("markEarlyBirdReserved()");
+    expect(src).toContain("useDialog");
+  });
+});
+
+describe("EmailLeadBanner — 한 줄 이메일 리드", () => {
+  it("한국어 배너 문구와 받기·닫기 단추", () => {
+    const html = renderToStaticMarkup(
+      createElement(EmailLeadBanner, { lang: "ko", onOpenSignup: () => {}, forceOpen: true }),
+    );
+    expect(html).toContain("data-email-lead-banner");
+    expect(html).toContain("매일 아침 Polymarket 급변 3건 + 1차 원문 A4 브리핑 받기");
+    expect(html).toContain("data-email-lead-accept");
+    expect(html).toContain("data-email-lead-dismiss");
+    expect(html).toContain("받기 →");
+    expect(html).toContain("7일간 닫기");
+  });
+
+  it("영어 배너에는 한국어가 새지 않는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(EmailLeadBanner, { lang: "en", onOpenSignup: () => {}, forceOpen: true }),
+    );
+    expect(html).toContain("Morning email: 3 Polymarket jumps + primary-source A4 dispatches");
+    expect(html).toContain("Dismiss for 7 days");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("배너는 모달이 아니다 — aria-modal 을 쓰지 않는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(EmailLeadBanner, { lang: "ko", onOpenSignup: () => {}, forceOpen: true }),
+    );
+    expect(html).not.toContain("aria-modal");
+    expect(html).toContain('role="region"');
+  });
+
+  it("조건이 맞지 않으면 그리지 않는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(EmailLeadBanner, { lang: "ko", onOpenSignup: () => {} }),
+    );
+    expect(html).toBe("");
+    expect(html).not.toContain("data-email-lead-banner");
+  });
+
+  it("받기는 기존 메일 신청 창을 열고, 닫기는 7일 쿨다운을 건다", () => {
+    const src = read("src/components/beta/EmailLeadBanner.tsx");
+    expect(src).toContain("markEmailLeadHandled();");
+    expect(src).toContain("onOpenSignup();");
+    expect(src).toContain("dismissEmailLeadPrompt()");
+  });
+});
+
+describe("베타 퍼널 배선 — 이 화면 저 화면 같은 상태를 쓴다", () => {
+  it("A4 공식 원문 창을 열 때마다 연 횟수를 센다", () => {
+    const src = read("src/components/globe/OfficialRecordA4Modal.tsx");
+    expect(src).toContain('import { recordA4Open } from "@/lib/betaFunnel";');
+    expect(src.match(/recordA4Open\(\)/g)?.length).toBe(1);
+  });
+
+  it("구독 API 는 얼리버드 표(tier)를 그대로 워커에 넘긴다", () => {
+    const src = read("src/app/api/email/subscribe/route.ts");
+    expect(src).toContain("tier?: unknown;");
+    expect(src).toContain("tier: typeof body.tier");
+  });
+
+  it("데스크톱·모바일 매크로 패널이 같은 tasteLock 을 쓴다", () => {
+    expect(read("src/components/globe/macro/MacroDeskStrip.tsx")).toContain("tasteLock");
+    expect(read("src/components/globe/macro/LiquidityCotStrip.tsx")).toContain("tasteLock");
+    const mobile = read("src/components/mobile/MobileMarketDesk.tsx");
+    expect(mobile.match(/tasteLock/g)?.length).toBe(2);
+  });
+
+  it("상단 크롬에 PRO · EARLY BIRD $29 배지와 알림·브리핑 손잡이가 있다", () => {
+    const chrome = read("src/components/globe/DashboardTopChrome.tsx");
+    expect(chrome).toContain("data-beta-pro-badge");
+    expect(chrome).toContain("openProEarlyBirdModal()");
+    expect(chrome).toContain("EARLY BIRD $29");
+    expect(chrome).toContain("requestEmailLeadPrompt()");
+    expect(chrome).toContain("알림·브리핑 받기");
+  });
+
+  it("GlobeDashboard 가 퍼널 자리를 지구본 전역에 한 번만 둔다", () => {
+    const dash = read("src/components/GlobeDashboard.tsx");
+    expect(dash).toContain('import("@/components/beta/BetaFunnelHost")');
+    expect(dash.match(/<BetaFunnelHost/g)?.length).toBe(1);
+    expect(dash).toContain("onOpenBriefingSignup={() => setBriefingSignupOpen(true)}");
+  });
+
+  it("호스트는 이메일 배너와 얼리버드 창을 같은 상태로 연다", () => {
+    const src = read("src/components/beta/BetaFunnelHost.tsx");
+    expect(src).toContain("<EmailLeadBanner");
+    expect(src).toContain("<ProEarlyBirdModal");
+    expect(src).toContain("snapshot.proModalOpen");
+    expect(src).toContain("closeProEarlyBirdModal");
+  });
+});

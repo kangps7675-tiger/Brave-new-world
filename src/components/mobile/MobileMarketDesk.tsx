@@ -774,6 +774,7 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
           loading={liq.loading}
           open={openMacro.liquidity}
           onToggle={() => selectMacroFold("liquidity")}
+          tasteLock
         />
       </div>
 
@@ -788,6 +789,7 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
           onToggleIndicator={(id) =>
             setMacroExpanded((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]))
           }
+          tasteLock
         />
       </div>
 

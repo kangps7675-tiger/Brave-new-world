@@ -279,6 +279,7 @@ function render(over: Partial<MacroDeskBodyProps> = {}): string {
       onToggle: () => {},
       expanded: [],
       onToggleIndicator: () => {},
+      tasteLock: false,
       ...over,
     }),
   );
@@ -546,5 +547,49 @@ describe("차트 기하와 머리글 문구", () => {
       primary: "2.14% · 구리/금 0.001487",
       secondary: "",
     });
+  });
+});
+
+describe("베타 퍼널 3단 · 매크로 데스크 맛보기 잠금(tasteLock)", () => {
+  it("지표 줄은 그대로이고, 펼친 상세의 래더·1년 추이는 잠금 줄 뒤로 간다", () => {
+    const html = render({ expanded: ["liquidity"], tasteLock: true });
+    // 실제 상단 지표(무료) — 지표 줄 값·레짐·미니 추세선
+    expect(html).toContain('data-macro-desk-row="liquidity"');
+    expect(html).toContain("$5.70T");
+    expect(html).toContain("data-macro-desk-value");
+    // 잠금 미리보기 — 래더 머리글(지표 이름·기준일·발행 주기·원문·전주 변화)
+    expect(html).toContain('data-macro-desk-preview="liquidity"');
+    expect(html).toContain('data-macro-desk-ladder-head="derived-net-liquidity"');
+    expect(html).toContain("2026-12-18");
+    // 잠금 줄
+    expect(html).toContain('data-pro-gate="macro-desk-liquidity"');
+    expect(html).toContain('data-pro-gate-state="locked"');
+    expect(html).toContain('data-pro-lock-footer="macro-desk-liquidity"');
+    // 잠긴 쪽(래더 줄·차트·구성 계열)은 그리지 않는다
+    expect(html).not.toContain("data-macro-desk-chart-block");
+    expect(html).not.toContain('data-macro-desk-components="liquidity"');
+    expect(html).not.toContain("data-macro-desk-ladder-block");
+    // 발표 주기·지연과 래더 설명은 사실 정보라 잠그지 않는다
+    expect(html).toContain('data-macro-desk-timing="liquidity"');
+    expect(html).toContain("data-macro-desk-ladder-note");
+  });
+
+  it("펼치지 않은 지표에는 잠금 줄이 없다", () => {
+    const html = render({ expanded: ["liquidity"], tasteLock: true });
+    expect(html).toContain('data-pro-gate="macro-desk-liquidity"');
+    expect(html).not.toContain('data-pro-gate="macro-desk-risk"');
+  });
+
+  it("tasteLock 이 없으면 예전처럼 래더와 차트를 전부 그린다", () => {
+    const html = render({ expanded: ["liquidity"] });
+    expect(html).toContain("data-macro-desk-chart-block");
+    expect(html).toContain("data-macro-desk-ladder-block");
+    expect(html).not.toContain("data-pro-gate");
+  });
+
+  it("홈 줄(접힌 줄) 요약·레짐은 잠금과 무관하게 그대로다", () => {
+    const html = render({ open: false, tasteLock: true });
+    expect(html).toContain("data-macro-desk-summary");
+    expect(html).not.toContain("data-pro-gate");
   });
 });
