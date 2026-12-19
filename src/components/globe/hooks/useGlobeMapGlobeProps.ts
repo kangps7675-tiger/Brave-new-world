@@ -26,6 +26,7 @@ import type {
 import type { GlobeTextureConfig } from "@/lib/mapStyles";
 import type { BasemapMode } from "@/lib/basemapMode";
 import type { BasemapTone } from "@/lib/basemapTone";
+import type { GlobeViewMode } from "@/lib/globeViewMode";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { AxisHubId } from "@/data/axisNetwork";
 import type { AirRaidFocusBox } from "@/lib/airRaidFocus";
@@ -153,6 +154,8 @@ export interface UseGlobeMapGlobePropsParams {
   showLeftPanel: boolean;
   globeTextures: GlobeTextureConfig;
   basemapMode: BasemapMode;
+  /** 지구본 보기 모드 — 인텔(기본)은 오버레이 모두, 지형은 인텔 오버레이를 숨긴다 */
+  globeViewMode?: GlobeViewMode;
   ultraLite: boolean;
   /** WebGL 컨텍스트가 죽었을 때(그래픽 메모리 부족 등) — 가벼운 모드로 내리는 데 쓴다 */
   onWebglContextLost?: () => void;
@@ -254,6 +257,45 @@ export interface UseGlobeMapGlobePropsParams {
 
 type GlobeMapPropsResult = Omit<PausedMapGlobeProps, "ref">;
 
+/** 빈 피처 모음 — 지형 모드에서 인텔 오버레이를 내릴 때 참조를 고정한다 */
+const EMPTY_GLOBE_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
+
+/**
+ * 지형 모드 — 지구본 위에 올라가는 인텔 마커·속보 핀·NASA 열점·함대·뉴스 마커·분쟁 면과
+ * 경로를 한꺼번에 내린다. 아래는 그대로 둔다:
+ *  - 체크박스 6개: 선박(AIS)·민항기/군용기 symbol·진영색 블록·우크라이나 전선·구름(`showClouds`)
+ *  - 야경(`showNightSide`)·바다 햇빛 반사(맵 레벨)·도시 라벨(`labelsData`)·천체 장식
+ *  - 국가 하늘 위에 호버할 수 있는 투명한 `country` 폴리곤
+ *
+ * props를 새로 만들어 돌려준다 — `selectGlobeMapProps` 캐시는 모드가 바뀔 때만 풀린다.
+ */
+export function hideIntelOverlaysForTerrain(props: GlobeMapPropsResult): GlobeMapPropsResult {
+  const polygons = (props.polygonsData as PolygonLayerFeature[] | undefined) ?? [];
+  return {
+    ...props,
+    // 속보 핀·사건 점·열점·타격·공습 링·히트맵·우선 경로·공습 강조 박스·미사일 사거리·도련선
+    pointsData: [],
+    firmsFiresData: [],
+    liveuaStrikesData: [],
+    flashNeonData: [],
+    eventCallout: null,
+    ringsData: [],
+    heatmapsData: [],
+    priorityPathsData: [],
+    focusFillGeoJson: null,
+    missileRangeFc: null,
+    showIslandChains: false,
+    showStrikeFlash: false,
+    // 뉴스 마커·함대·사상자·핵탄두 등 HTML 마커와 Safecast 계기
+    htmlElementsData: [],
+    safecastGaugesGeoJson: EMPTY_GLOBE_FC,
+    // 분쟁 해칭·무역로·회랑·해저 케이블·파이프라인·해상 항로 등 인텔 경로
+    pathsData: [],
+    // GPS 재밍 등 오버레이 면은 내리고, 호버용 투명 국가 면만 남긴다
+    polygonsData: polygons.filter((feature) => feature.polygonLayer === "country"),
+  };
+}
+
 type GlobeMapPropsCache = {
   params: UseGlobeMapGlobePropsParams;
   props: GlobeMapPropsResult;
@@ -342,9 +384,10 @@ export function buildGlobeMapProps(
     setHoveredPath,
     handleGlobeClick,
     selectedAxisPathId = null,
+    globeViewMode = "intel",
   } = params;
 
-  return {
+  const baseProps: GlobeMapPropsResult = {
     interactionPaused: showLeftPanel,
     mapStyleUrl: globeTextures.mapStyleUrl,
     backgroundColor: globeTextures.backgroundColor,
@@ -1370,6 +1413,10 @@ export function buildGlobeMapProps(
     onPathClick: (path: TransportPath) => handlePathClick(path),
     onGlobeClick: (coords: { lat: number; lng: number }) => handleGlobeClick(coords),
   };
+
+  return globeViewMode === "terrain"
+    ? hideIntelOverlaysForTerrain(baseProps)
+    : baseProps;
 }
 
 /** ultraLite를 빼고 나머지 입력이 같은지 본다 — 켜고 끌 때 접근자·콜백 전체를 새로 만들지 않기 위한 판정 */

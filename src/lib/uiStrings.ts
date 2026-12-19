@@ -846,6 +846,17 @@ const UI = {
     ko: "밝은 벡터 · DEM 기복 · 고줌 OSM 3D 건물",
     en: "Light vector · DEM relief · OSM 3D buildings at high zoom",
   },
+  globeViewModeLabel: { ko: "지구본 보기 모드", en: "Globe view mode" },
+  globeViewIntel: { ko: "인텔", en: "Intel" },
+  globeViewIntelHint: {
+    ko: "속보 핀·열점·함대까지 인텔 오버레이를 모두 보여 줍니다",
+    en: "Every intel overlay: flash pins, hotspots and fleets",
+  },
+  globeViewTerrain: { ko: "지형", en: "Terrain" },
+  globeViewTerrainHint: {
+    ko: "인텔 오버레이를 숨기고 위성 지형·야경·구름만 남깁니다",
+    en: "Hide intel overlays and leave satellite terrain, night lights and clouds",
+  },
 
   intelNews: { ko: "Intel 뉴스", en: "Intel news" },
   intelEconomy: { ko: "경제·증시", en: "Markets" },

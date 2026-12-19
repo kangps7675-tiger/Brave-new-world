@@ -367,6 +367,12 @@ import {
   DEFAULT_BASEMAP_MODE,
   type BasemapMode,
 } from "@/lib/basemapMode";
+import {
+  DEFAULT_GLOBE_VIEW_MODE,
+  loadGlobeViewMode,
+  saveGlobeViewMode,
+  type GlobeViewMode,
+} from "@/lib/globeViewMode";
 
 import {
   anyDisputeOverlay,
@@ -1288,6 +1294,12 @@ export function GlobeDashboard({
   const ultraLiteRef = useRef(false);
   const [ultraLite, setUltraLite] = useState(false);
   const [basemapMode, setBasemapMode] = useState<BasemapMode>(DEFAULT_BASEMAP_MODE);
+  /** 지구본 보기 모드 — 인텔(기본)은 오버레이 모두, 지형은 인텔 오버레이를 숨긴다 */
+  const [globeViewMode, setGlobeViewModeState] = useState<GlobeViewMode>(DEFAULT_GLOBE_VIEW_MODE);
+  const handleGlobeViewModeChange = useCallback((mode: GlobeViewMode) => {
+    setGlobeViewModeState(mode);
+    saveGlobeViewMode(mode);
+  }, []);
   /** 레이어·지도 호버 데이터 패널 — PerfPrefs, 기본 ON */
   const [showLayerHoverInfo, setShowLayerHoverInfo] = useState(true);
   const {
@@ -1653,6 +1665,7 @@ export function GlobeDashboard({
     ultraLiteRef.current = initialUltraLite;
     setUltraLite(initialUltraLite);
     setBasemapMode(perf.basemapMode);
+    setGlobeViewModeState(loadGlobeViewMode());
     setShowLayerHoverInfo(perf.showLayerHoverInfo);
     if (initialUltraLite) {
       applyLayerPrefs(applyUltraLiteToLayerPrefs(loadLayerPrefs()));
@@ -6875,6 +6888,7 @@ export function GlobeDashboard({
     showLeftPanel,
     globeTextures,
     basemapMode,
+    globeViewMode,
     ultraLite,
     onWebglContextLost: handleWebglContextLost,
     mapInteractiveLayerIds,
@@ -7310,6 +7324,7 @@ export function GlobeDashboard({
       <section
         ref={mapSectionRef}
         id="map-globe-section"
+        data-globe-view-mode={globeViewMode}
         className="relative min-h-0 flex-1 w-full"
         onMouseMove={handleMapPointerMove}
         onMouseLeave={handleMapPointerLeave}
@@ -8298,6 +8313,8 @@ export function GlobeDashboard({
             mode={isLiveViewer ? "live" : isEconomyViewer ? "economy" : "conflict"}
             onHideHud={() => setHudHidden(toggleHudHidden)}
             compact={isCompactUi}
+            viewMode={globeViewMode}
+            onViewModeChange={handleGlobeViewModeChange}
           />
         }
         {...buildOverlayHostChromeActionsProps({

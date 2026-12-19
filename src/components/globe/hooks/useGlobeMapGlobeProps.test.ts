@@ -152,6 +152,104 @@ describe("useGlobeMapGlobeProps 메모 — params가 같으면 같은 props 객�
   });
 });
 
+describe("지구본 보기 모드 — 지형 모드는 인텔 오버레이를 내리고 육칩은 남긴다", () => {
+  const sample = { id: "sample" };
+  const paths = [
+    { id: "p1", kind: "shipping-lane" },
+    { id: "p2", kind: "coastline" },
+  ];
+  const polygons = [
+    { id: "c1", polygonLayer: "country" },
+    { id: "g1", polygonLayer: "gps-jam" },
+  ];
+  const params = {
+    ...baseParams(),
+    globeViewMode: "terrain",
+    globeDisplayPoints: [sample],
+    firmsDisplayPoints: [sample],
+    liveuaStrikesMapData: [sample],
+    flashNeonData: [sample],
+    eventCallout: sample,
+    conflictClusterRings: [sample],
+    tensionHeatmaps: [sample],
+    htmlOverlayMarkers: [sample],
+    globePaths: paths,
+    airRaidFocusPaths: paths,
+    airRaidFocusBox: sample,
+    safecastGaugesGeoJson: { type: "FeatureCollection", features: [sample] },
+    missileRangeFc: sample,
+    showIslandChains: true,
+    polygonDataWithUkraine: polygons,
+    globeLabels: [sample],
+    aircraftSymbols: {
+      items: [sample],
+      geojson: { type: "FeatureCollection", features: [sample] },
+    },
+    aisDisplayPoints: [sample],
+    ukraineMacroGeoJson: { type: "FeatureCollection", features: [sample] },
+    ukraineMicroGeoJson: { type: "FeatureCollection", features: [sample] },
+    axisHubCountriesGeoJson: { type: "FeatureCollection", features: [sample] },
+    axisSatelliteCountriesGeoJson: { type: "FeatureCollection", features: [sample] },
+    alliedBlocCountriesGeoJson: { type: "FeatureCollection", features: [sample] },
+    showClouds: true,
+  } as unknown as UseGlobeMapGlobePropsParams;
+
+  it("인텔 모드는 지금처럼 모든 오버레이를 그대로 넘긴다", () => {
+    const intel = selectGlobeMapProps(null, {
+      ...params,
+      globeViewMode: "intel",
+    }).props as Record<string, unknown>;
+    expect(intel.pointsData).toEqual([sample]);
+    expect(intel.firmsFiresData).toEqual([sample]);
+    expect(intel.flashNeonData).toEqual([sample]);
+    expect(intel.pathsData).toBe(paths);
+    expect(intel.polygonsData).toBe(polygons);
+    expect(intel.showIslandChains).toBe(true);
+  });
+
+  it("지형 모드는 속보 핀·열점·함대·뉴스 마커·경로·재밍 면을 한꺼번에 내린다", () => {
+    const terrain = selectGlobeMapProps(null, params).props as Record<string, unknown>;
+    for (const key of [
+      "pointsData",
+      "firmsFiresData",
+      "liveuaStrikesData",
+      "flashNeonData",
+      "ringsData",
+      "heatmapsData",
+      "htmlElementsData",
+      "priorityPathsData",
+      "pathsData",
+    ]) {
+      expect(terrain[key], key).toEqual([]);
+    }
+    expect(terrain.eventCallout).toBeNull();
+    expect(terrain.focusFillGeoJson).toBeNull();
+    expect(terrain.missileRangeFc).toBeNull();
+    expect(terrain.showIslandChains).toBe(false);
+    expect(terrain.showStrikeFlash).toBe(false);
+    expect(
+      (terrain.safecastGaugesGeoJson as { features: unknown[] }).features,
+    ).toEqual([]);
+    expect(terrain.polygonsData).toEqual([{ id: "c1", polygonLayer: "country" }]);
+  });
+
+  it("지형 모드에서도 육칩·야경·구름·도시 라벨은 그대로 듣는다", () => {
+    const terrain = selectGlobeMapProps(null, params).props as Record<string, unknown>;
+    expect(terrain.aisSymbolVessels).toEqual([sample]);
+    expect(terrain.aircraftSymbolsData).toBe(
+      (params.aircraftSymbols as { geojson: unknown }).geojson,
+    );
+    expect(terrain.ukraineMacroGeoJson).toBe(params.ukraineMacroGeoJson);
+    expect(terrain.ukraineMicroGeoJson).toBe(params.ukraineMicroGeoJson);
+    expect(terrain.axisHubCountriesGeoJson).toBe(params.axisHubCountriesGeoJson);
+    expect(terrain.axisSatelliteCountriesGeoJson).toBe(params.axisSatelliteCountriesGeoJson);
+    expect(terrain.alliedBlocCountriesGeoJson).toBe(params.alliedBlocCountriesGeoJson);
+    expect(terrain.labelsData).toEqual([sample]);
+    expect(terrain.showNightSide).toBe(true);
+    expect(terrain.showClouds).toBe(true);
+  });
+});
+
 describe("useGlobeMapGlobeProps 진단 — 속성을 새로 만들게 한 입력을 센다", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
