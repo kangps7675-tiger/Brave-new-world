@@ -29,6 +29,12 @@
 
 import { hasRecentEventAlert, rememberEventAlert, resetEventMemory } from "@/lib/flashAlertEvents";
 import { isLandingCurtainActive } from "@/lib/landingCurtainState";
+import {
+  canEmitPhysicalFlash,
+  recordPhysicalFlashInbox,
+  rememberPhysicalFlash,
+  resetPhysicalFlashMemory,
+} from "@/lib/physicalFlashMemory";
 import type { MacroCountdownRow } from "@/lib/polymarket/macroMarkets";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
@@ -131,15 +137,51 @@ export type FlashTone =
   | "gold"
   | "cyan"
   | "rule"
-  | "followup";
+  | "followup"
+  | "physical";
+
+/**
+ * 물리 신호 Flash — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 코드·에너지 시설 이상·전력망/BGP.
+ * 기존 빨강·보라·시안·민트·노랑과 겹치지 않는 연한 주황(orange-300 계열)으로 그린다.
+ * 단정하지 않는다: 원인은 미확인이고, 문구는 «물리 신호가 급증했다»는 사실까지만 말한다.
+ */
+export type PhysicalAnomalyKind =
+  | "gps-jam"
+  | "firms-thermal"
+  | "shallow-quake"
+  | "adsb-emergency"
+  | "energy-facility"
+  | "power-grid"
+  | "bgp";
+
+export type PhysicalAnomalyFlashInfo = {
+  kind: PhysicalAnomalyKind;
+  sensor: string;
+  sensorKo: string;
+  sensorEn: string;
+  /** 같은 지역·사건·센서 이상을 한 번만 울리기 위한 영속 키 */
+  dedupKey: string;
+  /** 배너 본문 팩트 한 줄 (한국어) */
+  factKo: string;
+  /** 배너 본문 팩트 한 줄 (영어) */
+  factEn: string;
+  /**
+   * 참고 노출 자산 심볼 — assetSignalLink 기준 구조적·지리적 매칭만.
+   * 뚜렷한 연결이 없으면 빈 배열이다(억지로 갖다 붙이지 않는다).
+   */
+  relatedAssets: string[];
+  sourceUrl?: string | null;
+};
 
 export function flashTone(alert: {
   kind: FlashAlertKind;
   macro?: unknown;
   category?: FlashNewsCategory | null;
   retroactive?: FlashRetroFollowup | null;
+  physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
 }): FlashTone {
   if (alert.retroactive) return "followup";
+  if (alert.physicalAnomaly) return "physical";
   if (alert.kind === "market_surge") return "violet";
   if (alert.category === "filing") return "cyan";
   if (alert.category === "rule") return "rule";
@@ -159,6 +201,7 @@ export const FLASH_EDGE_STRONG: Record<FlashTone, string> = {
   cyan: "#22D3EE",
   rule: "#38BDF8",
   followup: "#2DD4BF",
+  physical: "#fb923c",
 };
 
 export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
@@ -171,6 +214,7 @@ export const FLASH_EDGE_SOFT: Record<FlashTone, string> = {
   cyan: "#67E8F9",
   rule: "#0EA5E9",
   followup: "#14B8A6",
+  physical: "#fdba74",
 };
 
 /**
@@ -187,6 +231,7 @@ export const FLASH_SCAN_COLOR: Record<FlashTone, string> = {
   cyan: "rgba(34, 211, 238, 0.34)",
   rule: "rgba(56, 189, 248, 0.34)",
   followup: "rgba(45, 212, 191, 0.34)",
+  physical: "rgba(251, 146, 60, 0.32)",
 };
 
 /**
@@ -281,6 +326,11 @@ export type FlashAlert = {
    */
   marketSurge: FlashMarketSurge | null;
   /**
+   * 물리 신호 속보 — 있으면 테두리·배너가 연한 주황(orange-300)이 되고,
+   * 문구는 «원인 미확인 · 물리 신호 급증» 사실 경계를 그대로 들고 다닌다.
+   */
+  physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
+  /**
    * 1차 공시·FMS 배너를 누르면 여는 A4 원문 레코드. 있으면 외부 링크가 아니라 A4 창을 먼저 띄운다.
    */
   officialRecord?: OfficialRecord | null;
@@ -347,6 +397,10 @@ export type FlashMarketSurge = {
   probability: number | null;
   /** 연결된 Polymarket 질문 */
   question: string | null;
+  /** daily = 전일 대비, short = 직전 관측 대비(개별 자산 Flash) */
+  basis?: "daily" | "short";
+  /** 전일 대비 등락률(%) — 단기 변동 알림에 함께 실린다 */
+  dailyChangePercent?: number | null;
 };
 
 export type FlashMarketMove = {
@@ -373,6 +427,8 @@ export type FlashAlertInput = {
   macro?: FlashMacroBanner | null;
   /** 실물 시장 급변 — 있으면 보라색(violet) 테두리·배너 */
   marketSurge?: FlashMarketSurge | null;
+  /** 물리 신호 속보 — 있으면 연한 주황(orange-300) 테두리·배너, 영속 중복 차단 */
+  physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
   /** 1차 공시·FMS A4 원문 레코드 — 있으면 누를 때 A4 창을 먼저 띄운다 */
   officialRecord?: OfficialRecord | null;
   lat?: number | null;
@@ -443,6 +499,8 @@ function normalizeMarketSurge(
   if (changePercent == null) return null;
   const price = coord(surge.price);
   const probability = coord(surge.probability);
+  const basis = surge.basis === "short" ? "short" : surge.basis === "daily" ? "daily" : undefined;
+  const daily = coord(surge.dailyChangePercent);
   return {
     symbol,
     changePercent,
@@ -450,6 +508,38 @@ function normalizeMarketSurge(
     probability:
       probability != null && probability >= 0 && probability <= 1 ? probability : null,
     question: surge.question?.trim() || null,
+    ...(basis ? { basis } : {}),
+    ...(daily != null ? { dailyChangePercent: daily } : {}),
+  };
+}
+
+/**
+ * 물리 신호 정보를 정리한다 — 종류·센서·팩트·영속 키가 있어야 선다.
+ * 자산 목록은 문자열 심볼만 남기고 중복을 지운다. 비었으면 빈 배열(지어내지 않는다).
+ */
+function normalizePhysical(
+  info: PhysicalAnomalyFlashInfo | null | undefined,
+): PhysicalAnomalyFlashInfo | null {
+  if (!info) return null;
+  const factKo = info.factKo?.trim() || "";
+  const factEn = info.factEn?.trim() || factKo;
+  const dedupKey = info.dedupKey?.trim() || "";
+  const sensorKo = info.sensorKo?.trim() || info.sensor?.trim() || "";
+  const sensorEn = info.sensorEn?.trim() || sensorKo;
+  if (!factKo || !dedupKey || !sensorKo) return null;
+  const relatedAssets = Array.isArray(info.relatedAssets)
+    ? [...new Set(info.relatedAssets.filter((s): s is string => typeof s === "string" && s.trim() !== ""))]
+    : [];
+  return {
+    kind: info.kind,
+    sensor: info.sensor?.trim() || sensorEn,
+    sensorKo,
+    sensorEn,
+    dedupKey,
+    factKo,
+    factEn,
+    relatedAssets,
+    sourceUrl: trimOrNull(info.sourceUrl),
   };
 }
 
@@ -547,6 +637,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     market: normalizeMarket(input.market),
     macro: normalizeMacro(input.macro),
     marketSurge: normalizeMarketSurge(input.marketSurge),
+    physicalAnomaly: normalizePhysical(input.physicalAnomaly),
     officialRecord: input.officialRecord ?? null,
     lat: coord(input.lat),
     lng: coord(input.lng),
@@ -596,9 +687,16 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
   const alert = normalize(input, now);
   /** 후속 교차확인 — 같은 속보가 방금 일반 속보 배너로 떴어도 두 기록을 나란히 다시 띄운다 */
   const isRetro = alert.retroactive != null;
+  /**
+   * 물리 신호 — 같은 지역·사건·센서 이상당 한 번만(세션 + localStorage 영속 키).
+   * 제목 낱말 기억(hasRecentEventAlert)은 «원인 미확인 · 물리 신호 급증» 같은 공통 문구가 겹쳐
+   * 서로 다른 물리 신호를 삼킬 수 있으므로 물리 신호에는 적용하지 않고 전용 키로 막는다.
+   */
+  const physical = alert.physicalAnomaly ?? null;
+  if (physical && !canEmitPhysicalFlash(physical.kind, physical.dedupKey, now)) return null;
   // 같은 사건은 한 번만 — 다른 매체가 이어 냈거나 제목만 고쳐 다시 올라온 글은 새 알림이 아니다.
   // (후속 교차확인은 같은 속보 제목을 달고 있어도 따로 선다 — 일반 속보가 이미 울렸다는 이유로 잃으면 안 된다)
-  if (!isRetro && hasRecentEventAlert(alert, now)) return null;
+  if (!isRetro && !physical && hasRecentEventAlert(alert, now)) return null;
   let next = state;
 
   if (alert.kind === "breaking" || alert.kind === "market_surge") {
@@ -620,7 +718,12 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
 
   if (next === state) return null;
   state = next;
-  rememberEventAlert(alert, now);
+  if (physical) {
+    rememberPhysicalFlash(physical.kind, physical.dedupKey, now);
+    recordPhysicalFlashInbox(alert);
+  } else {
+    rememberEventAlert(alert, now);
+  }
   emit();
   return alert;
 }
@@ -674,6 +777,7 @@ export function isFlashAlertBootHold(): boolean {
 /** 테스트 전용 */
 export function resetFlashAlert(): void {
   resetEventMemory();
+  resetPhysicalFlashMemory();
   state = EMPTY;
   listeners.clear();
   bootHold = false;

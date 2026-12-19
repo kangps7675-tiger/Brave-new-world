@@ -13,13 +13,16 @@ import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 import {
   ENERGY_ANOMALY_SOURCE,
   FIRMS_GLOBAL_24H_URL,
+  USGS_M25_DAY_URL,
   USGS_M45_DAY_URL,
   buildMajorQuakes,
   detectEnergyAnomalies,
   parseFirmsCsv,
   parseUsgsFeed,
+  selectShallowQuakes,
   type EnergyAnomaly,
   type MajorQuake,
+  type UsgsQuake,
 } from "@/lib/energyAnomaly";
 
 export const runtime = "nodejs";
@@ -37,6 +40,8 @@ type Snapshot = {
   earthquakesCount: number;
   anomalies: EnergyAnomaly[];
   majorQuakes: MajorQuake[];
+  /** 0~5km 천층 지진 후보 — 물리 신호 속보(USGS)가 쓴다 */
+  shallowQuakes: UsgsQuake[];
   thermalAvailable: boolean;
 };
 
@@ -67,15 +72,35 @@ async function fetchFirmsCsv(): Promise<string | null> {
   }
 }
 
+async function fetchUsgsM25(): Promise<unknown | null> {
+  try {
+    const res = await fetch(USGS_M25_DAY_URL, {
+      headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(USGS_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
 async function loadSnapshot(): Promise<Snapshot> {
-  const [usgsJson, firmsCsv] = await Promise.all([fetchUsgs(), fetchFirmsCsv()]);
+  const [usgsJson, firmsCsv, usgsM25Json] = await Promise.all([
+    fetchUsgs(),
+    fetchFirmsCsv(),
+    fetchUsgsM25(),
+  ]);
   const quakes = parseUsgsFeed(usgsJson);
   if (quakes === null) throw new Error("usgs_invalid_payload");
   const fires = firmsCsv ? parseFirmsCsv(firmsCsv) : [];
+  const shallowSource = usgsM25Json ? parseUsgsFeed(usgsM25Json) : null;
   return {
     earthquakesCount: quakes.length,
     anomalies: detectEnergyAnomalies({ quakes, fires }),
     majorQuakes: buildMajorQuakes(quakes),
+    shallowQuakes: shallowSource ? selectShallowQuakes(shallowSource) : [],
     thermalAvailable: firmsCsv !== null,
   };
 }
@@ -91,6 +116,7 @@ export async function GET() {
         earthquakesCount: data.earthquakesCount,
         anomalies: data.anomalies,
         majorQuakes: data.majorQuakes,
+        shallowQuakes: data.shallowQuakes,
         thermalAvailable: data.thermalAvailable,
       },
       { headers: LAYER_CACHE_HEADERS },
@@ -104,6 +130,7 @@ export async function GET() {
         earthquakesCount: 0,
         anomalies: [] as EnergyAnomaly[],
         majorQuakes: [] as MajorQuake[],
+        shallowQuakes: [] as UsgsQuake[],
         thermalAvailable: false,
       },
       { headers: NO_STORE_HEADERS },

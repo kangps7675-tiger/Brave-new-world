@@ -19,6 +19,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { NewsPerspectivesPanel } from "@/components/NewsPerspectivesPanel";
@@ -148,8 +149,15 @@ import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
-import { MarketSurgeWatcher } from "@/components/globe/MarketSurgeWatcher";
+import { AssetFlashWatcher } from "@/components/globe/AssetFlashWatcher";
+import { PhysicalAnomalyFlashWatcher } from "@/components/globe/PhysicalAnomalyFlashWatcher";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
+import { getAssetCardRequest, subscribeAssetCard } from "@/lib/assetCardFocus";
+import {
+  getPhysicalFlashInbox,
+  subscribePhysicalFlashInbox,
+  type PhysicalFlashInboxItem,
+} from "@/lib/physicalFlashMemory";
 import { useRetroactiveFollowupWatcher } from "@/components/globe/hooks/useRetroactiveFollowup";
 import { ConditionalAlertsWatcher } from "@/components/globe/ConditionalAlertsWatcher";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
@@ -708,6 +716,30 @@ const HOVER_CALLOUT_CLOSE_MS = 1200;
 
 /** 꺼진 레이어에 넘기는 빈 목록. 매번 `[]`를 새로 만들면 지도 속성이 매 렌더 바뀐다. */
 const EMPTY_LIST: never[] = [];
+
+/** 물리 신호 수신함 스냅샷의 서버 렌더 기본값 — 매번 새 `[]`를 만들면 구독이 무한히 돈다 */
+const EMPTY_PHYSICAL_FLASH_INBOX: PhysicalFlashInboxItem[] = [];
+function getEmptyPhysicalFlashInbox(): PhysicalFlashInboxItem[] {
+  return EMPTY_PHYSICAL_FLASH_INBOX;
+}
+
+/** 물리 신호 수신함 기록 → 속보 데스크 한 줄(기존 flash 칸과 같은 모양) */
+function physicalInboxToStackItem(item: PhysicalFlashInboxItem): StackItem {
+  return {
+    id: item.id,
+    source: "newfeeds",
+    at: item.at,
+    title: item.title,
+    place: item.lat != null && item.lng != null ? `${item.lat.toFixed(2)}, ${item.lng.toFixed(2)}` : "",
+    lat: item.lat ?? Number.NaN,
+    lng: item.lng ?? Number.NaN,
+    sea: null,
+    detail: item.factKo,
+    detailEn: item.factEn,
+    sourceLabel: `PHYSICAL · ${item.sensorEn}`,
+    url: item.sourceUrl ?? undefined,
+  };
+}
 
 export function GlobeDashboard({
   viinaMeta = null,
@@ -1554,9 +1586,26 @@ export function GlobeDashboard({
         .filter((x): x is StackItem => x !== null),
     [newsStreamPayload?.hero, newsStreamPayload?.flashHeroes, layerPrefs.labelLanguage],
   );
+  /**
+   * 물리 신호 Flash가 실제로 뜨면 «속보수신함 연동» — 수신함 목록에도 한 줄로 합친다.
+   * 같은 소식 풀(flash)로 두어 카드를 누르면 다른 속보처럼 사건 파일로 열린다.
+   */
+  const physicalFlashInbox = useSyncExternalStore(
+    subscribePhysicalFlashInbox,
+    getPhysicalFlashInbox,
+    getEmptyPhysicalFlashInbox,
+  );
+  const physicalDeskItems = useMemo<StackItem[]>(
+    () => physicalFlashInbox.map(physicalInboxToStackItem),
+    [physicalFlashInbox],
+  );
   const liveDeskItems = useMemo(
-    () => mergeStackItems([incidentStackItems, frontNewsItems, flashRssItems], INCIDENT_STACK_MAX * 2),
-    [incidentStackItems, frontNewsItems, flashRssItems],
+    () =>
+      mergeStackItems(
+        [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems],
+        INCIDENT_STACK_MAX * 2,
+      ),
+    [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems],
   );
   /** 인류 전쟁사 패턴 창 — 지금 들어온 속보 제목을 합쳐 과거 사례 TOP 3를 고른다 */
   const warHistoryContext = useMemo(
@@ -4777,6 +4826,12 @@ export function GlobeDashboard({
   useEffect(() => {
     return subscribeConditionalRulesPanel(() => {
       if (getConditionalRulesPanelRequest()) setMarketBoardOpen(true);
+    });
+  }, []);
+  /** 개별 자산 Flash·물리 신호 배너를 누르면 시장 보드를 열어 자산 상세 카드·시차 레이더로 이어진다 */
+  useEffect(() => {
+    return subscribeAssetCard(() => {
+      if (getAssetCardRequest()) setMarketBoardOpen(true);
     });
   }, []);
   const energyAnomalyMarkers = useMemo(
@@ -8760,9 +8815,11 @@ export function GlobeDashboard({
       <OfficialRecordA4DeepLink lang={labelLanguage} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
-      {/* 실물 시장 급변(±2%) 보라색 경보 감시자와 원자재×폴리마켓 겹침 차트 창 — 첫 화면 뒤에 켠다 */}
-      {deferredHeavyReady ? <MarketSurgeWatcher enabled={!landingCurtainActive} /> : null}
-      {/* 유럽 전력 도매가 급등(보라)·BGP 프리픽스 급락(주황) 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
+      {/* 개별 자산 급등락 감시자 — 무료 시세(/api/stock-tickers)만 본다(추가 유료 API 0원) */}
+      {deferredHeavyReady ? <AssetFlashWatcher enabled={!landingCurtainActive} /> : null}
+      {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
+      {deferredHeavyReady ? <PhysicalAnomalyFlashWatcher enabled={!landingCurtainActive} /> : null}
+      {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
       {deferredHeavyReady ? <GridBgpFlashWatcher enabled={!landingCurtainActive} /> : null}
       {/* 교차 조건 경보 — 트레이더가 세운 규칙을 폴링마다 판정한다. 마켓 목록은 지구본이 받은 것을 넘긴다 */}
       {deferredHeavyReady ? (

@@ -16,11 +16,16 @@ import type { FlashAlert } from "@/lib/flashAlert";
 const CRASH_TITLE_RE =
   /\b(?:crash\w*|plung\w*|tumbl\w*|sell[\s-]?off|circuit[\s-]?breakers?|trading\s?(?:halted|suspended)|black\s?(?:monday|friday|thursday)|bank\s?run|default\w*|collapse\w*)\b|폭락|급락|서킷\s?브레이커|사이드카|거래\s?정지|매매\s?정지|플래시\s?크래시|뱅크런|디폴트|채무\s?불이행|붕괴/i;
 
-export type AlertSoundInput = Pick<FlashAlert, "kind" | "title" | "category" | "macro" | "marketSurge">;
+export type AlertSoundInput = Pick<FlashAlert, "kind" | "title" | "category" | "macro" | "marketSurge"> & {
+  physicalAnomaly?: unknown;
+};
 
 export function alertSoundFamily(alert: AlertSoundInput): AlertSoundFamily {
   if (alert.kind === "surge") return "surge";
   if (alert.kind === "drop") return "crash";
+  // 물리 신호 속보(전력망·BGP 포함)는 지정학 속보와 같은 터미널 경보음으로 울린다 —
+  // 실물시장 «급등음»이 물리 이상에 붙으면 방향을 잘못 읽힌다.
+  if (alert.physicalAnomaly) return "geo";
   if (alert.kind === "market_surge") {
     return (alert.marketSurge?.changePercent ?? 0) < 0 ? "crash" : "surge";
   }

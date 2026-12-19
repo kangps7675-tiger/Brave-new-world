@@ -15,8 +15,14 @@
  * 그 낱말에 묶인 자산이 있다는 사실까지만 말한다.
  */
 
+import { assetProfileFor } from "@/lib/assetSignalLink";
 import { breakingMarketThemesInText, type BreakingMarketChip } from "@/lib/breakingMarketLink";
-import { FLASH_NEWS_REASON, type FlashMarketMove, type FlashNewsCategory } from "@/lib/flashAlert";
+import {
+  FLASH_NEWS_REASON,
+  type FlashMarketMove,
+  type FlashMarketSurge,
+  type FlashNewsCategory,
+} from "@/lib/flashAlert";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { nearestLogisticsChokepoint } from "@/lib/liveuamap/flashMarketContext";
 import { formatChangePoints } from "@/lib/polymarket/format";
@@ -326,4 +332,39 @@ export function buildFlashReasonLine(
     contextual: true,
     signals: { chokepoint, themes, asset, polymarketChange },
   };
+}
+
+/**
+ * 개별 자산 급등락 Flash의 «왜» 한 줄 — 받은 숫자와 assetSignalLink의 구조적 노출만 적는다.
+ * 원인을 단정하지 않는다("…때문에 올랐다"가 아니라 "…에 바로 닿는 자산 · 원인 미확인").
+ *
+ *  - daily: "브렌트유 선물 +2.4% · 원유 수송로에 바로 닿는 자산 · 원인 미확인"
+ *  - short: "브렌트유 선물 직전 관측 대비 +0.9% (전일 +2.4%) · … · 원인 미확인"
+ */
+export function buildAssetFlashInsight(
+  surge: Pick<FlashMarketSurge, "symbol" | "changePercent" | "basis" | "dailyChangePercent"> | null | undefined,
+  lang: LabelLanguage = "ko",
+): string | null {
+  if (!surge) return null;
+  const symbol = surge.symbol?.trim();
+  if (!symbol) return null;
+  const change = surge.changePercent;
+  if (typeof change !== "number" || !Number.isFinite(change)) return null;
+  const en = lang === "en";
+  const profile = assetProfileFor(symbol);
+  const name = tickerDisplayName(symbol, en ? "en" : "ko");
+  const move = formatTickerChangePercent(change);
+  const daily = surge.dailyChangePercent;
+  const dailyText =
+    typeof daily === "number" && Number.isFinite(daily) ? formatTickerChangePercent(daily) : null;
+  if (surge.basis === "short") {
+    if (en) {
+      return `${name} ${move} vs prior reading${dailyText ? ` (prior close ${dailyText})` : ""} · directly exposed to ${profile.whyEn} · cause unconfirmed`;
+    }
+    return `${name} 직전 관측 대비 ${move}${dailyText ? ` (전일 ${dailyText})` : ""} · ${profile.whyKo}에 바로 닿는 자산 · 원인 미확인`;
+  }
+  if (en) {
+    return `${name} ${move} · directly exposed to ${profile.whyEn} · cause unconfirmed`;
+  }
+  return `${name} ${move} · ${profile.whyKo}에 바로 닿는 자산 · 원인 미확인`;
 }

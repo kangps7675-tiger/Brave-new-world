@@ -18,6 +18,7 @@ import type {
   PowerGridThresholds,
 } from "@/lib/powerGrid";
 import type { BgpAnomalyKind, BgpCountrySnapshot, BgpRoutingPayload } from "@/lib/bgpRouting";
+import { buildBgpPhysicalInfo, buildPowerPhysicalInfo } from "@/lib/physicalAnomalyFlash";
 
 export type GridFlashTracker = {
   /** 시장 id → 마지막 스냅샷에 있던 경보 종류 */
@@ -103,6 +104,8 @@ export function buildPowerFlashInput(
     lat: focus?.lat ?? null,
     lng: focus?.lng ?? null,
     at: nowMs,
+    // 전력망 이상도 «물리 신호» — 연한 주황 배너와 영속 중복 차단(PHYSICAL)을 함께 탄다.
+    physicalAnomaly: buildPowerPhysicalInfo(market, kind, thresholds),
   };
 }
 
@@ -225,6 +228,8 @@ export function buildBgpFlashInput(
     lat: snapshot.lat,
     lng: snapshot.lng,
     at: nowMs,
+    // BGP 장애도 «물리 신호» — 연한 주황 배너와 영속 중복 차단을 함께 탄다.
+    physicalAnomaly: buildBgpPhysicalInfo(snapshot, kind),
   };
 }
 
