@@ -1,21 +1,22 @@
 /**
  * Nav 베이스맵 모드 (둘 다 MapLibre 벡터 파이프라인 — WebGL 단일 컨텍스트)
- * - intel: OpenFreeMap Dark + DEM(1.35) + 다크 fog/우주색.
- *   줌 5 이후 Esri World Imagery를 대낮 지형색(환하고 선명하게)으로 깔아 실제 지형색(산맥·하천·사막·숲)이
- *   드러나고, Dark의 토지피복 fill은 줌 5.5부터 사라진다. 바다·국경·라벨은 벡터로 위에 남고
- *   (바탕지도 도로망 레이어는 숨긴다 — 밤 길 불빛은 앱의 night-* 레이어가 그린다)
- *   낮/밤 명암은 night-side-shade가 밤 쪽을 눌러서 만든다.
+ *
+ * 하단 레이어 바의 「인텔 | 지형」 토글이 이 축을 바꾼다. 열점(NASA FIRMS)·속보 핀·항모·뉴스 마커·
+ * 야경·구름·체크박스 6개 오버레이는 두 모드 모두에서 똑같이 올라간다 — 바탕만 다르다.
+ * - intel(인텔): OpenFreeMap Dark + DEM(1.35) + 다크 fog/우주색.
+ *   위성 지형색(Blue Marble·Esri World Imagery) 없이 시커먼 다크 벡터 지구본(MapLibre 기본 다크 톤)
+ *   위에 야경·구름만 얹는다. 낮/밤 명암은 night-side-shade가 밤 쪽을 눌러서 만든다.
+ *   바탕지도 도로망 레이어는 숨긴다 — 밤 길 불빛은 앱의 night-* 레이어가 그린다.
  *   3D 건물(OpenFreeMap extrusion)은 줌 13부터 켠다.
  * - terrain(지형): OpenFreeMap Liberty + DEM(1.4) + 고줌 3D 건물.
- *   확대 시 Esri World Imagery가 바탕에 드러나고, 토지/수역 fill만 투명해져
- *   국경·라벨은 벡터로 남는다(도로망 레이어는 숨김). 줌 ≥ 14에서 Cesium OSM Buildings
- *   (3D Tiles, deck.gl Tile3DLayer)가 형태·높이·창문 패턴을 그린다.
+ *   저줌은 NASA Blue Marble, 줌 3.5부터 Esri World Imagery가 위로 올라와 줌 8.5부터 위성 지형색이
+ *   드러나고, 토지/수역 fill은 비워진다. 국경·라벨은 벡터로 남는다(도로망 레이어는 숨김).
+ *   줌 ≥ 14에서 Cesium OSM Buildings (3D Tiles, deck.gl Tile3DLayer)가 형태·높이·창문 패턴을 그린다.
  *   세슘 뷰어는 쓰지 않음 — MapLibre WebGL 컨텍스트를 공유한다.
  * - 줌 15.5 이상은 바탕지도를 mercator 투영으로 그린다(주택 수준 20줌까지 — `BASEMAP_HIGH_ZOOM_MERCATOR_FROM`).
  *
- * 상단 토글 연동:
- * - 지정학(conflict) · 역사(history) · 지경학(economy) · 항적(live)
- *   → 전부 intel (다크 벡터 워룸). 지형(terrain)은 수동 토글만.
+ * 모드 선택은 하단 「인텔 | 지형」 토글이 정하고 PerfPrefs(`basemapMode`)에 저장된다.
+ * 상단 viewerMode(지정학·역사·지경학·항적)가 바꿔도 사용자가 고른 베이스맵을 되돌리지 않는다.
  */
 
 import { nightShadeWeight } from "@/lib/solarTerminator";
@@ -156,7 +157,7 @@ export const BASEMAP_SPACE_BACKGROUND = "#0b0c10";
  */
 export const BASEMAP_INTEL_LAND = "#161b23";
 
-/** 인텔 국경선 — 위성 사진 위에서도 읽히는 밝은 선. 어두운 기본색은 사진에 묻힌다 */
+/** 위성 지형(지형 모드) 국경선 — 위성 사진 위에서도 읽히는 밝은 선. 어두운 기본색은 사진에 묻힌다 */
 export const INTEL_BOUNDARY_COLOR = "rgba(238, 242, 250, 0.7)";
 export const INTEL_BOUNDARY_WIDTH_EXPR = [
   "interpolate",
@@ -172,7 +173,7 @@ export const INTEL_BOUNDARY_WIDTH_EXPR = [
   1.8,
 ] as const;
 
-function applyIntelBoundaryContrast(map: BasemapMapLike): void {
+function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
   try {
     for (const layer of map.getStyle()?.layers ?? []) {
       if (isOwnMapLayerId(layer.id) || layer.type !== "line") continue;
@@ -627,9 +628,9 @@ function applyIntelOceanColors(map: BasemapMapLike): void {
 }
 
 /**
- * 인텔 산맥·고도 음영 — 같은 DEM(terrarium)을 hillshade로 얹는다.
- * 생지형색(초록·갈색)이 아니라 어두운 단색이라 마커·항로·빗금과 싸우지 않고,
- * 붉은 통제면이 줌인에서 빠진 자리에 지형 입체감만 남는다.
+ * 지형(terrain) 산맥·고도 음영 — 같은 DEM(terrarium)을 hillshade로 얹는다.
+ * 위성 지형 바탕(Blue Marble·Esri) 위에서 산맥 입체감을 살린다.
+ * 인텔(intel) 다크 벡터는 지형색·지형 음영 없이 깔끔하게 두려고 이 레이어를 쓰지 않는다.
  *
  * water fill 바로 아래에 넣어 바다에는 깔리지 않게 한다(육지에만 음영).
  */
@@ -726,7 +727,7 @@ export function applyBasemapHillshade(
     appliedHillshadeState.delete(map as object);
   };
 
-  if (mode !== "intel") {
+  if (mode !== "terrain") {
     remove();
     return;
   }
@@ -1095,7 +1096,8 @@ export function applyBasemapRoadVisibility(
 }
 
 /**
- * 위성 사진 (MapLibre raster under vector) — 지형·인텔 두 모드가 같은 소스를 쓴다.
+ * 위성 사진 (MapLibre raster under vector) — 지형(terrain) 모드의 위성 지형 바탕.
+ * 인텔(intel) 모드는 위성 사진을 쓰지 않는다 — 시커먼 다크 벡터 지구본만 남긴다.
  *
  * Esri World Imagery(키 불필요). 전 지구 공통 보장 maxzoom≈19 — 그 이상은
  * overzoom으로 마지막 실측 타일을 확대해 채운다. 오지·해양은 원본 촬영
@@ -1147,47 +1149,20 @@ export const BLUE_MARBLE_RASTER_OPACITY_EXPR = [
 ] as const;
 
 /**
- * 이 줌 아래에서는 위성 레이어를 아예 그리지 않는다.
- * 인텔은 투명도가 0이어도 레이어가 보이면 타일을 받아 오므로,
- * 저줌(지구본 전체)에서 대역폭·배터리를 쓰지 않게 레이어 minzoom으로 막는다.
- * 지형 모드 기본값 — 지형은 저줌에서 벡터만 쓴다.
- */
-export const SATELLITE_LAYER_MIN_ZOOM = 4.5;
-
-/**
- * 인텔 모드는 줌 0~3.5를 Blue Marble이 맡고, Esri 사진은 줌 3.5부터 받는다.
+ * 지형(terrain) 위성 지형 바탕 — 줌 0~3.5는 Blue Marble이 맡고, Esri 사진은 줌 3.5부터 받는다.
  * 레이어가 보이면 투명도가 0이어도 타일을 받으므로, 쓰지 않는 줌에서는 아예 막는다.
- * 초경량 모드에서도 인텔이면 저줌 Blue Marble 색감을 유지하도록 같은 3.5를 쓴다.
- * 지형 모드만 위의 4.5를 그대로 쓴다.
+ * 초경량 모드에서도 지형이면 같은 3.5를 써서 저줌 Blue Marble 색감을 유지한다.
  */
-export const INTEL_SATELLITE_LAYER_MIN_ZOOM = 3.5;
+export const TERRAIN_SATELLITE_LAYER_MIN_ZOOM = 3.5;
 
 /**
- * 지형(terrain) — 저줌은 벡터만, 중줌부터 서서히 드러나고 고줌에서 풀 선명.
- * 대역폭·타일 요청도 저줌에서 거의 나가지 않게 한다.
- */
-const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  9,
-  0,
-  11,
-  0.45,
-  12.5,
-  0.9,
-  14,
-  1,
-] as const;
-
-/**
- * 인텔 — Esri 사진은 Blue Marble 위로 줌 3.5~7에서 올라온다.
+ * Esri 사진은 Blue Marble 위로 줌 3.5~8.5에서 올라온다.
  * 줌 3.5 아래는 레이어 자체가 꺼져 있고(타일을 받지 않는다), 5.5에서 0.5, 7에서 0.85,
  * 8.5부터 Blue Marble이 사라지며 0.94~0.95로 선다.
  * 1로 올리지 않는 이유: 마커·전선·라벨이 위에서 읽혀야 한다.
  * 낮/밤 명암은 이 위에 덮이는 night-side-shade가 밤 쪽을 눌러서 만든다.
  */
-export const INTEL_SATELLITE_RASTER_OPACITY_EXPR = [
+export const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
@@ -1203,64 +1178,38 @@ export const INTEL_SATELLITE_RASTER_OPACITY_EXPR = [
   0.95,
 ] as const;
 
-/** 채도 — 워룸 회색빛을 걷고 낮 지형의 초록·모래색이 살아나게 살짝만 낮춘다 */
-export const INTEL_SATELLITE_RASTER_SATURATION = 0.08;
+/** 채도 — 지형의 초록·모래색이 살아나게 살짝만 올린다 */
+export const TERRAIN_SATELLITE_RASTER_SATURATION = 0.08;
 /** 밝기 상한 — 대낮 지형이 환하게 남도록 거의 그대로 둔다(마커는 위 레이어라 묻히지 않는다) */
-export const INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX = 1;
+export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX = 1;
 /** 대비 — 조건 없이 흐릿한 회색이 되지 않게 조금 세운다 */
-export const INTEL_SATELLITE_RASTER_CONTRAST = 0.12;
+export const TERRAIN_SATELLITE_RASTER_CONTRAST = 0.12;
 
-/** 모드별 래스터 페인트 — 지형은 풀 컬러, 인텔은 밝기 상한을 거의 푼 대낮 톤(밤은 음영 레이어가 누른다) */
-export function satelliteImageryPaint(mode: BasemapMode): Record<string, unknown> {
-  if (mode === "terrain") {
-    return {
-      "raster-fade-duration": 0,
-      "raster-opacity": TERRAIN_SATELLITE_RASTER_OPACITY_EXPR,
-      "raster-resampling": "linear",
-    };
-  }
+/**
+ * 위성 래스터 페인트 — 지형(terrain) 모드의 위성 지형 바탕.
+ * 밝기 상한을 거의 푼 대낮 톤(밤은 음영 레이어가 누른다). 인텔(intel) 모드는 이 페인트를 쓰지 않는다.
+ */
+export function satelliteImageryPaint(): Record<string, unknown> {
   return {
     "raster-fade-duration": 0,
-    "raster-opacity": INTEL_SATELLITE_RASTER_OPACITY_EXPR,
-    "raster-saturation": INTEL_SATELLITE_RASTER_SATURATION,
-    "raster-brightness-max": INTEL_SATELLITE_RASTER_BRIGHTNESS_MAX,
-    "raster-contrast": INTEL_SATELLITE_RASTER_CONTRAST,
+    "raster-opacity": TERRAIN_SATELLITE_RASTER_OPACITY_EXPR,
+    "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION,
+    "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
+    "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST,
     "raster-resampling": "linear",
   };
 }
 
 /**
- * 사진이 바탕에 깔리고 도로·국경·라벨·3D 건물은 그 위에 남도록,
- * 넓은 면적 fill(수역·토지피복·2D 건물 등)만 확대할수록 투명해진다. (지형 모드)
+ * 지형 위성 바탕 — 바다·도로·경계·라벨은 벡터 그대로 두고 육지 피복·바다 면만 비운다.
+ * 피복은 어두운 색이라 조금만 덮여도 낮 위성이 흐려진다. 저줌에서도 피복·바다를
+ * 아주 옅게(0.10~0.20) 둬 아래의 Blue Marble·위성 지형이 대낮 색으로 올라오게 하고,
+ * 7에서 걷히기 시작해 8.5부터는 위성 사진만 남긴다.
  */
-const SATELLITE_FADE_ID_RE =
-  /^(water|waterway|landcover|landuse|park|sand|natural_earth|land|earth|grass|wood|forest|residential|industrial|cemetery|pitch|school|hospital|building)/i;
-const SATELLITE_FADE_OPACITY_EXPR = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  0,
-  1,
-  10,
-  1,
-  11.5,
-  0.4,
-  13,
-  0.06,
-  14.5,
-  0,
-] as const;
-
-/**
- * 인텔은 바다·도로·경계·라벨을 벡터 그대로 두고 **육지 피복만** 비운다.
- * 육지 피복은 어두운 색이라 조금만 덮여도 낮 위성이 흐려진다. 저줌에서도
- * 피복을 아주 옅게(0.10~0.20) 둬 아래의 위성 지형이 대낮 색으로 올라오게 한다.
- * 8.5부터는 위성만 남는다.
- */
-export const INTEL_LAND_FADE_ID_RE =
+export const TERRAIN_SATELLITE_FADE_ID_RE =
   /^(landcover|landuse|park|sand|grass|wood|forest|wetland|residential|industrial|cemetery|pitch|school|hospital|aeroway-area|aeroway_area)/i;
 /** 저줌에서는 위성이 비치게 아주 옅게, 7에서 걷히고, 8.5부터 위성만 */
-export const INTEL_LAND_FADE_OPACITY_EXPR = [
+export const TERRAIN_SATELLITE_FILL_FADE_OPACITY_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
@@ -1276,26 +1225,6 @@ export const INTEL_LAND_FADE_OPACITY_EXPR = [
   0.1,
   8.5,
   0,
-] as const;
-
-/**
- * 인텔 바다 — 저줌(0~5)에서는 딥 네이비를 거의 비워 아래 Blue Marble 바다의 수심 색이 비친다.
- * 지역 줌(6.5)부터 다시 꽉 채워 INTEL_OCEAN_FILL 고유의 딥 네이비로 돌아간다.
- */
-export const INTEL_WATER_FADE_OPACITY_EXPR = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  0,
-  0.1,
-  3,
-  0.12,
-  5,
-  0.28,
-  6.5,
-  0.65,
-  8.5,
-  1,
 ] as const;
 
 /**
@@ -1324,14 +1253,13 @@ function satelliteBeforeId(map: BasemapMapLike): string | undefined {
 }
 
 export type BasemapSatelliteOptions = {
-  /** 호출부 호환용 — 초경량 모드에서도 인텔 저줌 Blue Marble은 끄지 않는다 */
+  /** 호출부 호환용 — 초경량 모드에서도 지형이면 저줌 Blue Marble은 끄지 않는다 */
   ultraLite?: boolean;
 };
 
 /**
- * 저줌 Blue Marble을 Esri 사진 바로 아래에 깐다. 인텔 모드면 초경량·저사양에서도
- * 켜 두어 저줌 육지·바다 색감을 유지한다. 지형 모드는 예전처럼 저줌에 사진을 받지 않는다.
- * 꺼야 하면 레이어를 내린다.
+ * 저줌 Blue Marble을 Esri 사진 바로 아래에 깐다. 지형(terrain) 모드면 초경량·저사양에서도
+ * 켜 두어 저줌 육지·바다 색감을 유지한다. 꺼야 하면 레이어를 내린다.
  */
 function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
   if (!enabled) {
@@ -1369,22 +1297,44 @@ function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
   );
 }
 
-/** 마지막으로 적용한 위성·저줌 바탕 조합. 같은 조합이면 레이어 수십 개의 paint를 다시 건드리지 않는다 */
+/** 마지막으로 적용한 위성 바탕. 같은 조합이면 레이어 수십 개의 paint를 다시 건드리지 않는다 */
 const appliedSatelliteSignature = new WeakMap<object, string>();
 
+/**
+ * 위성 지형 바탕 — 지형(terrain) 모드 전용.
+ *
+ * - terrain: 저줌 Blue Marble(음영 기복+수심) + 줌 3.5부터 Esri World Imagery. 육지 피복·바다 면을
+ *   비워 위성이 대낮 지형색으로 드러나고, 국경선은 밝게, 바탕지도 도로망은 숨긴다.
+ *   야경·구름·국경·라벨·열점·속보 핀·항모는 그대로 위에 남는다.
+ * - intel: 위성 지형을 쓰지 않는다. 시커먼 다크 벡터 지구본(MapLibre 기본 다크 톤) 위에
+ *   야경·구름과 오버레이만 올라간다. 혹시 남아 있는 위성 레이어가 있으면 내린다.
+ */
 export function applyBasemapSatelliteImagery(
   map: BasemapMapLike,
   mode: BasemapMode,
   opts?: BasemapSatelliteOptions,
 ): void {
-  // 초경량에서도 인텔이면 저줌 Blue Marble을 항상 켠다 — 저사양에서도 바다·육지 색감 유지
   void opts;
-  const lowZoomImagery = mode === "intel";
-  const signature = `${mode}|${lowZoomImagery ? "low" : "std"}`;
+  if (mode !== "terrain") {
+    try {
+      if (map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) {
+        map.removeLayer?.(SATELLITE_IMAGERY_LAYER_ID);
+      }
+      if (map.getLayer(BLUE_MARBLE_LAYER_ID)) {
+        map.removeLayer?.(BLUE_MARBLE_LAYER_ID);
+      }
+    } catch {
+      /* style 교체 중 */
+    }
+    appliedSatelliteSignature.delete(map as object);
+    return;
+  }
+
+  const signature = "terrain|satellite";
   const warm =
     appliedSatelliteSignature.get(map as object) === signature &&
     Boolean(map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) &&
-    Boolean(map.getLayer(BLUE_MARBLE_LAYER_ID)) === lowZoomImagery;
+    Boolean(map.getLayer(BLUE_MARBLE_LAYER_ID));
   if (warm) return;
   try {
     if (!map.getSource(SATELLITE_IMAGERY_SOURCE_ID)) {
@@ -1396,23 +1346,22 @@ export function applyBasemapSatelliteImagery(
         attribution: SATELLITE_IMAGERY_ATTRIBUTION,
       });
     }
-    const minZoom = lowZoomImagery ? INTEL_SATELLITE_LAYER_MIN_ZOOM : SATELLITE_LAYER_MIN_ZOOM;
-    const paint = satelliteImageryPaint(mode);
+    const paint = satelliteImageryPaint();
     if (!map.getLayer(SATELLITE_IMAGERY_LAYER_ID)) {
       map.addLayer?.(
         {
           id: SATELLITE_IMAGERY_LAYER_ID,
           type: "raster",
           source: SATELLITE_IMAGERY_SOURCE_ID,
-          minzoom: minZoom,
+          minzoom: TERRAIN_SATELLITE_LAYER_MIN_ZOOM,
           paint,
         },
         satelliteBeforeId(map),
       );
     } else {
-      map.setLayerZoomRange?.(SATELLITE_IMAGERY_LAYER_ID, minZoom, 24);
+      map.setLayerZoomRange?.(SATELLITE_IMAGERY_LAYER_ID, TERRAIN_SATELLITE_LAYER_MIN_ZOOM, 24);
       map.setPaintProperty?.(SATELLITE_IMAGERY_LAYER_ID, "raster-opacity", paint["raster-opacity"]);
-      // 모드 전환(지형 ↔ 인텔)에서 톤이 남지 않게 나머지 래스터 속성도 매번 맞춘다
+      // 톤이 남지 않게 나머지 래스터 속성도 매번 맞춘다
       map.setPaintProperty?.(
         SATELLITE_IMAGERY_LAYER_ID,
         "raster-saturation",
@@ -1430,9 +1379,9 @@ export function applyBasemapSatelliteImagery(
       );
     }
 
-    applyBlueMarbleBase(map, lowZoomImagery);
+    applyBlueMarbleBase(map, true);
 
-    if (mode === "intel") applyIntelBoundaryContrast(map);
+    applySatelliteBoundaryContrast(map);
     const layers = map.getStyle()?.layers ?? [];
     for (const layer of layers) {
       if (isOwnMapLayerId(layer.id) || layer.id === SATELLITE_IMAGERY_LAYER_ID) continue;
@@ -1441,32 +1390,20 @@ export function applyBasemapSatelliteImagery(
         continue;
       }
       if (layer.type !== "fill") continue;
+      const lowerId = layer.id.toLowerCase();
       const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
-      if (mode === "intel") {
-        const lowerId = layer.id.toLowerCase();
-        const isWaterFill =
-          lowerId === "water" ||
-          lowerId.startsWith("water_") ||
-          sourceLayer === "water" ||
-          lowerId.includes("ocean");
-        if (isWaterFill) {
-          // 저줌에서는 바다를 비워 아래 Blue Marble의 수심 색이 비치게 한다(초경량 포함)
-          map.setPaintProperty?.(layer.id, "fill-opacity", INTEL_WATER_FADE_OPACITY_EXPR);
-          continue;
-        }
-        if (
-          !INTEL_LAND_FADE_ID_RE.test(layer.id) &&
-          !INTEL_LAND_FADE_ID_RE.test(sourceLayer)
-        ) {
-          continue;
-        }
-        map.setPaintProperty?.(layer.id, "fill-opacity", INTEL_LAND_FADE_OPACITY_EXPR);
-        continue;
+      const isWaterFill =
+        lowerId === "water" ||
+        lowerId.startsWith("water_") ||
+        sourceLayer === "water" ||
+        lowerId.includes("ocean");
+      if (
+        isWaterFill ||
+        TERRAIN_SATELLITE_FADE_ID_RE.test(layer.id) ||
+        TERRAIN_SATELLITE_FADE_ID_RE.test(sourceLayer)
+      ) {
+        map.setPaintProperty?.(layer.id, "fill-opacity", TERRAIN_SATELLITE_FILL_FADE_OPACITY_EXPR);
       }
-      if (!SATELLITE_FADE_ID_RE.test(layer.id) && !SATELLITE_FADE_ID_RE.test(sourceLayer)) {
-        continue;
-      }
-      map.setPaintProperty?.(layer.id, "fill-opacity", SATELLITE_FADE_OPACITY_EXPR);
     }
     // 바탕지도 벡터 도로망은 숨긴다 — 낮 지구본에 도로 거미줄이 남지 않게(밤 길 불빛은 앱 레이어가 그린다)
     applyBasemapRoadVisibility(map);

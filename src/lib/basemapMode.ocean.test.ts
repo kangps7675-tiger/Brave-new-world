@@ -130,10 +130,10 @@ describe("applyBasemapHillshade", () => {
     { id: "place_country_major", type: "symbol" },
   ];
 
-  it("adds a dark monochrome hillshade just under the water fill", () => {
+  it("adds a dark monochrome hillshade just under the water fill (지형 위성 바탕)", () => {
     const { map, added } = makeMap(layers);
     map.getSource = () => ({});
-    applyBasemapHillshade(map, "intel");
+    applyBasemapHillshade(map, "terrain");
     expect(added).toHaveLength(1);
     const layer = added[0]!;
     expect(layer.id).toBe(BASEMAP_HILLSHADE_LAYER_ID);
@@ -143,17 +143,17 @@ describe("applyBasemapHillshade", () => {
     expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/148,\s*178,\s*214/);
   });
 
-  it("stays out of terrain mode", () => {
+  it("인텔(다크) 다크 벡터는 산맥 음영을 쓰지 않는다", () => {
     const { map, added } = makeMap(layers);
     map.getSource = () => ({});
-    applyBasemapHillshade(map, "terrain");
+    applyBasemapHillshade(map, "intel");
     expect(added).toHaveLength(0);
   });
 
   it("waits for the DEM source", () => {
     const { map, added } = makeMap(layers);
     map.getSource = () => undefined;
-    applyBasemapHillshade(map, "intel");
+    applyBasemapHillshade(map, "terrain");
     expect(added).toHaveLength(0);
   });
 
@@ -165,11 +165,11 @@ describe("applyBasemapHillshade", () => {
     map.setPaintProperty = (id, name) => {
       paintCalls.push({ id, name });
     };
-    applyBasemapHillshade(map, "intel", { ultraLite: true });
-    applyBasemapHillshade(map, "intel", { ultraLite: true });
+    applyBasemapHillshade(map, "terrain", { ultraLite: true });
+    applyBasemapHillshade(map, "terrain", { ultraLite: true });
     expect(paintCalls.filter((c) => c.name === "hillshade-exaggeration")).toHaveLength(1);
 
-    applyBasemapHillshade(map, "intel", { ultraLite: false });
+    applyBasemapHillshade(map, "terrain", { ultraLite: false });
     expect(paintCalls.filter((c) => c.name === "hillshade-exaggeration")).toHaveLength(2);
   });
 });

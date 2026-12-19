@@ -224,6 +224,7 @@ import {
   cityGlowOpacity,
   registerNightTileProtocols,
   type NightLayerMap,
+  type NightShadeTone,
 } from "@/lib/nightSideLayer";
 import {
   NIGHT_HEAT_LITE_FILTER,
@@ -341,12 +342,21 @@ function syncCloudCover(map: BasemapMapLike, on: boolean): void {
  * 밤 경계 — 켜져 있으면 지금 태양 위치로 음영을 맞춘다. 도시 불빛은 벡터 레이어라 아래 JSX가 올린다.
  * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
  */
-function syncNightSide(map: BasemapMapLike, on: boolean): void {
+/** 베이스맵 모드 → 낮/밤 음영 톤 — 인텔은 위성색 없이 다크 슬레이트 낮 + 더 깊은 블랙 밤 */
+function nightToneForMode(mode: BasemapMode): NightShadeTone {
+  return mode === "terrain" ? "terrain" : "intel";
+}
+
+function syncNightSide(
+  map: BasemapMapLike,
+  on: boolean,
+  tone: NightShadeTone = "terrain",
+): void {
   // 스타일 로드·컨텍스트 복구 콜백은 `mapLoaded` 효과보다 먼저 불릴 수 있다. 타일 주소를 소스에
   // 넣기 전에 프로토콜을 등록하지 않으면 지도가 `nightshade://`를 읽지 못해 요청이 줄줄이 실패한다.
   // 등록은 전역 한 번이라 여러 번 불러도 된다.
   if (on) registerNightTileProtocols({ addProtocol });
-  applyNightSide(map as unknown as NightLayerMap, { on, sun: subsolarPoint(Date.now()) });
+  applyNightSide(map as unknown as NightLayerMap, { on, sun: subsolarPoint(Date.now()), tone });
 }
 
 /** 길·건물·면 불빛 레이어는 종류별 속성이 달라 느슨한 타입으로 넘긴다 */
@@ -569,7 +579,7 @@ export interface MapGlobeViewProps {
   showIslandChains?: boolean;
   /** 열린 속보의 미사일 사거리 도형(칠한 면 + 점선 경계) */
   missileRangeFc?: MissileRangeFeatureCollection | null;
-  /** 인텔(다크 벡터) / 지형(MapLibre OSM 벡터+DEM) — mapStyleUrl 교체로 전환 */
+  /** 인텔(다크 벡터, 위성 지형 없음) / 지형(위성 지형 Blue Marble·Esri + DEM) — mapStyleUrl 교체로 전환 */
   basemapMode?: BasemapMode;
   /** 도시명 레이어 체크박스 — OFF면 베이스맵 city/capital 라벨도 숨김 */
   showCityLabels?: boolean;
@@ -975,12 +985,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const map = mapRef.current?.getMap();
     if (!map) return;
     if (showNightSide) registerNightTileProtocols({ addProtocol });
-    syncNightSide(map as unknown as BasemapMapLike, showNightSide);
+    syncNightSide(
+      map as unknown as BasemapMapLike,
+      showNightSide,
+      nightToneForMode(basemapModeRef.current),
+    );
     // React 레이어가 늦게 붙으면 국경선 앞자리가 밀린다 — 한 번 더 자리를 맞춘다
     const settle = window.setTimeout(() => {
       const settledMap = mapRef.current?.getMap();
       if (settledMap) {
-        syncNightSide(settledMap as unknown as BasemapMapLike, showNightSide);
+        syncNightSide(
+          settledMap as unknown as BasemapMapLike,
+          showNightSide,
+          nightToneForMode(basemapModeRef.current),
+        );
       }
     }, 900);
     return () => window.clearTimeout(settle);
@@ -1136,7 +1154,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const id = window.setInterval(() => {
       const map = mapRef.current?.getMap();
       if (!map) return;
-      syncNightSide(map as unknown as BasemapMapLike, true);
+      syncNightSide(map as unknown as BasemapMapLike, true, nightToneForMode(basemapModeRef.current));
     }, 60 * 1000);
     return () => window.clearInterval(id);
   }, [mapLoaded, showNightSide]);
@@ -1377,7 +1395,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!mapLoaded) return;
     const map = mapRef.current?.getMap();
     if (!map || !showNightSideRef.current) return;
-    syncNightSide(map as unknown as BasemapMapLike, true);
+    syncNightSide(map as unknown as BasemapMapLike, true, nightToneForMode(basemapModeRef.current));
   }, [mapLoaded, blocLayerPresence]);
 
   const interactiveLayerIds = useMemo(() => {
@@ -2309,7 +2327,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         showCityLabels: showCityLabelsRef.current,
       });
       syncCloudCover(m, showCloudsRef.current);
-      syncNightSide(m, showNightSideRef.current);
+      syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
       map.triggerRepaint();
     };
 
@@ -2469,7 +2487,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         showCityLabels: showCityLabelsRef.current,
       });
       syncCloudCover(m, showCloudsRef.current);
-      syncNightSide(m, showNightSideRef.current);
+      syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
     };
 
     const finishReady = () => {
@@ -2518,7 +2536,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapSatelliteImagery(m, basemapMode, { ultraLite: ultraLiteRef.current });
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
       syncCloudCover(m, showCloudsRef.current);
-      syncNightSide(m, showNightSideRef.current);
+      syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapMode));
     };
 
     if (movingRef.current) {
@@ -3347,6 +3365,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      // 베이스맵(스타일 URL) 교체 뒤에도 구름·야경 음영이 새 스타일에 다시 붙게 한다
+      syncCloudCover(m, showCloudsRef.current);
+      syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
       methods.applyControls();
       void ensureGemFacilityImages(map).catch(() => undefined);
       void ensureUsMilitaryBaseImages(map).catch(() => undefined);

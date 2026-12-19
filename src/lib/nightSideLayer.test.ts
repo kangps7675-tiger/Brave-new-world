@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  INTEL_NIGHT_SHADE_ALPHA,
   NIGHT_SHADE_ALPHA,
   NIGHT_SHADE_LAYER_ID,
   NIGHT_SHADE_SOURCE_ID,
@@ -625,5 +626,56 @@ describe("밤 음영 타일 최적화 — LUT 재사용·저해상도 굽기·�
     }
     expect(maxAlpha).toBeGreaterThan(0);
     expect(maxAlpha / 255).toBeLessThanOrEqual(0.15);
+  });
+});
+
+describe("인텔(다크) 톤 낮/밤 음영", () => {
+  it("인텔 타일 주소는 intel-sun 호스트로 톤을 싣고 다시 풀린다", () => {
+    const url = nightShadeTileUrl(sun, "intel");
+    expect(url).toContain(`${NIGHT_SHADE_PROTOCOL}://intel-sun/`);
+    const withCoords = url.replace("{z}", "3").replace("{x}", "4").replace("{y}", "2");
+    const parsed = parseNightTileUrl(withCoords, NIGHT_SHADE_PROTOCOL);
+    expect(parsed?.tone).toBe("intel");
+    expect(parsed?.sun.lat).toBeCloseTo(Math.round(sun.lat * 2) / 2, 5);
+    // 예전 terrain 주소는 terrain 톤으로 읽힌다
+    expect(parseNightTileUrl("nightshade://sun/0_0/0/0/0", NIGHT_SHADE_PROTOCOL)?.tone).toBe(
+      "terrain",
+    );
+  });
+
+  it("인텔 한밤은 지형(위성)보다 더 깊은 블랙이고 더 세게 누른다", () => {
+    const terrain = nightShadeColor(1);
+    const intel = nightShadeColor(1, "intel");
+    expect(intel.r + intel.g + intel.b).toBeLessThan(terrain.r + terrain.g + terrain.b);
+    expect(intel.a).toBeGreaterThanOrEqual(terrain.a);
+    expect(INTEL_NIGHT_SHADE_ALPHA).toBeGreaterThan(NIGHT_SHADE_ALPHA);
+    expect(intel.r + intel.g + intel.b).toBeLessThan(20);
+  });
+
+  it("인텔 낮은 위성색 없이 짙은 다크 슬레이트·네이비 — 밤보다 밝되 어두운 톤을 지킨다", () => {
+    const base = [22, 27, 35]; // 인텔 육지 바탕 #161b23
+    const composite = (c: { r: number; g: number; b: number; a: number }) =>
+      base.map((v, i) => v + ([c.r, c.g, c.b][i]! - v) * (c.a / 255));
+    const sum = (rgb: number[]) => rgb.reduce((s, v) => s + v, 0);
+    const night = composite(nightShadeColor(1, "intel"));
+    const day = composite(daySunlightColor(0.9, "intel"));
+    expect(sum(day)).toBeGreaterThan(sum(night) * 2);
+    // 밝은 위성 대낮처럼 튀지 않는다
+    expect(sum(day)).toBeLessThan(200);
+    // 네이비 기운 — 파랑이 빨강보다 높다
+    expect(day[2]!).toBeGreaterThan(day[0]! + 10);
+    // 위성(지형) 톤은 따뜻한 흰빛, 인텔 톤은 다크 슬레이트·네이비라 서로 다르다
+    expect(daySunlightColor(0.9, "terrain").r).toBeGreaterThan(240);
+    expect(daySunlightColor(0.9, "intel").r).toBeLessThan(120);
+  });
+
+  it("인텔 톤은 같은 태양 위치에서도 타일을 갈아 끼운다", () => {
+    const map = makeFakeMap([{ id: "background" }, { id: "boundary_state", type: "line" }]);
+    applyNightSide(map, { on: true, sun, tone: "terrain" });
+    expect(map.added[0]?.source.tiles).toEqual([nightShadeTileUrl(sun, "terrain")]);
+    applyNightSide(map, { on: true, sun, tone: "intel" });
+    expect(map.setTilesCalls).toHaveLength(1);
+    expect(map.setTilesCalls[0]?.tiles).toEqual([nightShadeTileUrl(sun, "intel")]);
+    expect(nightSideAppliedKey(map)).toBe(`${nightSunKey(sun)}|intel`);
   });
 });
