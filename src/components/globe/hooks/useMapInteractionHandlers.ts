@@ -645,7 +645,8 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
 
   function handlePolygonClickImpl(feature: PolygonLayerFeature) {
     if (feature.polygonLayer === "country") {
-      openSelection({ kind: "country", item: feature });
+      // 국가 영토를 눌러도 하단 정보창은 열지 않는다 — 그 나라로 확대만 한다(2026-12-19 필성 지시).
+      // 나라 정보는 호버 카드·검색·「내 나라 영향」에서 본다.
       flyTo(feature.center.lat, feature.center.lng, 1.05);
       return;
     }
