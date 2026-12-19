@@ -5,10 +5,10 @@ import { formatProbabilityPercent } from "@/lib/polymarket/format";
 import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
 
 /** 터미널 수신함(흑요석) 위의 호박색 딱지 — Polymarket 확률과 마켓 줄 */
-const TERM_AMBER = "#fbbf24";
+const TERM_AMBER = "#f59e0b";
 const TERM_AMBER_BORDER = "rgba(245,158,11,0.5)";
 const TERM_AMBER_BG = "rgba(245,158,11,0.12)";
-const TERM_TEXT = "#e6edf3";
+const TERM_TEXT = "#f1f5f9";
 
 /**
  * 수신함 카드에 붙는 「Polymarket 42%」 딱지와, 그 아래 마켓으로 나가는 줄.

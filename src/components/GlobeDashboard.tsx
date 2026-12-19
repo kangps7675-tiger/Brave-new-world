@@ -6911,6 +6911,21 @@ export function GlobeDashboard({
             onOpen={openIndexEntry}
           />
         }
+        liveDeskOpen={deskInboxShown}
+        onToggleLiveDesk={() => {
+          // 독 맨 위 「속보」 칸 — 수신함을 열고 닫는다. 닫을 때는 헤더 ×와 같은 길로 닫아
+          // 새 속보가 들어와도 다시 세우지 않는다(deskInboxDismissedRef).
+          setStackParchmentId(null);
+          setFrontParchmentIndex(null);
+          setPinnedDeskItem(null);
+          if (deskInboxShown) {
+            deskInboxDismissedRef.current = true;
+            setDeskInboxOpen(false);
+          } else {
+            deskInboxDismissedRef.current = false;
+            setDeskInboxOpen(true);
+          }
+        }}
         wtiScore={wtiSnapshot?.score ?? null}
         wtiDelta={wtiSnapshot?.deltaScore ?? null}
         wtiAsOf={wtiFetchedAt}

@@ -48,7 +48,7 @@ export function NewDocsNavGroup({
   const now = Date.now();
   return (
     <div className="flex shrink-0 gap-1 sm:flex-col" data-new-docs-nav>
-      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] sm:sticky sm:top-0 sm:z-10 sm:bg-[#0d1117]">
+      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] sm:sticky sm:top-0 sm:z-10 sm:bg-[#0f172a]">
         <span className="rounded-[2px] bg-emerald-500/15 px-1 text-emerald-300">{en ? "New official docs" : "신규 공식 문서"}</span>
         <span className="tabular-nums text-cv-termMuted">{docs.length}</span>
       </p>
@@ -63,7 +63,7 @@ export function NewDocsNavGroup({
             className={`w-44 shrink-0 rounded-[2px] border px-2 py-1 text-left text-micro leading-snug transition-colors sm:w-full ${
               d.id === selectedId
                 ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
-                : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/40 hover:bg-[#0e141c]"
+                : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/40 hover:bg-[#1e293b]"
             }`}
             aria-pressed={d.id === selectedId}
             aria-haspopup="dialog"

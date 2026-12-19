@@ -20,9 +20,10 @@ function desk(lang: "ko" | "en" = "ko") {
 }
 
 describe("속보 데스크 탭", () => {
-  it("속보·인물·예측시장·공식 문서 네 탭이 서고 속보가 먼저 열린다", () => {
+  it("속보·인물·예측시장·보고서함 네 탭이 서고 속보가 먼저 열린다", () => {
     const html = desk();
     expect(html).toContain("data-desk-tabs");
+    expect(html).toContain("보고서함");
     for (const id of ["flash", "voices", "market", "reports"]) {
       expect(html).toContain(`data-desk-tab="${id}"`);
     }

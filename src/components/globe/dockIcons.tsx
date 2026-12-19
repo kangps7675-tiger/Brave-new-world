@@ -6,8 +6,8 @@ function Svg({ children }: { children: ReactNode }) {
     <svg
       aria-hidden
       viewBox="0 0 24 24"
-      width="22"
-      height="22"
+      width="24"
+      height="24"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
@@ -18,6 +18,13 @@ function Svg({ children }: { children: ReactNode }) {
     </svg>
   );
 }
+
+/** 속보: 번개 */
+export const FlashIcon = (
+  <Svg>
+    <path d="M13 2.5L4.5 13.5H11L10 21.5l8.5-11H12z" />
+  </Svg>
+);
 
 /** 항로: 닻 */
 export const RouteIcon = (
@@ -38,17 +45,18 @@ export const ReportIcon = (
 /** 조직도: 위 하나, 아래 둘이 이어진 칸 */
 export const OrgIcon = (
   <Svg>
-    <rect x="9" y="3" width="6" height="5" rx="1" />
-    <rect x="3" y="16" width="6" height="5" rx="1" />
-    <rect x="15" y="16" width="6" height="5" rx="1" />
+    <rect x="9" y="3" width="6" height="5" />
+    <rect x="3" y="16" width="6" height="5" />
+    <rect x="15" y="16" width="6" height="5" />
     <path d="M12 8v4M6 16v-4h12v4" />
   </Svg>
 );
 
-/** 색인함: 책갈피 */
+/** 색인함: 덮인 보관함 */
 export const IndexIcon = (
   <Svg>
-    <path d="M6 3h12v18l-6-4-6 4z" />
+    <rect x="3" y="4" width="18" height="4" />
+    <path d="M5 8v12h14V8M9 12h6" />
   </Svg>
 );
 

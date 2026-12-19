@@ -59,7 +59,7 @@ export function LiveuaFlashDock({
           </span>
           <span className="flex items-center gap-1.5 tabular-nums text-cv-amberText">
             {unreadCount > 0 ? (
-              <span className="rounded-[2px] bg-cv-amber px-1 text-micro text-[#090c10]">
+              <span className="rounded-[2px] bg-cv-amber px-1 text-micro text-[#02040a]">
                 {unreadCount}
               </span>
             ) : null}

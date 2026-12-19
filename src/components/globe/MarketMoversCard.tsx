@@ -55,7 +55,7 @@ import { zc } from "@/lib/uiStack";
 const COLLAPSE_KEY = "straitdesk-market-movers-collapsed";
 const TICKER_REFRESH_MS = 60_000;
 
-/** 터미널 관례 — 상승 초록(#22c55e), 하락 빨강(#ef4444), 보합 회색 */
+/** 터미널 관례 — 상승 초록(#34d399), 하락 빨강(#ef4444), 보합 회색 */
 export const ASSET_TONE_TEXT: Record<MarketAssetTone, string> = {
   up: "text-cv-up",
   down: "text-cv-down",
@@ -63,9 +63,9 @@ export const ASSET_TONE_TEXT: Record<MarketAssetTone, string> = {
 };
 
 export const ASSET_SPARK_STROKE: Record<MarketAssetTone, string> = {
-  up: "#22c55e",
+  up: "#34d399",
   down: "#ef4444",
-  flat: "#8d8d8d",
+  flat: "#64748b",
 };
 
 const SPARK_W = 46;

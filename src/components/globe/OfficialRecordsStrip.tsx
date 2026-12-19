@@ -6,12 +6,12 @@ import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal"
 import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
 
 // 터미널 수신함(흑요석) 팔레트 — 종이색은 A4 공식 원문 창 안에만 남긴다
-const INK = "#e6edf3";
-const AMBER = "#fbbf24";
-const MUTED = "#8b949e";
-const FAINT = "#8b949e";
-const RULE = "#1e2633";
-const WELL = "#0d1117";
+const INK = "#f1f5f9";
+const AMBER = "#f59e0b";
+const MUTED = "#64748b";
+const FAINT = "#64748b";
+const RULE = "#334155";
+const WELL = "#0f172a";
 
 /**
  * 속보 데스크 「공식 문서」 탭 맨 위의 1등급 공식 원문 줄.

@@ -49,8 +49,8 @@ const NUCLEAR_STYLE: Record<"rhetoric" | "facility" | "posture", Palette> = {
 
 /** 터미널 수신함(흑요석) 위에서 읽히는 같은 단계의 색 — 종이 바탕(ParchmentDossier·모바일)은 위 팔레트를 그대로 쓴다 */
 const LEVEL_STYLE_TERMINAL: Record<1 | 2 | 3, Palette> = {
-  1: { fg: "#c9d1d9", bg: "transparent", border: "#30363d", icon: "#8b949e" },
-  2: { fg: "#fbbf24", bg: "rgba(245,158,11,0.10)", border: "rgba(245,158,11,0.55)", icon: "#f59e0b" },
+  1: { fg: "#e2e8f0", bg: "transparent", border: "#334155", icon: "#64748b" },
+  2: { fg: "#f59e0b", bg: "rgba(245,158,11,0.14)", border: "rgba(245,158,11,0.60)", icon: "#f59e0b" },
   3: {
     fg: "#fb923c",
     bg: "rgba(251,146,60,0.12)",
@@ -62,7 +62,7 @@ const LEVEL_STYLE_TERMINAL: Record<1 | 2 | 3, Palette> = {
 
 const NUCLEAR_STYLE_TERMINAL: Record<"rhetoric" | "facility" | "posture", Palette> = {
   rhetoric: { fg: "#d4a5a5", bg: "rgba(212,165,165,0.08)", border: "rgba(212,165,165,0.4)", icon: "#c9a6a6" },
-  facility: { fg: "#f87171", bg: "rgba(239,68,68,0.10)", border: "rgba(239,68,68,0.55)", icon: "#ef4444" },
+  facility: { fg: "#ef4444", bg: "rgba(239,68,68,0.10)", border: "rgba(239,68,68,0.55)", icon: "#ef4444" },
   posture: {
     fg: "#fca5a5",
     bg: "rgba(239,68,68,0.16)",

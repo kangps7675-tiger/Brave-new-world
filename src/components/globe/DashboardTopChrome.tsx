@@ -11,7 +11,7 @@ import { RouteRiskDialog } from "@/components/globe/RouteRiskDialog";
 import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
-import { IndexIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
+import { FlashIcon, IndexIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
@@ -115,6 +115,9 @@ export interface DashboardTopChromeProps {
   onToggleMyIndex?: () => void;
   /** 내 색인함 창 — 열려 있을 때만 그린다 */
   myIndexPanel?: ReactNode;
+  /** 속보 수신함(실시간 속보 데스크)이 열려 있는가 — 독 맨 위 「속보」 칸의 선택 표시가 된다 */
+  liveDeskOpen?: boolean;
+  onToggleLiveDesk?: () => void;
 }
 
 /**
@@ -184,6 +187,8 @@ export function DashboardTopChrome({
   myIndexOpen = false,
   onToggleMyIndex,
   myIndexPanel,
+  liveDeskOpen = false,
+  onToggleLiveDesk,
 }: DashboardTopChromeProps) {
   const [rightMetricsPinned, setRightMetricsPinned] = useState(false);
   // 「항로 위험도」 창 — 독 단추와 메뉴 항목이 같은 창을 열도록 여기서 상태를 쥔다
@@ -215,7 +220,20 @@ export function DashboardTopChrome({
    * 지구본 위 칩(`#external-layer-chips`)이 맡는다.
    */
   const leadershipBadge = leadershipDockBadge();
+  /** Figma 「독 개선안」 순서: 속보 → 항로 → 심층 → 조직도 → 색인함 → 예측시장(맨 아래 칸) */
   const dockItems: LeftDockItem[] = [
+    ...(onToggleLiveDesk
+      ? [
+          {
+            id: "dock-live-desk",
+            label: en ? "Flash" : "속보",
+            hint: en ? "Live flash desk — latest verified flashes" : "실시간 속보 데스크 — 지금 들어오는 속보",
+            icon: FlashIcon,
+            active: liveDeskOpen,
+            onPress: onToggleLiveDesk,
+          } satisfies LeftDockItem,
+        ]
+      : []),
     ...(showRouteRiskEntry
       ? [
           {
@@ -257,7 +275,7 @@ export function DashboardTopChrome({
     // 예측시장은 맨 아래. 숫자가 늘 움직여서 맨 위에 두면 눈이 거기로 먼저 간다
     {
       id: "dock-polymarket",
-      label: en ? "Market" : "시장",
+      label: en ? "Markets" : "예측시장",
       hint: en ? "Prediction markets — live probability" : "예측 시장 — 지금 확률",
       node: polymarketChip,
     },

@@ -56,7 +56,7 @@ export function DiplomacyNavGroup({
   if (threads.length === 0) return null;
   return (
     <div className="flex shrink-0 gap-1 sm:flex-col" data-diplomacy-nav>
-      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] sm:sticky sm:top-0 sm:z-10 sm:bg-[#0d1117]">
+      <p className="flex shrink-0 items-center gap-1 px-1 pt-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] sm:sticky sm:top-0 sm:z-10 sm:bg-[#0f172a]">
         <span className="rounded-[2px] bg-indigo-500/20 px-1 text-indigo-300">{en ? "Diplomacy" : "외교·협상"}</span>
         <span className="tabular-nums text-cv-termMuted">{threads.length}</span>
       </p>
@@ -68,7 +68,7 @@ export function DiplomacyNavGroup({
           className={`shrink-0 rounded-[2px] border px-2 py-1 text-left text-micro leading-snug transition-colors sm:w-full ${
             t.id === selectedId
               ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
-              : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/40 hover:bg-[#0e141c]"
+              : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/40 hover:bg-[#1e293b]"
           }`}
           aria-pressed={t.id === selectedId}
           aria-haspopup="dialog"

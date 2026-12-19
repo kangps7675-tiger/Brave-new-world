@@ -21,12 +21,12 @@ import {
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 
 /** 터미널 수신함(흑요석) 팔레트 — 섹션 머리는 호박색, 본문은 은백색, 시각은 슬레이트 */
-const INK = "#e6edf3";
-const AMBER = "#fbbf24";
-const MUTED = "#8b949e";
-const FAINT = "#8b949e";
-const RULE = "#1e2633";
-const BRIEF_INK = "#7dd3fc";
+const INK = "#f1f5f9";
+const AMBER = "#f59e0b";
+const MUTED = "#64748b";
+const FAINT = "#64748b";
+const RULE = "#334155";
+const BRIEF_INK = "#38bdf8";
 
 function ageLabel(at: number, en: boolean): string {
   if (!Number.isFinite(at)) return "";
@@ -96,7 +96,7 @@ export function ThinkTankBriefStrip({
   return (
     <section
       className="border-b px-3 py-2"
-      style={{ borderColor: RULE, background: "#090c10" }}
+      style={{ borderColor: RULE, background: "#02040a" }}
       aria-label={en ? INTEL_BRIEF_STRIP_LABEL.en : INTEL_BRIEF_STRIP_LABEL.ko}
       data-intel-brief-strip
     >

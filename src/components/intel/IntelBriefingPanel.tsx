@@ -50,23 +50,23 @@ const PAPER_PALETTE: BriefingPalette = {
   },
 };
 
-/** 블룸버그 터미널 — 상단 상황 알약을 눌렀을 때 펼쳐지는 흑요석 판 */
+/** 터미널 — 상단 상황 알약을 눌렀을 때 펼쳐지는 판. Figma 색 정리 시안 한 벌만 쓴다. */
 const TERMINAL_PALETTE: BriefingPalette = {
-  paper: "#090c10",
-  card: "#0d1117",
-  ink: "#e6edf3",
-  body: "#c9d1d9",
-  muted: "#8b949e",
-  rule: "#1e2633",
-  warm: "#fbbf24",
-  alert: "#f87171",
+  paper: "#02040a",
+  card: "#0f172a",
+  ink: "#f1f5f9",
+  body: "#cbd5e1",
+  muted: "#64748b",
+  rule: "#334155",
+  warm: "#f59e0b",
+  alert: "#ef4444",
   tabActiveBg: "#f59e0b",
-  tabActiveFg: "#090c10",
+  tabActiveFg: "#02040a",
   level: {
-    0: { bg: "rgba(139,148,158,0.18)", fg: "#c9d1d9" },
-    1: { bg: "rgba(139,148,158,0.22)", fg: "#e6edf3" },
-    2: { bg: "rgba(245,158,11,0.16)", fg: "#fbbf24" },
-    3: { bg: "rgba(239,68,68,0.18)", fg: "#fca5a5" },
+    0: { bg: "rgba(100,116,139,0.18)", fg: "#94a3b8" },
+    1: { bg: "rgba(100,116,139,0.22)", fg: "#cbd5e1" },
+    2: { bg: "rgba(245,158,11,0.16)", fg: "#f59e0b" },
+    3: { bg: "rgba(239,68,68,0.18)", fg: "#ef4444" },
   },
 };
 

@@ -123,7 +123,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
               className={`flex min-w-0 flex-auto items-center justify-center gap-1 px-1.5 py-1.5 font-mono text-micro font-semibold uppercase tracking-[0.08em] transition motion-reduce:transition-none ${
                 on
                   ? "bg-cv-termBg text-cv-amberText shadow-[inset_0_-2px_0_0_rgb(var(--cv-amber))]"
-                  : "bg-cv-termPanel text-cv-termMuted hover:bg-[#111820] hover:text-cv-termText"
+                  : "bg-cv-termPanel text-cv-termMuted hover:bg-cv-termRaised hover:text-cv-termText"
               }`}
               onClick={() => select(entry.id)}
             >
