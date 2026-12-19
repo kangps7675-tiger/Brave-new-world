@@ -5,6 +5,7 @@ import { BreakingAssetChip } from "@/components/globe/FlashAlertOverlay";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { LiquidityCotStrip } from "@/components/globe/macro/LiquidityCotStrip";
+import { MacroDeskStrip } from "@/components/globe/macro/MacroDeskStrip";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
@@ -287,6 +288,8 @@ export function MarketMoversCard({
           />
           {/* 달러 유동성(TGA·ON RRP·SOFR)과 CFTC COT 극단치 — 접히는 Intel 줄 */}
           <LiquidityCotStrip lang={lang} />
+          {/* 기관 매크로 데스크 — 순유동성·MOVE·금리차·기대인플레(호가창형 레짐 래더 + 다중 시계열 차트) */}
+          <MacroDeskStrip lang={lang} />
         </div>
       )}
     </aside>

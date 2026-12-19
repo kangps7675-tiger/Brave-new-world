@@ -71,6 +71,8 @@ export const RATE_PRESETS = {
   euGasStorage: { key: "eu-gas-storage", limit: 30, windowMs: 60_000 },
   /** 미 국채 입찰 — 30분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
   treasuryAuctions: { key: "treasury-auctions", limit: 30, windowMs: 60_000 },
+  /** 기관 매크로 데스크(FRED·Yahoo·TGA·RRP) — 30분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
+  macroDesk: { key: "macro-desk", limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export function clientIpFromRequest(request: Request): string {
