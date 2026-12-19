@@ -714,6 +714,7 @@ export function ParchmentDossier({
             market: { freight: crossSensors.freight, stocks: crossSensors.stocks, warRisk: crossSensors.warRisk },
             quakes: crossSensors.quakes,
             aircraft,
+            emergencyAircraft: crossSensors.emergency,
             lang,
           }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

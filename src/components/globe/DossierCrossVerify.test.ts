@@ -92,4 +92,32 @@ describe("DossierCrossVerify 렌더", () => {
     );
     expect(html).toContain("checking sensors");
   });
+
+  it("비상신호 축을 그리고 미국 밖 사건에는 공역 통제 줄이 없다", () => {
+    const result = buildCrossVerify({
+      item: item({ title: "Airstrike hits depot" }),
+      signals: signals(),
+      emergencyAircraft: [
+        {
+          id: "e1", hex: "abc123", callsign: "KAL123", registration: null,
+          lat: 34.9, lng: 36.9, altitude: 31000, altitudeGeom: null, groundSpeed: 420,
+          indicatedAirspeed: null, trueAirspeed: null, mach: null, track: null, trackRate: null,
+          roll: null, magHeading: null, trueHeading: null, baroRate: null, geomRate: null,
+          squawk: "7700", emergency: "general", type: "B77W", category: null, dbFlags: null,
+          windDirection: null, windSpeed: null, navAltitudeMcp: null, navHeading: null,
+          navModes: null, seen: null, seenPos: null, rssi: null, acasAdvisory: null,
+          timestamp: null, role: "transport",
+        },
+      ],
+      notam: null,
+      lang: "ko",
+    });
+    const html = renderToStaticMarkup(
+      React.createElement(DossierCrossVerify, { en: false, result }),
+    );
+    expect(html).toContain('data-cross-axis="squawk"');
+    expect(html).toContain("항공기 비상신호");
+    expect(html).toContain("7700");
+    expect(html).not.toContain('data-cross-axis="notam"');
+  });
 });

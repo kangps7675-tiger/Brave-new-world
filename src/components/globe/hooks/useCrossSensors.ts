@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AisVessel } from "@/data/geoTypes";
+import type { AisVessel, MilitaryAircraft } from "@/data/geoTypes";
 import type { FreightIndex } from "@/lib/freightIndicesFetch";
 import type { GpsJamCell } from "@/lib/gpsJam";
 import type { AirspaceAlert } from "@/lib/notam";
@@ -25,6 +25,7 @@ import { dossierEventText } from "@/lib/dossierContext";
  *
  *  - GPS 교란: 어느 사건이든. GPSJam 하루 한 장이라 6시간 기억한다.
  *  - 공역 통제: 미국 FAA 범위 안 사건만. 범위 밖이면 부르지 않고 "미확인"으로 둔다.
+ *  - 항공기 비상신호(스쿼크 7700·7600·7500): 좌표가 있는 사건이면 어느 것이든. 전 세계 목록을 받아 반경으로 걸러 본다.
  *  - UKMTO·AIS: 해상 사건만.
  *  - USGS 천층 진동: 폭발·탄약고·지하시설·대규모 타격만.
  *  - 시장(전쟁위험 보험료·유가·해운지수): 해상·공급망·대규모 타격만.
@@ -40,6 +41,7 @@ type GpsSnapshot = { date: string | null; cells: GpsJamCell[] };
 export type CrossSensorSnapshot = {
   gps: GpsSnapshot | null;
   notam: AirspaceAlert[] | null;
+  emergency: MilitaryAircraft[] | null;
   ukmto: UkmtoIncidentPoint[] | null;
   ais: AisVessel[] | null;
   warRisk: WarRiskQuote[] | null;
@@ -51,6 +53,7 @@ export type CrossSensorSnapshot = {
 const EMPTY: CrossSensorSnapshot = {
   gps: null,
   notam: null,
+  emergency: null,
   ukmto: null,
   ais: null,
   warRisk: null,
@@ -103,6 +106,12 @@ function gpsLoader(): Promise<GpsSnapshot | null> {
 function notamLoader(): Promise<AirspaceAlert[] | null> {
   return cachedJson<{ alerts?: AirspaceAlert[] }>("cross:notam", "/api/notam", 5 * MIN_MS).then((payload) =>
     payload && Array.isArray(payload.alerts) ? payload.alerts : null,
+  );
+}
+
+function emergencyLoader(): Promise<MilitaryAircraft[] | null> {
+  return cachedJson<{ aircraft?: MilitaryAircraft[] }>("cross:emergency", "/api/adsb-emergency", MIN_MS).then(
+    (payload) => (payload && Array.isArray(payload.aircraft) ? payload.aircraft : null),
   );
 }
 
@@ -182,6 +191,7 @@ export function useCrossSensors(args: {
     const region = warRiskRegionFor(item);
     const gps = point ? gpsLoader() : Promise.resolve(null);
     const notam = usAirspace ? notamLoader() : Promise.resolve(null);
+    const emergency = point ? emergencyLoader() : Promise.resolve(null);
     const ukmto = maritime ? ukmtoLoader() : Promise.resolve(null);
     const ais = maritime && point ? aisLoader(item.lat, item.lng) : Promise.resolve(null);
     const warRisk = region ? warRiskLoader(region) : Promise.resolve(null);
@@ -189,10 +199,10 @@ export function useCrossSensors(args: {
     const stocks = maritime ? stocksLoader() : Promise.resolve(null);
     const quakes = quake && point ? quakeLoader(item.lat, item.lng, item.at) : Promise.resolve(null);
 
-    void Promise.all([gps, notam, ukmto, ais, warRisk, freight, stocks, quakes]).then(
-      ([g, n, u, a, w, f, s, q]) => {
+    void Promise.all([gps, notam, emergency, ukmto, ais, warRisk, freight, stocks, quakes]).then(
+      ([g, n, e, u, a, w, f, s, q]) => {
         if (!alive) return;
-        setSensors({ gps: g, notam: n, ukmto: u, ais: a, warRisk: w, freight: f, stocks: s, quakes: q });
+        setSensors({ gps: g, notam: n, emergency: e, ukmto: u, ais: a, warRisk: w, freight: f, stocks: s, quakes: q });
         setLoading(false);
       },
     );
