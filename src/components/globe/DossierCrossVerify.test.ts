@@ -120,4 +120,98 @@ describe("DossierCrossVerify 렌더", () => {
     expect(html).toContain("7700");
     expect(html).not.toContain('data-cross-axis="notam"');
   });
+
+  it("주변 맥락 네 축(에너지·훈련·전력BGP·공시)을 context 블록으로 그린다", () => {
+    const result = buildCrossVerify({
+      item: item({ title: "Germany energy grid outage near Berlin", lat: 51.16, lng: 10.45, place: "germany" }),
+      signals: signals(),
+      energyAnomalies: [
+        {
+          id: "thermal:berlin:f1",
+          kind: "thermal",
+          facilityId: "berlin",
+          facilityName: "Berlin test facility",
+          facilityNameKo: "베를린 시험시설",
+          facilityType: "refinery",
+          countryCode: "DE",
+          severity: "warning",
+          magnitudeOrFrp: 45.2,
+          distanceKm: 4.1,
+          lat: 51.1,
+          lng: 10.4,
+          eventLat: 51.12,
+          eventLng: 10.42,
+          occurredAt: new Date(T0 - 3_600_000).toISOString(),
+          sourceUrl: "https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@10.420,51.120,8z",
+        },
+      ],
+      exercises: [
+        {
+          id: "ex-de-1",
+          title: "NATO 육상 도상훈련",
+          summary: null,
+          performer: "MULTI",
+          exerciseKind: "field_training",
+          locationLabel: "베를린 동쪽",
+          domain: "land",
+          actors: ["nato"],
+          coalition: "nato",
+          theater: null,
+          lat: 51.2,
+          lng: 10.5,
+          geojson: null,
+          startsAt: "2026-12-05",
+          endsAt: "2026-12-08",
+          announcedAt: null,
+          confidence: "announced",
+          sources: [{ name: "NATO", url: "https://example.com/nato-ex", official: true }],
+          rfGapNote: null,
+          active: true,
+          ingestedAt: "2026-12-06T00:00:00Z",
+        },
+      ],
+      powerGrid: {
+        ok: true,
+        fetchedAt: new Date(T0).toISOString(),
+        thresholds: { ukSpikeGbp: 150, deSpikeEur: 150, change24hPct: 20 },
+        markets: [
+          {
+            id: "de",
+            nameKo: "독일",
+            nameEn: "Germany",
+            currency: "EUR",
+            price: 185.5,
+            unit: "€/MWh",
+            observedAt: new Date(T0).toISOString(),
+            periodLabel: "Hour 12",
+            change24h: 40,
+            change24hPct: 27.5,
+            high24h: 185.5,
+            low24h: 120,
+            alerts: ["spike"],
+            sourceName: "SMARD",
+            sourceUrl: "https://www.smard.de/home/marktdaten",
+            attribution: "Bundesnetzagentur | SMARD.de · CC BY 4.0",
+          },
+        ],
+        failures: [],
+      },
+      filings: { sec: [], dsca: [], centralBank: [], euGas: null },
+      countryIso2: "DE",
+      countryName: "Germany",
+      lang: "ko",
+    });
+    const html = renderToStaticMarkup(React.createElement(DossierCrossVerify, { en: false, result }));
+    expect(html).toContain('data-cross-block="context"');
+    expect(html).toContain('data-cross-axis="energy"');
+    expect(html).toContain('data-cross-axis="exercise"');
+    expect(html).toContain('data-cross-axis="grid"');
+    expect(html).toContain('data-cross-axis="filings"');
+    expect(html).toContain("에너지 시설");
+    expect(html).toContain("군사훈련 구역");
+    expect(html).toContain("전력·BGP");
+    expect(html).toContain("공시·정책");
+    expect(html).toContain("주변 기록");
+    expect(html).toContain("현장·주변 기록과 나란히");
+  });
 });

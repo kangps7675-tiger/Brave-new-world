@@ -694,11 +694,15 @@ export function ParchmentDossier({
   // 교차검증 센서 — 발언·현장 엇박자, 공습 대 위성 열점, 해상 네 축.
   // 단신에는 열지 않는다. 센서 자료를 받지 못한 축은 0이 아니라 미확인으로 남긴다.
   const { sensors: crossSensors, loading: crossLoading } = useCrossSensors({ item, enabled: !isFlash });
-  // 사건 좌표가 속한 나라를 알 때만 통신 장애(IODA)를 붙인다. 모르면 미확인으로 남긴다.
-  const countriesKnown = useMemo(
-    () => (countries && countries.length > 0 ? countryIso2AtPoint(item.lat, item.lng, countries) != null : false),
+  // 사건 좌표가 속한 나라 — 통신 장애(IODA)와 전력·BGP·공시·정책 매칭에 같이 쓴다. 모르면 미확인으로 남긴다.
+  const eventCountry = useMemo(
+    () =>
+      countries && countries.length > 0 && Number.isFinite(item.lat) && Number.isFinite(item.lng)
+        ? countryIso2AtPoint(item.lat, item.lng, countries)
+        : null,
     [countries, item.lat, item.lng],
   );
+  const countriesKnown = eventCountry != null;
   const crossVerify = useMemo(
     () =>
       isFlash
@@ -715,10 +719,22 @@ export function ParchmentDossier({
             quakes: crossSensors.quakes,
             aircraft,
             emergencyAircraft: crossSensors.emergency,
+            energyAnomalies: crossSensors.energyAnomalies,
+            exercises: crossSensors.exercises,
+            powerGrid: crossSensors.powerGrid,
+            bgpRouting: crossSensors.bgpRouting,
+            filings: {
+              sec: crossSensors.secFilings,
+              dsca: crossSensors.dscaFms,
+              centralBank: crossSensors.centralBank,
+              euGas: crossSensors.euGas,
+            },
+            countryIso2: eventCountry?.iso2 ?? null,
+            countryName: eventCountry?.nameLong ?? eventCountry?.name ?? null,
             lang,
           }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, countriesKnown, crossSensors, aircraft, lang],
+    [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, eventCountry, crossSensors, aircraft, lang],
   );
   /**
    * 2축 등급 — 확전 계단과 동시 점등. 사건 파일에서 실제로 확인된 축만 분모에 넣는다.

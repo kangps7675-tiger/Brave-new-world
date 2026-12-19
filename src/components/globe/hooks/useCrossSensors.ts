@@ -9,6 +9,14 @@ import type { StockTickerItem } from "@/lib/stockTickers";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import type { WarRiskQuote } from "@/lib/warRiskQuotes";
 import type { StackItem } from "@/lib/incidentStack/build";
+import type { EnergyAnomaly } from "@/lib/energyAnomaly";
+import type { MilitaryExercise } from "@/lib/militaryExercises";
+import type { PowerGridPayload } from "@/lib/powerGrid";
+import type { BgpRoutingPayload } from "@/lib/bgpRouting";
+import type { SecFilingItem } from "@/lib/secFilings";
+import type { DscaFmsItem } from "@/lib/dscaFms";
+import type { CentralBankItem } from "@/lib/centralBankFeed";
+import type { EuGasStoragePayload } from "@/lib/euGasStorage";
 import {
   USGS_RADIUS_KM,
   USGS_WINDOW_HOURS,
@@ -29,6 +37,9 @@ import { dossierEventText } from "@/lib/dossierContext";
  *  - UKMTO·AIS: 해상 사건만.
  *  - USGS 천층 진동: 폭발·탄약고·지하시설·대규모 타격만.
  *  - 시장(전쟁위험 보험료·유가·해운지수): 해상·공급망·대규모 타격만.
+ *  - 주변 맥락 4축(에너지 시설 이상·군사훈련 구역·전력/BGP·공시/정책): 지구본이 이미 불러 쓰는
+ *    같은 주소를 다시 읽는다. 전부 무료 공개 자료이고 라우트가 서버·CDN 캐시를 두므로
+ *    새 유료 호출은 늘지 않는다. 받지 못한 응답은 null로 남겨 화면이 미확인으로 적는다.
  *
  * 실패는 `null`로 남긴다. 화면은 "0건"과 "아직 모름"을 가른다.
  * 같은 세션에서 사건 파일을 여러 번 열어도 서버를 다시 부르지 않는다.
@@ -48,6 +59,14 @@ export type CrossSensorSnapshot = {
   freight: FreightIndex[] | null;
   stocks: StockTickerItem[] | null;
   quakes: UsgsQuakeRow[] | null;
+  energyAnomalies: EnergyAnomaly[] | null;
+  exercises: MilitaryExercise[] | null;
+  powerGrid: PowerGridPayload | null;
+  bgpRouting: BgpRoutingPayload | null;
+  secFilings: SecFilingItem[] | null;
+  dscaFms: DscaFmsItem[] | null;
+  centralBank: CentralBankItem[] | null;
+  euGas: EuGasStoragePayload | null;
 };
 
 const EMPTY: CrossSensorSnapshot = {
@@ -60,6 +79,14 @@ const EMPTY: CrossSensorSnapshot = {
   freight: null,
   stocks: null,
   quakes: null,
+  energyAnomalies: null,
+  exercises: null,
+  powerGrid: null,
+  bgpRouting: null,
+  secFilings: null,
+  dscaFms: null,
+  centralBank: null,
+  euGas: null,
 };
 
 type Entry = { at: number; value: unknown };
@@ -160,6 +187,58 @@ function quakeLoader(lat: number, lng: number, at: number): Promise<UsgsQuakeRow
   );
 }
 
+/* ── 주변 맥락 4축 — 지구본이 이미 쓰는 같은 무료 라우트를 다시 읽는다 ── */
+
+function energyAnomaliesLoader(): Promise<EnergyAnomaly[] | null> {
+  return cachedJson<{ ok?: boolean; anomalies?: EnergyAnomaly[] }>(
+    "cross:energy",
+    "/api/layers/energy-anomalies",
+    5 * MIN_MS,
+  ).then((payload) => (payload && payload.ok === true && Array.isArray(payload.anomalies) ? payload.anomalies : null));
+}
+
+function exercisesLoader(): Promise<MilitaryExercise[] | null> {
+  return cachedJson<{ exercises?: MilitaryExercise[] }>("cross:exercises", "/api/military-exercises", 3 * MIN_MS).then(
+    (payload) => (payload && Array.isArray(payload.exercises) ? payload.exercises : null),
+  );
+}
+
+function powerGridLoader(): Promise<PowerGridPayload | null> {
+  return cachedJson<PowerGridPayload>("cross:powergrid", "/api/power-grid", 2 * MIN_MS).then((payload) =>
+    payload && payload.ok === true && Array.isArray(payload.markets) ? payload : null,
+  );
+}
+
+function bgpRoutingLoader(): Promise<BgpRoutingPayload | null> {
+  return cachedJson<BgpRoutingPayload>("cross:bgp", "/api/bgp-routing", 5 * MIN_MS).then((payload) =>
+    payload && payload.ok === true && Array.isArray(payload.countries) ? payload : null,
+  );
+}
+
+function secFilingsLoader(): Promise<SecFilingItem[] | null> {
+  return cachedJson<{ ok?: boolean; items?: SecFilingItem[] }>("cross:sec", "/api/sec-filings", 5 * MIN_MS).then(
+    (payload) => (payload && payload.ok === true && Array.isArray(payload.items) ? payload.items : null),
+  );
+}
+
+function dscaFmsLoader(): Promise<DscaFmsItem[] | null> {
+  return cachedJson<{ ok?: boolean; items?: DscaFmsItem[] }>("cross:dsca", "/api/dsca-fms", 5 * MIN_MS).then(
+    (payload) => (payload && payload.ok === true && Array.isArray(payload.items) ? payload.items : null),
+  );
+}
+
+function centralBankLoader(): Promise<CentralBankItem[] | null> {
+  return cachedJson<{ ok?: boolean; items?: CentralBankItem[] }>("cross:cb", "/api/central-banks", 5 * MIN_MS).then(
+    (payload) => (payload && payload.ok === true && Array.isArray(payload.items) ? payload.items : null),
+  );
+}
+
+function euGasLoader(): Promise<EuGasStoragePayload | null> {
+  return cachedJson<EuGasStoragePayload>("cross:eugas", "/api/eu-gas-storage", 30 * MIN_MS).then((payload) =>
+    payload && payload.ok === true && payload.available !== false ? payload : null,
+  );
+}
+
 function hasPoint(item: Pick<StackItem, "lat" | "lng">): boolean {
   return Number.isFinite(item.lat) && Number.isFinite(item.lng);
 }
@@ -198,14 +277,57 @@ export function useCrossSensors(args: {
     const freight = maritime ? freightLoader() : Promise.resolve(null);
     const stocks = maritime ? stocksLoader() : Promise.resolve(null);
     const quakes = quake && point ? quakeLoader(item.lat, item.lng, item.at) : Promise.resolve(null);
+    // 주변 맥락 4축 — 좌표가 있어야 거리·구역·나라를 맞출 수 있다.
+    const energy = point ? energyAnomaliesLoader() : Promise.resolve(null);
+    const exercises = point ? exercisesLoader() : Promise.resolve(null);
+    const powerGrid = point ? powerGridLoader() : Promise.resolve(null);
+    const bgp = point ? bgpRoutingLoader() : Promise.resolve(null);
+    const sec = point ? secFilingsLoader() : Promise.resolve(null);
+    const dsca = point ? dscaFmsLoader() : Promise.resolve(null);
+    const centralBank = point ? centralBankLoader() : Promise.resolve(null);
+    const euGas = point ? euGasLoader() : Promise.resolve(null);
 
-    void Promise.all([gps, notam, emergency, ukmto, ais, warRisk, freight, stocks, quakes]).then(
-      ([g, n, e, u, a, w, f, s, q]) => {
+    void Promise.all([
+      gps,
+      notam,
+      emergency,
+      ukmto,
+      ais,
+      warRisk,
+      freight,
+      stocks,
+      quakes,
+      energy,
+      exercises,
+      powerGrid,
+      bgp,
+      sec,
+      dsca,
+      centralBank,
+      euGas,
+    ]).then(([g, n, e, u, a, w, f, s, q, en, ex, pg, bg, sc, ds, cb, gas]) => {
         if (!alive) return;
-        setSensors({ gps: g, notam: n, emergency: e, ukmto: u, ais: a, warRisk: w, freight: f, stocks: s, quakes: q });
+        setSensors({
+          gps: g,
+          notam: n,
+          emergency: e,
+          ukmto: u,
+          ais: a,
+          warRisk: w,
+          freight: f,
+          stocks: s,
+          quakes: q,
+          energyAnomalies: en,
+          exercises: ex,
+          powerGrid: pg,
+          bgpRouting: bg,
+          secFilings: sc,
+          dscaFms: ds,
+          centralBank: cb,
+          euGas: gas,
+        });
         setLoading(false);
-      },
-    );
+      });
 
     return () => {
       alive = false;
