@@ -379,6 +379,25 @@ export const DAY_LIGHT_LOW_ALPHA = 0.09;
 export const DAY_LIGHT_HIGH_ALPHA = 0.13;
 export const DAY_LIGHT_HIGH_GAMMA = 1.3;
 
+/**
+ * 베이스맵 톤별 낮/밤 음영.
+ * - terrain: 위성 지형이 대낮 색으로 밝아지도록 따뜻한 흰빛을 얹는다(기본값, 기존 그대로).
+ * - intel: 시커먼 다크 지구본 톤을 지키면서도 실시간 낮/밤이 보이게 한다.
+ *   낮 쪽은 위성색 없이 짙은 다크 슬레이트·네이비로만 살짝 들고, 밤 쪽은 더 깊은 블랙으로 눌러
+ *   야경 불빛이 선명하게 대비된다.
+ */
+export type NightShadeTone = "terrain" | "intel";
+
+/** 인텔 밤 바탕 — 위성 모드의 짙은 남색([3,6,15])보다 더 깊은 블랙 */
+export const INTEL_NIGHT_NAVY_RGB: readonly [number, number, number] = [1, 3, 8];
+/** 인텔 한밤 음영 알파 — 지형(0.94)보다 더 눌러 야경 불빛이 또렷하게 뜬다 */
+export const INTEL_NIGHT_SHADE_ALPHA = 0.97;
+/** 인텔 낮 햇빛 — 다크 슬레이트·네이비(따뜻한 흰빛을 쓰지 않는다) */
+export const INTEL_DAY_LIGHT_LOW_RGB: readonly [number, number, number] = [72, 96, 128];
+export const INTEL_DAY_LIGHT_HIGH_RGB: readonly [number, number, number] = [96, 128, 172];
+export const INTEL_DAY_LIGHT_LOW_ALPHA = 0.1;
+export const INTEL_DAY_LIGHT_HIGH_ALPHA = 0.2;
+
 /** 태양 위치를 URL에 박는 단위(도) — 0.5°면 2분마다 한 번 갈아 끼운다 */
 export const NIGHT_SUN_STEP_DEG = 0.5;
 
@@ -428,23 +447,28 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 }
 
 /** 밤 정도 → 음영 한 픽셀의 색과 알파. 순수 함수(테스트 대상) */
-export function nightShadeColor(weight: number): {
+export function nightShadeColor(
+  weight: number,
+  tone: NightShadeTone = "terrain",
+): {
   r: number;
   g: number;
   b: number;
   a: number;
 } {
   const w = clamp(weight, 0, 1);
+  const nightRgb = tone === "intel" ? INTEL_NIGHT_NAVY_RGB : NIGHT_NAVY_RGB;
+  const maxAlpha = tone === "intel" ? INTEL_NIGHT_SHADE_ALPHA : NIGHT_SHADE_ALPHA;
 
   /** 종 모양 가중치 — center에서 1, width만큼 벗어나면 0 */
   const bell = (center: number, width: number) =>
     smoothstep(1, 0, Math.abs(w - center) / width);
 
   // 바탕은 짙은 남색. 밤의 정도가 그대로 불투명도가 된다(지형을 눌러 버리는 부분)
-  let r = NIGHT_NAVY_RGB[0];
-  let g = NIGHT_NAVY_RGB[1];
-  let b = NIGHT_NAVY_RGB[2];
-  let a = w * NIGHT_SHADE_ALPHA;
+  let r = nightRgb[0];
+  let g = nightRgb[1];
+  let b = nightRgb[2];
+  let a = w * maxAlpha;
 
   /** 이미 깐 색 위에 한 겹 더 얹는다(소스오버) */
   const over = (
@@ -486,13 +510,20 @@ export function nightShadeColor(weight: number): {
 }
 
 /** 태양 고도 sin → 낮 쪽 햇빛 한 픽셀의 색과 알파. 순수 함수(테스트 대상) */
-export function daySunlightColor(sinElevation: number): {
+export function daySunlightColor(
+  sinElevation: number,
+  tone: NightShadeTone = "terrain",
+): {
   r: number;
   g: number;
   b: number;
   a: number;
 } {
   if (sinElevation <= NIGHT_FADE_DAY_SIN) return { r: 0, g: 0, b: 0, a: 0 };
+  const lowRgb = tone === "intel" ? INTEL_DAY_LIGHT_LOW_RGB : DAY_LIGHT_LOW_RGB;
+  const highRgb = tone === "intel" ? INTEL_DAY_LIGHT_HIGH_RGB : DAY_LIGHT_HIGH_RGB;
+  const maxLowAlpha = tone === "intel" ? INTEL_DAY_LIGHT_LOW_ALPHA : DAY_LIGHT_LOW_ALPHA;
+  const maxHighAlpha = tone === "intel" ? INTEL_DAY_LIGHT_HIGH_ALPHA : DAY_LIGHT_HIGH_ALPHA;
   // 경계에서 알파 0으로 시작해 밤 음영과 이어진다
   const rise = smoothstep(NIGHT_FADE_DAY_SIN, NIGHT_FADE_DAY_SIN + 0.1, sinElevation);
   const lowBell = smoothstep(
@@ -500,17 +531,17 @@ export function daySunlightColor(sinElevation: number): {
     0,
     Math.abs(sinElevation - DAY_LIGHT_LOW_CENTER_SIN) / DAY_LIGHT_LOW_WIDTH_SIN,
   );
-  const lowA = lowBell * DAY_LIGHT_LOW_ALPHA;
+  const lowA = lowBell * maxLowAlpha;
   const high = Math.pow(clamp((sinElevation - 0.1) / 0.9, 0, 1), DAY_LIGHT_HIGH_GAMMA);
-  const highA = high * DAY_LIGHT_HIGH_ALPHA;
+  const highA = high * maxHighAlpha;
   const a = clamp((lowA + highA * (1 - lowA)) * rise, 0, 1);
   if (a <= 0.0001) return { r: 0, g: 0, b: 0, a: 0 };
   // 두 빛을 알파 비율로 섞는다: 낮은 해일수록 호박색, 높을수록 흰색
   const mix = lowA + highA <= 0 ? 0 : highA / (lowA + highA);
   return {
-    r: Math.round(DAY_LIGHT_LOW_RGB[0] * (1 - mix) + DAY_LIGHT_HIGH_RGB[0] * mix),
-    g: Math.round(DAY_LIGHT_LOW_RGB[1] * (1 - mix) + DAY_LIGHT_HIGH_RGB[1] * mix),
-    b: Math.round(DAY_LIGHT_LOW_RGB[2] * (1 - mix) + DAY_LIGHT_HIGH_RGB[2] * mix),
+    r: Math.round(lowRgb[0] * (1 - mix) + highRgb[0] * mix),
+    g: Math.round(lowRgb[1] * (1 - mix) + highRgb[1] * mix),
+    b: Math.round(lowRgb[2] * (1 - mix) + highRgb[2] * mix),
     a: Math.round(a * 255),
   };
 }
@@ -520,20 +551,25 @@ const DAY_LUT_STEPS = 512;
 const DAY_LUT_SPAN = 1 - NIGHT_FADE_DAY_SIN;
 
 /** 알파를 0~255로 양자화한 조회표 — 모듈 로드 때 한 번만 만든다(타일마다 다시 만들지 않는다) */
-const NIGHT_SHADE_LUT: readonly ShadeColor[] = (() => {
+function buildNightShadeLut(tone: NightShadeTone): readonly ShadeColor[] {
   const lut: ShadeColor[] = [];
-  for (let step = 0; step <= 256; step += 1) lut.push(nightShadeColor(step / 256));
+  for (let step = 0; step <= 256; step += 1) lut.push(nightShadeColor(step / 256, tone));
   return lut;
-})();
+}
 
 /** 낮 햇빛 조회표 — 고도 sin을 0.03~1에서 512단계로 나눈다. 역시 모듈 상수로 한 번만 만든다 */
-const DAY_LIGHT_LUT: readonly ShadeColor[] = (() => {
+function buildDayLightLut(tone: NightShadeTone): readonly ShadeColor[] {
   const lut: ShadeColor[] = [];
   for (let step = 0; step <= DAY_LUT_STEPS; step += 1) {
-    lut.push(daySunlightColor(NIGHT_FADE_DAY_SIN + (step / DAY_LUT_STEPS) * DAY_LUT_SPAN));
+    lut.push(daySunlightColor(NIGHT_FADE_DAY_SIN + (step / DAY_LUT_STEPS) * DAY_LUT_SPAN, tone));
   }
   return lut;
-})();
+}
+
+const NIGHT_SHADE_LUT: readonly ShadeColor[] = buildNightShadeLut("terrain");
+const NIGHT_SHADE_INTEL_LUT: readonly ShadeColor[] = buildNightShadeLut("intel");
+const DAY_LIGHT_LUT: readonly ShadeColor[] = buildDayLightLut("terrain");
+const DAY_LIGHT_INTEL_LUT: readonly ShadeColor[] = buildDayLightLut("intel");
 
 /** 밤 정도 배열 → RGBA 버퍼. 캔버스 없이 돌아 vitest에서 그대로 검증한다 */
 export function paintNightShadePixels(
@@ -541,16 +577,19 @@ export function paintNightShadePixels(
   out?: Uint8ClampedArray,
   /** 태양 고도 sin 배열 — 주면 낮 쪽에 햇빛을 얹는다. 없으면 밤 음영만 */
   sines?: Float32Array | number[],
+  tone: NightShadeTone = "terrain",
 ): Uint8ClampedArray {
   const count = weights.length;
   const data = out ?? new Uint8ClampedArray(count * 4);
+  const nightLut = tone === "intel" ? NIGHT_SHADE_INTEL_LUT : NIGHT_SHADE_LUT;
+  const dayLut = tone === "intel" ? DAY_LIGHT_INTEL_LUT : DAY_LIGHT_LUT;
   for (let i = 0; i < count; i += 1) {
-    let color = NIGHT_SHADE_LUT[Math.round(clamp(weights[i], 0, 1) * 256)] ?? NIGHT_SHADE_LUT[0];
+    let color = nightLut[Math.round(clamp(weights[i], 0, 1) * 256)] ?? nightLut[0];
     if (sines && weights[i] <= 0) {
       const sin = sines[i] ?? 0;
       if (sin > NIGHT_FADE_DAY_SIN) {
         const idx = Math.round(clamp((sin - NIGHT_FADE_DAY_SIN) / DAY_LUT_SPAN, 0, 1) * DAY_LUT_STEPS);
-        color = DAY_LIGHT_LUT[idx] ?? color;
+        color = dayLut[idx] ?? color;
       }
     }
     const o = i * 4;
@@ -607,10 +646,11 @@ export function paintNightShadeTilePixels(
   y: number,
   sun: SubsolarPoint,
   size: number = NIGHT_SHADE_BAKE_PX,
+  tone: NightShadeTone = "terrain",
 ): Uint8ClampedArray {
   const sines = sinElevationForTile(z, x, y, size, size, sun);
   const weights = nightWeightsFromSines(sines);
-  return paintNightShadePixels(weights, undefined, sines);
+  return paintNightShadePixels(weights, undefined, sines, tone);
 }
 
 /**
@@ -622,6 +662,7 @@ export function paintDayLightCorners(
   x: number,
   y: number,
   sun: SubsolarPoint,
+  tone: NightShadeTone = "terrain",
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(2 * 2 * 4);
   const last = NIGHT_TILE_PX - 1;
@@ -635,7 +676,7 @@ export function paintDayLightCorners(
   ];
   for (let row = 0; row < 2; row += 1) {
     for (let col = 0; col < 2; col += 1) {
-      const c = daySunlightColor(solarSinElevation(lats[row], lons[col], sun));
+      const c = daySunlightColor(solarSinElevation(lats[row], lons[col], sun), tone);
       const o = (row * 2 + col) * 4;
       out[o] = c.r;
       out[o + 1] = c.g;
@@ -662,23 +703,37 @@ export function sunFromNightKey(key: string): SubsolarPoint | null {
   return { lat, lon };
 }
 
-export function nightShadeTileUrl(sun: SubsolarPoint): string {
-  return `${NIGHT_SHADE_PROTOCOL}://sun/${nightSunKey(sun)}/{z}/{x}/{y}`;
+/** 타일 주소 호스트 — terrain은 예전 주소 그대로 두고, 인텔은 intel-sun으로 톤을 싣는다 */
+const NIGHT_SHADE_TONE_HOST: Record<NightShadeTone, string> = {
+  terrain: "sun",
+  intel: "intel-sun",
+};
+
+export function nightShadeTileUrl(sun: SubsolarPoint, tone: NightShadeTone = "terrain"): string {
+  return `${NIGHT_SHADE_PROTOCOL}://${NIGHT_SHADE_TONE_HOST[tone]}/${nightSunKey(sun)}/{z}/{x}/{y}`;
 }
 
-export type NightTileRef = { sun: SubsolarPoint; z: number; x: number; y: number };
+export type NightTileRef = {
+  sun: SubsolarPoint;
+  tone: NightShadeTone;
+  z: number;
+  x: number;
+  y: number;
+};
 
 export function parseNightTileUrl(url: string, protocol: string): NightTileRef | null {
-  const pattern = new RegExp(`^${protocol}:\\/\\/sun\\/(-?\\d+_-?\\d+)\\/(\\d+)\\/(\\d+)\\/(\\d+)$`);
+  const pattern = new RegExp(
+    `^${protocol}:\\/\\/(sun|intel-sun)\\/(-?\\d+_-?\\d+)\\/(\\d+)\\/(\\d+)\\/(\\d+)$`,
+  );
   const match = pattern.exec(url ?? "");
   if (!match) return null;
-  const sun = sunFromNightKey(match[1]);
+  const sun = sunFromNightKey(match[2]);
   if (!sun) return null;
-  const z = Number(match[2]);
-  const x = Number(match[3]);
-  const y = Number(match[4]);
-  if (!Number.isFinite(z)) return null;
-  return { sun, z, x, y };
+  const z = Number(match[3]);
+  const x = Number(match[4]);
+  const y = Number(match[5]);
+  if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { sun, tone: match[1] === "intel-sun" ? "intel" : "terrain", z, x, y };
 }
 
 type ScratchCanvas = {
@@ -726,16 +781,20 @@ export const loadNightShadeTile: NightProtocolHandler = async (params) => {
   if (!tile) throw new Error(`night shade tile: 잘못된 주소 ${params.url}`);
   const mode = nightShadeTileMode(tile.z, tile.x, tile.y, tile.sun);
   if (mode === "night") {
-    const c = nightShadeColor(1);
+    const c = nightShadeColor(1, tile.tone);
     return { data: await bitmapFromPixels(1, 1, new Uint8ClampedArray([c.r, c.g, c.b, c.a])) };
   }
   if (mode === "day") {
     return {
-      data: await bitmapFromPixels(2, 2, paintDayLightCorners(tile.z, tile.x, tile.y, tile.sun)),
+      data: await bitmapFromPixels(
+        2,
+        2,
+        paintDayLightCorners(tile.z, tile.x, tile.y, tile.sun, tile.tone),
+      ),
     };
   }
   const size = NIGHT_SHADE_BAKE_PX;
-  const pixels = paintNightShadeTilePixels(tile.z, tile.x, tile.y, tile.sun, size);
+  const pixels = paintNightShadeTilePixels(tile.z, tile.x, tile.y, tile.sun, size, tile.tone);
   const low = createScratchCanvas(size, size);
   const out = createScratchCanvas(NIGHT_TILE_PX, NIGHT_TILE_PX);
   if (!low || !out) throw new Error("night shade tile: 캔버스를 만들 수 없습니다");
@@ -785,23 +844,29 @@ export function removeNightSide(map: NightLayerMap): void {
  * 도시 불빛은 여기서 다루지 않는다. `nightLightsGlobal.ts`의 벡터 레이어를 지도 컴포넌트가 직접 올린다.
  * 실패해도 지도는 그대로 동작해야 하므로 전부 try 안에서 처리한다.
  */
-export function applyNightSide(map: NightLayerMap, options: { on: boolean; sun: SubsolarPoint }): void {
+export function applyNightSide(
+  map: NightLayerMap,
+  options: { on: boolean; sun: SubsolarPoint; tone?: NightShadeTone },
+): void {
   if (!options.on) {
     removeNightSide(map);
     return;
   }
+  const tone: NightShadeTone = options.tone ?? "terrain";
   const key = nightSunKey(options.sun);
+  // 지형(기본)은 예전 키 그대로, 인텔은 톤을 붙여 같은 태양 위치에서도 타일을 갈아 끼우게 한다
+  const appliedKey = tone === "intel" ? `${key}|intel` : key;
   const applied = appliedSunKeys.get(map as object);
 
   try {
-    if (applied !== undefined && applied !== key) {
+    if (applied !== undefined && applied !== appliedKey) {
       /*
-       * 태양이 움직였다 — 타일 주소만 갈아 끼운다. setTiles가 없는 빌드에서는
+       * 태양이 움직였거나 톤이 바뀌었다 — 타일 주소만 갈아 끼운다. setTiles가 없는 빌드에서는
        * 음영을 통째로 지우고 아래에서 같은 자리에 다시 얹는다(순서 유지).
        */
       if (hasSetTiles(map, NIGHT_SHADE_SOURCE_ID)) {
         (map.getSource(NIGHT_SHADE_SOURCE_ID) as TiledSource).setTiles?.([
-          nightShadeTileUrl(options.sun),
+          nightShadeTileUrl(options.sun, tone),
         ]);
       } else {
         removeNightSide(map);
@@ -811,7 +876,7 @@ export function applyNightSide(map: NightLayerMap, options: { on: boolean; sun: 
     if (!map.getSource(NIGHT_SHADE_SOURCE_ID)) {
       map.addSource?.(NIGHT_SHADE_SOURCE_ID, {
         type: "raster",
-        tiles: [nightShadeTileUrl(options.sun)],
+        tiles: [nightShadeTileUrl(options.sun, tone)],
         tileSize: NIGHT_TILE_PX,
         minzoom: 0,
         maxzoom: NIGHT_SHADE_MAX_ZOOM,
@@ -837,7 +902,7 @@ export function applyNightSide(map: NightLayerMap, options: { on: boolean; sun: 
       map.moveLayer?.(NIGHT_SHADE_LAYER_ID, anchor);
     }
 
-    appliedSunKeys.set(map as object, key);
+    appliedSunKeys.set(map as object, appliedKey);
   } catch {
     /* 소스·레이어 조작 실패 — 밤 레이어 없이 지도는 정상 동작 */
   }

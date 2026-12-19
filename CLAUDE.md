@@ -414,6 +414,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - **지형(`basemapMode="terrain"`)**: OpenFreeMap Liberty 위에 NASA Blue Marble(저줌) + Esri World Imagery(줌 3.5~). `TERRAIN_SATELLITE_*` 상수와 hillshade가 지형 모드에서 켜진다. 야경·구름·열점·속보 핀·항모는 인텔과 똑같이 올라간다.
 - 오버레이 숨김은 없다(`useGlobeMapGlobeProps`는 `basemapMode`와 무관하게 모든 props를 그대로 넘긴다). `globeViewMode.ts`는 없앴다.
 - 하단 `인텔 | 지형` 토글은 `basemapMode`/`onBasemapModeChange`를 쓴다. `data-globe-view-mode`·`data-globe-view-toggle` 속성은 예전 선택자 호환용으로 함께 남긴다.
+- **인텔도 실시간 낮/밤이 바뀐다**: `nightSideLayer.ts`의 `night-side-shade`가 톤을 받는다(`applyNightSide(map, { on, sun, tone })`, 타일 주소 호스트 `sun`=지형 / `intel-sun`=인텔). 인텔 톤은 낮 쪽을 위성색 없이 짙은 다크 슬레이트·네이비(`INTEL_DAY_LIGHT_*`: [72,96,128]→[96,128,172], 알파 0.10→0.20)로만 살짝 들고, 밤 쪽은 더 깊은 블랙(`INTEL_NIGHT_NAVY_RGB` [1,3,8], 알파 0.97)으로 눌러 야경 불빛이 선명하게 대비된다. 지형(위성)은 기존 `terrain` 톤(따뜻한 흰빛 0.09~0.13, 남색 [3,6,15] 0.94) 그대로다. `MapGlobeView`의 `nightToneForMode(basemapMode)`가 모드를 톤으로 넘긴다.
 - viewerMode(지정학·역사·지경학·항적)를 바꿔도 저장된 `basemapMode`를 되돌리지 않는다(예전 `basemapMode="intel"` 강제 효과 제거).
 - 이 숫자·색은 화면을 보고 잡은 값이 아니라 시작값이다. 실제 Vercel 배포 화면 확인 전이다.
 
