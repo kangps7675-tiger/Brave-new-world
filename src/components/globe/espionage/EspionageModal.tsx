@@ -5,6 +5,8 @@ import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 import {
   ESPIONAGE_AGENCIES,
   ESPIONAGE_AS_OF,
@@ -153,10 +155,23 @@ function EspionagePhotoCard({
   );
 }
 
-function SourceLink({ url, label, org, date }: { url: string; label: string; org: string; date?: string }) {
+function SourceLink({ url, label, org, date, en }: { url: string; label: string; org: string; date?: string; en: boolean }) {
   const href = safeHttpUrl(url);
+  // 정부 기관·검찰·법원 공식 원문(DOJ·CISA·MI5·SIS 등)에만 스탬프를 단다 — BBC·통신·현지 매체는 그대로 둔다.
+  // 배지는 링크(anchor) 안의 span이라 누르면 같은 원문 링크가 열린다.
+  const record = classifyPrimaryRecordUrl(url);
   const inner = (
     <>
+      {record ? (
+        <PrimaryRecordBadge
+          en={en}
+          issuer={org}
+          tone="dark"
+          size="sm"
+          authority={record.authority}
+          className="mb-1"
+        />
+      ) : null}
       <span className="block text-meta font-semibold leading-snug text-cv-termText">{label}</span>
       <span className="mt-0.5 block font-mono text-micro text-cv-termMuted">
         {org}
@@ -346,6 +361,7 @@ export function EspionageCardDetail({
                 label={source.label[lang]}
                 org={source.org}
                 date={source.date}
+                en={en}
               />
             ))}
           </div>
@@ -425,6 +441,7 @@ export function EspionageAgencyDetail({
   const bloc = blocById(agency.bloc);
   const related = cardsOfAgency(agency.id);
   const chiefUrl = safeHttpUrl(agency.chiefSourceUrl);
+  const chiefRecord = classifyPrimaryRecordUrl(agency.chiefSourceUrl);
   return (
     <article data-espionage-agency={agency.id} className="px-4 py-4 sm:px-6 sm:py-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -475,14 +492,26 @@ export function EspionageAgencyDetail({
             <p className="mt-1.5 text-micro leading-relaxed text-cv-termText2">{agency.chiefNote[lang]}</p>
           ) : null}
           {chiefUrl ? (
-            <a
-              href={chiefUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-block font-mono text-micro text-cv-amberText underline decoration-cv-termLine underline-offset-2 hover:text-cv-termText"
-            >
-              {en ? "Source" : "근거 원문"}
-            </a>
+            <div className="mt-2 flex flex-col items-start gap-1">
+              {chiefRecord ? (
+                <PrimaryRecordBadge
+                  en={en}
+                  issuer={chiefRecord.issuer}
+                  href={chiefUrl}
+                  tone="dark"
+                  size="sm"
+                  authority={chiefRecord.authority}
+                />
+              ) : null}
+              <a
+                href={chiefUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block font-mono text-micro text-cv-amberText underline decoration-cv-termLine underline-offset-2 hover:text-cv-termText"
+              >
+                {en ? "Source" : "근거 원문"}
+              </a>
+            </div>
           ) : null}
         </section>
 

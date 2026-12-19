@@ -4,6 +4,8 @@ import { useState } from "react";
 import { officialDocTextPath, type OfficialDocMeta } from "@/data/officialDocs";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO, WEIGHT_KO } from "@/lib/officialDocs/classify";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 
 const WEIGHT_EN = { agreed: "Agreed text", unilateral: "One side's release", remarks: "Personal remarks" } as const;
 const KIND_EN = {
@@ -43,6 +45,7 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
   const [text, setText] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const issuers = doc.issuerIds.map((id) => (en ? issuerNameEn(id) : issuerNameKo(id))).join(" · ");
+  const primaryMatch = classifyPrimaryRecordUrl(doc.sourceUrl);
 
   const toggle = () => {
     const next = !open;
@@ -64,6 +67,18 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
         <span className={c.chip}>{en ? WEIGHT_EN[doc.weight] : WEIGHT_KO[doc.weight]}</span>
       </p>
       <p className="mt-0.5 text-micro leading-snug">{doc.title}</p>
+      {primaryMatch ? (
+        <div className="mt-1">
+          <PrimaryRecordBadge
+            en={en}
+            issuer={issuers}
+            href={doc.sourceUrl}
+            tone={tone === "dark" ? "dark" : "parchment"}
+            size="sm"
+            authority={primaryMatch.authority}
+          />
+        </div>
+      ) : null}
       {doc.imageUrl ? (
         <div className="mt-1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
