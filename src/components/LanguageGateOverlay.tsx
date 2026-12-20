@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { LanguagePickButtons } from "@/components/LanguagePickButtons";
 import { brandName } from "@/lib/brand";
 import { holdLandingSound } from "@/lib/landingSoundGate";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { zc } from "@/lib/uiStack";
 import { useDialog } from "@/hooks/useDialog";
-import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useMobileFeedViewport } from "@/hooks/useMobileFeedViewport";
 
 type LanguageGateOverlayProps = {
@@ -23,41 +22,296 @@ export const LANDING_VIDEO_VOLUME = 0.4;
 
 /** 섹션 1 — 물리 신호가 먼저 움직이는 네 갈래 (제품 레이어에 있는 소스만) */
 const PHYSICAL_SIGNALS = [
-  { ko: "위성 열점", detail: "FIRMS", en: "Satellite hotspots" },
-  { ko: "GPS 재밍", detail: "GPS JAM", en: "GPS jamming" },
-  { ko: "해상 항로", detail: "UKMTO · AIS", en: "Maritime routes" },
-  { ko: "전력 · BGP 이상", detail: "GRID · BGP", en: "Power & BGP anomalies" },
+  {
+    ko: "위성 열점",
+    detail: "NASA FIRMS",
+    en: "Satellite hotspots",
+    koDesc: "위성 열점이 평시보다 급증한 구역을 잡습니다.",
+    enDesc: "Thermal hotspots rising above their normal level.",
+  },
+  {
+    ko: "GPS 재밍",
+    detail: "GPS JAM",
+    en: "GPS jamming",
+    koDesc: "항공기가 지나는 구역의 GPS 신호 품질 저하를 봅니다.",
+    enDesc: "Degraded GPS signal quality along flight corridors.",
+  },
+  {
+    ko: "해상 항로",
+    detail: "UKMTO · AIS",
+    en: "Maritime routes",
+    koDesc: "UKMTO 항행 경보와 AIS 선박 흐름 이상을 함께 봅니다.",
+    enDesc: "UKMTO warnings alongside AIS vessel-flow anomalies.",
+  },
+  {
+    ko: "전력 · BGP 이상",
+    detail: "GRID · BGP",
+    en: "Power & BGP anomalies",
+    koDesc: "전력망과 BGP 라우팅 이상으로 통신·전력 장애를 봅니다.",
+    enDesc: "Grid and BGP routing anomalies behind outages.",
+  },
 ] as const;
 
 /** 섹션 1 — 물리 → 시장 시차 루프의 네 단계 */
 const LEAD_LOOP_STEPS = [
-  { n: "01", ko: "물리 신호 포착", en: "Physical signal detected" },
-  { n: "02", ko: "평시 대비 배수(×N.N) 계산", en: "Baseline multiple (×N.N) computed" },
-  { n: "03", ko: "후속 속보 교차 알람", en: "Cross-checked alert when headlines follow" },
-  { n: "04", ko: "공개 적중 기록", en: "Public hit record" },
+  {
+    n: "01",
+    ko: "물리 신호 포착",
+    en: "Physical signal detected",
+    koDesc:
+      "위성 열점 · GPS 재밍 · 해상 항로 · 전력/BGP 이상이 평시 기준선을 넘는지 봅니다.",
+    enDesc:
+      "Hotspots, GPS jamming, maritime anomalies and grid/BGP faults compared with their baseline.",
+  },
+  {
+    n: "02",
+    ko: "평시 대비 배수(×N.N) 계산",
+    en: "Baseline multiple (×N.N)",
+    koDesc:
+      "같은 신호가 평소보다 몇 배인지 ×N.N으로 계산합니다. 수치는 신호별 실측 기준선으로 냅니다.",
+    enDesc: "How many times above its own measured baseline the signal is.",
+  },
+  {
+    n: "03",
+    ko: "후속 속보 역매칭 · 교차 알람",
+    en: "Follow-up headlines matched back",
+    koDesc:
+      "뒤따르는 속보가 들어오면 먼저 잡아 둔 신호와 역매칭해 교차 알람을 세웁니다.",
+    enDesc:
+      "When headlines follow, they are matched back to the earlier signal and cross-alerted.",
+  },
+  {
+    n: "04",
+    ko: "공개 적중 기록",
+    en: "Public hit record",
+    koDesc:
+      "선행신호가 속보보다 얼마나 먼저였는지 실측 기록으로 남깁니다.",
+    enDesc: "How far ahead the signal fired is logged publicly.",
+  },
 ] as const;
 
-/** 섹션 2 — 신뢰 장치 셋 */
+/** 섹션 1 — 움직이는 순서: 물리 신호 → 예측시장 호가 → 언론 속보 */
+const MOVEMENT_ORDER = [
+  {
+    n: "A",
+    ko: "물리 신호",
+    en: "Physical signal",
+    detail: "FIRMS · GPS JAM · UKMTO · AIS · GRID · BGP",
+  },
+  {
+    n: "B",
+    ko: "예측시장 호가",
+    en: "Prediction-market quotes",
+    detail: "Polymarket · Kalshi",
+  },
+  {
+    n: "C",
+    ko: "언론 속보",
+    en: "News headlines",
+    detail: "Wires · agencies",
+  },
+] as const;
+
+/** 섹션 2 — 터미널 핵심 모듈 네 가지 (제품에 실제로 있는 창 이름만) */
+const TERMINAL_MODULES = [
+  {
+    code: "SITUATION ROOM",
+    ko: "상황실",
+    en: "Situation Room",
+    koBody:
+      "중국 · 러시아 · 이란 · 북한(CRINK) 동향과 유럽 정치 격동, 아직 터지지 않았지만 불씨가 쌓이는 잠재 화약고, 사건과 이어지는 연관 자산 구도를 한 창에서 봅니다.",
+    enBody:
+      "CRINK activity, European political shifts, latent flashpoints and the assets linked to each event.",
+    items: ["CRINK", "유럽 정치 격동", "잠재 화약고", "연관 자산 구도"],
+  },
+  {
+    code: "ESPIONAGE",
+    ko: "첩보전",
+    en: "Espionage",
+    koBody:
+      "서방 · 중립지대 · 반서방 3대 진영 정보기관의 공개 동향을 나란히 놓고 봅니다.",
+    enBody:
+      "Public activity from three blocs of intelligence services — Western, non-aligned and adversary.",
+    items: ["서방", "중립지대", "반서방"],
+  },
+  {
+    code: "PEOPLE",
+    ko: "조직도",
+    en: "Leadership charts",
+    koBody:
+      "주요국과 국제기구의 조직도와 인물 동향, 인사 교체와 전임자 기록을 봅니다.",
+    enBody:
+      "Org charts and people watch for major states and international organizations, including leadership turnover.",
+    items: ["주요국", "국제기구", "인사 교체"],
+  },
+  {
+    code: "DEEP REPORT",
+    ko: "6단 논문형 심층보고서",
+    en: "Six-stage cited deep reports",
+    koBody:
+      "요약이 아니라 논문처럼 씁니다. 근거 · 한계 · 출처 각주를 6단으로 달고, 본문에 없는 주장은 싣지 않습니다.",
+    enBody:
+      "Not a summary: six stages with evidence, limits and source footnotes. No claim goes in without a source.",
+    items: ["근거", "한계", "각주"],
+  },
+] as const;
+
+/** 섹션 2 — 그 밖에 터미널에 있는 창들 */
+const OTHER_MODULES = [
+  { ko: "예측시장", en: "Markets", detail: "Polymarket · Kalshi 호가 · 괴리 · 급변 알림" },
+  { ko: "전쟁사 패턴", en: "War history", detail: "과거 이미지 · 전조 · 반례" },
+  { ko: "항로 위험도", en: "Route risk", detail: "두 항구 사이 항로 위험 점검" },
+  { ko: "선행 적중 기록", en: "Track record", detail: "선행신호가 속보보다 얼마나 먼저였나" },
+  { ko: "색인함", en: "My index", detail: "형광펜 · 메모 · 저장한 문서" },
+] as const;
+
+/** 섹션 3 — 신뢰 장치 셋 */
 const TRUST_ITEMS = [
   {
     n: "01",
     head: "미확인 원칙",
     en: "Unconfirmed stays unconfirmed",
     body: "확인되지 않은 것은 '자료 없음 / 미확인'으로 남깁니다. 빈칸을 추측으로 채우지 않습니다.",
+    enBody:
+      "Anything unconfirmed is shown as no data / unconfirmed. Gaps are never filled with guesses.",
   },
   {
     n: "02",
     head: "1차 원문 대조",
     en: "Primary record",
     body: "정부·국제기구 1차 원문과 대조하고, 원문으로 바로 가는 링크를 붙입니다.",
+    enBody:
+      "Checked against primary government and international-organization records, with direct links.",
   },
   {
     n: "03",
     head: "6단 각주 심층보고서",
     en: "Six-stage cited deep reports",
     body: "논문처럼 근거·한계·출처를 각주로 답니다. 본문에 없는 주장은 싣지 않습니다.",
+    enBody:
+      "Evidence, limits and sources footnoted like a paper. No unsupported claims.",
   },
 ] as const;
+
+/** 섹션 3 — Beta 안내 */
+const BETA_POINTS = [
+  {
+    ko: "기능 · 데이터 소스 · 화면은 예고 없이 바뀔 수 있습니다.",
+    en: "Features, data sources and screens may change without notice.",
+  },
+  {
+    ko: "확인되지 않은 값은 '자료 없음 / 미확인'으로 표시하고, 없는 수치를 만들어 넣지 않습니다.",
+    en: "Unconfirmed values are marked no data / unconfirmed and never invented.",
+  },
+  {
+    ko: "Beta 기간에는 무료로 열어 두었습니다.",
+    en: "Free to use during Beta.",
+  },
+] as const;
+
+/**
+ * 랜딩 배경 영상의 무음 자동재생을 확실히 보장한다.
+ *
+ * 왜 필요한가 (2026-12-20 실서버 규명):
+ *  - React는 클라이언트에서 `muted`를 DOM 프로퍼티로만 넣고 HTML 속성은 남기지 않는다.
+ *    마크업에 `muted` 속성이 없는 채로 로드가 시작되면 Safari · iOS · 인앱 브라우저는
+ *    자동재생을 막고 포스터에서 멈춘다.
+ *  - `autoplay` 속성에 한 번 맡기고 끝내면, 첫 재생 시도가 막힌 경우(자동재생 정책 ·
+ *    느린 첫 버퍼링 · 백그라운드 탭) 아무도 다시 재생을 시도하지 않아 영상이 멈춘 채 남는다.
+ * 그래서 muted 속성을 직접 박고, 즉시 · 미디어 이벤트마다 · 탭이 다시 보일 때 ·
+ * 첫 사용자 입력 때마다 play()를 다시 시도한다. 사용자가 `영상 소리`를 켠 뒤에는
+ * 그 볼륨 상태를 건드리지 않는다.
+ */
+function useLandingVideoAutoplay(
+  videoRef: RefObject<HTMLVideoElement | null>,
+  soundOn: boolean,
+) {
+  const soundOnRef = useRef(soundOn);
+  useEffect(() => {
+    soundOnRef.current = soundOn;
+  }, [soundOn]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    // muted를 HTML 속성으로도 보장한다(프로퍼티만으로는 WebKit이 자동재생을 막는다)
+    video.defaultMuted = true;
+    video.muted = true;
+    video.setAttribute("muted", "");
+    video.setAttribute("playsinline", "");
+    video.playsInline = true;
+
+    let disposed = false;
+
+    const tryPlay = () => {
+      if (disposed) return;
+      if (!video.paused && !video.ended) return;
+      if (!soundOnRef.current) {
+        video.muted = true;
+        video.defaultMuted = true;
+      }
+      let attempt: Promise<void> | undefined;
+      try {
+        attempt = video.play() as Promise<void> | undefined;
+      } catch {
+        return;
+      }
+      if (attempt && typeof attempt.then === "function") {
+        void attempt.catch(() => {
+          // 막히면 다음 신호(미디어 이벤트 · 가시성 · 첫 입력 · 타이머)에서 다시 시도한다
+        });
+      }
+    };
+
+    const onMediaEvent = () => tryPlay();
+    const onPause = () => {
+      if (disposed) return;
+      // 다른 코드가 멈춘 경우에도 무음 자동재생으로 되돌린다
+      window.setTimeout(tryPlay, 0);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") tryPlay();
+    };
+    const onGesture = () => tryPlay();
+
+    const mediaEvents = [
+      "loadstart",
+      "loadedmetadata",
+      "loadeddata",
+      "canplay",
+      "canplaythrough",
+      "stalled",
+      "waiting",
+    ] as const;
+    for (const ev of mediaEvents) video.addEventListener(ev, onMediaEvent);
+    video.addEventListener("pause", onPause);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onGesture);
+
+    // 자동재생이 한 박자 늦거나 막혔을 때를 대비한 첫 입력 폴백
+    const gestureEvents = ["pointerdown", "touchstart", "keydown", "wheel", "scroll"] as const;
+    for (const ev of gestureEvents) {
+      window.addEventListener(ev, onGesture, { capture: true, passive: true });
+    }
+
+    // 즉시 + 짧게 여러 번 재시도 (첫 버퍼링 · 정책 평가 타이밍 차이 흡수)
+    tryPlay();
+    const timers = [0, 150, 600, 1500, 3000].map((ms) => window.setTimeout(tryPlay, ms));
+
+    return () => {
+      disposed = true;
+      for (const id of timers) window.clearTimeout(id);
+      for (const ev of mediaEvents) video.removeEventListener(ev, onMediaEvent);
+      video.removeEventListener("pause", onPause);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onGesture);
+      for (const ev of gestureEvents) {
+        window.removeEventListener(ev, onGesture, { capture: true });
+      }
+    };
+  }, [videoRef]);
+}
 
 /**
  * 등불·메인 UI 직전 — 언어를 한 번도 확정하지 않은 방문자를 막는다.
@@ -65,23 +319,39 @@ const TRUST_ITEMS = [
  *
  * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 피그마 시안의 풀스크린 360° 지구본 히어로다.
  * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
- * 터미널 상·하단 바(로고, ● TERMINAL READY, 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트)만
- * 얹는다. 분위기는 모노스페이스·tabular-nums·1px 보더·앰버/에메랄드 틱 컬러로만 낸다.
- * 아래 3개 섹션은 스크롤할 때에만 보인다.
+ * 터미널 상·하단 바(로고 · BETA · ● TERMINAL READY, 영상 소리 토글, 한/영 입장 버튼,
+ * 스크롤 힌트)만 얹는다. 분위기는 모노스페이스·tabular-nums·1px 보더·
+ * 앰버/에메랄드/시안 틱 컬러로만 낸다.
+ * 아래 4개 섹션(SEC 01 ~ SEC 04)은 스크롤할 때에만 보인다.
  * 768px 미만 모바일은 기존 한/영 선택 창을 그대로 둔다.
  * 랜딩이 떠 있는 동안 본 지구본의 속보·전술 사운드는 `holdLandingSound()`로 잠근다.
  * 배경 영상의 자체 오디오는 처음엔 무음(자동재생 정책)이고, `영상 소리` 단추로만 켠다.
+ * 배경 영상은 모션 줄이기 설정과 무관하게 항상 무음 자동재생한다(2026-12-20 지시 —
+ * 움직이지 않는 첫 화면을 멈춘 것으로 보고, 열리자마자 자동으로 움직여야 한다).
  */
 export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps) {
   /** 언어 선택 게이트 — 고르지 않고 빠져나갈 수 없다 (P1-7) */
   const dialogRef = useDialog<HTMLDivElement>({ open: true, closeOnEscape: false });
   const isCompactViewport = useMobileFeedViewport();
-  const reducedMotion = useReducedMotion();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [videoSoundOn, setVideoSoundOn] = useState(false);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음·속보 모스·전술 비프·경보)를 막는다
   useEffect(() => holdLandingSound(), []);
+
+  // 영상 요소가 문서에 붙는 순간 muted 속성까지 박아 둔다 (React는 프로퍼티만 넣는다)
+  const handleVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    if (!el) return;
+    el.defaultMuted = true;
+    el.muted = true;
+    el.setAttribute("muted", "");
+    el.setAttribute("playsinline", "");
+    el.setAttribute("webkit-playsinline", "");
+    el.playsInline = true;
+  }, []);
+
+  useLandingVideoAutoplay(videoRef, videoSoundOn);
 
   const toggleVideoSound = useCallback(() => {
     setVideoSoundOn((on) => !on);
@@ -99,6 +369,8 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         video.muted = true;
         setVideoSoundOn(false);
       });
+    } else if (video.paused) {
+      void video.play().catch(() => {});
     }
   }, [videoSoundOn]);
 
@@ -115,8 +387,14 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         data-language-gate="compact"
       >
         <div className="my-auto w-full max-w-md rounded-2xl border border-amber-400/25 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
-          <p className="text-center text-meta font-medium tracking-[0.28em] text-amber-200/65">
-            {brandName(lang)}
+          <p className="flex items-center justify-center gap-2 text-meta font-medium tracking-[0.28em] text-amber-200/65">
+            <span>{brandName(lang)}</span>
+            <span
+              className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200"
+              data-landing-beta-badge
+            >
+              BETA
+            </span>
           </p>
           <h1
             id="lang-gate-title"
@@ -155,36 +433,27 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         data-landing-hero
       >
         <div className="pointer-events-none absolute inset-0">
-          {reducedMotion ? (
-            // 모션 줄이기 — 영상 대신 정지 포스터
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={LANDING_GLOBE_POSTER_SRC}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover"
-              data-landing-globe-poster
-            />
-          ) : (
-            <video
-              ref={videoRef}
-              className="absolute inset-0 h-full w-full object-cover"
-              src={LANDING_GLOBE_VIDEO_SRC}
-              poster={LANDING_GLOBE_POSTER_SRC}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              aria-hidden="true"
-              data-landing-globe-video
-            />
-          )}
+          {/* 배경 영상 — 열리자마자 무음 자동재생. 재생 보강은 useLandingVideoAutoplay가 맡는다 */}
+          <video
+            ref={handleVideoRef}
+            className="absolute inset-0 h-full w-full object-cover"
+            src={LANDING_GLOBE_VIDEO_SRC}
+            poster={LANDING_GLOBE_POSTER_SRC}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            disablePictureInPicture
+            aria-hidden="true"
+            data-landing-globe-video
+          />
           {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#02040a]/85 via-[#02040a]/35 to-transparent" />
         </div>
 
-        {/* 상단 터미널 바 — 로고 · 터미널 상태 */}
+        {/* 상단 터미널 바 — 로고 · BETA · 터미널 상태 */}
         <header className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-2.5 backdrop-blur-sm sm:px-7">
           <div className="flex min-w-0 items-center gap-2.5">
             <svg
@@ -204,6 +473,13 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             >
               {brandName(lang)}
             </h1>
+            <span
+              className="inline-flex shrink-0 items-center border border-amber-300/60 bg-amber-300/10 px-1.5 py-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200"
+              title="베타 버전 · Beta"
+              data-landing-beta-badge
+            >
+              BETA
+            </span>
             <span className="hidden h-3 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
             <span className="hidden truncate font-mono text-micro uppercase tracking-[0.2em] text-slate-400 sm:inline">
               GEOPOLITICAL INTELLIGENCE
@@ -229,7 +505,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
           </p>
           <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/55 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-7">
             <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-slate-500 lg:inline">
-              VG / 01 · GEOPOLITICAL LEAD TERMINAL
+              VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
             </span>
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
               <button
@@ -253,26 +529,24 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 <span aria-hidden="true" className="font-mono">→</span>
               </button>
               {/* 영상 소리 토글 — 처음엔 무음 재생, 한 번 누르면 영상 오디오만 켜진다 */}
-              {!reducedMotion ? (
-                <button
-                  type="button"
-                  onClick={toggleVideoSound}
-                  aria-pressed={videoSoundOn}
-                  aria-label={videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
-                  className="inline-flex items-center gap-1.5 border border-white/15 bg-black/45 px-2.5 py-2 text-meta text-slate-300 transition hover:border-emerald-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
-                  data-landing-video-sound-toggle
-                  data-video-sound-state={videoSoundOn ? "on" : "muted"}
-                >
-                  <SpeakerIcon muted={!videoSoundOn} />
-                  영상 소리
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={toggleVideoSound}
+                aria-pressed={videoSoundOn}
+                aria-label={videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
+                className="inline-flex items-center gap-1.5 border border-white/15 bg-black/45 px-2.5 py-2 text-meta text-slate-300 transition hover:border-emerald-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
+                data-landing-video-sound-toggle
+                data-video-sound-state={videoSoundOn ? "on" : "muted"}
+              >
+                <SpeakerIcon muted={!videoSoundOn} />
+                영상 소리
+              </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── 스크롤 랜딩 1 · 왜 다른가 ─────────────────────────────── */}
+      {/* ── SEC 01 · 왜 다른가 — 물리 → 시장 시차 루프 ─────────────── */}
       <section
         className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
         aria-labelledby="landing-why-title"
@@ -283,16 +557,24 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             code="SEC 01 // WHY DIFFERENT"
             tag="물리 → 시장 시차 루프"
             title="속보가 나오기 전에, 물리 신호가 먼저 움직입니다"
+            titleEn="Physical signals move before the headlines do"
             titleId="landing-why-title"
           />
           <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-slate-300">
-            위성 열점(FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 뉴스 속보와
-            예측시장 호가보다 먼저 포착될 때가 있습니다. VerdictGlobe는 그 물리 신호를 평시
-            대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 교차해 알람을 세운 뒤 공개 적중 기록으로
-            남깁니다.
+            위성 열점(NASA FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 언론
+            속보나 예측시장 호가보다 먼저 포착될 때가 있습니다. VerdictGlobe는 그 물리 신호를
+            평시 대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 역매칭해 교차 알람을 세운 뒤
+            공개 적중 기록으로 남깁니다.
+          </p>
+          <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-slate-400">
+            Satellite hotspots (NASA FIRMS), GPS jamming, maritime anomalies (UKMTO · AIS) and
+            grid/BGP faults can show up before headlines or prediction-market quotes do.
+            VerdictGlobe scores each signal against its own baseline (×N.N), matches follow-up
+            headlines back to it, and keeps a public track record of how far ahead it fired.
           </p>
 
-          <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+          <SubHead code="01-A // PHYSICAL SIGNALS" ko="포착하는 물리 신호 네 갈래" en="Four physical signal families — sources already in the terminal" />
+          <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
             {PHYSICAL_SIGNALS.map((signal) => (
               <li key={signal.detail} className="bg-[#040a14] p-4">
                 <p className="flex items-center gap-2 font-mono text-micro uppercase tracking-[0.16em] text-sky-300/85">
@@ -301,11 +583,16 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 </p>
                 <p className="mt-2 text-body font-semibold text-white">{signal.ko}</p>
                 <p className="mt-0.5 font-en text-meta text-slate-400">{signal.en}</p>
+                <p className="mt-2 text-meta leading-relaxed text-slate-300">{signal.koDesc}</p>
+                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
+                  {signal.enDesc}
+                </p>
               </li>
             ))}
           </ul>
 
-          <ol className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <SubHead code="01-B // SIGNAL → ALERT" ko="선행신호가 알림이 되기까지" en="From raw signal to cross-checked alert" />
+          <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {LEAD_LOOP_STEPS.map((step, index) => (
               <li key={step.n} className="relative border border-white/10 bg-[#050d1a] p-4">
                 <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-amber-300/85">
@@ -313,6 +600,10 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 </p>
                 <p className="mt-2 text-body font-medium text-slate-100">{step.ko}</p>
                 <p className="mt-0.5 font-en text-meta text-slate-400">{step.en}</p>
+                <p className="mt-2 text-meta leading-relaxed text-slate-300">{step.koDesc}</p>
+                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
+                  {step.enDesc}
+                </p>
                 {index < LEAD_LOOP_STEPS.length - 1 ? (
                   <span
                     className="absolute -right-1.5 top-1/2 hidden -translate-y-1/2 font-mono text-slate-500 lg:block"
@@ -324,13 +615,102 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               </li>
             ))}
           </ol>
+
+          <SubHead code="01-C // ORDER OF MOVEMENT" ko="무엇이 먼저 움직이나" en="What tends to move first" />
+          <ol className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-3">
+            {MOVEMENT_ORDER.map((stage) => (
+              <li key={stage.n} className="bg-[#040a14] p-4">
+                <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-emerald-300/85">
+                  [{stage.n}]
+                </p>
+                <p className="mt-2 text-body font-semibold text-white">{stage.ko}</p>
+                <p className="mt-0.5 font-en text-meta text-slate-400">{stage.en}</p>
+                <p className="mt-2 font-mono text-micro tracking-wide text-slate-500">
+                  {stage.detail}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 max-w-3xl text-meta leading-relaxed text-slate-400">
+            같은 사안이라도 신호마다 움직이는 순서는 다릅니다. 물리 신호가 앞서는 경우가 있고,
+            예측시장 호가나 언론 속보가 먼저일 때도 있습니다. 그래서 어느 쪽이 먼저였는지 시각과
+            함께 남겨 두고, 판단은 보는 사람이 합니다. VerdictGlobe는 투자를 권하지 않습니다.
+          </p>
+          <p className="mt-1 max-w-3xl font-en text-caption leading-relaxed text-slate-500">
+            Order is not fixed: sometimes the physical signal leads, sometimes the quote or the
+            headline does. Each signal keeps its timestamp so the reader can judge. This is not
+            investment advice.
+          </p>
           <p className="mt-3 font-mono text-micro tracking-wide text-slate-500">
             ×N.N = 평시 대비 배수 계산식 표기. 실제 수치는 각 신호의 실측 기준선으로 계산합니다.
           </p>
         </div>
       </section>
 
-      {/* ── 스크롤 랜딩 2 · 신뢰 장치 ─────────────────────────────── */}
+      {/* ── SEC 02 · 터미널 핵심 모듈 ─────────────────────────────── */}
+      <section
+        className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
+        aria-labelledby="landing-modules-title"
+        data-landing-section="modules"
+      >
+        <div className="mx-auto max-w-5xl">
+          <SectionHead
+            code="SEC 02 // TERMINAL MODULES"
+            tag="지구본 위의 창들"
+            title="지구본 위에서 바로 여는 네 개의 창"
+            titleEn="Four desks you open right on the globe"
+            titleId="landing-modules-title"
+          />
+          <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-slate-300">
+            속보 하나를 보는 데서 끝나지 않습니다. 상황실 · 첩보전 · 조직도 · 심층보고서가 같은
+            지구본 위에서 열리고, 사건과 사람과 자산을 서로 이어서 봅니다.
+          </p>
+          <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-slate-400">
+            Not just one alert at a time. The Situation Room, Espionage desk, leadership charts
+            and deep reports open over the same globe, so events, people and assets connect.
+          </p>
+
+          <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-2">
+            {TERMINAL_MODULES.map((mod) => (
+              <li key={mod.code} className="bg-[#040a14] p-5">
+                <p className="flex items-center justify-between gap-2 font-mono text-micro uppercase tracking-[0.16em] text-sky-300/85">
+                  <span>{mod.code}</span>
+                  <span className="text-slate-600" aria-hidden="true">MOD</span>
+                </p>
+                <h3 className="mt-2 text-base font-semibold text-white">{mod.ko}</h3>
+                <p className="mt-0.5 font-en text-meta text-slate-400">{mod.en}</p>
+                <p className="mt-3 text-meta leading-relaxed text-slate-300">{mod.koBody}</p>
+                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
+                  {mod.enBody}
+                </p>
+                <ul className="mt-3 flex flex-wrap gap-1.5">
+                  {mod.items.map((item) => (
+                    <li
+                      key={item}
+                      className="border border-white/10 bg-[#050d1a] px-2 py-0.5 text-caption text-slate-300"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+
+          <SubHead code="02-A // ALSO IN THE TERMINAL" ko="그 밖에 같은 화면에서 여는 것들" en="Also inside the terminal" />
+          <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
+            {OTHER_MODULES.map((mod) => (
+              <li key={mod.ko} className="bg-[#040a14] p-4">
+                <p className="text-body font-medium text-slate-100">{mod.ko}</p>
+                <p className="mt-0.5 font-en text-meta text-slate-400">{mod.en}</p>
+                <p className="mt-2 text-caption leading-relaxed text-slate-400">{mod.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ── SEC 03 · 신뢰 원칙 (PRIMARY RECORD) + Beta 안내 ───────── */}
       <section
         className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
         aria-labelledby="landing-trust-title"
@@ -338,14 +718,20 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       >
         <div className="mx-auto max-w-5xl">
           <SectionHead
-            code="SEC 02 // PRIMARY RECORD"
+            code="SEC 03 // PRIMARY RECORD"
             tag="미확인 원칙"
             title="확인되지 않은 것은 확인됐다고 쓰지 않습니다"
+            titleEn="Unconfirmed stays unconfirmed"
             titleId="landing-trust-title"
           />
           <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-slate-300">
             확인되지 않은 것은 &lsquo;자료 없음 / 미확인&rsquo;으로 남깁니다. 정부 · 국제기구 1차
             원문과 6단 각주 심층보고서로 대조하고, 근거가 없는 주장은 화면에 싣지 않습니다.
+          </p>
+          <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-slate-400">
+            Anything unconfirmed stays marked &ldquo;no data / unconfirmed&rdquo;. We check
+            against primary government and international-organization records and six-stage cited
+            deep reports, and nothing without a source goes on screen.
           </p>
 
           <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-3">
@@ -356,13 +742,43 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 </p>
                 <h3 className="mt-2 text-base font-semibold text-white">{item.head}</h3>
                 <p className="mt-2 text-meta leading-relaxed text-slate-300">{item.body}</p>
+                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
+                  {item.enBody}
+                </p>
               </li>
             ))}
           </ul>
+
+          <div
+            className="relative mt-7 border border-amber-300/30 bg-[#0a0f18] p-5 sm:p-6"
+            data-landing-beta-note
+          >
+            <span className="pointer-events-none absolute -left-px -top-px h-3 w-3 border-l border-t border-amber-300/80" aria-hidden="true" />
+            <span className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b border-r border-amber-300/80" aria-hidden="true" />
+            <p className="flex flex-wrap items-center gap-2 font-mono text-micro uppercase tracking-[0.18em] text-amber-200/90">
+              <span className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-semibold tracking-[0.18em] text-amber-200">
+                BETA
+              </span>
+              <span>BETA NOTICE · 지금은 베타 버전입니다</span>
+            </p>
+            <h3 className="mt-3 text-base font-semibold text-white sm:text-lg">
+              지금은 Beta 버전입니다 · VerdictGlobe is in Beta
+            </h3>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+              {BETA_POINTS.map((point) => (
+                <li key={point.ko} className="border border-white/10 bg-[#040a14] p-3">
+                  <p className="text-meta leading-relaxed text-slate-200">{point.ko}</p>
+                  <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
+                    {point.en}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
-      {/* ── 스크롤 랜딩 3 · 입장 CTA ──────────────────────────────── */}
+      {/* ── SEC 04 · 입장 CTA ─────────────────────────────────────── */}
       <section
         className="border-t border-white/10 bg-[#02040a] px-5 py-14 sm:px-8"
         aria-labelledby="landing-enter-title"
@@ -376,7 +792,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             <span className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b border-r border-amber-300/70" aria-hidden="true" />
 
             <p className="font-mono text-micro uppercase tracking-[0.18em] text-sky-300/85">
-              SEC 03 // ENTER TERMINAL
+              SEC 04 // ENTER TERMINAL · BETA
             </p>
             <h2
               id="landing-enter-title"
@@ -384,9 +800,16 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             >
               지금 열린 선행신호부터 보기
             </h2>
+            <p className="mt-1 font-en text-meta text-slate-400">
+              Start from the lead signals that are live right now
+            </p>
             <p className="mt-3 text-meta leading-relaxed text-slate-400">
-              언어를 고르면 이 랜딩이 닫히고 배경 영상도 내려갑니다. 본 지도 성능에는 영향을 주지
-              않습니다.
+              지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도
+              내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.
+            </p>
+            <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
+              VerdictGlobe is in Beta and free to use. Picking a language closes this landing and
+              unloads the background video; it does not affect the map.
             </p>
             <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
               <button
@@ -407,7 +830,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               </button>
             </div>
             <p className="mt-8 font-mono text-micro uppercase tracking-[0.18em] text-slate-500">
-              VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN
+              VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
             </p>
           </div>
         </div>
@@ -446,11 +869,13 @@ function SectionHead({
   code,
   tag,
   title,
+  titleEn,
   titleId,
 }: {
   code: string;
   tag: string;
   title: string;
+  titleEn: string;
   titleId: string;
 }) {
   return (
@@ -465,6 +890,19 @@ function SectionHead({
       >
         {title}
       </h2>
+      <p className="mt-1.5 max-w-3xl font-en text-meta text-slate-400">{titleEn}</p>
+    </div>
+  );
+}
+
+function SubHead({ code, ko, en }: { code: string; ko: string; en: string }) {
+  return (
+    <div className="mt-9 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-white/10 pb-2">
+      <p className="font-mono text-micro uppercase tracking-[0.16em] text-sky-300/85">{code}</p>
+      <p className="text-meta font-medium text-slate-200">
+        {ko}
+        <span className="ml-2 font-en text-caption font-normal text-slate-500">{en}</span>
+      </p>
     </div>
   );
 }
