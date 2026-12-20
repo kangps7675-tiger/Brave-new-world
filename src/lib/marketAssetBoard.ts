@@ -11,7 +11,16 @@ import type { StockTickerItem } from "@/lib/stockTickers";
 import { quoteAsOfLabel } from "@/lib/quoteFreshness";
 import { companyThemeSymbols } from "@/lib/themeCompanyAssets";
 
-export type MarketAssetGroupId = "futures" | "options" | "fx" | "defense";
+export type MarketAssetGroupId =
+  | "futures"
+  | "options"
+  | "fx"
+  | "defense"
+  | "geopolitics"
+  | "china"
+  | "strategic"
+  | "semis"
+  | "macro";
 export type MarketAssetFilter = "all" | MarketAssetGroupId;
 
 export type MarketAssetGroup = {
@@ -84,7 +93,73 @@ export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
     id: "defense",
     labelKo: "방산·주식",
     labelEn: "Defense stocks",
-    symbols: [...companyThemeSymbols("defense"), "047810.KS"],
+    symbols: [...companyThemeSymbols("defense"), "047810.KS", "LHX", "RHM.DE", "BA.L"],
+  },
+  {
+    // 지정학 사안과 함께 보는 산업군 참고 티커 — 드론·사이버·우라늄·희토류·비료·운임.
+    // 시세 팩트 대조용이며 매매 권유가 아니다.
+    id: "geopolitics",
+    labelKo: "지정학·공급망",
+    labelEn: "Geopolitics & supply",
+    symbols: [
+      "AVAV",
+      "KTOS",
+      "PLTR",
+      "RKLB",
+      "CRWD",
+      "PANW",
+      "CCJ",
+      "URA",
+      "MP",
+      "MOS",
+      "BDRY",
+      "FCX",
+      "ALB",
+      "LNG",
+      "IRDM",
+      "CIEN",
+    ],
+  },
+  {
+    // 중국 대표 전략 기업 — 수출통제·남중국해·미중 관세·CRINK 사안과 함께 보는 참고 티커.
+    // 시세 팩트 대조용이며 매매 권유가 아니다.
+    id: "china",
+    labelKo: "중국·전략기업",
+    labelEn: "China · Strategic",
+    symbols: ["BABA", "BIDU", "0700.HK", "0981.HK", "1211.HK", "0883.HK", "FXI"],
+  },
+  {
+    // 원전·SMR, 조선·해양방산, 전력망·변압·데이터센터 인프라 — 산업군 참고 티커. 매매 권유가 아니다.
+    id: "strategic",
+    labelKo: "원전·조선·전력망",
+    labelEn: "Nuclear · Shipbuilding · Grid",
+    symbols: [
+      "CEG",
+      "VST",
+      "SMR",
+      "BWXT",
+      "HII",
+      "329180.KS",
+      "042660.KS",
+      "GEV",
+      "ETN",
+      "PWR",
+      "VRT",
+    ],
+  },
+  {
+    // AI 메모리·반도체 장비 — 한국 메모리 2사와 미국 장비·파운드리 참고 티커. 매매 권유가 아니다.
+    id: "semis",
+    labelKo: "AI 메모리·반도체",
+    labelEn: "AI memory · Semis",
+    symbols: ["005930.KS", "000660.KS", "LRCX", "TSM", "SMH", "NVDA", "ASML"],
+  },
+  {
+    // 중앙은행·금리·인플레·신용·지역은행 유동성과 함께 보는 채권·금융 참고 티커.
+    id: "macro",
+    labelKo: "채권·신용·금융",
+    labelEn: "Rates · Credit · Banks",
+    symbols: ["TLT", "TIP", "HYG", "KRE", "GS"],
   },
 ];
 

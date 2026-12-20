@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assetsLinkedToSubjects,
   assetProfileFor,
   deepReportTargetForAsset,
   evaluateAssetLeadLag,
@@ -226,5 +227,193 @@ describe("deepReportTargetForAsset — 심층 보고서로 이어지는 사안",
     expect(recordMatchesAsset("LMT", { badge: "OTHER", subjects: ["germany"] })).toBe(true);
     expect(deepReportTargetForAsset("LMT", [])).toEqual({ kind: "issue", id: "allied-nuclear" });
     expect(deepReportTargetForAsset("012450.KS", [])).toEqual({ kind: "issue", id: "dprk-nuclear" });
+  });
+});
+
+describe("지정학·거시 연관 자산 확장", () => {
+  const cyberSignal = signal({
+    id: "frontline:cyber-1",
+    kind: "frontline",
+    tags: ["iran", "cyber"],
+    subjects: ["iran"],
+    actions: ["cyber"],
+    label: "Iran-linked hackers hit power grid",
+    statement: "A report says Iran-linked hackers hit a power grid.",
+  });
+  const droneSignal = signal({
+    id: "frontline:drone-1",
+    kind: "frontline",
+    tags: ["russia", "ukraine", "drone"],
+    subjects: ["russia", "ukraine"],
+    actions: ["drone"],
+    label: "Russia drone strike on Odesa port",
+    statement: "Russia launched a drone strike on Odesa port.",
+  });
+  const bosporus = signal({
+    id: "chokepoint:choke-bosporus",
+    kind: "chokepoint",
+    tags: ["bosporus", "turkey", "russia", "ukraine"],
+    subjects: ["bosporus", "turkey", "russia", "ukraine"],
+    label: "보스포루스 통항 −18.0%",
+    statement: "보스포루스 통항이 기준선 대비 −18.0%입니다.",
+  });
+  const iaea = signal({
+    id: "dispatch:iaea:1",
+    kind: "dispatch",
+    badge: "IAEA",
+    tags: ["iran", "nuclear", "iaea"],
+    subjects: ["iran"],
+    label: "[IAEA] Iran enrichment safeguards report",
+    statement: "IAEA가 이란 농축 사찰 보고서를 냈습니다.",
+  });
+
+  it("자산 묶음 id를 새 산업군에 맞게 분류한다", () => {
+    expect(assetProfileFor("CRWD").id).toBe("cyber");
+    expect(assetProfileFor("PANW").id).toBe("cyber");
+    expect(assetProfileFor("AVAV").id).toBe("drone");
+    expect(assetProfileFor("KTOS").id).toBe("drone");
+    expect(assetProfileFor("PLTR").id).toBe("drone");
+    expect(assetProfileFor("RKLB").id).toBe("drone");
+    expect(assetProfileFor("CCJ").id).toBe("uranium");
+    expect(assetProfileFor("URA").id).toBe("uranium");
+    expect(assetProfileFor("MP").id).toBe("rare-earth");
+    expect(assetProfileFor("LHX").id).toBe("defense");
+    expect(assetProfileFor("MOS").id).toBe("grains");
+    expect(assetProfileFor("BDRY").id).toBe("freight");
+    expect(assetProfileFor("TLT").id).toBe("rates");
+    expect(assetProfileFor("TIP").id).toBe("rates");
+    expect(assetProfileFor("HYG").id).toBe("credit");
+    expect(assetProfileFor("KRE").id).toBe("financials");
+    expect(assetProfileFor("GS").id).toBe("financials");
+  });
+
+  it("사이버 해킹 사건은 CRWD·PANW에만 닿고 일반 미사일 속보에는 붙지 않는다", () => {
+    expect(signalsForAsset("CRWD", [cyberSignal], 5).map((s) => s.id)).toEqual(["frontline:cyber-1"]);
+    expect(signalsForAsset("PANW", [cyberSignal], 5).map((s) => s.id)).toEqual(["frontline:cyber-1"]);
+    expect(signalsForAsset("CRWD", [frontline], 5)).toEqual([]);
+    expect(newsMatchesAsset("CRWD", "Iran-linked hackers target power grid")).toBe(true);
+    expect(newsMatchesAsset("CRWD", "Iran launches ballistic missile")).toBe(false);
+  });
+
+  it("드론 공습·무인기 사건은 AVAV·KTOS·PLTR·RKLB에 닿는다", () => {
+    for (const symbol of ["AVAV", "KTOS", "PLTR", "RKLB"]) {
+      expect(signalsForAsset(symbol, [droneSignal], 5).map((s) => s.id), symbol).toEqual(["frontline:drone-1"]);
+      expect(newsMatchesAsset(symbol, "Russia drone strike hits Odesa port"), symbol).toBe(true);
+      expect(newsMatchesAsset(symbol, "Russia and Ukraine agree ceasefire"), symbol).toBe(false);
+    }
+  });
+
+  it("핵 사안은 CCJ·URA에, 희토류 통제는 MP에 닿는다", () => {
+    expect(signalsForAsset("CCJ", [iaea], 5).map((s) => s.id)).toEqual(["dispatch:iaea:1"]);
+    expect(signalsForAsset("URA", [iaea], 5).map((s) => s.id)).toEqual(["dispatch:iaea:1"]);
+    expect(newsMatchesAsset("CCJ", "Iran nuclear enrichment report")).toBe(true);
+    expect(signalsForAsset("MP", [bis], 5).map((s) => s.id)).toEqual(["dispatch:fr:2026-123"]);
+  });
+
+  it("흑해·홍해 운임·곡물 사건은 BDRY·MOS에 닿는다", () => {
+    expect(signalsForAsset("MOS", [bosporus], 5).map((s) => s.id)).toEqual(["chokepoint:choke-bosporus"]);
+    expect(signalsForAsset("BDRY", [bosporus], 5).map((s) => s.id)).toEqual(["chokepoint:choke-bosporus"]);
+    expect(signalsForAsset("MOS", [hormuz], 5)).toEqual([]);
+  });
+
+  it("매크로·국채·신용 신호는 TLT·TIP·HYG·KRE·GS에 닿는다", () => {
+    expect(signalsForAsset("TLT", [move, treasury], 5).map((s) => s.id)).toEqual([
+      "macro:move",
+      "treasury:10Y",
+    ]);
+    expect(signalsForAsset("TIP", [treasury], 5).map((s) => s.id)).toEqual(["treasury:10Y"]);
+    expect(signalsForAsset("HYG", [move, treasury], 5).map((s) => s.id)).toEqual([
+      "macro:move",
+      "treasury:10Y",
+    ]);
+    expect(signalsForAsset("KRE", [move], 5).map((s) => s.id)).toEqual(["macro:move"]);
+    expect(signalsForAsset("GS", [move, treasury], 5).map((s) => s.id)).toEqual([
+      "macro:move",
+      "treasury:10Y",
+    ]);
+  });
+
+  it("전력·BGP 물리 신호의 직접 노출 자산으로 사이버보안 티커를 고를 수 있다", () => {
+    const links = assetsLinkedToSubjects(["ukraine"], { classes: ["cyber"], max: 2 }).map((l) => l.symbol);
+    expect(links).toEqual(expect.arrayContaining(["CRWD", "PANW"]));
+  });
+
+  it("새 인사이트 문장은 중립적 산업군 표현을 쓴다", () => {
+    const row = evaluateAssetLeadLag("CRWD", { price: 255.14, changePercent: 1.2 }, [cyberSignal], "ko")!;
+    expect(row.insight).toContain("사이버 공격·전력·라우팅(BGP) 방어");
+    expect(row.insight).not.toMatch(/매수|매도|추천|수혜|유망/);
+  });
+});
+
+describe("중국 전략기업·전략산업 연관 자산 확장", () => {
+  it("중국 ADR·홍콩 대표주·ETF와 전략산업 묶음을 분류한다", () => {
+    expect(assetProfileFor("BABA").id).toBe("china-tech");
+    expect(assetProfileFor("BIDU").id).toBe("china-tech");
+    expect(assetProfileFor("0700.HK").id).toBe("china-tech");
+    expect(assetProfileFor("1211.HK").id).toBe("china-tech");
+    expect(assetProfileFor("0981.HK").id).toBe("semis");
+    expect(assetProfileFor("0883.HK").id).toBe("oil");
+    expect(assetProfileFor("FXI").id).toBe("index");
+    expect(assetProfileFor("CEG").id).toBe("nuclear-power");
+    expect(assetProfileFor("VST").id).toBe("nuclear-power");
+    expect(assetProfileFor("SMR").id).toBe("nuclear-power");
+    expect(assetProfileFor("BWXT").id).toBe("defense");
+    expect(assetProfileFor("RHM.DE").id).toBe("defense");
+    expect(assetProfileFor("BA.L").id).toBe("defense");
+    expect(assetProfileFor("HII").id).toBe("shipbuilding");
+    expect(assetProfileFor("329180.KS").id).toBe("shipbuilding");
+    expect(assetProfileFor("042660.KS").id).toBe("shipbuilding");
+    expect(assetProfileFor("GEV").id).toBe("grid-infra");
+    expect(assetProfileFor("ETN").id).toBe("grid-infra");
+    expect(assetProfileFor("PWR").id).toBe("grid-infra");
+    expect(assetProfileFor("VRT").id).toBe("grid-infra");
+    expect(assetProfileFor("IRDM").id).toBe("comms");
+    expect(assetProfileFor("CIEN").id).toBe("comms");
+    expect(assetProfileFor("LRCX").id).toBe("semis");
+    expect(assetProfileFor("LNG").id).toBe("gas");
+    expect(assetProfileFor("ALB").id).toBe("rare-earth");
+    expect(assetProfileFor("FCX").id).toBe("copper");
+  });
+
+  it("수출통제·남중국해·중국 관세 신호가 중국 전략기업에 닿는다", () => {
+    expect(signalsForAsset("0981.HK", [bis], 5).map((s) => s.id)).toEqual(["dispatch:fr:2026-123"]);
+    expect(signalsForAsset("BABA", [bis], 5).map((s) => s.id)).toEqual(["dispatch:fr:2026-123"]);
+    expect(signalsForAsset("MP", [bis], 5).map((s) => s.id)).toEqual(["dispatch:fr:2026-123"]);
+    expect(newsMatchesAsset("0981.HK", "China sanctions chip exports")).toBe(true);
+    expect(newsMatchesAsset("BABA", "China sanctions chip exports")).toBe(true);
+    const scs = signal({
+      id: "frontline:scs-1",
+      kind: "frontline",
+      tags: ["china", "blockade"],
+      subjects: ["china"],
+      actions: ["blockade"],
+      label: "China blockade drills in the South China Sea",
+      statement: "China held blockade drills in the South China Sea.",
+    });
+    expect(signalsForAsset("0883.HK", [scs], 5).map((s) => s.id)).toEqual(["frontline:scs-1"]);
+    expect(signalsForAsset("FXI", [scs], 5).map((s) => s.id)).toEqual(["frontline:scs-1"]);
+  });
+
+  it("원전·조선·전력망·통신·LNG·광물 신호가 각 산업군 참고 티커에 닿는다", () => {
+    expect(signalsForAsset("CEG", [dePower], 5).map((s) => s.id)).toEqual(["power:de"]);
+    expect(signalsForAsset("GEV", [dePower], 5).map((s) => s.id)).toEqual(["power:de"]);
+    expect(signalsForAsset("BWXT", [dsca], 5).map((s) => s.id)).toEqual(["dispatch:dsca:1"]);
+    expect(signalsForAsset("HII", [dsca], 5).map((s) => s.id)).toEqual(["dispatch:dsca:1"]);
+    expect(signalsForAsset("329180.KS", [dsca], 5).map((s) => s.id)).toEqual(["dispatch:dsca:1"]);
+    expect(signalsForAsset("LNG", [euGas], 5).map((s) => s.id)).toEqual(["energy:eu-gas"]);
+    expect(signalsForAsset("LRCX", [bis], 5).map((s) => s.id)).toEqual(["dispatch:fr:2026-123"]);
+    expect(signalsForAsset("FCX", [bis], 5).map((s) => s.id)).toEqual(["dispatch:fr:2026-123"]);
+    expect(signalsForAsset("RHM.DE", [dsca], 5).map((s) => s.id)).toEqual(["dispatch:dsca:1"]);
+    const cyberNews = signal({
+      id: "frontline:cyber-2",
+      kind: "frontline",
+      tags: ["china", "cyber"],
+      subjects: ["china"],
+      actions: ["cyber"],
+      label: "China-linked hackers hit telecom networks",
+      statement: "A report says China-linked hackers hit telecom networks.",
+    });
+    expect(signalsForAsset("IRDM", [cyberNews], 5).map((s) => s.id)).toEqual(["frontline:cyber-2"]);
+    expect(signalsForAsset("CIEN", [cyberNews], 5).map((s) => s.id)).toEqual(["frontline:cyber-2"]);
   });
 });

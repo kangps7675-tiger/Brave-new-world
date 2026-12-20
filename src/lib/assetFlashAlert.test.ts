@@ -111,3 +111,75 @@ describe("개별 자산 급등락 후보", () => {
     expect(assetHasOverlayChart("KRW=X")).toBe(false);
   });
 });
+
+describe("지정학·매크로 개별 자산 급등락 규칙", () => {
+  it("산업군별 문턱을 다르게 둔다 — 드론 5%, 사이버·우라늄 4%, 채권 ETF 1.5% 이하", () => {
+    expect(assetFlashRule("AVAV")?.dailyPct).toBe(5.0);
+    expect(assetFlashRule("KTOS")?.dailyPct).toBe(5.0);
+    expect(assetFlashRule("PLTR")?.dailyPct).toBe(5.0);
+    expect(assetFlashRule("RKLB")?.dailyPct).toBe(5.0);
+    expect(assetFlashRule("CRWD")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("PANW")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("CCJ")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("URA")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("MP")?.dailyPct).toBe(5.0);
+    expect(assetFlashRule("MOS")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("LHX")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("TLT")?.dailyPct).toBe(1.5);
+    expect(assetFlashRule("TIP")?.dailyPct).toBe(0.8);
+    expect(assetFlashRule("HYG")?.dailyPct).toBe(1.2);
+    expect(assetFlashRule("KRE")?.dailyPct).toBe(2.5);
+    expect(assetFlashRule("GS")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("CHF=X")?.dailyPct).toBe(0.6);
+  });
+
+  it("사이버보안·채권 ETF 급등을 각자의 문턱으로 고른다", () => {
+    expect(selectAssetFlashCandidate([ticker("CRWD", 4.4, 255)], [], NOW)).toMatchObject({
+      symbol: "CRWD",
+      direction: "up",
+      basis: "daily",
+    });
+    expect(selectAssetFlashCandidate([ticker("CRWD", 3.5, 255)], [], NOW)).toBeNull();
+    expect(selectAssetFlashCandidate([ticker("TLT", 1.6, 80.3)], [], NOW)?.symbol).toBe("TLT");
+    expect(selectAssetFlashCandidate([ticker("TLT", 1.2, 80.3)], [], NOW)).toBeNull();
+  });
+});
+
+describe("중국 전략기업·전략산업 급등락 규칙", () => {
+  it("중국 ADR·홍콩·ETF와 원전·조선·전력망·통신 티커에 문턱을 둔다", () => {
+    expect(assetFlashRule("BABA")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("BIDU")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("0700.HK")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("0981.HK")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("1211.HK")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("0883.HK")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("FXI")?.dailyPct).toBe(2.0);
+    expect(assetFlashRule("CEG")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("VST")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("SMR")?.dailyPct).toBe(6.0);
+    expect(assetFlashRule("BWXT")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("HII")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("329180.KS")?.dailyPct).toBe(3.5);
+    expect(assetFlashRule("042660.KS")?.dailyPct).toBe(3.5);
+    expect(assetFlashRule("GEV")?.dailyPct).toBe(3.5);
+    expect(assetFlashRule("ETN")?.dailyPct).toBe(2.5);
+    expect(assetFlashRule("PWR")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("VRT")?.dailyPct).toBe(4.0);
+    expect(assetFlashRule("RHM.DE")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("BA.L")?.dailyPct).toBe(3.0);
+    expect(assetFlashRule("LRCX")?.dailyPct).toBe(3.5);
+    expect(assetFlashRule("LNG")?.dailyPct).toBe(2.5);
+    expect(assetFlashRule("ALB")?.dailyPct).toBe(4.5);
+    expect(assetFlashRule("FCX")?.dailyPct).toBe(3.5);
+    expect(assetFlashRule("IRDM")?.dailyPct).toBe(3.5);
+    expect(assetFlashRule("CIEN")?.dailyPct).toBe(4.0);
+  });
+
+  it("중국 전략기업 급등을 후보로 고른다", () => {
+    expect(selectAssetFlashCandidate([ticker("0981.HK", 4.4, 50.1)], [], NOW)).toMatchObject({
+      symbol: "0981.HK",
+      direction: "up",
+    });
+    expect(selectAssetFlashCandidate([ticker("FXI", 1.5, 30.6)], [], NOW)).toBeNull();
+  });
+});

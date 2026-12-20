@@ -15,7 +15,7 @@ import type { CommodityThemeId } from "@/lib/macro/types";
 import { hasVariant } from "@/lib/polymarket/keywords";
 import { tickerChangeTone, type StockTickerItem } from "@/lib/stockTickers";
 
-export type BreakingMarketThemeId = CommodityThemeId | "gold" | "vix";
+export type BreakingMarketThemeId = CommodityThemeId | "gold" | "vix" | "thematic";
 
 type BreakingMarketTheme = {
   id: BreakingMarketThemeId;
@@ -46,6 +46,12 @@ const EXTRA_THEMES: readonly (BreakingMarketTheme & { keywords: readonly string[
     ],
   },
   {
+    // 지정학·매크로 산업군 참고 티커 — 글 낱말로 사안을 고르는 용도가 아니라 칩 분류 메타데이터일 뿐이다
+    id: "thematic",
+    symbols: [],
+    keywords: [],
+  },
+  {
     id: "vix",
     symbols: ["^VIX"],
     keywords: [
@@ -61,7 +67,7 @@ const EXTRA_THEMES: readonly (BreakingMarketTheme & { keywords: readonly string[
 ];
 
 function symbolsOfTheme(id: BreakingMarketThemeId): readonly string[] {
-  if (id === "gold" || id === "vix") {
+  if (id === "gold" || id === "vix" || id === "thematic") {
     return EXTRA_THEMES.find((theme) => theme.id === id)?.symbols ?? [];
   }
   return commodityTheme(id).symbols;

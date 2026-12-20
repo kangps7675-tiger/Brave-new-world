@@ -37,6 +37,8 @@ export const TICKER_LABEL_TO_SYMBOL: Record<string, string> = {
   Corn: "ZC=F",
   /** Breakwave Dry Bulk Shipping ETF — 운임(프레이트) 대리지표. BDI 상장 티커는 없음. */
   Shipping: "BDRY",
+  /** 비료·곡물 공급 — 흑해·홍해 초크 연계 참고 지표 */
+  Fertilizer: "MOS",
   "S&P 500": "^GSPC",
   NASDAQ: "^IXIC",
   Shanghai: "000001.SS",
@@ -62,6 +64,7 @@ export const TYPICAL_DAILY_SIGMA_PERCENT: Record<string, number> = {
   "DX-Y.NYB": 0.45,
   "^VIX": 6.0,
   BDRY: 2.4,
+  MOS: 2.5,
   "^GSPC": 0.85,
   "^IXIC": 1.0,
   "000001.SS": 1.0,

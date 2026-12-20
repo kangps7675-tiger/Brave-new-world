@@ -69,6 +69,7 @@ import {
 } from "@/lib/crinkWatch";
 import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
 import { PreConflictRadar } from "./PreConflictRadar";
+import { VolFuturesContrastPanel } from "./markets/VolFuturesContrastPanel";
 import { usePreConflictConvergence } from "./hooks/usePreConflictConvergence";
 import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -1532,6 +1533,10 @@ export function CrinkWatchWindow({
             loading={preConflictLoading}
             onFlyTo={onFlyTo}
           />
+        </div>
+        {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 화약고 레이더 바로 아래 */}
+        <div className="mb-3" data-crink-volfut>
+          <VolFuturesContrastPanel lang={lang} />
         </div>
         {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
         <section data-crink-digest="summary" className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">

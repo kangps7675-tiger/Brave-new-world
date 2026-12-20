@@ -736,6 +736,7 @@ export const ESCALATION_ACTIONS: ReadonlySet<string> = new Set([
   "airspace",
   "missile",
   "drone",
+  "cyber",
   "troops",
   "drill",
   "military-action",

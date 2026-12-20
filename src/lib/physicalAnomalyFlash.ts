@@ -163,7 +163,7 @@ function subjectsForCountry(countryCode: string | null | undefined, hint?: strin
 const NO_DIRECT_ASSET_CLASSES: readonly AssetClassId[] = [];
 const OIL_CLASSES: readonly AssetClassId[] = ["oil", "vol-oil"];
 const GAS_CLASSES: readonly AssetClassId[] = ["gas"];
-/** 주식·방산을 무리하게 붙이지 않도록 인터넷·전력 신호는 원자재·환율·지수만 본다 */
+/** 전력·BGP 장애의 원자재·환율·변동성 자산 묶음 — 방산·반도체 주식은 붙이지 않는다 */
 const MACRO_CLASSES: readonly AssetClassId[] = [
   "oil",
   "gas",
@@ -180,6 +180,8 @@ const MACRO_CLASSES: readonly AssetClassId[] = [
   "vol-gold",
   "vol-broad",
 ];
+/** 사이버보안 산업군 참고 티커 — 전력망·BGP 장애에 먼저 붙여 최대 2개까지 보여 준다 */
+const CYBER_CLASSES: readonly AssetClassId[] = ["cyber"];
 
 function linkedAssets(
   subjects: readonly string[],
@@ -535,7 +537,9 @@ export function buildPowerPhysicalInfo(
         ? `wholesale power price ${price}, above ${limit}`
         : `wholesale power price ${price}, ${change || "moved"} over 24h`;
   const subjects = POWER_SUBJECTS[market.id] ?? ["europe"];
-  const relatedAssets = linkedAssets(subjects, { kinds: ["power"], classes: MACRO_CLASSES, max: 4 });
+  const cyberAssets = linkedAssets(subjects, { kinds: ["power"], classes: CYBER_CLASSES, max: 1 });
+  const macroAssets = linkedAssets(subjects, { kinds: ["power"], classes: MACRO_CLASSES, max: 3 });
+  const relatedAssets = [...new Set([...cyberAssets, ...macroAssets])].slice(0, 4);
   // 배너를 누르면 지구본이 날아갈 곳 — 도시가 아니라 발전소(시설명을 문구에도 적는다)
   const focus = powerFocusForMarket(market.id);
   const focusKo = focus ? ` 지도 초점: ${focus.nameKo}.` : "";
@@ -563,7 +567,9 @@ export function buildBgpPhysicalInfo(
   const labelEn =
     kind === "prefix-drop" ? "BGP prefix drop" : kind === "prefix-surge" ? "BGP prefix surge" : "BGP ASN count change";
   const subjects = subjectsForCountry(snapshot.code, `${snapshot.nameEn} ${snapshot.nameKo}`);
-  const relatedAssets = linkedAssets(subjects, { classes: MACRO_CLASSES, max: 4 });
+  const cyberAssets = linkedAssets(subjects, { classes: CYBER_CLASSES, max: 2 });
+  const macroAssets = linkedAssets(subjects, { classes: MACRO_CLASSES, max: 4 });
+  const relatedAssets = [...new Set([...cyberAssets, ...macroAssets])].slice(0, 4);
   // 배너를 누르면 지구본이 날아갈 곳 — 수도 도심이 아니라 그 나라의 핵심 통신 거점
   const focus = bgpFocusForCountry(snapshot.code);
   const focusKo = focus ? ` 지도 초점: ${focus.nameKo}.` : "";

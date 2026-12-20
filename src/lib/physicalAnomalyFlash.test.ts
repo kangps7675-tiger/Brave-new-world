@@ -280,6 +280,8 @@ describe("물리 신호 — 전력망·BGP", () => {
     expect(info.kind).toBe("power-grid");
     expect(info.dedupKey).toBe("power:uk:spike");
     expect(info.relatedAssets).toEqual(expect.arrayContaining(["NG=F", "GBPUSD=X"]));
+    // 전력망 장애에는 사이버보안 산업군 참고 티커가 함께 붙는다
+    expect(info.relatedAssets.some((s) => ["CRWD", "PANW"].includes(s))).toBe(true);
     expect(info.relatedAssets.some((s) => ["ITA", "LMT", "RTX"].includes(s))).toBe(false);
   });
 
@@ -307,6 +309,8 @@ describe("물리 신호 — 전력망·BGP", () => {
     expect(info.kind).toBe("bgp");
     expect(info.dedupKey).toBe("bgp:UA:prefix-drop");
     expect(info.relatedAssets.length).toBeGreaterThan(0);
+    // BGP 라우팅 이상에는 사이버보안 산업군 참고 티커가 함께 붙는다
+    expect(info.relatedAssets.some((s) => ["CRWD", "PANW"].includes(s))).toBe(true);
     expect(info.relatedAssets.some((s) => ["ITA", "LMT", "RTX", "TSM"].includes(s))).toBe(false);
   });
 });

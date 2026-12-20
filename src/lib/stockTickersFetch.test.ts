@@ -12,7 +12,7 @@ vi.mock("yahoo-finance2", () => ({
   },
 }));
 
-import { fetchStockTickers } from "./stockTickersFetch";
+import { fetchStockTickers, stubStockTickers } from "./stockTickersFetch";
 
 /**
  * Yahoo 시세 방어 — 형식이 바뀌거나 한 종목이 깨져도 화면 전체가 502가 되지 않게.
@@ -53,5 +53,22 @@ describe("Yahoo 시세 받기", () => {
   it("한 건도 못 읽으면 빈 시세를 200으로 내보내지 않는다", async () => {
     quoteMock.mockRejectedValue(new Error("down"));
     await expect(fetchStockTickers()).rejects.toThrow(/시세를 한 건도/);
+  });
+
+  it("stub 카탈로그에도 신규 지정학·매크로 심볼이 들어가고 값을 지어내지 않는다", () => {
+    const items = stubStockTickers();
+    const bySymbol = new Map(items.map((item) => [item.symbol, item]));
+    for (const symbol of [
+      "AVAV", "KTOS", "PLTR", "CRWD", "PANW", "CCJ", "URA", "MP", "LHX", "RKLB", "MOS",
+      "TLT", "TIP", "HYG", "KRE", "GS",
+      "BABA", "BIDU", "0700.HK", "0981.HK", "1211.HK", "0883.HK", "FXI",
+      "CEG", "VST", "SMR", "BWXT", "HII", "329180.KS", "042660.KS", "GEV", "ETN", "PWR", "VRT",
+      "RHM.DE", "BA.L", "LRCX", "LNG", "ALB", "FCX", "IRDM", "CIEN",
+    ]) {
+      const item = bySymbol.get(symbol);
+      expect(item, symbol).toBeDefined();
+      expect(item!.price, symbol).toBeNull();
+      expect(item!.changePercent, symbol).toBeNull();
+    }
   });
 });
