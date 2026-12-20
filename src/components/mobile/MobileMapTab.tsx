@@ -43,10 +43,14 @@ function hasCoord(item: StackItem): boolean {
   );
 }
 
+export type MobileMapSignalFocus = { lat: number; lng: number; title: string; subtitle?: string | null };
+
 export type MobileMapTabProps = {
   items: readonly StackItem[];
   /** 지도 가운데에 놓을 사건 — 사건 파일의 「지도에서 보기」가 정한다 */
   focusId?: string | null;
+  /** 첫 화면 「핵심 선행 신호」 히어로의 「지도에서 보기」가 정한 좌표 — 전선 칩을 누르면 그 해역이 앞선다 */
+  signalFocus?: MobileMapSignalFocus | null;
   /** 점을 눌렀을 때 — 그 사건의 양피지 사건 파일을 연다 */
   onOpen: (id: string) => void;
   en: boolean;
@@ -60,7 +64,7 @@ export type MobileMapTabProps = {
  * 미끄러져 간다. 손가락으로 축소·이동하던 사람이 한 번에 돌아올 수 있게,
  * 6시간 안에 들어온 점은 옅게 깜빡여 "지금 벌어지는 일"을 눈으로 먼저 잡게 한다.
  */
-export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTabProps) {
+export function MobileMapTab({ items, focusId = null, signalFocus = null, onOpen, en }: MobileMapTabProps) {
   /** 지금 보고 있는 전선 — null이면 사건 파일이 정한 가운데 사건을 본다 */
   const [chip, setChip] = useState<FrontChipId | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -92,8 +96,15 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
   }, [chip, points]);
 
   const active = chip ? frontChip(chip) : null;
-  /** 지도가 바라볼 자리 — 전선을 골랐으면 그 해역, 아니면 가운데 사건 */
-  const camera = active ? { lat: active.lat, lng: active.lng, zoom: active.zoom } : null;
+  /** 전선 칩을 고르면 그 해역이 앞선다 — 아니면 히어로가 고른 선행 신호 자리 */
+  const signalTarget = active ? null : signalFocus;
+  /** 지도가 바라볼 자리 — 전선을 골랐으면 그 해역, 아니면 선행 신호, 아니면 가운데 사건 */
+  const camera = active
+    ? { lat: active.lat, lng: active.lng, zoom: active.zoom }
+    : signalTarget
+      ? { lat: signalTarget.lat, lng: signalTarget.lng, zoom: 2.8 }
+      : null;
+  const center = signalTarget ?? focus ?? null;
 
   const dots = useMemo(
     () =>
@@ -114,13 +125,13 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
   );
 
   const places = useMemo(
-    () => (focus ? nearbyPlaces(focus.lat, focus.lng, en ? "en" : "ko", 600, 3) : []),
-    [focus, en],
+    () => (center ? nearbyPlaces(center.lat, center.lng, en ? "en" : "ko", 600, 3) : []),
+    [center, en],
   );
 
   const empty = mobileAppEmptyText("map", en);
 
-  if (!focus) {
+  if (!focus && !signalFocus) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-1 px-6 text-center">
         <p className="text-caption font-semibold" style={{ color: INK }}>
@@ -135,6 +146,17 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
 
   /** 아래 카드에서 여는 사건 — 전선을 보고 있으면 그 전선의 최근 사건, 아니면 가운데 사건 */
   const cardItem = active ? (chipFocus ?? focus) : focus;
+  const callout = signalTarget
+    ? {
+        title: signalTarget.title,
+        subtitle: signalTarget.subtitle ?? (en ? "Lead signal location" : "선행 신호 위치"),
+      }
+    : focus
+      ? {
+          title: `${en ? "Event" : "사건"} · ${utcStamp(focus.at)}`,
+          subtitle: mobileFeedPlace(focus.place, focus.lat, focus.lng, en),
+        }
+      : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-mobile-map-tab>
@@ -180,27 +202,42 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
       </div>
       <div className="relative min-h-0 flex-1">
         <MobileFrontMap
-          lat={camera ? camera.lat : focus.lat}
-          lng={camera ? camera.lng : focus.lng}
+          lat={camera ? camera.lat : (center?.lat ?? 0)}
+          lng={camera ? camera.lng : (center?.lng ?? 0)}
           zoom={camera ? camera.zoom : focusId ? 4.2 : 2.4}
           interactive
           ariaLabel={en ? "Event map" : "사건 지도"}
-          callout={{
-            title: `${en ? "Event" : "사건"} · ${utcStamp(focus.at)}`,
-            subtitle: mobileFeedPlace(focus.place, focus.lat, focus.lng, en),
-          }}
+          callout={callout}
           dots={dots}
           places={places}
           onDotClick={onOpen}
         />
-        {active && !chipFocus ? (
+        {signalTarget ? (
+          <div
+            className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 shadow-lg"
+            style={{ borderColor: INK, background: "rgba(245,239,228,0.96)", color: INK }}
+            data-mobile-map-signal
+          >
+            <span className="block text-micro font-semibold" style={{ color: MUTED }}>
+              {en ? "Lead signal location" : "선행 신호 위치"}
+            </span>
+            <span className="mt-0.5 block line-clamp-2 text-meta font-semibold leading-snug">
+              {signalTarget.title}
+            </span>
+            {signalTarget.subtitle ? (
+              <span className="mt-0.5 block text-micro" style={{ color: MUTED }}>
+                {signalTarget.subtitle}
+              </span>
+            ) : null}
+          </div>
+        ) : active && !chipFocus ? (
           <p
             className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 text-center text-micro"
             style={{ borderColor: RULE, background: "rgba(245,239,228,0.94)", color: MUTED }}
           >
             {en ? "No recent event on this front." : "이 전선에는 최근 사건이 없습니다."}
           </p>
-        ) : (
+        ) : cardItem ? (
           <button
             type="button"
             onClick={() => onOpen(cardItem.id)}
@@ -224,7 +261,7 @@ export function MobileMapTab({ items, focusId = null, onOpen, en }: MobileMapTab
               {en ? "Open case file →" : "사건 파일 열기 →"}
             </span>
           </button>
-        )}
+        ) : null}
       </div>
       <p className="shrink-0 px-3 py-1.5 text-micro" style={{ color: MUTED, background: PAPER }}>
         {en

@@ -28,6 +28,7 @@ import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { ViewerMode } from "@/lib/viewPackages";
 import type { ChromeCoachStep } from "@/components/ChromeOnboardingCoach";
 import { t } from "@/lib/uiStrings";
+import { rightMetricsAlwaysOpen as shouldAlwaysShowRightMetrics } from "@/lib/firstScreenLayout";
 import { brandName } from "@/lib/brand";
 import { zc } from "@/lib/uiStack";
 import { ImmersionDigitalClock } from "@/components/ImmersionDigitalClock";
@@ -248,8 +249,8 @@ export function DashboardTopChrome({
   if (!chromeVisible) return null;
 
   const en = labelLanguage === "en";
-  /** 데스크톱: 지정학·지경학 우측 지표를 호버 없이 상시 공개. 모바일은 peep 유지. */
-  const rightMetricsAlwaysOpen = !isCompactUi;
+  /** 데스크톱: 지정학·지경학 우측 지표를 호버 없이 상시 공개. 모바일·태블릿은 peep 유지(첫 화면 지구본 자리 확보). */
+  const rightMetricsAlwaysOpen = shouldAlwaysShowRightMetrics({ isCompactUi, isTabletUi });
   const showShippingRail =
     viewerMode === "economy" && !isCompactUi && !isTabletUi;
 

@@ -183,6 +183,10 @@ import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { FirstSignalHero } from "@/components/globe/FirstSignalHero";
+import { initialDeskInboxOpen, isDirectEntrySearch, showGlobeFirstSignalHero, showMobileFirstSignalHero } from "@/lib/firstScreenLayout";
+import type { FirstSignalHeroModel } from "@/lib/firstSignalHero";
+import type { MobileMapSignalFocus } from "@/components/mobile/MobileMapTab";
 import { MarketMoversCard } from "@/components/globe/MarketMoversCard";
 import { useCrinkQuakes } from "@/components/globe/hooks/useCrinkQuakes";
 import type { CrinkRangeRequest } from "@/components/globe/CrinkWatchWindow";
@@ -936,6 +940,8 @@ export function GlobeDashboard({
   const [mobileAppTab, setMobileAppTab] = useState<MobileAppTab>("events");
   /** 사건 파일의 「지도에서 보기」가 가리킬 사건 */
   const [mobileFeedFocusId, setMobileFeedFocusId] = useState<string | null>(null);
+  /** 첫 화면 「핵심 선행 신호」 히어로의 「지도에서 보기」가 정한 지도 자리 — 지도 탭이 이 좌표를 본다 */
+  const [mobileSignalFocus, setMobileSignalFocus] = useState<MobileMapSignalFocus | null>(null);
   const deviceProfile = useDeviceProfile();
   const isTabletUi = deviceProfile === "tablet";
   const isDesktopWideUi = deviceProfile === "desktop-wide";
@@ -2882,10 +2888,20 @@ export function GlobeDashboard({
    * 속보 수신함(목록)만 열어 둔 상태. 사건 파일에서 「목록으로」를 누르면 사건 선택은 풀고
    * 수신함은 남긴다 — 지구본 옆에 목록이 그대로 보이게.
    *
-   * 데스크톱은 처음부터 열어 둔다(2026-12-07 결정) — 랜딩 막이 걷히면 지구본 옆에 지금 오는
-   * 속보가 바로 보인다. 폰은 화면을 가리지 않도록 닫힌 채로 시작한다.
+   * 넓은 데스크톱은 처음부터 열어 둔다(2026-12-07 결정) — 랜딩 막이 걷히면 지구본 옆에 지금 오는
+   * 속보가 바로 보인다. 다만 2026-12-20부터 좁은 화면(폰·컴팩트·태블릿·폭 768px 미만)과
+   * `?enter=1` 바로 진입은 닫힌 채로 시작한다 — 수신함이 지구본과 핵심 시그널 히어로를 덮지 않게.
+   * 오른쪽 「속보」 토글과 왼쪽 「속보」 독 칸으로 언제든 한 번에 연다(판단은 lib/firstScreenLayout).
    */
-  const [deskInboxOpen, setDeskInboxOpen] = useState(() => !isPhoneUi);
+  const [deskInboxOpen, setDeskInboxOpen] = useState(() =>
+    initialDeskInboxOpen({
+      isPhoneUi,
+      isCompactUi,
+      isTabletUi,
+      isMobileFeedViewport,
+      directEntry: typeof window !== "undefined" && isDirectEntrySearch(window.location.search),
+    }),
+  );
   /** 헤더 ×로 직접 닫았는가 — 새 속보가 들어와도 사용자가 닫은 창을 다시 세우지 않는다 */
   const deskInboxDismissedRef = useRef(false);
 
@@ -2999,6 +3015,36 @@ export function GlobeDashboard({
         text: flashMatchText(item),
       })),
     [liveDeskItems],
+  );
+
+  /** 첫 3초 핵심 선행 신호 히어로 — 지구본 위에 올릴 자리인가(폰·카드 피드는 각자 자리에서 그린다) */
+  const globeFirstSignalHeroVisible = showGlobeFirstSignalHero({
+    entryGate,
+    showModePicker: showModePicker || showSceneMissionPicker || showPurposeJobGate,
+    intelSheetOpen,
+    showLeftPanel,
+    landingCurtainActive,
+    isPhoneUi,
+    isMobileFeedViewport,
+  });
+  /** 히어로의 「지구본에서 보기」/「지도에서 보기」 — 신호 주체의 좌표로 이동한다 */
+  const handleGoToFirstSignal = useCallback(
+    (model: FirstSignalHeroModel) => {
+      const focus = model.focus;
+      if (!focus) return;
+      if (isPhoneUi) {
+        setMobileSignalFocus({
+          lat: focus.lat,
+          lng: focus.lng,
+          title: model.label,
+          subtitle: [model.source, model.ageLabel].filter(Boolean).join(" · "),
+        });
+        setMobileAppTab("map");
+        return;
+      }
+      unifiedFlyTo(focus.lat, focus.lng, 0.9);
+    },
+    [isPhoneUi, unifiedFlyTo],
   );
 
   // 창을 다시 열면 권유는 끝 — 닫기 전에 떠 있던 단추가 뒤에서 살아나지 않게 지운다
@@ -7089,6 +7135,19 @@ export function GlobeDashboard({
    * `isPhoneUi`는 참인데 `isMobileFeedViewport`는 거짓이다. 그때도 노드를 만든다.
    */
   const mobileFeedLoading = newsStreamPayload === null;
+  /**
+   * 폰 사건 탭 맨 위 — 「핵심 선행 신호 히어로」. 지구본 히어로와 같은 컴포넌트를 종이 결로 그린다.
+   * 「지도에서 보기」를 누르면 지도 탭으로 넘어가 그 신호 좌표를 보여 준다.
+   */
+  const mobileFirstSignalHeroNode = showMobileFirstSignalHero({ isPhoneUi, tab: mobileAppTab }) ? (
+    <FirstSignalHero
+      lang={labelLanguage}
+      news={moverNews}
+      variant="mobile"
+      enabled={!landingCurtainActive && entryGate === null}
+      onGoToSignal={handleGoToFirstSignal}
+    />
+  ) : null;
   const mobileFeedFocus =
     liveDeskItems.find((i) => i.id === mobileFeedFocusId) ??
     liveDeskItems.find((i) => Number.isFinite(i.lat) && Number.isFinite(i.lng)) ??
@@ -7420,6 +7479,8 @@ export function GlobeDashboard({
               tab={mobileAppTab}
               onTabChange={setMobileAppTab}
               eventFeed={mobileEventFeedNode}
+              firstSignalHero={mobileFirstSignalHeroNode}
+              signalFocus={mobileSignalFocus}
               mapItems={liveDeskItems}
               focusCaseId={mobileFeedFocusId}
               onOpenCase={openMobileFeedItem}
@@ -7455,6 +7516,31 @@ export function GlobeDashboard({
           containerBackgroundColor={globeTextures.backgroundColor}
           {...mapGlobeProps}
         />
+
+        {/*
+          첫 3초 핵심 선행 신호 히어로 — 지구본 위 가운데, 상단 검색 줄 바로 아래.
+          왼쪽 독과 오른쪽 기둥(도크·수신함) 사이의 빈 자리에만 앉도록 좌우 여백을 비워 둔다.
+          위쪽은 HoverNav가 재는 실제 크롬 높이(--hover-nav-visible-height) 아래로 둔다 — 컴팩트에서도 겹치지 않는다.
+        */}
+        {globeFirstSignalHeroVisible ? (
+          <div
+            data-first-signal-host="globe"
+            className={`pointer-events-none absolute flex justify-center px-2 ${zc("mapControl")}`}
+            style={{
+              top: "calc(var(--hover-nav-visible-height, 4.5rem) + 0.45rem)",
+              left: isCompactUi ? "0.75rem" : "4.5rem",
+              right: "calc(min(26rem, 92vw) + 1rem)",
+            }}
+          >
+            <FirstSignalHero
+              lang={labelLanguage}
+              news={moverNews}
+              variant="globe"
+              enabled={!landingCurtainActive && entryGate === null}
+              onGoToSignal={handleGoToFirstSignal}
+            />
+          </div>
+        ) : null}
 
 
 
