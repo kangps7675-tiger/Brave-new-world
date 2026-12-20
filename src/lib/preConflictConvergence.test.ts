@@ -208,8 +208,8 @@ function fullSnapshot(over: Partial<PreConflictSnapshot> = {}): PreConflictSnaps
 }
 
 describe("preConflictConvergence — 화약고 동시 징후 레이더", () => {
-  it("화약고 10곳과 6개 축을 정의하고, 예측 점수 문구를 만들지 않는다", () => {
-    expect(PRECONFLICT_FLASHPOINTS).toHaveLength(10);
+  it("화약고 21곳과 6개 축을 정의하고, 예측 점수 문구를 만들지 않는다", () => {
+    expect(PRECONFLICT_FLASHPOINTS).toHaveLength(21);
     expect(PRECONFLICT_AXES).toHaveLength(6);
     const ids = PRECONFLICT_FLASHPOINTS.map((f) => f.id);
     for (const id of [
@@ -223,9 +223,85 @@ describe("preConflictConvergence — 화약고 동시 징후 레이더", () => {
       "fp-venezuela",
       "fp-sahel",
       "fp-baltic",
+      "fp-cuba-caribbean",
+      "fp-red-sea-bab-el-mandeb",
+      "fp-suwalki-kaliningrad",
+      "fp-greenland-giuk",
+      "fp-panama-canal",
+      "fp-east-china-sea",
+      "fp-kashmir-loc",
+      "fp-south-caucasus",
+      "fp-belarus-north",
+      "fp-drc-great-lakes",
+      "fp-central-asia-caspian",
     ]) {
       expect(ids).toContain(id);
       expect(preConflictFlashpointById(id)?.boxes.length).toBeGreaterThan(0);
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("신규 11개 화약고는 대표 좌표를 bbox 안에 두고, 한/영 이름·키워드·짧은 단어 오탐 방지를 갖춘다", () => {
+    const NEW_IDS = [
+      "fp-cuba-caribbean",
+      "fp-red-sea-bab-el-mandeb",
+      "fp-suwalki-kaliningrad",
+      "fp-greenland-giuk",
+      "fp-panama-canal",
+      "fp-east-china-sea",
+      "fp-kashmir-loc",
+      "fp-south-caucasus",
+      "fp-belarus-north",
+      "fp-drc-great-lakes",
+      "fp-central-asia-caspian",
+    ];
+    for (const id of NEW_IDS) {
+      const fp = preConflictFlashpointById(id)!;
+      expect(fp.nameKo.length, id).toBeGreaterThan(2);
+      expect(fp.nameEn.length, id).toBeGreaterThan(2);
+      expect(fp.placeKo.length, id).toBeGreaterThan(1);
+      expect(fp.placeEn.length, id).toBeGreaterThan(1);
+      expect(fp.keywords.length, id).toBeGreaterThanOrEqual(10);
+      expect(fp.boxes.some((b) => fp.lat >= b.minLat && fp.lat <= b.maxLat && fp.lng >= b.minLng && fp.lng <= b.maxLng), id).toBe(true);
+      // 너무 짧은 일반 단어 금지 — 영문은 3자 이상, 한글 고유명사는 2자 이상
+      for (const kw of fp.keywords) {
+        const isAscii = /^[a-z0-9][a-z0-9 .'-]*$/.test(kw);
+        expect(kw.trim().length, `${id}:${kw}`).toBeGreaterThanOrEqual(isAscii ? 3 : 2);
+      }
+    }
+    const has = (id: string, text: string) => textHasKeyword(text, preConflictFlashpointById(id)!.keywords) !== null;
+    expect(has("fp-cuba-caribbean", "US Marines to train at Guantanamo as Cuba pressure rises")).toBe(true);
+    expect(has("fp-cuba-caribbean", "관타나모 해병대 파견 보도")).toBe(true);
+    expect(has("fp-red-sea-bab-el-mandeb", "Houthis threaten Jeddah and Saudi Red Sea ports")).toBe(true);
+    expect(has("fp-suwalki-kaliningrad", "NATO watches the Suwalki Gap and Kaliningrad")).toBe(true);
+    expect(has("fp-greenland-giuk", "Greenland seeks a permanent NATO mission")).toBe(true);
+    expect(has("fp-panama-canal", "Panama rejects US claim of canal control")).toBe(true);
+    expect(has("fp-east-china-sea", "China Coast Guard ships near Senkaku for 57 days")).toBe(true);
+    expect(has("fp-kashmir-loc", "India and Pakistan summon diplomats over border incident")).toBe(true);
+    expect(has("fp-south-caucasus", "Armenia and Azerbaijan sign TRIPP corridor declaration")).toBe(true);
+    expect(has("fp-belarus-north", "Ukraine border guards see no strike group forming in Belarus")).toBe(true);
+    expect(has("fp-drc-great-lakes", "M23 fighters control Rubaya coltan mine in Congo")).toBe(true);
+    expect(has("fp-central-asia-caspian", "EU transit ban pushes Central Asia cargo to the Caspian route")).toBe(true);
+    expect(has("fp-cuba-caribbean", "Taiwan semiconductor exports rise")).toBe(false);
+    expect(has("fp-kashmir-loc", "Korea DMZ talks resume")).toBe(false);
+    expect(has("fp-panama-canal", "Colon cancer screening rises")).toBe(false);
+  });
+
+  it("신규 화약고의 BGP 감시 국가와 내륙 화약고를 정확히 나눈다", () => {
+    expect(preConflictFlashpointById("fp-suwalki-kaliningrad")?.bgpCountries).toEqual(["RU"]);
+    expect(preConflictFlashpointById("fp-belarus-north")?.bgpCountries).toEqual(["UA", "RU"]);
+    expect(preConflictFlashpointById("fp-east-china-sea")?.bgpCountries).toEqual(["TW"]);
+    for (const id of [
+      "fp-cuba-caribbean",
+      "fp-red-sea-bab-el-mandeb",
+      "fp-greenland-giuk",
+      "fp-panama-canal",
+      "fp-kashmir-loc",
+      "fp-south-caucasus",
+      "fp-drc-great-lakes",
+      "fp-central-asia-caspian",
+    ]) {
+      expect(preConflictFlashpointById(id)?.bgpCountries, id).toBeUndefined();
     }
   });
 
@@ -270,7 +346,7 @@ describe("preConflictConvergence — 화약고 동시 징후 레이더", () => {
 
   it("자료가 하나도 없으면 0이 아니라 6축 모두 확인 불가(unknown)로 적는다", () => {
     const radar = buildPreConflictConvergence(emptyPreConflictSnapshot(NOW));
-    expect(radar.rows).toHaveLength(10);
+    expect(radar.rows).toHaveLength(21);
     for (const row of radar.rows) {
       expect(row.activeCount).toBe(0);
       expect(row.unknownCount).toBe(6);

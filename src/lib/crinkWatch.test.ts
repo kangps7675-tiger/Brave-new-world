@@ -523,6 +523,46 @@ describe("상황실 최신 동향 데이터 무결성", () => {
       expect(item.signalKo.length, item.id).toBeGreaterThan(5);
     }
   });
+
+  it("글로벌 잠재 화약고 11개의 2026-12 동향 카드가 1차 원문과 심층 기사 링크를 갖춘다", () => {
+    const NEW_IDS = [
+      "fp-cuba-caribbean",
+      "fp-red-sea-bab-el-mandeb",
+      "fp-suwalki-kaliningrad",
+      "fp-greenland-giuk",
+      "fp-panama-canal",
+      "fp-east-china-sea",
+      "fp-kashmir-loc",
+      "fp-south-caucasus",
+      "fp-belarus-north",
+      "fp-drc-great-lakes",
+      "fp-central-asia-caspian",
+    ];
+    for (const id of NEW_IDS) {
+      const fp = CRINK_FLASHPOINTS.find((f) => f.id === id);
+      expect(fp, id).toBeTruthy();
+      expect(fp!.statusKo.length, id).toBeGreaterThan(80);
+      expect(fp!.statusEn.length, id).toBeGreaterThan(80);
+      expect(fp!.crinkLinkKo.length, id).toBeGreaterThan(40);
+      expect(fp!.crinkLinkEn.length, id).toBeGreaterThan(40);
+      expect(fp!.primarySources.length, `${id} primary`).toBeGreaterThanOrEqual(3);
+      expect(fp!.deepReads.length, `${id} deep`).toBeGreaterThanOrEqual(3);
+      for (const s of fp!.primarySources) expect(s.url, `${id}:${s.label}`).toMatch(/^https:\/\//);
+      for (const d of fp!.deepReads) {
+        expect(d.url, `${id}:${d.labelKo}`).toMatch(/^https:\/\//);
+        expect(d.labelKo.length, `${id}:${d.url}`).toBeGreaterThan(4);
+        expect(d.labelEn.length, `${id}:${d.url}`).toBeGreaterThan(4);
+        expect(d.source.length, `${id}:${d.url}`).toBeGreaterThan(1);
+      }
+    }
+    // 추측 점수·예언·투자 권유 문구가 카드 본문에 들어가지 않는다
+    const blob = CRINK_FLASHPOINTS.filter((f) => NEW_IDS.includes(f.id))
+      .flatMap((f) => [f.statusKo, f.statusEn, f.crinkLinkKo, f.crinkLinkEn])
+      .join(" ");
+    for (const banned of ["침공 확률", "전쟁 임박", "매수하라", "매도하라", "투자 추천", "투자 권유", "예언", "확정 수익"]) {
+      expect(blob).not.toContain(banned);
+    }
+  });
 });
 
 describe("유럽 정치 격동 · 각자도생 (2026-12 최신 동향)", () => {

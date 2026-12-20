@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { latLngToCell } from "h3-js";
-import { PreConflictRadar } from "./PreConflictRadar";
+import { PRECONFLICT_INITIAL_VISIBLE, PreConflictRadar } from "./PreConflictRadar";
 import { CrinkWatchWindow } from "./CrinkWatchWindow";
 import {
   buildPreConflictConvergence,
@@ -83,10 +83,30 @@ describe("PreConflictRadar — 화약고 동시 징후 레이더 UI", () => {
     expect(html).toContain('data-preconf-axis-state="clear"');
     expect(html).toContain("data-preconf-flyto=\"fp-taiwan-strait\"");
     expect(html).toContain("지구본에서 보기");
-    // 6축 점 6개
-    expect(html.match(/data-preconf-dot=/g)?.length).toBe(10 * 6);
+    // 6축 점 — 초기에는 상위 N곳만 그린다
+    expect(html.match(/data-preconf-dot=/g)?.length).toBe(PRECONFLICT_INITIAL_VISIBLE * 6);
     // 첫 줄은 활성이 있으면 펼쳐 둔다
     expect(html).toContain("open=\"\"");
+    // 화약고 21곳 중 상위 N곳만 보이고 나머지는 토글로 접혀 있다
+    expect(html.match(/data-preconf-row=/g)?.length).toBe(PRECONFLICT_INITIAL_VISIBLE);
+    expect(html).toContain("data-preconf-toggle");
+    expect(html).toContain("전체 21곳 보기");
+    expect(html).toContain('data-preconf-expanded="false"');
+    expect(html).toContain("상위 8곳 표시 · 나머지 13곳 접힘");
+  });
+
+  it("토글을 열면 21곳 전부(쿠바·홍해·수왈키·파나마·센카쿠·카슈미르 포함)를 그린다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PreConflictRadar, { radar: sampleRadar(), lang: "ko", onFlyTo: noop, defaultExpanded: true }),
+    );
+    expect(html.match(/data-preconf-row=/g)?.length).toBe(21);
+    expect(html.match(/data-preconf-dot=/g)?.length).toBe(21 * 6);
+    expect(html).toContain("목록 접기");
+    expect(html).toContain('data-preconf-expanded="true"');
+    expect(html).toContain("전체 21곳 표시 중");
+    for (const id of ["fp-cuba-caribbean", "fp-red-sea-bab-el-mandeb", "fp-panama-canal", "fp-east-china-sea", "fp-kashmir-loc"]) {
+      expect(html).toContain(`data-preconf-row="${id}"`);
+    }
   });
 
   it("자료가 없으면 모두 확인 불가로 그리고 0으로 적지 않는다", () => {
@@ -148,10 +168,22 @@ describe("PreConflictRadar — 화약고 동시 징후 레이더 UI", () => {
     // 자료가 없는 조건은 0이 아니라 미관측으로 적는다
     expect(html).toContain('data-prepost-status="unknown"');
     expect(html).toContain("미관측 —");
-    // 모든 화약고 상세에 「전쟁사 반례 대조」 버튼
+    // 모든 화약고 상세에 「전쟁사 반례 대조」 버튼 — 초기 표시 N곳에 붙는다
     expect(html).toContain('data-prepost-warhistory="fp-taiwan-strait"');
     expect(html).toContain("전쟁사 반례 대조");
-    expect(html.match(/data-prepost-warhistory=/g)?.length).toBe(10);
+    expect(html.match(/data-prepost-warhistory=/g)?.length).toBe(PRECONFLICT_INITIAL_VISIBLE);
+    // 전부 펼치면 21곳 모두 버튼이 붙는다
+    const expandedHtml = renderToStaticMarkup(
+      createElement(PreConflictRadar, {
+        radar: sampleRadar(),
+        prepositioning: samplePrepositioning(),
+        lang: "ko",
+        onOpenWarHistory: noop,
+        defaultExpanded: true,
+      }),
+    );
+    expect(expandedHtml.match(/data-prepost-warhistory=/g)?.length).toBe(21);
+    expect(expandedHtml).toContain('data-prepost-warhistory="fp-cuba-caribbean"');
     // 방법론 각주 — 기준선 미보관·임계값·확률 아님
     expect(html).toContain("data-prepost-method");
     expect(html).toContain("확률이 아닙니다");
@@ -187,6 +219,6 @@ describe("PreConflictRadar — 화약고 동시 징후 레이더 UI", () => {
     expect(html).toContain("군사행동·침공 사전 준비 조건");
     expect(html).toContain("관측 0/5 · 미관측 5");
     expect(html).toContain("전쟁사 반례 대조");
-    expect(html.match(/data-prepost-warhistory=/g)?.length).toBe(10);
+    expect(html.match(/data-prepost-warhistory=/g)?.length).toBe(PRECONFLICT_INITIAL_VISIBLE);
   });
 });
