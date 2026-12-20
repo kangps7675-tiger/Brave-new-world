@@ -1565,7 +1565,15 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.45);
   transition:
     transform 0.38s cubic-bezier(0.32, 0, 0.17, 1),
-    visibility 0.38s step-end;
+    visibility 0.38s step-end,
+    background-color 0.35s ease;
+}
+
+/** 밝은 지형(주간 위성·사막·설원) 위 — 흰 글자가 비치지 않게 거의 불투명 짙은 바탕으로 전환 */
+.intel-news-sheet--bright-backdrop {
+  background: rgba(2, 6, 14, 0.975);
+  border-top-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.6);
 }
 
 .intel-news-sheet--open {
@@ -1574,7 +1582,8 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   pointer-events: auto;
   transition:
     transform 0.38s cubic-bezier(0.22, 1, 0.32, 1),
-    visibility 0s;
+    visibility 0s,
+    background-color 0.35s ease;
 }
 
 .intel-news-sheet--dragging {

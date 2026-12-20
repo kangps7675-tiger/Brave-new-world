@@ -8260,6 +8260,7 @@ export function GlobeDashboard({
                     ? null
                     : newsTheaterFromCoords(filterCenter.lat, filterCenter.lng)
                 }
+                backdropProbe={{ center: filterCenter, altitude: layerAltitude, globeRef }}
                 onOpenCurrentLocationNews={openCurrentLocationNews}
                 onOpenSheet={(theater) => openIntelSheet({ theater: theater ?? "all" })}
                 onFlyToTheater={(theater) => {
@@ -8354,6 +8355,7 @@ export function GlobeDashboard({
           initialIntelTab={viewUi.defaultIntelTab}
           autoOpenOnMount={false}
           onOpenTrust={() => setShowTrustPanel(true)}
+          backdropProbe={{ center: filterCenter, altitude: layerAltitude, globeRef }}
         />
         ) : null}
 
