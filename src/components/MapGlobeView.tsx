@@ -916,6 +916,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [hoveredIslandBaseId, setHoveredIslandBaseId] = useState<string | null>(null);
   /** 지상 전략 시설 3D — 선택된 시설 id(클릭 시 배선 하이라이트·근거 카드) */
   const [selectedGroundFacilityId, setSelectedGroundFacilityId] = useState<string | null>(null);
+  /** 선택한 전략시설 좌표 — 줌 6.5~8.9에서도 이 시설 반경의 4축 배선망을 즉시 조회한다 */
+  const [groundFocus, setGroundFocus] = useState<{ lat: number; lng: number } | null>(null);
   /** 지상 시설 3D 자료(파이프라인·OSM 인프라·열점)를 받을 화면 중심 — moveend 때만 갱신 */
   const [groundCenter, setGroundCenter] = useState<{ lat: number; lng: number } | null>(null);
   /**
@@ -1851,12 +1853,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   /* ── 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 ──────────────────────────
      줌 6.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
   const groundArmed = mapZoom >= GROUND_FACILITY_MIN_ZOOM;
-  const groundOsmArmed = mapZoom >= GROUND_OSM_INFRA_MIN_ZOOM;
+  // 선택한 시설이 있으면 줌 6.5~8.9에서도 그 시설 반경의 배선망을 바로 표시한다
+  const groundOsmArmed =
+    mapZoom >= GROUND_OSM_INFRA_MIN_ZOOM ||
+    (selectedGroundFacilityId != null && mapZoom >= GROUND_FACILITY_MIN_ZOOM);
   const groundInfra = useGroundInfraData({
     enabled: mapLoaded && groundArmed,
     ultraLite,
     zoom: mapZoom,
     center: groundCenter,
+    focus: groundFocus,
   });
   const groundAnomalyList = useMemo<EnergyAnomaly[]>(() => {
     const raw = props.energyAnomalies as EnergyAnomaly[] | null | undefined;
@@ -1908,6 +1914,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       seen.add(p.id);
       out.push(p);
     }
+    for (const p of groundInfra.submarineCablePaths) {
+      if (!p || seen.has(p.id)) continue;
+      if (!isWiringPath(p)) continue;
+      seen.add(p.id);
+      out.push(p);
+    }
     for (const line of groundInfra.osmLines) {
       const p = osmInfraLineToTransportPath(line);
       if (seen.has(p.id)) continue;
@@ -1915,7 +1927,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       out.push(p);
     }
     return out;
-  }, [deferredPathsData, groundInfra.pipelinePaths, groundInfra.osmLines]);
+  }, [deferredPathsData, groundInfra.pipelinePaths, groundInfra.submarineCablePaths, groundInfra.osmLines]);
 
   const groundAmbientWiringFc = useMemo<FeatureCollection<LineString>>(
     () =>
@@ -1942,6 +1954,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       setSelectedGroundFacilityId(null);
     }
   }, [selectedGroundFacilityId, selectedGroundFacility]);
+  /** 선택이 바뀌면 그 시설 좌표를 조회 초점으로 올린다(다음 렌더에 훅이 시설 반경을 조회) */
+  useEffect(() => {
+    if (!selectedGroundFacility) {
+      setGroundFocus((prev) => (prev ? null : prev));
+      return;
+    }
+    const lat = selectedGroundFacility.lat;
+    const lng = selectedGroundFacility.lng;
+    setGroundFocus((prev) => (prev && prev.lat === lat && prev.lng === lng ? prev : { lat, lng }));
+  }, [selectedGroundFacility]);
   const selectedGroundSignal = selectedGroundFacility
     ? groundFacilitySignalFor(groundSignals, selectedGroundFacility.id)
     : null;
@@ -1976,8 +1998,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         properties: {
           id: l.id,
           kind: l.kind,
+          axis: l.axis,
           name: l.name ?? "",
           voltage: l.voltage ?? 0,
+          substance: l.substance ?? "",
         },
         geometry: {
           type: "LineString" as const,
@@ -1997,6 +2021,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       })),
     };
   }, [groundInfra.osmSubstations]);
+  const groundOsmTelecomSitesFc = useMemo<FeatureCollection<Point>>(() => {
+    if (groundInfra.osmTelecomSites.length === 0) return EMPTY_GROUND_POINT_FC;
+    return {
+      type: "FeatureCollection",
+      features: groundInfra.osmTelecomSites.map((s) => ({
+        type: "Feature" as const,
+        properties: { id: s.id, kind: s.kind, name: s.name ?? "" },
+        geometry: { type: "Point" as const, coordinates: [s.lng, s.lat] },
+      })),
+    };
+  }, [groundInfra.osmTelecomSites]);
 
   const firmsGeoJson = useMemo(() => {
     const a = accessorsRef.current;
@@ -5708,6 +5743,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           highlightWiringFc={groundHighlightWiringFc}
           osmLinesFc={groundOsmLinesFc}
           osmSubstationsFc={groundOsmSubstationsFc}
+          osmTelecomSitesFc={groundOsmTelecomSitesFc}
           selectedFacilityId={selectedGroundFacilityId}
           armed={groundArmed}
           osmArmed={groundOsmArmed}
@@ -5729,6 +5765,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             wiring={selectedGroundWiringMatches}
             lang={uiLang}
             osmFetchedAt={groundInfra.osmFetchedAt}
+            osmTelecomSites={groundInfra.osmTelecomSites}
             onClose={() => setSelectedGroundFacilityId(null)}
           />
         </div>

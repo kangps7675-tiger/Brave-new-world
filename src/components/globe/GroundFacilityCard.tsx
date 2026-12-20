@@ -16,14 +16,21 @@ import {
   GROUND_SIGNAL_MATCH_RULE_KO,
 } from "@/lib/groundFacilitySignals";
 import {
+  GROUND_WIRING_AXIS_COLOR,
+  GROUND_WIRING_AXIS_LABEL,
   GROUND_WIRING_DISCLAIMER_EN,
   GROUND_WIRING_DISCLAIMER_KO,
   GROUND_WIRING_KIND_LABEL,
+  GROUND_WIRING_NEARBY_KM,
   GROUND_WIRING_NO_DATA_EN,
   GROUND_WIRING_NO_DATA_KO,
+  pointToSegmentKm,
+  summarizeOsmWiringAxes,
+  type GroundWiringAxis,
   type GroundWiringMatch,
   type GroundWiringSource,
 } from "@/lib/groundWiring";
+import type { InfraOsmTelecomSite } from "@/lib/groundOsmInfra";
 import {
   energyAnomalySourceLabel,
   energyAnomalySummary,
@@ -48,7 +55,10 @@ const SOURCE_SHORT: Record<GroundWiringSource, string> = {
   GEM: "GEM",
   "CRINK-OSM": "CRINK·OSM",
   "OSM-Overpass": "OSM Overpass",
+  SubmarineCable: "해저케이블",
 };
+
+const WIRING_AXES: readonly GroundWiringAxis[] = ["power", "pipeline", "telecom", "rail"];
 
 /** epoch ms → "YYYY-MM-DD HH:mm UTC" */
 function formatUtcMs(ms: number): string {
@@ -85,6 +95,7 @@ export function GroundFacilityCard({
   lang,
   onClose,
   osmFetchedAt = null,
+  osmTelecomSites = [],
 }: {
   facility: GroundFacility;
   signal: GroundFacilitySignal | null;
@@ -93,6 +104,8 @@ export function GroundFacilityCard({
   onClose: () => void;
   /** OSM Overpass 결과를 받은 시각(ms epoch). 기준 시각 표기용. */
   osmFetchedAt?: number | null;
+  /** 반경 내 통신 거점(OSM 교환국·데이터센터 + 해저케이블 육양지) */
+  osmTelecomSites?: InfraOsmTelecomSite[];
 }) {
   const kindLabel = GROUND_FACILITY_KIND_LABEL[facility.kind];
   const name = lang === "en" ? facility.nameEn || facility.nameKo : facility.nameKo || facility.nameEn;
@@ -104,6 +117,21 @@ export function GroundFacilityCard({
 
   const topWiring = useMemo(() => wiring.slice(0, 8), [wiring]);
   const hiddenWiringCount = Math.max(0, wiring.length - topWiring.length);
+
+  /** OSM Overpass 실측 배선을 전력·배관·통신·철도 4축으로 센다 */
+  const osmAxisCounts = useMemo(() => summarizeOsmWiringAxes(wiring), [wiring]);
+  const osmAxisTotal = WIRING_AXES.reduce((sum, axis) => sum + osmAxisCounts[axis], 0);
+  const nearbyTelecom = useMemo(() => {
+    let landings = 0;
+    let exchanges = 0;
+    for (const s of osmTelecomSites) {
+      const km = pointToSegmentKm(facility.lat, facility.lng, s.lat, s.lng, s.lat, s.lng);
+      if (km > GROUND_WIRING_NEARBY_KM) continue;
+      if (s.kind === "cable-landing") landings += 1;
+      else exchanges += 1;
+    }
+    return { landings, exchanges };
+  }, [osmTelecomSites, facility.lat, facility.lng]);
 
   const anomalies = signal?.anomalies ?? [];
   const confirmedStrikes = signal?.confirmedStrikes ?? [];
@@ -307,6 +335,53 @@ export function GroundFacilityCard({
         <h3 className="font-mono text-micro font-semibold uppercase tracking-wider text-white/60">
           {lang === "en" ? "Nearby pipelines & grid lines (public map)" : "인근 파이프라인·전력망 배선 (공개 지도 기준)"}
         </h3>
+
+        {/* ── 반경 25km 실측 연결 배선 4축 요약 — OpenStreetMap Overpass ── */}
+        <div
+          data-testid="ground-facility-osm-axes"
+          className="mt-1.5 rounded-[2px] border border-white/10 bg-white/[0.03] px-2 py-1.5"
+        >
+          <p className="font-mono text-micro uppercase tracking-wider text-white/45">
+            {lang === "en"
+              ? `Connected lines within ${GROUND_WIRING_NEARBY_KM} km · OpenStreetMap Overpass`
+              : `반경 ${GROUND_WIRING_NEARBY_KM}km 실측 배선 · OpenStreetMap Overpass`}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {WIRING_AXES.map((axis) => (
+              <span
+                key={axis}
+                className="inline-flex items-center gap-1 rounded-[2px] border border-white/15 px-1.5 py-0.5 font-mono text-micro text-white/85"
+              >
+                <span
+                  aria-hidden
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: GROUND_WIRING_AXIS_COLOR[axis] }}
+                />
+                {GROUND_WIRING_AXIS_LABEL[axis][lang]} {osmAxisCounts[axis]}
+              </span>
+            ))}
+          </div>
+          {nearbyTelecom.landings > 0 || nearbyTelecom.exchanges > 0 ? (
+            <p className="mt-1 text-micro leading-snug text-white/55">
+              {lang === "en"
+                ? `Telecom sites within ${GROUND_WIRING_NEARBY_KM} km — cable landings ${nearbyTelecom.landings}, exchange/data centre ${nearbyTelecom.exchanges}`
+                : `통신 거점(반경 ${GROUND_WIRING_NEARBY_KM}km) — 해저케이블 육양지 ${nearbyTelecom.landings}곳 · 교환국·데이터센터 ${nearbyTelecom.exchanges}곳`}
+            </p>
+          ) : null}
+          {osmAxisTotal === 0 ? (
+            <p className="mt-1 text-micro text-white/45">
+              {osmFetchedAt
+                ? lang === "en"
+                  ? "No OSM Overpass line found within the radius (unverified)."
+                  : "반경 내 OSM Overpass 배선 없음(미확인)"
+                : lang === "en"
+                  ? "OpenStreetMap Overpass not queried for this facility yet."
+                  : "이 시설의 OSM Overpass 조회 전"}
+            </p>
+          ) : null}
+          <p className="mt-1 font-mono text-micro text-white/35">© OpenStreetMap contributors (ODbL)</p>
+        </div>
+
         {topWiring.length > 0 ? (
           <ul className="mt-1.5 space-y-1">
             {topWiring.map((m) => (

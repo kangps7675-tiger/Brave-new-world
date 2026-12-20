@@ -3,8 +3,9 @@
  *
  * 배선 원천은 이미 지구본에 있는 공개 정적 자료다.
  *   - GEM 송유관·가스관·해저관 (`oil-pipeline` / `gas-pipeline` / `subsea-pipeline`)
- *   - CRINK OSM 인프라 (`crink-infra` + meta.crinkCategory `power-line` / `pipeline` / `power`)
- *   - 줌 11+ 온디맨드 Overpass 결과(같은 `crink-infra` 모양으로 바꿔 넣는다)
+ *   - 해저케이블 경로 (`submarine-cable`, 통신·데이터 축)
+ *   - CRINK OSM 인프라 (`crink-infra` + meta.crinkCategory `power-line` / `pipeline` / `power` / `telecom`)
+ *   - 줌 9+ 온디맨드 Overpass 결과(같은 `crink-infra` 모양으로 바꿔 넣는다 — 전력·배관·통신·철도 인입선 4축)
  *
  * 실시간 유량 센서가 아니다. 시설과 선의 "연결"은 공개 지도 위에서 선이 시설 반경
  * 안을 지나는지로 판정한 근사이며, 그 사실을 화면에도 그대로 적는다.
@@ -14,16 +15,25 @@ import type { Feature, FeatureCollection, LineString } from "geojson";
 import type { TransportPath } from "@/data/geoTypes";
 import type { GroundFacility } from "@/data/groundFacilities";
 import { splitAntimeridianCoordinates } from "@/lib/antimeridianLine";
+import type { InfraOsmLineKind } from "@/lib/groundOsmInfra";
 
-export type GroundWiringKind = "oil" | "gas" | "subsea" | "power" | "pipeline";
+export type GroundWiringKind =
+  | "oil"
+  | "gas"
+  | "subsea"
+  | "power"
+  | "pipeline"
+  | "telecom"
+  | "rail";
 
 /** 이 선로가 어느 공개 자료에서 왔는지 — 카드에 출처를 밝힌다. */
-export type GroundWiringSource = "GEM" | "CRINK-OSM" | "OSM-Overpass";
+export type GroundWiringSource = "GEM" | "CRINK-OSM" | "OSM-Overpass" | "SubmarineCable";
 
 export const GROUND_WIRING_SOURCE_LABEL: Record<GroundWiringSource, string> = {
   GEM: "Global Energy Monitor (GEM)",
   "CRINK-OSM": "CRINK OSM 인프라 추출",
   "OSM-Overpass": "OpenStreetMap Overpass (실시간 조회)",
+  SubmarineCable: "공개 해저케이블 데이터(TeleGeography 기반)",
 };
 
 export const GROUND_WIRING_KIND_LABEL: Record<GroundWiringKind, { ko: string; en: string }> = {
@@ -32,15 +42,59 @@ export const GROUND_WIRING_KIND_LABEL: Record<GroundWiringKind, { ko: string; en
   subsea: { ko: "해저 파이프라인", en: "Subsea pipeline" },
   power: { ko: "고압 송전선·변전소", en: "HV power line / substation" },
   pipeline: { ko: "OSM 파이프라인", en: "OSM pipeline" },
+  telecom: { ko: "통신·데이터 선로", en: "Telecom / data line" },
+  rail: { ko: "철도 인입선", en: "Rail spur / siding" },
 };
 
 export const GROUND_WIRING_COLORS: Record<GroundWiringKind, string> = {
   oil: "#fb923c",
   gas: "#38bdf8",
   subsea: "#2dd4bf",
-  power: "#e0f2fe",
-  pipeline: "#fdba74",
+  power: "#f59e0b",
+  pipeline: "#22d3ee",
+  telecom: "#a78bfa",
+  rail: "#94a3b8",
 };
+
+/** 카드 요약용 4축 — 전력·배관·통신·철도 */
+export type GroundWiringAxis = "power" | "pipeline" | "telecom" | "rail";
+
+export const GROUND_WIRING_AXIS_LABEL: Record<GroundWiringAxis, { ko: string; en: string }> = {
+  power: { ko: "전력", en: "Power" },
+  pipeline: { ko: "배관", en: "Pipeline" },
+  telecom: { ko: "통신", en: "Telecom" },
+  rail: { ko: "철도", en: "Rail" },
+};
+
+export const GROUND_WIRING_AXIS_COLOR: Record<GroundWiringAxis, string> = {
+  power: "#f59e0b",
+  pipeline: "#22d3ee",
+  telecom: "#a78bfa",
+  rail: "#94a3b8",
+};
+
+/** 배선 종류 → 4축 */
+export function wiringAxisOfKind(kind: GroundWiringKind): GroundWiringAxis {
+  if (kind === "power") return "power";
+  if (kind === "telecom") return "telecom";
+  if (kind === "rail") return "rail";
+  return "pipeline";
+}
+
+/**
+ * 선택 시설 카드용 — OSM Overpass 실측 배선만 4축으로 센다.
+ * (GEM·CRINK·해저케이블은 다른 출처라 여기 수에 섞지 않는다)
+ */
+export function summarizeOsmWiringAxes(
+  matches: readonly Pick<GroundWiringMatch, "kind" | "source">[],
+): Record<GroundWiringAxis, number> {
+  const counts: Record<GroundWiringAxis, number> = { power: 0, pipeline: 0, telecom: 0, rail: 0 };
+  for (const m of matches) {
+    if (m.source !== "OSM-Overpass") continue;
+    counts[wiringAxisOfKind(m.kind)] += 1;
+  }
+  return counts;
+}
 
 export const GROUND_WIRING_ALERT_COLORS = {
   critical: "#ff3b30",
@@ -60,25 +114,31 @@ export const GROUND_WIRING_DISCLAIMER_EN =
 export const GROUND_WIRING_NO_DATA_KO = "공개 배선 데이터 없음(미확인)";
 export const GROUND_WIRING_NO_DATA_EN = "No public wiring data (unverified)";
 
-/** 선로의 출처 분류 — GEM / CRINK OSM / OSM Overpass */
+/** 선로의 출처 분류 — GEM / CRINK OSM / OSM Overpass / 해저케이블 */
 export function wiringSourceOfPath(path: TransportPath): GroundWiringSource {
   if (String(path.meta?.source ?? "") === "osm-overpass") return "OSM-Overpass";
+  if (path.kind === "submarine-cable") return "SubmarineCable";
   if (path.kind === "oil-pipeline" || path.kind === "gas-pipeline" || path.kind === "subsea-pipeline") {
     return String(path.id).startsWith("osm-pipe-") ? "OSM-Overpass" : "GEM";
   }
   return "CRINK-OSM";
 }
 
-/** 이 path가 배선(파이프라인·전력망)이면 그 종류를 돌려준다. */
+/** 이 path가 배선(파이프라인·전력망·통신·철도 인입선)이면 그 종류를 돌려준다. */
 export function wiringKindOfPath(path: TransportPath | null | undefined): GroundWiringKind | null {
   if (!path || typeof path !== "object") return null;
   if (path.kind === "oil-pipeline") return "oil";
   if (path.kind === "gas-pipeline") return "gas";
   if (path.kind === "subsea-pipeline") return "subsea";
+  // 해저케이블 경로는 통신·데이터 축에 붙인다
+  if (path.kind === "submarine-cable") return "telecom";
   if (path.kind === "crink-infra") {
     const cat = String(path.meta?.crinkCategory ?? "");
     if (cat === "power-line" || cat === "power") return "power";
     if (cat === "pipeline") return "pipeline";
+    if (cat === "telecom") return "telecom";
+    // 철도는 OSM Overpass의 인입선·화물선만 축으로 센다(CRINK 일반 철도망은 제외)
+    if (cat === "rail" && String(path.meta?.source ?? "") === "osm-overpass") return "rail";
   }
   return null;
 }
@@ -341,12 +401,14 @@ export function buildHighlightWiringFeatureCollection(
 /**
  * OSM Overpass 온디맨드 결과를 TransportPath 모양으로 바꾼다.
  * `wiringKindOfPath`가 알아보도록 crink-infra + crinkCategory를 붙인다.
+ * 4축 매핑: power-* → power-line · pipeline → pipeline · telecom-line → telecom · rail → rail
  */
 export function osmInfraLineToTransportPath(line: {
   id: string;
-  kind: "power-line" | "power-cable" | "pipeline";
+  kind: InfraOsmLineKind;
   name?: string | null;
   voltage?: number | null;
+  substance?: string | null;
   points: Array<{ lat: number; lng: number }>;
 }): TransportPath {
   let minLat = Infinity;
@@ -359,7 +421,14 @@ export function osmInfraLineToTransportPath(line: {
     minLng = Math.min(minLng, p.lng);
     maxLng = Math.max(maxLng, p.lng);
   }
-  const isPower = line.kind !== "pipeline";
+  const crinkCategory =
+    line.kind === "pipeline"
+      ? "pipeline"
+      : line.kind === "telecom-line"
+        ? "telecom"
+        : line.kind === "rail"
+          ? "rail"
+          : "power-line";
   return {
     id: `osm-infra-${line.id}`,
     kind: "crink-infra",
@@ -370,9 +439,10 @@ export function osmInfraLineToTransportPath(line: {
     bbox: { minLat, minLng, maxLat, maxLng },
     points: line.points.map((p) => ({ lat: p.lat, lng: p.lng })),
     meta: {
-      crinkCategory: isPower ? "power-line" : "pipeline",
+      crinkCategory,
       source: "osm-overpass",
       voltage: line.voltage ?? null,
+      substance: line.substance ?? null,
     },
   };
 }

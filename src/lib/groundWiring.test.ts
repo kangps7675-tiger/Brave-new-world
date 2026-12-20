@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TransportPath } from "@/data/geoTypes";
 import {
   GROUND_WIRING_ALERT_COLORS,
+  GROUND_WIRING_AXIS_COLOR,
   GROUND_WIRING_COLORS,
   GROUND_WIRING_DISCLAIMER_EN,
   GROUND_WIRING_DISCLAIMER_KO,
@@ -15,7 +16,10 @@ import {
   osmInfraLineToTransportPath,
   pathDistanceToFacilityKm,
   pointToSegmentKm,
+  summarizeOsmWiringAxes,
+  wiringAxisOfKind,
   wiringKindOfPath,
+  wiringSourceOfPath,
 } from "@/lib/groundWiring";
 
 function path(
@@ -50,14 +54,41 @@ describe("wiringKindOfPath", () => {
       wiringKindOfPath(path("pp", "crink-infra", [[0, 0], [1, 0]], { crinkCategory: "pipeline" })),
     ).toBe("pipeline");
     expect(wiringKindOfPath(path("pw", "crink-infra", [[0, 0]], { crinkCategory: "power" }))).toBe("power");
+    expect(
+      wiringKindOfPath(path("tc", "crink-infra", [[0, 0], [1, 0]], { crinkCategory: "telecom" })),
+    ).toBe("telecom");
+    // 철도는 OSM Overpass 인입선만 축으로 센다
+    expect(
+      wiringKindOfPath(
+        path("rl", "crink-infra", [[0, 0], [1, 0]], { crinkCategory: "rail", source: "osm-overpass" }),
+      ),
+    ).toBe("rail");
+    // 해저케이블 경로는 통신·데이터 축
+    expect(wiringKindOfPath(path("sc", "submarine-cable", [[0, 0], [1, 0]]))).toBe("telecom");
   });
 
   it("배선이 아닌 경로는 null", () => {
     expect(wiringKindOfPath(path("r", "road", [[0, 0], [1, 0]]))).toBeNull();
-    expect(wiringKindOfPath(path("c", "submarine-cable", [[0, 0], [1, 0]]))).toBeNull();
+    // CRINK 일반 철도망(OSM Overpass 인입선이 아님)은 배선 축으로 세지 않는다
     expect(wiringKindOfPath(path("x", "crink-infra", [[0, 0], [1, 0]], { crinkCategory: "rail" }))).toBeNull();
     expect(isWiringPath(path("r", "road", [[0, 0], [1, 0]]))).toBe(false);
     expect(isWiringPath(null)).toBe(false);
+  });
+
+  it("4축 색상·축 매핑이 요구 색과 같다", () => {
+    expect(GROUND_WIRING_AXIS_COLOR).toEqual({
+      power: "#f59e0b",
+      pipeline: "#22d3ee",
+      telecom: "#a78bfa",
+      rail: "#94a3b8",
+    });
+    expect(wiringAxisOfKind("oil")).toBe("pipeline");
+    expect(wiringAxisOfKind("gas")).toBe("pipeline");
+    expect(wiringAxisOfKind("subsea")).toBe("pipeline");
+    expect(wiringAxisOfKind("pipeline")).toBe("pipeline");
+    expect(wiringAxisOfKind("power")).toBe("power");
+    expect(wiringAxisOfKind("telecom")).toBe("telecom");
+    expect(wiringAxisOfKind("rail")).toBe("rail");
   });
 });
 
@@ -203,9 +234,65 @@ describe("OSM 인프라 → TransportPath 변환", () => {
     const pipe = osmInfraLineToTransportPath({
       id: "way/2",
       kind: "pipeline",
+      substance: "gas",
       points: [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2.1 }],
     });
     expect(wiringKindOfPath(pipe)).toBe("pipeline");
+    expect(pipe.meta?.substance).toBe("gas");
+
+    const telecom = osmInfraLineToTransportPath({
+      id: "way/3",
+      kind: "telecom-line",
+      points: [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2.1 }],
+    });
+    expect(telecom.meta?.crinkCategory).toBe("telecom");
+    expect(wiringKindOfPath(telecom)).toBe("telecom");
+    expect(wiringSourceOfPath(telecom)).toBe("OSM-Overpass");
+
+    const rail = osmInfraLineToTransportPath({
+      id: "way/4",
+      kind: "rail",
+      points: [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2.1 }],
+    });
+    expect(rail.meta?.crinkCategory).toBe("rail");
+    expect(wiringKindOfPath(rail)).toBe("rail");
+    expect(wiringSourceOfPath(rail)).toBe("OSM-Overpass");
+
+    const minor = osmInfraLineToTransportPath({
+      id: "way/5",
+      kind: "power-minor-line",
+      points: [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2.1 }],
+    });
+    expect(minor.meta?.crinkCategory).toBe("power-line");
+    expect(wiringKindOfPath(minor)).toBe("power");
+  });
+
+  it("해저케이블 경로는 SubmarineCable 출처·통신 축으로 분류된다", () => {
+    const cable = path("c1", "submarine-cable", [[0, 0], [0.1, 0]]);
+    expect(wiringKindOfPath(cable)).toBe("telecom");
+    expect(wiringSourceOfPath(cable)).toBe("SubmarineCable");
+    const m = matchFacilityWiring({ lat: 0, lng: 0 }, [cable]);
+    expect(m).toHaveLength(1);
+    expect(m[0].kind).toBe("telecom");
+    expect(m[0].source).toBe("SubmarineCable");
+  });
+
+  it("summarizeOsmWiringAxes는 OSM Overpass 배선만 4축으로 센다", () => {
+    const matches = matchFacilityWiring(
+      { lat: 0, lng: 0 },
+      [
+        path("p1", "crink-infra", [[0, 0.01], [0.3, 0.01]], { crinkCategory: "power-line", source: "osm-overpass" }),
+        path("p2", "crink-infra", [[0, 0.02], [0.3, 0.02]], { crinkCategory: "power-line", source: "osm-overpass" }),
+        path("g1", "crink-infra", [[0, 0.03], [0.3, 0.03]], { crinkCategory: "pipeline", source: "osm-overpass" }),
+        path("t1", "crink-infra", [[0, 0.04], [0.3, 0.04]], { crinkCategory: "telecom", source: "osm-overpass" }),
+        path("r1", "crink-infra", [[0, 0.05], [0.3, 0.05]], { crinkCategory: "rail", source: "osm-overpass" }),
+        // 다른 출처는 세지 않는다
+        path("gem", "gas-pipeline", [[0, 0.02], [0.3, 0.02]]),
+        path("sub", "submarine-cable", [[0, 0.02], [0.3, 0.02]]),
+      ],
+    );
+    expect(summarizeOsmWiringAxes(matches)).toEqual({ power: 2, pipeline: 1, telecom: 1, rail: 1 });
+    expect(summarizeOsmWiringAxes([])).toEqual({ power: 0, pipeline: 0, telecom: 0, rail: 0 });
   });
 
   it("면책 문구는 '실시간 유량 센서 아님' 취지를 담는다", () => {
