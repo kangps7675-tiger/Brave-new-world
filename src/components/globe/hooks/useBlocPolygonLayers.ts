@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { overlayPolygonsEqual } from "@/components/globe/overlayPolygons";
 import type { PolygonLayerFeature } from "@/components/globe/types";
 import { paintAlliedBlocCountriesGeoJson } from "@/lib/alliedBlocCountryPolygons";
+import { paintSwingBlocCountriesGeoJson } from "@/lib/swingBlocCountryPolygons";
+import type { FactionMode } from "@/lib/factionModes";
 import { paintAxisHubCountriesGeoJson, paintAxisSatelliteCountriesGeoJson } from "@/lib/axisHubCountryPolygons";
 import { emptyUkraineFrontGeoJson, buildUkraineMacroGeoJson, buildUkraineMacroSeedGeoJson, buildUkraineMicroGeoJson, buildUkraineMicroSeedGeoJson } from "@/lib/ukraineFrontGeojson";
 
@@ -39,6 +41,11 @@ export type UseBlocPolygonLayersOptions = {
   showUkraineControl: boolean;
   /** 진영색 마스터 스위치 — 꺼지면 축 허브·위성국 음영도 비운다 */
   showFactionColors: boolean;
+  /** 진영 모드 — `west` 서방/반서방(대항 구도) 과 `swing` 스윙·BRICS+(실리 한 묶음) 은 서로 배타적 */
+  factionMode: FactionMode;
+  /** 스윙·BRICS+ 모드에서만 국토 면을 칠한다 */
+  showSwingBlocs: boolean;
+  swingBlocCountriesSource: FeatureCollection<Geometry, GeoJsonProperties> | null;
   activeHubId: "IRN" | "CHN" | "RUS" | "PRK" | null;
   isCameraMoving: boolean;
   axisHubCountriesSource: FeatureCollection<Geometry, GeoJsonProperties> | null;
@@ -65,6 +72,9 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
     showCstoBloc,
     showUkraineControl,
     showFactionColors,
+    factionMode,
+    showSwingBlocs,
+    swingBlocCountriesSource,
     activeHubId,
     isCameraMoving,
     axisHubCountriesSource,
@@ -173,30 +183,38 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
 
   const axisHubCountriesGeoJson = useMemo(() => {
     // 지정학 전용 — NE 10m 고정밀 소스만 사용 (저정밀 countries.json 폴백 금지)
-    // 역사·지경학에서는 CRINK 빨간 국토 fill 숨김 (캐시 잔존 방지)
-    if (!isConflictViewer || !showFactionColors) {
+    // 역사·지경학·스윙 모드에서는 CRINK 빨간 국토 fill 숨김 (캐시 잔존 방지)
+    if (!isConflictViewer || !showFactionColors || factionMode !== "west") {
       return paintAxisHubCountriesGeoJson(null);
     }
     return paintAxisHubCountriesGeoJson(axisHubCountriesSource, {
       activeIso: activeHubId ?? null,
     });
-  }, [activeHubId, axisHubCountriesSource, isConflictViewer, showFactionColors]);
+  }, [activeHubId, axisHubCountriesSource, isConflictViewer, showFactionColors, factionMode]);
 
   const axisSatelliteCountriesGeoJson = useMemo(() => {
-    if (!isConflictViewer || !showFactionColors) {
+    if (!isConflictViewer || !showFactionColors || factionMode !== "west") {
       return paintAxisSatelliteCountriesGeoJson(null);
     }
     return paintAxisSatelliteCountriesGeoJson(axisSatelliteCountriesSource);
-  }, [axisSatelliteCountriesSource, isConflictViewer, showFactionColors]);
+  }, [axisSatelliteCountriesSource, isConflictViewer, showFactionColors, factionMode]);
 
   const alliedBlocCountriesGeoJson = useMemo(() => {
-    if (isEconomyViewer || !showAlliedBlocs) {
+    if (isEconomyViewer || !showAlliedBlocs || factionMode !== "west") {
       return paintAlliedBlocCountriesGeoJson(null);
     }
     return paintAlliedBlocCountriesGeoJson(alliedBlocCountriesSource, {
       includeCsto: showCstoBloc,
     });
-  }, [alliedBlocCountriesSource, isEconomyViewer, showAlliedBlocs, showCstoBloc]);
+  }, [alliedBlocCountriesSource, isEconomyViewer, showAlliedBlocs, showCstoBloc, factionMode]);
+
+  /** 스윙 · BRICS+ 핵심국 국토 — 앰버/골드. 서방/반서방 모드에서는 비운다 */
+  const swingBlocCountriesGeoJson = useMemo(() => {
+    if (isEconomyViewer || !showSwingBlocs || !showFactionColors || factionMode !== "swing") {
+      return paintSwingBlocCountriesGeoJson(null);
+    }
+    return paintSwingBlocCountriesGeoJson(swingBlocCountriesSource);
+  }, [factionMode, isEconomyViewer, showFactionColors, showSwingBlocs, swingBlocCountriesSource]);
 
   return {
     polygonData,
@@ -206,5 +224,6 @@ export function useBlocPolygonLayers(opts: UseBlocPolygonLayersOptions) {
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
+    swingBlocCountriesGeoJson,
   };
 }

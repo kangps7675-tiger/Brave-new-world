@@ -238,6 +238,7 @@ export interface UseGlobeMapGlobePropsParams {
   axisHubCountriesGeoJson: FeatureCollection;
   axisSatelliteCountriesGeoJson: FeatureCollection;
   alliedBlocCountriesGeoJson: FeatureCollection;
+  swingBlocCountriesGeoJson: FeatureCollection;
   neptunPathElevation: NeptunPathElevationMode;
   tonedPathColors: ReturnType<typeof pathLayerColors>;
   tonedInfraColors: ReturnType<typeof infraColors>;
@@ -332,6 +333,7 @@ export function buildGlobeMapProps(
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
+    swingBlocCountriesGeoJson,
     neptunPathElevation,
     tonedPathColors,
     tonedInfraColors,
@@ -1033,6 +1035,7 @@ export function buildGlobeMapProps(
     axisHubCountriesGeoJson: axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson: axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson: alliedBlocCountriesGeoJson,
+    swingBlocCountriesGeoJson: swingBlocCountriesGeoJson,
     pathPoints: (path: TransportPath) => path.points,
     pathPointLat: (point: { lat: number; lng: number }) => point.lat,
     pathPointLng: (point: { lat: number; lng: number }) => point.lng,

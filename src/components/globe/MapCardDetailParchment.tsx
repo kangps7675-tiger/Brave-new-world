@@ -25,6 +25,9 @@ export function MapCardDetailParchment({
 }) {
   const en = lang === "en";
   const sourceUrl = safeHttpUrl(detail.sourceUrl);
+  const links = (detail.links ?? [])
+    .map((link) => ({ label: link.label, href: safeHttpUrl(link.url) }))
+    .filter((link): link is { label: string; href: string } => Boolean(link.href));
   const quote = detail.quote?.original?.trim()
     ? {
         original: detail.quote.original.trim(),
@@ -60,7 +63,21 @@ export function MapCardDetailParchment({
         </figure>
       ) : null}
 
-      {sourceUrl ? (
+      {links.length > 0 ? (
+        <div data-map-card-detail-links className="space-y-1.5">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.08em] text-[#5c4020]/80">
+            {en ? `Verified sources · ${links.length}` : `확인된 출처 · ${links.length}`}
+          </p>
+          <ul className="space-y-1">
+            {links.map((link) => (
+              <li key={link.href} className="flex flex-wrap items-center gap-2 text-meta">
+                <span className="min-w-0 flex-1 break-words text-[#3f2e1c]">{link.label}</span>
+                <ParchmentSourceButton href={link.href} en={en} tone="parchment" source="map-link" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : sourceUrl ? (
         <div className="flex flex-wrap items-center gap-2 text-meta">
           {detail.sourceLabel ? (
             <span className="font-semibold text-[#5a3a12]" data-map-card-detail-source-label>

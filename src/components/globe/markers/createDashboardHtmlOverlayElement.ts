@@ -65,6 +65,7 @@ import {
   emitLayerClickSounds,
 } from "@/lib/infraClickSounds";
 import type { AudioEventId } from "@/data/audioManifest";
+import type { SwingBlocCountry } from "@/data/swingBlocs";
 
 /**
  * Everything `createDashboardHtmlOverlayElement` needs from the owning
@@ -150,6 +151,8 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   }) => void;
   /** 에너지 시설 이상 마커를 누르면 — 좌표로 날아간 뒤 상세 창을 연다 */
   openEnergyAnomalyDetail?: (marker: EnergyAnomalyHtmlMarker) => void;
+  /** 스윙 · BRICS+ 국토 폴리곤을 누르면 그 나라 상세 카드를 연다(지구본이 거점으로 날아간 뒤 양피지) */
+  openSwingBlocDetail?: (country: SwingBlocCountry) => void;
   /** 5대양 해양활동 핀을 누르면 — 좌표로 날아간 뒤 상세 창을 연다 */
   openNavalActivityDetail?: (marker: NavalActivityHtmlMarker) => void;
 };

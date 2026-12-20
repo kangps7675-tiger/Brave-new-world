@@ -6,6 +6,7 @@ import { cloudsFitDevice, readCloudDeviceEnv } from "@/lib/cloudAutoPolicy";
 import { detectGpuRenderer } from "@/lib/webglSupport";
 import { enforceLabTier } from "@/lib/layerLab";
 import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON } from "@/lib/firstScreenLayers";
+import { DEFAULT_FACTION_MODE, parseFactionMode, type FactionMode } from "@/lib/factionModes";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
 /*
  * 상업 게이트 — layerPrefGate 는 LayerPrefs 를 **타입으로만** 가져가므로
@@ -97,6 +98,12 @@ export type LayerPrefs = {
    * 다시 켜면 그대로 돌아온다. 기본 켜짐.
    */
   showFactionColors: boolean;
+  /**
+   * 진영 모드 — ① `west` 서방 / 반서방(대항 구도: NATO·동맹 vs CRINK) 과
+   * ② `swing` 스윙 및 브릭스(실리·줄타기 한 묶음: 인도·사우디·UAE·튀르키예·브라질·인도네시아·남아공·이집트).
+   * 두 모드는 서로 배타적이며 `showFactionColors` 마스터가 꺼지면 둘 다 국토 면을 숨긴다.
+   */
+  factionMode: FactionMode;
   /** 한국군 전선 기지 (OSM) — 기본 OFF, 미군과 별도 체크 */
   showRokMilitaryBases: boolean;
   /** 자위대 전선 기지 (OSM) — 주일미군은 showMilitaryBases */
@@ -391,6 +398,7 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showAlliedBlocs: true,
   showCstoBloc: false,
   showFactionColors: true,
+  factionMode: DEFAULT_FACTION_MODE,
   showRokMilitaryBases: true,
   showJapanMilitaryBases: true,
   showTaiwanMilitaryBases: true,
@@ -555,6 +563,7 @@ function mergeSavedPrefs(parsed: SavedLayerPrefs): LayerPrefs {
           ? showRoadCityGlow
           : DEFAULT_LAYER_PREFS.showCityLabels,
     labelLanguage: parseLabelLanguage(rest.labelLanguage),
+    factionMode: parseFactionMode(rest.factionMode),
     /** UI 체크박스 제거 — 지나간 드론·미사일 궤적 강제 OFF */
     showNeptunPreviousTrails: false,
     /** 자홍 슬롯 → NAVAREA 보라 전용. 동맹 갈등 GDELT 핀 레이어 제거 */

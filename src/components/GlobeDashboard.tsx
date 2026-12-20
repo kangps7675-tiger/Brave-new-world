@@ -705,6 +705,9 @@ import {
   buildNavalActivityDetail,
   type MapCardDetail,
 } from "@/lib/mapCardDetail";
+import { buildSwingBlocDetail } from "@/lib/swingBlocCard";
+import { parseFactionMode, type FactionMode } from "@/lib/factionModes";
+import type { SwingBlocCountry } from "@/data/swingBlocs";
 import { SecDscaLivePanel } from "@/components/globe/SecDscaLivePanel";
 import { useSecDscaLive } from "@/components/globe/hooks/useSecDscaLive";
 import { noteFilingSnapshot } from "@/lib/filingWatch";
@@ -2202,7 +2205,10 @@ export function GlobeDashboard({
    * 영토 채우기와 전선 선·경계는 다른 것이므로 스위치를 나눈다.
    */
   const showFactionColors = layerPrefs.showFactionColors !== false;
-  const showAlliedBlocs = showAlliedBlocsPref && showFactionColors;
+  /** 진영 모드 — ① 서방/반서방(대항 구도) / ② 스윙 및 브릭스(실리·줄타기 한 묶음). 두 모드는 배타적이다 */
+  const factionMode: FactionMode = parseFactionMode(layerPrefs.factionMode);
+  const showAlliedBlocs = showAlliedBlocsPref && showFactionColors && factionMode === "west";
+  const showSwingBlocs = showFactionColors && factionMode === "swing";
   const showUkraineControl = showUkraineControlPref;
 
   /** 올리기 직전 반증 탐색용 — RSS·LiveUA 텍스트. 없으면 게이트가 queried:false */
@@ -2485,6 +2491,7 @@ export function GlobeDashboard({
   const setShowMilitaryBases = (v: boolean) => togglePref("showMilitaryBases", v);
   const setShowAlliedBlocs = (v: boolean) => togglePref("showAlliedBlocs", v);
   const setShowFactionColors = (v: boolean) => togglePref("showFactionColors", v);
+  const setFactionMode = (mode: FactionMode) => togglePref("factionMode", mode);
   const setShowCstoBloc = (v: boolean) => togglePref("showCstoBloc", v);
   const setShowRokMilitaryBases = (v: boolean) => togglePref("showRokMilitaryBases", v);
   const setShowJapanMilitaryBases = (v: boolean) => togglePref("showJapanMilitaryBases", v);
@@ -3727,6 +3734,17 @@ export function GlobeDashboard({
     parseAlliedBlocCountries,
     { deferUntilIdle: true, idleTimeoutMs: 5_500 },
   );
+  const parseSwingBlocCountries = useCallback(
+    (raw: unknown) => raw as FeatureCollection,
+    [],
+  );
+  /** 스윙 · BRICS+ 핵심국 국토(앰버·골드) — 진영 모드를 ②로 바꿀 때만 지연 로드 */
+  const { data: swingBlocCountriesSource } = useLazyJsonObject<FeatureCollection>(
+    "swing-bloc-countries.json",
+    isConflictViewer && showSwingBlocs && globeReady,
+    parseSwingBlocCountries,
+    { deferUntilIdle: true, idleTimeoutMs: 4_000 },
+  );
   const { layerViewState, mapZoom } = useCameraViewport(filterCenter, layerAltitude);
 
   const selectedReconMarkerId =
@@ -4170,11 +4188,12 @@ export function GlobeDashboard({
   const mapInteractiveLayerIds = useMemo(() => {
     const blocFills: string[] = [];
     if (isConflictViewer) {
-      if (showFactionColors) {
+      if (showFactionColors && factionMode === "west") {
         blocFills.push("axis-satellite-countries-fill");
         blocFills.push("axis-hub-countries-fill");
       }
       if (showAlliedBlocs) blocFills.push("allied-bloc-countries-fill");
+      if (showSwingBlocs) blocFills.push("swing-bloc-countries-fill");
     }
     const core =
       isViinaCloseZoom && showUkraineControl
@@ -4191,10 +4210,12 @@ export function GlobeDashboard({
           ] as const);
     return [...core, ...blocFills];
   }, [
+    factionMode,
     isConflictViewer,
     isViinaCloseZoom,
     showAlliedBlocs,
     showFactionColors,
+    showSwingBlocs,
     showUkraineControl,
   ]);
 
@@ -4447,6 +4468,7 @@ export function GlobeDashboard({
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
+    swingBlocCountriesGeoJson,
   } = useBlocPolygonLayers({
     isEconomyViewer,
     isConflictViewer,
@@ -4458,6 +4480,9 @@ export function GlobeDashboard({
     showCstoBloc,
     showUkraineControl,
     showFactionColors,
+    factionMode,
+    showSwingBlocs,
+    swingBlocCountriesSource,
     activeHubId,
     isCameraMoving,
     axisHubCountriesSource,
@@ -5624,6 +5649,8 @@ export function GlobeDashboard({
     visibleMilitaryBaseAreas,
     setShowMilitaryBases,
     showCstoBloc,
+    factionMode,
+    setFactionMode,
     setShowAlliedBlocs,
     setShowFactionColors,
     setShowCstoBloc,
@@ -6553,6 +6580,17 @@ export function GlobeDashboard({
   );
 
   /**
+   * 스윙 · BRICS+ 핵심국 국토(앰버·골드)를 누르면 — 지도가 그 나라 거점으로 날아가 착지한 뒤
+   * 양피지 상세 카드(정체성·제재·방산·지렛대·심볼·확인된 출처 링크)가 열린다.
+   */
+  const openSwingBlocDetail = useCallback(
+    (country: SwingBlocCountry) => {
+      openMapCardDetail(buildSwingBlocDetail(country, labelLanguage));
+    },
+    [labelLanguage, openMapCardDetail],
+  );
+
+  /**
    * 지도·글로브 클릭/호버 핸들러 (openSelection · 공습 포커스 · 선택/호버 · point/path/polygon/globe 클릭) —
    * useMapInteractionHandlers 훅으로 추출 (분리 Phase C).
    * src/components/globe/hooks/useMapInteractionHandlers.ts
@@ -6632,6 +6670,7 @@ export function GlobeDashboard({
     flyThenOpen,
     openEnergyAnomalyDetail,
     openNavalActivityDetail,
+    openSwingBlocDetail,
   });
 
   /**
@@ -7226,6 +7265,7 @@ export function GlobeDashboard({
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
+    swingBlocCountriesGeoJson,
     neptunPathElevation,
     tonedPathColors,
     tonedInfraColors,
@@ -8657,6 +8697,8 @@ export function GlobeDashboard({
             compact={isCompactUi}
             basemapMode={basemapMode}
             onBasemapModeChange={handleBasemapModeChange}
+            factionMode={parseFactionMode(draftPrefs.factionMode)}
+            onFactionModeChange={setFactionMode}
           />
         }
         {...buildOverlayHostChromeActionsProps({

@@ -119,6 +119,12 @@ export type PolygonLayerFeature =
       polygonLayer: "axis-satellite";
       name: string;
       iso: string;
+    }
+  | {
+      /** 스윙 · BRICS+ 핵심국 국토 음영(앰버·골드) — 서방/반서방 대항 블록과 다른 「실리 한 묶음」 모드 */
+      polygonLayer: "swing-bloc";
+      name: string;
+      iso: string;
     };
 
 export type GlobePoint = ScoredEvent & { markerId: string; displayKind: "event" };
