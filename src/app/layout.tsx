@@ -10,6 +10,7 @@ import { ServiceWorkerBoot } from "@/components/ServiceWorkerBoot";
 import { NativeAppBoot } from "@/components/NativeAppBoot";
 import { UiFontBoot } from "@/components/UiFontBoot";
 import { GameShellGuard } from "@/components/GameShellGuard";
+import { ClientInspectGuard } from "@/components/ClientInspectGuard";
 import { UI_FONT_BOOT_SCRIPT } from "@/lib/fontPrefs";
 import { SITE_URL, absoluteUrl } from "@/lib/siteUrl";
 import "./globals.css";
@@ -156,6 +157,7 @@ export default function RootLayout({
         </Script>
         <UiFontBoot />
         <GameShellGuard />
+        <ClientInspectGuard />
         {children}
         <ServiceWorkerBoot />
         <NativeAppBoot />
