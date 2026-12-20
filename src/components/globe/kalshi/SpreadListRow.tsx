@@ -5,6 +5,7 @@ import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
 import { formatSpreadPoints } from "@/lib/kalshi/match";
 import type { KalshiSpreadMatch } from "@/lib/kalshi/types";
 import { formatProbabilityPercent } from "@/lib/polymarket/format";
+import { formatUtcShort } from "@/lib/feedFreshness";
 import type { FuturesQuote } from "@/lib/markets/futuresLink";
 
 /**
@@ -63,6 +64,14 @@ export function SpreadListRow({
           </span>
         ) : null}
       </div>
+      {match.polymarketAsOf || match.kalshiAsOf ? (
+        <p className="mt-0.5 font-mono text-micro" style={{ color: PM_FAINT }} data-spread-snapshot-asof>
+          {en ? "snapshot" : "스냅샷"} · {en ? "Polymarket" : "폴리"}{" "}
+          {formatUtcShort(match.polymarketAsOf) ?? "?"} · {en ? "Kalshi" : "칼시"}{" "}
+          {formatUtcShort(match.kalshiAsOf) ?? "?"}
+          {en ? " — the spread compares these two snapshots" : " — 괴리는 이 두 스냅샷 기준"}
+        </p>
+      ) : null}
       <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-micro">
         <FuturesStrip
           text={`${match.polymarketQuestion} ${match.kalshiQuestion} ${match.kalshiEventTicker}`}

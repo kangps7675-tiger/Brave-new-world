@@ -102,7 +102,7 @@ export function usePolymarketSpikeAlerts({
   sparkFor,
 }: {
   markets: readonly PolymarketMarket[];
-  prices: ReadonlyMap<string, { price: number }>;
+  prices: ReadonlyMap<string, { price: number; stale?: boolean }>;
   /** 지켜볼지 — 가려진 화면에서는 부르는 쪽이 false로 내려도 된다 */
   enabled?: boolean;
   /** 다른 창이 떠 있지 않을 때 그래프 창까지 바로 연다 */
@@ -233,6 +233,8 @@ export function usePolymarketSpikeAlerts({
     const numeric = new Map<string, number>();
     let priceKey = "";
     for (const [tokenId, entry] of prices) {
+      // 캐시·스테일 폴링 값은 급변으로 보지 않는다 — 오래된 값이 돌아올 때 5분 급등으로 울리지 않게
+      if (entry.stale) continue;
       numeric.set(tokenId, entry.price);
       priceKey += `${tokenId}:${entry.price};`;
     }

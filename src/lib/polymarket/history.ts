@@ -235,6 +235,8 @@ export function buildHistoryPayload(options: {
   source: PolymarketHistoryPayload["source"];
   notes?: string[];
   error?: string;
+  /** 실제 상류 수집 시각 — 없으면 지금 시각 */
+  fetchedAt?: string | null;
 }): PolymarketHistoryPayload {
   const all = parsePriceHistory(options.raw);
   const inflections = findInflections(all, options.interval);
@@ -255,7 +257,7 @@ export function buildHistoryPayload(options: {
     pins,
     windowHours: inflectionWindowHours(options.interval),
     source: options.source,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt: options.fetchedAt ?? new Date().toISOString(),
     notes: options.notes ?? [],
     error: options.error,
   };

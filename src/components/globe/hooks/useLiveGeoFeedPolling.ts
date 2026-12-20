@@ -377,7 +377,10 @@ export function useLiveGeoFeedPolling({
         const payload = (await response.json()) as CrossStraitSignalPayload;
         if (cancelled) return;
         setCrossStraitSignal(payload);
-        setCrossStraitSignalStatus("ok");
+        // 전 원천·일부 원천이 실패하면 "훈련·ADIZ 0건 정상"이 아니라 미확인(error)으로 둔다
+        const degraded =
+          payload.ok === false || (Array.isArray(payload.errors) && payload.errors.length > 0);
+        setCrossStraitSignalStatus(degraded ? "error" : "ok");
       } catch {
         if (!cancelled) setCrossStraitSignalStatus("error");
       }

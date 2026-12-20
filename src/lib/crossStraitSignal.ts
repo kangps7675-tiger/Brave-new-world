@@ -22,6 +22,8 @@ export type CrossStraitIncursion = {
 };
 
 export type CrossStraitSignalPayload = {
+  /** 원천 셋을 모두 받았으면 true. 하나라도 실패하면 false(미확인 — 0건 정상과 구분) */
+  ok?: boolean;
   exercises: MilitaryExercise[];
   incursions: CrossStraitIncursion[];
   escalationIncidents: ChinaTheaterIncident[];

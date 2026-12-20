@@ -320,6 +320,8 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           receivedAt: new Date(openSkyWorld.at).toISOString(),
+          asOf: new Date(openSkyWorld.at).toISOString(),
+          stale: false,
           count: aircraft.length,
           aircraft,
           attribution: "The OpenSky Network (worldwide)",
@@ -341,6 +343,8 @@ export async function GET(request: Request) {
         return NextResponse.json(
           {
             receivedAt: fromD1.receivedAt,
+            asOf: fromD1.asOf,
+            stale: fromD1.stale,
             count: aircraft.length,
             aircraft,
             attribution: "ADS-B civilian worldwide (via Cloudflare D1 cron warm)",
@@ -361,6 +365,8 @@ export async function GET(request: Request) {
         return NextResponse.json(
           {
             receivedAt: fromWorker.receivedAt,
+            asOf: fromWorker.asOf,
+            stale: fromWorker.stale,
             count: aircraft.length,
             aircraft,
             attribution: "ADS-B civ worldwide (via Cloudflare cron worker)",
@@ -383,6 +389,8 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           receivedAt: new Date(liveWorld.at).toISOString(),
+          asOf: new Date(liveWorld.at).toISOString(),
+          stale: false,
           count: aircraft.length,
           aircraft,
           attribution:
@@ -406,6 +414,8 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         receivedAt: new Date().toISOString(),
+        asOf: null,
+        stale: true,
         count: demo.length,
         aircraft: demo,
         attribution: "ADS-B civ demo",
@@ -428,6 +438,8 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         receivedAt: new Date(openSky.at).toISOString(),
+        asOf: new Date(openSky.at).toISOString(),
+        stale: false,
         count: openSky.aircraft.length,
         aircraft: openSky.aircraft,
         attribution: "The OpenSky Network",
@@ -452,6 +464,8 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           receivedAt: fromD1.receivedAt,
+          asOf: fromD1.asOf,
+          stale: fromD1.stale,
           count: fromD1.count,
           aircraft: fromD1.aircraft,
           attribution: "ADS-B civilian hubs (via Cloudflare D1 cron warm)",
@@ -474,6 +488,8 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           receivedAt: fromWorker.receivedAt,
+          asOf: fromWorker.asOf,
+          stale: fromWorker.stale,
           count: fromWorker.count,
           aircraft: fromWorker.aircraft,
           attribution: "ADS-B civ (via Cloudflare cron worker)",
@@ -525,6 +541,8 @@ export async function GET(request: Request) {
         return NextResponse.json(
           {
             receivedAt: new Date().toISOString(),
+            asOf: new Date().toISOString(),
+            stale: false,
             count: aircraft.length,
             aircraft,
             // 실제 응답한 소스를 그대로 표기한다 — 폴백이 바뀌면 표기도 바뀌어야 한다
@@ -552,6 +570,8 @@ export async function GET(request: Request) {
         return NextResponse.json(
           {
             receivedAt: snapshot.receivedAt,
+            asOf: snapshot.asOf,
+            stale: snapshot.stale,
             count: snapshot.count,
             aircraft: snapshot.aircraft,
             attribution: "ADS-B civilian hubs (via Cloudflare D1 cron warm)",
@@ -589,6 +609,8 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       receivedAt: new Date().toISOString(),
+      asOf: null,
+      stale: true,
       count: demo.length,
       aircraft: demo,
       attribution: "ADS-B civ demo",

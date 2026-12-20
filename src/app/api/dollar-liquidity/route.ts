@@ -54,7 +54,7 @@ export async function GET(request: Request) {
       tga: emptySeries("usd_bn", "treasury-tga", "https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/operating-cash-balance", message),
       rrp: emptySeries("usd_bn", "nyfed-rrp", "https://www.newyorkfed.org/markets/desk-operations/reverse-repo", message),
       sofr: emptySeries("pct", "nyfed-sofr", "https://www.newyorkfed.org/markets/reference-rates/sofr", message),
-      net: { ok: false, dailyDrainBn: null, weeklyDrainBn: null, direction: null },
+      net: { ok: false, date: null, reason: "missing_series", dailyDrainBn: null, weeklyDrainBn: null, direction: null },
       sources: [
         { id: "treasury-tga", ok: false, error: message },
         { id: "nyfed-rrp", ok: false, error: message },

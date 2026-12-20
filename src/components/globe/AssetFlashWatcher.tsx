@@ -56,7 +56,7 @@ export function AssetFlashWatcher({ enabled = true }: { enabled?: boolean }) {
         const candidate = selectAssetFlashCandidate(tickers, memory, now, prevPrices);
         if (!candidate) return;
 
-        let linked: { question: string | null; probability: number | null; url: string | null } | null = null;
+        let linked: { question: string | null; probability: number | null; url: string | null; asOf: string | null } | null = null;
         if (commodityOverlayConfig(candidate.symbol)) {
           try {
             const res = await fetch(
@@ -65,12 +65,17 @@ export function AssetFlashWatcher({ enabled = true }: { enabled?: boolean }) {
             );
             if (res.ok) {
               const payload = (await res.json()) as CommodityOverlayPayload;
-              const lastPoint = payload.aligned[payload.aligned.length - 1];
+              // 정렬 마지막 점(금요일 값)이 아니라 실시간 원계열 마지막 점과 시각을 붙인다
               const lastPolyPoint = payload.polymarket?.points[payload.polymarket.points.length - 1];
+              const livePoly = payload.latest?.polymarket ??
+                (lastPolyPoint
+                  ? { probability: lastPolyPoint.v, at: new Date(lastPolyPoint.t * 1000).toISOString() }
+                  : null);
               linked = {
                 question: payload.polymarket?.question ?? null,
-                probability: lastPoint?.probability ?? lastPolyPoint?.v ?? null,
+                probability: livePoly?.probability ?? null,
                 url: payload.polymarket?.url ?? null,
+                asOf: livePoly?.at ?? null,
               };
             }
           } catch {

@@ -290,10 +290,35 @@ describe("겹침 페이로드 조립", () => {
     expect(payload.aligned).toHaveLength(5);
     expect(payload.aligned[0]).toEqual({ t: d(14), commodity: 80, probability: 0.48 });
     expect(payload.aligned[4]).toEqual({ t: d(18), commodity: 84, probability: 0.37 });
+    expect(payload.alignedRange).toEqual({ from: "2026-12-14", to: "2026-12-18" });
+    // 원계열의 실제 최신값 — 정렬 마지막의 12-14~18 마지막 점과 구분해 둔다
+    expect(payload.latest?.polymarket?.probability).toBe(0.37);
+    expect(payload.latest?.polymarket?.at).toBe(new Date((d(18) + 3600) * 1000).toISOString());
+    expect(payload.latest?.commodity?.value).toBe(84);
     expect(payload.axes?.commodity).toEqual({ min: 80, max: 84 });
     expect(payload.axes?.probability.min).toBeCloseTo(0.37, 6);
     // 80→84(+5%) vs 0.48→0.37(-11%p) — 방향이 엇갈린다
     expect(payload.divergence?.kind).toBe("opposite");
+  });
+
+  it("주말처럼 원계열이 정렬 구간보다 최신이면 latest에 그 시각·값을 따로 남긴다", async () => {
+    const base = okFetch();
+    const payload = await buildCommodityOverlay("CL=F", {
+      fetchJson: async (url) => {
+        if (url.includes("prices-history")) {
+          return {
+            data: [
+              { timestamp: d(18) + 3600, price: 0.43 },
+              { timestamp: d(19) + 3600, price: 0.395 },
+            ],
+          };
+        }
+        return base(url);
+      },
+    });
+    expect(payload.alignedRange).toEqual({ from: "2026-12-18", to: "2026-12-18" });
+    expect(payload.latest?.polymarket?.probability).toBe(0.395);
+    expect(payload.latest?.polymarket?.at.slice(0, 10)).toBe("2026-12-19");
   });
 
   it("Yahoo 실패 — 점을 지어내지 않고 미확인으로 돌려준다", async () => {
@@ -373,7 +398,8 @@ describe("겹침 차트 본문 렌더", () => {
     expect(html).toContain("data-axis-left");
     expect(html).toContain("data-axis-right");
     expect(html).toContain("data-commodity-overlay-summary");
-    expect(html).toContain("최근 괴리");
+    expect(html).toContain("정렬 구간 괴리");
+    expect(html).toContain("12/14~12/18");
     expect(html).toContain("원자재 (좌축)");
     expect(html).toContain("폴리마켓 확률 (우축)");
     expect(html).toContain("#a855f7");
@@ -383,7 +409,8 @@ describe("겹침 차트 본문 렌더", () => {
   it("영어 — 한국어가 한 글자도 남지 않는다", async () => {
     const payload = await okPayload();
     const html = renderToStaticMarkup(createElement(CommodityOverlayBody, { payload, en: true }));
-    expect(html).toContain("Recent gap");
+    expect(html).toContain("Gap over aligned window");
+    expect(html).toContain("12/14~12/18");
     expect(html).toContain("Commodity (left)");
     expect(html).not.toMatch(/[가-힣]/);
   });

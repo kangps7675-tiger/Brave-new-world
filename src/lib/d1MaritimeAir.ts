@@ -7,6 +7,52 @@ import { enrichAisClassification, matchesStoredAisCategory } from "@/lib/aisVess
 import { ADSB_CIV_MAX_AGE_MIN, thinWorldwide } from "@/lib/adsbWorld";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 import { balanceWorldSample, CHOKEPOINT_BOXES } from "@/lib/aisSampling";
+import { computeFeedFreshness } from "@/lib/feedFreshness";
+
+/**
+ * D1·워커 응답의 기준 시각.
+ * - `receivedAt`: 행이 실제로 수집된 시각(최신 ingestedAt). 요청 시각으로 덮지 않는다.
+ * - `asOf`: 데이터가 가리키는 실제 위치·관측 시각(최신 timestamp).
+ * - `stale`: 신선 창을 넘긴 오래된 스냅샷·백필·스테일 폴백이면 true.
+ */
+type MaritimeFeedMeta = { receivedAt: string; asOf: string | null; stale: boolean };
+
+/** D1 AIS 행의 기준 시각·스테일 계산 — 테스트가 직접 본다 */
+export function computeAisFeedFreshness(
+  rows: ReadonlyArray<{ ingestedAt: string; timestamp: string | null }>,
+  nowMs?: number,
+): MaritimeFeedMeta {
+  const freshness = computeFeedFreshness({
+    snapshotTimes: rows.map((r) => r.ingestedAt),
+    observationTimes: rows.map((r) => r.timestamp),
+    freshWindowMs: AIS_D1_TTL_MS,
+    nowMs,
+  });
+  return {
+    receivedAt: freshness.receivedAt ?? rows[0]?.ingestedAt ?? "",
+    asOf: freshness.asOf,
+    stale: freshness.stale,
+  };
+}
+
+/** D1 ADS-B 행의 기준 시각·스테일 계산 — 군용/민항 신선도 창이 다르다 */
+export function computeAdsbFeedFreshness(
+  rows: ReadonlyArray<{ ingestedAt: string; timestamp: string | null }>,
+  mode: "mil" | "civ",
+  nowMs?: number,
+): MaritimeFeedMeta {
+  const freshness = computeFeedFreshness({
+    snapshotTimes: rows.map((r) => r.ingestedAt),
+    observationTimes: rows.map((r) => r.timestamp),
+    freshWindowMs: mode === "civ" ? ADSB_CIV_D1_TTL_MS : ADSB_D1_TTL_MS,
+    nowMs,
+  });
+  return {
+    receivedAt: freshness.receivedAt ?? rows[0]?.ingestedAt ?? "",
+    asOf: freshness.asOf,
+    stale: freshness.stale,
+  };
+}
 
 /** AIS/ADS-B D1 신선도 (Cron 15분 주기보다 길게 — 같거나 짧으면 매번 스태일로 취급된다) */
 export const AIS_D1_TTL_MS = 25 * 60_000;
@@ -87,7 +133,7 @@ export async function readAisFromD1(options: {
   south?: number;
   east?: number;
   north?: number;
-}): Promise<{ vessels: AisVessel[]; count: number; source: "d1"; receivedAt: string } | null> {
+}): Promise<{ vessels: AisVessel[]; count: number; source: "d1" } & MaritimeFeedMeta | null> {
   try {
     const db = await getDb();
     const maxAge = options.maxAgeMs ?? AIS_D1_TTL_MS;
@@ -175,9 +221,12 @@ export async function readAisFromD1(options: {
     const picked = hasBbox ? filtered.slice(0, options.max) : balanceWorldSample(filtered, options.max);
     const vessels = picked.map(rowToAis);
     if (vessels.length === 0) return null;
+    const freshness = computeAisFeedFreshness(picked);
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt,
+      asOf: freshness.asOf,
+      stale: freshness.stale,
       count: vessels.length,
       vessels,
     };
@@ -307,8 +356,7 @@ export async function readAdsbFromD1(options: {
   aircraft: MilitaryAircraft[];
   count: number;
   source: "d1";
-  receivedAt: string;
-} | null> {
+} & MaritimeFeedMeta | null> {
   try {
     const db = await getDb();
     const maxAge =
@@ -352,9 +400,19 @@ export async function readAdsbFromD1(options: {
     const picked = hasBbox ? rows.slice(0, options.max) : selectWorldwideAdsbRows(rows, options.max);
     const aircraft = picked.map(rowToAircraft);
     if (aircraft.length === 0) return null;
+    // 항공기 payload의 timestamp는 관측 시각, 행의 ingestedAt은 수집 시각이다.
+    const freshness = computeAdsbFeedFreshness(
+      picked.map((r) => ({
+        ingestedAt: r.ingestedAt,
+        timestamp: parsePayload(r.payloadJson)?.timestamp ?? null,
+      })),
+      options.mode,
+    );
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt,
+      asOf: freshness.asOf,
+      stale: freshness.stale,
       count: aircraft.length,
       aircraft,
     };
@@ -381,7 +439,7 @@ export function selectWorldwideAdsbRows<T extends { lat: number; lng: number }>(
 export async function readAisFromIngestWorker(options: {
   category?: "military" | "commercial" | "other" | "all";
   max: number;
-}): Promise<{ vessels: AisVessel[]; count: number; source: "d1"; receivedAt: string } | null> {
+}): Promise<{ vessels: AisVessel[]; count: number; source: "d1" } & MaritimeFeedMeta | null> {
   const base = ingestWorkerBase();
   if (!base) return null;
   const category = options.category ?? "all";
@@ -396,7 +454,7 @@ export async function readAisFromIngestWorker(options: {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
-    const payload = (await res.json()) as { vessels?: AisVessel[] };
+    const payload = (await res.json()) as { vessels?: AisVessel[]; receivedAt?: string; asOf?: string };
     if (!Array.isArray(payload.vessels) || payload.vessels.length === 0) return null;
     const vessels = payload.vessels
       .map(ensureMilitaryKind)
@@ -405,9 +463,16 @@ export async function readAisFromIngestWorker(options: {
         return v.category === options.category;
       });
     if (vessels.length === 0) return null;
+    const freshness = computeFeedFreshness({
+      snapshotTimes: [payload.receivedAt ?? null],
+      observationTimes: vessels.map((v) => v.timestamp),
+      freshWindowMs: AIS_D1_TTL_MS,
+    });
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt ?? payload.receivedAt ?? vessels[0]?.timestamp ?? "",
+      asOf: freshness.asOf ?? payload.asOf ?? null,
+      stale: freshness.stale,
       count: vessels.length,
       vessels,
     };
@@ -428,8 +493,7 @@ export async function readAdsbFromIngestWorker(options: {
   aircraft: MilitaryAircraft[];
   count: number;
   source: "d1";
-  receivedAt: string;
-} | null> {
+} & MaritimeFeedMeta | null> {
   const base = ingestWorkerBase();
   if (!base) return null;
   try {
@@ -447,11 +511,22 @@ export async function readAdsbFromIngestWorker(options: {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
-    const payload = (await res.json()) as { aircraft?: MilitaryAircraft[] };
+    const payload = (await res.json()) as {
+      aircraft?: MilitaryAircraft[];
+      receivedAt?: string;
+      asOf?: string;
+    };
     if (!Array.isArray(payload.aircraft) || payload.aircraft.length === 0) return null;
+    const freshness = computeFeedFreshness({
+      snapshotTimes: [payload.receivedAt ?? null],
+      observationTimes: payload.aircraft.map((ac) => ac.timestamp),
+      freshWindowMs: options.mode === "civ" ? ADSB_CIV_D1_TTL_MS : ADSB_D1_TTL_MS,
+    });
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt ?? payload.receivedAt ?? payload.aircraft[0]?.timestamp ?? "",
+      asOf: freshness.asOf ?? payload.asOf ?? null,
+      stale: freshness.stale,
       count: payload.aircraft.length,
       aircraft: payload.aircraft,
     };

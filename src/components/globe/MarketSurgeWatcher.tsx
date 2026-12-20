@@ -35,7 +35,7 @@ export function MarketSurgeWatcher({ enabled = true }: { enabled?: boolean }) {
         const candidate = selectMarketSurgeCandidate(snapshot.tickers, shown, Date.now());
         if (!candidate) return;
 
-        let linked: { question: string | null; probability: number | null; url: string | null } | null = null;
+        let linked: { question: string | null; probability: number | null; url: string | null; asOf: string | null } | null = null;
         try {
           const res = await fetch(
             `/api/commodity-overlay?symbol=${encodeURIComponent(candidate.symbol)}`,
@@ -43,12 +43,18 @@ export function MarketSurgeWatcher({ enabled = true }: { enabled?: boolean }) {
           );
           if (res.ok) {
             const payload = (await res.json()) as CommodityOverlayPayload;
-            const lastPoint = payload.aligned[payload.aligned.length - 1];
+            // 경보의 "연결 마켓 확률"은 실시간 원계열의 마지막 점과 그 시각을 그대로 쓴다.
+            // 정렬 마지막 점은 주말·휴장에 금요일 값일 수 있어 "지금 확률"로 붙이지 않는다.
             const lastPolyPoint = payload.polymarket?.points[payload.polymarket.points.length - 1];
+            const livePoly = payload.latest?.polymarket ??
+              (lastPolyPoint
+                ? { probability: lastPolyPoint.v, at: new Date(lastPolyPoint.t * 1000).toISOString() }
+                : null);
             linked = {
               question: payload.polymarket?.question ?? null,
-              probability: lastPoint?.probability ?? lastPolyPoint?.v ?? null,
+              probability: livePoly?.probability ?? null,
               url: payload.polymarket?.url ?? null,
+              asOf: livePoly?.at ?? null,
             };
           }
         } catch {

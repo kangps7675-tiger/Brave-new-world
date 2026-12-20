@@ -9,11 +9,13 @@ import {
   commodityOverlayConfig,
   getCommodityOverlayFocus,
   subscribeCommodityOverlayFocus,
+  utcDateOf,
   type CommodityOverlayPayload,
   type CommodityOverlayUnavailable,
   type DualAxis,
 } from "@/lib/commodityPolymarketOverlay";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
+import { formatUtcShort } from "@/lib/feedFreshness";
 import { formatTickerPrice } from "@/lib/stockTickers";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { zc } from "@/lib/uiStack";
@@ -216,6 +218,14 @@ export function CommodityOverlayBody({
 
   const first = payload.aligned[0]!;
   const last = payload.aligned[payload.aligned.length - 1]!;
+  const range = payload.alignedRange ?? {
+    from: utcDateOf(first.t),
+    to: utcDateOf(last.t),
+  };
+  const rangeLabel = `${range.from.slice(5).replace("-", "/")}~${range.to.slice(5).replace("-", "/")}`;
+  const latestPoly = payload.latest?.polymarket ?? null;
+  const latestPolyTime = latestPoly ? formatUtcShort(latestPoly.at) : null;
+  const latestPolyIsNewer = latestPoly ? latestPoly.at.slice(0, 10) > range.to : false;
   const commodityChangePct =
     first.commodity !== 0 ? ((last.commodity - first.commodity) / first.commodity) * 100 : null;
   const probabilityChange = last.probability - first.probability;
@@ -226,11 +236,11 @@ export function CommodityOverlayBody({
 
   return (
     <div className="px-2.5 py-3">
-      {/* 최신 값 — 원자재 가격·변동률, 폴리마켓 확률·변동 */}
+      {/* 정렬 구간 종가 — 원자재 가격·변동률, 폴리마켓 확률·변동 (마지막 정렬일 기준) */}
       <div className="flex items-start justify-between gap-2" data-commodity-overlay-latest>
         <div className="min-w-0">
           <p className={`${DESK_LABEL} leading-none`}>
-            {en ? "Commodity (left)" : "원자재 (좌축)"}
+            {en ? `Commodity (left) · aligned ${rangeLabel}` : `원자재 (좌축) · 정렬 ${rangeLabel}`}
           </p>
           <p className="mt-1 flex items-baseline gap-1.5">
             <span className={`${DESK_NUM} text-base font-medium text-cv-text`}>
@@ -244,7 +254,7 @@ export function CommodityOverlayBody({
         </div>
         <div className="min-w-0 text-right">
           <p className={`${DESK_LABEL} leading-none`}>
-            {en ? "Polymarket (right)" : "폴리마켓 확률 (우축)"}
+            {en ? `Polymarket (right) · ${range.to.slice(5).replace("-", "/")}` : `폴리마켓 확률 (우축) · ${range.to.slice(5).replace("-", "/")}`}
           </p>
           <p className="mt-1 flex items-baseline justify-end gap-1.5">
             <span className={`${DESK_NUM} text-base font-medium text-cv-text`}>
@@ -256,6 +266,13 @@ export function CommodityOverlayBody({
           </p>
         </div>
       </div>
+      {latestPoly && latestPolyIsNewer ? (
+        <p className="mt-1 font-mono text-micro leading-snug text-cv-text3" data-commodity-overlay-latest-live>
+          {en
+            ? `Polymarket raw series latest ${formatProbabilityPercent(latestPoly.probability)} · ${latestPolyTime ?? "time unknown"} — the aligned value above is the ${range.to} close`
+            : `폴리마켓 원계열 최신 ${formatProbabilityPercent(latestPoly.probability)} · ${latestPolyTime ?? "시각 미확인"} — 위 정렬값은 ${range.to} 종가 기준`}
+        </p>
+      ) : null}
 
       {/* 겹침 그래프 — 같은 시간축, 이중축 */}
       <div className="mt-2" data-commodity-overlay-chart-wrap>
@@ -273,18 +290,18 @@ export function CommodityOverlayBody({
         </span>
       </div>
 
-      {/* 최근 괴리 요약 */}
+      {/* 정렬 구간 괴리 요약 */}
       <div className={`mt-2.5 rounded-[3px] border border-cv-line/60 bg-cv-layer/60 px-2.5 py-2`} data-commodity-overlay-summary>
         <p className={DESK_LABEL}>
-          {en ? "Recent gap" : "최근 괴리"}
+          {en ? `Gap over aligned window (${rangeLabel})` : `정렬 구간 괴리 (${rangeLabel})`}
         </p>
         <p className="mt-1 font-sans text-meta font-bold leading-snug text-cv-text" data-commodity-overlay-summary-text>
           {en ? divergence.en : divergence.ko}
         </p>
         <p className={`mt-1 font-mono text-micro leading-none text-cv-text3 ${DESK_NUM}`} data-commodity-overlay-summary-nums>
           {en
-            ? `${payload.aligned.length} UTC days · commodity ${signedPct(divergence.commodityChangePct)} · probability ${formatChangePoints((divergence.probabilityChangePp ?? 0) / 100)}`
-            : `${payload.aligned.length}일(UTC) · 원자재 ${signedPct(divergence.commodityChangePct)} · 확률 ${formatChangePoints((divergence.probabilityChangePp ?? 0) / 100)}`}
+            ? `${range.from} → ${range.to} · ${payload.aligned.length} UTC days · commodity ${signedPct(divergence.commodityChangePct)} · probability ${formatChangePoints((divergence.probabilityChangePp ?? 0) / 100)}`
+            : `${range.from} → ${range.to} · ${payload.aligned.length}일(UTC) · 원자재 ${signedPct(divergence.commodityChangePct)} · 확률 ${formatChangePoints((divergence.probabilityChangePp ?? 0) / 100)}`}
         </p>
       </div>
 

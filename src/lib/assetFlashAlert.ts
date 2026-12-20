@@ -209,11 +209,12 @@ export function selectAssetFlashCandidate(
  */
 export function buildAssetFlashInput(
   candidate: AssetFlashCandidate,
-  linked: { question: string | null; probability: number | null; url: string | null } | null = null,
+  linked: { question: string | null; probability: number | null; url: string | null; asOf?: string | null } | null = null,
 ): FlashAlertInput {
   const question = linked?.question?.trim() || null;
   const probability =
     linked?.probability != null && Number.isFinite(linked.probability) ? linked.probability : null;
+  const asOf = typeof linked?.asOf === "string" && linked.asOf.trim() ? linked.asOf : null;
   const sparkline = validSparkline(candidate.sparkline);
   return {
     kind: "market_surge",
@@ -221,13 +222,16 @@ export function buildAssetFlashInput(
     source: null,
     category: null,
     ...(sparkline ? { sparkline } : {}),
-    market: question ? { question, probability, change: null, url: linked?.url ?? null } : null,
+    market: question
+      ? { question, probability, change: null, url: linked?.url ?? null, ...(asOf ? { asOf } : {}) }
+      : null,
     marketSurge: {
       symbol: candidate.symbol,
       price: candidate.price,
       changePercent: candidate.changePercent,
       probability,
       question,
+      ...(asOf ? { probabilityAt: asOf } : {}),
       basis: candidate.basis,
       dailyChangePercent: candidate.dailyChangePercent,
     },

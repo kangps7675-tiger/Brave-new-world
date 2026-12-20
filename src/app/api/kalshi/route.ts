@@ -50,9 +50,9 @@ export async function GET(request: Request) {
     const limitParam = Number(searchParams.get("limit"));
     const limit = Number.isFinite(limitParam) ? Math.min(20, Math.max(5, Math.round(limitParam))) : 20;
 
-    const [{ events, source, notes }, polymarket, ctx] = await Promise.all([
+    const [{ events, source, notes, fetchedAt: kalshiFetchedAt }, polymarket, ctx] = await Promise.all([
       loadKalshiEvents(),
-      loadGeopoliticsEvents().catch(() => ({ events: [], source: "stale" as const, notes: [] })),
+      loadGeopoliticsEvents().catch(() => ({ events: [], source: "stale" as const, notes: [], fetchedAt: null })),
       // Polymarket 보고서 창과 같은 근거 묶음 — 5분 캐시라 함께 쓴다
       loadEvidenceContext().catch(() => null),
     ]);
@@ -78,11 +78,13 @@ export async function GET(request: Request) {
         endDate: market.endDate,
       })),
       events,
+      { polymarketAsOf: polymarket.fetchedAt ?? null, kalshiAsOf: kalshiFetchedAt ?? null },
     );
 
     const payload: KalshiPayload = {
       ok: markets.length > 0,
-      fetchedAt: new Date(now).toISOString(),
+      // 실제 수집 시각 — 캐시·스테일이면 응답해 준 순간이 아니라 받아 둔 시각
+      fetchedAt: kalshiFetchedAt ?? new Date(now).toISOString(),
       source,
       markets,
       matches,

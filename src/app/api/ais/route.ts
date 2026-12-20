@@ -65,6 +65,8 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         receivedAt: fromD1.receivedAt,
+        asOf: fromD1.asOf,
+        stale: fromD1.stale,
         count: shaped.length,
         vessels: shaped,
         source: "d1",
@@ -92,6 +94,8 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         receivedAt: fromWorker.receivedAt,
+        asOf: fromWorker.asOf,
+        stale: fromWorker.stale,
         count: shaped.length,
         vessels: shaped,
         source: "ingest-worker",
@@ -111,6 +115,8 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       receivedAt: new Date().toISOString(),
+      asOf: null,
+      stale: true,
       count: demoShaped.length,
       vessels: demoShaped,
       source: "demo",

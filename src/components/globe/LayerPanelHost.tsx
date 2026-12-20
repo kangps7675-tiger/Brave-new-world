@@ -23,6 +23,8 @@ import type { NeptunAlerts, NeptunLiveThreat } from "@/lib/neptun";
 import type { NeptunStreamStatus } from "@/hooks/useNeptunStream";
 import type { NeptunRenderMode } from "@/lib/neptunLod";
 import type { ViinaLod } from "@/lib/viinaLod";
+import { describeFeedMeta } from "@/lib/feedFreshness";
+import type { VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 
 /** 레이어 패널 탭 (P1-3) — 성격이 다른 것을 한 서랍에 담지 않는다 */
 export type LayerPanelTab = "layers" | "settings" | "data";
@@ -95,6 +97,10 @@ export type LayerPanelHostProps = {
   aisVesselsCount: number;
   milAircraftCount: number;
   civAircraftCount: number;
+  /** AIS·ADS-B 응답의 실제 기준 시각·스테일 여부 — 데이터 탭에 지연 경고를 띄운다 */
+  aisFeedMeta?: VesselAirFeedMeta | null;
+  milFeedMeta?: VesselAirFeedMeta | null;
+  civFeedMeta?: VesselAirFeedMeta | null;
   visibleFirmsFiresCount: number;
   countriesCount: number;
   labelPlacesCount: number;
@@ -178,6 +184,9 @@ export function LayerPanelHost({
   aisVesselsCount,
   milAircraftCount,
   civAircraftCount,
+  aisFeedMeta = null,
+  milFeedMeta = null,
+  civFeedMeta = null,
   visibleFirmsFiresCount,
   countriesCount,
   labelPlacesCount,
@@ -605,6 +614,30 @@ export function LayerPanelHost({
           <Metric label={t("layerMetricCountries", labelLanguage)} value={countriesCount.toLocaleString()} />
           <Metric label={t("layerMetricCityLabels", labelLanguage)} value={labelPlacesCount.toLocaleString()} />
         </dl>
+        {(() => {
+          const lang = labelLanguage === "en" ? "en" : "ko";
+          const lines = [
+            ["AIS", aisFeedMeta] as const,
+            ["ADS-B mil", milFeedMeta] as const,
+            ["ADS-B civ", civFeedMeta] as const,
+          ]
+            .map(([name, meta]) => {
+              const text = describeFeedMeta(meta, lang, { label: lang === "en" ? "pos." : "위치" });
+              return text ? `${name} ${text}` : null;
+            })
+            .filter((line): line is string => Boolean(line));
+          const anyStale = Boolean(aisFeedMeta?.stale || milFeedMeta?.stale || civFeedMeta?.stale);
+          if (lines.length === 0) return null;
+          return (
+            <p
+              className={`mt-2 font-mono text-micro leading-5 ${anyStale ? "text-cv-warn" : "text-cv-text3"}`}
+              data-feed-freshness
+            >
+              {lines.join(" · ")}
+              {anyStale ? (lang === "en" ? " — stale snapshot, not live" : " — 실시간 아님(스테일 스냅샷)") : ""}
+            </p>
+          );
+        })()}
         <p className="mt-3 text-meta leading-5 text-cv-text3">
           {t("layerGeneratedAt", labelLanguage)}: {formatDateTime(generatedAt)}
         </p>

@@ -79,7 +79,9 @@ export function useAdsbEmergencyAlert({
       try {
         const res = await fetch("/api/adsb-emergency", { headers: { Accept: "application/json" } });
         if (!res.ok || cancelled) return;
-        const payload = (await res.json()) as { aircraft?: TrackedAircraft[] };
+        const payload = (await res.json()) as { ok?: boolean; aircraft?: TrackedAircraft[] };
+        // 상류 실패(ok:false)는 "비상 없음"이 아니라 미확인이다 — 배너를 내리거나 기준을 잡지 않는다
+        if (payload.ok === false) return;
         const list = Array.isArray(payload.aircraft) ? payload.aircraft : [];
         const withPos = list.filter(
           (ac) => Number.isFinite(ac.lat) && Number.isFinite(ac.lng) && ac.hex,

@@ -403,6 +403,8 @@ export type FlashMarketSurge = {
   probability: number | null;
   /** 연결된 Polymarket 질문 */
   question: string | null;
+  /** 연결된 Polymarket 확률의 실제 기준 시각 (ISO 8601) */
+  probabilityAt?: string | null;
   /** daily = 전일 대비, short = 직전 관측 대비(개별 자산 Flash) */
   basis?: "daily" | "short";
   /** 전일 대비 등락률(%) — 단기 변동 알림에 함께 실린다 */
@@ -418,6 +420,8 @@ export type FlashMarketMove = {
   change: number | null;
   /** 마켓 페이지 주소 */
   url: string | null;
+  /** 확률의 실제 기준 시각 (ISO 8601) — 있으면 배너에 기준 시각을 붙인다 */
+  asOf?: string | null;
 };
 
 export type FlashAlertInput = {
@@ -492,6 +496,7 @@ function normalizeMarket(market: FlashMarketMove | null | undefined): FlashMarke
     probability: probability != null && probability >= 0 && probability <= 1 ? probability : null,
     change: coord(market.change),
     url: market.url?.trim() || null,
+    ...(typeof market.asOf === "string" && market.asOf.trim() ? { asOf: market.asOf } : {}),
   };
 }
 
@@ -514,6 +519,9 @@ function normalizeMarketSurge(
     probability:
       probability != null && probability >= 0 && probability <= 1 ? probability : null,
     question: surge.question?.trim() || null,
+    ...(typeof surge.probabilityAt === "string" && surge.probabilityAt.trim()
+      ? { probabilityAt: surge.probabilityAt }
+      : {}),
     ...(basis ? { basis } : {}),
     ...(daily != null ? { dailyChangePercent: daily } : {}),
   };

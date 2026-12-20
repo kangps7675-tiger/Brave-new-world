@@ -59,6 +59,7 @@ const RRP_FIXTURE = {
       { operationDate: "2026-12-17", operationType: "Reverse Repo", totalAmtAccepted: 19_502_000_000 },
       { operationDate: "2026-12-16", operationType: "Reverse Repo", totalAmtAccepted: 9_871_000_000 },
       { operationDate: "2026-12-10", operationType: "Reverse Repo", totalAmtAccepted: 2_645_000_000 },
+      { operationDate: "2026-12-09", operationType: "Reverse Repo", totalAmtAccepted: 2_000_000_000 },
       { operationDate: "2026-12-09", operationType: "Repo", totalAmtAccepted: 1_000_000_000 },
     ],
   },
@@ -133,6 +134,7 @@ describe("ON RRP·SOFR 파서", () => {
   it("역환매 운영만 읽어 운영일별 십억 달러로 합친다", () => {
     const points = parseRrpOperations(RRP_FIXTURE);
     expect(points).toEqual([
+      { date: "2026-12-09", acceptedBn: 2.0 },
       { date: "2026-12-10", acceptedBn: 2.645 },
       { date: "2026-12-16", acceptedBn: 9.871 },
       { date: "2026-12-17", acceptedBn: 19.502 },
@@ -206,8 +208,10 @@ describe("변화 계산", () => {
     });
     const net = computeLiquidityNet(tga, rrp);
     expect(net.ok).toBe(true);
-    expect(net.dailyDrainBn).toBe(-1.675);
-    expect(net.weeklyDrainBn).toBe(118.231);
+    // 두 계열의 공통 영업일 12-16 기준 — TGA(-11.306 + 101.374) · RRP(+7.226 + 7.871)
+    expect(net.date).toBe("2026-12-16");
+    expect(net.dailyDrainBn).toBe(-4.08);
+    expect(net.weeklyDrainBn).toBe(109.245);
     expect(net.direction).toBe("drain");
 
     const failed = summarizeLiquiditySeries([], {
@@ -219,10 +223,61 @@ describe("변화 계산", () => {
     expect(failed.ok).toBe(false);
     expect(computeLiquidityNet(tga, failed)).toEqual({
       ok: false,
+      date: null,
+      reason: "missing_series",
       dailyDrainBn: null,
       weeklyDrainBn: null,
       direction: null,
     });
+  });
+
+  it("두 계열의 최신 날짜가 다르면 공통 영업일로 정렬한다 — 요약값을 그냥 더하지 않는다", () => {
+    const meta = { unit: "usd_bn" as const, sourceId: "treasury-tga" as const, sourceUrl: "u", digits: 3 };
+    // 감사 사례: TGA 최신 12-17, RRP 최신 12-18. 공통일 12-17로 정렬해야 한다
+    const tga = summarizeLiquiditySeries(
+      [
+        { date: "2026-12-10", value: 671.142 },
+        { date: "2026-12-16", value: 790 },
+        { date: "2026-12-17", value: 768.531 },
+      ],
+      meta,
+    );
+    const rrp = summarizeLiquiditySeries(
+      [
+        { date: "2026-12-10", value: 2.645 },
+        { date: "2026-12-16", value: 9.871 },
+        { date: "2026-12-17", value: 19.502 },
+        { date: "2026-12-18", value: 0.468 },
+      ],
+      { ...meta, sourceId: "nyfed-rrp" },
+    );
+    const net = computeLiquidityNet(tga, rrp);
+    expect(net.ok).toBe(true);
+    expect(net.date).toBe("2026-12-17");
+    // TGA 일변동 -21.469 + RRP 12-17 일변동 +9.631 = -11.838 (12-18의 -19.034를 더하지 않는다)
+    expect(net.dailyDrainBn).toBe(-11.838);
+    // 주간: TGA +97.389(12-17 vs 12-10) + RRP +16.857(12-17 vs 12-10) = +114.246
+    expect(net.weeklyDrainBn).toBe(114.246);
+    expect(net.direction).toBe("drain");
+  });
+
+  it("공통 영업일이 없으면 합산하지 않고 date_mismatch를 명시한다", () => {
+    const meta = { unit: "usd_bn" as const, sourceId: "treasury-tga" as const, sourceUrl: "u", digits: 3 };
+    const tga = summarizeLiquiditySeries(
+      [{ date: "2026-12-10", value: 800 }, { date: "2026-12-17", value: 780 }],
+      meta,
+    );
+    const rrp = summarizeLiquiditySeries(
+      [{ date: "2026-12-11", value: 2 }, { date: "2026-12-18", value: 1 }],
+      { ...meta, sourceId: "nyfed-rrp" },
+    );
+    const net = computeLiquidityNet(tga, rrp);
+    expect(net.ok).toBe(false);
+    expect(net.reason).toBe("date_mismatch");
+    expect(net.date).toBeNull();
+    expect(net.dailyDrainBn).toBeNull();
+    expect(net.weeklyDrainBn).toBeNull();
+    expect(net.direction).toBeNull();
   });
 
   it("주간 합이 음수면 공급(supply)", () => {

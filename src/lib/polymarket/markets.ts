@@ -342,6 +342,8 @@ export function buildListPayload(options: {
   countEvidence?: EvidenceCounter;
   notes?: string[];
   error?: string;
+  /** 실제 상류 수집 시각 — 없으면 now로 대체(기존 테스트·호출 호환) */
+  fetchedAt?: string | null;
 }): PolymarketListPayload {
   const markets = buildMarketList({
     events: options.events,
@@ -359,7 +361,7 @@ export function buildListPayload(options: {
   });
   return {
     ok: markets.length > 0,
-    fetchedAt: new Date(options.now).toISOString(),
+    fetchedAt: options.fetchedAt ?? new Date(options.now).toISOString(),
     source: options.source,
     markets,
     counts: {

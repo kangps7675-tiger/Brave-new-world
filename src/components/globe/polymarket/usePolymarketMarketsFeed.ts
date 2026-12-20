@@ -39,6 +39,10 @@ export type PolymarketFeed = {
   loading: boolean;
   listError: string | null;
   live: PolymarketBatchLive;
+  /** 목록이 캐시/스테일이거나 폴링 값이 스테일이면 true — 화면에 지연 배지 */
+  stale: boolean;
+  /** 목록을 실제로 받아 둔 시각(응답의 fetchedAt) */
+  fetchedAt: string | null;
   /** 목록 한 줄의 미니 그래프 값 — 서버가 되짚은 기준선 + 실시간 꼬리 */
   sparkFor: (tokenId: string) => number[];
 };
@@ -98,7 +102,9 @@ export function usePolymarketMarketsFeed({
   const live = usePolymarketBatchLive(tokenIds, tokenIds.length > 0);
 
   const markets = useMemo(() => {
+    // 캐시·스테일 폴링 값은 기준선(anchor)·차트 꼬리에 쓰지 않는다 — 차트 끝점이 과거 값으로 튀지 않게
     for (const [tokenId, entry] of live.prices) {
+      if (entry.stale) continue;
       if (!anchors.current.has(tokenId)) anchors.current.set(tokenId, entry.price);
     }
     const merged = mergeMarketsLive(base, live.prices, anchors.current);
@@ -110,6 +116,7 @@ export function usePolymarketMarketsFeed({
       series.current.set(market.tokenId, seedSparkSeries(market.spark));
     }
     for (const [tokenId, entry] of live.prices) {
+      if (entry.stale) continue;
       const current = series.current.get(tokenId);
       if (!current) continue;
       const next = appendSparkTail(current, entry.price, entry.at * 1000);
@@ -120,6 +127,14 @@ export function usePolymarketMarketsFeed({
 
   const headline = useMemo(() => pickHeadlineMarket(markets), [markets]);
   const sparkFor = useCallback((tokenId: string) => series.current.get(tokenId)?.points ?? [], []);
+  const stale = useMemo(() => {
+    if (payload?.source === "stale" || payload?.source === "error") return true;
+    if (live.status !== "polling") return false;
+    for (const entry of live.prices.values()) {
+      if (entry.stale) return true;
+    }
+    return false;
+  }, [payload, live.status, live.prices]);
 
   return {
     payload,
@@ -128,6 +143,8 @@ export function usePolymarketMarketsFeed({
     loading,
     listError,
     live,
+    stale,
+    fetchedAt: payload?.fetchedAt ?? null,
     sparkFor,
   };
 }

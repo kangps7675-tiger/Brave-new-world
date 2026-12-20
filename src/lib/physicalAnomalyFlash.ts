@@ -47,16 +47,18 @@ export const PHYSICAL_ASSET_CAVEAT = {
 export const GPS_SURGE_MIN_TOTAL = 5;
 /** GPS 재밍 급증으로 보는 최소 어제 기준선 대비 상승(%p) */
 export const GPS_SURGE_MIN_DELTA_PP = 20;
+const HOUR_MS = 3_600_000;
+
 /** 위성 열점 속보 최소 FRP(MW) — 평시 정유소 플레어(최대 ~16MW)와 산업 열원을 거른다 */
 export const FIRMS_FLASH_MIN_FRP = 100;
+/** 위성 열점 속보로 올리는 최대 관측 나이 — 하루 넘게 묵은 화소를 "방금 발생"으로 울리지 않는다 */
+export const FIRMS_FLASH_MAX_AGE_MS = 24 * HOUR_MS;
 /** 천층 지진으로 보는 깊이 상한(km) */
 export const SHALLOW_QUAKE_MAX_DEPTH_KM = 5;
 /** 천층 지진 속보 최소 규모 — 작은 채석장 발파·미소 지진을 거른다 */
 export const SHALLOW_QUAKE_MIN_MAG = 4.0;
 /** 항공기 비상 스쿽 가운데 물리 속보로 올리는 코드 */
 export const SQUAWK_FLASH_CODES = ["7700", "7600", "7500"] as const;
-
-const HOUR_MS = 3_600_000;
 
 type RegionBox = {
   id: string;
@@ -274,6 +276,8 @@ export type EnergyAnomalyFlashPayload = {
   ok?: boolean;
   anomalies?: EnergyAnomaly[] | null;
   shallowQuakes?: UsgsQuake[] | null;
+  /** USGS M2.5 천층 피드를 받았는가 — false면 빈 shallowQuakes는 「0건」이 아니라 「미확인」 */
+  shallowAvailable?: boolean;
 };
 
 /**
@@ -331,8 +335,14 @@ function buildFacilityFlashInput(
   let factEn: string;
   let titleKo: string;
   if (isThermal) {
-    factKo = `${facKo} 반경 ${anomaly.distanceKm}km 안 위성 열점 FRP ${anomaly.magnitudeOrFrp}MW (기준 ${FIRMS_FLASH_MIN_FRP}MW). 화재·플레어·가동 중 어느 것인지는 미확인.`;
-    factEn = `Satellite thermal hotspot FRP ${anomaly.magnitudeOrFrp}MW within ${anomaly.distanceKm} km of ${facEn} (threshold ${FIRMS_FLASH_MIN_FRP}MW). Whether it is fire, flare, or operations is unconfirmed.`;
+    // FIRMS 24h CSV에는 수십 시간 묵은 화소가 섞인다 — 실제 관측 시각을 적고, 오래된 화소는 속보로 울리지 않는다
+    const observedMs = Date.parse(anomaly.occurredAt);
+    if (!Number.isFinite(observedMs)) return null;
+    const ageMs = nowMs - observedMs;
+    if (ageMs > FIRMS_FLASH_MAX_AGE_MS || ageMs < -HOUR_MS) return null;
+    const observedText = `${anomaly.occurredAt.slice(0, 16).replace("T", " ")} UTC`;
+    factKo = `${facKo} 반경 ${anomaly.distanceKm}km 안 위성 열점 FRP ${anomaly.magnitudeOrFrp}MW (관측 ${observedText}, 기준 ${FIRMS_FLASH_MIN_FRP}MW). 화재·플레어·가동 중 어느 것인지는 미확인.`;
+    factEn = `Satellite thermal hotspot FRP ${anomaly.magnitudeOrFrp}MW within ${anomaly.distanceKm} km of ${facEn} (observed ${observedText}, threshold ${FIRMS_FLASH_MIN_FRP}MW). Whether it is fire, flare, or operations is unconfirmed.`;
     titleKo = `${PHYSICAL_SIGNAL_CAVEAT.ko} — ${facKo} 인근 위성 열점 ${anomaly.magnitudeOrFrp}MW`;
   } else {
     factKo = `${facKo} 반경 ${anomaly.distanceKm}km 안 USGS 지진 규모 ${anomaly.magnitudeOrFrp}(${anomaly.occurredAt.slice(0, 16).replace("T", " ")} UTC). 자연 지진인지 다른 원인인지는 미확인.`;
@@ -399,8 +409,9 @@ export function buildEnergyAnomalyFlashInputs(
     const subjects = subjectsForPoint(quake.lat, quake.lng, quake.place);
     const relatedAssets = linkedAssets(subjects, { max: 4 });
     const depth = quake.depthKm != null ? `${quake.depthKm.toFixed(1)}km` : "깊이 미상";
-    const factKo = `${nameKo} 규모 ${quake.mag.toFixed(1)} · 깊이 ${depth} 천층 지진(USGS). 자연 지진인지 폭발 등 다른 원인인지는 미확인.`;
-    const factEn = `M${quake.mag.toFixed(1)} shallow quake at ${nameEn}, depth ${depth} (USGS). Natural quake or another cause such as an explosion is unconfirmed.`;
+    const observedText = `${new Date(quake.timeMs).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+    const factKo = `${nameKo} 규모 ${quake.mag.toFixed(1)} · 깊이 ${depth} 천층 지진(USGS, 관측 ${observedText}). 자연 지진인지 폭발 등 다른 원인인지는 미확인.`;
+    const factEn = `M${quake.mag.toFixed(1)} shallow quake at ${nameEn}, depth ${depth} (USGS, observed ${observedText}). Natural quake or another cause such as an explosion is unconfirmed.`;
     const info: PhysicalAnomalyFlashInfo = {
       kind: "shallow-quake",
       sensor: "USGS",
