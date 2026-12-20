@@ -22,7 +22,6 @@ import { localizeNewfeedsThreatLabel } from "@/lib/newfeedsI18n";
 import { isClientNeptunEnabled } from "@/lib/runtimeConfig.client";
 import { TELEGRAM_CHANNEL_COUNT } from "@/lib/telegramAlerts";
 import { SANCTIONS_ENTITY_SUMMARY } from "@/data/sourceCatalog";
-import { getCorridorRankPipelineStatus } from "@/lib/corridorRanks";
 import {
   conflictEventsReplaceLegacy,
   LEGACY_CONFLICT_LAYER_IDS,
@@ -465,7 +464,6 @@ export function useLayerPanelCategories({
   tzevaAdomHistory,
   setShowTzevaAdom,
   showAxisNetwork,
-  axisNetworkPaths,
   setShowAxisNetwork,
   crinkInfraPathCountByCategory,
   crinkInfraStatus,
@@ -525,22 +523,17 @@ export function useLayerPanelCategories({
   isEconomyViewer,
   isLiveViewer = false,
   showUsDfcSupplyChain,
-  usDfcSupplyPaths,
   setShowUsDfcSupplyChain,
   showBriTradeConnectivity,
-  briTradePaths,
   setShowBriTradeConnectivity,
   showGtaInterventions,
   gtaTradePaths,
   gtaInterventionCount,
   setShowGtaInterventions,
   showStrategicCorridors,
-  strategicCorridorPaths,
   showAlliedLogisticsCorridors,
-  alliedLogisticsCorridorPaths,
   setShowAlliedLogisticsCorridors,
   showSanctionsEvasionCorridors,
-  sanctionsEvasionCorridorPaths,
   setShowSanctionsEvasionCorridors,
   showSesChip,
   setShowSesChip,
@@ -690,11 +683,6 @@ export function useLayerPanelCategories({
     const off = (count?: number) =>
       count && count > 0 ? `${count.toLocaleString()}곳 · 꺼짐` : "꺼짐";
     const zoom = globeLod.label;
-    const corridorPipe = getCorridorRankPipelineStatus();
-    const corridorRankHint =
-      labelLanguage === "en"
-        ? `PW${corridorPipe.portwatchHits}·rail${corridorPipe.railFreightHits}·CT${corridorPipe.comtradeHits}`
-        : `PW${corridorPipe.portwatchHits}·철도${corridorPipe.railFreightHits}·Comtrade${corridorPipe.comtradeHits}`;
     const milPts = visibleStaticPoints.filter((p) => p.kind === "military-base");
     const milForceCount = (force: MilitaryBaseForceId) =>
       milPts.filter((p) => militaryBaseForceId(p) === force).length;
@@ -1147,16 +1135,11 @@ export function useLayerPanelCategories({
           },
           {
             id: "axis-network",
-            label: "CRINK 축",
-            detail: showAxisNetwork
-              ? isEconomyViewer
-                ? `연결 ${axisNetworkPaths.length.toLocaleString()} · 에너지·제재회피 hybrid`
-                : `연결 ${axisNetworkPaths.length.toLocaleString()} · 외교·군수·하이브리드(군·대리)`
-              : isEconomyViewer
-                ? "꺼짐 · 에너지·제재회피 축"
-                : "꺼짐 · 중·러·이·북 허브·관계선",
-            checked: layerPrefs.showAxisNetwork,
+            label: "CRINK 축 관계망",
+            detail: "지도 선 제거 · 오른쪽 「회랑」 탭에서 텍스트로 봅니다",
+            checked: false,
             onChange: setShowAxisNetwork,
+            disabled: true,
             accent: "emerald",
           },
           {
@@ -1708,21 +1691,19 @@ export function useLayerPanelCategories({
                 {
                   id: "us-dfc-supply",
                   label: "미국 개발금융 투자국",
-                  detail: showUsDfcSupplyChain
-                    ? `호 ${usDfcSupplyPaths.length.toLocaleString()} · DFC Active Projects`
-                    : "꺼짐 · 미국 개발금융 투자 대상국",
-                  checked: layerPrefs.showUsDfcSupplyChain,
+                  detail: "지도 선 제거 · 「회랑」 탭 DFC 목록에서 텍스트로 봅니다",
+                  checked: false,
                   onChange: setShowUsDfcSupplyChain,
+                  disabled: true,
                   accent: "blue",
                 },
                 {
                   id: "bri-trade",
                   label: "일대일로 무역 연결",
-                  detail: showBriTradeConnectivity
-                    ? `호 ${briTradePaths.length.toLocaleString()} · World Bank BRI`
-                    : "꺼짐 · 중국→참여국 운송시간 절감",
-                  checked: layerPrefs.showBriTradeConnectivity,
+                  detail: "지도 선 제거 · 「회랑」 탭 BRI 목록에서 텍스트로 봅니다",
+                  checked: false,
                   onChange: setShowBriTradeConnectivity,
+                  disabled: true,
                   accent: "amber",
                 },
                 {
@@ -1738,11 +1719,10 @@ export function useLayerPanelCategories({
                 {
                   id: "strategic-corridors",
                   label: "전략 물류·육상 회랑",
-                  detail: showStrategicCorridors
-                    ? `경로 ${strategicCorridorPaths.length.toLocaleString()} · ${corridorRankHint}`
-                    : "꺼짐 · INSTC·미들 코리도·TSR (해상 항로와 별개)",
-                  checked: layerPrefs.showStrategicCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭에서 INSTC·미들 코리도·TSR 텍스트",
+                  checked: false,
                   onChange: setShowStrategicCorridors,
+                  disabled: true,
                   accent: "amber",
                 },
               ] satisfies LayerToggleItem[])
@@ -1750,31 +1730,28 @@ export function useLayerPanelCategories({
                 {
                   id: "strategic-corridors",
                   label: "전략 물류·육상 회랑",
-                  detail: showStrategicCorridors
-                    ? `경로 ${strategicCorridorPaths.length.toLocaleString()} · ${corridorRankHint}`
-                    : "꺼짐 · INSTC·미들 코리도·TSR (해상 항로와 별개)",
-                  checked: layerPrefs.showStrategicCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭에서 INSTC·미들 코리도·TSR 텍스트",
+                  checked: false,
                   onChange: setShowStrategicCorridors,
+                  disabled: true,
                   accent: "amber",
                 },
                 {
                   id: "allied-logistics-corridors",
                   label: "동맹 물류 회랑",
-                  detail: showAlliedLogisticsCorridors
-                    ? `경로 ${alliedLogisticsCorridorPaths.length.toLocaleString()} · 인도태평양·걸프·FPDA`
-                    : "꺼짐",
-                  checked: layerPrefs.showAlliedLogisticsCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭 군수·보급 회랑 텍스트",
+                  checked: false,
                   onChange: setShowAlliedLogisticsCorridors,
+                  disabled: true,
                   accent: "blue",
                 },
                 {
                   id: "sanctions-evasion-corridors",
                   label: "제재 회피 회랑",
-                  detail: showSanctionsEvasionCorridors
-                    ? `경로 ${sanctionsEvasionCorridorPaths.length.toLocaleString()} · 제재 회피 강도 지도 근거`
-                    : "꺼짐 · 섀도플릿·원유 프록시",
-                  checked: layerPrefs.showSanctionsEvasionCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭 제재 회피 회랑 텍스트",
+                  checked: false,
                   onChange: setShowSanctionsEvasionCorridors,
+                  disabled: true,
                   accent: "amber",
                 },
                 {

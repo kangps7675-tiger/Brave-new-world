@@ -261,6 +261,7 @@ import type { MobileAppTab } from "@/lib/mobileApp/tabs";
 import type { NewsRef } from "@/lib/news/vesselNews";
 import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
 import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
+import { CorridorTextPanel } from "@/components/globe/CorridorTextPanel";
 import { InternetOutagePanel } from "@/components/globe/InternetOutagePanel";
 import {
   dockLayerFlags,
@@ -8048,6 +8049,17 @@ export function GlobeDashboard({
                     : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
                 content: (
         <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />
+                ),
+              },
+              {
+                id: "corridors",
+                label: labelLanguage === "en" ? "Corridors" : "회랑",
+                title:
+                  labelLanguage === "en"
+                    ? "Strategic corridors · CRINK axis links · BRI · DFC (text list)"
+                    : "전략 회랑 · CRINK 축 관계망 · BRI · DFC (텍스트 목록)",
+                content: (
+                  <CorridorTextPanel lang={labelLanguage} compact={isPhoneUi} flush />
                 ),
               },
               {

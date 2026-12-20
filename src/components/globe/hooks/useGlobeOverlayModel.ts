@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { TransportPath } from "@/data/geoTypes";
 import { deconflictTheaterHtmlOverlays } from "@/lib/htmlOverlayDeconflict";
+import { stripCorridorOverlayPaths } from "@/lib/corridorOverlayPolicy";
 import type { GlobePoint, HtmlOverlayMarker } from "@/components/globe/types";
 
 export type UseGlobeOverlayModelOptions = {
@@ -205,20 +206,16 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
   ]);
 
   const rawGlobePaths = useMemo<TransportPath[]>(
-    () => [
+    // 전략 회랑 계열(점선 회랑·축 관계망·BRI·DFC 호)은 지도에 그리지 않는다 —
+    // 데이터는 오른쪽 「회랑」 탭의 텍스트 목록(`CorridorTextPanel`)으로만 보여 준다.
+    () => stripCorridorOverlayPaths([
       ...visibleDisputeBoundaries,
       ...visibleLsibBoundary,
       ...disputeZonePaths,
       ...frictionWarZonePaths,
       ...eastAsiaAdizPaths,
       ...plaIncursionHeatPaths,
-      ...axisNetworkPaths,
-      ...briTradePaths,
       ...gtaTradePaths,
-      ...strategicCorridorPaths,
-      ...alliedLogisticsCorridorPaths,
-      ...sanctionsEvasionCorridorPaths,
-      ...usDfcSupplyPaths,
       ...crinkInfraPaths,
       ...visibleShipping,
       ...maritimeRoutePaths,
@@ -235,7 +232,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...shipMoveTrailPaths,
       ...(gevTrackPath ? [gevTrackPath] : []),
       ...strategicSupportPaths,
-    ],
+    ]),
     [
       armsEmbargoFramePaths,
       axisNetworkPaths,
