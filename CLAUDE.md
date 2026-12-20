@@ -178,6 +178,10 @@ VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거�
 4. `briefing`/`presentLink` 초안은 스크립트가 자동 생성하지 않는다(TODO 플레이스홀더만
    생성) — 이 문서의 규칙을 따라 LLM이 초안을 잡고 필성이 검수하는 2단계 워크플로를 유지한다.
 
+## 핵심 해역 위성 AIS (2026-12-21)
+
+호르무즈·바브엘만데브·대만해협은 Open Waters가 덮지 못해 0척이 나온다. `DATALASTIC_API_KEY`를 넣으면 수집기가 이 세 곳(`DATALASTIC_CORE_ZONE_IDS`, `src/lib/datalasticAis.ts`)을 다른 구역보다 먼저, `DATALASTIC_CORE_POLL_HOURS`(기본 3시간)마다 부른다(`planZones`). `DATALASTIC_ZONE_SET=core`면 세 곳만 부른다. 키가 없으면 예전과 같다. 업체 비교·크레딧 어림·약관 한계는 `docs/ais-satellite.md`에 있다. 구독은 필성이 정한다.
+
 ## 2026-12-15 첫 화면 정리: 자동 순회·영토분쟁·허브 탭 삭제
 
 상단 띠의 자동 순회(Sentinel), 영토분쟁 탭, 허브 탭과 거기에 딸린 영토분쟁 창·핫스팟 패널·영유권 에피소드 데이터를 지웠다. 묻기 버튼과 AS OF 날짜 바는 지우지 않고 `src/lib/firstScreenChrome.ts`의 플래그(`SHOW_TOP_BAR_ASK_BUTTON`, `SHOW_TIME_SCRUBBER`)로만 숨겼다.
