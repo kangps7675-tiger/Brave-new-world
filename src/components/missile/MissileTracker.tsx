@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import { MISSILE_EVENTS } from "@/data/missileReports";
 import { NkMissileArcGraphic } from "@/components/missile/NkMissileArcGraphic";
 import { ExitLinks } from "@/components/nav/ExitLinks";
@@ -101,8 +102,8 @@ export function MissileTracker() {
         seek(0);
       }
     }
-    if (openArticle && card.sourceUrl) {
-      window.open(card.sourceUrl, "_blank", "noopener,noreferrer");
+    if (openArticle) {
+      openExternalUrl(card.sourceUrl);
     }
   }
 

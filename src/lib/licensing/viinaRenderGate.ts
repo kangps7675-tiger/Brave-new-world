@@ -12,6 +12,7 @@
 
 import { createHmac, timingSafeEqual } from "crypto";
 import { rejectViinaPublicDataApi } from "@/lib/licensing/viinaPolicy";
+import { verifySecretAttempt } from "@/lib/auth/cronAuth";
 
 export const VIINA_GATE_COOKIE = "cv_viina_gate";
 /** 세션 수명 (초) */
@@ -268,5 +269,5 @@ export function isViinaCronAuthorized(request: Request): boolean {
   if (!secret) return false;
   const header = request.headers.get("authorization") || "";
   const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  return safeEqual(bearer, secret);
+  return verifySecretAttempt(request, "viina-cron", bearer, secret);
 }

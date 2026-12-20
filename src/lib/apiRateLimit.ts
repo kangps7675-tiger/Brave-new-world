@@ -103,15 +103,45 @@ export const RATE_PRESETS = {
   trackEvent: { key: "track", limit: 120, windowMs: 60_000 },
   /** 교차 조건 경보 원클릭 해지 — 메일 서버가 대신 부른다, 넉넉히 */
   conditionalAlertsUnsubscribe: { key: "conditional-alerts-unsubscribe", limit: 60, windowMs: 60_000 },
+  /** 관리자 전용 라우트 — 시크릿 추측 폭주·비인가 조회 남용 차단 */
+  adminSensitive: { key: "admin-sensitive", limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitConfig>;
 
+function cleanIp(raw: string | null | undefined): string {
+  const first = (raw ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
+  return first ? first.slice(0, 64) : "";
+}
+
+/**
+ * 레이트리밋 키로 쓸 클라이언트 IP.
+ *
+ * 프록시가 직접 덮어쓰는 헤더만 신뢰한다:
+ *  - `cf-connecting-ip` (Cloudflare) → `x-vercel-forwarded-for` / `x-real-ip` (Vercel)
+ *  - `x-forwarded-for` 는 클라이언트가 넣은 값이 섞일 수 있어 `TRUST_PROXY_HEADERS=true`
+ *    이거나 로컬(비프로덕션)일 때만 본다.
+ * 이전 구현은 `x-forwarded-for` 를 `x-real-ip` 보다 먼저봤고 프로덕션에서도 위조 값을 그대로
+ * 받아 IP당 한도를 헤더 하나로 우회할 수 있었다.
+ */
 export function clientIpFromRequest(request: Request): string {
-  return (
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "unknown"
-  );
+  const cf = cleanIp(request.headers.get("cf-connecting-ip"));
+  if (cf) return cf;
+  const vercel = cleanIp(request.headers.get("x-vercel-forwarded-for"));
+  if (vercel) return vercel;
+  const real = cleanIp(request.headers.get("x-real-ip"));
+  if (real) return real;
+  if (process.env.TRUST_PROXY_HEADERS === "true" || process.env.NODE_ENV !== "production") {
+    const xff = cleanIp(request.headers.get("x-forwarded-for"));
+    if (xff) return xff;
+  }
+  return "unknown";
+}
+
+/** 만료 버킷 정리 — IP를 바꿔가며 Map을 무한히 키우는 메모리 고갈 방지 */
+function sweepExpiredBuckets(now: number): void {
+  if (buckets.size < 512) return;
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
 }
 
 export type RateLimitOk = {
@@ -134,6 +164,7 @@ export function checkIpRateLimit(
   const ip = clientIpFromRequest(request);
   const mapKey = `${config.key}:${ip}`;
   const now = Date.now();
+  sweepExpiredBuckets(now);
   let bucket = buckets.get(mapKey);
   if (!bucket || now >= bucket.resetAt) {
     bucket = { count: 1, resetAt: now + config.windowMs };
@@ -186,4 +217,9 @@ export function enforceIpRateLimit(
 /** vitest 전용 */
 export function __resetRateLimitBucketsForTests(): void {
   buckets.clear();
+}
+
+/** vitest 전용 — 버킷 수 확인 */
+export function __rateLimitBucketCountForTests(): number {
+  return buckets.size;
 }

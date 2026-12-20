@@ -5,6 +5,7 @@
 
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import { resolveTelegramPlace } from "@/lib/telegramPlaceMatch";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 
 /** 공개 스니펫 상한 (아주 긴 글의 절반도 이 이상 안 나감) */
 export const TELEGRAM_SNIPPET_MAX_CHARS = 280;
@@ -51,7 +52,7 @@ export function toPublicTelegramAlert(alert: TelegramAlert): TelegramPublicAlert
       region: alert.region,
       text: alert.text ?? "",
       receivedAt: alert.receivedAt,
-      messageUrl: alert.messageUrl ?? null,
+      messageUrl: safeHttpUrl(alert.messageUrl),
       mediaKind: alert.mediaKind ?? null,
       placeLabel: alert.placeLabel ?? null,
       placeLat: alert.placeLat ?? null,
@@ -72,7 +73,7 @@ export function toPublicTelegramAlert(alert: TelegramAlert): TelegramPublicAlert
     region: alert.region,
     text: snippet,
     receivedAt: alert.receivedAt,
-    messageUrl: alert.messageUrl ?? null,
+    messageUrl: safeHttpUrl(alert.messageUrl),
     mediaKind: alert.mediaKind ?? null,
     placeLabel: hit?.label ?? null,
     placeLat: hit?.lat ?? null,
@@ -86,8 +87,10 @@ export function toPublicTelegramAlerts(alerts: TelegramAlert[]): TelegramPublicA
 }
 
 export function telegramPostUrl(alert: Pick<TelegramAlert, "messageUrl" | "channelUsername">): string | null {
-  if (alert.messageUrl) return alert.messageUrl;
+  const saved = safeHttpUrl(alert.messageUrl);
+  if (saved) return saved;
   const user = alert.channelUsername?.replace(/^@/, "").trim();
   if (!user) return null;
-  return `https://t.me/${user}`;
+  const built = `https://t.me/${encodeURIComponent(user)}`;
+  return safeHttpUrl(built);
 }

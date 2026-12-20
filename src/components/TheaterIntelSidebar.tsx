@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import type { ScoredEvent } from "@/data/eventTiers";
 import { TIER_LABELS } from "@/data/eventTiers";
 import { LocationPinIcon } from "@/components/LocationPinIcon";
@@ -441,7 +442,7 @@ function TheaterNewsRow({
       onFlyToCoords(matched.lat, matched.lng, 0.72);
       return;
     }
-    window.open(item.link, "_blank", "noopener,noreferrer");
+    openExternalUrl(item.link);
   };
 
   return (

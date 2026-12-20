@@ -15,6 +15,11 @@
 
 export const SESSION_COOKIE_NAME = "vg_session";
 export const SESSION_TTL_SECONDS = 24 * 60 * 60;
+/** 정상 토큰은 60여 자다. 이보다 긴 쿠키는 HMAC 계산 전에 끊어 CPU 소진을 막는다. */
+const MAX_SESSION_TOKEN_LENGTH = 256;
+const SESSION_NONCE_RE = /^[A-Za-z0-9_-]{8,32}$/;
+const SESSION_SIG_RE = /^[A-Za-z0-9_-]{43}$/;
+const SESSION_EXP_RE = /^\d{10,16}$/;
 
 /** 있으면 최우선으로 쓰는 전용 시크릿 */
 const SESSION_SECRET_PRIMARY = "SESSION_SIGNING_SECRET";
@@ -118,12 +123,16 @@ export async function verifySessionToken(
   now: number = Date.now(),
   secret?: string | null,
 ): Promise<boolean> {
-  if (!token) return false;
+  if (!token || typeof token !== "string") return false;
+  if (token.length > MAX_SESSION_TOKEN_LENGTH) return false;
   const signingSecret = secret === undefined ? await resolveSessionSigningSecret() : secret;
   if (!signingSecret) return false;
 
   const parts = token.split(".");
   if (parts.length !== 4 || parts[0] !== "v1") return false;
+  if (!SESSION_EXP_RE.test(parts[1]!) || !SESSION_NONCE_RE.test(parts[2]!) || !SESSION_SIG_RE.test(parts[3]!)) {
+    return false;
+  }
   const expiresAt = Number(parts[1]);
   if (!Number.isFinite(expiresAt) || expiresAt <= now) return false;
   // 서명 시각보다 과도하게 먼 미래 만료는 받지 않는다(서명된 값이지만 형식 방어)

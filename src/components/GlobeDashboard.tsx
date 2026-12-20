@@ -1,6 +1,7 @@
 "use client";
 
 import { coerceBootViewerMode } from "@/lib/viewerModePolicy";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import { LAB_UI } from "@/lib/labFlag";
 import {
   buildNewsKeywordCatalog,
@@ -6839,7 +6840,7 @@ export function GlobeDashboard({
         unifiedFlyTo(entry.coord.lat, entry.coord.lng, 0.55);
       }
       if (entry.sourceUrl) {
-        window.open(entry.sourceUrl, "_blank", "noopener,noreferrer");
+        openExternalUrl(entry.sourceUrl);
       }
     },
     [deskItems, selectDeskItem, unifiedFlyTo],
@@ -6848,7 +6849,7 @@ export function GlobeDashboard({
   /** 통합 검색에서 공식 자료를 골랐을 때 — 발행 기관 원문을 새 탭으로 연다(우리가 저장본을 갖고 있어도 원문이 먼저다) */
   const openSearchDoc = useCallback((doc: SearchDoc) => {
     if (!doc.url) return;
-    window.open(doc.url, "_blank", "noopener,noreferrer");
+    openExternalUrl(doc.url);
   }, []);
 
   /**

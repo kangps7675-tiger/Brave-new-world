@@ -3,7 +3,7 @@ import { FRESH_RING_COLOR, TIER_COLORS, isFreshEvent, type ScoredEvent } from "@
 import { GDELT_NEWS_ALERT_LABEL, wrapNewsAlertMarker } from "@/lib/gdeltNewsAlert";
 import { CYBER_WAR_ROOM_THEME } from "@/lib/cyberWarRoomTheme";
 import { getZoomOutScale } from "@/lib/zoomScale";
-import { safeColor, safeNumber } from "@/lib/svgSafe";
+import { safeColor, safeNumber, escapeXml } from "@/lib/svgSafe";
 
 export const TIER_PIN_HEX: Record<EventTier, string> = {
   war: "#ef4444",
@@ -146,7 +146,7 @@ export function createFrictionStageCalloutElement(
   ]
     .filter(Boolean)
     .join(";");
-  el.innerHTML = `<span style="display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;border-radius:999px;background:${badgeBg};font-size:10px">${order}</span><span style="overflow:hidden;text-overflow:ellipsis">${title.replace(/</g, "&lt;")}</span>`;
+  el.innerHTML = `<span style="display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;border-radius:999px;background:${badgeBg};font-size:10px">${order}</span><span style="overflow:hidden;text-overflow:ellipsis">${escapeXml(title)}</span>`;
   el.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();

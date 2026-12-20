@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { clientIpFromRequest, enforceIpRateLimit } from "@/lib/apiRateLimit";
+import { verifySecretAttempt } from "@/lib/auth/cronAuth";
 import {
   COMMENT_LIMITS,
   COMMENT_READ_LIMIT,
@@ -31,12 +32,8 @@ function hasAdminToken(request: Request): boolean {
   const secret = (process.env.CASE_COMMENTS_ADMIN_TOKEN ?? "").trim();
   if (!secret) return false;
   const given = (request.headers.get("x-admin-token") ?? "").trim();
-  if (given.length !== secret.length) return false;
-  let diff = 0;
-  for (let i = 0; i < secret.length; i += 1) {
-    diff |= given.charCodeAt(i) ^ secret.charCodeAt(i);
-  }
-  return diff === 0;
+  if (!given) return false;
+  return verifySecretAttempt(request, "case-comments-admin", given, secret);
 }
 
 /** GET ?caseId= — 사안 하나의 댓글·답글을 시간순으로 */

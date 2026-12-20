@@ -44,6 +44,7 @@ import { sendDeepReportBatch } from "../../../src/lib/insight/deepReportDispatch
 import { createAnthropicNarrativeWriter } from "../../../src/lib/insight/deepReportAiNarrative";
 import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache";
 import { d1TraderSummaryStore } from "../../../src/lib/insight/traderTerminalSummary";
+import { verifyWorkerSecret } from "./secretThrottle";
 
 export { EMAIL_DIGEST_CRON };
 
@@ -53,15 +54,6 @@ const RETRY_GAP_MS = 15 * 60 * 1000;
 const GIVE_UP_MS = 6 * 3_600_000;
 const TOKEN_RE = /^[a-f0-9]{64}$/;
 
-function safeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  const len = Math.max(ab.length, bb.length);
-  let diff = ab.length ^ bb.length;
-  for (let i = 0; i < len; i += 1) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
-  return diff === 0;
-}
 
 type SubRow = {
   email: string;
@@ -1019,7 +1011,7 @@ export async function handleEmailRequest(
     const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     const secret = env.INGEST_CRON_SECRET?.trim() ?? "";
     const allowed = secret
-      ? safeEqual(bearer, secret)
+      ? verifyWorkerSecret(request, "email-digest", bearer, secret)
       : env.ALLOW_UNAUTHENTICATED_INGEST === "true";
     if (!allowed) return json({ error: "unauthorized" }, 401);
     let force = url.searchParams.get("force") === "1";

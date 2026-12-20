@@ -2,6 +2,7 @@ import type { ReconSatelliteMarker } from "@/lib/reconSatellitePropagate";
 import { reconCountryAccent } from "@/lib/reconSatellitePropagate";
 import { isLightTone } from "@/lib/basemapTone";
 import { reconCountryLabel, reconSensorLabel } from "@/lib/reconSatellites";
+import { safeColor } from "@/lib/svgSafe";
 
 export const RECON_SAT_MARKER_ROOT_CLASS = "recon-sat-marker-root";
 
@@ -58,7 +59,8 @@ function ensureStyles() {
   document.head.appendChild(style);
 }
 
-function satIconSvg(color: string): string {
+function satIconSvg(rawColor: string): string {
+  const color = safeColor(rawColor, "#cbd5e1");
   return `<svg class="recon-sat-icon" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <g fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
       <rect x="9" y="9" width="6" height="6" rx="1" fill="${color}" fill-opacity="0.35"/>
@@ -79,7 +81,8 @@ export function createReconSatelliteBadge(
 ): HTMLElement {
   ensureStyles();
   const lang = opts?.lang ?? "ko";
-  const color = reconCountryAccent(sat.country);
+  const rawColor = reconCountryAccent(sat.country);
+  const color = safeColor(rawColor, "#cbd5e1");
   const root = document.createElement("div");
   root.className = RECON_SAT_MARKER_ROOT_CLASS;
   root.dataset.markerId = sat.markerId;

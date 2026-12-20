@@ -10,6 +10,7 @@ import type {
   EnergyAnomalySeverity,
   EnergyFacilityType,
 } from "@/lib/energyAnomaly";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 
 export type EnergyAnomalyHtmlMarker = {
   markerId: string;
@@ -317,16 +318,22 @@ export function createEnergyAnomalyMarkerElement(
   const timeEl = document.createElement("span");
   timeEl.textContent = timeText;
   timeEl.style.cssText = "color:#64748b;font-weight:400;";
-  const link = document.createElement("a");
-  link.href = marker.sourceUrl;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = `${sourceText} ↗`;
-  link.style.cssText = "color:#78a9ff;text-decoration:underline;font-weight:600;";
-  link.setAttribute("aria-label", en ? `Open ${sourceText} source` : `${sourceText} 출처 열기`);
-  link.addEventListener("click", (event) => {
-    event.stopPropagation();
-  });
+  const safeSource = safeHttpUrl(marker.sourceUrl);
+  const anchor = safeSource ? (document.createElement("a") as HTMLAnchorElement) : null;
+  const link: HTMLElement = anchor ?? document.createElement("span");
+  if (anchor && safeSource) {
+    anchor.href = safeSource;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.style.cssText = "color:#78a9ff;text-decoration:underline;font-weight:600;";
+    anchor.setAttribute("aria-label", en ? `Open ${sourceText} source` : `${sourceText} 출처 열기`);
+    anchor.addEventListener("click", (event) => {
+      event.stopPropagation();
+    });
+  } else {
+    link.style.cssText = "color:#c6c6c6;font-weight:400;";
+  }
+  link.textContent = anchor ? `${sourceText} ↗` : sourceText;
   row2.appendChild(summaryEl);
   row2.appendChild(timeEl);
   row2.appendChild(link);

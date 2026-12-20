@@ -20,7 +20,8 @@ describe("전략 거점 마커 — 지구본 배치와 클릭 연결 계약", ()
     expect(src).toContain("createStrategicPostureElement(item, deps.labelLanguage === \"en\" ? \"en\" : \"ko\", {");
     expect(src).toContain("deps.skipNextGlobeClickRef.current = true;");
     expect(src).toContain("deps.flyTo(item.lat, item.lng, 0.72);");
-    expect(src).toContain('window.open(item.sourceUrl, "_blank", "noopener,noreferrer");');
+    // 외부 출처 URL 은 safeHttpUrl 을 거치는 openExternalUrl 로만 연다(javascript: 차단)
+    expect(src).toContain("if (!openExternalUrl(item.sourceUrl)) {");
     expect(src).toContain("deps.openIntelFromCoords(item.lat, item.lng, 0.92);");
   });
 

@@ -1,5 +1,6 @@
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
 import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 export type RawRssItem = {
   title: string;
   link: string;
@@ -250,7 +251,8 @@ export function parseRssXml(xml: string): RawRssItem[] {
 
   for (const block of entries.slice(0, PER_FEED_MAX_ITEMS)) {
     let title = tagContent(block, "title");
-    const link = atomLink(block);
+    // 피드 원문 주소는 http(s) 만 싣는다 — javascript:/data: 링크가 화면·메일로 흐르지 않게.
+    const link = safeHttpUrl(atomLink(block)) ?? "";
     const pubDate =
       tagContent(block, "pubDate") ||
       tagContent(block, "published") ||
@@ -268,6 +270,7 @@ export function parseRssXml(xml: string): RawRssItem[] {
     }
     const source = feedItemSource(block);
     if (!publisher && source.name) publisher = source.name;
+    const sourceUrl = safeHttpUrl(source.url);
 
     items.push({
       title,
@@ -275,7 +278,7 @@ export function parseRssXml(xml: string): RawRssItem[] {
       pubDate,
       category,
       publisher,
-      ...(source.url ? { publisherUrl: source.url } : {}),
+      ...(sourceUrl ? { publisherUrl: sourceUrl } : {}),
       imageUrl: extractImageUrl(block, description),
       imageCaption: extractImageCaption(block, description),
       summary: extractSummary(block, title),

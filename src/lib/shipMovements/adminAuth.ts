@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { safeEqual } from "@/lib/auth/cronAuth";
+import { clientIpFromRequest } from "@/lib/apiRateLimit";
 
 export function shipMovementAdminSecret(): string | null {
   return process.env.SHIP_MOVEMENT_ADMIN_SECRET?.trim() || null;
@@ -7,7 +8,7 @@ export function shipMovementAdminSecret(): string | null {
 
 /** 관리자 시크릿 상수 시간 비교 — 로그인 관문의 타이밍 사이드채널 차단. */
 export function matchesAdminSecret(candidate: string | undefined, secret: string): boolean {
-  if (!candidate) return false;
+  if (typeof candidate !== "string" || !candidate) return false;
   return safeEqual(candidate, secret);
 }
 
@@ -35,12 +36,8 @@ function sweep(now: number) {
 }
 
 export function adminLoginClientKey(request: Request): string {
-  return (
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
+  // 다른 레이트리밋 경로와 같은 신뢰 순서(cf → Vercel 헤더 → 신뢰 프록시)를 쓴다.
+  return clientIpFromRequest(request);
 }
 
 /** 잠금 상태면 남은 초를 반환, 아니면 null. */

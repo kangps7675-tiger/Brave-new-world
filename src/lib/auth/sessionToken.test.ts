@@ -62,6 +62,22 @@ describe("vg_session 서명 토큰", () => {
     expect(await verifySessionToken(farFuture, now + 1_000, "secret-a")).toBe(false);
   });
 
+  it("과도하게 긴 토큰과 형식이 어그러진 토큰은 거부한다", async () => {
+    const now = 1_800_000_000_000;
+    const token = await issueSessionToken(now, "secret-a");
+    expect(token).toBeTruthy();
+    // HMAC 전에 길이 상한으로 끊는다 — 쿠키로 CPU 를 소진시키는 요청 방어
+    const huge = `v1.${now + 1000}.${'a'.repeat(16)}.${'b'.repeat(300)}`;
+    expect(await verifySessionToken(huge, now + 1_000, "secret-a")).toBe(false);
+    expect(await verifySessionToken(`${token}${'x'.repeat(300)}`, now + 1_000, "secret-a")).toBe(false);
+
+    const parts = token!.split(".");
+    // 만료가 숫자가 아니거나 서명 길이가 32바이트(43자)가 아니면 거부
+    expect(await verifySessionToken(`v1.1e12.${parts[2]}.${parts[3]}`, now + 1_000, "secret-a")).toBe(false);
+    expect(await verifySessionToken(`v1.${parts[1]}.${parts[2]}.${parts[3]!.slice(0, 20)}`, now + 1_000, "secret-a")).toBe(false);
+    expect(await verifySessionToken(`v1.${parts[1]}.bad nonce!.${parts[3]}`, now + 1_000, "secret-a")).toBe(false);
+  });
+
   it("Cookie 헤더에서 vg_session 값만 꺼낸다", () => {
     const request = new Request("https://verdictglobe.com/api/translate-text", {
       headers: { cookie: `foo=1; ${SESSION_COOKIE_NAME}=abc.def.ghi.jkl; bar=2` },

@@ -11,6 +11,7 @@ import { d1DeepDraftStore } from "../../../src/lib/insight/deepReportDraftCache"
 import { d1DeepDigestStore } from "../../../src/lib/insight/morningDeepDigest";
 import { normalizeDeepCategories, type DeepReportCategoryId } from "../../../src/lib/deepReportCategories";
 import { loadUkraineEventSummary, type R2BucketLike } from "../../../src/lib/ukraineEvents/store";
+import { verifyWorkerSecret } from "./secretThrottle";
 
 /**
  * 요일별 정기 심층 보고서 크론 — 워커의 D1·Resend를 `runWeeklyDeepReports`의 순서에 끼워 넣는다.
@@ -124,7 +125,9 @@ export async function handleDeepReportRequest(
   const secret = env.INGEST_CRON_SECRET?.trim() ?? "";
   const header = request.headers.get("authorization") || "";
   const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  const allowed = secret ? timingSafeEqual(bearer, secret) : env.ALLOW_UNAUTHENTICATED_INGEST === "true";
+  const allowed = secret
+    ? verifyWorkerSecret(request, "email-deep-report", bearer, secret)
+    : env.ALLOW_UNAUTHENTICATED_INGEST === "true";
   if (!allowed) return json({ error: "unauthorized" }, 401);
 
   let body: { category?: unknown; force?: unknown; dryRun?: unknown; now?: unknown } = {};
@@ -147,15 +150,4 @@ export async function handleDeepReportRequest(
       500,
     );
   }
-}
-
-/** 타이밍 세이프 문자열 비교 (Workers 런타임에서 node:crypto 없이 동작) */
-function timingSafeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  const len = Math.max(ab.length, bb.length);
-  let diff = ab.length ^ bb.length;
-  for (let i = 0; i < len; i += 1) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
-  return diff === 0;
 }

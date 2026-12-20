@@ -125,6 +125,9 @@ export function isInternalServiceApiRequest(request: Request): boolean {
 }
 
 export function isLocalApiRequestHost(request: Request): boolean {
+  // 로컬 개발·Playwright E2E 전용 예외 — 프로덕션에서는 Host/X-Forwarded-Host 를
+  // localhost 로 위조해 읽기 가드를 우회할 수 없게 막는다.
+  if (process.env.NODE_ENV === "production") return false;
   const rawHost = requestHost(request).toLowerCase();
   if (!rawHost) return false;
   const hostname = rawHost.startsWith("[") ? rawHost.slice(0, rawHost.indexOf("]") + 1) : rawHost.split(":")[0]!;
