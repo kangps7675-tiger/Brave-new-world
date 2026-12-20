@@ -182,9 +182,54 @@ describe("buildLeadLagSignals — 받아 온 피드에서만 신호를 센다", 
     expect(chokepoint.tags).toContain("hormuz");
     expect(chokepoint.source).toBe("IMF PortWatch");
     expect(chokepoint.statement).toContain("−23.5%");
+    // 평시 대비 배수 — 최근 7일 평균 45.2 ÷ 30일 평균 59.1
+    expect(chokepoint.baseline).toMatchObject({ status: "ok", windowDays: 30 });
+    if (chokepoint.baseline?.status === "ok") {
+      expect(chokepoint.baseline.multiple).toBeCloseTo(45.2 / 59.1, 2);
+      expect(chokepoint.baseline.zScore).toBeNull();
+    }
+    // 매크로 계열에 이력(history)이 없으면 숫자를 지어내지 않고 기준선 수집 중
+    const macro = signals.find((s) => s.id === "macro:net-liquidity")!;
+    expect(macro.baseline).toMatchObject({ status: "collecting", sampleCount: 0 });
     const bis = signals.find((s) => s.id === "dispatch:fr:2026-123")!;
     expect(bis.badge).toBe("BIS");
     expect(bis.subjects).toContain("china");
+  });
+
+  it("매크로 계열 이력이 있으면 현재 값의 평시 대비 배수·Z를 붙인다", () => {
+    const history = Array.from({ length: 16 }, (_, i) => ({
+      date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+      value: 5.8 + (i % 3) * 0.05,
+    }));
+    const signals = buildLeadLagSignals(
+      raw({
+        macroDesk: {
+          ok: true,
+          indicators: [
+            {
+              id: "liquidity",
+              series: [
+                {
+                  ok: true,
+                  sourceId: "derived-net-liquidity",
+                  value: 6.4,
+                  weeklyChange: -0.12,
+                  date: "2026-12-16",
+                  history,
+                },
+              ],
+            },
+          ],
+        },
+      }),
+      { now: NOW, lang: "ko" },
+    );
+    const macro = signals.find((s) => s.id === "macro:net-liquidity")!;
+    expect(macro.baseline?.status).toBe("ok");
+    if (macro.baseline?.status !== "ok") return;
+    expect(macro.baseline.sampleCount).toBe(15);
+    expect(macro.baseline.multiple).toBeGreaterThan(1);
+    expect(macro.baseline.windowDays).toBe(90);
   });
 
   it("피드가 비면 신호를 지어내지 않는다", () => {

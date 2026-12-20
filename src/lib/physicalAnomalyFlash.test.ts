@@ -327,6 +327,46 @@ describe("물리 신호 — 중복 차단·색·수신함", () => {
     expect(inbox[0]!.relatedAssets).toContain("CL=F");
   });
 
+  it("권역의 평시 대비 배수를 Flash 정보와 수신함에 그대로 싣는다", () => {
+    const baseline = {
+      status: "ok" as const,
+      multiple: 2.8,
+      zScore: 3.1,
+      mean: 0.06,
+      median: 0.05,
+      stdDev: 0.02,
+      current: 0.17,
+      sampleCount: 7,
+      windowDays: 7,
+      minSamples: 5,
+      level: "extreme" as const,
+    };
+    pushFlashAlert(gpsInput({ baseline }), NOW);
+    const banner = getFlashAlertState().banner!;
+    expect(banner.physicalAnomaly?.baseline).toMatchObject({
+      status: "ok",
+      multiple: 2.8,
+      zScore: 3.1,
+      windowDays: 7,
+    });
+    const inbox = getPhysicalFlashInbox();
+    expect(inbox[0]!.baseline).toMatchObject({ status: "ok", multiple: 2.8 });
+  });
+
+  it("에너지 시설 열점의 평시 대비 배수가 Flash 정보로 이어진다", () => {
+    const baseline = {
+      status: "collecting" as const,
+      sampleCount: 3,
+      minSamples: 7,
+      windowDays: 14,
+    };
+    const [input] = buildEnergyAnomalyFlashInputs(
+      { ok: true, anomalies: [facilityAnomaly({ baseline })] },
+      NOW,
+    );
+    expect(input?.physicalAnomaly?.baseline).toEqual(baseline);
+  });
+
   it("참고 노출 자산 문구는 인과를 단정하지 않는다", () => {
     expect(PHYSICAL_ASSET_CAVEAT.ko).toBe("참고 노출 자산 · 직접 인과 미확인");
     expect(PHYSICAL_SIGNAL_CAVEAT.ko).toBe("원인 미확인 · 물리 신호 급증");

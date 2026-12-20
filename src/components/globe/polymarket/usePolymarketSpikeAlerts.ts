@@ -14,6 +14,11 @@ import { SPIKE_RULE_DEFAULT, spikeRuleAllows, type SpikeRule } from "@/lib/polym
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { marketFollowupEntry } from "@/lib/retroactiveFollowup";
 import { trackRetroSignal } from "@/lib/retroactiveFollowupStore";
+import {
+  SPIKE_BASELINE_WINDOW_MS,
+  computeSpikeMoveBaseline,
+} from "@/lib/polymarket/spikeBaseline";
+import type { SignalBaseline } from "@/lib/signalBaseline";
 
 /**
  * 예측 시장 급등·급락 알림 — 목록의 실시간 값 전체를 지켜본다.
@@ -36,6 +41,28 @@ export const SPIKE_CARD_MS = 10_000;
 export const SPIKE_CARD_HOLD_MS = 4_000;
 /** 화면에 겹쳐 두는 카드 수 */
 export const SPIKE_CARD_MAX = 3;
+/** 급변 평시 배수용 24시간 가격 시계열 캐시 — 같은 마켓이 다시 튀면 재사용 */
+const SPIKE_HISTORY_TTL_MS = 3 * 60_000;
+const spikeHistoryCache = new Map<string, { at: number; points: unknown[] }>();
+
+async function loadSpikeHistoryPoints(tokenId: string): Promise<unknown[] | null> {
+  if (!tokenId) return null;
+  const hit = spikeHistoryCache.get(tokenId);
+  if (hit && Date.now() - hit.at < SPIKE_HISTORY_TTL_MS) return hit.points;
+  try {
+    const res = await fetch(
+      `/api/polymarket/history?tokenId=${encodeURIComponent(tokenId)}&interval=1d&pins=0`,
+      { cache: "no-store", signal: AbortSignal.timeout(8_000) },
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { points?: unknown };
+    if (!Array.isArray(json?.points)) return null;
+    spikeHistoryCache.set(tokenId, { at: Date.now(), points: json.points });
+    return json.points;
+  } catch {
+    return null;
+  }
+}
 
 export type PolymarketSpikeAlert = {
   key: string;
@@ -48,6 +75,11 @@ export type PolymarketSpikeAlert = {
    * (`flashBanner.bestBannerCause`). 원인이 아니라 «연관 속보»다 — 카드도 그렇게 쓴다.
    */
   cause: FlashCause | null;
+  /**
+   * 평시 대비 배수 — 24시간 가격 시계열의 5분 변화 표본과 이번 급변 폭을 비교한다.
+   * 아직 확인 중이면 undefined, 시계열을 못 받았으면 null(숫자를 지어내지 않는다).
+   */
+  baseline?: SignalBaseline | null;
 };
 
 export type PolymarketSpikeAlerts = {
@@ -231,6 +263,7 @@ export function usePolymarketSpikeAlerts({
         move,
         shownAt: now,
         cause,
+        baseline: undefined,
       });
       // 급변 순간 연관 속보가 없었으면 «원인 미상 선행신호»로 대기열에 담아 둔다.
       // 나중에 같은 사안의 속보가 뜨면 두 기록을 나란히 묶어 한 번만 다시 알린다.
@@ -266,6 +299,19 @@ export function usePolymarketSpikeAlerts({
         .slice(0, SPIKE_CARD_MAX);
     });
     for (const alert of fresh) armTimer(alert.key, SPIKE_CARD_MS);
+
+    // 평시 대비 배수 — 카드를 띄운 뒤에 그 마켓의 24시간 시계열을 읽어(무료) 칩을 채운다.
+    // 못 받으면 null로 두고 숫자를 지어내지 않는다.
+    for (const alert of fresh) {
+      const key = alert.key;
+      const tokenId = alert.market.tokenId;
+      const windowMs = alert.move.windowMs > 0 ? alert.move.windowMs : SPIKE_BASELINE_WINDOW_MS;
+      void loadSpikeHistoryPoints(tokenId).then((points) => {
+        const baseline: SignalBaseline | null =
+          points == null ? null : computeSpikeMoveBaseline(points, alert.move.delta, { windowMs });
+        setAlerts((list) => list.map((a) => (a.key === key ? { ...a, baseline } : a)));
+      });
+    }
 
     // 바로 열어 달라는 설정이면 가장 크게 움직인 하나만 연다.
     // 이미 다른 창이 떠 있으면 방해하지 않고 카드만 남긴다.

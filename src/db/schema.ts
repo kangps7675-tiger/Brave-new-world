@@ -1894,3 +1894,25 @@ export const verdictTrackCheckpoint = sqliteTable(
     statusIdx: index("idx_vtc_status").on(t.status, t.evaluatedAt),
   }),
 );
+
+/**
+ * 신호별 일별 기준선 표본 (drizzle/0064) — 평시 대비 이상 배수(×N.N) 계산용.
+ *
+ * `metric` 예: `thermal_frp:zaporizhzhia-npp` (시설 반경 30km의 그날 최대 FRP, MW).
+ * 크론 워커가 이미 수집한 무료 자료에서 하루 한 행씩 쌓고, API 라우트가 지난 날들만
+ * 평균·표준편차로 읽어 현재 값과 비교한다. 표본이 모자라면 화면은 「기준선 수집 중」이다.
+ */
+export const signalBaselineDaily = sqliteTable(
+  "signal_baseline_daily",
+  {
+    metric: text("metric").notNull(),
+    /** YYYY-MM-DD (UTC) */
+    day: text("day").notNull(),
+    value: real("value").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.metric, t.day] }),
+    dayIdx: index("idx_signal_baseline_daily_day").on(t.day),
+  }),
+);

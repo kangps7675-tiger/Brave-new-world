@@ -53,6 +53,7 @@ import {
 import { fetchAndUpsertReferenceMonitor } from "./referenceMonitor";
 import { fetchAndUpsertMilitaryExercises } from "./exerciseIngest";
 import { maybeLightBaselineBackfill, runBaselineBackfill } from "./baselineBackfill";
+import { snapshotSignalBaselines } from "./signalBaselineSnapshot";
 import {
   broadcastPush,
   deletePushSubscription,
@@ -641,6 +642,22 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     } catch (error) {
       console.warn(
         "[ingest] daily ranks upsert skipped:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+
+    // 평시 대비 이상 배수(베이스라인) — 이미 받아 둔 FIRMS 행에서 시설별 일별 최대 FRP를 쌓는다(추가 호출 0원).
+    try {
+      const sb = await snapshotSignalBaselines(env.DB);
+      if (sb.rows > 0) {
+        console.log(`[signal-baseline] rows=${sb.rows} facilities=${sb.facilities}`);
+      }
+      if (sb.errors.length > 0) {
+        console.warn(`[signal-baseline] partial: ${sb.errors.join("; ")}`);
+      }
+    } catch (error) {
+      console.warn(
+        "[signal-baseline] snapshot skipped:",
         error instanceof Error ? error.message : error,
       );
     }

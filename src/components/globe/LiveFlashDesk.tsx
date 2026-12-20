@@ -37,6 +37,7 @@ import { CrinkInboxSection } from "@/components/globe/CrinkInboxSection";
 import type { CrinkInboxTag } from "@/data/crinkWatch";
 import { buildCrinkInboxRows, countInboxRowsByTag } from "@/lib/crinkWatch";
 import { zc } from "@/lib/uiStack";
+import { BaselineChip } from "@/components/globe/BaselineChip";
 import { quickCrossAxisStates, quickCrossBadges, type CrossBadge } from "@/lib/dossierCrossVerify";
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
@@ -1048,6 +1049,11 @@ export function LiveFlashDesk({
                       {utcStamp(it.at)} UTC · {it.sourceLabel ?? (en ? "source unknown" : "출처 미확인")} ·{" "}
                       {flashVerdictRule(v, en ? "en" : "ko")}
                     </p>
+                    {it.baseline ? (
+                      <span className="mt-1 block">
+                        <BaselineChip baseline={it.baseline} lang={lang} />
+                      </span>
+                    ) : null}
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro">
                       {hasLoc ? (
                         <button
@@ -1281,6 +1287,11 @@ export function LiveFlashDesk({
                         <span className="mt-1 block truncate font-mono text-micro leading-none text-cv-termMuted">
                           {it.sourceLabel ?? (en ? "Source unknown" : "출처 미확인")}
                         </span>
+                        {it.baseline ? (
+                          <span className="mt-1 block">
+                            <BaselineChip baseline={it.baseline} lang={lang} />
+                          </span>
+                        ) : null}
                         {/* 교차검증 결론 딱지 — 열기 전에 1~2개만, 근거는 사건 파일 안에 있다 */}
                         {intel || crossBadges.length > 0 || marketLink ? (
                           <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-intel-row>

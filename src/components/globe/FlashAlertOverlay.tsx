@@ -28,6 +28,7 @@ import {
   PHYSICAL_ASSET_CAVEAT,
   PHYSICAL_SIGNAL_CAVEAT,
 } from "@/lib/physicalAnomalyFlash";
+import { BaselineChip } from "@/components/globe/BaselineChip";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import {
   formatTickerChangePercent,
@@ -686,6 +687,11 @@ export function BreakingFlashBanner({
           {en ? physical.factEn : physical.factKo}
         </span>
       </span>
+      {physical.baseline ? (
+        <span className="mt-1 block" data-flash-physical-baseline>
+          <BaselineChip baseline={physical.baseline} lang={en ? "en" : "ko"} variant="orange" />
+        </span>
+      ) : null}
       {coords ? (
         <span className="mt-1 block font-mono text-micro leading-none text-cv-text3">
           <span aria-hidden>⌖ </span>

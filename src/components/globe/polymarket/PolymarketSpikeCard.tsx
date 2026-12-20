@@ -11,6 +11,7 @@ import { PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_PAPER, PM_RULE } from "@/compon
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
 import { LineIcon } from "@/components/ui/LineIcon";
+import { BaselineChip } from "@/components/globe/BaselineChip";
 
 /**
  * 급등·급락 알림 카드 — 화면 위쪽 가운데에 떠오른다.
@@ -194,6 +195,19 @@ export function PolymarketSpikeCard({
             </span>
           </div>
         )}
+        {alert.baseline === undefined ? (
+          <div
+            className="mt-1.5 font-mono text-micro"
+            style={{ color: PM_MUTED }}
+            data-polymarket-spike-baseline="checking"
+          >
+            {en ? "Checking baseline…" : "기준선 확인 중…"}
+          </div>
+        ) : alert.baseline ? (
+          <div className="mt-1.5" data-polymarket-spike-baseline>
+            <BaselineChip baseline={alert.baseline} lang={lang} variant="paper" />
+          </div>
+        ) : null}
         <div className="mt-1 flex items-baseline gap-2">
           <span className="font-mono text-xl font-semibold tabular-nums">{formatProbabilityPercent(alert.move.to)}</span>
           <span className="font-mono text-micro tabular-nums" style={{ color: PM_FAINT }}>

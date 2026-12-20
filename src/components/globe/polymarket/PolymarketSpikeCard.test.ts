@@ -124,6 +124,38 @@ describe("PolymarketSpikeCard", () => {
     expect(html).toContain('data-polymarket-spike-trigger="checking"');
   });
 
+  it("평시 대비 배수가 오면 칩으로 보여 주고, 아직이면 확인 중·못 받으면 숨긴다", () => {
+    const withBaseline: PolymarketSpikeAlert = {
+      ...alertWith("spike", 0.042),
+      baseline: {
+        status: "ok",
+        multiple: 2.8,
+        zScore: 3.1,
+        mean: 0.015,
+        median: 0.014,
+        stdDev: 0.004,
+        current: 0.042,
+        sampleCount: 280,
+        windowDays: 1,
+        minSamples: 12,
+        level: "extreme",
+      },
+    };
+    const html = render("ko", withBaseline);
+    expect(html).toContain("평시 대비 ×2.8");
+    expect(html).toContain("Z +3.1");
+    expect(html).toContain("1일 기준");
+    expect(html).toContain('data-signal-baseline="extreme"');
+
+    // 아직 시계열을 읽는 중이면 공백을 숫자로 채우지 않고 «기준선 확인 중»
+    expect(render("ko", alertWith("spike", 0.042))).toContain("기준선 확인 중");
+    // 시계열을 못 받았으면(null) 칩을 아예 그리지 않는다
+    const unavailable: PolymarketSpikeAlert = { ...alertWith("spike", 0.042), baseline: null };
+    const missing = render("ko", unavailable);
+    expect(missing).not.toContain("기준선 확인 중");
+    expect(missing).not.toContain("data-signal-baseline");
+  });
+
   it("보도가 잡히면 출처와 시각을 한 줄로 적는다", () => {
     const html = render("ko", alertWith("spike", 0.042), { kind: "news", text: "속보 뜸 · Reuters 12분 전" });
     expect(html).toContain("속보 뜸 · Reuters 12분 전");

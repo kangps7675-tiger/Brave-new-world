@@ -13,6 +13,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketAssetChange, MARKET_ASSET_GROUPS, marketAssetTone } from "@/lib/marketAssetBoard";
 import { buildTickerCatalysts, relativeAgeLabel } from "@/lib/marketCatalysts";
 import type { LeadLagNewsItem, LeadLagSignal, LeadLagSignalKind } from "@/lib/marketLeadLag";
+import { BaselineChip } from "@/components/globe/BaselineChip";
 import type { OfficialRecord } from "@/lib/officialRecords";
 import { formatTickerPrice, tickerDisplayName, type StockTickerItem } from "@/lib/stockTickers";
 import { zc } from "@/lib/uiStack";
@@ -218,6 +219,11 @@ export function AssetDetailCard({
                       <span className="ml-auto shrink-0 font-mono text-micro text-cv-termMuted">{sig.source}</span>
                     </div>
                     <p className="mt-0.5 text-micro leading-snug text-cv-text2">{sig.detail}</p>
+                    {sig.baseline ? (
+                      <span className="mt-1 block" data-asset-signal-baseline>
+                        <BaselineChip baseline={sig.baseline} lang={en ? "en" : "ko"} />
+                      </span>
+                    ) : null}
                     {sig.at !== null && Number.isFinite(sig.at) ? (
                       <span className="mt-0.5 block font-mono text-micro text-cv-termMuted">
                         {relativeAgeLabel(sig.at, now, en)}

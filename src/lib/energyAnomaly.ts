@@ -14,6 +14,8 @@
  * `src/app/api/layers/energy-anomalies/route.ts`다.
  */
 
+import type { SignalBaseline } from "./signalBaseline";
+
 export const USGS_M45_DAY_URL =
   "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson";
 /** 천층 지진 속보용 — 최근 24시간 규모 2.5+ 전 지구 피드(무료, 키 없음). 깊이 0~5km·규모 4.0+만 쓴다. */
@@ -192,6 +194,11 @@ export type EnergyAnomaly = {
   eventLng: number;
   occurredAt: string;
   sourceUrl: string;
+  /**
+   * 평시 대비 배수 — 열점(thermal)이면 그 시설의 최근 일별 최대 FRP 표본과 현재 FRP를 비교한다.
+   * 지진(seismic)에는 붙이지 않는다. 표본이 모자라면 status:"collecting"(기준선 수집 중).
+   */
+  baseline?: SignalBaseline | null;
 };
 
 export type MajorQuake = {

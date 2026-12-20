@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// 라우트 시험은 상류 응답만 본다. 기준선(D1) 읽기는 신호 기준선 시험에서 따로 검증한다.
+vi.mock("@/lib/signalBaselineStore", () => ({
+  attachEnergyAnomalyBaselines: async (anomalies: unknown[]) => anomalies,
+}));
+
 function usgsFeature(input: {
   id: string;
   mag: number;
