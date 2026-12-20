@@ -1868,6 +1868,22 @@ export const retroactiveFollowupWatches = sqliteTable(
     endpointIdx: index("idx_retro_followup_endpoint").on(t.pushEndpoint),
   }),
 );
+/**
+ * 5분 크론이 선행신호 대기열(`retroactive_followup_watches`)을 마지막으로 훑은 시각 (drizzle/0065).
+ *
+ * 대기열이 비어 있으면 크론이 아무것도 쓰지 않아 「지금 돌고 있는지」를 밖에서 볼 수 없었다.
+ * 크론(`runRetroactiveFollowups`)이 실행 때마다 `id='retro_followup'` 한 줄의 `last_scan_at`을
+ * 덮어쓴다. 표가 없으면(마이그레이션 전) 읽는 쪽은 null을 돌려주고 「스캔 시각 미기록」으로 적는다.
+ */
+export const leadTimeScanState = sqliteTable(
+  "lead_time_scan_state",
+  {
+    id: text("id").primaryKey(),
+    lastScanAt: text("last_scan_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+);
+
 
 /** 체크포인트 채점 — 24시간·7일. 값이 없거나 때가 안 됐으면 행이 없다(0으로 채우지 않는다) */
 export const verdictTrackCheckpoint = sqliteTable(

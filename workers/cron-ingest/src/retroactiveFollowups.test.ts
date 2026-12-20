@@ -120,10 +120,15 @@ type NewsRow = {
   publisher?: string;
   link?: string;
   pubDate: string;
+  trustTier?: number;
+  outletVetted?: boolean;
+  verdict?: { verdict: string; tier1Confirmed?: boolean; independentCount?: number };
 };
 
 type FetchPlan = {
   news?: NewsRow[];
+  stateMedia?: NewsRow[];
+  hero?: NewsRow | null;
   newsStatus?: number;
   pushStatus?: number;
   calls?: string[];
@@ -146,10 +151,10 @@ function stubFetch(plan: FetchPlan = {}) {
       if (status !== 200) return new Response("error", { status });
       return Response.json({
         fetchedAt: new Date(NOW).toISOString(),
-        hero: null,
+        hero: plan.hero ?? null,
         flashHeroes: [],
         verified: plan.news ?? [],
-        stateMedia: [],
+        stateMedia: plan.stateMedia ?? [],
         stats: { total: (plan.news ?? []).length, tier1: 0, tier2: 0, tier3: 0, theaters: {} },
       });
     }
@@ -544,5 +549,119 @@ describe("후속 교차확인 크론 — 창을 닫아 둔 유저에게 웹 푸�
     expect(enMessage.body).toContain("Market odds rose +8.2%p 35m before the same-issue report");
     expect(enMessage.body).toContain("may have been priced in first.");
     expect(enMessage.body).toContain("Possible link (unconfirmed)");
+  });
+
+  it("미검증 후속 속보(Tier 3 stateMedia·단독 verdict·링크 없음)는 푸시를 보내지 않는다", async () => {
+    const { db, sqlite } = makeDb();
+    addPushSub(sqlite);
+    await syncRetroactiveFollowups(
+      db,
+      { clientKey: CLIENT_KEY, pushEndpoint: PUSH_ENDPOINT, lang: "ko", watches: [AMUAY] },
+      NOW,
+    );
+
+    // Tier 3 stateMedia — 국영·당사자 매체 하나뿐이라 검증되지 않았다
+    const tier3 = stubFetch({
+      stateMedia: [
+        {
+          id: "n-state",
+          title: "Fire breaks out at Amuay refinery",
+          titleKo: "아무아이 정유에서 화재",
+          source: "TASS",
+          link: "https://news.test/state-fire",
+          pubDate: new Date(NOW + 40 * 60_000).toISOString(),
+          trustTier: 3,
+        },
+      ],
+    });
+    const noPush = await runRetroactiveFollowups(makeEnv(db), { now: NOW + 45 * 60_000 });
+    expect(noPush.triggered).toBe(0);
+    expect(noPush.pushSent).toBe(0);
+    expect(tier3.pushCalls).toHaveLength(0);
+
+    // 링크(근거 URL)가 빠진 속보도 막는다
+    const noLink = stubFetch({
+      news: [
+        {
+          id: "n-nolink",
+          title: "Fire breaks out at Amuay refinery",
+          titleKo: "아무아이 정유에서 화재",
+          source: "Reuters",
+          pubDate: new Date(NOW + 40 * 60_000).toISOString(),
+        },
+      ],
+    });
+    const stillNone = await runRetroactiveFollowups(makeEnv(db), { now: NOW + 45 * 60_000 });
+    expect(stillNone.triggered).toBe(0);
+    expect(noLink.pushCalls).toHaveLength(0);
+
+    // 단독 보도(solo) verdict는 Tier 2 한 곳뿐이라 막는다
+    const solo = stubFetch({
+      hero: {
+        id: "n-solo",
+        title: "Fire breaks out at Amuay refinery",
+        titleKo: "아무아이 정유에서 폭발·화재",
+        source: "Small Outlet",
+        link: "https://news.test/solo-fire",
+        pubDate: new Date(NOW + 40 * 60_000).toISOString(),
+        trustTier: 2,
+        outletVetted: true,
+        verdict: { verdict: "solo", tier1Confirmed: false, independentCount: 1 },
+      },
+    });
+    const soloRun = await runRetroactiveFollowups(makeEnv(db), { now: NOW + 45 * 60_000 });
+    expect(soloRun.triggered).toBe(0);
+    expect(solo.pushCalls).toHaveLength(0);
+
+    // 워치는 아직 pending — 발동 기록(fired_at)을 남기지 않는다
+    const row = sqlite
+      .prepare(`SELECT fired_at FROM retroactive_followup_watches WHERE watch_id = ?`)
+      .get(AMUAY.id) as { fired_at: string | null };
+    expect(row.fired_at).toBeNull();
+
+    // 이제 검증된 hero(confirmed)가 뜨면 그때 푸시를 보낸다
+    const confirmed = stubFetch({
+      hero: {
+        id: "n-ok",
+        title: "Fire breaks out at Amuay refinery",
+        titleKo: "아무아이 정유에서 폭발·화재",
+        source: "Reuters",
+        link: "https://news.test/ok-fire",
+        pubDate: new Date(NOW + 46 * 60_000).toISOString(),
+        trustTier: 1,
+        outletVetted: true,
+        verdict: { verdict: "confirmed", tier1Confirmed: true, independentCount: 2 },
+      },
+    });
+    const ok = await runRetroactiveFollowups(makeEnv(db), { now: NOW + 50 * 60_000 });
+    expect(ok.triggered).toBe(1);
+    expect(ok.pushSent).toBe(1);
+    expect(confirmed.pushCalls).toHaveLength(1);
+  });
+
+  it("news-stream 파서가 검증 근거(verdict·verified 목록·stateMedia)를 옮긴다", () => {
+    const items = buildRetroNewsFromStream({
+      hero: {
+        id: "h1",
+        title: "Hero",
+        pubDate: new Date(NOW).toISOString(),
+        source: "Reuters",
+        link: "https://news.test/h1",
+        trustTier: 1,
+        outletVetted: true,
+        verdict: { verdict: "confirmed", tier1Confirmed: true, independentCount: 2 },
+      },
+      flashHeroes: [],
+      verified: [
+        { id: "v1", title: "Verified", pubDate: new Date(NOW + 1_000).toISOString(), source: "AP", link: "https://news.test/v1", trustTier: 2 },
+      ],
+      stateMedia: [
+        { id: "s1", title: "State", pubDate: new Date(NOW + 2_000).toISOString(), source: "TASS", link: "https://news.test/s1", trustTier: 3 },
+      ],
+    });
+    const byId = new Map(items.map((it) => [it.id, it]));
+    expect(byId.get("h1")).toMatchObject({ verdict: "confirmed", tier1Confirmed: true, independentCount: 2, trustTier: 1 });
+    expect(byId.get("v1")?.verified).toBe(true);
+    expect(byId.get("s1")?.verified).toBe(false);
   });
 });

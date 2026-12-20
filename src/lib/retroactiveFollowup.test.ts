@@ -18,6 +18,8 @@ import {
   matchRetroEventKeyword,
   parseRetroQueueJson,
   pruneRetroQueue,
+  isRetroMatchVerified,
+  isRetroNewsVerified,
   retroFollowupMatch,
   retroRelationOf,
   scanRetroFollowups,
@@ -39,6 +41,12 @@ function news(over: Partial<RetroNewsItem> & { id: string; title: string; text?:
     lat: null,
     lng: null,
     publishedAt: new Date(over.at ?? NOW + 30 * MIN).toISOString(),
+    // 기본은 검증된 후속 속보 — 미검증 게이트 테스트는 이 값을 일부러 덮는다
+    verdict: "confirmed",
+    tier1Confirmed: true,
+    independentCount: 2,
+    trustTier: 1,
+    outletVetted: true,
     ...over,
   };
 }
@@ -863,5 +871,83 @@ describe("1줄 인사이트 — 가진 값(시간차·거리·키워드·방향)
     const sparse = composeRetroPushMessage(entry, { id: "n-2", title: "보도", source: "AP", at: NOW + 40 * MIN, url: null, publishedAt: null }, "ko", NOW + 40 * MIN);
     expect(sparse.body).toContain("40분 뒤 관련 보도가 나와");
     expect(sparse.body).not.toContain("km");
+  });
+});
+
+
+describe("검증된 후속 속보에만 발동한다 — 미검증은 워치를 소모하지 않는다", () => {
+  it("isRetroNewsVerified — 근거·URL·출처 등급·확인 상태를 가린다", () => {
+    const base = news({ id: "v-base", title: "Iran announces Strait of Hormuz closure", at: NOW + 35 * MIN });
+    expect(isRetroNewsVerified(base)).toBe(true);
+    // 근거·URL·출처 누락
+    expect(isRetroNewsVerified({ ...base, url: null })).toBe(false);
+    expect(isRetroNewsVerified({ ...base, url: "javascript:alert(1)" })).toBe(false);
+    expect(isRetroNewsVerified({ ...base, source: "" })).toBe(false);
+    expect(isRetroNewsVerified({ ...base, title: "  " })).toBe(false);
+    // 단독 보도·자료 없음
+    expect(isRetroNewsVerified({ ...base, verdict: "solo", tier1Confirmed: false, independentCount: 1, trustTier: 2 })).toBe(false);
+    expect(isRetroNewsVerified({ ...base, verdict: "nodata", tier1Confirmed: false, independentCount: 0, trustTier: 2 })).toBe(false);
+    // Tier 3은 Tier 1 교차확인·confirmed 없이는 막는다
+    expect(isRetroNewsVerified({ ...base, verdict: "likely", tier1Confirmed: false, trustTier: 3 })).toBe(false);
+    expect(isRetroNewsVerified({ ...base, verdict: "confirmed", tier1Confirmed: true, trustTier: 3 })).toBe(true);
+    // 데스크 미확인 출처·검증 false
+    expect(isRetroNewsVerified({ ...base, outletVetted: false })).toBe(false);
+    expect(isRetroNewsVerified({ ...base, verified: false })).toBe(false);
+    // 확인 정보가 아예 없는 LiveUA·전언·옛 기록
+    expect(
+      isRetroNewsVerified({
+        title: "t",
+        source: "Liveuamap",
+        url: "https://x.test/1",
+        at: NOW,
+      }),
+    ).toBe(false);
+    // likely + 독립 매체 2곳 이상 / verified 매체 목록 / Tier 1 직접 보도
+    expect(isRetroNewsVerified({ ...base, verdict: "likely", tier1Confirmed: false, independentCount: 2, trustTier: 2 })).toBe(true);
+    expect(isRetroNewsVerified({ ...base, verdict: null, tier1Confirmed: null, independentCount: null, trustTier: undefined, outletVetted: undefined, verified: true })).toBe(true);
+    expect(isRetroNewsVerified({ ...base, verdict: null, tier1Confirmed: null, independentCount: null, trustTier: 1 })).toBe(true);
+    expect(isRetroNewsVerified({ ...base, verdict: null, tier1Confirmed: null, independentCount: null, trustTier: 2 })).toBe(false);
+  });
+
+  it("미검증 속보는 발동하지 않고 pending으로 남는다 — 검증된 속보가 나중에 오면 그때 발동한다", () => {
+    const entry = marketEntry();
+    const unverified = news({
+      id: "n-solo",
+      title: "Iran orders Strait of Hormuz closure after tanker attack",
+      at: NOW + 35 * MIN,
+      verdict: "solo",
+      tier1Confirmed: false,
+      independentCount: 1,
+      trustTier: 2,
+    });
+    const first = scanRetroFollowups([entry], [unverified], NOW + 36 * MIN);
+    expect(first.fired).toHaveLength(0);
+    expect(first.queue[0].status).toBe("pending");
+
+    const verified = news({
+      id: "n-confirmed",
+      title: "Iran orders Strait of Hormuz closure after tanker attack",
+      at: NOW + 40 * MIN,
+    });
+    const second = scanRetroFollowups(first.queue, [verified], NOW + 41 * MIN);
+    expect(second.fired).toHaveLength(1);
+    expect(second.fired[0].news.id).toBe("n-confirmed");
+    expect(second.fired[0].entry.firedNews?.verdict).toBe("confirmed");
+    expect(isRetroMatchVerified(second.fired[0])).toBe(true);
+  });
+
+  it("isRetroMatchVerified — pending 신호·발동 속보와 다른 속보·근거 누락은 막는다", () => {
+    const entry = marketEntry();
+    const hit = news({ id: "n-1", title: "Iran orders Strait of Hormuz closure after tanker attack", at: NOW + 35 * MIN });
+    const fired = scanRetroFollowups([entry], [hit], NOW + 36 * MIN).fired[0];
+    expect(isRetroMatchVerified(fired)).toBe(true);
+    // 아직 pending 상태인 신호
+    expect(isRetroMatchVerified({ ...fired, entry: { ...fired.entry, status: "pending" } })).toBe(false);
+    // 발동한 속보와 다른 속보
+    expect(isRetroMatchVerified({ ...fired, news: { ...fired.news, id: "n-other" } })).toBe(false);
+    // URL 누락·단독 보도
+    expect(isRetroMatchVerified({ ...fired, news: { ...fired.news, url: null } })).toBe(false);
+    expect(isRetroMatchVerified({ ...fired, news: { ...fired.news, verdict: "solo", tier1Confirmed: false, independentCount: 1, trustTier: 2 } })).toBe(false);
+    expect(isRetroMatchVerified(null)).toBe(false);
   });
 });

@@ -834,4 +834,49 @@ describe("militaryPrepositioning — 군사행동·침공 사전 준비 조건 �
       expect(p.query, id).toContain(byId.get(id)!.nameEn);
     }
   });
+
+  it("해안 화약고 지상 AIS 음영(0~1척·스테일)은 가짜 배 없이 UKMTO·NAVAREA·선사 우회로 교차 관측한다", () => {
+    const base = fullSnapshot();
+    const shadow = taiwanRow({
+      ...base,
+      exercises: [],
+      navarea: [navarea(24.6, 119.4, "TAIWAN STRAIT firing")],
+      ukmto: [ukmtoIncident(24.4, 119.6)],
+      // 상선 1척(군함 0척) — 지상 AIS 음영
+      ais: { "fp-taiwan-strait": [aisVessel(24.4, 119.6, { category: "commercial" })] },
+      news: [
+        newsItem({
+          id: "rr1",
+          title: "Hapag-Lloyd reroutes vessels around Taiwan Strait, suspending sailings",
+          link: "https://www.reuters.com/world/asia-pacific/rr1",
+        }),
+      ],
+    });
+    const sea = conditionOf(shadow, "maritime-chokepoint");
+    expect(sea.aisShadow).toBe(true);
+    expect(sea.observed).toBe(true);
+    expect(sea.detailKo).toContain("군함 0척");
+    expect(sea.detailKo).toContain("지상 AIS 음영(1척) — 교차 관측");
+    expect(sea.detailKo).toContain("선사 우회·중단 1건");
+    expect(sea.detailKo).toContain("(NAVAREA·UKMTO·선사 우회·중단)");
+    expect(sea.detailEn).toContain("terrestrial AIS shadow (1)");
+    expect(sea.detailEn).toContain("carrier reroute/suspension 1");
+
+    // 스테일 AIS — 척수가 있어도 음영으로 보고 교차 관측한다
+    const stale = taiwanRow({
+      ...base,
+      exercises: [],
+      navarea: [],
+      ukmto: [],
+      ais: { "fp-taiwan-strait": [aisVessel(24.4, 119.6), aisVessel(24.6, 119.8), aisVessel(24.2, 119.3)] },
+      aisStale: { "fp-taiwan-strait": true },
+      news: [],
+    });
+    const staleSea = conditionOf(stale, "maritime-chokepoint");
+    expect(staleSea.aisShadow).toBe(true);
+    expect(staleSea.detailKo).toContain("지상 AIS 갱신 지연(3척) — 교차 관측");
+
+    // 척수가 넉넉하고 신선하면 음영이 아니다
+    expect(conditionOf(taiwanRow(base), "maritime-chokepoint").aisShadow).toBeUndefined();
+  });
 });

@@ -160,6 +160,16 @@ function PrepConditionRow({ condition, en }: { condition: PrepositioningConditio
       >
         {en ? condition.detailEn : condition.detailKo}
       </p>
+      {condition.aisShadow ? (
+        <p
+          data-prepost-ais-shadow={condition.id}
+          className="mt-0.5 font-mono text-micro leading-snug text-cv-amberText"
+        >
+          {en
+            ? "Terrestrial AIS shadow (0–1 vessels or stale) — cross-observed via UKMTO · NAVAREA · carrier reroute"
+            : "지상 AIS 음영(0~1척 또는 갱신 지연) — UKMTO·NAVAREA·선사 우회로 교차 관측 중"}
+        </p>
+      ) : null}
       <p className="font-mono text-micro text-cv-termMuted">
         [{condition.source}]
         {condition.url ? (
@@ -452,8 +462,8 @@ export function PreConflictRadar({
       {prepositioning ? (
         <p className="mt-1 font-mono text-micro leading-relaxed text-cv-termMuted" data-prepost-method>
           {en
-            ? `Pre-positioning checklist counts only facts observed in the same feeds plus DSCA FMS (Federal Register), US official docs, UKMTO, military-only AIS and ^VIX/^OVX. No baseline is kept for a "surge", so fixed thresholds stand in: heavy airlift ${AIRLIFT_MIN_HEAVY_COUNT}+, naval vessels ${AIS_MILITARY_MIN_COUNT}+, 24h market move ±${MARKET_MOVE_MIN_PP}pp, ^VIX +${VOLATILITY_SPIKE_MIN_PCT["^VIX"]}%, ^OVX +${VOLATILITY_SPIKE_MIN_PCT["^OVX"]}%. AIS does not judge a drop or rerouting. Not a probability.`
-            : `사전 준비 체크리스트는 같은 자료에 DSCA FMS(연방관보)·미 공식문서·UKMTO·군함만 추린 AIS·^VIX/^OVX를 더해 실제로 걸린 사실만 셉니다. 「평소 대비 급증」은 기준선을 보관하지 않아 절대 임계값으로 대신합니다: 수송·급유기 ${AIRLIFT_MIN_HEAVY_COUNT}대 이상, 군함 ${AIS_MILITARY_MIN_COUNT}척 이상, 24h 시장 변동 ±${MARKET_MOVE_MIN_PP}%p, ^VIX +${VOLATILITY_SPIKE_MIN_PCT["^VIX"]}%, ^OVX +${VOLATILITY_SPIKE_MIN_PCT["^OVX"]}%. AIS는 통항량 급감·우회를 판정하지 않습니다. 확률이 아닙니다.`}
+            ? `Pre-positioning checklist counts only facts observed in the same feeds plus DSCA FMS (Federal Register), US official docs, UKMTO, AIS and ^VIX/^OVX. When terrestrial AIS is in shadow (0–1 vessels or stale), the maritime row is cross-observed via UKMTO, NAVAREA and carrier reroute/suspension reports. No baseline is kept for a "surge", so fixed thresholds stand in: heavy airlift ${AIRLIFT_MIN_HEAVY_COUNT}+, naval vessels ${AIS_MILITARY_MIN_COUNT}+, 24h market move ±${MARKET_MOVE_MIN_PP}pp, ^VIX +${VOLATILITY_SPIKE_MIN_PCT["^VIX"]}%, ^OVX +${VOLATILITY_SPIKE_MIN_PCT["^OVX"]}%. AIS does not judge a drop or rerouting. Not a probability.`
+            : `사전 준비 체크리스트는 같은 자료에 DSCA FMS(연방관보)·미 공식문서·UKMTO·AIS·^VIX/^OVX를 더해 실제로 걸린 사실만 셉니다. 지상 AIS가 음영(0~1척 또는 갱신 지연)일 때는 UKMTO·NAVAREA·선사 우회·중단 보도로 교차 관측합니다. 「평소 대비 급증」은 기준선을 보관하지 않아 절대 임계값으로 대신합니다: 수송·급유기 ${AIRLIFT_MIN_HEAVY_COUNT}대 이상, 군함 ${AIS_MILITARY_MIN_COUNT}척 이상, 24h 시장 변동 ±${MARKET_MOVE_MIN_PP}%p, ^VIX +${VOLATILITY_SPIKE_MIN_PCT["^VIX"]}%, ^OVX +${VOLATILITY_SPIKE_MIN_PCT["^OVX"]}%. AIS는 통항량 급감·우회를 판정하지 않습니다. 확률이 아닙니다.`}
         </p>
       ) : null}
     </section>

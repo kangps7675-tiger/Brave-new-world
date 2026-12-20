@@ -67,7 +67,26 @@ export type RetroMarketSpec = {
   tags: string;
 };
 
-export type RetroFollowupNews = {
+/** 속보 확인 상태 — `news/flashVerdict.ts`의 네 칸과 같은 말이다 */
+export type RetroNewsVerdict = "confirmed" | "likely" | "solo" | "nodata";
+
+/**
+ * 후속 속보의 검증 근거. 교차확인 Flash 배너는 **이 근거가 검증된 속보에만** 선다.
+ *  - verdict: 확인(confirmed)·유력(likely)·단독(solo)·자료 없음(nodata)
+ *  - tier1Confirmed: 같은 사안을 1등급 매체가 함께 보도했는가
+ *  - verified: API가 검증된 매체 목록(`verified`, trustTier 1~2)에서 준 속보인가
+ * 옛 저장 기록엔 없을 수 있다 — 없으면 검증되지 않은 것으로 보고 Flash를 띄우지 않는다.
+ */
+export type RetroNewsVerificationFields = {
+  verdict?: RetroNewsVerdict | null;
+  tier1Confirmed?: boolean | null;
+  independentCount?: number | null;
+  trustTier?: 1 | 2 | 3 | number | null;
+  outletVetted?: boolean | null;
+  verified?: boolean | null;
+};
+
+export type RetroFollowupNews = RetroNewsVerificationFields & {
   id: string | null;
   title: string;
   source: string | null;
@@ -112,7 +131,7 @@ export type RetroFollowupEntry = {
 };
 
 /** 새 속보 한 건 — `bannerArrivals`·`/api/news-stream` 어느 쪽에서도 같은 모양으로 만든다 */
-export type RetroNewsItem = {
+export type RetroNewsItem = RetroNewsVerificationFields & {
   id: string;
   title: string;
   /** 매칭 글 — 제목·본문·원문을 합친 것 */
@@ -771,6 +790,86 @@ export function hasRelatedNewsAtSignal(
   );
 }
 
+function isHttpUrl(value: string | null | undefined): boolean {
+  if (typeof value !== "string") return false;
+  const t = value.trim();
+  if (!/^https?:\/\//i.test(t)) return false;
+  try {
+    const u = new URL(t);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 이 후속 속보가 **검증된** 속보인가 — 교차확인 Flash로 올려도 되는지의 단일 기준.
+ *
+ * 막는 것
+ *  - 제목·출처·시각·원문 주소(http/https) 중 하나라도 비면 근거가 없는 속보다.
+ *  - `verdict`가 solo(단독 보도)·nodata(국영·당사자 발언만)면 미검증이다.
+ *  - Tier 3(국영·당사자)는 Tier 1 교차확인이 있거나 confirmed일 때만 통과한다.
+ *  - 데스크가 확인되지 않은 출처(`outletVetted === false`)와 `verified === false`는 막는다.
+ *
+ * 통과하는 것
+ *  - verdict confirmed(독립 두 곳 이상 + Tier 1) 또는 tier1Confirmed.
+ *  - likely이면서 독립 매체가 둘 이상(`independentCount >= 2`).
+ *  - API가 검증 매체 목록에서 줬다(`verified === true`, trustTier 1~2).
+ *  - 1등급 매체(trustTier 1)가 직접 보도했고 데스크 확인을 막지 않았다.
+ * 그 밖의 경우(확인 정보가 아예 없는 LiveUA·전언·옛 기록)는 통과하지 않는다.
+ */
+export function isRetroNewsVerified(
+  news:
+    | (RetroNewsVerificationFields & {
+        title?: string | null;
+        source?: string | null;
+        url?: string | null;
+        at?: number | null;
+      })
+    | null
+    | undefined,
+): boolean {
+  if (!news) return false;
+  if (typeof news.title !== "string" || !news.title.trim()) return false;
+  if (typeof news.source !== "string" || !news.source.trim()) return false;
+  if (!isHttpUrl(news.url)) return false;
+  if (typeof news.at !== "number" || !Number.isFinite(news.at)) return false;
+  if (news.verified === false) return false;
+  const verdict = news.verdict ?? null;
+  if (verdict === "solo" || verdict === "nodata") return false;
+  const tier = typeof news.trustTier === "number" && Number.isFinite(news.trustTier) ? news.trustTier : null;
+  if (tier != null && tier >= 3) {
+    return news.tier1Confirmed === true || verdict === "confirmed";
+  }
+  if (news.outletVetted === false) return false;
+  if (verdict === "confirmed") return true;
+  if (news.tier1Confirmed === true) return true;
+  if (
+    verdict === "likely" &&
+    typeof news.independentCount === "number" &&
+    Number.isFinite(news.independentCount) &&
+    news.independentCount >= 2
+  ) {
+    return true;
+  }
+  if (news.verified === true) return tier == null || tier <= 2;
+  if (tier === 1) return true;
+  return false;
+}
+
+/**
+ * 매칭 한 건이 Flash 배너로 올라가도 되는가.
+ *  - 신호가 아직 pending이거나 발동하지 않았으면 안 된다.
+ *  - 발동한 속보 id와 매칭 속보 id가 다르면 안 된다.
+ *  - 후속 속보가 `isRetroNewsVerified`를 통과해야 한다.
+ */
+export function isRetroMatchVerified(match: RetroFollowupMatch | null | undefined): boolean {
+  if (!match || !match.entry || !match.news) return false;
+  if (match.entry.status !== "fired") return false;
+  if (match.entry.firedNewsId && match.news.id && match.entry.firedNewsId !== match.news.id) return false;
+  return isRetroNewsVerified(match.news);
+}
+
 function toFollowupNews(news: RetroNewsItem): RetroFollowupNews {
   return {
     id: textOrNull(news.id),
@@ -783,6 +882,16 @@ function toFollowupNews(news: RetroNewsItem): RetroFollowupNews {
     text: typeof news.text === "string" && news.text.trim() ? news.text.slice(0, 600) : null,
     lat: finiteCoord(news.lat),
     lng: finiteCoord(news.lng),
+    // 검증 근거 — 나중에 Flash 게이트가 이 값만 보고 판정한다
+    verdict: news.verdict ?? null,
+    tier1Confirmed: typeof news.tier1Confirmed === "boolean" ? news.tier1Confirmed : null,
+    independentCount:
+      typeof news.independentCount === "number" && Number.isFinite(news.independentCount)
+        ? news.independentCount
+        : null,
+    trustTier: typeof news.trustTier === "number" && Number.isFinite(news.trustTier) ? news.trustTier : null,
+    outletVetted: typeof news.outletVetted === "boolean" ? news.outletVetted : null,
+    verified: typeof news.verified === "boolean" ? news.verified : null,
   };
 }
 
@@ -807,7 +916,9 @@ export function scanRetroFollowups(
   const firedById = new Map<string, RetroFollowupEntry>();
   const fired: RetroFollowupMatch[] = [];
   for (const entry of pending) {
-    const hit = ordered.find((item) => retroFollowupMatch(entry, item, now));
+    // 검증된 후속 속보에만 발동한다 — 미검증(pending·단독·Tier3·근거 누락) 속보는
+    // 워치를 소모하지 않고 지나가며, 검증된 속보가 나중에 오면 그때 발동한다.
+    const hit = ordered.find((item) => isRetroNewsVerified(item) && retroFollowupMatch(entry, item, now));
     if (!hit) continue;
     const nextEntry: RetroFollowupEntry = {
       ...entry,

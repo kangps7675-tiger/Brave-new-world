@@ -104,6 +104,31 @@ export type LeadTimeSummary = {
   byKind: LeadTimeKindCounts;
 };
 
+/** 5분 크론이 선행신호 대기열을 훑는 주기(분) — `workers/cron-ingest`의 FAST_ALERT_CRON과 같다 */
+export const LEAD_TIME_SCAN_INTERVAL_MINUTES = 5;
+/** 마지막 스캔 시각이 이보다 오래되면 「가동 중」이라고 적지 않는다 */
+export const LEAD_TIME_LOOP_FRESH_MS = 3 * LEAD_TIME_SCAN_INTERVAL_MINUTES * 60_000;
+
+export type LeadTimeWatchLoop = {
+  /** 지금 후속 속보를 기다리는 고유 선행신호 수(구독자 중복 제거). 저장소를 못 읽었으면 null */
+  activeWatches: number | null;
+  /** 5분 크론이 대기열을 마지막으로 훑은 시각(ISO). 기록이 없으면 null */
+  lastScanAt: string | null;
+  scanIntervalMinutes: number;
+};
+
+export type LeadTimeBaselineState = "collecting" | "active" | "stale" | "unavailable";
+
+export type LeadTimeBaselineStatus = {
+  /** collecting = 아직 0행 · active = 최근 2일 안에 적재 · stale = 적재가 오래됨 · unavailable = 못 읽음 */
+  state: LeadTimeBaselineState;
+  rows: number | null;
+  metrics: number | null;
+  firstDay: string | null;
+  latestDay: string | null;
+  lastWrittenAt: string | null;
+};
+
 export type LeadTimeRecordPayload = {
   ok: boolean;
   fetchedAt: string;
@@ -113,9 +138,75 @@ export type LeadTimeRecordPayload = {
   total: number;
   cases: LeadTimeCase[];
   summary: LeadTimeSummary;
+  /** 지금 돌고 있는 선행 감시 루프 — 발동 0건이어도 이 값으로 가동 여부를 보여 준다 */
+  loop?: LeadTimeWatchLoop;
+  /** 평시 대비 기준선(`signal_baseline_daily`) 수집 상태 */
+  baseline?: LeadTimeBaselineStatus;
   note?: string;
   error?: string;
 };
+
+export function emptyLeadTimeWatchLoop(): LeadTimeWatchLoop {
+  return { activeWatches: null, lastScanAt: null, scanIntervalMinutes: LEAD_TIME_SCAN_INTERVAL_MINUTES };
+}
+
+export function emptyLeadTimeBaseline(): LeadTimeBaselineStatus {
+  return { state: "unavailable", rows: null, metrics: null, firstDay: null, latestDay: null, lastWrittenAt: null };
+}
+
+/** 기준선 집계 → 상태. 기준선 표를 못 읽으면 unavailable, 0행이면 collecting, 최근 2일 안 적재면 active */
+export function classifyLeadTimeBaseline(
+  raw: {
+    rows: number | null;
+    metrics: number | null;
+    firstDay: string | null;
+    latestDay: string | null;
+    lastWrittenAt: string | null;
+  },
+  now: number = Date.now(),
+  freshDays = 2,
+): LeadTimeBaselineStatus {
+  if (raw.rows == null || !Number.isFinite(raw.rows)) return emptyLeadTimeBaseline();
+  if (raw.rows <= 0) {
+    return { ...raw, rows: 0, metrics: raw.metrics ?? 0, state: "collecting" };
+  }
+  let state: LeadTimeBaselineState = "stale";
+  if (raw.latestDay) {
+    const today = new Date(now).toISOString().slice(0, 10);
+    const age = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${raw.latestDay}T00:00:00Z`)) / 86_400_000);
+    if (Number.isFinite(age) && age <= freshDays) state = "active";
+  }
+  return { ...raw, state };
+}
+
+export function leadTimeLoopState(
+  loop: LeadTimeWatchLoop | null | undefined,
+  now: number,
+): "running" | "stale" | "unknown" {
+  if (!loop || !loop.lastScanAt) return "unknown";
+  const at = Date.parse(loop.lastScanAt);
+  if (!Number.isFinite(at)) return "unknown";
+  return now - at <= LEAD_TIME_LOOP_FRESH_MS ? "running" : "stale";
+}
+
+export function leadTimeLoopStateLabel(state: "running" | "stale" | "unknown", en: boolean): string {
+  if (state === "running") {
+    return en
+      ? `24h tracking loop running (every ${LEAD_TIME_SCAN_INTERVAL_MINUTES} min)`
+      : `24시간 추적 루프 가동 중 (${LEAD_TIME_SCAN_INTERVAL_MINUTES}분 주기)`;
+  }
+  if (state === "stale") {
+    return en ? "Tracking loop scan is delayed" : "추적 루프 스캔이 늦어지고 있습니다";
+  }
+  return en ? "No scan time recorded yet" : "스캔 시각은 아직 기록되지 않았습니다";
+}
+
+export function leadTimeBaselineStateLabel(state: LeadTimeBaselineState, en: boolean): string {
+  if (state === "active") return en ? "Collecting daily baseline" : "기준선 적재 중";
+  if (state === "collecting") return en ? "Baseline collecting (0 rows)" : "기준선 수집 중 (0행)";
+  if (state === "stale") return en ? "Baseline loading delayed" : "기준선 적재 지연";
+  return en ? "Baseline unavailable" : "기준선 미확인";
+}
 
 /* ── 작은 도우미 ───────────────────────────────────────────────── */
 
@@ -170,6 +261,8 @@ export function unavailableLeadTimeRecord(now: number = Date.now()): LeadTimeRec
     total: 0,
     cases: [],
     summary: emptyLeadTimeSummary(),
+    loop: emptyLeadTimeWatchLoop(),
+    baseline: emptyLeadTimeBaseline(),
     error: "unavailable",
   };
 }
@@ -361,6 +454,8 @@ export function buildLeadTimeRecord(
     total,
     cases: all.slice(0, limit),
     summary: summarizeLeadTimeCases(all),
+    loop: emptyLeadTimeWatchLoop(),
+    baseline: emptyLeadTimeBaseline(),
   };
 }
 

@@ -17,6 +17,12 @@ import {
   type StraitTransitStatus,
 } from "@/lib/straitTransit";
 import { DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import {
+  aisShadowCrossBrief,
+  aisShadowHeadlineFor,
+  aisShadowTargetForStraitId,
+} from "@/lib/aisShadowCrossObservation";
+import { useAisShadowCrossObservations } from "@/hooks/useAisShadowCrossObservations";
 
 type Props = {
   lang: LabelLanguage;
@@ -85,6 +91,11 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
   const sourceHref = snapshot.sourceUrl ?? STRAIT_TRANSIT_SOURCE_URL;
   const sourceName = snapshot.source ?? STRAIT_TRANSIT_SOURCE;
   const sourceLabel = en ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량";
+  // 핵심 해역 지상 AIS 음영·교차 관측 — 패널을 열 때만 한 번 읽는다
+  const shadowTargetIds = rows
+    .map((s) => aisShadowTargetForStraitId(s.id)?.id)
+    .filter((id): id is string => Boolean(id));
+  const shadowSnapshot = useAisShadowCrossObservations(shadowTargetIds);
 
   return (
     <section
@@ -158,6 +169,14 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
             const rowHref = s.sourceUrl || sourceHref;
             const hasData = s.latestDate != null;
             const replayId = replayStraitIdForTransit(s.id);
+            const shadowTarget = aisShadowTargetForStraitId(s.id);
+            const shadowObs = shadowTarget ? shadowSnapshot.byId[shadowTarget.id] ?? null : null;
+            const shadowTone =
+              shadowObs && (shadowObs.ais.status === "shadow" || shadowObs.ais.status === "stale")
+                ? "text-cv-amberText"
+                : shadowObs && shadowObs.ais.status === "observed"
+                  ? "text-cv-text2"
+                  : "text-cv-termMuted";
             return (
               <li
                 key={s.id}
@@ -265,6 +284,16 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
                   {en ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량"} ↗
                 </a>
                 </div>
+                {shadowSnapshot.loaded && shadowObs ? (
+                  <p
+                    data-strait-ais-shadow={shadowObs.ais.status}
+                    data-strait-cross-observation
+                    className="mt-1 rounded-[2px] border border-cv-termLine/50 bg-cv-termBg/70 px-1.5 py-1 font-mono text-micro leading-snug"
+                  >
+                    <span className={shadowTone}>{aisShadowHeadlineFor(shadowObs, en)}</span>
+                    <span className="text-cv-termMuted"> · {aisShadowCrossBrief(shadowObs, en)}</span>
+                  </p>
+                ) : null}
                 {replayId ? (
                   <StraitReplaySection
                     lang={lang}

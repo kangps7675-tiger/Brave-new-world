@@ -4,7 +4,13 @@ import {
   LEAD_TIME_DEFAULT_LIMIT,
   LEAD_TIME_MAX_CASES,
   buildLeadTimeRecord,
+  classifyLeadTimeBaseline,
+  emptyLeadTimeBaseline,
   emptyLeadTimeSummary,
+  emptyLeadTimeWatchLoop,
+  leadTimeBaselineStateLabel,
+  leadTimeLoopState,
+  leadTimeLoopStateLabel,
   formatAverageLeadTime,
   formatLeadTimeLabel,
   leadTimeCollectingText,
@@ -361,5 +367,62 @@ describe("표기 도우미와 파싱", () => {
     expect(parseFiredNews(JSON.stringify({ title: "No time" }))).toBeNull();
     expect(parseFiredNews("not json")).toBeNull();
     expect(parseFiredNews(null)).toBeNull();
+  });
+});
+
+
+describe("선행 감시 루프 · 기준선 상태 — 0건이어도 실제 가동과 적재를 정직하게 적는다", () => {
+  it("기준선 표를 못 읽으면 unavailable, 0행이면 collecting, 최근 2일 안이면 active, 오래됐으면 stale", () => {
+    expect(classifyLeadTimeBaseline({ rows: null, metrics: null, firstDay: null, latestDay: null, lastWrittenAt: null })).toEqual(
+      emptyLeadTimeBaseline(),
+    );
+    const collecting = classifyLeadTimeBaseline(
+      { rows: 0, metrics: 0, firstDay: null, latestDay: null, lastWrittenAt: null },
+      T0,
+    );
+    expect(collecting.state).toBe("collecting");
+    expect(collecting.rows).toBe(0);
+
+    const active = classifyLeadTimeBaseline(
+      { rows: 120, metrics: 6, firstDay: "2026-12-14", latestDay: "2026-12-19", lastWrittenAt: "2026-12-20T00:10:00Z" },
+      T0,
+    );
+    expect(active.state).toBe("active");
+    expect(active.rows).toBe(120);
+    expect(active.metrics).toBe(6);
+    expect(active.latestDay).toBe("2026-12-19");
+
+    const stale = classifyLeadTimeBaseline(
+      { rows: 40, metrics: 3, firstDay: "2026-12-01", latestDay: "2026-12-10", lastWrittenAt: "2026-12-10T00:10:00Z" },
+      T0,
+    );
+    expect(stale.state).toBe("stale");
+  });
+
+  it("추적 루프 상태 — 최근 스캔이 15분 안이면 running, 오래됐으면 stale, 기록이 없으면 unknown", () => {
+    expect(leadTimeLoopState(emptyLeadTimeWatchLoop(), T0)).toBe("unknown");
+    expect(leadTimeLoopState({ activeWatches: 2, lastScanAt: new Date(T0 - 4 * MIN).toISOString(), scanIntervalMinutes: 5 }, T0)).toBe(
+      "running",
+    );
+    expect(leadTimeLoopState({ activeWatches: 2, lastScanAt: new Date(T0 - 30 * MIN).toISOString(), scanIntervalMinutes: 5 }, T0)).toBe(
+      "stale",
+    );
+    expect(leadTimeLoopStateLabel("running", false)).toContain("24시간 추적 루프 가동 중");
+    expect(leadTimeLoopStateLabel("running", true)).toBe("24h tracking loop running (every 5 min)");
+    expect(leadTimeLoopStateLabel("stale", true)).not.toMatch(/[가-힣]/);
+    expect(leadTimeLoopStateLabel("unknown", true)).not.toMatch(/[가-힣]/);
+    expect(leadTimeBaselineStateLabel("active", false)).toBe("기준선 적재 중");
+    expect(leadTimeBaselineStateLabel("collecting", false)).toBe("기준선 수집 중 (0행)");
+    for (const state of ["collecting", "active", "stale", "unavailable"] as const) {
+      expect(leadTimeBaselineStateLabel(state, true)).not.toMatch(/[가-힣]/);
+    }
+  });
+
+  it("발동 0건 응답에도 loop·baseline 자리가 있고 지어낸 값이 없다", () => {
+    const payload = buildLeadTimeRecord([], { limit: 50, now: T0 });
+    expect(payload.loop).toEqual(emptyLeadTimeWatchLoop());
+    expect(payload.loop?.activeWatches).toBeNull();
+    expect(payload.loop?.lastScanAt).toBeNull();
+    expect(payload.baseline).toEqual(emptyLeadTimeBaseline());
   });
 });

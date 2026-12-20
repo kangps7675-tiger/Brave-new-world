@@ -825,3 +825,21 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - **붙인 곳**: A4 공식 원문 창(`OfficialRecordA4Modal`) 머리말 도장(기존 `PRIMARY OFFICIAL RECORD // …` 도장을 바꿈)·「1등급 공식 원문 · A4」 줄 카드(`OfficialRecordsStrip`)·공식 문서 카드(`OfficialDocCard`)·사건 파일 「연관 근거」 1차 발표 묶음과 출처 각주·교차검증 축(`DossierCrossVerify`)·상황실 「1차 원문 근거」(`CrinkWatchWindow`)·첩보전 「공개 1차 근거」와 기관 수장 근거(`EspionageModal`). 사건 파일 보도·싱크탱크 묶음과 일반 매체 출처에는 달지 않는다.
 - **검증**: `src/lib/primaryRecordSource.test.ts`가 공식·비공식 호스트와 상황실·첩보전 실제 데이터를, `src/components/ui/PrimaryRecordBadge.test.ts`가 SSR 문구·링크·금지 표시·각 화면 적용을 지킨다.
 - **한계**: 실제 브라우저 화면(특히 A4 머리말 3줄 도장과 좁은 줄 카드 높이)은 보지 못했다(샌드박스에 WebGL 없음). 판별은 호스트 기준이라 정부가 아닌 새 도메인이나 정부 산하 기관의 별도 도메인은 목록에 넣기 전까지 배지가 빠진다(단정하지 않는 쪽을 택했다). `thebulletin.org`와 국영 통신(AA·WAM·QNA·신화)은 공식 원문으로 넣지 않았다.
+
+## 핵심 해역 지상 AIS 음영은 교차 관측으로 덮는다 (2026-12-21)
+
+호르무즈·바브엘만데브(홍해)·대만해협·수에즈·믈라카는 무료 지상 AIS 수신국이 드물어 0~1척으로 비는 시간대가 있다. 그 자리에 가짜 선박을 채우지 않고 「지상 AIS 음영(N척) — 교차 관측 가동 중」이라고 적은 뒤, 이미 받는 무료 신호를 한데 묶어 보여 준다.
+- 계산은 `src/lib/aisShadowCrossObservation.ts`가 한다. 핵심 해역 다섯 곳의 상자는 `aisSampling.CHOKEPOINT_BOXES`와 같고, AIS가 0~1척이거나 스테일이면 음영이다. UKMTO(최근 72시간)·NAVAREA·IMF PortWatch(`/api/portwatch` 통과량)·GPS 재밍(`/api/gps-jam`)·선사 우회·중단 트리거(#1042 `classifyTraderTrigger`, 이 해역 제목이 붙은 것만)를 모은다. 자료를 못 받은 갈래는 0이 아니라 「미수신」으로 적는다.
+- 화면은 `src/components/globe/AisShadowCrossObservationCard.tsx`(초크포인트 카드 `AnalysisPanel`과 `/chokepoints/<slug>`의 `ChokepointLive`)와 `src/components/globe/StraitTransitPanel.tsx`(해협 카드 줄의 한 줄 요약)다. 자료는 `src/hooks/useAisShadowCrossObservations.ts`가 무료 공개 라우트만 골라 한 번씩 읽는다. 데모 표본은 실측이 아니므로 버린다.
+- `/api/ais` 응답에는 실제 선박 목록에서 센 `chokepointShadow`(해역별 척수·음영 여부)가 붙는다. 데모 응답은 빈 배열이다.
+- `militaryPrepositioning.ts`의 `maritime-chokepoint` 조건은 해안 화약고의 AIS 표본이 0~1척이거나 스테일이면 `aisShadow: true`를 달고 「지상 AIS 음영(N척) — 교차 관측」이라고 적는다. 선사 우회·중단 보도도 이 조건의 관측 근거로 센다. `PreConflictRadar`는 `data-prepost-ais-shadow` 줄로 이를 보여 준다.
+- 한계: 교차 관측은 선박 위치가 아니다. 검사한 해역만 다룬다. 선사 우회 트리거 판별은 #1042의 신뢰 매체·공식 발표 필터를 그대로 쓴다.
+
+## 선행 감시 루프 가시화와 교차확인 Flash 검증 게이트 (2026-12-21)
+
+선행 적중 기록(`#1009`)이 0건인 초기에도 추적 루프가 실제로 돌고 있음을 보여 주고, 교차확인 Flash는 검증된 후속 속보에만 띄운다.
+- `/api/lead-time-record` 응답에 `loop`(감시 중인 고유 선행신호 수 `activeWatches`, 최근 스캔 시각 `lastScanAt`, 5분 주기)와 `baseline`(`signal_baseline_daily`의 행·지표 수, 최신일, 적재 상태)이 붙는다. `LeadTimeTrackRecordBoard`가 요약 아래 띠로 그린다. 최근 스캔이 15분을 넘거나 기록이 없으면 「가동 중」이라고 적지 않는다.
+- 스캔 시각은 `lead_time_scan_state`(drizzle/0065)에 5분 크론(`recordLeadTimeScan`)이 한 줄로 남긴다. 표가 없으면(마이그레이션 전) null로 두고 「스캔 시각은 아직 기록되지 않았습니다」라고 적는다. 원격 D1에는 `npm run db:migrate:remote`로 0065를 적용한다.
+- 교차확인 Flash 게이트는 `retroactiveFollowup.ts`의 `isRetroNewsVerified`·`isRetroMatchVerified` 하나다. 제목·출처·시각·http(s) 원문 주소가 있어야 하고, 단독 보도(`solo`)·자료 없음(`nodata`)·Tier 3 단독·데스크 미확인 출처·검증 정보가 없는 LiveUA·전언·옛 기록은 막는다. 통과는 `confirmed`, `tier1Confirmed`, 독립 매체 둘 이상 `likely`, `verified: true`(trustTier 1~2), Tier 1 직접 보도다.
+- `retroMatchToFlashInput`은 미검증 매칭에 null을 돌려주고, `pushFlashAlert`도 미검증 `retroactive` 입력을 일반 속보 배너로 내려보내지 않고 버린다. `scanRetroFollowups`와 크론 `runRetroactiveFollowups`는 검증된 후속 속보에만 발동한다. 미검증 속보는 워치를 소모하지 않고 pending으로 남으며, 감시 루프 모달·`activeWatches`에서만 보인다.
+- 속보 데스크 `StackItem`(`incidentStack/build.ts`)은 기사 원본의 `verdict`·trustTier·outletVetted를 `flashVerdict`·`flashTier1Confirmed`·`flashIndependentCount`·`trustTier`·`outletVetted`로 옮긴다. `GlobeDashboard`의 `bannerArrivals`가 이를 감시자에 넘기고, 크론 쪽은 `buildRetroNewsFromStream`이 `/api/news-stream`의 `hero`·`flashHeroes`·`verified`·`stateMedia`에서 같은 근거를 읽는다.

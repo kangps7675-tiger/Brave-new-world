@@ -10,8 +10,13 @@ import {
   LEAD_TIME_COLLECTING,
   formatAverageLeadTime,
   formatLeadTimeLabel,
+  leadTimeBaselineStateLabel,
+  leadTimeLoopState,
+  leadTimeLoopStateLabel,
+  type LeadTimeBaselineStatus,
   type LeadTimeCase,
   type LeadTimeRecordPayload,
+  type LeadTimeWatchLoop,
 } from "@/lib/leadTimeRecord";
 
 /**
@@ -137,13 +142,99 @@ export type LeadTimeRecordBoardProps = {
   failed: boolean;
   en: boolean;
   onRetry?: () => void;
+  /** 테스트용 현재 시각 — 「최근 스캔」이 지금 돌고 있는지 판정할 때 쓴다 */
+  now?: number;
 };
+
+function formatScanClock(iso: string | null, en: boolean): string {
+  if (!iso) return en ? "not recorded" : "미기록";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return en ? "not recorded" : "미기록";
+  return formatClock(ms, en);
+}
+
+function baselineDetail(baseline: LeadTimeBaselineStatus | undefined, en: boolean): string {
+  if (!baseline || baseline.rows == null) {
+    return en ? "Baseline table unreadable" : "기준선 표를 읽지 못함";
+  }
+  if (baseline.rows <= 0) {
+    return en ? "0 rows so far" : "아직 0행";
+  }
+  const parts = [
+    en ? `${baseline.rows} rows` : `${baseline.rows}행`,
+    en ? `${baseline.metrics ?? 0} metrics` : `${baseline.metrics ?? 0}지표`,
+    en ? `latest ${baseline.latestDay ?? "—"}` : `최신 ${baseline.latestDay ?? "—"}`,
+  ];
+  return parts.join(" · ");
+}
+
+/** 「지금 돌고 있는 추적 루프」 띠 — 발동 0건이어도 감시 중인 신호 수·최근 스캔·기준선 상태를 보여 준다 */
+function WatchLoopStrip({
+  loop,
+  baseline,
+  en,
+  now,
+}: {
+  loop: LeadTimeWatchLoop | undefined;
+  baseline: LeadTimeBaselineStatus | undefined;
+  en: boolean;
+  now: number;
+}) {
+  const state = leadTimeLoopState(loop, now);
+  const baselineState = baseline?.state ?? "unavailable";
+  return (
+    <div
+      data-lead-time-loop
+      data-lead-time-loop-state={state}
+      className="grid grid-cols-1 gap-2 border-b border-cv-termLine bg-cv-termBg px-3 py-2.5 sm:grid-cols-3"
+    >
+      <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2.5 py-2">
+        <p className="font-mono text-micro uppercase tracking-[0.08em] text-cv-termMuted">
+          {en ? "Signals under watch" : "감시 중인 선행신호"}
+        </p>
+        <p data-lead-time-active-watches className="mt-0.5 font-mono text-body font-semibold tabular-nums text-cv-termText">
+          {loop?.activeWatches == null ? "—" : en ? `${loop.activeWatches}` : `${loop.activeWatches}건`}
+        </p>
+        <p data-lead-time-loop-note className="mt-0.5 text-micro leading-snug text-cv-termMuted">
+          {leadTimeLoopStateLabel(state, en)}
+        </p>
+      </div>
+      <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2.5 py-2">
+        <p className="font-mono text-micro uppercase tracking-[0.08em] text-cv-termMuted">
+          {en ? "Last scan" : "최근 스캔"}
+        </p>
+        <p data-lead-time-last-scan className="mt-0.5 font-mono text-caption font-semibold tabular-nums text-cv-termText">
+          {formatScanClock(loop?.lastScanAt ?? null, en)}
+        </p>
+        <p className="mt-0.5 text-micro leading-snug text-cv-termMuted">
+          {en
+            ? `every ${loop?.scanIntervalMinutes ?? 5} min`
+            : `${loop?.scanIntervalMinutes ?? 5}분마다 후속 속보와 대조`}
+        </p>
+      </div>
+      <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2.5 py-2">
+        <p className="font-mono text-micro uppercase tracking-[0.08em] text-cv-termMuted">
+          {en ? "Baseline collection" : "기준선 수집"}
+        </p>
+        <p
+          data-lead-time-baseline={baselineState}
+          className="mt-0.5 font-mono text-caption font-semibold text-cv-termText"
+        >
+          {leadTimeBaselineStateLabel(baselineState, en)}
+        </p>
+        <p data-lead-time-baseline-detail className="mt-0.5 font-mono text-micro leading-snug text-cv-termMuted">
+          {baselineDetail(baseline, en)}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /**
  * 창 안쪽 — 순수 표시부(값은 밖에서 온다). 0건·실패·목록 세 상태를 정직하게 가른다.
  * 테스트가 이 컴포넌트를 그대로 그려 확인한다.
  */
-export function LeadTimeRecordBoard({ data, loading, failed, en, onRetry }: LeadTimeRecordBoardProps) {
+export function LeadTimeRecordBoard({ data, loading, failed, en, onRetry, now }: LeadTimeRecordBoardProps) {
   if (loading) {
     return (
       <div data-lead-time-loading className="px-4 py-6 text-caption text-cv-termText2">
@@ -180,6 +271,8 @@ export function LeadTimeRecordBoard({ data, loading, failed, en, onRetry }: Lead
 
   const summary = data.summary;
   const zero = data.total === 0 || data.status === "collecting";
+  const nowMs = typeof now === "number" && Number.isFinite(now) ? now : Date.now();
+  const activeWatches = data.loop?.activeWatches;
 
   return (
     <div data-lead-time-board data-lead-time-status={data.status}>
@@ -213,6 +306,8 @@ export function LeadTimeRecordBoard({ data, loading, failed, en, onRetry }: Lead
         </div>
       </div>
 
+      <WatchLoopStrip loop={data.loop} baseline={data.baseline} en={en} now={nowMs} />
+
       {zero ? (
         <div data-lead-time-zero className="px-4 py-6">
           <p className="text-body font-semibold text-cv-termText">
@@ -220,8 +315,12 @@ export function LeadTimeRecordBoard({ data, loading, failed, en, onRetry }: Lead
           </p>
           <p className="mt-1 text-caption leading-snug text-cv-termText2">
             {en
-              ? "A row appears here when an earlier signal is actually matched to a follow-up report. No matched records yet."
-              : "선행신호가 후속 속보와 실제로 매칭되면 여기에 한 줄씩 쌓입니다. 지금은 아직 매칭된 기록이 없습니다."}
+              ? activeWatches != null
+                ? `${activeWatches} earlier signal(s) are matched against follow-up reports every ${data.loop?.scanIntervalMinutes ?? 5} minutes. Each match appears here.`
+                : "A row appears here when an earlier signal is actually matched to a follow-up report. No matched records yet."
+              : activeWatches != null
+                ? `지금 ${activeWatches}건의 선행신호를 ${data.loop?.scanIntervalMinutes ?? 5}분마다 후속 속보와 대조하고 있습니다. 맞으면 여기에 한 줄씩 쌓입니다.`
+                : "선행신호가 후속 속보와 실제로 매칭되면 여기에 한 줄씩 쌓입니다. 지금은 아직 매칭된 기록이 없습니다."}
           </p>
         </div>
       ) : (

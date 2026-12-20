@@ -11,10 +11,15 @@
 
 import {
   LEAD_TIME_ROW_LIMIT,
+  LEAD_TIME_SCAN_INTERVAL_MINUTES,
   buildLeadTimeRecord,
+  classifyLeadTimeBaseline,
+  emptyLeadTimeBaseline,
   normalizeLeadTimeLimit,
+  type LeadTimeBaselineStatus,
   type LeadTimeRawRow,
   type LeadTimeRecordPayload,
+  type LeadTimeWatchLoop,
 } from "../../../src/lib/leadTimeRecord";
 
 export type LeadTimeDbRow = {
@@ -23,6 +28,69 @@ export type LeadTimeDbRow = {
   fired_at: string | null;
   fired_news_json: string | null;
 };
+
+/** 지금 후속 속보를 기다리는 고유 선행신호 수 — 구독자 중복을 걷어낸다. 표가 없으면 null */
+export async function readActiveWatchesCount(db: D1Database, now: number): Promise<number | null> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT COUNT(DISTINCT watch_id) AS n
+         FROM retroactive_followup_watches
+         WHERE enabled = 1 AND fired_at IS NULL AND expires_at > ?1`,
+      )
+      .bind(new Date(now).toISOString())
+      .first<{ n: number }>();
+    return row ? Number(row.n) : 0;
+  } catch {
+    return null;
+  }
+}
+
+/** 5분 크론이 대기열을 마지막으로 훑은 시각. 표가 없으면 null */
+export async function readLastScanAt(db: D1Database): Promise<string | null> {
+  try {
+    const row = await db
+      .prepare(`SELECT last_scan_at FROM lead_time_scan_state WHERE id = 'retro_followup'`)
+      .first<{ last_scan_at: string }>();
+    return row?.last_scan_at ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** `signal_baseline_daily` 적재 상태. 표가 없으면 unavailable */
+export async function readBaselineStatus(db: D1Database, now: number): Promise<LeadTimeBaselineStatus> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) AS rows,
+                COUNT(DISTINCT metric) AS metrics,
+                MIN(day) AS firstDay,
+                MAX(day) AS latestDay,
+                MAX(updated_at) AS lastWrittenAt
+         FROM signal_baseline_daily`,
+      )
+      .first<{
+        rows: number;
+        metrics: number;
+        firstDay: string | null;
+        latestDay: string | null;
+        lastWrittenAt: string | null;
+      }>();
+    return classifyLeadTimeBaseline(
+      {
+        rows: Number(row?.rows ?? 0),
+        metrics: Number(row?.metrics ?? 0),
+        firstDay: row?.firstDay ?? null,
+        latestDay: row?.latestDay ?? null,
+        lastWrittenAt: row?.lastWrittenAt ?? null,
+      },
+      now,
+    );
+  } catch {
+    return emptyLeadTimeBaseline();
+  }
+}
 
 /** 발동한 줄만 최신순으로 읽어 공개 Track Record 응답을 만든다. 표가 없으면 throw */
 export async function readLeadTimeRecord(
@@ -47,5 +115,15 @@ export async function readLeadTimeRecord(
     firedAt: row.fired_at,
     firedNewsJson: row.fired_news_json,
   }));
-  return buildLeadTimeRecord(rows, { limit, now });
+  const [activeWatches, lastScanAt, baseline] = await Promise.all([
+    readActiveWatchesCount(db, now),
+    readLastScanAt(db),
+    readBaselineStatus(db, now),
+  ]);
+  const loop: LeadTimeWatchLoop = {
+    activeWatches,
+    lastScanAt,
+    scanIntervalMinutes: LEAD_TIME_SCAN_INTERVAL_MINUTES,
+  };
+  return { ...buildLeadTimeRecord(rows, { limit, now }), loop, baseline };
 }
