@@ -1,5 +1,6 @@
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NextResponse } from "next/server";
+import { CDN_CACHE, cdnOnlyCacheHeaders } from "@/lib/httpCacheHeaders";
 import {
   emptyVideoPayload,
   parseLangParam,
@@ -36,6 +37,7 @@ export async function GET(req: Request) {
 
     const headers: Record<string, string> = {
       "Cache-Control": "public, max-age=120, stale-while-revalidate=300",
+      ...(payload.items?.length ? cdnOnlyCacheHeaders(CDN_CACHE.videoNews) : {}),
       "X-Video-News-Source": source,
     };
     if (typeof ageMs === "number") headers["X-Video-News-Age-Ms"] = String(ageMs);

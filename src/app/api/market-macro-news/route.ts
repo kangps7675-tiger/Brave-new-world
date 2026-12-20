@@ -7,6 +7,7 @@ import {
 } from "@/lib/news/marketMacroNews";
 import { parseLangParam, resolveNewsStream } from "@/lib/news/newsStreamService";
 import { NextResponse } from "next/server";
+import { CDN_CACHE, cdnOnlyCacheHeaders } from "@/lib/httpCacheHeaders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +48,8 @@ export async function GET(req: Request) {
       "Cache-Control": pending
         ? "no-store"
         : "public, max-age=60, stale-while-revalidate=120",
+      // 급보(urgent)가 실리는 응답이라 엣지는 news-stream과 같은 20초만 든다
+      ...(pending ? {} : cdnOnlyCacheHeaders(CDN_CACHE.newsStream)),
     };
     if (pending) headers["X-News-Pending"] = "1";
 
