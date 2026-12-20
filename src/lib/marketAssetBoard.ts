@@ -8,6 +8,7 @@
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StockTickerItem } from "@/lib/stockTickers";
+import { quoteAsOfLabel } from "@/lib/quoteFreshness";
 import { companyThemeSymbols } from "@/lib/themeCompanyAssets";
 
 export type MarketAssetGroupId = "futures" | "options" | "fx" | "defense";
@@ -141,6 +142,21 @@ export function formatMarketAssetChange(changePercent: number | null | undefined
   const abs = Math.abs(rounded).toFixed(2);
   if (rounded > 0) return { direction: "up", arrow: "▲", text: `+${abs}%` };
   return { direction: "down", arrow: "▼", text: `-${abs}%` };
+}
+
+/**
+ * 행 하나의 등락 표기. 서버가 묵은 값이라고 표시한 행(`stale`)은 등락률 대신 기준일을 적는다 —
+ * 며칠 전 값을 「전일 대비」처럼 보이게 하지 않는다(`quoteFreshness.ts`).
+ */
+export function formatMarketAssetChangeFor(
+  row: Pick<StockTickerItem, "changePercent" | "stale" | "asOf">,
+  lang: LabelLanguage,
+): MarketAssetChange {
+  if (row.stale) {
+    const label = quoteAsOfLabel(row.asOf, lang === "en");
+    if (label) return { direction: "none", arrow: "", text: label };
+  }
+  return formatMarketAssetChange(row.changePercent);
 }
 
 export function marketAssetTone(direction: MarketAssetDirection): MarketAssetTone {

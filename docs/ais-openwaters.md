@@ -15,7 +15,7 @@ AIS 수집을 Open Waters AIS(openwaters.io)로 옮겼다. MarineTraffic·Datala
 
 코드
 
-- `workers/cron-ingest/src/aisAreas.ts` — 해역 상자와 면적 배치. 상자를 등급(`chokepoint`·`world`)으로 나누고, 면적 상한에 맞춰 띠로 자른 뒤 빈 자리에 채워 넣는다.
+- `workers/cron-ingest/src/aisAreas.ts` — 해역 상자와 면적 배치. 상자를 등급(`core`·`chokepoint`·`world`)으로 나누고, 면적 상한에 맞춰 띠로 자른 뒤 빈 자리에 채워 넣는다. `core`(호르무즈·바브엘만데브·대만해협)는 매 회차 맨 먼저, `chokepoint`는 자리보다 많으면 회차마다 돌아가며 부른다(2026-12-20).
 - `workers/cron-ingest/src/openwatersAis.ts` — Open Waters 스냅숏 수집과 feature → `ais_vessels` 행 변환.
 - `workers/cron-ingest/src/aisRows.ts` — 두 원천이 같은 선종 표기·분류를 쓰도록 뽑아 둔 공통부.
 - `workers/cron-ingest/src/ais.ts` — 원천 선택. aisstream 스트림 코드는 레거시 폴백으로만 남긴다.

@@ -2,7 +2,7 @@
  * RSS·GDELT 뉴스 스트림 빌드.
  * Telegram OSINT는 절대 포함하지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
-import { computeFlashVerdict } from "@/lib/news/flashVerdict";
+import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import {
   ALL_NEWS_FEEDS,
   feedsForPackages,
@@ -19,7 +19,7 @@ import {
 import { enrichNewsStreamImages } from "@/lib/news/enrichArticleImage";
 import { dropRepeatedImages } from "@/lib/news/imageRepeat";
 import { hasLampPhoto } from "@/lib/news/lampThumbnail";
-import { classifyMediaTier } from "@/lib/news/mediaTiers";
+import { classifyMediaTier, extractHostname, isNonDeskHost, isVettedOutlet } from "@/lib/news/mediaTiers";
 import { fetchNewfeedsIranNewsItems } from "@/lib/news/newfeedsIranNews";
 import { isIranRelatedBreakingText } from "@/lib/news/breakingFlashNarrative";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
@@ -87,22 +87,48 @@ function parseAgeMinutes(pubDate: string): number {
   return Math.max(0, Math.round((Date.now() - ts) / 60_000));
 }
 
-function resolveHeroStatus(
-  candidate: NewsStreamItem,
-  cluster: NewsStreamItem[],
+/**
+ * 속보 hero의 상태. 「confirmed」는 판정(`computeFlashVerdict`)이 확인일 때만 붙인다.
+ *
+ * 2026-12-20 점검: 예전에는 1등급 한 곳이면 hero를 confirmed로 두고 판정은 유력으로 내서,
+ * 같은 기사에 「확인」과 「유력」이 함께 붙었다. 이제 둘은 같은 셈에서 나온다.
+ */
+export function resolveHeroStatus(
+  candidate: Pick<NewsStreamItem, "trustTier">,
+  cluster: ReadonlyArray<Pick<NewsStreamItem, "trustTier">>,
+  verdict: FlashVerdictInfo,
 ): HeroStatus {
   const hasTier1 = cluster.some((c) => c.trustTier === 1);
-  const hasTier2 = cluster.some((c) => c.trustTier === 2);
-
   // Tier3(국영·당사자 발표)는 교차확인 없으면 미확인 — UI에 (미확인) 표기
-  if (candidate.trustTier === 3) {
-    if (hasTier1) return "breaking";
-    return "unverified";
-  }
-  if (hasTier1 && cluster.length >= 2) return "confirmed";
-  if (candidate.trustTier === 1) return "confirmed";
-  if (hasTier1 || hasTier2) return "breaking";
+  if (candidate.trustTier === 3 && !hasTier1) return "unverified";
+  if (verdict.verdict === "confirmed") return "confirmed";
   return "breaking";
+}
+
+/** 같은 등록 도메인인가(예: rss.example.com 과 www.example.com) */
+function sameSite(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const tail = (host: string) => {
+    const parts = host.split(".");
+    // co.uk·com.au 같은 두 단계 국가 도메인은 세 칸을 본다
+    const keep = parts.length >= 3 && parts[parts.length - 2]!.length <= 3 && parts[parts.length - 1]!.length === 2 ? 3 : 2;
+    return parts.slice(-keep).join(".");
+  };
+  return tail(a) === tail(b);
+}
+
+/**
+ * 피드에서 받은 글이 데스크가 확인된 매체의 글인가. 정해 둔 피드가 자기 도메인의 글을 내면 그 매체로 본다.
+ * 구글 뉴스처럼 남의 글을 모으는 피드는 발행처 이름·주소로만 가린다.
+ */
+export function feedItemOutletVetted(source: string, link: string, feedUrl: string): boolean {
+  if (isVettedOutlet(source, link)) return true;
+  const feedHost = extractHostname(feedUrl);
+  const linkHost = extractHostname(link);
+  if (!feedHost || !linkHost) return false;
+  if (/(?:^|\.)google\.com$/i.test(feedHost)) return false;
+  if (isNonDeskHost(linkHost)) return false;
+  return sameSite(feedHost, linkHost);
 }
 
 /** 속보 hero 후보 — 방금 터진 고신뢰 오피셜 우선. Tier3는 급보·초신선만. */
@@ -199,7 +225,8 @@ function pickHero(
     const cluster = clusters.get(key) || [item];
     const ageMinutes = parseAgeMinutes(item.pubDate);
     const graded = computeBreakingGrade(item, cluster, ageMinutes);
-    const heroStatus = resolveHeroStatus(item, cluster);
+    const verdict = computeFlashVerdict(verdictClusters.get(key) || cluster);
+    const heroStatus = resolveHeroStatus(item, cluster, verdict);
 
     const entry: HeroBreakingItem = {
       ...item,
@@ -209,7 +236,7 @@ function pickHero(
       breakingRank: graded.rank,
       ageMinutes,
       clusterId: key,
-      verdict: computeFlashVerdict(verdictClusters.get(key) || cluster),
+      verdict,
     };
 
     if (!best || isBetterHero(entry, best)) {
@@ -233,7 +260,9 @@ function pickHero(
         publisher: tier1.publisher,
         pubDate: tier1.pubDate,
         trustTier: tier1.trustTier,
-        heroStatus: "confirmed",
+        outletVetted: tier1.outletVetted,
+        // 제목만 1등급 기사로 바꾼다. 상태는 판정이 정한 그대로 둔다(확인이 아니면 확인이라 적지 않는다)
+        heroStatus: best.verdict?.verdict === "confirmed" ? "confirmed" : best.heroStatus,
         urgencyScore: graded.urgencyScore,
         breakingGrade: graded.grade,
         breakingRank: graded.rank,
@@ -455,6 +484,7 @@ async function fetchFeedItems(feed: NewsFeedDef): Promise<NewsStreamItem[]> {
       const publisher = item.publisher || item.title.match(/- ([^-]+)$/)?.[1];
       const source = publisher || feed.name;
       const trustTier = classifyMediaTier(source, item.link);
+      const outletVetted = feedItemOutletVetted(source, item.link, feed.url);
       const feedTopic: NewsFeedTopic = feed.topic ?? "defense";
       return {
         id: stableId(item.title, item.link, feed.theater),
@@ -465,6 +495,7 @@ async function fetchFeedItems(feed: NewsFeedDef): Promise<NewsStreamItem[]> {
         pubDate: item.pubDate!,
         theater: feed.theater,
         trustTier,
+        outletVetted,
         feedTopic,
         econGenre: feedTopic === "economy" ? feed.econGenre ?? "markets" : undefined,
         category: item.category,

@@ -31,8 +31,15 @@ export type StockTickerItem = {
   changePercent: number | null;
   /** 등락 기준 — 항상 전일(직전 관측) 대비 */
   changeBasis?: "prev-day";
-  /** 관측일 YYYY-MM-DD (FRED 등 일간 소스) */
+  /** 마지막 값의 날짜 YYYY-MM-DD (Yahoo 시세 시각·Databento 봉·FRED 관측일). 모르면 null */
   asOf?: string | null;
+  /** 이 값을 어디서 받았나 — 화면 출처 표기와 묵은 값 판정에 쓴다 */
+  quoteSource?: "yahoo" | "databento" | "fred";
+  /**
+   * 마지막 값이 너무 오래돼 「전일 대비」로 보일 수 없다(`quoteFreshness.ts`).
+   * true면 서버가 `changePercent`를 비워 보낸다. 화면은 등락률 대신 `asOf` 기준일을 적는다.
+   */
+  stale?: boolean;
   /** 최근 일봉 종가 — 전일대비 추세 스파크라인 */
   sparkline: number[];
   /**

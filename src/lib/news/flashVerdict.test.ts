@@ -44,7 +44,7 @@ describe("computeFlashVerdict", () => {
   });
 
   it("2등급 둘만 있으면 유력 (1등급이 빠져 있다)", () => {
-    const v = computeFlashVerdict([item("Al Jazeera", 2), item("Middle East Eye", 2)]);
+    const v = computeFlashVerdict([item("Al Jazeera", 2), item("Times of Israel", 2)]);
     expect(v.verdict).toBe("likely");
     expect(v.independentCount).toBe(2);
   });
@@ -75,8 +75,8 @@ describe("computeFlashVerdict", () => {
   });
 
   it("단독 보도에 1등급 매체가 붙으면 확인으로 오른다", () => {
-    expect(computeFlashVerdict([item("Middle East Eye", 2)]).verdict).toBe("solo");
-    expect(computeFlashVerdict([item("Middle East Eye", 2), item("Reuters", 1)]).verdict).toBe("confirmed");
+    expect(computeFlashVerdict([item("Times of Israel", 2)]).verdict).toBe("solo");
+    expect(computeFlashVerdict([item("Times of Israel", 2), item("Reuters", 1)]).verdict).toBe("confirmed");
   });
 
   it("1등급 한 곳이 혼자 보도해도 단독 보도가 아니라 유력", () => {
@@ -90,6 +90,39 @@ describe("computeFlashVerdict", () => {
     const v = computeFlashVerdict([item("Al Jazeera", 2), item("TASS", 3)]);
     expect(v.verdict).toBe("solo");
     expect(v.partyOnly).toBe(true);
+  });
+
+  it("데스크가 확인되지 않은 매체는 독립 매체로 세지 않는다 — 점검에서 본 Facebook·여행 블로그", () => {
+    const facebook = { source: "Facebook", trustTier: 2 as const, link: "https://www.facebook.com/somepage/posts/1" };
+    const blog = { source: "Wanderlust Travel Diaries", trustTier: 2 as const };
+    const v = computeFlashVerdict([facebook, blog]);
+    expect(v.verdict).toBe("solo");
+    expect(v.independentCount).toBe(0);
+    expect(v.unvettedCount).toBe(2);
+    expect(flashVerdictBasis(v, "ko")).toContain("편집 데스크가 확인되지 않은 곳만 보도했습니다");
+  });
+
+  it("목록 밖 매체가 둘 붙어도 1등급 한 곳의 유력을 확인으로 올리지 못한다", () => {
+    const v = computeFlashVerdict([item("Reuters", 1), { source: "Some Local Blog", trustTier: 2 }]);
+    expect(v.verdict).toBe("likely");
+    expect(v.independentCount).toBe(1);
+  });
+
+  it("데스크가 없는 곳의 「(Reuters)」 표기로 통신사 등급을 얻지 못한다", () => {
+    const v = computeFlashVerdict([
+      { source: "Random Blog", trustTier: 2, title: "KYIV (Reuters) - Strike hits port", link: "https://randomblog.blogspot.com/x" },
+    ]);
+    expect(v.verdict).toBe("solo");
+    expect(v.independentCount).toBe(0);
+  });
+
+  it("수집할 때 가린 결과(outletVetted)를 그대로 쓴다", () => {
+    const v = computeFlashVerdict([
+      { source: "Kathimerini", trustTier: 2, outletVetted: true },
+      { source: "Al Jazeera", trustTier: 2, outletVetted: true },
+    ]);
+    expect(v.verdict).toBe("likely");
+    expect(v.independentCount).toBe(2);
   });
 
   it("빈 목록은 자료 없음", () => {

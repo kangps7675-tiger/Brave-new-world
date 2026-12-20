@@ -94,6 +94,19 @@ trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러�
 - **화면**: 올렸을 때 근거 줄(`flashVerdictBasis`)이 무엇이 잡혔는지(종류·거리·시간차)와 보도만으로는 어느 칸이었는지를 함께 적는다. 툴팁은 매체 수 규칙 대신 이 근거 줄을 쓴다.
 - **한계**: 속보 대조는 D1에 남은 최근 48시간 열점만 본다(NASA 보관 자료는 사건 파일에서만 부른다). 반경·시간 창은 편집자 기본값을 그대로 가져온 시작값이고, 실제로 얼마나 많은 속보가 올라가는지는 아직 재지 못했다. `CASE_EVIDENCE_HMAC_SECRET`이 없으면 근거를 봉인하지 못해 배지는 매체 판정 그대로다.
 
+## 시세 날짜·핵심 해역·판정 매체 (2026-12-20)
+
+최상급 점검에서 나온 빈 곳 세 개를 고쳤다. 천연가스가 12/08 값인데 「전일 대비 +21.65%」로 떴고, 호르무즈·바브엘만데브는 0척인데 상태 점검은 「정상」이었고, Facebook 게시물·여행 블로그도 독립 매체로 셌다.
+
+- **시세 날짜**: FRED 일간 계열은 며칠 늦게 올라오는데, 예전에는 FRED가 Yahoo 시세를 늘 덮어썼다. 이제 값이 비었거나 FRED 관측일이 더 새로울 때만 FRED를 쓴다(`stockTickersFetch.ts`). Yahoo 값에도 날짜(`asOf`, 시세 시각 또는 마지막 일봉)와 원천(`quoteSource`)을 단다. 마지막 값 다음 날부터 평일이 이틀을 넘으면 묵은 값이라 서버가 `stale: true`를 달고 `changePercent`를 비운다(`quoteFreshness.ts`, 월간 FEDFUNDS는 62일). 호가창·시장 보드·자산 카드·모바일 데스크는 그 자리에 「12/08 기준」을 적는다(`formatMarketAssetChangeFor`). 등락률을 읽는 급변 경보도 같은 응답을 쓰므로 묵은 값으로 울리지 않는다.
+- **Databento**: JSON 레코드의 `ts_event`는 맨 위가 아니라 `hd` 안에 있고, `symbol`은 `map_symbols=true`일 때만 붙는다. 예전 코드는 맨 위에서 찾아 봉을 하나도 못 읽어, 일봉은 늘 Yahoo로 떨어지고 1초봉은 늘 비었다. 읽기는 `src/lib/databento/jsonRow.ts` 한 곳이고, 요청에 `pretty_px`·`pretty_ts`·`map_symbols`를 붙인다. 실패하면 상태 코드와 본문 앞부분을 로그로 남긴다. 실제 키로 응답을 받아 보지는 못했다.
+- **시세 라이선스**: `sourceCatalog.ts`에 `market-quotes-yahoo`(license-required, 약관이 개인·비상업만 허락), `market-quotes-databento-cme`(license-required, CME 정보 라이선스), `market-quotes-fred`(allowed)를 넣었다. FRED 금(LBMA) 계열은 저작권 계열이라 뺐다.
+- **핵심 해역 수집**: `aisAreas.ts`에 `core` 등급(호르무즈·바브엘만데브·대만해협, 웹 표본 `CHOKEPOINT_BOXES`와 같은 좌표, 합 62제곱도)을 두고 매 수집 맨 먼저 부른다. 익명 등급(100제곱도)에서 chokepoint 배치 18개 중 앞 7개만 부르던 문제는 회차마다 시작점을 옮겨 고쳤다. 바브엘만데브(43.3°E)는 아덴만 상자(44°E부터) 밖이었다.
+- **상태 점검**: `/api/pipeline-health`가 1차 출처 다섯 곳에 더해 `freshness`(해역 세 곳의 최근 한 시간 위치 척수·가장 새 위치, WTI·브렌트·천연가스 기준일)를 싣는다(`src/lib/dataFreshness.ts`). 하나라도 정상이 아니면 `allOk`가 false이고, 상태줄 알약에 「핵심 데이터 n/6 정상」이 붙는다. D1·시세를 못 읽으면 「확인 불가」로 남긴다.
+- **판정 매체**: `isVettedOutlet`(`mediaTiers.ts`)을 통과한 곳만 독립 매체로 센다. 정부·군·기구 도메인, 등록 매체 도메인, 이름 목록에 있는 곳, 정해 둔 피드가 자기 도메인에서 낸 글(`feedItemOutletVetted`, `NewsStreamItem.outletVetted`)이 통과하고, 소셜·블로그 주소와 뉴스 모음 서비스 이름은 이름이 무엇이든 떨어진다. 떨어진 곳만 보도했으면 단독 보도까지이고 독립 매체 수는 0이다(`unvettedCount`). 데스크가 없는 곳의 「(Reuters)」 표기로 통신사 등급을 얻지 못한다. Ukrinform은 2등급으로 내렸다.
+- **확인·유력 동시 표시**: 속보 hero의 `heroStatus`가 판정과 따로 놀아 1등급 한 곳이면 hero는 확인, 판정은 유력이었다. 이제 `resolveHeroStatus`가 판정을 받아 확인일 때만 confirmed를 붙인다.
+- **한계**: 핵심 해역에 실제로 배가 찍히는지는 Open Waters 수신소가 그 바다를 덮는지에 달렸다. 홍해·호르무즈는 지상 수신이 얇아 예전에는 Datalastic(위성 AIS, 유료)으로 메웠는데 구독을 끊었다. 상자를 매번 불러도 0척이면 상태 점검이 그대로 「비었거나 묵음」을 보여 준다. 목록 밖이지만 멀쩡한 지역 매체도 이제 독립 매체로 세지 않으니, 자주 보이는 매체는 `mediaRegistry.ts`에 근거와 함께 넣는다. D1 뉴스 아이템 표(`news_stream_items`)에는 `outletVetted` 칸이 없어 그 표에서 다시 읽은 글은 이름·주소로 다시 가린다.
+
 ## 유저 인사이트 / 브리핑 설명 톤
 
 유저에게 보이는 인사이트·브리핑·뉴스/경제 인사이트 문구를 쓰거나 고칠 때는

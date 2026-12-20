@@ -10,9 +10,9 @@ import {
   hasFredApiKey,
   symbolHasFredSeries,
 } from "@/lib/fred";
+import { applyQuoteFreshness, isNewerQuote } from "@/lib/quoteFreshness";
 import { hasDatabentoApiKey } from "@/lib/databento/env";
 import { fetchDatabentoFuturesTickers } from "@/lib/databento/fetchFutures";
-import { isDatabentoFuturesSymbol } from "@/lib/databento/symbolMap";
 
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 
@@ -136,6 +136,21 @@ function chartQuotesToSparkline(
   return { closes, times };
 }
 
+/** Yahoo 값의 날짜 — 시세 시각(regularMarketTime)이 있으면 그걸, 없으면 마지막 일봉 날짜 */
+export function yahooAsOf(
+  quote: Record<string, unknown> | undefined,
+  sparklineAt: readonly number[] = [],
+): string | null {
+  const quoteMs = barTimeMs(quote?.regularMarketTime);
+  // yahoo-finance2는 Date를 주지만, 초 단위 숫자가 오면 밀리초로 바꾼다
+  const ms =
+    quoteMs != null && quoteMs > 0 && quoteMs < 1e11 ? quoteMs * 1000 : quoteMs;
+  const last = sparklineAt.length > 0 ? sparklineAt[sparklineAt.length - 1]! : null;
+  const pick = ms != null && Number.isFinite(ms) && ms > 0 ? ms : last;
+  if (pick == null || !Number.isFinite(pick)) return null;
+  return new Date(pick).toISOString().slice(0, 10);
+}
+
 function toTickerItem(
   config: StockTickerSymbol,
   quote: Record<string, unknown> | undefined,
@@ -151,7 +166,8 @@ function toTickerItem(
     price,
     changePercent,
     changeBasis: "prev-day",
-    asOf: null,
+    asOf: price != null ? yahooAsOf(quote, sparklineAt) : null,
+    quoteSource: price != null ? "yahoo" : undefined,
     sparkline,
     sparklineAt,
   };
@@ -307,9 +323,10 @@ export async function fetchStockTickers(): Promise<StockTickerItem[]> {
  *
  * - Yahoo: 현재가 + previousClose로 전일대비 %, 일봉 스파크라인.
  * - Databento 키가 있으면: CME 선물(CL/BZ/NG/…)은 Databento ohlcv-1d 우선.
- * - FRED 키가 있으면: 유가·가스·금·달러·환율·국채·연준금리를 FRED 일간 관측으로 덮어씀
- *   (Databento가 이미 채운 선물은 FRED가 덮지 않음).
- * - 키 없으면: Yahoo만 (FEDFUNDS 등 FRED 전용은 빈 칸).
+ * - FRED 키가 있으면: 값이 비었거나 FRED 관측일이 더 새로울 때만 FRED로 채운다.
+ *   예전에는 FRED가 Yahoo 시세를 늘 덮어써서, 며칠 늦게 올라오는 FRED 값(천연가스 12/08)이
+ *   「전일 대비」로 떴다. FRED 전용 계열(연방기금 금리)은 그대로 FRED다.
+ * - 마지막에 날짜를 보고 묵은 값의 등락률을 비운다(`applyQuoteFreshness`).
  */
 async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
   const yahooItems = await fetchYahooTickers(STOCK_TICKER_SYMBOLS);
@@ -321,23 +338,28 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
     );
     const dbTickers = await fetchDatabentoFuturesTickers(labelBySymbol);
     for (const [symbol, item] of dbTickers) {
-      bySymbol.set(symbol, item);
+      bySymbol.set(symbol, preferQuote(bySymbol.get(symbol), item));
     }
   }
 
   if (hasFredApiKey()) {
+    const fredOnly = new Set(FRED_ONLY_TICKER_SYMBOLS.map((c) => c.symbol));
     const overlaySymbols = [
       ...STOCK_TICKER_SYMBOLS.filter((c) => symbolHasFredSeries(c.symbol)).map((c) => c.symbol),
       ...FRED_ONLY_TICKER_SYMBOLS.map((c) => c.symbol),
-    ].filter((symbol) => !isDatabentoFuturesSymbol(symbol) || !bySymbol.get(symbol)?.asOf);
+    ];
     const fredReadings = await fetchFredReadingsBySymbol(overlaySymbols);
     const allConfigs = [...STOCK_TICKER_SYMBOLS, ...FRED_ONLY_TICKER_SYMBOLS];
     for (const config of allConfigs) {
-      if (isDatabentoFuturesSymbol(config.symbol) && bySymbol.get(config.symbol)?.asOf) {
-        continue;
-      }
       const fred = fredReadings.get(config.symbol);
       if (!fred || fred.price == null) continue;
+      const current = bySymbol.get(config.symbol);
+      const useFred =
+        fredOnly.has(config.symbol) ||
+        current == null ||
+        current.price == null ||
+        isNewerQuote(fred.asOf, current.asOf);
+      if (!useFred) continue;
       bySymbol.set(config.symbol, {
         symbol: config.symbol,
         label: config.label,
@@ -345,14 +367,15 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
         changePercent: fred.changePercent,
         changeBasis: "prev-day",
         asOf: fred.asOf,
+        quoteSource: "fred",
         sparkline:
           fred.sparkline.length > 0
             ? fred.sparkline
-            : (bySymbol.get(config.symbol)?.sparkline ?? []),
+            : (current?.sparkline ?? []),
         sparklineAt:
           fred.sparkline.length > 0
             ? fred.sparklineAt
-            : (bySymbol.get(config.symbol)?.sparklineAt ?? []),
+            : (current?.sparklineAt ?? []),
       });
     }
   }
@@ -377,7 +400,20 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
   if (items.length > 0 && items.every((item) => item.price == null)) {
     throw new Error("시세를 한 건도 읽지 못했습니다(Yahoo 빈 응답·형식 오류)");
   }
-  return items;
+  return applyQuoteFreshness(items);
+}
+
+/**
+ * Databento 일봉과 Yahoo 시세 중 하나. Databento는 거래소 원천이라 날짜가 같거나 더 새로우면 쓰고,
+ * Yahoo가 더 새로운 날짜를 들고 있으면(Databento 일봉이 하루 늦게 닫히는 경우) Yahoo를 지킨다.
+ */
+export function preferQuote(
+  current: StockTickerItem | undefined,
+  databento: StockTickerItem,
+): StockTickerItem {
+  if (!current || current.price == null) return databento;
+  if (databento.price == null) return current;
+  return isNewerQuote(current.asOf, databento.asOf) ? current : databento;
 }
 
 /** 한 번에 여러 종목 시세를 받되, 묶음 호출이 통째로 터지면 종목별로 다시 시도한다 */

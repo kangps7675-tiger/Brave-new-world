@@ -10,34 +10,14 @@ import {
   type DatabentoFuturesYahooSymbol,
 } from "@/lib/databento/symbolMap";
 import type { StockTickerItem } from "@/lib/stockTickers";
+import { DATABENTO_JSON_PARAMS, parseDatabentoOhlcvBody } from "@/lib/databento/jsonRow";
 
 const HIST_URL = "https://hist.databento.com/v0/timeseries.get_range";
 const FETCH_TIMEOUT_MS = 18_000;
 const SPARK_DAYS = 40;
 
-type OhlcvJsonRow = {
-  symbol?: string;
-  close?: number | string;
-  ts_event?: string;
-};
-
 function basicAuthHeader(apiKey: string): string {
   return `Basic ${Buffer.from(`${apiKey}:`, "utf8").toString("base64")}`;
-}
-
-function finiteNumber(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim()) {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
-}
-
-/** DBN fixed-point 잔여값이면 스케일 다운 */
-function normalizePrice(raw: number): number {
-  if (Math.abs(raw) >= 1e6) return raw / 1e9;
-  return raw;
 }
 
 function isoDateDaysAgo(days: number): string {
@@ -60,7 +40,7 @@ async function fetchOhlcv1d(
     symbols: inst.symbol,
     stype_in: inst.stypeIn,
     schema: "ohlcv-1d",
-    encoding: "json",
+    ...DATABENTO_JSON_PARAMS,
     start,
     end,
   });
@@ -78,29 +58,15 @@ async function fetchOhlcv1d(
       signal: controller.signal,
     });
     if (!res.ok) {
+      // 조용히 Yahoo로 떨어지면 무엇이 막혔는지 아무도 모른다 — 상태와 본문 앞부분을 남긴다
+      const detail = (await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ");
+      console.warn(`[databento] ohlcv-1d ${inst.symbol} HTTP ${res.status} ${detail}`);
       return { closes: [], times: [] };
     }
-    const text = await res.text();
-    const bars: Array<{ close: number; time: number }> = [];
-    for (const line of text.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const row = JSON.parse(trimmed) as OhlcvJsonRow;
-        const close = finiteNumber(row.close);
-        const time = row.ts_event != null ? Date.parse(row.ts_event) : NaN;
-        if (close != null && Number.isFinite(time)) {
-          bars.push({ close: normalizePrice(close), time });
-        }
-      } catch {
-        // skip non-json lines
-      }
-    }
-    // 스파크라인 축은 과거→미래 순 — 응답 순서가 달라도 시각으로 맞춘다
-    bars.sort((a, b) => a.time - b.time);
+    const bars = parseDatabentoOhlcvBody(await res.text());
     return {
       closes: bars.map((bar) => bar.close),
-      times: bars.map((bar) => bar.time),
+      times: bars.map((bar) => bar.tsMs),
     };
   } catch {
     return { closes: [], times: [] };
@@ -126,7 +92,12 @@ function toTickerItem(
     price,
     changePercent,
     changeBasis: "prev-day",
-    asOf: new Date().toISOString().slice(0, 10),
+    // 마지막 봉의 날짜 — 응답을 받은 날이 아니다. 휴장·지연이면 이 날짜가 묵는다
+    asOf:
+      sparklineAt.length > 0
+        ? new Date(sparklineAt[sparklineAt.length - 1]!).toISOString().slice(0, 10)
+        : null,
+    quoteSource: "databento",
     sparkline,
     sparklineAt,
   };

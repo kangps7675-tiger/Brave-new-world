@@ -6,17 +6,35 @@
  * Region 2,500, World 는 무제한(제곱도). 그래서 상자를 등급으로 나누고 면적 상한에
  * 맞춰 잘라 배치로 묶는다(`packAreaBatches`).
  *
- * tier "chokepoint" 는 지정학에서 먼저 봐야 하는 해역(초크포인트·중동·동북아)이라 매 수집마다
- * 돌리고, "world" 는 회차를 나눠 돌면서 한 바퀴 돈다(`selectAreaBatchesForRun`).
+ * tier "core" 는 트레이더가 매일 보는 길목(호르무즈·바브엘만데브·대만해협)의 좁은 상자다. 면적이
+ * 작아 익명 등급(100 제곱도)에서도 배치 하나에 들어가고, 매 수집마다 맨 먼저 돈다.
+ * tier "chokepoint" 는 지정학에서 먼저 봐야 하는 해역(초크포인트·중동·동북아)이라 자주 돌리고,
+ * 자리보다 많으면 회차마다 돌아가며 받는다. "world" 는 회차를 나눠 돌면서 한 바퀴 돈다
+ * (`selectAreaBatchesForRun`).
+ *
+ * 2026-12-20 점검: 익명 등급에서 chokepoint 배치가 18개인데 회차마다 앞 7개만 불러,
+ * 페르시아만·호르무즈·아덴만 배치는 한 번도 불리지 않았다. 바브엘만데브(43.3°E)는 아덴만
+ * 상자(44°E~) 밖이라 world 상자에만 걸려 수십 시간에 한 번 돌았다. 호르무즈·홍해 입구 0척의 원인이다.
  *
  * 형식: [[latMin, lonMin], [latMax, lonMax]]
  */
 
 export type AisBbox = [[number, number], [number, number]];
-export type AisAreaTier = "chokepoint" | "world";
+export type AisAreaTier = "core" | "chokepoint" | "world";
 export type AisArea = { box: AisBbox; tier: AisAreaTier };
 
+/**
+ * 핵심 길목 — 웹 표본(`src/lib/aisSampling.ts`의 CHOKEPOINT_BOXES)과 같은 좌표다.
+ * 상태 점검(`src/lib/maritimeFreshness.ts`)도 같은 상자로 척수와 최신 위치 시각을 잰다.
+ */
+export const AIS_CORE_AREAS: AisArea[] = [
+  { box: [[23.5, 53.5], [27.8, 58.5]], tier: "core" }, // 호르무즈 해협
+  { box: [[11, 41], [16, 45.5]], tier: "core" }, // 바브엘만데브(홍해 남쪽 입구)
+  { box: [[22, 117.5], [26.5, 121.5]], tier: "core" }, // 대만해협
+];
+
 export const AIS_AREAS: AisArea[] = [
+  ...AIS_CORE_AREAS,
   // —— 전 지구 연안·항로 허브 (~ADSB_WORLD_HUBS 해역판) ——
   { box: [[30, -85], [42, -65]], tier: "world" }, // US East / Atlantic approaches
   { box: [[30, -130], [42, -112]], tier: "world" }, // US West
@@ -168,12 +186,12 @@ function firstFitDecreasing(boxes: AisBbox[], capDeg2: number): AisAreaBatch[] {
 }
 
 /**
- * 상자를 면적 상한 안의 배치로 묶는다. chokepoint 배치가 앞에 온다.
+ * 상자를 면적 상한 안의 배치로 묶는다. core → chokepoint → world 순서다.
  * 한 배치의 boxes 총면적은 capDeg2 를 넘지 않는다(무제한이면 등급별로 한 배치).
  */
 export function packAreaBatches(areas: AisArea[], capDeg2: number): AisAreaBatch[] {
   const batches: AisAreaBatch[] = [];
-  for (const tier of ["chokepoint", "world"] as const) {
+  for (const tier of ["core", "chokepoint", "world"] as const) {
     const pieces = areas
       .filter((area) => area.tier === tier)
       .flatMap((area) => splitBboxToCap(area.box, capDeg2));
@@ -185,7 +203,7 @@ export function packAreaBatches(areas: AisArea[], capDeg2: number): AisAreaBatch
 }
 
 export type AreaRunSelection = {
-  /** 이번 회차에 부를 배치 (chokepoint 먼저) */
+  /** 이번 회차에 부를 배치 (core → chokepoint → world) */
   selected: AisAreaBatch[];
   /** 전체 배치 수 */
   totalBatches: number;
@@ -196,8 +214,9 @@ export type AreaRunSelection = {
 };
 
 /**
- * 회차마다 부를 배치를 고른다. chokepoint 는 매번, world 는 slot 을 옮겨 가며 조금씩.
- * slot 은 10분 단위 시각에서 만든다 — 상태를 저장하지 않아도 회차마다 다음 구역으로 넘어간다.
+ * 회차마다 부를 배치를 고른다. core 는 매번 맨 먼저, chokepoint 는 자리만큼 돌아가며,
+ * world 는 slot 을 옮겨 가며 조금씩. slot 은 10분 단위 시각에서 만든다 — 상태를 저장하지
+ * 않아도 회차마다 다음 구역으로 넘어간다.
  */
 export function selectAreaBatchesForRun(
   batches: AisAreaBatch[],
@@ -208,18 +227,31 @@ export function selectAreaBatchesForRun(
   if (perRun >= total) {
     return { selected: [...batches], totalBatches: total, runsPerSweep: 1, fullSweep: true };
   }
+  const slot = Math.floor(options.slot);
+  const core = batches.filter((batch) => batch.tier === "core");
   const hot = batches.filter((batch) => batch.tier === "chokepoint");
   const world = batches.filter((batch) => batch.tier === "world");
+
+  const selected: AisAreaBatch[] = core.slice(0, perRun);
+  let remaining = perRun - selected.length;
+
   // world 배치가 남아 있으면 자리를 하나는 비워 둔다 — 초크포인트가 회차를 다 먹으면
   // 면적 상한이 작은 익명·개인 등급에서 먼바다가 영영 갱신되지 않는다.
-  const hotSlots = world.length > 0 ? Math.min(hot.length, Math.max(1, perRun - 1)) : Math.min(hot.length, perRun);
-  const selected: AisAreaBatch[] = hot.slice(0, hotSlots);
-  const remaining = Math.max(0, perRun - selected.length);
+  const worldReserve = world.length > 0 && remaining > 1 ? 1 : 0;
+  const hotSlots = Math.min(hot.length, Math.max(0, remaining - worldReserve));
+  if (hotSlots > 0) {
+    // 자리보다 배치가 많으면 회차마다 시작점을 옮긴다 — 앞쪽 배치만 영원히 불리던 문제를 막는다
+    const hotStart =
+      hotSlots < hot.length ? (((slot * hotSlots) % hot.length) + hot.length) % hot.length : 0;
+    for (let i = 0; i < hotSlots; i += 1) selected.push(hot[(hotStart + i) % hot.length]);
+  }
+  remaining = Math.max(0, perRun - selected.length);
+
   const fullSweep = world.length === 0 || remaining >= world.length;
   const stride = Math.max(1, Math.min(remaining, world.length));
   if (remaining > 0 && world.length > 0) {
     // 회차마다 stride 만큼 건너뛴 자리에서 시작한다 — 겹치지 않게 한 바퀴를 나눠 갖는다.
-    const start = ((Math.floor(options.slot) * stride) % world.length + world.length) % world.length;
+    const start = (((slot * stride) % world.length) + world.length) % world.length;
     for (let i = 0; i < remaining; i += 1) {
       selected.push(world[(start + i) % world.length]);
     }
@@ -227,3 +259,4 @@ export function selectAreaBatchesForRun(
   const runsPerSweep = world.length === 0 ? 1 : Math.ceil(world.length / stride);
   return { selected, totalBatches: total, runsPerSweep, fullSweep };
 }
+

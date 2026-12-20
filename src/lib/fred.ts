@@ -25,7 +25,7 @@ export const FRED_SERIES_BY_SYMBOL: Record<string, string> = {
   "CL=F": "DCOILWTICO", // WTI Crude Oil (Cushing)
   "BZ=F": "DCOILBRENTEU", // Brent Crude (Europe)
   "NG=F": "DHHNGSP", // Henry Hub Natural Gas Spot
-  "GC=F": "GOLDAMGBD228NLBM", // Gold, London PM fixing (USD)
+  // 금(LBMA 고시가)은 FRED에서 2022년에 빠졌고 LBMA 저작권 계열이라 쓰지 않는다 — 금은 Databento·Yahoo
   "DX-Y.NYB": "DTWEXBGS", // Nominal Broad USD Index
   "KRW=X": "DEXKOUS", // South Korean Won to One U.S. Dollar
   "JPY=X": "DEXJPUS", // Japanese Yen to One U.S. Dollar

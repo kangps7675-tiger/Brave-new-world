@@ -49,6 +49,8 @@ export function strikeFlameVerdict(
       trustTier: row.tier,
       title: row.title,
       summary: row.summary,
+      link: row.url,
+      outletVetted: row.outletVetted,
     })),
   );
   // 확인은 그대로 두고, 유력보다 낮은 칸(단독·자료 없음)만 UKMTO 경보가 있으면 유력으로 올린다

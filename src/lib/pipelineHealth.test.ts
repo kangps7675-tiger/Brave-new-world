@@ -1,4 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// 기본 신선도 읽기는 D1·시세를 부른다 — 이 파일은 1차 출처 다섯 곳만 본다
+vi.mock("@/lib/dataFreshness", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/dataFreshness")>();
+  return { ...actual, readDataFreshness: async () => [] };
+});
 import {
   DEGRADED_LATENCY_MS,
   HEALTH_CACHE_TTL_MS,
@@ -272,5 +278,40 @@ describe("getPipelineHealth", () => {
     } finally {
       guard.__resetPaidApiGuardForTests();
     }
+  });
+
+  it("핵심 해역에 배가 없으면 출처 다섯 곳이 정상이어도 allOk가 아니다", async () => {
+    const payload = await getPipelineHealth({
+      fetchImpl: okFetch(),
+      nowMs: NOW,
+      readFreshness: async () => [
+        {
+          id: "ais-hormuz",
+          kind: "ais",
+          nameKo: "호르무즈 해협 선박",
+          nameEn: "Strait of Hormuz vessels",
+          status: "down",
+          count: 0,
+          newestAt: null,
+          detailKo: "0척 · 최근 6시간 위치 없음",
+          detailEn: "0 vessels · no position in 6h",
+        },
+      ],
+    });
+    expect(payload.summary).toEqual({ total: 5, ok: 5, degraded: 0, down: 0 });
+    expect(payload.freshnessSummary).toEqual({ total: 1, ok: 0, degraded: 0, down: 1, unknown: 0 });
+    expect(payload.allOk).toBe(false);
+  });
+
+  it("신선도 읽기가 터져도 상태 보고서는 그대로 내려 준다", async () => {
+    const payload = await getPipelineHealth({
+      fetchImpl: okFetch(),
+      nowMs: NOW,
+      readFreshness: async () => {
+        throw new Error("d1 down");
+      },
+    });
+    expect(payload.ok).toBe(true);
+    expect(payload.freshness).toEqual([]);
   });
 });

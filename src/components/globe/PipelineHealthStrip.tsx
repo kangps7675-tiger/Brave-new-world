@@ -8,6 +8,7 @@ import type {
   PipelineHealthStatus,
   PipelineSourceHealth,
 } from "@/lib/pipelineHealth";
+import type { DataFreshnessCheck, FreshnessStatus } from "@/lib/dataFreshness";
 import type {
   PolymarketTrackHorizonSummary,
   PolymarketTrackRecordPayload,
@@ -73,11 +74,27 @@ function formatClock(checkedAtIso: string): string | null {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
 }
 
+const FRESHNESS_LABEL: Record<FreshnessStatus, { ko: string; en: string }> = {
+  ok: { ko: "정상", en: "Live" },
+  degraded: { ko: "저하", en: "Degraded" },
+  down: { ko: "비었거나 묵음", en: "Empty or stale" },
+  unknown: { ko: "확인 불가", en: "Unknown" },
+};
+
+function freshnessDotClass(status: FreshnessStatus): string {
+  if (status === "ok") return "bg-cv-ok";
+  if (status === "down") return "bg-cv-danger";
+  return "bg-cv-warn";
+}
+
 function pillToneClass(payload: PipelineHealthPayload | null, state: PipelineHealthViewState): string {
   if (state === "loading") return "bg-cv-termMuted/60";
   if (state !== "ready" || !payload || payload.ok !== true) return "bg-cv-danger";
   if (payload.summary.down > 0) return "bg-cv-danger";
+  if ((payload.freshnessSummary?.down ?? 0) > 0) return "bg-cv-danger";
   if (payload.summary.degraded > 0) return "bg-cv-warn";
+  const fresh = payload.freshnessSummary;
+  if (fresh && fresh.ok < fresh.total) return "bg-cv-warn";
   if (payload.summary.total === 0) return "bg-cv-termMuted/60";
   return "bg-cv-ok";
 }
@@ -236,6 +253,21 @@ function SourceRow({ source, en }: { source: PipelineSourceHealth; en: boolean }
   );
 }
 
+function FreshnessRow({ check, en }: { check: DataFreshnessCheck; en: boolean }) {
+  return (
+    <li
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-cv-termLine/60 py-1 first:border-t-0 first:pt-0"
+      data-pipeline-freshness={check.id}
+      data-pipeline-freshness-status={check.status}
+    >
+      <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${freshnessDotClass(check.status)}`} />
+      <span className="text-cv-termText">{en ? check.nameEn : check.nameKo}</span>
+      <span className="text-cv-termText2">{FRESHNESS_LABEL[check.status][en ? "en" : "ko"]}</span>
+      <span className="ml-auto text-cv-termMuted tabular-nums">{en ? check.detailEn : check.detailKo}</span>
+    </li>
+  );
+}
+
 /**
  * 서버 렌더로도 그릴 수 있는 순수 화면. 상태는 전부 props로 들어온다 —
  * 테스트가 한/영·정상/저하/실패·기록 없음을 그대로 그려 확인한다.
@@ -259,6 +291,8 @@ export function PipelineHealthStripView({
   const age = ready ? formatCheckedAge(payload.checkedAt, nowMs, en) : null;
   const checkedClock = ready ? formatClock(payload.checkedAt) : null;
   const paidApi = ready ? payload.paidApi ?? null : null;
+  const freshness = ready ? payload.freshness ?? [] : [];
+  const freshSummary = ready && freshness.length > 0 ? payload.freshnessSummary ?? null : null;
   const cappedPaid = paidApi ? paidApi.sources.filter((source) => source.capped) : [];
 
   const head = !ready
@@ -308,6 +342,27 @@ export function PipelineHealthStripView({
           <span className="whitespace-nowrap text-cv-danger">
             {en ? `down ${summary.down}` : `중단 ${summary.down}`}
           </span>
+        ) : null}
+        {freshSummary ? (
+          <>
+            <span aria-hidden className="text-cv-termMuted">
+              ·
+            </span>
+            <span
+              className={`whitespace-nowrap ${
+                freshSummary.down > 0
+                  ? "text-cv-danger"
+                  : freshSummary.ok < freshSummary.total
+                    ? "text-cv-warn"
+                    : "text-cv-termText"
+              }`}
+              data-pipeline-freshness-pill
+            >
+              {en
+                ? `Core data ${freshSummary.ok}/${freshSummary.total} live`
+                : `핵심 데이터 ${freshSummary.ok}/${freshSummary.total} 정상`}
+            </span>
+          </>
         ) : null}
         {age ? (
           <>
@@ -400,6 +455,24 @@ export function PipelineHealthStripView({
                 <SourceRow key={source.id} source={source} en={en} />
               ))}
             </ul>
+          ) : null}
+
+          {freshness.length > 0 ? (
+            <div className="mt-3 border-t border-cv-termLine pt-2" data-pipeline-freshness-list>
+              <p className="text-cv-termText2">
+                {en ? "Core data · straits and energy futures" : "핵심 데이터 · 해역 선박과 에너지 선물"}
+              </p>
+              <ul className="mt-1">
+                {freshness.map((check) => (
+                  <FreshnessRow key={check.id} check={check} en={en} />
+                ))}
+              </ul>
+              <p className="mt-1 text-cv-termMuted leading-snug">
+                {en
+                  ? "Vessels count as live with a position in the last hour. A quote is stale after two weekdays without a new value."
+                  : "선박은 최근 한 시간 안의 위치가 있어야 정상입니다. 시세는 평일 이틀 넘게 새 값이 없으면 묵은 값입니다."}
+              </p>
+            </div>
           ) : null}
 
           {paidApi ? (
