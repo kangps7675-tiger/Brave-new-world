@@ -67,6 +67,10 @@ const SECURITY_HEADERS = [
     value: "geolocation=(), microphone=(), camera=(), payment=(), usb=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // 다른 출처의 no-cors 로드 차단. 공개 지도 타일과 공유 카드·메일 이미지는 아래 headers()에서 cross-origin으로 연다.
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  // 검색 색인은 유지하고 AI 학습·이미지 수집만 거부한다.
+  { key: "X-Robots-Tag", value: "noai, noimageai" },
   { key: CSP_HEADER_NAME, value: CSP_DIRECTIVES },
   ...(process.env.NODE_ENV === "production"
     ? [
@@ -115,6 +119,10 @@ const MAPLIBRE_VERSION = JSON.parse(
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   env: { NEXT_PUBLIC_MAPLIBRE_VERSION: MAPLIBRE_VERSION },
+  // 서버 판별을 응답 헤더(`X-Powered-By`)로 밖에 알리지 않는다.
+  poweredByHeader: false,
+  // 프로덕션 빌드에서 .map 소스맵을 만들지 않는다 — 원본 소스가 그대로 노출되지 않게 한다.
+  productionBrowserSourceMaps: false,
   transpilePackages: [
     "@deck.gl/core",
     "@deck.gl/mapbox",
@@ -138,9 +146,23 @@ const nextConfig = {
       {
         source: "/api/:path*",
         headers: [
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noai, noimageai" },
           { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
         ],
+      },
+      // 아래 공개 이미지 경로는 CORP 를 cross-origin 으로 다시 연다(뒤 규칙이 앞 규칙을 덮는다).
+      // OG 공유 카드와 메일 본문 이미지는 다른 출처의 페이지·메일 클라이언트가 직접 불러온다.
+      {
+        source: "/api/og/:path*",
+        headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+      },
+      {
+        source: "/api/official-docs/image/:path*",
+        headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+      },
+      {
+        source: "/api/ukraine-event-maps/:path*",
+        headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
       },
       // 서비스워커 스크립트는 브라우저가 기본적으로 HTTP 캐시에 태워버릴 수 있다.
       // 그러면 sw.js를 아무리 고쳐도(또는 배포해도) 기존 탭은 예전에 캐시된
@@ -156,13 +178,14 @@ const nextConfig = {
         ],
       },
       // PMTiles needs HTTP Range for random tile access
-      // (공개 지도 타일이라 여기만 CORS * — 인증·쓰기 API 와 무관)
+      // (공개 지도 타일이라 여기만 CORS * — 인증·쓰기 API 와 무관. CORP 도 cross-origin 으로 연다.)
       {
         source: "/tiles/osm/:path*",
         headers: [
           { key: "Accept-Ranges", value: "bytes" },
           { key: "Cache-Control", value: "public, max-age=86400, immutable" },
           { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
           {
             key: "Access-Control-Expose-Headers",
             value: "Accept-Ranges, Content-Range, Content-Length, Content-Type",
