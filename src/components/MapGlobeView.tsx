@@ -2,6 +2,38 @@
 
 import type { MissileRangeFeatureCollection } from "@/lib/missileRange";
 import type { FlashNeonPoint } from "@/lib/flashNeon";
+import type { EnergyAnomaly } from "@/lib/energyAnomaly";
+import type { TransportPath } from "@/data/geoTypes";
+import {
+  GROUND_FACILITIES,
+  haversineKm,
+  type GroundFacility,
+} from "@/data/groundFacilities";
+import {
+  buildGroundFacilityFeatureCollection,
+  GROUND_FACILITY_MIN_ZOOM,
+} from "@/lib/groundFacilities3d";
+import {
+  buildGroundFacilitySignals,
+  groundFacilityAlertLevelMap,
+  groundFacilitySignalFor,
+} from "@/lib/groundFacilitySignals";
+import {
+  buildAttachedWiringFeatureCollection,
+  buildHighlightWiringFeatureCollection,
+  isWiringPath,
+  matchFacilityWiringPaths,
+  osmInfraLineToTransportPath,
+} from "@/lib/groundWiring";
+import {
+  GROUND_OSM_INFRA_MIN_ZOOM,
+  useGroundInfraData,
+} from "@/components/globe/hooks/useGroundInfraData";
+import {
+  GROUND_FACILITY_LAYER_ID,
+  GroundInfraLayers,
+} from "@/components/globe/GroundInfraLayers";
+import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { createPingTracker, PING_BATCH_MAX, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import { getFlashAlertState, subscribeFlashAlert } from "@/lib/flashAlert";
@@ -88,7 +120,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 if (typeof window !== "undefined") {
   setWorkerUrl(`/maplibre-gl/${process.env.NEXT_PUBLIC_MAPLIBRE_VERSION}/maplibre-gl-worker.mjs`);
 }
-import type { FeatureCollection } from "geojson";
+import type { FeatureCollection, LineString, Point } from "geojson";
 import { globeViewToMapLibre, mapLibreZoomToAltitude, MAPLIBRE_LITE_MAX_ZOOM } from "@/lib/mapLibreBasemap";
 import { nightBuildingColor } from "@/lib/nightBuildings";
 import { entryOrbitCamera } from "@/lib/entryOverview";
@@ -186,7 +218,6 @@ import {
   AWS_TERRARIUM_TILES,
   BASEMAP_LAYER_IDS,
   BASEMAP_SOURCE_IDS,
-  BUILDINGS_MIN_ZOOM,
   DEFAULT_BASEMAP_MODE,
   INTEL_VECTOR_STYLE_URL,
   injectGlobeProjection,
@@ -205,6 +236,11 @@ import {
   cityFootprintLayer,
 } from "@/lib/cityFootprintLayer";
 import { osmBuildingsArmedNext, osmBuildingsEligible } from "@/lib/osmBuildings3d";
+import {
+  vectorBuildingBaseExpression,
+  vectorBuildingHeightExpression,
+  vectorBuildingsMinZoomForMode,
+} from "@/lib/osmVectorBuildings";
 import {
   applyCloudCover,
   cloudFrameMs,
@@ -670,6 +706,17 @@ type LiveuaStrikeMapItem = StrikeFlame;
 const EMPTY_HTML_MARKER_INDICES: number[] = [];
 /** props.aisSymbolVessels가 없을 때 쓰는 고정 빈 배열 */
 const EMPTY_AIS_VESSELS: AisSymbolInput[] = [];
+/** 지상 시설 3D — 이상 신호가 없을 때 쓰는 고정 빈 배열(props 메모 비교 유지) */
+const EMPTY_GROUND_ANOMALIES: EnergyAnomaly[] = [];
+/** 지상 시설 3D — 배선 GeoJSON이 비었을 때 쓰는 고정 빈 컬렉션 */
+const EMPTY_GROUND_LINE_FC: FeatureCollection<LineString> = {
+  type: "FeatureCollection",
+  features: [],
+};
+const EMPTY_GROUND_POINT_FC: FeatureCollection<Point> = {
+  type: "FeatureCollection",
+  features: [],
+};
 
 
 const INTERACTIVE_LAYERS = [
@@ -866,6 +913,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [mapBearingDeg, setMapBearingDeg] = useState(0);
   /** 도련선/방어선 — 호버 기지 레이더 */
   const [hoveredIslandBaseId, setHoveredIslandBaseId] = useState<string | null>(null);
+  /** 지상 전략 시설 3D — 선택된 시설 id(클릭 시 배선 하이라이트·근거 카드) */
+  const [selectedGroundFacilityId, setSelectedGroundFacilityId] = useState<string | null>(null);
+  /** 지상 시설 3D 자료(파이프라인·OSM 인프라·열점)를 받을 화면 중심 — moveend 때만 갱신 */
+  const [groundCenter, setGroundCenter] = useState<{ lat: number; lng: number } | null>(null);
   /**
    * 실측 회랑 "글린트" — 상시 재생이 아니라 개별 회랑/축 관계를 호버할 때만
    * 켜진다. groupId(edge.id/arms 쌍/corridor.id)가 같은 leg 전체가 같이 반짝인다.
@@ -1228,7 +1279,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const liteNightLights = ultraLite || !extrasFit;
   const liteCityGlow = ultraLite || !extrasFit;
   const showVectorBuildings = !showOsmBuildings;
-  const vectorBuildingsMinZoom = basemapMode === "terrain" ? BUILDINGS_MIN_ZOOM : BUILDINGS_MIN_ZOOM - 1;
+  // 2026-12-20 지시 — 줌 12부터 실제 OSM 건물 외곽선(인텔·지형 공통). Ultra-Lite는 layout visibility로 끈다.
+  const vectorBuildingsMinZoom = vectorBuildingsMinZoomForMode(basemapMode);
   const terrainWanted = shouldEnableBasemapTerrain({
     mode: basemapMode,
     zoom: mapZoom,
@@ -1401,6 +1453,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // 속보 점·불꽃의 눌림 영역(보이지 않는 큰 원). 점 자체는 3~5px라 손가락·마우스로 맞추기 어렵다.
     if (!base.includes("flash-neon-hit")) base.push("flash-neon-hit");
     if (!base.includes("liveua-strikes-hit")) base.push("liveua-strikes-hit");
+    // 지상 전력 시설 3D 블록 — 클릭 픽킹 대상(getLayer 가드로 저줌에선 비용 0)
+    if (!base.includes(GROUND_FACILITY_LAYER_ID)) base.push(GROUND_FACILITY_LAYER_ID);
     return base;
   }, [props.interactiveLayerIds, showIslandChains]);
 
@@ -1792,6 +1846,156 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const onDismissEventCallout = props.onDismissEventCallout as (() => void) | undefined;
   const onOpenEventCallout = props.onOpenEventCallout as ((id: string) => void) | undefined;
   const uiLang: "ko" | "en" = props.labelLanguage === "en" ? "en" : "ko";
+
+  /* ── 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 ──────────────────────────
+     줌 6.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
+  const groundArmed = mapZoom >= GROUND_FACILITY_MIN_ZOOM;
+  const groundOsmArmed = mapZoom >= GROUND_OSM_INFRA_MIN_ZOOM;
+  const groundInfra = useGroundInfraData({
+    enabled: mapLoaded && groundArmed,
+    ultraLite,
+    zoom: mapZoom,
+    center: groundCenter,
+  });
+  const groundAnomalyList = useMemo<EnergyAnomaly[]>(() => {
+    const raw = props.energyAnomalies as EnergyAnomaly[] | null | undefined;
+    return Array.isArray(raw) ? raw : EMPTY_GROUND_ANOMALIES;
+  }, [props.energyAnomalies]);
+
+  /** 정적 시설 + 뷰포트 비미국 군사기지(정적 목록과 3km 안 중복은 버림) */
+  const groundFacilitiesAll = useMemo<GroundFacility[]>(() => {
+    const dynamic = groundInfra.militaryFacilities;
+    if (dynamic.length === 0) return [...GROUND_FACILITIES];
+    const extra = dynamic.filter(
+      (d) => !GROUND_FACILITIES.some((s) => haversineKm(s.lat, s.lng, d.lat, d.lng) <= 3),
+    );
+    return [...GROUND_FACILITIES, ...extra];
+  }, [groundInfra.militaryFacilities]);
+
+  /** 실제 이상·타격·열점 신호 → 시설별 경고(없으면 맵에 아예 없다) */
+  const groundSignals = useMemo(
+    () =>
+      buildGroundFacilitySignals(groundFacilitiesAll, {
+        anomalies: groundAnomalyList,
+        strikes: liveuaStrikesData,
+        fires: groundInfra.firmsFires,
+      }),
+    [groundFacilitiesAll, groundAnomalyList, liveuaStrikesData, groundInfra.firmsFires],
+  );
+  const groundAlertById = useMemo(
+    () => groundFacilityAlertLevelMap(groundSignals),
+    [groundSignals],
+  );
+  const groundFacilityFc = useMemo(
+    () => buildGroundFacilityFeatureCollection(groundFacilitiesAll, groundAlertById),
+    [groundFacilitiesAll, groundAlertById],
+  );
+
+  /** 배선 후보 = 지금 로드된 파이프라인·전력망(지연 경로 + GEM 뷰포트 + OSM 온디맨드) */
+  const groundWiringPaths = useMemo<TransportPath[]>(() => {
+    const seen = new Set<string>();
+    const out: TransportPath[] = [];
+    for (const raw of deferredPathsData) {
+      const p = raw as TransportPath;
+      if (!p || typeof p !== "object" || typeof p.id !== "string") continue;
+      if (!isWiringPath(p) || seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push(p);
+    }
+    for (const p of groundInfra.pipelinePaths) {
+      if (!p || seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push(p);
+    }
+    for (const line of groundInfra.osmLines) {
+      const p = osmInfraLineToTransportPath(line);
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push(p);
+    }
+    return out;
+  }, [deferredPathsData, groundInfra.pipelinePaths, groundInfra.osmLines]);
+
+  const groundAmbientWiringFc = useMemo<FeatureCollection<LineString>>(
+    () =>
+      groundArmed && !ultraLite && groundWiringPaths.length > 0
+        ? buildAttachedWiringFeatureCollection(
+            groundFacilitiesAll,
+            groundWiringPaths,
+            groundAlertById,
+          )
+        : EMPTY_GROUND_LINE_FC,
+    [groundArmed, ultraLite, groundFacilitiesAll, groundWiringPaths, groundAlertById],
+  );
+
+  const selectedGroundFacility = useMemo<GroundFacility | null>(
+    () =>
+      selectedGroundFacilityId
+        ? groundFacilitiesAll.find((f) => f.id === selectedGroundFacilityId) ?? null
+        : null,
+    [selectedGroundFacilityId, groundFacilitiesAll],
+  );
+  /** 동적 군사기지가 뷰 밖으로 나갔으면 선택을 풀어 준다 */
+  useEffect(() => {
+    if (selectedGroundFacilityId && !selectedGroundFacility) {
+      setSelectedGroundFacilityId(null);
+    }
+  }, [selectedGroundFacilityId, selectedGroundFacility]);
+  const selectedGroundSignal = selectedGroundFacility
+    ? groundFacilitySignalFor(groundSignals, selectedGroundFacility.id)
+    : null;
+  const selectedGroundAlert = selectedGroundFacility
+    ? groundAlertById.get(selectedGroundFacility.id) ?? null
+    : null;
+  const selectedGroundWiring = useMemo(
+    () =>
+      selectedGroundFacility
+        ? matchFacilityWiringPaths(selectedGroundFacility, groundWiringPaths)
+        : [],
+    [selectedGroundFacility, groundWiringPaths],
+  );
+  const selectedGroundWiringMatches = useMemo(
+    () => selectedGroundWiring.map((x) => x.match),
+    [selectedGroundWiring],
+  );
+  const groundHighlightWiringFc = useMemo<FeatureCollection<LineString>>(
+    () =>
+      selectedGroundFacility && selectedGroundWiring.length > 0
+        ? buildHighlightWiringFeatureCollection(selectedGroundWiring, selectedGroundAlert)
+        : EMPTY_GROUND_LINE_FC,
+    [selectedGroundFacility, selectedGroundWiring, selectedGroundAlert],
+  );
+
+  const groundOsmLinesFc = useMemo<FeatureCollection<LineString>>(() => {
+    if (groundInfra.osmLines.length === 0) return EMPTY_GROUND_LINE_FC;
+    return {
+      type: "FeatureCollection",
+      features: groundInfra.osmLines.map((l) => ({
+        type: "Feature" as const,
+        properties: {
+          id: l.id,
+          kind: l.kind,
+          name: l.name ?? "",
+          voltage: l.voltage ?? 0,
+        },
+        geometry: {
+          type: "LineString" as const,
+          coordinates: l.points.map((p) => [p.lng, p.lat] as [number, number]),
+        },
+      })),
+    };
+  }, [groundInfra.osmLines]);
+  const groundOsmSubstationsFc = useMemo<FeatureCollection<Point>>(() => {
+    if (groundInfra.osmSubstations.length === 0) return EMPTY_GROUND_POINT_FC;
+    return {
+      type: "FeatureCollection",
+      features: groundInfra.osmSubstations.map((s) => ({
+        type: "Feature" as const,
+        properties: { id: s.id, name: s.name ?? "", voltage: s.voltage ?? 0 },
+        geometry: { type: "Point" as const, coordinates: [s.lng, s.lat] },
+      })),
+    };
+  }, [groundInfra.osmSubstations]);
 
   const firmsGeoJson = useMemo(() => {
     const a = accessorsRef.current;
@@ -2876,7 +3080,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       lngLat: { lat: number; lng: number };
       point?: { x: number; y: number };
       originalEvent?: { target?: unknown };
-      features?: { layer?: { id?: string }; properties?: { index?: number; id?: unknown } }[];
+      features?: {
+        layer?: { id?: string };
+        properties?: { index?: number; id?: unknown; facilityId?: unknown };
+      }[];
     }) => {
       /**
        * 마커·콜아웃·컨트롤을 누른 클릭은 지도 클릭이 아니다.
@@ -2923,6 +3130,26 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         const near = nearestMarker(event.point, ["liveua-strikes-hit"], FLASH_HIT_BOX_PX, FLASH_HIT_MAX_PX + 4, (_l, i) => liveuaStrikesData[i] ?? null);
         if (near) {
           onLiveuaStrikeClick?.(liveuaStrikesData[near.index]!);
+          return;
+        }
+      }
+
+      // 지상 전력 시설 3D 블록 — 클릭하면 그 시설을 선택한다(배선 하이라이트 + 근거 카드).
+      // 같은 자리에 점 마커가 정확히 잡혔으면 그쪽(기존 카드)을 먼저 연다.
+      const groundFacilityHit = features.find((f) => f.layer?.id === GROUND_FACILITY_LAYER_ID);
+      if (groundFacilityHit) {
+        const markerExact = features.some((f) => {
+          const id = f.layer?.id;
+          return (
+            id === "map-points" ||
+            id === "map-gem-facilities" ||
+            id === "firms-flame" ||
+            id === "island-chains-bases"
+          );
+        });
+        const fid = String(groundFacilityHit.properties?.facilityId ?? "");
+        if (fid && !markerExact) {
+          setSelectedGroundFacilityId((prev) => (prev === fid ? null : fid));
           return;
         }
       }
@@ -3010,6 +3237,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           return;
         }
       }
+      // 빈 곳을 클릭하면 선택한 지상 시설 카드를 닫는다
+      setSelectedGroundFacilityId((prev) => (prev ? null : prev));
       onGlobeClick?.({ lat: event.lngLat.lat, lng: event.lngLat.lng });
     },
     [
@@ -3372,10 +3601,25 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!mapLoaded) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
+    const syncGroundCenter = () => {
+      try {
+        const c = map.getCenter();
+        if (!c) return;
+        setGroundCenter((prev) =>
+          prev && Math.abs(prev.lat - c.lat) < 0.02 && Math.abs(prev.lng - c.lng) < 0.02
+            ? prev
+            : { lat: c.lat, lng: c.lng },
+        );
+      } catch {
+        /* 스타일 교체 중 */
+      }
+    };
     const onMoveEnd = () => {
       notifyChange();
       if (lastPointerRef.current) publishPointer(lastPointerRef.current);
+      syncGroundCenter();
     };
+    syncGroundCenter();
     map.on("moveend", onMoveEnd);
     return () => {
       map.off("moveend", onMoveEnd);
@@ -3868,21 +4112,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   "fill-extrusion-color": basemapMode === "terrain" ? "#c4b8a8" : "#6f7d95",
                   "fill-extrusion-opacity": basemapMode === "terrain" ? 0.72 : 0.88,
                   "fill-extrusion-vertical-gradient": true,
-                  "fill-extrusion-height": [
-                    "interpolate",
-                    ["linear"],
-                    ["zoom"],
-                    vectorBuildingsMinZoom,
-                    0,
-                    vectorBuildingsMinZoom + 1,
-                    ["coalesce", ["get", "render_height"], ["get", "height"], 10],
-                  ],
-                  "fill-extrusion-base": [
-                    "coalesce",
-                    ["get", "render_min_height"],
-                    ["get", "min_height"],
-                    0,
-                  ],
+                  "fill-extrusion-height": vectorBuildingHeightExpression(vectorBuildingsMinZoom),
+                  "fill-extrusion-base": vectorBuildingBaseExpression(),
                 },
               } as Record<string, unknown>)}
             />
@@ -5468,6 +5699,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           ) : null,
         )}
 
+        {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
+        <GroundInfraLayers
+          facilityFc={groundFacilityFc}
+          ambientWiringFc={groundAmbientWiringFc}
+          highlightWiringFc={groundHighlightWiringFc}
+          osmLinesFc={groundOsmLinesFc}
+          osmSubstationsFc={groundOsmSubstationsFc}
+          selectedFacilityId={selectedGroundFacilityId}
+          armed={groundArmed}
+          osmArmed={groundOsmArmed}
+          ultraLite={ultraLite}
+        />
         {htmlMarkerNodes}
         {bearingHtmlMarkerNodes}
         {showCelestial ? <CelestialOverlay /> : null}
@@ -5475,6 +5718,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       </Map>
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />
+      ) : null}
+      {selectedGroundFacility && !ultraLite ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-28 flex justify-center px-3 md:inset-x-auto md:bottom-4 md:left-3 md:justify-start md:px-0">
+          <GroundFacilityCard
+            facility={selectedGroundFacility}
+            signal={selectedGroundSignal}
+            wiring={selectedGroundWiringMatches}
+            lang={uiLang}
+            osmFetchedAt={groundInfra.osmFetchedAt}
+            onClose={() => setSelectedGroundFacilityId(null)}
+          />
+        </div>
       ) : null}
     </div>
   );

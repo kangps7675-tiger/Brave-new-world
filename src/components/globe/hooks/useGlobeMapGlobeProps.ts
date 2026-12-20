@@ -32,6 +32,7 @@ import type { AirRaidFocusBox } from "@/lib/airRaidFocus";
 import type { NeptunPathElevationMode } from "@/lib/neptunFlightArc";
 import type { GlobeLod } from "@/lib/globeLod";
 import type { TensionHeatmapLayer } from "@/lib/tensionHeatmap";
+import type { EnergyAnomaly } from "@/lib/energyAnomaly";
 
 import { pathLayerColors, infraColors } from "@/components/globe/constants";
 import { warHeatmapColor, diplomaticHeatmapColor } from "@/lib/tensionHeatmap";
@@ -250,6 +251,8 @@ export interface UseGlobeMapGlobePropsParams {
   setHoveredPath: (path: TransportPath | null) => void;
   handleGlobeClick: (coords: { lat: number; lng: number }) => void;
   selectedAxisPathId?: string | null;
+  /** 지상 시설 3D 연동 — 에너지 시설 이상(지진·열점). 없으면 null/undefined. */
+  groundEnergyAnomalies?: EnergyAnomaly[] | null;
 }
 
 type GlobeMapPropsResult = Omit<PausedMapGlobeProps, "ref">;
@@ -342,6 +345,7 @@ export function buildGlobeMapProps(
     setHoveredPath,
     handleGlobeClick,
     selectedAxisPathId = null,
+    groundEnergyAnomalies = null,
   } = params;
 
   const baseProps: GlobeMapPropsResult = {
@@ -381,6 +385,8 @@ export function buildGlobeMapProps(
     pointsData: globeDisplayPoints,
     firmsFiresData: firmsDisplayPoints,
     liveuaStrikesData: liveuaStrikesMapData,
+    // 지상 시설 3D — 실제 이상(지진·열점)이 감지된 시설만 경고색으로(평시엔 빈 목록)
+    energyAnomalies: groundEnergyAnomalies ?? null,
     onLiveuaStrikeClick,
     onFlashNeonHover,
     onLiveuaStrikeHover,
