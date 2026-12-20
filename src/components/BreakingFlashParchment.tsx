@@ -3,6 +3,8 @@
 import { IntelGradeBadge } from "@/components/globe/IntelGradeBadge";
 import { ParchmentLetter } from "@/components/ParchmentLetter";
 import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
+import { CapexContextRow } from "@/components/CapexContextRow";
+import { capexContextFor } from "@/lib/capexContext";
 import type { DisplayGrade } from "@/lib/intelContract/types";
 import { INTEL_UX } from "@/lib/intelContract/uxCopy";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -30,6 +32,8 @@ type BreakingFlashParchmentProps = {
   onDismiss: () => void;
   /** 수동 위치 이동 — 자동 fly 없음 */
   onGoToLocation?: () => void;
+  /** 국책투자 「대표 거점 이동」 — 지정한 실존 거점 좌표로 옮긴다 */
+  onGoToPoint?: (lat: number, lng: number) => void;
   displayGrade?: DisplayGrade;
   onDrill?: () => void;
   /** 관측대 — 접을 때 우측 상단 속보함으로 들어감 */
@@ -45,6 +49,7 @@ export function BreakingFlashParchment({
   lang,
   onDismiss,
   onGoToLocation,
+  onGoToPoint,
   displayGrade,
   onDrill,
   exitToDock = false,
@@ -56,6 +61,8 @@ export function BreakingFlashParchment({
     Boolean(onGoToLocation) &&
     (Boolean(briefing.coords) ||
       (briefing.theater && briefing.theater !== "global"));
+  /** 국책·전략 투자 속보면 동일 산업군 참고 상장사·대표 거점을 양피지 안에 붙인다(투자 권유 아님) */
+  const capexCtx = capexContextFor(briefing.title, briefing.paragraphs.join(" "));
 
   return (
     <ParchmentLetter
@@ -92,8 +99,19 @@ export function BreakingFlashParchment({
       secondaryCtaLabel={canFly ? t("breakingFlashGoObserve", lang) : undefined}
       onSecondaryCta={canFly ? onGoToLocation : undefined}
       bodyExtra={
-        displayGrade || onDrill || briefing.verdict || briefing.link ? (
+        displayGrade || onDrill || briefing.verdict || briefing.link || capexCtx ? (
           <div className="mb-2 flex flex-wrap items-center gap-2">
+            {capexCtx ? (
+              <div className="w-full" data-breaking-parchment-capex>
+                <CapexContextRow
+                  lang={lang === "en" ? "en" : "ko"}
+                  context={capexCtx}
+                  tone="paper"
+                  maxTickers={6}
+                  onFocus={onGoToPoint ? (focus) => onGoToPoint(focus.lat, focus.lng) : undefined}
+                />
+              </div>
+            ) : null}
             {briefing.verdict ? (
               <>
                 <span

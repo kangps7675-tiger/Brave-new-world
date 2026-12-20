@@ -298,6 +298,8 @@ export type DashboardOverlayHostProps = {
   breakingFlash: BreakingFlashBriefing | null;
   onDismissBreakingFlash: () => void;
   onBreakingFlashGoToLocation?: () => void;
+  /** 국책투자 양피지의 대표 거점 이동 — 지정한 실존 거점 좌표로 바로 날아간다 */
+  onBreakingFlashGoToPoint?: (lat: number, lng: number) => void;
   breakingFlashGrade?: import("@/lib/intelContract/types").DisplayGrade;
   onBreakingFlashDrill?: () => void;
   adsbEmergencyOffer: AdsbEmergencyOffer | null;
@@ -502,6 +504,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     breakingFlash,
     onDismissBreakingFlash,
     onBreakingFlashGoToLocation,
+    onBreakingFlashGoToPoint,
     breakingFlashGrade,
     onBreakingFlashDrill,
     adsbEmergencyOffer,
@@ -1501,6 +1504,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           lang={labelLanguage}
           onDismiss={onDismissBreakingFlash}
           onGoToLocation={onBreakingFlashGoToLocation}
+          onGoToPoint={onBreakingFlashGoToPoint}
           displayGrade={breakingFlashGrade}
           onDrill={onBreakingFlashDrill}
         />

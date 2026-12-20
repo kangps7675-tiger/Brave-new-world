@@ -169,7 +169,15 @@ describe("국책·데이터센터 투자 고르기", () => {
     expect(picked.map((p) => p.id)).toEqual(["new", "old"]);
     expect(picked[0].kind).toBe("data_center");
     expect(picked[0].kindLabel).toBe("Data center · AI");
+    expect(picked[0].referenceTickers).toContain("NVDA");
+    expect(picked[0].referenceTickers).toContain("VRT");
+    expect(picked[0].referenceTickers).toContain("BABA");
     expect(picked[1].kind).toBe("semiconductor");
+    expect(picked[1].referenceTickers).toContain("TSM");
+    expect(picked[1].referenceTickers).toContain("0981.HK");
+    // 반도체 — 제목의 애리조나가 거점을 정한다
+    expect(picked[1].focusName).toContain("Arizona");
+    expect(picked[0].focusName).toContain("Ashburn");
   });
 
   it("국책 투자가 없으면 빈 목록", () => {

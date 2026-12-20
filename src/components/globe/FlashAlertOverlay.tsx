@@ -21,6 +21,9 @@ import {
   type BreakingMarketChip,
 } from "@/lib/breakingMarketLink";
 import { buildAssetFlashInsight, buildFlashReasonLine } from "@/lib/flashBannerInsight";
+import { capexContextFor } from "@/lib/capexContext";
+import type { FacilityFocus } from "@/lib/facilityFocus";
+import { CapexContextRow } from "@/components/CapexContextRow";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { openAssetCard } from "@/lib/assetCardFocus";
 import { assetHasOverlayChart } from "@/lib/assetFlashAlert";
@@ -289,6 +292,11 @@ export function FlashAlertOverlay({
     }
     if (banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive) return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
+    // 금색 국책투자 배너 — 동일 산업군 참고 상장사 칩에 시세를 붙인다(투자 권유 아님)
+    if (flashTone(banner) === "gold") {
+      const capex = capexContextFor(banner.title, banner.text);
+      if (capex) return buildBreakingMarketChipsForSymbols(capex.tickers, tickers ?? [], 5);
+    }
     return pickBreakingMarketChips(text, tickers ?? []);
   }, [banner, tickers]);
   /**
@@ -393,6 +401,10 @@ export function FlashAlertOverlay({
               activateBreakingAsset(banner, symbol, { onFlyTo });
             }}
             onDismiss={() => dismissFlashBanner(banner.id)}
+            onCapexFocus={(focus) => {
+              if (Number.isFinite(focus.lat) && Number.isFinite(focus.lng)) onFlyTo?.(focus.lat, focus.lng);
+              dismissFlashBanner(banner.id);
+            }}
           />
         </div>
       ) : null}
@@ -416,6 +428,7 @@ export function BreakingFlashBanner({
   sparkline = null,
   onOpen,
   onAssetOpen,
+  onCapexFocus,
   onDismiss,
 }: {
   lang: LabelLanguage;
@@ -427,6 +440,8 @@ export function BreakingFlashBanner({
   onOpen: () => void;
   /** 자산 칩을 눌렀을 때 — 그 심볼의 속보 시점 시세 창을 연다 */
   onAssetOpen?: (symbol: string) => void;
+  /** 국책투자 금색 배너의 「대표 거점 이동」 — 지구본을 실존 거점으로 옮긴다 */
+  onCapexFocus?: (focus: FacilityFocus) => void;
   onDismiss: () => void;
 }) {
   const en = lang === "en";
@@ -458,6 +473,8 @@ export function BreakingFlashBanner({
   const opensDossier = !surge && !macro && !physical && alert.kind !== "market_surge" && !ruleAlert; 
   /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
   const gold = !surge && !macro && flashTone(alert) === "gold";
+  /** 금색 국책투자 배너의 동일 산업군 참고 상장사·대표 거점 */
+  const capex = gold ? capexContextFor(alert.title, alert.text) : null;
   /** 긴급공시·무기수출 — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
   const filing = alert.category === "filing";
   const clickable = hasCoords || macro != null || surge != null || physical != null || opensDossier || filing || ruleAlert;
@@ -913,7 +930,26 @@ export function BreakingFlashBanner({
         ) : (
           <div className="min-w-0 text-left">{body}</div>
         )}
-        {chips.length > 0 ? (
+        {capex ? (
+          <div className="mt-1.5" data-breaking-capex>
+            <CapexContextRow
+              lang={en ? "en" : "ko"}
+              context={capex}
+              tickers={chips.map((chip) => ({
+                symbol: chip.symbol,
+                label: chip.symbol,
+                price: chip.price,
+                changePercent: chip.changePercent,
+                changeBasis: "prev-day" as const,
+                sparkline: chip.sparkline,
+              }))}
+              tone="terminal"
+              maxTickers={8}
+              onTicker={onAssetOpen}
+              onFocus={onCapexFocus}
+            />
+          </div>
+        ) : chips.length > 0 ? (
           <div className="mt-1.5 flex flex-wrap items-center gap-1" data-breaking-flash-assets>
             <span
               aria-hidden

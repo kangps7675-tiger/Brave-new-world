@@ -58,6 +58,11 @@ import { assessEscalation, intelSignalsFromCrossAxes } from "@/lib/intel/escalat
 import { useCrossSensors } from "@/components/globe/hooks/useCrossSensors";
 import { buildCrossVerify } from "@/lib/dossierCrossVerify";
 import { buildRussiaOsintBlock } from "@/lib/russiaOsint";
+import { capexContextFor } from "@/lib/capexContext";
+import { CapexContextRow } from "@/components/CapexContextRow";
+import { loadStockTickers } from "@/lib/stockTickersClient";
+import type { StockTickerItem } from "@/lib/stockTickers";
+import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { dossierEventText } from "@/lib/dossierContext";
 import { RussiaOsintSection } from "@/components/globe/RussiaOsintSection";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
@@ -172,6 +177,8 @@ export type ParchmentDossierProps = {
   /** 폰: 창을 접고 지도를 보여 준다 */
   onMinimize?: () => void;
   onGoToLocation?: () => void;
+  /** 국책투자 「대표 거점 이동」 — 있으면 그 좌표로 지구본을 옮긴다 */
+  onGoToPoint?: (lat: number, lng: number) => void;
   /** 머리말 오른쪽의 이전/다음 사건 */
   nav?: { index: number; total: number; onPrev: () => void; onNext: () => void } | null;
   /**
@@ -637,6 +644,7 @@ export function ParchmentDossier({
   wide = false,
   onMinimize,
   onGoToLocation,
+  onGoToPoint,
   nav = null,
   onOpenBriefingSignup,
 }: ParchmentDossierProps) {
@@ -671,6 +679,38 @@ export function ParchmentDossier({
   const physicalItems = useMemo(() => [item], [item]);
   const physical = useFlashPhysical(physicalItems);
   const verdict = useMemo(() => flashVerdictFor(item, newsPool, docs, physical), [item, newsPool, docs, physical]);
+  /**
+   * 국책·전략 투자 속보의 동일 산업군 참고 상장사·대표 거점.
+   * 양피지 사건 파일에서 관련 기업 칩과 실존 거점 이동을 한 줄로 보여 준다(투자 권유 아님).
+   */
+  const capexCtx = useMemo(() => {
+    const body = [item.detail, item.detailEn, item.liveua?.bodyKo, item.liveua?.body, item.title, item.titleEn]
+      .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      .join(" ")
+      .trim();
+    const primary = (item.title || "").trim();
+    const secondary = (item.titleEn || "").trim();
+    return (
+      (primary ? capexContextFor(primary, body || null) : null) ??
+      (secondary && secondary !== primary ? capexContextFor(secondary, body || null) : null)
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id, item.title, item.titleEn, item.detail, item.detailEn, item.liveua?.bodyKo, item.liveua?.body]);
+  const [capexTickers, setCapexTickers] = useState<StockTickerItem[] | null>(null);
+  useEffect(() => {
+    if (!capexCtx) return undefined;
+    let cancelled = false;
+    loadStockTickers()
+      .then((snapshot) => {
+        if (!cancelled) setCapexTickers(snapshot.tickers);
+      })
+      .catch(() => {
+        // 시세를 못 받아도 심볼·이름 칩은 그대로 보인다
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [capexCtx]);
   // 판정 변경 — 이 사건의 마지막으로 본 판정과 달라졌을 때만 머리말에 배지가 붙는다
   const flips = useVerdictFlips([{ id: item.id, verdict: verdict.info.verdict }]);
   const flip = flips.get(item.id) ?? null;
@@ -1043,6 +1083,21 @@ export function ParchmentDossier({
             {/* 주 칸 — 굵직한 사안은 보고서 본문(주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서),
                 단신은 핵심 한 줄과 원문 출처만. 아래 출처 각주는 둘 다 쓴다 */}
             <div className="min-w-0">
+              {capexCtx ? (
+                <div className="mb-3" data-dossier-capex>
+                  <CapexContextRow
+                    lang={lang}
+                    context={capexCtx}
+                    tickers={capexTickers}
+                    tone="paper"
+                    maxTickers={10}
+                    onTicker={(symbol) =>
+                      focusBreakingMarket({ symbol, at: item.at, title: displayTitle })
+                    }
+                    onFocus={onGoToPoint ? (focus) => onGoToPoint(focus.lat, focus.lng) : undefined}
+                  />
+                </div>
+              ) : null}
               {isFlash ? (
                 <DossierFlashBrief en={en} item={item} verdict={verdict.info} why={depth.why} />
               ) : (
