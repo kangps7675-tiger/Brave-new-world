@@ -59,6 +59,14 @@ import {
   type FlashAlert,
 } from "@/lib/flashAlert";
 import { LineIcon } from "@/components/ui/LineIcon";
+import {
+  classifyTraderTriggerForAlert,
+  traderTriggerCaveat,
+  traderTriggerKindLabel,
+  traderTriggerStateLabel,
+  traderTriggerSymbols,
+} from "@/lib/traderGeopoliticalTriggers";
+import { TRADER_TRIGGER_TONE } from "@/components/globe/TraderTriggersStrip";
 import { playFlashAlertSound } from "@/lib/flashAlertSound";
 import {
   RETRO_COPY,
@@ -482,6 +490,14 @@ export function BreakingFlashBanner({
   /** «왜 맨 위로 튀었나» — 해협·자산·예측시장 신호가 걸리면 맥락 한 줄, 없으면 분류 · 발행처 */
   const reason = buildFlashReasonLine(alert, { lang: en ? "en" : "ko", chips });
   const reasonLine = reason.line;
+  /**
+   * 트레이더 선행 트리거 배지 — 선사 운항 중단·공급 불가항력·대사관 철수·금융제재 실사실이 제목에 걸릴 때만.
+   * 추측·논평·부인은 판별기가 먼저 거른다. 참고 심볼은 투자 권유 아님 문구와 함께만 붙인다.
+   */
+  const traderTrigger =
+    alert.kind === "breaking" && !surge && !macro && !physical && !retro && alert.category !== "rule"
+      ? classifyTraderTriggerForAlert({ title: alert.title, text: alert.text })
+      : null;
   /** 매크로 배너 한 줄 — 임박(D-0·D-1)인지, 연결된 시장의 급변인지 */
   const macroLine = macro
     ? macro.trigger === "result"
@@ -799,6 +815,38 @@ export function BreakingFlashBanner({
           data-breaking-flash-rule
         >
           {alert.text}
+        </span>
+      ) : null}
+      {traderTrigger ? (
+        <span
+          className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+          data-flash-trader-trigger={traderTrigger.kind}
+          data-flash-trader-state={traderTrigger.state}
+        >
+          <span
+            className="shrink-0 border px-1 font-mono text-micro font-extrabold leading-[1.35]"
+            style={{
+              borderColor: TRADER_TRIGGER_TONE[traderTrigger.state].border,
+              color: TRADER_TRIGGER_TONE[traderTrigger.state].ink,
+              background: TRADER_TRIGGER_TONE[traderTrigger.state].bg,
+            }}
+          >
+            {en ? "TRADER TRIGGER" : "트레이더 선행 트리거"} ·{" "}
+            {traderTriggerKindLabel(traderTrigger.kind, en ? "en" : "ko")}
+          </span>
+          <span
+            className="font-mono text-micro font-bold leading-snug"
+            style={{ color: TRADER_TRIGGER_TONE[traderTrigger.state].ink }}
+            data-flash-trader-state-label
+          >
+            {traderTriggerStateLabel(traderTrigger.state, en ? "en" : "ko")}
+          </span>
+          <span className="font-mono text-micro leading-snug text-cv-text2" data-flash-trader-symbols>
+            {traderTriggerSymbols(traderTrigger.kind).join(" · ")}
+          </span>
+          <span className="font-mono text-micro leading-snug text-cv-termMuted" data-flash-trader-caveat>
+            {traderTriggerCaveat(en ? "en" : "ko")}
+          </span>
         </span>
       ) : null}
       {/* 사건과 시장 반응을 한 장에 — 「지정학 사건 → 예측시장이 이만큼 움직였다」가 이 배너의 값이다 */}

@@ -55,6 +55,8 @@ import { AlliedNuclearWatchPanel } from "@/components/globe/AlliedNuclearWatchPa
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
+import { TraderTriggerBadge, TraderTriggersStrip } from "@/components/globe/TraderTriggersStrip";
+import { classifyTraderTrigger, type TraderTriggerClassification } from "@/lib/traderGeopoliticalTriggers";
 import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
 import { PolymarketNewsBadge, PolymarketNewsLinkRow } from "@/components/globe/polymarket/PolymarketLinkedNews";
@@ -368,6 +370,26 @@ export function LiveFlashDesk({
         capexContextFor(primary, body || null) ??
         (secondary && secondary !== primary ? capexContextFor(secondary, body || null) : null);
       if (ctx) out.set(it.id, ctx);
+    }
+    return out;
+  }, [sorted]);
+
+  /**
+   * 카드마다 붙는 「트레이더 선행 트리거」 배지 — 선사 운항 중단·공급 불가항력·대사관 철수·금융제재 실사실만.
+   * 판별기는 `lib/traderGeopoliticalTriggers`다. 출처 등급·추측 논평은 판별기가 먼저 거른다.
+   */
+  const traderTriggerById = useMemo(() => {
+    const out = new Map<string, TraderTriggerClassification>();
+    for (const it of sorted) {
+      const hit = classifyTraderTrigger({
+        title: it.titleEn ?? it.title,
+        titleKo: it.title,
+        summary: it.detailEn ?? it.detail ?? undefined,
+        link: it.url ?? null,
+        source: it.sourceLabel ?? null,
+        publisher: it.sourceLabel ?? null,
+      });
+      if (hit) out.set(it.id, hit);
     }
     return out;
   }, [sorted]);
@@ -1110,6 +1132,16 @@ export function LiveFlashDesk({
               </span>
             </p>
           ) : null}
+          {/* 트레이더 선행 트리거 — 선사 우회·공급 불가항력·대사관 철수·금융제재 실사실만. 없으면 없다고 적는다 */}
+          {tab === "flash" ? (
+            <TraderTriggersStrip
+              items={newsPool ?? []}
+              lang={lang}
+              tone="terminal"
+              now={now}
+              onOpenSignal={(signal) => onSelect(signal.id)}
+            />
+          ) : null}
           {/* 중·러·이·북 · 사이버 · 외교 · 핵/사보타주 필터 칩 — 누르면 그 신호만 모아 본다 */}
           {tab === "flash" ? (
             <CrinkInboxSection
@@ -1207,6 +1239,9 @@ export function LiveFlashDesk({
                         >
                           {en ? "CAPEX" : "국책 투자"}
                         </span>
+                      ) : null}
+                      {traderTriggerById.get(it.id) ? (
+                        <TraderTriggerBadge hit={traderTriggerById.get(it.id)!} en={en} />
                       ) : null}
                       {flip ? (
                         <span
@@ -1467,6 +1502,9 @@ export function LiveFlashDesk({
                           <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                             {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                           </span>
+                          {traderTriggerById.get(it.id) ? (
+                            <TraderTriggerBadge hit={traderTriggerById.get(it.id)!} en={en} />
+                          ) : null}
                           {capexById.get(it.id) ? (
                             <span
                               className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
