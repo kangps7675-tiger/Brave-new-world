@@ -259,15 +259,17 @@ export function HoverNav({
   /** 데스크톱: 접힌 크롬(검색+leading+belowNav) 높이만 — 드롭다운은 absolute라 inset/지구본에 미포함 */
   useEffect(() => {
     const root = document.documentElement;
+    const el = chromeRef.current;
     if (compact) {
       root.style.setProperty("--hover-nav-height", "0px");
       root.style.setProperty("--hover-nav-base-height", "0px");
-      return;
     }
-    const el = chromeRef.current;
     if (!el) return;
     const publish = () => {
       const h = Math.max(0, Math.ceil(el.getBoundingClientRect().height));
+      // 컴팩트에서도 실제로 보이는 크롬 높이는 따로 적어 둔다 — 첫 화면 히어로가 그 아래에 앉는다
+      root.style.setProperty("--hover-nav-visible-height", `${h}px`);
+      if (compact) return;
       root.style.setProperty("--hover-nav-height", `${h}px`);
       root.style.setProperty("--hover-nav-base-height", `${h}px`);
     };

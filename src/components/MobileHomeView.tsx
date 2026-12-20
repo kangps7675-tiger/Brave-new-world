@@ -58,6 +58,10 @@ export type MobileHomeViewProps = {
   onLabelLanguageChange: (lang: LabelLanguage) => void;
   /** 사건 칸 — 사건 카드 피드 */
   eventFeed?: ReactNode;
+  /** 사건 칸 맨 위 — 첫 3초 핵심 선행 신호 히어로(지구본의 히어로와 같은 것) */
+  firstSignalHero?: ReactNode;
+  /** 지도 칸 가운데에 놓을 선행 신호 — 히어로의 「지도에서 보기」가 정한다 */
+  signalFocus?: { lat: number; lng: number; title: string; subtitle?: string | null } | null;
   /** 지도 칸에 올릴 사건 */
   mapItems: readonly StackItem[];
   /** 지도 가운데에 놓을 사건 */
@@ -91,6 +95,8 @@ export function MobileHomeView({
   labelLanguage,
   onLabelLanguageChange,
   eventFeed,
+  firstSignalHero,
+  signalFocus = null,
   mapItems,
   focusCaseId = null,
   onOpenCase,
@@ -274,6 +280,7 @@ export function MobileHomeView({
          */}
         {tab === "events" ? (
           <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
+            {firstSignalHero}
             <MobileFrontStrip
               items={mapItems}
               en={en}
@@ -370,7 +377,7 @@ export function MobileHomeView({
         ) : null}
 
         {tab === "map" ? (
-          <MobileMapTab items={mapItems} focusId={focusCaseId} onOpen={onOpenCase} en={en} />
+          <MobileMapTab items={mapItems} focusId={focusCaseId} signalFocus={signalFocus} onOpen={onOpenCase} en={en} />
         ) : null}
 
         {tab === "country" ? <MobileCountryTab en={en} /> : null}
