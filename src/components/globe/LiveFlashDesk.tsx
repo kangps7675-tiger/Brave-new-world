@@ -24,6 +24,11 @@ import { OfficialDocBriefPanel } from "@/components/globe/OfficialDocBriefPanel"
 import { briefInputOfThread, briefKindLabel } from "@/lib/officialDocs/docBrief";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { nearbyItems } from "@/lib/flashNeon";
+import { capexContextFor, type CapexContext } from "@/lib/capexContext";
+import { CapexContextRow } from "@/components/CapexContextRow";
+import { loadStockTickers } from "@/lib/stockTickersClient";
+import type { StockTickerItem } from "@/lib/stockTickers";
+import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/relatedPhoto";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
@@ -343,6 +348,52 @@ export function LiveFlashDesk({
       groups: pinned.length > 0 ? [{ cat: PINNED_MARKET_GROUP as DeskGroupId, items: pinned }, ...gs] : gs,
     };
   }, [items, shipIds, marketLinks, verdictById]);
+
+  /**
+   * 카드마다 붙는 국책·전략 투자 문맥 — 금색 「국책 투자」 표시와 동일 산업군 참고 상장사·대표 거점.
+   * 판별기는 `lib/strategicInvestmentFlash`(capexContextFor)다. 속보가 아니면 없다.
+   */
+  const capexById = useMemo(() => {
+    const out = new Map<string, CapexContext>();
+    for (const it of sorted) {
+      const body = [it.detail, it.detailEn, it.liveua?.bodyKo, it.liveua?.body]
+        .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+        .join(" ")
+        .trim();
+      const primary = (it.title || it.titleEn || "").trim();
+      const secondary = (it.titleEn || "").trim();
+      const ctx =
+        capexContextFor(primary, body || null) ??
+        (secondary && secondary !== primary ? capexContextFor(secondary, body || null) : null);
+      if (ctx) out.set(it.id, ctx);
+    }
+    return out;
+  }, [sorted]);
+
+  /** 국책투자 카드가 있을 때만 시세를 한 번 받아 참고 상장사 칩에 전일 대비 등락률을 붙인다 */
+  const hasCapex = capexById.size > 0;
+  const [capexTickers, setCapexTickers] = useState<StockTickerItem[] | null>(null);
+  useEffect(() => {
+    if (!hasCapex) return undefined;
+    let cancelled = false;
+    loadStockTickers()
+      .then((snapshot) => {
+        if (!cancelled) setCapexTickers(snapshot.tickers);
+      })
+      .catch(() => {
+        // 시세를 못 받아도 심볼·이름 칩은 그대로 보인다 — 빈 값을 지어내지 않는다
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasCapex]);
+
+  /** 국책투자 대표 거점으로 지구본을 옮긴다 — 좌표 이동이 있으면 그것을, 없으면 사건 이동을 쓴다 */
+  const goToCapexFocus = (it: StackItem, lat: number, lng: number) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (onFlyToCoords) onFlyToCoords(lat, lng);
+    else onGoToLocation({ ...it, lat, lng });
+  };
 
   /**
    * 속보 탭의 두 갈래 — 속보 뉴스 / 피격·전술 전보.
@@ -781,6 +832,10 @@ export function LiveFlashDesk({
               onGoToLocation(item);
               if (collapseOnAction) setMinimized(true);
             }}
+            onGoToPoint={(lat, lng) => {
+              onFlyToCoords?.(lat, lng);
+              if (collapseOnAction) setMinimized(true);
+            }}
             nav={{
               index: idx,
               total: sorted.length,
@@ -1142,6 +1197,15 @@ export function LiveFlashDesk({
                           NEW
                         </span>
                       ) : null}
+                      {capexById.get(it.id) ? (
+                        <span
+                          className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                          style={{ borderColor: "rgba(234,179,8,0.65)", color: "#facc15", background: "rgba(234,179,8,0.12)" }}
+                          data-flash-capex-badge
+                        >
+                          {en ? "CAPEX" : "국책 투자"}
+                        </span>
+                      ) : null}
                       {flip ? (
                         <span
                           className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
@@ -1185,6 +1249,21 @@ export function LiveFlashDesk({
                       <span className="mt-1 block">
                         <BaselineChip baseline={it.baseline} lang={lang} />
                       </span>
+                    ) : null}
+                    {capexById.get(it.id) ? (
+                      <div className="mt-1.5" data-flash-featured-capex>
+                        <CapexContextRow
+                          lang={lang}
+                          context={capexById.get(it.id)!}
+                          tickers={capexTickers}
+                          tone="terminal"
+                          maxTickers={6}
+                          onTicker={(symbol) =>
+                            focusBreakingMarket({ symbol, at: it.at, title: it.title })
+                          }
+                          onFocus={(focus) => goToCapexFocus(it, focus.lat, focus.lng)}
+                        />
+                      </div>
                     ) : null}
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro">
                       {hasLoc ? (
@@ -1386,6 +1465,15 @@ export function LiveFlashDesk({
                           <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                             {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                           </span>
+                          {capexById.get(it.id) ? (
+                            <span
+                              className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                              style={{ borderColor: "rgba(234,179,8,0.65)", color: "#facc15", background: "rgba(234,179,8,0.12)" }}
+                              data-flash-capex-badge
+                            >
+                              {en ? "CAPEX" : "국책 투자"}
+                            </span>
+                          ) : null}
                           {brief ? (
                             <span
                               className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
@@ -1519,6 +1607,21 @@ export function LiveFlashDesk({
                       {marketLink && onOpenMarket ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-market-link>
                           <PolymarketNewsLinkRow lang={lang} link={marketLink} onOpen={onOpenMarket} />
+                        </div>
+                      ) : null}
+                      {capexById.get(it.id) ? (
+                        <div className="pb-2 pl-3.5 pr-1.5" data-flash-capex-row>
+                          <CapexContextRow
+                            lang={lang}
+                            context={capexById.get(it.id)!}
+                            tickers={capexTickers}
+                            tone="terminal"
+                            maxTickers={6}
+                            onTicker={(symbol) =>
+                              focusBreakingMarket({ symbol, at: it.at, title: it.title })
+                            }
+                            onFocus={(focus) => goToCapexFocus(it, focus.lat, focus.lng)}
+                          />
                         </div>
                       ) : null}
                       {leaderHits.length > 0 ? (

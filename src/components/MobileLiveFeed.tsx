@@ -14,6 +14,8 @@ import { stripRawUrls } from "@/lib/parchmentText";
 import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
 import { newsAboutVessel, type NewsRef } from "@/lib/news/vesselNews";
+import { capexContextFor } from "@/lib/capexContext";
+import { CapexContextRow } from "@/components/CapexContextRow";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 
@@ -234,6 +236,16 @@ function FeedDetail({
   const sourceHref = item.url || ev?.sourceUrl || peeled?.sourceUrl || null;
   const shown = photos[Math.min(photoIdx, Math.max(0, photos.length - 1))];
   const kindLabel = en ? CAT[cat].en : CAT[cat].ko;
+  /** 국책·전략 투자 속보면 동일 산업군 참고 상장사·대표 거점을 붙인다(투자 권유 아님) */
+  const capexCtx = useMemo(
+    () =>
+      capexContextFor(item.title || item.titleEn || "", body || item.detail || null) ??
+      (item.titleEn && item.titleEn !== item.title
+        ? capexContextFor(item.titleEn, body || item.detail || null)
+        : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.title, item.titleEn, body, item.detail],
+  );
 
   return (
     <div className="mt-3 space-y-3 pb-4">
@@ -304,6 +316,17 @@ function FeedDetail({
 
       <h2 className="text-body font-semibold leading-snug text-slate-50">{title}</h2>
       {body ? <p className="whitespace-pre-line text-caption leading-relaxed text-slate-300">{body}</p> : null}
+      {capexCtx ? (
+        <div data-mobile-capex-context>
+          <CapexContextRow
+            lang={en ? "en" : "ko"}
+            context={capexCtx}
+            tone="terminal"
+            maxTickers={5}
+            showFocus
+          />
+        </div>
+      ) : null}
 
       {basis.length > 0 ? (
         <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">

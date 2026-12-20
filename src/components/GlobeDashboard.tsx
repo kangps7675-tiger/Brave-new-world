@@ -639,7 +639,7 @@ import {
 import { useHistoryImmersionActions } from "@/components/globe/hooks/useHistoryImmersionActions";
 import { useAlertDisplayModel } from "@/components/globe/hooks/useAlertDisplayModel";
 import { buildWarCountryFeatures, warCountryIsos } from "@/lib/warCountries";
-import { runBreakingFlashGoToLocation } from "@/lib/news/breakingFlashNavigate";
+import { runBreakingFlashGoToLocation, runBreakingFlashGoToPoint } from "@/lib/news/breakingFlashNavigate";
 import { useGlobeOverlayModel } from "@/components/globe/hooks/useGlobeOverlayModel";
 import { useLiveVesselAirPolling, type VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 import { useLiveOsintPolling } from "@/components/globe/hooks/useLiveOsintPolling";
@@ -8484,6 +8484,19 @@ export function GlobeDashboard({
               dismissBreakingFlash,
               switchToObserveAndFly,
             }),
+          onBreakingFlashGoToPoint: (lat: number, lng: number) =>
+            runBreakingFlashGoToPoint(
+              {
+                breakingFlash,
+                labelLanguage,
+                incidentEntryAltitude: INCIDENT_ENTRY_ALT,
+                revealIncidentEnergyPipelines,
+                dismissBreakingFlash,
+                switchToObserveAndFly,
+              },
+              lat,
+              lng,
+            ),
           escalationOffer: null,
           onDismissEscalationOffer: dismissEscalationOffer,
         })}

@@ -157,6 +157,8 @@ export type BreakingEscalationGroup = {
   breakingFlashGrade?: DisplayGrade;
   onBreakingFlashDrill?: () => void;
   onBreakingFlashGoToLocation?: () => void;
+  /** 국책투자 양피지의 대표 거점 이동 — 지정한 실존 거점 좌표로 바로 날아간다 */
+  onBreakingFlashGoToPoint?: (lat: number, lng: number) => void;
   escalationOffer: EscalationOffer | null;
   onDismissEscalationOffer: () => void;
   escalationDisplayGrade?: DisplayGrade;

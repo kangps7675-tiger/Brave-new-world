@@ -16,10 +16,8 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import type { BgpRoutingPayload } from "@/lib/bgpRouting";
 import type { EuGasStoragePayload } from "@/lib/euGasStorage";
 import type { PowerGridPayload } from "@/lib/powerGrid";
-import {
-  classifyStrategicInvestmentFlash,
-  type StrategicInvestmentKind,
-} from "@/lib/strategicInvestmentFlash";
+import type { StrategicInvestmentKind } from "@/lib/strategicInvestmentFlash";
+import { capexContextFor } from "@/lib/capexContext";
 
 /** 국책·전략 인프라 투자 갈래 이름 */
 export const STRATEGIC_KIND_LABEL: Record<StrategicInvestmentKind, { ko: string; en: string }> = {
@@ -38,6 +36,10 @@ export type MobileCapexSignal = {
   /** scale 이 있으면 규모(금액)가 제목·본문에 드러난 글 */
   scale: boolean;
   at: number;
+  /** 동일 산업군 참고 상장사 심볼 — 투자 권유 아님 */
+  referenceTickers?: string[];
+  /** 대표 실존 거점 이름 (화면 언어) */
+  focusName?: string;
 };
 
 /**
@@ -61,8 +63,11 @@ export function selectMobileCapexSignals(
     if (seen.has(item.id)) continue;
     const head = ((en ? item.titleEn || item.title : item.title || item.titleEn) ?? "").trim();
     const body = ((en ? item.detailEn || item.detail : item.detail || item.detailEn) ?? "").trim();
-    const match = classifyStrategicInvestmentFlash(head, body || null);
-    if (!match) continue;
+    const ctx =
+      capexContextFor(head, body || null) ??
+      capexContextFor(item.title || item.titleEn, body || null);
+    if (!ctx) continue;
+    const match = ctx.match;
     seen.add(item.id);
     out.push({
       id: item.id,
@@ -71,6 +76,8 @@ export function selectMobileCapexSignals(
       kindLabel: en ? STRATEGIC_KIND_LABEL[match.kind].en : STRATEGIC_KIND_LABEL[match.kind].ko,
       scale: match.scale,
       at: item.at,
+      referenceTickers: ctx.tickers,
+      focusName: en ? ctx.focus.nameEn : ctx.focus.nameKo,
     });
   }
   return out;

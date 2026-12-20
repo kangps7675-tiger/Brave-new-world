@@ -163,6 +163,8 @@ export const TICKER_DISPLAY_NAMES: Record<string, { ko: string; en: string }> = 
   "047810.KS": { ko: "한국항공우주", en: "Korea Aerospace (KAI)" },
   "005930.KS": { ko: "삼성전자", en: "Samsung Electronics" },
   "000660.KS": { ko: "SK하이닉스", en: "SK hynix" },
+  // 국책·전략 투자 동일 산업군 참고 상장사 — 반도체 (나머지 참고 종목은 아래 카탈로그에 이미 있다)
+  INTC: { ko: "인텔", en: "Intel" },
   "BTC-USD": { ko: "비트코인", en: "Bitcoin" },
   "ETH-USD": { ko: "이더리움", en: "Ethereum" },
   "DX-Y.NYB": { ko: "달러 인덱스", en: "US Dollar Index" },
@@ -305,6 +307,7 @@ export const STOCK_TICKER_SYMBOLS: StockTickerSymbol[] = [
   { symbol: "047810.KS", label: "Korea Aerospace Industries" },
   { symbol: "005930.KS", label: "Samsung Electronics" },
   { symbol: "000660.KS", label: "SK hynix" },
+  { symbol: "INTC", label: "Intel" },
   { symbol: "BTC-USD", label: "Bitcoin" },
   { symbol: "ETH-USD", label: "Ethereum" },
   { symbol: "DX-Y.NYB", label: "US Dollar Index" },

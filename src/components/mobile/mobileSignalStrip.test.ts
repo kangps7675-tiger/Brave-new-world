@@ -65,6 +65,8 @@ const capex: MobileCapexSignal = {
   kindLabel: "데이터센터·AI",
   scale: true,
   at: Date.now(),
+  referenceTickers: ["NVDA", "VRT", "ETN", "PWR", "BABA"],
+  focusName: "북버지니아 데이터센터 허브 (애시번)",
 };
 
 function view(over: Partial<MobileSignalStripViewProps> = {}): string {
@@ -105,6 +107,11 @@ describe("폰 「핵심 신호」 줄", () => {
     expect(html).toContain('data-mobile-signal="capex"');
     expect(html).toContain('data-mobile-capex-kind="data_center"');
     expect(html).toContain("국책 투자 · 데이터센터·AI");
+    expect(html).toContain("동일 산업군 참고 상장사 · 투자 권유 아님");
+    expect(html).toContain("엔비디아(NVDA)");
+    expect(html).toContain("알리바바(BABA)");
+    expect(html).toContain("대표 거점");
+    expect(html).toContain("북버지니아 데이터센터 허브 (애시번)");
   });
 
   it("자료가 없는 갈래는 줄을 그리지 않는다 — 0으로 채우지 않는다", () => {
@@ -118,7 +125,17 @@ describe("폰 「핵심 신호」 줄", () => {
   });
 
   it("영어 화면에는 한국어가 새지 않는다", () => {
-    const html = view({ en: true, capex: [{ ...capex, kindLabel: "Data center · AI" }] });
+    const html = view({
+      en: true,
+      capex: [
+        {
+          ...capex,
+          kindLabel: "Data center · AI",
+          referenceTickers: ["NVDA", "VRT", "ETN", "PWR", "BABA"],
+          focusName: "Northern Virginia data center hub (Ashburn)",
+        },
+      ],
+    });
     expect(html).toContain("Primary official records · A4");
     expect(html).toContain("Energy · power · gas");
     expect(html).toContain("Filings · Arms sales");

@@ -30,6 +30,12 @@ import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal"
 import type { EuGasStoragePayload } from "@/lib/euGasStorage";
 import type { PowerGridPayload } from "@/lib/powerGrid";
 import type { BgpRoutingPayload } from "@/lib/bgpRouting";
+import {
+  CAPEX_FOCUS_LABEL,
+  CAPEX_REFERENCE_LABEL,
+  CAPEX_REFERENCE_VISIBLE_MAX,
+} from "@/lib/capexContext";
+import { tickerDisplayName } from "@/lib/stockTickers";
 
 const PAPER = "#F5EFE4";
 const INK = "#141310";
@@ -316,6 +322,33 @@ export function MobileSignalStripView({
                   <span className="mt-0.5 line-clamp-2 block text-micro font-semibold leading-snug" style={{ color: INK }}>
                     {signal.title}
                   </span>
+                  {signal.referenceTickers && signal.referenceTickers.length > 0 ? (
+                    <span
+                      className="mt-1 block text-micro leading-snug"
+                      style={{ color: BODY }}
+                      data-mobile-capex-tickers
+                    >
+                      <span className="font-bold" style={{ color: WARM }}>
+                        {CAPEX_REFERENCE_LABEL[en ? "en" : "ko"]}
+                      </span>{" "}
+                      {signal.referenceTickers
+                        .slice(0, CAPEX_REFERENCE_VISIBLE_MAX)
+                        .map((symbol) => `${tickerDisplayName(symbol, en ? "en" : "ko")}(${symbol})`)
+                        .join(" · ")}
+                    </span>
+                  ) : null}
+                  {signal.focusName ? (
+                    <span
+                      className="mt-0.5 block text-micro leading-snug"
+                      style={{ color: MUTED }}
+                      data-mobile-capex-focus
+                    >
+                      <span className="font-bold" style={{ color: WARM }}>
+                        {CAPEX_FOCUS_LABEL[en ? "en" : "ko"]}
+                      </span>{" "}
+                      {signal.focusName}
+                    </span>
+                  ) : null}
                 </span>
               </button>
             </li>
