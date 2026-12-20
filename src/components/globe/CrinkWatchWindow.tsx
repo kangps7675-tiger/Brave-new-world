@@ -965,9 +965,33 @@ function ArmsLanesBlock({ en, onOpenCard }: { en: boolean; onOpenCard: (cardId: 
 function FlashpointsBlock({ scope, en }: { scope: "all" | CrinkCountryId; en: boolean }) {
   const byScope: Record<CrinkCountryId, string[]> = {
     kp: ["fp-south-china-sea"],
-    cn: ["fp-lac", "fp-south-china-sea", "fp-arctic", "fp-venezuela"],
-    ru: ["fp-moldova", "fp-balkans", "fp-arctic", "fp-sahel"],
-    ir: ["fp-venezuela", "fp-sahel"],
+    cn: [
+      "fp-lac",
+      "fp-south-china-sea",
+      "fp-arctic",
+      "fp-venezuela",
+      "fp-east-china-sea",
+      "fp-panama-canal",
+      "fp-central-asia-caspian",
+    ],
+    ru: [
+      "fp-moldova",
+      "fp-balkans",
+      "fp-arctic",
+      "fp-sahel",
+      "fp-suwalki-kaliningrad",
+      "fp-belarus-north",
+      "fp-greenland-giuk",
+      "fp-south-caucasus",
+      "fp-central-asia-caspian",
+    ],
+    ir: [
+      "fp-venezuela",
+      "fp-sahel",
+      "fp-red-sea-bab-el-mandeb",
+      "fp-south-caucasus",
+      "fp-central-asia-caspian",
+    ],
   };
   const list: readonly CrinkFlashpoint[] =
     scope === "all" ? CRINK_FLASHPOINTS : CRINK_FLASHPOINTS.filter((f) => byScope[scope].includes(f.id));
