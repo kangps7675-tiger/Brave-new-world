@@ -28,6 +28,7 @@ import { playArrivalVoice } from "@/lib/arrivalSound";
 import type { FlashAlert } from "@/lib/flashAlert";
 import { playSpikeChime, spikeChimeJustPlayed } from "@/lib/polymarket/spikeSound";
 import { readSoundEnabled } from "@/lib/soundPrefs";
+import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 import { playConditionalAlertSound } from "@/lib/tacticalSounds";
 
 /**
@@ -48,7 +49,7 @@ export function flashAlertSoundKind(alert: FlashAlert): AlertSoundFamily {
 
 /** Flash 알림 소리 하나를 울린다. 실제로 소리를 걸었으면(또는 이미 울렸으면) true */
 export function playFlashAlertSound(alert: FlashAlert, nowMs: number = Date.now()): boolean {
-  if (!readSoundEnabled()) return false;
+  if (isLandingSoundSuspended() || !readSoundEnabled()) return false;
   // 교차 조건 경보 — 4시간 규칙 쿨다운은 규칙 판정 쪽이 지키고, 여기서는 전용 확인음을 한 번 울린다
   if (isConditionalAlertCategory((alert as { category?: unknown }).category)) {
     return playConditionalAlertSound();

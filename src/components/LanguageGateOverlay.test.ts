@@ -1,0 +1,166 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  LANDING_GLOBE_POSTER_SRC,
+  LANDING_GLOBE_VIDEO_SRC,
+  LANDING_VIDEO_VOLUME,
+  LanguageGateOverlay,
+} from "@/components/LanguageGateOverlay";
+
+const read = (rel: string) => readFileSync(rel, "utf8");
+
+function renderGate(lang: "ko" | "en" = "ko"): string {
+  return renderToStaticMarkup(
+    createElement(LanguageGateOverlay, { lang, onSelect: () => undefined }),
+  );
+}
+
+describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 블룸버그 터미널)", () => {
+  it("기존 대화상자 계약(role·aria-modal·aria-labelledby·overflow-y-auto)을 유지한다", () => {
+    const html = renderGate();
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain('aria-labelledby="lang-gate-title"');
+    expect(html).toContain('id="lang-gate-title"');
+    expect(html).toContain("overflow-y-auto");
+    // 제목은 상단 바의 보이는 브랜드명 — e2e가 #lang-gate-title 가시성으로 게이트를 찾는다
+    expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
+  });
+
+  it("100vh 첫 화면을 360° 지구본 영상이 온전히 채운다 — 무음·반복·인라인 자동재생 + 포스터", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-hero");
+    expect(html).toContain("min-h-screen");
+    expect(html).toContain(`src="${LANDING_GLOBE_VIDEO_SRC}"`);
+    expect(html).toContain(`poster="${LANDING_GLOBE_POSTER_SRC}"`);
+    expect(html).toMatch(/<video[^>]*\bautoplay=""/i);
+    expect(html).toMatch(/<video[^>]*\bmuted=""/i);
+    expect(html).toMatch(/<video[^>]*\bloop=""/i);
+    expect(html).toMatch(/<video[^>]*\bplaysinline=""/i);
+    expect(html).toContain("object-cover");
+    // 상·하단 가장자리만 살짝 어둡게 — 가운데 지구본을 덮는 비네트 카드 없음
+    expect(html).toContain("bg-gradient-to-b");
+    expect(html).toContain("bg-gradient-to-t");
+  });
+
+  it("중앙을 가리는 큰 카드·아이브로우·3대 핵심 칩·스파크라인 HUD를 첫 화면에 두지 않는다", () => {
+    const html = renderGate();
+    expect(html).not.toContain("뉴스보다 먼저 움직이는");
+    expect(html).not.toContain("Physical &amp; Market Lead Signals");
+    expect(html).not.toContain("5축 물리 교차검증");
+    expect(html).not.toContain("예측시장 시차 레이더");
+    expect(html).not.toContain("1차 원문 근거 검증");
+    expect(html).not.toContain("LEAD SIGNAL PATTERN");
+    expect(html).not.toContain("data-lead-signal-pattern");
+    expect(html).not.toContain("VERDICTGLOBE · GEOPOLITICAL LEAD TERMINAL");
+    expect(html).not.toContain("backdrop-blur-xl");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).not.toContain("LeadSignalSparkline");
+    expect(src).not.toContain("HERO_CHIPS");
+    expect(src).not.toContain("cv-lead-signal");
+    // 지구본을 가리지 않는 빈 무대가 중앙을 맡는다
+    expect(html).toContain('class="relative z-10 flex-1"');
+  });
+
+  it("얇은 상단 바에 로고·터미널 상태를 얹는다", () => {
+    const html = renderGate();
+    expect(html).toContain("VerdictGlobe");
+    expect(html).toContain("GEOPOLITICAL INTELLIGENCE");
+    expect(html).toContain("TERMINAL READY");
+    expect(html).toContain("ACCESS / 01");
+  });
+
+  it("하단 바에 1클릭 입장 버튼과 스크롤 힌트를 두고 ko/en을 그대로 부른다", () => {
+    const html = renderGate();
+    expect(html).toContain('data-language-cta="ko"');
+    expect(html).toContain('data-language-cta="en"');
+    expect(html).toContain('data-language-cta="ko-bottom"');
+    expect(html).toContain('data-language-cta="en-bottom"');
+    expect(html).toContain("한국어로 들어가기");
+    expect(html).toContain("Enter in English");
+    expect(html).toContain("↓ 아래에서 작동 구조 보기");
+    expect(html).toContain("한국어로 터미널 열기");
+    expect(html).toContain("Open Terminal in English");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect((src.match(/onClick=\{\(\) => onSelect\("ko"\)\}/g) ?? []).length).toBe(2);
+    expect((src.match(/onClick=\{\(\) => onSelect\("en"\)\}/g) ?? []).length).toBe(2);
+  });
+
+  it("영상 소리 토글은 처음엔 무음 표시이고 누르면 켜짐 표시로 바뀐다", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-video-sound-toggle");
+    expect(html).toContain('data-video-sound-state="muted"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('aria-label="영상 소리 켜기"');
+    expect(html).toContain("영상 소리");
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain('data-video-sound-state={videoSoundOn ? "on" : "muted"}');
+    expect(src).toContain("<SpeakerIcon muted={!videoSoundOn} />");
+    expect(src).toContain('aria-label={videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}');
+    expect(LANDING_VIDEO_VOLUME).toBe(0.4);
+  });
+
+  it("분위기는 모노스페이스·tabular-nums·1px 보더·앰버/에메랄드/시안 틱 컬러로만 낸다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("font-mono");
+    expect(src).toContain("tabular-nums");
+    expect(src).toContain("border-white/10");
+    expect(src).toContain("bg-emerald-400");
+    expect(src).toContain("text-amber-300/90");
+    expect(src).toContain("text-sky-300");
+  });
+
+  it("아래 3단 스크롤 랜딩 섹션을 첫 화면 아래에 조용히 둔다", () => {
+    const html = renderGate();
+    expect(html).toContain('data-landing-section="lead-loop"');
+    expect(html).toContain('data-landing-section="primary-record"');
+    expect(html).toContain('data-landing-section="enter-cta"');
+
+    // 섹션 1 — 물리 → 시장 시차 루프 (실제 소스만)
+    expect(html).toContain("FIRMS");
+    expect(html).toContain("GPS 재밍");
+    expect(html).toContain("UKMTO · AIS");
+    expect(html).toContain("BGP");
+    expect(html).toContain("×N.N");
+    expect(html).toContain("공개 적중 기록");
+
+    // 섹션 2 — 신뢰 장치
+    expect(html).toContain("PRIMARY RECORD");
+    expect(html).toContain("미확인 원칙");
+    expect(html).toContain("자료 없음 / 미확인");
+    expect(html).toContain("1차 원문");
+    expect(html).toContain("6단 각주 심층보고서");
+  });
+
+  it("모션 줄이기에서는 영상 대신 정지 포스터를 보여 주고 소리 토글도 숨긴다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("const reducedMotion = useReducedMotion();");
+    expect(src).toContain("reducedMotion ? (");
+    expect(src).toContain("data-landing-globe-poster");
+    expect(src).toContain("!reducedMotion ? (");
+  });
+
+  it("768px 미만 모바일은 기존 언어 선택 창(LanguagePickButtons)을 그대로 둔다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain('import { LanguagePickButtons } from "@/components/LanguagePickButtons";');
+    expect(src).toContain("const isCompactViewport = useMobileFeedViewport();");
+    expect(src).toContain("if (isCompactViewport) {");
+    expect(src).toContain('data-language-gate="compact"');
+    expect(src).toContain("<LanguagePickButtons lang={lang} onChange={onSelect} size=\"hero\" />");
+  });
+
+  it("랜딩 미디어 자산이 public/media에 있고 워커 25MiB 상한 안에 있다", () => {
+    expect(LANDING_GLOBE_VIDEO_SRC).toBe("/media/landing-globe-360.mp4");
+    expect(LANDING_GLOBE_POSTER_SRC).toBe("/media/landing-globe-poster.jpg");
+    const video = `public${LANDING_GLOBE_VIDEO_SRC}`;
+    const poster = `public${LANDING_GLOBE_POSTER_SRC}`;
+    expect(existsSync(video)).toBe(true);
+    expect(existsSync(poster)).toBe(true);
+    expect(statSync(video).size).toBeLessThan(25 * 1024 * 1024);
+    expect(statSync(poster).size).toBeGreaterThan(10_000);
+  });
+});

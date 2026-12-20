@@ -14,6 +14,7 @@
 import { alertVoiceEndMs, strikeAlertVoice, type AlertSoundFamily } from "@/lib/alertVoice";
 import { readSpikeSoundEnabled } from "@/lib/polymarket/spikePrefs";
 import { readSoundEnabled } from "@/lib/soundPrefs";
+import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 
 export type SpikeChimeKind = "spike" | "drop";
 
@@ -180,7 +181,7 @@ export function resetPolymarketSound(): void {
  * - `force`가 아니면 쿨다운 안의 두 번째 알림은 건너뛴다
  */
 export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean; urgent?: boolean } = {}): boolean {
-  if (!readSoundEnabled() || !readSpikeSoundEnabled()) return false;
+  if (isLandingSoundSuspended() || !readSoundEnabled() || !readSpikeSoundEnabled()) return false;
   if (!options.force && !takeSpikeSoundSlot(Date.now())) return false;
 
   const Ctor = audioContextCtor();
@@ -212,7 +213,7 @@ export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean;
  * - 잠겨 있어 소리를 못 걸었을 때는 쿨다운을 쓰지 않는다. 다음 값에서 바로 다시 시도한다
  */
 export function playPolymarketTickSound(direction: TickDirection): boolean {
-  if (!readSoundEnabled() || !readSpikeSoundEnabled()) return false;
+  if (isLandingSoundSuspended() || !readSoundEnabled() || !readSpikeSoundEnabled()) return false;
 
   const Ctor = audioContextCtor();
   if (!Ctor) return false;

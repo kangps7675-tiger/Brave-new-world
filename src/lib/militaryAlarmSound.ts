@@ -19,6 +19,7 @@
  */
 
 import { readSoundEnabled } from "@/lib/soundPrefs";
+import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 
 /** 공개 경로 — `public/sounds/military-alarm.mp3` */
 export const MILITARY_ALARM_SRC = "/sounds/military-alarm.mp3";
@@ -95,7 +96,7 @@ export function resetMilitaryAlarmSound(): void {
  *   거부는 브라우저 정책이지 오류가 아니다. 대신 다음 경보를 위해 상태는 풀어 둔다.
  */
 export function playMilitaryAlarm(): boolean {
-  if (!readSoundEnabled()) return false;
+  if (isLandingSoundSuspended() || !readSoundEnabled()) return false;
   if (playing) return false;
   const audio = cached ?? createAlarmAudio();
   if (!audio) return false;

@@ -138,7 +138,11 @@ async function enterGlobe(
   // 게이트가 뜨면 순서대로 닫는다 (localStorage 시드 실패·?entry=1 재생 시 대비)
   const langGate = page.locator("#lang-gate-title");
   if (await langGate.isVisible({ timeout: 8_000 }).catch(() => false)) {
-    await page.getByRole("button", { name: "한국어" }).click();
+    // 히어로 하단 바의 「한국어로 들어가기」와 스크롤 영역의 「한국어로 터미널 열기」가
+    // 둘 다 '한국어'를 품고 있어, 첫 화면 입장 버튼(또는 모바일의 「한국어」)만 콕 집는다
+    await page
+      .getByRole("button", { name: /한국어로 들어가기|^한국어$/ })
+      .click();
     await expect(langGate).toHaveCount(0, { timeout: 10_000 });
   }
 

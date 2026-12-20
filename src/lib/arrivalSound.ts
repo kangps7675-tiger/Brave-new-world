@@ -22,6 +22,7 @@
 import { strikeAlertVoice, type AlertSoundFamily, type AlertSoundGrade } from "@/lib/alertVoice";
 import { playMilitaryAlarm, preloadMilitaryAlarm } from "@/lib/militaryAlarmSound";
 import { readSoundEnabled } from "@/lib/soundPrefs";
+import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 
 export type ArrivalNote = {
   /** Hz */
@@ -153,7 +154,7 @@ function canSound(): boolean {
   // 소리는 "모션 줄이기"의 대상이 아니다(2026-12-19) — 번짐·펄스 같은 움직임만 줄이고,
   // "알림이 왔다"는 소리는 음소거를 누르지 않은 한 낸다. 예전에는 OS의 모션 줄이기가 켜져
   // 있으면 도착 알림음이 통째로 꺼져 Flash 알림이 조용했다.
-  return readSoundEnabled();
+  return !isLandingSoundSuspended() && readSoundEnabled();
 }
 
 /**
