@@ -9070,11 +9070,15 @@ export function GlobeDashboard({
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 개별 자산 급등락 감시자 — 무료 시세(/api/stock-tickers)만 본다(추가 유료 API 0원) */}
-      {deferredHeavyReady ? <AssetFlashWatcher enabled={!landingCurtainActive} /> : null}
+      {deferredHeavyReady ? <AssetFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
-      {deferredHeavyReady ? <PhysicalAnomalyFlashWatcher enabled={!landingCurtainActive} /> : null}
+      {deferredHeavyReady ? (
+        <PhysicalAnomalyFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
+      ) : null}
       {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
-      {deferredHeavyReady ? <GridBgpFlashWatcher enabled={!landingCurtainActive} /> : null}
+      {deferredHeavyReady ? (
+        <GridBgpFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
+      ) : null}
       {/* 교차 조건 경보 — 트레이더가 세운 규칙을 폴링마다 판정한다. 마켓 목록은 지구본이 받은 것을 넘긴다 */}
       {deferredHeavyReady ? (
         <ConditionalAlertsWatcher enabled={!landingCurtainActive} markets={bannerMarkets} />

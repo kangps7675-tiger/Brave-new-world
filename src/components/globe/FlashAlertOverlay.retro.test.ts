@@ -47,12 +47,13 @@ function energyMatch(): RetroFollowupMatch {
   );
   const news: RetroFollowupNews = {
     id: "news-1",
-    title: "아무아이 정유에서 화재 발생",
+    // 에너지 시설 후속 교차확인은 «공격·사보타주 피해»가 확인된 속보일 때만 Flash로 선다(에너지 Flash 게이트)
+    title: "아무아이 정유에서 화재 발생 — 드론 공격으로 촉발",
     source: "Reuters",
     at: NOW - 5 * 60_000,
     url: "https://news.test/amuay-fire",
     publishedAt: new Date(NOW - 5 * 60_000).toISOString(),
-    text: "아무아이 정유에서 화재 발생",
+    text: "아무아이 정유에서 화재 발생 — 드론 공격으로 촉발",
     verdict: "confirmed",
     tier1Confirmed: true,
     independentCount: 2,

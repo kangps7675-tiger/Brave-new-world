@@ -21,6 +21,7 @@
 
 import { commodityOverlayConfig } from "@/lib/commodityPolymarketOverlay";
 import { validSparkline } from "@/lib/breakingMarketLink";
+import type { EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import type { FlashAlertInput } from "@/lib/flashAlert";
 import { tickerChangeTone, type StockTickerItem } from "@/lib/stockTickers";
 
@@ -233,13 +234,17 @@ export type AssetFlashCandidate = {
 /**
  * 아직 울리지 않은 후보 중 가장 센 하나.
  * `prevPrices`는 직전 폴링에서 본 심볼별 가격이다(없으면 단기 변동은 보지 않는다).
+ * `opts.allowEnergy === false`면 에너지 자산(원유·가스·정유·OVX 등)을 후보에서 빼고 고른다 —
+ * 동반된 확인 트리거 속보가 없을 때 에너지 시세 급등락이 다른 자산 후보를 가로채지 않게 한다.
  */
 export function selectAssetFlashCandidate(
   tickers: readonly StockTickerItem[],
   memory: readonly AssetFlashMemoryEntry[],
   now: number = Date.now(),
   prevPrices: Readonly<Record<string, number>> = {},
+  opts?: { allowEnergy?: boolean },
 ): AssetFlashCandidate | null {
+  const allowEnergy = opts?.allowEnergy !== false;
   const seenKeys = new Set(memory.map((entry) => entry.key));
   const lastBySymbol = new Map<string, number>();
   for (const entry of memory) {
@@ -251,6 +256,7 @@ export function selectAssetFlashCandidate(
   for (const ticker of tickers) {
     const rule = assetFlashRule(ticker.symbol);
     if (!rule) continue;
+    if (!allowEnergy && rule.cls === "energy") continue;
     const change = ticker.changePercent;
     if (change == null || !Number.isFinite(change) || change === 0) continue;
     const price = typeof ticker.price === "number" && Number.isFinite(ticker.price) && ticker.price > 0 ? ticker.price : null;
@@ -301,18 +307,22 @@ export function selectAssetFlashCandidate(
 export function buildAssetFlashInput(
   candidate: AssetFlashCandidate,
   linked: { question: string | null; probability: number | null; url: string | null; asOf?: string | null } | null = null,
+  opts?: { evidence?: readonly EnergyFlashNewsItem[] | null },
 ): FlashAlertInput {
   const question = linked?.question?.trim() || null;
   const probability =
     linked?.probability != null && Number.isFinite(linked.probability) ? linked.probability : null;
   const asOf = typeof linked?.asOf === "string" && linked.asOf.trim() ? linked.asOf : null;
   const sparkline = validSparkline(candidate.sparkline);
+  const evidence = Array.isArray(opts?.evidence) ? opts!.evidence! : [];
   return {
     kind: "market_surge",
     title: `asset flash ${candidate.symbol} ${candidate.direction}`,
     source: null,
     category: null,
     ...(sparkline ? { sparkline } : {}),
+    // 에너지 자산 시세 급등락은 «확인된 트리거 속보»를 동반할 때만 Flash로 선다
+    ...(evidence.length > 0 ? { evidence } : {}),
     market: question
       ? { question, probability, change: null, url: linked?.url ?? null, ...(asOf ? { asOf } : {}) }
       : null,

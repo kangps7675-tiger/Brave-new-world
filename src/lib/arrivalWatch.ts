@@ -18,6 +18,7 @@
 
 import { alertSoundFamily } from "@/lib/alertSoundFamily";
 import { playArrivalTick, playArrivalVoice } from "@/lib/arrivalSound";
+import { evaluateEnergyFlashGate } from "@/lib/energyFlashGate";
 import { pushFlashAlert, type FlashMarketMove, type FlashNewsCategory } from "@/lib/flashAlert";
 import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
 import { isFinanceOnlyBannerItem } from "@/lib/news/financeOnlyNoise";
@@ -46,6 +47,12 @@ export type ArrivalItem = {
   url?: string | null;
   /** 원문 발행 시각(ISO) — 뉴스 목록에 없을 때 즉석 사건의 발행 시각으로 쓴다. 없으면 null */
   publishedAt?: string | null;
+  /** 데스크 신뢰 등급(1·2) — 에너지 Flash 게이트의 신뢰 출처 근거 */
+  trustTier?: number | null;
+  /** 데스크 확인 매체 여부 — 에너지 Flash 게이트의 신뢰 출처 근거 */
+  outletVetted?: boolean | null;
+  /** 교차검증 판정(confirmed·likely) — 에너지 Flash 게이트의 신뢰 출처 근거 */
+  verdict?: string | null;
 };
 
 /** 속보 한 건에 붙는 예측 마켓 — 부르는 쪽이 마켓 목록을 들고 판단한다 */
@@ -97,6 +104,13 @@ export const NEWS_TITLE_MAX = 34;
  *     발사·쿠데타·봉쇄·신무기·교리 변경·거시 속보(3)보다 먼저다. 같은 심각도면 예측 마켓과 걸린 글이 먼저다.
  *  4. 그래도 같으면 가장 새 것 하나.
  *
+ * 에너지 이상신호 게이트(`lib/energyFlashGate`): 전력 도매가·가스 저장고·송유관·에너지 시설 이상
+ * 같은 에너지 신호는 «확인된 트리거»(공격·사보타주·폭격 피해, OPEC+ 깜짝 감산·증산, 대형 시설
+ * 비계획 정지, 중앙은행 긴급 개입, 해저 케이블 절단, 대형 정전, 원전 강제 정지, 파업·봉쇄,
+ * 기상 재난 셧다운, 밸브 잠금·누출, Tier-1 핵심 시설 운영 이상)와 신뢰 출처가 있을 때만 후보로
+ * 남긴다. 단순 가격 급등락·재고 부족·정기 점검·일상 기상은 수신함 목록에만 남고 위쪽 배너로는
+ * 올라가지 않는다. 트리거가 확인된 소식은 심각도 3(키네틱 피격은 4)로 올린다.
+ *
  * 후보가 없으면 null — 그때는 배너도 테두리도 세우지 않는다.
  */
 export function pickBannerArrival(
@@ -105,16 +119,25 @@ export function pickBannerArrival(
 ): { item: ArrivalItem; market: FlashMarketMove | null } | null {
   let best: { item: ArrivalItem; market: FlashMarketMove | null; severity: number } | null = null;
   for (const item of arrivals) {
+    const energyGate = evaluateEnergyFlashGate(item);
+    // 에너지 이상신호지만 확인된 트리거가 없는 소식(가격·재고·정기 점검·일상 기상 등)은 배너 후보가 아니다
+    if (energyGate.isEnergySignal && !energyGate.allowed) continue;
     // 시황 기사는 뺀다. 금리 결정·디폴트·증시 거래 정지처럼 사건 이름이 제목에 있는 거시 속보는 시황이 아니다.
-    // 국책·전략 인프라 대형 투자도 시황이 아니라 사건이다 — 금색 배너로 올린다.
+    // 국책·전략 인프라 대형 투자, 에너지 Flash 게이트를 통과한 트리거(OPEC+ 깜짝 감산·중앙은행 긴급 개입 등)도
+    // 시황이 아니라 사건이다.
     if (
       isFinanceOnlyBannerItem(item) &&
       !isMajorMacroTitle(item.title) &&
-      !isStrategicInvestmentFlash(item.title, item.text)
+      !isStrategicInvestmentFlash(item.title, item.text) &&
+      !energyGate.trigger
     ) {
       continue;
     }
-    const severity = bannerSeverity(item);
+    let severity: number = bannerSeverity(item);
+    // 확인된 에너지·거시 트리거는 심각도 3 이상(키네틱 피격은 4)으로 올린다
+    if (energyGate.trigger) {
+      severity = Math.max(severity, energyGate.trigger === "kinetic-damage" ? 4 : 3);
+    }
     if (severity < BANNER_ALERT_MIN_SEVERITY) continue;
     const market = marketFor ? marketFor(item) : null;
     if (
@@ -266,6 +289,10 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
           newsId: banner.item.id,
           url: banner.item.url ?? null,
           publishedAt: banner.item.publishedAt ?? null,
+          // 신뢰 출처 근거 — 에너지 Flash 게이트가 이 값으로 1차/신뢰 출처를 확인한다
+          trustTier: banner.item.trustTier ?? null,
+          outletVetted: banner.item.outletVetted ?? null,
+          verdict: banner.item.verdict ?? null,
         },
         now,
       );

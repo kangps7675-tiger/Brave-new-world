@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { pushFlashAlert } from "@/lib/flashAlert";
+import type { EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import {
   createGridFlashTracker,
   ingestBgpFlash,
@@ -17,7 +18,8 @@ import type { BgpRoutingPayload } from "@/lib/bgpRouting";
  * [MarketSurgeWatcher]처럼 지구본 화면에서 늘 돌면서 두 라우트를 주기적으로 읽는다.
  * 첫 스냅샷은 시장·국가별 기준선으로만 남기고, 다음 스냅샷부터 «전에는 없던 경보»가
  * 새로 생겼을 때만 `pushFlashAlert`로 넘긴다.
- * - 전력 도매가: 보라색 `market_surge` 톤
+ * - 전력 도매가: 보라색 `market_surge` 톤. 다만 단순 가격 급등은 Flash로 튀지 않는다 — `news`로
+ *   넘어온 최근 속보 가운데 트리거 키워드 + 신뢰 출처를 갖춘 «동반 속보»가 있을 때만 통과한다.
  * - BGP 라우팅: 주황색 `breaking` 톤
  * 응답을 못 받으면 이번 차례는 건너뛴다 — 없는 경보를 만들지 않는다.
  */
@@ -25,8 +27,17 @@ import type { BgpRoutingPayload } from "@/lib/bgpRouting";
 const POWER_REFRESH_MS = 2 * 60_000;
 const BGP_REFRESH_MS = 5 * 60_000;
 
-export function GridBgpFlashWatcher({ enabled = true }: { enabled?: boolean }) {
+export function GridBgpFlashWatcher({
+  enabled = true,
+  news,
+}: {
+  enabled?: boolean;
+  /** 최근 속보 목록 — 전력 도매가 Flash의 «동반 트리거 속보» 후보 */
+  news?: readonly EnergyFlashNewsItem[] | null;
+}) {
   const trackerRef = useRef<GridFlashTracker>(createGridFlashTracker());
+  const newsRef = useRef<readonly EnergyFlashNewsItem[] | null>(news ?? null);
+  newsRef.current = news ?? null;
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -38,7 +49,9 @@ export function GridBgpFlashWatcher({ enabled = true }: { enabled?: boolean }) {
         if (!res.ok) return;
         const payload = (await res.json()) as PowerGridPayload;
         if (!alive) return;
-        const result = ingestPowerGridFlash(trackerRef.current, payload, Date.now());
+        const result = ingestPowerGridFlash(trackerRef.current, payload, Date.now(), {
+          evidenceNews: newsRef.current,
+        });
         trackerRef.current = result.tracker;
         for (const input of result.inputs) pushFlashAlert(input, Date.now());
       } catch {
