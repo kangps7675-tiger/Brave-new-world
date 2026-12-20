@@ -4,6 +4,7 @@ import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
+import { heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
 import type { SignalBaseline } from "@/lib/signalBaseline";
 import { parseTime, type ProvenanceTimes } from "@/lib/provenance";
 import { localizeUkmtoIncidentType, localizeUkmtoPlaceText } from "@/lib/ukmtoHatch";
@@ -153,6 +154,8 @@ export function stackItemFromNewsItem(
  */
 export function stackItemFromFlashHero(h: HeroBreakingItem, ko: boolean): StackItem | null {
   if (h.flashSource === "liveuamap") return null;
+  // 교차확인 없는 단독 Tier3(국영·당사자 발표)는 수신함에 싣지 않는다 (2026-12-20)
+  if (!heroHasTier1Confirmation(h)) return null;
   return stackItemFromNewsItem(h, ko, { lat: h.lat, lng: h.lng });
 }
 

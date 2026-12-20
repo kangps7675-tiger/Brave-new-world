@@ -24,7 +24,8 @@ import {
 export { FLASH_KINETIC_RE, FLASH_SOFT_EXCLUDE_RE };
 import { resolveFlashLocationFromContent } from "@/lib/news/flashLocation";
 import type { HeroBreakingItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
-import { S_GRADE_MIN } from "@/lib/news/breakingGrade";
+import { S_GRADE_MIN, heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
+import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import {
   isChokepointEconomyNews,
   isChokepointSecurityNews,
@@ -645,7 +646,8 @@ export function formatFlashSourceAttribution(
  *   분류 가능한 주제면 전부 타전 (2026-09-22부터 키네틱·초크 한정 폐지). A급은 grade≥7 + 더 짧은 시간창.
  * - 지경학: 같은 S/A·시간창이지만 **국제 지경학 영향** 주제만 (연준·원자재·초크·대형기업·거시·공급망).
  * - 연예·스포츠·사설·휴먼스토리 제외. **45분** 초과 제외 (신속 속보).
- * - Tier3 단독은 S 미만 불가.
+ * - 단독 Tier3(교차확인 없는 국영·당사자 발표)는 열지 않는다(2026-12-20). Tier1 교차확인이 붙은
+ *   Tier3는 기존 등급 창(S/A)을 그대로 따른다.
  * - 공급망과의 연결은 별도 양피지가 아니라 본문 「공급망과의 연결」 단락으로만 붙인다.
  */
 export function shouldOpenBreakingFlash(
@@ -663,6 +665,22 @@ export function shouldOpenBreakingFlash(
   if (FLASH_SOFT_EXCLUDE_RE.test(blob)) return false;
   // 연예·스포츠: 목록에 남은 기사가 있어도 양피지로 열지 않는다 (크리켓 clash 사례)
   if (isSportsOrEntertainmentText(blob)) return false;
+  // 찌라시·루머·타블로이드·미확인 카더라 — Flash로 열지 않는다 (2026-12-20)
+  if (
+    isRumorTabloidNoise({
+      title: hero.title,
+      titleKo: hero.titleKo,
+      link: hero.link,
+      source: hero.source,
+      publisher: hero.publisher,
+      category: hero.category,
+      outletVetted: hero.outletVetted,
+    })
+  ) {
+    return false;
+  }
+  // 단독 Tier3(국영·당사자 발표) — Tier1 교차확인 없는 한 Flash로 열지 않는다 (2026-12-20)
+  if (!heroHasTier1Confirmation(hero)) return false;
   if (FLASH_ROUTINE_SHELLING_RE.test(blob) && !isPriceThreatInfrastructureFlash(blob)) {
     return false;
   }

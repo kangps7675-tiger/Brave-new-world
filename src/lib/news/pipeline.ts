@@ -10,8 +10,14 @@ import {
   isFeedItemRelevant,
   type NewsFeedDef,
 } from "@/lib/news/feedCatalog";
-import { computeBreakingGrade } from "@/lib/news/breakingGrade";
+import {
+  computeBreakingGrade,
+  dropUnconfirmedTier3Solo,
+  hasTier1CrossConfirmation,
+  isUnconfirmedTier3Solo,
+} from "@/lib/news/breakingGrade";
 import { demoteLongformNews, isLongformNews } from "@/lib/news/featureAnalysisNoise";
+import { isRumorTabloidNewsItem } from "@/lib/news/rumorTabloidNoise";
 import {
   isDomesticNonSecurityNoise,
   newsNoiseBlob,
@@ -98,8 +104,8 @@ export function resolveHeroStatus(
   cluster: ReadonlyArray<Pick<NewsStreamItem, "trustTier">>,
   verdict: FlashVerdictInfo,
 ): HeroStatus {
-  const hasTier1 = cluster.some((c) => c.trustTier === 1);
-  // Tier3(국영·당사자 발표)는 교차확인 없으면 미확인 — UI에 (미확인) 표기
+  const hasTier1 = hasTier1CrossConfirmation(cluster);
+  // Tier3(국영·당사자 발표)는 Tier1 교차확인 없으면 미확인 — 이제 단독 Tier3는 피드·Flash에서 차단한다
   if (candidate.trustTier === 3 && !hasTier1) return "unverified";
   if (verdict.verdict === "confirmed") return "confirmed";
   return "breaking";
@@ -195,6 +201,8 @@ function pickHero(
       !isSportsOrEntertainmentText(`${item.title} ${item.summary ?? ""}`) &&
       // 국내 정치·지역 사건(탄핵 시국선언·빌딩 화재·자전거 사고)은 속보가 아니다
       !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category) &&
+      // 찌라시·루머·타블로이드·미확인 카더라는 속보 후보가 아니다 (2026-12-20)
+      !isRumorTabloidNewsItem(item) &&
       // 주말 특집·인물 기획은 신선해도 속보가 아니다 (2026-12-15 `The hunt for …`)
       !isLongformNews(item) &&
       isHeroEligible(item),
@@ -223,6 +231,8 @@ function pickHero(
   for (const item of eligible) {
     const key = clusterKey(item.title);
     const cluster = clusters.get(key) || [item];
+    // 교차확인 없는 단독 Tier3는 hero 후보에서도 뺀다 (파이프라인 kept 필터의 이중 방어)
+    if (isUnconfirmedTier3Solo(item, cluster)) continue;
     const ageMinutes = parseAgeMinutes(item.pubDate);
     const graded = computeBreakingGrade(item, cluster, ageMinutes);
     const verdict = computeFlashVerdict(verdictClusters.get(key) || cluster);
@@ -410,11 +420,17 @@ export async function buildNewsStream(
     }),
   );
 
-  // 국내 정치·지역 사건은 목록·속보·지구본 사건 핀에서 뺀다.
+  // 국내 정치·지역 사건·찌라시·루머·타블로이드는 목록·속보·지구본 사건 핀에서 뺀다.
   // 지구본 핀은 `hero`·`verified`·`stateMedia`에서 모이므로, 여기서 빼면 세 자리가 함께 깨끗해진다.
-  const kept = enriched.filter(
-    (item) => !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category),
+  const clean = enriched.filter(
+    (item) =>
+      !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category) &&
+      !isRumorTabloidNewsItem(item),
   );
+
+  // 교차확인 없는 단독 Tier3(국영·당사자 발표)는 속보 피드·Flash에서 원천 차단한다 (2026-12-20).
+  // 같은 사안을 Tier1 매체(또는 검증된 1차 원문)가 함께 보도한 Tier3는 기존처럼 남긴다.
+  const kept = dropUnconfirmedTier3Solo(clean);
 
   // 기획·해설은 지우지 않고 최신순 줄의 뒤로 미룬다 — 속보 자리를 먼저 채운다
   const verified = demoteLongformNews(sortByRecency(kept.filter((i) => i.trustTier <= 2)));
@@ -476,7 +492,18 @@ export function tierBadgeLabel(tier: MediaTrustTier): string {
 async function fetchFeedItems(feed: NewsFeedDef): Promise<NewsStreamItem[]> {
   const raw = await fetchRssFeed(feed.url);
   return raw
-    .filter((item) => isFeedItemRelevant(item.title, item.category, feed))
+    .map((item) => {
+      const publisher = item.publisher || item.title.match(/- ([^-]+)$/)?.[1];
+      return { item, publisher };
+    })
+    .filter(({ item, publisher }) =>
+      isFeedItemRelevant(item.title, item.category, feed, {
+        publisher,
+        link: item.link,
+        summary: item.summary,
+      }),
+    )
+    .map(({ item }) => item)
     .filter((item) => isValidPubDate(item.pubDate))
     .filter((item) => !SKIP_URL.test(item.link))
     .filter((item) => !SKIP_TITLE.test(item.title.trim()))

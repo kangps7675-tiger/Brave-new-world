@@ -35,6 +35,12 @@ export type FlashVerdictInfo = {
   sources: string[];
   /** 당사자·국영 발표만 있는 경우 true */
   partyOnly: boolean;
+  /**
+   * 클러스터에 Tier 1 매체(또는 검증된 1차 원문)가 있는가.
+   * 단독 Tier 3를 Flash에서 구제할 수 있는 유일한 기준이다(`breakingFlash.shouldOpenBreakingFlash`).
+   * 옛 스냅샷에는 없을 수 있다.
+   */
+  tier1Confirmed?: boolean;
   /** 통신사 기사를 받아 쓴 탓에 그 통신사 한 곳으로 합친 매체 수. 없으면 0이거나 빠져 있다 */
   wireMerged?: number;
   /** 데스크가 확인되지 않아 독립 보도로 세지 않은 곳의 수. 없으면 0이거나 빠져 있다 */
@@ -179,13 +185,13 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
   const unvettedCount = unvetted.size;
 
   if (independentCount >= 2 && hasTier1) {
-    return { verdict: "confirmed", independentCount, sources, partyOnly: false, wireMerged, unvettedCount };
+    return { verdict: "confirmed", independentCount, sources, partyOnly: false, tier1Confirmed: true, wireMerged, unvettedCount };
   }
   if (hasTier1 || independentCount >= 2) {
-    return { verdict: "likely", independentCount, sources, partyOnly, wireMerged, unvettedCount };
+    return { verdict: "likely", independentCount, sources, partyOnly, tier1Confirmed: hasTier1, wireMerged, unvettedCount };
   }
   if (independentCount === 1) {
-    return { verdict: "solo", independentCount, sources, partyOnly, wireMerged, unvettedCount };
+    return { verdict: "solo", independentCount, sources, partyOnly, tier1Confirmed: false, wireMerged, unvettedCount };
   }
   if (unvettedCount > 0) {
     // 데스크가 확인되지 않은 곳만 보도했다 — 한 건이 있다는 사실까지만, 독립 매체 수는 0이다
@@ -194,11 +200,12 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
       independentCount: 0,
       sources: [...unvetted.values()].slice(0, 4),
       partyOnly,
+      tier1Confirmed: false,
       wireMerged: 0,
       unvettedCount,
     };
   }
-  return { verdict: "nodata", independentCount: 0, sources: [], partyOnly, wireMerged: 0 };
+  return { verdict: "nodata", independentCount: 0, sources: [], partyOnly, tier1Confirmed: false, wireMerged: 0 };
 }
 
 const LABELS: Record<FlashVerdict, { ko: string; en: string }> = {

@@ -2,12 +2,20 @@
  * 속보 등급 엔진
  * - 내부: 1~10 (Impact · Fresh · Trust · Cluster)
  * - UI: S / A / B
- * - Tier3(미검증) 단독: 최대 7
+ * - Tier3(미검증) 단독: 피드·Flash에서 차단(2026-12-20), 교차확인 있는 Tier3만 최대 7
  * - S(9~10): Impact·Fresh 겹침 + Tier1 교차확인(≥2)
+ *
+ * 「단독 Tier3」는 교차확인(같은 사안을 Tier1 매체 또는 검증된 1차 원문이 함께 보도)이 없는
+ * `trustTier === 3` 항목이다. 그런 항목은 등급을 낮춰 노출하던 예전 방식(TIER3_GRADE_CAP)을 거두고
+ * 파이프라인에서 아예 뺀다(`dropUnconfirmedTier3Solo`). 같은 사안에 Tier1 매체가 한 곳 이상
+ * 함께 보도한 클러스터라면 기존처럼 남긴다.
  */
 
-import type { MediaTrustTier, NewsStreamItem, NewsTheater } from "@/lib/news/types";
-import { intelBriefImpactFloor } from "@/lib/intel/thinkTankSignal";
+import type { MediaTrustTier, NewsStreamItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
+import { intelBriefFor, intelBriefImpactFloor } from "@/lib/intel/thinkTankSignal";
+import { eventTextMark, marksSameEvent } from "@/lib/news/eventScenarios";
+import { isVettedOutlet } from "@/lib/news/mediaTiers";
+import { statsAfterDrop } from "@/lib/news/domesticNonSecurityNoise";
 
 export type BreakingGrade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type BreakingUiRank = "S" | "A" | "B";
@@ -72,7 +80,7 @@ const THEATER_IMPACT_BONUS: Partial<Record<NewsTheater, number>> = {
   "russia-ukraine": 1,
 };
 
-/** 찌라시(Tier3) 단독 상한 — UI로는 A 이하 */
+/** 찌라시(Tier3) 단독 상한 — 교차확인이 붙은 Tier3에만 남는 옛 천장(단독 Tier3는 파이프라인에서 차단) */
 export const TIER3_GRADE_CAP = 7;
 
 /** S급 최소 등급 */
@@ -159,9 +167,204 @@ function scoreCluster(cluster: NewsStreamItem[]): number {
   return 0;
 }
 
-function isTier3Solo(candidate: NewsStreamItem, cluster: NewsStreamItem[]): boolean {
+/**
+ * 교차확인으로 쳐 주는 기사인가 — Tier 1 매체(편집 데스크가 분명한 와이어·주요 언론) 또는
+ * 검증된 1차 원문(등록된 연구소·의회 청문·정보기관 안보 브리핑).
+ *
+ * Tier 3(국영·당사자 발표)은 서로를 확인해 주지 못하고, Tier 2 한 곳도 Tier 3 단독을 구제하지 못한다.
+ */
+export function isCrossConfirmationSource(item: ConfirmableItem): boolean {
+  if (item.trustTier === 1) {
+    if (item.outletVetted === false) return false;
+    if (item.outletVetted === true) return true;
+    // 식별 정보가 없는 옛 스냅샷·단위 시험 재료는 Tier 1 자체를 믿는다
+    if (!item.source && !item.publisher && !item.link) return true;
+    return isVettedOutlet(item.publisher || item.source || "", item.link ?? "");
+  }
+  if (item.trustTier === 2) {
+    return Boolean(
+      intelBriefFor({
+        title: item.title,
+        titleKo: item.titleKo,
+        summary: item.summary,
+        bodyKo: item.bodyKo,
+        link: item.link,
+        publisher: item.publisher,
+        source: item.source,
+      })?.securityRelevant,
+    );
+  }
+  return false;
+}
+
+export type ConfirmableItem = Pick<NewsStreamItem, "trustTier"> &
+  Partial<
+    Pick<
+      NewsStreamItem,
+      | "id"
+      | "title"
+      | "titleKo"
+      | "summary"
+      | "bodyKo"
+      | "source"
+      | "publisher"
+      | "link"
+      | "outletVetted"
+    >
+  >;
+
+/** 클러스터 안에 Tier 1 매체·검증된 1차 원문이 한 곳 이상 있는가 */
+export function hasTier1CrossConfirmation(cluster: ReadonlyArray<ConfirmableItem>): boolean {
+  return cluster.some(isCrossConfirmationSource);
+}
+
+/**
+ * 단독 Tier 3인가 — 교차확인 없는 `trustTier === 3` 항목. 속보 피드·Flash에서 차단한다.
+ * 같은 사안을 Tier 1 매체(또는 검증된 1차 원문)가 함께 보도한 클러스터는 통과한다.
+ */
+export function isUnconfirmedTier3Solo(
+  candidate: Pick<NewsStreamItem, "trustTier">,
+  cluster: ReadonlyArray<ConfirmableItem>,
+): boolean {
   if (candidate.trustTier !== 3) return false;
-  return !cluster.some((c) => c.trustTier === 1 || c.trustTier === 2);
+  return !hasTier1CrossConfirmation(cluster);
+}
+
+function isTier3Solo(candidate: ConfirmableItem, cluster: ReadonlyArray<ConfirmableItem>): boolean {
+  return isUnconfirmedTier3Solo(candidate, cluster);
+}
+
+/**
+ * Hero에 담긴 판정으로 Tier1 교차확인 여부를 가린다 — 단독 Tier3를 Flash·수신함에서 막는 이중 방어.
+ * `verdict.tier1Confirmed`가 먼저고, 그 필드가 없는 옛 스냅샷은 판정값으로 되짚는다.
+ */
+export function heroHasTier1Confirmation(hero: {
+  trustTier: MediaTrustTier;
+  verdict?: { verdict: string; tier1Confirmed?: boolean } | null;
+  heroStatus?: string | null;
+}): boolean {
+  if (hero.trustTier !== 3) return true;
+  const verdict = hero.verdict;
+  if (verdict?.tier1Confirmed === true) return true;
+  if (verdict?.tier1Confirmed === false) return false;
+  if (verdict?.verdict === "confirmed") return true;
+  if (verdict?.verdict === "likely" && hero.heroStatus !== "unverified") return true;
+  return false;
+}
+
+/** 같은 사안 묶음에서 뺄 제목 낱말 — 어느 기사에나 붙는 말 */
+const STORY_STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "that", "this", "after", "amid", "over", "into",
+  "says", "said", "say", "report", "reports", "reportedly", "news", "live", "update", "updates",
+  "new", "has", "have", "had", "will", "are", "was", "were", "its", "his", "her", "their",
+  "not", "but", "out", "about", "against", "between", "under", "more", "than", "also", "just",
+  "now", "today", "yesterday", "official", "officials", "source", "sources", "could", "would",
+  "should", "may", "might", "can", "who", "what", "when", "where", "why", "how", "most",
+  "한", "이", "그", "저", "및", "등", "위해", "대한", "관련", "오늘", "방금", "속보", "단독", "보도", "발표",
+]);
+
+function storyTokenSet(text: string): Set<string> {
+  const out = new Set<string>();
+  const tokens = text.toLowerCase().normalize("NFKC").match(/[\p{L}\p{N}]+/gu) ?? [];
+  for (const token of tokens) {
+    if (/^[a-z0-9]+$/i.test(token)) {
+      if (token.length >= 4 && !STORY_STOPWORDS.has(token)) out.add(token);
+    } else if (token.length >= 2 && !STORY_STOPWORDS.has(token)) {
+      out.add(token);
+    }
+  }
+  return out;
+}
+
+type StoryMark = { title: string; tokens: Set<string>; mark: ReturnType<typeof eventTextMark> };
+
+function storyMarkOf(item: ConfirmableItem): StoryMark {
+  const title = [item.title, item.titleKo]
+    .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+    .join(" ")
+    .trim();
+  return { title, tokens: storyTokenSet(title), mark: eventTextMark(title) };
+}
+
+/**
+ * 두 기사가 같은 사안인가 — 기존 사건 표식(희귀 지명 또는 당사자×행위, `eventScenarios`)이
+ * 맞거나, 제목의 고유 낱말이 둘 이상 겹치면 같은 사안으로 본다.
+ * 나라 이름 하나만 겹치는 정도로는 묶지 않는다.
+ */
+function isSameStory(a: StoryMark, b: StoryMark): boolean {
+  if (!a.title || !b.title) return false;
+  if (marksSameEvent(a.mark, b.mark)) return true;
+  let shared = 0;
+  for (const token of a.tokens) if (b.tokens.has(token)) shared += 1;
+  return shared >= 2;
+}
+
+/**
+ * 목록에서 교차확인 없는 단독 Tier 3 항목을 뺀다.
+ * Tier 1 매체·검증된 1차 원문이 같은 사안을 함께 보도한 Tier 3는 남긴다.
+ */
+export function dropUnconfirmedTier3Solo<T extends ConfirmableItem>(items: T[]): T[] {
+  if (!items.some((item) => item.trustTier === 3)) return items;
+  const confirmers = items.filter(isCrossConfirmationSource);
+  if (confirmers.length === 0) {
+    const kept = items.filter((item) => item.trustTier !== 3);
+    return kept.length === items.length ? items : kept;
+  }
+  const confirmerMarks = confirmers.map(storyMarkOf);
+  const kept = items.filter((item) => {
+    if (item.trustTier !== 3) return true;
+    const mine = storyMarkOf(item);
+    return confirmerMarks.some((confirmer) => isSameStory(mine, confirmer));
+  });
+  return kept.length === items.length ? items : kept;
+}
+
+/**
+ * 페이로드에서 교차확인 없는 단독 Tier 3를 덜어 낸다 — 캐시 사본(최대 2시간) 정리용.
+ * 뺄 것이 없으면 받은 객체를 그대로 돌려준다.
+ */
+export function dropUnconfirmedTier3FromPayload(payload: NewsStreamPayload): NewsStreamPayload {
+  const all: NewsStreamItem[] = [
+    ...(payload.hero ? [payload.hero] : []),
+    ...(payload.flashHeroes ?? []),
+    ...payload.verified,
+    ...payload.stateMedia,
+  ];
+  if (!all.some((item) => item.trustTier === 3)) return payload;
+  const kept = dropUnconfirmedTier3Solo(all);
+  const keptIds = new Set(kept.map((item) => item.id));
+  const bad = (item: NewsStreamItem) => item.trustTier === 3 && !keptIds.has(item.id);
+
+  const verified = payload.verified.filter((item) => !bad(item));
+  const stateMedia = payload.stateMedia.filter((item) => !bad(item));
+  const flashHeroes = payload.flashHeroes?.filter((item) => !bad(item));
+  const heroBad = payload.hero ? bad(payload.hero) : false;
+  const hero = heroBad ? (flashHeroes?.[0] ?? null) : payload.hero;
+
+  const dropped = new Map<string, NewsStreamItem>();
+  const collect = (items: NewsStreamItem[]) => {
+    for (const item of items) if (bad(item)) dropped.set(item.id, item);
+  };
+  collect(payload.verified);
+  collect(payload.stateMedia);
+  collect(payload.flashHeroes ?? []);
+  if (payload.hero && heroBad) dropped.set(payload.hero.id, payload.hero);
+
+  const unchanged =
+    !heroBad &&
+    verified.length === payload.verified.length &&
+    stateMedia.length === payload.stateMedia.length &&
+    (flashHeroes?.length ?? 0) === (payload.flashHeroes?.length ?? 0);
+  if (unchanged) return payload;
+
+  return {
+    ...payload,
+    hero,
+    flashHeroes,
+    verified,
+    stateMedia,
+    stats: statsAfterDrop(payload.stats, [...dropped.values()]),
+  };
 }
 
 /**
