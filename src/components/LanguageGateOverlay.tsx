@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { LanguagePickButtons } from "@/components/LanguagePickButtons";
 import { brandName } from "@/lib/brand";
 import { holdLandingSound } from "@/lib/landingSoundGate";
@@ -19,6 +26,67 @@ export const LANDING_GLOBE_VIDEO_SRC = "/media/landing-globe-360.mp4";
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
 /** 영상 소리를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 */
 export const LANDING_VIDEO_VOLUME = 0.4;
+
+/** 스크롤 텍스트 필 — 히어로가 덮인 직후에 한 구절씩 켜지는 선언문 */
+export const LANDING_FACT_STATEMENT_KO =
+  "극단적인 팩트주의 — 추측·선동은 빼고 1차 원문·물리 센서·시장 호가만 대조한다";
+export const LANDING_FACT_STATEMENT_LINES = [
+  {
+    ko: "극단적인 팩트주의 —",
+    en: "Extreme fact discipline —",
+  },
+  {
+    ko: "추측·선동은 빼고",
+    en: "no speculation, no incitement",
+  },
+  {
+    ko: "1차 원문·물리 센서·시장 호가만 대조한다",
+    en: "cross-check primary records, physical sensors and market quotes only",
+  },
+] as const;
+
+/** 고정 카드 스택 — 신호가 화면에 오르기까지 네 단계 */
+export const LANDING_FLOW_CARDS = [
+  {
+    n: "01",
+    ko: "물리 포착",
+    en: "Physical capture",
+    tag: "SIGNAL",
+    koBody:
+      "위성 열점(NASA FIRMS) · GPS 재밍 · 해상 항로(UKMTO · AIS) · 전력·BGP 이상이 평시 기준선을 넘는지 먼저 봅니다.",
+    enBody:
+      "Hotspots, GPS jamming, maritime anomalies and grid/BGP faults checked against their own baseline.",
+  },
+  {
+    n: "02",
+    ko: "평시 배수(×N.N)",
+    en: "Baseline multiple",
+    tag: "×N.N",
+    koBody:
+      "같은 신호가 평소보다 몇 배인지 ×N.N으로 계산합니다. 수치는 신호별 실측 기준선으로 냅니다.",
+    enBody: "How many times above its own measured baseline the signal is, computed per signal.",
+  },
+  {
+    n: "03",
+    ko: "시장 시차",
+    en: "Market lead/lag",
+    tag: "LAG",
+    koBody:
+      "예측시장 호가(Polymarket · Kalshi)와 언론 속보가 물리 신호보다 늦는 간격을 시각과 함께 남깁니다.",
+    enBody:
+      "How far prediction-market quotes and headlines lag the physical signal, kept with timestamps.",
+  },
+  {
+    n: "04",
+    ko: "1차 원문",
+    en: "Primary record",
+    tag: "SOURCE",
+    koBody:
+      "정부·국제기구 1차 원문과 대조하고 원문으로 바로 가는 링크를 붙입니다. 확인되지 않은 것은 미확인으로 둡니다.",
+    enBody:
+      "Checked against primary government and international-organization records with direct links. Unconfirmed stays unconfirmed.",
+  },
+] as const;
 
 /** 섹션 1 — 물리 신호가 먼저 움직이는 네 갈래 (제품 레이어에 있는 소스만) */
 const PHYSICAL_SIGNALS = [
@@ -209,6 +277,12 @@ const BETA_POINTS = [
   },
 ] as const;
 
+function clamp01(value: number): number {
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return value;
+}
+
 /**
  * 랜딩 배경 영상의 무음 자동재생을 확실히 보장한다.
  *
@@ -314,15 +388,110 @@ function useLandingVideoAutoplay(
 }
 
 /**
+ * 스크롤 연동 연출 — CSS 변수와 rAF만 쓴다. 스크롤마다 React 상태를 바꾸지 않으므로
+ * 리렌더가 없고, 바뀌는 속성은 opacity · transform(합성 레이어)뿐이다.
+ *
+ *  ① `--landing-curtain` 0→1 : 히어로가 화면을 덮는 첫 구간에서 지구본 영상이
+ *     어두워지며 사라진다. 다시 위로 스크롤하면 그대로 복귀한다.
+ *  ② `--landing-fill` 0→1 : 선언문 섹션이 화면에 고정된 동안 문장이 한 구절씩 켜진다.
+ *  ③ `--stack-recede` 0→1 : 다음 카드가 다가올수록 이전 카드가 살짝 뒤로 물러난다.
+ *
+ * `prefers-reduced-motion: reduce`이면 스크롤 연출을 멈추고 정적 상태(영상 그대로,
+ * 문장 전부 켜짐, 카드 확대 없음)로 둔다. 영상 자동재생 자체는 끊지 않는다.
+ */
+function useLandingScrollStage(
+  containerRef: RefObject<HTMLDivElement | null>,
+  stageRef: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+) {
+  useEffect(() => {
+    if (!enabled) return;
+    const container = containerRef.current;
+    const stage = stageRef.current;
+    if (!container || !stage) return;
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const fillSections = Array.from(
+      stage.querySelectorAll<HTMLElement>("[data-landing-fill-section]"),
+    );
+    const stackItems = Array.from(
+      stage.querySelectorAll<HTMLElement>("[data-landing-stack-card]"),
+    );
+
+    let raf = 0;
+
+    const writeStaticState = () => {
+      stage.style.setProperty("--landing-curtain", "0");
+      stage.style.setProperty("--landing-fill", "1");
+      for (const item of stackItems) item.style.setProperty("--stack-recede", "0");
+    };
+
+    const update = () => {
+      raf = 0;
+      if (motionQuery.matches) {
+        writeStaticState();
+        return;
+      }
+
+      const rect = container.getBoundingClientRect();
+      const vh = container.clientHeight || window.innerHeight || 1;
+
+      // ① 스크롤 커튼 — 히어로가 덮일 때까지 지구본 영상이 어두워지고 사라진다
+      const curtain = clamp01(container.scrollTop / (vh * 0.85));
+      stage.style.setProperty("--landing-curtain", curtain.toFixed(4));
+
+      // ② 스크롤 텍스트 필 — 섹션이 화면에 고정된 구간의 진행도
+      for (const section of fillSections) {
+        const top = section.getBoundingClientRect().top - rect.top;
+        const travel = section.offsetHeight - vh;
+        const progress = travel > 0 ? clamp01(-top / travel) : 0;
+        section.style.setProperty("--landing-fill", progress.toFixed(4));
+      }
+
+      // ③ 고정 카드 스택 — 다음 카드가 이전 카드 위로 겹쳐 올 때까지의 거리
+      for (let i = 0; i < stackItems.length - 1; i += 1) {
+        const current = stackItems[i]!;
+        const next = stackItems[i + 1]!;
+        const gap = next.getBoundingClientRect().top - current.getBoundingClientRect().top;
+        const recede = clamp01(1 - (gap - 14) / (vh * 0.55));
+        current.style.setProperty("--stack-recede", recede.toFixed(3));
+      }
+      const last = stackItems[stackItems.length - 1];
+      if (last) last.style.setProperty("--stack-recede", "0");
+    };
+
+    const schedule = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(update);
+    };
+
+    container.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    motionQuery.addEventListener("change", schedule);
+    update();
+
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      container.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      motionQuery.removeEventListener("change", schedule);
+    };
+  }, [containerRef, stageRef, enabled]);
+}
+
+/**
  * 등불·메인 UI 직전 — 언어를 한 번도 확정하지 않은 방문자를 막는다.
  * caution을 스킵한 재방문·개발 기본 ko에도 적용.
  *
  * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 피그마 시안의 풀스크린 360° 지구본 히어로다.
  * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
  * 터미널 상·하단 바(로고 · BETA · ● TERMINAL READY, 영상 소리 토글, 한/영 입장 버튼,
- * 스크롤 힌트)만 얹는다. 분위기는 모노스페이스·tabular-nums·1px 보더·
- * 앰버/에메랄드/시안 틱 컬러로만 낸다.
- * 아래 4개 섹션(SEC 01 ~ SEC 04)은 스크롤할 때에만 보인다.
+ * 스크롤 힌트)만 얹는다.
+ * 히어로는 `sticky`로 뒤에 고정되고, 아래 커튼 본문(z-10)이 스크롤에 맞춰 위로 덮어 온다.
+ * 커튼이 덮이면 스크롤 텍스트 필(선언문)과 고정 카드 스택(01→04)이 이어지고,
+ * 그 아래에 기존 4개 섹션(SEC 01 ~ SEC 04)이 그대로 있다.
+ * 분위기는 모노스페이스·tabular-nums·1px 헤어라인 보더·패널 상단 1px 빛 반사,
+ * 그리고 다크 베이스에 앰버 한 점(면적 5% 이하)으로만 낸다.
  * 768px 미만 모바일은 기존 한/영 선택 창을 그대로 둔다.
  * 랜딩이 떠 있는 동안 본 지구본의 속보·전술 사운드는 `holdLandingSound()`로 잠근다.
  * 배경 영상의 자체 오디오는 처음엔 무음(자동재생 정책)이고, `영상 소리` 단추로만 켠다.
@@ -334,9 +503,10 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const dialogRef = useDialog<HTMLDivElement>({ open: true, closeOnEscape: false });
   const isCompactViewport = useMobileFeedViewport();
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [videoSoundOn, setVideoSoundOn] = useState(false);
 
-  // 랜딩이 떠 있는 동안 본 지구본 소리(배경음·속보 모스·전술 비프·경보)를 막는다
+  // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
 
   // 영상 요소가 문서에 붙는 순간 muted 속성까지 박아 둔다 (React는 프로퍼티만 넣는다)
@@ -352,6 +522,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   }, []);
 
   useLandingVideoAutoplay(videoRef, videoSoundOn);
+  useLandingScrollStage(dialogRef, stageRef, !isCompactViewport);
 
   const toggleVideoSound = useCallback(() => {
     setVideoSoundOn((on) => !on);
@@ -386,7 +557,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         aria-labelledby="lang-gate-title"
         data-language-gate="compact"
       >
-        <div className="my-auto w-full max-w-md rounded-2xl border border-amber-400/25 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
+        <div className="landing-terminal-panel my-auto w-full max-w-md rounded-2xl border border-amber-400/25 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
           <p className="flex items-center justify-center gap-2 text-meta font-medium tracking-[0.28em] text-amber-200/65">
             <span>{brandName(lang)}</span>
             <span
@@ -426,415 +597,513 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       aria-labelledby="lang-gate-title"
       data-language-gate="hero"
     >
-      {/* ── 히어로 (100vh) — 지구본이 화면을 온전히 채운다 ─────────── */}
-      <section
-        className="relative flex min-h-screen flex-col overflow-hidden"
-        aria-label="VerdictGlobe 360° landing hero"
-        data-landing-hero
-      >
-        <div className="pointer-events-none absolute inset-0">
-          {/* 배경 영상 — 열리자마자 무음 자동재생. 재생 보강은 useLandingVideoAutoplay가 맡는다 */}
-          <video
-            ref={handleVideoRef}
-            className="absolute inset-0 h-full w-full object-cover"
-            src={LANDING_GLOBE_VIDEO_SRC}
-            poster={LANDING_GLOBE_POSTER_SRC}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            disablePictureInPicture
+      <div ref={stageRef} className="landing-terminal-stage relative" data-landing-stage>
+        {/* ── 히어로 (sticky 100dvh) — 지구본이 화면을 채우고, 커튼이 위로 덮는다 ── */}
+        <section
+          className="sticky top-0 z-0 h-[100dvh] overflow-hidden bg-[#02040a]"
+          aria-label="VerdictGlobe 360° landing hero"
+          data-landing-hero
+        >
+          {/* 상단 1px 헤어라인 빛 반사 — 터미널 프레임의 조명 */}
+          <span
+            className="landing-terminal-sheen pointer-events-none absolute inset-x-0 top-0 z-20 h-px"
             aria-hidden="true"
-            data-landing-globe-video
           />
-          {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
-          <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#02040a]/85 via-[#02040a]/35 to-transparent" />
-        </div>
-
-        {/* 상단 터미널 바 — 로고 · BETA · 터미널 상태 */}
-        <header className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-2.5 backdrop-blur-sm sm:px-7">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5 shrink-0 text-sky-300"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
+          <div className="landing-terminal-hero-media pointer-events-none absolute inset-0">
+            {/* 배경 영상 — 열리자마자 무음 자동재생. 재생 보강은 useLandingVideoAutoplay가 맡는다 */}
+            <video
+              ref={handleVideoRef}
+              className="absolute inset-0 h-full w-full object-cover"
+              src={LANDING_GLOBE_VIDEO_SRC}
+              poster={LANDING_GLOBE_POSTER_SRC}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              disablePictureInPicture
               aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.8 2.6 4.2 5.6 4.2 9s-1.4 6.4-4.2 9c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3Z" />
-            </svg>
-            <h1
-              id="lang-gate-title"
-              className="truncate text-[15px] font-semibold tracking-tight text-white"
-            >
-              {brandName(lang)}
-            </h1>
-            <span
-              className="inline-flex shrink-0 items-center border border-amber-300/60 bg-amber-300/10 px-1.5 py-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200"
-              title="베타 버전 · Beta"
-              data-landing-beta-badge
-            >
-              BETA
-            </span>
-            <span className="hidden h-3 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
-            <span className="hidden truncate font-mono text-micro uppercase tracking-[0.2em] text-slate-400 sm:inline">
-              GEOPOLITICAL INTELLIGENCE
-            </span>
+              data-landing-globe-video
+            />
+            {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#02040a]/85 via-[#02040a]/35 to-transparent" />
           </div>
-          <p className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-micro uppercase tracking-[0.16em] text-slate-300">
-            <span className="inline-flex items-center gap-1.5 text-emerald-300">
-              <span className="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              TERMINAL READY
-            </span>
-            <span className="text-slate-600" aria-hidden="true">|</span>
-            <span className="tabular-nums text-amber-300/90">ACCESS / 01</span>
-          </p>
-        </header>
+          {/* 스크롤 진행에 맞춰 지구본을 어둡게 덮는 막 (opacity만 바뀐다) */}
+          <div className="landing-terminal-hero-shade pointer-events-none absolute inset-0" aria-hidden="true" />
 
-        {/* 지구본을 가리지 않는 빈 무대 — 중앙에는 아무것도 얹지 않는다 */}
-        <div className="relative z-10 flex-1" aria-hidden="true" />
+          {/* 상단 터미널 바 — 로고 · BETA · 터미널 상태 */}
+          <header className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-2.5 backdrop-blur-sm sm:px-7">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5 shrink-0 text-amber-300"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3c2.8 2.6 4.2 5.6 4.2 9s-1.4 6.4-4.2 9c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3Z" />
+              </svg>
+              <h1
+                id="lang-gate-title"
+                className="truncate text-[15px] font-semibold tracking-tight text-white"
+              >
+                {brandName(lang)}
+              </h1>
+              <span
+                className="inline-flex shrink-0 items-center border border-amber-300/60 bg-amber-300/10 px-1.5 py-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200"
+                title="베타 버전 · Beta"
+                data-landing-beta-badge
+              >
+                BETA
+              </span>
+              <span className="hidden h-3 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
+              <span className="hidden truncate font-mono text-micro uppercase tracking-[0.2em] text-white/50 sm:inline">
+                GEOPOLITICAL INTELLIGENCE
+              </span>
+            </div>
+            <p className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-micro uppercase tracking-[0.16em] text-white/70">
+              <span className="inline-flex items-center gap-1.5 text-amber-200/90">
+                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-amber-300" aria-hidden="true" />
+                TERMINAL READY
+              </span>
+              <span className="text-white/25" aria-hidden="true">|</span>
+              <span className="tabular-nums text-amber-300/90">ACCESS / 01</span>
+            </p>
+          </header>
 
-        {/* 스크롤 유도 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
-        <div className="relative z-10">
-          <p className="pb-3 text-center font-mono text-meta tracking-wide text-slate-200/85">
-            ↓ 아래에서 작동 구조 보기
-          </p>
-          <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/55 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-7">
-            <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-slate-500 lg:inline">
-              VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
-            </span>
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
-              <button
-                type="button"
-                onClick={() => onSelect("ko")}
-                className="inline-flex items-center gap-2 border border-sky-300/70 bg-sky-300/15 px-4 py-2 text-meta font-semibold text-sky-50 transition hover:border-sky-200 hover:bg-sky-300/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 motion-reduce:transition-none"
-                data-language-cta="ko"
-              >
-                <span className="font-mono text-micro font-bold tracking-[0.14em] text-sky-300">KO</span>
-                한국어로 들어가기
-                <span aria-hidden="true" className="font-mono">→</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelect("en")}
-                className="inline-flex items-center gap-2 border border-white/20 bg-white/5 px-4 py-2 font-en text-meta font-semibold text-slate-100 transition hover:border-white/40 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
-                data-language-cta="en"
-              >
-                <span className="font-mono text-micro font-bold tracking-[0.14em] text-slate-400">EN</span>
-                Enter in English
-                <span aria-hidden="true" className="font-mono">→</span>
-              </button>
-              {/* 영상 소리 토글 — 처음엔 무음 재생, 한 번 누르면 영상 오디오만 켜진다 */}
-              <button
-                type="button"
-                onClick={toggleVideoSound}
-                aria-pressed={videoSoundOn}
-                aria-label={videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
-                className="inline-flex items-center gap-1.5 border border-white/15 bg-black/45 px-2.5 py-2 text-meta text-slate-300 transition hover:border-emerald-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 motion-reduce:transition-none"
-                data-landing-video-sound-toggle
-                data-video-sound-state={videoSoundOn ? "on" : "muted"}
-              >
-                <SpeakerIcon muted={!videoSoundOn} />
-                영상 소리
-              </button>
+          {/* 지구본을 가리지 않는 빈 무대 — 중앙에는 아무것도 얹지 않는다 */}
+          <div className="relative z-10 flex-1" aria-hidden="true" />
+
+          {/* 스크롤 유도 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
+          <div className="relative z-10">
+            <p className="pb-3 text-center font-mono text-meta tracking-wide text-white/75">
+              ↓ 아래에서 작동 구조 보기
+            </p>
+            <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/55 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-7">
+              <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
+                VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
+              </span>
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => onSelect("ko")}
+                  className="inline-flex items-center gap-2 border border-amber-300/70 bg-amber-300/10 px-4 py-2 text-meta font-semibold text-amber-50 transition hover:border-amber-200 hover:bg-amber-300/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 motion-reduce:transition-none"
+                  data-language-cta="ko"
+                >
+                  <span className="font-mono text-micro font-bold tracking-[0.14em] text-amber-300">KO</span>
+                  한국어로 들어가기
+                  <span aria-hidden="true" className="font-mono">→</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelect("en")}
+                  className="inline-flex items-center gap-2 border border-white/20 bg-white/5 px-4 py-2 font-en text-meta font-semibold text-white/90 transition hover:border-white/40 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
+                  data-language-cta="en"
+                >
+                  <span className="font-mono text-micro font-bold tracking-[0.14em] text-white/50">EN</span>
+                  Enter in English
+                  <span aria-hidden="true" className="font-mono">→</span>
+                </button>
+                {/* 영상 소리 토글 — 처음엔 무음 재생, 한 번 누르면 영상 오디오만 켜진다 */}
+                <button
+                  type="button"
+                  onClick={toggleVideoSound}
+                  aria-pressed={videoSoundOn}
+                  aria-label={videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
+                  className="inline-flex items-center gap-1.5 border border-white/15 bg-black/45 px-2.5 py-2 text-meta text-white/70 transition hover:border-amber-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+                  data-landing-video-sound-toggle
+                  data-video-sound-state={videoSoundOn ? "on" : "muted"}
+                >
+                  <SpeakerIcon muted={!videoSoundOn} />
+                  영상 소리
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── SEC 01 · 왜 다른가 — 물리 → 시장 시차 루프 ─────────────── */}
-      <section
-        className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
-        aria-labelledby="landing-why-title"
-        data-landing-section="lead-loop"
-      >
-        <div className="mx-auto max-w-5xl">
-          <SectionHead
-            code="SEC 01 // WHY DIFFERENT"
-            tag="물리 → 시장 시차 루프"
-            title="속보가 나오기 전에, 물리 신호가 먼저 움직입니다"
-            titleEn="Physical signals move before the headlines do"
-            titleId="landing-why-title"
-          />
-          <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-slate-300">
-            위성 열점(NASA FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 언론
-            속보나 예측시장 호가보다 먼저 포착될 때가 있습니다. VerdictGlobe는 그 물리 신호를
-            평시 대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 역매칭해 교차 알람을 세운 뒤
-            공개 적중 기록으로 남깁니다.
-          </p>
-          <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-slate-400">
-            Satellite hotspots (NASA FIRMS), GPS jamming, maritime anomalies (UKMTO · AIS) and
-            grid/BGP faults can show up before headlines or prediction-market quotes do.
-            VerdictGlobe scores each signal against its own baseline (×N.N), matches follow-up
-            headlines back to it, and keeps a public track record of how far ahead it fired.
-          </p>
-
-          <SubHead code="01-A // PHYSICAL SIGNALS" ko="포착하는 물리 신호 네 갈래" en="Four physical signal families — sources already in the terminal" />
-          <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-            {PHYSICAL_SIGNALS.map((signal) => (
-              <li key={signal.detail} className="bg-[#040a14] p-4">
-                <p className="flex items-center gap-2 font-mono text-micro uppercase tracking-[0.16em] text-sky-300/85">
-                  <span className="h-1 w-1 bg-sky-300" aria-hidden="true" />
-                  {signal.detail}
+        {/* ── 커튼 본문 — z-10으로 히어로를 위로 덮어 올라온다 ───────── */}
+        <div className="relative z-10 bg-[#03070f]" data-landing-curtain>
+          {/* ── 스크롤 텍스트 필 — 선언문이 한 구절씩 켜진다 ────────── */}
+          <section
+            className="relative h-[200vh]"
+            aria-labelledby="landing-fact-title"
+            data-landing-statement
+            data-landing-fill-section
+          >
+            <div className="sticky top-0 flex h-[100dvh] items-center px-5 sm:px-8">
+              <div className="mx-auto w-full max-w-5xl">
+                <p className="flex items-center gap-2 font-mono text-micro uppercase tracking-[0.18em] text-amber-300/80">
+                  <span className="h-1 w-1 bg-amber-300" aria-hidden="true" />
+                  SEC 00 // FACT DISCIPLINE
                 </p>
-                <p className="mt-2 text-body font-semibold text-white">{signal.ko}</p>
-                <p className="mt-0.5 font-en text-meta text-slate-400">{signal.en}</p>
-                <p className="mt-2 text-meta leading-relaxed text-slate-300">{signal.koDesc}</p>
-                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
-                  {signal.enDesc}
-                </p>
-              </li>
-            ))}
-          </ul>
-
-          <SubHead code="01-B // SIGNAL → ALERT" ko="선행신호가 알림이 되기까지" en="From raw signal to cross-checked alert" />
-          <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {LEAD_LOOP_STEPS.map((step, index) => (
-              <li key={step.n} className="relative border border-white/10 bg-[#050d1a] p-4">
-                <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-amber-300/85">
-                  [{step.n}]
-                </p>
-                <p className="mt-2 text-body font-medium text-slate-100">{step.ko}</p>
-                <p className="mt-0.5 font-en text-meta text-slate-400">{step.en}</p>
-                <p className="mt-2 text-meta leading-relaxed text-slate-300">{step.koDesc}</p>
-                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
-                  {step.enDesc}
-                </p>
-                {index < LEAD_LOOP_STEPS.length - 1 ? (
-                  <span
-                    className="absolute -right-1.5 top-1/2 hidden -translate-y-1/2 font-mono text-slate-500 lg:block"
-                    aria-hidden="true"
-                  >
-                    ▸
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-
-          <SubHead code="01-C // ORDER OF MOVEMENT" ko="무엇이 먼저 움직이나" en="What tends to move first" />
-          <ol className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-3">
-            {MOVEMENT_ORDER.map((stage) => (
-              <li key={stage.n} className="bg-[#040a14] p-4">
-                <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-emerald-300/85">
-                  [{stage.n}]
-                </p>
-                <p className="mt-2 text-body font-semibold text-white">{stage.ko}</p>
-                <p className="mt-0.5 font-en text-meta text-slate-400">{stage.en}</p>
-                <p className="mt-2 font-mono text-micro tracking-wide text-slate-500">
-                  {stage.detail}
-                </p>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-3 max-w-3xl text-meta leading-relaxed text-slate-400">
-            같은 사안이라도 신호마다 움직이는 순서는 다릅니다. 물리 신호가 앞서는 경우가 있고,
-            예측시장 호가나 언론 속보가 먼저일 때도 있습니다. 그래서 어느 쪽이 먼저였는지 시각과
-            함께 남겨 두고, 판단은 보는 사람이 합니다. VerdictGlobe는 투자를 권하지 않습니다.
-          </p>
-          <p className="mt-1 max-w-3xl font-en text-caption leading-relaxed text-slate-500">
-            Order is not fixed: sometimes the physical signal leads, sometimes the quote or the
-            headline does. Each signal keeps its timestamp so the reader can judge. This is not
-            investment advice.
-          </p>
-          <p className="mt-3 font-mono text-micro tracking-wide text-slate-500">
-            ×N.N = 평시 대비 배수 계산식 표기. 실제 수치는 각 신호의 실측 기준선으로 계산합니다.
-          </p>
-        </div>
-      </section>
-
-      {/* ── SEC 02 · 터미널 핵심 모듈 ─────────────────────────────── */}
-      <section
-        className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
-        aria-labelledby="landing-modules-title"
-        data-landing-section="modules"
-      >
-        <div className="mx-auto max-w-5xl">
-          <SectionHead
-            code="SEC 02 // TERMINAL MODULES"
-            tag="지구본 위의 창들"
-            title="지구본 위에서 바로 여는 네 개의 창"
-            titleEn="Four desks you open right on the globe"
-            titleId="landing-modules-title"
-          />
-          <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-slate-300">
-            속보 하나를 보는 데서 끝나지 않습니다. 상황실 · 첩보전 · 조직도 · 심층보고서가 같은
-            지구본 위에서 열리고, 사건과 사람과 자산을 서로 이어서 봅니다.
-          </p>
-          <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-slate-400">
-            Not just one alert at a time. The Situation Room, Espionage desk, leadership charts
-            and deep reports open over the same globe, so events, people and assets connect.
-          </p>
-
-          <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-2">
-            {TERMINAL_MODULES.map((mod) => (
-              <li key={mod.code} className="bg-[#040a14] p-5">
-                <p className="flex items-center justify-between gap-2 font-mono text-micro uppercase tracking-[0.16em] text-sky-300/85">
-                  <span>{mod.code}</span>
-                  <span className="text-slate-600" aria-hidden="true">MOD</span>
-                </p>
-                <h3 className="mt-2 text-base font-semibold text-white">{mod.ko}</h3>
-                <p className="mt-0.5 font-en text-meta text-slate-400">{mod.en}</p>
-                <p className="mt-3 text-meta leading-relaxed text-slate-300">{mod.koBody}</p>
-                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
-                  {mod.enBody}
-                </p>
-                <ul className="mt-3 flex flex-wrap gap-1.5">
-                  {mod.items.map((item) => (
-                    <li
-                      key={item}
-                      className="border border-white/10 bg-[#050d1a] px-2 py-0.5 text-caption text-slate-300"
+                <h2
+                  id="landing-fact-title"
+                  aria-label={LANDING_FACT_STATEMENT_KO}
+                  className="mt-6"
+                  style={{ "--landing-fill-steps": LANDING_FACT_STATEMENT_LINES.length } as CSSProperties}
+                >
+                  {LANDING_FACT_STATEMENT_LINES.map((line, index) => (
+                    <span
+                      key={line.en}
+                      className="landing-terminal-fill-line block py-2 sm:py-3"
+                      style={{ "--landing-fill-i": index } as CSSProperties}
+                      data-landing-fill-line
                     >
-                      {item}
+                      <span className="block text-balance text-2xl font-semibold leading-[1.16] tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
+                        {line.ko}
+                      </span>
+                      <span className="mt-1 block font-en text-meta text-white/60 sm:text-base">
+                        {line.en}
+                      </span>
+                    </span>
+                  ))}
+                </h2>
+                <p className="mt-8 font-mono text-micro uppercase tracking-[0.16em] text-white/40">
+                  SCROLL TO ILLUMINATE · FACT ONLY
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* ── 고정 카드 스택 — 01 → 04, 다음 카드가 오면 이전 카드가 물러난다 ── */}
+          <section
+            className="relative px-5 pb-24 pt-10 sm:px-8"
+            aria-labelledby="landing-flow-title"
+            data-landing-stack
+          >
+            <div className="mx-auto max-w-5xl">
+              <SectionHead
+                code="SEC 00-B // SIGNAL CHAIN"
+                tag="네 단계"
+                title="신호가 화면에 오르기까지"
+                titleEn="From physical capture to primary record — four movements"
+                titleId="landing-flow-title"
+              />
+              <ol className="mt-10 space-y-[14vh] pb-[10vh]">
+                {LANDING_FLOW_CARDS.map((card, index) => (
+                  <li
+                    key={card.n}
+                    className="sticky"
+                    style={{ top: `calc(12vh + ${index * 14}px)`, zIndex: index + 1 }}
+                    data-landing-stack-card
+                  >
+                    <article className="landing-terminal-panel landing-terminal-stack-card relative border border-white/10 bg-[#050b15] p-6 sm:p-8">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-micro uppercase tracking-[0.18em]">
+                        <span className="tabular-nums text-amber-300/90">[{card.n}]</span>
+                        <span className="text-white/40">{card.tag}</span>
+                      </div>
+                      <h3 className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
+                        {card.ko}
+                      </h3>
+                      <p className="mt-1 font-en text-meta text-white/55">{card.en}</p>
+                      <p className="mt-4 max-w-2xl text-body leading-relaxed text-white/75">
+                        {card.koBody}
+                      </p>
+                      <p className="mt-2 max-w-2xl font-en text-meta leading-relaxed text-white/45">
+                        {card.enBody}
+                      </p>
+                    </article>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          {/* ── SEC 01 · 왜 다른가 — 물리 → 시장 시차 루프 ─────────────── */}
+          <section
+            className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
+            aria-labelledby="landing-why-title"
+            data-landing-section="lead-loop"
+          >
+            <div className="mx-auto max-w-5xl">
+              <SectionHead
+                code="SEC 01 // WHY DIFFERENT"
+                tag="물리 → 시장 시차 루프"
+                title="속보가 나오기 전에, 물리 신호가 먼저 움직입니다"
+                titleEn="Physical signals move before the headlines do"
+                titleId="landing-why-title"
+              />
+              <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75">
+                위성 열점(NASA FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 언론
+                속보나 예측시장 호가보다 먼저 포착될 때가 있습니다. VerdictGlobe는 그 물리 신호를
+                평시 대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 역매칭해 교차 알람을 세운 뒤
+                공개 적중 기록으로 남깁니다.
+              </p>
+              <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-white/55">
+                Satellite hotspots (NASA FIRMS), GPS jamming, maritime anomalies (UKMTO · AIS) and
+                grid/BGP faults can show up before headlines or prediction-market quotes do.
+                VerdictGlobe scores each signal against its own baseline (×N.N), matches follow-up
+                headlines back to it, and keeps a public track record of how far ahead it fired.
+              </p>
+
+              <SubHead code="01-A // PHYSICAL SIGNALS" ko="포착하는 물리 신호 네 갈래" en="Four physical signal families — sources already in the terminal" />
+              <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+                {PHYSICAL_SIGNALS.map((signal) => (
+                  <li key={signal.detail} className="landing-terminal-panel bg-[#040a14] p-4">
+                    <p className="flex items-center gap-2 font-mono text-micro uppercase tracking-[0.16em] text-amber-300/80">
+                      <span className="h-1 w-1 bg-amber-300" aria-hidden="true" />
+                      {signal.detail}
+                    </p>
+                    <p className="mt-2 text-body font-semibold text-white">{signal.ko}</p>
+                    <p className="mt-0.5 font-en text-meta text-white/55">{signal.en}</p>
+                    <p className="mt-2 text-meta leading-relaxed text-white/75">{signal.koDesc}</p>
+                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
+                      {signal.enDesc}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+
+              <SubHead code="01-B // SIGNAL → ALERT" ko="선행신호가 알림이 되기까지" en="From raw signal to cross-checked alert" />
+              <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {LEAD_LOOP_STEPS.map((step, index) => (
+                  <li key={step.n} className="landing-terminal-panel relative border border-white/10 bg-[#050d1a] p-4">
+                    <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-amber-300/85">
+                      [{step.n}]
+                    </p>
+                    <p className="mt-2 text-body font-medium text-white/90">{step.ko}</p>
+                    <p className="mt-0.5 font-en text-meta text-white/55">{step.en}</p>
+                    <p className="mt-2 text-meta leading-relaxed text-white/75">{step.koDesc}</p>
+                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
+                      {step.enDesc}
+                    </p>
+                    {index < LEAD_LOOP_STEPS.length - 1 ? (
+                      <span
+                        className="absolute -right-1.5 top-1/2 hidden -translate-y-1/2 font-mono text-white/35 lg:block"
+                        aria-hidden="true"
+                      >
+                        ▸
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+
+              <SubHead code="01-C // ORDER OF MOVEMENT" ko="무엇이 먼저 움직이나" en="What tends to move first" />
+              <ol className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-3">
+                {MOVEMENT_ORDER.map((stage) => (
+                  <li key={stage.n} className="landing-terminal-panel bg-[#040a14] p-4">
+                    <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-amber-300/85">
+                      [{stage.n}]
+                    </p>
+                    <p className="mt-2 text-body font-semibold text-white">{stage.ko}</p>
+                    <p className="mt-0.5 font-en text-meta text-white/55">{stage.en}</p>
+                    <p className="mt-2 font-mono text-micro tracking-wide text-white/40">
+                      {stage.detail}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 max-w-3xl text-meta leading-relaxed text-white/55">
+                같은 사안이라도 신호마다 움직이는 순서는 다릅니다. 물리 신호가 앞서는 경우가 있고,
+                예측시장 호가나 언론 속보가 먼저일 때도 있습니다. 그래서 어느 쪽이 먼저였는지 시각과
+                함께 남겨 두고, 판단은 보는 사람이 합니다. VerdictGlobe는 투자를 권하지 않습니다.
+              </p>
+              <p className="mt-1 max-w-3xl font-en text-caption leading-relaxed text-white/45">
+                Order is not fixed: sometimes the physical signal leads, sometimes the quote or the
+                headline does. Each signal keeps its timestamp so the reader can judge. This is not
+                investment advice.
+              </p>
+              <p className="mt-3 font-mono text-micro tracking-wide text-white/40">
+                ×N.N = 평시 대비 배수 계산식 표기. 실제 수치는 각 신호의 실측 기준선으로 계산합니다.
+              </p>
+            </div>
+          </section>
+
+          {/* ── SEC 02 · 터미널 핵심 모듈 ─────────────────────────────── */}
+          <section
+            className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
+            aria-labelledby="landing-modules-title"
+            data-landing-section="modules"
+          >
+            <div className="mx-auto max-w-5xl">
+              <SectionHead
+                code="SEC 02 // TERMINAL MODULES"
+                tag="지구본 위의 창들"
+                title="지구본 위에서 바로 여는 네 개의 창"
+                titleEn="Four desks you open right on the globe"
+                titleId="landing-modules-title"
+              />
+              <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75">
+                속보 하나를 보는 데서 끝나지 않습니다. 상황실 · 첩보전 · 조직도 · 심층보고서가 같은
+                지구본 위에서 열리고, 사건과 사람과 자산을 서로 이어서 봅니다.
+              </p>
+              <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-white/55">
+                Not just one alert at a time. The Situation Room, Espionage desk, leadership charts
+                and deep reports open over the same globe, so events, people and assets connect.
+              </p>
+
+              <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-2">
+                {TERMINAL_MODULES.map((mod) => (
+                  <li key={mod.code} className="landing-terminal-panel bg-[#040a14] p-5">
+                    <p className="flex items-center justify-between gap-2 font-mono text-micro uppercase tracking-[0.16em] text-white/60">
+                      <span>{mod.code}</span>
+                      <span className="text-white/30" aria-hidden="true">MOD</span>
+                    </p>
+                    <h3 className="mt-2 text-base font-semibold text-white">{mod.ko}</h3>
+                    <p className="mt-0.5 font-en text-meta text-white/55">{mod.en}</p>
+                    <p className="mt-3 text-meta leading-relaxed text-white/75">{mod.koBody}</p>
+                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
+                      {mod.enBody}
+                    </p>
+                    <ul className="mt-3 flex flex-wrap gap-1.5">
+                      {mod.items.map((item) => (
+                        <li
+                          key={item}
+                          className="border border-white/10 bg-[#050d1a] px-2 py-0.5 text-caption text-white/70"
+                        >
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+
+              <SubHead code="02-A // ALSO IN THE TERMINAL" ko="그 밖에 같은 화면에서 여는 것들" en="Also inside the terminal" />
+              <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
+                {OTHER_MODULES.map((mod) => (
+                  <li key={mod.ko} className="landing-terminal-panel bg-[#040a14] p-4">
+                    <p className="text-body font-medium text-white/90">{mod.ko}</p>
+                    <p className="mt-0.5 font-en text-meta text-white/55">{mod.en}</p>
+                    <p className="mt-2 text-caption leading-relaxed text-white/55">{mod.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          {/* ── SEC 03 · 신뢰 원칙 (PRIMARY RECORD) + Beta 안내 ───────── */}
+          <section
+            className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
+            aria-labelledby="landing-trust-title"
+            data-landing-section="primary-record"
+          >
+            <div className="mx-auto max-w-5xl">
+              <SectionHead
+                code="SEC 03 // PRIMARY RECORD"
+                tag="미확인 원칙"
+                title="확인되지 않은 것은 확인됐다고 쓰지 않습니다"
+                titleEn="Unconfirmed stays unconfirmed"
+                titleId="landing-trust-title"
+              />
+              <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75">
+                확인되지 않은 것은 &lsquo;자료 없음 / 미확인&rsquo;으로 남깁니다. 정부 · 국제기구 1차
+                원문과 6단 각주 심층보고서로 대조하고, 근거가 없는 주장은 화면에 싣지 않습니다.
+              </p>
+              <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-white/55">
+                Anything unconfirmed stays marked &ldquo;no data / unconfirmed&rdquo;. We check
+                against primary government and international-organization records and six-stage cited
+                deep reports, and nothing without a source goes on screen.
+              </p>
+
+              <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-3">
+                {TRUST_ITEMS.map((item) => (
+                  <li key={item.head} className="landing-terminal-panel bg-[#040a14] p-5">
+                    <p className="font-mono text-micro uppercase tracking-[0.16em] text-white/55">
+                      <span className="tabular-nums text-amber-300/85">[{item.n}]</span> {item.en}
+                    </p>
+                    <h3 className="mt-2 text-base font-semibold text-white">{item.head}</h3>
+                    <p className="mt-2 text-meta leading-relaxed text-white/75">{item.body}</p>
+                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
+                      {item.enBody}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+
+              <div
+                className="landing-terminal-panel relative mt-7 border border-amber-300/30 bg-[#0a0f18] p-5 sm:p-6"
+                data-landing-beta-note
+              >
+                <span className="pointer-events-none absolute -left-px -top-px h-3 w-3 border-l border-t border-amber-300/80" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b border-r border-amber-300/80" aria-hidden="true" />
+                <p className="flex flex-wrap items-center gap-2 font-mono text-micro uppercase tracking-[0.18em] text-amber-200/90">
+                  <span className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-semibold tracking-[0.18em] text-amber-200">
+                    BETA
+                  </span>
+                  <span>BETA NOTICE · 지금은 베타 버전입니다</span>
+                </p>
+                <h3 className="mt-3 text-base font-semibold text-white sm:text-lg">
+                  지금은 Beta 버전입니다 · VerdictGlobe is in Beta
+                </h3>
+                <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+                  {BETA_POINTS.map((point) => (
+                    <li key={point.ko} className="border border-white/10 bg-[#040a14] p-3">
+                      <p className="text-meta leading-relaxed text-white/85">{point.ko}</p>
+                      <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
+                        {point.en}
+                      </p>
                     </li>
                   ))}
                 </ul>
-              </li>
-            ))}
-          </ul>
-
-          <SubHead code="02-A // ALSO IN THE TERMINAL" ko="그 밖에 같은 화면에서 여는 것들" en="Also inside the terminal" />
-          <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
-            {OTHER_MODULES.map((mod) => (
-              <li key={mod.ko} className="bg-[#040a14] p-4">
-                <p className="text-body font-medium text-slate-100">{mod.ko}</p>
-                <p className="mt-0.5 font-en text-meta text-slate-400">{mod.en}</p>
-                <p className="mt-2 text-caption leading-relaxed text-slate-400">{mod.detail}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ── SEC 03 · 신뢰 원칙 (PRIMARY RECORD) + Beta 안내 ───────── */}
-      <section
-        className="border-t border-white/10 bg-[#03070f] px-5 py-14 sm:px-8"
-        aria-labelledby="landing-trust-title"
-        data-landing-section="primary-record"
-      >
-        <div className="mx-auto max-w-5xl">
-          <SectionHead
-            code="SEC 03 // PRIMARY RECORD"
-            tag="미확인 원칙"
-            title="확인되지 않은 것은 확인됐다고 쓰지 않습니다"
-            titleEn="Unconfirmed stays unconfirmed"
-            titleId="landing-trust-title"
-          />
-          <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-slate-300">
-            확인되지 않은 것은 &lsquo;자료 없음 / 미확인&rsquo;으로 남깁니다. 정부 · 국제기구 1차
-            원문과 6단 각주 심층보고서로 대조하고, 근거가 없는 주장은 화면에 싣지 않습니다.
-          </p>
-          <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-slate-400">
-            Anything unconfirmed stays marked &ldquo;no data / unconfirmed&rdquo;. We check
-            against primary government and international-organization records and six-stage cited
-            deep reports, and nothing without a source goes on screen.
-          </p>
-
-          <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-3">
-            {TRUST_ITEMS.map((item) => (
-              <li key={item.head} className="bg-[#040a14] p-5">
-                <p className="font-mono text-micro uppercase tracking-[0.16em] text-slate-400">
-                  <span className="tabular-nums text-emerald-300/85">[{item.n}]</span> {item.en}
-                </p>
-                <h3 className="mt-2 text-base font-semibold text-white">{item.head}</h3>
-                <p className="mt-2 text-meta leading-relaxed text-slate-300">{item.body}</p>
-                <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
-                  {item.enBody}
-                </p>
-              </li>
-            ))}
-          </ul>
-
-          <div
-            className="relative mt-7 border border-amber-300/30 bg-[#0a0f18] p-5 sm:p-6"
-            data-landing-beta-note
-          >
-            <span className="pointer-events-none absolute -left-px -top-px h-3 w-3 border-l border-t border-amber-300/80" aria-hidden="true" />
-            <span className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b border-r border-amber-300/80" aria-hidden="true" />
-            <p className="flex flex-wrap items-center gap-2 font-mono text-micro uppercase tracking-[0.18em] text-amber-200/90">
-              <span className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-semibold tracking-[0.18em] text-amber-200">
-                BETA
-              </span>
-              <span>BETA NOTICE · 지금은 베타 버전입니다</span>
-            </p>
-            <h3 className="mt-3 text-base font-semibold text-white sm:text-lg">
-              지금은 Beta 버전입니다 · VerdictGlobe is in Beta
-            </h3>
-            <ul className="mt-3 grid gap-2 sm:grid-cols-3">
-              {BETA_POINTS.map((point) => (
-                <li key={point.ko} className="border border-white/10 bg-[#040a14] p-3">
-                  <p className="text-meta leading-relaxed text-slate-200">{point.ko}</p>
-                  <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
-                    {point.en}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* ── SEC 04 · 입장 CTA ─────────────────────────────────────── */}
-      <section
-        className="border-t border-white/10 bg-[#02040a] px-5 py-14 sm:px-8"
-        aria-labelledby="landing-enter-title"
-        data-landing-section="enter-cta"
-      >
-        <div className="mx-auto max-w-3xl">
-          <div className="relative border border-white/15 bg-[#040a14]/80 p-6 text-center sm:p-9">
-            <span className="pointer-events-none absolute -left-px -top-px h-3 w-3 border-l border-t border-sky-300/80" aria-hidden="true" />
-            <span className="pointer-events-none absolute -right-px -top-px h-3 w-3 border-r border-t border-sky-300/80" aria-hidden="true" />
-            <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b border-l border-amber-300/70" aria-hidden="true" />
-            <span className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b border-r border-amber-300/70" aria-hidden="true" />
-
-            <p className="font-mono text-micro uppercase tracking-[0.18em] text-sky-300/85">
-              SEC 04 // ENTER TERMINAL · BETA
-            </p>
-            <h2
-              id="landing-enter-title"
-              className="mt-3 text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl"
-            >
-              지금 열린 선행신호부터 보기
-            </h2>
-            <p className="mt-1 font-en text-meta text-slate-400">
-              Start from the lead signals that are live right now
-            </p>
-            <p className="mt-3 text-meta leading-relaxed text-slate-400">
-              지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도
-              내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.
-            </p>
-            <p className="mt-1 font-en text-caption leading-relaxed text-slate-500">
-              VerdictGlobe is in Beta and free to use. Picking a language closes this landing and
-              unloads the background video; it does not affect the map.
-            </p>
-            <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => onSelect("ko")}
-                className="inline-flex items-center justify-center gap-2 border border-sky-300 bg-sky-300 px-5 py-3.5 text-base font-semibold text-[#04101f] transition hover:bg-sky-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-100 motion-reduce:transition-none"
-                data-language-cta="ko-bottom"
-              >
-                한국어로 터미널 열기 <span aria-hidden="true" className="font-mono">→</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelect("en")}
-                className="inline-flex items-center justify-center gap-2 border border-white/20 bg-[#0a1627]/85 px-5 py-3.5 font-en text-base font-semibold text-white transition hover:border-sky-300/60 hover:bg-[#10243d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 motion-reduce:transition-none"
-                data-language-cta="en-bottom"
-              >
-                Open Terminal in English <span aria-hidden="true" className="font-mono">→</span>
-              </button>
+              </div>
             </div>
-            <p className="mt-8 font-mono text-micro uppercase tracking-[0.18em] text-slate-500">
-              VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
-            </p>
-          </div>
+          </section>
+
+          {/* ── SEC 04 · 입장 CTA ─────────────────────────────────────── */}
+          <section
+            className="border-t border-white/10 bg-[#02040a] px-5 py-14 sm:px-8"
+            aria-labelledby="landing-enter-title"
+            data-landing-section="enter-cta"
+          >
+            <div className="mx-auto max-w-3xl">
+              <div className="landing-terminal-panel relative border border-white/15 bg-[#040a14]/80 p-6 text-center sm:p-9">
+                <span className="pointer-events-none absolute -left-px -top-px h-3 w-3 border-l border-t border-amber-300/70" aria-hidden="true" />
+                <span className="pointer-events-none absolute -right-px -top-px h-3 w-3 border-r border-t border-amber-300/70" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b border-l border-white/30" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b border-r border-white/30" aria-hidden="true" />
+
+                <p className="font-mono text-micro uppercase tracking-[0.18em] text-amber-300/85">
+                  SEC 04 // ENTER TERMINAL · BETA
+                </p>
+                <h2
+                  id="landing-enter-title"
+                  className="mt-3 text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl"
+                >
+                  지금 열린 선행신호부터 보기
+                </h2>
+                <p className="mt-1 font-en text-meta text-white/55">
+                  Start from the lead signals that are live right now
+                </p>
+                <p className="mt-3 text-meta leading-relaxed text-white/55">
+                  지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도
+                  내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.
+                </p>
+                <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
+                  VerdictGlobe is in Beta and free to use. Picking a language closes this landing and
+                  unloads the background video; it does not affect the map.
+                </p>
+                <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelect("ko")}
+                    className="inline-flex items-center justify-center gap-2 border border-amber-300 bg-amber-300 px-5 py-3.5 text-base font-semibold text-[#0b0a05] transition hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-100 motion-reduce:transition-none"
+                    data-language-cta="ko-bottom"
+                  >
+                    한국어로 터미널 열기 <span aria-hidden="true" className="font-mono">→</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelect("en")}
+                    className="inline-flex items-center justify-center gap-2 border border-white/20 bg-[#0a1627]/85 px-5 py-3.5 font-en text-base font-semibold text-white transition hover:border-amber-300/60 hover:bg-[#10243d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+                    data-language-cta="en-bottom"
+                  >
+                    Open Terminal in English <span aria-hidden="true" className="font-mono">→</span>
+                  </button>
+                </div>
+                <p className="mt-8 font-mono text-micro uppercase tracking-[0.18em] text-white/40">
+                  VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 }
@@ -880,8 +1149,8 @@ function SectionHead({
 }) {
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 font-mono text-micro uppercase tracking-[0.16em] text-slate-500">
-        <span className="text-sky-300/85">{code}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 font-mono text-micro uppercase tracking-[0.16em] text-white/40">
+        <span className="text-white/60">{code}</span>
         <span className="text-amber-200/80">{tag}</span>
       </div>
       <h2
@@ -890,7 +1159,7 @@ function SectionHead({
       >
         {title}
       </h2>
-      <p className="mt-1.5 max-w-3xl font-en text-meta text-slate-400">{titleEn}</p>
+      <p className="mt-1.5 max-w-3xl font-en text-meta text-white/55">{titleEn}</p>
     </div>
   );
 }
@@ -898,10 +1167,10 @@ function SectionHead({
 function SubHead({ code, ko, en }: { code: string; ko: string; en: string }) {
   return (
     <div className="mt-9 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-white/10 pb-2">
-      <p className="font-mono text-micro uppercase tracking-[0.16em] text-sky-300/85">{code}</p>
-      <p className="text-meta font-medium text-slate-200">
+      <p className="font-mono text-micro uppercase tracking-[0.16em] text-white/55">{code}</p>
+      <p className="text-meta font-medium text-white/85">
         {ko}
-        <span className="ml-2 font-en text-caption font-normal text-slate-500">{en}</span>
+        <span className="ml-2 font-en text-caption font-normal text-white/45">{en}</span>
       </p>
     </div>
   );

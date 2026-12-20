@@ -12,6 +12,7 @@
 - `.agents/skills/README.md` — `.agents/skills`에 둔 핵심 스킬 목록과 출처·라이선스.
 - `.agents/skills/verification-before-completion/SKILL.md` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 확인하는 절차(할루시네이션 방지).
 - `.agents/skills/extreme-fact-insight/SKILL.md` — 관측·주장·추론·미확인 4분류, 경쟁가설분석(ACH), 단정·수식어 금지 문체(극단적 팩트주의 인사이트).
+- `.agents/skills/premium-terminal-landing/SKILL.md` — 랜딩 히어로·스크롤 스토리용 프리미엄 터미널 디자인(조명·앰버 절제·GPU 스크롤 연동·모션 줄이기 대응).
 
 ## 에이전트 스킬 (2026-12-19)
 
@@ -21,7 +22,7 @@
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
 - **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
 - **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
-- **저장소 자체** (2개): `verification-before-completion` — 작업이 끝났다고 말하기 전, 사실을 보고하기 전에 실제 도구 출력으로 확인한다. `extreme-fact-insight` — 관측·주장·추론·미확인 분리, 경쟁가설분석(ACH), 단정·수식어 금지 문체(`.agents/skills/extreme-fact-insight/SKILL.md`).
+- **저장소 자체** (3개): `verification-before-completion` — 작업이 끝났다고 말하기 전, 사실을 보고하기 전에 실제 도구 출력으로 확인한다. `extreme-fact-insight` — 관측·주장·추론·미확인 분리, 경쟁가설분석(ACH), 단정·수식어 금지 문체(`.agents/skills/extreme-fact-insight/SKILL.md`). `premium-terminal-landing` — 랜딩 히어로·스크롤 스토리의 프리미엄 터미널 디자인, GPU 스크롤 연동, `prefers-reduced-motion` 대응(`.agents/skills/premium-terminal-landing/SKILL.md`).
 
 trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
 
@@ -58,6 +59,15 @@ AI 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 때�
 - 가설은 최소 3개(평시 가동·우연 같은 반증 가설 포함)를 두고 반박 증거로만 지운다. 모든 가설에 맞는 근거는 쓰지 않고, 단일 출처·`press_originated` 보도를 린치핀으로 승격하지 않는다.
 - `확실히`·`명백히`·`틀림없이`·`긴장이 고조되고 있다`·`clearly`·`obviously`·`proves`·`definitely` 같은 단정과 수식어를 쓰지 않는다.
 - 추가 LLM 호출은 0건이다. 기존의 모든 AI 분석·요약·인사이트 데스크 프롬프트에 `deskStyle()`을 통해 짧은 규칙 네 줄(`FACT_INSIGHT_KO`·`FACT_INSIGHT_EN`)이 실린다. 번역·RSS 수집·알림·의도 분류 프롬프트에는 붙이지 않는다.
+
+## 프리미엄 터미널 랜딩 (상시, 2026-12-20)
+
+VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거나 고칠 때(`LanguageGateOverlay`, `LandingContent`, `LandingCurtain` 등)는 `.agents/skills/premium-terminal-landing/SKILL.md`를 먼저 읽는다.
+
+- AI 양산형 슬롭(모든 카드 fade-up, 보라 그라데이션, 다색 남발)을 쓰지 않는다. 다크 베이스 + 앰버 한 점(화면 면적 5% 이하), 상단 1px sheen, 1px 헤어라인, 투명도 기반 텍스트 계층으로 터미널 질감을 낸다.
+- 스크롤 연동은 `useState` 리렌더 없이 DOM ref의 CSS 변수와 `requestAnimationFrame`으로 갱신하고, 바뀌는 속성은 `transform`·`opacity`만 쓴다. `prefers-reduced-motion: reduce`에서는 정적 상태로 돌린다(지구본 영상의 무음 자동재생은 유지).
+- `LanguageGateOverlay`의 기존 계약(`useLandingVideoAutoplay`·영상 소리 토글·`holdLandingSound()`·BETA 칩·SEC 01~04 문구·모바일 컴팩트 게이트·`?enter=1` 스킵·e2e 선택자)을 깨지 않는다.
+- 기준 구현은 `src/components/LanguageGateOverlay.tsx`와 `src/app/globals.css`의 `.landing-terminal-*` 규칙, 계약 테스트는 `src/components/LanguageGateOverlay.test.ts`다.
 
 ## 검증
 

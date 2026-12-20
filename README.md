@@ -260,6 +260,14 @@ docs/                   # 설계·체크리스트
 public/data/            # stub 시드
 ```
 
+### 에이전트 스킬
+
+AI 에이전트(Claude Code, Codex, Cursor)가 읽는 스킬은 `.agents/skills/`에 있다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있고, `AGENTS.md`와 `CLAUDE.md`가 같은 폴더를 가리킨다.
+
+- `.agents/skills/premium-terminal-landing/SKILL.md` — 랜딩 히어로·스크롤 스토리용 프리미엄 터미널 디자인. AI 양산형 슬롭 금지, 상단 1px sheen 조명, 다크 베이스 + 앰버 한 점(5% 이하), 투명도 기반 텍스트 계층, `transform`·`opacity` GPU 합성 스크롤 연동(스크롤 커튼·텍스트 필·고정 카드 스택)과 `prefers-reduced-motion` 대응. `LanguageGateOverlay`의 기준 구현은 `src/components/LanguageGateOverlay.tsx`와 `src/app/globals.css`의 `.landing-terminal-*` 규칙이다.
+- `.agents/skills/extreme-fact-insight/SKILL.md` — 관측·주장·추론·미확인 4분류, 경쟁가설분석(ACH), 극단적 팩트주의 문체.
+- `.agents/skills/verification-before-completion/SKILL.md` — 완료·사실 보고 전에 실제 도구 출력으로 확인하는 절차.
+
 ---
 
 ## 데이터 빌드
