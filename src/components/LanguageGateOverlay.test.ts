@@ -11,6 +11,7 @@ import {
   LANDING_VIDEO_VOLUME,
   LanguageGateOverlay,
 } from "@/components/LanguageGateOverlay";
+import { LANDING_LOOP_AUDIO_SRC } from "@/lib/landingLoopAudio";
 
 const read = (rel: string) => readFileSync(rel, "utf8");
 
@@ -167,7 +168,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain("data-landing-video-sound-toggle");
   });
 
-  it("무음 자동재생을 속성과 명시적 play() 재시도로 보강한다", () => {
+  it("무음 자동재생을 속성과 명시적 play() 재시도로 보강한다 — <video>는 항상 무음이다", () => {
     const src = read("src/components/LanguageGateOverlay.tsx");
     // React는 muted를 프로퍼티로만 넣는다 → HTML 속성까지 박는다 (Safari·iOS·인앱 브라우저)
     expect(src).toContain('el.setAttribute("muted", "")');
@@ -183,8 +184,11 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain('"pointerdown"');
     expect(src).toContain('"touchstart"');
     expect(src).toContain('video.addEventListener("pause", onPause)');
-    // 소리를 켜지 않은 동안은 항상 muted=true로 시도한다
-    expect(src).toContain("if (!soundOnRef.current) {");
+    // 소리를 켜도 영상 요소는 절대 무음을 풀지 않는다 — 배경 음악은 Web Audio 무결점 루프가 맡는다
+    expect(src).toContain("const pinMuted = () => {");
+    expect(src).toContain("video.muted = true;");
+    expect(src).not.toContain("video.muted = !videoSoundOn");
+    expect(src).not.toContain("soundOnRef");
   });
 
   it("히어로 상단 바에 베타 버전임을 한눈에 보이게 명시한다", () => {
@@ -365,11 +369,15 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
   it("랜딩 미디어 자산이 public/media에 있고 워커 25MiB 상한 안에 있다", () => {
     expect(LANDING_GLOBE_VIDEO_SRC).toBe("/media/landing-globe-360.mp4");
     expect(LANDING_GLOBE_POSTER_SRC).toBe("/media/landing-globe-poster.jpg");
+    expect(LANDING_LOOP_AUDIO_SRC).toBe("/media/landing-globe-360-loop.flac");
     const video = `public${LANDING_GLOBE_VIDEO_SRC}`;
     const poster = `public${LANDING_GLOBE_POSTER_SRC}`;
+    const loopAudio = `public${LANDING_LOOP_AUDIO_SRC}`;
     expect(existsSync(video)).toBe(true);
     expect(existsSync(poster)).toBe(true);
+    expect(existsSync(loopAudio)).toBe(true);
     expect(statSync(video).size).toBeLessThan(25 * 1024 * 1024);
+    expect(statSync(loopAudio).size).toBeLessThan(25 * 1024 * 1024);
     expect(statSync(poster).size).toBeGreaterThan(10_000);
   });
 });

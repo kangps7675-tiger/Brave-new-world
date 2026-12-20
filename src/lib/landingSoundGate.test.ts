@@ -82,14 +82,16 @@ describe("랜딩 사운드 잠금이 모든 지구본 소리 경로에 걸려 �
     expect(curtain).toContain("releaseSound();");
   });
 
-  it("랜딩 영상은 무음으로 자동재생을 시작하고, 자체 오디오는 토글로만 켠다", () => {
+  it("랜딩 영상은 항상 무음으로 자동재생·무한 루프하고, 배경 음악은 Web Audio 무결점 루프 토글로만 켠다", () => {
     const gate = read("src/components/LanguageGateOverlay.tsx");
     expect(gate).toContain("autoPlay");
     expect(gate).toContain("muted");
     expect(gate).toContain("loop");
     expect(gate).toContain("playsInline");
-    expect(gate).toContain("video.muted = !videoSoundOn;");
-    expect(gate).toContain("video.volume = LANDING_VIDEO_VOLUME;");
+    // 영상 요소는 절대 소리를 내지 않는다 — 토글은 Web Audio 루프(LandingLoopAudio)를 켠다
+    expect(gate).not.toContain("video.muted = !videoSoundOn;");
+    expect(gate).toContain("new LandingLoopAudio({ gain: LANDING_VIDEO_VOLUME })");
     expect(gate).toContain("export const LANDING_VIDEO_VOLUME = 0.4;");
+    expect(gate).toContain("loopAudioRef.current?.dispose();");
   });
 });

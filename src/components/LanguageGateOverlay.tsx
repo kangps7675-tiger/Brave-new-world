@@ -10,6 +10,7 @@ import {
 } from "react";
 import { LanguagePickButtons } from "@/components/LanguagePickButtons";
 import { brandName } from "@/lib/brand";
+import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import { holdLandingSound } from "@/lib/landingSoundGate";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { zc } from "@/lib/uiStack";
@@ -21,10 +22,14 @@ type LanguageGateOverlayProps = {
   onSelect: (lang: LabelLanguage) => void;
 };
 
-/** 랜딩 배경 — 15초 360° 지구본 루프. 오디오는 루프 이음새를 크로스페이드해 맞췄다. */
+/**
+ * 랜딩 배경 — 15초 360° 지구본 루프 영상(항상 무음) + 같은 길이의 무결점 루프 음악(Web Audio).
+ * 영상과 음악 트랙 모두 정확히 15.000초(720,000표본 @48kHz)로 맞춰져 있고, 음악은
+ * `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
+ */
 export const LANDING_GLOBE_VIDEO_SRC = "/media/landing-globe-360.mp4";
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
-/** 영상 소리를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 */
+/** 영상 소리를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
 export const LANDING_VIDEO_VOLUME = 0.4;
 
 /** 스크롤 텍스트 필 — 히어로가 덮인 직후에 한 구절씩 켜지는 선언문 */
@@ -293,26 +298,24 @@ function clamp01(value: number): number {
  *  - `autoplay` 속성에 한 번 맡기고 끝내면, 첫 재생 시도가 막힌 경우(자동재생 정책 ·
  *    느린 첫 버퍼링 · 백그라운드 탭) 아무도 다시 재생을 시도하지 않아 영상이 멈춘 채 남는다.
  * 그래서 muted 속성을 직접 박고, 즉시 · 미디어 이벤트마다 · 탭이 다시 보일 때 ·
- * 첫 사용자 입력 때마다 play()를 다시 시도한다. 사용자가 `영상 소리`를 켠 뒤에는
- * 그 볼륨 상태를 건드리지 않는다.
+ * 첫 사용자 입력 때마다 play()를 다시 시도한다.
+ *
+ * `<video>`는 **항상 무음**이다. 소리는 `<video>`의 AAC 오디오를 쓰지 않고 Web Audio
+ * `LandingLoopAudio`의 표본 단위 루프가 맡는다 — `<video loop>`의 AAC 디코더 재시작 갭과
+ * 15초 경계 끊김을 없애기 위해서다. 여기서는 영상만 무한 루프한다.
  */
-function useLandingVideoAutoplay(
-  videoRef: RefObject<HTMLVideoElement | null>,
-  soundOn: boolean,
-) {
-  const soundOnRef = useRef(soundOn);
-  useEffect(() => {
-    soundOnRef.current = soundOn;
-  }, [soundOn]);
-
+function useLandingVideoAutoplay(videoRef: RefObject<HTMLVideoElement | null>) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
     // muted를 HTML 속성으로도 보장한다(프로퍼티만으로는 WebKit이 자동재생을 막는다)
-    video.defaultMuted = true;
-    video.muted = true;
-    video.setAttribute("muted", "");
+    const pinMuted = () => {
+      video.defaultMuted = true;
+      video.muted = true;
+      video.setAttribute("muted", "");
+    };
+    pinMuted();
     video.setAttribute("playsinline", "");
     video.playsInline = true;
 
@@ -320,11 +323,9 @@ function useLandingVideoAutoplay(
 
     const tryPlay = () => {
       if (disposed) return;
+      // 다시 재생할 때마다 무음으로 고정한다 — 영상 요소는 소리를 내지 않는다
+      pinMuted();
       if (!video.paused && !video.ended) return;
-      if (!soundOnRef.current) {
-        video.muted = true;
-        video.defaultMuted = true;
-      }
       let attempt: Promise<void> | undefined;
       try {
         attempt = video.play() as Promise<void> | undefined;
@@ -494,7 +495,8 @@ function useLandingScrollStage(
  * 그리고 다크 베이스에 앰버 한 점(면적 5% 이하)으로만 낸다.
  * 768px 미만 모바일은 기존 한/영 선택 창을 그대로 둔다.
  * 랜딩이 떠 있는 동안 본 지구본의 속보·전술 사운드는 `holdLandingSound()`로 잠근다.
- * 배경 영상의 자체 오디오는 처음엔 무음(자동재생 정책)이고, `영상 소리` 단추로만 켠다.
+ * 배경 영상은 항상 무음으로 자동재생·무한 루프하고, `영상 소리` 단추를 누르면 Web Audio
+ * `LandingLoopAudio`가 15초 무결점 루프 음악을 표본 단위로 재생한다(처음엔 꺼져 있다).
  * 배경 영상은 모션 줄이기 설정과 무관하게 항상 무음 자동재생한다(2026-12-20 지시 —
  * 움직이지 않는 첫 화면을 멈춘 것으로 보고, 열리자마자 자동으로 움직여야 한다).
  */
@@ -504,6 +506,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const isCompactViewport = useMobileFeedViewport();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const loopAudioRef = useRef<LandingLoopAudio | null>(null);
   const [videoSoundOn, setVideoSoundOn] = useState(false);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
@@ -521,29 +524,38 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     el.playsInline = true;
   }, []);
 
-  useLandingVideoAutoplay(videoRef, videoSoundOn);
+  useLandingVideoAutoplay(videoRef);
   useLandingScrollStage(dialogRef, stageRef, !isCompactViewport);
 
-  const toggleVideoSound = useCallback(() => {
-    setVideoSoundOn((on) => !on);
+  const getLoopAudio = useCallback(() => {
+    if (!loopAudioRef.current) {
+      loopAudioRef.current = new LandingLoopAudio({ gain: LANDING_VIDEO_VOLUME });
+    }
+    return loopAudioRef.current;
   }, []);
 
-  // 단추 상태를 실제 영상 요소에 반영한다 — 껐다 켜도 기본 음량은 0.4로 돌아온다
+  // 랜딩이 닫히면(언마운트) 소스 정지 · 노드 해제 · AudioContext close까지 정리한다
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.volume = LANDING_VIDEO_VOLUME;
-    video.muted = !videoSoundOn;
-    if (videoSoundOn) {
-      void video.play().catch(() => {
-        // 브라우저가 재생을 막으면 무음 상태로 되돌린다
-        video.muted = true;
-        setVideoSoundOn(false);
+    return () => {
+      loopAudioRef.current?.dispose();
+      loopAudioRef.current = null;
+    };
+  }, []);
+
+  const toggleVideoSound = useCallback(() => {
+    const next = !videoSoundOn;
+    setVideoSoundOn(next);
+    const audio = getLoopAudio();
+    if (next) {
+      // 클릭(사용자 제스처)과 같은 호출 스택에서 AudioContext를 만들고 깨운다 (Safari·Chrome 정책)
+      void audio.enable().then((ok) => {
+        // 재생이 막히거나 트랙을 받지 못하면 무음 표시로 되돌린다
+        if (!ok && !audio.enabled) setVideoSoundOn(false);
       });
-    } else if (video.paused) {
-      void video.play().catch(() => {});
+    } else {
+      audio.disable();
     }
-  }, [videoSoundOn]);
+  }, [getLoopAudio, videoSoundOn]);
 
   if (isCompactViewport) {
     // 768px 미만 모바일 — 기존 흐름 그대로
@@ -610,7 +622,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             aria-hidden="true"
           />
           <div className="landing-terminal-hero-media pointer-events-none absolute inset-0">
-            {/* 배경 영상 — 열리자마자 무음 자동재생. 재생 보강은 useLandingVideoAutoplay가 맡는다 */}
+            {/* 배경 영상 — 항상 무음. 재생 보강은 useLandingVideoAutoplay, 소리는 Web Audio 루프가 맡는다 */}
             <video
               ref={handleVideoRef}
               className="absolute inset-0 h-full w-full object-cover"
@@ -707,7 +719,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   Enter in English
                   <span aria-hidden="true" className="font-mono">→</span>
                 </button>
-                {/* 영상 소리 토글 — 처음엔 무음 재생, 한 번 누르면 영상 오디오만 켜진다 */}
+                {/* 영상 소리 토글 — 처음엔 꺼짐, 누르면 Web Audio 무결점 루프로 배경 음악이 켜진다 */}
                 <button
                   type="button"
                   onClick={toggleVideoSound}
