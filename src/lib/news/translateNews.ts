@@ -12,8 +12,20 @@ import {
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import { dropDomesticNoiseFromPayload } from "@/lib/news/domesticNonSecurityNoise";
+import { dropRumorTabloidNoiseFromPayload } from "@/lib/news/rumorTabloidNoise";
+import { dropUnconfirmedTier3FromPayload } from "@/lib/news/breakingGrade";
 import { normalizeKoMilitaryTerms } from "@/lib/militaryTerms";
 import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
+
+/**
+ * 페이로드 정리 한 번에 — 국내 소음·찌라시·루머·타블로이드와 교차확인 없는 단독 Tier3를 덜어 낸다.
+ * 캐시 사본(최대 2시간)에 이미 들어간 기사도 여기서 걸러지므로 배포 직후에도 화면이 깨끗하다.
+ */
+function sanitizeNewsPayload(payload: NewsStreamPayload): NewsStreamPayload {
+  return dropDomesticNoiseFromPayload(
+    dropUnconfirmedTier3FromPayload(dropRumorTabloidNoiseFromPayload(payload)),
+  );
+}
 
 async function translateNewsItem(
   item: NewsStreamItem,
@@ -136,7 +148,7 @@ export async function translateNewsStreamPayload(
 ): Promise<NewsStreamPayload> {
   if (!isTranslationEnabled()) {
     const kept = lang === "ko" ? dropUntranslatedHeroes(payload) : dropUntranslatedForEnglish(payload);
-    return dropDomesticNoiseFromPayload(kept);
+    return sanitizeNewsPayload(kept);
   }
 
   const verified = await mapPool(payload.verified, (item) => translateNewsItem(item, lang), 6);
@@ -156,7 +168,7 @@ export async function translateNewsStreamPayload(
   const localized =
     lang === "ko" ? dropUntranslatedHeroes(translated) : dropUntranslatedForEnglish(translated);
   // 히브리어·중국어 원문은 영문으로 옮긴 뒤에야 소음인지 읽힌다 — 번역 뒤에 한 번 더 거른다
-  return dropDomesticNoiseFromPayload(localized);
+  return sanitizeNewsPayload(localized);
 }
 
 function collectTitles(payload: NewsStreamPayload): string[] {
@@ -213,7 +225,7 @@ export function localizeCachedPayload(
   lang: LabelLanguage,
 ): NewsStreamPayload {
   // 영문 화면: 번역은 기다리지 않고, 옮기지 못한 제목만 빼다
-  if (lang === "en") return dropDomesticNoiseFromPayload(dropUntranslatedForEnglish(payload));
+  if (lang === "en") return sanitizeNewsPayload(dropUntranslatedForEnglish(payload));
   let changed = false;
   const fix = (item: NewsStreamItem): NewsStreamItem => {
     const titleKo = item.titleKo ? normalizeKoMilitaryTerms(fixKoreanTranslation(item.title, item.titleKo)) : item.titleKo;
@@ -227,8 +239,8 @@ export function localizeCachedPayload(
   const verified = payload.verified.map(fix);
   const stateMedia = payload.stateMedia.map(fix);
   // 고칠 것이 없으면 같은 객체를 그대로 돌려준다(캐시 사본을 새 것으로 오인하지 않게)
-  if (!changed) return dropDomesticNoiseFromPayload(dropUntranslatedHeroes(payload));
-  return dropDomesticNoiseFromPayload(
+  if (!changed) return sanitizeNewsPayload(dropUntranslatedHeroes(payload));
+  return sanitizeNewsPayload(
     dropUntranslatedHeroes({ ...payload, hero, flashHeroes, verified, stateMedia }),
   );
 }

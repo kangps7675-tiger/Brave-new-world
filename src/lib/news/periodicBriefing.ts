@@ -12,6 +12,8 @@ import { isArticleUrl } from "@/lib/news/articleLink";
 import { normalizeLampImageUrl, hasLampPhoto } from "@/lib/news/lampThumbnail";
 import { isJapanGeopoliticsNews } from "@/lib/news/japanGeopolitics";
 import { isGeopoliticsOnlyTheater } from "@/lib/news/regionalConflictNews";
+import { dropUnconfirmedTier3Solo } from "@/lib/news/breakingGrade";
+import { isRumorTabloidNewsItem } from "@/lib/news/rumorTabloidNoise";
 
 /**
  * 매일 등불 브리핑 — 지정학·지경학 각각 6시간 슬롯으로 갱신.
@@ -1229,8 +1231,10 @@ export function pickEconomyLampNews(
 ): LampFeaturedNews[] {
   const target = Math.max(limit, ECONOMY_LAMP_NEWS_MIN);
   // 개별 원문 필수 · 지정학 전용 전장·오피니언 제외 (사진 없어도 허용)
-  const pool = items.filter((item) => {
+  // 찌라시·루머와 교차확인 없는 단독 Tier3는 등불 후보에서도 뺀다 (2026-12-20)
+  const pool = dropUnconfirmedTier3Solo(items).filter((item) => {
     if (!isArticleUrl(item.link)) return false;
+    if (isRumorTabloidNewsItem(item)) return false;
     if (isGeopoliticsOnlyTheater(item.theater)) return false;
     const blob = `${item.title} ${item.summary ?? ""}`;
     if (isEconomyOpinionPiece(blob, item.publisher || item.source)) return false;
@@ -1984,7 +1988,10 @@ export function pickConflictLampNews(
   lang: "ko" | "en" = "ko",
 ): LampFeaturedNews[] {
   const target = Math.max(limit, CONFLICT_LAMP_NEWS_MIN);
-  const pool = items.filter((item) => isArticleUrl(item.link));
+  // 교차확인 없는 단독 Tier3와 찌라시·루머는 등불 후보에서도 뺀다 (2026-12-20)
+  const pool = dropUnconfirmedTier3Solo(items).filter(
+    (item) => isArticleUrl(item.link) && !isRumorTabloidNewsItem(item),
+  );
 
   const clusterMap = new Map<string, number>();
   for (const item of pool) {

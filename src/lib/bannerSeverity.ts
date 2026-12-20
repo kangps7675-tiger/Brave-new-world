@@ -1,6 +1,7 @@
 import { classifyConflictFlash, FLASH_ROUTINE_SHELLING_RE, isWeaponsFlashText } from "@/lib/news/breakingFlash";
 import { FLASH_SOFT_EXCLUDE_RE } from "@/lib/news/breakingFlashNarrative";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
+import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import { isStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
 
 /**
@@ -210,6 +211,8 @@ function isKineticText(text: string): boolean {
 export function bannerSeverity(item: SeverityInput): BannerSeverity {
   const blob = `${item.title} ${item.text ?? ""}`.trim();
   if (!blob) return 0;
+  // 찌라시·루머·타블로이드·미확인 카더라 — 위쪽 경보를 세우지 않는다 (2026-12-20)
+  if (isRumorTabloidNoise({ title: item.title })) return 0;
   if (FLASH_SOFT_EXCLUDE_RE.test(blob) || isSportsOrEntertainmentText(blob)) return 0;
   if (FLASH_ROUTINE_SHELLING_RE.test(blob)) return 0;
 

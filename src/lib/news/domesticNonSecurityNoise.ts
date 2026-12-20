@@ -280,7 +280,7 @@ export function dropDomesticNonSecurityNoise<
 }
 
 /** 덜어 낸 기사만큼 통계를 되돌린다 — 목록 길이와 합계가 어긋나지 않게 */
-function statsAfterDrop(
+export function statsAfterDrop(
   stats: NewsStreamPayload["stats"],
   dropped: NewsStreamItem[],
 ): NewsStreamPayload["stats"] {
