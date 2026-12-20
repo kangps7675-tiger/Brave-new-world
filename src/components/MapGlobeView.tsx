@@ -129,8 +129,6 @@ import { bindableImperativeRef } from "@/lib/imperativeRef";
 import { useGlobeKeyboardNav } from "@/components/globe/hooks/useGlobeKeyboardNav";
 import {
   asFn,
-  buildCorridorGlintGradient,
-  buildCorridorGlintOffGradient,
   buildFirmsFiresGeoJson,
   buildHeatmapGeoJson,
   buildLabelsGeoJson,
@@ -139,9 +137,6 @@ import {
   buildPolygonsGeoJson,
   buildRingsGeoJson,
   CIRCLE_RADIUS_BY_ZOOM,
-  CORRIDOR_GLINT_MAX_LEGS,
-  CORRIDOR_GLINT_PERIOD_MS,
-  CORRIDOR_GLINT_TICK_MS,
   FIRMS_ICON_SIZE_BY_ZOOM,
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
@@ -734,7 +729,6 @@ const INTERACTIVE_LAYERS = [
   "map-paths-solid",
   "map-paths-dashed",
   "map-paths-maritime",
-  "map-paths-corridor-sea",
   "map-paths-crink-pipeline-solid",
   "map-paths-crink-power-line-solid",
   "map-polygons-fill",
@@ -769,7 +763,6 @@ function expandInteractiveLayerIds(ids: readonly string[]): string[] {
       push("map-paths-solid");
       push("map-paths-dashed");
       push("map-paths-maritime");
-      push("map-paths-corridor-sea");
       push("map-paths-crink-pipeline-solid");
       push("map-paths-crink-power-line-solid");
       continue;
@@ -784,41 +777,9 @@ function isMapPathsLayer(layerId: string): boolean {
     layerId === "map-paths-solid" ||
     layerId === "map-paths-dashed" ||
     layerId === "map-paths-maritime" ||
-    layerId === "map-paths-corridor-sea" ||
     layerId === "map-paths-crink-pipeline-solid" ||
     layerId === "map-paths-crink-power-line-solid"
   );
-}
-
-/**
- * 호버된 path item이 "실측 회랑"(글린트 대상)이면 그 groupId를, 아니면 null을 반환한다.
- * 일반 철도/도로/파이프라인 등은 글린트 대상이 아니므로 호버해도 반짝이지 않는다.
- * 아직 "건설중"인 회랑은 완공된 인프라처럼 보이면 안 되므로 글린트 대상에서 제외한다.
- */
-function realCorridorGroupIdOf(item: unknown): string | null {
-  if (!item || typeof item !== "object" || !("meta" in item)) return null;
-  const meta = (item as { meta?: Record<string, unknown> }).meta;
-  if (!meta || meta.geometrySource !== "real-corridor") return null;
-  if (meta.status === "under-construction") return null;
-  const groupId = meta.groupId ?? meta.corridorGroupId;
-  return typeof groupId === "string" && groupId ? groupId : null;
-}
-
-/**
- * 호버된 path item이 axis-link(축 관계망/군수 이송) 관계면 그 groupId를 반환한다 —
- * 글린트와 달리 실측 회랑 여부·건설 상태와 무관하게, axis-link이기만 하면 대상이 된다.
- * 이 값이 map-paths-hover-recolor-* 레이어의 필터로 쓰여, 호버 중인 국가색 링크의
- * 색이 관계 성격 색(군수=빨강 등)으로 잠깐 바뀌게 한다.
- */
-function axisLinkHoverGroupId(item: unknown): string | null {
-  if (!item || typeof item !== "object") return null;
-  const kind = "kind" in item ? (item as { kind?: string }).kind : undefined;
-  if (kind !== "axis-link") return null;
-  const meta = "meta" in item ? (item as { meta?: Record<string, unknown> }).meta : undefined;
-  const groupId = meta?.groupId ?? meta?.corridorGroupId;
-  if (typeof groupId === "string" && groupId) return groupId;
-  const id = "id" in item ? (item as { id?: string }).id : undefined;
-  return typeof id === "string" && id ? id : null;
 }
 
 export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(function MapGlobeView(
@@ -932,17 +893,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [groundFocus, setGroundFocus] = useState<{ lat: number; lng: number } | null>(null);
   /** 지상 시설 3D 자료(파이프라인·OSM 인프라·열점)를 받을 화면 중심 — moveend 때만 갱신 */
   const [groundCenter, setGroundCenter] = useState<{ lat: number; lng: number } | null>(null);
-  /**
-   * 실측 회랑 "글린트" — 상시 재생이 아니라 개별 회랑/축 관계를 호버할 때만
-   * 켜진다. groupId(edge.id/arms 쌍/corridor.id)가 같은 leg 전체가 같이 반짝인다.
-   */
-  const [hoveredPathGroupId, setHoveredPathGroupId] = useState<string | null>(null);
-  /**
-   * axis-link 국가색→관계색 호버 리컬러 대상 groupId. 글린트(hoveredPathGroupId)와
-   * 달리 실측 회랑 여부와 무관하게 axis-link이기만 하면 켜진다 — 대권 호로 폴백된
-   * 스포크 관계(예: 러–카자흐)도 호버하면 색이 바뀌어야 하기 때문.
-   */
-  const [hoveredAxisLinkGroupId, setHoveredAxisLinkGroupId] = useState<string | null>(null);
   /** onMove는 프레임마다 오므로 zoom→GeoJSON 재빌드는 idle 시에만 */
   const mapZoomRef = useRef(2);
   const mapBearingRef = useRef(0);
@@ -1707,19 +1657,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         return a.pathDashLength(item);
       },
       pathStyle: (item) => {
-        const meta =
-          item && typeof item === "object" && "meta" in item
-            ? (item as { meta?: { legMode?: string } }).meta
-            : undefined;
         const kind =
           item && typeof item === "object" && "kind" in item
             ? String((item as { kind?: string }).kind ?? "")
             : undefined;
         if (kind === "maritime-route" || kind === "shipping-lane") {
           return "maritime-flow";
-        }
-        if (kind === "strategic-corridor" && meta?.legMode === "sea") {
-          return "corridor-sea";
         }
         return "";
       },
@@ -1728,42 +1671,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         item && typeof item === "object" && "kind" in item
           ? String((item as { kind?: string }).kind ?? "")
           : undefined,
-      // 실측 회랑(카스피해 드론 이송로·라진-하산철도 등, axis-link 오버라이드) —
-      // map-paths-glint 레이어가 태양광 글린트 밴드를 흘려보낼 대상만 표시.
-      // 육로·해상(maritime-flow) 구간 모두 같은 회랑이면 동일하게 반짝여서
-      // 구간이 바뀌어도 "하나로 이어진 인프라"처럼 보이게 한다.
-      glint: (item) => {
-        const meta =
-          item && typeof item === "object" && "meta" in item
-            ? (item as { meta?: { geometrySource?: string; status?: string } }).meta
-            : undefined;
-        // 건설중인 회랑은 아직 없는 인프라를 완공된 것처럼 반짝이게 하지 않는다.
-        return meta?.geometrySource === "real-corridor" && meta?.status !== "under-construction";
-      },
-      // 같은 회랑/축 관계의 leg들을 하나로 묶는 키 — 호버 중인 groupId와 같은
-      // feature만 map-paths-glint-* 레이어 필터를 통과해 반짝인다.
-      groupId: (item) => {
-        const meta =
-          item && typeof item === "object" && "meta" in item
-            ? (item as { meta?: { groupId?: string; corridorGroupId?: string } }).meta
-            : undefined;
-        return meta?.groupId ?? meta?.corridorGroupId ?? undefined;
-      },
-      legIndex: (item) => {
-        const meta =
-          item && typeof item === "object" && "meta" in item
-            ? (item as { meta?: { legIndex?: number } }).meta
-            : undefined;
-        return meta?.legIndex;
-      },
-      // axis-link 전용 — 호버 시 국가 기본색 대신 드러날 관계 성격 색(군수=빨강 등).
-      hoverColor: (item) => {
-        const meta =
-          item && typeof item === "object" && "meta" in item
-            ? (item as { meta?: { hoverColor?: string } }).meta
-            : undefined;
-        return typeof meta?.hoverColor === "string" ? meta.hoverColor : undefined;
-      },
       // CRINK 인프라 세부 카테고리(power/pipeline/rail 등) — map-paths-crink-pipeline-* 필터용
       crinkCategory: (item) => {
         const meta =
@@ -3474,8 +3381,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
         if (isMapPathsLayer(layerId)) {
           onPathHover?.(item);
-          setHoveredPathGroupId(realCorridorGroupIdOf(item));
-          setHoveredAxisLinkGroupId(axisLinkHoverGroupId(item));
           return;
         }
       }
@@ -3497,8 +3402,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onPathHover?.(null);
           onAircraftHover?.(null);
           onAisSymbolHover?.(null);
-          setHoveredPathGroupId(null);
-          setHoveredAxisLinkGroupId(null);
           return;
         }
         if (isBlocCountryFillLayerId(layerId)) {
@@ -3509,8 +3412,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onPathHover?.(null);
           onAircraftHover?.(null);
           onAisSymbolHover?.(null);
-          setHoveredPathGroupId(null);
-          setHoveredAxisLinkGroupId(null);
           return;
         }
       }
@@ -3520,8 +3421,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       onPolygonHover?.(null);
       onAircraftHover?.(null);
       onAisSymbolHover?.(null);
-      setHoveredPathGroupId(null);
-      setHoveredAxisLinkGroupId(null);
     },
     [
       applyCursor,
@@ -3617,8 +3516,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     onPolygonHover?.(null);
     onAircraftHover?.(null);
     onAisSymbolHover?.(null);
-    setHoveredPathGroupId(null);
-    setHoveredAxisLinkGroupId(null);
   }, [
     onAircraftHover,
     onAisSymbolHover,
@@ -3747,102 +3644,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   useEffect(() => {
     if (!showIslandChains) setHoveredIslandBaseId(null);
   }, [showIslandChains]);
-
-  /**
-   * 실측 회랑 "글린트" — 상시 재생이 아니라 개별 회랑/축 관계를 호버할 때만 켜진다.
-   * 태양광이 칼날을 스치듯 밴드가 line-progress를 따라 이동하되, 다구간(육로↔해상)
-   * 회랑이면 leg의 실제 거리(lengthKm) 비례로 파동이 순서대로 넘어간다 — 짧은
-   * 해상 구간은 빨리 지나가고 긴 철도 구간은 천천히, 실제 이동 시간처럼 보이게.
-   * island-chains 애니메이션과 동일하게 100ms 인터벌(내장 GPU 친화) +
-   * getLayer 가드 + try/catch(스타일 리로드 레이스 대비).
-   */
-  useEffect(() => {
-    const map = mapRef.current?.getMap();
-    if (!mapLoaded || !map) return;
-    const layerIds = Array.from(
-      { length: CORRIDOR_GLINT_MAX_LEGS },
-      (_, i) => `map-paths-glint-${i}`,
-    );
-    const clearAll = () => {
-      for (const layerId of layerIds) {
-        if (!map.getLayer(layerId)) continue;
-        try {
-          map.setPaintProperty(layerId, "line-gradient", buildCorridorGlintOffGradient());
-        } catch {
-          /* style reload race */
-        }
-      }
-    };
-
-    if (!hoveredPathGroupId || prefersReducedMotion()) {
-      clearAll();
-      return;
-    }
-
-    // 호버 중인 회랑의 leg들을 실제 거리(lengthKm) 비례로 [startFrac, endFrac] 구간화.
-    const matches: { legIndex: number; lengthKm: number }[] = [];
-    for (const raw of deferredPathsData) {
-      if (!raw || typeof raw !== "object" || !("meta" in raw)) continue;
-      const meta = (raw as { meta?: Record<string, unknown> }).meta;
-      if (!meta || meta.geometrySource !== "real-corridor") continue;
-      const groupId = (meta.groupId ?? meta.corridorGroupId) as string | undefined;
-      if (groupId !== hoveredPathGroupId) continue;
-      const legIndex = typeof meta.legIndex === "number" ? meta.legIndex : 0;
-      const lengthKmRaw = (raw as { lengthKm?: number | null }).lengthKm;
-      const lengthKm = typeof lengthKmRaw === "number" && lengthKmRaw > 0 ? lengthKmRaw : 1;
-      matches.push({ legIndex, lengthKm });
-    }
-    if (matches.length === 0) {
-      // deferredPathsData가 아직 안 갱신됐거나 매칭 실패 — 다음 훅 재실행을 기다린다.
-      clearAll();
-      return;
-    }
-    matches.sort((a, b) => a.legIndex - b.legIndex);
-    const totalKm = matches.reduce((sum, m) => sum + m.lengthKm, 0) || 1;
-    let cursor = 0;
-    const legs = matches.map((m) => {
-      const startFrac = cursor / totalKm;
-      cursor += m.lengthKm;
-      return { legIndex: m.legIndex, startFrac, endFrac: cursor / totalKm };
-    });
-
-    const totalSteps = Math.max(
-      1,
-      Math.round(CORRIDOR_GLINT_PERIOD_MS / CORRIDOR_GLINT_TICK_MS),
-    );
-    let step = 0;
-    const tick = () => {
-      const g = step / totalSteps; // 전체 회랑 길이 기준 0→1 진행(위상)
-      for (let slot = 0; slot < CORRIDOR_GLINT_MAX_LEGS; slot += 1) {
-        const layerId = layerIds[slot];
-        if (!map.getLayer(layerId)) continue;
-        const leg = legs.find((l) => l.legIndex === slot);
-        try {
-          if (!leg) {
-            map.setPaintProperty(layerId, "line-gradient", buildCorridorGlintOffGradient());
-            continue;
-          }
-          const span = leg.endFrac - leg.startFrac;
-          const localFrac = span > 0 ? (g - leg.startFrac) / span : 0;
-          map.setPaintProperty(
-            layerId,
-            "line-gradient",
-            localFrac < -0.08 || localFrac > 1.08
-              ? buildCorridorGlintOffGradient()
-              : buildCorridorGlintGradient(Math.max(0, Math.min(1, localFrac))),
-          );
-        } catch {
-          /* style reload race */
-        }
-      }
-    };
-    tick();
-    const id = window.setInterval(() => {
-      step = (step + 1) % totalSteps;
-      tick();
-    }, CORRIDOR_GLINT_TICK_MS);
-    return () => window.clearInterval(id);
-  }, [mapLoaded, hoveredPathGroupId, deferredPathsData]);
 
   /**
    * Alt + 좌클릭 드래그 → pitch / bearing 조절.
@@ -4464,47 +4265,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "line-opacity": 0.88,
               }}
             />
-            {/* 전략 물류 회랑의 해상 구간 — 상업 항로 리본과 분리(점선·얇은 halo) */}
-            <Layer
-              id="map-paths-corridor-sea-glow"
-              type="line"
-              filter={["==", ["get", "pathStyle"], "corridor-sea"]}
-              layout={{
-                "line-cap": "butt",
-                "line-join": "round",
-              }}
-              paint={{
-                "line-color": ["get", "color"],
-                "line-width": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  2,
-                  ["*", ["get", "strokeAngular"], 1.8],
-                  6,
-                  ["*", ["get", "strokeAngular"], 2.6],
-                  10,
-                  ["*", ["get", "strokeAngular"], 3.4],
-                ],
-                "line-opacity": 0.28,
-                "line-blur": 0.8,
-              }}
-            />
-            <Layer
-              id="map-paths-corridor-sea"
-              type="line"
-              filter={["==", ["get", "pathStyle"], "corridor-sea"]}
-              layout={{
-                "line-cap": "butt",
-                "line-join": "round",
-              }}
-              paint={{
-                "line-color": ["get", "color"],
-                "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                "line-opacity": 0.86,
-                "line-dasharray": [1.6, 1.1],
-              }}
-            />
             {/*
               CRINK 가스·석유 파이프라인(showCrinkInfraPipeline) — OpenGridWorks류
               "화려한 그리드" 참고 후 채택한 blur-halo + sharp-core 2겹 구성.
@@ -4674,83 +4434,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "line-blur": 0,
               }}
             />
-            {/*
-              axis-link 국가색→관계색 호버 리컬러. base(solid/dashed) 레이어는 국가(허브)
-              고유색을 그대로 두고, 그 위에 순수 추가로 덧그리는 레이어라 기존 스타일에는
-              영향이 없다. 호버 중인 groupId와 같은 axis-link feature만 필터를 통과해
-              관계 성격 색(군수=빨강, 하이브리드=주황 등)으로 잠깐 바뀐다. solid/dashed를
-              나눠 그리는 이유는 점선 leg까지 실선으로 덮어써버리지 않기 위함.
-            */}
-            <Layer
-              id="map-paths-hover-recolor-solid"
-              type="line"
-              filter={[
-                "all",
-                ["<=", ["get", "dashLength"], 0],
-                ["!=", ["get", "hoverColor"], ""],
-                ["==", ["get", "groupId"], hoveredAxisLinkGroupId ?? "__none__"],
-              ]}
-              layout={{
-                "line-cap": "round",
-                "line-join": "round",
-              }}
-              paint={{
-                "line-color": ["get", "hoverColor"],
-                "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                "line-opacity": 0.95,
-              }}
-            />
-            <Layer
-              id="map-paths-hover-recolor-dashed"
-              type="line"
-              filter={[
-                "all",
-                [">", ["get", "dashLength"], 0],
-                ["!=", ["get", "hoverColor"], ""],
-                ["==", ["get", "groupId"], hoveredAxisLinkGroupId ?? "__none__"],
-              ]}
-              layout={{
-                "line-cap": "butt",
-                "line-join": "round",
-              }}
-              paint={{
-                "line-color": ["get", "hoverColor"],
-                "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                "line-opacity": 0.9,
-                "line-dasharray": [2, 1.2],
-              }}
-            />
-            {/*
-              실측 회랑(카스피해 드론 이송로·라진-하산철도 등, axis-link 오버라이드) 전용 —
-              "칼날에 태양광이 스치는" 하이라이트 밴드가 line-progress를 따라 흐른다.
-              base 레이어(위 solid/dashed)는 그대로 두고, 그 위에 겹쳐 그리는 순수 추가
-              레이어라 기존 경로 스타일에는 영향이 없다. 상시 재생이 아니라 개별 회랑을
-              호버할 때만 켜짐(hoveredPathGroupId) — leg마다 별도 레이어(map-paths-glint-N)를
-              둬서, 다구간(육로↔해상) 회랑이면 파동이 leg 하나씩 순서대로 넘어가게 한다.
-            */}
-            {Array.from({ length: CORRIDOR_GLINT_MAX_LEGS }, (_, slot) => (
-              <Layer
-                key={`map-paths-glint-${slot}`}
-                id={`map-paths-glint-${slot}`}
-                type="line"
-                filter={[
-                  "all",
-                  ["==", ["get", "glint"], true],
-                  ["==", ["get", "groupId"], hoveredPathGroupId ?? "__none__"],
-                  ["==", ["get", "legIndex"], slot],
-                ]}
-                layout={{
-                  "line-cap": "round",
-                  "line-join": "round",
-                }}
-                paint={{
-                  "line-gradient": buildCorridorGlintOffGradient(),
-                  "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                  "line-blur": 0.6,
-                  "line-opacity": 0.95,
-                }}
-              />
-            ))}
           </Source>
         ) : null}
 
