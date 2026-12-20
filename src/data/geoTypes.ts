@@ -420,6 +420,11 @@ export type MilitaryAircraft = {
   bellingcatMilitary?: boolean;
   /** /api/adsb-mil이 내려 주는 작전 묶음 — 없으면 화면에서 같은 규칙으로 계산한다 */
   role?: MilitaryOpRole;
+  /**
+   * 전략 정찰·핵지휘기 식별(globalMissileWatch.ts) — RC-135S 코브라볼 · WC-135R 콘스턴트 피닉스 ·
+   * E-6B 머큐리. 전 세계 어디서 잡혀도 별도 하이라이트한다.
+   */
+  strategicRecon?: "cobra-ball" | "constant-phoenix" | "mercury" | null;
 };
 
 export type UsCarrierStatus = "deployed" | "home" | "maintenance";

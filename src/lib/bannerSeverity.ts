@@ -3,6 +3,7 @@ import { FLASH_SOFT_EXCLUDE_RE } from "@/lib/news/breakingFlashNarrative";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import { isStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
+import { assessGlobalBallisticLaunch, isBallisticMissileTopicText } from "@/lib/globalMissileWatch";
 
 /**
  * 위쪽 가운데 경보를 띄울 만한 속보인가.
@@ -30,7 +31,26 @@ export type SeverityInput = {
   title: string;
   text?: string | null;
   category?: string | null;
+  /** 속보 검증 정보 — 글로벌 탄도미사일 발사는 공식 발표·교차확인만 경보로 올린다 */
+  verdict?: "confirmed" | "likely" | "solo" | "nodata" | null;
+  tier1Confirmed?: boolean | null;
+  independentCount?: number | null;
+  trustTier?: number | null;
+  outletVetted?: boolean | null;
+  source?: string | null;
+  url?: string | null;
 };
+
+/** 호출자가 검증 정보를 실제로 전달했는가 — 단위 테스트·직접 호출과 실제 속보를 가른다 */
+function hasVerificationMeta(item: SeverityInput): boolean {
+  return (
+    item.verdict !== undefined ||
+    item.tier1Confirmed !== undefined ||
+    item.independentCount !== undefined ||
+    item.trustTier !== undefined ||
+    item.outletVetted !== undefined
+  );
+}
 
 /** 아직 안 일어났거나 가정인 말 — 이런 문장은 실제 타격으로 읽지 않는다 */
 const NOT_YET_RE =
@@ -250,6 +270,30 @@ export function bannerSeverity(item: SeverityInput): BannerSeverity {
   // 거시경제 큰 속보: 금리 결정·긴급 조치·디폴트·뱅크런·증시 거래 정지. «경고»가 결과 뒤에 붙는 제목이 많아
   // 위의 hypothetical 검사를 거치지 않고 자체 미래형 검사(isMajorMacroTitle)만 쓴다.
   if (isMajorMacroTitle(item.title)) return 3;
+
+  // 글로벌 탄도미사일 · ICBM 발사 — 공식 국방부·군 발표 또는 Tier 1 교차확인만 경보(3).
+  // 추정·단독·미검증 보도는 경보를 세우지 않는다("추정/단독 루머는 차단").
+  const launch = assessGlobalBallisticLaunch([
+    {
+      title: item.title,
+      summary: item.text ?? null,
+      publisher: item.source ?? null,
+      link: item.url ?? null,
+      trustTier: item.trustTier ?? null,
+      outletVetted: item.outletVetted ?? null,
+      verdict: item.verdict ?? null,
+      tier1Confirmed: item.tier1Confirmed ?? null,
+      independentCount: item.independentCount ?? null,
+    },
+  ]);
+  if (launch) {
+    if (hasVerificationMeta(item)) {
+      return launch.allowed ? 3 : 0;
+    }
+    if (launch.allowed) return 3;
+  }
+  // 탄도미사일 · ICBM 주제의 추정 · 예고 · 경고 제목은 경보 후보에서 아예 뺀다
+  if (hypothetical && isBallisticMissileTopicText(item.title)) return 0;
 
   if (!hypothetical) {
     // 아래는 기존에 심각도 3으로 띄우던 중요 지정학 속보다

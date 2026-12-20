@@ -61,7 +61,9 @@ export type FlashNewsCategory =
   | "capex"
   | "filing"
   /** 교차 조건 경보 — 사용자가 세운 규칙이 맞선 순간(속보가 아니라 «내 조건») */
-  | "rule";
+  | "rule"
+  /** 글로벌 탄도미사일 · ICBM 발사 — 공식 국방부·군 발표 또는 Tier 1 교차확인만 붙인다 */
+  | "ballistic_icbm";
 
 /**
  * 분류별 «무슨 속보인가» — 배지 옆 한 줄에 그대로 붙는다.
@@ -80,6 +82,7 @@ export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: stri
   capex: { ko: "국책·인프라 투자", en: "Strategic Capex" },
   filing: { ko: "긴급공시·무기수출", en: "Corporate Filings · Arms Sales" },
   rule: { ko: "교차 조건 경보", en: "Cross-condition alert" },
+  ballistic_icbm: { ko: "탄도미사일·ICBM 발사", en: "Ballistic missile / ICBM launch" },
 };
 
 /**
@@ -151,6 +154,8 @@ export type PhysicalAnomalyKind =
   | "gps-jam"
   | "firms-thermal"
   | "shallow-quake"
+  /** 핵실험장 · 핵시설 반경 천발 지진(지진파 포착 · 핵실험 여부 공식 확인 대기) */
+  | "nuclear-site-seismic"
   | "adsb-emergency"
   | "energy-facility"
   | "power-grid"

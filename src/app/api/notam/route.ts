@@ -18,6 +18,7 @@ import {
   type AirspaceAlert,
   type TfrGeometryEntry,
 } from "@/lib/notam";
+import { buildLaunchHazardPrecursors } from "@/lib/globalMissileWatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -247,6 +248,8 @@ export async function GET(request: Request) {
   const payload = {
     alerts,
     count: alerts.length,
+    /** 탄도미사일 · 발사체 낙하 · 재진입 위험구역 공역경보 — 글로벌 발사 사전 징후 */
+    launchHazards: buildLaunchHazardPrecursors({ notams: alerts }),
     counts: {
       tfr: alerts.filter((alert) => alert.kind === "tfr").length,
       airportStatus: alerts.filter((alert) => alert.kind === "airport-status").length,

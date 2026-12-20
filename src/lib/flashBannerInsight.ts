@@ -165,6 +165,7 @@ const DEFENSE_CATEGORIES: ReadonlySet<FlashNewsCategory> = new Set([
   "front",
   "posture",
   "exercise",
+  "ballistic_icbm",
 ]);
 
 function hasAnyVariant(lower: string, keywords: readonly string[]): boolean {

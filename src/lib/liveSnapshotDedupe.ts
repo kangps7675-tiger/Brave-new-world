@@ -60,6 +60,7 @@ export function aircraftSnapshotKey(aircraft: MilitaryAircraft): string {
     aircraft.navHeading ?? "",
     aircraft.navModes?.join(",") ?? "",
     aircraft.role ?? "",
+    aircraft.strategicRecon ?? "",
     aircraft.bellingcatMilitary ? 1 : 0,
   ].join("|");
 }

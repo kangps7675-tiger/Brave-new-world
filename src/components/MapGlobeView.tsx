@@ -4607,11 +4607,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "icon-allow-overlap": true,
                 "icon-ignore-placement": true,
                 "icon-anchor": "center",
-                // 근접 줌에서만 짧은 태그 — 전역 뷰는 실루엣만
+                // 근접 줌에서만 짧은 태그 — 전역 뷰는 실루엣만.
+                // 전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B)는 전역 줌에서도 태그를 붙여 별도 식별한다.
                 "text-field": [
                   "step",
                   ["zoom"],
-                  "",
+                  [
+                    "case",
+                    ["==", ["get", "strategicRecon"], 1],
+                    ["coalesce", ["get", "tag"], ""],
+                    "",
+                  ],
                   5.2,
                   ["coalesce", ["get", "tag"], ""],
                 ],
@@ -4638,6 +4644,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   "case",
                   ["==", ["get", "selected"], 1],
                   "rgba(250, 232, 200, 0.95)",
+                  ["==", ["get", "strategicRecon"], 1],
+                  "rgba(251, 146, 60, 0.95)",
                   "rgba(226, 232, 240, 0.82)",
                 ],
                 "text-halo-color": "rgba(2, 6, 14, 0.78)",

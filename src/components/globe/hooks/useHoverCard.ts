@@ -40,6 +40,7 @@ import {
 import { corridorStatusLabel } from "@/data/strategicCorridors";
 import { describeObservationTime } from "@/lib/feedFreshness";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
+import { strategicReconById } from "@/lib/globalMissileWatch";
 import { formatNeptunLocation, getNeptunTypeLabel } from "@/lib/neptun";
 import { aisDisplayTypeLabel } from "@/lib/aisVesselClass";
 import {
@@ -296,12 +297,22 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     const isCiv = civAircraft.some(
       (a) => a.id === hoveredMilAircraft.id || a.hex === hoveredMilAircraft.hex,
     );
+    // 전략 정찰 · 핵지휘기 — 기종 이름과 임무를 먼저 적는다(위치 스냅샷이며 출동 목적은 미확인)
+    const recon =
+      !isCiv && hoveredMilAircraft.strategicRecon
+        ? strategicReconById(hoveredMilAircraft.strategicRecon)
+        : null;
+    const reconDetail = recon
+      ? `${lang === "en" ? recon.labelEn : recon.labelKo} · ${lang === "en" ? recon.missionEn : recon.missionKo}`
+      : null;
     return {
       kind: "event",
       title: hoveredMilAircraft.callsign || hoveredMilAircraft.hex.toUpperCase(),
-      detail: `${milAircraftRoleLabel(kind, lang)} · ${
-        isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
-      }`,
+      detail: reconDetail
+        ? `${reconDetail} · ${milAircraftRoleLabel(kind, lang)}`
+        : `${milAircraftRoleLabel(kind, lang)} · ${
+            isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
+          }`,
       meta: [
         hoveredMilAircraft.type,
         hoveredMilAircraft.altitude != null ? `${hoveredMilAircraft.altitude} ft` : null,

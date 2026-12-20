@@ -233,6 +233,39 @@ describe("물리 신호 — 0~5km 천층 지진(USGS)", () => {
     expect(input.physicalAnomaly?.factKo).toContain("미확인");
     expect(input.physicalAnomaly?.relatedAssets).toContain("TSM");
   });
+
+  it("핵실험장 인근 깊이 0~2km·규모 4.0+ 지진은 「지진파 포착 · 핵실험 여부 공식 확인 대기」 신호로 올린다", () => {
+    const inputs = buildEnergyAnomalyFlashInputs(
+      {
+        ok: true,
+        shallowQuakes: [
+          quake({ id: "us-punggye", lat: 41.295, lng: 129.09, depthKm: 1.2, mag: 4.6, place: "Punggye-ri, North Korea" }),
+        ],
+      },
+      NOW,
+    );
+    expect(inputs).toHaveLength(1);
+    const input = inputs[0]!;
+    expect(input.physicalAnomaly?.kind).toBe("nuclear-site-seismic");
+    expect(input.physicalAnomaly?.dedupKey).toBe("usgs-nuclear-site:punggye-ri:us-punggye");
+    expect(input.title).toContain("지진파 포착 · 핵실험 여부 공식 확인 대기");
+    expect(input.physicalAnomaly?.factKo).toContain("지진파 포착 · 핵실험 여부 공식 확인 대기");
+    expect(input.physicalAnomaly?.factKo).toContain("미확인");
+    expect(input.physicalAnomaly?.factKo).not.toMatch(/핵실험이다|핵실험을 했다/);
+  });
+
+  it("핵실험장 인근이라도 깊이 2km 초과·규모 4.0 미만이면 일반 천층 지진 규칙으로 돌아간다", () => {
+    const deep = buildEnergyAnomalyFlashInputs(
+      { ok: true, shallowQuakes: [quake({ id: "us-deep", lat: 41.295, lng: 129.09, depthKm: 3.5, mag: 4.6 })] },
+      NOW,
+    );
+    expect(deep[0]?.physicalAnomaly?.kind).toBe("shallow-quake");
+    const small = buildEnergyAnomalyFlashInputs(
+      { ok: true, shallowQuakes: [quake({ id: "us-small", lat: 41.295, lng: 129.09, depthKm: 1.0, mag: 3.6 })] },
+      NOW,
+    );
+    expect(small).toHaveLength(0);
+  });
 });
 
 describe("물리 신호 — 항공기 비상 스쿽(7700/7600)", () => {

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { navareaFeatures } from "@/db/schema";
 import { apiStubResponse } from "@/lib/apiStub";
+import { buildLaunchHazardPrecursors } from "@/lib/globalMissileWatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,10 +70,24 @@ export async function GET(request: Request) {
       return !latest || d > latest ? d : latest;
     }, null);
 
+    // 탄도미사일 · 발사체 낙하 · 재진입 · 우주발사 위험구역 — 글로벌 발사 사전 징후
+    const launchHazards = buildLaunchHazardPrecursors({
+      navareas: features.map((f) => ({
+        id: f.properties.id,
+        region: f.properties.region,
+        areaHint: f.properties.areaHint,
+        description: f.properties.description,
+        date: f.properties.date,
+        lat: f.properties.lat,
+        lng: f.properties.lng,
+      })),
+    });
+
     return NextResponse.json(
       {
         type: "FeatureCollection",
         features,
+        launchHazards,
         fetchedAt: new Date().toISOString(),
         dataAsOf,
       },
@@ -83,6 +98,7 @@ export async function GET(request: Request) {
       {
         type: "FeatureCollection",
         features: [],
+        launchHazards: [],
         fetchedAt: new Date().toISOString(),
       },
       { status: 200, headers: { "Cache-Control": "public, s-maxage=60" } },
