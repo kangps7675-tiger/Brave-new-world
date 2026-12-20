@@ -5,6 +5,7 @@ import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
 import { heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
+import { isEconomyMarketFeedItem, isMarketMacroUrgentFlash } from "@/lib/news/marketMacroNews";
 import type { SignalBaseline } from "@/lib/signalBaseline";
 import { parseTime, type ProvenanceTimes } from "@/lib/provenance";
 import { localizeUkmtoIncidentType, localizeUkmtoPlaceText } from "@/lib/ukmtoHatch";
@@ -61,6 +62,13 @@ export type StackItem = {
   url?: string;
   /** 물리 신호 수신함 카드의 평시 대비 배수 칩 — 없으면 그리지 않는다 */
   baseline?: SignalBaseline | null;
+  /**
+   * 원 뉴스 피드 주제 — 경제·시장 피드 기사만 속보수신함에서 급보 여부를 따진다.
+   * (`shouldKeepRssFlashInInbox` · LiveFlashDesk 가드)
+   */
+  feedTopic?: "defense" | "economy";
+  /** 시장·거시 급보 판정을 통과한 RSS 기사인가 — 경제 기사 가운데 급보만 수신함에 남긴다 */
+  marketMacroUrgent?: boolean;
 };
 
 /** 스택 상한 — 최신순으로 자른다 */
@@ -145,6 +153,9 @@ export function stackItemFromNewsItem(
     sourceLabel: n.publisher || n.source,
     url: n.link,
     times: { publishedAt: at },
+    feedTopic: n.feedTopic,
+    // 경제·시장 피드 기사만 급보 여부를 기록한다 — 지정학·안보 속보는 그대로 둔다
+    marketMacroUrgent: isEconomyMarketFeedItem(n) ? isMarketMacroUrgentFlash(n) : undefined,
   };
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { hasSourceLocation, hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
+import { isDeskInboxEligible } from "@/lib/news/marketMacroNews";
 import { coordLabel } from "@/lib/dossier/build";
 import { flashMatchText } from "@/lib/news/matchText";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
@@ -325,7 +326,8 @@ export function LiveFlashDesk({
   // 카테고리별로 묶고(타격 → 선박 → 정세 → 전선), 각 묶음 안은 최신순. 이전/다음·방향키도 이 순서뿐 아니라
   // 수신함 카드 순서도 이 순서를 따른다.
   const { sorted, groups } = useMemo(() => {
-    const byTime = [...items].sort((a, b) => b.at - a.at);
+    // 속보수신함 가드 — 경제·시장 RSS는 급보 판정을 통과한 것만 남긴다(일상 시황·전망 제외)
+    const byTime = items.filter((it) => isDeskInboxEligible(it)).sort((a, b) => b.at - a.at);
     // 예측 시장과 붙은 속보는 맨 위 한 묶음으로 올린다. 같은 카드가 두 번 보이지 않게
     // 아래 묶음에서는 빼고, 방향키 순서(`sorted`)도 이 순서를 그대로 따른다.
     const { pinned, rest } = pinMarketLinked(
