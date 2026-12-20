@@ -15,6 +15,7 @@ const official: DeepEvidence = {
   date: "2026-12-08",
   url: "https://example.org/un",
   quote: null,
+  summary: "The Council calls on all parties to stop attacks on shipping.",
   note: null,
   guide,
   pdfDoc: null,
@@ -64,8 +65,25 @@ describe("briefInputFromSheet — 웹과 모바일이 같은 요청을 만든다
     expect(input.verdict).toMatchObject({ label: "유력", tone: "likely" });
     expect(input.counts).toMatchObject({ articles: 0, official: 1, research: 1 });
     expect(input.gaps).toEqual(["선박 이름 미확인"]);
-    expect(input.officialDocs[0]).toMatchObject({ org: "UN Security Council", url: "https://example.org/un", summary: null });
+    expect(input.officialDocs[0]).toMatchObject({
+      org: "UN Security Council",
+      url: "https://example.org/un",
+      summary: "The Council calls on all parties to stop attacks on shipping.",
+    });
     expect(input.researchItems[0]).toMatchObject({ org: "CSIS", quote: "The strait remains open to commercial traffic." });
+  });
+
+  it("본문 발췌와 원문 주소가 없는 자료는 번호 근거에서 뺀다", () => {
+    const titleOnly: DeepReportSheet = {
+      ...sheet,
+      official: [{ ...official, summary: null }],
+      research: [
+        { ...research, quote: "Shipping risk in the Gulf", url: "javascript:alert(1)" },
+        { ...research, quote: null, summary: null, url: "https://example.org/empty" },
+      ],
+    };
+    const input = briefInputFromSheet({ sheet: titleOnly, anchorKind: "case", en: false, verdict: null, matrix: null });
+    expect(webBriefSourcesOf(input)).toEqual([]);
   });
 
   it("출처 번호가 보도 → 정부 문서 → 연구기관 차례로 붙는다", () => {
@@ -75,6 +93,7 @@ describe("briefInputFromSheet — 웹과 모바일이 같은 요청을 만든다
     expect(sources.map((source) => source.kind)).toEqual(["official", "research"]);
     // 확인된 인용은 연구기관 글에만 붙는다
     expect(sources[0]!.quote).toBeNull();
+    expect(sources[0]!.summary).toContain("stop attacks on shipping");
     expect(sources[1]!.quote).toBe("The strait remains open to commercial traffic.");
   });
 

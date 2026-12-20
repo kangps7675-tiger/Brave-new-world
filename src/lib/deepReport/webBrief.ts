@@ -20,6 +20,8 @@
  *    표지만 쓴다. 조립 단계에서 그 표지를 원문 문장으로 바꾼다.
  *  - 번호표(`[[3]]`)에 없는 번호가 오면 그 문장은 쓰지 않는다. 규칙을 어긴 문장만 빼고 나머지는 살린다.
  *  - 수치·날짜·기관명은 넘겨준 근거에 있는 것만 쓴다. 근거가 없으면 "자료 없음"이고, 없는 수치를 지어내지 않는다.
+ *  - 제목만 있거나 본문 발췌가 실질 내용이 없는 자료는 `webBriefSourcesOf`가 거른다. 검증된 근거가
+ *    `MIN_BRIEF_SOURCES` 미만이면 보고서를 만들지 않고 화면은 검증된 원문 목록만 보여준다.
  *  - 요약을 나열하지 않는다. 왜 지금 문제인지, 근거가 어떻게 맞물리거나 어긋나는지, 어떤 조건에서 반증되는지 문장으로 풀어 쓴다.
  *  - 이 파일은 순수 함수만 둔다(네트워크·React 없음).
  */
@@ -28,6 +30,7 @@ import { josa } from "@/lib/koreanJosa";
 import { withDeskStyle } from "@/lib/llm/deskStyle";
 import { scrubAiTells } from "@/lib/officialDocs/docBrief";
 import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
+import { isHttpUrl, isSubstantiveExcerpt } from "@/lib/evidenceGrounding";
 
 export type WebBriefLang = "ko" | "en";
 
@@ -195,6 +198,10 @@ const MAX_SOURCE_SUMMARY = 1_000;
 /** 인용 문장 여러 개를 한 근거에 모을 수 있어 요약과 같은 한도를 쓴다 */
 const MAX_SOURCE_QUOTE = 1_000;
 export const MAX_SOURCES = 14;
+/** 검증된 본문·인용문이 있는 근거가 이만큼 있어야 AI 보고서를 쓴다 */
+export const MIN_BRIEF_SOURCES = 3;
+/** 캐시 열쇠 버전 — 근거 검증 기준이 바뀌면 올려 제목만으로 만든 옛 캐시를 버린다 */
+export const WEB_BRIEF_KEY_VERSION = "v2";
 
 function clean(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
@@ -207,6 +214,32 @@ function clean(value: unknown, max: number): string {
 
 function hasUrl(value: string | null): value is string {
   return Boolean(value && /^https?:\/\//i.test(value));
+}
+
+/**
+ * 근거 하나가 실질 발췌(quote 또는 summary)를 갖췄는가.
+ * 시장 가격·실물 지표는 서버가 직접 잰 값이라 URL이 없어도 수치 설명이 실질 내용이면 근거로 본다.
+ * 보도·공식 문서·연구기관 글은 http(s) 원문 주소와 발췌를 모두 갖춰야 한다.
+ */
+function groundedSource(row: Omit<WebBriefSource, "n">): Omit<WebBriefSource, "n"> | null {
+  const measured = row.kind === "market" || row.kind === "signal";
+  const quote = row.quote && isSubstantiveExcerpt(row.quote, row.title) ? row.quote : null;
+  const rawSummary = row.summary ?? null;
+  const substantiveSummary = rawSummary && isSubstantiveExcerpt(rawSummary, row.title) ? rawSummary : null;
+  if (measured) {
+    // 시장 가격·실물 지표는 수치 설명이 짧아도 제목에 측정값이 있으면 근거로 본다
+    const summary = substantiveSummary ?? (rawSummary && /\d/.test(row.title) ? rawSummary : null);
+    if (!quote && !summary) return null;
+    return { ...row, quote, summary, bodySeen: Boolean(row.bodySeen && quote) };
+  }
+  if (!quote && !substantiveSummary) return null;
+  if (!isHttpUrl(row.url)) return null;
+  return { ...row, quote, summary: substantiveSummary, bodySeen: Boolean(row.bodySeen && quote) };
+}
+
+/** 검증된 근거가 최소 기준을 넘는가 */
+export function hasEnoughVerifiedSources(sources: readonly WebBriefSource[]): boolean {
+  return sources.length >= MIN_BRIEF_SOURCES;
 }
 
 function signedText(value: number, digits = 1): string {
@@ -252,7 +285,10 @@ function marketSummary(row: WebBriefMarketRow, lang: WebBriefLang): string {
 export function webBriefSourcesOf(input: WebBriefInput): WebBriefSource[] {
   const out: WebBriefSource[] = [];
   const seen = new Set<string>();
-  const push = (row: Omit<WebBriefSource, "n">) => {
+  const push = (raw: Omit<WebBriefSource, "n">) => {
+    // 제목만 있거나 발췌가 제목을 되풀이하는 자료, 원문 URL이 없는 자료는 번호 근거에서 뺀다
+    const row = groundedSource(raw);
+    if (!row) return;
     const key = row.url ?? `${row.kind}:${row.org}:${row.title}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -351,7 +387,8 @@ EVIDENCE
 - Say "reported" when a party claimed something and "confirmed" only when independent sources establish it. "A said X" and "X happened" are different sentences.
 - Do not invent numbers, dates, names, units or document titles. If the sources do not support a point, write that the material is missing. Never fill a missing indicator with zero or an estimate.
 - Every numbered source appears at least once in the body. Market prices belong in part 1, physical and macro indicators in part 2, official documents and research pieces in part 3.
-- When you hold only a summary, stay inside what that summary says. When you hold only a title, say only what the title says and that the text was not read.
+- Every numbered source carries a verified sentence, an outlet or issuer summary, or measured values. Title-only material is excluded. Use only facts written in those sentences, summaries or values. Never expand a headline or title into events, causes, numbers or actors it does not state.
+- When you hold only a summary, stay inside what that summary says.
 
 ARGUMENT
 - The value of the paper is the argument. Each part connects claim, evidence and why the evidence supports the claim. Do not copy titles and summaries source by source, and never line sources up as "A reported X. B said Y."
@@ -394,7 +431,8 @@ Return one JSON object and nothing else:
 - 당사자가 주장한 것은 "보고했다·주장했다"로, 독립된 근거가 세운 것은 "확인됐다"로 구분한다. "A가 일어났다"와 "A가 일어났다고 말했다"는 다른 문장이다.
 - 근거에 없는 수치·날짜·인물·문서 제목을 만들지 않는다. 근거가 받쳐 주지 못하는 판단은 "자료가 없다"고 쓴다.
 - 근거마다 본문에 한 번은 나온다. 어느 장에 둘지는 논증의 흐름이 정한다. 시장 가격은 1장, 실물·거시 지표는 2장, 공식 문서와 연구기관 글은 3장이 기본이다.
-- 요약만 받은 근거는 요약이 말한 데까지만 쓴다. 요약에 없는 경위·수치·발언을 덧붙이지 않는다. 제목만 받은 근거는 제목이 말한 것만 쓰고, 본문을 보지 못했다고 밝힌다.
+- 번호가 붙은 근거는 모두 확인된 문장, 발행처·피드 요약, 측정값 가운데 하나를 갖고 있다. 제목만 있는 자료는 근거에서 뺐다. 그 발췌와 측정값에 직접 적힌 사실만 쓴다. 제목이나 헤드라인에서 사건의 경위·원인·수치·행위자를 추측해 확장하지 않는다.
+- 요약만 받은 근거는 요약이 말한 데까지만 쓴다. 요약에 없는 경위·수치·발언을 덧붙이지 않는다.
 
 논증
 - 이 글의 값은 요약이 아니라 논증에 있다. 각 장은 주장, 근거, 그 근거가 주장을 어떻게 받치는지를 문장으로 잇는다. 제목과 요약을 출처 순서대로 옮겨 적지 않는다.
@@ -429,7 +467,8 @@ function writingGuide(lang: WebBriefLang): string {
       "- The abstract is one paragraph: the central thesis and the current market-implied probability. If no market price is given, say it is missing.",
       "- Part 1 links why it moved now to the shift in market pricing and its trigger. Part 2 weaves physical and macro indicators into sentences with [[n]] citations and never invents a missing indicator.",
       "- Part 3 says where official dispatches and think-tank pieces agree and diverge. Part 4 gives concrete conditions that would falsify the thesis. Part 5 gives the conclusion and observable triggers.",
-      "- Work every numbered source into the text at least once. When you hold only a summary or only a title, say so and stay inside what it says.",
+      "- Work every numbered source into the text at least once. Every source carries a verified sentence, a summary or measured values; stay inside what they say.",
+      "- Never infer events, causes or figures from a title or headline. Title-only material is not in the list.",
       "- Do not line sources up. Titles and original sentences stay out of the body; the notes carry them.",
       "- Do not invent numbers, dates, names or readings that are not in the sources.",
     ].join("\n");
@@ -439,7 +478,8 @@ function writingGuide(lang: WebBriefLang): string {
     "- 초록은 핵심 가설과 예측시장이 매긴 현재 확률을 한 문단에 담는다. 시장 수치가 없으면 없다고 밝힌다.",
     "- 1장은 왜 지금 움직였는지를 시장 가격의 변화와 촉발 요인으로 엮는다. 2장은 실물·거시 지표를 [[n]] 각주로 문장에 엮고, 없는 지표는 만들지 않는다.",
     "- 3장은 1차 공식 문서와 연구기관 글이 일치하는 지점과 갈리는 지점을 적는다. 4장은 1차 가설을 반증할 구체적인 조건과 반대 신호를 적는다. 5장은 결론과 앞으로 확인할 관측 지표를 적는다.",
-    "- 근거를 하나도 빼지 말고 본문에서 한 번씩 풀어 쓴다. 요약만 받았으면 요약이 말한 데까지만, 제목만 받았으면 제목이 말한 데까지만 쓴다.",
+    "- 근거를 하나도 빼지 말고 본문에서 한 번씩 풀어 쓴다. 모든 근거는 확인된 문장, 요약, 측정값 가운데 하나를 갖고 있다. 그 내용이 말한 데까지만 쓴다.",
+    "- 제목만 보고 경위·원인·수치를 미루어 채우지 않는다. 제목만 있는 자료는 근거 목록에 없다.",
     "- 출처를 줄 세우지 않고, 제목과 원문 문장은 본문에 옮기지 않고 주석에 맡긴다.",
     "- 근거에 없는 수치·날짜·이름을 만들지 않는다. 받지 못한 지표를 0이나 추정치로 채우지 않는다.",
   ].join("\n");
@@ -553,18 +593,24 @@ export function buildWebBriefUser(input: WebBriefInput, sources: readonly WebBri
     return `${issueHead.join("\n")}\n\n${en ? "Sources you may use" : "쓸 수 있는 근거"}:\n${lines.join("\n")}\n\n${writingGuide(input.lang)}`;
   }
 
+  // 제목만 있던 자료는 근거에서 빠졌으므로 모델에는 실제로 넘긴 검증 근거 수를 알려 준다
+  const verifiedCounts = {
+    articles: sources.filter((s) => s.kind === "news").length,
+    official: sources.filter((s) => s.kind === "official").length,
+    research: sources.filter((s) => s.kind === "research").length,
+  };
   const head = en
     ? [
         `Matter: ${input.title}`,
         `Where: ${input.place || "unknown"} · When: ${input.dateLabel || "unknown"}`,
         input.verdict ? `Cross-check verdict: ${input.verdict.label} (${input.verdict.basis})` : "Cross-check verdict: none",
-        `Counts: ${input.counts.checked} checkpoints, ${input.counts.confirmed} confirmed, ${input.counts.likely} likely, ${input.counts.noData} with no material. ${input.counts.articles} reports, ${input.counts.official} official documents, ${input.counts.research} research pieces.`,
+        `Counts: ${input.counts.checked} checkpoints, ${input.counts.confirmed} confirmed, ${input.counts.likely} likely, ${input.counts.noData} with no material. ${verifiedCounts.articles} reports, ${verifiedCounts.official} official documents, ${verifiedCounts.research} research pieces.`,
       ]
     : [
         `사안: ${input.title}`,
         `장소: ${input.place || "미상"} · 시각: ${input.dateLabel || "미상"}`,
         input.verdict ? `교차 판정: ${input.verdict.label} (${input.verdict.basis})` : "교차 판정: 없음",
-        `센 것: 확인할 점 ${input.counts.checked}개, 확인 ${input.counts.confirmed}, 유력 ${input.counts.likely}, 자료 없음 ${input.counts.noData}. 보도 ${input.counts.articles}건, 정부 문서 ${input.counts.official}건, 연구기관 글 ${input.counts.research}건.`,
+        `센 것: 확인할 점 ${input.counts.checked}개, 확인 ${input.counts.confirmed}, 유력 ${input.counts.likely}, 자료 없음 ${input.counts.noData}. 보도 ${verifiedCounts.articles}건, 정부 문서 ${verifiedCounts.official}건, 연구기관 글 ${verifiedCounts.research}건.`,
       ];
 
   const tail: string[] = [];
@@ -725,9 +771,14 @@ function webBriefSourceGrounding(sources: readonly WebBriefSource[]): string {
     .join("\n");
 }
 
-/** 라우트가 모델 응답 사후 검사에 쓰는 허용 근거 — 입력 전체와 번호 근거 목록 */
+/** 라우트가 모델 응답 사후 검사에 쓰는 허용 근거 — 검증된 번호 근거와 모델에 건넨 입력 값 */
 export function webBriefGroundingTextOf(input: WebBriefInput, sources: readonly WebBriefSource[]): string {
-  return [JSON.stringify(input), webBriefSourceGrounding(sources)].join("\n");
+  // 제목만 있어 근거에서 뺀 자료의 제목·URL은 사후 검사의 허용 근거에도 넣지 않는다
+  const rest: Record<string, unknown> = { ...input };
+  delete rest.articles;
+  delete rest.officialDocs;
+  delete rest.researchItems;
+  return [JSON.stringify(rest), webBriefSourceGrounding(sources)].join("\n");
 }
 
 function fillTo<T>(rows: T[], n: number, filler: T): T[] {
@@ -1733,6 +1784,7 @@ export function sanitizeWebBriefInput(body: unknown): WebBriefInput | null {
 /** 캐시·중복 요청 열쇠 — 사안과 근거 주소·수치가 같으면 같은 글이다 */
 export function webBriefKey(input: WebBriefInput, sources: readonly WebBriefSource[]): string {
   const parts = [
+    WEB_BRIEF_KEY_VERSION,
     input.lang,
     input.anchorKind,
     input.title,
@@ -1752,7 +1804,7 @@ export function webBriefKey(input: WebBriefInput, sources: readonly WebBriefSour
   const text = parts.join("|");
   let hash = 5381;
   for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
-  return `webbrief:${(hash >>> 0).toString(36)}:${text.length}`;
+  return `webbrief:${WEB_BRIEF_KEY_VERSION}:${(hash >>> 0).toString(36)}:${text.length}`;
 }
 
 /** 화면이 머리말에 쓰는 두 줄 판단 — 폴백은 판정 근거, 모델 글은 thesis */

@@ -276,6 +276,8 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
   const brief = useWebBrief(input);
   const body = brief.body;
   const sources = brief.sources;
+  const insufficient = brief.insufficientEvidence;
+  const minSources = brief.minSources;
 
   /** 위성·보도 사진 — 사건 좌표와 판정 기사에서만 만든다 */
   const satellite = useMemo(() => {
@@ -706,7 +708,19 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               style={{ borderColor: RULE, background: PAPER_HEAD, color: MUTED }}
               data-deep-notice
             >
-              {en ? (
+              {insufficient ? (
+                en ? (
+                  <>
+                    Not enough sources with verified text or quotations to generate a summary, so none was written.
+                    Title-only material is not used as evidence. {sources.length} verified sources of {minSources} required.
+                  </>
+                ) : (
+                  <>
+                    검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다. 제목만 있는 자료는 근거로 쓰지
+                    않습니다. 확인된 근거 {sources.length}건, 최소 {minSources}건 필요.
+                  </>
+                )
+              ) : en ? (
                 <>
                   {brief.aiWritten
                     ? "Written by AI from the material we hold. Quotations appear only where an original sentence was verified; the rest is summary. "
@@ -723,7 +737,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                   {sources.filter((s) => s.quote).length}건.
                 </>
               )}
-              {brief.loading && !brief.hasRemote ? (
+              {!insufficient && brief.loading && !brief.hasRemote ? (
                 <span className="mt-1 block" style={{ color: FAINT }}>
                   {en
                     ? "Fetching a longer read from the same material. What you see now is the first version."
@@ -736,7 +750,21 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               ) : null}
             </div>
 
+            {insufficient ? (
+              <section className="mt-4 border px-2.5 py-2" style={{ borderColor: RULE, background: PAPER_HEAD }} data-deep-insufficient>
+                <p className="text-caption font-bold" style={{ color: INK }}>
+                  {en ? "No report was generated" : "보고서를 생성하지 않았습니다"}
+                </p>
+                <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+                  {en
+                    ? "We hold too few sources whose text or quotation can be verified. Only the verified originals are listed in the references."
+                    : "본문이나 인용문을 확인할 수 있는 자료가 모자랍니다. 참고문헌에는 확인된 원문만 실었습니다."}
+                </p>
+              </section>
+            ) : null}
+
             {/* 초록 (Abstract) */}
+            {insufficient ? null : (
             <section className="mt-4" data-deep-summary>
               <SectionHead label={WEB_BRIEF_ABSTRACT_LABEL[en ? "en" : "ko"]} />
               {body ? (
@@ -745,12 +773,13 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                 <EmptyLine text={en ? "No material for this part yet." : "이 장에 실을 자료가 아직 없습니다."} />
               )}
             </section>
+            )}
 
             {built?.sheet.regionId === "ukraine" ? (
               <UkraineEventMaps en={en} tone={{ ink: INK, muted: MUTED, faint: FAINT, rule: RULE }} />
             ) : null}
 
-            {body
+            {!insufficient && body
               ? body.sections.map((section, index) => {
                   const def = WEB_BRIEF_SECTIONS.find((row) => row.id === section.id);
                   return (
@@ -787,6 +816,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
               : null}
 
             {/* 이 보고서의 한계 */}
+            {insufficient ? null : (
             <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-limits>
               <h3 className="flex items-baseline gap-2 text-caption font-bold" style={{ color: INK }}>
                 <span className="font-mono text-micro" style={{ color: FAINT }}>
@@ -809,6 +839,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
                 <EmptyLine text={en ? "No material for this part yet." : "이 장에 실을 자료가 아직 없습니다."} />
               )}
             </section>
+            )}
 
             {/* 출처 — 본문 [n]과 짝을 맞춘다 */}
             <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-deep-sources>

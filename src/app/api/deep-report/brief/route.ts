@@ -10,6 +10,8 @@
  * - 캐시가 빈 순간에 같은 요청이 몰려도 이 프로세스에서는 한 번만 부른다(단일 실행 합치기).
  *   모든 인스턴스를 합쳐 하루 Claude 호출 수(LLM_DAILY_CAP, 기본 100)를 넘기면 규칙 폴백으로 돌려준다.
  * - 인용문은 이미 확인된 것만 넘어오고, 모델은 `{{q:n}}` 표지만 쓸 수 있다.
+ * - 제목만 있거나 본문 발췌가 실질 내용이 없는 자료는 `webBriefSourcesOf`가 뺐다. 검증된 근거가
+ *   `MIN_BRIEF_SOURCES` 미만이면 캐시·모델을 거치지 않고 `{ ok: false, reason: "insufficient-verified-evidence" }`를 돌려준다.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -22,9 +24,11 @@ import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
 import { reserveLlmDailyCall, withLlmSingleFlight } from "@/lib/llm/llmCallGuard";
 import {
   MAX_SOURCES,
+  MIN_BRIEF_SOURCES,
   buildWebBriefSystem,
   buildWebBriefUser,
   fallbackWebBrief,
+  hasEnoughVerifiedSources,
   parseWebBriefResponse,
   sanitizeWebBriefInput,
   webBriefKey,
@@ -123,7 +127,29 @@ export async function POST(request: NextRequest) {
     return noStore({ ok: true, source: "fallback", reason, brief, sources }, status);
   };
 
-  if (sources.length === 0) return fallback("no-sources");
+  // 제목만 있거나 발췌가 실질 내용이 없는 자료는 webBriefSourcesOf가 이미 뺐다.
+  // 그래도 검증된 근거가 최소 기준에 못 미치면 모델을 부르지 않고 글 자체를 만들지 않는다.
+  if (!hasEnoughVerifiedSources(sources)) {
+    console.warn(
+      JSON.stringify({
+        route: "/api/deep-report/brief",
+        level: "warn",
+        message: "blocked",
+        reason: "insufficient-verified-evidence",
+        anchorKind: input.anchorKind,
+        sources: sources.length,
+        required: MIN_BRIEF_SOURCES,
+      }),
+    );
+    return noStore({
+      ok: false,
+      reason: "insufficient-verified-evidence",
+      brief: null,
+      sources,
+      verifiedSources: sources.length,
+      requiredSources: MIN_BRIEF_SOURCES,
+    });
+  }
 
   const key = webBriefKey(input, sources);
   const cached = readCache(key);

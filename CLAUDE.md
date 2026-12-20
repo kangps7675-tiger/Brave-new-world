@@ -70,6 +70,17 @@ trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러�
 - 출처 검사는 `SOURCE_GROUPS` 목록에 있는 이름만 잡는다. 목록 밖 기관을 지어내면 이 가드가 아니라 번호 근거 규칙이 잡는다.
 - 이 가드는 문장 표면을 본다. 문장이 근거 자료와 의미상 맞는지까지 대조하지는 않는다.
 
+## 아카이브 심층보고서 근거 검증 가드 (2026-12-20)
+
+제목만 있는 자료를 바탕으로 AI가 사건·인과·수치를 추측해 쓰지 않도록, 요약과 심층 보고서의 입력 근거를 먼저 거른다. 판별은 `src/lib/evidenceGrounding.ts`의 공용 기준을 쓰고 테스트는 `evidenceGrounding.test.ts`다.
+
+- **제목만 있는 자료 배제**: 인용문(`quote`)이나 발행처·피드 요약(`summary`)이 20자 미만이거나, 제목을 그대로 되풀이하거나 제목 낱말만 모은 수준이면 발췌로 보지 않는다. 보도·공식 문서·연구기관 글은 `https?://` 원문 주소도 있어야 한다. 시장 가격·실물 지표는 서버가 직접 잰 값이라 수치 설명이 있고 제목에 숫자가 있으면 URL이 없어도 근거로 본다.
+- **장기 사안 요약**: `summarySources()`가 이 기준을 통과한 자료만 넘긴다. 통과한 자료가 `MIN_SUMMARY_SOURCES`(3) 미만이면 `/api/issues/summary`는 LLM을 부르지 않고 `{ ok: false, reason: "insufficient-verified-evidence" }`를 돌려준다.
+- **심층 보고서**: `webBriefSourcesOf()`가 같은 기준으로 거르고, 통과한 근거가 `MIN_BRIEF_SOURCES`(3) 미만이면 `/api/deep-report/brief`는 캐시·LLM을 거치지 않고 `{ ok: false, reason: "insufficient-verified-evidence", brief: null, sources }`를 돌려준다. 화면(`useWebBrief`, `DeepReportSidebar`, `MobileBriefBody`, `MobileDeepReportView`, `MobileIssueDossier`)은 폴백 서사를 세우지 않고 "검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다"를 보여 주며 검증된 원문 목록만 싣는다.
+- **프롬프트**: `buildIssueSummarySystem`·`buildWebBriefSystem`은 발췌문에 직접 적힌 사실만 쓰고 제목에서 경위·원인·수치·행위자를 추측해 확장하지 않도록 이른다. 근거 번호 검증과 `sanitizeGroundedText` 후처리는 그대로 거친다.
+- **캐시 무효화**: `SUMMARY_BASIS_VERSION`·`WEB_BRIEF_KEY_VERSION`을 `v2`로 올렸다. 이전 키로 만든 `issue_summaries`·`llm_result_cache`의 제목 기반 캐시는 읽지 않거나 재사용되지 않는다.
+- **한계**: 기준은 발췌문의 표면과 길이를 본다. 발췌가 실제 본문과 맞는지까지는 대조하지 않는다. 20자·3건 선은 시작값이다. 검증 근거가 3건 미만인 사안은 심층 보고서 대신 원문 목록만 보인다.
+
 ## 유저 인사이트 / 브리핑 설명 톤
 
 유저에게 보이는 인사이트·브리핑·뉴스/경제 인사이트 문구를 쓰거나 고칠 때는

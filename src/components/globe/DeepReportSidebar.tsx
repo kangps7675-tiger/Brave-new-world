@@ -382,6 +382,9 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, i
       : (built?.sheet.title ?? (issue ? (en ? issue.en : issue.ko) : en ? "Deep report" : "심층 보고서"));
   /** 화면의 본문을 AI가 썼는가(서버 모델 글이거나 그 캐시). 규칙 글이면 false */
   const aiWritten = brief.aiWritten;
+  /** 검증된 본문·인용문이 부족해 요약·보고서를 만들지 않았는가 */
+  const insufficient = brief.insufficientEvidence;
+  const minSources = brief.minSources;
   const verdictTone = built?.sheet.verdict?.tone ?? null;
   /** 실시간 논문 머리의 예측시장 한 줄 */
   const livePrimary = tab === "live" ? (liveInput?.marketRows?.[0] ?? null) : null;
@@ -661,7 +664,20 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, i
 
             {/* 안내 상자 — 무엇을 자동으로 썼고 무엇을 확인했는지 */}
             <div className="mt-4 border-y px-3 py-2.5 text-meta leading-[1.65]" style={{ borderColor: RULE, background: PAPER_HEAD, color: MUTED }}>
-              {en ? (
+              {insufficient ? (
+                en ? (
+                  <>
+                    Not enough sources with verified text or quotations to generate a summary, so none was written.
+                    Title-only material is not used as evidence. {shownSources.length} verified sources of {minSources}{" "}
+                    required.
+                  </>
+                ) : (
+                  <>
+                    검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다. 제목만 있는 자료는 근거로
+                    쓰지 않습니다. 확인된 근거 {shownSources.length}건, 최소 {minSources}건 필요.
+                  </>
+                )
+              ) : en ? (
                 <>
                   {aiWritten
                     ? "This report was written by AI from the material we hold, not a newsletter."
@@ -681,7 +697,21 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, i
               )}
             </div>
 
+            {insufficient ? (
+              <section className="mt-4 border px-3 py-2.5" style={{ borderColor: RULE, background: PAPER_HEAD }} data-deep-insufficient>
+                <p className="text-caption font-semibold" style={{ color: INK }}>
+                  {en ? "No report was generated" : "보고서를 생성하지 않았습니다"}
+                </p>
+                <p className="mt-1 text-meta leading-[1.65]" style={{ color: MUTED }}>
+                  {en
+                    ? "We hold too few sources whose text or quotation can be verified. Only the verified originals are listed in the references."
+                    : "본문이나 인용문을 확인할 수 있는 자료가 모자랍니다. 참고문헌에는 확인된 원문만 실었습니다."}
+                </p>
+              </section>
+            ) : null}
+
             {/* 목차 — 길어도 지치지 않게 */}
+            {!insufficient ? (
             <nav aria-label={en ? "Contents" : "목차"} className="cv-print-hide mt-3 border-b pb-2" style={{ borderColor: RULE }}>
               <p className="font-mono text-micro uppercase tracking-[0.14em]" style={{ color: FAINT }}>
                 {en ? "Contents" : "목차"}
@@ -725,7 +755,10 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, i
                 </p>
               ) : null}
             </nav>
+            ) : null}
 
+            {!insufficient ? (
+            <>
             {/* 초록 (Abstract) */}
             <section id="deep-sec-summary" className="mt-5 scroll-mt-4">
               <SectionHead label={WEB_BRIEF_ABSTRACT_LABEL[en ? "en" : "ko"]} />
@@ -802,6 +835,9 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, i
                 <EmptyLine en={en} />
               )}
             </section>
+
+            </>
+            ) : null}
 
             {/* 출처 */}
             <section id="deep-sec-sources" className="mt-6 scroll-mt-4 border-t pt-3" style={{ borderColor: RULE }}>
