@@ -238,8 +238,11 @@ import {
 } from "@/lib/cityFootprintLayer";
 import { osmBuildingsArmedNext, osmBuildingsEligible } from "@/lib/osmBuildings3d";
 import {
+  findReusableOpenFreeMapBuildingSourceId,
+  VECTOR_BUILDINGS_SOURCE_LAYER,
   vectorBuildingBaseExpression,
   vectorBuildingHeightExpression,
+  vectorBuildingVerticalGradient,
   vectorBuildingsMinZoomForMode,
 } from "@/lib/osmVectorBuildings";
 import {
@@ -884,9 +887,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [mapLoaded, setMapLoaded] = useState(false);
   // 서버 렌더와 맞추려고 처음엔 true로 두고, 마운트 뒤에 기기 사양으로 정한다
   const [extrasFit, setExtrasFit] = useState(true);
+  // 저사양(초경량 또는 약한 기기) — 3D 건물 줌·그라디언트와 줌 상한이 같은 기준을 쓴다
+  const liteMode = ultraLite || !extrasFit;
+  /**
+   * 3D 건물용 OpenFreeMap planet 벡터 소스 재사용 상태.
+   * undefined = 아직 스타일을 읽지 못함(레이어 마운트 보류) · null = 재사용 소스 없음(폴백 <Source> 마운트) · string = 그 소스 id 재사용.
+   */
+  const [reusableBuildingSourceId, setReusableBuildingSourceId] = useState<string | null | undefined>(
+    undefined,
+  );
   // 약한 기기·초경량 모드의 줌 상한(`mapGlobeRef`가 읽는다)
   const liteCapRef = useRef(ultraLite);
-  liteCapRef.current = ultraLite || !extrasFit;
+  liteCapRef.current = liteMode;
 
   /**
    * 가만히 있는 지도의 색 맥동(속보 네온·FIRMS 불꽃·공습 불꽃·도련선·미사일 점선)은
@@ -1138,7 +1150,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!mapLoaded || !showNightSide) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
-    const liteMode = ultraLite || !extrasFit;
     /** 이전에 넣은 paint 값 — 같은 값이면 setPaintProperty를 건너뛴다 */
     const paintCache = new globalThis.Map<string, string>();
     const applyPaint = (layerId: string, prop: string, value: unknown) => {
@@ -1204,7 +1215,37 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       map.off("moveend", update);
       map.off("style.load", onStyleLoad);
     };
-  }, [mapLoaded, showNightSide, extrasFit, ultraLite, basemapMode]);
+  }, [mapLoaded, showNightSide, liteMode, ultraLite, basemapMode]);
+
+  /**
+   * 3D 건물용 OpenFreeMap planet 벡터 소스 감지.
+   * 인텔 Dark·지형 Liberty 스타일 모두 이미 `openmaptiles`(planet, building source-layer)를 갖고 있어
+   * 별도 `<Source id="openfreemap-buildings">`를 중복 마운트하지 않고 그 소스를 재사용한다.
+   * 스타일에 없을 때만 폴백 소스를 단다. 베이스맵 전환(setStyle)마다 다시 확인한다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) {
+      setReusableBuildingSourceId(undefined);
+      return;
+    }
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const detect = () => {
+      try {
+        const style = map.getStyle() as { sources?: unknown; layers?: unknown } | undefined;
+        if (!style) return;
+        const next = findReusableOpenFreeMapBuildingSourceId(style, BASEMAP_SOURCE_IDS.buildings);
+        setReusableBuildingSourceId((prev) => (prev === next ? prev : next));
+      } catch {
+        /* 스타일 교체 중 — style.load에서 다시 확인한다 */
+      }
+    };
+    detect();
+    map.on("style.load", detect);
+    return () => {
+      map.off("style.load", detect);
+    };
+  }, [mapLoaded, basemapMode, mapStyleUrl]);
 
   /**
    * 태양은 1분에 0.25° 움직인다. 1분마다 확인하고, 주소에 박은 0.5° 단위가 바뀔 때만
@@ -1275,13 +1316,29 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showOsmBuildings = osmBuildingsArmed;
   /**
    * 3D 건물 — 지정학(인텔 다크)·지형 모두 켠다. Ion 3D Tiles가 켜지면 상자 extrusion은 겹치지 않게 끈다.
-   * 인텔은 다크 베이스라 한 단계 일찍(줌 13) 올라오고 밝은 회청색으로 윤곽이 읽히게 한다.
+   * 고성능은 줌 12부터(인텔·지형 공통), 저사양(liteMode)은 줌 14부터 수직 그라데이션 없이 올린다.
    */
-  const liteNightLights = ultraLite || !extrasFit;
-  const liteCityGlow = ultraLite || !extrasFit;
+  const liteNightLights = liteMode;
+  const liteCityGlow = liteMode;
   const showVectorBuildings = !showOsmBuildings;
   // 2026-12-20 지시 — 줌 12부터 실제 OSM 건물 외곽선(인텔·지형 공통). Ultra-Lite는 layout visibility로 끈다.
-  const vectorBuildingsMinZoom = vectorBuildingsMinZoomForMode(basemapMode);
+  const vectorBuildingsMinZoom = vectorBuildingsMinZoomForMode(basemapMode, liteMode);
+  /** 3D 건물 레이어 props — 스타일 소스 재사용·폴백 두 경로가 같은 레이어를 쓴다 */
+  const vectorBuildingLayerProps: Record<string, unknown> = {
+    id: BASEMAP_LAYER_IDS.buildings,
+    type: "fill-extrusion",
+    layout: { visibility: ultraLite ? "none" : "visible" },
+    "source-layer": VECTOR_BUILDINGS_SOURCE_LAYER,
+    minzoom: vectorBuildingsMinZoom,
+    filter: ["!=", ["get", "hide_3d"], true],
+    paint: {
+      "fill-extrusion-color": basemapMode === "terrain" ? "#c4b8a8" : "#6f7d95",
+      "fill-extrusion-opacity": basemapMode === "terrain" ? 0.72 : 0.88,
+      "fill-extrusion-vertical-gradient": vectorBuildingVerticalGradient(liteMode),
+      "fill-extrusion-height": vectorBuildingHeightExpression(vectorBuildingsMinZoom),
+      "fill-extrusion-base": vectorBuildingBaseExpression(),
+    },
+  };
   const terrainWanted = shouldEnableBasemapTerrain({
     mode: basemapMode,
     zoom: mapZoom,
@@ -4094,32 +4151,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           <OsmBuildingsOverlay accessToken={ionToken} />
         ) : null}
 
-        {/* 지형 모드 · 고줌 3D 건물 — Ion 없으면 OpenFreeMap extrusion 폴백 */}
-        {showVectorBuildings ? (
-          <Source
-            id={BASEMAP_SOURCE_IDS.buildings}
-            type="vector"
-            url={OPENFREEMAP_PLANET_URL}
-            attribution={OPENFREEMAP_ATTRIBUTION}
-          >
-            <Layer
-              id={BASEMAP_LAYER_IDS.buildings}
-              type="fill-extrusion"
-              layout={{ visibility: ultraLite ? "none" : "visible" }}
-              {...({
-                "source-layer": "building",
-                minzoom: vectorBuildingsMinZoom,
-                filter: ["!=", ["get", "hide_3d"], true],
-                paint: {
-                  "fill-extrusion-color": basemapMode === "terrain" ? "#c4b8a8" : "#6f7d95",
-                  "fill-extrusion-opacity": basemapMode === "terrain" ? 0.72 : 0.88,
-                  "fill-extrusion-vertical-gradient": true,
-                  "fill-extrusion-height": vectorBuildingHeightExpression(vectorBuildingsMinZoom),
-                  "fill-extrusion-base": vectorBuildingBaseExpression(),
-                },
-              } as Record<string, unknown>)}
-            />
-          </Source>
+        {/* 지형 모드 · 고줌 3D 건물 — 스타일에 planet 벡터 소스가 있으면 재사용하고, 없을 때만 OpenFreeMap 폴백 소스를 단다 */}
+        {showVectorBuildings && reusableBuildingSourceId !== undefined ? (
+          reusableBuildingSourceId !== null ? (
+            <LooseLayer {...vectorBuildingLayerProps} source={reusableBuildingSourceId} />
+          ) : (
+            <Source
+              id={BASEMAP_SOURCE_IDS.buildings}
+              type="vector"
+              url={OPENFREEMAP_PLANET_URL}
+              attribution={OPENFREEMAP_ATTRIBUTION}
+            >
+              <LooseLayer {...vectorBuildingLayerProps} />
+            </Source>
+          )
         ) : null}
 
         {polygonsGeoJson.features.length > 0 ? (

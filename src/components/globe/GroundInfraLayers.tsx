@@ -5,7 +5,7 @@
  * MapGlobeView의 `<Map>` 안에 들어가며, 데이터(GeoJSON)는 부모가 useMemo로 만든다.
  */
 
-import type { ComponentType } from "react";
+import { memo, type ComponentType } from "react";
 import type { FeatureCollection, LineString, Point, Polygon } from "geojson";
 import { Layer, Source } from "react-map-gl/maplibre";
 import {
@@ -45,7 +45,12 @@ export type GroundInfraLayersProps = {
 const EMPTY_LINE_FC: FeatureCollection<LineString> = { type: "FeatureCollection", features: [] };
 const EMPTY_POINT_FC: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
-export function GroundInfraLayers({
+/**
+ * 부모(MapGlobeView)는 줌 유휴 때마다 다시 렌더된다. 이 컴포넌트는 줌 값 자체가 아니라
+ * 임계 불리언(`armed`·`osmArmed`)과 useMemo로 만든 GeoJSON 참조만 받으므로,
+ * 단순 줌 변경에서는 React.memo로 레이어 재생성을 건너뛴다(GeoJSON 재계산 없음).
+ */
+export const GroundInfraLayers = memo(function GroundInfraLayers({
   facilityFc,
   ambientWiringFc,
   highlightWiringFc,
@@ -255,6 +260,6 @@ export function GroundInfraLayers({
       ) : null}
     </>
   );
-}
+});
 
 export { EMPTY_LINE_FC, EMPTY_POINT_FC };

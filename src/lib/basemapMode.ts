@@ -7,7 +7,8 @@
  *   위성 지형색(Blue Marble·Esri World Imagery) 없이 시커먼 다크 벡터 지구본(MapLibre 기본 다크 톤)
  *   위에 야경·구름만 얹는다. 낮/밤 명암은 night-side-shade가 밤 쪽을 눌러서 만든다.
  *   바탕지도 도로망 레이어는 숨긴다 — 밤 길 불빛은 앱의 night-* 레이어가 그린다.
- *   3D 건물(OpenFreeMap extrusion)은 줌 13부터 켠다.
+ *   3D 건물(OpenFreeMap extrusion)은 줌 12부터 켠다(저사양은 줌 14). 스타일에 이미 있는
+ *   `openmaptiles` planet 벡터 소스를 재사용하고, 없을 때만 아래 폴백 소스를 단다.
  * - terrain(지형): OpenFreeMap Liberty + DEM(1.4) + 고줌 3D 건물.
  *   저줌은 NASA Blue Marble, 줌 3.5부터 Esri World Imagery가 위로 올라와 줌 8.5부터 위성 지형색이
  *   드러나고, 토지/수역 fill은 비워진다. 국경·라벨은 벡터로 남는다(도로망 레이어는 숨김).
@@ -89,6 +90,7 @@ export const OPENFREEMAP_ATTRIBUTION = "© OpenFreeMap · © OpenStreetMap contr
 
 export const BASEMAP_SOURCE_IDS = {
   terrain: "terrain-dem",
+  /** 스타일에 OpenFreeMap planet 벡터 소스가 없을 때만 쓰는 3D 건물 폴백 소스 id */
   buildings: "openfreemap-buildings",
 } as const;
 
