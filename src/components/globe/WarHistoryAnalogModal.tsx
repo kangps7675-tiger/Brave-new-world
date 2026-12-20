@@ -13,7 +13,10 @@ import {
   WAR_HISTORY_SIGNAL_DEFS,
   WAR_HISTORY_SIGNAL_ORDER,
   findWarHistoryAnalog,
+  formatSignedPct,
   matchWarHistoryAnalogs,
+  summarizeWarHistoryD30,
+  warHistoryQuantLine,
   type WarHistoryAnalog,
   type WarHistoryMarketVerdict,
   type WarHistoryMatch,
@@ -176,6 +179,40 @@ function ComparisonSourceLinks({ match }: { match: WarHistoryMatch }) {
   );
 }
 
+/**
+ * 비교표 맨 위 퀀트 요약 바 — 표에 실제로 선 1970년 이후 행의 D+30 변동률만 모은다.
+ * 표본이 2건 미만이면 숫자를 내지 않고 「실측 표본 부족」을 그대로 적는다.
+ */
+function MarketQuantBar({ result, en }: { result: WarHistoryMatchResult; en: boolean }) {
+  const lang = en ? "en" : "ko";
+  const summary = summarizeWarHistoryD30([...result.compare.escalated, ...result.compare.deescalated]);
+  const line = warHistoryQuantLine(summary, lang);
+  const details =
+    summary.kind === "summary"
+      ? summary.samples
+          .map((sample) => {
+            const basis = sample.basis ? ` (${sample.basis[lang]})` : "";
+            return `${sample.title[lang]} ${formatSignedPct(sample.pct)}${basis}`;
+          })
+          .join("\n")
+      : undefined;
+  return (
+    <div
+      data-war-history-quant
+      data-war-history-quant-kind={summary.kind}
+      className="border-b border-cv-termLine bg-cv-amber/10 px-3 py-2"
+      title={details}
+    >
+      <p className="font-mono text-micro font-semibold uppercase tracking-wide text-cv-amberText">
+        {en ? "QUANT · D+30 MEASURED SUMMARY" : "퀀트 · D+30 실측 요약"}
+      </p>
+      <p className="mt-0.5 font-mono text-micro leading-relaxed text-cv-termText" data-war-history-quant-line>
+        {line}
+      </p>
+    </div>
+  );
+}
+
 /** TRADER TABLE — D-Day 충격 vs D+30 되돌림·지속, 확전 사례와 불발·되돌림 사례를 나란히 */
 function MarketComparisonTable({ result, en }: { result: WarHistoryMatchResult; en: boolean }) {
   const lang = en ? "en" : "ko";
@@ -217,6 +254,7 @@ function MarketComparisonTable({ result, en }: { result: WarHistoryMatchResult; 
             : "터진 경우와 안 터지고 되돌린 경우를 나란히 둡니다. 시세는 1970년 이후 사례만 출처와 함께 싣습니다."}
         </p>
       </div>
+      <MarketQuantBar result={result} en={en} />
       <div className="overflow-x-auto">
         <table className="w-full min-w-[46rem] border-collapse text-left">
           <thead>

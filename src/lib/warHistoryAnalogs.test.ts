@@ -8,7 +8,11 @@ import {
   allowsMarketReaction,
   extractWarHistorySignalTags,
   findWarHistoryAnalog,
+  formatSignedPct,
   matchWarHistoryAnalogs,
+  summarizeWarHistoryD30,
+  warHistoryQuantLine,
+  WAR_HISTORY_QUANT_MIN_SAMPLE,
 } from "./warHistoryAnalogs";
 
 const ids = WAR_HISTORY_ANALOGS.map((a) => a.id);
@@ -346,6 +350,136 @@ describe("matchWarHistoryAnalogs — 현재 사안 매칭", () => {
       // 두괄식 결론은 두 문장
       expect(r.insight.ko.match(/\./g)?.length ?? 0).toBe(2);
       expect(r.insight.en.match(/\./g)?.length ?? 0).toBe(2);
+    }
+  });
+});
+
+describe("전쟁사 D+30 실측 퀀트 요약", () => {
+  const withMarket = WAR_HISTORY_ANALOGS.filter((a) => allowsMarketReaction(a));
+  const numeric = withMarket.filter((a) => typeof a.marketReaction?.comparison.d30Pct === "number");
+
+  it("1970년 이후 시세 행에만 d30Pct가 있고, 숫자마다 기준(d30PctBasis)을 붙인다", () => {
+    for (const analog of WAR_HISTORY_ANALOGS) {
+      const pct = analog.marketReaction?.comparison.d30Pct;
+      if (analog.startedYear < WAR_HISTORY_MARKET_DATA_FROM) {
+        expect(pct, analog.id).toBeUndefined();
+        continue;
+      }
+      if (typeof pct !== "number") continue;
+      expect(Number.isFinite(pct), analog.id).toBe(true);
+      expect(pct, analog.id).toBeGreaterThan(-100);
+      expect(pct, analog.id).toBeLessThan(500);
+      const basis = analog.marketReaction?.comparison.d30PctBasis;
+      expect(basis?.ko.trim().length, analog.id).toBeGreaterThan(3);
+      expect(basis?.en.trim().length, analog.id).toBeGreaterThan(3);
+      // 기준 줄에는 실제 수치가 들어간다 — 지어낸 숫자가 아니다
+      expect(/\d/.test(basis!.ko), analog.id).toBe(true);
+      expect(/\d/.test(basis!.en), analog.id).toBe(true);
+    }
+    // 복수 지표가 섞인 홍해(운임·톤수)만 단일 변동률에서 빠진다
+    const excluded = withMarket.filter((a) => typeof a.marketReaction?.comparison.d30Pct !== "number");
+    expect(excluded.map((a) => a.id)).toEqual(["red-sea-2023"]);
+    expect(numeric.length).toBe(withMarket.length - 1);
+    expect(numeric.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("비교표 6건(병력 집결·에너지 충격)의 상승·하락·평균·최대·최소를 실제 수치에서 계산한다", () => {
+    const r = matchWarHistoryAnalogs({ tags: ["troop_buildup", "energy_shock"] });
+    const summary = summarizeWarHistoryD30([...r.compare.escalated, ...r.compare.deescalated]);
+    expect(summary.kind).toBe("summary");
+    if (summary.kind !== "summary") return;
+    expect(summary.sampleCount).toBe(6);
+    expect(summary.up).toBe(3);
+    expect(summary.down).toBe(3);
+    expect(summary.flat).toBe(0);
+    expect(summary.meanPct).toBe(46.3);
+    expect(summary.maxPct).toBe(301.7);
+    expect(summary.minPct).toBe(-39.4);
+    expect(summary.excludedCount).toBe(0);
+    expect(summary.samples.map((s) => s.id).sort()).toEqual(
+      [
+        "ukraine-2022",
+        "gulf-war-1991",
+        "yom-kippur-1973",
+        "soleimani-2020",
+        "abqaiq-2019",
+        "taiwan-strait-1996",
+      ].sort(),
+    );
+    expect(warHistoryQuantLine(summary, "ko")).toBe(
+      "유사 사례 6건 실측 요약 (D+30 기준): 상승 3건 · 하락 3건 · 평균 변동 +46.3% (최대 +301.7% / 최소 -39.4%)",
+    );
+    expect(warHistoryQuantLine(summary, "en")).toContain("Measured summary across 6 similar cases (D+30 basis)");
+    expect(warHistoryQuantLine(summary, "en")).toContain("mean +46.3% (max +301.7% / min -39.4%)");
+  });
+
+  it("아카이브 전체 1970년 이후 행은 표본 10건, 홍해 1건은 제외로 센다", () => {
+    const all = WAR_HISTORY_ANALOGS.map((analog) => ({ analog, score: 1, matchedTags: [] }));
+    // 같은 사례를 두 번 넘겨도 중복으로 세지 않는다
+    const summary = summarizeWarHistoryD30([...all, ...all]);
+    expect(summary.kind).toBe("summary");
+    if (summary.kind !== "summary") return;
+    expect(summary.rowsWithMarket).toBe(11);
+    expect(summary.sampleCount).toBe(10);
+    expect(summary.up).toBe(5);
+    expect(summary.down).toBe(5);
+    expect(summary.meanPct).toBe(28.1);
+    expect(summary.maxPct).toBe(301.7);
+    expect(summary.minPct).toBe(-39.4);
+    expect(summary.excludedCount).toBe(1);
+    expect(warHistoryQuantLine(summary, "ko")).toBe(
+      "유사 사례 10건 실측 요약 (D+30 기준): 상승 5건 · 하락 5건 · 평균 변동 +28.1% (최대 +301.7% / 최소 -39.4%) · 제외 1건",
+    );
+  });
+
+  it("표본이 2건 미만이면 숫자를 지어내지 않고 「실측 표본 부족」으로 남긴다", () => {
+    expect(WAR_HISTORY_QUANT_MIN_SAMPLE).toBe(2);
+    // 기본 둘러보기: 걸프전 1건만 수치가 있고, 홍해는 단일 변동률이 없다
+    const browse = matchWarHistoryAnalogs(null);
+    const s = summarizeWarHistoryD30([...browse.compare.escalated, ...browse.compare.deescalated]);
+    expect(s.kind).toBe("insufficient");
+    if (s.kind === "insufficient") {
+      expect(s.sampleCount).toBe(1);
+      expect(s.rowsWithMarket).toBe(2);
+      expect(s.excludedCount).toBe(1);
+    }
+    const line = warHistoryQuantLine(s, "ko");
+    expect(line).toContain("실측 표본 부족");
+    expect(line).toContain("1건");
+    expect(line).not.toContain("평균 변동");
+    expect(warHistoryQuantLine(s, "en")).toContain("Too few measured cases");
+
+    // 1970년 이전 사례만 있으면 표본 0건이다
+    const pre1970 = ["cuban-missile-1962", "suez-1956"]
+      .map((id) => findWarHistoryAnalog(id))
+      .filter((a): a is NonNullable<typeof a> => Boolean(a))
+      .map((analog) => ({ analog, score: 1, matchedTags: [] }));
+    const zero = summarizeWarHistoryD30(pre1970);
+    expect(zero.kind).toBe("insufficient");
+    if (zero.kind === "insufficient") {
+      expect(zero.sampleCount).toBe(0);
+      expect(zero.rowsWithMarket).toBe(0);
+      expect(zero.excludedCount).toBe(0);
+    }
+    expect(warHistoryQuantLine(zero, "ko")).toContain("실측 표본 부족");
+  });
+
+  it("부호 표기와 금지 표현 — 매수·매도·추천·수혜주·투자 권유 문구가 없다", () => {
+    expect(formatSignedPct(28.14)).toBe("+28.1%");
+    expect(formatSignedPct(-39.4)).toBe("-39.4%");
+    expect(formatSignedPct(0)).toBe("0.0%");
+    expect(formatSignedPct(-0)).toBe("0.0%");
+
+    const all = WAR_HISTORY_ANALOGS.map((analog) => ({ analog, score: 1, matchedTags: [] }));
+    const lines = [
+      warHistoryQuantLine(summarizeWarHistoryD30(all), "ko"),
+      warHistoryQuantLine(summarizeWarHistoryD30(all), "en"),
+      warHistoryQuantLine(summarizeWarHistoryD30([]), "ko"),
+      warHistoryQuantLine(summarizeWarHistoryD30([]), "en"),
+    ];
+    for (const line of lines) {
+      expect(line, line).not.toMatch(/매수|매도|추천|수혜주|투자\s*권유|\bbuy\b|\bsell\b|\brecommend\w*\b/i);
+      expect(line, line).not.toMatch(/확실히|명백히|틀림없/);
     }
   });
 });

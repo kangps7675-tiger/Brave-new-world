@@ -67,6 +67,8 @@ import { dossierEventText } from "@/lib/dossierContext";
 import { RussiaOsintSection } from "@/components/globe/RussiaOsintSection";
 import { DossierContextSection } from "@/components/globe/DossierContextSection";
 import { DossierFlashBrief } from "@/components/globe/DossierFlashBrief";
+import { AchHypothesisMatrix } from "@/components/globe/AchHypothesisMatrix";
+import { achSignalsFromAxes, buildAchHypothesisMatrix } from "@/lib/achHypothesisMatrix";
 import { alliedNuclearEvidenceRows } from "@/lib/alliedNuclear";
 import { dossierDepthFor } from "@/lib/dossier/depth";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
@@ -839,6 +841,43 @@ export function ParchmentDossier({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item.id, item.title, item.titleEn, item.detail, item.detailEn, item.liveua?.bodyKo, item.liveua?.body, crossVerify],
   );
+  /**
+   * CIA ACH 3가설 대조 — 추가 LLM·유료 API 없이 사건 글과 이미 받아 둔 교차검증 축, 확인 상태로 만든다.
+   * 단신이면 교차검증 축이 없어 글과 확인 상태만으로 만든다. 빠진 축은 미확인으로 남는다.
+   */
+  const achMatrix = useMemo(
+    () =>
+      buildAchHypothesisMatrix({
+        text: [
+          item.title,
+          item.titleEn,
+          item.detail,
+          item.detailEn,
+          item.liveua?.bodyKo,
+          item.liveua?.body,
+          item.place,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        verdict: verdict.info.verdict,
+        independentCount: verdict.info.independentCount,
+        signals: achSignalsFromAxes(crossVerify?.blocks),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      item.id,
+      item.title,
+      item.titleEn,
+      item.detail,
+      item.detailEn,
+      item.liveua?.bodyKo,
+      item.liveua?.body,
+      item.place,
+      crossVerify,
+      verdict.info.verdict,
+      verdict.info.independentCount,
+    ],
+  );
   const analysisMatches = useMemo(
     () => analysisForFlash(verdict.text, item.at, analysisItems),
     [verdict.text, item.at, analysisItems],
@@ -1083,6 +1122,7 @@ export function ParchmentDossier({
             {/* 주 칸 — 굵직한 사안은 보고서 본문(주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서),
                 단신은 핵심 한 줄과 원문 출처만. 아래 출처 각주는 둘 다 쓴다 */}
             <div className="min-w-0">
+              <AchHypothesisMatrix matrix={achMatrix} en={en} className="mb-4" />
               {capexCtx ? (
                 <div className="mb-3" data-dossier-capex>
                   <CapexContextRow
