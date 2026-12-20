@@ -1,6 +1,7 @@
 "use client";
 
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { openLeadTimeRecord } from "@/lib/leadTimeRecordOpen";
 import { PM_BODY, PM_FAINT, PM_INK, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { MarketLeadLag } from "@/lib/marketLeadLag";
@@ -101,8 +102,24 @@ export function LeadLagRadarStrip({
         <span className={isPaper ? "font-mono text-micro uppercase tracking-[0.1em]" : DESK_LABEL} style={isPaper ? { color: PM_FAINT } : undefined}>
           {title}
         </span>
-        <span className={`${DESK_NUM} shrink-0 text-micro`} style={isPaper ? { color: PM_FAINT } : undefined}>
-          <span className={isPaper ? "" : "text-cv-termMuted"}>{evaluations.length}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openLeadTimeRecord()}
+            data-leadlag-track-record
+            aria-haspopup="dialog"
+            aria-label={en ? "Open the lead-time track record" : "선행 적중 기록 창 열기"}
+            title={en ? "How far ahead of the news earlier signals fired" : "선행신호가 후속 속보보다 얼마나 먼저였는지 실측 로그"}
+            className={`shrink-0 rounded-[2px] border px-1.5 py-0.5 font-mono text-micro leading-none transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber ${
+              isPaper ? "" : "border-cv-termLine bg-cv-termBg text-cv-termText2"
+            }`}
+            style={isPaper ? { borderColor: PM_RULE, color: PM_FAINT } : undefined}
+          >
+            {en ? "Track record →" : "적중 기록 →"}
+          </button>
+          <span className={`${DESK_NUM} text-micro`} style={isPaper ? { color: PM_FAINT } : undefined}>
+            <span className={isPaper ? "" : "text-cv-termMuted"}>{evaluations.length}</span>
+          </span>
         </span>
       </div>
       <ul className={isPaper ? "" : "divide-y divide-cv-info/20"}>

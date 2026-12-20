@@ -78,6 +78,8 @@ import {
   runRetroactiveFollowups,
   syncRetroactiveFollowups,
 } from "./retroactiveFollowups";
+import { readLeadTimeRecord } from "./leadTimeRecord";
+import { unavailableLeadTimeRecord } from "../../../src/lib/leadTimeRecord";
 import {
   appendAisHistory,
   appendMilAdsbHistory,
@@ -1078,6 +1080,8 @@ const worker = {
             "GET /briefing-stats?key=daily-YYYY-MM-DD|weekly-YYYY-Www|monthly-YYYY-MM or ?tier=daily|weekly|monthly",
           dailyRanks:
             "GET /daily-ranks?date=YYYY-MM-DD&kind=theater|chokepoint&limit=5",
+          leadTimeRecord:
+            "GET /lead-time-record?limit=50 (public read of fired earlier signals vs follow-up news, anonymized)",
           track: "POST /track (Bearer INGEST_CRON_SECRET, D1-less hosts like Vercel forward here)",
           proFunnelStats:
             "GET /pro-funnel-stats?limit= (Bearer INGEST_CRON_SECRET; Pro 버튼 퍼널 ui_events 행)",
@@ -1253,6 +1257,30 @@ const worker = {
         return Response.json(
           { ok: false, error: error instanceof Error ? error.message : "evaluate failed" },
           { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/lead-time-record" && request.method === "GET") {
+      try {
+        const payload = await readLeadTimeRecord(env.DB, {
+          limit: url.searchParams.get("limit"),
+        });
+        // 발동 줄은 5분 크론이 쓴다 — 60초 캐시로 같은 표를 수십만이 열어도 D1 을 한 번만 읽는다
+        return new Response(JSON.stringify(payload), {
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "access-control-allow-origin": "*",
+            "cache-control": "public, max-age=60, stale-while-revalidate=120",
+          },
+        });
+      } catch {
+        return Response.json(
+          { ...unavailableLeadTimeRecord(), error: "unavailable" },
+          {
+            status: 503,
+            headers: { "cache-control": "no-store" },
+          },
         );
       }
     }
