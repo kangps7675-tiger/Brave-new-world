@@ -496,7 +496,8 @@ function dispatchSignals(officialRecords: unknown, now: number, lang: LeadLagLan
       source: r.agency || r.source,
       at: ts,
       tone: r.urgent === true ? "alert" : "normal",
-      weight: (r.urgent === true ? 45 : 30) + (badge === "BIS" ? 10 : badge === "DSCA" || badge === "DoD" ? 5 : 0),
+      // 2026-12-21 — 오래된 공식 보도자료가 실시간 실물 신호를 덮지 않게 기준 무게를 낮춘다.
+      weight: (r.urgent === true ? 26 : 14) + (badge === "BIS" ? 8 : badge === "DSCA" || badge === "DoD" ? 4 : 0),
       url: r.sourceUrl,
       recordId: r.id,
       badge,

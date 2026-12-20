@@ -179,10 +179,6 @@ function desk(props: {
   );
 }
 
-function count(haystack: string, needle: string): number {
-  return haystack.split(needle).length - 1;
-}
-
 function attr(html: string, id: string, name: string): string | null {
   const m = html.match(new RegExp(`data-desk-cat-tab="${id}"[^>]*${name}="(\\d+)"`));
   return m ? m[1] : null;

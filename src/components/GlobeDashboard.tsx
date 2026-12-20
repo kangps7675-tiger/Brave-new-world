@@ -185,7 +185,8 @@ import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
 import { FirstSignalHero } from "@/components/globe/FirstSignalHero";
 import { initialDeskInboxOpen, isDirectEntrySearch, showGlobeFirstSignalHero, showMobileFirstSignalHero } from "@/lib/firstScreenLayout";
-import type { FirstSignalHeroModel } from "@/lib/firstSignalHero";
+import { buildLiveSignalPriority, type FirstSignalHeroModel, type FirstSignalLivePriority, type HeroSignalFocus } from "@/lib/firstSignalHero";
+import { selectTraderTriggers, traderTriggerKindLabel } from "@/lib/traderGeopoliticalTriggers";
 import type { MobileMapSignalFocus } from "@/components/mobile/MobileMapTab";
 import { MarketMoversCard } from "@/components/globe/MarketMoversCard";
 import { useCrinkQuakes } from "@/components/globe/hooks/useCrinkQuakes";
@@ -3036,7 +3037,9 @@ export function GlobeDashboard({
    * 수신함 속보 ↔ 예측 마켓 연결. 수신함이 떠 있을 때만 목록을 받는다.
    * 붙은 속보는 수신함 맨 위로 올라가고, 카드에 「Polymarket 42%」 딱지가 붙는다.
    */
-  const deskMarketLinks = usePolymarketNewsLinks(deskItems, { enabled: deskInboxShown || crinkWatchOpen });
+  const deskMarketLinks = usePolymarketNewsLinks(deskItems, {
+    enabled: deskInboxShown || crinkWatchOpen || !landingCurtainActive,
+  });
 
   /** 딱지 아래 줄 — 그 마켓 보고서를 연다(사건 파일의 「추이 보기」와 같은 길) */
   const openDeskMarket = useCallback((marketId: string) => {
@@ -3103,6 +3106,39 @@ export function GlobeDashboard({
       unifiedFlyTo(focus.lat, focus.lng, 0.9);
     },
     [isPhoneUi, unifiedFlyTo],
+  );
+  /**
+   * 히어로 «실시간 시그널» — 2일 전 UN 보도자료보다 오늘 물리 이상치·예측시장 급등락·
+   * 트레이더 트리거를 먼저 띄운다(2026-12-21 실서버 지적).
+   */
+  const heroLivePriority = useMemo<FirstSignalLivePriority | null>(() => {
+    const now = Date.now();
+    const triggers = selectTraderTriggers(deskNewsPool, { now, limit: 3 });
+    const top = triggers[0];
+    return buildLiveSignalPriority({
+      items: liveDeskItems,
+      links: deskMarketLinks,
+      triggerCount: triggers.length,
+      triggerLabel: top ? traderTriggerKindLabel(top.kind, labelLanguage === "en" ? "en" : "ko") : null,
+      now,
+      lang: labelLanguage === "en" ? "en" : "ko",
+    });
+  }, [liveDeskItems, deskMarketLinks, deskNewsPool, labelLanguage]);
+  const handleGoToLiveSignal = useCallback(
+    (focus: HeroSignalFocus) => {
+      if (isPhoneUi) {
+        setMobileSignalFocus({
+          lat: focus.lat,
+          lng: focus.lng,
+          title: labelLanguage === "en" ? "Live signal" : "실시간 시그널",
+          subtitle: labelLanguage === "en" ? "physical anomaly" : "물리 이상치",
+        });
+        setMobileAppTab("map");
+        return;
+      }
+      unifiedFlyTo(focus.lat, focus.lng, 0.9);
+    },
+    [isPhoneUi, unifiedFlyTo, labelLanguage],
   );
 
   // 창을 다시 열면 권유는 끝 — 닫기 전에 떠 있던 단추가 뒤에서 살아나지 않게 지운다
@@ -7217,7 +7253,9 @@ export function GlobeDashboard({
       news={moverNews}
       variant="mobile"
       enabled={!landingCurtainActive && entryGate === null}
+      livePriority={heroLivePriority}
       onGoToSignal={handleGoToFirstSignal}
+      onGoToLive={handleGoToLiveSignal}
     />
   ) : null;
   const mobileFeedFocus =
@@ -7609,7 +7647,9 @@ export function GlobeDashboard({
               news={moverNews}
               variant="globe"
               enabled={!landingCurtainActive && entryGate === null}
+              livePriority={heroLivePriority}
               onGoToSignal={handleGoToFirstSignal}
+              onGoToLive={handleGoToLiveSignal}
             />
           </div>
         ) : null}

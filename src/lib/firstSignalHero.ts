@@ -15,6 +15,78 @@
 import { primarySubjectOf, type LeadLagLang, type LeadLagSignal, type LeadLagSignalKind } from "@/lib/marketLeadLag";
 import { subjectById } from "@/lib/polymarket/keywords";
 import { facilityFocusForSignalId } from "@/lib/facilityFocus";
+import type { StackItem } from "@/lib/incidentStack/build";
+import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
+import { formatPredictionMove, physicalMovesFromItems, predictionMovesFromLinks } from "@/lib/liveDesk/signalBoard";
+import { formatBaselineMultiple } from "@/lib/signalBaseline";
+
+/**
+ * PC 상단 히어로의 «실시간 시그널» 줄 — 정적 선행 피드(UN 보도자료 등)보다 먼저 뜬다.
+ * 실시간 물리 이상치(평시 대비 배수) · 예측시장 급등락 · 트레이더 선행 트리거 요약.
+ */
+export type FirstSignalLivePriority = {
+  kind: "physical" | "prediction" | "trigger";
+  kindLabel: string;
+  label: string;
+  detail: string;
+  ageLabel: string | null;
+  focus: HeroSignalFocus | null;
+  itemId: string | null;
+};
+
+export function buildLiveSignalPriority(input: {
+  items: readonly StackItem[];
+  links?: ReadonlyMap<string, NewsMarketLink> | null;
+  triggerCount?: number;
+  triggerLabel?: string | null;
+  now: number;
+  lang: LeadLagLang;
+}): FirstSignalLivePriority | null {
+  const en = input.lang === "en";
+  const physical = physicalMovesFromItems(input.items, 1)[0] ?? null;
+  const prediction = predictionMovesFromLinks(input.links, 1).find((row) => row.urgent) ?? null;
+  const physicalScore = physical ? Math.max(0, physical.multiple - 1) * 100 : 0;
+  const predictionScore = prediction ? Math.abs(prediction.change24h * 100) : 0;
+
+  if (physical && physicalScore >= predictionScore) {
+    const it = input.items.find((item) => item.id === physical.id);
+    const focus = it && Number.isFinite(it.lat) && Number.isFinite(it.lng) ? { lat: it.lat, lng: it.lng } : null;
+    return {
+      kind: "physical",
+      kindLabel: en ? "Physical anomaly" : "물리 이상치",
+      label: `${en ? "Physical anomaly" : "물리 이상치"} ${formatBaselineMultiple(physical.multiple)} · ${physical.title}`,
+      detail: en ? "vs peacetime baseline" : "평시 대비 배수",
+      ageLabel: signalAgeLabel(it?.at ?? null, input.now, en),
+      focus,
+      itemId: physical.id,
+    };
+  }
+  if (prediction) {
+    return {
+      kind: "prediction",
+      kindLabel: en ? "Prediction market move" : "예측시장 급등락",
+      label: `${en ? "Polymarket" : "폴리마켓"} ${formatPredictionMove(prediction.change24h)} · ${prediction.question}`,
+      detail: `${Math.round(prediction.probability * 100)}% · 24h`,
+      ageLabel: null,
+      focus: null,
+      itemId: prediction.id,
+    };
+  }
+  if (input.triggerCount && input.triggerCount > 0) {
+    return {
+      kind: "trigger",
+      kindLabel: en ? "Trader trigger" : "트레이더 트리거",
+      label: en
+        ? `${input.triggerCount} active trader trigger${input.triggerCount > 1 ? "s" : ""}${input.triggerLabel ? ` · ${input.triggerLabel}` : ""}`
+        : `활성 트레이더 트리거 ${input.triggerCount}건${input.triggerLabel ? ` · ${input.triggerLabel}` : ""}`,
+      detail: en ? "pre-positioning signal" : "사전준비 신호",
+      ageLabel: null,
+      focus: null,
+      itemId: null,
+    };
+  }
+  return null;
+}
 
 export type HeroSignalFocus = { lat: number; lng: number };
 
@@ -104,8 +176,22 @@ export function focusForSignal(signal: LeadLagSignal): HeroSignalFocus | null {
 }
 
 /**
+ * 히어로 점수 — 실시간 실물 신호(해협·에너지·전력·매크로·국채·속보)를 먼저, 공식 보도자료(dispatch)는
+ * 신선할 때만 위로. 2일 전 UN 보도자료가 오늘 물리 이상치·시장 급등 신호를 덮지 않게 한다(2026-12-21).
+ */
+function heroScore(sig: LeadLagSignal, now: number): number {
+  const ageH = typeof sig.at === "number" && Number.isFinite(sig.at) ? Math.max(0, (now - sig.at) / 3_600_000) : 48;
+  if (sig.kind === "dispatch") {
+    return sig.weight * (ageH <= 18 ? 0.75 : ageH <= 36 ? 0.4 : 0.2);
+  }
+  const fresh = ageH <= 6 ? 1 : ageH <= 24 ? 0.9 : ageH <= 72 ? 0.65 : 0.45;
+  const mult = sig.kind === "frontline" ? 1.15 : sig.kind === "chokepoint" || sig.kind === "energy" || sig.kind === "power" ? 1.1 : 1;
+  return sig.weight * mult * fresh;
+}
+
+/**
  * 신호 목록에서 히어로 1건을 고른다.
- * 순서는 `buildLeadLagSignals`와 같다 — 무게가 큰 것, 같으면 더 최근 것.
+ * 실시간 실물 신호 우선, 같으면 더 최근 것.
  */
 export function pickFirstSignalHero(
   signals: readonly LeadLagSignal[],
@@ -113,7 +199,7 @@ export function pickFirstSignalHero(
 ): FirstSignalHeroModel | null {
   if (!Array.isArray(signals) || signals.length === 0) return null;
   const top = [...signals].sort(
-    (a, b) => b.weight - a.weight || (b.at ?? 0) - (a.at ?? 0),
+    (a, b) => heroScore(b, args.now) - heroScore(a, args.now) || (b.at ?? 0) - (a.at ?? 0),
   )[0];
   if (!top) return null;
   const en = args.lang === "en";
