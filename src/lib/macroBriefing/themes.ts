@@ -1,4 +1,5 @@
 import { AIS_GATE_CENTERS } from "@/lib/cesiumAlerts";
+import { ECON_GENRE_FOCUS } from "@/lib/facilityFocus";
 import type { ChokepointId } from "@/lib/news/chokepointNews";
 import {
   economyGenreLabel,
@@ -157,44 +158,45 @@ const ECON_GENRE_FLY: Partial<
     chokepointId: "hormuz",
     layerHints: ["chokepoint", "gdelt"],
   },
+  // 도시 중심 대신 실제 핵심 시설 좌표 — 출처는 `@/lib/facilityFocus`
   chips: {
-    lat: 24.48,
-    lng: 119.5,
+    lat: ECON_GENRE_FOCUS.chips.lat,
+    lng: ECON_GENRE_FOCUS.chips.lng,
     altitude: 1.05,
     theater: "china-taiwan",
     layerHints: ["gdelt"],
   },
   tech: {
-    lat: 37.45,
-    lng: -122.12,
+    lat: ECON_GENRE_FOCUS.tech.lat,
+    lng: ECON_GENRE_FOCUS.tech.lng,
     altitude: 1.35,
     theater: "global",
     layerHints: ["gdelt"],
   },
   markets: {
-    lat: 40.75,
-    lng: -74.0,
+    lat: ECON_GENRE_FOCUS.markets.lat,
+    lng: ECON_GENRE_FOCUS.markets.lng,
     altitude: 1.25,
     theater: "global",
     layerHints: ["gdelt"],
   },
   macro: {
-    lat: 38.9,
-    lng: -77.04,
+    lat: ECON_GENRE_FOCUS.macro.lat,
+    lng: ECON_GENRE_FOCUS.macro.lng,
     altitude: 1.35,
     theater: "global",
     layerHints: ["gdelt"],
   },
   auto: {
-    lat: 35.5,
-    lng: 129.5,
+    lat: ECON_GENRE_FOCUS.auto.lat,
+    lng: ECON_GENRE_FOCUS.auto.lng,
     altitude: 1.55,
     theater: "korea",
     layerHints: ["gdelt"],
   },
   infra: {
-    lat: 1.35,
-    lng: 103.8,
+    lat: ECON_GENRE_FOCUS.infra.lat,
+    lng: ECON_GENRE_FOCUS.infra.lng,
     altitude: 1.45,
     theater: "southeast-asia",
     layerHints: ["gdelt"],

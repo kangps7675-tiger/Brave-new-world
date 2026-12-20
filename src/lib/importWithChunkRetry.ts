@@ -1,3 +1,5 @@
+import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
+
 const CHUNK_RETRY_MAX = 2;
 const CHUNK_RETRY_BASE_MS = 700;
 const CHUNK_RELOAD_KEY = "straitdesk-chunk-reload-v1";
@@ -34,7 +36,8 @@ export function importWithChunkRetry<T>(factory: () => Promise<T>): () => Promis
           try {
             if (sessionStorage.getItem(CHUNK_RELOAD_KEY) !== "1") {
               sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
-              window.location.reload();
+              // 청크 재시도 리로드도 쓰던 지구본 중이면 랜딩으로 튕기지 않는다(2026-12-20).
+              reloadPreservingGlobeSession();
               return new Promise(() => {});
             }
           } catch {

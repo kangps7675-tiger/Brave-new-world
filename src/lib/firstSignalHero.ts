@@ -14,6 +14,7 @@
 
 import { primarySubjectOf, type LeadLagLang, type LeadLagSignal, type LeadLagSignalKind } from "@/lib/marketLeadLag";
 import { subjectById } from "@/lib/polymarket/keywords";
+import { facilityFocusForSignalId } from "@/lib/facilityFocus";
 
 export type HeroSignalFocus = { lat: number; lng: number };
 
@@ -82,8 +83,14 @@ export function signalAgeLabel(at: number | null | undefined, now: number, en: b
   return en ? `${days}d ago` : `${days}일 전`;
 }
 
-/** 신호의 주체 핵심어에서 지도 좌표를 찾는다 — 없으면 null */
+/**
+ * 신호의 지도 좌표 — 없으면 null.
+ * 전력·EU 가스처럼 시설이 분명한 신호는 도시·국가 중심(주체 핵심어) 대신
+ * 실제 시설 좌표(`facilityFocusForSignalId`)를 먼저 쓴다.
+ */
 export function focusForSignal(signal: LeadLagSignal): HeroSignalFocus | null {
+  const facility = facilityFocusForSignalId(signal.id);
+  if (facility) return { lat: facility.lat, lng: facility.lng };
   const primary = primarySubjectOf(signal);
   if (primary) {
     const focus = subjectById(primary)?.focus;

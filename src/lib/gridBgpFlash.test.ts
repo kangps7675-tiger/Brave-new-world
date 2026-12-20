@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  POWER_FOCUS,
   createGridFlashTracker,
   ingestBgpFlash,
   ingestPowerGridFlash,
   type GridFlashTracker,
 } from "@/lib/gridBgpFlash";
+import { BGP_FOCUS } from "@/lib/facilityFocus";
+import { BGP_COUNTRIES } from "@/lib/bgpRouting";
 import { DEFAULT_POWER_THRESHOLDS, type PowerGridMarket, type PowerGridPayload } from "@/lib/powerGrid";
 import type { BgpCountrySnapshot, BgpRoutingPayload } from "@/lib/bgpRouting";
 
@@ -47,8 +50,8 @@ function country(over: Partial<BgpCountrySnapshot> = {}): BgpCountrySnapshot {
     code: "UA",
     nameKo: "우크라이나",
     nameEn: "Ukraine",
-    lat: 50.45,
-    lng: 30.52,
+    lat: BGP_FOCUS.UA.lat,
+    lng: BGP_FOCUS.UA.lng,
     observedAt: "2026-12-18T16:00:00.000Z",
     stepHours: 1,
     v4: 11500,
@@ -118,8 +121,12 @@ describe("전력 도매가 flash 전환 감지", () => {
     expect(input.title).toContain("£160.79/MWh");
     expect(input.title).toContain("£150 초과");
     expect(input.source).toBe("Elexon BMRS");
-    expect(input.lat).toBe(51.51);
-    expect(input.lng).toBe(-0.13);
+    // 도시 도심(런던 51.51, -0.13)이 아니라 실제 발전소 — 사이즈웰 B 원전
+    expect(input.lat).toBe(POWER_FOCUS.uk.lat);
+    expect(input.lng).toBe(POWER_FOCUS.uk.lng);
+    expect(input.lat).toBe(52.2145);
+    expect(input.lng).toBe(1.6189);
+    expect(input.physicalAnomaly?.factKo).toContain("사이즈웰 B 원전");
     // marketSurge 페이로드는 붙이지 않는다 — 겹침 차트가 전력 심볼을 모른다
     expect(input.marketSurge).toBeUndefined();
   });
@@ -155,7 +162,11 @@ describe("전력 도매가 flash 전환 감지", () => {
     const de = negative.inputs.find((i) => i.title.includes("독일"))!;
     expect(uk.title).toBe("영국 전력 도매가 마이너스 £-4.50/MWh");
     expect(de.title).toBe("독일 전력 도매가 24시간 +26.4% · €230.00/MWh");
-    expect(de.lat).toBe(51.16);
+    // 독일 중앙(51.16, 10.45)이 아니라 실제 발전소 — 노이라트 발전소
+    expect(de.lat).toBe(POWER_FOCUS.de.lat);
+    expect(de.lng).toBe(POWER_FOCUS.de.lng);
+    expect(de.lat).toBe(51.0375);
+    expect(de.physicalAnomaly?.factKo).toContain("노이라트 발전소");
     expect(de.source).toBe("SMARD");
   });
 
@@ -257,8 +268,9 @@ describe("BGP flash 전환 감지", () => {
     expect(input.title).toBe("우크라이나 BGP 프리픽스 감소 · 24시간 IPv4 -4.2% (-500개)");
     expect(input.source).toBe("RIPEstat");
     expect(input.category).toBe("flash");
-    expect(input.lat).toBe(50.45);
-    expect(input.lng).toBe(30.52);
+    expect(input.lat).toBe(BGP_FOCUS.UA.lat);
+    expect(input.lng).toBe(BGP_FOCUS.UA.lng);
+    expect(input.physicalAnomaly?.factKo).toContain("우크라텔레콤 데이터센터");
     expect(input.text).toContain("IPv4 11,500");
     expect(input.text).toContain("ASN 1,406");
   });
@@ -287,7 +299,7 @@ describe("BGP flash 전환 감지", () => {
       tracker,
       bgpPayload([
         country(),
-        country({ code: "TW", nameKo: "대만", nameEn: "Taiwan", lat: 25.03, lng: 121.56 }),
+        country({ code: "TW", nameKo: "대만", nameEn: "Taiwan", lat: BGP_FOCUS.TW.lat, lng: BGP_FOCUS.TW.lng }),
       ]),
       NOW,
     ).tracker;
@@ -299,8 +311,8 @@ describe("BGP flash 전환 감지", () => {
           code: "TW",
           nameKo: "대만",
           nameEn: "Taiwan",
-          lat: 25.03,
-          lng: 121.56,
+          lat: BGP_FOCUS.TW.lat,
+          lng: BGP_FOCUS.TW.lng,
           alerts: ["asn-change"],
           asnsChange24h: { delta: -14, pct: -3.2 },
           asnsStep: { delta: -14, pct: -3.2 },
@@ -329,5 +341,36 @@ describe("BGP flash 전환 감지", () => {
       NOW + 600_000,
     );
     expect(drop.inputs).toHaveLength(1);
+  });
+});
+
+describe("시설 초점 좌표 — 도시 도심 대신 실제 인프라", () => {
+  it("영국·독일 전력 도매가 초점은 도시 중심이 아니라 실제 발전소다", () => {
+    expect(POWER_FOCUS.uk).toMatchObject({ lat: 52.2145, lng: 1.6189, nameKo: "사이즈웰 B 원전" });
+    expect(POWER_FOCUS.de).toMatchObject({ lat: 51.0375, lng: 6.6161, nameKo: "노이라트 발전소" });
+    // 예전 런던 도심·독일 중앙 좌표가 남아 있지 않다
+    expect(POWER_FOCUS.uk).not.toMatchObject({ lat: 51.51, lng: -0.13 });
+    expect(POWER_FOCUS.de).not.toMatchObject({ lat: 51.16, lng: 10.45 });
+    for (const f of [POWER_FOCUS.uk, POWER_FOCUS.de]) {
+      expect(f.nameKo.trim().length).toBeGreaterThan(0);
+      expect(f.nameEn.trim().length).toBeGreaterThan(0);
+      expect(f.source.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("BGP 감시 국가 좌표는 각국의 핵심 통신 거점(BGP_FOCUS)과 같다", () => {
+    expect(BGP_COUNTRIES).toHaveLength(6);
+    for (const c of BGP_COUNTRIES) {
+      expect({ lat: c.lat, lng: c.lng }).toEqual({ lat: BGP_FOCUS[c.code].lat, lng: BGP_FOCUS[c.code].lng });
+      expect(BGP_FOCUS[c.code].nameKo.trim().length).toBeGreaterThan(0);
+      expect(BGP_FOCUS[c.code].source.trim().length).toBeGreaterThan(0);
+    }
+    // 예전 수도 도심 좌표가 남아 있지 않다
+    expect(BGP_FOCUS.UA).not.toMatchObject({ lat: 50.45, lng: 30.52 });
+    expect(BGP_FOCUS.IR).not.toMatchObject({ lat: 35.69, lng: 51.39 });
+    expect(BGP_FOCUS.TW).not.toMatchObject({ lat: 25.03, lng: 121.56 });
+    expect(BGP_FOCUS.IL).not.toMatchObject({ lat: 31.77, lng: 35.21 });
+    expect(BGP_FOCUS.RU).not.toMatchObject({ lat: 55.75, lng: 37.62 });
+    expect(BGP_FOCUS.PS).not.toMatchObject({ lat: 31.95, lng: 35.23 });
   });
 });

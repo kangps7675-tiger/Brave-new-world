@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
+  AUTO_RELOAD_ENTER_KEY,
   GLOBE_VISITED_KEY,
+  armAutoReloadEnter,
+  consumeAutoReloadEnter,
   decideLandingCurtain,
   detectMobileScreen,
+  hasAutoReloadEnter,
   hasDeepLinkHash,
   hasSharedLinkParams,
   isDeepLinkPath,
@@ -11,7 +15,9 @@ import {
   landingCurtainDecision,
   markGlobeVisited,
   readGlobeVisited,
+  resetAutoReloadEnterForTest,
   type LandingCurtainInput,
+  type SessionStorageLike,
   type WebStorageLike,
 } from "@/lib/landingCurtainPolicy";
 
@@ -281,5 +287,86 @@ describe("landingCurtainPolicy — SSR·hydration 안전", () => {
 
   it("기형 쿼리 문자열에도 던지지 않는다", () => {
     expect(() => decideLandingCurtain(firstVisit({ search: "????&&==&%zz" }))).not.toThrow();
+  });
+});
+
+/** sessionStorage 대역 — getItem/setItem/removeItem. */
+function fakeSession(initial: Record<string, string> = {}): SessionStorageLike & { dump: () => Record<string, string> } {
+  const map = new Map<string, string>(Object.entries(initial));
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+    removeItem: (key: string) => {
+      map.delete(key);
+    },
+    dump: () => Object.fromEntries(map),
+  };
+}
+
+afterEach(() => {
+  resetAutoReloadEnterForTest();
+});
+
+describe("landingCurtainPolicy — 세션 중 자동 리로드 복귀", () => {
+  it("자동 리로드로 돌아온 페이지는 랜딩을 다시 세우지 않는다", () => {
+    expect(decideLandingCurtain(firstVisit({ autoReloadReturn: true }))).toEqual({
+      show: false,
+      reason: "auto-reload-return",
+    });
+    expect(decideLandingCurtain(firstVisit({ autoReloadReturn: true, returningVisitor: true })).reason).toBe(
+      "auto-reload-return",
+    );
+  });
+
+  it("?landing=1 강제 다시 보기와 ?landing=0 점검 스위치는 기존 정책이 이긴다", () => {
+    expect(decideLandingCurtain(firstVisit({ autoReloadReturn: true, search: "?landing=1" }))).toEqual({
+      show: true,
+      reason: "forced",
+    });
+    expect(decideLandingCurtain(firstVisit({ autoReloadReturn: true, search: "?landing=0" }))).toEqual({
+      show: false,
+      reason: "landing-off",
+    });
+  });
+
+  it("표식을 세우면 한 번 소비되고, 그 다음 판단은 다시 랜딩을 세운다", () => {
+    const session = fakeSession();
+    expect(hasAutoReloadEnter(session)).toBe(false);
+    armAutoReloadEnter(session);
+    expect(session.dump()[AUTO_RELOAD_ENTER_KEY]).toBe("1");
+    expect(hasAutoReloadEnter(session)).toBe(true);
+    expect(consumeAutoReloadEnter(session, 1_000)).toBe(true);
+    // 단회성 — 저장소에서 지워졌고, 시간이 지난 뒤의 판단은 false
+    expect(session.dump()[AUTO_RELOAD_ENTER_KEY]).toBeUndefined();
+    resetAutoReloadEnterForTest();
+    expect(consumeAutoReloadEnter(session, 5_000)).toBe(false);
+  });
+
+  it("같은 페이지 로드에서 곧바로 다시 물어도(StrictMode 효과 두 번) 계속 true다", () => {
+    const session = fakeSession({ [AUTO_RELOAD_ENTER_KEY]: "1" });
+    expect(consumeAutoReloadEnter(session, 1_000)).toBe(true);
+    expect(consumeAutoReloadEnter(session, 1_500)).toBe(true);
+  });
+
+  it("저장소가 없거나 막혀 있으면 표식을 세우지도, 읽지도 못한다 (throw 없음)", () => {
+    expect(hasAutoReloadEnter(null)).toBe(false);
+    expect(consumeAutoReloadEnter(null, 1_000)).toBe(false);
+    expect(() => armAutoReloadEnter(null)).not.toThrow();
+    const broken: SessionStorageLike = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+      removeItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(() => armAutoReloadEnter(broken)).not.toThrow();
+    expect(hasAutoReloadEnter(broken)).toBe(false);
+    expect(consumeAutoReloadEnter(broken, 1_000)).toBe(false);
   });
 });

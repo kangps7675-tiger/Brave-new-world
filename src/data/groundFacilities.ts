@@ -193,6 +193,26 @@ const CURATED_POWER_HUBS: ReadonlyArray<{
   { id: "gerd-nile", nameKo: "그랜드 에티오피아 르네상스 댐", nameEn: "Grand Ethiopian Renaissance Dam", lat: 11.2144, lng: 35.0925, country: "ET" },
 ];
 
+/**
+ * 2026-12-20 위키백과·OpenStreetMap 공개 좌표로 확인한 전력·가스 핵심 거점.
+ * `@/lib/facilityFocus`의 POWER_FOCUS(독일)·EU_GAS_FOCUS가 이 좌표를 가리킨다.
+ */
+const CURATED_GRID_ENERGY_SITES: ReadonlyArray<{
+  id: string;
+  kind: "power" | "energy";
+  nameKo: string;
+  nameEn: string;
+  lat: number;
+  lng: number;
+  country: string;
+  typeLabelKo: string;
+  typeLabelEn: string;
+  source: string;
+}> = [
+  { id: "neurath-power", kind: "power", nameKo: "노이라트 발전소", nameEn: "Neurath Power Station", lat: 51.0375, lng: 6.6161, country: "DE", typeLabelKo: "갈탄화력발전소 (RWE)", typeLabelEn: "Lignite power station (RWE)", source: "Wikipedia coordinates (2026-12-20)" },
+  { id: "rehden-gas-storage", kind: "energy", nameKo: "레덴 가스 저장고", nameEn: "Rehden gas storage", lat: 52.6156531, lng: 8.492527, country: "DE", typeLabelKo: "지하 가스 저장고 (SEFE Storage)", typeLabelEn: "Underground gas storage (SEFE Storage)", source: "OpenStreetMap node (2026-12-20)" },
+];
+
 const ENERGY_STRIKE_KINDS = new Set<EnergyFacilityKind>([
   "refinery",
   "lng-terminal",
@@ -517,6 +537,20 @@ export function buildGroundFacilities(): GroundFacility[] {
       typeLabelKo: "수력 발전 허브",
       typeLabelEn: "Hydro power hub",
       source: "OSM Nominatim (2026-12-20)",
+    });
+  }
+  for (const c of CURATED_GRID_ENERGY_SITES) {
+    push({
+      id: `grid:${c.id}`,
+      kind: c.kind,
+      nameKo: c.nameKo,
+      nameEn: c.nameEn,
+      lat: c.lat,
+      lng: c.lng,
+      country: c.country,
+      typeLabelKo: c.typeLabelKo,
+      typeLabelEn: c.typeLabelEn,
+      source: c.source,
     });
   }
 

@@ -77,6 +77,30 @@ describe("focusForSignal — 지구본이 날아갈 좌표", () => {
     expect(focusForSignal(sig())).toEqual({ lat: 26.6, lng: 56.3 });
   });
 
+  it("전력·EU 가스 신호는 도시·국가 중심이 아니라 실제 시설 좌표로 간다", () => {
+    const uk = sig({
+      id: "power:uk",
+      kind: "power",
+      tags: ["united-kingdom", "europe"],
+      subjects: ["united-kingdom", "europe"],
+    });
+    expect(focusForSignal(uk)).toEqual({ lat: 52.2145, lng: 1.6189 });
+    const de = sig({
+      id: "power:de",
+      kind: "power",
+      tags: ["germany", "europe"],
+      subjects: ["germany", "europe"],
+    });
+    expect(focusForSignal(de)).toEqual({ lat: 51.0375, lng: 6.6161 });
+    const gas = sig({
+      id: "energy:eu-gas",
+      kind: "energy",
+      tags: ["europe", "germany", "france", "italy", "netherlands"],
+      subjects: ["europe", "germany", "france", "italy", "netherlands"],
+    });
+    expect(focusForSignal(gas)).toEqual({ lat: 52.6156531, lng: 8.492527 });
+  });
+
   it("속보(전선) 신호는 주체 핵심어의 좌표를 쓴다", () => {
     const frontline = sig({
       id: "frontline:1",
