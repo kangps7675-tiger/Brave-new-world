@@ -49,6 +49,7 @@ import {
   normalizeTraderMailPlan,
   parseWatchlist,
   renderTraderTerminalMail,
+  terminalMetrics,
   traderPlanAtLeast,
   type TraderDeepReportRef,
   type TraderMailPlan,
@@ -745,6 +746,9 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       ? renderTraderTerminalMail(terminalIntel.en, { plan: "free", lang: "en", publicBase: base, now })
       : null;
     const traderHasContent = Boolean(probeLeadKo || probeLeadEn);
+    // 상단 핵심 지표 4칸 스트립 — 트레이더 인텔의 실제 시세에서 가져온다(숫자를 지어내지 않는다)
+    const koMetrics = terminalIntel.ko ? terminalMetrics(terminalIntel.ko, "ko") : undefined;
+    const enMetrics = terminalIntel.en ? terminalMetrics(terminalIntel.en, "en") : undefined;
 
     // 실을 내용이 있는지 먼저 확인한다 — 빈 브리핑으로 발송을 시작하지 않는다.
     const koProbe = koLoaded.brief
@@ -755,6 +759,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           primarySources: koLoaded.primarySources,
           unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
           now,
+          metrics: koMetrics,
           leading: probeLeadKo ? [probeLeadKo] : undefined,
         })
       : null;
@@ -764,6 +769,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           publicBase: base,
           unsubscribeUrl: emailActionUrl(base, "unsubscribe", "0".repeat(64)),
           now,
+          metrics: enMetrics,
           leading: probeLeadEn ? [probeLeadEn] : undefined,
         })
       : null;
@@ -917,6 +923,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
           primarySources: koLoaded.primarySources,
           unsubscribeUrl: unsub,
           now,
+          metrics: koMetrics,
           leading: lead,
           sections,
         });
@@ -925,7 +932,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
         // 그 언어로 번역해 둔 판이 있으면 그것으로 — 같은 날 같은 언어는 한 번만 번역한 본문을 나눠 쓴다
         const plan = localePlans.get(subLang);
         if (plan) {
-          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now, leading: lead, sections });
+          mail = renderLocaleBriefMail({ plan, publicBase: base, unsubscribeUrl: unsub, now, metrics: enMetrics, leading: lead, sections });
           if (mail) sentLang = subLang;
         }
         if (!mail) {
@@ -935,6 +942,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
             publicBase: base,
             unsubscribeUrl: unsub,
             now,
+            metrics: enMetrics,
             leading: lead,
             sections,
           });
@@ -1093,13 +1101,14 @@ export async function sendWelcomeBriefing(
     options.traderBriefEnabled === false
       ? null
       : await loadTraderTerminalRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
-  const traderRendered = terminalRaw
-    ? renderTraderTerminalMail(
-        buildTraderTerminalIntel(terminalRaw, { lang: mailLang, now, publicBase: base }),
-        { plan: "free", lang: mailLang, publicBase: base, now },
-      )
+  const traderIntel = terminalRaw
+    ? buildTraderTerminalIntel(terminalRaw, { lang: mailLang, now, publicBase: base })
+    : null;
+  const traderRendered = traderIntel
+    ? renderTraderTerminalMail(traderIntel, { plan: "free", lang: mailLang, publicBase: base, now })
     : null;
   const leading = traderRendered ? [traderRendered] : undefined;
+  const welcomeMetrics = traderIntel ? terminalMetrics(traderIntel, mailLang) : undefined;
 
   // 2) 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협) — 정기 발송과 같은 순서.
   const sections: { text: string; html: string }[] = [];
@@ -1126,6 +1135,7 @@ export async function sendWelcomeBriefing(
         primarySources: loaded.primarySources,
         unsubscribeUrl: unsub,
         now,
+        metrics: welcomeMetrics,
         leading,
         sections,
       });
@@ -1134,11 +1144,11 @@ export async function sendWelcomeBriefing(
       if (apiKey && needsTranslation(subLang)) {
         const plan = buildLocalePlan(loaded.brief, now, subLang);
         const translated = plan ? await translateLocalePlan(plan, { apiKey, model: options.translation?.model, fetchImpl }) : null;
-        if (translated) mail = renderLocaleBriefMail({ plan: translated, publicBase: base, unsubscribeUrl: unsub, now, leading, sections });
+        if (translated) mail = renderLocaleBriefMail({ plan: translated, publicBase: base, unsubscribeUrl: unsub, now, metrics: welcomeMetrics, leading, sections });
         else if (plan) log(`welcome locale translation unavailable (${subLang}) — sending English`);
       }
       if (!mail) {
-        mail = buildGlobalBriefMail({ brief: loaded.brief, publicBase: base, unsubscribeUrl: unsub, now, leading, sections });
+        mail = buildGlobalBriefMail({ brief: loaded.brief, publicBase: base, unsubscribeUrl: unsub, now, metrics: welcomeMetrics, leading, sections });
       }
     }
   }

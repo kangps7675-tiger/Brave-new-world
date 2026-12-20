@@ -83,6 +83,24 @@ describe("이메일 다이제스트", () => {
     expect(d.html).toContain("&lt;b&gt;x&lt;/b&gt;");
   });
 
+  it("해상 요약 메일도 같은 머리말·분야 머리·다크 테마로 나간다", () => {
+    const d = buildDigest(
+      {
+        incidents: [{ source: "UKMTO", title: "공격 · 유조선", place: "아덴만", occurredAt: "2026-10-18T09:10:00Z" }],
+        quotes: [],
+        unsubscribeUrl: "https://w.example/email/unsubscribe?token=abc",
+        now: NOW,
+      },
+      "ko",
+    )!;
+    expect(d.html).toContain("cv-headlineTitle");
+    expect(d.html).toContain("해상 안보 요약");
+    expect(d.html).toContain("cv-catHead");
+    expect(d.html).toContain("■");
+    expect(d.html).toContain("background:#111827");
+    expect(d.html).not.toContain("#ffffff");
+  });
+
   it("확인 메일에는 확인 링크만 있고, 누르기 전에는 발송되지 않는다고 적는다", () => {
     const d = buildConfirmMail({ confirmUrl: `https://w.example/email/confirm?token=abc` }, "ko");
     expect(d.subject).toContain("확인해 주세요");
@@ -92,16 +110,18 @@ describe("이메일 다이제스트", () => {
     expect(d.text).not.toContain("시세가 아니라");
   });
 
-  it("확인 메일은 라이트 카드·남색 잉크와 누를 수 있는 버튼, 맨주소·플레인 텍스트를 함께 준다", () => {
+  it("확인 메일은 다크 가독성 테마와 누를 수 있는 버튼, 맨주소·플레인 텍스트를 함께 준다", () => {
     const mail = (lang: "ko" | "en") =>
       buildConfirmMail({ confirmUrl: "https://w.example/email/confirm?token=abc" }, lang);
     for (const lang of ["ko", "en"] as const) {
       const d = mail(lang);
-      // 테마 토큰(라이트 카드·남색 잉크·실선·터미널 헤더)을 그대로 쓴다 — 날것의 <a> 한 줄이 아니다
-      expect(d.html).toContain("#ffffff");
-      expect(d.html).toContain("#0f172a");
-      expect(d.html).toContain("#e2e8f0");
+      // 테마 토큰(다크 바탕·고대비 잉크·실선·터미널 헤더)을 그대로 쓴다 — 날것의 <a> 한 줄이 아니다
+      expect(d.html).toContain("#0b0f17");
+      expect(d.html).toContain("#111827");
+      expect(d.html).toContain("#f8fafc");
+      expect(d.html).toContain("#334155");
       expect(d.html).toContain("#02040a");
+      expect(d.html).not.toContain("#ffffff");
       // 버튼은 <a>로 만들고, 좁은 화면·다크 모드 규칙을 같이 넣는다
       expect(d.html).toMatch(/<a href="https:\/\/w\.example\/email\/confirm\?token=abc"[^>]*class="cv-cta"/);
       expect(d.html).toContain("@media (prefers-color-scheme: dark)");

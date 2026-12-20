@@ -33,7 +33,7 @@ import {
   randomToken,
   type DigestLang,
 } from "../../../src/lib/emailDigest";
-import { C, EMAIL_CSS, FONT, a, mailBand } from "../../../src/lib/emailTheme";
+import { C, EMAIL_CSS, FONT, a, mailBand, mailShell } from "../../../src/lib/emailTheme";
 import { sendMail } from "./emailSub";
 import { sendPushToSubscription } from "./push";
 
@@ -742,19 +742,20 @@ export function renderConditionalAlertEmail(input: {
     `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">` +
-    `<meta name="color-scheme" content="light dark"><title>${escapeHtml(message.emailSubject)}</title>` +
-    `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#eef2f7!important}}</style></head>` +
+    `<meta name="color-scheme" content="dark only"><meta name="supported-color-schemes" content="dark only"><title>${escapeHtml(message.emailSubject)}</title>` +
+    `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#0b0f17!important}}</style></head>` +
     `<body style="margin:0;background:${C.page};font-family:${FONT}">` +
-    `<main style="max-width:34rem;margin:0 auto;padding:20px 8px 44px">` +
-    `<div ${a("frame")}>` +
-    `${mailBand("CONDITIONAL ALERT", dateLabel)}` +
-    `<div ${a("body")}>` +
-    `<h1 ${a("mailTitle")}>${escapeHtml(rule.label)}</h1>` +
-    `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +
-    `<div ${a("sumBox")}><div ${a("sumTitle")}>${ko ? "지금 판정" : "Verdict now"}</div>${rows}</div>` +
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}>` +
-    `<a href="${escapeHtml(publicBase)}" ${a("cta")}>${escapeHtml(openLabel)} →</a></td></tr></table>` +
-    `</div></div>` +
+    `<main style="max-width:600px;margin:0 auto;padding:20px 8px 44px">` +
+    mailShell(
+      `${mailBand("CONDITIONAL ALERT", dateLabel)}` +
+        `<div ${a("body")}>` +
+        `<h1 ${a("mailTitle")}>${escapeHtml(rule.label)}</h1>` +
+        `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +
+        `<div ${a("sumBox")}><div ${a("sumTitle")}>${ko ? "지금 판정" : "Verdict now"}</div>${rows}</div>` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}>` +
+        `<a href="${escapeHtml(publicBase)}" ${a("cta")}>${escapeHtml(openLabel)} →</a></td></tr></table>` +
+        `</div>`,
+    ) +
     `<p ${a("foot")}>${escapeHtml(foot)}</p>` +
     `<p ${a("note")}><a href="${escapeHtml(unsubscribeUrl)}" ${a("sumLink")}>${escapeHtml(unsubLabel)}</a></p>` +
     `</main></body></html>`;
@@ -769,7 +770,7 @@ export function renderConditionalAlertEmail(input: {
   return { subject: message.emailSubject, html, text };
 }
 
-/** 해지 링크를 바로 연 사람에게 보여 주는 쪽지 — 메일과 같은 터미널 헤더 + 라이트 카드 */
+/** 해지 링크를 바로 연 사람에게 보여 주는 쪽지 — 메일과 같은 터미널 헤더 + 다크 가독성 카드 */
 export function renderConditionalUnsubscribePage(result: ConditionalUnsubscribeResult): string {
   const ko = result.lang === "ko";
   const title =
@@ -792,13 +793,15 @@ export function renderConditionalUnsubscribePage(result: ConditionalUnsubscribeR
     `<!doctype html><html lang="${ko ? "ko" : "en"}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">` +
-    `<meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} · VerdictGlobe</title>` +
-    `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#eef2f7!important}}</style></head>` +
+    `<meta name="color-scheme" content="dark only"><meta name="supported-color-schemes" content="dark only"><title>${escapeHtml(title)} · VerdictGlobe</title>` +
+    `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#0b0f17!important}}</style></head>` +
     `<body style="margin:0;background:${C.page};font-family:${FONT}">` +
-    `<main style="max-width:34rem;margin:0 auto;padding:28px 16px 56px"><div ${a("frame")}>` +
-    `${mailBand("CONDITIONAL ALERTS", ko ? "수신 해지" : "Unsubscribe")}` +
-    `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
-    `<p ${a("mailLead")}>${escapeHtml(body)}</p></div></div>` +
+    `<main style="max-width:600px;margin:0 auto;padding:20px 8px 44px">` +
+    mailShell(
+      `${mailBand("CONDITIONAL ALERTS", ko ? "수신 해지" : "Unsubscribe")}` +
+        `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
+        `<p ${a("mailLead")}>${escapeHtml(body)}</p></div>`,
+    ) +
     `<p ${a("foot")}>${ko ? "VerdictGlobe · 교차 조건 경보" : "VerdictGlobe · conditional alerts"}</p>` +
     `</main></body></html>`
   );

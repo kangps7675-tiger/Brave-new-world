@@ -370,7 +370,7 @@ describe("크론 판정·발송", () => {
     expect(mail.to).toEqual(["trader@example.com"]);
     expect(mail.subject).toContain("조건 발동");
     expect(mail.html).toContain("#02040a"); // 다크 터미널 헤더
-    expect(mail.html).toContain("#ffffff"); // 라이트 카드
+    expect(mail.html).toContain("#111827"); // 다크 가독성 카드
     expect(mail.html).toContain("호르무즈 봉쇄 신호");
     expect(mail.html).toContain("−41.2%");
     expect(mail.html).toContain("58.0%");

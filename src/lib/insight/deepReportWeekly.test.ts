@@ -91,9 +91,10 @@ describe("요일별 정기 심층 보고서 — 이메일 모양 (1번 시안)",
     expect(mail.html).toContain("background:#02040a");
     expect(mail.html).toContain(">VERDICTGLOBE<");
     expect(mail.html).toContain(">WEEKLY INTEL<");
-    // 라이트 카드 본문
-    expect(mail.html).toContain("background:#ffffff");
-    expect(mail.html).toContain("#0f172a");
+    // 가독성 다크 본문 — #111827 바탕에 #f8fafc 제목
+    expect(mail.html).toContain("background:#111827");
+    expect(mail.html).toContain("#f8fafc");
+    expect(mail.html).toContain("cv-headlineTitle");
     // CTA — 실시간 호가창·고래 알림 터미널
     expect(mail.html).toContain('href="https://site.test/?enter=1"');
     expect(mail.html).toContain("실시간 호가창·고래 알림 터미널 열기");

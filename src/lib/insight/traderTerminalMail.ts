@@ -5,6 +5,7 @@ import { whaleMoney } from "../polymarket/spikeTrigger";
 import type { PolymarketMarket, PolymarketWhalesPayload } from "../polymarket/types";
 import { announcementDayMs, ANNOUNCEMENT_CALENDAR } from "../announcementCalendar";
 import { MAJOR_SCHEDULES } from "../../data/majorSchedules";
+import { scheduleSection, type MailMetric } from "../emailLayout";
 import {
   buildLeadLagSignals,
   deltaPpLabel,
@@ -152,8 +153,12 @@ export type CalendarRow = {
   date: string;
   dateLabel: string;
   daysAway: number;
+  /** 분류 라벨 — 금리 결정 · 물가 · 고용 · 선거 · 의회 */
+  category: string;
   title: string;
   detail: string;
+  /** 관전 포인트 1문장 — 이 일정에서 무엇을 볼지 */
+  watch: string;
   sourceUrl: string | null;
 };
 
@@ -468,6 +473,58 @@ function parseSensorSummary(raw: TraderTerminalRaw): SensorSummary {
 
 /* ───────────────────────── 리스크 캘린더 ───────────────────────── */
 
+/** 일정 분류와 관전 포인트 1문장 — 숫자가 아니라 「무엇을 볼지」만 적는다 */
+const CAL_META: Record<string, { ko: { cat: string; watch: string }; en: { cat: string; watch: string } }> = {
+  fomc: {
+    ko: { cat: "금리 결정", watch: "결정문과 기자회견이 다음 회의 금리 경로에 어떤 신호를 주는지" },
+    en: { cat: "Rate decision", watch: "What the statement and press conference signal for the next rate move" },
+  },
+  cpi: {
+    ko: { cat: "물가", watch: "근원 물가의 방향이 금리 경로 기대를 바꾸는지" },
+    en: { cat: "Inflation", watch: "Whether core inflation shifts rate-path expectations" },
+  },
+  nfp: {
+    ko: { cat: "고용", watch: "고용 증가와 실업률이 금리 인하 기대에 주는 신호" },
+    en: { cat: "Jobs", watch: "What payrolls and unemployment signal for rate-cut expectations" },
+  },
+  pce: {
+    ko: { cat: "물가", watch: "연준이 보는 물가 지표가 2% 목표로 향하는지" },
+    en: { cat: "Inflation", watch: "Whether the Fed's preferred inflation gauge moves toward the 2% target" },
+  },
+  ecb: {
+    ko: { cat: "금리 결정", watch: "유로 지역 금리 결정과 에너지·성장 전망에 대한 발언" },
+    en: { cat: "Rate decision", watch: "The euro-area rate decision and comments on energy and growth" },
+  },
+  boj: {
+    ko: { cat: "금리 결정", watch: "일본 금리 정상화 속도와 엔화·국채 금리 반응" },
+    en: { cat: "Rate decision", watch: "The pace of BOJ normalisation and the yen/JGB yield reaction" },
+  },
+  opec: {
+    ko: { cat: "원자재", watch: "감산·증산 합의가 유가와 해운 리스크 프리미엄에 주는 영향" },
+    en: { cat: "Energy", watch: "How supply decisions affect oil and shipping risk premium" },
+  },
+  election: {
+    ko: { cat: "선거", watch: "결과가 정권·정책 방향과 지정학 리스크를 바꾸는지" },
+    en: { cat: "Election", watch: "Whether the result changes policy direction and geopolitical risk" },
+  },
+  congress: {
+    ko: { cat: "의회", watch: "회의에서 나오는 정책·법안 신호" },
+    en: { cat: "Congress", watch: "Policy and legislative signals from the session" },
+  },
+  parliament: {
+    ko: { cat: "의회", watch: "회의에서 나오는 정책·법안 신호" },
+    en: { cat: "Parliament", watch: "Policy and legislative signals from the session" },
+  },
+};
+
+function calMeta(kind: string, lang: "ko" | "en"): { cat: string; watch: string } {
+  const entry = CAL_META[kind];
+  if (entry) return entry[lang];
+  return lang === "ko"
+    ? { cat: "일정", watch: "이 일정이 관련 자산과 예측시장 확률에 반영되는지" }
+    : { cat: "Calendar", watch: "Whether the event shows up in related assets and prediction-market odds" };
+}
+
 /** 오늘과 앞으로 7일의 거시 발표(공식 일정)와 주요 정치 일정 — 새 API 없이 앱이 가진 일정표만 쓴다 */
 export function buildRiskCalendar(
   now: number,
@@ -483,13 +540,16 @@ export function buildRiskCalendar(
     if (!Number.isFinite(ms)) continue;
     const daysAway = Math.round((ms - todayMs) / DAY);
     if (daysAway < 0 || daysAway > 7) continue;
+    const meta = calMeta(ev.kind, lang);
     items.push({
       id: ev.id,
       date: ev.date,
       dateLabel: kstDateLabel(ev.date, lang),
       daysAway,
+      category: meta.cat,
       title: ko ? ev.label.ko : ev.label.en,
       detail: daysAway === 0 ? (ko ? "오늘" : "Today") : ko ? `${daysAway}일 뒤` : `in ${daysAway}d`,
+      watch: meta.watch,
       sourceUrl: null,
     });
   }
@@ -500,11 +560,13 @@ export function buildRiskCalendar(
     if (!Number.isFinite(ms)) continue;
     const daysAway = Math.round((ms - todayMs) / DAY);
     if (daysAway < 0 || daysAway > 7) continue;
+    const meta = calMeta(sched.kind, lang);
     items.push({
       id: sched.id,
       date: sched.start,
       dateLabel: kstDateLabel(sched.start, lang),
       daysAway,
+      category: meta.cat,
       title: ko ? sched.titleKo : sched.titleEn,
       detail:
         daysAway === 0
@@ -514,6 +576,7 @@ export function buildRiskCalendar(
           : ko
             ? `${daysAway}일 뒤`
             : `in ${daysAway}d`,
+      watch: meta.watch,
       sourceUrl: /^https?:\/\//i.test(sched.sourceUrl) ? sched.sourceUrl : null,
     });
   }
@@ -527,6 +590,70 @@ export function buildRiskCalendar(
     state: items.length > 0 ? "ok" : "empty",
     weeklyEdition: kstWeekday(now) === 1,
   };
+}
+
+/* ───────────────────────── 대체 일정 칸(트레이더 노트가 없을 때) ───────────────────────── */
+
+/**
+ * 오늘·이번 주 주요 일정만 따로 그린다 — 트레이더 자료를 전부 못 받은 날에도
+ * 브리핑 메일에 「주요 일정」 칸이 비지 않게 한다. 날짜·분류 라벨 + 굵은 제목 + 관전 포인트 1문장.
+ */
+export function renderScheduleFromCalendar(now: number, lang: "ko" | "en"): { html: string; text: string } {
+  const cal = buildRiskCalendar(now, lang);
+  if (cal.state !== "ok") return { html: "", text: "" };
+  const ko = lang === "ko";
+  const toItem = (row: CalendarRow) => ({
+    dateLabel: `${row.dateLabel} · ${row.detail}`,
+    category: row.category,
+    title: row.title,
+    watch: row.watch,
+    href: row.sourceUrl ?? undefined,
+  });
+  const watchLabel = ko ? "관전 포인트" : "Watch";
+  const html: string[] = [];
+  const text: string[] = [];
+  const block = (heading: string, rows: CalendarRow[]) => {
+    if (rows.length === 0) return;
+    html.push(scheduleSection(heading, rows.map(toItem), { watchLabel }));
+    text.push(`■ ${heading}`);
+    for (const row of rows) {
+      text.push(`- ${row.dateLabel} · ${row.category} · ${row.title} (${row.detail}) — ${watchLabel}: ${row.watch}${row.sourceUrl ? ` ${row.sourceUrl}` : ""}`);
+    }
+  };
+  block(ko ? "오늘 주요 일정" : "Today's schedule", cal.today);
+  block(ko ? "이번 주 주요 일정" : "This week's schedule", cal.week);
+  return { html: html.join(""), text: text.join("\n") };
+}
+
+/* ───────────────────────── 핵심 지표 4칸 ───────────────────────── */
+
+/**
+ * 상단 핵심 지표 4칸 스트립 — 구조적 노출 자산에서 실제 시세가 있는 네 칸을 고른다.
+ * 우선순위: 원유(WTI) · 반도체/TSMC · 방산 · 환율. 그 값이 없으면 가스로 메우고,
+ * 그래도 없으면 「자료 없음」으로 둔다(숫자를 지어내지 않는다).
+ */
+export function terminalMetrics(intel: TraderTerminalIntel, lang: "ko" | "en" = intel.lang): MailMetric[] {
+  const order: ExposedAssetId[] = ["oil", "semis", "defense", "fx", "gas"];
+  const byId = new Map(intel.assets.map((row) => [row.id, row]));
+  const picked = order.map((id) => byId.get(id)).filter((x): x is ExposedAssetRow => Boolean(x));
+  const four = picked.slice(0, 4);
+  return four.map((asset) => {
+    const value =
+      asset.price !== null
+        ? asset.symbol === "KRW=X"
+          ? `${asset.price.toLocaleString("en-US", { maximumFractionDigits: 1 })}원`
+          : `$${asset.price.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+        : lang === "ko"
+          ? "자료 없음"
+          : "no data";
+    return {
+      label: asset.label,
+      value,
+      change: asset.changeText,
+      direction:
+        asset.changePercent === null ? null : asset.changePercent >= 0 ? "up" : "down",
+    };
+  });
 }
 
 /* ───────────────────────── 반전 시나리오(Desk) ───────────────────────── */
@@ -984,6 +1111,7 @@ export function renderTraderTerminalMail(
       const up = m.change24h >= 0;
       const delta = `${up ? "▲" : "▼"} ${deltaPpLabel(Math.round(m.change24h * 1000) / 10, lang === "en")}`;
       const deltaStyle = up ? a("deltaUp") : a("deltaDown");
+      const deep = marketDeepLink(base, m.id);
       const topLine =
         `<span ${deltaStyle}>${esc(delta)}</span> · <strong>${esc(formatProbabilityPercent(m.probability))}</strong>` +
         (m.volume24h !== null ? ` · ${esc(fmtVolume(m.volume24h) ?? "")} ${esc(c.vol)}` : "") +
@@ -991,6 +1119,30 @@ export function renderTraderTerminalMail(
       const kalshiLine = m.kalshi
         ? `<p ${a("moverMeta")}>${esc(c.kalshi)} ${esc(formatProbabilityPercent(m.kalshi.kalshiProbability))} · ${esc(deltaPpLabel(m.kalshi.spreadPp, lang === "en"))} — <a href="${esc(m.kalshi.url)}" ${a("moverQLink")}>${esc(c.kalshi)} ↗</a></p>`
         : "";
+      if (i === 0) {
+        // 대표 헤드라인 1건 — 카테고리 라벨 + 큰 굵은 제목 + 3~4줄 요약 + 원문 / 터미널에서 보기 링크
+        const leadLabel = ko ? "예측시장 급변 · 오늘의 대표 헤드라인" : "Prediction-market mover · today's lead";
+        html.push(
+          `<div ${a("headBlock")} data-mover-lead>` +
+            `<div ${a("headLabel")}>${esc(leadLabel)}</div>` +
+            `<div ${a("headTitle")}><a href="${esc(m.url)}" ${a("headTitleLink")}>${esc(m.question)}</a></div>` +
+            `<p ${a("moverTop")}>${topLine}</p>` +
+            `<p ${a("headSummary")}><strong>${esc(c.cause)}</strong> · ${esc(shortText(m.cause.text, 150))}</p>` +
+            kalshiLine +
+            `<p ${a("headLinks")}><a href="${esc(m.url)}" ${a("headLink")}>${esc(ko ? "원문 보기 ↗" : "Open original ↗")}</a><span ${a("headLinkSep")}>·</span>` +
+            `<a href="${esc(deep)}" ${a("headLink")}>${esc(ko ? "터미널에서 보기 →" : "Open in terminal →")}</a></p>` +
+            `</div>`,
+        );
+        text.push(
+          `${i + 1}. ${m.question}`,
+          `   ${delta} · ${formatProbabilityPercent(m.probability)}${m.volume24h !== null ? ` · ${fmtVolume(m.volume24h)}` : ""}${m.daysToClose !== null ? ` · ${c.daysLeft(m.daysToClose)}` : ""}`,
+          `   ${c.cause}: ${m.cause.text}`,
+          ...(m.kalshi ? [`   ${c.kalshi}: ${formatProbabilityPercent(m.kalshi.kalshiProbability)} (${deltaPpLabel(m.kalshi.spreadPp, lang === "en")}) ${m.kalshi.url}`] : []),
+          `   ${m.url}`,
+          `   ${ko ? "터미널에서 보기" : "Open in terminal"}: ${deep}`,
+        );
+        return;
+      }
       html.push(
         `<div ${a("mover")}>` +
           `<p ${a("moverTop")}>${topLine}</p>` +
@@ -1072,10 +1224,10 @@ export function renderTraderTerminalMail(
   html.push(
     `<div ${a("tSection")}><p ${a("tKickerCyan")}>${esc("RISK CALENDAR")}</p><div ${a("tSectionTitle")}>${esc(calendarTitle)}</div></div>`,
   );
-  html.push(`<div ${a("ttBox")} data-tt-calendar>`);
+  html.push(`<div data-tt-calendar>`);
   text.push("", `■ ${calendarTitle}`);
   if (weeklyEdition && intel.leadLagState === "ok") {
-    html.push(`<p ${a("ttBoxTitle")}>${esc(c.calLastWeek)}</p>`);
+    html.push(`<div ${a("ttBox")}><p ${a("ttBoxTitle")}>${esc(c.calLastWeek)}</p>`);
     text.push(`- ${c.calLastWeek}`);
     intel.leadLag.forEach((row, i) => {
       html.push(
@@ -1083,26 +1235,28 @@ export function renderTraderTerminalMail(
       );
       text.push(`  ${i + 1}. ${row.signalLabel} ↔ ${row.question} (${deltaPpLabel(row.deltaPp, lang === "en")})`);
     });
+    html.push(`</div>`);
   }
-  const calRow = (row: CalendarRow) =>
-    `<p ${a("ttRowItem")}><span ${a("ttTag")}>${esc(row.dateLabel)}</span>${esc(row.title)} <span ${a("where")}>· ${esc(row.detail)}</span>${row.sourceUrl ? ` · <a href="${esc(row.sourceUrl)}" ${a("ttCrossLink")}>${esc(ko ? "출처" : "source")}</a>` : ""}</p>`;
-  const calText = (row: CalendarRow) => `- ${row.dateLabel} ${row.title} (${row.detail})${row.sourceUrl ? ` ${row.sourceUrl}` : ""}`;
+  // 오늘·이번 주 주요 일정 — 날짜·분류 라벨 + 굵은 제목 + 관전 포인트 1문장
+  const toSchedItem = (row: CalendarRow) => ({
+    dateLabel: `${row.dateLabel} · ${row.detail}`,
+    category: row.category,
+    title: row.title,
+    watch: row.watch,
+    href: row.sourceUrl ?? undefined,
+  });
+  const calText = (row: CalendarRow) =>
+    `- ${row.dateLabel} · ${row.category} · ${row.title} (${row.detail}) — ${ko ? "관전 포인트" : "Watch"}: ${row.watch}${row.sourceUrl ? ` ${row.sourceUrl}` : ""}`;
 
   if (calendar.today.length > 0) {
-    html.push(`<p ${a("ttBoxTitle")}>${esc(c.calToday)}</p>`);
+    html.push(scheduleSection(ko ? "오늘 주요 일정" : "Today's schedule", calendar.today.map(toSchedItem), { watchLabel: ko ? "관전 포인트" : "Watch" }));
     text.push(`  ${c.calToday}`);
-    for (const row of calendar.today) {
-      html.push(calRow(row));
-      text.push(calText(row));
-    }
+    for (const row of calendar.today) text.push(calText(row));
   }
   if (showWeek && calendar.week.length > 0) {
-    html.push(`<p ${a("ttBoxTitle")}>${esc(c.calWeek)}</p>`);
+    html.push(scheduleSection(ko ? "이번 주 주요 일정" : "This week's schedule", calendar.week.map(toSchedItem), { watchLabel: ko ? "관전 포인트" : "Watch" }));
     text.push(`  ${c.calWeek}`);
-    for (const row of calendar.week) {
-      html.push(calRow(row));
-      text.push(calText(row));
-    }
+    for (const row of calendar.week) text.push(calText(row));
   }
   if (calendar.today.length === 0 && (!showWeek || calendar.week.length === 0)) {
     html.push(`<p ${a("ttRowItem")}>${esc(c.calEmpty)}</p>`);

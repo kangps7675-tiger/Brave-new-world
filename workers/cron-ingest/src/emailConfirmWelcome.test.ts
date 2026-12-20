@@ -289,11 +289,11 @@ describe("확인 직후 1회 발송", () => {
     const html = await res!.text();
     expect(html).toContain("구독이 확인되었습니다");
     expect(html).toContain("한 통씩 보내 드립니다");
-    // 1번 시안 — #02040a 터미널 다크 머리띠 + 라이트 카드
+    // 가독성 다크 시안 — #02040a 터미널 머리띠 + #111827 다크 카드
     expect(html).toContain(">VERDICTGLOBE<");
     expect(html).toContain(">MORNING BRIEF<");
     expect(html).toContain("background:#02040a");
-    expect(html).toContain("background:#ffffff");
+    expect(html).toContain("background:#111827");
     expect(briefingMails()).toHaveLength(1);
   });
 

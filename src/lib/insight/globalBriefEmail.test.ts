@@ -137,3 +137,35 @@ describe("영어 시간 표기", () => {
     expect(ageEn(NOW - 50 * 3_600_000, NOW)).toBe("2 days ago");
   });
 });
+
+describe("글로벌 판 가독성 리디자인", () => {
+  it("머리말·핵심 지표 4칸·1줄 카운트·대표 헤드라인·CTA·Unsubscribe 푸터가 한 통에 들어간다", () => {
+    const brief = buildKoreaBrief({ news: [n({ summary: "Tanker traffic halted near Hormuz." })], docs: [d({})], now: NOW, lang: "en" });
+    const mail = buildGlobalBriefMail({
+      brief,
+      publicBase: "https://site.test",
+      unsubscribeUrl: "https://site.test/u",
+      now: NOW,
+      metrics: [
+        { label: "Oil (WTI)", value: "$72.10", change: "+1.2%", direction: "up" },
+        { label: "Semis/TSMC", value: "$210.00", change: "+3.6%", direction: "up" },
+        { label: "Defense", value: "$180.00", change: "-0.8%", direction: "down" },
+        { label: "FX", value: "1,341.2 KRW", change: "-0.04%", direction: "down" },
+      ],
+    })!;
+    expect(mail.html).toContain("cv-headlineTitle");
+    expect(mail.html).toContain("Global briefing");
+    expect(mail.html).toContain("cv-metricTable");
+    expect(mail.html).toContain("Oil (WTI)");
+    expect(mail.html).toContain("cv-metricUp");
+    expect(mail.html).toContain("cv-metricDown");
+    expect(mail.html).toContain("1 official document · 1 report · 1 front");
+    expect(mail.html).toContain("cv-headBlock");
+    expect(mail.html).toContain("cv-catHead");
+    expect(mail.html).toContain("Open VerdictGlobe");
+    expect(mail.html).toContain("Unsubscribe (one click)");
+    expect(mail.html).not.toContain("#ffffff");
+    // 영어 판에는 한국어 단위(건)가 새지 않는다
+    expect(mail.html).not.toContain("건");
+  });
+});
