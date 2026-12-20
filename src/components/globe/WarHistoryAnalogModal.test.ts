@@ -307,3 +307,68 @@ describe("WarHistoryAnalogModal — 연결과 스타일", () => {
     expect(src).toContain("const [query, setQuery] = useState(presetQuery ?? \"\")");
   });
 });
+
+describe("WarHistoryAnalogModal — D+30 실측 퀀트 요약 바", () => {
+  const sixCaseHtml = () =>
+    renderToStaticMarkup(
+      createElement(WarHistoryAnalogModal, {
+        open: true,
+        onClose: noop,
+        lang: "ko",
+        presetTags: ["troop_buildup", "energy_shock"],
+      }),
+    );
+
+  it("비교표 맨 위에 「유사 사례 N건 실측 요약 (D+30 기준): 상승·하락·평균 변동」 바가 표보다 먼저 선다", () => {
+    const html = sixCaseHtml();
+    expect(html).toContain("data-war-history-quant");
+    expect(html).toContain('data-war-history-quant-kind="summary"');
+    expect(html).toContain("퀀트 · D+30 실측 요약");
+    expect(html).toContain(
+      "유사 사례 6건 실측 요약 (D+30 기준): 상승 3건 · 하락 3건 · 평균 변동 +46.3% (최대 +301.7% / 최소 -39.4%)",
+    );
+    // 비교표 섹션 안에서 헤더 아래, 실제 표 행보다 위에 선다
+    const sectionAt = html.indexOf("data-war-history-compare");
+    const quantAt = html.indexOf("data-war-history-quant");
+    const firstRowAt = html.indexOf("data-war-history-compare-row=");
+    expect(sectionAt).toBeGreaterThan(-1);
+    expect(quantAt).toBeGreaterThan(sectionAt);
+    expect(firstRowAt).toBeGreaterThan(quantAt);
+    // 면책 문구는 그대로 남는다
+    expect(html).toContain("과거 사례가 결과를 맞히는 것은 아닙니다.");
+  });
+
+  it("표본이 2건 미만이면 숫자를 내지 않고 「실측 표본 부족」으로 정직하게 남긴다", () => {
+    const html = renderToStaticMarkup(
+      createElement(WarHistoryAnalogModal, { open: true, onClose: noop, lang: "ko" }),
+    );
+    expect(html).toContain('data-war-history-quant-kind="insufficient"');
+    expect(html).toContain("실측 표본 부족");
+    expect(html).toContain("2건 미만이라 통계를 내지 않습니다.");
+    expect(html).not.toContain("평균 변동");
+  });
+
+  it("영어 화면에서는 영어 퀀트 요약 바를 쓴다", () => {
+    const html = renderToStaticMarkup(
+      createElement(WarHistoryAnalogModal, {
+        open: true,
+        onClose: noop,
+        lang: "en",
+        presetTags: ["troop_buildup", "energy_shock"],
+      }),
+    );
+    expect(html).toContain("QUANT · D+30 MEASURED SUMMARY");
+    expect(html).toContain("Measured summary across 6 similar cases (D+30 basis): up 3 · down 3 · mean +46.3% (max +301.7% / min -39.4%)");
+    expect(html).toContain("Past cases are not a forecast.");
+  });
+
+  it("퀀트 요약 바에 매수·매도·추천·수혜주·투자 권유 문구가 없다", () => {
+    const html = sixCaseHtml();
+    const start = html.indexOf("data-war-history-quant");
+    const end = html.indexOf("<table", start);
+    const bar = html.slice(start, end);
+    expect(bar.length).toBeGreaterThan(50);
+    expect(bar).not.toMatch(/매수|매도|추천|수혜주|투자\s*권유|\bbuy\b|\bsell\b|\brecommend\w*\b/i);
+    expect(bar).toContain("+46.3%");
+  });
+});

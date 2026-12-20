@@ -122,6 +122,8 @@ export type ParchmentLetterProps = {
   /** 확인 옆 보조 CTA (예: 위치로 가기) — dismiss 없이 실행 */
   secondaryCtaLabel?: string;
   onSecondaryCta?: () => void;
+  /** 본문 맨 위 추가 슬롯 (ACH 3가설 대조 표 자리 등) — 사진·첫 단락보다 먼저 선다 */
+  topExtra?: ReactNode;
   /** 본문 단락 아래 추가 슬롯 (그래프 자리 등) */
   bodyExtra?: ReactNode;
   /** 본문 맨 위에 크게 싣는 실제 사진들 (속보 원 게시물의 사진) */
@@ -161,6 +163,7 @@ export function ParchmentLetter({
   dropCap = false,
   secondaryCtaLabel,
   onSecondaryCta,
+  topExtra,
   bodyExtra,
   galleryImageUrls,
   galleryCaption,
@@ -440,6 +443,7 @@ export function ParchmentLetter({
                 style={{ fontFamily: bodyFont, fontWeight: newsFlashFont ? 450 : 400 }}
                 aria-live="polite"
               >
+                {topExtra && typingDone ? topExtra : null}
                 {galleryImageUrls && galleryImageUrls.length > 0 ? (
                   <figure className="space-y-2">
                     {galleryImageUrls.map((src) => (

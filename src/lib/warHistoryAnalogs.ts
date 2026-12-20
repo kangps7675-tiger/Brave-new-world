@@ -144,6 +144,13 @@ export type WarHistoryMarketComparison = {
   /** D+30 무렵 되돌림·지속 */
   d30: Bilingual;
   verdict: WarHistoryMarketVerdict;
+  /**
+   * D+30 변동률(%) — 비교표 행에 적힌 두 실측 수치에서 계산하거나 출처가 직접 밝힌 값만 넣는다.
+   * 기준은 `d30PctBasis`에 적는다. 복수 지표가 섞여 단일 변동률로 볼 수 없으면 넣지 않는다(통계에서 제외).
+   */
+  d30Pct?: number;
+  /** `d30Pct`의 기준 — 어느 수치에서 어느 수치로인지 */
+  d30PctBasis?: Bilingual;
 };
 
 export type WarHistoryMarketReaction = {
@@ -655,6 +662,11 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "$2.90 (1973년 금수 전) → 10/19 OAPEC 금수", en: "$2.90 before the embargo (1973) → Oct 19 OAPEC embargo" },
         d30: { ko: "1974년 1월 $11.65 — 넉 배, 상승 지속", en: "$11.65 by January 1974 — nearly 4×, rise held" },
         verdict: "held",
+        d30Pct: 301.7,
+        d30PctBasis: {
+          ko: "금수 전 게시가격 $2.90 → 1974년 1월 $11.65",
+          en: "$2.90 posted price before the embargo → $11.65 in January 1974",
+        },
       },
       sources: [
         {
@@ -747,6 +759,11 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "4월 초 $1.7680 (1977년 10월 이후 최저), 이틀간 실효환율 1%대 하락", en: "$1.7680 in early April (lowest since October 1977); effective rate down more than 1% in two days" },
         d30: { ko: "5월 5일 $1.8050 — 개전 전 $1.7875 위로 회복", en: "$1.8050 on May 5 — back above the pre-invasion $1.7875" },
         verdict: "faded",
+        d30Pct: 1.0,
+        d30PctBasis: {
+          ko: "개전 전 $1.7875 → 5월 5일 $1.8050",
+          en: "$1.7875 before the invasion → $1.8050 on May 5",
+        },
       },
       sources: [
         {
@@ -846,6 +863,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "1/16 $30.28 → 1/17 $21.10 (−30%)", en: "Jan 16 $30.28 → Jan 17 $21.10 (−30%)" },
         d30: { ko: "2/15 $18.35 — 하락 지속", en: "Feb 15 $18.35 — decline held" },
         verdict: "held",
+        d30Pct: -39.4,
+        d30PctBasis: { ko: "1월 16일 $30.28 → 2월 15일 $18.35", en: "Jan 16 $30.28 → Feb 15 $18.35" },
       },
       sources: [
         {
@@ -949,6 +968,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "3/24 $13.37 → 3/31 $15.02 (+12.3%)", en: "Mar 24 $13.37 → Mar 31 $15.02 (+12.3%)" },
         d30: { ko: "4/23 $16.07 — 상승 지속, OPEC 감산 기대가 더 크게 작용", en: "Apr 23 $16.07 — rise held; expected OPEC cuts mattered more" },
         verdict: "held",
+        d30Pct: 20.2,
+        d30PctBasis: { ko: "3월 24일 $13.37 → 4월 23일 $16.07", en: "Mar 24 $13.37 → Apr 23 $16.07" },
       },
       sources: [
         {
@@ -1048,6 +1069,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "8/8 $113.03 → 8/11 $110.54 — 전쟁 중에도 하락", en: "Aug 8 $113.03 → Aug 11 $110.54 — falling during the war" },
         d30: { ko: "9/8 $101.08 (−10.6%) — 하락 지속", en: "Sep 8 $101.08 (−10.6%) — decline held" },
         verdict: "held",
+        d30Pct: -10.6,
+        d30PctBasis: { ko: "8월 8일 $113.03 → 9월 8일 $101.08", en: "Aug 8 $113.03 → Sep 8 $101.08" },
       },
       sources: [
         {
@@ -1151,6 +1174,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "3/3 $111.26 (전일 $108.98 대비 +2.1%) — 같은 날 러시아 주가 약 11% 하락", en: "Mar 3 $111.26 (+2.1% from $108.98) — Russian stocks fell about 11% that day" },
         d30: { ko: "4/2 $103.37 (−7.1%) — 유가의 전쟁 프리미엄 되돌림", en: "Apr 2 $103.37 (−7.1%) — oil's war premium faded" },
         verdict: "faded",
+        d30Pct: -7.1,
+        d30PctBasis: { ko: "3월 3일 $111.26 → 4월 2일 $103.37", en: "Mar 3 $111.26 → Apr 2 $103.37" },
       },
       sources: [
         {
@@ -1262,6 +1287,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "2/24 $101.29 (+2.0%); 3/8 $133.18 (2/23 $99.29 대비 +34%)", en: "Feb 24 $101.29 (+2.0%); Mar 8 $133.18 (+34% vs $99.29 on Feb 23)" },
         d30: { ko: "3/25 $122.67 — 고점 대비 −7.9%, 개전 전보다 +23.5%", en: "Mar 25 $122.67 — −7.9% from the peak, +23.5% vs pre-invasion" },
         verdict: "held",
+        d30Pct: 23.5,
+        d30PctBasis: { ko: "개전 전 $99.29 → 3월 25일 $122.67", en: "$99.29 before the invasion → $122.67 on Mar 25" },
       },
       sources: [
         {
@@ -1364,6 +1391,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         asset: { ko: "수에즈 통항·해상 운임", en: "Suez transits and freight rates" },
         dDay: { ko: "12/18 작전 개시 — 주요 선사 수에즈 우회, 통항 급감", en: "Dec 18 operation begins — major carriers bypass Suez, transits fall" },
         d30: { ko: "1월 중순까지 우회 지속, 1/26 운임 정점(+120%), 2월 초 컨테이너 톤수 −82%", en: "Rerouting held into mid-January; rates peaked Jan 26 (+120%), container tonnage −82% by early February" },
+        // 운임 +120%와 컨테이너 톤수 −82%가 섞여 단일 자산 변동률로 집계하지 않는다(d30Pct 없음 → 통계 제외)
         verdict: "held",
       },
       sources: [
@@ -1460,6 +1488,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "3/5 −62.49 (4,792.74); 3/8 미사일 발사일 4,805.09", en: "Mar 5 −62.49 (4,792.74); Mar 8 launch day 4,805.09" },
         d30: { ko: "4/8 5,599.80 (+16.6% vs 3/8) — 위기 전 수준 회복", en: "Apr 8 5,599.80 (+16.6% vs Mar 8) — back above pre-crisis level" },
         verdict: "faded",
+        d30Pct: 16.6,
+        d30PctBasis: { ko: "3월 8일 4,805.09 → 4월 8일 5,599.80", en: "Mar 8 4,805.09 → Apr 8 5,599.80" },
       },
       sources: [
         {
@@ -1563,6 +1593,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "9/16 선물 $60.22 → $69.02 (+14.6%), 장중 $71.95", en: "Sept 16 futures $60.22 → $69.02 (+14.6%), intraday $71.95" },
         d30: { ko: "10/16 현물 $59.30 — 공격 전 $61.25 아래로 반납 (10/4 $58)", en: "Oct 16 spot $59.30 — back below the pre-attack $61.25 (EIA: $58 on Oct 4)" },
         verdict: "faded",
+        d30Pct: -3.2,
+        d30PctBasis: { ko: "공격 전 $61.25 → 10월 16일 $59.30", en: "$61.25 before the attack → $59.30 on Oct 16" },
       },
       sources: [
         {
@@ -1671,6 +1703,8 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         dDay: { ko: "1/3 $68.60 (+3.5%); 1/8 장중 $71.75 → 종가 $65.44 (−4.2%)", en: "Jan 3 $68.60 (+3.5%); Jan 8 $71.75 high → $65.44 settle (−4.2%)" },
         d30: { ko: "2/3 현물 $54.00 — 위험 프리미엄 소멸, 코로나 수요 충격 겹침", en: "Feb 3 spot $54.00 — war premium gone, COVID demand shock added" },
         verdict: "faded",
+        d30Pct: -21.3,
+        d30PctBasis: { ko: "1월 3일 $68.60 → 2월 3일 $54.00", en: "Jan 3 $68.60 → Feb 3 $54.00" },
       },
       sources: [
         {
@@ -1912,4 +1946,125 @@ function buildInsight(tags: WarHistorySignalTag[], top: WarHistoryMatch[], mode:
 /** 1970년 이전 사례에는 시세 수치가 없어야 한다 — 테스트와 화면 문구가 같이 쓴다 */
 export function allowsMarketReaction(analog: WarHistoryAnalog): boolean {
   return analog.startedYear >= WAR_HISTORY_MARKET_DATA_FROM && Boolean(analog.marketReaction);
+}
+
+/* ── D+30 실측 퀀트 요약 ──────────────────────────────────── */
+
+/** 통계를 내는 최소 표본 — 2건 미만이면 "실측 표본 부족"으로 남긴다 */
+export const WAR_HISTORY_QUANT_MIN_SAMPLE = 2;
+
+export type WarHistoryQuantSample = {
+  id: string;
+  title: Bilingual;
+  pct: number;
+  basis: Bilingual | null;
+};
+
+export type WarHistoryQuantSummary =
+  | {
+      kind: "summary";
+      /** 비교표에 들어 있는 1970년 이후 시세 행 수 */
+      rowsWithMarket: number;
+      /** 통계에 쓴 표본 수 = d30Pct가 있는 행 수 */
+      sampleCount: number;
+      up: number;
+      down: number;
+      flat: number;
+      meanPct: number;
+      maxPct: number;
+      minPct: number;
+      /** 시세는 있으나 단일 변동률이 없어 제외한 행 수(예: 복수 지표 혼재) */
+      excludedCount: number;
+      samples: WarHistoryQuantSample[];
+    }
+  | {
+      kind: "insufficient";
+      rowsWithMarket: number;
+      sampleCount: number;
+      excludedCount: number;
+    };
+
+function round1(n: number): number {
+  return Math.round((n + Number.EPSILON) * 10) / 10;
+}
+
+/** 부호 있는 퍼센트 표기 — +28.1%, -39.4%, 0.0% */
+export function formatSignedPct(n: number): string {
+  const v = Object.is(n, -0) ? 0 : n;
+  const sign = v > 0 ? "+" : "";
+  return `${sign}${v.toFixed(1)}%`;
+}
+
+/**
+ * 비교표에 실제로 선 1970년 이후 행만 모아 D+30 변동률 통계를 낸다.
+ * d30Pct가 없는 행(복수 지표 혼재)·1970년 이전 행은 표본에서 빠진다.
+ * 표본이 2건 미만이면 숫자를 지어내지 않고 `insufficient`를 돌려준다.
+ */
+export function summarizeWarHistoryD30(matches: readonly WarHistoryMatch[]): WarHistoryQuantSummary {
+  const seen = new Set<string>();
+  let rowsWithMarket = 0;
+  const samples: WarHistoryQuantSample[] = [];
+  for (const match of matches) {
+    const analog = match.analog;
+    if (seen.has(analog.id)) continue;
+    seen.add(analog.id);
+    const mr = analog.marketReaction;
+    if (!mr || analog.startedYear < WAR_HISTORY_MARKET_DATA_FROM) continue;
+    rowsWithMarket += 1;
+    const pct = mr.comparison.d30Pct;
+    if (typeof pct !== "number" || !Number.isFinite(pct)) continue;
+    samples.push({
+      id: analog.id,
+      title: analog.title,
+      pct,
+      basis: mr.comparison.d30PctBasis ?? null,
+    });
+  }
+  const excludedCount = rowsWithMarket - samples.length;
+  if (samples.length < WAR_HISTORY_QUANT_MIN_SAMPLE) {
+    return { kind: "insufficient", rowsWithMarket, sampleCount: samples.length, excludedCount };
+  }
+  const values = samples.map((s) => s.pct);
+  const up = values.filter((v) => v > 0).length;
+  const down = values.filter((v) => v < 0).length;
+  const flat = values.filter((v) => v === 0).length;
+  const meanPct = round1(values.reduce((sum, v) => sum + v, 0) / values.length);
+  return {
+    kind: "summary",
+    rowsWithMarket,
+    sampleCount: samples.length,
+    up,
+    down,
+    flat,
+    meanPct,
+    maxPct: Math.max(...values),
+    minPct: Math.min(...values),
+    excludedCount,
+    samples,
+  };
+}
+
+/** 비교표 상단 퀀트 요약 바 한 줄 — 표본이 부족하면 "실측 표본 부족"을 그대로 적는다 */
+export function warHistoryQuantLine(summary: WarHistoryQuantSummary, lang: "ko" | "en"): string {
+  if (summary.kind === "insufficient") {
+    if (lang === "en") {
+      const excluded =
+        summary.excludedCount > 0
+          ? ` · ${summary.excludedCount} row${summary.excludedCount === 1 ? "" : "s"} without a single-asset rate excluded`
+          : "";
+      return `Too few measured cases (D+30 basis): ${summary.sampleCount} similar ${summary.sampleCount === 1 ? "case" : "cases"} with measured D+30 figures${excluded}. No statistic is shown below ${WAR_HISTORY_QUANT_MIN_SAMPLE}.`;
+    }
+    const excluded =
+      summary.excludedCount > 0 ? ` · 단일 변동률이 없는 행 ${summary.excludedCount}건 제외` : "";
+    return `실측 표본 부족 (D+30 기준): D+30 실측 수치가 있는 유사 사례 ${summary.sampleCount}건${excluded}. ${WAR_HISTORY_QUANT_MIN_SAMPLE}건 미만이라 통계를 내지 않습니다.`;
+  }
+  const flatKo = summary.flat > 0 ? ` · 보합 ${summary.flat}건` : "";
+  const flatEn = summary.flat > 0 ? ` · flat ${summary.flat}` : "";
+  const excludedKo = summary.excludedCount > 0 ? ` · 제외 ${summary.excludedCount}건` : "";
+  const excludedEn =
+    summary.excludedCount > 0 ? ` · ${summary.excludedCount} excluded` : "";
+  if (lang === "en") {
+    return `Measured summary across ${summary.sampleCount} similar ${summary.sampleCount === 1 ? "case" : "cases"} (D+30 basis): up ${summary.up} · down ${summary.down}${flatEn} · mean ${formatSignedPct(summary.meanPct)} (max ${formatSignedPct(summary.maxPct)} / min ${formatSignedPct(summary.minPct)})${excludedEn}`;
+  }
+  return `유사 사례 ${summary.sampleCount}건 실측 요약 (D+30 기준): 상승 ${summary.up}건 · 하락 ${summary.down}건${flatKo} · 평균 변동 ${formatSignedPct(summary.meanPct)} (최대 ${formatSignedPct(summary.maxPct)} / 최소 ${formatSignedPct(summary.minPct)})${excludedKo}`;
 }
