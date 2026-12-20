@@ -15,6 +15,7 @@ import { Z, zc } from "@/lib/uiStack";
 import { MobileVerdictBadge } from "@/components/mobile/MobileVerdictBadge";
 import { flashVerdictHint } from "@/lib/news/flashVerdict";
 import { PolymarketCaseMatch } from "@/components/globe/polymarket/PolymarketCaseMatch";
+import { GeoVerifySection } from "@/components/globe/GeoVerifySection";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
 type Props = {
@@ -164,6 +165,7 @@ export function StackItemParchment({
           </dl>
         </section>
       ) : null}
+      <GeoVerifySection item={item} lang={en ? "en" : "ko"} />
       <section className="flex flex-wrap items-center gap-2">
         <ParchmentSourceButton href={sourceHref} en={en} tone="parchment" source="stack" />
         {note ? <p className="text-micro text-[#5c4020]/75">{note}</p> : null}
