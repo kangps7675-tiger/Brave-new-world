@@ -1,4 +1,5 @@
 import type { MediaTrustTier, NewsStreamItem } from "@/lib/news/types";
+import { flashPhysicalSentence, type FlashPhysicalBasis } from "@/lib/news/flashPhysicalText";
 
 /**
  * 속보 한 건에 붙이는 확인 상태. 랜딩이 약속한 세 칸과 같은 말을 쓴다.
@@ -12,6 +13,8 @@ import type { MediaTrustTier, NewsStreamItem } from "@/lib/news/types";
  * 1등급 한 곳과 같은 칸에 두면 등급이 의미를 잃으므로 칸을 나눈다.
  *
  * "맞다/틀리다"를 가르는 판정이 아니라 "누가 몇 곳이 말했나"를 센 것이다.
+ * 다만 같은 자리·시각에 위성 열점·공습 위협·공습경보·UKMTO 경보가 잡히면 한 칸까지 올린다
+ * (`flashPhysical.ts`, 사건 파일과 같은 근거 규칙). 올렸을 때는 `physical`에 무엇이 근거였는지 남는다.
  * 3등급(국영·당사자)은 아무리 많아도 서로를 받쳐 주지 못하므로 센 수에 넣지 않는다.
  *
  * 같은 통신사 기사를 받아 쓴 매체들은 독립 보도가 아니다. 본문·요약에 통신사 표기(예: "(Reuters)",
@@ -30,6 +33,8 @@ export type FlashVerdictInfo = {
   partyOnly: boolean;
   /** 통신사 기사를 받아 쓴 탓에 그 통신사 한 곳으로 합친 매체 수. 없으면 0이거나 빠져 있다 */
   wireMerged?: number;
+  /** 물리 근거를 대조했을 때만 있다. 무엇이 잡혔고, 판정을 어디서 올렸는지 */
+  physical?: FlashPhysicalBasis;
 };
 
 /** 판정에 넣는 기사 한 건. 제목·요약은 통신사 표기를 찾는 데만 쓴다 */
@@ -285,18 +290,30 @@ export function flashVerdictLegend(
 
 /** 배지 툴팁 — 이름과 뜻, 그리고 지금 근거(매체 수·이름). */
 export function flashVerdictTitle(info: FlashVerdictInfo, lang: "ko" | "en"): string {
+  // 물리 근거가 올린 칸은 매체 수 규칙(hint)과 맞지 않으므로 근거 줄만 붙인다
+  if (info.physical?.raisedFrom) {
+    return `${flashVerdictLabel(info.verdict, lang)} · ${flashVerdictBasis(info, lang)}`;
+  }
   return `${flashVerdictLabel(info.verdict, lang)} · ${flashVerdictHint(info.verdict, lang)} ${flashVerdictBasis(info, lang)}`;
 }
 
 /** 도장 옆에 늘 붙이는 주의 문구. 이 칸이 무엇을 센 것인지 말한다. */
 export function flashVerdictNote(lang: "ko" | "en"): string {
   return lang === "en"
-    ? "This counts how many independent outlets reported it. It does not rule on whether it is true."
-    : "보도한 독립 매체의 수를 센 것입니다. 사실인지 아닌지를 가린 판정은 아닙니다.";
+    ? "This counts how many independent outlets reported it, and moves up one step when satellite heat, air-threat tracks, air-raid alerts or UKMTO alerts show up at the same place and time. It does not rule on whether it is true."
+    : "보도한 독립 매체의 수를 세고, 같은 자리·시각에 위성 열점·공습 위협·공습경보·UKMTO 경보가 잡히면 한 칸 올립니다. 사실인지 아닌지를 가린 판정은 아닙니다.";
 }
 
-/** 라벨 옆에 붙이는 한 줄 근거. 숫자와 매체 이름만 말한다. */
+/** 라벨 옆에 붙이는 한 줄 근거. 매체 수와 이름, 그리고 물리 근거가 있으면 그것까지 말한다. */
 export function flashVerdictBasis(info: FlashVerdictInfo, lang: "ko" | "en"): string {
+  const physical = info.physical;
+  if (!physical || physical.evidence.length === 0) return mediaBasis(info, lang);
+  // 매체 문장은 물리 근거가 올리기 전 칸으로 쓴다. 그래야 "몇 곳이 보도했나"가 사실과 맞는다
+  const media = mediaBasis({ ...info, verdict: physical.raisedFrom ?? info.verdict }, lang);
+  return `${media}${flashPhysicalSentence(info.verdict, physical, lang)}`;
+}
+
+function mediaBasis(info: FlashVerdictInfo, lang: "ko" | "en"): string {
   if (info.verdict === "nodata") {
     return lang === "en"
       ? "Only state or party statements so far. No independent report."

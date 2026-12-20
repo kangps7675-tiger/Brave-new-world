@@ -37,6 +37,8 @@ export type PermalinkEvent = {
   independentCount: number;
   /** 판정에 든 매체 이름(최대 4곳) */
   sourceNames: string[];
+  /** 같은 자리·시각의 물리 근거 문장. 대조하지 않았거나 잡힌 것이 없으면 null */
+  physicalNote: string | null;
   /** 이 사건의 고유 링크 */
   url: string;
   sources: PermalinkSource[];
@@ -61,6 +63,8 @@ export type PermalinkEventInput = {
   articles?: readonly RelatedArticle[];
   /** 붙은 정부 1차 문서 */
   docs?: readonly OfficialDocMeta[];
+  /** 물리 근거 문장 (flashPhysicalSentence) */
+  physicalNote?: string | null;
   url: string;
 };
 
@@ -140,6 +144,7 @@ export function buildPermalinkEvent(input: PermalinkEventInput): PermalinkEvent 
     verdict: input.verdict,
     independentCount: Math.max(0, input.independentCount ?? 0),
     sourceNames: (input.sourceNames ?? []).map(clean).filter(Boolean).slice(0, 4),
+    physicalNote: clean(input.physicalNote) || null,
     url: input.url,
     sources,
     citation: {

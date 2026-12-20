@@ -28,6 +28,7 @@ import { SituationSummaryBar } from "@/components/intel/SituationSummaryBar";
 import { useIntelWatch } from "@/components/intel/useIntelWatch";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { pickTodayCards } from "@/lib/mobileApp/todayCards";
 import { mobileCardPhotos } from "@/lib/mobileFeed/cardPhoto";
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
@@ -127,6 +128,8 @@ export function MobileHomeView({
   }, [mapItems]);
   const watchApi = useWatchlist();
 
+  /** 물리 근거(위성 열점·공습 위협·UKMTO) — 배지가 수신함·사건 파일과 같아지도록 같은 표를 쓴다 */
+  const physical = useFlashPhysical(mapItems);
   /** 오늘 핵심 3장 — 사건 피드와 같은 규칙으로 확인 상태를 센다 */
   const feedRows = useMemo<MobileFeedRow[]>(() => {
     const newest = mapItems
@@ -135,7 +138,7 @@ export function MobileHomeView({
       .sort((a, b) => b.at - a.at)
       .slice(0, 20);
     return newest.map((item) => {
-      const verdict = flashVerdictFor(item, newsPool);
+      const verdict = flashVerdictFor(item, newsPool, undefined, physical);
       return mobileFeedRowFrom(
         item,
         verdict.info.verdict,
@@ -144,7 +147,7 @@ export function MobileHomeView({
         en,
       );
     });
-  }, [mapItems, newsPool, en]);
+  }, [mapItems, newsPool, en, physical]);
 
   const todayRows = useMemo(() => pickTodayCards(feedRows, 3), [feedRows]);
 

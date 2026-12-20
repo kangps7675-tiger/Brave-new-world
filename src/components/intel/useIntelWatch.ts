@@ -18,6 +18,7 @@ import { buildWatchSignals, buildWeekAgenda, type AgendaRow, type WatchSignal } 
 import type { NavalActivityItem } from "@/lib/maritime/navalActivity";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { newsTheaterFromCoords } from "@/lib/news/theaterMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { rememberVerdicts, useVisitBaseline } from "@/components/intel/visitSession";
@@ -104,6 +105,8 @@ export function useIntelWatch(items: readonly StackItem[], newsPool: readonly Ne
   const exercises = useJsonFeed("/api/military-exercises", pickExercises);
   const visit = useVisitBaseline();
 
+  const physical = useFlashPhysical(items);
+
   const { cases, signals } = useMemo(() => {
     const cutoff = Date.now() - WARNING_LOOKBACK_MS;
     const newest = items
@@ -114,7 +117,7 @@ export function useIntelWatch(items: readonly StackItem[], newsPool: readonly Ne
     const caseRows: IntelCase[] = [];
     const signalRows: WarningSignal[] = [];
     for (const item of newest) {
-      const verdict = flashVerdictFor(item, newsPool);
+      const verdict = flashVerdictFor(item, newsPool, undefined, physical);
       const grade = assessEscalation({
         title: [item.title, item.titleEn].filter(Boolean).join(" "),
         body: item.detail ?? item.detailEn ?? item.liveua?.bodyKo ?? item.liveua?.body ?? null,
@@ -146,7 +149,7 @@ export function useIntelWatch(items: readonly StackItem[], newsPool: readonly Ne
       });
     }
     return { cases: caseRows, signals: signalRows };
-  }, [items, newsPool]);
+  }, [items, newsPool, physical]);
 
   useEffect(() => {
     rememberVerdicts(cases);

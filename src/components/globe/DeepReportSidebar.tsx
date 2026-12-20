@@ -35,6 +35,7 @@ import { useLiveBriefIntel } from "@/hooks/useLiveBriefIntel";
 import { buildLivePapers } from "@/lib/deepReport/liveBrief";
 import { briefInputFromSheet } from "@/lib/deepReport/briefInput";
 import { flashVerdictFor, type FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
+import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { flashMatchText } from "@/lib/news/matchText";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -156,14 +157,15 @@ export function DeepReportSidebar({ en, items, newsPool, initialAnchor = null, i
   const research = useDeepReportSources();
   const scroller = useRef<HTMLDivElement | null>(null);
 
+  const physical = useFlashPhysical(items);
   const cases = useMemo(() => {
     return items
       .filter((item) => Number.isFinite(item.at) && item.title.trim())
       .slice()
       .sort((a, b) => b.at - a.at)
       .slice(0, 8)
-      .map((item) => ({ item, verdict: flashVerdictFor(item, newsPool) }));
-  }, [items, newsPool]);
+      .map((item) => ({ item, verdict: flashVerdictFor(item, newsPool, undefined, physical) }));
+  }, [items, newsPool, physical]);
 
   const docRows = useMemo(
     () =>

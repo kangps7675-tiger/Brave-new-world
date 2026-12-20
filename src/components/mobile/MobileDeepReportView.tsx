@@ -21,6 +21,7 @@ import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal"
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 import { mobileOfficialRecordsOrder } from "@/lib/mobileApp/signalStrip";
 import { flashVerdictFor, type FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
+import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { mobileFeedRowFrom } from "@/lib/mobileFeed/feedModel";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
@@ -166,6 +167,7 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
   /** 화면 안에서 펼친 PDF — 열쇠별로 기억한다 */
   const [pdfOpen, setPdfOpen] = useState<Record<string, boolean>>({});
 
+  const physical = useFlashPhysical(items);
   /** 사건 목록 — 최신순 6건. 카드와 같은 규칙으로 확인 상태를 센다 */
   const cases = useMemo(() => {
     const recent = items
@@ -174,11 +176,11 @@ export function MobileDeepReportView({ en, items, newsPool, onBack, initialAncho
       .sort((a, b) => b.at - a.at)
       .slice(0, 6);
     return recent.map((item) => {
-      const verdict = flashVerdictFor(item, newsPool);
+      const verdict = flashVerdictFor(item, newsPool, undefined, physical);
       const row = mobileFeedRowFrom(item, verdict.info.verdict, verdict.info.independentCount, verdict.docCount, en);
       return { item, verdict, row };
     });
-  }, [items, newsPool, en]);
+  }, [items, newsPool, en, physical]);
 
   const docRows = useMemo(() => {
     return docs

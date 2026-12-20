@@ -13,6 +13,7 @@ import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { useCheckSlots } from "@/components/globe/hooks/useCheckSlots";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import {
   FLASH_VERDICT_INK,
   flashVerdictBasis,
@@ -665,7 +666,9 @@ export function ParchmentDossier({
     posts,
     front,
   });
-  const verdict = useMemo(() => flashVerdictFor(item, newsPool, docs), [item, newsPool, docs]);
+  const physicalItems = useMemo(() => [item], [item]);
+  const physical = useFlashPhysical(physicalItems);
+  const verdict = useMemo(() => flashVerdictFor(item, newsPool, docs, physical), [item, newsPool, docs, physical]);
   // 판정 변경 — 이 사건의 마지막으로 본 판정과 달라졌을 때만 머리말에 배지가 붙는다
   const flips = useVerdictFlips([{ id: item.id, verdict: verdict.info.verdict }]);
   const flip = flips.get(item.id) ?? null;
@@ -983,7 +986,11 @@ export function ParchmentDossier({
           <StatusChip
             status={verdictStatus}
             label={flashVerdictLabel(verdict.info.verdict, lang)}
-            hint={flashVerdictHint(verdict.info.verdict, lang)}
+            hint={
+              verdict.info.physical?.raisedFrom
+                ? flashVerdictBasis(verdict.info, lang)
+                : flashVerdictHint(verdict.info.verdict, lang)
+            }
           />
           <IntelEscalationBadge assessment={escalation} en={en} iconSize="md" />
           <CrossVerifyBadges en={en} result={crossVerify} />
@@ -993,8 +1000,8 @@ export function ParchmentDossier({
               style={{ borderColor: "#C08A80", color: ALERT_INK, background: "#F3E3DF" }}
               title={
                 en
-                  ? "New official documents or cross-coverage changed the verdict"
-                  : "새 공식 문서·교차 보도가 붙어 판정이 달라졌습니다"
+                  ? "New official documents, cross-coverage or physical evidence changed the verdict"
+                  : "새 공식 문서·교차 보도·물리 근거가 붙어 판정이 달라졌습니다"
               }
               data-verdict-flip
             >
