@@ -24,7 +24,25 @@ import { validSparkline } from "@/lib/breakingMarketLink";
 import type { FlashAlertInput } from "@/lib/flashAlert";
 import { tickerChangeTone, type StockTickerItem } from "@/lib/stockTickers";
 
-export type AssetFlashClass = "energy" | "metals" | "semis" | "defense" | "fx" | "index";
+export type AssetFlashClass =
+  | "energy"
+  | "metals"
+  | "semis"
+  | "defense"
+  | "drone"
+  | "cyber"
+  | "uranium"
+  | "agri"
+  | "fx"
+  | "index"
+  | "rates"
+  | "credit"
+  | "banks"
+  | "china-tech"
+  | "nuclear-power"
+  | "shipbuilding"
+  | "grid-infra"
+  | "comms";
 
 export type AssetFlashRule = {
   symbol: string;
@@ -40,6 +58,7 @@ const ENERGY: AssetFlashRule[] = [
   { symbol: "BZ=F", cls: "energy", dailyPct: 2.0, tickPct: 0.8 },
   { symbol: "NG=F", cls: "energy", dailyPct: 2.5, tickPct: 1.0 },
   { symbol: "HO=F", cls: "energy", dailyPct: 2.0, tickPct: 0.8 },
+  { symbol: "LNG", cls: "energy", dailyPct: 2.5, tickPct: 1.0 },
   { symbol: "RB=F", cls: "energy", dailyPct: 2.0, tickPct: 0.8 },
   { symbol: "^OVX", cls: "energy", dailyPct: 5.0, tickPct: 2.0 },
 ];
@@ -51,6 +70,8 @@ const METALS: AssetFlashRule[] = [
   { symbol: "PL=F", cls: "metals", dailyPct: 3.0, tickPct: 1.0 },
   { symbol: "PA=F", cls: "metals", dailyPct: 3.0, tickPct: 1.0 },
   { symbol: "^GVZ", cls: "metals", dailyPct: 5.0, tickPct: 2.0 },
+  { symbol: "ALB", cls: "metals", dailyPct: 4.5, tickPct: 1.6 },
+  { symbol: "FCX", cls: "metals", dailyPct: 3.5, tickPct: 1.4 },
 ];
 
 const SEMIS: AssetFlashRule[] = [
@@ -60,6 +81,7 @@ const SEMIS: AssetFlashRule[] = [
   { symbol: "ASML", cls: "semis", dailyPct: 3.0, tickPct: 1.2 },
   { symbol: "005930.KS", cls: "semis", dailyPct: 3.0, tickPct: 1.2 },
   { symbol: "000660.KS", cls: "semis", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "LRCX", cls: "semis", dailyPct: 3.5, tickPct: 1.4 },
 ];
 
 const DEFENSE: AssetFlashRule[] = [
@@ -70,6 +92,32 @@ const DEFENSE: AssetFlashRule[] = [
   { symbol: "GD", cls: "defense", dailyPct: 3.0, tickPct: 1.2 },
   { symbol: "012450.KS", cls: "defense", dailyPct: 3.0, tickPct: 1.2 },
   { symbol: "047810.KS", cls: "defense", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "LHX", cls: "defense", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "RHM.DE", cls: "defense", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "BA.L", cls: "defense", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "BWXT", cls: "defense", dailyPct: 3.0, tickPct: 1.2 },
+];
+
+/** 드론·AI 전장 — 변동성이 커서 주식 문턱보다 넓게 잡는다 */
+const DRONE: AssetFlashRule[] = [
+  { symbol: "AVAV", cls: "drone", dailyPct: 5.0, tickPct: 1.8 },
+  { symbol: "KTOS", cls: "drone", dailyPct: 5.0, tickPct: 1.8 },
+  { symbol: "PLTR", cls: "drone", dailyPct: 5.0, tickPct: 1.8 },
+  { symbol: "RKLB", cls: "drone", dailyPct: 5.0, tickPct: 1.8 },
+];
+
+/** 사이버보안 — 해킹·전력·BGP 사건과 함께 보는 산업군 참고 티커 */
+const CYBER: AssetFlashRule[] = [
+  { symbol: "CRWD", cls: "cyber", dailyPct: 4.0, tickPct: 1.5 },
+  { symbol: "PANW", cls: "cyber", dailyPct: 4.0, tickPct: 1.5 },
+];
+
+/** 우라늄·희토류·비료 — 공급망·수출통제 사안 */
+const URANIUM: AssetFlashRule[] = [
+  { symbol: "CCJ", cls: "uranium", dailyPct: 4.0, tickPct: 1.5 },
+  { symbol: "URA", cls: "uranium", dailyPct: 4.0, tickPct: 1.5 },
+  { symbol: "MP", cls: "uranium", dailyPct: 5.0, tickPct: 1.8 },
+  { symbol: "MOS", cls: "agri", dailyPct: 4.0, tickPct: 1.5 },
 ];
 
 const FX: AssetFlashRule[] = [
@@ -80,6 +128,7 @@ const FX: AssetFlashRule[] = [
   { symbol: "TWD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
   { symbol: "EURUSD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
   { symbol: "GBPUSD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
+  { symbol: "CHF=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
   { symbol: "AUDUSD=X", cls: "fx", dailyPct: 0.8, tickPct: 0.3 },
 ];
 
@@ -92,13 +141,55 @@ const INDEX: AssetFlashRule[] = [
   { symbol: "^VIX", cls: "index", dailyPct: 8.0, tickPct: 3.0 },
 ];
 
+/** 중국 대표 전략기업 — 홍콩·미국 ADR 변동성에 맞춘 문턱 */
+const CHINA_TECH: AssetFlashRule[] = [
+  { symbol: "BABA", cls: "china-tech", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "BIDU", cls: "china-tech", dailyPct: 4.0, tickPct: 1.5 },
+  { symbol: "0700.HK", cls: "china-tech", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "0981.HK", cls: "china-tech", dailyPct: 4.0, tickPct: 1.5 },
+  { symbol: "1211.HK", cls: "china-tech", dailyPct: 4.0, tickPct: 1.5 },
+  { symbol: "0883.HK", cls: "china-tech", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "FXI", cls: "china-tech", dailyPct: 2.0, tickPct: 0.8 },
+];
+
+/** 원전·SMR·조선·전력망·위성·광네트워크 — 산업군 참고 티커 */
+const STRATEGIC_INDUSTRY: AssetFlashRule[] = [
+  { symbol: "CEG", cls: "nuclear-power", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "VST", cls: "nuclear-power", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "SMR", cls: "nuclear-power", dailyPct: 6.0, tickPct: 2.0 },
+  { symbol: "HII", cls: "shipbuilding", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "329180.KS", cls: "shipbuilding", dailyPct: 3.5, tickPct: 1.4 },
+  { symbol: "042660.KS", cls: "shipbuilding", dailyPct: 3.5, tickPct: 1.4 },
+  { symbol: "GEV", cls: "grid-infra", dailyPct: 3.5, tickPct: 1.4 },
+  { symbol: "ETN", cls: "grid-infra", dailyPct: 2.5, tickPct: 1.0 },
+  { symbol: "PWR", cls: "grid-infra", dailyPct: 3.0, tickPct: 1.2 },
+  { symbol: "VRT", cls: "grid-infra", dailyPct: 4.0, tickPct: 1.5 },
+  { symbol: "IRDM", cls: "comms", dailyPct: 3.5, tickPct: 1.4 },
+  { symbol: "CIEN", cls: "comms", dailyPct: 4.0, tickPct: 1.5 },
+];
+
+/** 채권·인플레·신용 — ETF는 일간 변동이 작아 문턱을 낮춘다 */
+const RATES_CREDIT: AssetFlashRule[] = [
+  { symbol: "TLT", cls: "rates", dailyPct: 1.5, tickPct: 0.5 },
+  { symbol: "TIP", cls: "rates", dailyPct: 0.8, tickPct: 0.3 },
+  { symbol: "HYG", cls: "credit", dailyPct: 1.2, tickPct: 0.4 },
+  { symbol: "KRE", cls: "banks", dailyPct: 2.5, tickPct: 0.8 },
+  { symbol: "GS", cls: "banks", dailyPct: 3.0, tickPct: 1.0 },
+];
+
 export const ASSET_FLASH_RULES: readonly AssetFlashRule[] = [
   ...ENERGY,
   ...METALS,
   ...SEMIS,
   ...DEFENSE,
+  ...DRONE,
+  ...CYBER,
+  ...URANIUM,
   ...FX,
   ...INDEX,
+  ...RATES_CREDIT,
+  ...CHINA_TECH,
+  ...STRATEGIC_INDUSTRY,
 ];
 
 const RULE_BY_SYMBOL = new Map(ASSET_FLASH_RULES.map((rule) => [rule.symbol, rule]));

@@ -93,7 +93,18 @@ export type CrinkAssetId =
   | "us-defense"
   | "asml"
   | "eurusd"
-  | "oat-bund";
+  | "oat-bund"
+  | "cyber"
+  | "drone"
+  | "uranium"
+  | "rare-earth"
+  | "bonds"
+  | "liquidity"
+  | "china-tech"
+  | "nuclear-power"
+  | "shipbuilding"
+  | "grid-infra"
+  | "critical-minerals";
 
 export type CrinkAssetDef = {
   id: CrinkAssetId;
@@ -225,6 +236,105 @@ export const CRINK_ASSETS: readonly CrinkAssetDef[] = [
     noteEn: "Yield gap between French 10-year OATs and German Bunds — the French fiscal and political risk premium",
     issueId: "crink-bloc",
   },
+  {
+    id: "cyber",
+    labelKo: "사이버보안",
+    labelEn: "Cyber defence",
+    ticker: "CRWD·PANW",
+    noteKo: "국가배후 해킹·전력·라우팅(BGP) 사건과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside state-linked hacking, power and BGP incidents",
+    issueId: "crink-bloc",
+  },
+  {
+    id: "drone",
+    labelKo: "드론·무인기",
+    labelEn: "Drones & unmanned",
+    ticker: "AVAV·KTOS·PLTR·RKLB",
+    noteKo: "드론 공습·무인기·첩보전 사건과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside drone strikes and UAV and battlefield-intelligence reports",
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "uranium",
+    labelKo: "우라늄·원전연료",
+    labelEn: "Uranium & fuel",
+    ticker: "CCJ·URA",
+    noteKo: "이란·북한 핵·농축·원전 연료 사안과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside Iran and North Korea nuclear, enrichment and fuel reports",
+    issueId: "iran-hormuz",
+  },
+  {
+    id: "rare-earth",
+    labelKo: "희토류",
+    labelEn: "Rare earths",
+    ticker: "MP",
+    noteKo: "중국 희토류·핵심광물 수출통제와 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference ticker read alongside Chinese rare-earth and critical-mineral export controls",
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "bonds",
+    labelKo: "채권·신용",
+    labelEn: "Bonds & credit",
+    ticker: "TLT·TIP·HYG",
+    noteKo: "중앙은행 금리·기대인플레·신용 스트레스와 함께 보는 채권·신용 ETF",
+    noteEn: "Bond and credit ETFs read alongside central-bank rates, inflation expectations and credit stress",
+    issueId: "crink-bloc",
+  },
+  {
+    id: "liquidity",
+    labelKo: "유동성·은행",
+    labelEn: "Liquidity & banks",
+    ticker: "KRE·GS",
+    noteKo: "달러 유동성·지역은행 스트레스와 함께 보는 금융주·ETF",
+    noteEn: "Bank ETF and financial share read alongside dollar liquidity and regional-bank stress",
+    issueId: "crink-bloc",
+  },
+  {
+    id: "china-tech",
+    labelKo: "중국 전략기업",
+    labelEn: "China strategic",
+    ticker: "BABA·BIDU·0700.HK·0981.HK·1211.HK·0883.HK·FXI",
+    noteKo: "반도체 수출통제·남중국해·미중 관세·CRINK 사안과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside export controls, the South China Sea, US-China tariffs and CRINK issues",
+    issueId: "taiwan-strait",
+  },
+  {
+    id: "nuclear-power",
+    labelKo: "원전·SMR",
+    labelEn: "Nuclear & SMR",
+    ticker: "CEG·VST·SMR·BWXT",
+    noteKo: "원전·SMR·해군 원전 연료와 전력 수요 사안과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside nuclear power, SMRs, naval nuclear fuel and electricity demand",
+    issueId: "allied-nuclear",
+  },
+  {
+    id: "shipbuilding",
+    labelKo: "조선·해양방산",
+    labelEn: "Shipbuilding & naval",
+    ticker: "HII·329180.KS·042660.KS",
+    noteKo: "해군 함정·조선·해상 물류 사안과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside naval shipbuilding and maritime logistics",
+    issueId: "crink-bloc",
+  },
+  {
+    id: "grid-infra",
+    labelKo: "전력망·데이터센터",
+    labelEn: "Grid & data centres",
+    ticker: "GEV·ETN·PWR·VRT",
+    noteKo: "전력망·변압기·데이터센터 인프라 사안과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside power grids, transformers and data-centre infrastructure",
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "critical-minerals",
+    labelKo: "LNG·리튬·구리",
+    labelEn: "LNG · lithium · copper",
+    ticker: "LNG·ALB·FCX",
+    noteKo: "에너지·핵심광물 공급망과 수출통제 사안과 함께 보는 산업군 참고 티커",
+    noteEn: "Industry-group reference tickers read alongside energy, critical-mineral supply chains and export controls",
+    issueId: "taiwan-strait",
+  },
 ];
 
 export function crinkAssetById(id: CrinkAssetId): CrinkAssetDef | undefined {
@@ -327,7 +437,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     baseline: "2024",
     quakeKm: 25,
     keywords: ["yongbyon", "nyongbyon", "영변", "녕변"],
-    assets: ["defense", "krwusd"],
+    assets: ["defense", "krwusd", "uranium", "nuclear-power"],
     confirmedKo: "공개 위성·IAEA 보고에서 5MWe 원자로와 재처리·농축 시설이 있는 곳으로 지목해 왔습니다.",
     confirmedEn: "Open satellite reporting and IAEA statements have identified the 5 MWe reactor, reprocessing and enrichment site here.",
     unconfirmedKo: "지금 가동 여부와 원료·농축도는 현장 확인이 없고, 보도·위성 판독 기준입니다.",
@@ -441,7 +551,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     stamp: "CN-01 · CARRIER",
     baseline: "2024",
     keywords: ["fujian", "푸젠함", "푸젠", "type 003", "aircraft carrier", "항공모함", "carrier"],
-    assets: ["tsmc", "defense"],
+    assets: ["tsmc", "defense", "china-tech", "shipbuilding"],
     confirmedKo: "003형 항모 푸젠함의 비행갑판과 함재기 관련 공개 영상·사진이 있습니다.",
     confirmedEn: "Public imagery of the Fujian's flight deck and carrier aircraft exists.",
     unconfirmedKo: "현재 작전 배치 위치와 전력화 완료 시점은 공식 발표가 없으면 미확인입니다.",
@@ -468,7 +578,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     stamp: "CN-02 · STRAIT",
     baseline: "2024",
     keywords: ["taiwan strait", "대만해협", "대만 해협", "adiz", "방공식별구역", "pla aircraft", "인민해방군", "중국군"],
-    assets: ["tsmc", "defense", "shipping"],
+    assets: ["tsmc", "defense", "shipping", "china-tech"],
     confirmedKo: "대만 국방부가 매일 중국군 항공기·함정 활동을 공개하고, 외국 군함 통과 때는 대만·미국 측 발표가 나옵니다.",
     confirmedEn: "Taiwan's defence ministry publishes daily PLA aircraft and ship activity, with statements when foreign warships transit.",
     unconfirmedKo: "단발 보도의 군함·잠수함 항적과 무장 상태는 각국 발표로 확인되지 않으면 미확인입니다.",
@@ -496,7 +606,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     stamp: "CN-03 · CABLE",
     baseline: "2024",
     keywords: ["matsu", "마쭈", "kinmen", "진먼", "subsea cable", "해저케이블", "해저 케이블", "taiwan cable", "통신선"],
-    assets: ["tsmc", "shipping"],
+    assets: ["tsmc", "shipping", "shipbuilding", "grid-infra"],
     confirmedKo: "대만 정부는 마쭈·진먼과 본섬을 잇는 해저 인터넷 케이블의 단선 사고를 공개해 왔습니다.",
     confirmedEn: "Taiwan's authorities have publicly reported breaks in subsea internet cables linking Matsu and Kinmen to the main island.",
     unconfirmedKo: "단선의 원인이 어선 앵커인지 고의인지는 사건마다 조사 결과가 다르며, 배후는 공개 수사로 확인되지 않으면 미확인입니다.",
@@ -581,7 +691,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     stamp: "RU-01 · SSBN/SSN",
     baseline: "2024",
     keywords: ["severodvinsk", "세베로드빈스크", "sevmash", "세브마시", "yasen", "야센", "submarine", "잠수함", "북방함대"],
-    assets: ["defense"],
+    assets: ["defense", "shipbuilding"],
     confirmedKo: "야센급 핵잠수함 K-560 세베로드빈스크가 북방함대에서 운용되는 사진·보도가 공개돼 있습니다.",
     confirmedEn: "Public photos and reporting show the Yasen-class K-560 Severodvinsk in service with the Northern Fleet.",
     unconfirmedKo: "신형 잠수함의 진수·배치는 공식 발표와 위성 판독을 대조해야 하며, 단독 보도만으로는 미확인입니다.",
@@ -637,7 +747,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     baseline: "2024",
     quakeKm: 150,
     keywords: ["novaya zemlya", "노바야젬랴", "노바야 젬랴", "mityushikha", "미추시하", "nuclear test", "핵시험", "로가체보", "rogachevo"],
-    assets: ["defense", "gold"],
+    assets: ["defense", "gold", "uranium", "nuclear-power"],
     confirmedKo: "소련 시절 이곳에서 핵실험이 있었고, 러시아가 시험장으로 유지하는 것으로 공개 자료가 지목합니다.",
     confirmedEn: "Soviet-era nuclear tests took place here, and public sources identify it as a maintained Russian test site.",
     unconfirmedKo: "최근 천층 지진이 인공 기인인지 자연 지진인지는 USGS 값만으로 판정하지 않습니다.",
@@ -664,7 +774,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     stamp: "RU-04 · HYBRID",
     baseline: "2024",
     keywords: ["baltic", "발트", "nord stream", "노르트스트림", "estlink", "에스트링크", "balticconnector", "케이블", "cable", "gps jamming", "gps 교란", "gps 스푸핑", "칼리닌그라드", "에스토니아", "핀란드"],
-    assets: ["gas", "defense", "shipping"],
+    assets: ["gas", "defense", "shipping", "shipbuilding", "grid-infra"],
     confirmedKo: "2022년 노르트스트림 가스관 손상과 발트해 해저 전력·통신 케이블 사고, 이 지역 항공기 GPS 교란 보고가 공개돼 있습니다.",
     confirmedEn: "Public reports document the 2022 Nord Stream damage, Baltic power and data cable incidents, and aircraft GPS interference in the region.",
     unconfirmedKo: "사고 배후와 의도는 각국 조사 결과가 나오기 전까지 미확인이며, 같은 시각의 다른 관측만 나란히 놓습니다.",
@@ -695,7 +805,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     baseline: "2024",
     quakeKm: 25,
     keywords: ["natanz", "나탄즈", "enrichment", "농축", "centrifuge", "원심분리기"],
-    assets: ["oil", "defense", "gold"],
+    assets: ["oil", "defense", "gold", "uranium", "nuclear-power"],
     confirmedKo: "IAEA와 공개 위성 자료가 나탄즈에 지하 농축동과 관련 시설이 있다고 지목해 왔습니다.",
     confirmedEn: "IAEA and open satellite reporting have identified underground enrichment halls and related facilities at Natanz.",
     unconfirmedKo: "농축도와 원심분리기 가동 대수는 IAEA 사찰이 제한되면 미확인입니다.",
@@ -723,7 +833,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     baseline: "2026-11",
     quakeKm: 30,
     keywords: ["pickaxe", "kolang", "콜랑", "픽액스", "karkas", "카르카스"],
-    assets: ["oil", "defense"],
+    assets: ["oil", "defense", "uranium", "nuclear-power"],
     confirmedKo: "2026년 11월 센티널-2 위성사진에 콜랑가즈라 산의 터널 입구와 도로가 담겼습니다.",
     confirmedEn: "A November 2026 Sentinel-2 image shows tunnel entrances and roads at Kuh-e Kolang Gaz La.",
     unconfirmedKo: "시설 용도와 핵 관련 여부는 IAEA·이란 당국의 확인이 없으면 미확인입니다. 좌표는 공개 위치 기준 근사치입니다.",
@@ -764,7 +874,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     stamp: "IR-03 · OIL",
     baseline: "2024",
     keywords: ["kharg", "하르그", "khark", "oil terminal", "원유 수출", "tanker", "유조선"],
-    assets: ["oil", "shipping"],
+    assets: ["oil", "shipping", "shipbuilding"],
     confirmedKo: "하르그섬은 이란 원유 수출의 주요 터미널로 공개 자료와 위성사진이 가리킵니다.",
     confirmedEn: "Kharg Island is identified by public sources and satellite imagery as Iran's main oil export terminal.",
     unconfirmedKo: "선적량과 그림자 유조선단의 실제 원산지·귀속은 AIS와 구매자 공시가 확인되지 않으면 미확인입니다.",
@@ -820,7 +930,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
     baseline: "2024",
     quakeKm: 25,
     keywords: ["bushehr", "부셰르", "nuclear power plant", "원자력발전소"],
-    assets: ["oil", "defense"],
+    assets: ["oil", "defense", "uranium", "nuclear-power"],
     confirmedKo: "부셰르 1호기는 IAEA 사찰 아래 가동 중인 원자력발전소로 공개 자료가 지목합니다.",
     confirmedEn: "Public sources identify Bushehr Unit 1 as an operating nuclear power plant under IAEA monitoring.",
     unconfirmedKo: "시설 피해 여부와 정전·가동 중단은 이란 당국·IAEA가 확인하기 전까지 미확인입니다.",
@@ -867,7 +977,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "terminator bot",
       "chinese ai tool",
     ],
-    assets: ["tsmc", "defense"],
+    assets: ["tsmc", "defense", "cyber", "grid-infra", "china-tech"],
     confirmedKo:
       "마이크로소프트 위협인텔은 2026-10-21 보고서에서 중국 연계 Storm-0940이 에이전트형 AI 침투 도구 ARTEX로 다국적 기관을 겨낭하고 커넥트와이즈 공급망 침해에 관여했다고 평가했습니다. 2026-11-25 보고서에서는 Storm-0940·Onyx Sleet·Pearl Sleet·Crystal Typhoon·Salt Typhoon 등이 ARTEX를 도구 체계에 넣었다고 밝혔습니다. 프루프포인트는 2026-10-01 보고서에서 중국 연계 TA419가 AI 정책 전문가를 겨낭해 백악관 OSTP·앤스로픽 인사를 사칭한 자격증명 피싱을 했다고 밝혔습니다.",
     confirmedEn:
@@ -946,7 +1056,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "deepfake",
       "ai phishing",
     ],
-    assets: ["defense", "oil"],
+    assets: ["defense", "oil", "cyber", "grid-infra"],
     confirmedKo:
       "더 레코드는 2026-09-11 앤스로픽 보고서를 인용해 미드나이트 블리자드(APT29·SVR 연계 공개 귀속)와 일치하는 행위자가 클로드 기반 AI 에이전트로 정찰·피싱·침투·데이터 탈취를 자동화했다고 보도했습니다. 위드시큐어는 2026-05-28 보고서에서 우크라이나 표적 그룹 GREYVIBE가 생성형 AI·LLM을 작전 전반에 체계적으로 활용했고 LegionRelay 악성코드가 LLM 지원으로 개발됐을 가능성이 있다고 평가했습니다. 키이우 인디펜던트는 2026-12-14 퀴리움 조사에서 러시아어 DSR 제어판이 DeepSeek·GLM·Qwen 모델을 묶어 키이우 인디펜던트 등 118곳을 공격했다고 보도했습니다.",
     confirmedEn:
@@ -1017,7 +1127,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "ai cyberattack",
       "water utilities",
     ],
-    assets: ["oil", "gas"],
+    assets: ["oil", "gas", "cyber", "grid-infra"],
     confirmedKo:
       "와이어드는 2026-12-09 드라고스 분석을 인용해 7월 미국 수도 유틸리티 100곳 이상을 겨낭한 공격에 TURNTAG가 쓰였고, 코드 주석 스타일로 볼 때 LLM이 작성에 관여했을 가능성이 있다고 보도했습니다. 같은 보도에서 드라고스는 이 악성코드 사용을 STRUVITE로 명명했고, 미국 정부는 7월 공격을 이란 연계 해커로 귀속했으며 CyberAv3ngers가 책임을 주장했습니다. 드라고스는 정부·업계 보고서가 겹치는 이란 연계 활동을 언급했지만 국가나 CyberAv3ngers 연계를 입증하지는 않았습니다.",
     confirmedEn:
@@ -1081,7 +1191,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "ai hacking",
       "딥페이크",
     ],
-    assets: ["defense", "krwusd"],
+    assets: ["defense", "krwusd", "cyber"],
     confirmedKo:
       "FBI IC3는 2026-11-12 FLASH(AC-111226-MS)에서 북한 연계 행위자(Sapphire Sleet·UNC1069·APT38·BlueNoroff 등)가 가짜 Zoom·Teams 화상회의로 약 18개월간 4억 달러 이상의 암호화폐를 탈취했다고 밝혔습니다. 같은 FLASH는 900개 넘는 피해자 웹캠 영상을 재생하고, 유명 인사 사진으로 SI(초지능) 딥페이크 영상을 만들어 신뢰를 얻은 뒤 악성코드를 설치하게 했다고 적었습니다. FLASH는 오픈소스 자바스크립트 라이브러리 관리자를 가짜 Teams 통화로 유인해 악성 의존성을 심으려 한 시도도 적었습니다.",
     confirmedEn:
@@ -1249,7 +1359,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "nuclear materials",
       "핵물질",
     ],
-    assets: ["defense", "krwusd", "gold"],
+    assets: ["defense", "krwusd", "gold", "uranium", "nuclear-power"],
     confirmedKo:
       "IAEA는 2026년 6월 김정은이 방문한 새 시설이 영변의 신축 농축 시설과 일치한다고 밝혔습니다. 38 North는 같은 달 북한이 제8차 당 대회 기간 핵물질 생산능력이 2배로 늘었다고 주장했고, 미사일 생산능력도 5년간 2.5배로 늘리겠다고 보도했다고 정리했습니다.",
     confirmedEn:
@@ -1315,7 +1425,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "electronic warfare",
       "전자전",
     ],
-    assets: ["defense", "krwusd"],
+    assets: ["defense", "krwusd", "drone"],
     confirmedKo:
       "한국 정부는 2026년 12월까지 북한발 GPS 교란으로 우리 해역 선박 78척이 영향을 받았다고 밝혔고, 해양수산부는 동·남해에 eLoran 항법 전송소 3곳을 더 설치하겠다고 발표했습니다. 주한미군 사령관은 2026년 10월 CSIS 행사에서 북한이 러시아산 전자전 장비를 들여왔다고 말했습니다.",
     confirmedEn:
@@ -1464,7 +1574,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "암호화폐",
       "dprk it",
     ],
-    assets: ["defense", "krwusd"],
+    assets: ["defense", "krwusd", "cyber"],
     confirmedKo:
       "FBI IC3는 2026년 7월 31일 경보에서 북한 IT 인력이 미국 기업에 원격으로 위장 취업해 외화를 벌고 내부 시스템 접근 권한을 확보한다고 밝혔습니다. 같은 IC3가 2026년 11월 12일에는 북한 연계 행위자가 가짜 화상회의로 18개월간 4억 달러 넘는 암호화폐를 탈취했다고 적었습니다.",
     confirmedEn:
@@ -1537,7 +1647,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "gallium",
       "germanium",
     ],
-    assets: ["tsmc", "asml", "defense"],
+    assets: ["tsmc", "asml", "defense", "rare-earth", "grid-infra", "china-tech", "critical-minerals"],
     confirmedKo:
       "중국은 2025년 4월 7가지 희토류와 마그네틱 수출에 허가제를 도입하고, 그해 10월에는 해외에서 생산된 제품에도 중국산 중희토류 0.1% 기준을 적용하는 확대 조치를 발표했습니다. CSIS는 이 조치가 처음으로 역외 직접제품 규칙 성격을 띤 것이라고 정리했습니다. 2026년 12월 15일 마이애미에서 트럼프 대통령은 시진핑 주석에게 미국산 칩 수출 확대 의사를 밝혔고, 중국 상무부는 12월 17일 관세 휴전 연장을 논의하겠다고 말했습니다.",
     confirmedEn:
@@ -1631,7 +1741,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "quarantine",
       "봉쇄",
     ],
-    assets: ["tsmc", "defense", "shipping"],
+    assets: ["tsmc", "defense", "shipping", "critical-minerals", "china-tech", "shipbuilding"],
     confirmedKo:
       "미 국방부의 2025년 중국군사력 보고서는 PLA가 2027년까지 대만에 대한 전략적 결정적 승리를 목표로 상륙·화력 타격·해상 봉쇄 능력을 계속 시험한다고 평가했습니다. CSIS는 2024년·2025년 보고서에서 봉쇄 시나리오와 훈련, 수심 4,000m까지 케이블을 끊는 선박 개발을 정리했습니다. 2026년 12월 타이완 해저케이블 지도는 PLCN·SJC2·ASE 등 여러 국제 케이블 구간의 단선과 복구 지연을 기록하고 있습니다.",
     confirmedEn:
@@ -1725,7 +1835,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "scarborough",
       "황옌",
     ],
-    assets: ["shipping", "defense", "tsmc"],
+    assets: ["shipping", "defense", "tsmc", "china-tech", "shipbuilding"],
     confirmedKo:
       "2026년 9월 18일 팔라완섬 서쪽 약 100km, 사비나 암초(중국명 선빈자오) 부근에서 중국 해경 21585함과 필리핀 어업수산자원국 선박 BRP 다투 마갓 살라마트가 부딪혔습니다. 필리핀 해경은 중국 측이 고의로 램했다고 밝혔고, 중국 해경은 필리핀 선박이 항로를 이탈해 앞을 가로질렀다고 주장했습니다. 필리핀 측은 선체 난간·갑판이 파손돼 임무를 중단했다고 했습니다.",
     confirmedEn:
@@ -1798,7 +1908,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "drone components",
       "부품",
     ],
-    assets: ["tsmc", "asml", "defense", "shipping"],
+    assets: ["tsmc", "asml", "defense", "shipping", "drone", "china-tech", "critical-minerals"],
     confirmedKo:
       "미 의회 미중경제안보검토위원회(USCC)는 2025년 11월 보고서에서 중국이 러시아·이란·북한의 제재 회피를 돕는 핵심 통로라고 평가했습니다. CSIS는 2026년 10월 우크라이나 당국 자료를 인용해 러시아가 쓰는 우선순위 부품 수입의 약 75%를 중국이 차지하고 2025년 프리미엄이 약 300%에 달했다고 정리했습니다. 중국은 2026년 공급망안보법(국무원령 834호)으로 외국 기업 조사·정보 수집을 제한하고 있습니다.",
     confirmedEn:
@@ -1875,7 +1985,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "국가안전부",
       "state security",
     ],
-    assets: ["tsmc", "defense", "shipping"],
+    assets: ["tsmc", "defense", "shipping", "cyber", "china-tech"],
     confirmedKo:
       "CISA·NSA·FBI 등은 2026년 4월 23일 권고문 AA26-113A에서 중국 연계 Volt Typhoon이 핵심 인프라에 미리 공격 역량을 심으려 은닉망을 썼고 Flax Typhoon은 첩보에 썼다고 적었습니다. 2025년 8월 27일 권고문 AA25-239A는 Salt Typhoon 등이 통신 사업자 라우터를 조작해 장기 접근을 유지했다고 밝혔습니다. 타이완은 2023년 마쭈 케이블 절단 이후 중국 선박에 의한 단선을 반복 기록해 왔고, CSIS는 2025년 4월 수심 4,000m까지 케이블을 끊는 선박을 정리했습니다. 타이완 검찰은 2026년 7월 TSMC 전 부매니저가 중국 반도체 소재분석기업 설립을 위해 핵심 기술 문서 21건을 빼돌리려 한 혐의로 기소했습니다.",
     confirmedEn:
@@ -1967,7 +2077,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "반도체 공정",
       "semiconductor theft",
     ],
-    assets: ["tsmc", "asml", "defense"],
+    assets: ["tsmc", "asml", "defense", "china-tech"],
     confirmedKo:
       "타이완 검찰은 2026년 7월 20일 TSMC 전 부매니저 천(陳) 씨를 국가안보법·영업비밀법 위반으로 기소하고 징역 7년을 구형했습니다. 그는 2023년 5월~2024년 2월 홍콩 여권을 가진 딩샤오후(丁小琥)와 공모해 중국에 반도체 소재분석기업을 세우려 했고, 국가핵심기술로 분류된 문서 21건을 권한 없이 복사했습니다. TSMC 내부 점검에서 문서는 회수됐습니다. 중국 국가안전부도 2026년 4월 반도체 공정·희토류 정보 유출 사건을 공개했습니다.",
     confirmedEn:
@@ -2119,7 +2229,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "dhl",
       "소포",
     ],
-    assets: ["gas", "defense", "shipping", "eurusd"],
+    assets: ["gas", "defense", "shipping", "eurusd", "cyber", "drone", "grid-infra"],
     confirmedKo:
       "독일 연방정부는 2026년 8월 4일 라이프치히/할레 공항에서 우크라이나 수송기 부근에 폭약 드론을 보낸 책임을 러시아 GRU에 돌렸고, 연방검찰은 라트비아·러시아 이중국적자와 벨라루스인을 수사 중입니다. 폴리티코가 2026년 10월 보도한 독일 연방경찰 수사 파일과 유로저스트는 리투아니아·폴란드·영국·독일에서 잇따른 자동 점화 소포와 리투아니아 창고 폭약이 러시아 군사정보기구, 특히 29155부대 연계로 의심된다고 적었습니다. 유로저스트는 2026년 3월 이 소포 작전과 관련해 리투아니아·폴란드에서 22명이 수사 대상에 올랐다고 밝혔습니다.",
     confirmedEn:
@@ -2219,7 +2329,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "odesa",
       "오데사",
     ],
-    assets: ["gas", "defense", "oil", "eurusd"],
+    assets: ["gas", "defense", "oil", "eurusd", "cyber", "drone", "grid-infra"],
     confirmedKo:
       "CSIS 퓨처스랩은 2026년 7월 보고서에서 2023년부터 2026년 초까지 우크라이나 주별 피해 보고가 크게 늘었고, 겨울에는 월별 피해 강도가 약 20% 높아지며 샤헤드 드론 발사가 약 24%, 순항미사일이 14% 늘었다고 분석했습니다. RUSI는 2026년 11월 러시아가 에너지·수송·난방 시설 타격을 더 체계적으로 조율하고 있다고 전했습니다.",
     confirmedEn:
@@ -2295,7 +2405,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "war economy",
       "전시경제",
     ],
-    assets: ["oil", "gas", "shipping", "gold"],
+    assets: ["oil", "gas", "shipping", "gold", "shipbuilding"],
     confirmedKo:
       "OCCRP는 2026년 12월 스카이루스 데이터를 인용해 2025년 1월~2026년 3월 AIS 위치를 조작한 의심 선박 245척을 확인했고, 그중 149척이 이미 제재를 받았다고 보도했습니다. IKAR는 그림자 선단이 러시아 국가 기관·국영 에너지·해운 기업의 조율 아래 움직인다고 분석했습니다. ODNI 2026 평가는 러시아가 제재에 견디지만 재정 적자 확대와 민간 투자 부족으로 장기 침체와 중국 의존 위험이 커진다고 평가했습니다.",
     confirmedEn:
@@ -2595,7 +2705,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "centcom",
       "explosive boat",
     ],
-    assets: ["oil", "gas", "shipping", "gold"],
+    assets: ["oil", "gas", "shipping", "gold", "drone", "shipbuilding"],
     confirmedKo:
       "스팀슨 센터는 2026년 3월 호르무즈에 수십 기 기뢰가 깔렸다는 추정과 이란의 기뢰전 준비를 정리했습니다. 채텀하우스는 2026년 6월 중심 항로 주변에 4개 의심 기뢰구역이 있고 통항이 하루 평균 약 25척으로 줄어 전쟁 전 약 125척보다 크게 낮다고 적었습니다. 미 중부사령부는 2026년 8월 말 국제 항로의 기뢰를 모두 제거했다고 발표했지만, 센터포마리타임스트래티지는 이란이 재기뢰를 시도하고 있다고 전했습니다.",
     confirmedEn:
@@ -2676,7 +2786,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "grossi",
       "그로시",
     ],
-    assets: ["oil", "defense", "gold"],
+    assets: ["oil", "defense", "gold", "uranium", "nuclear-power"],
     confirmedKo:
       "IAEA 2026년 6월 이사회 보고서(GOV/2026/33)는 2026년 2월 28일 미·이스라엘 공격 이후 부셰르를 제외한 이란 핵시설에서 사찰이 거의 이뤄지지 못했고, 농축 우라늄 재고 규모·위치·농축도와 원심분리기 보유량을 확인할 수 없다고 적었습니다. 2025년 6월 공격 전까지 60% 농축 우라늄이 440.9kg 있었다고 IAEA는 추정했습니다. 2026년 10월 이사회는 이란의 불이행을 안보리에 보고하기로 의결했습니다.",
     confirmedEn:
@@ -2756,7 +2866,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "red sea",
       "홍해",
     ],
-    assets: ["oil", "shipping", "defense", "gold"],
+    assets: ["oil", "shipping", "defense", "gold", "drone"],
     confirmedKo:
       "국제위기그룹은 2026년 10월 글에서 2023년 10월 이후 하마스·헤즈볼라 약화와 아사드 정권 붕괴, 2026년 2월 미·이스라엘-이란 전쟁으로 이란의 대리세력망이 크게 바뀌어 이란이 직접 통제하는 미사일·드론·호르무즈 차단 능력에 더 무게를 둔다고 분석했습니다. 벨퍼센터는 2026년 4월 보고서에서 헤즈볼라 손실과 시리아 통로 붕괴, 이라크 민병대 분열을 구조적 약화로 평가했습니다. ODNI는 이란이 해운을 겨냥하는 후티를 통해 홍해 위협을 유지한다고 적었습니다.",
     confirmedEn:
@@ -2832,7 +2942,7 @@ export const CRINK_WATCH_CARDS: readonly CrinkWatchCard[] = [
       "제재",
       "shadow fleet",
     ],
-    assets: ["oil", "shipping", "gold"],
+    assets: ["oil", "shipping", "gold", "critical-minerals"],
     confirmedKo:
       "미 재무부 해외자산통제국(OFAC)은 2026년 4월 28일 경보에서 중국이 이란 원유 수출의 약 90%를 사들이고 산둥성 독립 티팟 정유소들이 대부분을 처리한다고 밝혔습니다. OFAC는 역외 회사·중개인·그림자 선단을 통한 해상 환적, 허위 서류, 선박 신원 조작 수법을 적고 2025년 3월 이후 여러 중국 티팟 정유소를 제재 명단에 올렸다고 밝혔습니다. 미 국무부는 2026년 5월 의회 보고서에서 이란산 석유·석유화학 제재 집행 실적을 정리했습니다.",
     confirmedEn:
@@ -3264,7 +3374,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     stamp: "DIP-06 · CN↔IR",
     baseline: "2024",
     keywords: ["china iran", "중국 이란", "중이", "iran oil china", "이란 원유", "teapot", "티폿", "산둥", "shandong"],
-    assets: ["oil", "shipping", "gold"],
+    assets: ["oil", "shipping", "gold", "drone", "critical-minerals"],
     confirmedKo: "중국은 이란산 원유의 주요 매수국이며, 이란과 25년 협력 협정을 맺었습니다.",
     confirmedEn: "China is a major buyer of Iranian oil and signed a 25-year cooperation agreement with Iran.",
     unconfirmedKo: "할인율·결제 경로·티폿 정유소의 수입량은 공식 통계가 없으면 미확인입니다.",
@@ -3350,7 +3460,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
     stamp: "DIP-08 · US↔CN",
     baseline: "2024",
     keywords: ["us china", "미중", "미·중", "biden xi", "trump xi", "핫라인", "hotline", "apg", "정상회담", "trade talks", "무역 협상"],
-    assets: ["tsmc", "krwusd", "oil"],
+    assets: ["tsmc", "krwusd", "oil", "bonds", "china-tech"],
     confirmedKo: "미국과 중국은 2023년 우드사이드와 2024년 APEC에서 정상회담을 열고 군사 소통 복구에 합의했습니다.",
     confirmedEn: "The US and China held summits at Woodside in 2023 and APEC in 2024 and agreed to restore military communication.",
     unconfirmedKo: "핫라인이 실제로 어느 수준까지 복구됐는지는 양국 발표로 확인되는 범위까지만 적습니다.",
@@ -3713,7 +3823,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "유럽연합 관세",
       "transatlantic trade",
     ],
-    assets: ["eurusd", "eu-defense", "us-defense", "shipping"],
+    assets: ["eurusd", "eu-defense", "us-defense", "shipping", "bonds"],
     confirmedKo:
       "미국과 EU는 철강·알루미늄·자동차 등 품목을 두고 관세와 통상 분쟁을 이어 왔고, 양측은 통상 협상 채널을 병행해 왔습니다.",
     confirmedEn:
@@ -3919,7 +4029,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "visegrad",
       "슬로바키아",
     ],
-    assets: ["eu-defense", "eurusd", "us-defense", "gas"],
+    assets: ["eu-defense", "eurusd", "us-defense", "gas", "bonds", "liquidity"],
     confirmedKo:
       "헝가리는 EU 예산·우크라이나 지원 논의에서 이견을 보여 왔고, EU는 법치 조건부 예산 절차를 두고 있습니다.",
     confirmedEn:
@@ -3987,7 +4097,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "oat-bund",
       "oat",
     ],
-    assets: ["oat-bund", "eurusd", "eu-defense"],
+    assets: ["oat-bund", "eurusd", "eu-defense", "bonds", "liquidity"],
     confirmedKo:
       "2026년 12월 8일 레코르누 총리는 사회보장예산 1부에 헌법 49.3조를 적용했습니다. 12월 11일 좌익 진영이 낸 불신임안 2건은 RN이 찬성하지 않아 각각 125표·172표로 부결됐습니다(필요 288표). RN은 12월 18일 2027년 예산안 통과까지 묵인해 줬습니다. 예산에는 약 470억 유로 절감이 들어가 내년 적자 목표를 GDP의 5%로 낮추지만, OECD는 성장 부진을 이유로 그 목표가 비현실적이라고 봤습니다. 프랑스 10년물 OAT 금리는 10월 5.08%까지 올랐다가 12월 중순 4.4% 안팎으로 내렸고, OAT–Bund 스프레드는 12월 9일 125bp로 9월 말 이후 가장 좁아졌습니다. 르펜은 1차 투표 여론조사에서 앞서지만 12월 16일 파기원이 헌법 문제 제기를 받아들이지 않아 항소심 심리는 2027년 3월 4일로 잡혔고 판결은 대선 직전인 4월 초로 예정됐습니다.",
     confirmedEn:
@@ -4084,7 +4194,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "russian gas",
       "러시아 가스",
     ],
-    assets: ["ttf", "eu-defense", "eurusd"],
+    assets: ["ttf", "eu-defense", "eurusd", "bonds"],
     confirmedKo:
       "2026년 9월 6일 작센안할트 주의회 선거에서 AfD가 43.8%로 83석 중 39석을 얻었고, 12월 8일 주의회가 2차 투표에서 울리히 지크문트(AfD)를 44표로 주총리로 선출했습니다. 과반은 42표였고 AfD 의석은 39석이어서 다른 당 의원 5명 이상이 비밀투표로 찬성했다는 뜻입니다. 모든 정당이 AfD와의 연정을 배제해 AfD는 소수 정부를 이끕니다. 2026년 12월 연방 여론조사에서 AfD는 28~29%, 기민·기사당 연합(CDU/CSU)은 19~20%, 사민당(SPD)은 13~15%로 연정 합계는 34~35%였습니다. 12월 18일 연방상원은 16개 주 중 12개 주 찬성으로 AfD 해산·정당자금 배제 가능성을 따져볼 연방-주 실무그룹 구성을 의결했습니다(바이에른·작센안할트 반대, 헤센·작센 기권). 연정은 '45년 납부 무감액 조기연금' 개편을 두고 다투다 연금개혁안을 내년으로 미뤘습니다. 11월 27일 통과한 2027년 연방예산은 5,559억 유로, 신규 차입 2,103억 유로이고 국방비를 271억 유로 늘렸습니다.",
     confirmedEn:
@@ -4470,7 +4580,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "분담금",
       "1.78 trillion",
     ],
-    assets: ["eu-defense", "eurusd", "oat-bund", "ttf"],
+    assets: ["eu-defense", "eurusd", "oat-bund", "ttf", "bonds", "liquidity"],
     confirmedKo:
       "유럽이사회는 12월 16일 정상회의에서 우크라이나·몰도바 가입 협상의 마지막 클러스터 개방을 승인하고 러시아 22차 제재 패키지 합의를 환영했지만, 2028~2034년 다년도 재정(7년 예산)과 우크라이나 2027년 지원금은 2027년 1월 21일로 넘겼습니다. 회의는 1시간이 채 안 됐고, 스페인 직무대행 정부가 협상 권한이 없다며 일정이 밀렸습니다. 코스타 이사회 상임의장의 절충안은 7년간 1조 7,800억 유로 규모입니다. 독일이 이끄는 7개국은 더 작은 예산과 자국 분담금 할인(리베이트)을 요구했고, 다른 국가들은 농업·후진 지역 예산을 지키려 합니다. 우크라이나의 2027년 재정 공백은 약 700억 유로로 추산되며, EU는 900억 유로 지원 차관에 이어 450억 유로 추가 차관을 논의 중입니다. TTF 가스는 12월 18일 MWh당 69.30유로로 11월 26일 87.55유로에서 21%가량 내렸지만, EU 가스 저장고는 56.5%로 5년 평균(76.5%)보다 20%포인트 낮습니다.",
     confirmedEn:
@@ -4565,7 +4675,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "burden sharing",
       "3.5%",
     ],
-    assets: ["eu-defense", "us-defense", "eurusd"],
+    assets: ["eu-defense", "us-defense", "eurusd", "bonds"],
     confirmedKo:
       "NATO는 2026년 12월 2일 외교장관회의와 NATO-우크라이나 이사회를 열었고, 공식 영상에서 유럽 동맹국과 캐나다가 국방 투자를 늘리고 있으며 미국도 함께하고 있다고 밝혔습니다. 11월 17일에는 우크라이나 방위접촉그룹 회의 뒤 공동 기자회견이 있었습니다. 독일 연방의회는 11월 27일 2027년 예산에서 국방비를 전년보다 271억 유로 늘려 2029년까지 GDP의 3.5%를 달성하겠다는 목표를 반영했습니다. 같은 예산의 신규 차입은 2,103억 유로입니다.",
     confirmedEn:
@@ -4632,7 +4742,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "rare earths",
       "tariff",
     ],
-    assets: ["tsmc", "asml", "eurusd", "shipping"],
+    assets: ["tsmc", "asml", "eurusd", "shipping", "rare-earth", "china-tech", "critical-minerals"],
     confirmedKo:
       "중국 상무부는 2026년 12월 17일 미중이 쿠알라룸푸르 경제·무역 협의의 공동 합의 연장을 계속 추진하겠다고 밝혔습니다. 관세 휴전은 2027년 1월 10일 만료 예정이며 일부 희토류 수출 허가 면제가 포함돼 있습니다. 시진핑 주석의 회동 설명에 따르면 트럼프 대통령은 미국산 칩 수출 확대 의사를 밝혔고 양측은 칩 부문 협력에 합의했지만, 미 측은 칩 수출 정책 변경은 없다고 말했습니다.",
     confirmedEn:
@@ -4793,7 +4903,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "qatar",
       "카타르",
     ],
-    assets: ["oil", "gold", "defense"],
+    assets: ["oil", "gold", "defense", "uranium", "nuclear-power"],
     confirmedKo:
       "IAEA 2026년 6월 보고서는 이란이 2025년 6월 이후 우라늄 재고와 시설 상태를 제대로 신고하지 않았고 부셰르 외 시설 사찰이 이뤄지지 못했다고 적었습니다. 2026년 10월 IAEA 이사회는 이란의 불이행을 안보리에 보고하기로 의결했습니다. 이란 외무장관 아라그치는 2026년 11월 3일 카타르 중재로 호르무즈 재개방 제안과 핵 문제를 논의 중이며 미국과 뉴욕에서 간접 회담을 했다고 밝혔습니다.",
     confirmedEn:
@@ -5168,7 +5278,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "iran russia",
       "이러",
     ],
-    assets: ["oil", "defense", "shipping"],
+    assets: ["oil", "defense", "shipping", "drone"],
     confirmedKo:
       "CSIS 비욘드패럴렐은 2026년 3월 보고서에서 옐라부가 공장이 이란 설계 게란-1·게란-2 드론을 월 5,500기 넘게 생산한다고 추정했습니다. 2023년 이란은 샤헤드-136 600기와 부품·생산 기술을 넘기는 17억 5,000만 달러 계약을 맺었고, 러시아는 2025년 8월까지 조립의 약 90%를 국산화했다는 분석이 나왔습니다. 대가로 러시아는 이란에 S-400 방공체계와 Su-35 전투기, 원자력·우주 협력을 제공하기로 한 것으로 보도됐습니다.",
     confirmedEn:
@@ -5245,7 +5355,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "gallium nitride",
       "중러",
     ],
-    assets: ["tsmc", "asml", "shipping", "defense"],
+    assets: ["tsmc", "asml", "shipping", "defense", "drone", "rare-earth", "china-tech", "critical-minerals"],
     confirmedKo:
       "ODNI 2026 평가는 중국의 러시아 이중용도 제품·기술 수출이 러시아 방산 생산을 유지시키고 있다고 적었습니다. USCC는 2025년 11월 보고서에서 중국이 직·간접 이중용도 판매와 환적을 허용하며 제재·수출통제 회피의 핵심 통로라고 평가했습니다. CSIS 비욘드패럴렐은 중국이 옐라부가 드론 공장에 이중용도 부품, 공작기계, 산업 공급망을 지원했다고 보고, 우크라이나 정보기관은 러시아 드론 핵심 전자부품의 약 80%가 중국산이라고 밝혔습니다.",
     confirmedEn:
@@ -5322,7 +5432,7 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
       "fpv",
       "광섬유",
     ],
-    assets: ["defense", "oil", "shipping", "gold"],
+    assets: ["defense", "oil", "shipping", "gold", "drone", "uranium", "nuclear-power", "shipbuilding"],
     confirmedKo:
       "CSIS 비욘드패럴렐은 이란·북한이 우크라이나전에서 자국 드론·미사일의 실전 데이터를 얻고 있고, 중국 부품·공작기계, 북한 인력이 옐라부가 생산 확대를 뒷받침한다고 정리했습니다. RUSI는 우크라이나가 북한 KN-23의 실전 시험장 역할을 했다고 보도했고, CSIS는 우크라이나 겨울 전력망 타격과 드론·전자전 교리가 다른 전장에 적용될 수 있다고 분석했습니다. 국제위기그룹은 이란이 후티의 홍해 해운 위협과 호르무즈 지렛대를 함께 활용한다고 적었습니다.",
     confirmedEn:
@@ -5889,7 +5999,7 @@ export const CRINK_FLASHPOINTS: readonly CrinkFlashpoint[] = [
     statusEn: "The January 2025 halt of Russian gas transit through Ukraine shook Transnistria's economy, and the 13 December 2026 leadership election was a non-democratic replacement. About 2,000 Russian troops and the Cobasna ammunition depot remain, while Moldova has diversified energy through the EU and holds its strongest leverage in 30 years.",
     crinkLinkKo: "러시아가 가스 보조금·평화유지군 명목 병력·코바스나 탄약고·정보 공작으로 영향력을 유지합니다. 전후 유럽 안보 협상에서 트란스니스트리아 카드를 협상 칩으로 쓰려는 평가가 나옵니다. 중국은 통신·인프라 접촉이 보도 단계이며 확인된 군사 연계는 없습니다.",
     crinkLinkEn: "Russia keeps leverage through gas subsidies, nominal peacekeeping troops, the Cobasna depot and information operations, and Carnegie assesses Moscow may use Transnistria as a bargaining chip in post-war European security talks. Chinese telecom and infrastructure contacts are at the reporting stage with no confirmed military link.",
-    assets: ["gas", "eurusd", "ttf", "defense"],
+    assets: ["gas", "eurusd", "ttf", "defense", "bonds"],
     primarySources: [
       { label: "CSIS — 트란스니스트리아, 풀린 갈등 (2026-02-18)", url: "https://www.csis.org/analysis/transnistria-conflict-unfrozen-not-thawed" },
       { label: "카네기 — 트란스니스트리아 선거와 몰도바 (2026-12-18)", url: "https://carnegieendowment.org/russia-eurasia/politika/2026/12/moldova-transnistria-elections-russia" },
@@ -5934,7 +6044,7 @@ export const CRINK_FLASHPOINTS: readonly CrinkFlashpoint[] = [
     statusEn: "Elections in Serbia, Bosnia and Kosovo overlapped in August 2026, and KFOR announced a gradual drawdown from the Mitrovica bridge. Demolitions at Lake Gazivode and mass-grave exhumations raised tension, and the EU 2026 report called northern Kosovo calm but fragile. Serbia's Pobednik 2026 exercises and air-defence purchases are assessed to widen room for gray-zone action.",
     crinkLinkKo: "러시아는 에너지 의존·매체·정치 네트워크와 자금으로 반서방 서사를 키우고, 세르비아와의 무기·정보 접촉이 유지됩니다. 2023년 반이스카 무장 공격은 세르비아계 무장조직이 일으킨 사건으로 공개 조사 대상입니다. 중국은 인프라·자본 투자와 감시·통신 장비 공급으로 영향력을 넓힌다는 평가가 있으며, 러시아와 중첩되는 지점은 서방 공급망·표준 배제입니다.",
     crinkLinkEn: "Russia amplifies anti-Western narratives through energy dependence, media and political networks and financing, and keeps arms and intelligence contacts with Serbia; the 2023 Banjska armed attack is publicly investigated as the work of Kosovo Serb armed men. China is assessed to widen influence through infrastructure and capital investment and surveillance and telecom equipment, overlapping with Russia in pushing out Western standards and supply chains.",
-    assets: ["eurusd", "eu-defense", "gas", "gold"],
+    assets: ["eurusd", "eu-defense", "gas", "gold", "bonds"],
     primarySources: [
       { label: "유럽연합 — 코소보 2026 보고서 (2026-11-04)", url: "https://enlargement.ec.europa.eu/document/download/fbf2d883-1d14-4e09-8aba-c904ba0d5d9b_en?filename=kosovo-report-2026.pdf" },
       { label: "Argumentum — 서발칸, 열린 전쟁은 아니지만 커지는 위험 (2026-09-11)", url: "https://www.argumentum.al/en/no-open-war-but-growing-risk-the-western-balkans-ahead-of-the-elections/" },

@@ -56,22 +56,83 @@ describe("선물·옵션·환율 보드 자산 목록", () => {
     }
   });
 
-  it("탭은 전체·선물·옵션·환율·방산·주식 다섯 개이고 개수가 심볼 수와 맞다", () => {
-    expect(MARKET_ASSET_FILTERS.map((filter) => filter.id)).toEqual(["all", "futures", "options", "fx", "defense"]);
+  it("탭은 전체·선물·옵션·환율·방산·지정학·중국·전략산업·반도체·매크로 열 개이고 개수가 심볼 수와 맞다", () => {
+    expect(MARKET_ASSET_FILTERS.map((filter) => filter.id)).toEqual([
+      "all",
+      "futures",
+      "options",
+      "fx",
+      "defense",
+      "geopolitics",
+      "china",
+      "strategic",
+      "semis",
+      "macro",
+    ]);
     expect(marketAssetFilterCount("all")).toBe(marketAssetSymbols("all").length);
     expect(marketAssetFilterCount("futures")).toBe(19);
     expect(marketAssetFilterCount("options")).toBe(5);
     expect(marketAssetFilterCount("fx")).toBe(11);
-    expect(marketAssetFilterCount("defense")).toBe(7);
-    expect(marketAssetFilterCount("all")).toBe(42);
+    expect(marketAssetFilterCount("defense")).toBe(10);
+    expect(marketAssetFilterCount("geopolitics")).toBe(16);
+    expect(marketAssetFilterCount("china")).toBe(7);
+    expect(marketAssetFilterCount("strategic")).toBe(11);
+    expect(marketAssetFilterCount("semis")).toBe(7);
+    expect(marketAssetFilterCount("macro")).toBe(5);
+    expect(marketAssetFilterCount("all")).toBe(91);
   });
 
-  it("방산·주식 탭은 하단 「방산」 탭에 있던 종목과 한국항공우주를 담는다", () => {
+  it("방산·주식 탭은 하단 「방산」 탭에 있던 종목·한국항공우주·L3해리스·유럽 방산을 담는다", () => {
     const defense = MARKET_ASSET_GROUPS.find((group) => group.id === "defense")!;
     expect(defense.labelKo).toBe("방산·주식");
     expect(defense.labelEn).toBe("Defense stocks");
-    for (const symbol of ["ITA", "LMT", "RTX", "NOC", "GD", "012450.KS", "047810.KS"]) {
+    for (const symbol of ["ITA", "LMT", "RTX", "NOC", "GD", "LHX", "012450.KS", "047810.KS", "RHM.DE", "BA.L"]) {
       expect(defense.symbols, symbol).toContain(symbol);
+    }
+  });
+
+  it("지정학·공급망 탭은 드론·사이버·우라늄·희토류·비료·운임을 담는다", () => {
+    const group = MARKET_ASSET_GROUPS.find((g) => g.id === "geopolitics")!;
+    expect(group.labelKo).toBe("지정학·공급망");
+    expect(group.labelEn).toBe("Geopolitics & supply");
+    for (const symbol of ["AVAV", "KTOS", "PLTR", "RKLB", "CRWD", "PANW", "CCJ", "URA", "MP", "MOS", "BDRY", "FCX", "ALB", "LNG", "IRDM", "CIEN"]) {
+      expect(group.symbols, symbol).toContain(symbol);
+    }
+  });
+
+  it("중국 전략기업 탭은 ADR·홍콩 상장 대표주·중국 대형주 ETF를 담는다", () => {
+    const group = MARKET_ASSET_GROUPS.find((g) => g.id === "china")!;
+    expect(group.labelKo).toBe("중국·전략기업");
+    expect(group.labelEn).toBe("China · Strategic");
+    for (const symbol of ["BABA", "BIDU", "0700.HK", "0981.HK", "1211.HK", "0883.HK", "FXI"]) {
+      expect(group.symbols, symbol).toContain(symbol);
+    }
+  });
+
+  it("전략산업 탭은 원전·SMR·조선·전력망·데이터센터 인프라를 담는다", () => {
+    const group = MARKET_ASSET_GROUPS.find((g) => g.id === "strategic")!;
+    expect(group.labelKo).toBe("원전·조선·전력망");
+    expect(group.labelEn).toBe("Nuclear · Shipbuilding · Grid");
+    for (const symbol of ["CEG", "VST", "SMR", "BWXT", "HII", "329180.KS", "042660.KS", "GEV", "ETN", "PWR", "VRT"]) {
+      expect(group.symbols, symbol).toContain(symbol);
+    }
+  });
+
+  it("AI 메모리·반도체 탭은 한국 메모리 2사·장비·파운드리를 담는다", () => {
+    const group = MARKET_ASSET_GROUPS.find((g) => g.id === "semis")!;
+    expect(group.labelKo).toBe("AI 메모리·반도체");
+    expect(group.labelEn).toBe("AI memory · Semis");
+    for (const symbol of ["005930.KS", "000660.KS", "LRCX", "TSM", "SMH", "NVDA", "ASML"]) {
+      expect(group.symbols, symbol).toContain(symbol);
+    }
+  });
+
+  it("매크로 탭은 채권·인플레·신용·은행·금융 자산을 담는다", () => {
+    const group = MARKET_ASSET_GROUPS.find((g) => g.id === "macro")!;
+    expect(group.labelKo).toBe("채권·신용·금융");
+    expect(group.labelEn).toBe("Rates · Credit · Banks");
+    for (const symbol of ["TLT", "TIP", "HYG", "KRE", "GS"]) {
+      expect(group.symbols, symbol).toContain(symbol);
     }
   });
 });
@@ -106,9 +167,19 @@ describe("보드 행 묶기", () => {
     ticker("GBPUSD=X", null, null, []),
   ];
 
-  it("전체는 선물 → 옵션 → 환율 → 방산·주식 순이고 가격이 있는 행만 만든다", () => {
+  it("전체는 선물 → 옵션 → 환율 → 방산·주식 → 지정학·공급망 → 중국·전략기업 → 전략산업 → AI 메모리·반도체 → 채권·신용·금융 순이고 가격이 있는 행만 만든다", () => {
     const groups = buildMarketAssetGroups(tickers, "all");
-    expect(groups.map((group) => group.id)).toEqual(["futures", "options", "fx", "defense"]);
+    expect(groups.map((group) => group.id)).toEqual([
+      "futures",
+      "options",
+      "fx",
+      "defense",
+      "geopolitics",
+      "china",
+      "strategic",
+      "semis",
+      "macro",
+    ]);
     const futures = groups[0]!;
     expect(futures.rows.map((row) => row.symbol)).toEqual(["CL=F", "ES=F"]);
     expect(futures.missing).toBe(17);
@@ -135,8 +206,8 @@ describe("보드 행 묶기", () => {
     expect(defense).toHaveLength(1);
     expect(defense[0]!.id).toBe("defense");
     expect(defense[0]!.rows.map((row) => row.symbol)).toEqual(["LMT", "012450.KS"]);
-    expect(defense[0]!.missing).toBe(5);
-    expect(defense[0]!.total).toBe(7);
+    expect(defense[0]!.missing).toBe(8);
+    expect(defense[0]!.total).toBe(10);
     expect(defense[0]!.rows[0]!.groupLabelKo).toBe("방산·주식");
   });
 });
