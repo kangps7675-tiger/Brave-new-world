@@ -115,6 +115,38 @@ function conceptOf(payload: SecFinancialsResponse, metric: SecFinancialMetricId)
   return payload.concepts?.[metric] ?? null;
 }
 
+/**
+ * 지정학·안보 공시 요약 — 기본(접힘) 화면 맨 위에 먼저 보이는 것만 추린다.
+ *  - 미 연방관보 BIS 수출통제 문서
+ *  - 미 국방부 DSCA/해외무기판매(Arms Sales) 공고
+ *  - 최근 중대 사건 8-K 공시(핵심 항목 배지)
+ * 없는 데이터는 지어내지 않는다.
+ */
+export type SecGeoDisclosureDigest = {
+  bis: NonNullable<SecFinancialsResponse["policyDocs"]>;
+  dsca: NonNullable<SecFinancialsResponse["policyDocs"]>;
+  eightK: NonNullable<SecFinancialsResponse["filings"]>;
+};
+
+const DSCA_DOC_RE = /arms sales?|foreign military sale|defense security cooperation|dsca|무기\s?수출|해외\s?무기/i;
+
+export function secGeoDisclosureDigest(data: SecFinancialsResponse | null | undefined): SecGeoDisclosureDigest {
+  if (!data) return { bis: [], dsca: [], eightK: [] };
+  const policy = data.policyDocs ?? [];
+  const bis = policy.filter((doc) => doc.bisExportControl);
+  const bisIds = new Set(bis.map((doc) => doc.id));
+  const dsca = policy.filter(
+    (doc) =>
+      !bisIds.has(doc.id) &&
+      (DSCA_DOC_RE.test(`${doc.title} ${doc.summary ?? ""}`) || /defense department/i.test(doc.agency ?? "")),
+  );
+  const eightK = [...(data.filings ?? [])]
+    .filter((filing) => filing.category === "material")
+    .sort((a, b) => (b.filingDate ?? "").localeCompare(a.filingDate ?? ""))
+    .slice(0, 2);
+  return { bis, dsca, eightK };
+}
+
 export type SecFinancialsViewState = "loading" | "failed" | "ready";
 
 export function SecFinancialsPanelView({
@@ -141,6 +173,7 @@ export function SecFinancialsPanelView({
     state === "ready" && !data ? "failed" : state;
   const summary = supported ? data!.summary! : null;
   const currency = data?.currency ?? null;
+  const geoDigest = secGeoDisclosureDigest(data);
 
   return (
     <section
@@ -209,6 +242,76 @@ export function SecFinancialsPanelView({
                   {data.companyName}
                 </span>
               ) : null}
+            </div>
+
+            {/* 지정학·안보 공시 요약 — 야후파이낸스식 기업 요약보다 이 배지들이 먼저 보인다 */}
+            <div data-sec-geo-digest className="mt-2 border-y border-cv-termLine/60 py-1.5">
+              <p className={`${DESK_LABEL} font-bold text-cv-amberText`}>
+                {en ? "Geopolitics · security disclosure digest" : "지정학·안보 공시 요약"}
+              </p>
+              {geoDigest.bis.length === 0 && geoDigest.dsca.length === 0 && geoDigest.eightK.length === 0 ? (
+                <p className="mt-0.5 font-mono text-micro leading-snug text-cv-termMuted" data-sec-geo-digest-empty>
+                  {data.policyDocsStatus === "unavailable"
+                    ? en
+                      ? "Federal Register lookup failed — unconfirmed."
+                      : "연방관보 조회 실패 — 미확인."
+                    : en
+                      ? "No recent geopolitics/security disclosure — unconfirmed."
+                      : "최근 지정학·안보 공시 없음 — 미확인."}
+                </p>
+              ) : (
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  {geoDigest.bis.slice(0, 1).map((doc) => (
+                    <a
+                      key={doc.id}
+                      href={doc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-sec-geo-badge="bis"
+                      data-sec-geo-doc={doc.id}
+                      title={doc.title}
+                      className="inline-flex max-w-full items-center gap-1 border border-cv-amber/60 px-1.5 py-0.5 font-mono text-micro font-bold leading-none text-cv-amberText hover:bg-cv-amber/10"
+                    >
+                      <span>{en ? "BIS export control" : "BIS 수출통제"}</span>
+                      <span className="font-normal text-cv-termMuted">{doc.publishedDate}</span>
+                    </a>
+                  ))}
+                  {geoDigest.dsca.slice(0, 1).map((doc) => (
+                    <a
+                      key={doc.id}
+                      href={doc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-sec-geo-badge="dsca"
+                      data-sec-geo-doc={doc.id}
+                      title={doc.title}
+                      className="inline-flex max-w-full items-center gap-1 border border-sky-400/55 px-1.5 py-0.5 font-mono text-micro font-bold leading-none text-sky-200 hover:bg-sky-400/10"
+                    >
+                      <span>{en ? "DSCA arms sale" : "DSCA 무기수출"}</span>
+                      <span className="font-normal text-cv-termMuted">{doc.publishedDate}</span>
+                    </a>
+                  ))}
+                  {geoDigest.eightK.map((filing) => {
+                    const items = filing.items.slice(0, 2).map((code) => secItemLabel(code, en)).join(" · ");
+                    return (
+                      <a
+                        key={filing.id}
+                        href={filing.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-sec-geo-badge="8k"
+                        data-sec-geo-8k-items={filing.items.join(",")}
+                        title={filing.items.join(", ")}
+                        className="inline-flex max-w-full items-center gap-1 border border-cv-termLine px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termText hover:border-cv-amber/50"
+                      >
+                        <span className="font-bold text-cv-amberText">8-K</span>
+                        <span>{filing.filingDate}</span>
+                        {items ? <span className="truncate text-cv-termMuted">· {items}</span> : null}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <dl
@@ -287,11 +390,11 @@ export function SecFinancialsPanelView({
                 >
                   {expanded
                     ? en
-                      ? "Hide financials ▴"
-                      : "재무제표 접기 ▴"
+                      ? "Hide financials & company news ▴"
+                      : "재무제표 · 기업 뉴스 접기 ▴"
                     : en
-                      ? "More financials ▾"
-                      : "재무제표 더보기 ▾"}
+                      ? "More financials & company news ▾"
+                      : "재무제표 · 기업 뉴스 더보기 ▾"}
                 </button>
               ) : null}
               {data.primaryFiling ? (
@@ -377,10 +480,14 @@ export function SecFinancialsPanelView({
                     )
                     .join(" · ")}
                 </p>
+
+                {/* 기업 뉴스 — 상세를 펼쳤을 때만, 맨 아래에 붙인다(첫 뷰가 일반 기업 뉴스앱처럼 보이지 않게) */}
+                <div data-sec-financials-company-news-slot className="border-t border-cv-termLine/70 pt-2">
+                  <CompanyNewsSection ticker={ticker} lang={lang} companyName={data.companyName ?? null} />
+                </div>
               </div>
             ) : null}
           </div>
-          <CompanyNewsSection ticker={ticker} lang={lang} companyName={data.companyName ?? null} />
         </>
       )}
     </section>

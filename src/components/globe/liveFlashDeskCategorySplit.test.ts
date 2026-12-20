@@ -7,10 +7,9 @@ import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
 
 /**
- * 속보수신함의 갈래 분리 — 속보 뉴스와 피격·전술 전보.
- *
- * 전보가 훨씬 많이 들어와 한 목록이 전보로 덮이던 문제(2026-12-20).
- * 탭마다 건수를 달고, 「전체」에서도 속보 뉴스 묶음이 피격·전술 전보 묶음보다 먼저 선다.
+ * 속보수신함 카테고리 탭 (2026-12-21 확정 지시).
+ *  - 전체 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보 (한/영)
+ *  - 기존 전술 전보 분리(#1034)는 「안보·전보」 안의 속보 뉴스 / 피격·전술 전보 묶음으로 녹인다.
  */
 
 const NOW = Date.parse("2026-12-20T09:00:00Z");
@@ -34,16 +33,75 @@ function ev(id: string, over: Partial<LiveuamapEvent> = {}): LiveuamapEvent {
   };
 }
 
-const rssNews: StackItem = {
-  id: "rss-news",
+const rssEnergy: StackItem = {
+  id: "rss-energy",
   source: "rss",
   at: NOW - 30_000,
-  title: "Russia and Ukraine agree to new ceasefire talks",
+  title: "Iran closes Strait of Hormuz to tankers after vessel seizure",
+  place: "호르무즈",
+  lat: Number.NaN,
+  lng: Number.NaN,
+  sea: null,
+  sourceLabel: "Reuters",
+  url: "https://www.reuters.com/world/hormuz",
+  feedTopic: "defense",
+};
+
+const rssMacro: StackItem = {
+  id: "rss-macro",
+  source: "rss",
+  at: NOW - 40_000,
+  title: "Bank of Korea cuts rates by 50 basis points in emergency move",
+  place: "서울",
+  lat: Number.NaN,
+  lng: Number.NaN,
+  sea: null,
+  sourceLabel: "Reuters",
+  url: "https://www.reuters.com/markets/bok",
+  feedTopic: "economy",
+  marketMacroUrgent: true,
+};
+
+const rssTrade: StackItem = {
+  id: "rss-trade",
+  source: "rss",
+  at: NOW - 50_000,
+  title: "US imposes export controls on advanced AI chips, effective Dec 31",
+  place: "워싱턴",
+  lat: Number.NaN,
+  lng: Number.NaN,
+  sea: null,
+  sourceLabel: "Reuters",
+  url: "https://www.reuters.com/tech/export-controls",
+  feedTopic: "defense",
+};
+
+const rssSecurity: StackItem = {
+  id: "rss-security",
+  source: "rss",
+  at: NOW - 60_000,
+  title: "NATO invokes Article 4 after drone incursion",
+  place: "브뤼셀",
+  lat: Number.NaN,
+  lng: Number.NaN,
+  sea: null,
+  sourceLabel: "Reuters",
+  url: "https://www.reuters.com/world/nato-article-4",
+  feedTopic: "defense",
+};
+
+const dullRss: StackItem = {
+  id: "rss-dull",
+  source: "rss",
+  at: NOW - 20_000,
+  title: "Ukraine and Russia hold peace talks in Istanbul",
   place: "이스탄불",
   lat: Number.NaN,
   lng: Number.NaN,
   sea: null,
   sourceLabel: "Reuters",
+  url: "https://www.reuters.com/world/talks",
+  feedTopic: "defense",
 };
 
 const strike: StackItem = {
@@ -70,18 +128,6 @@ const front: StackItem = {
   liveua: ev("front", { title: "Explosions reported in Kharkiv" }),
 };
 
-const diplomacy: StackItem = {
-  id: "diplomacy",
-  source: "liveua",
-  at: NOW - 240_000,
-  title: "Ukraine and Russia hold peace talks in Istanbul",
-  place: "이스탄불",
-  lat: 41.0,
-  lng: 29.0,
-  sea: null,
-  liveua: ev("diplomacy", { title: "Ukraine and Russia hold peace talks in Istanbul" }),
-};
-
 const physical: StackItem = {
   id: "sensor:firms-thermal:abc",
   source: "newfeeds",
@@ -106,12 +152,13 @@ const ukmto: StackItem = {
   detail: "UKMTO advisory",
 };
 
-const items: StackItem[] = [rssNews, strike, front, diplomacy, physical, ukmto];
+const items: StackItem[] = [rssEnergy, rssMacro, rssTrade, rssSecurity, dullRss, strike, front, physical, ukmto];
 const shipIds = new Set<string>(["ukmto:1"]);
 
 function desk(props: {
   lang?: "ko" | "en";
   initialFlashCategory?: "all" | "news" | "field";
+  initialSignalCategory?: "all" | "macro" | "energy" | "trade" | "security";
   marketLinks?: ReadonlyMap<string, NewsMarketLink>;
   list?: StackItem[];
 } = {}): string {
@@ -126,6 +173,7 @@ function desk(props: {
       onBackToInbox: () => undefined,
       onGoToLocation: () => undefined,
       initialFlashCategory: props.initialFlashCategory,
+      initialSignalCategory: props.initialSignalCategory,
       marketLinks: props.marketLinks,
     }),
   );
@@ -136,87 +184,74 @@ function count(haystack: string, needle: string): number {
 }
 
 function attr(html: string, id: string, name: string): string | null {
-  const m = html.match(new RegExp(`data-flash-cat-tab="${id}"[^>]*${name}="(\\d+)"`));
+  const m = html.match(new RegExp(`data-desk-cat-tab="${id}"[^>]*${name}="(\\d+)"`));
   return m ? m[1] : null;
 }
 
-describe("속보수신함 · 갈래 탭", () => {
-  it("속보 탭에 전체·속보 뉴스·피격·전술 전보 세 탭이 건수와 함께 선다", () => {
+describe("속보수신함 · 카테고리 탭", () => {
+  it("전체·거시·국채·에너지·해운·통상·제재·안보·전보 다섯 탭이 건수와 함께 선다", () => {
     const html = desk();
-    expect(html).toContain("data-flash-cat-tabs");
-    for (const id of ["all", "news", "field"]) {
-      expect(html, id).toContain(`data-flash-cat-tab="${id}"`);
+    expect(html).toContain("data-desk-signal-tabs");
+    for (const id of ["all", "macro", "energy", "trade", "security"]) {
+      expect(html, id).toContain(`data-desk-cat-tab="${id}"`);
     }
-    // 전체 6 = 속보 뉴스 2(rss·외교) + 피격·전술 전보 4(타격·전선·물리 센서·UKMTO)
-    expect(attr(html, "all", "data-flash-cat-count")).toBe("6");
-    expect(attr(html, "news", "data-flash-cat-count")).toBe("2");
-    expect(attr(html, "field", "data-flash-cat-count")).toBe("4");
-    expect(html).toContain("속보 뉴스");
-    expect(html).toContain("피격·전술 전보");
+    // 전체 8 = 거시 1 + 에너지 1 + 통상 1 + 안보 5(보안 뉴스 1 + 전보 4)
+    expect(attr(html, "all", "data-desk-cat-count")).toBe("8");
+    expect(attr(html, "macro", "data-desk-cat-count")).toBe("1");
+    expect(attr(html, "energy", "data-desk-cat-count")).toBe("1");
+    expect(attr(html, "trade", "data-desk-cat-count")).toBe("1");
+    expect(attr(html, "security", "data-desk-cat-count")).toBe("5");
+    for (const label of ["전체", "거시·국채", "에너지·해운", "통상·제재", "안보·전보"]) {
+      expect(html).toContain(label);
+    }
+    // 무딘 회담 기사는 속보수신함에서 빠진다
+    expect(html).not.toContain("Ukraine and Russia hold peace talks in Istanbul");
   });
 
-  it("전체에서는 속보 뉴스 묶음이 피격·전술 전보 묶음보다 먼저 선다", () => {
+  it("전체에서는 확실한 급보(에너지·거시·통상·안보)가 모두 보인다", () => {
     const html = desk();
-    const newsAt = html.indexOf("data-flash-bucket=\"news\"");
-    const fieldAt = html.indexOf("data-flash-bucket=\"field\"");
-    expect(newsAt).toBeGreaterThan(0);
-    expect(fieldAt).toBeGreaterThan(newsAt);
-    expect(html).toContain("Russia and Ukraine agree to new ceasefire talks");
-    expect(html).toContain("Drone struck the airport, fire reported");
-    expect(html).toContain("Explosions reported in Kharkiv");
+    expect(html).toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    expect(html).toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
+    expect(html).toContain("US imposes export controls on advanced AI chips, effective Dec 31");
+    expect(html).toContain("NATO invokes Article 4 after drone incursion");
     expect(html).toContain("Merchant vessel attacked off Aden");
   });
 
-  it("속보 뉴스 갈래는 뉴스(언론·외교)만 보여 준다", () => {
-    const html = desk({ initialFlashCategory: "news" });
-    expect(html).toContain("data-flash-bucket=\"news\"");
-    expect(html).not.toContain("data-flash-bucket=\"field\"");
-    expect(html).toContain("Russia and Ukraine agree to new ceasefire talks");
-    expect(html).toContain("Ukraine and Russia hold peace talks in Istanbul");
-    expect(html).not.toContain("Drone struck the airport, fire reported");
-    expect(html).not.toContain("Explosions reported in Kharkiv");
-    expect(html).not.toContain("Merchant vessel attacked off Aden");
-    expect(html).toContain("data-flash-featured");
-  });
-
-  it("피격·전술 전보 갈래는 타격·전선·해상 피격·물리 신호만 보여 준다", () => {
+  it("안보·전보 카테고리 — 속보 뉴스 묶음과 피격·전술 전보 묶음이 함께 선다(#1034 녹임)", () => {
     const html = desk({ initialFlashCategory: "field" });
-    expect(html).toContain("data-flash-bucket=\"field\"");
-    expect(html).not.toContain("data-flash-bucket=\"news\"");
+    expect(html).toContain('data-desk-cat-tab="security"');
+    expect(html).toContain('data-flash-bucket="news"');
+    expect(html).toContain('data-flash-bucket="field"');
+    expect(html).toContain("NATO invokes Article 4 after drone incursion");
     expect(html).toContain("Drone struck the airport, fire reported");
     expect(html).toContain("Explosions reported in Kharkiv");
     expect(html).toContain("Merchant vessel attacked off Aden");
     expect(html).toContain("Thermal anomaly at a refinery");
-    expect(html).not.toContain("Russia and Ukraine agree to new ceasefire talks");
-    expect(html).not.toContain("Ukraine and Russia hold peace talks in Istanbul");
+    expect(html).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    expect(html).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
   });
 
-  it("영어 화면에서는 갈래 탭과 묶음 이름이 영어로 나오고 한글이 섞이지 않는다", () => {
+  it("거시·국채 탭은 거시 급보만, 에너지·해운 탭은 에너지 급보만 보여 준다", () => {
+    const macro = desk({ initialSignalCategory: "macro" });
+    expect(macro).toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
+    expect(macro).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    expect(macro).not.toContain("US imposes export controls on advanced AI chips, effective Dec 31");
+    expect(macro).not.toContain("Drone struck the airport, fire reported");
+
+    const energy = desk({ initialSignalCategory: "energy" });
+    expect(energy).toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    expect(energy).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
+
+    const trade = desk({ initialSignalCategory: "trade" });
+    expect(trade).toContain("US imposes export controls on advanced AI chips, effective Dec 31");
+    expect(trade).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+  });
+
+  it("영어 화면에서는 카테고리 탭 이름이 영어로 나오고 한글이 섞이지 않는다", () => {
     const html = desk({ lang: "en" });
-    expect(html).toContain("News");
-    expect(html).toContain("Strike &amp; tactical");
-    expect(html).toContain("News flashes");
+    for (const label of ["All", "Macro · Rates", "Energy · Shipping", "Trade · Sanctions", "Security · Dispatches"]) {
+      expect(html).toContain(label);
+    }
     expect(html).not.toMatch(/[가-힣]/);
-  });
-
-  it("예측시장과 붙어 예측시장 탭으로 간 속보는 갈래 건수에서 빠진다", () => {
-    const link: NewsMarketLink = {
-      itemId: "rss-news",
-      marketId: "ceasefire",
-      question: "Russia-Ukraine ceasefire by December 31?",
-      url: "https://polymarket.com/event/ceasefire",
-      probability: 0.2,
-      change24h: 0.01,
-      topic: "conflict",
-      matched: ["ceasefire"],
-      entity: "subject",
-    };
-    const html = desk({ marketLinks: new Map([["rss-news", link]]) });
-    expect(attr(html, "all", "data-flash-cat-count")).toBe("5");
-    expect(attr(html, "news", "data-flash-cat-count")).toBe("1");
-    expect(attr(html, "field", "data-flash-cat-count")).toBe("4");
-    expect(count(html, "Russia and Ukraine agree to new ceasefire talks")).toBe(0);
-    // 남은 뉴스는 외교 전보 한 건 — 묶음 머리글 숫자도 1이다
-    expect(html).toMatch(/data-flash-bucket="news"[^>]*>.*?<span class="tabular-nums">1<\/span>/);
   });
 });

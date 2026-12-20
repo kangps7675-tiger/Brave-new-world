@@ -26,14 +26,14 @@ const items: StackItem[] = Array.from({ length: 6 }, (_, i) => ({
   ...base,
   id: `item-${i}`,
   at: now - i * 60_000,
-  title: `Drone strike reported in Kharkiv district ${i}`,
-  detail: `Drone strike reported in Kharkiv district ${i}`,
+  title: `Strait of Hormuz closed after tanker seizure ${i}`,
+  detail: `Strait of Hormuz closed after tanker seizure ${i}`,
 }));
 
 const newsPool: NewsStreamItem[] = [
   {
     id: "n1",
-    title: "Drone strike reported in Kharkiv district 0",
+    title: "Strait of Hormuz closed after tanker seizure 0",
     link: "https://example.com/1",
     source: "Reuters",
     pubDate: new Date(now - 30_000).toISOString(),

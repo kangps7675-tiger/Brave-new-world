@@ -19,7 +19,7 @@ function items(count: number): StackItem[] {
     ...base,
     id: `item-${i}`,
     at: now - i * 60_000,
-    title: `Event number ${i} in the strait`,
+    title: `Strait of Hormuz closed after tanker seizure ${i}`,
   }));
 }
 

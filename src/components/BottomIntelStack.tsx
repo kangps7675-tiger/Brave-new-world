@@ -75,6 +75,7 @@ import {
 } from "@/lib/news/marketMacroNews";
 import { useMarketMacroFeed, type MarketMacroFeedSnapshot } from "@/lib/news/marketMacroStore";
 import { TraderTriggersStrip } from "@/components/globe/TraderTriggersStrip";
+import { AllianceGreyzoneStrip } from "@/components/globe/AllianceGreyzoneStrip";
 import { shouldFetchNewsLive } from "@/lib/news/newsPendingRetry";
 import { isGeopoliticsOnlyTheater } from "@/lib/news/regionalConflictNews";
 import type { ViewPackageId, ViewerMode } from "@/lib/viewPackages";
@@ -2372,13 +2373,34 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           />
         ) : sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
           <>
-            {/* 트레이더 선행 트리거 — 선사 우회·공급 불가항력·대사관 철수·금융제재 실사실만. 없으면 없다고 적는다 */}
-            <TraderTriggersStrip
-              items={payload ? [...payload.verified, ...payload.stateMedia] : []}
-              lang={labelLanguage}
-              tone="navy"
-              onOpenSignal={onOpenNewsDossier}
-            />
+            {/*
+              시그널 요약 — 하단 패널을 열었을 때 첫 화면은 기사 줄줄이가 아니라 신호·트리거·
+              동맹 조항 요약이 먼저다. 아래로 이어지는 원문 피드(TierSection)보다 위에 선다.
+            */}
+            <div data-intel-signal-summary className="shrink-0 space-y-2 border-b border-sky-300/10 px-3 py-2">
+              <p className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-amber-200/85">
+                {lang === "en" ? "Signal summary · triggers & alliance clauses" : "시그널 요약 · 트리거·동맹 조항"}
+              </p>
+              {/* 트레이더 선행 트리거 — 선사 우회·공급 불가항력·대사관 철수·금융제재 실사실만. 없으면 없다고 적는다 */}
+              <TraderTriggersStrip
+                items={payload ? [...payload.verified, ...payload.stateMedia] : []}
+                lang={labelLanguage}
+                tone="navy"
+                limit={3}
+                onOpenSignal={onOpenNewsDossier}
+              />
+              <AllianceGreyzoneStrip
+                en={lang === "en"}
+                news={payload ? [...payload.verified, ...payload.stateMedia] : []}
+                limit={2}
+              />
+            </div>
+            <p
+              className="shrink-0 px-4 pt-2 font-mono text-micro font-bold uppercase tracking-[0.14em] text-sky-200/60"
+              data-intel-original-feed-label
+            >
+              {lang === "en" ? "Source feed" : "원문 피드"}
+            </p>
             {showHero ? (
               <div
                 className={`mx-4 mt-3 shrink-0 rounded-xl border px-3 py-2.5 ${heroShellClass(hero!.heroStatus, preferEconomyNews, brightBackdrop)}`}
@@ -2777,7 +2799,7 @@ function TierSection({
       style={{ animationDelay: `${delay * 70}ms` }}
     >
       <div
-        className={`border-b px-4 py-2.5 ${
+        className={`border-b px-4 py-2 ${
           tier3
             ? "border-amber-400/20 bg-amber-950/30"
             : economyMode && tier === 1
@@ -2921,7 +2943,7 @@ function NewsRow({
           onOpenNewsDossier(item);
         }}
         title={onOpenNewsDossier ? (lang === "en" ? "Open the case file" : "양피지 사건 파일 열기") : undefined}
-        className={`flex gap-3 px-4 py-3 pr-24 transition hover:bg-white/5 ${tier3 ? "hover:bg-amber-400/5" : ""}`}
+        className={`flex gap-3 px-4 py-2 pr-24 transition hover:bg-white/5 ${tier3 ? "hover:bg-amber-400/5" : ""}`}
       >
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

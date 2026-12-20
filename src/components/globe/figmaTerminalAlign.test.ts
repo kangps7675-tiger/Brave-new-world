@@ -14,7 +14,7 @@ const items: StackItem[] = Array.from({ length: 3 }, (_, i) => ({
   ...base,
   id: `figma-item-${i}`,
   at: now - i * 60_000,
-  title: `Figma desk item ${i}`,
+  title: `Fig strait closed after tanker seizure item ${i}`,
   sourceLabel: "Telegram",
 }));
 
@@ -77,10 +77,10 @@ describe("Figma 시안 · 오른쪽 패널", () => {
     expect(html).toContain("data-flash-featured-open");
     expect(html).toContain("보고서함에서 보기 →");
     // 가장 중요한 한 건은 카드로 한 번만
-    expect(html.split("Figma desk item 0").length - 1).toBe(1);
-    expect(html.split("Figma desk item 1").length - 1).toBe(1);
+    expect(html.split("Fig strait closed after tanker seizure item 0").length - 1).toBe(1);
+    expect(html.split("Fig strait closed after tanker seizure item 1").length - 1).toBe(1);
     expect(html).toContain("data-flash-latest-label");
-    expect(html).toContain("새 소식");
+    expect(html).toContain("속보 · 원문 피드");
   });
 
   it("목록 행은 UTC 시각과 출처를 따로 적고, 세로 구분선은 1px #334155 계열이다", () => {

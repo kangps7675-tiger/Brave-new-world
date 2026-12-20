@@ -36,6 +36,8 @@ import {
   CAPEX_REFERENCE_VISIBLE_MAX,
 } from "@/lib/capexContext";
 import { tickerDisplayName } from "@/lib/stockTickers";
+import { formatBaselineMultiple } from "@/lib/signalBaseline";
+import { physicalMovesFromItems, type PhysicalMoveRow } from "@/lib/liveDesk/signalBoard";
 
 const PAPER = "#F5EFE4";
 const INK = "#141310";
@@ -71,6 +73,8 @@ export type MobileSignalStripViewProps = {
   power: PowerGridFeedState;
   bgp: BgpRoutingFeedState;
   capex: readonly MobileCapexSignal[];
+  /** 물리 이상치 — 평시 대비 배수 ×N.N 상위. 없으면 그 줄을 그리지 않는다 */
+  physical?: readonly PhysicalMoveRow[];
   onOpenA4: () => void;
   onOpenSheet: (kind: MobileSignalSheetKind) => void;
   onOpenCase: (id: string) => void;
@@ -95,6 +99,7 @@ export function MobileSignalStripView({
   power,
   bgp,
   capex,
+  physical = [],
   onOpenA4,
   onOpenSheet,
   onOpenCase,
@@ -112,6 +117,8 @@ export function MobileSignalStripView({
    */
   const [expanded, setExpanded] = useState(false);
   const presentKeys: string[] = [];
+  // 핵심 시그널·배수는 기사 피드보다 먼저 스캔되도록 앞에 둔다
+  if (physical.length > 0) presentKeys.push("physical");
   if (tier1.length > 0) presentKeys.push("a4");
   if (energyLine) presentKeys.push("energy");
   if (bgpLine) presentKeys.push("bgp");
@@ -127,6 +134,34 @@ export function MobileSignalStripView({
 
   return (
     <div data-mobile-signal-rows>
+      {physical.length > 0 ? (
+        <ul className="border-t" style={{ borderColor: RULE, display: rowDisplay("physical") }} data-mobile-signal-physical-list>
+          {physical.slice(0, 2).map((row) => (
+            <li key={row.id}>
+              <button
+                type="button"
+                onClick={() => onOpenCase(row.id)}
+                className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left active:bg-[#EDE4D2] motion-reduce:transition-none"
+                data-mobile-signal="physical"
+              >
+                <span
+                  className="shrink-0 rounded-sm px-1 font-mono text-micro font-bold tabular-nums"
+                  style={{ background: "#FBEAE7", color: WARN }}
+                  data-mobile-signal-multiple
+                >
+                  {formatBaselineMultiple(row.multiple)}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-micro font-semibold" style={{ color: INK }}>
+                  {row.title}
+                </span>
+                <span className="shrink-0 text-micro" style={{ color: MUTED }} aria-hidden>
+                  →
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {tier1.length > 0 ? (
         <button
           type="button"
@@ -527,6 +562,7 @@ export function MobileSignalStrip({ en, lang, items, onOpenCase }: MobileSignalS
     [records],
   );
   const capex = useMemo(() => selectMobileCapexSignals(items, en, 2), [items, en]);
+  const physical = useMemo(() => physicalMovesFromItems(items, 2), [items]);
 
   if (!ready) return null;
 
@@ -547,6 +583,7 @@ export function MobileSignalStrip({ en, lang, items, onOpenCase }: MobileSignalS
         power={power}
         bgp={bgp}
         capex={capex}
+        physical={physical}
         onOpenA4={() => setA4Open(true)}
         onOpenSheet={(kind) => setSheet(kind)}
         onOpenCase={onOpenCase}

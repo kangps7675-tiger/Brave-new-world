@@ -278,12 +278,34 @@ describe("SecFinancialsPanelView — 기본 요약(5초 스캔)", () => {
 
     // 더보기 버튼은 접힌 상태
     expect(html).toContain("data-sec-financials-toggle");
-    expect(html).toContain("재무제표 더보기 ▾");
+    expect(html).toContain("재무제표 · 기업 뉴스 더보기 ▾");
     expect(html).toContain('aria-expanded="false"');
-    // 기본 화면에는 상세 표·공시 목록이 없다
+    // 기본 화면에는 상세 표·공시 목록·기업 뉴스가 없다
     expect(html).not.toContain("data-sec-financials-detail");
     expect(html).not.toContain("data-sec-financials-table");
     expect(html).not.toContain("data-sec-filings-list");
+    expect(html).not.toContain("data-company-news");
+  });
+
+  it("기본 첫 화면 — 지정학·안보 공시 요약(BIS·DSCA·최근 8-K)과 5지표가 먼저 선다", () => {
+    const html = render();
+    expect(html).toContain("data-sec-geo-digest");
+    expect(html).toContain("지정학·안보 공시 요약");
+    expect(html).toContain('data-sec-geo-badge="bis"');
+    expect(html).toContain("BIS 수출통제");
+    expect(html).toContain('data-sec-geo-badge="dsca"');
+    expect(html).toContain("DSCA 무기수출");
+    expect(html).toContain('data-sec-geo-badge="8k"');
+    expect(html).toContain('data-sec-geo-8k-items="2.02,9.01"');
+    // 요약이 5지표보다 먼저 서고, 회사 뉴스·상세는 접힘
+    expect(html.indexOf("data-sec-geo-digest")).toBeLessThan(html.indexOf("data-sec-financials-summary"));
+    expect(html).not.toContain("data-company-news");
+    // 영어 화면에도 한국어가 남지 않는다
+    const en = render({ lang: "en" });
+    expect(en).toContain("Geopolitics · security disclosure digest");
+    expect(en).toContain("BIS export control");
+    expect(en).toContain("DSCA arms sale");
+    expect(en).not.toMatch(/[가-힣]/);
   });
 
   it("면책 문구는 요청한 문장 그대로다 — 투자 권유·매매 의견이 아니다", () => {
@@ -331,10 +353,13 @@ describe("SecFinancialsPanelView — 「재무제표 더보기」 상세", () =>
   it("최근 4분기와 최근 3개년 손익계산서·재무상태표 비교표를 펼친다", () => {
     const html = render({ expanded: true });
     expect(html).toContain("data-sec-financials-detail");
-    expect(html).toContain("재무제표 접기 ▴");
+    expect(html).toContain("재무제표 · 기업 뉴스 접기 ▴");
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain("최근 4분기");
     expect(html).toContain("최근 3개년");
+    // 펼치면 맨 아래 「기업 뉴스」 목록도 함께 열린다
+    expect(html).toContain("data-company-news");
+    expect(html.indexOf("data-sec-financials-detail")).toBeLessThan(html.indexOf("data-company-news"));
 
     const quartersTable = html.slice(html.indexOf('data-sec-financials-table="quarters"'));
     const annualsTable = html.slice(html.indexOf('data-sec-financials-table="annuals"'));
@@ -500,12 +525,12 @@ describe("SecFinancialsPanelView — 「재무제표 더보기」 상세", () =>
     const collapsed = render({ lang: "en", expanded: false });
     expect(collapsed).not.toMatch(/[가-힣]/);
     expect(collapsed).toContain("SEC EDGAR official financial summary");
-    expect(collapsed).toContain("More financials ▾");
+    expect(collapsed).toContain("More financials &amp; company news ▾");
     expect(collapsed).toContain("Open latest 10-Q ↗");
 
     const html = render({ lang: "en", expanded: true });
     expect(html).not.toMatch(/[가-힣]/);
-    expect(html).toContain("Hide financials ▴");
+    expect(html).toContain("Hide financials &amp; company news ▴");
     expect(html).toContain("Last 4 quarters");
     expect(html).toContain("Last 3 fiscal years");
     expect(html).toContain("Important filings · OSINT menu");
