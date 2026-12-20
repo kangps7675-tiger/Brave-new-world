@@ -16,6 +16,7 @@
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StockTickerItem } from "@/lib/stockTickers";
+import { quoteStatusOf, type QuoteStatus } from "@/lib/quoteStatus";
 
 /* ── 임계치 (사람이 정한 시작값) ───────────────────────────── */
 
@@ -80,6 +81,8 @@ export type VolFuturesQuote = {
   stale: boolean;
   /** 등락률을 읽지 못했나(시세 없음 또는 묵은 값) */
   missing: boolean;
+  /** 장 상태(실시간·15분 지연·휴장 …). 항목에 메타가 없으면 null */
+  status: QuoteStatus | null;
 };
 
 export type VolFuturesAxisEvaluation = {
@@ -160,6 +163,15 @@ function toQuote(symbol: string, bySymbol: ReadonlyMap<string, StockTickerItem>)
     asOf: item?.asOf ?? null,
     stale,
     missing: !readable,
+    status: item
+      ? quoteStatusOf({
+          symbol,
+          quoteSource: item.quoteSource,
+          marketState: item.marketState,
+          exchangeDataDelayedBy: item.exchangeDataDelayedBy,
+          quoteTime: item.quoteTime,
+        })
+      : null,
   };
 }
 

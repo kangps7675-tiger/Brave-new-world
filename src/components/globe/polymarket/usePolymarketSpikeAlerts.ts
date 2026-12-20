@@ -19,6 +19,7 @@ import {
   computeSpikeMoveBaseline,
 } from "@/lib/polymarket/spikeBaseline";
 import type { SignalBaseline } from "@/lib/signalBaseline";
+import { surgeWatchPrices } from "@/lib/predictionMarketLiquidity";
 
 /**
  * 예측 시장 급등·급락 알림 — 목록의 실시간 값 전체를 지켜본다.
@@ -230,19 +231,16 @@ export function usePolymarketSpikeAlerts({
 
   useEffect(() => {
     if (!enabled || !visibleRef.current) return;
-    const numeric = new Map<string, number>();
-    let priceKey = "";
-    for (const [tokenId, entry] of prices) {
-      // 캐시·스테일 폴링 값은 급변으로 보지 않는다 — 오래된 값이 돌아올 때 5분 급등으로 울리지 않게
-      if (entry.stale) continue;
-      numeric.set(tokenId, entry.price);
-      priceKey += `${tokenId}:${entry.price};`;
-    }
+    // 캐시·스테일 폴링 값과 유동성이 얇은(또는 확인 불가한) 마켓은 급변으로 보지 않는다.
+    // 얇은 호가에서 몇 건의 체결로 튀는 ±15%p는 허수 신호다.
+    const numeric = surgeWatchPrices(prices, marketByTokenRef.current);
     if (numeric.size === 0) {
       // 구독이 끊겨 값이 비면 다음 값부터 새로 센다
       lastPriceKeyRef.current = "";
       return;
     }
+    let priceKey = "";
+    for (const [tokenId, price] of numeric) priceKey += `${tokenId}:${price};`;
     if (priceKey === lastPriceKeyRef.current) return;
     lastPriceKeyRef.current = priceKey;
 

@@ -3,6 +3,7 @@
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
+import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { useDialog } from "@/hooks/useDialog";
 import {
   deepReportTargetForAsset,
@@ -17,6 +18,7 @@ import type { LeadLagNewsItem, LeadLagSignal, LeadLagSignalKind } from "@/lib/ma
 import { BaselineChip } from "@/components/globe/BaselineChip";
 import type { OfficialRecord } from "@/lib/officialRecords";
 import { formatTickerPrice, tickerDisplayName, type StockTickerItem } from "@/lib/stockTickers";
+import { quoteStatusOf } from "@/lib/quoteStatus";
 import { zc } from "@/lib/uiStack";
 
 /**
@@ -85,6 +87,8 @@ export function AssetDetailCard({
   const tone = marketAssetTone(change.direction);
   const changeText = change.arrow ? `${change.arrow} ${change.text}` : change.text;
   const toneClass = tone === "up" ? "text-cv-up" : tone === "down" ? "text-cv-down" : "text-cv-termMuted";
+  // 현재 숫자가 실시간·지연·프리/애프터마켓·휴장 어느 값인지 — 메타를 읽었을 때만 배지로 적는다
+  const status = quoteStatusOf(row);
 
   const leadLag = evaluateAssetLeadLag(row.symbol, row, signals, en ? "en" : "ko");
   const matched = signalsForAsset(row.symbol, signals, 5);
@@ -138,6 +142,7 @@ export function AssetDetailCard({
                 {changeText}
               </span>
               <span className="text-cv-termMuted">{en ? "vs prior close" : "전일 대비"}</span>
+              <QuoteStatusBadge status={status} lang={lang} compact={false} className="self-center" />
             </div>
           </div>
           <button

@@ -80,3 +80,57 @@ describe("PolymarketListRow — 시차 배지", () => {
     expect(html).toContain("Will the Strait of Hormuz close by March?");
   });
 });
+
+/** 예측시장 유동성 필터 — 얇은 마켓은 숨기지 않고 「유동성 얇음」 경고와 호가 깊이를 적는다 */
+describe("PolymarketListRow — 유동성 얇음 경고", () => {
+  it("거래대금·유동성이 기준 아래인 마켓에 경고 배지와 24h 거래대금·유동성을 붙인다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PolymarketListRow, {
+        market: market({ volume24h: 1_200, liquidity: 800 }),
+        en: false,
+        topicLabel: "해협·공역",
+        selected: false,
+        spark: [0.3, 0.31],
+        onOpen: () => {},
+        onPrefetch: () => {},
+      }),
+    );
+    expect(html).toContain('data-prediction-liquidity="thin"');
+    expect(html).toContain("data-thin-liquidity-badge");
+    expect(html).toContain("유동성 얇음");
+    expect(html).toContain("24h $1.2k · 유동성 $800");
+  });
+
+  it("유동성이 충분한 마켓에는 경고 배지를 그리지 않는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PolymarketListRow, {
+        market: market(),
+        en: false,
+        topicLabel: "해협·공역",
+        selected: false,
+        spark: [0.3, 0.31],
+        onOpen: () => {},
+        onPrefetch: () => {},
+      }),
+    );
+    expect(html).not.toContain("data-thin-liquidity-badge");
+    expect(html).not.toContain("유동성 얇음");
+  });
+
+  it("영어 화면에는 한국어가 남지 않는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PolymarketListRow, {
+        market: market({ volume24h: 500, liquidity: 400 }),
+        en: true,
+        topicLabel: "Maritime",
+        selected: false,
+        spark: [0.3, 0.31],
+        onOpen: () => {},
+        onPrefetch: () => {},
+      }),
+    );
+    expect(html).toContain("Thin liquidity");
+    expect(html).toContain("24h $500 · liq $400");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+});

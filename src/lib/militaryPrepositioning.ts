@@ -33,6 +33,7 @@ import type { StockTickerItem } from "@/lib/stockTickers";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { routineNoticeOf } from "@/lib/officialDocs/federalRegister";
+import { assessPredictionLiquidity, isThinPredictionMarket } from "@/lib/predictionMarketLiquidity";
 import type { WarHistorySignalTag } from "@/lib/warHistoryAnalogs";
 import { classifyTraderTrigger } from "@/lib/traderGeopoliticalTriggers";
 
@@ -785,12 +786,18 @@ function evalMarketLead(snapshot: PrepositioningSnapshot, fp: PreConflictFlashpo
   const stocks = snapshot.stocks;
   const kalshi = snapshot.kalshi;
 
-  const matched = poly
+  const matchedAll = poly
     ? poly.markets.filter((m) => textHasKeyword(marketText(m), fp.keywords) !== null)
     : null;
   const kalshiMatched = kalshi
     ? kalshi.markets.filter((m) => textHasKeyword(marketText(m), fp.keywords) !== null)
     : null;
+
+  // 유동성이 얇거나 확인 불가한 마켓은 시장 선행 반응 트리거에서 뺀다 — 몇 건 체결로 튀는 ±15%p는 허수다
+  const thinExcluded = matchedAll ? matchedAll.filter((m) => isThinPredictionMarket(m)).length : 0;
+  const matched = matchedAll ? matchedAll.filter((m) => assessPredictionLiquidity(m).alertEligible) : null;
+  const excludedNoteKo = thinExcluded > 0 ? ` · 유동성 얇아 제외 ${thinExcluded}개` : "";
+  const excludedNoteEn = thinExcluded > 0 ? ` · ${thinExcluded} thin-liquidity excluded` : "";
 
   const withMove = matched
     ? matched
@@ -829,27 +836,29 @@ function evalMarketLead(snapshot: PrepositioningSnapshot, fp: PreConflictFlashpo
 
   const polyKo = (() => {
     if (poly === null) return "예측시장 미수신";
-    if (matched!.length === 0) return "이 권역 마켓 목록에 없음";
-    if (withMove!.length === 0) return `마켓 ${matched!.length}개 · 24h 변동 값 없음`;
+    if (matchedAll!.length === 0) return "이 권역 마켓 목록에 없음";
+    if (matched!.length === 0) return `유동성 확인 가능한 마켓 없음 · 유동성 얇아 제외 ${thinExcluded}개`;
+    if (withMove!.length === 0) return `마켓 ${matched!.length}개 · 24h 변동 값 없음${excludedNoteKo}`;
     if (moved!.length > 0) {
       const top = moved![0]!;
       const prob = `${Math.round(top.m.probability * 100)}%`;
-      return `24h 변동 마켓 ${moved!.length}개 · 최대 ${Math.abs(top.pp)}%p (${shortText(top.m.question, 44)} · Yes ${prob})`;
+      return `24h 변동 마켓 ${moved!.length}개 · 최대 ${Math.abs(top.pp)}%p (${shortText(top.m.question, 44)} · Yes ${prob})${excludedNoteKo}`;
     }
     const maxAbs = Math.max(...withMove!.map((x) => Math.abs(x.pp)));
-    return `마켓 ${matched!.length}개 · 24h 최대 ±${maxAbs}%p`;
+    return `마켓 ${matched!.length}개 · 24h 최대 ±${maxAbs}%p${excludedNoteKo}`;
   })();
   const polyEn = (() => {
     if (poly === null) return "prediction markets not received";
-    if (matched!.length === 0) return "no market for this zone in the list";
-    if (withMove!.length === 0) return `${matched!.length} markets · no 24h change value`;
+    if (matchedAll!.length === 0) return "no market for this zone in the list";
+    if (matched!.length === 0) return `no market with confirmed liquidity · ${thinExcluded} thin-liquidity excluded`;
+    if (withMove!.length === 0) return `${matched!.length} markets · no 24h change value${excludedNoteEn}`;
     if (moved!.length > 0) {
       const top = moved![0]!;
       const prob = `${Math.round(top.m.probability * 100)}%`;
-      return `${moved!.length} markets moved in 24h · max ${Math.abs(top.pp)}pp (${shortText(top.m.question, 44)} · Yes ${prob})`;
+      return `${moved!.length} markets moved in 24h · max ${Math.abs(top.pp)}pp (${shortText(top.m.question, 44)} · Yes ${prob})${excludedNoteEn}`;
     }
     const maxAbs = Math.max(...withMove!.map((x) => Math.abs(x.pp)));
-    return `${matched!.length} markets · max 24h move ±${maxAbs}pp`;
+    return `${matched!.length} markets · max 24h move ±${maxAbs}pp${excludedNoteEn}`;
   })();
 
   const kalshiKo = kalshiMatched && kalshiMatched.length > 0 ? `Kalshi ${kalshiMatched.length}개(24h 변동 필드 없음)` : "";

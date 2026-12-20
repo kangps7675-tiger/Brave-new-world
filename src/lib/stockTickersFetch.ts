@@ -11,6 +11,7 @@ import {
   symbolHasFredSeries,
 } from "@/lib/fred";
 import { applyQuoteFreshness, isNewerQuote } from "@/lib/quoteFreshness";
+import { normalizeMarketState, pickExtendedSessionQuote } from "@/lib/quoteStatus";
 import { hasDatabentoApiKey } from "@/lib/databento/env";
 import { fetchDatabentoFuturesTickers } from "@/lib/databento/fetchFutures";
 
@@ -120,6 +121,14 @@ function barTimeMs(value: unknown): number | null {
   return null;
 }
 
+/** Yahoo 시각 칸(초 단위 숫자·문자열·Date) → epoch ms. 못 읽으면 null */
+function epochMs(value: unknown): number | null {
+  const ms = barTimeMs(value);
+  if (ms == null) return null;
+  const normalized = ms > 0 && ms < 1e11 ? ms * 1000 : ms;
+  return Number.isFinite(normalized) && normalized > 0 ? normalized : null;
+}
+
 /** 차트 봉 목록 → 같은 순서·길이의 종가와 시각. 닫은 값이나 시각이 깨진 봉은 둘 다 버린다 */
 function chartQuotesToSparkline(
   quotes: Array<{ date?: Date | string | null; close?: number | null }>,
@@ -157,8 +166,28 @@ function toTickerItem(
   sparkline: number[],
   sparklineAt: number[] = [],
 ): StockTickerItem {
-  const price = finiteNumber(quote?.regularMarketPrice);
-  const changePercent = prevDayChangePercent(quote, sparkline);
+  const regularPrice = finiteNumber(quote?.regularMarketPrice);
+  const marketState = normalizeMarketState(quote?.marketState);
+  const regularTimeMs = epochMs(quote?.regularMarketTime);
+
+  // 프리·애프터마켓(PRE·POST)인 상장 종목은 Yahoo가 준 그 시간대 가격·등락률을 먼저 쓴다.
+  // 선물·외환·크립토는 장전·장후에도 계속 거래되므로 여기서 갈아타지 않고 정규 시세를 그대로 읽는다.
+  const extended = pickExtendedSessionQuote(config.symbol, marketState, {
+    prePrice: finiteNumber(quote?.preMarketPrice),
+    preChangePercent: finiteNumber(quote?.preMarketChangePercent),
+    preTimeMs: epochMs(quote?.preMarketTime),
+    postPrice: finiteNumber(quote?.postMarketPrice),
+    postChangePercent: finiteNumber(quote?.postMarketChangePercent),
+    postTimeMs: epochMs(quote?.postMarketTime),
+    previousClose: finiteNumber(quote?.regularMarketPreviousClose),
+  });
+
+  const price = extended?.price ?? regularPrice;
+  const changePercent = extended
+    ? (extended.changePercent ?? prevDayChangePercent(quote, sparkline))
+    : prevDayChangePercent(quote, sparkline);
+  const quoteTimeMs = extended?.timeMs ?? regularTimeMs;
+  const delayRaw = finiteNumber(quote?.exchangeDataDelayedBy);
 
   return {
     symbol: config.symbol,
@@ -168,6 +197,9 @@ function toTickerItem(
     changeBasis: "prev-day",
     asOf: price != null ? yahooAsOf(quote, sparklineAt) : null,
     quoteSource: price != null ? "yahoo" : undefined,
+    ...(marketState ? { marketState } : {}),
+    ...(delayRaw != null ? { exchangeDataDelayedBy: Math.round(delayRaw) } : {}),
+    ...(quoteTimeMs != null ? { quoteTime: new Date(quoteTimeMs).toISOString() } : {}),
     sparkline,
     sparklineAt,
   };

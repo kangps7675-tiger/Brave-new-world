@@ -35,6 +35,12 @@ export type StockTickerItem = {
   asOf?: string | null;
   /** 이 값을 어디서 받았나 — 화면 출처 표기와 묵은 값 판정에 쓴다 */
   quoteSource?: "yahoo" | "databento" | "fred";
+  /** Yahoo `marketState` 원문 — REGULAR · PRE · POST · CLOSED. 모르면 없음 */
+  marketState?: string | null;
+  /** Yahoo `exchangeDataDelayedBy` — 지연 분(0 = 지연 없음). 모르면 없음 */
+  exchangeDataDelayedBy?: number | null;
+  /** 마지막 체결(프리·애프터마켓이면 그 체결) 시각 ISO 8601. 모르면 null */
+  quoteTime?: string | null;
   /**
    * 마지막 값이 너무 오래돼 「전일 대비」로 보일 수 없다(`quoteFreshness.ts`).
    * true면 서버가 `changePercent`를 비워 보낸다. 화면은 등락률 대신 `asOf` 기준일을 적는다.

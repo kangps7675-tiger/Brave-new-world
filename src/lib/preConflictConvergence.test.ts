@@ -463,6 +463,44 @@ describe("preConflictConvergence — 화약고 동시 징후 레이더", () => {
     expect(market.detailKo).toContain("목록에 없음");
   });
 
+  it("유동성이 얇은 마켓의 ±20%p 급변은 화약고 급변 트리거에서 빼고 제외 수를 적는다", () => {
+    const thin = { ...polyMarket("tw-thin", "Will China blockade Taiwan in 2027?", 0.2), volume24h: 500, liquidity: 200 };
+    const axis = buildPreConflictConvergence(
+      fullSnapshot({
+        adsbMil: { aircraft: [], observedAt: null },
+        adsbEmergency: { aircraft: [], observedAt: null },
+        gpsJam: { date: "2026-12-19", cells: [] },
+        exercises: [],
+        navarea: [],
+        energyAnomalies: [],
+        polymarket: polymarketPayload([thin]),
+      }),
+    ).rows.find((r) => r.id === "fp-taiwan-strait")!.axes.find((a) => a.id === "market-move")!;
+    expect(axis.state).toBe("unknown");
+    expect(axis.detailKo).toContain("유동성 확인 가능한 마켓 없음");
+    expect(axis.detailKo).toContain("유동성 얇아 제외 1개");
+  });
+
+  it("유동성이 충분한 마켓은 그대로 세고, 섞여 있으면 얇은 것만 빼고 나머지 급변을 적는다", () => {
+    const thin = { ...polyMarket("tw-thin", "Will China blockade Taiwan in 2027?", 0.2), volume24h: 500, liquidity: 200 };
+    const liquid = polyMarket("tw-liquid", "Will China blockade Taiwan in 2027?", -0.08);
+    const axis = buildPreConflictConvergence(
+      fullSnapshot({
+        adsbMil: { aircraft: [], observedAt: null },
+        adsbEmergency: { aircraft: [], observedAt: null },
+        gpsJam: { date: "2026-12-19", cells: [] },
+        exercises: [],
+        navarea: [],
+        energyAnomalies: [],
+        polymarket: polymarketPayload([thin, liquid]),
+      }),
+    ).rows.find((r) => r.id === "fp-taiwan-strait")!.axes.find((a) => a.id === "market-move")!;
+    expect(axis.state).toBe("active");
+    expect(axis.evidence).toHaveLength(1);
+    expect(axis.evidence[0]!.labelKo).toContain("−8%p");
+    expect(axis.detailKo).toContain("유동성 얇아 제외 1개");
+  });
+
   it("영문 낱말 경계 — 나이지리아(nigeria)가 사헬 키워드 niger에 걸리지 않는다", () => {
     const sahel = preConflictFlashpointById("fp-sahel")!;
     expect(textHasKeyword("Nigeria sends envoy to talks", sahel.keywords)).toBeNull();

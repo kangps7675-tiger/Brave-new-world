@@ -33,6 +33,10 @@ import type { PolymarketListPayload } from "@/lib/polymarket/types";
 import type { KalshiPayload } from "@/lib/kalshi/types";
 import type { AirspaceAlert } from "@/lib/notam";
 import type { NewsStreamItem } from "@/lib/news/types";
+import {
+  assessPredictionLiquidity,
+  isThinPredictionMarket,
+} from "@/lib/predictionMarketLiquidity";
 
 /** 보도·시장 변동의 기본 창(시간) — 24~48시간 중 48시간을 쓴다. */
 export const PRECONFLICT_WINDOW_HOURS = 48;
@@ -1314,17 +1318,32 @@ function evalMarketMove(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint
   if (!poly) {
     return axis("market-move", "unknown", "예측시장 목록 미수신", "Prediction-market list not received");
   }
-  const matched = poly.markets.filter((m) => textHasKeyword(marketText(m), fp.keywords) !== null);
+  const matchedAll = poly.markets.filter((m) => textHasKeyword(marketText(m), fp.keywords) !== null);
   const kalshiMatched = snapshot.kalshi
     ? snapshot.kalshi.markets.filter((m) => textHasKeyword(marketText(m), fp.keywords) !== null)
     : null;
 
-  if (matched.length === 0) {
+  if (matchedAll.length === 0) {
     return axis(
       "market-move",
       "unknown",
       `이 권역 마켓이 목록에 없음 (상위 ${poly.markets.length}건 기준)`,
       `No market for this zone in the list (top ${poly.markets.length} shown)`,
+    );
+  }
+
+  // 유동성이 얇거나 확인 불가한 마켓은 급변 트리거에서 뺀다 — 몇 건 체결로 튀는 ±15%p는 허수다
+  const thinExcluded = matchedAll.filter((m) => isThinPredictionMarket(m)).length;
+  const matched = matchedAll.filter((m) => assessPredictionLiquidity(m).alertEligible);
+  const excludedNoteKo = thinExcluded > 0 ? ` · 유동성 얇아 제외 ${thinExcluded}개` : "";
+  const excludedNoteEn = thinExcluded > 0 ? ` · ${thinExcluded} thin-liquidity market${thinExcluded === 1 ? "" : "s"} excluded` : "";
+
+  if (matched.length === 0) {
+    return axis(
+      "market-move",
+      "unknown",
+      `유동성 확인 가능한 마켓 없음 · 유동성 얇아 제외 ${thinExcluded}개`,
+      `No market with confirmed liquidity · ${thinExcluded} thin-liquidity market${thinExcluded === 1 ? "" : "s"} excluded`,
     );
   }
 
@@ -1335,8 +1354,8 @@ function evalMarketMove(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint
     return axis(
       "market-move",
       "unknown",
-      `마켓 ${matched.length}개 · 24시간 변동 값 없음`,
-      `${matched.length} markets · no 24h change value`,
+      `마켓 ${matched.length}개 · 24시간 변동 값 없음${excludedNoteKo}`,
+      `${matched.length} markets · no 24h change value${excludedNoteEn}`,
     );
   }
 
@@ -1349,8 +1368,8 @@ function evalMarketMove(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint
     return axis(
       "market-move",
       "clear",
-      `마켓 ${matched.length}개 · 24시간 최대 ±${maxAbs}%p${kalshiNoteKo}`,
-      `${matched.length} markets · max 24h move ±${maxAbs}pp${kalshiNoteEn}`,
+      `마켓 ${matched.length}개 · 24시간 최대 ±${maxAbs}%p${kalshiNoteKo}${excludedNoteKo}`,
+      `${matched.length} markets · max 24h move ±${maxAbs}pp${kalshiNoteEn}${excludedNoteEn}`,
     );
   }
 
@@ -1370,8 +1389,8 @@ function evalMarketMove(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint
   return axis(
     "market-move",
     "active",
-    `24시간 변동 마켓 ${moved.length}개 · 최대 ${topAbs}%p${kalshiNoteKo}`,
-    `${moved.length} markets moved ≥${MARKET_MOVE_MIN_PP}pp in 24h · max ${topAbs}pp${kalshiNoteEn}`,
+    `24시간 변동 마켓 ${moved.length}개 · 최대 ${topAbs}%p${kalshiNoteKo}${excludedNoteKo}`,
+    `${moved.length} markets moved ≥${MARKET_MOVE_MIN_PP}pp in 24h · max ${topAbs}pp${kalshiNoteEn}${excludedNoteEn}`,
     evidence,
   );
 }

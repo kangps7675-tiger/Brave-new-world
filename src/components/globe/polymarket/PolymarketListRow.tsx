@@ -6,6 +6,7 @@ import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
 import { PM_ALERT, PM_FAINT, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_RULE_ROW } from "@/components/globe/polymarket/paper";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
 import { LeadLagBadge } from "@/components/globe/markets/LeadLagRadarStrip";
+import { PredictionLiquidityBadge } from "@/components/globe/polymarket/PredictionLiquidityBadge";
 import type { MarketLeadLag } from "@/lib/marketLeadLag";
 import { changeTone, formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { closeState } from "@/lib/polymarket/markets";
@@ -106,6 +107,8 @@ export function PolymarketListRow({
             {dDayLabel(market, en)}
           </span>
         </div>
+        {/* 유동성 얇음 경고 — 얇은 마켓의 ±15%p 급등락은 허수다. 거래대금·유동성을 함께 적는다 */}
+        <PredictionLiquidityBadge market={market} en={en} className="mt-1" />
         <LeadLagBadge evaluation={leadLag} lang={en ? "en" : "ko"} variant="paper" />
         {kalshiMatch || (futures && futures.size > 0) ? (
           <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-micro" data-pm-kalshi-row>

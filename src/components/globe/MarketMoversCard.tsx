@@ -56,6 +56,8 @@ import {
   type StockTickerItem,
 } from "@/lib/stockTickers";
 import { loadStockTickers } from "@/lib/stockTickersClient";
+import { quoteStatusLabel, quoteStatusOf } from "@/lib/quoteStatus";
+import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { zc } from "@/lib/uiStack";
 
 /**
@@ -679,6 +681,9 @@ function MarketAssetRowView({
   const title = `${name} · ${row.symbol} — ${
     en ? "open orderbook-style chart" : "호가창 스타일 차트 열기"
   }`;
+  // 시세가 실시간인지, 지연·휴장 값인지 — 메타를 읽었을 때만 배지로 적는다
+  const status = quoteStatusOf(row);
+  const statusText = quoteStatusLabel(status, lang);
 
   return (
     <li
@@ -692,13 +697,16 @@ function MarketAssetRowView({
         title={title}
         aria-expanded={expanded}
         aria-haspopup={onOpenDetail ? "dialog" : undefined}
-        aria-label={`${name} ${row.symbol}, ${price}, ${changeLabel}`}
+        aria-label={`${name} ${row.symbol}, ${price}, ${changeLabel}${statusText ? `, ${statusText}` : ""}`}
         className={`flex w-full items-center gap-2 px-2.5 py-1 text-left transition hover:bg-cv-termLine/40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber ${
           expanded ? "bg-cv-termPanel/70" : ""
         }`}
       >
-        <span className="min-w-0 flex-1 truncate text-caption font-semibold leading-tight text-cv-termText">
-          {name}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="min-w-0 truncate text-caption font-semibold leading-tight text-cv-termText">
+            {name}
+          </span>
+          <QuoteStatusBadge status={status} lang={lang} />
         </span>
         <MarketAssetSparkline data={row.sparkline} tone={tone} />
         <span className={`${DESK_NUM} w-[4.4rem] shrink-0 text-right text-micro text-cv-text2`}>{price}</span>

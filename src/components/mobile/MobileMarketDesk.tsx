@@ -18,6 +18,7 @@ import {
 import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
 import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
+import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
 import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
 import { useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
@@ -47,6 +48,7 @@ import {
   type StockTickerItem,
 } from "@/lib/stockTickers";
 import { loadStockTickers } from "@/lib/stockTickersClient";
+import { quoteStatusLabel, quoteStatusOf } from "@/lib/quoteStatus";
 
 /**
  * 폰 「증시·물류」 — PC 시장 창(PR #910~#940)의 핵심만 옮긴다.
@@ -315,6 +317,9 @@ function MobileAssetRow({
   const change = formatMarketAssetChangeFor(row, lang);
   const tone = marketAssetTone(change.direction);
   const changeLabel = change.arrow ? `${change.arrow} ${change.text}` : change.text;
+  // 시세가 실시간인지, 지연·휴장 값인지 — 메타를 읽었을 때만 배지로 적는다
+  const status = quoteStatusOf(row);
+  const statusText = quoteStatusLabel(status, lang);
   return (
     <li
       data-mobile-asset={row.symbol}
@@ -326,14 +331,17 @@ function MobileAssetRow({
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        aria-label={`${name} ${row.symbol}, ${formatTickerPrice(row.price)}, ${changeLabel}`}
+        aria-label={`${name} ${row.symbol}, ${formatTickerPrice(row.price)}, ${changeLabel}${statusText ? `, ${statusText}` : ""}`}
         className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left active:bg-cv-termLine/40 ${
           expanded ? "bg-cv-termPanel/70" : ""
         }`}
         title={en ? "Open orderbook-style chart" : "호가창 스타일 차트 열기"}
       >
-        <span className="min-w-0 flex-1 truncate text-caption font-semibold leading-tight text-cv-termText">
-          {name}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="min-w-0 truncate text-caption font-semibold leading-tight text-cv-termText">
+            {name}
+          </span>
+          <QuoteStatusBadge status={status} lang={lang} />
         </span>
         <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>{formatTickerPrice(row.price)}</span>
         <span className={`${DESK_NUM} w-[4.6rem] shrink-0 text-right text-micro font-bold ${TERM_TONE_TEXT[tone]}`}>
@@ -395,8 +403,11 @@ function LegacyMarketRow({ item, lang }: { item: StockTickerItem; lang: LabelLan
   const tone = tickerChangeTone(item.changePercent);
   return (
     <li className="flex items-baseline gap-2 border-t border-cv-termLine/40 px-2.5 py-1.5">
-      <span className="min-w-0 flex-1 truncate text-caption font-semibold leading-tight text-cv-termText">
-        {tickerDisplayName(item.symbol, lang)}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <span className="min-w-0 truncate text-caption font-semibold leading-tight text-cv-termText">
+          {tickerDisplayName(item.symbol, lang)}
+        </span>
+        <QuoteStatusBadge status={quoteStatusOf(item)} lang={lang} />
       </span>
       <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>{formatTickerPrice(item.price)}</span>
       <span

@@ -8,6 +8,7 @@ import { useDialog } from "@/hooks/useDialog";
 import { PolymarketEvidenceSection } from "@/components/globe/polymarket/PolymarketEvidenceSection";
 import { PolymarketPressNews } from "@/components/globe/polymarket/PolymarketPressNews";
 import { PolymarketHolders } from "@/components/globe/polymarket/PolymarketHolders";
+import { PredictionLiquidityBadge } from "@/components/globe/polymarket/PredictionLiquidityBadge";
 import { PolymarketOrderBook } from "@/components/globe/polymarket/PolymarketOrderBook";
 import {
   PaperLabel,
@@ -438,6 +439,9 @@ export function PolymarketFocusModal({
               {num(market.volume24h)}
             </span>
           </div>
+
+          {/* 유동성 얇음 경고 + 거래대금·유동성 — 얇은 마켓의 급등락은 허수라 알림에서 뺀다 */}
+          <PredictionLiquidityBadge market={market} en={en} showOkDetail />
 
           {/* 결론 — 규칙 엔진이 쓴 한 줄. 실시간 갱신 때만 타자기 */}
           <div className="border px-3 py-2" style={{ borderColor: PM_INK, background: PM_PAPER_SOFT }}>

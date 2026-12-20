@@ -92,6 +92,29 @@ describe("호가창 칸 — 탭 없는 한 화면 격자", () => {
     expect(html).toContain("7/91개 확인");
   });
 
+  it("시세 상태 배지 — 실시간·프리마켓·애프터마켓·15m 지연·휴장을 갈라 단다", () => {
+    const tickers: StockTickerItem[] = [
+      { ...ticker("NVDA", 105, 2.1), marketState: "REGULAR", exchangeDataDelayedBy: 0 },
+      { ...ticker("RTX", 180, 1.4), marketState: "PRE", exchangeDataDelayedBy: 15, quoteTime: "2026-12-19T12:05:00.000Z" },
+      { ...ticker("LMT", 512.4, 1.1), marketState: "POST", exchangeDataDelayedBy: 15, quoteTime: "2026-12-19T22:10:00.000Z" },
+      { ...ticker("ES=F", 5800.5, 1.244), marketState: "REGULAR", exchangeDataDelayedBy: 15 },
+      { ...ticker("GEV", 420, -0.4), marketState: "CLOSED", exchangeDataDelayedBy: 15, quoteTime: "2026-12-18T21:00:00.000Z" },
+    ];
+    const html = render({ tickers });
+    expect(html).toContain('data-quote-status="live"');
+    expect(html).toContain("실시간");
+    expect(html).toContain('data-quote-status="pre"');
+    expect(html).toContain("프리마켓");
+    expect(html).toContain('data-quote-status="post"');
+    expect(html).toContain("애프터마켓");
+    expect(html).toContain('data-quote-status="delayed"');
+    expect(html).toContain("15m 지연");
+    expect(html).toContain('data-quote-status="closed"');
+    expect(html).toContain("휴장 · 12/19 06:00");
+    // 메타를 못 읽은 종목에는 배지를 지어내지 않는다 (기본 픽스쳐)
+    expect(render()).not.toContain("data-quote-status");
+  });
+
   it("차트 점이 모자라면 선을 지어내지 않고 —만 둔다", () => {
     const html = render();
     const cell = html.slice(html.indexOf('data-market-grid-cell="012450.KS"'));

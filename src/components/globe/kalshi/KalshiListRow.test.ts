@@ -117,6 +117,36 @@ describe("KalshiListRow", () => {
     expect(html).toContain("근거 못 받음");
     expect(html).toContain("뉴스·공식문서 표를 읽지 못했습니다.");
   });
+
+  it("24h 거래대금이 얇으면 「유동성 얇음」 경고와 거래대금·스프레드를 적는다", () => {
+    // 이 픽스처는 volume24h 1,463달러로 기준($2,000) 아래, 스프레드는 0.39→0.44 = 5¢
+    const html = renderToStaticMarkup(
+      createElement(KalshiListRow, { market, en: false, selected: false, match: null, quotes: new Map(), onToggle: () => undefined }),
+    );
+    expect(html).toContain('data-prediction-liquidity="thin"');
+    expect(html).toContain("유동성 얇음");
+    expect(html).toContain("24h $1.46k · 유동성 — · 스프레드 5¢");
+  });
+
+  it("거래대금이 충분하면 경고 배지를 그리지 않고, 영어 화면에는 한국어가 없다", () => {
+    const okHtml = renderToStaticMarkup(
+      createElement(KalshiListRow, {
+        market: { ...market, volume24h: 80_000 },
+        en: false,
+        selected: false,
+        match: null,
+        quotes: new Map(),
+        onToggle: () => undefined,
+      }),
+    );
+    expect(okHtml).not.toContain("data-thin-liquidity-badge");
+
+    const enHtml = renderToStaticMarkup(
+      createElement(KalshiListRow, { market, en: true, selected: false, match: null, quotes: new Map(), onToggle: () => undefined }),
+    );
+    expect(enHtml).toContain("Thin liquidity");
+    expect(enHtml).not.toMatch(/[가-힣]/);
+  });
 });
 
 describe("SpreadListRow", () => {
