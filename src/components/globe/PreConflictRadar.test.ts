@@ -222,3 +222,51 @@ describe("PreConflictRadar — 화약고 동시 징후 레이더 UI", () => {
     expect(html.match(/data-prepost-warhistory=/g)?.length).toBe(PRECONFLICT_INITIAL_VISIBLE);
   });
 });
+
+describe("PreConflictRadar — 지상 AIS 음영 교차 관측 표기", () => {
+  function shadowPrepositioning() {
+    const snap: PrepositioningSnapshot = {
+      ...emptyPrepositioningSnapshot(NOW),
+      exercises: [],
+      navarea: [],
+      ukmto: [],
+      ais: {
+        "fp-taiwan-strait": [
+          { id: "v1", mmsi: "1", lat: 24.4, lng: 119.6, category: "commercial" } as never,
+        ],
+      },
+      news: [],
+    };
+    return buildMilitaryPrepositioning(snap);
+  }
+
+  it("해안 화약고 AIS가 0~1척이면 교차 관측 표기를 함께 그린다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PreConflictRadar, {
+        radar: sampleRadar(),
+        prepositioning: shadowPrepositioning(),
+        lang: "ko",
+        onFlyTo: noop,
+        defaultExpanded: true,
+      }),
+    );
+    expect(html).toContain('data-prepost-ais-shadow="maritime-chokepoint"');
+    expect(html).toContain("지상 AIS 음영");
+    expect(html).toContain("교차 관측 중");
+    expect(html).toContain("UKMTO·NAVAREA·선사 우회로 교차 관측");
+  });
+
+  it("영어 화면의 AIS 음영 표기에는 한글이 없다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PreConflictRadar, {
+        radar: sampleRadar(),
+        prepositioning: shadowPrepositioning(),
+        lang: "en",
+        onFlyTo: noop,
+        defaultExpanded: true,
+      }),
+    );
+    expect(html).toContain("Terrestrial AIS shadow");
+    expect(html).toContain("cross-observed via UKMTO");
+  });
+});

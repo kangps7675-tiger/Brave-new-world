@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { readLeadTimeRecord } from "./leadTimeRecord";
+import { recordLeadTimeScan } from "./retroactiveFollowups";
 import { marketFollowupEntry } from "../../../src/lib/retroactiveFollowup";
 
 /**
@@ -21,6 +22,7 @@ const MIN = 60_000;
 function makeDb() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync("drizzle/0062_retroactive_followup_watches.sql", "utf8"));
+  sqlite.exec(readFileSync("drizzle/0065_lead_time_scan_state.sql", "utf8"));
   const db = {
     prepare(sql: string) {
       let params: unknown[] = [];
@@ -223,5 +225,106 @@ describe("readLeadTimeRecord — D1 발동 줄 조회", () => {
       },
     } as unknown as D1Database;
     await expect(readLeadTimeRecord(bareDb, { limit: 10, now: T0 })).rejects.toThrow();
+  });
+
+  it("감시 중인 고유 선행신호 수(activeWatches)는 구독자 중복·만료·발동 줄을 걷어낸다", async () => {
+    const entryA = entryFor(T0, "0xw1");
+    const entryB = entryFor(T0, "0xw2");
+    // 같은 신호를 구독자 둘이 기다린다 → 한 건
+    insertWatch(sqlite, { clientKey: "CLIENTKEY_AAAAAAAAAAAAAAAAAAAA", watchId: entryA.id, entry: entryA, firedAt: null, news: null });
+    insertWatch(sqlite, { clientKey: "CLIENTKEY_BBBBBBBBBBBBBBBBBBBB", watchId: entryA.id, entry: entryA, firedAt: null, news: null });
+    insertWatch(sqlite, { clientKey: "CLIENTKEY_CCCCCCCCCCCCCCCCCCCC", watchId: entryB.id, entry: entryB, firedAt: null, news: null });
+    // 이미 발동한 신호는 감시 중이 아니다
+    const fired = entryFor(T0, "0xfired");
+    insertWatch(sqlite, {
+      clientKey: "CLIENTKEY_DDDDDDDDDDDDDDDDDDDD",
+      watchId: fired.id,
+      entry: fired,
+      firedAt: new Date(T0 + 15 * MIN).toISOString(),
+      news: news(T0 + 12 * MIN),
+    });
+
+    const payload = await readLeadTimeRecord(db, { limit: 10, now: T0 + 60 * MIN });
+    expect(payload.ok).toBe(true);
+    expect(payload.loop?.activeWatches).toBe(2);
+    expect(payload.loop?.scanIntervalMinutes).toBe(5);
+    expect(payload.loop?.lastScanAt).toBeNull(); // 아직 크론이 기록하지 않았다
+    expect(payload.baseline?.state).toBe("unavailable"); // 0064 표 없음
+
+    // 만료 시각을 지나면 감시 중에서 빠진다
+    sqlite.prepare(`UPDATE retroactive_followup_watches SET expires_at = ? WHERE watch_id = ?`).run(
+      new Date(T0 + 61 * MIN).toISOString(),
+      entryB.id,
+    );
+    const later = await readLeadTimeRecord(db, { limit: 10, now: T0 + 62 * MIN });
+    expect(later.loop?.activeWatches).toBe(1);
+
+    // 응답 어디에도 개인정보가 없다
+    const json = JSON.stringify(later);
+    expect(json).not.toContain("CLIENTKEY_");
+    expect(json).not.toContain("fcm.googleapis.com");
+    expect(json).not.toContain("client_key");
+    expect(json).not.toContain("push_endpoint");
+  });
+
+  it("크론이 스캔 시각을 남기면 lastScanAt 으로 돌려주고, 표가 없어도 크론은 멈추지 않는다", async () => {
+    await recordLeadTimeScan(db, T0 + 55 * MIN);
+    const payload = await readLeadTimeRecord(db, { limit: 10, now: T0 + 60 * MIN });
+    expect(payload.loop?.lastScanAt).toBe(new Date(T0 + 55 * MIN).toISOString());
+    // 같은 줄을 덮어쓴다
+    await recordLeadTimeScan(db, T0 + 60 * MIN);
+    const second = await readLeadTimeRecord(db, { limit: 10, now: T0 + 61 * MIN });
+    expect(second.loop?.lastScanAt).toBe(new Date(T0 + 60 * MIN).toISOString());
+
+    // 0065 표가 없는 DB에서도 던지지 않는다
+    const bare = new DatabaseSync(":memory:");
+    const bareDb = {
+      prepare(sql: string) {
+        const stmt = {
+          bind() {
+            return stmt;
+          },
+          async run() {
+            return bare.prepare(sql).run();
+          },
+        };
+        return stmt;
+      },
+    } as unknown as D1Database;
+    await expect(recordLeadTimeScan(bareDb, T0)).resolves.toBeUndefined();
+  });
+
+  it("기준선 표가 있으면 적재 상태(rows·metrics·latestDay·state)를 함께 돌려준다", async () => {
+    sqlite.exec(readFileSync("drizzle/0064_signal_baseline_daily.sql", "utf8"));
+    sqlite
+      .prepare(`INSERT INTO signal_baseline_daily (metric, day, value, updated_at) VALUES (?, ?, ?, ?)`)
+      .run("thermal_frp:a", "2026-12-19", 12.5, "2026-12-19T23:00:00Z");
+    sqlite
+      .prepare(`INSERT INTO signal_baseline_daily (metric, day, value, updated_at) VALUES (?, ?, ?, ?)`)
+      .run("thermal_frp:b", "2026-12-19", 3.2, "2026-12-19T23:00:00Z");
+    sqlite
+      .prepare(`INSERT INTO signal_baseline_daily (metric, day, value, updated_at) VALUES (?, ?, ?, ?)`)
+      .run("thermal_frp:a", "2026-12-18", 9.1, "2026-12-18T23:00:00Z");
+
+    const payload = await readLeadTimeRecord(db, { limit: 10, now: Date.parse("2026-12-20T06:00:00Z") });
+    expect(payload.baseline).toEqual({
+      state: "active",
+      rows: 3,
+      metrics: 2,
+      firstDay: "2026-12-18",
+      latestDay: "2026-12-19",
+      lastWrittenAt: "2026-12-19T23:00:00Z",
+    });
+
+    // 적재가 오래되면 stale
+    const old = await readLeadTimeRecord(db, { limit: 10, now: Date.parse("2026-12-25T06:00:00Z") });
+    expect(old.baseline?.state).toBe("stale");
+  });
+
+  it("기준선 표가 있고 0행이면 collecting 이다", async () => {
+    sqlite.exec(readFileSync("drizzle/0064_signal_baseline_daily.sql", "utf8"));
+    const payload = await readLeadTimeRecord(db, { limit: 10, now: T0 + 60 * MIN });
+    expect(payload.baseline?.state).toBe("collecting");
+    expect(payload.baseline?.rows).toBe(0);
   });
 });

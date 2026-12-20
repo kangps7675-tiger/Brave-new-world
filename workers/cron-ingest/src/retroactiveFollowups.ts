@@ -17,10 +17,12 @@ import {
   RETRO_FOLLOWUP_TTL_MS,
   RETRO_QUEUE_MAX,
   composeRetroPushMessage,
+  isRetroNewsVerified,
   parseRetroFollowupEntry,
   retroFollowupMatch,
   type RetroFollowupEntry,
   type RetroNewsItem,
+  type RetroNewsVerdict,
 } from "../../../src/lib/retroactiveFollowup";
 import { sendPushToSubscription } from "./push";
 
@@ -186,47 +188,99 @@ function asNumber(value: unknown): number | null {
 /**
  * `/api/news-stream` 응답 → 매칭할 속보 목록.
  * 매칭 글은 원문 제목·번역 제목·요약·번역 본문을 모두 합친다(화면의 `newsItemMatchText`와 같은 재료).
+ *
+ * 검증 근거도 함께 옮긴다 — `hero`·`flashHeroes`는 `verdict`(확인·유력·단독·없음)를,
+ * `verified` 목록은 검증된 매체(trustTier 1~2)에서 온 속보라 `verified: true`를 단다.
+ * `stateMedia`(Tier 3)는 `verified: false`. 발동 판정은 `isRetroNewsVerified`가 가른다 —
+ * 미검증 속보로는 푸시를 보내지 않고, D1 발동 기록(Track Record)에도 넣지 않는다.
  */
 export function buildRetroNewsFromStream(payload: unknown): RetroNewsItem[] {
   const root = asRecord(payload);
   if (!root) return [];
   const hero = asRecord(root.hero);
-  const raw: unknown[] = [
-    ...(hero ? [hero] : []),
-    ...(Array.isArray(root.flashHeroes) ? root.flashHeroes : []),
-    ...(Array.isArray(root.verified) ? root.verified : []),
-    ...(Array.isArray(root.stateMedia) ? root.stateMedia : []),
+  const buckets: Array<{ items: unknown[]; source: "hero" | "verified" | "stateMedia" }> = [
+    { items: hero ? [hero] : [], source: "hero" },
+    { items: Array.isArray(root.flashHeroes) ? root.flashHeroes : [], source: "hero" },
+    { items: Array.isArray(root.verified) ? root.verified : [], source: "verified" },
+    { items: Array.isArray(root.stateMedia) ? root.stateMedia : [], source: "stateMedia" },
   ];
   const out: RetroNewsItem[] = [];
   const seen = new Set<string>();
-  for (const entry of raw) {
-    const item = asRecord(entry);
-    if (!item) continue;
-    const id = asText(item.id);
-    const title = asText(item.title);
-    const pubDate = asText(item.pubDate);
-    if (!id || !title || !pubDate) continue;
-    if (seen.has(id)) continue;
-    const at = Date.parse(pubDate);
-    if (!Number.isFinite(at)) continue;
-    seen.add(id);
-    const titleKo = asText(item.titleKo);
-    const summary = asText(item.summary);
-    const bodyKo = asText(item.bodyKo);
-    const text = [title, titleKo, summary, bodyKo].filter(Boolean).join("\n");
-    out.push({
-      id,
-      title: titleKo ?? title,
-      text,
-      at,
-      source: asText(item.publisher) ?? asText(item.source),
-      url: asText(item.link),
-      lat: asNumber(item.lat),
-      lng: asNumber(item.lng),
-      publishedAt: pubDate,
-    });
+  for (const bucket of buckets) {
+    for (const entry of bucket.items) {
+      const item = asRecord(entry);
+      if (!item) continue;
+      const id = asText(item.id);
+      const title = asText(item.title);
+      const pubDate = asText(item.pubDate);
+      if (!id || !title || !pubDate) continue;
+      if (seen.has(id)) continue;
+      const at = Date.parse(pubDate);
+      if (!Number.isFinite(at)) continue;
+      seen.add(id);
+      const titleKo = asText(item.titleKo);
+      const summary = asText(item.summary);
+      const bodyKo = asText(item.bodyKo);
+      const text = [title, titleKo, summary, bodyKo].filter(Boolean).join("\n");
+      const verdict = asRecord(item.verdict);
+      const verdictName = asText(verdict?.verdict);
+      const trustTier = asNumber(item.trustTier);
+      const outletVetted = typeof item.outletVetted === "boolean" ? item.outletVetted : null;
+      // verified 목록은 파이프라인이 trustTier 1~2만 남긴 목록이다. stateMedia 는 Tier 3 라 단독으로는 미검증이다
+      const verified =
+        bucket.source === "verified"
+        ? (trustTier == null || trustTier <= 2) && outletVetted !== false
+          ? true
+          : null
+        : bucket.source === "stateMedia"
+          ? false
+          : null;
+      out.push({
+        id,
+        title: titleKo ?? title,
+        text,
+        at,
+        source: asText(item.publisher) ?? asText(item.source),
+        url: asText(item.link),
+        lat: asNumber(item.lat),
+        lng: asNumber(item.lng),
+        publishedAt: pubDate,
+        verdict:
+          verdictName === "confirmed" || verdictName === "likely" || verdictName === "solo" || verdictName === "nodata"
+            ? (verdictName as RetroNewsVerdict)
+            : null,
+        tier1Confirmed: typeof verdict?.tier1Confirmed === "boolean" ? verdict.tier1Confirmed : null,
+        independentCount: asNumber(verdict?.independentCount),
+        trustTier: trustTier == null ? null : trustTier,
+        outletVetted,
+        verified,
+      });
+    }
   }
   return out;
+}
+
+/**
+ * 5분 크론이 대기열을 훑은 시각을 `lead_time_scan_state`에 한 줄로 남긴다.
+ * 대기열이 비어 아무것도 쓰지 않는 실행에서도 「루프가 돌고 있음」이 보이게 하려는 것이다.
+ * 표가 없으면(마이그레이션 0065 전) 조용히 건너뛴다 — 스캔 자체를 막지 않는다.
+ */
+export async function recordLeadTimeScan(db: D1Database, now: number = Date.now()): Promise<void> {
+  const nowIso = new Date(now).toISOString();
+  try {
+    await db
+      .prepare(
+        `INSERT INTO lead_time_scan_state (id, last_scan_at, updated_at)
+         VALUES ('retro_followup', ?1, ?1)
+         ON CONFLICT(id) DO UPDATE SET
+           last_scan_at = excluded.last_scan_at,
+           updated_at = excluded.updated_at`,
+      )
+      .bind(nowIso)
+      .run();
+  } catch {
+    /* 표 없음 등 — 이 기록 때문에 크론이 멈추면 안 된다 */
+  }
 }
 
 export type RetroactiveFollowupRunResult = {
@@ -257,6 +311,9 @@ export async function runRetroactiveFollowups(
     pushGone: 0,
     failed: 0,
   };
+
+  // 대기열이 비어도 이번 실행이 「스캔했다」는 사실을 남긴다(드라이런 제외)
+  if (!opts?.dryRun) await recordLeadTimeScan(db, now);
 
   const due = await db
     .prepare(
@@ -327,7 +384,9 @@ export async function runRetroactiveFollowups(
 
   for (const { row, entry } of parsed) {
     result.evaluated += 1;
-    const hit = ordered.find((item) => retroFollowupMatch(entry, item, now));
+    // 검증된 후속 속보만 발동·푸시한다 — 미검증(단독·Tier3·근거 누락) 속보는 지나가고,
+    // 워치는 pending으로 남아 검증된 속보가 나중에 오면 그때 발동한다.
+    const hit = ordered.find((item) => isRetroNewsVerified(item) && retroFollowupMatch(entry, item, now));
     if (!hit) continue;
     result.triggered += 1;
     if (opts?.dryRun) continue;

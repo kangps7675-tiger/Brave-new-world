@@ -3,7 +3,7 @@ import { peelUrlsFromText } from "@/lib/liveuamap/peelTitleUrls";
 import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
-import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
+import type { HeroBreakingItem, MediaTrustTier, NewsStreamItem } from "@/lib/news/types";
 import { heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
 import {
   isEconomyMarketFeedItem,
@@ -73,6 +73,17 @@ export type StackItem = {
   feedTopic?: "defense" | "economy";
   /** 시장·거시 급보 판정을 통과한 RSS 기사인가 — 경제 기사 가운데 급보만 수신함에 남긴다 */
   marketMacroUrgent?: boolean;
+  /**
+   * 속보 확인 상태 — 히어로 급보의 `verdict`(확인·유력·단독·자료 없음)를 그대로 옮긴 값.
+   * 후속 교차확인 Flash 게이트(`isRetroNewsVerified`)가 이 값으로 검증 여부를 가린다.
+   */
+  flashVerdict?: FlashVerdict;
+  flashTier1Confirmed?: boolean;
+  flashIndependentCount?: number;
+  /** 출처 등급(1·2·3) — NewsStreamItem에서 온다. LiveUA 등엔 없다 */
+  trustTier?: MediaTrustTier;
+  /** 편집 데스크가 확인된 매체인가 */
+  outletVetted?: boolean;
 };
 
 /** 스택 상한 — 최신순으로 자른다 */
@@ -142,6 +153,7 @@ export function stackItemFromNewsItem(
   const lat = point && Number.isFinite(point.lat) ? (point.lat as number) : Number.NaN;
   const lng = point && Number.isFinite(point.lng) ? (point.lng as number) : Number.NaN;
   const titleEn = n.title?.trim();
+  const hero = n as Partial<HeroBreakingItem>;
   return {
     id: n.id,
     source: "rss",
@@ -163,6 +175,12 @@ export function stackItemFromNewsItem(
     marketMacroUrgent: isEconomyMarketFeedItem(n)
       ? isMarketMacroUrgentFlash(n) && isMarketMacroInboxFlash(n)
       : undefined,
+    // 확인 상태·출처 등급 — 교차확인 Flash 검증 게이트가 쓴다
+    flashVerdict: hero.verdict?.verdict,
+    flashTier1Confirmed: hero.verdict?.tier1Confirmed,
+    flashIndependentCount: hero.verdict?.independentCount,
+    trustTier: n.trustTier,
+    outletVetted: n.outletVetted,
   };
 }
 

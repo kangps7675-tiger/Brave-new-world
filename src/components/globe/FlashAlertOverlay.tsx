@@ -689,6 +689,7 @@ export function BreakingFlashBanner({
         <span
           className="block min-w-0 rounded-[2px] border border-teal-400/40 bg-cv-layer2/55 px-1.5 py-1"
           data-flash-retro-news
+          data-flash-retro-verified={retro.news.verified === true ? "true" : "false"}
         >
           <span className="block font-mono text-micro font-extrabold uppercase tracking-[0.08em] text-teal-300">
             {RETRO_COPY.newsLabel[en ? "en" : "ko"]}

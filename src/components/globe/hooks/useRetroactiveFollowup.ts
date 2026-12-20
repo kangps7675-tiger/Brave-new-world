@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { FirmsFire } from "@/data/geoTypes";
 import { firmsOccurredAt, type EnergyAnomaly } from "@/lib/energyAnomaly";
 import { pushFlashAlert } from "@/lib/flashAlert";
+import { isRetroMatchVerified } from "@/lib/retroactiveFollowup";
 import {
   RETRO_FIRMS_BATCH_MAX,
   RETRO_FIRMS_MIN_FRP,
@@ -56,11 +57,18 @@ export type RetroNewsFeedItem = {
   lat?: number | null;
   lng?: number | null;
   publishedAt?: string | null;
+  /** 검증 근거 — 속보 데스크의 판정·출처 등급을 그대로 옮긴다. 없으면 미검증으로 본다 */
+  verdict?: "confirmed" | "likely" | "solo" | "nodata" | null;
+  tier1Confirmed?: boolean | null;
+  independentCount?: number | null;
+  trustTier?: number | null;
+  outletVetted?: boolean | null;
+  verified?: boolean | null;
 };
 
 const PRUNE_INTERVAL_MS = 5 * 60_000;
 
-function toRetroNews(items: readonly RetroNewsFeedItem[]): RetroNewsItem[] {
+export function toRetroNews(items: readonly RetroNewsFeedItem[]): RetroNewsItem[] {
   return items.map((item) => ({
     id: item.id,
     title: item.title,
@@ -71,6 +79,16 @@ function toRetroNews(items: readonly RetroNewsFeedItem[]): RetroNewsItem[] {
     lat: typeof item.lat === "number" && Number.isFinite(item.lat) ? item.lat : null,
     lng: typeof item.lng === "number" && Number.isFinite(item.lng) ? item.lng : null,
     publishedAt: item.publishedAt ?? null,
+    // 검증 근거는 버리지 않고 그대로 옮긴다 — 이 값이 없으면 Flash 게이트가 막는다
+    verdict: item.verdict ?? null,
+    tier1Confirmed: typeof item.tier1Confirmed === "boolean" ? item.tier1Confirmed : null,
+    independentCount:
+      typeof item.independentCount === "number" && Number.isFinite(item.independentCount)
+        ? item.independentCount
+        : null,
+    trustTier: typeof item.trustTier === "number" && Number.isFinite(item.trustTier) ? item.trustTier : null,
+    outletVetted: typeof item.outletVetted === "boolean" ? item.outletVetted : null,
+    verified: typeof item.verified === "boolean" ? item.verified : null,
   }));
 }
 
@@ -119,7 +137,12 @@ export function useRetroactiveFollowupWatcher({
     if (fresh.length === 0) return;
     const now = Date.now();
     const fired = noteRetroNews(fresh, now);
-    for (const match of fired) pushFlashAlert(retroMatchToFlashInput(match), now);
+    for (const match of fired) {
+      // 미검증 매칭은 Flash로 올리지 않는다 — 워치·감시 카운트에만 남는다
+      if (!isRetroMatchVerified(match)) continue;
+      const input = retroMatchToFlashInput(match);
+      if (input) pushFlashAlert(input, now);
+    }
   }, [enabled, news]);
 
   // 에너지 시설 이상신호 — 첫 응답은 기준선, 그 뒤 새 경보만 담는다

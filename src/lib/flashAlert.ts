@@ -264,6 +264,8 @@ export type FlashRetroNews = {
   at: number;
   url: string | null;
   publishedAt: string | null;
+  /** 검증 게이트를 통과한 후속 속보인가 — true가 아니면 후속 교차확인 Flash를 만들지 않는다 */
+  verified?: boolean;
 };
 
 export type FlashRetroFollowup = {
@@ -595,6 +597,18 @@ function normalizeSparkline(values: number[] | null | undefined): number[] | nul
  * 후속 교차확인 값 — 두 쪽(선행 신호·후속 속보)이 다 있어야 선다.
  * 제목·시각이 비면 배너를 만들지 않는다(빈 칸을 지어내지 않는다).
  */
+function isHttpRetroUrl(value: string | null | undefined): boolean {
+  if (typeof value !== "string") return false;
+  const t = value.trim();
+  if (!/^https?:\/\//i.test(t)) return false;
+  try {
+    const u = new URL(t);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function normalizeRetro(
   retro: FlashRetroFollowup | null | undefined,
 ): FlashRetroFollowup | null {
@@ -610,6 +624,10 @@ function normalizeRetro(
   const at = coord(signal.at);
   const newsAt = coord(news.at);
   if (at == null || newsAt == null) return null;
+  // 검증 게이트 — 검증 표시가 없거나 출처·원문 주소가 빠진 후속 속보는 배너를 만들지 않는다
+  if (news.verified !== true) return null;
+  if (!news.source?.trim()) return null;
+  if (!isHttpRetroUrl(news.url)) return null;
   return {
     relation: retro.relation === "signal_followup" ? "signal_followup" : "same_area",
     kindLabelKo: retro.kindLabelKo?.trim() || "선행 신호",
@@ -631,6 +649,7 @@ function normalizeRetro(
       at: newsAt,
       url: trimOrNull(news.url),
       publishedAt: trimOrNull(news.publishedAt),
+      verified: true,
     },
     marketId: trimOrNull(retro.marketId),
     marketQuestion: trimOrNull(retro.marketQuestion),
@@ -697,6 +716,8 @@ export function shouldFlashEdge(
  */
 export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now()): FlashAlert | null {
   if (!input.title?.trim()) return null;
+  // 후속 교차확인은 검증된 건만 — 검증되지 않은 retroactive 입력은 일반 속보 배너로도 내려보내지 않고 버린다
+  if (input.retroactive != null && normalizeRetro(input.retroactive) == null) return null;
   if (isLandingCurtainActive()) return null;
   if (bootHold) return null;
   const alert = normalize(input, now);

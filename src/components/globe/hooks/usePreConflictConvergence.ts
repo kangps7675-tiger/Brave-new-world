@@ -63,7 +63,7 @@ const EMPTY_FEEDS: Feeds = {
   notam: null,
 };
 
-type ExtraFeeds = Pick<PrepositioningSnapshot, "dscaFms" | "stocks" | "ukmto" | "usDocs" | "ais">;
+type ExtraFeeds = Pick<PrepositioningSnapshot, "dscaFms" | "stocks" | "ukmto" | "usDocs" | "ais" | "aisStale">;
 
 const EMPTY_EXTRA: ExtraFeeds = {
   dscaFms: null,
@@ -71,6 +71,7 @@ const EMPTY_EXTRA: ExtraFeeds = {
   ukmto: null,
   usDocs: null,
   ais: null,
+  aisStale: null,
 };
 
 type CacheEntry = { at: number; value: unknown };
@@ -229,27 +230,37 @@ function usDocsLoader(): Promise<PolledDoc[] | null> {
 }
 
 /**
- * 해안이 있는 화약고만 AIS를 묻는다(class=military, 반경 400해리).
+ * 해안이 있는 화약고만 AIS를 묻는다(class=all, 반경 400해리).
+ * 군함만 세던 예전과 달리 전체 선박 표본을 받아 「지상 AIS 음영(0~1척)」 판정과
+ * 군함 척수 판정을 같은 응답으로 한다. 응답의 stale도 함께 들고 온다.
  * 라우트가 demo 표본(실측 D1 스냅숏 없음)을 돌려주면 실측이 아니므로 null로 버린다.
  */
-function aisLoader(): Promise<Record<string, AisVessel[] | null>> {
+function aisLoader(): Promise<{
+  vessels: Record<string, AisVessel[] | null>;
+  stale: Record<string, boolean>;
+}> {
   const targets = PRECONFLICT_FLASHPOINTS.filter((fp) => flashpointHasCoast(fp.id));
   return Promise.all(
     targets.map((fp) =>
-      cachedJson<{ vessels?: AisVessel[]; demo?: boolean }>(
+      cachedJson<{ vessels?: AisVessel[]; demo?: boolean; stale?: boolean }>(
         `preconf:ais:${fp.id}`,
-        `/api/ais?lat=${fp.lat}&lng=${fp.lng}&dist=400&max=100&class=military`,
+        `/api/ais?lat=${fp.lat}&lng=${fp.lng}&dist=400&max=200&class=all`,
         3 * MIN_MS,
       ).then((payload) =>
-        payload && payload.demo !== true && Array.isArray(payload.vessels) ? payload.vessels : null,
+        payload && payload.demo !== true && Array.isArray(payload.vessels)
+          ? { vessels: payload.vessels, stale: payload.stale === true }
+          : null,
       ),
     ),
   ).then((lists) => {
-    const map: Record<string, AisVessel[] | null> = {};
+    const vessels: Record<string, AisVessel[] | null> = {};
+    const stale: Record<string, boolean> = {};
     targets.forEach((fp, i) => {
-      map[fp.id] = lists[i] ?? null;
+      const hit = lists[i] ?? null;
+      vessels[fp.id] = hit ? hit.vessels : null;
+      stale[fp.id] = hit ? hit.stale : false;
     });
-    return map;
+    return { vessels, stale };
   });
 }
 
@@ -294,7 +305,7 @@ export function usePreConflictConvergence(args: {
     void Promise.all([dscaLoader(), stocksLoader(), ukmtoLoader(), usDocsLoader(), aisLoader()]).then(
       ([dscaFms, stocks, ukmto, usDocs, ais]) => {
         if (!alive) return;
-        setExtra({ dscaFms, stocks, ukmto, usDocs, ais });
+        setExtra({ dscaFms, stocks, ukmto, usDocs, ais: ais.vessels, aisStale: ais.stale });
         settle();
       },
     );

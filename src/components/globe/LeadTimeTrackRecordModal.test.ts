@@ -189,3 +189,72 @@ describe("LeadTimeTrackRecordModal — 닫힘·열림", () => {
     expect(html).toContain("data-lead-time-close");
   });
 });
+
+describe("LeadTimeRecordBoard — 선행 감시 루프·기준선 가시화", () => {
+  const NOW = T0 + 30 * MIN;
+
+  function withLoop(base: LeadTimeRecordPayload): LeadTimeRecordPayload {
+    return {
+      ...base,
+      loop: { activeWatches: 3, lastScanAt: new Date(NOW - 2 * MIN).toISOString(), scanIntervalMinutes: 5 },
+      baseline: {
+        state: "active",
+        rows: 120,
+        metrics: 6,
+        firstDay: "2026-12-14",
+        latestDay: "2026-12-19",
+        lastWrittenAt: new Date(NOW - 10 * MIN).toISOString(),
+      },
+    };
+  }
+
+  it("누적 0건이어도 감시 중인 선행신호 수·최근 스캔·기준선 상태를 함께 적는다", () => {
+    const html = board({ data: withLoop(zeroPayload()), now: NOW });
+    expect(html).toContain("data-lead-time-loop");
+    expect(html).toContain('data-lead-time-loop-state="running"');
+    expect(html).toContain("data-lead-time-active-watches");
+    expect(html).toContain("3건");
+    expect(html).toContain("24시간 추적 루프 가동 중 (5분 주기)");
+    expect(html).toContain("data-lead-time-last-scan");
+    expect(html).toContain("5분마다 후속 속보와 대조");
+    expect(html).toContain('data-lead-time-baseline="active"');
+    expect(html).toContain("기준선 적재 중");
+    expect(html).toContain("120행 · 6지표 · 최신 2026-12-19");
+    expect(html).toContain("지금 3건의 선행신호를 5분마다 후속 속보와 대조하고 있습니다");
+    // 없는 적중을 지어내지 않는다
+    expect(html).toContain("실측 매칭 수집 중 (0건)");
+    expect(html).not.toContain("data-lead-time-item");
+  });
+
+  it("스캔 시각이 없으면 가동 중이라고 적지 않고 「스캔 시각은 아직 기록되지 않았습니다」로 둔다", () => {
+    const html = board({
+      data: {
+        ...zeroPayload(),
+        loop: { activeWatches: null, lastScanAt: null, scanIntervalMinutes: 5 },
+        baseline: { state: "collecting", rows: 0, metrics: 0, firstDay: null, latestDay: null, lastWrittenAt: null },
+      },
+      now: NOW,
+    });
+    expect(html).toContain('data-lead-time-loop-state="unknown"');
+    expect(html).toContain("스캔 시각은 아직 기록되지 않았습니다");
+    expect(html).toContain("기준선 수집 중 (0행)");
+    expect(html).toContain("아직 0행");
+    expect(html).not.toContain("24시간 추적 루프 가동 중");
+  });
+
+  it("영어 화면의 감시 루프 띠에는 한글이 없다", () => {
+    const html = board({ data: withLoop(zeroPayload()), en: true, now: NOW });
+    expect(html).toContain("Signals under watch");
+    expect(html).toContain("24h tracking loop running (every 5 min)");
+    expect(html).toContain("Collecting daily baseline");
+    expect(html).toContain("3 earlier signal(s) are matched against follow-up reports");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("발동 기록이 있어도 띠는 함께 보인다", () => {
+    const html = board({ data: withLoop(livePayload()), now: NOW });
+    expect(html).toContain("data-lead-time-loop");
+    expect(html).toContain("3건");
+    expect(html).toContain("+12분 선행");
+  });
+});

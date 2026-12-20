@@ -7074,6 +7074,12 @@ export function GlobeDashboard({
           // 배너를 누르면 이 속보의 양피지 사건 파일을 연다 — 같은 글을 찾을 단서와 발행 시각을 함께 싣는다
           url: it.url ?? null,
           publishedAt: new Date(Number.isFinite(pub) ? (pub as number) : it.at).toISOString(),
+          // 검증 근거 — 교차확인 Flash는 이 값이 검증된 속보에만 선다
+          verdict: it.flashVerdict ?? null,
+          tier1Confirmed: it.flashTier1Confirmed ?? null,
+          independentCount: it.flashIndependentCount ?? null,
+          trustTier: it.trustTier ?? null,
+          outletVetted: it.outletVetted ?? null,
         };
       }),
     [deskItems, layerPrefs.labelLanguage, liveDeskShipIds],

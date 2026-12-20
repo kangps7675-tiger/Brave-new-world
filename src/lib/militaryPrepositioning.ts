@@ -34,6 +34,7 @@ import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { routineNoticeOf } from "@/lib/officialDocs/federalRegister";
 import type { WarHistorySignalTag } from "@/lib/warHistoryAnalogs";
+import { classifyTraderTrigger } from "@/lib/traderGeopoliticalTriggers";
 
 import {
   GPS_CELL_PAD_DEG,
@@ -191,8 +192,10 @@ export type PrepositioningSnapshot = PreConflictSnapshot & {
   ukmto: readonly UkmtoIncidentPoint[] | null;
   /** /api/official-docs?issuer=us — 미 연방관보·공식문서 */
   usDocs: readonly PolledDoc[] | null;
-  /** /api/ais?class=military — 화약고 id별 구역 주변 군함 표본. 없거나 실패하면 null */
+  /** /api/ais?class=all — 화약고 id별 구역 주변 선박 표본. 없거나 실패하면 null */
   ais: Readonly<Record<string, readonly AisVessel[] | null>> | null;
+  /** 화약고 id별 AIS 응답의 스테일 여부 — 스테일이면 지상 AIS 음영으로 본다 */
+  aisStale?: Readonly<Record<string, boolean>> | null;
 };
 
 /** 아직 아무 자료도 받지 못한 상태 — 모든 조건이 unknown(미관측)이다. */
@@ -204,6 +207,7 @@ export function emptyPrepositioningSnapshot(now: number): PrepositioningSnapshot
     ukmto: null,
     usDocs: null,
     ais: null,
+    aisStale: null,
   };
 }
 
@@ -221,6 +225,8 @@ export type PrepositioningConditionResult = {
   source: string;
   /** 대표 원문 링크(있으면) */
   url: string | null;
+  /** 지상 AIS 음영(0~1척 또는 스테일) — 교차 관측(UKMTO·NAVAREA·선사 우회)으로 보완했다 */
+  aisShadow?: boolean;
 };
 
 export type MilitaryPrepositioningRow = {
@@ -251,6 +257,7 @@ type ConditionDraft = {
   detailEn: string;
   source: string;
   url?: string | null;
+  aisShadow?: boolean;
 };
 
 function toCondition(draft: ConditionDraft): PrepositioningConditionResult {
@@ -263,6 +270,7 @@ function toCondition(draft: ConditionDraft): PrepositioningConditionResult {
     detailEn: draft.detailEn,
     source: draft.source,
     url: draft.url ?? null,
+    ...(draft.aisShadow ? { aisShadow: true } : {}),
   };
 }
 
@@ -372,16 +380,34 @@ function evalMaritime(snapshot: PrepositioningSnapshot, fp: PreConflictFlashpoin
         return Number.isFinite(at) && at >= since && at <= snapshot.now + 15 * 60_000;
       })
     : null;
+  // 이 구역 안 AIS 표본(민간 포함). 0~1척이거나 스테일이면 「지상 AIS 음영」이다
+  const aisAll =
+    hasCoast && aisForFp ? aisForFp.filter((v) => pointInFlashpoint(v.lat, v.lng, fp)) : null;
   const aisMil =
     hasCoast && aisForFp
       ? aisForFp.filter((v) => v.category === "military" && pointInFlashpoint(v.lat, v.lng, fp))
       : null;
+  const aisStale = hasCoast && snapshot.aisStale?.[fp.id] === true;
+  const aisShadow =
+    hasCoast && aisForFp !== null && aisAll !== null && (aisStale || aisAll.length <= 1);
+
+  // 선사 우회·중단 트리거(#1042) — 이미 받은 속보 풀에서 이 화약고에 걸린 사실만 센다.
+  // AIS가 비는 해역에서 UKMTO·NAVAREA와 함께 「교차 관측」으로 보완하는 근거다.
+  const rerouteHits = snapshot.news
+    ? snapshot.news.filter((item) => {
+        const hit = classifyTraderTrigger(item);
+        if (!hit || hit.kind !== "shipping_reroute_halt") return false;
+        const blob = [item.title, item.titleKo ?? "", item.summary ?? "", item.bodyKo ?? ""].join(" ");
+        return textHasKeyword(blob, fp.keywords) !== null;
+      })
+    : null;
 
   const exTrigger = (exHits?.length ?? 0) > 0;
   const navTrigger = (navHits?.length ?? 0) > 0;
   const ukmtoTrigger = (ukmtoHits?.length ?? 0) > 0;
   const aisTrigger = (aisMil?.length ?? 0) >= AIS_MILITARY_MIN_COUNT;
-  const observed = exTrigger || navTrigger || ukmtoTrigger || aisTrigger;
+  const rerouteTrigger = (rerouteHits?.length ?? 0) > 0;
+  const observed = exTrigger || navTrigger || ukmtoTrigger || aisTrigger || rerouteTrigger;
 
   const partsKo: string[] = [];
   const partsEn: string[] = [];
@@ -417,9 +443,24 @@ function evalMaritime(snapshot: PrepositioningSnapshot, fp: PreConflictFlashpoin
       partsEn.push("AIS not received");
     } else {
       const n = aisMil!.length;
-      partsKo.push(`군함 ${n}척`);
-      partsEn.push(`naval vessels ${n}`);
+      const total = aisAll!.length;
+      if (aisShadow) {
+        const shadowKo =
+          aisStale && total > 1 ? `지상 AIS 갱신 지연(${total}척)` : `지상 AIS 음영(${total}척)`;
+        const shadowEn =
+          aisStale && total > 1 ? `terrestrial AIS stale (${total})` : `terrestrial AIS shadow (${total})`;
+        partsKo.push(`군함 ${n}척 · ${shadowKo} — 교차 관측`);
+        partsEn.push(`naval vessels ${n} · ${shadowEn} — cross-observation`);
+      } else {
+        partsKo.push(`군함 ${n}척`);
+        partsEn.push(`naval vessels ${n}`);
+      }
     }
+  }
+  if (rerouteHits !== null) {
+    const n = rerouteHits.length;
+    partsKo.push(`선사 우회·중단 ${n}건`);
+    partsEn.push(`carrier reroute/suspension ${n}`);
   }
 
   const dataComplete =
@@ -433,6 +474,7 @@ function evalMaritime(snapshot: PrepositioningSnapshot, fp: PreConflictFlashpoin
       navTrigger ? "NAVAREA" : null,
       ukmtoTrigger ? "UKMTO" : null,
       aisTrigger ? `군함 ${AIS_MILITARY_MIN_COUNT}척 이상` : null,
+      rerouteTrigger ? "선사 우회·중단" : null,
     ]
       .filter(Boolean)
       .join("·");
@@ -441,6 +483,7 @@ function evalMaritime(snapshot: PrepositioningSnapshot, fp: PreConflictFlashpoin
       navTrigger ? "NAVAREA" : null,
       ukmtoTrigger ? "UKMTO" : null,
       aisTrigger ? `≥${AIS_MILITARY_MIN_COUNT} naval vessels` : null,
+      rerouteTrigger ? "carrier reroute/suspension" : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -460,7 +503,8 @@ function evalMaritime(snapshot: PrepositioningSnapshot, fp: PreConflictFlashpoin
     dataComplete,
     detailKo,
     detailEn,
-    source: "Exercise notices · NAVAREA · UKMTO · AIS(D1)",
+    aisShadow,
+    source: "Exercise notices · NAVAREA · UKMTO · carrier reroute · AIS(D1)",
   });
 }
 

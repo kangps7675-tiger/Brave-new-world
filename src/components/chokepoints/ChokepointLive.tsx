@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import type { Chokepoint } from "@/data/chokepoints";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { pickChokepointMarkets, pickChokepointNews } from "@/lib/chokepointLive";
+import { aisShadowTargetForSlug } from "@/lib/aisShadowCrossObservation";
+import { AisShadowCrossObservationCard } from "@/components/globe/AisShadowCrossObservationCard";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
@@ -45,9 +47,16 @@ export default function ChokepointLive({ cp }: { cp: Pick<Chokepoint, "name" | "
     };
   }, [cp]);
 
+  const shadowTarget = aisShadowTargetForSlug(cp.slug);
+
   return (
     <section className="mt-12" data-chokepoint-live>
       <h2 className="text-xl font-semibold text-white">{en ? "Right now" : "지금 이 길목"}</h2>
+      {shadowTarget ? (
+        <div className="mt-4" data-chokepoint-ais-shadow>
+          <AisShadowCrossObservationCard chokeId={shadowTarget.id} lang={en ? "en" : "ko"} />
+        </div>
+      ) : null}
       <p className="mt-1 text-sm text-white/45">
         {en
           ? `Items whose title or question names ${cp.name.en} or an alias. Not a verdict on any of them.`

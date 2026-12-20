@@ -27,6 +27,7 @@ import {
 } from "@/lib/reconSatellites";
 import { reconCountryAccent } from "@/lib/reconSatellitePropagate";
 import { LogisticsStressCard } from "@/components/LogisticsStressCard";
+import { AisShadowCrossObservationCard } from "@/components/globe/AisShadowCrossObservationCard";
 import { CountryEconomicRiskCard } from "@/components/CountryEconomicRiskCard";
 import { stressForChokepoint, type ChokepointAisObservation } from "@/lib/chokepointStressForUi";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -263,6 +264,7 @@ export function AnalysisPanel({
           footer={newsFooter}
         />
         <LogisticsStressCard title={title} stress={stress} lang={labelLang} />
+        <AisShadowCrossObservationCard chokeId={point.id} lang={labelLang} />
         {(typeof riskNote === "string" && riskNote) ||
         (typeof throughput === "string" && throughput) ||
         (typeof relatedTickers === "string" && relatedTickers) ? (

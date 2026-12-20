@@ -12,6 +12,7 @@ import {
 } from "@/lib/d1MaritimeAir";
 import { demoAisVessels } from "@/lib/maritimeAirDemo";
 import { pickFairVesselsByCell } from "@/lib/aisGlobalSample";
+import { summarizeChokepointShadow } from "@/lib/aisShadowCrossObservation";
 import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 
 export const runtime = "nodejs";
@@ -62,6 +63,9 @@ export async function GET(request: Request) {
       matchesAisClassFilter(v.category, classFilter, v.disguised),
     );
     const shaped = worldwide ? pickFairVesselsByCell(vessels, max) : vessels.slice(0, max);
+    // 핵심 해역 지상 AIS 음영 요약 — 상세(항공기·상선 전체) 요청일 때만, 가짜 선박 없이 실제 척수만 센다
+    const chokepointShadow =
+      classFilter === "all" ? summarizeChokepointShadow(vessels, { stale: fromD1.stale, bbox: bbox ?? null }) : [];
     return NextResponse.json(
       {
         receivedAt: fromD1.receivedAt,
@@ -69,6 +73,7 @@ export async function GET(request: Request) {
         stale: fromD1.stale,
         count: shaped.length,
         vessels: shaped,
+        chokepointShadow,
         source: "d1",
         provider: "d1",
         scope: worldwide ? "world" : "viewport",
@@ -91,6 +96,8 @@ export async function GET(request: Request) {
       });
     }
     const shaped = worldwide ? pickFairVesselsByCell(vessels, max) : vessels.slice(0, max);
+    const chokepointShadow =
+      classFilter === "all" ? summarizeChokepointShadow(vessels, { stale: fromWorker.stale, bbox: bbox ?? null }) : [];
     return NextResponse.json(
       {
         receivedAt: fromWorker.receivedAt,
@@ -98,6 +105,7 @@ export async function GET(request: Request) {
         stale: fromWorker.stale,
         count: shaped.length,
         vessels: shaped,
+        chokepointShadow,
         source: "ingest-worker",
         provider: "d1",
         scope: worldwide ? "world" : "viewport",
@@ -119,6 +127,8 @@ export async function GET(request: Request) {
       stale: true,
       count: demoShaped.length,
       vessels: demoShaped,
+      // demo 표본은 실측이 아니라 음영을 판정하지 않는다 — 빈 배열
+      chokepointShadow: [],
       source: "demo",
       provider: "demo",
       demo: true,

@@ -53,6 +53,11 @@ function energyMatch(): RetroFollowupMatch {
     url: "https://news.test/amuay-fire",
     publishedAt: new Date(NOW - 5 * 60_000).toISOString(),
     text: "아무아이 정유에서 화재 발생",
+    verdict: "confirmed",
+    tier1Confirmed: true,
+    independentCount: 2,
+    trustTier: 1,
+    outletVetted: true,
     lat: 11.78,
     lng: -70.15,
   };
@@ -83,6 +88,11 @@ function marketMatch(): RetroFollowupMatch {
     at: NOW - 3 * 60_000,
     url: "https://news.test/hormuz-closure",
     publishedAt: new Date(NOW - 3 * 60_000).toISOString(),
+    verdict: "confirmed",
+    tier1Confirmed: true,
+    independentCount: 2,
+    trustTier: 1,
+    outletVetted: true,
   };
   return {
     entry: { ...entry, status: "fired", firedAt: NOW, firedNewsId: news.id, firedNews: news },
@@ -106,7 +116,7 @@ function renderBanner(lang: "ko" | "en", alert: FlashAlert) {
 describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 속보를 나란히", () => {
   it("배너 안에 원래 신호(언제·무엇)와 후속 속보(제목·출처·시각·원문 링크)가 함께 선다", () => {
     const match = energyMatch();
-    const pushed = pushFlashAlert(retroMatchToFlashInput(match), NOW);
+    const pushed = pushFlashAlert(retroMatchToFlashInput(match)!, NOW);
     expect(pushed).not.toBeNull();
     const banner = getFlashAlertState().banner;
     expect(banner?.retroactive?.relation).toBe("same_area");
@@ -136,7 +146,7 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
   });
 
   it("영어 배너도 같은 기준의 문구를 쓴다", () => {
-    const html = renderBanner("en", pushFlashAlert(retroMatchToFlashInput(energyMatch()), NOW)!);
+    const html = renderBanner("en", pushFlashAlert(retroMatchToFlashInput(energyMatch())!, NOW)!);
     expect(html).toContain("FOLLOW-UP CHECK");
     expect(html).toContain("EARLIER SIGNAL");
     expect(html).toContain("FOLLOW-UP REPORT");
@@ -149,7 +159,7 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
   });
 
   it("예측시장 선행 신호는 «연관 가능성 (미확인)» 문구로 선다", () => {
-    const banner = pushFlashAlert(retroMatchToFlashInput(marketMatch()), NOW)!;
+    const banner = pushFlashAlert(retroMatchToFlashInput(marketMatch())!, NOW)!;
     const html = renderBanner("ko", banner);
     expect(html).toContain("data-flash-retro-relation=\"signal_followup\"");
     expect(html).toContain("후속 속보와 연관 가능성 (미확인)");
@@ -164,8 +174,8 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
   });
 
   it("인사이트 문장은 원문 번역이 아니라 만든 언어 그대로 나간다 (한 배너엔 한글, 영 배너엔 영문)", () => {
-    const ko = renderBanner("ko", pushFlashAlert(retroMatchToFlashInput(marketMatch()), NOW)!);
-    const en = renderBanner("en", pushFlashAlert(retroMatchToFlashInput(marketMatch()), NOW)!);
+    const ko = renderBanner("ko", pushFlashAlert(retroMatchToFlashInput(marketMatch())!, NOW)!);
+    const en = renderBanner("en", pushFlashAlert(retroMatchToFlashInput(marketMatch())!, NOW)!);
     expect(ko).toContain("시장 확률이 32분 먼저");
     expect(ko).not.toContain("Market odds");
     expect(en).toContain("Market odds rose +8.2%p 32m before the same-issue report");
@@ -180,7 +190,7 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
       NOW,
     );
     expect(plain).not.toBeNull();
-    const retro = pushFlashAlert(retroMatchToFlashInput(match), NOW + 500);
+    const retro = pushFlashAlert(retroMatchToFlashInput(match)!, NOW + 500);
     expect(retro).not.toBeNull();
     const state = getFlashAlertState();
     expect(state.banner?.retroactive?.signal.titleKo).toContain("+8.2%p");
@@ -191,7 +201,7 @@ describe("후속 교차확인 Flash 배너 — ① 선행 신호와 ② 후속 �
 describe("후속 교차확인 배너 클릭 — 지구본 이동 + 두 기록 확인", () => {
   it("시설 이상은 선행 신호 좌표로 이동하고 후속 속보 사건 파일을 연다", () => {
     const match = energyMatch();
-    const banner = pushFlashAlert(retroMatchToFlashInput(match), NOW)!;
+    const banner = pushFlashAlert(retroMatchToFlashInput(match)!, NOW)!;
     const onFlyTo = vi.fn();
     const onOpenBreakingDossier = vi.fn();
     const onOpenMarket = vi.fn();
@@ -204,7 +214,7 @@ describe("후속 교차확인 배너 클릭 — 지구본 이동 + 두 기록 �
 
   it("예측시장 급변은 선행 시장으로 이동해 그 마켓 창을 연다", () => {
     const match = marketMatch();
-    const banner = pushFlashAlert(retroMatchToFlashInput(match), NOW)!;
+    const banner = pushFlashAlert(retroMatchToFlashInput(match)!, NOW)!;
     const onFlyTo = vi.fn();
     const onOpenBreakingDossier = vi.fn();
     const onOpenMarket = vi.fn();
@@ -213,5 +223,65 @@ describe("후속 교차확인 배너 클릭 — 지구본 이동 + 두 기록 �
     expect(onOpenMarket).toHaveBeenCalledWith("m-hormuz");
     expect(onOpenBreakingDossier).not.toHaveBeenCalled();
     expect(getFlashAlertState().banner).toBeNull();
+  });
+});
+
+
+describe("교차확인 Flash 검증 게이트 — 미검증은 절대 배너로 뜨지 않는다", () => {
+  function unverifiedMatch(over: Partial<RetroFollowupNews> = {}, entryOver: Partial<RetroFollowupMatch["entry"]> = {}): RetroFollowupMatch {
+    const base = energyMatch();
+    const news: RetroFollowupNews = { ...base.news, ...over };
+    return {
+      entry: { ...base.entry, ...entryOver, firedNews: news },
+      news,
+    };
+  }
+
+  it("단독 보도·Tier 3·근거 누락·pending 워치는 Flash 입력을 만들지 않는다", () => {
+    expect(retroMatchToFlashInput(unverifiedMatch({ verdict: "solo", tier1Confirmed: false, independentCount: 1, trustTier: 2 }))).toBeNull();
+    expect(retroMatchToFlashInput(unverifiedMatch({ verdict: "nodata", tier1Confirmed: false, independentCount: 0, trustTier: 2 }))).toBeNull();
+    expect(retroMatchToFlashInput(unverifiedMatch({ trustTier: 3, verdict: "likely", tier1Confirmed: false }))).toBeNull();
+    expect(retroMatchToFlashInput(unverifiedMatch({ url: null }))).toBeNull();
+    expect(retroMatchToFlashInput(unverifiedMatch({ source: "" }))).toBeNull();
+    expect(retroMatchToFlashInput(unverifiedMatch({ outletVetted: false }))).toBeNull();
+    expect(retroMatchToFlashInput(unverifiedMatch({ verdict: null, tier1Confirmed: null, independentCount: null, trustTier: undefined, outletVetted: undefined }))).toBeNull();
+    // 신호가 아직 pending이면 안 된다
+    expect(retroMatchToFlashInput(unverifiedMatch({}, { status: "pending" }))).toBeNull();
+    expect(retroMatchToFlashInput(unverifiedMatch({}, { firedNewsId: "other-id" }))).toBeNull();
+  });
+
+  it("미검증 retroactive 입력을 직접 밀어 넣어도 일반 속보 배너로도 뜨지 않는다", () => {
+    const verifiedInput = retroMatchToFlashInput(energyMatch())!;
+    // verified 표시를 떼면 normalizeRetro가 거부하고, pushFlashAlert는 아무 배너도 세우지 않는다
+    const forged: typeof verifiedInput = {
+      ...verifiedInput,
+      retroactive: verifiedInput.retroactive
+        ? { ...verifiedInput.retroactive, news: { ...verifiedInput.retroactive.news, verified: false } }
+        : null,
+    };
+    expect(pushFlashAlert(forged, NOW)).toBeNull();
+    expect(getFlashAlertState().banner).toBeNull();
+    expect(getFlashAlertState().edge).toBeNull();
+
+    // 원문 주소가 빠진 것도 거부한다
+    const noUrl: typeof verifiedInput = {
+      ...verifiedInput,
+      retroactive: verifiedInput.retroactive
+        ? { ...verifiedInput.retroactive, news: { ...verifiedInput.retroactive.news, url: null } }
+        : null,
+    };
+    expect(pushFlashAlert(noUrl, NOW)).toBeNull();
+    expect(getFlashAlertState().banner).toBeNull();
+  });
+
+  it("검증된 매칭만 배너로 오르고 verified 표시를 달고 선다", () => {
+    const input = retroMatchToFlashInput(energyMatch());
+    expect(input).not.toBeNull();
+    expect(input!.retroactive?.news.verified).toBe(true);
+    const pushed = pushFlashAlert(input!, NOW);
+    expect(pushed).not.toBeNull();
+    expect(getFlashAlertState().banner?.retroactive?.news.verified).toBe(true);
+    const html = renderBanner("ko", getFlashAlertState().banner!);
+    expect(html).toContain('data-flash-retro-verified="true"');
   });
 });
