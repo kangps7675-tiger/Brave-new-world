@@ -22,6 +22,10 @@ import { extractHostname, isNonDeskHost, isVettedOutlet } from "@/lib/news/media
 import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 import { classifyStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
+import {
+  isDeskInboxEligibleStackItem,
+  isMarketMovingGeopoliticalFlash,
+} from "@/lib/liveDesk/inboxEligibility";
 
 export type MarketMacroCategory =
   | "central_bank"
@@ -439,6 +443,16 @@ export function isMarketMacroUrgentFlash(item: MarketMacroNewsLike): boolean {
   return classifyMarketMacroUrgentFlash(item) !== null;
 }
 
+/**
+ * 속보수신함에 붙일 시장·거시 급보 — 2026-12-21 강화.
+ * 확정된 대형 국책투자(capex) 계획·발표 기사는 급보 배지에는 남기되 「시장·거시 뉴스」 탭에만 두고
+ * 속보수신함에서는 뺀다(장기 계획은 지금 포지션을 움직이는 급보가 아니다).
+ */
+export function isMarketMacroInboxFlash(item: MarketMacroNewsLike): boolean {
+  const m = classifyMarketMacroUrgentFlash(item);
+  return m !== null && m.kind !== "strategic_capex";
+}
+
 /** 시장·거시(경제) 피드 기사인가 — 이 갈래만 속보수신함에서 급보 여부를 따진다 */
 export function isEconomyMarketFeedItem(item: {
   feedTopic?: string | null;
@@ -448,31 +462,47 @@ export function isEconomyMarketFeedItem(item: {
 }
 
 /**
- * RSS 속보 한 건을 속보수신함 「속보 뉴스」 갈래에 남길지.
- * 지정학·안보 속보는 그대로 두고, 경제·시장 피드 기사만 급보 판정을 통과한 것만 남긴다.
+ * RSS 속보 한 건을 속보수신함 「속보 뉴스」 갈래에 남길지 — 2026-12-21 강화.
+ *  - 경제·시장 피드: 급보 가운데서도 장기 capex 계획은 빼고 통과
+ *  - 지정학·안보 피드: 하드 카탈리스트(운항 중단·불가항력·제재 발효·대피령·동맹 조약 발동·핵/직접 확전 타격)만 통과
  */
 export function shouldKeepRssFlashInInbox(item: MarketMacroNewsLike): boolean {
-  if (!isEconomyMarketFeedItem(item)) return true;
-  return isMarketMacroUrgentFlash(item);
+  if (isEconomyMarketFeedItem(item)) return isMarketMacroInboxFlash(item);
+  return isMarketMovingGeopoliticalFlash({
+    title: item.title,
+    titleKo: item.titleKo,
+    summary: item.summary,
+    bodyKo: item.bodyKo,
+    link: item.link,
+    source: item.source,
+    publisher: item.publisher,
+    category: item.category,
+    outletVetted: item.outletVetted,
+    trustTier: item.trustTier,
+  });
 }
 
-/** 속보수신함에 붙일 시장·거시 급보 — 탭 목록에서 급보 판정을 통과한 것만 */
+/** 속보수신함에 붙일 시장·거시 급보 — 탭 목록에서 급보 판정을 통과한 것만(장기 capex 제외) */
 export function selectUrgentMarketMacroFlashes(
   entries: readonly MarketMacroEntry[],
 ): MarketMacroEntry[] {
-  return entries.filter((entry) => isMarketMacroUrgentFlash(entry.item));
+  return entries.filter((entry) => isMarketMacroInboxFlash(entry.item));
 }
 
 /**
- * 속보수신함 목록 카드(StackItem 모양) 가드 — 경제·시장 RSS 가운데 급보만 남긴다.
- * `marketMacroUrgent === false`면 거르고, 판정 자체가 없는 지정학·안보 속보와 전보는 그대로 둔다.
+ * 속보수신함 목록 카드(StackItem 모양) 가드 — `lib/liveDesk/inboxEligibility`의 강화 기준을 그대로 쓴다.
+ * 경제·시장 RSS는 급보만, 지정학·안보 RSS는 하드 카탈리스트만, 전보는 그대로 통과.
  */
 export function isDeskInboxEligible(item: {
   source?: string | null;
   feedTopic?: string | null;
   marketMacroUrgent?: boolean;
+  title?: string | null;
+  titleEn?: string | null;
+  detail?: string | null;
+  detailEn?: string | null;
+  url?: string | null;
+  sourceLabel?: string | null;
 }): boolean {
-  if (item.source !== "rss") return true;
-  if (item.feedTopic !== "economy") return true;
-  return item.marketMacroUrgent === true;
+  return isDeskInboxEligibleStackItem(item);
 }

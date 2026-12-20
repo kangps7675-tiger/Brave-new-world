@@ -55,7 +55,13 @@ import { AlliedNuclearWatchPanel } from "@/components/globe/AlliedNuclearWatchPa
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
-import { TraderTriggerBadge, TraderTriggersStrip } from "@/components/globe/TraderTriggersStrip";
+import { TraderTriggersStrip } from "@/components/globe/TraderTriggersStrip";
+import { FlashDeskSignalBoard, PrimaryRecordFeed } from "@/components/globe/FlashDeskSignalBoard";
+import { FlashCardSignalHeader } from "@/components/globe/FlashCardSignalHeader";
+import {
+  referenceIndicatorsForFlash,
+  tickerChangeMap,
+} from "@/lib/liveDesk/cardReferenceIndicators";
 import { classifyTraderTrigger, type TraderTriggerClassification } from "@/lib/traderGeopoliticalTriggers";
 import { keyVoicesFrom, preciseHits, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import type { InboxStackBox } from "@/lib/rightRailLayout";
@@ -73,12 +79,17 @@ import {
 } from "@/lib/liveDesk/progressiveRows";
 import {
   FLASH_CATEGORY_META,
-  FLASH_CATEGORY_TABS,
   classifyFlashItem,
-  countFlashCategories,
   type FlashCategory,
   type FlashCategoryTab,
 } from "@/lib/liveDesk/flashCategory";
+import {
+  PRIMARY_AXIS_FILTERS,
+  classifyPrimaryAxis,
+  type PrimaryAxis,
+  type PrimaryAxisFilter,
+} from "@/lib/liveDesk/peacetimeOsintBrief";
+import { urgentSignalSummary, isUrgentSignalSummary } from "@/lib/liveDesk/signalBoard";
 import {
   ALLIANCE_GREYZONE_CHIP,
   ALLIANCE_GREYZONE_PHASE_LABEL,
@@ -104,6 +115,15 @@ export function deskCategory(item: StackItem, isShip: boolean): DeskCategory {
 }
 
 export const DESK_CATEGORY_ORDER: readonly DeskCategory[] = ["strike", "flash", "ship", "charge", "exercise", "closure", "posture", "front"];
+
+/** 속보수신함 카테고리 탭 이름 — 웹·모바일 공용, 한/영 */
+export const DESK_SIGNAL_CATEGORY_LABEL: Record<PrimaryAxisFilter, { ko: string; en: string }> = {
+  all: { ko: "전체", en: "All" },
+  macro: { ko: "거시·국채", en: "Macro · Rates" },
+  energy: { ko: "에너지·해운", en: "Energy · Shipping" },
+  trade: { ko: "통상·제재", en: "Trade · Sanctions" },
+  security: { ko: "안보·전보", en: "Security · Dispatches" },
+};
 
 /**
  * 맨 위 한 묶음 — 지금 올라와 있는 예측 시장과 붙은 속보.
@@ -279,6 +299,8 @@ type Props = {
   initialTab?: DeskTab;
   /** 속보 탭에서 처음 열리는 갈래 — 전체·속보 뉴스·피격·전술 전보. 기본은 전체 */
   initialFlashCategory?: FlashCategoryTab;
+  /** 속보 탭 카테고리 탭의 처음 값 — 전체·거시·국채·에너지·해운·통상·제재·안보·전보. 기본은 전체 */
+  initialSignalCategory?: PrimaryAxisFilter;
 };
 
 /**
@@ -320,6 +342,7 @@ export function LiveFlashDesk({
   onOpenMarket,
   initialTab = "flash",
   initialFlashCategory = "all",
+  initialSignalCategory,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -327,8 +350,13 @@ export function LiveFlashDesk({
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(t);
   }, []);
-  /** 속보 탭의 갈래 — 전체 / 속보 뉴스 / 피격·전술 전보 */
-  const [flashCat, setFlashCat] = useState<FlashCategoryTab>(initialFlashCategory);
+  /**
+   * 속보 탭의 카테고리 — 전체 / 거시·국체 / 에너지·해운 / 통상·제재 / 안보·전보.
+   * 기존 전술 전보 분리(#1034)는 「안보·전보」 안의 속보 뉴스 / 피격·전술 전보 묶음으로 녹아 있다.
+   */
+  const [signalCategory, setSignalCategory] = useState<PrimaryAxisFilter>(
+    initialSignalCategory ?? (initialFlashCategory === "field" ? "security" : "all"),
+  );
 
   /**
    * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
@@ -435,11 +463,30 @@ export function LiveFlashDesk({
     return out;
   }, [sorted]);
 
-  /** 국책투자 카드가 있을 때만 시세를 한 번 받아 참고 상장사 칩에 전일 대비 등락률을 붙인다 */
-  const hasCapex = capexById.size > 0;
+  /**
+   * 카드 상단 «연관 참고 지표» — 트레이더 선행 트리거·회색지대/동맹 조항·국책투자 판별이 가진 심볼과
+   * 제목 사안 낱말로 구조적으로 닿는 지표만. 등락률은 이미 받아 둔 시세 응답에서 심볼 옆에 붙인다.
+   */
+  const referenceById = useMemo(() => {
+    const out = new Map<string, ReturnType<typeof referenceIndicatorsForFlash>>();
+    for (const it of sorted) {
+      const ref = referenceIndicatorsForFlash({
+        traderTrigger: traderTriggerById.get(it.id) ?? null,
+        greyzone: greyzoneById.get(it.id) ?? null,
+        capex: capexById.get(it.id) ?? null,
+        title: [it.title, it.titleEn].filter(Boolean).join(" "),
+        detail: [it.detail, it.detailEn].filter(Boolean).join(" "),
+      });
+      if (ref.symbols.length > 0 || ref.energy) out.set(it.id, ref);
+    }
+    return out;
+  }, [sorted, traderTriggerById, greyzoneById, capexById]);
+
+  /** 참고 지표가 있는 카드가 있을 때만 시세를 한 번 받아 심볼 옆에 전일 대비 등락률을 붙인다 */
+  const hasReferenceIndicators = referenceById.size > 0 || capexById.size > 0;
   const [capexTickers, setCapexTickers] = useState<StockTickerItem[] | null>(null);
   useEffect(() => {
-    if (!hasCapex) return undefined;
+    if (!hasReferenceIndicators) return undefined;
     let cancelled = false;
     loadStockTickers()
       .then((snapshot) => {
@@ -451,7 +498,8 @@ export function LiveFlashDesk({
     return () => {
       cancelled = true;
     };
-  }, [hasCapex]);
+  }, [hasReferenceIndicators]);
+  const tickerChanges = useMemo(() => tickerChangeMap(capexTickers), [capexTickers]);
 
   /** 국책투자 대표 거점으로 지구본을 옮긴다 — 좌표 이동이 있으면 그것을, 없으면 사건 이동을 쓴다 */
   const goToCapexFocus = (it: StackItem, lat: number, lng: number) => {
@@ -478,12 +526,49 @@ export function LiveFlashDesk({
     for (const it of flashCatItems) out.set(it.id, classifyFlashItem(it));
     return out;
   }, [flashCatItems]);
-  const flashCatCounts = useMemo(() => countFlashCategories(flashCatItems), [flashCatItems]);
-  /** 「지금 가장 중요」 — 고른 갈래 안에서 가장 앞선 한 건(타격 → 속보 → 선박 … 순, 묶음 안은 판정순) */
-  const topFlashItem = useMemo(() => {
-    if (flashCat === "all") return flashCatItems[0] ?? null;
-    return flashCatItems.find((it) => flashCatById.get(it.id) === flashCat) ?? null;
-  }, [flashCat, flashCatItems, flashCatById]);
+  /** 아이템 → 카테고리(거시·국채 / 에너지·해운 / 통상·제재 / 안보·전보). 전보는 안보·전보로 */
+  const signalCategoryById = useMemo(() => {
+    const out = new Map<string, PrimaryAxis>();
+    for (const it of flashCatItems) {
+      if (classifyFlashItem(it) === "field") {
+        out.set(it.id, "security");
+        continue;
+      }
+      out.set(
+        it.id,
+        classifyPrimaryAxis({
+          url: it.url,
+          title: [it.title, it.titleEn].filter(Boolean).join(" "),
+          summary: [it.detail, it.detailEn].filter(Boolean).join(" "),
+        }),
+      );
+    }
+    return out;
+  }, [flashCatItems]);
+  const categoryCounts = useMemo(() => {
+    const out: Record<PrimaryAxisFilter, number> = { all: flashCatItems.length, macro: 0, energy: 0, trade: 0, security: 0 };
+    for (const it of flashCatItems) {
+      const cat = signalCategoryById.get(it.id) ?? "macro";
+      out[cat] += 1;
+    }
+    return out;
+  }, [flashCatItems, signalCategoryById]);
+  const categoryItems = useMemo(
+    () =>
+      signalCategory === "all"
+        ? flashCatItems
+        : flashCatItems.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
+    [flashCatItems, signalCategoryById, signalCategory],
+  );
+  /** 「지금 가장 중요」 — 고른 카테고리 안에서 가장 앞선 한 건 */
+  const topFlashItem = useMemo(() => categoryItems[0] ?? null, [categoryItems]);
+  /** 지금 카테고리에 급보성 신호가 있는가 — 위기면 목록 아래에도 1차 원문·검증 보도를 풍성하게 붙인다 */
+  const categorySorted = signalCategory === "all" ? sorted : categoryItems;
+  const hasUrgentBoard = useMemo(() => {
+    const triggers = categorySorted.filter((it) => traderTriggerById.has(it.id) || greyzoneById.has(it.id)).length;
+    if (triggers > 0) return true;
+    return isUrgentSignalSummary(urgentSignalSummary({ items: categorySorted, links: marketLinks, limit: 1 }));
+  }, [categorySorted, traderTriggerById, greyzoneById, marketLinks]);
 
   /**
    * 카드마다 붙는 기관 확인 딱지 — 싱크탱크·의회 청문·정보기관 발표만.
@@ -712,6 +797,15 @@ export function LiveFlashDesk({
 
   const [minimized, setMinimized] = useState(false);
   const [tab, setTab] = useState<DeskTab>(initialTab);
+  /** 콤팩트 목록 카드의 요약 펼침 — 기본은 2~3줄 콤팩트 뷰 */
+  const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleCardSummary = (id: string) =>
+    setExpandedCards((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   /** 중·러·이·북 · 사이버 · 외교 · 핵/사보타주 필터 칩 — 켜면 속보 목록 대신 CRINK 신호만 보여 준다 */
   const [crinkTag, setCrinkTag] = useState<CrinkInboxTag | null>(null);
   const [shipPhotos, setShipPhotos] = useState<string[]>([]);
@@ -789,7 +883,7 @@ export function LiveFlashDesk({
   totalRowsRef.current = totalRows;
   useEffect(() => {
     setVisibleRows(initialDeskRows(totalRowsRef.current));
-  }, [tab, flashCat]);
+  }, [tab, signalCategory]);
 
   // 남은 장수는 프레임을 넘겨 한 조각씩 이어 그린다
   useEffect(() => {
@@ -940,14 +1034,14 @@ export function LiveFlashDesk({
    * 전보가 뉴스를 밀어내지 않도록 순서를 갈래로 가른다. 묶음 안은 확인 → 유력 → 단독 → 자료 없음,
    * 같은 판정이면 최신순이다.
    */
-  const flashGroups: DeskListGroup[] = (flashCat === "all" ? (["news", "field"] as FlashCategory[]) : [flashCat])
+  const flashGroups: DeskListGroup[] = (["news", "field"] as FlashCategory[])
     .map((bucket) => {
       const rankOf = (it: StackItem) => VERDICT_ORDER.indexOf(verdictById.get(it.id) ?? "nodata");
       return {
         key: bucket,
         cat: null,
         bucket,
-        items: flashCatItems
+        items: categoryItems
           .filter((it) => flashCatById.get(it.id) === bucket)
           .sort((a, b) => rankOf(a) - rankOf(b) || b.at - a.at),
       };
@@ -1071,20 +1165,22 @@ export function LiveFlashDesk({
           })}
         </div>
 
-        {/* 속보 갈래 — 속보 뉴스와 피격·전술 전보를 1클릭으로 오간다. 탭마다 건수를 단다.
-            예전에는 전보가 뉴스보다 훨씬 많이 들어와 한 목록이 전보로 덮였다(2026-12-20).
-            속보 탭에서만 선다. 스크롤 상자 밖에 두어 목록을 내려도 그대로 붙어 있다. */}
+        {/*
+          속보 카테고리 탭 — 전체 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보.
+          기존 전술 전보 분리(#1034)는 「안보·전보」 안의 속보 뉴스 / 피격·전술 전보 묶음으로 녹아 있다.
+          속보 탭에서만 선다. 스크롤 상자 밖에 두어 목록을 내려도 그대로 붙어 있다.
+        */}
         {tab === "flash" ? (
           <div
             className="flex shrink-0 items-stretch gap-1 overflow-x-auto border-b border-cv-termLine bg-cv-termPanel px-2 py-1.5"
             role="tablist"
-            aria-label={en ? "Flash categories" : "속보 분류"}
-            data-flash-cat-tabs
+            aria-label={en ? "Flash categories" : "속보 카테고리"}
+            data-desk-signal-tabs
           >
-            {FLASH_CATEGORY_TABS.map((id) => {
-              const on = flashCat === id;
-              const meta = FLASH_CATEGORY_META[id];
-              const count = flashCatCounts[id];
+            {PRIMARY_AXIS_FILTERS.map((id) => {
+              const on = signalCategory === id;
+              const count = categoryCounts[id];
+              const label = en ? DESK_SIGNAL_CATEGORY_LABEL[id].en : DESK_SIGNAL_CATEGORY_LABEL[id].ko;
               return (
                 <button
                   key={id}
@@ -1092,20 +1188,19 @@ export function LiveFlashDesk({
                   role="tab"
                   aria-selected={on}
                   onClick={() => {
-                    setFlashCat(id);
-                    // CRINK 필터를 보는 중에 갈래를 고르면 그 갈래의 속보 목록으로 돌아간다
+                    setSignalCategory(id);
+                    // CRINK 필터를 보는 중에 카테고리를 고르면 그 카테고리의 속보 목록으로 돌아간다
                     if (crinkTag) setCrinkTag(null);
                   }}
-                  title={en ? meta.hintEn : meta.hintKo}
-                  data-flash-cat-tab={id}
-                  data-flash-cat-count={count}
+                  data-desk-cat-tab={id}
+                  data-desk-cat-count={count}
                   className={`flex shrink-0 items-baseline gap-1 whitespace-nowrap rounded-[2px] border px-1.5 py-1 font-mono text-micro leading-none transition-colors ${
                     on
                       ? "border-cv-amber bg-cv-amber/15 font-bold text-cv-amberText"
                       : "border-cv-termLine bg-cv-termBg font-medium text-cv-termMuted hover:border-cv-amber/60 hover:text-cv-termText"
                   }`}
                 >
-                  <span>{en ? meta.tabEn : meta.tabKo}</span>
+                  <span>{label}</span>
                   <span
                     className="font-mono tabular-nums"
                     style={{ color: on ? TERM_AMBER : TERM_MUTED, fontWeight: on ? 700 : 400 }}
@@ -1164,9 +1259,35 @@ export function LiveFlashDesk({
               </div>
             </>
           ) : null}
+          {/*
+            최상단 시그널 보드 — 위기 시엔 확실한 급보(물리 배수·예측시장 급등락·트리거)를,
+            평시(급보 0건)엔 「평시 레이더」(다가오는 D-Day + 오늘의 미세 변동 TOP 3)를 먼저 보여 준다.
+          */}
+          {tab === "flash" && !crinkTag ? (
+            <FlashDeskSignalBoard
+              en={en}
+              lang={lang}
+              now={now}
+              items={signalCategory === "all" ? sorted : categoryItems}
+              links={marketLinks}
+              triggerCount={
+                signalCategory === "all"
+                  ? traderTriggerById.size
+                  : categoryItems.filter((it) => traderTriggerById.has(it.id)).length
+              }
+              greyzoneCount={
+                signalCategory === "all"
+                  ? greyzoneById.size
+                  : categoryItems.filter((it) => greyzoneById.has(it.id)).length
+              }
+              newsPool={newsPool}
+              category={signalCategory}
+              onSelect={onSelect}
+            />
+          ) : null}
           {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
           {tab === "flash" ? (
-            <p className="flex items-start gap-1.5 border-b px-3 py-1.5 text-micro leading-snug" style={{ borderColor: TERM_LINE, color: TERM_MUTED }}>
+            <p className="flex items-start gap-1.5 border-b px-3 py-1 text-micro leading-snug" style={{ borderColor: TERM_LINE, color: TERM_MUTED }}>
               <span aria-hidden className="mt-[5px] h-1 w-1 shrink-0 rounded-full" style={{ background: TERM_AMBER }} />
               <span className="min-w-0 flex-1">
                 {en ? "Tap an event for its sources. A big event opens the full cross-check." : "사건을 누르면 근거가 열립니다. 굵직한 사안은 검증표로 넓게 봅니다."}
@@ -1198,17 +1319,13 @@ export function LiveFlashDesk({
             <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
           ) : null}
           {tab === "flash" && !crinkTag && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} tone="terminal" /> : null}
-          {/* 고른 갈래에 지금은 한 건도 없을 때 — 빈 화면 대신 어느 갈래가 비었는지 적는다 */}
-          {tab === "flash" && !crinkTag && !loading && !featuredItem && flashCat !== "all" ? (
+          {/* 고른 카테고리에 지금은 한 건도 없을 때 — 빈 화면 대신 어느 카테고리가 비었는지 적는다 */}
+          {tab === "flash" && !crinkTag && !loading && !featuredItem && signalCategory !== "all" ? (
             <DeskEmpty
               text={
-                flashCat === "news"
-                  ? en
-                    ? "No news flashes in the current pool."
-                    : "지금 받은 속보 가운데 뉴스가 없습니다."
-                  : en
-                    ? "No strike or tactical dispatches right now."
-                    : "지금은 피격·전술 전보가 없습니다."
+                en
+                  ? `No ${DESK_SIGNAL_CATEGORY_LABEL[signalCategory].en} flash right now.`
+                  : `지금은 ${DESK_SIGNAL_CATEGORY_LABEL[signalCategory].ko} 급보가 없습니다.`
               }
             />
           ) : null}
@@ -1234,6 +1351,17 @@ export function LiveFlashDesk({
                     style={{ background: TERM_RAISED }}
                     data-flash-featured
                   >
+                    <FlashCardSignalHeader
+                      en={en}
+                      lang={lang}
+                      traderTrigger={traderTriggerById.get(it.id) ?? null}
+                      greyzone={greySignal}
+                      capex={Boolean(capexById.get(it.id))}
+                      energy={referenceById.get(it.id)?.energy ?? false}
+                      symbols={referenceById.get(it.id)?.symbols ?? []}
+                      changes={tickerChanges}
+                      className="mb-1.5"
+                    />
                     <div className="flex items-center gap-1.5 font-mono text-micro leading-none">
                       <span className="shrink-0 font-bold uppercase tracking-[0.14em] text-cv-amberText">
                         {en ? "Top priority" : "지금 가장 중요"}
@@ -1273,29 +1401,6 @@ export function LiveFlashDesk({
                         >
                           NEW
                         </span>
-                      ) : null}
-                      {capexById.get(it.id) ? (
-                        <span
-                          className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                          style={{ borderColor: "rgba(234,179,8,0.65)", color: "#facc15", background: "rgba(234,179,8,0.12)" }}
-                          data-flash-capex-badge
-                        >
-                          {en ? "CAPEX" : "국책 투자"}
-                        </span>
-                      ) : null}
-                      {greySignal && greyTone ? (
-                        <span
-                          className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                          style={{ borderColor: greyTone.border, color: greyTone.color, background: greyTone.bg }}
-                          title={en ? greySignal.summaryEn : greySignal.summaryKo}
-                          data-flash-greyzone-badge={greySignal.kind}
-                          data-flash-greyzone-phase={greySignal.phase}
-                        >
-                          {en ? greySignal.badgeEn : greySignal.badgeKo}
-                        </span>
-                      ) : null}
-                      {traderTriggerById.get(it.id) ? (
-                        <TraderTriggerBadge hit={traderTriggerById.get(it.id)!} en={en} />
                       ) : null}
                       {flip ? (
                         <span
@@ -1440,10 +1545,11 @@ export function LiveFlashDesk({
             : null}
           {!crinkTag && featuredItem ? (
             <p
-              className="border-b border-cv-termLine bg-cv-termBg px-3 py-1.5 font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-termMuted"
+              className="border-b border-cv-termLine bg-cv-termBg px-3 py-1 font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-termMuted"
               data-flash-latest-label
+              data-flash-feed-section
             >
-              {en ? "Latest" : "새 소식"}
+              {en ? "Flash · source feed" : "속보 · 원문 피드"}
             </p>
           ) : null}
           {!crinkTag && visibleList.rows.map((row) => {
@@ -1535,7 +1641,7 @@ export function LiveFlashDesk({
                         onClick={() => onSelect(it.id)}
                         aria-current={on}
                         data-flash-card
-                        className={`flex min-w-0 flex-1 gap-2.5 py-3 pl-3.5 pr-1.5 text-left transition-colors ${
+                        className={`flex min-w-0 flex-1 gap-2.5 py-2 pl-3.5 pr-1.5 text-left transition-colors ${
                           landed ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
                         } ${on ? "bg-[#1e293b]" : "hover:bg-[#1e293b]"}`}
                         style={{
@@ -1578,6 +1684,17 @@ export function LiveFlashDesk({
                         </span>
                       ) : null}
                       <span className="min-w-0 flex-1">
+                        <FlashCardSignalHeader
+                          en={en}
+                          lang={lang}
+                          traderTrigger={traderTriggerById.get(it.id) ?? null}
+                          greyzone={greySignal}
+                          capex={Boolean(capexById.get(it.id))}
+                          energy={referenceById.get(it.id)?.energy ?? false}
+                          symbols={referenceById.get(it.id)?.symbols ?? []}
+                          changes={tickerChanges}
+                          className="mb-1"
+                        />
                         <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
                           <span className="shrink-0 tabular-nums text-cv-termMuted">{utcStamp(it.at)}</span>
                           {(() => {
@@ -1602,33 +1719,6 @@ export function LiveFlashDesk({
                           <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                             {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                           </span>
-                          {greySignal && greyTone ? (
-                            <span
-                              className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                              style={{
-                                borderColor: greyTone.border,
-                                color: greyTone.color,
-                                background: greyTone.bg,
-                              }}
-                              title={en ? greySignal.summaryEn : greySignal.summaryKo}
-                              data-flash-greyzone-badge={greySignal.kind}
-                              data-flash-greyzone-phase={greySignal.phase}
-                            >
-                              {en ? greySignal.badgeEn : greySignal.badgeKo}
-                            </span>
-                          ) : null}
-                          {traderTriggerById.get(it.id) ? (
-                            <TraderTriggerBadge hit={traderTriggerById.get(it.id)!} en={en} />
-                          ) : null}
-                          {capexById.get(it.id) ? (
-                            <span
-                              className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                              style={{ borderColor: "rgba(234,179,8,0.65)", color: "#facc15", background: "rgba(234,179,8,0.12)" }}
-                              data-flash-capex-badge
-                            >
-                              {en ? "CAPEX" : "국책 투자"}
-                            </span>
-                          ) : null}
                           {brief ? (
                             <span
                               className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
@@ -1681,10 +1771,10 @@ export function LiveFlashDesk({
                         <span className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-termText">
                           <span className="line-clamp-2">{tr(it.title)}</span>
                         </span>
-                        {/* 요약 — 슬레이트에 가까운 은회색. 카드 안에서 제목 다음으로 읽혀야 하는 글 */}
-                        {summary ? (
+                        {/* 요약 — 슬레이트에 가까운 은회색. 기본은 접고 「요약 보기」로 펼친다(2~3줄 콤팩트 뷰) */}
+                        {summary && expandedCards.has(it.id) ? (
                           <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }}>
-                            <span className="line-clamp-2">{summary}</span>
+                            <span className="line-clamp-3">{summary}</span>
                           </span>
                         ) : null}
                         {/* 출처 — Figma 「새 소식」 행의 셋째 줄, muted */}
@@ -1855,6 +1945,21 @@ export function LiveFlashDesk({
                           />
                         </div>
                       ) : null}
+                      {summary ? (
+                        <div className="px-3.5 pb-1.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleCardSummary(it.id)}
+                            aria-expanded={expandedCards.has(it.id)}
+                            className="font-mono text-micro font-semibold leading-none text-cv-termMuted transition-colors hover:text-cv-amberText"
+                            data-flash-card-expand
+                          >
+                            {expandedCards.has(it.id)
+                              ? en ? "Collapse ▴" : "접기 ▴"
+                              : en ? "Summary ▾" : "요약 보기 ▾"}
+                          </button>
+                        </div>
+                      ) : null}
                       {leaderHits.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
                           <span className="font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
@@ -1883,6 +1988,26 @@ export function LiveFlashDesk({
             </div>
             );
           })}
+          {/*
+            카테고리별 1차 원문(PRIMARY RECORD) + 교차검증된 속보·보도 + 연관 심볼.
+            위기 모드에서는 목록 아래에, 평시에는 최상단 평시 레이더 안에 이미 붙어 있다.
+          */}
+          {tab === "flash" && !crinkTag && hasUrgentBoard ? (
+            <div className="border-t border-cv-termLine" data-flash-inbox-primary-feed>
+              <p className="px-3 pt-2 font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-amberText">
+                {en ? "Primary records · verified reports · reference symbols" : "1차 원문 · 검증 보도 · 연관 심볼"}
+              </p>
+              <PrimaryRecordFeed
+                en={en}
+                lang={lang}
+                items={sorted}
+                newsPool={newsPool}
+                category={signalCategory}
+                limit={5}
+                embedded
+              />
+            </div>
+          ) : null}
           {/* 남은 카드는 프레임을 넘겨 이어 그린다 — 지금 몇 장 남았는지만 알린다 */}
           {!crinkTag && visibleList.shown < visibleList.total ? (
             <p className="px-3 py-2 text-center font-mono text-micro leading-snug" style={{ color: TERM_MUTED }} data-desk-more>

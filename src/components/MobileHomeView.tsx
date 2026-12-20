@@ -22,6 +22,7 @@ import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMor
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
 import { MobileFrontStrip } from "@/components/mobile/MobileFrontStrip";
+import { MobileRealtimeSignalScan } from "@/components/mobile/MobileRealtimeSignalScan";
 import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
 import { IntelBriefingPanel } from "@/components/intel/IntelBriefingPanel";
 import { SituationSummaryBar } from "@/components/intel/SituationSummaryBar";
@@ -286,6 +287,20 @@ export function MobileHomeView({
          */}
         {tab === "events" ? (
           <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
+            {/* 첫 뷰포트 헤더 바로 아래 — 실시간 시그널 스캔과 핵심 신호 스트립이 기사·카드보다 먼저 */}
+            <MobileRealtimeSignalScan
+              en={en}
+              items={mapItems}
+              newsPool={newsPool ?? []}
+              onOpenCase={onOpenCase}
+            />
+            {/* 핵심 신호 — 한 줄씩만 보이고 상세 표·원문은 탭했을 때 창으로 연다 */}
+            <MobileSignalStrip
+              en={en}
+              lang={labelLanguage}
+              items={mapItems}
+              onOpenCase={onOpenCase}
+            />
             {firstSignalHero}
             <MobileFrontStrip
               items={mapItems}
@@ -337,13 +352,6 @@ export function MobileHomeView({
               onOpenMail={() => onTabChange("more")}
               photos={todayPhotos}
               intelById={todayIntel}
-            />
-            {/* 핵심 신호 — 한 줄씩만 보이고 상세 표·원문은 탭했을 때 창으로 연다 */}
-            <MobileSignalStrip
-              en={en}
-              lang={labelLanguage}
-              items={mapItems}
-              onOpenCase={onOpenCase}
             />
             {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
             <button

@@ -13,7 +13,6 @@ import {
   buildLampMacroTable,
   ensureLampFeaturedNews,
   hasFoldedLamp,
-  hasFoldedWeeklyRecap,
   hasLampAutoOpenedThisSession,
   lampSeenKey,
   localizePeriodicBriefing,
@@ -275,8 +274,9 @@ export function useDailyLampPipeline({
         };
         content = await localizePeriodicBriefing(content, labelLanguage);
         if (!cancelled) {
-          const startCollapsed = hasFoldedWeeklyRecap(storageKey);
-          setWeeklyRecapCollapsed(startCollapsed);
+          // 2026-12-21 — 월요일 첫 진입에 전체 화면 회고 모달이 대시보드 시그널을 덮지 않게
+          // 자동으로는 컴팩트 「회고」 탭(왼쪽 가장자리)으로만 접어 두고, 눌러서 펼친다.
+          setWeeklyRecapCollapsed(true);
           if (featuredNews.length > 0) {
             setWeeklyRecap(content);
           } else {

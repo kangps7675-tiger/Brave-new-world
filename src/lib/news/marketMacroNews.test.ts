@@ -5,6 +5,7 @@ import {
   classifyMarketMacroUrgentFlash,
   filterMarketMacroEntries,
   isDeskInboxEligible,
+  isMarketMacroInboxFlash,
   isMarketMacroUrgentFlash,
   isTrustedMarketMacroItem,
   marketMacroCategoryLabel,
@@ -380,17 +381,28 @@ describe("속보수신함 급보 판정 — 일상 시황·전망은 거른다",
   });
 });
 
-describe("속보수신함 가드 — 경제·시장 RSS만 급보 여부를 따진다", () => {
-  it("지정학·안보 RSS 속보는 그대로 통과", () => {
+describe("속보수신함 가드 — 트레이더 급보만 통과(2026-12-21 강화)", () => {
+  it("지정학·안보 RSS는 하드 카탈리스트만 통과하고 단순 보도·회담 예고는 거른다", () => {
     expect(
       shouldKeepRssFlashInInbox(
         item({
-          title: "Missile strike on Kyiv kills three",
+          title: "Iran closes Strait of Hormuz to tankers after vessel seizure",
           feedTopic: "defense",
           econGenre: undefined,
         }),
       ),
     ).toBe(true);
+    for (const title of [
+      "Missile strike on Kyiv kills three",
+      "Russia and Ukraine agree to new ceasefire talks",
+      "Unidentified drone spotted near base, no impact reported",
+      "Defense ministers meet to discuss aid package",
+    ]) {
+      expect(
+        shouldKeepRssFlashInInbox(item({ title, feedTopic: "defense", econGenre: undefined })),
+        title,
+      ).toBe(false);
+    }
   });
 
   it("경제 피드의 일상 시황은 수신함에서 빠지고 급보는 남는다", () => {
@@ -402,12 +414,31 @@ describe("속보수신함 가드 — 경제·시장 RSS만 급보 여부를 따�
     expect(shouldKeepRssFlashInInbox(item({ title: "Fed cuts rates by 25 basis points" }))).toBe(true);
   });
 
-  it("LiveFlashDesk 카드 가드 — 경제 rss 중 marketMacroUrgent=false만 거른다", () => {
+  it("LiveFlashDesk 카드 가드 — 경제 rss는 급보만, 지정학 rss는 하드 카탈리스트만, 전보는 그대로", () => {
     expect(isDeskInboxEligible({ source: "rss", feedTopic: "economy", marketMacroUrgent: false })).toBe(false);
     expect(isDeskInboxEligible({ source: "rss", feedTopic: "economy", marketMacroUrgent: true })).toBe(true);
     expect(isDeskInboxEligible({ source: "rss", feedTopic: "economy" })).toBe(false);
-    expect(isDeskInboxEligible({ source: "rss", feedTopic: "defense" })).toBe(true);
+    // 지정학 rss는 제목이 하드 카탈리스트일 때만 통과
+    expect(isDeskInboxEligible({ source: "rss", feedTopic: "defense" })).toBe(false);
+    expect(
+      isDeskInboxEligible({
+        source: "rss",
+        feedTopic: "defense",
+        title: "NATO invokes Article 4 after airspace violation",
+      }),
+    ).toBe(true);
     expect(isDeskInboxEligible({ source: "liveua" })).toBe(true);
     expect(isDeskInboxEligible({ source: "ukmto" })).toBe(true);
+  });
+
+  it("장기 국책투자(capex) 계획은 급보 배지에는 남지만 속보수신함에서는 빠진다", () => {
+    const capex = item({
+      title: "Meta breaks ground on $2 billion AI data center in Louisiana",
+      link: "https://www.reuters.com/tech/meta-dc",
+    });
+    expect(isMarketMacroUrgentFlash(capex)).toBe(true);
+    expect(isMarketMacroInboxFlash(capex)).toBe(false);
+    expect(shouldKeepRssFlashInInbox(capex)).toBe(false);
+    expect(selectUrgentMarketMacroFlashes([{ item: capex, category: "strategic_industry" } as never])).toEqual([]);
   });
 });

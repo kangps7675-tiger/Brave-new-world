@@ -5,7 +5,11 @@ import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
 import { heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
-import { isEconomyMarketFeedItem, isMarketMacroUrgentFlash } from "@/lib/news/marketMacroNews";
+import {
+  isEconomyMarketFeedItem,
+  isMarketMacroInboxFlash,
+  isMarketMacroUrgentFlash,
+} from "@/lib/news/marketMacroNews";
 import type { SignalBaseline } from "@/lib/signalBaseline";
 import { parseTime, type ProvenanceTimes } from "@/lib/provenance";
 import { localizeUkmtoIncidentType, localizeUkmtoPlaceText } from "@/lib/ukmtoHatch";
@@ -154,8 +158,11 @@ export function stackItemFromNewsItem(
     url: n.link,
     times: { publishedAt: at },
     feedTopic: n.feedTopic,
-    // 경제·시장 피드 기사만 급보 여부를 기록한다 — 지정학·안보 속보는 그대로 둔다
-    marketMacroUrgent: isEconomyMarketFeedItem(n) ? isMarketMacroUrgentFlash(n) : undefined,
+    // 경제·시장 피드 기사만 급보 여부를 기록한다 — 장기 국책투자(capex) 계획은 급보 배지에는 남기되
+    // 속보수신함에는 넣지 않는다(2026-12-21). 하단 「시장·거시 뉴스」 탭이 전체 목록을 따로 보여 준다.
+    marketMacroUrgent: isEconomyMarketFeedItem(n)
+      ? isMarketMacroUrgentFlash(n) && isMarketMacroInboxFlash(n)
+      : undefined,
   };
 }
 

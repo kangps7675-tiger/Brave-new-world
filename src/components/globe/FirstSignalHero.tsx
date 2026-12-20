@@ -10,6 +10,8 @@ import {
   FIRST_SIGNAL_KICKER,
   pickFirstSignalHero,
   type FirstSignalHeroModel,
+  type FirstSignalLivePriority,
+  type HeroSignalFocus,
 } from "@/lib/firstSignalHero";
 
 /**
@@ -37,8 +39,11 @@ export type FirstSignalHeroViewProps = {
   model: FirstSignalHeroModel | null;
   en: boolean;
   variant?: FirstSignalHeroVariant;
+  /** 지금 들어온 실시간 시그널(물리 이상치·예측시장 급등락·트리거) — 있으면 정적 선행 피드보다 먼저 뜬다 */
+  livePriority?: FirstSignalLivePriority | null;
   /** 좌표가 있는 신호를 눌렀을 때 — 지구본은 그 좌표로 날아가고, 폰은 지도 탭에서 그 자리를 보여 준다 */
   onGoToSignal?: (model: FirstSignalHeroModel) => void;
+  onGoToLive?: (focus: HeroSignalFocus) => void;
 };
 
 function metaLine(model: FirstSignalHeroModel): string {
@@ -50,13 +55,25 @@ export function FirstSignalHeroView({
   model,
   en,
   variant = "globe",
+  livePriority = null,
   onGoToSignal,
+  onGoToLive,
 }: FirstSignalHeroViewProps) {
   const lang = en ? "en" : "ko";
   const kicker = FIRST_SIGNAL_KICKER[lang];
   const emptyText = FIRST_SIGNAL_EMPTY[lang];
   const emptyNote = FIRST_SIGNAL_EMPTY_NOTE[lang];
-  const canGo = Boolean(model?.focus && onGoToSignal);
+  const live = livePriority;
+  const hasSignal = Boolean(live || model);
+  const kindLabel = live ? live.kindLabel : model?.kindLabel ?? "";
+  const mainLabel = live ? live.label : model?.label ?? "";
+  const mainDetail = live ? [live.detail, live.ageLabel].filter(Boolean).join(" · ") : model?.detail ?? "";
+  const mainMeta = live ? (en ? "Live signal" : "실시간 시그널") : model ? metaLine(model) : "";
+  const canGo = Boolean((live?.focus && onGoToLive) || (model?.focus && onGoToSignal));
+  const handleGo = () => {
+    if (live?.focus && onGoToLive) onGoToLive(live.focus);
+    else if (model) onGoToSignal?.(model);
+  };
 
   const goLabel = variant === "mobile"
     ? en ? "Show on map →" : "지도에서 보기 →"
@@ -66,17 +83,18 @@ export function FirstSignalHeroView({
     return (
       <section
         data-first-signal-hero="mobile"
-        data-first-signal-state={model ? "signal" : "empty"}
-        data-first-signal-kind={model?.signal.kind}
+        data-first-signal-state={hasSignal ? "signal" : "empty"}
+        data-first-signal-kind={live ? live.kind : model?.signal.kind}
+        data-first-signal-live={live?.kind}
         aria-label={en ? "Lead signal" : "핵심 선행 신호"}
         className="border-b px-3 py-2.5"
-        style={{ borderColor: RULE, background: model ? RAISED : PAPER }}
+        style={{ borderColor: RULE, background: hasSignal ? RAISED : PAPER }}
       >
         <div className="flex items-baseline gap-1.5">
           <span
             aria-hidden
             className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: model ? WARM : MUTED }}
+            style={{ background: hasSignal ? WARM : MUTED }}
           />
           <span
             className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.16em]"
@@ -84,33 +102,33 @@ export function FirstSignalHeroView({
           >
             {kicker}
           </span>
-          {model ? (
+          {hasSignal ? (
             <span className="min-w-0 truncate font-mono text-micro" style={{ color: MUTED }} data-first-signal-kind-label>
-              {model.kindLabel}
+              {kindLabel}
             </span>
           ) : null}
         </div>
 
-        {model ? (
+        {hasSignal ? (
           <>
             <p className="mt-1 text-body font-bold leading-snug" style={{ color: INK }} data-first-signal-label>
-              {model.label}
+              {mainLabel}
             </p>
             <p className="mt-0.5 font-mono text-micro leading-snug" style={{ color: BODY }} data-first-signal-meta>
-              {metaLine(model)}
+              {mainMeta}
             </p>
-            {model.detail ? (
+            {mainDetail ? (
               <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }} data-first-signal-detail>
-                {model.detail}
+                {mainDetail}
               </p>
             ) : null}
             {canGo ? (
               <button
                 type="button"
-                onClick={() => onGoToSignal?.(model)}
+                onClick={handleGo}
                 data-first-signal-go-to="map"
                 aria-label={
-                  en ? `Show ${model.label} on the map` : `${model.label} 지도에서 보기`
+                  en ? `Show ${mainLabel} on the map` : `${mainLabel} 지도에서 보기`
                 }
                 className="mt-2 inline-flex items-center rounded-sm border px-2.5 py-1 text-micro font-bold transition-colors active:opacity-80 motion-reduce:transition-none"
                 style={{ borderColor: INK, background: INK, color: PAPER }}
@@ -137,16 +155,17 @@ export function FirstSignalHeroView({
   return (
     <aside
       data-first-signal-hero="globe"
-      data-first-signal-state={model ? "signal" : "empty"}
-      data-first-signal-kind={model?.signal.kind}
+      data-first-signal-state={hasSignal ? "signal" : "empty"}
+      data-first-signal-kind={live ? live.kind : model?.signal.kind}
+      data-first-signal-live={live?.kind}
       role="status"
       aria-live="polite"
       aria-label={en ? "Lead signal" : "핵심 선행 신호"}
       className={`pointer-events-auto flex w-full max-w-[34rem] overflow-hidden rounded-[2px] border text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.55)] ${
-        model ? "items-stretch border-cv-amber/55 bg-cv-termBg/95" : "items-center border-cv-termLine bg-cv-termBg/92 px-2.5 py-1.5"
+        hasSignal ? "items-stretch border-cv-amber/55 bg-cv-termBg/95" : "items-center border-cv-termLine bg-cv-termBg/92 px-2.5 py-1.5"
       }`}
     >
-      {model ? (
+      {hasSignal ? (
         <>
           <span aria-hidden className="w-[3px] shrink-0 bg-cv-amber" />
           <div className="min-w-0 flex-1 px-2.5 py-1.5">
@@ -157,23 +176,23 @@ export function FirstSignalHeroView({
                 {kicker}
               </span>
               <span className="min-w-0 truncate font-mono text-micro leading-none text-cv-termMuted" data-first-signal-kind-label>
-                {model.kindLabel}
+                {kindLabel}
               </span>
             </div>
             <p className="mt-1 truncate text-body font-bold leading-tight text-cv-termText" data-first-signal-label>
-              {model.label}
+              {mainLabel}
             </p>
             <p className="mt-0.5 truncate font-mono text-micro leading-snug text-cv-termMuted" data-first-signal-meta>
-              {metaLine(model)}
-              {model.detail ? <span className="text-cv-termText3"> · {model.detail}</span> : null}
+              {mainMeta}
+              {mainDetail ? <span className="text-cv-termText3"> · {mainDetail}</span> : null}
             </p>
           </div>
           {canGo ? (
             <button
               type="button"
-              onClick={() => onGoToSignal?.(model)}
+              onClick={handleGo}
               data-first-signal-go-to="globe"
-              aria-label={en ? `Show ${model.label} on the globe` : `${model.label} 지구본에서 보기`}
+              aria-label={en ? `Show ${mainLabel} on the globe` : `${mainLabel} 지구본에서 보기`}
               className="shrink-0 self-center border-l border-cv-termLine px-3 py-2 font-mono text-micro font-bold uppercase tracking-[0.06em] text-cv-amberText transition hover:bg-cv-amber/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber motion-reduce:transition-none"
             >
               {goLabel}
@@ -200,7 +219,9 @@ export function FirstSignalHero({
   news,
   variant = "globe",
   enabled = true,
+  livePriority = null,
   onGoToSignal,
+  onGoToLive,
 }: {
   lang: LabelLanguage;
   /** 속보(전선 격화) 신호 원료 — 지구본이 이미 들고 있는 속보 목록을 그대로 넘긴다 */
@@ -208,7 +229,10 @@ export function FirstSignalHero({
   variant?: FirstSignalHeroVariant;
   /** 첫 화면이 뜨기 전(랜딩 막·게이트)에는 피드를 부르지 않는다 */
   enabled?: boolean;
+  /** 실시간 물리 이상치·예측시장 급등락·트리거 — 정적 선행 피드보다 먼저 뜬다 */
+  livePriority?: FirstSignalLivePriority | null;
   onGoToSignal?: (model: FirstSignalHeroModel) => void;
+  onGoToLive?: (focus: HeroSignalFocus) => void;
 }) {
   const en = lang === "en";
   const lead = useLeadLagSignals({ enabled, lang, news });
@@ -224,7 +248,9 @@ export function FirstSignalHero({
       model={model}
       en={en}
       variant={variant}
+      livePriority={enabled ? livePriority : null}
       onGoToSignal={onGoToSignal}
+      onGoToLive={onGoToLive}
     />
   );
 }
