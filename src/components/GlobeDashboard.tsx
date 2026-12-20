@@ -145,6 +145,7 @@ import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
+import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
@@ -7382,6 +7383,9 @@ export function GlobeDashboard({
         }
         marketBoardOpen={marketBoardOpen}
         onToggleMarketBoard={() => setMarketBoardOpen((open) => !open)}
+        belowNav={
+          <TraderWatchlistStrip lang={labelLanguage} variant="desktop" news={liveDeskItems} />
+        }
         warHistoryContext={warHistoryContext}
         situationPill={
           <>

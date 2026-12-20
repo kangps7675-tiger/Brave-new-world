@@ -1,6 +1,7 @@
 "use client";
 
 import { PM_ALERT, PM_BODY, PM_FAINT, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_RULE_ROW } from "@/components/globe/polymarket/paper";
+import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
 import { PredictionLiquidityBadge } from "@/components/globe/polymarket/PredictionLiquidityBadge";
 import { kalshiEvidenceLabel } from "@/lib/kalshi/evidence";
@@ -77,7 +78,8 @@ export function KalshiListRow({
   return (
     <li className="border-b" style={{ borderColor: PM_RULE_ROW }} data-kalshi-row={market.ticker}>
       <div className="px-3 py-2 transition-colors duration-500" style={{ background: selected ? PM_PAPER_SOFT : "transparent" }}>
-        <button type="button" onClick={onToggle} aria-pressed={selected} className="block w-full text-left">
+        <div className="flex items-start gap-1">
+        <button type="button" onClick={onToggle} aria-pressed={selected} className="block min-w-0 flex-1 text-left">
           <div className="flex items-start gap-1.5">
             <span
               className="mt-[1px] shrink-0 border px-1 font-mono text-micro uppercase tracking-[0.08em]"
@@ -127,6 +129,14 @@ export function KalshiListRow({
             />
           </div>
         </button>
+        <TraderWatchlistPinButton
+          kind="kalshi"
+          id={market.ticker}
+          label={market.question}
+          lang={en ? "en" : "ko"}
+          className="mt-0.5"
+        />
+        </div>
 
         {selected ? (
           <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: PM_RULE_ROW }} data-kalshi-evidence-panel>

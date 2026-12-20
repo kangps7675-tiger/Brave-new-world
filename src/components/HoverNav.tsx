@@ -92,7 +92,7 @@ type HoverNavProps = {
  * [data-situation-window](상단 상황 알약의 브리핑 판 — 이게 빠져 있어 판이 검색창 뒤에 깔렸다).
  */
 export const NAV_STRIP_RAISE_WHEN_POPOVER_OPEN =
-  "has-[[data-pm-popover-open]]:z-[500] has-[[data-major-schedules-window]]:z-[500] has-[[data-situation-window]]:z-[500]";
+  "has-[[data-pm-popover-open]]:z-[500] has-[[data-major-schedules-window]]:z-[500] has-[[data-situation-window]]:z-[500] has-[[data-trader-watch-drilldown]]:z-[500]";
 
 export function HoverNav({
   viewerMode,

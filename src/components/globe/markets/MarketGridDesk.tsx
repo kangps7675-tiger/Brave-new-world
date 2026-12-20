@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
@@ -298,7 +299,7 @@ function MarketGridCell({
 
   return (
     <li
-      className="min-w-0 bg-cv-termBg"
+      className="relative min-w-0 bg-cv-termBg"
       data-market-grid-cell={row.symbol}
       data-asset-tone={tone}
       data-ob-expanded={expanded ? "1" : undefined}
@@ -309,7 +310,7 @@ function MarketGridCell({
         aria-expanded={expanded}
         aria-label={`${name} ${row.symbol}, ${price}, ${changeLabel}${statusText ? `, ${statusText}` : ""}`}
         title={`${name} · ${row.symbol} — ${en ? "open orderbook-style chart" : "호가창 스타일 차트 열기"}`}
-        className={`flex w-full flex-col gap-0.5 px-2.5 pb-1.5 pt-2 text-left transition hover:bg-cv-termPanel focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber ${
+        className={`flex w-full flex-col gap-0.5 px-2.5 pb-1.5 pr-7 pt-2 text-left transition hover:bg-cv-termPanel focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber ${
           expanded ? "bg-cv-termPanel shadow-[inset_0_-2px_0_0_rgb(var(--cv-amber))]" : ""
         }`}
       >
@@ -327,6 +328,13 @@ function MarketGridCell({
         </span>
         <MarketGridChart data={row.sparkline} tone={tone} />
       </button>
+      <TraderWatchlistPinButton
+        kind="ticker"
+        id={row.symbol}
+        label={name}
+        lang={lang}
+        className="absolute right-1 top-1.5"
+      />
     </li>
   );
 }

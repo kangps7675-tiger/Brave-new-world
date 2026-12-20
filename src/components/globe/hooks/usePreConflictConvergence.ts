@@ -268,8 +268,14 @@ export function usePreConflictConvergence(args: {
   enabled: boolean;
   news?: readonly NewsStreamItem[] | null;
   now?: number;
+  /**
+   * true면 레이더(동시 징후 6축)에 필요한 기본 피드만 읽는다.
+   * 화약고 핀 스트립처럼 사전 준비 5대 조건(AIS 군함 포함)까지는 필요 없을 때 쓴다 —
+   * 무료 라우트라도 첫 화면에서 20여 요청을 던지지 않게 한다.
+   */
+  radarOnly?: boolean;
 }): { radar: PreConflictRadar; prepositioning: MilitaryPrepositioningBoard; loading: boolean } {
-  const { enabled, news, now } = args;
+  const { enabled, news, now, radarOnly = false } = args;
   const [feeds, setFeeds] = useState<Feeds>(EMPTY_FEEDS);
   const [extra, setExtra] = useState<ExtraFeeds>(EMPTY_EXTRA);
   // 창을 연 첫 순간에 「활성 없음」으로 읽히지 않게, 켜져 있으면 받는 중으로 시작한다
@@ -279,7 +285,7 @@ export function usePreConflictConvergence(args: {
     if (!enabled) return undefined;
     let alive = true;
     setLoading(true);
-    let pending = 2;
+    let pending = radarOnly ? 1 : 2;
     const settle = () => {
       pending -= 1;
       if (alive && pending === 0) setLoading(false);
@@ -302,18 +308,20 @@ export function usePreConflictConvergence(args: {
       settle();
     });
 
-    void Promise.all([dscaLoader(), stocksLoader(), ukmtoLoader(), usDocsLoader(), aisLoader()]).then(
-      ([dscaFms, stocks, ukmto, usDocs, ais]) => {
-        if (!alive) return;
-        setExtra({ dscaFms, stocks, ukmto, usDocs, ais: ais.vessels, aisStale: ais.stale });
-        settle();
-      },
-    );
+    if (!radarOnly) {
+      void Promise.all([dscaLoader(), stocksLoader(), ukmtoLoader(), usDocsLoader(), aisLoader()]).then(
+        ([dscaFms, stocks, ukmto, usDocs, ais]) => {
+          if (!alive) return;
+          setExtra({ dscaFms, stocks, ukmto, usDocs, ais: ais.vessels, aisStale: ais.stale });
+          settle();
+        },
+      );
+    }
 
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, radarOnly]);
 
   const radar = useMemo(() => {
     const nowMs = typeof now === "number" && Number.isFinite(now) ? now : Date.now();

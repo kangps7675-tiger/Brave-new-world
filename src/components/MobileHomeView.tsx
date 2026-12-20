@@ -51,6 +51,15 @@ const MobileSignalStrip = dynamic(
   { ssr: false },
 );
 
+/**
+ * 「내 포지션 워치리스트」 — 핀 고정한 화약고·티커·예측시장 숫자를 첫 화면 맨 위에 한 줄로.
+ * 무거운 자료(레이더·시세)는 핀이 있을 때만 받으므로 사건 탭 첫 번들에서 나눠 싣는다.
+ */
+const TraderWatchlistStrip = dynamic(
+  () => import("@/components/globe/TraderWatchlistStrip").then((m) => m.TraderWatchlistStrip),
+  { ssr: false },
+);
+
 const PAPER = "#F5EFE4";
 const INK = "#141310";
 const MUTED = "#5B4F3D";
@@ -301,6 +310,9 @@ export function MobileHomeView({
               items={mapItems}
               onOpenCase={onOpenCase}
             />
+            <div className="px-3 pt-1.5" data-mobile-watchlist-host>
+              <TraderWatchlistStrip lang={labelLanguage} variant="mobile" news={mapItems} />
+            </div>
             {firstSignalHero}
             <MobileFrontStrip
               items={mapItems}

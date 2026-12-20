@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { FinintTicker } from "@/components/FinintTicker";
 import { GscpiGaugeFromData } from "@/components/GscpiGaugeFromData";
@@ -17,6 +18,13 @@ import {
 } from "@/components/globe/macro/M2LiquidityChart";
 import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
 import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
+import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
+
+/** 워치리스트 스트립은 사건 탭과 같은 청크를 나눠 쓴다 — 폰 첫 번들에 레이더·시세를 얹지 않는다 */
+const TraderWatchlistStrip = dynamic(
+  () => import("@/components/globe/TraderWatchlistStrip").then((m) => m.TraderWatchlistStrip),
+  { ssr: false },
+);
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
@@ -268,13 +276,13 @@ function MobileMoverRow({
     <li
       data-mobile-mover={market.id}
       data-ob-expanded={expanded ? "1" : undefined}
-      className="border-t border-cv-termLine/60"
+      className="relative border-t border-cv-termLine/60"
     >
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="block w-full px-2.5 py-2 text-left active:bg-cv-termLine/40"
+        className="block w-full px-2.5 py-2 pr-8 text-left active:bg-cv-termLine/40"
         title={en ? "Open orderbook-style chart" : "호가창 스타일 차트 열기"}
       >
         <span className="block text-caption font-semibold leading-snug text-cv-termText">
@@ -296,6 +304,13 @@ function MobileMoverRow({
             : `${en ? "No data" : "자료 없음"} · ${en ? "no linked headline in 24h" : "24시간 안에 걸린 속보 없음"}`}
         </span>
       </button>
+      <TraderWatchlistPinButton
+        kind="polymarket"
+        id={market.id}
+        label={market.question}
+        lang={lang}
+        className="absolute right-1 top-1.5"
+      />
       {expanded ? <PolymarketOrderbookDrawer market={market} lang={lang} /> : null}
     </li>
   );
@@ -325,14 +340,14 @@ function MobileAssetRow({
       data-mobile-asset={row.symbol}
       data-asset-tone={tone}
       data-ob-expanded={expanded ? "1" : undefined}
-      className="border-t border-cv-termLine/60"
+      className="relative border-t border-cv-termLine/60"
     >
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
         aria-label={`${name} ${row.symbol}, ${formatTickerPrice(row.price)}, ${changeLabel}${statusText ? `, ${statusText}` : ""}`}
-        className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left active:bg-cv-termLine/40 ${
+        className={`flex w-full items-center gap-2 px-2.5 py-1.5 pr-8 text-left active:bg-cv-termLine/40 ${
           expanded ? "bg-cv-termPanel/70" : ""
         }`}
         title={en ? "Open orderbook-style chart" : "호가창 스타일 차트 열기"}
@@ -351,6 +366,13 @@ function MobileAssetRow({
           {expanded ? "▾" : "▸"}
         </span>
       </button>
+      <TraderWatchlistPinButton
+        kind="ticker"
+        id={row.symbol}
+        label={name}
+        lang={lang}
+        className="absolute right-1 top-1.5"
+      />
       {expanded ? <TickerOrderbookChartPanel row={row} lang={lang} /> : null}
       {expanded ? (
         <div className="border-t border-cv-termLine/50 px-2.5 pb-2 pt-1.5">
@@ -417,6 +439,7 @@ function LegacyMarketRow({ item, lang }: { item: StockTickerItem; lang: LabelLan
       >
         {formatTickerChangePercent(item.changePercent)}
       </span>
+      <TraderWatchlistPinButton kind="ticker" id={item.symbol} label={tickerDisplayName(item.symbol, lang)} lang={lang} />
     </li>
   );
 }
@@ -621,6 +644,10 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
       data-mobile-market-desk
       data-mobile-market-palette="figma-terminal"
     >
+      <div className="mb-2">
+        <TraderWatchlistStrip lang={lang} variant="mobile" news={items} />
+      </div>
+
       <MobileMarketCoreSummary
         lang={lang}
         m2={m2.payload}
