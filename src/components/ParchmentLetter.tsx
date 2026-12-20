@@ -13,6 +13,7 @@ import {
 } from "react";
 import { BRAND_NAME } from "@/lib/brand";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { stripRawUrls } from "@/lib/parchmentText";
 import { useDialog } from "@/hooks/useDialog";
 import {
   emitBreakingDispatchSound,
@@ -193,18 +194,21 @@ export function ParchmentLetter({
           : 'var(--font-wanted), "Wanted Sans Variable", "Wanted Sans", sans-serif';
   const bodyFont = parchmentStack;
   const titleFont = newsFlashFont ? newsHeadlineStack : parchmentStack;
+  // 양피지 위에는 생 URL 문자열을 글자로 띄우지 않는다 — 주소는 「원문 열기」 버튼의 href로만 간다
+  const cleanTitle = useMemo(() => stripRawUrls(title), [title]);
+  const cleanParagraphs = useMemo(() => paragraphs.map((p) => stripRawUrls(p)), [paragraphs]);
   const { flashKicker, flashHeadline } = useMemo(() => {
-    if (!newsFlashFont) return { flashKicker: null as string | null, flashHeadline: title };
-    const nl = title.indexOf("\n");
-    if (nl < 0) return { flashKicker: null as string | null, flashHeadline: title };
-    const k = title.slice(0, nl).trim();
-    const h = title.slice(nl + 1).trim();
-    return { flashKicker: k || null, flashHeadline: h || title };
-  }, [newsFlashFont, title]);
+    if (!newsFlashFont) return { flashKicker: null as string | null, flashHeadline: cleanTitle };
+    const nl = cleanTitle.indexOf("\n");
+    if (nl < 0) return { flashKicker: null as string | null, flashHeadline: cleanTitle };
+    const k = cleanTitle.slice(0, nl).trim();
+    const h = cleanTitle.slice(nl + 1).trim();
+    return { flashKicker: k || null, flashHeadline: h || cleanTitle };
+  }, [newsFlashFont, cleanTitle]);
   const resolvedBackMark = backMark ?? (lang === "en" ? BRAND_NAME.en : BRAND_NAME.ko);
   const resolvedBackSub = backSub ?? (lang === "en" ? BRAND_NAME.ko : BRAND_NAME.en);
 
-  const fullBody = useMemo(() => paragraphs.join("\n\n"), [paragraphs]);
+  const fullBody = useMemo(() => cleanParagraphs.join("\n\n"), [cleanParagraphs]);
   const totalChars = fullBody.length;
   const typingDone = !typewriter || typedChars >= totalChars;
 
@@ -255,10 +259,10 @@ export function ParchmentLetter({
   }, [typewriter, totalChars, fullBody]);
 
   const visibleParagraphs = useMemo(() => {
-    if (!typewriter || typedChars >= totalChars) return paragraphs;
+    if (!typewriter || typedChars >= totalChars) return cleanParagraphs;
     let remaining = typedChars;
     const out: string[] = [];
-    for (const p of paragraphs) {
+    for (const p of cleanParagraphs) {
       if (remaining <= 0) break;
       if (remaining >= p.length) {
         out.push(p);
@@ -271,7 +275,7 @@ export function ParchmentLetter({
       }
     }
     return out.length > 0 ? out : [""];
-  }, [paragraphs, typewriter, typedChars, totalChars]);
+  }, [cleanParagraphs, typewriter, typedChars, totalChars]);
 
   useEffect(() => {
     if (!typewriter) return;

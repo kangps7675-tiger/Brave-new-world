@@ -24,6 +24,7 @@ import {
 export { FLASH_KINETIC_RE, FLASH_SOFT_EXCLUDE_RE };
 import { resolveFlashLocationFromContent } from "@/lib/news/flashLocation";
 import type { HeroBreakingItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
+import { stripRawUrls } from "@/lib/parchmentText";
 import { S_GRADE_MIN, heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
 import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import {
@@ -964,10 +965,16 @@ export function buildBreakingFlashBriefing(
       ? { lat: namedPlace.lat, lng: namedPlace.lng }
       : undefined;
 
+  // 생 URL은 양피지 본문에 글자로 싣지 않는다 — 주소는 하단 「원문 열기」 버튼의 href로만 간다
+  const cleanParagraphs = paragraphs
+    .map((p) => stripRawUrls(p))
+    .filter((p) => p.trim().length > 0);
+  const cleanTitle = stripRawUrls(titleText) || titleText;
+
   return {
     id: hero.id,
-    title: `${kicker}\n${titleText}`,
-    paragraphs,
+    title: `${kicker}\n${cleanTitle}`,
+    paragraphs: cleanParagraphs,
     link: hero.link,
     mode: economy ? "economy" : "conflict",
     theater: hero.theater,

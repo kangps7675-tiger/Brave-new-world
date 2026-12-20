@@ -1,6 +1,7 @@
 "use client";
 
 import { ParchmentLetter } from "@/components/ParchmentLetter";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { MapCardDetail } from "@/lib/mapCardDetail";
@@ -60,23 +61,14 @@ export function MapCardDetailParchment({
       ) : null}
 
       {sourceUrl ? (
-        <p className="text-meta">
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-[#5a3a12] underline decoration-[#6b4a22]/50 underline-offset-2 hover:decoration-[#3d2a18]"
-            data-map-card-detail-source
-          >
-            {detail.sourceLabel
-              ? en
-                ? `Open ${detail.sourceLabel} source ↗`
-                : `${detail.sourceLabel} 원문 열기 ↗`
-              : en
-                ? "Open source ↗"
-                : "원문 열기 ↗"}
-          </a>
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-meta">
+          {detail.sourceLabel ? (
+            <span className="font-semibold text-[#5a3a12]" data-map-card-detail-source-label>
+              {detail.sourceLabel}
+            </span>
+          ) : null}
+          <ParchmentSourceButton href={sourceUrl} en={en} tone="parchment" source="map" />
+        </div>
       ) : null}
     </div>
   );

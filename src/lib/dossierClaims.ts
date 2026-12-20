@@ -14,6 +14,7 @@
 
 import type { StackItem } from "@/lib/incidentStack/build";
 import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
+import { stripRawUrls } from "@/lib/parchmentText";
 import { stackSourceName } from "@/lib/incidentStack/build";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { ACTOR_OF_ISSUER, type RelatedArticle } from "@/lib/officialDocs/match";
@@ -156,8 +157,10 @@ function clean(text: string | null | undefined, max: number): string {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!t) return "";
-  return t.length <= max ? t : `${t.slice(0, max - 1).trim()}…`;
+  // 양피지 표·제목에 생 URL 글자가 남지 않게 한다 — 주소는 링크 버튼으로만 연다
+  const out = stripRawUrls(t);
+  if (!out) return "";
+  return out.length <= max ? out : `${out.slice(0, max - 1).trim()}…`;
 }
 
 /**

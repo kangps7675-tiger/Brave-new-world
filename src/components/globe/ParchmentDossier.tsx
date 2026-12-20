@@ -83,6 +83,8 @@ import { emitParchmentPageTurnSound } from "@/components/SoundEffectsBridge";
 import { OfficialRecordA4Button } from "@/components/globe/OfficialRecordA4Button";
 import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 
 /**
@@ -847,6 +849,8 @@ export function ParchmentDossier({
   const photo: MediaSlot | null = ownPhotos.length > 0 ? mediaFromPhotos(ownPhotos) : null;
 
   const tr = useTr([item.title], en ? "en" : "ko");
+  const displayTitle = stripRawUrls(tr(item.title));
+  const footerSourceHref = safeHttpUrl(item.url ?? item.liveua?.sourceUrl ?? null);
   const catLabel =
     place === "ship"
       ? en
@@ -867,7 +871,7 @@ export function ParchmentDossier({
   const indexDoc = {
     docId: item.id,
     docKind: (place === "flash" ? "flash" : place === "ship" ? "other" : "event") as "flash" | "event" | "other",
-    docTitle: tr(item.title),
+    docTitle: displayTitle,
     sourceLabel: stackSourceName(item),
     sourceUrl: item.url ?? item.liveua?.sourceUrl ?? null,
     coord:
@@ -946,7 +950,7 @@ export function ParchmentDossier({
             {[catLabel, placeLine, dayStamp(item.at)].filter(Boolean).join(" · ")}
           </p>
           {/* 이 문서를 통째로 색인함에 담는다 — 본문에서 그은 형광펜과 같은 곳에 모인다 */}
-          <UserIndexScrapButton lang={en ? "en" : "ko"} doc={indexDoc} summary={item.detail || item.title} />
+          <UserIndexScrapButton lang={en ? "en" : "ko"} doc={indexDoc} summary={stripRawUrls(item.detail || item.title)} />
         </div>
         <h2
           className={`mt-1.5 font-parchment font-normal leading-[1.16] tracking-[-0.012em] ${
@@ -954,7 +958,7 @@ export function ParchmentDossier({
           }`}
           style={{ color: INK }}
         >
-          {tr(item.title)}
+          {displayTitle}
         </h2>
         <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta" style={{ color: BODY }}>
           {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
@@ -1089,7 +1093,7 @@ export function ParchmentDossier({
                   primary
                   en={en}
                   eventId={item.id}
-                  title={tr(item.title)}
+                  title={displayTitle}
                   at={Number.isFinite(item.at) ? item.at : null}
                   verdict={verdict.info.verdict}
                   independentCount={verdict.info.independentCount}
@@ -1521,11 +1525,11 @@ export function ParchmentDossier({
             </button>
           ) : null}
           <a
-            href={item.url || item.liveua?.sourceUrl || "#"}
+            href={footerSourceHref ?? "#"}
             target="_blank"
             rel="noopener noreferrer"
             className={`text-micro font-semibold underline decoration-1 underline-offset-2 ${
-              item.url || item.liveua?.sourceUrl ? "" : "pointer-events-none opacity-40"
+              footerSourceHref ? "" : "pointer-events-none opacity-40"
             }`}
             style={{ color: INK }}
           >
@@ -1540,7 +1544,7 @@ export function ParchmentDossier({
           <EventShareBar
             en={en}
             eventId={item.id}
-            title={tr(item.title)}
+            title={displayTitle}
             at={Number.isFinite(item.at) ? item.at : null}
             verdict={verdict.info.verdict}
             independentCount={verdict.info.independentCount}

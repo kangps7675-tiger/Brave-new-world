@@ -4,6 +4,8 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import { stackSourceName } from "@/lib/incidentStack/build";
 import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import { targetClaimText } from "@/lib/dossierClaims";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 
 /**
  * 단신 카드 — 방금 뜬 소식 한 건을 종이 위에 한 장으로 놓는다.
@@ -38,9 +40,9 @@ export type DossierFlashBriefProps = {
 
 export function DossierFlashBrief({ en, item, verdict, why }: DossierFlashBriefProps) {
   const lang = en ? "en" : "ko";
-  const core = targetClaimText(item);
-  const body = (item.detail ?? item.liveua?.bodyKo ?? item.liveua?.body ?? "")
-    .replace(/https?:\/\/\S+/gi, "")
+  // 생 URL은 양피지 글자로 띄우지 않는다 — 주소는 아래 「원문 열기」 버튼으로만 연다
+  const core = stripRawUrls(targetClaimText(item)) || stripRawUrls(item.title);
+  const body = stripRawUrls(item.detail ?? item.liveua?.bodyKo ?? item.liveua?.body ?? "")
     .replace(/\s+/g, " ")
     .trim();
   // 핵심 한 줄이 본문 앞머리에서 왔으면 그 뒷부분만 아래에 붙인다 — 같은 문장을 두 번 쓰지 않는다.
@@ -84,23 +86,17 @@ export function DossierFlashBrief({ en, item, verdict, why }: DossierFlashBriefP
         </div>
       </div>
 
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t pt-2.5" style={{ borderColor: RULE }}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2.5" style={{ borderColor: RULE }}>
         {url ? (
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-meta font-semibold underline decoration-1 underline-offset-2"
-            style={{ color: INK }}
-            data-flash-source
-          >
-            {en ? `Read the original at ${outlet} ↗` : `${outlet} 원문 보기 ↗`}
-          </a>
+          <ParchmentSourceButton href={url} en={en} tone="parchment" source="flash" className="shrink-0" />
         ) : (
           <span className="text-meta" style={{ color: MUTED }}>
             {en ? "The original link was not received." : "원문 주소를 받지 못했습니다."}
           </span>
         )}
+        <span className="font-mono text-micro font-semibold" style={{ color: MUTED }} data-flash-outlet>
+          {outlet}
+        </span>
         {others.length > 0 ? (
           <span className="font-mono text-micro" style={{ color: FAINT }}>
             {en ? `Also reported: ${others.join(", ")}` : `같이 보도: ${others.join(", ")}`}

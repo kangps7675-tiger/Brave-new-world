@@ -1,6 +1,8 @@
 "use client";
 
 import { ParchmentLetter } from "@/components/ParchmentLetter";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   EXERCISE_ACTOR_LABEL,
@@ -20,6 +22,8 @@ export type ExerciseBriefingContent = {
   exerciseId: string;
   title: string;
   paragraphs: string[];
+  /** 첫 번째 http(s) 출처 주소 — 양피지의 「원문 열기」 버튼으로만 쓴다 */
+  sourceUrl?: string | null;
   lat: number;
   lng: number;
 };
@@ -39,11 +43,7 @@ export function buildExerciseBriefingContent(
     .map((a) => (en ? EXERCISE_ACTOR_LABEL[a].en : EXERCISE_ACTOR_LABEL[a].ko))
     .join(en ? ", " : "·");
   const sources = exerciseSourcesLine(ex, 4) || (en ? "—" : "—");
-  const sourceLinks = ex.sources
-    .map((s) => s.url)
-    .filter((url): url is string => Boolean(url))
-    .slice(0, 2)
-    .join(" ");
+  const sourceUrl = ex.sources.map((s) => safeHttpUrl(s.url)).find((url): url is string => Boolean(url)) ?? null;
   const domainLabel = exerciseDomainLabel(exerciseDomain(ex), lang === "en" ? "en" : "ko");
 
   const paragraphs = [
@@ -59,9 +59,7 @@ export function buildExerciseBriefingContent(
       : en
         ? "Official or open-source summary unavailable."
         : "공시나 공개 요약이 없습니다.",
-    sourceLinks
-      ? (en ? `Sources: ${sources} — ${sourceLinks}` : `출처: ${sources} — ${sourceLinks}`)
-      : (en ? `Sources: ${sources}` : `출처: ${sources}`),
+    sources ? (en ? `Sources: ${sources}` : `출처: ${sources}`) : en ? "Sources: —" : "출처: —",
     exerciseApproxNote(lang === "en" ? "en" : "ko"),
     ex.rfGapNote ||
       (en
@@ -73,6 +71,7 @@ export function buildExerciseBriefingContent(
     exerciseId: ex.id,
     title: en ? `${domainLabel} · ${ex.title}` : `${domainLabel} · ${ex.title}`,
     paragraphs,
+    sourceUrl,
     lat,
     lng,
   };
@@ -101,6 +100,18 @@ export function ExerciseBriefingParchment({ briefing, lang, onDismiss, onFlyTo }
       typewriter={false}
       titleId="exercise-briefing-title"
       zIndexClass="z-[900]"
+      bodyExtra={
+        briefing.sourceUrl ? (
+          <div className="mb-2">
+            <ParchmentSourceButton
+              href={briefing.sourceUrl}
+              en={lang === "en"}
+              tone="parchment"
+              source="exercise"
+            />
+          </div>
+        ) : undefined
+      }
     />
   );
 }

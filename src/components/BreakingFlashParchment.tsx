@@ -2,6 +2,7 @@
 
 import { IntelGradeBadge } from "@/components/globe/IntelGradeBadge";
 import { ParchmentLetter } from "@/components/ParchmentLetter";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import type { DisplayGrade } from "@/lib/intelContract/types";
 import { INTEL_UX } from "@/lib/intelContract/uxCopy";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -91,7 +92,7 @@ export function BreakingFlashParchment({
       secondaryCtaLabel={canFly ? t("breakingFlashGoObserve", lang) : undefined}
       onSecondaryCta={canFly ? onGoToLocation : undefined}
       bodyExtra={
-        displayGrade || onDrill || briefing.verdict ? (
+        displayGrade || onDrill || briefing.verdict || briefing.link ? (
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {briefing.verdict ? (
               <>
@@ -123,6 +124,13 @@ export function BreakingFlashParchment({
                 {INTEL_UX.drillButton[lang === "en" ? "en" : "ko"]}
               </button>
             ) : null}
+            {/* 생 URL은 본문에 띄우지 않는다 — 매체명(하단 출처)은 그대로 두고 주소는 이 버튼으로만 연다 */}
+            <ParchmentSourceButton
+              href={briefing.link}
+              en={lang === "en"}
+              tone="parchment"
+              source="breaking"
+            />
           </div>
         ) : undefined
       }
