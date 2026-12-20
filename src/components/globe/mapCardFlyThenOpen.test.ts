@@ -45,6 +45,7 @@ const OK_STATE = {
   majorQuakes: [QUAKE],
   earthquakesCount: 1,
   thermalAvailable: true,
+  shallowAvailable: true,
   receivedAt: null,
   source: null,
 };
